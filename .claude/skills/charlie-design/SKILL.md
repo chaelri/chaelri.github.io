@@ -223,6 +223,20 @@ Charlie's preferred poster method. Flat vector takes read "plain", canvas fake-3
 7. **Judge every render** (section 13 item 12) and run `contrast.py` on light backgrounds (gold on beige needed darkening to #7E5C16). When he rejects a treatment, remove it from every take.
 8. **Deliver**: `?still=x` export at 2160x2700 via headless Chrome, Desktop folder, posters gallery entry; keep earlier simple versions as options when he asks.
 
+## 19. Gem chibi character (Charlie picked option A, 2026-11-28)
+
+The playable character for 3D pages/games. Reference implementation: `.claude/skills/charlie-design/gem-chibi.js` (Three.js r170 ES module: shapes, rig, skeleton view, 9 animations, palettes). Import it; never rebuild from scratch.
+
+**Look (why A works).** Separate gem parts with small gaps (0.07) between head, body, arms and legs, so each part reads on its own. Chunky 6-sided shard limbs (fat x1.2-1.3), as solid as the body. Big facets: body and head are 10-sided JarFx lathes (alternating half-step rings), not smooth spheres. Strong silhouette: wide shoulder line on the body gem, round head gem. Chibi proportions: about 2 heads tall (head scale 1.45, body 0.98, legs 0.56, arms 0.64). No face by default (`eyes:true` adds two dark gem eyes low on the face).
+
+**Rendering.** Same as GemFx: a ShaderMaterial with flat normals from `dFdx/dFdy`, a view-space light (-0.45, 0.75, 0.55), colour = mix(dark, light, 0.25 + diffuse*1.1), a tight specular (pow 22) plus a per-face twinkle (`sin(t*2.2 + faceId*1.7)^14`) mixed toward white. `THREE.ColorManagement.enabled=false` and `outputColorSpace=LinearSRGBColorSpace` so the hex pairs render as on the canvas gems. Palettes = [body light, body dark, limb light, limb dark]: rose (A's), cyan, amethyst, emerald, gold. Hurt flashes red through a shared `uFlash` uniform.
+
+**Rig.** root (ground) > air (jump height) > flip (spins/flips about the body centre) > hips (bob, sway, twist; legs hang here) > spine (body gem; squash/stretch, lean) > neck (head; lags a beat, looks around) + shoulders (arms). `setView('gem'|'skeleton'|'both')`: skeleton = gold bone lines + pink joints drawn on top, gems as a faint wireframe.
+
+**Animations** (`play(name)`, every frame `tickGems(t)` + `update(dt)`): idle (breathe), idle2 (look around), idle3 (wave), walk, run (lean + bigger bob), jump (crouch, stretch, tuck, land squash), jump2 (spin star jump), doublejump (second kick + forward flip), hurt (knock back, head shake, red flash). Walk rules from chibi research: short quick steps, bob up while passing, squash on contact, hip sway + twist, head lags behind the body.
+
+**What Charlie rejected on the way:** floating shards orbiting the head; a gem heart in the middle of the body; the bean/pear body with separate feet and mitten hands (head merged into body, thin arms, blobby); auto-spinning previews (show a fixed 3/4 view, drag to turn).
+
 ## 14. Reusable pieces (copy these, Charlie likes them)
 
 **Loading-screen curtain (screen change).** Reference implementation: `gif-maker/index.html` (search `#curtain` and `async function go`).
