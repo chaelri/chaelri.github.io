@@ -5,14 +5,14 @@
 
   Section shape:
     { id, num, title, kicker, lead, demo, rules:[{t:'bold lead', d:'detail'}], dos:[..], donts:[..] }
-  `demo` picks a built-in live demo: palette | type | scale | spacing | clarity | ratio | shapes | effects | recipes | web
+  `demo` picks a built-in live demo: palette | type | scale | spacing | clarity | ratio | shapes | effects | recipes | web | code
   New demo = add a renderer in index.html's DEMOS object.
 */
 window.SYSTEM = {
   meta: {
     name: "charlie's design system",
     source: "Graphic Design Workshop (58 slides, made by hand, no AI) - Canva DAFyH2pH9bo",
-    updated: "2026-11-11",
+    updated: "2026-11-28",
     skill: ".claude/skills/charlie-design/SKILL.md"
   },
 
@@ -125,6 +125,14 @@ window.SYSTEM = {
         { t: "theme switches are instant.", d: "no colour fades when light/dark toggles: add a class that sets transition none on everything, flip the theme, remove the class two frames later." },
         { t: "posters: photo-real method (2026-11-26).", d: "brief checklist first; real pexels photos with copy space; apple vision cut-outs (posters/tools/cutout.swift) matched in perspective, scale and light; three distinct vibes; flat type, two-tier verse; no pill behind the logo, no flat ribbon banners, no hover parallax; judge every render; ccf = christian, not catholic." },
         { t: "posters: emphasis follows meaning.", d: "the key word carries the weight (MAIN in The Main Event). caps with wide tracking (about .06em) is valid for details; long lines are centred or split in two." },
+        { t: "posters: fixed layouts do not reflow.", d: "poster text gets white-space nowrap and explicit line breaks. check the carousel or preview at 1280, 430 and 360px: a word-per-line block is a defect." },
+        { t: "posters: extend texture when shifting a layer.", d: "when a textured layer moves, extend its clip, rect and filter region past the shift so no edge shows bare." },
+        { t: "posters: colour variants.", d: "build palettes as css variables on the art root (data-v), toggle them with swatch buttons, and run the contrast check on every variant. ask which to keep: weak palettes get dropped." },
+        { t: "posters: deliverables.", d: "one hd png per take per colour (2160x2700 for 4:5), named <project>-<take>-<colour>.png, a download button per take that follows the selected colour, a copy in the Desktop folder. check the names match the swatches (zsh arrays start at 1)." },
+        { t: "posters: still unless asked.", d: "no animation or parallax on the local preview page by default." },
+        { t: "posters: preview controls hide, not disable.", d: "hide controls that cannot apply (no next on the last slide); never clip a swatch's selected ring." },
+        { t: "posters: photo-real steps.", d: "photos from pexels: in chrome on pexels.com, fetch('/search/<q>/') and pull the ids from images.pexels.com/photos/<id>/; curl ?w=240 previews into a contact sheet, pick by eye, then curl ?auto=compress&cs=tinysrgb&w=2160. prefer copy space (dark bokeh, an empty flat-lay centre, a blank card). cut-outs: swiftc posters/tools/cutout.swift -o cutout && ./cutout in.jpg out.png (apple vision); fails on busy scenes; match perspective, scale and light or drop it. three takes, three vibes: dark photo + text on the dark side; the event printed on a real card (mix-blend-mode multiply); a bright flat lay with ink type." },
+        { t: "posters: photo-real type and delivery.", d: "flat type, no foil or gloss. cinzel caps (org, key word, details) + playball script (title); the verse is two-tier (script line + gold caps key words). lockup white on dark photos, surface ink colour on light ones; no pill behind it. export with ?still=x at 2160x2700 via headless chrome, to the Desktop folder and the posters gallery; keep earlier simple versions when he asks." },
         { t: "no mid-line gaps.", d: "'taking students / to the next level', never 'taking      to the'." }
       ],
       dos: ["solid shape behind text on photos", "bold key words, regular rest", "ink on paper, light on primary or ink"],
@@ -168,6 +176,8 @@ window.SYSTEM = {
         { t: "glitch / neon.", d: "white + cyan + magenta offsets, or blurred outline text. black background only." },
         { t: "text designs.", d: "repeated text, outline, curved text. outline text = stroke + paint-order: stroke fill with the fill set to the background color, never a transparent fill: modern fonts have overlapping contours and a transparent fill shows them as stray lines inside the letters (check in Chrome). stroke width at least 3px." },
         { t: "gem glass (real 3d).", d: "a faceted object drawn as real rotating 3d on canvas (the app gem engine): a lathe profile with 10 sides, rings offset half a step so the surface is triangle facets, painter sort, diffuse + specular + twinkle. glass = faint fills plus only the outer lines (silhouette + ring outlines), never the inner triangle web. contents are a second lathe at 92% radius, one band per item. deep jewel tones, no near-white faces. list beside it in the same order, tap lights the band. see section 17 of the skill and JarFx in money/script.js." },
+        { t: "gem jar: reading the data.", d: "tapping thin spinning bands is hard, arrows beside the jar were bad, dimming everything else hides the whole. what works: a list beside the jar in layer order (ring in the band colour, name, amount left); tapping a row or a band lights that band while the jar keeps spinning and the row shows its extra numbers; page the list 5 at a time (the jar still shows all); jumping to a band on another page switches the page." },
+        { t: "gem jar: layout and pitfalls.", d: "flat inside its parent, not a card. jar left (about 5fr), list right (7fr), jar aligned to the top, stats (percent done, per month, empty by <month>) above the list. the colour mixer takes hex and [r,g,b]; the liquid cap ring uses the same half-step offset as the top side ring; scale = min(height/span, width/2.35) so it never clips; never gate the spin on os reduce-motion." },
         { t: "liquid glass (a second style).", d: "Apple-style translucent surfaces: backdrop blur (about 16-32px) + saturate, a white tint at 8-20% alpha, a 1px light inner border (white at 25-40%), a soft highlight on the top edge, and a gentle soft shadow. gradients and blur are allowed here, that is the point. needs something colorful behind it to refract. keep text contrast >= 4.5:1 (add a darker tint or solid fallback behind text). don't mix glass with the flat/ink-outline style in the same component." }
       ]
     },
@@ -202,6 +212,39 @@ window.SYSTEM = {
         { t: "16px side gutter", d: "no horizontal scroll at phone width." },
         { t: "color areas.", d: "primary and shape colors are the only large fills." }
       ]
+    },
+    {
+      id: "app", num: "13", title: "app behaviour", kicker: "apps", demo: null,
+      lead: "fixes charlie caught in the gif maker. check them on every app.",
+      rules: [
+        { t: "test the odd inputs.", d: "portrait source video (9:16, 1080x1920), very short clips, empty or cleared fields, a second drop while editing. the crop frame stays inside the video and the layout still balances." },
+        { t: "small glyphs need breathing room.", d: "in an icon the glyph fills about 60% of the tile with clear colour all around, never touching the edge (tray icon: 62% wide, 50% tall)." },
+        { t: "no dead helper text.", d: "don't explain what the ui already shows (no 'drag the amber window', no limit captions). show limits as live numbers: 5.0s / 12.8s max, est. file next to actual file." },
+        { t: "step counters count only the steps inside the app.", d: "upload is not a step: after it the flow reads 1 of 3 \u00b7 timing, 2 of 3 \u00b7 crop, 3 of 3 \u00b7 export (bar 33 / 67 / 100%). visuals that help the current decision get the free room; tapping a preview opens it full screen (tap or esc to close)." },
+        { t: "long work gets its own loading screen.", d: "rendering, exporting and uploading reuse the curtain in a render variant: the title becomes the action ('rendering'), a small frame mirrors what is being processed, a bar fills with a plain message and percent ('building your gif \u00b7 85%', 'done \u00b7 0.33 MB'), a beat at 100%, then it lifts onto the result. split it into coverIn(msg, render) and liftOut(). the last step's primary button is the action ('export gif'); on the result it becomes 'save gif'." },
+        { t: "verify the output, not just the ui.", d: "an exported gif once had 100 identical frames: it looked fine, it just did not move. wait for requestVideoFrameCallback (registered before setting currentTime, with a timeout) and check consecutive frames differ. play rendered media from frames on a canvas, not an <img> gif. every generated file gets a content check: frame count, frames differ, size, dimensions." },
+        { t: "every top-level constant is defined before first use.", d: "a $ helper used before its const broke a whole page once. after adding code, run the page and read the console." },
+      ]
+    },
+    {
+      id: "pptx", num: "14", title: "pptx & canva", kicker: "decks", demo: null,
+      lead: "decks follow the same rules, plus a few file-format traps.",
+      rules: [
+        { t: "canvas.", d: "13.333 x 7.5 in, background = the chosen paper colour, 12-col grid with 0.9in side margins, text boxes on the same left edge." },
+        { t: "fonts.", d: "use the chosen display font only if it is installed on charlie's pc (else Outfit); powerpoint falls back to calibri, so say so." },
+        { t: "no shadows.", d: "shape.shadow.inherit = False is not enough in libreoffice: also delete the shape's p:style element (el.remove(el.find(qn('p:style')))). no outline except the 2px ink outline where the style calls for it." },
+        { t: "list rows.", d: "divider, dot and text in one cell; the dot centred on the text box's middle; >= 0.1in between divider and 2-line text. heading boxes end before the next column starts. text over a circle only at >= 3:1 (4.5:1 small)." },
+        { t: "verify by rendering.", d: "soffice --headless --convert-to pdf, then look at it before delivering." },
+      ]
+    },
+    {
+      id: "code", num: "15", title: "reusable code", kicker: "pieces", demo: "code",
+      lead: "pieces charlie likes. copy them, don't rebuild them.",
+      rules: [
+        { t: "loading curtain.", d: "reference: gif-maker/index.html (#curtain, async function go). always the web animations api, which ignores the os reduce-motion that is on on charlie's pc. inner pieces rise 16px + fade, .5s, 60ms stagger." },
+        { t: "phone = steps, not scrolling.", d: "below 1024px the app fits 100dvh with no page scroll: one step at a time, bottom bar with progress + label ('2 of 4 \u00b7 crop') then back / next (equal columns, nowrap, 56px). step change: out 32px + fade 180ms, in from the other side 360ms. every step fits at 430x800 and 412x780." },
+        { t: "pwa icon kit.", d: "a small pil script (gif-maker/icons/make_icons.py) makes the set; the app's subject on the paper or dark tile + one accent ring, flat, two colours. add manifest.webmanifest and a small network-first service worker." },
+      ]
     }
   ],
 
@@ -221,6 +264,31 @@ h1,h2{font-weight:700;line-height:.95;letter-spacing:-.01em}
 .btn{border:2px solid var(--ink);border-radius:999px;background:var(--shape);box-shadow:4px 4px 0 var(--ink)}
 .btn:hover{transform:translate(2px,2px);box-shadow:2px 2px 0 var(--ink)}`,
 
+
+  code: [
+    { name: "curtain html", code: `<div id="curtain"><div class="cw"><strong>name <span>app</span></strong><div class="cbar"><i id="cbarI"></i></div><small id="cmsg">loading</small></div></div>` },
+    { name: "curtain css", code: `#curtain{position:fixed;inset:0;z-index:100;background:var(--primary);color:var(--paper);display:flex;align-items:center;justify-content:center;transform:translateY(101%);pointer-events:none;border-radius:50% 50% 0 0 / 96px 96px 0 0}` },
+    { name: "curtain js", code: `async function go(fn, msg){            // 1 cover  2 swap screens  3 loader  4 lift away
+  await c.animate([{transform:'translateY(101%)'},{transform:'translateY(0)'}],{duration:520,easing:'cubic-bezier(.7,0,.2,1)',fill:'forwards'}).finished
+  fn(); bar.animate([{width:'0%'},{width:'100%'}],{duration:700,fill:'forwards'}); await wait(780); playIntro()
+  await c.animate([{transform:'translateY(0)'},{transform:'translateY(-101%)'}],{duration:600,easing:'cubic-bezier(.7,0,.2,1)',fill:'forwards'}).finished
+  c.getAnimations().forEach(a=>a.cancel())   // reset to translateY(101%)
+}` },
+    { name: "phone bottom bar", code: `@media(max-width:1023.98px){
+  .app{height:100dvh;display:flex;flex-direction:column}
+  .steps{flex:1;min-height:0}          /* one .step visible at a time */
+  .bar{flex:none;padding:16px}         /* part of the layout, never position:fixed over content */
+  .bar .nav{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .bar button{height:56px;white-space:nowrap}
+}` },
+    { name: "pwa icon set", code: `icon-192.png        any       rounded
+icon-512.png        any       rounded
+icon-512-mask.png   maskable  full bleed, content in the central 80%
+apple-touch-icon    180       full bleed (ios rounds it)
+favicon.svg + .ico            simplified: no thin ring, main shape bigger
+manifest.webmanifest  name, short_name, start_url ./
+                      display standalone, background + theme = paper` }
+  ],
   recipes: [
     { name: "title", bg: "paper", html: "<b class=big>my <i>story</i></b><span class=c></span><span class=tag>label</span>" },
     { name: "section", bg: "green", html: "<b class=mid>section</b><span class=c2></span><span class=c3></span>" },
@@ -240,7 +308,9 @@ h1,h2{font-weight:700;line-height:.95;letter-spacing:-.01em}
     "contrast.py run on the chosen palette, no failing pair; contrast >= 3:1 large / 4.5:1 small; text on photos has a solid shape behind it",
     "shapes are flat, or deliberately liquid glass (never half and half); no emoji decoration",
     "one focal point; one handwritten accent at most; plenty of white space; no decorative mini label chips (eyebrow, version, date, count)",
+    "balanced: side-by-side panels share one height, weight is even across columns, cards are compact, the group is centred with equal margin above and below",
     "looks designed for this subject and mood, one consistent shape style. if it looks like a template or the last piece, redo it",
+    "screen changes are real animations (curved curtain + loader + rise), driven by the web animations api, not gated on reduce-motion; buttons show progress",
     "verified in Claude in Chrome before delivering (every web design job): JS spacing audit, real screenshots of each section, 390px mobile check; fix, re-check, then report",
     "judge it before showing it: does anything look awkward? weird? is it good from a UI/UX perspective? does it satisfy the brief checklist? fix fails, re-render, and report per take what passes, what was fixed, what is still weak"
   ],

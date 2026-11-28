@@ -201,6 +201,12 @@ pre .k{color:var(--mustard)}
 .steps li{counter-increment:s;display:grid;grid-template-columns:48px 1fr;gap:14px;padding:14px 0;border-top:2px solid var(--white)}
 .steps li::before{content:counter(s);width:40px;height:40px;border-radius:50%;background:var(--mustard);color:var(--ink);display:grid;place-items:center;font-weight:700;border:2px solid var(--ink)}
 footer{padding:48px 0;border-top:2px solid var(--ink);font-size:.9rem}
+#curtain{position:fixed;left:0;right:0;top:-160px;bottom:0;z-index:100;background:var(--green);color:var(--white);display:flex;align-items:center;justify-content:center;transform:translateY(101%);pointer-events:none;border-radius:50% 50% 0 0 / 96px 96px 0 0}
+#curtain .cw{display:flex;flex-direction:column;align-items:center;gap:16px;padding-top:160px}
+#curtain strong{font-size:2.618rem;line-height:1;font-weight:400}#curtain strong span{font-weight:700}
+#curtain .cbar{width:200px;height:8px;border-radius:999px;background:rgba(255,255,255,.25);overflow:hidden}
+#curtain .cbar i{display:block;height:100%;width:0;background:var(--white)}
+#curtain small{font-size:1rem}
 </style>
 </head>
 <body>
@@ -220,6 +226,7 @@ footer{padding:48px 0;border-top:2px solid var(--ink);font-size:.9rem}
 
 <footer><div class="wrap" id="foot"></div></footer>
 <div class="toast" id="toast">copied</div>
+<div id="curtain" aria-hidden="true"><div class="cw"><strong>design <span>system</span></strong><div class="cbar"><i id="cbarI"></i></div><small id="cmsg">loading</small></div></div>
 
 <script src="system-data.js"></script>
 <script>
@@ -312,11 +319,25 @@ const DEMOS = {
   recipes() {
     return `<div class="rc">${S.recipes.map(r => `<figure><div class="m ${r.bg}">${r.html}</div><figcaption>${r.name}</figcaption></figure>`).join('')}</div>`;
   },
+  code() {
+    return `<div class="row" style="align-items:center;margin-bottom:16px"><button class="btn" onclick="playCurtain()">play the curtain</button></div>` +
+      S.code.map((c, i) => `<h4>${esc(c.name)}</h4><div style="position:relative;margin-bottom:16px"><button class="btn copy" onclick="copy(window.SYSTEM.code[${i}].code,'${esc(c.name)} copied')">copy</button><pre>${esc(c.code)}</pre></div>`).join('');
+  },
   web() {
     const code = esc(S.css);
     return `<div style="position:relative"><button class="btn copy" onclick="copy(window.SYSTEM.css,'css copied')">copy</button><pre>${code}</pre></div>
       <div class="demo paper" style="margin-top:16px"><h4>live</h4><div class="row" style="align-items:center"><button class="btn">primary button</button><span class="label">label +250</span></div></div>`;
   }
+};
+
+window.playCurtain = async () => {
+  const c = $('#curtain'), bar = $('#cbarI'), ease = 'cubic-bezier(.7,0,.2,1)';
+  await c.animate([{transform:'translateY(101%)'},{transform:'translateY(0)'}],{duration:520,easing:ease,fill:'forwards'}).finished;
+  $('#cmsg').textContent = 'loading the next screen';
+  await bar.animate([{width:'0%'},{width:'100%'}],{duration:700,fill:'forwards'}).finished;
+  await new Promise(r => setTimeout(r, 80));
+  await c.animate([{transform:'translateY(0)'},{transform:'translateY(-101%)'}],{duration:600,easing:ease,fill:'forwards'}).finished;
+  c.getAnimations().forEach(a => a.cancel()); bar.getAnimations().forEach(a => a.cancel());
 };
 
 /* ---- build ---- */
@@ -329,20 +350,20 @@ S.sections.forEach((s, i) => {
   const dd = s.dos ? `<div class="cmp" style="margin-top:20px"><div class="demo paper" style="margin:0"><h4>do</h4>${s.dos.map(x => `<p>✓ ${esc(x)}</p>`).join('')}</div><div class="demo paper" style="margin:0"><h4>don't</h4>${s.donts.map(x => `<p>✗ ${esc(x)}</p>`).join('')}</div></div>` : '';
   main.insertAdjacentHTML('beforeend', `<section class="sec${dark ? ' dark' : ''}" id="${s.id}"><div class="wrap grid">
     <div class="side"><div class="num">${s.num}</div><h2>${esc(s.title)}</h2><p class="lead">${esc(s.lead)}</p></div>
-    <div>${demo ? `<div class="demo${s.demo === 'palette' || s.demo === 'web' ? ' paper' : ''}" style="${s.demo === 'type' || s.demo === 'scale' || s.demo === 'spacing' || s.demo === 'ratio' || s.demo === 'shapes' || s.demo === 'clarity' ? 'padding:0;border:0;background:none;overflow:visible' : ''}">${demo}</div>` : ''}${dd}<ul class="rules">${rules}</ul></div></div></section>`);
+    <div>${demo ? `<div class="demo${s.demo === 'palette' || s.demo === 'web' || s.demo === 'code' ? ' paper' : ''}" style="${s.demo === 'type' || s.demo === 'scale' || s.demo === 'spacing' || s.demo === 'ratio' || s.demo === 'shapes' || s.demo === 'clarity' ? 'padding:0;border:0;background:none;overflow:visible' : ''}">${demo}</div>` : ''}${dd}<ul class="rules">${rules}</ul></div></div></section>`);
 });
 
 /* checklist + extend */
 const saved = (() => { try { return JSON.parse(localStorage.getItem('cds-checklist') || '[]'); } catch (e) { return []; } })();
 main.insertAdjacentHTML('beforeend', `<section class="sec dark" id="checklist"><div class="wrap grid">
-  <div class="side"><div class="num">12</div><h2>checklist</h2><p class="lead">run it before delivering anything. all of it.</p><div class="prog" id="prog" style="margin-top:20px"></div></div>
+  <div class="side"><div class="num">${S.sections.length + 1}</div><h2>checklist</h2><p class="lead">run it before delivering anything. all of it.</p><div class="prog" id="prog" style="margin-top:20px"></div></div>
   <div><ul class="chk">${S.checklist.map((c, i) => `<li><label><input type="checkbox" data-i="${i}" ${saved.includes(i) ? 'checked' : ''}><span>${esc(c)}</span></label></li>`).join('')}</ul></div></div></section>
 <section class="sec" id="extend"><div class="wrap grid">
   <div class="side"><div class="num">+</div><h2>add more later</h2><p class="lead">Claude builds with this. this site is the written fallback, so the system survives without Claude.</p></div>
   <div><ol class="steps" style="color:var(--ink)">${S.extend.map(e => `<li style="border-color:var(--ink)"><span>${esc(e)}</span></li>`).join('')}</ol>
   <div class="demo paper" style="margin-top:20px"><h4>where things live</h4><p><code>design-system/system-data.js</code> content (edit this)<br><code>design-system/index.html</code> renderer + demos<br><code>${esc(S.meta.skill)}</code> the skill Claude loads</p></div></div></div></section>`);
 
-nav.insertAdjacentHTML('beforeend', '<a href="#checklist">12 checklist</a><a href="#extend">+ add more</a>');
+nav.insertAdjacentHTML('beforeend', '<a href="#checklist">' + (S.sections.length + 1) + ' checklist</a><a href="#extend">+ add more</a>');
 const prog = () => { const n = document.querySelectorAll('.chk input:checked').length; $('#prog').textContent = n + ' / ' + S.checklist.length; };
 document.querySelectorAll('.chk input').forEach(el => el.addEventListener('change', () => {
   const ids = [...document.querySelectorAll('.chk input:checked')].map(x => +x.dataset.i);
