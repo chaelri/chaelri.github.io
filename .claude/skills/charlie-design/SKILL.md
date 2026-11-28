@@ -233,6 +233,8 @@ The playable character for 3D pages/games. Reference implementation: `.claude/sk
 
 **Rig.** root (ground) > air (jump height) > flip (spins/flips about the body centre) > hips (bob, sway, twist; legs hang here) > spine (body gem; squash/stretch, lean) > neck (head; lags a beat, looks around) + shoulders (arms). `setView('gem'|'skeleton'|'both')`: skeleton = gold bone lines + pink joints drawn on top, gems as a faint wireframe.
 
+**Joints (optional).** `buildGemChibi({joints:true})` splits each arm and leg into two shards with an elbow/knee pivot (`parts.elbows`, `parts.knees`; hand = end of `parts.elbows[i]`, length `arms[i].userData.lowerLen`). Knees flex on the swing leg, jumps tuck, the bow draw folds the forearm. Used by the arena game; the default stays single-shard A.
+
 **Animations** (`play(name)`, every frame `tickGems(t)` + `update(dt)`): idle (breathe), idle2 (look around), idle3 (wave), walk, run (lean + bigger bob), jump (crouch, stretch, tuck, land squash), jump2 (spin star jump), doublejump (second kick + forward flip), hurt (knock back, head shake, red flash). Walk rules from chibi research: short quick steps, bob up while passing, squash on contact, hip sway + twist, head lags behind the body.
 
 **What Charlie rejected on the way:** floating shards orbiting the head; a gem heart in the middle of the body; the bean/pear body with separate feet and mitten hands (head merged into body, thin arms, blobby); auto-spinning previews (show a fixed 3/4 view, drag to turn).

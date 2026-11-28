@@ -65,7 +65,8 @@ const bump = (k) => Math.sin(Math.PI * clamp(k));
 const ease = (k) => k * k * (3 - 2 * k);
 const easeOut = (k) => 1 - (1 - k) * (1 - k);
 
-export function buildGemChibi({ palette = 'rose', eyes = false, gap = DIM.GAP } = {}) {
+export function buildGemChibi({ palette = 'rose', eyes = false, gap = DIM.GAP, joints = false } = {}) {
+  // joints:true splits each arm/leg into two shards with an elbow/knee pivot (used by the arena game; A stays single-shard by default)
   const flash = { value: 0 }, mats = [], gems = [], wires = [], bones = [];
   const mat = (role, spec) => { const m = gemMat('#fff', '#888', spec, flash); mats.push([m, role]); return m; };
   const body = mat('body'), limbM = mat('limb');
@@ -97,10 +98,21 @@ export function buildGemChibi({ palette = 'rose', eyes = false, gap = DIM.GAP } 
     for (const s of [-1, 1]) { const e = gem(EG, em, neck, s * 0.2, 0.3, 0.47); e.rotation.x = Math.PI / 2; e.scale.set(1, 1, 1.45); }
   }
   const LIMB = gemGeo(SHAPES.limb, 6);
-  const limb = (p, x, y, len, fat, s) => { const q = new THREE.Group(); q.position.set(x, y, 0); p.add(q); gem(LIMB, limbM, q).scale.set(fat, -len / 0.88, fat); q.userData.s = s; bone(q, [0, 0, 0], [0, -len, 0]); return q; };
+  const limb = (p, x, y, len, fat, s) => {
+    const q = new THREE.Group(); q.position.set(x, y, 0); p.add(q); q.userData.s = s;
+    if (!joints) { gem(LIMB, limbM, q).scale.set(fat, -len / 0.88, fat); bone(q, [0, 0, 0], [0, -len, 0]); q.userData.lower = null; return q; }
+    const up = len * 0.5, lo = len * 0.47, gj = len * 0.03;
+    gem(LIMB, limbM, q).scale.set(fat, -up / 0.88, fat);
+    const j = new THREE.Group(); j.position.y = -up - gj; q.add(j);
+    gem(LIMB, limbM, j).scale.set(fat * 0.92, -lo / 0.88, fat * 0.92);
+    bone(q, [0, 0, 0], [0, -up - gj, 0]); bone(j, [0, 0, 0], [0, -lo, 0]);
+    q.userData.lower = j; q.userData.lowerLen = lo; return q;
+  };
   const legs = [-1, 1].map((s) => limb(hips, s * 0.22, G > 0 ? 0 : 0.02, LEG, DIM.LEG_FAT, s));
   const shY = BODY * 0.88, shX = 0.6 + Math.max(G, 0) * 0.6 + 0.04;
   const arms = [-1, 1].map((s) => limb(spine, s * shX, shY, ARM, DIM.ARM_FAT, s));
+  const knees = legs.map((l) => l.userData.lower), elbows = arms.map((a) => a.userData.lower);
+  const bend = (arr, i, v) => { if (arr[i]) arr[i].rotation.x = v; }; // knee: + bends the shin back; elbow: - bends the forearm forward
   // the rest of the skeleton: root, pelvis, spine, clavicles, neck/head
   bone(inner, [0, 0, 0], [0, hipY, 0], false);
   for (const s of [-1, 1]) bone(hips, [0, 0, 0], [s * 0.22, 0, 0], false);
@@ -119,6 +131,7 @@ export function buildGemChibi({ palette = 'rose', eyes = false, gap = DIM.GAP } 
     spine.position.set(0, G, 0); spine.rotation.set(0, 0, 0); spine.scale.set(1, 1, 1);
     neck.rotation.set(0, 0, 0);
     legs.forEach((l) => l.rotation.set(0, 0, 0)); arms.forEach((a) => a.rotation.set(0, 0, a.userData.s * 0.1));
+    knees.forEach((k) => k && k.rotation.set(0, 0, 0)); elbows.forEach((k) => k && k.rotation.set(0, 0, 0)); bend(elbows, 0, -0.12); bend(elbows, 1, -0.12);
     flash.value = 0;
   };
   const squash = (k) => spine.scale.set(1 + k * 0.5, 1 - k, 1 + k * 0.5); // k>0 squash, k<0 stretch, volume kept roughly
@@ -130,11 +143,13 @@ export function buildGemChibi({ palette = 'rose', eyes = false, gap = DIM.GAP } 
     hips.position.y = hipY + c * bob; squash((1 - c) * 0.06); // bob up while passing, squash on contact
     hips.rotation.z = s * 0.06; hips.rotation.y = s * 0.13;
     neck.rotation.z = Math.sin(ph - 0.7) * 0.07; // the head lags a beat
+    const c2 = Math.cos(ph); bend(knees, 0, 0.12 + Math.max(0, -c2) * legA * 1.1); bend(knees, 1, 0.12 + Math.max(0, c2) * legA * 1.1);
+    bend(elbows, 0, -0.25 - armA * 0.35); bend(elbows, 1, -0.25 - armA * 0.35);
     return s;
   };
   const jumpArc = (t, t0, t1, peak) => { const u = seg(t, t0, t1); return { u, h: 4 * u * (1 - u) * peak }; };
-  const crouch = (k) => { hips.position.y = hipY - 0.12 * k; squash(0.15 * k); arms.forEach((a) => (a.rotation.x = 0.6 * k)); legs.forEach((l) => (l.rotation.x = -0.25 * k)); };
-  const land = (k) => { const b = bump(k); hips.position.y = hipY - 0.1 * b; squash(0.18 * b); };
+  const crouch = (k) => { hips.position.y = hipY - 0.12 * k; squash(0.15 * k); arms.forEach((a) => (a.rotation.x = 0.6 * k)); legs.forEach((l) => (l.rotation.x = -0.25 * k - (joints ? 0.4 * k : 0))); bend(knees, 0, 0.9 * k); bend(knees, 1, 0.9 * k); };
+  const land = (k) => { const b = bump(k); hips.position.y = hipY - 0.1 * b; squash(0.18 * b); if (joints) { legs.forEach((l) => (l.rotation.x = -0.35 * b)); bend(knees, 0, 0.75 * b); bend(knees, 1, 0.75 * b); } };
 
   const A = {
     idle: { len: 4, f: breathe },
@@ -146,7 +161,8 @@ export function buildGemChibi({ palette = 'rose', eyes = false, gap = DIM.GAP } 
     idle3: { len: 4, f(t) { // wave with the right arm
       breathe(t);
       const k = t < 0.4 ? ease(seg(t, 0, 0.4)) : t < 2.4 ? 1 : 1 - ease(seg(t, 2.4, 2.8)), r = arms[1];
-      r.rotation.z = 0.1 + k * (2.4 + (t > 0.4 && t < 2.4 ? Math.sin((t - 0.4) * 9) * 0.35 : 0));
+      r.rotation.z = 0.1 + k * (joints ? 2.2 : 2.4 + (t > 0.4 && t < 2.4 ? Math.sin((t - 0.4) * 9) * 0.35 : 0));
+      if (joints && elbows[1]) elbows[1].rotation.z = k * (0.5 + (t > 0.4 && t < 2.4 ? Math.sin((t - 0.4) * 9) * 0.6 : 0)); // wave from the elbow
       hips.rotation.z = -0.05 * k; neck.rotation.z = 0.12 * k;
     } },
     walk: { len: Math.PI * 2 / 7.5 * 2, f(t) { swingStep(t * 7.5, 0.7, 0.8, 0.08); } },
@@ -161,7 +177,7 @@ export function buildGemChibi({ palette = 'rose', eyes = false, gap = DIM.GAP } 
         const { u, h } = jumpArc(t, 0.18, 0.98, 1.5); air.position.y = h;
         squash(-0.12 * (1 - u) + 0.04 * u);
         arms.forEach((a) => (a.rotation.x = -2.2 * (1 - u) - 0.4 * u)); arms.forEach((a) => (a.rotation.z = a.userData.s * 0.3));
-        legs[0].rotation.x = -0.6 * bump(u); legs[1].rotation.x = 0.3 * bump(u);
+        legs[0].rotation.x = -0.6 * bump(u); legs[1].rotation.x = 0.3 * bump(u); bend(knees, 0, 1.1 * bump(u)); bend(knees, 1, 0.6 * bump(u));
       }
       if (t >= 0.98) land(seg(t, 0.98, 1.2));
     } },
@@ -186,6 +202,7 @@ export function buildGemChibi({ palette = 'rose', eyes = false, gap = DIM.GAP } 
         air.position.y = Math.max(0, h);
         const fl = ease(seg(t, 0.6, 1.08)); flip.rotation.x = Math.PI * 2 * fl; const tuck = bump(seg(t, 0.6, 1.08));
         legs.forEach((l) => (l.rotation.x = -1.3 * tuck)); arms.forEach((a) => (a.rotation.x = -1.1 * tuck)); neck.rotation.x = 0.3 * tuck;
+        bend(knees, 0, 1.6 * tuck); bend(knees, 1, 1.6 * tuck); bend(elbows, 0, -1.3 * tuck); bend(elbows, 1, -1.3 * tuck);
         if (t < 0.62) squash(0.1 * bump(seg(t, 0.55, 0.62)));
       }
       if (t >= 1.5) land(seg(t, 1.5, 1.72));
@@ -195,14 +212,14 @@ export function buildGemChibi({ palette = 'rose', eyes = false, gap = DIM.GAP } 
       spine.rotation.x = -0.45 * p; neck.rotation.x = -0.35 * p; neck.rotation.z = Math.sin(t * 30) * 0.1 * p;
       hips.position.z = -0.3 * p; air.position.y = 0.18 * bump(seg(t, 0, 0.35));
       arms.forEach((a) => { a.rotation.z = a.userData.s * (0.1 + 1.4 * p); a.rotation.x = -0.6 * p; });
-      legs[1].rotation.x = -0.45 * p; squash(-0.06 * p);
+      legs[1].rotation.x = -0.45 * p; squash(-0.06 * p); bend(knees, 1, 0.6 * p); bend(elbows, 0, -0.9 * p); bend(elbows, 1, -0.9 * p);
       flash.value = t < 0.5 && Math.sin(t * 40) > 0 ? 0.6 : 0;
     } },
   };
 
   let cur = 'idle', time = 0;
   const api = {
-    g, mats, parts: { air, flip, hips, spine, neck, legs, arms }, height: hipY + G + BODY + G + 0.64 * HEAD,
+    g, mats, parts: { air, flip, hips, spine, neck, legs, arms, knees, elbows }, height: hipY + G + BODY + G + 0.64 * HEAD,
     play(name) { if (A[name]) { cur = name; time = 0; } },
     get current() { return cur; },
     update(dt) {
