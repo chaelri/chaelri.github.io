@@ -22,12 +22,12 @@ export const ANIMS = ['idle', 'idle2', 'idle3', 'walk', 'run', 'jump', 'jump2', 
 const U = { uT: { value: 0 }, uL: { value: new THREE.Vector3(-0.45, 0.75, 0.55).normalize() } };
 export const tickGems = (t) => { U.uT.value = t; };
 const VS = `attribute float fid;varying vec3 vP;varying float vF;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);vP=mv.xyz;vF=fid;gl_Position=projectionMatrix*mv;}`;
-const FS = `uniform float uT;uniform vec3 uL;uniform vec3 uB;uniform vec3 uE;uniform float uSpec;uniform float uFlash;varying vec3 vP;varying float vF;
+const FS = `uniform float uT;uniform vec3 uL;uniform vec3 uB;uniform vec3 uE;uniform float uSpec;uniform float uFlash;uniform vec3 uFC;varying vec3 vP;varying float vF;
 void main(){vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));vec3 v=normalize(-vP);float d=max(0.,dot(n,uL));vec3 h=normalize(uL+v);
 float sp=pow(max(0.,dot(n,h)),22.);float tw=pow(max(0.,sin(uT*2.2+vF*1.7)),14.)*.5;
-vec3 c=mix(uE,uB,clamp(.25+d*1.1,0.,1.));c=mix(c,vec3(1.),clamp((sp*1.1+tw)*uSpec,0.,.9));c=mix(c,vec3(1.,.32,.42),uFlash);gl_FragColor=vec4(c,1.);}`;
-export function gemMat(b, e, spec = 0.6, flash = { value: 0 }) {
-  return new THREE.ShaderMaterial({ uniforms: { ...U, uB: { value: new THREE.Color(b) }, uE: { value: new THREE.Color(e) }, uSpec: { value: spec }, uFlash: flash }, vertexShader: VS, fragmentShader: FS, side: THREE.DoubleSide });
+vec3 c=mix(uE,uB,clamp(.25+d*1.1,0.,1.));c=mix(c,vec3(1.),clamp((sp*1.1+tw)*uSpec,0.,.9));c=mix(c,uFC,uFlash);gl_FragColor=vec4(c,1.);}`;
+export function gemMat(b, e, spec = 0.6, flash = { value: 0 }, flashColor = '#ff526b') { // flashColor: hurt tint (enemies use white)
+  return new THREE.ShaderMaterial({ uniforms: { ...U, uB: { value: new THREE.Color(b) }, uE: { value: new THREE.Color(e) }, uSpec: { value: spec }, uFlash: flash, uFC: { value: new THREE.Color(flashColor) } }, vertexShader: VS, fragmentShader: FS, side: THREE.DoubleSide });
 }
 
 // JarFx lathe: a [radius, y] profile, N sides, every other ring turned half a step, joined by triangles = cut-stone facets
