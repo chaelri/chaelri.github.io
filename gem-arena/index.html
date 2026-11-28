@@ -359,10 +359,6 @@ function spawnEnemy(type,x,z,el=ELS[Math.floor(Math.random()*3)],o={}){
   const W0=G.wave-1,elite=!T.boss&&!o.mini&&G.wave>=2&&Math.random()<.1+.02*G.wave,MX=Math.round(T.hp*(1+.18*W0)*(elite?2.5:1)*(o.mini?.4:1)),DM=(1+.08*W0)*(elite?1.4:1),SPD=Math.min(1.4,1+.03*W0)*(elite?1.12:1);
   const cols=golden?['#FFE08A','#9a6a0a']:ECOL[el][type],flash={value:0},mesh=new THREE.Mesh(tGeo[type],gemMat(cols[0],cols[1],.8,flash,'#ffffff'));mesh.scale.setScalar(T.size);mesh.castShadow=true;body.add(mesh);
   const ice=new THREE.Mesh(tGeo[type],new THREE.MeshBasicMaterial({color:0xcfefff,transparent:true,opacity:0,depthWrite:false}));ice.scale.setScalar(T.size*1.12);body.add(ice);
-  const ez=.36*T.size*(type==='golem'||type==='titan'?1.35:type==='mage'||type==='spitter'?1.05:1);
-  for(const s of[-1,1]){const e=new THREE.Mesh(eyeG,EYE_W);e.position.set(s*.15*T.size,T.eye*T.size,ez);e.scale.setScalar(T.size*1.2);body.add(e);
-    const pu=new THREE.Mesh(eyeG,EYE_P);pu.position.set(s*.15*T.size,T.eye*T.size-.01*T.size,ez+.055*T.size);pu.scale.setScalar(T.size*.62);body.add(pu);
-    if(type!=='mage'){const br=new THREE.Mesh(browG,EYE_P);br.position.set(s*.15*T.size,(T.eye+.12)*T.size,ez+.03*T.size);br.rotation.z=s*.45;br.scale.setScalar(T.size);body.add(br)}}
   decorate(type,body,T,cols);
   const bar=new THREE.Group(),inner=new THREE.Group();bar.add(inner);
   const bg=new THREE.Mesh(barG,barM.bg),ghost=new THREE.Mesh(barG,barM.ghost),fill=new THREE.Mesh(barG,barM.fill.clone());
