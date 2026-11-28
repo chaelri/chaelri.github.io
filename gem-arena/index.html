@@ -278,7 +278,7 @@ function badgeTex(el){const cv=document.createElement('canvas');cv.width=cv.heig
 const BADGE={};ELS.forEach(k=>BADGE[k]=new THREE.SpriteMaterial({map:badgeTex(k),depthTest:false}));
 
 // ================= hero + weapons =================
-let palKey='rose';try{palKey=localStorage.getItem('gemArenaPal')||'rose'}catch(e){}if(!PALS[palKey])palKey='rose';
+let palKey='rose',squashLand=0;try{palKey=localStorage.getItem('gemArenaPal')||'rose'}catch(e){}if(!PALS[palKey])palKey='rose';
 const hero=buildGemChibi({palette:palKey,joints:true});scene.add(hero.g);
 hero.g.traverse(o=>{if(o.isMesh&&o.material.isShaderMaterial)o.castShadow=true});
 const{arms,legs,spine,neck,flip,air,knees,elbows}=hero.parts,armL=arms[0],armR=arms[1],elL=elbows[0],elR=elbows[1];
@@ -311,8 +311,8 @@ setString(0);
 
 const WEAP={sword:{range:3,reach:2.7,cd:.24,len:.4,dmg:26},bow:{range:16,cd:.1,len:.5,dmg:20}};
 const P={x:0,z:0,vx:0,vz:0,kx:0,kz:0,face:Math.PI,hp:100,max:100,inv:0,hurtT:0,alive:true,deadT:0,weapon:'sword',elMode:'auto',el:'fire',cd:.4,atkT:-1,tgt:null,fired:false,
-  roll:0,rollCD:0,rdx:0,rdz:1,burn:0,burnTick:0,chill:0,combo:0,comboT:0,heartT:0,lv:1,xp:0,need:7,charge:0,swings:0,spinT:0,novaT:0,rollMax:.95,stormT:0,stormN:0,stormAcc:0,slots:[],acd:{},dashT:0,whirlT:0,quakeT:0,dHit:new Set(),buff:null,shield:0};
-const U={dmg:0,speed:0,multi:0,pierce:0,arc:0,spin:0,hp:0,move:0,crit:0,status:0,magnet:0,roll:0,nova:0,orbit:0,bolt:0,pulse:0,meteor:0,turret:0,dashs:0,whirl:0,quake:0};
+  roll:0,rollCD:0,rdx:0,rdz:1,burn:0,burnTick:0,chill:0,combo:0,comboT:0,heartT:0,lv:1,xp:0,need:7,charge:0,swings:0,spinT:0,novaT:0,rollMax:.95,stormT:0,stormN:0,stormAcc:0,slots:[],acd:{},dashT:0,whirlT:0,quakeT:0,dHit:new Set(),buff:null,shield:0,xT:0};
+const U={dmg:0,speed:0,multi:0,pierce:0,arc:0,spin:0,hp:0,move:0,crit:0,status:0,magnet:0,roll:0,nova:0,orbit:0,bolt:0,pulse:0,meteor:0,turret:0,dashs:0,whirl:0,quake:0,xslash:0};
 function setWeapon(w){P.weapon=w;P.atkT=-1;sword.visible=w==='sword';bow.visible=w==='bow';document.querySelectorAll('#weap .ib').forEach(b=>b.classList.toggle('on',b.dataset.w===w))}
 function setElMode(m){P.elMode=m;if(m!=='auto')applyEl(m);document.querySelectorAll('#els .ib').forEach(b=>b.classList.toggle('on',b.dataset.e===m))}
 function applyEl(el){if(P.el===el&&bladeM.userData.el===el)return;P.el=el;bladeM.userData.el=el;bladeM.uniforms.uB.value.set(EL[el].blade[0]);bladeM.uniforms.uE.value.set(EL[el].blade[1]);coreM.color.set(EL[el].c);nock.material=ARROW_M[el];
@@ -473,7 +473,8 @@ const UPS={dmg:['sharper gems','+20% damage'],speed:['quick hands','attacks 15% 
   pulse:['frost pulse','a cold wave knocks back, hurts and slows enemies near you',3,1],meteor:['gem meteor','a big crystal crashes on the toughest enemy',3,1],
   turret:['crystal turret','drops a gold turret that shoots for 8 seconds',3,1],
   dashs:['crystal dash','sword skill: lunge through enemies, cutting all in your path',3,1,1],whirl:['shard whirl','sword skill: spin for 1.2s slicing everything around you',3,1,1],
-  quake:['gem quake','sword skill: smash the ground, crystal spikes burst forward and stun',3,1,1]};
+  quake:['gem quake','sword skill: smash the ground, crystal spikes burst forward and stun',3,1,1],
+  xslash:['x slash','sword skill: leap in and carve an X, two cuts then a burst',3,1,1]};
 function renderXp(){$('lvN').textContent=P.lv;$('lvB').style.setProperty('--x',P.xp/P.need);$('lvT').textContent='lv '+P.lv;$('xpT').textContent=`${P.xp} / ${P.need} xp`}
 function gainXp(n){const lv0=P.lv;P.xp+=n;while(P.xp>=P.need){P.xp-=P.need;P.lv++;P.need=Math.round(4+P.lv*3.2);G.pendingLv++}renderXp();
   
@@ -496,21 +497,25 @@ function levelFx(){ // the moment: gold burst on the hero, big title, chime, the
   hitStop=Math.max(hitStop,.08);sfx('levelUp')}
 function openLevel(){if(G.paused||G.pendingLv<=0||!P.alive)return;G.paused=true;keys.clear();joy.x=joy.y=0;
   const pool=Object.keys(UPS).filter(k=>!(UPS[k][2]&&U[k]>=UPS[k][2])),pick=[];{const sk=pool.filter(k=>UPS[k][3]);if(sk.length&&Math.random()<.75){const k=sk[Math.floor(Math.random()*sk.length)];pick.push(k);pool.splice(pool.indexOf(k),1)}}while(pick.length<3&&pool.length)pick.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);
-  $('lvH').innerHTML=`level <b>${P.lv}</b>`;$('cards').innerHTML=pick.map((k,i)=>`<button class="card2${UPS[k][3]?' skill':''}" data-u="${k}"><kbd>${i+1}</kbd><b>${UPS[k][0]}</b><span>${UPS[k][1]}</span>${UPS[k][4]?`<i>${U[k]?'sword skill lv '+(U[k]+1):'new sword skill · press '+'ERC'[Math.min(P.slots.length,2)]}</i>`:UPS[k][3]?`<i>${U[k]?'skill lv '+(U[k]+1):'new skill'}</i>`:U[k]?`<i>owned ×${U[k]}</i>`:''}</button>`).join('');
+  $('lvH').innerHTML=`level <b>${P.lv}</b>`;$('cards').innerHTML=pick.map((k,i)=>`<button class="card2${UPS[k][3]?' skill':''}" data-u="${k}"><kbd>${i+1}</kbd><b>${UPS[k][0]}</b><span>${UPS[k][1]}</span>${UPS[k][4]?`<i>${U[k]?'sword skill lv '+(U[k]+1):'new sword skill · press '+'ERCX'[Math.min(P.slots.length,3)]}</i>`:UPS[k][3]?`<i>${U[k]?'skill lv '+(U[k]+1):'new skill'}</i>`:U[k]?`<i>owned ×${U[k]}</i>`:''}</button>`).join('');
   $('lvl').style.display='grid';[...$('cards').children].forEach((c,i)=>c.animate([{opacity:0,transform:'translateY(24px)'},{opacity:1,transform:'none'}],{duration:300,delay:i*70,fill:'backwards',easing:'cubic-bezier(.2,.8,.2,1)'}))}
-function choose(k){U[k]++;if(UPS[k][4]&&!P.slots.includes(k)&&P.slots.length<3){P.slots.push(k);renderActs()}if(k==='hp'){P.max+=25;P.hp=Math.min(P.max,P.hp+25);hpGhost=Math.min(hpGhost,P.hp);renderHp()}G.pendingLv--;$('lvl').style.display='none';G.paused=false;if(G.pendingLv>0)setTimeout(openLevel,200)}
+function choose(k){U[k]++;if(UPS[k][4]&&!P.slots.includes(k)&&P.slots.length<4){P.slots.push(k);renderActs()}if(k==='hp'){P.max+=25;P.hp=Math.min(P.max,P.hp+25);hpGhost=Math.min(hpGhost,P.hp);renderHp()}G.pendingLv--;$('lvl').style.display='none';G.paused=false;if(G.pendingLv>0)setTimeout(openLevel,200)}
 $('cards').onclick=e=>{const b=e.target.closest('.card2');if(b)choose(b.dataset.u)};
 // gem nova: charged by damage, big elemental blast, clears enemy bullets
 // ===== active sword skills (E / R / C in the order learned) =====
-const ACI={dashs:'<path d="M4 12h12M12 6l6 6-6 6M3 8h4M3 16h4"/>',whirl:'<path d="M12 4a8 8 0 1 1-8 8"/><path d="M4 12L2 9M4 12l3-2"/><circle cx="12" cy="12" r="2"/>',quake:'<path d="M3 20h18M6 20l2-8 2 8M11 20l2-12 2 12M16 20l2-6 2 6"/>'};
-const ACD={dashs:l=>6-(l-1),whirl:l=>8-1.5*(l-1),quake:l=>7-(l-1)},quakeG=gemGeo([[0,0],[.35,.1],[.4,.8],[.22,1.4],[0,1.9]],5);
-function renderActs(){const el=$('acts');if(!el)return;el.innerHTML=P.slots.map((k,i)=>`<button class="rb act" data-k="${k}" aria-label="${UPS[k][0]}" title="${UPS[k][0]}"><kbd>${'ERC'[i]}</kbd><svg viewBox="0 0 24 24">${ACI[k]}</svg></button>`).join('')}
+const ACI={xslash:'<path d="M5 5l14 14M19 5L5 19"/>',dashs:'<path d="M4 12h12M12 6l6 6-6 6M3 8h4M3 16h4"/>',whirl:'<path d="M12 4a8 8 0 1 1-8 8"/><path d="M4 12L2 9M4 12l3-2"/><circle cx="12" cy="12" r="2"/>',quake:'<path d="M3 20h18M6 20l2-8 2 8M11 20l2-12 2 12M16 20l2-6 2 6"/>'};
+const ACD={xslash:l=>7-(l-1),dashs:l=>6-(l-1),whirl:l=>8-1.5*(l-1),quake:l=>7-(l-1)},quakeG=gemGeo([[0,0],[.35,.1],[.4,.8],[.22,1.4],[0,1.9]],5);
+function renderActs(){const el=$('acts');if(!el)return;el.innerHTML=P.slots.map((k,i)=>`<button class="rb act" data-k="${k}" aria-label="${UPS[k][0]}" title="${UPS[k][0]}"><kbd>${'ERCX'[i]}</kbd><svg viewBox="0 0 24 24">${ACI[k]}</svg></button>`).join('')}
 $('acts').onclick=e=>{const b=e.target.closest('.act');if(b)castActive(b.dataset.k)};
 function castActive(k){if(!P.alive||G.paused)return;if(P.weapon!=='sword'){popNum(P.x,2.8,P.z,'sword skill','dot','#f5c76b');return}if((P.acd[k]||0)>0)return;
   P.acd[k]=ACD[k](U[k]);P.acdMax=P.acdMax||{};P.acdMax[k]=P.acd[k];P.atkT=-1;
   if(k==='dashs'){const tg=P.tgt;let dx,dz;if(tg){dx=tg.x-P.x;dz=tg.z-P.z}else{dx=Math.sin(P.face);dz=Math.cos(P.face)}const L=Math.hypot(dx,dz)||1;P.ddx=dx/L;P.ddz=dz/L;P.dashT=.28;P.inv=Math.max(P.inv,.36);P.dHit=new Set();sfx('roll');sfx('swing')}
   if(k==='whirl'){P.whirlT=1.2;P.wtick=0;P.wfx=0}
-  if(k==='quake'){P.quakeT=.4;P.quakeFired=false;sfx('rumble')}}
+  if(k==='quake'){P.quakeT=.4;P.quakeFired=false;sfx('rumble')}
+  if(k==='xslash'){const tg=P.tgt;let dx,dz;if(tg){dx=tg.x-P.x;dz=tg.z-P.z}else{dx=Math.sin(P.face);dz=Math.cos(P.face)}const L=Math.hypot(dx,dz)||1;P.xdx=dx/L;P.xdz=dz/L;P.xT=.7;P.x1=P.x2=P.x3=false;P.inv=Math.max(P.inv,.5);sfx('roll')}}
+function arcHit(dmg,reach,ang=1.3){for(const e of [...enemies,...rocks]){if(e.state==='spawn'||e.state==='dead')continue;const dx=e.x-P.x,dz=e.z-P.z,d=Math.hypot(dx,dz);
+  if(d<reach+e.T.r&&(d<e.T.r+.6||angDiff(P.face,Math.atan2(dx,dz))<ang)){if(e.isRock)hitRock(e,dmg);else hitEnemy(e,dmg,{x:P.x,z:P.z,kb:7,el:P.el,bonus:1,kind:'sword'})}}}
+function xBurst(){slashFx(false,.85,1.35);slashFx(false,-.85,1.35);arcHit(70+30*U.xslash,3.4,1.7);ringFx(P.x+P.xdx*2,P.z+P.xdz*2,0xffffff,.4,3,.3,.9);shake=Math.max(shake,.35);hitStop=Math.max(hitStop,.09);sfx('slam');sfx('weak')}
 function quakeLine(){const dx=Math.sin(P.face),dz=Math.cos(P.face),set=new Set();shake=Math.max(shake,.3);sfx('slam');ringFx(P.x+dx*1.2,P.z+dz*1.2,EL[P.el].hex,.3,2,.3,.8);
   for(let i=0;i<8;i++){const d=1.6+i*1.05,x=clamp(P.x+dx*d+rnd(-.25,.25),-ARENA+.5,ARENA-.5),z=clamp(P.z+dz*d+rnd(-.25,.25),-ARENA+.5,ARENA-.5),m=new THREE.Mesh(quakeG,ARROW_M[P.el]);
     m.position.set(x,-2,z);m.rotation.set(rnd(-.3,.3),rnd(0,6),rnd(-.3,.3));m.scale.setScalar(rnd(.7,1)*(1+.1*U.quake));m.castShadow=true;scene.add(m);fx.push({m,t:-i*.035,life:.75,kind:'qspike',x,z,set,el:P.el,up:false})}}
@@ -620,7 +625,7 @@ function reset(quiet){
   for(const e of enemies){scene.remove(e.g);if(e.ring)scene.remove(e.ring);if(e.slamRing)scene.remove(e.slamRing);if(e.line)scene.remove(e.line)}
   for(const a of arrows)scene.remove(a.m);for(const f of fx)scene.remove(f.m);for(const s of shards)scene.remove(s.m);for(const d of drops)scene.remove(d.m);for(const n of nums)n.el.remove();for(const p of eproj)scene.remove(p.m);for(const h of hazards)if(h.m)scene.remove(h.m);for(const f of falls)scene.remove(f.m);for(const o of xpOrbs)scene.remove(o.m);xpOrbs=[];
   enemies=[];arrows=[];fx=[];shards=[];nums=[];drops=[];eproj=[];hazards=[];falls=[];for(const k in U)U[k]=0;for(const m of orbitM)scene.remove(m);orbitM=[];for(const t2 of turrets)scene.remove(t2.m);turrets=[];Object.assign(SKT,{bolt:1,pulse:2,meteor:3,turret:2,oa:0});
-  Object.assign(P,{x:0,z:0,vx:0,vz:0,kx:0,kz:0,hp:100,inv:0,hurtT:0,alive:true,deadT:0,cd:.4,atkT:-1,tgt:null,roll:0,rollCD:0,burn:0,chill:0,combo:0,comboT:0,max:100,lv:1,xp:0,need:7,charge:0,swings:0,spinT:0,novaT:0,rollMax:.95,stormT:0,stormN:0,stormAcc:0,slots:[],acd:{},dashT:0,whirlT:0,quakeT:0,dHit:new Set(),buff:null,shield:0});renderActs();
+  Object.assign(P,{x:0,z:0,vx:0,vz:0,kx:0,kz:0,hp:100,inv:0,hurtT:0,alive:true,deadT:0,cd:.4,atkT:-1,tgt:null,roll:0,rollCD:0,burn:0,chill:0,combo:0,comboT:0,max:100,lv:1,xp:0,need:7,charge:0,swings:0,spinT:0,novaT:0,rollMax:.95,stormT:0,stormN:0,stormAcc:0,slots:[],acd:{},dashT:0,whirlT:0,quakeT:0,dHit:new Set(),buff:null,shield:0,xT:0});renderActs();
   Object.assign(G,{time:0,kills:0,wave:1,spawnT:.6,best:0,paused:false,pendingLv:0,boss:null,dmg:0,slowmo:0,title:false,event:null});applyEvolve(1,true);$('pause').style.display='none';hpGhost=100;$('boss').style.display='none';$('lvl').style.display='none';renderXp();hero.play('idle');$('over').style.display='none';renderHp();showCombo();placeRocks(true);if(quiet)return;toast('wave <b>1</b>');sfx('wave');
   ELS.forEach((el,i)=>{const a=i/3*Math.PI*2+.5;spawnEnemy('shard',Math.cos(a)*11,Math.sin(a)*11,el)});
 }
@@ -640,7 +645,7 @@ const keys=new Set();
 addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey)return;if(e.target.closest&&e.target.closest('textarea'))return;audio();if(G.title){if(e.code==='Enter'||e.code==='Space'){e.preventDefault();startGame()}return}if(e.code==='Escape'||e.code==='KeyP'){togglePause();return}if($('pause').style.display==='grid')return;if(G.paused&&$('lvl').style.display==='grid'){const i=['Digit1','Digit2','Digit3'].indexOf(e.code);if(i>=0){const b=$('cards').children[i];if(b)choose(b.dataset.u)}return}keys.add(e.code);
   if(e.code==='Digit1')setWeapon('sword');if(e.code==='Digit2')setWeapon('bow');if(e.code==='KeyQ')setWeapon(P.weapon==='sword'?'bow':'sword');
   
-  if(e.code==='Space'){tryRoll();e.preventDefault()}if(e.code==='KeyF')tryNova();{const si=['KeyE','KeyR','KeyC'].indexOf(e.code);if(si>=0&&P.alive&&P.slots[si])castActive(P.slots[si])}if(e.code==='KeyM')setMute(!muted);
+  if(e.code==='Space'){tryRoll();e.preventDefault()}if(e.code==='KeyF')tryNova();{const si=['KeyE','KeyR','KeyC','KeyX'].indexOf(e.code);if(si>=0&&P.alive&&P.slots[si])castActive(P.slots[si])}if(e.code==='KeyM')setMute(!muted);
   if(!P.alive&&(e.code==='Enter'||e.code==='KeyR')&&$('over').style.display==='grid')reset();
   if(e.code.startsWith('Arrow'))e.preventDefault()});
 addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',()=>keys.clear());
@@ -675,11 +680,11 @@ function step(dt,t,raw=dt){
   const s=Math.sin(YAW),c=Math.cos(YAW),SP=7.2*(1+.12*U.move)*(P.chill>0?.65:1)*(P.buff&&P.buff.type==='haste'?1.35:1),k=1-Math.exp(-14*raw);
   P.vx+=((ix*c-iz*s)*SP-P.vx)*k;P.vz+=((-ix*s-iz*c)*SP-P.vz)*k;
   P.kx*=Math.exp(-9*raw);P.kz*=Math.exp(-9*raw);
-  let mx=P.vx+P.kx,mz=P.vz+P.kz;if(P.roll>0){mx=P.rdx*12;mz=P.rdz*12}if(P.whirlT>0){mx*=.75;mz*=.75}if(P.dashT>0){mx=P.ddx*24;mz=P.ddz*24}
+  let mx=P.vx+P.kx,mz=P.vz+P.kz;if(P.roll>0){mx=P.rdx*12;mz=P.rdz*12}if(P.whirlT>0){mx*=.75;mz*=.75}if(P.dashT>0){mx=P.ddx*24;mz=P.ddz*24}if(P.xT>0){const xa=.7-P.xT;const v2=xa<.45?6.5:0;mx=P.xdx*v2;mz=P.xdz*v2}
   P.x=clamp(P.x+mx*raw,-ARENA+.6,ARENA-.6);P.z=clamp(P.z+mz*raw,-ARENA+.6,ARENA-.6);
   if(P.roll<=0&&P.dashT<=0)for(const e of enemies){if(e.state==='spawn')continue;const dx=P.x-e.x,dz=P.z-e.z,d=Math.hypot(dx,dz),m=e.T.r+.5;if(d<m&&d>1e-4){P.x=e.x+dx/d*m;P.z=e.z+dz/d*m}}
   for(const r of rocks){const dx=P.x-r.x,dz=P.z-r.z,d=Math.hypot(dx,dz),m=r.T.r+.5;if(d<m&&d>1e-4){P.x=r.x+dx/d*m;P.z=r.z+dz/d*m}}
-  P.inv=Math.max(0,P.inv-raw);P.hurtT=Math.max(0,P.hurtT-raw);P.roll=Math.max(0,P.roll-raw);P.dashT=Math.max(0,P.dashT-raw);P.whirlT=Math.max(0,P.whirlT-raw);P.quakeT=Math.max(0,P.quakeT-raw);for(const k in P.acd)P.acd[k]=Math.max(0,P.acd[k]-raw);
+  P.inv=Math.max(0,P.inv-raw);P.hurtT=Math.max(0,P.hurtT-raw);P.roll=Math.max(0,P.roll-raw);P.dashT=Math.max(0,P.dashT-raw);P.whirlT=Math.max(0,P.whirlT-raw);P.quakeT=Math.max(0,P.quakeT-raw);P.xT=Math.max(0,(P.xT||0)-raw);for(const k in P.acd)P.acd[k]=Math.max(0,P.acd[k]-raw);
   if(P.rollCD>0){P.rollCD-=raw;$('roll').style.setProperty('--p',1-Math.max(P.rollCD,0)/P.rollMax);if(P.rollCD<=0)$('roll').classList.add('ready')}
   if(P.burn>0){P.burn-=raw;P.burnTick-=raw;if(P.burnTick<=0&&P.alive){P.burnTick=.5;P.hp=Math.max(1,P.hp-2);hpGhostWait=.3;popNum(P.x,2.4,P.z,'-2','dot',EL.fire.c);renderHp()}}
   if(P.chill>0)P.chill-=raw;setStatusChips();
@@ -697,7 +702,7 @@ function step(dt,t,raw=dt){
   if(!best)for(const r of rocks){const d=Math.hypot(r.x-P.x,r.z-P.z)-r.T.r;if(d<Math.min(W.range,6)&&d<bd){bd=d;best=r}}
   P.tgt=best;P.cd-=dt*(1+.15*U.speed)*(P.buff&&P.buff.type==='haste'?1.4:1);
   if(P.elMode==='auto'&&best&&best.el)applyEl(counterOf(best.el));
-  if(P.alive&&P.hurtT<=0&&P.roll<=0&&P.stormT<=0&&P.dashT<=0&&P.whirlT<=0&&P.quakeT<=0&&P.atkT<0&&P.cd<=0&&best){P.atkT=0;P.fired=false;P.atkTgt=best;if(P.weapon==='sword')sfx('swing')}
+  if(P.alive&&P.hurtT<=0&&P.roll<=0&&P.stormT<=0&&P.dashT<=0&&P.whirlT<=0&&P.quakeT<=0&&!(P.xT>0)&&P.atkT<0&&P.cd<=0&&best){P.atkT=0;P.fired=false;P.atkTgt=best;if(P.weapon==='sword')sfx('swing')}
   if(P.atkT>=0){
     P.atkT+=dt*(1+.15*U.speed)*(P.buff&&P.buff.type==='haste'?1.4:1);const tg=P.atkTgt;
     if(P.weapon==='sword'){
@@ -711,6 +716,7 @@ function step(dt,t,raw=dt){
   if(P.dashT>0){for(const e of [...enemies,...rocks]){if(e.state==='spawn'||e.state==='dead'||P.dHit.has(e))continue;if(Math.hypot(e.x-P.x,e.z-P.z)<1.3+e.T.r){P.dHit.add(e);if(e.isRock)hitRock(e,60);else hitEnemy(e,45+20*U.dashs,{x:P.x-P.ddx,z:P.z-P.ddz,kb:9,el:P.el,bonus:1,kind:'sword'})}}if(Math.random()<.7)trail(P.x,1,P.z,P.el,.35,1.2)}
   if(P.whirlT>0){P.wtick-=dt;if(P.wtick<=0){P.wtick=.15;const RW=2.6+.3*U.whirl;for(const e of [...enemies,...rocks]){if(e.state==='spawn'||e.state==='dead')continue;if(Math.hypot(e.x-P.x,e.z-P.z)<RW+e.T.r){if(e.isRock)hitRock(e,14+6*U.whirl);else hitEnemy(e,14+6*U.whirl,{x:P.x,z:P.z,kb:4,el:P.el,bonus:1,kind:'skill'})}}}P.wfx-=dt;if(P.wfx<=0){P.wfx=.3;slashFx(true);sfx('swing')}}
   if(P.quakeT>0&&!P.quakeFired&&P.quakeT<.2){P.quakeFired=true;quakeLine()}
+  if(P.xT>0){P.face=Math.atan2(P.xdx,P.xdz);const xa=.7-P.xT;if(!P.x1&&xa>=.2){P.x1=true;slashFx(false,.85);arcHit(40+15*U.xslash,3);sfx('swing')}if(!P.x2&&xa>=.4){P.x2=true;slashFx(false,-.85);arcHit(40+15*U.xslash,3);sfx('swing')}if(!P.x3&&xa>=.5){P.x3=true;xBurst()}}
   const aim=P.atkT>=0&&P.atkTgt&&P.atkTgt.state!=='dead'?P.atkTgt:best;
   if(P.alive){if(P.roll>0)P.face=Math.atan2(P.rdx,P.rdz);else if(aim)P.face=angLerp(P.face,Math.atan2(aim.x-P.x,aim.z-P.z),1-Math.exp(-18*dt));else if(moving)P.face=angLerp(P.face,Math.atan2(P.vx,P.vz),1-Math.exp(-14*dt))}
 
@@ -731,6 +737,13 @@ function step(dt,t,raw=dt){
     }
   }else setString(0);
   if(P.roll>0){P.ghostT=(P.ghostT||0)-raw;if(P.ghostT<=0){P.ghostT=.05;afterimage()}}
+  if(P.xT>0){const a=.7-P.xT;hero.g.rotation.y=Math.atan2(P.xdx,P.xdz);const hop=Math.sin(Math.PI*clamp(a/.5));air.position.y=.75*hop;knees.forEach(k=>k.rotation.x=1.3*hop);legs.forEach(l=>l.rotation.x=-.5*hop);
+    let rx,rz,sy;if(a<.12){const k=ease(a/.12);rx=-2.6*k;rz=.9*k;sy=.45*k}
+    else if(a<.3){const k=easeOut(seg(a,.12,.24));rx=-2.6+2.3*k;rz=.9-1.9*k;sy=.45-.9*k}
+    else if(a<.34){const k=seg(a,.3,.34);rx=-.3-2.3*k;rz=-1+.1*k;sy=-.45}
+    else if(a<.48){const k=easeOut(seg(a,.34,.44));rx=-2.6+2.3*k;rz=-.9+1.8*k;sy=-.45+.9*k}
+    else{const k=ease(seg(a,.48,.7));rx=-.3+.3*k;rz=.9*(1-k);sy=.45*(1-k);if(a<.58)squashLand=1-seg(a,.48,.58)}
+    armR.rotation.set(rx,0,rz);elR.rotation.x=-.2;spine.rotation.y=sy;spine.rotation.x=.15;armL.rotation.set(-.7,0,-.6);elL.rotation.x=-.5}
   if(P.dashT>0){hero.g.rotation.y=Math.atan2(P.ddx,P.ddz);armR.rotation.set(-1.55,0,.1);elR.rotation.x=0;spine.rotation.x=.35;P.gT2=(P.gT2||0)-raw;if(P.gT2<=0){P.gT2=.035;afterimage()}}
   if(P.whirlT>0){P.wa=(P.wa||0)+raw*20;hero.g.rotation.y=P.wa;armR.rotation.set(-1.5,0,1.3);elR.rotation.x=0;armL.rotation.z=-1.2}
   if(P.quakeT>0){const qk=1-P.quakeT/.4;armR.rotation.set(qk<.5?-2.9*ease(qk*2):-2.9+2.5*easeOut((qk-.5)*2),0,0);elR.rotation.x=0;spine.rotation.x=qk<.5?-.2:.3}
@@ -887,10 +900,10 @@ function crescentGeo(r=2.1,span=2.3,N=20,full=false){const Pp=[],F=[];let id=0;
   for(let i=0;i<N;i++){const A=sec(i/N),B=sec((i+1)/N);for(let j=0;j<4;j++){const j2=(j+1)%4;Pp.push(...A[j],...B[j],...B[j2],...A[j],...B[j2],...A[j2]);F.push(id,id,id,id+1,id+1,id+1);id+=2}}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(Pp,3));g.setAttribute('fid',new THREE.Float32BufferAttribute(F,1));return g}
 const CRES=crescentGeo(),CRES_FULL=crescentGeo(2.2,Math.PI*2,40,true),chunkG=gemGeo([[0,0],[.16,.08],[.2,.22],[.13,.36],[0,.42]],5);
-function slashFx(spin){const g=new THREE.Group(),inner=new THREE.Group(),span=spin?Math.PI*2:2.3,sc=1+.2*U.arc;
+function slashFx(spin,tilt,scl){const g=new THREE.Group(),inner=new THREE.Group(),span=spin?Math.PI*2:2.3,sc=(1+.2*U.arc)*(scl||1);
   inner.add(new THREE.Mesh(spin?CRES_FULL:CRES,ARROW_M[P.el]));
   const gl=new THREE.Mesh(spin?new THREE.RingGeometry(1.7,2.5,48):new THREE.RingGeometry(1.7,2.35,32,1,-Math.PI/2-1.15,2.3),new THREE.MeshBasicMaterial({color:EL[P.el].hex,transparent:true,opacity:.4,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
-  gl.rotation.x=-Math.PI/2;inner.add(gl);inner.rotation.z=spin?0:.22;g.add(inner);g.position.set(P.x,1.05,P.z);g.rotation.y=P.face;scene.add(g);
+  gl.rotation.x=-Math.PI/2;inner.add(gl);inner.rotation.z=spin?0:(tilt??.22);g.add(inner);g.position.set(P.x,1.05,P.z);g.rotation.y=P.face;scene.add(g);
   fx.push({m:g,gl,t:0,life:.26,kind:'cres',base:sc,span,face:P.face,x:P.x,z:P.z,el:P.el,spin})}
 // gem nova wave: a ring of crystal chunks rolls out from the hero, hits enemies as it reaches them, shatters at the edge
 function novaWave(el,R){const n=40,ms=[];for(let i=0;i<n;i++){const m=new THREE.Mesh(chunkG,ARROW_M[el]);m.rotation.set(rnd(0,6),rnd(0,6),rnd(0,6));m.castShadow=true;scene.add(m);ms.push({m,a:i/n*Math.PI*2+rnd(-.04,.04),s:rnd(1,1.6),h:rnd(.3,1)})}
