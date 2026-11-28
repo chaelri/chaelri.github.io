@@ -951,16 +951,18 @@ function placeRocksAt(x,z){placeRocks(true);rocks.slice(1).forEach(r=>scene.remo
 function runDemo(id){reset(true);document.body.classList.add('demo');document.body.classList.remove('titling');$('title').style.display='none';G.title=false;G.demo=true;
   rocks.forEach(r=>scene.remove(r.g));rocks=[];const S=DEMOS[id]||{};Object.assign(DM,{S,t:0,ev:1.2,sp:0,ac:1.4,dr:0,sw:0});P.x=0;P.z=0;P.face=-2.356;
   setWeapon(S.w||'sword');setElMode(S.el||'auto');Object.assign(U,S.U||{});if(S.active){U[S.active]=2;P.slots=[S.active];renderActs()}
+  if(S.active||(S.every&&!S.move)||(S.U&&['orbit','bolt','pulse','meteor','turret'].some(k=>S.U[k])))G.noAttack=true;S.showcase=G.noAttack&&!S.enemy;
   if(S.evo){P.lv=12;applyEvolve(12,true)}if(S.gold)G.event={type:'gold',t:1e9};
   if(S.enemy){G.noAttack=true;if(S.enemy==='titan'){spawnEnemy('titan',-6.5,-6.5);const e=enemies[enemies.length-1];G.boss=e;e.cd=1.5;$('boss').style.display='flex'}
     else{const dd=S.enemy==='spitter'||S.enemy==='ram'?8:6;spawnEnemy(S.enemy,-.707*dd,-.707*dd,'fire');if(S.enemy==='mage')for(const o of[-1,1])spawnEnemy('bouncer',-3.2+o*1.6,-3.2-o*1.6,'water')}}}
 function demoTick(dt){const S=DM.S;if(!S)return;DM.t+=dt;if(P.hp<P.max*.5)P.hp=P.max;
   const alive=enemies.filter(e=>e.state!=='dead').length,want=S.dummies??(S.enemy?0:3);
   if(!S.enemy&&!S.swarm&&alive<want&&(DM.sp-=dt)<=0){DM.sp=.45;const a=-2.356+rnd(-.9,.9),d=S.far?rnd(7,9):rnd(3.5,5.5),el=S.dEl&&!S.mix?S.dEl:ELS[Math.floor(Math.random()*3)];
-    spawnEnemy(S.deaths?'bouncer':'shard',Math.sin(a)*d,Math.cos(a)*d,el,{elite:!!S.elite});const e=enemies[enemies.length-1];e.sp=0;e.cd=1e9;if(S.deaths){e.hp=e.max=1;e.ghost=1}}
+    spawnEnemy(S.deaths?'bouncer':'shard',Math.sin(a)*d,Math.cos(a)*d,el,{elite:!!S.elite});const e=enemies[enemies.length-1];e.sp=.3;e.cd=1e9;if(S.showcase){e.max*=3;e.hp=e.ghost=e.max}if(S.deaths){e.hp=e.max=1;e.ghost=1}}
   if(!S.move&&!(P.xT>0)&&!(P.dashT>0)&&!(P.roll>0)){const k=Math.min(1,dt*2.5);P.x+=(0-P.x)*k;P.z+=(0-P.z)*k}
   if(S.every&&(DM.ev-=dt)<=0){DM.ev=S.every[0];S.every[1]()}
-  if(S.active){P.acd[S.active]=0;if((DM.ac-=dt)<=0&&P.tgt){DM.ac=2.4;castActive(S.active)}}
+  if(S.active){P.acd[S.active]=0;const near=nearestFrom(P.x,P.z,20);if((DM.ac-=dt)<=0&&near){DM.ac=2;P.tgt=near;P.face=Math.atan2(near.x-P.x,near.z-P.z);castActive(S.active)}}
+  if(G.noAttack&&!S.enemy){const near=nearestFrom(P.x,P.z,20);if(near&&!(P.xT>0)&&!(P.dashT>0)&&!(P.whirlT>0))P.face=angLerp(P.face,Math.atan2(near.x-P.x,near.z-P.z),Math.min(1,dt*8))}
   if(S.move){const a=DM.t*1.1;joy.x=Math.cos(a)*.75;joy.y=Math.sin(a)*.75}
   if(S.rock&&!rocks.length)placeRocksAt(-2.2,-2.2);
   if(S.drops&&(DM.dr-=dt)<=0){DM.dr=1.6;P.hp=P.max-30;spawnDrop(-3.5+rnd(-2,2),-3.5+rnd(-2,2))}
