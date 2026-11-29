@@ -278,7 +278,7 @@ const SND={
   hurt:[[['impactPunch_heavy',.8,.9]],[['impactSoft_heavy',.8,.9]],[['error',.5,.8]]],
   slam:[[['impactPlate_heavy',.6,.8],['impactSoft_heavy',.6,.7],['explosionCrunch',.3,1,.6]],[['impactPlate_heavy',.6,.8],['impactSoft_heavy',.6,.7]],[['explosionCrunch',.6,.8]]],
   rumble:[[['lowFrequency_explosion',.45,.6,.5]],[['engineCircular',.3,.5]],[['lowFrequency_explosion',.4,.6]]],
-  spawn:[[['forceField',.2,1.2]],[['laserRetro',.15,.7]],[['maximize',.2,.8]]],
+  spawn:[[['impactGlass_light',.14,1.8,.25]],[],[['pluck',.12,1.6]]], // A soft crystal shimmer, B silent, C tiny pluck
   heal:[[['confirmation',.45,1]],[['glass',.5,1.2]],[['maximize',.45,1.1]]],
   roll:[[['clothBelt',.5,1],['footstep_grass',.35,1]],[['clothBelt',.6,1]],[['footstep_grass',.6,1]]],
   wave:[[['impactBell_heavy',.45,1]],[['bong',.5,1]],[['confirmation',.5,.8]]],
@@ -296,7 +296,7 @@ const SBUF={};let sndPick={},sndLoading=false;try{sndPick=JSON.parse(localStorag
 function loadSnd(a){if(sndLoading)return;sndLoading=true;for(const[b,fs]of Object.entries(SFILES))for(const f of fs)fetch('sfx/'+f).then(r=>r.arrayBuffer()).then(x=>a.decodeAudioData(x)).then(buf=>(SBUF[b]=SBUF[b]||[]).push(buf)).catch(()=>{})}
 function playS(b,vol,rate,cap,delay){const L=SBUF[b];if(!AC||!L||!L.length)return false;const s=AC.createBufferSource(),g=AC.createGain(),t=AC.currentTime+(delay||0);s.buffer=L[Math.floor(Math.random()*L.length)];s.playbackRate.value=rate*(.94+Math.random()*.12);
   g.gain.setValueAtTime(vol,t);s.connect(g);g.connect(master);s.start(t);if(cap){g.gain.setValueAtTime(vol,t+cap*.6);g.gain.linearRampToValueAtTime(0,t+cap);s.stop(t+cap+.02)}return true}
-function playMix(n,i,big){const C=SND[n];if(!C)return false;let ok=false;for(const[b,v,r,cap,dl]of C[i]||C[0])ok=playS(b,v*(big?1.35:1),r*(big?.82:1),cap,dl)||ok;return ok}
+function playMix(n,i,big){const C=SND[n];if(!C)return false;const L=C[i]||C[0];if(!L.length)return true;let ok=false;for(const[b,v,r,cap,dl]of L)ok=playS(b,v*(big?1.35:1),r*(big?.82:1),cap,dl)||ok;return ok}
 function sfx(n,...a){const now=performance.now();if(last[n]&&now-last[n]<28)return;last[n]=now;try{if(audio()&&playMix(n,sndPick[n]??0,n==='hit'&&a[0]))return}catch(e){}try{SFX[n](...a)}catch(e){}}
 const ICON_ON='<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>',ICON_OFF='<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 6M22 9l-5 6"/>';
 function setMute(m,save=true){muted=m;$('sndI').innerHTML=m?ICON_OFF:ICON_ON;if(save){try{localStorage.setItem('gemArenaMute',m?'1':'0')}catch(e){}}if(!m)audio()}
