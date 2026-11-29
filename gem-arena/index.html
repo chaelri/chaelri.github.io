@@ -146,6 +146,7 @@ body.demo #hud,body.demo #stats,body.demo #pz,body.demo #snd,body.demo #skills,b
 /* phone: joystick bottom-left, thumb cluster bottom-right (roll big, nova, sword skills above) */
 @media (pointer:coarse),(max-width:760px){
   html,body{touch-action:none;overscroll-behavior:none;-webkit-touch-callout:none}
+  button,.rb,.ib{touch-action:none;-webkit-tap-highlight-color:transparent}
   #stats{top:8px;padding:4px}#stats b{font-size:15px}
   #pz,#snd{top:8px}
   #hud{top:76px;padding:8px;gap:8px}
@@ -332,9 +333,9 @@ function applyEl(el){if(P.el===el&&bladeM.userData.el===el)return;P.el=el;bladeM
 const NOVA_I='<path d="M12 2v5M12 17v5M2 12h5M17 12h5M5 5l3.5 3.5M15.5 15.5L19 19M5 19l3.5-3.5M15.5 8.5L19 5"/>',STORM_I='<path d="M6 3v10M12 3v14M18 3v10"/><path d="M3 10l3 3 3-3M9 14l3 3 3-3M15 10l3 3 3-3"/>';
 const _setW=setWeapon;setWeapon=w=>{_setW(w);const n=$('nova');n.querySelector('svg').innerHTML=w==='bow'?STORM_I:NOVA_I;n.setAttribute('aria-label',w==='bow'?'Starfall':'Gem nova');n.title=w==='bow'?'starfall: arrows rain on every enemy near you':'gem nova: elemental blast around you'};
 setWeapon('sword');applyEl('fire');setElMode('auto');
-$('weap').onclick=e=>{const b=e.target.closest('.ib');if(b)setWeapon(b.dataset.w)};
+$('weap').addEventListener('pointerdown',e=>{const b=e.target.closest('.ib');if(b){e.preventDefault();setWeapon(b.dataset.w)}});
 
-$('roll').onclick=()=>tryRoll();
+$('roll').addEventListener('pointerdown',e=>{e.preventDefault();audio();tryRoll()});
 
 // ================= enemies =================
 const TYPES={
@@ -521,7 +522,7 @@ $('cards').onclick=e=>{const b=e.target.closest('.card2');if(b)choose(b.dataset.
 const ACI={xmark:'<path d="M4 4l16 16M20 4L4 20"/><path d="M3 21h18"/>',triplex:'<path d="M3 8l4 4M7 8l-4 4M10 8l4 4M14 8l-4 4M17 8l4 4M21 8l-4 4"/>',rush:'<path d="M4 18l5-6 4 4 7-10"/>',rising:'<path d="M12 20V4M6 10l6-6 6 6"/>',blink:'<circle cx="6" cy="12" r="2"/><circle cx="18" cy="12" r="2"/><path d="M9 12h6" stroke-dasharray="2 2"/>',cleave:'<path d="M4 20c4-12 12-12 16 0"/><path d="M12 4v6"/>',xslash:'<path d="M5 5l14 14M19 5L5 19"/>',dashs:'<path d="M4 12h12M12 6l6 6-6 6M3 8h4M3 16h4"/>',whirl:'<path d="M12 4a8 8 0 1 1-8 8"/><path d="M4 12L2 9M4 12l3-2"/><circle cx="12" cy="12" r="2"/>',quake:'<path d="M3 20h18M6 20l2-8 2 8M11 20l2-12 2 12M16 20l2-6 2 6"/>'};
 const ACD={xmark:l=>7-(l-1),triplex:l=>7-(l-1),rush:l=>6-(l-1),rising:l=>6-(l-1),blink:l=>8-(l-1),cleave:l=>7-(l-1),xslash:l=>7-(l-1),dashs:l=>6-(l-1),whirl:l=>8-1.5*(l-1),quake:l=>7-(l-1)},quakeG=gemGeo([[0,0],[.35,.1],[.4,.8],[.22,1.4],[0,1.9]],5);
 function renderActs(){const el=$('acts');if(!el)return;el.innerHTML=P.slots.map((k,i)=>`<button class="rb act" data-k="${k}" aria-label="${UPS[k][0]}" title="${UPS[k][0]}"><kbd>${'ERCX'[i]}</kbd><svg viewBox="0 0 24 24">${ACI[k]}</svg></button>`).join('')}
-$('acts').onclick=e=>{const b=e.target.closest('.act');if(b)castActive(b.dataset.k)};
+$('acts').addEventListener('pointerdown',e=>{const b=e.target.closest('.act');if(b){e.preventDefault();castActive(b.dataset.k)}});
 function castActive(k){if(!P.alive||G.paused)return;if(P.weapon!=='sword'){popNum(P.x,2.8,P.z,'sword skill','dot','#f5c76b');return}if((P.acd[k]||0)>0)return;
   P.acd[k]=ACD[k](U[k]);P.acdMax=P.acdMax||{};P.acdMax[k]=P.acd[k];P.atkT=-1;
   if(k==='dashs'){const tg=P.tgt;let dx,dz;if(tg){dx=tg.x-P.x;dz=tg.z-P.z}else{dx=Math.sin(P.face);dz=Math.cos(P.face)}const L=Math.hypot(dx,dz)||1;P.ddx=dx/L;P.ddz=dz/L;P.dashT=.28;P.inv=Math.max(P.inv,.36);P.dHit=new Set();sfx('roll');sfx('swing')}
@@ -590,7 +591,7 @@ function quakeLine(){const dx=Math.sin(P.face),dz=Math.cos(P.face),set=new Set()
 function tryNova(){if(!P.alive||P.charge<1||G.paused)return;P.charge=0;if(P.weapon==='bow'){P.stormT=1.7;P.stormN=0;P.stormAcc=0;sfx('levelUp');shake=.2;return}P.novaT=.45;const el=P.el,R2=6.5;
   novaWave(el,R2);
   for(const p of eproj)scene.remove(p.m);eproj=[];shake=.5;hitStop=.12;sfx('nova')}
-$('nova').onclick=()=>tryNova();
+$('nova').addEventListener('pointerdown',e=>{e.preventDefault();tryNova()});
 // titan boss every 4th wave
 function spawnBoss(){let x=0,z=0;for(let k=0;k<12;k++){x=rnd(-1,1)*(ARENA-4);z=rnd(-1,1)*(ARENA-4);if(Math.hypot(x-P.x,z-P.z)>12)break}
   spawnEnemy('titan',x,z);const e=enemies[enemies.length-1];G.boss=e;e.cd=2;
@@ -706,7 +707,7 @@ function startGame(){$('title').style.display='none';G.title=false;document.body
 $('pal').onclick=e=>{const b=e.target.closest('button');if(!b)return;palKey=b.dataset.k;hero.setPalette(palKey);try{localStorage.setItem('gemArenaPal',palKey)}catch(er){}document.querySelectorAll('#pal button').forEach(x=>x.classList.toggle('on',x===b));hero.play('jump2')};
 $('play').onclick=()=>{audio();startGame()};
 function togglePause(){if(G.title||!P.alive||$('lvl').style.display==='grid')return;const on=$('pause').style.display!=='grid';$('pause').style.display=on?'grid':'none';G.paused=on;keys.clear();joy.x=joy.y=0}
-$('pz').onclick=togglePause;$('resume').onclick=togglePause;$('restart').onclick=()=>reset();$('toTitle').onclick=showTitle;
+$('pz').addEventListener('pointerdown',e=>{e.preventDefault();togglePause()});$('resume').onclick=togglePause;$('restart').onclick=()=>reset();$('toTitle').onclick=showTitle;
 
 // ================= input =================
 const keys=new Set();
