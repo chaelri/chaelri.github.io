@@ -991,7 +991,7 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
       for(const e of [...enemies]){if(e.state==='spawn'||e.state==='dead'||f.hit.has(e))continue;if(Math.hypot(e.x-f.x,e.z-f.z)<r+e.T.r){f.hit.add(e);hitEnemy(e,60,{x:f.x,z:f.z,kb:12,el:f.el,bonus:1,kind:'nova'})}}
       for(const rk of [...rocks]){if(!f.hit.has(rk)&&Math.hypot(rk.x-f.x,rk.z-f.z)<r+rk.T.r){f.hit.add(rk);hitRock(rk,60)}}
       if(f.t>=f.life){for(const q of f.ms){const p2=q.m.position;shards.push({m:q.m,vx:Math.sin(q.a)*rnd(3,6),vz:Math.cos(q.a)*rnd(3,6),vy:rnd(2,5),rx:rnd(-8,8),rz:rnd(-8,8),t:0,life:rnd(.4,.7)});if(Math.random()<.4)trail(p2.x,p2.y,p2.z,f.el,.3,1.3)}f.ms=[]}}
-    else if(f.kind==='cres'){f.m.scale.setScalar(f.base*(.85+.15*easeOut(clamp(f.t/f.rev)))*(1-easeOut(seg(f.t,f.life-.1,f.life))));f.gl.material.opacity=.4*clamp(f.t/f.rev)*(1-k4)}
+    else if(f.kind==='cres'){f.m.scale.setScalar(f.base*(.85+.15*easeOut(clamp(f.t/f.rev))));f.blade.scale.y=1-.85*seg(f.t,f.life-.14,f.life);f.gl.material.opacity=.4*clamp(f.t/f.rev)*(1-k4)}
     else if(f.kind==='bolt'){f.mat.opacity=1-k4}
     else if(f.kind==='ghost'){f.mat.opacity=.4*(1-k4)*(1-k4)}
     else if(f.kind==='trail'){f.m.scale.setScalar(f.s0*(1-k4));f.m.rotation.y+=dt*8}
@@ -1015,8 +1015,9 @@ function slashFx(spin,tilt,scl,dir=1,o={}){const g=new THREE.Group(),inner=new T
   const gl=new THREE.Mesh(spin?new THREE.RingGeometry(1.7,2.5,48):new THREE.RingGeometry(1.7,2.35,32,1,-Math.PI/2-1.15,2.3),new THREE.MeshBasicMaterial({color:EL[P.el].hex,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
   gl.rotation.x=-Math.PI/2;inner.add(gl);const tl=spin?0:(tilt??.22);inner.rotation.z=dir<0?tl+Math.PI:tl;g.add(inner);
   const ang=o.ang??P.face;g.position.set(P.x,o.y??1.05+air.position.y*.85,P.z);g.rotation.y=ang;scene.add(g);
-  const f={m:g,gl,t:0,life:o.life||.26,rev:o.rev||.06,kind:'cres',base:sc,span,face:ang,x:P.x,z:P.z,el:P.el,spin};
-  blade.onBeforeRender=()=>{const r=easeOut(clamp(f.t/f.rev));geo.setDrawRange(0,Math.max(24,Math.ceil(r*n/24)*24))};fx.push(f)}
+  const f={m:g,gl,blade,t:0,life:o.life||.26,rev:o.rev||.06,kind:'cres',base:sc,span,face:ang,x:P.x,z:P.z,el:P.el,spin};
+  // fade: the tail dissolves along the swing and the band thins; nothing shrinks back toward the hero
+  blade.onBeforeRender=()=>{const r=easeOut(clamp(f.t/f.rev)),e=ease(seg(f.t,f.life-.14,f.life)),a=Math.floor(e*n/24)*24,b=Math.max(a+24,Math.ceil(r*n/24)*24);geo.setDrawRange(a,Math.min(n,b)-a)};fx.push(f)}
 // gem nova wave: a ring of crystal chunks rolls out from the hero, hits enemies as it reaches them, shatters at the edge
 function novaWave(el,R){const n=40,ms=[];for(let i=0;i<n;i++){const m=new THREE.Mesh(chunkG,ARROW_M[el]);m.rotation.set(rnd(0,6),rnd(0,6),rnd(0,6));m.castShadow=true;scene.add(m);ms.push({m,a:i/n*Math.PI*2+rnd(-.04,.04),s:rnd(1,1.6),h:rnd(.3,1)})}
   const lead=new THREE.Mesh(new THREE.RingGeometry(.94,1,64),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.8,blending:THREE.AdditiveBlending,depthWrite:false}));lead.rotation.x=-Math.PI/2;lead.position.set(P.x,.06,P.z);scene.add(lead);
