@@ -282,7 +282,7 @@ const BADGE={};ELS.forEach(k=>BADGE[k]=new THREE.SpriteMaterial({map:badgeTex(k)
 let palKey='rose',squashLand=0;try{palKey=localStorage.getItem('gemArenaPal')||'rose'}catch(e){}if(!PALS[palKey])palKey='rose';
 const hero=buildGemChibi({palette:palKey,joints:true});scene.add(hero.g);
 hero.g.traverse(o=>{if(o.isMesh&&o.material.isShaderMaterial)o.castShadow=true});
-const{arms,legs,spine,neck,flip,air,knees,elbows}=hero.parts,armL=arms[0],armR=arms[1],elL=elbows[0],elR=elbows[1];
+const{arms,legs,spine,neck,flip,air,knees,elbows,hips}=hero.parts,armL=arms[0],armR=arms[1],elL=elbows[0],elR=elbows[1];
 const FLASH=hero.mats[0][0].uniforms.uFlash,HAND=-armR.userData.lowerLen-.02;
 const bladeM=gemMat('#ffc2a0','#b8401a',1.4),coreM=new THREE.MeshBasicMaterial({color:0xff7a45,transparent:true,opacity:.6,blending:THREE.AdditiveBlending,depthWrite:false});
 const sword=new THREE.Group();sword.position.set(0,HAND,0);elR.add(sword);
@@ -312,8 +312,8 @@ setString(0);
 
 const WEAP={sword:{range:3,reach:2.7,cd:.24,len:.4,dmg:26},bow:{range:16,cd:.1,len:.5,dmg:20}};
 const P={x:0,z:0,vx:0,vz:0,kx:0,kz:0,face:Math.PI,hp:100,max:100,inv:0,hurtT:0,alive:true,deadT:0,weapon:'sword',elMode:'auto',el:'fire',cd:.4,atkT:-1,tgt:null,fired:false,
-  roll:0,rollCD:0,rdx:0,rdz:1,burn:0,burnTick:0,chill:0,combo:0,comboT:0,heartT:0,lv:1,xp:0,need:7,charge:0,swings:0,spinT:0,novaT:0,rollMax:.95,stormT:0,stormN:0,stormAcc:0,slots:[],acd:{},dashT:0,whirlT:0,quakeT:0,dHit:new Set(),buff:null,shield:0,xT:0};
-const U={dmg:0,speed:0,multi:0,pierce:0,arc:0,spin:0,hp:0,move:0,crit:0,status:0,magnet:0,roll:0,nova:0,orbit:0,bolt:0,pulse:0,meteor:0,turret:0,dashs:0,whirl:0,quake:0,xslash:0};
+  roll:0,rollCD:0,rdx:0,rdz:1,burn:0,burnTick:0,chill:0,combo:0,comboT:0,heartT:0,lv:1,xp:0,need:7,charge:0,swings:0,spinT:0,novaT:0,rollMax:.95,stormT:0,stormN:0,stormAcc:0,slots:[],acd:{},dashT:0,whirlT:0,quakeT:0,dHit:new Set(),buff:null,shield:0,xT:0,mv:null};
+const U={dmg:0,speed:0,multi:0,pierce:0,arc:0,spin:0,hp:0,move:0,crit:0,status:0,magnet:0,roll:0,nova:0,orbit:0,bolt:0,pulse:0,meteor:0,turret:0,dashs:0,whirl:0,quake:0,xslash:0,xmark:0,triplex:0,rush:0,rising:0,blink:0,cleave:0};
 function setWeapon(w){P.weapon=w;P.atkT=-1;sword.visible=w==='sword';bow.visible=w==='bow';document.querySelectorAll('#weap .ib').forEach(b=>b.classList.toggle('on',b.dataset.w===w))}
 function setElMode(m){P.elMode=m;if(m!=='auto')applyEl(m);document.querySelectorAll('#els .ib').forEach(b=>b.classList.toggle('on',b.dataset.e===m))}
 function applyEl(el){if(P.el===el&&bladeM.userData.el===el)return;P.el=el;bladeM.userData.el=el;bladeM.uniforms.uB.value.set(EL[el].blade[0]);bladeM.uniforms.uE.value.set(EL[el].blade[1]);coreM.color.set(EL[el].c);nock.material=ARROW_M[el];
@@ -475,7 +475,10 @@ const UPS={dmg:['sharper gems','+20% damage'],speed:['quick hands','attacks 15% 
   turret:['crystal turret','drops a gold turret that shoots for 8 seconds',3,1],
   dashs:['crystal dash','sword skill: lunge through enemies, cutting all in your path',3,1,1],whirl:['shard whirl','sword skill: spin for 1.2s slicing everything around you',3,1,1],
   quake:['gem quake','sword skill: smash the ground, crystal spikes burst forward and stun',3,1,1],
-  xslash:['x slash','sword skill: leap in and carve an X, two cuts then a burst',3,1,1]};
+  xslash:['x slash','sword skill: leap in and carve an X, two cuts then a burst',3,1,1],
+  xmark:['x mark','sword skill: carve a giant X into the ground, spikes burst along it',3,1,1,1],triplex:['triple x','sword skill: three X slashes fly at the enemy',3,1,1,1],
+  rush:['crescent rush','sword skill: three zig-zag dash slashes, then a spin',3,1,1,1],rising:['rising moon','sword skill: leap up with a rising slash that launches enemies',3,1,1,1],
+  blink:['prism step','sword skill: blink behind up to 5 enemies, cutting each',3,1,1,1],cleave:['moon cleave','sword skill: overhead slam sends a crescent wave along the ground',3,1,1,1]};
 function renderXp(){$('lvN').textContent=P.lv;$('lvB').style.setProperty('--x',P.xp/P.need);$('lvT').textContent='lv '+P.lv;$('xpT').textContent=`${P.xp} / ${P.need} xp`}
 function gainXp(n){if(G.demo)return;const lv0=P.lv;P.xp+=n;while(P.xp>=P.need){P.xp-=P.need;P.lv++;P.need=Math.round(4+P.lv*3.2);G.pendingLv++}renderXp();
   
@@ -497,15 +500,15 @@ function levelFx(){ // the moment: gold burst on the hero, big title, chime, the
   $('hud').animate([{boxShadow:'0 0 0 rgba(245,199,107,0)'},{boxShadow:'0 0 32px rgba(245,199,107,.8)'},{boxShadow:'0 8px 24px rgba(0,0,0,.35)'}],{duration:900});
   hitStop=Math.max(hitStop,.08);sfx('levelUp')}
 function openLevel(){if(G.paused||G.pendingLv<=0||!P.alive)return;G.paused=true;keys.clear();joy.x=joy.y=0;
-  const pool=Object.keys(UPS).filter(k=>!(UPS[k][2]&&U[k]>=UPS[k][2])),pick=[];{const sk=pool.filter(k=>UPS[k][3]);if(sk.length&&Math.random()<.75){const k=sk[Math.floor(Math.random()*sk.length)];pick.push(k);pool.splice(pool.indexOf(k),1)}}while(pick.length<3&&pool.length)pick.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);
+  const pool=Object.keys(UPS).filter(k=>!UPS[k][5]&&!(UPS[k][2]&&U[k]>=UPS[k][2])),pick=[];{const sk=pool.filter(k=>UPS[k][3]);if(sk.length&&Math.random()<.75){const k=sk[Math.floor(Math.random()*sk.length)];pick.push(k);pool.splice(pool.indexOf(k),1)}}while(pick.length<3&&pool.length)pick.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);
   $('lvH').innerHTML=`level <b>${P.lv}</b>`;$('cards').innerHTML=pick.map((k,i)=>`<button class="card2${UPS[k][3]?' skill':''}" data-u="${k}"><kbd>${i+1}</kbd><b>${UPS[k][0]}</b><span>${UPS[k][1]}</span>${UPS[k][4]?`<i>${U[k]?'sword skill lv '+(U[k]+1):'new sword skill · press '+'ERCX'[Math.min(P.slots.length,3)]}</i>`:UPS[k][3]?`<i>${U[k]?'skill lv '+(U[k]+1):'new skill'}</i>`:U[k]?`<i>owned ×${U[k]}</i>`:''}</button>`).join('');
   $('lvl').style.display='grid';[...$('cards').children].forEach((c,i)=>c.animate([{opacity:0,transform:'translateY(24px)'},{opacity:1,transform:'none'}],{duration:300,delay:i*70,fill:'backwards',easing:'cubic-bezier(.2,.8,.2,1)'}))}
 function choose(k){U[k]++;if(UPS[k][4]&&!P.slots.includes(k)&&P.slots.length<4){P.slots.push(k);renderActs()}if(k==='hp'){P.max+=25;P.hp=Math.min(P.max,P.hp+25);hpGhost=Math.min(hpGhost,P.hp);renderHp()}G.pendingLv--;$('lvl').style.display='none';G.paused=false;if(G.pendingLv>0)setTimeout(openLevel,200)}
 $('cards').onclick=e=>{const b=e.target.closest('.card2');if(b)choose(b.dataset.u)};
 // gem nova: charged by damage, big elemental blast, clears enemy bullets
 // ===== active sword skills (E / R / C in the order learned) =====
-const ACI={xslash:'<path d="M5 5l14 14M19 5L5 19"/>',dashs:'<path d="M4 12h12M12 6l6 6-6 6M3 8h4M3 16h4"/>',whirl:'<path d="M12 4a8 8 0 1 1-8 8"/><path d="M4 12L2 9M4 12l3-2"/><circle cx="12" cy="12" r="2"/>',quake:'<path d="M3 20h18M6 20l2-8 2 8M11 20l2-12 2 12M16 20l2-6 2 6"/>'};
-const ACD={xslash:l=>7-(l-1),dashs:l=>6-(l-1),whirl:l=>8-1.5*(l-1),quake:l=>7-(l-1)},quakeG=gemGeo([[0,0],[.35,.1],[.4,.8],[.22,1.4],[0,1.9]],5);
+const ACI={xmark:'<path d="M4 4l16 16M20 4L4 20"/><path d="M3 21h18"/>',triplex:'<path d="M3 8l4 4M7 8l-4 4M10 8l4 4M14 8l-4 4M17 8l4 4M21 8l-4 4"/>',rush:'<path d="M4 18l5-6 4 4 7-10"/>',rising:'<path d="M12 20V4M6 10l6-6 6 6"/>',blink:'<circle cx="6" cy="12" r="2"/><circle cx="18" cy="12" r="2"/><path d="M9 12h6" stroke-dasharray="2 2"/>',cleave:'<path d="M4 20c4-12 12-12 16 0"/><path d="M12 4v6"/>',xslash:'<path d="M5 5l14 14M19 5L5 19"/>',dashs:'<path d="M4 12h12M12 6l6 6-6 6M3 8h4M3 16h4"/>',whirl:'<path d="M12 4a8 8 0 1 1-8 8"/><path d="M4 12L2 9M4 12l3-2"/><circle cx="12" cy="12" r="2"/>',quake:'<path d="M3 20h18M6 20l2-8 2 8M11 20l2-12 2 12M16 20l2-6 2 6"/>'};
+const ACD={xmark:l=>7-(l-1),triplex:l=>7-(l-1),rush:l=>6-(l-1),rising:l=>6-(l-1),blink:l=>8-(l-1),cleave:l=>7-(l-1),xslash:l=>7-(l-1),dashs:l=>6-(l-1),whirl:l=>8-1.5*(l-1),quake:l=>7-(l-1)},quakeG=gemGeo([[0,0],[.35,.1],[.4,.8],[.22,1.4],[0,1.9]],5);
 function renderActs(){const el=$('acts');if(!el)return;el.innerHTML=P.slots.map((k,i)=>`<button class="rb act" data-k="${k}" aria-label="${UPS[k][0]}" title="${UPS[k][0]}"><kbd>${'ERCX'[i]}</kbd><svg viewBox="0 0 24 24">${ACI[k]}</svg></button>`).join('')}
 $('acts').onclick=e=>{const b=e.target.closest('.act');if(b)castActive(b.dataset.k)};
 function castActive(k){if(!P.alive||G.paused)return;if(P.weapon!=='sword'){popNum(P.x,2.8,P.z,'sword skill','dot','#f5c76b');return}if((P.acd[k]||0)>0)return;
@@ -513,7 +516,49 @@ function castActive(k){if(!P.alive||G.paused)return;if(P.weapon!=='sword'){popNu
   if(k==='dashs'){const tg=P.tgt;let dx,dz;if(tg){dx=tg.x-P.x;dz=tg.z-P.z}else{dx=Math.sin(P.face);dz=Math.cos(P.face)}const L=Math.hypot(dx,dz)||1;P.ddx=dx/L;P.ddz=dz/L;P.dashT=.28;P.inv=Math.max(P.inv,.36);P.dHit=new Set();sfx('roll');sfx('swing')}
   if(k==='whirl'){P.whirlT=1.2;P.wtick=0;P.wfx=0}
   if(k==='quake'){P.quakeT=.4;P.quakeFired=false;sfx('rumble')}
+  if(MOVES[k]){startMove(k);return}
   if(k==='xslash'){const tg=P.tgt;let dx,dz;if(tg){dx=tg.x-P.x;dz=tg.z-P.z}else{dx=Math.sin(P.face);dz=Math.cos(P.face)}const L=Math.hypot(dx,dz)||1;P.xdx=dx/L;P.xdz=dz/L;P.xT=.7;P.x1=P.x2=P.x3=false;P.inv=Math.max(P.inv,.5);sfx('roll')}}
+// ===== slash moves (character-driven sword skills) =====
+const MOVES={xmark:{len:.62},triplex:{len:1.0},rush:{len:.95},rising:{len:.8},blink:{len:1.05},cleave:{len:.95}};
+function startMove(k){const tg=P.tgt&&P.tgt.state!=='dead'?P.tgt:nearestFrom(P.x,P.z,16);let dx,dz;if(tg){dx=tg.x-P.x;dz=tg.z-P.z}else{dx=Math.sin(P.face);dz=Math.cos(P.face)}const L=Math.hypot(dx,dz)||1;
+  P.mv={k,t:0,dx:dx/L,dz:dz/L,tx:tg?tg.x:P.x+dx/L*3.5,tz:tg?tg.z:P.z+dz/L*3.5,ev:{},set:new Set(),ox:P.x,oz:P.z,vx:0,vz:0,list:null,lv:U[k]||1};P.face=Math.atan2(P.mv.dx,P.mv.dz);P.inv=Math.max(P.inv,.35);P.atkT=-1;sfx('swing')}
+function fireOnce(m,key,at,fn){if(!m.ev[key]&&m.t>=at){m.ev[key]=1;fn()}}
+function xMarkFx(cx,cz,ang,el,lv){const g=new THREE.Group();g.position.set(cx,.05,cz);g.rotation.y=ang;scene.add(g);const mats=[];
+  for(const s of[-1,1]){for(const[w,c,o]of[[1.3,EL[el].hex,.55],[.28,0xffffff,.9]]){const mt=new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false});mats.push([mt,o]);
+    const m=new THREE.Mesh(laneG,mt);m.rotation.set(-Math.PI/2,0,s*Math.PI/4);m.scale.set(w,12,1);g.add(m)}}
+  fx.push({m:g,t:0,life:1.4,kind:'xm',mats});const set=new Set();shake=Math.max(shake,.25);sfx('slam');
+  for(const s of[-1,1]){const a=ang+s*Math.PI/4;for(let d=-5.4;d<=5.41;d+=1.2){const x=clamp(cx+Math.sin(a)*d,-ARENA+.5,ARENA-.5),z=clamp(cz+Math.cos(a)*d,-ARENA+.5,ARENA-.5),m=new THREE.Mesh(quakeG,ARROW_M[el]);
+    m.position.set(x,-2,z);m.rotation.set(rnd(-.3,.3),rnd(0,6),rnd(-.3,.3));m.scale.setScalar(rnd(.55,.8));m.castShadow=true;scene.add(m);fx.push({m,t:-Math.abs(d)*.035-.05,life:.8,kind:'qspike',x,z,set,el,up:false,dmg:45+20*lv})}}}
+function xProj(x,z,dx,dz,el,lv){const g=new THREE.Group(),mt=new THREE.MeshBasicMaterial({color:EL[el].hex,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false}),wt=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.95,blending:THREE.AdditiveBlending,depthWrite:false});
+  for(const s of[-1,1]){const b=new THREE.Mesh(new THREE.BoxGeometry(.3,2.6,.08),mt);b.rotation.z=s*Math.PI/4;g.add(b);const c=new THREE.Mesh(new THREE.BoxGeometry(.08,2.4,.06),wt);c.rotation.z=s*Math.PI/4;g.add(c)}
+  g.position.set(x,1.1,z);g.rotation.y=Math.atan2(dx,dz);scene.add(g);fx.push({m:g,t:0,life:.7,kind:'xproj',x,z,dx,dz,el,lv,set:new Set(),mats:[mt,wt]})}
+function cWave(x,z,dx,dz,el,lv){const g=new THREE.Group(),inner=new THREE.Group();inner.add(new THREE.Mesh(CRES,ARROW_M[el]));inner.rotation.set(0,0,Math.PI/2);inner.scale.setScalar(.75);g.add(inner);
+  g.position.set(x,.2,z);g.rotation.y=Math.atan2(dx,dz);scene.add(g);fx.push({m:g,t:0,life:.6,kind:'cwave',x,z,dx,dz,el,lv,set:new Set(),sp:0})}
+function moveTick(dt){const m=P.mv,lv=m.lv;m.t+=dt;m.vx=m.vz=0;P.face=Math.atan2(m.dx,m.dz);
+  if(m.k==='xmark'){fireOnce(m,'a',.16,()=>{slashFx(false,.85);sfx('swing')});fireOnce(m,'b',.32,()=>{slashFx(false,-.85);sfx('swing')});fireOnce(m,'x',.36,()=>xMarkFx(m.tx,m.tz,Math.atan2(m.dx,m.dz),P.el,lv))}
+  if(m.k==='triplex'){for(let i=0;i<3;i++)fireOnce(m,'s'+i,.18+i*.3,()=>{slashFx(false,.85,.8);slashFx(false,-.85,.8);xProj(P.x+m.dx,P.z+m.dz,m.dx,m.dz,P.el,lv);sfx('swing')})}
+  if(m.k==='rush'){for(let i=0;i<3;i++){const a=.05+i*.24,b=a+.15;if(m.t>=a&&m.t<b){const zz=(i%2?1:-1)*.45,ca=Math.cos(zz),sa=Math.sin(zz),dx=m.dx*ca+m.dz*sa,dz=-m.dx*sa+m.dz*ca;m.vx=dx*22;m.vz=dz*22;P.face=Math.atan2(dx,dz)}
+      fireOnce(m,'r'+i,b,()=>{slashFx(false,i%2?.6:-.6);arcHit(30+12*lv,2.8,1.4);sfx('swing')})}
+    fireOnce(m,'spin',.8,()=>{slashFx(true);arcHit(40+15*lv,3.2,Math.PI);shake=Math.max(shake,.2)})}
+  if(m.k==='rising'){if(m.t>.15&&m.t<.35){m.vx=m.dx*5;m.vz=m.dz*5}
+    fireOnce(m,'up',.2,()=>{slashFx(false,Math.PI/2,1.1);sfx('swing');for(const e of [...enemies]){if(e.state==='spawn'||e.state==='dead')continue;const ddx=e.x-P.x,ddz=e.z-P.z,d=Math.hypot(ddx,ddz);
+      if(d<3.4+e.T.r&&angDiff(P.face,Math.atan2(ddx,ddz))<1.2){if(!e.T.boss)e.lift=1;hitEnemy(e,50+20*lv,{x:P.x,z:P.z,kb:2,el:P.el,bonus:1,kind:'sword'})}}})}
+  if(m.k==='blink'){if(!m.list){m.list=enemies.filter(e=>e.state!=='spawn'&&e.state!=='dead'&&Math.hypot(e.x-P.x,e.z-P.z)<12).sort((a,b)=>Math.hypot(a.x-P.x,a.z-P.z)-Math.hypot(b.x-P.x,b.z-P.z)).slice(0,5)}
+    m.list.forEach((e,i)=>fireOnce(m,'b'+i,.08+i*.15,()=>{if(e.state==='dead')return;afterimage();const ddx=e.x-P.x,ddz=e.z-P.z,L=Math.hypot(ddx,ddz)||1;P.x=e.x+ddx/L*1.3;P.z=e.z+ddz/L*1.3;m.dx=-ddx/L;m.dz=-ddz/L;P.face=Math.atan2(m.dx,m.dz);
+      slashFx(false,rnd(-.9,.9));hitEnemy(e,35+15*lv,{x:P.x,z:P.z,kb:4,el:P.el,bonus:1,kind:'sword'});trail(P.x,1,P.z,P.el,.4,1.4);sfx('roll')}));
+    fireOnce(m,'home',.08+m.list.length*.15+.1,()=>{afterimage();P.x=m.ox;P.z=m.oz;ringFx(P.x,P.z,EL[P.el].hex,.3,1.6,.3,.8)})}
+  if(m.k==='cleave'){if(m.t<.35){m.vx=m.dx*5.5;m.vz=m.dz*5.5}fireOnce(m,'slam',.38,()=>{slashFx(false,Math.PI/2,1.5);cWave(P.x+m.dx,P.z+m.dz,m.dx,m.dz,P.el,lv);shake=Math.max(shake,.3);sfx('slam')})}
+  if(m.t>=MOVES[m.k].len)P.mv=null}
+function movePose(raw){const m=P.mv;if(!m)return;const t=m.t;hero.g.rotation.y=P.face;
+  const cut=(a,b,s)=>{const k=easeOut(seg(t,a,b));armR.rotation.set(-2.6+2.3*k,0,s*(.9-1.8*k));spine.rotation.y=s*(.45-.9*k);elR.rotation.x=-.2};
+  if(m.k==='xmark'){if(t<.16)cut(.02,.14,1);else if(t<.34)cut(.2,.31,-1);else{armR.rotation.set(-.2,0,.2);spine.rotation.x=.25}}
+  if(m.k==='triplex'){const i=Math.min(2,Math.floor(t/.3)),lt=t-i*.3;cut(i*.3+.02,i*.3+.16,i%2?-1:1);if(lt>.18)armR.rotation.set(-1.5,0,0)}
+  if(m.k==='rush'){spine.rotation.x=.35;armR.rotation.set(-1.4,0,Math.sin(t*20)*.8);elR.rotation.x=0;if(t>.78){P.wa=(P.wa||0)+raw*22;hero.g.rotation.y=P.wa}}
+  if(m.k==='rising'){const crouch=t<.15?ease(t/.15):0,up=Math.sin(Math.PI*clamp((t-.15)/.6));air.position.y=1.6*up;hips.position.y-=.15*crouch;knees.forEach(k=>k.rotation.x=1.2*crouch+.8*up);
+    armR.rotation.set(t<.2?.6:-2.9*easeOut(seg(t,.2,.32)),0,.1);elR.rotation.x=0;spine.rotation.x=t<.2?.3:-.25}
+  if(m.k==='blink'){armR.rotation.set(-1.5,0,.6);elR.rotation.x=0;spine.rotation.x=.3}
+  if(m.k==='cleave'){const up=Math.sin(Math.PI*clamp(t/.38));air.position.y=1.2*up;knees.forEach(k=>k.rotation.x=1.1*up);
+    armR.rotation.set(t<.3?-2.9*ease(t/.3):-2.9+2.8*easeOut(seg(t,.3,.42)),0,0);elR.rotation.x=t<.3?-1:0;spine.rotation.x=t<.3?-.3:.45}}
 function arcHit(dmg,reach,ang=1.3){for(const e of [...enemies,...rocks]){if(e.state==='spawn'||e.state==='dead')continue;const dx=e.x-P.x,dz=e.z-P.z,d=Math.hypot(dx,dz);
   if(d<reach+e.T.r&&(d<e.T.r+.6||angDiff(P.face,Math.atan2(dx,dz))<ang)){if(e.isRock)hitRock(e,dmg);else hitEnemy(e,dmg,{x:P.x,z:P.z,kb:7,el:P.el,bonus:1,kind:'sword'})}}}
 function xBurst(){slashFx(false,.85,1.35);slashFx(false,-.85,1.35);arcHit(70+30*U.xslash,3.4,1.7);ringFx(P.x+P.xdx*2,P.z+P.xdz*2,0xffffff,.4,3,.3,.9);shake=Math.max(shake,.35);hitStop=Math.max(hitStop,.09);sfx('slam');sfx('weak')}
@@ -626,7 +671,7 @@ function reset(quiet){
   for(const e of enemies){scene.remove(e.g);if(e.ring)scene.remove(e.ring);if(e.slamRing)scene.remove(e.slamRing);if(e.line)scene.remove(e.line)}
   for(const a of arrows)scene.remove(a.m);for(const f of fx)scene.remove(f.m);for(const s of shards)scene.remove(s.m);for(const d of drops)scene.remove(d.m);for(const n of nums)n.el.remove();for(const p of eproj)scene.remove(p.m);for(const h of hazards)if(h.m)scene.remove(h.m);for(const f of falls)scene.remove(f.m);for(const o of xpOrbs)scene.remove(o.m);xpOrbs=[];
   enemies=[];arrows=[];fx=[];shards=[];nums=[];drops=[];eproj=[];hazards=[];falls=[];for(const k in U)U[k]=0;for(const m of orbitM)scene.remove(m);orbitM=[];for(const t2 of turrets)scene.remove(t2.m);turrets=[];Object.assign(SKT,{bolt:1,pulse:2,meteor:3,turret:2,oa:0});
-  Object.assign(P,{x:0,z:0,vx:0,vz:0,kx:0,kz:0,hp:100,inv:0,hurtT:0,alive:true,deadT:0,cd:.4,atkT:-1,tgt:null,roll:0,rollCD:0,burn:0,chill:0,combo:0,comboT:0,max:100,lv:1,xp:0,need:7,charge:0,swings:0,spinT:0,novaT:0,rollMax:.95,stormT:0,stormN:0,stormAcc:0,slots:[],acd:{},dashT:0,whirlT:0,quakeT:0,dHit:new Set(),buff:null,shield:0,xT:0});renderActs();
+  Object.assign(P,{x:0,z:0,vx:0,vz:0,kx:0,kz:0,hp:100,inv:0,hurtT:0,alive:true,deadT:0,cd:.4,atkT:-1,tgt:null,roll:0,rollCD:0,burn:0,chill:0,combo:0,comboT:0,max:100,lv:1,xp:0,need:7,charge:0,swings:0,spinT:0,novaT:0,rollMax:.95,stormT:0,stormN:0,stormAcc:0,slots:[],acd:{},dashT:0,whirlT:0,quakeT:0,dHit:new Set(),buff:null,shield:0,xT:0,mv:null});renderActs();
   Object.assign(G,{time:0,kills:0,wave:1,spawnT:.6,best:0,paused:false,pendingLv:0,boss:null,dmg:0,slowmo:0,title:false,event:null,demo:false,noAttack:false});applyEvolve(1,true);$('pause').style.display='none';hpGhost=100;$('boss').style.display='none';$('lvl').style.display='none';renderXp();hero.play('idle');$('over').style.display='none';renderHp();showCombo();placeRocks(true);if(quiet)return;toast('wave <b>1</b>');sfx('wave');
   ELS.forEach((el,i)=>{const a=i/3*Math.PI*2+.5;spawnEnemy('shard',Math.cos(a)*11,Math.sin(a)*11,el)});
 }
@@ -681,7 +726,7 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
   const s=Math.sin(YAW),c=Math.cos(YAW),SP=7.2*(1+.12*U.move)*(P.chill>0?.65:1)*(P.buff&&P.buff.type==='haste'?1.35:1),k=1-Math.exp(-14*raw);
   P.vx+=((ix*c-iz*s)*SP-P.vx)*k;P.vz+=((-ix*s-iz*c)*SP-P.vz)*k;
   P.kx*=Math.exp(-9*raw);P.kz*=Math.exp(-9*raw);
-  let mx=P.vx+P.kx,mz=P.vz+P.kz;if(P.roll>0){mx=P.rdx*12;mz=P.rdz*12}if(P.whirlT>0){mx*=.75;mz*=.75}if(P.dashT>0){mx=P.ddx*24;mz=P.ddz*24}if(P.xT>0){const xa=.7-P.xT;const v2=xa<.45?6.5:0;mx=P.xdx*v2;mz=P.xdz*v2}
+  let mx=P.vx+P.kx,mz=P.vz+P.kz;if(P.roll>0){mx=P.rdx*12;mz=P.rdz*12}if(P.whirlT>0){mx*=.75;mz*=.75}if(P.dashT>0){mx=P.ddx*24;mz=P.ddz*24}if(P.xT>0){const xa=.7-P.xT;const v2=xa<.45?6.5:0;mx=P.xdx*v2;mz=P.xdz*v2}if(P.mv){mx=P.mv.vx;mz=P.mv.vz}
   P.x=clamp(P.x+mx*raw,-ARENA+.6,ARENA-.6);P.z=clamp(P.z+mz*raw,-ARENA+.6,ARENA-.6);
   if(P.roll<=0&&P.dashT<=0)for(const e of enemies){if(e.state==='spawn')continue;const dx=P.x-e.x,dz=P.z-e.z,d=Math.hypot(dx,dz),m=e.T.r+.5;if(d<m&&d>1e-4){P.x=e.x+dx/d*m;P.z=e.z+dz/d*m}}
   for(const r of rocks){const dx=P.x-r.x,dz=P.z-r.z,d=Math.hypot(dx,dz),m=r.T.r+.5;if(d<m&&d>1e-4){P.x=r.x+dx/d*m;P.z=r.z+dz/d*m}}
@@ -703,7 +748,7 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
   if(!best)for(const r of rocks){const d=Math.hypot(r.x-P.x,r.z-P.z)-r.T.r;if(d<Math.min(W.range,6)&&d<bd){bd=d;best=r}}
   P.tgt=best;P.cd-=dt*(1+.15*U.speed)*(P.buff&&P.buff.type==='haste'?1.4:1);
   if(P.elMode==='auto'&&best&&best.el)applyEl(counterOf(best.el));
-  if(P.alive&&P.hurtT<=0&&P.roll<=0&&P.stormT<=0&&P.dashT<=0&&P.whirlT<=0&&P.quakeT<=0&&!(P.xT>0)&&!G.noAttack&&P.atkT<0&&P.cd<=0&&best){P.atkT=0;P.fired=false;P.atkTgt=best;if(P.weapon==='sword')sfx('swing')}
+  if(P.alive&&P.hurtT<=0&&P.roll<=0&&P.stormT<=0&&P.dashT<=0&&P.whirlT<=0&&P.quakeT<=0&&!(P.xT>0)&&!P.mv&&!G.noAttack&&P.atkT<0&&P.cd<=0&&best){P.atkT=0;P.fired=false;P.atkTgt=best;if(P.weapon==='sword')sfx('swing')}
   if(P.atkT>=0){
     P.atkT+=dt*(1+.15*U.speed)*(P.buff&&P.buff.type==='haste'?1.4:1);const tg=P.atkTgt;
     if(P.weapon==='sword'){
@@ -716,6 +761,7 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
   }
   if(P.dashT>0){for(const e of [...enemies,...rocks]){if(e.state==='spawn'||e.state==='dead'||P.dHit.has(e))continue;if(Math.hypot(e.x-P.x,e.z-P.z)<1.3+e.T.r){P.dHit.add(e);if(e.isRock)hitRock(e,60);else hitEnemy(e,45+20*U.dashs,{x:P.x-P.ddx,z:P.z-P.ddz,kb:9,el:P.el,bonus:1,kind:'sword'})}}if(Math.random()<.7)trail(P.x,1,P.z,P.el,.35,1.2)}
   if(P.whirlT>0){P.wtick-=dt;if(P.wtick<=0){P.wtick=.15;const RW=2.6+.3*U.whirl;for(const e of [...enemies,...rocks]){if(e.state==='spawn'||e.state==='dead')continue;if(Math.hypot(e.x-P.x,e.z-P.z)<RW+e.T.r){if(e.isRock)hitRock(e,14+6*U.whirl);else hitEnemy(e,14+6*U.whirl,{x:P.x,z:P.z,kb:4,el:P.el,bonus:1,kind:'skill'})}}}P.wfx-=dt;if(P.wfx<=0){P.wfx=.3;slashFx(true);sfx('swing')}}
+  if(P.mv)moveTick(dt);
   if(P.quakeT>0&&!P.quakeFired&&P.quakeT<.2){P.quakeFired=true;quakeLine()}
   if(P.xT>0){P.face=Math.atan2(P.xdx,P.xdz);const xa=.7-P.xT;if(!P.x1&&xa>=.2){P.x1=true;slashFx(false,.85);arcHit(40+15*U.xslash,3);sfx('swing')}if(!P.x2&&xa>=.4){P.x2=true;slashFx(false,-.85);arcHit(40+15*U.xslash,3);sfx('swing')}if(!P.x3&&xa>=.5){P.x3=true;xBurst()}}
   const aim=P.atkT>=0&&P.atkTgt&&P.atkTgt.state!=='dead'?P.atkTgt:best;
@@ -738,6 +784,7 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
     }
   }else setString(0);
   if(P.roll>0){P.ghostT=(P.ghostT||0)-raw;if(P.ghostT<=0){P.ghostT=.05;afterimage()}}
+  if(P.mv)movePose(raw);
   if(P.xT>0){const a=.7-P.xT;hero.g.rotation.y=Math.atan2(P.xdx,P.xdz);const hop=Math.sin(Math.PI*clamp(a/.5));air.position.y=.75*hop;knees.forEach(k=>k.rotation.x=1.3*hop);legs.forEach(l=>l.rotation.x=-.5*hop);
     let rx,rz,sy;if(a<.12){const k=ease(a/.12);rx=-2.6*k;rz=.9*k;sy=.45*k}
     else if(a<.3){const k=easeOut(seg(a,.12,.24));rx=-2.6+2.3*k;rz=.9-1.9*k;sy=.45-.9*k}
@@ -761,7 +808,7 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
     if(e.state==='spawn'){const k2=easeOut(clamp(e.t/.7));e.g.position.y=-1.6+1.6*k2;if(e.t>=.7){e.state='chase';e.t=0}}
     else{
       if(!tickStatuses(e,dt))continue;
-      e.g.position.y=0;const stuck=e.frozen>0||e.stun>0,slow=(e.chill>0?.55:1)*e.sp;
+      e.g.position.y=0;if(e.lift>0){e.lift-=dt;e.g.position.y=2.2*Math.sin(Math.PI*clamp(1-e.lift));e.stun=Math.max(e.stun||0,.05)}const stuck=e.frozen>0||e.stun>0,slow=(e.chill>0?.55:1)*e.sp;
       if(e.state!=='dash'&&e.state!=='charge'&&!(e.state==='wind'&&e.atk==='charge')&&!stuck)e.face=angLerp(e.face,Math.atan2(dx,dz),1-Math.exp(-8*dt));
       let mv=0;
       if(stuck){if(e.slamRing){scene.remove(e.slamRing);e.slamRing=null}}
@@ -874,9 +921,15 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
   // ---- fx ----
   for(const f of [...fx]){f.t+=dt;const k4=clamp(f.t/f.life);
     if(f.kind==='ring'){f.m.scale.setScalar(f.r0+(f.r1-f.r0)*easeOut(k4));f.mat.opacity=f.op*(f.life>.5?.5+.5*k4:1-k4)}
+    else if(f.kind==='xm'){const a=k4<.1?k4/.1:1-seg(k4,.6,1);for(const[mt,o]of f.mats)mt.opacity=o*a}
+    else if(f.kind==='xproj'){const sp=16;f.x+=f.dx*sp*dt;f.z+=f.dz*sp*dt;f.m.position.set(f.x,1.1,f.z);f.m.scale.setScalar(1+.4*k4);f.mats[0].opacity=.85*(1-k4*k4);f.mats[1].opacity=.95*(1-k4*k4);if(Math.random()<.7)trail(f.x,1.1,f.z,f.el,.3,1.1);
+      for(const e of [...enemies,...rocks]){if(e.state==='spawn'||e.state==='dead'||f.set.has(e))continue;if(Math.hypot(e.x-f.x,e.z-f.z)<1.3+e.T.r){f.set.add(e);if(e.isRock)hitRock(e,40);else hitEnemy(e,35+15*f.lv,{x:f.x-f.dx,z:f.z-f.dz,kb:5,el:f.el,bonus:1,kind:'sword'})}}}
+    else if(f.kind==='cwave'){const sp=18;f.x+=f.dx*sp*dt;f.z+=f.dz*sp*dt;f.m.position.set(f.x,.2,f.z);f.sp-=dt;
+      if(f.sp<=0){f.sp=.05;const m2=new THREE.Mesh(quakeG,ARROW_M[f.el]);const x2=clamp(f.x,-ARENA+.5,ARENA-.5),z2=clamp(f.z,-ARENA+.5,ARENA-.5);m2.position.set(x2,-2,z2);m2.rotation.set(rnd(-.3,.3),rnd(0,6),rnd(-.3,.3));m2.scale.setScalar(rnd(.45,.65));scene.add(m2);fx.push({m:m2,t:0,life:.6,kind:'qspike',x:x2,z:z2,set:f.set,el:f.el,up:false,dmg:0})}
+      for(const e of [...enemies,...rocks]){if(e.state==='spawn'||e.state==='dead'||f.set.has(e))continue;if(Math.hypot(e.x-f.x,e.z-f.z)<1.5+e.T.r){f.set.add(e);if(e.isRock)hitRock(e,60);else hitEnemy(e,55+25*f.lv,{x:f.x-f.dx,z:f.z-f.dz,kb:8,el:f.el,bonus:1,kind:'sword'})}}}
     else if(f.kind==='qspike'){const q=f.t;f.m.position.y=q<0?-2:-2*(1-easeOut(clamp(q/.07)))-2*clamp((q-.45)/.25);
-      if(!f.up&&q>=0){f.up=true;for(const e of [...enemies]){if(e.state==='spawn'||e.state==='dead'||f.set.has(e))continue;if(Math.hypot(e.x-f.x,e.z-f.z)<1.2+e.T.r){f.set.add(e);e.stun=Math.max(e.stun||0,.9);hitEnemy(e,40+20*U.quake,{x:f.x,z:f.z-1,kb:3,el:f.el,bonus:1,kind:'skill'})}}
-        for(const rk of [...rocks])if(!f.set.has(rk)&&Math.hypot(rk.x-f.x,rk.z-f.z)<1.2+rk.T.r){f.set.add(rk);hitRock(rk,50)}
+      if(!f.up&&q>=0){f.up=true;if(f.dmg!==0)for(const e of [...enemies]){if(e.state==='spawn'||e.state==='dead'||f.set.has(e))continue;if(Math.hypot(e.x-f.x,e.z-f.z)<1.2+e.T.r){f.set.add(e);e.stun=Math.max(e.stun||0,.9);hitEnemy(e,f.dmg??(40+20*U.quake),{x:f.x,z:f.z-1,kb:3,el:f.el,bonus:1,kind:'skill'})}}
+        if(f.dmg!==0)for(const rk of [...rocks])if(!f.set.has(rk)&&Math.hypot(rk.x-f.x,rk.z-f.z)<1.2+rk.T.r){f.set.add(rk);hitRock(rk,50)}
         for(let j=0;j<3;j++){const cm=new THREE.Mesh(shardG,ARROW_M[f.el]);cm.position.set(f.x,.3,f.z);scene.add(cm);shards.push({m:cm,vx:rnd(-2,2),vz:rnd(-2,2),vy:rnd(3,5),rx:rnd(-8,8),rz:rnd(-8,8),t:0,life:.5})}trail(f.x,.3,f.z,f.el,.4,1.5)}}
     else if(f.kind==='nwave'){const r=.8+(f.R-.8)*easeOut(k4);f.m.scale.setScalar(r);f.m.material.opacity=.8*(1-k4);
       for(const q of f.ms){q.m.position.set(f.x+Math.sin(q.a)*r,.2+q.h*Math.sin(Math.PI*Math.min(1,k4*1.4)),f.z+Math.cos(q.a)*r);q.m.scale.setScalar(q.s*(.6+.6*Math.sin(Math.PI*k4)+.2));q.m.rotation.x+=dt*6}
@@ -939,7 +992,7 @@ const roll1=()=>{P.rollCD=0;tryRoll()},ult=()=>{P.charge=1;tryNova()};
 const DEMOS={'auto attack + auto aim':{},'auto element':{mix:1},'roll':{every:[1.1,roll1],move:1},'sword':{},'bow':{w:'bow',far:1},
   'fire → burn':{el:'fire',dEl:'nature'},'water → chill / freeze':{el:'water',dEl:'fire'},'nature → root + heal':{el:'nature',dEl:'water'},'weak / resist':{el:'fire',mix:1},
   'gem nova':{every:[2.6,ult],dummies:6},'starfall':{w:'bow',every:[3.2,ult],dummies:6,far:1},
-  'crystal dash':{active:'dashs'},'shard whirl':{active:'whirl'},'gem quake':{active:'quake'},'x slash (new)':{active:'xslash'},
+  'crystal dash':{active:'dashs'},'shard whirl':{active:'whirl'},'gem quake':{active:'quake'},'x slash (new)':{active:'xslash'},'x slash':{active:'xslash'},'x mark':{active:'xmark',dummies:5},'triple x':{active:'triplex',far:1,dummies:4},'crescent rush':{active:'rush'},'rising moon':{active:'rising',dummies:4},'prism step':{active:'blink',dummies:5,spread:1},'moon cleave':{active:'cleave',far:1,dummies:4},
   'prism orbit':{U:{orbit:2},dummies:4},'chain spark':{U:{bolt:2},dummies:5},'frost pulse':{U:{pulse:2},dummies:4},'gem meteor':{U:{meteor:2},dummies:4},'crystal turret':{U:{turret:1},dummies:4},
   'sharper gems':{U:{dmg:3}},'quick hands':{U:{speed:3}},'split arrow':{w:'bow',U:{multi:2},far:1},'piercing arrows':{w:'bow',U:{pierce:2},far:1,dummies:5},'wide slash':{U:{arc:2}},'whirlwind':{U:{spin:1}},
   'hardened core':{},'light step':{U:{move:3},move:1},'facet crit':{U:{crit:5}},'elemental mastery':{U:{status:1},el:'water',dEl:'fire'},'gem magnet':{U:{magnet:2},drops:1,dummies:0},'nimble':{U:{roll:2},every:[.7,roll1],move:1},'nova core':{every:[2.6,ult]},
