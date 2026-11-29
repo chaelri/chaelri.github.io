@@ -158,6 +158,17 @@ body.demo #hud,body.demo #stats,body.demo #pz,body.demo #snd,body.demo #skills,b
   #skills{top:auto;bottom:calc(196px + env(safe-area-inset-bottom));left:24px;transform:none;width:auto;justify-content:flex-start}
   #combo{top:30%}
 }
+/* phone HUD: one slim strip */
+@media (pointer:coarse),(max-width:760px){
+  #hud{top:60px;left:12px;right:12px;padding:6px 8px;gap:8px;flex-wrap:nowrap;align-items:center;border-radius:13px}
+  #lvB{width:40px;height:40px}#lvB small{display:none}#lvB b{font-size:15px}
+  #hp{order:0;flex:1;width:auto;min-width:0;padding:0;gap:3px}
+  #hpTop{font-size:12px;line-height:14px}#hpTop b{font-size:12px}#xpT{display:none}#pst span{font-size:12px;line-height:14px;padding:0 6px}
+  #hpBar{height:8px}#xpBar{height:3px}
+  #weap{padding:2px}#weap .ib{width:34px;height:34px}#weap svg{width:16px;height:16px}
+  #stats{padding:2px 4px}#stats div{min-width:56px;padding:0 6px}#stats small{font-size:12px;line-height:14px}
+  #tlwFab{right:auto;left:24px;bottom:186px}
+}
 </style>
 </head>
 <body>
@@ -476,9 +487,9 @@ const UPS={dmg:['sharper gems','+20% damage'],speed:['quick hands','attacks 15% 
   dashs:['crystal dash','sword skill: lunge through enemies, cutting all in your path',3,1,1],whirl:['shard whirl','sword skill: spin for 1.2s slicing everything around you',3,1,1],
   quake:['gem quake','sword skill: smash the ground, crystal spikes burst forward and stun',3,1,1],
   xslash:['x slash','sword skill: leap in and carve an X, two cuts then a burst',3,1,1],
-  xmark:['x mark','sword skill: carve a giant X into the ground, spikes burst along it',3,1,1,1],triplex:['triple x','sword skill: three X slashes fly at the enemy',3,1,1,1],
-  rush:['crescent rush','sword skill: three zig-zag dash slashes, then a spin',3,1,1,1],rising:['rising moon','sword skill: leap up with a rising slash that launches enemies',3,1,1,1],
-  blink:['prism step','sword skill: blink behind up to 5 enemies, cutting each',3,1,1,1],cleave:['moon cleave','sword skill: overhead slam sends a crescent wave along the ground',3,1,1,1]};
+  xmark:['x mark','sword skill: carve a giant X into the ground, spikes burst along it',3,1,1],triplex:['triple x','sword skill: three X slashes fly at the enemy',3,1,1],
+  rush:['crescent rush','sword skill: three zig-zag dash slashes, then a spin',3,1,1],rising:['rising moon','sword skill: leap up with a rising slash that launches enemies',3,1,1],
+  blink:['prism step','sword skill: blink behind up to 5 enemies, cutting each',3,1,1],cleave:['moon cleave','sword skill: overhead slam sends a crescent wave along the ground',3,1,1]};
 function renderXp(){$('lvN').textContent=P.lv;$('lvB').style.setProperty('--x',P.xp/P.need);$('lvT').textContent='lv '+P.lv;$('xpT').textContent=`${P.xp} / ${P.need} xp`}
 function gainXp(n){if(G.demo)return;const lv0=P.lv;P.xp+=n;while(P.xp>=P.need){P.xp-=P.need;P.lv++;P.need=Math.round(4+P.lv*3.2);G.pendingLv++}renderXp();
   
@@ -519,7 +530,7 @@ function castActive(k){if(!P.alive||G.paused)return;if(P.weapon!=='sword'){popNu
   if(MOVES[k]){startMove(k);return}
   if(k==='xslash'){const tg=P.tgt;let dx,dz;if(tg){dx=tg.x-P.x;dz=tg.z-P.z}else{dx=Math.sin(P.face);dz=Math.cos(P.face)}const L=Math.hypot(dx,dz)||1;P.xdx=dx/L;P.xdz=dz/L;P.xT=.7;P.x1=P.x2=P.x3=false;P.inv=Math.max(P.inv,.5);sfx('roll')}}
 // ===== slash moves (character-driven sword skills) =====
-const MOVES={xmark:{len:.62},triplex:{len:1.0},rush:{len:.95},rising:{len:.8},blink:{len:1.05},cleave:{len:.95}};
+const MOVES={xmark:{len:1.0},triplex:{len:1.08},rush:{len:.95},rising:{len:.8},blink:{len:1.05},cleave:{len:.95}};
 function startMove(k){const tg=P.tgt&&P.tgt.state!=='dead'?P.tgt:nearestFrom(P.x,P.z,16);let dx,dz;if(tg){dx=tg.x-P.x;dz=tg.z-P.z}else{dx=Math.sin(P.face);dz=Math.cos(P.face)}const L=Math.hypot(dx,dz)||1;
   P.mv={k,t:0,dx:dx/L,dz:dz/L,tx:tg?tg.x:P.x+dx/L*3.5,tz:tg?tg.z:P.z+dz/L*3.5,ev:{},set:new Set(),ox:P.x,oz:P.z,vx:0,vz:0,list:null,lv:U[k]||1};P.face=Math.atan2(P.mv.dx,P.mv.dz);P.inv=Math.max(P.inv,.35);P.atkT=-1;sfx('swing')}
 function fireOnce(m,key,at,fn){if(!m.ev[key]&&m.t>=at){m.ev[key]=1;fn()}}
@@ -529,14 +540,19 @@ function xMarkFx(cx,cz,ang,el,lv){const g=new THREE.Group();g.position.set(cx,.0
   fx.push({m:g,t:0,life:1.4,kind:'xm',mats});const set=new Set();shake=Math.max(shake,.25);sfx('slam');
   for(const s of[-1,1]){const a=ang+s*Math.PI/4;for(let d=-5.4;d<=5.41;d+=1.2){const x=clamp(cx+Math.sin(a)*d,-ARENA+.5,ARENA-.5),z=clamp(cz+Math.cos(a)*d,-ARENA+.5,ARENA-.5),m=new THREE.Mesh(quakeG,ARROW_M[el]);
     m.position.set(x,-2,z);m.rotation.set(rnd(-.3,.3),rnd(0,6),rnd(-.3,.3));m.scale.setScalar(rnd(.55,.8));m.castShadow=true;scene.add(m);fx.push({m,t:-Math.abs(d)*.035-.05,life:.8,kind:'qspike',x,z,set,el,up:false,dmg:45+20*lv})}}}
-function xProj(x,z,dx,dz,el,lv){const g=new THREE.Group(),mt=new THREE.MeshBasicMaterial({color:EL[el].hex,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false}),wt=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.95,blending:THREE.AdditiveBlending,depthWrite:false});
-  for(const s of[-1,1]){const b=new THREE.Mesh(new THREE.BoxGeometry(.3,2.6,.08),mt);b.rotation.z=s*Math.PI/4;g.add(b);const c=new THREE.Mesh(new THREE.BoxGeometry(.08,2.4,.06),wt);c.rotation.z=s*Math.PI/4;g.add(c)}
-  g.position.set(x,1.1,z);g.rotation.y=Math.atan2(dx,dz);scene.add(g);fx.push({m:g,t:0,life:.7,kind:'xproj',x,z,dx,dz,el,lv,set:new Set(),mats:[mt,wt]})}
-function cWave(x,z,dx,dz,el,lv){const g=new THREE.Group(),inner=new THREE.Group();inner.add(new THREE.Mesh(CRES,ARROW_M[el]));inner.rotation.set(0,0,Math.PI/2);inner.scale.setScalar(.75);g.add(inner);
+function xProj(x,z,dx,dz,el,lv){const g=new THREE.Group(),mt=new THREE.MeshBasicMaterial({color:EL[el].hex,transparent:true,opacity:.45,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}),wt=mt;
+  for(const s of[-1,1]){const inner=new THREE.Group();inner.add(new THREE.Mesh(CRES,ARROW_M[el]));const gl=new THREE.Mesh(new THREE.RingGeometry(1.7,2.35,32,1,-Math.PI/2-1.15,2.3),mt);gl.rotation.x=-Math.PI/2;inner.add(gl);
+    inner.rotation.z=s*.85;inner.position.z=-1.9;inner.scale.setScalar(.75);g.add(inner)}
+  g.position.set(x,0,z);g.rotation.y=Math.atan2(dx,dz);scene.add(g);fx.push({m:g,t:0,life:.7,kind:'xproj',x,z,dx,dz,el,lv,set:new Set(),mats:[mt,wt]})}
+function cWave(x,z,dx,dz,el,lv){const g=new THREE.Group(),inner=new THREE.Group();inner.add(new THREE.Mesh(CRES,ARROW_M[el]));inner.rotation.set(0,0,Math.PI/2);inner.scale.setScalar(1.15);g.add(inner);
   g.position.set(x,.2,z);g.rotation.y=Math.atan2(dx,dz);scene.add(g);fx.push({m:g,t:0,life:.6,kind:'cwave',x,z,dx,dz,el,lv,set:new Set(),sp:0})}
 function moveTick(dt){const m=P.mv,lv=m.lv;m.t+=dt;m.vx=m.vz=0;P.face=Math.atan2(m.dx,m.dz);
-  if(m.k==='xmark'){fireOnce(m,'a',.16,()=>{slashFx(false,.85);sfx('swing')});fireOnce(m,'b',.32,()=>{slashFx(false,-.85);sfx('swing')});fireOnce(m,'x',.36,()=>xMarkFx(m.tx,m.tz,Math.atan2(m.dx,m.dz),P.el,lv))}
-  if(m.k==='triplex'){for(let i=0;i<3;i++)fireOnce(m,'s'+i,.18+i*.3,()=>{slashFx(false,.85,.8);slashFx(false,-.85,.8);xProj(P.x+m.dx,P.z+m.dz,m.dx,m.dz,P.el,lv);sfx('swing')})}
+  if(m.k==='xmark'){if(!m.lx){const d=Math.max(0,Math.hypot(m.tx-m.ox,m.tz-m.oz)-.6);m.lx=m.ox+m.dx*d;m.lz=m.oz+m.dz*d}
+    if(m.t>.12&&m.t<.5){const k=ease(seg(m.t,.12,.5));P.x=m.ox+(m.lx-m.ox)*k;P.z=m.oz+(m.lz-m.oz)*k}
+    fireOnce(m,'a',.26,()=>{slashFx(false,.85,1.1);sfx('swing')});fireOnce(m,'b',.4,()=>{slashFx(false,-.85,1.1);sfx('swing')});
+    fireOnce(m,'x',.54,()=>{xMarkFx(P.x+m.dx*.4,P.z+m.dz*.4,Math.atan2(m.dx,m.dz),P.el,lv);ringFx(P.x,P.z,0xffffff,.3,2.4,.3,.9);hitStop=Math.max(hitStop,.08)})}
+  if(m.k==='triplex'){m.vx=m.dx*2.5;m.vz=m.dz*2.5;for(let i=0;i<3;i++){const b=i*.34;fireOnce(m,'a'+i,b+.1,()=>{slashFx(false,.85,.9);sfx('swing')});
+      fireOnce(m,'b'+i,b+.24,()=>{slashFx(false,-.85,.9);xProj(P.x+m.dx,P.z+m.dz,m.dx,m.dz,P.el,lv);sfx('swing')})}}
   if(m.k==='rush'){for(let i=0;i<3;i++){const a=.05+i*.24,b=a+.15;if(m.t>=a&&m.t<b){const zz=(i%2?1:-1)*.45,ca=Math.cos(zz),sa=Math.sin(zz),dx=m.dx*ca+m.dz*sa,dz=-m.dx*sa+m.dz*ca;m.vx=dx*22;m.vz=dz*22;P.face=Math.atan2(dx,dz)}
       fireOnce(m,'r'+i,b,()=>{slashFx(false,i%2?.6:-.6);arcHit(30+12*lv,2.8,1.4);sfx('swing')})}
     fireOnce(m,'spin',.8,()=>{slashFx(true);arcHit(40+15*lv,3.2,Math.PI);shake=Math.max(shake,.2)})}
@@ -551,8 +567,14 @@ function moveTick(dt){const m=P.mv,lv=m.lv;m.t+=dt;m.vx=m.vz=0;P.face=Math.atan2
   if(m.t>=MOVES[m.k].len)P.mv=null}
 function movePose(raw){const m=P.mv;if(!m)return;const t=m.t;hero.g.rotation.y=P.face;
   const cut=(a,b,s)=>{const k=easeOut(seg(t,a,b));armR.rotation.set(-2.6+2.3*k,0,s*(.9-1.8*k));spine.rotation.y=s*(.45-.9*k);elR.rotation.x=-.2};
-  if(m.k==='xmark'){if(t<.16)cut(.02,.14,1);else if(t<.34)cut(.2,.31,-1);else{armR.rotation.set(-.2,0,.2);spine.rotation.x=.25}}
-  if(m.k==='triplex'){const i=Math.min(2,Math.floor(t/.3)),lt=t-i*.3;cut(i*.3+.02,i*.3+.16,i%2?-1:1);if(lt>.18)armR.rotation.set(-1.5,0,0)}
+  if(m.k==='xmark'){const crouch=t<.12?ease(t/.12):0,up=Math.sin(Math.PI*clamp((t-.12)/.42));air.position.y=1.9*up;hips.position.y-=.18*crouch;knees.forEach(k=>k.rotation.x=1.2*crouch+1.1*up);legs.forEach(l=>l.rotation.x=-.5*up);
+    if(t<.2){armR.rotation.set(-2.6*ease(seg(t,.05,.2)),0,.9*ease(seg(t,.05,.2)));spine.rotation.y=.45*ease(seg(t,.05,.2))}
+    else if(t<.33)cut(.2,.3,1);else if(t<.47)cut(.34,.44,-1);
+    else{const pl=easeOut(seg(t,.47,.56)),rel=ease(seg(t,.75,1));armR.rotation.set(-2.9+(2.9-1.2)*pl+.9*rel,0,0);elR.rotation.x=-.3;spine.rotation.x=.55*pl*(1-rel);spine.rotation.y=0;
+      knees.forEach(k=>k.rotation.x=1.3*pl*(1-rel));hips.position.y-=.25*pl*(1-rel);armL.rotation.set(-.6,0,-.7)}}
+  if(m.k==='triplex'){const i=Math.min(2,Math.floor(t/.34)),b=i*.34,lt=t-b,hop=Math.sin(Math.PI*clamp(lt/.32));air.position.y=.6*hop;knees.forEach(k=>k.rotation.x=1.1*hop);legs.forEach(l=>l.rotation.x=-.4*hop);
+    if(lt<.04){armR.rotation.set(-2.6*ease(lt/.04),0,.9*ease(lt/.04));spine.rotation.y=.45}else if(lt<.16)cut(b+.04,b+.13,1);else if(lt<.2){const k=seg(lt,.16,.2);armR.rotation.set(-.3-2.3*k,0,-1+.1*k);spine.rotation.y=-.45}else cut(b+.2,b+.3,-1);
+    spine.rotation.x=.15;armL.rotation.set(-.7,0,-.6);elL.rotation.x=-.5}
   if(m.k==='rush'){spine.rotation.x=.35;armR.rotation.set(-1.4,0,Math.sin(t*20)*.8);elR.rotation.x=0;if(t>.78){P.wa=(P.wa||0)+raw*22;hero.g.rotation.y=P.wa}}
   if(m.k==='rising'){const crouch=t<.15?ease(t/.15):0,up=Math.sin(Math.PI*clamp((t-.15)/.6));air.position.y=1.6*up;hips.position.y-=.15*crouch;knees.forEach(k=>k.rotation.x=1.2*crouch+.8*up);
     armR.rotation.set(t<.2?.6:-2.9*easeOut(seg(t,.2,.32)),0,.1);elR.rotation.x=0;spine.rotation.x=t<.2?.3:-.25}
@@ -922,11 +944,11 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
   for(const f of [...fx]){f.t+=dt;const k4=clamp(f.t/f.life);
     if(f.kind==='ring'){f.m.scale.setScalar(f.r0+(f.r1-f.r0)*easeOut(k4));f.mat.opacity=f.op*(f.life>.5?.5+.5*k4:1-k4)}
     else if(f.kind==='xm'){const a=k4<.1?k4/.1:1-seg(k4,.6,1);for(const[mt,o]of f.mats)mt.opacity=o*a}
-    else if(f.kind==='xproj'){const sp=16;f.x+=f.dx*sp*dt;f.z+=f.dz*sp*dt;f.m.position.set(f.x,1.1,f.z);f.m.scale.setScalar(1+.4*k4);f.mats[0].opacity=.85*(1-k4*k4);f.mats[1].opacity=.95*(1-k4*k4);if(Math.random()<.7)trail(f.x,1.1,f.z,f.el,.3,1.1);
-      for(const e of [...enemies,...rocks]){if(e.state==='spawn'||e.state==='dead'||f.set.has(e))continue;if(Math.hypot(e.x-f.x,e.z-f.z)<1.3+e.T.r){f.set.add(e);if(e.isRock)hitRock(e,40);else hitEnemy(e,35+15*f.lv,{x:f.x-f.dx,z:f.z-f.dz,kb:5,el:f.el,bonus:1,kind:'sword'})}}}
+    else if(f.kind==='xproj'){const sp=16;f.x+=f.dx*sp*dt;f.z+=f.dz*sp*dt;f.m.position.set(f.x,0,f.z);f.m.scale.setScalar((1+.25*k4)*(k4>.8?1-seg(k4,.8,1):1));f.mats[0].opacity=.45*(1-k4);if(Math.random()<.7)trail(f.x,1.1,f.z,f.el,.3,1.1);
+      for(const e of [...enemies,...rocks]){if(e.state==='spawn'||e.state==='dead'||f.set.has(e))continue;if(Math.hypot(e.x-f.x,e.z-f.z)<1.6+e.T.r){f.set.add(e);if(e.isRock)hitRock(e,40);else hitEnemy(e,35+15*f.lv,{x:f.x-f.dx,z:f.z-f.dz,kb:5,el:f.el,bonus:1,kind:'sword'})}}}
     else if(f.kind==='cwave'){const sp=18;f.x+=f.dx*sp*dt;f.z+=f.dz*sp*dt;f.m.position.set(f.x,.2,f.z);f.sp-=dt;
-      if(f.sp<=0){f.sp=.05;const m2=new THREE.Mesh(quakeG,ARROW_M[f.el]);const x2=clamp(f.x,-ARENA+.5,ARENA-.5),z2=clamp(f.z,-ARENA+.5,ARENA-.5);m2.position.set(x2,-2,z2);m2.rotation.set(rnd(-.3,.3),rnd(0,6),rnd(-.3,.3));m2.scale.setScalar(rnd(.45,.65));scene.add(m2);fx.push({m:m2,t:0,life:.6,kind:'qspike',x:x2,z:z2,set:f.set,el:f.el,up:false,dmg:0})}
-      for(const e of [...enemies,...rocks]){if(e.state==='spawn'||e.state==='dead'||f.set.has(e))continue;if(Math.hypot(e.x-f.x,e.z-f.z)<1.5+e.T.r){f.set.add(e);if(e.isRock)hitRock(e,60);else hitEnemy(e,55+25*f.lv,{x:f.x-f.dx,z:f.z-f.dz,kb:8,el:f.el,bonus:1,kind:'sword'})}}}
+      if(f.sp<=0){f.sp=.05;const m2=new THREE.Mesh(quakeG,ARROW_M[f.el]);const x2=clamp(f.x,-ARENA+.5,ARENA-.5),z2=clamp(f.z,-ARENA+.5,ARENA-.5);m2.position.set(x2,-2,z2);m2.rotation.set(rnd(-.3,.3),rnd(0,6),rnd(-.3,.3));m2.scale.setScalar(rnd(.5,.75));scene.add(m2);fx.push({m:m2,t:0,life:.6,kind:'qspike',x:x2,z:z2,set:f.set,el:f.el,up:false,dmg:0});for(const o of[-1.6,1.6]){const m3=new THREE.Mesh(quakeG,ARROW_M[f.el]),x3=clamp(x2+f.dz*o,-ARENA+.5,ARENA-.5),z3=clamp(z2-f.dx*o,-ARENA+.5,ARENA-.5);m3.position.set(x3,-2,z3);m3.rotation.set(rnd(-.4,.4),rnd(0,6),rnd(-.4,.4));m3.scale.setScalar(rnd(.35,.5));scene.add(m3);fx.push({m:m3,t:0,life:.55,kind:'qspike',x:x3,z:z3,set:f.set,el:f.el,up:false,dmg:0})}}
+      for(const e of [...enemies,...rocks]){if(e.state==='spawn'||e.state==='dead'||f.set.has(e))continue;if(Math.hypot(e.x-f.x,e.z-f.z)<2.7+e.T.r){f.set.add(e);if(e.isRock)hitRock(e,60);else hitEnemy(e,55+25*f.lv,{x:f.x-f.dx,z:f.z-f.dz,kb:8,el:f.el,bonus:1,kind:'sword'})}}}
     else if(f.kind==='qspike'){const q=f.t;f.m.position.y=q<0?-2:-2*(1-easeOut(clamp(q/.07)))-2*clamp((q-.45)/.25);
       if(!f.up&&q>=0){f.up=true;if(f.dmg!==0)for(const e of [...enemies]){if(e.state==='spawn'||e.state==='dead'||f.set.has(e))continue;if(Math.hypot(e.x-f.x,e.z-f.z)<1.2+e.T.r){f.set.add(e);e.stun=Math.max(e.stun||0,.9);hitEnemy(e,f.dmg??(40+20*U.quake),{x:f.x,z:f.z-1,kb:3,el:f.el,bonus:1,kind:'skill'})}}
         if(f.dmg!==0)for(const rk of [...rocks])if(!f.set.has(rk)&&Math.hypot(rk.x-f.x,rk.z-f.z)<1.2+rk.T.r){f.set.add(rk);hitRock(rk,50)}
