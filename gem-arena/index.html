@@ -295,9 +295,9 @@ const SND={
 const SBUF={};let sndPick={},sndLoading=false;try{sndPick=JSON.parse(localStorage.getItem('gemArenaSnd')||'{}')}catch(e){}
 function loadSnd(a){if(sndLoading)return;sndLoading=true;for(const[b,fs]of Object.entries(SFILES))for(const f of fs)fetch('sfx/'+f).then(r=>r.arrayBuffer()).then(x=>a.decodeAudioData(x)).then(buf=>(SBUF[b]=SBUF[b]||[]).push(buf)).catch(()=>{})}
 function playS(b,vol,rate,cap,delay){const L=SBUF[b];if(!AC||!L||!L.length)return false;const s=AC.createBufferSource(),g=AC.createGain(),t=AC.currentTime+(delay||0);s.buffer=L[Math.floor(Math.random()*L.length)];s.playbackRate.value=rate*(.94+Math.random()*.12);
-  g.gain.setValueAtTime(vol,t);if(cap){g.gain.setValueAtTime(vol,t+cap*.6);g.gain.linearRampToValueAtTime(0,t+cap);s.stop(t+cap+.02)}s.connect(g);g.connect(master);s.start(t);return true}
+  g.gain.setValueAtTime(vol,t);s.connect(g);g.connect(master);s.start(t);if(cap){g.gain.setValueAtTime(vol,t+cap*.6);g.gain.linearRampToValueAtTime(0,t+cap);s.stop(t+cap+.02)}return true}
 function playMix(n,i,big){const C=SND[n];if(!C)return false;let ok=false;for(const[b,v,r,cap,dl]of C[i]||C[0])ok=playS(b,v*(big?1.35:1),r*(big?.82:1),cap,dl)||ok;return ok}
-function sfx(n,...a){const now=performance.now();if(last[n]&&now-last[n]<28)return;last[n]=now;if(audio()&&playMix(n,sndPick[n]??0,n==='hit'&&a[0]))return;try{SFX[n](...a)}catch(e){}}
+function sfx(n,...a){const now=performance.now();if(last[n]&&now-last[n]<28)return;last[n]=now;try{if(audio()&&playMix(n,sndPick[n]??0,n==='hit'&&a[0]))return}catch(e){}try{SFX[n](...a)}catch(e){}}
 const ICON_ON='<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>',ICON_OFF='<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 6M22 9l-5 6"/>';
 function setMute(m,save=true){muted=m;$('sndI').innerHTML=m?ICON_OFF:ICON_ON;if(save){try{localStorage.setItem('gemArenaMute',m?'1':'0')}catch(e){}}if(!m)audio()}
 $('snd').onclick=()=>setMute(!muted);setMute(muted,false);
@@ -432,13 +432,14 @@ function spawnEnemy(type,x,z,el=ELS[Math.floor(Math.random()*3)],o={}){
     bar,inner,ghostM:ghost,fill,rootM:root,ph:Math.random()*6,burn:0,burnTick:0,chill:0,chillN:0,frozen:0,root:0,natN:0,ring:ringFx(x,z,EL[el].hex,.3,1.4*T.size,.8,.9)});
 }
 const shardG=gemGeo([[0,0],[.12,.06],[.13,.25],[0,.38]],4);
+const SHM={},shardMat=c=>SHM[c[0]+c[1]]||(SHM[c[0]+c[1]]=gemMat(c[0],c[1],1)); // one material per colour pair, not 12 new ones per kill
 function killEnemy(e){
   e.state='dead';scene.remove(e.g);if(e.slamRing){scene.remove(e.slamRing);e.slamRing=null}if(e.line){scene.remove(e.line);e.line=null}
   enemies=enemies.filter(o=>o!==e);G.kills++;sfx('shatter');
   if(e===G.boss){G.boss=null;G.slowmo=1.1;$('flash').animate([{opacity:.75},{opacity:0}],{duration:700});$('boss').style.display='none';toast('titan <b>shattered</b>');setTimeout(()=>healPlayer(30),300)}
   gainXp(Math.max(1,Math.round(({shard:1,bouncer:2,spitter:2,golem:5,titan:25,ram:3,mage:3}[e.type]||1)*(e.elite?3:1)*(e.golden?3:1)*(e.mini?.5:1))));
   const cols=ECOL[e.el][e.type];
-  for(let i=0;i<12;i++){const m=new THREE.Mesh(shardG,gemMat(cols[0],cols[1],1));const a=Math.random()*Math.PI*2,s=rnd(2,6);
+  for(let i=0;i<12;i++){const m=new THREE.Mesh(shardG,shardMat(cols));const a=Math.random()*Math.PI*2,s=rnd(2,6);
     m.position.set(e.x,.5*e.T.size+Math.random()*.6*e.T.size,e.z);m.scale.setScalar(e.T.size*rnd(.7,1.3));m.castShadow=true;scene.add(m);
     shards.push({m,vx:Math.cos(a)*s,vz:Math.sin(a)*s,vy:rnd(3,7),rx:rnd(-6,6),rz:rnd(-6,6),t:0,life:rnd(.9,1.3)})}
   ringFx(e.x,e.z,0xffffff,.4,2.2*e.T.size,.35,.6);shake=Math.max(shake,.14);
@@ -1156,8 +1157,13 @@ function trainCast(){if(!P.alive||G.paused||P.mv||P.xT>0||P.dashT>0||P.whirlT>0|
   const k=TR.k;U.arc=k==='wide'?2:0;U.spin=k==='whirlwind'?1:0;
   if(k==='basic'||k==='wide'||k==='whirlwind'){if(k==='whirlwind')P.swings=2;P.atkT=0;P.fired=false;P.atkTgt=tg||{x:TR.mx,z:TR.mz,state:'x'};P.p0=poseRead();sfx('swing');return}
   U[k]=Math.max(U[k]||0,2);P.acd[k]=0;castActive(k)}
+// shader warm-up: build one of every effect, draw them once off-screen, throw them away. A shader compiled mid-fight froze prism step for ~1s.
+(function warmUp(){const n0=scene.children.length,f0=fx.length,s0=shards.length,h0=hazards.length;
+  try{afterimage();slashFx(false,.3,1,-1);slashFx(true);ringFx(0,0,0xffffff,.3,1,.3);for(const el of ELS)trail(0,1,0,el);xProj(0,0,0,1,P.el,1);cWave(0,0,0,1,P.el,1);novaWave(P.el,1);for(const[g2,m2]of[[quakeG,ARROW_M[P.el]],[shardG,shardMat(ECOL.fire.shard)],[dropG,dropM],[xpG,xpM]]){const q=new THREE.Mesh(g2,m2);q.castShadow=true;scene.add(q)}for(const el of ELS)deathFx({T:{size:1},el,x:0,z:0,dm:1})}catch(e){console.warn('warmUp',e)}
+  // draw it all once into a hidden 64px target: the browser only finishes linking a shader (and its shadow pass) on its first real draw
+  camStep(.016);renderer.compile(scene,camera);const rt=new THREE.WebGLRenderTarget(64,64);renderer.setRenderTarget(rt);renderer.render(scene,camera);renderer.setRenderTarget(null);rt.dispose();for(const o of scene.children.slice(n0))scene.remove(o);fx=fx.slice(0,f0);shards=shards.slice(0,s0);hazards=hazards.slice(0,h0)})();
 if(DEMO){runDemo(DEMO);if(DM.S&&DM.S.train)trainUI()}else showTitle();
-window.__arena={P,G,U,startGame,togglePause,spawnBoss,gainXp,tryNova,castActive,pose:{poseOn,samp,SK_T,MV_T,blinkTL,GUARD,CUT,TL,sword},snd:{SND,SFILES},get enemies(){return enemies},get arrows(){return arrows},setWeapon,setElMode,hero};
+window.__arena={P,G,U,startGame,togglePause,spawnBoss,gainXp,tryNova,castActive,pose:{poseOn,samp,SK_T,MV_T,blinkTL,GUARD,CUT,TL,sword},snd:{SND,SFILES},renderer,get enemies(){return enemies},get arrows(){return arrows},setWeapon,setElMode,hero};
 </script>
 </body>
 </html>
