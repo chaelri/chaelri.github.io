@@ -524,16 +524,66 @@ const ACD={xmark:l=>7-(l-1),triplex:l=>7-(l-1),rush:l=>6-(l-1),rising:l=>6-(l-1)
 function renderActs(){const el=$('acts');if(!el)return;el.innerHTML=P.slots.map((k,i)=>`<button class="rb act" data-k="${k}" aria-label="${UPS[k][0]}" title="${UPS[k][0]}"><kbd>${'ERCX'[i]}</kbd><svg viewBox="0 0 24 24">${ACI[k]}</svg></button>`).join('')}
 $('acts').addEventListener('pointerdown',e=>{const b=e.target.closest('.act');if(b){e.preventDefault();castActive(b.dataset.k)}});
 function castActive(k){if(!P.alive||G.paused)return;if(P.weapon!=='sword'){popNum(P.x,2.8,P.z,'sword skill','dot','#f5c76b');return}if((P.acd[k]||0)>0)return;
-  P.acd[k]=ACD[k](U[k]);P.acdMax=P.acdMax||{};P.acdMax[k]=P.acd[k];P.atkT=-1;
-  if(k==='dashs'){const tg=P.tgt;let dx,dz;if(tg){dx=tg.x-P.x;dz=tg.z-P.z}else{dx=Math.sin(P.face);dz=Math.cos(P.face)}const L=Math.hypot(dx,dz)||1;P.ddx=dx/L;P.ddz=dz/L;P.dashT=.28;P.inv=Math.max(P.inv,.36);P.dHit=new Set();sfx('roll');sfx('swing')}
-  if(k==='whirl'){P.whirlT=1.2;P.wtick=0;P.wfx=0}
+  P.acd[k]=ACD[k](U[k]);P.acdMax=P.acdMax||{};P.acdMax[k]=P.acd[k];P.atkT=-1;P.p0=poseRead();
+  if(k==='dashs'){const tg=P.tgt;let dx,dz;if(tg){dx=tg.x-P.x;dz=tg.z-P.z}else{dx=Math.sin(P.face);dz=Math.cos(P.face)}const L=Math.hypot(dx,dz)||1;P.ddx=dx/L;P.ddz=dz/L;P.dashT=.35;P.inv=Math.max(P.inv,.43);P.dHit=new Set();sfx('roll');sfx('swing')}
+  if(k==='whirl'){P.whirlT=1.2;P.wtick=0;P.wfx=0;P.wsnd=0;P.wa=0}
   if(k==='quake'){P.quakeT=.4;P.quakeFired=false;sfx('rumble')}
   if(MOVES[k]){startMove(k);return}
   if(k==='xslash'){const tg=P.tgt;let dx,dz;if(tg){dx=tg.x-P.x;dz=tg.z-P.z}else{dx=Math.sin(P.face);dz=Math.cos(P.face)}const L=Math.hypot(dx,dz)||1;P.xdx=dx/L;P.xdz=dz/L;P.xT=.7;P.x1=P.x2=P.x3=false;P.inv=Math.max(P.inv,.5);sfx('roll')}}
+// ===== body mechanics: every sword move is a full-body keyframe timeline =====
+// Swings follow a real swordsman: load (knees bend, shoulders coil away), the hips fire first, the shoulders follow, the arm whips through last,
+// follow-through past the target, then settle. The off arm counterbalances, the feet step into the cut, jumps crouch first and land soft.
+// Keys only list what changes; the rest carries over. Ease into a key: s smooth, i snap (strikes, falls), o ease out (launches, follow-through).
+// Joints: a* sword arm (+az = out to the sword side), e* sword elbow, b*/f* off arm/elbow (+bz = across the chest), s* spine (+sx lean in, +sy sword shoulder back),
+// wx/wz wrist (sword roll), hy hip turn, hd hip drop, l0/l1 legs (- = forward), k0/k1 knees, w stance width, y jump height, ry extra body turn.
+const GUARD={wx:0,wz:0,ax:-.55,az:.25,ex:-.7,bx:0,bz:-.1,fx:-.12,sx:0,sy:0,sz:0,hy:0,hd:0,l0:0,l1:0,k0:0,k1:0,w:0,y:0,ry:0};
+const EZ={s:ease,o:easeOut,i:k=>k*k,l:k=>k},HIPY=hips.position.y,wrapA=a=>Math.atan2(Math.sin(a),Math.cos(a));
+function TL(keys){let c={...GUARD};return keys.map(([t,p,e])=>{c={...c,...p};return{t,p:c,e:e||'s'}})}
+function samp(T,t,S){if(t<=T[0].t)return S||T[0].p;for(let i=1;i<T.length;i++){const b=T[i];if(t<b.t){const a=i===1&&S?S:T[i-1].p,k=EZ[b.e]((t-T[i-1].t)/(b.t-T[i-1].t)),o={};for(const j in b.p)o[j]=a[j]+(b.p[j]-a[j])*k;return o}}return T[T.length-1].p}
+function poseRead(){return{wx:sword.rotation.x,wz:sword.rotation.z,ax:armR.rotation.x,az:armR.rotation.z,ex:elR.rotation.x,bx:armL.rotation.x,bz:armL.rotation.z,fx:elL.rotation.x,sx:spine.rotation.x,sy:spine.rotation.y,sz:spine.rotation.z,
+  hy:hips.rotation.y,hd:HIPY-hips.position.y,l0:legs[0].rotation.x,l1:legs[1].rotation.x,k0:knees[0].rotation.x,k1:knees[1].rotation.x,w:legs[1].rotation.z,y:air.position.y,ry:0}}
+function poseOn(p,blend){sword.rotation.set(p.wx,0,p.wz);armR.rotation.set(p.ax,0,p.az);elR.rotation.set(p.ex,0,0);armL.rotation.set(p.bx,0,p.bz);elL.rotation.set(p.fx,0,0);
+  spine.rotation.set(p.sx,p.sy,p.sz);hips.rotation.set(0,p.hy,0);hips.position.y=HIPY-p.hd;
+  legs[0].rotation.set(p.l0,-p.hy*.8,-p.w);legs[1].rotation.set(p.l1,-p.hy*.8,p.w);knees[0].rotation.x=p.k0;knees[1].rotation.x=p.k1;
+  neck.rotation.set(-p.sx*.5,-(p.sy+p.hy)*.6,0);air.position.y=p.y;hero.g.rotation.y=P.face+p.ry;if(!blend){P.lastPose={...p};P.poseAge=0}}
+const CUT={fhHi:{wx:0,wz:0,ax:-2.4,az:.9,ex:-.6,sy:.9,hy:.3},fhLo:{wx:1.1,wz:-.4,ax:-.6,az:-.8,ex:-.1,sy:-.55,hy:-.35}, // forehand: blade up behind the sword shoulder, then low across the body
+  bhHi:{wx:0,wz:0,ax:-2,az:-.6,ex:-.6,sy:-1,hy:-.4},bhLo:{wx:1.1,wz:.4,ax:-.5,az:.95,ex:-.1,sy:.5,hy:.3},             // backhand: up over the off shoulder, then low out on the sword side
+  over:{wx:0,wz:0,ax:-2.9,az:.15,ex:-.8,bx:-2.8,bz:.45,fx:-.8},slam:{wx:1,wz:0,ax:-.5,az:.1,ex:0,bx:-.6,bz:.4,fx:0}, // two hands overhead, then driven down
+  low:{wx:2.8,wz:.3,ax:.6,az:.5,ex:-.3}};                                                             // blade trailing low behind
+const crouch=(d,k)=>({hd:d,k0:k,k1:k*.8,l0:-.45*k,l1:.2*k}),TAU=Math.PI*2;
+const SK_T={
+  basic:TL([[0,{}],[.11,{ax:-2.4,az:.9,ex:-.6,sy:.85,hy:.3,sx:-.05,hd:.05,k0:.35,k1:.35,l0:-.15,l1:.15,bx:-1,bz:-.35,fx:-.5}],
+    [.17,{wx:.5,wz:-1,ax:-.9,az:-.75,ex:-.15,sy:-.5,hy:-.35,sx:.22,hd:.1,k0:.55,k1:.2,l0:-.5,l1:.3,bx:.45,bz:-.45,fx:-.9},'i'],[.26,{wx:.5,wz:-1.2,ax:-.6,az:-1,sy:-.65,hy:-.42,sx:.26},'o'],[.4,GUARD]]),
+  spin:TL([[0,{}],[.06,{wx:1.8,wz:1,ax:-1.4,az:1.45,ex:-.1,sy:.2,hy:0,bx:-1.2,bz:.9,fx:-1.5,hd:.2,k0:.6,k1:.6,w:.25,l0:0,l1:0,sx:.1,ry:.5}],[.3,{ry:TAU,sz:-.15},'o'],[.35,{sz:0}]]),
+  xslash:TL([[0,{}],[.08,{...crouch(.22,1),sx:.35,ax:-2,az:.6,ex:-.4,bx:-.6,bz:-.4,sy:.3}],[.16,{...CUT.fhHi,y:.8,hd:0,k0:.9,k1:.4,l0:-.6,l1:.2,sx:.1},'o'],
+    [.23,{...CUT.fhLo,sx:.35,y:.95,k0:1.2,k1:1.2,l0:-.7,l1:-.7},'i'],[.32,{...CUT.bhHi,sx:.1,y:.85}],[.42,{...CUT.bhLo,sx:.4,y:.5},'i'],
+    [.5,{y:0,hd:.32,k0:1.3,k1:1.1,l0:-.6,l1:.3,sx:.55,wx:1.1,ax:-.3,az:1.1,sy:.3,bx:-.4,bz:-.9,w:.2},'i'],[.58,{}],[.7,{...GUARD}]]),
+  dash:TL([[0,{}],[.07,{...crouch(.25,.9),l1:.5,sx:.5,...CUT.low,bx:-1.2,bz:-.2,sy:.6}],
+    [.12,{wx:1.3,wz:-.9,ax:-1.55,az:0,ex:0,sx:.55,sy:-.2,hy:-.2,l0:-.8,l1:.7,k0:.5,k1:0,hd:.1,bx:.6,bz:-.4},'i'],[.3,{}],[.35,{sx:.3,hd:.22,k0:.8,l0:-.5,l1:.4,ax:-1.2,wx:.9},'o']]),
+  whirl:TL([[0,{}],[.12,{hd:.25,k0:.7,k1:.7,w:.3,l0:-.2,l1:.2,wx:2,wz:-.6,ax:-1.45,az:1.45,ex:-.1,bx:-1.4,bz:.9,fx:-1.6,sz:-.15,sx:.1}],[1.05,{}],[1.2,{hd:.1,k0:.3,k1:.3,w:.1,sz:0,wx:.4,ax:-.9,az:.8}]]),
+  quake:TL([[0,{}],[.14,{...CUT.over,sx:-.35,hd:0,l0:-.3,k0:.2,y:.15}],[.2,{...CUT.slam,sx:.7,hd:.35,k0:1.2,k1:.9,l0:-.7,l1:.3,y:0},'i'],[.4,{}]])};
+const MV_T={
+  xmark:TL([[0,{}],[.12,{...crouch(.28,1.1),sx:.45,...CUT.low,bx:.3,sy:.3}],[.2,{hd:0,k0:.3,k1:.1,l0:-.2,l1:.3,sx:-.1,y:1.2,...CUT.fhHi},'o'],
+    [.27,{...CUT.fhLo,sx:.3,y:1.75,k0:1.1,k1:1.1,l0:-.8,l1:-.8},'i'],[.34,{...CUT.bhHi,sx:.05,y:1.9}],[.41,{...CUT.bhLo,sx:.35,y:1.75},'i'],
+    [.47,{...CUT.over,ex:-.2,fx:-.2,sy:0,sx:-.2,y:1.3,k0:.6,k1:.6,l0:-.3,l1:-.3}],[.54,{...CUT.slam,wx:1.8,wz:.5,ax:-.9,bx:-.9,sx:.7,y:0,hd:.35,k0:1.4,k1:1,l0:-.7,l1:.2},'i'],[.76,{}],[1,{...GUARD}]]),
+  triplex:TL([[0,{}],...[0,1,2].flatMap(i=>{const b=i*.34;return[[b+.06,{...CUT.fhHi,y:.35,k0:.8,k1:.8,l0:-.4,l1:-.1,sx:.1,bx:-.8,bz:-.3,hd:0},'o'],[b+.12,{...CUT.fhLo,sx:.3,y:.55},'i'],
+    [b+.18,{...CUT.bhHi,y:.5,sx:.1}],[b+.26,{...CUT.bhLo,sx:.35,y:.25},'i'],[b+.32,{y:0,hd:.2,k0:.8,k1:.6,l0:-.4,l1:.2},'i']]}),[1.08,{...GUARD}]]),
+  rush:TL([[0,{}],...[0,1,2].flatMap(i=>{const a=.05+i*.24,fh=i%2===0;return[[a+.03,{sx:.55,hd:.12,k0:.5,k1:.3,l0:-.75,l1:.6,bx:-.7,bz:-.2,sy:fh?.6:-.6,wx:.2,wz:0,ax:.5,az:fh?.6:-.5,ex:-.3,hy:0}],[a+.13,{}],
+    [a+.18,{...(fh?CUT.fhLo:CUT.bhLo),ax:-1.2,hy:fh?-.3:.3,sx:.3,hd:.22,k0:.8,k1:.4,l0:-.4,l1:.35},'i']]}),
+    [.8,{sy:.7,hy:.2,wx:1.8,wz:1,ax:-1.4,az:1.4,ex:-.1,bx:-.4,bz:-1.1,hd:.25,k0:.7,k1:.7,w:.25,l0:0,l1:0,sx:.1,ry:0}],[.93,{sy:0,hy:0,ry:TAU,sz:-.12},'o'],[.95,{...GUARD,ry:TAU}]]),
+  rising:TL([[0,{}],[.14,{...crouch(.3,1.2),sx:.55,...CUT.low,ax:.7,bx:-.4,sy:.45}],[.24,{wx:3,wz:-.1,ax:-2.9,az:.2,ex:-.2,sx:-.3,sy:-.2,y:.9,hd:0,k0:.2,k1:.6,l0:-.3,l1:.4,bx:.4,bz:-.5},'i'],
+    [.42,{wx:2.8,wz:.1,ax:-3.1,sx:-.4,y:1.6,k0:.9,k1:.9,l0:-.5,l1:-.5},'o'],[.62,{y:.3,ax:-2.2,sx:.1,k0:.4,k1:.4,l0:-.2,l1:-.2},'i'],
+    [.68,{y:0,hd:.3,k0:1.1,k1:.9,l0:-.4,l1:.2,sx:.4,wx:.6,ax:-.8,az:.5,ex:-.4,bx:-.3,bz:-.2},'i'],[.8,{...GUARD}]]),
+  cleave:TL([[0,{}],[.08,{...crouch(.22,.9),sx:.4,ax:-1,az:.4,ex:-.8,bx:-1,bz:.3}],[.2,{...CUT.over,sx:-.35,y:1.2,hd:0,k0:.9,k1:.3,l0:-.6,l1:.2},'o'],[.31,{y:.6}],
+    [.38,{...CUT.slam,sx:.7,y:0,hd:.38,k0:1.3,k1:.9,l0:-.8,l1:.3},'i'],[.62,{}],[.95,{...GUARD}]])};
+// prism step: one cut per blink (forehand, backhand, ...), the pose swaps on the teleport frame, then a flick and settle at home
+function blinkTL(n){const k=[[0,{}]];for(let i=0;i<n;i++){const bt=.08+i*.15,fh=i%2===0;
+    k.push([bt-.001,{...(fh?CUT.fhHi:CUT.bhHi),sx:.2,hd:.2,k0:.8,k1:.5,l0:-.5,l1:.3,bx:-.6,bz:-.3}],[bt+.06,{...(fh?CUT.fhLo:CUT.bhLo),sx:.4,hd:.28,k0:1,k1:.6},'i'],[bt+.148,{}])}
+  const h=.08+n*.15+.1;k.push([h-.001,{}],[h+.001,{wx:1,wz:0,ax:-.3,az:1.1,ex:0,sx:.25,hd:.2,k0:.7,k1:.5,sy:.3,bx:0,bz:-.1}],[h+.25,{...GUARD}]);return TL(k)}
 // ===== slash moves (character-driven sword skills) =====
 const MOVES={xmark:{len:1.0},triplex:{len:1.08},rush:{len:.95},rising:{len:.8},blink:{len:1.05},cleave:{len:.95}};
 function startMove(k){const tg=P.tgt&&P.tgt.state!=='dead'?P.tgt:nearestFrom(P.x,P.z,16);let dx,dz;if(tg){dx=tg.x-P.x;dz=tg.z-P.z}else{dx=Math.sin(P.face);dz=Math.cos(P.face)}const L=Math.hypot(dx,dz)||1;
-  P.mv={k,t:0,dx:dx/L,dz:dz/L,tx:tg?tg.x:P.x+dx/L*3.5,tz:tg?tg.z:P.z+dz/L*3.5,ev:{},set:new Set(),ox:P.x,oz:P.z,vx:0,vz:0,list:null,lv:U[k]||1};P.face=Math.atan2(P.mv.dx,P.mv.dz);P.inv=Math.max(P.inv,.35);P.atkT=-1;sfx('swing')}
+  P.mv={k,t:0,dx:dx/L,dz:dz/L,tx:tg?tg.x:P.x+dx/L*3.5,tz:tg?tg.z:P.z+dz/L*3.5,ev:{},set:new Set(),ox:P.x,oz:P.z,vx:0,vz:0,list:null,lv:U[k]||1,p0:poseRead()};P.face=Math.atan2(P.mv.dx,P.mv.dz);P.inv=Math.max(P.inv,.35);P.atkT=-1;sfx('swing')}
 function fireOnce(m,key,at,fn){if(!m.ev[key]&&m.t>=at){m.ev[key]=1;fn()}}
 function xMarkFx(cx,cz,ang,el,lv){const g=new THREE.Group();g.position.set(cx,.05,cz);g.rotation.y=ang;scene.add(g);const mats=[];
   for(const s of[-1,1]){for(const[w,c,o]of[[1.3,EL[el].hex,.55],[.28,0xffffff,.9]]){const mt=new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false});mats.push([mt,o]);
@@ -550,41 +600,25 @@ function cWave(x,z,dx,dz,el,lv){const g=new THREE.Group(),inner=new THREE.Group(
 function moveTick(dt){const m=P.mv,lv=m.lv;m.t+=dt;m.vx=m.vz=0;P.face=Math.atan2(m.dx,m.dz);
   if(m.k==='xmark'){if(!m.lx){const d=Math.max(0,Math.hypot(m.tx-m.ox,m.tz-m.oz)-.6);m.lx=m.ox+m.dx*d;m.lz=m.oz+m.dz*d}
     if(m.t>.12&&m.t<.5){const k=ease(seg(m.t,.12,.5));P.x=m.ox+(m.lx-m.ox)*k;P.z=m.oz+(m.lz-m.oz)*k}
-    fireOnce(m,'a',.26,()=>{slashFx(false,.85,1.1);sfx('swing')});fireOnce(m,'b',.4,()=>{slashFx(false,-.85,1.1);sfx('swing')});
+    fireOnce(m,'a',.26,()=>{slashFx(false,.85,1.1,-1);sfx('swing')});fireOnce(m,'b',.4,()=>{slashFx(false,-.85,1.1,1);sfx('swing')});
     fireOnce(m,'x',.54,()=>{xMarkFx(P.x+m.dx*.4,P.z+m.dz*.4,Math.atan2(m.dx,m.dz),P.el,lv);ringFx(P.x,P.z,0xffffff,.3,2.4,.3,.9);hitStop=Math.max(hitStop,.08)})}
-  if(m.k==='triplex'){m.vx=m.dx*2.5;m.vz=m.dz*2.5;for(let i=0;i<3;i++){const b=i*.34;fireOnce(m,'a'+i,b+.1,()=>{slashFx(false,.85,.9);sfx('swing')});
-      fireOnce(m,'b'+i,b+.24,()=>{slashFx(false,-.85,.9);xProj(P.x+m.dx,P.z+m.dz,m.dx,m.dz,P.el,lv);sfx('swing')})}}
+  if(m.k==='triplex'){m.vx=m.dx*2.5;m.vz=m.dz*2.5;for(let i=0;i<3;i++){const b=i*.34;fireOnce(m,'a'+i,b+.1,()=>{slashFx(false,.85,.9,-1);sfx('swing')});
+      fireOnce(m,'b'+i,b+.24,()=>{slashFx(false,-.85,.9,1);xProj(P.x+m.dx,P.z+m.dz,m.dx,m.dz,P.el,lv);sfx('swing')})}}
   if(m.k==='rush'){for(let i=0;i<3;i++){const a=.05+i*.24,b=a+.15;if(m.t>=a&&m.t<b){const zz=(i%2?1:-1)*.45,ca=Math.cos(zz),sa=Math.sin(zz),dx=m.dx*ca+m.dz*sa,dz=-m.dx*sa+m.dz*ca;m.vx=dx*22;m.vz=dz*22;P.face=Math.atan2(dx,dz)}
-      fireOnce(m,'r'+i,b,()=>{slashFx(false,i%2?.6:-.6);arcHit(30+12*lv,2.8,1.4);sfx('swing')})}
-    fireOnce(m,'spin',.8,()=>{slashFx(true);arcHit(40+15*lv,3.2,Math.PI);shake=Math.max(shake,.2)})}
+      fireOnce(m,'r'+i,b,()=>{slashFx(false,i%2?-.4:.4,1,i%2?1:-1);arcHit(30+12*lv,2.8,1.4);sfx('swing')})}
+    fireOnce(m,'spin',.8,()=>{slashFx(true,0,1,1,{ang:P.face+Math.PI*1.5,rev:.13,life:.3});arcHit(40+15*lv,3.2,Math.PI);shake=Math.max(shake,.2)})}
   if(m.k==='rising'){if(m.t>.15&&m.t<.35){m.vx=m.dx*5;m.vz=m.dz*5}
-    fireOnce(m,'up',.2,()=>{slashFx(false,Math.PI/2,1.1);sfx('swing');for(const e of [...enemies]){if(e.state==='spawn'||e.state==='dead')continue;const ddx=e.x-P.x,ddz=e.z-P.z,d=Math.hypot(ddx,ddz);
+    fireOnce(m,'up',.2,()=>{slashFx(false,Math.PI/2,1.1,1);sfx('swing');for(const e of [...enemies]){if(e.state==='spawn'||e.state==='dead')continue;const ddx=e.x-P.x,ddz=e.z-P.z,d=Math.hypot(ddx,ddz);
       if(d<3.4+e.T.r&&angDiff(P.face,Math.atan2(ddx,ddz))<1.2){if(!e.T.boss)e.lift=1;hitEnemy(e,50+20*lv,{x:P.x,z:P.z,kb:2,el:P.el,bonus:1,kind:'sword'})}}})}
   if(m.k==='blink'){if(!m.list){m.list=enemies.filter(e=>e.state!=='spawn'&&e.state!=='dead'&&Math.hypot(e.x-P.x,e.z-P.z)<12).sort((a,b)=>Math.hypot(a.x-P.x,a.z-P.z)-Math.hypot(b.x-P.x,b.z-P.z)).slice(0,5)}
     m.list.forEach((e,i)=>fireOnce(m,'b'+i,.08+i*.15,()=>{if(e.state==='dead')return;afterimage();const ddx=e.x-P.x,ddz=e.z-P.z,L=Math.hypot(ddx,ddz)||1;P.x=e.x+ddx/L*1.3;P.z=e.z+ddz/L*1.3;m.dx=-ddx/L;m.dz=-ddz/L;P.face=Math.atan2(m.dx,m.dz);
-      slashFx(false,rnd(-.9,.9));hitEnemy(e,35+15*lv,{x:P.x,z:P.z,kb:4,el:P.el,bonus:1,kind:'sword'});trail(P.x,1,P.z,P.el,.4,1.4);sfx('roll')}));
+      slashFx(false,i%2?-.5:.5,1,i%2?1:-1);hitEnemy(e,35+15*lv,{x:P.x,z:P.z,kb:4,el:P.el,bonus:1,kind:'sword'});trail(P.x,1,P.z,P.el,.4,1.4);sfx('roll')}));
     fireOnce(m,'home',.08+m.list.length*.15+.1,()=>{afterimage();P.x=m.ox;P.z=m.oz;ringFx(P.x,P.z,EL[P.el].hex,.3,1.6,.3,.8)})}
-  if(m.k==='cleave'){if(m.t<.35){m.vx=m.dx*5.5;m.vz=m.dz*5.5}fireOnce(m,'slam',.38,()=>{slashFx(false,Math.PI/2,1.5);cWave(P.x+m.dx,P.z+m.dz,m.dx,m.dz,P.el,lv);shake=Math.max(shake,.3);sfx('slam')})}
+  if(m.k==='cleave'){if(m.t<.35){m.vx=m.dx*5.5;m.vz=m.dz*5.5}fireOnce(m,'slam',.38,()=>{slashFx(false,Math.PI/2,1.5,-1);ringFx(P.x+m.dx*1.4,P.z+m.dz*1.4,EL[P.el].hex,.3,2.2,.3,.8);cWave(P.x+m.dx,P.z+m.dz,m.dx,m.dz,P.el,lv);shake=Math.max(shake,.3);sfx('slam')})}
   if(m.t>=MOVES[m.k].len)P.mv=null}
-function movePose(raw){const m=P.mv;if(!m)return;const t=m.t;hero.g.rotation.y=P.face;
-  const cut=(a,b,s)=>{const k=easeOut(seg(t,a,b));armR.rotation.set(-2.6+2.3*k,0,s*(.9-1.8*k));spine.rotation.y=s*(.45-.9*k);elR.rotation.x=-.2};
-  if(m.k==='xmark'){const crouch=t<.12?ease(t/.12):0,up=Math.sin(Math.PI*clamp((t-.12)/.42));air.position.y=1.9*up;hips.position.y-=.18*crouch;knees.forEach(k=>k.rotation.x=1.2*crouch+1.1*up);legs.forEach(l=>l.rotation.x=-.5*up);
-    if(t<.2){armR.rotation.set(-2.6*ease(seg(t,.05,.2)),0,.9*ease(seg(t,.05,.2)));spine.rotation.y=.45*ease(seg(t,.05,.2))}
-    else if(t<.33)cut(.2,.3,1);else if(t<.47)cut(.34,.44,-1);
-    else{const pl=easeOut(seg(t,.47,.56)),rel=ease(seg(t,.75,1));armR.rotation.set(-2.9+(2.9-1.2)*pl+.9*rel,0,0);elR.rotation.x=-.3;spine.rotation.x=.55*pl*(1-rel);spine.rotation.y=0;
-      knees.forEach(k=>k.rotation.x=1.3*pl*(1-rel));hips.position.y-=.25*pl*(1-rel);armL.rotation.set(-.6,0,-.7)}}
-  if(m.k==='triplex'){const i=Math.min(2,Math.floor(t/.34)),b=i*.34,lt=t-b,hop=Math.sin(Math.PI*clamp(lt/.32));air.position.y=.6*hop;knees.forEach(k=>k.rotation.x=1.1*hop);legs.forEach(l=>l.rotation.x=-.4*hop);
-    if(lt<.04){armR.rotation.set(-2.6*ease(lt/.04),0,.9*ease(lt/.04));spine.rotation.y=.45}else if(lt<.16)cut(b+.04,b+.13,1);else if(lt<.2){const k=seg(lt,.16,.2);armR.rotation.set(-.3-2.3*k,0,-1+.1*k);spine.rotation.y=-.45}else cut(b+.2,b+.3,-1);
-    spine.rotation.x=.15;armL.rotation.set(-.7,0,-.6);elL.rotation.x=-.5}
-  if(m.k==='rush'){spine.rotation.x=.35;armR.rotation.set(-1.4,0,Math.sin(t*20)*.8);elR.rotation.x=0;if(t>.78){P.wa=(P.wa||0)+raw*22;hero.g.rotation.y=P.wa}}
-  if(m.k==='rising'){const crouch=t<.15?ease(t/.15):0,up=Math.sin(Math.PI*clamp((t-.15)/.6));air.position.y=1.6*up;hips.position.y-=.15*crouch;knees.forEach(k=>k.rotation.x=1.2*crouch+.8*up);
-    armR.rotation.set(t<.2?.6:-2.9*easeOut(seg(t,.2,.32)),0,.1);elR.rotation.x=0;spine.rotation.x=t<.2?.3:-.25}
-  if(m.k==='blink'){armR.rotation.set(-1.5,0,.6);elR.rotation.x=0;spine.rotation.x=.3}
-  if(m.k==='cleave'){const up=Math.sin(Math.PI*clamp(t/.38));air.position.y=1.2*up;knees.forEach(k=>k.rotation.x=1.1*up);
-    armR.rotation.set(t<.3?-2.9*ease(t/.3):-2.9+2.8*easeOut(seg(t,.3,.42)),0,0);elR.rotation.x=t<.3?-1:0;spine.rotation.x=t<.3?-.3:.45}}
 function arcHit(dmg,reach,ang=1.3){for(const e of [...enemies,...rocks]){if(e.state==='spawn'||e.state==='dead')continue;const dx=e.x-P.x,dz=e.z-P.z,d=Math.hypot(dx,dz);
   if(d<reach+e.T.r&&(d<e.T.r+.6||angDiff(P.face,Math.atan2(dx,dz))<ang)){if(e.isRock)hitRock(e,dmg);else hitEnemy(e,dmg,{x:P.x,z:P.z,kb:7,el:P.el,bonus:1,kind:'sword'})}}}
-function xBurst(){slashFx(false,.85,1.35);slashFx(false,-.85,1.35);arcHit(70+30*U.xslash,3.4,1.7);ringFx(P.x+P.xdx*2,P.z+P.xdz*2,0xffffff,.4,3,.3,.9);shake=Math.max(shake,.35);hitStop=Math.max(hitStop,.09);sfx('slam');sfx('weak')}
+function xBurst(){slashFx(false,.85,1.35,-1);slashFx(false,-.85,1.35,1);arcHit(70+30*U.xslash,3.4,1.7);ringFx(P.x+P.xdx*2,P.z+P.xdz*2,0xffffff,.4,3,.3,.9);shake=Math.max(shake,.35);hitStop=Math.max(hitStop,.09);sfx('slam');sfx('weak')}
 function quakeLine(){const dx=Math.sin(P.face),dz=Math.cos(P.face),set=new Set();shake=Math.max(shake,.3);sfx('slam');ringFx(P.x+dx*1.2,P.z+dz*1.2,EL[P.el].hex,.3,2,.3,.8);
   for(let i=0;i<8;i++){const d=1.6+i*1.05,x=clamp(P.x+dx*d+rnd(-.25,.25),-ARENA+.5,ARENA-.5),z=clamp(P.z+dz*d+rnd(-.25,.25),-ARENA+.5,ARENA-.5),m=new THREE.Mesh(quakeG,ARROW_M[P.el]);
     m.position.set(x,-2,z);m.rotation.set(rnd(-.3,.3),rnd(0,6),rnd(-.3,.3));m.scale.setScalar(rnd(.7,1)*(1+.1*U.quake));m.castShadow=true;scene.add(m);fx.push({m,t:-i*.035,life:.75,kind:'qspike',x,z,set,el:P.el,up:false})}}
@@ -610,7 +644,7 @@ function deathFx(e){if(e.T.boss)return;const sz=e.T.size;
   else if(e.el==='nature'&&!e.mini&&e.type!=='shard'){for(const k of[-1,1])spawnEnemy('shard',e.x+k*.9,e.z+k*.5,'nature',{mini:true})}}
 
 // roll afterimage: a fading pink copy of the pose
-function afterimage(){const c=hero.g.clone(true),mt=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.55,depthWrite:false});
+function afterimage(){const c=hero.g.clone(true),mt=new THREE.MeshBasicMaterial({color:new THREE.Color(EL[P.el].hex).lerp(new THREE.Color(0xffffff),.35),transparent:true,opacity:.4,depthWrite:true});
   c.traverse(o=>{if(o.isMesh){if(!o.material.isShaderMaterial)o.visible=false;else{o.material=mt;o.castShadow=false}}if(o.isLine||o.isSprite)o.visible=false});scene.add(c);fx.push({m:c,mat:mt,t:0,life:.6,kind:'ghost'})}
 // crystal clusters: cover from enemy shots, break for a heal gem + xp
 let rocks=[];const rockG=gemGeo([[0,0],[.55,.15],[.62,1],[.4,1.6],[0,2]],6);
@@ -749,7 +783,7 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
   const s=Math.sin(YAW),c=Math.cos(YAW),SP=7.2*(1+.12*U.move)*(P.chill>0?.65:1)*(P.buff&&P.buff.type==='haste'?1.35:1),k=1-Math.exp(-14*raw);
   P.vx+=((ix*c-iz*s)*SP-P.vx)*k;P.vz+=((-ix*s-iz*c)*SP-P.vz)*k;
   P.kx*=Math.exp(-9*raw);P.kz*=Math.exp(-9*raw);
-  let mx=P.vx+P.kx,mz=P.vz+P.kz;if(P.roll>0){mx=P.rdx*12;mz=P.rdz*12}if(P.whirlT>0){mx*=.75;mz*=.75}if(P.dashT>0){mx=P.ddx*24;mz=P.ddz*24}if(P.xT>0){const xa=.7-P.xT;const v2=xa<.45?6.5:0;mx=P.xdx*v2;mz=P.xdz*v2}if(P.mv){mx=P.mv.vx;mz=P.mv.vz}
+  let mx=P.vx+P.kx,mz=P.vz+P.kz;if(P.roll>0){mx=P.rdx*12;mz=P.rdz*12}if(P.whirlT>0){mx*=.75;mz*=.75}if(P.dashT>0){const go=P.dashT<=.28?24:0;mx=P.ddx*go;mz=P.ddz*go}if(P.xT>0){const xa=.7-P.xT;const v2=xa<.45?6.5:0;mx=P.xdx*v2;mz=P.xdz*v2}if(P.mv){mx=P.mv.vx;mz=P.mv.vz}
   P.x=clamp(P.x+mx*raw,-ARENA+.6,ARENA-.6);P.z=clamp(P.z+mz*raw,-ARENA+.6,ARENA-.6);
   if(P.roll<=0&&P.dashT<=0)for(const e of enemies){if(e.state==='spawn')continue;const dx=P.x-e.x,dz=P.z-e.z,d=Math.hypot(dx,dz),m=e.T.r+.5;if(d<m&&d>1e-4){P.x=e.x+dx/d*m;P.z=e.z+dz/d*m}}
   for(const r of rocks){const dx=P.x-r.x,dz=P.z-r.z,d=Math.hypot(dx,dz),m=r.T.r+.5;if(d<m&&d>1e-4){P.x=r.x+dx/d*m;P.z=r.z+dz/d*m}}
@@ -771,35 +805,33 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
   if(!best)for(const r of rocks){const d=Math.hypot(r.x-P.x,r.z-P.z)-r.T.r;if(d<Math.min(W.range,6)&&d<bd){bd=d;best=r}}
   P.tgt=best;P.cd-=dt*(1+.15*U.speed)*(P.buff&&P.buff.type==='haste'?1.4:1);
   if(P.elMode==='auto'&&best&&best.el)applyEl(counterOf(best.el));
-  if(P.alive&&P.hurtT<=0&&P.roll<=0&&P.stormT<=0&&P.dashT<=0&&P.whirlT<=0&&P.quakeT<=0&&!(P.xT>0)&&!P.mv&&!G.noAttack&&P.atkT<0&&P.cd<=0&&best){P.atkT=0;P.fired=false;P.atkTgt=best;if(P.weapon==='sword')sfx('swing')}
+  if(P.alive&&P.hurtT<=0&&P.roll<=0&&P.stormT<=0&&P.dashT<=0&&P.whirlT<=0&&P.quakeT<=0&&!(P.xT>0)&&!P.mv&&!G.noAttack&&P.atkT<0&&P.cd<=0&&best){P.atkT=0;P.fired=false;P.atkTgt=best;P.p0=poseRead();if(P.weapon==='sword')sfx('swing')}
   if(P.atkT>=0){
     P.atkT+=dt*(1+.15*U.speed)*(P.buff&&P.buff.type==='haste'?1.4:1);const tg=P.atkTgt;
     if(P.weapon==='sword'){
-      if(!P.fired&&P.atkT>=.15){P.fired=true;P.swings++;const spin=U.spin>0&&P.swings%3===0;if(spin)P.spinT=.35;
+      if(!P.fired&&P.atkT>=.15){P.fired=true;P.swings++;const spin=U.spin>0&&P.swings%3===0;if(spin){P.spinT=.35;P.p0s=poseRead()}
         for(const e of [...enemies,...rocks]){if(e.state==='spawn'||e.state==='dead')continue;const dx=e.x-P.x,dz=e.z-P.z,d=Math.hypot(dx,dz);
           if(d<W.reach+.5*U.arc+e.T.r&&(spin||d<e.T.r+.6||angDiff(P.face,Math.atan2(dx,dz))<1.25+.25*U.arc))(e.isRock?hitRock(e,W.dmg):hitEnemy(e,W.dmg,{x:P.x,z:P.z,kb:6,el:P.el,bonus:d<1.5+e.T.r?1.5:1,kind:'sword'}))}
-        slashFx(spin)}
+        if(spin)slashFx(true,0,1,1,{ang:P.face+Math.PI*1.5,rev:.3,life:.4});else slashFx(false,.35,1,-1)}
     }else if(!P.fired&&P.atkT>=.27){P.fired=true;const at=tg&&tg.state!=='dead'?tg:best;if(at)fireArrow(at)}
     if(P.atkT>=W.len){P.atkT=-1;P.cd=W.cd}
   }
-  if(P.dashT>0){for(const e of [...enemies,...rocks]){if(e.state==='spawn'||e.state==='dead'||P.dHit.has(e))continue;if(Math.hypot(e.x-P.x,e.z-P.z)<1.3+e.T.r){P.dHit.add(e);if(e.isRock)hitRock(e,60);else hitEnemy(e,45+20*U.dashs,{x:P.x-P.ddx,z:P.z-P.ddz,kb:9,el:P.el,bonus:1,kind:'sword'})}}if(Math.random()<.7)trail(P.x,1,P.z,P.el,.35,1.2)}
-  if(P.whirlT>0){P.wtick-=dt;if(P.wtick<=0){P.wtick=.15;const RW=2.6+.3*U.whirl;for(const e of [...enemies,...rocks]){if(e.state==='spawn'||e.state==='dead')continue;if(Math.hypot(e.x-P.x,e.z-P.z)<RW+e.T.r){if(e.isRock)hitRock(e,14+6*U.whirl);else hitEnemy(e,14+6*U.whirl,{x:P.x,z:P.z,kb:4,el:P.el,bonus:1,kind:'skill'})}}}P.wfx-=dt;if(P.wfx<=0){P.wfx=.3;slashFx(true);sfx('swing')}}
+  if(P.dashT>0&&P.dashT<=.28){for(const e of [...enemies,...rocks]){if(e.state==='spawn'||e.state==='dead'||P.dHit.has(e))continue;if(Math.hypot(e.x-P.x,e.z-P.z)<1.3+e.T.r){P.dHit.add(e);if(e.isRock)hitRock(e,60);else hitEnemy(e,45+20*U.dashs,{x:P.x-P.ddx,z:P.z-P.ddz,kb:9,el:P.el,bonus:1,kind:'sword'})}}if(Math.random()<.7)trail(P.x,1,P.z,P.el,.35,1.2)}
+  if(P.whirlT>0){P.wtick-=dt;if(P.wtick<=0){P.wtick=.15;const RW=2.6+.3*U.whirl;for(const e of [...enemies,...rocks]){if(e.state==='spawn'||e.state==='dead')continue;if(Math.hypot(e.x-P.x,e.z-P.z)<RW+e.T.r){if(e.isRock)hitRock(e,14+6*U.whirl);else hitEnemy(e,14+6*U.whirl,{x:P.x,z:P.z,kb:4,el:P.el,bonus:1,kind:'skill'})}}}P.wfx-=dt;if(P.wfx<=0){P.wfx=.06;slashFx(false,0,1,1,{ang:P.face+(P.wa||0)+Math.PI/2-1,rev:.05,life:.2})}P.wsnd-=dt;if(P.wsnd<=0){P.wsnd=.3;sfx('swing')}}
   if(P.mv)moveTick(dt);
   if(P.quakeT>0&&!P.quakeFired&&P.quakeT<.2){P.quakeFired=true;quakeLine()}
-  if(P.xT>0){P.face=Math.atan2(P.xdx,P.xdz);const xa=.7-P.xT;if(!P.x1&&xa>=.2){P.x1=true;slashFx(false,.85);arcHit(40+15*U.xslash,3);sfx('swing')}if(!P.x2&&xa>=.4){P.x2=true;slashFx(false,-.85);arcHit(40+15*U.xslash,3);sfx('swing')}if(!P.x3&&xa>=.5){P.x3=true;xBurst()}}
+  if(P.xT>0){P.face=Math.atan2(P.xdx,P.xdz);const xa=.7-P.xT;if(!P.x1&&xa>=.2){P.x1=true;slashFx(false,.85,1,-1);arcHit(40+15*U.xslash,3);sfx('swing')}if(!P.x2&&xa>=.4){P.x2=true;slashFx(false,-.85,1,1);arcHit(40+15*U.xslash,3);sfx('swing')}if(!P.x3&&xa>=.5){P.x3=true;xBurst()}}
   const aim=P.atkT>=0&&P.atkTgt&&P.atkTgt.state!=='dead'?P.atkTgt:best;
   if(P.alive){if(P.roll>0)P.face=Math.atan2(P.rdx,P.rdz);else if(aim)P.face=angLerp(P.face,Math.atan2(aim.x-P.x,aim.z-P.z),1-Math.exp(-18*dt));else if(moving)P.face=angLerp(P.face,Math.atan2(P.vx,P.vz),1-Math.exp(-14*dt))}
 
   // ---- hero animation ----
   const loco=!P.alive||P.hurtT>0?'hurt':moving||P.roll>0?'run':'idle';if(hero.current!==loco)hero.play(loco);
+  sword.rotation.set(0,0,0);legs.forEach(l=>{l.rotation.y=0;l.rotation.z=0});hips.rotation.set(0,0,0);hips.position.y=HIPY;spine.rotation.set(0,0,0);neck.rotation.set(0,0,0);air.position.y=0;knees.forEach(k=>k.rotation.x=0);elbows.forEach(k=>k.rotation.set(-.12,0,0));arms.forEach(a=>a.rotation.set(0,0,a.userData.s*.1));
   hero.update(raw);hero.g.position.set(P.x,0,P.z);hero.g.rotation.y=P.face;
   if(P.roll>0){const rk=1-P.roll/.34;flip.rotation.x=Math.PI*2*ease(rk);air.position.y=.35*Math.sin(Math.PI*rk);legs.forEach(l=>l.rotation.x=-1.2);arms.forEach(a=>a.rotation.x=-1);knees.forEach(k=>k.rotation.x=1.6);elbows.forEach(k=>k.rotation.x=-1.2)}
   else if(P.alive&&P.hurtT<=0){
     if(P.weapon==='sword'){
-      if(P.atkT>=0){const a=P.atkT,w1=ease(seg(a,0,.12)),s1=easeOut(seg(a,.12,.2)),r1=ease(seg(a,.22,W.len));
-        const rx=a<.12?-2.7*w1:a<.22?-2.7+2.55*s1:-.15+.15*r1,rz=a<.12?.55*w1:a<.22?.55-.95*s1:-.4+.5*r1,sy=a<.12?.5*w1:a<.22?.5-1*s1:-.5+.5*r1;
-        armR.rotation.set(rx,0,rz);spine.rotation.y=sy;elR.rotation.x=a<.12?-1.4*w1:a<.22?-1.4+1.35*s1:-.05-.15*r1;armL.rotation.x=a<.22?.5*w1:.5*(1-r1)}
-      else if(best){armR.rotation.x=-.55;armR.rotation.z=.25;elR.rotation.x=-.7}
+      if(best&&P.atkT<0){armR.rotation.x=-.55;armR.rotation.z=.25;elR.rotation.x=-.7}
     }else{
       if(P.atkT>=0||best){const a=Math.max(P.atkT,0),draw=P.atkT<0?.15:a<.27?ease(seg(a,0,.27)):0,rec=P.atkT>=.27?1-seg(a,.27,W.len):0;
         armL.rotation.set(-1.5,0,0);elL.rotation.set(0,0,0);armR.rotation.set(-1.45+rec*.3,0,-.2-draw*.15);elR.rotation.set(0,0,-(.35+2.1*draw)*(1-rec*.6));spine.rotation.y=.35;neck.rotation.y=-.3;setString(draw)}
@@ -807,18 +839,16 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
     }
   }else setString(0);
   if(P.roll>0){P.ghostT=(P.ghostT||0)-raw;if(P.ghostT<=0){P.ghostT=.05;afterimage()}}
-  if(P.mv)movePose(raw);
-  if(P.xT>0){const a=.7-P.xT;hero.g.rotation.y=Math.atan2(P.xdx,P.xdz);const hop=Math.sin(Math.PI*clamp(a/.5));air.position.y=.75*hop;knees.forEach(k=>k.rotation.x=1.3*hop);legs.forEach(l=>l.rotation.x=-.5*hop);
-    let rx,rz,sy;if(a<.12){const k=ease(a/.12);rx=-2.6*k;rz=.9*k;sy=.45*k}
-    else if(a<.3){const k=easeOut(seg(a,.12,.24));rx=-2.6+2.3*k;rz=.9-1.9*k;sy=.45-.9*k}
-    else if(a<.34){const k=seg(a,.3,.34);rx=-.3-2.3*k;rz=-1+.1*k;sy=-.45}
-    else if(a<.48){const k=easeOut(seg(a,.34,.44));rx=-2.6+2.3*k;rz=-.9+1.8*k;sy=-.45+.9*k}
-    else{const k=ease(seg(a,.48,.7));rx=-.3+.3*k;rz=.9*(1-k);sy=.45*(1-k);if(a<.58)squashLand=1-seg(a,.48,.58)}
-    armR.rotation.set(rx,0,rz);elR.rotation.x=-.2;spine.rotation.y=sy;spine.rotation.x=.15;armL.rotation.set(-.7,0,-.6);elL.rotation.x=-.5}
-  if(P.dashT>0){hero.g.rotation.y=Math.atan2(P.ddx,P.ddz);armR.rotation.set(-1.55,0,.1);elR.rotation.x=0;spine.rotation.x=.35;P.gT2=(P.gT2||0)-raw;if(P.gT2<=0){P.gT2=.035;afterimage()}}
-  if(P.whirlT>0){P.wa=(P.wa||0)+raw*20;hero.g.rotation.y=P.wa;armR.rotation.set(-1.5,0,1.3);elR.rotation.x=0;armL.rotation.z=-1.2}
-  if(P.quakeT>0){const qk=1-P.quakeT/.4;armR.rotation.set(qk<.5?-2.9*ease(qk*2):-2.9+2.5*easeOut((qk-.5)*2),0,0);elR.rotation.x=0;spine.rotation.x=qk<.5?-.2:.3}
-  if(P.spinT>0){P.spinT-=dt;hero.g.rotation.y=P.face+(1-P.spinT/.35)*Math.PI*2;armR.rotation.set(-1.4,0,1.2)}
+  {let posed=false;const run=(T,t,S)=>{poseOn(samp(T,t,S));posed=true};
+    if(P.weapon==='sword'&&P.atkT>=0&&P.alive&&P.hurtT<=0&&P.roll<=0)run(SK_T.basic,P.atkT,P.p0);
+    if(P.spinT>0){P.spinT-=dt;run(SK_T.spin,.35-P.spinT,P.p0s)}
+    if(P.mv){const m=P.mv;if(m.k==='blink'&&m.list&&!m.T)m.T=blinkTL(m.list.length);const T=m.T||MV_T[m.k];if(T)run(T,m.t,m.p0)}
+    if(P.xT>0)run(SK_T.xslash,.7-P.xT,P.p0);
+    if(P.dashT>0){P.face=Math.atan2(P.ddx,P.ddz);run(SK_T.dash,.35-P.dashT,P.p0);P.gT2=(P.gT2||0)-raw;if(P.gT2<=0&&P.dashT<=.28){P.gT2=.045;afterimage()}}
+    if(P.whirlT>0){const a=1.2-P.whirlT;P.wa=(P.wa||0)+dt*20*Math.min(1,a/.15,P.whirlT/.2);run(SK_T.whirl,a,P.p0);hero.g.rotation.y=P.face+P.wa;P.lastPose.ry=P.wa}
+    if(P.quakeT>0)run(SK_T.quake,.4-P.quakeT,P.p0);
+    // blend out: no move snaps back to idle; the last pose eases into whatever the legs are doing over .2s
+    if(!posed&&P.lastPose&&P.poseAge<.2&&P.alive&&P.roll<=0){P.poseAge+=raw;const k=1-ease(clamp(P.poseAge/.2)),c=poseRead(),L=P.lastPose,o={};for(const j in c)o[j]=c[j]+(L[j]-c[j])*k;o.ry=wrapA(L.ry)*k;poseOn(o,true)}}
   if(EVO.aura)EVO.aura.rotation.z+=dt*1.5;
   if(P.stormT>0&&P.alive){armL.rotation.set(-2.8,0,0);armR.rotation.set(-2.6,0,-.2);elL.rotation.set(0,0,0);elR.rotation.set(0,0,-1.6);spine.rotation.x=-.15;setString(.5+.5*Math.sin(t*30))}
   if(P.novaT>0){P.novaT-=dt;const nk=1-P.novaT/.45;air.position.y=.8*Math.sin(Math.PI*nk);hero.g.rotation.y=P.face+nk*Math.PI*2;arms.forEach(a=>a.rotation.z=a.userData.s*2.2*Math.sin(Math.PI*nk))}
@@ -959,9 +989,9 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
       for(const e of [...enemies]){if(e.state==='spawn'||e.state==='dead'||f.hit.has(e))continue;if(Math.hypot(e.x-f.x,e.z-f.z)<r+e.T.r){f.hit.add(e);hitEnemy(e,60,{x:f.x,z:f.z,kb:12,el:f.el,bonus:1,kind:'nova'})}}
       for(const rk of [...rocks]){if(!f.hit.has(rk)&&Math.hypot(rk.x-f.x,rk.z-f.z)<r+rk.T.r){f.hit.add(rk);hitRock(rk,60)}}
       if(f.t>=f.life){for(const q of f.ms){const p2=q.m.position;shards.push({m:q.m,vx:Math.sin(q.a)*rnd(3,6),vz:Math.cos(q.a)*rnd(3,6),vy:rnd(2,5),rx:rnd(-8,8),rz:rnd(-8,8),t:0,life:rnd(.4,.7)});if(Math.random()<.4)trail(p2.x,p2.y,p2.z,f.el,.3,1.3)}f.ms=[]}}
-    else if(f.kind==='cres'){f.m.scale.setScalar(f.base*(.7+.3*easeOut(clamp(f.t/.07)))*(1-easeOut(seg(f.t,.16,f.life))));f.gl.material.opacity=.4*(1-k4)}
+    else if(f.kind==='cres'){f.m.scale.setScalar(f.base*(.85+.15*easeOut(clamp(f.t/f.rev)))*(1-easeOut(seg(f.t,f.life-.1,f.life))));f.gl.material.opacity=.4*clamp(f.t/f.rev)*(1-k4)}
     else if(f.kind==='bolt'){f.mat.opacity=1-k4}
-    else if(f.kind==='ghost'){f.mat.opacity=.55*(1-k4*k4)}
+    else if(f.kind==='ghost'){f.mat.opacity=.4*(1-k4)*(1-k4)}
     else if(f.kind==='trail'){f.m.scale.setScalar(f.s0*(1-k4));f.m.rotation.y+=dt*8}
     else if(f.kind==='ember'){f.m.position.y+=f.vy*dt;f.m.scale.setScalar(1-k4)}
     else{f.mat.opacity=f.op*(1-k4);f.m.scale.setScalar((f.m.userData.base||1)*(1+.25*k4))}
@@ -976,12 +1006,15 @@ function crescentGeo(r=2.1,span=2.3,N=20,full=false){const Pp=[],F=[];let id=0;
     return[at(r+.18*w,0),at(r-.15*w,.14*w),at(r-.5*w,0),at(r-.15*w,-.14*w)]};
   for(let i=0;i<N;i++){const A=sec(i/N),B=sec((i+1)/N);for(let j=0;j<4;j++){const j2=(j+1)%4;Pp.push(...A[j],...B[j],...B[j2],...A[j],...B[j2],...A[j2]);F.push(id,id,id,id+1,id+1,id+1);id+=2}}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(Pp,3));g.setAttribute('fid',new THREE.Float32BufferAttribute(F,1));return g}
-const CRES=crescentGeo(),CRES_FULL=crescentGeo(2.2,Math.PI*2,40,true),chunkG=gemGeo([[0,0],[.16,.08],[.2,.22],[.13,.36],[0,.42]],5);
-function slashFx(spin,tilt,scl){const g=new THREE.Group(),inner=new THREE.Group(),span=spin?Math.PI*2:2.3,sc=(1+.2*U.arc)*(scl||1);
-  inner.add(new THREE.Mesh(spin?CRES_FULL:CRES,ARROW_M[P.el]));
-  const gl=new THREE.Mesh(spin?new THREE.RingGeometry(1.7,2.5,48):new THREE.RingGeometry(1.7,2.35,32,1,-Math.PI/2-1.15,2.3),new THREE.MeshBasicMaterial({color:EL[P.el].hex,transparent:true,opacity:.4,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
-  gl.rotation.x=-Math.PI/2;inner.add(gl);inner.rotation.z=spin?0:(tilt??.22);g.add(inner);g.position.set(P.x,1.05,P.z);g.rotation.y=P.face;scene.add(g);
-  fx.push({m:g,gl,t:0,life:.26,kind:'cres',base:sc,span,face:P.face,x:P.x,z:P.z,el:P.el,spin})}
+const CRES=crescentGeo(),CRES_S=crescentGeo(),CRES_FULL=crescentGeo(2.2,Math.PI*2,40,true),chunkG=gemGeo([[0,0],[.16,.08],[.2,.22],[.13,.36],[0,.42]],5);
+// dir -1: reveal starts on the sword side (forehand), 1: from the off side (backhand / spins). tilt lifts the sword side.
+function slashFx(spin,tilt,scl,dir=1,o={}){const g=new THREE.Group(),inner=new THREE.Group(),span=spin?Math.PI*2:2.3,sc=(1+.2*U.arc)*(scl||1),geo=spin?CRES_FULL:CRES_S,n=geo.attributes.position.count;
+  const blade=new THREE.Mesh(geo,ARROW_M[P.el]);inner.add(blade);
+  const gl=new THREE.Mesh(spin?new THREE.RingGeometry(1.7,2.5,48):new THREE.RingGeometry(1.7,2.35,32,1,-Math.PI/2-1.15,2.3),new THREE.MeshBasicMaterial({color:EL[P.el].hex,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
+  gl.rotation.x=-Math.PI/2;inner.add(gl);const tl=spin?0:(tilt??.22);inner.rotation.z=dir<0?tl+Math.PI:tl;g.add(inner);
+  const ang=o.ang??P.face;g.position.set(P.x,o.y??1.05+air.position.y*.85,P.z);g.rotation.y=ang;scene.add(g);
+  const f={m:g,gl,t:0,life:o.life||.26,rev:o.rev||.06,kind:'cres',base:sc,span,face:ang,x:P.x,z:P.z,el:P.el,spin};
+  blade.onBeforeRender=()=>{const r=easeOut(clamp(f.t/f.rev));geo.setDrawRange(0,Math.max(24,Math.ceil(r*n/24)*24))};fx.push(f)}
 // gem nova wave: a ring of crystal chunks rolls out from the hero, hits enemies as it reaches them, shatters at the edge
 function novaWave(el,R){const n=40,ms=[];for(let i=0;i<n;i++){const m=new THREE.Mesh(chunkG,ARROW_M[el]);m.rotation.set(rnd(0,6),rnd(0,6),rnd(0,6));m.castShadow=true;scene.add(m);ms.push({m,a:i/n*Math.PI*2+rnd(-.04,.04),s:rnd(1,1.6),h:rnd(.3,1)})}
   const lead=new THREE.Mesh(new THREE.RingGeometry(.94,1,64),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.8,blending:THREE.AdditiveBlending,depthWrite:false}));lead.rotation.x=-Math.PI/2;lead.position.set(P.x,.06,P.z);scene.add(lead);
@@ -998,9 +1031,10 @@ function camStep(dt){
 }
 
 const clock=new THREE.Clock();let hudT=0;
-renderer.setAnimationLoop(()=>{const raw=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;
+const SLOW=+new URLSearchParams(location.search).get('slow')||1; // dev: ?slow=.1 plays everything at 10% speed
+renderer.setAnimationLoop(()=>{const raw=Math.min(clock.getDelta(),.05)*SLOW,t=clock.elapsedTime;
   const dt=(hitStop>0?raw*.06:raw)*(G.slowmo>0?.3:1);if(G.slowmo>0)G.slowmo-=raw;hitStop=Math.max(0,hitStop-raw); // hit-stop: the world freezes for a few frames on a solid hit
-  tickGems(t);if(!G.paused)step(dt,t,raw);else if(G.title){hero.update(raw);hero.g.position.set(P.x,0,P.z);hero.g.rotation.y=YAW+Math.sin(t*.5)*.35}camStep(raw);composer.render();drawNums(raw);drawEdges();
+  tickGems(t);if(!G.paused)step(dt,t,raw);else if(G.title){hero.update(raw);hero.g.position.set(P.x,0,P.z);hero.g.rotation.y=YAW+Math.sin(t*.5)*.35}camStep(raw);composer.render();if(window.__arena&&__arena.onFrame)__arena.onFrame(renderer.domElement);drawNums(raw);drawEdges();
   hudT+=raw;if(hudT>.25){hudT=0;const pop=(el,v)=>{if(el.textContent!==String(v)){el.textContent=v;el.animate([{transform:'scale(1.45)'},{transform:'scale(1)'}],{duration:260,easing:'cubic-bezier(.2,.8,.2,1.4)'})}};pop($('killT'),G.kills);pop($('waveT'),G.wave);$('timeT').textContent=fmt(G.time);$('nova').style.setProperty('--p',P.charge);$('wbF').style.width=((G.time%25)/25*100)+'%';$('xpFill').style.width=(P.charge*100)+'%';$('xpBar').classList.toggle('full',P.charge>=1);$('xpBar').title='ultimate charge (F)';document.querySelectorAll('#acts .act').forEach(b=>{const k=b.dataset.k,mx=(P.acdMax&&P.acdMax[k])||1;b.style.setProperty('--p',1-(P.acd[k]||0)/mx);b.classList.toggle('off',P.weapon!=='sword')});{const cdm={bolt:2.5,pulse:5.5-.75*U.pulse,meteor:6.5-(U.meteor-1),turret:12-1.5*(U.turret-1)},own=['orbit','bolt','pulse','meteor','turret'].filter(k=>U[k]),key=own.map(k=>k+U[k]).join(),box=$('skills');
   if(box.dataset.key!==key){box.dataset.key=key;box.innerHTML=own.map(k=>`<span class="sk" data-k="${k}" title="${UPS[k][0]} · lv ${U[k]}"><svg viewBox="0 0 24 24">${SKI[k]}</svg><b>${U[k]}</b></span>`).join('')}
   box.querySelectorAll('.sk').forEach(el=>{const k=el.dataset.k;el.style.setProperty('--p',k==='orbit'?1:clamp(1-Math.max(0,SKT[k])/cdm[k]))})}$('nova').classList.toggle('full',P.charge>=1)}});
@@ -1046,7 +1080,7 @@ function demoTick(dt){const S=DM.S;if(!S)return;DM.t+=dt;if(P.hp<P.max*.5)P.hp=P
   if(S.swarm&&alive<3&&(DM.sw-=dt)<=0){DM.sw=2;for(let i=0;i<12;i++){const a=i/12*Math.PI*2;spawnEnemy('shard',P.x+Math.cos(a)*9,P.z+Math.sin(a)*9,undefined,{mini:true})}toast('swarm <b>wave</b>')}
   if(S.enemy&&!enemies.some(e=>e.state!=='dead'))runDemo(DEMO)}
 if(DEMO)runDemo(DEMO);else showTitle();
-window.__arena={P,G,U,startGame,togglePause,spawnBoss,gainXp,tryNova,get enemies(){return enemies},get arrows(){return arrows},setWeapon,setElMode,hero};
+window.__arena={P,G,U,startGame,togglePause,spawnBoss,gainXp,tryNova,castActive,pose:{poseOn,samp,SK_T,MV_T,blinkTL,GUARD,CUT,TL,sword},get enemies(){return enemies},get arrows(){return arrows},setWeapon,setElMode,hero};
 </script>
 </body>
 </html>
