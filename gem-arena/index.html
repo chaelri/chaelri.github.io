@@ -472,8 +472,8 @@ void main(){float st=uStyle;vec2 p=(vUv-.5)*vec2(uAsp,1.),hb=vec2(uAsp*.5,.5);
         if(dd>0.)col=bg;else{if(fl&&y>.56)col=mix(col,vec3(1.),.32);if(!fl&&!gh)col=slot;}}}
     if(uPop>.5&&fl)col=vec3(1.);}
   gl_FragColor=vec4(col,1.);}`;
-function barMat(el,elite){const c=elite?['#f5c76b','#a8741f']:[EL[el].blade[0],EL[el].blade[1]];return new THREE.ShaderMaterial({vertexShader:BAR_VS,fragmentShader:BAR_FS,depthTest:false,
-  uniforms:{uFill:{value:1},uGhost:{value:1},uPop:{value:0},uStyle:{value:HPS},uAsp:{value:(BAR_W+.12)/(BAR_H+.12)},uElite:{value:elite?1:0},uN:{value:8},uA:{value:new THREE.Color(EL[el].c)},uB:{value:new THREE.Color(c[1])},uPlain:{value:0}}})}
+function barMat(el,elite){return new THREE.ShaderMaterial({vertexShader:BAR_VS,fragmentShader:BAR_FS,depthTest:false,
+  uniforms:{uFill:{value:1},uGhost:{value:1},uPop:{value:0},uStyle:{value:HPS},uAsp:{value:(BAR_W+.12)/(BAR_H+.12)},uElite:{value:elite?1:0},uN:{value:8},uA:{value:new THREE.Color('#f0506b')},uB:{value:new THREE.Color('#8a1c2a')},uPlain:{value:0}}})}
 let enemies=[],arrows=[],fx=[],shards=[],nums=[],drops=[];
 function ringFx(x,z,col,r0,r1,life,op=.8){const m=new THREE.Mesh(ringG,new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:op,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.set(x,.03,z);m.scale.setScalar(r0);scene.add(m);fx.push({m,mat:m.material,t:0,life,r0,r1,op,kind:'ring'});return m}
 function spawnEnemy(type,x,z,el=ELS[Math.floor(Math.random()*3)],o={}){
@@ -1023,7 +1023,6 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
     // health bar: always on, shakes when hit, white chunk drains after a beat, pops in size
     const f=clamp(e.hp/e.max);if(e.ghostWait>0)e.ghostWait-=dt;else e.ghost=Math.max(e.hp,e.ghost-e.max*1.2*dt);
     const g2=clamp(e.ghost/e.max),bu=e.fill.material.uniforms;bu.uFill.value=f;bu.uGhost.value=g2;bu.uPop.value=e.pop>.5?1:0;bu.uStyle.value=HPS;bu.uN.value=HPS===7?Math.min(14,Math.max(3,Math.round(e.max/20))):HPS===5?7:8;
-    if(HPS===0)bu.uA.value.setHex(e.elite?0xf5c76b:0xf0506b);else bu.uA.value.set(e.elite?'#f5c76b':EL[e.el].c);
     e.shakeT=Math.max(0,e.shakeT-dt);e.pop=Math.max(0,e.pop-dt*6);
     e.inner.position.set(e.shakeT>0?rnd(-1,1)*.12*e.shakeT*4:0,e.shakeT>0?rnd(-1,1)*.06*e.shakeT*4:0,0);e.inner.scale.setScalar(1+e.pop*.25);
     e.bar.quaternion.copy(camera.quaternion);
