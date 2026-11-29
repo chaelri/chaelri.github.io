@@ -135,7 +135,8 @@ body.training.demo #hud{display:flex!important}
 #trainBar{top:16px;left:50%;transform:translateX(-50%);padding:8px;display:flex;flex-wrap:wrap;gap:4px;justify-content:center;max-width:calc(100% - 32px);z-index:20}
 #trainBar button,#sndPanel button{height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--text);font:500 12px Fredoka,sans-serif;cursor:pointer}
 #trainBar button.on,#sndPanel button.on{background:var(--gold);border-color:var(--gold);color:#1b1405}
-#trainBar #trCam,#trainBar #trSnd,#trainBar #trHp{border-color:transparent;color:var(--mute)}
+#trainBar .trG{display:flex;align-items:center;gap:4px;padding:0 8px;font-size:12px;color:var(--mute)}
+#trainBar #trCam,#trainBar #trSnd{border-color:transparent;color:var(--mute)}
 #sndPanel{right:16px;top:96px;padding:16px;display:none;flex-direction:column;gap:4px;max-height:calc(100% - 128px);overflow:auto;z-index:20}
 #sndPanel.open{display:flex}
 #sndPanel b{font-size:15px;margin-bottom:8px}
@@ -307,10 +308,12 @@ const SND={
   roar:[[['spaceEngineLarge',.5,.6,.9],['lowFrequency_explosion',.45,.5,1]],[['engineCircular',.5,.4]],[['lowFrequency_explosion',.6,.4]]]};
 const SBUF={};let sndPick={},sndLoading=false;try{sndPick=JSON.parse(localStorage.getItem('gemArenaSnd')||'{}')}catch(e){}
 function loadSnd(a){if(sndLoading)return;sndLoading=true;for(const[b,fs]of Object.entries(SFILES))for(const f of fs)fetch('sfx/'+f).then(r=>r.arrayBuffer()).then(x=>a.decodeAudioData(x)).then(buf=>(SBUF[b]=SBUF[b]||[]).push(buf)).catch(()=>{})}
+try{loadSnd(new OfflineAudioContext(1,1,44100))}catch(e){}
 function playS(b,vol,rate,cap,delay){const L=SBUF[b];if(!AC||!L||!L.length)return false;const s=AC.createBufferSource(),g=AC.createGain(),t=AC.currentTime+(delay||0);s.buffer=L[Math.floor(Math.random()*L.length)];s.playbackRate.value=rate*(.94+Math.random()*.12);
   g.gain.setValueAtTime(vol,t);s.connect(g);g.connect(master);s.start(t);if(cap){g.gain.setValueAtTime(vol,t+cap*.6);g.gain.linearRampToValueAtTime(0,t+cap);s.stop(t+cap+.02)}return true}
 function playMix(n,i,big){const C=SND[n];if(!C)return false;const L=C[i]||C[0];if(!L.length)return true;let ok=false;for(const[b,v,r,cap,dl]of L)ok=playS(b,v*(big?1.35:1),r*(big?.82:1),cap,dl)||ok;return ok}
-function sfx(n,...a){const now=performance.now();if(last[n]&&now-last[n]<28)return;last[n]=now;try{if(audio()&&playMix(n,sndPick[n]??0,n==='hit'&&a[0]))return}catch(e){}try{SFX[n](...a)}catch(e){}}
+function sfx(n,...a){const now=performance.now();if(last[n]&&now-last[n]<28)return;last[n]=now;if(SND[n]){try{if(audio())playMix(n,sndPick[n]??0,n==='hit'&&a[0])}catch(e){}return} // samples only: never fall back to the old synth
+  try{SFX[n](...a)}catch(e){}}
 const ICON_ON='<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>',ICON_OFF='<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 6M22 9l-5 6"/>';
 function setMute(m,save=true){muted=m;$('sndI').innerHTML=m?ICON_OFF:ICON_ON;if(save){try{localStorage.setItem('gemArenaMute',m?'1':'0')}catch(e){}}if(!m)audio()}
 $('snd').onclick=()=>setMute(!muted);setMute(muted,false);
@@ -1168,9 +1171,9 @@ function demoTick(dt){const S=DM.S;if(!S)return;DM.t+=dt;if(P.hp<P.max*.5)P.hp=P
 const TR={k:'basic',mx:0,mz:-3,get x(){return this.mx},get z(){return this.mz}},TSK=[['basic','basic swing'],['wide','wide slash'],['whirlwind','whirlwind'],['dashs','crystal dash'],['whirl','shard whirl'],['quake','gem quake'],['xslash','x slash'],
   ['xmark','x mark'],['triplex','triple x'],['rush','crescent rush'],['rising','rising moon'],['blink','prism step'],['cleave','moon cleave']];
 function trainUI(){document.body.classList.add('training');P.aimPt=TR;const bar=document.createElement('div');bar.id='trainBar';bar.className='panel';
-  bar.innerHTML=TSK.map(([k,n],i)=>`<button data-k="${k}" class="${k===TR.k?'on':''}">${n}</button>`).join('')+`<button id="trCam">prism camera: ${CINE?'on':'off'}</button><button id="trHp">hp bars: ${HP_STYLES[HPS]}</button><button id="trSnd">sounds</button>`;document.body.appendChild(bar);
+  bar.innerHTML=TSK.map(([k,n],i)=>`<button data-k="${k}" class="${k===TR.k?'on':''}">${n}</button>`).join('')+`<button id="trCam">prism camera: ${CINE?'on':'off'}</button><span class="trG">hp bars ${HP_STYLES.map((h,i)=>`<button data-hp="${i}" class="${i===HPS?'on':''}">${h}</button>`).join('')}</span><button id="trSnd">sounds</button>`;document.body.appendChild(bar);
   const sel=k=>{TR.k=k;bar.querySelectorAll('[data-k]').forEach(b=>b.classList.toggle('on',b.dataset.k===k))};
-  bar.addEventListener('pointerdown',e=>{e.stopPropagation();const b=e.target.closest('button');if(!b)return;audio();if(b.dataset.k)sel(b.dataset.k);else if(b.id==='trCam'){setCine(!CINE);b.textContent='prism camera: '+(CINE?'on':'off')}else if(b.id==='trSnd')sp.classList.toggle('open');else if(b.id==='trHp'){setHp((HPS+1)%HP_STYLES.length);b.textContent='hp bars: '+HP_STYLES[HPS];report()}});
+  bar.addEventListener('pointerdown',e=>{e.stopPropagation();const b=e.target.closest('button');if(!b)return;audio();if(b.dataset.k)sel(b.dataset.k);else if(b.id==='trCam'){setCine(!CINE);b.textContent='prism camera: '+(CINE?'on':'off')}else if(b.id==='trSnd')sp.classList.toggle('open');else if(b.dataset.hp){setHp(+b.dataset.hp);bar.querySelectorAll('[data-hp]').forEach(x=>x.classList.toggle('on',+x.dataset.hp===HPS));report()}});
   addEventListener('wheel',e=>{const i=TSK.findIndex(t=>t[0]===TR.k),j=(i+(e.deltaY>0?1:-1)+TSK.length)%TSK.length;sel(TSK[j][0])},{passive:true});
   const sp=document.createElement('div');sp.id='sndPanel';sp.className='panel';document.body.appendChild(sp);
   const draw=()=>{sp.innerHTML='<b>sounds</b>'+Object.keys(SND).map(n=>`<div class="sr"><span>${n}</span>${SND[n].map((_,i)=>`<button data-n="${n}" data-i="${i}" class="${(sndPick[n]??0)===i?'on':''}">${'ABC'[i]}</button>`).join('')}</div>`).join('');
