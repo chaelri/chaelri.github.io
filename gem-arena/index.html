@@ -46,6 +46,18 @@ svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-l
 #hpGhost{background:#fff;width:100%}
 #hpFill{background:linear-gradient(180deg,#ff5a9a,#db2777);width:100%}
 #hpFill.low{background:linear-gradient(180deg,#ff6b6b,#c81e3a)}
+/* player HP bar styles (match the enemy bar style) */
+body.hpS1 #hpBar{box-shadow:inset 0 0 0 2px rgba(255,255,255,.08)}
+body.hpS1 #hpFill{background:linear-gradient(180deg,#ffb3d1 0 30%,#ff5a9a 31% 55%,#db2777 56%,#a3165a)}
+body.hpS1 #hpBar::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:repeating-linear-gradient(90deg,transparent 0 calc(25% - 1px),rgba(11,18,32,.65) calc(25% - 1px) 25%)}
+body.hpS2 #hpBar{border-radius:0;clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 50%,calc(100% - 10px) 100%,10px 100%,0 50%);background:linear-gradient(180deg,#3a1a2e,#1a0c17)}
+body.hpS2 #hpBar i{border-radius:0}
+body.hpS2 #hpFill{background:linear-gradient(180deg,#ff9cc4,#db2777 60%,#8f1450)}
+body.hpS2 #hpBar::after{content:'';position:absolute;left:10px;right:10px;top:28%;height:2px;background:rgba(255,255,255,.55);pointer-events:none}
+body.hpS3 #hpBar{border-radius:4px;-webkit-mask:repeating-linear-gradient(90deg,#000 0 calc(12.5% - 3px),transparent calc(12.5% - 3px) 12.5%);mask:repeating-linear-gradient(90deg,#000 0 calc(12.5% - 3px),transparent calc(12.5% - 3px) 12.5%)}
+body.hpS3 #hpBar i{border-radius:0}
+body.hpS3 #hpFill{background:linear-gradient(180deg,#ff7ab0,#db2777)}
+
 .rb{width:56px;height:56px;border-radius:50%;border:0;cursor:pointer;color:var(--text);display:grid;place-items:center;position:relative;background:conic-gradient(var(--text) calc(var(--p,1)*360deg),var(--sel) 0)}
 .rb::before{content:'';position:absolute;inset:3px;border-radius:50%;background:#1b2238}
 .rb svg{position:relative}
@@ -119,10 +131,11 @@ body.titling #hud,body.titling #stats,body.titling #combo,body.titling #pz,body.
 body.titling #skills{display:none!important}
 #acts{display:flex;gap:8px}#acts:empty{display:none}
 body.training #pz{display:block!important}
+body.training.demo #hud{display:flex!important}
 #trainBar{top:16px;left:50%;transform:translateX(-50%);padding:8px;display:flex;flex-wrap:wrap;gap:4px;justify-content:center;max-width:calc(100% - 32px);z-index:20}
 #trainBar button,#sndPanel button{height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--text);font:500 12px Fredoka,sans-serif;cursor:pointer}
 #trainBar button.on,#sndPanel button.on{background:var(--gold);border-color:var(--gold);color:#1b1405}
-#trainBar #trCam,#trainBar #trSnd{border-color:transparent;color:var(--mute)}
+#trainBar #trCam,#trainBar #trSnd,#trainBar #trHp{border-color:transparent;color:var(--mute)}
 #sndPanel{right:16px;top:96px;padding:16px;display:none;flex-direction:column;gap:4px;max-height:calc(100% - 128px);overflow:auto;z-index:20}
 #sndPanel.open{display:flex}
 #sndPanel b{font-size:15px;margin-bottom:8px}
@@ -278,7 +291,7 @@ const SND={
   hurt:[[['impactPunch_heavy',.8,.9]],[['impactSoft_heavy',.8,.9]],[['error',.5,.8]]],
   slam:[[['impactPlate_heavy',.6,.8],['impactSoft_heavy',.6,.7],['explosionCrunch',.3,1,.6]],[['impactPlate_heavy',.6,.8],['impactSoft_heavy',.6,.7]],[['explosionCrunch',.6,.8]]],
   rumble:[[['lowFrequency_explosion',.45,.6,.5]],[['engineCircular',.3,.5]],[['lowFrequency_explosion',.4,.6]]],
-  spawn:[[['lowFrequency_explosion',.3,.9,.5],['explosionCrunch',.28,.7,.4,.08],['footstep_concrete',.3,.5,0,.1]],[['footstep_concrete',.5,.5],['explosionCrunch',.2,.5,.5]],[['footstep_concrete',.5,.6],['lowFrequency_explosion',.2,1.2,.35]]], // rising out of the ground: rumble swell + dirt and gravel
+  spawn:[[['lowFrequency_explosion',.16,.9,.5],['explosionCrunch',.15,.7,.4,.08],['footstep_concrete',.16,.5,0,.1]],[['footstep_concrete',.5,.5],['explosionCrunch',.2,.5,.5]],[['footstep_concrete',.5,.6],['lowFrequency_explosion',.2,1.2,.35]]], // rising out of the ground: rumble swell + dirt and gravel
   heal:[[['maximize',.45,.9,.3],['forceField',.15,1.6,.3],['cloth',.18,1.8]],[['forceField',.3,1.6,.35],['cloth',.22,1.8]],[['impactGlass_light',.25,1.2],['forceField',.2,1.3,.3]]], // rising glide over a soft shimmer
   roll:[[['clothBelt',.5,1],['footstep_grass',.35,1]],[['clothBelt',.6,1]],[['footstep_grass',.6,1]]],
   wave:[[['impactBell_heavy',.45,1]],[['bong',.5,1]],[['confirmation',.5,.8]]],
@@ -408,7 +421,24 @@ function decorate(type,body,T,cols){const s=T.size,dm=gemMat(cols[0],cols[1],1.2
     const orb=new THREE.Mesh(new THREE.OctahedronGeometry(.14),new THREE.MeshBasicMaterial({color:0x9cffc8}));orb.position.y=2.3*s;body.add(orb);body.userData.orb=orb}}
 const eyeG=new THREE.SphereGeometry(.07,10,8),barG=new THREE.PlaneGeometry(1,1),ringG=new THREE.RingGeometry(.86,1,48);
 const BAR_W=1.7,BAR_H=.26;
-const barM={bg:new THREE.MeshBasicMaterial({color:0x05080f,depthTest:false}),ghost:new THREE.MeshBasicMaterial({color:0xffffff,depthTest:false}),fill:new THREE.MeshBasicMaterial({color:0xf0506b,depthTest:false})};
+// health bar styles (training bar / localStorage gemArenaHp): 0 plain, 1 gem pill, 2 crystal hexagon, 3 segments. One plane, drawn by a shader.
+const HP_STYLES=['plain','gem','crystal','segments'];let HPS=0;try{HPS=Math.max(0,HP_STYLES.indexOf(localStorage.getItem('gemArenaHp')||'plain'))}catch(e){}
+const BAR_VS='varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
+const BAR_FS=`uniform float uFill,uGhost,uPop,uStyle,uAsp,uElite;uniform vec3 uA,uB;varying vec2 vUv;
+float box(vec2 p,vec2 b,float r){vec2 q=abs(p)-b+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}
+float shape(vec2 p,vec2 hb){if(uStyle<.5)return max(abs(p.x)-hb.x,abs(p.y)-hb.y);if(uStyle<1.5)return box(p,hb,hb.y);if(uStyle<2.5)return max(abs(p.y)-hb.y,abs(p.x)+abs(p.y)*.8-hb.x);return box(p,hb,hb.y*.35);}
+void main(){vec2 p=(vUv-.5)*vec2(uAsp,1.),hb=vec2(uAsp*.5,.5);float d=shape(p,hb);if(d>0.)discard;
+  float rim=uStyle<.5?.2:.17;vec3 bg=vec3(.02,.03,.06),col=bg;
+  if(d>-rim){col=uStyle<.5?bg:mix(vec3(.05,.07,.12),uB*.55,.6);if(uElite>.5&&uStyle>.5)col=vec3(.96,.78,.42);}
+  else{vec2 ib=hb-rim;float x=(p.x+ib.x)/(2.*ib.x),y=(p.y+ib.y)/(2.*ib.y);
+    if(x<uGhost)col=vec3(1.);
+    if(x<uFill){col=uStyle<.5?uA:mix(uB,uA,smoothstep(.0,.75,y));if(uStyle>.5&&uStyle<1.5&&y>.62)col=mix(col,vec3(1.),.35);if(uStyle>1.5&&uStyle<2.5&&abs(y-.72)<.07)col=mix(col,vec3(1.),.55);}
+    if(uStyle>.5&&uStyle<1.5&&abs(fract(x*4.+.5)-.5)<.012&&x>.05&&x<.95)col=mix(col,bg,.75);
+    if(uStyle>2.5&&fract(x*8.)<.1)col=bg;
+    if(uPop>.5&&x<uFill)col=vec3(1.);}
+  gl_FragColor=vec4(col,1.);}`;
+function barMat(el,elite){const c=elite?['#f5c76b','#a8741f']:[EL[el].blade[0],EL[el].blade[1]];return new THREE.ShaderMaterial({vertexShader:BAR_VS,fragmentShader:BAR_FS,depthTest:false,
+  uniforms:{uFill:{value:1},uGhost:{value:1},uPop:{value:0},uStyle:{value:HPS},uAsp:{value:(BAR_W+.12)/(BAR_H+.12)},uElite:{value:elite?1:0},uA:{value:new THREE.Color(EL[el].c)},uB:{value:new THREE.Color(c[1])},uPlain:{value:0}}})}
 let enemies=[],arrows=[],fx=[],shards=[],nums=[],drops=[];
 function ringFx(x,z,col,r0,r1,life,op=.8){const m=new THREE.Mesh(ringG,new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:op,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.set(x,.03,z);m.scale.setScalar(r0);scene.add(m);fx.push({m,mat:m.material,t:0,life,r0,r1,op,kind:'ring'});return m}
 function spawnEnemy(type,x,z,el=ELS[Math.floor(Math.random()*3)],o={}){
@@ -419,9 +449,7 @@ function spawnEnemy(type,x,z,el=ELS[Math.floor(Math.random()*3)],o={}){
   const ice=new THREE.Mesh(tGeo[type],new THREE.MeshBasicMaterial({color:0xcfefff,transparent:true,opacity:0,depthWrite:false}));ice.scale.setScalar(T.size*1.12);body.add(ice);
   decorate(type,body,T,cols);
   const bar=new THREE.Group(),inner=new THREE.Group();bar.add(inner);
-  const bg=new THREE.Mesh(barG,barM.bg),ghost=new THREE.Mesh(barG,barM.ghost),fill=new THREE.Mesh(barG,barM.fill.clone());
-  bg.scale.set(BAR_W+.12,BAR_H+.12,1);ghost.scale.set(BAR_W,BAR_H,1);fill.scale.set(BAR_W,BAR_H,1);ghost.position.z=.001;fill.position.z=.002;
-  bg.renderOrder=5;ghost.renderOrder=6;fill.renderOrder=7;inner.add(bg,ghost,fill);
+  const fill=new THREE.Mesh(barG,barMat(el,elite)),ghost=fill;fill.scale.set(BAR_W+.12,BAR_H+.12,1);fill.renderOrder=6;inner.add(fill);
   const badge=new THREE.Sprite(BADGE[el]);badge.scale.setScalar(.5);badge.position.set(-BAR_W/2-.36,0,.003);badge.renderOrder=8;inner.add(badge);
   bar.position.y=T.size*1.2+.6;g.add(bar);if(T.boss)bar.visible=false;
   const root=new THREE.Mesh(ringG,new THREE.MeshBasicMaterial({color:0x5fe08f,transparent:true,opacity:0,depthWrite:false}));root.rotation.x=-Math.PI/2;root.position.y=.04;root.scale.setScalar(T.r*1.4);g.add(root);
@@ -957,9 +985,8 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
     if(e.slamRing)e.slamRing.position.set(e.x,.03,e.z);
     // health bar: always on, shakes when hit, white chunk drains after a beat, pops in size
     const f=clamp(e.hp/e.max);if(e.ghostWait>0)e.ghostWait-=dt;else e.ghost=Math.max(e.hp,e.ghost-e.max*1.2*dt);
-    const g2=clamp(e.ghost/e.max);e.fill.scale.x=Math.max(.001,BAR_W*f);e.fill.position.x=-(BAR_W-e.fill.scale.x)/2;
-    e.ghostM.scale.x=Math.max(.001,BAR_W*g2);e.ghostM.position.x=-(BAR_W-e.ghostM.scale.x)/2;
-    e.fill.material.color.setHex(e.pop>.5?0xffffff:e.elite?0xf5c76b:0xf0506b);
+    const g2=clamp(e.ghost/e.max),bu=e.fill.material.uniforms;bu.uFill.value=f;bu.uGhost.value=g2;bu.uPop.value=e.pop>.5?1:0;bu.uStyle.value=HPS;
+    if(HPS===0)bu.uA.value.setHex(e.elite?0xf5c76b:0xf0506b);else bu.uA.value.set(e.elite?'#f5c76b':EL[e.el].c);
     e.shakeT=Math.max(0,e.shakeT-dt);e.pop=Math.max(0,e.pop-dt*6);
     e.inner.position.set(e.shakeT>0?rnd(-1,1)*.12*e.shakeT*4:0,e.shakeT>0?rnd(-1,1)*.06*e.shakeT*4:0,0);e.inner.scale.setScalar(1+e.pop*.25);
     e.bar.quaternion.copy(camera.quaternion);
@@ -1073,6 +1100,7 @@ function shatterCres(f){const n=f.spin?28:18;
 // prism step camera (toggle in pause, ?cine=0/1 overrides): drops low and close, swings to a 3/4 side view of each blink, then eases back
 let CINE=true;try{CINE=localStorage.getItem('gemArenaCine')!=='0'}catch(e){}{const q=new URLSearchParams(location.search).get('cine');if(q!==null)CINE=q!=='0'}
 const cine={c:0,yaw:YAW};
+function setHp(i){HPS=i;document.body.classList.remove('hpS1','hpS2','hpS3');if(i)document.body.classList.add('hpS'+i);try{localStorage.setItem('gemArenaHp',HP_STYLES[i])}catch(e){}}setHp(HPS);
 function setCine(on){CINE=on;try{localStorage.setItem('gemArenaCine',on?'1':'0')}catch(e){}const b=$('cineB');b.setAttribute('aria-pressed',on);b.textContent='prism step camera: '+(on?'on':'off')}
 $('cineB').onclick=()=>setCine(!CINE);setCine(CINE);
 function camStep(dt){
@@ -1140,18 +1168,19 @@ function demoTick(dt){const S=DM.S;if(!S)return;DM.t+=dt;if(P.hp<P.max*.5)P.hp=P
 const TR={k:'basic',mx:0,mz:-3,get x(){return this.mx},get z(){return this.mz}},TSK=[['basic','basic swing'],['wide','wide slash'],['whirlwind','whirlwind'],['dashs','crystal dash'],['whirl','shard whirl'],['quake','gem quake'],['xslash','x slash'],
   ['xmark','x mark'],['triplex','triple x'],['rush','crescent rush'],['rising','rising moon'],['blink','prism step'],['cleave','moon cleave']];
 function trainUI(){document.body.classList.add('training');P.aimPt=TR;const bar=document.createElement('div');bar.id='trainBar';bar.className='panel';
-  bar.innerHTML=TSK.map(([k,n],i)=>`<button data-k="${k}" class="${k===TR.k?'on':''}">${n}</button>`).join('')+`<button id="trCam">prism camera: ${CINE?'on':'off'}</button><button id="trSnd">sounds</button>`;document.body.appendChild(bar);
+  bar.innerHTML=TSK.map(([k,n],i)=>`<button data-k="${k}" class="${k===TR.k?'on':''}">${n}</button>`).join('')+`<button id="trCam">prism camera: ${CINE?'on':'off'}</button><button id="trHp">hp bars: ${HP_STYLES[HPS]}</button><button id="trSnd">sounds</button>`;document.body.appendChild(bar);
   const sel=k=>{TR.k=k;bar.querySelectorAll('[data-k]').forEach(b=>b.classList.toggle('on',b.dataset.k===k))};
-  bar.addEventListener('pointerdown',e=>{e.stopPropagation();const b=e.target.closest('button');if(!b)return;audio();if(b.dataset.k)sel(b.dataset.k);else if(b.id==='trCam'){setCine(!CINE);b.textContent='prism camera: '+(CINE?'on':'off')}else if(b.id==='trSnd')sp.classList.toggle('open')});
+  bar.addEventListener('pointerdown',e=>{e.stopPropagation();const b=e.target.closest('button');if(!b)return;audio();if(b.dataset.k)sel(b.dataset.k);else if(b.id==='trCam'){setCine(!CINE);b.textContent='prism camera: '+(CINE?'on':'off')}else if(b.id==='trSnd')sp.classList.toggle('open');else if(b.id==='trHp'){setHp((HPS+1)%HP_STYLES.length);b.textContent='hp bars: '+HP_STYLES[HPS];report()}});
   addEventListener('wheel',e=>{const i=TSK.findIndex(t=>t[0]===TR.k),j=(i+(e.deltaY>0?1:-1)+TSK.length)%TSK.length;sel(TSK[j][0])},{passive:true});
   const sp=document.createElement('div');sp.id='sndPanel';sp.className='panel';document.body.appendChild(sp);
   const draw=()=>{sp.innerHTML='<b>sounds</b>'+Object.keys(SND).map(n=>`<div class="sr"><span>${n}</span>${SND[n].map((_,i)=>`<button data-n="${n}" data-i="${i}" class="${(sndPick[n]??0)===i?'on':''}">${'ABC'[i]}</button>`).join('')}</div>`).join('');
-    try{parent.postMessage({gemSnd:sndPick},'*')}catch(e){}};
+    report()};
   sp.addEventListener('pointerdown',e=>{e.stopPropagation();const b=e.target.closest('button');if(!b)return;audio();const n=b.dataset.n,i=+b.dataset.i;sndPick[n]=i;try{localStorage.setItem('gemArenaSnd',JSON.stringify(sndPick))}catch(er){}playMix(n,i,n==='hit');draw()});draw();
   const ray=new THREE.Raycaster(),gp=new THREE.Plane(new THREE.Vector3(0,1,0),0),hit=new THREE.Vector3(),ndc=new THREE.Vector2();
   const aimAt=e=>{ndc.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(ndc,camera);if(ray.ray.intersectPlane(gp,hit)){TR.mx=hit.x;TR.mz=hit.z}};
   addEventListener('pointermove',aimAt);
   renderer.domElement.addEventListener('pointerdown',e=>{if(e.button!==0)return;audio();aimAt(e);trainCast()})}
+function report(){try{parent.postMessage({gemSnd:sndPick,gemHp:HP_STYLES[HPS]},'*')}catch(e){}}
 function trainCast(){if(!P.alive||G.paused||P.mv||P.xT>0||P.dashT>0||P.whirlT>0||P.quakeT>0||P.atkT>=0||P.roll>0)return;
   P.face=Math.atan2(TR.mx-P.x,TR.mz-P.z);const tg={x:TR.mx,z:TR.mz,state:'aim',T:{r:0}};P.tgt=tg; // exactly where the mouse points
   const k=TR.k;U.arc=k==='wide'?2:0;U.spin=k==='whirlwind'?1:0;
@@ -1159,7 +1188,7 @@ function trainCast(){if(!P.alive||G.paused||P.mv||P.xT>0||P.dashT>0||P.whirlT>0|
   U[k]=Math.max(U[k]||0,2);P.acd[k]=0;castActive(k)}
 // shader warm-up: build one of every effect, draw them once off-screen, throw them away. A shader compiled mid-fight froze prism step for ~1s.
 (function warmUp(){const n0=scene.children.length,f0=fx.length,s0=shards.length,h0=hazards.length;
-  try{afterimage();slashFx(false,.3,1,-1);slashFx(true);ringFx(0,0,0xffffff,.3,1,.3);for(const el of ELS)trail(0,1,0,el);xProj(0,0,0,1,P.el,1);cWave(0,0,0,1,P.el,1);novaWave(P.el,1);for(const[g2,m2]of[[quakeG,ARROW_M[P.el]],[shardG,shardMat(ECOL.fire.shard)],[dropG,dropM],[xpG,xpM]]){const q=new THREE.Mesh(g2,m2);q.castShadow=true;scene.add(q)}for(const el of ELS)deathFx({T:{size:1},el,x:0,z:0,dm:1})}catch(e){console.warn('warmUp',e)}
+  try{afterimage();slashFx(false,.3,1,-1);slashFx(true);ringFx(0,0,0xffffff,.3,1,.3);for(const el of ELS)trail(0,1,0,el);xProj(0,0,0,1,P.el,1);cWave(0,0,0,1,P.el,1);novaWave(P.el,1);for(const[g2,m2]of[[quakeG,ARROW_M[P.el]],[shardG,shardMat(ECOL.fire.shard)],[dropG,dropM],[xpG,xpM],[barG,barMat('fire',false)]]){const q=new THREE.Mesh(g2,m2);q.castShadow=true;scene.add(q)}for(const el of ELS)deathFx({T:{size:1},el,x:0,z:0,dm:1})}catch(e){console.warn('warmUp',e)}
   // draw it all once into a hidden 64px target: the browser only finishes linking a shader (and its shadow pass) on its first real draw
   camStep(.016);renderer.compile(scene,camera);const rt=new THREE.WebGLRenderTarget(64,64);renderer.setRenderTarget(rt);renderer.render(scene,camera);renderer.setRenderTarget(null);rt.dispose();for(const o of scene.children.slice(n0))scene.remove(o);fx=fx.slice(0,f0);shards=shards.slice(0,s0);hazards=hazards.slice(0,h0)})();
 if(DEMO){runDemo(DEMO);if(DM.S&&DM.S.train)trainUI()}else showTitle();
