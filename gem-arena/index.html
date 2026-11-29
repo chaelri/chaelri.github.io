@@ -138,6 +138,8 @@ body.demo #hud,body.demo #stats,body.demo #pz,body.demo #snd,body.demo #skills,b
 #pause h2{font:400 italic 61px/1 'Editors Note',serif}
 #pause .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 #pause button{height:44px;padding:0 20px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:none;color:var(--text);font:500 15px Fredoka,sans-serif;cursor:pointer}
+#pause #cineB{border-color:transparent;color:var(--mute)}
+#pause #cineB[aria-pressed=true]{color:var(--gold)}
 #pause button.solid{background:var(--text);color:#121829;border-color:var(--text)}
 #over small{font-size:12px;color:var(--mute)}
 #streak{position:fixed;top:calc(38% + 52px);left:24px;text-align:left;transform-origin:left center;white-space:nowrap;font:400 italic 38px/1 'Editors Note',serif;color:var(--gold);opacity:0;pointer-events:none;text-shadow:0 0 24px rgba(245,199,107,.55)}
@@ -194,7 +196,7 @@ body.demo #hud,body.demo #stats,body.demo #pz,body.demo #snd,body.demo #skills,b
 <div id="skills"></div>
 <div id="streak"></div><div id="flash"></div>
 <div id="title" class="overlay"><div class="tc"><h1>Gem <b>Arena</b></h1><div class="sw2" id="pal"></div><button class="big" id="play">play</button><p id="bestT"></p><div class="ctl"><span><kbd>WASD</kbd>move</span><span><kbd>space</kbd>roll</span><span><kbd>F</kbd>ultimate</span><span><kbd>Q</kbd>weapon</span><span><kbd>esc</kbd>pause</span></div></div></div>
-<div id="pause" class="overlay"><div class="card"><h2>paused</h2><div class="row"><button class="solid" id="resume">resume</button><button id="restart">restart</button><button id="toTitle">title</button></div></div></div>
+<div id="pause" class="overlay"><div class="card"><h2>paused</h2><div class="row"><button class="solid" id="resume">resume</button><button id="restart">restart</button><button id="toTitle">title</button></div><button id="cineB" aria-pressed="true">prism step camera: on</button></div></div>
 <div id="boss" class="panel"><div class="bn"><b id="bossN">Gem Titan</b><span id="bossE"></span></div><div id="bossBar"><i id="bossGhost"></i><i id="bossFill"></i></div></div>
 <div id="lvl"><div class="wrapL"><h2 id="lvH">level <b>2</b></h2><div id="cards"></div></div></div>
 <div id="over"><div class="card"><h2>you <b>fell</b></h2><p id="overT"></p><button id="again">play again</button></div></div>
@@ -644,7 +646,7 @@ function deathFx(e){if(e.T.boss)return;const sz=e.T.size;
   else if(e.el==='nature'&&!e.mini&&e.type!=='shard'){for(const k of[-1,1])spawnEnemy('shard',e.x+k*.9,e.z+k*.5,'nature',{mini:true})}}
 
 // roll afterimage: a fading pink copy of the pose
-function afterimage(){const c=hero.g.clone(true),mt=new THREE.MeshBasicMaterial({color:new THREE.Color(EL[P.el].hex).lerp(new THREE.Color(0xffffff),.35),transparent:true,opacity:.4,depthWrite:true});
+function afterimage(){const c=hero.g.clone(true),mt=new THREE.MeshBasicMaterial({color:new THREE.Color(EL[P.el].hex).lerp(new THREE.Color(0xffffff),.35),transparent:true,opacity:.4,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending});
   c.traverse(o=>{if(o.isMesh){if(!o.material.isShaderMaterial)o.visible=false;else{o.material=mt;o.castShadow=false}}if(o.isLine||o.isSprite)o.visible=false});scene.add(c);fx.push({m:c,mat:mt,t:0,life:.6,kind:'ghost'})}
 // crystal clusters: cover from enemy shots, break for a heal gem + xp
 let rocks=[];const rockG=gemGeo([[0,0],[.55,.15],[.62,1],[.4,1.6],[0,2]],6);
@@ -1023,10 +1025,19 @@ function shatterCres(f){const n=f.spin?28:18;
   for(let i=0;i<n;i++){const la=-f.span/2+f.span*i/(n-1),a=la+f.face,rr=rnd(1.75,2.3)*f.base,x=f.x+Math.sin(a)*rr,z=f.z+Math.cos(a)*rr;
     const m=new THREE.Mesh(chunkG,ARROW_M[f.el]);m.position.set(x,1.05+rnd(-.15,.15),z);m.rotation.set(rnd(0,6),rnd(0,6),rnd(0,6));m.scale.setScalar(rnd(.8,1.4)*f.base);m.castShadow=true;scene.add(m);
     shards.push({m,vx:Math.sin(a)*rnd(2,4.5),vz:Math.cos(a)*rnd(2,4.5),vy:rnd(1,3.5),rx:rnd(-8,8),rz:rnd(-8,8),t:0,life:rnd(.45,.7)});if(i%2)trail(x,1.1,z,f.el,.3,1.2)}}
+// prism step camera (toggle in pause, ?cine=0/1 overrides): drops low and close, swings to a 3/4 side view of each blink, then eases back
+let CINE=true;try{CINE=localStorage.getItem('gemArenaCine')!=='0'}catch(e){}{const q=new URLSearchParams(location.search).get('cine');if(q!==null)CINE=q!=='0'}
+const cine={c:0,yaw:YAW};
+function setCine(on){CINE=on;try{localStorage.setItem('gemArenaCine',on?'1':'0')}catch(e){}const b=$('cineB');b.setAttribute('aria-pressed',on);b.textContent='prism step camera: '+(on?'on':'off')}
+$('cineB').onclick=()=>setCine(!CINE);setCine(CINE);
 function camStep(dt){
-  camT.lerp(new THREE.Vector3(P.x,0,P.z),1-Math.exp(-6*dt));shake=Math.max(0,shake-dt*1.2);
-  const D=camDist(),sx2=rnd(-.5,.5)*shake,sy2=rnd(-.5,.5)*shake;
-  camera.position.set(camT.x+Math.sin(YAW)*Math.cos(PITCH)*D+sx2,Math.sin(PITCH)*D+sy2,camT.z+Math.cos(YAW)*Math.cos(PITCH)*D);camera.lookAt(camT.x,G.title?-1.5:.8,camT.z);
+  const want=CINE&&P.mv&&P.mv.k==='blink'?1:0;cine.c+=(want-cine.c)*(1-Math.exp(-(want?7:3.5)*dt));
+  if(want){const a=P.face+Math.PI*.6,b=P.face-Math.PI*.6,pick=Math.abs(wrapA(a-cine.yaw))<Math.abs(wrapA(b-cine.yaw))?a:b;cine.yaw=angLerp(cine.yaw,pick,1-Math.exp(-5*dt))}
+  else if(cine.c<.02)cine.yaw=YAW;
+  const c=ease(clamp(cine.c)),yaw=angLerp(YAW,cine.yaw,c),pitch=PITCH+(.42-PITCH)*c;
+  camT.lerp(new THREE.Vector3(P.x,0,P.z),1-Math.exp(-(6+8*c)*dt));shake=Math.max(0,shake-dt*1.2);
+  const D=camDist()*(1-.4*c),sx2=rnd(-.5,.5)*shake,sy2=rnd(-.5,.5)*shake;
+  camera.position.set(camT.x+Math.sin(yaw)*Math.cos(pitch)*D+sx2,Math.sin(pitch)*D+sy2,camT.z+Math.cos(yaw)*Math.cos(pitch)*D);camera.lookAt(camT.x,(G.title?-1.5:.8)+.4*c,camT.z);
   sun.position.set(camT.x-14,30,camT.z+12);sun.target.position.copy(camT);
 }
 
