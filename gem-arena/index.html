@@ -205,6 +205,9 @@ body.intro #stats{animation:hudIn .6s .5s both cubic-bezier(.2,.8,.2,1);--dy:-24
 #over button{background:#FFF8EC;color:var(--text);height:48px;padding:0 40px;font-size:24px;text-shadow:none;box-shadow:0 6px 16px rgba(30,20,12,.4);transition:transform .15s}#over button:hover{transform:scale(1.05)}
 #over .card>*{animation:ovIn .5s both cubic-bezier(.2,.8,.2,1)}#over .card>*:nth-child(2){animation-delay:.15s}#over .card>*:nth-child(3){animation-delay:.35s}
 @keyframes ovIn{from{opacity:0;translate:0 16px}}
+#xF{position:fixed;left:0;top:0;width:0;height:0;pointer-events:none;z-index:5;display:none}
+#xF i{position:absolute;left:0;top:-7px;width:280px;height:14px;border-radius:999px;background:linear-gradient(90deg,rgba(255,255,255,0),#fff 30%,#FFE08A 70%,rgba(255,224,138,0));box-shadow:0 0 18px rgba(255,236,190,.9);transform-origin:0 50%}
+
 #xpBar{display:none!important} /* the F gem already shows ultimate charge */
 #over{background:radial-gradient(ellipse 80% 70% at 50% 50%,rgba(30,20,12,.78),rgba(30,20,12,.5))}#over .os{gap:16px 48px}
 body:has(#over[style*="grid"]) :is(#hud,#stats,#skills,#combo,#stB,#pz,#snd,#edges,#bossMk,#boss){opacity:0!important;pointer-events:none}
@@ -373,7 +376,7 @@ body.titling #roll,body.titling #nova,body.titling #acts{display:none!important}
 <button id="stB" class="panel" aria-label="Stats" title="stats (tab)"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-7"/></svg></button>
 <button id="pz" class="panel" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg></button>
 <button id="snd" class="panel" aria-label="Sound"><svg viewBox="0 0 24 24" id="sndI"></svg></button>
-<div id="combo"></div><svg width="0" height="0" style="position:absolute"><clipPath id="gemClip"><polygon points="17.9,2.2 40.1,2.2 55.8,17.9 55.8,40.1 40.1,55.8 17.9,55.8 2.2,40.1 2.2,17.9"/></clipPath></svg>
+<div id="combo"></div><div id="xF"><i></i><i></i></div><svg width="0" height="0" style="position:absolute"><clipPath id="gemClip"><polygon points="17.9,2.2 40.1,2.2 55.8,17.9 55.8,40.1 40.1,55.8 17.9,55.8 2.2,40.1 2.2,17.9"/></clipPath></svg>
 <div id="hud" class="panel">
   <div id="lvB" title="level · ring = xp to next level"><small>lv</small><b id="lvN">1</b></div>
   <div id="hp"><div id="hpTop"><b id="lvT">lv 1</b><span id="xpT">0 / 7 xp</span><span style="flex:1"></span><b id="hpT">100</b><span id="hpMax">/ 100</span><span id="pst"></span></div><div id="hpBar"><i id="hpGhost"></i><i id="hpFill"></i></div><div id="xpBar"><i id="xpFill"></i></div></div>
@@ -683,7 +686,10 @@ function trail(x,y,z,el,life=.28,sc=1){if(fx.length>420)return;const m=new THREE
 const nock=new THREE.Mesh(gemGeo(ARROW_PROF,5).scale(.85,.85,.85).rotateX(Math.PI),ARROW_M.fire);bow.add(nock);
 function setString(draw){const p=stringGeo.attributes.position,mid=bowPts[0].y+draw*.42;p.setXYZ(1,0,mid,0);p.needsUpdate=true;nock.position.set(0,mid,0);nock.visible=draw>.05}
 setString(0);
-{const b2=bow.clone(true);b2.visible=true;b2.children.filter(c=>c.geometry===nock.geometry).forEach(c=>b2.remove(c));hero2.parts.elbows[0].add(b2)}
+const bow2=new THREE.Group();bow2.position.set(0,HAND,0);hero2.parts.elbows[0].add(bow2);bow.children.forEach(c=>{if(c.isMesh&&c!==nock)bow2.add(c.clone())});
+const string2=new THREE.BufferGeometry().setFromPoints([bowPts[0],bowPts[0].clone().lerp(bowPts[12],.5),bowPts[12]]);bow2.add(new THREE.Line(string2,new THREE.LineBasicMaterial({color:0xf5e6c8})));
+const nock2=new THREE.Mesh(nock.geometry,ARROW_M.fire);nock2.visible=false;bow2.add(nock2);const flyA=new THREE.Mesh(nock.geometry,ARROW_M.fire);flyA.visible=false;scene.add(flyA);
+const PK={ik:null,fly:0,shot:false,wasRel:false};
 
 const WEAP={sword:{range:3,reach:2.7,cd:.24,len:.4,dmg:26},bow:{range:16,cd:.1,len:.5,dmg:20}};
 const P={x:0,z:0,vx:0,vz:0,kx:0,kz:0,face:Math.PI,hp:100,max:100,inv:0,hurtT:0,alive:true,deadT:0,weapon:'sword',elMode:'auto',el:'fire',cd:.4,atkT:-1,tgt:null,fired:false,
@@ -1201,13 +1207,33 @@ function showTitle(){reset(true);closeMe();$('cls').style.display='none';G.title
   let best={wave:0,kills:0};try{best=JSON.parse(localStorage.getItem('gemArenaBest')||'{"wave":0,"kills":0}')}catch(er){}
   $('bestT').innerHTML=best.wave?`best run: wave <b>${best.wave}</b>, <b>${best.kills}</b> kills`:'survive the waves. attacks are automatic.';
   $('pal').innerHTML=Object.entries(PALS).map(([k,p])=>`<button data-k="${k}" class="${k===palKey?'on':''}" style="background:linear-gradient(135deg,${p[0]},${p[1]})" aria-label="${k}"></button>`).join('')}
-function pickPose(h,c,on,t){const{arms,elbows,spine,neck}=h.parts,[aL,aR]=arms,[eL,eR]=elbows,sr=sword.userData.r;
-  if(c==='sword'){sword.rotation.set(0,0,0);if(!on){aR.rotation.set(-.9,0,.7);eR.rotation.set(-2.4,0,0);sr.rotation.set(2.8,0,-.6);return}
-    const u=t%2.4,sw=u<.12?ease(u/.12):u<.5?1:u<.9?1-ease((u-.5)/.4):0,L=(a,b)=>a+(b-a)*sw;
-    aR.rotation.set(L(-.9,.95),0,L(.7,.3));eR.rotation.set(L(-2.4,-.15),0,0);sr.rotation.set(L(2.8,Math.PI/2-.5+1.6),0,L(-.6,0));spine.rotation.x+=.35*sw;neck.rotation.x-=.25*sw}
-  else{if(!on){setString(0);return}const u=t%2.2,draw=u<.9?ease(u/.9):u<1.4?1:0,rec=u>=1.4&&u<1.8?1-(u-1.4)/.4:0;
-    aL.rotation.set(-1.5,0,0);eL.rotation.set(0,0,0);aR.rotation.set(-1.45+rec*.3,0,-.2-draw*.15);eR.rotation.set(0,0,-(.35+2.1*draw)*(1-rec*.6));spine.rotation.y=.35;neck.rotation.y=-.3;setString(draw)}}
-function startGame(){sword.userData.r.rotation.set(Math.PI/2-.5,0,0);G.pick=false;hero2.g.visible=false;hero.g.scale.setScalar(1);G.intro=0;document.body.classList.add('intro');setTimeout(()=>document.body.classList.remove('intro'),2200);backSword.visible=false;$('title').style.display='none';$('cls').style.display='none';G.title=false;document.body.classList.remove('titling');reset();P.face=YAW;setWeapon(G.cls)}
+// hero pick poses. swordsman: draws the sword off his back, carves an X at the screen, sheathes it again. archer: side-on, nocks an arrow, pulls the string to the cheek, looses it
+const kfLerp=(K,u)=>{let i=0;while(i<K.length-2&&u>K[i+1][0])i++;const[a0,A]=K[i],[a1,B]=K[i+1],k=ease(clamp((u-a0)/((a1-a0)||1)));return A.map((v,j)=>v+(B[j]-v)*k)};
+function pickPose(h,c,on,t){const{arms,elbows,spine,neck}=h.parts,[aL,aR]=arms,[eL,eR]=elbows,sr=sword.userData.r,sg=aR.userData.s>0?1:-1,xf=$('xF');
+  if(c==='sword'){sword.rotation.set(0,0,0);
+    if(!on){sword.visible=false;backSword.visible=true;xf.style.display='none';return}
+    const u=G.ppU!=null?G.ppU:t%3.4,inHand=u>.35&&u<1.85;sword.visible=inHand;backSword.visible=!inHand;
+    if(u<2.2){const K=[[0,[-.2,.15,-.3]],[.3,[-2.9,.2,-1.7]],[.45,[-.3,2.3,-.2]],[.6,[-.7,-.6,-.1]],[.75,[-2.7,-.5,-.2]],[.9,[-.6,1.1,-.1]],[1.5,[-.8,.9,-.3]],[1.85,[-2.9,.2,-1.7]],[2.2,[-.2,.15,-.3]]],[ax,az,ex]=kfLerp(K,u);
+      aR.rotation.set(ax,0,az*sg);eR.rotation.set(ex,0,0);sr.rotation.set(Math.PI,0,0);if(u>.45&&u<1)spine.rotation.y+=(u<.6||(u>.75&&u<.9)?.25:0)*sg}
+    const p1=clamp((u-.45)/.15),p2=clamp((u-.75)/.15),fade=1-clamp((u-1.05)/.4);
+    if(p1>0&&fade>0){h.g.updateMatrixWorld(true);v3.set(0,1.1,0);h.g.localToWorld(v3);v3.project(camera);const W=innerWidth,H=innerHeight;xf.style.display='block';xf.style.transform=`translate(${(v3.x*.5+.5)*W}px,${(-v3.y*.5+.5)*H}px)`;xf.style.opacity=fade;
+      const[i1,i2]=xf.children;i1.style.transform=`rotate(135deg) translateX(-140px) scaleX(${p1})`;i1.style.transformOrigin='0 50%';i2.style.transform=`rotate(45deg) translateX(-140px) scaleX(${p2})`;i2.style.transformOrigin='0 50%';i1.style.left=i2.style.left='0px'}
+    else xf.style.display='none';return}
+  // archer
+  if(!on){nock2.visible=false;flyA.visible=false;const p=string2.attributes.position;p.setXYZ(1,0,bowPts[0].y,0);p.needsUpdate=true;PK.ik=null;return}
+  const u=G.ppU!=null?G.ppU:t%2.4,draw=u<.3?0:u<1.1?ease((u-.3)/.8):u<1.6?1:0,rel=u>=1.6;
+  aL.rotation.set(-1.5,0,0);eL.rotation.set(0,0,0);spine.rotation.y=.35*sg;neck.rotation.y=-.3*sg;
+  h.g.updateMatrixWorld(true);const tw=GRIP2.set(0,bowPts[0].y+.06+draw*.5,0);bow2.localToWorld(tw);
+  if(rel){aR.rotation.set(-1.2,0,-.6*sg);eR.rotation.set(-.2,0,0)}
+  else{const prm=[[aR.rotation,'x'],[aR.rotation,'z'],[eR.rotation,'x'],[eR.rotation,'z']],err=()=>{aR.updateMatrixWorld(true);const q=GRIP.set(0,HAND+.04,0);eR.localToWorld(q);return q.distanceToSquared(tw)};
+    if(PK.ik)prm.forEach(([o,k],i)=>o[k]=PK.ik[i]);let e0=err();for(const st of[.25,.1,.04])for(const[o,k]of prm)for(const d of[1,-1]){o[k]+=st*d;const e1=err();if(e1<e0)e0=e1;else o[k]-=st*d}PK.ik=prm.map(([o,k])=>o[k])}
+  const sp=string2.attributes.position;
+  if(!rel){h.g.updateMatrixWorld(true);const q=GRIP.set(0,HAND+.04,0);eR.localToWorld(q);bow2.worldToLocal(q);sp.setXYZ(1,q.x,q.y,q.z);nock2.position.copy(q);nock2.visible=u>.15;PK.shot=false;flyA.visible=false}
+  else{sp.setXYZ(1,0,bowPts[0].y+Math.sin((u-1.6)*40)*.05*Math.max(0,1-(u-1.6)*4),0);nock2.visible=false;
+    if(!PK.shot){PK.shot=true;nock2.visible=true;nock2.updateMatrixWorld(true);flyA.position.setFromMatrixPosition(nock2.matrixWorld);flyA.quaternion.setFromRotationMatrix(nock2.matrixWorld);PK.dir=new THREE.Vector3(0,-1,0).applyQuaternion(flyA.quaternion);nock2.visible=false;PK.p0=flyA.position.clone()}
+    const k=u-1.6;flyA.visible=k<.45;flyA.position.copy(PK.p0).addScaledVector(PK.dir,k*28)}
+  sp.needsUpdate=true}
+function startGame(){$('xF').style.display='none';flyA.visible=false;sword.userData.r.rotation.set(Math.PI/2-.5,0,0);G.pick=false;hero2.g.visible=false;hero.g.scale.setScalar(1);G.intro=0;document.body.classList.add('intro');setTimeout(()=>document.body.classList.remove('intro'),2200);backSword.visible=false;$('title').style.display='none';$('cls').style.display='none';G.title=false;document.body.classList.remove('titling');reset();P.face=YAW;setWeapon(G.cls)}
 try{G.cls=localStorage.getItem('gemArenaCls')||'sword'}catch(e){G.cls='sword'}
 function showClass(){const tt=$('title');tt.animate([{opacity:1},{opacity:0}],{duration:250}).onfinish=()=>{tt.style.display='none'};$('cls').style.display='grid';G.pick=true;G.pk=0;G.clsShown=null;G.clsHot=false;G.clsArm=performance.now()+900;markCls(G.cls);document.querySelectorAll('#cls .cl').forEach(b=>b.classList.remove('on'))}
 function markCls(c){if(G.clsShown!==c){G.clsShown=c;(c==='sword'?hero:hero2).play('idle');(c==='sword'?hero2:hero).play('idle')}G.cls=c;setWeapon(c);document.querySelectorAll('#cls .cl').forEach(b=>b.classList.toggle('on',b.dataset.c===c))}
@@ -1588,7 +1614,7 @@ renderer.setAnimationLoop(()=>{let real=clock.getDelta();if(FPS_CAP){acc0+=real;
   real=Math.min(real,.2)*SLOW;const nSub=Math.max(1,Math.ceil(real/.034)),t=clock.elapsedTime;let raw=real/nSub;
   for(let si=0;si<nSub;si++){const dt=(hitStop>0?raw*.06:raw)*(G.slowmo>0?.3:1);if(G.slowmo>0)G.slowmo-=raw;hitStop=Math.max(0,hitStop-raw);hsCD-=raw; // hit-stop: a short freeze on a solid hit, rate-limited
   if(!G.paused)step(dt,t,raw);else if(G.title&&si===0&&G.pick){hero.update(raw);hero2.update(raw);sword.visible=true;bow.visible=false;backSword.visible=false;G.pk=Math.min(1,(G.pk||0)+raw/.8);const pe=PKE(),k2=clamp((G.pk-.3)/.5),rx=Math.cos(YAW),rz=-Math.sin(YAW);hero2.g.visible=G.pk>.3;hero.g.position.set(P.x-rx*1.8*pe,0,P.z-rz*1.8*pe);hero2.g.position.set(P.x+rx*1.8,7*(1-k2*k2),P.z+rz*1.8);
-    for(const[h,c]of[[hero,'sword'],[hero2,'bow']]){const on=G.clsHot&&G.cls===c,k=1-Math.exp(-10*raw);h.g.scale.setScalar(h.g.scale.x+((!G.clsHot?1:on?1.12:.88)-h.g.scale.x)*k);h.g.rotation.y=YAW+(c==='sword'?-.25:.25)+Math.sin(t*.8+(c==='bow'?2:0))*.1;pickPose(h,c,on,t)}
+    for(const[h,c]of[[hero,'sword'],[hero2,'bow']]){const on=G.clsHot&&G.cls===c,k=1-Math.exp(-10*raw);h.g.scale.setScalar(h.g.scale.x+((!G.clsHot?1:on?1.12:.88)-h.g.scale.x)*k);h.g.rotation.y=angLerp(h.g.rotation.y,c==='bow'&&on?YAW+Math.PI/2:YAW+(c==='sword'?-.15:.25)+Math.sin(t*.8+(c==='bow'?2:0))*.08,1-Math.exp(-8*raw));pickPose(h,c,on,t)}
     if(G.going!=null){G.going+=raw;const g=ease(clamp(G.going/.7)),me=G.cls==='bow'?hero2:hero,ot=me===hero?hero2:hero;me.g.position.x+=(P.x-me.g.position.x)*g;me.g.position.z+=(P.z-me.g.position.z)*g;me.g.scale.setScalar(1.12-.12*g);ot.g.scale.setScalar(.88*(1-g));me.g.rotation.y+=(YAW-me.g.rotation.y)*g;if(G.going>=.7){G.going=null;startGame()}}}
   else if(G.title&&si===0){hero2.g.visible=false;hero.g.scale.setScalar(1);hero.update(raw);if(P.weapon==='sword'){const ar=armR.rotation,er=elR.rotation;armL.rotation.set(ar.x,-ar.y,-ar.z);elL.rotation.set(er.x,-er.y,-er.z);armR.rotation.set(0,0,armR.userData.s*.1);elR.rotation.set(-.12,0,0)}sword.visible=false;backSword.visible=P.weapon==='sword';hero.g.position.set(P.x,0,P.z);hero.g.rotation.y=YAW+Math.sin(t*.5)*.35;if(G.look){if(EVO.aura)EVO.aura.rotation.z+=raw*1.5;evoTick(t)}}}
   raw=real;if(G.intro<1)G.intro=Math.min(1,G.intro+raw/1.3);tickGems(t);GU.uT.value=t;GU.uP.value.set(P.x,P.z);camStep(raw);composer.render();if(window.__arena&&__arena.onFrame)__arena.onFrame(renderer.domElement);drawNums(raw);drawEdges();
@@ -1662,7 +1688,7 @@ function trainCast(){if(!P.alive||G.paused||P.mv||P.xT>0||P.dashT>0||P.whirlT>0|
   // draw it all once into a hidden 64px target: the browser only finishes linking a shader (and its shadow pass) on its first real draw
   camStep(.016);renderer.compile(scene,camera);const rt=new THREE.WebGLRenderTarget(64,64);renderer.setRenderTarget(rt);renderer.render(scene,camera);renderer.setRenderTarget(null);rt.dispose();for(const o of scene.children.slice(n0))scene.remove(o);fx=fx.slice(0,f0);shards=shards.slice(0,s0);hazards=hazards.slice(0,h0)})();
 if(DEMO){runDemo(DEMO);if(DM.S&&DM.S.train)trainUI()}else showTitle();
-if(new URLSearchParams(location.search).has('dev'))window.__g={spawnEnemy,P,U,G,get rocks(){return rocks},get enemies(){return enemies},pickClass,choose,castActive,gainXp};
+if(new URLSearchParams(location.search).has('dev'))window.__g={spawnEnemy,P,U,G,hero,hero2,bow2,get rocks(){return rocks},get enemies(){return enemies},pickClass,choose,castActive,gainXp};
 {const q=new URLSearchParams(location.search),L=+q.get('look');if(L&&!DEMO){G.look=true;document.body.classList.add('look');$('title').style.display='none';P.lv=L;applyEvolve(L,true);setWeapon(q.get('w')||'sword')}}
 window.__arena={P,G,U,startGame,togglePause,spawnBoss,gainXp,tryNova,castActive,pose:{poseOn,samp,SK_T,MV_T,blinkTL,GUARD,CUT,TL,sword},snd:{SND,SFILES},renderer,get enemies(){return enemies},get arrows(){return arrows},setWeapon,setElMode,hero};
 </script>
