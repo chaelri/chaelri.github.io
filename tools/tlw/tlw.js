@@ -33,7 +33,8 @@
   body[data-tlw-drawer] #tlwPanel{position:fixed;right:16px;bottom:16px;z-index:50;margin:0;width:min(420px,calc(100% - 32px));max-height:calc(100% - 96px);overflow:auto;box-shadow:0 16px 40px rgba(0,0,0,.45);display:none}
   body[data-tlw-drawer].tlw-open #tlwPanel{display:flex}
   #tlwFab{position:fixed;right:16px;bottom:16px;z-index:51;height:44px;padding:0 20px;border-radius:999px;border:0;background:var(--card,#1b2238);color:var(--ink,#e6edf7);font-size:15px;font-weight:600;line-height:1;font-family:inherit;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.4)}
-  body.tlw-open #tlwFab{bottom:auto;top:16px}`;
+  body.tlw-open #tlwFab{bottom:auto;top:16px}
+  .tlw-own{--card:#1b2238;--ink:#e6edf7;--muted:#a9b0c0;--line:rgba(255,255,255,.1);--bg:#0f1424}`;
   document.head.insertAdjacentHTML("beforeend", `<style>${css}</style>`);
 
   const panel = document.createElement("section");
@@ -49,9 +50,11 @@
     <div class="tlw-row"><button id="tlwSend" disabled>submit to Claude</button><span id="tlwMsg"></span></div>`;
   const drawer = document.body.hasAttribute("data-tlw-drawer");
   (drawer ? document.body : document.querySelector(".wrap") || document.body).appendChild(panel);
+  // page sets only some of the vars the panel borrows (e.g. a brown --ink but no --card) -> use the panel's own set
+  const own = !getComputedStyle(document.documentElement).getPropertyValue("--card").trim(); if (own) panel.classList.add("tlw-own");
   if (drawer) {
     const fab = document.createElement("button"); fab.id = "tlwFab";
-    fab.textContent = C ? `feedback · ${C.score}/10` : "feedback"; document.body.appendChild(fab);
+    fab.textContent = C ? `feedback · ${C.score}/10` : "feedback"; if (own) fab.classList.add("tlw-own"); document.body.appendChild(fab);
     fab.onclick = () => { const o = document.body.classList.toggle("tlw-open"); fab.textContent = o ? "close" : C ? `feedback · ${C.score}/10` : "feedback"; };
   }
 

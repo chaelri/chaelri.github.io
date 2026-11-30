@@ -70,11 +70,12 @@ body.hpS3 #hpFill,body.hpS4 #hpFill,body.hpS5 #hpFill,body.hpS7 #hpFill{backgrou
 .rb.ready::before{background:#FFFBF2}
 #vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 50%,rgba(240,80,107,.6));opacity:0}
 #nums{position:fixed;inset:0;pointer-events:none;overflow:hidden}
-.num{position:absolute;left:0;top:0;font:700 18px/1 Fredoka,sans-serif;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.55),0 0 12px rgba(0,0,0,.5);white-space:nowrap;text-align:center}
-.num small{display:block;font-size:12px;letter-spacing:.12em;text-transform:uppercase;margin-bottom:2px}
-.num.crit{font-size:28px;color:var(--gold)}
-.num.resist{font-size:15px;color:#8a93a6}
-.num.dot{font-size:12px;font-weight:600}
+.num{position:absolute;left:0;top:0;font:700 24px/1 Fredoka,sans-serif;color:#FFF8EC;-webkit-text-stroke:6px #4A3828;paint-order:stroke fill;letter-spacing:.02em;text-shadow:0 4px 0 rgba(74,56,40,.35);white-space:nowrap;text-align:center}
+.num .st{position:absolute;width:18px;height:18px;background:#FFD45A;clip-path:polygon(50% 0,61% 39%,100% 50%,61% 61%,50% 100%,39% 61%,0 50%,39% 39%)}
+.num small{display:block;font-size:12px;-webkit-text-stroke:4px #4A3828;letter-spacing:.12em;text-transform:uppercase;margin-bottom:2px}
+.num.crit{font-size:38px;color:#FFD45A}
+.num.resist{font-size:18px;color:#D9CFBF;-webkit-text-stroke:5px #6E5A47}
+.num.dot{font-size:15px;-webkit-text-stroke:4px #4A3828}
 .num.me{font-size:30px;color:var(--red)}
 .num.heal{font-size:24px;color:var(--green)}
 #toast{position:fixed;top:22%;left:0;right:0;text-align:center;font:400 italic 61px/1 'Editors Note',serif;color:#fff;opacity:0;pointer-events:none;text-shadow:0 4px 24px rgba(0,0,0,.6)}
@@ -173,9 +174,9 @@ body.training.demo #hud{display:flex!important}
 body.demo #hud,body.demo #stats,body.demo #pz,body.demo #snd,body.demo #skills,body.demo #acts,body.demo #roll,body.demo #nova,body.demo #joy,body.demo #tlwFab,body.demo #tlwPanel,body.demo #edges{display:none!important}
 #pz{top:16px;right:64px;width:40px;height:40px;border:0;color:var(--text);cursor:pointer;display:grid;place-items:center}
 .overlay{position:fixed;inset:0;display:none;place-items:center;z-index:46}
-#title{background:linear-gradient(180deg,rgba(246,240,225,0) 35%,rgba(246,240,225,.94) 72%);place-items:end center}
-#title .tc{display:flex;flex-direction:column;align-items:center;gap:16px;padding:0 16px 64px;text-align:center}
-#title h1{font:400 italic 99px/1 'Editors Note',serif;color:var(--text)}#title h1 b{color:var(--pink);font-weight:400}
+#title{background:linear-gradient(180deg,rgba(60,42,28,0) 55%,rgba(60,42,28,.22));place-items:end center}
+#title .tc{display:flex;flex-direction:column;align-items:center;gap:16px;padding:32px 48px;margin:0 16px 40px;text-align:center;background:rgba(246,240,225,.97);border-radius:34px;box-shadow:0 8px 24px rgba(74,56,40,.22),inset 0 -4px 0 rgba(217,188,140,.45);max-width:calc(100% - 32px)}
+#title h1{font:400 italic 61px/1 'Editors Note',serif;color:var(--text)}#title h1 b{color:var(--pink);font-weight:400}
 #title p{color:var(--mute)}#title p b{color:var(--text)}
 .sw2{display:flex;gap:8px}.sw2 button{width:32px;height:32px;border-radius:50%;border:0;cursor:pointer;outline:2px solid transparent;outline-offset:3px}.sw2 button.on{outline-color:var(--text)}
 .big{height:56px;padding:0 48px;border-radius:999px;border:0;background:var(--text);color:var(--on);font:600 24px Fredoka,sans-serif;cursor:pointer}
@@ -668,6 +669,7 @@ function ember(x,y,z){const m=new THREE.Mesh(emberG,emberM);m.position.set(x,y,z
 // damage numbers: pop with overshoot, arc out and fall, fade
 const numsEl=$('nums'),v3=new THREE.Vector3();
 function popNum(x,y,z,txt,cls,color,tag){const el=document.createElement('div');el.className='num '+cls;if(color)el.style.color=color;el.innerHTML=(tag?`<small>${tag}</small>`:'')+txt;numsEl.appendChild(el);
+  if(cls==='crit')for(let i=0;i<3;i++){const st=document.createElement('i');st.className='st';st.style.left=(i*26-10)+'%';st.style.top=(i%2?-14:-4)+'px';el.appendChild(st);st.animate([{transform:'scale(0) rotate(0)'},{transform:'scale(1.2) rotate(90deg)',offset:.3},{transform:'scale(0) rotate(180deg)'}],{duration:700,delay:i*60,fill:'both'})}
   const big=cls==='crit'||cls==='me';nums.push({el,x,y,z,t:0,ox:0,oy:0,vx:rnd(-70,70),vy:big?-330:-240,life:big?1:.75,big})}
 const edgePool=[];
 function drawEdges(){let n=0;if(!G.title&&P.alive){const W=innerWidth,H=innerHeight,m=28,list=[];
@@ -677,7 +679,8 @@ function drawEdges(){let n=0;if(!G.title&&P.alive){const W=innerWidth,H=innerHei
       el.className='edge'+(e.T.boss?' big':'');el.style.setProperty('--c',EL[e.el].c);el.style.display='';el.style.transform=`translate(${x}px,${y}px) translate(-50%,-50%) rotate(${ang}rad)`}}
   for(let i=n;i<edgePool.length;i++)edgePool[i].style.display='none'}
 function drawNums(dt){for(const n of [...nums]){n.t+=dt;n.vy+=760*dt;n.ox+=n.vx*dt;n.oy+=n.vy*dt;v3.set(n.x,n.y,n.z).project(camera);
-  const pop=n.t<.07?.3+n.t/.07*1.5:n.t<.2?1.8-.8*ease((n.t-.07)/.13):1,sh=n.big&&n.t<.2?rnd(-3,3):0;
+  const u=n.t,qa=u<.08?u/.08:0,qb=u>=.08&&u<.16?(u-.08)/.08:0,qc=u>=.16&&u<.26?(u-.16)/.1:0, // sticker squash: wide, tall, settle
+    pop=u<.08?`${.2+1.15*qa},${.2+.55*qa}`:u<.16?`${1.35-.5*qb},${.75+.45*qb}`:u<.26?`${.85+.15*qc},${1.2-.2*qc}`:'1,1',sh=n.big&&n.t<.2?rnd(-3,3):0;
   n.el.style.transform=`translate(${(v3.x*.5+.5)*innerWidth+n.ox+sh}px,${(-v3.y*.5+.5)*innerHeight+n.oy}px) translate(-50%,-50%) scale(${pop})`;n.el.style.opacity=1-seg(n.t,n.life*.65,n.life);
   if(n.t>n.life){n.el.remove();nums=nums.filter(o=>o!==n)}}}
 function streak(txt){const el=$('streak');el.textContent=txt;el.getAnimations().forEach(a=>a.cancel());el.animate([{opacity:0,transform:'scale(.5)'},{opacity:1,transform:'scale(1.15)',offset:.15},{opacity:1,transform:'scale(1)',offset:.3},{opacity:1,offset:.7},{opacity:0,transform:'translateY(-16px)'}],{duration:1500,easing:'ease-out'});sfx('wave')}
