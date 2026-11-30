@@ -1089,7 +1089,7 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
           spine.scale.set(1+(spine.scale.x-1)*.3,1+(spine.scale.y-1)*.3,1+(spine.scale.z-1)*.3);hips.position.y=HIPY+(hips.position.y-HIPY)*.3;neck.rotation.z*=.3;
           spine.rotation.x=.45;neck.rotation.x=-.32;armR.rotation.set(.95,0,.3);elR.rotation.set(-.15,0,0);sword.rotation.set(0,0,0);sr.rotation.set(Math.PI/2-.5+1.6,0,0);armL.rotation.x*=.6;
         }else{ // shoulder rest: blade behind the head, weight on one leg
-          armR.rotation.set(-.55,0,.35);elR.rotation.set(-2.25,0,0);sword.rotation.set(-.2,0,0);sr.rotation.set(Math.PI-.35,0,.6);
+          armR.rotation.set(-.9,0,.7);elR.rotation.set(-2.4,0,0);sword.rotation.set(0,0,0);sr.rotation.set(2.8,0,-.6);
           legs[0].rotation.z=-.12;legs[1].rotation.z=.04;hips.rotation.z=-.06;spine.rotation.z=.05;neck.rotation.z+=.06}}
     }else{
       if(P.atkT>=0||best){const a=Math.max(P.atkT,0),draw=P.atkT<0?.15:a<.27?ease(seg(a,0,.27)):0,rec=P.atkT>=.27?1-seg(a,.27,W.len):0;
