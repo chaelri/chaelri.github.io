@@ -168,10 +168,10 @@ body.training.demo #hud{display:flex!important}
 
 .rb.act{background:conic-gradient(var(--text) calc(var(--p,1)*360deg),var(--sel) 0)}.rb.act.off{opacity:.35}
 #edges{position:fixed;inset:0;pointer-events:none;overflow:hidden}
-.edge{position:absolute;left:0;top:0;width:24px;height:22px;filter:drop-shadow(0 2px 3px rgba(40,30,10,.45))}
+.edge{position:absolute;left:0;top:0;width:34px;height:31px;filter:drop-shadow(0 2px 3px rgba(40,30,10,.45))}
 .edge svg{display:block;width:100%;height:100%;overflow:visible}
 .edge path{fill:var(--c);stroke:#fff;stroke-width:5.5;stroke-linejoin:round;paint-order:stroke fill}
-.edge.big{width:36px;height:32px}
+.edge.big{width:48px;height:44px}
 #stats .wb{width:48px;height:3px;border-radius:999px;background:var(--sel);overflow:hidden;margin-top:2px}#stats .wb i{display:block;height:100%;width:0;background:var(--gold)}
 body.demo #hud,body.demo #stats,body.demo #pz,body.demo #stB,body.demo #snd,body.demo #skills,body.demo #acts,body.demo #roll,body.demo #nova,body.demo #joy,body.demo #tlwFab,body.demo #tlwPanel,body.demo #edges{display:none!important}
 #weap{display:none!important}
@@ -187,12 +187,15 @@ body.look #snd,body.look #title,body.look #tlwFab,body.look #tlwPanel,body.look 
 #meB svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#meB .bag{display:flex;flex-wrap:wrap;gap:8px}
 #meB .bag button,#meB .bag span{border:0;border-radius:999px;background:var(--inner);color:var(--text);font:500 15px Fredoka,sans-serif;padding:8px 16px;display:inline-flex;gap:8px;align-items:center}#meB .bag button{cursor:pointer}#meB .bag button.sel{background:var(--text);color:var(--on)}
 #meB .hint{color:var(--mute);font-size:15px;margin:8px 0 0}
-#cls{place-items:end center;padding-bottom:6vh}#cls .clw{display:flex;flex-direction:column;align-items:center;gap:24px;padding:16px}#cls h2{font:400 italic 61px/1 'Editors Note',serif;color:#FFF8EC;text-shadow:0 4px 16px rgba(60,42,28,.5);margin:0}#cls h2 b{color:var(--gold);font-weight:400}
-#cls .clc{display:flex;gap:16px;flex-wrap:wrap;justify-content:center}
-.cl{width:240px;background:var(--card);border:3px solid transparent;border-radius:21px;padding:24px;display:flex;flex-direction:column;gap:8px;text-align:left;color:var(--text);font:inherit;cursor:pointer;box-shadow:0 8px 24px rgba(60,42,28,.3);transition:transform .2s cubic-bezier(.2,.9,.3,1.4),border-color .15s}
-.cl:hover,.cl.on{transform:translateY(-6px);border-color:var(--text)}.cl svg{width:38px;height:38px;fill:none;stroke:var(--text);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.cl b{font:400 italic 38px/1 'Editors Note',serif}.cl span{color:var(--mute);font-size:15px}.cl kbd{align-self:flex-start;font:600 12px Fredoka,sans-serif;background:var(--inner);border-radius:8px;padding:4px 8px}
-#cls .back{background:none;border:0;color:#FFF8EC;font:600 15px Fredoka,sans-serif;cursor:pointer;text-shadow:0 2px 8px rgba(60,42,28,.6);padding:8px 16px}
-@media(max-width:600px){.cl{width:calc(50vw - 24px);padding:16px}.cl b{font-size:24px}.cl span{font-size:12px}#cls h2{font-size:38px}#me{width:100%}}
+#cls{padding:0;place-items:stretch}#cls .clw{position:relative;height:100%;display:flex;flex-direction:column;align-items:center}
+#cls h2{font:400 italic 61px/1 'Editors Note',serif;color:#FFF8EC;text-shadow:0 4px 16px rgba(60,42,28,.5);margin:0;padding-top:6vh;pointer-events:none}#cls h2 b{color:var(--gold);font-weight:400}
+#cls .clc{flex:1;width:100%;max-width:900px;display:flex}
+.cl{flex:1;background:none;border:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:8px;padding:0 16px 13vh;text-align:center;color:#FFF8EC;font:inherit;cursor:pointer;opacity:.55;transition:opacity .2s}
+.cl.on{opacity:1}.cl b{font:400 italic 61px/1 'Editors Note',serif;text-shadow:0 4px 16px rgba(60,42,28,.55);transition:color .2s}.cl.on b{color:var(--gold)}
+.cl span{font:500 15px/1.4 Fredoka,sans-serif;max-width:260px;text-shadow:0 2px 8px rgba(40,30,10,.7)}
+.cl kbd{font:600 12px Fredoka,sans-serif;color:var(--text);background:#FFF8EC;border-radius:8px;padding:4px 8px}
+#cls .back{position:absolute;bottom:4vh;left:50%;transform:translateX(-50%);background:none;border:0;color:#FFF8EC;font:600 15px Fredoka,sans-serif;cursor:pointer;text-shadow:0 2px 8px rgba(60,42,28,.6);padding:8px 16px}
+@media(max-width:600px){.cl{padding:0 8px 14vh}.cl b{font-size:38px}.cl span{font-size:12px}.cl kbd{display:none}#cls h2{font-size:38px}#me{width:100%}}
 #bossMk{position:absolute;left:0;top:0;width:52px;height:52px;display:none;animation:bmk 1.2s ease-in-out infinite}
 @keyframes bmk{50%{scale:1.08}}
 #bossMk .pt{position:absolute;inset:0}#bossMk .pt::before{content:'';position:absolute;left:50%;top:-11px;margin-left:-11px;border-left:11px solid transparent;border-right:11px solid transparent;border-bottom:16px solid #fff}
@@ -285,8 +288,8 @@ body.titling #roll,body.titling #nova,body.titling #acts{display:none!important}
 <div id="streak"></div><div id="flash"></div>
 <div id="title" class="overlay"><div class="tc"><h1>gem <b>arena</b></h1><div class="sw2" id="pal"></div><button class="big" id="play">tap to play</button><button id="tSet" class="link">settings</button><p id="bestT"></p><div class="ctl"><span><kbd>WASD</kbd>move</span><span><kbd>space</kbd>roll</span><span><kbd>F</kbd>ultimate</span><span><kbd>tab</kbd>stats</span><span><kbd>esc</kbd>pause</span></div></div></div>
 <div id="cls" class="overlay"><div class="clw"><h2>choose your <b>hero</b></h2><div class="clc">
-<button class="cl" data-c="sword"><kbd>1</kbd><svg viewBox="0 0 24 24"><path d="M19 3l-9 9M19 3h-4M19 3v4M8 10l6 6M6 18l3-3M4 20l2-2"/></svg><b>swordsman</b><span>close range. wide slashes, sword skills and a gem nova that grows with your blade.</span></button>
-<button class="cl" data-c="bow"><kbd>2</kbd><svg viewBox="0 0 24 24"><path d="M5 3c9 2 16 9 16 18"/><path d="M5 3l16 18"/><path d="M14 13H5M5 13l3-3M5 13l3 3"/></svg><b>archer</b><span>long range. split and piercing arrows, bow skills and a starfall that stacks.</span></button>
+<button class="cl" data-c="sword"><kbd>1</kbd><b>swordsman</b><span>close range. wide slashes, sword skills and a gem nova that grows with your blade.</span></button>
+<button class="cl" data-c="bow"><kbd>2</kbd><b>archer</b><span>long range. split and piercing arrows, bow skills and a starfall that stacks.</span></button>
 </div><button class="back" id="clBack">back</button></div></div>
 <div id="me"><div class="mh"><h2>stats</h2><button id="meX" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div id="meB"></div></div>
 <div id="pause" class="overlay"><div class="card"><h2>paused</h2><div class="row"><button class="solid" id="resume">resume</button><button id="restart">restart</button><button id="toTitle">title</button></div><button id="pSet" class="link">settings</button></div></div>
@@ -547,6 +550,8 @@ const BADGE={};ELS.forEach(k=>BADGE[k]=new THREE.SpriteMaterial({map:badgeTex(k)
 let palKey='rose',squashLand=0;try{palKey='rose'}catch(e){}
 const hero=buildGemChibi({palette:palKey,joints:true});scene.add(hero.g);
 hero.g.traverse(o=>{if(o.isMesh&&o.material.isShaderMaterial)o.castShadow=true});
+// hero pick: a second chibi holding the bow stands beside the swordsman
+const hero2=buildGemChibi({palette:'rose',joints:true});hero2.g.visible=false;scene.add(hero2.g);hero2.g.traverse(o=>{if(o.isMesh)o.castShadow=true});
 const{arms,legs,spine,neck,flip,air,knees,elbows,hips}=hero.parts,armL=arms[0],armR=arms[1],elL=elbows[0],elR=elbows[1];
 const FLASH=hero.mats[0][0].uniforms.uFlash,HAND=-armR.userData.lowerLen-.02;
 const bladeM=gemMat('#ffc2a0','#b8401a',1.4),coreM=new THREE.MeshBasicMaterial({color:0xff7a45,transparent:true,opacity:.6,blending:THREE.AdditiveBlending,depthWrite:false});
@@ -576,6 +581,7 @@ function trail(x,y,z,el,life=.28,sc=1){if(fx.length>420)return;const m=new THREE
 const nock=new THREE.Mesh(gemGeo(ARROW_PROF,5).scale(.85,.85,.85).rotateX(Math.PI),ARROW_M.fire);bow.add(nock);
 function setString(draw){const p=stringGeo.attributes.position,mid=bowPts[0].y+draw*.42;p.setXYZ(1,0,mid,0);p.needsUpdate=true;nock.position.set(0,mid,0);nock.visible=draw>.05}
 setString(0);
+{const b2=bow.clone(true);b2.visible=true;b2.children.filter(c=>c.geometry===nock.geometry).forEach(c=>b2.remove(c));hero2.parts.elbows[0].add(b2)}
 
 const WEAP={sword:{range:3,reach:2.7,cd:.24,len:.4,dmg:26},bow:{range:16,cd:.1,len:.5,dmg:20}};
 const P={x:0,z:0,vx:0,vz:0,kx:0,kz:0,face:Math.PI,hp:100,max:100,inv:0,hurtT:0,alive:true,deadT:0,weapon:'sword',elMode:'auto',el:'fire',cd:.4,atkT:-1,tgt:null,fired:false,
@@ -811,7 +817,7 @@ const UPS={dmg:['sharper gems','+20% damage'],speed:['quick hands','attacks 15% 
   turret:['crystal turret','drops a gold turret that shoots for 8 seconds',3,1],
   dashs:['crystal dash','sword skill: lunge through enemies, cutting all in your path',3,1,1],whirl:['shard whirl','sword skill: spin for 1.2s slicing everything around you',3,1,1],
   quake:['gem quake','sword skill: smash the ground, crystal spikes burst forward and stun',3,1,1],
-  xslash:['x slash','sword skill: leap in and carve an X, two cuts then a burst',3,1,1],
+  xslash:['x slash','sword skill: leap in and carve an X, two cuts then a burst',3,1,1,1],
   xmark:['x mark','sword skill: carve a giant X into the ground, spikes burst along it',3,1,1],triplex:['triple x','sword skill: three X slashes fly at the enemy',3,1,1],
   rush:['crescent rush','sword skill: three zig-zag dash slashes, then a spin',3,1,1],rising:['rising moon','sword skill: leap up with a rising slash that launches enemies',3,1,1],
   blink:['prism step','sword skill: blink behind up to 5 enemies, cutting each',3,1,1],cleave:['moon cleave','sword skill: overhead slam sends a crescent wave along the ground',3,1,1]};
@@ -1091,13 +1097,13 @@ function showTitle(){reset(true);closeMe();$('cls').style.display='none';G.title
   let best={wave:0,kills:0};try{best=JSON.parse(localStorage.getItem('gemArenaBest')||'{"wave":0,"kills":0}')}catch(er){}
   $('bestT').innerHTML=best.wave?`best run: wave <b>${best.wave}</b>, <b>${best.kills}</b> kills`:'survive the waves. attacks are automatic.';
   $('pal').innerHTML=Object.entries(PALS).map(([k,p])=>`<button data-k="${k}" class="${k===palKey?'on':''}" style="background:linear-gradient(135deg,${p[0]},${p[1]})" aria-label="${k}"></button>`).join('')}
-function startGame(){backSword.visible=false;$('title').style.display='none';$('cls').style.display='none';G.title=false;document.body.classList.remove('titling');reset();setWeapon(G.cls)}
+function startGame(){G.pick=false;hero2.g.visible=false;hero.g.scale.setScalar(1);backSword.visible=false;$('title').style.display='none';$('cls').style.display='none';G.title=false;document.body.classList.remove('titling');reset();setWeapon(G.cls)}
 try{G.cls=localStorage.getItem('gemArenaCls')||'sword'}catch(e){G.cls='sword'}
-function showClass(){$('title').style.display='none';$('cls').style.display='grid';markCls(G.cls)}
-function markCls(c){G.cls=c;setWeapon(c);document.querySelectorAll('#cls .cl').forEach(b=>b.classList.toggle('on',b.dataset.c===c))}
+function showClass(){$('title').style.display='none';$('cls').style.display='grid';G.pick=true;G.clsShown=null;markCls(G.cls)}
+function markCls(c){if(G.clsShown!==c){G.clsShown=c;(c==='sword'?hero:hero2).play('idle2');(c==='sword'?hero2:hero).play('idle')}G.cls=c;setWeapon(c);document.querySelectorAll('#cls .cl').forEach(b=>b.classList.toggle('on',b.dataset.c===c))}
 function pickClass(c){markCls(c);try{localStorage.setItem('gemArenaCls',c)}catch(e){}startGame()}
 document.querySelectorAll('#cls .cl').forEach(b=>{b.onclick=()=>pickClass(b.dataset.c);b.onpointerenter=()=>markCls(b.dataset.c)});
-$('clBack').onclick=()=>{$('cls').style.display='none';$('title').style.display='grid'};
+$('clBack').onclick=()=>{G.pick=false;hero.play('idle3');$('cls').style.display='none';$('title').style.display='grid'};
 $('pal').onclick=e=>{const b=e.target.closest('button');if(!b)return;palKey=b.dataset.k;hero.setPalette(palKey);try{localStorage.setItem('gemArenaPal',palKey)}catch(er){}document.querySelectorAll('#pal button').forEach(x=>x.classList.toggle('on',x===b));hero.play('jump2')};
 $('play').onclick=()=>{audio();showClass()};
 $('title').addEventListener('click',e=>{if(!e.target.closest('#pal,#play,#tSet'))$('play').click()});
@@ -1139,7 +1145,7 @@ joyEl.addEventListener('pointermove',e=>{if(e.pointerId===joyId)joyMove(e)});
 const joyEnd=e=>{if(e.pointerId!==joyId)return;joyId=null;joy.x=joy.y=0;knob.style.transform=''};
 joyEl.addEventListener('pointerup',joyEnd);joyEl.addEventListener('pointercancel',joyEnd);
 
-const YAW=Math.PI/4,PITCH=.86,camT=new THREE.Vector3(),camDist=()=>G.look?7.5:G.demo?(innerWidth<innerHeight?24:17):G.title?(innerWidth<innerHeight?19:14):(innerWidth<innerHeight?34:24)*(1+.12*U.eagle);
+const YAW=Math.PI/4,PITCH=.86,camT=new THREE.Vector3(),camDist=()=>G.look?7.5:G.demo?(innerWidth<innerHeight?24:17):G.pick?(innerWidth<innerHeight?17:10):G.title?(innerWidth<innerHeight?19:14):(innerWidth<innerHeight?34:24)*(1+.12*U.eagle);
 const ONE=new THREE.Vector3(1,1,1),GRIP=new THREE.Vector3(),GRIP2=new THREE.Vector3();
 
 // ================= update =================
@@ -1459,7 +1465,7 @@ function camStep(dt){
   const c=ease(clamp(cine.c)),yaw=angLerp(YAW,cine.yaw,c),pitch=PITCH+(.42-PITCH)*c;
   camT.lerp(new THREE.Vector3(P.x,0,P.z),1-Math.exp(-(6+8*c)*dt));shake=Math.max(0,shake-dt*1.2);
   const D=camDist()*(1-.4*c),sx2=rnd(-.5,.5)*shake,sy2=rnd(-.5,.5)*shake;
-  camera.position.set(camT.x+Math.sin(yaw)*Math.cos(pitch)*D+sx2,Math.sin(pitch)*D+sy2,camT.z+Math.cos(yaw)*Math.cos(pitch)*D);camera.lookAt(camT.x,(G.look?.9:G.title?.4:.8)+.4*c,camT.z);
+  camera.position.set(camT.x+Math.sin(yaw)*Math.cos(pitch)*D+sx2,Math.sin(pitch)*D+sy2,camT.z+Math.cos(yaw)*Math.cos(pitch)*D);camera.lookAt(camT.x,(G.look?.9:G.pick?1:G.title?.4:.8)+.4*c,camT.z);
   sun.position.set(camT.x+16,12,camT.z-4);sun.target.position.copy(camT);
 }
 
@@ -1470,7 +1476,9 @@ renderer.setAnimationLoop(()=>{let real=clock.getDelta();if(FPS_CAP){acc0+=real;
   frAvg+=(real*1000-frAvg)*.05;if(++frN>90){frN=0;const np=frAvg>24?Math.max(1,PR-.25):frAvg<14&&PR<PR_MAX?Math.min(PR_MAX,PR+.25):PR;if(np!==PR){PR=np;renderer.setPixelRatio(PR);composer.setPixelRatio&&composer.setPixelRatio(PR);composer.setSize(innerWidth,innerHeight)}}
   real=Math.min(real,.2)*SLOW;const nSub=Math.max(1,Math.ceil(real/.034)),t=clock.elapsedTime;let raw=real/nSub;
   for(let si=0;si<nSub;si++){const dt=(hitStop>0?raw*.06:raw)*(G.slowmo>0?.3:1);if(G.slowmo>0)G.slowmo-=raw;hitStop=Math.max(0,hitStop-raw);hsCD-=raw; // hit-stop: a short freeze on a solid hit, rate-limited
-  if(!G.paused)step(dt,t,raw);else if(G.title&&si===0){hero.update(raw);if(P.weapon==='sword'){const ar=armR.rotation,er=elR.rotation;armL.rotation.set(ar.x,-ar.y,-ar.z);elL.rotation.set(er.x,-er.y,-er.z);armR.rotation.set(0,0,armR.userData.s*.1);elR.rotation.set(-.12,0,0)}sword.visible=false;backSword.visible=P.weapon==='sword';hero.g.position.set(P.x,0,P.z);hero.g.rotation.y=YAW+Math.sin(t*.5)*.35;if(G.look){if(EVO.aura)EVO.aura.rotation.z+=raw*1.5;evoTick(t)}}}
+  if(!G.paused)step(dt,t,raw);else if(G.title&&si===0&&G.pick){hero.update(raw);hero2.update(raw);sword.visible=true;bow.visible=false;backSword.visible=false;hero2.g.visible=true;const rx=Math.cos(YAW)*1.8,rz=-Math.sin(YAW)*1.8;hero.g.position.set(P.x-rx,0,P.z-rz);hero2.g.position.set(P.x+rx,0,P.z+rz);
+    for(const[h,c]of[[hero,'sword'],[hero2,'bow']]){const on=G.cls===c,k=1-Math.exp(-10*raw);h.g.scale.setScalar(h.g.scale.x+((on?1.12:.88)-h.g.scale.x)*k);h.g.rotation.y=YAW+(c==='sword'?-.25:.25)+Math.sin(t*.8+(c==='bow'?2:0))*.1}}
+  else if(G.title&&si===0){hero2.g.visible=false;hero.g.scale.setScalar(1);hero.update(raw);if(P.weapon==='sword'){const ar=armR.rotation,er=elR.rotation;armL.rotation.set(ar.x,-ar.y,-ar.z);elL.rotation.set(er.x,-er.y,-er.z);armR.rotation.set(0,0,armR.userData.s*.1);elR.rotation.set(-.12,0,0)}sword.visible=false;backSword.visible=P.weapon==='sword';hero.g.position.set(P.x,0,P.z);hero.g.rotation.y=YAW+Math.sin(t*.5)*.35;if(G.look){if(EVO.aura)EVO.aura.rotation.z+=raw*1.5;evoTick(t)}}}
   raw=real;tickGems(t);GU.uT.value=t;GU.uP.value.set(P.x,P.z);camStep(raw);composer.render();if(window.__arena&&__arena.onFrame)__arena.onFrame(renderer.domElement);drawNums(raw);drawEdges();
   hudT+=raw;if(hudT>.25){hudT=0;const pop=(el,v)=>{if(el.textContent!==String(v)){el.textContent=v;el.animate([{transform:'scale(1.45)'},{transform:'scale(1)'}],{duration:260,easing:'cubic-bezier(.2,.8,.2,1.4)'})}};pop($('killT'),G.kills);pop($('waveT'),G.wave);$('timeT').textContent=fmt(G.time);$('nova').style.setProperty('--p',P.charge);$('wbF').style.width=((G.time%25)/25*100)+'%';$('xpFill').style.width=(P.charge*100)+'%';$('xpBar').classList.toggle('full',P.charge>=1);$('xpBar').title='ultimate charge (F)';document.querySelectorAll('#acts .act').forEach(b=>{const k=b.dataset.k,mx=(P.acdMax&&P.acdMax[k])||1;b.style.setProperty('--p',1-(P.acd[k]||0)/mx);b.classList.toggle('off',clsOf(k)!==P.weapon)});{const cdm={bolt:2.5,pulse:5.5-.75*U.pulse,meteor:6.5-(U.meteor-1),turret:12-1.5*(U.turret-1)},own=['orbit','bolt','pulse','meteor','turret'].filter(k=>U[k]),key=own.map(k=>k+U[k]).join(),box=$('skills');
   if(box.dataset.key!==key){box.dataset.key=key;box.innerHTML=own.map(k=>`<span class="sk" data-k="${k}" title="${UPS[k][0]} · lv ${U[k]}"><svg viewBox="0 0 24 24">${SKI[k]}</svg><b>${U[k]}</b></span>`).join('')}
