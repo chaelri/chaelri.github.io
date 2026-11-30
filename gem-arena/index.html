@@ -224,14 +224,15 @@ body.demo #hud,body.demo #stats,body.demo #pz,body.demo #snd,body.demo #skills,b
 #title{background:radial-gradient(ellipse 70% 45% at 50% 100%,rgba(60,42,28,.32),rgba(60,42,28,0));cursor:pointer}
 #title .tc{background:none;box-shadow:none;border-radius:0;padding:0 16px 56px;margin:0;gap:24px;max-width:none}
 #title #tSet,#title #bestT,#title .ctl{display:none}
-#title h1{display:flex;align-items:center;gap:16px;font:700 99px/1 Fredoka,sans-serif;color:#FFF8EC;letter-spacing:-.01em;text-shadow:0 6px 0 rgba(74,56,40,.55),0 0 32px rgba(40,30,10,.35);white-space:nowrap}
+#title h1{font:400 italic 130px/1 'Editors Note',serif;color:#FFF8EC;text-shadow:0 4px 16px rgba(60,42,28,.5);white-space:nowrap}
+#title h1 b{color:var(--gold);font-weight:400}
 #title h1 .mark{width:88px;height:106px;flex:none;background:linear-gradient(160deg,#ffd3e7 0 25%,#F472B6 26% 50%,#db2777 51% 72%,#9d174d 73%);clip-path:polygon(50% 0,100% 28%,100% 72%,50% 100%,0 72%,0 28%);filter:drop-shadow(0 6px 0 rgba(40,30,10,.35))}
 #title .sw2{gap:24px;align-items:flex-end;height:72px}
 #title .sw2 button{width:40px;height:48px;border-radius:0;outline:0;box-shadow:none;clip-path:polygon(50% 0,100% 28%,100% 72%,50% 100%,0 72%,0 28%);position:relative;transition:transform .25s cubic-bezier(.2,.9,.3,1.4);filter:drop-shadow(0 5px 0 rgba(40,30,10,.35))}
 #title .sw2 button::after{content:'';position:absolute;inset:0;background:linear-gradient(115deg,rgba(255,255,255,.55) 0 30%,transparent 31% 60%,rgba(0,0,0,.22) 61%)}
 #title .sw2 button.on{transform:translateY(-14px) scale(1.35)}
 #title #play{height:auto;padding:8px 16px;border:0;border-radius:0;background:none;box-shadow:none;color:#FFF8EC;font:600 38px/1 Fredoka,sans-serif;letter-spacing:.04em;text-shadow:0 3px 0 rgba(74,56,40,.6),0 0 16px rgba(40,30,10,.5)}
-@media (max-width:760px){#title h1{font-size:52px;gap:12px}#title h1 .mark{width:48px;height:58px}#title .sw2{gap:16px;height:56px}#title .sw2 button{width:32px;height:38px}#title #play{font-size:24px}}
+@media (max-width:760px){#title h1{font-size:72px}#title h1 .mark{width:48px;height:58px}#title .sw2{gap:16px;height:56px}#title .sw2 button{width:32px;height:38px}#title #play{font-size:24px}}
 body.titling #roll,body.titling #nova,body.titling #acts{display:none!important}
 </style>
 </head>
@@ -256,7 +257,7 @@ body.titling #roll,body.titling #nova,body.titling #acts{display:none!important}
 <div id="toast"></div>
 <div id="skills"></div>
 <div id="streak"></div><div id="flash"></div>
-<div id="title" class="overlay"><div class="tc"><h1><span>gem arena</span></h1><div class="sw2" id="pal"></div><button class="big" id="play">tap to play</button><button id="tSet" class="link">settings</button><p id="bestT"></p><div class="ctl"><span><kbd>WASD</kbd>move</span><span><kbd>space</kbd>roll</span><span><kbd>F</kbd>ultimate</span><span><kbd>Q</kbd>weapon</span><span><kbd>esc</kbd>pause</span></div></div></div>
+<div id="title" class="overlay"><div class="tc"><h1>gem <b>arena</b></h1><div class="sw2" id="pal"></div><button class="big" id="play">tap to play</button><button id="tSet" class="link">settings</button><p id="bestT"></p><div class="ctl"><span><kbd>WASD</kbd>move</span><span><kbd>space</kbd>roll</span><span><kbd>F</kbd>ultimate</span><span><kbd>Q</kbd>weapon</span><span><kbd>esc</kbd>pause</span></div></div></div>
 <div id="pause" class="overlay"><div class="card"><h2>paused</h2><div class="row"><button class="solid" id="resume">resume</button><button id="restart">restart</button><button id="toTitle">title</button></div><button id="pSet" class="link">settings</button></div></div>
 <div id="settings" class="overlay"><div class="card"><h2>settings</h2><section><h3>hp bars</h3><div class="row" id="stHp"></div></section><section><h3>prism step camera</h3><div class="row" id="stCam"></div></section><section><h3>sounds</h3><div id="stSnd"></div></section><button class="solid" id="stDone">done</button></div></div>
 <div id="boss" class="panel"><div class="bn"><b id="bossN">Gem Titan</b><span id="bossE"></span></div><div id="bossBar"><i id="bossGhost"></i><i id="bossFill"></i></div></div>
