@@ -221,6 +221,41 @@ body.hudB .rb svg{stroke:var(--hc)}
 body.hudB #lvB small{color:var(--hc);opacity:.8}body.hudB #lvB b{color:#FFE3A3;font:400 italic 24px/1 'Editors Note',serif}
 body.hudB .rb kbd{background:rgba(36,26,16,.85);color:var(--hc);box-shadow:0 0 0 1px rgba(255,248,236,.25)}
 body.hudB #stB,body.hudB #pz,body.hudB #snd{background:rgba(36,26,16,.55);box-shadow:0 4px 12px rgba(30,22,12,.3)}
+/* combo: sits beside the hero, "combo!" label, draining timer */
+#combo{top:32%;left:calc(50% + 96px);display:grid;grid-template-columns:auto auto;align-items:baseline;column-gap:8px;row-gap:4px;color:#FFF8EC;text-shadow:0 2px 10px rgba(40,30,10,.7)}
+#combo b{font:400 italic 61px/.9 'Editors Note',serif}
+#combo small{margin:0;font:700 24px/1 Fredoka,sans-serif;letter-spacing:.02em;text-transform:none;color:inherit;transform:rotate(-6deg);display:inline-block}
+#combo .ct{grid-column:1/-1;display:block;height:6px;width:100%;min-width:120px;border-radius:999px;background:rgba(36,26,16,.45);overflow:hidden;box-shadow:0 2px 6px rgba(40,30,10,.35)}
+#combo .ct i{display:block;height:100%;width:calc(var(--ct,1)*100%);border-radius:inherit;background:currentColor}
+#combo.hot{color:#FFE08A}
+@media(max-width:760px){#combo{top:24%;left:calc(50% + 48px)}#combo b{font-size:38px}#combo small{font-size:15px}#combo .ct{min-width:80px;height:4px}}
+
+/* bottom bar options (tlw): bar2 slim, bar3 gem plates, bar4 glass pill */
+body.bar2 #hud{background:none;padding:8px}
+body.bar2 #lvB{background:none;box-shadow:none;width:auto;height:auto;flex-direction:row;align-items:baseline;gap:4px;padding:0 8px}body.bar2 #lvB::before{display:none}
+body.bar2 #lvB b{font-size:38px;text-shadow:0 2px 8px rgba(40,30,10,.7)}body.bar2 #lvB small{font-size:15px;text-shadow:0 2px 6px rgba(40,30,10,.7)}
+body.bar2 #hpBar{height:10px}body.bar2 #xpBar{height:3px}
+body.bar2 #hud .rb{width:48px;height:48px;box-shadow:none;background:conic-gradient(var(--hc) calc(var(--p,1)*360deg),rgba(255,248,236,.25) 0)}body.bar2 #hud .rb::before{inset:2px;background:rgba(36,26,16,.5)}
+body.bar2 #hud .rb.nova{background:conic-gradient(var(--gold) calc(var(--p,0)*360deg),rgba(255,248,236,.25) 0)}
+body.bar3 #hud{--hex:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+body.bar3 #hud .rb,body.bar3 #lvB{background:none;box-shadow:none;filter:drop-shadow(0 4px 6px rgba(30,22,12,.45));height:62px}
+body.bar3 #hud .rb::before,body.bar3 #lvB::before{inset:0;clip-path:var(--hex);background:linear-gradient(160deg,#ffe8b0 0 25%,#f5c76b 26% 50%,#d39a2a 51% 72%,#9a6a0a 73%)}
+body.bar3 #hud .rb::after{content:'';position:absolute;inset:4px;clip-path:var(--hex);background:conic-gradient(rgba(54,32,40,.92) calc(var(--p,1)*360deg),rgba(54,32,40,.55) 0)}
+body.bar3 #lvB::after{content:'';position:absolute;inset:4px;clip-path:var(--hex);background:linear-gradient(160deg,#ffb3d1 0 25%,#f472b6 26% 50%,#db2777 51% 72%,#9d174d 73%)}
+body.bar3 #hud .rb svg{z-index:1}body.bar3 #hud .rb kbd{z-index:2}body.bar3 #lvB small,body.bar3 #lvB b{z-index:1;color:#FFF8EC}
+body.bar3 #hpBar{height:18px;border-radius:0;clip-path:polygon(9px 0,calc(100% - 9px) 0,100% 50%,calc(100% - 9px) 100%,9px 100%,0 50%)}
+body.bar3 #hpFill{background:linear-gradient(180deg,#ffb3d1 0 35%,#f472b6 36% 60%,#db2777 61%)}
+body.bar4 #hud{background:rgba(36,26,16,.55);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-radius:999px;padding:8px 12px 8px 8px;box-shadow:0 8px 24px rgba(20,14,8,.3),inset 0 0 0 1px rgba(255,248,236,.14)}
+
+/* barG: gem-plate skill buttons (used with the slim bar) */
+body.barG #hud{--hex:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+body.barG #hud .rb{width:54px;height:62px;background:none;box-shadow:none;filter:drop-shadow(0 4px 6px rgba(30,22,12,.45))}
+body.barG #hud .rb::before{inset:0;clip-path:var(--hex);background:linear-gradient(160deg,#ffe8b0 0 25%,#f5c76b 26% 50%,#d39a2a 51% 72%,#9a6a0a 73%)}
+body.barG #hud .rb::after{content:'';position:absolute;inset:4px;clip-path:var(--hex);background:conic-gradient(rgba(54,32,40,.92) calc(var(--p,1)*360deg),rgba(54,32,40,.55) 0)}
+body.barG #hud .rb.nova::after{background:conic-gradient(rgba(54,32,40,.92) calc(var(--p,0)*360deg),rgba(54,32,40,.55) 0)}
+body.barG #hud .rb svg{z-index:1}body.barG #hud .rb kbd{z-index:2}
+body.bar4 #hud .rb,body.bar4 #lvB{box-shadow:none}body.bar4 #hud .rb::before,body.bar4 #lvB::before{background:#3a2c1e}
+
 
 #cls .clw{position:relative;height:100%;display:flex;flex-direction:column;align-items:center}
 #cls h2{font:400 italic 61px/1 'Editors Note',serif;color:#FFF8EC;text-shadow:0 4px 16px rgba(60,42,28,.5);margin:0;padding-top:6vh;pointer-events:none}#cls h2 b{color:var(--gold);font-weight:400}
@@ -352,7 +387,7 @@ const rnd=(a,b)=>a+Math.random()*(b-a);
 const ARENA=20;
 
 // ================= sound (synthesized, no files) =================
-let muted=new URLSearchParams(location.search).has('mute');{const h=new URLSearchParams(location.search).get('hud')||'B';if(h!=='A')document.body.classList.add('hud'+h)}
+let muted=new URLSearchParams(location.search).has('mute');{const h=new URLSearchParams(location.search).get('hud')||'B';if(h!=='A')document.body.classList.add('hud'+h);const bb=new URLSearchParams(location.search).get('bar')||'2G';for(const c of bb)document.body.classList.add('bar'+c)}
 try{if(!muted&&localStorage.getItem('gemArenaMute')==='1')muted=true}catch(e){}
 let AC=null,master=null;const last={};
 function audio(){if(muted)return null;if(!AC){AC=new(window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=.45;master.connect(AC.destination);loadSnd(AC)}if(AC.state==='suspended')AC.resume();return AC}
@@ -809,7 +844,7 @@ function drawNums(dt){for(const n of [...nums]){n.t+=dt;n.vy+=760*dt;n.ox+=n.vx*
   n.el.style.transform=`translate(${(v3.x*.5+.5)*innerWidth+n.ox+sh}px,${(-v3.y*.5+.5)*innerHeight+n.oy}px) translate(-50%,-50%) scale(${pop})`;n.el.style.opacity=1-seg(n.t,n.life*.65,n.life);
   if(n.t>n.life){n.el.remove();n.dead=1}}nums=nums.filter(n=>!n.dead)}
 function streak(txt){const el=$('streak');el.textContent=txt;el.getAnimations().forEach(a=>a.cancel());el.animate([{opacity:0,transform:'scale(.5)'},{opacity:1,transform:'scale(1.15)',offset:.15},{opacity:1,transform:'scale(1)',offset:.3},{opacity:1,offset:.7},{opacity:0,transform:'translateY(-16px)'}],{duration:1500,easing:'ease-out'});sfx('wave')}
-function showCombo(){const c=$('combo');if(P.combo<3){c.style.opacity=0;return}c.innerHTML=`${P.combo}<small>hits</small>`;c.classList.toggle('hot',P.combo>=15);c.style.opacity=1;
+function showCombo(){const c=$('combo');if(P.combo<3){c.style.opacity=0;return}c.innerHTML=`<b>${P.combo}</b><small>combo!</small><i class="ct"><i></i></i>`;c.classList.toggle('hot',P.combo>=15);c.style.opacity=1;
   c.getAnimations().forEach(a=>a.cancel());c.animate([{transform:'scale(1.35)'},{transform:'scale(1)'}],{duration:180,easing:'cubic-bezier(.2,.8,.2,1.4)'})}
 
 // player HP bar: fill drops at once, a white chunk shows what was lost and drains after a beat, the bar shakes
@@ -1041,18 +1076,18 @@ function deathFx(e){if(e.T.boss)return;const sz=e.T.size;
 function afterimage(){const c=hero.g.clone(true),mt=new THREE.MeshBasicMaterial({color:new THREE.Color(EL[P.el].hex).lerp(new THREE.Color(0xffffff),.35),transparent:true,opacity:.4,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending});
   c.traverse(o=>{if(o.isMesh){if(!o.material.isShaderMaterial)o.visible=false;else{o.material=mt;o.castShadow=false}}if(o.isLine||o.isSprite)o.visible=false});scene.add(c);fx.push({m:c,mat:mt,t:0,life:.6,kind:'ghost'})}
 // crystal clusters: cover from enemy shots, break for a heal gem + xp
-let rocks=[];const rockG=gemGeo([[0,0],[.55,.15],[.62,1],[.4,1.6],[0,2]],6);
+let rocks=[];const ROCK_COL={none:['#b8a8ee','#4a3c86'],power:['#ffd37a','#9a6a0a'],haste:['#8fdcff','#1f6fa8'],shield:['#f4f7ff','#7c8aa8'],charge:['#ff9cd0','#a3245c']};const rockG=gemGeo([[0,0],[.55,.15],[.62,1],[.4,1.6],[0,2]],6);
 function placeRocks(full){if(full){for(const r of rocks)scene.remove(r.g);rocks=[]}
   let tries=0;while(rocks.length<5&&tries<80){tries++;const x=rnd(-15,15),z=rnd(-15,15);
     if(Math.hypot(x-P.x,z-P.z)<6||rocks.some(r=>Math.hypot(r.x-x,r.z-z)<7)||enemies.some(e=>Math.hypot(e.x-x,e.z-z)<2.5))continue;
-    const g=new THREE.Group(),flash={value:0},mt=gemMat('#b8a8ee','#4a3c86',.45,flash);
+    const g=new THREE.Group(),flash={value:0},q=Math.random(),buff=q<.35?null:['power','haste','shield','charge'][Math.floor(Math.random()*4)],sz=!buff?.7:q>.85?1.45:1,col=ROCK_COL[buff||'none'],mt=gemMat(col[0],col[1],buff?.7:.45,flash);
     for(const[sc,ox,oz,rz]of[[1.1,0,0,0],[.7,.6,.3,.35],[.6,-.5,.4,-.4],[.5,.1,-.6,.2]]){const m=new THREE.Mesh(rockG,mt);m.scale.setScalar(sc);m.position.set(ox,0,oz);m.rotation.set(rz*.5,rnd(0,6),rz);m.castShadow=true;m.receiveShadow=true;g.add(m)}
-    g.position.set(x,-2.4,z);scene.add(g);const hp=Math.round(60*(1+.15*(G.wave-1)));
-    rocks.push({x,z,g,flash,hp,max:hp,T:{r:1.1},state:'rock',isRock:true,shakeT:0,rise:0})}}
+    g.scale.setScalar(sz);g.position.set(x,-2.4,z);scene.add(g);const hp=Math.round(60*sz*sz*(1+.15*(G.wave-1)));
+    rocks.push({x,z,g,flash,hp,max:hp,buff,sz,col,T:{r:1.1*sz},state:'rock',isRock:true,shakeT:0,rise:0})}}
 function hitRock(r,dmg){if(r.state==='dead')return;r.hp-=dmg;r.flash.value=.8;r.shakeT=.2;popNum(r.x,2.6,r.z,Math.round(dmg),'');sfx('hit',false);
   if(r.hp<=0){r.state='dead';scene.remove(r.g);rocks=rocks.filter(o=>o!==r);sfx('shatter');shake=Math.max(shake,.12);
-    for(let i=0;i<10;i++){const m=new THREE.Mesh(shardG,gemMat('#d8cbff','#5b4b9a',1));const a=Math.random()*Math.PI*2,sp=rnd(2,5);m.position.set(r.x,rnd(.4,1.6),r.z);m.scale.setScalar(rnd(.8,1.4));scene.add(m);shards.push({m,vx:Math.cos(a)*sp,vz:Math.sin(a)*sp,vy:rnd(3,6),rx:rnd(-6,6),rz:rnd(-6,6),t:0,life:rnd(.9,1.3)})}
-    if(Math.random()<.5)spawnDrop(r.x,r.z);for(let i=0;i<6;i++)spawnXpOrb(r.x,r.z);grantBuff()}}
+    for(let i=0;i<10;i++){const m=new THREE.Mesh(shardG,gemMat(r.col[0],r.col[1],1));const a=Math.random()*Math.PI*2,sp=rnd(2,5);m.position.set(r.x,rnd(.4,1.6),r.z);m.scale.setScalar(rnd(.8,1.4));scene.add(m);shards.push({m,vx:Math.cos(a)*sp,vz:Math.sin(a)*sp,vy:rnd(3,6),rx:rnd(-6,6),rz:rnd(-6,6),t:0,life:rnd(.9,1.3)})}
+    if(r.sz>1.2||Math.random()<.4)spawnDrop(r.x,r.z);for(let i=0;i<(r.sz>1.2?12:r.sz<1?3:6);i++)spawnXpOrb(r.x,r.z);if(r.buff)grantBuff(r.buff)}}
 
 // ram charge warning: a red lane on the floor from the ram to the wall
 const laneG=new THREE.PlaneGeometry(1,1);
@@ -1096,8 +1131,8 @@ function skillsStep(dt){if(!P.alive)return;
 let xpOrbs=[];const xpG=gemGeo([[0,0],[.1,.06],[.12,.14],[0,.24]],5),xpM=gemMat('#FFE08A','#9a6a0a',1.5);
 const xpOG=outGeo(xpG,1.45);
 function spawnXpOrb(x,z){const m=new THREE.Mesh(xpG,xpM);m.add(new THREE.Mesh(xpOG,OUT_M));const a=rnd(0,6.28),sp=rnd(2,4);m.position.set(x,1,z);scene.add(m);xpOrbs.push({m,x,z,y:1,vx:Math.cos(a)*sp,vz:Math.sin(a)*sp,vy:rnd(3,5),t:0})}
-const BUFFS={power:['power up','#f5c76b',0xf5c76b],haste:['haste','#4cc3ff',0x4cc3ff],shield:['gem shield','#e6edf7',0xffffff],charge:['ultimate +40%','#f5c76b',0xf5c76b]};
-function grantBuff(){const k=Object.keys(BUFFS)[Math.floor(Math.random()*4)];sfx('levelUp');streak(BUFFS[k][0]);ringFx(P.x,P.z,BUFFS[k][2],.4,3,.45,.9);
+const BUFFS={power:['power up','#f5c76b',0xf5c76b],haste:['haste','#4cc3ff',0x4cc3ff],shield:['gem shield','#e6edf7',0xffffff],charge:['ultimate +40%','#ff9cd0',0xff9cd0]};
+function grantBuff(k0){const k=k0||Object.keys(BUFFS)[Math.floor(Math.random()*4)];sfx('levelUp');streak(BUFFS[k][0]);ringFx(P.x,P.z,BUFFS[k][2],.4,3,.45,.9);
   if(k==='charge'){P.charge=Math.min(1,P.charge+.4);return}if(k==='shield'){P.shield=2;return}P.buff={type:k,t:10}}
 const buffRing=new THREE.Mesh(new THREE.RingGeometry(1.05,1.25,6),new THREE.MeshBasicMaterial({color:0xf5c76b,transparent:true,opacity:.8,blending:THREE.AdditiveBlending,depthWrite:false}));buffRing.rotation.x=-Math.PI/2;buffRing.position.y=.06;buffRing.visible=false;hero.g.add(buffRing);
 const bubble=new THREE.Mesh(new THREE.IcosahedronGeometry(1.5,1),new THREE.MeshBasicMaterial({color:0xcfe8ff,transparent:true,opacity:.18,blending:THREE.AdditiveBlending,depthWrite:false,wireframe:true}));bubble.position.y=1.3;bubble.visible=false;hero.g.add(bubble);
@@ -1217,7 +1252,7 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
   if(P.rollCD>0){P.rollCD-=raw;$('roll').style.setProperty('--p',1-Math.max(P.rollCD,0)/P.rollMax);if(P.rollCD<=0)$('roll').classList.add('ready')}
   if(P.burn>0){P.burn-=raw;P.burnTick-=raw;if(P.burnTick<=0&&P.alive){P.burnTick=.5;P.hp=Math.max(1,P.hp-2);hpGhostWait=.3;popNum(P.x,2.4,P.z,'-2','dot',EL.fire.c);renderHp()}}
   if(P.chill>0)P.chill-=raw;setStatusChips();
-  if(P.comboT>0){P.comboT-=raw;if(P.comboT<=0){G.best=Math.max(G.best,P.combo);P.combo=0;showCombo()}}else G.best=Math.max(G.best,P.combo);
+  if(P.comboT>0){P.comboT-=raw;$('combo').style.setProperty('--ct',Math.max(0,P.comboT/2.6));if(P.comboT<=0){G.best=Math.max(G.best,P.combo);P.combo=0;showCombo()}}else G.best=Math.max(G.best,P.combo);
   const moving=Math.hypot(P.vx,P.vz)>.6;
   // white chunk on the HP bar drains after a beat
   if(hpGhostWait>0)hpGhostWait-=dt;else if(hpGhost>P.hp){hpGhost=Math.max(P.hp,hpGhost-P.max*.9*dt);renderHp()}
@@ -1592,7 +1627,7 @@ function trainCast(){if(!P.alive||G.paused||P.mv||P.xT>0||P.dashT>0||P.whirlT>0|
   // draw it all once into a hidden 64px target: the browser only finishes linking a shader (and its shadow pass) on its first real draw
   camStep(.016);renderer.compile(scene,camera);const rt=new THREE.WebGLRenderTarget(64,64);renderer.setRenderTarget(rt);renderer.render(scene,camera);renderer.setRenderTarget(null);rt.dispose();for(const o of scene.children.slice(n0))scene.remove(o);fx=fx.slice(0,f0);shards=shards.slice(0,s0);hazards=hazards.slice(0,h0)})();
 if(DEMO){runDemo(DEMO);if(DM.S&&DM.S.train)trainUI()}else showTitle();
-if(new URLSearchParams(location.search).has('dev'))window.__g={spawnEnemy,P,U,G,get enemies(){return enemies},pickClass,choose,castActive,gainXp};
+if(new URLSearchParams(location.search).has('dev'))window.__g={spawnEnemy,P,U,G,get rocks(){return rocks},get enemies(){return enemies},pickClass,choose,castActive,gainXp};
 {const q=new URLSearchParams(location.search),L=+q.get('look');if(L&&!DEMO){G.look=true;document.body.classList.add('look');$('title').style.display='none';P.lv=L;applyEvolve(L,true);setWeapon(q.get('w')||'sword')}}
 window.__arena={P,G,U,startGame,togglePause,spawnBoss,gainXp,tryNova,castActive,pose:{poseOn,samp,SK_T,MV_T,blinkTL,GUARD,CUT,TL,sword},snd:{SND,SFILES},renderer,get enemies(){return enemies},get arrows(){return arrows},setWeapon,setElMode,hero};
 </script>
