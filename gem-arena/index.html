@@ -1242,10 +1242,10 @@ function pickPose(h,c,on,t){const{arms,elbows,spine,neck}=h.parts,[aL,aR]=arms,[
   else{const prm=[[aR.rotation,'x'],[aR.rotation,'z'],[eR.rotation,'x'],[eR.rotation,'z']],err=()=>{aR.updateMatrixWorld(true);const q=GRIP.set(0,HAND+.04,0);eR.localToWorld(q);return q.distanceToSquared(tw)};
     if(PK.ik)prm.forEach(([o,k],i)=>o[k]=PK.ik[i]);let e0=err();for(const st of[.25,.1,.04])for(const[o,k]of prm)for(const d of[1,-1]){o[k]+=st*d;const e1=err();if(e1<e0)e0=e1;else o[k]-=st*d}PK.ik=prm.map(([o,k])=>o[k])}
   const sp=string2.attributes.position;
-  if(!rel){const my=bowPts[0].y+.06+draw*.42;sp.setXYZ(1,PX,my,0);nock2.position.set(PX,my,0);nock2.visible=u>.15;PK.shot=false;flyA.visible=false}
+  if(!rel){const my=bowPts[0].y+.06+draw*.42;sp.setXYZ(1,PX,my,0);nock2.position.set(PX,my,0);nock2.visible=u>.15;PK.shot=false;flyA.visible=false;if(u>.3&&u<.35&&!PK.drawS){PK.drawS=true;sfx('roll')}if(u<.3)PK.drawS=false}
   else{sp.setXYZ(1,0,bowPts[0].y+Math.sin((u-1.6)*40)*.05*Math.max(0,1-(u-1.6)*4),0);nock2.visible=false;
-    if(!PK.shot){PK.shot=true;nock2.visible=true;nock2.updateMatrixWorld(true);flyA.position.setFromMatrixPosition(nock2.matrixWorld);flyA.quaternion.setFromRotationMatrix(nock2.matrixWorld);PK.dir=new THREE.Vector3(0,-1,0).applyQuaternion(flyA.quaternion);nock2.visible=false;PK.p0=flyA.position.clone()}
-    const k=u-1.6;flyA.visible=k<.45;flyA.position.copy(PK.p0).addScaledVector(PK.dir,k*28)}
+    if(!PK.shot){PK.shot=true;sfx('bow');nock2.visible=true;nock2.updateMatrixWorld(true);flyA.position.setFromMatrixPosition(nock2.matrixWorld);flyA.quaternion.setFromRotationMatrix(nock2.matrixWorld);PK.dir=new THREE.Vector3(0,-1,0).applyQuaternion(flyA.quaternion);nock2.visible=false;PK.p0=flyA.position.clone()}
+    const k=u-1.6;if(!PK.hitS&&k>.4){PK.hitS=true;sfx('arrowHit')}if(k<.1)PK.hitS=false;flyA.visible=k<.45;flyA.position.copy(PK.p0).addScaledVector(PK.dir,k*28)}
   sp.needsUpdate=true}
 function startGame(){hero.setPalette(G.cls==='bow'?'cyan':'rose');$('xF').style.display='none';flyA.visible=false;sword.userData.r.rotation.set(Math.PI/2-.5,0,0);G.pick=false;hero2.g.visible=false;hero.g.scale.setScalar(1);G.intro=0;document.body.classList.add('intro');setTimeout(()=>document.body.classList.remove('intro'),2200);backSword.visible=false;$('title').style.display='none';$('cls').style.display='none';G.title=false;document.body.classList.remove('titling');reset();P.face=YAW;setWeapon(G.cls)}
 try{G.cls=localStorage.getItem('gemArenaCls')||'sword'}catch(e){G.cls='sword'}
