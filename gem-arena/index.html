@@ -1208,6 +1208,10 @@ function showTitle(){reset(true);closeMe();$('cls').style.display='none';G.title
   $('bestT').innerHTML=best.wave?`best run: wave <b>${best.wave}</b>, <b>${best.kills}</b> kills`:'survive the waves. attacks are automatic.';
   $('pal').innerHTML=Object.entries(PALS).map(([k,p])=>`<button data-k="${k}" class="${k===palKey?'on':''}" style="background:linear-gradient(135deg,${p[0]},${p[1]})" aria-label="${k}"></button>`).join('')}
 // hero pick poses. swordsman: draws the sword off his back, carves an X at the screen, sheathes it again. archer: side-on, nocks an arrow, pulls the string to the cheek, looses it
+// lower body for the pick poses, mirrors poseOn(): [hy,hd,l0,l1,k0,k1,w,y,sx,sy,step]
+function lowerBody(h,[hy,hd,l0,l1,k0,k1,w,y,sx,sy,st],sg){const{hips,legs,knees,air,spine,neck}=h.parts;hips.rotation.set(0,hy*sg,0);hips.position.y=HIPY-hd;
+  legs[0].rotation.set(l0,-hy*sg*.8,-w);legs[1].rotation.set(l1,-hy*sg*.8,w);knees[0].rotation.x=k0;knees[1].rotation.x=k1;air.position.y=y;spine.rotation.x=sx;spine.rotation.y=sy*sg;neck.rotation.set(-sx*.5,-(sy+hy)*sg*.6,0);
+  if(st){h.g.position.x+=Math.sin(h.g.rotation.y)*st;h.g.position.z+=Math.cos(h.g.rotation.y)*st}}
 const kfLerp=(K,u)=>{let i=0;while(i<K.length-2&&u>K[i+1][0])i++;const[a0,A]=K[i],[a1,B]=K[i+1],k=ease(clamp((u-a0)/((a1-a0)||1)));return A.map((v,j)=>v+(B[j]-v)*k)};
 function pickPose(h,c,on,t){const{arms,elbows,spine,neck}=h.parts,[aL,aR]=arms,[eL,eR]=elbows,sr=sword.userData.r,sg=aR.userData.s>0?1:-1,xf=$('xF');
   if(c==='sword'){sword.rotation.set(0,0,0);
@@ -1215,10 +1219,10 @@ function pickPose(h,c,on,t){const{arms,elbows,spine,neck}=h.parts,[aL,aR]=arms,[
     const u=G.ppU!=null?G.ppU:t%3.4,inHand=u>.35&&u<1.85;sword.visible=inHand;backSword.visible=!inHand;
     if(u<2.2){const K=[[0,[-.2,.15,-.3]],[.3,[-2.9,.2,-1.7]],[.45,[-.3,2.3,-.2]],[.6,[-.7,-.6,-.1]],[.75,[-2.7,-.5,-.2]],[.9,[-.6,1.1,-.1]],[1.5,[-.8,.9,-.3]],[1.85,[-2.9,.2,-1.7]],[2.2,[-.2,.15,-.3]]],[ax,az,ex]=kfLerp(K,u);
       aR.rotation.set(ax,0,az*sg);eR.rotation.set(ex,0,0);sr.rotation.set(Math.PI,0,0);
-      // whole body: wind-up twist + crouch, step and twist through each cut, hop between, jump into the X burst and land low
-      const B=[[0,[0,0,0,0,0,0]],[.3,[-.35,-.3,-.15,0,0,.55]],[.5,[.4,.35,.35,0,.12,.25]],[.65,[-.3,-.25,-.1,.22,.12,.1]],[.8,[.35,.3,.35,0,.22,.35]],[.9,[0,0,-.15,.5,.25,0]],[1.0,[0,0,.45,0,.3,.6]],[1.5,[0,0,.1,0,.15,.2]],[2.2,[0,0,0,0,0,0]]],[hy,sy,sx,jy,stp,ck]=kfLerp(B,u),{hips:hp,legs:lg,knees:kn,air:ar}=h.parts;
-      hp.rotation.y=hy*sg;spine.rotation.y=sy*sg;spine.rotation.x=sx;neck.rotation.x=-sx*.5;hp.position.y=HIPY-.2*ck;lg[0].rotation.x=-.45*ck;lg[1].rotation.x=.2*ck;kn[0].rotation.x=ck;kn[1].rotation.x=.8*ck;ar.position.y=jy;
-      h.g.position.x+=Math.sin(YAW)*stp;h.g.position.z+=Math.cos(YAW)*stp}
+      // whole body, same pose language as the in-game X slash: crouch wind-up, front-foot lunge into cut 1, hop, airborne cut 2, heavy landing
+      const B=[[0,[0,0,0,0,0,0,0,0,0,0,0]],[.3,[0,.22,-.45,.2,1,.8,0,0,.35,.3,0]],[.5,[-.35,.1,-.5,.3,.55,.2,0,0,.22,-.5,.12]],[.65,[0,0,-.6,.2,.9,.4,0,.55,.1,.3,.12]],
+        [.8,[.2,0,-.7,-.7,1.2,1.2,0,.5,.35,-.45,.2]],[1.0,[0,.32,-.6,.3,1.3,1.1,.2,0,.55,.3,.25]],[1.5,[0,.1,-.2,.1,.3,.3,.05,0,.1,0,.12]],[2.2,[0,0,0,0,0,0,0,0,0,0,0]]];
+      lowerBody(h,kfLerp(B,u),sg)}
     xf.style.display='none';if(u<.3)PK.x1=PK.x2=PK.x3=false;
     const px=h.g.position.x,pz=h.g.position.z,so={x:px,z:pz,ang:YAW,y:1.15,mat:PICK_M,hex:0xff8fc0,life:.42,rev:.09};
     if(!PK.x1&&u>=.5){PK.x1=true;slashFx(false,.85,.55,-1,so);sfx('swing')}
@@ -1230,9 +1234,9 @@ function pickPose(h,c,on,t){const{arms,elbows,spine,neck}=h.parts,[aL,aR]=arms,[
   if(!on){nock2.visible=false;flyA.visible=false;const p=string2.attributes.position;p.setXYZ(1,0,bowPts[0].y,0);p.needsUpdate=true;PK.ik=null;return}
   const u=G.ppU!=null?G.ppU:t%2.4,draw=u<.3?0:u<1.1?ease((u-.3)/.8):u<1.6?1:0,rel=u>=1.6;
   aL.rotation.set(-1.5,0,0);eL.rotation.set(0,0,0);spine.rotation.y=.35*sg;neck.rotation.y=-.3*sg;
-  {const B=[[0,[0,0,0,0,0]],[.3,[.2,.05,.3,0,0]],[1.1,[.35,-.14,.5,0,0]],[1.6,[.35,-.14,.5,0,0]],[1.68,[.1,.18,.15,.18,-.18]],[1.95,[0,.05,.3,0,-.18]],[2.4,[0,0,0,0,0]]],[hy,sx,ck,jy,stp]=kfLerp(B,u),{hips:hp,legs:lg,knees:kn,air:ar}=h.parts;
-    hp.rotation.y=hy*sg;spine.rotation.x=sx;neck.rotation.x=-sx*.4;hp.position.y=HIPY-.18*ck;lg[0].rotation.set(-.3*ck,0,-.28);lg[1].rotation.set(.25*ck,0,.28);kn[0].rotation.x=ck;kn[1].rotation.x=.6*ck;ar.position.y=jy;
-    h.g.position.x+=Math.sin(h.g.rotation.y)*stp;h.g.position.z+=Math.cos(h.g.rotation.y)*stp}
+  // archer footwork: wide split stance, front knee soft, back knee loaded; sinks and leans back on the draw, little hop forward on the release
+  {const B=[[0,[0,0,0,0,0,0,0,0,0,.35,0]],[.3,[.15,.1,-.3,.3,.3,.45,.22,0,.02,.35,0]],[1.1,[.3,.18,-.35,.35,.35,.7,.26,0,-.14,.35,0]],[1.6,[.3,.18,-.35,.35,.35,.7,.26,0,-.14,.35,0]],
+    [1.68,[.05,.05,-.5,.4,.5,.3,.2,.18,.2,.2,.15]],[1.95,[.05,.12,-.3,.3,.4,.4,.2,0,.06,.3,.15]],[2.4,[0,0,0,0,0,0,0,0,0,.35,0]]];lowerBody(h,kfLerp(B,u),sg)}
   h.g.updateMatrixWorld(true);const tw=GRIP2.set(0,bowPts[0].y+.06+draw*.5,0);bow2.localToWorld(tw);
   if(rel){aR.rotation.set(-1.2,0,-.6*sg);eR.rotation.set(-.2,0,0)}
   else{const prm=[[aR.rotation,'x'],[aR.rotation,'z'],[eR.rotation,'x'],[eR.rotation,'z']],err=()=>{aR.updateMatrixWorld(true);const q=GRIP.set(0,HAND+.04,0);eR.localToWorld(q);return q.distanceToSquared(tw)};
