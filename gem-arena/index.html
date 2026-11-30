@@ -248,7 +248,7 @@ body.look #snd,body.look #title,body.look #tlwFab,body.look #tlwPanel,body.look 
 /* title: gem mark + wordmark, gem-shard colours, tap to play (anywhere) */
 #title{background:radial-gradient(ellipse 70% 45% at 50% 100%,rgba(60,42,28,.32),rgba(60,42,28,0));cursor:pointer}
 #title .tc{background:none;box-shadow:none;border-radius:0;padding:0 16px 56px;margin:0;gap:24px;max-width:none}
-#title #tSet,#title #bestT,#title .ctl{display:none}
+#title #tSet,#title #bestT,#title .ctl,#title #pal{display:none}
 #title h1{font:400 italic 130px/1 'Editors Note',serif;color:#FFF8EC;text-shadow:0 4px 16px rgba(60,42,28,.5);white-space:nowrap}
 #title h1 b{color:var(--gold);font-weight:400}
 #title h1 .mark{width:88px;height:106px;flex:none;background:linear-gradient(160deg,#ffd3e7 0 25%,#F472B6 26% 50%,#db2777 51% 72%,#9d174d 73%);clip-path:polygon(50% 0,100% 28%,100% 72%,50% 100%,0 72%,0 28%);filter:drop-shadow(0 6px 0 rgba(40,30,10,.35))}
@@ -544,7 +544,7 @@ function badgeTex(el){const cv=document.createElement('canvas');cv.width=cv.heig
 const BADGE={};ELS.forEach(k=>BADGE[k]=new THREE.SpriteMaterial({map:badgeTex(k),depthTest:false}));
 
 // ================= hero + weapons =================
-let palKey='rose',squashLand=0;try{palKey=localStorage.getItem('gemArenaPal')||'rose'}catch(e){}if(!PALS[palKey])palKey='rose';
+let palKey='rose',squashLand=0;try{palKey='rose'}catch(e){}
 const hero=buildGemChibi({palette:palKey,joints:true});scene.add(hero.g);
 hero.g.traverse(o=>{if(o.isMesh&&o.material.isShaderMaterial)o.castShadow=true});
 const{arms,legs,spine,neck,flip,air,knees,elbows,hips}=hero.parts,armL=arms[0],armR=arms[1],elL=elbows[0],elR=elbows[1];
