@@ -205,6 +205,7 @@ body.intro #stats{animation:hudIn .6s .5s both cubic-bezier(.2,.8,.2,1);--dy:-24
 #over button{background:#FFF8EC;color:var(--text);height:48px;padding:0 40px;font-size:24px;text-shadow:none;box-shadow:0 6px 16px rgba(30,20,12,.4);transition:transform .15s}#over button:hover{transform:scale(1.05)}
 #over .card>*{animation:ovIn .5s both cubic-bezier(.2,.8,.2,1)}#over .card>*:nth-child(2){animation-delay:.15s}#over .card>*:nth-child(3){animation-delay:.35s}
 @keyframes ovIn{from{opacity:0;translate:0 16px}}
+#xpBar{display:none!important} /* the F gem already shows ultimate charge */
 #over{background:radial-gradient(ellipse 80% 70% at 50% 50%,rgba(30,20,12,.78),rgba(30,20,12,.5))}#over .os{gap:16px 48px}
 body:has(#over[style*="grid"]) :is(#hud,#stats,#skills,#combo,#stB,#pz,#snd,#edges,#bossMk,#boss){opacity:0!important;pointer-events:none}
 /* passive skills: small emerald gems, level as a cream number */
