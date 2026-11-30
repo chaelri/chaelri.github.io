@@ -641,7 +641,7 @@ forest(o,world,(x,z)=>{const d=Math.max(Math.abs(x),Math.abs(z));return d>24&&d<
 }
 
 // ================= elements =================
-const EL={fire:{beats:'nature',c:'#ff7a45',blade:['#ffc2a0','#b8401a'],hex:0xff7a45},water:{beats:'fire',c:'#4cc3ff',blade:['#c6ecff','#2a74ad'],hex:0x4cc3ff},nature:{beats:'water',c:'#5fe08f',blade:['#c2f5d3','#1f8a4c'],hex:0x5fe08f},gem:{beats:null,c:'#ffffff',blade:['#ffffff','#aab6c8'],hex:0xffffff}};
+const EL={fire:{beats:'nature',c:'#ff7a45',blade:['#ffc2a0','#b8401a'],hex:0xff7a45},water:{beats:'fire',c:'#4cc3ff',blade:['#c6ecff','#2a74ad'],hex:0x4cc3ff},nature:{beats:'water',c:'#5fe08f',blade:['#c2f5d3','#1f8a4c'],hex:0x5fe08f},gem:{beats:null,c:'#ffe9a8',blade:['#fff6dc','#cf9226'],hex:0xe8a52a}};
 const ELS=['fire','water','nature'];
 const mult=(a,d)=>EL[a].beats===d?1.5:EL[d].beats===a?.67:1;
 const counterOf=d=>ELS.find(k=>EL[k].beats===d);
@@ -681,7 +681,7 @@ bow.add(new THREE.Line(stringGeo,new THREE.LineBasicMaterial({color:0xf5e6c8})))
 const ARROW_PROF=[[0,0],[.1,.02],[.11,.08],[.04,.18],[.03,.55],[.13,.62],[.14,.72],[.07,.86],[0,1]];
 const arrowG=gemGeo(ARROW_PROF,5).rotateX(Math.PI/2).translate(0,0,-.5);
 const ARROW_M={};ELS.forEach(k=>ARROW_M[k]=gemMat(EL[k].blade[0],EL[k].blade[1],1.5));
-const TRAIL_M={},trailG=new THREE.OctahedronGeometry(.09);ELS.forEach(k=>TRAIL_M[k]=new THREE.MeshBasicMaterial({color:EL[k].hex,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false}));ARROW_M.gem=gemMat('#ffffff','#9aa8bc',1.5);TRAIL_M.gem=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false});TRAIL_M.gold=new THREE.MeshBasicMaterial({color:0xf5c76b,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false});
+const TRAIL_M={},trailG=new THREE.OctahedronGeometry(.09);ELS.forEach(k=>TRAIL_M[k]=new THREE.MeshBasicMaterial({color:EL[k].hex,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false}));ARROW_M.gem=gemMat('#fff6dc','#cf9226',1.5);TRAIL_M.gem=new THREE.MeshBasicMaterial({color:0xffe2a0,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false});TRAIL_M.gold=new THREE.MeshBasicMaterial({color:0xf5c76b,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false});
 function trail(x,y,z,el,life=.28,sc=1){if(fx.length>420)return;const m=new THREE.Mesh(trailG,TRAIL_M[el]);m.position.set(x+rnd(-.06,.06),y+rnd(-.06,.06),z+rnd(-.06,.06));m.scale.setScalar(sc);m.rotation.set(rnd(0,3),rnd(0,3),0);scene.add(m);fx.push({m,t:0,life,kind:'trail',s0:sc})}
 const nock=new THREE.Mesh(gemGeo(ARROW_PROF,5).scale(.85,.85,.85).rotateX(Math.PI),ARROW_M.fire);bow.add(nock);
 function setString(draw){const p=stringGeo.attributes.position,mid=bowPts[0].y+draw*.42;p.setXYZ(1,0,mid,0);p.needsUpdate=true;nock.position.set(0,mid,0);nock.visible=draw>.05}
@@ -1213,10 +1213,10 @@ function lowerBody(h,[hy,hd,l0,l1,k0,k1,w,y,sx,sy,st],sg){const{hips,legs,knees,
   legs[0].rotation.set(l0,-hy*sg*.8,-w);legs[1].rotation.set(l1,-hy*sg*.8,w);knees[0].rotation.x=k0;knees[1].rotation.x=k1;air.position.y=y;spine.rotation.x=sx;spine.rotation.y=sy*sg;neck.rotation.set(-sx*.5,-(sy+hy)*sg*.6,0);
   if(st){h.g.position.x+=Math.sin(h.g.rotation.y)*st;h.g.position.z+=Math.cos(h.g.rotation.y)*st}}
 const kfLerp=(K,u)=>{let i=0;while(i<K.length-2&&u>K[i+1][0])i++;const[a0,A]=K[i],[a1,B]=K[i+1],k=ease(clamp((u-a0)/((a1-a0)||1)));return A.map((v,j)=>v+(B[j]-v)*k)};
-function pickPose(h,c,on,t){const{arms,elbows,spine,neck}=h.parts,[aL,aR]=arms,[eL,eR]=elbows,sr=sword.userData.r,sg=aR.userData.s>0?1:-1,xf=$('xF');
+function pickPose(h,c,on,t){if(on&&PK.onc!==c){PK.onc=c;PK.t0=t;PK.x1=PK.x2=PK.x3=PK.shot=PK.hitS=PK.drawS=false;PK.ik=null}else if(!on&&PK.onc===c)PK.onc=null;const tt=t-(PK.t0||0);const{arms,elbows,spine,neck}=h.parts,[aL,aR]=arms,[eL,eR]=elbows,sr=sword.userData.r,sg=aR.userData.s>0?1:-1,xf=$('xF');
   if(c==='sword'){sword.rotation.set(0,0,0);
     if(!on){sword.visible=false;backSword.visible=true;xf.style.display='none';return}
-    const u=G.ppU!=null?G.ppU:t%3.4,inHand=u>.35&&u<1.85;sword.visible=inHand;backSword.visible=!inHand;
+    const u=G.ppU!=null?G.ppU:tt%3.4,inHand=u>.35&&u<1.85;sword.visible=inHand;backSword.visible=!inHand;
     if(u<2.2){const K=[[0,[-.2,.15,-.3]],[.3,[-2.9,.2,-1.7]],[.45,[-.3,2.3,-.2]],[.6,[-.7,-.6,-.1]],[.75,[-2.7,-.5,-.2]],[.9,[-.6,1.1,-.1]],[1.5,[-.8,.9,-.3]],[1.85,[-2.9,.2,-1.7]],[2.2,[-.2,.15,-.3]]],[ax,az,ex]=kfLerp(K,u);
       aR.rotation.set(ax,0,az*sg);eR.rotation.set(ex,0,0);sr.rotation.set(Math.PI,0,0);
       // whole body, same pose language as the in-game X slash: crouch wind-up, front-foot lunge into cut 1, hop, airborne cut 2, heavy landing
@@ -1224,7 +1224,7 @@ function pickPose(h,c,on,t){const{arms,elbows,spine,neck}=h.parts,[aL,aR]=arms,[
         [.8,[.2,0,-.7,-.7,1.2,1.2,0,.5,.35,-.45,.2]],[1.0,[0,.32,-.6,.3,1.3,1.1,.2,0,.55,.3,.25]],[1.5,[0,.1,-.2,.1,.3,.3,.05,0,.1,0,.12]],[2.2,[0,0,0,0,0,0,0,0,0,0,0]]];
       lowerBody(h,kfLerp(B,u),sg)}
     xf.style.display='none';if(u<.3)PK.x1=PK.x2=PK.x3=false;
-    const px=h.g.position.x,pz=h.g.position.z,fa=h.g.rotation.y,so={x:px,z:pz,ang:fa,y:1.15,mat:PICK_M,hex:0xffffff,life:.42,rev:.09};
+    const px=h.g.position.x,pz=h.g.position.z,fa=h.g.rotation.y,so={x:px,z:pz,ang:fa,y:1.15,mat:PICK_M,hex:0xe8a52a,life:.42,rev:.09};
     if(!PK.x1&&u>=.5){PK.x1=true;slashFx(false,.85,.55,-1,so);sfx('swing')}
     if(!PK.x2&&u>=.8){PK.x2=true;slashFx(false,-.85,.55,1,so);sfx('swing')}
     if(!PK.x3&&u>=.95){PK.x3=true;slashFx(false,.85,.75,-1,{...so,life:.55});slashFx(false,-.85,.75,1,{...so,life:.55});ringFx(px+Math.sin(fa)*.9,pz+Math.cos(fa)*.9,0xffffff,.3,2,.35,.9);
@@ -1232,7 +1232,7 @@ function pickPose(h,c,on,t){const{arms,elbows,spine,neck}=h.parts,[aL,aR]=arms,[
     return}
   // archer
   if(!on){nock2.visible=false;flyA.visible=false;const p=string2.attributes.position;p.setXYZ(1,0,bowPts[0].y,0);p.needsUpdate=true;PK.ik=null;return}
-  const u=G.ppU!=null?G.ppU:t%2.4,draw=u<.3?0:u<1.1?ease((u-.3)/.8):u<1.6?1:0,rel=u>=1.6;
+  const u=G.ppU!=null?G.ppU:tt%2.4,draw=u<.3?0:u<1.1?ease((u-.3)/.8):u<1.6?1:0,rel=u>=1.6;
   aL.rotation.set(-1.5,0,0);eL.rotation.set(0,0,0);spine.rotation.y=.35*sg;neck.rotation.y=-.3*sg;
   // archer footwork: wide split stance, front knee soft, back knee loaded; sinks and leans back on the draw, little hop forward on the release
   {const B=[[0,[0,0,0,0,0,0,0,0,0,.35,0]],[.3,[.15,.1,-.3,.3,.3,.45,.22,0,.02,.35,0]],[1.1,[.3,.18,-.35,.35,.35,.7,.26,0,-.14,.35,0]],[1.6,[.3,.18,-.35,.35,.35,.7,.26,0,-.14,.35,0]],
@@ -1556,7 +1556,7 @@ function tickFx(dt){
       for(const e of [...enemies]){if(e.state==='spawn'||e.state==='dead'||f.hit.has(e))continue;if(Math.hypot(e.x-f.x,e.z-f.z)<r+e.T.r){f.hit.add(e);hitEnemy(e,90,{x:f.x,z:f.z,kb:12,el:f.el,bonus:1,kind:'nova'})}}
       for(const rk of [...rocks]){if(!f.hit.has(rk)&&Math.hypot(rk.x-f.x,rk.z-f.z)<r+rk.T.r){f.hit.add(rk);hitRock(rk,60)}}
       if(f.t>=f.life){for(const q of f.ms){const p2=q.m.position;shards.push({m:q.m,vx:Math.sin(q.a)*rnd(3,6),vz:Math.cos(q.a)*rnd(3,6),vy:rnd(2,5),rx:rnd(-8,8),rz:rnd(-8,8),t:0,life:rnd(.4,.7)});if(Math.random()<.4)trail(p2.x,p2.y,p2.z,f.el,.3,1.3)}f.ms=[]}}
-    else if(f.kind==='cres'){f.m.scale.setScalar(f.base*(.85+.15*easeOut(clamp(f.t/f.rev))));f.blade.scale.y=1-.85*seg(f.t,f.life-.14,f.life);f.gl.material.opacity=.4*clamp(f.t/f.rev)*(1-k4)}
+    else if(f.kind==='cres'){f.m.scale.setScalar(f.base*(.85+.15*easeOut(clamp(f.t/f.rev))));f.blade.scale.y=1-.85*seg(f.t,f.life-.14,f.life);f.gl.material.opacity=.32*clamp(f.t/f.rev)*(1-k4)}
     else if(f.kind==='burst'){f.m.scale.setScalar(f.r0+(f.r1-f.r0)*easeOut(k4));f.mat.opacity=(1-k4)*(1-k4)}
     else if(f.kind==='bolt'){f.mat.opacity=1-k4}
     else if(f.kind==='ghost'){f.mat.opacity=.4*(1-k4)*(1-k4)}
