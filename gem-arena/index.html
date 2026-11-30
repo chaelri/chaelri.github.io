@@ -1224,11 +1224,11 @@ function pickPose(h,c,on,t){const{arms,elbows,spine,neck}=h.parts,[aL,aR]=arms,[
         [.8,[.2,0,-.7,-.7,1.2,1.2,0,.5,.35,-.45,.2]],[1.0,[0,.32,-.6,.3,1.3,1.1,.2,0,.55,.3,.25]],[1.5,[0,.1,-.2,.1,.3,.3,.05,0,.1,0,.12]],[2.2,[0,0,0,0,0,0,0,0,0,0,0]]];
       lowerBody(h,kfLerp(B,u),sg)}
     xf.style.display='none';if(u<.3)PK.x1=PK.x2=PK.x3=false;
-    const px=h.g.position.x,pz=h.g.position.z,so={x:px,z:pz,ang:YAW,y:1.15,mat:PICK_M,hex:0xff8fc0,life:.42,rev:.09};
+    const px=h.g.position.x,pz=h.g.position.z,fa=h.g.rotation.y,so={x:px,z:pz,ang:fa,y:1.15,mat:PICK_M,hex:0xff8fc0,life:.42,rev:.09};
     if(!PK.x1&&u>=.5){PK.x1=true;slashFx(false,.85,.55,-1,so);sfx('swing')}
     if(!PK.x2&&u>=.8){PK.x2=true;slashFx(false,-.85,.55,1,so);sfx('swing')}
-    if(!PK.x3&&u>=.95){PK.x3=true;slashFx(false,.85,.75,-1,{...so,life:.55});slashFx(false,-.85,.75,1,{...so,life:.55});ringFx(px+Math.sin(YAW)*.9,pz+Math.cos(YAW)*.9,0xffffff,.3,2,.35,.9);
-      for(let i=0;i<14;i++){const m=new THREE.Mesh(shardG,PICK_M),a2=Math.random()*Math.PI*2,sp2=rnd(2,5);m.position.set(px+Math.sin(YAW)*1.4,rnd(.6,1.8),pz+Math.cos(YAW)*1.4);scene.add(m);shards.push({m,vx:Math.cos(a2)*sp2,vz:Math.sin(a2)*sp2,vy:rnd(2,5),rx:rnd(-8,8),rz:rnd(-8,8),t:0,life:rnd(.5,.8)})}sfx('slam')}
+    if(!PK.x3&&u>=.95){PK.x3=true;slashFx(false,.85,.75,-1,{...so,life:.55});slashFx(false,-.85,.75,1,{...so,life:.55});ringFx(px+Math.sin(fa)*.9,pz+Math.cos(fa)*.9,0xffffff,.3,2,.35,.9);
+      for(let i=0;i<14;i++){const m=new THREE.Mesh(shardG,PICK_M),a2=Math.random()*Math.PI*2,sp2=rnd(2,5);m.position.set(px+Math.sin(fa)*1.4,rnd(.6,1.8),pz+Math.cos(fa)*1.4);scene.add(m);shards.push({m,vx:Math.cos(a2)*sp2,vz:Math.sin(a2)*sp2,vy:rnd(2,5),rx:rnd(-8,8),rz:rnd(-8,8),t:0,life:rnd(.5,.8)})}sfx('slam')}
     return}
   // archer
   if(!on){nock2.visible=false;flyA.visible=false;const p=string2.attributes.position;p.setXYZ(1,0,bowPts[0].y,0);p.needsUpdate=true;PK.ik=null;return}
@@ -1630,7 +1630,7 @@ renderer.setAnimationLoop(()=>{let real=clock.getDelta();if(FPS_CAP){acc0+=real;
   real=Math.min(real,.2)*SLOW;const nSub=Math.max(1,Math.ceil(real/.034)),t=clock.elapsedTime;let raw=real/nSub;
   for(let si=0;si<nSub;si++){const dt=(hitStop>0?raw*.06:raw)*(G.slowmo>0?.3:1);if(G.slowmo>0)G.slowmo-=raw;hitStop=Math.max(0,hitStop-raw);hsCD-=raw; // hit-stop: a short freeze on a solid hit, rate-limited
   if(!G.paused)step(dt,t,raw);else if(G.title&&si===0&&G.pick){tickFx(raw);hero.update(raw);hero2.update(raw);sword.visible=true;bow.visible=false;backSword.visible=false;G.pk=Math.min(1,(G.pk||0)+raw/.8);const pe=PKE(),k2=clamp((G.pk-.3)/.5),rx=Math.cos(YAW),rz=-Math.sin(YAW);hero2.g.visible=G.pk>.3;hero.g.position.set(P.x-rx*1.8*pe,0,P.z-rz*1.8*pe);hero2.g.position.set(P.x+rx*1.8,7*(1-k2*k2),P.z+rz*1.8);
-    for(const[h,c]of[[hero,'sword'],[hero2,'bow']]){const on=G.clsHot&&G.cls===c,k=1-Math.exp(-10*raw);h.g.scale.setScalar(h.g.scale.x+((!G.clsHot?1:on?1.12:.88)-h.g.scale.x)*k);h.g.rotation.y=angLerp(h.g.rotation.y,c==='bow'&&on?YAW+Math.PI/2:YAW+(c==='sword'?-.15:.25)+Math.sin(t*.8+(c==='bow'?2:0))*.08,1-Math.exp(-8*raw));pickPose(h,c,on,t)}
+    for(const[h,c]of[[hero,'sword'],[hero2,'bow']]){const on=G.clsHot&&G.cls===c,k=1-Math.exp(-10*raw);h.g.scale.setScalar(h.g.scale.x+((!G.clsHot?1:on?1.12:.88)-h.g.scale.x)*k);h.g.rotation.y=angLerp(h.g.rotation.y,c==='bow'&&on?YAW+Math.PI/2:c==='sword'&&on?YAW-Math.PI/2:YAW+(c==='sword'?-.15:.25)+Math.sin(t*.8+(c==='bow'?2:0))*.08,1-Math.exp(-8*raw));pickPose(h,c,on,t)}
     if(G.going!=null){G.going+=raw;const g=ease(clamp(G.going/.7)),me=G.cls==='bow'?hero2:hero,ot=me===hero?hero2:hero;me.g.position.x+=(P.x-me.g.position.x)*g;me.g.position.z+=(P.z-me.g.position.z)*g;me.g.scale.setScalar(1.12-.12*g);ot.g.scale.setScalar(.88*(1-g));me.g.rotation.y+=(YAW-me.g.rotation.y)*g;if(G.going>=.7){G.going=null;startGame()}}}
   else if(G.title&&si===0){hero2.g.visible=false;hero.g.scale.setScalar(1);hero.update(raw);if(P.weapon==='sword'){const ar=armR.rotation,er=elR.rotation;armL.rotation.set(ar.x,-ar.y,-ar.z);elL.rotation.set(er.x,-er.y,-er.z);armR.rotation.set(0,0,armR.userData.s*.1);elR.rotation.set(-.12,0,0)}sword.visible=false;backSword.visible=P.weapon==='sword';hero.g.position.set(P.x,0,P.z);hero.g.rotation.y=YAW+Math.sin(t*.5)*.35;if(G.look){if(EVO.aura)EVO.aura.rotation.z+=raw*1.5;evoTick(t)}}}
   raw=real;if(G.intro<1)G.intro=Math.min(1,G.intro+raw/1.3);tickGems(t);GU.uT.value=t;GU.uP.value.set(P.x,P.z);camStep(raw);composer.render();if(window.__arena&&__arena.onFrame)__arena.onFrame(renderer.domElement);drawNums(raw);drawEdges();
