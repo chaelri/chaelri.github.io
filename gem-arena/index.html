@@ -1152,11 +1152,14 @@ const turretG=gemGeo([[0,0],[.35,.1],[.42,.8],[.22,1.3],[0,1.55]],6),turretM=gem
 function boltFx(a,b,el){const pts=[],n=7;for(let i=0;i<=n;i++){const k=i/n,j=i&&i<n;pts.push(new THREE.Vector3(a.x+(b.x-a.x)*k+(j?rnd(-.35,.35):0),1.1+(j?rnd(-.3,.3):0),a.z+(b.z-a.z)*k+(j?rnd(-.35,.35):0)))}
   const mt=new THREE.LineBasicMaterial({color:EL[el].hex,transparent:true,blending:THREE.AdditiveBlending}),l=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),mt);scene.add(l);fx.push({m:l,mat:mt,t:0,life:.22,kind:'bolt'})}
 function nearestFrom(x,z,max,skip){let b=null,bd=max;for(const e of enemies){if(e.state==='spawn'||e.state==='dead'||(skip&&skip.has(e)))continue;const d=Math.hypot(e.x-x,e.z-z);if(d<bd){bd=d;b=e}}return b}
+// prism orbit wears the hero's own colour (rose swordsman, cyan archer)
+const HERO_M={rose:gemMat('#ffb3d1','#9d174d',1.5),cyan:gemMat('#8fe6f5','#0b6d85',1.5)};TRAIL_M.rose=new THREE.MeshBasicMaterial({color:0xff8fc0,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false});TRAIL_M.cyan=new THREE.MeshBasicMaterial({color:0x4fd6ea,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false});
+const heroKey=()=>P.weapon==='bow'?'cyan':'rose';
 function skillsStep(dt){if(!P.alive)return;
   const want=U.orbit?1+U.orbit:0;
-  while(orbitM.length<want){const m=new THREE.Mesh(shardG,ARROW_M[P.el]);m.scale.setScalar(2.2);m.castShadow=true;scene.add(m);orbitM.push(m)}
+  while(orbitM.length<want){const m=new THREE.Mesh(shardG,HERO_M[heroKey()]);m.scale.setScalar(2.2);m.castShadow=true;scene.add(m);orbitM.push(m)}
   SKT.oa+=dt*3.4;
-  orbitM.forEach((m,i)=>{const a=SKT.oa+i/orbitM.length*Math.PI*2,x=P.x+Math.sin(a)*2.3,z=P.z+Math.cos(a)*2.3;m.material=ARROW_M[P.el];m.position.set(x,1,z);m.rotation.set(SKT.oa*2,a,0);if(Math.random()<.4)trail(x,1,z,P.el,.2,.6);
+  orbitM.forEach((m,i)=>{const a=SKT.oa+i/orbitM.length*Math.PI*2,x=P.x+Math.sin(a)*2.3,z=P.z+Math.cos(a)*2.3;m.material=HERO_M[heroKey()];m.position.set(x,1,z);m.rotation.set(SKT.oa*2,a,0);if(Math.random()<.4)trail(x,1,z,heroKey(),.2,.6);
     for(const e of [...enemies]){if(e.state==='spawn'||e.state==='dead')continue;if(Math.hypot(e.x-x,e.z-z)<.5+e.T.r&&G.time-(e.oT??-9)>.45){e.oT=G.time;hitEnemy(e,10+5*U.orbit,{x:P.x,z:P.z,kb:3,el:P.el,bonus:1,kind:'skill'})}}});
   if(U.bolt){SKT.bolt-=dt;if(SKT.bolt<=0){let cur=nearestFrom(P.x,P.z,12);
     if(cur){SKT.bolt=2.5;const hit=new Set();let from={x:P.x,z:P.z};const jumps=1+2*U.bolt;
