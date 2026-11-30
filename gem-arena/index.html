@@ -190,6 +190,32 @@ body.look #snd,body.look #title,body.look #tlwFab,body.look #tlwPanel,body.look 
 #cls{padding:0;place-items:stretch}#cls h2,#cls .cl,#cls .back{animation:clIn .5s .45s both cubic-bezier(.2,.8,.2,1)}#cls .cl[data-c=bow]{animation-delay:.6s}@keyframes clIn{from{opacity:0;translate:0 16px}}
 body.intro #stats{animation:hudIn .6s .5s both cubic-bezier(.2,.8,.2,1);--dy:-24px}body.intro #hud{animation:hudIn .6s .75s both cubic-bezier(.2,.8,.2,1);--dy:32px}body.intro #stB{animation:hudIn .45s .95s both;--dy:-16px}body.intro #pz{animation:hudIn .45s 1.05s both;--dy:-16px}body.intro #snd{animation:hudIn .45s 1.15s both;--dy:-16px}
 @keyframes hudIn{from{opacity:0;translate:0 var(--dy)}}
+/* game over: floating like the title, no card */
+#over{background:radial-gradient(ellipse 80% 70% at 50% 50%,rgba(30,20,12,.62),rgba(30,20,12,.35))}
+#over .card{background:none;box-shadow:none;padding:24px 16px;gap:24px;max-width:960px;color:#FFF8EC;text-shadow:0 2px 10px rgba(30,20,12,.6)}
+#over h2{font-size:99px;color:#FFF8EC;text-shadow:0 4px 16px rgba(30,20,12,.6)}#over h2 b{color:#ff8fc0}
+#over .ob{margin-top:-16px;font:400 italic 24px/1 'Editors Note',serif;color:#FFE08A}
+#over .os{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 40px}
+#over .os div{display:flex;flex-direction:column;align-items:center;gap:4px}
+#over .os b{font:400 italic 61px/.95 'Editors Note',serif;color:#FFF8EC}
+#over .os small{font:600 12px/1 Fredoka,sans-serif;letter-spacing:.15em;text-transform:uppercase;color:#FFF8EC;opacity:.8}
+#over .ou{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:760px}
+#over .ou span{font:500 15px/1 Fredoka,sans-serif;padding:8px 13px;border-radius:999px;background:rgba(255,248,236,.14);box-shadow:inset 0 0 0 1px rgba(255,248,236,.22);text-shadow:none}
+#over .ou em{font-style:normal;color:#FFE08A;font-weight:700}
+#over button{background:#FFF8EC;color:var(--text);height:48px;padding:0 40px;font-size:24px;text-shadow:none;box-shadow:0 6px 16px rgba(30,20,12,.4);transition:transform .15s}#over button:hover{transform:scale(1.05)}
+#over .card>*{animation:ovIn .5s both cubic-bezier(.2,.8,.2,1)}#over .card>*:nth-child(2){animation-delay:.15s}#over .card>*:nth-child(3){animation-delay:.35s}
+@keyframes ovIn{from{opacity:0;translate:0 16px}}
+#over{background:radial-gradient(ellipse 80% 70% at 50% 50%,rgba(30,20,12,.78),rgba(30,20,12,.5))}#over .os{gap:16px 48px}
+body:has(#over[style*="grid"]) :is(#hud,#stats,#skills,#combo,#stB,#pz,#snd,#edges,#bossMk,#boss){opacity:0!important;pointer-events:none}
+/* passive skills: small emerald gems, level as a cream number */
+#skills .sk{--c1:#d6fff4;--c2:#8ff0d4;--c3:#3fd3a5;--c4:#17a07a;--c5:#0b5e47;width:40px;height:40px;border-radius:0;background:none;filter:drop-shadow(0 3px 4px rgba(30,22,12,.45))}
+#skills .sk::before{display:none}
+#skills .sk .gem{display:block;position:absolute;inset:0;width:100%;height:100%;stroke:none}
+#skills .sk>svg:not(.gem){position:relative;width:18px;height:18px;stroke:#FFF8EC;fill:none;stroke-width:2.4;filter:drop-shadow(0 1px 1.5px rgba(10,50,40,.9))}
+#skills .sk b{right:-6px;bottom:-6px;min-width:0;height:auto;padding:0;background:none;color:#FFF8EC;font:700 15px/1 Fredoka,sans-serif;text-shadow:0 1px 4px rgba(30,20,12,.9)}
+
+@media(max-width:760px){#over h2{font-size:61px}#over .os{gap:8px 24px}#over .os b{font-size:38px}#over .ou span{font-size:12px;padding:6px 10px}}
+
 /* HUD look options (tlw): B = floating like the title, C = dark glass */
 body.hudB #stats,body.hudB #hud,body.hudB #boss,body.hudB #stB,body.hudB #pz,body.hudB #snd{background:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
 body.hudB{--hc:#FFF8EC;--hs:0 2px 8px rgba(40,30,10,.65);--hd:rgba(40,30,10,.38)}
@@ -223,11 +249,11 @@ body.hudB .rb kbd{background:rgba(36,26,16,.85);color:var(--hc);box-shadow:0 0 0
 body.hudB #stB,body.hudB #pz,body.hudB #snd{background:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;color:#FFF8EC;filter:drop-shadow(0 2px 4px rgba(40,30,10,.75));transition:transform .15s}body.hudB #stB:hover,body.hudB #pz:hover,body.hudB #snd:hover{transform:scale(1.12)}body.hudB #stB svg,body.hudB #pz svg,body.hudB #snd svg{width:24px;height:24px;stroke-width:2.4}
 /* combo: beside the hero, "combo / ×18" with a draining underline, slightly tilted */
 #combo{top:30%;left:calc(50% + 150px);display:flex;flex-direction:column;align-items:flex-start;color:#FFE08A;text-shadow:0 2px 10px rgba(40,30,10,.7);rotate:-4deg}
-#combo small{margin:0 0 0 4px;font:700 15px/1 Fredoka,sans-serif;letter-spacing:0;text-transform:none;color:#FFF8EC}
+#combo small{margin:0 0 0 4px;font:700 15px/1 Fredoka,sans-serif;letter-spacing:0;text-transform:none;color:inherit}
 #combo b{font:400 italic 61px/.95 'Editors Note',serif}#combo b em{font-size:38px;margin-right:2px}
 #combo .ct{display:block;height:4px;width:100%;border-radius:999px;background:rgba(36,26,16,.45);overflow:hidden}
 #combo .ct i{display:block;height:100%;width:calc(var(--ct,1)*100%);border-radius:inherit;background:currentColor}
-#combo.hot{color:#ffb3d1}
+#combo.hot{color:#FFE08A}
 @media(max-width:760px){#combo{top:22%;left:calc(50% + 48px)}#combo b{font-size:38px}#combo b em{font-size:24px}#combo small{font-size:12px}}
 
 /* bottom bar options (tlw): bar2 slim, bar3 gem plates, bar4 glass pill */
@@ -371,7 +397,7 @@ body.titling #roll,body.titling #nova,body.titling #acts{display:none!important}
 <div id="settings" class="overlay"><div class="card"><h2>settings</h2><section><h3>hp bars</h3><div class="row" id="stHp"></div></section><section><h3>prism step camera</h3><div class="row" id="stCam"></div></section><section><h3>sounds</h3><div id="stSnd"></div></section><button class="solid" id="stDone">done</button></div></div>
 <div id="boss" class="panel"><div class="bn"><b id="bossN">Gem Titan</b><span id="bossE"></span></div><div id="bossBar"><i id="bossGhost"></i><i id="bossFill"></i></div></div>
 <div id="lvl"><div class="wrapL"><h2 id="lvH">level <b>2</b></h2><div id="cards"></div></div></div>
-<div id="over"><div class="card"><h2>you <b>fell</b></h2><p id="overT"></p><button id="again">play again</button></div></div>
+<div id="over"><div class="card"><h2>you <b>fell</b></h2><div id="overT"></div><button id="again">play again</button></div></div>
 <div id="joy" class="panel"><span></span></div>
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
@@ -865,7 +891,8 @@ function hurtPlayer(dmg,fx_,fz,el){
   $('vig').animate([{opacity:.9},{opacity:0}],{duration:520,easing:'ease-out'});
   if(P.hp<=0){P.alive=false;P.deadT=0;sfx('die');setTimeout(()=>{let best={wave:0,kills:0};try{best=JSON.parse(localStorage.getItem('gemArenaBest')||'{"wave":0,"kills":0}')}catch(er){}
     const nb=G.wave>best.wave||(G.wave===best.wave&&G.kills>best.kills);if(nb){best={wave:G.wave,kills:G.kills};try{localStorage.setItem('gemArenaBest',JSON.stringify(best))}catch(er){}}
-    $('overT').innerHTML=`wave <b>${G.wave}</b> · <b>${G.kills}</b> kills · lv <b>${P.lv}</b> · best combo <b>${G.best}</b> · <b>${fmt(G.time)}</b><br>damage dealt <b>${G.dmg>=1000?(G.dmg/1000).toFixed(1)+'k':G.dmg}</b>${Object.keys(U).some(k=>U[k])?'<br><small>'+Object.entries(U).filter(([k,v])=>v).map(([k,v])=>UPS[k][0]+(v>1?' ×'+v:'')).join(' · ')+'</small>':''}<br>${nb?'<b style="color:#94650C">new best</b>':`best: wave <b>${best.wave}</b>, <b>${best.kills}</b> kills`}`;$('over').style.display='grid'},1100)}
+    const st=[['wave',G.wave],['kills',G.kills],['level',P.lv],['best combo',G.best],['time',fmt(G.time)],['damage',G.dmg>=1000?(G.dmg/1000).toFixed(1)+'k':G.dmg]],ups=Object.entries(U).filter(([k,v])=>v);
+    $('overT').innerHTML=`<p class="ob">${nb?'new best!':`best: wave ${best.wave} · ${best.kills} kills`}</p><div class="os">${st.map(([l,v])=>`<div><b>${v}</b><small>${l}</small></div>`).join('')}</div>${ups.length?`<div class="ou">${ups.map(([k,v])=>`<span>${UPS[k][0]}${v>1?` <em>×${v}</em>`:''}</span>`).join('')}</div>`:''}`;$('over').style.display='grid'},1100)}
 }
 function healPlayer(n,quiet){if(!P.alive||P.hp>=P.max)return;P.hp=Math.min(P.max,P.hp+n);hpGhost=Math.min(hpGhost,P.hp);renderHp();
   if(!quiet){popNum(P.x,2.6,P.z,'+'+n,'heal');sfx('heal');$('hpFill').animate([{filter:'brightness(2) saturate(.3)'},{filter:'none'}],{duration:400})}}
@@ -1213,12 +1240,13 @@ $('pz').addEventListener('pointerdown',e=>{e.preventDefault();togglePause()});$(
 
 // ================= input =================
 const keys=new Set();
-addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey)return;if(e.target.closest&&e.target.closest('textarea'))return;audio();if($('settings').style.display==='grid'){if(e.code==='Escape')closeSettings();return}if(G.title){if($('cls').style.display==='grid'){if(e.code==='Digit1')pickClass('sword');if(e.code==='Digit2')pickClass('bow');if(e.code==='Enter'||e.code==='Space'){e.preventDefault();pickClass(G.cls)}if(e.code==='Escape')$('clBack').click();if(e.code==='ArrowLeft'||e.code==='ArrowRight')(G.clsHot=true,markCls(G.cls==='sword'?'bow':'sword'));return}if(e.code==='Enter'||e.code==='Space'){e.preventDefault();showClass()}return}if(e.code==='Tab'){e.preventDefault();toggleMe();return}if($('me').classList.contains('on')){if(e.code==='Escape')closeMe();return}if(e.code==='Escape'||e.code==='KeyP'){togglePause();return}if($('pause').style.display==='grid')return;if(G.paused&&$('lvl').style.display==='grid'){const i=['Digit1','Digit2','Digit3'].indexOf(e.code);if(i>=0){const b=$('cards').children[i];if(b)choose(b.dataset.u)}return}keys.add(e.code);
+addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.key==='Meta'||e.key==='Control'){keys.clear();return}if(e.target.closest&&e.target.closest('textarea'))return;audio();if($('settings').style.display==='grid'){if(e.code==='Escape')closeSettings();return}if(G.title){if($('cls').style.display==='grid'){if(e.code==='Digit1')pickClass('sword');if(e.code==='Digit2')pickClass('bow');if(e.code==='Enter'||e.code==='Space'){e.preventDefault();pickClass(G.cls)}if(e.code==='Escape')$('clBack').click();if(e.code==='ArrowLeft'||e.code==='ArrowRight')(G.clsHot=true,markCls(G.cls==='sword'?'bow':'sword'));return}if(e.code==='Enter'||e.code==='Space'){e.preventDefault();showClass()}return}if(e.code==='Tab'){e.preventDefault();toggleMe();return}if($('me').classList.contains('on')){if(e.code==='Escape')closeMe();return}if(e.code==='Escape'||e.code==='KeyP'){togglePause();return}if($('pause').style.display==='grid')return;if(G.paused&&$('lvl').style.display==='grid'){const i=['Digit1','Digit2','Digit3'].indexOf(e.code);if(i>=0){const b=$('cards').children[i];if(b)choose(b.dataset.u)}return}keys.add(e.code);
   
   if(e.code==='Space'){tryRoll();e.preventDefault()}if(e.code==='KeyF')tryNova();{const si=['KeyE','KeyR','KeyC','KeyX','KeyV','KeyG'].indexOf(e.code);if(si>=0&&P.alive&&P.slots[si])castActive(P.slots[si])}if(e.code==='KeyM')setMute(!muted);
   if(!P.alive&&(e.code==='Enter'||e.code==='KeyR')&&$('over').style.display==='grid')reset();
   if(e.code.startsWith('Arrow'))e.preventDefault()});
-addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',()=>keys.clear());
+// macOS drops the keyup of any key released while Cmd is held, so a held W would stay stuck: clear on Cmd/Ctrl, on blur, on tab hide
+addEventListener('keyup',e=>{keys.delete(e.code);if(e.key==='Meta'||e.key==='Control'||e.metaKey)keys.clear()});addEventListener('blur',()=>keys.clear());document.addEventListener('visibilitychange',()=>{if(document.hidden)keys.clear()});addEventListener('contextmenu',()=>keys.clear());
 addEventListener('pointerdown',()=>audio(),{once:true});
 const joy={x:0,y:0},joyEl=$('joy'),knob=joyEl.querySelector('span');let joyId=null;
 function joyMove(e){const r=joyEl.getBoundingClientRect();let dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);const m=Math.hypot(dx,dy);if(m>44){dx*=44/m;dy*=44/m}knob.style.transform=`translate(${dx}px,${dy}px)`;joy.x=dx/44;joy.y=-dy/44}
@@ -1564,7 +1592,7 @@ renderer.setAnimationLoop(()=>{let real=clock.getDelta();if(FPS_CAP){acc0+=real;
   else if(G.title&&si===0){hero2.g.visible=false;hero.g.scale.setScalar(1);hero.update(raw);if(P.weapon==='sword'){const ar=armR.rotation,er=elR.rotation;armL.rotation.set(ar.x,-ar.y,-ar.z);elL.rotation.set(er.x,-er.y,-er.z);armR.rotation.set(0,0,armR.userData.s*.1);elR.rotation.set(-.12,0,0)}sword.visible=false;backSword.visible=P.weapon==='sword';hero.g.position.set(P.x,0,P.z);hero.g.rotation.y=YAW+Math.sin(t*.5)*.35;if(G.look){if(EVO.aura)EVO.aura.rotation.z+=raw*1.5;evoTick(t)}}}
   raw=real;if(G.intro<1)G.intro=Math.min(1,G.intro+raw/1.3);tickGems(t);GU.uT.value=t;GU.uP.value.set(P.x,P.z);camStep(raw);composer.render();if(window.__arena&&__arena.onFrame)__arena.onFrame(renderer.domElement);drawNums(raw);drawEdges();
   hudT+=raw;if(hudT>.25){hudT=0;const pop=(el,v)=>{if(el.textContent!==String(v)){el.textContent=v;el.animate([{transform:'scale(1.45)'},{transform:'scale(1)'}],{duration:260,easing:'cubic-bezier(.2,.8,.2,1.4)'})}};pop($('killT'),G.kills);pop($('waveT'),G.wave);$('timeT').textContent=fmt(G.time);$('nova').style.setProperty('--p',P.charge);$('wbF').style.width=((G.time%25)/25*100)+'%';$('xpFill').style.width=(P.charge*100)+'%';$('xpBar').classList.toggle('full',P.charge>=1);$('xpBar').title='ultimate charge (F)';document.querySelectorAll('#acts .act').forEach(b=>{const k=b.dataset.k,mx=(P.acdMax&&P.acdMax[k])||1;b.style.setProperty('--p',1-(P.acd[k]||0)/mx);b.classList.toggle('off',clsOf(k)!==P.weapon)});{const cdm={bolt:2.5,pulse:5.5-.75*U.pulse,meteor:6.5-(U.meteor-1),turret:12-1.5*(U.turret-1)},own=['orbit','bolt','pulse','meteor','turret'].filter(k=>U[k]),key=own.map(k=>k+U[k]).join(),box=$('skills');
-  if(box.dataset.key!==key){box.dataset.key=key;box.innerHTML=own.map(k=>`<span class="sk" data-k="${k}" title="${UPS[k][0]} · lv ${U[k]}"><svg viewBox="0 0 24 24">${SKI[k]}</svg><b>${U[k]}</b></span>`).join('')}
+  if(box.dataset.key!==key){box.dataset.key=key;box.innerHTML=own.map(k=>`<span class="sk" data-k="${k}" title="${UPS[k][0]} · lv ${U[k]}">${GEM_SVG}<svg viewBox="0 0 24 24">${SKI[k]}</svg><b>${U[k]}</b></span>`).join('')}
   box.querySelectorAll('.sk').forEach(el=>{const k=el.dataset.k;el.style.setProperty('--p',k==='orbit'?1:clamp(1-Math.max(0,SKT[k])/cdm[k]))})}$('nova').classList.toggle('full',P.charge>=1)}});
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);composer.setSize(innerWidth,innerHeight)});
 // phones: the thumb buttons live on the page (the HUD's blur would trap position:fixed children)
