@@ -1214,7 +1214,11 @@ function pickPose(h,c,on,t){const{arms,elbows,spine,neck}=h.parts,[aL,aR]=arms,[
     if(!on){sword.visible=false;backSword.visible=true;xf.style.display='none';return}
     const u=G.ppU!=null?G.ppU:t%3.4,inHand=u>.35&&u<1.85;sword.visible=inHand;backSword.visible=!inHand;
     if(u<2.2){const K=[[0,[-.2,.15,-.3]],[.3,[-2.9,.2,-1.7]],[.45,[-.3,2.3,-.2]],[.6,[-.7,-.6,-.1]],[.75,[-2.7,-.5,-.2]],[.9,[-.6,1.1,-.1]],[1.5,[-.8,.9,-.3]],[1.85,[-2.9,.2,-1.7]],[2.2,[-.2,.15,-.3]]],[ax,az,ex]=kfLerp(K,u);
-      aR.rotation.set(ax,0,az*sg);eR.rotation.set(ex,0,0);sr.rotation.set(Math.PI,0,0);if(u>.45&&u<1)spine.rotation.y+=(u<.6||(u>.75&&u<.9)?.25:0)*sg}
+      aR.rotation.set(ax,0,az*sg);eR.rotation.set(ex,0,0);sr.rotation.set(Math.PI,0,0);
+      // whole body: wind-up twist + crouch, step and twist through each cut, hop between, jump into the X burst and land low
+      const B=[[0,[0,0,0,0,0,0]],[.3,[-.35,-.3,-.15,0,0,.55]],[.5,[.4,.35,.35,0,.12,.25]],[.65,[-.3,-.25,-.1,.22,.12,.1]],[.8,[.35,.3,.35,0,.22,.35]],[.9,[0,0,-.15,.5,.25,0]],[1.0,[0,0,.45,0,.3,.6]],[1.5,[0,0,.1,0,.15,.2]],[2.2,[0,0,0,0,0,0]]],[hy,sy,sx,jy,stp,ck]=kfLerp(B,u),{hips:hp,legs:lg,knees:kn,air:ar}=h.parts;
+      hp.rotation.y=hy*sg;spine.rotation.y=sy*sg;spine.rotation.x=sx;neck.rotation.x=-sx*.5;hp.position.y=HIPY-.2*ck;lg[0].rotation.x=-.45*ck;lg[1].rotation.x=.2*ck;kn[0].rotation.x=ck;kn[1].rotation.x=.8*ck;ar.position.y=jy;
+      h.g.position.x+=Math.sin(YAW)*stp;h.g.position.z+=Math.cos(YAW)*stp}
     xf.style.display='none';if(u<.3)PK.x1=PK.x2=PK.x3=false;
     const px=h.g.position.x,pz=h.g.position.z,so={x:px,z:pz,ang:YAW,y:1.15,mat:PICK_M,hex:0xff8fc0,life:.42,rev:.09};
     if(!PK.x1&&u>=.5){PK.x1=true;slashFx(false,.85,.55,-1,so);sfx('swing')}
@@ -1226,6 +1230,9 @@ function pickPose(h,c,on,t){const{arms,elbows,spine,neck}=h.parts,[aL,aR]=arms,[
   if(!on){nock2.visible=false;flyA.visible=false;const p=string2.attributes.position;p.setXYZ(1,0,bowPts[0].y,0);p.needsUpdate=true;PK.ik=null;return}
   const u=G.ppU!=null?G.ppU:t%2.4,draw=u<.3?0:u<1.1?ease((u-.3)/.8):u<1.6?1:0,rel=u>=1.6;
   aL.rotation.set(-1.5,0,0);eL.rotation.set(0,0,0);spine.rotation.y=.35*sg;neck.rotation.y=-.3*sg;
+  {const B=[[0,[0,0,0,0,0]],[.3,[.2,.05,.3,0,0]],[1.1,[.35,-.14,.5,0,0]],[1.6,[.35,-.14,.5,0,0]],[1.68,[.1,.18,.15,.18,-.18]],[1.95,[0,.05,.3,0,-.18]],[2.4,[0,0,0,0,0]]],[hy,sx,ck,jy,stp]=kfLerp(B,u),{hips:hp,legs:lg,knees:kn,air:ar}=h.parts;
+    hp.rotation.y=hy*sg;spine.rotation.x=sx;neck.rotation.x=-sx*.4;hp.position.y=HIPY-.18*ck;lg[0].rotation.set(-.3*ck,0,-.28);lg[1].rotation.set(.25*ck,0,.28);kn[0].rotation.x=ck;kn[1].rotation.x=.6*ck;ar.position.y=jy;
+    h.g.position.x+=Math.sin(h.g.rotation.y)*stp;h.g.position.z+=Math.cos(h.g.rotation.y)*stp}
   h.g.updateMatrixWorld(true);const tw=GRIP2.set(0,bowPts[0].y+.06+draw*.5,0);bow2.localToWorld(tw);
   if(rel){aR.rotation.set(-1.2,0,-.6*sg);eR.rotation.set(-.2,0,0)}
   else{const prm=[[aR.rotation,'x'],[aR.rotation,'z'],[eR.rotation,'x'],[eR.rotation,'z']],err=()=>{aR.updateMatrixWorld(true);const q=GRIP.set(0,HAND+.04,0);eR.localToWorld(q);return q.distanceToSquared(tw)};
