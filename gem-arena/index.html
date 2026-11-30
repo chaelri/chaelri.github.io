@@ -790,7 +790,10 @@ function setStatusChips(){const s=[];if(P.burn>0)s.push(`<span style="background
 
 // heal drops
 const dropG=gemGeo([[0,0],[.18,.1],[.22,.22],[.14,.34],[0,.38]],6),dropM=gemMat('#ff8fc0','#a3245c',1.4);
-function spawnDrop(x,z){const m=new THREE.Mesh(dropG,dropM);m.position.set(x,.4,z);m.castShadow=true;scene.add(m);drops.push({m,x,z,t:0})}
+// white outline for pickups: a slightly bigger white shell drawn from the back faces (same look as the edge markers)
+const OUT_M=new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.BackSide}),outGeo=(g,k)=>{const o=g.clone();o.computeBoundingBox();const c=o.boundingBox.getCenter(new THREE.Vector3());return o.translate(-c.x,-c.y,-c.z).scale(k,k,k).translate(c.x,c.y,c.z)};
+const dropOG=outGeo(dropG,1.32);
+function spawnDrop(x,z){const m=new THREE.Mesh(dropG,dropM);m.add(new THREE.Mesh(dropOG,OUT_M));m.position.set(x,.4,z);m.castShadow=true;scene.add(m);drops.push({m,x,z,t:0})}
 
 // enemy projectiles (spitters, titan bullet ring): roll through them or step aside
 let eproj=[],falls=[];const projG=gemGeo([[0,0],[.16,.1],[.2,.25],[.12,.4],[0,.48]],5);
@@ -1048,7 +1051,8 @@ function skillsStep(dt){if(!P.alive)return;
 
 // crystal cluster loot: visible xp gems + a random power-up
 let xpOrbs=[];const xpG=gemGeo([[0,0],[.1,.06],[.12,.14],[0,.24]],5),xpM=gemMat('#FFE08A','#9a6a0a',1.5);
-function spawnXpOrb(x,z){const m=new THREE.Mesh(xpG,xpM);const a=rnd(0,6.28),sp=rnd(2,4);m.position.set(x,1,z);scene.add(m);xpOrbs.push({m,x,z,y:1,vx:Math.cos(a)*sp,vz:Math.sin(a)*sp,vy:rnd(3,5),t:0})}
+const xpOG=outGeo(xpG,1.45);
+function spawnXpOrb(x,z){const m=new THREE.Mesh(xpG,xpM);m.add(new THREE.Mesh(xpOG,OUT_M));const a=rnd(0,6.28),sp=rnd(2,4);m.position.set(x,1,z);scene.add(m);xpOrbs.push({m,x,z,y:1,vx:Math.cos(a)*sp,vz:Math.sin(a)*sp,vy:rnd(3,5),t:0})}
 const BUFFS={power:['power up','#f5c76b',0xf5c76b],haste:['haste','#4cc3ff',0x4cc3ff],shield:['gem shield','#e6edf7',0xffffff],charge:['ultimate +40%','#f5c76b',0xf5c76b]};
 function grantBuff(){const k=Object.keys(BUFFS)[Math.floor(Math.random()*4)];sfx('levelUp');streak(BUFFS[k][0]);ringFx(P.x,P.z,BUFFS[k][2],.4,3,.45,.9);
   if(k==='charge'){P.charge=Math.min(1,P.charge+.4);return}if(k==='shield'){P.shield=2;return}P.buff={type:k,t:10}}
