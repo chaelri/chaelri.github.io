@@ -559,6 +559,8 @@ const sword=new THREE.Group();sword.position.set(0,HAND,0);elR.add(sword);
  const guard=new THREE.Mesh(gemGeo([[0,0],[.1,.02],[.11,.07],[0,.1]],6),gemMat('#FBBF24','#8a5a08',1));guard.scale.set(2.8,1,.9);guard.position.y=.02;
  const grip=new THREE.Mesh(new THREE.CylinderGeometry(.045,.05,.3,6),gemMat('#3a4170','#0b0f1e',.6));grip.position.y=-.13;
  r.add(blade,guard,grip);r.rotation.x=Math.PI/2-.5;sword.add(r);sword.userData.r=r;r.traverse(o=>{if(o.isMesh)o.castShadow=true})}
+// title: sword sheathed across the back (handle over the right shoulder), both hands free
+const backSword=sword.userData.r.clone();backSword.scale.setScalar(.85);backSword.position.set(.32,1.12,-.48);backSword.rotation.set(-.25,0,Math.PI+.65);backSword.visible=false;spine.add(backSword);
 const bow=new THREE.Group();bow.position.set(0,HAND,0);elL.add(bow);
 const bowPts=[];for(let i=0;i<=12;i++){const th=-1.15+2.3*i/12;bowPts.push(new THREE.Vector3(0,-(Math.cos(th)-.75)*.32,Math.sin(th)*.62))}
 {const limb=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(bowPts),24,.045,5),gemMat('#FBBF24','#8a5a08',1));limb.castShadow=true;bow.add(limb)}
@@ -1083,7 +1085,7 @@ function showTitle(){reset(true);closeMe();$('cls').style.display='none';G.title
   let best={wave:0,kills:0};try{best=JSON.parse(localStorage.getItem('gemArenaBest')||'{"wave":0,"kills":0}')}catch(er){}
   $('bestT').innerHTML=best.wave?`best run: wave <b>${best.wave}</b>, <b>${best.kills}</b> kills`:'survive the waves. attacks are automatic.';
   $('pal').innerHTML=Object.entries(PALS).map(([k,p])=>`<button data-k="${k}" class="${k===palKey?'on':''}" style="background:linear-gradient(135deg,${p[0]},${p[1]})" aria-label="${k}"></button>`).join('')}
-function startGame(){$('title').style.display='none';$('cls').style.display='none';G.title=false;document.body.classList.remove('titling');reset();setWeapon(G.cls)}
+function startGame(){backSword.visible=false;$('title').style.display='none';$('cls').style.display='none';G.title=false;document.body.classList.remove('titling');reset();setWeapon(G.cls)}
 try{G.cls=localStorage.getItem('gemArenaCls')||'sword'}catch(e){G.cls='sword'}
 function showClass(){$('title').style.display='none';$('cls').style.display='grid';markCls(G.cls)}
 function markCls(c){G.cls=c;setWeapon(c);document.querySelectorAll('#cls .cl').forEach(b=>b.classList.toggle('on',b.dataset.c===c))}
@@ -1451,7 +1453,7 @@ function camStep(dt){
   const c=ease(clamp(cine.c)),yaw=angLerp(YAW,cine.yaw,c),pitch=PITCH+(.42-PITCH)*c;
   camT.lerp(new THREE.Vector3(P.x,0,P.z),1-Math.exp(-(6+8*c)*dt));shake=Math.max(0,shake-dt*1.2);
   const D=camDist()*(1-.4*c),sx2=rnd(-.5,.5)*shake,sy2=rnd(-.5,.5)*shake;
-  camera.position.set(camT.x+Math.sin(yaw)*Math.cos(pitch)*D+sx2,Math.sin(pitch)*D+sy2,camT.z+Math.cos(yaw)*Math.cos(pitch)*D);camera.lookAt(camT.x,(G.look?.9:G.title?-1.5:.8)+.4*c,camT.z);
+  camera.position.set(camT.x+Math.sin(yaw)*Math.cos(pitch)*D+sx2,Math.sin(pitch)*D+sy2,camT.z+Math.cos(yaw)*Math.cos(pitch)*D);camera.lookAt(camT.x,(G.look?.9:G.title?.4:.8)+.4*c,camT.z);
   sun.position.set(camT.x+16,12,camT.z-4);sun.target.position.copy(camT);
 }
 
@@ -1462,7 +1464,7 @@ renderer.setAnimationLoop(()=>{let real=clock.getDelta();if(FPS_CAP){acc0+=real;
   frAvg+=(real*1000-frAvg)*.05;if(++frN>90){frN=0;const np=frAvg>24?Math.max(1,PR-.25):frAvg<14&&PR<PR_MAX?Math.min(PR_MAX,PR+.25):PR;if(np!==PR){PR=np;renderer.setPixelRatio(PR);composer.setPixelRatio&&composer.setPixelRatio(PR);composer.setSize(innerWidth,innerHeight)}}
   real=Math.min(real,.2)*SLOW;const nSub=Math.max(1,Math.ceil(real/.034)),t=clock.elapsedTime;let raw=real/nSub;
   for(let si=0;si<nSub;si++){const dt=(hitStop>0?raw*.06:raw)*(G.slowmo>0?.3:1);if(G.slowmo>0)G.slowmo-=raw;hitStop=Math.max(0,hitStop-raw);hsCD-=raw; // hit-stop: a short freeze on a solid hit, rate-limited
-  if(!G.paused)step(dt,t,raw);else if(G.title&&si===0){hero.update(raw);if(P.weapon==='sword'){const ar=armR.rotation,er=elR.rotation;armL.rotation.set(ar.x,-ar.y,-ar.z);elL.rotation.set(er.x,-er.y,-er.z);armR.rotation.set(-.9,0,.7);elR.rotation.set(-2.4,0,0);sword.rotation.set(0,0,0);sword.userData.r.rotation.set(2.8,0,-.6)}hero.g.position.set(P.x,0,P.z);hero.g.rotation.y=YAW+Math.sin(t*.5)*.35;if(G.look){if(EVO.aura)EVO.aura.rotation.z+=raw*1.5;evoTick(t)}}}
+  if(!G.paused)step(dt,t,raw);else if(G.title&&si===0){hero.update(raw);if(P.weapon==='sword'){const ar=armR.rotation,er=elR.rotation;armL.rotation.set(ar.x,-ar.y,-ar.z);elL.rotation.set(er.x,-er.y,-er.z);armR.rotation.set(0,0,armR.userData.s*.1);elR.rotation.set(-.12,0,0)}sword.visible=false;backSword.visible=P.weapon==='sword';hero.g.position.set(P.x,0,P.z);hero.g.rotation.y=YAW+Math.sin(t*.5)*.35;if(G.look){if(EVO.aura)EVO.aura.rotation.z+=raw*1.5;evoTick(t)}}}
   raw=real;tickGems(t);GU.uT.value=t;GU.uP.value.set(P.x,P.z);camStep(raw);composer.render();if(window.__arena&&__arena.onFrame)__arena.onFrame(renderer.domElement);drawNums(raw);drawEdges();
   hudT+=raw;if(hudT>.25){hudT=0;const pop=(el,v)=>{if(el.textContent!==String(v)){el.textContent=v;el.animate([{transform:'scale(1.45)'},{transform:'scale(1)'}],{duration:260,easing:'cubic-bezier(.2,.8,.2,1.4)'})}};pop($('killT'),G.kills);pop($('waveT'),G.wave);$('timeT').textContent=fmt(G.time);$('nova').style.setProperty('--p',P.charge);$('wbF').style.width=((G.time%25)/25*100)+'%';$('xpFill').style.width=(P.charge*100)+'%';$('xpBar').classList.toggle('full',P.charge>=1);$('xpBar').title='ultimate charge (F)';document.querySelectorAll('#acts .act').forEach(b=>{const k=b.dataset.k,mx=(P.acdMax&&P.acdMax[k])||1;b.style.setProperty('--p',1-(P.acd[k]||0)/mx);b.classList.toggle('off',P.weapon!=='sword')});{const cdm={bolt:2.5,pulse:5.5-.75*U.pulse,meteor:6.5-(U.meteor-1),turret:12-1.5*(U.turret-1)},own=['orbit','bolt','pulse','meteor','turret'].filter(k=>U[k]),key=own.map(k=>k+U[k]).join(),box=$('skills');
   if(box.dataset.key!==key){box.dataset.key=key;box.innerHTML=own.map(k=>`<span class="sk" data-k="${k}" title="${UPS[k][0]} · lv ${U[k]}"><svg viewBox="0 0 24 24">${SKI[k]}</svg><b>${U[k]}</b></span>`).join('')}
