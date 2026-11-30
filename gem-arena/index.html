@@ -689,7 +689,7 @@ setString(0);
 const bow2=new THREE.Group();bow2.position.set(0,HAND,0);hero2.parts.elbows[0].add(bow2);bow.children.forEach(c=>{if(c.isMesh&&c!==nock)bow2.add(c.clone())});
 const string2=new THREE.BufferGeometry().setFromPoints([bowPts[0],bowPts[0].clone().lerp(bowPts[12],.5),bowPts[12]]);bow2.add(new THREE.Line(string2,new THREE.LineBasicMaterial({color:0xf5e6c8})));
 const nock2=new THREE.Mesh(nock.geometry,ARROW_M.fire);nock2.visible=false;bow2.add(nock2);const flyA=new THREE.Mesh(nock.geometry,ARROW_M.fire);flyA.visible=false;scene.add(flyA);
-const PK={ik:null,fly:0,shot:false,wasRel:false};
+const PK={ik:null,fly:0,shot:false,wasRel:false},PICK_M=gemMat('#ffb3d1','#b0245f',1.6);
 
 const WEAP={sword:{range:3,reach:2.7,cd:.24,len:.4,dmg:26},bow:{range:16,cd:.1,len:.5,dmg:20}};
 const P={x:0,z:0,vx:0,vz:0,kx:0,kz:0,face:Math.PI,hp:100,max:100,inv:0,hurtT:0,alive:true,deadT:0,weapon:'sword',elMode:'auto',el:'fire',cd:.4,atkT:-1,tgt:null,fired:false,
@@ -1215,10 +1215,13 @@ function pickPose(h,c,on,t){const{arms,elbows,spine,neck}=h.parts,[aL,aR]=arms,[
     const u=G.ppU!=null?G.ppU:t%3.4,inHand=u>.35&&u<1.85;sword.visible=inHand;backSword.visible=!inHand;
     if(u<2.2){const K=[[0,[-.2,.15,-.3]],[.3,[-2.9,.2,-1.7]],[.45,[-.3,2.3,-.2]],[.6,[-.7,-.6,-.1]],[.75,[-2.7,-.5,-.2]],[.9,[-.6,1.1,-.1]],[1.5,[-.8,.9,-.3]],[1.85,[-2.9,.2,-1.7]],[2.2,[-.2,.15,-.3]]],[ax,az,ex]=kfLerp(K,u);
       aR.rotation.set(ax,0,az*sg);eR.rotation.set(ex,0,0);sr.rotation.set(Math.PI,0,0);if(u>.45&&u<1)spine.rotation.y+=(u<.6||(u>.75&&u<.9)?.25:0)*sg}
-    const p1=clamp((u-.45)/.15),p2=clamp((u-.75)/.15),fade=1-clamp((u-1.05)/.4);
-    if(p1>0&&fade>0){h.g.updateMatrixWorld(true);v3.set(0,1.1,0);h.g.localToWorld(v3);v3.project(camera);const W=innerWidth,H=innerHeight;xf.style.display='block';xf.style.transform=`translate(${(v3.x*.5+.5)*W}px,${(-v3.y*.5+.5)*H}px)`;xf.style.opacity=fade;
-      const[i1,i2]=xf.children;i1.style.transform=`rotate(135deg) translateX(-140px) scaleX(${p1})`;i1.style.transformOrigin='0 50%';i2.style.transform=`rotate(45deg) translateX(-140px) scaleX(${p2})`;i2.style.transformOrigin='0 50%';i1.style.left=i2.style.left='0px'}
-    else xf.style.display='none';return}
+    xf.style.display='none';if(u<.3)PK.x1=PK.x2=PK.x3=false;
+    const px=h.g.position.x,pz=h.g.position.z,so={x:px,z:pz,ang:YAW,y:1.15,mat:PICK_M,hex:0xff8fc0,life:.42,rev:.09};
+    if(!PK.x1&&u>=.5){PK.x1=true;slashFx(false,.85,.55,-1,so);sfx('swing')}
+    if(!PK.x2&&u>=.8){PK.x2=true;slashFx(false,-.85,.55,1,so);sfx('swing')}
+    if(!PK.x3&&u>=.95){PK.x3=true;slashFx(false,.85,.75,-1,{...so,life:.55});slashFx(false,-.85,.75,1,{...so,life:.55});ringFx(px+Math.sin(YAW)*.9,pz+Math.cos(YAW)*.9,0xffffff,.3,2,.35,.9);
+      for(let i=0;i<14;i++){const m=new THREE.Mesh(shardG,PICK_M),a2=Math.random()*Math.PI*2,sp2=rnd(2,5);m.position.set(px+Math.sin(YAW)*1.4,rnd(.6,1.8),pz+Math.cos(YAW)*1.4);scene.add(m);shards.push({m,vx:Math.cos(a2)*sp2,vz:Math.sin(a2)*sp2,vy:rnd(2,5),rx:rnd(-8,8),rz:rnd(-8,8),t:0,life:rnd(.5,.8)})}sfx('slam')}
+    return}
   // archer
   if(!on){nock2.visible=false;flyA.visible=false;const p=string2.attributes.position;p.setXYZ(1,0,bowPts[0].y,0);p.needsUpdate=true;PK.ik=null;return}
   const u=G.ppU!=null?G.ppU:t%2.4,draw=u<.3?0:u<1.1?ease((u-.3)/.8):u<1.6?1:0,rel=u>=1.6;
@@ -1228,7 +1231,7 @@ function pickPose(h,c,on,t){const{arms,elbows,spine,neck}=h.parts,[aL,aR]=arms,[
   else{const prm=[[aR.rotation,'x'],[aR.rotation,'z'],[eR.rotation,'x'],[eR.rotation,'z']],err=()=>{aR.updateMatrixWorld(true);const q=GRIP.set(0,HAND+.04,0);eR.localToWorld(q);return q.distanceToSquared(tw)};
     if(PK.ik)prm.forEach(([o,k],i)=>o[k]=PK.ik[i]);let e0=err();for(const st of[.25,.1,.04])for(const[o,k]of prm)for(const d of[1,-1]){o[k]+=st*d;const e1=err();if(e1<e0)e0=e1;else o[k]-=st*d}PK.ik=prm.map(([o,k])=>o[k])}
   const sp=string2.attributes.position;
-  if(!rel){h.g.updateMatrixWorld(true);const q=GRIP.set(0,HAND+.04,0);eR.localToWorld(q);bow2.worldToLocal(q);sp.setXYZ(1,q.x,q.y,q.z);nock2.position.copy(q);nock2.visible=u>.15;PK.shot=false;flyA.visible=false}
+  if(!rel){const my=bowPts[0].y+.06+draw*.5;sp.setXYZ(1,0,my,0);nock2.position.set(0,my,0);nock2.visible=u>.15;PK.shot=false;flyA.visible=false}
   else{sp.setXYZ(1,0,bowPts[0].y+Math.sin((u-1.6)*40)*.05*Math.max(0,1-(u-1.6)*4),0);nock2.visible=false;
     if(!PK.shot){PK.shot=true;nock2.visible=true;nock2.updateMatrixWorld(true);flyA.position.setFromMatrixPosition(nock2.matrixWorld);flyA.quaternion.setFromRotationMatrix(nock2.matrixWorld);PK.dir=new THREE.Vector3(0,-1,0).applyQuaternion(flyA.quaternion);nock2.visible=false;PK.p0=flyA.position.clone()}
     const k=u-1.6;flyA.visible=k<.45;flyA.position.copy(PK.p0).addScaledVector(PK.dir,k*28)}
@@ -1522,7 +1525,9 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
     const MR=3.5+2*U.magnet;if(d<MR&&P.alive){const sp=Math.min(d,14*dt*(1+(MR-d)));d2.x+=dx/(d||1)*sp;d2.z+=dz/(d||1)*sp}
     d2.m.position.set(d2.x,.5+Math.sin(d2.t*4)*.15,d2.z);d2.m.rotation.y=d2.t*2.5;
     if(d<.8&&P.alive){healPlayer(15);scene.remove(d2.m);drops=drops.filter(o=>o!==d2)}else if(d2.t>12){scene.remove(d2.m);drops=drops.filter(o=>o!==d2)}}
-  // ---- fx ----
+  tickFx(dt)}
+// fx + shards tick (also runs on the hero-pick screen while the game is paused)
+function tickFx(dt){
   for(const f of [...fx]){f.t+=dt;const k4=clamp(f.t/f.life);
     if(f.kind==='ring'){f.m.scale.setScalar(f.r0+(f.r1-f.r0)*easeOut(k4));f.mat.opacity=f.op*(f.life>.5?.5+.5*k4:1-k4)}
     else if(f.kind==='xm'){const a=k4<.1?k4/.1:1-seg(k4,.6,1);for(const[mt,o]of f.mats)mt.opacity=o*a}
@@ -1563,12 +1568,12 @@ function crescentGeo(r=2.1,span=2.3,N=20,full=false,inn){const Pp=[],F=[];let id
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(Pp,3));g.setAttribute('fid',new THREE.Float32BufferAttribute(F,1));return g}
 const CRES=crescentGeo(),CRES_S=crescentGeo(2.1,2.3,20,false,.45),CRES_FULL=crescentGeo(2.2,Math.PI*2,40,true,.6),chunkG=gemGeo([[0,0],[.16,.08],[.2,.22],[.13,.36],[0,.42]],5);
 // dir -1: reveal starts on the sword side (forehand), 1: from the off side (backhand / spins). tilt lifts the sword side.
-function slashFx(spin,tilt,scl,dir=1,o={}){const g=new THREE.Group(),inner=new THREE.Group(),span=spin?Math.PI*2:2.3,sc=(WEAP.sword.reach+.5*U.arc)/2.4*(scl||1),geo=spin?CRES_FULL:CRES_S,n=geo.attributes.position.count;
-  const blade=new THREE.Mesh(geo,ARROW_M[P.el]);inner.add(blade);
-  const gl=new THREE.Mesh(spin?new THREE.RingGeometry(.6,2.5,48):new THREE.RingGeometry(.45,2.35,32,1,-Math.PI/2-1.15,2.3),new THREE.MeshBasicMaterial({color:EL[P.el].hex,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
+function slashFx(spin,tilt,scl,dir=1,o={}){const EK=o.el||P.el,MAT=o.mat||ARROW_M[EK],HX=o.hex??EL[EK].hex,g=new THREE.Group(),inner=new THREE.Group(),span=spin?Math.PI*2:2.3,sc=(WEAP.sword.reach+.5*U.arc)/2.4*(scl||1),geo=spin?CRES_FULL:CRES_S,n=geo.attributes.position.count;
+  const blade=new THREE.Mesh(geo,MAT);inner.add(blade);
+  const gl=new THREE.Mesh(spin?new THREE.RingGeometry(.6,2.5,48):new THREE.RingGeometry(.45,2.35,32,1,-Math.PI/2-1.15,2.3),new THREE.MeshBasicMaterial({color:HX,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
   gl.rotation.x=-Math.PI/2;inner.add(gl);const tl=spin?0:(tilt??.22);inner.rotation.z=dir<0?tl+Math.PI:tl;g.add(inner);
-  const ang=o.ang??P.face;g.position.set(P.x,o.y??1.05+air.position.y*.85,P.z);g.rotation.y=ang;scene.add(g);
-  const f={m:g,gl,blade,t:0,life:o.life||.26,rev:o.rev||.06,kind:'cres',base:sc,span,face:ang,x:P.x,z:P.z,el:P.el,spin};
+  const ang=o.ang??P.face,OX=o.x??P.x,OZ=o.z??P.z;g.position.set(OX,o.y??1.05+air.position.y*.85,OZ);g.rotation.y=ang;scene.add(g);
+  const f={m:g,gl,blade,t:0,life:o.life||.26,rev:o.rev||.06,kind:'cres',base:sc,span,face:ang,x:OX,z:OZ,el:EK,spin,mat:o.mat};
   // fade: the tail dissolves along the swing and the band thins; nothing shrinks back toward the hero
   blade.onBeforeRender=()=>{const r=easeOut(clamp(f.t/f.rev)),e=ease(seg(f.t,f.life-.14,f.life)),a=Math.floor(e*n/24)*24,b=Math.max(a+24,Math.ceil(r*n/24)*24);geo.setDrawRange(a,Math.min(n,b)-a)};fx.push(f)}
 // gem nova wave: a ring of crystal chunks rolls out from the hero, hits enemies as it reaches them, shatters at the edge
@@ -1613,7 +1618,7 @@ renderer.setAnimationLoop(()=>{let real=clock.getDelta();if(FPS_CAP){acc0+=real;
   frAvg+=(real*1000-frAvg)*.05;if(++frN>90){frN=0;const np=frAvg>24?Math.max(1,PR-.25):frAvg<14&&PR<PR_MAX?Math.min(PR_MAX,PR+.25):PR;if(np!==PR){PR=np;renderer.setPixelRatio(PR);composer.setPixelRatio&&composer.setPixelRatio(PR);composer.setSize(innerWidth,innerHeight)}}
   real=Math.min(real,.2)*SLOW;const nSub=Math.max(1,Math.ceil(real/.034)),t=clock.elapsedTime;let raw=real/nSub;
   for(let si=0;si<nSub;si++){const dt=(hitStop>0?raw*.06:raw)*(G.slowmo>0?.3:1);if(G.slowmo>0)G.slowmo-=raw;hitStop=Math.max(0,hitStop-raw);hsCD-=raw; // hit-stop: a short freeze on a solid hit, rate-limited
-  if(!G.paused)step(dt,t,raw);else if(G.title&&si===0&&G.pick){hero.update(raw);hero2.update(raw);sword.visible=true;bow.visible=false;backSword.visible=false;G.pk=Math.min(1,(G.pk||0)+raw/.8);const pe=PKE(),k2=clamp((G.pk-.3)/.5),rx=Math.cos(YAW),rz=-Math.sin(YAW);hero2.g.visible=G.pk>.3;hero.g.position.set(P.x-rx*1.8*pe,0,P.z-rz*1.8*pe);hero2.g.position.set(P.x+rx*1.8,7*(1-k2*k2),P.z+rz*1.8);
+  if(!G.paused)step(dt,t,raw);else if(G.title&&si===0&&G.pick){tickFx(raw);hero.update(raw);hero2.update(raw);sword.visible=true;bow.visible=false;backSword.visible=false;G.pk=Math.min(1,(G.pk||0)+raw/.8);const pe=PKE(),k2=clamp((G.pk-.3)/.5),rx=Math.cos(YAW),rz=-Math.sin(YAW);hero2.g.visible=G.pk>.3;hero.g.position.set(P.x-rx*1.8*pe,0,P.z-rz*1.8*pe);hero2.g.position.set(P.x+rx*1.8,7*(1-k2*k2),P.z+rz*1.8);
     for(const[h,c]of[[hero,'sword'],[hero2,'bow']]){const on=G.clsHot&&G.cls===c,k=1-Math.exp(-10*raw);h.g.scale.setScalar(h.g.scale.x+((!G.clsHot?1:on?1.12:.88)-h.g.scale.x)*k);h.g.rotation.y=angLerp(h.g.rotation.y,c==='bow'&&on?YAW+Math.PI/2:YAW+(c==='sword'?-.15:.25)+Math.sin(t*.8+(c==='bow'?2:0))*.08,1-Math.exp(-8*raw));pickPose(h,c,on,t)}
     if(G.going!=null){G.going+=raw;const g=ease(clamp(G.going/.7)),me=G.cls==='bow'?hero2:hero,ot=me===hero?hero2:hero;me.g.position.x+=(P.x-me.g.position.x)*g;me.g.position.z+=(P.z-me.g.position.z)*g;me.g.scale.setScalar(1.12-.12*g);ot.g.scale.setScalar(.88*(1-g));me.g.rotation.y+=(YAW-me.g.rotation.y)*g;if(G.going>=.7){G.going=null;startGame()}}}
   else if(G.title&&si===0){hero2.g.visible=false;hero.g.scale.setScalar(1);hero.update(raw);if(P.weapon==='sword'){const ar=armR.rotation,er=elR.rotation;armL.rotation.set(ar.x,-ar.y,-ar.z);elL.rotation.set(er.x,-er.y,-er.z);armR.rotation.set(0,0,armR.userData.s*.1);elR.rotation.set(-.12,0,0)}sword.visible=false;backSword.visible=P.weapon==='sword';hero.g.position.set(P.x,0,P.z);hero.g.rotation.y=YAW+Math.sin(t*.5)*.35;if(G.look){if(EVO.aura)EVO.aura.rotation.z+=raw*1.5;evoTick(t)}}}
@@ -1688,7 +1693,7 @@ function trainCast(){if(!P.alive||G.paused||P.mv||P.xT>0||P.dashT>0||P.whirlT>0|
   // draw it all once into a hidden 64px target: the browser only finishes linking a shader (and its shadow pass) on its first real draw
   camStep(.016);renderer.compile(scene,camera);const rt=new THREE.WebGLRenderTarget(64,64);renderer.setRenderTarget(rt);renderer.render(scene,camera);renderer.setRenderTarget(null);rt.dispose();for(const o of scene.children.slice(n0))scene.remove(o);fx=fx.slice(0,f0);shards=shards.slice(0,s0);hazards=hazards.slice(0,h0)})();
 if(DEMO){runDemo(DEMO);if(DM.S&&DM.S.train)trainUI()}else showTitle();
-if(new URLSearchParams(location.search).has('dev'))window.__g={spawnEnemy,P,U,G,hero,hero2,bow2,get rocks(){return rocks},get enemies(){return enemies},pickClass,choose,castActive,gainXp};
+if(new URLSearchParams(location.search).has('dev'))window.__g={spawnEnemy,P,U,G,hero,hero2,bow2,get fx(){return fx},get rocks(){return rocks},get enemies(){return enemies},pickClass,choose,castActive,gainXp};
 {const q=new URLSearchParams(location.search),L=+q.get('look');if(L&&!DEMO){G.look=true;document.body.classList.add('look');$('title').style.display='none';P.lv=L;applyEvolve(L,true);setWeapon(q.get('w')||'sword')}}
 window.__arena={P,G,U,startGame,togglePause,spawnBoss,gainXp,tryNova,castActive,pose:{poseOn,samp,SK_T,MV_T,blinkTL,GUARD,CUT,TL,sword},snd:{SND,SFILES},renderer,get enemies(){return enemies},get arrows(){return arrows},setWeapon,setElMode,hero};
 </script>
