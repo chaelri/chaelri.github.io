@@ -821,18 +821,18 @@ function gainXp(n){if(G.demo)return;const lv0=P.lv;P.xp+=n;while(P.xp>=P.need){P
   if(P.lv>lv0){levelFx();applyEvolve(P.lv);if(!G.paused&&P.alive)setTimeout(openLevel,900)}}
 // character evolves: crown at lv5, shoulder crystals at lv8, gold aura at lv12
 const EVO={crown:null,spikes:null,aura:null};
-let EVO_STYLE='spikes';{const q=new URLSearchParams(location.search).get('evo');try{EVO_STYLE=q||localStorage.getItem('gemArenaEvo')||'spikes'}catch(e){}}
+let EVO_STYLE='spikes';{const q=new URLSearchParams(location.search).get('evo');try{EVO_STYLE=q||localStorage.getItem('gemArenaEvo')||'mix'}catch(e){}}
 function applyEvolve(lv,quiet){const{neck}=hero.parts,goldE=gemMat('#FBBF24','#8a5a08',1.4),tip=gemGeo([[0,0],[.06,.04],[.07,.12],[0,.3]],5),St=EVO_STYLE,mk=(geo,m=goldE)=>{const o=new THREE.Mesh(geo,m);o.castShadow=true;return o};
   if(lv>=5&&!EVO.crown){const g=new THREE.Group();
-    if(St==='halo'){const h=mk(new THREE.TorusGeometry(.24,.028,8,32),new THREE.MeshBasicMaterial({color:0xffd56a}));h.rotation.x=Math.PI/2-.25;h.position.set(0,1.16,-.03);g.add(h);g.userData.bob=h}
+    if(St==='halo'||St==='mix'){const h=mk(new THREE.TorusGeometry(.24,.028,8,32),new THREE.MeshBasicMaterial({color:0xffd56a}));h.rotation.x=Math.PI/2-.25;h.position.set(0,1.16,-.03);g.add(h);g.userData.bob=h}
     else if(St==='tiara'){for(const[x,y,r]of[[-.13,.84,.055],[0,.9,.085],[.13,.84,.055]]){const m=mk(new THREE.IcosahedronGeometry(r,0),r>.06?gemMat('#ff8fc0','#a3245c',1.5):goldE);m.position.set(x,y,.2);g.add(m)}const band=mk(new THREE.TorusGeometry(.2,.018,6,24,Math.PI*.8));band.rotation.set(-.35,0,Math.PI*.1);band.position.set(0,.8,.12);g.add(band)}
     else if(St==='petal'){for(let i=0;i<3;i++){const m=mk(new THREE.SphereGeometry(.09,10,8));m.scale.set(.8,1.7,.5);const a=(i-1)*.55;m.position.set(Math.sin(a)*.12,.98,-.1+Math.cos(a)*.02);m.rotation.set(-.35,0,-a*.9);g.add(m)}}
     else if(St==='glow'){g.userData.spark=1}
     else for(let i=0;i<5;i++){const a=i/5*Math.PI*2,m=mk(tip);m.position.set(Math.cos(a)*.26,.88,Math.sin(a)*.26);m.rotation.set(Math.sin(a)*.3,0,-Math.cos(a)*.3);g.add(m)}
-    neck.add(g);EVO.crown=g;if(!quiet)evolveFx(St==='halo'?'halo':St==='tiara'?'tiara':St==='petal'?'petal crown':St==='glow'?'gold glow':'crown')}
+    neck.add(g);EVO.crown=g;if(!quiet)evolveFx(St==='halo'||St==='mix'?'halo':St==='tiara'?'tiara':St==='petal'?'petal crown':St==='glow'?'gold glow':'crown')}
   if(lv>=8&&!EVO.spikes){const g=new THREE.Group();
-    if(St==='halo'||St==='glow'){for(const sx of[-1,1]){const m=mk(new THREE.IcosahedronGeometry(.1,1));m.position.set(sx*.55,.98,0);g.add(m)}}
-    else if(St==='tiara'){for(const sx of[-1,1]){const m=mk(new THREE.IcosahedronGeometry(.16,1));m.scale.set(1,.6,1);m.position.set(sx*.55,.98,0);m.rotation.z=-sx*.3;g.add(m)}}
+    if(St==='tiara'||St==='mix'){for(const sx of[-1,1]){const m=mk(new THREE.IcosahedronGeometry(.16,1));m.scale.set(1,.6,1);m.position.set(sx*.55,.98,0);m.rotation.z=-sx*.3;g.add(m)}}
+    else if(St==='halo'||St==='glow'){for(const sx of[-1,1]){const m=mk(new THREE.IcosahedronGeometry(.1,1));m.position.set(sx*.55,.98,0);g.add(m)}}
     else if(St==='petal'){for(const sx of[-1,1])for(const k of[0,1]){const m=mk(new THREE.SphereGeometry(.08,10,8));m.scale.set(.7,1.6,.5);m.position.set(sx*(.52+.08*k),.98+.04*k,-.04*k);m.rotation.z=-sx*(.7+.4*k);g.add(m)}}
     else{const big=gemGeo([[0,0],[.1,.06],[.12,.2],[0,.55]],5);for(const sx of[-1,1])for(const[dx,dy,rz]of[[.62,.98,.5],[.5,1.02,.25]]){const m=mk(big);m.position.set(sx*dx,dy,0);m.rotation.z=-sx*rz;g.add(m)}}
     hero.parts.spine.add(g);EVO.spikes=g;if(!quiet)evolveFx('shoulder gems')}
