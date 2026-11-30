@@ -110,7 +110,7 @@ body.hpS3 #hpFill,body.hpS4 #hpFill,body.hpS5 #hpFill,body.hpS7 #hpFill{backgrou
 .rb.nova{background:conic-gradient(var(--gold) calc(var(--p,0)*360deg),var(--sel) 0)}
 .rb.nova.full{animation:glow .8s ease-in-out infinite alternate}
 @keyframes glow{from{box-shadow:0 0 0 rgba(245,199,107,0)}to{box-shadow:0 0 24px rgba(245,199,107,.85)}}
-#boss{position:fixed;top:96px;left:50%;transform:translateX(-50%);width:min(520px,calc(100% - 320px));display:none;flex-direction:column;gap:8px;padding:8px 16px 16px}
+#boss.seen{opacity:0;translate:0 -12px;pointer-events:none}#boss{transition:opacity .3s,translate .3s;position:fixed;top:96px;left:50%;transform:translateX(-50%);width:min(520px,calc(100% - 320px));display:none;flex-direction:column;gap:8px;padding:8px 16px 16px}
 #boss .bn{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;color:var(--mute)}
 #boss .bn b{font:400 italic 24px/1 'Editors Note',serif;color:var(--text)}
 #bossBar{position:relative;height:14px;border-radius:999px;background:var(--inner);overflow:hidden}
@@ -670,7 +670,7 @@ function spawnEnemy(type,x,z,el=ELS[Math.floor(Math.random()*3)],o={}){
   decorate(type,body,T,cols);const v=T.tele?(o.v||['line','circle','cross'][Math.floor(Math.random()*3)]):null;if(v)teleDecor(body,T,cols,v);
   const bar=new THREE.Group(),inner=new THREE.Group();bar.add(inner);
   const fill=new THREE.Mesh(barG,barMat(el,elite)),ghost=fill;fill.scale.set(BAR_W+.12,BAR_H+.12,1);fill.renderOrder=6;inner.add(fill);
-  bar.position.y=T.size*1.2+.6;g.add(bar);if(T.boss)bar.visible=false;
+  bar.position.y=T.size*1.2+.6;g.add(bar);if(T.boss)bar.scale.setScalar(1.9);
   const root=new THREE.Mesh(ringG,new THREE.MeshBasicMaterial({color:0x5fe08f,transparent:true,opacity:0,depthWrite:false}));root.rotation.x=-Math.PI/2;root.position.y=.04;root.scale.setScalar(T.r*1.4);g.add(root);
   if(elite){mesh.scale.setScalar(T.size*1.2);const gr=new THREE.Mesh(ringG,new THREE.MeshBasicMaterial({color:0xf5c76b,transparent:true,opacity:.85,depthWrite:false}));gr.rotation.x=-Math.PI/2;gr.position.y=.05;gr.scale.setScalar(T.r*1.8);g.add(gr)}
   if(o.mini)mesh.scale.setScalar(T.size*.75);
@@ -769,7 +769,7 @@ function drawEdges(){let n=0;if(!G.title&&P.alive){const W=innerWidth,H=innerHei
   const bm=$('bossMk'),b=G.boss;let show=false;if(b&&!G.title&&P.alive){const W=innerWidth,H=innerHeight;v3.set(b.x,1.5,b.z).project(camera);const sx=(v3.x*.5+.5)*W,sy=(-v3.y*.5+.5)*H;
     if(!(sx>0&&sx<W&&sy>0&&sy<H&&v3.z<1)){show=true;const m=44,cx=W/2,cy=H/2,dx=sx-cx,dy=sy-cy,k=Math.min((W/2-m)/Math.abs(dx||1e-3),(H/2-m)/Math.abs(dy||1e-3));
       bm.style.transform=`translate(${cx+dx*k-26}px,${cy+dy*k-26}px)`;bm.querySelector('.pt').style.transform=`rotate(${Math.atan2(dy,dx)+Math.PI/2}rad)`;bm.style.setProperty('--c',EL[b.el].c)}}
-  bm.style.display=show?'block':'none'}
+  bm.style.display=show?'block':'none';$('boss').classList.toggle('seen',!!b&&!show&&!G.title&&P.alive)}
 function drawNums(dt){for(const n of [...nums]){n.t+=dt;n.vy+=760*dt;n.ox+=n.vx*dt;n.oy+=n.vy*dt;v3.set(n.x,n.y,n.z).project(camera);
   const u=n.t,qa=u<.08?u/.08:0,qb=u>=.08&&u<.16?(u-.08)/.08:0,qc=u>=.16&&u<.26?(u-.16)/.1:0, // sticker squash: wide, tall, settle
     pop=u<.08?`${.2+1.15*qa},${.2+.55*qa}`:u<.16?`${1.35-.5*qb},${.75+.45*qb}`:u<.26?`${.85+.15*qc},${1.2-.2*qc}`:'1,1',sh=n.big&&n.t<.2?rnd(-3,3):0;
