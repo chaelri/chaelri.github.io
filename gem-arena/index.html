@@ -1573,20 +1573,27 @@ function tickFx(dt){
 }
 // crystal crescent slash: the swing becomes a band of faceted gem for a beat, then shatters into chunky shards
 function crescentGeo(r=2.1,span=2.3,N=20,full=false,inn){const Pp=[],F=[];let id=0;
-  const sec=k=>{const a=-span/2+span*k,w=full?1:Math.sin(Math.PI*k)**.8,d=[Math.sin(a),0,Math.cos(a)],at=(rr,y)=>[d[0]*rr,y,d[2]*rr];
+  const sec=k=>{const a=-span/2+span*k,w=SW(k,full),d=[Math.sin(a),0,Math.cos(a)],at=(rr,y)=>[d[0]*rr,y,d[2]*rr];
     const o2=r+.18*w,i2=inn==null?r-.5*w:r-(r-inn)*Math.pow(w,.5),m2=(o2+i2)/2;return[at(o2,0),at(m2,.14*w),at(i2,0),at(m2,-.14*w)]};
   for(let i=0;i<N;i++){const A=sec(i/N),B=sec((i+1)/N);for(let j=0;j<4;j++){const j2=(j+1)%4;Pp.push(...A[j],...B[j],...B[j2],...A[j],...B[j2],...A[j2]);F.push(id,id,id,id+1,id+1,id+1);id+=2}}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(Pp,3));g.setAttribute('fid',new THREE.Float32BufferAttribute(F,1));return g}
+// glow under the slash: a flat fan with the same taper (thin tail, thick head), drawn on the ground plane like the blade
+const SW=(k,full)=>full?.2+.8*k:Math.max(.04,Math.sin(Math.PI/2*k)**1.6*Math.min(1,(1-k)*7)**.5);
+function fanGeo(R,inn,span,N,full){const P2=[];const pt=(k,rr)=>{const a=-span/2+span*k;return[Math.sin(a)*rr,0,Math.cos(a)*rr]};
+  for(let i=0;i<N;i++){const k0=i/N,k1=(i+1)/N,i0=R-(R-inn)*SW(k0,full),i1=R-(R-inn)*SW(k1,full),o0=pt(k0,R),o1=pt(k1,R),n0=pt(k0,i0),n1=pt(k1,i1);P2.push(...o0,...n1,...o1,...o0,...n0,...n1)}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P2,3));return g}
+const FAN_S=fanGeo(2.35,.45,2.3,40,false),FAN_FULL=fanGeo(2.5,.6,Math.PI*2,64,true);
 const CRES=crescentGeo(),CRES_S=crescentGeo(2.1,2.3,20,false,.45),CRES_FULL=crescentGeo(2.2,Math.PI*2,40,true,.6),chunkG=gemGeo([[0,0],[.16,.08],[.2,.22],[.13,.36],[0,.42]],5);
 // dir -1: reveal starts on the sword side (forehand), 1: from the off side (backhand / spins). tilt lifts the sword side.
 function slashFx(spin,tilt,scl,dir=1,o={}){const EK=o.el||P.el,MAT=o.mat||ARROW_M[EK],HX=o.hex??EL[EK].hex,g=new THREE.Group(),inner=new THREE.Group(),span=spin?Math.PI*2:2.3,sc=(WEAP.sword.reach+.5*U.arc)/2.4*(scl||1),geo=spin?CRES_FULL:CRES_S,n=geo.attributes.position.count;
   const blade=new THREE.Mesh(geo,MAT);inner.add(blade);
-  const gl=new THREE.Mesh(spin?new THREE.RingGeometry(.6,2.5,48):new THREE.RingGeometry(.45,2.35,32,1,-Math.PI/2-1.15,2.3),new THREE.MeshBasicMaterial({color:HX,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
-  gl.rotation.x=-Math.PI/2;inner.add(gl);const tl=spin?0:(tilt??.22);inner.rotation.z=dir<0?tl+Math.PI:tl;g.add(inner);
+  const gl=new THREE.Mesh(spin?FAN_FULL:FAN_S,new THREE.MeshBasicMaterial({color:HX,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
+  inner.add(gl);const tl=spin?0:(tilt??.22);inner.rotation.z=dir<0?tl+Math.PI:tl;g.add(inner);
   const ang=o.ang??P.face,OX=o.x??P.x,OZ=o.z??P.z;g.position.set(OX,o.y??1.05+air.position.y*.85,OZ);g.rotation.y=ang;scene.add(g);
-  const f={m:g,gl,blade,t:0,life:o.life||.26,rev:o.rev||.06,kind:'cres',base:sc,span,face:ang,x:OX,z:OZ,el:EK,spin,mat:o.mat};
+  const f={m:g,gl,blade,t:0,life:o.life||.36,rev:o.rev||.075,kind:'cres',base:sc,span,face:ang,x:OX,z:OZ,el:EK,spin,mat:o.mat};
   // fade: the tail dissolves along the swing and the band thins; nothing shrinks back toward the hero
-  blade.onBeforeRender=()=>{const r=easeOut(clamp(f.t/f.rev)),e=ease(seg(f.t,f.life-.14,f.life)),a=Math.floor(e*n/24)*24,b=Math.max(a+24,Math.ceil(r*n/24)*24);geo.setDrawRange(a,Math.min(n,b)-a)};fx.push(f)}
+  blade.onBeforeRender=()=>{const r=easeOut(clamp(f.t/f.rev)),e=ease(seg(f.t,f.life-.14,f.life)),a=Math.floor(e*n/24)*24,b=Math.max(a+24,Math.ceil(r*n/24)*24);geo.setDrawRange(a,Math.min(n,b)-a)};
+  const gg=gl.geometry,gn=gg.attributes.position.count;gl.onBeforeRender=()=>{const r=easeOut(clamp(f.t/f.rev)),e=ease(seg(f.t,f.life-.2,f.life)),a=Math.floor(e*gn/6)*6,b=Math.max(a+6,Math.ceil(r*gn/6)*6);gg.setDrawRange(a,Math.min(gn,b)-a)};fx.push(f)}
 // gem nova wave: a ring of crystal chunks rolls out from the hero, hits enemies as it reaches them, shatters at the edge
 function novaWave(el,R){const n=40,ms=[];for(let i=0;i<n;i++){const m=new THREE.Mesh(chunkG,ARROW_M[el]);m.rotation.set(rnd(0,6),rnd(0,6),rnd(0,6));m.castShadow=true;scene.add(m);ms.push({m,a:i/n*Math.PI*2+rnd(-.04,.04),s:rnd(1,1.6),h:rnd(.3,1)})}
   const lead=new THREE.Mesh(new THREE.RingGeometry(.94,1,64),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.8,blending:THREE.AdditiveBlending,depthWrite:false}));lead.rotation.x=-Math.PI/2;lead.position.set(P.x,.06,P.z);scene.add(lead);
