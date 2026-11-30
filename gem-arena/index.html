@@ -529,7 +529,7 @@ const sword=new THREE.Group();sword.position.set(0,HAND,0);elR.add(sword);
  const pommel=new THREE.Mesh(gemS,jewelM);pommel.rotation.x=Math.PI;pommel.position.y=-.27;r.add(pommel);
  const guard=new THREE.Mesh(gemGeo([[0,0],[.1,.02],[.11,.07],[0,.1]],6),gemMat('#FBBF24','#8a5a08',1));guard.scale.set(2.8,1,.9);guard.position.y=.02;
  const grip=new THREE.Mesh(new THREE.CylinderGeometry(.045,.05,.3,6),gemMat('#3a4170','#0b0f1e',.6));grip.position.y=-.13;
- r.add(blade,guard,grip);r.rotation.x=Math.PI/2-.5;sword.add(r);r.traverse(o=>{if(o.isMesh)o.castShadow=true})}
+ r.add(blade,guard,grip);r.rotation.x=Math.PI/2-.5;sword.add(r);sword.userData.r=r;r.traverse(o=>{if(o.isMesh)o.castShadow=true})}
 const bow=new THREE.Group();bow.position.set(0,HAND,0);elL.add(bow);
 const bowPts=[];for(let i=0;i<=12;i++){const th=-1.15+2.3*i/12;bowPts.push(new THREE.Vector3(0,-(Math.cos(th)-.75)*.32,Math.sin(th)*.62))}
 {const limb=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(bowPts),24,.045,5),gemMat('#FBBF24','#8a5a08',1));limb.castShadow=true;bow.add(limb)}
@@ -1080,11 +1080,17 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
   // ---- hero animation ----
   const loco=!P.alive||P.hurtT>0?'hurt':moving||P.roll>0?'run':'idle';if(hero.current!==loco)hero.play(loco);
   sword.rotation.set(0,0,0);legs.forEach(l=>{l.rotation.y=0;l.rotation.z=0});hips.rotation.set(0,0,0);hips.position.y=HIPY;spine.rotation.set(0,0,0);neck.rotation.set(0,0,0);air.position.y=0;knees.forEach(k=>k.rotation.x=0);elbows.forEach(k=>k.rotation.set(-.12,0,0));arms.forEach(a=>a.rotation.set(0,0,a.userData.s*.1));
-  hero.update(raw);hero.g.position.set(P.x,0,P.z);hero.g.rotation.y=P.face;
+  sword.userData.r.rotation.set(Math.PI/2-.5,0,0);hero.update(raw);hero.g.position.set(P.x,0,P.z);hero.g.rotation.y=P.face;
   if(P.roll>0){const rk=1-P.roll/.34;flip.rotation.x=Math.PI*2*ease(rk);air.position.y=.35*Math.sin(Math.PI*rk);legs.forEach(l=>l.rotation.x=-1.2);arms.forEach(a=>a.rotation.x=-1);knees.forEach(k=>k.rotation.x=1.6);elbows.forEach(k=>k.rotation.x=-1.2)}
   else if(P.alive&&P.hurtT<=0){
     if(P.weapon==='sword'){
-      if(best&&P.atkT<0){armR.rotation.x=-.55;armR.rotation.z=.25;elR.rotation.x=-.7}
+      if(P.atkT<0){const sr=sword.userData.r;
+        if(moving){ // dash: low lean, sword trailing behind, half the chibi bounce
+          spine.scale.set(1+(spine.scale.x-1)*.3,1+(spine.scale.y-1)*.3,1+(spine.scale.z-1)*.3);hips.position.y=HIPY+(hips.position.y-HIPY)*.3;neck.rotation.z*=.3;
+          spine.rotation.x=.45;neck.rotation.x=-.32;armR.rotation.set(.95,0,.3);elR.rotation.set(-.15,0,0);sword.rotation.set(0,0,0);sr.rotation.set(Math.PI/2-.5+1.6,0,0);armL.rotation.x*=.6;
+        }else{ // shoulder rest: blade behind the head, weight on one leg
+          armR.rotation.set(-.55,0,.35);elR.rotation.set(-2.25,0,0);sword.rotation.set(-.2,0,0);sr.rotation.set(Math.PI-.35,0,.6);
+          legs[0].rotation.z=-.12;legs[1].rotation.z=.04;hips.rotation.z=-.06;spine.rotation.z=.05;neck.rotation.z+=.06}}
     }else{
       if(P.atkT>=0||best){const a=Math.max(P.atkT,0),draw=P.atkT<0?.15:a<.27?ease(seg(a,0,.27)):0,rec=P.atkT>=.27?1-seg(a,.27,W.len):0;
         armL.rotation.set(-1.5,0,0);elL.rotation.set(0,0,0);armR.rotation.set(-1.45+rec*.3,0,-.2-draw*.15);elR.rotation.set(0,0,-(.35+2.1*draw)*(1-rec*.6));spine.rotation.y=.35;neck.rotation.y=-.3;setString(draw)}
