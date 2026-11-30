@@ -1090,12 +1090,18 @@ const PMARK_G=gemGeo([[0,0],[.16,.1],[.18,.26],[0,.5]],4);
 function markPrism(e,dmg){if(e.state==='dead')return;e.pmark=(e.pmark||0)+dmg;e.stun=Math.max(e.stun||0,1.6);e.flash.value=.7;e.shakeT=.15;
   if(!e.pmk){const mk=new THREE.Mesh(PMARK_G,ARROW_M.gem);mk.position.y=e.T.size*1.2+.25;mk.scale.setScalar(1.2);e.g.add(mk);e.pmk=mk}}
 function prismPop(e,frac,big){if(e.state==='dead'||!e.pmark)return;const d=Math.round(e.pmark*frac);
-  slashFx(false,.85,.45*(big?1.3:1),-1,{x:e.x,z:e.z,ang:Math.random()*6.28,y:.9,life:.3});slashFx(false,-.85,.45*(big?1.3:1),1,{x:e.x,z:e.z,ang:Math.random()*6.28,y:.9,life:.3});
+  {const a0=rnd(-.3,.3),L=big?5:3.8;streakFx(e.x,e.T.size*.7+.4,e.z,a0+.75,L,{life:.4,w:big?1.4:1});streakFx(e.x,e.T.size*.7+.4,e.z,a0-.75,L,{life:.4,w:big?1.4:1,delay:.03})}
   ringFx(e.x,e.z,0xffe2a0,.3,big?2.6:1.8,.3,.9);for(let i=0;i<8;i++){const m2=new THREE.Mesh(shardG,ARROW_M.gem),a=Math.random()*6.28,sp=rnd(3,6);m2.position.set(e.x,rnd(.6,1.6),e.z);scene.add(m2);shards.push({m:m2,vx:Math.cos(a)*sp,vz:Math.sin(a)*sp,vy:rnd(3,6),rx:rnd(-8,8),rz:rnd(-8,8),t:0,life:rnd(.5,.8)})}
   hitEnemy(e,d,{x:e.x+rnd(-.1,.1),z:e.z+rnd(-.1,.1),kb:big?9:6,el:P.el,bonus:1,kind:'skill'})}
+// light streak: a long thin lens of light (pointed ends, white core, gold glow), always faces the camera. ang = screen angle
+const STREAK_T=(()=>{const c=document.createElement('canvas');c.width=1024;c.height=96;const x=c.getContext('2d'),lens=(h)=>{x.beginPath();x.moveTo(20,48);x.quadraticCurveTo(512,48-h,1004,48);x.quadraticCurveTo(512,48+h,20,48);x.fill()};
+  x.shadowColor='rgba(255,190,80,1)';x.shadowBlur=28;x.fillStyle='rgba(255,205,110,.9)';lens(30);x.shadowBlur=12;x.shadowColor='rgba(255,240,200,1)';x.fillStyle='#fff8e6';lens(16);x.shadowBlur=0;x.fillStyle='#ffffff';lens(7);
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t})(),STREAK_G=new THREE.PlaneGeometry(1,96/1024);
+function streakFx(x,y,z,ang,len,o={}){const mat=new THREE.MeshBasicMaterial({map:STREAK_T,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,depthTest:false}),m=new THREE.Mesh(STREAK_G,mat);m.renderOrder=8;m.position.set(x,y,z);m.visible=false;scene.add(m);
+  fx.push({m,mat,t:-(o.delay||0),life:o.life||.42,kind:'streak',ang,len,w:o.w||1})}
 function arcHit(dmg,reach,ang=1.3){for(const e of [...enemies,...rocks]){if(e.state==='spawn'||e.state==='dead')continue;const dx=e.x-P.x,dz=e.z-P.z,d=Math.hypot(dx,dz);
   if(d<reach+e.T.r&&(d<e.T.r+.6||angDiff(P.face,Math.atan2(dx,dz))<ang)){if(e.isRock)hitRock(e,dmg);else hitEnemy(e,dmg,{x:P.x,z:P.z,kb:7,el:P.el,bonus:1,kind:'sword'})}}}
-function xBurst(){slashFx(false,.85,1.35,-1);slashFx(false,-.85,1.35,1);arcHit(70+30*U.xslash,3.4,1.7);ringFx(P.x+P.xdx*2,P.z+P.xdz*2,0xffffff,.4,3,.3,.9);shake=Math.max(shake,.35);hs(.09);sfx('slam');sfx('weak')}
+function xBurst(){const bx=P.x+P.xdx*1.8,bz=P.z+P.xdz*1.8;streakFx(bx,1.2,bz,.75,9,{life:.5,w:1.5});streakFx(bx,1.2,bz,-.75,9,{life:.5,w:1.5});slashFx(false,.85,1.35,-1);slashFx(false,-.85,1.35,1);arcHit(70+30*U.xslash,3.4,1.7);ringFx(P.x+P.xdx*2,P.z+P.xdz*2,0xffffff,.4,3,.3,.9);shake=Math.max(shake,.35);hs(.09);sfx('slam');sfx('weak')}
 function quakeLine(){const dx=Math.sin(P.face),dz=Math.cos(P.face),set=new Set();shake=Math.max(shake,.3);sfx('slam');ringFx(P.x+dx*1.2,P.z+dz*1.2,EL[P.el].hex,.3,2,.3,.8);
   for(let i=0;i<8;i++){const d=1.6+i*1.05,x=clamp(P.x+dx*d+rnd(-.25,.25),-ARENA+.5,ARENA-.5),z=clamp(P.z+dz*d+rnd(-.25,.25),-ARENA+.5,ARENA-.5),m=new THREE.Mesh(quakeG,ARROW_M[P.el]);
     m.position.set(x,-2,z);m.rotation.set(rnd(-.3,.3),rnd(0,6),rnd(-.3,.3));m.scale.setScalar(rnd(.7,1)*(1+.1*U.quake));m.castShadow=true;scene.add(m);fx.push({m,t:-i*.035,life:.75,kind:'qspike',x,z,set,el:P.el,up:false})}}
@@ -1155,10 +1161,14 @@ function nearestFrom(x,z,max,skip){let b=null,bd=max;for(const e of enemies){if(
 // prism orbit wears the hero's own colour (rose swordsman, cyan archer)
 const HERO_M={rose:gemMat('#ffb3d1','#9d174d',1.5),cyan:gemMat('#8fe6f5','#0b6d85',1.5)};TRAIL_M.rose=new THREE.MeshBasicMaterial({color:0xff8fc0,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false});TRAIL_M.cyan=new THREE.MeshBasicMaterial({color:0x4fd6ea,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false});
 const heroKey=()=>P.weapon==='bow'?'cyan':'rose';
-function skillsStep(dt){if(!P.alive)return;
+// ground ring for prism orbit: dashed band on the orbit path, hero colour, turns with the shards
+const ORB_RING=(()=>{const g=new THREE.Group(),mat=new THREE.MeshBasicMaterial({color:0xff8fc0,transparent:true,opacity:.45,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
+  for(let i=0;i<14;i++){const m=new THREE.Mesh(new THREE.RingGeometry(2.15,2.45,6,1,i/14*Math.PI*2,Math.PI*2/14*.6),mat);m.rotation.x=-Math.PI/2;g.add(m)}
+  const inner=new THREE.Mesh(new THREE.RingGeometry(2.0,2.06,64),mat);inner.rotation.x=-Math.PI/2;g.add(inner);g.visible=false;g.userData.mat=mat;scene.add(g);return g})();
+function skillsStep(dt){if(!P.alive){ORB_RING.visible=false;return}
   const want=U.orbit?1+U.orbit:0;
   while(orbitM.length<want){const m=new THREE.Mesh(shardG,HERO_M[heroKey()]);m.scale.setScalar(2.2);m.castShadow=true;scene.add(m);orbitM.push(m)}
-  SKT.oa+=dt*3.4;
+  SKT.oa+=dt*3.4;ORB_RING.visible=want>0;if(want){ORB_RING.position.set(P.x,.05,P.z);ORB_RING.rotation.y=SKT.oa;ORB_RING.userData.mat.color.setHex(heroKey()==='cyan'?0x4fd6ea:0xff8fc0);ORB_RING.userData.mat.opacity=.35+.1*Math.sin(SKT.oa*2)}
   orbitM.forEach((m,i)=>{const a=SKT.oa+i/orbitM.length*Math.PI*2,x=P.x+Math.sin(a)*2.3,z=P.z+Math.cos(a)*2.3;m.material=HERO_M[heroKey()];m.position.set(x,1,z);m.rotation.set(SKT.oa*2,a,0);if(Math.random()<.4)trail(x,1,z,heroKey(),.2,.6);
     for(const e of [...enemies]){if(e.state==='spawn'||e.state==='dead')continue;if(Math.hypot(e.x-x,e.z-z)<.5+e.T.r&&G.time-(e.oT??-9)>.45){e.oT=G.time;hitEnemy(e,10+5*U.orbit,{x:P.x,z:P.z,kb:3,el:P.el,bonus:1,kind:'skill'})}}});
   if(U.bolt){SKT.bolt-=dt;if(SKT.bolt<=0){let cur=nearestFrom(P.x,P.z,12);
@@ -1205,7 +1215,7 @@ function tryRoll(){if(!P.alive||P.roll>0||P.rollCD>0)return;let dx=P.vx,dz=P.vz,
 const G={time:0,kills:0,wave:1,spawnT:.6,best:0};let shake=0;
 const fmt=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
 function toast(h){const t=$('toast');t.innerHTML=h;t.getAnimations().forEach(a=>a.cancel());t.animate([{opacity:0,transform:'translateY(16px)'},{opacity:1,transform:'none',offset:.15},{opacity:1,offset:.75},{opacity:0}],{duration:1800,easing:'ease-out'})}
-function reset(quiet){
+function reset(quiet){ORB_RING.visible=false;
   for(const e of enemies){scene.remove(e.g);if(e.ring)scene.remove(e.ring);if(e.slamRing)scene.remove(e.slamRing);if(e.line)scene.remove(e.line);if(e.tele)scene.remove(e.tele.g)}
   for(const a of arrows)scene.remove(a.m);for(const f of fx)scene.remove(f.m);for(const s of shards)scene.remove(s.m);for(const d of drops)scene.remove(d.m);for(const n of nums)n.el.remove();for(const p of eproj)scene.remove(p.m);for(const h of hazards)if(h.m)scene.remove(h.m);for(const f of falls)scene.remove(f.m);for(const o of xpOrbs)scene.remove(o.m);xpOrbs=[];
   storms=[];enemies=[];arrows=[];fx=[];shards=[];nums=[];drops=[];eproj=[];hazards=[];falls=[];for(const k in U)U[k]=0;for(const m of orbitM)scene.remove(m);orbitM=[];for(const t2 of turrets)scene.remove(t2.m);turrets=[];Object.assign(SKT,{bolt:1,pulse:2,meteor:3,turret:2,oa:0});
@@ -1236,9 +1246,9 @@ function pickPose(h,c,on,t){if(on&&PK.onc!==c){PK.onc=c;PK.t0=t;PK.x1=PK.x2=PK.x
       lowerBody(h,kfLerp(B,u),sg)}
     xf.style.display='none';if(u<.3)PK.x1=PK.x2=PK.x3=false;
     const px=h.g.position.x,pz=h.g.position.z,fa=h.g.rotation.y,so={x:px,z:pz,ang:fa,y:1.15,mat:PICK_M,hex:0xe8a52a,life:.42,rev:.09};
-    if(!PK.x1&&u>=.5){PK.x1=true;slashFx(false,.85,.55,-1,so);sfx('swing')}
-    if(!PK.x2&&u>=.8){PK.x2=true;slashFx(false,-.85,.55,1,so);sfx('swing')}
-    if(!PK.x3&&u>=.95){PK.x3=true;slashFx(false,.85,.75,-1,{...so,life:.55});slashFx(false,-.85,.75,1,{...so,life:.55});ringFx(px+Math.sin(fa)*.9,pz+Math.cos(fa)*.9,0xffffff,.3,2,.35,.9);
+    const cx=px+Math.sin(fa)*1.3,cz=pz+Math.cos(fa)*1.3;if(!PK.x1&&u>=.5){PK.x1=true;streakFx(cx,1.2,cz,.75,5,{life:.9});sfx('swing')}
+    if(!PK.x2&&u>=.8){PK.x2=true;streakFx(cx,1.2,cz,-.75,5,{life:.6});sfx('swing')}
+    if(!PK.x3&&u>=.95){PK.x3=true;streakFx(cx,1.2,cz,.75,6.2,{life:.5,w:1.5});streakFx(cx,1.2,cz,-.75,6.2,{life:.5,w:1.5});ringFx(px+Math.sin(fa)*.9,pz+Math.cos(fa)*.9,0xffffff,.3,2,.35,.9);
       for(let i=0;i<14;i++){const m=new THREE.Mesh(shardG,PICK_M),a2=Math.random()*Math.PI*2,sp2=rnd(2,5);m.position.set(px+Math.sin(fa)*1.4,rnd(.6,1.8),pz+Math.cos(fa)*1.4);scene.add(m);shards.push({m,vx:Math.cos(a2)*sp2,vz:Math.sin(a2)*sp2,vy:rnd(2,5),rx:rnd(-8,8),rz:rnd(-8,8),t:0,life:rnd(.5,.8)})}sfx('slam')}
     return}
   // archer
@@ -1568,6 +1578,8 @@ function tickFx(dt){
       for(const rk of [...rocks]){if(!f.hit.has(rk)&&Math.hypot(rk.x-f.x,rk.z-f.z)<r+rk.T.r){f.hit.add(rk);hitRock(rk,60)}}
       if(f.t>=f.life){for(const q of f.ms){const p2=q.m.position;shards.push({m:q.m,vx:Math.sin(q.a)*rnd(3,6),vz:Math.cos(q.a)*rnd(3,6),vy:rnd(2,5),rx:rnd(-8,8),rz:rnd(-8,8),t:0,life:rnd(.4,.7)});if(Math.random()<.4)trail(p2.x,p2.y,p2.z,f.el,.3,1.3)}f.ms=[]}}
     else if(f.kind==='cres'){f.m.scale.setScalar(f.base*(.85+.15*easeOut(clamp(f.t/f.rev))));f.blade.scale.y=1-.85*seg(f.t,f.life-.14,f.life);f.gl.material.opacity=.32*clamp(f.t/f.rev)*(1-k4)}
+    else if(f.kind==='streak'){if(f.t<0){f.m.visible=false;continue}f.m.visible=true;const g2=easeOut(clamp(f.t/.07)),k2=clamp(f.t/f.life);f.m.quaternion.copy(camera.quaternion);f.m.rotateZ(f.ang);
+      f.m.scale.set(f.len*(g2+.08*k2),f.len*f.w*(1.35-.35*g2)*(1-.65*seg(k2,.35,1)),1);f.mat.opacity=g2*(1-seg(k2,.45,1))}
     else if(f.kind==='ppop'){if(!f.p1&&f.t>=.16){f.p1=1;for(const e of f.list)prismPop(e,1,false);shake=Math.max(shake,.35);hs(.08);sfx('shatter');sfx('slam')}
       if(f.lv>=3&&!f.p2&&f.t>=.44){f.p2=1;for(const e of f.list)prismPop(e,.6,true);shake=Math.max(shake,.4);sfx('shatter')}
       if(f.t>=f.life||(f.p1&&f.lv<3)){for(const e of f.list){if(e.pmk){e.g.remove(e.pmk);e.pmk=null}e.pmark=0}if(f.p1&&f.lv<3)f.t=f.life}}
