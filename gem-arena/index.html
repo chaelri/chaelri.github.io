@@ -788,7 +788,7 @@ function castActive(k){if(!P.alive||G.paused)return;if(P.weapon!=='sword'){popNu
 // Joints: a* sword arm (+az = out to the sword side), e* sword elbow, b*/f* off arm/elbow (+bz = across the chest), s* spine (+sx lean in, +sy sword shoulder back),
 // wx/wz wrist (sword roll), hy hip turn, hd hip drop, l0/l1 legs (- = forward), k0/k1 knees, w stance width, y jump height, ry extra body turn.
 const GUARD={wx:0,wz:0,ax:-.55,az:.25,ex:-.7,bx:0,bz:-.1,fx:-.12,sx:0,sy:0,sz:0,hy:0,hd:0,l0:0,l1:0,k0:0,k1:0,w:0,y:0,ry:0};
-const EZ={s:ease,o:easeOut,i:k=>k*k,l:k=>k},HIPY=hips.position.y,wrapA=a=>Math.atan2(Math.sin(a),Math.cos(a));
+const XF={st:'idle',from:null,t:0,d:0,shown:null,fs:undefined},EZ={s:ease,o:easeOut,i:k=>k*k,l:k=>k},HIPY=hips.position.y,wrapA=a=>Math.atan2(Math.sin(a),Math.cos(a));
 function TL(keys){let c={...GUARD};return keys.map(([t,p,e])=>{c={...c,...p};return{t,p:c,e:e||'s'}})}
 function samp(T,t,S){if(t<=T[0].t)return S||T[0].p;for(let i=1;i<T.length;i++){const b=T[i];if(t<b.t){const a=i===1&&S?S:T[i-1].p,k=EZ[b.e]((t-T[i-1].t)/(b.t-T[i-1].t)),o={};for(const j in b.p)o[j]=a[j]+(b.p[j]-a[j])*k;return o}}return T[T.length-1].p}
 function poseRead(){return{wx:sword.rotation.x,wz:sword.rotation.z,ax:armR.rotation.x,az:armR.rotation.z,ex:elR.rotation.x,bx:armL.rotation.x,bz:armL.rotation.z,fx:elL.rotation.x,sx:spine.rotation.x,sy:spine.rotation.y,sz:spine.rotation.z,
@@ -1084,10 +1084,13 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
   if(P.roll>0){const rk=1-P.roll/.34;flip.rotation.x=Math.PI*2*ease(rk);air.position.y=.35*Math.sin(Math.PI*rk);legs.forEach(l=>l.rotation.x=-1.2);arms.forEach(a=>a.rotation.x=-1);knees.forEach(k=>k.rotation.x=1.6);elbows.forEach(k=>k.rotation.x=-1.2)}
   else if(P.alive&&P.hurtT<=0){
     if(P.weapon==='sword'){
+      P.combatT=best?.6:Math.max(0,(P.combatT||0)-raw);
       if(P.atkT<0){const sr=sword.userData.r;
         if(moving){ // dash: low lean, sword trailing behind, half the chibi bounce
           spine.scale.set(1+(spine.scale.x-1)*.3,1+(spine.scale.y-1)*.3,1+(spine.scale.z-1)*.3);hips.position.y=HIPY+(hips.position.y-HIPY)*.3;neck.rotation.z*=.3;
           spine.rotation.x=.45;neck.rotation.x=-.32;armR.rotation.set(.95,0,.3);elR.rotation.set(-.15,0,0);sword.rotation.set(0,0,0);sr.rotation.set(Math.PI/2-.5+1.6,0,0);armL.rotation.x*=.6;
+        }else if(P.combatT>0){ // still fighting: feet set, sword up, ready for the next swing (no pop back to the shoulder between slashes)
+          poseOn({...GUARD,sx:.06,hd:.06,k0:.25,k1:.25,l0:-.12,l1:.12,bx:-.35,bz:-.3,fx:-.6},true);spine.scale.y=1+Math.sin(t*6)*.012;
         }else{ // shoulder rest: blade behind the head, weight on one leg
           armR.rotation.set(-.9,0,.7);elR.rotation.set(-2.4,0,0);sword.rotation.set(0,0,0);sr.rotation.set(2.8,0,-.6);
           legs[0].rotation.z=-.12;legs[1].rotation.z=.04;hips.rotation.z=-.06;spine.rotation.z=.05;neck.rotation.z+=.06}}
@@ -1108,6 +1111,15 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
     if(P.quakeT>0)run(SK_T.quake,.4-P.quakeT,P.p0);
     // blend out: no move snaps back to idle; the last pose eases into whatever the legs are doing over .2s
     if(!posed&&P.lastPose&&P.poseAge<.2&&P.alive&&P.roll<=0){P.poseAge+=raw;const k=1-ease(clamp(P.poseAge/.2)),c=poseRead(),L=P.lastPose,o={};for(const j in c)o[j]=c[j]+(L[j]-c[j])*k;o.ry=wrapA(L.ry)*k;poseOn(o,true)}}
+  // ---- transitions: any change of state cross-fades from what was on screen over ~.12s (.06s into a slash); turning is smoothed ----
+  {const stNow=P.roll>0?'roll':(!P.alive||P.hurtT>0)?'hurt':(P.atkT>=0||P.spinT>0||P.mv||P.xT>0||P.dashT>0||P.whirlT>0||P.quakeT>0||P.stormT>0)?'atk':moving?'move':(P.weapon==='sword'&&P.combatT>0)?'guard':'idle';
+   const J=[legs[0],legs[1],knees[0],knees[1],armL,armR,elL,elR,spine,neck,hips,sword,sword.userData.r];
+   const snapP=()=>{const o=[];for(const j of J)o.push(j.rotation.x,j.rotation.y,j.rotation.z);o.push(hips.position.y,spine.scale.x,spine.scale.y,spine.scale.z,air.position.y);return o};
+   if(XF.st!==stNow){const d=stNow==='roll'||XF.st==='roll'||stNow==='hurt'?0:stNow==='atk'?.06:.12;XF.from=d>0&&XF.shown?XF.shown:null;XF.d=d;XF.t=0;XF.st=stNow}
+   if(XF.from){XF.t+=raw;const k=ease(clamp(XF.t/XF.d)),c=snapP(),f=XF.from;let i=0;for(const j of J){j.rotation.set(f[i]+(c[i]-f[i])*k,f[i+1]+(c[i+1]-f[i+1])*k,f[i+2]+(c[i+2]-f[i+2])*k);i+=3}
+     hips.position.y=f[i]+(c[i]-f[i])*k;spine.scale.set(f[i+1]+(c[i+1]-f[i+1])*k,f[i+2]+(c[i+2]-f[i+2])*k,f[i+3]+(c[i+3]-f[i+3])*k);air.position.y=f[i+4]+(c[i+4]-f[i+4])*k;if(k>=1)XF.from=null}
+   XF.shown=snapP();
+   const off=hero.g.rotation.y-P.face;XF.fs=XF.fs===undefined?P.face:XF.fs+wrapA(P.face-XF.fs)*(1-Math.exp(-16*raw));hero.g.rotation.y=(P.roll>0?P.face:XF.fs)+off}
   if(EVO.aura)EVO.aura.rotation.z+=dt*1.5;
   if(P.stormT>0&&P.alive){armL.rotation.set(-2.8,0,0);armR.rotation.set(-2.6,0,-.2);elL.rotation.set(0,0,0);elR.rotation.set(0,0,-1.6);spine.rotation.x=-.15;setString(.5+.5*Math.sin(t*30))}
   if(P.novaT>0){P.novaT-=dt;const nk=1-P.novaT/.45;air.position.y=.8*Math.sin(Math.PI*nk);hero.g.rotation.y=P.face+nk*Math.PI*2;arms.forEach(a=>a.rotation.z=a.userData.s*2.2*Math.sin(Math.PI*nk))}
