@@ -1166,7 +1166,7 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
       if(e.state==='chase'&&!stuck)e.body.rotation.x=angLerp(e.body.rotation.x,mv>0?.12:0,1-Math.exp(-6*dt));
     }
     e.g.position.x=e.x;e.g.position.z=e.z;e.body.rotation.y=e.face;
-    e.flash.value=Math.max(0,e.flash.value-dt*5)+(e.burn>0?Math.random()*.12:0);
+    e.flash.value=Math.max(0,e.flash.value-(e.bf||0)-dt*5);e.bf=e.burn>0?Math.random()*.08:0;e.flash.value+=e.bf; // burn flicker replaces last frame's instead of stacking (it used to build up to solid white)
     if(e.slamRing)e.slamRing.position.set(e.x,.03,e.z);
     // health bar: always on, shakes when hit, white chunk drains after a beat, pops in size
     const f=clamp(e.hp/e.max);if(e.ghostWait>0)e.ghostWait-=dt;else e.ghost=Math.max(e.hp,e.ghost-e.max*1.2*dt);
