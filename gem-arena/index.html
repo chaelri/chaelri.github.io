@@ -656,7 +656,7 @@ let palKey='rose',squashLand=0;try{palKey='rose'}catch(e){}
 const hero=buildGemChibi({palette:palKey,joints:true});scene.add(hero.g);
 hero.g.traverse(o=>{if(o.isMesh&&o.material.isShaderMaterial)o.castShadow=true});
 // hero pick: a second chibi holding the bow stands beside the swordsman
-const hero2=buildGemChibi({palette:'rose',joints:true});hero2.g.visible=false;scene.add(hero2.g);hero2.g.traverse(o=>{if(o.isMesh)o.castShadow=true});
+const hero2=buildGemChibi({palette:'cyan',joints:true});hero2.g.visible=false;scene.add(hero2.g);hero2.g.traverse(o=>{if(o.isMesh)o.castShadow=true});
 const{arms,legs,spine,neck,flip,air,knees,elbows,hips}=hero.parts,armL=arms[0],armR=arms[1],elL=elbows[0],elR=elbows[1];
 const FLASH=hero.mats[0][0].uniforms.uFlash,HAND=-armR.userData.lowerLen-.02;
 const bladeM=gemMat('#ffc2a0','#b8401a',1.4),coreM=new THREE.MeshBasicMaterial({color:0xff7a45,transparent:true,opacity:.6,blending:THREE.AdditiveBlending,depthWrite:false});
@@ -1203,7 +1203,7 @@ function reset(quiet){
   ELS.forEach((el,i)=>{const a=i/3*Math.PI*2+.5;spawnEnemy('shard',Math.cos(a)*11,Math.sin(a)*11,el)});
 }
 $('again').onclick=()=>reset();
-function showTitle(){reset(true);closeMe();$('cls').style.display='none';G.title=true;document.body.classList.add('titling');G.paused=true;$('title').style.display='grid';hero.play('idle3');
+function showTitle(){hero.setPalette('rose');reset(true);closeMe();$('cls').style.display='none';G.title=true;document.body.classList.add('titling');G.paused=true;$('title').style.display='grid';hero.play('idle3');
   let best={wave:0,kills:0};try{best=JSON.parse(localStorage.getItem('gemArenaBest')||'{"wave":0,"kills":0}')}catch(er){}
   $('bestT').innerHTML=best.wave?`best run: wave <b>${best.wave}</b>, <b>${best.kills}</b> kills`:'survive the waves. attacks are automatic.';
   $('pal').innerHTML=Object.entries(PALS).map(([k,p])=>`<button data-k="${k}" class="${k===palKey?'on':''}" style="background:linear-gradient(135deg,${p[0]},${p[1]})" aria-label="${k}"></button>`).join('')}
@@ -1247,7 +1247,7 @@ function pickPose(h,c,on,t){const{arms,elbows,spine,neck}=h.parts,[aL,aR]=arms,[
     if(!PK.shot){PK.shot=true;nock2.visible=true;nock2.updateMatrixWorld(true);flyA.position.setFromMatrixPosition(nock2.matrixWorld);flyA.quaternion.setFromRotationMatrix(nock2.matrixWorld);PK.dir=new THREE.Vector3(0,-1,0).applyQuaternion(flyA.quaternion);nock2.visible=false;PK.p0=flyA.position.clone()}
     const k=u-1.6;flyA.visible=k<.45;flyA.position.copy(PK.p0).addScaledVector(PK.dir,k*28)}
   sp.needsUpdate=true}
-function startGame(){$('xF').style.display='none';flyA.visible=false;sword.userData.r.rotation.set(Math.PI/2-.5,0,0);G.pick=false;hero2.g.visible=false;hero.g.scale.setScalar(1);G.intro=0;document.body.classList.add('intro');setTimeout(()=>document.body.classList.remove('intro'),2200);backSword.visible=false;$('title').style.display='none';$('cls').style.display='none';G.title=false;document.body.classList.remove('titling');reset();P.face=YAW;setWeapon(G.cls)}
+function startGame(){hero.setPalette(G.cls==='bow'?'cyan':'rose');$('xF').style.display='none';flyA.visible=false;sword.userData.r.rotation.set(Math.PI/2-.5,0,0);G.pick=false;hero2.g.visible=false;hero.g.scale.setScalar(1);G.intro=0;document.body.classList.add('intro');setTimeout(()=>document.body.classList.remove('intro'),2200);backSword.visible=false;$('title').style.display='none';$('cls').style.display='none';G.title=false;document.body.classList.remove('titling');reset();P.face=YAW;setWeapon(G.cls)}
 try{G.cls=localStorage.getItem('gemArenaCls')||'sword'}catch(e){G.cls='sword'}
 function showClass(){const tt=$('title');tt.animate([{opacity:1},{opacity:0}],{duration:250}).onfinish=()=>{tt.style.display='none'};$('cls').style.display='grid';G.pick=true;G.pk=0;G.clsShown=null;G.clsHot=false;G.clsArm=performance.now()+900;markCls(G.cls);document.querySelectorAll('#cls .cl').forEach(b=>b.classList.remove('on'))}
 function markCls(c){if(G.clsShown!==c){G.clsShown=c;(c==='sword'?hero:hero2).play('idle');(c==='sword'?hero2:hero).play('idle')}G.cls=c;setWeapon(c);document.querySelectorAll('#cls .cl').forEach(b=>b.classList.toggle('on',b.dataset.c===c))}
