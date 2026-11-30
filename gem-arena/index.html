@@ -929,7 +929,7 @@ const UPS={dmg:['sharper gems','+20% damage'],speed:['quick hands','attacks 15% 
   xslash:['x slash','sword skill: leap in and carve an X, two cuts then a burst',3,1,1,1],
   xmark:['x mark','sword skill: carve a giant X into the ground, spikes burst along it',3,1,1],triplex:['triple x','sword skill: three X slashes fly at the enemy',3,1,1],
   rush:['crescent rush','sword skill: three zig-zag dash slashes, then a spin',3,1,1],rising:['rising moon','sword skill: leap up with a rising slash that launches enemies',3,1,1],
-  blink:['prism step','sword skill: blink behind up to 5 enemies, cutting each',3,1,1],cleave:['moon cleave','sword skill: overhead slam sends a crescent wave along the ground',3,1,1]};
+  blink:['prism step','sword skill: blink behind up to 5 enemies and mark them; every mark shatters when you land back (lv 3: they shatter twice)',3,1,1],cleave:['moon cleave','sword skill: overhead slam sends a crescent wave along the ground',3,1,1]};
 Object.assign(UPS,{critd:['facet edge','crits hit 25% harder (crit chance is maxed)'],eagle:['eagle eye','see further and shoot from further away',3],
   fan:['arrow fan','bow skill: a wide fan of arrows bursts out',3,1,2],rain:['arrow rain','bow skill: arrows pour down on the enemy',3,1,2],
   snipe:['piercing shot','bow skill: one huge arrow pierces everything in a line',3,1,2],leap:['back flip','bow skill: flip away and fire three arrows',3,1,2]});
@@ -1081,10 +1081,18 @@ function moveTick(dt){const m=P.mv,lv=m.lv;m.t+=dt;m.vx=m.vz=0;P.face=Math.atan2
       if(d<3.4+e.T.r&&angDiff(P.face,Math.atan2(ddx,ddz))<1.2){if(!e.T.boss)e.lift=1;hitEnemy(e,50+20*lv,{x:P.x,z:P.z,kb:2,el:P.el,bonus:1,kind:'sword'})}}})}
   if(m.k==='blink'){if(!m.list){const O=P.aimPt||P;m.list=enemies.filter(e=>e.state!=='spawn'&&e.state!=='dead'&&Math.hypot(e.x-P.x,e.z-P.z)<12).sort((a,b)=>Math.hypot(a.x-O.x,a.z-O.z)-Math.hypot(b.x-O.x,b.z-O.z)).slice(0,5)}
     m.list.forEach((e,i)=>fireOnce(m,'b'+i,.08+i*.15,()=>{if(e.state==='dead')return;afterimage();const ddx=e.x-P.x,ddz=e.z-P.z,L=Math.hypot(ddx,ddz)||1;P.x=e.x+ddx/L*1.3;P.z=e.z+ddz/L*1.3;m.dx=-ddx/L;m.dz=-ddz/L;P.face=Math.atan2(m.dx,m.dz);
-      slashFx(false,i%2?-.5:.5,1,i%2?1:-1);hitEnemy(e,35+15*lv,{x:P.x,z:P.z,kb:4,el:P.el,bonus:1,kind:'sword'});trail(P.x,1,P.z,P.el,.4,1.4);sfx('roll')}));
-    fireOnce(m,'home',.08+m.list.length*.15+.1,()=>{afterimage();P.x=m.ox;P.z=m.oz;ringFx(P.x,P.z,EL[P.el].hex,.3,1.6,.3,.8)})}
+      slashFx(false,i%2?-.5:.5,1,i%2?1:-1);markPrism(e,35+15*lv);trail(P.x,1,P.z,P.el,.4,1.4);sfx('roll')}));
+    fireOnce(m,'home',.08+m.list.length*.15+.1,()=>{afterimage();P.x=m.ox;P.z=m.oz;ringFx(P.x,P.z,EL[P.el].hex,.3,1.6,.3,.8);const o3=new THREE.Object3D();scene.add(o3);fx.push({m:o3,t:0,life:.7,kind:'ppop',list:m.list.slice(),lv})})}
   if(m.k==='cleave'){if(m.t<.35){m.vx=m.dx*5.5;m.vz=m.dz*5.5}fireOnce(m,'slam',.38,()=>{slashFx(false,Math.PI/2,1.5,-1);ringFx(P.x+m.dx*1.4,P.z+m.dz*1.4,EL[P.el].hex,.3,2.2,.3,.8);cWave(P.x+m.dx,P.z+m.dz,m.dx,m.dz,P.el,lv);shake=Math.max(shake,.3);sfx('slam')})}
   if(m.t>=MOVES[m.k].len)P.mv=null}
+// prism step: cuts only mark (enemy freezes, a crystal hangs over it); everything shatters together once the hero is back
+const PMARK_G=gemGeo([[0,0],[.16,.1],[.18,.26],[0,.5]],4);
+function markPrism(e,dmg){if(e.state==='dead')return;e.pmark=(e.pmark||0)+dmg;e.stun=Math.max(e.stun||0,1.6);e.flash.value=.7;e.shakeT=.15;
+  if(!e.pmk){const mk=new THREE.Mesh(PMARK_G,ARROW_M.gem);mk.position.y=e.T.size*1.2+.25;mk.scale.setScalar(1.2);e.g.add(mk);e.pmk=mk}}
+function prismPop(e,frac,big){if(e.state==='dead'||!e.pmark)return;const d=Math.round(e.pmark*frac);
+  slashFx(false,.85,.45*(big?1.3:1),-1,{x:e.x,z:e.z,ang:Math.random()*6.28,y:.9,life:.3});slashFx(false,-.85,.45*(big?1.3:1),1,{x:e.x,z:e.z,ang:Math.random()*6.28,y:.9,life:.3});
+  ringFx(e.x,e.z,0xffe2a0,.3,big?2.6:1.8,.3,.9);for(let i=0;i<8;i++){const m2=new THREE.Mesh(shardG,ARROW_M.gem),a=Math.random()*6.28,sp=rnd(3,6);m2.position.set(e.x,rnd(.6,1.6),e.z);scene.add(m2);shards.push({m:m2,vx:Math.cos(a)*sp,vz:Math.sin(a)*sp,vy:rnd(3,6),rx:rnd(-8,8),rz:rnd(-8,8),t:0,life:rnd(.5,.8)})}
+  hitEnemy(e,d,{x:e.x+rnd(-.1,.1),z:e.z+rnd(-.1,.1),kb:big?9:6,el:P.el,bonus:1,kind:'skill'})}
 function arcHit(dmg,reach,ang=1.3){for(const e of [...enemies,...rocks]){if(e.state==='spawn'||e.state==='dead')continue;const dx=e.x-P.x,dz=e.z-P.z,d=Math.hypot(dx,dz);
   if(d<reach+e.T.r&&(d<e.T.r+.6||angDiff(P.face,Math.atan2(dx,dz))<ang)){if(e.isRock)hitRock(e,dmg);else hitEnemy(e,dmg,{x:P.x,z:P.z,kb:7,el:P.el,bonus:1,kind:'sword'})}}}
 function xBurst(){slashFx(false,.85,1.35,-1);slashFx(false,-.85,1.35,1);arcHit(70+30*U.xslash,3.4,1.7);ringFx(P.x+P.xdx*2,P.z+P.xdz*2,0xffffff,.4,3,.3,.9);shake=Math.max(shake,.35);hs(.09);sfx('slam');sfx('weak')}
@@ -1557,6 +1565,9 @@ function tickFx(dt){
       for(const rk of [...rocks]){if(!f.hit.has(rk)&&Math.hypot(rk.x-f.x,rk.z-f.z)<r+rk.T.r){f.hit.add(rk);hitRock(rk,60)}}
       if(f.t>=f.life){for(const q of f.ms){const p2=q.m.position;shards.push({m:q.m,vx:Math.sin(q.a)*rnd(3,6),vz:Math.cos(q.a)*rnd(3,6),vy:rnd(2,5),rx:rnd(-8,8),rz:rnd(-8,8),t:0,life:rnd(.4,.7)});if(Math.random()<.4)trail(p2.x,p2.y,p2.z,f.el,.3,1.3)}f.ms=[]}}
     else if(f.kind==='cres'){f.m.scale.setScalar(f.base*(.85+.15*easeOut(clamp(f.t/f.rev))));f.blade.scale.y=1-.85*seg(f.t,f.life-.14,f.life);f.gl.material.opacity=.32*clamp(f.t/f.rev)*(1-k4)}
+    else if(f.kind==='ppop'){if(!f.p1&&f.t>=.16){f.p1=1;for(const e of f.list)prismPop(e,1,false);shake=Math.max(shake,.35);hs(.08);sfx('shatter');sfx('slam')}
+      if(f.lv>=3&&!f.p2&&f.t>=.44){f.p2=1;for(const e of f.list)prismPop(e,.6,true);shake=Math.max(shake,.4);sfx('shatter')}
+      if(f.t>=f.life||(f.p1&&f.lv<3)){for(const e of f.list){if(e.pmk){e.g.remove(e.pmk);e.pmk=null}e.pmark=0}if(f.p1&&f.lv<3)f.t=f.life}}
     else if(f.kind==='burst'){f.m.scale.setScalar(f.r0+(f.r1-f.r0)*easeOut(k4));f.mat.opacity=(1-k4)*(1-k4)}
     else if(f.kind==='bolt'){f.mat.opacity=1-k4}
     else if(f.kind==='ghost'){f.mat.opacity=.4*(1-k4)*(1-k4)}
