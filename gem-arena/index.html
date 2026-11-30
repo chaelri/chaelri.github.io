@@ -221,14 +221,14 @@ body.hudB .rb svg{stroke:var(--hc)}
 body.hudB #lvB small{color:var(--hc);opacity:.8}body.hudB #lvB b{color:#FFE3A3;font:400 italic 24px/1 'Editors Note',serif}
 body.hudB .rb kbd{background:rgba(36,26,16,.85);color:var(--hc);box-shadow:0 0 0 1px rgba(255,248,236,.25)}
 body.hudB #stB,body.hudB #pz,body.hudB #snd{background:rgba(36,26,16,.55);box-shadow:0 4px 12px rgba(30,22,12,.3)}
-/* combo: sits beside the hero, "combo!" label, draining timer */
-#combo{top:32%;left:calc(50% + 96px);display:grid;grid-template-columns:auto auto;align-items:baseline;column-gap:8px;row-gap:4px;color:#FFF8EC;text-shadow:0 2px 10px rgba(40,30,10,.7)}
-#combo b{font:400 italic 61px/.9 'Editors Note',serif}
-#combo small{margin:0;font:700 24px/1 Fredoka,sans-serif;letter-spacing:.02em;text-transform:none;color:inherit;transform:rotate(-6deg);display:inline-block}
-#combo .ct{grid-column:1/-1;display:block;height:6px;width:100%;min-width:120px;border-radius:999px;background:rgba(36,26,16,.45);overflow:hidden;box-shadow:0 2px 6px rgba(40,30,10,.35)}
+/* combo: beside the hero, "combo / ×18" with a draining underline, slightly tilted */
+#combo{top:30%;left:calc(50% + 150px);display:flex;flex-direction:column;align-items:flex-start;color:#FFE08A;text-shadow:0 2px 10px rgba(40,30,10,.7);rotate:-4deg}
+#combo small{margin:0 0 0 4px;font:700 15px/1 Fredoka,sans-serif;letter-spacing:0;text-transform:none;color:#FFF8EC}
+#combo b{font:400 italic 61px/.95 'Editors Note',serif}#combo b em{font-size:38px;margin-right:2px}
+#combo .ct{display:block;height:4px;width:100%;border-radius:999px;background:rgba(36,26,16,.45);overflow:hidden}
 #combo .ct i{display:block;height:100%;width:calc(var(--ct,1)*100%);border-radius:inherit;background:currentColor}
-#combo.hot{color:#FFE08A}
-@media(max-width:760px){#combo{top:24%;left:calc(50% + 48px)}#combo b{font-size:38px}#combo small{font-size:15px}#combo .ct{min-width:80px;height:4px}}
+#combo.hot{color:#ffb3d1}
+@media(max-width:760px){#combo{top:22%;left:calc(50% + 48px)}#combo b{font-size:38px}#combo b em{font-size:24px}#combo small{font-size:12px}}
 
 /* bottom bar options (tlw): bar2 slim, bar3 gem plates, bar4 glass pill */
 body.bar2 #hud{background:none;padding:8px}
@@ -247,13 +247,16 @@ body.bar3 #hpBar{height:18px;border-radius:0;clip-path:polygon(9px 0,calc(100% -
 body.bar3 #hpFill{background:linear-gradient(180deg,#ffb3d1 0 35%,#f472b6 36% 60%,#db2777 61%)}
 body.bar4 #hud{background:rgba(36,26,16,.55);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-radius:999px;padding:8px 12px 8px 8px;box-shadow:0 8px 24px rgba(20,14,8,.3),inset 0 0 0 1px rgba(255,248,236,.14)}
 
-/* barG: gem-plate skill buttons (used with the slim bar) */
+/* barG: cut-gem skill buttons (rose roll, gold ultimate, violet skills); a dark veil drains top to bottom while cooling */
 body.barG #hud{--hex:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
-body.barG #hud .rb{width:54px;height:62px;background:none;box-shadow:none;filter:drop-shadow(0 4px 6px rgba(30,22,12,.45))}
-body.barG #hud .rb::before{inset:0;clip-path:var(--hex);background:linear-gradient(160deg,#ffe8b0 0 25%,#f5c76b 26% 50%,#d39a2a 51% 72%,#9a6a0a 73%)}
-body.barG #hud .rb::after{content:'';position:absolute;inset:4px;clip-path:var(--hex);background:conic-gradient(rgba(54,32,40,.92) calc(var(--p,1)*360deg),rgba(54,32,40,.55) 0)}
-body.barG #hud .rb.nova::after{background:conic-gradient(rgba(54,32,40,.92) calc(var(--p,0)*360deg),rgba(54,32,40,.55) 0)}
-body.barG #hud .rb svg{z-index:1}body.barG #hud .rb kbd{z-index:2}
+body.barG #hud .rb{--g1:#d9cbff;--g2:#a78bfa;--g3:#7c5cd6;--g4:#4a3386;width:54px;height:62px;background:none;box-shadow:none;margin-bottom:16px;filter:drop-shadow(0 4px 6px rgba(30,22,12,.45))}
+body.barG #hud #roll{--g1:#ffc2dc;--g2:#f472b6;--g3:#db2777;--g4:#8f1450}body.barG #hud .rb.nova{--g1:#fff0c2;--g2:#f5c76b;--g3:#d39a2a;--g4:#8a5a08}
+body.barG #hud .rb::before{inset:0;clip-path:var(--hex);background:linear-gradient(160deg,var(--g1) 0 24%,var(--g2) 25% 48%,var(--g3) 49% 72%,var(--g4) 73%)}
+body.barG #hud .rb::after{content:'';position:absolute;inset:0;clip-path:var(--hex);background:linear-gradient(rgba(30,20,24,.72),rgba(30,20,24,.72)) top/100% calc((1 - var(--p,1))*100%) no-repeat}
+body.barG #hud .rb.nova::after{background:linear-gradient(rgba(30,20,24,.72),rgba(30,20,24,.72)) top/100% calc((1 - var(--p,0))*100%) no-repeat}
+body.barG #hud .rb svg{z-index:1;stroke:#FFF8EC;filter:drop-shadow(0 1px 2px rgba(60,20,30,.7))}
+body.barG #hud .rb kbd{z-index:2;top:auto;right:auto;left:50%;translate:-50% 0;bottom:-20px;background:none;box-shadow:none;color:#FFF8EC;text-shadow:0 1px 4px rgba(40,30,10,.8)}
+body.barG #hud .rb.nova.full{animation:none;filter:drop-shadow(0 0 10px rgba(255,224,138,.8)) drop-shadow(0 4px 6px rgba(30,22,12,.45))}
 body.bar4 #hud .rb,body.bar4 #lvB{box-shadow:none}body.bar4 #hud .rb::before,body.bar4 #lvB::before{background:#3a2c1e}
 
 
@@ -844,7 +847,7 @@ function drawNums(dt){for(const n of [...nums]){n.t+=dt;n.vy+=760*dt;n.ox+=n.vx*
   n.el.style.transform=`translate(${(v3.x*.5+.5)*innerWidth+n.ox+sh}px,${(-v3.y*.5+.5)*innerHeight+n.oy}px) translate(-50%,-50%) scale(${pop})`;n.el.style.opacity=1-seg(n.t,n.life*.65,n.life);
   if(n.t>n.life){n.el.remove();n.dead=1}}nums=nums.filter(n=>!n.dead)}
 function streak(txt){const el=$('streak');el.textContent=txt;el.getAnimations().forEach(a=>a.cancel());el.animate([{opacity:0,transform:'scale(.5)'},{opacity:1,transform:'scale(1.15)',offset:.15},{opacity:1,transform:'scale(1)',offset:.3},{opacity:1,offset:.7},{opacity:0,transform:'translateY(-16px)'}],{duration:1500,easing:'ease-out'});sfx('wave')}
-function showCombo(){const c=$('combo');if(P.combo<3){c.style.opacity=0;return}c.innerHTML=`<b>${P.combo}</b><small>combo!</small><i class="ct"><i></i></i>`;c.classList.toggle('hot',P.combo>=15);c.style.opacity=1;
+function showCombo(){const c=$('combo');if(P.combo<3){c.style.opacity=0;return}c.innerHTML=`<small>combo</small><b><em>×</em>${P.combo}</b><i class="ct"><i></i></i>`;c.classList.toggle('hot',P.combo>=15);c.style.opacity=1;
   c.getAnimations().forEach(a=>a.cancel());c.animate([{transform:'scale(1.35)'},{transform:'scale(1)'}],{duration:180,easing:'cubic-bezier(.2,.8,.2,1.4)'})}
 
 // player HP bar: fill drops at once, a white chunk shows what was lost and drains after a beat, the bar shakes
