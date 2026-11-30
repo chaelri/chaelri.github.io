@@ -187,7 +187,9 @@ body.look #snd,body.look #title,body.look #tlwFab,body.look #tlwPanel,body.look 
 #meB svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#meB .bag{display:flex;flex-wrap:wrap;gap:8px}
 #meB .bag button,#meB .bag span{border:0;border-radius:999px;background:var(--inner);color:var(--text);font:500 15px Fredoka,sans-serif;padding:8px 16px;display:inline-flex;gap:8px;align-items:center}#meB .bag button{cursor:pointer}#meB .bag button.sel{background:var(--text);color:var(--on)}
 #meB .hint{color:var(--mute);font-size:15px;margin:8px 0 0}
-#cls{padding:0;place-items:stretch}#cls .clw{position:relative;height:100%;display:flex;flex-direction:column;align-items:center}
+#cls{padding:0;place-items:stretch}#cls h2,#cls .cl,#cls .back{animation:clIn .5s .45s both cubic-bezier(.2,.8,.2,1)}#cls .cl[data-c=bow]{animation-delay:.6s}@keyframes clIn{from{opacity:0;translate:0 16px}}
+body.intro #stats{animation:hudIn .6s .5s both cubic-bezier(.2,.8,.2,1);--dy:-24px}body.intro #hud{animation:hudIn .6s .75s both cubic-bezier(.2,.8,.2,1);--dy:32px}body.intro #stB{animation:hudIn .45s .95s both;--dy:-16px}body.intro #pz{animation:hudIn .45s 1.05s both;--dy:-16px}body.intro #snd{animation:hudIn .45s 1.15s both;--dy:-16px}
+@keyframes hudIn{from{opacity:0;translate:0 var(--dy)}}#cls .clw{position:relative;height:100%;display:flex;flex-direction:column;align-items:center}
 #cls h2{font:400 italic 61px/1 'Editors Note',serif;color:#FFF8EC;text-shadow:0 4px 16px rgba(60,42,28,.5);margin:0;padding-top:6vh;pointer-events:none}#cls h2 b{color:var(--gold);font-weight:400}
 #cls .clc{flex:1;width:100%;max-width:900px;display:flex}
 .cl{flex:1;background:none;border:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:8px;padding:0 16px 13vh;text-align:center;color:#FFF8EC;font:inherit;cursor:pointer;opacity:.55;transition:opacity .2s}
@@ -1097,13 +1099,19 @@ function showTitle(){reset(true);closeMe();$('cls').style.display='none';G.title
   let best={wave:0,kills:0};try{best=JSON.parse(localStorage.getItem('gemArenaBest')||'{"wave":0,"kills":0}')}catch(er){}
   $('bestT').innerHTML=best.wave?`best run: wave <b>${best.wave}</b>, <b>${best.kills}</b> kills`:'survive the waves. attacks are automatic.';
   $('pal').innerHTML=Object.entries(PALS).map(([k,p])=>`<button data-k="${k}" class="${k===palKey?'on':''}" style="background:linear-gradient(135deg,${p[0]},${p[1]})" aria-label="${k}"></button>`).join('')}
-function startGame(){G.pick=false;hero2.g.visible=false;hero.g.scale.setScalar(1);backSword.visible=false;$('title').style.display='none';$('cls').style.display='none';G.title=false;document.body.classList.remove('titling');reset();setWeapon(G.cls)}
+function pickPose(h,c,on,t){const{arms,elbows,spine,neck}=h.parts,[aL,aR]=arms,[eL,eR]=elbows,sr=sword.userData.r;
+  if(c==='sword'){sword.rotation.set(0,0,0);if(!on){aR.rotation.set(-.9,0,.7);eR.rotation.set(-2.4,0,0);sr.rotation.set(2.8,0,-.6);return}
+    const u=t%2.4,sw=u<.12?ease(u/.12):u<.5?1:u<.9?1-ease((u-.5)/.4):0,L=(a,b)=>a+(b-a)*sw;
+    aR.rotation.set(L(-.9,.95),0,L(.7,.3));eR.rotation.set(L(-2.4,-.15),0,0);sr.rotation.set(L(2.8,Math.PI/2-.5+1.6),0,L(-.6,0));spine.rotation.x+=.35*sw;neck.rotation.x-=.25*sw}
+  else{if(!on){setString(0);return}const u=t%2.2,draw=u<.9?ease(u/.9):u<1.4?1:0,rec=u>=1.4&&u<1.8?1-(u-1.4)/.4:0;
+    aL.rotation.set(-1.5,0,0);eL.rotation.set(0,0,0);aR.rotation.set(-1.45+rec*.3,0,-.2-draw*.15);eR.rotation.set(0,0,-(.35+2.1*draw)*(1-rec*.6));spine.rotation.y=.35;neck.rotation.y=-.3;setString(draw)}}
+function startGame(){sword.userData.r.rotation.set(Math.PI/2-.5,0,0);G.pick=false;hero2.g.visible=false;hero.g.scale.setScalar(1);G.intro=0;document.body.classList.add('intro');setTimeout(()=>document.body.classList.remove('intro'),2200);backSword.visible=false;$('title').style.display='none';$('cls').style.display='none';G.title=false;document.body.classList.remove('titling');reset();P.face=YAW;setWeapon(G.cls)}
 try{G.cls=localStorage.getItem('gemArenaCls')||'sword'}catch(e){G.cls='sword'}
-function showClass(){$('title').style.display='none';$('cls').style.display='grid';G.pick=true;G.clsShown=null;markCls(G.cls)}
-function markCls(c){if(G.clsShown!==c){G.clsShown=c;(c==='sword'?hero:hero2).play('idle2');(c==='sword'?hero2:hero).play('idle')}G.cls=c;setWeapon(c);document.querySelectorAll('#cls .cl').forEach(b=>b.classList.toggle('on',b.dataset.c===c))}
-function pickClass(c){markCls(c);try{localStorage.setItem('gemArenaCls',c)}catch(e){}startGame()}
+function showClass(){const tt=$('title');tt.animate([{opacity:1},{opacity:0}],{duration:250}).onfinish=()=>{tt.style.display='none'};$('cls').style.display='grid';G.pick=true;G.pk=0;G.clsShown=null;markCls(G.cls)}
+function markCls(c){if(G.clsShown!==c){G.clsShown=c;(c==='sword'?hero:hero2).play('idle');(c==='sword'?hero2:hero).play('idle')}G.cls=c;setWeapon(c);document.querySelectorAll('#cls .cl').forEach(b=>b.classList.toggle('on',b.dataset.c===c))}
+function pickClass(c){if(G.going!=null||!G.pick)return;markCls(c);try{localStorage.setItem('gemArenaCls',c)}catch(e){}G.going=0;const cl=$('cls');cl.animate([{opacity:1},{opacity:0}],{duration:350,fill:'forwards'}).onfinish=a=>{cl.style.display='none';a.target.cancel()}}
 document.querySelectorAll('#cls .cl').forEach(b=>{b.onclick=()=>pickClass(b.dataset.c);b.onpointerenter=()=>markCls(b.dataset.c)});
-$('clBack').onclick=()=>{G.pick=false;hero.play('idle3');$('cls').style.display='none';$('title').style.display='grid'};
+$('clBack').onclick=()=>{G.pick=false;G.pk=0;hero.play('idle3');$('cls').style.display='none';$('title').style.display='grid'};
 $('pal').onclick=e=>{const b=e.target.closest('button');if(!b)return;palKey=b.dataset.k;hero.setPalette(palKey);try{localStorage.setItem('gemArenaPal',palKey)}catch(er){}document.querySelectorAll('#pal button').forEach(x=>x.classList.toggle('on',x===b));hero.play('jump2')};
 $('play').onclick=()=>{audio();showClass()};
 $('title').addEventListener('click',e=>{if(!e.target.closest('#pal,#play,#tSet'))$('play').click()});
@@ -1145,7 +1153,7 @@ joyEl.addEventListener('pointermove',e=>{if(e.pointerId===joyId)joyMove(e)});
 const joyEnd=e=>{if(e.pointerId!==joyId)return;joyId=null;joy.x=joy.y=0;knob.style.transform=''};
 joyEl.addEventListener('pointerup',joyEnd);joyEl.addEventListener('pointercancel',joyEnd);
 
-const YAW=Math.PI/4,PITCH=.86,camT=new THREE.Vector3(),camDist=()=>G.look?7.5:G.demo?(innerWidth<innerHeight?24:17):G.pick?(innerWidth<innerHeight?17:10):G.title?(innerWidth<innerHeight?19:14):(innerWidth<innerHeight?34:24)*(1+.12*U.eagle);
+const PKE=()=>ease(clamp(G.pk||0)),YAW=Math.PI/4,PITCH=.86,camT=new THREE.Vector3(),camDist=()=>G.look?7.5:G.demo?(innerWidth<innerHeight?24:17):G.title?(innerWidth<innerHeight?19-2*PKE():14-4*PKE()):(innerWidth<innerHeight?34:24)*(1+.12*U.eagle)*(G.intro<1?.42+.58*ease(G.intro):1);
 const ONE=new THREE.Vector3(1,1,1),GRIP=new THREE.Vector3(),GRIP2=new THREE.Vector3();
 
 // ================= update =================
@@ -1465,7 +1473,7 @@ function camStep(dt){
   const c=ease(clamp(cine.c)),yaw=angLerp(YAW,cine.yaw,c),pitch=PITCH+(.42-PITCH)*c;
   camT.lerp(new THREE.Vector3(P.x,0,P.z),1-Math.exp(-(6+8*c)*dt));shake=Math.max(0,shake-dt*1.2);
   const D=camDist()*(1-.4*c),sx2=rnd(-.5,.5)*shake,sy2=rnd(-.5,.5)*shake;
-  camera.position.set(camT.x+Math.sin(yaw)*Math.cos(pitch)*D+sx2,Math.sin(pitch)*D+sy2,camT.z+Math.cos(yaw)*Math.cos(pitch)*D);camera.lookAt(camT.x,(G.look?.9:G.pick?1:G.title?.4:.8)+.4*c,camT.z);
+  camera.position.set(camT.x+Math.sin(yaw)*Math.cos(pitch)*D+sx2,Math.sin(pitch)*D+sy2,camT.z+Math.cos(yaw)*Math.cos(pitch)*D);camera.lookAt(camT.x,(G.look?.9:G.title?.4+.6*PKE():.8)+.4*c,camT.z);
   sun.position.set(camT.x+16,12,camT.z-4);sun.target.position.copy(camT);
 }
 
@@ -1476,10 +1484,11 @@ renderer.setAnimationLoop(()=>{let real=clock.getDelta();if(FPS_CAP){acc0+=real;
   frAvg+=(real*1000-frAvg)*.05;if(++frN>90){frN=0;const np=frAvg>24?Math.max(1,PR-.25):frAvg<14&&PR<PR_MAX?Math.min(PR_MAX,PR+.25):PR;if(np!==PR){PR=np;renderer.setPixelRatio(PR);composer.setPixelRatio&&composer.setPixelRatio(PR);composer.setSize(innerWidth,innerHeight)}}
   real=Math.min(real,.2)*SLOW;const nSub=Math.max(1,Math.ceil(real/.034)),t=clock.elapsedTime;let raw=real/nSub;
   for(let si=0;si<nSub;si++){const dt=(hitStop>0?raw*.06:raw)*(G.slowmo>0?.3:1);if(G.slowmo>0)G.slowmo-=raw;hitStop=Math.max(0,hitStop-raw);hsCD-=raw; // hit-stop: a short freeze on a solid hit, rate-limited
-  if(!G.paused)step(dt,t,raw);else if(G.title&&si===0&&G.pick){hero.update(raw);hero2.update(raw);sword.visible=true;bow.visible=false;backSword.visible=false;hero2.g.visible=true;const rx=Math.cos(YAW)*1.8,rz=-Math.sin(YAW)*1.8;hero.g.position.set(P.x-rx,0,P.z-rz);hero2.g.position.set(P.x+rx,0,P.z+rz);
-    for(const[h,c]of[[hero,'sword'],[hero2,'bow']]){const on=G.cls===c,k=1-Math.exp(-10*raw);h.g.scale.setScalar(h.g.scale.x+((on?1.12:.88)-h.g.scale.x)*k);h.g.rotation.y=YAW+(c==='sword'?-.25:.25)+Math.sin(t*.8+(c==='bow'?2:0))*.1}}
+  if(!G.paused)step(dt,t,raw);else if(G.title&&si===0&&G.pick){hero.update(raw);hero2.update(raw);sword.visible=true;bow.visible=false;backSword.visible=false;G.pk=Math.min(1,(G.pk||0)+raw/.8);const pe=PKE(),k2=clamp((G.pk-.3)/.5),rx=Math.cos(YAW),rz=-Math.sin(YAW);hero2.g.visible=G.pk>.3;hero.g.position.set(P.x-rx*1.8*pe,0,P.z-rz*1.8*pe);hero2.g.position.set(P.x+rx*1.8,7*(1-k2*k2),P.z+rz*1.8);
+    for(const[h,c]of[[hero,'sword'],[hero2,'bow']]){const on=G.cls===c,k=1-Math.exp(-10*raw);h.g.scale.setScalar(h.g.scale.x+((on?1.12:.88)-h.g.scale.x)*k);h.g.rotation.y=YAW+(c==='sword'?-.25:.25)+Math.sin(t*.8+(c==='bow'?2:0))*.1;pickPose(h,c,on,t)}
+    if(G.going!=null){G.going+=raw;const g=ease(clamp(G.going/.7)),me=G.cls==='bow'?hero2:hero,ot=me===hero?hero2:hero;me.g.position.x+=(P.x-me.g.position.x)*g;me.g.position.z+=(P.z-me.g.position.z)*g;me.g.scale.setScalar(1.12-.12*g);ot.g.scale.setScalar(.88*(1-g));me.g.rotation.y+=(YAW-me.g.rotation.y)*g;if(G.going>=.7){G.going=null;startGame()}}}
   else if(G.title&&si===0){hero2.g.visible=false;hero.g.scale.setScalar(1);hero.update(raw);if(P.weapon==='sword'){const ar=armR.rotation,er=elR.rotation;armL.rotation.set(ar.x,-ar.y,-ar.z);elL.rotation.set(er.x,-er.y,-er.z);armR.rotation.set(0,0,armR.userData.s*.1);elR.rotation.set(-.12,0,0)}sword.visible=false;backSword.visible=P.weapon==='sword';hero.g.position.set(P.x,0,P.z);hero.g.rotation.y=YAW+Math.sin(t*.5)*.35;if(G.look){if(EVO.aura)EVO.aura.rotation.z+=raw*1.5;evoTick(t)}}}
-  raw=real;tickGems(t);GU.uT.value=t;GU.uP.value.set(P.x,P.z);camStep(raw);composer.render();if(window.__arena&&__arena.onFrame)__arena.onFrame(renderer.domElement);drawNums(raw);drawEdges();
+  raw=real;if(G.intro<1)G.intro=Math.min(1,G.intro+raw/1.3);tickGems(t);GU.uT.value=t;GU.uP.value.set(P.x,P.z);camStep(raw);composer.render();if(window.__arena&&__arena.onFrame)__arena.onFrame(renderer.domElement);drawNums(raw);drawEdges();
   hudT+=raw;if(hudT>.25){hudT=0;const pop=(el,v)=>{if(el.textContent!==String(v)){el.textContent=v;el.animate([{transform:'scale(1.45)'},{transform:'scale(1)'}],{duration:260,easing:'cubic-bezier(.2,.8,.2,1.4)'})}};pop($('killT'),G.kills);pop($('waveT'),G.wave);$('timeT').textContent=fmt(G.time);$('nova').style.setProperty('--p',P.charge);$('wbF').style.width=((G.time%25)/25*100)+'%';$('xpFill').style.width=(P.charge*100)+'%';$('xpBar').classList.toggle('full',P.charge>=1);$('xpBar').title='ultimate charge (F)';document.querySelectorAll('#acts .act').forEach(b=>{const k=b.dataset.k,mx=(P.acdMax&&P.acdMax[k])||1;b.style.setProperty('--p',1-(P.acd[k]||0)/mx);b.classList.toggle('off',clsOf(k)!==P.weapon)});{const cdm={bolt:2.5,pulse:5.5-.75*U.pulse,meteor:6.5-(U.meteor-1),turret:12-1.5*(U.turret-1)},own=['orbit','bolt','pulse','meteor','turret'].filter(k=>U[k]),key=own.map(k=>k+U[k]).join(),box=$('skills');
   if(box.dataset.key!==key){box.dataset.key=key;box.innerHTML=own.map(k=>`<span class="sk" data-k="${k}" title="${UPS[k][0]} · lv ${U[k]}"><svg viewBox="0 0 24 24">${SKI[k]}</svg><b>${U[k]}</b></span>`).join('')}
   box.querySelectorAll('.sk').forEach(el=>{const k=el.dataset.k;el.style.setProperty('--p',k==='orbit'?1:clamp(1-Math.max(0,SKT[k])/cdm[k]))})}$('nova').classList.toggle('full',P.charge>=1)}});
