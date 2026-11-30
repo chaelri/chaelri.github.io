@@ -641,7 +641,7 @@ forest(o,world,(x,z)=>{const d=Math.max(Math.abs(x),Math.abs(z));return d>24&&d<
 }
 
 // ================= elements =================
-const EL={fire:{beats:'nature',c:'#ff7a45',blade:['#ffc2a0','#b8401a'],hex:0xff7a45},water:{beats:'fire',c:'#4cc3ff',blade:['#c6ecff','#2a74ad'],hex:0x4cc3ff},nature:{beats:'water',c:'#5fe08f',blade:['#c2f5d3','#1f8a4c'],hex:0x5fe08f}};
+const EL={fire:{beats:'nature',c:'#ff7a45',blade:['#ffc2a0','#b8401a'],hex:0xff7a45},water:{beats:'fire',c:'#4cc3ff',blade:['#c6ecff','#2a74ad'],hex:0x4cc3ff},nature:{beats:'water',c:'#5fe08f',blade:['#c2f5d3','#1f8a4c'],hex:0x5fe08f},gem:{beats:null,c:'#ffffff',blade:['#ffffff','#aab6c8'],hex:0xffffff}};
 const ELS=['fire','water','nature'];
 const mult=(a,d)=>EL[a].beats===d?1.5:EL[d].beats===a?.67:1;
 const counterOf=d=>ELS.find(k=>EL[k].beats===d);
@@ -681,18 +681,18 @@ bow.add(new THREE.Line(stringGeo,new THREE.LineBasicMaterial({color:0xf5e6c8})))
 const ARROW_PROF=[[0,0],[.1,.02],[.11,.08],[.04,.18],[.03,.55],[.13,.62],[.14,.72],[.07,.86],[0,1]];
 const arrowG=gemGeo(ARROW_PROF,5).rotateX(Math.PI/2).translate(0,0,-.5);
 const ARROW_M={};ELS.forEach(k=>ARROW_M[k]=gemMat(EL[k].blade[0],EL[k].blade[1],1.5));
-const TRAIL_M={},trailG=new THREE.OctahedronGeometry(.09);ELS.forEach(k=>TRAIL_M[k]=new THREE.MeshBasicMaterial({color:EL[k].hex,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false}));TRAIL_M.gold=new THREE.MeshBasicMaterial({color:0xf5c76b,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false});
+const TRAIL_M={},trailG=new THREE.OctahedronGeometry(.09);ELS.forEach(k=>TRAIL_M[k]=new THREE.MeshBasicMaterial({color:EL[k].hex,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false}));ARROW_M.gem=gemMat('#ffffff','#9aa8bc',1.5);TRAIL_M.gem=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false});TRAIL_M.gold=new THREE.MeshBasicMaterial({color:0xf5c76b,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false});
 function trail(x,y,z,el,life=.28,sc=1){if(fx.length>420)return;const m=new THREE.Mesh(trailG,TRAIL_M[el]);m.position.set(x+rnd(-.06,.06),y+rnd(-.06,.06),z+rnd(-.06,.06));m.scale.setScalar(sc);m.rotation.set(rnd(0,3),rnd(0,3),0);scene.add(m);fx.push({m,t:0,life,kind:'trail',s0:sc})}
 const nock=new THREE.Mesh(gemGeo(ARROW_PROF,5).scale(.85,.85,.85).rotateX(Math.PI),ARROW_M.fire);bow.add(nock);
 function setString(draw){const p=stringGeo.attributes.position,mid=bowPts[0].y+draw*.42;p.setXYZ(1,0,mid,0);p.needsUpdate=true;nock.position.set(0,mid,0);nock.visible=draw>.05}
 setString(0);
 const bow2=new THREE.Group();bow2.position.set(0,HAND,0);hero2.parts.elbows[0].add(bow2);bow.children.forEach(c=>{if(c.isMesh&&c!==nock)bow2.add(c.clone())});
 const string2=new THREE.BufferGeometry().setFromPoints([bowPts[0],bowPts[0].clone().lerp(bowPts[12],.5),bowPts[12]]);bow2.add(new THREE.Line(string2,new THREE.LineBasicMaterial({color:0xf5e6c8})));
-const nock2=new THREE.Mesh(nock.geometry,ARROW_M.fire);nock2.visible=false;bow2.add(nock2);const flyA=new THREE.Mesh(nock.geometry,ARROW_M.fire);flyA.visible=false;scene.add(flyA);
-const PK={ik:null,fly:0,shot:false,wasRel:false},PICK_M=gemMat('#ffb3d1','#b0245f',1.6);
+const nock2=new THREE.Mesh(nock.geometry,ARROW_M.gem);nock2.visible=false;bow2.add(nock2);const flyA=new THREE.Mesh(nock.geometry,ARROW_M.gem);flyA.visible=false;scene.add(flyA);
+const PK={ik:null,fly:0,shot:false,wasRel:false},PICK_M=ARROW_M.gem;
 
 const WEAP={sword:{range:3,reach:2.7,cd:.24,len:.4,dmg:26},bow:{range:16,cd:.1,len:.5,dmg:20}};
-const P={x:0,z:0,vx:0,vz:0,kx:0,kz:0,face:Math.PI,hp:100,max:100,inv:0,hurtT:0,alive:true,deadT:0,weapon:'sword',elMode:'auto',el:'fire',cd:.4,atkT:-1,tgt:null,fired:false,
+const P={x:0,z:0,vx:0,vz:0,kx:0,kz:0,face:Math.PI,hp:100,max:100,inv:0,hurtT:0,alive:true,deadT:0,weapon:'sword',elMode:'gem',el:'gem',cd:.4,atkT:-1,tgt:null,fired:false,
   roll:0,rollCD:0,rdx:0,rdz:1,burn:0,burnTick:0,chill:0,combo:0,comboT:0,heartT:0,lv:1,xp:0,need:7,charge:0,swings:0,spinT:0,novaT:0,rollMax:.95,stormT:0,stormN:0,stormAcc:0,slots:[],acd:{},dashT:0,whirlT:0,quakeT:0,dHit:new Set(),buff:null,shield:0,xT:0,mv:null};
 const U={critd:0,eagle:0,fan:0,rain:0,snipe:0,leap:0,dmg:0,speed:0,multi:0,pierce:0,arc:0,spin:0,hp:0,move:0,crit:0,status:0,magnet:0,roll:0,nova:0,orbit:0,bolt:0,pulse:0,meteor:0,turret:0,dashs:0,whirl:0,quake:0,xslash:0,xmark:0,triplex:0,rush:0,rising:0,blink:0,cleave:0};
 // growth: every level adds 5% attack; skills hit harder and come back sooner as you level, so late game they out-scale basic attacks
@@ -705,7 +705,7 @@ function applyEl(el){if(P.el===el&&bladeM.userData.el===el)return;P.el=el;bladeM
   document.querySelectorAll('#els .ib[data-e]').forEach(b=>b.querySelector('.pick')&&(b.querySelector('.pick').style.display=P.elMode==='auto'&&b.dataset.e===el?'block':'none'))}
 const NOVA_I='<path d="M12 2v5M12 17v5M2 12h5M17 12h5M5 5l3.5 3.5M15.5 15.5L19 19M5 19l3.5-3.5M15.5 8.5L19 5"/>',STORM_I='<path d="M6 3v10M12 3v14M18 3v10"/><path d="M3 10l3 3 3-3M9 14l3 3 3-3M15 10l3 3 3-3"/>';
 const _setW=setWeapon;setWeapon=w=>{_setW(w);const n=$('nova');n.querySelector('svg:not(.gem)').innerHTML=w==='bow'?STORM_I:NOVA_I;n.setAttribute('aria-label',w==='bow'?'Starfall':'Gem nova');n.title=w==='bow'?'starfall: arrows rain on every enemy near you':'gem nova: elemental blast around you'};
-setWeapon('sword');applyEl('fire');setElMode('auto');
+setWeapon('sword');applyEl('gem');setElMode('auto');
 $('weap').addEventListener('pointerdown',e=>{const b=e.target.closest('.ib');if(b){e.preventDefault();setWeapon(b.dataset.w)}});
 
 $('roll').addEventListener('pointerdown',e=>{e.preventDefault();audio();tryRoll()});
@@ -919,7 +919,7 @@ function spit(e,ang,speed=9){const c=ECOL[e.el].spitter,m=new THREE.Mesh(projG,g
 // xp + level-up upgrades
 const UPS={dmg:['sharper gems','+20% damage'],speed:['quick hands','attacks 15% faster'],multi:['split arrow','+1 arrow per shot'],pierce:['piercing arrows','arrows pass through +1 enemy'],
   arc:['wide slash','sword reaches further and wider'],spin:['whirlwind','every 3rd swing spins all the way round',1],hp:['hardened core','+25 max HP, heal 25'],move:['light step','+12% move speed'],
-  crit:['facet crit','+10% chance to crit for ×2'],status:['elemental mastery','burn hits harder, freeze in 2 hits, root lasts longer'],magnet:['gem magnet','heal gems pull from further and drop more'],
+  crit:['facet crit','+10% chance to crit for ×2'],status:['elemental mastery','burn hits harder, freeze in 2 hits, root lasts longer',0,0,0,1],magnet:['gem magnet','heal gems pull from further and drop more'],
   roll:['nimble','roll cooldown −30%'],nova:['nova core','nova charges 40% faster'],
   orbit:['prism orbit','gems circle you and cut what they touch (+1 gem per level)',3,1],bolt:['chain spark','every 2.5s a spark jumps between enemies (+2 jumps per level)',3,1],
   pulse:['frost pulse','a cold wave knocks back, hurts and slows enemies near you',3,1],meteor:['gem meteor','a big crystal crashes on the toughest enemy',3,1],
@@ -1098,7 +1098,7 @@ $('nova').addEventListener('pointerdown',e=>{e.preventDefault();tryNova()});
 // titan boss every 4th wave
 function spawnBoss(){let x=0,z=0;for(let k=0;k<12;k++){x=rnd(-1,1)*(ARENA-4);z=rnd(-1,1)*(ARENA-4);if(Math.hypot(x-P.x,z-P.z)>12)break}
   spawnEnemy('titan',x,z);const e=enemies[enemies.length-1];G.boss=e;e.cd=2;
-  $('bossE').innerHTML=`<span style="color:${EL[e.el].c};font-weight:600">${e.el}</span> · weak to <span style="color:${EL[counterOf(e.el)].c};font-weight:600">${counterOf(e.el)}</span>`;
+  $('bossE').innerHTML='';
   $('boss').style.display='flex';toast('the <b>titan</b>');sfx('roar');shake=.4}
 
 // element death effects: fire explodes after a warning, water leaves a slowing puddle, nature splits in two
@@ -1224,7 +1224,7 @@ function pickPose(h,c,on,t){const{arms,elbows,spine,neck}=h.parts,[aL,aR]=arms,[
         [.8,[.2,0,-.7,-.7,1.2,1.2,0,.5,.35,-.45,.2]],[1.0,[0,.32,-.6,.3,1.3,1.1,.2,0,.55,.3,.25]],[1.5,[0,.1,-.2,.1,.3,.3,.05,0,.1,0,.12]],[2.2,[0,0,0,0,0,0,0,0,0,0,0]]];
       lowerBody(h,kfLerp(B,u),sg)}
     xf.style.display='none';if(u<.3)PK.x1=PK.x2=PK.x3=false;
-    const px=h.g.position.x,pz=h.g.position.z,fa=h.g.rotation.y,so={x:px,z:pz,ang:fa,y:1.15,mat:PICK_M,hex:0xff8fc0,life:.42,rev:.09};
+    const px=h.g.position.x,pz=h.g.position.z,fa=h.g.rotation.y,so={x:px,z:pz,ang:fa,y:1.15,mat:PICK_M,hex:0xffffff,life:.42,rev:.09};
     if(!PK.x1&&u>=.5){PK.x1=true;slashFx(false,.85,.55,-1,so);sfx('swing')}
     if(!PK.x2&&u>=.8){PK.x2=true;slashFx(false,-.85,.55,1,so);sfx('swing')}
     if(!PK.x3&&u>=.95){PK.x3=true;slashFx(false,.85,.75,-1,{...so,life:.55});slashFx(false,-.85,.75,1,{...so,life:.55});ringFx(px+Math.sin(fa)*.9,pz+Math.cos(fa)*.9,0xffffff,.3,2,.35,.9);
@@ -1340,7 +1340,7 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
   {let mg=null,md=1e9;for(const e of enemies){if(!e.T.mage||e.state==='spawn')continue;const d=Math.hypot(e.x-P.x,e.z-P.z)-e.T.r;if(d<RNG&&d<md){md=d;mg=e}}if(mg)best=mg}
   if(!best)for(const r of rocks){const d=Math.hypot(r.x-P.x,r.z-P.z)-r.T.r;if(d<Math.min(RNG,6)&&d<bd){bd=d;best=r}}
   P.tgt=best;P.cd-=dt*(1+.15*U.speed)*(P.buff&&P.buff.type==='haste'?1.4:1);
-  if(P.elMode==='auto'&&best&&best.el)applyEl(counterOf(best.el));
+  if(false)applyEl(counterOf(best.el));
   if(P.alive&&P.hurtT<=0&&P.roll<=0&&P.stormT<=0&&P.dashT<=0&&P.whirlT<=0&&P.quakeT<=0&&!(P.xT>0)&&!P.mv&&!G.noAttack&&P.atkT<0&&P.cd<=0&&best){P.atkT=0;P.fired=false;P.atkTgt=best;P.p0=poseRead();if(P.weapon==='sword')sfx('swing')}
   if(P.atkT>=0){
     P.atkT+=dt*(1+.15*U.speed)*(P.buff&&P.buff.type==='haste'?1.4:1);const tg=P.atkTgt;
