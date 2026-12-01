@@ -1215,7 +1215,7 @@ function tryRoll(){if(!P.alive||P.roll>0||P.rollCD>0)return;let dx=P.vx,dz=P.vz,
 const G={time:0,kills:0,wave:1,spawnT:.6,best:0};let shake=0;
 const fmt=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
 function toast(h){const t=$('toast');t.innerHTML=h;t.getAnimations().forEach(a=>a.cancel());t.animate([{opacity:0,transform:'translateY(16px)'},{opacity:1,transform:'none',offset:.15},{opacity:1,offset:.75},{opacity:0}],{duration:1800,easing:'ease-out'})}
-function reset(quiet){ORB_RING.visible=false;
+function reset(quiet){
   for(const e of enemies){scene.remove(e.g);if(e.ring)scene.remove(e.ring);if(e.slamRing)scene.remove(e.slamRing);if(e.line)scene.remove(e.line);if(e.tele)scene.remove(e.tele.g)}
   for(const a of arrows)scene.remove(a.m);for(const f of fx)scene.remove(f.m);for(const s of shards)scene.remove(s.m);for(const d of drops)scene.remove(d.m);for(const n of nums)n.el.remove();for(const p of eproj)scene.remove(p.m);for(const h of hazards)if(h.m)scene.remove(h.m);for(const f of falls)scene.remove(f.m);for(const o of xpOrbs)scene.remove(o.m);xpOrbs=[];
   storms=[];enemies=[];arrows=[];fx=[];shards=[];nums=[];drops=[];eproj=[];hazards=[];falls=[];for(const k in U)U[k]=0;for(const m of orbitM)scene.remove(m);orbitM=[];for(const t2 of turrets)scene.remove(t2.m);turrets=[];Object.assign(SKT,{bolt:1,pulse:2,meteor:3,turret:2,oa:0});
