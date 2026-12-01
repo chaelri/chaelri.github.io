@@ -1055,6 +1055,9 @@ const crouch=(d,k)=>({hd:d,k0:k,k1:k*.8,l0:-.45*k,l1:.2*k}),TAU=Math.PI*2;
 const SK_T={
   basic:TL([[0,{}],[.11,{ax:-2.4,az:.9,ex:-.6,sy:.85,hy:.3,sx:-.05,hd:.05,k0:.35,k1:.35,l0:-.15,l1:.15,bx:-1,bz:-.35,fx:-.5}],
     [.17,{wx:.5,wz:-1,ax:-.9,az:-.75,ex:-.15,sy:-.5,hy:-.35,sx:.22,hd:.1,k0:.55,k1:.2,l0:-.5,l1:.3,bx:.45,bz:-.45,fx:-.9},'i'],[.26,{wx:.5,wz:-1.2,ax:-.6,az:-1,sy:-.65,hy:-.42,sx:.26},'o'],[.4,GUARD]]),
+  // second swing of the combo: backhand - wind up across the body on the left, cut out to the right
+  basic2:TL([[0,{}],[.11,{ax:-1.9,az:-1.05,ex:-1.4,sy:-.8,hy:-.3,sx:-.05,hd:.05,k0:.35,k1:.35,l0:.15,l1:-.15,bx:-.6,bz:.4,fx:-.9,wx:.3,wz:.6}],
+    [.17,{wx:.5,wz:1,ax:-1,az:1.15,ex:-.1,sy:.55,hy:.35,sx:.22,hd:.1,k0:.2,k1:.55,l0:.3,l1:-.5,bx:.3,bz:.5,fx:-.9},'i'],[.26,{wx:.5,wz:1.2,ax:-.7,az:1.35,sy:.7,hy:.42,sx:.26},'o'],[.4,GUARD]]),
   spin:TL([[0,{}],[.06,{wx:1.8,wz:1,ax:-1.4,az:1.45,ex:-.1,sy:.2,hy:0,bx:-1.2,bz:.9,fx:-1.5,hd:.2,k0:.6,k1:.6,w:.25,l0:0,l1:0,sx:.1,ry:.5}],[.3,{ry:TAU,sz:-.15},'o'],[.35,{sz:0}]]),
   xslash:TL([[0,{}],[.08,{...crouch(.22,1),sx:.35,ax:-2,az:.6,ex:-.4,bx:-.6,bz:-.4,sy:.3}],[.16,{...CUT.fhHi,y:.8,hd:0,k0:.9,k1:.4,l0:-.6,l1:.2,sx:.1},'o'],
     [.23,{...CUT.fhLo,sx:.35,y:.95,k0:1.2,k1:1.2,l0:-.7,l1:-.7},'i'],[.32,{...CUT.bhHi,sx:.1,y:.85}],[.42,{...CUT.bhLo,sx:.4,y:.5},'i'],
@@ -1411,14 +1414,14 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
   if(!best)for(const r of rocks){const d=Math.hypot(r.x-P.x,r.z-P.z)-r.T.r;if(d<Math.min(RNG,6)&&d<bd){bd=d;best=r}}
   P.tgt=best;P.cd-=dt*(1+.15*U.speed)*(P.buff&&P.buff.type==='haste'?1.4:1);
   if(false)applyEl(counterOf(best.el));
-  if(P.alive&&P.hurtT<=0&&P.roll<=0&&P.stormT<=0&&P.dashT<=0&&P.whirlT<=0&&P.quakeT<=0&&!(P.xT>0)&&!P.mv&&!G.noAttack&&P.atkT<0&&P.cd<=0&&best){P.atkT=0;P.fired=false;P.atkTgt=best;P.p0=poseRead();if(P.weapon==='sword')sfx('swing')}
+  if(P.alive&&P.hurtT<=0&&P.roll<=0&&P.stormT<=0&&P.dashT<=0&&P.whirlT<=0&&P.quakeT<=0&&!(P.xT>0)&&!P.mv&&!G.noAttack&&P.atkT<0&&P.cd<=0&&best){P.atkT=0;P.fired=false;P.atkTgt=best;P.p0=poseRead();P.bk=P.swings%3===1;if(P.weapon==='sword')sfx('swing')}
   if(P.atkT>=0){
     P.atkT+=dt*(1+.15*U.speed)*(P.buff&&P.buff.type==='haste'?1.4:1);const tg=P.atkTgt;
     if(P.weapon==='sword'){
       if(!P.fired&&P.atkT>=.15){P.fired=true;P.swings++;const spin=U.spin>0&&P.swings%3===0;if(spin){P.spinT=.35;P.p0s=poseRead()}
         for(const e of [...enemies,...rocks]){if(e.state==='spawn'||e.state==='dead')continue;const dx=e.x-P.x,dz=e.z-P.z,d=Math.hypot(dx,dz);
           if(d<W.reach+.5*U.arc+e.T.r&&(spin||d<e.T.r+.6||angDiff(P.face,Math.atan2(dx,dz))<1.25+.25*U.arc))(e.isRock?hitRock(e,W.dmg):hitEnemy(e,W.dmg,{x:P.x,z:P.z,kb:6,el:P.el,bonus:d<1.5+e.T.r?1.5:1,kind:'sword',basic:true}))}
-        if(spin)slashFx(true,0,1,1,{ang:P.face+Math.PI*1.5,rev:.3,life:.4});else slashFx(false,.35,1,-1)}
+        if(spin)slashFx(true,0,1,1,{ang:P.face+Math.PI*1.5,rev:.3,life:.4});else slashFx(false,P.bk?-.35:.35,1,P.bk?1:-1)}
     }else if(!P.fired&&P.atkT>=.27){P.fired=true;const at=tg&&tg.state!=='dead'?tg:best;if(at)fireArrow(at)}
     if(P.atkT>=W.len){P.atkT=-1;P.cd=W.cd}
   }
@@ -1461,7 +1464,7 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
     sword.visible=P.weapon==='sword'&&!sh;backSword.visible=P.weapon==='sword'&&sh;bow.visible=P.weapon==='bow'&&!sh;backBow.visible=P.weapon==='bow'&&sh}
   if(P.roll>0){P.ghostT=(P.ghostT||0)-raw;if(P.ghostT<=0){P.ghostT=.05;afterimage()}}
   {let posed=false;const run=(T,t,S)=>{poseOn(samp(T,t,S));posed=true};
-    if(P.weapon==='sword'&&P.atkT>=0&&P.alive&&P.hurtT<=0&&P.roll<=0)run(SK_T.basic,P.atkT,P.p0);
+    if(P.weapon==='sword'&&P.atkT>=0&&P.alive&&P.hurtT<=0&&P.roll<=0)run(P.bk?SK_T.basic2:SK_T.basic,P.atkT,P.p0);
     if(P.spinT>0){P.spinT-=dt;run(SK_T.spin,.35-P.spinT,P.p0s)}
     if(P.mv){const m=P.mv;if(m.k==='blink'&&m.list&&!m.T)m.T=blinkTL(m.list.length);const T=m.T||MV_T[m.k];if(T)run(T,m.t,m.p0)}
     if(P.xT>0)run(SK_T.xslash,.7-P.xT,P.p0);
@@ -1806,7 +1809,7 @@ function report(){try{parent.postMessage({gemSnd:sndPick,gemHp:HP_STYLES[HPS]},'
 function trainCast(){if(!P.alive||G.paused||P.mv||P.xT>0||P.dashT>0||P.whirlT>0||P.quakeT>0||P.atkT>=0||P.roll>0)return;
   P.face=Math.atan2(TR.mx-P.x,TR.mz-P.z);const tg={x:TR.mx,z:TR.mz,state:'aim',T:{r:0}};P.tgt=tg; // exactly where the mouse points
   const k=TR.k;U.arc=k==='wide'?2:0;U.spin=k==='whirlwind'?1:0;
-  if(k==='basic'||k==='wide'||k==='whirlwind'){if(k==='whirlwind')P.swings=2;P.atkT=0;P.fired=false;P.atkTgt=tg;P.p0=poseRead();sfx('swing');return}
+  if(k==='basic'||k==='wide'||k==='whirlwind'){if(k==='whirlwind')P.swings=2;P.atkT=0;P.fired=false;P.atkTgt=tg;P.p0=poseRead();P.bk=P.swings%3===1;sfx('swing');return}
   U[k]=Math.max(U[k]||0,2);P.acd[k]=0;castActive(k)}
 // shader warm-up: build one of every effect, draw them once off-screen, throw them away. A shader compiled mid-fight froze prism step for ~1s.
 (function warmUp(){const n0=scene.children.length,f0=fx.length,s0=shards.length,h0=hazards.length;
