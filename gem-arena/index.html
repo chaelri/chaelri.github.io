@@ -774,7 +774,7 @@ function ringFx(x,z,col,r0,r1,life,op=.8){const m=new THREE.Mesh(ringG,new THREE
 function spawnEnemy(type,x,z,el=ELS[Math.floor(Math.random()*3)],o={}){
   const T=TYPES[type],g=new THREE.Group(),body=new THREE.Group();g.add(body);
   const golden=!T.boss&&!o.mini&&G.event&&G.event.type==='gold';
-  const W0=G.wave-1,elite=o.elite||(!T.boss&&!o.mini&&G.wave>=2&&Math.random()<.1+.02*G.wave),LW=Math.max(0,W0-4),MX=Math.round(T.hp*(1+.18*W0)*1.09**LW*(elite?2.5:1)*(o.mini?.4:1)),DM=(1+.08*W0)*1.035**LW*(elite?1.4:1),SPD=Math.min(1.4,1+.03*W0)*(elite?1.12:1);
+  const W0=G.wave-1,elite=o.elite||(!T.boss&&!o.mini&&G.wave>=2&&Math.random()<.1+.02*G.wave),LW=Math.max(0,W0-4),MX=Math.round(T.hp*1.5*(1+.25*W0)*1.11**LW*(T.boss?1.6+.08*W0:1)*(elite?2.5:1)*(o.mini?.4:1)),DM=(1+.08*W0)*1.035**LW*(elite?1.4:1),SPD=Math.min(1.4,1+.03*W0)*(elite?1.12:1);
   const cols=golden?['#FFE08A','#9a6a0a']:ECOL[el][type],flash={value:0},mesh=new THREE.Mesh(tGeo[type],gemMat(cols[0],cols[1],.8,flash,'#ffffff'));mesh.scale.setScalar(T.size);mesh.castShadow=true;body.add(mesh);
   const ice=new THREE.Mesh(tGeo[type],new THREE.MeshBasicMaterial({color:0xcfefff,transparent:true,opacity:0,depthWrite:false}));ice.scale.setScalar(T.size*1.12);body.add(ice);
   decorate(type,body,T,cols);const v=T.tele?(o.v||['line','circle','cross'][Math.floor(Math.random()*3)]):null;if(v)teleDecor(body,T,cols,v);
