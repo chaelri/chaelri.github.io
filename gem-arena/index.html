@@ -451,6 +451,13 @@ let AC=null,master=null;const last={};
 function audio(){if(muted)return null;if(!AC){AC=new(window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=.45;master.connect(AC.destination);loadSnd(AC)}if(AC.state==='suspended')AC.resume();return AC}
 function tone({type='sine',f=440,f2,dur=.15,vol=.2,delay=0}){const a=audio();if(!a)return;const t=a.currentTime+delay,o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+dur);
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.006);g.gain.exponentialRampToValueAtTime(.0008,t+dur);o.connect(g);g.connect(master);o.start(t);o.stop(t+dur+.02)}
+// starfall charge: a rising whine that swells and pulses faster as the draw tightens, cut clean at the release
+function chargeSfx(dur){const a=audio();if(!a)return;const t=a.currentTime,g=a.createGain(),trem=a.createGain(),lfo=a.createOscillator(),lg=a.createGain();
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.05,t+.15);g.gain.exponentialRampToValueAtTime(.16,t+dur);g.gain.linearRampToValueAtTime(0,t+dur+.05);
+  lfo.frequency.setValueAtTime(5,t);lfo.frequency.exponentialRampToValueAtTime(26,t+dur);lg.gain.value=.45;lfo.connect(lg);lg.connect(trem.gain);trem.gain.value=.6;
+  for(const[ty,f0,f1,v]of[['sawtooth',110,520,.35],['sine',220,1040,.7],['triangle',330,1560,.25]]){const o=a.createOscillator(),og=a.createGain();o.type=ty;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+dur);og.gain.value=v;o.connect(og);og.connect(trem);o.start(t);o.stop(t+dur+.08)}
+  trem.connect(g);g.connect(master);lfo.start(t);lfo.stop(t+dur+.08);
+  playS('creak',.55,.7,dur*.6);playS('creak',.45,.9,dur*.5,dur*.45);playS('forceField',.3,.6,dur)}
 let noiseBuf=null;
 function noise({dur=.15,vol=.2,type='bandpass',f=1000,f2,q=1,delay=0}){const a=audio();if(!a)return;if(!noiseBuf){noiseBuf=a.createBuffer(1,a.sampleRate,a.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
   const t=a.currentTime+delay,s=a.createBufferSource(),fl=a.createBiquadFilter(),g=a.createGain();s.buffer=noiseBuf;fl.type=type;fl.Q.value=q;fl.frequency.setValueAtTime(f,t);if(f2)fl.frequency.exponentialRampToValueAtTime(f2,t+dur);
@@ -1185,7 +1192,7 @@ function xBurst(){const bx=P.x+P.xdx*1.8,bz=P.z+P.xdz*1.8;streakFx(bx,1.2,bz,.75
 function quakeLine(){const dx=Math.sin(P.face),dz=Math.cos(P.face),set=new Set();shake=Math.max(shake,.3);sfx('slam');ringFx(P.x+dx*1.2,P.z+dz*1.2,EL[P.el].hex,.3,2,.3,.8);
   for(let i=0;i<8;i++){const d=1.6+i*1.05,x=clamp(P.x+dx*d+rnd(-.25,.25),-ARENA+.5,ARENA-.5),z=clamp(P.z+dz*d+rnd(-.25,.25),-ARENA+.5,ARENA-.5),m=new THREE.Mesh(quakeG,ARROW_M[P.el]);
     m.position.set(x,-2,z);m.rotation.set(rnd(-.3,.3),rnd(0,6),rnd(-.3,.3));m.scale.setScalar(rnd(.7,1)*(1+.1*U.quake));m.castShadow=true;scene.add(m);fx.push({m,t:-i*.035,life:.75,kind:'qspike',x,z,set,el:P.el,up:false})}}
-function tryNova(){if(!P.alive||P.charge<1||G.paused)return;if(skBusy()){P.qk='ULT';return}P.charge=0;tallyStart();if(P.weapon==='bow'){P.stormT=2.3;P.inv=Math.max(P.inv||0,2.5);storms.push({n:0,acc:0,delay:1.1});if(CINE)G.starCine={t:0};sfx('levelUp');shake=.2;return}
+function tryNova(){if(!P.alive||P.charge<1||G.paused)return;if(skBusy()){P.qk='ULT';return}P.charge=0;tallyStart();if(P.weapon==='bow'){P.stormT=2.3;P.inv=Math.max(P.inv||0,2.5);storms.push({n:0,acc:0,delay:1.1});chargeSfx(1.1);if(CINE)G.starCine={t:0};sfx('levelUp');shake=.2;return}
   startMove('blink');P.mv.lv=Math.min(3,1+U.nova);sfx('levelUp')} // swordsman ultimate = prism step
 $('nova').addEventListener('pointerdown',e=>{e.preventDefault();tryNova()});
 // titan boss every 4th wave
