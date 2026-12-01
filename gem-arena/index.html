@@ -943,7 +943,7 @@ function hurtPlayer(dmg,fx_,fz,el){
   $('vig').animate([{opacity:.9},{opacity:0}],{duration:520,easing:'ease-out'});
   if(P.hp<=0){P.alive=false;P.deadT=0;sfx('die');setTimeout(()=>{let best={wave:0,kills:0};try{best=JSON.parse(localStorage.getItem('gemArenaBest')||'{"wave":0,"kills":0}')}catch(er){}
     const nb=G.wave>best.wave||(G.wave===best.wave&&G.kills>best.kills);if(nb){best={wave:G.wave,kills:G.kills};try{localStorage.setItem('gemArenaBest',JSON.stringify(best))}catch(er){}}
-    const st=[['wave',G.wave],['kills',G.kills],['level',P.lv],['best combo',G.best],['time',fmt(G.time)],['damage',G.dmg>=1000?(G.dmg/1000).toFixed(1)+'k':G.dmg]],ups=Object.entries(U).filter(([k,v])=>v);
+    const st=[['wave',G.wave],['kills',G.kills],['level',P.lv],['best combo',G.best],['time',fmt(G.time)],['damage',fmtBig(G.dmg)]],ups=Object.entries(U).filter(([k,v])=>v);
     const big=[st[0],st[1],st[4]],sk=ups.filter(([k])=>UPS[k][3]),stt=ups.filter(([k])=>!UPS[k][3]),gm=([k,v],c)=>`<div class="og ${c}" title="${UPS[k][0]}">${GEM_SVG}<svg viewBox="0 0 24 24">${ACI[k]||SKI[k]||STAT_I[k]||STAT_I._}</svg>${v>1?`<i>×${v}</i>`:''}</div>`;
     $('overT').innerHTML=`<p class="ob">${nb?'new best!':`best: wave ${best.wave} · ${best.kills} kills`}</p><div class="os">${big.map(([l,v])=>`<div><b>${v}</b><small>${l}</small></div>`).join('')}</div><div class="osub"><span>level <b>${P.lv}</b></span><span>best combo <b>×${G.best}</b></span><span><b>${st[5][1]}</b> damage</span></div>${ups.length?`<div class="ou">${sk.map(u=>gm(u,'sk')).join('')}${stt.map(u=>gm(u,'up')).join('')}</div>`:''}`;$('over').style.display='grid'},1100)}
 }
@@ -1222,10 +1222,11 @@ function nearestFrom(x,z,max,skip){let b=null,bd=max;for(const e of enemies){if(
 // prism orbit wears the hero's own colour (rose swordsman, cyan archer)
 const HERO_M={rose:gemMat('#ffb3d1','#9d174d',1.5),cyan:gemMat('#8fe6f5','#0b6d85',1.5)};TRAIL_M.rose=new THREE.MeshBasicMaterial({color:0xff8fc0,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false});TRAIL_M.cyan=new THREE.MeshBasicMaterial({color:0x4fd6ea,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false});
 const heroKey=()=>P.weapon==='bow'?'cyan':'rose';
+const fmtBig=n=>n>=1e6?(n>=1e8?Math.round(n/1e6):+(n/1e6).toFixed(2))+'M':n>=1e4?+(n/1e3).toFixed(1)+'k':Math.round(n); // 1.48M, 36.3k
 let AUTO_HIT=false;
 // skill damage total: every cast adds up its hits; when the move and its effects are done, a big gold total pops over the hero
 function tallyStart(){if(P.tallyOn&&P.tallyN>=2)tallyShow();P.tallyOn=true;P.tally=0;P.tallyN=0;P.tallyLast=G.time}
-function tallyShow(){holdNum(null,P.x,3.4,P.z,P.tally>=10000?(P.tally/1000).toFixed(1)+'k':P.tally,'total','total',1.6);sfx('levelUp')}
+function tallyShow(){holdNum(null,P.x,3.4,P.z,fmtBig(P.tally),'total','total',1.6);sfx('levelUp')}
 function tallyTick(){if(!P.tallyOn)return;const busy=P.mv||P.xT>0||P.whirlT>0||P.quakeT>0||P.dashT>0||P.stormT>0||P.novaT>0||fx.some(f=>f.kind==='ppop'||f.kind==='xproj'||f.kind==='qspike'||f.kind==='cwave');
   if(!busy&&G.time-P.tallyLast>.45){if(P.tallyN>=2)tallyShow();P.tallyOn=false}}
 function skillsStep(dt){AUTO_HIT=true;try{skillsStep0(dt)}finally{AUTO_HIT=false}}
@@ -1401,8 +1402,8 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
       else{toast('swarm <b>wave</b>');sfx('roar');for(let i=0;i<12;i++){const a=i/12*Math.PI*2;spawnEnemy('shard',clamp(P.x+Math.cos(a)*12,-ARENA+1,ARENA-1),clamp(P.z+Math.sin(a)*12,-ARENA+1,ARENA-1),undefined,{mini:true})}}}
     else{toast(`wave <b>${w}</b>`);sfx('wave')}}
   if(G.event){G.event.t-=dt;if(G.event.t<=0)G.event=null}
-  if(P.alive&&!G.demo){G.spawnT-=dt;if(G.spawnT<=0){G.spawnT=Math.max(.55,2.3-G.wave*.25);const cap=G.boss?6:Math.min(6+G.wave*2,22);
-    const n=enemies.length<cap?1+(Math.random()<.25+G.wave*.06?1:0):0;
+  if(P.alive&&!G.demo){G.spawnT-=dt;if(G.spawnT<=0){G.spawnT=Math.max(.85,2.3-G.wave*.2);const cap=G.boss?6:Math.min(6+Math.round(G.wave*1.5),15); // fewer, tankier enemies mid/late
+    const n=enemies.length<cap?1+(Math.random()<Math.min(.5,.2+G.wave*.04)?1:0):0;
     for(let i=0;i<n;i++){let x=0,z=0;for(let k=0;k<12;k++){x=rnd(-1,1)*(ARENA-2);z=rnd(-1,1)*(ARENA-2);if(Math.hypot(x-P.x,z-P.z)>9)break}
       const r=Math.random(),ty=G.wave>=2&&r<.1+G.wave*.025?'golem':G.wave>=2&&r<.28?'spitter':G.wave>=3&&r<.38?'ram':G.wave>=3&&r<.46?'mage':G.wave>=4&&r<.56?'caster':r<.66?'bouncer':'shard';
       const fast=(ty==='shard'||ty==='bouncer')&&G.wave>=2&&Math.random()<Math.min(.45,.12+.04*G.wave); // darts: fast, fragile, white-hot
