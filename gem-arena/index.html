@@ -780,7 +780,7 @@ function chargeFx(ch,dt){cfMake();nock.getWorldPosition(CV);const th=APOSE.th,f=
   const rs=1.2+2.2*ch;CF.ring.visible=CF.ring2.visible=true;CF.ring.position.set(P.x,.08,P.z);CF.ring.scale.setScalar(rs);CF.ring.rotation.z+=dt*2;CF.ring2.position.set(P.x,.1,P.z);CF.ring2.scale.setScalar(rs*1.6);CF.ring2.rotation.z-=dt*3}
 function skyShot(){chargeFxEnd();const th=APOSE.th,f=P.face,dir=new THREE.Vector3(Math.sin(f)*Math.cos(th),Math.sin(th),Math.cos(f)*Math.cos(th));nock.getWorldPosition(CV); // the big arrow leaves along the 40° aim
   const a=new THREE.Mesh(arrowG,ARROW_M.gem);a.rotation.x=-Math.PI/2;a.scale.setScalar(4.5);const m=new THREE.Group();m.add(a);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir);m.position.copy(CV);scene.add(m); // the one big arrow into the sky
-  fx.push({m,t:0,life:.7,kind:'sky',dir});ringFx(P.x,P.z,0xf5c76b,.4,3.2,.45,.9);ringFx(P.x,P.z,0xffffff,.3,1.8,.3,.8);shake=Math.max(shake,.45);sfx('bow');sfx('slam');
+  const sf={m,t:0,life:6,kind:'sky',dir};fx.push(sf);G.skyFx=sf;G.skyBurstAt=null;ringFx(P.x,P.z,0xf5c76b,.4,3.2,.45,.9);ringFx(P.x,P.z,0xffffff,.3,1.8,.3,.8);shake=Math.max(shake,.45);sfx('bow');sfx('slam');
   $('flash').animate([{opacity:.35},{opacity:0}],{duration:350})}
 function setString(draw){const p=stringGeo.attributes.position,mid=bowPts[0].y+draw*.42;p.setXYZ(1,0,mid,0);p.needsUpdate=true;nock.position.set(0,mid,0);nock.visible=draw>.05}
 setString(0);
@@ -1821,7 +1821,7 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
   }
   skillsStep(dt);tallyTick();if(P.qk&&!skBusy()&&P.alive&&P.roll<=0){const k=P.qk;P.qk=null;k==='ULT'?tryNova():castActive(k)}
   // ---- bow ultimate: starfall ----
-  if(P.stormT>0)P.stormT-=raw;for(const sm of storms){if(sm.delay>0){sm.delay-=raw;sm.acc=0;if(sm.delay<=0)skyShot();continue}sm.acc+=raw;while(sm.acc>=.075&&sm.n<22+2*U.multi){sm.acc-=.075;sm.n++;
+  if(P.stormT>0)P.stormT-=raw;for(const sm of storms){if(sm.delay>0){sm.delay-=raw;sm.acc=0;if(sm.delay<=0){skyShot();sm.post=G.starCine?FA_T[FA]:.25}continue}if(sm.post>0){sm.post-=raw;sm.acc=0;if(sm.post<=0)skyBurst();continue} /* rain waits for the arrow to burst in the sky */sm.acc+=raw;while(sm.acc>=.075&&sm.n<22+2*U.multi){sm.acc-=.075;sm.n++;
     const pool=[...enemies,...rocks].filter(e=>e.state!=='spawn'&&e.state!=='dead'&&Math.hypot(e.x-P.x,e.z-P.z)<17);let tx,tz; // gem rocks get arrows too
     if(pool.length){const e=pool[Math.floor(Math.random()*pool.length)];tx=e.x+rnd(-.6,.6);tz=e.z+rnd(-.6,.6)}else{tx=P.x+rnd(-6,6);tz=P.z+rnd(-6,6)}
     tx=clamp(tx,-ARENA+.5,ARENA-.5);tz=clamp(tz,-ARENA+.5,ARENA-.5);
@@ -1973,9 +1973,13 @@ function starYaw(){let best=YAW,bs=-1; // start the shot from the side with noth
   for(let i=0;i<12;i++){const a=YAW+i*Math.PI/6,dx=Math.sin(a),dz=Math.cos(a);let cl=9;
     for(const o of [...rocks,...enemies]){if(o.state==='dead')continue;const rx=o.x-P.x,rz=o.z-P.z,along=rx*dx+rz*dz;if(along<.5||along>8)continue;cl=Math.min(cl,Math.abs(rx*dz-rz*dx)-o.T.r)}
     const sc=cl-.15*Math.abs(wrapA(a-YAW));if(sc>bs){bs=sc;best=a}}return best-.35}
+const FA=new URLSearchParams(location.search).get('fa')||'A',FA_T={A:.7,B:.75,C:.6}; /* follow-the-arrow variants while Charlie picks; seconds (real) of tracking before the burst */
+function skyBurst(){const f=G.skyFx;if(!f)return;const p=f.m.position.clone();f.t=f.life;G.skyFx=null;G.skyBurstAt={p,t:0}; // the big arrow bursts into the starfall
+  for(let i=0;i<40;i++)trail(p.x+rnd(-2.5,2.5),p.y+rnd(-1.5,1.5),p.z+rnd(-2.5,2.5),'gold',.7,2.6);for(let i=0;i<12;i++)ember(p.x+rnd(-1,1),p.y+rnd(-1,1),p.z+rnd(-1,1));
+  $('flash').animate([{opacity:.45},{opacity:0}],{duration:420});shake=Math.max(shake,.3);sfx('levelUp')}
 const CIN=new URLSearchParams(location.search).get('cin')||'C'; /* Charlie picked C: follow the arrow */ /* cinematic variants A-D while Charlie picks; 0 = current */
 function cinBars(on){const b=$('lbox');if(b)b.classList.toggle('on',!!on)}
-function starCam(LK,dt){const sc=G.starCine;if(!sc)return;sc.t+=dt;const END=CIN==='C'?2.35:1.75,BACK=CIN==='C'?1.85:1.25;
+function starCam(LK,dt){const sc=G.starCine;if(!sc)return;sc.t+=dt;const BACK=CIN==='C'?(sc.rel?sc.rel+FA_T[FA]+(FA==='C'?.75:.35):9):1.25,END=BACK+.5;
   if(sc.t>END||!P.alive||G.title||G.bossIntro){starCamEnd();G.starCine=null;return} // starfall: glide into a low side shot, hold through the release, glide back
   if(sc.yaw==null)sc.yaw=(P.stormFace??P.face)-Math.PI/2; // archer faces screen-right
   const t=sc.t,w=t<.5?ease(t/.5):t>BACK?1-ease(clamp((t-BACK)/.5)):1; // smooth in / out
@@ -1984,16 +1988,25 @@ function starCam(LK,dt){const sc=G.starCine;if(!sc)return;sc.t+=dt;const END=CIN
   const dN=camDist();let yaw=angLerp(YAW,sc.yaw,w),pitch=PITCH+(.14-PITCH)*w,D=dN+(7.5+.8*clamp(t/1.2)-dN)*w,ly=1.4;
   if(CIN==='B'&&!sc.rel){const k=ease(clamp((t-.4)/.8));camera.fov=30-12*k*w;D*=Math.tan(15*Math.PI/180)/Math.tan(camera.fov*Math.PI/360);camera.updateProjectionMatrix()} /* dolly zoom: background stretches while the archer stays the same size */
   else if(CIN==='B'&&camera.fov!==30){camera.fov+=(30-camera.fov)*Math.min(1,dt*10);D*=Math.tan(15*Math.PI/180)/Math.tan(camera.fov*Math.PI/360);camera.updateProjectionMatrix()}
-  if(CIN==='C'&&sc.rel){const k=ease(clamp((t-sc.rel)/.55));ly=1.4+14*k;pitch=.14+.5*k} /* follow the big arrow up into the sky */
+  let lk=null,cpos=null;
+  if(CIN==='C'&&sc.rel){const af=G.skyFx,ap=af?af.m.position:(G.skyBurstAt&&G.skyBurstAt.p);sc.ap=sc.ap||new THREE.Vector3();if(ap)sc.ap.lerp(ap,af?1:0); /* follow the big arrow up into the sky */
+    const k=ease(clamp((t-sc.rel)/.25));
+    if(FA==='A'){lk=sc.ap;pitch=.14+.35*k} /* A: stay at the side, keep the arrow centred all the way to the burst */
+    if(FA==='B'&&af){const d=af.dir;cpos=new THREE.Vector3().copy(ap).addScaledVector(d,-6).add(new THREE.Vector3(Math.sin(sc.yaw)*2.5,1.2,Math.cos(sc.yaw)*2.5));lk=new THREE.Vector3().copy(ap).addScaledVector(d,3);sc.cp=cpos.clone()} /* B: chase cam riding behind the arrow */
+    if(FA==='B'&&!af&&sc.cp){cpos=sc.cp;lk=sc.ap}
+    if(FA==='C'){if(af){lk=sc.ap;pitch=.14+.35*k}else{const tb=G.skyBurstAt?clamp((t-sc.rel-FA_T.C)/.7):0,e2=ease(tb);lk=new THREE.Vector3().copy(sc.ap).lerp(new THREE.Vector3(P.x,0,P.z),e2);pitch=.14+.35+.5*e2}} /* C: track to the burst, then tilt down with the falling rain */
+    if(lk)sc.lk=lk.clone()}
   if(CIN==='A'&&!sc.rel){D-=1.6*ease(clamp((t-.3)/.8))*w} /* slow push-in during the draw */
-  camera.position.set(P.x+Math.sin(yaw)*Math.cos(pitch)*D,1.2*w+Math.sin(pitch)*D,P.z+Math.cos(yaw)*Math.cos(pitch)*D);LK.lerp(new THREE.Vector3(P.x,ly,P.z),w);
+  camera.position.set(P.x+Math.sin(yaw)*Math.cos(pitch)*D,1.2*w+Math.sin(pitch)*D,P.z+Math.cos(yaw)*Math.cos(pitch)*D);
+  if(cpos){sc.ck=Math.min(1,(sc.ck||0)+dt*5);camera.position.lerp(cpos,ease(sc.ck)*w)}else if(sc.ck)camera.position.lerp(sc.cp,ease(sc.ck)*w);
+  const lt=lk||(CIN==='C'&&sc.lk&&t>=BACK?sc.lk:null)||new THREE.Vector3(P.x,ly,P.z);LK.lerp(lt,w);
   sc.hid=sc.hid||new Set();if(w<.5){for(const o of sc.hid)o.g.visible=true;sc.hid.clear();return}
   const cx=camera.position.x,cz=camera.position.z,dx=P.x-cx,dz=P.z-cz,L=Math.hypot(dx,dz)||1;
   for(const o of [...enemies,...rocks]){const rx=o.x-cx,rz=o.z-cz,al=(rx*dx+rz*dz)/L,lat=Math.abs(rx*dz-rz*dx)/L,blk=al>0&&al<L-.4&&lat<o.T.r+1.1;o.g.visible=!blk;if(blk)sc.hid.add(o)}}
 function cinRelease(){if(CIN==='0')return;
   if(CIN==='A'){G.slowmo=Math.max(G.slowmo||0,.45);const n=$('cinT');n.textContent='starfall';n.getAnimations().forEach(a=>a.cancel());n.animate([{opacity:0,letterSpacing:'.6em'},{opacity:1,letterSpacing:'.25em',offset:.2},{opacity:1,offset:.75},{opacity:0}],{duration:1400,easing:'ease-out'})}
   if(CIN==='B'){G.slowmo=Math.max(G.slowmo||0,.35)}
-  if(CIN==='C'){G.slowmo=Math.max(G.slowmo||0,.3)}
+  if(CIN==='C'){G.slowmo=Math.max(G.slowmo||0,FA_T[FA]+.1)}
   if(CIN==='D'){hitStop=Math.max(hitStop,.32);const c=renderer.domElement;c.style.transition='none';c.style.filter='saturate(.15) contrast(1.15) brightness(1.15)';setTimeout(()=>{c.style.transition='filter .45s ease-out';c.style.filter=''},330);$('flash').animate([{opacity:.7},{opacity:0}],{duration:500})}}
 function starCamEnd(){FLASH.value=0;cinBars(0);if(camera.fov!==30){camera.fov=30;camera.updateProjectionMatrix()}
   const sc=G.starCine;if(sc&&sc.hid)for(const o of sc.hid)o.g.visible=true}
