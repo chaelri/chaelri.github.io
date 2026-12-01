@@ -1165,14 +1165,10 @@ function nearestFrom(x,z,max,skip){let b=null,bd=max;for(const e of enemies){if(
 // prism orbit wears the hero's own colour (rose swordsman, cyan archer)
 const HERO_M={rose:gemMat('#ffb3d1','#9d174d',1.5),cyan:gemMat('#8fe6f5','#0b6d85',1.5)};TRAIL_M.rose=new THREE.MeshBasicMaterial({color:0xff8fc0,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false});TRAIL_M.cyan=new THREE.MeshBasicMaterial({color:0x4fd6ea,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false});
 const heroKey=()=>P.weapon==='bow'?'cyan':'rose';
-// ground ring for prism orbit: dashed band on the orbit path, hero colour, turns with the shards
-const ORB_RING=(()=>{const g=new THREE.Group(),mat=new THREE.MeshBasicMaterial({color:0xff8fc0,transparent:true,opacity:.45,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
-  for(let i=0;i<14;i++){const m=new THREE.Mesh(new THREE.RingGeometry(2.15,2.45,6,1,i/14*Math.PI*2,Math.PI*2/14*.6),mat);m.rotation.x=-Math.PI/2;g.add(m)}
-  const inner=new THREE.Mesh(new THREE.RingGeometry(2.0,2.06,64),mat);inner.rotation.x=-Math.PI/2;g.add(inner);g.visible=false;g.userData.mat=mat;scene.add(g);return g})();
-function skillsStep(dt){if(!P.alive){ORB_RING.visible=false;return}
+function skillsStep(dt){if(!P.alive)return
   const want=U.orbit?1+U.orbit:0;
   while(orbitM.length<want){const m=new THREE.Mesh(shardG,HERO_M[heroKey()]);m.scale.setScalar(2.2);m.castShadow=true;scene.add(m);orbitM.push(m)}
-  SKT.oa+=dt*3.4;ORB_RING.visible=want>0;if(want){ORB_RING.position.set(P.x,.05,P.z);ORB_RING.rotation.y=SKT.oa;ORB_RING.userData.mat.color.setHex(heroKey()==='cyan'?0x4fd6ea:0xff8fc0);ORB_RING.userData.mat.opacity=.35+.1*Math.sin(SKT.oa*2)}
+  SKT.oa+=dt*3.4;
   orbitM.forEach((m,i)=>{const a=SKT.oa+i/orbitM.length*Math.PI*2,x=P.x+Math.sin(a)*2.3,z=P.z+Math.cos(a)*2.3;m.material=HERO_M[heroKey()];m.position.set(x,1,z);m.rotation.set(SKT.oa*2,a,0);if(Math.random()<.4)trail(x,1,z,heroKey(),.2,.6);
     for(const e of [...enemies]){if(e.state==='spawn'||e.state==='dead')continue;if(Math.hypot(e.x-x,e.z-z)<.5+e.T.r&&G.time-(e.oT??-9)>.45){e.oT=G.time;hitEnemy(e,10+5*U.orbit,{x:P.x,z:P.z,kb:3,el:P.el,bonus:1,kind:'skill'})}}});
   if(U.bolt){SKT.bolt-=dt;if(SKT.bolt<=0){let cur=nearestFrom(P.x,P.z,12);
