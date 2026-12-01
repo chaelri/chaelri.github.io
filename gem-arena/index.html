@@ -1442,14 +1442,14 @@ const TM=(()=>{const g=new THREE.Group(),mk=(o)=>new THREE.MeshBasicMaterial({co
   const ticks=new THREE.Group();for(let i=0;i<4;i++){const t=new THREE.Mesh(new THREE.CircleGeometry(.2,3),mk(.9));t.rotation.x=-Math.PI/2;const a=i*Math.PI/2;t.position.set(Math.sin(a)*1.22,0,Math.cos(a)*1.22);t.rotation.z=-a-Math.PI/2;ticks.add(t)}g.add(ticks);
   const chev=new THREE.Mesh(new THREE.ConeGeometry(.32,.6,4),gemMat('#ff8a9e','#b3123a',1.4));chev.rotation.x=Math.PI;
   g.renderOrder=chev.renderOrder=5;g.traverse(o=>o.renderOrder=5);g.visible=chev.visible=false;scene.add(g);scene.add(chev);return{g,ring,ticks,chev,t:0}})();
-function tgtMark(dt){const e=P.lock||(P.tgt&&enemies.includes(P.tgt)?P.tgt:null);TM.t+=dt;
+function tgtMark(dt){const e=P.lock||(P.tgt&&(enemies.includes(P.tgt)||rocks.includes(P.tgt))?P.tgt:null); // enemies and gem rocksTM.t+=dt;
   if(!e||!P.alive||G.title){TM.g.visible=TM.chev.visible=false;return}const L=e===P.lock,r=e.T.r*1.3+.4,pu=L?1+.06*Math.sin(TM.t*6):1;
   TM.g.visible=true;TM.g.position.set(e.x,.22,e.z);TM.g.scale.setScalar(r*pu);TM.ticks.rotation.y=TM.t*(L?1.6:.8);TM.ticks.visible=true;
   TM.ring.material.opacity=L?.95:.85;TM.ring.material.color.setHex(L?0xff3b5c:0xf0506b);
-  TM.chev.visible=true;{const s=e.T.boss?1.9:1;TM.chev.position.set(e.x,e.T.size*1.2+.6+(e.T.boss?1.2:1.1)+.18*Math.sin(TM.t*5),e.z);TM.chev.scale.setScalar(s);TM.chev.rotation.y=TM.t*2}}
+  TM.chev.visible=true;{const s=e.T.boss?1.9:1;TM.chev.position.set(e.x,(e.isRock?2.75*e.sz-2.4*(1-e.rise):e.T.size*1.2+.6)+(e.T.boss?1.2:1.1)+.18*Math.sin(TM.t*5),e.z);TM.chev.scale.setScalar(s);TM.chev.rotation.y=TM.t*2}}
 {const v=new THREE.Vector3();renderer.domElement.addEventListener('pointerdown',ev=>{if(G.title||G.paused||G.demo||document.body.classList.contains('training')||!P.alive)return;
   const R=renderer.domElement.getBoundingClientRect();let b=null,bd=1e9;
-  for(const e of enemies){if(e.state==='dead'||e.state==='spawn')continue;const h=e.T.size*(e.T.boss?.9:.6);v.set(e.x,h,e.z).project(camera);
+  for(const e of [...enemies,...rocks]){if(e.state==='dead'||e.state==='spawn')continue;if(e.isRock)e.T.size=e.T.size||1.1*e.sz;const h=e.T.size*(e.T.boss?.9:.6);v.set(e.x,h,e.z).project(camera);
     const sx=(v.x+1)/2*R.width+R.left,sy=(1-v.y)/2*R.height+R.top,d=Math.hypot(sx-ev.clientX,sy-ev.clientY),lim=Math.max(44,e.T.size*(e.T.boss?42:36)*(24/camera.position.distanceTo(camT)));
     if(d<lim&&d<bd){bd=d;b=e}}
   if(b){P.lock=P.lock===b?null:b;if(P.lock){sfx('swing');ringFx(b.x,b.z,0xff3b5c,.3,b.T.r*1.6+.6,.35,.7)}}else P.lock=null})}
@@ -1502,7 +1502,7 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
   for(const e of enemies){if(e.state==='spawn')continue;const d=Math.hypot(e.x-P.x,e.z-P.z)-e.T.r;if(d<RNG&&d<bd){bd=d;best=e}}
   {let mg=null,md=1e9;for(const e of enemies){if(!e.T.mage||e.state==='spawn')continue;const d=Math.hypot(e.x-P.x,e.z-P.z)-e.T.r;if(d<RNG&&d<md){md=d;mg=e}}if(mg)best=mg}
   if(!best)for(const r of rocks){const d=Math.hypot(r.x-P.x,r.z-P.z)-r.T.r;if(d<Math.min(RNG,6)&&d<bd){bd=d;best=r}}
-  if(P.lock&&(P.lock.state==='dead'||!enemies.includes(P.lock)))P.lock=null;
+  if(P.lock&&(P.lock.state==='dead'||!(enemies.includes(P.lock)||rocks.includes(P.lock))))P.lock=null;
   if(P.lock&&P.lock.state!=='spawn'&&Math.hypot(P.lock.x-P.x,P.lock.z-P.z)-P.lock.T.r<RNG)best=P.lock;
   P.tgt=best;tgtMark(dt);P.cd-=dt*(1+.15*U.speed)*(P.buff&&P.buff.type==='haste'?1.4:1);
   if(false)applyEl(counterOf(best.el));
