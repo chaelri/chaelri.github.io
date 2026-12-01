@@ -988,7 +988,7 @@ const waveQuota=w=>w%4===0?0:8+4*w;
 function waveTag(){const e=enemies[enemies.length-1];if(e){e.wv=G.wave;G.wsp++}}
 function startWave(w){G.wave=w;G.wq=waveQuota(w);G.wl=G.wq;G.wsp=0;G.wGo=w;G.spawnT=Math.min(G.spawnT,1.2);waveBanner(w)}
 function waveBanner(w){const b=$('wvB');b.innerHTML=w%4===0?`<b>wave <i>${w}</i></b><span>the titan</span>`:`<b>wave <i>${w}</i></b><span>${G.wq} monsters</span>`;b.getAnimations().forEach(a=>a.cancel());
-  b.animate([{opacity:0,transform:'translateY(16px) scale(.9)',easing:'cubic-bezier(.2,.8,.2,1)'},{opacity:1,transform:'none',offset:.07},{opacity:1,transform:'none',offset:.96,easing:'ease-in'},{opacity:0,transform:'translateY(-6px)'}],{duration:4000})}
+  b.animate([{opacity:0,transform:'translateY(16px) scale(.9)',easing:'cubic-bezier(.2,.8,.2,1)'},{opacity:1,transform:'none',offset:.1},{opacity:1,transform:'none',offset:.93,easing:'ease-in'},{opacity:0,transform:'translateY(-6px)'}],{duration:2600})}
 // ---- minimap ----
 const MMS=document.createElement('canvas');MMS.width=MMS.height=256;const mmSx=MMS.getContext('2d'),mmCv=$('mm'),mmC=mmCv.getContext('2d'),MMR=new THREE.WebGLRenderTarget(256,256),mmBuf=new Uint8Array(256*256*4);
 const MMH=ARENA*1.12,mmCam=new THREE.OrthographicCamera(-MMH,MMH,MMH,-MMH,1,120);let mmReady=false,mmT=0;
