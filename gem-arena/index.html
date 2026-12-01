@@ -315,7 +315,7 @@ body.barG .rb.nova.full{animation:gemPulse 1s ease-in-out infinite alternate}
 #bossMk{position:absolute;left:0;top:0;width:64px;height:64px;display:none;animation:bmk 1.2s ease-in-out infinite}
 @keyframes bmk{50%{scale:1.08}}
 #bossMk .pt{position:absolute;inset:0}#bossMk .pt::before{content:'';position:absolute;left:50%;top:-11px;margin-left:-11px;border-left:11px solid transparent;border-right:11px solid transparent;border-bottom:16px solid #d4194a}
-#bossMk .bl{position:absolute;inset:0;border-radius:50%;overflow:hidden;background:#2a1a14;border:3px solid #d4194a;box-shadow:0 0 0 2px #F5C76B,0 4px 12px rgba(40,30,10,.5)} /* live portrait of the boss */
+#bossMk .bl{position:absolute;inset:0;border-radius:50%;overflow:hidden;background:radial-gradient(circle at 50% 38%,#8a2d40,#3a1220 70%);border:3px solid #d4194a;box-shadow:0 0 0 2px #F5C76B,0 4px 12px rgba(40,30,10,.5)} /* live portrait of the boss */
 #bossMk canvas{position:static!important;width:100%!important;height:100%!important;display:block} /* not the full-screen game-canvas rule */#bossMk .cr{position:absolute;left:50%;top:-14px;width:28px;height:22px;margin-left:-14px;filter:drop-shadow(0 2px 3px rgba(40,30,10,.6))}
 #pz{top:16px;right:64px;width:40px;height:40px;border:0;color:var(--text);cursor:pointer;display:grid;place-items:center}
 .overlay{position:fixed;inset:0;display:none;place-items:center;z-index:46}
@@ -917,9 +917,13 @@ function drawEdges(){let n=0;if(!G.title&&P.alive){const W=innerWidth,H=innerHei
   bm.style.display=show?'block':'none';$('boss').classList.toggle('seen',!!b&&!show&&!G.title&&P.alive)}
 // boss marker portrait: a small camera in front of the boss renders its real face into the marker every few frames
 const BPR=new THREE.WebGLRenderTarget(128,128),bpCam=new THREE.PerspectiveCamera(28,1,.5,80),bpBuf=new Uint8Array(128*128*4);let bpCtx=null,bpImg=null,bpF=0;
-function bossPortrait(b){if(++bpF%4)return;if(!bpCtx){bpCtx=$('bmC').getContext('2d');bpImg=bpCtx.createImageData(128,128)}
-  const sz=b.T.size,D=sz*3.4;bpCam.position.set(b.x+Math.sin(b.face)*D,sz*1.5,b.z+Math.cos(b.face)*D);bpCam.lookAt(b.x,sz*1.05,b.z);
-  const bv=b.bar.visible;b.bar.visible=false;const prev=renderer.getRenderTarget();renderer.setRenderTarget(BPR);renderer.clear();renderer.render(scene,bpCam);renderer.readRenderTargetPixels(BPR,0,0,128,128,bpBuf);renderer.setRenderTarget(prev);b.bar.visible=bv;
+function bossPortrait(b){if(b._pic||b.state==='spawn')return;b._pic=1; // a still headshot: rendered once per boss, titan only, on a clear background
+  if(!bpCtx){bpCtx=$('bmC').getContext('2d');bpImg=bpCtx.createImageData(128,128)}
+  const sz=b.T.size,D=sz*3.6,f=b.face;bpCam.position.set(b.x+Math.sin(f)*D,sz*1.1,b.z+Math.cos(f)*D);bpCam.lookAt(b.x,sz*.8,b.z);
+  const hid=[];scene.children.forEach(o=>{if(o!==b.g&&o.visible&&!o.isLight){o.visible=false;hid.push(o)}});const bg=scene.background,fog=scene.fog;scene.background=null;scene.fog=null;
+  const bv=b.bar.visible;b.bar.visible=false;const cc=new THREE.Color(),ca=renderer.getClearAlpha();renderer.getClearColor(cc);renderer.setClearColor(0x000000,0);
+  const prev=renderer.getRenderTarget();renderer.setRenderTarget(BPR);renderer.clear();renderer.render(scene,bpCam);renderer.readRenderTargetPixels(BPR,0,0,128,128,bpBuf);renderer.setRenderTarget(prev);
+  renderer.setClearColor(cc,ca);b.bar.visible=bv;hid.forEach(o=>o.visible=true);scene.background=bg;scene.fog=fog;
   const d=bpImg.data;for(let y=0;y<128;y++)d.set(bpBuf.subarray((127-y)*512,(128-y)*512),y*512);bpCtx.putImageData(bpImg,0,0)}
 function drawNums(dt){for(const n of [...nums]){n.t+=dt;if(!n.stick){n.vy+=760*dt;n.ox+=n.vx*dt;n.oy+=n.vy*dt}v3.set(n.x,n.y,n.z).project(camera);
   const u=n.t,qa=u<.08?u/.08:0,qb=u>=.08&&u<.16?(u-.08)/.08:0,qc=u>=.16&&u<.26?(u-.16)/.1:0, // sticker squash: wide, tall, settle
