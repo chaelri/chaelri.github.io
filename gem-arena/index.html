@@ -68,6 +68,7 @@ body.hpS3 #hpFill,body.hpS4 #hpFill,body.hpS5 #hpFill,body.hpS7 #hpFill{backgrou
 .rb::before{content:'';position:absolute;inset:3px;border-radius:50%;background:var(--card)}
 .rb svg{position:relative}
 .rb.ready::before{background:#FFFBF2}
+#burnV{position:fixed;inset:0;pointer-events:none;display:none;opacity:.35;background:radial-gradient(ellipse at center,transparent 45%,rgba(255,122,69,.55));z-index:5}
 #vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 50%,rgba(240,80,107,.6));opacity:0}
 #nums{position:fixed;inset:0;pointer-events:none;overflow:hidden}
 .num{position:absolute;left:0;top:0;font:400 italic 30px/1 'Editors Note',serif;color:#fff;text-shadow:0 4px 16px rgba(0,0,0,.6),0 1px 2px rgba(0,0,0,.4);white-space:nowrap;text-align:center;padding:0 .1em}
@@ -375,7 +376,7 @@ body.titling #roll,body.titling #nova,body.titling #acts{display:none!important}
 </head>
 <body>
 <div id="nums"></div><div id="edges"><div id="bossMk"><i class="pt"></i><i class="bl"><svg viewBox="0 0 32 32"><path d="M9 10l2.6 3.2L16 7.5l4.4 5.7L23 10l-1 4.6H10z" fill="#FBBF24" stroke="#8a5a08" stroke-width="1.3" stroke-linejoin="round"/><path d="M8.5 16h15l-3.2 9.5h-8.6z" fill="var(--c,#F472B6)" stroke="#4A3828" stroke-width="1.5" stroke-linejoin="round"/><circle cx="13.3" cy="19.6" r="1.5" fill="#4A3828"/><circle cx="18.7" cy="19.6" r="1.5" fill="#4A3828"/><path d="M14.6 22.4q1.4 1 2.8 0" stroke="#4A3828" stroke-width="1.2" fill="none" stroke-linecap="round"/></svg></i></div></div>
-<div id="vig"></div>
+<div id="vig"></div><div id="burnV"></div><script>window.burnV=document.getElementById("burnV")</script>
 <div id="stats" class="panel"><div><b id="waveT">1</b><small>wave</small><span class="wb"><i id="wbF"></i></span></div><div><b id="killT">0</b><small>kills</small></div><div><b id="timeT">0:00</b><small>time</small></div></div>
 <button id="stB" class="panel" aria-label="Stats" title="stats (tab)"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-7"/></svg></button>
 <button id="pz" class="panel" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg></button>
@@ -895,7 +896,7 @@ function renderHp(){const f=P.hp/P.max*100;$('hpFill').style.width=f+'%';$('hpBa
 function hurtPlayer(dmg,fx_,fz,el){
   if(P.inv>0||!P.alive)return;if(P.shield>0){P.shield--;P.inv=.5;ringFx(P.x,P.z,0xffffff,.5,2,.3,.9);popNum(P.x,2.6,P.z,'blocked','dot','#e6edf7');sfx('freeze');return}P.hp=Math.max(0,P.hp-dmg);P.inv=.9;P.hurtT=.42;P.atkT=-1;hpGhostWait=.4;
   const dx=P.x-fx_,dz=P.z-fz,L=Math.hypot(dx,dz)||1,kb=el==='nature'?12:9;P.kx=dx/L*kb;P.kz=dz/L*kb;shake=.35;hs(.06);hero.play('hurt');
-  if(el==='fire'){P.burn=2;P.burnTick=.5}if(el==='water')P.chill=1.6;
+  if(el==='fire'){P.burn=3;P.burnTick=.5;P.burnDmg=Math.max(3,Math.round(dmg*.15))}if(el==='water')P.chill=1.6;
   popNum(P.x,2.6,P.z,'-'+dmg,'me');sfx('hurt');renderHp();
   $('hpBar').animate([{transform:'translateX(0)'},{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'translateX(-4px)'},{transform:'translateX(3px)'},{transform:'translateX(0)'}],{duration:320});
   $('hpFill').animate([{filter:'brightness(3)'},{filter:'brightness(1)'}],{duration:260});
@@ -1138,7 +1139,7 @@ let rocks=[];const ROCK_COL={none:['#b8a8ee','#4a3c86'],power:['#ffd37a','#9a6a0
 function placeRocks(full){if(full){for(const r of rocks)scene.remove(r.g);rocks=[]}
   let tries=0;while(rocks.length<5&&tries<80){tries++;const x=rnd(-15,15),z=rnd(-15,15);
     if(Math.hypot(x-P.x,z-P.z)<6||rocks.some(r=>Math.hypot(r.x-x,r.z-z)<7)||enemies.some(e=>Math.hypot(e.x-x,e.z-z)<2.5))continue;
-    const g=new THREE.Group(),flash={value:0},q=Math.random(),buff=q<.35?null:['power','haste','shield','charge'][Math.floor(Math.random()*4)],sz=!buff?.7:q>.85?1.45:1,col=ROCK_COL[buff||'none'],mt=gemMat(col[0],col[1],buff?.7:.45,flash);
+    const g=new THREE.Group(),flash={value:0},q=Math.random(),buff=q<.35?null:['power','haste','shield'][Math.floor(Math.random()*3)],sz=!buff?.7:q>.85?1.45:1,col=ROCK_COL[buff||'none'],mt=gemMat(col[0],col[1],buff?.7:.45,flash);
     for(const[sc,ox,oz,rz]of[[1.1,0,0,0],[.7,.6,.3,.35],[.6,-.5,.4,-.4],[.5,.1,-.6,.2]]){const m=new THREE.Mesh(rockG,mt);m.scale.setScalar(sc);m.position.set(ox,0,oz);m.rotation.set(rz*.5,rnd(0,6),rz);m.castShadow=true;m.receiveShadow=true;g.add(m)}
     g.scale.setScalar(sz);g.position.set(x,-2.4,z);scene.add(g);const hp=Math.round(60*sz*sz*(1+.15*(G.wave-1)));
     rocks.push({x,z,g,flash,hp,max:hp,buff,sz,col,T:{r:1.1*sz},state:'rock',isRock:true,shakeT:0,rise:0})}}
@@ -1192,9 +1193,9 @@ function skillsStep(dt){if(!P.alive)return
 let xpOrbs=[];const xpG=gemGeo([[0,0],[.1,.06],[.12,.14],[0,.24]],5),xpM=gemMat('#FFE08A','#9a6a0a',1.5);
 const xpOG=outGeo(xpG,1.45);
 function spawnXpOrb(x,z){const m=new THREE.Mesh(xpG,xpM);m.add(new THREE.Mesh(xpOG,OUT_M));const a=rnd(0,6.28),sp=rnd(2,4);m.position.set(x,1,z);scene.add(m);xpOrbs.push({m,x,z,y:1,vx:Math.cos(a)*sp,vz:Math.sin(a)*sp,vy:rnd(3,5),t:0})}
-const BUFFS={power:['power up','#f5c76b',0xf5c76b],haste:['haste','#4cc3ff',0x4cc3ff],shield:['gem shield','#e6edf7',0xffffff],charge:['ultimate +40%','#ff9cd0',0xff9cd0]};
-function grantBuff(k0){const k=k0||Object.keys(BUFFS)[Math.floor(Math.random()*4)];sfx('levelUp');streak(BUFFS[k][0]);ringFx(P.x,P.z,BUFFS[k][2],.4,3,.45,.9);
-  if(k==='charge'){P.charge=Math.min(1,P.charge+.4);return}if(k==='shield'){P.shield=2;return}P.buff={type:k,t:10}}
+const BUFFS={power:['power up','#f5c76b',0xf5c76b],haste:['haste','#4cc3ff',0x4cc3ff],shield:['gem shield','#e6edf7',0xffffff]};
+function grantBuff(k0){const k=k0&&BUFFS[k0]?k0:Object.keys(BUFFS)[Math.floor(Math.random()*3)];sfx('levelUp');streak(BUFFS[k][0]);ringFx(P.x,P.z,BUFFS[k][2],.4,3,.45,.9);
+  if(k==='shield'){P.shield=2;return}P.buff={type:k,t:10}}
 const buffRing=new THREE.Mesh(new THREE.RingGeometry(1.05,1.25,6),new THREE.MeshBasicMaterial({color:0xf5c76b,transparent:true,opacity:.8,blending:THREE.AdditiveBlending,depthWrite:false}));buffRing.rotation.x=-Math.PI/2;buffRing.position.y=.06;buffRing.visible=false;hero.g.add(buffRing);
 const bubble=new THREE.Mesh(new THREE.IcosahedronGeometry(1.5,1),new THREE.MeshBasicMaterial({color:0xcfe8ff,transparent:true,opacity:.18,blending:THREE.AdditiveBlending,depthWrite:false,wireframe:true}));bubble.position.y=1.3;bubble.visible=false;hero.g.add(bubble);
 
@@ -1349,7 +1350,10 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
   for(const r of rocks){const dx=P.x-r.x,dz=P.z-r.z,d=Math.hypot(dx,dz),m=r.T.r+.5;if(d<m&&d>1e-4){P.x=r.x+dx/d*m;P.z=r.z+dz/d*m}}
   P.inv=Math.max(0,P.inv-raw);P.hurtT=Math.max(0,P.hurtT-raw);P.roll=Math.max(0,P.roll-raw);P.dashT=Math.max(0,P.dashT-raw);P.whirlT=Math.max(0,P.whirlT-raw);P.quakeT=Math.max(0,P.quakeT-raw);P.xT=Math.max(0,(P.xT||0)-raw);for(const k in P.acd)P.acd[k]=Math.max(0,P.acd[k]-raw);
   if(P.rollCD>0){P.rollCD-=raw;$('roll').style.setProperty('--p',1-Math.max(P.rollCD,0)/P.rollMax);if(P.rollCD<=0)$('roll').classList.add('ready')}
-  if(P.burn>0){P.burn-=raw;P.burnTick-=raw;if(P.burnTick<=0&&P.alive){P.burnTick=.5;P.hp=Math.max(1,P.hp-2);hpGhostWait=.3;popNum(P.x,2.4,P.z,'-2','dot',EL.fire.c);renderHp()}}
+  if(P.burn>0){P.burn-=raw;P.burnTick-=raw;if(P.alive&&Math.random()<raw*30)ember(P.x+rnd(-.45,.45),rnd(.4,1.8),P.z+rnd(-.45,.45)); // burning: embers rise off the hero
+    if(P.burnTick<=0&&P.alive){P.burnTick=.5;const bd=P.burnDmg||3;P.hp=Math.max(1,P.hp-bd);hpGhostWait=.3;popNum(P.x,2.4,P.z,'-'+bd,'dot',EL.fire.c);renderHp();
+      ringFx(P.x,P.z,0xff7a45,.4,1.3,.3,.7);for(let i=0;i<5;i++)ember(P.x+rnd(-.5,.5),rnd(.3,1.4),P.z+rnd(-.5,.5));burnV.animate([{opacity:.85},{opacity:.35}],{duration:450,easing:'ease-out',fill:'forwards'})}}
+  burnV.style.display=P.burn>0&&P.alive?'block':'none';
   if(P.chill>0)P.chill-=raw;setStatusChips();
   if(P.comboT>0){P.comboT-=raw;$('combo').style.setProperty('--ct',Math.max(0,P.comboT/2.6));if(P.comboT<=0){G.best=Math.max(G.best,P.combo);P.combo=0;showCombo()}}else G.best=Math.max(G.best,P.combo);
   const moving=Math.hypot(P.vx,P.vz)>.6;
@@ -1706,7 +1710,7 @@ const DEMOS={'auto attack + auto aim':{},'auto element':{mix:1},'roll':{every:[1
   'prism orbit':{U:{orbit:2},dummies:4},'chain spark':{U:{bolt:2},dummies:5},'frost pulse':{U:{pulse:2},dummies:4},'gem meteor':{U:{meteor:2},dummies:4},'crystal turret':{U:{turret:1},dummies:4},
   'sharper gems':{U:{dmg:3}},'quick hands':{U:{speed:3}},'split arrow':{w:'bow',U:{multi:2},far:1},'piercing arrows':{w:'bow',U:{pierce:2},far:1,dummies:5},'wide slash':{U:{arc:2}},'whirlwind':{U:{spin:1}},
   'hardened core':{},'light step':{U:{move:3},move:1},'facet crit':{U:{crit:5}},'elemental mastery':{U:{status:1},el:'water',dEl:'fire'},'gem magnet':{U:{magnet:2},drops:1,dummies:0},'nimble':{U:{roll:2},every:[.7,roll1],move:1},'nova core':{every:[2.6,ult]},
-  'heal gem':{drops:1,dummies:0},'xp gems':{rock:1,dummies:0},'power / haste / shield / charge':{rock:1,dummies:0},
+  'heal gem':{drops:1,dummies:0},'xp gems':{rock:1,dummies:0},'power / haste / shield':{rock:1,dummies:0},
   'evolution':{evo:1},'train':{train:1,dummies:5},'combo + streak callouts':{dummies:5},'hit-stop + screen shake':{},'roll afterimage':{every:[1,roll1],move:1,dummies:0},'bloom glow':{U:{orbit:2}},
   'shard':{enemy:'shard'},'bouncer':{enemy:'bouncer'},'spitter':{enemy:'spitter'},'golem':{enemy:'golem'},'ram':{enemy:'ram'},'prism mage':{enemy:'mage'},'gem titan':{enemy:'titan'},
   'wave scaling':{},'elite':{elite:1},'element on death':{deaths:1,dummies:4},'swarm wave':{swarm:1,dummies:0},'gold rush':{gold:1,dummies:4},'elements':{mix:1}};
