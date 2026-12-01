@@ -760,7 +760,7 @@ function starImpact(x,z){ // starfall landing effects (?imp=1..4 while Charlie p
     const d=new THREE.Mesh(DISK_G,IMPM());d.rotation.x=-Math.PI/2;d.position.set(x,.06,z);fadeFx(d,.5,.6,2.2,.55)}
   if(IMP==='4'){const n=6,a0=rnd(0,6.28);for(let i=0;i<n;i++){const a=a0+i/n*6.28+rnd(-.2,.2),L=rnd(1.4,2.4),m=new THREE.Mesh(CRACK_B,IMPM());m.position.set(x+Math.sin(a)*L/2,.07,z+Math.cos(a)*L/2);m.rotation.y=a;m.scale.set(.09,1,L);fadeFx(m,.7,1,1,.95)}
     const d=new THREE.Mesh(DISK_G,IMPM());d.rotation.x=-Math.PI/2;d.position.set(x,.06,z);fadeFx(d,.3,.3,.9,.7);for(let i=0;i<5;i++)ember(x+rnd(-.4,.4),rnd(.2,.8),z+rnd(-.4,.4))}}
-const RFX=new URLSearchParams(location.search).get('rfx')||'B', // Charlie picked star trailsBEAM_G=new THREE.CylinderGeometry(1,1,1,8,1,true); // starfall rain effect variants while Charlie picks // starfall stance (Charlie picked 40° low arc + silhouette): side-on, bow arm 40° up, dark silhouette against the sky
+const RFX=new URLSearchParams(location.search).get('rfx')||'B',BEAM_G=new THREE.CylinderGeometry(1,1,1,8,1,true); // starfall rain: Charlie picked star trails (B) // starfall stance (Charlie picked 40° low arc + silhouette): side-on, bow arm 40° up, dark silhouette against the sky
 // starfall charge visuals (Charlie picked light gathering + ground sigil): gold sparks pulled into a growing orb at the arrow tip, a spinning gold ring under the archer
 const CV=new THREE.Vector3(),CF={orb:null,ring:null,ring2:null};
 const cfM=o=>new THREE.MeshBasicMaterial({color:0xffd27a,transparent:true,opacity:o,blending:THREE.AdditiveBlending,depthWrite:false});
