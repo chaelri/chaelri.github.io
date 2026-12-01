@@ -1037,7 +1037,7 @@ function bossPortrait(b){if(b._pic||b.state==='spawn')return;b._pic=1; // a stil
   renderer.setClearColor(cc,ca);b.bar.visible=bv;hl.forEach(h=>h.visible=true);hid.forEach(o=>o.visible=true);scene.background=bg;scene.fog=fog;
   const d=bpImg.data;for(let y=0;y<128;y++)d.set(bpBuf.subarray((127-y)*512,(128-y)*512),y*512);bpCtx.putImageData(bpImg,0,0)}
 // ---- waves ----
-const waveQuota=w=>w%4===0?0:Math.min(10+3*w,36); /* waves cap at 36 monsters (wave 20 used to be 88) */
+const waveQuota=w=>w%4===0?0:Math.min(4+2*w,16); /* waves cap at 16 monsters (was 10+3w capped at 36) */
 function waveTag(){const e=enemies[enemies.length-1];if(e){e.wv=G.wave;G.wsp++}}
 function startWave(w){G.wave=w;G.wq=waveQuota(w);G.wl=G.wq;G.wsp=0;G.wGo=w;G.spawnT=Math.min(G.spawnT,1.2);waveBanner(w)}
 function waveBanner(w){const b=$('wvB');b.innerHTML=w%4===0?`<b>wave <i>${w}</i></b><span>the titan</span>`:`<b>wave <i>${w}</i></b><span>${G.wq} monsters</span>`;b.getAnimations().forEach(a=>a.cancel());
@@ -1705,7 +1705,7 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
       else{toast('swarm <b>wave</b>');sfx('roar');for(let i=0;i<12&&G.wsp<G.wq;i++){const a=i/12*Math.PI*2;spawnEnemy('shard',clamp(P.x+Math.cos(a)*12,-ARENA+1,ARENA-1),clamp(P.z+Math.sin(a)*12,-ARENA+1,ARENA-1),undefined,{mini:true});waveTag()}}}
     else sfx('wave')}
   if(G.event){G.event.t-=dt;if(G.event.t<=0)G.event=null}
-  if(P.alive&&!G.demo){G.spawnT-=dt;if(G.spawnT<=0){G.spawnT=Math.max(1.25,2.6-G.wave*.15);const cap=G.boss||G.wsp>=G.wq?0:Math.min(5+G.wave,11,enemies.length+G.wq-G.wsp); // boss fight: nothing else spawns // fewer, tankier enemies mid/late
+  if(P.alive&&!G.demo){G.spawnT-=dt;if(G.spawnT<=0){G.spawnT=Math.max(1.25,2.6-G.wave*.15);const cap=G.boss||G.wsp>=G.wq?0:Math.min(3+G.wave,6,enemies.length+G.wq-G.wsp); // boss fight: nothing else spawns // fewer, tankier enemies mid/late
     const n=enemies.length<cap?1+(Math.random()<Math.min(.3,.1+G.wave*.02)?1:0):0;
     for(let i=0;i<n;i++){let x=0,z=0;for(let k=0;k<12;k++){x=rnd(-1,1)*(ARENA-2);z=rnd(-1,1)*(ARENA-2);if(Math.hypot(x-P.x,z-P.z)>14)break}
       const r=Math.random(),ty=G.wave>=2&&r<.1+G.wave*.025?'golem':G.wave>=2&&r<.28?'spitter':G.wave>=3&&r<.38?'ram':G.wave>=3&&r<.46?'mage':G.wave>=4&&r<.56?'caster':r<.66?'bouncer':'shard';
