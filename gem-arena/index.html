@@ -1101,15 +1101,15 @@ function cWave(x,z,dx,dz,el,lv){const g=new THREE.Group(),inner=new THREE.Group(
 function moveTick(dt){const m=P.mv,lv=m.lv;m.t+=dt;m.vx=m.vz=0;P.face=Math.atan2(m.dx,m.dz);
   if(m.k==='xmark'){if(!m.lx){const d=Math.max(0,Math.hypot(m.tx-m.ox,m.tz-m.oz)-.6);m.lx=m.ox+m.dx*d;m.lz=m.oz+m.dz*d}
     if(m.t>.12&&m.t<.5){const k=ease(seg(m.t,.12,.5));P.x=m.ox+(m.lx-m.ox)*k;P.z=m.oz+(m.lz-m.oz)*k}
-    fireOnce(m,'a',.26,()=>{slashFx(false,.85,1.1,-1);sfx('swing')});fireOnce(m,'b',.4,()=>{slashFx(false,-.85,1.1,1);sfx('swing')});
+    fireOnce(m,'a',.26,()=>{cutStreak(.75,5,1.25);sfx('swing')});fireOnce(m,'b',.4,()=>{cutStreak(-.75,5,1.25);sfx('swing')});
     fireOnce(m,'x',.54,()=>{xMarkFx(P.x+m.dx*.4,P.z+m.dz*.4,Math.atan2(m.dx,m.dz),P.el,lv);ringFx(P.x,P.z,0xffffff,.3,2.4,.3,.9);hs(.08)})}
-  if(m.k==='triplex'){m.vx=m.dx*2.5;m.vz=m.dz*2.5;for(let i=0;i<3;i++){const b=i*.34;fireOnce(m,'a'+i,b+.1,()=>{slashFx(false,.85,.9,-1);sfx('swing')});
-      fireOnce(m,'b'+i,b+.24,()=>{slashFx(false,-.85,.9,1);xProj(P.x+m.dx,P.z+m.dz,m.dx,m.dz,P.el,lv);sfx('swing')})}}
+  if(m.k==='triplex'){m.vx=m.dx*2.5;m.vz=m.dz*2.5;for(let i=0;i<3;i++){const b=i*.34;fireOnce(m,'a'+i,b+.1,()=>{cutStreak(.75,4,1);sfx('swing')});
+      fireOnce(m,'b'+i,b+.24,()=>{cutStreak(-.75,4,1);xProj(P.x+m.dx,P.z+m.dz,m.dx,m.dz,P.el,lv);sfx('swing')})}}
   if(m.k==='rush'){for(let i=0;i<3;i++){const a=.05+i*.24,b=a+.15;if(m.t>=a&&m.t<b){const zz=(i%2?1:-1)*.45,ca=Math.cos(zz),sa=Math.sin(zz),dx=m.dx*ca+m.dz*sa,dz=-m.dx*sa+m.dz*ca;m.vx=dx*22;m.vz=dz*22;P.face=Math.atan2(dx,dz)}
       fireOnce(m,'r'+i,b,()=>{slashFx(false,i%2?-.4:.4,1,i%2?1:-1);arcHit(30+12*lv,2.8,1.4);sfx('swing')})}
     fireOnce(m,'spin',.8,()=>{slashFx(true,0,1,1,{ang:P.face+Math.PI*1.5,rev:.13,life:.3});arcHit(40+15*lv,3.2,Math.PI);shake=Math.max(shake,.2)})}
   if(m.k==='rising'){if(m.t>.15&&m.t<.35){m.vx=m.dx*5;m.vz=m.dz*5}
-    fireOnce(m,'up',.2,()=>{slashFx(false,Math.PI/2,1.1,1);sfx('swing');for(const e of [...enemies]){if(e.state==='spawn'||e.state==='dead')continue;const ddx=e.x-P.x,ddz=e.z-P.z,d=Math.hypot(ddx,ddz);
+    fireOnce(m,'up',.2,()=>{cutStreak(Math.PI/2,5.5,1.3,1.8);sfx('swing');for(const e of [...enemies]){if(e.state==='spawn'||e.state==='dead')continue;const ddx=e.x-P.x,ddz=e.z-P.z,d=Math.hypot(ddx,ddz);
       if(d<3.4+e.T.r&&angDiff(P.face,Math.atan2(ddx,ddz))<1.2){if(!e.T.boss)e.lift=1;hitEnemy(e,50+20*lv,{x:P.x,z:P.z,kb:2,el:P.el,bonus:1,kind:'sword'})}}})}
   if(m.k==='blink'){if(!m.list){const O=P.aimPt||P;m.list=enemies.filter(e=>e.state!=='spawn'&&e.state!=='dead'&&Math.hypot(e.x-P.x,e.z-P.z)<12).sort((a,b)=>Math.hypot(a.x-O.x,a.z-O.z)-Math.hypot(b.x-O.x,b.z-O.z)).slice(0,5)}
     m.list.forEach((e,i)=>fireOnce(m,'b'+i,.08+i*.15,()=>{if(e.state==='dead')return;afterimage();const ddx=e.x-P.x,ddz=e.z-P.z,L=Math.hypot(ddx,ddz)||1;P.x=e.x+ddx/L*1.3;P.z=e.z+ddz/L*1.3;m.dx=-ddx/L;m.dz=-ddz/L;P.face=Math.atan2(m.dx,m.dz);
@@ -1130,6 +1130,8 @@ function prismPop(e,frac,big){if(e.state==='dead'||!e.pmark)return;const d=Math.
 const STREAK_T=(()=>{const c=document.createElement('canvas');c.width=1024;c.height=96;const x=c.getContext('2d'),lens=(h)=>{x.beginPath();x.moveTo(20,48);x.quadraticCurveTo(512,48-h,1004,48);x.quadraticCurveTo(512,48+h,20,48);x.fill()};
   x.shadowColor='rgba(255,190,80,1)';x.shadowBlur=28;x.fillStyle='rgba(255,205,110,.9)';lens(30);x.shadowBlur=12;x.shadowColor='rgba(255,240,200,1)';x.fillStyle='#fff8e6';lens(16);x.shadowBlur=0;x.fillStyle='#ffffff';lens(7);
   const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t})(),STREAK_G=new THREE.PlaneGeometry(1,96/1024);
+// X-type sword cuts use the light-streak look: a pointed white-gold streak in front of the hero (ang = screen angle, .75/-.75 = the two X diagonals)
+function cutStreak(a,len=4.4,w=1.15,d=1.4){streakFx(P.x+Math.sin(P.face)*d,1.15,P.z+Math.cos(P.face)*d,a,len,{life:.42,w})}
 function streakFx(x,y,z,ang,len,o={}){const mat=new THREE.MeshBasicMaterial({map:STREAK_T,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,depthTest:false}),m=new THREE.Mesh(STREAK_G,mat);m.renderOrder=8;m.position.set(x,y,z);m.visible=false;scene.add(m);
   fx.push({m,mat,t:-(o.delay||0),life:o.life||.42,kind:'streak',ang,len,w:o.w||1})}
 function arcHit(dmg,reach,ang=1.3){for(const e of [...enemies,...rocks]){if(e.state==='spawn'||e.state==='dead')continue;const dx=e.x-P.x,dz=e.z-P.z,d=Math.hypot(dx,dz);
@@ -1425,7 +1427,7 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
   if(P.leapShot>0){P.leapShot-=dt;if(P.leapShot<=0){const tg=P.tgt&&P.tgt.state!=='dead'?P.tgt:null,a0=tg?Math.atan2(tg.x-P.x,tg.z-P.z):P.leapAng;for(let i=-1;i<=1;i++)shootArrow(a0+i*.14,i?null:tg,45+15*U.leap,1);sfx('bow')}}
   if(P.mv)moveTick(dt);
   if(P.quakeT>0&&!P.quakeFired&&P.quakeT<.2){P.quakeFired=true;quakeLine()}
-  if(P.xT>0){P.face=Math.atan2(P.xdx,P.xdz);const xa=.7-P.xT;if(!P.x1&&xa>=.2){P.x1=true;slashFx(false,.85,1,-1);arcHit(40+15*U.xslash,3);sfx('swing')}if(!P.x2&&xa>=.4){P.x2=true;slashFx(false,-.85,1,1);arcHit(40+15*U.xslash,3);sfx('swing')}if(!P.x3&&xa>=.5){P.x3=true;xBurst()}}
+  if(P.xT>0){P.face=Math.atan2(P.xdx,P.xdz);const xa=.7-P.xT;if(!P.x1&&xa>=.2){P.x1=true;cutStreak(.75);arcHit(40+15*U.xslash,3);sfx('swing')}if(!P.x2&&xa>=.4){P.x2=true;cutStreak(-.75);arcHit(40+15*U.xslash,3);sfx('swing')}if(!P.x3&&xa>=.5){P.x3=true;xBurst()}}
   const aim=P.atkT>=0&&P.atkTgt&&P.atkTgt.state!=='dead'?P.atkTgt:best;
   if(P.alive){if(P.roll>0)P.face=Math.atan2(P.rdx,P.rdz);else if(P.aimPt){if(!P.mv&&!(P.xT>0)&&!(P.dashT>0)&&!(P.whirlT>0))P.face=angLerp(P.face,Math.atan2(P.aimPt.x-P.x,P.aimPt.z-P.z),1-Math.exp(-18*dt))}else if(aim)P.face=angLerp(P.face,Math.atan2(aim.x-P.x,aim.z-P.z),1-Math.exp(-18*dt));else if(moving)P.face=angLerp(P.face,Math.atan2(P.vx,P.vz),1-Math.exp(-14*dt))}
 
