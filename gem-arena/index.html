@@ -1008,10 +1008,10 @@ function waveTag(){const e=enemies[enemies.length-1];if(e){e.wv=G.wave;G.wsp++}}
 function startWave(w){G.wave=w;G.wq=waveQuota(w);G.wl=G.wq;G.wsp=0;G.wGo=w;G.spawnT=Math.min(G.spawnT,1.2);waveBanner(w)}
 function waveBanner(w){const b=$('wvB');b.innerHTML=w%4===0?`<b>wave <i>${w}</i></b><span>the titan</span>`:`<b>wave <i>${w}</i></b><span>${G.wq} monsters</span>`;b.getAnimations().forEach(a=>a.cancel());
   b.animate([{opacity:0,transform:'translateY(16px) scale(.9)',easing:'cubic-bezier(.2,.8,.2,1)'},{opacity:1,transform:'none',offset:.1},{opacity:1,transform:'none',offset:.93,easing:'ease-in'},{opacity:0,transform:'translateY(-6px)'}],{duration:2600})}
-const HZQ=new URLSearchParams(location.search),HZ=HZQ.get('fb')||'B',HZW=HZQ.get('hz')||'B'; /* fire bomb variant (Charlie wants a stronger one, picking) / slow puddle: Charlie picked B frost bloom */ /* fire bomb + water puddle effect variants while Charlie picks; A = current */
+const HZQ=new URLSearchParams(location.search),HZ=HZQ.get('fb')||'EG',HZW=HZQ.get('hz')||'B'; /* fire bomb variant (Charlie wants a stronger one, picking) / slow puddle: Charlie picked B frost bloom */ /* fire bomb + water puddle effect variants while Charlie picks; A = current */
 const HZM=(c,o)=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o,blending:THREE.AdditiveBlending,depthWrite:false}),HZ_BALL=new THREE.IcosahedronGeometry(1,1),HZ_CONE=new THREE.ConeGeometry(.35,1,7),HZ_DISK=new THREE.CircleGeometry(1,40),HZ_BAR=new THREE.BoxGeometry(1,.03,1);
 function bombTele(h,k,dt){
-  if(HZ==='B'||HZ==='E'||HZ==='F'||HZ==='G'||HZ==='H'){if(!h.core){h.core=new THREE.Mesh(HZ_BALL,HZM(0xffb347,.9));h.m.add(h.core)}const s=.25+.45*k+.08*Math.sin(h.t*30);h.core.scale.setScalar(s);h.core.position.y=.4+.2*k;if(Math.random()<dt*(10+30*k))ember(h.x+rnd(-.3,.3),rnd(.2,.8),h.z+rnd(-.3,.3))}
+  if(HZ!=='A'&&HZ!=='C'&&HZ!=='D'){if(!h.core){h.core=new THREE.Mesh(HZ_BALL,HZM(0xffb347,.9));h.m.add(h.core)}const s=.25+.45*k+.08*Math.sin(h.t*30);h.core.scale.setScalar(s);h.core.position.y=.4+.2*k;if(Math.random()<dt*(10+30*k))ember(h.x+rnd(-.3,.3),rnd(.2,.8),h.z+rnd(-.3,.3))}
   if(HZ==='C'){if(!h.cr){h.cr=[];const n=7,a0=rnd(0,6.28);for(let i=0;i<n;i++){const a=a0+i/n*6.28+rnd(-.2,.2),m=new THREE.Mesh(HZ_BAR,HZM(0xff7a2a,.95));m.rotation.y=a;m.userData.a=a;h.m.add(m);h.cr.push(m)}}
     for(const m of h.cr){const L=h.r*k;m.scale.set(.14,1,Math.max(.01,L));m.position.set(Math.sin(m.userData.a)*L/2,.02,Math.cos(m.userData.a)*L/2);m.material.opacity=.6+.4*Math.abs(Math.sin(h.t*20))}}
   if(HZ==='D'){if(!h.cl){h.cl=[0,1,2].map(i=>{const m=new THREE.Mesh(BOMB_RG,new THREE.MeshBasicMaterial({color:0xffd04a,transparent:true,opacity:.8,depthWrite:false,depthTest:false}));m.rotation.x=-Math.PI/2;m.renderOrder=5;h.m.add(m);return m})}
@@ -1019,11 +1019,14 @@ function bombTele(h,k,dt){
 const FIRE_SH=['#ffd27a','#c2410c'];
 function fireChunks(h,n,sp){for(let i=0;i<n;i++){const m=new THREE.Mesh(shardG,shardMat(FIRE_SH)),a=Math.random()*6.28,v=rnd(sp*.5,sp);m.position.set(h.x,.5,h.z);m.scale.setScalar(rnd(1,1.8));scene.add(m);shards.push({m,vx:Math.cos(a)*v,vz:Math.sin(a)*v,vy:rnd(5,9),rx:rnd(-10,10),rz:rnd(-10,10),t:0,life:rnd(.7,1.1)})}}
 function heatFlash(o){$('flash').animate([{opacity:o,background:'#ffb15a'},{opacity:0,background:'#ffb15a'}],{duration:380})}
-function bombBoom(h){if(HZ==='A')return;const r=h.r;
-  if(HZ==='E'){const b=new THREE.Mesh(HZ_BALL,HZM(0xff7a1f,.9));b.position.set(h.x,.8,h.z);fadeFx(b,.5,.3,r*1.4,.95);const b2=new THREE.Mesh(HZ_BALL,HZM(0xfff0b0,1));b2.position.set(h.x,.8,h.z);fadeFx(b2,.3,.2,r*.75,1); /* E: mega fireball */
+function HZ_E(h,r){const b=new THREE.Mesh(HZ_BALL,HZM(0xff7a1f,.9));b.position.set(h.x,.8,h.z);fadeFx(b,.5,.3,r*1.4,.95);const b2=new THREE.Mesh(HZ_BALL,HZM(0xfff0b0,1));b2.position.set(h.x,.8,h.z);fadeFx(b2,.3,.2,r*.75,1); /* E: mega fireball */
     for(const[d0,d1,l]of[[.3,r*1.5,.4],[.2,r*2.3,.6]]){const w=new THREE.Mesh(BOMB_RG,HZM(0xffb347,.95));w.rotation.x=-Math.PI/2;w.position.set(h.x,.25,h.z);fadeFx(w,l,d0,d1,.95)}
     for(let i=0;i<8;i++){const a=i/8*6.28,d=rnd(.3,.75)*r,c=new THREE.Mesh(HZ_CONE,HZM(i%2?0xffd04a:0xff4a12,.95));c.position.set(h.x+Math.sin(a)*d,1.3,h.z+Math.cos(a)*d);c.scale.set(1.3,3.4,1.3);fadeFx(c,.55,1,1,.95)}
-    fireChunks(h,10,7);heatFlash(.35);shake=Math.max(shake,.45);for(let i=0;i<24;i++)ember(h.x+rnd(-1,1)*r,rnd(.2,3),h.z+rnd(-1,1)*r);return}
+    fireChunks(h,10,7);heatFlash(.35);shake=Math.max(shake,.45);for(let i=0;i<24;i++)ember(h.x+rnd(-1,1)*r,rnd(.2,3),h.z+rnd(-1,1)*r);}
+function flameSpiral(h,r){for(let i=0;i<18;i++){const a=i*.7,y=.3+i*.18,d=.4+i*.05*r,c=new THREE.Mesh(HZ_CONE,HZM(i%3?0xff7a1f:0xffd04a,.9));
+    c.position.set(h.x+Math.sin(a)*d,y,h.z+Math.cos(a)*d);c.rotation.z=Math.sin(a)*.6;c.rotation.x=Math.cos(a)*.6;c.scale.set(1,1.6,1);fx.push({m:c,mat:c.material,t:-i*.015,life:.6,kind:'fade',s0:1,s1:.3,o:.95,spin:{x:h.x,z:h.z,a,y,d}});scene.add(c)}}
+function bombBoom(h){if(HZ==='A')return;const r=h.r;if(HZ==='EG'){flameSpiral(h,r);HZ_E(h,r);return} /* Charlie picked E + G: mega fireball + flame tornado */
+  if(HZ==='E'){HZ_E(h,r);return}
   if(HZ==='F'){const col=new THREE.Mesh(HZ_CONE,HZM(0xff5a1a,.9));col.position.set(h.x,2.6,h.z);col.scale.set(r*1.1,5.5,r*1.1);fadeFx(col,.6,1,1,.95); /* F: volcano */
     const col2=new THREE.Mesh(HZ_CONE,HZM(0xffd36a,.95));col2.position.set(h.x,2,h.z);col2.scale.set(r*.6,4.2,r*.6);fadeFx(col2,.45,1,1,1);
     const pool=new THREE.Mesh(HZ_DISK,new THREE.MeshBasicMaterial({color:0xff6a1f,transparent:true,opacity:.7,blending:THREE.AdditiveBlending,depthWrite:false}));pool.rotation.x=-Math.PI/2;pool.position.set(h.x,.08,h.z);pool.scale.setScalar(r*.9);fadeFx(pool,1.4,r*.9,r*.9,.7);
