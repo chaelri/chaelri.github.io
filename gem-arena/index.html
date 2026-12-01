@@ -398,8 +398,8 @@ body.titling #roll,body.titling #nova,body.titling #acts{display:none!important}
 @media (pointer:coarse),(max-width:760px){#wvB b{font-size:61px}#wvB span{font-size:15px}#wvB{top:22%}}
 body.titling #wvB,body.titling #wvL{display:none}
 /* minimap: a photo of our own grass arena, live round dots on top */
-#mm{position:fixed!important;inset:72px 16px auto auto!important;width:160px!important;height:160px!important;z-index:5;pointer-events:none;filter:drop-shadow(0 6px 12px rgba(40,30,10,.3))}
-@media (pointer:coarse),(max-width:760px){#mm{inset:56px 12px auto auto!important;width:104px!important;height:104px!important}}
+#mm{position:fixed!important;inset:64px 16px auto auto!important;width:176px!important;height:176px!important;z-index:5;pointer-events:none}
+@media (pointer:coarse),(max-width:760px){#mm{inset:48px 10px auto auto!important;width:116px!important;height:116px!important}}
 /* phone landscape (installed app): HP strip sits bottom-centre between the joystick and the buttons, level-up cards in one row */
 @media (pointer:coarse) and (orientation:landscape) and (max-height:540px){
   #hud,body.hudB #hud{top:auto;bottom:calc(16px + env(safe-area-inset-bottom));left:0;right:0;margin:0 auto;width:min(420px,calc(100vw - 420px))}
@@ -992,7 +992,7 @@ function waveBanner(w){const b=$('wvB');b.innerHTML=w%4===0?`<b>wave <i>${w}</i>
 // ---- minimap ----
 const MMS=document.createElement('canvas');MMS.width=MMS.height=256;const mmSx=MMS.getContext('2d'),mmCv=$('mm'),mmC=mmCv.getContext('2d'),MMR=new THREE.WebGLRenderTarget(256,256),mmBuf=new Uint8Array(256*256*4);
 const MMH=ARENA*1.12,mmCam=new THREE.OrthographicCamera(-MMH,MMH,MMH,-MMH,1,120);let mmReady=false,mmT=0;
-const MMV=new URLSearchParams(location.search).get('mm')||'A',mmLook=new THREE.PerspectiveCamera(30,1,1,200);
+const MMV=new URLSearchParams(location.search).get('mm')||'G',mmLook=new THREE.PerspectiveCamera(30,1,1,200);
 function mmSnap(){ // background = a close-up of our own grass, at the game camera's angle (cozy, same scale as in game)
   mmCam.position.set(0,60,0);mmCam.up.set(-Math.sin(YAW),0,-Math.cos(YAW));mmCam.lookAt(0,0,0);mmCam.updateMatrixWorld(); // only used to place the dots
   const D=8;mmLook.position.set(Math.sin(YAW)*Math.cos(PITCH)*D,Math.sin(PITCH)*D,Math.cos(YAW)*Math.cos(PITCH)*D);mmLook.lookAt(0,0,0);mmLook.updateMatrixWorld();
@@ -1000,9 +1000,23 @@ function mmSnap(){ // background = a close-up of our own grass, at the game came
   const prev=renderer.getRenderTarget();renderer.setRenderTarget(MMR);renderer.clear();renderer.render(scene,mmLook);GU.uP.value.copy(up0);renderer.readRenderTargetPixels(MMR,0,0,256,256,mmBuf);renderer.setRenderTarget(prev);
   hid.forEach(o=>o.visible=true);scene.fog=fog;const im=mmSx.createImageData(256,256);for(let y=0;y<256;y++)im.data.set(mmBuf.subarray((255-y)*1024,(256-y)*1024),y*1024);mmSx.putImageData(im,0,0);mmReady=true}
 const mmV=new THREE.Vector3();
+// grass block minimap (Charlie: one square of our grass, round-topped blades make the edge, subtle shadow, no frame)
+const mmBl=[];{let sd=7;const R=()=>(sd=(sd*16807)%2147483647)/2147483647;for(let i=0;i<220;i++)mmBl.push([R(),R(),R()])}
+function mmBlade(c,x,y,b,h,k){const g=c.createLinearGradient(0,y-h,0,y);g.addColorStop(0,`rgb(${200+k*20|0},${204+k*14|0},${96+k*14|0})`);g.addColorStop(1,`rgb(${128+k*8|0},${136+k*6|0},${48+k*6|0})`);c.fillStyle=g;
+  c.beginPath();c.moveTo(x-b/2,y);c.lineTo(x-b/2,y-h+b/2);c.arc(x,y-h+b/2,b/2,Math.PI,0);c.lineTo(x+b/2,y);c.closePath();c.fill()}
+function mmBlock(c,W,p,iw,front){const th=W*.05,y1=p+iw;
+  if(!front){c.fillStyle='rgba(40,30,10,.22)';c.beginPath();c.ellipse(W/2,y1+th+W*.015,iw*.56,W*.045,0,0,7);c.fill(); // soft shadow
+    const sg=c.createLinearGradient(0,y1,0,y1+th);sg.addColorStop(0,'#7c8632');sg.addColorStop(1,'#5f6826');c.fillStyle=sg;mmRR(c,p,y1-W*.04,iw,th+W*.04,W*.05);c.fill(); // turf side
+    // blades poking out of the top and sides (behind the surface)
+    let i=0;for(let x=p-W*.02;x<p+iw+W*.02;x+=W*.04){const[a,b,k]=mmBl[i++%mmBl.length];mmBlade(c,x+a*W*.02,p+W*.05,W*(.06+.025*b),W*(.11+.06*a),k)}
+    for(let y=p+W*.06;y<y1+W*.02;y+=W*.05){const[a,b,k]=mmBl[i++%mmBl.length];mmBlade(c,p-W*.012+a*W*.01,y+W*.04,W*(.06+.02*b),W*(.09+.05*a),k);const[a2,b2,k2]=mmBl[i++%mmBl.length];mmBlade(c,p+iw+W*.012-a2*W*.01,y+W*.04,W*(.06+.02*b2),W*(.09+.05*a2),k2)}
+    return}
+  // front row of blades along the bottom edge (in front of the surface), so the edge is all grass
+  let i=60;for(let x=p-W*.01;x<p+iw+W*.02;x+=W*.042){const[a,b,k]=mmBl[i++%mmBl.length];mmBlade(c,x+a*W*.015,y1+W*.03,W*(.06+.025*b),W*(.08+.05*a),k)}}
 function mmRR(c,x,y,w,h,r){c.beginPath();c.roundRect(x,y,w,h,r)}
 function mmDraw(dt){if(G.title||!mmReady)return;mmT-=dt;if(mmT>0)return;mmT=1/20;const W=mmCv.width,c=mmC;c.clearRect(0,0,W,W);
-  const pad=MMV==='A'?W*.06:MMV==='B'?W*.085:MMV==='D'?W*.1:0,iw=W-2*pad,ir=W*.09;
+  const pad=MMV==='A'?W*.06:MMV==='B'?W*.085:MMV==='D'?W*.1:MMV==='G'?W*.12:0,iw=W-2*pad-(MMV==='G'?W*.05:0),ir=MMV==='G'?W*.05:W*.09;
+  if(MMV==='G')mmBlock(c,W,pad,iw,0);
   if(MMV==='A'){mmRR(c,0,0,W,W,W*.13);c.fillStyle='rgba(246,240,225,.97)';c.fill()}
   if(MMV==='B'){mmRR(c,0,0,W,W,W*.11);const wg=c.createLinearGradient(0,0,W,W);wg.addColorStop(0,'#b07a44');wg.addColorStop(.5,'#8a5a2e');wg.addColorStop(1,'#6a4220');c.fillStyle=wg;c.fill();c.strokeStyle='rgba(255,220,170,.16)';c.lineWidth=1;for(let i=5;i<W;i+=7){c.beginPath();c.moveTo(0,i);c.bezierCurveTo(W*.3,i+3,W*.6,i-3,W,i+1);c.stroke()}}
   c.save();mmRR(c,pad,pad,iw,iw,MMV==='C'?W*.14:ir);c.clip();c.drawImage(MMS,pad,pad,iw,iw);
@@ -1015,6 +1029,7 @@ function mmDraw(dt){if(G.title||!mmReady)return;mmT-=dt;if(mmT>0)return;mmT=1/20
   if(G.boss)dot(G.boss.x,G.boss.z,9*R,'#ff1f48','#F5C76B',2.8*R);
   {const[u,v]=pt(P.x,P.z),[u2,v2]=pt(P.x+Math.sin(P.face),P.z+Math.cos(P.face));c.save();c.translate(u,v);c.rotate(Math.atan2(u2-u,-(v2-v)));c.beginPath();c.moveTo(0,-10*R);c.lineTo(7*R,6.5*R);c.lineTo(0,3.2*R);c.lineTo(-7*R,6.5*R);c.closePath();c.fillStyle='#ff6fae';c.fill();c.lineWidth=2.4*R;c.strokeStyle='#fff';c.stroke();c.restore()}
   c.restore();
+  if(MMV==='G')mmBlock(c,W,pad,iw,1);
   if(MMV==='A'){mmRR(c,pad,pad,iw,iw,ir);c.lineWidth=1.5;c.strokeStyle='rgba(74,56,40,.25)';c.stroke()}
   if(MMV==='B'){mmRR(c,pad,pad,iw,iw,ir);c.lineWidth=2.5;c.strokeStyle='#F5C76B';c.stroke()}
   if(MMV==='C'){c.save();c.globalCompositeOperation='destination-in';const m=c.createRadialGradient(W/2,W/2,W*.38,W/2,W/2,W*.72);m.addColorStop(0,'rgba(0,0,0,1)');m.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=m;c.fillRect(0,0,W,W);c.restore()}
