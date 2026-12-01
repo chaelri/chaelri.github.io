@@ -527,7 +527,8 @@ document.body.prepend(renderer.domElement);
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x0b1220);scene.fog=new THREE.Fog(0x0b1220,55,110);
 const camera=new THREE.PerspectiveCamera(30,innerWidth/innerHeight,1,300);
 // soft glow on gem highlights, slashes and blasts
-const composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));
+const composer=new EffectComposer(renderer,new THREE.WebGLRenderTarget(innerWidth,innerHeight,{type:THREE.HalfFloatType,stencilBuffer:true})); // stencil: boss outline
+composer.addPass(new RenderPass(scene,camera));
 const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.2,.25,.93);composer.addPass(bloom);composer.addPass(new OutputPass());
 const hemi=new THREE.HemisphereLight(0xaab8ff,0x0b1220,1.3);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xffffff,1.4);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
@@ -767,6 +768,14 @@ ECOL.fire.caster=['#ff6f91','#7a1235'];ECOL.water.caster=['#8f9dff','#26307a'];E
 const tGeo={};for(const k in TYPES)tGeo[k]=gemGeo(TYPES[k].prof,TYPES[k].N);
 const EYE_W=new THREE.MeshBasicMaterial({color:0xffffff}),EYE_P=new THREE.MeshBasicMaterial({color:0x121829}),browG=new THREE.BoxGeometry(.17,.035,.04);
 const spikeD=gemGeo([[0,0],[.08,.05],[.09,.15],[0,.35]],4),fistG=gemGeo([[0,0],[.18,.06],[.22,.2],[.16,.34],[0,.38]],6),hornG=gemGeo([[0,0],[.1,.08],[.08,.3],[0,.55]],5),crownM=gemMat('#FBBF24','#8a5a08',1.3);
+// boss outline (Charlie picked B: thick pulsing red line): the titan stamps stencil 1, a slightly bigger red shell draws only outside it
+const BOSS_OUT_M=new THREE.MeshBasicMaterial({color:0xff1f48,side:THREE.DoubleSide,depthWrite:false,stencilWrite:true,stencilRef:1,stencilFunc:THREE.NotEqualStencilFunc});
+function bossOutline(body){const hulls=[];for(const m of [...body.children]){if(!m.isMesh||!m.material.isShaderMaterial)continue;
+    Object.assign(m.material,{stencilWrite:true,stencilRef:1,stencilZPass:THREE.ReplaceStencilOp});
+    m.geometry.computeBoundingBox();const h=new THREE.Mesh(m.geometry,BOSS_OUT_M);h.renderOrder=3;h.userData={c:m.geometry.boundingBox.getCenter(new THREE.Vector3()),sz:m.geometry.boundingBox.getSize(new THREE.Vector3()).length()};m.add(h);hulls.push(h)}
+  body.userData.hulls=hulls}
+function bossOutlineTick(t){const b=G.boss;if(!b||!b.body.userData.hulls)return;const w=.26+.1*Math.sin(t*3);
+  for(const h of b.body.userData.hulls){const{c,sz}=h.userData,k=1+w/(sz*h.parent.scale.x*.5);h.scale.setScalar(k);h.position.copy(c).multiplyScalar(1-k)}}
 function decorate(type,body,T,cols){const s=T.size,dm=gemMat(cols[0],cols[1],1.2);
   const add=(geo,x,y,z,rx=0,ry=0,rz=0,sc=1,mat=dm)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x*s,y*s,z*s);m.rotation.set(rx,ry,rz);m.scale.setScalar(sc*s);m.castShadow=true;body.add(m);return m};
   if(type==='shard'){add(spikeD,0,.82,-.12,-.6);add(spikeD,-.2,.66,-.2,-.8,0,.4,.8);add(spikeD,.2,.66,-.2,-.8,0,-.4,.8)}
@@ -815,7 +824,7 @@ function spawnEnemy(type,x,z,el=ELS[Math.floor(Math.random()*3)],o={}){
   const W0=G.wave-1,elite=o.elite||(!T.boss&&!o.mini&&G.wave>=2&&Math.random()<.1+.02*G.wave),LW=Math.max(0,W0-4),MX=Math.round(T.hp*(T.boss?1.5*(1+.25*W0)*1.11**LW*(1.6+.08*W0):1.2*(1+.2*W0)*1.17**LW)*(elite?2.5:1)*(o.mini?.4:1)*(o.fast?.55:1)),DM=.75*(1+.06*W0)*1.03**LW*(elite?1.4:1),SPD=Math.min(1.3,.9+.03*W0)*(elite?1.08:1)*(o.fast?1.7:T.boss?1:.7+Math.random()*.35); // mixed pace: some stroll, some hurry
   const cols=golden?['#FFE08A','#9a6a0a']:o.fast?['#f4fbff',ECOL[el][type][1]]:ECOL[el][type],flash={value:0},mesh=new THREE.Mesh(tGeo[type],gemMat(cols[0],cols[1],.8,flash,'#ffffff'));mesh.scale.setScalar(T.size);mesh.castShadow=true;body.add(mesh);
   const ice=new THREE.Mesh(tGeo[type],new THREE.MeshBasicMaterial({color:0xcfefff,transparent:true,opacity:0,depthWrite:false}));ice.scale.setScalar(T.size*1.12);body.add(ice);
-  decorate(type,body,T,cols);const v=T.tele?(o.v||['line','circle','cross'][Math.floor(Math.random()*3)]):null;if(v)teleDecor(body,T,cols,v);
+  decorate(type,body,T,cols);if(T.boss)bossOutline(body);const v=T.tele?(o.v||['line','circle','cross'][Math.floor(Math.random()*3)]):null;if(v)teleDecor(body,T,cols,v);
   const bar=new THREE.Group(),inner=new THREE.Group();bar.add(inner);
   const fill=new THREE.Mesh(barG,barMat(el,elite)),ghost=fill;fill.scale.set(BAR_W+.12,BAR_H+.12,1);fill.renderOrder=6;inner.add(fill);
   bar.position.y=T.size*1.2+.6;g.add(bar);if(T.boss)bar.scale.setScalar(1.9);
@@ -929,9 +938,9 @@ function bossPortrait(b){if(b._pic||b.state==='spawn')return;b._pic=1; // a stil
   if(!bpCtx){bpCtx=$('bmC').getContext('2d');bpImg=bpCtx.createImageData(128,128)}
   const sz=b.T.size,D=sz*3.6,f=b.face;bpCam.position.set(b.x+Math.sin(f)*D,sz*1.1,b.z+Math.cos(f)*D);bpCam.lookAt(b.x,sz*.8,b.z);
   const hid=[];scene.children.forEach(o=>{if(o!==b.g&&o.visible&&!o.isLight){o.visible=false;hid.push(o)}});const bg=scene.background,fog=scene.fog;scene.background=null;scene.fog=null;
-  const bv=b.bar.visible;b.bar.visible=false;const cc=new THREE.Color(),ca=renderer.getClearAlpha();renderer.getClearColor(cc);renderer.setClearColor(0x000000,0);
+  const bv=b.bar.visible;b.bar.visible=false;const hl=b.body.userData.hulls||[];hl.forEach(h=>h.visible=false);const cc=new THREE.Color(),ca=renderer.getClearAlpha();renderer.getClearColor(cc);renderer.setClearColor(0x000000,0);
   const prev=renderer.getRenderTarget();renderer.setRenderTarget(BPR);renderer.clear();renderer.render(scene,bpCam);renderer.readRenderTargetPixels(BPR,0,0,128,128,bpBuf);renderer.setRenderTarget(prev);
-  renderer.setClearColor(cc,ca);b.bar.visible=bv;hid.forEach(o=>o.visible=true);scene.background=bg;scene.fog=fog;
+  renderer.setClearColor(cc,ca);b.bar.visible=bv;hl.forEach(h=>h.visible=true);hid.forEach(o=>o.visible=true);scene.background=bg;scene.fog=fog;
   const d=bpImg.data;for(let y=0;y<128;y++)d.set(bpBuf.subarray((127-y)*512,(128-y)*512),y*512);bpCtx.putImageData(bpImg,0,0)}
 function drawNums(dt){for(const n of [...nums]){n.t+=dt;if(!n.stick){n.vy+=760*dt;n.ox+=n.vx*dt;n.oy+=n.vy*dt}v3.set(n.x,n.y,n.z).project(camera);
   const u=n.t,qa=u<.08?u/.08:0,qb=u>=.08&&u<.16?(u-.08)/.08:0,qc=u>=.16&&u<.26?(u-.16)/.1:0, // sticker squash: wide, tall, settle
@@ -1442,7 +1451,7 @@ const TM=(()=>{const g=new THREE.Group(),mk=(o)=>new THREE.MeshBasicMaterial({co
   const ticks=new THREE.Group();for(let i=0;i<4;i++){const t=new THREE.Mesh(new THREE.CircleGeometry(.2,3),mk(.9));t.rotation.x=-Math.PI/2;const a=i*Math.PI/2;t.position.set(Math.sin(a)*1.22,0,Math.cos(a)*1.22);t.rotation.z=-a-Math.PI/2;ticks.add(t)}g.add(ticks);
   const chev=new THREE.Mesh(new THREE.ConeGeometry(.32,.6,4),gemMat('#ff8a9e','#b3123a',1.4));chev.rotation.x=Math.PI;
   g.renderOrder=chev.renderOrder=5;g.traverse(o=>o.renderOrder=5);g.visible=chev.visible=false;scene.add(g);scene.add(chev);return{g,ring,ticks,chev,t:0}})();
-function tgtMark(dt){const e=P.lock||(P.tgt&&(enemies.includes(P.tgt)||rocks.includes(P.tgt))?P.tgt:null); // enemies and gem rocksTM.t+=dt;
+function tgtMark(dt){bossOutlineTick(TM.t);const e=P.lock||(P.tgt&&(enemies.includes(P.tgt)||rocks.includes(P.tgt))?P.tgt:null); // enemies and gem rocksTM.t+=dt;
   if(!e||!P.alive||G.title){TM.g.visible=TM.chev.visible=false;return}const L=e===P.lock,r=e.T.r*1.3+.4,pu=L?1+.06*Math.sin(TM.t*6):1;
   TM.g.visible=true;TM.g.position.set(e.x,.22,e.z);TM.g.scale.setScalar(r*pu);TM.ticks.rotation.y=TM.t*(L?1.6:.8);TM.ticks.visible=true;
   TM.ring.material.opacity=L?.95:.85;TM.ring.material.color.setHex(L?0xff3b5c:0xf0506b);
