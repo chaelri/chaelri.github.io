@@ -856,11 +856,11 @@ const SMOKE_T=(()=>{const c=document.createElement('canvas');c.width=c.height=64
 const SMC={fire:0x5a1a24,water:0x1c2458,nature:0x1c3a2c};
 function smoke(e){if(fx.length>460)return;const sz=e.T.size,mat=new THREE.SpriteMaterial({map:SMOKE_T,color:e.T.boss?0x2a1436:SMC[e.el],transparent:true,opacity:0,depthWrite:false}),m=new THREE.Sprite(mat),a=rnd(0,6.28),r=e.T.r*rnd(.4,1);
   m.position.set(e.x+Math.sin(a)*r,sz*rnd(.1,.6),e.z+Math.cos(a)*r);const s0=sz*rnd(.8,1.3)*(e.T.boss?1.3:1);m.scale.setScalar(s0);scene.add(m);fx.push({m,mat,t:0,life:rnd(.9,1.4),kind:'smoke',vy:rnd(.7,1.4)*(e.T.boss?1.4:1),s0,op:.3+.12*e.aura})}
-function killEnemy(e){
+function killEnemy(e,quiet){ // quiet: cleared by the boss arrival - shatters, no kill/xp/drops/hazards
   e.state='dead';scene.remove(e.g);if(e.tele){scene.remove(e.tele.g);e.tele=null}if(e.slamRing){scene.remove(e.slamRing);e.slamRing=null}if(e.line){scene.remove(e.line);e.line=null}
-  enemies=enemies.filter(o=>o!==e);G.kills++;sfx('shatter');
+  enemies=enemies.filter(o=>o!==e);if(!quiet)G.kills++;sfx('shatter');
   if(e===G.boss){G.boss=null;G.slowmo=2;G.bossCine={x:e.x,z:e.z,t:0};$('flash').animate([{opacity:.75},{opacity:0}],{duration:700});$('boss').style.display='none';toast('titan <b>shattered</b>');setTimeout(()=>healPlayer(30),300)}
-  gainXp(Math.max(1,Math.round(({shard:1,bouncer:2,spitter:2,golem:5,titan:25,ram:3,mage:3,caster:4}[e.type]||1)*(e.elite?3:1)*(e.golden?3:1)*(e.mini?.5:1))));
+  if(!quiet)gainXp(Math.max(1,Math.round(({shard:1,bouncer:2,spitter:2,golem:5,titan:25,ram:3,mage:3,caster:4}[e.type]||1)*(e.elite?3:1)*(e.golden?3:1)*(e.mini?.5:1))));
   const cols=ECOL[e.el][e.type];
   {const sz=e.T.size,b=new THREE.Mesh(burstG,burstMat(e.el));b.position.set(e.x,.55*sz+.3,e.z);scene.add(b);fx.push({m:b,mat:b.material,t:0,life:.22,kind:'burst',r0:.35*sz,r1:1.6*sz+.6});
     ringFx(e.x,e.z,EL[e.el].hex,.3,3*sz,.45,.7);if(!e.T.boss)hs(.06);for(let j=0;j<6;j++)trail(e.x+rnd(-.4,.4)*sz,rnd(.4,1.4)*sz,e.z+rnd(-.4,.4)*sz,e.el,.5,1.4)}
@@ -868,8 +868,8 @@ function killEnemy(e){
     m.position.set(e.x,.5*e.T.size+Math.random()*.6*e.T.size,e.z);m.scale.setScalar(e.T.size*rnd(.7,1.3));scene.add(m);
     shards.push({m,vx:Math.cos(a)*s,vz:Math.sin(a)*s,vy:rnd(3,7),rx:rnd(-6,6),rz:rnd(-6,6),t:0,life:rnd(.9,1.3)})}
   ringFx(e.x,e.z,0xffffff,.4,2.2*e.T.size,.35,.6);shake=Math.max(shake,.18);
-  if(e.elite||Math.random()<(P.hp<40?.35:.12)+(e.type==='golem'?.3:0)+.05*U.magnet)spawnDrop(e.x,e.z);
-  deathFx(e);
+  if(!quiet&&(e.elite||Math.random()<(P.hp<40?.35:.12)+(e.type==='golem'?.3:0)+.05*U.magnet))spawnDrop(e.x,e.z);
+  if(!quiet)deathFx(e);
 }
 
 // ================= hits, statuses, juice =================
@@ -1178,7 +1178,8 @@ function tryNova(){if(!P.alive||P.charge<1||G.paused)return;if(skBusy()){P.qk='U
 $('nova').addEventListener('pointerdown',e=>{e.preventDefault();tryNova()});
 // titan boss every 4th wave
 function spawnBoss(){let x=0,z=0;for(let k=0;k<12;k++){x=rnd(-1,1)*(ARENA-4);z=rnd(-1,1)*(ARENA-4);if(Math.hypot(x-P.x,z-P.z)>12)break}
-  spawnEnemy('titan',x,z);const e=enemies[enemies.length-1];G.boss=e;e.cd=2;
+  for(const o of [...enemies])if(o.state!=='dead'){ringFx(o.x,o.z,0xf0506b,.2,1.6,.35,.8);killEnemy(o,true)} // clear the field: it's a 1-on-1
+  spawnEnemy('titan',x,z);const e=enemies[enemies.length-1];G.boss=e;e.cd=4;G.bossIntro={x,z,t:0,yaw0:cine.yaw};P.inv=Math.max(P.inv||0,3.2);
   $('bossE').innerHTML='';
   $('boss').style.display='flex';toast('the <b>titan</b>');sfx('roar');shake=.4}
 
@@ -1208,7 +1209,7 @@ function placeRocks(full){if(full){for(const r of rocks)scene.remove(r.g);rocks=
     bk.scale.set(1.52,.24,1);fl.scale.set(1.4,.12,1);fl.position.z=.001;bk.renderOrder=6;fl.renderOrder=7;bar.add(bk,fl);bar.position.y=2.75;bar.scale.setScalar(1/sz);bar.visible=false;g.add(bar);
     rocks.push({x,z,g,flash,hp,max:hp,buff,sz,col,T:{r:1.1*sz},state:'rock',isRock:true,shakeT:0,rise:0,bar,fl,cr:0,base:g.children.slice(0,4).map(m=>m.position.clone())})}}
 // gem rock cracks: each HP stage adds glowing seams, chips fly off, and the pieces split a little further apart
-// shader cracks: a voronoi fracture network on each rock piece; more cells crack open as uCrack rises, inner gem light glows through the seams
+// shader cracks (glowing fractures, Charlie picked B): angular fault lines on each rock piece; more cells crack open as uCrack rises, inner gem light glows through the seams
 function crackMat(m,col){m.uniforms.uCrack={value:0};m.uniforms.uSeed={value:Math.random()*50};m.uniforms.uGlow={value:new THREE.Color(col[0]).lerp(new THREE.Color(0xffffff),.6)};
   m.vertexShader=m.vertexShader.replace('varying vec3 vP;','varying vec3 vP;varying vec3 vO;').replace('vP=mv.xyz;','vP=mv.xyz;vO=position;');
   m.fragmentShader=m.fragmentShader.replace('void main(){',`uniform float uCrack,uSeed;uniform vec3 uGlow;varying vec3 vO;
@@ -1219,7 +1220,7 @@ void main(){`).replace('gl_FragColor=vec4(c,1.);',`if(uCrack>.001){vec3 o=vO-vec
     float msk=smoothstep(.0,.25,dot(normalize(o),sd)+.15)*(1.-smoothstep(.45+.35*sh,.6+.35*sh,abs(u)));
     ln=max(ln,(1.-step(.022,d))*sh*msk);hl=max(hl,(1.-smoothstep(.022,.06,d))*sh*msk);}
   float fh=fract(sin(vF*12.989+uSeed)*43758.5);float chip=step(fh,uCrack*.25);
-  c=mix(c,uE*.6,chip*.6);c=mix(c,c*.5,hl*(1.-ln)*.7);c=mix(c,uGlow*(1.25+.25*sin(uT*5.)),ln);c+=uGlow*hl*.25; // glowing fractures (Charlie picked B)}gl_FragColor=vec4(c,1.);`);return m}
+  c=mix(c,uE*.6,chip*.6);c=mix(c,c*.5,hl*(1.-ln)*.7);c=mix(c,uGlow*(1.25+.25*sin(uT*5.)),ln);c+=uGlow*hl*.25;}gl_FragColor=vec4(c,1.);`);return m}
 function crackRock(r){r.cr++;r.crT=r.cr/3; // cracks are drawn by the rock shader (crackMat); uCrack eases toward crT in the rock loop
   r.g.children.slice(0,4).forEach((m,i)=>{if(i){m.position.copy(r.base[i]).multiplyScalar(1+.12*r.cr);m.rotation.z+=rnd(-.08,.08)}});
   for(let i=0;i<6;i++){const m=new THREE.Mesh(shardG,gemMat(r.col[0],r.col[1],1)),a=Math.random()*Math.PI*2,sp=rnd(1.5,3.5);m.position.set(r.x,rnd(.6,1.8),r.z);m.scale.setScalar(rnd(.5,.9));scene.add(m);shards.push({m,vx:Math.cos(a)*sp,vz:Math.sin(a)*sp,vy:rnd(2,4),rx:rnd(-6,6),rz:rnd(-6,6),t:0,life:rnd(.5,.8)})}
@@ -1460,7 +1461,7 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
       else{toast('swarm <b>wave</b>');sfx('roar');for(let i=0;i<12;i++){const a=i/12*Math.PI*2;spawnEnemy('shard',clamp(P.x+Math.cos(a)*12,-ARENA+1,ARENA-1),clamp(P.z+Math.sin(a)*12,-ARENA+1,ARENA-1),undefined,{mini:true})}}}
     else{toast(`wave <b>${w}</b>`);sfx('wave')}}
   if(G.event){G.event.t-=dt;if(G.event.t<=0)G.event=null}
-  if(P.alive&&!G.demo){G.spawnT-=dt;if(G.spawnT<=0){G.spawnT=Math.max(1.25,2.6-G.wave*.15);const cap=G.boss?5:Math.min(5+G.wave,11); // fewer, tankier enemies mid/late
+  if(P.alive&&!G.demo){G.spawnT-=dt;if(G.spawnT<=0){G.spawnT=Math.max(1.25,2.6-G.wave*.15);const cap=G.boss?0:Math.min(5+G.wave,11); // boss fight: nothing else spawns // fewer, tankier enemies mid/late
     const n=enemies.length<cap?1+(Math.random()<Math.min(.3,.1+G.wave*.02)?1:0):0;
     for(let i=0;i<n;i++){let x=0,z=0;for(let k=0;k<12;k++){x=rnd(-1,1)*(ARENA-2);z=rnd(-1,1)*(ARENA-2);if(Math.hypot(x-P.x,z-P.z)>14)break}
       const r=Math.random(),ty=G.wave>=2&&r<.1+G.wave*.025?'golem':G.wave>=2&&r<.28?'spitter':G.wave>=3&&r<.38?'ram':G.wave>=3&&r<.46?'mage':G.wave>=4&&r<.56?'caster':r<.66?'bouncer':'shard';
@@ -1604,7 +1605,7 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
         else if(T.boss){mv=d>3.5?T.speed*slow*(e.rage?1.3:1):0;
           if(!e.rage&&e.hp<e.max*.5){e.rage=true;e.haste=(e.haste||1)*1.4;e.flash.value=1;shake=Math.max(shake,.5);sfx('roar');toast('the titan <b>enrages</b>');$('flash').animate([{opacity:.35},{opacity:0}],{duration:500});ringFx(e.x,e.z,0xf0506b,.5,9,.6,.8)}
           e.sumCD=(e.sumCD??6)-dt;
-          if(e.cd<=0&&P.alive){const pool=d<5?['slam','slam','burst','spiral','rain']:['burst','dash3','rain','spiral','dash'];if(e.sumCD<=0&&enemies.length<14)pool.push('summon','summon');
+          if(e.cd<=0&&P.alive){const pool=d<5?['slam','slam','burst','spiral','rain']:['burst','dash3','rain','spiral','dash'];
             if(e.last)pool.splice(pool.indexOf(e.last)>=0?pool.indexOf(e.last):pool.length,1); // no same move twice in a row
             e.atk=pool[Math.floor(Math.random()*pool.length)];e.last=e.atk;if(e.atk==='dash3'){e.atk='dash';e.dashN=e.rage?3:2}e.state='wind';e.t=0;
             if(e.atk==='rain'){e.rain=[];const n=e.rage?8:6;for(let i=0;i<n;i++){const a=rnd(0,6.28),r=i?rnd(1.5,6):0,x=P.x+Math.sin(a)*r,z=P.z+Math.cos(a)*r;e.rain.push([x,z]);ringFx(x,z,0xf0506b,.3,1.8,(T.wind+1)/slow,.7)}}
@@ -1808,14 +1809,16 @@ function burnTint(t){const on=P.burn>0&&P.alive&&!G.title,ms=hero.mats;if(!ms||!
 function camStep(dt){G.eagleZ=(G.eagleZ||0)+(U.eagle-(G.eagleZ||0))*(1-Math.exp(-2*dt)); // eagle eye: camera eases out so the zoom is visible
 
   const bc=G.bossCine;if(bc){bc.t+=dt;if(bc.t>2.6||G.title)G.bossCine=null} // boss kill: close, low camera that circles the shatter (like prism step)
-  const bcOn=CINE&&bc&&bc.t<2,want=CINE&&(bcOn||P.mv&&P.mv.k==='blink')?1:0;cine.c+=(want-cine.c)*(1-Math.exp(-(want?(bcOn?4:7):3.5)*dt));
-  if(bcOn)cine.yaw+=dt*.55;
+  const bi=G.bossIntro;if(bi){bi.t+=dt;if(G.boss){bi.x=G.boss.x;bi.z=G.boss.z}if(bi.t>3.4||G.title||!P.alive)G.bossIntro=null} // boss intro: camera swoops to the titan as it rises, circles it, then eases back to you
+  const biOn=!!(bi&&bi.t<2.6),bc2=biOn?bi:bc;
+  const bcOn=(biOn||CINE&&bc&&bc.t<2),want=(biOn||CINE&&(bcOn||P.mv&&P.mv.k==='blink'))?1:0;cine.c+=(want-cine.c)*(1-Math.exp(-(want?(bcOn?4:7):3.5)*dt));
+  if(biOn)cine.yaw=bi.yaw0+.5*Math.sin(Math.min(1,bi.t/2.6)*Math.PI*.5)+.25;else if(bcOn)cine.yaw+=dt*.55;
   else if(want){const a=P.face+Math.PI*.6,b=P.face-Math.PI*.6,pick=Math.abs(wrapA(a-cine.yaw))<Math.abs(wrapA(b-cine.yaw))?a:b;cine.yaw=angLerp(cine.yaw,pick,1-Math.exp(-5*dt))}
   else if(cine.c<.02)cine.yaw=YAW;
   const c=ease(clamp(cine.c)),yaw=angLerp(YAW,cine.yaw,c),pitch=PITCH+(.42-PITCH)*c;
-  camT.lerp(bcOn?new THREE.Vector3(bc.x,0,bc.z):new THREE.Vector3(P.x,0,P.z),1-Math.exp(-(bcOn?4:6+8*c)*dt));shake=Math.max(0,shake-dt*1.2);
-  const D=camDist()*(1-.4*c),sx2=rnd(-.5,.5)*shake,sy2=rnd(-.5,.5)*shake;
-  camera.position.set(camT.x+Math.sin(yaw)*Math.cos(pitch)*D+sx2,Math.sin(pitch)*D+sy2,camT.z+Math.cos(yaw)*Math.cos(pitch)*D);camera.lookAt(camT.x,(G.look?.9:G.title?.4+.6*PKE():.8+.2*(1-ease(clamp(G.intro))))+.4*c,camT.z);
+  camT.lerp(bcOn?new THREE.Vector3(bc2.x,0,bc2.z):new THREE.Vector3(P.x,0,P.z),1-Math.exp(-(biOn?3:bcOn?4:6+8*c)*dt));shake=Math.max(0,shake-dt*1.2);
+  const D=camDist()*(1-(biOn?.12:.4)*c),sx2=rnd(-.5,.5)*shake,sy2=rnd(-.5,.5)*shake;
+  camera.position.set(camT.x+Math.sin(yaw)*Math.cos(pitch)*D+sx2,Math.sin(pitch)*D+sy2,camT.z+Math.cos(yaw)*Math.cos(pitch)*D);camera.lookAt(camT.x,(G.look?.9:G.title?.4+.6*PKE():.8+.2*(1-ease(clamp(G.intro))))+(biOn?1.6:.4)*c,camT.z);
   sun.position.set(camT.x+16,12,camT.z-4);sun.target.position.copy(camT);
 }
 
