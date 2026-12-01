@@ -1321,7 +1321,7 @@ joyEl.addEventListener('pointermove',e=>{if(e.pointerId===joyId)joyMove(e)});
 const joyEnd=e=>{if(e.pointerId!==joyId)return;joyId=null;joy.x=joy.y=0;knob.style.transform=''};
 joyEl.addEventListener('pointerup',joyEnd);joyEl.addEventListener('pointercancel',joyEnd);
 
-const PKE=()=>ease(clamp(G.pk||0)),YAW=Math.PI/4,PITCH=.86,camT=new THREE.Vector3(),camDist=()=>G.look?7.5:G.demo?(innerWidth<innerHeight?24:17):G.title?(innerWidth<innerHeight?19+PKE():14-4*PKE()):(innerWidth<innerHeight?34:24)*(1+.12*U.eagle)*(G.intro<1?.42+.58*ease(G.intro):1);
+const PKE=()=>ease(clamp(G.pk||0)),YAW=Math.PI/4,PITCH=.86,camT=new THREE.Vector3(),camDist=()=>G.look?7.5:G.demo?(innerWidth<innerHeight?24:17):G.title?(innerWidth<innerHeight?19+PKE():14-4*PKE()):(innerWidth<innerHeight?34:24)*(1+.22*(G.eagleZ||0))*(G.intro<1?.42+.58*ease(G.intro):1);
 const ONE=new THREE.Vector3(1,1,1),GRIP=new THREE.Vector3(),GRIP2=new THREE.Vector3();
 
 // ================= update =================
@@ -1648,7 +1648,8 @@ $('settings').addEventListener('click',e=>{if(e.target.id==='settings'){closeSet
   if(b.id==='stDone')return closeSettings();if(b.dataset.hp)setHp(+b.dataset.hp);if(b.dataset.cam)setCine(b.dataset.cam==='1');
   if(b.dataset.n){const n=b.dataset.n,i=+b.dataset.i;sndPick[n]=i;try{localStorage.setItem('gemArenaSnd',JSON.stringify(sndPick))}catch(er){}playMix(n,i,n==='hit')}drawSettings()});
 $('pSet').onclick=openSettings;$('tSet').onclick=openSettings;
-function camStep(dt){
+function camStep(dt){G.eagleZ=(G.eagleZ||0)+(U.eagle-(G.eagleZ||0))*(1-Math.exp(-2*dt)); // eagle eye: camera eases out so the zoom is visible
+
   const want=CINE&&P.mv&&P.mv.k==='blink'?1:0;cine.c+=(want-cine.c)*(1-Math.exp(-(want?7:3.5)*dt));
   if(want){const a=P.face+Math.PI*.6,b=P.face-Math.PI*.6,pick=Math.abs(wrapA(a-cine.yaw))<Math.abs(wrapA(b-cine.yaw))?a:b;cine.yaw=angLerp(cine.yaw,pick,1-Math.exp(-5*dt))}
   else if(cine.c<.02)cine.yaw=YAW;
