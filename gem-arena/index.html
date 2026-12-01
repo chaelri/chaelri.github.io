@@ -297,9 +297,10 @@ body.bar4 #hud .rb,body.bar4 #lvB{box-shadow:none}body.bar4 #hud .rb::before,bod
 #cls .clc{flex:1;width:100%;max-width:900px;display:flex}
 .cl{flex:1;background:none;border:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:8px;padding:0 16px 13vh;text-align:center;color:#FFF8EC;font:inherit;cursor:pointer;opacity:.55;transition:opacity .2s}
 .cl.on{opacity:1}.cl b{font:400 italic 61px/1 'Editors Note',serif;text-shadow:0 4px 16px rgba(60,42,28,.55);transition:color .2s}.cl.on b{color:var(--gold)}
-.cl span{font:500 15px/1.4 Fredoka,sans-serif;max-width:260px;text-shadow:0 2px 8px rgba(40,30,10,.7)}
+.cl span{font:500 15px/1.4 Fredoka,sans-serif;max-width:260px;min-height:4.2em; /* same height for both blurbs so the hero names line up */text-shadow:0 2px 8px rgba(40,30,10,.7)}
 .cl kbd{font:600 12px Fredoka,sans-serif;color:var(--text);background:#FFF8EC;border-radius:8px;padding:4px 8px}
 #cls .back{position:absolute;bottom:4vh;left:50%;transform:translateX(-50%);background:none;border:0;color:#FFF8EC;font:600 15px Fredoka,sans-serif;cursor:pointer;text-shadow:0 2px 8px rgba(60,42,28,.6);padding:8px 16px}
+@media(max-width:400px){.cl span{min-height:5.6em}}
 @media(max-width:600px){.cl{padding:0 8px 14vh}.cl b{font-size:38px}.cl span{font-size:12px}.cl kbd{display:none}#cls h2{font-size:38px}#me{width:100%}}
 #bossMk{position:absolute;left:0;top:0;width:52px;height:52px;display:none;animation:bmk 1.2s ease-in-out infinite}
 @keyframes bmk{50%{scale:1.08}}
