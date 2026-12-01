@@ -77,6 +77,7 @@ body.hpS3 #hpFill,body.hpS4 #hpFill,body.hpS5 #hpFill,body.hpS7 #hpFill{backgrou
 .rb svg{position:relative}
 .rb.ready::before{background:#FFFBF2}
 #burnV{position:fixed;inset:0;pointer-events:none;display:none;opacity:.35;background:radial-gradient(ellipse at center,transparent 45%,rgba(255,122,69,.55));z-index:5}
+#frostV{position:fixed;inset:0;pointer-events:none;display:none;z-index:5;background:radial-gradient(ellipse at center,transparent 50%,rgba(190,235,255,.55) 85%,rgba(235,250,255,.85));box-shadow:inset 0 0 60px rgba(200,240,255,.9)}
 #vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 50%,rgba(240,80,107,.6));opacity:0}
 #nums{position:fixed;inset:0;pointer-events:none;overflow:hidden}
 .num{position:absolute;left:0;top:0;font:400 italic 30px/1 'Editors Note',serif;color:#fff;text-shadow:0 4px 16px rgba(0,0,0,.6),0 1px 2px rgba(0,0,0,.4);white-space:nowrap;text-align:center;padding:0 .1em}
@@ -417,7 +418,7 @@ body.titling #wvB,body.titling #wvL{display:none}
 </head>
 <body class="hudB bar2 barG">
 <div id="nums"></div><div id="edges"><div id="bossMk"><i class="pt"></i><i class="bl"><canvas id="bmC" width="128" height="128"></canvas></i><svg class="cr" viewBox="0 0 26 20"><path d="M3 15l2.6-9 5 5.5L13 3l2.4 8.5 5-5.5 2.6 9z" fill="#FBBF24" stroke="#8a5a08" stroke-width="1.4" stroke-linejoin="round"/><rect x="3" y="15" width="20" height="3.2" rx="1" fill="#e9a91c" stroke="#8a5a08" stroke-width="1.2"/></svg></div></div>
-<div id="vig"></div><div id="burnV"></div><script>window.burnV=document.getElementById("burnV")</script>
+<div id="vig"></div><div id="burnV"></div><div id="frostV"></div><script>window.burnV=document.getElementById("burnV")</script>
 <div id="stats" class="panel"><div><b id="waveT">1</b><small>wave</small><span class="wb"><i id="wbF"></i></span><em id="wvL"></em></div><div><b id="killT">0</b><small>kills</small></div><div><b id="timeT">0:00</b><small>time</small></div></div>
 <button id="stB" class="panel" aria-label="Stats" title="stats (tab)"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-7"/></svg></button>
 <button id="pz" class="panel" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg></button>
@@ -1981,6 +1982,27 @@ $('settings').addEventListener('click',e=>{if(e.target.id==='settings'){closeSet
 $('pSet').onclick=openSettings;$('tSet').onclick=openSettings;
 const FC_HURT=new THREE.Color('#ff526b'),FC_BURN=new THREE.Color('#ff6a00'),FC_HEAT=new THREE.Color('#ff9a2e');
 function burnTint(t){if(APOSE.sil&&G.starCine)return;const on=P.burn>0&&P.alive&&!G.title,ms=hero.mats;if(!ms||!ms.length)return;const fl=ms[0][0].uniforms.uFlash;for(const[m]of ms)m.uniforms.uFC.value.copy(on&&fl.value<.75?FC_BURN:FC_HURT);if(on)fl.value=Math.max(fl.value,.5+.2*Math.sin(t*14))} // burning: hero glows orange
+// burn / chill visuals on the hero (?st=A..D while Charlie picks; A = current)
+const ST=new URLSearchParams(location.search).get('st')||'A',FC_CHILL=new THREE.Color('#7fd8ff');
+const SF={flames:null,col:null,ice:null,shell:null,frost:null};
+function sfMake(){if(SF.flames)return;const add=c=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false});
+  SF.flames=new THREE.Group();const cg=new THREE.ConeGeometry(.16,.8,6);for(let i=0;i<7;i++){const m=new THREE.Mesh(cg,add(i%2?0xffd04a:0xff6a1f));m.userData.a=i/7*6.28;SF.flames.add(m)}
+  SF.col=new THREE.Group();const c1=new THREE.Mesh(new THREE.ConeGeometry(.75,2.6,16,1,true),add(0xff5a1a)),c2=new THREE.Mesh(new THREE.ConeGeometry(.45,2,16,1,true),add(0xffd36a));c1.material.opacity=.35;c2.material.opacity=.45;c1.position.y=1.3;c2.position.y=1;SF.col.add(c1,c2);
+  SF.ice=new THREE.Group();for(let i=0;i<6;i++){const m=new THREE.Mesh(shardG,gemMat('#e6f8ff','#4aa8e0',1.2));m.userData.a=i/6*6.28;m.scale.setScalar(1.6);SF.ice.add(m)}
+  const fr=new THREE.Mesh(ringG,new THREE.MeshBasicMaterial({color:0xbfefff,transparent:true,opacity:.8,depthWrite:false,depthTest:false}));fr.rotation.x=-Math.PI/2;fr.renderOrder=4;SF.frost=fr;
+  SF.shell=new THREE.Mesh(new THREE.IcosahedronGeometry(1.05,0),new THREE.MeshBasicMaterial({color:0xaee6ff,transparent:true,opacity:.28,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
+  for(const k in SF){SF[k].visible=false;scene.add(SF[k])}}
+function statusFx(t,raw){if(ST==='A'){$('frostV').style.display='none';return}sfMake();const B=P.burn>0&&P.alive&&!G.title,C=P.chill>0&&P.alive&&!G.title;
+  SF.flames.visible=B&&ST==='B';if(SF.flames.visible){SF.flames.position.set(P.x,0,P.z);SF.flames.children.forEach((m,i)=>{const a=m.userData.a+t*1.5,f=.8+.5*Math.abs(Math.sin(t*(11+i)+i));m.position.set(Math.sin(a)*.55,.5+.3*f,Math.cos(a)*.55);m.scale.set(1,f*1.4,1)})}
+  SF.col.visible=B&&ST==='C';if(SF.col.visible){SF.col.position.set(P.x,0,P.z);const f=1+.15*Math.sin(t*17)+.1*Math.sin(t*29);SF.col.scale.set(1,f,1);SF.col.rotation.y=t*2}
+  if(B&&(ST==='B'||ST==='C')&&Math.random()<raw*10)trail(P.x+rnd(-.3,.3),rnd(1.8,2.6),P.z+rnd(-.3,.3),'fire',.6,1.6);
+  if(ST==='D'){burnV.style.opacity=B?.55+.25*Math.sin(t*12):.35}
+  SF.ice.visible=C&&ST==='B';if(SF.ice.visible){SF.ice.position.set(P.x,0,P.z);SF.ice.children.forEach((m,i)=>{const a=m.userData.a+t*.8;m.position.set(Math.sin(a)*.7,.6+.5*((i%3)/2),Math.cos(a)*.7);m.rotation.set(t+i,t*1.3,i)})}
+  SF.frost.visible=C&&(ST==='B'||ST==='C');if(SF.frost.visible){SF.frost.position.set(P.x,.2,P.z);SF.frost.scale.setScalar(1.3+.08*Math.sin(t*4))}
+  SF.shell.visible=C&&ST==='C';if(SF.shell.visible){SF.shell.position.set(P.x,1,P.z);SF.shell.rotation.y=t*.4;SF.shell.scale.setScalar(1+.04*Math.sin(t*6))}
+  if(C&&(ST==='B'||ST==='C')&&Math.random()<raw*12)trail(P.x+rnd(-.8,.8),rnd(.5,2.4),P.z+rnd(-.8,.8),'water',.7,1);
+  $('frostV').style.display=C&&ST==='D'?'block':'none';
+  if(C&&!B&&ST!=='A'){const ms=hero.mats;if(ms&&ms.length){for(const[m]of ms)m.uniforms.uFC.value.copy(FC_CHILL);ms[0][0].uniforms.uFlash.value=Math.max(ms[0][0].uniforms.uFlash.value,.4+.1*Math.sin(t*5))}}}
 function heatTint(t){const ms=hero.mats;if(!ms||!ms.length||!P.tumble||!P.alive||P.burn>0||G.title)return;const fl=ms[0][0].uniforms.uFlash; // tumble shot charged: the archer heats up gold
   for(const[m]of ms)m.uniforms.uFC.value.copy(FC_HEAT);fl.value=Math.max(fl.value,.42+.16*Math.sin(t*9))}
 // starfall camera (archer ultimate): low hero shot circling as the archer fires into the sky, cranes up to a high wide view of the rain, eases back
@@ -2042,6 +2064,7 @@ function camStep(dt){G.eagleZ=(G.eagleZ||0)+(U.eagle-(G.eagleZ||0))*(1-Math.exp(
 }
 
 const clock=new THREE.Clock();let hudT=0;
+if(new URLSearchParams(location.search).has('stdemo'))setTimeout(()=>{startGame();let k=0;setInterval(()=>{P.hp=P.max;P.inv=0;G.spawnT=99;for(const e of enemies)if(e.state!=='dead')killEnemy(e,true);if(G.paused){const b=document.querySelector('#cards button');if(b)b.click()}k++;if(k%8===1){P.burn=3;P.burnTick=.5;P.burnDmg=0}if(k%8===5)P.chill=3},500)},1200);
 if(new URLSearchParams(location.search).has('mmdemo'))setTimeout(()=>{startGame();setInterval(()=>{P.hp=P.max;if(G.paused){const b=document.querySelector('#cards button');if(b)b.click()}},400)},1200);
 if(new URLSearchParams(location.search).has('ultdemo')){const SW=new URLSearchParams(location.search).get('cls')==='sword';setTimeout(()=>{G.cls=SW?'sword':'bow';startGame();setWeapon(G.cls);setInterval(()=>{P.hp=P.max;if(G.paused){const b=document.querySelector('#cards button');if(b)b.click()}if(SW){if(enemies.filter(e=>e.state!=='dead').length<5){const a=rnd(0,6.28);spawnEnemy('bouncer',clamp(P.x+Math.sin(a)*7,-ARENA+2,ARENA-2),clamp(P.z+Math.cos(a)*7,-ARENA+2,ARENA-2))}if(!P.mv){P.charge=1;tryNova()}}else if(!(P.stormT>0)&&!G.starCine){P.charge=1;tryNova()}},700)},1200)} // tlw preview
 const SLOW=+new URLSearchParams(location.search).get('slow')||1; // dev: ?slow=.1 plays everything at 10% speed
@@ -2061,7 +2084,7 @@ renderer.setAnimationLoop(()=>{let real=clock.getDelta();if(FPS_CAP){acc0+=real;
     if(G.going!=null){G.going+=raw;const g=ease(clamp(G.going/.7)),me=G.cls==='bow'?hero2:hero,ot=me===hero?hero2:hero;me.g.position.x+=(P.x-me.g.position.x)*g;me.g.position.z+=(P.z-me.g.position.z)*g;me.g.scale.setScalar(1.12-.12*g);ot.g.scale.setScalar(.88*(1-g));me.g.rotation.y+=(YAW-me.g.rotation.y)*g;if(G.goEnd==null){const L=G.goOn==='sword'?[3.4,2.2]:[2.4,2.4],u=G.goOn?(t-(PK.t0||0))%L[0]:L[1];G.goEnd=Math.max(.7,G.goOn?L[1]-u:0)} // let a running pick animation finish before the arena takes over
       if(G.going>=G.goEnd){G.going=null;G.goOn=null;startGame()}}}
   else if(G.title&&si===0){hero2.g.visible=false;hero.g.scale.setScalar(1);hero.update(raw);if(P.weapon==='sword'){const ar=armR.rotation,er=elR.rotation;armL.rotation.set(ar.x,-ar.y,-ar.z);elL.rotation.set(er.x,-er.y,-er.z);armR.rotation.set(0,0,armR.userData.s*.1);elR.rotation.set(-.12,0,0)}sword.visible=bow.visible=false;backSword.visible=P.weapon==='sword';backBow.visible=P.weapon==='bow';hero.g.position.set(P.x,0,P.z);hero.g.rotation.y=YAW+Math.sin(t*.5)*.35;if(G.look){if(EVO.aura)EVO.aura.rotation.z+=raw*1.5;evoTick(t)}}}
-  raw=real;if(G.intro<1)G.intro=Math.min(1,G.intro+raw/1.3);tickGems(t);GU.uT.value=t;GU.uP.value.set(P.x,P.z);camStep(raw);burnTint(t);heatTint(t);composer.render();if(window.__arena&&__arena.onFrame)__arena.onFrame(renderer.domElement);drawNums(raw);drawEdges();
+  raw=real;if(G.intro<1)G.intro=Math.min(1,G.intro+raw/1.3);tickGems(t);GU.uT.value=t;GU.uP.value.set(P.x,P.z);camStep(raw);burnTint(t);heatTint(t);statusFx(t,raw);composer.render();if(window.__arena&&__arena.onFrame)__arena.onFrame(renderer.domElement);drawNums(raw);drawEdges();
   hudT+=raw;if(hudT>.25){hudT=0;const pop=(el,v)=>{if(el.textContent!==String(v)){el.textContent=v;el.animate([{transform:'scale(1.45)'},{transform:'scale(1)'}],{duration:260,easing:'cubic-bezier(.2,.8,.2,1.4)'})}};pop($('killT'),G.kills);pop($('waveT'),G.wave);$('timeT').textContent=fmt(G.time);$('wbF').style.width=(G.wq?(G.wq-G.wl)/G.wq*100:(G.boss?0:100))+'%';{if(G.wl>0&&G.wsp>=G.wq&&!enemies.some(e=>e.wv===G.wave&&e.state!=='dead'))G.wl=0;const t=G.boss?'titan':G.wq?G.wl+' left':'';if($('wvL').textContent!==t)$('wvL').textContent=t}{const cdm={bolt:2.5,pulse:5.5-.75*U.pulse,meteor:6.5-(U.meteor-1),turret:12-1.5*(U.turret-1)},own=['orbit','bolt','pulse','meteor','turret'].filter(k=>U[k]),key=own.map(k=>k+U[k]).join(),box=$('skills');
   if(box.dataset.key!==key){box.dataset.key=key;box.innerHTML=own.map(k=>`<span class="sk" data-k="${k}" title="${UPS[k][0]} · lv ${U[k]}">${GEM_SVG}<svg viewBox="0 0 24 24">${SKI[k]}</svg><b>${U[k]}</b></span>`).join('')}
   box.querySelectorAll('.sk').forEach(el=>{const k=el.dataset.k;el.style.setProperty('--p',k==='orbit'?1:clamp(1-Math.max(0,SKT[k])/cdm[k]))})}$('nova').classList.toggle('full',P.charge>=1)}
