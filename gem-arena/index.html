@@ -398,7 +398,7 @@ body.titling #roll,body.titling #nova,body.titling #acts{display:none!important}
 @media (pointer:coarse),(max-width:760px){#wvB b{font-size:61px}#wvB span{font-size:15px}#wvB{top:22%}}
 body.titling #wvB,body.titling #wvL{display:none}
 /* minimap: a photo of our own grass arena, live round dots on top */
-#mm{position:fixed!important;inset:64px 16px auto auto!important;width:176px!important;height:176px!important;z-index:5;pointer-events:none;filter:drop-shadow(0 2px 8px rgba(40,30,10,.55))} /* same soft shadow as the HUD text */
+#mm{position:fixed!important;inset:64px 16px auto auto!important;width:176px!important;height:176px!important;z-index:5;pointer-events:none;filter:drop-shadow(0 2px 8px rgba(40,30,10,.55));transform:perspective(520px) rotateX(18deg);transform-origin:50% 100%} /* same soft shadow as the HUD text, tilted a little like a slab of turf */
 @media (pointer:coarse),(max-width:760px){#mm{inset:48px 10px auto auto!important;width:116px!important;height:116px!important}}
 /* phone landscape (installed app): HP strip sits bottom-centre between the joystick and the buttons, level-up cards in one row */
 @media (pointer:coarse) and (orientation:landscape) and (max-height:540px){
@@ -749,6 +749,17 @@ const nock=new THREE.Mesh(gemGeo(ARROW_PROF,5).scale(.85,.85,.85).rotateX(Math.P
 // tumble shot charged: the bow glows gold
 const BOWGLOW_M=new THREE.MeshBasicMaterial({color:0xffc94a,transparent:true,opacity:.6,blending:THREE.AdditiveBlending,depthWrite:false}),bowGlow=new THREE.Group();bow.children.forEach(c=>{if(c.isMesh&&c!==nock){const g=new THREE.Mesh(c.geometry,BOWGLOW_M);g.position.copy(c.position);g.rotation.copy(c.rotation);g.scale.copy(c.scale).multiplyScalar(1.25);bowGlow.add(g)}});bowGlow.visible=false;bow.add(bowGlow);
 const APOSE={th:.7,sil:1};
+const IMP=new URLSearchParams(location.search).get('imp')||'1';
+const IMPM=()=>new THREE.MeshBasicMaterial({color:0xffd27a,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}),DISK_G=new THREE.CircleGeometry(1,32),CRACK_B=new THREE.BoxGeometry(1,.02,1);
+function fadeFx(m,life,s0,s1,o=.9){m.material.opacity=o;scene.add(m);fx.push({m,mat:m.material,t:0,life,kind:'fade',s0,s1,o})}
+function starImpact(x,z){ // starfall landing effects (?imp=1..4 while Charlie picks)
+  if(IMP==='1'){for(let i=0;i<8;i++)streakFx(x,.7,z,i*Math.PI/4+rnd(-.1,.1),i%2?1.8:3,{w:i%2?.5:.8,life:.32});for(let i=0;i<6;i++)ember(x+rnd(-.5,.5),rnd(.3,1),z+rnd(-.5,.5))}
+  if(IMP==='2'){for(let i=0;i<7;i++){const m=new THREE.Mesh(shardG,shardMat(['#ffe8b0','#d39a2a'])),a=rnd(0,6.28),sp=rnd(3,6);m.position.set(x,.5,z);m.scale.setScalar(rnd(.8,1.3));scene.add(m);shards.push({m,vx:Math.cos(a)*sp,vz:Math.sin(a)*sp,vy:rnd(4,7),rx:rnd(-8,8),rz:rnd(-8,8),t:0,life:rnd(.6,.9)})}
+    const d=new THREE.Mesh(DISK_G,IMPM());d.rotation.x=-Math.PI/2;d.position.set(x,.06,z);fadeFx(d,.25,.4,1.4,.6)}
+  if(IMP==='3'){streakFx(x,1.1,z,0,4.2,{w:1.1,life:.3});streakFx(x,1.1,z,Math.PI/2,4.2,{w:1.1,life:.3});streakFx(x,1.1,z,Math.PI/4,1.8,{w:.5,life:.25});streakFx(x,1.1,z,-Math.PI/4,1.8,{w:.5,life:.25});
+    const d=new THREE.Mesh(DISK_G,IMPM());d.rotation.x=-Math.PI/2;d.position.set(x,.06,z);fadeFx(d,.5,.6,2.2,.55)}
+  if(IMP==='4'){const n=6,a0=rnd(0,6.28);for(let i=0;i<n;i++){const a=a0+i/n*6.28+rnd(-.2,.2),L=rnd(1.4,2.4),m=new THREE.Mesh(CRACK_B,IMPM());m.position.set(x+Math.sin(a)*L/2,.07,z+Math.cos(a)*L/2);m.rotation.y=a;m.scale.set(.09,1,L);fadeFx(m,.7,1,1,.95)}
+    const d=new THREE.Mesh(DISK_G,IMPM());d.rotation.x=-Math.PI/2;d.position.set(x,.06,z);fadeFx(d,.3,.3,.9,.7);for(let i=0;i<5;i++)ember(x+rnd(-.4,.4),rnd(.2,.8),z+rnd(-.4,.4))}}
 const RFX=new URLSearchParams(location.search).get('rfx')||'A',BEAM_G=new THREE.CylinderGeometry(1,1,1,8,1,true); // starfall rain effect variants while Charlie picks // starfall stance (Charlie picked 40° low arc + silhouette): side-on, bow arm 40° up, dark silhouette against the sky
 // starfall charge visuals (Charlie picked light gathering + ground sigil): gold sparks pulled into a growing orb at the arrow tip, a spinning gold ring under the archer
 const CV=new THREE.Vector3(),CF={orb:null,ring:null,ring2:null};
@@ -1018,9 +1029,10 @@ function mmLobes(c,W,p,iw){c.beginPath();c.rect(p,p,iw,iw);let i=0;const lob=(x,
   const n=Math.round(iw/(W*.085)),st=iw/n;for(let k=0;k<=n;k++){const t=k*st;lob(p+t,p,0,-1);lob(p+t,p+iw,0,1);lob(p,p+t,-1,0);lob(p+iw,p+t,1,0)}}
 function mmRR(c,x,y,w,h,r){c.beginPath();c.roundRect(x,y,w,h,r)}
 function mmDraw(dt){if(G.title||!mmReady)return;mmT-=dt;if(mmT>0)return;mmT=1/20;const W=mmCv.width,c=mmC;c.clearRect(0,0,W,W);
-  const pad=MMV==='A'?W*.06:MMV==='B'?W*.085:MMV==='D'?W*.1:MMV==='G'?W*.1:0,iw=W-2*pad,ir=MMV==='G'?W*.02:W*.09; // G: a square of our grass whose edge is round plant tops
+  const pad=MMV==='A'?W*.06:MMV==='B'?W*.085:MMV==='D'?W*.1:MMV==='G'?W*.12:0,iw=W-2*pad-(MMV==='G'?W*.03:0),ir=MMV==='G'?W*.02:W*.09; // G: a square of our grass whose edge is round plant tops
   if(MMV==='A'){mmRR(c,0,0,W,W,W*.13);c.fillStyle='rgba(246,240,225,.97)';c.fill()}
   if(MMV==='B'){mmRR(c,0,0,W,W,W*.11);const wg=c.createLinearGradient(0,0,W,W);wg.addColorStop(0,'#b07a44');wg.addColorStop(.5,'#8a5a2e');wg.addColorStop(1,'#6a4220');c.fillStyle=wg;c.fill();c.strokeStyle='rgba(255,220,170,.16)';c.lineWidth=1;for(let i=5;i<W;i+=7){c.beginPath();c.moveTo(0,i);c.bezierCurveTo(W*.3,i+3,W*.6,i-3,W,i+1);c.stroke()}}
+  if(MMV==='G'){const dp=W*.045;c.save();c.translate(0,dp);mmLobes(c,W,pad,iw);const sg=c.createLinearGradient(0,pad,0,W);sg.addColorStop(0,'rgb('+mmAvg.map(v=>v*.62|0)+')');sg.addColorStop(1,'rgb('+mmAvg.map(v=>v*.48|0)+')');c.fillStyle=sg;c.fill();c.restore()} // turf thickness
   c.save();if(MMV==='G'){mmLobes(c,W,pad,iw);c.clip();c.drawImage(MMS,0,0,W,W)}else{mmRR(c,pad,pad,iw,iw,MMV==='C'?W*.14:ir);c.clip();c.drawImage(MMS,pad,pad,iw,iw)}
   if(MMV!=='G'){const vg=c.createRadialGradient(W/2,W/2,iw*.3,W/2,W/2,iw*.72);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(40,30,10,.25)');c.fillStyle=vg;c.fillRect(0,0,W,W)}
   const pt=(x,z)=>{mmV.set(x,0,z).project(mmCam);const m=iw*.06;return[pad+Math.max(m,Math.min(iw-m,(mmV.x+1)/2*iw)),pad+Math.max(m,Math.min(iw-m,(1-mmV.y)/2*iw))]};
@@ -1802,7 +1814,7 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
     if(f.fin)for(let i=0;i<3;i++)trail(f.x+rnd(-.3,.3),f.y+1+i,f.z+rnd(-.3,.3),'gold',.5,3);
     if(f.beam)f.beam.material.opacity=.25+.45*Math.min(1,(14-f.y)/12);
     if(f.y<=.3){scene.remove(f.m);falls=falls.filter(o=>o!==f);if(f.beam)scene.remove(f.beam);
-      if(f.star&&RFX==='B'){ringFx(f.x,f.z,0xf5c76b,.4,2.4,.3,.9);for(let i=0;i<5;i++)ember(f.x+rnd(-.6,.6),rnd(.3,1.2),f.z+rnd(-.6,.6))}
+      if(f.star&&RFX==='B')starImpact(f.x,f.z);
       if(f.star&&RFX==='C'){ringFx(f.x,f.z,0xf5c76b,.5,3,.45,.85);ringFx(f.x,f.z,0xffe7a8,1.4,1.5,1.1,.55);shake=Math.max(shake,.14)}
       if(f.star&&RFX==='E'){ringFx(f.x,f.z,0xffffff,.3,2.2,.22,.9)}
       if(f.fin){ringFx(f.x,f.z,0xf5c76b,.6,7,.6,.95);ringFx(f.x,f.z,0xffffff,.4,4.5,.4,.8);shake=Math.max(shake,.6);hs(.12);$('flash').animate([{opacity:.4},{opacity:0}],{duration:400});for(let i=0;i<24;i++)ember(f.x+rnd(-2.5,2.5),rnd(.2,2),f.z+rnd(-2.5,2.5))}ringFx(f.x,f.z,EL[f.el].hex,.3,1.9,.25,.9);ringFx(f.x,f.z,0xffffff,.2,1.1,.18,.6);sfx('arrowHit');shake=Math.max(shake,.08);
@@ -1867,6 +1879,7 @@ function tickFx(dt){
       if(f.t>=f.life||(f.p1&&f.lv<3)){for(const e of f.list){if(e.pmk){e.g.remove(e.pmk);e.pmk=null}e.pmark=0}if(f.p1&&f.lv<3)f.t=f.life}}
     else if(f.kind==='burst'){f.m.scale.setScalar(f.r0+(f.r1-f.r0)*easeOut(k4));f.mat.opacity=(1-k4)*(1-k4)}
     else if(f.kind==='suck'){const k=ease(clamp(f.t/f.life)),p=f.m.position;p.x+=(f.tx-p.x)*k*.35;p.y+=(f.ty-p.y)*k*.35;p.z+=(f.tz-p.z)*k*.35;f.m.scale.setScalar(1-k*.6)}
+    else if(f.kind==='fade'){const s2=f.s0+(f.s1-f.s0)*ease(k4);if(f.s0!==f.s1)f.m.scale.set(s2,s2,s2);f.mat.opacity=f.o*(1-k4)}
     else if(f.kind==='sky'){const p=f.m.position,d=f.dir;p.addScaledVector(d,48*dt);for(let i=0;i<3;i++){const b=1.2+i*.8;trail(p.x-d.x*b+rnd(-.15,.15),p.y-d.y*b,p.z-d.z*b+rnd(-.15,.15),'gold',.5,2.4)}}
     else if(f.kind==='bolt'){f.jt-=dt;if(f.jt<=0&&k4<.7){f.jt=.045;boltLay(f.m,f.gen())}const o=(1-k4)*(.75+.25*Math.random());f.m.children.forEach((m,i)=>m.material.opacity=i&1?o*.75:o);if(f.br){f.br.children.forEach(m=>m.material.opacity=o*.6);if(k4>=.98){scene.remove(f.br);f.br=null}}}
     else if(f.kind==='ghost'){f.mat.opacity=.4*(1-k4)*(1-k4)}
@@ -1874,7 +1887,7 @@ function tickFx(dt){
     else if(f.kind==='smoke'){f.m.position.y+=f.vy*dt;f.m.scale.setScalar(f.s0*(1+1.3*k4));f.mat.opacity=f.op*Math.sin(Math.PI*k4)}
     else if(f.kind==='ember'){f.m.position.y+=f.vy*dt;f.m.scale.setScalar(1-k4)}
     else{f.mat.opacity=f.op*(1-k4);f.m.scale.setScalar((f.m.userData.base||1)*(1+.25*k4))}
-    if(f.t>=f.life){scene.remove(f.m);if(f.kind==='bolt'){if(f.br)scene.remove(f.br);f.m.children.forEach(m=>m.material.dispose())}if(f.mat&&(f.kind==='ring'||f.kind==='smoke'))f.mat.dispose();f.dead=1}}
+    if(f.t>=f.life){scene.remove(f.m);if(f.kind==='bolt'){if(f.br)scene.remove(f.br);f.m.children.forEach(m=>m.material.dispose())}if(f.mat&&(f.kind==='ring'||f.kind==='smoke'||f.kind==='fade'))f.mat.dispose();f.dead=1}}
   fx=fx.filter(f=>!f.dead);
   for(const s2 of [...shards]){s2.t+=dt;s2.vy-=18*dt;const m=s2.m;m.position.x+=s2.vx*dt;m.position.z+=s2.vz*dt;m.position.y=Math.max(.05,m.position.y+s2.vy*dt);
     if(m.position.y<=.05){s2.vx*=.85;s2.vz*=.85;s2.vy=Math.abs(s2.vy)*.3}m.rotation.x+=s2.rx*dt;m.rotation.z+=s2.rz*dt;
