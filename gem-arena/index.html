@@ -451,10 +451,13 @@ let AC=null,master=null;const last={};
 function audio(){if(muted)return null;if(!AC){AC=new(window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=.45;master.connect(AC.destination);loadSnd(AC)}if(AC.state==='suspended')AC.resume();return AC}
 function tone({type='sine',f=440,f2,dur=.15,vol=.2,delay=0}){const a=audio();if(!a)return;const t=a.currentTime+delay,o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+dur);
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.006);g.gain.exponentialRampToValueAtTime(.0008,t+dur);o.connect(g);g.connect(master);o.start(t);o.stop(t+dur+.02)}
-// starfall charge (gem theme): crystal chimes climb a pentatonic run and speed up through the draw, a bowstring stretch underneath
-function chargeSfx(dur){const R=[1,1.125,1.25,1.5,1.667,2,2.25,2.5,3],n=R.length;
-  for(let i=0;i<n;i++){const k=i/(n-1),dl=dur*Math.sqrt(k)*.92;playS(i%2?'glass':'impactGlass_light',.16+.26*k,.75*R[i],.5,dl)}
-  playS('clothBelt',.4,.8,.5);playS('cloth',.3,.7,.4,dur*.5)}
+// starfall charge (Charlie picked B: reverse bell swell): a big bell played backwards swells out of nothing and peaks right on the release
+const SREV={};
+function playRev(b,vol,rate,endAt,idx=0){const L=SBUF[b];if(!AC||!L||!L.length)return;const src=L[idx%L.length];
+  const r=SREV[b+idx]||(SREV[b+idx]=(()=>{const o=AC.createBuffer(src.numberOfChannels,src.length,src.sampleRate);for(let c=0;c<src.numberOfChannels;c++){const a=src.getChannelData(c),d=o.getChannelData(c);for(let i=0;i<a.length;i++)d[i]=a[a.length-1-i]}return o})());
+  const s=AC.createBufferSource(),g=AC.createGain(),t=AC.currentTime;s.buffer=r;s.playbackRate.value=rate;g.gain.value=vol;s.connect(g);g.connect(master);
+  const off=Math.max(0,r.duration-endAt*rate);s.start(t,off);s.stop(t+endAt+.03)}
+function chargeSfx(dur){if(!audio())return;playRev('impactBell_heavy',.7,.9,dur,0);playRev('impactBell_heavy',.35,1.35,dur,1);playS('creak',.35,.7,.7,.1)}
 let noiseBuf=null;
 function noise({dur=.15,vol=.2,type='bandpass',f=1000,f2,q=1,delay=0}){const a=audio();if(!a)return;if(!noiseBuf){noiseBuf=a.createBuffer(1,a.sampleRate,a.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
   const t=a.currentTime+delay,s=a.createBufferSource(),fl=a.createBiquadFilter(),g=a.createGain();s.buffer=noiseBuf;fl.type=type;fl.Q.value=q;fl.frequency.setValueAtTime(f,t);if(f2)fl.frequency.exponentialRampToValueAtTime(f2,t+dur);
