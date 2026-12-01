@@ -77,6 +77,8 @@ body.hpS3 #hpFill,body.hpS4 #hpFill,body.hpS5 #hpFill,body.hpS7 #hpFill{backgrou
 .num.crit{font-size:46px;color:#FFD45A}
 .num.resist{font-size:22px;color:#D9CFBF}
 .num.dot{font-size:22px}
+.num.acc{font-size:38px;color:#ffe7a8}
+.num.total{font-size:61px;color:#F5C76B;text-shadow:0 4px 18px rgba(60,40,0,.75),0 1px 2px rgba(0,0,0,.5)}.num.total small{display:block;font:600 12px/1 Fredoka,sans-serif;letter-spacing:.15em;text-transform:uppercase;color:#FFF8EC;margin-bottom:4px}
 .num.me{font-size:38px;color:#ff7a8a}
 .num.heal{font-size:30px;color:var(--green)}
 #toast{position:fixed;top:22%;left:0;right:0;text-align:center;font:400 italic 61px/1 'Editors Note',serif;color:#fff;opacity:0;pointer-events:none;text-shadow:0 4px 24px rgba(0,0,0,.6)}
@@ -868,7 +870,9 @@ function hitEnemy(e,base,o){ // o:{x,z,kb,el,bonus,kind}
   if(e===G.boss)$('bossBar').animate([{transform:'translateX(-5px)'},{transform:'translateX(5px)'},{transform:'none'}],{duration:180});e.flash.value=1;e.ghostWait=.35;e.shakeT=.25;e.pop=1;
   const dx=e.x-o.x,dz=e.z-o.z,L=Math.hypot(dx,dz)||1,k=o.kb/e.T.size*(e.frozen>0?.3:1);e.kx+=dx/L*k;e.kz+=dz/L*k;
   e.body.scale.set(1.18,.8,1.18);
-  popNum(e.x,e.T.size*1.3+.7,e.z,dmg,cr?'crit':m<1?'resist':'');
+  if(o.acc){e.accD=(e.accN&&!e.accN.dead&&nums.includes(e.accN)?e.accD:0)+dmg;e.accN=holdNum(e.accN,e.x,e.T.size*1.3+.7,e.z,e.accD,'acc',null,.8)}
+  else popNum(e.x,e.T.size*1.3+.7,e.z,dmg,cr?'crit':m<1?'resist':'');
+  if(P.tallyOn&&!o.basic&&!AUTO_HIT){P.tally+=dmg;P.tallyN++;P.tallyLast=G.time}
   P.combo++;P.comboT=2.6;showCombo();const SK={10:'on fire',25:'unstoppable',50:'gem storm',100:'legendary'};if(SK[P.combo])streak(SK[P.combo]);
   sfx('hit',m>1||(o.bonus||1)>1);if(m>1)sfx('weak');
   hs(o.kind==='skill'?0:o.kind==='sword'?(m>1||(o.bonus||1)>1?.05:.03):.02);
@@ -892,6 +896,9 @@ function ember(x,y,z){const m=new THREE.Mesh(emberG,emberM);m.position.set(x,y,z
 
 // damage numbers: pop with overshoot, arc out and fall, fade
 const numsEl=$('nums'),v3=new THREE.Vector3();
+// a number that stays put and counts up (whirl damage-over-time, skill totals); re-pops each update
+function holdNum(n,x,y,z,txt,cls,tag,life=.9){if(!n||n.dead||!nums.includes(n)){popNum(x,y,z,txt,cls,null,tag);n=nums[nums.length-1];if(!n)return null;n.stick=true;n.vx=n.vy=0;n.ox=0;n.oy=-24}
+  else{n.el.innerHTML=(tag?`<small>${tag}</small>`:'')+txt;n.t=.0}n.x=x;n.y=y;n.z=z;n.life=life;return n}
 function popNum(x,y,z,txt,cls,color,tag){if(nums.length>36){if(cls==='dot'||cls==='resist'||cls==='')return;const o=nums.shift();o.el.remove()}const el=document.createElement('div');el.className='num '+cls;if(color)el.style.color=color;el.innerHTML=(tag?`<small>${tag}</small>`:'')+txt;numsEl.appendChild(el);
   if(cls==='crit')for(let i=0;i<3;i++){const st=document.createElement('i');st.className='st';st.style.left=(i*26-10)+'%';st.style.top=(i%2?-14:-4)+'px';el.appendChild(st);st.animate([{transform:'scale(0) rotate(0)'},{transform:'scale(1.2) rotate(90deg)',offset:.3},{transform:'scale(0) rotate(180deg)'}],{duration:700,delay:i*60,fill:'both'})}
   const big=cls==='crit'||cls==='me';nums.push({el,x,y,z,t:0,ox:0,oy:0,vx:rnd(-70,70),vy:big?-330:-240,life:big?1:.75,big})}
@@ -906,7 +913,7 @@ function drawEdges(){let n=0;if(!G.title&&P.alive){const W=innerWidth,H=innerHei
     if(!(sx>0&&sx<W&&sy>0&&sy<H&&v3.z<1)){show=true;const m=44,cx=W/2,cy=H/2,dx=sx-cx,dy=sy-cy,k=Math.min((W/2-m)/Math.abs(dx||1e-3),(H/2-m)/Math.abs(dy||1e-3));
       bm.style.transform=`translate(${cx+dx*k-26}px,${cy+dy*k-26}px)`;bm.querySelector('.pt').style.transform=`rotate(${Math.atan2(dy,dx)+Math.PI/2}rad)`;bm.style.setProperty('--c',EL[b.el].c)}}
   bm.style.display=show?'block':'none';$('boss').classList.toggle('seen',!!b&&!show&&!G.title&&P.alive)}
-function drawNums(dt){for(const n of [...nums]){n.t+=dt;n.vy+=760*dt;n.ox+=n.vx*dt;n.oy+=n.vy*dt;v3.set(n.x,n.y,n.z).project(camera);
+function drawNums(dt){for(const n of [...nums]){n.t+=dt;if(!n.stick){n.vy+=760*dt;n.ox+=n.vx*dt;n.oy+=n.vy*dt}v3.set(n.x,n.y,n.z).project(camera);
   const u=n.t,qa=u<.08?u/.08:0,qb=u>=.08&&u<.16?(u-.08)/.08:0,qc=u>=.16&&u<.26?(u-.16)/.1:0, // sticker squash: wide, tall, settle
     pop=u<.08?`${.2+1.15*qa},${.2+.55*qa}`:u<.16?`${1.35-.5*qb},${.75+.45*qb}`:u<.26?`${.85+.15*qc},${1.2-.2*qc}`:'1,1',sh=n.big&&n.t<.2?rnd(-3,3):0;
   n.el.style.transform=`translate(${(v3.x*.5+.5)*innerWidth+n.ox+sh}px,${(-v3.y*.5+.5)*innerHeight+n.oy}px) translate(-50%,-50%) scale(${pop})`;n.el.style.opacity=1-seg(n.t,n.life*.65,n.life);
@@ -1023,7 +1030,7 @@ const STAT_I={_:'<path d="M12 3l7 9-7 9-7-9z"/>',dmg:'<path d="M12 3l7 9-7 9-7-9
 const GEM_SVG='<svg class="gem" viewBox="0 0 58 58" aria-hidden="true"><polygon class="c1" points="17.9,2.2 29.0,2.2 34.5,15.6 23.5,15.6"/><polygon class="c2" points="29.0,2.2 40.1,2.2 34.5,15.6"/><polygon class="c3" points="40.1,2.2 47.9,10.1 42.4,23.5 34.5,15.6"/><polygon class="c4" points="47.9,10.1 55.8,17.9 42.4,23.5"/><polygon class="c4" points="55.8,17.9 55.8,29.0 42.4,34.5 42.4,23.5"/><polygon class="c5" points="55.8,29.0 55.8,40.1 42.4,34.5"/><polygon class="c5" points="55.8,40.1 47.9,47.9 34.5,42.4 42.4,34.5"/><polygon class="c5" points="47.9,47.9 40.1,55.8 34.5,42.4"/><polygon class="c4" points="40.1,55.8 29.0,55.8 23.5,42.4 34.5,42.4"/><polygon class="c4" points="29.0,55.8 17.9,55.8 23.5,42.4"/><polygon class="c3" points="17.9,55.8 10.1,47.9 15.6,34.5 23.5,42.4"/><polygon class="c2" points="10.1,47.9 2.2,40.1 15.6,34.5"/><polygon class="c1" points="2.2,40.1 2.2,29.0 15.6,23.5 15.6,34.5"/><polygon class="c1" points="2.2,29.0 2.2,17.9 15.6,23.5"/><polygon class="c1" points="2.2,17.9 10.1,10.1 23.5,15.6 15.6,23.5"/><polygon class="c1" points="10.1,10.1 17.9,2.2 23.5,15.6"/><polygon class="t" points="23.5,15.6 34.5,15.6 42.4,23.5 42.4,34.5 34.5,42.4 23.5,42.4 15.6,34.5 15.6,23.5"/><polygon class="hi" points="15.6,34.5 15.6,23.5 26.0,26.0"/><rect class="veil" x="0" y="0" width="58"/></svg>';
 function renderActs(){const el=$('acts');if(!el)return;el.innerHTML=P.slots.map((k,i)=>`<button class="rb act" data-k="${k}" aria-label="${UPS[k][0]}" title="${UPS[k][0]}">${GEM_SVG}<kbd>${KEYS[i]}</kbd><svg viewBox="0 0 24 24">${ACI[k]}</svg></button>`).join('')}
 $('acts').addEventListener('pointerdown',e=>{const b=e.target.closest('.act');if(b){e.preventDefault();castActive(b.dataset.k)}});
-function castActive(k){if(!P.alive||G.paused||P.roll>0)return;if(clsOf(k)!==P.weapon)return;if((P.acd[k]||0)>0)return;
+function castActive(k){if(!P.alive||G.paused||P.roll>0)return;if(clsOf(k)!==P.weapon)return;if((P.acd[k]||0)>0)return;tallyStart();
   P.acd[k]=ACD[k](U[k])*CDM();P.acdMax=P.acdMax||{};P.acdMax[k]=P.acd[k];P.atkT=-1;P.p0=poseRead();
   if(k==='dashs'){const tg=P.tgt;let dx,dz;if(tg){dx=tg.x-P.x;dz=tg.z-P.z}else{dx=Math.sin(P.face);dz=Math.cos(P.face)}const L=Math.hypot(dx,dz)||1;P.ddx=dx/L;P.ddz=dz/L;P.dashT=.35;P.inv=Math.max(P.inv,.43);P.dHit=new Set();sfx('roll');sfx('swing')}
   if(k==='whirl'){P.whirlT=1.2;P.wtick=0;P.wfx=0;P.wsnd=0;P.wa=0}
@@ -1113,7 +1120,7 @@ function moveTick(dt){const m=P.mv,lv=m.lv;m.t+=dt;m.vx=m.vz=0;P.face=Math.atan2
   if(m.k==='rising'){if(m.t>.15&&m.t<.35){m.vx=m.dx*5;m.vz=m.dz*5}
     fireOnce(m,'up',.2,()=>{cutStreak(Math.PI/2,5.5,1.3,1.8);sfx('swing');for(const e of [...enemies]){if(e.state==='spawn'||e.state==='dead')continue;const ddx=e.x-P.x,ddz=e.z-P.z,d=Math.hypot(ddx,ddz);
       if(d<3.4+e.T.r&&angDiff(P.face,Math.atan2(ddx,ddz))<1.2){if(!e.T.boss)e.lift=1;hitEnemy(e,50+20*lv,{x:P.x,z:P.z,kb:2,el:P.el,bonus:1,kind:'sword'})}}})}
-  if(m.k==='blink'){if(!m.list){const O=P.aimPt||P;m.list=enemies.filter(e=>e.state!=='spawn'&&e.state!=='dead'&&Math.hypot(e.x-P.x,e.z-P.z)<12).sort((a,b)=>Math.hypot(a.x-O.x,a.z-O.z)-Math.hypot(b.x-O.x,b.z-O.z)).slice(0,5)}
+  if(m.k==='blink'){if(!m.list){const O=P.aimPt||P;m.list=enemies.filter(e=>e.state!=='spawn'&&e.state!=='dead'&&Math.hypot(e.x-P.x,e.z-P.z)<18).sort((a,b)=>Math.hypot(a.x-O.x,a.z-O.z)-Math.hypot(b.x-O.x,b.z-O.z)).slice(0,5)}
     m.list.forEach((e,i)=>fireOnce(m,'b'+i,.08+i*.15,()=>{if(e.state==='dead')return;afterimage();const ddx=e.x-P.x,ddz=e.z-P.z,L=Math.hypot(ddx,ddz)||1;P.x=e.x+ddx/L*1.3;P.z=e.z+ddz/L*1.3;m.dx=-ddx/L;m.dz=-ddz/L;P.face=Math.atan2(m.dx,m.dz);
       G.slowmo=Math.max(G.slowmo||0,.12); // a beat of slow-mo on every blink hit
       slashFx(false,i%2?-.5:.5,1,i%2?1:-1);markPrism(e,Math.round((90+40*lv+e.max*(.06+.03*lv)*(e.T.boss?.33:1))*(1+.25*(5-m.list.length))));trail(P.x,1,P.z,P.el,.4,1.4);sfx('roll')}));
@@ -1142,7 +1149,7 @@ function xBurst(){const bx=P.x+P.xdx*1.8,bz=P.z+P.xdz*1.8;streakFx(bx,1.2,bz,.75
 function quakeLine(){const dx=Math.sin(P.face),dz=Math.cos(P.face),set=new Set();shake=Math.max(shake,.3);sfx('slam');ringFx(P.x+dx*1.2,P.z+dz*1.2,EL[P.el].hex,.3,2,.3,.8);
   for(let i=0;i<8;i++){const d=1.6+i*1.05,x=clamp(P.x+dx*d+rnd(-.25,.25),-ARENA+.5,ARENA-.5),z=clamp(P.z+dz*d+rnd(-.25,.25),-ARENA+.5,ARENA-.5),m=new THREE.Mesh(quakeG,ARROW_M[P.el]);
     m.position.set(x,-2,z);m.rotation.set(rnd(-.3,.3),rnd(0,6),rnd(-.3,.3));m.scale.setScalar(rnd(.7,1)*(1+.1*U.quake));m.castShadow=true;scene.add(m);fx.push({m,t:-i*.035,life:.75,kind:'qspike',x,z,set,el:P.el,up:false})}}
-function tryNova(){if(!P.alive||P.charge<1||G.paused)return;P.charge=0;if(P.weapon==='bow'){P.stormT=1.7;storms.push({n:0,acc:0});sfx('levelUp');shake=.2;return}P.novaT=.45;const el=P.el,R2=6.5*(WEAP.sword.reach+.5*U.arc)/WEAP.sword.reach;
+function tryNova(){if(!P.alive||P.charge<1||G.paused)return;P.charge=0;tallyStart();if(P.weapon==='bow'){P.stormT=1.7;storms.push({n:0,acc:0});sfx('levelUp');shake=.2;return}P.novaT=.45;const el=P.el,R2=6.5*(WEAP.sword.reach+.5*U.arc)/WEAP.sword.reach;
   novaWave(el,R2);
   for(const p of eproj)scene.remove(p.m);eproj=[];shake=.5;hs(.12);sfx('nova')}
 $('nova').addEventListener('pointerdown',e=>{e.preventDefault();tryNova()});
@@ -1207,7 +1214,14 @@ function nearestFrom(x,z,max,skip){let b=null,bd=max;for(const e of enemies){if(
 // prism orbit wears the hero's own colour (rose swordsman, cyan archer)
 const HERO_M={rose:gemMat('#ffb3d1','#9d174d',1.5),cyan:gemMat('#8fe6f5','#0b6d85',1.5)};TRAIL_M.rose=new THREE.MeshBasicMaterial({color:0xff8fc0,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false});TRAIL_M.cyan=new THREE.MeshBasicMaterial({color:0x4fd6ea,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false});
 const heroKey=()=>P.weapon==='bow'?'cyan':'rose';
-function skillsStep(dt){if(!P.alive)return
+let AUTO_HIT=false;
+// skill damage total: every cast adds up its hits; when the move and its effects are done, a big gold total pops over the hero
+function tallyStart(){if(P.tallyOn&&P.tallyN>=2)tallyShow();P.tallyOn=true;P.tally=0;P.tallyN=0;P.tallyLast=G.time}
+function tallyShow(){holdNum(null,P.x,3.4,P.z,P.tally>=10000?(P.tally/1000).toFixed(1)+'k':P.tally,'total','total',1.6);sfx('levelUp')}
+function tallyTick(){if(!P.tallyOn)return;const busy=P.mv||P.xT>0||P.whirlT>0||P.quakeT>0||P.dashT>0||P.stormT>0||P.novaT>0||fx.some(f=>f.kind==='ppop'||f.kind==='xproj'||f.kind==='qspike'||f.kind==='cwave');
+  if(!busy&&G.time-P.tallyLast>.45){if(P.tallyN>=2)tallyShow();P.tallyOn=false}}
+function skillsStep(dt){AUTO_HIT=true;try{skillsStep0(dt)}finally{AUTO_HIT=false}}
+function skillsStep0(dt){if(!P.alive)return
   const want=U.orbit?1+U.orbit:0;
   while(orbitM.length<want){const m=new THREE.Mesh(shardG,HERO_M[heroKey()]);m.scale.setScalar(2.2);m.castShadow=true;scene.add(m);orbitM.push(m)}
   SKT.oa+=dt*3.4;
@@ -1434,7 +1448,7 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
     if(P.atkT>=W.len){P.atkT=-1;P.cd=W.cd}
   }
   if(P.dashT>0&&P.dashT<=.28){for(const e of [...enemies,...rocks]){if(e.state==='spawn'||e.state==='dead'||P.dHit.has(e))continue;if(Math.hypot(e.x-P.x,e.z-P.z)<1.3+e.T.r){P.dHit.add(e);if(e.isRock)hitRock(e,60);else hitEnemy(e,45+20*U.dashs,{x:P.x-P.ddx,z:P.z-P.ddz,kb:9,el:P.el,bonus:1,kind:'sword'})}}if(Math.random()<.7)trail(P.x,1,P.z,P.el,.35,1.2)}
-  if(P.whirlT>0){P.wtick-=dt;if(P.wtick<=0){P.wtick=.15;const RW=2.6+.3*U.whirl;for(const e of [...enemies,...rocks]){if(e.state==='spawn'||e.state==='dead')continue;if(Math.hypot(e.x-P.x,e.z-P.z)<RW+e.T.r){if(e.isRock)hitRock(e,14+6*U.whirl);else hitEnemy(e,14+6*U.whirl,{x:P.x,z:P.z,kb:4,el:P.el,bonus:1,kind:'skill'})}}}P.wfx-=dt;if(P.wfx<=0){P.wfx=.06;slashFx(false,0,1,1,{ang:P.face+(P.wa||0)+Math.PI/2-1,rev:.05,life:.2})}P.wsnd-=dt;if(P.wsnd<=0){P.wsnd=.3;sfx('swing')}}
+  if(P.whirlT>0){P.wtick-=dt;if(P.wtick<=0){P.wtick=.15;const RW=2.6+.3*U.whirl;for(const e of [...enemies,...rocks]){if(e.state==='spawn'||e.state==='dead')continue;if(Math.hypot(e.x-P.x,e.z-P.z)<RW+e.T.r){if(e.isRock)hitRock(e,14+6*U.whirl);else hitEnemy(e,14+6*U.whirl,{x:P.x,z:P.z,kb:4,el:P.el,bonus:1,kind:'skill',acc:1})}}}P.wfx-=dt;if(P.wfx<=0){P.wfx=.06;slashFx(false,0,1,1,{ang:P.face+(P.wa||0)+Math.PI/2-1,rev:.05,life:.2})}P.wsnd-=dt;if(P.wsnd<=0){P.wsnd=.3;sfx('swing')}}
   if(P.leapShot>0){P.leapShot-=dt;if(P.leapShot<=0){const tg=P.tgt&&P.tgt.state!=='dead'?P.tgt:null,a0=tg?Math.atan2(tg.x-P.x,tg.z-P.z):P.leapAng;for(let i=-1;i<=1;i++)shootArrow(a0+i*.14,i?null:tg,45+15*U.leap,1);sfx('bow')}}
   if(P.mv)moveTick(dt);
   if(P.quakeT>0&&!P.quakeFired&&P.quakeT<.2){P.quakeFired=true;quakeLine()}
@@ -1590,7 +1604,7 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
     if(hitE){a.hit.add(hitE);(hitE.isRock?hitRock(hitE,a.dmg||WEAP.bow.dmg):(hitEnemy(hitE,a.dmg||WEAP.bow.dmg,{x:px,z:pz,kb:a.big?7:2.5,el:a.el,bonus:a.bonus,kind:'bow',basic:!a.skill,crit:a.tcrit}),a.tcrit&&(ringFx(hitE.x,hitE.z,0xf5c76b,.4,2.6,.35,.95),ringFx(hitE.x,hitE.z,0xffffff,.2,1.4,.2,.9),streakFx(hitE.x,1.1,hitE.z,.75,3.6,{life:.35,w:1.2}),streakFx(hitE.x,1.1,hitE.z,-.75,3.6,{life:.35,w:1.2}),shake=Math.max(shake,.25),hs(.07),sfx('slam'))));sfx('arrowHit');ringFx(a.x,a.z,EL[a.el].hex,.2,1,.22,.8);if(a.pierce>0){a.pierce--;a.tgt=null}else{scene.remove(a.m);arrows=arrows.filter(o=>o!==a)}}
     else if(a.t>(a.big?1.4:1)||Math.abs(a.x)>ARENA+2||Math.abs(a.z)>ARENA+2){scene.remove(a.m);arrows=arrows.filter(o=>o!==a)}
   }
-  skillsStep(dt);
+  skillsStep(dt);tallyTick();
   // ---- bow ultimate: starfall ----
   if(P.stormT>0)P.stormT-=raw;for(const sm of storms){sm.acc+=raw;while(sm.acc>=.075&&sm.n<22+2*U.multi){sm.acc-=.075;sm.n++;
     const pool=enemies.filter(e=>e.state!=='spawn'&&Math.hypot(e.x-P.x,e.z-P.z)<17);let tx,tz;
