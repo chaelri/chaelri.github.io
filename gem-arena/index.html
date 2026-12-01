@@ -231,21 +231,21 @@ body:has(#over[style*="grid"]) :is(#hud,#stats,#skills,#combo,#stB,#pz,#snd,#edg
 /* HUD look options (tlw): B = floating like the title, C = dark glass */
 body.hudB #stats,body.hudB #hud,body.hudB #boss,body.hudB #stB,body.hudB #pz,body.hudB #snd{background:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
 body.hudB{--hc:#FFF8EC;--hs:0 2px 8px rgba(40,30,10,.65);--hd:rgba(40,30,10,.38)}
-body.hudC #stats,body.hudC #hud,body.hudC #boss,body.hudC #stB,body.hudC #pz,body.hudC #snd{background:rgba(34,26,20,.58);box-shadow:0 8px 24px rgba(20,14,8,.25),inset 0 0 0 1px rgba(255,248,236,.14)}
-body.hudC{--hc:#FFF8EC;--hs:none;--hd:rgba(255,248,236,.14)}
-body.hudB #stats b,body.hudC #stats b,body.hudB #hpTop b,body.hudC #hpTop b,body.hudB #boss .bn b,body.hudC #boss .bn b{color:var(--hc);text-shadow:var(--hs)}
-body.hudB #stats small,body.hudC #stats small,body.hudB #hpTop,body.hudC #hpTop,body.hudB #boss .bn,body.hudC #boss .bn{color:var(--hc);opacity:.85;text-shadow:var(--hs)}
-body.hudB #stats #waveT,body.hudC #stats #waveT,body.hudB #xpT,body.hudC #xpT{color:var(--gold)}
+
+
+body.hudB #stats b,body.hudB #hpTop b,body.hudB #boss .bn b{color:var(--hc);text-shadow:var(--hs)}
+body.hudB #stats small,body.hudB #hpTop,body.hudB #boss .bn{color:var(--hc);opacity:.85;text-shadow:var(--hs)}
+body.hudB #stats #waveT,body.hudB #xpT{color:var(--gold)}
 body.hudB #stats b{font:400 italic 38px/1 'Editors Note',serif}body.hudB #stats div{min-width:104px}
 body.hudB #boss .bn b{font-size:38px}
-body.hudB #hpBar,body.hudC #hpBar,body.hudB #xpBar,body.hudC #xpBar,body.hudB #bossBar,body.hudC #bossBar,body.hudB #stats .wb,body.hudC #stats .wb{background:var(--hd)}
-body.hudB .rb::before,body.hudC .rb::before,body.hudB #lvB::before,body.hudC #lvB::before{background:rgba(40,30,10,.45)}
-body.hudB .rb,body.hudC .rb{color:var(--hc);background:conic-gradient(var(--hc) calc(var(--p,1)*360deg),rgba(255,248,236,.2) 0)}
-body.hudB .rb.nova,body.hudC .rb.nova{background:conic-gradient(var(--gold) calc(var(--p,0)*360deg),rgba(255,248,236,.2) 0)}
-body.hudB #lvB,body.hudC #lvB{background:conic-gradient(var(--gold) calc(var(--x,0)*360deg),rgba(255,248,236,.2) 0)}
-body.hudB #lvB small,body.hudB #lvB b,body.hudC #lvB small,body.hudC #lvB b{color:var(--gold)}
-body.hudB #stB,body.hudB #pz,body.hudB #snd{background:rgba(40,30,10,.38);color:var(--hc)}body.hudC #stB,body.hudC #pz,body.hudC #snd{color:var(--hc)}
-body.hudB .rb kbd,body.hudC .rb kbd{background:var(--hc);color:var(--text)}
+body.hudB #hpBar,body.hudB #xpBar,body.hudB #bossBar,body.hudB #stats .wb{background:var(--hd)}
+body.hudB .rb::before,body.hudB #lvB::before{background:rgba(40,30,10,.45)}
+body.hudB .rb{color:var(--hc);background:conic-gradient(var(--hc) calc(var(--p,1)*360deg),rgba(255,248,236,.2) 0)}
+body.hudB .rb.nova{background:conic-gradient(var(--gold) calc(var(--p,0)*360deg),rgba(255,248,236,.2) 0)}
+body.hudB #lvB{background:conic-gradient(var(--gold) calc(var(--x,0)*360deg),rgba(255,248,236,.2) 0)}
+body.hudB #lvB small,body.hudB #lvB b{color:var(--gold)}
+body.hudB #stB,body.hudB #pz,body.hudB #snd{background:rgba(40,30,10,.38);color:var(--hc)}
+body.hudB .rb kbd{background:var(--hc);color:var(--text)}
 /* B polish: soft dark pool behind the bottom bar, crisper rings, readable small text */
 body.hudB #hud{background:radial-gradient(ellipse 60% 100% at 50% 100%,rgba(30,22,12,.42),rgba(30,22,12,0) 75%);padding:16px 24px 8px;border-radius:0}
 body.hudB #hpTop{opacity:1}body.hudB #hpTop b{font-size:24px;font-weight:700}body.hudB #hpMax{color:var(--hc);opacity:.75}
@@ -268,22 +268,22 @@ body.hudB #stB,body.hudB #pz,body.hudB #snd{background:none;box-shadow:none;back
 #combo.hot{color:var(--gold)}
 @media(max-width:760px){#combo{top:22%;left:calc(50% + 48px)}#combo b{font-size:38px}#combo b em{font-size:24px}#combo small{font-size:12px}}
 
-/* bottom bar options (tlw): bar2 slim, bar3 gem plates, bar4 glass pill */
+/* bottom bar: bar2 slim + barG gem buttons */
 body.bar2 #hud{background:none;padding:8px}
 body.bar2 #lvB{background:none;box-shadow:none;width:auto;height:auto;flex-direction:row;align-items:baseline;gap:4px;padding:0 8px}body.bar2 #lvB::before{display:none}
 body.bar2 #lvB b{font-size:38px;text-shadow:0 2px 8px rgba(40,30,10,.7)}body.bar2 #lvB small{font-size:15px;text-shadow:0 2px 6px rgba(40,30,10,.7)}
 body.bar2 #hpBar{height:10px}body.bar2 #xpBar{height:6px}
 body.bar2 #hud .rb{width:48px;height:48px;box-shadow:none;background:conic-gradient(var(--hc) calc(var(--p,1)*360deg),rgba(255,248,236,.25) 0)}body.bar2 #hud .rb::before{inset:2px;background:rgba(36,26,16,.5)}
 body.bar2 #hud .rb.nova{background:conic-gradient(var(--gold) calc(var(--p,0)*360deg),rgba(255,248,236,.25) 0)}
-body.bar3 #hud{--hex:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
-body.bar3 #hud .rb,body.bar3 #lvB{background:none;box-shadow:none;filter:drop-shadow(0 4px 6px rgba(30,22,12,.45));height:62px}
-body.bar3 #hud .rb::before,body.bar3 #lvB::before{inset:0;clip-path:var(--hex);background:linear-gradient(160deg,#ffe8b0 0 25%,#f5c76b 26% 50%,#d39a2a 51% 72%,#9a6a0a 73%)}
-body.bar3 #hud .rb::after{content:'';position:absolute;inset:4px;clip-path:var(--hex);background:conic-gradient(rgba(54,32,40,.92) calc(var(--p,1)*360deg),rgba(54,32,40,.55) 0)}
-body.bar3 #lvB::after{content:'';position:absolute;inset:4px;clip-path:var(--hex);background:linear-gradient(160deg,#ffb3d1 0 25%,#f472b6 26% 50%,#db2777 51% 72%,#9d174d 73%)}
-body.bar3 #hud .rb svg{z-index:1}body.bar3 #hud .rb kbd{z-index:2}body.bar3 #lvB small,body.bar3 #lvB b{z-index:1;color:#FFF8EC}
-body.bar3 #hpBar{height:18px;border-radius:0;clip-path:polygon(9px 0,calc(100% - 9px) 0,100% 50%,calc(100% - 9px) 100%,9px 100%,0 50%)}
-body.bar3 #hpFill{background:linear-gradient(180deg,#ffb3d1 0 35%,#f472b6 36% 60%,#db2777 61%)}
-body.bar4 #hud{background:rgba(36,26,16,.55);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-radius:999px;padding:8px 12px 8px 8px;box-shadow:0 8px 24px rgba(20,14,8,.3),inset 0 0 0 1px rgba(255,248,236,.14)}
+
+
+
+
+
+
+
+
+
 
 /* barG: round brilliant gem buttons (rose roll, gold ultimate, violet skills); a dark veil drains top to bottom while cooling */
 .rb .gem{display:none}
@@ -297,7 +297,7 @@ body.barG .rb>svg:not(.gem){position:relative;z-index:1;stroke:#FFF8EC;stroke-wi
 body.barG .rb kbd{z-index:2;top:auto;right:auto;left:50%;translate:-50% 0;bottom:-20px;background:none;box-shadow:none;color:#FFF8EC;text-shadow:0 1px 4px rgba(40,30,10,.8)}
 body.barG .rb.nova.full{animation:gemPulse 1s ease-in-out infinite alternate}
 @keyframes gemPulse{from{filter:drop-shadow(0 4px 5px rgba(30,22,12,.45))}to{filter:drop-shadow(0 0 10px rgba(255,224,138,.9)) drop-shadow(0 4px 5px rgba(30,22,12,.45))}}
-body.bar4 #hud .rb,body.bar4 #lvB{box-shadow:none}body.bar4 #hud .rb::before,body.bar4 #lvB::before{background:#3a2c1e}
+
 
 
 #cls .clw{position:relative;height:100%;display:flex;flex-direction:column;align-items:center}
@@ -381,7 +381,7 @@ body.bar4 #hud .rb,body.bar4 #lvB{box-shadow:none}body.bar4 #hud .rb::before,bod
 body.titling #roll,body.titling #nova,body.titling #acts{display:none!important}
 </style>
 </head>
-<body>
+<body class="hudB bar2 barG">
 <div id="nums"></div><div id="edges"><div id="bossMk"><i class="pt"></i><i class="bl"><svg viewBox="0 0 32 32"><path d="M9 10l2.6 3.2L16 7.5l4.4 5.7L23 10l-1 4.6H10z" fill="#FBBF24" stroke="#8a5a08" stroke-width="1.3" stroke-linejoin="round"/><path d="M8.5 16h15l-3.2 9.5h-8.6z" fill="var(--c,#F472B6)" stroke="#4A3828" stroke-width="1.5" stroke-linejoin="round"/><circle cx="13.3" cy="19.6" r="1.5" fill="#4A3828"/><circle cx="18.7" cy="19.6" r="1.5" fill="#4A3828"/><path d="M14.6 22.4q1.4 1 2.8 0" stroke="#4A3828" stroke-width="1.2" fill="none" stroke-linecap="round"/></svg></i></div></div>
 <div id="vig"></div><div id="burnV"></div><script>window.burnV=document.getElementById("burnV")</script>
 <div id="stats" class="panel"><div><b id="waveT">1</b><small>wave</small><span class="wb"><i id="wbF"></i></span></div><div><b id="killT">0</b><small>kills</small></div><div><b id="timeT">0:00</b><small>time</small></div></div>
@@ -434,7 +434,7 @@ const rnd=(a,b)=>a+Math.random()*(b-a);
 const ARENA=20;
 
 // ================= sound (synthesized, no files) =================
-let muted=new URLSearchParams(location.search).has('mute');{const h=new URLSearchParams(location.search).get('hud')||'B';if(h!=='A')document.body.classList.add('hud'+h);const bb=new URLSearchParams(location.search).get('bar')||'2G';for(const c of bb)document.body.classList.add('bar'+c)}
+let muted=new URLSearchParams(location.search).has('mute');
 try{if(!muted&&localStorage.getItem('gemArenaMute')==='1')muted=true}catch(e){}
 let AC=null,master=null;const last={};
 function audio(){if(muted)return null;if(!AC){AC=new(window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=.45;master.connect(AC.destination);loadSnd(AC)}if(AC.state==='suspended')AC.resume();return AC}
@@ -709,6 +709,8 @@ const ARROW_M={};ELS.forEach(k=>ARROW_M[k]=gemMat(EL[k].blade[0],EL[k].blade[1],
 const TRAIL_M={},trailG=new THREE.OctahedronGeometry(.09);ELS.forEach(k=>TRAIL_M[k]=new THREE.MeshBasicMaterial({color:EL[k].hex,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false}));ARROW_M.gem=gemMat('#fff6dc','#cf9226',1.5);TRAIL_M.gem=new THREE.MeshBasicMaterial({color:0xffe2a0,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false});TRAIL_M.gold=new THREE.MeshBasicMaterial({color:0xf5c76b,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false});
 function trail(x,y,z,el,life=.28,sc=1){if(fx.length>420)return;const m=new THREE.Mesh(trailG,TRAIL_M[el]);m.position.set(x+rnd(-.06,.06),y+rnd(-.06,.06),z+rnd(-.06,.06));m.scale.setScalar(sc);m.rotation.set(rnd(0,3),rnd(0,3),0);scene.add(m);fx.push({m,t:0,life,kind:'trail',s0:sc})}
 const nock=new THREE.Mesh(gemGeo(ARROW_PROF,5).scale(.85,.85,.85).rotateX(Math.PI),ARROW_M.fire);bow.add(nock);
+// tumble shot charged: the bow glows gold
+const BOWGLOW_M=new THREE.MeshBasicMaterial({color:0xffc94a,transparent:true,opacity:.6,blending:THREE.AdditiveBlending,depthWrite:false}),bowGlow=new THREE.Group();bow.children.forEach(c=>{if(c.isMesh&&c!==nock){const g=new THREE.Mesh(c.geometry,BOWGLOW_M);g.position.copy(c.position);g.rotation.copy(c.rotation);g.scale.copy(c.scale).multiplyScalar(1.25);bowGlow.add(g)}});bowGlow.visible=false;bow.add(bowGlow);
 function setString(draw){const p=stringGeo.attributes.position,mid=bowPts[0].y+draw*.42;p.setXYZ(1,0,mid,0);p.needsUpdate=true;nock.position.set(0,mid,0);nock.visible=draw>.05}
 setString(0);
 const backBow=new THREE.Group(),bbMid=new THREE.Group(),bbIn=new THREE.Group();bbIn.rotation.x=-Math.PI/2;bbMid.rotation.y=Math.PI/2;bbMid.add(bbIn);backBow.add(bbMid); // bow lies flat on the back, curve facing sideways
@@ -861,7 +863,7 @@ function killEnemy(e){
 // ================= hits, statuses, juice =================
 let hitStop=0,hsCD=0;const hs=x=>{if(hsCD>0||x<=0)return;hitStop=Math.max(hitStop,x);hsCD=x+.4};
 function hitEnemy(e,base,o){ // o:{x,z,kb,el,bonus,kind}
-  const m=mult(o.el,e.el),cr=o.kind!=='nova'&&Math.random()<U.crit*.1,sk=o.basic?1:SKM(),dmg=Math.max(1,Math.round(base*ATKM()*sk*(1+.2*U.dmg)*m*(o.bonus||1)*(cr?2+.25*U.critd:1)*(e.elite&&m<=1?.5:1)*(P.buff&&P.buff.type==='power'?1.5:1)));
+  const m=mult(o.el,e.el),cr=o.crit||o.kind!=='nova'&&Math.random()<U.crit*.1,sk=o.basic?1:SKM(),dmg=Math.max(1,Math.round(base*ATKM()*sk*(1+.2*U.dmg)*m*(o.bonus||1)*(cr?2+.25*U.critd+(o.crit?.3*Math.max(0,U.leap-1):0):1)*(e.elite&&m<=1?.5:1)*(P.buff&&P.buff.type==='power'?1.5:1)));
   e.hp-=dmg;G.dmg+=dmg;
   if(e===G.boss)$('bossBar').animate([{transform:'translateX(-5px)'},{transform:'translateX(5px)'},{transform:'none'}],{duration:180});e.flash.value=1;e.ghostWait=.35;e.shakeT=.25;e.pop=1;
   const dx=e.x-o.x,dz=e.z-o.z,L=Math.hypot(dx,dz)||1,k=o.kb/e.T.size*(e.frozen>0?.3:1);e.kx+=dx/L*k;e.kz+=dz/L*k;
@@ -961,10 +963,10 @@ const UPS={dmg:['sharper gems','+20% damage'],speed:['quick hands','attacks 15% 
   blink:['prism step','sword skill: blink behind up to 5 enemies and mark them; every mark shatters when you land back (lv 3: they shatter twice)',3,1,1],cleave:['moon cleave','sword skill: overhead slam sends a crescent wave along the ground',3,1,1]};
 Object.assign(UPS,{critd:['facet edge','crits hit 25% harder (crit chance is maxed)'],eagle:['eagle eye','see further and shoot from further away',3],
   fan:['arrow fan','bow skill: a wide fan of arrows bursts out',3,1,2],rain:['arrow rain','bow skill: arrows pour down on the enemy',3,1,2],
-  snipe:['piercing shot','bow skill: one huge arrow pierces everything in a line',3,1,2],leap:['back flip','bow skill: flip away and fire three arrows',3,1,2]});
+  snipe:['piercing shot','bow skill: one huge arrow pierces everything in a line',3,1,2],leap:['tumble shot','after a roll your next shot is a sure crit for double damage (+30% per level)',3]});
 UPS.nova[1]='ultimate charges 25% faster';
 for(const[k,c]of Object.entries({nova:3,roll:3,crit:10,speed:12,move:8,magnet:5,status:3,multi:6,pierce:5,arc:6}))UPS[k][2]=c;
-const CLS_ONLY={arc:'sword',spin:'sword',multi:'bow',pierce:'bow',eagle:'bow'};
+const CLS_ONLY={arc:'sword',spin:'sword',multi:'bow',pierce:'bow',eagle:'bow',leap:'bow'};
 const clsOf=k=>CLS_ONLY[k]||(UPS[k][4]===1?'sword':UPS[k][4]===2?'bow':null);
 function renderXp(){$('lvN').textContent=P.lv;$('lvB').style.setProperty('--x',P.xp/P.need);$('lvT').textContent='lv '+P.lv;$('xpT').textContent=`${P.xp} / ${P.need}`;$('xpFill').style.width=(P.xp/P.need*100)+'%'} // gold xp line under the HP bar
 function gainXp(n){if(G.demo)return;const lv0=P.lv;P.xp+=n;while(P.xp>=P.need){P.xp-=P.need;P.lv++;P.need=Math.round(4+P.lv*3.2);G.pendingLv++}renderXp();
@@ -1235,15 +1237,15 @@ const shRing=new THREE.Mesh(new THREE.RingGeometry(1.35,1.6,48),new THREE.MeshBa
 // arrows
 function fireArrow(tgt){
   bow.updateWorldMatrix(true,false);bow.getWorldPosition(v3);
-  const d=Math.hypot(tgt.x-P.x,tgt.z-P.z),bonus=d>8?1.5:d<3?.6:1,base=Math.atan2(tgt.x-v3.x,tgt.z-v3.z),n=1+U.multi;
+  const d=Math.hypot(tgt.x-P.x,tgt.z-P.z),bonus=d>8?1.5:d<3?.6:1,base=Math.atan2(tgt.x-v3.x,tgt.z-v3.z),n=1+U.multi,tc=!!P.tumble;P.tumble=false; // tumble shot: sure crit, hits twice
   for(let i=0;i<n;i++){const off=(i-(n-1)/2)*.2,ang=base+off,m=new THREE.Mesh(arrowG,ARROW_M[P.el]);m.position.set(v3.x,1,v3.z);m.castShadow=true;scene.add(m);
-    arrows.push({m,x:P.x,z:P.z,vx:Math.sin(ang)*26,vz:Math.cos(ang)*26,tgt:Math.abs(off)<.01?tgt:null,t:0,bonus,el:P.el,pierce:U.pierce,hit:new Set()})}
+    arrows.push({m,x:P.x,z:P.z,vx:Math.sin(ang)*26,vz:Math.cos(ang)*26,tgt:Math.abs(off)<.01?tgt:null,t:0,bonus,el:P.el,pierce:U.pierce,hit:new Set(),tcrit:tc});if(tc){m.scale.setScalar(1.7);m.material=ARROW_M.gem}}
   sfx('bow');
 }
 
 // roll (dodge with i-frames)
 function tryRoll(){if(!P.alive||P.roll>0||P.rollCD>0)return;let dx=P.vx,dz=P.vz,L=Math.hypot(dx,dz);if(L<.5){dx=Math.sin(P.face);dz=Math.cos(P.face);L=1}
-  P.rdx=dx/L;P.rdz=dz/L;P.roll=.34;P.rsp=Math.max(12,moveSP()*1.7);P.rollCD=.95*Math.pow(.7,U.roll);P.rollMax=P.rollCD;P.inv=Math.max(P.inv,.38);P.atkT=-1;sfx('roll');$('roll').classList.remove('ready')}
+  P.rdx=dx/L;P.rdz=dz/L;P.roll=.34;P.rsp=Math.max(12,moveSP()*1.7);P.rollCD=.95*Math.pow(.7,U.roll);P.rollMax=P.rollCD;P.inv=Math.max(P.inv,.38);P.atkT=-1;if(U.leap&&P.weapon==='bow'){P.tumble=true;ringFx(P.x,P.z,0xf5c76b,.3,1.6,.3,.8)}sfx('roll');$('roll').classList.remove('ready')}
 
 // ================= game state =================
 const G={time:0,kills:0,wave:1,spawnT:.6,best:0};let shake=0;
@@ -1386,6 +1388,8 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
   P.inv=Math.max(0,P.inv-raw);P.hurtT=Math.max(0,P.hurtT-raw);P.roll=Math.max(0,P.roll-raw);P.dashT=Math.max(0,P.dashT-raw);P.whirlT=Math.max(0,P.whirlT-raw);P.quakeT=Math.max(0,P.quakeT-raw);P.xT=Math.max(0,(P.xT||0)-raw);for(const k in P.acd)P.acd[k]=Math.max(0,P.acd[k]-raw);
   if(P.rollCD>0){P.rollCD-=raw;$('roll').style.setProperty('--p',1-Math.max(P.rollCD,0)/P.rollMax);if(P.rollCD<=0)$('roll').classList.add('ready')}
   if(P.alive&&P.charge<1)P.charge=Math.min(1,P.charge+dt*(1+.4*U.nova)/14); // ultimate charges over time (14s, nova core = 40% faster)
+  bowGlow.visible=!!P.tumble;if(P.tumble)BOWGLOW_M.opacity=.45+.3*Math.sin(t*12);
+  if(P.tumble&&P.alive&&Math.random()<raw*20)ember(P.x+rnd(-.4,.4),rnd(.5,1.7),P.z+rnd(-.4,.4)); // tumble shot charged
   if(P.burn>0){P.burn-=raw;P.burnTick-=raw;if(P.alive){for(let i=0;i<2;i++)if(Math.random()<raw*30)ember(P.x+rnd(-.45,.45),rnd(.3,2),P.z+rnd(-.45,.45));if(Math.random()<raw*18)trail(P.x+rnd(-.4,.4),rnd(.2,1.6),P.z+rnd(-.4,.4),'fire',.4,1.3);P.burnRing=(P.burnRing||0)-raw;if(P.burnRing<=0){P.burnRing=.3;ringFx(P.x,P.z,0xff7a45,.5,1.1,.35,.55)}} // burning: embers rise off the hero
     if(P.burnTick<=0&&P.alive){P.burnTick=.5;const bd=P.burnDmg||3;P.hp=Math.max(1,P.hp-bd);hpGhostWait=.3;popNum(P.x,2.4,P.z,'-'+bd,'dot',EL.fire.c);renderHp();
       ringFx(P.x,P.z,0xff7a45,.4,1.3,.3,.7);for(let i=0;i<5;i++)ember(P.x+rnd(-.5,.5),rnd(.3,1.4),P.z+rnd(-.5,.5));burnV.animate([{opacity:.85},{opacity:.35}],{duration:450,easing:'ease-out',fill:'forwards'})}}
@@ -1564,13 +1568,13 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
   }
 
   // ---- arrows ----
-  for(const a of [...arrows]){a.t+=dt;
+  for(const a of [...arrows]){a.t+=dt;if(a.tcrit){ember(a.m.position.x,a.m.position.y,a.m.position.z);if(Math.random()<.6)ember(a.m.position.x,a.m.position.y,a.m.position.z)}
     if(a.tgt&&a.tgt.state!=='dead'){const want=Math.atan2(a.tgt.x-a.x,a.tgt.z-a.z),cur=Math.atan2(a.vx,a.vz),nh=angLerp(cur,want,clamp(7*dt/Math.max(angDiff(cur,want),1e-3)));a.vx=Math.sin(nh)*26;a.vz=Math.cos(nh)*26}
     const px=a.x,pz=a.z;a.x+=a.vx*dt;a.z+=a.vz*dt;let hitE=null;
     for(const e of [...enemies,...rocks]){if(e.state==='spawn'||a.hit.has(e))continue;const sx=a.x-px,sz=a.z-pz,L2=sx*sx+sz*sz||1,u=clamp(((e.x-px)*sx+(e.z-pz)*sz)/L2),cx=px+sx*u,cz=pz+sz*u;
       if(Math.hypot(e.x-cx,e.z-cz)<e.T.r+(a.big?.8:.15)){hitE=e;break}}
     a.m.position.set(a.x,1,a.z);a.m.rotation.y=Math.atan2(a.vx,a.vz);if(Math.random()<(arrows.length>12?.35:.8))trail(a.x-a.vx*.012,1,a.z-a.vz*.012,a.el);
-    if(hitE){a.hit.add(hitE);(hitE.isRock?hitRock(hitE,a.dmg||WEAP.bow.dmg):hitEnemy(hitE,a.dmg||WEAP.bow.dmg,{x:px,z:pz,kb:a.big?7:2.5,el:a.el,bonus:a.bonus,kind:'bow',basic:!a.skill}));sfx('arrowHit');ringFx(a.x,a.z,EL[a.el].hex,.2,1,.22,.8);if(a.pierce>0){a.pierce--;a.tgt=null}else{scene.remove(a.m);arrows=arrows.filter(o=>o!==a)}}
+    if(hitE){a.hit.add(hitE);(hitE.isRock?hitRock(hitE,a.dmg||WEAP.bow.dmg):(hitEnemy(hitE,a.dmg||WEAP.bow.dmg,{x:px,z:pz,kb:a.big?7:2.5,el:a.el,bonus:a.bonus,kind:'bow',basic:!a.skill,crit:a.tcrit}),a.tcrit&&(ringFx(hitE.x,hitE.z,0xf5c76b,.4,2.6,.35,.95),ringFx(hitE.x,hitE.z,0xffffff,.2,1.4,.2,.9),streakFx(hitE.x,1.1,hitE.z,.75,3.6,{life:.35,w:1.2}),streakFx(hitE.x,1.1,hitE.z,-.75,3.6,{life:.35,w:1.2}),shake=Math.max(shake,.25),hs(.07),sfx('slam'))));sfx('arrowHit');ringFx(a.x,a.z,EL[a.el].hex,.2,1,.22,.8);if(a.pierce>0){a.pierce--;a.tgt=null}else{scene.remove(a.m);arrows=arrows.filter(o=>o!==a)}}
     else if(a.t>(a.big?1.4:1)||Math.abs(a.x)>ARENA+2||Math.abs(a.z)>ARENA+2){scene.remove(a.m);arrows=arrows.filter(o=>o!==a)}
   }
   skillsStep(dt);
