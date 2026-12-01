@@ -1182,7 +1182,7 @@ function xBurst(){const bx=P.x+P.xdx*1.8,bz=P.z+P.xdz*1.8;streakFx(bx,1.2,bz,.75
 function quakeLine(){const dx=Math.sin(P.face),dz=Math.cos(P.face),set=new Set();shake=Math.max(shake,.3);sfx('slam');ringFx(P.x+dx*1.2,P.z+dz*1.2,EL[P.el].hex,.3,2,.3,.8);
   for(let i=0;i<8;i++){const d=1.6+i*1.05,x=clamp(P.x+dx*d+rnd(-.25,.25),-ARENA+.5,ARENA-.5),z=clamp(P.z+dz*d+rnd(-.25,.25),-ARENA+.5,ARENA-.5),m=new THREE.Mesh(quakeG,ARROW_M[P.el]);
     m.position.set(x,-2,z);m.rotation.set(rnd(-.3,.3),rnd(0,6),rnd(-.3,.3));m.scale.setScalar(rnd(.7,1)*(1+.1*U.quake));m.castShadow=true;scene.add(m);fx.push({m,t:-i*.035,life:.75,kind:'qspike',x,z,set,el:P.el,up:false})}}
-function tryNova(){if(!P.alive||P.charge<1||G.paused)return;if(skBusy()){P.qk='ULT';return}P.charge=0;tallyStart();if(P.weapon==='bow'){P.stormT=1.7;storms.push({n:0,acc:0});sfx('levelUp');shake=.2;return}
+function tryNova(){if(!P.alive||P.charge<1||G.paused)return;if(skBusy()){P.qk='ULT';return}P.charge=0;tallyStart();if(P.weapon==='bow'){P.stormT=1.7;storms.push({n:0,acc:0});if(CINE)G.starCine={t:0,yaw0:starYaw()};sfx('levelUp');shake=.2;return}
   startMove('blink');P.mv.lv=Math.min(3,1+U.nova);sfx('levelUp')} // swordsman ultimate = prism step
 $('nova').addEventListener('pointerdown',e=>{e.preventDefault();tryNova()});
 // titan boss every 4th wave
@@ -1815,6 +1815,15 @@ $('settings').addEventListener('click',e=>{if(e.target.id==='settings'){closeSet
 $('pSet').onclick=openSettings;$('tSet').onclick=openSettings;
 const FC_HURT=new THREE.Color('#ff526b'),FC_BURN=new THREE.Color('#ff6a00');
 function burnTint(t){const on=P.burn>0&&P.alive&&!G.title,ms=hero.mats;if(!ms||!ms.length)return;const fl=ms[0][0].uniforms.uFlash;for(const[m]of ms)m.uniforms.uFC.value.copy(on&&fl.value<.75?FC_BURN:FC_HURT);if(on)fl.value=Math.max(fl.value,.5+.2*Math.sin(t*14))} // burning: hero glows orange
+// starfall camera (archer ultimate): low hero shot circling as the archer fires into the sky, cranes up to a high wide view of the rain, eases back
+function starYaw(){let best=YAW,bs=-1; // start the shot from the side with nothing (rocks, enemies) between camera and archer
+  for(let i=0;i<12;i++){const a=YAW+i*Math.PI/6,dx=Math.sin(a),dz=Math.cos(a);let cl=9;
+    for(const o of [...rocks,...enemies]){if(o.state==='dead')continue;const rx=o.x-P.x,rz=o.z-P.z,along=rx*dx+rz*dz;if(along<.5||along>8)continue;cl=Math.min(cl,Math.abs(rx*dz-rz*dx)-o.T.r)}
+    const sc=cl-.15*Math.abs(wrapA(a-YAW));if(sc>bs){bs=sc;best=a}}return best-.35}
+function starCam(LK,dt){const sc=G.starCine;if(!sc)return;sc.t+=dt;if(sc.t>3.3||!P.alive||G.title||G.bossIntro){G.starCine=null;return}
+  const t=sc.t,w=t<.4?ease(t/.4):t>2.7?1-ease(clamp((t-2.7)/.6)):1,u=ease(clamp((t-1.1)/1.)),yaw=sc.yaw0+.35+.5*t,pitch=.32+(1.2-.32)*u,D=7.5+(camDist()*1.1-7.5)*u;
+  const pos=new THREE.Vector3(P.x+Math.sin(yaw)*Math.cos(pitch)*D,Math.sin(pitch)*D,P.z+Math.cos(yaw)*Math.cos(pitch)*D);
+  camera.position.lerp(pos,w);LK.lerp(new THREE.Vector3(P.x,2.4*(1-u)+.6*u,P.z),w)}
 function camStep(dt){G.eagleZ=(G.eagleZ||0)+(U.eagle-(G.eagleZ||0))*(1-Math.exp(-2*dt)); // eagle eye: camera eases out so the zoom is visible
 
   const bc=G.bossCine;if(bc){bc.t+=dt;if(bc.t>2.6||G.title)G.bossCine=null} // boss kill: close, low camera that circles the shatter (like prism step)
@@ -1827,7 +1836,7 @@ function camStep(dt){G.eagleZ=(G.eagleZ||0)+(U.eagle-(G.eagleZ||0))*(1-Math.exp(
   const c=ease(clamp(cine.c)),yaw=angLerp(YAW,cine.yaw,c),pitch=PITCH+(.42-PITCH)*c;
   camT.lerp(bcOn?new THREE.Vector3(bc2.x,0,bc2.z):new THREE.Vector3(P.x,0,P.z),1-Math.exp(-(biOn?3:bcOn?4:6+8*c)*dt));shake=Math.max(0,shake-dt*1.2);
   const D=camDist()*(1-(biOn?.12:.4)*c),sx2=rnd(-.5,.5)*shake,sy2=rnd(-.5,.5)*shake;
-  camera.position.set(camT.x+Math.sin(yaw)*Math.cos(pitch)*D+sx2,Math.sin(pitch)*D+sy2,camT.z+Math.cos(yaw)*Math.cos(pitch)*D);camera.lookAt(camT.x,(G.look?.9:G.title?.4+.6*PKE():.8+.2*(1-ease(clamp(G.intro))))+(biOn?1.6:.4)*c,camT.z);
+  camera.position.set(camT.x+Math.sin(yaw)*Math.cos(pitch)*D+sx2,Math.sin(pitch)*D+sy2,camT.z+Math.cos(yaw)*Math.cos(pitch)*D);const LK=new THREE.Vector3(camT.x,(G.look?.9:G.title?.4+.6*PKE():.8+.2*(1-ease(clamp(G.intro))))+(biOn?1.6:.4)*c,camT.z);starCam(LK,dt);camera.lookAt(LK);
   sun.position.set(camT.x+16,12,camT.z-4);sun.target.position.copy(camT);
 }
 
