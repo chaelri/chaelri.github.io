@@ -1291,7 +1291,7 @@ const PMARK_G=gemGeo([[0,0],[.16,.1],[.18,.26],[0,.5]],4);
 function markPrism(e,dmg){if(e.state==='dead')return;e.pmark=(e.pmark||0)+dmg;e.stun=Math.max(e.stun||0,1.6);e.flash.value=.7;e.shakeT=.15;
   if(!e.pmk){const mk=new THREE.Mesh(PMARK_G,ARROW_M.gem);mk.position.y=e.T.size*1.2+.25;mk.scale.setScalar(1.2);e.g.add(mk);e.pmk=mk}
   if((PS==='B'||PS==='E')&&!e.pcr){const c=new THREE.Mesh(PCRY_G,PCRY_M);c.scale.setScalar(.2);c.userData.s=e.T.size*1.25;e.g.add(c);e.pcr=c;fx.push({m:c,t:0,life:.25,kind:'pgrow',keep:1})}}
-const PS=new URLSearchParams(location.search).get('ps')||'A'; /* prism step effect variants while Charlie picks; A = current */
+const PS=new URLSearchParams(location.search).get('ps')||'C'; /* Charlie picked C: path of light */ /* prism step effect variants while Charlie picks; A = current */
 const PCRY_G=gemGeo([[0,0],[.42,.15],[.55,.6],[.42,1.05],[0,1.25]],6),PCRY_M=new THREE.MeshBasicMaterial({color:0xffd6ec,transparent:true,opacity:.42,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
 const PLINE_G=new THREE.BoxGeometry(1,1,1);
 function prismStart(){if(PS==='D'){const c=renderer.domElement;c.style.transition='filter .2s';c.style.filter='grayscale(.85) contrast(1.1)'}} /* D: time stops - the world goes grey */
