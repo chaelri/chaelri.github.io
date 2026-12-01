@@ -196,11 +196,19 @@ body.intro #stats{animation:hudIn .6s .5s both cubic-bezier(.2,.8,.2,1);--dy:-24
 #over .card{background:none;box-shadow:none;padding:24px 16px;gap:24px;max-width:960px;color:#FFF8EC;text-shadow:0 2px 10px rgba(30,20,12,.6)}
 #over h2{font-size:99px;color:#FFF8EC;text-shadow:0 4px 16px rgba(30,20,12,.6)}#over h2 b{color:#ff8fc0}
 #over .ob{margin-top:-16px;font:400 italic 24px/1 'Editors Note',serif;color:var(--gold)}
-#over .os{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 40px}
+#over .os{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 64px}
 #over .os div{display:flex;flex-direction:column;align-items:center;gap:4px}
-#over .os b{font:400 italic 61px/.95 'Editors Note',serif;color:#FFF8EC}
+#over .os b{font:400 italic 99px/.9 'Editors Note',serif;color:#FFF8EC}
+@media (max-width:760px){#over .os b{font-size:61px}}
 #over .os small{font:600 12px/1 Fredoka,sans-serif;letter-spacing:.15em;text-transform:uppercase;color:#FFF8EC;opacity:.8}
-#over .ou{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:760px}
+#over .ou{display:flex;flex-wrap:wrap;justify-content:center;gap:16px;max-width:760px}
+#overT{display:flex;flex-direction:column;align-items:center;gap:24px} /* real gaps between stats, line and build */
+#over .osub{font:500 15px/1 Fredoka,sans-serif;display:flex;gap:24px;flex-wrap:wrap;justify-content:center}#over .osub b{font-weight:700;color:var(--gold)}
+#over .og{position:relative;width:48px;height:48px;display:grid;place-items:center;filter:drop-shadow(0 4px 5px rgba(30,22,12,.45))}#over .og .gem{position:absolute;inset:0;width:100%;height:100%}
+#over .og>svg:not(.gem){position:relative;width:22px;height:22px;fill:none;stroke:#FFF8EC;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 1.5px rgba(50,15,25,.9))}
+#over .og i{position:absolute;right:-6px;top:-6px;font:700 12px/1 Fredoka,sans-serif;font-style:normal;background:var(--gold);color:var(--text);border-radius:999px;padding:3px 6px;text-shadow:none}
+#over .og.sk{--c1:#fff3cc;--c2:#fde08a;--c3:#f5c76b;--c4:#d39a2a;--c5:#8a5a08}#over .og.up{--c1:#ede6ff;--c2:#c4b5fd;--c3:#a78bfa;--c4:#7c5cd6;--c5:#4a3386}
+@media (max-width:760px){#over h2{font-size:61px}#over .os{gap:8px 32px}#over .ou{gap:13px;max-width:360px}#over .osub{gap:8px 16px}}
 #over .ou span{font:500 15px/1 Fredoka,sans-serif;padding:8px 13px;border-radius:999px;background:rgba(255,248,236,.14);box-shadow:inset 0 0 0 1px rgba(255,248,236,.22);text-shadow:none}
 #over .ou em{font-style:normal;color:var(--gold);font-weight:700}
 #over button{background:#FFF8EC;color:var(--text);height:48px;padding:0 40px;font-size:24px;text-shadow:none;box-shadow:0 6px 16px rgba(30,20,12,.4);transition:transform .15s}#over button:hover{transform:scale(1.05)}
@@ -219,7 +227,7 @@ body:has(#over[style*="grid"]) :is(#hud,#stats,#skills,#combo,#stB,#pz,#snd,#edg
 #skills .sk>svg:not(.gem){position:relative;width:18px;height:18px;stroke:#FFF8EC;fill:none;stroke-width:2.4;filter:drop-shadow(0 1px 1.5px rgba(10,50,40,.9))}
 #skills .sk b{right:-6px;bottom:-6px;min-width:0;height:auto;padding:0;background:none;color:#FFF8EC;font:700 15px/1 Fredoka,sans-serif;text-shadow:0 1px 4px rgba(30,20,12,.9)}
 
-@media(max-width:760px){#over h2{font-size:61px}#over .os{gap:8px 24px}#over .os b{font-size:38px}#over .ou span{font-size:12px;padding:6px 10px}}
+@media(max-width:760px){#over h2{font-size:61px}#over .os{gap:8px 32px}#over .os b{font-size:61px}}
 
 /* HUD look options (tlw): B = floating like the title, C = dark glass */
 body.hudB #stats,body.hudB #hud,body.hudB #boss,body.hudB #stB,body.hudB #pz,body.hudB #snd{background:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
@@ -917,7 +925,8 @@ function hurtPlayer(dmg,fx_,fz,el){
   if(P.hp<=0){P.alive=false;P.deadT=0;sfx('die');setTimeout(()=>{let best={wave:0,kills:0};try{best=JSON.parse(localStorage.getItem('gemArenaBest')||'{"wave":0,"kills":0}')}catch(er){}
     const nb=G.wave>best.wave||(G.wave===best.wave&&G.kills>best.kills);if(nb){best={wave:G.wave,kills:G.kills};try{localStorage.setItem('gemArenaBest',JSON.stringify(best))}catch(er){}}
     const st=[['wave',G.wave],['kills',G.kills],['level',P.lv],['best combo',G.best],['time',fmt(G.time)],['damage',G.dmg>=1000?(G.dmg/1000).toFixed(1)+'k':G.dmg]],ups=Object.entries(U).filter(([k,v])=>v);
-    $('overT').innerHTML=`<p class="ob">${nb?'new best!':`best: wave ${best.wave} · ${best.kills} kills`}</p><div class="os">${st.map(([l,v])=>`<div><b>${v}</b><small>${l}</small></div>`).join('')}</div>${ups.length?`<div class="ou">${ups.map(([k,v])=>`<span>${UPS[k][0]}${v>1?` <em>×${v}</em>`:''}</span>`).join('')}</div>`:''}`;$('over').style.display='grid'},1100)}
+    const big=[st[0],st[1],st[4]],sk=ups.filter(([k])=>UPS[k][3]),stt=ups.filter(([k])=>!UPS[k][3]),gm=([k,v],c)=>`<div class="og ${c}" title="${UPS[k][0]}">${GEM_SVG}<svg viewBox="0 0 24 24">${ACI[k]||SKI[k]||STAT_I[k]||STAT_I._}</svg>${v>1?`<i>×${v}</i>`:''}</div>`;
+    $('overT').innerHTML=`<p class="ob">${nb?'new best!':`best: wave ${best.wave} · ${best.kills} kills`}</p><div class="os">${big.map(([l,v])=>`<div><b>${v}</b><small>${l}</small></div>`).join('')}</div><div class="osub"><span>level <b>${P.lv}</b></span><span>best combo <b>×${G.best}</b></span><span><b>${st[5][1]}</b> damage</span></div>${ups.length?`<div class="ou">${sk.map(u=>gm(u,'sk')).join('')}${stt.map(u=>gm(u,'up')).join('')}</div>`:''}`;$('over').style.display='grid'},1100)}
 }
 function healPlayer(n,quiet){if(!P.alive||P.hp>=P.max)return;P.hp=Math.min(P.max,P.hp+n);hpGhost=Math.min(hpGhost,P.hp);renderHp();
   if(!quiet){popNum(P.x,2.6,P.z,'+'+n,'heal');sfx('heal');$('hpFill').animate([{filter:'brightness(2) saturate(.3)'},{filter:'none'}],{duration:400})}}
@@ -1006,6 +1015,7 @@ function bowSkill(k){const tg=P.tgt&&P.tgt.state!=='dead'?P.tgt:null,base=tg?Mat
   if(k==='leap'){P.rdx=-Math.sin(base);P.rdz=-Math.cos(base);P.roll=.34;P.rsp=Math.max(14,moveSP()*1.9);P.inv=Math.max(P.inv,.45);P.leapShot=.2;P.leapAng=base;sfx('roll')}}
 const ACI={fan:'<path d="M12 20L4 7M12 20V4M12 20l8-13"/>',rain:'<path d="M6 4v9M12 4v12M18 4v9M4 20h16"/>',snipe:'<path d="M3 12h15M14 8l4 4-4 4M3 9v6"/>',leap:'<path d="M18 18C12 18 8 14 8 8M8 8l-3 3M8 8l3 3"/>',xmark:'<path d="M4 4l16 16M20 4L4 20"/><path d="M3 21h18"/>',triplex:'<path d="M3 8l4 4M7 8l-4 4M10 8l4 4M14 8l-4 4M17 8l4 4M21 8l-4 4"/>',rush:'<path d="M4 18l5-6 4 4 7-10"/>',rising:'<path d="M12 20V4M6 10l6-6 6 6"/>',blink:'<circle cx="6" cy="12" r="2"/><circle cx="18" cy="12" r="2"/><path d="M9 12h6" stroke-dasharray="2 2"/>',cleave:'<path d="M4 20c4-12 12-12 16 0"/><path d="M12 4v6"/>',xslash:'<path d="M5 5l14 14M19 5L5 19"/>',dashs:'<path d="M4 12h12M12 6l6 6-6 6M3 8h4M3 16h4"/>',whirl:'<path d="M12 4a8 8 0 1 1-8 8"/><path d="M4 12L2 9M4 12l3-2"/><circle cx="12" cy="12" r="2"/>',quake:'<path d="M3 20h18M6 20l2-8 2 8M11 20l2-12 2 12M16 20l2-6 2 6"/>'};
 const ACD={fan:l=>6-(l-1),rain:l=>7-(l-1),snipe:l=>5-.5*(l-1),leap:l=>6-(l-1),xmark:l=>7-(l-1),triplex:l=>7-(l-1),rush:l=>6-(l-1),rising:l=>6-(l-1),blink:l=>8-(l-1),cleave:l=>7-(l-1),xslash:l=>7-(l-1),dashs:l=>6-(l-1),whirl:l=>8-1.5*(l-1),quake:l=>7-(l-1)},quakeG=gemGeo([[0,0],[.35,.1],[.4,.8],[.22,1.4],[0,1.9]],5);
+const STAT_I={_:'<path d="M12 3l7 9-7 9-7-9z"/>',dmg:'<path d="M12 3l7 9-7 9-7-9z"/><path d="M5 12h14"/>',speed:'<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>',hp:'<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>',move:'<path d="M4 16c4 0 6-8 10-8s4 4 6 4M4 20h16"/>',crit:'<path d="M12 3v6M12 15v6M3 12h6M15 12h6"/>',critd:'<path d="M12 3v6M12 15v6M3 12h6M15 12h6M7 7l2 2M15 15l2 2"/>',status:'<path d="M12 3c3 4 5 6 5 10a5 5 0 0 1-10 0c0-4 2-6 5-10z"/>',magnet:'<path d="M6 4v8a6 6 0 0 0 12 0V4M6 8h4M14 8h4"/>',roll:'<path d="M20 12a8 8 0 1 1-3-6.2M20 4v5h-5"/>',nova:'<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M6 6l2 2M16 16l2 2M6 18l2-2M16 8l2-2"/>',multi:'<path d="M4 12h14M14 8l4 4-4 4M4 7l10-3M4 17l10 3"/>',pierce:'<path d="M3 12h18M17 8l4 4-4 4M9 7v10"/>',arc:'<path d="M4 18C6 9 12 5 20 5"/>',spin:'<path d="M12 4a8 8 0 1 1-8 8M12 8a4 4 0 1 1-4 4"/>',eagle:'<circle cx="12" cy="12" r="3"/><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/>'};
 const GEM_SVG='<svg class="gem" viewBox="0 0 58 58" aria-hidden="true"><polygon class="c1" points="17.9,2.2 29.0,2.2 34.5,15.6 23.5,15.6"/><polygon class="c2" points="29.0,2.2 40.1,2.2 34.5,15.6"/><polygon class="c3" points="40.1,2.2 47.9,10.1 42.4,23.5 34.5,15.6"/><polygon class="c4" points="47.9,10.1 55.8,17.9 42.4,23.5"/><polygon class="c4" points="55.8,17.9 55.8,29.0 42.4,34.5 42.4,23.5"/><polygon class="c5" points="55.8,29.0 55.8,40.1 42.4,34.5"/><polygon class="c5" points="55.8,40.1 47.9,47.9 34.5,42.4 42.4,34.5"/><polygon class="c5" points="47.9,47.9 40.1,55.8 34.5,42.4"/><polygon class="c4" points="40.1,55.8 29.0,55.8 23.5,42.4 34.5,42.4"/><polygon class="c4" points="29.0,55.8 17.9,55.8 23.5,42.4"/><polygon class="c3" points="17.9,55.8 10.1,47.9 15.6,34.5 23.5,42.4"/><polygon class="c2" points="10.1,47.9 2.2,40.1 15.6,34.5"/><polygon class="c1" points="2.2,40.1 2.2,29.0 15.6,23.5 15.6,34.5"/><polygon class="c1" points="2.2,29.0 2.2,17.9 15.6,23.5"/><polygon class="c1" points="2.2,17.9 10.1,10.1 23.5,15.6 15.6,23.5"/><polygon class="c1" points="10.1,10.1 17.9,2.2 23.5,15.6"/><polygon class="t" points="23.5,15.6 34.5,15.6 42.4,23.5 42.4,34.5 34.5,42.4 23.5,42.4 15.6,34.5 15.6,23.5"/><polygon class="hi" points="15.6,34.5 15.6,23.5 26.0,26.0"/><rect class="veil" x="0" y="0" width="58"/></svg>';
 function renderActs(){const el=$('acts');if(!el)return;el.innerHTML=P.slots.map((k,i)=>`<button class="rb act" data-k="${k}" aria-label="${UPS[k][0]}" title="${UPS[k][0]}">${GEM_SVG}<kbd>${KEYS[i]}</kbd><svg viewBox="0 0 24 24">${ACI[k]}</svg></button>`).join('')}
 $('acts').addEventListener('pointerdown',e=>{const b=e.target.closest('.act');if(b){e.preventDefault();castActive(b.dataset.k)}});
@@ -1262,7 +1272,8 @@ function pickPose(h,c,on,t){if(on&&PK.onc!==c){PK.onc=c;PK.t0=t;PK.x1=PK.x2=PK.x
     const px=h.g.position.x,pz=h.g.position.z,fa=h.g.rotation.y,so={x:px,z:pz,ang:fa,y:1.15,mat:PICK_M,hex:0xe8a52a,life:.42,rev:.09};
     const cx=px+Math.sin(fa)*1.3,cz=pz+Math.cos(fa)*1.3;if(!PK.x1&&u>=.5){PK.x1=true;streakFx(cx,1.2,cz,.75,5,{life:.9});sfx('swing')}
     if(!PK.x2&&u>=.8){PK.x2=true;streakFx(cx,1.2,cz,-.75,5,{life:.6});sfx('swing')}
-    if(!PK.x3&&u>=.95){PK.x3=true;streakFx(cx,1.2,cz,.75,6.2,{life:.5,w:1.5});streakFx(cx,1.2,cz,-.75,6.2,{life:.5,w:1.5});ringFx(px+Math.sin(fa)*.9,pz+Math.cos(fa)*.9,0xffffff,.3,2,.35,.9);
+    if(!PK.x3&&u>=.95){PK.x3=true; // finisher: ring + shards only (the two cuts already drew the X)
+ringFx(px+Math.sin(fa)*.9,pz+Math.cos(fa)*.9,0xffffff,.3,2,.35,.9);
       for(let i=0;i<14;i++){const m=new THREE.Mesh(shardG,PICK_M),a2=Math.random()*Math.PI*2,sp2=rnd(2,5);m.position.set(px+Math.sin(fa)*1.4,rnd(.6,1.8),pz+Math.cos(fa)*1.4);scene.add(m);shards.push({m,vx:Math.cos(a2)*sp2,vz:Math.sin(a2)*sp2,vy:rnd(2,5),rx:rnd(-8,8),rz:rnd(-8,8),t:0,life:rnd(.5,.8)})}sfx('slam')}
     return}
   // archer
