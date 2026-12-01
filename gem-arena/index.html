@@ -1007,6 +1007,7 @@ function waveTag(){const e=enemies[enemies.length-1];if(e){e.wv=G.wave;G.wsp++}}
 function startWave(w){G.wave=w;G.wq=waveQuota(w);G.wl=G.wq;G.wsp=0;G.wGo=w;G.spawnT=Math.min(G.spawnT,1.2);waveBanner(w)}
 function waveBanner(w){const b=$('wvB');b.innerHTML=w%4===0?`<b>wave <i>${w}</i></b><span>the titan</span>`:`<b>wave <i>${w}</i></b><span>${G.wq} monsters</span>`;b.getAnimations().forEach(a=>a.cancel());
   b.animate([{opacity:0,transform:'translateY(16px) scale(.9)',easing:'cubic-bezier(.2,.8,.2,1)'},{opacity:1,transform:'none',offset:.1},{opacity:1,transform:'none',offset:.93,easing:'ease-in'},{opacity:0,transform:'translateY(-6px)'}],{duration:2600})}
+const BOMB_T=1.15,BOMB_RG=new THREE.RingGeometry(.84,1,48); // fire bombs warn for 1.15s (was .6)
 // ---- minimap ----
 const MMS=document.createElement('canvas');MMS.width=MMS.height=256;const mmSx=MMS.getContext('2d'),mmCv=document.createElement('canvas'),mmC=mmCv.getContext('2d'), /* minimap removed from the HUD (Charlie) */MMR=new THREE.WebGLRenderTarget(256,256),mmBuf=new Uint8Array(256*256*4);
 const MMH=ARENA*1.12,mmCam=new THREE.OrthographicCamera(-MMH,MMH,MMH,-MMH,1,120);let mmReady=false,mmT=0;
@@ -1080,10 +1081,10 @@ function showCombo(){const c=$('combo');if(P.combo<3){c.style.opacity=0;return}c
 // player HP bar: fill drops at once, a white chunk shows what was lost and drains after a beat, the bar shakes
 let hpGhost=100,hpGhostWait=0;
 function renderHp(){const f=P.hp/P.max*100;$('hpFill').style.width=f+'%';$('hpBar').style.setProperty('--hpn',Math.max(3,Math.round(P.max/20)));$('hpGhost').style.width=Math.max(f,hpGhost/P.max*100)+'%';$('hpT').textContent=Math.ceil(P.hp);$('hpMax').textContent='/ '+P.max;$('hpFill').classList.toggle('low',P.hp<P.max*.3)}
-function hurtPlayer(dmg,fx_,fz,el){
+function hurtPlayer(dmg,fx_,fz,el,noStatus){
   if(P.inv>0||!P.alive)return;if(P.shield>0){P.shield--;P.inv=.5;SHU.uF.value=1;ringFx(P.x,P.z,0xffffff,.5,2,.3,.9);popNum(P.x,2.6,P.z,'blocked','dot','#e6edf7');sfx('freeze');return}P.hp=Math.max(0,P.hp-dmg);P.inv=.9;P.hurtT=.42;P.atkT=-1;hpGhostWait=.4;
   const dx=P.x-fx_,dz=P.z-fz,L=Math.hypot(dx,dz)||1,kb=el==='nature'?12:9;P.kx=dx/L*kb;P.kz=dz/L*kb;shake=.35;hs(.06);hero.play('hurt');
-  if(el==='fire'){P.burn=3;P.burnTick=.5;P.burnDmg=Math.max(3,Math.round(dmg*.15))}if(el==='water')P.chill=1.6;
+  if(!noStatus){if(el==='fire'){P.burn=2;P.burnTick=.5;P.burnDmg=Math.max(3,Math.round(dmg*.12))}if(el==='water')P.chill=1}
   popNum(P.x,2.6,P.z,'-'+dmg,'me');sfx('hurt');renderHp();
   $('hpBar').animate([{transform:'translateX(0)'},{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'translateX(-4px)'},{transform:'translateX(3px)'},{transform:'translateX(0)'}],{duration:320});
   $('hpFill').animate([{filter:'brightness(3)'},{filter:'brightness(1)'}],{duration:260});
@@ -1107,7 +1108,7 @@ function spawnDrop(x,z){const m=new THREE.Mesh(dropG,dropM);m.add(new THREE.Mesh
 
 // enemy projectiles (spitters, titan bullet ring): roll through them or step aside
 let eproj=[],falls=[];const projG=gemGeo([[0,0],[.16,.1],[.2,.25],[.12,.4],[0,.48]],5);
-function spit(e,ang,speed=9){const c=ECOL[e.el].spitter,m=new THREE.Mesh(projG,gemMat(c[0],c[1],1.2));m.scale.setScalar(e.T.boss?1.5:1.1);const y=e.T.boss?1.6:1.1;
+function spit(e,ang,speed=7.5){const c=ECOL[e.el].spitter,m=new THREE.Mesh(projG,gemMat(c[0],c[1],1.2));m.scale.setScalar(e.T.boss?1.5:1.1);const y=e.T.boss?1.6:1.1;
   m.position.set(e.x,y,e.z);scene.add(m);eproj.push({m,x:e.x+Math.sin(ang)*e.T.r,z:e.z+Math.cos(ang)*e.T.r,vx:Math.sin(ang)*speed,vz:Math.cos(ang)*speed,t:0,dmg:Math.round((e.T.boss?14:e.T.dmg)*e.dm),el:e.el,y});sfx('spit')}
 // xp + level-up upgrades
 const UPS={dmg:['sharper gems','+20% damage'],speed:['quick hands','attacks 15% faster'],multi:['split arrow','+1 arrow per shot'],pierce:['piercing arrows','arrows pass through +1 enemy'],
@@ -1261,7 +1262,7 @@ function xMarkFx(cx,cz,ang,el,lv){const g=new THREE.Group();g.position.set(cx,.0
   for(const s of[-1,1]){const a=ang+s*Math.PI/4;for(let d=-5.4;d<=5.41;d+=1.2){const x=clamp(cx+Math.sin(a)*d,-ARENA+.5,ARENA-.5),z=clamp(cz+Math.cos(a)*d,-ARENA+.5,ARENA-.5),m=new THREE.Mesh(quakeG,ARROW_M[el]);
     m.position.set(x,-2,z);m.rotation.set(rnd(-.3,.3),rnd(0,6),rnd(-.3,.3));m.scale.setScalar(rnd(.55,.8));m.castShadow=true;scene.add(m);fx.push({m,t:-Math.abs(d)*.035-.05,life:.8,kind:'qspike',x,z,set,el,up:false,dmg:45+20*lv})}}}
 function xProj(x,z,dx,dz,el,lv){const g=new THREE.Group(),mats=[]; // triple X projectile: a flying light-streak X (faces the camera, like the X slash burst)
-  for(const a of[.75,-.75]){const mt=new THREE.MeshBasicMaterial({map:STREAK_T,transparent:true,opacity:1,blending:THREE.AdditiveBlending,depthWrite:false,depthTest:false}),m=new THREE.Mesh(STREAK_G,mt);m.renderOrder=8;m.userData.a=a;g.add(m);mats.push(mt)}
+  for(const a of[Math.PI/2+.36,Math.PI/2-.36]){const mt=new THREE.MeshBasicMaterial({map:STREAK_T, /* scissor X: blades ~40deg apart, not 90 */transparent:true,opacity:1,blending:THREE.AdditiveBlending,depthWrite:false,depthTest:false}),m=new THREE.Mesh(STREAK_G,mt);m.renderOrder=8;m.userData.a=a;g.add(m);mats.push(mt)}
   g.position.set(x,1.1,z);scene.add(g);fx.push({m:g,t:0,life:.7,kind:'xproj',x,z,dx,dz,el,lv,set:new Set(),mats})}
 function cWave(x,z,dx,dz,el,lv){const g=new THREE.Group(),inner=new THREE.Group();inner.add(new THREE.Mesh(CRES,ARROW_M[el]));inner.rotation.set(0,0,Math.PI/2);inner.scale.setScalar(1.15);g.add(inner);
   g.position.set(x,.2,z);g.rotation.y=Math.atan2(dx,dz);scene.add(g);fx.push({m:g,t:0,life:.6,kind:'cwave',x,z,dx,dz,el,lv,set:new Set(),sp:0})}
@@ -1783,11 +1784,11 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
           else if(e.atk==='charge'){e.state='charge';e.t=0;e.hit=false;if(e.line){scene.remove(e.line);e.line=null}sfx('roll')}
           else{e.state='dash';e.t=0;e.dx=dx/(d||1);e.dz=dz/(d||1);e.hit=false;e.face=Math.atan2(dx,dz)}}}
       else if(e.state==='dash'){const sp=e.root>0?0:(T.boss?15:10)*slow;e.x+=e.dx*sp*dt;e.z+=e.dz*sp*dt;e.body.rotation.x=.35;
-        if(!e.hit&&Math.hypot(P.x-e.x,P.z-e.z)<T.r+.5+.15){e.hit=true;hurtPlayer(Math.round(T.dmg*e.dm),e.x,e.z,e.el)}
+        if(!e.hit&&Math.hypot(P.x-e.x,P.z-e.z)<T.r+.5+.15){e.hit=true;hurtPlayer(Math.round(T.dmg*e.dm),e.x,e.z,e.el,1)}
         if(e.t>=(T.boss?.38:.18)){if(T.boss&&e.dashN>0){e.dashN--;e.quick=true;e.state='wind';e.atk='dash';e.t=0}else{e.quick=false;e.state='recover';e.t=0;e.cd=T.boss?1.4:1.3}}}
       else if(e.state==='spiral'){mv=0;e.sacc+=dt;const step=e.rage?.06:.08;while(e.sacc>=step){e.sacc-=step;e.sa+=.42;for(let k=0;k<(e.rage?3:2);k++)spit(e,e.sa+k*Math.PI*2/(e.rage?3:2),7.5)}e.face=e.sa;if(e.t>=1.7){e.state='recover';e.t=0;e.cd=1.8}}
       else if(e.state==='charge'){const sp=e.root>0?0:22*slow;e.x+=e.cdx*sp*dt;e.z+=e.cdz*sp*dt;e.body.rotation.x=.45;if(Math.random()<dt*25)ringFx(e.x,e.z,0xffffff,.2,.9,.25,.35);
-        if(!e.hit&&Math.hypot(P.x-e.x,P.z-e.z)<T.r+.55){e.hit=true;hurtPlayer(Math.round(T.dmg*e.dm),e.x-e.cdx,e.z-e.cdz,e.el)}
+        if(!e.hit&&Math.hypot(P.x-e.x,P.z-e.z)<T.r+.55){e.hit=true;hurtPlayer(Math.round(T.dmg*e.dm),e.x-e.cdx,e.z-e.cdz,e.el,1)}
         let stop=e.t>1.4||Math.abs(e.x)>ARENA-1||Math.abs(e.z)>ARENA-1;
         for(const r of rocks)if(Math.hypot(e.x-r.x,e.z-r.z)<T.r+r.T.r){hitRock(r,999);e.frozen=1.4;stop=true;popNum(e.x,2.6,e.z,'stunned','dot','#f5c76b');break}
         if(stop){e.state='recover';e.t=0;e.cd=2.6;shake=Math.max(shake,.15);sfx('slam')}}
@@ -1865,7 +1866,9 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
   for(const r of rocks){r.rise=Math.min(1,r.rise+dt*1.5);r.shakeT=Math.max(0,r.shakeT-dt);r.g.position.set(r.x+(r.shakeT>0?rnd(-.08,.08):0),-2.4*(1-easeOut(r.rise)),r.z);r.flash.value=Math.max(0,r.flash.value-dt*5);if(r.crT){const u=r.g.children[0].material.uniforms.uCrack;u.value+=(r.crT-u.value)*(1-Math.exp(-10*dt))}if(r.bar.visible){r.bar.quaternion.copy(camera.quaternion);const f=clamp(r.hp/r.max);r.fl.scale.x=1.4*Math.max(.001,f);r.fl.position.x=-.7*(1-f)}}
   // ---- hazards ----
   for(const h of [...hazards]){h.t+=dt;
-    if(h.kind==='bomb'&&h.t>=.6){if(P.alive&&P.roll<=0&&Math.hypot(P.x-h.x,P.z-h.z)<h.r+.4)hurtPlayer(h.dmg,h.x,h.z,'fire');ringFx(h.x,h.z,0xffb070,.4,h.r*1.15,.3,.8);for(let i=0;i<8;i++)ember(h.x+rnd(-1,1)*h.r*.6,rnd(.2,1),h.z+rnd(-1,1)*h.r*.6);shake=Math.max(shake,.18);sfx('slam');hazards=hazards.filter(o=>o!==h)}
+    if(h.kind==='bomb'){if(!h.m&&h.t>=0){const g=new THREE.Group(),mk=o=>new THREE.MeshBasicMaterial({color:0xff3b1f,transparent:true,opacity:o,depthWrite:false,depthTest:false});const rg=new THREE.Mesh(BOMB_RG,mk(1)),dk=new THREE.Mesh(DISK_G,mk(.35));rg.rotation.x=dk.rotation.x=-Math.PI/2;rg.scale.setScalar(h.r);rg.renderOrder=dk.renderOrder=4;g.add(rg,dk);g.position.set(h.x,.15,h.z);scene.add(g);h.m=g;h.dk=dk;h.rg=rg}
+      if(h.m){const k=clamp(h.t/BOMB_T);h.dk.scale.setScalar(Math.max(.01,h.r*k));h.dk.material.opacity=.35+.35*k;h.rg.material.opacity=.75+.25*Math.abs(Math.sin(h.t*(8+14*k)))}}
+    if(h.kind==='bomb'&&h.t>=BOMB_T){if(h.m)scene.remove(h.m);if(P.alive&&P.roll<=0&&Math.hypot(P.x-h.x,P.z-h.z)<h.r+.4)hurtPlayer(h.dmg,h.x,h.z,'fire');ringFx(h.x,h.z,0xffb070,.4,h.r*1.15,.3,.8);for(let i=0;i<8;i++)ember(h.x+rnd(-1,1)*h.r*.6,rnd(.2,1),h.z+rnd(-1,1)*h.r*.6);shake=Math.max(shake,.18);sfx('slam');hazards=hazards.filter(o=>o!==h)}
     else if(h.kind==='puddle'){if(Math.hypot(P.x-h.x,P.z-h.z)<h.r)P.chill=Math.max(P.chill,.3);const out=seg(h.t,2.5,3);
       h.disc.material.opacity=.16*(1-out);h.edge.material.opacity=(.4+.25*Math.sin(h.t*6))*(1-out);
       h.ice.forEach((m,i)=>{m.position.y=-.8*(1-easeOut(clamp((h.t-i*.02)/.15)))-.8*out});
@@ -1890,7 +1893,7 @@ function tickFx(dt){
   for(const f of [...fx]){f.t+=dt;const k4=clamp(f.t/f.life);
     if(f.kind==='ring'){f.m.scale.setScalar(f.r0+(f.r1-f.r0)*easeOut(k4));f.mat.opacity=f.op*(f.life>.5?.5+.5*k4:1-k4)}
     else if(f.kind==='xm'){const a=k4<.1?k4/.1:1-seg(k4,.6,1);for(const[mt,o]of f.mats)mt.opacity=o*a}
-    else if(f.kind==='xproj'){const sp=16;f.x+=f.dx*sp*dt;f.z+=f.dz*sp*dt;f.m.position.set(f.x,1.1,f.z);const L=3.6*(1+.2*k4)*(k4>.85?1-seg(k4,.85,1):1),pu=1+.08*Math.sin(f.t*40);for(const c of f.m.children){c.quaternion.copy(camera.quaternion);c.rotateZ(c.userData.a);c.scale.set(L*pu,L*1.25,1)}for(const mt of f.mats)mt.opacity=1-seg(k4,.7,1);ember(f.x+rnd(-.3,.3),1.1+rnd(-.3,.3),f.z+rnd(-.3,.3));
+    else if(f.kind==='xproj'){const sp=16;f.x+=f.dx*sp*dt;f.z+=f.dz*sp*dt;f.m.position.set(f.x,1.1,f.z);const L=3.6*(1+.2*k4)*(k4>.85?1-seg(k4,.85,1):1),pu=1+.08*Math.sin(f.t*40);for(const c of f.m.children){c.quaternion.copy(camera.quaternion);c.rotateZ(c.userData.a);c.scale.set(L*pu*1.1,L*2.2,1)} /* fatter belly, tapered tips */for(const mt of f.mats)mt.opacity=1-seg(k4,.7,1);ember(f.x+rnd(-.3,.3),1.1+rnd(-.3,.3),f.z+rnd(-.3,.3));
       for(const e of [...enemies,...rocks]){if(e.state==='spawn'||e.state==='dead'||f.set.has(e))continue;if(Math.hypot(e.x-f.x,e.z-f.z)<1.6+e.T.r){f.set.add(e);if(e.isRock)hitRock(e,40);else{hitEnemy(e,80+30*f.lv,{x:f.x-f.dx,z:f.z-f.dz,kb:5,el:f.el,bonus:1,kind:'sword'});streakFx(e.x,1.1,e.z,.75,2.6,{life:.3});streakFx(e.x,1.1,e.z,-.75,2.6,{life:.3});ringFx(e.x,e.z,0xf5c76b,.3,1.8,.3,.9);hs(.04)}}}}
     else if(f.kind==='cwave'){const sp=18;f.x+=f.dx*sp*dt;f.z+=f.dz*sp*dt;f.m.position.set(f.x,.2,f.z);f.sp-=dt;
       if(f.sp<=0){f.sp=.05;const m2=new THREE.Mesh(quakeG,ARROW_M[f.el]);const x2=clamp(f.x,-ARENA+.5,ARENA-.5),z2=clamp(f.z,-ARENA+.5,ARENA-.5);m2.position.set(x2,-2,z2);m2.rotation.set(rnd(-.3,.3),rnd(0,6),rnd(-.3,.3));m2.scale.setScalar(rnd(.5,.75));scene.add(m2);fx.push({m:m2,t:0,life:.6,kind:'qspike',x:x2,z:z2,set:f.set,el:f.el,up:false,dmg:0});for(const o of[-1.6,1.6]){const m3=new THREE.Mesh(quakeG,ARROW_M[f.el]),x3=clamp(x2+f.dz*o,-ARENA+.5,ARENA-.5),z3=clamp(z2-f.dx*o,-ARENA+.5,ARENA-.5);m3.position.set(x3,-2,z3);m3.rotation.set(rnd(-.4,.4),rnd(0,6),rnd(-.4,.4));m3.scale.setScalar(rnd(.35,.5));scene.add(m3);fx.push({m:m3,t:0,life:.55,kind:'qspike',x:x3,z:z3,set:f.set,el:f.el,up:false,dmg:0})}}
