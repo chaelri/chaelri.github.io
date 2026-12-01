@@ -1973,7 +1973,7 @@ function starYaw(){let best=YAW,bs=-1; // start the shot from the side with noth
   for(let i=0;i<12;i++){const a=YAW+i*Math.PI/6,dx=Math.sin(a),dz=Math.cos(a);let cl=9;
     for(const o of [...rocks,...enemies]){if(o.state==='dead')continue;const rx=o.x-P.x,rz=o.z-P.z,along=rx*dx+rz*dz;if(along<.5||along>8)continue;cl=Math.min(cl,Math.abs(rx*dz-rz*dx)-o.T.r)}
     const sc=cl-.15*Math.abs(wrapA(a-YAW));if(sc>bs){bs=sc;best=a}}return best-.35}
-const CIN=new URLSearchParams(location.search).get('cin')||'0'; /* cinematic variants A-D while Charlie picks; 0 = current */
+const CIN=new URLSearchParams(location.search).get('cin')||'C'; /* Charlie picked C: follow the arrow */ /* cinematic variants A-D while Charlie picks; 0 = current */
 function cinBars(on){const b=$('lbox');if(b)b.classList.toggle('on',!!on)}
 function starCam(LK,dt){const sc=G.starCine;if(!sc)return;sc.t+=dt;const END=CIN==='C'?2.35:1.75,BACK=CIN==='C'?1.85:1.25;
   if(sc.t>END||!P.alive||G.title||G.bossIntro){starCamEnd();G.starCine=null;return} // starfall: glide into a low side shot, hold through the release, glide back
