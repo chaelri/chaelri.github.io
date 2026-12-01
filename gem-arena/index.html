@@ -1008,26 +1008,44 @@ function waveTag(){const e=enemies[enemies.length-1];if(e){e.wv=G.wave;G.wsp++}}
 function startWave(w){G.wave=w;G.wq=waveQuota(w);G.wl=G.wq;G.wsp=0;G.wGo=w;G.spawnT=Math.min(G.spawnT,1.2);waveBanner(w)}
 function waveBanner(w){const b=$('wvB');b.innerHTML=w%4===0?`<b>wave <i>${w}</i></b><span>the titan</span>`:`<b>wave <i>${w}</i></b><span>${G.wq} monsters</span>`;b.getAnimations().forEach(a=>a.cancel());
   b.animate([{opacity:0,transform:'translateY(16px) scale(.9)',easing:'cubic-bezier(.2,.8,.2,1)'},{opacity:1,transform:'none',offset:.1},{opacity:1,transform:'none',offset:.93,easing:'ease-in'},{opacity:0,transform:'translateY(-6px)'}],{duration:2600})}
-const HZ=new URLSearchParams(location.search).get('hz')||'A'; /* fire bomb + water puddle effect variants while Charlie picks; A = current */
+const HZQ=new URLSearchParams(location.search),HZ=HZQ.get('fb')||'B',HZW=HZQ.get('hz')||'B'; /* fire bomb variant (Charlie wants a stronger one, picking) / slow puddle: Charlie picked B frost bloom */ /* fire bomb + water puddle effect variants while Charlie picks; A = current */
 const HZM=(c,o)=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o,blending:THREE.AdditiveBlending,depthWrite:false}),HZ_BALL=new THREE.IcosahedronGeometry(1,1),HZ_CONE=new THREE.ConeGeometry(.35,1,7),HZ_DISK=new THREE.CircleGeometry(1,40),HZ_BAR=new THREE.BoxGeometry(1,.03,1);
 function bombTele(h,k,dt){
-  if(HZ==='B'){if(!h.core){h.core=new THREE.Mesh(HZ_BALL,HZM(0xffb347,.9));h.m.add(h.core)}const s=.25+.45*k+.08*Math.sin(h.t*30);h.core.scale.setScalar(s);h.core.position.y=.4+.2*k;if(Math.random()<dt*(10+30*k))ember(h.x+rnd(-.3,.3),rnd(.2,.8),h.z+rnd(-.3,.3))}
+  if(HZ==='B'||HZ==='E'||HZ==='F'||HZ==='G'||HZ==='H'){if(!h.core){h.core=new THREE.Mesh(HZ_BALL,HZM(0xffb347,.9));h.m.add(h.core)}const s=.25+.45*k+.08*Math.sin(h.t*30);h.core.scale.setScalar(s);h.core.position.y=.4+.2*k;if(Math.random()<dt*(10+30*k))ember(h.x+rnd(-.3,.3),rnd(.2,.8),h.z+rnd(-.3,.3))}
   if(HZ==='C'){if(!h.cr){h.cr=[];const n=7,a0=rnd(0,6.28);for(let i=0;i<n;i++){const a=a0+i/n*6.28+rnd(-.2,.2),m=new THREE.Mesh(HZ_BAR,HZM(0xff7a2a,.95));m.rotation.y=a;m.userData.a=a;h.m.add(m);h.cr.push(m)}}
     for(const m of h.cr){const L=h.r*k;m.scale.set(.14,1,Math.max(.01,L));m.position.set(Math.sin(m.userData.a)*L/2,.02,Math.cos(m.userData.a)*L/2);m.material.opacity=.6+.4*Math.abs(Math.sin(h.t*20))}}
   if(HZ==='D'){if(!h.cl){h.cl=[0,1,2].map(i=>{const m=new THREE.Mesh(BOMB_RG,new THREE.MeshBasicMaterial({color:0xffd04a,transparent:true,opacity:.8,depthWrite:false,depthTest:false}));m.rotation.x=-Math.PI/2;m.renderOrder=5;h.m.add(m);return m})}
     h.cl.forEach((m,i)=>{const q=((h.t*1.6+i/3)%1);m.scale.setScalar(h.r*(1-q)+.05);m.material.opacity=.85*q})}} /* rings collapse into the centre like a countdown */
+const FIRE_SH=['#ffd27a','#c2410c'];
+function fireChunks(h,n,sp){for(let i=0;i<n;i++){const m=new THREE.Mesh(shardG,shardMat(FIRE_SH)),a=Math.random()*6.28,v=rnd(sp*.5,sp);m.position.set(h.x,.5,h.z);m.scale.setScalar(rnd(1,1.8));scene.add(m);shards.push({m,vx:Math.cos(a)*v,vz:Math.sin(a)*v,vy:rnd(5,9),rx:rnd(-10,10),rz:rnd(-10,10),t:0,life:rnd(.7,1.1)})}}
+function heatFlash(o){$('flash').animate([{opacity:o,background:'#ffb15a'},{opacity:0,background:'#ffb15a'}],{duration:380})}
 function bombBoom(h){if(HZ==='A')return;const r=h.r;
+  if(HZ==='E'){const b=new THREE.Mesh(HZ_BALL,HZM(0xff7a1f,.9));b.position.set(h.x,.8,h.z);fadeFx(b,.5,.3,r*1.4,.95);const b2=new THREE.Mesh(HZ_BALL,HZM(0xfff0b0,1));b2.position.set(h.x,.8,h.z);fadeFx(b2,.3,.2,r*.75,1); /* E: mega fireball */
+    for(const[d0,d1,l]of[[.3,r*1.5,.4],[.2,r*2.3,.6]]){const w=new THREE.Mesh(BOMB_RG,HZM(0xffb347,.95));w.rotation.x=-Math.PI/2;w.position.set(h.x,.25,h.z);fadeFx(w,l,d0,d1,.95)}
+    for(let i=0;i<8;i++){const a=i/8*6.28,d=rnd(.3,.75)*r,c=new THREE.Mesh(HZ_CONE,HZM(i%2?0xffd04a:0xff4a12,.95));c.position.set(h.x+Math.sin(a)*d,1.3,h.z+Math.cos(a)*d);c.scale.set(1.3,3.4,1.3);fadeFx(c,.55,1,1,.95)}
+    fireChunks(h,10,7);heatFlash(.35);shake=Math.max(shake,.45);for(let i=0;i<24;i++)ember(h.x+rnd(-1,1)*r,rnd(.2,3),h.z+rnd(-1,1)*r);return}
+  if(HZ==='F'){const col=new THREE.Mesh(HZ_CONE,HZM(0xff5a1a,.9));col.position.set(h.x,2.6,h.z);col.scale.set(r*1.1,5.5,r*1.1);fadeFx(col,.6,1,1,.95); /* F: volcano */
+    const col2=new THREE.Mesh(HZ_CONE,HZM(0xffd36a,.95));col2.position.set(h.x,2,h.z);col2.scale.set(r*.6,4.2,r*.6);fadeFx(col2,.45,1,1,1);
+    const pool=new THREE.Mesh(HZ_DISK,new THREE.MeshBasicMaterial({color:0xff6a1f,transparent:true,opacity:.7,blending:THREE.AdditiveBlending,depthWrite:false}));pool.rotation.x=-Math.PI/2;pool.position.set(h.x,.08,h.z);pool.scale.setScalar(r*.9);fadeFx(pool,1.4,r*.9,r*.9,.7);
+    fireChunks(h,16,9);heatFlash(.3);shake=Math.max(shake,.4);for(let i=0;i<20;i++)ember(h.x+rnd(-.6,.6)*r,rnd(1,4),h.z+rnd(-.6,.6)*r);return}
+  if(HZ==='G'){for(let i=0;i<18;i++){const a=i*.7,y=.3+i*.18,d=.4+i*.05*r,c=new THREE.Mesh(HZ_CONE,HZM(i%3?0xff7a1f:0xffd04a,.9)); /* G: flame tornado */
+      c.position.set(h.x+Math.sin(a)*d,y,h.z+Math.cos(a)*d);c.rotation.z=Math.sin(a)*.6;c.rotation.x=Math.cos(a)*.6;c.scale.set(1,1.6,1);fx.push({m:c,mat:c.material,t:-i*.015,life:.6,kind:'fade',s0:1,s1:.3,o:.95,spin:{x:h.x,z:h.z,a,y,d}});scene.add(c)}
+    const b=new THREE.Mesh(HZ_BALL,HZM(0xff8a2a,.85));b.position.set(h.x,.7,h.z);fadeFx(b,.4,.3,r,.9);fireChunks(h,8,6);heatFlash(.25);shake=Math.max(shake,.35);return}
+  if(HZ==='H'){const b=new THREE.Mesh(HZ_BALL,HZM(0xff8a2a,.9));b.position.set(h.x,.7,h.z);fadeFx(b,.4,.3,r*1.1,.9); /* H: phoenix burst */
+    for(let i=0;i<12;i++){const a=i/12*6.28;streakFx(h.x+Math.sin(a)*r*.5,.4,h.z+Math.cos(a)*r*.5,a,r*1.6,{w:1.2,life:.45})}
+    const col=new THREE.Mesh(HZ_CONE,HZM(0xffc04a,.9));col.position.set(h.x,2.2,h.z);col.scale.set(.9,4.5,.9);fadeFx(col,.5,1,1,.95);
+    const w=new THREE.Mesh(BOMB_RG,HZM(0xffb347,.95));w.rotation.x=-Math.PI/2;w.position.set(h.x,.25,h.z);fadeFx(w,.5,.3,r*2,.95);fireChunks(h,10,7);heatFlash(.3);shake=Math.max(shake,.4);return}
   if(HZ==='B'||HZ==='D'){const b=new THREE.Mesh(HZ_BALL,HZM(0xff8a2a,.85));b.position.set(h.x,.6,h.z);fadeFx(b,.4,.3,r*1.05,.9);const b2=new THREE.Mesh(HZ_BALL,HZM(0xffe08a,.9));b2.position.set(h.x,.6,h.z);fadeFx(b2,.28,.2,r*.6,1)}
   if(HZ==='B'){for(let i=0;i<5;i++){const a=i/5*6.28+rnd(-.3,.3),d=rnd(.2,.7)*r,c=new THREE.Mesh(HZ_CONE,HZM(i%2?0xffd04a:0xff5a1a,.9));c.position.set(h.x+Math.sin(a)*d,.9,h.z+Math.cos(a)*d);c.scale.set(1.2,2.4,1.2);fadeFx(c,.5,1,1,.9)}
     const sc=new THREE.Mesh(HZ_DISK,new THREE.MeshBasicMaterial({color:0x2a1408,transparent:true,opacity:.45,depthWrite:false}));sc.rotation.x=-Math.PI/2;sc.position.set(h.x,.06,h.z);sc.scale.setScalar(r*.8);fadeFx(sc,1.6,r*.8,r*.8,.45)}
   if(HZ==='C'){for(const m of h.cr||[]){const a=m.userData.a;for(let j=1;j<=3;j++){const d=r*j/3.2,c=new THREE.Mesh(HZ_CONE,HZM(j%2?0xff6a1f:0xffc04a,.9));c.position.set(h.x+Math.sin(a)*d,.6,h.z+Math.cos(a)*d);c.scale.set(1,1.6+rnd(0,1),1);fadeFx(c,.45+j*.06,1,1,.95)}}}
   if(HZ==='D'){const w=new THREE.Mesh(BOMB_RG,HZM(0xffb347,.95));w.rotation.x=-Math.PI/2;w.position.set(h.x,.2,h.z);fadeFx(w,.45,r*.4,r*1.6,.95)}
   for(let i=0;i<14;i++)ember(h.x+rnd(-1,1)*r*.7,rnd(.2,2),h.z+rnd(-1,1)*r*.7);shake=Math.max(shake,.28);$('flash').animate([{opacity:.2},{opacity:0}],{duration:250})}
-function puddleMake(h){if(HZ==='A')return;const g=h.m,r=h.r;
+function puddleMake(h){const HZ=HZW;if(HZ==='A')return;const g=h.m,r=h.r;
   if(HZ==='B'){const w=new THREE.Mesh(BOMB_RG,HZM(0xe6f8ff,.95));w.rotation.x=-Math.PI/2;w.position.set(h.x,.15,h.z);fadeFx(w,.5,.3,r*1.25,.95);for(let i=0;i<12;i++)trail(h.x+rnd(-r,r)*.6,rnd(.3,1.6),h.z+rnd(-r,r)*.6,'water',.8,1.5);h.ice.forEach(m=>m.scale.multiplyScalar(1.5))}
   if(HZ==='C'){h.disc.material=new THREE.MeshBasicMaterial({color:0xcff3ff,transparent:true,opacity:.5,depthWrite:false});h.spk=[];for(let i=0;i<14;i++){const a=i/14*6.28,m=new THREE.Mesh(iceG,ARROW_M.water);m.position.set(Math.sin(a)*r*.95,-1,Math.cos(a)*r*.95);m.rotation.set(Math.cos(a)*.5,0,-Math.sin(a)*.5);m.scale.set(1.2,1.9,1.2);g.add(m);h.spk.push(m)}}
   if(HZ==='D'){const d=new THREE.Mesh(HZ_BALL,HZM(0x8fdcff,.6));d.position.set(h.x,.2,h.z);d.scale.set(r,r*.5,r);fadeFx(d,.35,.2,r*.9,.7);h.rip=0}}
-function puddleTick(h,dt,out){if(HZ==='A')return;
+function puddleTick(h,dt,out){const HZ=HZW;if(HZ==='A')return;
   if(HZ==='B'&&Math.random()<dt*10)trail(h.x+rnd(-1,1)*h.r*.7,rnd(1.2,2.4),h.z+rnd(-1,1)*h.r*.7,'water',.9,.9);
   if(HZ==='C'){h.disc.material.opacity=.5*(1-out);h.spk.forEach((m,i)=>{m.position.y=-1*(1-easeOut(clamp((h.t-.05-i*.015)/.18)))-1*out})}
   if(HZ==='D'){h.rip-=dt;if(h.rip<=0&&out<.5){h.rip=.45;const w=new THREE.Mesh(BOMB_RG,HZM(0xbfe9ff,.8));w.rotation.x=-Math.PI/2;w.position.set(h.x,.12,h.z);fadeFx(w,.9,.2,h.r,.8)}if(Math.random()<dt*8){const a=rnd(0,6.28),d=Math.random()*h.r*.8;ember(h.x+Math.sin(a)*d,.15,h.z+Math.cos(a)*d)}}}
@@ -1941,7 +1959,7 @@ function tickFx(dt){
       if(f.t>=f.life||(f.p1&&f.lv<3)){for(const e of f.list){if(e.pmk){e.g.remove(e.pmk);e.pmk=null}e.pmark=0}if(f.p1&&f.lv<3)f.t=f.life}}
     else if(f.kind==='burst'){f.m.scale.setScalar(f.r0+(f.r1-f.r0)*easeOut(k4));f.mat.opacity=(1-k4)*(1-k4)}
     else if(f.kind==='suck'){const k=ease(clamp(f.t/f.life)),p=f.m.position;p.x+=(f.tx-p.x)*k*.35;p.y+=(f.ty-p.y)*k*.35;p.z+=(f.tz-p.z)*k*.35;f.m.scale.setScalar(1-k*.6)}
-    else if(f.kind==='fade'){const s2=f.s0+(f.s1-f.s0)*ease(k4);if(f.s0!==f.s1)f.m.scale.set(s2,s2,s2);f.mat.opacity=f.o*(1-k4)}
+    else if(f.kind==='fade'){if(f.spin){const S=f.spin,a=S.a+f.t*9;f.m.position.set(S.x+Math.sin(a)*S.d,S.y+f.t*3,S.z+Math.cos(a)*S.d)}const s2=f.s0+(f.s1-f.s0)*ease(k4);if(f.s0!==f.s1)f.m.scale.set(s2,s2,s2);f.mat.opacity=f.o*(1-k4)}
     else if(f.kind==='sky'){const p=f.m.position,d=f.dir;p.addScaledVector(d,48*dt);for(let i=0;i<3;i++){const b=1.2+i*.8;trail(p.x-d.x*b+rnd(-.15,.15),p.y-d.y*b,p.z-d.z*b+rnd(-.15,.15),'gold',.5,2.4)}}
     else if(f.kind==='bolt'){f.jt-=dt;if(f.jt<=0&&k4<.7){f.jt=.045;boltLay(f.m,f.gen())}const o=(1-k4)*(.75+.25*Math.random());f.m.children.forEach((m,i)=>m.material.opacity=i&1?o*.75:o);if(f.br){f.br.children.forEach(m=>m.material.opacity=o*.6);if(k4>=.98){scene.remove(f.br);f.br=null}}}
     else if(f.kind==='ghost'){f.mat.opacity=.4*(1-k4)*(1-k4)}
