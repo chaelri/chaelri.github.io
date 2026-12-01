@@ -22,7 +22,7 @@ const CORE_ASSETS = [
   "./",
   "./index.html",
   "./gem-chibi.js",
-  "./gem-chibi.js?v=joints2",
+  "./gem-chibi.js?v=inst1",
   "./manifest.json",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
