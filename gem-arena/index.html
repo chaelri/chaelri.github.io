@@ -723,6 +723,9 @@ function trail(x,y,z,el,life=.28,sc=1){if(fx.length>420)return;const m=new THREE
 const nock=new THREE.Mesh(gemGeo(ARROW_PROF,5).scale(.85,.85,.85).rotateX(Math.PI),ARROW_M.fire);bow.add(nock);
 // tumble shot charged: the bow glows gold
 const BOWGLOW_M=new THREE.MeshBasicMaterial({color:0xffc94a,transparent:true,opacity:.6,blending:THREE.AdditiveBlending,depthWrite:false}),bowGlow=new THREE.Group();bow.children.forEach(c=>{if(c.isMesh&&c!==nock){const g=new THREE.Mesh(c.geometry,BOWGLOW_M);g.position.copy(c.position);g.rotation.copy(c.rotation);g.scale.copy(c.scale).multiplyScalar(1.25);bowGlow.add(g)}});bowGlow.visible=false;bow.add(bowGlow);
+function skyShot(){const m=new THREE.Mesh(arrowG,ARROW_M.gem);m.rotation.x=-Math.PI/2;m.scale.setScalar(4.5);m.position.set(P.x,2.4,P.z);scene.add(m); // the one big arrow into the sky
+  fx.push({m,t:0,life:.7,kind:'sky'});ringFx(P.x,P.z,0xf5c76b,.4,3.2,.45,.9);ringFx(P.x,P.z,0xffffff,.3,1.8,.3,.8);shake=Math.max(shake,.45);sfx('bow');sfx('slam');
+  $('flash').animate([{opacity:.35},{opacity:0}],{duration:350})}
 function setString(draw){const p=stringGeo.attributes.position,mid=bowPts[0].y+draw*.42;p.setXYZ(1,0,mid,0);p.needsUpdate=true;nock.position.set(0,mid,0);nock.visible=draw>.05}
 setString(0);
 const backBow=new THREE.Group(),bbMid=new THREE.Group(),bbIn=new THREE.Group();bbIn.rotation.x=-Math.PI/2;bbMid.rotation.y=Math.PI/2;bbMid.add(bbIn);backBow.add(bbMid); // bow lies flat on the back, curve facing sideways
@@ -1182,7 +1185,7 @@ function xBurst(){const bx=P.x+P.xdx*1.8,bz=P.z+P.xdz*1.8;streakFx(bx,1.2,bz,.75
 function quakeLine(){const dx=Math.sin(P.face),dz=Math.cos(P.face),set=new Set();shake=Math.max(shake,.3);sfx('slam');ringFx(P.x+dx*1.2,P.z+dz*1.2,EL[P.el].hex,.3,2,.3,.8);
   for(let i=0;i<8;i++){const d=1.6+i*1.05,x=clamp(P.x+dx*d+rnd(-.25,.25),-ARENA+.5,ARENA-.5),z=clamp(P.z+dz*d+rnd(-.25,.25),-ARENA+.5,ARENA-.5),m=new THREE.Mesh(quakeG,ARROW_M[P.el]);
     m.position.set(x,-2,z);m.rotation.set(rnd(-.3,.3),rnd(0,6),rnd(-.3,.3));m.scale.setScalar(rnd(.7,1)*(1+.1*U.quake));m.castShadow=true;scene.add(m);fx.push({m,t:-i*.035,life:.75,kind:'qspike',x,z,set,el:P.el,up:false})}}
-function tryNova(){if(!P.alive||P.charge<1||G.paused)return;if(skBusy()){P.qk='ULT';return}P.charge=0;tallyStart();if(P.weapon==='bow'){P.stormT=1.7;storms.push({n:0,acc:0});if(CINE)G.starCine={t:0};sfx('levelUp');shake=.2;return}
+function tryNova(){if(!P.alive||P.charge<1||G.paused)return;if(skBusy()){P.qk='ULT';return}P.charge=0;tallyStart();if(P.weapon==='bow'){P.stormT=2.3;storms.push({n:0,acc:0,delay:1.1});if(CINE)G.starCine={t:0};sfx('levelUp');shake=.2;return}
   startMove('blink');P.mv.lv=Math.min(3,1+U.nova);sfx('levelUp')} // swordsman ultimate = prism step
 $('nova').addEventListener('pointerdown',e=>{e.preventDefault();tryNova()});
 // titan boss every 4th wave
@@ -1585,10 +1588,12 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
    XF.shown=snapP();
    const off=hero.g.rotation.y-P.face;XF.fs=XF.fs===undefined?P.face:XF.fs+wrapA(P.face-XF.fs)*(1-Math.exp(-16*raw));hero.g.rotation.y=(P.roll>0?P.face:XF.fs)+off}
   if(EVO.aura)EVO.aura.rotation.z+=dt*1.5;evoTick(t);
-  if(P.stormT>0&&P.alive){armL.rotation.set(-2.8,0,0);armR.rotation.set(-2.6,0,-.2);elL.rotation.set(0,0,0);elR.rotation.set(0,0,-1.6);spine.rotation.x=-.15;setString(.5+.5*Math.sin(t*30))}
+  if(P.stormT>0&&P.alive){const ch=ease(clamp((2.3-P.stormT)/1.1)),rel=P.stormT<=1.2,k=rel?Math.max(0,(P.stormT-.6)/.6):1; // starfall: draw hard at the sky, hold, release one big shot
+    armL.rotation.set(-2.8-.25*ch*k,0,0);armR.rotation.set(-2.6-.2*ch*k,0,-.2);elL.rotation.set(0,0,0);elR.rotation.set(0,0,-1.6-.5*ch*k);spine.rotation.x=-.15-.25*ch*k+(rel?0:rnd(-.015,.015)*ch);
+    P.stormDraw=rel?0:.3+.7*ch;setString(P.stormDraw);if(!rel&&Math.random()<.6)trail(P.x+rnd(-.35,.35),2.2+rnd(0,.9),P.z+rnd(-.35,.35),'gold',.35,.9+ch)}
   // bow: a tiny solve moves the drawing arm so the right hand sits on the string (rest point + draw); the string and nocked arrow follow the hand
   if(P.weapon==='bow'&&P.alive&&P.hurtT<=0&&P.roll<=0&&(P.atkT>=0||P.tgt||P.stormT>0)){hero.g.updateMatrixWorld(true);
-    const a=Math.max(P.atkT,0),draw=P.stormT>0?.5:P.atkT<0?.25:a<.27?.25+.75*ease(seg(a,0,.27)):.25*(1-seg(a,.27,.42));
+    const a=Math.max(P.atkT,0),draw=P.stormT>0?(P.stormDraw??.5):P.atkT<0?.25:a<.27?.25+.75*ease(seg(a,0,.27)):.25*(1-seg(a,.27,.42));
     const tw=GRIP2.set(0,bowPts[0].y+.06+draw*.5,0);bow.localToWorld(tw);
     const prm=[[armR.rotation,'x'],[armR.rotation,'z'],[elR.rotation,'x'],[elR.rotation,'z']],err=()=>{armR.updateMatrixWorld(true);const h=GRIP.set(0,HAND+.04,0);elR.localToWorld(h);return h.distanceToSquared(tw)};
     if(P.ik&&P.ikOn)prm.forEach(([o,k],i)=>o[k]=o[k]+(P.ik[i]-o[k])*.7);let e0=err();
@@ -1686,7 +1691,7 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
   }
   skillsStep(dt);tallyTick();if(P.qk&&!skBusy()&&P.alive&&P.roll<=0){const k=P.qk;P.qk=null;k==='ULT'?tryNova():castActive(k)}
   // ---- bow ultimate: starfall ----
-  if(P.stormT>0)P.stormT-=raw;for(const sm of storms){sm.acc+=raw;while(sm.acc>=.075&&sm.n<22+2*U.multi){sm.acc-=.075;sm.n++;
+  if(P.stormT>0)P.stormT-=raw;for(const sm of storms){if(sm.delay>0){sm.delay-=raw;sm.acc=0;if(sm.delay<=0)skyShot();continue}sm.acc+=raw;while(sm.acc>=.075&&sm.n<22+2*U.multi){sm.acc-=.075;sm.n++;
     const pool=[...enemies,...rocks].filter(e=>e.state!=='spawn'&&e.state!=='dead'&&Math.hypot(e.x-P.x,e.z-P.z)<17);let tx,tz; // gem rocks get arrows too
     if(pool.length){const e=pool[Math.floor(Math.random()*pool.length)];tx=e.x+rnd(-.6,.6);tz=e.z+rnd(-.6,.6)}else{tx=P.x+rnd(-6,6);tz=P.z+rnd(-6,6)}
     tx=clamp(tx,-ARENA+.5,ARENA-.5);tz=clamp(tz,-ARENA+.5,ARENA-.5);
@@ -1754,6 +1759,7 @@ function tickFx(dt){
       if(f.lv>=3&&!f.p2&&f.t>=.44){f.p2=1;for(const e of f.list)prismPop(e,.6,true);shake=Math.max(shake,.4);sfx('shatter')}
       if(f.t>=f.life||(f.p1&&f.lv<3)){for(const e of f.list){if(e.pmk){e.g.remove(e.pmk);e.pmk=null}e.pmark=0}if(f.p1&&f.lv<3)f.t=f.life}}
     else if(f.kind==='burst'){f.m.scale.setScalar(f.r0+(f.r1-f.r0)*easeOut(k4));f.mat.opacity=(1-k4)*(1-k4)}
+    else if(f.kind==='sky'){const p=f.m.position;p.y+=48*dt;for(let i=0;i<3;i++)trail(p.x+rnd(-.15,.15),p.y-1.2-i*.8,p.z+rnd(-.15,.15),'gold',.5,2.4)}
     else if(f.kind==='bolt'){f.jt-=dt;if(f.jt<=0&&k4<.7){f.jt=.045;boltLay(f.m,f.gen())}const o=(1-k4)*(.75+.25*Math.random());f.m.children.forEach((m,i)=>m.material.opacity=i&1?o*.75:o);if(f.br){f.br.children.forEach(m=>m.material.opacity=o*.6);if(k4>=.98){scene.remove(f.br);f.br=null}}}
     else if(f.kind==='ghost'){f.mat.opacity=.4*(1-k4)*(1-k4)}
     else if(f.kind==='trail'){f.m.scale.setScalar(f.s0*(1-k4));f.m.rotation.y+=dt*8}
@@ -1821,8 +1827,8 @@ function starYaw(){let best=YAW,bs=-1; // start the shot from the side with noth
   for(let i=0;i<12;i++){const a=YAW+i*Math.PI/6,dx=Math.sin(a),dz=Math.cos(a);let cl=9;
     for(const o of [...rocks,...enemies]){if(o.state==='dead')continue;const rx=o.x-P.x,rz=o.z-P.z,along=rx*dx+rz*dz;if(along<.5||along>8)continue;cl=Math.min(cl,Math.abs(rx*dz-rz*dx)-o.T.r)}
     const sc=cl-.15*Math.abs(wrapA(a-YAW));if(sc>bs){bs=sc;best=a}}return best-.35}
-function starCam(LK,dt){const sc=G.starCine;if(!sc)return;sc.t+=dt;if(sc.t>1.9||!P.alive||G.title||G.bossIntro){G.starCine=null;return}
-  const t=sc.t,w=t<.3?ease(t/.3):t>1.4?1-ease(clamp((t-1.4)/.5)):1,u=ease(clamp((t-.5)/.6)),yaw=YAW, // same facing as the normal camera: only dips and rises, never rotates
+function starCam(LK,dt){const sc=G.starCine;if(!sc)return;sc.t+=dt;if(sc.t>2.7||!P.alive||G.title||G.bossIntro){G.starCine=null;return}
+  const t=sc.t,w=t<.3?ease(t/.3):t>2.2?1-ease(clamp((t-2.2)/.5)):1,u=ease(clamp((t-1.15)/.65)),yaw=YAW, // same facing as the normal camera: only dips and rises, never rotates
      // matches the 1.7s starfall, barely turns (no dizziness)
     pitch=.32+(1.2-.32)*u,D=7.5+(camDist()*1.1-7.5)*u;
   const pos=new THREE.Vector3(P.x+Math.sin(yaw)*Math.cos(pitch)*D,Math.sin(pitch)*D,P.z+Math.cos(yaw)*Math.cos(pitch)*D);
