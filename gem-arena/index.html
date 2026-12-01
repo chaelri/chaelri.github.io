@@ -391,6 +391,11 @@ body.barG .rb.nova.full{animation:gemPulse 1s ease-in-out infinite alternate}
 @media (max-width:760px){#title h1{font-size:72px}#title h1 .mark{width:48px;height:58px}#title .sw2{gap:16px;height:56px}#title .sw2 button{width:32px;height:38px}#title #play{font-size:24px}}
 body.titling #roll,body.titling #nova,body.titling #acts{display:none!important}
 
+/* cinematic letterbox + title (starfall) */
+#lbox{position:fixed;inset:0;pointer-events:none;z-index:30}#lbox i{position:absolute;left:0;right:0;height:0;background:#120c06;transition:height .45s cubic-bezier(.2,.8,.2,1)}#lbox i:first-child{top:0}#lbox i:last-child{bottom:0}
+#lbox.on i{height:11vh}
+#cinT{position:fixed;left:0;right:0;bottom:3vh;text-align:center;z-index:31;pointer-events:none;opacity:0;font:400 italic 38px/1 'Editors Note',serif;color:#F5C76B;letter-spacing:.25em;text-shadow:0 2px 12px rgba(40,30,10,.6)}
+@media (pointer:coarse),(max-width:760px){#cinT{font-size:38px}}
 /* wave banner + monsters left */
 #wvL{display:block;font:600 12px/1 Fredoka,sans-serif;letter-spacing:.06em;color:#FFF8EC;margin-top:6px;font-style:normal;white-space:nowrap;text-shadow:0 1px 1px rgba(40,30,10,.25)}
 #wvB{position:fixed;left:0;right:0;top:26%;text-align:center;pointer-events:none;opacity:0;z-index:6;color:#FFF8EC;text-shadow:0 2px 12px rgba(40,30,10,.6)}
@@ -431,7 +436,7 @@ body.titling #wvB,body.titling #wvL{display:none}
 </div>
 <div id="toast"></div>
 <div id="skills"></div>
-<div id="streak"></div><div id="wvB" aria-live="polite"></div><div id="flash"></div>
+<div id="lbox"><i></i><i></i></div><div id="cinT"></div><div id="streak"></div><div id="wvB" aria-live="polite"></div><div id="flash"></div>
 <div id="title" class="overlay"><div class="tc"><h1>gem <b>arena</b></h1><div class="sw2" id="pal"></div><button class="big" id="play">tap to play</button><button id="tSet" class="link">settings</button><p id="bestT"></p><div class="ctl"><span><kbd>WASD</kbd>move</span><span><kbd>space</kbd>roll</span><span><kbd>F</kbd>ultimate</span><span><kbd>tab</kbd>stats</span><span><kbd>esc</kbd>pause</span></div></div></div>
 <div id="cls" class="overlay"><div class="clw"><h2>choose your <b>hero</b></h2><div class="clc">
 <button class="cl" data-c="sword"><kbd>1</kbd><b>swordsman</b><span>close range. wide slashes, sword skills and a gem nova that grows with your blade.</span></button>
@@ -746,6 +751,7 @@ const ARROW_M={};ELS.forEach(k=>ARROW_M[k]=gemMat(EL[k].blade[0],EL[k].blade[1],
 const TRAIL_M={},trailG=new THREE.OctahedronGeometry(.09);ELS.forEach(k=>TRAIL_M[k]=new THREE.MeshBasicMaterial({color:EL[k].hex,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false}));ARROW_M.gem=gemMat('#fff6dc','#cf9226',1.5);TRAIL_M.gem=new THREE.MeshBasicMaterial({color:0xffe2a0,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false});TRAIL_M.gold=new THREE.MeshBasicMaterial({color:0xf5c76b,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false});
 function trail(x,y,z,el,life=.28,sc=1){if(fx.length>420)return;const m=new THREE.Mesh(trailG,TRAIL_M[el]);m.position.set(x+rnd(-.06,.06),y+rnd(-.06,.06),z+rnd(-.06,.06));m.scale.setScalar(sc);m.rotation.set(rnd(0,3),rnd(0,3),0);scene.add(m);fx.push({m,t:0,life,kind:'trail',s0:sc})}
 const nock=new THREE.Mesh(gemGeo(ARROW_PROF,5).scale(.85,.85,.85).rotateX(Math.PI),ARROW_M.fire);bow.add(nock);
+let HEAT_R=null;
 // tumble shot charged: the bow glows gold
 const BOWGLOW_M=new THREE.MeshBasicMaterial({color:0xffc94a,transparent:true,opacity:.6,blending:THREE.AdditiveBlending,depthWrite:false}),bowGlow=new THREE.Group();bow.children.forEach(c=>{if(c.isMesh&&c!==nock){const g=new THREE.Mesh(c.geometry,BOWGLOW_M);g.position.copy(c.position);g.rotation.copy(c.rotation);g.scale.copy(c.scale).multiplyScalar(1.25);bowGlow.add(g)}});bowGlow.visible=false;bow.add(bowGlow);
 const APOSE={th:.7,sil:0}; /* silhouette removed (Charlie) */
@@ -1451,7 +1457,7 @@ function fireArrow(tgt){
 
 // roll (dodge with i-frames)
 function tryRoll(){if(!P.alive||P.roll>0||P.rollCD>0||P.stormT>1.2||(G.starCine&&G.starCine.t<1.25))return;let dx=P.vx,dz=P.vz,L=Math.hypot(dx,dz);if(L<.5){dx=Math.sin(P.face);dz=Math.cos(P.face);L=1}
-  P.rdx=dx/L;P.rdz=dz/L;P.roll=.34;P.rsp=Math.max(12,moveSP()*1.7);P.rollCD=.95*Math.pow(.7,U.roll);P.rollMax=P.rollCD;P.inv=Math.max(P.inv,.38);P.atkT=-1;if(U.leap&&P.weapon==='bow'){P.tumble=true;ringFx(P.x,P.z,0xf5c76b,.3,1.6,.3,.8)}sfx('roll');$('roll').classList.remove('ready')}
+  P.rdx=dx/L;P.rdz=dz/L;P.roll=.34;P.rsp=Math.max(12,moveSP()*1.7);P.rollCD=.95*Math.pow(.7,U.roll);P.rollMax=P.rollCD;P.inv=Math.max(P.inv,.38);P.atkT=-1;if(U.leap&&P.weapon==='bow'){P.tumble=true;ringFx(P.x,P.z,0xf5c76b,.3,2.2,.35,.9);for(let i=0;i<8;i++)ember(P.x+rnd(-.5,.5),rnd(.3,1.4),P.z+rnd(-.5,.5));sfx('burn')}sfx('roll');$('roll').classList.remove('ready')}
 
 // ================= game state =================
 const G={time:0,kills:0,wave:1,spawnT:.6,best:0};let shake=0;
@@ -1615,7 +1621,10 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
   if(P.rollCD>0){P.rollCD-=raw;$('roll').style.setProperty('--p',1-Math.max(P.rollCD,0)/P.rollMax);if(P.rollCD<=0)$('roll').classList.add('ready')}
   if(P.alive&&P.charge<1)P.charge=Math.min(1,P.charge+dt*(1+.4*U.nova)/14); // ultimate charges over time (14s, nova core = 40% faster)
   bowGlow.visible=!!P.tumble;if(P.tumble)BOWGLOW_M.opacity=.45+.3*Math.sin(t*12);
-  if(P.tumble&&P.alive&&Math.random()<raw*20)ember(P.x+rnd(-.4,.4),rnd(.5,1.7),P.z+rnd(-.4,.4)); // tumble shot charged
+  if(P.tumble&&P.alive&&Math.random()<raw*34)ember(P.x+rnd(-.45,.45),rnd(.3,1.9),P.z+rnd(-.45,.45)); // tumble shot charged: embers, heat wisps, a pulsing gold ring
+  if(P.tumble&&P.alive&&Math.random()<raw*14)trail(P.x+rnd(-.3,.3),rnd(.8,2.2),P.z+rnd(-.3,.3),'gold',.45,1.3);
+  {if(!HEAT_R){HEAT_R=new THREE.Mesh(ringG,new THREE.MeshBasicMaterial({color:0xffb347,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,depthTest:false}));HEAT_R.renderOrder=4;HEAT_R.rotation.x=-Math.PI/2;scene.add(HEAT_R)}
+   const on=P.tumble&&P.alive&&!G.title;HEAT_R.visible=on;if(on){const k=(t*1.6)%1;HEAT_R.position.set(P.x,.25,P.z);HEAT_R.scale.setScalar(.8+1.4*k);HEAT_R.material.opacity=.9*(1-k)}}
   if(P.burn>0){P.burn-=raw;P.burnTick-=raw;if(P.alive){for(let i=0;i<2;i++)if(Math.random()<raw*30)ember(P.x+rnd(-.45,.45),rnd(.3,2),P.z+rnd(-.45,.45));if(Math.random()<raw*18)trail(P.x+rnd(-.4,.4),rnd(.2,1.6),P.z+rnd(-.4,.4),'fire',.4,1.3);P.burnRing=(P.burnRing||0)-raw;if(P.burnRing<=0){P.burnRing=.3;ringFx(P.x,P.z,0xff7a45,.5,1.1,.35,.55)}} // burning: embers rise off the hero
     if(P.burnTick<=0&&P.alive){P.burnTick=.5;const bd=P.burnDmg||3;P.hp=Math.max(1,P.hp-bd);hpGhostWait=.3;popNum(P.x,2.4,P.z,'-'+bd,'dot',EL.fire.c);renderHp();
       ringFx(P.x,P.z,0xff7a45,.4,1.3,.3,.7);for(let i=0;i<5;i++)ember(P.x+rnd(-.5,.5),rnd(.3,1.4),P.z+rnd(-.5,.5));burnV.animate([{opacity:.85},{opacity:.35}],{duration:450,easing:'ease-out',fill:'forwards'})}}
@@ -1955,22 +1964,38 @@ $('settings').addEventListener('click',e=>{if(e.target.id==='settings'){closeSet
   if(b.id==='stDone')return closeSettings();if(b.dataset.hp)setHp(+b.dataset.hp);if(b.dataset.cam)setCine(b.dataset.cam==='1');
   if(b.dataset.n){const n=b.dataset.n,i=+b.dataset.i;sndPick[n]=i;try{localStorage.setItem('gemArenaSnd',JSON.stringify(sndPick))}catch(er){}playMix(n,i,n==='hit')}drawSettings()});
 $('pSet').onclick=openSettings;$('tSet').onclick=openSettings;
-const FC_HURT=new THREE.Color('#ff526b'),FC_BURN=new THREE.Color('#ff6a00');
+const FC_HURT=new THREE.Color('#ff526b'),FC_BURN=new THREE.Color('#ff6a00'),FC_HEAT=new THREE.Color('#ff9a2e');
 function burnTint(t){if(APOSE.sil&&G.starCine)return;const on=P.burn>0&&P.alive&&!G.title,ms=hero.mats;if(!ms||!ms.length)return;const fl=ms[0][0].uniforms.uFlash;for(const[m]of ms)m.uniforms.uFC.value.copy(on&&fl.value<.75?FC_BURN:FC_HURT);if(on)fl.value=Math.max(fl.value,.5+.2*Math.sin(t*14))} // burning: hero glows orange
+function heatTint(t){const ms=hero.mats;if(!ms||!ms.length||!P.tumble||!P.alive||P.burn>0||G.title)return;const fl=ms[0][0].uniforms.uFlash; // tumble shot charged: the archer heats up gold
+  for(const[m]of ms)m.uniforms.uFC.value.copy(FC_HEAT);fl.value=Math.max(fl.value,.42+.16*Math.sin(t*9))}
 // starfall camera (archer ultimate): low hero shot circling as the archer fires into the sky, cranes up to a high wide view of the rain, eases back
 function starYaw(){let best=YAW,bs=-1; // start the shot from the side with nothing (rocks, enemies) between camera and archer
   for(let i=0;i<12;i++){const a=YAW+i*Math.PI/6,dx=Math.sin(a),dz=Math.cos(a);let cl=9;
     for(const o of [...rocks,...enemies]){if(o.state==='dead')continue;const rx=o.x-P.x,rz=o.z-P.z,along=rx*dx+rz*dz;if(along<.5||along>8)continue;cl=Math.min(cl,Math.abs(rx*dz-rz*dx)-o.T.r)}
     const sc=cl-.15*Math.abs(wrapA(a-YAW));if(sc>bs){bs=sc;best=a}}return best-.35}
-function starCam(LK,dt){const sc=G.starCine;if(!sc)return;sc.t+=dt;if(sc.t>1.75||!P.alive||G.title||G.bossIntro){starCamEnd();G.starCine=null;return} // starfall: glide into a low side shot, hold through the release, glide back
+const CIN=new URLSearchParams(location.search).get('cin')||'0'; /* cinematic variants A-D while Charlie picks; 0 = current */
+function cinBars(on){const b=$('lbox');if(b)b.classList.toggle('on',!!on)}
+function starCam(LK,dt){const sc=G.starCine;if(!sc)return;sc.t+=dt;const END=CIN==='C'?2.35:1.75,BACK=CIN==='C'?1.85:1.25;
+  if(sc.t>END||!P.alive||G.title||G.bossIntro){starCamEnd();G.starCine=null;return} // starfall: glide into a low side shot, hold through the release, glide back
   if(sc.yaw==null)sc.yaw=(P.stormFace??P.face)-Math.PI/2; // archer faces screen-right
-  const t=sc.t,w=t<.5?ease(t/.5):t>1.25?1-ease(clamp((t-1.25)/.5)):1; // smooth in / out
-  const dN=camDist(),yaw=angLerp(YAW,sc.yaw,w),pitch=PITCH+(.14-PITCH)*w,D=dN+(7.5+.8*clamp(t/1.2)-dN)*w;
-  camera.position.set(P.x+Math.sin(yaw)*Math.cos(pitch)*D,1.2*w+Math.sin(pitch)*D,P.z+Math.cos(yaw)*Math.cos(pitch)*D);LK.lerp(new THREE.Vector3(P.x,1.4,P.z),w);
+  const t=sc.t,w=t<.5?ease(t/.5):t>BACK?1-ease(clamp((t-BACK)/.5)):1; // smooth in / out
+  const rel=P.stormT<=1.2;if(rel&&!sc.rel){sc.rel=t;cinRelease()}
+  if(CIN!=='0')cinBars(w>.3);
+  const dN=camDist();let yaw=angLerp(YAW,sc.yaw,w),pitch=PITCH+(.14-PITCH)*w,D=dN+(7.5+.8*clamp(t/1.2)-dN)*w,ly=1.4;
+  if(CIN==='B'&&!sc.rel){const k=ease(clamp((t-.4)/.8));camera.fov=30-12*k*w;D*=Math.tan(15*Math.PI/180)/Math.tan(camera.fov*Math.PI/360);camera.updateProjectionMatrix()} /* dolly zoom: background stretches while the archer stays the same size */
+  else if(CIN==='B'&&camera.fov!==30){camera.fov+=(30-camera.fov)*Math.min(1,dt*10);D*=Math.tan(15*Math.PI/180)/Math.tan(camera.fov*Math.PI/360);camera.updateProjectionMatrix()}
+  if(CIN==='C'&&sc.rel){const k=ease(clamp((t-sc.rel)/.55));ly=1.4+14*k;pitch=.14+.5*k} /* follow the big arrow up into the sky */
+  if(CIN==='A'&&!sc.rel){D-=1.6*ease(clamp((t-.3)/.8))*w} /* slow push-in during the draw */
+  camera.position.set(P.x+Math.sin(yaw)*Math.cos(pitch)*D,1.2*w+Math.sin(pitch)*D,P.z+Math.cos(yaw)*Math.cos(pitch)*D);LK.lerp(new THREE.Vector3(P.x,ly,P.z),w);
   sc.hid=sc.hid||new Set();if(w<.5){for(const o of sc.hid)o.g.visible=true;sc.hid.clear();return}
   const cx=camera.position.x,cz=camera.position.z,dx=P.x-cx,dz=P.z-cz,L=Math.hypot(dx,dz)||1;
   for(const o of [...enemies,...rocks]){const rx=o.x-cx,rz=o.z-cz,al=(rx*dx+rz*dz)/L,lat=Math.abs(rx*dz-rz*dx)/L,blk=al>0&&al<L-.4&&lat<o.T.r+1.1;o.g.visible=!blk;if(blk)sc.hid.add(o)}}
-function starCamEnd(){FLASH.value=0; // silhouette only lives in the side shot
+function cinRelease(){if(CIN==='0')return;
+  if(CIN==='A'){G.slowmo=Math.max(G.slowmo||0,.45);const n=$('cinT');n.textContent='starfall';n.getAnimations().forEach(a=>a.cancel());n.animate([{opacity:0,letterSpacing:'.6em'},{opacity:1,letterSpacing:'.25em',offset:.2},{opacity:1,offset:.75},{opacity:0}],{duration:1400,easing:'ease-out'})}
+  if(CIN==='B'){G.slowmo=Math.max(G.slowmo||0,.35)}
+  if(CIN==='C'){G.slowmo=Math.max(G.slowmo||0,.3)}
+  if(CIN==='D'){hitStop=Math.max(hitStop,.32);const c=renderer.domElement;c.style.transition='none';c.style.filter='saturate(.15) contrast(1.15) brightness(1.15)';setTimeout(()=>{c.style.transition='filter .45s ease-out';c.style.filter=''},330);$('flash').animate([{opacity:.7},{opacity:0}],{duration:500})}}
+function starCamEnd(){FLASH.value=0;cinBars(0);if(camera.fov!==30){camera.fov=30;camera.updateProjectionMatrix()}
   const sc=G.starCine;if(sc&&sc.hid)for(const o of sc.hid)o.g.visible=true}
 function camStep(dt){G.eagleZ=(G.eagleZ||0)+(U.eagle-(G.eagleZ||0))*(1-Math.exp(-2*dt)); // eagle eye: camera eases out so the zoom is visible
 
@@ -2008,7 +2033,7 @@ renderer.setAnimationLoop(()=>{let real=clock.getDelta();if(FPS_CAP){acc0+=real;
     if(G.going!=null){G.going+=raw;const g=ease(clamp(G.going/.7)),me=G.cls==='bow'?hero2:hero,ot=me===hero?hero2:hero;me.g.position.x+=(P.x-me.g.position.x)*g;me.g.position.z+=(P.z-me.g.position.z)*g;me.g.scale.setScalar(1.12-.12*g);ot.g.scale.setScalar(.88*(1-g));me.g.rotation.y+=(YAW-me.g.rotation.y)*g;if(G.goEnd==null){const L=G.goOn==='sword'?[3.4,2.2]:[2.4,2.4],u=G.goOn?(t-(PK.t0||0))%L[0]:L[1];G.goEnd=Math.max(.7,G.goOn?L[1]-u:0)} // let a running pick animation finish before the arena takes over
       if(G.going>=G.goEnd){G.going=null;G.goOn=null;startGame()}}}
   else if(G.title&&si===0){hero2.g.visible=false;hero.g.scale.setScalar(1);hero.update(raw);if(P.weapon==='sword'){const ar=armR.rotation,er=elR.rotation;armL.rotation.set(ar.x,-ar.y,-ar.z);elL.rotation.set(er.x,-er.y,-er.z);armR.rotation.set(0,0,armR.userData.s*.1);elR.rotation.set(-.12,0,0)}sword.visible=bow.visible=false;backSword.visible=P.weapon==='sword';backBow.visible=P.weapon==='bow';hero.g.position.set(P.x,0,P.z);hero.g.rotation.y=YAW+Math.sin(t*.5)*.35;if(G.look){if(EVO.aura)EVO.aura.rotation.z+=raw*1.5;evoTick(t)}}}
-  raw=real;if(G.intro<1)G.intro=Math.min(1,G.intro+raw/1.3);tickGems(t);GU.uT.value=t;GU.uP.value.set(P.x,P.z);camStep(raw);burnTint(t);composer.render();if(window.__arena&&__arena.onFrame)__arena.onFrame(renderer.domElement);drawNums(raw);drawEdges();
+  raw=real;if(G.intro<1)G.intro=Math.min(1,G.intro+raw/1.3);tickGems(t);GU.uT.value=t;GU.uP.value.set(P.x,P.z);camStep(raw);burnTint(t);heatTint(t);composer.render();if(window.__arena&&__arena.onFrame)__arena.onFrame(renderer.domElement);drawNums(raw);drawEdges();
   hudT+=raw;if(hudT>.25){hudT=0;const pop=(el,v)=>{if(el.textContent!==String(v)){el.textContent=v;el.animate([{transform:'scale(1.45)'},{transform:'scale(1)'}],{duration:260,easing:'cubic-bezier(.2,.8,.2,1.4)'})}};pop($('killT'),G.kills);pop($('waveT'),G.wave);$('timeT').textContent=fmt(G.time);$('wbF').style.width=(G.wq?(G.wq-G.wl)/G.wq*100:(G.boss?0:100))+'%';{if(G.wl>0&&G.wsp>=G.wq&&!enemies.some(e=>e.wv===G.wave&&e.state!=='dead'))G.wl=0;const t=G.boss?'titan':G.wq?G.wl+' left':'';if($('wvL').textContent!==t)$('wvL').textContent=t}{const cdm={bolt:2.5,pulse:5.5-.75*U.pulse,meteor:6.5-(U.meteor-1),turret:12-1.5*(U.turret-1)},own=['orbit','bolt','pulse','meteor','turret'].filter(k=>U[k]),key=own.map(k=>k+U[k]).join(),box=$('skills');
   if(box.dataset.key!==key){box.dataset.key=key;box.innerHTML=own.map(k=>`<span class="sk" data-k="${k}" title="${UPS[k][0]} · lv ${U[k]}">${GEM_SVG}<svg viewBox="0 0 24 24">${SKI[k]}</svg><b>${U[k]}</b></span>`).join('')}
   box.querySelectorAll('.sk').forEach(el=>{const k=el.dataset.k;el.style.setProperty('--p',k==='orbit'?1:clamp(1-Math.max(0,SKT[k])/cdm[k]))})}$('nova').classList.toggle('full',P.charge>=1)}
