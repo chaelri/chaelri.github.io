@@ -320,11 +320,11 @@ body.barG .rb.nova.full{animation:gemPulse 1s ease-in-out infinite alternate}
 #cls .back{position:absolute;bottom:4vh;left:50%;transform:translateX(-50%);background:none;border:0;color:#FFF8EC;font:600 15px Fredoka,sans-serif;cursor:pointer;text-shadow:0 2px 8px rgba(60,42,28,.6);padding:8px 16px}
 @media(max-width:400px){.cl span{min-height:5.6em}}
 @media(max-width:600px){.cl{padding:0 8px 14vh}.cl b{font-size:38px}.cl span{font-size:12px}.cl kbd{display:none}#cls h2{font-size:38px}#me{width:100%}}
-#bossMk{position:absolute;left:0;top:0;width:64px;height:64px;display:none;animation:bmk 1.2s ease-in-out infinite}
+#bossMk{position:absolute;left:0;top:0;width:76px;height:76px;display:none;animation:bmk 1.2s ease-in-out infinite}
 @keyframes bmk{50%{scale:1.08}}
-#bossMk .pt{position:absolute;inset:0}#bossMk .pt::before{content:'';position:absolute;left:50%;top:-11px;margin-left:-11px;border-left:11px solid transparent;border-right:11px solid transparent;border-bottom:16px solid #d4194a}
-#bossMk .bl{position:absolute;inset:0;border-radius:50%;overflow:hidden;background:radial-gradient(circle at 50% 38%,#8a2d40,#3a1220 70%);border:3px solid #d4194a;box-shadow:0 0 0 2px #F5C76B,0 4px 12px rgba(40,30,10,.5)} /* live portrait of the boss */
-#bossMk canvas{position:static!important;width:100%!important;height:100%!important;display:block} /* not the full-screen game-canvas rule */#bossMk .cr{position:absolute;left:50%;top:-14px;width:28px;height:22px;margin-left:-14px;filter:drop-shadow(0 2px 3px rgba(40,30,10,.6))}
+#bossMk .pt{position:absolute;inset:0}#bossMk .pt::before{content:'';position:absolute;left:50%;top:-11px;margin-left:-11px;border-left:11px solid transparent;border-right:11px solid transparent;border-bottom:14px solid #ff1f48}
+#bossMk .bl{position:absolute;inset:0;overflow:visible} /* boss icon C (picked): the real titan, no frame, red outline */
+#bossMk canvas{position:static!important;width:100%!important;height:100%!important;display:block;filter:drop-shadow(2px 0 0 #ff1f48) drop-shadow(-2px 0 0 #ff1f48) drop-shadow(0 2px 0 #ff1f48) drop-shadow(0 -2px 0 #ff1f48) drop-shadow(0 4px 6px rgba(40,10,10,.5))}#bossMk .cr{display:none} /* not the full-screen game-canvas rule */#bossMk .cr{position:absolute;left:50%;top:-14px;width:28px;height:22px;margin-left:-14px;filter:drop-shadow(0 2px 3px rgba(40,30,10,.6))}
 #pz{top:16px;right:64px;width:40px;height:40px;border:0;color:var(--text);cursor:pointer;display:grid;place-items:center}
 .overlay{position:fixed;inset:0;display:none;place-items:center;z-index:46}
 #title{background:linear-gradient(180deg,rgba(60,42,28,0) 55%,rgba(60,42,28,.22));place-items:end center}
@@ -962,13 +962,13 @@ function drawEdges(){let n=0;if(!G.title&&P.alive){const W=innerWidth,H=innerHei
   for(let i=n;i<edgePool.length;i++)edgePool[i].style.display='none';
   const bm=$('bossMk'),b=G.boss;let show=false;if(b&&!G.title&&P.alive){const W=innerWidth,H=innerHeight;v3.set(b.x,1.5,b.z).project(camera);const sx=(v3.x*.5+.5)*W,sy=(-v3.y*.5+.5)*H;
     if(!(sx>0&&sx<W&&sy>0&&sy<H&&v3.z<1)){show=true;const m=44,cx=W/2,cy=H/2,dx=sx-cx,dy=sy-cy,k=Math.min((W/2-m)/Math.abs(dx||1e-3),(H/2-m)/Math.abs(dy||1e-3));
-      bm.style.transform=`translate(${cx+dx*k-32}px,${cy+dy*k-32}px)`;bossPortrait(b);bm.querySelector('.pt').style.transform=`rotate(${Math.atan2(dy,dx)+Math.PI/2}rad)`;bm.style.setProperty('--c',EL[b.el].c)}}
+      bm.style.transform=`translate(${cx+dx*k-38}px,${cy+dy*k-38}px)`;bossPortrait(b);bm.querySelector('.pt').style.transform=`rotate(${Math.atan2(dy,dx)+Math.PI/2}rad)`;bm.style.setProperty('--c',EL[b.el].c)}}
   bm.style.display=show?'block':'none';$('boss').classList.toggle('seen',!!b&&!show&&!G.title&&P.alive)}
 // boss marker portrait: a small camera in front of the boss renders its real face into the marker every few frames
 const BPR=new THREE.WebGLRenderTarget(128,128),bpCam=new THREE.PerspectiveCamera(28,1,.5,80),bpBuf=new Uint8Array(128*128*4);let bpCtx=null,bpImg=null,bpF=0;
 function bossPortrait(b){if(b._pic||b.state==='spawn')return;b._pic=1; // a still headshot: rendered once per boss, titan only, on a clear background
   if(!bpCtx){bpCtx=$('bmC').getContext('2d');bpImg=bpCtx.createImageData(128,128)}
-  const sz=b.T.size,D=sz*3.6,f=b.face;bpCam.position.set(b.x+Math.sin(f)*D,sz*1.1,b.z+Math.cos(f)*D);bpCam.lookAt(b.x,sz*.8,b.z);
+  const sz=b.T.size,D=sz*3.5,f=b.face;bpCam.position.set(b.x+Math.sin(f)*D,sz*1.3,b.z+Math.cos(f)*D);bpCam.lookAt(b.x,sz*.75,b.z);
   const hid=[];scene.children.forEach(o=>{if(o!==b.g&&o.visible&&!o.isLight){o.visible=false;hid.push(o)}});const bg=scene.background,fog=scene.fog;scene.background=null;scene.fog=null;
   const bv=b.bar.visible;b.bar.visible=false;const hl=b.body.userData.hulls||[];hl.forEach(h=>h.visible=false);const cc=new THREE.Color(),ca=renderer.getClearAlpha();renderer.getClearColor(cc);renderer.setClearColor(0x000000,0);
   const prev=renderer.getRenderTarget();renderer.setRenderTarget(BPR);renderer.clear();renderer.render(scene,bpCam);renderer.readRenderTargetPixels(BPR,0,0,128,128,bpBuf);renderer.setRenderTarget(prev);
