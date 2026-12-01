@@ -560,7 +560,7 @@ const sun=new THREE.DirectionalLight(0xffffff,1.4);sun.castShadow=true;sun.shado
 Object.assign(sun.shadow.camera,{left:-26,right:26,top:26,bottom:-26,near:1,far:80});sun.shadow.bias=-.0006;sun.shadow.normalBias=.02;scene.add(sun,sun.target);
 
 // ================= world: golden-hour meadow (grass fries, scalloped hedge, round trees) =================
-const GU={uT:{value:0},uP:{value:new THREE.Vector2()},uWind:{value:.12}};
+const GU={uT:{value:0},uP:{value:new THREE.Vector2()},uWind:{value:.12}};let MM_HEDGE=null; // minimap borrows the hedge builder
 {const PHONE=Math.min(innerWidth,innerHeight)<700,lerp=(a,b,t)=>a+(b-a)*t;
 const col=h=>new THREE.Color().setHex(typeof h==='string'?parseInt(h.slice(1),16):h,THREE.LinearSRGBColorSpace);
 let seed=1;const rand=()=>{seed=(seed*16807)%2147483647;return (seed-1)/2147483646}, rnd=(a,b)=>a+(b-a)*rand();
@@ -698,7 +698,7 @@ const world=new THREE.Group();scene.add(world);
 world.add(groundPlane(o,200,0,120));
 world.add(grassField(o,PHONE?60000:120000,(x,z)=>{const d=Math.max(Math.abs(x),Math.abs(z));return d<36?1:clamp(1-(d-36)/8)}));
 scatterDaisies(o,world,(x,z)=>Math.max(Math.abs(x),Math.abs(z))<ARENA?1:0);
-hedgeRing(o,world,ARENA+.9,0);
+hedgeRing(o,world,ARENA+.9,0);MM_HEDGE=(grp,R,y,sc)=>{const sd=seed;hedgeRing(o,grp,R,y,0,sc);seed=sd};
 forest(o,world,(x,z)=>{const d=Math.max(Math.abs(x),Math.abs(z));return d>24&&d<62&&rand()<(d<30?.45:1)},PHONE?70:110);
 }
 
@@ -749,7 +749,7 @@ const nock=new THREE.Mesh(gemGeo(ARROW_PROF,5).scale(.85,.85,.85).rotateX(Math.P
 // tumble shot charged: the bow glows gold
 const BOWGLOW_M=new THREE.MeshBasicMaterial({color:0xffc94a,transparent:true,opacity:.6,blending:THREE.AdditiveBlending,depthWrite:false}),bowGlow=new THREE.Group();bow.children.forEach(c=>{if(c.isMesh&&c!==nock){const g=new THREE.Mesh(c.geometry,BOWGLOW_M);g.position.copy(c.position);g.rotation.copy(c.rotation);g.scale.copy(c.scale).multiplyScalar(1.25);bowGlow.add(g)}});bowGlow.visible=false;bow.add(bowGlow);
 const APOSE={th:.7,sil:1};
-const IMP=new URLSearchParams(location.search).get('imp')||'1';
+const IMP=new URLSearchParams(location.search).get('imp')||'4'; // Charlie picked glowing cracks
 const IMPM=()=>new THREE.MeshBasicMaterial({color:0xffd27a,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}),DISK_G=new THREE.CircleGeometry(1,32),CRACK_B=new THREE.BoxGeometry(1,.02,1);
 function fadeFx(m,life,s0,s1,o=.9){m.material.opacity=o;scene.add(m);fx.push({m,mat:m.material,t:0,life,kind:'fade',s0,s1,o})}
 function starImpact(x,z){ // starfall landing effects (?imp=1..4 while Charlie picks)
@@ -760,7 +760,7 @@ function starImpact(x,z){ // starfall landing effects (?imp=1..4 while Charlie p
     const d=new THREE.Mesh(DISK_G,IMPM());d.rotation.x=-Math.PI/2;d.position.set(x,.06,z);fadeFx(d,.5,.6,2.2,.55)}
   if(IMP==='4'){const n=6,a0=rnd(0,6.28);for(let i=0;i<n;i++){const a=a0+i/n*6.28+rnd(-.2,.2),L=rnd(1.4,2.4),m=new THREE.Mesh(CRACK_B,IMPM());m.position.set(x+Math.sin(a)*L/2,.07,z+Math.cos(a)*L/2);m.rotation.y=a;m.scale.set(.09,1,L);fadeFx(m,.7,1,1,.95)}
     const d=new THREE.Mesh(DISK_G,IMPM());d.rotation.x=-Math.PI/2;d.position.set(x,.06,z);fadeFx(d,.3,.3,.9,.7);for(let i=0;i<5;i++)ember(x+rnd(-.4,.4),rnd(.2,.8),z+rnd(-.4,.4))}}
-const RFX=new URLSearchParams(location.search).get('rfx')||'A',BEAM_G=new THREE.CylinderGeometry(1,1,1,8,1,true); // starfall rain effect variants while Charlie picks // starfall stance (Charlie picked 40° low arc + silhouette): side-on, bow arm 40° up, dark silhouette against the sky
+const RFX=new URLSearchParams(location.search).get('rfx')||'B', // Charlie picked star trailsBEAM_G=new THREE.CylinderGeometry(1,1,1,8,1,true); // starfall rain effect variants while Charlie picks // starfall stance (Charlie picked 40° low arc + silhouette): side-on, bow arm 40° up, dark silhouette against the sky
 // starfall charge visuals (Charlie picked light gathering + ground sigil): gold sparks pulled into a growing orb at the arrow tip, a spinning gold ring under the archer
 const CV=new THREE.Vector3(),CF={orb:null,ring:null,ring2:null};
 const cfM=o=>new THREE.MeshBasicMaterial({color:0xffd27a,transparent:true,opacity:o,blending:THREE.AdditiveBlending,depthWrite:false});
@@ -1010,8 +1010,18 @@ function mmSnap(){ // background = a close-up of our own grass, at the game came
   const D=8;mmLook.position.set(Math.sin(YAW)*Math.cos(PITCH)*D,Math.sin(PITCH)*D,Math.cos(YAW)*Math.cos(PITCH)*D);mmLook.lookAt(0,0,0);mmLook.updateMatrixWorld();
   const hid=[hero.g,TM.g,TM.chev,...enemies.map(e=>e.g),...rocks.map(r=>r.g),...fx.map(f=>f.m)].filter(o=>o&&o.visible);hid.forEach(o=>o.visible=false);const fog=scene.fog;scene.fog=null;const up0=GU.uP.value.clone();GU.uP.value.set(999,999); // no grass bending where the hero stands
   const prev=renderer.getRenderTarget();renderer.setRenderTarget(MMR);renderer.clear();renderer.render(scene,mmLook);GU.uP.value.copy(up0);renderer.readRenderTargetPixels(MMR,0,0,256,256,mmBuf);renderer.setRenderTarget(prev);
-  hid.forEach(o=>o.visible=true);scene.fog=fog;const im=mmSx.createImageData(256,256);for(let y=0;y<256;y++)im.data.set(mmBuf.subarray((255-y)*1024,(256-y)*1024),y*1024);mmSx.putImageData(im,0,0);{let r=0,g=0,b=0,n=0;for(let i=0;i<mmBuf.length;i+=16){r+=mmBuf[i];g+=mmBuf[i+1];b+=mmBuf[i+2];n++}mmAvg=[r/n,g/n,b/n]}mmReady=true}
-const mmV=new THREE.Vector3();
+  hid.forEach(o=>o.visible=true);scene.fog=fog;const im=mmSx.createImageData(256,256);for(let y=0;y<256;y++)im.data.set(mmBuf.subarray((255-y)*1024,(256-y)*1024),y*1024);mmSx.putImageData(im,0,0);setTimeout(mm3dSnap,0);{let r=0,g=0,b=0,n=0;for(let i=0;i<mmBuf.length;i+=16){r+=mmBuf[i];g+=mmBuf[i+1];b+=mmBuf[i+2];n++}mmAvg=[r/n,g/n,b/n]}mmReady=true}
+const mmV=new THREE.Vector3(),MM3=document.createElement('canvas');MM3.width=MM3.height=256;const mm3x=MM3.getContext('2d');let mm3Ready=false;
+const MMB_R=8,MMB_H=MMB_R+2.1; // grass top half-size, camera half-size (room for the bush ring)
+function mm3dSnap(){ // the minimap is an actual little 3D object: our grass on top, real hedge bushes (same mesh + material) around the edge, lit like the arena
+  const sc=new THREE.Scene(),g=new THREE.Group();sc.add(g);const hm=hemi.clone();hm.intensity*=.95;sc.add(hm);const sn=sun.clone();sn.intensity*=.85;sn.castShadow=false;sn.position.set(6,12,4);sn.target.position.set(0,0,0);sc.add(sn);sc.add(sn.target);
+  const tx=new THREE.CanvasTexture(MMS);const top=new THREE.Mesh(new THREE.PlaneGeometry(MMB_R*2+1.2,MMB_R*2+1.2),new THREE.MeshBasicMaterial({map:tx}));top.rotation.x=-Math.PI/2;g.add(top);
+  MM_HEDGE&&MM_HEDGE(g,MMB_R+.55,-.35,.95);
+  const cam=new THREE.OrthographicCamera(-MMB_H,MMB_H,MMB_H,-MMB_H,1,100);cam.position.set(0,40,0);cam.up.set(0,0,-1);cam.lookAt(0,0,0);
+  const up0=GU.uP.value.clone();GU.uP.value.set(999,999);const cc=new THREE.Color(),ca=renderer.getClearAlpha();renderer.getClearColor(cc);renderer.setClearColor(0,0);
+  const prev=renderer.getRenderTarget();renderer.setRenderTarget(MMR);renderer.clear();renderer.render(sc,cam);renderer.readRenderTargetPixels(MMR,0,0,256,256,mmBuf);renderer.setRenderTarget(prev);renderer.setClearColor(cc,ca);GU.uP.value.copy(up0);
+  const im=mm3x.createImageData(256,256);for(let y=0;y<256;y++)im.data.set(mmBuf.subarray((255-y)*1024,(256-y)*1024),y*1024);mm3x.putImageData(im,0,0);mm3Ready=true;
+  g.traverse(m=>{if(m.isMesh){m.geometry!==top.geometry||m.geometry.dispose();if(m.material!==undefined&&m===top)m.material.dispose()}});tx.dispose()}
 // grass block minimap (Charlie: one square of our grass, round-topped blades make the edge, subtle shadow, no frame)
 const mmBl=[];{let sd=7;const R=()=>(sd=(sd*16807)%2147483647)/2147483647;for(let i=0;i<220;i++)mmBl.push([R(),R(),R()])}
 let mmAvg=[150,156,66];
@@ -1027,15 +1037,7 @@ function mmBlock(c,W,p,iw,front){const th=W*.05,y1=p+iw;
   let i=60;for(let x=p-W*.01;x<p+iw+W*.02;x+=W*.042){const[a,b,k]=mmBl[i++%mmBl.length];mmBlade(c,x+a*W*.015,y1+W*.03,W*(.06+.025*b),W*(.08+.05*a),k)}}
 function mmLobes(c,W,p,iw){c.beginPath();c.rect(p,p,iw,iw);let i=0;const lob=(x,y,ox,oy)=>{const[a]=mmBl[i++%mmBl.length],r=W*(.055+.025*a);x+=ox*r*.25;y+=oy*r*.25;c.moveTo(x+r,y);c.arc(x,y,r,0,7)};
   const n=Math.round(iw/(W*.085)),st=iw/n;for(let k=0;k<=n;k++){const t=k*st;lob(p+t,p,0,-1);lob(p+t,p+iw,0,1);lob(p,p+t,-1,0);lob(p+iw,p+t,1,0)}}
-function mmRR(c,x,y,w,h,r){c.beginPath();c.roundRect(x,y,w,h,r)}
-function mmDraw(dt){if(G.title||!mmReady)return;mmT-=dt;if(mmT>0)return;mmT=1/20;const W=mmCv.width,c=mmC;c.clearRect(0,0,W,W);
-  const pad=MMV==='A'?W*.06:MMV==='B'?W*.085:MMV==='D'?W*.1:MMV==='G'?W*.12:0,iw=W-2*pad-(MMV==='G'?W*.03:0),ir=MMV==='G'?W*.02:W*.09; // G: a square of our grass whose edge is round plant tops
-  if(MMV==='A'){mmRR(c,0,0,W,W,W*.13);c.fillStyle='rgba(246,240,225,.97)';c.fill()}
-  if(MMV==='B'){mmRR(c,0,0,W,W,W*.11);const wg=c.createLinearGradient(0,0,W,W);wg.addColorStop(0,'#b07a44');wg.addColorStop(.5,'#8a5a2e');wg.addColorStop(1,'#6a4220');c.fillStyle=wg;c.fill();c.strokeStyle='rgba(255,220,170,.16)';c.lineWidth=1;for(let i=5;i<W;i+=7){c.beginPath();c.moveTo(0,i);c.bezierCurveTo(W*.3,i+3,W*.6,i-3,W,i+1);c.stroke()}}
-  if(MMV==='G'&&(M3==='1'||M3==='4')){const dp=W*.05;c.save();c.translate(0,dp);mmLobes(c,W,pad,iw);c.clip();c.translate(0,-dp);c.fillStyle='rgb('+mmAvg.map(v=>v*.92|0)+')';c.fillRect(0,0,W,W); // turf side made of round-topped blades, same colour as the grass
-    let i=0;for(let y=pad+iw-W*.03;y<W+W*.05;y+=W*.028){for(let x=-W*.02+((i%2)*W*.02);x<W+W*.03;x+=W*.042){const[a,b2,k]=mmBl[i++%mmBl.length];mmBlade(c,x+a*W*.01,y,W*(.05+.02*b2),W*(.06+.04*a),k)}}c.restore()}
-  c.save();if(MMV==='G'){mmLobes(c,W,pad,iw);c.clip();c.drawImage(MMS,0,0,W,W);if(M3==='2'){const lg=c.createLinearGradient(0,0,W,W);lg.addColorStop(0,'rgba(255,250,220,.16)');lg.addColorStop(.5,'rgba(0,0,0,0)');lg.addColorStop(1,'rgba(30,22,8,.22)');c.fillStyle=lg;c.fillRect(0,0,W,W);c.save();c.translate(-W*.012,-W*.012);mmLobes(c,W,pad,iw);c.lineWidth=W*.03;c.strokeStyle='rgba(255,250,220,.3)';c.stroke();c.restore();c.save();c.translate(W*.014,W*.014);mmLobes(c,W,pad,iw);c.lineWidth=W*.035;c.strokeStyle='rgba(30,22,8,.28)';c.stroke();c.restore()}}else{mmRR(c,pad,pad,iw,iw,MMV==='C'?W*.14:ir);c.clip();c.drawImage(MMS,pad,pad,iw,iw)}
-  if(MMV!=='G'){const vg=c.createRadialGradient(W/2,W/2,iw*.3,W/2,W/2,iw*.72);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(40,30,10,.25)');c.fillStyle=vg;c.fillRect(0,0,W,W)}
+function mmDots(c,W,pad,iw){
   const m0=iw*.07,pt=(x,z)=>[pad+m0+(clamp((x+ARENA)/(2*ARENA))*(iw-2*m0)),pad+m0+(clamp((z+ARENA)/(2*ARENA))*(iw-2*m0))]; // map square = the arena square (hedges are the edges), so corners match
   const R=iw/150,sh=(u,v,r)=>{c.fillStyle='rgba(40,30,10,.28)';c.beginPath();c.ellipse(u,v+r*.65,r*.95,r*.45,0,0,7);c.fill()};
   const dot=(x,z,r,fill,ring,rw)=>{const[u,v]=pt(x,z);sh(u,v,r);c.beginPath();c.arc(u,v,r,0,7);if(M3==='3'||M3==='4'){r*=1.15;const g=c.createRadialGradient(u-r*.35,v-r*.4,r*.1,u,v,r*1.05);g.addColorStop(0,'#fff');g.addColorStop(.25,fill);g.addColorStop(1,'rgba(20,14,6,.55)');c.beginPath();c.arc(u,v-r*.3,r,0,7);c.fillStyle=fill;c.fill();c.fillStyle=g;c.globalAlpha=.55;c.fill();c.globalAlpha=1}else{c.fillStyle=fill;c.fill()}if(ring&&ring!=='#FFF8EC'){c.lineWidth=rw;c.strokeStyle=ring;c.stroke()}}; // no white outlines
@@ -1043,6 +1045,18 @@ function mmDraw(dt){if(G.title||!mmReady)return;mmT-=dt;if(mmT>0)return;mmT=1/20
   for(const e of enemies){if(e.state==='dead'||e.T.boss)continue;dot(e.x,e.z,(e.elite?5.5:4.3)*R,EL[e.el].c,'#FFF8EC',1.7*R)}
   if(G.boss)dot(G.boss.x,G.boss.z,9*R,'#ff1f48','#F5C76B',2.8*R);
   {const[u,v]=pt(P.x,P.z),[u2,v2]=pt(P.x+Math.sin(P.face),P.z+Math.cos(P.face));c.save();c.translate(u,v);c.rotate(Math.atan2(u2-u,-(v2-v)));c.beginPath();c.moveTo(0,-10*R);c.lineTo(7*R,6.5*R);c.lineTo(0,3.2*R);c.lineTo(-7*R,6.5*R);c.closePath();c.fillStyle='#ff6fae';c.fill();c.restore()}
+}
+function mmRR(c,x,y,w,h,r){c.beginPath();c.roundRect(x,y,w,h,r)}
+function mmDraw(dt){if(G.title||!mmReady)return;mmT-=dt;if(mmT>0)return;mmT=1/20;const W=mmCv.width,c=mmC;c.clearRect(0,0,W,W);
+  if(mm3Ready){c.drawImage(MM3,0,0,W,W);const f=(MMB_H-MMB_R+.3)/(2*MMB_H),p0=W*f,iw0=W*(1-2*f);mmDots(c,W,p0,iw0);return}
+  const pad=MMV==='A'?W*.06:MMV==='B'?W*.085:MMV==='D'?W*.1:MMV==='G'?W*.12:0,iw=W-2*pad-(MMV==='G'?W*.03:0),ir=MMV==='G'?W*.02:W*.09; // G: a square of our grass whose edge is round plant tops
+  if(MMV==='A'){mmRR(c,0,0,W,W,W*.13);c.fillStyle='rgba(246,240,225,.97)';c.fill()}
+  if(MMV==='B'){mmRR(c,0,0,W,W,W*.11);const wg=c.createLinearGradient(0,0,W,W);wg.addColorStop(0,'#b07a44');wg.addColorStop(.5,'#8a5a2e');wg.addColorStop(1,'#6a4220');c.fillStyle=wg;c.fill();c.strokeStyle='rgba(255,220,170,.16)';c.lineWidth=1;for(let i=5;i<W;i+=7){c.beginPath();c.moveTo(0,i);c.bezierCurveTo(W*.3,i+3,W*.6,i-3,W,i+1);c.stroke()}}
+  if(MMV==='G'&&(M3==='1'||M3==='4')){const dp=W*.05;c.save();c.translate(0,dp);mmLobes(c,W,pad,iw);c.clip();c.translate(0,-dp);c.fillStyle='rgb('+mmAvg.map(v=>v*.92|0)+')';c.fillRect(0,0,W,W); // turf side made of round-topped blades, same colour as the grass
+    let i=0;for(let y=pad+iw-W*.03;y<W+W*.05;y+=W*.028){for(let x=-W*.02+((i%2)*W*.02);x<W+W*.03;x+=W*.042){const[a,b2,k]=mmBl[i++%mmBl.length];mmBlade(c,x+a*W*.01,y,W*(.05+.02*b2),W*(.06+.04*a),k)}}c.restore()}
+  c.save();if(MMV==='G'){mmLobes(c,W,pad,iw);c.clip();c.drawImage(MMS,0,0,W,W);if(M3==='2'){const lg=c.createLinearGradient(0,0,W,W);lg.addColorStop(0,'rgba(255,250,220,.16)');lg.addColorStop(.5,'rgba(0,0,0,0)');lg.addColorStop(1,'rgba(30,22,8,.22)');c.fillStyle=lg;c.fillRect(0,0,W,W);c.save();c.translate(-W*.012,-W*.012);mmLobes(c,W,pad,iw);c.lineWidth=W*.03;c.strokeStyle='rgba(255,250,220,.3)';c.stroke();c.restore();c.save();c.translate(W*.014,W*.014);mmLobes(c,W,pad,iw);c.lineWidth=W*.035;c.strokeStyle='rgba(30,22,8,.28)';c.stroke();c.restore()}}else{mmRR(c,pad,pad,iw,iw,MMV==='C'?W*.14:ir);c.clip();c.drawImage(MMS,pad,pad,iw,iw)}
+  if(MMV!=='G'){const vg=c.createRadialGradient(W/2,W/2,iw*.3,W/2,W/2,iw*.72);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(40,30,10,.25)');c.fillStyle=vg;c.fillRect(0,0,W,W)}
+  mmDots(c,W,pad,iw);
   c.restore();
   if(MMV==='A'){mmRR(c,pad,pad,iw,iw,ir);c.lineWidth=1.5;c.strokeStyle='rgba(74,56,40,.25)';c.stroke()}
   if(MMV==='B'){mmRR(c,pad,pad,iw,iw,ir);c.lineWidth=2.5;c.strokeStyle='#F5C76B';c.stroke()}
