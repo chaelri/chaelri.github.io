@@ -390,6 +390,15 @@ body.barG .rb.nova.full{animation:gemPulse 1s ease-in-out infinite alternate}
 #title #play{height:auto;padding:8px 16px;border:0;border-radius:0;background:none;box-shadow:none;color:#FFF8EC;font:600 38px/1 Fredoka,sans-serif;letter-spacing:.04em;text-shadow:0 3px 0 rgba(74,56,40,.6),0 0 16px rgba(40,30,10,.5)}
 @media (max-width:760px){#title h1{font-size:72px}#title h1 .mark{width:48px;height:58px}#title .sw2{gap:16px;height:56px}#title .sw2 button{width:32px;height:38px}#title #play{font-size:24px}}
 body.titling #roll,body.titling #nova,body.titling #acts{display:none!important}
+
+/* phone landscape (installed app): HP strip sits bottom-centre between the joystick and the buttons, level-up cards in one row */
+@media (pointer:coarse) and (orientation:landscape) and (max-height:540px){
+  #hud,body.hudB #hud{top:auto;bottom:calc(16px + env(safe-area-inset-bottom));left:0;right:0;margin:0 auto;width:min(420px,calc(100vw - 420px))}
+  #cards{grid-template-columns:repeat(3,minmax(0,1fr));width:min(860px,calc(100vw - 48px));gap:16px}
+  #cards button{padding:16px}#cards button h3,#cards b{font-size:15px}
+  #lvl h2{font-size:38px;margin-bottom:8px}
+  #boss{bottom:auto;top:16px;left:50%;transform:translateX(-50%);width:min(420px,calc(100vw - 520px))}
+}
 </style>
 </head>
 <body class="hudB bar2 barG">
@@ -1969,7 +1978,7 @@ if(new URLSearchParams(location.search).has('dev'))window.__g={spawnEnemy,P,U,G,
 {const q=new URLSearchParams(location.search),L=+q.get('look');if(L&&!DEMO){G.look=true;document.body.classList.add('look');$('title').style.display='none';P.lv=L;applyEvolve(L,true);setWeapon(q.get('w')||'sword')}}
 window.__arena={P,G,U,spawnEnemy,startGame,togglePause,spawnBoss,gainXp,tryNova,castActive,pose:{poseOn,samp,SK_T,MV_T,blinkTL,GUARD,CUT,TL,sword},snd:{SND,SFILES},renderer,get enemies(){return enemies},get rocks(){return rocks},hitRock,get arrows(){return arrows},setWeapon,setElMode,hero};
 </script>
-<div id="rotate" aria-live="polite"><svg viewBox="0 0 64 64" width="64" height="64" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><rect x="20" y="8" width="24" height="44" rx="4"/><path d="M10 40a22 22 0 0 0 22 16M10 40l-2 8M10 40l8 1"/></svg><p>turn your phone sideways</p></div>
+<div id="rotate" aria-live="polite"><svg viewBox="0 0 64 64" width="64" height="64" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><rect x="20" y="8" width="24" height="44" rx="4"/><path d="M10 40a22 22 0 0 0 22 16M10 40l-2 8M10 40l8 1"/></svg><p>rotate to landscape</p></div>
 <style>#rotate{display:none;position:fixed;inset:0;z-index:999;background:#2e2418;color:#FFF8EC;font:500 24px Fredoka,sans-serif;flex-direction:column;align-items:center;justify-content:center;gap:24px;text-align:center;padding:16px}
 @media (orientation:portrait) and (display-mode:standalone),(orientation:portrait) and (display-mode:fullscreen){#rotate{display:flex}}</style>
 <script>
