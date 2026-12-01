@@ -1185,7 +1185,7 @@ function xBurst(){const bx=P.x+P.xdx*1.8,bz=P.z+P.xdz*1.8;streakFx(bx,1.2,bz,.75
 function quakeLine(){const dx=Math.sin(P.face),dz=Math.cos(P.face),set=new Set();shake=Math.max(shake,.3);sfx('slam');ringFx(P.x+dx*1.2,P.z+dz*1.2,EL[P.el].hex,.3,2,.3,.8);
   for(let i=0;i<8;i++){const d=1.6+i*1.05,x=clamp(P.x+dx*d+rnd(-.25,.25),-ARENA+.5,ARENA-.5),z=clamp(P.z+dz*d+rnd(-.25,.25),-ARENA+.5,ARENA-.5),m=new THREE.Mesh(quakeG,ARROW_M[P.el]);
     m.position.set(x,-2,z);m.rotation.set(rnd(-.3,.3),rnd(0,6),rnd(-.3,.3));m.scale.setScalar(rnd(.7,1)*(1+.1*U.quake));m.castShadow=true;scene.add(m);fx.push({m,t:-i*.035,life:.75,kind:'qspike',x,z,set,el:P.el,up:false})}}
-function tryNova(){if(!P.alive||P.charge<1||G.paused)return;if(skBusy()){P.qk='ULT';return}P.charge=0;tallyStart();if(P.weapon==='bow'){P.stormT=2.3;storms.push({n:0,acc:0,delay:1.1});if(CINE)G.starCine={t:0};sfx('levelUp');shake=.2;return}
+function tryNova(){if(!P.alive||P.charge<1||G.paused)return;if(skBusy()){P.qk='ULT';return}P.charge=0;tallyStart();if(P.weapon==='bow'){P.stormT=2.3;P.inv=Math.max(P.inv||0,2.5);storms.push({n:0,acc:0,delay:1.1});if(CINE)G.starCine={t:0};sfx('levelUp');shake=.2;return}
   startMove('blink');P.mv.lv=Math.min(3,1+U.nova);sfx('levelUp')} // swordsman ultimate = prism step
 $('nova').addEventListener('pointerdown',e=>{e.preventDefault();tryNova()});
 // titan boss every 4th wave
@@ -1333,7 +1333,7 @@ function fireArrow(tgt){
 }
 
 // roll (dodge with i-frames)
-function tryRoll(){if(!P.alive||P.roll>0||P.rollCD>0)return;let dx=P.vx,dz=P.vz,L=Math.hypot(dx,dz);if(L<.5){dx=Math.sin(P.face);dz=Math.cos(P.face);L=1}
+function tryRoll(){if(!P.alive||P.roll>0||P.rollCD>0||P.stormT>0)return;let dx=P.vx,dz=P.vz,L=Math.hypot(dx,dz);if(L<.5){dx=Math.sin(P.face);dz=Math.cos(P.face);L=1}
   P.rdx=dx/L;P.rdz=dz/L;P.roll=.34;P.rsp=Math.max(12,moveSP()*1.7);P.rollCD=.95*Math.pow(.7,U.roll);P.rollMax=P.rollCD;P.inv=Math.max(P.inv,.38);P.atkT=-1;if(U.leap&&P.weapon==='bow'){P.tumble=true;ringFx(P.x,P.z,0xf5c76b,.3,1.6,.3,.8)}sfx('roll');$('roll').classList.remove('ready')}
 
 // ================= game state =================
@@ -1455,7 +1455,7 @@ const TM=(()=>{const g=new THREE.Group(),mk=(o)=>new THREE.MeshBasicMaterial({co
   const chev=new THREE.Mesh(new THREE.ConeGeometry(.32,.6,4),gemMat('#ff8a9e','#b3123a',1.4));chev.rotation.x=Math.PI;
   g.renderOrder=chev.renderOrder=5;g.traverse(o=>o.renderOrder=5);g.visible=chev.visible=false;scene.add(g);scene.add(chev);return{g,ring,ticks,chev,t:0}})();
 function tgtMark(dt){bossOutlineTick(TM.t);const e=P.lock||(P.tgt&&(enemies.includes(P.tgt)||rocks.includes(P.tgt))?P.tgt:null); // enemies and gem rocksTM.t+=dt;
-  if(!e||!P.alive||G.title){TM.g.visible=TM.chev.visible=false;return}const L=e===P.lock,r=e.T.r*1.3+.4,pu=L?1+.06*Math.sin(TM.t*6):1;
+  if(!e||!P.alive||G.title||G.starCine){TM.g.visible=TM.chev.visible=false;return}const L=e===P.lock,r=e.T.r*1.3+.4,pu=L?1+.06*Math.sin(TM.t*6):1;
   TM.g.visible=true;TM.g.position.set(e.x,.22,e.z);TM.g.scale.setScalar(r*pu);TM.ticks.rotation.y=TM.t*(L?1.6:.8);TM.ticks.visible=true;
   TM.ring.material.opacity=L?.95:.85;TM.ring.material.color.setHex(L?0xff3b5c:0xf0506b);
   TM.chev.visible=true;{const s=e.T.boss?1.9:1;TM.chev.position.set(e.x,(e.isRock?2.75*e.sz-2.4*(1-e.rise):e.T.size*1.2+.6)+(e.T.boss?1.2:1.1)+.18*Math.sin(TM.t*5),e.z);TM.chev.scale.setScalar(s);TM.chev.rotation.y=TM.t*2}}
@@ -1483,7 +1483,7 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
 
   // ---- player movement ----
   let ix=0,iz=0;
-  if(P.alive){ix=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)+joy.x;iz=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0)+joy.y}
+  if(P.alive&&!(P.stormT>0)){ix=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)+joy.x;iz=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0)+joy.y}
   const il=Math.hypot(ix,iz);if(il>1){ix/=il;iz/=il}
   const s=Math.sin(YAW),c=Math.cos(YAW),SP=moveSP(),k=1-Math.exp(-14*raw);
   P.vx+=((ix*c-iz*s)*SP-P.vx)*k;P.vz+=((-ix*s-iz*c)*SP-P.vz)*k;
@@ -1676,7 +1676,7 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
     const g2=clamp(e.ghost/e.max),bu=e.fill.material.uniforms;bu.uFill.value=f;bu.uGhost.value=g2;bu.uMark.value=e.pmark>0?Math.max(0,(e.hp-e.pmark)/e.max):2;bu.uPop.value=e.pop>.5?1:0;bu.uStyle.value=HPS;bu.uN.value=HPS===7?Math.min(14,Math.max(3,Math.round(e.max/20))):HPS===5?7:8;
     e.shakeT=Math.max(0,e.shakeT-dt);e.pop=Math.max(0,e.pop-dt*6);
     e.inner.position.set(e.shakeT>0?rnd(-1,1)*.12*e.shakeT*4:0,e.shakeT>0?rnd(-1,1)*.06*e.shakeT*4:0,0);e.inner.scale.setScalar(1+e.pop*.25);
-    e.bar.quaternion.copy(camera.quaternion);
+    e.bar.quaternion.copy(camera.quaternion);e.bar.visible=!G.starCine; // starfall side shot: no HP bars over the archer
   }
 
   // ---- arrows ----
@@ -1827,12 +1827,14 @@ function starYaw(){let best=YAW,bs=-1; // start the shot from the side with noth
   for(let i=0;i<12;i++){const a=YAW+i*Math.PI/6,dx=Math.sin(a),dz=Math.cos(a);let cl=9;
     for(const o of [...rocks,...enemies]){if(o.state==='dead')continue;const rx=o.x-P.x,rz=o.z-P.z,along=rx*dx+rz*dz;if(along<.5||along>8)continue;cl=Math.min(cl,Math.abs(rx*dz-rz*dx)-o.T.r)}
     const sc=cl-.15*Math.abs(wrapA(a-YAW));if(sc>bs){bs=sc;best=a}}return best-.35}
-function starCam(LK,dt){const sc=G.starCine;if(!sc)return;sc.t+=dt;if(sc.t>2.7||!P.alive||G.title||G.bossIntro){G.starCine=null;return}
-  const t=sc.t,w=t<.3?ease(t/.3):t>2.2?1-ease(clamp((t-2.2)/.5)):1,u=ease(clamp((t-1.15)/.65)),yaw=YAW, // same facing as the normal camera: only dips and rises, never rotates
-     // matches the 1.7s starfall, barely turns (no dizziness)
-    pitch=.32+(1.2-.32)*u,D=7.5+(camDist()*1.1-7.5)*u;
-  const pos=new THREE.Vector3(P.x+Math.sin(yaw)*Math.cos(pitch)*D,Math.sin(pitch)*D,P.z+Math.cos(yaw)*Math.cos(pitch)*D);
-  camera.position.lerp(pos,w);LK.lerp(new THREE.Vector3(P.x,2.4*(1-u)+.6*u,P.z),w)}
+function starCam(LK,dt){const sc=G.starCine;if(!sc)return;sc.t+=dt;if(sc.t>1.55||!P.alive||G.title||G.bossIntro){starCamEnd();G.starCine=null;return} // starfall: hard cut to a low side shot of the bow drawn at the sky, hold through the release, cut back (cuts, no rotation)
+  if(sc.yaw==null){const clr=a=>{const dx=Math.sin(a),dz=Math.cos(a);let c=9;for(const o of [...rocks,...enemies]){if(o.state==='dead')continue;const rx=o.x-P.x,rz=o.z-P.z,al=rx*dx+rz*dz;if(al<.3||al>8)continue;c=Math.min(c,Math.abs(rx*dz-rz*dx)-o.T.r)}return c-.3*Math.abs(wrapA(a-YAW))};
+    const a=P.face+Math.PI/2,b=P.face-Math.PI/2;sc.yaw=clr(a)>=clr(b)?a:b;sc.x=P.x;sc.z=P.z} // the side with nothing in the way
+  const D=7.5+.8*clamp(sc.t/1.2),pitch=.14;
+  camera.position.set(sc.x+Math.sin(sc.yaw)*Math.cos(pitch)*D,1.2+Math.sin(pitch)*D,sc.z+Math.cos(sc.yaw)*Math.cos(pitch)*D);LK.set(sc.x,1.25,sc.z);
+  const cx=camera.position.x,cz=camera.position.z,dx=sc.x-cx,dz=sc.z-cz,L=Math.hypot(dx,dz)||1;sc.hid=sc.hid||new Set();
+  for(const o of [...enemies,...rocks]){const rx=o.x-cx,rz=o.z-cz,al=(rx*dx+rz*dz)/L,lat=Math.abs(rx*dz-rz*dx)/L,blk=al>0&&al<L-.4&&lat<o.T.r+1.1;o.g.visible=!blk;if(blk)sc.hid.add(o)}}
+function starCamEnd(){const sc=G.starCine;if(sc&&sc.hid)for(const o of sc.hid)o.g.visible=true}
 function camStep(dt){G.eagleZ=(G.eagleZ||0)+(U.eagle-(G.eagleZ||0))*(1-Math.exp(-2*dt)); // eagle eye: camera eases out so the zoom is visible
 
   const bc=G.bossCine;if(bc){bc.t+=dt;if(bc.t>2.6||G.title)G.bossCine=null} // boss kill: close, low camera that circles the shatter (like prism step)
