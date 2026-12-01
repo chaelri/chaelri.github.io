@@ -1038,7 +1038,9 @@ const STAT_I={_:'<path d="M12 3l7 9-7 9-7-9z"/>',dmg:'<path d="M12 3l7 9-7 9-7-9
 const GEM_SVG='<svg class="gem" viewBox="0 0 58 58" aria-hidden="true"><polygon class="c1" points="17.9,2.2 29.0,2.2 34.5,15.6 23.5,15.6"/><polygon class="c2" points="29.0,2.2 40.1,2.2 34.5,15.6"/><polygon class="c3" points="40.1,2.2 47.9,10.1 42.4,23.5 34.5,15.6"/><polygon class="c4" points="47.9,10.1 55.8,17.9 42.4,23.5"/><polygon class="c4" points="55.8,17.9 55.8,29.0 42.4,34.5 42.4,23.5"/><polygon class="c5" points="55.8,29.0 55.8,40.1 42.4,34.5"/><polygon class="c5" points="55.8,40.1 47.9,47.9 34.5,42.4 42.4,34.5"/><polygon class="c5" points="47.9,47.9 40.1,55.8 34.5,42.4"/><polygon class="c4" points="40.1,55.8 29.0,55.8 23.5,42.4 34.5,42.4"/><polygon class="c4" points="29.0,55.8 17.9,55.8 23.5,42.4"/><polygon class="c3" points="17.9,55.8 10.1,47.9 15.6,34.5 23.5,42.4"/><polygon class="c2" points="10.1,47.9 2.2,40.1 15.6,34.5"/><polygon class="c1" points="2.2,40.1 2.2,29.0 15.6,23.5 15.6,34.5"/><polygon class="c1" points="2.2,29.0 2.2,17.9 15.6,23.5"/><polygon class="c1" points="2.2,17.9 10.1,10.1 23.5,15.6 15.6,23.5"/><polygon class="c1" points="10.1,10.1 17.9,2.2 23.5,15.6"/><polygon class="t" points="23.5,15.6 34.5,15.6 42.4,23.5 42.4,34.5 34.5,42.4 23.5,42.4 15.6,34.5 15.6,23.5"/><polygon class="hi" points="15.6,34.5 15.6,23.5 26.0,26.0"/><rect class="veil" x="0" y="0" width="58"/></svg>';
 function renderActs(){const el=$('acts');if(!el)return;el.innerHTML=P.slots.map((k,i)=>`<button class="rb act" data-k="${k}" aria-label="${UPS[k][0]}" title="${UPS[k][0]}">${GEM_SVG}<kbd>${KEYS[i]}</kbd><svg viewBox="0 0 24 24">${ACI[k]}</svg></button>`).join('')}
 $('acts').addEventListener('pointerdown',e=>{const b=e.target.closest('.act');if(b){e.preventDefault();castActive(b.dataset.k)}});
-function castActive(k){if(!P.alive||G.paused||P.roll>0)return;if(clsOf(k)!==P.weapon)return;if((P.acd[k]||0)>0)return;tallyStart();
+// a skill pressed while another is still playing waits for it to finish instead of cancelling it
+const skBusy=()=>!!(P.mv||P.xT>0||P.whirlT>0||P.quakeT>0||P.dashT>0||P.stormT>0||P.spinT>0);
+function castActive(k){if(!P.alive||G.paused||P.roll>0)return;if(clsOf(k)!==P.weapon)return;if((P.acd[k]||0)>0)return;if(skBusy()){P.qk=k;return}tallyStart();
   P.acd[k]=ACD[k](U[k])*CDM();P.acdMax=P.acdMax||{};P.acdMax[k]=P.acd[k];P.atkT=-1;P.p0=poseRead();
   if(k==='dashs'){const tg=P.tgt;let dx,dz;if(tg){dx=tg.x-P.x;dz=tg.z-P.z}else{dx=Math.sin(P.face);dz=Math.cos(P.face)}const L=Math.hypot(dx,dz)||1;P.ddx=dx/L;P.ddz=dz/L;P.dashT=.35;P.inv=Math.max(P.inv,.43);P.dHit=new Set();sfx('roll');sfx('swing')}
   if(k==='whirl'){P.whirlT=1.2;P.wtick=0;P.wfx=0;P.wsnd=0;P.wa=0}
@@ -1158,7 +1160,7 @@ function xBurst(){const bx=P.x+P.xdx*1.8,bz=P.z+P.xdz*1.8;streakFx(bx,1.2,bz,.75
 function quakeLine(){const dx=Math.sin(P.face),dz=Math.cos(P.face),set=new Set();shake=Math.max(shake,.3);sfx('slam');ringFx(P.x+dx*1.2,P.z+dz*1.2,EL[P.el].hex,.3,2,.3,.8);
   for(let i=0;i<8;i++){const d=1.6+i*1.05,x=clamp(P.x+dx*d+rnd(-.25,.25),-ARENA+.5,ARENA-.5),z=clamp(P.z+dz*d+rnd(-.25,.25),-ARENA+.5,ARENA-.5),m=new THREE.Mesh(quakeG,ARROW_M[P.el]);
     m.position.set(x,-2,z);m.rotation.set(rnd(-.3,.3),rnd(0,6),rnd(-.3,.3));m.scale.setScalar(rnd(.7,1)*(1+.1*U.quake));m.castShadow=true;scene.add(m);fx.push({m,t:-i*.035,life:.75,kind:'qspike',x,z,set,el:P.el,up:false})}}
-function tryNova(){if(!P.alive||P.charge<1||G.paused)return;P.charge=0;tallyStart();if(P.weapon==='bow'){P.stormT=1.7;storms.push({n:0,acc:0});sfx('levelUp');shake=.2;return}
+function tryNova(){if(!P.alive||P.charge<1||G.paused)return;if(skBusy()){P.qk='ULT';return}P.charge=0;tallyStart();if(P.weapon==='bow'){P.stormT=1.7;storms.push({n:0,acc:0});sfx('levelUp');shake=.2;return}
   startMove('blink');P.mv.lv=Math.min(3,1+U.nova);sfx('levelUp')} // swordsman ultimate = prism step
 $('nova').addEventListener('pointerdown',e=>{e.preventDefault();tryNova()});
 // titan boss every 4th wave
@@ -1291,7 +1293,7 @@ function reset(quiet){
   for(const e of enemies){scene.remove(e.g);if(e.ring)scene.remove(e.ring);if(e.slamRing)scene.remove(e.slamRing);if(e.line)scene.remove(e.line);if(e.tele)scene.remove(e.tele.g)}
   for(const a of arrows)scene.remove(a.m);for(const f of fx)scene.remove(f.m);for(const s of shards)scene.remove(s.m);for(const d of drops)scene.remove(d.m);for(const n of nums)n.el.remove();for(const p of eproj)scene.remove(p.m);for(const h of hazards)if(h.m)scene.remove(h.m);for(const f of falls)scene.remove(f.m);for(const o of xpOrbs)scene.remove(o.m);xpOrbs=[];
   storms=[];enemies=[];arrows=[];fx=[];shards=[];nums=[];drops=[];eproj=[];hazards=[];falls=[];for(const k in U)U[k]=0;for(const m of orbitM)scene.remove(m);orbitM=[];for(const t2 of turrets)scene.remove(t2.m);turrets=[];Object.assign(SKT,{bolt:1,pulse:2,meteor:3,turret:2,oa:0});
-  Object.assign(P,{x:0,z:0,vx:0,vz:0,kx:0,kz:0,hp:100,inv:0,hurtT:0,alive:true,deadT:0,cd:.4,atkT:-1,tgt:null,roll:0,rollCD:0,burn:0,chill:0,combo:0,comboT:0,max:100,lv:1,xp:0,need:7,charge:0,swings:0,spinT:0,novaT:0,rollMax:.95,stormT:0,stormN:0,stormAcc:0,slots:[],acd:{},dashT:0,whirlT:0,quakeT:0,dHit:new Set(),buff:null,shield:0,xT:0,mv:null});renderActs();
+  Object.assign(P,{qk:null,x:0,z:0,vx:0,vz:0,kx:0,kz:0,hp:100,inv:0,hurtT:0,alive:true,deadT:0,cd:.4,atkT:-1,tgt:null,roll:0,rollCD:0,burn:0,chill:0,combo:0,comboT:0,max:100,lv:1,xp:0,need:7,charge:0,swings:0,spinT:0,novaT:0,rollMax:.95,stormT:0,stormN:0,stormAcc:0,slots:[],acd:{},dashT:0,whirlT:0,quakeT:0,dHit:new Set(),buff:null,shield:0,xT:0,mv:null});renderActs();
   Object.assign(G,{waveT:0,time:0,kills:0,wave:1,spawnT:.6,best:0,paused:false,pendingLv:0,boss:null,dmg:0,slowmo:0,title:false,event:null,demo:false,noAttack:false});applyEvolve(1,true);$('pause').style.display='none';hpGhost=100;$('boss').style.display='none';$('lvl').style.display='none';renderXp();hero.play('idle');$('over').style.display='none';renderHp();showCombo();placeRocks(true);if(quiet)return;toast('wave <b>1</b>');sfx('wave');
   ELS.forEach((el,i)=>{const a=i/3*Math.PI*2+.5;spawnEnemy('shard',Math.cos(a)*11,Math.sin(a)*11,el)});
 }
@@ -1613,7 +1615,7 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
     if(hitE){a.hit.add(hitE);(hitE.isRock?hitRock(hitE,a.dmg||WEAP.bow.dmg):(hitEnemy(hitE,a.dmg||WEAP.bow.dmg,{x:px,z:pz,kb:a.big?7:2.5,el:a.el,bonus:a.bonus,kind:'bow',basic:!a.skill,crit:a.tcrit}),a.tcrit&&(ringFx(hitE.x,hitE.z,0xf5c76b,.4,2.6,.35,.95),ringFx(hitE.x,hitE.z,0xffffff,.2,1.4,.2,.9),streakFx(hitE.x,1.1,hitE.z,.75,3.6,{life:.35,w:1.2}),streakFx(hitE.x,1.1,hitE.z,-.75,3.6,{life:.35,w:1.2}),shake=Math.max(shake,.25),hs(.07),sfx('slam'))));sfx('arrowHit');ringFx(a.x,a.z,EL[a.el].hex,.2,1,.22,.8);if(a.pierce>0){a.pierce--;a.tgt=null}else{scene.remove(a.m);arrows=arrows.filter(o=>o!==a)}}
     else if(a.t>(a.big?1.4:1)||Math.abs(a.x)>ARENA+2||Math.abs(a.z)>ARENA+2){scene.remove(a.m);arrows=arrows.filter(o=>o!==a)}
   }
-  skillsStep(dt);tallyTick();
+  skillsStep(dt);tallyTick();if(P.qk&&!skBusy()&&P.alive&&P.roll<=0){const k=P.qk;P.qk=null;k==='ULT'?tryNova():castActive(k)}
   // ---- bow ultimate: starfall ----
   if(P.stormT>0)P.stormT-=raw;for(const sm of storms){sm.acc+=raw;while(sm.acc>=.075&&sm.n<22+2*U.multi){sm.acc-=.075;sm.n++;
     const pool=enemies.filter(e=>e.state!=='spawn'&&Math.hypot(e.x-P.x,e.z-P.z)<17);let tx,tz;
