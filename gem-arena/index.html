@@ -1687,7 +1687,7 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
   skillsStep(dt);tallyTick();if(P.qk&&!skBusy()&&P.alive&&P.roll<=0){const k=P.qk;P.qk=null;k==='ULT'?tryNova():castActive(k)}
   // ---- bow ultimate: starfall ----
   if(P.stormT>0)P.stormT-=raw;for(const sm of storms){sm.acc+=raw;while(sm.acc>=.075&&sm.n<22+2*U.multi){sm.acc-=.075;sm.n++;
-    const pool=enemies.filter(e=>e.state!=='spawn'&&Math.hypot(e.x-P.x,e.z-P.z)<17);let tx,tz;
+    const pool=[...enemies,...rocks].filter(e=>e.state!=='spawn'&&e.state!=='dead'&&Math.hypot(e.x-P.x,e.z-P.z)<17);let tx,tz; // gem rocks get arrows too
     if(pool.length){const e=pool[Math.floor(Math.random()*pool.length)];tx=e.x+rnd(-.6,.6);tz=e.z+rnd(-.6,.6)}else{tx=P.x+rnd(-6,6);tz=P.z+rnd(-6,6)}
     tx=clamp(tx,-ARENA+.5,ARENA-.5);tz=clamp(tz,-ARENA+.5,ARENA-.5);
     const m=new THREE.Mesh(arrowG,ARROW_M[P.el]);m.rotation.x=Math.PI/2;m.scale.setScalar(1.7);m.position.set(tx,14,tz);m.castShadow=true;scene.add(m);
@@ -1695,7 +1695,8 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
   for(const f of [...falls]){f.y-=40*dt;f.m.position.y=f.y;trail(f.x,f.y+.6,f.z,f.el,.25,1.2);
     if(f.y<=.3){scene.remove(f.m);falls=falls.filter(o=>o!==f);ringFx(f.x,f.z,EL[f.el].hex,.3,1.9,.25,.9);ringFx(f.x,f.z,0xffffff,.2,1.1,.18,.6);sfx('arrowHit');shake=Math.max(shake,.08);
       if(f.big){ringFx(f.x,f.z,EL[f.el].hex,.5,f.r*1.3,.4,.9);shake=Math.max(shake,.3);sfx('slam');for(let i=0;i<10;i++)ember(f.x+rnd(-1,1)*f.r*.6,rnd(.2,1.2),f.z+rnd(-1,1)*f.r*.6)}
-      for(const e of [...enemies]){if(e.state==='spawn'||e.state==='dead')continue;if(Math.hypot(e.x-f.x,e.z-f.z)<(f.r||1.4)+e.T.r)hitEnemy(e,f.dmg||28,{x:f.x,z:f.z,kb:f.big?8:3,el:f.el,bonus:1,kind:f.kind2||'storm'})}}}
+      for(const e of [...enemies]){if(e.state==='spawn'||e.state==='dead')continue;if(Math.hypot(e.x-f.x,e.z-f.z)<(f.r||1.4)+e.T.r)hitEnemy(e,f.dmg||28,{x:f.x,z:f.z,kb:f.big?8:3,el:f.el,bonus:1,kind:f.kind2||'storm'})}
+      for(const r of [...rocks])if(r.state!=='dead'&&Math.hypot(r.x-f.x,r.z-f.z)<(f.r||1.4)+r.T.r)hitRock(r,f.dmg||28)}}
   // ---- enemy projectiles ----
   for(const p of [...eproj]){p.t+=dt;p.x+=p.vx*dt;p.z+=p.vz*dt;p.m.position.set(p.x,p.y,p.z);p.m.rotation.x+=dt*8;p.m.rotation.y+=dt*6;
     let gone=p.t>4||Math.abs(p.x)>ARENA+1||Math.abs(p.z)>ARENA+1;
@@ -1820,8 +1821,8 @@ function starYaw(){let best=YAW,bs=-1; // start the shot from the side with noth
   for(let i=0;i<12;i++){const a=YAW+i*Math.PI/6,dx=Math.sin(a),dz=Math.cos(a);let cl=9;
     for(const o of [...rocks,...enemies]){if(o.state==='dead')continue;const rx=o.x-P.x,rz=o.z-P.z,along=rx*dx+rz*dz;if(along<.5||along>8)continue;cl=Math.min(cl,Math.abs(rx*dz-rz*dx)-o.T.r)}
     const sc=cl-.15*Math.abs(wrapA(a-YAW));if(sc>bs){bs=sc;best=a}}return best-.35}
-function starCam(LK,dt){const sc=G.starCine;if(!sc)return;sc.t+=dt;if(sc.t>2.1||!P.alive||G.title||G.bossIntro){G.starCine=null;return}
-  const t=sc.t,w=t<.3?ease(t/.3):t>1.6?1-ease(clamp((t-1.6)/.5)):1,u=ease(clamp((t-.6)/.7)),yaw=sc.yaw0+.35+.12*t, // matches the 1.7s starfall, barely turns (no dizziness)
+function starCam(LK,dt){const sc=G.starCine;if(!sc)return;sc.t+=dt;if(sc.t>1.6||!P.alive||G.title||G.bossIntro){G.starCine=null;return}
+  const t=sc.t,w=t<.25?ease(t/.25):t>1.15?1-ease(clamp((t-1.15)/.45)):1,u=ease(clamp((t-.45)/.5)),yaw=sc.yaw0+.35+.12*t, // matches the 1.7s starfall, barely turns (no dizziness)
     pitch=.32+(1.2-.32)*u,D=7.5+(camDist()*1.1-7.5)*u;
   const pos=new THREE.Vector3(P.x+Math.sin(yaw)*Math.cos(pitch)*D,Math.sin(pitch)*D,P.z+Math.cos(yaw)*Math.cos(pitch)*D);
   camera.position.lerp(pos,w);LK.lerp(new THREE.Vector3(P.x,2.4*(1-u)+.6*u,P.z),w)}
