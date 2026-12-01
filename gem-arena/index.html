@@ -1092,7 +1092,7 @@ const GEM_SVG='<svg class="gem" viewBox="0 0 58 58" aria-hidden="true"><polygon 
 function renderActs(){const el=$('acts');if(!el)return;el.innerHTML=P.slots.map((k,i)=>`<button class="rb act" data-k="${k}" aria-label="${UPS[k][0]}" title="${UPS[k][0]}">${GEM_SVG}<kbd>${KEYS[i]}</kbd><svg viewBox="0 0 24 24">${ACI[k]}</svg></button>`).join('')}
 $('acts').addEventListener('pointerdown',e=>{const b=e.target.closest('.act');if(b){e.preventDefault();castActive(b.dataset.k)}});
 // a skill pressed while another is still playing waits for it to finish instead of cancelling it
-const skBusy=()=>!!(P.mv||P.xT>0||P.whirlT>0||P.quakeT>0||P.dashT>0||P.stormT>0||P.spinT>0);
+const skBusy=()=>!!(P.mv||P.xT>0||P.whirlT>0||P.quakeT>0||P.dashT>0||P.stormT>1.2||G.starCine||P.spinT>0);
 function castActive(k){if(!P.alive||G.paused||P.roll>0)return;if(clsOf(k)!==P.weapon)return;if((P.acd[k]||0)>0)return;if(skBusy()){P.qk=k;return}tallyStart();
   P.acd[k]=ACD[k](U[k])*CDM();P.acdMax=P.acdMax||{};P.acdMax[k]=P.acd[k];P.atkT=-1;P.p0=poseRead();
   if(k==='dashs'){const tg=P.tgt;let dx,dz;if(tg){dx=tg.x-P.x;dz=tg.z-P.z}else{dx=Math.sin(P.face);dz=Math.cos(P.face)}const L=Math.hypot(dx,dz)||1;P.ddx=dx/L;P.ddz=dz/L;P.dashT=.35;P.inv=Math.max(P.inv,.43);P.dHit=new Set();sfx('roll');sfx('swing')}
@@ -1362,7 +1362,7 @@ function fireArrow(tgt){
 }
 
 // roll (dodge with i-frames)
-function tryRoll(){if(!P.alive||P.roll>0||P.rollCD>0||P.stormT>0)return;let dx=P.vx,dz=P.vz,L=Math.hypot(dx,dz);if(L<.5){dx=Math.sin(P.face);dz=Math.cos(P.face);L=1}
+function tryRoll(){if(!P.alive||P.roll>0||P.rollCD>0||P.stormT>1.2||G.starCine)return;let dx=P.vx,dz=P.vz,L=Math.hypot(dx,dz);if(L<.5){dx=Math.sin(P.face);dz=Math.cos(P.face);L=1}
   P.rdx=dx/L;P.rdz=dz/L;P.roll=.34;P.rsp=Math.max(12,moveSP()*1.7);P.rollCD=.95*Math.pow(.7,U.roll);P.rollMax=P.rollCD;P.inv=Math.max(P.inv,.38);P.atkT=-1;if(U.leap&&P.weapon==='bow'){P.tumble=true;ringFx(P.x,P.z,0xf5c76b,.3,1.6,.3,.8)}sfx('roll');$('roll').classList.remove('ready')}
 
 // ================= game state =================
@@ -1512,7 +1512,7 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
 
   // ---- player movement ----
   let ix=0,iz=0;
-  if(P.alive&&!(P.stormT>0)){ix=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)+joy.x;iz=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0)+joy.y}
+  if(P.alive&&!(P.stormT>1.2||G.starCine)){ix=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)+joy.x;iz=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0)+joy.y}
   const il=Math.hypot(ix,iz);if(il>1){ix/=il;iz/=il}
   const s=Math.sin(YAW),c=Math.cos(YAW),SP=moveSP(),k=1-Math.exp(-14*raw);
   P.vx+=((ix*c-iz*s)*SP-P.vx)*k;P.vz+=((-ix*s-iz*c)*SP-P.vz)*k;
@@ -1571,7 +1571,7 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
   // ---- hero animation ----
   const loco=!P.alive||P.hurtT>0?'hurt':moving||P.roll>0?'run':'idle';if(hero.current!==loco)hero.play(loco);
   sword.rotation.set(0,0,0);legs.forEach(l=>{l.rotation.y=0;l.rotation.z=0});hips.rotation.set(0,0,0);hips.position.y=HIPY;spine.rotation.set(0,0,0);neck.rotation.set(0,0,0);air.position.y=0;knees.forEach(k=>k.rotation.x=0);elbows.forEach(k=>k.rotation.set(-.12,0,0));arms.forEach(a=>a.rotation.set(0,0,a.userData.s*.1));
-  sword.userData.r.rotation.set(Math.PI/2-.5,0,0);hero.update(raw);hero.g.position.set(P.x,0,P.z);if(P.stormT>0)P.face=P.stormFace;hero.g.rotation.y=P.face; // starfall: facing locked
+  sword.userData.r.rotation.set(Math.PI/2-.5,0,0);hero.update(raw);hero.g.position.set(P.x,0,P.z);if(P.stormT>1.2||G.starCine)P.face=P.stormFace;hero.g.rotation.y=P.face; // starfall: facing locked
   if(P.roll>0){const rk=1-P.roll/.34;flip.rotation.x=Math.PI*2*ease(rk);air.position.y=.35*Math.sin(Math.PI*rk);legs.forEach(l=>l.rotation.x=-1.2);arms.forEach(a=>a.rotation.x=-1);knees.forEach(k=>k.rotation.x=1.6);elbows.forEach(k=>k.rotation.x=-1.2)}
   else if(P.alive&&P.hurtT<=0){
     if(P.weapon==='sword'){
@@ -1615,7 +1615,7 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
    if(XF.from){XF.t+=raw;const k=ease(clamp(XF.t/XF.d)),c=snapP(),f=XF.from;let i=0;for(const j of J){j.rotation.set(f[i]+(c[i]-f[i])*k,f[i+1]+(c[i+1]-f[i+1])*k,f[i+2]+(c[i+2]-f[i+2])*k);i+=3}
      hips.position.y=f[i]+(c[i]-f[i])*k;spine.scale.set(f[i+1]+(c[i+1]-f[i+1])*k,f[i+2]+(c[i+2]-f[i+2])*k,f[i+3]+(c[i+3]-f[i+3])*k);air.position.y=f[i+4]+(c[i+4]-f[i+4])*k;if(k>=1)XF.from=null}
    XF.shown=snapP();
-   if(P.stormT>0)P.face=P.stormFace;const off=hero.g.rotation.y-P.face;XF.fs=XF.fs===undefined?P.face:XF.fs+wrapA(P.face-XF.fs)*(1-Math.exp(-16*raw));hero.g.rotation.y=(P.roll>0?P.face:XF.fs)+off}
+   if(P.stormT>1.2||G.starCine)P.face=P.stormFace;const off=hero.g.rotation.y-P.face;XF.fs=XF.fs===undefined?P.face:XF.fs+wrapA(P.face-XF.fs)*(1-Math.exp(-16*raw));hero.g.rotation.y=(P.roll>0?P.face:XF.fs)+off}
   if(EVO.aura)EVO.aura.rotation.z+=dt*1.5;evoTick(t);
   if(P.stormT>0&&P.alive){const ch=ease(clamp((2.3-P.stormT)/1.1)),rel=P.stormT<=1.2,k=rel?Math.max(0,(P.stormT-.6)/.6):1; // starfall: draw hard at the sky, hold, release one big shot
     P.stormDraw=rel?0:.3+.7*ch;const d=P.stormDraw,th=APOSE.th*(.55+.45*ease(clamp((2.3-P.stormT)/.35))); // archer stance tilted up at the sky (?apose=A..D while Charlie picks)
