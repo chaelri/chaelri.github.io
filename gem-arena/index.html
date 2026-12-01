@@ -1969,7 +1969,12 @@ if(new URLSearchParams(location.search).has('dev'))window.__g={spawnEnemy,P,U,G,
 {const q=new URLSearchParams(location.search),L=+q.get('look');if(L&&!DEMO){G.look=true;document.body.classList.add('look');$('title').style.display='none';P.lv=L;applyEvolve(L,true);setWeapon(q.get('w')||'sword')}}
 window.__arena={P,G,U,spawnEnemy,startGame,togglePause,spawnBoss,gainXp,tryNova,castActive,pose:{poseOn,samp,SK_T,MV_T,blinkTL,GUARD,CUT,TL,sword},snd:{SND,SFILES},renderer,get enemies(){return enemies},get rocks(){return rocks},hitRock,get arrows(){return arrows},setWeapon,setElMode,hero};
 </script>
+<div id="rotate" aria-live="polite"><svg viewBox="0 0 64 64" width="64" height="64" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><rect x="20" y="8" width="24" height="44" rx="4"/><path d="M10 40a22 22 0 0 0 22 16M10 40l-2 8M10 40l8 1"/></svg><p>turn your phone sideways</p></div>
+<style>#rotate{display:none;position:fixed;inset:0;z-index:999;background:#2e2418;color:#FFF8EC;font:500 24px Fredoka,sans-serif;flex-direction:column;align-items:center;justify-content:center;gap:24px;text-align:center;padding:16px}
+@media (orientation:portrait) and (display-mode:standalone),(orientation:portrait) and (display-mode:fullscreen){#rotate{display:flex}}</style>
 <script>
+// installed app plays landscape: Android locks the screen, iOS shows the rotate screen above in portrait
+if(matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches&&screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(()=>{});
 if("serviceWorker" in navigator){const reg=()=>navigator.serviceWorker.register("sw.js").then(r=>{addEventListener("visibilitychange",()=>{if(!document.hidden)r.update().catch(()=>{})})}).catch(()=>{});
   if(document.readyState==="complete")reg();else addEventListener("load",reg);
   let had=!!navigator.serviceWorker.controller,done=false; // a new version took over: reload right away on the title screen, otherwise at the next title
