@@ -398,7 +398,7 @@ body.titling #roll,body.titling #nova,body.titling #acts{display:none!important}
 @media (pointer:coarse),(max-width:760px){#wvB b{font-size:61px}#wvB span{font-size:15px}#wvB{top:22%}}
 body.titling #wvB,body.titling #wvL{display:none}
 /* minimap: a photo of our own grass arena, live round dots on top */
-#mm{position:fixed!important;inset:64px 16px auto auto!important;width:176px!important;height:176px!important;z-index:5;pointer-events:none}
+#mm{position:fixed!important;inset:64px 16px auto auto!important;width:176px!important;height:176px!important;z-index:5;pointer-events:none;filter:drop-shadow(0 2px 8px rgba(40,30,10,.55))} /* same soft shadow as the HUD text */
 @media (pointer:coarse),(max-width:760px){#mm{inset:48px 10px auto auto!important;width:116px!important;height:116px!important}}
 /* phone landscape (installed app): HP strip sits bottom-centre between the joystick and the buttons, level-up cards in one row */
 @media (pointer:coarse) and (orientation:landscape) and (max-height:540px){
@@ -1006,7 +1006,7 @@ let mmAvg=[150,156,66];
 function mmBlade(c,x,y,b,h,k){const[r,gg,bb]=mmAvg,L=1.12+k*.14,D=.86,g=c.createLinearGradient(0,y-h,0,y);g.addColorStop(0,`rgb(${r*L|0},${gg*L|0},${bb*L|0})`);g.addColorStop(1,`rgb(${r*D|0},${gg*D|0},${bb*D|0})`);c.fillStyle=g;
   c.beginPath();c.moveTo(x-b/2,y);c.lineTo(x-b/2,y-h+b/2);c.arc(x,y-h+b/2,b/2,Math.PI,0);c.lineTo(x+b/2,y);c.closePath();c.fill()}
 function mmBlock(c,W,p,iw,front){const th=W*.05,y1=p+iw;
-  if(!front){c.fillStyle='rgba(40,30,10,.16)';c.beginPath();c.ellipse(W/2,y1+W*.05,iw*.56,W*.04,0,0,7);c.fill(); // soft shadow
+  if(!front){ // soft shadow
     // blades poking out of the top and sides (behind the surface)
     let i=0;for(let x=p-W*.02;x<p+iw+W*.02;x+=W*.04){const[a,b,k]=mmBl[i++%mmBl.length];mmBlade(c,x+a*W*.02,p+W*.05,W*(.06+.025*b),W*(.11+.06*a),k)}
     for(let y=p+W*.06;y<y1+W*.02;y+=W*.05){const[a,b,k]=mmBl[i++%mmBl.length];mmBlade(c,p-W*.012+a*W*.01,y+W*.04,W*(.06+.02*b),W*(.09+.05*a),k);const[a2,b2,k2]=mmBl[i++%mmBl.length];mmBlade(c,p+iw+W*.012-a2*W*.01,y+W*.04,W*(.06+.02*b2),W*(.09+.05*a2),k2)}
