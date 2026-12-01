@@ -774,8 +774,8 @@ function ringFx(x,z,col,r0,r1,life,op=.8){const m=new THREE.Mesh(ringG,new THREE
 function spawnEnemy(type,x,z,el=ELS[Math.floor(Math.random()*3)],o={}){
   const T=TYPES[type],g=new THREE.Group(),body=new THREE.Group();g.add(body);
   const golden=!T.boss&&!o.mini&&G.event&&G.event.type==='gold';
-  const W0=G.wave-1,elite=o.elite||(!T.boss&&!o.mini&&G.wave>=2&&Math.random()<.1+.02*G.wave),LW=Math.max(0,W0-4),MX=Math.round(T.hp*1.5*(1+.25*W0)*1.11**LW*(T.boss?1.6+.08*W0:1)*(elite?2.5:1)*(o.mini?.4:1)),DM=(1+.08*W0)*1.035**LW*(elite?1.4:1),SPD=Math.min(1.4,1+.03*W0)*(elite?1.12:1);
-  const cols=golden?['#FFE08A','#9a6a0a']:ECOL[el][type],flash={value:0},mesh=new THREE.Mesh(tGeo[type],gemMat(cols[0],cols[1],.8,flash,'#ffffff'));mesh.scale.setScalar(T.size);mesh.castShadow=true;body.add(mesh);
+  const W0=G.wave-1,elite=o.elite||(!T.boss&&!o.mini&&G.wave>=2&&Math.random()<.1+.02*G.wave),LW=Math.max(0,W0-4),MX=Math.round(T.hp*1.5*(1+.25*W0)*1.11**LW*(T.boss?1.6+.08*W0:1)*(elite?2.5:1)*(o.mini?.4:1)*(o.fast?.55:1)),DM=(1+.08*W0)*1.035**LW*(elite?1.4:1),SPD=Math.min(1.6,1.12+.04*W0)*(elite?1.12:1)*(o.fast?1.85:1);
+  const cols=golden?['#FFE08A','#9a6a0a']:o.fast?['#f4fbff',ECOL[el][type][1]]:ECOL[el][type],flash={value:0},mesh=new THREE.Mesh(tGeo[type],gemMat(cols[0],cols[1],.8,flash,'#ffffff'));mesh.scale.setScalar(T.size);mesh.castShadow=true;body.add(mesh);
   const ice=new THREE.Mesh(tGeo[type],new THREE.MeshBasicMaterial({color:0xcfefff,transparent:true,opacity:0,depthWrite:false}));ice.scale.setScalar(T.size*1.12);body.add(ice);
   decorate(type,body,T,cols);const v=T.tele?(o.v||['line','circle','cross'][Math.floor(Math.random()*3)]):null;if(v)teleDecor(body,T,cols,v);
   const bar=new THREE.Group(),inner=new THREE.Group();bar.add(inner);
@@ -783,9 +783,9 @@ function spawnEnemy(type,x,z,el=ELS[Math.floor(Math.random()*3)],o={}){
   bar.position.y=T.size*1.2+.6;g.add(bar);if(T.boss)bar.scale.setScalar(1.9);
   const root=new THREE.Mesh(ringG,new THREE.MeshBasicMaterial({color:0x5fe08f,transparent:true,opacity:0,depthWrite:false}));root.rotation.x=-Math.PI/2;root.position.y=.04;root.scale.setScalar(T.r*1.4);g.add(root);
   if(elite){mesh.scale.setScalar(T.size*1.2);const gr=new THREE.Mesh(ringG,new THREE.MeshBasicMaterial({color:0xf5c76b,transparent:true,opacity:.85,depthWrite:false}));gr.rotation.x=-Math.PI/2;gr.position.y=.05;gr.scale.setScalar(T.r*1.8);g.add(gr)}
-  if(o.mini)mesh.scale.setScalar(T.size*.75);
+  if(o.mini)mesh.scale.setScalar(T.size*.75);if(o.fast)mesh.scale.setScalar(T.size*.8);
   g.position.set(x,-1.6,z);scene.add(g);sfx('spawn');
-  enemies.push({type,T,el,g,body,ice,flash,hp:MX,ghost:MX,max:MX,dm:DM,haste:Math.min(1.7,1+.03*LW),sp:SPD,elite,golden,mini:!!o.mini,v,aura:T.boss?1.6:T.tele?.9:elite?1:T.slam?.5:(T.ram||T.mage)?.4:0,ghostWait:0,shakeT:0,pop:0,x,z,kx:0,kz:0,state:'spawn',t:0,cd:.8+Math.random()*.8,face:Math.atan2(P.x-x,P.z-z),
+  enemies.push({type,T,el,g,body,ice,flash,hp:MX,ghost:MX,max:MX,dm:DM,haste:Math.min(1.7,1+.03*LW),sp:SPD,elite,golden,mini:!!o.mini,fast:!!o.fast,v,aura:T.boss?1.6:T.tele?.9:elite?1:T.slam?.5:(T.ram||T.mage)?.4:0,ghostWait:0,shakeT:0,pop:0,x,z,kx:0,kz:0,state:'spawn',t:0,cd:.8+Math.random()*.8,face:Math.atan2(P.x-x,P.z-z),
     bar,inner,ghostM:ghost,fill,rootM:root,ph:Math.random()*6,burn:0,burnTick:0,chill:0,chillN:0,frozen:0,root:0,natN:0,ring:ringFx(x,z,EL[el].hex,.3,1.4*T.size,.8,.9)});
 }
 const shardG=gemGeo([[0,0],[.12,.06],[.13,.25],[0,.38]],4);
@@ -1331,7 +1331,10 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
   if(P.alive&&!G.demo){G.spawnT-=dt;if(G.spawnT<=0){G.spawnT=Math.max(.55,2.3-G.wave*.25);const cap=G.boss?6:Math.min(6+G.wave*2,22);
     const n=enemies.length<cap?1+(Math.random()<.25+G.wave*.06?1:0):0;
     for(let i=0;i<n;i++){let x=0,z=0;for(let k=0;k<12;k++){x=rnd(-1,1)*(ARENA-2);z=rnd(-1,1)*(ARENA-2);if(Math.hypot(x-P.x,z-P.z)>9)break}
-      const r=Math.random();spawnEnemy(G.wave>=2&&r<.1+G.wave*.025?'golem':G.wave>=2&&r<.28?'spitter':G.wave>=3&&r<.38?'ram':G.wave>=3&&r<.46?'mage':G.wave>=4&&r<.56?'caster':r<.66?'bouncer':'shard',x,z)}}}
+      const r=Math.random(),ty=G.wave>=2&&r<.1+G.wave*.025?'golem':G.wave>=2&&r<.28?'spitter':G.wave>=3&&r<.38?'ram':G.wave>=3&&r<.46?'mage':G.wave>=4&&r<.56?'caster':r<.66?'bouncer':'shard';
+      const fast=(ty==='shard'||ty==='bouncer')&&G.wave>=2&&Math.random()<Math.min(.45,.12+.04*G.wave); // darts: fast, fragile, white-hot
+      if(fast&&G.wave>=3&&Math.random()<.3){const el=ELS[Math.floor(Math.random()*3)];for(let j=0;j<3;j++)spawnEnemy('shard',clamp(x+rnd(-1.5,1.5),-ARENA+2,ARENA-2),clamp(z+rnd(-1.5,1.5),-ARENA+2,ARENA-2),el,{fast:true})}
+      else spawnEnemy(ty,x,z,undefined,{fast})}}}
 
   // ---- player movement ----
   let ix=0,iz=0;
@@ -1503,7 +1506,7 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
         if(T.mage)e.body.position.y=.35+Math.sin(e.ph*2.5)*.12}
       if(e.state==='chase'&&!stuck)e.body.rotation.x=angLerp(e.body.rotation.x,mv>0?.12:0,1-Math.exp(-6*dt));
     }
-    e.g.position.x=e.x;e.g.position.z=e.z;e.body.rotation.y=e.face;
+    e.g.position.x=e.x;e.g.position.z=e.z;e.body.rotation.y=e.face;if(e.fast&&e.state!=='spawn'&&Math.random()<.5)trail(e.x,.6,e.z,e.el,.3,.7);
     e.flash.value=Math.max(0,e.flash.value-(e.bf||0)-dt*5);e.bf=e.burn>0?Math.random()*.08:0;e.flash.value+=e.bf; // burn flicker replaces last frame's instead of stacking (it used to build up to solid white)
     if(e.slamRing)e.slamRing.position.set(e.x,.03,e.z);
     if(e.aura&&e.state!=='spawn'){e.smT=(e.smT||0)-dt;if(e.smT<=0){e.smT=.17/e.aura;smoke(e)}}
