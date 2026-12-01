@@ -1004,13 +1004,13 @@ function waveBanner(w){const b=$('wvB');b.innerHTML=w%4===0?`<b>wave <i>${w}</i>
 // ---- minimap ----
 const MMS=document.createElement('canvas');MMS.width=MMS.height=256;const mmSx=MMS.getContext('2d'),mmCv=$('mm'),mmC=mmCv.getContext('2d'),MMR=new THREE.WebGLRenderTarget(256,256),mmBuf=new Uint8Array(256*256*4);
 const MMH=ARENA*1.12,mmCam=new THREE.OrthographicCamera(-MMH,MMH,MMH,-MMH,1,120);let mmReady=false,mmT=0;
-const MMV=new URLSearchParams(location.search).get('mm')||'G',M3=new URLSearchParams(location.search).get('m3')||'1',mmLook=new THREE.PerspectiveCamera(30,1,1,200);
+const MMV=new URLSearchParams(location.search).get('mm')||'G',M3=new URLSearchParams(location.search).get('m3')||'0', /* 0 = Charlie's pick: flat grass, round plant-top edge, no 3D */mmLook=new THREE.PerspectiveCamera(30,1,1,200);
 function mmSnap(){ // background = a close-up of our own grass, at the game camera's angle (cozy, same scale as in game)
   mmCam.position.set(0,60,0);mmCam.up.set(-Math.sin(YAW),0,-Math.cos(YAW));mmCam.lookAt(0,0,0);mmCam.updateMatrixWorld(); // only used to place the dots
   const D=8;mmLook.position.set(Math.sin(YAW)*Math.cos(PITCH)*D,Math.sin(PITCH)*D,Math.cos(YAW)*Math.cos(PITCH)*D);mmLook.lookAt(0,0,0);mmLook.updateMatrixWorld();
   const hid=[hero.g,TM.g,TM.chev,...enemies.map(e=>e.g),...rocks.map(r=>r.g),...fx.map(f=>f.m)].filter(o=>o&&o.visible);hid.forEach(o=>o.visible=false);const fog=scene.fog;scene.fog=null;const up0=GU.uP.value.clone();GU.uP.value.set(999,999); // no grass bending where the hero stands
   const prev=renderer.getRenderTarget();renderer.setRenderTarget(MMR);renderer.clear();renderer.render(scene,mmLook);GU.uP.value.copy(up0);renderer.readRenderTargetPixels(MMR,0,0,256,256,mmBuf);renderer.setRenderTarget(prev);
-  hid.forEach(o=>o.visible=true);scene.fog=fog;const im=mmSx.createImageData(256,256);for(let y=0;y<256;y++)im.data.set(mmBuf.subarray((255-y)*1024,(256-y)*1024),y*1024);mmSx.putImageData(im,0,0);setTimeout(mm3dSnap,0);{let r=0,g=0,b=0,n=0;for(let i=0;i<mmBuf.length;i+=16){r+=mmBuf[i];g+=mmBuf[i+1];b+=mmBuf[i+2];n++}mmAvg=[r/n,g/n,b/n]}mmReady=true}
+  hid.forEach(o=>o.visible=true);scene.fog=fog;const im=mmSx.createImageData(256,256);for(let y=0;y<256;y++)im.data.set(mmBuf.subarray((255-y)*1024,(256-y)*1024),y*1024);mmSx.putImageData(im,0,0);if(new URLSearchParams(location.search).has('mm3d'))setTimeout(mm3dSnap,0);{let r=0,g=0,b=0,n=0;for(let i=0;i<mmBuf.length;i+=16){r+=mmBuf[i];g+=mmBuf[i+1];b+=mmBuf[i+2];n++}mmAvg=[r/n,g/n,b/n]}mmReady=true}
 const mmV=new THREE.Vector3(),MM3=document.createElement('canvas');MM3.width=MM3.height=256;const mm3x=MM3.getContext('2d');let mm3Ready=false;
 const MMB_R=8,MMB_H=MMB_R+2.1; // grass top half-size, camera half-size (room for the bush ring)
 function mm3dSnap(){ // the minimap is an actual little 3D object: our grass on top, real hedge bushes (same mesh + material) around the edge, lit like the arena
