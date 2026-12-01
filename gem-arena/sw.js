@@ -6,12 +6,15 @@
 //   - three.js + addons (jsdelivr) and Google Fonts: cache first, refreshed in the background.
 //   - Sound effects: cache first, never revalidated (bump SFX_CACHE if they change).
 
-const DEPLOYMENT_ID = "ga-" + Date.now();
-const SHELL_CACHE = "gem-arena-" + DEPLOYMENT_ID;
+// One fixed shell cache. (A Date.now() name made a new cache every time the browser restarted the worker,
+// and caches.match() then served the OLDEST copy on a slow network - a stale, crashing build.)
+// Bump SW_VERSION on any change to this file; network-first keeps the shell itself fresh.
+const SW_VERSION = 2;
+const SHELL_CACHE = "gem-arena-shell";
 const CDN_CACHE = "gem-arena-cdn-v1";
 const SFX_CACHE = "gem-arena-sfx-v1";
 const KEEP = new Set([CDN_CACHE, SFX_CACHE]);
-const NET_TIMEOUT_MS = 3500;
+const NET_TIMEOUT_MS = 6000; // the game page is big; give a slow connection more time before falling back
 const WEAK_WINDOW_MS = 30000;
 let weakUntil = 0;
 
@@ -60,7 +63,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter((k) => k !== SHELL_CACHE && !KEEP.has(k)).map((k) => caches.delete(k)));
+    await Promise.all(keys.filter((k) => k !== SHELL_CACHE && !KEEP.has(k)).map((k) => caches.delete(k))); // also clears the old gem-arena-ga-* piles
     await self.clients.claim();
   })());
 });
@@ -103,9 +106,11 @@ function networkWithTimeout(event, req, fallbackUrl) {
     return res;
   });
   event.waitUntil(network.catch(() => {}));
-  const fromCache = async () =>
-    (await caches.match(req, { ignoreSearch: req.mode === "navigate" })) ||
-    (fallbackUrl && ((await caches.match(fallbackUrl)) || (await caches.match("./")))) || null;
+  const fromCache = async () => {
+    const shell = await caches.open(SHELL_CACHE); // only our one shell cache, never an old leftover
+    return (await shell.match(req, { ignoreSearch: req.mode === "navigate" })) ||
+      (fallbackUrl && ((await shell.match(fallbackUrl)) || (await shell.match("./")))) || null;
+  };
   return new Promise((resolve) => {
     let settled = false;
     const finish = (res) => { if (!settled && res) { settled = true; resolve(res); } };
