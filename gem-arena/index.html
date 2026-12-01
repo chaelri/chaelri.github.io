@@ -137,7 +137,7 @@ body.hpS3 #hpFill,body.hpS4 #hpFill,body.hpS5 #hpFill,body.hpS7 #hpFill{backgrou
 .card2 kbd{position:absolute;top:16px;right:16px;font:600 12px/16px Fredoka,sans-serif;padding:0 6px;border-radius:6px;background:var(--sel);color:var(--mute)}
 .card2 i{font-style:normal;font-size:12px;color:#94650C;margin-top:auto}
 @media (pointer:coarse),(max-width:760px){#cards{grid-template-columns:1fr;width:min(360px,calc(100vw - 32px))}#lvl h2{font-size:38px}#boss{top:auto;bottom:16px;width:calc(100% - 200px)}#nova{position:fixed;right:32px;bottom:168px;width:56px;height:56px}}
-body.titling #hud,body.titling #stats,body.titling #combo,body.titling #pz,body.titling #stB,body.titling #joy{display:none!important}
+body.titling #mm,body.titling #hud,body.titling #stats,body.titling #combo,body.titling #pz,body.titling #stB,body.titling #joy{display:none!important}
 #skills{position:fixed;bottom:104px;left:50%;transform:translateX(-50%);display:flex;gap:8px;pointer-events:none}
 #skills .sk{width:44px;height:44px;border-radius:50%;position:relative;display:grid;place-items:center;color:var(--text);background:conic-gradient(var(--gold) calc(var(--p,1)*360deg),var(--sel) 0)}
 #skills .sk::before{content:'';position:absolute;inset:3px;border-radius:50%;background:var(--card)}
@@ -228,7 +228,7 @@ body.intro #stats{animation:hudIn .6s .5s both cubic-bezier(.2,.8,.2,1);--dy:-24
 #xF i{position:absolute;left:0;top:-7px;width:280px;height:14px;border-radius:999px;background:linear-gradient(90deg,rgba(255,255,255,0),#fff 30%,#FFE08A 70%,rgba(255,224,138,0));box-shadow:0 0 18px rgba(255,236,190,.9);transform-origin:0 50%}
 
 #over{background:radial-gradient(ellipse 80% 70% at 50% 50%,rgba(30,20,12,.78),rgba(30,20,12,.5))}#over .os{gap:16px 48px}
-body:has(#over[style*="grid"]) :is(#hud,#stats,#skills,#combo,#stB,#pz,#snd,#edges,#bossMk,#boss){opacity:0!important;pointer-events:none}
+body:has(#over[style*="grid"]) :is(#hud,#stats,#skills,#combo,#stB,#pz,#snd,#edges,#bossMk,#boss,#mm){opacity:0!important;pointer-events:none}
 /* passive skills: small emerald gems, level as a cream number */
 #skills .sk{--c1:#d6fff4;--c2:#8ff0d4;--c3:#3fd3a5;--c4:#17a07a;--c5:#0b5e47;width:40px;height:40px;border-radius:0;background:none;filter:drop-shadow(0 3px 4px rgba(30,22,12,.45))}
 #skills .sk::before{display:none}
@@ -391,6 +391,9 @@ body.barG .rb.nova.full{animation:gemPulse 1s ease-in-out infinite alternate}
 @media (max-width:760px){#title h1{font-size:72px}#title h1 .mark{width:48px;height:58px}#title .sw2{gap:16px;height:56px}#title .sw2 button{width:32px;height:38px}#title #play{font-size:24px}}
 body.titling #roll,body.titling #nova,body.titling #acts{display:none!important}
 
+/* minimap: a photo of our own grass arena, live round dots on top */
+#mm{position:fixed!important;inset:72px 16px auto auto!important;width:152px!important;height:152px!important;border-radius:50%;z-index:5;pointer-events:none;box-shadow:0 0 0 3px rgba(255,248,236,.85),0 0 0 5px rgba(46,36,24,.25),0 6px 16px rgba(30,20,10,.35)}
+@media (pointer:coarse),(max-width:760px){#mm{inset:56px 12px auto auto!important;width:96px!important;height:96px!important}}
 /* phone landscape (installed app): HP strip sits bottom-centre between the joystick and the buttons, level-up cards in one row */
 @media (pointer:coarse) and (orientation:landscape) and (max-height:540px){
   #hud,body.hudB #hud{top:auto;bottom:calc(16px + env(safe-area-inset-bottom));left:0;right:0;margin:0 auto;width:min(420px,calc(100vw - 420px))}
@@ -402,7 +405,7 @@ body.titling #roll,body.titling #nova,body.titling #acts{display:none!important}
 </style>
 </head>
 <body class="hudB bar2 barG">
-<div id="nums"></div><div id="edges"><div id="bossMk"><i class="pt"></i><i class="bl"><canvas id="bmC" width="128" height="128"></canvas></i><svg class="cr" viewBox="0 0 26 20"><path d="M3 15l2.6-9 5 5.5L13 3l2.4 8.5 5-5.5 2.6 9z" fill="#FBBF24" stroke="#8a5a08" stroke-width="1.4" stroke-linejoin="round"/><rect x="3" y="15" width="20" height="3.2" rx="1" fill="#e9a91c" stroke="#8a5a08" stroke-width="1.2"/></svg></div></div>
+<canvas id="mm" width="264" height="264" aria-label="minimap"></canvas><div id="nums"></div><div id="edges"><div id="bossMk"><i class="pt"></i><i class="bl"><canvas id="bmC" width="128" height="128"></canvas></i><svg class="cr" viewBox="0 0 26 20"><path d="M3 15l2.6-9 5 5.5L13 3l2.4 8.5 5-5.5 2.6 9z" fill="#FBBF24" stroke="#8a5a08" stroke-width="1.4" stroke-linejoin="round"/><rect x="3" y="15" width="20" height="3.2" rx="1" fill="#e9a91c" stroke="#8a5a08" stroke-width="1.2"/></svg></div></div>
 <div id="vig"></div><div id="burnV"></div><script>window.burnV=document.getElementById("burnV")</script>
 <div id="stats" class="panel"><div><b id="waveT">1</b><small>wave</small><span class="wb"><i id="wbF"></i></span></div><div><b id="killT">0</b><small>kills</small></div><div><b id="timeT">0:00</b><small>time</small></div></div>
 <button id="stB" class="panel" aria-label="Stats" title="stats (tab)"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-7"/></svg></button>
@@ -974,6 +977,25 @@ function bossPortrait(b){if(b._pic||b.state==='spawn')return;b._pic=1; // a stil
   const prev=renderer.getRenderTarget();renderer.setRenderTarget(BPR);renderer.clear();renderer.render(scene,bpCam);renderer.readRenderTargetPixels(BPR,0,0,128,128,bpBuf);renderer.setRenderTarget(prev);
   renderer.setClearColor(cc,ca);b.bar.visible=bv;hl.forEach(h=>h.visible=true);hid.forEach(o=>o.visible=true);scene.background=bg;scene.fog=fog;
   const d=bpImg.data;for(let y=0;y<128;y++)d.set(bpBuf.subarray((127-y)*512,(128-y)*512),y*512);bpCtx.putImageData(bpImg,0,0)}
+// ---- minimap ----
+const MMS=document.createElement('canvas');MMS.width=MMS.height=256;const mmSx=MMS.getContext('2d'),mmCv=$('mm'),mmC=mmCv.getContext('2d'),MMR=new THREE.WebGLRenderTarget(256,256),mmBuf=new Uint8Array(256*256*4);
+const MMH=ARENA*1.12,mmCam=new THREE.OrthographicCamera(-MMH,MMH,MMH,-MMH,1,120);let mmReady=false,mmT=0;
+function mmSnap(){ // one top-down photo of the arena (ground, grass, hedges, trees), turned to match the game camera
+  mmCam.position.set(0,60,0);mmCam.up.set(-Math.sin(YAW),0,-Math.cos(YAW));mmCam.lookAt(0,0,0);mmCam.updateMatrixWorld();
+  const hid=[hero.g,TM.g,TM.chev,...enemies.map(e=>e.g),...rocks.map(r=>r.g),...fx.map(f=>f.m)].filter(o=>o&&o.visible);hid.forEach(o=>o.visible=false);const fog=scene.fog;scene.fog=null;
+  const prev=renderer.getRenderTarget();renderer.setRenderTarget(MMR);renderer.clear();renderer.render(scene,mmCam);renderer.readRenderTargetPixels(MMR,0,0,256,256,mmBuf);renderer.setRenderTarget(prev);
+  hid.forEach(o=>o.visible=true);scene.fog=fog;const im=mmSx.createImageData(256,256);for(let y=0;y<256;y++)im.data.set(mmBuf.subarray((255-y)*1024,(256-y)*1024),y*1024);mmSx.putImageData(im,0,0);mmReady=true}
+const mmV=new THREE.Vector3();
+function mmDraw(dt){if(G.title||!mmReady)return;mmT-=dt;if(mmT>0)return;mmT=1/20;const W=mmCv.width,c=mmC,R=W/2;
+  c.clearRect(0,0,W,W);c.save();c.beginPath();c.arc(R,R,R,0,7);c.clip();c.drawImage(MMS,0,0,W,W);
+  const vg=c.createRadialGradient(R,R,R*.6,R,R,R);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(30,20,10,.35)');c.fillStyle=vg;c.fillRect(0,0,W,W);
+  const pt=(x,z)=>{mmV.set(x,0,z).project(mmCam);return[(mmV.x+1)/2*W,(1-mmV.y)/2*W]};
+  const dot=(x,z,r,fill,ring,rw=2)=>{const[u,v]=pt(x,z);c.beginPath();c.arc(u,v,r,0,7);c.fillStyle=fill;c.fill();if(ring){c.lineWidth=rw;c.strokeStyle=ring;c.stroke()}};
+  for(const r of rocks)if(r.state!=='dead')dot(r.x,r.z,W*.032,'#c9bcff','rgba(74,60,134,.9)',2);
+  for(const e of enemies){if(e.state==='dead'||e.T.boss)continue;dot(e.x,e.z,W*(e.elite?.03:.022),EL[e.el].c,'rgba(255,255,255,.9)',1.5)}
+  if(G.boss){dot(G.boss.x,G.boss.z,W*.055,'#ff1f48','#F5C76B',3)}
+  {const[u,v]=pt(P.x,P.z),[u2,v2]=pt(P.x+Math.sin(P.face),P.z+Math.cos(P.face));c.save();c.translate(u,v);c.rotate(Math.atan2(u2-u,-(v2-v)));c.beginPath();c.moveTo(0,-W*.085);c.lineTo(W*.058,W*.05);c.lineTo(0,W*.026);c.lineTo(-W*.058,W*.05);c.closePath();c.fillStyle='#ff9cc8';c.fill();c.lineWidth=2.5;c.strokeStyle='#fff';c.stroke();c.restore()}
+  c.restore()}
 function drawNums(dt){for(const n of [...nums]){n.t+=dt;if(!n.stick){n.vy+=760*dt;n.ox+=n.vx*dt;n.oy+=n.vy*dt}v3.set(n.x,n.y,n.z).project(camera);
   const u=n.t,qa=u<.08?u/.08:0,qb=u>=.08&&u<.16?(u-.08)/.08:0,qc=u>=.16&&u<.26?(u-.16)/.1:0, // sticker squash: wide, tall, settle
     pop=u<.08?`${.2+1.15*qa},${.2+.55*qa}`:u<.16?`${1.35-.5*qb},${.75+.45*qb}`:u<.26?`${.85+.15*qc},${1.2-.2*qc}`:'1,1',sh=n.big&&n.t<.2?rnd(-3,3):0;
@@ -1424,6 +1446,7 @@ ringFx(px+Math.sin(fa)*.9,pz+Math.cos(fa)*.9,0xffffff,.3,2,.35,.9);
     const k=u-1.6;if(!PK.hitS&&k>.4){PK.hitS=true;sfx('arrowHit')}if(k<.1)PK.hitS=false;flyA.visible=k<.45;flyA.position.copy(PK.p0).addScaledVector(PK.dir,k*28)}
   sp.needsUpdate=true}
 function startGame(){G.keepRocks=!!G.title; // the rocks from the hero picker stay put into the run
+  setTimeout(mmSnap,60); // minimap background: a photo of the arena
   hero.g.visible=true;hero.setPalette(G.cls==='bow'?'cyan':'rose');$('xF').style.display='none';flyA.visible=false;sword.userData.r.rotation.set(Math.PI/2-.5,0,0);G.pick=false;hero2.g.visible=false;hero.g.scale.setScalar(1);{const tD=camDist(),gD=(innerWidth<innerHeight?34:24)*(1+.22*(G.eagleZ||0));G.intro0=clamp(tD/gD,.3,1)}G.intro=0;document.body.classList.add('intro');setTimeout(()=>document.body.classList.remove('intro'),2200);backSword.visible=backBow.visible=false;$('title').style.display='none';$('cls').style.display='none';G.title=false;document.body.classList.remove('titling');reset();P.face=YAW;setWeapon(G.cls);P.idleT=1;sword.visible=bow.visible=false;backSword.visible=G.cls==='sword';backBow.visible=G.cls==='bow'} // start with the weapon already on the back (no flash in hand)
 try{G.cls=localStorage.getItem('gemArenaCls')||'sword'}catch(e){G.cls='sword'}
 function showClass(){hero.setPalette('rose');if(G.tCls==='bow'){hero2.g.rotation.y=hero.g.rotation.y;hero2.g.position.set(P.x,0,P.z)}const tt=$('title');tt.animate([{opacity:1},{opacity:0}],{duration:250}).onfinish=()=>{tt.style.display='none'};$('cls').style.display='grid';G.pick=true;G.pk=0;G.clsShown=null;G.clsHot=false;G.clsArm=performance.now()+900;markCls(G.cls);document.querySelectorAll('#cls .cl').forEach(b=>b.classList.remove('on'))}
@@ -1902,7 +1925,7 @@ renderer.setAnimationLoop(()=>{let real=clock.getDelta();if(FPS_CAP){acc0+=real;
     if(G.going!=null){G.going+=raw;const g=ease(clamp(G.going/.7)),me=G.cls==='bow'?hero2:hero,ot=me===hero?hero2:hero;me.g.position.x+=(P.x-me.g.position.x)*g;me.g.position.z+=(P.z-me.g.position.z)*g;me.g.scale.setScalar(1.12-.12*g);ot.g.scale.setScalar(.88*(1-g));me.g.rotation.y+=(YAW-me.g.rotation.y)*g;if(G.goEnd==null){const L=G.goOn==='sword'?[3.4,2.2]:[2.4,2.4],u=G.goOn?(t-(PK.t0||0))%L[0]:L[1];G.goEnd=Math.max(.7,G.goOn?L[1]-u:0)} // let a running pick animation finish before the arena takes over
       if(G.going>=G.goEnd){G.going=null;G.goOn=null;startGame()}}}
   else if(G.title&&si===0){hero2.g.visible=false;hero.g.scale.setScalar(1);hero.update(raw);if(P.weapon==='sword'){const ar=armR.rotation,er=elR.rotation;armL.rotation.set(ar.x,-ar.y,-ar.z);elL.rotation.set(er.x,-er.y,-er.z);armR.rotation.set(0,0,armR.userData.s*.1);elR.rotation.set(-.12,0,0)}sword.visible=bow.visible=false;backSword.visible=P.weapon==='sword';backBow.visible=P.weapon==='bow';hero.g.position.set(P.x,0,P.z);hero.g.rotation.y=YAW+Math.sin(t*.5)*.35;if(G.look){if(EVO.aura)EVO.aura.rotation.z+=raw*1.5;evoTick(t)}}}
-  raw=real;if(G.intro<1)G.intro=Math.min(1,G.intro+raw/1.3);tickGems(t);GU.uT.value=t;GU.uP.value.set(P.x,P.z);camStep(raw);burnTint(t);composer.render();if(window.__arena&&__arena.onFrame)__arena.onFrame(renderer.domElement);drawNums(raw);drawEdges();
+  raw=real;if(G.intro<1)G.intro=Math.min(1,G.intro+raw/1.3);tickGems(t);GU.uT.value=t;GU.uP.value.set(P.x,P.z);camStep(raw);burnTint(t);composer.render();if(window.__arena&&__arena.onFrame)__arena.onFrame(renderer.domElement);drawNums(raw);mmDraw(raw);drawEdges();
   hudT+=raw;if(hudT>.25){hudT=0;const pop=(el,v)=>{if(el.textContent!==String(v)){el.textContent=v;el.animate([{transform:'scale(1.45)'},{transform:'scale(1)'}],{duration:260,easing:'cubic-bezier(.2,.8,.2,1.4)'})}};pop($('killT'),G.kills);pop($('waveT'),G.wave);$('timeT').textContent=fmt(G.time);$('wbF').style.width=(((G.waveT||0)%25)/25*100)+'%';{const cdm={bolt:2.5,pulse:5.5-.75*U.pulse,meteor:6.5-(U.meteor-1),turret:12-1.5*(U.turret-1)},own=['orbit','bolt','pulse','meteor','turret'].filter(k=>U[k]),key=own.map(k=>k+U[k]).join(),box=$('skills');
   if(box.dataset.key!==key){box.dataset.key=key;box.innerHTML=own.map(k=>`<span class="sk" data-k="${k}" title="${UPS[k][0]} · lv ${U[k]}">${GEM_SVG}<svg viewBox="0 0 24 24">${SKI[k]}</svg><b>${U[k]}</b></span>`).join('')}
   box.querySelectorAll('.sk').forEach(el=>{const k=el.dataset.k;el.style.setProperty('--p',k==='orbit'?1:clamp(1-Math.max(0,SKT[k])/cdm[k]))})}$('nova').classList.toggle('full',P.charge>=1)}
