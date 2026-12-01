@@ -1013,12 +1013,14 @@ function mmBlock(c,W,p,iw,front){const th=W*.05,y1=p+iw;
     return}
   // front row of blades along the bottom edge (in front of the surface), so the edge is all grass
   let i=60;for(let x=p-W*.01;x<p+iw+W*.02;x+=W*.042){const[a,b,k]=mmBl[i++%mmBl.length];mmBlade(c,x+a*W*.015,y1+W*.03,W*(.06+.025*b),W*(.08+.05*a),k)}}
+function mmLobes(c,W,p,iw){c.beginPath();c.rect(p,p,iw,iw);let i=0;const lob=(x,y,ox,oy)=>{const[a]=mmBl[i++%mmBl.length],r=W*(.055+.025*a);x+=ox*r*.25;y+=oy*r*.25;c.moveTo(x+r,y);c.arc(x,y,r,0,7)};
+  const n=Math.round(iw/(W*.085)),st=iw/n;for(let k=0;k<=n;k++){const t=k*st;lob(p+t,p,0,-1);lob(p+t,p+iw,0,1);lob(p,p+t,-1,0);lob(p+iw,p+t,1,0)}}
 function mmRR(c,x,y,w,h,r){c.beginPath();c.roundRect(x,y,w,h,r)}
 function mmDraw(dt){if(G.title||!mmReady)return;mmT-=dt;if(mmT>0)return;mmT=1/20;const W=mmCv.width,c=mmC;c.clearRect(0,0,W,W);
-  const pad=MMV==='A'?W*.06:MMV==='B'?W*.085:MMV==='D'?W*.1:MMV==='G'?W*.04:0,iw=W-2*pad,ir=MMV==='G'?W*.06:W*.09; // G: a plain square of our grass, cut clean
+  const pad=MMV==='A'?W*.06:MMV==='B'?W*.085:MMV==='D'?W*.1:MMV==='G'?W*.1:0,iw=W-2*pad,ir=MMV==='G'?W*.02:W*.09; // G: a square of our grass whose edge is round plant tops
   if(MMV==='A'){mmRR(c,0,0,W,W,W*.13);c.fillStyle='rgba(246,240,225,.97)';c.fill()}
   if(MMV==='B'){mmRR(c,0,0,W,W,W*.11);const wg=c.createLinearGradient(0,0,W,W);wg.addColorStop(0,'#b07a44');wg.addColorStop(.5,'#8a5a2e');wg.addColorStop(1,'#6a4220');c.fillStyle=wg;c.fill();c.strokeStyle='rgba(255,220,170,.16)';c.lineWidth=1;for(let i=5;i<W;i+=7){c.beginPath();c.moveTo(0,i);c.bezierCurveTo(W*.3,i+3,W*.6,i-3,W,i+1);c.stroke()}}
-  c.save();mmRR(c,pad,pad,iw,iw,MMV==='C'?W*.14:ir);c.clip();c.drawImage(MMS,pad,pad,iw,iw);
+  c.save();if(MMV==='G'){mmLobes(c,W,pad,iw);c.clip();c.drawImage(MMS,0,0,W,W)}else{mmRR(c,pad,pad,iw,iw,MMV==='C'?W*.14:ir);c.clip();c.drawImage(MMS,pad,pad,iw,iw)}
   if(MMV!=='G'){const vg=c.createRadialGradient(W/2,W/2,iw*.3,W/2,W/2,iw*.72);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(40,30,10,.25)');c.fillStyle=vg;c.fillRect(0,0,W,W)}
   const pt=(x,z)=>{mmV.set(x,0,z).project(mmCam);const m=iw*.06;return[pad+Math.max(m,Math.min(iw-m,(mmV.x+1)/2*iw)),pad+Math.max(m,Math.min(iw-m,(1-mmV.y)/2*iw))]};
   const R=iw/150,sh=(u,v,r)=>{c.fillStyle='rgba(40,30,10,.28)';c.beginPath();c.ellipse(u,v+r*.65,r*.95,r*.45,0,0,7);c.fill()};
