@@ -1183,8 +1183,17 @@ function hitRock(r,dmg){if(r.state==='dead')return;r.hp-=dmg;r.flash.value=.8;r.
 // ram charge warning: a red lane on the floor from the ram to the wall
 const laneG=new THREE.PlaneGeometry(1,1);
 function lineFx(e){const tx=e.cdx>0?(ARENA-e.x)/e.cdx:e.cdx<0?(-ARENA-e.x)/e.cdx:1e9,tz=e.cdz>0?(ARENA-e.z)/e.cdz:e.cdz<0?(-ARENA-e.z)/e.cdz:1e9,L=Math.max(2,Math.min(tx,tz,30));
-  const g=new THREE.Group(),m=new THREE.Mesh(laneG,new THREE.MeshBasicMaterial({color:0xf0506b,transparent:true,opacity:.12,depthWrite:false}));
-  m.rotation.x=-Math.PI/2;m.scale.set(e.T.r*2,L,1);m.position.z=L/2;g.add(m);g.position.set(e.x,.05,e.z);g.rotation.y=Math.atan2(e.cdx,e.cdz);scene.add(g);return g}
+  const g=new THREE.Group(),m=new THREE.Mesh(laneG,new THREE.MeshBasicMaterial({color:0xf0506b,transparent:true,opacity:.12,depthWrite:false,depthTest:false}));m.renderOrder=3;
+  m.rotation.x=-Math.PI/2;m.scale.set(e.T.r*2,L,1);m.position.z=L/2;g.add(m);
+  // clearer charge warning: a red fill sweeps down the lane as the wind-up builds, solid edges, a pulsing ring under the ram
+  const RED=()=>new THREE.MeshBasicMaterial({color:0xff2d4a,transparent:true,opacity:.5,depthWrite:false,depthTest:false}),W=e.T.r*2; // drawn over the grass so it can't hide
+  const fill=new THREE.Mesh(laneG,RED());fill.renderOrder=4;fill.rotation.x=-Math.PI/2;fill.position.y=.01;g.add(fill);
+  for(const sd of[-1,1]){const ed=new THREE.Mesh(laneG,RED());ed.material.opacity=.85;ed.renderOrder=5;ed.rotation.x=-Math.PI/2;ed.scale.set(.09,L,1);ed.position.set(sd*W/2,.02,L/2);g.add(ed)}
+  const rg=new THREE.Mesh(ringG,RED());rg.renderOrder=5;rg.rotation.x=-Math.PI/2;rg.position.y=.02;g.add(rg);
+  g.userData={L,W};g.position.set(e.x,.05,e.z);g.rotation.y=Math.atan2(e.cdx,e.cdz);g.renderOrder=2;scene.add(g);return g}
+function lineTick(g,k,t){const{L,W}=g.userData,[lane,fill,e1,e2,rg]=g.children,pu=.5+.5*Math.sin(t*18);
+  lane.material.opacity=.1+.12*pu;fill.scale.set(W,Math.max(.01,L*k),1);fill.position.z=L*k/2;fill.material.opacity=.22+.18*pu;
+  e1.material.opacity=e2.material.opacity=.55+.4*pu;rg.scale.setScalar(W*(.9+.5*pu));rg.material.opacity=.4+.5*pu}
 
 // ===== auto skills (picked from level-up cards, up to lv 3) =====
 const SKI={orbit:'<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8" stroke-dasharray="3 4"/><circle cx="20" cy="12" r="1.8" fill="currentColor"/>',
@@ -1523,7 +1532,7 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
         else if(T.ram){mv=d>9?T.speed*slow:d<4?-T.speed*.6*slow:0;if(d<T.reach&&e.cd<=0&&P.alive){const L=d||1;e.state='wind';e.t=0;e.atk='charge';e.cdx=dx/L;e.cdz=dz/L;e.face=Math.atan2(dx,dz);e.line=lineFx(e);sfx('rumble')}}
         else{mv=d>T.reach*.7?T.speed*slow:0;if(d<T.reach&&e.cd<=0&&P.alive){e.state='wind';e.t=0;e.atk=T.slam?'slam':'dash';if(T.slam){e.slamRing=ringFx(e.x,e.z,0xf0506b,.3,T.reach,T.wind/slow,.85);sfx('rumble')}}}}
       else if(e.state==='wind'){const wl=T.wind/slow*(T.boss&&e.atk==='dash'?(e.quick?.35:.7):1),k3=clamp(e.t/wl);e.body.rotation.x=-.3*ease(k3);e.body.position.x=Math.sin(e.t*60)*.05*k3*T.size;
-        if(e.atk==='spit'||e.atk==='burst'||e.atk==='spiral'||e.atk==='rain'||e.atk==='summon')e.flash.value=Math.max(e.flash.value,.4*k3);if(e.line)e.line.children[0].material.opacity=.12+.5*k3;if(e.tele)teleTick(e.tele,k3,e.t);
+        if(e.atk==='spit'||e.atk==='burst'||e.atk==='spiral'||e.atk==='rain'||e.atk==='summon')e.flash.value=Math.max(e.flash.value,.4*k3);if(e.line)lineTick(e.line,k3,e.t);if(e.tele)teleTick(e.tele,k3,e.t);
         if(e.t>=wl){e.body.position.x=0;
           if(e.atk==='slam'){if(d<T.reach+.4)hurtPlayer(Math.round(T.dmg*e.dm),e.x,e.z,e.el);ringFx(e.x,e.z,0xffffff,.5,T.reach*1.2,.3,.7);shake=Math.max(shake,T.boss?.4:.22);sfx('slam');e.state='recover';e.t=0;e.cd=T.boss?1.6:2.2;if(e.slamRing){scene.remove(e.slamRing);e.slamRing=null}}
           else if(e.atk==='spit'){spit(e,Math.atan2(dx,dz));e.state='recover';e.t=0;e.cd=2.2}
@@ -1818,7 +1827,7 @@ function trainCast(){if(!P.alive||G.paused||P.mv||P.xT>0||P.dashT>0||P.whirlT>0|
 if(DEMO){runDemo(DEMO);if(DM.S&&DM.S.train)trainUI()}else showTitle();
 if(new URLSearchParams(location.search).has('dev'))window.__g={spawnEnemy,P,U,G,hero,hero2,bow2,get fx(){return fx},get rocks(){return rocks},get enemies(){return enemies},pickClass,choose,castActive,gainXp};
 {const q=new URLSearchParams(location.search),L=+q.get('look');if(L&&!DEMO){G.look=true;document.body.classList.add('look');$('title').style.display='none';P.lv=L;applyEvolve(L,true);setWeapon(q.get('w')||'sword')}}
-window.__arena={P,G,U,startGame,togglePause,spawnBoss,gainXp,tryNova,castActive,pose:{poseOn,samp,SK_T,MV_T,blinkTL,GUARD,CUT,TL,sword},snd:{SND,SFILES},renderer,get enemies(){return enemies},get arrows(){return arrows},setWeapon,setElMode,hero};
+window.__arena={P,G,U,spawnEnemy,startGame,togglePause,spawnBoss,gainXp,tryNova,castActive,pose:{poseOn,samp,SK_T,MV_T,blinkTL,GUARD,CUT,TL,sword},snd:{SND,SFILES},renderer,get enemies(){return enemies},get arrows(){return arrows},setWeapon,setElMode,hero};
 </script>
 </body>
 </html>
