@@ -398,7 +398,7 @@ body.titling #roll,body.titling #nova,body.titling #acts{display:none!important}
 @media (pointer:coarse),(max-width:760px){#wvB b{font-size:61px}#wvB span{font-size:15px}#wvB{top:22%}}
 body.titling #wvB,body.titling #wvL{display:none}
 /* minimap: a photo of our own grass arena, live round dots on top */
-#mm{position:fixed!important;inset:64px 16px auto auto!important;width:176px!important;height:176px!important;z-index:5;pointer-events:none;filter:drop-shadow(0 2px 8px rgba(40,30,10,.55));transform:perspective(520px) rotateX(18deg);transform-origin:50% 100%} /* same soft shadow as the HUD text, tilted a little like a slab of turf */
+#mm{position:fixed!important;inset:64px 16px auto auto!important;width:176px!important;height:176px!important;z-index:5;pointer-events:none;filter:drop-shadow(0 2px 8px rgba(40,30,10,.55))} /* same soft shadow as the HUD text */
 @media (pointer:coarse),(max-width:760px){#mm{inset:48px 10px auto auto!important;width:116px!important;height:116px!important}}
 /* phone landscape (installed app): HP strip sits bottom-centre between the joystick and the buttons, level-up cards in one row */
 @media (pointer:coarse) and (orientation:landscape) and (max-height:540px){
@@ -1004,7 +1004,7 @@ function waveBanner(w){const b=$('wvB');b.innerHTML=w%4===0?`<b>wave <i>${w}</i>
 // ---- minimap ----
 const MMS=document.createElement('canvas');MMS.width=MMS.height=256;const mmSx=MMS.getContext('2d'),mmCv=$('mm'),mmC=mmCv.getContext('2d'),MMR=new THREE.WebGLRenderTarget(256,256),mmBuf=new Uint8Array(256*256*4);
 const MMH=ARENA*1.12,mmCam=new THREE.OrthographicCamera(-MMH,MMH,MMH,-MMH,1,120);let mmReady=false,mmT=0;
-const MMV=new URLSearchParams(location.search).get('mm')||'G',mmLook=new THREE.PerspectiveCamera(30,1,1,200);
+const MMV=new URLSearchParams(location.search).get('mm')||'G',M3=new URLSearchParams(location.search).get('m3')||'1',mmLook=new THREE.PerspectiveCamera(30,1,1,200);
 function mmSnap(){ // background = a close-up of our own grass, at the game camera's angle (cozy, same scale as in game)
   mmCam.position.set(0,60,0);mmCam.up.set(-Math.sin(YAW),0,-Math.cos(YAW));mmCam.lookAt(0,0,0);mmCam.updateMatrixWorld(); // only used to place the dots
   const D=8;mmLook.position.set(Math.sin(YAW)*Math.cos(PITCH)*D,Math.sin(PITCH)*D,Math.cos(YAW)*Math.cos(PITCH)*D);mmLook.lookAt(0,0,0);mmLook.updateMatrixWorld();
@@ -1015,7 +1015,7 @@ const mmV=new THREE.Vector3();
 // grass block minimap (Charlie: one square of our grass, round-topped blades make the edge, subtle shadow, no frame)
 const mmBl=[];{let sd=7;const R=()=>(sd=(sd*16807)%2147483647)/2147483647;for(let i=0;i<220;i++)mmBl.push([R(),R(),R()])}
 let mmAvg=[150,156,66];
-function mmBlade(c,x,y,b,h,k){const[r,gg,bb]=mmAvg,L=1.12+k*.14,D=.86,g=c.createLinearGradient(0,y-h,0,y);g.addColorStop(0,`rgb(${r*L|0},${gg*L|0},${bb*L|0})`);g.addColorStop(1,`rgb(${r*D|0},${gg*D|0},${bb*D|0})`);c.fillStyle=g;
+function mmBlade(c,x,y,b,h,k){const[r,gg,bb]=mmAvg,L=1.1+k*.14,D=.95,g=c.createLinearGradient(0,y-h,0,y);g.addColorStop(0,`rgb(${r*L|0},${gg*L|0},${bb*L|0})`);g.addColorStop(1,`rgb(${r*D|0},${gg*D|0},${bb*D|0})`);c.fillStyle=g;
   c.beginPath();c.moveTo(x-b/2,y);c.lineTo(x-b/2,y-h+b/2);c.arc(x,y-h+b/2,b/2,Math.PI,0);c.lineTo(x+b/2,y);c.closePath();c.fill()}
 function mmBlock(c,W,p,iw,front){const th=W*.05,y1=p+iw;
   if(!front){ // soft shadow
@@ -1032,12 +1032,13 @@ function mmDraw(dt){if(G.title||!mmReady)return;mmT-=dt;if(mmT>0)return;mmT=1/20
   const pad=MMV==='A'?W*.06:MMV==='B'?W*.085:MMV==='D'?W*.1:MMV==='G'?W*.12:0,iw=W-2*pad-(MMV==='G'?W*.03:0),ir=MMV==='G'?W*.02:W*.09; // G: a square of our grass whose edge is round plant tops
   if(MMV==='A'){mmRR(c,0,0,W,W,W*.13);c.fillStyle='rgba(246,240,225,.97)';c.fill()}
   if(MMV==='B'){mmRR(c,0,0,W,W,W*.11);const wg=c.createLinearGradient(0,0,W,W);wg.addColorStop(0,'#b07a44');wg.addColorStop(.5,'#8a5a2e');wg.addColorStop(1,'#6a4220');c.fillStyle=wg;c.fill();c.strokeStyle='rgba(255,220,170,.16)';c.lineWidth=1;for(let i=5;i<W;i+=7){c.beginPath();c.moveTo(0,i);c.bezierCurveTo(W*.3,i+3,W*.6,i-3,W,i+1);c.stroke()}}
-  if(MMV==='G'){const dp=W*.045;c.save();c.translate(0,dp);mmLobes(c,W,pad,iw);const sg=c.createLinearGradient(0,pad,0,W);sg.addColorStop(0,'rgb('+mmAvg.map(v=>v*.62|0)+')');sg.addColorStop(1,'rgb('+mmAvg.map(v=>v*.48|0)+')');c.fillStyle=sg;c.fill();c.restore()} // turf thickness
-  c.save();if(MMV==='G'){mmLobes(c,W,pad,iw);c.clip();c.drawImage(MMS,0,0,W,W)}else{mmRR(c,pad,pad,iw,iw,MMV==='C'?W*.14:ir);c.clip();c.drawImage(MMS,pad,pad,iw,iw)}
+  if(MMV==='G'&&(M3==='1'||M3==='4')){const dp=W*.05;c.save();c.translate(0,dp);mmLobes(c,W,pad,iw);c.clip();c.translate(0,-dp);c.fillStyle='rgb('+mmAvg.map(v=>v*.92|0)+')';c.fillRect(0,0,W,W); // turf side made of round-topped blades, same colour as the grass
+    let i=0;for(let y=pad+iw-W*.03;y<W+W*.05;y+=W*.028){for(let x=-W*.02+((i%2)*W*.02);x<W+W*.03;x+=W*.042){const[a,b2,k]=mmBl[i++%mmBl.length];mmBlade(c,x+a*W*.01,y,W*(.05+.02*b2),W*(.06+.04*a),k)}}c.restore()}
+  c.save();if(MMV==='G'){mmLobes(c,W,pad,iw);c.clip();c.drawImage(MMS,0,0,W,W);if(M3==='2'){const lg=c.createLinearGradient(0,0,W,W);lg.addColorStop(0,'rgba(255,250,220,.16)');lg.addColorStop(.5,'rgba(0,0,0,0)');lg.addColorStop(1,'rgba(30,22,8,.22)');c.fillStyle=lg;c.fillRect(0,0,W,W);c.save();c.translate(-W*.012,-W*.012);mmLobes(c,W,pad,iw);c.lineWidth=W*.03;c.strokeStyle='rgba(255,250,220,.3)';c.stroke();c.restore();c.save();c.translate(W*.014,W*.014);mmLobes(c,W,pad,iw);c.lineWidth=W*.035;c.strokeStyle='rgba(30,22,8,.28)';c.stroke();c.restore()}}else{mmRR(c,pad,pad,iw,iw,MMV==='C'?W*.14:ir);c.clip();c.drawImage(MMS,pad,pad,iw,iw)}
   if(MMV!=='G'){const vg=c.createRadialGradient(W/2,W/2,iw*.3,W/2,W/2,iw*.72);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(40,30,10,.25)');c.fillStyle=vg;c.fillRect(0,0,W,W)}
-  const pt=(x,z)=>{mmV.set(x,0,z).project(mmCam);const m=iw*.06;return[pad+Math.max(m,Math.min(iw-m,(mmV.x+1)/2*iw)),pad+Math.max(m,Math.min(iw-m,(1-mmV.y)/2*iw))]};
+  const m0=iw*.07,pt=(x,z)=>[pad+m0+(clamp((x+ARENA)/(2*ARENA))*(iw-2*m0)),pad+m0+(clamp((z+ARENA)/(2*ARENA))*(iw-2*m0))]; // map square = the arena square (hedges are the edges), so corners match
   const R=iw/150,sh=(u,v,r)=>{c.fillStyle='rgba(40,30,10,.28)';c.beginPath();c.ellipse(u,v+r*.65,r*.95,r*.45,0,0,7);c.fill()};
-  const dot=(x,z,r,fill,ring,rw)=>{const[u,v]=pt(x,z);sh(u,v,r);c.beginPath();c.arc(u,v,r,0,7);c.fillStyle=fill;c.fill();if(ring&&ring!=='#FFF8EC'){c.lineWidth=rw;c.strokeStyle=ring;c.stroke()}}; // no white outlines
+  const dot=(x,z,r,fill,ring,rw)=>{const[u,v]=pt(x,z);sh(u,v,r);c.beginPath();c.arc(u,v,r,0,7);if(M3==='3'||M3==='4'){r*=1.15;const g=c.createRadialGradient(u-r*.35,v-r*.4,r*.1,u,v,r*1.05);g.addColorStop(0,'#fff');g.addColorStop(.25,fill);g.addColorStop(1,'rgba(20,14,6,.55)');c.beginPath();c.arc(u,v-r*.3,r,0,7);c.fillStyle=fill;c.fill();c.fillStyle=g;c.globalAlpha=.55;c.fill();c.globalAlpha=1}else{c.fillStyle=fill;c.fill()}if(ring&&ring!=='#FFF8EC'){c.lineWidth=rw;c.strokeStyle=ring;c.stroke()}}; // no white outlines
   for(const r of rocks){if(r.state==='dead')continue;const[u,v]=pt(r.x,r.z),q=6.5*R;sh(u,v,q);c.beginPath();c.moveTo(u,v-q);c.lineTo(u+q*.85,v);c.lineTo(u,v+q);c.lineTo(u-q*.85,v);c.closePath();c.fillStyle=r.col?r.col[0]:'#b8a8ee';c.fill();c.beginPath();c.moveTo(u,v-q);c.lineTo(u+q*.85,v);c.lineTo(u,v);c.closePath();c.fillStyle='rgba(255,255,255,.4)';c.fill()}
   for(const e of enemies){if(e.state==='dead'||e.T.boss)continue;dot(e.x,e.z,(e.elite?5.5:4.3)*R,EL[e.el].c,'#FFF8EC',1.7*R)}
   if(G.boss)dot(G.boss.x,G.boss.z,9*R,'#ff1f48','#F5C76B',2.8*R);
