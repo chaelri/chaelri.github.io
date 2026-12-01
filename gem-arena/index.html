@@ -279,15 +279,15 @@ body.bar4 #hud{background:rgba(36,26,16,.55);backdrop-filter:blur(12px);-webkit-
 
 /* barG: round brilliant gem buttons (rose roll, gold ultimate, violet skills); a dark veil drains top to bottom while cooling */
 .rb .gem{display:none}
-body.barG #hud .rb{--c1:#ede6ff;--c2:#c4b5fd;--c3:#a78bfa;--c4:#7c5cd6;--c5:#4a3386;width:56px;height:56px;border-radius:0;background:none!important;box-shadow:none;margin-bottom:16px;filter:drop-shadow(0 4px 5px rgba(30,22,12,.45))}
-body.barG #hud #roll{--c1:#ffd6e7;--c2:#f9a8d4;--c3:#f472b6;--c4:#db2777;--c5:#9d174d}body.barG #hud .rb.nova{--c1:#fff3cc;--c2:#fde08a;--c3:#f5c76b;--c4:#d39a2a;--c5:#8a5a08}
-body.barG #hud .rb::before,body.barG #hud .rb::after{display:none}
-body.barG #hud .rb .gem{display:block;position:absolute;inset:0;width:100%;height:100%;stroke:none;filter:none}
+body.barG .rb{--c1:#ede6ff;--c2:#c4b5fd;--c3:#a78bfa;--c4:#7c5cd6;--c5:#4a3386;width:56px;height:56px;border-radius:0;background:none!important;box-shadow:none;margin-bottom:16px;filter:drop-shadow(0 4px 5px rgba(30,22,12,.45))}
+body.barG #roll{--c1:#ffd6e7;--c2:#f9a8d4;--c3:#f472b6;--c4:#db2777;--c5:#9d174d}body.barG .rb.nova{--c1:#fff3cc;--c2:#fde08a;--c3:#f5c76b;--c4:#d39a2a;--c5:#8a5a08}
+body.barG .rb::before,body.barG .rb::after{display:none}
+body.barG .rb .gem{display:block;position:absolute;inset:0;width:100%;height:100%;stroke:none;filter:none}
 .gem .c1{fill:var(--c1)}.gem .c2,.gem .t{fill:var(--c2)}.gem .c3{fill:var(--c3)}.gem .c4{fill:var(--c4)}.gem .c5{fill:var(--c5)}.gem .hi{fill:#fff;opacity:.75}
 .gem .veil{fill:rgba(30,20,24,.68);clip-path:url(#gemClip);height:calc((1 - var(--p,1))*58px)}.rb.nova .gem .veil{height:calc((1 - var(--p,0))*58px)}
-body.barG #hud .rb>svg:not(.gem){position:relative;z-index:1;stroke:#FFF8EC;stroke-width:2.4;filter:drop-shadow(0 1px 1.5px rgba(50,15,25,.9)) drop-shadow(0 0 3px rgba(50,15,25,.5))}
-body.barG #hud .rb kbd{z-index:2;top:auto;right:auto;left:50%;translate:-50% 0;bottom:-20px;background:none;box-shadow:none;color:#FFF8EC;text-shadow:0 1px 4px rgba(40,30,10,.8)}
-body.barG #hud .rb.nova.full{animation:gemPulse 1s ease-in-out infinite alternate}
+body.barG .rb>svg:not(.gem){position:relative;z-index:1;stroke:#FFF8EC;stroke-width:2.4;filter:drop-shadow(0 1px 1.5px rgba(50,15,25,.9)) drop-shadow(0 0 3px rgba(50,15,25,.5))}
+body.barG .rb kbd{z-index:2;top:auto;right:auto;left:50%;translate:-50% 0;bottom:-20px;background:none;box-shadow:none;color:#FFF8EC;text-shadow:0 1px 4px rgba(40,30,10,.8)}
+body.barG .rb.nova.full{animation:gemPulse 1s ease-in-out infinite alternate}
 @keyframes gemPulse{from{filter:drop-shadow(0 4px 5px rgba(30,22,12,.45))}to{filter:drop-shadow(0 0 10px rgba(255,224,138,.9)) drop-shadow(0 4px 5px rgba(30,22,12,.45))}}
 body.bar4 #hud .rb,body.bar4 #lvB{box-shadow:none}body.bar4 #hud .rb::before,body.bar4 #lvB::before{background:#3a2c1e}
 
@@ -351,6 +351,9 @@ body.bar4 #hud .rb,body.bar4 #lvB{box-shadow:none}body.bar4 #hud .rb::before,bod
   #hpBar{height:8px}#xpBar{height:3px}
   #weap{padding:2px}#weap .ib{width:34px;height:34px}#weap svg{width:16px;height:16px}
   #stats{padding:2px 4px;left:12px;transform:none;max-width:calc(100% - 172px)}#stats div{min-width:52px;padding:0 6px}#pz{right:60px}#stB{right:108px;top:8px}#snd{right:12px}#stats small{font-size:12px;line-height:14px}
+  body.hudB #stats div{min-width:60px;padding:0 6px}body.hudB #stats b{font-size:28px}body.hudB #hud{top:72px}
+  #cards kbd{display:none} /* no keyboard on phones */
+  body.barG .rb{margin-bottom:0} /* gem buttons sit on the page on phones (no kbd label under them) */
   #tlwFab{right:auto;left:24px;bottom:186px}
 }
 /* title: gem mark + wordmark, gem-shard colours, tap to play (anywhere) */
@@ -972,7 +975,7 @@ function levelFx(){ // the moment: gold burst on the hero, big title, chime, the
   hs(.08);sfx('levelUp')}
 function openLevel(){if(G.paused||G.pendingLv<=0||!P.alive)return;G.paused=true;keys.clear();joy.x=joy.y=0;
   const pool=Object.keys(UPS).filter(k=>!UPS[k][5]&&!(UPS[k][2]&&U[k]>=UPS[k][2])&&(!clsOf(k)||clsOf(k)===G.cls)&&(k!=='critd'||U.crit>=10)),pick=[];{const sk=pool.filter(k=>UPS[k][3]);if(sk.length&&Math.random()<.75){const k=sk[Math.floor(Math.random()*sk.length)];pick.push(k);pool.splice(pool.indexOf(k),1)}}while(pick.length<3&&pool.length)pick.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);
-  $('lvH').innerHTML=`level <b>${P.lv}</b>`;$('cards').innerHTML=pick.map((k,i)=>`<button class="card2${UPS[k][3]?' skill':''}" data-u="${k}"><kbd>${i+1}</kbd><b>${UPS[k][0]}</b><span>${UPS[k][1]}</span>${UPS[k][4]?`<i>${U[k]?'skill lv '+(U[k]+1):P.slots.length<SLOTS?'new skill · press '+KEYS[P.slots.length]:'new skill · equip it in stats (tab)'}</i>`:UPS[k][3]?`<i>${U[k]?'skill lv '+(U[k]+1):'new skill'}</i>`:U[k]?`<i>owned ×${U[k]}</i>`:''}</button>`).join('');
+  $('lvH').innerHTML=`level <b>${P.lv}</b>`;$('cards').innerHTML=pick.map((k,i)=>`<button class="card2${UPS[k][3]?' skill':''}" data-u="${k}"><kbd>${i+1}</kbd><b>${UPS[k][0]}</b><span>${UPS[k][1]}</span>${UPS[k][4]?`<i>${U[k]?'skill lv '+(U[k]+1):P.slots.length<SLOTS?(PHONE.matches?'new skill':'new skill · press '+KEYS[P.slots.length]):(PHONE.matches?'new skill · equip it in stats':'new skill · equip it in stats (tab)')}</i>`:UPS[k][3]?`<i>${U[k]?'skill lv '+(U[k]+1):'new skill'}</i>`:U[k]?`<i>owned ×${U[k]}</i>`:''}</button>`).join('');
   $('lvl').style.display='grid';[...$('cards').children].forEach((c,i)=>c.animate([{opacity:0,transform:'translateY(24px)'},{opacity:1,transform:'none'}],{duration:300,delay:i*70,fill:'backwards',easing:'cubic-bezier(.2,.8,.2,1)'}))}
 function choose(k){U[k]++;if(UPS[k][4]&&!P.slots.includes(k)&&P.slots.length<SLOTS){P.slots.push(k);renderActs()}if(k==='hp'){P.max+=25;P.hp=Math.min(P.max,P.hp+25);hpGhost=Math.min(hpGhost,P.hp);renderHp()}G.pendingLv--;$('lvl').style.display='none';G.paused=false;if(G.pendingLv>0)setTimeout(openLevel,200)}
 $('cards').onclick=e=>{const b=e.target.closest('.card2');if(b)choose(b.dataset.u)};
