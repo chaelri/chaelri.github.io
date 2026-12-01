@@ -1820,8 +1820,9 @@ function starYaw(){let best=YAW,bs=-1; // start the shot from the side with noth
   for(let i=0;i<12;i++){const a=YAW+i*Math.PI/6,dx=Math.sin(a),dz=Math.cos(a);let cl=9;
     for(const o of [...rocks,...enemies]){if(o.state==='dead')continue;const rx=o.x-P.x,rz=o.z-P.z,along=rx*dx+rz*dz;if(along<.5||along>8)continue;cl=Math.min(cl,Math.abs(rx*dz-rz*dx)-o.T.r)}
     const sc=cl-.15*Math.abs(wrapA(a-YAW));if(sc>bs){bs=sc;best=a}}return best-.35}
-function starCam(LK,dt){const sc=G.starCine;if(!sc)return;sc.t+=dt;if(sc.t>3.3||!P.alive||G.title||G.bossIntro){G.starCine=null;return}
-  const t=sc.t,w=t<.4?ease(t/.4):t>2.7?1-ease(clamp((t-2.7)/.6)):1,u=ease(clamp((t-1.1)/1.)),yaw=sc.yaw0+.35+.5*t,pitch=.32+(1.2-.32)*u,D=7.5+(camDist()*1.1-7.5)*u;
+function starCam(LK,dt){const sc=G.starCine;if(!sc)return;sc.t+=dt;if(sc.t>2.1||!P.alive||G.title||G.bossIntro){G.starCine=null;return}
+  const t=sc.t,w=t<.3?ease(t/.3):t>1.6?1-ease(clamp((t-1.6)/.5)):1,u=ease(clamp((t-.6)/.7)),yaw=sc.yaw0+.35+.12*t, // matches the 1.7s starfall, barely turns (no dizziness)
+    pitch=.32+(1.2-.32)*u,D=7.5+(camDist()*1.1-7.5)*u;
   const pos=new THREE.Vector3(P.x+Math.sin(yaw)*Math.cos(pitch)*D,Math.sin(pitch)*D,P.z+Math.cos(yaw)*Math.cos(pitch)*D);
   camera.position.lerp(pos,w);LK.lerp(new THREE.Vector3(P.x,2.4*(1-u)+.6*u,P.z),w)}
 function camStep(dt){G.eagleZ=(G.eagleZ||0)+(U.eagle-(G.eagleZ||0))*(1-Math.exp(-2*dt)); // eagle eye: camera eases out so the zoom is visible
