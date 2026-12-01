@@ -1657,7 +1657,11 @@ function camStep(dt){
 
 const clock=new THREE.Clock();let hudT=0;
 const SLOW=+new URLSearchParams(location.search).get('slow')||1; // dev: ?slow=.1 plays everything at 10% speed
-let FPS_CAP=0;try{FPS_CAP=+localStorage.getItem('gemArenaFps')||0}catch(e){}let acc0=0,frAvg=16,frN=0;
+const TOUCH=matchMedia('(pointer:coarse)').matches;
+let FPS_CAP=TOUCH?60:0;try{FPS_CAP=+localStorage.getItem('gemArenaFps')||FPS_CAP}catch(e){} // phones: 60fps cap (120Hz screens burn battery + heat)
+// iOS Safari ignores user-scalable=no: block double-tap zoom and pinch zoom by hand
+{let lastTE=0;document.addEventListener('touchend',e=>{const now=performance.now();if(now-lastTE<350&&!e.target.closest('input,select,textarea,label'))e.preventDefault();lastTE=now},{passive:false});
+ for(const ev of['gesturestart','gesturechange','dblclick'])document.addEventListener(ev,e=>e.preventDefault(),{passive:false})}let acc0=0,frAvg=16,frN=0;
 renderer.setAnimationLoop(()=>{let real=clock.getDelta();if(FPS_CAP){acc0+=real;if(acc0<1/FPS_CAP-.002)return;real=acc0;acc0=0}
   frAvg+=(real*1000-frAvg)*.05;if(++frN>90){frN=0;const np=frAvg>24?Math.max(1,PR-.25):frAvg<14&&PR<PR_MAX?Math.min(PR_MAX,PR+.25):PR;if(np!==PR){PR=np;renderer.setPixelRatio(PR);composer.setPixelRatio&&composer.setPixelRatio(PR);composer.setSize(innerWidth,innerHeight)}}
   real=Math.min(real,.2)*SLOW;const nSub=Math.max(1,Math.ceil(real/.034)),t=clock.elapsedTime;let raw=real/nSub;
