@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Gem Arena">
+<meta name="theme-color" content="#2e2418">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/svg+xml" href="icons/favicon.svg">
+<link rel="icon" type="image/png" sizes="64x64" href="icons/favicon-64.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>Gem Arena</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@300..700&display=swap" rel="stylesheet">
@@ -1210,8 +1218,8 @@ void main(){`).replace('gl_FragColor=vec4(c,1.);',`if(uCrack>.001){vec3 o=vO-vec
     float tri=abs(fract(u*3.2+hh.x)-.5)*2.-.5;float d=abs(dot(o,n)-(hh.z-.5)*.4-.09*tri);
     float msk=smoothstep(.0,.25,dot(normalize(o),sd)+.15)*(1.-smoothstep(.45+.35*sh,.6+.35*sh,abs(u)));
     ln=max(ln,(1.-step(.022,d))*sh*msk);hl=max(hl,(1.-smoothstep(.022,.06,d))*sh*msk);}
-  float fh=fract(sin(vF*12.989+uSeed)*43758.5);float chip=step(fh,uCrack*.32);
-  c=mix(c,uE*.55,chip*.75);c=mix(c,uGlow,hl*(1.-ln)*.85);c=mix(c,uE*.22,ln);}gl_FragColor=vec4(c,1.);`);return m}
+  float fh=fract(sin(vF*12.989+uSeed)*43758.5);float chip=step(fh,uCrack*.25);
+  c=mix(c,uE*.6,chip*.6);c=mix(c,c*.5,hl*(1.-ln)*.7);c=mix(c,uGlow*(1.25+.25*sin(uT*5.)),ln);c+=uGlow*hl*.25; // glowing fractures (Charlie picked B)}gl_FragColor=vec4(c,1.);`);return m}
 function crackRock(r){r.cr++;r.crT=r.cr/3; // cracks are drawn by the rock shader (crackMat); uCrack eases toward crT in the rock loop
   r.g.children.slice(0,4).forEach((m,i)=>{if(i){m.position.copy(r.base[i]).multiplyScalar(1+.12*r.cr);m.rotation.z+=rnd(-.08,.08)}});
   for(let i=0;i<6;i++){const m=new THREE.Mesh(shardG,gemMat(r.col[0],r.col[1],1)),a=Math.random()*Math.PI*2,sp=rnd(1.5,3.5);m.position.set(r.x,rnd(.6,1.8),r.z);m.scale.setScalar(rnd(.5,.9));scene.add(m);shards.push({m,vx:Math.cos(a)*sp,vz:Math.sin(a)*sp,vy:rnd(2,4),rx:rnd(-6,6),rz:rnd(-6,6),t:0,life:rnd(.5,.8)})}
@@ -1904,6 +1912,13 @@ if(DEMO){runDemo(DEMO);if(DM.S&&DM.S.train)trainUI()}else showTitle();
 if(new URLSearchParams(location.search).has('dev'))window.__g={spawnEnemy,P,U,G,hero,hero2,bow2,get fx(){return fx},get rocks(){return rocks},get enemies(){return enemies},get rocks(){return rocks},hitRock,pickClass,choose,castActive,gainXp};
 {const q=new URLSearchParams(location.search),L=+q.get('look');if(L&&!DEMO){G.look=true;document.body.classList.add('look');$('title').style.display='none';P.lv=L;applyEvolve(L,true);setWeapon(q.get('w')||'sword')}}
 window.__arena={P,G,U,spawnEnemy,startGame,togglePause,spawnBoss,gainXp,tryNova,castActive,pose:{poseOn,samp,SK_T,MV_T,blinkTL,GUARD,CUT,TL,sword},snd:{SND,SFILES},renderer,get enemies(){return enemies},get rocks(){return rocks},hitRock,get arrows(){return arrows},setWeapon,setElMode,hero};
+</script>
+<script>
+if("serviceWorker" in navigator){const reg=()=>navigator.serviceWorker.register("sw.js").then(r=>{addEventListener("visibilitychange",()=>{if(!document.hidden)r.update().catch(()=>{})})}).catch(()=>{});
+  if(document.readyState==="complete")reg();else addEventListener("load",reg);
+  let had=!!navigator.serviceWorker.controller,done=false; // a new version took over: reload right away on the title screen, otherwise at the next title
+  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(!had){had=true;return}if(done)return;const go=()=>{if(!done){done=true;location.reload()}};
+    if(document.body.classList.contains("titling"))go();else{const t=setInterval(()=>{if(document.body.classList.contains("titling")){clearInterval(t);go()}},1000)}})}
 </script>
 </body>
 </html>
