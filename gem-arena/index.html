@@ -1282,14 +1282,24 @@ function moveTick(dt){const m=P.mv,lv=m.lv;m.t+=dt;m.vx=m.vz=0;P.face=Math.atan2
     const u=m.list.filter(e=>!e.isRock);for(let i=0;m.list.length<5&&u.length;i++)m.list.push(u[i%u.length])} // fewer than 5 near: blink back to the nearest ones again
     m.list.forEach((e,i)=>fireOnce(m,'b'+i,.08+i*.15,()=>{if(e.state==='dead')return;afterimage();const ddx=e.x-P.x,ddz=e.z-P.z,L=Math.hypot(ddx,ddz)||1;P.x=e.x+ddx/L*1.3;P.z=e.z+ddz/L*1.3;m.dx=-ddx/L;m.dz=-ddz/L;P.face=Math.atan2(m.dx,m.dz);
       G.slowmo=Math.max(G.slowmo||0,.12); // a beat of slow-mo on every blink hit
-      slashFx(false,i%2?-.5:.5,1,i%2?1:-1);if(e.isRock)hitRock(e,Math.max(e.hp,90+40*lv));else markPrism(e,Math.round(90+40*lv+e.max*(.06+.03*lv)*(e.T.boss?.2:1)));trail(P.x,1,P.z,P.el,.4,1.4);sfx('roll')}));
-    fireOnce(m,'home',.08+m.list.length*.15+.1,()=>{afterimage();P.x=m.ox;P.z=m.oz;ringFx(P.x,P.z,EL[P.el].hex,.3,1.6,.3,.8);const o3=new THREE.Object3D();scene.add(o3);fx.push({m:o3,t:0,life:.7,kind:'ppop',list:[...new Set(m.list)],lv})})}
+      (m.path=m.path||[]).push(new THREE.Vector3(e.x,1.1,e.z));slashFx(false,i%2?-.5:.5,1,i%2?1:-1);if(e.isRock)hitRock(e,Math.max(e.hp,90+40*lv));else markPrism(e,Math.round(90+40*lv+e.max*(.06+.03*lv)*(e.T.boss?.2:1)));trail(P.x,1,P.z,P.el,.4,1.4);sfx('roll')}));
+    fireOnce(m,'home',.08+m.list.length*.15+.1,()=>{afterimage();P.x=m.ox;P.z=m.oz;ringFx(P.x,P.z,EL[P.el].hex,.3,1.6,.3,.8);const o3=new THREE.Object3D();scene.add(o3);fx.push({m:o3,t:0,life:.7,kind:'ppop',list:[...new Set(m.list)],lv});prismHome(m)})}
   if(m.k==='cleave'){if(m.t<.35){m.vx=m.dx*5.5;m.vz=m.dz*5.5}fireOnce(m,'slam',.38,()=>{slashFx(false,Math.PI/2,1.5,-1);ringFx(P.x+m.dx*1.4,P.z+m.dz*1.4,EL[P.el].hex,.3,2.2,.3,.8);cWave(P.x+m.dx,P.z+m.dz,m.dx,m.dz,P.el,lv);shake=Math.max(shake,.3);sfx('slam')})}
   if(m.t>=MOVES[m.k].len)P.mv=null}
 // prism step: cuts only mark (enemy freezes, a crystal hangs over it); everything shatters together once the hero is back
 const PMARK_G=gemGeo([[0,0],[.16,.1],[.18,.26],[0,.5]],4);
 function markPrism(e,dmg){if(e.state==='dead')return;e.pmark=(e.pmark||0)+dmg;e.stun=Math.max(e.stun||0,1.6);e.flash.value=.7;e.shakeT=.15;
-  if(!e.pmk){const mk=new THREE.Mesh(PMARK_G,ARROW_M.gem);mk.position.y=e.T.size*1.2+.25;mk.scale.setScalar(1.2);e.g.add(mk);e.pmk=mk}}
+  if(!e.pmk){const mk=new THREE.Mesh(PMARK_G,ARROW_M.gem);mk.position.y=e.T.size*1.2+.25;mk.scale.setScalar(1.2);e.g.add(mk);e.pmk=mk}
+  if((PS==='B'||PS==='E')&&!e.pcr){const c=new THREE.Mesh(PCRY_G,PCRY_M);c.scale.setScalar(.2);c.userData.s=e.T.size*1.25;e.g.add(c);e.pcr=c;fx.push({m:c,t:0,life:.25,kind:'pgrow',keep:1})}}
+const PS=new URLSearchParams(location.search).get('ps')||'A'; /* prism step effect variants while Charlie picks; A = current */
+const PCRY_G=gemGeo([[0,0],[.42,.15],[.55,.6],[.42,1.05],[0,1.25]],6),PCRY_M=new THREE.MeshBasicMaterial({color:0xffd6ec,transparent:true,opacity:.42,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
+const PLINE_G=new THREE.BoxGeometry(1,1,1);
+function prismStart(){if(PS==='D'){const c=renderer.domElement;c.style.transition='filter .2s';c.style.filter='grayscale(.85) contrast(1.1)'}} /* D: time stops - the world goes grey */
+function prismHome(m){if((PS==='C'||PS==='E')&&m.path&&m.path.length){const pts=[new THREE.Vector3(m.ox,1.1,m.oz),...m.path,new THREE.Vector3(m.ox,1.1,m.oz)]; // C: the path of every blink lights up
+    for(let i=0;i<pts.length-1;i++){const a=pts[i],b=pts[i+1],L=a.distanceTo(b);if(L<.1)continue;const l=new THREE.Mesh(PLINE_G,new THREE.MeshBasicMaterial({color:0xffe2a0,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));
+      l.position.copy(a).lerp(b,.5);l.lookAt(b);l.scale.set(.12,.12,L);scene.add(l);fx.push({m:l,mat:l.material,t:-i*.025,life:.55,kind:'pline'})}}}
+function prismShatter(list){if(PS==='D'){const c=renderer.domElement;c.style.transition='filter .35s ease-out';c.style.filter='';$('flash').animate([{opacity:.5},{opacity:0}],{duration:400})}
+  for(const e of list){if(e.pcr){e.g.remove(e.pcr);e.pcr=null;for(let i=0;i<14;i++){const m2=new THREE.Mesh(shardG,ARROW_M.gem),a=Math.random()*6.28,sp=rnd(4,8);m2.position.set(e.x,rnd(.4,2.2)*e.T.size,e.z);m2.scale.setScalar(rnd(1.4,2.4));scene.add(m2);shards.push({m:m2,vx:Math.cos(a)*sp,vz:Math.sin(a)*sp,vy:rnd(3,8),rx:rnd(-10,10),rz:rnd(-10,10),t:0,life:rnd(.6,1)})}ringFx(e.x,e.z,0xffd6ec,.4,3,.35,.9)}}}
 function prismPop(e,frac,big){if(e.state==='dead'||!e.pmark)return;const d=Math.round(e.pmark*frac);
   {const a0=rnd(-.3,.3),L=big?5:3.8;streakFx(e.x,e.T.size*.7+.4,e.z,a0+.75,L,{life:.4,w:big?1.4:1});streakFx(e.x,e.T.size*.7+.4,e.z,a0-.75,L,{life:.4,w:big?1.4:1,delay:.03})}
   ringFx(e.x,e.z,0xffe2a0,.3,big?2.6:1.8,.3,.9);for(let i=0;i<8;i++){const m2=new THREE.Mesh(shardG,ARROW_M.gem),a=Math.random()*6.28,sp=rnd(3,6);m2.position.set(e.x,rnd(.6,1.6),e.z);scene.add(m2);shards.push({m:m2,vx:Math.cos(a)*sp,vz:Math.sin(a)*sp,vy:rnd(3,6),rx:rnd(-8,8),rz:rnd(-8,8),t:0,life:rnd(.5,.8)})}
@@ -1309,7 +1319,7 @@ function quakeLine(){const dx=Math.sin(P.face),dz=Math.cos(P.face),set=new Set()
   for(let i=0;i<8;i++){const d=1.6+i*1.05,x=clamp(P.x+dx*d+rnd(-.25,.25),-ARENA+.5,ARENA-.5),z=clamp(P.z+dz*d+rnd(-.25,.25),-ARENA+.5,ARENA-.5),m=new THREE.Mesh(quakeG,ARROW_M[P.el]);
     m.position.set(x,-2,z);m.rotation.set(rnd(-.3,.3),rnd(0,6),rnd(-.3,.3));m.scale.setScalar(rnd(.7,1)*(1+.1*U.quake));m.castShadow=true;scene.add(m);fx.push({m,t:-i*.035,life:.75,kind:'qspike',x,z,set,el:P.el,up:false})}}
 function tryNova(){if(!P.alive||P.charge<1||G.paused)return;if(skBusy()||P.roll>0){P.qk='ULT';return} /* mid-tumble: fire right after the roll */P.charge=0;tallyStart();if(P.weapon==='bow'){P.stormT=2.3;P.stormFace=P.face;P.inv=Math.max(P.inv||0,2.5);storms.push({n:0,acc:0,delay:1.1});chargeSfx(1.1);if(CINE)G.starCine={t:0};sfx('levelUp');shake=.2;return}
-  startMove('blink');P.mv.lv=Math.min(3,1+U.nova);sfx('levelUp')} // swordsman ultimate = prism step
+  startMove('blink');P.mv.lv=Math.min(3,1+U.nova);prismStart();sfx('levelUp')} // swordsman ultimate = prism step
 $('nova').addEventListener('pointerdown',e=>{e.preventDefault();tryNova()});
 // titan boss every 4th wave
 function spawnBoss(){let x=0,z=0;for(let k=0;k<12;k++){x=rnd(-1,1)*(ARENA-4);z=rnd(-1,1)*(ARENA-4);if(Math.hypot(x-P.x,z-P.z)>12)break}
@@ -1897,7 +1907,9 @@ function tickFx(dt){
     else if(f.kind==='cres'){f.m.scale.setScalar(f.base*(.85+.15*easeOut(clamp(f.t/f.rev))));f.blade.scale.y=1-.85*seg(f.t,f.life-.14,f.life);f.gl.material.opacity=.32*clamp(f.t/f.rev)*(1-k4)}
     else if(f.kind==='streak'){if(f.t<0){f.m.visible=false;continue}f.m.visible=true;const g2=easeOut(clamp(f.t/.07)),k2=clamp(f.t/f.life);f.m.quaternion.copy(camera.quaternion);f.m.rotateZ(f.ang);
       f.m.scale.set(f.len*(g2+.08*k2),f.len*f.w*(1.35-.35*g2)*(1-.65*seg(k2,.35,1)),1);f.mat.opacity=g2*(1-seg(k2,.45,1))}
-    else if(f.kind==='ppop'){if(!f.p1&&f.t>=.16){f.p1=1;for(const e of f.list)prismPop(e,1,false);shake=Math.max(shake,.35);hs(.08);sfx('shatter');sfx('slam')}
+    else if(f.kind==='pline'){if(f.t<0){f.mat.opacity=0}else{f.mat.opacity=f.t<.08?f.t/.08:1-seg(k4,.3,1);f.m.scale.x=f.m.scale.y=.12+.1*Math.sin(f.t*30)}}
+    else if(f.kind==='pgrow'){f.m.scale.setScalar(.2+(f.m.userData.s-.2)*easeOut(k4))}
+    else if(f.kind==='ppop'){if(!f.p1&&f.t>=.16){f.p1=1;prismShatter(f.list);for(const e of f.list)prismPop(e,1,false);shake=Math.max(shake,.35);hs(.08);sfx('shatter');sfx('slam')}
       if(f.lv>=3&&!f.p2&&f.t>=.44){f.p2=1;for(const e of f.list)prismPop(e,.6,true);shake=Math.max(shake,.4);sfx('shatter')}
       if(f.t>=f.life||(f.p1&&f.lv<3)){for(const e of f.list){if(e.pmk){e.g.remove(e.pmk);e.pmk=null}e.pmark=0}if(f.p1&&f.lv<3)f.t=f.life}}
     else if(f.kind==='burst'){f.m.scale.setScalar(f.r0+(f.r1-f.r0)*easeOut(k4));f.mat.opacity=(1-k4)*(1-k4)}
@@ -2028,7 +2040,7 @@ function camStep(dt){G.eagleZ=(G.eagleZ||0)+(U.eagle-(G.eagleZ||0))*(1-Math.exp(
 
 const clock=new THREE.Clock();let hudT=0;
 if(new URLSearchParams(location.search).has('mmdemo'))setTimeout(()=>{startGame();setInterval(()=>{P.hp=P.max;if(G.paused){const b=document.querySelector('#cards button');if(b)b.click()}},400)},1200);
-if(new URLSearchParams(location.search).has('ultdemo'))setTimeout(()=>{G.cls='bow';startGame();setWeapon('bow');setInterval(()=>{P.hp=P.max;if(G.paused){const b=document.querySelector('#cards button');if(b)b.click()}if(!(P.stormT>0)&&!G.starCine){P.charge=1;tryNova()}},500)},1200); // tlw preview
+if(new URLSearchParams(location.search).has('ultdemo')){const SW=new URLSearchParams(location.search).get('cls')==='sword';setTimeout(()=>{G.cls=SW?'sword':'bow';startGame();setWeapon(G.cls);setInterval(()=>{P.hp=P.max;if(G.paused){const b=document.querySelector('#cards button');if(b)b.click()}if(SW){if(enemies.filter(e=>e.state!=='dead').length<5){const a=rnd(0,6.28);spawnEnemy('bouncer',clamp(P.x+Math.sin(a)*7,-ARENA+2,ARENA-2),clamp(P.z+Math.cos(a)*7,-ARENA+2,ARENA-2))}if(!P.mv){P.charge=1;tryNova()}}else if(!(P.stormT>0)&&!G.starCine){P.charge=1;tryNova()}},700)},1200)} // tlw preview
 const SLOW=+new URLSearchParams(location.search).get('slow')||1; // dev: ?slow=.1 plays everything at 10% speed
 const TOUCH=matchMedia('(pointer:coarse)').matches;
 let FPS_CAP=TOUCH?60:0;try{FPS_CAP=+localStorage.getItem('gemArenaFps')||FPS_CAP}catch(e){} // phones: 60fps cap (120Hz screens burn battery + heat)
