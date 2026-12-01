@@ -451,13 +451,10 @@ let AC=null,master=null;const last={};
 function audio(){if(muted)return null;if(!AC){AC=new(window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=.45;master.connect(AC.destination);loadSnd(AC)}if(AC.state==='suspended')AC.resume();return AC}
 function tone({type='sine',f=440,f2,dur=.15,vol=.2,delay=0}){const a=audio();if(!a)return;const t=a.currentTime+delay,o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+dur);
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.006);g.gain.exponentialRampToValueAtTime(.0008,t+dur);o.connect(g);g.connect(master);o.start(t);o.stop(t+dur+.02)}
-// starfall charge: a rising whine that swells and pulses faster as the draw tightens, cut clean at the release
-function chargeSfx(dur){const a=audio();if(!a)return;const t=a.currentTime,g=a.createGain(),trem=a.createGain(),lfo=a.createOscillator(),lg=a.createGain();
-  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.05,t+.15);g.gain.exponentialRampToValueAtTime(.16,t+dur);g.gain.linearRampToValueAtTime(0,t+dur+.05);
-  lfo.frequency.setValueAtTime(5,t);lfo.frequency.exponentialRampToValueAtTime(26,t+dur);lg.gain.value=.45;lfo.connect(lg);lg.connect(trem.gain);trem.gain.value=.6;
-  for(const[ty,f0,f1,v]of[['sawtooth',110,520,.35],['sine',220,1040,.7],['triangle',330,1560,.25]]){const o=a.createOscillator(),og=a.createGain();o.type=ty;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+dur);og.gain.value=v;o.connect(og);og.connect(trem);o.start(t);o.stop(t+dur+.08)}
-  trem.connect(g);g.connect(master);lfo.start(t);lfo.stop(t+dur+.08);
-  playS('creak',.55,.7,dur*.6);playS('creak',.45,.9,dur*.5,dur*.45);playS('forceField',.3,.6,dur)}
+// starfall charge (gem theme): crystal chimes climb a pentatonic run and speed up through the draw, a bowstring stretch underneath
+function chargeSfx(dur){const R=[1,1.125,1.25,1.5,1.667,2,2.25,2.5,3],n=R.length;
+  for(let i=0;i<n;i++){const k=i/(n-1),dl=dur*Math.sqrt(k)*.92;playS(i%2?'glass':'impactGlass_light',.16+.26*k,.75*R[i],.5,dl)}
+  playS('clothBelt',.4,.8,.5);playS('cloth',.3,.7,.4,dur*.5)}
 let noiseBuf=null;
 function noise({dur=.15,vol=.2,type='bandpass',f=1000,f2,q=1,delay=0}){const a=audio();if(!a)return;if(!noiseBuf){noiseBuf=a.createBuffer(1,a.sampleRate,a.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
   const t=a.currentTime+delay,s=a.createBufferSource(),fl=a.createBiquadFilter(),g=a.createGain();s.buffer=noiseBuf;fl.type=type;fl.Q.value=q;fl.frequency.setValueAtTime(f,t);if(f2)fl.frequency.exponentialRampToValueAtTime(f2,t+dur);
