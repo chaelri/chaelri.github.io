@@ -978,7 +978,7 @@ const numsEl=$('nums'),v3=new THREE.Vector3();
 // a number that stays put and counts up (whirl damage-over-time, skill totals); re-pops each update
 function holdNum(n,x,y,z,txt,cls,tag,life=.9){if(!n||n.dead||!nums.includes(n)){popNum(x,y,z,txt,cls,null,tag);n=nums[nums.length-1];if(!n)return null;n.stick=true;n.vx=n.vy=0;n.ox=0;n.oy=-24}
   else{n.el.innerHTML=(tag?`<small>${tag}</small>`:'')+txt;n.t=.0}n.x=x;n.y=y;n.z=z;n.life=life;return n}
-function popNum(x,y,z,txt,cls,color,tag){if(nums.length>36){if(cls==='dot'||cls==='resist'||cls==='')return;const o=nums.shift();o.el.remove()}const el=document.createElement('div');el.className='num '+cls;if(color)el.style.color=color;el.innerHTML=(tag?`<small>${tag}</small>`:'')+txt;numsEl.appendChild(el);
+function popNum(x,y,z,txt,cls,color,tag){if(nums.length>36){if(cls==='dot'||cls==='resist'||cls==='')return;const i=nums.findIndex(n=>!n.keep);if(i>=0){const o=nums.splice(i,1)[0];o.el.remove()}}const el=document.createElement('div');el.className='num '+cls;if(color)el.style.color=color;el.innerHTML=(tag?`<small>${tag}</small>`:'')+txt;numsEl.appendChild(el);
   if(cls==='crit')for(let i=0;i<3;i++){const st=document.createElement('i');st.className='st';st.style.left=(i*26-10)+'%';st.style.top=(i%2?-14:-4)+'px';el.appendChild(st);st.animate([{transform:'scale(0) rotate(0)'},{transform:'scale(1.2) rotate(90deg)',offset:.3},{transform:'scale(0) rotate(180deg)'}],{duration:700,delay:i*60,fill:'both'})}
   const big=cls==='crit'||cls==='me';nums.push({el,x,y,z,t:0,ox:0,oy:0,vx:rnd(-70,70),vy:big?-330:-240,life:big?1:.75,big})}
 const edgePool=[];
@@ -1209,7 +1209,7 @@ function levelFx(){ // the moment: gold burst on the hero, big title, chime, the
   $('lvB').animate([{transform:'scale(1)',boxShadow:'0 0 0 rgba(245,199,107,0)'},{transform:'scale(1.35)',boxShadow:'0 0 28px rgba(245,199,107,.9)'},{transform:'scale(1)',boxShadow:'0 0 0 rgba(245,199,107,0)'}],{duration:600,easing:'cubic-bezier(.2,.8,.2,1.4)'});
   $('hud').animate([{boxShadow:'0 0 0 rgba(245,199,107,0)'},{boxShadow:'0 0 32px rgba(245,199,107,.8)'},{boxShadow:'0 8px 24px rgba(0,0,0,.35)'}],{duration:900});
   hs(.08);sfx('levelUp')}
-function openLevel(){if(G.paused||G.pendingLv<=0||!P.alive)return;G.paused=true;keys.clear();joy.x=joy.y=0;
+function openLevel(){if(G.paused||G.pendingLv<=0||!P.alive)return;if(P.tallyOn||G.bossCine||G.starCine||performance.now()-(G.tallyAt||0)<1300){setTimeout(openLevel,250);return} /* let the skill total (and boss-kill camera) play before the level-up card pauses the game */G.paused=true;keys.clear();joy.x=joy.y=0;
   const pool=Object.keys(UPS).filter(k=>!UPS[k][5]&&!(UPS[k][2]&&U[k]>=UPS[k][2])&&(!clsOf(k)||clsOf(k)===G.cls)&&(k!=='critd'||U.crit>=10)),pick=[];{const sk=pool.filter(k=>UPS[k][3]);if(sk.length&&Math.random()<.75){const k=sk[Math.floor(Math.random()*sk.length)];pick.push(k);pool.splice(pool.indexOf(k),1)}}while(pick.length<3&&pool.length)pick.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);
   $('lvH').innerHTML=`level <b>${P.lv}</b>`;$('cards').innerHTML=pick.map((k,i)=>`<button class="card2${UPS[k][3]?' skill':''}" data-u="${k}"><kbd>${i+1}</kbd><b>${UPS[k][0]}</b><span>${UPS[k][1]}</span>${UPS[k][4]?`<i>${U[k]?'skill lv '+(U[k]+1):P.slots.length<SLOTS?(PHONE.matches?'new skill':'new skill · press '+KEYS[P.slots.length]):(PHONE.matches?'new skill · equip it in stats':'new skill · equip it in stats (tab)')}</i>`:UPS[k][3]?`<i>${U[k]?'skill lv '+(U[k]+1):'new skill'}</i>`:U[k]?`<i>owned ×${U[k]}</i>`:''}</button>`).join('');
   $('lvl').style.display='grid';[...$('cards').children].forEach((c,i)=>c.animate([{opacity:0,transform:'translateY(24px)'},{opacity:1,transform:'none'}],{duration:300,delay:i*70,fill:'backwards',easing:'cubic-bezier(.2,.8,.2,1)'}))}
@@ -1381,7 +1381,7 @@ function xBurst(){const bx=P.x+P.xdx*1.8,bz=P.z+P.xdz*1.8;streakFx(bx,1.2,bz,.75
 function quakeLine(){const dx=Math.sin(P.face),dz=Math.cos(P.face),set=new Set();shake=Math.max(shake,.3);sfx('slam');ringFx(P.x+dx*1.2,P.z+dz*1.2,EL[P.el].hex,.3,2,.3,.8);
   for(let i=0;i<8;i++){const d=1.6+i*1.05,x=clamp(P.x+dx*d+rnd(-.25,.25),-ARENA+.5,ARENA-.5),z=clamp(P.z+dz*d+rnd(-.25,.25),-ARENA+.5,ARENA-.5),m=new THREE.Mesh(quakeG,ARROW_M[P.el]);
     m.position.set(x,-2,z);m.rotation.set(rnd(-.3,.3),rnd(0,6),rnd(-.3,.3));m.scale.setScalar(rnd(.7,1)*(1+.1*U.quake));m.castShadow=true;scene.add(m);fx.push({m,t:-i*.035,life:.75,kind:'qspike',x,z,set,el:P.el,up:false})}}
-function tryNova(){if(!P.alive||P.charge<1||G.paused)return;if(skBusy()||P.roll>0){P.qk='ULT';return} /* mid-tumble: fire right after the roll */P.charge=0;tallyStart();if(P.weapon==='bow'){P.stormT=2.3;P.stormFace=P.face;P.inv=Math.max(P.inv||0,2.5);storms.push({n:0,acc:0,delay:1.1});chargeSfx(1.1);if(CINE)G.starCine={t:0};sfx('levelUp');shake=.2;return}
+function tryNova(){if(!P.alive||P.charge<1||G.paused)return;if(skBusy()||P.roll>0){P.qk='ULT';return} /* mid-tumble: fire right after the roll */P.charge=0;tallyStart(1);if(P.weapon==='bow'){P.stormT=2.3;P.stormFace=P.face;P.inv=Math.max(P.inv||0,2.5);storms.push({n:0,acc:0,delay:1.1});chargeSfx(1.1);if(CINE)G.starCine={t:0};sfx('levelUp');shake=.2;return}
   startMove('blink');P.mv.lv=Math.min(3,1+U.nova);prismStart();sfx('levelUp')} // swordsman ultimate = prism step
 $('nova').addEventListener('pointerdown',e=>{e.preventDefault();tryNova()});
 // titan boss every 4th wave
@@ -1474,10 +1474,10 @@ const heroKey=()=>P.weapon==='bow'?'cyan':'rose';
 const fmtBig=n=>n>=1e6?(n>=1e8?Math.round(n/1e6):+(n/1e6).toFixed(2))+'M':n>=1e4?+(n/1e3).toFixed(1)+'k':Math.round(n); // 1.48M, 36.3k
 let AUTO_HIT=false;
 // skill damage total: every cast adds up its hits; when the move and its effects are done, a big gold total pops over the hero
-function tallyStart(){if(P.tallyOn&&P.tallyN>=2)tallyShow();P.tallyOn=true;P.tally=0;P.tallyN=0;P.tallyLast=G.time}
-function tallyShow(){holdNum(null,P.x,3.4,P.z,fmtBig(P.tally),'total','total',1.6);sfx('levelUp')}
-function tallyTick(){if(!P.tallyOn)return;const busy=P.mv||P.xT>0||P.whirlT>0||P.quakeT>0||P.dashT>0||P.stormT>0||P.novaT>0||fx.some(f=>f.kind==='ppop'||f.kind==='xproj'||f.kind==='qspike'||f.kind==='cwave');
-  if(!busy&&G.time-P.tallyLast>.45){if(P.tallyN>=2)tallyShow();P.tallyOn=false}}
+function tallyStart(ult){if(P.tallyOn&&(P.tallyN>=2||P.tallyUlt&&P.tally>0))tallyShow();P.tallyOn=true;P.tally=0;P.tallyN=0;P.tallyLast=G.time;P.tallyUlt=!!ult} /* ultimates always show their total, even on one target (a boss) */
+function tallyShow(){const n=holdNum(null,P.x,3.4,P.z,fmtBig(P.tally),'total','total',2.2);if(n)n.keep=1;G.tallyAt=performance.now();sfx('levelUp')} /* keep: never culled by the number cap */
+function tallyTick(){if(!P.tallyOn)return;const busy=P.mv||P.xT>0||P.whirlT>0||P.quakeT>0||P.dashT>0||P.stormT>0||P.novaT>0||G.starCine||G.bossCine||storms.length||falls.length||G.skyFx||fx.some(f=>f.kind==='ppop'||f.kind==='xproj'||f.kind==='qspike'||f.kind==='cwave');
+  if(!busy&&G.time-P.tallyLast>.45){if(P.tallyN>=2||P.tallyUlt&&P.tally>0)tallyShow();P.tallyOn=false}}
 function skillsStep(dt){AUTO_HIT=true;try{skillsStep0(dt)}finally{AUTO_HIT=false}}
 function skillsStep0(dt){if(!P.alive)return
   const want=U.orbit?1+U.orbit:0;
