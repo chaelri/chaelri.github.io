@@ -1973,7 +1973,7 @@ function starYaw(){let best=YAW,bs=-1; // start the shot from the side with noth
   for(let i=0;i<12;i++){const a=YAW+i*Math.PI/6,dx=Math.sin(a),dz=Math.cos(a);let cl=9;
     for(const o of [...rocks,...enemies]){if(o.state==='dead')continue;const rx=o.x-P.x,rz=o.z-P.z,along=rx*dx+rz*dz;if(along<.5||along>8)continue;cl=Math.min(cl,Math.abs(rx*dz-rz*dx)-o.T.r)}
     const sc=cl-.15*Math.abs(wrapA(a-YAW));if(sc>bs){bs=sc;best=a}}return best-.35}
-const FA=new URLSearchParams(location.search).get('fa')||'A',FA_T={A:.7,B:.75,C:.6}; /* follow-the-arrow variants while Charlie picks; seconds (real) of tracking before the burst */
+const FA=new URLSearchParams(location.search).get('fa')||'B', /* Charlie picked B: ride the arrow */FA_T={A:.7,B:.75,C:.6}; /* follow-the-arrow variants while Charlie picks; seconds (real) of tracking before the burst */
 function skyBurst(){const f=G.skyFx;if(!f)return;const p=f.m.position.clone();f.t=f.life;G.skyFx=null;G.skyBurstAt={p,t:0}; // the big arrow bursts into the starfall
   for(let i=0;i<40;i++)trail(p.x+rnd(-2.5,2.5),p.y+rnd(-1.5,1.5),p.z+rnd(-2.5,2.5),'gold',.7,2.6);for(let i=0;i<12;i++)ember(p.x+rnd(-1,1),p.y+rnd(-1,1),p.z+rnd(-1,1));
   $('flash').animate([{opacity:.45},{opacity:0}],{duration:420});shake=Math.max(shake,.3);sfx('levelUp')}
