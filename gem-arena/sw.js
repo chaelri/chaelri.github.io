@@ -1,0 +1,123 @@
+// sw.js — Gem Arena offline-first shell (same aggressive pattern as devo).
+//   - Every SW update gets a brand-new shell cache (Date.now() in the id), skips waiting
+//     and claims open tabs at once; old shell caches are deleted on activate.
+//   - App shell (index.html, gem-chibi.js, manifest, icons): network first, no-store,
+//     but give up after NET_TIMEOUT_MS and serve the cached copy.
+//   - three.js + addons (jsdelivr) and Google Fonts: cache first, refreshed in the background.
+//   - Sound effects: cache first, never revalidated (bump SFX_CACHE if they change).
+
+const DEPLOYMENT_ID = "ga-" + Date.now();
+const SHELL_CACHE = "gem-arena-" + DEPLOYMENT_ID;
+const CDN_CACHE = "gem-arena-cdn-v1";
+const SFX_CACHE = "gem-arena-sfx-v1";
+const KEEP = new Set([CDN_CACHE, SFX_CACHE]);
+const NET_TIMEOUT_MS = 3500;
+const WEAK_WINDOW_MS = 30000;
+let weakUntil = 0;
+
+const CORE_ASSETS = [
+  "./",
+  "./index.html",
+  "./gem-chibi.js",
+  "./gem-chibi.js?v=joints2",
+  "./manifest.json",
+  "./icons/icon-192.png",
+  "./icons/icon-512.png",
+  "./icons/icon-maskable-512.png",
+  "./icons/apple-touch-icon.png",
+  "./icons/favicon.svg",
+];
+const CDN_ASSETS = [
+  "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/EffectComposer.js",
+  "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/OutputPass.js",
+  "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/RenderPass.js",
+  "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/UnrealBloomPass.js",
+  "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/utils/BufferGeometryUtils.js",
+  "https://fonts.googleapis.com/css2?family=Fredoka:wght@300..700&display=swap",
+];
+const CDN_HOSTS = new Set(["cdn.jsdelivr.net", "fonts.googleapis.com", "fonts.gstatic.com"]);
+
+self.addEventListener("install", (event) => {
+  self.skipWaiting();
+  event.waitUntil((async () => {
+    const shell = await caches.open(SHELL_CACHE);
+    // one by one, not addAll: a single 404 must not fail the whole install
+    await Promise.allSettled(CORE_ASSETS.map(async (url) => {
+      const res = await fetch(new Request(url, { cache: "no-store" }));
+      if (!res.ok) throw new Error(`${url} → ${res.status}`);
+      await shell.put(url, res);
+    }));
+    const cdn = await caches.open(CDN_CACHE);
+    await Promise.allSettled(CDN_ASSETS.map(async (url) => {
+      if (await cdn.match(url)) return;
+      const res = await fetch(url);
+      if (res.ok || res.type === "opaque") await cdn.put(url, res);
+    }));
+  })());
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter((k) => k !== SHELL_CACHE && !KEEP.has(k)).map((k) => caches.delete(k)));
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener("fetch", (event) => {
+  const req = event.request;
+  if (req.method !== "GET") return;
+  const url = new URL(req.url);
+
+  if (url.origin !== self.location.origin) {
+    if (CDN_HOSTS.has(url.hostname)) event.respondWith(cacheFirst(req, CDN_CACHE, true));
+    return;
+  }
+  if (url.pathname.includes("/sfx/")) { event.respondWith(cacheFirst(req, SFX_CACHE, false)); return; }
+
+  if (req.mode === "navigate") {
+    event.respondWith(networkWithTimeout(event, req, "./index.html")
+      .then((res) => res || new Response("Offline", { status: 503, statusText: "Offline" })));
+    return;
+  }
+  event.respondWith(networkWithTimeout(event, req)
+    .then((res) => res || new Response("Offline and not cached", { status: 504, statusText: "Gateway Timeout" })));
+});
+
+async function cacheFirst(req, cacheName, refresh) {
+  const cache = await caches.open(cacheName);
+  const hit = await cache.match(req, { ignoreVary: true });
+  if (hit && !refresh) return hit;
+  const update = fetch(req).then((res) => {
+    if (res.ok || res.type === "opaque") cache.put(req, res.clone());
+    return res;
+  }).catch(() => null);
+  if (hit) return hit;
+  return (await update) || new Response("Offline and not cached", { status: 504, statusText: "Gateway Timeout" });
+}
+
+function networkWithTimeout(event, req, fallbackUrl) {
+  const network = fetch(req, { cache: "no-store" }).then(async (res) => {
+    if (res.ok) { const cache = await caches.open(SHELL_CACHE); await cache.put(fallbackUrl || req, res.clone()); }
+    return res;
+  });
+  event.waitUntil(network.catch(() => {}));
+  const fromCache = async () =>
+    (await caches.match(req, { ignoreSearch: req.mode === "navigate" })) ||
+    (fallbackUrl && ((await caches.match(fallbackUrl)) || (await caches.match("./")))) || null;
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (res) => { if (!settled && res) { settled = true; resolve(res); } };
+    const timer = setTimeout(async () => {
+      const cached = await fromCache();
+      if (cached) { weakUntil = Date.now() + WEAK_WINDOW_MS; finish(cached); }
+    }, Date.now() < weakUntil ? 0 : NET_TIMEOUT_MS);
+    network.then((res) => { clearTimeout(timer); if (!settled) weakUntil = 0; finish(res); })
+      .catch(async () => {
+        clearTimeout(timer); weakUntil = Date.now() + WEAK_WINDOW_MS;
+        const cached = await fromCache();
+        if (cached) finish(cached); else if (!settled) { settled = true; resolve(null); }
+      });
+  });
+}
