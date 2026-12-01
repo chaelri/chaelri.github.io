@@ -183,7 +183,7 @@ body.training.demo #hud{display:flex!important}
 .edge svg{display:block;width:100%;height:100%;overflow:visible}
 .edge path{fill:var(--c);stroke:#fff;stroke-width:5.5;stroke-linejoin:round;paint-order:stroke fill}
 .edge.big{width:48px;height:44px}
-#stats .wb{width:48px;height:3px;border-radius:999px;background:var(--sel);overflow:hidden;margin-top:2px}#stats .wb i{display:block;height:100%;width:0;background:var(--gold)}
+#stats .wb{width:48px;height:3px;border-radius:999px;background:var(--sel);overflow:hidden;margin-top:2px}#stats .wb i{display:block;height:100%;width:0;background:#ff4d6d}
 body.demo #hud,body.demo #stats,body.demo #pz,body.demo #stB,body.demo #snd,body.demo #skills,body.demo #acts,body.demo #roll,body.demo #nova,body.demo #joy,body.demo #tlwFab,body.demo #tlwPanel,body.demo #edges{display:none!important}
 #weap{display:none!important}
 body.look #snd,body.look #title,body.look #tlwFab,body.look #tlwPanel,body.look #cls{display:none!important}
@@ -391,6 +391,12 @@ body.barG .rb.nova.full{animation:gemPulse 1s ease-in-out infinite alternate}
 @media (max-width:760px){#title h1{font-size:72px}#title h1 .mark{width:48px;height:58px}#title .sw2{gap:16px;height:56px}#title .sw2 button{width:32px;height:38px}#title #play{font-size:24px}}
 body.titling #roll,body.titling #nova,body.titling #acts{display:none!important}
 
+/* wave banner + monsters left */
+#wvL{display:block;font:600 12px/1 Fredoka,sans-serif;letter-spacing:.06em;color:#FFF8EC;margin-top:6px;font-style:normal;white-space:nowrap;text-shadow:0 1px 1px rgba(40,30,10,.25)}
+#wvB{position:fixed;left:0;right:0;top:26%;text-align:center;pointer-events:none;opacity:0;z-index:6;color:#FFF8EC;text-shadow:0 2px 12px rgba(40,30,10,.6)}
+#wvB b{display:block;font:400 italic 99px/1 'Editors Note',serif}#wvB b i{color:var(--gold);font-style:inherit}#wvB span{font:600 24px/1 Fredoka,sans-serif;letter-spacing:.18em;text-transform:uppercase}
+@media (pointer:coarse),(max-width:760px){#wvB b{font-size:61px}#wvB span{font-size:15px}#wvB{top:22%}}
+body.titling #wvB,body.titling #wvL{display:none}
 /* minimap: a photo of our own grass arena, live round dots on top */
 #mm{position:fixed!important;inset:72px 16px auto auto!important;width:152px!important;height:152px!important;border-radius:50%;z-index:5;pointer-events:none;box-shadow:0 0 0 3px rgba(255,248,236,.85),0 0 0 5px rgba(46,36,24,.25),0 6px 16px rgba(30,20,10,.35)}
 @media (pointer:coarse),(max-width:760px){#mm{inset:56px 12px auto auto!important;width:96px!important;height:96px!important}}
@@ -407,7 +413,7 @@ body.titling #roll,body.titling #nova,body.titling #acts{display:none!important}
 <body class="hudB bar2 barG">
 <canvas id="mm" width="264" height="264" aria-label="minimap"></canvas><div id="nums"></div><div id="edges"><div id="bossMk"><i class="pt"></i><i class="bl"><canvas id="bmC" width="128" height="128"></canvas></i><svg class="cr" viewBox="0 0 26 20"><path d="M3 15l2.6-9 5 5.5L13 3l2.4 8.5 5-5.5 2.6 9z" fill="#FBBF24" stroke="#8a5a08" stroke-width="1.4" stroke-linejoin="round"/><rect x="3" y="15" width="20" height="3.2" rx="1" fill="#e9a91c" stroke="#8a5a08" stroke-width="1.2"/></svg></div></div>
 <div id="vig"></div><div id="burnV"></div><script>window.burnV=document.getElementById("burnV")</script>
-<div id="stats" class="panel"><div><b id="waveT">1</b><small>wave</small><span class="wb"><i id="wbF"></i></span></div><div><b id="killT">0</b><small>kills</small></div><div><b id="timeT">0:00</b><small>time</small></div></div>
+<div id="stats" class="panel"><div><b id="waveT">1</b><small>wave</small><span class="wb"><i id="wbF"></i></span><em id="wvL"></em></div><div><b id="killT">0</b><small>kills</small></div><div><b id="timeT">0:00</b><small>time</small></div></div>
 <button id="stB" class="panel" aria-label="Stats" title="stats (tab)"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-7"/></svg></button>
 <button id="pz" class="panel" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg></button>
 <button id="snd" class="panel" aria-label="Sound"><svg viewBox="0 0 24 24" id="sndI"></svg></button>
@@ -425,7 +431,7 @@ body.titling #roll,body.titling #nova,body.titling #acts{display:none!important}
 </div>
 <div id="toast"></div>
 <div id="skills"></div>
-<div id="streak"></div><div id="flash"></div>
+<div id="streak"></div><div id="wvB" aria-live="polite"></div><div id="flash"></div>
 <div id="title" class="overlay"><div class="tc"><h1>gem <b>arena</b></h1><div class="sw2" id="pal"></div><button class="big" id="play">tap to play</button><button id="tSet" class="link">settings</button><p id="bestT"></p><div class="ctl"><span><kbd>WASD</kbd>move</span><span><kbd>space</kbd>roll</span><span><kbd>F</kbd>ultimate</span><span><kbd>tab</kbd>stats</span><span><kbd>esc</kbd>pause</span></div></div></div>
 <div id="cls" class="overlay"><div class="clw"><h2>choose your <b>hero</b></h2><div class="clc">
 <button class="cl" data-c="sword"><kbd>1</kbd><b>swordsman</b><span>close range. wide slashes, sword skills and a gem nova that grows with your blade.</span></button>
@@ -902,7 +908,7 @@ function smoke(e){if(fx.length>460)return;const sz=e.T.size,mat=new THREE.Sprite
   m.position.set(e.x+Math.sin(a)*r,sz*rnd(.1,.6),e.z+Math.cos(a)*r);const s0=sz*rnd(.8,1.3)*(e.T.boss?1.3:1);m.scale.setScalar(s0);scene.add(m);fx.push({m,mat,t:0,life:rnd(.9,1.4),kind:'smoke',vy:rnd(.7,1.4)*(e.T.boss?1.4:1),s0,op:.3+.12*e.aura})}
 function killEnemy(e,quiet){ // quiet: cleared by the boss arrival - shatters, no kill/xp/drops/hazards
   e.state='dead';scene.remove(e.g);if(e.tele){scene.remove(e.tele.g);e.tele=null}if(e.slamRing){scene.remove(e.slamRing);e.slamRing=null}if(e.line){scene.remove(e.line);e.line=null}
-  enemies=enemies.filter(o=>o!==e);if(!quiet)G.kills++;sfx('shatter');
+  enemies=enemies.filter(o=>o!==e);if(!quiet)G.kills++;if(!quiet&&e.wv===G.wave)G.wl=Math.max(0,G.wl-1);sfx('shatter');
   if(e===G.boss){G.boss=null;G.slowmo=2;G.bossCine={x:e.x,z:e.z,t:0};$('flash').animate([{opacity:.75},{opacity:0}],{duration:700});$('boss').style.display='none';toast('titan <b>shattered</b>');setTimeout(()=>healPlayer(30),300)}
   if(!quiet)gainXp(Math.max(1,Math.round(({shard:1,bouncer:2,spitter:2,golem:5,titan:25,ram:3,mage:3,caster:4}[e.type]||1)*(e.elite?3:1)*(e.golden?3:1)*(e.mini?.5:1))));
   const cols=ECOL[e.el][e.type];
@@ -977,6 +983,12 @@ function bossPortrait(b){if(b._pic||b.state==='spawn')return;b._pic=1; // a stil
   const prev=renderer.getRenderTarget();renderer.setRenderTarget(BPR);renderer.clear();renderer.render(scene,bpCam);renderer.readRenderTargetPixels(BPR,0,0,128,128,bpBuf);renderer.setRenderTarget(prev);
   renderer.setClearColor(cc,ca);b.bar.visible=bv;hl.forEach(h=>h.visible=true);hid.forEach(o=>o.visible=true);scene.background=bg;scene.fog=fog;
   const d=bpImg.data;for(let y=0;y<128;y++)d.set(bpBuf.subarray((127-y)*512,(128-y)*512),y*512);bpCtx.putImageData(bpImg,0,0)}
+// ---- waves ----
+const waveQuota=w=>w%4===0?0:8+4*w;
+function waveTag(){const e=enemies[enemies.length-1];if(e){e.wv=G.wave;G.wsp++}}
+function startWave(w){G.wave=w;G.wq=waveQuota(w);G.wl=G.wq;G.wsp=0;G.wGo=w;G.spawnT=Math.min(G.spawnT,1.2);waveBanner(w)}
+function waveBanner(w){const b=$('wvB');b.innerHTML=w%4===0?`<b>wave <i>${w}</i></b><span>the titan</span>`:`<b>wave <i>${w}</i></b><span>${G.wq} monsters</span>`;b.getAnimations().forEach(a=>a.cancel());
+  b.animate([{opacity:0,transform:'translateY(16px) scale(.9)'},{opacity:1,transform:'none',offset:.12},{opacity:1,transform:'none',offset:.8},{opacity:0,transform:'translateY(-8px)'}],{duration:2400,easing:'cubic-bezier(.2,.8,.2,1)'})}
 // ---- minimap ----
 const MMS=document.createElement('canvas');MMS.width=MMS.height=256;const mmSx=MMS.getContext('2d'),mmCv=$('mm'),mmC=mmCv.getContext('2d'),MMR=new THREE.WebGLRenderTarget(256,256),mmBuf=new Uint8Array(256*256*4);
 const MMH=ARENA*1.12,mmCam=new THREE.OrthographicCamera(-MMH,MMH,MMH,-MMH,1,120);let mmReady=false,mmT=0;
@@ -1396,7 +1408,7 @@ function reset(quiet){
   for(const a of arrows)scene.remove(a.m);for(const f of fx)scene.remove(f.m);for(const s of shards)scene.remove(s.m);for(const d of drops)scene.remove(d.m);for(const n of nums)n.el.remove();for(const p of eproj)scene.remove(p.m);for(const h of hazards)if(h.m)scene.remove(h.m);for(const f of falls)scene.remove(f.m);for(const o of xpOrbs)scene.remove(o.m);xpOrbs=[];
   storms=[];enemies=[];arrows=[];fx=[];shards=[];nums=[];drops=[];eproj=[];hazards=[];falls=[];for(const k in U)U[k]=0;for(const m of orbitM)scene.remove(m);orbitM=[];for(const t2 of turrets)scene.remove(t2.m);turrets=[];Object.assign(SKT,{bolt:1,pulse:2,meteor:3,turret:2,oa:0});
   Object.assign(P,{qk:null,lock:null,x:0,z:0,vx:0,vz:0,kx:0,kz:0,hp:100,inv:0,hurtT:0,alive:true,deadT:0,cd:.4,atkT:-1,tgt:null,roll:0,rollCD:0,burn:0,chill:0,combo:0,comboT:0,max:100,lv:1,xp:0,need:7,charge:0,swings:0,spinT:0,novaT:0,rollMax:.95,stormT:0,stormN:0,stormAcc:0,slots:[],acd:{},dashT:0,whirlT:0,quakeT:0,dHit:new Set(),buff:null,shield:0,xT:0,mv:null});renderActs();
-  Object.assign(G,{waveT:0,time:0,kills:0,wave:1,spawnT:.6,best:0,paused:false,pendingLv:0,boss:null,dmg:0,slowmo:0,title:false,event:null,demo:false,noAttack:false});applyEvolve(1,true);$('pause').style.display='none';hpGhost=100;$('boss').style.display='none';$('lvl').style.display='none';renderXp();hero.play('idle');$('over').style.display='none';renderHp();showCombo();placeRocks(!G.keepRocks);G.keepRocks=false;if(quiet)return;toast('wave <b>1</b>');sfx('wave');
+  Object.assign(G,{waveT:0,wq:waveQuota(1),wl:waveQuota(1),wsp:0,wnext:null,wGo:0,time:0,kills:0,wave:1,spawnT:.6,best:0,paused:false,pendingLv:0,boss:null,dmg:0,slowmo:0,title:false,event:null,demo:false,noAttack:false});applyEvolve(1,true);$('pause').style.display='none';hpGhost=100;$('boss').style.display='none';$('lvl').style.display='none';renderXp();hero.play('idle');$('over').style.display='none';renderHp();showCombo();placeRocks(!G.keepRocks);G.keepRocks=false;if(quiet)return;toast('wave <b>1</b>');sfx('wave');
   ELS.forEach((el,i)=>{const a=i/3*Math.PI*2+.5;spawnEnemy('shard',Math.cos(a)*11,Math.sin(a)*11,el)});
 }
 $('again').onclick=()=>reset();
@@ -1447,6 +1459,7 @@ ringFx(px+Math.sin(fa)*.9,pz+Math.cos(fa)*.9,0xffffff,.3,2,.35,.9);
   sp.needsUpdate=true}
 function startGame(){G.keepRocks=!!G.title; // the rocks from the hero picker stay put into the run
   setTimeout(mmSnap,60); // minimap background: a photo of the arena
+  setTimeout(()=>{if(!G.title)waveBanner(1)},1300);
   hero.g.visible=true;hero.setPalette(G.cls==='bow'?'cyan':'rose');$('xF').style.display='none';flyA.visible=false;sword.userData.r.rotation.set(Math.PI/2-.5,0,0);G.pick=false;hero2.g.visible=false;hero.g.scale.setScalar(1);{const tD=camDist(),gD=(innerWidth<innerHeight?34:24)*(1+.22*(G.eagleZ||0));G.intro0=clamp(tD/gD,.3,1)}G.intro=0;document.body.classList.add('intro');setTimeout(()=>document.body.classList.remove('intro'),2200);backSword.visible=backBow.visible=false;$('title').style.display='none';$('cls').style.display='none';G.title=false;document.body.classList.remove('titling');reset();P.face=YAW;setWeapon(G.cls);P.idleT=1;sword.visible=bow.visible=false;backSword.visible=G.cls==='sword';backBow.visible=G.cls==='bow'} // start with the weapon already on the back (no flash in hand)
 try{G.cls=localStorage.getItem('gemArenaCls')||'sword'}catch(e){G.cls='sword'}
 function showClass(){hero.setPalette('rose');if(G.tCls==='bow'){hero2.g.rotation.y=hero.g.rotation.y;hero2.g.position.set(P.x,0,P.z)}const tt=$('title');tt.animate([{opacity:1},{opacity:0}],{duration:250}).onfinish=()=>{tt.style.display='none'};$('cls').style.display='grid';G.pick=true;G.pk=0;G.clsShown=null;G.clsHot=false;G.clsArm=performance.now()+900;markCls(G.cls);document.querySelectorAll('#cls .cl').forEach(b=>b.classList.remove('on'))}
@@ -1519,19 +1532,20 @@ function tgtMark(dt){bossOutlineTick(TM.t);const e=P.lock||(P.tgt&&(enemies.incl
   if(b){P.lock=P.lock===b?null:b;if(P.lock){sfx('swing');ringFx(b.x,b.z,0xff3b5c,.3,b.T.r*1.6+.6,.35,.7)}}else P.lock=null})}
 function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
   if(P.alive&&!G.demo)G.time+=raw;
-  if(P.alive&&!G.demo&&!G.boss)G.waveT=(G.waveT||0)+raw; // the wave clock stops while a boss is alive
-  const w=1+Math.floor((G.waveT||0)/25);if(w!==G.wave){G.wave=w;placeRocks();if(w%4===0)spawnBoss();
+  // waves (Charlie picked banner + count): each wave spawns a set number of monsters, clearing them starts the next; every 4th wave is the titan alone
+  if(P.alive&&!G.demo&&!G.boss&&G.wl<=0&&!G.title){G.wnext=(G.wnext??1.6)-raw;if(G.wnext<=0){G.wnext=null;startWave(G.wave+1)}}
+  if(G.wGo){const w=G.wGo;G.wGo=0;placeRocks();if(w%4===0)spawnBoss();
     else if(w%3===0){if(Math.random()<.5){G.event={type:'gold',t:20};toast('gold <b>rush</b>');sfx('levelUp')}
-      else{toast('swarm <b>wave</b>');sfx('roar');for(let i=0;i<12;i++){const a=i/12*Math.PI*2;spawnEnemy('shard',clamp(P.x+Math.cos(a)*12,-ARENA+1,ARENA-1),clamp(P.z+Math.sin(a)*12,-ARENA+1,ARENA-1),undefined,{mini:true})}}}
-    else{toast(`wave <b>${w}</b>`);sfx('wave')}}
+      else{toast('swarm <b>wave</b>');sfx('roar');for(let i=0;i<12&&G.wsp<G.wq;i++){const a=i/12*Math.PI*2;spawnEnemy('shard',clamp(P.x+Math.cos(a)*12,-ARENA+1,ARENA-1),clamp(P.z+Math.sin(a)*12,-ARENA+1,ARENA-1),undefined,{mini:true});waveTag()}}}
+    else sfx('wave')}
   if(G.event){G.event.t-=dt;if(G.event.t<=0)G.event=null}
-  if(P.alive&&!G.demo){G.spawnT-=dt;if(G.spawnT<=0){G.spawnT=Math.max(1.25,2.6-G.wave*.15);const cap=G.boss?0:Math.min(5+G.wave,11); // boss fight: nothing else spawns // fewer, tankier enemies mid/late
+  if(P.alive&&!G.demo){G.spawnT-=dt;if(G.spawnT<=0){G.spawnT=Math.max(1.25,2.6-G.wave*.15);const cap=G.boss||G.wsp>=G.wq?0:Math.min(5+G.wave,11,enemies.length+G.wq-G.wsp); // boss fight: nothing else spawns // fewer, tankier enemies mid/late
     const n=enemies.length<cap?1+(Math.random()<Math.min(.3,.1+G.wave*.02)?1:0):0;
     for(let i=0;i<n;i++){let x=0,z=0;for(let k=0;k<12;k++){x=rnd(-1,1)*(ARENA-2);z=rnd(-1,1)*(ARENA-2);if(Math.hypot(x-P.x,z-P.z)>14)break}
       const r=Math.random(),ty=G.wave>=2&&r<.1+G.wave*.025?'golem':G.wave>=2&&r<.28?'spitter':G.wave>=3&&r<.38?'ram':G.wave>=3&&r<.46?'mage':G.wave>=4&&r<.56?'caster':r<.66?'bouncer':'shard';
       const fast=(ty==='shard'||ty==='bouncer')&&G.wave>=2&&Math.random()<Math.min(.22,.06+.02*G.wave); // darts: fast, fragile, white-hot
-      if(fast&&G.wave>=5&&Math.random()<.2){const el=ELS[Math.floor(Math.random()*3)];for(let j=0;j<3;j++)spawnEnemy('shard',clamp(x+rnd(-1.5,1.5),-ARENA+2,ARENA-2),clamp(z+rnd(-1.5,1.5),-ARENA+2,ARENA-2),el,{fast:true})}
-      else spawnEnemy(ty,x,z,undefined,{fast})}}}
+      if(fast&&G.wave>=5&&Math.random()<.2){const el=ELS[Math.floor(Math.random()*3)];for(let j=0;j<3&&G.wsp<G.wq;j++){spawnEnemy('shard',clamp(x+rnd(-1.5,1.5),-ARENA+2,ARENA-2),clamp(z+rnd(-1.5,1.5),-ARENA+2,ARENA-2),el,{fast:true});waveTag()}}
+      else{spawnEnemy(ty,x,z,undefined,{fast});waveTag()}}}}
 
   // ---- player movement ----
   let ix=0,iz=0;
@@ -1926,7 +1940,7 @@ renderer.setAnimationLoop(()=>{let real=clock.getDelta();if(FPS_CAP){acc0+=real;
       if(G.going>=G.goEnd){G.going=null;G.goOn=null;startGame()}}}
   else if(G.title&&si===0){hero2.g.visible=false;hero.g.scale.setScalar(1);hero.update(raw);if(P.weapon==='sword'){const ar=armR.rotation,er=elR.rotation;armL.rotation.set(ar.x,-ar.y,-ar.z);elL.rotation.set(er.x,-er.y,-er.z);armR.rotation.set(0,0,armR.userData.s*.1);elR.rotation.set(-.12,0,0)}sword.visible=bow.visible=false;backSword.visible=P.weapon==='sword';backBow.visible=P.weapon==='bow';hero.g.position.set(P.x,0,P.z);hero.g.rotation.y=YAW+Math.sin(t*.5)*.35;if(G.look){if(EVO.aura)EVO.aura.rotation.z+=raw*1.5;evoTick(t)}}}
   raw=real;if(G.intro<1)G.intro=Math.min(1,G.intro+raw/1.3);tickGems(t);GU.uT.value=t;GU.uP.value.set(P.x,P.z);camStep(raw);burnTint(t);composer.render();if(window.__arena&&__arena.onFrame)__arena.onFrame(renderer.domElement);drawNums(raw);mmDraw(raw);drawEdges();
-  hudT+=raw;if(hudT>.25){hudT=0;const pop=(el,v)=>{if(el.textContent!==String(v)){el.textContent=v;el.animate([{transform:'scale(1.45)'},{transform:'scale(1)'}],{duration:260,easing:'cubic-bezier(.2,.8,.2,1.4)'})}};pop($('killT'),G.kills);pop($('waveT'),G.wave);$('timeT').textContent=fmt(G.time);$('wbF').style.width=(((G.waveT||0)%25)/25*100)+'%';{const cdm={bolt:2.5,pulse:5.5-.75*U.pulse,meteor:6.5-(U.meteor-1),turret:12-1.5*(U.turret-1)},own=['orbit','bolt','pulse','meteor','turret'].filter(k=>U[k]),key=own.map(k=>k+U[k]).join(),box=$('skills');
+  hudT+=raw;if(hudT>.25){hudT=0;const pop=(el,v)=>{if(el.textContent!==String(v)){el.textContent=v;el.animate([{transform:'scale(1.45)'},{transform:'scale(1)'}],{duration:260,easing:'cubic-bezier(.2,.8,.2,1.4)'})}};pop($('killT'),G.kills);pop($('waveT'),G.wave);$('timeT').textContent=fmt(G.time);$('wbF').style.width=(G.wq?(G.wq-G.wl)/G.wq*100:(G.boss?0:100))+'%';{if(G.wl>0&&G.wsp>=G.wq&&!enemies.some(e=>e.wv===G.wave&&e.state!=='dead'))G.wl=0;const t=G.boss?'titan':G.wq?G.wl+' left':'';if($('wvL').textContent!==t)$('wvL').textContent=t}{const cdm={bolt:2.5,pulse:5.5-.75*U.pulse,meteor:6.5-(U.meteor-1),turret:12-1.5*(U.turret-1)},own=['orbit','bolt','pulse','meteor','turret'].filter(k=>U[k]),key=own.map(k=>k+U[k]).join(),box=$('skills');
   if(box.dataset.key!==key){box.dataset.key=key;box.innerHTML=own.map(k=>`<span class="sk" data-k="${k}" title="${UPS[k][0]} · lv ${U[k]}">${GEM_SVG}<svg viewBox="0 0 24 24">${SKI[k]}</svg><b>${U[k]}</b></span>`).join('')}
   box.querySelectorAll('.sk').forEach(el=>{const k=el.dataset.k;el.style.setProperty('--p',k==='orbit'?1:clamp(1-Math.max(0,SKT[k])/cdm[k]))})}$('nova').classList.toggle('full',P.charge>=1)}
   $('nova').style.setProperty('--p',P.charge.toFixed(3));document.querySelectorAll('#acts .act').forEach(b=>{const k=b.dataset.k,mx=(P.acdMax&&P.acdMax[k])||1;b.style.setProperty('--p',1-(P.acd[k]||0)/mx);b.classList.toggle('off',clsOf(k)!==P.weapon)});/* every frame so the ring fills smoothly */});
@@ -1997,9 +2011,9 @@ function trainCast(){if(!P.alive||G.paused||P.mv||P.xT>0||P.dashT>0||P.whirlT>0|
   // draw it all once into a hidden 64px target: the browser only finishes linking a shader (and its shadow pass) on its first real draw
   camStep(.016);renderer.compile(scene,camera);const rt=new THREE.WebGLRenderTarget(64,64);renderer.setRenderTarget(rt);renderer.render(scene,camera);renderer.setRenderTarget(null);rt.dispose();for(const o of scene.children.slice(n0))scene.remove(o);fx=fx.slice(0,f0);shards=shards.slice(0,s0);hazards=hazards.slice(0,h0)})();
 if(DEMO){runDemo(DEMO);if(DM.S&&DM.S.train)trainUI()}else showTitle();
-if(new URLSearchParams(location.search).has('dev'))window.__g={spawnEnemy,P,U,G,hero,hero2,bow2,get fx(){return fx},get rocks(){return rocks},get enemies(){return enemies},get rocks(){return rocks},hitRock,pickClass,choose,castActive,gainXp};
+if(new URLSearchParams(location.search).has('dev'))window.__g={spawnEnemy,P,U,G,hero,hero2,bow2,get fx(){return fx},get rocks(){return rocks},get enemies(){return enemies},get rocks(){return rocks},hitRock,killEnemy,pickClass,choose,castActive,gainXp};
 {const q=new URLSearchParams(location.search),L=+q.get('look');if(L&&!DEMO){G.look=true;document.body.classList.add('look');$('title').style.display='none';P.lv=L;applyEvolve(L,true);setWeapon(q.get('w')||'sword')}}
-window.__arena={P,G,U,spawnEnemy,startGame,togglePause,spawnBoss,gainXp,tryNova,castActive,pose:{poseOn,samp,SK_T,MV_T,blinkTL,GUARD,CUT,TL,sword},snd:{SND,SFILES},renderer,get enemies(){return enemies},get rocks(){return rocks},hitRock,get arrows(){return arrows},setWeapon,setElMode,hero};
+window.__arena={P,G,U,spawnEnemy,startGame,togglePause,spawnBoss,gainXp,tryNova,castActive,pose:{poseOn,samp,SK_T,MV_T,blinkTL,GUARD,CUT,TL,sword},snd:{SND,SFILES},renderer,get enemies(){return enemies},get rocks(){return rocks},hitRock,killEnemy,get arrows(){return arrows},setWeapon,setElMode,hero};
 </script>
 <div id="rotate" aria-live="polite"><svg viewBox="0 0 64 64" width="64" height="64" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><rect x="20" y="8" width="24" height="44" rx="4"/><path d="M10 40a22 22 0 0 0 22 16M10 40l-2 8M10 40l8 1"/></svg><p>rotate to landscape</p></div>
 <style>#rotate{display:none;position:fixed;inset:0;z-index:999;background:#2e2418;color:#FFF8EC;font:500 24px Fredoka,sans-serif;flex-direction:column;align-items:center;justify-content:center;gap:24px;text-align:center;padding:16px}
