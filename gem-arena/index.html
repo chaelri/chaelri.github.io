@@ -998,15 +998,15 @@ function mmSnap(){ // background = a close-up of our own grass, at the game came
   const D=8;mmLook.position.set(Math.sin(YAW)*Math.cos(PITCH)*D,Math.sin(PITCH)*D,Math.cos(YAW)*Math.cos(PITCH)*D);mmLook.lookAt(0,0,0);mmLook.updateMatrixWorld();
   const hid=[hero.g,TM.g,TM.chev,...enemies.map(e=>e.g),...rocks.map(r=>r.g),...fx.map(f=>f.m)].filter(o=>o&&o.visible);hid.forEach(o=>o.visible=false);const fog=scene.fog;scene.fog=null;const up0=GU.uP.value.clone();GU.uP.value.set(999,999); // no grass bending where the hero stands
   const prev=renderer.getRenderTarget();renderer.setRenderTarget(MMR);renderer.clear();renderer.render(scene,mmLook);GU.uP.value.copy(up0);renderer.readRenderTargetPixels(MMR,0,0,256,256,mmBuf);renderer.setRenderTarget(prev);
-  hid.forEach(o=>o.visible=true);scene.fog=fog;const im=mmSx.createImageData(256,256);for(let y=0;y<256;y++)im.data.set(mmBuf.subarray((255-y)*1024,(256-y)*1024),y*1024);mmSx.putImageData(im,0,0);mmReady=true}
+  hid.forEach(o=>o.visible=true);scene.fog=fog;const im=mmSx.createImageData(256,256);for(let y=0;y<256;y++)im.data.set(mmBuf.subarray((255-y)*1024,(256-y)*1024),y*1024);mmSx.putImageData(im,0,0);{let r=0,g=0,b=0,n=0;for(let i=0;i<mmBuf.length;i+=16){r+=mmBuf[i];g+=mmBuf[i+1];b+=mmBuf[i+2];n++}mmAvg=[r/n,g/n,b/n]}mmReady=true}
 const mmV=new THREE.Vector3();
 // grass block minimap (Charlie: one square of our grass, round-topped blades make the edge, subtle shadow, no frame)
 const mmBl=[];{let sd=7;const R=()=>(sd=(sd*16807)%2147483647)/2147483647;for(let i=0;i<220;i++)mmBl.push([R(),R(),R()])}
-function mmBlade(c,x,y,b,h,k){const g=c.createLinearGradient(0,y-h,0,y);g.addColorStop(0,`rgb(${200+k*20|0},${204+k*14|0},${96+k*14|0})`);g.addColorStop(1,`rgb(${128+k*8|0},${136+k*6|0},${48+k*6|0})`);c.fillStyle=g;
+let mmAvg=[150,156,66];
+function mmBlade(c,x,y,b,h,k){const[r,gg,bb]=mmAvg,L=1.12+k*.14,D=.86,g=c.createLinearGradient(0,y-h,0,y);g.addColorStop(0,`rgb(${r*L|0},${gg*L|0},${bb*L|0})`);g.addColorStop(1,`rgb(${r*D|0},${gg*D|0},${bb*D|0})`);c.fillStyle=g;
   c.beginPath();c.moveTo(x-b/2,y);c.lineTo(x-b/2,y-h+b/2);c.arc(x,y-h+b/2,b/2,Math.PI,0);c.lineTo(x+b/2,y);c.closePath();c.fill()}
 function mmBlock(c,W,p,iw,front){const th=W*.05,y1=p+iw;
-  if(!front){c.fillStyle='rgba(40,30,10,.22)';c.beginPath();c.ellipse(W/2,y1+th+W*.015,iw*.56,W*.045,0,0,7);c.fill(); // soft shadow
-    const sg=c.createLinearGradient(0,y1,0,y1+th);sg.addColorStop(0,'#7c8632');sg.addColorStop(1,'#5f6826');c.fillStyle=sg;mmRR(c,p,y1-W*.04,iw,th+W*.04,W*.05);c.fill(); // turf side
+  if(!front){c.fillStyle='rgba(40,30,10,.16)';c.beginPath();c.ellipse(W/2,y1+W*.05,iw*.56,W*.04,0,0,7);c.fill(); // soft shadow
     // blades poking out of the top and sides (behind the surface)
     let i=0;for(let x=p-W*.02;x<p+iw+W*.02;x+=W*.04){const[a,b,k]=mmBl[i++%mmBl.length];mmBlade(c,x+a*W*.02,p+W*.05,W*(.06+.025*b),W*(.11+.06*a),k)}
     for(let y=p+W*.06;y<y1+W*.02;y+=W*.05){const[a,b,k]=mmBl[i++%mmBl.length];mmBlade(c,p-W*.012+a*W*.01,y+W*.04,W*(.06+.02*b),W*(.09+.05*a),k);const[a2,b2,k2]=mmBl[i++%mmBl.length];mmBlade(c,p+iw+W*.012-a2*W*.01,y+W*.04,W*(.06+.02*b2),W*(.09+.05*a2),k2)}
@@ -1020,7 +1020,7 @@ function mmDraw(dt){if(G.title||!mmReady)return;mmT-=dt;if(mmT>0)return;mmT=1/20
   if(MMV==='A'){mmRR(c,0,0,W,W,W*.13);c.fillStyle='rgba(246,240,225,.97)';c.fill()}
   if(MMV==='B'){mmRR(c,0,0,W,W,W*.11);const wg=c.createLinearGradient(0,0,W,W);wg.addColorStop(0,'#b07a44');wg.addColorStop(.5,'#8a5a2e');wg.addColorStop(1,'#6a4220');c.fillStyle=wg;c.fill();c.strokeStyle='rgba(255,220,170,.16)';c.lineWidth=1;for(let i=5;i<W;i+=7){c.beginPath();c.moveTo(0,i);c.bezierCurveTo(W*.3,i+3,W*.6,i-3,W,i+1);c.stroke()}}
   c.save();mmRR(c,pad,pad,iw,iw,MMV==='C'?W*.14:ir);c.clip();c.drawImage(MMS,pad,pad,iw,iw);
-  const vg=c.createRadialGradient(W/2,W/2,iw*.3,W/2,W/2,iw*.72);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(40,30,10,.25)');c.fillStyle=vg;c.fillRect(0,0,W,W);
+  if(MMV!=='G'){const vg=c.createRadialGradient(W/2,W/2,iw*.3,W/2,W/2,iw*.72);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(40,30,10,.25)');c.fillStyle=vg;c.fillRect(0,0,W,W)}
   const pt=(x,z)=>{mmV.set(x,0,z).project(mmCam);const m=iw*.06;return[pad+Math.max(m,Math.min(iw-m,(mmV.x+1)/2*iw)),pad+Math.max(m,Math.min(iw-m,(1-mmV.y)/2*iw))]};
   const R=iw/150,sh=(u,v,r)=>{c.fillStyle='rgba(40,30,10,.28)';c.beginPath();c.ellipse(u,v+r*.65,r*.95,r*.45,0,0,7);c.fill()};
   const dot=(x,z,r,fill,ring,rw)=>{const[u,v]=pt(x,z);sh(u,v,r);c.beginPath();c.arc(u,v,r,0,7);c.fillStyle=fill;c.fill();c.lineWidth=rw;c.strokeStyle=ring;c.stroke()};
