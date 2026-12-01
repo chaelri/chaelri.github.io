@@ -1641,7 +1641,7 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
   const W=WEAP[P.weapon],RNG=rangeOf();let best=null,bd=1e9;
   for(const e of enemies){if(e.state==='spawn')continue;const d=Math.hypot(e.x-P.x,e.z-P.z)-e.T.r;if(d<RNG&&d<bd){bd=d;best=e}}
   {let mg=null,md=1e9;for(const e of enemies){if(!e.T.mage||e.state==='spawn')continue;const d=Math.hypot(e.x-P.x,e.z-P.z)-e.T.r;if(d<RNG&&d<md){md=d;mg=e}}if(mg)best=mg}
-  if(!best)for(const r of rocks){const d=Math.hypot(r.x-P.x,r.z-P.z)-r.T.r;if(d<Math.min(RNG,6)&&d<bd){bd=d;best=r}}
+  {if(best)bd=Math.hypot(best.x-P.x,best.z-P.z)-best.T.r;for(const r of rocks){if(r.state==='dead')continue;const d=Math.hypot(r.x-P.x,r.z-P.z)-r.T.r;if(d<RNG&&d<bd){bd=d;best=r}}} /* gem rocks compete by distance: the nearest thing gets hit, enemy or rock */
   if(P.lock&&(P.lock.state==='dead'||!(enemies.includes(P.lock)||rocks.includes(P.lock))))P.lock=null;
   if(P.lock&&P.lock.state!=='spawn'&&Math.hypot(P.lock.x-P.x,P.lock.z-P.z)-P.lock.T.r<RNG)best=P.lock;
   P.tgt=best;tgtMark(dt);P.cd-=dt*(1+.15*U.speed)*(P.buff&&P.buff.type==='haste'?1.4:1);
