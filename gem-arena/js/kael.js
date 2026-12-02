@@ -29,6 +29,12 @@ function kMagma(x,z,a){const mat=gemMat('#ffa23c','#7a2a0e',.3),rocks=[];
   for(let j=0;j<8;j++)for(const side of[-1,1]){if(Math.random()<.25)continue;const d=1.8+j*1.15+rnd(-.2,.2),lat=side*(.35+Math.random()*.9),px=x+Math.sin(a)*d+Math.cos(a)*lat,pz=z+Math.cos(a)*d-Math.sin(a)*lat,sc=.7+Math.random()*.6;
     const m=new THREE.Mesh(KRG,mat);m.position.set(px,.12,pz);m.rotation.y=Math.random()*6;m.userData.s=[sc*1.25,sc*.45,sc*1.1];m.userData.ap=.3+(d-1.8)*.04;m.userData.hit=false;m.scale.set(...m.userData.s);addHull(m,.08,OL_BLACK);m.scale.set(0,0,0);scene.add(m);rocks.push(m)}
   return{mat,rocks}}
+/* the ultimate's eruption: magma rocks burst up in rings, spreading outward from him, then stay and pulse like the cleave's rocks */
+function kMagmaRing(x,z){const mat=gemMat('#ffa23c','#7a2a0e',.3),rocks=[];
+  for(const[R,n]of[[2.4,6],[4.4,9],[6.4,12],[8.4,15]])for(let i=0;i<n;i++){const a=i/n*6.283+Math.random()*.4,d=R+rnd(-.35,.35),sc=.8+Math.random()*.7,
+    m=new THREE.Mesh(KRG,mat);m.position.set(x+Math.sin(a)*d,.12,z+Math.cos(a)*d);m.rotation.y=Math.random()*6;m.userData.s=[sc*1.25,sc*.5,sc*1.1];m.userData.ap=.04+R*.055;m.userData.hit=false;m.userData.pop=true;
+    m.scale.set(...m.userData.s);addHull(m,.08,OL_BLACK);m.scale.set(0,0,0);scene.add(m);rocks.push(m)}
+  return{mat,rocks}}
 const kHit=(e,dmg,o)=>{KA.busy=true;hitEnemy(e,dmg*.6,o);KA.busy=false};
 const kAlive=e=>e&&e.state!=='spawn'&&e.state!=='dead';
 function kaelFx(dt){
@@ -38,10 +44,10 @@ function kaelFx(dt){
   for(let i=KA.lanes.length-1;i>=0;i--){const l=KA.lanes[i];l.t+=dt;l.sk-=dt;l.tk-=dt;
     l.mat.uniforms.uB.value.lerpColors(KC1,KC2,.5+.5*Math.sin(l.t*5.5)); // magma pulse
     const fade=Math.min(1,Math.max(0,(l.life-l.t)/.5));
-    l.rocks.forEach(r=>{const u=r.userData,k=Math.min(1,Math.max(0,(l.t-u.ap)/.2)),g=1-Math.pow(1-k,3)*1,f=g*fade;r.scale.set(u.s[0]*f,u.s[1]*f,u.s[2]*f);
-      if(!u.hit&&l.t>=u.ap){u.hit=true;for(const e of enemies){if(kAlive(e)&&Math.hypot(e.x-r.position.x,e.z-r.position.z)<2+e.T.r)hitEnemy(e,28,{x:l.x,z:l.z,kb:3,el:'fire',bonus:1,kind:'sword'})}}}); // each rock lands in turn and hits whoever is there
+    l.rocks.forEach(r=>{const u=r.userData,k=Math.min(1,Math.max(0,(l.t-u.ap)/.2)),g=u.pop?(k<=0?0:1+2.70158*Math.pow(k-1,3)+1.70158*Math.pow(k-1,2)):1-Math.pow(1-k,3),f=g*fade;r.scale.set(u.s[0]*f,u.s[1]*f,u.s[2]*f);
+      if(!u.hit&&l.t>=u.ap){u.hit=true;for(const e of enemies){if(kAlive(e)&&Math.hypot(e.x-r.position.x,e.z-r.position.z)<2+e.T.r){hitEnemy(e,u.pop?36:28,{x:l.x,z:l.z,kb:u.pop?7:3,el:'fire',bonus:1,kind:'sword'});if(u.pop)e.stun=Math.max(e.stun||0,.5)}}}}); // each rock lands in turn and hits whoever is there
     if(l.tk<=0){l.tk=.4;for(const e of enemies){if(!kAlive(e))continue;const dx=e.x-l.x,dz=e.z-l.z,al=dx*Math.sin(l.a)+dz*Math.cos(l.a),pe=Math.abs(dx*Math.cos(l.a)-dz*Math.sin(l.a));
-      if(al>-.5&&al<11&&pe<1.7+e.T.r){e.kSlow=G.time+.7;kHit(e,9,{x:l.x,z:l.z,kb:0,el:'fire',bonus:1,kind:'prism'})}}}
+      if(l.zr?Math.hypot(dx,dz)<l.zr+e.T.r:(al>-.5&&al<11&&pe<1.7+e.T.r)){e.kSlow=G.time+.7;kHit(e,9,{x:l.x,z:l.z,kb:0,el:'fire',bonus:1,kind:'prism'})}}}
     if(l.t>=l.life){l.rocks.forEach(r=>{r.traverse(o=>{if(o!==r&&o.geometry)o.geometry.dispose()});scene.remove(r)});l.mat.dispose();KA.lanes.splice(i,1)}}
 }
 function kaelInit(){P.slots=['whirl','cleave'];for(const k of P.slots)U[k]=Math.max(1,U[k]||0);P.acd={};P.elMode='cycle';applyEl('fire');KA.ult=null;KA.heat=0;KA.cur=null;KA.lanes.length=0;renderActs()}
@@ -76,7 +82,7 @@ function kCrush(e){const a=Math.atan2(e.x-P.x,e.z-P.z);popNum(e.x,3.2,e.z,'crush
 /* each cut is the game's own rush slash (it already follows his body, fire coloured); we only add the impact: a hit stop, a shake and a sound */
 function kCut(i){hs(.06);shake=Math.max(shake,.36);sfx('swing');sfx('nova')}
 /* the finish: a heavy hit and stun on everything in the cone in front of him, with a long hit stop; no extra effects, the orange blade is the look */
-function kFinish(){G.slowmo=.25;hs(.18);shake=Math.max(shake,.8);sfx('nova');sfx('levelUp');
+function kFinish(){G.slowmo=.25;hs(.18);shake=Math.max(shake,.9);sfx('nova');sfx('levelUp');kFlash(.18);KA.lanes.push({x:P.x,z:P.z,a:0,t:0,life:3.5,sk:0,tk:0,zr:9.5,...kMagmaRing(P.x,P.z)});
   for(const e of enemies){if(!kAlive(e))continue;if(Math.hypot(e.x-P.x,e.z-P.z)<6+e.T.r){kHit(e,130,{x:P.x,z:P.z,kb:10,el:'fire',bonus:1,kind:'sword'});e.stun=Math.max(e.stun||0,.9)}}}
 function kaelTick(dt,raw){
   kaelFx(raw||dt);
