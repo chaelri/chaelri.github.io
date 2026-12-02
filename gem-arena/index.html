@@ -422,7 +422,8 @@ body.titling #wvB,body.titling #wvL{display:none}
   #pz{right:calc(64px + env(safe-area-inset-right))!important}#snd{right:calc(12px + env(safe-area-inset-right))!important}#stB{right:calc(116px + env(safe-area-inset-right))!important}
   #roll{right:calc(16px + env(safe-area-inset-right))!important}#nova{right:calc(108px + env(safe-area-inset-right))!important}#acts{right:calc(16px + env(safe-area-inset-right))!important}
   #cards{width:min(600px,calc(100vw - 48px - env(safe-area-inset-left) - env(safe-area-inset-right)));gap:12px}
-  #cards button{padding:12px 14px;gap:4px}#cards .card2 b{font-size:15px;padding-right:20px}#cards .card2 span{font-size:12px;line-height:1.35}#cards .card2 i{font-size:12px}#cards .card2 kbd{display:none}
+  .card2,.panel,#over .card,#settings .card,#pause .card{border-radius:28px} /* phone landscape: compact cards need a smaller squircle radius */
+  #cards button{padding:14px 18px;gap:4px}#cards .card2 b{font-size:15px;padding-right:20px}#cards .card2 span{font-size:12px;line-height:1.35}#cards .card2 i{font-size:12px}#cards .card2 kbd{display:none}
   #lvl h2{font-size:38px;margin-bottom:4px}
   #over h2{font-size:61px!important}#over .os{gap:4px 32px}#over .os b{font-size:38px!important}#over .ou{gap:8px;max-width:calc(100vw - 48px - env(safe-area-inset-left) - env(safe-area-inset-right))}#over .og{width:32px;height:32px}
   #over .card,#over>div{max-height:100vh;overflow:auto;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
