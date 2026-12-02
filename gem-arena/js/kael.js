@@ -123,7 +123,7 @@ function kXFx(x,z,v){const a=YAW,O=[0,Math.PI/2]; // the game camera is fixed at
   else{for(const o of O)kStreak(x,z,a+o,9,.3,.3,1.2,0xfff2d0);setTimeout(()=>{for(const o of O){kStreak(x,z,a+o,9,1.9,.4,1.2);kStreak(x,z,a+o,9,.5,.3,1.25,0xffffff)}kFlash(.2)},170)}
   kFlash(.1)}
 function kCross(u){const e=u.tg;P.face=Math.atan2(u.lx-P.x,u.lz-P.z);const v=KA.xv;kXFx(u.lx,u.lz,v);
-  const land=()=>{hs(.16);shake=Math.max(shake,.65);sfx('nova');sfx('levelUp');G.slowmo=.2};if(v==='1')land();else setTimeout(land,v==='4'?170:60);
+  const land=()=>{hs(.16);shake=Math.max(shake,.65);sfx('slam');sfx('swing');G.slowmo=.2}; // a heavy thud and the sword whoosh, no bellif(v==='1')land();else setTimeout(land,v==='4'?170:60);
   if(kAlive(e)){hitEnemy(e,170,{x:P.x,z:P.z,kb:6,el:'fire',bonus:1,kind:'sword'});e.stun=Math.max(e.stun||0,1)}}
 function kEndFlurry(){if(KA.cam&&KA.ult&&KA.ult.cp)KA.camOut={cp:KA.ult.cp.clone(),cl:KA.ult.cl.clone(),cf:KA.ult.cf,t:0};G.noAttack=false;if(KA.len0!==undefined){WEAP.sword.len=KA.len0;KA.len0=undefined}KA.ult=null}
 const KU={
@@ -178,12 +178,13 @@ function kaelTick(dt,raw){
 function kaelCam(LK,dt){
   if(!KAEL||!KA.cam)return;
   const o=KA.camOut;
-  if(o){o.t+=dt;const w=1-cEase(o.t/.6);if(w<=0){KA.camOut=null;return}camera.position.lerp(o.cp,w);LK.lerp(o.cl,w);const f=cLerp(30,o.cf,w);if(Math.abs(camera.fov-f)>.01){camera.fov=f;camera.updateProjectionMatrix()}return}
+  if(o){o.t+=dt;const w=1-cEase(o.t/.5);if(w<=0){KA.camOut=null;return}camera.position.lerp(o.cp,w);LK.lerp(o.cl,w);const f=cLerp(30,o.cf,w);if(Math.abs(camera.fov-f)>.01){camera.fov=f;camera.updateProjectionMatrix()}return}
   const u=KA.ult;if(!u||u.type!=='F')return;
   const tx=u.lx,tz=u.lz;let dx=tx-P.x,dz=tz-P.z;const d=Math.hypot(dx,dz)||1;dx/=d;dz/=d;const Lx=dz,Lz=-dx,Mx=(P.x+tx)/2,Mz=(P.z+tz)/2;let p,l,fov;
-  if(u.phase==='flurry'&&u.hit===0&&d>2.6){p=[P.x-dx*6.5+Lx*3,2.4,P.z-dz*6.5+Lz*3];l=[P.x+dx*4,1.1,P.z+dz*4];fov=36}
-  else if(u.phase==='flurry'){if(u.phi===undefined)u.phi=Math.atan2(-dx,-dz)+.6;const ph=u.phi+(u.hit/10)*2.2;u.ph1=ph;p=[Mx+Math.sin(ph)*9,3.6,Mz+Math.cos(ph)*9];l=[Mx,1.2,Mz];fov=30}
-  else{const ph=u.ph1!==undefined?u.ph1:Math.atan2(-dx,-dz);p=[Mx+Math.sin(ph)*12,7.5,Mz+Math.cos(ph)*12];l=[Mx,1,Mz];fov=32}
+  if(u.phase==='flurry'&&u.hit===0&&d>2.6){p=[P.x+Math.sin(YAW+.45)*7.5,2.6,P.z+Math.cos(YAW+.45)*7.5];l=[P.x+dx*3,1.1,P.z+dz*3];fov=34} // stays on the normal camera's side, only lower and closer, so the start never spins the view
+  else if(u.phase==='flurry'){const ph=YAW-1.1+(u.hit/10)*1.1;u.ph1=ph;p=[Mx+Math.sin(ph)*9,3.6,Mz+Math.cos(ph)*9]; /* the orbit ends exactly on the normal camera's side, so nothing swings round when it hands back */
+   l=[Mx,1.2,Mz];fov=30}
+  else{const ph=YAW;p=[Mx+Math.sin(ph)*12,7.5,Mz+Math.cos(ph)*12];l=[Mx,1,Mz];fov=32} // the X shot sits on the normal camera's line, so going home is only a zoom and a tilt, no rotation
   const T=new THREE.Vector3(...p),L=new THREE.Vector3(...l),k=1-Math.exp(-9*dt);
   if(!u.cp){u.cp=camera.position.clone();u.cl=LK.clone();u.cf=30}u.cp.lerp(T,k);u.cl.lerp(L,k);u.cf+=(fov-u.cf)*k;
   const w=cEase(u.t/.25);camera.position.lerp(u.cp,w);LK.lerp(u.cl,w);const f=cLerp(30,u.cf,w);if(Math.abs(camera.fov-f)>.01){camera.fov=f;camera.updateProjectionMatrix()}
