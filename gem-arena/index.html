@@ -1617,7 +1617,7 @@ function tallyTick(){if(!P.tallyOn)return;const busy=P.mv||P.xT>0||P.whirlT>0||P
 function skillsStep(dt){AUTO_HIT=true;try{skillsStep0(dt)}finally{AUTO_HIT=false}}
 function skillsStep0(dt){if(!P.alive)return
   const want=U.orbit?1+U.orbit:0;
-  while(orbitM.length<want){const m=new THREE.Mesh(shardG,HERO_M[heroKey()]);m.scale.setScalar(2.2);m.castShadow=true;scene.add(m);orbitM.push(m)}
+  while(orbitM.length<want){const m=new THREE.Mesh(shardG,HERO_M[heroKey()]);m.scale.setScalar(2.2);m.castShadow=true;scene.add(m);for(const k in HERO_M)stampM(HERO_M[k]);addHull(m,.09,OL_BLACK);orbitM.push(m)} /* orbit gems: black silhouette */
   SKT.oa+=dt*3.4;
   orbitM.forEach((m,i)=>{const a=SKT.oa+i/orbitM.length*Math.PI*2,x=P.x+Math.sin(a)*2.3,z=P.z+Math.cos(a)*2.3;m.material=HERO_M[heroKey()];m.position.set(x,1,z);m.rotation.set(SKT.oa*2,a,0);if(Math.random()<.4)trail(x,1,z,heroKey(),.2,.6);
     for(const e of [...enemies]){if(e.state==='spawn'||e.state==='dead')continue;if(Math.hypot(e.x-x,e.z-z)<.5+e.T.r&&G.time-(e.oT??-9)>.45){e.oT=G.time;hitEnemy(e,10+5*U.orbit,{x:P.x,z:P.z,kb:3,el:P.el,bonus:1,kind:'skill'})}}});
