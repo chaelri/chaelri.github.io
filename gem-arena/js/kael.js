@@ -27,7 +27,7 @@ const KC1=new THREE.Color('#c4491a'),KC2=new THREE.Color('#ffa23c'),KRG=new THRE
 /* magma rocks: low faceted slabs that stay where the cleave landed and pulse like hot lava; whoever steps on them burns */
 function kMagma(x,z,a){const mat=gemMat('#ffa23c','#7a2a0e',.3),rocks=[];
   for(let j=0;j<8;j++)for(const side of[-1,1]){if(Math.random()<.25)continue;const d=1.8+j*1.15+rnd(-.2,.2),lat=side*(.35+Math.random()*.9),px=x+Math.sin(a)*d+Math.cos(a)*lat,pz=z+Math.cos(a)*d-Math.sin(a)*lat,sc=.7+Math.random()*.6;
-    const m=new THREE.Mesh(KRG,mat);m.position.set(px,.12,pz);m.rotation.y=Math.random()*6;m.userData.s=[sc*1.25,sc*.45,sc*1.1];m.userData.ap=.28+d*.06;m.userData.hit=false;m.scale.set(...m.userData.s);addHull(m,.08,OL_BLACK);m.scale.set(0,0,0);scene.add(m);rocks.push(m)}
+    const m=new THREE.Mesh(KRG,mat);m.position.set(px,.12,pz);m.rotation.y=Math.random()*6;m.userData.s=[sc*1.25,sc*.45,sc*1.1];m.userData.ap=.3+(d-1.8)*.04;m.userData.hit=false;m.scale.set(...m.userData.s);addHull(m,.08,OL_BLACK);m.scale.set(0,0,0);scene.add(m);rocks.push(m)}
   return{mat,rocks}}
 const kHit=(e,dmg,o)=>{KA.busy=true;hitEnemy(e,dmg*.6,o);KA.busy=false};
 const kAlive=e=>e&&e.state!=='spawn'&&e.state!=='dead';
@@ -60,7 +60,7 @@ function kCrush(e){const a=Math.atan2(e.x-P.x,e.z-P.z);popNum(e.x,3.2,e.z,'crush
   if(KAEL&&!KA.busy&&o&&o.kind==='sword'&&wasBurning&&e&&e.state!=='dead'&&!e.isRock){KA.heat=Math.min(5,KA.heat+1);KA.heatT=2.5;if(KA.heat===3||KA.heat===5)popNum(P.x,2.7,P.z,'heat '+KA.heat,'dot','#ffffff')}
   return r}}
 {const _cast=castActive;castActive=function(k){const b=(P.acd&&P.acd[k])||0;const r=_cast.apply(this,arguments);if(KAEL&&P.acd&&(P.acd[k]||0)>b){KA.cur=k;KA.curT=G.time;
-  if(k==='cleave'){const a=P.face;setTimeout(()=>{if(!P.alive)return;shake=Math.max(shake,.3);sfx('nova');KA.lanes.push({x:P.x,z:P.z,a,t:0,life:4,sk:0,tk:0,...kMagma(P.x,P.z,a)})},260)}}
+  if(k==='cleave'){const a=P.face;KA.lanes.push({x:P.x,z:P.z,a,t:0,life:4,sk:0,tk:0,...kMagma(P.x,P.z,a)});setTimeout(()=>{shake=Math.max(shake,.3);sfx('nova')},300)}}
   return r}}
 /* the cleave's own thrown crescent and its slam ring are not used: Kael sets the magma rocks one by one instead */
 {const _cw=cWave;cWave=function(){if(KAEL&&KA.cur==='cleave'&&G.time-KA.curT<1)return;return _cw.apply(this,arguments)}}
