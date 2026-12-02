@@ -270,7 +270,7 @@ async function firstPrompt(file) {
 /// on disk and stay resumable from the CLI; this list is a shortcut to the
 /// recent ones, not a retention policy.
 async function refreshSessions() {
-    const limit = vscode.workspace.getConfiguration('claudeUsage').get('recentSessions', 5);
+    const limit = vscode.workspace.getConfiguration('claudeUsage').get('recentSessions', 0);
     const dir = projectDir();
     if (!dir || limit <= 0) {
         sessions = [];
