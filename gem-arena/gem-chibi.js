@@ -29,7 +29,7 @@ vec4 mv=modelViewMatrix*lp;vP=mv.xyz;vF=fid;gl_Position=projectionMatrix*mv;}`; 
 const FS = `uniform float uT;uniform vec3 uL;uniform vec3 uB;uniform vec3 uE;uniform float uSpec;uniform float uFlash;uniform vec3 uFC;varying vec3 vP;varying float vF;
 void main(){vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));vec3 v=normalize(-vP);float d=max(0.,dot(n,uL));vec3 h=normalize(uL+v);
 float sp=pow(max(0.,dot(n,h)),22.);float tw=pow(max(0.,sin(uT*2.2+vF*1.7)),14.)*.5;
-vec3 c=mix(uE,uB,clamp(.25+d*1.1,0.,1.));c=mix(c,vec3(1.),clamp((sp*1.1+tw)*uSpec,0.,.9));c=mix(c,uFC,uFlash);gl_FragColor=vec4(c,1.);}`;
+vec3 c=mix(uE,uB,clamp(.25+d*1.1,0.,1.));c=mix(c,vec3(1.),clamp((sp*1.1+tw)*uSpec,0.,.9));c+=vec3(1.,.95,.85)*(sp*.9+tw*.8)*uSpec*.5;c=mix(c,uFC,uFlash);gl_FragColor=vec4(c,1.);}`;
 // many gems in one draw call: per-instance colours (iB light, iE dark) and hurt flash (iF) ride on InstancedBufferAttributes
 const VSI = `attribute float fid;attribute vec3 iB;attribute vec3 iE;attribute float iF;varying vec3 vP;varying float vF;varying vec3 vB;varying vec3 vE;varying float vFl;
 void main(){vec4 mv=modelViewMatrix*instanceMatrix*vec4(position,1.);vP=mv.xyz;vF=fid;vB=iB;vE=iE;vFl=iF;gl_Position=projectionMatrix*mv;}`;

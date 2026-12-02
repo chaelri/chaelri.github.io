@@ -465,7 +465,7 @@ body.titling #wvB,body.titling #wvL{display:none}
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
 import * as THREE from 'three';
-import { buildGemChibi, tickGems, gemGeo, gemMat, gemInstMat, DIM, PALS } from './gem-chibi.js?v=inst1';
+import { buildGemChibi, tickGems, gemGeo, gemMat, gemInstMat, DIM, PALS } from './gem-chibi.js?v=bloom1';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -685,7 +685,7 @@ function grassField(o,count,inside,y=0){
 }
 function scatterDaisies(o,grp,inside,y=0){
   const n=Math.round(96*96*o.daisy*(PHONE?.6:1));const g=new THREE.IcosahedronGeometry(.07,0);
-  const m=new THREE.InstancedMesh(g,new THREE.MeshBasicMaterial({color:col('#fff6e0')}),n);const M=new THREE.Matrix4();let k=0,guard=0;
+  const m=new THREE.InstancedMesh(g,new THREE.MeshBasicMaterial({color:col('#fff6e0').multiplyScalar(1.8)}),n);const M=new THREE.Matrix4();let k=0,guard=0;
   while(k<n&&guard++<n*20){const x=rnd(-40,40),z=rnd(-40,40);if(inside(x,z)<.8)continue;M.makeTranslation(x,y+.36+rnd(0,.1),z);m.setMatrixAt(k++,M)}
   m.count=k;grp.add(m);
 }
@@ -740,6 +740,7 @@ const hero2=buildGemChibi({palette:'cyan',joints:true});hero2.g.visible=false;sc
 const{arms,legs,spine,neck,flip,air,knees,elbows,hips}=hero.parts,armL=arms[0],armR=arms[1],elL=elbows[0],elR=elbows[1];
 const FLASH=hero.mats[0][0].uniforms.uFlash,HAND=-armR.userData.lowerLen-.02;
 const bladeM=gemMat('#ffc2a0','#b8401a',1.4),coreM=new THREE.MeshBasicMaterial({color:0xff7a45,transparent:true,opacity:.6,blending:THREE.AdditiveBlending,depthWrite:false});
+coreM.color.multiplyScalar(2.4);
 const sword=new THREE.Group();sword.position.set(0,HAND,0);elR.add(sword);
 {const r=new THREE.Group();
  const blade=new THREE.Mesh(gemGeo([[0,0],[.07,.03],[.12,.12],[.11,.45],[.135,.8],[.1,1.15],[.05,1.38],[0,1.56]],6),bladeM);blade.scale.set(1,1,.42);blade.position.y=.08;
@@ -753,6 +754,13 @@ const sword=new THREE.Group();sword.position.set(0,HAND,0);elR.add(sword);
  r.add(blade,guard,grip);r.rotation.x=Math.PI/2-.5;sword.add(r);sword.userData.r=r;r.traverse(o=>{if(o.isMesh)o.castShadow=true})}
 // title: sword sheathed across the back (handle over the right shoulder), both hands free
 const backSword=sword.userData.r.clone();backSword.scale.setScalar(.85);backSword.position.set(.32,1.12,-.48);backSword.rotation.set(-.25,0,Math.PI+.65);backSword.visible=false;spine.add(backSword);
+// bloom motes: drifting light specks around the player (HDR colour = the bloom pass turns them into soft glints)
+const MOTE_N=MOB?70:140,moteBase=[],moteGeo=new THREE.BufferGeometry(),motePos=new Float32Array(MOTE_N*3);
+for(let i=0;i<MOTE_N;i++)moteBase.push([Math.random()*48,Math.random()*48,.5+Math.random()*2.2,Math.random()*6.28]);
+moteGeo.setAttribute('position',new THREE.BufferAttribute(motePos,3));
+const moteM=new THREE.PointsMaterial({color:new THREE.Color(0xfff0c0).multiplyScalar(2.6),size:.16,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false,sizeAttenuation:true});
+const motes=new THREE.Points(moteGeo,moteM);motes.frustumCulled=false;scene.add(motes);
+function motesTick(t){for(let i=0;i<MOTE_N;i++){const b=moteBase[i],dx=(((b[0]+t*.15*Math.sin(b[3])-P.x)%48)+48)%48-24,dz=(((b[1]+t*.12*Math.cos(b[3])-P.z)%48)+48)%48-24;motePos[i*3]=P.x+dx;motePos[i*3+1]=b[2]+Math.sin(t*.9+b[3])*.35;motePos[i*3+2]=P.z+dz}moteGeo.attributes.position.needsUpdate=true}
 // swordsman knight gear (tlw pick A, 2026-12-02): steel helm + red plume, chest plate, pauldrons, gold belt, tassets, boots. Shown only for the sword class.
 const knightGear=[];
 {const ST=gemMat('#e3eaff','#4f5b95',.9),ST2=gemMat('#c3cff7','#38437a',.9),GO=gemMat('#FBBF24','#8a5a08',1.2),VI=gemMat('#2a3262','#05070f',.4),PL=gemMat('#ff6b8a','#9b1b3c',.9),JW=gemMat('#ff8fc0','#a3245c',1.5);
@@ -910,7 +918,7 @@ const DMC={},DEC={};function decorate(type,body,T,cols){const s=T.size,dm=DMC[co
   if(type==='spitter'){const ring=new THREE.Mesh(DEC.ringG||(DEC.ringG=new THREE.TorusGeometry(.13,.045,6,14)),DEC.ringM||(DEC.ringM=new THREE.MeshBasicMaterial({color:0xffe9a8})));ring.position.set(0,.62*s,.38*s);ring.scale.setScalar(s);body.add(ring);body.userData.orb=add(spikeD,.45,1.2,0,0,0,0,1)}
   if(type==='ram'){add(hornG,-.32,.72,.32,1.1,0,.5,1.25);add(hornG,.32,.72,.32,1.1,0,-.5,1.25)}
   if(type==='mage'){const halo=new THREE.Mesh(DEC.haloG||(DEC.haloG=new THREE.TorusGeometry(.32,.03,6,24)),DEC.haloM||(DEC.haloM=new THREE.MeshBasicMaterial({color:0x9cffc8,transparent:true,opacity:.85,blending:THREE.AdditiveBlending})));halo.rotation.x=Math.PI/2;halo.position.y=2.0*s;body.add(halo);
-    const orb=new THREE.Mesh(DEC.orbG||(DEC.orbG=new THREE.OctahedronGeometry(.14)),DEC.orbM||(DEC.orbM=new THREE.MeshBasicMaterial({color:0x9cffc8})));orb.position.y=2.3*s;body.add(orb);body.userData.orb=orb}}
+    const orb=new THREE.Mesh(DEC.orbG||(DEC.orbG=new THREE.OctahedronGeometry(.14)),DEC.orbM||(DEC.orbM=new THREE.MeshBasicMaterial({color:new THREE.Color(0x9cffc8).multiplyScalar(1.9)})));orb.position.y=2.3*s;body.add(orb);body.userData.orb=orb}}
 const eyeG=new THREE.SphereGeometry(.07,10,8),barG=new THREE.PlaneGeometry(1,1),ringG=new THREE.RingGeometry(.86,1,48);
 const BAR_W=1.7,BAR_H=.26;
 // health bar styles (training bar / localStorage gemArenaHp): 0 plain, 1 gem pill, 2 crystal hexagon, 3 segments. One plane, drawn by a shader.
@@ -1222,7 +1230,7 @@ function healPlayer(n,quiet){if(!P.alive||P.hp>=P.max)return;P.hp=Math.min(P.max
 function setStatusChips(){const s=[];if(P.burn>0)s.push(`<span style="background:${EL.fire.c};color:#121829">burn</span>`);if(P.chill>0)s.push(`<span style="background:${EL.water.c};color:#121829">slow</span>`);if(P.buff)s.push(`<span style="background:${BUFFS[P.buff.type][1]};color:#121829">${P.buff.type} ${Math.ceil(P.buff.t)}s</span>`);if(P.shield>0)s.push(`<span style="background:#e6edf7;color:#121829">shield ×${P.shield}</span>`);const h=s.join('');if($('pst').innerHTML!==h)$('pst').innerHTML=h}
 
 // heal drops
-const dropG=gemGeo([[0,0],[.18,.1],[.22,.22],[.14,.34],[0,.38]],6),dropM=gemMat('#ff8fc0','#a3245c',1.4);
+const dropG=gemGeo([[0,0],[.18,.1],[.22,.22],[.14,.34],[0,.38]],6),dropM=gemMat('#ff8fc0','#a3245c',2.2); /* heal drops: brighter glints so they bloom */
 // white outline for pickups: a slightly bigger white shell drawn from the back faces (same look as the edge markers)
 const OUT_M=new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.BackSide}),outGeo=(g,k)=>{const o=g.clone();o.computeBoundingBox();const c=o.boundingBox.getCenter(new THREE.Vector3());return o.translate(-c.x,-c.y,-c.z).scale(k,k,k).translate(c.x,c.y,c.z)};
 const dropOG=outGeo(dropG,1.32);
@@ -2233,7 +2241,7 @@ renderer.setAnimationLoop(()=>{let real=clock.getDelta();if(FPS_CAP){acc0+=real;
     if(G.going!=null){G.going+=raw;const g=ease(clamp(G.going/.7)),me=G.cls==='bow'?hero2:hero,ot=me===hero?hero2:hero;me.g.position.x+=(P.x-me.g.position.x)*g;me.g.position.z+=(P.z-me.g.position.z)*g;me.g.scale.setScalar(1.12-.12*g);ot.g.scale.setScalar(.88*(1-g));me.g.rotation.y+=(YAW-me.g.rotation.y)*g;if(G.goEnd==null){const L=G.goOn==='sword'?[3.4,2.2]:[2.4,2.4],u=G.goOn?(t-(PK.t0||0))%L[0]:L[1];G.goEnd=Math.max(.7,G.goOn?L[1]-u:0)} // let a running pick animation finish before the arena takes over
       if(G.going>=G.goEnd){G.going=null;G.goOn=null;startGame()}}}
   else if(G.title&&si===0){hero2.g.visible=false;hero.g.scale.setScalar(1);hero.update(raw);if(P.weapon==='sword'){const ar=armR.rotation,er=elR.rotation;armL.rotation.set(ar.x,-ar.y,-ar.z);elL.rotation.set(er.x,-er.y,-er.z);armR.rotation.set(0,0,armR.userData.s*.1);elR.rotation.set(-.12,0,0)}sword.visible=bow.visible=false;backSword.visible=P.weapon==='sword';backBow.visible=P.weapon==='bow';hero.g.position.set(P.x,0,P.z);hero.g.rotation.y=YAW+Math.sin(t*.5)*.35;if(G.look){if(EVO.aura)EVO.aura.rotation.z+=raw*1.5;evoTick(t)}}}
-  raw=real;if(G.intro<1)G.intro=Math.min(1,G.intro+raw/1.3);tickGems(t);GU.uT.value=t;GU.uP.value.set(P.x,P.z);camStep(raw);burnTint(t);heatTint(t);statusFx(t,raw);bflush();ebFlush();composer.render();if(window.__arena&&__arena.onFrame)__arena.onFrame(renderer.domElement);drawNums(raw);drawEdges();
+  raw=real;if(G.intro<1)G.intro=Math.min(1,G.intro+raw/1.3);tickGems(t);GU.uT.value=t;motesTick(t);GU.uP.value.set(P.x,P.z);camStep(raw);burnTint(t);heatTint(t);statusFx(t,raw);bflush();ebFlush();composer.render();if(window.__arena&&__arena.onFrame)__arena.onFrame(renderer.domElement);drawNums(raw);drawEdges();
   hudT+=raw;if(hudT>.25){hudT=0;const pop=(el,v)=>{if(el.textContent!==String(v)){el.textContent=v;el.animate([{transform:'scale(1.45)'},{transform:'scale(1)'}],{duration:260,easing:'cubic-bezier(.2,.8,.2,1.4)'})}};pop($('killT'),G.kills);pop($('waveT'),G.wave);$('timeT').textContent=fmt(G.time);$('wbF').style.width=(G.wq?(G.wq-G.wl)/G.wq*100:(G.boss?0:100))+'%';{if(G.wl>0&&G.wsp>=G.wq&&!enemies.some(e=>e.wv===G.wave&&e.state!=='dead'))G.wl=0;const t=G.boss?'titan':G.wq?G.wl+' left':'';if($('wvL').textContent!==t)$('wvL').textContent=t}{const cdm={bolt:2.5,pulse:5.5-.75*U.pulse,meteor:6.5-(U.meteor-1),turret:12-1.5*(U.turret-1)},own=['orbit','bolt','pulse','meteor','turret'].filter(k=>U[k]),key=own.map(k=>k+U[k]).join(),box=$('skills');
   if(box.dataset.key!==key){box.dataset.key=key;box.innerHTML=own.map(k=>`<span class="sk" data-k="${k}" title="${UPS[k][0]} · lv ${U[k]}">${GEM_SVG}<svg viewBox="0 0 24 24">${SKI[k]}</svg><b>${U[k]}</b></span>`).join('')}
   box.querySelectorAll('.sk').forEach(el=>{const k=el.dataset.k;el.style.setProperty('--p',k==='orbit'?1:clamp(1-Math.max(0,SKT[k])/cdm[k]))})}$('nova').classList.toggle('full',P.charge>=1)}
