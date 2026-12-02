@@ -18,7 +18,8 @@ function kFlash(a=.3){if(!KA.fl)return;KA.fl.animate([{opacity:a},{opacity:0}],{
 function kStreak(x,z,ang,len,w,life=.4,y=1.15){streakFx(x,y,z,ang,len,{life,w});const f=fx[fx.length-1];if(f&&f.mat)f.mat.color.setHex(FIRE)}
 /* embers: small glowing sparks that rise and die. flames: little tongues that flicker up from the ground. dust: beige puffs. cracks: dark jagged lines. */
 function kEmber(x,y,z,vx,vy,vz,life=.7){const m=new THREE.Mesh(KEG,new THREE.MeshBasicMaterial({color:Math.random()<.5?FIRE:FIRE2,transparent:true,opacity:1,blending:THREE.AdditiveBlending,depthWrite:false}));m.position.set(x,y,z);m.scale.setScalar(.7+Math.random()*.9);scene.add(m);KP.push({m,vx,vy,vz,t:0,life,g:-1.5,kind:'ember'})}
-function kFlame(x,z,s=1,life=.55){const m=new THREE.Mesh(KFG,new THREE.MeshBasicMaterial({color:Math.random()<.4?FIRE2:FIRE,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false}));m.position.set(x,.5*s,z);m.scale.set(s,s*(.8+Math.random()*.7),s);scene.add(m);KP.push({m,vx:0,vy:.8,vz:0,t:0,life,g:0,kind:'flame',s,ph:Math.random()*6})}
+function kFlame(x,z,s=1,life=.55){if(Math.hypot(x-P.x,z-P.z)<2.2)return; // never cover the hero or his blade
+  const m=new THREE.Mesh(KFG,new THREE.MeshBasicMaterial({color:Math.random()<.4?FIRE2:FIRE,transparent:true,opacity:.55,blending:THREE.AdditiveBlending,depthWrite:false}));s=Math.min(s,1.1);m.position.set(x,.4*s,z);m.scale.set(s*.8,s*(.7+Math.random()*.5),s*.8);scene.add(m);KP.push({m,vx:0,vy:.8,vz:0,t:0,life,g:0,kind:'flame',s,ph:Math.random()*6})}
 const kSparks=(x,z,n=10,sp=7)=>{for(let i=0;i<n;i++){const a=Math.random()*6.283,s=sp*(.4+Math.random()*.6);kEmber(x,.6+Math.random()*.8,z,Math.cos(a)*s,2+Math.random()*4,Math.sin(a)*s,.5+Math.random()*.4)}};
 function kDust(x,z,n=8,spread=1.6,sz=1){for(let i=0;i<n;i++){const m=new THREE.Mesh(KDG,new THREE.MeshBasicMaterial({color:0xd9c8a6,transparent:true,opacity:.55,depthWrite:false}));m.position.set(x+rnd(-spread,spread),.3,z+rnd(-spread,spread));m.scale.setScalar(.4*sz);scene.add(m);KA.dust.push({m,t:0,life:.7+Math.random()*.4,vy:1+Math.random()*1.5,s:sz})}}
 function kCrack(x,z,ang,len){let cx=x,cz=z,a=ang;const g=new THREE.Group();
@@ -33,16 +34,17 @@ const kAim=()=>{const t=P.tgt&&P.tgt.state!=='dead'?P.tgt:null;return t?Math.ata
 function kaelFx(dt){
   for(let i=KP.length-1;i>=0;i--){const p=KP[i];p.t+=dt;const k=p.t/p.life;p.vy+=p.g*dt;p.m.position.x+=p.vx*dt;p.m.position.y=Math.max(.05,p.m.position.y+p.vy*dt);p.m.position.z+=p.vz*dt;
     if(p.kind==='flame'){p.m.scale.set(p.s*(1-k*.5),p.s*(1.1-k*.6)*(1+.25*Math.sin(p.t*30+p.ph)),p.s*(1-k*.5))}else p.m.scale.setScalar(Math.max(.05,(1-k)*1.2));
-    p.m.material.opacity=(p.kind==='flame'?.85:1)*(1-k);if(k>=1){scene.remove(p.m);p.m.material.dispose();KP.splice(i,1)}}
+    p.m.material.opacity=(p.kind==='flame'?.55:.9)*(1-k);if(k>=1){scene.remove(p.m);p.m.material.dispose();KP.splice(i,1)}}
   for(let i=KA.dust.length-1;i>=0;i--){const d=KA.dust[i];d.t+=dt;const k=d.t/d.life;d.m.position.y+=d.vy*dt;d.m.scale.setScalar(d.s*(.4+k*1.3));d.m.material.opacity=.55*(1-k);if(k>=1){scene.remove(d.m);d.m.material.dispose();KA.dust.splice(i,1)}}
   for(let i=KA.cracks.length-1;i>=0;i--){const c=KA.cracks[i];c.t+=dt;const k=c.t/c.life;c.g.children.forEach(m=>m.material.opacity=.9*Math.min(1,(1-k)*2.5));if(k>=1){c.g.children.forEach(m=>{m.geometry.dispose();m.material.dispose()});scene.remove(c.g);KA.cracks.splice(i,1)}}
   for(let i=KA.fire.length-1;i>=0;i--){const f=KA.fire[i];f.t+=dt;f.fk-=dt;f.tk-=dt;const k=f.t/f.life;f.d.material.opacity=.22*(1-k*k)*(.8+.2*Math.sin(f.t*14));
-    if(f.fk<=0){f.fk=.07;const a=Math.random()*6.283,r=Math.sqrt(Math.random())*f.r;kFlame(f.x+Math.cos(a)*r,f.z+Math.sin(a)*r,.7+Math.random()*.5,.5);if(Math.random()<.5)kEmber(f.x+Math.cos(a)*r,.4,f.z+Math.sin(a)*r,rnd(-.4,.4),rnd(1.2,2.6),rnd(-.4,.4),.9)}
+    if(f.fk<=0){f.fk=.15;const a=Math.random()*6.283,r=Math.sqrt(Math.random())*f.r;kFlame(f.x+Math.cos(a)*r,f.z+Math.sin(a)*r,.7+Math.random()*.5,.5);if(Math.random()<.5)kEmber(f.x+Math.cos(a)*r,.4,f.z+Math.sin(a)*r,rnd(-.4,.4),rnd(1.2,2.6),rnd(-.4,.4),.9)}
     if(f.tk<=0&&!G.title&&!G.paused){f.tk=.4;for(const e of enemies)if(kAlive(e)&&Math.hypot(e.x-f.x,e.z-f.z)<f.r+e.T.r){e.kSlow=G.time+.7;kHit(e,9,{x:f.x,z:f.z,kb:0,el:'fire',bonus:1,kind:'prism'})}}
     if(k>=1){scene.remove(f.d);f.d.geometry.dispose();f.d.material.dispose();KA.fire.splice(i,1)}}
 }
 function kaelInit(){P.slots=['whirl','cleave'];for(const k of P.slots)U[k]=Math.max(1,U[k]||0);P.acd={};P.elMode='cycle';applyEl('fire');KA.was=-1;KA.ult=null;KA.heat=0;KA.cur=null;renderActs()}
 function kaelSet(){}
+{const _gx=gainXp;gainXp=function(n){if(KAEL&&(G.mode==='story'||LAB))return;return _gx.apply(this,arguments)}} // no xp, so no level-up banner either
 /* ---- combos, heat, slow ---- */
 function kTagFx(e){popNum(e.x,2.8,e.z,e.kTag.t,'dot','#ffffff');kDust(e.x,e.z,3,.6,.7)}
 function kCrush(e){const a=Math.atan2(e.x-P.x,e.z-P.z);popNum(e.x,3.2,e.z,'crush!','dot','#ffffff');kDust(e.x,e.z,8,1.2,1.2);kSparks(e.x,e.z,12,8);kStreak(e.x,e.z,a+.8,6,1.8,.3);kStreak(e.x,e.z,a-.8,6,1.8,.3);kCrack(e.x,e.z,a+rnd(-1,1),5);shake=Math.max(shake,.35);hs(.07);sfx('nova')}
@@ -64,7 +66,7 @@ function kCrush(e){const a=Math.atan2(e.x-P.x,e.z-P.z);popNum(e.x,3.2,e.z,'crush
 {const _tn=tryNova;tryNova=function(){
   if(!KAEL||P.weapon!=='sword'||G.title)return _tn.apply(this,arguments);
   if(!P.alive||P.charge<1||G.paused||KA.ult)return;if(skBusy()||P.roll>0){P.qk='ULT';return}
-  P.charge=0;tallyStart(1);sfx('levelUp');startMove('rush');P.mv.lv=2;P.inv=Math.max(P.inv,1.5);KA.ult={t:0,n:0};KA.cur='rush';KA.curT=G.time;popNum(P.x,3.4,P.z,'inferno rush','dot','#ffffff')}}
+  P.charge=0;tallyStart(1);sfx('levelUp');startMove("rush");P.mv.lv=2;P.inv=Math.max(P.inv,.5);KA.ult={t:0,n:0};KA.cur='rush';KA.curT=G.time;popNum(P.x,3.4,P.z,'inferno rush','dot','#ffffff')}}
 function kaelTick(dt,raw){
   kaelFx(raw||dt);
   if(G.title||G.paused||!P.alive||P.weapon!=='sword')return;
@@ -73,25 +75,24 @@ function kaelTick(dt,raw){
   if(LAB){P.hp=P.max;if(!KA.ult&&P.charge<1)P.charge=1;for(const k of P.slots)if((P.acd[k]||0)>1.5)P.acd[k]=1.5}
   applyEl('fire');KA.was=P.atkT;
   // passive: heat fades when you stop hitting, and flames lick around his feet while it is up
-  if(KA.heat>0){KA.heatT-=dt;if(KA.heatT<=0)KA.heat=0;else if(Math.random()<dt*7*KA.heat)kFlame(P.x+rnd(-.7,.7),P.z+rnd(-.7,.7),.45+.08*KA.heat,.45)}
+  if(KA.heat>0){KA.heatT-=dt;if(KA.heatT<=0)KA.heat=0;else if(Math.random()<dt*4*KA.heat){const a=Math.random()*6.283,r=1.5+Math.random()*.6;kFlame(P.x+Math.cos(a)*r,P.z+Math.sin(a)*r,.4+.05*KA.heat,.45)}}
   // fire cyclone: the whirl wreathed in flame, dragging enemies in
   if(P.whirlT>0&&KA.cur==='whirl'){
-    KA.ph+=dt*9;for(let i=0;i<3;i++){const a=KA.ph+i*2.094,r=2+.5*Math.sin(KA.ph*.7+i);kFlame(P.x+Math.cos(a)*r,P.z+Math.sin(a)*r,1.5,.55)} // three tongues of flame circling, a fire tornado
-    if(Math.random()<dt*7){const a=KA.ph*1.2;kStreak(P.x,P.z,a,8,2.6,.3,1.1)}
-    for(let i=0;i<2;i++)kEmber(P.x+rnd(-2.2,2.2),.5,P.z+rnd(-2.2,2.2),Math.cos(KA.ph)*3,rnd(2,5),Math.sin(KA.ph)*3,.8)
-    for(const e of enemies){if(!kAlive(e))continue;const dx=P.x-e.x,dz=P.z-e.z,d=Math.hypot(dx,dz);if(d<8+e.T.r&&d>1.5){const st=Math.min(8*dt,d-1.5);e.x+=dx/d*st;e.z+=dz/d*st}}}
+    KA.ph+=dt*9;for(let i=0;i<2;i++){const a=KA.ph+i*3.14;if(Math.random()<.5)kFlame(P.x+Math.cos(a)*3.1,P.z+Math.sin(a)*3.1,.6,.4)} // a low ring of flame travelling around him, clear of the body so the blade stays in view
+    if(Math.random()<dt*6){const a=KA.ph*1.2;kStreak(P.x+Math.sin(a)*2.5,P.z+Math.cos(a)*2.5,a+1.57,4.5,1.3,.25,.9)}
+    for(const e of enemies){if(!kAlive(e))continue;const dx=P.x-e.x,dz=P.z-e.z,d=Math.hypot(dx,dz);if(d<8+e.T.r&&d>2.6){const st=Math.min(8*dt,d-2.6);e.x+=dx/d*st;e.z+=dz/d*st}}} // they gather just inside the blade's reach, not on top of him, so the hit flames stay off his body
   // slow: an enemy in flames keeps only part of the ground it would cover this step
   for(const e of enemies){if(!kAlive(e)){e.kpx=undefined;continue}
     if(e.kSlow>G.time&&e.kpx!==undefined){e.x-=(e.x-e.kpx)*.45;e.z-=(e.z-e.kpz)*.45}e.kpx=e.x;e.kpz=e.z}
   // inferno rush: each cut leaves burning ground and a flare of embers
   const u=KA.ult;if(u){u.t+=(raw||dt);
     if(P.mv){ // while he rushes, the sword and his path burn: a trail of flames, embers streaming off the blade, burning ground along the line
-      for(let i=0;i<2;i++)kFlame(P.x+rnd(-.5,.5),P.z+rnd(-.5,.5),1+Math.random()*.7,.6);kEmber(P.x+rnd(-.5,.5),1+Math.random(),P.z+rnd(-.5,.5),rnd(-1.5,1.5),rnd(2,4),rnd(-1.5,1.5),.8)
+      {const bx=P.x-Math.sin(P.face)*1.8,bz=P.z-Math.cos(P.face)*1.8;kFlame(bx+rnd(-.5,.5),bz+rnd(-.5,.5),.9,.55);if(Math.random()<.4)kEmber(bx+rnd(-.4,.4),.7,bz+rnd(-.4,.4),rnd(-1,1),rnd(1.5,3),rnd(-1,1),.7)}
       u.pk=(u.pk||0)-dt;if(u.pk<=0&&KA.fire.length<14){u.pk=.09;kPatch(P.x,P.z,1.3,2.6)}}
-    for(const tt of[.18,.42,.66])if(u.t>=tt&&u.n<[.18,.42,.66].indexOf(tt)+1){u.n=[.18,.42,.66].indexOf(tt)+1;kSparks(P.x,P.z,14,10);kStreak(P.x,P.z,P.face+(u.n-2)*.9,11,2.8,.5,1.2);kStreak(P.x,P.z,P.face+(u.n-2)*.9+1.57,6,1.4,.35,1.2);kFlash(.1);shake=Math.max(shake,.22)}
+    for(const tt of[.18,.42,.66])if(u.t>=tt&&u.n<[.18,.42,.66].indexOf(tt)+1){u.n=[.18,.42,.66].indexOf(tt)+1;kSparks(P.x,P.z,6,8);kStreak(P.x,P.z,P.face+(u.n-2)*.9,11,2.8,.5,1.2);kStreak(P.x,P.z,P.face+(u.n-2)*.9+1.57,6,1.4,.35,1.2);kFlash(.1);shake=Math.max(shake,.22)}
     if(!P.mv&&u.t>.5&&!u.done){u.done=true; // the finish: a ring of fire pillars erupts around him
-      kFlash(.3);shake=Math.max(shake,.5);hs(.1);sfx('nova');kPatch(P.x,P.z,4.2,3.5);kSparks(P.x,P.z,26,12);
-      for(let j=0;j<8;j++){const a=j/8*6.283,x=P.x+Math.cos(a)*3.6,z=P.z+Math.sin(a)*3.6;setTimeout(()=>{for(let q=0;q<5;q++)setTimeout(()=>kFlame(x+rnd(-.3,.3),z+rnd(-.3,.3),1.8+q*.3,.7),q*45);kSparks(x,z,5,5)},j*35)}
+      kFlash(.3);shake=Math.max(shake,.5);hs(.1);sfx('nova');kPatch(P.x,P.z,4.2,3.5);kSparks(P.x,P.z,10,10);
+      for(let j=0;j<8;j++){const a=j/8*6.283,x=P.x+Math.cos(a)*3.6,z=P.z+Math.sin(a)*3.6;setTimeout(()=>{for(let q=0;q<5;q++)setTimeout(()=>kFlame(x+rnd(-.3,.3),z+rnd(-.3,.3),1.8+q*.3,.7),q*45);kSparks(x,z,3,5)},j*35)}
       for(const e of enemies)if(kAlive(e)&&Math.hypot(e.x-P.x,e.z-P.z)<4.6+e.T.r){kHit(e,95,{x:P.x,z:P.z,kb:8,el:'fire',bonus:1,kind:'sword'});e.stun=Math.max(e.stun||0,.6)}
       setTimeout(()=>KA.ult=null,300)}}
 }
