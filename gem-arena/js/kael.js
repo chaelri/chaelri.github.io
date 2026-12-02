@@ -45,12 +45,12 @@ function kaelFx(dt){
     l.mat.uniforms.uB.value.lerpColors(KC1,KC2,.5+.5*Math.sin(l.t*5.5)); // magma pulse
     const fade=Math.min(1,Math.max(0,(l.life-l.t)/.5));
     l.rocks.forEach(r=>{const u=r.userData,k=Math.min(1,Math.max(0,(l.t-u.ap)/.2)),g=u.pop?(k<=0?0:1+2.70158*Math.pow(k-1,3)+1.70158*Math.pow(k-1,2)):1-Math.pow(1-k,3),f=g*fade;r.scale.set(u.s[0]*f,u.s[1]*f,u.s[2]*f);
-      if(!u.hit&&l.t>=u.ap){u.hit=true;for(const e of enemies){if(kAlive(e)&&Math.hypot(e.x-r.position.x,e.z-r.position.z)<2+e.T.r){hitEnemy(e,u.pop?36:28,{x:l.x,z:l.z,kb:u.pop?7:3,el:'fire',bonus:1,kind:'sword'});if(u.pop)e.stun=Math.max(e.stun||0,.5)}}}}); // each rock lands in turn and hits whoever is there
-    if(l.tk<=0){l.tk=.4;for(const e of enemies){if(!kAlive(e))continue;const dx=e.x-l.x,dz=e.z-l.z,al=dx*Math.sin(l.a)+dz*Math.cos(l.a),pe=Math.abs(dx*Math.cos(l.a)-dz*Math.sin(l.a));
+      if(!u.hit&&l.t>=u.ap){u.hit=true;for(const e of [...enemies,...rocks]){if(e.isRock){if(e.state!=='dead'&&Math.hypot(e.x-r.position.x,e.z-r.position.z)<2+e.T.r)hitRock(e,28);continue}if(kAlive(e)&&Math.hypot(e.x-r.position.x,e.z-r.position.z)<2+e.T.r){hitEnemy(e,u.pop?36:28,{x:l.x,z:l.z,kb:u.pop?7:3,el:'fire',bonus:1,kind:'sword'});if(u.pop)e.stun=Math.max(e.stun||0,.5)}}}}); // each rock lands in turn and hits whoever is there
+    if(l.tk<=0){l.tk=.4;for(const e of [...enemies,...rocks]){if(e.isRock){if(e.state==='dead')continue;const rx=e.x-l.x,rz=e.z-l.z,ral=rx*Math.sin(l.a)+rz*Math.cos(l.a),rpe=Math.abs(rx*Math.cos(l.a)-rz*Math.sin(l.a));if(l.zr?Math.hypot(rx,rz)<l.zr+e.T.r:(ral>-.5&&ral<11&&rpe<1.7+e.T.r))hitRock(e,9);continue}if(!kAlive(e))continue;const dx=e.x-l.x,dz=e.z-l.z,al=dx*Math.sin(l.a)+dz*Math.cos(l.a),pe=Math.abs(dx*Math.cos(l.a)-dz*Math.sin(l.a));
       if(l.zr?Math.hypot(dx,dz)<l.zr+e.T.r:(al>-.5&&al<11&&pe<1.7+e.T.r)){e.kSlow=G.time+.7;kHit(e,9,{x:l.x,z:l.z,kb:0,el:'fire',bonus:1,kind:'prism'})}}}
     if(l.t>=l.life){l.rocks.forEach(r=>{r.traverse(o=>{if(o!==r&&o.geometry)o.geometry.dispose()});scene.remove(r)});l.mat.dispose();KA.lanes.splice(i,1)}}
 }
-function kaelInit(){kUnbuff();P.slots=['whirl','cleave'];for(const k of P.slots)U[k]=Math.max(1,U[k]||0);P.acd={};P.elMode='cycle';applyEl('fire');KA.ult=null;KA.heat=0;KA.cur=null;KA.lanes.length=0;renderActs()}
+function kaelInit(){P.slots=['whirl','cleave'];for(const k of P.slots)U[k]=Math.max(1,U[k]||0);P.acd={};P.elMode='cycle';applyEl('fire');KA.ult=null;KA.heat=0;KA.cur=null;KA.lanes.length=0;renderActs()}
 function kaelSet(){}
 {const _gx=gainXp;gainXp=function(n){if(KAEL&&(G.mode==='story'||LAB))return;return _gx.apply(this,arguments)}} // no xp, so no level-up banner either
 /* ---- combos and heat ---- */
@@ -74,24 +74,29 @@ function kCrush(e){const a=Math.atan2(e.x-P.x,e.z-P.z);popNum(e.x,3.2,e.z,'crush
 /* ---- the ultimate: inferno rush, no camera moves ----
    wind-up (blade gathers fire, the edges darken, time slows) -> three cuts, each a big crossing fire slash with a white-hot core, speed lines and an X on every enemy it passes
    -> the finish: one huge diagonal slash through him that splits the ground into lava (the same pulsing magma rocks as the cleave) */
-/* ultimate options: A rank, so they power him up or hit a few targets hard, they do not clear the screen. All instant, no camera, no extra effects: the orange blade and the game's own slashes.
-   A blazing edge : 8 seconds where his swings are faster and wider (the game's own slash arcs get bigger) and hit harder
-   B flurry       : 2.5 seconds of a very fast stream of swings, reaching a little further, each one a normal slash
-   C meteor rocks : five magma rocks fall one after another on the nearest enemies, each one a hit, a stun and a burn, then they sink */
-function kBuff(o){if(!KA.base)KA.base={...WEAP.sword};const b=KA.base;Object.assign(WEAP.sword,{reach:b.reach*o.reach,cd:o.cd,len:o.len,dmg:b.dmg*o.dmg,range:b.range*(o.range||1)});KA.buff={t:o.t}}
-function kUnbuff(){if(KA.base)Object.assign(WEAP.sword,KA.base);KA.buff=null}
-function kMeteor(){const used=new Set(),spots=[];for(let i=0;i<5;i++){let e=null,bd=14;for(const o of enemies){if(!kAlive(o)||used.has(o))continue;const d=Math.hypot(o.x-P.x,o.z-P.z);if(d<bd){bd=d;e=o}}
-    if(e){used.add(e);spots.push([e.x,e.z])}else{const a=P.face+rnd(-.9,.9),d=rnd(3,8);spots.push([P.x+Math.sin(a)*d,P.z+Math.cos(a)*d])}}
-  const mat=gemMat('#ffa23c','#7a2a0e',.3);
-  spots.forEach(([x,z],i)=>{const m=new THREE.Mesh(KRG,mat);m.userData.s=[1.9,1.1,1.7];m.scale.set(...m.userData.s);addHull(m,.1,OL_BLACK);m.position.set(x,16,z);m.visible=false;scene.add(m);KA.meteors.push({m,x,z,t:0,delay:.1+i*.16,landed:false,mat})})}
+/* ---- the ultimate: sunder, a real sword technique with its own camera ----
+   A rank: one heavy combo, not a screen clear. He coils low, lunges through with a rising cut, cuts back, leaps, and brings the blade down in a heavy overhead slam.
+   It is a new full-body move built from the swordsman's own pose library (so it moves like the rest of his techniques), the slashes are the game's own slash arcs on each cut,
+   and the camera works shot by shot: low behind him on the coil, whipping alongside on the lunge, round the front on the backswing, pulled up and back for the slam, then easing home. */
+MOVES.sunder={len:1.5};
+MV_T.sunder=TL([[0,{}],
+  [.12,{...crouch(.34,1.3),sx:.6,...CUT.low,ax:.8,bx:-.5,sy:.5}],[.3,{...crouch(.34,1.3),sx:.6,...CUT.low,ax:.8,bx:-.5,sy:.5}],
+  [.4,{...CUT.fhLo,sx:.45,hd:.2,k0:1,k1:.5,l0:-.7,l1:.4,y:.1},'i'],[.52,{...CUT.fhHi,sx:.2,y:.4},'o'],
+  [.62,{...CUT.bhLo,sx:.4,y:.15,l0:-.5,l1:.3},'i'],[.74,{...CUT.bhHi,sx:.1,y:.9,k0:.6,k1:.6},'o'],
+  [.9,{...CUT.over,sx:-.25,y:1.5,k0:.7,k1:.7,l0:-.4,l1:-.4}],
+  [1.05,{...CUT.slam,wx:1.8,wz:.5,ax:-.9,bx:-.9,sx:.7,y:0,hd:.35,k0:1.4,k1:1,l0:-.7,l1:.2},'i'],[1.3,{}],[1.5,{...GUARD}]]);
+function kSunder(m){
+  if(m.t>.38&&m.t<.6){m.vx=m.dx*17;m.vz=m.dz*17}
+  fireOnce(m,'c1',.42,()=>{slashFx(false,.4,1.5,-1);arcHit(60,3.6,1.5);sfx('swing');hs(.04);shake=Math.max(shake,.25)});
+  fireOnce(m,'c2',.64,()=>{slashFx(false,-.4,1.5,1);arcHit(60,3.6,1.5);sfx('swing');hs(.04);shake=Math.max(shake,.25)});
+  fireOnce(m,'c3',.8,()=>{arcHit(40,3.4,1.5);sfx('swing')});
+  fireOnce(m,'slam',1.08,()=>{slashFx(false,Math.PI/2,2,-1);shake=Math.max(shake,.7);hs(.16);G.slowmo=.22;sfx('slam');sfx('nova');
+    for(const e of [...enemies,...rocks]){if(e.isRock){if(e.state!=='dead'&&Math.hypot(e.x-P.x,e.z-P.z)<4.2+e.T.r&&angDiff(P.face,Math.atan2(e.x-P.x,e.z-P.z))<1.6)hitRock(e,130);continue}if(!kAlive(e))continue;const dx=e.x-P.x,dz=e.z-P.z,d=Math.hypot(dx,dz);if(d<4.2+e.T.r&&angDiff(P.face,Math.atan2(dx,dz))<1.6){hitEnemy(e,130,{x:P.x,z:P.z,kb:9,el:'fire',bonus:1,kind:'sword'});e.stun=Math.max(e.stun||0,.9)}}})}
+{const _mt=moveTick;moveTick=function(dt){const m=P.mv;_mt.apply(this,arguments);if(KAEL&&m&&m.k==='sunder'&&P.mv===m)kSunder(m)}}
 {const _tn=tryNova;tryNova=function(){
   if(!KAEL||P.weapon!=='sword'||G.title)return _tn.apply(this,arguments);
-  if(!P.alive||P.charge<1||G.paused||KA.ult||KA.buff)return;if(skBusy()||P.roll>0){P.qk='ULT';return}
-  const u=KA.us;P.charge=0;tallyStart(1);sfx('levelUp');P.inv=Math.max(P.inv,.5);KA.ult={t:0,type:u};
-  if(u==='A'){kBuff({t:8,reach:1.5,cd:.12,len:.4,dmg:1.25,range:1.1});hs(.06);shake=Math.max(shake,.3);setTimeout(()=>{KA.ult=null},300)}
-  if(u==='B'){kBuff({t:2.5,reach:1.3,cd:.02,len:.12,dmg:.85,range:1.25});hs(.06);shake=Math.max(shake,.3);setTimeout(()=>{KA.ult=null},300)}
-  if(u==='C'){kMeteor()}
-  KA.cur='ult';KA.curT=G.time}}
+  if(!P.alive||P.charge<1||G.paused||KA.ult)return;if(skBusy()||P.roll>0){P.qk='ULT';return}
+  P.charge=0;tallyStart(1);sfx('levelUp');startMove('sunder');P.mv.lv=3;P.inv=Math.max(P.inv,1.6);KA.ult={t:0,type:'S'};KA.cur='sunder';KA.curT=G.time}}
 {const _c2=castActive;castActive=function(k){if(KA.ult&&KA.ult.ph==='wind')return;return _c2.apply(this,arguments)}}
 /* each cut is the game's own rush slash (it already follows his body, fire coloured); we only add the impact: a hit stop, a shake and a sound */
 function kCut(i){hs(.06);shake=Math.max(shake,.36);sfx('swing');sfx('nova')}
@@ -109,20 +114,23 @@ function kaelTick(dt,raw){
   // slow: an enemy in the fire lane keeps only part of the ground it would cover this step
   for(const e of enemies){if(!kAlive(e)){e.kpx=undefined;continue}
     if(e.kSlow>G.time&&e.kpx!==undefined){e.x-=(e.x-e.kpx)*.45;e.z-=(e.z-e.kpz)*.45}e.kpx=e.x;e.kpz=e.z}
-  // the ultimate options
-  if(KA.buff){KA.buff.t-=dt;if(KA.buff.t<=0)kUnbuff()}
-  for(let i=KA.meteors.length-1;i>=0;i--){const r=KA.meteors[i];r.t+=dt;
-    if(r.t>=r.delay&&!r.landed){const k=Math.min(1,(r.t-r.delay)/.18);r.m.visible=true;r.m.position.set(r.x,cLerp(16,.15,k*k),r.z);
-      if(k>=1){r.landed=true;r.lt=0;shake=Math.max(shake,.3);hs(.05);sfx('nova');for(const e of enemies)if(kAlive(e)&&Math.hypot(e.x-r.x,e.z-r.z)<2.6+e.T.r){hitEnemy(e,95,{x:r.x,z:r.z,kb:8,el:'fire',bonus:1,kind:'sword'});e.stun=Math.max(e.stun||0,.8)}}}
-    if(r.landed){r.lt+=dt;r.mat.uniforms.uB.value.lerpColors(KC1,KC2,.5+.5*Math.sin(r.lt*8));const f=Math.max(0,Math.min(1,(1.4-r.lt)/.4));r.m.scale.set(r.m.userData.s[0]*f,r.m.userData.s[1]*f,r.m.userData.s[2]*f);
-      if(r.lt>=1.4){r.m.traverse(o=>{if(o!==r.m&&o.geometry)o.geometry.dispose()});scene.remove(r.m);KA.meteors.splice(i,1)}}}
-  if(KA.ult&&KA.ult.type==='C'&&!KA.meteors.length&&KA.ult.t>.3)KA.ult=null;if(KA.ult)KA.ult.t+=(raw||dt);
+  if(KA.ult){KA.ult.t+=(raw||dt);if(!P.mv&&KA.ult.t>.4)KA.ult=null}
 }
-function kaelCam(){} // an A rank ultimate does not take the camera
+function kaelCam(LK,dt){
+  const u=KA.ult;if(!KAEL||!u||u.type!=='S')return;const t=u.t,a=P.face,fx_=Math.sin(a),fz=Math.cos(a),lx=Math.cos(a),lz=-Math.sin(a);let p,l,fov;
+  if(t<.3){p=[P.x-fx_*4.6+lx*2.2,1.5,P.z-fz*4.6+lz*2.2];l=[P.x+fx_*1.5,1.1,P.z+fz*1.5];fov=26}            // low behind him while he coils
+  else if(t<.65){p=[P.x-fx_*4.2-lx*2.6,1.3,P.z-fz*4.2-lz*2.6];l=[P.x+fx_*2.5,1.1,P.z+fz*2.5];fov=34}      // whips alongside on the lunge
+  else if(t<.95){p=[P.x+fx_*3.8+lx*2.4,2.0,P.z+fz*3.8+lz*2.4];l=[P.x,1.3,P.z];fov=30}                    // round the front for the backswing and the leap
+  else{p=[P.x-fx_*6.5+lx*1.5,5.5,P.z-fz*6.5+lz*1.5];l=[P.x+fx_*1.5,.8,P.z+fz*1.5];fov=30}                // pulled up and back for the slam
+  const T=new THREE.Vector3(...p),L=new THREE.Vector3(...l),k=1-Math.exp(-11*dt);
+  if(!u.cp){u.cp=camera.position.clone();u.cl=LK.clone();u.cf=30}u.cp.lerp(T,k);u.cl.lerp(L,k);u.cf+=(fov-u.cf)*k;
+  const w=cEase(t/.15)*(1-cEase((t-1.35)/.5));if(w<=0)return;
+  camera.position.lerp(u.cp,w);LK.lerp(u.cl,w);const f=cLerp(30,u.cf,w);if(Math.abs(camera.fov-f)>.01){camera.fov=f;camera.updateProjectionMatrix()}
+}
 /* ---- the lab: the tlw page runs the real game, invulnerable with the ultimate always ready, and talks to it by message ---- */
 if(LAB){
   const iv=setInterval(()=>{if(typeof startGame!=='function'||!window.ENV||typeof hero==='undefined')return;clearInterval(iv);setTimeout(()=>{
     const t=$('title');if(t)t.style.display='none';document.body.classList.remove('titling');G.mode='survival';startGame()},700)},300);
   addEventListener('message',e=>{const d=e.data;if(!d||!d.kael)return;
-    if(d.kael==='ult-set'){KA.us=d.set;KA.ult=null;kUnbuff()}
+    if(d.kael==='ult-set'){KA.ult=null}
     if(d.kael==='cast'){if(d.what==='E')castActive(P.slots[0]);else if(d.what==='R')castActive(P.slots[1]);else if(d.what==='ult'){P.charge=1;tryNova()}}})}
