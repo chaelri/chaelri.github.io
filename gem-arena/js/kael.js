@@ -4,14 +4,14 @@
    the game already shows a slash: orange slash streaks, plus the game's own burn status on the enemy. No floating embers, no circles on the ground.
    Basic   : three sword swings, all fire. A hit ignites the enemy (the game's own burn).
    Passive : ember edge. Hits on burning enemies build heat (up to 5): +5% damage per stack. Heat drops after 2.5s of not hitting.
-   E       : fire cyclone. The whirl with fire slash arcs; it drags enemies in and tags them pulled.
+   E       : fire cyclone. The normal whirl, nothing added (no pull); it tags what it hits as scorched.
    R       : scorching cleave. The overhead cleave, then a lane of magma rocks that Kael sets one by one, pulsing for 4s that slows and burns what stands in it. Crushes pulled enemies.
    Ultimate: inferno rush. The crescent rush (three fast cuts and a spin) with fire slash trails and a burst of fire slashes at the end. No camera moves.
    Story mode has no level-ups, no xp and no dash (every hero rolls). The lab posts messages from the tlw page: {kael:'cast',what:'E'|'R'|'ult'}. */
 const _qk=new URLSearchParams(location.search),KAEL=_qk.has('kael'),LAB=_qk.has('lab');
 const KA={us:(_qk.get('ult')||'A').toUpperCase(),run:-1,ult:null,busy:false,fl:null,heat:0,heatT:0,cur:null,curT:-9,cracks:[],lanes:[],meteors:[],buff:null,base:null,ph:0,hp:0};
-/* skill combos: the cyclone tags what it drags in as pulled, and the cleave that lands on a pulled enemy crushes it (x1.6 and a crack in the ground) */
-const KTAG={whirl:'pulled'},KPAY={cleave:['pulled']};
+/* skill combos: the cyclone is a normal spin that tags every enemy it hits as scorched, and the cleave that lands on a scorched enemy crushes it (x1.6 and a crack in the ground) */
+const KTAG={whirl:'scorched'},KPAY={cleave:['scorched']};
 if(KAEL){const f=document.createElement('div');f.id='kflash';f.style.cssText='position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:30';document.body.appendChild(f);KA.fl=f}
 function kFlash(a=.3){if(!KA.fl)return;KA.fl.animate([{opacity:a},{opacity:0}],{duration:300,easing:'ease-out'})}
 /* the game's own slash streak, tinted fire: this is the only fire look Kael uses */
@@ -106,9 +106,6 @@ function kaelTick(dt,raw){
   if(LAB){P.hp=P.max;if(!KA.ult&&P.charge<1)P.charge=1;for(const k of P.slots)if((P.acd[k]||0)>1.5)P.acd[k]=1.5}
   applyEl('fire');
   if(KA.heat>0){KA.heatT-=dt;if(KA.heatT<=0)KA.heat=0}
-  // fire cyclone: fire slash arcs sweep around him and the whirl drags enemies in to just inside the blade's reach
-  if(P.whirlT>0&&KA.cur==='whirl'){KA.ph+=dt*9;KA.hp-=dt;
-    for(const e of enemies){if(!kAlive(e))continue;const dx=P.x-e.x,dz=P.z-e.z,d=Math.hypot(dx,dz);if(d<8+e.T.r&&d>2.6){const st=Math.min(8*dt,d-2.6);e.x+=dx/d*st;e.z+=dz/d*st}}}
   // slow: an enemy in the fire lane keeps only part of the ground it would cover this step
   for(const e of enemies){if(!kAlive(e)){e.kpx=undefined;continue}
     if(e.kSlow>G.time&&e.kpx!==undefined){e.x-=(e.x-e.kpx)*.45;e.z-=(e.z-e.kpz)*.45}e.kpx=e.x;e.kpz=e.z}
