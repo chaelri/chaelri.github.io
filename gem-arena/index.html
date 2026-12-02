@@ -845,7 +845,7 @@ const BOWGLOW_M=new THREE.MeshBasicMaterial({color:0xffc94a,transparent:true,opa
 const APOSE={th:.7,sil:0}; /* silhouette removed (Charlie) */
 const IMP=new URLSearchParams(location.search).get('imp')||'4'; // Charlie picked glowing cracks
 /* archer polish while Charlie picks: ?ao= arrow outline (0 none, A thin black, B bold black, C white), ?ultf= starfall finale (O none, A giant arrow, B light bloom, C chain re-detonation, D implode + blast) */
-const AO=new URLSearchParams(location.search).get('ao')||'0',ULTF=new URLSearchParams(location.search).get('ultf')||'O',AO_W={A:.035,B:.07,C:.06},OL_WHITE=silM(0xffffff);
+const AO=new URLSearchParams(location.search).get('ao')||'M',ULTF=new URLSearchParams(location.search).get('ultf')||'A',AO_W={A:.035,B:.07,C:.06,M:.1} /* Charlie picked the giant-arrow finale and the bold black arrow outline, bolder (.07 -> .1) */,OL_WHITE=silM(0xffffff);
 function arrowOL(m){if(AO==='0')return;addHull(m,AO_W[AO]||.05,AO==='C'?OL_WHITE:OL_BLACK)}
 let IMPS=[];
 function ultCenter(){const pool=enemies.filter(e=>e.state!=='spawn'&&e.state!=='dead');let bx=P.x+Math.sin(P.face)*6,bz=P.z+Math.cos(P.face)*6,bc=-1;for(const a of pool){const c=pool.filter(b=>Math.hypot(a.x-b.x,a.z-b.z)<5).length;if(c>bc){bc=c;bx=a.x;bz=a.z}}return[clamp(bx,-ARENA+1,ARENA-1),clamp(bz,-ARENA+1,ARENA-1)]}
