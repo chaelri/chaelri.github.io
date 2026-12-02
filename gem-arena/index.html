@@ -1455,7 +1455,7 @@ function xProj(x,z,dx,dz,el,lv,idx=0){const g=new THREE.Group(),mats=[]; // trip
   if(TXG)for(const a of BL){const mt=new THREE.MeshBasicMaterial({map:STREAK_T,color:new THREE.Color(EL[el].hex),transparent:true,opacity:.7,blending:THREE.AdditiveBlending,depthWrite:false,depthTest:false}),m=new THREE.Mesh(STREAK_G,mt);m.renderOrder=7;m.userData.a=a;m.userData.glow=1;g.add(m);mats.push(mt)} /* element-coloured glow around the white X */
   g.position.set(x,1.1,z);scene.add(g);const sz=TXV==='G'?1.55:TXV==='H'?[1,1.3,1.8][idx]||1:1;fx.push({m:g,t:0,life:TXV==='G'?.95:.7,kind:'xproj',x,z,dx,dz,el,lv,set:new Set(),mats,sz,idx});
   if(TXV==='I'){shake=Math.max(shake,.32);hs(.05);$('flash').animate([{opacity:.18},{opacity:0}],{duration:160})}}
-function cWave(x,z,dx,dz,el,lv){const g=new THREE.Group(),inner=new THREE.Group();inner.add(new THREE.Mesh(CRES,ARROW_M[el]));inner.rotation.set(0,0,Math.PI/2);inner.scale.setScalar(1.15);g.add(inner);
+function cWave(x,z,dx,dz,el,lv){const g=new THREE.Group(),inner=new THREE.Group();{const cm=new THREE.Mesh(CRES,ARROW_M[el]);inner.add(cm);addHull(cm,.07,OL_BLACK)}inner.rotation.set(0,0,Math.PI/2);inner.scale.setScalar(1.15);g.add(inner);
   g.position.set(x,.2,z);g.rotation.y=Math.atan2(dx,dz);scene.add(g);fx.push({m:g,t:0,life:.6,kind:'cwave',x,z,dx,dz,el,lv,set:new Set(),sp:0})}
 function txAim(m){const tg=P.tgt&&P.tgt.state!=='dead'?P.tgt:nearestFrom(P.x,P.z,16);let ax=0,az=0; // triple x re-aims every tick: aim point, else target, else the way you move
   if(P.aimPt){ax=P.aimPt.x-P.x;az=P.aimPt.z-P.z}else if(tg){ax=tg.x-P.x;az=tg.z-P.z}else if(Math.hypot(P.vx,P.vz)>.5){ax=P.vx;az=P.vz}
@@ -2097,7 +2097,7 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
   tickFx(dt)}
 // fx + shards tick (also runs on the hero-pick screen while the game is paused)
 function tickFx(dt){
-  for(const f of [...fx]){f.t+=dt;const k4=clamp(f.t/f.life);
+  for(const f of [...fx]){f.t+=dt;if(f.kind==='qspike'&&f.m.isMesh&&!f.m.userData.hull)addHull(f.m,.07,OL_BLACK); /* skill crystal spikes (moon cleave, gem quake, x mark): black silhouette */const k4=clamp(f.t/f.life);
     if(f.kind==='ubeam'){const k=clamp(f.t/f.life),w=1.3*(1-.8*k);f.m.scale.set(w,30,w);f.m.material.opacity=.85*(1-k)}
     else if(f.kind==='ddisc'){const k=clamp(f.t/f.life);if(f.grow)f.dk.scale.setScalar(Math.max(.01,f.R*k));f.dk.material.opacity=.3+.4*k;f.rg.material.opacity=.7+.3*Math.abs(Math.sin(f.t*(8+14*k)))}
     else if(f.kind==='ring'){f.m.scale.setScalar(f.r0+(f.r1-f.r0)*easeOut(k4));f.mat.opacity=f.op*(f.life>.5?.5+.5*k4:1-k4)}
