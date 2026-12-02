@@ -105,6 +105,11 @@
           "default": "cur --model claude-opus-5-5-medium",
           "description": "What the Cursor button runs: cur (cursor-bridge/cur.mjs, Claude Code-style front end over cursor-agent). Keep a Claude model id here (cursor-agent --list-models). cur always runs --force and leans on the guard in cursor-bridge/."
         },
+        "claudeUsage.cursorMonthlyGoal": {
+          "type": "number",
+          "default": 500,
+          "description": "Your own monthly Cursor spend goal in USD (the hard limit is $1,500). The panel shows spend against it and an even daily budget for the days left. 0 hides the row."
+        },
         "claudeUsage.launchTerminalName": {
           "type": "string",
           "default": "claude",

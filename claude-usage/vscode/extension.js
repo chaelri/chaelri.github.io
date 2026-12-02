@@ -399,6 +399,49 @@ function toggleBling() {
     }
 }
 
+/// Cursor spend for the calendar month against a goal (not the hard $1,500 cap), plus
+/// an even daily budget: (goal - spent before today) / days left including today.
+/// Data is cursor-bridge/cursor-usage.py, which sums every charge on the account the way
+/// the cursor.com dashboard's "monthly usage" does. The script caches itself for 5 minutes.
+let cursorData = null;
+
+function refreshCursor() {
+    return new Promise((resolve) => {
+        execFile('/Library/Developer/CommandLineTools/usr/bin/python3', [
+            path.join(os.homedir(), 'chaelri.github.io', 'cursor-bridge', 'cursor-usage.py'),
+        ], { timeout: 300000, maxBuffer: 1024 * 1024 }, (err, stdout) => {
+            try {
+                const data = JSON.parse(stdout);
+                if (data && data.month) cursorData = data;
+            } catch (_) {
+                /* keep the last good numbers */
+            }
+            resolve();
+        });
+    });
+}
+
+function cursorRow() {
+    if (!cursorData || !cursorData.month) return null;
+    const goal = Number(vscode.workspace.getConfiguration('claudeUsage').get('cursorMonthlyGoal', 500)) || 0;
+    if (!goal) return null;
+    const usd = (cents) => (cents / 100).toFixed(2);
+    const spent = cursorData.month.cents;
+    const today = cursorData.todayAll ? cursorData.todayAll.cents : 0;
+    const now = new Date();
+    const daysLeft = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate() + 1;
+    const budget = Math.max(0, (goal * 100 - (spent - today)) / daysLeft);
+    const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+    return {
+        kind: 'month',
+        label: 'Cursor · $' + usd(spent) + ' / $' + goal,
+        percent: Math.min(100, (spent / (goal * 100)) * 100),
+        reset: '$' + usd(budget) + '/day · $' + usd(today) + ' today',
+        remaining: daysLeft + 'd left',
+        resetsAt: nextMonth.getTime(),
+    };
+}
+
 function snapshot() {
     return {
         bling: fs.existsSync(BLING_FLAG),
@@ -409,6 +452,7 @@ function snapshot() {
         sessions: sessions,
         cursorIcon: CURSOR_ICON,
         claudeIcon: CLAUDE_ICON,
+        cursor: cursorRow(),
         limits: state.limits.map((limit) => ({
             kind: String(limit.kind || ''),
             label: shortLabelFor(limit),
@@ -644,7 +688,7 @@ function page() {
 
   // How far through the limit's window we are: full means the reset has arrived.
   const HOUR_MS = 60 * 60 * 1000;
-  const windowMs = (kind) => (kind === 'session' ? 5 : 7 * 24) * HOUR_MS;
+  const windowMs = (kind) => (kind === 'session' ? 5 : kind === 'month' ? 31 * 24 : 7 * 24) * HOUR_MS;
   const elapsedPct = (resetsAt, span) =>
     Math.max(0, Math.min(100, (1 - (resetsAt - Date.now()) / span) * 100));
   const clockHtml = (limit) =>
@@ -740,7 +784,8 @@ function page() {
         'm0 5.6a.85.85 0 1 0 0 1.7.85.85 0 0 0 0-1.7Z"/></svg>' +
         '<div><p>' + esc(data.error) + '</p>' +
         '<p class="muted">The endpoint could not be read, so no number is shown — a stale one is never passed off as current.</p>' +
-        '</div></div>' + sessionsHtml(data.sessions) + footerHtml(data);
+        '</div></div>' + (data.cursor ? '<hr>' + rowHtml(data.cursor) : '') + sessionsHtml(data.sessions) + footerHtml(data);
+      paint();
       return;
     }
 
@@ -759,6 +804,7 @@ function page() {
       (session ? heroHtml(session) : '') +
       (session && rest.length ? '<hr>' : '') +
       rest.map(rowHtml).join('') +
+      (data.cursor ? rowHtml(data.cursor) : '') +
       sessionsHtml(data.sessions) +
       footerHtml(data);
     paint();
@@ -939,6 +985,8 @@ async function refresh() {
     await refreshSessions();
     await refreshDeploy();
     render();
+    // Slow on a cold cache (~30s), so it never holds the rest of the panel up.
+    refreshCursor().then(render);
 }
 
 /// Opens a terminal in the workspace root and starts a session in it. Always a

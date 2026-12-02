@@ -13,7 +13,7 @@ URL = 'https://api2.cursor.sh/aiserver.v1.DashboardService/GetFilteredUsageEvent
 MAX_AGE = 300
 WEEK_MS = 7 * 86400000
 PAGE = 100
-MAX_PAGES = 20
+MAX_PAGES = 60
 
 
 def local_sessions():
@@ -41,7 +41,7 @@ def fetch(start, end):
         body = {'startDate': str(start), 'endDate': str(end), 'page': page, 'pageSize': PAGE}
         req = urllib.request.Request(URL, json.dumps(body).encode(), {
             'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json', 'Connect-Protocol-Version': '1'})
-        got = json.load(urllib.request.urlopen(req, timeout=15)).get('usageEventsDisplay') or []
+        got = json.load(urllib.request.urlopen(req, timeout=40)).get('usageEventsDisplay') or []
         events += got
         if len(got) < PAGE:
             break
@@ -62,7 +62,9 @@ def build():
     day = time.localtime()
     midnight = int(time.mktime((day.tm_year, day.tm_mon, day.tm_mday, 0, 0, 0, 0, 0, -1)) * 1000)
     local = local_sessions()
-    events = [e for e in fetch(now - WEEK_MS, now) if e.get('conversationId') in local]
+    month_start = int(time.mktime((day.tm_year, day.tm_mon, 1, 0, 0, 0, 0, 0, -1)) * 1000)
+    every = fetch(min(now - WEEK_MS, month_start), now)
+    events = [e for e in every if e.get('conversationId') in local and int(e['timestamp']) >= now - WEEK_MS]
     sessions = {}
     for e in events:
         sessions.setdefault(e['conversationId'], []).append(e)
@@ -70,6 +72,10 @@ def build():
     return {
         'today': tally([e for e in events if int(e['timestamp']) >= midnight]),
         'week': tally(events),
+        # Everything charged to the account this calendar month, from any device (the dashboard's
+        # "monthly usage" figure), not just sessions that exist on this Mac.
+        'month': tally([e for e in every if int(e['timestamp']) >= month_start]),
+        'todayAll': tally([e for e in every if int(e['timestamp']) >= midnight]),
         'sessions': len(sessions),
         'recent': [dict(tally(rows), folder=local[sid], at=max(int(e['timestamp']) for e in rows)) for sid, rows in recent],
         'nonClaude': sum('claude' not in (e.get('model') or '') for e in events),
