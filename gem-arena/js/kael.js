@@ -9,7 +9,7 @@
    Ultimate: inferno rush. The crescent rush (three fast cuts and a spin) with fire slash trails and a burst of fire slashes at the end. No camera moves.
    Story mode has no level-ups, no xp and no dash (every hero rolls). The lab posts messages from the tlw page: {kael:'cast',what:'E'|'R'|'ult'}. */
 const _qk=new URLSearchParams(location.search),KAEL=_qk.has('kael'),LAB=_qk.has('lab');
-const KA={us:_qk.get('ult')||'7',xv:_qk.get('x')||'1',cam:false,run:-1,ult:null,busy:false,fl:null,heat:0,heatT:0,cur:null,curT:-9,cracks:[],lanes:[],meteors:[],buff:null,base:null,ph:0,hp:0};
+const KA={us:_qk.get('ult')||'7',xv:_qk.get('x')||'1',cam:true,camOut:null,run:-1,ult:null,busy:false,fl:null,heat:0,heatT:0,cur:null,curT:-9,cracks:[],lanes:[],meteors:[],buff:null,base:null,ph:0,hp:0};
 /* skill combos: the cyclone is a normal spin that tags every enemy it hits as scorched, and the cleave that lands on a scorched enemy crushes it (x1.6 and a crack in the ground) */
 const KTAG={whirl:'scorched'},KPAY={cleave:['scorched']};
 if(KAEL){const f=document.createElement('div');f.id='kflash';f.style.cssText='position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:30';document.body.appendChild(f);KA.fl=f}
@@ -125,7 +125,7 @@ function kXFx(x,z,v){const a=YAW,O=[0,Math.PI/2]; // the game camera is fixed at
 function kCross(u){const e=u.tg;P.face=Math.atan2(u.lx-P.x,u.lz-P.z);const v=KA.xv;kXFx(u.lx,u.lz,v);
   const land=()=>{hs(.16);shake=Math.max(shake,.65);sfx('nova');sfx('levelUp');G.slowmo=.2};if(v==='1')land();else setTimeout(land,v==='4'?170:60);
   if(kAlive(e)){hitEnemy(e,170,{x:P.x,z:P.z,kb:6,el:'fire',bonus:1,kind:'sword'});e.stun=Math.max(e.stun||0,1)}}
-function kEndFlurry(){G.noAttack=false;if(KA.len0!==undefined){WEAP.sword.len=KA.len0;KA.len0=undefined}KA.ult=null}
+function kEndFlurry(){if(KA.cam&&KA.ult&&KA.ult.cp)KA.camOut={cp:KA.ult.cp.clone(),cl:KA.ult.cl.clone(),cf:KA.ult.cf,t:0};G.noAttack=false;if(KA.len0!==undefined){WEAP.sword.len=KA.len0;KA.len0=undefined}KA.ult=null}
 const KU={
  '1':{body:'rush',ev:[[.17,()=>kArc(-1,.4,1.7,40,3.6,1.5)],[.41,()=>kArc(1,-.4,1.7,40,3.6,1.5)],[.65,()=>kArc(-1,.4,1.7,40,3.6,1.5)],[.85,()=>kSpinArc(2.3,70,4.2)]]},
  '2':{body:'sunder',ev:[]},
@@ -170,16 +170,23 @@ function kaelTick(dt,raw){
       else if(u.phase==='cross'&&!u.done){u.cw+=dt;const near=kChase(u.lx,u.lz,dt);if(u.acc<=0&&(near||u.cw>.9)){u.done=true;kCross(u);setTimeout(kEndFlurry,420)}}}
     else if(!P.mv&&u.t>.4)KA.ult=null}
 }
+/* the ultimate's camera, three shots that follow what is happening:
+   approach  : a low chase shot behind and beside him as he runs at the enemy, wide and fast
+   flurry    : it swings in close and orbits the two of them while the cuts land, one slow turn across all ten
+   the X     : it pulls up and back and holds as the X lands, then eases home over about half a second
+   The shots are smoothed, so every change of shot is a glide, not a cut. */
 function kaelCam(LK,dt){
-  const u=KA.ult;if(!KAEL||!KA.cam||!u||u.type!=='2')return;const t=u.t,a=P.face,fx_=Math.sin(a),fz=Math.cos(a),lx=Math.cos(a),lz=-Math.sin(a);let p,l,fov;
-  if(t<.3){p=[P.x-fx_*4.6+lx*2.2,1.5,P.z-fz*4.6+lz*2.2];l=[P.x+fx_*1.5,1.1,P.z+fz*1.5];fov=26}            // low behind him while he coils
-  else if(t<.65){p=[P.x-fx_*4.2-lx*2.6,1.3,P.z-fz*4.2-lz*2.6];l=[P.x+fx_*2.5,1.1,P.z+fz*2.5];fov=34}      // whips alongside on the lunge
-  else if(t<.95){p=[P.x+fx_*3.8+lx*2.4,2.0,P.z+fz*3.8+lz*2.4];l=[P.x,1.3,P.z];fov=30}                    // round the front for the backswing and the leap
-  else{p=[P.x-fx_*6.5+lx*1.5,5.5,P.z-fz*6.5+lz*1.5];l=[P.x+fx_*1.5,.8,P.z+fz*1.5];fov=30}                // pulled up and back for the slam
-  const T=new THREE.Vector3(...p),L=new THREE.Vector3(...l),k=1-Math.exp(-11*dt);
+  if(!KAEL||!KA.cam)return;
+  const o=KA.camOut;
+  if(o){o.t+=dt;const w=1-cEase(o.t/.6);if(w<=0){KA.camOut=null;return}camera.position.lerp(o.cp,w);LK.lerp(o.cl,w);const f=cLerp(30,o.cf,w);if(Math.abs(camera.fov-f)>.01){camera.fov=f;camera.updateProjectionMatrix()}return}
+  const u=KA.ult;if(!u||u.type!=='F')return;
+  const tx=u.lx,tz=u.lz;let dx=tx-P.x,dz=tz-P.z;const d=Math.hypot(dx,dz)||1;dx/=d;dz/=d;const Lx=dz,Lz=-dx,Mx=(P.x+tx)/2,Mz=(P.z+tz)/2;let p,l,fov;
+  if(u.phase==='flurry'&&u.hit===0&&d>2.6){p=[P.x-dx*6.5+Lx*3,2.4,P.z-dz*6.5+Lz*3];l=[P.x+dx*4,1.1,P.z+dz*4];fov=36}
+  else if(u.phase==='flurry'){if(u.phi===undefined)u.phi=Math.atan2(-dx,-dz)+.6;const ph=u.phi+(u.hit/10)*2.2;u.ph1=ph;p=[Mx+Math.sin(ph)*9,3.6,Mz+Math.cos(ph)*9];l=[Mx,1.2,Mz];fov=30}
+  else{const ph=u.ph1!==undefined?u.ph1:Math.atan2(-dx,-dz);p=[Mx+Math.sin(ph)*12,7.5,Mz+Math.cos(ph)*12];l=[Mx,1,Mz];fov=32}
+  const T=new THREE.Vector3(...p),L=new THREE.Vector3(...l),k=1-Math.exp(-9*dt);
   if(!u.cp){u.cp=camera.position.clone();u.cl=LK.clone();u.cf=30}u.cp.lerp(T,k);u.cl.lerp(L,k);u.cf+=(fov-u.cf)*k;
-  const w=cEase(t/.15)*(1-cEase((t-1.35)/.5));if(w<=0)return;
-  camera.position.lerp(u.cp,w);LK.lerp(u.cl,w);const f=cLerp(30,u.cf,w);if(Math.abs(camera.fov-f)>.01){camera.fov=f;camera.updateProjectionMatrix()}
+  const w=cEase(u.t/.25);camera.position.lerp(u.cp,w);LK.lerp(u.cl,w);const f=cLerp(30,u.cf,w);if(Math.abs(camera.fov-f)>.01){camera.fov=f;camera.updateProjectionMatrix()}
 }
 /* ---- the lab: the tlw page runs the real game, invulnerable with the ultimate always ready, and talks to it by message ---- */
 if(LAB){
