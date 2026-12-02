@@ -9,7 +9,7 @@
    Ultimate: inferno rush. The crescent rush (three fast cuts and a spin) with fire slash trails and a burst of fire slashes at the end. No camera moves.
    Story mode has no level-ups, no xp and no dash (every hero rolls). The lab posts messages from the tlw page: {kael:'cast',what:'E'|'R'|'ult'}. */
 const _qk=new URLSearchParams(location.search),KAEL=_qk.has('kael'),LAB=_qk.has('lab');
-const KA={us:_qk.get('ult')||'7',xv:_qk.get('x')||'2',cam:false,run:-1,ult:null,busy:false,fl:null,heat:0,heatT:0,cur:null,curT:-9,cracks:[],lanes:[],meteors:[],buff:null,base:null,ph:0,hp:0};
+const KA={us:_qk.get('ult')||'7',xv:_qk.get('x')||'1',cam:false,run:-1,ult:null,busy:false,fl:null,heat:0,heatT:0,cur:null,curT:-9,cracks:[],lanes:[],meteors:[],buff:null,base:null,ph:0,hp:0};
 /* skill combos: the cyclone is a normal spin that tags every enemy it hits as scorched, and the cleave that lands on a scorched enemy crushes it (x1.6 and a crack in the ground) */
 const KTAG={whirl:'scorched'},KPAY={cleave:['scorched']};
 if(KAEL){const f=document.createElement('div');f.id='kflash';f.style.cssText='position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:30';document.body.appendChild(f);KA.fl=f}
@@ -108,15 +108,16 @@ function kPick(){let b=null,bd=9;for(const e of enemies){if(!kAlive(e))continue;
 /* he runs to the target (no teleport, no hopping): fast, but you see him cross the ground; he only cuts once he is beside it.
    One target only. If it dies early he still finishes the whole sequence on the spot where it fell: all ten cuts, then the X. */
 function kChase(x,z,dt){const dx=x-P.x,dz=z-P.z,d=Math.hypot(dx,dz)||1;P.face=Math.atan2(dx,dz);if(d>1.6){const st=Math.min(26*dt,d-1.6);P.x+=dx/d*st;P.z+=dz/d*st}return d<=2.3}
+function kHold(e,fn){const hp0=e.hp;e.hp+=1e6;fn();const dmg=hp0+1e6-e.hp;e.hp=Math.max(1,hp0-dmg);e.burn=0} // it takes the damage but cannot die until the X
 function kFlurryHit(u){const e=u.tg;P.face=Math.atan2(u.lx-P.x,u.lz-P.z);const alt=u.hit%2===1;slashFx(false,alt?-.4:.4,1.5,alt?1:-1);
-  P.atkT=0;P.fired=true;P.bk=alt;P.p0=poseRead();P.atkTgt=e;if(kAlive(e))hitEnemy(e,48,{x:P.x,z:P.z,kb:1.2,el:'fire',bonus:1,kind:'sword'});hs(.03);shake=Math.max(shake,.15);sfx('swing');u.hit++}
+  P.atkT=0;P.fired=true;P.bk=alt;P.p0=poseRead();P.atkTgt=e;if(kAlive(e))kHold(e,()=>hitEnemy(e,48,{x:P.x,z:P.z,kb:1.2,el:'fire',bonus:1,kind:'sword'}));hs(.03);shake=Math.max(shake,.15);sfx('swing');u.hit++}
 /* the X at the end, four looks to choose from (KA.xv): 1 small crescent X, 2 sharp line X, 3 carved ground X, 4 reveal X (thin lines appear, then burst) */
 function kGroundX(x,z,a){const g=new THREE.Group();g.position.set(x,.1,z);
   for(const o of[Math.PI/4,-Math.PI/4]){for(const[w,c,ro]of[[.95,0xe8702a,6],[.3,0xfff2d0,7]]){const m=new THREE.Mesh(new THREE.BoxGeometry(w,.06,8),new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:.95,depthWrite:false,depthTest:false}));m.renderOrder=ro;m.rotation.y=a+o;g.add(m)}}
   scene.add(g);KA.cracks.push({g,t:0,life:1.3})}
 function kXFx(x,z,v){const a=YAW,O=[0,Math.PI/2]; // the game camera is fixed at 45 degrees; a streak at the camera yaw and one square to it draw as a true X on screen
  
-  if(v==='1'){slashFx(false,.65,1.15,1);setTimeout(()=>slashFx(false,-.65,1.15,-1),75)}
+  if(v==='1'){slashFx(false,.65,2.1,1);setTimeout(()=>slashFx(false,-.65,2.1,-1),75);for(const o of O){kStreak(x,z,a+o,11,.5,.35,1.25,0xffffff);kStreak(x,z,a+o,11,1.1,.4,1.2)}}
   else if(v==='2'){for(const o of O){kStreak(x,z,a+o,9,.9,.4,1.2);kStreak(x,z,a+o,9,.25,.35,1.25,0xffffff)}}
   else if(v==='3'){kGroundX(x,z,a);for(const o of O)kStreak(x,z,a+o,6,.5,.25,1.1)}
   else{for(const o of O)kStreak(x,z,a+o,9,.3,.3,1.2,0xfff2d0);setTimeout(()=>{for(const o of O){kStreak(x,z,a+o,9,1.9,.4,1.2);kStreak(x,z,a+o,9,.5,.3,1.25,0xffffff)}kFlash(.2)},170)}
@@ -160,8 +161,8 @@ function kaelTick(dt,raw){
   // slow: an enemy in the fire lane keeps only part of the ground it would cover this step
   for(const e of enemies){if(!kAlive(e)){e.kpx=undefined;continue}
     if(e.kSlow>G.time&&e.kpx!==undefined){e.x-=(e.x-e.kpx)*.45;e.z-=(e.z-e.kpz)*.45}e.kpx=e.x;e.kpz=e.z}
-  if(KA.ult){const u=KA.ult;u.t+=(raw||dt);for(const e of u.ev)if(!e.d&&u.t>=e.t){e.d=true;e.f()}if(u.type==='F'){u.acc-=dt;if(!LAB&&P.hurtT>0&&u.hit>0&&!u.done){kEndFlurry();return} // not invulnerable: getting hit knocks him out of it (the lab ignores this so you can see the whole thing)
-      if(kAlive(u.tg)){u.lx=u.tg.x;u.lz=u.tg.z}
+  if(KA.ult){const u=KA.ult;u.t+=(raw||dt);for(const e of u.ev)if(!e.d&&u.t>=e.t){e.d=true;e.f()}if(u.type==='F'){u.acc-=dt;P.inv=Math.max(P.inv,.3); // invulnerable for the whole ultimate
+      if(kAlive(u.tg)){u.lx=u.tg.x;u.lz=u.tg.z;if(u.phase==='flurry'&&u.tg.hp<1)u.tg.hp=1}
       if(u.phase==='flurry'){const near=kChase(u.lx,u.lz,dt);if(near&&u.acc<=0){u.acc=.1;kFlurryHit(u)}if(u.hit>=10){u.phase='cross';u.acc=.16}}
       else if(u.phase==='cross'&&!u.done){u.cw+=dt;const near=kChase(u.lx,u.lz,dt);if(u.acc<=0&&(near||u.cw>.9)){u.done=true;kCross(u);setTimeout(kEndFlurry,420)}}}
     else if(!P.mv&&u.t>.4)KA.ult=null}
