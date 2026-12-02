@@ -400,6 +400,59 @@ function toggleBling() {
     }
 }
 
+/// Gemini CLI keeps every chat as ~/.gemini/tmp/<project>/chats/*.jsonl, one line
+/// per message, with the model and token counts on each reply. Counting today's
+/// replies there is the only local signal for the free tier; Google exposes no
+/// remaining-quota API for an API key. The free daily quota resets at midnight
+/// Pacific. Request count is a local estimate (one reply ~ one request); the
+/// authoritative numbers are on aistudio.google.com/usage.
+function geminiUsage() {
+    const root = path.join(os.homedir(), '.gemini', 'tmp');
+    if (!fs.existsSync(root)) return null;
+    const pacific = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(d);
+    const today = pacific(new Date());
+    let requests = 0;
+    let tokens = 0;
+    try {
+        for (const proj of fs.readdirSync(root)) {
+            const dir = path.join(root, proj, 'chats');
+            if (!fs.existsSync(dir)) continue;
+            for (const file of fs.readdirSync(dir)) {
+                if (!file.endsWith('.jsonl')) continue;
+                const full = path.join(dir, file);
+                // Yesterday's untouched chats can't hold a reply from today.
+                if (pacific(fs.statSync(full).mtime) !== today) continue;
+                for (const line of fs.readFileSync(full, 'utf8').split('\n')) {
+                    if (!line.includes('"type":"gemini"')) continue;
+                    let msg;
+                    try { msg = JSON.parse(line); } catch (e) { continue; }
+                    if (msg.type !== 'gemini' || pacific(new Date(msg.timestamp)) !== today) continue;
+                    requests += 1;
+                    tokens += Number(msg.tokens && msg.tokens.total) || 0;
+                }
+            }
+        }
+    } catch (e) {
+        return null;
+    }
+    const limit = Number(vscode.workspace.getConfiguration('claudeUsage').get('geminiDailyRequests', 0)) || 0;
+    const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'America/Los_Angeles', hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit',
+    }).formatToParts(new Date());
+    const at = (t) => Number(parts.find((x) => x.type === t).value) % 24;
+    const secsLeft = 86400 - (at('hour') * 3600 + at('minute') * 60 + at('second'));
+    const resetsAt = new Date(Date.now() + secsLeft * 1000).toISOString();
+    const tok = tokens >= 1000 ? Math.round(tokens / 1000) + 'k' : String(tokens);
+    return {
+        kind: 'day',
+        label: 'Gemini free · ' + requests + (limit ? '/' + limit : '') + ' req · ' + tok + ' tok',
+        percent: limit ? Math.min(100, (requests / limit) * 100) : 0,
+        reset: resetText(resetsAt),
+        remaining: remainingText(resetsAt),
+        resetsAt: Date.parse(resetsAt),
+    };
+}
+
 function snapshot() {
     return {
         bling: fs.existsSync(BLING_FLAG),
@@ -410,6 +463,7 @@ function snapshot() {
         sessions: sessions,
         cursorIcon: CURSOR_ICON,
         geminiIcon: GEMINI_ICON,
+        gemini: geminiUsage(),
         claudeIcon: CLAUDE_ICON,
         limits: state.limits.map((limit) => ({
             kind: String(limit.kind || ''),
@@ -647,7 +701,7 @@ function page() {
 
   // How far through the limit's window we are: full means the reset has arrived.
   const HOUR_MS = 60 * 60 * 1000;
-  const windowMs = (kind) => (kind === 'session' ? 5 : 7 * 24) * HOUR_MS;
+  const windowMs = (kind) => (kind === 'session' ? 5 : kind === 'day' ? 24 : 7 * 24) * HOUR_MS;
   const elapsedPct = (resetsAt, span) =>
     Math.max(0, Math.min(100, (1 - (resetsAt - Date.now()) / span) * 100));
   const clockHtml = (limit) =>
@@ -764,6 +818,7 @@ function page() {
       (session ? heroHtml(session) : '') +
       (session && rest.length ? '<hr>' : '') +
       rest.map(rowHtml).join('') +
+      (data.gemini ? rowHtml(data.gemini) : '') +
       sessionsHtml(data.sessions) +
       footerHtml(data);
     paint();

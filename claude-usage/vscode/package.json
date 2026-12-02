@@ -115,6 +115,11 @@
           "default": "gemini -m gemini-3.5-flash-lite",
           "description": "What the Gemini button runs. Uses the free-tier API key from a project with no billing linked. gemini-2.5-flash is no longer available to new users."
         },
+        "claudeUsage.geminiDailyRequests": {
+          "type": "number",
+          "default": 0,
+          "description": "Your free-tier daily request limit for the Gemini model (read it off aistudio.google.com/usage). 0 shows counts only, no percentage bar. The count is a local estimate from ~/.gemini chat logs."
+        },
         "claudeUsage.launchTerminalName": {
           "type": "string",
           "default": "claude",
