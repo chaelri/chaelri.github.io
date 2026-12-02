@@ -36,7 +36,7 @@ function kMagmaRing(x,z){const mat=gemMat('#ffa23c','#7a2a0e',.3),rocks=[];
     m.scale.set(...m.userData.s);addHull(m,.08,OL_BLACK);m.scale.set(0,0,0);scene.add(m);rocks.push(m)}
   return{mat,rocks}}
 const kHit=(e,dmg,o)=>{KA.busy=true;hitEnemy(e,dmg*.6,o);KA.busy=false};
-const kAlive=e=>e&&e.state!=='spawn'&&e.state!=='dead';
+const kAlive=e=>e&&!e.isRock&&e.state!=='spawn'&&e.state!=='dead'; // a gem rock is never a living target
 function kaelFx(dt){
   for(let i=KA.cracks.length-1;i>=0;i--){const c=KA.cracks[i];c.t+=dt;const k=c.t/c.life;c.g.children.forEach(m=>m.material.opacity=.9*Math.min(1,(1-k)*2.5));if(k>=1){c.g.children.forEach(m=>{m.geometry.dispose();m.material.dispose()});scene.remove(c.g);KA.cracks.splice(i,1)}}
   if(G.title||G.paused)return;
@@ -140,7 +140,10 @@ const KU={
 {const _tn=tryNova;tryNova=function(){
   if(!KAEL||P.weapon!=='sword'||G.title)return _tn.apply(this,arguments);
   if(!P.alive||P.charge<1||G.paused||KA.ult)return;if(skBusy()||P.roll>0){P.qk='ULT';return}
-  if(KA.us==='7'){P.charge=0;tallyStart(1);sfx('levelUp');const t0=P.tgt&&kAlive(P.tgt)&&Math.hypot(P.tgt.x-P.x,P.tgt.z-P.z)<9?P.tgt:kPick();KA.len0=WEAP.sword.len;WEAP.sword.len=.1;G.noAttack=true;P.atkT=-1;
+  if(KA.us==='7'){ // not available on a gem rock: it needs a living enemy, and nothing is spent if there is none
+    if(P.tgt&&P.tgt.isRock){popNum(P.x,3,P.z,'no target','dot','#ffffff');return}
+    const t0=P.tgt&&kAlive(P.tgt)&&Math.hypot(P.tgt.x-P.x,P.tgt.z-P.z)<9?P.tgt:kPick();if(!t0){popNum(P.x,3,P.z,'no target','dot','#ffffff');return}
+    P.charge=0;tallyStart(1);sfx('levelUp');KA.len0=WEAP.sword.len;WEAP.sword.len=.1;G.noAttack=true;P.atkT=-1;
     KA.ult={t:0,type:'F',ev:[],hit:0,tg:t0,lx:t0?t0.x:P.x+Math.sin(P.face)*2.5,lz:t0?t0.z:P.z+Math.cos(P.face)*2.5,acc:0,phase:'flurry',cw:0};KA.cur='ult';KA.curT=G.time;return}
   const d=KU[KA.us]||KU['1'];P.charge=0;tallyStart(1);sfx('levelUp');startMove(d.body);P.mv.lv=3;P.inv=Math.max(P.inv,.6);
   KA.ult={t:0,type:KA.us,ev:d.ev.map(e=>({t:e[0],f:e[1],d:false}))};KA.cur='ult';KA.curT=G.time}}
