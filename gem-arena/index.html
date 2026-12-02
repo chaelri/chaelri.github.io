@@ -572,7 +572,7 @@ const camera=new THREE.PerspectiveCamera(30,innerWidth/innerHeight,1,300);
 // soft glow on gem highlights, slashes and blasts
 const composer=new EffectComposer(renderer,new THREE.WebGLRenderTarget(innerWidth,innerHeight,{type:THREE.HalfFloatType,stencilBuffer:true,samples:MOB?0:4})); /* MSAA on desktop (bloom target skipped it = jaggies) */ // stencil: boss outline
 composer.addPass(new RenderPass(scene,camera));
-const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.2,.25,.93);{const bs=bloom.setSize.bind(bloom);bloom.setSize=(w,h)=>bs(Math.round(w/2),Math.round(h/2))} /* half-res bloom: same glow, a quarter of the cost */composer.addPass(bloom);composer.addPass(new OutputPass());
+const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.45,.5,.8);{const bs=bloom.setSize.bind(bloom);bloom.setSize=(w,h)=>bs(Math.round(w/2),Math.round(h/2))} /* half-res bloom: same glow, a quarter of the cost */composer.addPass(bloom);composer.addPass(new OutputPass());
 const hemi=new THREE.HemisphereLight(0xaab8ff,0x0b1220,1.3);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xffffff,1.4);sun.castShadow=true;sun.shadow.mapSize.set(MOB?1024:2048,MOB?1024:2048);
 Object.assign(sun.shadow.camera,{left:-26,right:26,top:26,bottom:-26,near:1,far:80});sun.shadow.bias=-.0006;sun.shadow.normalBias=.02;scene.add(sun,sun.target);
@@ -706,9 +706,9 @@ function forest(o,grp,place,count,y=0){
     const m=meshes[n%3];m.setMatrixAt(m.count++,M);n++}
 }
 
-const o={sky:['#c99ad0','#ffd2a6'],fog:'#f2c9a9',hemi:['#ffe0cc','#7a8c3a',1.45],sun:['#ffd08a',1.9,[16,12,-4]],
-     ground:'#9cb84a',gA:'#98b84a',gB:'#c9d168',flowers:'#ffe27a',daisy:.0008,
-     leafTop:'#b9c95a',leafBot:'#55702c',trunk:'#6e4430',hedge:['#b3c95a','#56742e'],edge:'hedge'}
+const o={sky:['#5d4e82','#c98a6e'],fog:'#7a6272',hemi:['#c9b5d6','#4a5a2a',1.05],sun:['#ffc27a',1.4,[16,12,-4]], /* darker day (2026-12-02) so the bloom stands out */
+     ground:'#6a8636',gA:'#668436',gB:'#92a24c',flowers:'#ffe27a',daisy:.0008,
+     leafTop:'#8aa040',leafBot:'#3a4e20',trunk:'#5a3826',hedge:['#8aa040','#3a4e22'],edge:'hedge'}
 seed=7;scene.background=col(o.fog);scene.fog=new THREE.Fog(col(o.fog),70,170);scene.add(skyDome(o.sky[0],o.sky[1]));
 hemi.color.copy(col(o.hemi[0]));hemi.groundColor.copy(col(o.hemi[1]));hemi.intensity=o.hemi[2]*1.4;
 sun.color.copy(col(o.sun[0]));sun.intensity=o.sun[1]*1.55;
