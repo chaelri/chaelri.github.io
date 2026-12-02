@@ -27,7 +27,7 @@ function kBurst(x,z,el,n=22,sp=9){for(let i=0;i<n;i++){const a=Math.random()*6.2
 function kaelFx(dt){
   for(let i=KP.length-1;i>=0;i--){const p=KP[i];p.t+=dt;p.vy-=11*dt;p.m.position.x+=p.vx*dt;p.m.position.y=Math.max(.1,p.m.position.y+p.vy*dt);p.m.position.z+=p.vz*dt;p.m.rotation.x+=dt*5;p.m.rotation.y+=dt*4;
     const k=p.t/p.life;p.m.material.opacity=Math.max(0,1-k);p.m.scale.setScalar(p.s*(1-k*.5));if(k>=1){scene.remove(p.m);p.m.material.dispose();KP.splice(i,1)}}
-  for(let i=KR.length-1;i>=0;i--){const r=KR[i];r.t+=dt;const k=r.t/r.life;r.m.scale.setScalar(.5+ease(k)*r.R);r.m.material.opacity=.9*(1-k);if(k>=1){scene.remove(r.m);r.m.material.dispose();KR.splice(i,1)}}
+  for(let i=KR.length-1;i>=0;i--){const r=KR[i];r.t+=dt;const k=r.t/r.life;r.m.scale.setScalar(.5+cEase(k)*r.R);r.m.material.opacity=.9*(1-k);if(k>=1){scene.remove(r.m);r.m.material.dispose();KR.splice(i,1)}}
   if(KA.dome){const d=KA.dome;if(KA.par>0){d.visible=true;d.position.set(P.x,1.1,P.z);d.material.opacity=.22+.12*Math.sin(performance.now()*.03);d.scale.setScalar(1+.04*Math.sin(performance.now()*.02))}else d.visible=false}
   // crystals left by the dash: they stand, burn nearby enemies, then crack away
   for(let i=KA.fields.length-1;i>=0;i--){const f=KA.fields[i];f.t+=dt;f.tk-=dt;const k=f.t/f.life;f.m.scale.set(1,1.6*(1-k*k)+.2,1);f.m.material.opacity=.9*(1-k*k);
@@ -88,9 +88,9 @@ function kaelTick(dt,raw){
 }
 /* the ultimate's camera: swing round and low, crane up as the slashes cross, ease back */
 function kaelCam(LK,dt){
-  const u=KA.ult;if(!KAEL||!u)return;const t=u.t,w=ease(Math.min(1,t/.45))*(1-ease((t-1.5)/.7));if(w<=0)return;
+  const u=KA.ult;if(!KAEL||!u)return;const t=u.t,w=cEase(Math.min(1,t/.45))*(1-cEase((t-1.5)/.7));if(w<=0)return;
   if(u.yaw===null)u.yaw=Math.atan2(camera.position.x-P.x,camera.position.z-P.z);
-  const yaw=u.yaw+.9*ease(t/1.8),pit=cLerp(.32,.95,ease((t-.4)/1.1)),D=cLerp(10,17,ease((t-.4)/1.1)),cy=Math.cos(pit);
+  const yaw=u.yaw+.9*cEase(t/1.8),pit=cLerp(.32,.95,cEase((t-.4)/1.1)),D=cLerp(10,17,cEase((t-.4)/1.1)),cy=Math.cos(pit);
   const alt=new THREE.Vector3(P.x+Math.sin(yaw)*cy*D,Math.sin(pit)*D+.6,P.z+Math.cos(yaw)*cy*D);
   camera.position.lerp(alt,w);LK.lerp(new THREE.Vector3(P.x,1.3,P.z),w);
   const f=cLerp(30,24,w);if(Math.abs(camera.fov-f)>.01){camera.fov=f;camera.updateProjectionMatrix()}

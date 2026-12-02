@@ -5,6 +5,7 @@
    glides from the cutscene pose into it, so there is no cut. ?cut=1 forces the 1-1 cutscene even when the stage is already cleared. */
 const CTS={on:false,T:0,ts:1,res:null,ci:0,crackT:-1,jumped:false,landed:false,fin:false,done:false,snap:null,blend:null,set:null,bokeh:null,follow:null,o:{x:0,z:0},
   force:new URLSearchParams(location.search).has('cut'),kp:new THREE.Vector3(),cam:{pos:new THREE.Vector3(),look:new THREE.Vector3(),fov:30,ap:0,mb:.012,focus:null,shake:0}};
+const cEase=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)}; // clamped: the game's ease() runs away outside 0..1
 const CUT_JUMP=24.6,CUT_LAND=26.3,cLerp=(a,b,t)=>a+(b-a)*t;
 function cW(x,y,z){const ux=Math.sin(YAW),uz=Math.cos(YAW),rx=Math.cos(YAW),rz=-Math.sin(YAW);return new THREE.Vector3(CTS.o.x+x*rx+(z-13.3)*ux,y,CTS.o.z+x*rz+(z-13.3)*uz)}
 const cD=(x,z)=>new THREE.Vector3(x*Math.cos(YAW)+z*Math.sin(YAW),0,-x*Math.sin(YAW)+z*Math.cos(YAW)); // a direction in set coordinates
@@ -47,13 +48,13 @@ function cutShards(dt,fade=0){const s=CTS.set,d=s.dum;
 /* ---- the shots ---- */
 function cutPose(dt){
   const T=CTS.T,c=CTS.cam,K=CTS.kp;c.focus=null;c.mb=.012;
-  if(T<5.5){const u=ease(T/5.5);c.pos=cLV(cW(34,46,52),cW(13,13.4,17),u);c.look=cLV(cW(-2,14,12),cW(0,10.9,6),u);c.fov=cLerp(40,32,u);c.ap=.0003}
-  else if(T<10){const u=(T-5.5)/4.5,e=ease(u);c.pos=cLV(cW(2,10.3,12.2),cW(1.2,11,11),e);c.look=cLV(cW(.15,10.4,6.2),cW(0,12,6.2),ease((u-.3)/.5));c.fov=cLerp(30,27,e);c.ap=.001}
-  else if(T<14.5){const u=(T-10)/4.5;c.pos=cLV(cW(-1.8,12.4,.6),cW(-1.7,12.3,-.2),ease(u));c.look=cW(.8,9,28);c.focus=cLerp(6.5,28,ease((u-.2)/.5));c.fov=32;c.ap=.0007}
-  else if(T<19){const u=(T-14.5)/4.5;c.pos=cLV(cW(4.6,12.6,3.2),cW(-2.6,12.3,3),ease(u));c.look=cW(-24,17,10);c.fov=cLerp(30,19,ease(u));c.ap=.0009}
-  else if(T<24){const w=ease((T-19)/2.4),v=ease((T-22.4)/1.2);c.pos=cW(1.8,10.9,4.6);c.look=cLV(cLV(cW(-24,17,10),cW(-10,24,14),w),cW(0,11,6.2),v);c.fov=34;c.ap=.0004;c.mb=.005;c.focus=cLerp(30,14,w)} // calm: a low shot that keeps the horizon and the shards in frame, no whip to an empty sky
-  else if(T<CUT_LAND){const des=K.clone().add(cD(3.5,9));des.y=Math.max(2.2,K.y+1.8);if(!CTS.follow)CTS.follow=des.clone();CTS.follow.lerp(des,1-Math.exp(-5*dt));c.pos=CTS.follow.clone();c.look=new THREE.Vector3(K.x,K.y+1.1,K.z);c.fov=cLerp(34,30,ease((T-24)/2.3));c.ap=.0005}
-  c.shake=0;if(T>15.4&&T<17.4)c.shake=.04*ease((T-15.4)/2);if(T>=17.4&&T<20)c.shake=.2*Math.exp(-(T-17.4)*1.6);if(T>=CUT_LAND-.1)c.shake=.25*Math.exp(-(T-CUT_LAND+.1)*5);
+  if(T<5.5){const u=cEase(T/5.5);c.pos=cLV(cW(34,46,52),cW(13,13.4,17),u);c.look=cLV(cW(-2,14,12),cW(0,10.9,6),u);c.fov=cLerp(40,32,u);c.ap=.0003}
+  else if(T<10){const u=(T-5.5)/4.5,e=cEase(u);c.pos=cLV(cW(2,10.3,12.2),cW(1.2,11,11),e);c.look=cLV(cW(.15,10.4,6.2),cW(0,12,6.2),cEase((u-.3)/.5));c.fov=cLerp(30,27,e);c.ap=.001}
+  else if(T<14.5){const u=(T-10)/4.5;c.pos=cLV(cW(-1.8,12.4,.6),cW(-1.7,12.3,-.2),cEase(u));c.look=cW(.8,9,28);c.focus=cLerp(6.5,28,cEase((u-.2)/.5));c.fov=32;c.ap=.0007}
+  else if(T<19){const u=(T-14.5)/4.5;c.pos=cLV(cW(4.6,12.6,3.2),cW(-2.6,12.3,3),cEase(u));c.look=cW(-24,17,10);c.fov=cLerp(30,19,cEase(u));c.ap=.0009}
+  else if(T<24){const w=cEase((T-19)/2.4),v=cEase((T-22.4)/1.2);c.pos=cW(6,11.2,0);c.look=cLV(cLV(cW(-24,17,10),cW(-14,22,14),w),cW(0,11,6.2),v);c.fov=36;c.ap=.0004;c.mb=.005;c.focus=cLerp(30,14,w)} // calm: a low shot that keeps the horizon and the shards in frame, no whip to an empty sky
+  else if(T<CUT_LAND){const des=K.clone().add(cD(3.5,9));des.y=Math.max(2.2,K.y+1.8);if(!CTS.follow)CTS.follow=des.clone();CTS.follow.lerp(des,1-Math.exp(-5*dt));c.pos=CTS.follow.clone();c.look=new THREE.Vector3(K.x,K.y+1.1,K.z);c.fov=cLerp(34,30,cEase((T-24)/2.3));c.ap=.0005}
+  c.shake=0;if(T>15.4&&T<17.4)c.shake=.04*cEase((T-15.4)/2);if(T>=17.4&&T<20)c.shake=.2*Math.exp(-(T-17.4)*1.6);if(T>=CUT_LAND-.1)c.shake=.25*Math.exp(-(T-CUT_LAND+.1)*5);
 }
 const CUT_SUBS=[[5.9,8.2,'kael','Everybody down there! I am going to be the greatest Prism Warden in history!'],[8.2,10,'kael','Write it down!'],[10.5,12.6,'gild','Kael! Get down from there!'],[12.7,14.4,'kael','I will do it with the worst gem in the school! None of you has an excuse!'],[15.2,17.2,'gild','Kael... the crown is humming. That is not a good sound.'],[18.4,19.8,'gild','It has cracked!'],[23.2,24.5,'gild','Somebody has to go.'],[24.5,25.6,'kael','Me!']];
 const CUT_CUES=[[5.8,()=>hero.play('idle3')],[14.6,()=>hero.play('idle2')],[17.4,()=>{CTS.crackT=CTS.T;sfx('roar')}],[CUT_JUMP,()=>{CTS.jumped=true;hero.play('jump2')}],[CUT_LAND,()=>{CTS.landed=true;hero.play('idle');sfx('wave');CTS.fin=true}]];
@@ -66,7 +67,7 @@ function cutStep(dt){
   hero.g.position.copy(CTS.kp);hero.g.rotation.y=YAW;hero.update(sdt);
   if(!CTS.jumped){const ar=armR.rotation,er=elR.rotation;armL.rotation.set(ar.x,-ar.y,-ar.z);elL.rotation.set(er.x,-er.y,-er.z);armR.rotation.set(0,0,armR.userData.s*.1);elR.rotation.set(-.12,0,0)}
   const hum=clamp((T-15.2)/2.2);S.orb.forEach((m,i)=>{const a=T*(1.1+hum*2.5)+i*Math.PI/3,r=3.6+hum*.6;m.position.set(Math.cos(a)*r,Math.sin(a*.7)*1.2,Math.sin(a)*r);m.rotation.y=T*2});
-  if(CTS.crackT>0){const u=clamp((T-CTS.crackT)/1.4),e=ease(u),r=clamp((T-CTS.crackT)/1.6);
+  if(CTS.crackT>0){const u=clamp((T-CTS.crackT)/1.4),e=cEase(u),r=clamp((T-CTS.crackT)/1.6);
     S.top.position.y=1.7+e*2.2;S.top.rotation.z=e*.7;S.bot.position.y=-1.7-e*2.2;S.bot.rotation.z=-e*.6;S.ring.scale.setScalar(1+r*60);S.ring.material.opacity=.9*(1-r)}
   cutShards(sdt);
   const s=CUT_SUBS.find(x=>T>=x[0]&&T<x[1]),box=document.querySelector('#dlg .dlC');
@@ -84,7 +85,7 @@ function cutCam(dt){
 /* after the last shot: remember the pose, give the game back, and glide from that pose into the normal battle camera */
 function cutBlend(LK,dt){
   const b=CTS.blend;if(!b){camera.lookAt(LK);return}
-  b.t+=dt;const k=ease(b.t/b.dur),s=CTS.snap;
+  b.t+=dt;const k=cEase(b.t/b.dur),s=CTS.snap;
   camera.position.copy(s.pos.clone().lerp(camera.position,k));camera.lookAt(s.look.clone().lerp(LK,k));
   const f=cLerp(s.fov,30,k);if(camera.fov!==f){camera.fov=f;camera.updateProjectionMatrix()}
   const bk=CTS.bokeh;bk.uniforms.focus.value=camera.position.distanceTo(LK);bk.uniforms.aperture.value=cLerp(s.ap,0,k);bk.uniforms.maxblur.value=s.mb*(1-k);
@@ -97,7 +98,7 @@ function cutEnd(){
 }
 function cutHandoff(){ // called right after startGame(): skip the game's own intro zoom, give the player a beat, start the blend, then dissolve the set
   G.intro=1;G.spawnT=Math.max(G.spawnT||0,2.6);CTS.blend={t:0,dur:1.9};CTS.bokeh.enabled=true;
-  const t0=performance.now(),S=CTS.set;(function f(){if(!S)return;const k=Math.min(1,(performance.now()-t0)/2400);S.g.position.y=-11*ease(k);cutShards(0,ease(k));
+  const t0=performance.now(),S=CTS.set;(function f(){if(!S)return;const k=Math.min(1,(performance.now()-t0)/2400);S.g.position.y=-11*cEase(k);cutShards(0,cEase(k));
     if(k<1)requestAnimationFrame(f);else{scene.remove(S.g);scene.remove(S.sm);S.sm.dispose();CTS.set=null}})();
 }
 function cutSkip(){let n=0;while(CTS.on&&!CTS.fin&&n++<3000)cutStep(1/30)}
