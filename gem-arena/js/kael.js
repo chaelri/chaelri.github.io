@@ -10,16 +10,16 @@
    The lab posts messages from the tlw page: {kael:'cast',what:'E'|'R'|'ult'}. */
 const _qk=new URLSearchParams(location.search),KAEL=_qk.has('kael'),LAB=_qk.has('lab');
 const KA={run:-1,was:-1,ult:null,busy:false,fl:null,heat:0,heatT:0,cur:null,curT:-9,cracks:[],dust:[],fire:[],fl2:[],qk:0,ph:0};
-const KP=[],KEG=new THREE.SphereGeometry(.09,5,4),KFG=new THREE.ConeGeometry(.34,1.25,6),KDG=new THREE.SphereGeometry(.5,8,6),FIRE=0xff7a2e,FIRE2=0xffc247;
+const KP=[],KEG=new THREE.SphereGeometry(.09,5,4),KFG=new THREE.ConeGeometry(.36,1.15,5),KDG=new THREE.SphereGeometry(.5,8,6),FIRE=0xff7a2e,FIRE2=0xffc247;
 /* skill combos: the cyclone tags what it drags in as pulled, and the cleave that lands on a pulled enemy crushes it (x1.6, dust, a ground crack) */
 const KTAG={whirl:'pulled'},KPAY={cleave:['pulled']};
 if(KAEL){const f=document.createElement('div');f.id='kflash';f.style.cssText='position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:30';document.body.appendChild(f);KA.fl=f}
 function kFlash(a=.3){if(!KA.fl)return;KA.fl.animate([{opacity:a},{opacity:0}],{duration:300,easing:'ease-out'})}
 function kStreak(x,z,ang,len,w,life=.4,y=1.15){streakFx(x,y,z,ang,len,{life,w});const f=fx[fx.length-1];if(f&&f.mat)f.mat.color.setHex(FIRE)}
 /* embers: small glowing sparks that rise and die. flames: little tongues that flicker up from the ground. dust: beige puffs. cracks: dark jagged lines. */
-function kEmber(x,y,z,vx,vy,vz,life=.7){const m=new THREE.Mesh(KEG,new THREE.MeshBasicMaterial({color:Math.random()<.5?FIRE:FIRE2,transparent:true,opacity:1,blending:THREE.AdditiveBlending,depthWrite:false}));m.position.set(x,y,z);m.scale.setScalar(.7+Math.random()*.9);scene.add(m);KP.push({m,vx,vy,vz,t:0,life,g:-1.5,kind:'ember'})}
-function kFlame(x,z,s=1,life=.55){if(Math.hypot(x-P.x,z-P.z)<2.2)return; // never cover the hero or his blade
-  const m=new THREE.Mesh(KFG,new THREE.MeshBasicMaterial({color:Math.random()<.4?FIRE2:FIRE,transparent:true,opacity:.55,blending:THREE.AdditiveBlending,depthWrite:false}));s=Math.min(s,1.1);m.position.set(x,.4*s,z);m.scale.set(s*.8,s*(.7+Math.random()*.5),s*.8);scene.add(m);KP.push({m,vx:0,vy:.8,vz:0,t:0,life,g:0,kind:'flame',s,ph:Math.random()*6})}
+function kEmber(x,y,z,vx,vy,vz,life=.7){if(KP.length>110)return;const m=new THREE.Mesh(chunkG,ARROW_M.fire);m.position.set(x,y,z);const sc=.45+Math.random()*.5;m.scale.setScalar(sc);m.rotation.set(rnd(0,6),rnd(0,6),0);scene.add(m);KP.push({m,vx,vy,vz,t:0,life,g:-6,kind:'ember',s:sc})}
+function kFlame(x,z,s=1,life=.7){if(Math.hypot(x-P.x,z-P.z)<2.2||KP.length>110)return; // never on the hero; capped so the screen stays readable
+  s=Math.min(s,1.1);const m=new THREE.Mesh(KFG,ARROW_M.fire);m.position.set(x,.5*s,z);m.scale.set(s*.9,s*(.8+Math.random()*.5),s*.9);addHull(m,.07,OL_BLACK);scene.add(m);KP.push({m,vx:0,vy:.5,vz:0,t:0,life,g:0,kind:'flame',s,ph:Math.random()*6})}
 const kSparks=(x,z,n=10,sp=7)=>{for(let i=0;i<n;i++){const a=Math.random()*6.283,s=sp*(.4+Math.random()*.6);kEmber(x,.6+Math.random()*.8,z,Math.cos(a)*s,2+Math.random()*4,Math.sin(a)*s,.5+Math.random()*.4)}};
 function kDust(x,z,n=8,spread=1.6,sz=1){for(let i=0;i<n;i++){const m=new THREE.Mesh(KDG,new THREE.MeshBasicMaterial({color:0xd9c8a6,transparent:true,opacity:.55,depthWrite:false}));m.position.set(x+rnd(-spread,spread),.3,z+rnd(-spread,spread));m.scale.setScalar(.4*sz);scene.add(m);KA.dust.push({m,t:0,life:.7+Math.random()*.4,vy:1+Math.random()*1.5,s:sz})}}
 function kCrack(x,z,ang,len){let cx=x,cz=z,a=ang;const g=new THREE.Group();
@@ -27,20 +27,21 @@ function kCrack(x,z,ang,len){let cx=x,cz=z,a=ang;const g=new THREE.Group();
     m.position.set(cx+Math.sin(a)*seg/2,.06,cz+Math.cos(a)*seg/2);m.rotation.y=a;g.add(m);cx+=Math.sin(a)*seg;cz+=Math.cos(a)*seg;a+=rnd(-.35,.35)}
   scene.add(g);KA.cracks.push({g,t:0,life:2.2})}
 /* burning ground: a dim glowing patch with flames and embers; enemies standing in it are slowed and keep burning */
-function kPatch(x,z,r,life){const d=new THREE.Mesh(new THREE.CircleGeometry(r,20).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xff5a1e,transparent:true,opacity:.22,blending:THREE.AdditiveBlending,depthWrite:false}));d.position.set(x,.08,z);scene.add(d);KA.fire.push({d,x,z,r,t:0,life,tk:0,fk:0})}
+function kPatch(x,z,r,life){const d=new THREE.Mesh(new THREE.CircleGeometry(r,24).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xe8702a,transparent:true,opacity:.22,depthWrite:false})),rg=new THREE.Mesh(new THREE.RingGeometry(r*.92,r,40).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xc4491a,transparent:true,opacity:.7,depthWrite:false}));
+  d.position.set(x,.07,z);rg.position.set(x,.08,z);scene.add(d,rg);KA.fire.push({d,rg,x,z,r,t:0,life,tk:0,fk:0})}
 const kHit=(e,dmg,o)=>{KA.busy=true;hitEnemy(e,dmg*.6,o);KA.busy=false};
 const kAlive=e=>e&&e.state!=='spawn'&&e.state!=='dead';
 const kAim=()=>{const t=P.tgt&&P.tgt.state!=='dead'?P.tgt:null;return t?Math.atan2(t.x-P.x,t.z-P.z):P.face};
 function kaelFx(dt){
   for(let i=KP.length-1;i>=0;i--){const p=KP[i];p.t+=dt;const k=p.t/p.life;p.vy+=p.g*dt;p.m.position.x+=p.vx*dt;p.m.position.y=Math.max(.05,p.m.position.y+p.vy*dt);p.m.position.z+=p.vz*dt;
-    if(p.kind==='flame'){p.m.scale.set(p.s*(1-k*.5),p.s*(1.1-k*.6)*(1+.25*Math.sin(p.t*30+p.ph)),p.s*(1-k*.5))}else p.m.scale.setScalar(Math.max(.05,(1-k)*1.2));
-    p.m.material.opacity=(p.kind==='flame'?.55:.9)*(1-k);if(k>=1){scene.remove(p.m);p.m.material.dispose();KP.splice(i,1)}}
+    if(p.kind==='flame'){const f=1-k*k;p.m.scale.set(p.s*.9*f,p.s*(1.05+.2*Math.sin(p.t*22+p.ph))*f,p.s*.9*f)}else{p.m.rotation.x+=dt*7;p.m.rotation.y+=dt*5;p.m.scale.setScalar(Math.max(.02,p.s*(1-k)))}
+    if(k>=1){p.m.traverse(o=>{if(o!==p.m&&o.geometry)o.geometry.dispose()});scene.remove(p.m);KP.splice(i,1)}}
   for(let i=KA.dust.length-1;i>=0;i--){const d=KA.dust[i];d.t+=dt;const k=d.t/d.life;d.m.position.y+=d.vy*dt;d.m.scale.setScalar(d.s*(.4+k*1.3));d.m.material.opacity=.55*(1-k);if(k>=1){scene.remove(d.m);d.m.material.dispose();KA.dust.splice(i,1)}}
   for(let i=KA.cracks.length-1;i>=0;i--){const c=KA.cracks[i];c.t+=dt;const k=c.t/c.life;c.g.children.forEach(m=>m.material.opacity=.9*Math.min(1,(1-k)*2.5));if(k>=1){c.g.children.forEach(m=>{m.geometry.dispose();m.material.dispose()});scene.remove(c.g);KA.cracks.splice(i,1)}}
-  for(let i=KA.fire.length-1;i>=0;i--){const f=KA.fire[i];f.t+=dt;f.fk-=dt;f.tk-=dt;const k=f.t/f.life;f.d.material.opacity=.22*(1-k*k)*(.8+.2*Math.sin(f.t*14));
+  for(let i=KA.fire.length-1;i>=0;i--){const f=KA.fire[i];f.t+=dt;f.fk-=dt;f.tk-=dt;const k=f.t/f.life;f.d.material.opacity=.22*(1-k*k);f.rg.material.opacity=.7*(1-k*k);
     if(f.fk<=0){f.fk=.15;const a=Math.random()*6.283,r=Math.sqrt(Math.random())*f.r;kFlame(f.x+Math.cos(a)*r,f.z+Math.sin(a)*r,.7+Math.random()*.5,.5);if(Math.random()<.5)kEmber(f.x+Math.cos(a)*r,.4,f.z+Math.sin(a)*r,rnd(-.4,.4),rnd(1.2,2.6),rnd(-.4,.4),.9)}
     if(f.tk<=0&&!G.title&&!G.paused){f.tk=.4;for(const e of enemies)if(kAlive(e)&&Math.hypot(e.x-f.x,e.z-f.z)<f.r+e.T.r){e.kSlow=G.time+.7;kHit(e,9,{x:f.x,z:f.z,kb:0,el:'fire',bonus:1,kind:'prism'})}}
-    if(k>=1){scene.remove(f.d);f.d.geometry.dispose();f.d.material.dispose();KA.fire.splice(i,1)}}
+    if(k>=1){scene.remove(f.d,f.rg);f.d.geometry.dispose();f.d.material.dispose();f.rg.geometry.dispose();f.rg.material.dispose();KA.fire.splice(i,1)}}
 }
 function kaelInit(){P.slots=['whirl','cleave'];for(const k of P.slots)U[k]=Math.max(1,U[k]||0);P.acd={};P.elMode='cycle';applyEl('fire');KA.was=-1;KA.ult=null;KA.heat=0;KA.cur=null;renderActs()}
 function kaelSet(){}
