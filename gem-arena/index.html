@@ -1165,7 +1165,7 @@ function bombBoom(h){if(HZ==='A')return;const r=h.r;if(HZ==='EG'){flameSpiral(h,
   for(let i=0;i<14;i++)ember(h.x+rnd(-1,1)*r*.7,rnd(.2,2),h.z+rnd(-1,1)*r*.7);shake=Math.max(shake,.28);$('flash').animate([{opacity:.2},{opacity:0}],{duration:250})}
 function puddleMake(h){const HZ=HZW;if(HZ==='A')return;const g=h.m,r=h.r;
   if(HZ==='B'){const w=new THREE.Mesh(BOMB_RG,HZM(0xe6f8ff,.95));w.rotation.x=-Math.PI/2;w.position.set(h.x,.15,h.z);fadeFx(w,.5,.3,r*1.25,.95);for(let i=0;i<12;i++)trail(h.x+rnd(-r,r)*.6,rnd(.3,1.6),h.z+rnd(-r,r)*.6,'water',.8,1.5);h.ice.forEach(m=>m.scale.multiplyScalar(1.5))}
-  if(HZ==='C'){h.disc.material=new THREE.MeshBasicMaterial({color:0xcff3ff,transparent:true,opacity:.5,depthWrite:false});h.spk=[];for(let i=0;i<14;i++){const a=i/14*6.28,m=new THREE.Mesh(iceG,ARROW_M.water);m.position.set(Math.sin(a)*r*.95,-1,Math.cos(a)*r*.95);m.rotation.set(Math.cos(a)*.5,0,-Math.sin(a)*.5);m.scale.set(1.2,1.9,1.2);g.add(m);h.spk.push(m)}}
+  if(HZ==='C'){h.disc.material=new THREE.MeshBasicMaterial({color:0xcff3ff,transparent:true,opacity:.5,depthWrite:false});h.spk=[];for(let i=0;i<14;i++){const a=i/14*6.28,m=new THREE.Mesh(iceG,ARROW_M.water);m.position.set(Math.sin(a)*r*.95,-1,Math.cos(a)*r*.95);m.rotation.set(Math.cos(a)*.5,0,-Math.sin(a)*.5);m.scale.set(1.2,1.9,1.2);g.add(m);addHull(m,.07,OL_BLACK);h.spk.push(m)}}
   if(HZ==='D'){const d=new THREE.Mesh(HZ_BALL,HZM(0x8fdcff,.6));d.position.set(h.x,.2,h.z);d.scale.set(r,r*.5,r);fadeFx(d,.35,.2,r*.9,.7);h.rip=0}}
 function puddleTick(h,dt,out){const HZ=HZW;if(HZ==='A')return;
   if(HZ==='B'&&Math.random()<dt*10)trail(h.x+rnd(-1,1)*h.r*.7,rnd(1.2,2.4),h.z+rnd(-1,1)*h.r*.7,'water',.9,.9);
@@ -1534,7 +1534,7 @@ function deathFx(e){if(e.T.boss)return;const sz=e.T.size;
   else if(e.el==='water'){const r=1.9*sz,g=new THREE.Group();g.position.set(e.x,0,e.z);
     const disc=new THREE.Mesh(new THREE.CircleGeometry(r,40),new THREE.MeshBasicMaterial({color:0x4cc3ff,transparent:true,opacity:.16,depthWrite:false}));disc.rotation.x=-Math.PI/2;disc.position.y=.04;g.add(disc);
     const edge=new THREE.Mesh(new THREE.RingGeometry(r*.92,r,48),new THREE.MeshBasicMaterial({color:0xbfe9ff,transparent:true,opacity:.6,blending:THREE.AdditiveBlending,depthWrite:false}));edge.rotation.x=-Math.PI/2;edge.position.y=.05;g.add(edge);
-    const ice=[];for(let i=0;i<10;i++){const a=rnd(0,6.28),d=Math.sqrt(Math.random())*r*.85,m=new THREE.Mesh(iceG,ARROW_M.water);m.position.set(Math.sin(a)*d,-.8,Math.cos(a)*d);m.rotation.set(rnd(-.4,.4),rnd(0,6),rnd(-.4,.4));m.userData.s=rnd(.6,1.15);m.scale.setScalar(m.userData.s);m.castShadow=true;g.add(m);ice.push(m)}
+    const ice=[];for(let i=0;i<10;i++){const a=rnd(0,6.28),d=Math.sqrt(Math.random())*r*.85,m=new THREE.Mesh(iceG,ARROW_M.water);m.position.set(Math.sin(a)*d,-.8,Math.cos(a)*d);m.rotation.set(rnd(-.4,.4),rnd(0,6),rnd(-.4,.4));m.userData.s=rnd(.6,1.15);m.scale.setScalar(m.userData.s);m.castShadow=true;g.add(m);addHull(m,.07,OL_BLACK);ice.push(m)}
     scene.add(g);const ph={kind:'puddle',x:e.x,z:e.z,t:0,r,m:g,disc,edge,ice};hazards.push(ph);puddleMake(ph);sfx('freeze')}
   else if(e.el==='nature'&&!e.mini&&e.type!=='shard'){for(const k of[-1,1])spawnEnemy('shard',e.x+k*.9,e.z+k*.5,'nature',{mini:true})}}
 
