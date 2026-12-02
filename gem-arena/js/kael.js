@@ -5,7 +5,7 @@
    Basic   : three sword swings, all fire. A hit ignites the enemy (the game's own burn).
    Passive : ember edge. Hits on burning enemies build heat (up to 5): +5% damage per stack. Heat drops after 2.5s of not hitting.
    E       : fire cyclone. The whirl with fire slash arcs; it drags enemies in and tags them pulled.
-   R       : scorching cleave. The overhead cleave, then a lane of fire slash lines along the ground for 4s that slows and burns what stands in it. Crushes pulled enemies.
+   R       : scorching cleave. The overhead cleave, then a lane of pulsing magma rocks on the ground for 4s that slows and burns what stands in it. Crushes pulled enemies.
    Ultimate: inferno rush. The crescent rush (three fast cuts and a spin) with fire slash trails and a burst of fire slashes at the end. No camera moves.
    Story mode has no level-ups, no xp and no dash (every hero rolls). The lab posts messages from the tlw page: {kael:'cast',what:'E'|'R'|'ult'}. */
 const _qk=new URLSearchParams(location.search),KAEL=_qk.has('kael'),LAB=_qk.has('lab');
@@ -20,6 +20,12 @@ function kCrack(x,z,ang,len){let cx=x,cz=z,a=ang;const g=new THREE.Group();
   for(let i=0;i<Math.ceil(len/1.6);i++){const seg=1.2+Math.random()*.6,m=new THREE.Mesh(new THREE.BoxGeometry(.28+Math.random()*.2,.04,seg),new THREE.MeshBasicMaterial({color:0x2a1d14,transparent:true,opacity:.9,depthWrite:false}));
     m.position.set(cx+Math.sin(a)*seg/2,.06,cz+Math.cos(a)*seg/2);m.rotation.y=a;g.add(m);cx+=Math.sin(a)*seg;cz+=Math.cos(a)*seg;a+=rnd(-.35,.35)}
   scene.add(g);KA.cracks.push({g,t:0,life:2.2})}
+const KC1=new THREE.Color('#c4491a'),KC2=new THREE.Color('#ffa23c'),KRG=new THREE.IcosahedronGeometry(.55,0);
+/* magma rocks: low faceted slabs that stay where the cleave landed and pulse like hot lava; whoever steps on them burns */
+function kMagma(x,z,a){const mat=gemMat('#ffa23c','#7a2a0e',.3),rocks=[];
+  for(let j=0;j<8;j++)for(const side of[-1,1]){if(Math.random()<.25)continue;const d=1.8+j*1.15+rnd(-.2,.2),lat=side*(.35+Math.random()*.9),px=x+Math.sin(a)*d+Math.cos(a)*lat,pz=z+Math.cos(a)*d-Math.sin(a)*lat,sc=.7+Math.random()*.6;
+    const m=new THREE.Mesh(KRG,mat);m.position.set(px,.12,pz);m.rotation.y=Math.random()*6;m.userData.s=[sc*1.25,sc*.45,sc*1.1];m.scale.set(...m.userData.s);addHull(m,.08,OL_BLACK);scene.add(m);rocks.push(m)}
+  return{mat,rocks}}
 const kHit=(e,dmg,o)=>{KA.busy=true;hitEnemy(e,dmg*.6,o);KA.busy=false};
 const kAlive=e=>e&&e.state!=='spawn'&&e.state!=='dead';
 function kaelFx(dt){
@@ -27,10 +33,11 @@ function kaelFx(dt){
   if(G.title||G.paused)return;
   // the cleave's lane: fire slash lines lie along the ground for 4s, and what stands in it is slowed and keeps burning
   for(let i=KA.lanes.length-1;i>=0;i--){const l=KA.lanes[i];l.t+=dt;l.sk-=dt;l.tk-=dt;
-    if(l.sk<=0){l.sk=.5;const mx=l.x+Math.sin(l.a)*5.5,mz=l.z+Math.cos(l.a)*5.5;for(const off of[-1,0,1])kStreak(mx+Math.cos(l.a)*off*1.1,mz-Math.sin(l.a)*off*1.1,l.a,10,1,.6,.3)}
+    l.mat.uniforms.uB.value.lerpColors(KC1,KC2,.5+.5*Math.sin(l.t*5.5)); // magma pulse
+    const fade=Math.min(1,Math.max(0,(l.life-l.t)/.5));l.rocks.forEach(r=>r.scale.set(r.userData.s[0]*fade,r.userData.s[1]*fade,r.userData.s[2]*fade));
     if(l.tk<=0){l.tk=.4;for(const e of enemies){if(!kAlive(e))continue;const dx=e.x-l.x,dz=e.z-l.z,al=dx*Math.sin(l.a)+dz*Math.cos(l.a),pe=Math.abs(dx*Math.cos(l.a)-dz*Math.sin(l.a));
       if(al>-.5&&al<11&&pe<1.7+e.T.r){e.kSlow=G.time+.7;kHit(e,9,{x:l.x,z:l.z,kb:0,el:'fire',bonus:1,kind:'prism'})}}}
-    if(l.t>=l.life)KA.lanes.splice(i,1)}
+    if(l.t>=l.life){l.rocks.forEach(r=>{r.traverse(o=>{if(o!==r&&o.geometry)o.geometry.dispose()});scene.remove(r)});l.mat.dispose();KA.lanes.splice(i,1)}}
 }
 function kaelInit(){P.slots=['whirl','cleave'];for(const k of P.slots)U[k]=Math.max(1,U[k]||0);P.acd={};P.elMode='cycle';applyEl('fire');KA.ult=null;KA.heat=0;KA.cur=null;KA.lanes.length=0;renderActs()}
 function kaelSet(){}
@@ -48,7 +55,7 @@ function kCrush(e){const a=Math.atan2(e.x-P.x,e.z-P.z);popNum(e.x,3.2,e.z,'crush
   if(KAEL&&!KA.busy&&o&&o.kind==='sword'&&wasBurning&&e&&e.state!=='dead'&&!e.isRock){KA.heat=Math.min(5,KA.heat+1);KA.heatT=2.5;if(KA.heat===3||KA.heat===5)popNum(P.x,2.7,P.z,'heat '+KA.heat,'dot','#ffffff')}
   return r}}
 {const _cast=castActive;castActive=function(k){const b=(P.acd&&P.acd[k])||0;const r=_cast.apply(this,arguments);if(KAEL&&P.acd&&(P.acd[k]||0)>b){KA.cur=k;KA.curT=G.time;
-  if(k==='cleave'){const a=P.face;setTimeout(()=>{if(!P.alive)return;kStreak(P.x+Math.sin(a)*4,P.z+Math.cos(a)*4,a,9,2.4,.45);kFlash(.1);shake=Math.max(shake,.3);sfx('nova');KA.lanes.push({x:P.x,z:P.z,a,t:0,life:4,sk:0,tk:0})},260)}}
+  if(k==='cleave'){const a=P.face;setTimeout(()=>{if(!P.alive)return;kStreak(P.x+Math.sin(a)*4,P.z+Math.cos(a)*4,a,9,2.4,.45);kFlash(.1);shake=Math.max(shake,.3);sfx('nova');KA.lanes.push({x:P.x,z:P.z,a,t:0,life:4,sk:0,tk:0,...kMagma(P.x,P.z,a)})},260)}}
   return r}}
 /* ---- the ultimate: inferno rush, no camera moves ---- */
 {const _tn=tryNova;tryNova=function(){
