@@ -137,6 +137,10 @@ body.hpS3 #hpFill,body.hpS4 #hpFill,body.hpS5 #hpFill,body.hpS7 #hpFill{backgrou
 .card2 b{font-size:24px;line-height:1.1;font-weight:600;padding-right:24px}.card2 span{color:var(--mute)}
 .card2 kbd{position:absolute;top:16px;right:16px;font:600 12px/16px Fredoka,sans-serif;padding:0 6px;border-radius:6px;background:var(--sel);color:var(--mute)}
 .card2 i{font-style:normal;font-size:12px;color:#94650C;margin-top:auto}
+/* soft blob cards (Charlie 2026-12-02): a squircle that wobbles a little, each card slightly different */
+.card2,.panel,#over .card,#settings .card,#pause .card{border-radius:34px 40px 36px 42px / 40px 34px 42px 36px}
+.card2:nth-child(2){border-radius:40px 34px 42px 36px / 34px 42px 36px 40px}
+.card2:nth-child(3){border-radius:36px 42px 34px 40px / 42px 36px 40px 34px}
 @media (pointer:coarse),(max-width:760px){#cards{grid-template-columns:1fr;width:min(360px,calc(100vw - 32px))}#lvl h2{font-size:38px}#boss{top:auto;bottom:16px;width:calc(100% - 200px)}#nova{position:fixed;right:32px;bottom:168px;width:56px;height:56px}}
 body.titling #mm,body.titling #hud,body.titling #stats,body.titling #combo,body.titling #pz,body.titling #stB,body.titling #joy{display:none!important}
 #skills{position:fixed;bottom:104px;left:50%;transform:translateX(-50%);display:flex;gap:8px;pointer-events:none}
