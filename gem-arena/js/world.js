@@ -154,8 +154,8 @@ const world=new THREE.Group();scene.add(world);
 world.add(groundPlane(o,200,0,120));
 world.add(grassField(o,PHONE?38000:120000,(x,z)=>{const d=Math.max(Math.abs(x),Math.abs(z));return d<36?1:clamp(1-(d-36)/8)}));
 scatterDaisies(o,world,(x,z)=>Math.max(Math.abs(x),Math.abs(z))<ARENA?1:0);
-hedgeRing(o,world,ARENA+.9,0);MM_HEDGE=(grp,R,y,sc)=>{const sd=seed;hedgeRing(o,grp,R,y,0,sc);seed=sd};
-forest(o,world,(x,z)=>{const d=Math.max(Math.abs(x),Math.abs(z));return d>24&&d<62&&rand()<(d<30?.45:1)},PHONE?70:110);
+window.ENV={world,h0:world.children.length};hedgeRing(o,world,ARENA+.9,0);ENV.h1=world.children.length;MM_HEDGE=(grp,R,y,sc)=>{const sd=seed;hedgeRing(o,grp,R,y,0,sc);seed=sd};
+forest(o,world,(x,z)=>{const d=Math.max(Math.abs(x),Math.abs(z));return d>24&&d<62&&rand()<(d<30?.45:1)},PHONE?70:110);ENV.f1=world.children.length;
 }
 
 // ================= elements =================

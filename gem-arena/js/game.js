@@ -84,6 +84,7 @@ function pickCleanup(){
 function menuHero(){G.tCls=G.cls;hero.setPalette(skinOf(G.cls));setWeapon(G.cls);hero.play('idle3')}
 /* the state half of the old showTitle: no run, menus up, the hero idles in the arena */
 function enterMenus(){
+  academySet(false);
   reset(true);closeMe();if($('settings').style.display==='grid')closeSettings();
   pickCleanup();TM.g.visible=TM.chev.visible=false;bubble.visible=buffRing.visible=false;
   G.title=true;G.mode=null;document.body.classList.add('titling');G.paused=true;
@@ -145,7 +146,7 @@ function renderModes(){
   {const n=STAGES.filter(x=>doneOf(x.id)&&doneOf(x.id).n).length;$('mdProg').textContent=`chapter ${CHAPTER.n} · ${n}/${STAGES.length}`}
   $('mdBest').textContent=b.wave?`best wave ${b.wave} · ${b.kills} kills`:'no runs yet';
 }
-function startSurvival(){if(UI.scr!=='modes')return;audio();G.mode='survival';persist();startGame()}
+function startSurvival(){if(UI.scr!=='modes')return;academySet(false);audio();G.mode='survival';persist();startGame()}
 $('mdSurv').onclick=startSurvival;
 $('mdStory').onclick=()=>openStory();
 $('mdBack').onclick=()=>SCR.go('lobby');
