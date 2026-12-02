@@ -755,7 +755,7 @@ const sword=new THREE.Group();sword.position.set(0,HAND,0);elR.add(sword);
 // title: sword sheathed across the back (handle over the right shoulder), both hands free
 const backSword=sword.userData.r.clone();backSword.scale.setScalar(.85);backSword.position.set(.32,1.12,-.48);backSword.rotation.set(-.25,0,Math.PI+.65);backSword.visible=false;spine.add(backSword);
 // outlines (Charlie, 2026-12-02): every enemy gets the boss's red outline (instanced back-face shell), the hero and gem rocks get a black one (per-mesh back-face hull)
-const OL_RED=new THREE.MeshBasicMaterial({color:0xff1f48,side:THREE.BackSide}),OL_BLACK=new THREE.MeshBasicMaterial({color:0x0a0a12,side:THREE.BackSide}),OL_W_E=.07,OLT1=new THREE.Matrix4(),OLS=new THREE.Matrix4(),OLT2=new THREE.Matrix4(),OLM=new THREE.Matrix4();
+/* tlw pick B (bold silhouette): shells draw only outside every figure (stencil), so inner parts stay clean */const silM=c=>new THREE.MeshBasicMaterial({color:c,side:THREE.BackSide,depthWrite:false,stencilWrite:true,stencilRef:1,stencilFunc:THREE.NotEqualStencilFunc}),OL_RED=silM(0xff1f48),OL_BLACK=silM(0x0a0a12),OL_W_E=.08,stampM=mt=>Object.assign(mt,{stencilWrite:true,stencilRef:1,stencilZPass:THREE.ReplaceStencilOp}),OLT1=new THREE.Matrix4(),OLS=new THREE.Matrix4(),OLT2=new THREE.Matrix4(),OLM=new THREE.Matrix4();
 const HG=new Map(); // outline shell geometry: gemGeo triangles are not wound consistently, so re-wind every triangle outward (else half of them show through the gem)
 function hullGeo(g){let h=HG.get(g);if(h)return h;const src=g.index?g.toNonIndexed():g,p=src.attributes.position.array.slice();g.computeBoundingBox();const c=g.boundingBox.getCenter(new THREE.Vector3());
   for(let i=0;i+8<p.length;i+=9){const ax=p[i],ay=p[i+1],az=p[i+2],bx=p[i+3],by=p[i+4],bz=p[i+5],cx=p[i+6],cy=p[i+7],cz=p[i+8],ux=bx-ax,uy=by-ay,uz=bz-az,vx=cx-ax,vy=cy-ay,vz=cz-az,
@@ -764,7 +764,7 @@ function hullGeo(g){let h=HG.get(g);if(h)return h;const src=g.index?g.toNonIndex
   h=new THREE.BufferGeometry();h.setAttribute('position',new THREE.BufferAttribute(p,3));HG.set(g,h);return h}
 function addHull(m,w,mt,extra=1){if(!m.isMesh||!m.material.isShaderMaterial||m.userData.hull)return;m.geometry.computeBoundingBox();const bb=m.geometry.boundingBox,c=bb.getCenter(new THREE.Vector3()),h=bb.getSize(new THREE.Vector3()).multiplyScalar(.5),sc=m.scale;
   const k=new THREE.Vector3(1+w/Math.max(h.x*Math.abs(sc.x)*extra,.05),1+w/Math.max(h.y*Math.abs(sc.y)*extra,.05),1+w/Math.max(h.z*Math.abs(sc.z)*extra,.05));
-  const hl=new THREE.Mesh(hullGeo(m.geometry),mt);hl.scale.copy(k);hl.position.set(c.x*(1-k.x),c.y*(1-k.y),c.z*(1-k.z));m.add(hl);m.userData.hull=hl}
+  stampM(m.material);const hl=new THREE.Mesh(hullGeo(m.geometry),mt);hl.renderOrder=3;hl.scale.copy(k);hl.position.set(c.x*(1-k.x),c.y*(1-k.y),c.z*(1-k.z));m.add(hl);m.userData.hull=hl}
 // bloom motes: drifting light specks around the player (HDR colour = the bloom pass turns them into soft glints)
 const MOTE_N=MOB?70:140,moteBase=[],moteGeo=new THREE.BufferGeometry(),motePos=new Float32Array(MOTE_N*3);
 for(let i=0;i<MOTE_N;i++)moteBase.push([Math.random()*48,Math.random()*48,.5+Math.random()*2.2,Math.random()*6.28]);
@@ -815,7 +815,7 @@ function dressScout(h){const out=[],{neck,spine,hips,arms,legs}=h.parts;
  return out}
 const scoutGear=dressScout(hero);dressScout(hero2);
 const setScout=on=>scoutGear.forEach(o=>o.visible=on);
-{const ms=[];for(const h of[hero,hero2])h.g.traverse(o=>{if(o.isMesh&&o.material.isShaderMaterial)ms.push(o)});ms.forEach(o=>addHull(o,.045,OL_BLACK))} // black outline on the hero gems + gear
+{const ms=[];for(const h of[hero,hero2])h.g.traverse(o=>{if(o.isMesh&&o.material.isShaderMaterial)ms.push(o)});ms.forEach(o=>addHull(o,.1,OL_BLACK))} // black outline on the hero gems + gear
 const bow=new THREE.Group();bow.position.set(0,HAND,0);elL.add(bow);
 const bowPts=[];for(let i=0;i<=12;i++){const th=-1.15+2.3*i/12;bowPts.push(new THREE.Vector3(0,-(Math.cos(th)-.75)*.32,Math.sin(th)*.62))}
 {const limb=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(bowPts),24,.045,5),gemMat('#FBBF24','#8a5a08',1));limb.castShadow=true;bow.add(limb)}
@@ -963,11 +963,11 @@ function barMat(el,elite){return new THREE.ShaderMaterial({vertexShader:BAR_VS,f
   uniforms:{uMark:{value:2},uT:GU.uT,uFill:{value:1},uGhost:{value:1},uPop:{value:0},uStyle:{value:HPS},uAsp:{value:(BAR_W+.12)/(BAR_H+.12)},uElite:{value:elite?1:0},uN:{value:8},uA:{value:new THREE.Color('#f0506b')},uB:{value:new THREE.Color('#8a1c2a')},uPlain:{value:0}}})}
 let enemies=[],arrows=[],fx=[],shards=[],nums=[],drops=[];
 function ringFx(x,z,col,r0,r1,life,op=.8){const m=new THREE.Mesh(ringG,new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:op,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.set(x,.03,z);m.scale.setScalar(r0);scene.add(m);fx.push({m,mat:m.material,t:0,life,r0,r1,op,kind:'ring'});return m}
-const EB={},EB_M=gemInstMat(.8,'#ffffff'),EB_D=gemInstMat(1.2,'#ffffff'); // EB_M bodies (flash white on hit), EB_D horns/spikes/fists
+const EB={},EB_M=stampM(gemInstMat(.8,'#ffffff')),EB_D=stampM(gemInstMat(1.2,'#ffffff')); // EB_M bodies (flash white on hit), EB_D horns/spikes/fists
 function ebMake(geo,mat,cap){const g=geo.clone(),at=(k,n)=>{const a=new THREE.InstancedBufferAttribute(new Float32Array(cap*n),n);a.setUsage(THREE.DynamicDrawUsage);g.setAttribute(k,a);return a};
   const b={iB:at('iB',3),iE:at('iE',3),iF:at('iF',1),cap,n:0,geo,mat,im:new THREE.InstancedMesh(g,mat,cap)};b.im.castShadow=true;b.im.frustumCulled=false;b.im.count=0;b.im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);scene.add(b.im);
   geo.computeBoundingBox();b.c=geo.boundingBox.getCenter(new THREE.Vector3());b.h=geo.boundingBox.getSize(new THREE.Vector3()).multiplyScalar(.5);
-  b.ol=new THREE.InstancedMesh(hullGeo(geo),OL_RED,cap);b.ol.frustumCulled=false;b.ol.count=0;b.ol.instanceMatrix.setUsage(THREE.DynamicDrawUsage);scene.add(b.ol);return b}
+  b.ol=new THREE.InstancedMesh(hullGeo(geo),OL_RED,cap);b.ol.renderOrder=3;b.ol.frustumCulled=false;b.ol.count=0;b.ol.instanceMatrix.setUsage(THREE.DynamicDrawUsage);scene.add(b.ol);return b}
 function ebPut(key,geo,mat,o,e,fl){let b=EB[key];if(!b||b.n>=b.cap){if(b){scene.remove(b.im);scene.remove(b.ol);b.im.geometry.dispose()}EB[key]=ebMake(geo,mat,b?b.cap*2:48);return false}
   const i=b.n++;b.im.setMatrixAt(i,o.matrixWorld);{const sw=o.matrixWorld.getMaxScaleOnAxis(),kx=1+OL_W_E/Math.max(b.h.x*sw,.05),ky=1+OL_W_E/Math.max(b.h.y*sw,.05),kz=1+OL_W_E/Math.max(b.h.z*sw,.05),c=b.c;
     OLT1.makeTranslation(c.x,c.y,c.z);OLS.makeScale(kx,ky,kz);OLT2.makeTranslation(-c.x,-c.y,-c.z);OLM.copy(o.matrixWorld).multiply(OLT1).multiply(OLS).multiply(OLT2);b.ol.setMatrixAt(i,OLM)}
@@ -1515,7 +1515,7 @@ function placeRocks(full){if(full){for(const r of rocks)scene.remove(r.g);rocks=
   let tries=0;while(rocks.length<5&&tries<80){tries++;const x=rnd(-15,15),z=rnd(-15,15);
     if(Math.hypot(x-P.x,z-P.z)<6||rocks.some(r=>Math.hypot(r.x-x,r.z-z)<7)||enemies.some(e=>Math.hypot(e.x-x,e.z-z)<2.5))continue;
     const g=new THREE.Group(),flash={value:0},q=Math.random(),buff=q<.35?null:['power','haste','shield'][Math.floor(Math.random()*3)],sz=!buff?.7:q>.85?1.45:1,col=ROCK_COL[buff||'none'],mt=crackMat(gemMat(col[0],col[1],buff?.7:.45,flash),col);
-    for(const[sc,ox,oz,rz]of[[1.1,0,0,0],[.7,.6,.3,.35],[.6,-.5,.4,-.4],[.5,.1,-.6,.2]]){const m=new THREE.Mesh(rockG,mt);m.scale.setScalar(sc);m.position.set(ox,0,oz);m.rotation.set(rz*.5,rnd(0,6),rz);m.castShadow=true;m.receiveShadow=true;g.add(m);addHull(m,.07,OL_BLACK,sz)}
+    for(const[sc,ox,oz,rz]of[[1.1,0,0,0],[.7,.6,.3,.35],[.6,-.5,.4,-.4],[.5,.1,-.6,.2]]){const m=new THREE.Mesh(rockG,mt);m.scale.setScalar(sc);m.position.set(ox,0,oz);m.rotation.set(rz*.5,rnd(0,6),rz);m.castShadow=true;m.receiveShadow=true;g.add(m);addHull(m,.1,OL_BLACK,sz)}
     g.scale.setScalar(sz);g.position.set(x,-2.4,z);scene.add(g);const hp=Math.round(60*sz*sz*(1+.15*(G.wave-1)));
     const bar=new THREE.Group(),bk=new THREE.Mesh(barG,new THREE.MeshBasicMaterial({color:0x1c140c,transparent:true,opacity:.85,depthTest:false,depthWrite:false})),fl=new THREE.Mesh(barG,new THREE.MeshBasicMaterial({color:0xf5c76b,transparent:true,depthTest:false,depthWrite:false}));
     bk.scale.set(1.52,.24,1);fl.scale.set(1.4,.12,1);fl.position.z=.001;bk.renderOrder=6;fl.renderOrder=7;bar.add(bk,fl);bar.position.y=2.75;bar.scale.setScalar(1/sz);bar.visible=false;g.add(bar);
