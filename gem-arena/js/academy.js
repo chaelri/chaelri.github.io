@@ -14,14 +14,15 @@ function academyBuild(){
   const box=(m,w,h,d,x,y,z,ry=0,ol=true)=>put(m,new THREE.BoxGeometry(w,h,d),ol&&new THREE.BoxGeometry(w+2*W,h+2*W,d+2*W),x,y+h/2,z,ry);
   const cyl=(m,r,h,x,y,z,seg=10,rt=r)=>put(m,new THREE.CylinderGeometry(rt,r,h,seg),new THREE.CylinderGeometry(rt+W,r+W,h+2*W,seg),x,y+h/2,z);
   const cone=(m,r,h,x,y,z,seg=10,ry=0)=>put(m,new THREE.ConeGeometry(r,h,seg),new THREE.ConeGeometry(r+W*1.5,h+W*2.4,seg),x,y+h/2,z,ry);
+  const gemf=(m,r,x,y,z)=>put(m,new THREE.OctahedronGeometry(r),new THREE.OctahedronGeometry(r+W),x,y,z);
   const dome=(m,r,x,y,z)=>put(m,new THREE.SphereGeometry(r,18,9,0,Math.PI*2,0,Math.PI/2),new THREE.SphereGeometry(r+W,18,9,0,Math.PI*2,0,Math.PI/2),x,y,z);
-  let sd=21;const rr=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};
+  const COLS=[];let sd=21;const rr=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};
   const R=ARENA+.9;
   // low stone wall, crenellated like the scalloped hedge, with a pillar every 8 units
   for(const [ax,az,len] of [[0,-1,R*2],[0,1,R*2],[-1,0,R*2],[1,0,R*2]]){
     const alongX=ax===0;for(let t=-R;t<R;t+=4){const x=alongX?t+2:ax*R,z=alongX?az*R:t+2;box('stone',alongX?4:1.1,1.5,alongX?1.1:4,x,0,z)}
     for(let t=-R+1;t<R;t+=2.2){const x=alongX?t:ax*R,z=alongX?az*R:t;box('stoneD',1,.5,1,x,1.5,z,0,false)}
-    for(let t=-R;t<=R;t+=8){const x=alongX?t:ax*R,z=alongX?az*R:t;box('trim',1.6,2.6,1.6,x,0,z);cone('gold',.5,.8,x,2.6,z,4,Math.PI/4)}}
+    for(let t=-R;t<=R;t+=8){const x=alongX?t:ax*R,z=alongX?az*R:t;box('trim',1.6,2.6,1.6,x,0,z);cone('gold',.5,.8,x,2.6,z,4,Math.PI/4);COLS.push({x,z,r:1.3})}}
   // a hall: body, pyramid roof, windows, banners
   const hall=(x,z,w,d,h,ry=0,front=1)=>{const c=Math.cos(ry),s=Math.sin(ry),at=(lx,lz)=>[x+lx*c+lz*s,z-lx*s+lz*c];
     box('stone',w,h,d,x,0,z,ry);const r=Math.hypot(w,d)/2*.98;cone('roof',r,h*.42,x,h,z,4,ry+Math.PI/4);
@@ -38,20 +39,28 @@ function academyBuild(){
   box('stone',14,6,14,-28,0,-34,0);dome('gold',7.2,-28,6,-34);cone('gold',.6,2,-28,13.1,-34,6);
   // lantern posts just inside the wall, a banner pole at each corner
   for(let i=0;i<16;i++){const a=i/16*Math.PI*2,x=Math.max(-18.8,Math.min(18.8,Math.cos(a)*27)),z=Math.max(-18.8,Math.min(18.8,Math.sin(a)*27));
-    cyl('dark',.16,3.2,x,0,z,6);cone('gold',.38,.9,x,3.2,z,6);cone('gold',.38,.9,x,4.1,z,6,0)}
+    cyl('dark',.16,3.2,x,0,z,6);cone('gold',.38,.9,x,3.2,z,6);cone('gold',.38,.9,x,4.1,z,6,0);COLS.push({x,z,r:.35})}
   // flower beds and training dummies near the edges
-  for(const [x,z,w,d] of [[-12,-18,6,1.6],[12,-18,6,1.6],[-18,10,1.6,6],[-18,-8,1.6,6],[16,18.4,6,1.4]]){box('bed',w,.5,d,x,0,z);
-    for(let i=0;i<5;i++){const fx=x+(w>d?(i-2)*(w/5):0),fz=z+(w>d?0:(i-2)*(d/5)),c=['rose','gold','teal'][i%3];cone(c,.3,.7,fx,.5,fz,5)}}
-  for(const [x,z] of [[-16,-15],[16,-14],[-17,15]]){cyl('dark',.18,2.6,x,0,z,6);box('trim',1.7,.28,.28,x,1.8,z,0.4);cyl('roof',.7,1.2,x,.7,z,8,.55);cone('trim',.5,.45,x,2.6,z,6)}
+  for(const [x,z,w,d] of [[-12,-18,6,1.6],[12,-18,6,1.6],[-18,10,1.6,6],[-18,-8,1.6,6],[16,18.4,6,1.4]]){box('bed',w,.5,d,x,0,z);COLS.push({x,z,hw:w/2,hd:d/2});
+    for(let i=0;i<5;i++){const fx=x+(w>d?(i-2)*(w/5):0),fz=z+(w>d?0:(i-2)*(d/5)),c=['rose','gold','teal'][i%3];gemf(c,.34,fx,.9,fz)}}
+  for(const [x,z] of [[-16,-15],[16,-14],[-17,15]]){COLS.push({x,z,r:.7});cyl('dark',.18,2.6,x,0,z,6);box('trim',1.7,.28,.28,x,1.8,z,0.4);cyl('roof',.7,1.2,x,.7,z,8,.55);cone('trim',.5,.45,x,2.6,z,6)}
   // worn stone path: a thin strip of flat tiles from the back gate toward the centre
   for(let i=0;i<9;i++){box('path',1.5+rr()*.3,.06,1.1+rr()*.3,(rr()-.5)*.7,0,-20+i*2,rr()*.25,false)}
   const g=new THREE.Group();
   for(const k in fill){const m=new THREE.Mesh(mergeGeometries(fill[k],false),mats[k]);m.castShadow=k!=='path';m.receiveShadow=true;g.add(m)}
   const ol=new THREE.Mesh(mergeGeometries(out,false),new THREE.MeshBasicMaterial({color:0x1c1315,side:THREE.BackSide}));g.add(ol);
-  scene.add(g);ACAD.g=g;
+  scene.add(g);ACAD.g=g;ACAD.col=COLS;
 }
 function academySet(on){
   if(on&&!ACAD.g)academyBuild();ACAD.on=on;
   if(ACAD.g)ACAD.g.visible=on;
   if(window.ENV)for(let i=ENV.h0;i<ENV.h1;i++){const o=ENV.world.children[i];if(o)o.visible=!on}
+}
+
+/* props block the hero: circles for posts and dummies, boxes for the flower beds (push the hero out along the shallower side) */
+function academyColl(){
+  if(!ACAD.on||!ACAD.col||G.title)return;
+  for(const c of ACAD.col){
+    if(c.r){const dx=P.x-c.x,dz=P.z-c.z,d=Math.hypot(dx,dz),m=c.r+.45;if(d<m){if(d>1e-4){P.x=c.x+dx/d*m;P.z=c.z+dz/d*m}else P.x+=m}}
+    else{const dx=P.x-c.x,dz=P.z-c.z,ox=c.hw+.45-Math.abs(dx),oz=c.hd+.45-Math.abs(dz);if(ox>0&&oz>0){if(ox<oz)P.x+=(dx<0?-1:1)*ox;else P.z+=(dz<0?-1:1)*oz}}}
 }
