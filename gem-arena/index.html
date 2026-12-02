@@ -2134,7 +2134,7 @@ function tickFx(dt){
     else{f.mat.opacity=f.op*(1-k4);f.m.scale.setScalar((f.m.userData.base||1)*(1+.25*k4))}
     if(f.t>=f.life){if(!bfree(f.m))scene.remove(f.m);if(f.kind==='bolt'||f.kind==='echo'){if(f.br)scene.remove(f.br);f.m.children.forEach(m=>m.material.dispose())}if(f.mat&&(f.kind==='ring'||f.kind==='smoke'||f.kind==='fade'))f.mat.dispose();f.dead=1}}
   fx=fx.filter(f=>!f.dead);
-  for(const s2 of [...shards]){s2.t+=dt;s2.vy-=18*dt;const m=s2.m;m.position.x+=s2.vx*dt;m.position.z+=s2.vz*dt;m.position.y=Math.max(.05,m.position.y+s2.vy*dt);
+  for(const s2 of [...shards]){s2.t+=dt;s2.vy-=18*dt;const m=s2.m;if(m.isMesh&&!m.userData.hull)addHull(m,.06,OL_BLACK); /* shatter pieces: black silhouette */m.position.x+=s2.vx*dt;m.position.z+=s2.vz*dt;m.position.y=Math.max(.05,m.position.y+s2.vy*dt);
     if(m.position.y<=.05){s2.vx*=.85;s2.vz*=.85;s2.vy=Math.abs(s2.vy)*.3}m.rotation.x+=s2.rx*dt;m.rotation.z+=s2.rz*dt;
     const k5=seg(s2.t,s2.life*.6,s2.life);if(k5>0)m.scale.multiplyScalar(1-k5*.2);if(s2.t>=s2.life){if(!bfree(m))scene.remove(m);s2.dead=1}}
   shards=shards.filter(s2=>!s2.dead);
