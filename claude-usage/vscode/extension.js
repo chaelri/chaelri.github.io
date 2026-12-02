@@ -433,12 +433,11 @@ function cursorRow() {
     const budget = Math.max(0, (goal * 100 - (spent - today)) / daysLeft);
     const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
     return {
-        kind: 'month',
-        label: 'Cursor · $' + usd(spent) + ' / $' + goal,
-        percent: Math.min(100, (spent / (goal * 100)) * 100),
-        reset: '$' + usd(budget) + '/day · $' + usd(today) + ' today',
+        label: 'Cursor \u00b7 $' + usd(spent) + ' / $' + goal,
+        monthPct: Math.min(100, (spent / (goal * 100)) * 100),
+        dailyPct: budget > 0 ? Math.min(100, (today / budget) * 100) : 100,
+        today: '$' + usd(today) + ' / $' + usd(budget) + ' today',
         remaining: daysLeft + 'd left',
-        resetsAt: nextMonth.getTime(),
     };
 }
 
@@ -573,6 +572,8 @@ function page() {
      it keeps that colour when the usage bar above turns warn or hot. */
   .hero .meter.clock, .row .meter.clock { height: 4px; margin: 4px 0 6px; }
   .meter.clock > i { background: var(--vscode-descriptionForeground); opacity: .7; }
+  .meter.thin { height: 4px; margin: 4px 0 6px; }
+  .row.cursor .meter > i { background: #fff; }
   .hero .foot { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; }
   .hero .foot span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
@@ -713,6 +714,17 @@ function page() {
       meter(limit.percent, limit.kind) + clockHtml(limit) + footHtml(limit) + '</div>';
   }
 
+  // Two bars, not a window clock: the thick one is today against the even daily budget, the thin
+  // one is the month against the goal. Both white (CSS .cursor), the percent on the right is the month.
+  function cursorHtml(c) {
+    return '<div class="row cursor">' +
+      '<div class="top"><div class="name">' + esc(c.label) + '</div>' +
+      '<div class="pct">' + Math.round(c.monthPct) + '%</div></div>' +
+      meter(c.dailyPct) +
+      '<div class="meter thin"><i data-pct="' + Math.min(100, c.monthPct) + '"></i></div>' +
+      '<div class="foot muted"><span>' + esc(c.today) + '</span><span class="left">' + esc(c.remaining) + '</span></div></div>';
+  }
+
   function rowHtml(limit) {
     return '<div class="row ' + level(limit.percent) + '">' +
       '<div class="top"><div class="name">' + esc(limit.label) + '</div>' +
@@ -784,7 +796,7 @@ function page() {
         'm0 5.6a.85.85 0 1 0 0 1.7.85.85 0 0 0 0-1.7Z"/></svg>' +
         '<div><p>' + esc(data.error) + '</p>' +
         '<p class="muted">The endpoint could not be read, so no number is shown — a stale one is never passed off as current.</p>' +
-        '</div></div>' + (data.cursor ? '<hr>' + rowHtml(data.cursor) : '') + sessionsHtml(data.sessions) + footerHtml(data);
+        '</div></div>' + (data.cursor ? '<hr>' + cursorHtml(data.cursor) : '') + sessionsHtml(data.sessions) + footerHtml(data);
       paint();
       return;
     }
@@ -804,7 +816,7 @@ function page() {
       (session ? heroHtml(session) : '') +
       (session && rest.length ? '<hr>' : '') +
       rest.map(rowHtml).join('') +
-      (data.cursor ? rowHtml(data.cursor) : '') +
+      (data.cursor ? cursorHtml(data.cursor) : '') +
       sessionsHtml(data.sessions) +
       footerHtml(data);
     paint();
