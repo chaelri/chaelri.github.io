@@ -35,6 +35,7 @@ for(const m of fs.readFileSync("index.html","utf8").matchAll(/<script(\s[^>]*)?>
 console.log(n+" blocks, "+bad+" failed")' "$D"; rm -rf "$D"
 ```
 
+- **Game code** now lives in `js/*.js` (run `node --check` on the file you edited) and `node gem-arena/tests/parity.mjs` plays a seeded session; diff it against `tests/baseline.json` for refactors (re-save the baseline after an intended behavior change).
 - **Service worker:** any new file the page loads goes into `CORE_ASSETS` in `sw.js` with its exact URL, including any `?v=`. Then bump `SW_VERSION`. Skip this and the game won't launch offline.
 - **Git:** commit and push after each shippable step (repo rule).
 
@@ -45,7 +46,7 @@ Line numbers point into `index.html` as of 2026-12-02.
 | Area | Where | Notes |
 |---|---|---|
 | Body DOM: HUD, `#title`, `#cls`, `#pause`, `#settings`, `#lvl`, `#over`, `#joy` | 436-468 | all are direct children of `<body>` |
-| Code | one `<script type="module">` at 471-2380 | also an inline script (437) and the SW/orientation script (2399-2407) |
+| Code | split 2026-12-02: a small import module in `index.html` + 12 deferred classic scripts in `js/` (see `SPLIT_MAP.md`) | also an inline script (437) and the SW/orientation script (2399-2407) |
 | Renderer sizing | 572, 576, 578, 580, 2296; resize at 2311 | all read `innerWidth/innerHeight`; the canvas is prepended to `body` (574) |
 | Run state | `G` (1675), `P` (902), `U` (904), `reset(quiet)` (1678) | `G.title` = not in a run (HUD hiding, camera, tints, input) |
 | Title | `showTitle()` 1687, markup 457 | random hero, palette swatches, "tap to play", `body.titling` hides the HUD |

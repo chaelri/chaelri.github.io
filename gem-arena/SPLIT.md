@@ -1,5 +1,7 @@
 # Gem Arena split: low-cost, parity-tested instructions
 
+**Status 2026-12-02: done.** Phase 0 harness is in `tests/`. Phases 1-5 were replaced by a byte-for-byte line-range cut into deferred classic scripts (not ES modules); see `SPLIT_MAP.md` for why and for the file map. Rollback tag: `gem-arena-pre-split`.
+
 Goal: split `index.html` (2957 lines, one big `<script type="module">` at lines 714-2944) into ES modules with NO behavior change, spending as little as possible. Works the same in Cursor or Claude Code. Model: Sonnet only, no subagents.
 
 ## Cost rules (read first)

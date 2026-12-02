@@ -1,0 +1,171 @@
+'use strict';
+// ================= renderer =================
+const MOB=matchMedia('(pointer:coarse)').matches; // phones/tablets: sharp pixels instead of MSAA, lighter shadows/bloom/grass
+const renderer=new THREE.WebGLRenderer({antialias:!MOB,powerPreference:'high-performance'});
+const PR_MAX=Math.min(devicePixelRatio,MOB?2:1.5),PR_MIN=MOB?1.5:1;let PR=PR_MAX;renderer.setPixelRatio(PR);renderer.setSize(VW(),VH());
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.LinearSRGBColorSpace;
+document.getElementById('stage').prepend(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x0b1220);scene.fog=new THREE.Fog(0x0b1220,55,110);
+const camera=new THREE.PerspectiveCamera(30,VW()/VH(),1,300);
+// soft glow on gem highlights, slashes and blasts
+const composer=new EffectComposer(renderer,new THREE.WebGLRenderTarget(VW(),VH(),{type:THREE.HalfFloatType,stencilBuffer:true,samples:MOB?0:4})); /* MSAA on desktop (bloom target skipped it = jaggies) */ // stencil: boss outline
+composer.addPass(new RenderPass(scene,camera));
+const bloom=new UnrealBloomPass(new THREE.Vector2(VW(),VH()),.22,.4,.9);{const bs=bloom.setSize.bind(bloom);bloom.setSize=(w,h)=>bs(Math.round(w/2),Math.round(h/2))} /* half-res bloom: same glow, a quarter of the cost */composer.addPass(bloom);composer.addPass(new OutputPass());
+const hemi=new THREE.HemisphereLight(0xaab8ff,0x0b1220,1.3);scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xffffff,1.4);sun.castShadow=true;sun.shadow.mapSize.set(MOB?1024:2048,MOB?1024:2048);
+Object.assign(sun.shadow.camera,{left:-26,right:26,top:26,bottom:-26,near:1,far:80});sun.shadow.bias=-.0006;sun.shadow.normalBias=.02;scene.add(sun,sun.target);
+
+// ================= world: golden-hour meadow (grass fries, scalloped hedge, round trees) =================
+const GU={uT:{value:0},uP:{value:new THREE.Vector2()},uWind:{value:.12}};let MM_HEDGE=null; // minimap borrows the hedge builder
+{const PHONE=Math.min(VW(),VH())<700,lerp=(a,b,t)=>a+(b-a)*t;
+const col=h=>new THREE.Color().setHex(typeof h==='string'?parseInt(h.slice(1),16):h,THREE.LinearSRGBColorSpace);
+let seed=1;const rand=()=>{seed=(seed*16807)%2147483647;return (seed-1)/2147483646}, rnd=(a,b)=>a+(b-a)*rand();
+function hash(x,z){const s=Math.sin(x*127.1+z*311.7)*43758.5453;return s-Math.floor(s)}
+function vnoise(x,z){const xi=Math.floor(x),zi=Math.floor(z),xf=x-xi,zf=z-zi,u=xf*xf*(3-2*xf),v=zf*zf*(3-2*zf);
+  return lerp(lerp(hash(xi,zi),hash(xi+1,zi),u),lerp(hash(xi,zi+1),hash(xi+1,zi+1),u),v)}
+const fbm=(x,z)=>vnoise(x,z)*.6+vnoise(x*2.1+5,z*2.1+9)*.3+vnoise(x*4.3,z*4.3)*.1;
+const U=GU;
+// grass: normals point up (lit like the ground -> soft, fluffy), sway in the wind, bend away from the hero
+function grassMat(){
+  const m=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
+  m.onBeforeCompile=s=>{Object.assign(s.uniforms,U);
+    s.vertexShader='uniform float uT;uniform vec2 uP;uniform float uWind;\n'+s.vertexShader
+      .replace('#include <beginnormal_vertex>','vec3 objectNormal=vec3(0.,1.,0.);')
+      .replace('#include <defaultnormal_vertex>','vec3 transformedNormal=normalMatrix*vec3(0.,1.,0.);')
+      .replace('#include <project_vertex>',`
+        vec4 wpos=modelMatrix*instanceMatrix*vec4(transformed,1.);
+        vec3 root=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz;
+        float h=max(wpos.y-root.y,0.);float k=h*h*2.;
+        float gust=.6+.4*sin(uT*.7+root.x*.08);
+        vec2 wind=vec2(sin(uT*1.9+root.x*.45+root.z*.25),cos(uT*1.5+root.z*.4)*.5)*uWind*gust;
+        vec2 d=root.xz-uP;float dist=length(d);float push=smoothstep(1.4,.3,dist);
+        wpos.xz+=wind*k+d/max(dist,.001)*push*h*1.1;
+        wpos.y-=push*h*.45;
+        vec4 mvPosition=viewMatrix*wpos;gl_Position=projectionMatrix*mvPosition;`);
+    s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nnormal=normalize(vNormal);');
+  };
+  return m;
+}
+// the "roundy french fry" blade: a flat card with a round top, slightly curved
+function bladeGeo(){
+  const s=new THREE.Shape();s.moveTo(-.5,0);s.lineTo(-.5,.9);s.absarc(0,.9,.5,Math.PI,0,true);s.lineTo(.5,0);
+  const g=new THREE.ShapeGeometry(s,4);const p=g.attributes.position,c=[];
+  for(let i=0;i<p.count;i++){const y=p.getY(i)/1.4;p.setZ(i,y*y*.35);const b=.66+.34*Math.pow(y,.8);c.push(b,b,b)}
+  g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));g.computeVertexNormals();return g;
+}
+const BLADE=bladeGeo();
+
+// scalloped foliage: many small leaf blobs on an ellipsoid, normals from the ellipsoid centre (smooth light, bumpy edge)
+function blobCluster({n=60,rx=1,ry=.8,rz=1,leaf=.38,top='#9ccc4a',bot='#3f7a2a',cx=0,cy=0,cz=0,flat=0}){
+  const geos=[],ico=new THREE.IcosahedronGeometry(1,1),T=col(top),B=col(bot),tmp=new THREE.Color();
+  const add=(g,center)=>{const p=g.attributes.position,nr=[],cl=[];
+    for(let i=0;i<p.count;i++){const v=new THREE.Vector3(p.getX(i)-cx,p.getY(i)-cy,p.getZ(i)-cz);v.set(v.x/rx,v.y/ry,v.z/rz).normalize();
+      nr.push(v.x,v.y,v.z);const t=clamp(v.y*.55+.5+(rand()-.5)*.06);tmp.copy(B).lerp(T,t*t*(3-2*t));cl.push(tmp.r,tmp.g,tmp.b)}
+    g.setAttribute('normal',new THREE.Float32BufferAttribute(nr,3));g.setAttribute('color',new THREE.Float32BufferAttribute(cl,3));geos.push(g)};
+  const core=new THREE.IcosahedronGeometry(1,2);core.scale(rx*.92,ry*.92,rz*.92);core.translate(cx,cy,cz);add(core);
+  const ga=Math.PI*(3-Math.sqrt(5));
+  for(let i=0;i<n;i++){const y=1-(i/(n-1))*2*(1-flat*.6);const r=Math.sqrt(1-y*y),th=i*ga;
+    const s=leaf*rnd(.8,1.2),g=ico.clone();g.scale(s,s*.75,s);g.rotateY(rnd(0,6));
+    g.translate(cx+Math.cos(th)*r*rx*.95,cy+y*ry*.95,cz+Math.sin(th)*r*rz*.95);add(g)}
+  return mergeGeometries(geos.map(g=>g.toNonIndexed?g.index?g.toNonIndexed():g:g));
+}
+function treeGeo(s,o){seed=s;
+  const parts=[];const trunk=new THREE.CylinderGeometry(.22,.42,3.2,7,3);trunk.translate(0,1.6,0);
+  const tp=trunk.attributes.position;for(let i=0;i<tp.count;i++){const y=tp.getY(i);tp.setX(i,tp.getX(i)+Math.sin(y*.9)*.12)}
+  trunk.computeVertexNormals();const tc=[],T=col(o.trunk);for(let i=0;i<tp.count;i++){const k=.75+.25*tp.getY(i)/3.2;tc.push(T.r*k,T.g*k,T.b*k)}
+  trunk.setAttribute('color',new THREE.Float32BufferAttribute(tc,3));parts.push(trunk.toNonIndexed());
+  parts.push(blobCluster({n:110,rx:2.3,ry:1.6,rz:2.2,leaf:.5,cy:4.2,top:o.leafTop,bot:o.leafBot}));
+  for(let k=0;k<3;k++){const a=k*2.1+rnd(0,1);parts.push(blobCluster({n:50,rx:1.3,ry:1.05,rz:1.3,leaf:.42,cx:Math.cos(a)*1.6,cy:3.6+rnd(-.2,.6),cz:Math.sin(a)*1.6,top:o.leafTop,bot:o.leafBot}))}
+  return mergeGeometries(parts);
+}
+const foliageMat=()=>new THREE.MeshLambertMaterial({vertexColors:true});
+// hedge: leans away from the hero and jiggles while brushed, like the grass
+function hedgeMat(){const m=foliageMat();
+  m.onBeforeCompile=s=>{s.uniforms.uT=GU.uT;s.uniforms.uP=GU.uP;
+    s.vertexShader='uniform float uT;uniform vec2 uP;\n'+s.vertexShader.replace('#include <project_vertex>',`
+      vec4 wpos=modelMatrix*instanceMatrix*vec4(transformed,1.);
+      vec3 root=(modelMatrix*instanceMatrix*vec4(0.,-.6,0.,1.)).xyz;
+      float h=clamp(wpos.y-root.y,0.,2.5);
+      vec2 d=root.xz-uP;float dist=length(d);float push=smoothstep(2.6,.6,dist);
+      vec2 dir=d/max(dist,.001);float jig=sin(uT*13.+root.x*1.7+root.z*1.3)*.5+sin(uT*7.+root.z)*.5;
+      wpos.xz+=dir*push*h*.32+vec2(jig,-jig)*push*h*.06;
+      wpos.y-=push*h*.08;
+      vec4 mvPosition=viewMatrix*wpos;gl_Position=projectionMatrix*mvPosition;`)};
+  return m}
+
+
+function skyDome(top,hor){
+  const m=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,uniforms:{a:{value:col(top)},b:{value:col(hor)}},
+    vertexShader:'varying vec3 v;void main(){v=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:'uniform vec3 a,b;varying vec3 v;void main(){float t=clamp(v.y*1.6,0.,1.);gl_FragColor=vec4(mix(b,a,pow(t,.7)),1.);}'});
+  const s=new THREE.Mesh(new THREE.SphereGeometry(300,32,16),m);s.renderOrder=-1;return s;
+}
+// ground plane coloured by the same patch noise as the grass, so gaps between blades blend in
+function groundPlane(o,size,y,seg,mask){
+  const g=new THREE.PlaneGeometry(size,size,seg,seg).rotateX(-Math.PI/2);const p=g.attributes.position,c=[],A=col(o.gA),B=col(o.gB),t=new THREE.Color();
+  for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i);const n=fbm(x*.07,z*.07);t.copy(A).lerp(B,clamp((n-.3)*1.6));t.multiplyScalar(.8);
+    if(o.flowers){const f=fbm(x*.11+40,z*.11-7);if(f>.62)t.lerp(col(o.flowers).multiplyScalar(.8),clamp((f-.62)*6)*.8)}
+    c.push(t.r,t.g,t.b)}
+  g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));
+  const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true}));m.position.y=y;m.receiveShadow=true;return m;
+}
+function grassField(o,count,inside,y=0){
+  const mesh=new THREE.InstancedMesh(BLADE,grassMat(),count);mesh.receiveShadow=true;mesh.frustumCulled=false;
+  const M=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),A=col(o.gA),B=col(o.gB),F=o.flowers&&col(o.flowers),t=new THREE.Color();let n=0,guard=0;
+  while(n<count&&guard++<count*6){const x=rnd(-48,48),z=rnd(-48,48);const k=inside(x,z);if(k<=0)continue;
+    const nz=fbm(x*.07,z*.07),tall=.75+.5*fbm(x*.2+3,z*.2)+rnd(-.12,.12);
+    const h=.36*tall*k,w=.17*rnd(.85,1.15);e.set(rnd(-.08,.08),rnd(0,Math.PI*2),rnd(-.08,.08));q.setFromEuler(e);
+    M.compose(new THREE.Vector3(x,y,z),q,new THREE.Vector3(w,h,w));mesh.setMatrixAt(n,M);
+    t.copy(A).lerp(B,clamp((nz-.3)*1.6+rnd(-.08,.08)));
+    if(F){const f=fbm(x*.11+40,z*.11-7);if(f>.62&&rand()<clamp((f-.62)*6))t.copy(F).multiplyScalar(rnd(.95,1.1))}
+    mesh.setColorAt(n,t);n++}
+  mesh.count=n;return mesh;
+}
+function scatterDaisies(o,grp,inside,y=0){
+  const n=Math.round(96*96*o.daisy*(PHONE?.6:1));const g=new THREE.IcosahedronGeometry(.07,0);
+  const m=new THREE.InstancedMesh(g,new THREE.MeshBasicMaterial({color:col('#fff6e0').multiplyScalar(1.8)}),n);const M=new THREE.Matrix4();let k=0,guard=0;
+  while(k<n&&guard++<n*20){const x=rnd(-40,40),z=rnd(-40,40);if(inside(x,z)<.8)continue;M.makeTranslation(x,y+.36+rnd(0,.1),z);m.setMatrixAt(k++,M)}
+  m.count=k;grp.add(m);
+}
+function hedgeRing(o,grp,R,y,yOff=0,sc=1){
+  const vars=[0,1,2].map(i=>{seed=40+i;return blobCluster({n:46,rx:1,ry:.75,rz:1,leaf:.36,top:o.hedge[0],bot:o.hedge[1]})});
+  const meshes=vars.map(g=>{const m=new THREE.InstancedMesh(g,hedgeMat(),200);m.castShadow=true;m.receiveShadow=true;m.count=0;grp.add(m);return m});
+  const M=new THREE.Matrix4(),q=new THREE.Quaternion();seed=77;
+  const put=(x,z)=>{const m=meshes[Math.floor(rand()*3)],s=rnd(.85,1.35)*sc;q.setFromAxisAngle(new THREE.Vector3(0,1,0),rnd(0,6));
+    M.compose(new THREE.Vector3(x,y+yOff*s+s*.3,z),q,new THREE.Vector3(s*1.15,s,s*1.15));m.setMatrixAt(m.count++,M)};
+  for(let d=-R;d<=R;d+=1.25){put(d,R+rnd(-.15,.15));put(d,-R+rnd(-.15,.15));put(R+rnd(-.15,.15),d);put(-R+rnd(-.15,.15),d)}
+}
+function forest(o,grp,place,count,y=0){
+  const vars=[1,2,3].map(s=>treeGeo(s*13,o));
+  const meshes=vars.map(g=>{const m=new THREE.InstancedMesh(g,foliageMat(),count);m.castShadow=true;m.receiveShadow=true;m.count=0;grp.add(m);return m});
+  const M=new THREE.Matrix4(),q=new THREE.Quaternion();seed=99;let n=0,guard=0;
+  while(n<count&&guard++<count*30){const x=rnd(-70,70),z=rnd(-70,70);if(!place(x,z))continue;const s=rnd(.8,1.35);
+    q.setFromAxisAngle(new THREE.Vector3(0,1,0),rnd(0,6));M.compose(new THREE.Vector3(x,y,z),q,new THREE.Vector3(s,s*rnd(.9,1.1),s));
+    const m=meshes[n%3];m.setMatrixAt(m.count++,M);n++}
+}
+
+const o={sky:['#9477ac','#e8ae8c'],fog:'#c0a094',hemi:['#f0d6cc','#66783a',1.3],sun:['#ffcf85',1.7,[16,12,-4]], /* day, a notch below the original golden hour so the bloom shows (2026-12-02) */
+     ground:'#85a13f',gA:'#819d40',gB:'#adb95a',flowers:'#ffe27a',daisy:.0008,
+     leafTop:'#a1b44d',leafBot:'#476228',trunk:'#64402d',hedge:['#a1b44d','#476228'],edge:'hedge'}
+seed=7;scene.background=col(o.fog);scene.fog=new THREE.Fog(col(o.fog),70,170);scene.add(skyDome(o.sky[0],o.sky[1]));
+hemi.color.copy(col(o.hemi[0]));hemi.groundColor.copy(col(o.hemi[1]));hemi.intensity=o.hemi[2]*1.4;
+sun.color.copy(col(o.sun[0]));sun.intensity=o.sun[1]*1.55;
+const world=new THREE.Group();scene.add(world);
+world.add(groundPlane(o,200,0,120));
+world.add(grassField(o,PHONE?38000:120000,(x,z)=>{const d=Math.max(Math.abs(x),Math.abs(z));return d<36?1:clamp(1-(d-36)/8)}));
+scatterDaisies(o,world,(x,z)=>Math.max(Math.abs(x),Math.abs(z))<ARENA?1:0);
+hedgeRing(o,world,ARENA+.9,0);MM_HEDGE=(grp,R,y,sc)=>{const sd=seed;hedgeRing(o,grp,R,y,0,sc);seed=sd};
+forest(o,world,(x,z)=>{const d=Math.max(Math.abs(x),Math.abs(z));return d>24&&d<62&&rand()<(d<30?.45:1)},PHONE?70:110);
+}
+
+// ================= elements =================
+const EL={fire:{beats:'nature',c:'#ff7a45',blade:['#ffc2a0','#b8401a'],hex:0xff7a45},water:{beats:'fire',c:'#4cc3ff',blade:['#c6ecff','#2a74ad'],hex:0x4cc3ff},nature:{beats:'water',c:'#5fe08f',blade:['#c2f5d3','#1f8a4c'],hex:0x5fe08f},gem:{beats:null,c:'#ffe9a8',blade:['#fff6dc','#cf9226'],hex:0xe8a52a}};
+const ELS=['fire','water','nature'];
+const mult=(a,d)=>EL[a].beats===d?1.5:EL[d].beats===a?.67:1;
+const counterOf=d=>ELS.find(k=>EL[k].beats===d);
+function badgeTex(el){const cv=document.createElement('canvas');cv.width=cv.height=64;const c=cv.getContext('2d');c.fillStyle=EL[el].c;c.beginPath();c.arc(32,32,30,0,Math.PI*2);c.fill();
+  c.strokeStyle='#121829';c.fillStyle='#121829';c.lineWidth=5;c.lineJoin='round';c.save();c.translate(8,8);c.scale(2,2);
+  const p=new Path2D(el==='fire'?'M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-3 2-4 2-6 2 1 3 3 3 3s0-4 0-7z':el==='water'?'M12 3c3 5 6 8 6 12a6 6 0 0 1-12 0c0-4 3-7 6-12z':'M5 19C5 9 11 5 20 4c-1 9-5 15-15 15z');c.fill(p);c.restore();
+  const t=new THREE.CanvasTexture(cv);return t}
+const BADGE={};ELS.forEach(k=>BADGE[k]=new THREE.SpriteMaterial({map:badgeTex(k),depthTest:false}));
+

@@ -1,0 +1,234 @@
+'use strict';
+/* ================= story mode: chapter map, director, dialogue, results =================
+   Survival is untouched: every story hook in the run code sits behind G.mode==='story'.
+   SS holds the story run (stage, wave index, end flag, result). It outlives enterMenus(), which clears G.mode.
+   Director: storyWave/storyNext/storyGo/storyPick/storyEl replace the survival wave decisions while G.mode==='story'.
+   G.wave stays the difficulty tier (stage tier + wave index), so enemy scaling and rock hp work unchanged. */
+const SS={st:null,i:0,end:false,res:null,sel:0,busy:false,act:null};
+const stIdx=id=>STAGES.findIndex(s=>s.id===id);
+const isOpen=i=>i>=0&&i<STAGES.length&&unlocked(STAGES,SV.s.story.done,i);
+const doneOf=id=>SV.s.story.done[id];
+const curW=()=>SS.st.waves[Math.min(SS.i,SS.st.waves.length-1)];
+const escH=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+function objText(st){return st.obj.type==='survive'?`survive ${fmt(st.obj.t)}`:st.obj.type==='boss'?(st.waves.length>1?`${st.waves.length-1} wave${st.waves.length>2?'s':''}, then the titan`:'defeat the titan'):`clear ${st.waves.length} waves`}
+function goalText(g){return g.k==='clear'?'clear':g.k==='hp'?`${Math.round(g.v*100)}% hp left`:g.k==='time'?`under ${fmt(g.v)}`:`${g.v} kills`}
+const STAR_SVG=on=>`<svg class="star${on?' on':''}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"/></svg>`;
+const LOCK_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+function shardsHTML(n){return `<span class="wg">${GEM_SVG}</span>+${n}`}
+function renderWallet(){const n=String(SV.s.wallet.shards);if($('walN').textContent!==n)$('walN').textContent=n}
+$('wal').querySelector('.wg').innerHTML=GEM_SVG;renderWallet();
+/* survival quit from pause (lobby or restart) pays the same as dying; runId stops a second grant */
+function survQuit(){if(G.mode!=='survival'||G.title||!P.alive||G.time<1)return;grant(SV.s,survivalShards({wave:G.wave,kills:G.kills}),'survival',G.runId,Date.now());persist()}
+
+/* ---- director ---- */
+function storyWave(banner){
+  const st=SS.st,d=curW();
+  G.wave=st.tier+SS.i;G.wq=d.boss?0:d.q;G.wl=G.wq;G.wsp=0;G.wGo=G.wave;G.spawnT=Math.min(G.spawnT,1.2);
+  if(banner)storyBanner();
+}
+function storyBegin(){SS.i=0;SS.end=false;SS.res=null;$('toast').getAnimations().forEach(a=>a.cancel());storyWave(false)}
+function storyNext(){
+  if(SS.end)return;const st=SS.st;
+  if(st.obj.type!=='survive'&&SS.i+1>=st.waves.length){storyWin();return}
+  SS.i++;storyWave(st.obj.type!=='survive');
+}
+function storyGo(){
+  const d=curW();
+  if(d.boss)spawnBoss(SS.st.boss);
+  else if(d.swarm){toast('swarm <b>wave</b>');sfx('roar');
+    for(let i=0;i<12&&G.wsp<G.wq;i++){const a=i/12*Math.PI*2;spawnEnemy('shard',clamp(P.x+Math.cos(a)*12,-ARENA+1,ARENA-1),clamp(P.z+Math.sin(a)*12,-ARENA+1,ARENA-1),storyEl(),{mini:true});waveTag()}}
+  else if(d.gold){G.event={type:'gold',t:20};toast('gold <b>rush</b>');sfx('levelUp')}
+  else sfx('wave');
+}
+function storyPick(){const m=curW().mix||{shard:1};let tot=0;for(const k in m)tot+=m[k];let r=Math.random()*tot;for(const k in m){r-=m[k];if(r<=0)return k}return 'shard'}
+function storyEl(){return SS.st.el&&Math.random()<.6?SS.st.el:undefined}
+function storyLabel(){const st=SS.st;if(st.obj.type==='survive')return fmt(Math.max(0,st.obj.t-G.time))+' left';return G.boss?'titan':G.wq?G.wl+' left':''}
+function storyTick(){if(SS.end||!P.alive||G.title||!SS.st)return;if(SS.st.obj.type==='survive'&&G.time>=SS.st.obj.t)storyWin()}
+function bannerShow(h){const b=$('wvB');b.innerHTML=h;b.getAnimations().forEach(a=>a.cancel());
+  b.animate([{opacity:0,transform:'translateY(16px) scale(.9)',easing:'cubic-bezier(.2,.8,.2,1)'},{opacity:1,transform:'none',offset:.1},{opacity:1,transform:'none',offset:.93,easing:'ease-in'},{opacity:0,transform:'translateY(-6px)'}],{duration:2600})}
+function storyBanner(){
+  const st=SS.st,d=curW(),last=SS.i+1===st.waves.length;
+  bannerShow(SS.i===0?`<b>${st.name}</b><span>${objText(st)}</span>`:
+    d.boss?`<b><i>${st.boss.name.toLowerCase()}</i></b><span>defeat it</span>`:
+    `<b>wave <i>${SS.i+1}</i></b><span>${last?'last wave · ':''}${G.wq} monsters</span>`);
+}
+function storyWin(){
+  if(SS.end)return;SS.end=true;const tok=G.runId;
+  SS.res={win:true,time:G.time,kills:G.kills,hp:P.hp/P.max};
+  P.inv=99;for(const o of [...enemies])if(o.state!=='dead')killEnemy(o,true);
+  G.wq=0;G.wsp=0;G.wl=0;G.event=null;G.slowmo=Math.max(G.slowmo||0,1.2);sfx('levelUp');
+  bannerShow(`<b>stage <i>clear</i></b><span>${SS.st.name}</span>`);
+  setTimeout(()=>{if(G.runId===tok&&G.mode==='story')storyFinish()},2600);
+}
+function storyLose(){if(SS.end)return;SS.end=true;SS.res={win:false,time:G.time,kills:G.kills,hp:0};storyFinish()}
+async function storyFinish(){
+  const st=SS.st,res=SS.res,prev=doneOf(st.id),first=!(prev&&prev.n);
+  res.rw=storyReward(st,res,prev);
+  res.gain=grant(SV.s,res.rw.shards,'story '+st.id,G.runId,Date.now());
+  if(res.win){recordStage(SV.s,st.id,st,res);const i=stIdx(st.id);if(STAGES[i+1]){SS.sel=i+1;SV.s.story.cur=STAGES[i+1].id}}
+  persist();enterMenus();
+  if(res.win&&first&&STORY_DLG[st.id+'.post'])await playDialogue(st.id+'.post');
+  showStoryResults();
+}
+/* start a stage: the intro scene plays until the stage is first cleared (it can be skipped), retry goes straight in */
+async function storyPlay(id,withDlg){
+  const i=stIdx(id);if(!isOpen(i)||SS.busy)return;SS.busy=true;audio();
+  SS.st=STAGES[i];SS.sel=i;SV.s.story.cur=id;persist();
+  const d=doneOf(id);
+  if(withDlg&&!(d&&d.n)&&STORY_DLG[id+'.pre'])await playDialogue(id+'.pre');
+  SS.busy=false;G.mode='story';G.stage=SS.st;startGame();storyBegin();
+}
+/* pause > restart inside a story run */
+function storyRetry(){G.mode='story';reset();storyBegin();storyBanner()}
+
+/* ---- chapter map ---- */
+function openStory(){if(SS.busy)return;audio();const i=stIdx(SV.s.story.cur);SS.sel=isOpen(i)?i:0;SCR.go('story')}
+function renderStory(){
+  const done=SV.s.story.done;
+  $('smH').innerHTML=`chapter ${CHAPTER.n} <b>${CHAPTER.name}</b>`;
+  $('smR').innerHTML=STAGES.map((s,i)=>{const d=done[s.id],op=isOpen(i),c=['sn',d&&d.n?'done':op?'open':'lock',s.obj.type==='boss'?'boss':'',i===SS.sel?'on':''].join(' ');
+    return `<button class="${c}" data-i="${i}" aria-label="stage ${s.id}, ${op?s.name:'locked'}"${op?'':' aria-disabled="true"'} aria-pressed="${i===SS.sel}"><span class="mg">${GEM_SVG}</span><i>${op?i+1:LOCK_SVG}</i><span class="ss">${op?[0,1,2].map(k=>STAR_SVG(d&&d.m&(1<<k))).join(''):''}</span></button>`}).join('');
+  const s=STAGES[SS.sel],d=done[s.id],best=d&&d.n?(s.obj.type==='survive'?` · best ${d.k} kills`:` · best ${fmt(d.t)}`):'';
+  $('smD').innerHTML=`<div class="smI"><h3>${s.name}</h3><p>${objText(s)}${best}</p><ul class="smG">${s.stars.map((g,k)=>`<li>${STAR_SVG(d&&d.m&(1<<k))}${goalText(g)}</li>`).join('')}</ul></div>`+
+    `<div class="smP"><button class="gb pri" id="smPlay">play</button><small>${d&&d.n?'clear':'first clear'} <b>+${d&&d.n?s.reward.again:s.reward.first}</b></small></div>`;
+  $('smPlay').onclick=()=>storyPlay(s.id,true);
+}
+function storySel(i){
+  if(!isOpen(i)){const b=$('smR').children[i];if(b)b.animate([{translate:'0 0'},{translate:'-6px 0'},{translate:'6px 0'},{translate:'-4px 0'},{translate:'0 0'}],{duration:320,easing:'ease-out'});return}
+  if(i===SS.sel)return;SS.sel=i;SV.s.story.cur=STAGES[i].id;renderStory();
+  $('smD').animate([{opacity:.4,translate:'0 8px'},{opacity:1,translate:'0 0'}],{duration:240,easing:'cubic-bezier(.2,.8,.2,1)'});
+}
+$('smR').addEventListener('click',e=>{const b=e.target.closest('.sn');if(!b)return;audio();storySel(+b.dataset.i)});
+$('smBack').onclick=()=>SCR.go('modes');
+
+/* ---- results ---- */
+function showStoryResults(){
+  const st=SS.st,res=SS.res,i=stIdx(st.id),nx=STAGES[i+1],win=res.win;
+  $('srH').innerHTML=win?'stage <b>clear</b>':'you <b>fell</b>';
+  $('srN').textContent=`${st.id} · ${st.name}`;
+  $('srS').innerHTML=win?st.stars.map((g,k)=>`<div class="${res.rw.met[k]?'on':''}"><span class="mg">${GEM_SVG}</span><span>${goalText(g)}</span></div>`).join(''):'';
+  $('srS').style.display=win?'':'none';
+  $('srT').innerHTML=`<span>time <b>${fmt(res.time)}</b></span><span>kills <b>${res.kills}</b></span>`;
+  $('srG').innerHTML=res.gain?`<b>${shardsHTML(res.gain)}</b><small>${res.rw.parts.map(p=>`${p[0]} +${p[1]}`).join(' · ')}</small>`:'';
+  $('srG').style.display=res.gain?'':'none';
+  const retry=()=>storyPlay(st.id,false),stages=()=>SCR.go('story');
+  SS.act=win&&nx&&isOpen(i+1)?{a:['next stage',()=>storyPlay(nx.id,true)],b:['retry',retry]}:win?{a:['stages',stages],b:['retry',retry]}:{a:['retry',retry],b:['stages',stages]};
+  $('srA').textContent=SS.act.a[0];$('srB').textContent=SS.act.b[0];
+  SCR.go('sres');
+  if(win){hero.play('jump2');setTimeout(()=>{if(UI.scr==='sres')hero.play('idle3')},1300)}else hero.play('idle2');
+  if(win)$('srS').querySelectorAll('div.on .mg').forEach((m,k)=>m.animate([{transform:'scale(0)'},{transform:'scale(1.25)',offset:.7},{transform:'scale(1)'}],{duration:420,delay:300+k*160,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'}));
+}
+$('srA').onclick=()=>SS.act&&SS.act.a[1]();
+$('srB').onclick=()=>SS.act&&SS.act.b[1]();
+$('srL').onclick=()=>{menuHero();SCR.go('lobby')};
+
+/* ---- dialogue: runs in menu state (G.title) with the 3D chibis as speakers; tap / Enter advances, skip ends ---- */
+Object.assign(PALS,{hollow:['#a8adb4','#3d4148','#c3c7cc','#4a4f57']});
+const DL={on:false,sc:null,id:null,i:-1,n:0,ty:0,res:null,npc:{},spk:null,animT:0};
+function npcChibi(k){
+  if(DL.npc[k])return DL.npc[k];
+  const c=buildGemChibi({palette:CAST[k].pal,joints:true});c.g.visible=false;scene.add(c.g);
+  const ms=[];c.g.traverse(o=>{if(o.isMesh&&o.material.isShaderMaterial){o.castShadow=true;ms.push(o)}});ms.forEach(o=>addHull(o,.1,OL_BLACK));
+  return DL.npc[k]=c;
+}
+const actorOf=k=>k==='sword'?hero:k==='bow'?hero2:npcChibi(k);
+function playDialogue(id){
+  const sc=STORY_DLG[id];if(!sc)return Promise.resolve();
+  return new Promise(res=>{
+    Object.assign(DL,{on:true,sc,id,i:-1,n:0,ty:0,res,spk:null,animT:0});
+    hero.setPalette(skinOf('sword'));hero2.setPalette(skinOf('bow'));setWeapon('sword');setKnight(true);setScout(false);
+    sword.visible=bow.visible=false;backSword.visible=true;backBow.visible=false;
+    hero.g.visible=hero2.g.visible=false;for(const k in DL.npc)DL.npc[k].g.visible=false;
+    sc.cast.forEach(k=>{const a=actorOf(k);a.g.visible=true;a.g.scale.setScalar(1);a.play('idle')});
+    G.pk=.3;cinBars(true);SCR.go('dlg');
+    $('dlg').animate([{opacity:0},{opacity:1}],{duration:300});
+    dlgNext();
+  });
+}
+function dlgNext(){
+  if(!DL.on)return;const L=DL.sc.lines;
+  if(DL.i>=0&&DL.n<L[DL.i].text.length){DL.n=L[DL.i].text.length;dlgText();return}
+  DL.i++;if(DL.i>=L.length){dlgEnd();return}
+  const l=L[DL.i],c=CAST[l.who],pal=PALS[c.pal||skinOf(l.who)];
+  DL.n=0;DL.ty=0;DL.spk=l.who;
+  $('dlN').textContent=c.name;$('dlN').style.setProperty('--nc',pal[0]);dlgText();
+  const a=actorOf(l.who);a.play(l.anim||'idle');DL.animT=l.anim?1.6:0;
+  $('dlN').animate([{transform:'translateY(-50%) scale(.85)'},{transform:'translateY(-50%) scale(1)'}],{duration:220,easing:'cubic-bezier(.2,.8,.2,1.4)'});
+}
+/* typed text keeps its full size: the rest of the line is laid out but hidden, so the card never jumps */
+function dlgText(){const t=DL.sc.lines[DL.i].text;$('dlT').innerHTML=escH(t.slice(0,DL.n))+'<span>'+escH(t.slice(DL.n))+'</span>';$('dlg').classList.toggle('typing',DL.n<t.length)}
+function dlgEnd(){
+  if(!DL.on)return;DL.on=false;SV.s.story.seen[DL.id]=1;persist();cinBars(false);
+  for(const k in DL.npc)DL.npc[k].g.visible=false;
+  pickCleanup();menuHero();$('dlg').style.display='none';
+  const r=DL.res;DL.res=null;if(r)r();
+}
+function dlgTick(raw,t){
+  if(!DL.on)return;
+  const L=DL.sc.lines[DL.i];
+  if(L&&DL.n<L.text.length){DL.ty+=raw*48;const n=Math.min(L.text.length,Math.floor(DL.ty));if(n!==DL.n){DL.n=n;dlgText()}}
+  if(DL.animT>0){DL.animT-=raw;if(DL.animT<=0)actorOf(DL.spk).play('idle')}
+  /* cast stands in a row just in front of the camera target, framed between the top bar and the dialogue card */
+  const cast=DL.sc.cast,n=cast.length,gap=n>2?2.4:3.2,rx=Math.cos(YAW),rz=-Math.sin(YAW),bx=Math.sin(YAW)*.3,bz=Math.cos(YAW)*.3,sj=cast.indexOf(DL.spk);
+  cast.forEach((k,j)=>{
+    const a=actorOf(k),o=(j-(n-1)/2)*gap,on=k===DL.spk,kk=1-Math.exp(-10*raw);
+    a.g.position.set(P.x+rx*o+bx,0,P.z+rz*o+bz);
+    const turn=sj<0||on?0:(sj>j?.45:-.45);
+    a.g.rotation.y=angLerp(a.g.rotation.y,YAW+turn+(on?Math.sin(t*1.3)*.08:0),1-Math.exp(-6*raw));
+    a.g.scale.setScalar(a.g.scale.x+((on?1.1:.95)-a.g.scale.x)*kk);
+    a.update(raw);
+  });
+  if(cast.includes('sword')){const ar=armR.rotation,er=elR.rotation;armL.rotation.set(ar.x,-ar.y,-ar.z);elL.rotation.set(er.x,-er.y,-er.z);armR.rotation.set(0,0,armR.userData.s*.1);elR.rotation.set(-.12,0,0)}
+}
+$('dlg').addEventListener('click',()=>dlgNext());
+$('dlSkip').addEventListener('click',e=>{e.stopPropagation();dlgEnd()});
+/* character select: the 3D pick scene. Picking (or back) returns to the lobby; skins save per character */
+function showClass(){
+  G.cls=SV.s.sel.char;
+  hero.setPalette(skinOf('sword'));hero2.setPalette(skinOf('bow'));setKnight(true);setScout(false);
+  if(G.tCls==='bow'){hero2.g.rotation.y=hero.g.rotation.y;hero2.g.position.set(P.x,0,P.z)}
+  const from=$(SCR_EL[UI.scr]||'lobby');
+  if(from&&from.style.display!=='none')from.animate([{opacity:1},{opacity:0}],{duration:250}).onfinish=()=>{if(UI.scr==='chars')from.style.display='none'};
+  setScr('chars');
+  $('cls').style.display='grid';G.pick=true;G.pk=0;G.pickTo='lobby';G.clsShown=null;G.clsHot=false;G.clsArm=performance.now()+900;markCls(G.cls);renderSkins();
+  document.querySelectorAll('#cls .cl').forEach(b=>b.classList.remove('on'));
+}
+function pickDone(){SV.s.sel.char=G.cls;pickCleanup();menuHero();SCR.go('lobby')}
+$('clBack').onclick=()=>{G.cls=SV.s.sel.char;pickCleanup();menuHero();$('cls').style.display='none';SCR.go('lobby')};
+function renderSkins(){
+  for(const box of document.querySelectorAll('#cls .skn')){
+    const c=box.dataset.c,on=skinOf(c);
+    box.innerHTML=Object.keys(PALS).filter(k=>SV.s.skins.owned[k]).map(k=>{const p=PALS[k];
+      return `<button data-k="${k}" class="${k===on?'on':''}" aria-label="${k}" aria-pressed="${k===on}" style="--c1:${p[2]};--c2:${p[0]};--c3:color-mix(in srgb,${p[0]},${p[1]});--c4:${p[3]};--c5:${p[1]}">${GEM_SVG}</button>`}).join('');
+  }
+}
+document.querySelectorAll('#cls .skn').forEach(box=>box.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b||G.going!=null)return;
+  const c=box.dataset.c,k=b.dataset.k,h=c==='bow'?hero2:hero;audio();
+  SV.s.chars[c].skin=k;try{localStorage.setItem('gemArenaPal',k)}catch(er){}persist();
+  G.clsHot=true;markCls(c);h.setPalette(k);h.play('jump2');renderSkins();
+}));
+function markCls(c){if(G.clsShown!==c){G.clsShown=c;(c==='sword'?hero:hero2).play('idle');(c==='sword'?hero2:hero).play('idle')}G.cls=c;setWeapon(c);setKnight(true);setScout(false);document.querySelectorAll('#cls .cl').forEach(b=>b.classList.toggle('on',b.dataset.c===c))}
+function pickClass(c){if(G.going!=null||!G.pick)return;G.goOn=G.clsHot&&G.cls===c&&PK.onc===c?c:null;G.goEnd=null;markCls(c);try{localStorage.setItem('gemArenaCls',c)}catch(e){}SV.s.sel.char=c;persist();G.going=0;const cl=$('cls');cl.animate([{opacity:1},{opacity:0}],{duration:350,fill:'forwards'}).onfinish=a=>{cl.style.display='none';a.target.cancel()}}
+document.querySelectorAll('#cls .cl').forEach(b=>{b.onclick=()=>pickClass(b.dataset.c);b.onpointermove=()=>{if(performance.now()<G.clsArm||(G.clsHot&&G.cls===b.dataset.c))return;G.clsHot=true;markCls(b.dataset.c)};b.onpointerleave=e=>{if(e.relatedTarget&&e.relatedTarget.closest&&e.relatedTarget.closest('#cls .cl'))return;G.clsHot=false;G.clsShown=null;b.classList.remove('on')}});
+let meWas=null,meSel=null;
+function toggleMe(){$('me').classList.contains('on')?closeMe():openMe()}
+function openMe(){if(G.title||!P.alive||$('lvl').style.display==='grid'||$('pause').style.display==='grid')return;meWas=G.paused;G.paused=true;keys.clear();joy.x=joy.y=0;meSel=null;$('me').classList.add('on');renderMe()}
+function closeMe(){if(!$('me').classList.contains('on'))return;$('me').classList.remove('on');G.paused=!!meWas;meWas=null}
+function renderMe(){const w=P.weapon,W=WEAP[w],atk=Math.round(W.dmg*ATKM()*(1+.2*U.dmg)),aps=(1+.15*U.speed)*(P.buff&&P.buff.type==='haste'?1.4:1)/(W.len+W.cd),cc=Math.min(100,U.crit*10);
+  const row=(a,b)=>`<span>${a}</span><b>${b}</b>`,ico=k=>`<svg viewBox="0 0 24 24">${ACI[k]||SKI[k]||''}</svg>`;
+  const st=[];if(P.burn>0)st.push('burning');if(P.chill>0)st.push('slowed');if(P.buff)st.push(BUFFS[P.buff.type][0]+' '+Math.ceil(P.buff.t)+'s');if(P.shield>0)st.push('shield ×'+P.shield);
+  const learned=Object.keys(U).filter(k=>U[k]&&UPS[k]&&UPS[k][4]),loose=learned.filter(k=>!P.slots.includes(k)),passive=Object.keys(U).filter(k=>U[k]&&UPS[k]&&!UPS[k][4]);
+  $('me').querySelector('h2').innerHTML=`${w==='sword'?'swordsman':'archer'} <b>lv ${P.lv}</b>`;
+  $('meB').innerHTML=`<section><h3>stats</h3><div class="sg">${row('attack',atk)}${row('skill power','×'+(SKM()).toFixed(1))}${row('attacks per second',aps.toFixed(1))}${row('crit',cc+'% · ×'+(2+.25*U.critd).toFixed(2))}${row('range',rangeOf().toFixed(1)+' m')}${w==='bow'?row('arrows per shot',1+U.multi)+row('pierce',U.pierce):''}${row('move speed',moveSP().toFixed(1)+' m/s')}${row('roll',(Math.max(12,moveSP()*1.7)*.34).toFixed(1)+' m · '+(.95*Math.pow(.7,U.roll)).toFixed(2)+'s')}${row('max hp',P.max)}${row('skill cooldown','−'+Math.round((1-CDM())*100)+'%')}${row('ultimate charge','+'+25*U.nova+'%')}</div></section>
+  <section><h3>status</h3><div class="bag">${st.length?st.map(x=>`<span>${x}</span>`).join(''):'<span>nothing on you</span>'}</div></section>
+  <section><h3>skill slots</h3><div class="sl">${Array.from({length:SLOTS},(_,i)=>{const k=P.slots[i];return k?`<button data-slot="${i}" class="${meSel?'':''}"><kbd>${KEYS[i]}</kbd>${ico(k)}${UPS[k][0]} ${U[k]}</button>`:`<button data-slot="${i}" class="empty"><kbd>${KEYS[i]}</kbd>empty</button>`}).join('')}</div>
+  ${loose.length?`<p class="hint">${meSel?'now tap a slot to put '+UPS[meSel][0]+' there':'tap a skill, then a slot, to equip it'}</p><div class="bag" style="margin-top:8px">${loose.map(k=>`<button data-loose="${k}" class="${meSel===k?'sel':''}">${ico(k)}${UPS[k][0]} ${U[k]}</button>`).join('')}</div>`:''}</section>
+  ${passive.length?`<section><h3>upgrades</h3><div class="bag">${passive.map(k=>`<span>${UPS[k][0]}${U[k]>1?' ×'+U[k]:''}</span>`).join('')}</div></section>`:''}`}
+$('meB').addEventListener('click',e=>{const l=e.target.closest('[data-loose]'),sl=e.target.closest('[data-slot]');
+  if(l){meSel=meSel===l.dataset.loose?null:l.dataset.loose;if(meSel&&P.slots.length<SLOTS){P.slots.push(meSel);meSel=null;renderActs()}renderMe();return}
+  if(sl&&meSel){P.slots[+sl.dataset.slot]=meSel;meSel=null;renderActs();renderMe()}});
+$('meX').onclick=closeMe;$('stB').addEventListener('pointerdown',e=>{e.preventDefault();toggleMe()});
+function togglePause(){if(G.title||!P.alive||$('lvl').style.display==='grid')return;closeMe();const on=$('pause').style.display!=='grid';$('pause').style.display=on?'grid':'none';G.paused=on;keys.clear();joy.x=joy.y=0}
+$('pz').addEventListener('pointerdown',e=>{e.preventDefault();togglePause()});$('resume').onclick=togglePause;$('restart').onclick=()=>{if(G.mode==='story'){storyRetry();return}survQuit();reset()};$('toTitle').onclick=()=>{survQuit();toLobby()};
+

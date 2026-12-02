@@ -1,4 +1,5 @@
 // Parity harness for the index.html split. Usage: node gem-arena/tests/parity.mjs > out.json
+// Options: PARITY_SIZE=430x932 (other viewport; output then differs from baseline.json), --offline (service worker check).
 // Serves the repo root on 127.0.0.1, opens it in headless Chrome (844x390, muted) with a seeded
 // Math.random, a virtual clock and fake timers, then plays a scripted session and prints a state
 // fingerprint. Two runs of the same code must print identical JSON.
@@ -21,10 +22,11 @@ const srv = createServer(async (req, res) => {
 }).listen(0, '127.0.0.1');
 await new Promise(r => srv.once('listening', r));
 const BASE = `http://127.0.0.1:${srv.address().port}`;
+const [VW, VH] = (process.env.PARITY_SIZE || '844x390').split('x').map(Number);
 
 const prof = await mkdtemp(join(tmpdir(), 'ga-parity-'));
 const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${prof}`, '--mute-audio', '--no-first-run', '--no-default-browser-check',
-  '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--window-size=844,390', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+  '--use-angle=swiftshader', '--enable-unsafe-swiftshader', `--window-size=${VW},${VH}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
 const wsUrl = await new Promise((ok, no) => { let buf = ''; chrome.stderr.on('data', d => { buf += d; const m = buf.match(/DevTools listening on (ws:\S+)/); if (m) ok(m[1]) }); setTimeout(() => no(new Error('chrome did not start')), 15000) });
 const port = new URL(wsUrl).port;
 const tgt = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json();
@@ -80,7 +82,7 @@ try {
   await send('Network.enable');
   await send('Runtime.enable');
   await send('Page.enable');
-  await send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 1, mobile: false });
+  await send('Emulation.setDeviceMetricsOverride', { width: VW, height: VH, deviceScaleFactor: 1, mobile: false });
   await send('Page.addScriptToEvaluateOnNewDocument', { source: SHIM });
   await send('Page.navigate', { url: `${BASE}/gem-arena/index.html?mute` });
   const t0 = Date.now();
@@ -91,6 +93,23 @@ try {
   await new Promise(r => setTimeout(r, 1500)); // let sound fetches settle (they do not touch game state)
   if (process.env.PARITY_LOG) process.stderr.write(`${(Date.now() - T_START) / 1000}s booted\n`);
   if (process.env.PARITY_DEBUG) { await send('Debugger.enable'); setTimeout(() => ws.send(JSON.stringify({ id: 99999, method: 'Debugger.pause' })), 20000) }
+  if (process.argv.includes('--offline')) { // service worker check: load once, stop the server, reload from the cache
+    const t1 = Date.now();
+    while (!(await evalJS('!!navigator.serviceWorker.controller'))) {
+      if (Date.now() - t1 > 30000) throw new Error('service worker never took control');
+      if (await evalJS('navigator.serviceWorker.getRegistration().then(r=>!!(r&&r.active))')) await send('Page.reload');
+      await new Promise(r => setTimeout(r, 1000));
+    }
+    await new Promise(r => setTimeout(r, 3000));
+    srv.close(); srv.closeAllConnections();
+    await send('Page.reload');
+    const t2 = Date.now();
+    while (!(await evalJS('!!(window.__arena&&document.body.classList.contains("ready"))').catch(() => false))) {
+      if (Date.now() - t2 > 20000) throw new Error('offline reload did not boot: ' + JSON.stringify(await evalJS('window.__errs||[]').catch(() => [])));
+      await new Promise(r => setTimeout(r, 300));
+    }
+    result = { offline: 'booted', errors: await evalJS('__errs.slice()') };
+  } else
   result = await evalJS(SMOKE);
   result.network = [...new Set(net)].sort();
 } finally {
