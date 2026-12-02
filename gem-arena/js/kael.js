@@ -15,7 +15,10 @@ const KTAG={whirl:'pulled'},KPAY={cleave:['pulled']};
 if(KAEL){const f=document.createElement('div');f.id='kflash';f.style.cssText='position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:30';document.body.appendChild(f);KA.fl=f}
 function kFlash(a=.3){if(!KA.fl)return;KA.fl.animate([{opacity:a},{opacity:0}],{duration:300,easing:'ease-out'})}
 /* the game's own slash streak, tinted fire: this is the only fire look Kael uses */
-function kStreak(x,z,ang,len,w,life=.4,y=1.15){streakFx(x,y,z,ang,len,{life,w});const f=fx[fx.length-1];if(f&&f.mat)f.mat.color.setHex(0xff7a45)}
+function kStreak(x,z,ang,len,w,life=.4,y=1.15,col=0xff7a45){streakFx(x,y,z,ang,len,{life,w});const f=fx[fx.length-1];if(f&&f.mat)f.mat.color.setHex(col)}
+/* a dark warm vignette that closes in during the ultimate so the slashes pop, then opens again */
+function kVig(on){let v=document.getElementById('kvig');if(!v){v=document.createElement('div');v.id='kvig';v.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:29;opacity:0;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 42%,rgba(46,14,0,.62) 100%)';document.body.appendChild(v)}
+  v.animate([{opacity:on?0:1},{opacity:on?1:0}],{duration:on?260:500,fill:'forwards',easing:'ease-out'})}
 function kCrack(x,z,ang,len){let cx=x,cz=z,a=ang;const g=new THREE.Group();
   for(let i=0;i<Math.ceil(len/1.6);i++){const seg=1.2+Math.random()*.6,m=new THREE.Mesh(new THREE.BoxGeometry(.28+Math.random()*.2,.04,seg),new THREE.MeshBasicMaterial({color:0x2a1d14,transparent:true,opacity:.9,depthWrite:false}));
     m.position.set(cx+Math.sin(a)*seg/2,.06,cz+Math.cos(a)*seg/2);m.rotation.y=a;g.add(m);cx+=Math.sin(a)*seg;cz+=Math.cos(a)*seg;a+=rnd(-.35,.35)}
@@ -57,11 +60,25 @@ function kCrush(e){const a=Math.atan2(e.x-P.x,e.z-P.z);popNum(e.x,3.2,e.z,'crush
 {const _cast=castActive;castActive=function(k){const b=(P.acd&&P.acd[k])||0;const r=_cast.apply(this,arguments);if(KAEL&&P.acd&&(P.acd[k]||0)>b){KA.cur=k;KA.curT=G.time;
   if(k==='cleave'){const a=P.face;setTimeout(()=>{if(!P.alive)return;kStreak(P.x+Math.sin(a)*4,P.z+Math.cos(a)*4,a,9,2.4,.45);kFlash(.1);shake=Math.max(shake,.3);sfx('nova');KA.lanes.push({x:P.x,z:P.z,a,t:0,life:4,sk:0,tk:0,...kMagma(P.x,P.z,a)})},260)}}
   return r}}
-/* ---- the ultimate: inferno rush, no camera moves ---- */
+/* ---- the ultimate: inferno rush, no camera moves ----
+   wind-up (blade gathers fire, the edges darken, time slows) -> three cuts, each a big crossing fire slash with a white-hot core, speed lines and an X on every enemy it passes
+   -> the finish: one huge diagonal slash through him that splits the ground into lava (the same pulsing magma rocks as the cleave) */
 {const _tn=tryNova;tryNova=function(){
   if(!KAEL||P.weapon!=='sword'||G.title)return _tn.apply(this,arguments);
   if(!P.alive||P.charge<1||G.paused||KA.ult)return;if(skBusy()||P.roll>0){P.qk='ULT';return}
-  P.charge=0;tallyStart(1);sfx('levelUp');startMove('rush');P.mv.lv=2;P.inv=Math.max(P.inv,.5);KA.ult={t:0,n:0,pk:0};KA.cur='rush';KA.curT=G.time;popNum(P.x,3.4,P.z,'inferno rush','dot','#ffffff')}}
+  P.charge=0;tallyStart(1);sfx('levelUp');P.inv=Math.max(P.inv,.7);G.noAttack=true;G.slowmo=.4;KA.ult={t:0,n:0,pk:0,ph:'wind',wk:0};KA.cur='rush';KA.curT=G.time;kVig(true);popNum(P.x,3.4,P.z,'inferno rush','dot','#ffffff')}}
+{const _c2=castActive;castActive=function(k){if(KA.ult&&KA.ult.ph==='wind')return;return _c2.apply(this,arguments)}}
+function kCut(i){const a=P.face+(i-2)*.9,sx=Math.sin(a),sz=Math.cos(a);
+  kStreak(P.x+sx*4,P.z+sz*4,a,12,2.4,.45,1.2);kStreak(P.x+sx*4,P.z+sz*4,a,12,.7,.4,1.25,0xfff2d0); // fire slash with a white-hot core
+  kStreak(P.x+sx*4+Math.cos(a)*.5,P.z+sz*4-Math.sin(a)*.5,a+.35,8,1.1,.3,1.2);
+  for(const o of[-1.3,1.3])kStreak(P.x-sx*2.4+Math.cos(a)*o,P.z-sz*2.4-Math.sin(a)*o,a,6,.3,.3,1); // speed lines
+  for(const e of enemies){if(!kAlive(e)||Math.hypot(e.x-P.x,e.z-P.z)>5.5)continue;const ea=Math.atan2(e.x-P.x,e.z-P.z);kStreak(e.x,e.z,ea+.8,5,1.3,.3,1.1);kStreak(e.x,e.z,ea-.8,5,1.3,.3,1.1)} // an X on whoever it passes
+  hs(.05);shake=Math.max(shake,.32);sfx('swing');sfx('nova')}
+function kFinish(){const a=P.face+.8,sx=Math.sin(a),sz=Math.cos(a);G.slowmo=.28;hs(.17);shake=Math.max(shake,.75);sfx('nova');sfx('levelUp');kFlash(.14);
+  kStreak(P.x,P.z,a,26,4.6,.7,1.3);kStreak(P.x,P.z,a,26,1.1,.6,1.35,0xfff2d0);kStreak(P.x,P.z,a+1.57,10,.9,.4,1.25,0xffc247);
+  for(const dir of[0,Math.PI])KA.lanes.push({x:P.x,z:P.z,a:a+dir,t:0,life:3,sk:0,tk:0,...kMagma(P.x,P.z,a+dir)});
+  kCrack(P.x,P.z,a,12);kCrack(P.x,P.z,a+Math.PI,12);
+  for(const e of enemies){if(!kAlive(e))continue;const dx=e.x-P.x,dz=e.z-P.z,al=Math.abs(dx*sx+dz*sz),pe=Math.abs(dx*sz-dz*sx);if(al<13&&pe<2.2+e.T.r){kHit(e,110,{x:P.x,z:P.z,kb:9,el:'fire',bonus:1,kind:'sword'});e.stun=Math.max(e.stun||0,.8)}}}
 function kaelTick(dt,raw){
   kaelFx(raw||dt);
   if(G.title||G.paused||!P.alive||P.weapon!=='sword')return;
@@ -76,14 +93,14 @@ function kaelTick(dt,raw){
   // slow: an enemy in the fire lane keeps only part of the ground it would cover this step
   for(const e of enemies){if(!kAlive(e)){e.kpx=undefined;continue}
     if(e.kSlow>G.time&&e.kpx!==undefined){e.x-=(e.x-e.kpx)*.45;e.z-=(e.z-e.kpz)*.45}e.kpx=e.x;e.kpz=e.z}
-  // inferno rush: fire slash trails behind him while he runs, a flare at each cut, and a burst of fire slashes at the end
+  // inferno rush
   const u=KA.ult;if(u){u.t+=(raw||dt);
-    if(P.mv){u.pk-=dt;if(u.pk<=0){u.pk=.12;kStreak(P.x-Math.sin(P.face)*2.4,P.z-Math.cos(P.face)*2.4,P.face,5,.9,.3,.6)}}
-    for(const tt of[.18,.42,.66]){const i=[.18,.42,.66].indexOf(tt)+1;if(u.t>=tt&&u.n<i){u.n=i;kStreak(P.x+Math.sin(P.face+(i-2)*.9)*4,P.z+Math.cos(P.face+(i-2)*.9)*4,P.face+(i-2)*.9,9,1.1,.4,.8);shake=Math.max(shake,.2)}}
-    if(!P.mv&&u.t>.5&&!u.done){u.done=true;shake=Math.max(shake,.5);hs(.1);sfx('nova');
-      for(let j=0;j<8;j++){const a=j/8*6.283;kStreak(P.x+Math.sin(a)*3.6,P.z+Math.cos(a)*3.6,a,6,1.1,.45,.9)}
-      for(const e of enemies)if(kAlive(e)&&Math.hypot(e.x-P.x,e.z-P.z)<4.6+e.T.r){kHit(e,95,{x:P.x,z:P.z,kb:8,el:'fire',bonus:1,kind:'sword'});e.stun=Math.max(e.stun||0,.6)}
-      KA.ult=null}}
+    if(u.ph==='wind'){u.wk-=dt;if(u.wk<=0){u.wk=.05;for(let j=0;j<3;j++){const a=Math.random()*6.283;kStreak(P.x+Math.sin(a)*3.4,P.z+Math.cos(a)*3.4,a,3,.5,.22,1.1+Math.random()*.6)}} // fire slashes streaming in toward the blade
+      if(u.t>=.4){u.ph='run';u.t=0;u.n=0;G.noAttack=false;startMove('rush');P.mv.lv=2;P.inv=Math.max(P.inv,.5)}}
+    else{
+      if(P.mv){u.pk-=dt;if(u.pk<=0){u.pk=.1;kStreak(P.x-Math.sin(P.face)*2.6,P.z-Math.cos(P.face)*2.6,P.face,5,.8,.3,.6)}}
+      for(const tt of[.18,.42,.66]){const i=[.18,.42,.66].indexOf(tt)+1;if(u.t>=tt&&u.n<i){u.n=i;kCut(i)}}
+      if(!P.mv&&u.t>.5&&!u.done){u.done=true;kFinish();kVig(false);setTimeout(()=>{KA.ult=null},300)}}}
 }
 function kaelCam(){} // an A rank ultimate does not take the camera
 /* ---- the lab: the tlw page runs the real game, invulnerable with the ultimate always ready, and talks to it by message ---- */
