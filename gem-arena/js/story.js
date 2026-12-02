@@ -75,8 +75,9 @@ async function storyPlay(id,withDlg){
   const i=stIdx(id);if(!isOpen(i)||SS.busy)return;SS.busy=true;audio();
   SS.st=STAGES[i];SS.sel=i;SV.s.story.cur=id;persist();
   const d=doneOf(id);
-  if(withDlg&&!(d&&d.n)&&STORY_DLG[id+'.pre'])await playDialogue(id+'.pre');
-  SS.busy=false;G.mode='story';G.stage=SS.st;startGame();storyBegin();
+  const cut=id==='1-1'&&withDlg&&(CTS.force||!(d&&d.n));
+  if(cut)await playCutscene(id);else if(withDlg&&!(d&&d.n)&&STORY_DLG[id+'.pre'])await playDialogue(id+'.pre');
+  SS.busy=false;G.mode='story';G.stage=SS.st;startGame();storyBegin();if(cut)cutHandoff();
 }
 /* pause > restart inside a story run */
 function storyRetry(){G.mode='story';reset();storyBegin();storyBanner()}
