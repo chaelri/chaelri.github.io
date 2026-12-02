@@ -117,7 +117,7 @@ function kGroundX(x,z,a){const g=new THREE.Group();g.position.set(x,.1,z);
   scene.add(g);KA.cracks.push({g,t:0,life:1.3})}
 function kXFx(x,z,v){const a=YAW,O=[0,Math.PI/2]; // the game camera is fixed at 45 degrees; a streak at the camera yaw and one square to it draw as a true X on screen
  
-  if(v==='1'){slashFx(false,.65,2.1,1);setTimeout(()=>slashFx(false,-.65,2.1,-1),75);for(const o of O){kStreak(x,z,a+o,11,.5,.35,1.25,0xffffff);kStreak(x,z,a+o,11,1.1,.4,1.2)}}
+  if(v==='1'){slashFx(false,.65,2.1,1);setTimeout(()=>slashFx(false,-.65,2.1,-1),75)}
   else if(v==='2'){for(const o of O){kStreak(x,z,a+o,9,.9,.4,1.2);kStreak(x,z,a+o,9,.25,.35,1.25,0xffffff)}}
   else if(v==='3'){kGroundX(x,z,a);for(const o of O)kStreak(x,z,a+o,6,.5,.25,1.1)}
   else{for(const o of O)kStreak(x,z,a+o,9,.3,.3,1.2,0xfff2d0);setTimeout(()=>{for(const o of O){kStreak(x,z,a+o,9,1.9,.4,1.2);kStreak(x,z,a+o,9,.5,.3,1.25,0xffffff)}kFlash(.2)},170)}
