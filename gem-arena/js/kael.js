@@ -26,7 +26,7 @@ function kCrack(x,z,ang,len){let cx=x,cz=z,a=ang;const g=new THREE.Group();
 const KC1=new THREE.Color('#c4491a'),KC2=new THREE.Color('#ffa23c'),KRG=new THREE.IcosahedronGeometry(.55,0);
 /* magma rocks: low faceted slabs that stay where the cleave landed and pulse like hot lava; whoever steps on them burns */
 function kMagma(x,z,a){const mat=gemMat('#ffa23c','#7a2a0e',.3),rocks=[];
-  for(let j=0;j<8;j++)for(const side of[-1,1]){if(Math.random()<.25)continue;const d=1.8+j*1.15+rnd(-.2,.2),lat=side*(.35+Math.random()*.9),px=x+Math.sin(a)*d+Math.cos(a)*lat,pz=z+Math.cos(a)*d-Math.sin(a)*lat,sc=.7+Math.random()*.6;
+  for(let j=0;j<8;j++)for(const side of[-1,1]){const d=1.8+j*1.25+rnd(-.1,.1),lat=side*(.7+Math.random()*.25),px=x+Math.sin(a)*d+Math.cos(a)*lat,pz=z+Math.cos(a)*d-Math.sin(a)*lat,sc=.7+Math.random()*.6;
     const m=new THREE.Mesh(KRG,mat);m.position.set(px,.12,pz);m.rotation.y=Math.random()*6;m.userData.s=[sc*1.25,sc*.45,sc*1.1];m.userData.ap=.28+d*.06;m.userData.hit=false;m.scale.set(0,0,0);addHull(m,.08,OL_BLACK);scene.add(m);rocks.push(m)}
   return{mat,rocks}}
 const kHit=(e,dmg,o)=>{KA.busy=true;hitEnemy(e,dmg*.6,o);KA.busy=false};
@@ -48,7 +48,7 @@ function kaelInit(){P.slots=['whirl','cleave'];for(const k of P.slots)U[k]=Math.
 function kaelSet(){}
 {const _gx=gainXp;gainXp=function(n){if(KAEL&&(G.mode==='story'||LAB))return;return _gx.apply(this,arguments)}} // no xp, so no level-up banner either
 /* ---- combos and heat ---- */
-function kCrush(e){const a=Math.atan2(e.x-P.x,e.z-P.z);popNum(e.x,3.2,e.z,'crush!','dot','#ffffff');kStreak(e.x,e.z,a+.8,6,1.8,.3);kStreak(e.x,e.z,a-.8,6,1.8,.3);kCrack(e.x,e.z,a+rnd(-1,1),5);shake=Math.max(shake,.35);hs(.07);sfx('nova')}
+function kCrush(e){const a=Math.atan2(e.x-P.x,e.z-P.z);popNum(e.x,3.2,e.z,'crush!','dot','#ffffff');shake=Math.max(shake,.35);hs(.07);sfx('nova')}
 {const _hit=hitEnemy;hitEnemy=function(e,base,o){
   if(KAEL&&e&&!KA.busy&&o&&o.x!==undefined&&!e.isRock&&e.state!=='dead'){
     const live=e.kTag&&e.kTag.until>G.time?e.kTag.t:null;
@@ -73,17 +73,11 @@ function kCrush(e){const a=Math.atan2(e.x-P.x,e.z-P.z);popNum(e.x,3.2,e.z,'crush
   if(!P.alive||P.charge<1||G.paused||KA.ult)return;if(skBusy()||P.roll>0){P.qk='ULT';return}
   P.charge=0;tallyStart(1);sfx('levelUp');P.inv=Math.max(P.inv,.7);G.noAttack=true;G.slowmo=.4;KA.ult={t:0,n:0,pk:0,ph:'wind',wk:0};KA.cur='rush';KA.curT=G.time;kVig(true);popNum(P.x,3.4,P.z,'inferno rush','dot','#ffffff')}}
 {const _c2=castActive;castActive=function(k){if(KA.ult&&KA.ult.ph==='wind')return;return _c2.apply(this,arguments)}}
-function kCut(i){const a=P.face+(i-2)*.9,sx=Math.sin(a),sz=Math.cos(a);
-  kStreak(P.x+sx*4,P.z+sz*4,a,12,2.4,.45,1.2);kStreak(P.x+sx*4,P.z+sz*4,a,12,.7,.4,1.25,0xfff2d0); // fire slash with a white-hot core
-  kStreak(P.x+sx*4+Math.cos(a)*.5,P.z+sz*4-Math.sin(a)*.5,a+.35,8,1.1,.3,1.2);
-  for(const o of[-1.3,1.3])kStreak(P.x-sx*2.4+Math.cos(a)*o,P.z-sz*2.4-Math.sin(a)*o,a,6,.3,.3,1); // speed lines
-  for(const e of enemies){if(!kAlive(e)||Math.hypot(e.x-P.x,e.z-P.z)>5.5)continue;const ea=Math.atan2(e.x-P.x,e.z-P.z);kStreak(e.x,e.z,ea+.8,5,1.3,.3,1.1);kStreak(e.x,e.z,ea-.8,5,1.3,.3,1.1)} // an X on whoever it passes
-  hs(.05);shake=Math.max(shake,.32);sfx('swing');sfx('nova')}
-function kFinish(){const a=P.face+.8,sx=Math.sin(a),sz=Math.cos(a);G.slowmo=.28;hs(.17);shake=Math.max(shake,.75);sfx('nova');sfx('levelUp');kFlash(.14);
-  kStreak(P.x,P.z,a,26,4.6,.7,1.3);kStreak(P.x,P.z,a,26,1.1,.6,1.35,0xfff2d0);kStreak(P.x,P.z,a+1.57,10,.9,.4,1.25,0xffc247);
-  for(const dir of[0,Math.PI])KA.lanes.push({x:P.x,z:P.z,a:a+dir,t:0,life:3,sk:0,tk:0,...kMagma(P.x,P.z,a+dir)});
-  kCrack(P.x,P.z,a,12);kCrack(P.x,P.z,a+Math.PI,12);
-  for(const e of enemies){if(!kAlive(e))continue;const dx=e.x-P.x,dz=e.z-P.z,al=Math.abs(dx*sx+dz*sz),pe=Math.abs(dx*sz-dz*sx);if(al<13&&pe<2.2+e.T.r){kHit(e,110,{x:P.x,z:P.z,kb:9,el:'fire',bonus:1,kind:'sword'});e.stun=Math.max(e.stun||0,.8)}}}
+/* each cut is the game's own rush slash (it already follows his body, fire coloured); we only add the impact: a hit stop, a shake and a sound */
+function kCut(i){hs(.05);shake=Math.max(shake,.3);sfx('swing');sfx('nova')}
+/* the finish: a heavy hit and stun on everything in the cone in front of him, with a long hit stop; no extra effects, the orange blade is the look */
+function kFinish(){const a=P.face,sx=Math.sin(a),sz=Math.cos(a);G.slowmo=.28;hs(.17);shake=Math.max(shake,.7);sfx('nova');sfx('levelUp');
+  for(const e of enemies){if(!kAlive(e))continue;const dx=e.x-P.x,dz=e.z-P.z,d=Math.hypot(dx,dz);if(d<9+e.T.r&&angDiff(a,Math.atan2(dx,dz))<.95){kHit(e,110,{x:P.x,z:P.z,kb:9,el:'fire',bonus:1,kind:'sword'});e.stun=Math.max(e.stun||0,.8)}}}
 function kaelTick(dt,raw){
   kaelFx(raw||dt);
   if(G.title||G.paused||!P.alive||P.weapon!=='sword')return;
@@ -93,17 +87,16 @@ function kaelTick(dt,raw){
   applyEl('fire');
   if(KA.heat>0){KA.heatT-=dt;if(KA.heatT<=0)KA.heat=0}
   // fire cyclone: fire slash arcs sweep around him and the whirl drags enemies in to just inside the blade's reach
-  if(P.whirlT>0&&KA.cur==='whirl'){KA.ph+=dt*9;KA.hp-=dt;if(KA.hp<=0){KA.hp=.13;const a=KA.ph*1.3;kStreak(P.x+Math.sin(a)*2.3,P.z+Math.cos(a)*2.3,a+1.57,5,1.6,.28,1.1)}
+  if(P.whirlT>0&&KA.cur==='whirl'){KA.ph+=dt*9;KA.hp-=dt;
     for(const e of enemies){if(!kAlive(e))continue;const dx=P.x-e.x,dz=P.z-e.z,d=Math.hypot(dx,dz);if(d<8+e.T.r&&d>2.6){const st=Math.min(8*dt,d-2.6);e.x+=dx/d*st;e.z+=dz/d*st}}}
   // slow: an enemy in the fire lane keeps only part of the ground it would cover this step
   for(const e of enemies){if(!kAlive(e)){e.kpx=undefined;continue}
     if(e.kSlow>G.time&&e.kpx!==undefined){e.x-=(e.x-e.kpx)*.45;e.z-=(e.z-e.kpz)*.45}e.kpx=e.x;e.kpz=e.z}
   // inferno rush
   const u=KA.ult;if(u){u.t+=(raw||dt);
-    if(u.ph==='wind'){u.wk-=dt;if(u.wk<=0){u.wk=.05;for(let j=0;j<3;j++){const a=Math.random()*6.283;kStreak(P.x+Math.sin(a)*3.4,P.z+Math.cos(a)*3.4,a,3,.5,.22,1.1+Math.random()*.6)}} // fire slashes streaming in toward the blade
+    if(u.ph==='wind'){ // a held breath: time slows and the edges darken, then he goes
       if(u.t>=.4){u.ph='run';u.t=0;u.n=0;G.noAttack=false;startMove('rush');P.mv.lv=2;P.inv=Math.max(P.inv,.5)}}
     else{
-      if(P.mv){u.pk-=dt;if(u.pk<=0){u.pk=.1;kStreak(P.x-Math.sin(P.face)*2.6,P.z-Math.cos(P.face)*2.6,P.face,5,.8,.3,.6)}}
       for(const tt of[.18,.42,.66]){const i=[.18,.42,.66].indexOf(tt)+1;if(u.t>=tt&&u.n<i){u.n=i;kCut(i)}}
       if(!P.mv&&u.t>.5&&!u.done){u.done=true;kFinish();kVig(false);setTimeout(()=>{KA.ult=null},300)}}}
 }
