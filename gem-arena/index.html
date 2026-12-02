@@ -2391,6 +2391,10 @@ body #hpFill.low{background:#ff3b52!important}
 body #xpBar{border-radius:0!important;border:3px solid #1c1315;background:transparent!important;height:12px!important;box-sizing:border-box}
 body #xpFill{border-radius:0!important;background:#f5c76b!important;box-shadow:none}
 @media (pointer:coarse),(max-width:760px){body #hpBar,body #bossBar{height:16px!important;border-width:3px}body #xpBar{height:10px!important;border-width:2px}}
+/* level label sits level with the two bars (hp + xp), not with the text row above them */
+body #lvB{align-self:flex-end;height:38px;border-radius:0}
+body #lvB::before{border-radius:0}
+@media (pointer:coarse),(max-width:760px){body #lvB{height:30px}}
 </style>
 <script>
 // installed app plays landscape: Android locks the screen, iOS shows the rotate screen above in portrait
