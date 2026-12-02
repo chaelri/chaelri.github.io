@@ -9,7 +9,7 @@
    Ultimate: inferno rush. The crescent rush (three fast cuts and a spin) with fire slash trails and a burst of fire slashes at the end. No camera moves.
    Story mode has no level-ups, no xp and no dash (every hero rolls). The lab posts messages from the tlw page: {kael:'cast',what:'E'|'R'|'ult'}. */
 const _qk=new URLSearchParams(location.search),KAEL=_qk.has('kael'),LAB=_qk.has('lab');
-const KA={run:-1,ult:null,busy:false,fl:null,heat:0,heatT:0,cur:null,curT:-9,cracks:[],lanes:[],ph:0,hp:0};
+const KA={us:(_qk.get('ult')||'A').toUpperCase(),run:-1,ult:null,busy:false,fl:null,heat:0,heatT:0,cur:null,curT:-9,cracks:[],lanes:[],ph:0,hp:0};
 /* skill combos: the cyclone tags what it drags in as pulled, and the cleave that lands on a pulled enemy crushes it (x1.6 and a crack in the ground) */
 const KTAG={whirl:'pulled'},KPAY={cleave:['pulled']};
 if(KAEL){const f=document.createElement('div');f.id='kflash';f.style.cssText='position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:30';document.body.appendChild(f);KA.fl=f}
@@ -74,16 +74,27 @@ function kCrush(e){const a=Math.atan2(e.x-P.x,e.z-P.z);popNum(e.x,3.2,e.z,'crush
 /* ---- the ultimate: inferno rush, no camera moves ----
    wind-up (blade gathers fire, the edges darken, time slows) -> three cuts, each a big crossing fire slash with a white-hot core, speed lines and an X on every enemy it passes
    -> the finish: one huge diagonal slash through him that splits the ground into lava (the same pulsing magma rocks as the cleave) */
+/* ultimate options (all instant, bounded, no extra effects: the orange blade and the game's own moves)
+   A inferno rush : one crescent rush (three fast cuts and a spin), a hit stop on every cut, then a heavy finishing hit
+   B rising inferno: three rising slashes in a row (leap, launch, leap again), then a heavy finishing hit
+   C blade storm  : a 4 second whirl that drags enemies in while it slices them
+   D prism step   : the swordsman's own ultimate (blink behind up to 5 enemies, mark them, every mark shatters when you land back), fire coloured, no camera moves */
 {const _tn=tryNova;tryNova=function(){
   if(!KAEL||P.weapon!=='sword'||G.title)return _tn.apply(this,arguments);
   if(!P.alive||P.charge<1||G.paused||KA.ult)return;if(skBusy()||P.roll>0){P.qk='ULT';return}
-  P.charge=0;tallyStart(1);sfx('levelUp');startMove('rush');P.mv.lv=2;P.inv=Math.max(P.inv,.6);KA.ult={t:0,n:0,round:1};KA.cur='rush';KA.curT=G.time;popNum(P.x,3.4,P.z,'inferno rush','dot','#ffffff')}}
+  const u=KA.us;
+  if(u==='D'){KA.ult={t:0,type:'D'};CINE=false;return _tn.apply(this,arguments)}
+  P.charge=0;tallyStart(1);sfx('levelUp');P.inv=Math.max(P.inv,.6);KA.ult={t:0,n:0,type:u};
+  if(u==='A'){startMove('rush');P.mv.lv=3;KA.cur='rush'}
+  if(u==='B'){startMove('rising');P.mv.lv=3;KA.ult.n=1;KA.cur='rising'}
+  if(u==='C'){P.whirlT=4.2;P.wtick=0;P.wfx=0;P.wsnd=0;P.wa=0;KA.cur='whirl'}
+  KA.curT=G.time}}
 {const _c2=castActive;castActive=function(k){if(KA.ult&&KA.ult.ph==='wind')return;return _c2.apply(this,arguments)}}
 /* each cut is the game's own rush slash (it already follows his body, fire coloured); we only add the impact: a hit stop, a shake and a sound */
 function kCut(i){hs(.06);shake=Math.max(shake,.36);sfx('swing');sfx('nova')}
 /* the finish: a heavy hit and stun on everything in the cone in front of him, with a long hit stop; no extra effects, the orange blade is the look */
-function kFinish(){G.slowmo=.25;hs(.18);shake=Math.max(shake,.9);sfx('nova');sfx('levelUp');kFlash(.18);KA.lanes.push({x:P.x,z:P.z,a:0,t:0,life:3.5,sk:0,tk:0,zr:9.5,...kMagmaRing(P.x,P.z)});
-  for(const e of enemies){if(!kAlive(e))continue;if(Math.hypot(e.x-P.x,e.z-P.z)<6+e.T.r){kHit(e,130,{x:P.x,z:P.z,kb:10,el:'fire',bonus:1,kind:'sword'});e.stun=Math.max(e.stun||0,.9)}}}
+function kFinish(){G.slowmo=.25;hs(.18);shake=Math.max(shake,.8);sfx('nova');sfx('levelUp');
+  for(const e of enemies){if(!kAlive(e))continue;if(Math.hypot(e.x-P.x,e.z-P.z)<5.5+e.T.r){kHit(e,120,{x:P.x,z:P.z,kb:10,el:'fire',bonus:1,kind:'sword'});e.stun=Math.max(e.stun||0,.9)}}}
 function kaelTick(dt,raw){
   kaelFx(raw||dt);
   if(G.title||G.paused||!P.alive||P.weapon!=='sword')return;
@@ -98,12 +109,14 @@ function kaelTick(dt,raw){
   // slow: an enemy in the fire lane keeps only part of the ground it would cover this step
   for(const e of enemies){if(!kAlive(e)){e.kpx=undefined;continue}
     if(e.kSlow>G.time&&e.kpx!==undefined){e.x-=(e.x-e.kpx)*.45;e.z-=(e.z-e.kpz)*.45}e.kpx=e.x;e.kpz=e.z}
-  // inferno rush: it attacks the moment you press it. Two rushes back to back (six fast cuts), a hit stop and shake on every cut, then one heavy finishing hit.
+  // the ultimate options
   const u=KA.ult;if(u){u.t+=(raw||dt);
-    for(const tt of[.18,.42,.66]){const i=[.18,.42,.66].indexOf(tt)+1;if(u.t>=tt&&u.n<i){u.n=i;kCut(i)}}
-    if(!P.mv&&u.t>.5){
-      if(u.round===1){u.round=2;u.t=0;u.n=0;startMove('rush');P.mv.lv=3;P.inv=Math.max(P.inv,.6);KA.curT=G.time}
-      else if(!u.done){u.done=true;kFinish();setTimeout(()=>{KA.ult=null},300)}}}
+    if(u.type==='A'){for(const tt of[.18,.42,.66]){const i=[.18,.42,.66].indexOf(tt)+1;if(u.t>=tt&&u.n<i){u.n=i;kCut(i)}}
+      if(!P.mv&&u.t>.5&&!u.done){u.done=true;kFinish();setTimeout(()=>{KA.ult=null},300)}}
+    else if(u.type==='B'){
+      if(!P.mv&&u.t>.35){if(u.n<3){u.n++;u.t=0;startMove('rising');P.mv.lv=3;P.inv=Math.max(P.inv,.6);KA.curT=G.time;kCut(u.n)}else if(!u.done){u.done=true;kFinish();setTimeout(()=>{KA.ult=null},300)}}}
+    else if(u.type==='C'){if(P.whirlT<=0&&u.t>.5)KA.ult=null}
+    else if(u.type==='D'){if(!P.mv&&u.t>.8)KA.ult=null}}
 }
 function kaelCam(){} // an A rank ultimate does not take the camera
 /* ---- the lab: the tlw page runs the real game, invulnerable with the ultimate always ready, and talks to it by message ---- */
@@ -111,4 +124,5 @@ if(LAB){
   const iv=setInterval(()=>{if(typeof startGame!=='function'||!window.ENV||typeof hero==='undefined')return;clearInterval(iv);setTimeout(()=>{
     const t=$('title');if(t)t.style.display='none';document.body.classList.remove('titling');G.mode='survival';startGame()},700)},300);
   addEventListener('message',e=>{const d=e.data;if(!d||!d.kael)return;
+    if(d.kael==='ult-set'){KA.us=d.set;KA.ult=null;P.mv=null;P.whirlT=0}
     if(d.kael==='cast'){if(d.what==='E')castActive(P.slots[0]);else if(d.what==='R')castActive(P.slots[1]);else if(d.what==='ult'){P.charge=1;tryNova()}}})}
