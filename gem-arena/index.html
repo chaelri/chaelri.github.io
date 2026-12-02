@@ -99,14 +99,19 @@ body.hpS3 #hpFill,body.hpS4 #hpFill,body.hpS5 #hpFill,body.hpS7 #hpFill{backgrou
 #over p{color:var(--mute)}
 #over p b{color:var(--text)}
 #over button{height:48px;padding:0 24px;border-radius:999px;border:0;background:var(--text);color:var(--on);font:600 15px Fredoka,sans-serif;cursor:pointer}
-#joy{display:none;bottom:32px;left:32px;width:128px;height:128px;border-radius:50%;touch-action:none}
-#joy span{position:absolute;left:40px;top:40px;width:48px;height:48px;border-radius:50%;background:var(--pink);box-shadow:0 0 16px rgba(219,39,119,.5)}
+/* minimal floating stick (tlw pick: thin ring + floating): invisible until a thumb lands in the left zone, then a thin cream ring + dot under the thumb */
+#joy{display:none;position:fixed;left:0;top:0;width:144px;height:144px;border-radius:50%;corner-shape:round;background:none!important;border:2px solid rgba(246,240,225,.7);box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;pointer-events:none;opacity:0;transition:opacity .2s;touch-action:none}
+#joy.on{opacity:1}
+#joy span{position:absolute;left:50%;top:50%;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;background:rgba(246,240,225,.92)}
+#joyHint{display:none;position:fixed;width:10px;height:10px;border-radius:50%;background:rgba(246,240,225,.55);pointer-events:none;left:calc(env(safe-area-inset-left,0px) + 96px);bottom:calc(96px + env(safe-area-inset-bottom,0px));transition:opacity .2s}
+body.joyOn #joyHint{opacity:0}
+#salProbe{position:fixed;left:0;top:0;width:env(safe-area-inset-left,0px);height:0;visibility:hidden;pointer-events:none}
 @media (pointer:coarse),(max-width:760px){
   #hud{top:96px;bottom:auto;left:16px;right:16px;transform:none;flex-wrap:wrap;justify-content:space-between}
   #hp{width:100%;order:-1}
   #roll{position:fixed;right:24px;bottom:80px;width:72px;height:72px}
   .grp kbd,.rb kbd{display:none}
-  #joy{display:block}
+  #joy{display:block}#joyHint{display:block}
   #combo{top:38%}
   #stats div{min-width:72px;padding:0 8px}
 }
@@ -140,7 +145,7 @@ body.hpS3 #hpFill,body.hpS4 #hpFill,body.hpS5 #hpFill,body.hpS7 #hpFill{backgrou
 /* true squircle cards (tlw pick A, 2026-12-02): a real superellipse corner where the browser supports it, a plain 52px round corner elsewhere */
 .card2,.panel,#over .card,#settings .card,#pause .card{border-radius:52px;corner-shape:squircle}
 @media (pointer:coarse),(max-width:760px){#cards{grid-template-columns:1fr;width:min(360px,calc(100vw - 32px))}#lvl h2{font-size:38px}#boss{top:auto;bottom:16px;width:calc(100% - 200px)}#nova{position:fixed;right:32px;bottom:168px;width:56px;height:56px}}
-body.titling #mm,body.titling #hud,body.titling #stats,body.titling #combo,body.titling #pz,body.titling #stB,body.titling #joy{display:none!important}
+body.titling #mm,body.titling #hud,body.titling #stats,body.titling #combo,body.titling #pz,body.titling #stB,body.titling #joy,body.titling #joyHint{display:none!important}
 #skills{position:fixed;bottom:104px;left:50%;transform:translateX(-50%);display:flex;gap:8px;pointer-events:none}
 #skills .sk{width:44px;height:44px;border-radius:50%;position:relative;display:grid;place-items:center;color:var(--text);background:conic-gradient(var(--gold) calc(var(--p,1)*360deg),var(--sel) 0)}
 #skills .sk::before{content:'';position:absolute;inset:3px;border-radius:50%;background:var(--card)}
@@ -360,8 +365,6 @@ body.barG .rb.nova.full{animation:gemPulse 1s ease-in-out infinite alternate}
   #nova{position:fixed;right:116px;bottom:calc(28px + env(safe-area-inset-bottom));width:64px;height:64px}
   #acts{position:fixed;right:20px;bottom:calc(124px + env(safe-area-inset-bottom));flex-direction:row-reverse;gap:12px}
   #acts .rb{width:56px;height:56px}#acts{flex-wrap:wrap-reverse;max-width:192px;gap:12px 12px}
-  #joy{left:24px;bottom:calc(28px + env(safe-area-inset-bottom));width:144px;height:144px}
-  #joy span{left:48px;top:48px}
   #skills{top:auto;bottom:calc(196px + env(safe-area-inset-bottom));left:24px;transform:none;width:auto;justify-content:flex-start}
   #combo{top:30%}
 }
@@ -417,7 +420,6 @@ body.titling #wvB,body.titling #wvL{display:none}
   #boss{bottom:auto;top:16px;left:50%;transform:translateX(-50%);width:min(420px,calc(100vw - 520px))}
   /* iPhone notch / Dynamic Island: keep everything inside the safe area on both sides */
   #stats{left:calc(12px + env(safe-area-inset-left))!important}
-  #joy{left:calc(16px + env(safe-area-inset-left))!important}
   #skills{left:calc(16px + env(safe-area-inset-left))!important}
   #pz{right:calc(64px + env(safe-area-inset-right))!important}#snd{right:calc(12px + env(safe-area-inset-right))!important}#stB{right:calc(116px + env(safe-area-inset-right))!important}
   #roll{right:calc(16px + env(safe-area-inset-right))!important}#nova{right:calc(108px + env(safe-area-inset-right))!important}#acts{right:calc(16px + env(safe-area-inset-right))!important}
@@ -463,7 +465,7 @@ body.titling #wvB,body.titling #wvL{display:none}
 <div id="boss" class="panel"><div class="bn"><b id="bossN">Gem Titan</b><span id="bossE"></span></div><div id="bossBar"><i id="bossGhost"></i><i id="bossFill"></i></div></div>
 <div id="lvl"><div class="wrapL"><h2 id="lvH">level <b>2</b></h2><div id="cards"></div></div></div>
 <div id="over"><div class="card"><h2>you <b>fell</b></h2><div id="overT"></div><button id="again">play again</button></div></div>
-<div id="joy" class="panel"><span></span></div>
+<div id="joy" class="panel"><span></span></div><div id="joyHint"></div><div id="salProbe"></div>
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
@@ -1773,10 +1775,13 @@ addEventListener('keyup',e=>{keys.delete(e.code);if(e.key==='Meta'||e.key==='Con
 addEventListener('pointerdown',()=>audio(),{once:true});
 const joy={x:0,y:0},joyEl=$('joy'),knob=joyEl.querySelector('span');let joyId=null;
 function joyMove(e){const r=joyEl.getBoundingClientRect();let dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);const m=Math.hypot(dx,dy);if(m>44){dx*=44/m;dy*=44/m}knob.style.transform=`translate(${dx}px,${dy}px)`;joy.x=dx/44;joy.y=-dy/44}
-joyEl.addEventListener('pointerdown',e=>{joyId=e.pointerId;joyEl.setPointerCapture(joyId);joyMove(e)});
-joyEl.addEventListener('pointermove',e=>{if(e.pointerId===joyId)joyMove(e)});
-const joyEnd=e=>{if(e.pointerId!==joyId)return;joyId=null;joy.x=joy.y=0;knob.style.transform=''};
-joyEl.addEventListener('pointerup',joyEnd);joyEl.addEventListener('pointercancel',joyEnd);
+const probe=$('salProbe'),joyOk=()=>getComputedStyle(joyEl).display!=='none'&&!G.title&&!G.paused&&!G.demo&&P.alive&&$('lvl').style.display!=='grid'&&$('pause').style.display!=='grid';
+addEventListener('pointerdown',e=>{if(joyId!==null||!joyOk())return;if(e.clientX<probe.offsetWidth+8||e.clientX>innerWidth*.45)return; // floating stick: left zone only, clear of the notch
+  if(e.target.closest('button,.panel,.rb,.ib,#skills,#stats,#mm,#hud,#pz,#snd,#stB,#acts,#roll,#nova,#me,#cards'))return;
+  e.stopImmediatePropagation();e.preventDefault();joyId=e.pointerId;joyEl.style.left=(e.clientX-72)+'px';joyEl.style.top=(e.clientY-72)+'px';joyEl.style.bottom='auto';joyEl.classList.add('on');document.body.classList.add('joyOn');joyMove(e)},true);
+addEventListener('pointermove',e=>{if(e.pointerId===joyId)joyMove(e)});
+const joyEnd=e=>{if(e.pointerId!==joyId)return;joyId=null;joy.x=joy.y=0;knob.style.transform='';joyEl.classList.remove('on');document.body.classList.remove('joyOn')};
+addEventListener('pointerup',joyEnd);addEventListener('pointercancel',joyEnd);
 
 const PKE=()=>ease(clamp(G.pk||0)),YAW=Math.PI/4,PITCH=.86,camT=new THREE.Vector3(),camDist=()=>G.look?7.5:G.demo?(innerWidth<innerHeight?24:17):G.title?(innerWidth<innerHeight?19+PKE():14-4*PKE()):(innerWidth<innerHeight?34:24)*(1+.22*(G.eagleZ||0))*(G.intro<1?(G.intro0??.42)+(1-(G.intro0??.42))*ease(G.intro):1);
 const ONE=new THREE.Vector3(1,1,1),GRIP=new THREE.Vector3(),GRIP2=new THREE.Vector3();
