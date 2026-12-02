@@ -2381,7 +2381,17 @@ window.__arena={P,G,U,spawnEnemy,startGame,togglePause,spawnBoss,gainXp,tryNova,
 </script>
 <div id="rotate" aria-live="polite"><svg viewBox="0 0 64 64" width="64" height="64" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><rect x="20" y="8" width="24" height="44" rx="4"/><path d="M10 40a22 22 0 0 0 22 16M10 40l-2 8M10 40l8 1"/></svg><p>rotate to landscape</p></div>
 <style>#rotate{display:none;position:fixed;inset:0;z-index:999;background:#2e2418;color:#FFF8EC;font:500 24px Fredoka,sans-serif;flex-direction:column;align-items:center;justify-content:center;gap:24px;text-align:center;padding:16px}
-@media (orientation:portrait) and (display-mode:standalone),(orientation:portrait) and (display-mode:fullscreen){#rotate{display:flex}}</style>
+@media (orientation:portrait) and (display-mode:standalone),(orientation:portrait) and (display-mode:fullscreen){#rotate{display:flex}}/* HUD bars = the enemy head-bar look (Charlie 2026-12-02): square, thick dark outline, flat fill on a dark maroon track */
+body #hpBar,body #bossBar{border-radius:0!important;clip-path:none!important;-webkit-mask:none!important;mask:none!important;transform:none!important;background:transparent!important;border:4px solid #1c1315;box-shadow:none!important;box-sizing:border-box;height:22px!important;overflow:hidden}
+body #hpBar::after{display:none!important}
+body.hudB #hud{background:none!important} /* no dark glow behind the hp bar either: nothing on the screen but the outline and the fill */
+body #hpBar i,body #bossBar i{border-radius:0!important}
+body #hpFill,body #bossFill{background:#f0506b!important}
+body #hpFill.low{background:#ff3b52!important}
+body #xpBar{border-radius:0!important;border:3px solid #1c1315;background:transparent!important;height:12px!important;box-sizing:border-box}
+body #xpFill{border-radius:0!important;background:#f5c76b!important;box-shadow:none}
+@media (pointer:coarse),(max-width:760px){body #hpBar,body #bossBar{height:16px!important;border-width:3px}body #xpBar{height:10px!important;border-width:2px}}
+</style>
 <script>
 // installed app plays landscape: Android locks the screen, iOS shows the rotate screen above in portrait
 if(matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches&&screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(()=>{});
