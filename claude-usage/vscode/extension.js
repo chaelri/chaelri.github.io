@@ -411,6 +411,7 @@ function geminiUsage() {
     if (!fs.existsSync(root)) return null;
     const pacific = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(d);
     const today = pacific(new Date());
+    const MODEL = 'gemini-3.5-flash-lite';
     let requests = 0;
     let tokens = 0;
     try {
@@ -427,6 +428,8 @@ function geminiUsage() {
                     let msg;
                     try { msg = JSON.parse(line); } catch (e) { continue; }
                     if (msg.type !== 'gemini' || pacific(new Date(msg.timestamp)) !== today) continue;
+                    // The free quota is per model; only the button's model counts against its 500/day.
+                    if (msg.model !== MODEL) continue;
                     requests += 1;
                     tokens += Number(msg.tokens && msg.tokens.total) || 0;
                 }
@@ -435,7 +438,7 @@ function geminiUsage() {
     } catch (e) {
         return null;
     }
-    const limit = Number(vscode.workspace.getConfiguration('claudeUsage').get('geminiDailyRequests', 0)) || 0;
+    const limit = Number(vscode.workspace.getConfiguration('claudeUsage').get('geminiDailyRequests', 500)) || 0;
     const parts = new Intl.DateTimeFormat('en-US', {
         timeZone: 'America/Los_Angeles', hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit',
     }).formatToParts(new Date());

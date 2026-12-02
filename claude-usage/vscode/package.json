@@ -117,8 +117,8 @@
         },
         "claudeUsage.geminiDailyRequests": {
           "type": "number",
-          "default": 0,
-          "description": "Your free-tier daily request limit for the Gemini model (read it off aistudio.google.com/usage). 0 shows counts only, no percentage bar. The count is a local estimate from ~/.gemini chat logs."
+          "default": 500,
+          "description": "Free-tier daily request limit for gemini-3.5-flash-lite (500/day, 15/min on the gemini-cli-free project, read off aistudio.google.com/rate-limit on 2026-12-02). 0 shows counts only. The count is a local estimate from ~/.gemini chat logs; other models (e.g. Gemini 3.8 Flash, 20/day) are not counted."
         },
         "claudeUsage.launchTerminalName": {
           "type": "string",
