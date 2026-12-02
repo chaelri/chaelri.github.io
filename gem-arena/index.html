@@ -138,9 +138,9 @@ body.hpS3 #hpFill,body.hpS4 #hpFill,body.hpS5 #hpFill,body.hpS7 #hpFill{backgrou
 .card2 kbd{position:absolute;top:16px;right:16px;font:600 12px/16px Fredoka,sans-serif;padding:0 6px;border-radius:6px;background:var(--sel);color:var(--mute)}
 .card2 i{font-style:normal;font-size:12px;color:#94650C;margin-top:auto}
 /* soft blob cards (Charlie 2026-12-02): a squircle that wobbles a little, each card slightly different */
-.card2,.panel,#over .card,#settings .card,#pause .card{border-radius:34px 40px 36px 42px / 40px 34px 42px 36px}
-.card2:nth-child(2){border-radius:40px 34px 42px 36px / 34px 42px 36px 40px}
-.card2:nth-child(3){border-radius:36px 42px 34px 40px / 42px 36px 40px 34px}
+.card2,.panel,#over .card,#settings .card,#pause .card{border-radius:58px 34px 60px 38px / 36px 58px 32px 62px}
+.card2:nth-child(2){border-radius:36px 60px 38px 58px / 60px 36px 62px 34px}
+.card2:nth-child(3){border-radius:62px 36px 56px 34px / 34px 64px 38px 60px}
 @media (pointer:coarse),(max-width:760px){#cards{grid-template-columns:1fr;width:min(360px,calc(100vw - 32px))}#lvl h2{font-size:38px}#boss{top:auto;bottom:16px;width:calc(100% - 200px)}#nova{position:fixed;right:32px;bottom:168px;width:56px;height:56px}}
 body.titling #mm,body.titling #hud,body.titling #stats,body.titling #combo,body.titling #pz,body.titling #stB,body.titling #joy{display:none!important}
 #skills{position:fixed;bottom:104px;left:50%;transform:translateX(-50%);display:flex;gap:8px;pointer-events:none}
@@ -846,6 +846,22 @@ let HEAT_R=null;
 const BOWGLOW_M=new THREE.MeshBasicMaterial({color:0xffc94a,transparent:true,opacity:.6,blending:THREE.AdditiveBlending,depthWrite:false}),bowGlow=new THREE.Group();bow.children.forEach(c=>{if(c.isMesh&&c!==nock){const g=new THREE.Mesh(c.geometry,BOWGLOW_M);g.position.copy(c.position);g.rotation.copy(c.rotation);g.scale.copy(c.scale).multiplyScalar(1.25);bowGlow.add(g)}});bowGlow.visible=false;bow.add(bowGlow);
 const APOSE={th:.7,sil:0}; /* silhouette removed (Charlie) */
 const IMP=new URLSearchParams(location.search).get('imp')||'4'; // Charlie picked glowing cracks
+/* archer polish while Charlie picks: ?ao= arrow outline (0 none, A thin black, B bold black, C white), ?ultf= starfall finale (O none, A giant arrow, B light bloom, C chain re-detonation, D implode + blast) */
+const AO=new URLSearchParams(location.search).get('ao')||'0',ULTF=new URLSearchParams(location.search).get('ultf')||'O',AO_W={A:.035,B:.07,C:.06},OL_WHITE=silM(0xffffff);
+function arrowOL(m){if(AO==='0')return;addHull(m,AO_W[AO]||.05,AO==='C'?OL_WHITE:OL_BLACK)}
+let IMPS=[];
+function ultCenter(){const pool=enemies.filter(e=>e.state!=='spawn'&&e.state!=='dead');let bx=P.x+Math.sin(P.face)*6,bz=P.z+Math.cos(P.face)*6,bc=-1;for(const a of pool){const c=pool.filter(b=>Math.hypot(a.x-b.x,a.z-b.z)<5).length;if(c>bc){bc=c;bx=a.x;bz=a.z}}return[clamp(bx,-ARENA+1,ARENA-1),clamp(bz,-ARENA+1,ARENA-1)]}
+function ultHit(x,z,R,dmg,kb){for(const e of [...enemies]){if(e.state==='spawn'||e.state==='dead')continue;if(Math.hypot(e.x-x,e.z-z)<R+e.T.r)hitEnemy(e,dmg,{x,z,kb,el:P.el,bonus:1,kind:'storm'})}for(const r of [...rocks])if(r.state!=='dead'&&Math.hypot(r.x-x,r.z-z)<R+r.T.r)hitRock(r,dmg)}
+function ultShards(x,z,n,sp0,sp1){for(let i=0;i<n;i++){const m2=new THREE.Mesh(shardG,ARROW_M.gem),a=Math.random()*6.28,sp=rnd(sp0,sp1);m2.position.set(x,rnd(.5,1.5),z);m2.scale.setScalar(rnd(1.2,2.2));scene.add(m2);shards.push({m:m2,vx:Math.cos(a)*sp,vz:Math.sin(a)*sp,vy:rnd(4,9),rx:rnd(-9,9),rz:rnd(-9,9),t:0,life:rnd(.6,1.1)})}}
+function ultFinale(){const[x,z]=ultCenter(),col=EL[P.el].hex,imps=IMPS;IMPS=[];
+  if(ULTF==='A'){const bm=new THREE.Mesh(arrowG,ARROW_M.gem);bm.rotation.x=Math.PI/2;bm.scale.setScalar(7);bm.position.set(x,34,z);scene.add(bm);arrowOL(bm);falls.push({m:bm,x,z,y:34,el:P.el,dmg:170,r:5,big:1,star:0,fin:1,crown:1});ringFx(x,z,0xf5c76b,3,5,1.1,.9);sfx('bow')}
+  if(ULTF==='B'){const bm=new THREE.Mesh(BEAM_G,new THREE.MeshBasicMaterial({color:0xfff1c4,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false}));bm.position.set(x,15,z);bm.scale.set(1.3,30,1.3);scene.add(bm);fx.push({m:bm,t:0,life:.9,kind:'ubeam'});
+    for(let i=0;i<8;i++)streakFx(x,1,z,i*Math.PI/4,7,{w:1.4,life:.5});ringFx(x,z,0xffffff,.3,3.2,.3,.95);ringFx(x,z,col,.3,6.5,.55,.85);ringFx(x,z,0xf5c76b,.3,9.5,.85,.6);ultShards(x,z,22,3,9);for(let i=0;i<20;i++)ember(x+rnd(-3,3),rnd(.2,3),z+rnd(-3,3));
+    $('flash').animate([{opacity:.5},{opacity:0}],{duration:450});shake=Math.max(shake,.7);hs(.12);sfx('slam');ultHit(x,z,6,140,16)}
+  if(ULTF==='C'){imps.sort((a,b)=>Math.hypot(a[0]-x,a[1]-z)-Math.hypot(b[0]-x,b[1]-z));imps.forEach((q,i)=>setTimeout(()=>{ringFx(q[0],q[1],col,.3,2.8,.35,.9);ringFx(q[0],q[1],0xffffff,.2,1.4,.25,.8);for(let j=0;j<4;j++)ember(q[0]+rnd(-.6,.6),rnd(.2,1),q[1]+rnd(-.6,.6));ultHit(q[0],q[1],2.2,35,6);sfx('arrowHit');shake=Math.max(shake,.1)},i*55));
+    setTimeout(()=>{ringFx(x,z,0xffffff,.4,8,.6,.9);ringFx(x,z,col,.4,6,.5,.9);ultShards(x,z,16,3,8);$('flash').animate([{opacity:.4},{opacity:0}],{duration:400});shake=Math.max(shake,.6);hs(.1);sfx('slam');ultHit(x,z,5.5,100,14)},imps.length*55+120)}
+  if(ULTF==='D'){const w=new THREE.Mesh(BOMB_RG,HZM(0xffffff,.9));w.rotation.x=-Math.PI/2;w.position.set(x,.2,z);fadeFx(w,.34,9,.3,.9);sfx('rumble');
+    setTimeout(()=>{const b=new THREE.Mesh(HZ_BALL,HZM(col,.85));b.position.set(x,1,z);fadeFx(b,.5,.3,6.5,.9);const w2=new THREE.Mesh(BOMB_RG,HZM(0xffffff,.95));w2.rotation.x=-Math.PI/2;w2.position.set(x,.2,z);fadeFx(w2,.5,.3,11,.95);ultShards(x,z,30,5,12);for(let i=0;i<26;i++)ember(x+rnd(-4,4),rnd(.2,3),z+rnd(-4,4));$('flash').animate([{opacity:.6},{opacity:0}],{duration:500});shake=Math.max(shake,.9);hs(.14);sfx('slam');ultHit(x,z,8,160,22)},340)}}
 const IMPM=()=>new THREE.MeshBasicMaterial({color:0xffd27a,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}),DISK_G=new THREE.CircleGeometry(1,32),CRACK_B=new THREE.BoxGeometry(1,.02,1);
 function fadeFx(m,life,s0,s1,o=.9){m.material.opacity=o;scene.add(m);fx.push({m,mat:m.material,t:0,life,kind:'fade',s0,s1,o})}
 function starImpact(x,z){ // starfall landing effects (?imp=1..4 while Charlie picks)
@@ -869,7 +885,7 @@ function chargeFx(ch,dt){cfMake();nock.getWorldPosition(CV);const th=APOSE.th,f=
   CF.orb.visible=true;CF.orb.position.set(tx,ty,tz);CF.orb.scale.setScalar((.3+.8*ch)*pul);CF.orb.rotation.y+=dt*6;
   const rs=1.2+2.2*ch;CF.ring.visible=CF.ring2.visible=true;CF.ring.position.set(P.x,.08,P.z);CF.ring.scale.setScalar(rs);CF.ring.rotation.z+=dt*2;CF.ring2.position.set(P.x,.1,P.z);CF.ring2.scale.setScalar(rs*1.6);CF.ring2.rotation.z-=dt*3}
 function skyShot(){chargeFxEnd();const th=APOSE.th,f=P.face,dir=new THREE.Vector3(Math.sin(f)*Math.cos(th),Math.sin(th),Math.cos(f)*Math.cos(th));nock.getWorldPosition(CV); // the big arrow leaves along the 40° aim
-  const a=new THREE.Mesh(arrowG,ARROW_M.gem);a.rotation.x=-Math.PI/2;a.scale.setScalar(4.5);const m=new THREE.Group();m.add(a);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir);m.position.copy(CV);scene.add(m); // the one big arrow into the sky
+  const a=new THREE.Mesh(arrowG,ARROW_M.gem);a.rotation.x=-Math.PI/2;a.scale.setScalar(4.5);arrowOL(a);const m=new THREE.Group();m.add(a);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir);m.position.copy(CV);scene.add(m); // the one big arrow into the sky
   const sf={m,t:0,life:6,kind:'sky',dir};fx.push(sf);G.skyFx=sf;G.skyBurstAt=null;ringFx(P.x,P.z,0xf5c76b,.4,3.2,.45,.9);ringFx(P.x,P.z,0xffffff,.3,1.8,.3,.8);shake=Math.max(shake,.45);sfx('bow');sfx('slam');
   $('flash').animate([{opacity:.35},{opacity:0}],{duration:350})}
 function setString(draw){const p=stringGeo.attributes.position,mid=bowPts[0].y+draw*.42;p.setXYZ(1,0,mid,0);p.needsUpdate=true;nock.position.set(0,mid,0);nock.visible=draw>.05}
@@ -1326,7 +1342,7 @@ function choose(k){U[k]++;if(UPS[k][4]&&!P.slots.includes(k)&&P.slots.length<SLO
 $('cards').onclick=e=>{const b=e.target.closest('.card2');if(b)choose(b.dataset.u)};
 // gem nova: charged by damage, big elemental blast, clears enemy bullets
 // ===== active sword skills (E / R / C in the order learned) =====
-function shootArrow(ang,tgt,dmg,pierce,big){bow.updateWorldMatrix(true,false);bow.getWorldPosition(v3);const m=new THREE.Mesh(arrowG,ARROW_M[P.el]);m.position.set(v3.x,1,v3.z);if(big)m.scale.setScalar(2.6);scene.add(m);
+function shootArrow(ang,tgt,dmg,pierce,big){bow.updateWorldMatrix(true,false);bow.getWorldPosition(v3);const m=new THREE.Mesh(arrowG,ARROW_M[P.el]);m.position.set(v3.x,1,v3.z);if(big)m.scale.setScalar(2.6);scene.add(m);arrowOL(m);
   const sp=big?40:26;arrows.push({m,x:P.x,z:P.z,vx:Math.sin(ang)*sp,vz:Math.cos(ang)*sp,tgt,t:0,bonus:1,el:P.el,pierce,hit:new Set(),dmg,big,skill:true})}
 function bowSkill(k){const tg=P.tgt&&P.tgt.state!=='dead'?P.tgt:null,base=tg?Math.atan2(tg.x-P.x,tg.z-P.z):P.face,l=U[k];P.face=base;P.atkT=.27;P.fired=true;P.atkTgt=tg;P.p0=poseRead();
   if(k==='fan'){const n=10+4*l;for(let i=0;i<n;i++)shootArrow(base+(i/(n-1)-.5)*2.2,null,34+10*l,1);sfx('bow');shake=Math.max(shake,.12)}
@@ -1645,7 +1661,7 @@ const shRing=new THREE.Mesh(new THREE.RingGeometry(1.35,1.6,48),new THREE.MeshBa
 function fireArrow(tgt){
   bow.updateWorldMatrix(true,false);bow.getWorldPosition(v3);
   const d=Math.hypot(tgt.x-P.x,tgt.z-P.z),bonus=d>8?1.5:d<3?.6:1,base=Math.atan2(tgt.x-v3.x,tgt.z-v3.z),n=1+U.multi,tc=!!P.tumble;P.tumble=false; // tumble shot: sure crit, hits twice
-  for(let i=0;i<n;i++){const off=(i-(n-1)/2)*.2,ang=base+off,m=new THREE.Mesh(arrowG,ARROW_M[P.el]);m.position.set(v3.x,1,v3.z);m.castShadow=true;scene.add(m);
+  for(let i=0;i<n;i++){const off=(i-(n-1)/2)*.2,ang=base+off,m=new THREE.Mesh(arrowG,ARROW_M[P.el]);m.position.set(v3.x,1,v3.z);m.castShadow=true;scene.add(m);arrowOL(m);
     arrows.push({m,x:P.x,z:P.z,vx:Math.sin(ang)*26,vz:Math.cos(ang)*26,tgt:Math.abs(off)<.01?tgt:null,t:0,bonus,el:P.el,pierce:U.pierce,hit:new Set(),tcrit:tc});if(tc){m.scale.setScalar(1.7);m.material=ARROW_M.gem}}
   sfx('bow');
 }
@@ -2021,19 +2037,21 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
     const pool=[...enemies,...rocks].filter(e=>e.state!=='spawn'&&e.state!=='dead'&&Math.hypot(e.x-P.x,e.z-P.z)<17);let tx,tz; // gem rocks get arrows too
     if(pool.length){const e=pool[Math.floor(Math.random()*pool.length)];tx=e.x+rnd(-.6,.6);tz=e.z+rnd(-.6,.6)}else{tx=P.x+rnd(-6,6);tz=P.z+rnd(-6,6)}
     tx=clamp(tx,-ARENA+.5,ARENA-.5);tz=clamp(tz,-ARENA+.5,ARENA-.5);
-    const m=new THREE.Mesh(arrowG,ARROW_M[P.el]);m.rotation.x=Math.PI/2;m.scale.setScalar(1.7);m.position.set(tx,14,tz);m.castShadow=true;scene.add(m);
+    const m=new THREE.Mesh(arrowG,ARROW_M[P.el]);m.rotation.x=Math.PI/2;m.scale.setScalar(1.7);m.position.set(tx,14,tz);m.castShadow=true;scene.add(m);arrowOL(m);
     falls.push({m,x:tx,z:tz,y:14,el:P.el,dmg:30,r:1.6,star:1});ringFx(tx,tz,EL[P.el].hex,1.6,1.6,.36,.75);if(sm.n%4===1)sfx('bow');
     if(RFX==='B')m.scale.setScalar(2.1);
     if(RFX==='E'){const bm=new THREE.Mesh(BEAM_G,new THREE.MeshBasicMaterial({color:0xfff1c4,transparent:true,opacity:.55,blending:THREE.AdditiveBlending,depthWrite:false}));bm.position.set(tx,7,tz);bm.scale.set(.18,14,.18);scene.add(bm);falls[falls.length-1].beam=bm}
     if(RFX==='D'&&sm.n>=22+2*U.multi){const pool=enemies.filter(e=>e.state!=='spawn'&&e.state!=='dead'&&!e.T.boss);let bx=P.x,bz=P.z,bc=-1;for(const a of pool){const c=pool.filter(b=>Math.hypot(a.x-b.x,a.z-b.z)<4).length;if(c>bc){bc=c;bx=a.x;bz=a.z}}
       const bm=new THREE.Mesh(arrowG,ARROW_M.gem);bm.rotation.x=Math.PI/2;bm.scale.setScalar(5);bm.position.set(bx,26,bz);scene.add(bm);falls.push({m:bm,x:bx,z:bz,y:26,el:P.el,dmg:140,r:4,big:1,star:1,fin:1});ringFx(bx,bz,0xf5c76b,3,4,.9,.9)}}}
-  storms=storms.filter(sm=>sm.n<22+2*U.multi);
+  {const done=storms.some(sm=>sm.n>=22+2*U.multi&&sm.delay<=0&&!(sm.post>0));storms=storms.filter(sm=>sm.n<22+2*U.multi);if(done&&ULTF!=='O')ultFinale()}
   for(const f of [...falls]){f.y-=(f.fin?30:40)*dt;f.m.position.y=f.y;trail(f.x,f.y+.6,f.z,f.el,.25,1.2);
     if(f.star&&RFX==='B')for(let i=1;i<4;i++)trail(f.x+rnd(-.1,.1),f.y+.6+i*.7,f.z+rnd(-.1,.1),'gold',.45,2-.3*i);
     if(f.fin)for(let i=0;i<3;i++)trail(f.x+rnd(-.3,.3),f.y+1+i,f.z+rnd(-.3,.3),'gold',.5,3);
     if(f.beam)f.beam.material.opacity=.25+.45*Math.min(1,(14-f.y)/12);
     if(f.y<=.3){scene.remove(f.m);falls=falls.filter(o=>o!==f);if(f.beam)scene.remove(f.beam);
       if(f.star&&RFX==='B')starImpact(f.x,f.z);
+      if(f.star&&!f.fin)IMPS.push([f.x,f.z]);
+      if(f.crown){for(let i=0;i<18;i++){const a=i/18*6.28,d=rnd(2,5.5),m=new THREE.Mesh(quakeG,ARROW_M[f.el]);m.position.set(f.x+Math.sin(a)*d,-2,f.z+Math.cos(a)*d);m.rotation.set(rnd(-.3,.3),rnd(0,6),rnd(-.3,.3));m.scale.setScalar(rnd(.7,1.1));scene.add(m);fx.push({m,t:-d*.03,life:.9,kind:'qspike',x:m.position.x,z:m.position.z,set:new Set(),el:f.el,up:false,dmg:0})}ringFx(f.x,f.z,0xffffff,.3,10,.7,.9);ringFx(f.x,f.z,0xf5c76b,.3,7,.9,.8);ultShards(f.x,f.z,20,3,9)}
       if(f.star&&RFX==='C'){ringFx(f.x,f.z,0xf5c76b,.5,3,.45,.85);ringFx(f.x,f.z,0xffe7a8,1.4,1.5,1.1,.55);shake=Math.max(shake,.14)}
       if(f.star&&RFX==='E'){ringFx(f.x,f.z,0xffffff,.3,2.2,.22,.9)}
       if(f.fin){ringFx(f.x,f.z,0xf5c76b,.6,7,.6,.95);ringFx(f.x,f.z,0xffffff,.4,4.5,.4,.8);shake=Math.max(shake,.6);hs(.12);$('flash').animate([{opacity:.4},{opacity:0}],{duration:400});for(let i=0;i<24;i++)ember(f.x+rnd(-2.5,2.5),rnd(.2,2),f.z+rnd(-2.5,2.5))}ringFx(f.x,f.z,EL[f.el].hex,.3,1.9,.25,.9);ringFx(f.x,f.z,0xffffff,.2,1.1,.18,.6);sfx('arrowHit');shake=Math.max(shake,.08);
@@ -2076,7 +2094,8 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
 // fx + shards tick (also runs on the hero-pick screen while the game is paused)
 function tickFx(dt){
   for(const f of [...fx]){f.t+=dt;const k4=clamp(f.t/f.life);
-    if(f.kind==='ddisc'){const k=clamp(f.t/f.life);if(f.grow)f.dk.scale.setScalar(Math.max(.01,f.R*k));f.dk.material.opacity=.3+.4*k;f.rg.material.opacity=.7+.3*Math.abs(Math.sin(f.t*(8+14*k)))}
+    if(f.kind==='ubeam'){const k=clamp(f.t/f.life),w=1.3*(1-.8*k);f.m.scale.set(w,30,w);f.m.material.opacity=.85*(1-k)}
+    else if(f.kind==='ddisc'){const k=clamp(f.t/f.life);if(f.grow)f.dk.scale.setScalar(Math.max(.01,f.R*k));f.dk.material.opacity=.3+.4*k;f.rg.material.opacity=.7+.3*Math.abs(Math.sin(f.t*(8+14*k)))}
     else if(f.kind==='ring'){f.m.scale.setScalar(f.r0+(f.r1-f.r0)*easeOut(k4));f.mat.opacity=f.op*(f.life>.5?.5+.5*k4:1-k4)}
     else if(f.kind==='xm'){const a=k4<.1?k4/.1:1-seg(k4,.6,1);for(const[mt,o]of f.mats)mt.opacity=o*a}
     else if(f.kind==='xproj'){const sp=TXV==='G'?11:16;if(TXV==='G'){f.sc=(f.sc||0)-dt;if(f.sc<=0){f.sc=.07;for(const a of[.73,-.73]){const l=new THREE.Mesh(PLINE_G,new THREE.MeshBasicMaterial({color:new THREE.Color(EL[f.el].hex).lerp(new THREE.Color(0xffffff),.4),transparent:true,opacity:.8,blending:THREE.AdditiveBlending,depthWrite:false}));l.position.set(f.x,.08,f.z);l.rotation.y=Math.atan2(f.dx,f.dz)+a;l.scale.set(.16,.05,2.4);scene.add(l);fx.push({m:l,mat:l.material,t:0,life:.6,kind:'fade',s0:1,s1:1,o:.8})}}}
@@ -2258,7 +2277,7 @@ if(new URLSearchParams(location.search).has('txdemo'))setTimeout(()=>{G.cls='swo
 if(new URLSearchParams(location.search).has('hzdemo'))setTimeout(()=>{startGame();let k=0;gainXp=()=>{};setInterval(()=>{P.hp=P.max;P.inv=9;G.spawnT=99;if(G.paused){const b=document.querySelector('#cards button');if(b)b.click()}k++;if(k%4===1){for(const e of enemies)if(e.state!=='dead')killEnemy(e,true);const el=(k%8===1)?'fire':'water',a=rnd(0,6.28);spawnEnemy('bouncer',P.x+Math.sin(a)*2.5,P.z+Math.cos(a)*2.5,el);setTimeout(()=>{const e=enemies[enemies.length-1];if(e&&e.state!=='dead')killEnemy(e)},700)}},500)},1200);
 if(new URLSearchParams(location.search).has('stdemo'))setTimeout(()=>{startGame();let k=0;setInterval(()=>{P.hp=P.max;P.inv=0;G.spawnT=99;for(const e of enemies)if(e.state!=='dead')killEnemy(e,true);if(G.paused){const b=document.querySelector('#cards button');if(b)b.click()}k++;if(k%8===1){P.burn=3;P.burnTick=.5;P.burnDmg=0}if(k%8===5)P.chill=3},500)},1200);
 if(new URLSearchParams(location.search).has('mmdemo'))setTimeout(()=>{startGame();setInterval(()=>{P.hp=P.max;if(G.paused){const b=document.querySelector('#cards button');if(b)b.click()}},400)},1200);
-if(new URLSearchParams(location.search).has('ultdemo')){const SW=new URLSearchParams(location.search).get('cls')==='sword';setTimeout(()=>{G.cls=SW?'sword':'bow';startGame();setWeapon(G.cls);setInterval(()=>{P.hp=P.max;if(G.paused){const b=document.querySelector('#cards button');if(b)b.click()}if(SW){if(enemies.filter(e=>e.state!=='dead').length<5){const a=rnd(0,6.28);spawnEnemy('bouncer',clamp(P.x+Math.sin(a)*7,-ARENA+2,ARENA-2),clamp(P.z+Math.cos(a)*7,-ARENA+2,ARENA-2))}if(!P.mv){P.charge=1;tryNova()}}else if(!(P.stormT>0)&&!G.starCine){P.charge=1;tryNova()}},700)},1200)} // tlw preview
+if(new URLSearchParams(location.search).has('ultdemo')){const SW=new URLSearchParams(location.search).get('cls')==='sword';setTimeout(()=>{G.cls=SW?'sword':'bow';startGame();setWeapon(G.cls);setInterval(()=>{P.hp=P.max;if(G.paused){const b=document.querySelector('#cards button');if(b)b.click()}if(enemies.filter(e=>e.state!=='dead').length<5){const a=rnd(0,6.28);spawnEnemy('bouncer',clamp(P.x+Math.sin(a)*7,-ARENA+2,ARENA-2),clamp(P.z+Math.cos(a)*7,-ARENA+2,ARENA-2))}if(SW){if(!P.mv){P.charge=1;tryNova()}}else if(!new URLSearchParams(location.search).has('nonova')&&!(P.stormT>0)&&!G.starCine){P.charge=1;tryNova()}},700)},1200)} // tlw preview
 const SLOW=+new URLSearchParams(location.search).get('slow')||1; // dev: ?slow=.1 plays everything at 10% speed
 const TOUCH=matchMedia('(pointer:coarse)').matches;
 let FPS_MODE='auto';try{FPS_MODE=localStorage.getItem('gemArenaFpsMode')||'auto'}catch(e){} // auto = run as fast as the screen allows (120 on ProMotion), drop to 60 when it can't keep up / heats up
