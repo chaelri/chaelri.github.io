@@ -445,7 +445,8 @@ function geminiUsage() {
     const tok = tokens >= 1000 ? Math.round(tokens / 1000) + 'k' : String(tokens);
     return {
         kind: 'day',
-        label: 'Gemini free · ' + requests + (limit ? '/' + limit : '') + ' req · ' + tok + ' tok',
+        label: 'Gemini free · ' + requests + (limit ? '/' + limit : '') + ' req',
+        pctText: limit ? '' : tok + ' tok',
         percent: limit ? Math.min(100, (requests / limit) * 100) : 0,
         reset: resetText(resetsAt),
         remaining: remainingText(resetsAt),
@@ -729,7 +730,7 @@ function page() {
   function rowHtml(limit) {
     return '<div class="row ' + level(limit.percent) + '">' +
       '<div class="top"><div class="name">' + esc(limit.label) + '</div>' +
-      '<div class="pct">' + Math.round(limit.percent) + '%</div></div>' +
+      '<div class="pct">' + (limit.pctText || Math.round(limit.percent) + '%') + '</div></div>' +
       meter(limit.percent, limit.kind) + clockHtml(limit) + footHtml(limit) + '</div>';
   }
 
@@ -799,7 +800,8 @@ function page() {
         'm0 5.6a.85.85 0 1 0 0 1.7.85.85 0 0 0 0-1.7Z"/></svg>' +
         '<div><p>' + esc(data.error) + '</p>' +
         '<p class="muted">The endpoint could not be read, so no number is shown — a stale one is never passed off as current.</p>' +
-        '</div></div>' + sessionsHtml(data.sessions) + footerHtml(data);
+        '</div></div>' + (data.gemini ? '<hr>' + rowHtml(data.gemini) : '') + sessionsHtml(data.sessions) + footerHtml(data);
+      paint();
       return;
     }
 
