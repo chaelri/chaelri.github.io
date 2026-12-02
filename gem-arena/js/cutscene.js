@@ -51,15 +51,15 @@ function cutPose(dt){
   else if(T<10){const u=(T-5.5)/4.5,e=ease(u);c.pos=cLV(cW(2,10.3,12.2),cW(1.2,11,11),e);c.look=cLV(cW(.15,10.4,6.2),cW(0,12,6.2),ease((u-.3)/.5));c.fov=cLerp(30,27,e);c.ap=.001}
   else if(T<14.5){const u=(T-10)/4.5;c.pos=cLV(cW(-1.8,12.4,.6),cW(-1.7,12.3,-.2),ease(u));c.look=cW(.8,9,28);c.focus=cLerp(6.5,28,ease((u-.2)/.5));c.fov=32;c.ap=.0007}
   else if(T<19){const u=(T-14.5)/4.5;c.pos=cLV(cW(4.6,12.6,3.2),cW(-2.6,12.3,3),ease(u));c.look=cW(-24,17,10);c.fov=cLerp(30,19,ease(u));c.ap=.0009}
-  else if(T<24){const w=ease((T-19)/.55),v=ease((T-22.8)/1);c.pos=cW(1.8,10.9+Math.sin(T*1.3)*.05,4.6);c.look=cLV(cLV(cW(-24,17,10),cW(-6,64,12),w),cW(0,11,6.2),v);c.fov=cLerp(22,38,w);c.ap=.0007;c.mb=T<19.6?.03:.012;c.focus=cLerp(30,9,w)}
+  else if(T<24){const w=ease((T-19)/2.4),v=ease((T-22.4)/1.2);c.pos=cW(1.8,10.9,4.6);c.look=cLV(cLV(cW(-24,17,10),cW(-10,24,14),w),cW(0,11,6.2),v);c.fov=34;c.ap=.0004;c.mb=.005;c.focus=cLerp(30,14,w)} // calm: a low shot that keeps the horizon and the shards in frame, no whip to an empty sky
   else if(T<CUT_LAND){const des=K.clone().add(cD(3.5,9));des.y=Math.max(2.2,K.y+1.8);if(!CTS.follow)CTS.follow=des.clone();CTS.follow.lerp(des,1-Math.exp(-5*dt));c.pos=CTS.follow.clone();c.look=new THREE.Vector3(K.x,K.y+1.1,K.z);c.fov=cLerp(34,30,ease((T-24)/2.3));c.ap=.0005}
-  c.shake=0;if(T>15.4&&T<17.4)c.shake=.04*ease((T-15.4)/2);if(T>=17.4&&T<20)c.shake=.4*Math.exp(-(T-17.4)*1.6);if(T>=CUT_LAND-.1)c.shake=.25*Math.exp(-(T-CUT_LAND+.1)*5);
+  c.shake=0;if(T>15.4&&T<17.4)c.shake=.04*ease((T-15.4)/2);if(T>=17.4&&T<20)c.shake=.2*Math.exp(-(T-17.4)*1.6);if(T>=CUT_LAND-.1)c.shake=.25*Math.exp(-(T-CUT_LAND+.1)*5);
 }
 const CUT_SUBS=[[5.9,8.2,'kael','Everybody down there! I am going to be the greatest Prism Warden in history!'],[8.2,10,'kael','Write it down!'],[10.5,12.6,'gild','Kael! Get down from there!'],[12.7,14.4,'kael','I will do it with the worst gem in the school! None of you has an excuse!'],[15.2,17.2,'gild','Kael... the crown is humming. That is not a good sound.'],[18.4,19.8,'gild','It has cracked!'],[23.2,24.5,'gild','Somebody has to go.'],[24.5,25.6,'kael','Me!']];
 const CUT_CUES=[[5.8,()=>hero.play('idle3')],[14.6,()=>hero.play('idle2')],[17.4,()=>{CTS.crackT=CTS.T;sfx('roar')}],[CUT_JUMP,()=>{CTS.jumped=true;hero.play('jump2')}],[CUT_LAND,()=>{CTS.landed=true;hero.play('idle');sfx('wave');CTS.fin=true}]];
 
 function cutStep(dt){
-  const S=CTS.set,want=(CTS.T>19.4&&CTS.T<22.9)?.3:1;CTS.ts+=(want-CTS.ts)*Math.min(1,dt*9);const sdt=dt*CTS.ts;CTS.T+=sdt;const T=CTS.T;
+  const S=CTS.set,want=(CTS.T>19.4&&CTS.T<22.2)?.5:1;CTS.ts+=(want-CTS.ts)*Math.min(1,dt*9);const sdt=dt*CTS.ts;CTS.T+=sdt;const T=CTS.T;
   while(CTS.ci<CUT_CUES.length&&T>=CUT_CUES[CTS.ci][0]){CUT_CUES[CTS.ci][1]();CTS.ci++}
   if(CTS.jumped&&!CTS.landed){const t=T-CUT_JUMP;CTS.kp.copy(cW(0,Math.max(0,10+5.5*t-7*t*t),6.2+4.2*t))}
   if(CTS.landed)CTS.kp.copy(cW(0,0,13.3));
