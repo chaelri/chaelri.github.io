@@ -129,9 +129,9 @@ function kCross(u){const e=u.tg;P.face=Math.atan2(u.lx-P.x,u.lz-P.z);const v=KA.
 MOVES.kstab={len:.5};MV_T.kstab=SK_T.dash;
 function kStab(u){const e=u.tg;const dx=u.lx-P.x,dz=u.lz-P.z,d=Math.hypot(dx,dz)||1;P.face=Math.atan2(dx,dz);
   if(kAlive(e)){stabFx(e,P.x,P.z,dx/d,dz/d);hitEnemy(e,170,{x:P.x,z:P.z,kb:6,el:'fire',bonus:1,kind:'sword'});e.stun=Math.max(e.stun||0,1)}else kStreak(P.x+dx/2,P.z+dz/2,P.face,d+1.5,.9,.3,1.15);
-  hs(.16);shake=Math.max(shake,.55);sfx('slam');sfx('swing');G.slowmo=.2}
-function kStartStab(u){if(kAlive(u.tg))P.tgt=u.tg;startMove('kstab');P.mv.lv=3;P.face=Math.atan2(u.lx-P.x,u.lz-P.z)}
-function kEndFlurry(){if(KA.cam&&KA.ult&&KA.ult.cp)KA.camOut={cp:KA.ult.cp.clone(),cl:KA.ult.cl.clone(),cf:KA.ult.cf,t:0};G.noAttack=false;if(KA.len0!==undefined){WEAP.sword.len=KA.len0;KA.len0=undefined}KA.ult=null}
+  hs(.24);shake=Math.max(shake,.7);sfx('slam');sfx('swing');kFlash(.22);G.slowmo=.35;setTimeout(()=>kVig(false),450)} // impact: a hard freeze, a flash, then a slow tail
+function kStartStab(u){if(kAlive(u.tg))P.tgt=u.tg;startMove('kstab');P.mv.lv=3;P.face=Math.atan2(u.lx-P.x,u.lz-P.z);G.slowmo=.5;kVig(true);u.stab=true} // the focus: everything slows and the edges close in while he lunges
+function kEndFlurry(){kVig(false);if(KA.cam&&KA.ult&&KA.ult.cp)KA.camOut={cp:KA.ult.cp.clone(),cl:KA.ult.cl.clone(),cf:KA.ult.cf,t:0};G.noAttack=false;if(KA.len0!==undefined){WEAP.sword.len=KA.len0;KA.len0=undefined}KA.ult=null}
 const KU={
  '1':{body:'rush',ev:[[.17,()=>kArc(-1,.4,1.7,40,3.6,1.5)],[.41,()=>kArc(1,-.4,1.7,40,3.6,1.5)],[.65,()=>kArc(-1,.4,1.7,40,3.6,1.5)],[.85,()=>kSpinArc(2.3,70,4.2)]]},
  '2':{body:'sunder',ev:[]},
@@ -190,7 +190,7 @@ function kaelCam(LK,dt){
   if(u.phase==='flurry'&&u.hit===0&&d>2.6){p=[P.x+Math.sin(YAW+.45)*7.5,2.6,P.z+Math.cos(YAW+.45)*7.5];l=[P.x+dx*3,1.1,P.z+dz*3];fov=34} // stays on the normal camera's side, only lower and closer, so the start never spins the view
   else if(u.phase==='flurry'){const ph=YAW-1.1+(u.hit/10)*1.1;u.ph1=ph;p=[Mx+Math.sin(ph)*9,3.6,Mz+Math.cos(ph)*9]; /* the orbit ends exactly on the normal camera's side, so nothing swings round when it hands back */
    l=[Mx,1.2,Mz];fov=30}
-  else{const ph=YAW;p=[Mx+Math.sin(ph)*8.5,3.4,Mz+Math.cos(ph)*8.5];l=[Mx,1.1,Mz];fov=28} // the X shot sits on the normal camera's line, so going home is only a zoom and a tilt, no rotation
+  else{const ph=YAW;p=[tx+Math.sin(ph)*5.6,2.3,tz+Math.cos(ph)*5.6];l=[tx,1.2,tz];fov=21} // the thrust: close and tight on the enemy // the X shot sits on the normal camera's line, so going home is only a zoom and a tilt, no rotation
   const T=new THREE.Vector3(...p),L=new THREE.Vector3(...l),k=1-Math.exp(-9*dt);
   if(!u.cp){u.cp=camera.position.clone();u.cl=LK.clone();u.cf=30}u.cp.lerp(T,k);u.cl.lerp(L,k);u.cf+=(fov-u.cf)*k;
   const w=cEase(u.t/.25);camera.position.lerp(u.cp,w);LK.lerp(u.cl,w);const f=cLerp(30,u.cf,w);if(Math.abs(camera.fov-f)>.01){camera.fov=f;camera.updateProjectionMatrix()}
