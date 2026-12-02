@@ -9,7 +9,7 @@
    Ultimate: inferno rush. The crescent rush (three fast cuts and a spin) with fire slash trails and a burst of fire slashes at the end. No camera moves.
    Story mode has no level-ups, no xp and no dash (every hero rolls). The lab posts messages from the tlw page: {kael:'cast',what:'E'|'R'|'ult'}. */
 const _qk=new URLSearchParams(location.search),KAEL=_qk.has('kael'),LAB=_qk.has('lab');
-const KA={us:_qk.get('ult')||'1',cam:false,run:-1,ult:null,busy:false,fl:null,heat:0,heatT:0,cur:null,curT:-9,cracks:[],lanes:[],meteors:[],buff:null,base:null,ph:0,hp:0};
+const KA={us:_qk.get('ult')||'7',cam:false,run:-1,ult:null,busy:false,fl:null,heat:0,heatT:0,cur:null,curT:-9,cracks:[],lanes:[],meteors:[],buff:null,base:null,ph:0,hp:0};
 /* skill combos: the cyclone is a normal spin that tags every enemy it hits as scorched, and the cleave that lands on a scorched enemy crushes it (x1.6 and a crack in the ground) */
 const KTAG={whirl:'scorched'},KPAY={cleave:['scorched']};
 if(KAEL){const f=document.createElement('div');f.id='kflash';f.style.cssText='position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:30';document.body.appendChild(f);KA.fl=f}
@@ -50,7 +50,7 @@ function kaelFx(dt){
       if(l.zr?Math.hypot(dx,dz)<l.zr+e.T.r:(al>-.5&&al<11&&pe<1.7+e.T.r)){e.kSlow=G.time+.7;kHit(e,9,{x:l.x,z:l.z,kb:0,el:'fire',bonus:1,kind:'prism'})}}}
     if(l.t>=l.life){l.rocks.forEach(r=>{r.traverse(o=>{if(o!==r&&o.geometry)o.geometry.dispose()});scene.remove(r)});l.mat.dispose();KA.lanes.splice(i,1)}}
 }
-function kaelInit(){P.slots=['whirl','cleave'];for(const k of P.slots)U[k]=Math.max(1,U[k]||0);P.acd={};P.elMode='cycle';applyEl('fire');KA.ult=null;KA.heat=0;KA.cur=null;KA.lanes.length=0;renderActs()}
+function kaelInit(){if(KA.len0!==undefined){WEAP.sword.len=KA.len0;KA.len0=undefined}G.noAttack=false;P.slots=['whirl','cleave'];for(const k of P.slots)U[k]=Math.max(1,U[k]||0);P.acd={};P.elMode='cycle';applyEl('fire');KA.ult=null;KA.heat=0;KA.cur=null;KA.lanes.length=0;renderActs()}
 function kaelSet(){}
 {const _gx=gainXp;gainXp=function(n){if(KAEL&&(G.mode==='story'||LAB))return;return _gx.apply(this,arguments)}} // no xp, so no level-up banner either
 /* ---- combos and heat ---- */
@@ -101,6 +101,20 @@ function kSpinArc(scl,dmg,reach){slashFx(true,0,scl,1,{ang:P.face+Math.PI*1.5,re
 function kWave(off,len,w,dmg){const a=P.face+off,sx=Math.sin(a),sz=Math.cos(a);kStreak(P.x+sx*len/2,P.z+sz*len/2,a,len,w,.5,1.25);kStreak(P.x+sx*len/2,P.z+sz*len/2,a,len,w*.3,.4,1.3,0xfff2d0);
   for(const e of [...enemies,...rocks]){const dx=e.x-P.x,dz=e.z-P.z,al=dx*sx+dz*sz,pe=Math.abs(dx*sz-dz*sx);if(al>-.5&&al<len&&pe<w*.5+e.T.r){if(e.isRock){if(e.state!=='dead')hitRock(e,dmg)}else if(kAlive(e)){hitEnemy(e,dmg,{x:P.x,z:P.z,kb:6,el:'fire',bonus:1,kind:'sword'});e.stun=Math.max(e.stun||0,.4)}}}
   hs(.05);shake=Math.max(shake,.3);sfx('nova')}
+/* the picked ultimate: lock-on flurry + cross cut.
+   He locks onto one enemy, appears beside it and cuts it twelve times in a quick stream (48 damage a cut). If it dies he locks onto the next nearest and keeps cutting until the twelve are spent.
+   Then he finishes with a big X cross cut on the one he is on: a heavy hit and stun, with a smaller hit on whoever stands next to it. No camera yet. */
+function kPick(){let b=null,bd=22;for(const e of enemies){if(!kAlive(e))continue;const d=Math.hypot(e.x-P.x,e.z-P.z);if(d<bd){bd=d;b=e}}return b}
+function kLockTo(e){const dx=e.x-P.x,dz=e.z-P.z,d=Math.hypot(dx,dz)||1;P.face=Math.atan2(dx,dz);
+  if(d>1.9){const ox=P.x,oz=P.z,nx=e.x-dx/d*1.4,nz=e.z-dz/d*1.4;kStreak((ox+nx)/2,(oz+nz)/2,P.face,Math.hypot(nx-ox,nz-oz)+1,1.3,.3,1.1);P.x=nx;P.z=nz}}
+function kFlurryHit(u){const e=u.tg;P.face=Math.atan2(e.x-P.x,e.z-P.z);const alt=u.hit%2===1;slashFx(false,alt?-.4:.4,1.5,alt?1:-1);
+  P.atkT=0;P.fired=true;P.bk=alt;P.p0=poseRead();P.atkTgt=e;hitEnemy(e,48,{x:P.x,z:P.z,kb:1.2,el:'fire',bonus:1,kind:'sword'});hs(.03);shake=Math.max(shake,.15);sfx('swing');u.hit++;if(!kAlive(e))u.tg=null}
+function kCross(u){const e=u.tg&&kAlive(u.tg)?u.tg:kPick();if(e){kLockTo(e);P.face=Math.atan2(e.x-P.x,e.z-P.z)}
+  slashFx(false,.65,3,1);setTimeout(()=>slashFx(false,-.65,3,-1),60);hs(.15);shake=Math.max(shake,.6);G.slowmo=.2;sfx('nova');sfx('levelUp');
+  if(e){hitEnemy(e,170,{x:P.x,z:P.z,kb:6,el:'fire',bonus:1,kind:'sword'});e.stun=Math.max(e.stun||0,1);
+    for(const o of enemies){if(o===e||!kAlive(o)||Math.hypot(o.x-e.x,o.z-e.z)>3.2)continue;hitEnemy(o,90,{x:e.x,z:e.z,kb:5,el:'fire',bonus:1,kind:'sword'});o.stun=Math.max(o.stun||0,.5)}}
+  else arcHit(150,4,1.7)}
+function kEndFlurry(){G.noAttack=false;if(KA.len0!==undefined){WEAP.sword.len=KA.len0;KA.len0=undefined}KA.ult=null}
 const KU={
  '1':{body:'rush',ev:[[.17,()=>kArc(-1,.4,1.7,40,3.6,1.5)],[.41,()=>kArc(1,-.4,1.7,40,3.6,1.5)],[.65,()=>kArc(-1,.4,1.7,40,3.6,1.5)],[.85,()=>kSpinArc(2.3,70,4.2)]]},
  '2':{body:'sunder',ev:[]},
@@ -115,6 +129,8 @@ const KU={
 {const _tn=tryNova;tryNova=function(){
   if(!KAEL||P.weapon!=='sword'||G.title)return _tn.apply(this,arguments);
   if(!P.alive||P.charge<1||G.paused||KA.ult)return;if(skBusy()||P.roll>0){P.qk='ULT';return}
+  if(KA.us==='7'){P.charge=0;tallyStart(1);sfx('levelUp');const t0=P.tgt&&kAlive(P.tgt)?P.tgt:kPick();KA.len0=WEAP.sword.len;WEAP.sword.len=.1;G.noAttack=true;P.atkT=-1;
+    KA.ult={t:0,type:'F',ev:[],hit:0,tg:t0,acc:0,phase:'flurry'};if(t0)kLockTo(t0);P.inv=Math.max(P.inv,.5);KA.cur='ult';KA.curT=G.time;return}
   const d=KU[KA.us]||KU['1'];P.charge=0;tallyStart(1);sfx('levelUp');startMove(d.body);P.mv.lv=3;P.inv=Math.max(P.inv,.6);
   KA.ult={t:0,type:KA.us,ev:d.ev.map(e=>({t:e[0],f:e[1],d:false}))};KA.cur='ult';KA.curT=G.time}}
 {const _c2=castActive;castActive=function(k){if(KA.ult&&KA.ult.ph==='wind')return;return _c2.apply(this,arguments)}}
@@ -134,7 +150,11 @@ function kaelTick(dt,raw){
   // slow: an enemy in the fire lane keeps only part of the ground it would cover this step
   for(const e of enemies){if(!kAlive(e)){e.kpx=undefined;continue}
     if(e.kSlow>G.time&&e.kpx!==undefined){e.x-=(e.x-e.kpx)*.45;e.z-=(e.z-e.kpz)*.45}e.kpx=e.x;e.kpz=e.z}
-  if(KA.ult){const u=KA.ult;u.t+=(raw||dt);for(const e of u.ev)if(!e.d&&u.t>=e.t){e.d=true;e.f()}if(!P.mv&&u.t>.4)KA.ult=null}
+  if(KA.ult){const u=KA.ult;u.t+=(raw||dt);for(const e of u.ev)if(!e.d&&u.t>=e.t){e.d=true;e.f()}if(u.type==='F'){P.inv=Math.max(P.inv,.3);u.acc-=dt;
+      if(u.phase==='flurry'){if(!u.tg||!kAlive(u.tg)){u.tg=kPick();if(u.tg)kLockTo(u.tg);else{u.phase='cross';u.acc=.1}}
+        if(u.phase==='flurry'&&u.tg&&u.acc<=0){u.acc=.085;kFlurryHit(u)}if(u.hit>=12&&u.phase==='flurry'){u.phase='cross';u.acc=.16}}
+      else if(u.phase==='cross'&&u.acc<=0&&!u.done){u.done=true;kCross(u);setTimeout(kEndFlurry,380)}}
+    else if(!P.mv&&u.t>.4)KA.ult=null}
 }
 function kaelCam(LK,dt){
   const u=KA.ult;if(!KAEL||!KA.cam||!u||u.type!=='2')return;const t=u.t,a=P.face,fx_=Math.sin(a),fz=Math.cos(a),lx=Math.cos(a),lz=-Math.sin(a);let p,l,fov;
