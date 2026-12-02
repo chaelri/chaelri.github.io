@@ -19,8 +19,8 @@ function cutInit(){
 function cutBuild(){
   const g=new THREE.Group();g.position.copy(cW(0,0,0));g.rotation.y=YAW;
   const stone=gemMat('#f3e6c8','#bfa57a',.45),trim=gemMat('#d9bc8c','#9a7f55',.4);
-  const bx=(w,h,d,x,y,z,m)=>{const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);b.position.set(x,y,z);b.castShadow=true;b.receiveShadow=true;g.add(b);addHull(b,.1,OL_BLACK);return b};
-  bx(14,10,14,0,5,0,stone);bx(16,.8,16,0,9.6,0,trim);
+  const bx=(w,h,d,x,y,z,m)=>{const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);b.position.set(x,y,z);b.castShadow=true;g.add(b);addHull(b,.1,OL_BLACK);return b};
+  bx(14,9.1,14,0,4.55,0,stone);bx(16,.8,16,0,9.6,0,trim); // base stops under the slab so the two tops never share a plane (that was the roof shimmer)
   bx(.8,1,16,-7.6,10.4,0,stone);bx(.8,1,16,7.6,10.4,0,stone);bx(16,1,.8,0,10.4,-7.6,stone);bx(4,1,.8,-6,10.4,7.6,stone);bx(4,1,.8,6,10.4,7.6,stone);
   const cg=new THREE.Group();cg.position.set(-24,18,10);g.add(cg);
   const cm=gemMat('#fff0b8','#f0b53c',1);
