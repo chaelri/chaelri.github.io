@@ -814,7 +814,7 @@ const string2=new THREE.BufferGeometry().setFromPoints([bowPts[0],bowPts[0].clon
 const nock2=new THREE.Mesh(nock.geometry,ARROW_M.gem);nock2.visible=false;bow2.add(nock2);const flyA=new THREE.Mesh(nock.geometry,ARROW_M.gem);flyA.visible=false;scene.add(flyA);
 const PK={ik:null,fly:0,shot:false,wasRel:false},PICK_M=ARROW_M.gem;
 
-const WEAP={sword:{range:3,reach:2.7,cd:.24,len:.4,dmg:26},bow:{range:16,cd:.1,len:.5,dmg:20}};
+const WEAP={sword:{range:3,reach:2.7,cd:.2,len:.4,dmg:48},bow:{range:16,cd:.09,len:.5,dmg:36}}; /* basic attacks buffed ~1.8x: skills were doing all the work */
 const P={x:0,z:0,vx:0,vz:0,kx:0,kz:0,face:Math.PI,hp:100,max:100,inv:0,hurtT:0,alive:true,deadT:0,weapon:'sword',elMode:'gem',el:'gem',cd:.4,atkT:-1,tgt:null,fired:false,
   roll:0,rollCD:0,rdx:0,rdz:1,burn:0,burnTick:0,chill:0,combo:0,comboT:0,heartT:0,lv:1,xp:0,need:7,charge:0,swings:0,spinT:0,novaT:0,rollMax:.95,stormT:0,stormN:0,stormAcc:0,slots:[],acd:{},dashT:0,whirlT:0,quakeT:0,dHit:new Set(),buff:null,shield:0,xT:0,mv:null};
 const U={critd:0,eagle:0,fan:0,rain:0,snipe:0,leap:0,gnova:0,dmg:0,speed:0,multi:0,pierce:0,arc:0,spin:0,hp:0,move:0,crit:0,status:0,magnet:0,roll:0,nova:0,orbit:0,bolt:0,pulse:0,meteor:0,turret:0,dashs:0,whirl:0,quake:0,xslash:0,xmark:0,triplex:0,rush:0,rising:0,blink:0,cleave:0};
