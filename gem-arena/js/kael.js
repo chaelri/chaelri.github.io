@@ -1,174 +1,110 @@
 'use strict';
 /* ================= Kael's kit (?kael=A|B|C|D) and the preview lab (?lab=1) =================
-   Built on the swordsman's own systems so it plays and looks like the game. Story mode has no level-ups and no dash (every hero already rolls).
-   Shared: the basic attack cycles fire, water, nature (applyEl). Each kit = passive + E skill + R skill + ultimate:
-   A spectrum lens : spectrum passive, prism beam, gem lance, sunrise slash
-   B crown caller  : echo passive, write it down (marks), chain orb, crown fall
-   C gravity gem   : underdog passive, gravity gem (pull + burst), oath ring (zone), prism lighthouse
-   D chain reaction: spectrum passive, chain orb, gravity gem, crown fall
-   The lab posts messages from the tlw page: {kael:'set',set:'B'} and {kael:'cast',what:'E'|'R'|'ult'}. Skill damage is scaled by KDM so skills stay below the basic's rhythm. */
-const _qk=new URLSearchParams(location.search),KAEL=_qk.has('kael'),LAB=_qk.has('lab'),KDM=.6;
-const KSETS={A:{pas:'spectrum',e:'beam',r:'lance',ult:'sun'},B:{pas:'echo',e:'mark',r:'orb',ult:'crown'},C:{pas:'underdog',e:'anchor',r:'oath',ult:'lh'},D:{pas:'spectrum',e:'orb',r:'anchor',ult:'crown'}};
-const KA={run:-1,i:0,was:-1,sw:0,ult:null,ELS:['fire','water','nature'],busy:false,fl:null,set:KSETS[(_qk.get('kael')||'A').toUpperCase()]?(_qk.get('kael')||'A').toUpperCase():'A',saved:false,
-  lances:[],orbs:[],anch:[],marks:[],zone:null,drops:[],inw:[],beams:null};
-const KP=[],KR=[],KG=new THREE.OctahedronGeometry(.28),KRG=new THREE.RingGeometry(.85,1,56).rotateX(-Math.PI/2);
-const K_SK={
-  beam:['prism beam','sword skill: a beam of light splits into fire, water and nature in a narrow fan','<path d="M4 12h6M10 12l10-6M10 12h10M10 12l10 6"/>'],
-  lance:['gem lance','sword skill: throw a crystal lance that sticks in the ground and bursts a moment later','<path d="M4 20L18 6M18 6l-5 1M18 6l-1 5"/>'],
-  mark:['write it down','sword skill: mark nearby enemies, they take 30% more damage for 6 seconds','<path d="M5 5l14 14M19 5L5 19"/>'],
-  orb:['chain orb','sword skill: a gem orb jumps between up to four enemies','<circle cx="6" cy="17" r="2"/><circle cx="12" cy="7" r="2"/><circle cx="18" cy="15" r="2"/><path d="M7 15l4-6M14 8l3 5"/>'],
-  anchor:['gravity gem','sword skill: plant a gem that pulls enemies in, then bursts','<path d="M12 4v16M5 12h14M8 8l8 8M16 8l-8 8"/>'],
-  oath:['oath ring','sword skill: a ring on the ground slows enemies inside and makes your hits stronger','<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>']};
-function kaelDefs(){const s=KSETS[KA.set];
-  UPS.kE=[K_SK[s.e][0],K_SK[s.e][1],3,1,1];UPS.kR=[K_SK[s.r][0],K_SK[s.r][1],3,1,1];ACI.kE=K_SK[s.e][2];ACI.kR=K_SK[s.r][2];ACD.kE=l=>7-(l-1);ACD.kR=l=>9-(l-1);U.kE=U.kR=1}
-if(KAEL){kaelDefs();const f=document.createElement('div');f.id='kflash';f.style.cssText='position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:30';document.body.appendChild(f);KA.fl=f}
+   Kael is a sword fighter, so every skill is a sword technique that uses the swordsman's own full-body animations (rising slash, cleave,
+   cross slash, ground quake, whirl, crescent rush). What makes Kael his own: the blade cycles fire, water, nature on every swing, so every
+   technique hits in whatever element is up, plus a passive and an ultimate of his own. Story mode has no level-ups and no dash (every hero rolls).
+   A duelist     : spectrum passive, rising slash, cross slash, ultimate rank one (the crescent rush, one element per cut)
+   B berserker   : underdog passive, cleave, ground quake, ultimate blade storm (a 4s whirl)
+   C knight      : echo passive, cleave, rising slash, ultimate mountain splitter (a huge ground quake that cracks the earth)
+   D prism blade : spectrum passive, cross slash, shard whirl, ultimate rank one
+   The lab posts messages from the tlw page: {kael:'set',set:'B'} and {kael:'cast',what:'E'|'R'|'ult'}. */
+const _qk=new URLSearchParams(location.search),KAEL=_qk.has('kael'),LAB=_qk.has('lab');
+const KSETS={A:{pas:'spectrum',e:'rising',r:'xslash',ult:'cut'},B:{pas:'underdog',e:'whirl',r:'quake',ult:'storm'},C:{pas:'echo',e:'cleave',r:'rising',ult:'split'},D:{pas:'spectrum',e:'whirl',r:'cleave',ult:'cut'}};
+/* skill combos: a setter technique tags every enemy it hits, and the next technique that lands on a tagged enemy pays off (x1.6 and a crush) */
+const KTAG={whirl:'pulled',rising:'launched',cleave:'cracked'},KPAY={quake:['pulled','cracked'],cleave:['pulled'],xslash:['launched'],rising:['cracked']};
+const KA={run:-1,i:0,was:-1,sw:0,ult:null,ELS:['fire','water','nature'],busy:false,fl:null,set:KSETS[(_qk.get('kael')||'A').toUpperCase()]?(_qk.get('kael')||'A').toUpperCase():'A',saved:false,cracks:[],dust:[],qf:false,cur:null,curT:-9};
+const KP=[],KG=new THREE.OctahedronGeometry(.24);
+if(KAEL){const f=document.createElement('div');f.id='kflash';f.style.cssText='position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:30';document.body.appendChild(f);KA.fl=f}
 const kcol=el=>EL[el].hex;
 function kPart(x,y,z,vx,vy,vz,el,life,size=1){const m=new THREE.Mesh(KG,new THREE.MeshBasicMaterial({color:kcol(el),transparent:true,opacity:1,blending:THREE.AdditiveBlending,depthWrite:false}));
   m.position.set(x,y,z);m.scale.setScalar(size);m.rotation.set(rnd(0,6),rnd(0,6),0);scene.add(m);KP.push({m,vx,vy,vz,t:0,life,s:size})}
-function kRing(x,z,el,R,life,y=.2){const m=new THREE.Mesh(KRG,new THREE.MeshBasicMaterial({color:kcol(el),transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false,depthTest:false,side:THREE.DoubleSide}));
-  m.renderOrder=6;m.position.set(x,y,z);scene.add(m);KR.push({m,t:0,life,R})}
 function kStreak(x,z,ang,len,w,el,life=.5,y=1.15){streakFx(x,y,z,ang,len,{life,w});const f=fx[fx.length-1];if(f&&f.mat)f.mat.color.setHex(kcol(el))}
-function kFlash(a=.5){if(!KA.fl)return;KA.fl.animate([{opacity:a},{opacity:0}],{duration:420,easing:'ease-out'})}
-function kBurst(x,z,el,n=22,sp=9){for(let i=0;i<n;i++){const a=Math.random()*6.283,s=sp*(.4+Math.random()*.6);kPart(x,.8+Math.random()*.8,z,Math.cos(a)*s,3+Math.random()*5,Math.sin(a)*s,el,.7+Math.random()*.4,.8+Math.random()*1.2)}}
-const kHit=(e,dmg,o)=>{KA.busy=true;hitEnemy(e,dmg*KDM,o);KA.busy=false};
+function kFlash(a=.5){if(!KA.fl)return;KA.fl.animate([{opacity:a},{opacity:0}],{duration:360,easing:'ease-out'})}
+const kSpark=(x,z,el,n=8,sp=7)=>{for(let i=0;i<n;i++){const a=Math.random()*6.283,s=sp*(.4+Math.random()*.6);kPart(x,.7+Math.random()*.7,z,Math.cos(a)*s,2+Math.random()*4,Math.sin(a)*s,el,.45+Math.random()*.3,.7+Math.random()*.8)}};
+/* ground dust: soft beige puffs that rise, swell and fade */
+const KDG=new THREE.SphereGeometry(.5,8,6);
+function kDust(x,z,n=8,spread=1.6,sz=1){for(let i=0;i<n;i++){const m=new THREE.Mesh(KDG,new THREE.MeshBasicMaterial({color:0xd9c8a6,transparent:true,opacity:.55,depthWrite:false}));m.position.set(x+rnd(-spread,spread),.3,z+rnd(-spread,spread));m.scale.setScalar(.4*sz);scene.add(m);KA.dust.push({m,t:0,life:.7+Math.random()*.4,vy:1+Math.random()*1.5,s:sz})}}
+/* a crack in the ground: a dark jagged strip that stays a moment, then fades */
+function kCrack(x,z,ang,len){let cx=x,cz=z,a=ang;const g=new THREE.Group();
+  for(let i=0;i<Math.ceil(len/1.6);i++){const seg=1.2+Math.random()*.6,m=new THREE.Mesh(new THREE.BoxGeometry(.28+Math.random()*.2,.04,seg),new THREE.MeshBasicMaterial({color:0x2a1d14,transparent:true,opacity:.9,depthWrite:false}));
+    m.position.set(cx+Math.sin(a)*seg/2,.06,cz+Math.cos(a)*seg/2);m.rotation.y=a;g.add(m);cx+=Math.sin(a)*seg;cz+=Math.cos(a)*seg;a+=rnd(-.35,.35)}
+  scene.add(g);KA.cracks.push({g,t:0,life:2.6})}
+const kHit=(e,dmg,o)=>{KA.busy=true;hitEnemy(e,dmg*.6,o);KA.busy=false};
 const kAlive=e=>e&&e.state!=='spawn'&&e.state!=='dead';
-const kNear=(x,z,R,skip)=>{let b=null,bd=R;for(const e of enemies){if(!kAlive(e)||(skip&&skip.has(e)))continue;const d=Math.hypot(e.x-x,e.z-z);if(d<bd){bd=d;b=e}}return b};
-const kAim=()=>{const t=P.tgt&&P.tgt.state!=='dead'?P.tgt:kNear(P.x,P.z,16);const a=t?Math.atan2(t.x-P.x,t.z-P.z):P.face;P.face=a;return{a,t}};
-const kEl=()=>P.el==='gem'?KA.ELS[KA.i]:P.el;
-function kMesh(geo,el,op=.9){const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:kcol(el),transparent:true,opacity:op,blending:THREE.AdditiveBlending,depthWrite:false,depthTest:false,side:THREE.DoubleSide}));m.renderOrder=6;scene.add(m);return m}
-const kDrop=m=>{scene.remove(m);m.geometry&&m.geometry!==KG&&m.geometry!==KRG&&m.geometry.dispose();m.material.dispose()};
-
-/* ---- the running effects ---- */
+const kAim=()=>{const t=P.tgt&&P.tgt.state!=='dead'?P.tgt:null;return t?Math.atan2(t.x-P.x,t.z-P.z):P.face};
 function kaelFx(dt){
   for(let i=KP.length-1;i>=0;i--){const p=KP[i];p.t+=dt;p.vy-=11*dt;p.m.position.x+=p.vx*dt;p.m.position.y=Math.max(.1,p.m.position.y+p.vy*dt);p.m.position.z+=p.vz*dt;p.m.rotation.x+=dt*5;p.m.rotation.y+=dt*4;
-    const k=p.t/p.life;p.m.material.opacity=Math.max(0,1-k);p.m.scale.setScalar(p.s*(1-k*.5));if(k>=1){kDrop(p.m);KP.splice(i,1)}}
-  for(let i=KR.length-1;i>=0;i--){const r=KR[i];r.t+=dt;const k=r.t/r.life;r.m.scale.setScalar(.5+cEase(k)*r.R);r.m.material.opacity=.9*(1-k);if(k>=1){kDrop(r.m);KR.splice(i,1)}}
-  for(let i=KA.inw.length-1;i>=0;i--){const r=KA.inw[i];r.t+=dt;const k=r.t/r.life;r.m.scale.setScalar(Math.max(.3,r.R*(1-cEase(k))));r.m.material.opacity=.2+.7*k;if(k>=1){kDrop(r.m);KA.inw.splice(i,1)}}
-  if(G.title||G.paused)return;
-  // gem lance: flies, sticks, then bursts
-  for(let i=KA.lances.length-1;i>=0;i--){const l=KA.lances[i];l.t+=dt;
-    if(l.t<.22){const k=cEase(l.t/.22);l.m.position.set(cLerp(l.x0,l.x,k),cLerp(1.2,.7,k),cLerp(l.z0,l.z,k))}
-    else{l.m.position.set(l.x,.7,l.z);l.ring.material.opacity=.4+.4*Math.sin(l.t*30);l.ring.scale.setScalar(3.2*(.8+.2*Math.sin(l.t*20)))}
-    if(l.t>=1.0){kRing(l.x,l.z,l.el,5,.5);kBurst(l.x,l.z,l.el,16,9);shake=Math.max(shake,.25);sfx('nova');
-      for(const e of enemies)if(kAlive(e)&&Math.hypot(e.x-l.x,e.z-l.z)<3.2+e.T.r){kHit(e,70,{x:l.x,z:l.z,kb:7,el:l.el,bonus:1,kind:'sword'});e.stun=Math.max(e.stun||0,.5)}
-      kDrop(l.m);kDrop(l.ring);KA.lances.splice(i,1)}}
-  // chain orb: jumps to the next nearest enemy, a new element each jump
-  for(let i=KA.orbs.length-1;i>=0;i--){const o=KA.orbs[i];o.t+=dt;if(!kAlive(o.tg)){o.tg=kNear(o.x,o.z,9,o.hit);if(!o.tg){kDrop(o.m);KA.orbs.splice(i,1);continue}}
-    const dx=o.tg.x-o.x,dz=o.tg.z-o.z,d=Math.hypot(dx,dz)||1,st=34*dt;o.x+=dx/d*Math.min(st,d);o.z+=dz/d*Math.min(st,d);o.m.position.set(o.x,1.2,o.z);o.m.rotation.y+=dt*9;
-    kPart(o.x,1.2,o.z,rnd(-1,1),rnd(0,2),rnd(-1,1),o.el,.35,.8);
-    if(d<1.1+o.tg.T.r){o.hit.add(o.tg);kHit(o.tg,42,{x:o.x,z:o.z,kb:4,el:o.el,bonus:1,kind:'sword'});kRing(o.tg.x,o.tg.z,o.el,2.6,.35);kBurst(o.tg.x,o.tg.z,o.el,8,6);sfx('hit');o.n++;o.el=KA.ELS[(KA.ELS.indexOf(o.el)+1)%3];o.m.material.color.setHex(kcol(o.el));
-      o.tg=o.n>=4?null:kNear(o.x,o.z,9,o.hit);if(!o.tg){kDrop(o.m);KA.orbs.splice(i,1)}}}
-  // gravity gem: plants, pulls, bursts
-  for(let i=KA.anch.length-1;i>=0;i--){const a=KA.anch[i];a.t+=dt;a.m.rotation.y+=dt*3;a.m.position.y=.9+.15*Math.sin(a.t*8);
-    if(a.t>.3&&a.t<1.2){a.rt-=dt;if(a.rt<=0){a.rt=.18;const m=kMesh(KRG,'water',.2);m.position.set(a.x,.25,a.z);KA.inw.push({m,t:0,life:.5,R:7})}
-      for(const e of enemies)if(kAlive(e)){const dx=a.x-e.x,dz=a.z-e.z,d=Math.hypot(dx,dz);if(d<8&&d>.9){const s=Math.min(10*dt,d-.9);e.x+=dx/d*s;e.z+=dz/d*s}}}
-    if(a.t>=1.2){kRing(a.x,a.z,'water',6,.55);kRing(a.x,a.z,'fire',4,.5);kBurst(a.x,a.z,'water',18,9);shake=Math.max(shake,.35);hs(.06);sfx('nova');
-      for(const e of enemies)if(kAlive(e)&&Math.hypot(e.x-a.x,e.z-a.z)<4+e.T.r){kHit(e,58,{x:a.x,z:a.z,kb:6,el:'water',bonus:1,kind:'sword'});e.stun=Math.max(e.stun||0,.7)}
-      kDrop(a.m);KA.anch.splice(i,1)}}
-  // write it down: a marker floats over each marked enemy, and breaks when it dies or runs out
-  for(let i=KA.marks.length-1;i>=0;i--){const k=KA.marks[i];k.m.position.set(k.e.x,2.7+.15*Math.sin(G.time*6+i),k.e.z);k.m.rotation.y+=dt*4;
-    if(!kAlive(k.e)||G.time>k.e.kMark){if(!kAlive(k.e)){kBurst(k.e.x,k.e.z,'gem',8,7);kRing(k.e.x,k.e.z,'gem',3,.4)}kDrop(k.m);KA.marks.splice(i,1)}}
-  // oath ring: slows and chills inside, our hits are stronger there
-  const z=KA.zone;if(z){z.t-=dt;z.tk-=dt;z.ring.rotation.y+=dt*.6;z.ring.material.opacity=.45+.15*Math.sin(G.time*5)*(z.t>1?1:z.t);
-    if(z.tk<=0){z.tk=.5;for(let j=0;j<8;j++){const a=Math.random()*6.283,r=Math.random()*z.r;kPart(z.x+Math.cos(a)*r,.2,z.z+Math.sin(a)*r,0,rnd(2,4),0,'gem',.8,1)}
-      for(const e of enemies)if(kAlive(e)&&Math.hypot(e.x-z.x,e.z-z.z)<z.r+e.T.r)kHit(e,8,{x:z.x,z:z.z,kb:0,el:'water',bonus:1,kind:'prism'})}
-    if(z.t<=0){kDrop(z.ring);KA.zone=null}}
-  // crown fall: shards drop on marked spots
-  for(let i=KA.drops.length-1;i>=0;i--){const d=KA.drops[i];d.t+=dt;
-    if(d.t<d.delay){d.warn.material.opacity=.3+.4*Math.sin(d.t*24);d.warn.scale.setScalar(3.4)}
-    else{const k=Math.min(1,(d.t-d.delay)/.16);d.m.visible=true;d.m.position.set(d.x,cLerp(15,1.6,k*k),d.z);d.warn.material.opacity=.4;
-      if(k>=1){kRing(d.x,d.z,d.el,5,.5);kBurst(d.x,d.z,d.el,16,10);shake=Math.max(shake,.35);hs(.05);sfx('nova');
-        for(const e of enemies)if(kAlive(e)&&Math.hypot(e.x-d.x,e.z-d.z)<3.3+e.T.r){kHit(e,85,{x:d.x,z:d.z,kb:8,el:d.el,bonus:1,kind:'sword'});e.stun=Math.max(e.stun||0,.5)}
-        kDrop(d.m);kDrop(d.warn);KA.drops.splice(i,1)}}}
+    const k=p.t/p.life;p.m.material.opacity=Math.max(0,1-k);p.m.scale.setScalar(p.s*(1-k*.5));if(k>=1){scene.remove(p.m);p.m.material.dispose();KP.splice(i,1)}}
+  for(let i=KA.dust.length-1;i>=0;i--){const d=KA.dust[i];d.t+=dt;const k=d.t/d.life;d.m.position.y+=d.vy*dt;d.m.scale.setScalar(d.s*(.4+k*1.3));d.m.material.opacity=.55*(1-k);if(k>=1){scene.remove(d.m);d.m.material.dispose();KA.dust.splice(i,1)}}
+  for(let i=KA.cracks.length-1;i>=0;i--){const c=KA.cracks[i];c.t+=dt;const k=c.t/c.life;c.g.children.forEach(m=>m.material.opacity=.9*Math.min(1,(1-k)*2.5));if(k>=1){c.g.children.forEach(m=>{m.geometry.dispose();m.material.dispose()});scene.remove(c.g);KA.cracks.splice(i,1)}}
 }
-function kaelInit(){P.slots=['kE','kR'];kaelDefs();P.acd.kE=P.acd.kR=0;P.elMode='cycle';KA.i=0;KA.was=-1;KA.sw=0;KA.ult=null;KA.saved=false;applyEl('fire');renderActs();
-  if(KA.zone){kDrop(KA.zone.ring);KA.zone=null}
-  if(!KA.beams){KA.beams=[0,1,2].map(i=>{const m=kMesh(new THREE.PlaneGeometry(11,1.5).translate(5.5,0,0).rotateX(-Math.PI/2),KA.ELS[i],.55);m.visible=false;return m})}}
-function kaelSet(s){if(!KSETS[s])return;KA.set=s;kaelInit()}
-/* ---- passives and damage modifiers ---- */
+function kaelInit(){const s=KSETS[KA.set];P.slots=[s.e,s.r];for(const k of P.slots)U[k]=Math.max(1,U[k]||0);P.acd={};P.elMode='cycle';KA.i=0;KA.was=-1;KA.sw=0;KA.ult=null;KA.saved=false;KA.qf=false;applyEl('fire');renderActs()}
+function kaelSet(s){if(!KSETS[s])return;KA.set=s;P.whirlT=0;P.quakeT=0;kaelInit()}
+/* ---- passives ---- */
 {const _hit=hitEnemy;hitEnemy=function(e,base,o){
-  if(KAEL&&o&&(o.kind==='sword'||o.kind==='prism')){
-    if(KSETS[KA.set].pas==='underdog'){const f=P.hp/P.max;if(f<.6)base*=1+.6*(.6-f)/.6}
-    if(e&&e.kMark>G.time)base*=1.3;
-    if(KA.zone&&Math.hypot(P.x-KA.zone.x,P.z-KA.zone.z)<KA.zone.r)base*=1.25}
+  if(KAEL&&e&&!KA.busy&&o&&o.x!==undefined&&!e.isRock&&e.state!=='dead'){
+    const live=e.kTag&&e.kTag.until>G.time?e.kTag.t:null;
+    if(KA.cur&&G.time-KA.curT<2.4){
+      if(live&&KPAY[KA.cur]&&KPAY[KA.cur].includes(live)){base*=1.6;e.kTag=null;kCrush(e,live)}
+      else if(KTAG[KA.cur]&&!live){e.kTag={t:KTAG[KA.cur],until:G.time+3.5};kTagFx(e)}}
+    if(e.kTag&&e.kTag.t==='cracked'&&e.kTag.until>G.time)base*=1.25}
+  if(KAEL&&o&&o.kind==='sword'&&KSETS[KA.set].pas==='underdog'){const f=P.hp/P.max;if(f<.6)base*=1+.6*(.6-f)/.6}
   const r=_hit.call(this,e,base,o);
   if(KAEL&&!KA.busy&&KSETS[KA.set].pas==='spectrum'&&o&&o.el&&EL[o.el]&&o.kind==='sword'&&e&&e.state!=='dead'&&!e.isRock&&e.x!==undefined)kaelSpec(e,o.el);return r}}
-function kaelSpec(e,el){
+function kTagFx(e){popNum(e.x,2.8,e.z,e.kTag.t,'dot','#ffffff');kDust(e.x,e.z,3,.6,.7)}
+function kCrush(e,tg){const a=Math.atan2(e.x-P.x,e.z-P.z);popNum(e.x,3.2,e.z,tg==='launched'?'juggle!':'crush!','dot','#ffffff');kDust(e.x,e.z,8,1.2,1.2);kSpark(e.x,e.z,KA.ELS[KA.i],10,8);
+  kStreak(e.x,e.z,a+.8,6,1.8,KA.ELS[KA.i],.3,1.2);kStreak(e.x,e.z,a-.8,6,1.8,KA.ELS[KA.i],.3,1.2);kCrack(e.x,e.z,a+rnd(-1,1),5);shake=Math.max(shake,.4);hs(.08);sfx('nova')}
+/* the skill the player just cast, so the hits it lands know which technique they belong to */
+{const _cast=castActive;castActive=function(k){const b=(P.acd&&P.acd[k])||0;const r=_cast.apply(this,arguments);if(KAEL&&P.acd&&(P.acd[k]||0)>b){KA.cur=k;KA.curT=G.time}return r}}
+function kaelSpec(e,el){ // spectrum: fire, water and nature on one enemy within 4s breaks it open
   if(!KA.ELS.includes(el))return;e.kS=e.kS||{};e.kS[el]=G.time;
   if(KA.ELS.every(x=>e.kS[x]!==undefined&&G.time-e.kS[x]<4)){
-    e.kS=null;kRing(e.x,e.z,'fire',6,.6);kRing(e.x,e.z,'water',4.5,.7);kRing(e.x,e.z,'nature',3,.8);
-    KA.ELS.forEach((x,i)=>kBurst(e.x,e.z,x,10,8+i*2));kFlash(.12);shake=Math.max(shake,.25);hs(.06);popNum(e.x,3,e.z,'full spectrum','dot','#ffffff');sfx('nova');
-    for(const o of [...enemies])if(kAlive(o)&&Math.hypot(o.x-e.x,o.z-e.z)<4.5+o.T.r)kHit(o,55,{x:e.x,z:e.z,kb:7,el:'gem',bonus:1,kind:'prism'})}}
+    e.kS=null;KA.ELS.forEach((x,i)=>{kSpark(e.x,e.z,x,10,8+i*2);kStreak(e.x,e.z,i*2.09,4.5,1.2,x,.35,1.2)});kFlash(.12);shake=Math.max(shake,.3);hs(.07);popNum(e.x,3,e.z,'full spectrum','dot','#ffffff');sfx('nova');
+    for(const o of [...enemies])if(kAlive(o)&&Math.hypot(o.x-e.x,o.z-e.z)<4+o.T.r)kHit(o,55,{x:e.x,z:e.z,kb:7,el:'gem',bonus:1,kind:'prism'})}}
 {const _hurt=hurtPlayer;hurtPlayer=function(dmg,fx_,fz,el,noStatus){
-  if(KAEL&&KSETS[KA.set].pas==='underdog'&&!KA.saved&&P.alive&&dmg>=P.hp){KA.saved=true;dmg=Math.max(0,P.hp-1);popNum(P.x,3,P.z,'not yet!','dot','#ffffff');kRing(P.x,P.z,'gem',7,.6);kBurst(P.x,P.z,'gem',16);kFlash(.22)}
+  if(KAEL&&KSETS[KA.set].pas==='underdog'&&!KA.saved&&P.alive&&dmg>=P.hp){KA.saved=true;dmg=Math.max(0,P.hp-1);popNum(P.x,3,P.z,'not yet!','dot','#ffffff');kSpark(P.x,P.z,'gem',16,9);kFlash(.2)}
   return _hurt.call(this,dmg,fx_,fz,el,noStatus)}}
-function kaelEcho(){const a=P.face,el=KA.ELS[KA.i];kStreak(P.x+Math.sin(a)*3.2,P.z+Math.cos(a)*3.2,a,9,2.2,el,.35);kBurst(P.x+Math.sin(a)*3,P.z+Math.cos(a)*3,el,6,6);popNum(P.x,2.8,P.z,'echo','dot','#ffffff');
+function kaelEcho(){const a=P.face,el=KA.ELS[KA.i];kStreak(P.x+Math.sin(a)*3.2,P.z+Math.cos(a)*3.2,a,9,2.2,el,.35);popNum(P.x,2.8,P.z,'echo','dot','#ffffff');
   for(const e of enemies){if(!kAlive(e))continue;const dx=e.x-P.x,dz=e.z-P.z,d=Math.hypot(dx,dz);if(d<7&&angDiff(a,Math.atan2(dx,dz))<.55)kHit(e,40,{x:P.x,z:P.z,kb:3,el,bonus:1,kind:'sword'})}}
-/* ---- skills ---- */
-{const _cast=castActive;castActive=function(k){
-  if(!KAEL||(k!=='kE'&&k!=='kR'))return _cast.apply(this,arguments);
-  if(!P.alive||G.paused||P.roll>0||KA.ult)return;if((P.acd[k]||0)>0)return;if(skBusy()){P.qk=k;return}tallyStart();
-  P.acd[k]=ACD[k](U[k])*CDM();P.acdMax=P.acdMax||{};P.acdMax[k]=P.acd[k];P.atkT=-1;P.p0=poseRead();
-  const s=KSETS[KA.set][k==='kE'?'e':'r'];({beam:kBeam,lance:kLance,mark:kMark,orb:kOrb,anchor:kAnchor,oath:kOath})[s]()}}
-function kBeam(){const{a}=kAim();sfx('nova');shake=Math.max(shake,.2);
-  KA.ELS.forEach((el,i)=>{const b=a+(i-1)*.34;kStreak(P.x+Math.sin(b)*5,P.z+Math.cos(b)*5,b,10,1.5,el,.55);for(let j=0;j<8;j++){const d=1+j*1.1;kPart(P.x+Math.sin(b)*d,1.1,P.z+Math.cos(b)*d,0,rnd(.5,2),0,el,.5,.9)}});
-  for(const e of enemies){if(!kAlive(e))continue;const dx=e.x-P.x,dz=e.z-P.z,d=Math.hypot(dx,dz);if(d<10+e.T.r&&angDiff(a,Math.atan2(dx,dz))<.62)KA.ELS.forEach(el=>kHit(e,22,{x:P.x,z:P.z,kb:2,el,bonus:1,kind:'sword'}))}}
-function kLance(){const{a,t}=kAim(),el=kEl(),d=t?Math.min(10,Math.hypot(t.x-P.x,t.z-P.z)):6;
-  const m=kMesh(new THREE.ConeGeometry(.28,2.6,6).rotateX(Math.PI/2),el,.95),ring=kMesh(KRG,el,.5);ring.position.set(P.x+Math.sin(a)*d,.25,P.z+Math.cos(a)*d);m.rotation.y=a;
-  KA.lances.push({m,ring,x0:P.x,z0:P.z,x:P.x+Math.sin(a)*d,z:P.z+Math.cos(a)*d,t:0,el});sfx('swing');m.rotation.set(0,a,0)}
-function kMark(){kRing(P.x,P.z,'gem',8,.6);sfx('nova');kFlash(.1);
-  for(const e of enemies){if(!kAlive(e)||Math.hypot(e.x-P.x,e.z-P.z)>8+e.T.r)continue;e.kMark=G.time+6;if(!KA.marks.some(k=>k.e===e)){const m=kMesh(new THREE.OctahedronGeometry(.5),'gem',.95);KA.marks.push({e,m})}}}
-function kOrb(){const{t}=kAim();const tg=t&&kAlive(t)?t:kNear(P.x,P.z,12);if(!tg)return;const el=kEl(),m=kMesh(new THREE.OctahedronGeometry(.45),el,.95);m.position.set(P.x,1.2,P.z);
-  KA.orbs.push({m,x:P.x,z:P.z,tg,hit:new Set(),n:0,el,t:0});sfx('swing')}
-function kAnchor(){const{a,t}=kAim(),d=t?Math.min(9,Math.hypot(t.x-P.x,t.z-P.z)):6,x=P.x+Math.sin(a)*d,z=P.z+Math.cos(a)*d;
-  const m=kMesh(new THREE.OctahedronGeometry(.7),'water',.95);m.position.set(x,.9,z);KA.anch.push({m,x,z,t:0,rt:0});kRing(x,z,'water',3,.35);sfx('swing')}
-function kOath(){if(KA.zone){kDrop(KA.zone.ring);KA.zone=null}const ring=kMesh(new THREE.RingGeometry(.88,1,64).rotateX(-Math.PI/2),'gem',.5);ring.position.set(P.x,.12,P.z);ring.scale.setScalar(5);
-  KA.zone={x:P.x,z:P.z,r:5,t:5,tk:0,ring};kRing(P.x,P.z,'gem',6,.5);kBurst(P.x,P.z,'gem',14,7);sfx('nova')}
-/* ---- ultimates: each is bounded and earned, not a screen clear ---- */
+/* ---- ultimates: sword techniques, bounded, earned ---- */
 {const _tn=tryNova;tryNova=function(){
   if(!KAEL||P.weapon!=='sword'||G.title)return _tn.apply(this,arguments);
   if(!P.alive||P.charge<1||G.paused||KA.ult)return;if(skBusy()||P.roll>0){P.qk='ULT';return}
-  const u=KSETS[KA.set].ult;P.charge=0;tallyStart(1);sfx('levelUp');P.inv=Math.max(P.inv,u==='lh'?2:1.4);const{a}=kAim();
-  KA.ult={t:0,type:u,a,n:0,done:false};
-  if(u==='sun'||u==='lh')G.slowmo=u==='sun'?.5:0;
-  if(u==='crown')kaelCrown();
-  const name=u==='sun'?'sunrise':u==='crown'?'crown fall':'prism lighthouse';popNum(P.x,3.6,P.z,name,'dot','#ffffff');
+  const u=KSETS[KA.set].ult;P.charge=0;tallyStart(1);sfx('levelUp');shake=Math.max(shake,.2);
+  KA.ult={t:0,type:u,n:0,a:kAim()};
+  if(u==='cut'){startMove('rush');P.mv.lv=2;P.inv=Math.max(P.inv,1.5)}
+  if(u==='storm'){P.whirlT=4.2;P.wtick=0;P.wfx=0;P.wsnd=0;P.wa=0;P.inv=Math.max(P.inv,.6)}
+  if(u==='split'){P.face=KA.ult.a;P.quakeT=.55;P.quakeFired=false;P.inv=Math.max(P.inv,1.2);sfx('rumble');G.slowmo=.25;KA.qf=false}
+  const name=u==='cut'?'rank one':u==='storm'?'blade storm':'mountain splitter';popNum(P.x,3.6,P.z,name,'dot','#ffffff');
   if(typeof bannerShow==='function')bannerShow('<b>'+name.replace(/(\w+)$/,'<i>$1</i>')+'</b>')}}
-function kaelCrown(){
-  const used=new Set(),spots=[];for(let i=0;i<5;i++){const e=kNear(P.x,P.z,13,used);if(e){used.add(e);spots.push([e.x,e.z])}else{const a=KA.ult.a+rnd(-.9,.9),d=rnd(4,8);spots.push([P.x+Math.sin(a)*d,P.z+Math.cos(a)*d])}}
-  spots.forEach(([x,z],i)=>{const el=KA.ELS[i%3],m=kMesh(new THREE.ConeGeometry(.9,4,5).rotateX(Math.PI),el,.95),warn=kMesh(KRG,el,.5);m.visible=false;warn.position.set(x,.25,z);
-    KA.drops.push({m,warn,x,z,t:0,delay:.55+i*.2,el})})}
 function kaelTick(dt,raw){
   kaelFx(raw||dt);
   if(G.title||G.paused||!P.alive||P.weapon!=='sword')return;
   if(KA.run!==G.runId){KA.run=G.runId;kaelInit()}
   if(G.mode==='story'||LAB){G.pendingLv=0;document.body.classList.add('nolv')}
-  if(LAB){P.hp=P.max;if(!KA.ult&&P.charge<1)P.charge=1;for(const k of['kE','kR'])if((P.acd[k]||0)>1.5)P.acd[k]=1.5}
+  if(LAB){P.hp=P.max;if(!KA.ult&&P.charge<1)P.charge=1;for(const k of P.slots)if((P.acd[k]||0)>1.5)P.acd[k]=1.5}
   if(P.atkT>=0&&KA.was<0){KA.i=(KA.i+1)%3;applyEl(KA.ELS[KA.i]);KA.sw++;if(KSETS[KA.set].pas==='echo'&&KA.sw%4===0)kaelEcho()}KA.was=P.atkT;
-  const u=KA.ult;if(u){u.t+=(raw||dt);const s=KSETS[KA.set].ult;
-    if(u.type==='sun'){ // charge in slow motion, gather light into the blade, then one clean cut down a line
-      if(u.t<.9){G.slowmo=Math.max(G.slowmo||0,.12);for(let i=0;i<2;i++){const a=Math.random()*6.283,r=3.5;kPart(P.x+Math.cos(a)*r,.4+Math.random()*2,P.z+Math.sin(a)*r,-Math.cos(a)*7,rnd(-1,3),-Math.sin(a)*7,KA.ELS[Math.floor(Math.random()*3)],.5,1.1)}}
-      else if(!u.done){u.done=true;const a=u.a;kFlash(.4);shake=Math.max(shake,.55);hs(.14);sfx('nova');
-        kStreak(P.x+Math.sin(a)*9,P.z+Math.cos(a)*9,a,19,4.6,'gem',.7,1.3);KA.ELS.forEach((el,i)=>kStreak(P.x+Math.sin(a)*9,P.z+Math.cos(a)*9,a+(i-1)*.06,18,1.4,el,.8,1.4));kRing(P.x,P.z,'gem',8,.6);
-        for(let j=0;j<10;j++)kBurst(P.x+Math.sin(a)*(j*1.8+1),P.z+Math.cos(a)*(j*1.8+1),KA.ELS[j%3],3,5);
-        for(const e of enemies){if(!kAlive(e))continue;const dx=e.x-P.x,dz=e.z-P.z,al=dx*Math.sin(a)+dz*Math.cos(a),pe=Math.abs(dx*Math.cos(a)-dz*Math.sin(a));if(al>-1&&al<17&&pe<2+e.T.r)kHit(e,150,{x:P.x,z:P.z,kb:10,el:'gem',bonus:1,kind:'sword'})}}
-      if(u.t>1.6)KA.ult=null}
-    else if(u.type==='lh'){ // three beams sweep a full turn around Kael
-      const T=2.4,th=u.t/T*Math.PI*2+u.a;KA.beams.forEach((b,i)=>{b.visible=u.t<T;b.position.set(P.x,.9,P.z);b.rotation.y=th+i*2.094});
-      if(u.t<T){if(Math.random()<.5)kPart(P.x+rnd(-4,4),.5,P.z+rnd(-4,4),0,rnd(1,3),0,KA.ELS[Math.floor(Math.random()*3)],.5,.9);
-        for(const e of enemies){if(!kAlive(e)||Math.hypot(e.x-P.x,e.z-P.z)>11+e.T.r||(e.kLh&&G.time-e.kLh<.45))continue;const ang=Math.atan2(-(e.z-P.z),e.x-P.x);
-          for(let i=0;i<3;i++){let d=Math.abs(((ang-(th+i*2.094))%6.2832+9.4248)%6.2832-3.1416);d=3.1416-d;if(d<.22){e.kLh=G.time;kHit(e,38,{x:P.x,z:P.z,kb:5,el:KA.ELS[i],bonus:1,kind:'sword'});kBurst(e.x,e.z,KA.ELS[i],4,5);break}}}}
-      else{KA.beams.forEach(b=>b.visible=false);KA.ult=null;kRing(P.x,P.z,'gem',8,.5)}}
-    else if(u.type==='crown'){if(u.t>1.9)KA.ult=null}}
-  else if(KA.beams&&KA.beams[0].visible)KA.beams.forEach(b=>b.visible=false);
+  if(P.whirlT>0&&(KA.cur==='whirl'||(KA.ult&&KA.ult.type==='storm'))){ // the whirl drags enemies in toward you
+    for(const e of enemies){if(!kAlive(e))continue;const dx=P.x-e.x,dz=P.z-e.z,d=Math.hypot(dx,dz);if(d<8+e.T.r&&d>1.5){const st=Math.min(8*dt,d-1.5);e.x+=dx/d*st;e.z+=dz/d*st}}
+    if(Math.random()<.5)kDust(P.x+rnd(-3,3),P.z+rnd(-3,3),1,.4,.7)}
+  const u=KA.ult;if(u){u.t+=(raw||dt);
+    if(u.type==='cut'){for(const[tt,i]of[[.18,0],[.42,1],[.66,2]])if(u.n===i&&u.t>=tt){u.n=i+1;const el=KA.ELS[i];applyEl(el);kSpark(P.x,P.z,el,10,8);kStreak(P.x,P.z,P.face+(i-1)*.9,10,2.6,el,.5,1.2);shake=Math.max(shake,.25)}
+      if(!P.mv&&u.t>.5){kFlash(.25);KA.ELS.forEach((el,i)=>kStreak(P.x,P.z,P.face+i*2.09,8,2.2,el,.5,1.2));kSpark(P.x,P.z,'gem',14,9);shake=Math.max(shake,.45);hs(.1);KA.ult=null}}
+    else if(u.type==='storm'){if(u.t>=u.n*.32){const el=KA.ELS[u.n%3];u.n++;kStreak(P.x,P.z,u.n*2.1,9,2.4,el,.4,1.1);kSpark(P.x,P.z,el,5,8)}if(P.whirlT<=0&&u.t>.5)KA.ult=null}
+    else if(u.type==='split'){ // the ground quake, but huge: the strike, then the earth splits along the line
+      if(P.quakeFired&&!KA.qf){KA.qf=true;const a=u.a,fx_=P.x+Math.sin(a)*1.6,fz_=P.z+Math.cos(a)*1.6;kFlash(.35);shake=Math.max(shake,.7);hs(.14);sfx('nova');
+        kCrack(fx_,fz_,a,16);kCrack(fx_,fz_,a+.35,9);kCrack(fx_,fz_,a-.35,9);kDust(fx_,fz_,10,1.4,1.3);for(let j=1;j<8;j++)kDust(P.x+Math.sin(a)*j*2,P.z+Math.cos(a)*j*2,3,1,1.1);
+        kStreak(P.x+Math.sin(a)*8,P.z+Math.cos(a)*8,a,17,3.8,'gem',.6,.9);
+        for(const e of enemies){if(!kAlive(e))continue;const dx=e.x-P.x,dz=e.z-P.z,al=dx*Math.sin(a)+dz*Math.cos(a),pe=Math.abs(dx*Math.cos(a)-dz*Math.sin(a));if(al>-1&&al<16&&pe<2.4+e.T.r){kHit(e,150,{x:P.x,z:P.z,kb:9,el:KA.ELS[KA.i],bonus:1,kind:'sword'});e.stun=Math.max(e.stun||0,.9)}}}
+      if(u.t>1.7)KA.ult=null}}
 }
 /* the ultimate's camera: a short move that serves the moment, then eases back */
 function kaelCam(LK,dt){
   const u=KA.ult;if(!KAEL||!u)return;const t=u.t;let w,yaw,pit,D,fov=30;
   if(u.yaw===undefined)u.yaw=Math.atan2(camera.position.x-P.x,camera.position.z-P.z);
-  if(u.type==='sun'){w=cEase(t/.5)*(1-cEase((t-1.1)/.5));yaw=u.yaw+.35*cEase(t/1.5);pit=cLerp(.32,.5,cEase(t/1.4));D=cLerp(10,13,cEase(t/1.4));fov=26}
-  else if(u.type==='lh'){w=cEase(t/.4)*(1-cEase((t-2)/.6));yaw=u.yaw+1.2*cEase(t/2.4);pit=cLerp(.5,.8,cEase(t/1.5));D=cLerp(12,16,cEase(t/1.5))}
-  else{w=cEase(t/.5)*(1-cEase((t-1.4)/.5));yaw=u.yaw+.3*cEase(t/1.8);pit=.7;D=cLerp(13,17,cEase(t/1.2))}
+  if(u.type==='cut'){w=cEase(t/.3)*(1-cEase((t-.9)/.5));yaw=u.yaw+.5*cEase(t/1.2);pit=cLerp(.4,.65,cEase(t/1.1));D=cLerp(9,13,cEase(t/1.1));fov=26}
+  else if(u.type==='storm'){w=cEase(t/.5)*(1-cEase((t-3.4)/.7));yaw=u.yaw+1.4*cEase(t/4);pit=cLerp(.55,.95,cEase(t/2));D=cLerp(12,18,cEase(t/2))}
+  else{w=cEase(t/.4)*(1-cEase((t-1.1)/.5));yaw=u.yaw+.3*cEase(t/1.3);pit=cLerp(.28,.5,cEase(t/1.2));D=cLerp(8.5,13,cEase(t/1.2));fov=25}
   if(w<=0)return;const cy=Math.cos(pit),alt=new THREE.Vector3(P.x+Math.sin(yaw)*cy*D,Math.sin(pit)*D+.6,P.z+Math.cos(yaw)*cy*D);
   camera.position.lerp(alt,w);LK.lerp(new THREE.Vector3(P.x,1.3,P.z),w);
   const f=cLerp(30,fov,w);if(Math.abs(camera.fov-f)>.01){camera.fov=f;camera.updateProjectionMatrix()}
@@ -179,4 +115,4 @@ if(LAB){
     const t=$('title');if(t)t.style.display='none';document.body.classList.remove('titling');G.mode='survival';startGame()},700)},300);
   addEventListener('message',e=>{const d=e.data;if(!d||!d.kael)return;
     if(d.kael==='set')kaelSet(d.set);
-    if(d.kael==='cast'){if(d.what==='E')castActive('kE');else if(d.what==='R')castActive('kR');else if(d.what==='ult'){P.charge=1;tryNova()}}})}
+    if(d.kael==='cast'){if(d.what==='E')castActive(P.slots[0]);else if(d.what==='R')castActive(P.slots[1]);else if(d.what==='ult'){P.charge=1;tryNova()}}})}
