@@ -753,6 +753,24 @@ const sword=new THREE.Group();sword.position.set(0,HAND,0);elR.add(sword);
  r.add(blade,guard,grip);r.rotation.x=Math.PI/2-.5;sword.add(r);sword.userData.r=r;r.traverse(o=>{if(o.isMesh)o.castShadow=true})}
 // title: sword sheathed across the back (handle over the right shoulder), both hands free
 const backSword=sword.userData.r.clone();backSword.scale.setScalar(.85);backSword.position.set(.32,1.12,-.48);backSword.rotation.set(-.25,0,Math.PI+.65);backSword.visible=false;spine.add(backSword);
+// swordsman knight gear (tlw pick A, 2026-12-02): steel helm + red plume, chest plate, pauldrons, gold belt, tassets, boots. Shown only for the sword class.
+const knightGear=[];
+{const ST=gemMat('#e3eaff','#4f5b95',.9),ST2=gemMat('#c3cff7','#38437a',.9),GO=gemMat('#FBBF24','#8a5a08',1.2),VI=gemMat('#2a3262','#05070f',.4),PL=gemMat('#ff6b8a','#9b1b3c',.9),JW=gemMat('#ff8fc0','#a3245c',1.5);
+ const kg=(par,geo,mt,p=[0,0,0],r=[0,0,0],s=[1,1,1])=>{const o=new THREE.Mesh(geo,mt);o.position.set(...p);o.rotation.set(...r);o.scale.set(...s);o.castShadow=true;par.add(o);knightGear.push(o);return o};
+ const bx=(w,h,d)=>new THREE.BoxGeometry(w,h,d);
+ kg(neck,gemGeo([[0,-.1],[.5,-.08],[.58,.16],[.61,.42],[.55,.68],[.36,.9],[0,1.0]],10),ST);
+ kg(neck,gemGeo([[.5,.04],[.6,.08],[.62,.16],[.58,.2]],10),GO);
+ kg(neck,bx(.64,.08,.1),VI,[0,.42,.56]);kg(neck,bx(.08,.46,.1),VI,[0,.3,.56]);
+ kg(neck,gemGeo([[0,0],[.06,.05],[.07,.4],[.05,.72],[0,.85]],6),PL,[0,.9,-.1],[-.95,0,0],[.55,1,3.4]);
+ kg(neck,gemGeo([[0,0],[.05,.05],[.05,.3],[0,.5]],6),PL,[0,.78,-.5],[-.35,0,0],[.5,1,2.6]);
+ kg(spine,gemGeo([[.5,.4],[.6,.8],[.46,1.02],[0,1.12]],10),ST,[0,-.005,0],[0,0,0],[1.07,.875,1.07]);
+ kg(spine,gemGeo([[0,0],[.1,.12],[0,.24]],6),PL,[0,.56,.56],[Math.PI/2,0,0],[1.5,.5,1.5]);
+ kg(spine,gemGeo([[0,0],[.42,0],[.47,.05],[.46,.12],[0,.13]],10),GO,[0,.1,0]);
+ kg(spine,gemGeo([[0,0],[.1,.06],[0,.12]],4),JW,[0,.15,.46],[Math.PI/2,0,0],[1.5,.6,1.5]);
+ kg(hips,gemGeo([[.5,-.22],[.52,-.08],[.4,.02],[0,.04]],10),ST2);
+ for(const a of arms){const z=a.userData.s*.2;kg(a,gemGeo([[.36,0],[.4,.1],[.3,.24],[0,.32]],8),ST,[0,-.1,0],[0,0,z],[1,1,.9]);kg(a,gemGeo([[.38,0],[.42,.03],[.42,.07],[.38,.1]],8),GO,[0,-.1,0],[0,0,z],[1,1,.9])}
+ for(const l of legs){const j=l.userData.lower,lo=l.userData.lowerLen;kg(j,gemGeo([[0,0],[.2,0],[.26,.05],[.25,.16],[.21,.26],[0,.26]],6),ST2,[0,-lo,.04],[0,0,0],[1,1,1.25]);kg(j,gemGeo([[.27,0],[.31,.04],[.3,.12],[.26,.14]],6),GO,[0,-lo+.2,.01],[0,0,0],[1,1.1,1.1])}}
+const setKnight=on=>knightGear.forEach(o=>o.visible=on);
 const bow=new THREE.Group();bow.position.set(0,HAND,0);elL.add(bow);
 const bowPts=[];for(let i=0;i<=12;i++){const th=-1.15+2.3*i/12;bowPts.push(new THREE.Vector3(0,-(Math.cos(th)-.75)*.32,Math.sin(th)*.62))}
 {const limb=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(bowPts),24,.045,5),gemMat('#FBBF24','#8a5a08',1));limb.castShadow=true;bow.add(limb)}
@@ -822,7 +840,7 @@ const U={critd:0,eagle:0,fan:0,rain:0,snipe:0,leap:0,gnova:0,dmg:0,speed:0,multi
 const ATKM=()=>1+.05*(P.lv-1),SKM=()=>1.4+.02*(P.lv-1),CDM=()=>Math.max(.3,1-.006*(P.lv-1)),KEYS='ERCXVG',SLOTS=6;
 const moveSP=()=>7.2*(1+.12*U.move)*(P.chill>0?.65:1)*(P.buff&&P.buff.type==='haste'?1.35:1);
 const rangeOf=()=>P.weapon==='sword'?WEAP.sword.reach+.5*U.arc:WEAP.bow.range+2*U.eagle;
-function setWeapon(w){P.weapon=w;P.atkT=-1;sword.visible=w==='sword';bow.visible=w==='bow';document.querySelectorAll('#weap .ib').forEach(b=>b.classList.toggle('on',b.dataset.w===w))}
+function setWeapon(w){P.weapon=w;P.atkT=-1;setKnight(w==='sword');sword.visible=w==='sword';bow.visible=w==='bow';document.querySelectorAll('#weap .ib').forEach(b=>b.classList.toggle('on',b.dataset.w===w))}
 function setElMode(m){P.elMode=m;if(m!=='auto')applyEl(m);document.querySelectorAll('#els .ib').forEach(b=>b.classList.toggle('on',b.dataset.e===m))}
 function applyEl(el){if(P.el===el&&bladeM.userData.el===el)return;P.el=el;bladeM.userData.el=el;bladeM.uniforms.uB.value.set(EL[el].blade[0]);bladeM.uniforms.uE.value.set(EL[el].blade[1]);coreM.color.set(EL[el].c);nock.material=ARROW_M[el];
   document.querySelectorAll('#els .ib[data-e]').forEach(b=>b.querySelector('.pick')&&(b.querySelector('.pick').style.display=P.elMode==='auto'&&b.dataset.e===el?'block':'none'))}
