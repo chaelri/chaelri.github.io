@@ -92,7 +92,7 @@ function kSunder(m){
   fireOnce(m,'c3',.8,()=>{arcHit(40,3.4,1.5);sfx('swing')});
   fireOnce(m,'slam',1.08,()=>{slashFx(false,Math.PI/2,2,-1);shake=Math.max(shake,.7);hs(.16);G.slowmo=.22;sfx('slam');sfx('nova');
     for(const e of [...enemies,...rocks]){if(e.isRock){if(e.state!=='dead'&&Math.hypot(e.x-P.x,e.z-P.z)<4.2+e.T.r&&angDiff(P.face,Math.atan2(e.x-P.x,e.z-P.z))<1.6)hitRock(e,130);continue}if(!kAlive(e))continue;const dx=e.x-P.x,dz=e.z-P.z,d=Math.hypot(dx,dz);if(d<4.2+e.T.r&&angDiff(P.face,Math.atan2(dx,dz))<1.6){hitEnemy(e,130,{x:P.x,z:P.z,kb:9,el:'fire',bonus:1,kind:'sword'});e.stun=Math.max(e.stun||0,.9)}}})}
-{const _mt=moveTick;moveTick=function(dt){const m=P.mv;_mt.apply(this,arguments);if(KAEL&&m&&m.k==='sunder'&&P.mv===m)kSunder(m)}}
+{const _mt=moveTick;moveTick=function(dt){const m=P.mv;_mt.apply(this,arguments);if(KAEL&&m&&P.mv===m){if(m.k==='sunder')kSunder(m);if(m.k==='kstab'){if(m.t<.2){m.vx=m.dx*9;m.vz=m.dz*9}fireOnce(m,'stab',.14,()=>{if(KA.ult)kStab(KA.ult)})}}}}
 /* ten sword slash ultimates, no camera yet (the camera is added to whichever he picks). Each is a body move the swordsman already has (or sunder / a spin) plus fire slashes:
    arc = the game's own slash arc with a hit, wave = one long fire slash that cuts a line, spinArc = a full spin slash */
 MOVES.kspin={len:.55};MV_T.kspin=SK_T.spin;
@@ -125,6 +125,12 @@ function kXFx(x,z,v){const a=YAW,O=[0,Math.PI/2]; // the game camera is fixed at
 function kCross(u){const e=u.tg;P.face=Math.atan2(u.lx-P.x,u.lz-P.z);const v=KA.xv;kXFx(u.lx,u.lz,v);
   const land=()=>{hs(.16);shake=Math.max(shake,.65);sfx('slam');sfx('swing');G.slowmo=.2}; // a heavy thud and the sword whoosh, no bellif(v==='1')land();else setTimeout(land,v==='4'?170:60);
   if(kAlive(e)){hitEnemy(e,170,{x:P.x,z:P.z,kb:6,el:'fire',bonus:1,kind:'sword'});e.stun=Math.max(e.stun||0,1)}}
+/* the last hit: one straight thrust into the enemy (the dash technique's lunge pose and the game's own stab line), instead of the X */
+MOVES.kstab={len:.5};MV_T.kstab=SK_T.dash;
+function kStab(u){const e=u.tg;const dx=u.lx-P.x,dz=u.lz-P.z,d=Math.hypot(dx,dz)||1;P.face=Math.atan2(dx,dz);
+  if(kAlive(e)){stabFx(e,P.x,P.z,dx/d,dz/d);hitEnemy(e,170,{x:P.x,z:P.z,kb:6,el:'fire',bonus:1,kind:'sword'});e.stun=Math.max(e.stun||0,1)}else kStreak(P.x+dx/2,P.z+dz/2,P.face,d+1.5,.9,.3,1.15);
+  hs(.16);shake=Math.max(shake,.55);sfx('slam');sfx('swing');G.slowmo=.2}
+function kStartStab(u){if(kAlive(u.tg))P.tgt=u.tg;startMove('kstab');P.mv.lv=3;P.face=Math.atan2(u.lx-P.x,u.lz-P.z)}
 function kEndFlurry(){if(KA.cam&&KA.ult&&KA.ult.cp)KA.camOut={cp:KA.ult.cp.clone(),cl:KA.ult.cl.clone(),cf:KA.ult.cf,t:0};G.noAttack=false;if(KA.len0!==undefined){WEAP.sword.len=KA.len0;KA.len0=undefined}KA.ult=null}
 const KU={
  '1':{body:'rush',ev:[[.17,()=>kArc(-1,.4,1.7,40,3.6,1.5)],[.41,()=>kArc(1,-.4,1.7,40,3.6,1.5)],[.65,()=>kArc(-1,.4,1.7,40,3.6,1.5)],[.85,()=>kSpinArc(2.3,70,4.2)]]},
@@ -167,7 +173,7 @@ function kaelTick(dt,raw){
   if(KA.ult){const u=KA.ult;u.t+=(raw||dt);for(const e of u.ev)if(!e.d&&u.t>=e.t){e.d=true;e.f()}if(u.type==='F'){u.acc-=dt;P.inv=Math.max(P.inv,.3); // invulnerable for the whole ultimate
       if(kAlive(u.tg)){u.lx=u.tg.x;u.lz=u.tg.z;if(u.phase==='flurry'&&u.tg.hp<1)u.tg.hp=1}
       if(u.phase==='flurry'){const near=kChase(u.lx,u.lz,dt);if(near&&u.acc<=0){u.acc=.1;kFlurryHit(u)}if(u.hit>=10){u.phase='cross';u.acc=.16}}
-      else if(u.phase==='cross'&&!u.done){u.cw+=dt;const near=kChase(u.lx,u.lz,dt);if(u.acc<=0&&(near||u.cw>.9)){u.done=true;kCross(u);setTimeout(kEndFlurry,420)}}}
+      else if(u.phase==='cross'&&!u.done){u.cw+=dt;const near=kChase(u.lx,u.lz,dt);if(u.acc<=0&&(near||u.cw>.9)){u.done=true;kStartStab(u);setTimeout(kEndFlurry,520)}}}
     else if(!P.mv&&u.t>.4)KA.ult=null}
 }
 /* the ultimate's camera, three shots that follow what is happening:
@@ -184,7 +190,7 @@ function kaelCam(LK,dt){
   if(u.phase==='flurry'&&u.hit===0&&d>2.6){p=[P.x+Math.sin(YAW+.45)*7.5,2.6,P.z+Math.cos(YAW+.45)*7.5];l=[P.x+dx*3,1.1,P.z+dz*3];fov=34} // stays on the normal camera's side, only lower and closer, so the start never spins the view
   else if(u.phase==='flurry'){const ph=YAW-1.1+(u.hit/10)*1.1;u.ph1=ph;p=[Mx+Math.sin(ph)*9,3.6,Mz+Math.cos(ph)*9]; /* the orbit ends exactly on the normal camera's side, so nothing swings round when it hands back */
    l=[Mx,1.2,Mz];fov=30}
-  else{const ph=YAW;p=[Mx+Math.sin(ph)*12,7.5,Mz+Math.cos(ph)*12];l=[Mx,1,Mz];fov=32} // the X shot sits on the normal camera's line, so going home is only a zoom and a tilt, no rotation
+  else{const ph=YAW;p=[Mx+Math.sin(ph)*8.5,3.4,Mz+Math.cos(ph)*8.5];l=[Mx,1.1,Mz];fov=28} // the X shot sits on the normal camera's line, so going home is only a zoom and a tilt, no rotation
   const T=new THREE.Vector3(...p),L=new THREE.Vector3(...l),k=1-Math.exp(-9*dt);
   if(!u.cp){u.cp=camera.position.clone();u.cl=LK.clone();u.cf=30}u.cp.lerp(T,k);u.cl.lerp(L,k);u.cf+=(fov-u.cf)*k;
   const w=cEase(u.t/.25);camera.position.lerp(u.cp,w);LK.lerp(u.cl,w);const f=cLerp(30,u.cf,w);if(Math.abs(camera.fov-f)>.01){camera.fov=f;camera.updateProjectionMatrix()}
