@@ -47,6 +47,11 @@
         "icon": "$(terminal)"
       },
       {
+        "command": "claudeUsage.launchGemini",
+        "title": "Claude Usage: Open Gemini CLI (free key)",
+        "icon": "$(terminal)"
+      },
+      {
         "command": "claudeUsage.resumeSession",
         "title": "Claude Usage: Resume a Recent Session",
         "icon": "$(history)"
@@ -104,6 +109,11 @@
           "type": "string",
           "default": "cur --model claude-opus-5-5-medium",
           "description": "What the Cursor button runs: cur (cursor-bridge/cur.mjs, Claude Code-style front end over cursor-agent). Keep a Claude model id here (cursor-agent --list-models). cur always runs --force and leans on the guard in cursor-bridge/."
+        },
+        "claudeUsage.geminiCommand": {
+          "type": "string",
+          "default": "gemini -m gemini-3.5-flash-lite",
+          "description": "What the Gemini button runs. Uses the free-tier API key from a project with no billing linked. gemini-2.5-flash is no longer available to new users."
         },
         "claudeUsage.launchTerminalName": {
           "type": "string",

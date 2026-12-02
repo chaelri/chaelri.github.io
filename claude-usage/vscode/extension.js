@@ -377,6 +377,7 @@ async function pickSession() {
 /// Flag file read by bling/on_stop.py (a Claude Code Stop hook): while it
 /// exists, every finished reply pops the 8-bit bling alert.
 const BLING_FLAG = path.join(os.homedir(), 'bling', 'enabled');
+const GEMINI_ICON = 'data:image/svg+xml;base64,' + fs.readFileSync(path.join(__dirname, 'media', 'gemini.svg')).toString('base64');
 const CURSOR_ICON = 'data:image/png;base64,' + fs.readFileSync(path.join(__dirname, 'media', 'cursor.png')).toString('base64');
 // Same asterisk as the activity bar icon, painted white for the orange primary button.
 const CLAUDE_ICON = 'data:image/svg+xml;base64,' + Buffer.from(
@@ -408,6 +409,7 @@ function snapshot() {
         deploy: deploy,
         sessions: sessions,
         cursorIcon: CURSOR_ICON,
+        geminiIcon: GEMINI_ICON,
         claudeIcon: CLAUDE_ICON,
         limits: state.limits.map((limit) => ({
             kind: String(limit.kind || ''),
@@ -433,6 +435,7 @@ class UsagePanel {
         view.webview.onDidReceiveMessage((message) => {
             if (message === 'refresh') refresh();
             if (message === 'cursor') launchCursor();
+            if (message === 'gemini') launchGemini();
             if (message === 'claude') launchSession();
             if (message === 'bling') {
                 toggleBling();
@@ -714,6 +717,8 @@ function page() {
     '<div class="bottom"><hr>' +
     '<button class="cursor-cli primary" data-send="claude" title="New Claude Code session">' +
     '<img src="' + data.claudeIcon + '" alt="">Claude</button>' +
+    '<button class="cursor-cli" data-send="gemini" title="New Gemini CLI session (free API key)">' +
+    '<img src="' + data.geminiIcon + '" alt="">Gemini</button>' +
     '<button class="cursor-cli" data-send="cursor" title="New Cursor CLI session, pinned to Claude">' +
     '<img src="' + data.cursorIcon + '" alt="">Cursor</button>' +
     blingHtml(data.bling) +
@@ -963,6 +968,17 @@ function launchCursor() {
     startTerminal(
         config.get('cursorCommand', 'cur --model claude-opus-5-5-medium'),
         'cursor · claude',
+        true
+    );
+}
+
+/// Fallback when Claude Code hits its limit and Cursor is not wanted: Gemini CLI on
+/// the free-tier API key (a project with NO billing linked, so it cannot charge).
+function launchGemini() {
+    const config = vscode.workspace.getConfiguration('claudeUsage');
+    startTerminal(
+        config.get('geminiCommand', 'gemini -m gemini-3.5-flash-lite'),
+        'gemini',
         true
     );
 }
@@ -1289,6 +1305,7 @@ function activate(context) {
         vscode.commands.registerCommand('claudeUsage.refresh', refresh),
         vscode.commands.registerCommand('claudeUsage.launch', launchSession),
         vscode.commands.registerCommand('claudeUsage.launchCursor', launchCursor),
+        vscode.commands.registerCommand('claudeUsage.launchGemini', launchGemini),
         vscode.commands.registerCommand('claudeUsage.resumeSession', pickSession),
         vscode.commands.registerCommand('claudeUsage.push', pushAll),
         vscode.commands.registerCommand('claudeUsage.openSettings', () =>
