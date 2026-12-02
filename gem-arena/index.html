@@ -1010,7 +1010,7 @@ function teleMake(e,dx,dz){const v=e.v,g=new THREE.Group(),fm=new THREE.MeshBasi
       const fill=flatM(new THREE.Mesh(new THREE.PlaneGeometry(W,len),fm));fill.position.z=cz;h.add(fill);const fr=new THREE.Group();fr.position.set(0,.01,cz);h.add(fr);
       for(const sx of[-1,1]){const st=flatM(new THREE.Mesh(new THREE.PlaneGeometry(.12,len),em));st.position.x=sx*(W/2-.06);fr.add(st)}Tl.edges.push(fr)}}
   g.traverse(o=>o.renderOrder=3);scene.add(g);return Tl}
-function teleTick(Tl,k,t){const q=ease(clamp(k));Tl.fm.opacity=.08+.2*k+.06*Math.sin(t*(10+22*k));Tl.em.opacity=.45+.55*Math.abs(Math.sin(t*(7+16*k)));
+function teleTick(Tl,k,t){const q=ease(clamp(k));Tl.fm.opacity=.28+.3*k+.06*Math.sin(t*(10+22*k));Tl.em.opacity=.45+.55*Math.abs(Math.sin(t*(7+16*k)));
   for(const ed of Tl.edges){if(Tl.v==='circle')ed.scale.setScalar(1+.9*(1-q));else ed.scale.x=1+2.4*(1-q)}}
 function teleHit(e){const Tl=e.tele;if(!Tl)return;scene.remove(Tl.g);Tl.fm.dispose();Tl.em.dispose();e.tele=null;const px=P.x-Tl.x,pz=P.z-Tl.z;let hit;
   if(Tl.v==='circle'){hit=Math.hypot(px,pz)<Tl.R+.35;ringFx(Tl.x,Tl.z,0xffffff,.3,Tl.R*1.15,.3,.85);ringFx(Tl.x,Tl.z,0xff2d4a,.3,Tl.R,.4,.6);for(let i=0;i<8;i++)ember(Tl.x+rnd(-1,1)*Tl.R*.6,rnd(.2,1.2),Tl.z+rnd(-1,1)*Tl.R*.6)}
@@ -1153,7 +1153,11 @@ function puddleTick(h,dt,out){const HZ=HZW;if(HZ==='A')return;
   if(HZ==='B'&&Math.random()<dt*10)trail(h.x+rnd(-1,1)*h.r*.7,rnd(1.2,2.4),h.z+rnd(-1,1)*h.r*.7,'water',.9,.9);
   if(HZ==='C'){h.disc.material.opacity=.5*(1-out);h.spk.forEach((m,i)=>{m.position.y=-1*(1-easeOut(clamp((h.t-.05-i*.015)/.18)))-1*out})}
   if(HZ==='D'){h.rip-=dt;if(h.rip<=0&&out<.5){h.rip=.45;const w=new THREE.Mesh(BOMB_RG,HZM(0xbfe9ff,.8));w.rotation.x=-Math.PI/2;w.position.set(h.x,.12,h.z);fadeFx(w,.9,.2,h.r,.8)}if(Math.random()<dt*8){const a=rnd(0,6.28),d=Math.random()*h.r*.8;ember(h.x+Math.sin(a)*d,.15,h.z+Math.cos(a)*d)}}}
-const BOMB_T=1.15,BOMB_RG=new THREE.RingGeometry(.84,1,48); // fire bombs warn for 1.15s (was .6)
+const BOMB_T=1.15,BOMB_RG=new THREE.RingGeometry(.84,1,48);
+// danger disc (Charlie 2026-12-02): every red ground warning = a solid ring + a translucent red fill that fills in toward impact, like the fire bomb
+function dangerDisc(x,z,R,life,grow=true){const g=new THREE.Group(),mk=o=>new THREE.MeshBasicMaterial({color:0xff3b1f,transparent:true,opacity:o,depthWrite:false,depthTest:false});
+  const rg=new THREE.Mesh(BOMB_RG,mk(.8)),dk=new THREE.Mesh(DISK_G,mk(.3));rg.rotation.x=dk.rotation.x=-Math.PI/2;rg.scale.setScalar(R);dk.scale.setScalar(grow?.01:R);rg.renderOrder=dk.renderOrder=4;g.add(rg,dk);g.position.set(x,.05,z);scene.add(g);
+  fx.push({m:g,t:0,life,kind:'ddisc',R,dk,rg,grow});return g} // fire bombs warn for 1.15s (was .6)
 // ---- minimap ----
 const MMS=document.createElement('canvas');MMS.width=MMS.height=256;const mmSx=MMS.getContext('2d'),mmCv=document.createElement('canvas'),mmC=mmCv.getContext('2d'), /* minimap removed from the HUD (Charlie) */MMR=new THREE.WebGLRenderTarget(256,256),mmBuf=new Uint8Array(256*256*4);
 const MMH=ARENA*1.12,mmCam=new THREE.OrthographicCamera(-MMH,MMH,MMH,-MMH,1,120);let mmReady=false,mmT=0;
@@ -1940,14 +1944,14 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
           if(e.cd<=0&&P.alive){const pool=d<5?['slam','slam','burst','spiral','rain']:['burst','dash3','rain','spiral','dash'];
             if(e.last)pool.splice(pool.indexOf(e.last)>=0?pool.indexOf(e.last):pool.length,1); // no same move twice in a row
             e.atk=pool[Math.floor(Math.random()*pool.length)];e.last=e.atk;if(e.atk==='dash3'){e.atk='dash';e.dashN=e.rage?3:2}e.state='wind';e.t=0;
-            if(e.atk==='rain'){e.rain=[];const n=e.rage?8:6;for(let i=0;i<n;i++){const a=rnd(0,6.28),r=i?rnd(1.5,6):0,x=P.x+Math.sin(a)*r,z=P.z+Math.cos(a)*r;e.rain.push([x,z]);ringFx(x,z,0xf0506b,.3,1.8,(T.wind+1)/slow,.7)}}
-          if(e.atk==='slam'){e.slamRing=ringFx(e.x,e.z,0xf0506b,.3,T.reach,T.wind/slow,.85);sfx('rumble')}else sfx('roar')}}
+            if(e.atk==='rain'){e.rain=[];const n=e.rage?8:6;for(let i=0;i<n;i++){const a=rnd(0,6.28),r=i?rnd(1.5,6):0,x=P.x+Math.sin(a)*r,z=P.z+Math.cos(a)*r;e.rain.push([x,z]);dangerDisc(x,z,1.8,(T.wind+.3)/slow,false)}}
+          if(e.atk==='slam'){e.slamRing=dangerDisc(e.x,e.z,T.reach,T.wind/slow);sfx('rumble')}else sfx('roar')}}
         else if(T.mage){mv=d>8.5?T.speed*slow:d<6?-T.speed*slow:0;
           if(e.cd<=0){const al=enemies.filter(o=>o!==e&&o.state!=='spawn'&&o.state!=='dead'&&o.hp<o.max&&Math.hypot(o.x-e.x,o.z-e.z)<7).sort((a,b)=>a.hp/a.max-b.hp/b.max).slice(0,3);
             if(al.length){e.cd=4;e.flash.value=.6;for(const a of al){const h=Math.round(a.max*.25);a.hp=Math.min(a.max,a.hp+h);a.ghost=Math.max(a.ghost,a.hp);boltFx(e,a,'nature');popNum(a.x,a.T.size*1.3+.7,a.z,'+'+h,'dot','#5fd3a5');ringFx(a.x,a.z,0x5fd3a5,.3,1.2*a.T.size,.3,.7)}sfx('spark')}else e.cd=1}}
         else if(T.tele){mv=d>8?T.speed*slow:d<5?-T.speed*.7*slow:0;if(d<T.reach&&e.cd<=0&&P.alive){e.state='wind';e.t=0;e.atk='tele';e.tele=teleMake(e,dx,dz);sfx('rumble')}}
         else if(T.ram){mv=d>9?T.speed*slow:d<4?-T.speed*.6*slow:0;if(d<T.reach&&e.cd<=0&&P.alive){const L=d||1;e.state='wind';e.t=0;e.atk='charge';e.cdx=dx/L;e.cdz=dz/L;e.face=Math.atan2(dx,dz);e.line=lineFx(e);sfx('rumble')}}
-        else{mv=d>T.reach*.7?T.speed*slow:0;if(d<T.reach&&e.cd<=0&&P.alive){e.state='wind';e.t=0;e.atk=T.slam?'slam':'dash';if(T.slam){e.slamRing=ringFx(e.x,e.z,0xf0506b,.3,T.reach,T.wind/slow,.85);sfx('rumble')}}}}
+        else{mv=d>T.reach*.7?T.speed*slow:0;if(d<T.reach&&e.cd<=0&&P.alive){e.state='wind';e.t=0;e.atk=T.slam?'slam':'dash';if(T.slam){e.slamRing=dangerDisc(e.x,e.z,T.reach,T.wind/slow);sfx('rumble')}}}}
       else if(e.state==='wind'){const wl=T.wind/slow*(T.boss&&e.atk==='dash'?(e.quick?.35:.7):1),k3=clamp(e.t/wl);e.body.rotation.x=-.3*ease(k3);e.body.position.x=Math.sin(e.t*60)*.05*k3*T.size;
         if(e.atk==='spit'||e.atk==='burst'||e.atk==='spiral'||e.atk==='rain'||e.atk==='summon')e.flash.value=Math.max(e.flash.value,.4*k3);if(e.line)lineTick(e.line,k3,e.t);if(e.tele)teleTick(e.tele,k3,e.t);
         if(e.t>=wl){e.body.position.x=0;
@@ -2068,7 +2072,8 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
 // fx + shards tick (also runs on the hero-pick screen while the game is paused)
 function tickFx(dt){
   for(const f of [...fx]){f.t+=dt;const k4=clamp(f.t/f.life);
-    if(f.kind==='ring'){f.m.scale.setScalar(f.r0+(f.r1-f.r0)*easeOut(k4));f.mat.opacity=f.op*(f.life>.5?.5+.5*k4:1-k4)}
+    if(f.kind==='ddisc'){const k=clamp(f.t/f.life);if(f.grow)f.dk.scale.setScalar(Math.max(.01,f.R*k));f.dk.material.opacity=.3+.4*k;f.rg.material.opacity=.7+.3*Math.abs(Math.sin(f.t*(8+14*k)))}
+    else if(f.kind==='ring'){f.m.scale.setScalar(f.r0+(f.r1-f.r0)*easeOut(k4));f.mat.opacity=f.op*(f.life>.5?.5+.5*k4:1-k4)}
     else if(f.kind==='xm'){const a=k4<.1?k4/.1:1-seg(k4,.6,1);for(const[mt,o]of f.mats)mt.opacity=o*a}
     else if(f.kind==='xproj'){const sp=TXV==='G'?11:16;if(TXV==='G'){f.sc=(f.sc||0)-dt;if(f.sc<=0){f.sc=.07;for(const a of[.73,-.73]){const l=new THREE.Mesh(PLINE_G,new THREE.MeshBasicMaterial({color:new THREE.Color(EL[f.el].hex).lerp(new THREE.Color(0xffffff),.4),transparent:true,opacity:.8,blending:THREE.AdditiveBlending,depthWrite:false}));l.position.set(f.x,.08,f.z);l.rotation.y=Math.atan2(f.dx,f.dz)+a;l.scale.set(.16,.05,2.4);scene.add(l);fx.push({m:l,mat:l.material,t:0,life:.6,kind:'fade',s0:1,s1:1,o:.8})}}}
       if(f.idx===2&&!f.boom&&k4>.86){f.boom=1;txBoom(f)}
