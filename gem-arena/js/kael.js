@@ -117,13 +117,13 @@ function kGroundX(x,z,a){const g=new THREE.Group();g.position.set(x,.1,z);
   scene.add(g);KA.cracks.push({g,t:0,life:1.3})}
 function kXFx(x,z,v){const a=YAW,O=[0,Math.PI/2]; // the game camera is fixed at 45 degrees; a streak at the camera yaw and one square to it draw as a true X on screen
  
-  if(v==='1'){slashFx(false,.65,2.1,1);setTimeout(()=>slashFx(false,-.65,2.1,-1),75)}
+  if(v==='1'){slashFx(false,.65,2.1,1);slashFx(false,-.65,2.1,-1)} // both crescents in the same instant
   else if(v==='2'){for(const o of O){kStreak(x,z,a+o,9,.9,.4,1.2);kStreak(x,z,a+o,9,.25,.35,1.25,0xffffff)}}
   else if(v==='3'){kGroundX(x,z,a);for(const o of O)kStreak(x,z,a+o,6,.5,.25,1.1)}
   else{for(const o of O)kStreak(x,z,a+o,9,.3,.3,1.2,0xfff2d0);setTimeout(()=>{for(const o of O){kStreak(x,z,a+o,9,1.9,.4,1.2);kStreak(x,z,a+o,9,.5,.3,1.25,0xffffff)}kFlash(.2)},170)}
   kFlash(.1)}
 function kCross(u){const e=u.tg;P.face=Math.atan2(u.lx-P.x,u.lz-P.z);const v=KA.xv;kXFx(u.lx,u.lz,v);
-  setTimeout(()=>{hs(.16);shake=Math.max(shake,.65);sfx('nova');sfx('levelUp');G.slowmo=.2},v==='4'?170:60);
+  const land=()=>{hs(.16);shake=Math.max(shake,.65);sfx('nova');sfx('levelUp');G.slowmo=.2};if(v==='1')land();else setTimeout(land,v==='4'?170:60);
   if(kAlive(e)){hitEnemy(e,170,{x:P.x,z:P.z,kb:6,el:'fire',bonus:1,kind:'sword'});e.stun=Math.max(e.stun||0,1)}}
 function kEndFlurry(){G.noAttack=false;if(KA.len0!==undefined){WEAP.sword.len=KA.len0;KA.len0=undefined}KA.ult=null}
 const KU={
