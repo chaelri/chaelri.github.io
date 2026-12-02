@@ -377,6 +377,7 @@ async function pickSession() {
 /// Flag file read by bling/on_stop.py (a Claude Code Stop hook): while it
 /// exists, every finished reply pops the 8-bit bling alert.
 const BLING_FLAG = path.join(os.homedir(), 'bling', 'enabled');
+const CURSOR_LOGO = 'data:image/png;base64,' + fs.readFileSync(path.join(__dirname, 'media', 'cursor-logo.png')).toString('base64');
 const CURSOR_ICON = 'data:image/png;base64,' + fs.readFileSync(path.join(__dirname, 'media', 'cursor.png')).toString('base64');
 // Same asterisk as the activity bar icon, painted white for the orange primary button.
 const CLAUDE_ICON = 'data:image/svg+xml;base64,' + Buffer.from(
@@ -438,8 +439,10 @@ function cursorRow() {
     return [
         {
             kind: 'day', cls: 'cursor',
-            // What you can still spend today and stay on course for the goal; negative = over.
-            label: today <= budget ? 'Cursor day \u00b7 $' + usd(budget - today) + ' left' : 'Cursor day \u00b7 $' + usd(today - budget) + ' over',
+            // Numbers only. Right side is what you can still spend today and stay on course for the
+            // goal (negative = over); the allowance recomputes every day from the previous days' spend.
+            label: '$' + usd(today) + ' / $' + usd(budget),
+            pctText: today <= budget ? '$' + usd(budget - today) + ' left' : '$' + usd(today - budget) + ' over',
             percent: budget > 0 ? Math.min(100, (today / budget) * 100) : 100,
             reset: 'resets 12:00 AM',
             remaining: remainingText(midnight.toISOString()),
@@ -447,7 +450,7 @@ function cursorRow() {
         },
         {
             kind: 'month', cls: 'cursor',
-            label: 'Cursor month $' + usd(spent) + '/$' + goal,
+            label: '$' + usd(spent) + ' / $' + goal,
             percent: Math.min(100, (spent / (goal * 100)) * 100),
             reset: 'resets ' + nextMonth.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
             remaining: remainingText(nextMonth.toISOString()),
@@ -467,6 +470,7 @@ function snapshot() {
         cursorIcon: CURSOR_ICON,
         claudeIcon: CLAUDE_ICON,
         cursor: cursorRow(),
+        cursorLogo: CURSOR_LOGO,
         limits: state.limits.map((limit) => ({
             kind: String(limit.kind || ''),
             label: shortLabelFor(limit),
@@ -587,6 +591,7 @@ function page() {
      it keeps that colour when the usage bar above turns warn or hot. */
   .hero .meter.clock, .row .meter.clock { height: 4px; margin: 4px 0 6px; }
   .meter.clock > i { background: var(--vscode-descriptionForeground); opacity: .7; }
+  .cursor-logo { display: block; width: 48px; height: 48px; margin: 24px auto; border-radius: 11px; }
   .row.cursor .meter > i { background: #fff; }
   .row.cursor .meter.clock > i { background: var(--vscode-descriptionForeground); }
   .hero .foot { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; }
@@ -729,10 +734,15 @@ function page() {
       meter(limit.percent, limit.kind) + clockHtml(limit) + footHtml(limit) + '</div>';
   }
 
+  const cursorBlock = (data) =>
+    data.cursor
+      ? '<hr><img class="cursor-logo" src="' + data.cursorLogo + '" alt="Cursor">' + data.cursor.map(rowHtml).join('')
+      : '';
+
   function rowHtml(limit) {
     return '<div class="row ' + level(limit.percent) + (limit.cls ? ' ' + limit.cls : '') + '">' +
       '<div class="top"><div class="name">' + esc(limit.label) + '</div>' +
-      '<div class="pct">' + Math.round(limit.percent) + '%</div></div>' +
+      '<div class="pct">' + (limit.pctText || Math.round(limit.percent) + '%') + '</div></div>' +
       meter(limit.percent, limit.kind) + clockHtml(limit) + footHtml(limit) + '</div>';
   }
 
@@ -800,7 +810,7 @@ function page() {
         'm0 5.6a.85.85 0 1 0 0 1.7.85.85 0 0 0 0-1.7Z"/></svg>' +
         '<div><p>' + esc(data.error) + '</p>' +
         '<p class="muted">The endpoint could not be read, so no number is shown — a stale one is never passed off as current.</p>' +
-        '</div></div>' + (data.cursor ? '<hr>' + data.cursor.map(rowHtml).join('') : '') + sessionsHtml(data.sessions) + footerHtml(data);
+        '</div></div>' + cursorBlock(data) + sessionsHtml(data.sessions) + footerHtml(data);
       paint();
       return;
     }
@@ -820,7 +830,7 @@ function page() {
       (session ? heroHtml(session) : '') +
       (session && rest.length ? '<hr>' : '') +
       rest.map(rowHtml).join('') +
-      (data.cursor ? data.cursor.map(rowHtml).join('') : '') +
+      cursorBlock(data) +
       sessionsHtml(data.sessions) +
       footerHtml(data);
     paint();
