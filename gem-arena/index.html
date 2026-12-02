@@ -465,7 +465,7 @@ body.titling #wvB,body.titling #wvL{display:none}
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
 import * as THREE from 'three';
-import { buildGemChibi, tickGems, gemGeo, gemMat, gemInstMat, DIM, PALS } from './gem-chibi.js?v=bloom1';
+import { buildGemChibi, tickGems, gemGeo, gemMat, gemInstMat, DIM, PALS } from './gem-chibi.js?v=bloom2';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -572,7 +572,7 @@ const camera=new THREE.PerspectiveCamera(30,innerWidth/innerHeight,1,300);
 // soft glow on gem highlights, slashes and blasts
 const composer=new EffectComposer(renderer,new THREE.WebGLRenderTarget(innerWidth,innerHeight,{type:THREE.HalfFloatType,stencilBuffer:true,samples:MOB?0:4})); /* MSAA on desktop (bloom target skipped it = jaggies) */ // stencil: boss outline
 composer.addPass(new RenderPass(scene,camera));
-const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.4,.5,.85);{const bs=bloom.setSize.bind(bloom);bloom.setSize=(w,h)=>bs(Math.round(w/2),Math.round(h/2))} /* half-res bloom: same glow, a quarter of the cost */composer.addPass(bloom);composer.addPass(new OutputPass());
+const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.22,.4,.9);{const bs=bloom.setSize.bind(bloom);bloom.setSize=(w,h)=>bs(Math.round(w/2),Math.round(h/2))} /* half-res bloom: same glow, a quarter of the cost */composer.addPass(bloom);composer.addPass(new OutputPass());
 const hemi=new THREE.HemisphereLight(0xaab8ff,0x0b1220,1.3);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xffffff,1.4);sun.castShadow=true;sun.shadow.mapSize.set(MOB?1024:2048,MOB?1024:2048);
 Object.assign(sun.shadow.camera,{left:-26,right:26,top:26,bottom:-26,near:1,far:80});sun.shadow.bias=-.0006;sun.shadow.normalBias=.02;scene.add(sun,sun.target);
@@ -769,7 +769,7 @@ function addHull(m,w,mt,extra=1){if(!m.isMesh||!m.material.isShaderMaterial||m.u
 const MOTE_N=MOB?70:140,moteBase=[],moteGeo=new THREE.BufferGeometry(),motePos=new Float32Array(MOTE_N*3);
 for(let i=0;i<MOTE_N;i++)moteBase.push([Math.random()*48,Math.random()*48,.5+Math.random()*2.2,Math.random()*6.28]);
 moteGeo.setAttribute('position',new THREE.BufferAttribute(motePos,3));
-const moteM=new THREE.PointsMaterial({color:new THREE.Color(0xfff0c0).multiplyScalar(2.6),size:.16,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false,sizeAttenuation:true});
+const moteM=new THREE.PointsMaterial({color:new THREE.Color(0xfff0c0).multiplyScalar(1.7),size:.14,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false,sizeAttenuation:true});
 const motes=new THREE.Points(moteGeo,moteM);motes.frustumCulled=false;scene.add(motes);
 function motesTick(t){for(let i=0;i<MOTE_N;i++){const b=moteBase[i],dx=(((b[0]+t*.15*Math.sin(b[3])-P.x)%48)+48)%48-24,dz=(((b[1]+t*.12*Math.cos(b[3])-P.z)%48)+48)%48-24;motePos[i*3]=P.x+dx;motePos[i*3+1]=b[2]+Math.sin(t*.9+b[3])*.35;motePos[i*3+2]=P.z+dz}moteGeo.attributes.position.needsUpdate=true}
 // swordsman knight gear (tlw pick A, 2026-12-02): steel helm + red plume, chest plate, pauldrons, gold belt, tassets, boots. Shown only for the sword class.
