@@ -71,10 +71,10 @@ function kaelTick(dt,raw){
     if(e.kSlow>G.time&&e.kpx!==undefined){e.x-=(e.x-e.kpx)*.45;e.z-=(e.z-e.kpz)*.45}e.kpx=e.x;e.kpz=e.z}
   // inferno rush: fire slash trails behind him while he runs, a flare at each cut, and a burst of fire slashes at the end
   const u=KA.ult;if(u){u.t+=(raw||dt);
-    if(P.mv){u.pk-=dt;if(u.pk<=0){u.pk=.08;kStreak(P.x-Math.sin(P.face)*2,P.z-Math.cos(P.face)*2,P.face,5,1.4,.35,.7)}}
-    for(const tt of[.18,.42,.66]){const i=[.18,.42,.66].indexOf(tt)+1;if(u.t>=tt&&u.n<i){u.n=i;kStreak(P.x,P.z,P.face+(i-2)*.9,11,2.8,.5,1.2);kStreak(P.x,P.z,P.face+(i-2)*.9+1.57,6,1.4,.35,1.2);kFlash(.08);shake=Math.max(shake,.22)}}
-    if(!P.mv&&u.t>.5&&!u.done){u.done=true;kFlash(.25);shake=Math.max(shake,.5);hs(.1);sfx('nova');
-      for(let j=0;j<8;j++){const a=j/8*6.283;kStreak(P.x+Math.sin(a)*3.4,P.z+Math.cos(a)*3.4,a,6.5,1.7,.5,.9)}
+    if(P.mv){u.pk-=dt;if(u.pk<=0){u.pk=.12;kStreak(P.x-Math.sin(P.face)*2.4,P.z-Math.cos(P.face)*2.4,P.face,5,.9,.3,.6)}}
+    for(const tt of[.18,.42,.66]){const i=[.18,.42,.66].indexOf(tt)+1;if(u.t>=tt&&u.n<i){u.n=i;kStreak(P.x+Math.sin(P.face+(i-2)*.9)*4,P.z+Math.cos(P.face+(i-2)*.9)*4,P.face+(i-2)*.9,9,1.1,.4,.8);shake=Math.max(shake,.2)}}
+    if(!P.mv&&u.t>.5&&!u.done){u.done=true;shake=Math.max(shake,.5);hs(.1);sfx('nova');
+      for(let j=0;j<8;j++){const a=j/8*6.283;kStreak(P.x+Math.sin(a)*3.6,P.z+Math.cos(a)*3.6,a,6,1.1,.45,.9)}
       for(const e of enemies)if(kAlive(e)&&Math.hypot(e.x-P.x,e.z-P.z)<4.6+e.T.r){kHit(e,95,{x:P.x,z:P.z,kb:8,el:'fire',bonus:1,kind:'sword'});e.stun=Math.max(e.stun||0,.6)}
       KA.ult=null}}
 }
