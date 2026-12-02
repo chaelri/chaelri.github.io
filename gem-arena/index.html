@@ -1393,7 +1393,10 @@ const MV_T={
   cleave:TL([[0,{}],[.08,{...crouch(.22,.9),sx:.4,ax:-1,az:.4,ex:-.8,bx:-1,bz:.3}],[.2,{...CUT.over,sx:-.35,y:1.2,hd:0,k0:.9,k1:.3,l0:-.6,l1:.2},'o'],[.31,{y:.6}],
     [.38,{...CUT.slam,sx:.7,y:0,hd:.38,k0:1.3,k1:.9,l0:-.8,l1:.3},'i'],[.62,{}],[.95,{...GUARD}]])};
 // prism step: one cut per blink (forehand, backhand, ...), the pose swaps on the teleport frame, then a flick and settle at home
-function blinkTL(n){const k=[[0,{}]];for(let i=0;i<n;i++){const bt=.08+i*.15,fh=i%2===0;
+function blinkTL2(n){const k=[[0,{}]];for(let i=0;i<n;i++){const bt=.08+i*.15; // prism step stab: wind the sword arm back, then thrust it straight at the monster
+    k.push([bt-.001,{ax:-.6,ex:-1.4,wx:2.5,az:.15,sx:.2,hd:.15,k0:.7,k1:.4,l0:-.45,l1:.25,bx:-.4,bz:-.35}],[bt+.05,{ax:-1.5,ex:-.05,wx:2.05,az:.05,sx:.55,hd:.3,k0:1,k1:.3,l0:-.7,l1:.4,bx:-.3,bz:-.5},'o'],[bt+.148,{}])}
+  const h=.08+n*.15+.1;k.push([h-.001,{}],[h+.001,{wx:1,wz:0,ax:-.3,az:1.1,ex:0,sx:.25,hd:.2,k0:.7,k1:.5,sy:.3,bx:0,bz:-.1}],[h+.25,{...GUARD}]);return TL(k)}
+function blinkTL(n){if(BK!=='O')return blinkTL2(n);const k=[[0,{}]];for(let i=0;i<n;i++){const bt=.08+i*.15,fh=i%2===0;
     k.push([bt-.001,{...(fh?CUT.fhHi:CUT.bhHi),sx:.2,hd:.2,k0:.8,k1:.5,l0:-.5,l1:.3,bx:-.6,bz:-.3}],[bt+.06,{...(fh?CUT.fhLo:CUT.bhLo),sx:.4,hd:.28,k0:1,k1:.6},'i'],[bt+.148,{}])}
   const h=.08+n*.15+.1;k.push([h-.001,{}],[h+.001,{wx:1,wz:0,ax:-.3,az:1.1,ex:0,sx:.25,hd:.2,k0:.7,k1:.5,sy:.3,bx:0,bz:-.1}],[h+.25,{...GUARD}]);return TL(k)}
 // ===== slash moves (character-driven sword skills) =====
@@ -1447,9 +1450,9 @@ function moveTick(dt){const m=P.mv,lv=m.lv;m.t+=dt;m.vx=m.vz=0;if(m.k==='triplex
       if(d<3.4+e.T.r&&angDiff(P.face,Math.atan2(ddx,ddz))<1.2){if(!e.T.boss)e.lift=1;hitEnemy(e,50+20*lv,{x:P.x,z:P.z,kb:2,el:P.el,bonus:1,kind:'sword'})}}})}
   if(m.k==='blink'){if(!m.list){const O=P.aimPt||P;m.list=enemies.filter(e=>e.state!=='spawn'&&e.state!=='dead'&&Math.hypot(e.x-P.x,e.z-P.z)<18).sort((a,b)=>Math.hypot(a.x-O.x,a.z-O.z)-Math.hypot(b.x-O.x,b.z-O.z)).slice(0,5);if(m.list.length<5)m.list.push(...rocks.filter(r=>r.state!=='dead'&&Math.hypot(r.x-P.x,r.z-P.z)<18).sort((a,b)=>Math.hypot(a.x-O.x,a.z-O.z)-Math.hypot(b.x-O.x,b.z-O.z)).slice(0,5-m.list.length)); // gem rocks fill the free blinks
     const u=m.list.filter(e=>!e.isRock);for(let i=0;m.list.length<5&&u.length;i++)m.list.push(u[i%u.length])} // fewer than 5 near: blink back to the nearest ones again
-    m.list.forEach((e,i)=>fireOnce(m,'b'+i,.08+i*.15,()=>{if(e.state==='dead')return;afterimage();const ddx=e.x-P.x,ddz=e.z-P.z,L=Math.hypot(ddx,ddz)||1;P.x=e.x+ddx/L*1.3;P.z=e.z+ddz/L*1.3;m.dx=-ddx/L;m.dz=-ddz/L;P.face=Math.atan2(m.dx,m.dz);
-      G.slowmo=Math.max(G.slowmo||0,.12); // a beat of slow-mo on every blink hit
-      (m.path=m.path||[]).push(new THREE.Vector3(e.x,1.1,e.z));slashFx(false,i%2?-.5:.5,1,i%2?1:-1);if(e.isRock)hitRock(e,Math.max(e.hp,90+40*lv));else markPrism(e,Math.round(90+40*lv+e.max*(.06+.03*lv)*(e.T.boss?.2:1)));trail(P.x,1,P.z,P.el,.4,1.4);sfx('roll')}));
+    m.list.forEach((e,i)=>fireOnce(m,'b'+i,.08+i*.15,()=>{if(e.state==='dead')return;afterimage();const ddx=e.x-P.x,ddz=e.z-P.z,L=Math.hypot(ddx,ddz)||1,ox0=P.x,oz0=P.z,ux=ddx/L,uz=ddz/L,er=(e.T&&e.T.r)||.6,sd=BK==='O'?1.3:BK==='B'?er+.9:BK==='C'?-(er+.35):BK==='D'?-(er+.75):-(er+.55);P.x=clamp(e.x+ux*sd,-ARENA+.6,ARENA-.6);P.z=clamp(e.z+uz*sd,-ARENA+.6,ARENA-.6);if(BK==='O'){m.dx=-ux;m.dz=-uz}else{m.dx=ux;m.dz=uz}P.face=Math.atan2(m.dx,m.dz);
+      G.slowmo=Math.max(G.slowmo||0,BK==='C'?.3:BK==='A'?.18:.12); // a beat of slow-mo on every blink hit
+      (m.path=m.path||[]).push(new THREE.Vector3(e.x,1.1,e.z));if(BK==='O')slashFx(false,i%2?-.5:.5,1,i%2?1:-1);else stabFx(e,ox0,oz0,ux,uz);if(e.isRock)hitRock(e,Math.max(e.hp,90+40*lv));else markPrism(e,Math.round(90+40*lv+e.max*(.06+.03*lv)*(e.T.boss?.2:1)));trail(P.x,1,P.z,P.el,.4,1.4);sfx('roll')}));
     fireOnce(m,'home',.08+m.list.length*.15+.1,()=>{afterimage();P.x=m.ox;P.z=m.oz;ringFx(P.x,P.z,EL[P.el].hex,.3,1.6,.3,.8);const o3=new THREE.Object3D();scene.add(o3);fx.push({m:o3,t:0,life:.7,kind:'ppop',list:[...new Set(m.list)],lv});prismHome(m)})}
   if(m.k==='cleave'){if(m.t<.35){m.vx=m.dx*5.5;m.vz=m.dz*5.5}fireOnce(m,'slam',.38,()=>{slashFx(false,Math.PI/2,1.5,-1);ringFx(P.x+m.dx*1.4,P.z+m.dz*1.4,EL[P.el].hex,.3,2.2,.3,.8);cWave(P.x+m.dx,P.z+m.dz,m.dx,m.dz,P.el,lv);shake=Math.max(shake,.3);sfx('slam')})}
   if(m.t>=MOVES[m.k].len)P.mv=null}
@@ -1458,9 +1461,16 @@ const PMARK_G=gemGeo([[0,0],[.16,.1],[.18,.26],[0,.5]],4);
 function markPrism(e,dmg){if(e.state==='dead')return;e.pmark=(e.pmark||0)+dmg;e.stun=Math.max(e.stun||0,1.6);e.flash.value=.7;e.shakeT=.15;
   if(!e.pmk){const mk=new THREE.Mesh(PMARK_G,ARROW_M.gem);mk.position.y=e.T.size*1.2+.25;mk.scale.setScalar(1.2);e.g.add(mk);e.pmk=mk}
   if((PS==='B'||PS==='E')&&!e.pcr){const c=new THREE.Mesh(PCRY_G,PCRY_M);c.scale.setScalar(.2);c.userData.s=e.T.size*1.25;e.g.add(c);e.pcr=c;fx.push({m:c,t:0,life:.25,kind:'pgrow',keep:1})}}
+const BK=new URLSearchParams(location.search).get('bk')||'O'; /* prism step stab variants while Charlie picks: O = current slash, A land + thrust, B dash through, C impale + hold, D three jabs */
 const PS=new URLSearchParams(location.search).get('ps')||'C'; /* Charlie picked C: path of light */ /* prism step effect variants while Charlie picks; A = current */
 const PCRY_G=gemGeo([[0,0],[.42,.15],[.55,.6],[.42,1.05],[0,1.25]],6),PCRY_M=new THREE.MeshBasicMaterial({color:0xffd6ec,transparent:true,opacity:.42,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
 const PLINE_G=new THREE.BoxGeometry(1,1,1);
+function stabLine(a,b,w,life,delay=0){const L=a.distanceTo(b);if(L<.1)return;const l=new THREE.Mesh(PLINE_G,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));l.position.copy(a).lerp(b,.5);l.lookAt(b);l.scale.set(w,w,L);scene.add(l);fx.push({m:l,mat:l.material,t:-delay,life,kind:'pline'})}
+function stabFx(e,ox,oz,ux,uz){const y=1.15,er=(e.T&&e.T.r)||.6,P0=new THREE.Vector3(P.x,y,P.z),tip=new THREE.Vector3(e.x+ux*er*.5,y,e.z+uz*er*.5); // the blade visibly goes into the monster
+  if(BK==='B')stabLine(new THREE.Vector3(ox,y,oz),P0,.14,.4);
+  else if(BK==='D'){for(let j=0;j<3;j++){const a=(j-1)*.35,tx=e.x+(ux*Math.cos(a)-uz*Math.sin(a))*er*.6,tz=e.z+(uz*Math.cos(a)+ux*Math.sin(a))*er*.6;stabLine(P0,new THREE.Vector3(tx,y+(j-1)*.12,tz),.1,.22,j*.04);}}
+  else stabLine(P0,tip,BK==='C'?.18:.12,BK==='C'?.5:.3);
+  streakFx(e.x,y,e.z,.75,2.4,{life:.3});streakFx(e.x,y,e.z,-.75,2.4,{life:.3});ringFx(e.x,e.z,0xffffff,.3,BK==='C'?2.2:1.4,.3,.9);if(BK==='C'){for(let j=0;j<6;j++)ember(e.x+rnd(-.4,.4),y+rnd(-.3,.3),e.z+rnd(-.4,.4))}}
 function prismStart(){if(PS==='D'){const c=renderer.domElement;c.style.transition='filter .2s';c.style.filter='grayscale(.85) contrast(1.1)'}} /* D: time stops - the world goes grey */
 function prismHome(m){if((PS==='C'||PS==='E')&&m.path&&m.path.length){const pts=[new THREE.Vector3(m.ox,1.1,m.oz),...m.path,new THREE.Vector3(m.ox,1.1,m.oz)]; // C: the path of every blink lights up
     for(let i=0;i<pts.length-1;i++){const a=pts[i],b=pts[i+1],L=a.distanceTo(b);if(L<.1)continue;const l=new THREE.Mesh(PLINE_G,new THREE.MeshBasicMaterial({color:0xffe2a0,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));
