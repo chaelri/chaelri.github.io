@@ -1272,7 +1272,7 @@ const dropG=gemGeo([[0,0],[.18,.1],[.22,.22],[.14,.34],[0,.38]],6),dropM=gemMat(
 // white outline for pickups: a slightly bigger white shell drawn from the back faces (same look as the edge markers)
 const OUT_M=new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.BackSide}),outGeo=(g,k)=>{const o=g.clone();o.computeBoundingBox();const c=o.boundingBox.getCenter(new THREE.Vector3());return o.translate(-c.x,-c.y,-c.z).scale(k,k,k).translate(c.x,c.y,c.z)};
 const dropOG=outGeo(dropG,1.32);
-function spawnDrop(x,z){const m=new THREE.Mesh(dropG,dropM);m.add(new THREE.Mesh(dropOG,OUT_M));m.position.set(x,.4,z);m.castShadow=true;scene.add(m);drops.push({m,x,z,t:0})}
+function spawnDrop(x,z){const m=new THREE.Mesh(dropG,dropM);addHull(m,.08,OL_BLACK); /* heal gem: black silhouette like the rest (was a white shell) */m.position.set(x,.4,z);m.castShadow=true;scene.add(m);drops.push({m,x,z,t:0})}
 
 // enemy projectiles (spitters, titan bullet ring): roll through them or step aside
 let eproj=[],falls=[];const projG=gemGeo([[0,0],[.16,.1],[.2,.25],[.12,.4],[0,.48]],5);
