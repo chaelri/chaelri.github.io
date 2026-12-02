@@ -47,8 +47,8 @@ function academyBuild(){
   // worn stone path: a thin strip of flat tiles from the back gate toward the centre
   for(let i=0;i<9;i++){box('path',1.5+rr()*.3,.06,1.1+rr()*.3,(rr()-.5)*.7,0,-20+i*2,rr()*.25,false)}
   const g=new THREE.Group();
-  for(const k in fill){const m=new THREE.Mesh(mergeGeometries(fill[k],false),mats[k]);m.castShadow=k!=='path';m.receiveShadow=true;g.add(m)}
-  const ol=new THREE.Mesh(mergeGeometries(out,false),new THREE.MeshBasicMaterial({color:0x1c1315,side:THREE.BackSide}));g.add(ol);
+  for(const k in fill){const m=new THREE.Mesh(mergeGeometries(fill[k].map(g=>g.index?g.toNonIndexed():g),false),mats[k]);m.castShadow=k!=='path';m.receiveShadow=true;g.add(m)}
+  const ol=new THREE.Mesh(mergeGeometries(out.map(g=>g.index?g.toNonIndexed():g),false),new THREE.MeshBasicMaterial({color:0x1c1315,side:THREE.BackSide}));g.add(ol);
   scene.add(g);ACAD.g=g;ACAD.col=COLS;
 }
 function academySet(on){

@@ -8,12 +8,12 @@
    R       : scorching cleave. The overhead cleave, then a lane of magma rocks that Kael sets one by one, pulsing for 4s that slows and burns what stands in it. Crushes pulled enemies.
    Ultimate: inferno rush. The crescent rush (three fast cuts and a spin) with fire slash trails and a burst of fire slashes at the end. No camera moves.
    Story mode has no level-ups, no xp and no dash (every hero rolls). The lab posts messages from the tlw page: {kael:'cast',what:'E'|'R'|'ult'}. */
-const _qk=new URLSearchParams(location.search),KAEL=_qk.has('kael'),LAB=_qk.has('lab');
+const _qk=new URLSearchParams(location.search),LAB=_qk.has('lab');let KAEL=_qk.has('kael'); // on for story stages (Kael is the story's hero), off in survival; ?kael=1 forces it on
+function kaelMode(on){KAEL=on||_qk.has('kael');if(!KAEL){if(KA.ult&&KA.ult.type==='F'){G.noAttack=false}KA.ult=null;if(KA.len0!==undefined){WEAP.sword.len=KA.len0;KA.len0=undefined}document.body.classList.remove('nolv');const v=document.getElementById('kvig');if(v)v.style.opacity=0}}
 const KA={us:_qk.get('ult')||'7',xv:_qk.get('x')||'1',cam:true,camOut:null,run:-1,ult:null,busy:false,fl:null,heat:0,heatT:0,cur:null,curT:-9,cracks:[],lanes:[],meteors:[],buff:null,base:null,ph:0,hp:0};
 /* skill combos: the cyclone is a normal spin that tags every enemy it hits as scorched, and the cleave that lands on a scorched enemy crushes it (x1.6 and a crack in the ground) */
 const KTAG={whirl:'scorched'},KPAY={cleave:['scorched']};
-if(KAEL){const f=document.createElement('div');f.id='kflash';f.style.cssText='position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:30';document.body.appendChild(f);KA.fl=f}
-function kFlash(a=.3){if(!KA.fl)return;KA.fl.animate([{opacity:a},{opacity:0}],{duration:300,easing:'ease-out'})}
+function kFlash(a=.3){if(!KA.fl){const f=document.createElement('div');f.id='kflash';f.style.cssText='position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:30';document.body.appendChild(f);KA.fl=f}KA.fl.animate([{opacity:a},{opacity:0}],{duration:300,easing:'ease-out'})}
 /* the game's own slash streak, tinted fire: this is the only fire look Kael uses */
 function kStreak(x,z,ang,len,w,life=.4,y=1.15,col=0xff7a45){streakFx(x,y,z,ang,len,{life,w});const f=fx[fx.length-1];if(f&&f.mat)f.mat.color.setHex(col)}
 /* a dark warm vignette that closes in during the ultimate so the slashes pop, then opens again */
@@ -23,16 +23,16 @@ function kCrack(x,z,ang,len){let cx=x,cz=z,a=ang;const g=new THREE.Group();
   for(let i=0;i<Math.ceil(len/1.6);i++){const seg=1.2+Math.random()*.6,m=new THREE.Mesh(new THREE.BoxGeometry(.28+Math.random()*.2,.04,seg),new THREE.MeshBasicMaterial({color:0x2a1d14,transparent:true,opacity:.9,depthWrite:false}));
     m.position.set(cx+Math.sin(a)*seg/2,.06,cz+Math.cos(a)*seg/2);m.rotation.y=a;g.add(m);cx+=Math.sin(a)*seg;cz+=Math.cos(a)*seg;a+=rnd(-.35,.35)}
   scene.add(g);KA.cracks.push({g,t:0,life:2.2})}
-const KC1=new THREE.Color('#c4491a'),KC2=new THREE.Color('#ffa23c'),KRG=new THREE.IcosahedronGeometry(.55,0);
+const KC1=new THREE.Color('#c4491a'),KC2=new THREE.Color('#ffa23c');let KRG=null;const kRock=()=>KRG||(KRG=new THREE.IcosahedronGeometry(.55,0)); // made on first use, so loading the page creates nothing (the parity harness counts every Math.random at load)
 /* magma rocks: low faceted slabs that stay where the cleave landed and pulse like hot lava; whoever steps on them burns */
 function kMagma(x,z,a){const mat=gemMat('#ffa23c','#7a2a0e',.3),rocks=[];
   for(let j=0;j<8;j++)for(const side of[-1,1]){if(Math.random()<.25)continue;const d=1.8+j*1.15+rnd(-.2,.2),lat=side*(.35+Math.random()*.9),px=x+Math.sin(a)*d+Math.cos(a)*lat,pz=z+Math.cos(a)*d-Math.sin(a)*lat,sc=.7+Math.random()*.6;
-    const m=new THREE.Mesh(KRG,mat);m.position.set(px,.12,pz);m.rotation.y=Math.random()*6;m.userData.s=[sc*1.25,sc*.45,sc*1.1];m.userData.ap=.3+(d-1.8)*.04;m.userData.hit=false;m.scale.set(...m.userData.s);addHull(m,.08,OL_BLACK);m.scale.set(0,0,0);scene.add(m);rocks.push(m)}
+    const m=new THREE.Mesh(kRock(),mat);m.position.set(px,.12,pz);m.rotation.y=Math.random()*6;m.userData.s=[sc*1.25,sc*.45,sc*1.1];m.userData.ap=.3+(d-1.8)*.04;m.userData.hit=false;m.scale.set(...m.userData.s);addHull(m,.08,OL_BLACK);m.scale.set(0,0,0);scene.add(m);rocks.push(m)}
   return{mat,rocks}}
 /* the ultimate's eruption: magma rocks burst up in rings, spreading outward from him, then stay and pulse like the cleave's rocks */
 function kMagmaRing(x,z){const mat=gemMat('#ffa23c','#7a2a0e',.3),rocks=[];
   for(const[R,n]of[[2.4,6],[4.4,9],[6.4,12],[8.4,15]])for(let i=0;i<n;i++){const a=i/n*6.283+Math.random()*.4,d=R+rnd(-.35,.35),sc=.8+Math.random()*.7,
-    m=new THREE.Mesh(KRG,mat);m.position.set(x+Math.sin(a)*d,.12,z+Math.cos(a)*d);m.rotation.y=Math.random()*6;m.userData.s=[sc*1.25,sc*.5,sc*1.1];m.userData.ap=.04+R*.055;m.userData.hit=false;m.userData.pop=true;
+    m=new THREE.Mesh(kRock(),mat);m.position.set(x+Math.sin(a)*d,.12,z+Math.cos(a)*d);m.rotation.y=Math.random()*6;m.userData.s=[sc*1.25,sc*.5,sc*1.1];m.userData.ap=.04+R*.055;m.userData.hit=false;m.userData.pop=true;
     m.scale.set(...m.userData.s);addHull(m,.08,OL_BLACK);m.scale.set(0,0,0);scene.add(m);rocks.push(m)}
   return{mat,rocks}}
 const kHit=(e,dmg,o)=>{KA.busy=true;hitEnemy(e,dmg*.6,o);KA.busy=false};
@@ -190,7 +190,7 @@ function kaelCam(LK,dt){
   if(u.phase==='flurry'&&u.hit===0&&d>2.6){p=[P.x+Math.sin(YAW+.45)*7.5,2.6,P.z+Math.cos(YAW+.45)*7.5];l=[P.x+dx*3,1.1,P.z+dz*3];fov=34} // stays on the normal camera's side, only lower and closer, so the start never spins the view
   else if(u.phase==='flurry'){const ph=YAW-1.1+(u.hit/10)*1.1;u.ph1=ph;p=[Mx+Math.sin(ph)*9,3.6,Mz+Math.cos(ph)*9]; /* the orbit ends exactly on the normal camera's side, so nothing swings round when it hands back */
    l=[Mx,1.2,Mz];fov=30}
-  else{const ph=YAW;p=[tx+Math.sin(ph)*5.6,2.3,tz+Math.cos(ph)*5.6];l=[tx,1.2,tz];fov=21} // the thrust: close and tight on the enemy // the X shot sits on the normal camera's line, so going home is only a zoom and a tilt, no rotation
+  else{const ph=YAW;p=[tx+Math.sin(ph)*7.6,2.7,tz+Math.cos(ph)*7.6];l=[tx,1.2,tz];fov=26} // the thrust: close and tight on the enemy // the X shot sits on the normal camera's line, so going home is only a zoom and a tilt, no rotation
   const T=new THREE.Vector3(...p),L=new THREE.Vector3(...l),k=1-Math.exp(-9*dt);
   if(!u.cp){u.cp=camera.position.clone();u.cl=LK.clone();u.cf=30}u.cp.lerp(T,k);u.cl.lerp(L,k);u.cf+=(fov-u.cf)*k;
   const w=cEase(u.t/.25);camera.position.lerp(u.cp,w);LK.lerp(u.cl,w);const f=cLerp(30,u.cf,w);if(Math.abs(camera.fov-f)>.01){camera.fov=f;camera.updateProjectionMatrix()}
