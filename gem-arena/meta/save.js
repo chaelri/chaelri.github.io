@@ -1,10 +1,12 @@
 /* Gem Arena save data: one versioned JSON object under gemArenaSave, the previous good copy under gemArenaSave.bak.
    Pure module: no DOM, no imports. The caller passes a localStorage-like store ({getItem, setItem}).
    Device settings (sound, hp bars, fps, camera, flip screen) keep their own keys and are not in here.
-   Phase 1 uses sel + chars + surv. The other fields are the agreed schema, kept ready for the shop,
-   upgrades (they apply in survival too) and story; nothing reads them yet. */
+   Used now: sel, chars, surv, wallet.shards, runId, ledger, story. The other fields are the agreed schema,
+   kept ready for the shop, upgrades (they will apply in survival too), gacha and purchases.
+   v2 (story v1): story.done[id] = { m: star bitmask, stars, n: clears, t: best seconds, k: best kills }, story.cur = last stage.
+   An older cached build opens a v2 save read-only (loadSave -> ro), so it can never overwrite story progress. */
 
-export const SAVE_V = 1;
+export const SAVE_V = 2;
 export const SAVE_KEY = 'gemArenaSave';
 const BAK_KEY = SAVE_KEY + '.bak';
 const CHARS = ['sword', 'bow'];
@@ -20,7 +22,7 @@ export function defaults(now = 0) {
     /* every palette that was free on the old title screen stays owned */
     skins: { owned: { rose: 1, cyan: 1, amethyst: 1, emerald: 1, gold: 1 } },
     up: {},
-    story: { done: {}, seen: {}, cur: 'p-1' },
+    story: { done: {}, seen: {}, cur: '1-1' },
     surv: { best: { wave: 0, kills: 0 }, runs: 0 },
     gacha: { std: { n: 0, r: 0 }, pulls: 0 },
     iap: { tx: {}, ent: {} },
@@ -30,7 +32,9 @@ export function defaults(now = 0) {
 }
 
 /* one function per schema step: MIG[n] turns a v-n save into v-(n+1) */
-const MIG = {};
+const MIG = {
+  1: (s) => { if (s.story && s.story.cur === 'p-1') s.story.cur = '1-1'; s.v = 2; return s; },
+};
 
 const isObj = (o) => o !== null && typeof o === 'object' && !Array.isArray(o);
 const int0 = (n) => Math.max(0, Math.floor(Number(n) || 0));
@@ -52,6 +56,13 @@ export function repair(s, now = 0) {
   if (!CHARS.includes(s.sel.char)) s.sel.char = 'sword';
   for (const c of CHARS) if (typeof s.chars[c].skin !== 'string') s.chars[c].skin = c === 'bow' ? 'cyan' : 'rose';
   if (s.ledger.length > 100) s.ledger = s.ledger.slice(-100);
+  for (const id of Object.keys(s.story.done)) {
+    const d = s.story.done[id];
+    if (!isObj(d)) { delete s.story.done[id]; continue; }
+    for (const k of ['m', 'stars', 'n', 't', 'k']) d[k] = int0(d[k]);
+  }
+  if (typeof s.story.cur !== 'string') s.story.cur = '1-1';
+  s.runId = Number(s.runId) || 0;
   return s;
 }
 

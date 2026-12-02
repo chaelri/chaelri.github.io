@@ -561,6 +561,111 @@ body:not(.ready) #title #play{visibility:hidden}
   #cls .back{top:calc(var(--sa-t) + 8px);bottom:auto;left:calc(var(--sa-l) + 8px);transform:none}
 }
 </style>
+<style>
+/* ===== story: wallet chip, chapter map, results, dialogue =====
+   Same look as the menus block: cream #F6F0E1, brown #4A3828, ink #1c1315, gold, thick outline + hard offset shadow, gem SVG icons. */
+#wal{position:fixed;top:calc(var(--sa-t) + 16px);right:calc(var(--sa-r) + 72px);z-index:47;display:none;align-items:center;gap:8px;height:40px;padding:0 16px 0 8px;
+  border:3px solid #1c1315;border-radius:999px;background:#F6F0E1;color:#1c1315;box-shadow:0 4px 0 #1c1315;font:700 15px/1 Fredoka,sans-serif;pointer-events:none}
+body[data-scr=lobby] #wal,body[data-scr=modes] #wal{display:flex}
+.wg{position:relative;display:inline-block;width:24px;height:24px;flex:none;--c1:#e6fbff;--c2:#a5ecf7;--c3:#4fd6ea;--c4:#0b8fa8;--c5:#075870;filter:drop-shadow(0 2px 2px rgba(30,22,12,.35))}
+.wg .gem{position:absolute;inset:0;width:100%;height:100%;stroke:none}
+#over .osh{display:inline-flex;align-items:center;gap:8px;font-weight:700;color:var(--gold)}
+#over .osh .wg{width:16px;height:16px;margin:-4px 0}
+
+#mdStory{--c1:#dcfce7;--c2:#86efac;--c3:#4ADE9F;--c4:#15803d;--c5:#13704e}
+#story .back,#sres .back,#dlg .back{background:none;border:0;color:#FFF8EC;font:600 15px Fredoka,sans-serif;cursor:pointer;text-shadow:0 2px 8px rgba(60,42,28,.6);padding:8px 16px;min-height:44px}
+
+/* chapter map: stage gems in a row, the picked stage in a card under them */
+#story{place-items:center end;background:linear-gradient(90deg,rgba(30,20,12,0) 25%,rgba(30,20,12,.7))}
+#story .smW{display:flex;flex-direction:column;align-items:center;gap:16px;width:488px;padding:24px;margin-right:calc(var(--sa-r) + 24px)}
+#story h2{font:400 italic 38px/1 'Editors Note',serif;color:#FFF8EC;text-shadow:0 4px 16px rgba(30,20,12,.6);white-space:nowrap}
+#story h2 b{color:var(--gold);font-weight:400}
+.smR{display:flex;align-items:flex-end;justify-content:center;gap:8px;padding-top:8px}
+.sn{position:relative;width:64px;display:flex;flex-direction:column;align-items:center;gap:8px;padding:0 0 8px;border:0;background:none;cursor:pointer;
+  --c1:#dcfce7;--c2:#86efac;--c3:#4ADE9F;--c4:#15803d;--c5:#13704e;transition:transform .2s cubic-bezier(.2,.9,.3,1.4)}
+.sn .mg{position:relative;width:56px;height:56px;filter:drop-shadow(0 4px 4px rgba(30,22,12,.45))}
+.sn.boss .mg{width:72px;height:72px}
+.sn .mg .gem{position:absolute;inset:0;width:100%;height:100%;stroke:none}
+.sn i{position:absolute;left:50%;top:28px;transform:translate(-50%,-50%);width:36px;height:36px;display:grid;place-items:center;border:3px solid #1c1315;border-radius:50%;
+  background:#F6F0E1;color:#1c1315;font:700 15px/1 Fredoka,sans-serif;font-style:normal}
+.sn.boss i{top:36px}
+.sn i svg{width:16px;height:16px;fill:none;stroke:#1c1315;stroke-width:2.4}
+.sn .ss{display:flex;gap:2px;height:12px}
+.sn.done{--c1:#fff3cc;--c2:#fde08a;--c3:#f5c76b;--c4:#d39a2a;--c5:#8a5a08}
+.sn.lock{cursor:default}
+.sn.lock .mg{filter:grayscale(1) opacity(.55)}
+.sn.lock i{background:#E9DFC9}
+.sn.on{transform:translateY(-8px)}
+.sn.on::after{content:'';position:absolute;left:16px;right:16px;bottom:-8px;height:4px;border-radius:2px;background:#FFF8EC;box-shadow:0 0 0 2px #1c1315}
+.sn:focus-visible{outline:3px solid #FFF8EC;outline-offset:4px;border-radius:13px}
+.star{width:12px;height:12px;flex:none}
+.star path{fill:rgba(255,248,236,.3);stroke:#1c1315;stroke-width:2.4;stroke-linejoin:round}
+.star.on path{fill:var(--gold)}
+.smD{display:flex;align-items:center;gap:24px;width:100%;padding:16px 24px;border:4px solid #1c1315;border-radius:21px;background:#F6F0E1;color:#4A3828;box-shadow:0 6px 0 #1c1315}
+.smI{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.smD h3{margin:0;font:400 italic 38px/1 'Editors Note',serif;color:#1c1315}
+.smD p{margin:0;font:500 15px/1.2 Fredoka,sans-serif;color:#6E5A47}
+.smG{display:flex;flex-wrap:wrap;gap:8px 16px;margin:0;padding:0;list-style:none;font:500 15px/1 Fredoka,sans-serif;color:#4A3828}
+.smG li{display:flex;align-items:center;gap:8px}
+.smG .star{width:16px;height:16px}
+.smG .star path{fill:#E9DFC9}
+.smG .star.on path{fill:var(--gold)}
+.smP{display:flex;flex-direction:column;align-items:center;gap:8px;flex:none}
+.smP small{font:500 12px/1 Fredoka,sans-serif;color:#6E5A47;white-space:nowrap}
+.smP small b{font-weight:700;color:#4A3828}
+
+/* results: same right column as the mode select, hero celebrating on the left */
+#sres{place-items:center end;background:linear-gradient(90deg,rgba(30,20,12,0) 25%,rgba(30,20,12,.7))}
+#sres .srW{display:flex;flex-direction:column;align-items:center;gap:16px;width:440px;padding:24px;margin-right:calc(var(--sa-r) + 24px);color:#FFF8EC;text-align:center;text-shadow:0 2px 10px rgba(30,20,12,.6)}
+#sres h2{font:400 italic 61px/1 'Editors Note',serif;white-space:nowrap}
+#sres h2 b{color:var(--gold);font-weight:400}
+.srN{margin:-8px 0 0;font:500 15px/1.2 Fredoka,sans-serif}
+.srS{display:flex;gap:24px}
+.srS>div{display:flex;flex-direction:column;align-items:center;gap:8px;width:88px;font:600 12px/1.2 Fredoka,sans-serif}
+.srS .mg{position:relative;width:48px;height:48px;--c1:#5a4f45;--c2:#4a4038;--c3:#3c342e;--c4:#2e2823;--c5:#221d1a;filter:drop-shadow(0 4px 4px rgba(30,22,12,.45))}
+.srS .on .mg{--c1:#fff3cc;--c2:#fde08a;--c3:#f5c76b;--c4:#d39a2a;--c5:#8a5a08}
+.srS .mg .gem{position:absolute;inset:0;width:100%;height:100%;stroke:none}
+.srT{display:flex;gap:24px;font:500 15px/1 Fredoka,sans-serif}
+.srT b{font-weight:700;color:var(--gold)}
+.srG{display:flex;flex-direction:column;align-items:center;gap:8px}
+.srG b{display:flex;align-items:center;gap:8px;font:700 24px/1 Fredoka,sans-serif;color:var(--gold)}
+.srG small{font:500 12px/1.2 Fredoka,sans-serif}
+.srBt{display:flex;align-items:center;justify-content:center;gap:16px;flex-wrap:wrap}
+
+/* dialogue: letterbox bars, a cream card at the bottom, the speaker's name on a tag in their colour */
+#dlg{z-index:47;cursor:pointer;-webkit-user-select:none;user-select:none}
+#dlg .dlC{position:absolute;left:50%;bottom:calc(var(--sa-b) + 16px);transform:translateX(-50%);width:min(720px,calc(100% - 48px - var(--sa-l) - var(--sa-r)));
+  padding:32px 56px 24px 24px;border:4px solid #1c1315;border-radius:21px;background:#F6F0E1;box-shadow:0 6px 0 #1c1315;color:#4A3828;text-align:left}
+#dlN{position:absolute;left:16px;top:0;transform:translateY(-50%);padding:4px 16px 8px;border:3px solid #1c1315;border-radius:13px;background:var(--nc,#F6F0E1);color:#1c1315;
+  font:400 italic 24px/1 'Editors Note',serif;box-shadow:0 3px 0 #1c1315}
+#dlT{margin:0;min-height:2.7em;font:500 24px/1.35 Fredoka,sans-serif}
+#dlT span{visibility:hidden}
+#dlg .dlA{position:absolute;right:24px;bottom:24px;width:0;height:0;border-left:8px solid transparent;border-right:8px solid transparent;border-top:10px solid #1c1315;animation:dlA 1s ease-in-out infinite}
+#dlg.typing .dlA{visibility:hidden}
+@keyframes dlA{50%{translate:0 4px}}
+#dlSkip{position:absolute;top:calc(var(--sa-t) + 4px);right:calc(var(--sa-r) + 16px)}
+body[data-scr=dlg] #snd{display:none} /* skip sits where the sound button is */
+
+/* narrow stage: map and results centred over the hero */
+@container stage (max-width:799px){
+  #story,#sres{place-items:center;background:radial-gradient(ellipse 80% 70% at 50% 50%,rgba(30,20,12,.62),rgba(30,20,12,.35))}
+  #story .smW,#sres .srW{margin-right:0}
+}
+/* phone landscape (short stage) */
+@container stage (max-height:540px){
+  #story .smW{gap:8px;padding:8px 16px;width:456px;margin-right:calc(var(--sa-r) + 16px)}
+  #sres h2{font-size:38px}
+  .smD{padding:16px;gap:16px}
+  .smD h3{font-size:24px}
+  .smD .gb.pri{height:48px;font-size:24px;padding:0 24px}
+  #sres .srW{gap:8px;padding:8px 16px;margin-right:calc(var(--sa-r) + 16px)}
+  .srN{margin:0}
+  .srS .mg{width:40px;height:40px}
+  .srBt .gb.pri{height:48px;font-size:24px}
+  #dlg .dlC{padding:24px 48px 16px 24px;bottom:calc(var(--sa-b) + 8px)}
+  #dlT{font-size:24px;line-height:1.3}
+}
+</style>
 </head>
 <body class="hudB bar2 barG titling">
 <div id="stage">
@@ -591,7 +696,11 @@ body:not(.ready) #title #play{visibility:hidden}
 <div class="clk"><button class="cl" data-c="bow"><kbd>2</kbd><b>archer</b><span>long range. split and piercing arrows, bow skills and a starfall that stacks.</span></button><div class="skn" data-c="bow"></div></div>
 </div><button class="back" id="clBack">back</button></div></div>
 <div id="lobby" class="overlay"><div class="lbC"><button class="gb pri" id="lbPlay">play</button><button class="gb" id="lbChar">characters</button><button class="gb" id="lbSet">settings</button></div></div>
-<div id="modes" class="overlay"><div class="mdW"><h2>choose a <b>mode</b></h2><div class="mdC"><button class="md" id="mdSurv"><span class="mg"></span><b>survival</b><small id="mdBest"></small></button><button class="md lock" id="mdStory" aria-disabled="true"><span class="mg"></span><b>story</b><small><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>locked</small></button></div><button class="back" id="mdBack">back</button></div></div>
+<div id="modes" class="overlay"><div class="mdW"><h2>choose a <b>mode</b></h2><div class="mdC"><button class="md" id="mdSurv"><span class="mg"></span><b>survival</b><small id="mdBest"></small></button><button class="md" id="mdStory"><span class="mg"></span><b>story</b><small id="mdProg"></small></button></div><button class="back" id="mdBack">back</button></div></div>
+<div id="story" class="overlay"><div class="smW"><h2 id="smH"></h2><div class="smR" id="smR"></div><div class="smD" id="smD"></div><button class="back" id="smBack">back</button></div></div>
+<div id="sres" class="overlay"><div class="srW"><h2 id="srH"></h2><p class="srN" id="srN"></p><div class="srS" id="srS"></div><div class="srT" id="srT"></div><div class="srG" id="srG"></div><div class="srBt"><button class="gb pri" id="srA">next stage</button><button class="gb" id="srB">retry</button><button class="back" id="srL">lobby</button></div></div></div>
+<div id="dlg" class="overlay"><button class="back" id="dlSkip">skip</button><div class="dlC"><b id="dlN"></b><p id="dlT"></p><i class="dlA"></i></div></div>
+<div id="wal" role="img" aria-label="shards"><span class="wg"></span><b id="walN">0</b></div>
 <div id="me"><div class="mh"><h2>stats</h2><button id="meX" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div id="meB"></div></div>
 <div id="pause" class="overlay"><div class="card"><h2>paused</h2><div class="row"><button class="solid" id="resume">resume</button><button id="restart">restart</button><button id="toTitle">lobby</button></div><button id="pSet" class="link">settings</button></div></div>
 <div id="settings" class="overlay"><div class="card"><h2>settings</h2><section><h3>hp bars</h3><div class="row" id="stHp"></div></section><section><h3>frame rate</h3><div class="row" id="stFps"></div></section><section><h3>prism step camera</h3><div class="row" id="stCam"></div></section><section id="stRotS"><h3>flip screen</h3><div class="row" id="stRot"></div></section><section><h3>sounds</h3><div id="stSnd"></div></section><button class="solid" id="stDone">done</button></div></div>
@@ -605,7 +714,9 @@ body:not(.ready) #title #play{visibility:hidden}
 <script type="module">
 import * as THREE from 'three';
 import { buildGemChibi, tickGems, gemGeo, gemMat, gemInstMat, DIM, PALS } from './gem-chibi.js?v=bloom2';
-import { loadSave, writeSave } from './meta/save.js?v=1';
+import { loadSave, writeSave } from './meta/save.js?v=2';
+import { survivalShards, storyReward, recordStage, grant, unlocked } from './meta/economy.js?v=1';
+import { CHAPTER, STAGES, CAST, DLG as STORY_DLG } from './story/ch1.js?v=1';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -1266,7 +1377,7 @@ function bossPortrait(b){if(b._pic||b.state==='spawn')return;b._pic=1; // a stil
 const waveQuota=w=>w%10===0?0:Math.min(3+Math.ceil(w/3),12); /* ~7s per wave, 30 waves in ~4 min: tiny quotas (4 -> 12), titan only every 10th wave */
 function waveTag(){const e=enemies[enemies.length-1];if(e){e.wv=G.wave;G.wsp++}}
 function startWave(w){G.wave=w;G.wq=waveQuota(w);G.wl=G.wq;G.wsp=0;G.wGo=w;G.spawnT=Math.min(G.spawnT,1.2);waveBanner(w)}
-function waveBanner(w){const b=$('wvB');b.innerHTML=w%10===0?`<b>wave <i>${w}</i></b><span>the titan</span>`:`<b>wave <i>${w}</i></b><span>${G.wq} monsters</span>`;b.getAnimations().forEach(a=>a.cancel());
+function waveBanner(w){if(G.mode==='story'){storyBanner();return}const b=$('wvB');b.innerHTML=w%10===0?`<b>wave <i>${w}</i></b><span>the titan</span>`:`<b>wave <i>${w}</i></b><span>${G.wq} monsters</span>`;b.getAnimations().forEach(a=>a.cancel());
   b.animate([{opacity:0,transform:'translateY(16px) scale(.9)',easing:'cubic-bezier(.2,.8,.2,1)'},{opacity:1,transform:'none',offset:.1},{opacity:1,transform:'none',offset:.93,easing:'ease-in'},{opacity:0,transform:'translateY(-6px)'}],{duration:2600})}
 const HZQ=new URLSearchParams(location.search),HZ=HZQ.get('fb')||'EG',HZW=HZQ.get('hz')||'B'; /* fire bomb variant (Charlie wants a stronger one, picking) / slow puddle: Charlie picked B frost bloom */ /* fire bomb + water puddle effect variants while Charlie picks; A = current */
 const HZM=(c,o)=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o,blending:THREE.AdditiveBlending,depthWrite:false}),HZ_BALL=new THREE.IcosahedronGeometry(1,1),HZ_CONE=new THREE.ConeGeometry(.35,1,7),HZ_DISK=new THREE.CircleGeometry(1,40),HZ_BAR=new THREE.BoxGeometry(1,.03,1);
@@ -1398,11 +1509,11 @@ function hurtPlayer(dmg,fx_,fz,el,noStatus){
   $('hpBar').animate([{transform:'translateX(0)'},{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'translateX(-4px)'},{transform:'translateX(3px)'},{transform:'translateX(0)'}],{duration:320});
   $('hpFill').animate([{filter:'brightness(3)'},{filter:'brightness(1)'}],{duration:260});
   $('vig').animate([{opacity:.9},{opacity:0}],{duration:520,easing:'ease-out'});
-  if(P.hp<=0){P.alive=false;P.deadT=0;sfx('die');setTimeout(()=>{let best={wave:0,kills:0};try{best=JSON.parse(localStorage.getItem('gemArenaBest')||'{"wave":0,"kills":0}')}catch(er){}
-    const nb=G.wave>best.wave||(G.wave===best.wave&&G.kills>best.kills);if(nb){best={wave:G.wave,kills:G.kills};try{localStorage.setItem('gemArenaBest',JSON.stringify(best))}catch(er){}}runEnded({wave:G.wave,kills:G.kills});
+  if(P.hp<=0){P.alive=false;P.deadT=0;sfx('die');setTimeout(()=>{if(G.mode==='story'){storyLose();return}let best={wave:0,kills:0};try{best=JSON.parse(localStorage.getItem('gemArenaBest')||'{"wave":0,"kills":0}')}catch(er){}
+    const nb=G.wave>best.wave||(G.wave===best.wave&&G.kills>best.kills);if(nb){best={wave:G.wave,kills:G.kills};try{localStorage.setItem('gemArenaBest',JSON.stringify(best))}catch(er){}}const gain=runEnded({wave:G.wave,kills:G.kills});
     const st=[['wave',G.wave],['kills',G.kills],['level',P.lv],['best combo',G.best],['time',fmt(G.time)],['damage',fmtBig(G.dmg)]],ups=Object.entries(U).filter(([k,v])=>v);
     const big=[st[0],st[1],st[4]],sk=ups.filter(([k])=>UPS[k][3]),stt=ups.filter(([k])=>!UPS[k][3]),gm=([k,v],c)=>`<div class="og ${c}" title="${UPS[k][0]}">${GEM_SVG}<svg viewBox="0 0 24 24">${ACI[k]||SKI[k]||STAT_I[k]||STAT_I._}</svg>${v>1?`<i>×${v}</i>`:''}</div>`;
-    $('overT').innerHTML=`<p class="ob">${nb?'new best!':`best: wave ${best.wave} · ${best.kills} kills`}</p><div class="os">${big.map(([l,v])=>`<div><b>${v}</b><small>${l}</small></div>`).join('')}</div><div class="osub"><span>level <b>${P.lv}</b></span><span>best combo <b>×${G.best}</b></span><span><b>${st[5][1]}</b> damage</span></div>${ups.length?`<div class="ou">${sk.map(u=>gm(u,'sk')).join('')}${stt.map(u=>gm(u,'up')).join('')}</div>`:''}`;$('over').style.display='grid'},1100)}
+    $('overT').innerHTML=`<p class="ob">${nb?'new best!':`best: wave ${best.wave} · ${best.kills} kills`}</p><div class="os">${big.map(([l,v])=>`<div><b>${v}</b><small>${l}</small></div>`).join('')}</div><div class="osub"><span>level <b>${P.lv}</b></span><span>best combo <b>×${G.best}</b></span><span><b>${st[5][1]}</b> damage</span>${gain?`<span class="osh">${shardsHTML(gain)} shards</span>`:''}</div>${ups.length?`<div class="ou">${sk.map(u=>gm(u,'sk')).join('')}${stt.map(u=>gm(u,'up')).join('')}</div>`:''}`;$('over').style.display='grid'},1100)}
 }
 function healPlayer(n,quiet){if(!P.alive||P.hp>=P.max)return;P.hp=Math.min(P.max,P.hp+n);hpGhost=Math.min(hpGhost,P.hp);renderHp();
   if(!quiet){popNum(P.x,2.6,P.z,'+'+n,'heal');sfx('heal');$('hpFill').animate([{filter:'brightness(2) saturate(.3)'},{filter:'none'}],{duration:400})}}
@@ -1662,11 +1773,11 @@ function tryNova(){if(!P.alive||P.charge<1||G.paused)return;if(skBusy()||P.roll>
   startMove('blink');P.mv.lv=Math.min(3,1+U.nova);prismStart();sfx('levelUp')} // swordsman ultimate = prism step
 $('nova').addEventListener('pointerdown',e=>{e.preventDefault();tryNova()});
 // titan boss every 4th wave
-function spawnBoss(){let x=0,z=0;for(let k=0;k<12;k++){x=rnd(-1,1)*(ARENA-4);z=rnd(-1,1)*(ARENA-4);if(Math.hypot(x-P.x,z-P.z)>12)break}
+function spawnBoss(o){let x=0,z=0;for(let k=0;k<12;k++){x=rnd(-1,1)*(ARENA-4);z=rnd(-1,1)*(ARENA-4);if(Math.hypot(x-P.x,z-P.z)>12)break}
   for(const o of [...enemies])if(o.state!=='dead'){ringFx(o.x,o.z,0xf0506b,.2,1.6,.35,.8);killEnemy(o,true)} // clear the field: it's a 1-on-1
-  spawnEnemy('titan',x,z);const e=enemies[enemies.length-1];G.boss=e;e.cd=4;G.bossIntro={x,z,t:0,yaw0:cine.yaw};P.inv=Math.max(P.inv||0,3.2);
+  spawnEnemy('titan',x,z,o&&o.el||undefined);const e=enemies[enemies.length-1];G.boss=e;if(o&&o.hp&&o.hp!==1){e.hp=e.ghost=e.max=Math.round(e.max*o.hp)}$('bossN').textContent=o&&o.name||'Gem Titan';e.cd=4;G.bossIntro={x,z,t:0,yaw0:cine.yaw};P.inv=Math.max(P.inv||0,3.2);
   $('bossE').innerHTML='';
-  $('boss').style.display='flex';toast('the <b>titan</b>');sfx('roar');shake=.4}
+  $('boss').style.display='flex';toast(o&&o.name?`the <b>${o.name.toLowerCase()}</b>`:'the <b>titan</b>');sfx('roar');shake=.4}
 
 // element death effects: fire explodes after a warning, water leaves a slowing puddle, nature splits in two
 let hazards=[],storms=[];const iceG=gemGeo([[0,0],[.14,.05],[.16,.3],[.08,.55],[0,.72]],5);
@@ -1818,7 +1929,7 @@ function reset(quiet){
   for(const a of arrows)scene.remove(a.m);for(const f of fx)scene.remove(f.m);for(const s of shards)scene.remove(s.m);bclear();for(const d of drops)scene.remove(d.m);for(const n of nums)n.el.remove();for(const p of eproj)scene.remove(p.m);for(const h of hazards)if(h.m)scene.remove(h.m);for(const f of falls)scene.remove(f.m);for(const o of xpOrbs)scene.remove(o.m);xpOrbs=[];
   storms=[];enemies=[];arrows=[];fx=[];shards=[];nums=[];drops=[];eproj=[];hazards=[];falls=[];for(const k in U)U[k]=0;for(const m of orbitM)scene.remove(m);orbitM=[];for(const t2 of turrets)scene.remove(t2.m);turrets=[];Object.assign(SKT,{bolt:1,pulse:2,meteor:3,turret:2,oa:0});
   Object.assign(P,{qk:null,lock:null,x:0,z:0,vx:0,vz:0,kx:0,kz:0,hp:100,inv:0,hurtT:0,alive:true,deadT:0,cd:.4,atkT:-1,tgt:null,roll:0,rollCD:0,burn:0,chill:0,combo:0,comboT:0,max:100,lv:1,xp:0,need:7,charge:0,swings:0,spinT:0,novaT:0,rollMax:.95,stormT:0,stormN:0,stormAcc:0,slots:[],acd:{},dashT:0,whirlT:0,quakeT:0,dHit:new Set(),buff:null,shield:0,xT:0,mv:null});renderActs();
-  Object.assign(G,{waveT:0,wq:waveQuota(1),wl:waveQuota(1),wsp:0,wnext:null,wGo:0,time:0,kills:0,wave:1,spawnT:.6,best:0,paused:false,lvOpen:0,pendingLv:0,boss:null,dmg:0,slowmo:0,title:false,event:null,demo:false,noAttack:false});applyEvolve(1,true);$('pause').style.display='none';hpGhost=100;$('boss').style.display='none';$('lvl').style.display='none';renderXp();hero.play('idle');$('over').style.display='none';renderHp();showCombo();placeRocks(!G.keepRocks);G.keepRocks=false;if(quiet)return;toast('wave <b>1</b>');sfx('wave');
+  Object.assign(G,{runId:Date.now(),waveT:0,wq:waveQuota(1),wl:waveQuota(1),wsp:0,wnext:null,wGo:0,time:0,kills:0,wave:1,spawnT:.6,best:0,paused:false,lvOpen:0,pendingLv:0,boss:null,dmg:0,slowmo:0,title:false,event:null,demo:false,noAttack:false});applyEvolve(1,true);$('pause').style.display='none';hpGhost=100;$('boss').style.display='none';$('lvl').style.display='none';renderXp();hero.play('idle');$('over').style.display='none';renderHp();showCombo();placeRocks(!G.keepRocks);G.keepRocks=false;if(quiet)return;toast('wave <b>1</b>');sfx('wave');
   ELS.forEach((el,i)=>{const a=i/3*Math.PI*2+.5;spawnEnemy('shard',Math.cos(a)*11,Math.sin(a)*11,el)});
 }
 $('again').onclick=()=>reset();
@@ -1870,7 +1981,7 @@ function startGame(){G.keepRocks=!!G.title; // the rocks from the hero picker st
    G.title stays true on every menu screen, so the run code's G.title guards keep working.
    UI.scr names the screen (body[data-scr] mirrors it for CSS). G.mode is set when a run starts. */
 const UI={scr:null};
-const SCR_EL={landing:'title',lobby:'lobby',chars:'cls',modes:'modes'};
+const SCR_EL={landing:'title',lobby:'lobby',chars:'cls',modes:'modes',story:'story',sres:'sres',dlg:'dlg'};
 G.cls=SV.s.sel.char;
 function skinOf(c){const k=SV.s.chars[c]&&SV.s.chars[c].skin;return PALS[k]?k:(c==='bow'?'cyan':'rose')}
 function persist(){if(!SV.ro)writeSave(STORE,SV.s,Date.now())}
@@ -1878,7 +1989,9 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)persist()})
 function runEnded(r){
   const b=SV.s.surv.best;
   if(r.wave>b.wave||(r.wave===b.wave&&r.kills>b.kills))SV.s.surv.best={wave:r.wave,kills:r.kills};
-  SV.s.surv.runs++;persist();
+  SV.s.surv.runs++;
+  const gain=grant(SV.s,survivalShards(r),'survival',G.runId,Date.now());
+  persist();renderWallet();return gain;
 }
 /* short landscape stage (phones): the pick scene pulls back and lifts the heroes so the names and skins fit under them */
 function shortStage(){return VH()<=540&&VW()>VH()}
@@ -1893,7 +2006,7 @@ function menuHero(){G.tCls=G.cls;hero.setPalette(skinOf(G.cls));setWeapon(G.cls)
 /* the state half of the old showTitle: no run, menus up, the hero idles in the arena */
 function enterMenus(){
   reset(true);closeMe();if($('settings').style.display==='grid')closeSettings();
-  pickCleanup();TM.g.visible=TM.chev.visible=false;
+  pickCleanup();TM.g.visible=TM.chev.visible=false;bubble.visible=buffRing.visible=false;
   G.title=true;G.mode=null;document.body.classList.add('titling');G.paused=true;
   menuHero();
 }
@@ -1901,7 +2014,7 @@ function leaveMenus(){for(const k in SCR_EL)$(SCR_EL[k]).style.display='none';se
 function toLobby(){enterMenus();SCR.go('lobby')}
 /* screen pieces build in: rise 16px + fade, 60 ms stagger (Web Animations, so OS reduce-motion does not hide it) */
 function riseIn(el){
-  el.querySelectorAll('.gb,h2,.md,.back').forEach((n,i)=>n.animate([{opacity:0,translate:'0 16px'},{opacity:1,translate:'0 0'}],{duration:450,delay:i*60,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'}));
+  el.querySelectorAll('.gb,h2,.md,.back,.sn,.smD,.srN,.srS,.srT,.srG').forEach((n,i)=>n.animate([{opacity:0,translate:'0 16px'},{opacity:1,translate:'0 0'}],{duration:450,delay:i*60,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'}));
 }
 const SCR={
   go(id){
@@ -1909,7 +2022,9 @@ const SCR={
     setScr(id);
     const el=$(SCR_EL[id]);el.style.display='grid';
     if(id==='modes')renderModes();
-    if(id==='lobby'||id==='modes')riseIn(el);
+    if(id==='story')renderStory();
+    renderWallet();
+    if(id==='lobby'||id==='modes'||id==='story'||id==='sres')riseIn(el);
     persist();
   },
   key(e){
@@ -1918,7 +2033,15 @@ const SCR={
     if(go)e.preventDefault();
     if(UI.scr==='landing'){if(go)landingTap();return}
     if(UI.scr==='lobby'){if(go)$('lbPlay').click();else if(k==='KeyC')showClass();return}
-    if(UI.scr==='modes'){if(go||k==='Digit1')startSurvival();else if(k==='Escape'||k==='Backspace')SCR.go('lobby')}
+    if(UI.scr==='modes'){if(go||k==='Digit1')startSurvival();else if(k==='Digit2')openStory();else if(k==='Escape'||k==='Backspace')SCR.go('lobby');return}
+    if(UI.scr==='dlg'){if(go)dlgNext();else if(k==='Escape')dlgEnd();return}
+    if(UI.scr==='story'){
+      if(go)$('smPlay').click();
+      else if(k==='ArrowLeft'||k==='ArrowRight'){const d=k==='ArrowLeft'?-1:1;let i=SS.sel+d;while(i>=0&&i<STAGES.length&&!isOpen(i))i+=d;if(isOpen(i))storySel(i)}
+      else if(/^Digit[1-9]$/.test(k))storySel(+k.slice(5)-1);
+      else if(k==='Escape'||k==='Backspace')SCR.go('modes');
+      return}
+    if(UI.scr==='sres'){if(go)$('srA').click();else if(k==='KeyR')storyPlay(SS.st.id,false);else if(k==='Escape'||k==='Backspace')$('srL').click()}
   }
 };
 /* Android browser tab: go fullscreen and lock landscape (the installed app is locked by the manifest; iOS has neither) */
@@ -1940,12 +2063,196 @@ document.querySelectorAll('#modes .mg').forEach(m=>{m.innerHTML=GEM_SVG});
 function renderModes(){
   const b={...SV.s.surv.best};
   try{const l=JSON.parse(localStorage.getItem('gemArenaBest')||'null');if(l&&(l.wave>b.wave||(l.wave===b.wave&&l.kills>b.kills))){b.wave=l.wave;b.kills=l.kills}}catch(e){}
+  {const n=STAGES.filter(x=>doneOf(x.id)&&doneOf(x.id).n).length;$('mdProg').textContent=`chapter ${CHAPTER.n} · ${n}/${STAGES.length}`}
   $('mdBest').textContent=b.wave?`best wave ${b.wave} · ${b.kills} kills`:'no runs yet';
 }
 function startSurvival(){if(UI.scr!=='modes')return;audio();G.mode='survival';persist();startGame()}
 $('mdSurv').onclick=startSurvival;
-$('mdStory').onclick=()=>{$('mdStory').animate([{translate:'0 0'},{translate:'-6px 0'},{translate:'6px 0'},{translate:'-4px 0'},{translate:'0 0'}],{duration:320,easing:'ease-out'})};
+$('mdStory').onclick=()=>openStory();
 $('mdBack').onclick=()=>SCR.go('lobby');
+/* ================= story mode: chapter map, director, dialogue, results =================
+   Survival is untouched: every story hook in the run code sits behind G.mode==='story'.
+   SS holds the story run (stage, wave index, end flag, result). It outlives enterMenus(), which clears G.mode.
+   Director: storyWave/storyNext/storyGo/storyPick/storyEl replace the survival wave decisions while G.mode==='story'.
+   G.wave stays the difficulty tier (stage tier + wave index), so enemy scaling and rock hp work unchanged. */
+const SS={st:null,i:0,end:false,res:null,sel:0,busy:false,act:null};
+const stIdx=id=>STAGES.findIndex(s=>s.id===id);
+const isOpen=i=>i>=0&&i<STAGES.length&&unlocked(STAGES,SV.s.story.done,i);
+const doneOf=id=>SV.s.story.done[id];
+const curW=()=>SS.st.waves[Math.min(SS.i,SS.st.waves.length-1)];
+const escH=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+function objText(st){return st.obj.type==='survive'?`survive ${fmt(st.obj.t)}`:st.obj.type==='boss'?(st.waves.length>1?`${st.waves.length-1} wave${st.waves.length>2?'s':''}, then the titan`:'defeat the titan'):`clear ${st.waves.length} waves`}
+function goalText(g){return g.k==='clear'?'clear':g.k==='hp'?`${Math.round(g.v*100)}% hp left`:g.k==='time'?`under ${fmt(g.v)}`:`${g.v} kills`}
+const STAR_SVG=on=>`<svg class="star${on?' on':''}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"/></svg>`;
+const LOCK_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+function shardsHTML(n){return `<span class="wg">${GEM_SVG}</span>+${n}`}
+function renderWallet(){const n=String(SV.s.wallet.shards);if($('walN').textContent!==n)$('walN').textContent=n}
+$('wal').querySelector('.wg').innerHTML=GEM_SVG;renderWallet();
+/* survival quit from pause (lobby or restart) pays the same as dying; runId stops a second grant */
+function survQuit(){if(G.mode!=='survival'||G.title||!P.alive||G.time<1)return;grant(SV.s,survivalShards({wave:G.wave,kills:G.kills}),'survival',G.runId,Date.now());persist()}
+
+/* ---- director ---- */
+function storyWave(banner){
+  const st=SS.st,d=curW();
+  G.wave=st.tier+SS.i;G.wq=d.boss?0:d.q;G.wl=G.wq;G.wsp=0;G.wGo=G.wave;G.spawnT=Math.min(G.spawnT,1.2);
+  if(banner)storyBanner();
+}
+function storyBegin(){SS.i=0;SS.end=false;SS.res=null;$('toast').getAnimations().forEach(a=>a.cancel());storyWave(false)}
+function storyNext(){
+  if(SS.end)return;const st=SS.st;
+  if(st.obj.type!=='survive'&&SS.i+1>=st.waves.length){storyWin();return}
+  SS.i++;storyWave(st.obj.type!=='survive');
+}
+function storyGo(){
+  const d=curW();
+  if(d.boss)spawnBoss(SS.st.boss);
+  else if(d.swarm){toast('swarm <b>wave</b>');sfx('roar');
+    for(let i=0;i<12&&G.wsp<G.wq;i++){const a=i/12*Math.PI*2;spawnEnemy('shard',clamp(P.x+Math.cos(a)*12,-ARENA+1,ARENA-1),clamp(P.z+Math.sin(a)*12,-ARENA+1,ARENA-1),storyEl(),{mini:true});waveTag()}}
+  else if(d.gold){G.event={type:'gold',t:20};toast('gold <b>rush</b>');sfx('levelUp')}
+  else sfx('wave');
+}
+function storyPick(){const m=curW().mix||{shard:1};let tot=0;for(const k in m)tot+=m[k];let r=Math.random()*tot;for(const k in m){r-=m[k];if(r<=0)return k}return 'shard'}
+function storyEl(){return SS.st.el&&Math.random()<.6?SS.st.el:undefined}
+function storyLabel(){const st=SS.st;if(st.obj.type==='survive')return fmt(Math.max(0,st.obj.t-G.time))+' left';return G.boss?'titan':G.wq?G.wl+' left':''}
+function storyTick(){if(SS.end||!P.alive||G.title||!SS.st)return;if(SS.st.obj.type==='survive'&&G.time>=SS.st.obj.t)storyWin()}
+function bannerShow(h){const b=$('wvB');b.innerHTML=h;b.getAnimations().forEach(a=>a.cancel());
+  b.animate([{opacity:0,transform:'translateY(16px) scale(.9)',easing:'cubic-bezier(.2,.8,.2,1)'},{opacity:1,transform:'none',offset:.1},{opacity:1,transform:'none',offset:.93,easing:'ease-in'},{opacity:0,transform:'translateY(-6px)'}],{duration:2600})}
+function storyBanner(){
+  const st=SS.st,d=curW(),last=SS.i+1===st.waves.length;
+  bannerShow(SS.i===0?`<b>${st.name}</b><span>${objText(st)}</span>`:
+    d.boss?`<b><i>${st.boss.name.toLowerCase()}</i></b><span>defeat it</span>`:
+    `<b>wave <i>${SS.i+1}</i></b><span>${last?'last wave · ':''}${G.wq} monsters</span>`);
+}
+function storyWin(){
+  if(SS.end)return;SS.end=true;const tok=G.runId;
+  SS.res={win:true,time:G.time,kills:G.kills,hp:P.hp/P.max};
+  P.inv=99;for(const o of [...enemies])if(o.state!=='dead')killEnemy(o,true);
+  G.wq=0;G.wsp=0;G.wl=0;G.event=null;G.slowmo=Math.max(G.slowmo||0,1.2);sfx('levelUp');
+  bannerShow(`<b>stage <i>clear</i></b><span>${SS.st.name}</span>`);
+  setTimeout(()=>{if(G.runId===tok&&G.mode==='story')storyFinish()},2600);
+}
+function storyLose(){if(SS.end)return;SS.end=true;SS.res={win:false,time:G.time,kills:G.kills,hp:0};storyFinish()}
+async function storyFinish(){
+  const st=SS.st,res=SS.res,prev=doneOf(st.id),first=!(prev&&prev.n);
+  res.rw=storyReward(st,res,prev);
+  res.gain=grant(SV.s,res.rw.shards,'story '+st.id,G.runId,Date.now());
+  if(res.win){recordStage(SV.s,st.id,st,res);const i=stIdx(st.id);if(STAGES[i+1]){SS.sel=i+1;SV.s.story.cur=STAGES[i+1].id}}
+  persist();enterMenus();
+  if(res.win&&first&&STORY_DLG[st.id+'.post'])await playDialogue(st.id+'.post');
+  showStoryResults();
+}
+/* start a stage: the intro scene plays until the stage is first cleared (it can be skipped), retry goes straight in */
+async function storyPlay(id,withDlg){
+  const i=stIdx(id);if(!isOpen(i)||SS.busy)return;SS.busy=true;audio();
+  SS.st=STAGES[i];SS.sel=i;SV.s.story.cur=id;persist();
+  const d=doneOf(id);
+  if(withDlg&&!(d&&d.n)&&STORY_DLG[id+'.pre'])await playDialogue(id+'.pre');
+  SS.busy=false;G.mode='story';G.stage=SS.st;startGame();storyBegin();
+}
+/* pause > restart inside a story run */
+function storyRetry(){G.mode='story';reset();storyBegin();storyBanner()}
+
+/* ---- chapter map ---- */
+function openStory(){if(SS.busy)return;audio();const i=stIdx(SV.s.story.cur);SS.sel=isOpen(i)?i:0;SCR.go('story')}
+function renderStory(){
+  const done=SV.s.story.done;
+  $('smH').innerHTML=`chapter ${CHAPTER.n} <b>${CHAPTER.name}</b>`;
+  $('smR').innerHTML=STAGES.map((s,i)=>{const d=done[s.id],op=isOpen(i),c=['sn',d&&d.n?'done':op?'open':'lock',s.obj.type==='boss'?'boss':'',i===SS.sel?'on':''].join(' ');
+    return `<button class="${c}" data-i="${i}" aria-label="stage ${s.id}, ${op?s.name:'locked'}"${op?'':' aria-disabled="true"'} aria-pressed="${i===SS.sel}"><span class="mg">${GEM_SVG}</span><i>${op?i+1:LOCK_SVG}</i><span class="ss">${op?[0,1,2].map(k=>STAR_SVG(d&&d.m&(1<<k))).join(''):''}</span></button>`}).join('');
+  const s=STAGES[SS.sel],d=done[s.id],best=d&&d.n?(s.obj.type==='survive'?` · best ${d.k} kills`:` · best ${fmt(d.t)}`):'';
+  $('smD').innerHTML=`<div class="smI"><h3>${s.name}</h3><p>${objText(s)}${best}</p><ul class="smG">${s.stars.map((g,k)=>`<li>${STAR_SVG(d&&d.m&(1<<k))}${goalText(g)}</li>`).join('')}</ul></div>`+
+    `<div class="smP"><button class="gb pri" id="smPlay">play</button><small>${d&&d.n?'clear':'first clear'} <b>+${d&&d.n?s.reward.again:s.reward.first}</b></small></div>`;
+  $('smPlay').onclick=()=>storyPlay(s.id,true);
+}
+function storySel(i){
+  if(!isOpen(i)){const b=$('smR').children[i];if(b)b.animate([{translate:'0 0'},{translate:'-6px 0'},{translate:'6px 0'},{translate:'-4px 0'},{translate:'0 0'}],{duration:320,easing:'ease-out'});return}
+  if(i===SS.sel)return;SS.sel=i;SV.s.story.cur=STAGES[i].id;renderStory();
+  $('smD').animate([{opacity:.4,translate:'0 8px'},{opacity:1,translate:'0 0'}],{duration:240,easing:'cubic-bezier(.2,.8,.2,1)'});
+}
+$('smR').addEventListener('click',e=>{const b=e.target.closest('.sn');if(!b)return;audio();storySel(+b.dataset.i)});
+$('smBack').onclick=()=>SCR.go('modes');
+
+/* ---- results ---- */
+function showStoryResults(){
+  const st=SS.st,res=SS.res,i=stIdx(st.id),nx=STAGES[i+1],win=res.win;
+  $('srH').innerHTML=win?'stage <b>clear</b>':'you <b>fell</b>';
+  $('srN').textContent=`${st.id} · ${st.name}`;
+  $('srS').innerHTML=win?st.stars.map((g,k)=>`<div class="${res.rw.met[k]?'on':''}"><span class="mg">${GEM_SVG}</span><span>${goalText(g)}</span></div>`).join(''):'';
+  $('srS').style.display=win?'':'none';
+  $('srT').innerHTML=`<span>time <b>${fmt(res.time)}</b></span><span>kills <b>${res.kills}</b></span>`;
+  $('srG').innerHTML=res.gain?`<b>${shardsHTML(res.gain)}</b><small>${res.rw.parts.map(p=>`${p[0]} +${p[1]}`).join(' · ')}</small>`:'';
+  $('srG').style.display=res.gain?'':'none';
+  const retry=()=>storyPlay(st.id,false),stages=()=>SCR.go('story');
+  SS.act=win&&nx&&isOpen(i+1)?{a:['next stage',()=>storyPlay(nx.id,true)],b:['retry',retry]}:win?{a:['stages',stages],b:['retry',retry]}:{a:['retry',retry],b:['stages',stages]};
+  $('srA').textContent=SS.act.a[0];$('srB').textContent=SS.act.b[0];
+  SCR.go('sres');
+  if(win){hero.play('jump2');setTimeout(()=>{if(UI.scr==='sres')hero.play('idle3')},1300)}else hero.play('idle2');
+  if(win)$('srS').querySelectorAll('div.on .mg').forEach((m,k)=>m.animate([{transform:'scale(0)'},{transform:'scale(1.25)',offset:.7},{transform:'scale(1)'}],{duration:420,delay:300+k*160,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'}));
+}
+$('srA').onclick=()=>SS.act&&SS.act.a[1]();
+$('srB').onclick=()=>SS.act&&SS.act.b[1]();
+$('srL').onclick=()=>{menuHero();SCR.go('lobby')};
+
+/* ---- dialogue: runs in menu state (G.title) with the 3D chibis as speakers; tap / Enter advances, skip ends ---- */
+Object.assign(PALS,{hollow:['#a8adb4','#3d4148','#c3c7cc','#4a4f57']});
+const DL={on:false,sc:null,id:null,i:-1,n:0,ty:0,res:null,npc:{},spk:null,animT:0};
+function npcChibi(k){
+  if(DL.npc[k])return DL.npc[k];
+  const c=buildGemChibi({palette:CAST[k].pal,joints:true});c.g.visible=false;scene.add(c.g);
+  const ms=[];c.g.traverse(o=>{if(o.isMesh&&o.material.isShaderMaterial){o.castShadow=true;ms.push(o)}});ms.forEach(o=>addHull(o,.1,OL_BLACK));
+  return DL.npc[k]=c;
+}
+const actorOf=k=>k==='sword'?hero:k==='bow'?hero2:npcChibi(k);
+function playDialogue(id){
+  const sc=STORY_DLG[id];if(!sc)return Promise.resolve();
+  return new Promise(res=>{
+    Object.assign(DL,{on:true,sc,id,i:-1,n:0,ty:0,res,spk:null,animT:0});
+    hero.setPalette(skinOf('sword'));hero2.setPalette(skinOf('bow'));setWeapon('sword');setKnight(true);setScout(false);
+    sword.visible=bow.visible=false;backSword.visible=true;backBow.visible=false;
+    hero.g.visible=hero2.g.visible=false;for(const k in DL.npc)DL.npc[k].g.visible=false;
+    sc.cast.forEach(k=>{const a=actorOf(k);a.g.visible=true;a.g.scale.setScalar(1);a.play('idle')});
+    G.pk=.3;cinBars(true);SCR.go('dlg');
+    $('dlg').animate([{opacity:0},{opacity:1}],{duration:300});
+    dlgNext();
+  });
+}
+function dlgNext(){
+  if(!DL.on)return;const L=DL.sc.lines;
+  if(DL.i>=0&&DL.n<L[DL.i].text.length){DL.n=L[DL.i].text.length;dlgText();return}
+  DL.i++;if(DL.i>=L.length){dlgEnd();return}
+  const l=L[DL.i],c=CAST[l.who],pal=PALS[c.pal||skinOf(l.who)];
+  DL.n=0;DL.ty=0;DL.spk=l.who;
+  $('dlN').textContent=c.name;$('dlN').style.setProperty('--nc',pal[0]);dlgText();
+  const a=actorOf(l.who);a.play(l.anim||'idle');DL.animT=l.anim?1.6:0;
+  $('dlN').animate([{transform:'translateY(-50%) scale(.85)'},{transform:'translateY(-50%) scale(1)'}],{duration:220,easing:'cubic-bezier(.2,.8,.2,1.4)'});
+}
+/* typed text keeps its full size: the rest of the line is laid out but hidden, so the card never jumps */
+function dlgText(){const t=DL.sc.lines[DL.i].text;$('dlT').innerHTML=escH(t.slice(0,DL.n))+'<span>'+escH(t.slice(DL.n))+'</span>';$('dlg').classList.toggle('typing',DL.n<t.length)}
+function dlgEnd(){
+  if(!DL.on)return;DL.on=false;SV.s.story.seen[DL.id]=1;persist();cinBars(false);
+  for(const k in DL.npc)DL.npc[k].g.visible=false;
+  pickCleanup();menuHero();$('dlg').style.display='none';
+  const r=DL.res;DL.res=null;if(r)r();
+}
+function dlgTick(raw,t){
+  if(!DL.on)return;
+  const L=DL.sc.lines[DL.i];
+  if(L&&DL.n<L.text.length){DL.ty+=raw*48;const n=Math.min(L.text.length,Math.floor(DL.ty));if(n!==DL.n){DL.n=n;dlgText()}}
+  if(DL.animT>0){DL.animT-=raw;if(DL.animT<=0)actorOf(DL.spk).play('idle')}
+  /* cast stands in a row just in front of the camera target, framed between the top bar and the dialogue card */
+  const cast=DL.sc.cast,n=cast.length,gap=n>2?2.4:3.2,rx=Math.cos(YAW),rz=-Math.sin(YAW),bx=Math.sin(YAW)*.3,bz=Math.cos(YAW)*.3,sj=cast.indexOf(DL.spk);
+  cast.forEach((k,j)=>{
+    const a=actorOf(k),o=(j-(n-1)/2)*gap,on=k===DL.spk,kk=1-Math.exp(-10*raw);
+    a.g.position.set(P.x+rx*o+bx,0,P.z+rz*o+bz);
+    const turn=sj<0||on?0:(sj>j?.45:-.45);
+    a.g.rotation.y=angLerp(a.g.rotation.y,YAW+turn+(on?Math.sin(t*1.3)*.08:0),1-Math.exp(-6*raw));
+    a.g.scale.setScalar(a.g.scale.x+((on?1.1:.95)-a.g.scale.x)*kk);
+    a.update(raw);
+  });
+  if(cast.includes('sword')){const ar=armR.rotation,er=elR.rotation;armL.rotation.set(ar.x,-ar.y,-ar.z);elL.rotation.set(er.x,-er.y,-er.z);armR.rotation.set(0,0,armR.userData.s*.1);elR.rotation.set(-.12,0,0)}
+}
+$('dlg').addEventListener('click',()=>dlgNext());
+$('dlSkip').addEventListener('click',e=>{e.stopPropagation();dlgEnd()});
 /* character select: the 3D pick scene. Picking (or back) returns to the lobby; skins save per character */
 function showClass(){
   G.cls=SV.s.sel.char;
@@ -1994,7 +2301,7 @@ $('meB').addEventListener('click',e=>{const l=e.target.closest('[data-loose]'),s
   if(sl&&meSel){P.slots[+sl.dataset.slot]=meSel;meSel=null;renderActs();renderMe()}});
 $('meX').onclick=closeMe;$('stB').addEventListener('pointerdown',e=>{e.preventDefault();toggleMe()});
 function togglePause(){if(G.title||!P.alive||$('lvl').style.display==='grid')return;closeMe();const on=$('pause').style.display!=='grid';$('pause').style.display=on?'grid':'none';G.paused=on;keys.clear();joy.x=joy.y=0}
-$('pz').addEventListener('pointerdown',e=>{e.preventDefault();togglePause()});$('resume').onclick=togglePause;$('restart').onclick=()=>reset();$('toTitle').onclick=()=>toLobby();
+$('pz').addEventListener('pointerdown',e=>{e.preventDefault();togglePause()});$('resume').onclick=togglePause;$('restart').onclick=()=>{if(G.mode==='story'){storyRetry();return}survQuit();reset()};$('toTitle').onclick=()=>{survQuit();toLobby()};
 
 // ================= input =================
 const keys=new Set();
@@ -2039,10 +2346,10 @@ function tgtMark(dt){bossOutlineTick(TM.t);const e=P.lock||(P.tgt&&(enemies.incl
     if(d<lim&&d<bd){bd=d;b=e}}
   if(b){P.lock=P.lock===b?null:b;if(P.lock){sfx('swing');ringFx(b.x,b.z,0xff3b5c,.3,b.T.r*1.6+.6,.35,.7)}}else P.lock=null})}
 function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
-  if(P.alive&&!G.demo)G.time+=raw;
+  if(P.alive&&!G.demo)G.time+=raw;if(G.mode==='story')storyTick();
   // waves (Charlie picked banner + count): each wave spawns a set number of monsters, clearing them starts the next; every 4th wave is the titan alone
-  if(P.alive&&!G.demo&&!G.boss&&G.wl<=0&&!G.title){G.wnext=(G.wnext??.5)-raw;if(G.wnext<=0){G.wnext=null;startWave(G.wave+1)}}
-  if(G.wGo){const w=G.wGo;G.wGo=0;placeRocks();if(w%10===0)spawnBoss();
+  if(P.alive&&!G.demo&&!G.boss&&G.wl<=0&&!G.title){G.wnext=(G.wnext??.5)-raw;if(G.wnext<=0){G.wnext=null;G.mode==='story'?storyNext():startWave(G.wave+1)}}
+  if(G.wGo){const w=G.wGo;G.wGo=0;placeRocks();if(G.mode==='story')storyGo();else if(w%10===0)spawnBoss();
     else if(w%3===0){if(Math.random()<.5){G.event={type:'gold',t:20};toast('gold <b>rush</b>');sfx('levelUp')}
       else{toast('swarm <b>wave</b>');sfx('roar');for(let i=0;i<12&&G.wsp<G.wq;i++){const a=i/12*Math.PI*2;spawnEnemy('shard',clamp(P.x+Math.cos(a)*12,-ARENA+1,ARENA-1),clamp(P.z+Math.sin(a)*12,-ARENA+1,ARENA-1),undefined,{mini:true});waveTag()}}}
     else sfx('wave')}
@@ -2050,10 +2357,10 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);
   if(P.alive&&!G.demo){G.spawnT-=dt;if(G.spawnT<=0){G.spawnT=Math.max(.3,.8-G.wave*.02);const cap=G.boss||G.wsp>=G.wq?0:Math.min(5+Math.floor(G.wave/3),10,enemies.length+G.wq-G.wsp); // boss fight: nothing else spawns // fewer, tankier enemies mid/late
     const n=enemies.length<cap?1+(Math.random()<.5?1:0):0;
     for(let i=0;i<n;i++){let x=0,z=0;for(let k=0;k<12;k++){x=rnd(-1,1)*(ARENA-2);z=rnd(-1,1)*(ARENA-2);if(Math.hypot(x-P.x,z-P.z)>8)break}
-      const r=Math.random(),ty=G.wave>=2&&r<.1+G.wave*.025?'golem':G.wave>=2&&r<.28?'spitter':G.wave>=3&&r<.38?'ram':G.wave>=3&&r<.46?'mage':G.wave>=4&&r<.56?'caster':r<.66?'bouncer':'shard';
+      const r=Math.random(),ty=G.mode==='story'?storyPick():G.wave>=2&&r<.1+G.wave*.025?'golem':G.wave>=2&&r<.28?'spitter':G.wave>=3&&r<.38?'ram':G.wave>=3&&r<.46?'mage':G.wave>=4&&r<.56?'caster':r<.66?'bouncer':'shard';
       const fast=(ty==='shard'||ty==='bouncer')&&G.wave>=2&&Math.random()<Math.min(.22,.06+.02*G.wave); // darts: fast, fragile, white-hot
       if(fast&&G.wave>=5&&Math.random()<.2){const el=ELS[Math.floor(Math.random()*3)];for(let j=0;j<3&&G.wsp<G.wq;j++){spawnEnemy('shard',clamp(x+rnd(-1.5,1.5),-ARENA+2,ARENA-2),clamp(z+rnd(-1.5,1.5),-ARENA+2,ARENA-2),el,{fast:true});waveTag()}}
-      else{spawnEnemy(ty,x,z,undefined,{fast});waveTag()}}}}
+      else{spawnEnemy(ty,x,z,G.mode==='story'?storyEl():undefined,{fast});waveTag()}}}}
 
   // ---- player movement ----
   let ix=0,iz=0;
@@ -2497,7 +2804,7 @@ function starCamEnd(){FLASH.value=0;cinBars(0);if(camera.fov!==30){camera.fov=30
   const sc=G.starCine;if(sc&&sc.hid)for(const o of sc.hid)o.g.visible=true}
 function camStep(dt){
   /* lobby and mode select: the hero stands left of centre, the menu sits on the right */
-  G.lobK=(G.lobK||0)+((UI.scr==='lobby'||UI.scr==='modes'&&VW()>=800?1:0)-(G.lobK||0))*(1-Math.exp(-4*dt));
+  G.lobK=(G.lobK||0)+((UI.scr==='lobby'||(UI.scr==='modes'||UI.scr==='story'||UI.scr==='sres')&&VW()>=800?1:0)-(G.lobK||0))*(1-Math.exp(-4*dt));
   const lobOff=G.lobK*camDist()*Math.tan(camera.fov*Math.PI/360)*camera.aspect*.42,LOBX=Math.cos(YAW)*lobOff,LOBZ=-Math.sin(YAW)*lobOff;
 G.eagleZ=(G.eagleZ||0)+(U.eagle-(G.eagleZ||0))*(1-Math.exp(-2*dt)); // eagle eye: camera eases out so the zoom is visible
 
@@ -2541,9 +2848,9 @@ renderer.setAnimationLoop(()=>{let real=clock.getDelta();if(FPS_CAP){acc0+=real;
     for(const[h,c]of[[hero,'sword'],[hero2,'bow']]){const on=G.going!=null?G.goOn===c:G.clsHot&&G.cls===c,k=1-Math.exp(-10*raw);h.g.scale.setScalar(h.g.scale.x+((!G.clsHot?1:on?1.12:.88)-h.g.scale.x)*k);h.g.rotation.y=angLerp(h.g.rotation.y,c==='bow'&&on?YAW+Math.PI/2:c==='sword'&&on?YAW-Math.PI/2:YAW+(c==='sword'?-.15:.25)+Math.sin(t*.8+(c==='bow'?2:0))*.08,1-Math.exp(-8*raw));pickPose(h,c,on,t)}
     if(G.going!=null){G.going+=raw;const g=ease(clamp(G.going/.7)),me=G.cls==='bow'?hero2:hero,ot=me===hero?hero2:hero;me.g.position.x+=(P.x-me.g.position.x)*g;me.g.position.z+=(P.z-me.g.position.z)*g;me.g.scale.setScalar(1.12-.12*g);ot.g.scale.setScalar(.88*(1-g));me.g.rotation.y+=(YAW-me.g.rotation.y)*g;if(G.goEnd==null){const L=G.goOn==='sword'?[3.4,2.2]:[2.4,2.4],u=G.goOn?(t-(PK.t0||0))%L[0]:L[1];G.goEnd=Math.max(.7,G.goOn?L[1]-u:0)} // let a running pick animation finish before the arena takes over
       if(G.going>=G.goEnd){G.going=null;G.goOn=null;G.pickTo==='lobby'?pickDone():startGame()}}}
-  else if(G.title&&si===0){hero2.g.visible=false;hero.g.scale.setScalar(1);hero.update(raw);if(P.weapon==='sword'){const ar=armR.rotation,er=elR.rotation;armL.rotation.set(ar.x,-ar.y,-ar.z);elL.rotation.set(er.x,-er.y,-er.z);armR.rotation.set(0,0,armR.userData.s*.1);elR.rotation.set(-.12,0,0)}sword.visible=bow.visible=false;backSword.visible=P.weapon==='sword';backBow.visible=P.weapon==='bow';hero.g.position.set(P.x,0,P.z);hero.g.rotation.y=YAW+Math.sin(t*.5)*.35;if(G.look){if(EVO.aura)EVO.aura.rotation.z+=raw*1.5;evoTick(t)}}}
+  else if(G.title&&si===0&&DL.on){dlgTick(raw,t)}else if(G.title&&si===0){hero2.g.visible=false;hero.g.scale.setScalar(1);hero.update(raw);if(P.weapon==='sword'){const ar=armR.rotation,er=elR.rotation;armL.rotation.set(ar.x,-ar.y,-ar.z);elL.rotation.set(er.x,-er.y,-er.z);armR.rotation.set(0,0,armR.userData.s*.1);elR.rotation.set(-.12,0,0)}sword.visible=bow.visible=false;backSword.visible=P.weapon==='sword';backBow.visible=P.weapon==='bow';hero.g.position.set(P.x,0,P.z);hero.g.rotation.y=YAW+Math.sin(t*.5)*.35;if(G.look){if(EVO.aura)EVO.aura.rotation.z+=raw*1.5;evoTick(t)}}}
   raw=real;if(G.intro<1)G.intro=Math.min(1,G.intro+raw/1.3);tickGems(t);GU.uT.value=t;motesTick(t);GU.uP.value.set(P.x,P.z);camStep(raw);burnTint(t);heatTint(t);statusFx(t,raw);bflush();ebFlush();composer.render();if(window.__arena&&__arena.onFrame)__arena.onFrame(renderer.domElement);drawNums(raw);drawEdges();
-  hudT+=raw;if(hudT>.25){hudT=0;const pop=(el,v)=>{if(el.textContent!==String(v)){el.textContent=v;el.animate([{transform:'scale(1.45)'},{transform:'scale(1)'}],{duration:260,easing:'cubic-bezier(.2,.8,.2,1.4)'})}};pop($('killT'),G.kills);pop($('waveT'),G.wave);$('timeT').textContent=fmt(G.time);$('wbF').style.width=(G.wq?(G.wq-G.wl)/G.wq*100:(G.boss?0:100))+'%';{if(G.wl>0&&G.wsp>=G.wq&&!enemies.some(e=>e.wv===G.wave&&e.state!=='dead'))G.wl=0;const t=G.boss?'titan':G.wq?G.wl+' left':'';if($('wvL').textContent!==t)$('wvL').textContent=t}{const cdm={bolt:2.5,pulse:5.5-.75*U.pulse,meteor:6.5-(U.meteor-1),turret:12-1.5*(U.turret-1)},own=['orbit','bolt','pulse','meteor','turret'].filter(k=>U[k]),key=own.map(k=>k+U[k]).join(),box=$('skills');
+  hudT+=raw;if(hudT>.25){hudT=0;const pop=(el,v)=>{if(el.textContent!==String(v)){el.textContent=v;el.animate([{transform:'scale(1.45)'},{transform:'scale(1)'}],{duration:260,easing:'cubic-bezier(.2,.8,.2,1.4)'})}};pop($('killT'),G.kills);pop($('waveT'),G.mode==='story'?SS.i+1:G.wave);$('timeT').textContent=fmt(G.time);$('wbF').style.width=(G.wq?(G.wq-G.wl)/G.wq*100:(G.boss?0:100))+'%';{if(G.wl>0&&G.wsp>=G.wq&&!enemies.some(e=>e.wv===G.wave&&e.state!=='dead'))G.wl=0;const t=G.mode==='story'?storyLabel():G.boss?'titan':G.wq?G.wl+' left':'';if($('wvL').textContent!==t)$('wvL').textContent=t}{const cdm={bolt:2.5,pulse:5.5-.75*U.pulse,meteor:6.5-(U.meteor-1),turret:12-1.5*(U.turret-1)},own=['orbit','bolt','pulse','meteor','turret'].filter(k=>U[k]),key=own.map(k=>k+U[k]).join(),box=$('skills');
   if(box.dataset.key!==key){box.dataset.key=key;box.innerHTML=own.map(k=>`<span class="sk" data-k="${k}" title="${UPS[k][0]} · lv ${U[k]}">${GEM_SVG}<svg viewBox="0 0 24 24">${SKI[k]}</svg><b>${U[k]}</b></span>`).join('')}
   box.querySelectorAll('.sk').forEach(el=>{const k=el.dataset.k;el.style.setProperty('--p',k==='orbit'?1:clamp(1-Math.max(0,SKT[k])/cdm[k]))})}$('nova').classList.toggle('full',P.charge>=1)}
   $('nova').style.setProperty('--p',P.charge.toFixed(3));document.querySelectorAll('#acts .act').forEach(b=>{const k=b.dataset.k,mx=(P.acdMax&&P.acdMax[k])||1;b.style.setProperty('--p',1-(P.acd[k]||0)/mx);b.classList.toggle('off',clsOf(k)!==P.weapon)});/* every frame so the ring fills smoothly */});
@@ -2618,7 +2925,7 @@ else{let r=null;try{r=sessionStorage.getItem('gaResume');sessionStorage.removeIt
 if(new URLSearchParams(location.search).has('dev'))window.__g={spawnEnemy,P,U,G,hero,hero2,bow2,get fx(){return fx},get rocks(){return rocks},get enemies(){return enemies},get rocks(){return rocks},hitRock,killEnemy,pickClass,choose,castActive,gainXp};
 {const q=new URLSearchParams(location.search),L=+q.get('look');if(L&&!DEMO){G.look=true;document.body.classList.add('look');$('title').style.display='none';P.lv=L;applyEvolve(L,true);setWeapon(q.get('w')||'sword')}}
 document.documentElement.classList.remove('boot');document.body.classList.add('ready');
-window.__arena={UI,SCR,SV,P,G,U,spawnEnemy,startGame,togglePause,spawnBoss,gainXp,tryNova,castActive,pose:{poseOn,samp,SK_T,MV_T,blinkTL,GUARD,CUT,TL,sword},snd:{SND,SFILES},renderer,get enemies(){return enemies},get rocks(){return rocks},hitRock,killEnemy,get arrows(){return arrows},setWeapon,setElMode,hero};
+window.__arena={story:{SS,DL,STAGES,storyPlay,storyWin,storyNext,playDialogue,dlgNext,dlgEnd,openStory,showStoryResults},hurtPlayer,UI,SCR,SV,P,G,U,spawnEnemy,startGame,togglePause,spawnBoss,gainXp,tryNova,castActive,pose:{poseOn,samp,SK_T,MV_T,blinkTL,GUARD,CUT,TL,sword},snd:{SND,SFILES},renderer,get enemies(){return enemies},get rocks(){return rocks},hitRock,killEnemy,get arrows(){return arrows},setWeapon,setElMode,hero};
 </script>
 <style>/* HUD bars = the enemy head-bar look (Charlie 2026-12-02): square, thick dark outline, flat fill on a dark maroon track */
 body #hpBar,body #bossBar{border-radius:0!important;clip-path:none!important;-webkit-mask:none!important;mask:none!important;transform:none!important;background:rgba(28,19,21,.3)!important;border:4px solid #1c1315; /* faint tint (tlw A): an empty bar still reads as a container, ground still visible */box-shadow:none!important;box-sizing:border-box;height:22px!important;overflow:hidden}
