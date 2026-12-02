@@ -9,7 +9,7 @@
 // One fixed shell cache. (A Date.now() name made a new cache every time the browser restarted the worker,
 // and caches.match() then served the OLDEST copy on a slow network - a stale, crashing build.)
 // Bump SW_VERSION on any change to this file; network-first keeps the shell itself fresh.
-const SW_VERSION = 4;
+const SW_VERSION = 5;
 const SHELL_CACHE = "gem-arena-shell";
 const CDN_CACHE = "gem-arena-cdn-v1";
 const SFX_CACHE = "gem-arena-sfx-v1";
@@ -23,6 +23,7 @@ const CORE_ASSETS = [
   "./index.html",
   "./gem-chibi.js",
   "./gem-chibi.js?v=bloom2",
+  "./meta/save.js?v=1",
   "./manifest.json",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
