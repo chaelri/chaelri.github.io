@@ -431,14 +431,29 @@ function cursorRow() {
     const now = new Date();
     const daysLeft = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate() + 1;
     const budget = Math.max(0, (goal * 100 - (spent - today)) / daysLeft);
+    const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
     const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-    return {
-        label: 'Cursor \u00b7 $' + usd(spent) + ' / $' + goal,
-        monthPct: Math.min(100, (spent / (goal * 100)) * 100),
-        dailyPct: budget > 0 ? Math.min(100, (today / budget) * 100) : 100,
-        today: '$' + usd(today) + ' / $' + usd(budget) + ' today',
-        remaining: daysLeft + 'd left',
-    };
+    // Two limit-shaped rows so they render exactly like the Claude ones: a spend bar, then a grey
+    // bar for how close the window is to resetting (day = local midnight, month = the 1st).
+    return [
+        {
+            kind: 'day', cls: 'cursor',
+            // What you can still spend today and stay on course for the goal; negative = over.
+            label: today <= budget ? 'Cursor day \u00b7 $' + usd(budget - today) + ' left' : 'Cursor day \u00b7 $' + usd(today - budget) + ' over',
+            percent: budget > 0 ? Math.min(100, (today / budget) * 100) : 100,
+            reset: 'resets 12:00 AM',
+            remaining: remainingText(midnight.toISOString()),
+            resetsAt: midnight.getTime(),
+        },
+        {
+            kind: 'month', cls: 'cursor',
+            label: 'Cursor month $' + usd(spent) + '/$' + goal,
+            percent: Math.min(100, (spent / (goal * 100)) * 100),
+            reset: 'resets ' + nextMonth.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+            remaining: remainingText(nextMonth.toISOString()),
+            resetsAt: nextMonth.getTime(),
+        },
+    ];
 }
 
 function snapshot() {
@@ -572,8 +587,8 @@ function page() {
      it keeps that colour when the usage bar above turns warn or hot. */
   .hero .meter.clock, .row .meter.clock { height: 4px; margin: 4px 0 6px; }
   .meter.clock > i { background: var(--vscode-descriptionForeground); opacity: .7; }
-  .meter.thin { height: 4px; margin: 4px 0 6px; }
   .row.cursor .meter > i { background: #fff; }
+  .row.cursor .meter.clock > i { background: var(--vscode-descriptionForeground); }
   .hero .foot { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; }
   .hero .foot span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
@@ -689,7 +704,7 @@ function page() {
 
   // How far through the limit's window we are: full means the reset has arrived.
   const HOUR_MS = 60 * 60 * 1000;
-  const windowMs = (kind) => (kind === 'session' ? 5 : kind === 'month' ? 31 * 24 : 7 * 24) * HOUR_MS;
+  const windowMs = (kind) => (kind === 'session' ? 5 : kind === 'day' ? 24 : kind === 'month' ? 31 * 24 : 7 * 24) * HOUR_MS;
   const elapsedPct = (resetsAt, span) =>
     Math.max(0, Math.min(100, (1 - (resetsAt - Date.now()) / span) * 100));
   const clockHtml = (limit) =>
@@ -714,19 +729,8 @@ function page() {
       meter(limit.percent, limit.kind) + clockHtml(limit) + footHtml(limit) + '</div>';
   }
 
-  // Two bars, not a window clock: the thick one is today against the even daily budget, the thin
-  // one is the month against the goal. Both white (CSS .cursor), the percent on the right is the month.
-  function cursorHtml(c) {
-    return '<div class="row cursor">' +
-      '<div class="top"><div class="name">' + esc(c.label) + '</div>' +
-      '<div class="pct">' + Math.round(c.monthPct) + '%</div></div>' +
-      meter(c.dailyPct) +
-      '<div class="meter thin"><i data-pct="' + Math.min(100, c.monthPct) + '"></i></div>' +
-      '<div class="foot muted"><span>' + esc(c.today) + '</span><span class="left">' + esc(c.remaining) + '</span></div></div>';
-  }
-
   function rowHtml(limit) {
-    return '<div class="row ' + level(limit.percent) + '">' +
+    return '<div class="row ' + level(limit.percent) + (limit.cls ? ' ' + limit.cls : '') + '">' +
       '<div class="top"><div class="name">' + esc(limit.label) + '</div>' +
       '<div class="pct">' + Math.round(limit.percent) + '%</div></div>' +
       meter(limit.percent, limit.kind) + clockHtml(limit) + footHtml(limit) + '</div>';
@@ -796,7 +800,7 @@ function page() {
         'm0 5.6a.85.85 0 1 0 0 1.7.85.85 0 0 0 0-1.7Z"/></svg>' +
         '<div><p>' + esc(data.error) + '</p>' +
         '<p class="muted">The endpoint could not be read, so no number is shown — a stale one is never passed off as current.</p>' +
-        '</div></div>' + (data.cursor ? '<hr>' + cursorHtml(data.cursor) : '') + sessionsHtml(data.sessions) + footerHtml(data);
+        '</div></div>' + (data.cursor ? '<hr>' + data.cursor.map(rowHtml).join('') : '') + sessionsHtml(data.sessions) + footerHtml(data);
       paint();
       return;
     }
@@ -816,7 +820,7 @@ function page() {
       (session ? heroHtml(session) : '') +
       (session && rest.length ? '<hr>' : '') +
       rest.map(rowHtml).join('') +
-      (data.cursor ? cursorHtml(data.cursor) : '') +
+      (data.cursor ? data.cursor.map(rowHtml).join('') : '') +
       sessionsHtml(data.sessions) +
       footerHtml(data);
     paint();
