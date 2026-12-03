@@ -46,10 +46,11 @@ function storyLabel(){const st=SS.st;if(st.obj.type==='survive')return fmt(Math.
 /* the finishing shot: once one enemy is left in the last section and it is nearly dead, time slows and the camera pans around it and Kael until the killing blow */
 function storyFinal(){
   const st=SS.st;if(!st||SS.end||st.obj.type==='survive'||SS.i+1<st.waves.length)return;
-  if(SS.fin){if(performance.now()-SS.fin.t0>4500)SS.fin=null;else{G.slowmo=Math.max(G.slowmo||0,.3);return}}
+  if(SS.fin){if(performance.now()-SS.fin.t0>3000)SS.fin=null;else{G.slowmo=Math.max(G.slowmo||0,.3);return}}
   const live=enemies.filter(o=>o.state!=='dead'&&o.state!=='spawn'),e=live[0];if(live.length!==1)return;
   const boss=e.T&&e.T.boss;if(!boss&&(G.boss||curW().boss||G.wsp<G.wq))return;
-  if(e.hp/e.max<(boss?.1:.35)){SS.fin={e,x:e.x,z:e.z,t0:performance.now()};G.slowmo=Math.max(G.slowmo||0,.3)}
+  if(e.hp<=(boss?e.max*.06:Math.min(e.max,50))){ // one more hit finishes it
+    SS.fin={e,x:e.x,z:e.z,t0:performance.now()};G.slowmo=Math.max(G.slowmo||0,.3)}
 }
 function storyTick(){if(SS.end||!P.alive||G.title||!SS.st)return;routeTick();storyFinal();if(SS.st.obj.type==='survive'&&G.time>=SS.st.obj.t)storyWin()}
 function bannerShow(h){const b=$('wvB');b.innerHTML=h;b.getAnimations().forEach(a=>a.cancel());

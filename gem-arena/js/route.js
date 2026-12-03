@@ -57,10 +57,10 @@ function winCam(LK){
   const now=performance.now(),ez=x=>x*x*(3-2*x),cl=x=>Math.max(0,Math.min(1,x));
   if(F&&F.e.state!=='dead'&&!SS.end){F.x=F.e.x;F.z=F.e.z}
   const k=(now-(F?F.t0:w.t0))/1000,wi=ez(cl(k/.7)),hk=F?(w?ez(cl(((now-w.t0)/1000-1.3)/1.6)):0):1; // focus on the enemy and Kael, then drift back to Kael after the kill
-  const cx=F?(P.x+F.x)/2+(P.x-(P.x+F.x)/2)*hk:P.x,cz=F?(P.z+F.z)/2+(P.z-(P.z+F.z)/2)*hk:P.z;
-  const a=YAW+Math.min(k,7)*.3,r=7.4-1.4*Math.min(1,k/3),h=2.1+.4*Math.min(1,k/3);
+  const fx=F?P.x+(F.x-P.x)*.6*(1-hk):P.x,fz=F?P.z+(F.z-P.z)*.6*(1-hk):P.z,dist=F?Math.hypot(F.x-P.x,F.z-P.z):0; // look mostly at the enemy; stay back far enough that Kael never fills the screen
+  const cx=fx,cz=fz,a=YAW+Math.min(k,7)*.2,r=9.5+dist*.5-1.2*Math.min(1,k/3),h=2.8+.4*Math.min(1,k/3);
   camera.position.lerp(new THREE.Vector3(cx+Math.sin(a)*r,h,cz+Math.cos(a)*r),wi);LK.lerp(new THREE.Vector3(cx,1.4,cz),wi);
-  const f=30+4*wi;if(Math.abs(camera.fov-f)>.01){camera.fov=f;camera.updateProjectionMatrix()}
+  const f=30+2*wi;if(Math.abs(camera.fov-f)>.01){camera.fov=f;camera.updateProjectionMatrix()}
 }
 function routeOff(){if(typeof SS!=='undefined')SS.win=null;SS.fin=null;if(camera.fov!==30){camera.fov=30;camera.updateProjectionMatrix()}
 
