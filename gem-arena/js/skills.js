@@ -23,7 +23,7 @@ function afterimage(){const c=hero.g.clone(true),mt=new THREE.MeshBasicMaterial(
 // crystal clusters: cover from enemy shots, break for a heal gem + xp
 let rocks=[];const ROCK_COL={none:['#b8a8ee','#4a3c86'],power:['#ffd37a','#9a6a0a'],haste:['#8fdcff','#1f6fa8'],shield:['#f4f7ff','#7c8aa8'],charge:['#ff9cd0','#a3245c']};const rockG=gemGeo([[0,0],[.55,.15],[.62,1],[.4,1.6],[0,2]],6);
 function placeRocks(full){if(full){for(const r of rocks)scene.remove(r.g);rocks=[]}
-  let tries=0;while(rocks.length<5&&tries<80){tries++;let x=rnd(-15,15),z=rnd(-15,15);if(NAV){const q=navRock();x=q[0];z=q[1]}
+  let tries=0;while(rocks.length<5&&tries<80){tries++;let x=rnd(-15,15),z=rnd(-15,15);if(NAV){const q=navRock();x=q[0];z=q[1];const o={x,z};navClamp(o,2);if(o.x!==x||o.z!==z)continue} // wholly inside the walls and this side of the gate
     if(Math.hypot(x-P.x,z-P.z)<6||rocks.some(r=>Math.hypot(r.x-x,r.z-z)<7)||enemies.some(e=>Math.hypot(e.x-x,e.z-z)<2.5))continue;
     const g=new THREE.Group(),flash={value:0},q=Math.random(),buff=q<.35?null:['power','haste','shield'][Math.floor(Math.random()*3)],sz=!buff?.7:q>.85?1.45:1,col=ROCK_COL[buff||'none'],mt=crackMat(gemMat(col[0],col[1],buff?.7:.45,flash),col);
     for(const[sc,ox,oz,rz]of[[1.1,0,0,0],[.7,.6,.3,.35],[.6,-.5,.4,-.4],[.5,.1,-.6,.2]]){const m=new THREE.Mesh(rockG,mt);m.scale.setScalar(sc);m.position.set(ox,0,oz);m.rotation.set(rz*.5,rnd(0,6),rz);m.castShadow=true;m.receiveShadow=true;g.add(m);addHull(m,.1,OL_BLACK,sz)}
