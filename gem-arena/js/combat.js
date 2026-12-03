@@ -204,7 +204,7 @@ function showCombo(){const c=$('combo');if(P.combo<3){c.style.opacity=0;return}c
 let hpGhost=100,hpGhostWait=0;
 function renderHp(){const f=P.hp/P.max*100;$('hpFill').style.width=f+'%';$('hpBar').style.setProperty('--hpn',Math.max(3,Math.round(P.max/20)));$('hpGhost').style.width=Math.max(f,hpGhost/P.max*100)+'%';$('hpT').textContent=Math.ceil(P.hp);$('hpMax').textContent='/ '+P.max;$('hpFill').classList.toggle('low',P.hp<P.max*.3)}
 function hurtPlayer(dmg,fx_,fz,el,noStatus){
-  if(P.inv>0||!P.alive)return;if(P.shield>0){P.shield--;P.inv=.5;SHU.uF.value=1;ringFx(P.x,P.z,0xffffff,.5,2,.3,.9);popNum(P.x,2.6,P.z,'blocked','dot','#e6edf7');sfx('freeze');return}P.hp=Math.max(0,P.hp-dmg);P.inv=.9;P.hurtT=.42;P.atkT=-1;hpGhostWait=.4;
+  if(P.inv>0||!P.alive)return;if(P.shield>0){P.shield--;P.inv=.5;SHU.uF.value=1;ringFx(P.x,P.z,0xffffff,.5,2,.3,.9);popNum(P.x,2.6,P.z,'blocked','dot','#e6edf7');sfx('freeze');return}P.hp=Math.max(0,P.hp-dmg);kaelCry();P.inv=.9;P.hurtT=.42;P.atkT=-1;hpGhostWait=.4;
   const dx=P.x-fx_,dz=P.z-fz,L=Math.hypot(dx,dz)||1,kb=el==='nature'?12:9;P.kx=dx/L*kb;P.kz=dz/L*kb;shake=.35;hs(.06);hero.play('hurt');
   if(!noStatus){if(el==='fire'){P.burn=2;P.burnTick=.5;P.burnDmg=Math.max(3,Math.round(dmg*.12))}if(el==='water')P.chill=1}
   popNum(P.x,2.6,P.z,'-'+dmg,'me');sfx('hurt');renderHp();
@@ -243,3 +243,7 @@ function slamBlast(x,z,R,big){ringFx(x,z,0xffffff,.5,R*1.08,.28,.95);ringFx(x,z,
   rockBurst(x,z,big?26:18,R*.25,R*.95,['#d9c7a0','#6f5b4b'],big?3:2.3);for(let i=0;i<9;i++){const a=i/9*6.283;pillar(x+Math.sin(a)*R*.82,z+Math.cos(a)*R*.82,.32,big?2.6:1.7,0xffb070)}
   for(let i=0;i<24;i++)ember(x+rnd(-1,1)*R*.8,rnd(.1,1),z+rnd(-1,1)*R*.8);shake=Math.max(shake,big?.8:.55);hs(.07);$('flash').animate([{opacity:big?.3:.18,background:'#ffd9a0'},{opacity:0,background:'#ffd9a0'}],{duration:260});sfx('slam');sfx('nova')}
 function eruption(x,z){pillar(x,z,.75,3.4,0xff5a2a);pillar(x,z,.35,4.4,0xffd27a);rockBurst(x,z,4,.1,.6,['#ffb15a','#a3250f'],1.9);for(let i=0;i<5;i++)ember(x+rnd(-.6,.6),rnd(.3,1.6),z+rnd(-.6,.6))}
+
+/* Kael's voice when a hit lands: two pain voices taking turns, a scream when it puts him down */
+let kHurtN=0,kHurtAt=0;
+function kaelCry(){if(!KAEL)return;if(P.hp<=0){sfx('kFall');return}const now=performance.now();if(now-kHurtAt<700)return;kHurtAt=now;sfx(kHurtN++%2?'kHurtB':'kHurtA')}
