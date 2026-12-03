@@ -414,6 +414,7 @@ function toggleBling() {
 /// Data is cursor-bridge/cursor-usage.py, which sums every charge on the account the way
 /// the cursor.com dashboard's "monthly usage" does. The script caches itself for 5 minutes.
 let cursorData = null;
+let cursorNote = 'Loading Cursor usage…';
 
 function refreshCursor() {
     return new Promise((resolve) => {
@@ -422,8 +423,10 @@ function refreshCursor() {
         ], { timeout: 300000, maxBuffer: 1024 * 1024 }, (err, stdout) => {
             try {
                 const data = JSON.parse(stdout);
-                if (data && data.month) cursorData = data;
+                if (data && data.month) { cursorData = data; cursorNote = ''; }
+                else cursorNote = 'Cursor usage unavailable. Try Refresh.';
             } catch (_) {
+                cursorNote = 'Cursor usage unavailable. Try Refresh.';
                 /* keep the last good numbers */
             }
             resolve();
@@ -459,13 +462,13 @@ function copilotRows() {
     if (!copilotData || !copilotData.quotas) return [];
     const iso = copilotData.reset && /^\d{4}-\d{2}-\d{2}$/.test(copilotData.reset)
         ? copilotData.reset + 'T00:00:00Z' : null;
-    return [['chat', 'Chat credits'], ['completions', 'Completions'], ['premium_interactions', 'Premium requests']]
+    return [['chat', 'Chat credits · monthly'], ['completions', 'Completions · monthly'], ['premium_interactions', 'Premium requests · monthly']]
         .flatMap(([key, label]) => {
             const quota = copilotData.quotas[key];
             if (!quota || quota.unlimited || !Number.isFinite(quota.percent_remaining) || !(quota.entitlement > 0)) return [];
             return [{ kind: 'month', cls: 'codex', label,
                 percent: Math.max(0, Math.min(100, 100 - quota.percent_remaining)),
-                reset: iso ? resetText(iso) : '', remaining: iso ? remainingText(iso) : '',
+                reset: iso ? 'resets ' + new Date(iso).toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' ' + new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '', remaining: iso ? remainingText(iso) : '',
                 resetsAt: iso ? Date.parse(iso) : null }];
         });
 }
@@ -576,6 +579,7 @@ function snapshot() {
         cursorIcon: CURSOR_ICON,
         claudeIcon: CLAUDE_ICON,
         cursor: cursorRow(),
+        cursorNote: cursorNote,
         cursorLogo: CURSOR_LOGO,
         codexIcon: CODEX_ICON,
         copilotIcon: COPILOT_ICON,
@@ -872,12 +876,12 @@ function page() {
   let lastData = null;
   const cursorBlock = (data) => {
     lastData = data;
-    if (!data.cursor) return codexBlock(data) + copilotBlock(data);
-    return codexBlock(data) + copilotBlock(data) + '<hr><button class="fold" data-send="fold" aria-expanded="' + cursorOpen + '">' +
+    return codexBlock(data) + '<hr><button class="fold" data-send="fold" aria-expanded="' + cursorOpen + '">' +
       (cursorOpen ? 'Hide' : 'Show') + ' Cursor usage</button>' +
       (cursorOpen
-        ? '<img class="cursor-logo" src="' + data.cursorLogo + '" alt="Cursor">' + data.cursor.map(rowHtml).join('')
-        : '');
+        ? '<img class="cursor-logo" src="' + data.cursorLogo + '" alt="Cursor">' +
+          (data.cursor ? data.cursor.map(rowHtml).join('') : '<div class="note muted">' + esc(data.cursorNote) + '</div>')
+        : '') + copilotBlock(data);
   };
 
   function rowHtml(limit) {
