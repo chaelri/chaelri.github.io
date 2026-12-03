@@ -52,6 +52,11 @@
         "icon": "$(terminal)"
       },
       {
+        "command": "claudeUsage.launchCopilot",
+        "title": "Claude Usage: Open GitHub Copilot CLI",
+        "icon": "$(terminal)"
+      },
+      {
         "command": "claudeUsage.resumeSession",
         "title": "Claude Usage: Resume a Recent Session",
         "icon": "$(history)"

@@ -568,6 +568,7 @@ class UsagePanel {
             if (message === 'refresh') refresh();
             if (message === 'cursor') launchCursor();
             if (message === 'codex') launchCodex();
+            if (message === 'copilot') launchCopilot();
             if (message === 'claude') launchSession();
             if (message === 'bling') {
                 toggleBling();
@@ -881,6 +882,7 @@ function page() {
     '<img src="' + data.codexIcon + '" alt="">ChatGPT</button>' +
     '<button class="cursor-cli" data-send="cursor" title="New Cursor CLI session, pinned to Claude">' +
     '<img src="' + data.cursorIcon + '" alt="">Cursor</button>' +
+    '<button class="cursor-cli" data-send="copilot" title="New GitHub Copilot CLI session">Copilot</button>' +
     blingHtml(data.bling) +
     deployHtml(data.deploy) +
     '<div class="footer"><span class="muted">' + esc(data.updated) + '</span>' +
@@ -1110,6 +1112,10 @@ function launchSession() {
 function launchCodex() {
     const config = vscode.workspace.getConfiguration('claudeUsage');
     startTerminal(config.get('codexCommand', 'codex "handover"'), 'chatgpt');
+}
+
+function launchCopilot() {
+    startTerminal('copilot', 'copilot');
 }
 
 /// Fallback for when Claude Code hits its limit. Runs cur, the Claude Code-style
@@ -1450,6 +1456,7 @@ function activate(context) {
         vscode.commands.registerCommand('claudeUsage.launch', launchSession),
         vscode.commands.registerCommand('claudeUsage.launchCursor', launchCursor),
         vscode.commands.registerCommand('claudeUsage.launchCodex', launchCodex),
+        vscode.commands.registerCommand('claudeUsage.launchCopilot', launchCopilot),
         vscode.commands.registerCommand('claudeUsage.resumeSession', pickSession),
         vscode.commands.registerCommand('claudeUsage.push', pushAll),
         vscode.commands.registerCommand('claudeUsage.openSettings', () =>
