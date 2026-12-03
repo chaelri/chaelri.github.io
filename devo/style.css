@@ -11822,7 +11822,7 @@ body.light .dlgm-box.old .dlgm-name { color: #be185d; }
 .dlgm-grip.open i { width: 24px; margin-left: -12px; background: rgba(107,95,69,.6); }
 .dlgm-grip:focus-visible { outline: 3px solid #be185d; outline-offset: -3px; border-radius: 8px; }
 .dlgm-box.old .dlgm-grip { display: none; }
-.dlgm-act, .dlgm-mount .ai-card-label { font: 700 15px/1 "Fredoka", "Nunito", sans-serif; letter-spacing: 0; text-transform: none; }
+.dlgm-act, .dlgm-mount .ai-card-label { font: 700 19px/1 "Fredoka", "Nunito", sans-serif; letter-spacing: 0; text-transform: none; }
 .dlgm-act { height: 44px; padding: 0 16px; border-radius: 999px; border: 0; background: #be185d; color: #fff; display: inline-flex; align-items: center; cursor: pointer; }
 .dlgm-act.on { background: #fff; color: #be185d; }
 .dlgm-act:focus-visible { outline: 3px solid #fff; outline-offset: -5px; }
