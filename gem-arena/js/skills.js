@@ -22,16 +22,23 @@ function afterimage(){const c=hero.g.clone(true),mt=new THREE.MeshBasicMaterial(
   c.traverse(o=>{if(o.isMesh){if(!o.material.isShaderMaterial)o.visible=false;else{o.material=mt;o.castShadow=false}}if(o.isLine||o.isSprite)o.visible=false});scene.add(c);fx.push({m:c,mat:mt,t:0,life:.6,kind:'ghost'})}
 // crystal clusters: cover from enemy shots, break for a heal gem + xp
 let rocks=[];const ROCK_COL={none:['#b8a8ee','#4a3c86'],power:['#ffd37a','#9a6a0a'],haste:['#8fdcff','#1f6fa8'],shield:['#f4f7ff','#7c8aa8'],charge:['#ff9cd0','#a3245c']};const rockG=gemGeo([[0,0],[.55,.15],[.62,1],[.4,1.6],[0,2]],6);
-function placeRocks(full){if(full){for(const r of rocks)scene.remove(r.g);rocks=[]}
-  const seg=NAV&&NAV.segs[NAV.segs.length-1],here=()=>NAV?rocks.filter(r=>r.sg===NAV.segs.length).length:rocks.length;
-  let tries=0;while(here()<(NAV?2:3)&&tries<120){tries++;let x=rnd(-15,15),z=rnd(-15,15);if(NAV){const q=navRock();x=q[0];z=q[1];const o={x,z};navClamp(o,2);if(o.x!==x||o.z!==z)continue} // wholly inside the walls and this side of the gate
-    if(Math.hypot(x-P.x,z-P.z)<6||rocks.some(r=>Math.hypot(r.x-x,r.z-z)<7)||enemies.some(e=>Math.hypot(e.x-x,e.z-z)<2.5))continue;
-    const g=new THREE.Group(),flash={value:0},q=Math.random(),buff=q<.35?null:['power','haste','shield'][Math.floor(Math.random()*3)],sz=!buff?.7:q>.85?1.45:1,col=ROCK_COL[buff||'none'],mt=crackMat(gemMat(col[0],col[1],buff?.7:.45,flash),col);
+function mkRock(x,z,buff,sz,rise=0){
+    const g=new THREE.Group(),flash={value:0},col=ROCK_COL[buff||'none'],mt=crackMat(gemMat(col[0],col[1],buff?.7:.45,flash),col);
     for(const[sc,ox,oz,rz]of[[1.1,0,0,0],[.7,.6,.3,.35],[.6,-.5,.4,-.4],[.5,.1,-.6,.2]]){const m=new THREE.Mesh(rockG,mt);m.scale.setScalar(sc);m.position.set(ox,0,oz);m.rotation.set(rz*.5,rnd(0,6),rz);m.castShadow=true;m.receiveShadow=true;g.add(m);addHull(m,.1,OL_BLACK,sz)}
-    g.scale.setScalar(sz);g.position.set(x,-2.4,z);scene.add(g);const hp=Math.round(60*sz*sz*(1+.15*(G.wave-1)));
+    g.scale.setScalar(sz);g.position.set(x,rise?0:-2.4,z);scene.add(g);const hp=Math.round(60*sz*sz*(1+.15*(G.wave-1)));
     const bar=new THREE.Group(),bk=new THREE.Mesh(barG,new THREE.MeshBasicMaterial({color:0x1c140c,transparent:true,opacity:.85,depthTest:false,depthWrite:false})),fl=new THREE.Mesh(barG,new THREE.MeshBasicMaterial({color:0xf5c76b,transparent:true,depthTest:false,depthWrite:false}));
     bk.scale.set(1.52,.24,1);fl.scale.set(1.4,.12,1);fl.position.z=.001;bk.renderOrder=6;fl.renderOrder=7;bar.add(bk,fl);bar.position.y=2.75;bar.scale.setScalar(1/sz);bar.visible=false;g.add(bar);
-    rocks.push({sg:seg?NAV.segs.length:0,x,z,g,flash,hp,max:hp,buff,sz,col,T:{r:1.1*sz},state:'rock',isRock:true,shakeT:0,rise:0,bar,fl,cr:0,base:g.children.slice(0,4).map(m=>m.position.clone())})}}
+    rocks.push({x,z,g,flash,hp,max:hp,buff,sz,col,T:{r:1.1*sz},state:'rock',isRock:true,shakeT:0,rise,bar,fl,cr:0,base:g.children.slice(0,4).map(m=>m.position.clone())})}
+function placeRocks(full){if(NAV&&!full)return; // story rocks are laid once, when the stage is built
+  if(full){for(const r of rocks)scene.remove(r.g);rocks=[]}
+  if(NAV){ // one per stretch of the route, always on the same spot, already standing
+    const kinds=[null,'haste','power','shield'];
+    for(let j=0;j<NAV.n;j++){const a=NAV.pts[j],b=NAV.pts[j+1],dx=b.x-a.x,dz=b.z-a.z,L=Math.hypot(dx,dz)||1,side=j%2?-1:1,off=side*a.r*.55,buff=kinds[j%4];
+      mkRock(a.x+dx*.55-dz/L*off,a.z+dz*.55+dx/L*off,buff,buff?1:.8,1)}
+    return}
+  let tries=0;while(rocks.length<2&&tries<120){tries++;const x=rnd(-15,15),z=rnd(-15,15);
+    if(Math.hypot(x-P.x,z-P.z)<6||rocks.some(r=>Math.hypot(r.x-x,r.z-z)<7)||enemies.some(e=>Math.hypot(e.x-x,e.z-z)<2.5))continue;
+    const q=Math.random(),buff=q<.35?null:['power','haste','shield'][Math.floor(Math.random()*3)];mkRock(x,z,buff,!buff?.7:q>.85?1.45:1)}}
 // gem rock cracks: each HP stage adds glowing seams, chips fly off, and the pieces split a little further apart
 // shader cracks (glowing fractures, Charlie picked B): angular fault lines on each rock piece; more cells crack open as uCrack rises, inner gem light glows through the seams
 function crackMat(m,col){m.uniforms.uCrack={value:0};m.uniforms.uSeed={value:Math.random()*50};m.uniforms.uGlow={value:new THREE.Color(col[0]).lerp(new THREE.Color(0xffffff),.6)};

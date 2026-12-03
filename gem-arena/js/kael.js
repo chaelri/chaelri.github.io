@@ -9,7 +9,7 @@
    Ultimate: inferno rush. The crescent rush (three fast cuts and a spin) with fire slash trails and a burst of fire slashes at the end. No camera moves.
    Story mode has no level-ups, no xp and no dash (every hero rolls). The lab posts messages from the tlw page: {kael:'cast',what:'E'|'R'|'ult'}. */
 const _qk=new URLSearchParams(location.search),LAB=_qk.has('lab');let KAEL=_qk.has('kael'); // on for story stages (Kael is the story's hero), off in survival; ?kael=1 forces it on
-function kaelMode(on){KAEL=on||_qk.has('kael');if(!KAEL){if(KA.ult&&KA.ult.type==='F'){G.noAttack=false}KA.ult=null;if(KA.len0!==undefined){WEAP.sword.len=KA.len0;KA.len0=undefined}document.body.classList.remove('nolv');const v=document.getElementById('kvig');if(v)v.style.opacity=0}}
+function kaelMode(on){if(typeof kClearGround==='function')kClearGround();KAEL=on||_qk.has('kael');if(!KAEL){if(KA.ult&&KA.ult.type==='F'){G.noAttack=false}KA.ult=null;if(KA.len0!==undefined){WEAP.sword.len=KA.len0;KA.len0=undefined}document.body.classList.remove('nolv');const v=document.getElementById('kvig');if(v)v.style.opacity=0}}
 const KA={us:_qk.get('ult')||'7',xv:_qk.get('x')||'1',cam:true,camOut:null,run:-1,ult:null,busy:false,fl:null,heat:0,heatT:0,cur:null,curT:-9,cracks:[],lanes:[],meteors:[],buff:null,base:null,ph:0,hp:0};
 /* skill combos: the cyclone is a normal spin that tags every enemy it hits as scorched, and the cleave that lands on a scorched enemy crushes it (x1.6 and a crack in the ground) */
 const KTAG={whirl:'scorched'},KPAY={cleave:['scorched']};
@@ -50,7 +50,10 @@ function kaelFx(dt){
       if(l.zr?Math.hypot(dx,dz)<l.zr+e.T.r:(al>-.5&&al<11&&pe<1.7+e.T.r)){e.kSlow=G.time+.7;kHit(e,9,{x:l.x,z:l.z,kb:0,el:'fire',bonus:1,kind:'prism'})}}}
     if(l.t>=l.life){l.rocks.forEach(r=>{r.traverse(o=>{if(o!==r&&o.geometry)o.geometry.dispose()});scene.remove(r)});l.mat.dispose();KA.lanes.splice(i,1)}}
 }
-function kaelInit(){if(KA.len0!==undefined){WEAP.sword.len=KA.len0;KA.len0=undefined}G.noAttack=false;P.slots=['whirl','cleave'];for(const k of P.slots)U[k]=Math.max(1,U[k]||0);P.acd={};P.elMode='cycle';applyEl('fire');KA.ult=null;KA.heat=0;KA.cur=null;KA.lanes.length=0;renderActs()}
+function kClearGround(){ // the magma rocks and cracks live in the scene, so emptying the lists alone left them lying there for good
+  for(const l of KA.lanes){l.rocks.forEach(r=>{r.traverse(o=>{if(o!==r&&o.geometry)o.geometry.dispose()});scene.remove(r)});l.mat.dispose()}KA.lanes.length=0;
+  for(const c of KA.cracks){c.g.children.forEach(m=>{m.geometry.dispose();m.material.dispose()});scene.remove(c.g)}KA.cracks.length=0}
+function kaelInit(){if(KA.len0!==undefined){WEAP.sword.len=KA.len0;KA.len0=undefined}G.noAttack=false;P.slots=['whirl','cleave'];for(const k of P.slots)U[k]=Math.max(1,U[k]||0);P.acd={};P.elMode='cycle';applyEl('fire');KA.ult=null;KA.heat=0;KA.cur=null;kClearGround();renderActs()}
 function kaelSet(){}
 {const _gx=gainXp;gainXp=function(n){if(KAEL&&(G.mode==='story'||LAB))return;return _gx.apply(this,arguments)}} // no xp, so no level-up banner either
 /* ---- combos and heat ---- */
@@ -129,14 +132,14 @@ function kCross(u){const e=u.tg;P.face=Math.atan2(u.lx-P.x,u.lz-P.z);const v=KA.
 MOVES.kstab={len:.5};MV_T.kstab=SK_T.dash;
 const KAEL_BASIC=.65,KPOKE_MULT=1.7; // basic attacks at 65% of the swordsman's; the third hit (a thrust) lands 1.7x a normal one
 /* basic combo: slash, slash, THRUST. The third hit borrows the ultimate's lunge pose and stab line, without its slow-mo */
-MOVES.kpoke={len:.42};MV_T.kpoke=SK_T.dash;
-function kPoke(tg){P.tgt=tg;const inv=P.inv;startMove('kpoke');P.inv=inv;P.swings++;P.cd=.5;P.mv.foe=tg} // no free i-frames from a basic attack
+MOVES.kpoke={len:.34};MV_T.kpoke=SK_T.dash;
+function kPoke(tg){P.tgt=tg;const inv=P.inv;startMove('kpoke');P.inv=inv;P.swings++;P.cd=.42;P.mv.foe=tg} // no free i-frames from a basic attack
 function kPokeTick(m){const e=m.foe,live=e&&e.state!=='dead'&&e.state!=='spawn';
-  if(m.t<.15&&(!live||Math.hypot(e.x-P.x,e.z-P.z)>e.T.r+1)){m.vx=m.dx*8;m.vz=m.dz*8}
-  fireOnce(m,'poke',.15,()=>{const dmg=WEAP.sword.dmg*KPOKE_MULT;
+  if(m.t<.12&&(!live||Math.hypot(e.x-P.x,e.z-P.z)>e.T.r+1)){m.vx=m.dx*10;m.vz=m.dz*10}
+  fireOnce(m,'poke',.12,()=>{const dmg=WEAP.sword.dmg*KPOKE_MULT;
     if(live&&Math.hypot(e.x-P.x,e.z-P.z)<WEAP.sword.reach+e.T.r+1.5){stabFx(e,m.ox,m.oz,m.dx,m.dz);if(e.isRock)hitRock(e,dmg*KAEL_BASIC);else hitEnemy(e,dmg,{x:P.x,z:P.z,kb:9,el:P.el,bonus:1,kind:'sword',basic:true})}
     else kStreak(P.x+m.dx,P.z+m.dz,P.face,3,.7,.25,1.15);
-    hs(.07);shake=Math.max(shake,.3);sfx('slam')})}
+    hs(.035);shake=Math.max(shake,.25);sfx('slam')})}
 function kStab(u){const e=u.tg;const dx=u.lx-P.x,dz=u.lz-P.z,d=Math.hypot(dx,dz)||1;P.face=Math.atan2(dx,dz);
   if(kAlive(e)){stabFx(e,P.x,P.z,dx/d,dz/d);hitEnemy(e,340,{x:P.x,z:P.z,kb:6,el:'fire',bonus:1,kind:'sword'});e.stun=Math.max(e.stun||0,1)}else kStreak(P.x+dx/2,P.z+dz/2,P.face,d+1.5,.9,.3,1.15);
   hs(.24);shake=Math.max(shake,.7);sfx('slam');sfx('swing');kFlash(.22);G.slowmo=.35;setTimeout(()=>kVig(false),450)} // impact: a hard freeze, a flash, then a slow tail
