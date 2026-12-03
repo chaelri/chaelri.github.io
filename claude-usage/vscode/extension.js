@@ -382,6 +382,9 @@ const svgData = (file, color) => 'data:image/svg+xml;base64,' + Buffer.from(
 ).toString('base64');
 // Mid grey on the outlined button so it reads on light and dark themes; white as the section mark.
 const CODEX_ICON = svgData('openai.svg', '#8E8E93');
+const COPILOT_ICON = 'data:image/svg+xml;base64,' + Buffer.from(
+    fs.readFileSync(path.join(__dirname, 'media', 'copilot.svg'), 'utf8').replace('fill="currentColor"', 'fill="#8E8E93"')
+).toString('base64');
 const CODEX_LOGO = svgData('openai.svg', '#FFFFFF');
 const CURSOR_LOGO = 'data:image/png;base64,' + fs.readFileSync(path.join(__dirname, 'media', 'cursor-logo.png')).toString('base64');
 const CURSOR_ICON = 'data:image/png;base64,' + fs.readFileSync(path.join(__dirname, 'media', 'cursor.png')).toString('base64');
@@ -540,6 +543,7 @@ function snapshot() {
         cursor: cursorRow(),
         cursorLogo: CURSOR_LOGO,
         codexIcon: CODEX_ICON,
+        copilotIcon: COPILOT_ICON,
         codexLogo: CODEX_LOGO,
         codex: codexRows(),
         codexNote: codexData ? codexData.error || '' : 'Loading',
@@ -695,6 +699,7 @@ function page() {
     display: flex; align-items: center; justify-content: flex-start; gap: 8px; padding-left: calc(50% - 38px);
   }
   button.cursor-cli img { width: 16px; height: 16px; flex: none; object-fit: contain; }
+  button.cursor-cli.copilot { justify-content: center; padding-left: 8px; }
   button.cursor-cli + button.cursor-cli { margin-top: 6px; }
   button.cursor-cli:hover { text-decoration: none; }
   button.cursor-cli.primary { background: #d97757; border-color: #d97757; color: #fff; font-weight: 600; }
@@ -882,7 +887,8 @@ function page() {
     '<img src="' + data.codexIcon + '" alt="">ChatGPT</button>' +
     '<button class="cursor-cli" data-send="cursor" title="New Cursor CLI session, pinned to Claude">' +
     '<img src="' + data.cursorIcon + '" alt="">Cursor</button>' +
-    '<button class="cursor-cli" data-send="copilot" title="New GitHub Copilot CLI session">Copilot</button>' +
+    '<button class="cursor-cli copilot" data-send="copilot" title="New GitHub Copilot CLI session">' +
+    '<img src="' + data.copilotIcon + '" alt="">Copilot</button>' +
     blingHtml(data.bling) +
     deployHtml(data.deploy) +
     '<div class="footer"><span class="muted">' + esc(data.updated) + '</span>' +
