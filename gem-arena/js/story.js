@@ -265,3 +265,20 @@ $('meX').onclick=closeMe;$('stB').addEventListener('pointerdown',e=>{e.preventDe
 function togglePause(){if(G.title||!P.alive||$('lvl').style.display==='grid')return;closeMe();const on=$('pause').style.display!=='grid';$('pause').style.display=on?'grid':'none';G.paused=on;keys.clear();joy.x=joy.y=0}
 $('pz').addEventListener('pointerdown',e=>{e.preventDefault();togglePause()});$('resume').onclick=togglePause;$('restart').onclick=()=>{if(G.mode==='story'){storyRetry();return}survQuit();reset()};$('toTitle').onclick=()=>{survQuit();toLobby()};
 
+
+/* ---- missions, upper left: the stage's three stars, live. Lit = on track or done, red = lost for this run. No monster counts (Charlie). ---- */
+let goalsEl=null,goalsKey='';
+function goalsTick(){
+  const on=G.mode==='story'&&!G.title&&P.alive&&SS.st&&!(typeof VIC!=='undefined'&&VIC.on);
+  if(!on){if(goalsEl)goalsEl.style.display='none';return}
+  if(!goalsEl){goalsEl=document.createElement('ul');goalsEl.id='goals';$('stage').appendChild(goalsEl)}
+  const st=SS.st,key=st.id+':'+G.runId;if(key!==goalsKey){goalsKey=key;goalsEl.innerHTML=st.stars.map(()=>`<li><i>${STAR_SVG(false)}</i><span></span><em></em></li>`).join('')}
+  goalsEl.style.display='flex';
+  st.stars.forEach((g,k)=>{const li=goalsEl.children[k];if(!li)return;let state='todo',label=goalText(g),note='';
+    if(g.k==='clear'){label='defeat every monster';if(SS.end)state='ok'}
+    else if(g.k==='hp'){const h=P.hp/P.max;state=h>=g.v?'ok':'bad';note=Math.round(h*100)+'%'}
+    else if(g.k==='time'){const left=g.v-G.time;state=left>=0?'ok':'bad';note=left>=0?fmt(Math.ceil(left)):'over'}
+    li.lastElementChild.textContent=note;li.children[1].textContent=label;
+    if(li.dataset.s!==state){if(li.dataset.s)li.animate([{scale:1.12,filter:'brightness(1.8)'},{scale:1,filter:'brightness(1)'}],{duration:420,easing:'cubic-bezier(.2,.8,.2,1.4)'});li.dataset.s=state}});
+}
+setInterval(goalsTick,200);

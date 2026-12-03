@@ -15,7 +15,7 @@ function deathFx(e){if(e.T.boss)return;const sz=e.T.size;
     const edge=new THREE.Mesh(new THREE.RingGeometry(r*.92,r,48),new THREE.MeshBasicMaterial({color:0xbfe9ff,transparent:true,opacity:.6,blending:THREE.AdditiveBlending,depthWrite:false}));edge.rotation.x=-Math.PI/2;edge.position.y=.05;g.add(edge);
     const ice=[];for(let i=0;i<10;i++){const a=rnd(0,6.28),d=Math.sqrt(Math.random())*r*.85,m=new THREE.Mesh(iceG,ARROW_M.water);m.position.set(Math.sin(a)*d,-.8,Math.cos(a)*d);m.rotation.set(rnd(-.4,.4),rnd(0,6),rnd(-.4,.4));m.userData.s=rnd(.6,1.15);m.scale.setScalar(m.userData.s);m.castShadow=true;g.add(m);addHull(m,.07,OL_BLACK);ice.push(m)}
     scene.add(g);const ph={kind:'puddle',x:e.x,z:e.z,t:0,r,m:g,disc,edge,ice};hazards.push(ph);puddleMake(ph);sfx('freeze')}
-  else if(e.el==='nature'&&!e.mini&&e.type!=='shard'&&G.mode!=='story'){for(const k of[-1,1])spawnEnemy('shard',e.x+k*.9,e.z+k*.5,'nature',{mini:true})}}
+  else if(e.el==='nature'&&!e.mini&&e.type!=='shard'&&G.mode!=='story'){for(const k of[-1,1]){spawnEnemy('shard',e.x+k*.9,e.z+k*.5,'nature',{mini:true});enemies[enemies.length-1].wv=G.wave}}}
 
 // roll afterimage: a fading pink copy of the pose
 function afterimage(){const c=hero.g.clone(true),mt=new THREE.MeshBasicMaterial({color:new THREE.Color(EL[P.el].hex).lerp(new THREE.Color(0xffffff),.35),transparent:true,opacity:.4,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending});

@@ -29,7 +29,7 @@ function vicPanel(){
     <div class="vt"><span>time <b>${fmt(res.time)}</b></span><span>kills <b>${res.kills}</b></span></div>${res.gain?`<div class="vg">${shardsHTML(res.gain)}</div>`:''}<button class="gb pri" data-a="${next?'next':'stages'}">${next?'next stage':'stages'}</button><div class="vb"><button class="gb" data-a="retry">retry</button><button class="gb" data-a="lobby">lobby</button></div></div>`;
   el.addEventListener('click',e=>{const a=e.target.closest('[data-a]');if(!a)return;const k=a.dataset.a;sfx('swing');
     vicLeave(k==='next'?()=>storyPlay(nx.id,true):k==='retry'?()=>storyPlay(st.id,false):k==='stages'?()=>SCR.go('story'):()=>SCR.go('lobby'))});
-  document.body.appendChild(el);el.animate([{background:'rgba(20,12,8,0)'},{}],{duration:1400});
+  $('stage').appendChild(el);el.animate([{background:'rgba(20,12,8,0)'},{}],{duration:1400});
   [...el.querySelectorAll('.vw>h2,.vw>p,.vs>div,.vt,.vg,.vw>button,.vb')].forEach((n,j)=>n.animate([{translate:'96px 0',opacity:0},{translate:'-8px 0',opacity:1,offset:.75},{translate:'0 0',opacity:1}],{duration:620,delay:j*230,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'}))}
 function vicStart(){ // just after the lethal blow: everything starts from exactly what is on screen, so nothing cuts
   VIC.on=true;VIC.leaving=false;VIC.t0=performance.now();VIC.last=VIC.t0;VIC.cue={};P.lockT=999;P.poseT=0;P.atkT=-1;if(typeof KA!=='undefined')KA.ult=null;vicBank();
@@ -62,12 +62,13 @@ function vicClean(){P.burn=P.chill=P.hurtT=0;P.root=0;for(const[m]of hero.mats||
 /* anything that starts or leaves a run takes the victory shot down first */
 {const _em=enterMenus;enterMenus=function(){vicClear();return _em.apply(this,arguments)};const _sp=storyPlay;storyPlay=function(){vicClear();return _sp.apply(this,arguments)};const _sr=storyRetry;storyRetry=function(){vicClear();return _sr.apply(this,arguments)}}
 document.head.insertAdjacentHTML('beforeend',`<style>body.vic :is(#toast,#wvB,#hud,#stats,#acts,#nova,#roll,#pz,#snd,#stB,#skills,#combo,#mm,#edges,#joy,#boss,#bossMk){visibility:hidden!important}
-#vicP{position:fixed;inset:0;z-index:45;display:flex;align-items:center;justify-content:flex-end;padding:24px;background:linear-gradient(90deg,rgba(20,12,8,0) 42%,rgba(20,12,8,.72));pointer-events:none;color:#FFF8EC;font-family:Fredoka,sans-serif;text-shadow:0 2px 10px rgba(30,20,12,.6)}
+#vicP{position:fixed;inset:0;z-index:45;display:flex;align-items:center;justify-content:flex-end;box-sizing:border-box;padding:calc(var(--sa-t,0px) + 8px) calc(var(--sa-r,0px) + 24px) calc(var(--sa-b,0px) + 8px) calc(var(--sa-l,0px) + 24px);background:linear-gradient(90deg,rgba(20,12,8,0) 42%,rgba(20,12,8,.72));pointer-events:none;color:#FFF8EC;font-family:Fredoka,sans-serif;text-shadow:0 2px 10px rgba(30,20,12,.6)}
 #vicP .vw>button,#vicP .vb{pointer-events:auto}
-#vicP .vw{width:min(360px,44vw);display:flex;flex-direction:column;gap:8px;align-items:stretch;text-align:center}
+#vicP .vw{width:min(360px,44cqw);display:flex;flex-direction:column;gap:8px;align-items:stretch;text-align:center}
 #vicP h2{font:italic 400 61px/1 'Editors Note',serif}#vicP h2 b{color:#f5c76b;font-weight:400}#vicP .vn{font:500 15px/1 Fredoka}
 #vicP .vs{display:flex;flex-direction:column;gap:4px}#vicP .vs div{display:flex;align-items:center;gap:8px;height:40px;padding:0 16px;border-radius:13px;background:rgba(255,248,236,.12);font:600 15px Fredoka;opacity:.55}#vicP .vs div.on{opacity:1}#vicP .vs .mg{position:relative;width:24px;height:24px}#vicP .vs .mg svg{width:100%;height:100%}#vicP .vs .mg path{fill:#f5c76b;stroke:none}#vicP .vs div:not(.on) path{fill:rgba(255,248,236,.35)}
 #vicP .vt{display:flex;justify-content:center;gap:24px;font:500 15px Fredoka}#vicP .vg{display:flex;justify-content:center;align-items:center;gap:8px;font:700 24px Fredoka}#vicP .vg .wg{width:24px;height:24px;position:relative;display:inline-block}#vicP .vg .wg svg{width:100%;height:100%}
 #vicP .vw>.gb.pri{height:56px}#vicP .vb{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-@media(max-aspect-ratio:1/1){#vicP{align-items:flex-end;justify-content:center;padding:16px;background:linear-gradient(180deg,rgba(20,12,8,0) 38%,rgba(20,12,8,.78))}#vicP .vw>button,#vicP .vb{pointer-events:auto}
+@container stage (orientation:landscape) and (max-height:540px){#vicP .vw{gap:4px;width:min(320px,42cqw)}#vicP h2{font-size:38px}#vicP .vs div{height:28px;font-size:12px;border-radius:8px}#vicP .vt,#vicP .vn{font-size:12px}#vicP .vg{font-size:15px}#vicP .vw>.gb.pri{height:40px;font-size:15px}#vicP .vb .gb{height:32px;font-size:12px}}
+@container stage (orientation:portrait){#vicP{align-items:flex-end;justify-content:center;padding:16px;background:linear-gradient(180deg,rgba(20,12,8,0) 38%,rgba(20,12,8,.78))}#vicP .vw>button,#vicP .vb{pointer-events:auto}
 #vicP .vw{width:100%;max-width:420px}#vicP h2{font-size:38px}#vicP .vs div{height:32px}}</style>`);

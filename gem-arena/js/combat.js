@@ -252,7 +252,7 @@ function kaelCry(){if(!KAEL)return;if(P.hp<=0){sfx('kFall');return}const now=per
 let lowEl=null,lowB=9;
 function lowHealth(dt,raw){const on=P.alive&&!G.title&&P.hp<P.max*.35&&!(typeof SS!=='undefined'&&G.mode==='story'&&SS.end);
   if(!on){if(lowEl)lowEl.style.opacity=0;lowB=9;return}
-  if(!lowEl){lowEl=document.createElement('div');lowEl.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:29;opacity:0;background:radial-gradient(ellipse 78% 72% at 50% 50%,rgba(200,0,20,0) 38%,rgba(200,0,20,.55) 72%,rgba(120,0,10,.96) 100%);box-shadow:inset 0 0 14vmin 3vmin #d3001c';document.body.appendChild(lowEl)}
+  if(!lowEl){lowEl=document.createElement('div');lowEl.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:29;opacity:0;background:radial-gradient(ellipse 78% 72% at 50% 50%,rgba(200,0,20,0) 38%,rgba(200,0,20,.55) 72%,rgba(120,0,10,.96) 100%);box-shadow:inset 0 0 14vmin 3vmin #d3001c';$('stage').appendChild(lowEl)}
   const k=clamp(1-P.hp/(P.max*.35)),period=1-.46*k; // 0 = just low, 1 = nearly gone
   lowB+=raw;if(lowB>=period){lowB=0;sfx('heart');if(k>.55)setTimeout(()=>sfx('heart'),70);shake=Math.max(shake,.05+.07*k)}
   const thump=t=>Math.exp(-Math.pow((lowB-t)/.055,2)),beat=Math.max(thump(.04),.75*thump(.24));
