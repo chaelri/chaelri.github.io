@@ -69,11 +69,11 @@ function routeTick(){
 
 let RT_GATE=null;
 function routeGate(){
-  if(!RT_GATE){ // a pane of glass across the path, like Minecraft's world border: tinted, see-through, with a faint grid
+  if(!RT_GATE){ // a pane of glass across the path (Minecraft's world border), made of the hero shield's own material: icy 0xaee6ff, additive, double-sided
     const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');
-    x.fillStyle='rgba(120,205,255,.30)';x.fillRect(0,0,128,128);x.strokeStyle='rgba(235,250,255,.85)';x.lineWidth=5;x.strokeRect(0,0,128,128);
+    x.fillStyle='#aee6ff';x.fillRect(0,0,128,128);x.strokeStyle='#ffffff';x.lineWidth=7;x.strokeRect(0,0,128,128);
     const tx=new THREE.CanvasTexture(c);tx.wrapS=tx.wrapT=THREE.RepeatWrapping;tx.colorSpace=THREE.SRGBColorSpace;const W=8.9;tx.repeat.set(W*2/2.2,5/2.2);
-    const m=new THREE.Mesh(new THREE.PlaneGeometry(W*2,5),new THREE.MeshBasicMaterial({map:tx,transparent:true,depthWrite:false,side:THREE.DoubleSide}));m.position.y=2.5;
+    const m=new THREE.Mesh(new THREE.PlaneGeometry(W*2,5),new THREE.MeshBasicMaterial({map:tx,transparent:true,opacity:.5,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));m.position.y=2.5;
     RT_GATE=new THREE.Group();RT_GATE.add(m);scene.add(RT_GATE)}
   const g=NAV&&NAV.gate;RT_GATE.visible=!!g;if(!g)return;
   RT_GATE.position.set(g.x,0,g.z);RT_GATE.rotation.y=g.ry;
