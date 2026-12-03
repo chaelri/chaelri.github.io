@@ -38,16 +38,16 @@ const BAR_W=1.7,BAR_H=.26;
 // health bar styles (training bar / localStorage gemArenaHp): 0 plain, 1 gem pill, 2 crystal hexagon, 3 segments. One plane, drawn by a shader.
 const HP_STYLES=['plain','gem','crystal','segments','slanted','diamonds','glossy','hp chunks'];let HPS=0;try{HPS=Math.max(0,HP_STYLES.indexOf(localStorage.getItem('gemArenaHp')||'plain'))}catch(e){}
 const BAR_VS='varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
-const BAR_FS=`uniform float uFill,uGhost,uPop,uStyle,uAsp,uElite,uN,uMark,uT;uniform vec3 uA,uB;varying vec2 vUv;
+const BAR_FS=`uniform float uFill,uGhost,uPop,uStyle,uAsp,uElite,uN,uMark,uT,uHas;uniform vec3 uA,uB,uUnder;varying vec2 vUv;
 float box(vec2 p,vec2 b,float r){vec2 q=abs(p)-b+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}
 void main(){float st=uStyle;vec2 p=(vUv-.5)*vec2(uAsp,1.),hb=vec2(uAsp*.5,.5);
   if(st>3.5&&st<4.5){p.x-=p.y*.5;hb.x-=.25;} // slanted: the whole bar leans forward
   float d=st<.5?max(abs(p.x)-hb.x,abs(p.y)-hb.y):st<1.5?box(p,hb,hb.y):st<2.5?max(abs(p.y)-hb.y,abs(p.x)+abs(p.y)*.8-hb.x):box(p,hb,st>3.5&&st<4.5?.04:hb.y*.35);
   if(d>0.)discard;
-  float rim=st<.5?.2:.17;vec3 bg=vec3(.02,.03,.06),slot=vec3(.09,.11,.18),col=bg;
+  float rim=st<.5?.2:.17;vec3 bg=vec3(.02,.03,.06),slot=vec3(.09,.11,.18),col=bg,empty=uHas>.5?uUnder:bg;if(uHas>.5)slot=empty;
   if(d>-rim){col=st<.5?bg:mix(vec3(.05,.07,.12),uB*.55,.6);if(uElite>.5&&st>.5)col=vec3(.96,.78,.42);}
   else{vec2 ib=hb-rim;float x=(p.x+ib.x)/(2.*ib.x),y=(p.y+ib.y)/(2.*ib.y);bool fl=x<uFill,gh=x<uGhost;
-    vec3 fc=st<.5?uA:mix(uB,uA,smoothstep(.0,.75,y));col=fl?fc:gh?vec3(1.):bg;
+    vec3 fc=st<.5?uA:mix(uB,uA,smoothstep(.0,.75,y));col=fl?fc:gh?vec3(1.):empty;
     if(fl&&x>uMark)col=mix(vec3(.96,.72,.25),vec3(1.,.96,.8),.5+.5*sin(uT*14.)); // prism mark: the HP it will take glows gold
     if(fl&&st>.5&&st<1.5&&y>.62)col=mix(col,vec3(1.),.35);
     if(fl&&st>1.5&&st<2.5&&abs(y-.72)<.07)col=mix(col,vec3(1.),.55);
@@ -61,8 +61,17 @@ void main(){float st=uStyle;vec2 p=(vUv-.5)*vec2(uAsp,1.),hb=vec2(uAsp*.5,.5);
         if(dd>0.)col=bg;else{if(fl&&y>.56)col=mix(col,vec3(1.),.32);if(!fl&&!gh)col=slot;}}}
   }
   gl_FragColor=vec4(col,1.);}`;
+// tanky enemies get stacked HP layers like the boss: golem x3, ram x2, elites x2-x4, ordinary mobs x1
+const hpLayers=(T,elite,mini)=>T.boss?4:Math.max(1,Math.min(4,Math.round(T.hp*(elite?2.5:1)*(mini?.4:1)/65)));
+const layerTags={};
+function layerTag(n){return layerTags[n]||(layerTags[n]=(()=>{const c=document.createElement('canvas');c.width=96;c.height=64;const x=c.getContext('2d');x.font='900 46px system-ui,sans-serif';x.textAlign='left';x.textBaseline='middle';x.lineJoin='round';x.lineWidth=12;x.strokeStyle='#1c1315';x.fillStyle='#fff';x.strokeText('\u00d7'+n,8,34);x.fillText('\u00d7'+n,8,34);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return new THREE.MeshBasicMaterial({map:t,transparent:true,depthTest:false,depthWrite:false})})())}
+function drawEnemyLayers(e,f,g,mark){const u=e.fill.material.uniforms,n=e.layers,left=f*n,i=Math.max(0,Math.ceil(left-1e-6)-1);
+  u.uFill.value=clamp(left-i);u.uGhost.value=clamp(g*n-i);u.uMark.value=mark>1?2:clamp(mark*n-i);
+  if(n<2||e.layer===i)return;if(e.layer>i)e.pop=1.8;e.layer=i;
+  u.uA.value.set(BOSS_LAYERS[i]);u.uB.value.set(BOSS_LAYERS[i]).multiplyScalar(.35);u.uHas.value=i?1:0;if(i)u.uUnder.value.set(BOSS_LAYERS[i-1]);
+  if(!e.tag){e.tag=new THREE.Mesh(barG,layerTag(1));e.tag.scale.set(.66,.44,1);e.tag.position.x=BAR_W/2+.42;e.tag.renderOrder=7;e.inner.add(e.tag)}e.tag.material=layerTag(i+1)}
 function barMat(el,elite){return new THREE.ShaderMaterial({vertexShader:BAR_VS,fragmentShader:BAR_FS,depthTest:false,
-  uniforms:{uMark:{value:2},uT:GU.uT,uFill:{value:1},uGhost:{value:1},uPop:{value:0},uStyle:{value:HPS},uAsp:{value:(BAR_W+.12)/(BAR_H+.12)},uElite:{value:elite?1:0},uN:{value:8},uA:{value:new THREE.Color('#f0506b')},uB:{value:new THREE.Color('#8a1c2a')},uPlain:{value:0}}})}
+  uniforms:{uMark:{value:2},uT:GU.uT,uFill:{value:1},uGhost:{value:1},uPop:{value:0},uStyle:{value:HPS},uAsp:{value:(BAR_W+.12)/(BAR_H+.12)},uElite:{value:elite?1:0},uN:{value:8},uA:{value:new THREE.Color('#f0506b')},uB:{value:new THREE.Color('#8a1c2a')},uUnder:{value:new THREE.Color()},uHas:{value:0},uPlain:{value:0}}})}
 let enemies=[],arrows=[],fx=[],shards=[],nums=[],drops=[];
 function ringFx(x,z,col,r0,r1,life,op=.8){const m=new THREE.Mesh(ringG,new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:op,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.set(x,.03,z);m.scale.setScalar(r0);scene.add(m);fx.push({m,mat:m.material,t:0,life,r0,r1,op,kind:'ring'});return m}
 const EB={},EB_M=stampM(gemInstMat(.8,'#ffffff')),EB_D=stampM(gemInstMat(1.2,'#ffffff')); // EB_M bodies (flash white on hit), EB_D horns/spikes/fists
@@ -93,7 +102,7 @@ function spawnEnemy(type,x,z,el=ELS[Math.floor(Math.random()*3)],o={}){
   if(elite){mesh.scale.setScalar(T.size*1.2);const gr=new THREE.Mesh(ringG,new THREE.MeshBasicMaterial({color:0xf5c76b,transparent:true,opacity:.85,depthWrite:false}));gr.rotation.x=-Math.PI/2;gr.position.y=.05;gr.scale.setScalar(T.r*1.8);g.add(gr)}
   if(o.mini)mesh.scale.setScalar(T.size*.75);if(o.fast)mesh.scale.setScalar(T.size*.8);
   g.position.set(x,-1.6,z);scene.add(g);sfx('spawn');
-  enemies.push({type,T,el,g,body,ice,flash,bm:T.boss?null:mesh,cB:new THREE.Color(cols[0]),cE:new THREE.Color(cols[1]),hp:MX,ghost:MX,max:MX,dm:DM,haste:Math.min(1.7,1+.03*LW),sp:SPD,elite,golden,mini:!!o.mini,fast:!!o.fast,v,aura:T.boss?1.6:T.tele?.9:elite?1:T.slam?.5:(T.ram||T.mage)?.4:0,ghostWait:0,shakeT:0,pop:0,x,z,kx:0,kz:0,state:'spawn',t:0,cd:.8+Math.random()*.8,face:Math.atan2(P.x-x,P.z-z),
+  enemies.push({type,T,el,g,body,ice,flash,bm:T.boss?null:mesh,cB:new THREE.Color(cols[0]),cE:new THREE.Color(cols[1]),hp:MX,ghost:MX,max:MX,layers:hpLayers(T,elite,o.mini),dm:DM,haste:Math.min(1.7,1+.03*LW),sp:SPD,elite,golden,mini:!!o.mini,fast:!!o.fast,v,aura:T.boss?1.6:T.tele?.9:elite?1:T.slam?.5:(T.ram||T.mage)?.4:0,ghostWait:0,shakeT:0,pop:0,x,z,kx:0,kz:0,state:'spawn',t:0,cd:.8+Math.random()*.8,face:Math.atan2(P.x-x,P.z-z),
     bar,inner,ghostM:ghost,fill,rootM:root,ph:Math.random()*6,burn:0,burnTick:0,chill:0,chillN:0,frozen:0,root:0,natN:0,ring:ringFx(x,z,EL[el].hex,.3,1.4*T.size,.8,.9)});
 }
 const shardG=gemGeo([[0,0],[.12,.06],[.13,.25],[0,.38]],4);

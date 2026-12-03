@@ -256,7 +256,7 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);if(KAEL)kaelTick(dt,raw);if(AC
     if(e.aura&&e.state!=='spawn'){e.smT=(e.smT||0)-dt;if(e.smT<=0){e.smT=.17/e.aura;smoke(e)}}
     // health bar: always on, shakes when hit, white chunk drains after a beat, pops in size
     const f=clamp(e.hp/e.max);if(e.ghostWait>0)e.ghostWait-=dt;else e.ghost=Math.max(e.hp,e.ghost-e.max*1.2*dt);
-    const g2=clamp(e.ghost/e.max),bu=e.fill.material.uniforms;bu.uFill.value=f;bu.uGhost.value=g2;bu.uMark.value=e.pmark>0?Math.max(0,(e.hp-e.pmark)/e.max):2;bu.uPop.value=e.pop>.5?1:0;bu.uStyle.value=HPS;bu.uN.value=HPS===7?Math.min(14,Math.max(3,Math.round(e.max/20))):HPS===5?7:8;
+    const g2=clamp(e.ghost/e.max),bu=e.fill.material.uniforms;drawEnemyLayers(e,f,g2,e.pmark>0?Math.max(0,(e.hp-e.pmark)/e.max):2);bu.uPop.value=e.pop>.5?1:0;bu.uStyle.value=HPS;bu.uN.value=HPS===7?Math.min(14,Math.max(3,Math.round(e.max/20))):HPS===5?7:8;
     e.shakeT=Math.max(0,e.shakeT-dt);e.pop=Math.max(0,e.pop-dt*6);
     e.inner.position.set(e.shakeT>0?rnd(-1,1)*.12*e.shakeT*4:0,e.shakeT>0?rnd(-1,1)*.06*e.shakeT*4:0,0);e.inner.scale.setScalar(1+e.pop*.25);
     e.bar.quaternion.copy(camera.quaternion);e.bar.visible=!G.starCine; // starfall side shot: no HP bars over the archer
@@ -417,7 +417,7 @@ function shatterCres(f){const n=f.spin?28:18;
 const BOSS_LAYERS=['#f0506b','#ff9f2e','#3fa9f5','#a66cff']; // bottom (last) -> top (first)
 function drawBossBar(b){const n=BOSS_LAYERS.length,left=clamp(b.hp/b.max)*n,i=Math.max(0,Math.ceil(left-1e-6)-1),bar=$('bossBar'),fill=$('bossFill'),tag=$('bossE');
   fill.style.width=clamp(left-i)*100+'%';$('bossGhost').style.width=clamp(clamp(b.ghost/b.max)*n-i)*100+'%';
-  if(b.layer===i&&tag.firstChild)return;const broke=b.layer>i;b.layer=i;
+  if(b.topLayer===i&&tag.firstChild)return;const broke=b.topLayer>i;b.topLayer=i;
   fill.style.setProperty('background',BOSS_LAYERS[i],'important');bar.style.setProperty('background',i?BOSS_LAYERS[i-1]:'rgba(28,19,21,.3)','important');
-  bar.style.setProperty('--under',i?'.55':'1');tag.innerHTML='<b>\u00d7'+(i+1)+'</b>';
+  tag.innerHTML='<b>\u00d7'+(i+1)+'</b>';
   if(broke){tag.firstChild.animate([{scale:2},{scale:1}],{duration:380,easing:'ease-out'});bar.animate([{filter:'brightness(2.6)'},{filter:'brightness(1)'}],{duration:320})}}

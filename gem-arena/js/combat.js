@@ -51,7 +51,10 @@ function drawEdges(){let n=0;if(!G.title&&P.alive){const W=VW(),H=VH(),m=28,list
   const bm=$('bossMk'),b=G.boss;let show=false;if(b&&!G.title&&P.alive){const W=VW(),H=VH();v3.set(b.x,1.5,b.z).project(camera);const sx=(v3.x*.5+.5)*W,sy=(-v3.y*.5+.5)*H;
     if(!(sx>0&&sx<W&&sy>0&&sy<H&&v3.z<1)){show=true;const m=44,cx=W/2,cy=H/2,dx=sx-cx,dy=sy-cy,k=Math.min((W/2-m)/Math.abs(dx||1e-3),(H/2-m)/Math.abs(dy||1e-3));
       bm.style.transform=`translate(${cx+dx*k-38}px,${cy+dy*k-38}px)`;bossPortrait(b);bm.querySelector('.pt').style.transform=`rotate(${Math.atan2(dy,dx)+Math.PI/2}rad)`;bm.style.setProperty('--c',EL[b.el].c)}}
-  bm.style.display=show?'block':'none';$('boss').classList.toggle('seen',!!b&&!show&&!G.title&&P.alive)}
+  bm.style.display=show?'block':'none';// the top bar only steps aside while the boss's own bar is really readable: never during an ultimate, and not when a close-up pushes it off screen
+  let own=false;if(b&&!show&&!G.title&&P.alive&&!ultOn()){b.bar.getWorldPosition(v3).project(camera);own=b.bar.visible&&v3.z<1&&Math.abs(v3.x)<.8&&v3.y<.75&&v3.y>-.85}
+  $('boss').classList.toggle('seen',own)}
+const ultOn=()=>!!(G.starCine||P.stormT>0||(P.mv&&P.mv.k==='blink')||(typeof KA!=='undefined'&&(KA.ult||KA.camOut))||$('lbox').classList.contains('on'));
 // boss marker portrait: a small camera in front of the boss renders its real face into the marker every few frames
 const BPR=new THREE.WebGLRenderTarget(128,128),bpCam=new THREE.PerspectiveCamera(28,1,.5,80),bpBuf=new Uint8Array(128*128*4);let bpCtx=null,bpImg=null,bpF=0;
 function bossPortrait(b){if(b._pic||b.state==='spawn')return;b._pic=1; // a still headshot: rendered once per boss, titan only, on a clear background

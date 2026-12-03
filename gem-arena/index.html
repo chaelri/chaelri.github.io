@@ -181,7 +181,7 @@ body.joyOn #joyHint{opacity:0}
 .rb.nova{background:conic-gradient(var(--gold) calc(var(--p,0)*360deg),var(--sel) 0)}
 .rb.nova.full{animation:glow .8s ease-in-out infinite alternate}
 @keyframes glow{from{box-shadow:0 0 0 rgba(245,199,107,0)}to{box-shadow:0 0 24px rgba(245,199,107,.85)}}
-#boss.seen{opacity:0;translate:0 -12px;pointer-events:none}#boss{transition:opacity .3s,translate .3s;position:fixed;top:96px;left:50%;transform:translateX(-50%);width:min(520px,calc(100% - 320px));display:none;flex-direction:column;gap:8px;padding:8px 16px 16px}
+#boss{z-index:31}/* above the cinematic letterbox (30) */#boss.seen{opacity:0;translate:0 -12px;pointer-events:none}#boss{transition:opacity .3s,translate .3s;position:fixed;top:96px;left:50%;transform:translateX(-50%);width:min(520px,calc(100% - 320px));display:none;flex-direction:column;gap:8px;padding:8px 16px 16px}
 #boss .bn{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;color:var(--mute)}
 #boss .bn b{font:400 italic 24px/1 'Editors Note',serif;color:var(--text)}
 #bossBar{position:relative;height:14px;border-radius:999px;background:var(--inner);overflow:hidden}
@@ -728,8 +728,8 @@ Object.assign(window,{THREE,buildGemChibi,tickGems,gemGeo,gemMat,gemInstMat,DIM,
 <script defer src="./js/core.js?v=2"></script>
 <script defer src="./js/world.js?v=2"></script>
 <script defer src="./js/hero.js?v=1"></script>
-<script defer src="./js/enemies.js?v=3"></script>
-<script defer src="./js/combat.js?v=1"></script>
+<script defer src="./js/enemies.js?v=4"></script>
+<script defer src="./js/combat.js?v=2"></script>
 <script defer src="./js/moves.js?v=1"></script>
 <script defer src="./js/skills.js?v=3"></script>
 <script defer src="./js/game.js?v=3"></script>
@@ -747,7 +747,7 @@ body.cut #dlg .dlA{display:none}
 body.nolv #lvB,body.nolv #lvT,body.nolv #xpT,body.nolv #xpBar{display:none!important} /* story: no level-ups, so no level or xp readouts */
 @media(max-width:600px){body.cut #dlg .dlC{padding:24px 32px;border-radius:38px}body.cut #dlN{font-size:24px}body.cut #dlT{font-size:16px}}</style>
 
-<script defer src="./js/update.js?v=8"></script>
+<script defer src="./js/update.js?v=10"></script>
 <script defer src="./js/camera.js?v=3"></script>
 <script defer src="./js/main.js?v=2"></script>
 <style>/* HUD bars = the enemy head-bar look (Charlie 2026-12-02): square, thick dark outline, flat fill on a dark maroon track */
@@ -756,7 +756,6 @@ body #hpBar::after{display:none!important}
 body.hudB #hud{background:none!important} /* no dark glow behind the hp bar either: nothing on the screen but the outline and the fill */
 body #hpBar i,body #bossBar i{border-radius:0!important}
 body #hpFill,body #bossFill{background:#f0506b!important}
-#bossBar::before{content:'';position:absolute;inset:0;background:#1c1315;opacity:calc(1 - var(--under,1));pointer-events:none}
 #bossE b{display:inline-block;font-size:20px}
 body #hpFill.low{background:#ff3b52!important}
 body #xpBar{border-radius:0!important;border:3px solid #1c1315;background:rgba(28,19,21,.3)!important;height:12px!important;box-sizing:border-box}
