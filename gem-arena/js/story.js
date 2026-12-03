@@ -42,7 +42,7 @@ function storyGo(){
 }
 function storyPick(){const m=curW().mix||{shard:1};let tot=0;for(const k in m)tot+=m[k];let r=Math.random()*tot;for(const k in m){r-=m[k];if(r<=0)return k}return 'shard'}
 function storyEl(){return SS.st.el&&Math.random()<.6?SS.st.el:undefined}
-function storyLabel(){const st=SS.st;if(NAV&&NAV.hold)return 'go on';if(st.obj.type==='survive')return fmt(Math.max(0,st.obj.t-G.time))+' left';return G.boss?'titan':G.wq?G.wl+' left':''}
+function storyLabel(){const st=SS.st;if(st.obj.type==='survive')return fmt(Math.max(0,st.obj.t-G.time))+' left';return G.boss?'titan':G.wq?G.wl+' left':''}
 function storyTick(){if(SS.end||!P.alive||G.title||!SS.st)return;routeTick();if(SS.st.obj.type==='survive'&&G.time>=SS.st.obj.t)storyWin()}
 function bannerShow(h){const b=$('wvB');b.innerHTML=h;b.getAnimations().forEach(a=>a.cancel());
   b.animate([{opacity:0,transform:'translateY(16px) scale(.9)',easing:'cubic-bezier(.2,.8,.2,1)'},{opacity:1,transform:'none',offset:.1},{opacity:1,transform:'none',offset:.93,easing:'ease-in'},{opacity:0,transform:'translateY(-6px)'}],{duration:2600})}

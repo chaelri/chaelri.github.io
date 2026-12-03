@@ -54,32 +54,45 @@ function routeSet(st){
 function routeOff(){
   if(!NAV&&ARENA===20)return;NAV=null;ARENA=20;YAW=Math.PI/4;
   for(const k in RT_GROUPS)RT_GROUPS[k].visible=false;
-  if(RT_GATE)RT_GATE.visible=false;
+  if(RT_GATE){RT_GATE.visible=false;RT_OUT.visible=false}
   if(window.ENV)for(let i=ENV.h1;i<ENV.f1;i++){const o=ENV.world.children[i];if(o)o.visible=true}
 }
 /* called when the section is cleared: open the next stretch and wait for the hero to walk into it */
 function routeNext(){
-  const N=NAV;N.k=Math.min(SS.i,N.n-1);navRefresh();
-  if(SS.i<N.n){N.hold=true;G.wq=G.wl=G.wsp=0;toast('gate <b>open</b>');sfx('wave')}else storyWave(false);
+  const N=NAV;routeGateOut();N.k=Math.min(SS.i,N.n-1);navRefresh();
+  if(SS.i<N.n){N.hold=true;G.wq=G.wl=G.wsp=0}else storyWave(false);
 }
 function routeTick(){
-  const N=NAV;if(!N||!N.hold)return;const a=N.pts[N.k];
+  gateAnim();const N=NAV;if(!N||!N.hold)return;const a=N.pts[N.k];
   if(Math.hypot(P.x-a.x,P.z-a.z)<10){N.hold=false;storyWave(false)}
 }
 
-let RT_GATE=null;
+let RT_GATE=null,RT_OUT=null,RT_LAST=null;
+function gateMake(){ // the hero shield's look as a wall: a faceted pane (jittered triangles), additive blue glow and light facet edges
+  const W=8.9,geo=new THREE.PlaneGeometry(W*2,5,8,3),pos=geo.attributes.position;
+  for(let i=0;i<pos.count;i++){const x=pos.getX(i),y=pos.getY(i),edge=Math.abs(x)>=W-.01||Math.abs(y)>=2.49;
+    if(!edge){pos.setX(i,x+Math.sin(i*12.9)*.55);pos.setY(i,y+Math.sin(i*7.3)*.5)}pos.setZ(i,Math.sin(i*4.1)*.2)}
+  geo.translate(0,2.5,0);
+  const a=new THREE.MeshBasicMaterial({color:0x7ec4ff,transparent:true,opacity:.42,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}),
+    b=new THREE.LineBasicMaterial({color:0xcfe9ff,transparent:true,opacity:.85,depthWrite:false}),g=new THREE.Group();
+  g.add(new THREE.Mesh(geo,a),new THREE.LineSegments(new THREE.WireframeGeometry(geo),b));g.userData={mats:[a,b],base:[.42,.85],t0:0};g.visible=false;scene.add(g);return g;
+}
+const gateFade=(g,k)=>{g.userData.mats.forEach((m,i)=>m.opacity=g.userData.base[i]*k)};
 function routeGate(){
-  if(!RT_GATE){ // the hero shield's look as a wall: a faceted pane (jittered triangles), warm additive glow and white facet edges
-    const W=8.9,geo=new THREE.PlaneGeometry(W*2,5,8,3),pos=geo.attributes.position;
-    for(let i=0;i<pos.count;i++){const x=pos.getX(i),y=pos.getY(i),edge=Math.abs(x)>=W-.01||Math.abs(y)>=2.49;
-      if(!edge){pos.setX(i,x+Math.sin(i*12.9)*.55);pos.setY(i,y+Math.sin(i*7.3)*.5)}pos.setZ(i,Math.sin(i*4.1)*.2)}
-    geo.translate(0,2.5,0);
-    RT_GATE=new THREE.Group();
-    RT_GATE.add(new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0x7ec4ff,transparent:true,opacity:.42,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide})));
-    RT_GATE.add(new THREE.LineSegments(new THREE.WireframeGeometry(geo),new THREE.LineBasicMaterial({color:0xcfe9ff,transparent:true,opacity:.85,depthWrite:false})));
-    scene.add(RT_GATE)}
-  const g=NAV&&NAV.gate;RT_GATE.visible=!!g;if(!g)return;
+  if(!RT_GATE){RT_GATE=gateMake();RT_OUT=gateMake()}
+  const g=NAV&&NAV.gate;RT_GATE.visible=!!g;if(!g){RT_LAST=null;return}
   RT_GATE.position.set(g.x,0,g.z);RT_GATE.rotation.y=g.ry;
+  if(RT_LAST!==g){RT_LAST=g;RT_GATE.userData.t0=performance.now();gateFade(RT_GATE,0)} // a new gate fades in
+}
+/* the cleared gate melts away: it fades and sinks, then goes */
+function routeGateOut(){
+  if(!RT_GATE||!RT_GATE.visible)return;
+  RT_OUT.position.copy(RT_GATE.position);RT_OUT.rotation.copy(RT_GATE.rotation);RT_OUT.scale.set(1,1,1);gateFade(RT_OUT,1);RT_OUT.visible=true;RT_OUT.userData.t0=performance.now();
+}
+function gateAnim(){
+  if(!RT_GATE)return;const now=performance.now(),e=k=>k*k*(3-2*k);
+  if(RT_OUT.visible){const k=Math.min(1,(now-RT_OUT.userData.t0)/1200),v=e(k);gateFade(RT_OUT,1-v);RT_OUT.scale.y=1-.9*v;if(k>=1)RT_OUT.visible=false}
+  if(RT_GATE.visible){const k=Math.min(1,(now-RT_GATE.userData.t0)/900);gateFade(RT_GATE,e(k))}
 }
 
 /* ---- the academy along the route: low wall on both sides, halls and towers behind it, a stone path down the middle ---- */
