@@ -82,24 +82,21 @@ function cutCam(dt){
   const b=CTS.bokeh;b.enabled=true;b.uniforms.focus.value=c.focus??camera.position.distanceTo(c.look);b.uniforms.aperture.value=c.ap;b.uniforms.maxblur.value=c.mb;
   sun.position.set(CTS.kp.x+16,12,CTS.kp.z-4);sun.target.position.copy(CTS.kp);
 }
-/* after the last shot: remember the pose, give the game back, and glide from that pose into the normal battle camera */
-function cutBlend(LK,dt){
-  const b=CTS.blend;if(!b){camera.lookAt(LK);return}
-  b.t+=dt;const k=cEase(b.t/b.dur),s=CTS.snap;
-  camera.position.copy(s.pos.clone().lerp(camera.position,k));camera.lookAt(s.look.clone().lerp(LK,k));
-  const f=cLerp(s.fov,30,k);if(camera.fov!==f){camera.fov=f;camera.updateProjectionMatrix()}
-  const bk=CTS.bokeh;bk.uniforms.focus.value=camera.position.distanceTo(LK);bk.uniforms.aperture.value=cLerp(s.ap,0,k);bk.uniforms.maxblur.value=s.mb*(1-k);
-  if(b.t>=b.dur){CTS.blend=null;bk.enabled=false;if(camera.fov!==30){camera.fov=30;camera.updateProjectionMatrix()}}
+/* after the last shot: dip to black, swap the cutscene set for the stage while nothing is visible, fade back in on the game's own zoom.
+   (Gliding the camera across did not work: the stage's route is somewhere else, so it popped in mid-move.) */
+function cutBlend(LK){camera.lookAt(LK)}
+function cutVeil(){let v=$('cutVeil');if(!v){v=document.createElement('div');v.id='cutVeil';v.style.cssText='position:fixed;inset:0;background:#120c06;opacity:0;pointer-events:none;z-index:60';document.body.appendChild(v)}return v}
+function cutEnd(){ // CTS.on stays true while the veil closes, so the last shot keeps rendering under it
+  const v=cutVeil();v.animate([{opacity:0},{opacity:1}],{duration:550,easing:'ease-in',fill:'forwards'});
+  setTimeout(()=>{CTS.on=false;document.body.classList.remove('cut');$('dlg').style.display='none';
+    const r=CTS.res;CTS.res=null;if(r)r()},580);
 }
-function cutEnd(){
-  const c=CTS.cam;CTS.snap={pos:c.pos.clone(),look:c.look.clone(),fov:c.fov,ap:c.ap,mb:c.mb};
-  CTS.on=false;document.body.classList.remove('cut');$('dlg').style.display='none';P.face=YAW;
-  const r=CTS.res;CTS.res=null;if(r)r();
-}
-function cutHandoff(){ // called right after startGame(): skip the game's own intro zoom, give the player a beat, start the blend, then dissolve the set
-  G.intro=1;G.spawnT=Math.max(G.spawnT||0,2.6);CTS.blend={t:0,dur:1.9};CTS.bokeh.enabled=true;
-  const t0=performance.now(),S=CTS.set;(function f(){if(!S)return;const k=Math.min(1,(performance.now()-t0)/2400);S.g.position.y=-11*cEase(k);cutShards(0,cEase(k));
-    if(k<1)requestAnimationFrame(f);else{scene.remove(S.g);scene.remove(S.sm);S.sm.dispose();CTS.set=null}})();
+function cutHandoff(){ // called right after startGame()+storyBegin(), still behind the veil
+  const S=CTS.set;if(S){scene.remove(S.g);scene.remove(S.sm);S.sm.dispose();CTS.set=null}
+  if(CTS.bokeh)CTS.bokeh.enabled=false;camera.fov=30;camera.updateProjectionMatrix();P.inv=Math.max(P.inv||0,2);
+  const w=G.wGo,run=G.runId;G.wGo=0;setTimeout(()=>{if(G.runId===run&&!G.title)G.wGo=w},1500); // a beat to look around before the monsters rise
+  const v=cutVeil();requestAnimationFrame(()=>requestAnimationFrame(()=>{G.intro=0; // two frames: let the stage draw once first
+    v.animate([{opacity:1},{opacity:0}],{duration:900,easing:'ease-out',fill:'forwards'}).onfinish=()=>v.remove()}));
 }
 function cutSkip(){let n=0;while(CTS.on&&!CTS.fin&&n++<3000)cutStep(1/30)}
 function playCutscene(id){

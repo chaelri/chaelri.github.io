@@ -126,7 +126,7 @@ function skillsStep0(dt){if(!P.alive)return
 let xpOrbs=[];const xpG=gemGeo([[0,0],[.1,.06],[.12,.14],[0,.24]],5),xpM=gemMat('#FFE08A','#9a6a0a',1.5);
 const xpOG=outGeo(xpG,1.45);
 function spawnXpOrb(x,z){const m=new THREE.Mesh(xpG,xpM);m.add(new THREE.Mesh(xpOG,OUT_M));const a=rnd(0,6.28),sp=rnd(2,4);m.position.set(x,1,z);scene.add(m);xpOrbs.push({m,x,z,y:1,vx:Math.cos(a)*sp,vz:Math.sin(a)*sp,vy:rnd(3,5),t:0})}
-const BUFFS={power:['power up','#f5c76b',0xf5c76b],haste:['haste','#4cc3ff',0x4cc3ff],shield:['gem shield','#e6edf7',0xffffff]};
+const BUFFS={power:['dmg up!','#f5c76b',0xf5c76b],haste:['haste','#4cc3ff',0x4cc3ff],shield:['gem shield','#e6edf7',0xffffff]};
 function grantBuff(k0){const k=k0&&BUFFS[k0]?k0:Object.keys(BUFFS)[Math.floor(Math.random()*3)];sfx('levelUp');streak(BUFFS[k][0]);ringFx(P.x,P.z,BUFFS[k][2],.4,3,.45,.9);
   if(k==='shield'){P.shield=2;return}P.buff={type:k,t:10}}
 const buffRing=new THREE.Mesh(new THREE.RingGeometry(1.05,1.25,6),new THREE.MeshBasicMaterial({color:0xf5c76b,transparent:true,opacity:.8,blending:THREE.AdditiveBlending,depthWrite:false}));buffRing.rotation.x=-Math.PI/2;buffRing.position.y=.06;buffRing.visible=false;hero.g.add(buffRing);

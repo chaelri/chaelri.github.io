@@ -80,10 +80,15 @@ function sigStarTex(k){return sigStar[k]||(sigStar[k]=sigTex(x=>{const star=(R,r
   star(60,13);x.lineJoin='round';x.lineWidth=8;x.strokeStyle='#1c1315';x.stroke();x.fillStyle='#'+SIG[k].hex.toString(16).padStart(6,'0');x.fill();star(30,7);x.fillStyle='#fff';x.fill()}))}
 function sigMake(e){const g=new THREE.Group(),sp=(map,add)=>{const s=new THREE.Sprite(new THREE.SpriteMaterial({map,transparent:true,depthTest:false,depthWrite:false,blending:add?THREE.AdditiveBlending:THREE.NormalBlending}));s.renderOrder=add?5:8;g.add(s);return s};
   const glow=sp(sigGlow,true),star=sp(null,false),ring=new THREE.Mesh(sigHex,new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide}));ring.rotation.x=-Math.PI/2;ring.position.y=.09;g.add(ring);e.g.add(g);return{g,glow,star,ring,on:false}}
+// the warning you can hear: gold = two quick bright "ting"s going up, red = a low double alarm. Throttled so a crowd does not stack into noise.
+const sigAt={};
+function sigSound(k){const now=performance.now();if(now-(sigAt[k]||0)<140)return;sigAt[k]=now;
+  if(k==='gold'){tone({type:'triangle',f:1320,f2:1500,dur:.09,vol:.34});tone({type:'triangle',f:1980,f2:2300,dur:.14,vol:.34,delay:.085});tone({type:'sine',f:3960,dur:.16,vol:.1,delay:.085})}
+  else for(const d of[0,.15]){tone({type:'square',f:620,f2:470,dur:.11,vol:.2,delay:d});tone({type:'sawtooth',f:155,f2:110,dur:.13,vol:.3,delay:d})}}
 function sigTick(e){const lead=Math.min(SIG_LEAD,e.wl||SIG_LEAD),on=e.state==='wind'&&e.atk!=='summon'&&e.wl-e.t<=lead&&!G.starCine;
   if(!on){if(e.sg){e.sg.g.visible=false;e.sg.on=false}return}
   const s=e.sg||(e.sg=sigMake(e)),k=e.atk==='dash'||e.atk==='spit'?'gold':'red',p=clamp(1-(e.wl-e.t)/lead),sz=e.T.size,r=e.T.r;
-  if(!s.on){s.on=true;s.g.visible=true;s.star.material.map=sigStarTex(k);s.star.material.needsUpdate=true;s.glow.material.color.setHex(SIG[k].hex);s.ring.material.color.setHex(SIG[k].hex);tone({type:'triangle',f:SIG[k].f,f2:SIG[k].f2,dur:.11,vol:.13})}
+  if(!s.on){s.on=true;s.g.visible=true;s.star.material.map=sigStarTex(k);s.star.material.needsUpdate=true;s.glow.material.color.setHex(SIG[k].hex);s.ring.material.color.setHex(SIG[k].hex);sigSound(k)}
   const pop=1+1.4*Math.max(0,1-p*4);
   s.glow.position.y=sz*.6;s.glow.scale.setScalar((r*3.4+.6)*pop);s.glow.material.opacity=.55+.35*Math.abs(Math.sin(p*Math.PI*3));
   s.star.position.y=sz*1.2+1.35;s.star.scale.setScalar((.9+sz*.22)*pop);s.star.material.rotation=(1-p)*1.4;
@@ -109,7 +114,7 @@ function ebFlush(){for(const k in EB)EB[k].n=0;
 function spawnEnemy(type,x,z,el=ELS[Math.floor(Math.random()*3)],o={}){
   const T=TYPES[type],g=new THREE.Group(),body=new THREE.Group();g.add(body);
   const golden=!T.boss&&!o.mini&&G.event&&G.event.type==='gold';
-  const W0=G.wave-1,elite=o.elite??(!T.boss&&!o.mini&&G.wave>=2&&Math.random()<.1+.02*G.wave),LW=Math.max(0,W0-4),MX=Math.round(T.hp*(T.boss?1.5*(1+.25*W0)*1.05**LW*(1.6+.08*W0):1.2*(1+.12*W0)*1.05**LW)*(elite?2.5:1)*(o.mini?.4:1)*(o.fast?.55:1)*(G.mode==='story'&&!T.boss?(G.stage&&G.stage.hpx||1):1)),DM=.75*(1+.04*W0)*1.02**LW*(elite?1.4:1),SPD=Math.min(1.3,.9+.03*W0)*(elite?1.08:1)*(o.fast?1.7:T.boss?1:G.mode==='story'?.88:.7+Math.random()*.35); // mixed pace: some stroll, some hurry
+  const W0=G.wave-1,elite=o.elite??(!T.boss&&!o.mini&&G.wave>=2&&Math.random()<.1+.02*G.wave),LW=Math.max(0,W0-4),MX=Math.round(T.hp*(T.boss?1.5*(1+.25*W0)*1.05**LW*(1.6+.08*W0):1.2*(1+.12*W0)*1.05**LW)*(elite?2.5:1)*(o.mini?.4:1)*(o.fast?.55:1)*(G.mode==='story'&&!T.boss?(G.stage&&G.stage.hpx||1):1)),DM=.75*(1+.04*W0)*1.02**LW*(elite?1.4:1)*(G.mode==='story'&&G.stage&&G.stage.edm||1),SPD=Math.min(1.3,.9+.03*W0)*(elite?1.08:1)*(o.fast?1.7:T.boss?1:G.mode==='story'?.88:.7+Math.random()*.35); // mixed pace: some stroll, some hurry
   const cols=golden?['#FFE08A','#9a6a0a']:o.fast?['#f4fbff',ECOL[el][type][1]]:ECOL[el][type],flash={value:0},mesh=T.boss?new THREE.Mesh(tGeo[type],gemMat(cols[0],cols[1],.8,flash,'#ffffff')):new THREE.Object3D();mesh.scale.setScalar(T.size);/* non-boss bodies are drawn by the per-type InstancedMesh (ebFlush), this is just their transform */mesh.castShadow=true;body.add(mesh);
   const ice=new THREE.Mesh(tGeo[type],new THREE.MeshBasicMaterial({color:0xcfefff,transparent:true,opacity:0,depthWrite:false}));ice.scale.setScalar(T.size*1.12);body.add(ice);
   decorate(type,body,T,cols);if(T.boss)bossOutline(body);const v=T.tele?(o.v||['line','circle','cross'][Math.floor(Math.random()*3)]):null;if(v)teleDecor(body,T,cols,v);

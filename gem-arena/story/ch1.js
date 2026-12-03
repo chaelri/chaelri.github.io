@@ -6,6 +6,7 @@
 
    Stage fields
      tier   G.wave for the first wave: drives enemy hp, the spawn cap and cadence (wave i runs at tier + i)
+     pdm    share of the hero's normal damage on this stage; edm  monster damage multiplier (both default 1)
      el     element bias for spawns (null = random like survival)
      obj    { type: 'waves' } | { type: 'survive', t: seconds } | { type: 'boss' }
      waves  [{ at: [[type, along, side, flags?]], swarm?, gold? } | { boss: true }]; survive loops the last wave
@@ -18,14 +19,14 @@
 export const CHAPTER = { n: 1, name: 'verdant meadow' };
 
 export const STAGES = [
-  { id: '1-1', name: 'the night it fell', tier: 1, el: 'nature', hpx: 2,
+  { id: '1-1', name: 'the night it fell', tier: 1, el: 'nature', hpx: 2, pdm: .5, edm: 1.35,
     obj: { type: 'waves' },
     waves: [ { at: [['shard', .3, -.4], ['shard', .5, .4], ['bouncer', .85, 0]] },
              { at: [['shard', .25, -.6], ['shard', .25, .6], ['bouncer', .65, -.3], ['bouncer', .9, .3, 'f']] } ],
     stars: [ { k: 'clear' }, { k: 'hp', v: .5 }, { k: 'time', v: 60 } ],
     reward: { first: 120, again: 30 } },
 
-  { id: '1-2', name: 'shard swarm', tier: 2, el: 'nature', hpx: 2,
+  { id: '1-2', name: 'shard swarm', tier: 2, el: 'nature', hpx: 2, pdm: .6, edm: 1.25,
     obj: { type: 'waves' },
     waves: [ { at: [['shard', .3, -.5], ['shard', .35, .5], ['bouncer', .7, -.3], ['bouncer', .8, .4]] },
              { swarm: true, at: [['shard', .15, -.7, 'm'], ['shard', .15, .7, 'm'], ['shard', .5, -.35, 'm'], ['shard', .5, .35, 'm'], ['shard', .9, -.6, 'm'], ['shard', .9, .6, 'm']] },
@@ -33,14 +34,14 @@ export const STAGES = [
     stars: [ { k: 'clear' }, { k: 'hp', v: .5 }, { k: 'time', v: 100 } ],
     reward: { first: 120, again: 30 } },
 
-  { id: '1-3', name: 'the quiet grove', tier: 3, el: 'nature', hpx: 2,
+  { id: '1-3', name: 'the quiet grove', tier: 3, el: 'nature', hpx: 2, pdm: .7, edm: 1.2,
     obj: { type: 'survive', t: 60 },
     waves: [ { at: [['shard', .25, -.5], ['shard', .25, .5], ['bouncer', .6, 0], ['spitter', .9, .6]] },
              { at: [['bouncer', .25, -.6], ['bouncer', .25, .6, 'w'], ['golem', .55, 0], ['spitter', .85, -.7], ['spitter', .85, .7, 'f']] } ],
     stars: [ { k: 'clear' }, { k: 'hp', v: .5 }, { k: 'kills', v: 30 } ],
     reward: { first: 140, again: 30 } },
 
-  { id: '1-4', name: 'stone path', tier: 4, el: 'nature', hpx: 2,
+  { id: '1-4', name: 'stone path', tier: 4, el: 'nature', hpx: 2, pdm: .8, edm: 1.1,
     obj: { type: 'waves' },
     waves: [ { at: [['bouncer', .25, -.5], ['bouncer', .35, .5], ['golem', .65, 0], ['spitter', .95, .3]] },
              { at: [['ram', .3, -.7], ['ram', .3, .7], ['golem', .6, 0, 'e'], ['bouncer', .7, -.4], ['ram', .95, .2, 'f']] },
@@ -48,7 +49,7 @@ export const STAGES = [
     stars: [ { k: 'clear' }, { k: 'hp', v: .5 }, { k: 'time', v: 140 } ],
     reward: { first: 140, again: 30 } },
 
-  { id: '1-5', name: 'the hollow', tier: 5, el: 'nature', hpx: 2,
+  { id: '1-5', name: 'the hollow', tier: 5, el: 'nature', hpx: 2, pdm: .9, edm: 1.05,
     obj: { type: 'waves' },
     waves: [ { at: [['bouncer', .25, -.5], ['bouncer', .3, .5], ['spitter', .65, -.65], ['spitter', .65, .65], ['mage', .95, 0]] },
              { swarm: true, at: [['shard', .15, -.7, 'm'], ['shard', .15, .7, 'm'], ['shard', .5, -.35, 'm'], ['shard', .5, .35, 'm'], ['shard', .9, -.6, 'm'], ['shard', .9, .6, 'm']] },

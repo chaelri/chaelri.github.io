@@ -50,6 +50,7 @@ function routeSet(st){
   for(const k in RT_GROUPS)RT_GROUPS[k].visible=k===st.id;
   navRefresh();
   const a=NAV.pts[0],b=NAV.pts[1];P.x=a.x;P.z=a.z;P.face=Math.atan2(b.x-a.x,b.z-a.z);
+  NAV.near=NAV.segs[0];YAW=routeYaw(NAV.near);camT.set(P.x,0,P.z); // camera starts already on the hero, facing down the path: no swing or glide across the map
   placeRocks(true); // reset() laid rocks for the square arena before the route existed: lay them again inside it
 }
 /* victory shot: the camera eases in and drifts slowly around the hero while the last shards fall */
