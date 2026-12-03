@@ -74,12 +74,14 @@ function routeOff(){if(typeof SS!=='undefined')SS.win=null;SS.fin=null;if(camera
 }
 /* called when the section is cleared: open the next stretch and wait for the hero to walk into it */
 function routeNext(){
-  const N=NAV;routeGateOut();N.k=Math.min(SS.i,N.n-1);navRefresh();
+  const N=NAV,old=N.gate;routeGateOut();N.k=Math.min(SS.i,N.n-1);navRefresh();N.passed=old;N.since=G.time;G.wnext=null;
   if(SS.i<N.n){N.hold=true;G.wq=G.wl=G.wsp=0}else storyWave(false);
 }
 function routeTick(){
-  gateAnim();const N=NAV;if(!N||!N.hold)return;const a=N.pts[N.k];
-  if(Math.hypot(P.x-a.x,P.z-a.z)<10){N.hold=false;storyWave(false)}
+  gateAnim();const N=NAV;if(!N||!N.hold)return;const a=N.pts[N.k],g=N.passed;
+  /* the next section must start however he gets there. The old gate spans the whole path, so crossing its line cannot be missed
+     (a spot near the corner could be: cutting inside it skipped the titan). Last resort: it starts by itself after 8 seconds. */
+  if((g&&(P.x-g.x)*g.ux+(P.z-g.z)*g.uz>0)||Math.hypot(P.x-a.x,P.z-a.z)<11.5||G.time-N.since>8){N.hold=false;storyWave(false)}
 }
 
 let RT_GATE=null,RT_OUT=null,RT_LAST=null;
