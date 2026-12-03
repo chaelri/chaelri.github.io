@@ -100,7 +100,19 @@ function dashLane(e){const on=e.state==='wind'&&e.atk==='dash'&&e.aimed&&!G.star
 /* elites wear a turning crown of gold shards, so they read apart from the ordinary ones at a glance */
 function crownTick(e){if(!e.elite)return;if(!e.crown){const c=new THREE.Group(),m=gemMat('#fff0b8','#b9801e',1.3);for(let i=0;i<3;i++){const s=new THREE.Mesh(shardG,m),a=i/3*6.283;s.position.set(Math.sin(a)*.5,0,Math.cos(a)*.5);s.scale.setScalar(2.1);addHull(s,.05,OL_BLACK);c.add(s)}c.position.y=e.T.size*1.2+1.25;e.g.add(c);e.crown=c}
   e.crown.rotation.y=performance.now()/450;e.crown.visible=!G.starCine}
-function sigTick(e){dashLane(e);crownTick(e);const LD=e.T.boss?1.15:SIG_LEAD,lead=Math.min(LD,e.wl||LD),on=e.state==='wind'&&e.atk!=='summon'&&e.wl-e.t<=lead&&!G.starCine;
+/* "back off": while the titan is about to spray gems, or is spraying them, a pulsing red zone with arrows pointing out covers the ground around it */
+const ZONE_R=7.5;
+function gemZone(e){const on=e.T.boss&&((e.state==='wind'&&(e.atk==='burst'||e.atk==='spiral'))||e.state==='spiral')&&!G.starCine;
+  if(!on){if(e.zone)e.zone.g.visible=false;return}
+  if(!e.zone){const g=new THREE.Group(),mk=(geo,o)=>{const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:WARN,transparent:true,opacity:o,depthWrite:false,depthTest:false,side:THREE.DoubleSide}));m.renderOrder=3;m.rotation.x=-Math.PI/2;g.add(m);return m};
+    const disk=mk(new THREE.CircleGeometry(ZONE_R,56),.22),rim=mk(new THREE.RingGeometry(ZONE_R-.45,ZONE_R,64),.95),wave=mk(new THREE.RingGeometry(.9,1,64),.8),arrows=[];
+    const tri=new THREE.BufferGeometry();tri.setAttribute('position',new THREE.Float32BufferAttribute([-.6,0,0,.6,0,0,0,0,.9],3));
+    for(let i=0;i<10;i++){const h=new THREE.Group(),m=new THREE.Mesh(tri,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.9,depthWrite:false,depthTest:false,side:THREE.DoubleSide}));m.renderOrder=4;h.add(m);h.rotation.y=i/10*6.283;g.add(h);arrows.push(m)}
+    e.zone={g,disk,rim,wave,arrows,t0:0};e.g.add(g)}
+  const z=e.zone,t=performance.now()/1000,pu=Math.abs(Math.sin(t*9)),run=(t*1.5)%1;if(!z.g.visible){z.t0=t;z.g.visible=true}
+  z.g.position.y=.07;z.disk.material.opacity=.16+.2*pu;z.rim.scale.setScalar(Math.min(1,.6+(t-z.t0)*2.5));z.wave.scale.setScalar(.5+run*(ZONE_R-.5));z.wave.material.opacity=.85*(1-run);
+  for(const a of z.arrows){a.position.set(0,.02,ZONE_R*.62+run*ZONE_R*.3);a.material.opacity=.95*(1-run*.6)}}
+function sigTick(e){dashLane(e);gemZone(e);crownTick(e);const LD=e.T.boss?1.15:SIG_LEAD,lead=Math.min(LD,e.wl||LD),on=e.state==='wind'&&e.atk!=='summon'&&e.wl-e.t<=lead&&!G.starCine;
   if(!on){if(e.sg){e.sg.g.visible=false;e.sg.on=false}return}
   const s=e.sg||(e.sg=sigMake(e)),k=e.atk==='dash'||e.atk==='spit'?'gold':'red',p=clamp(1-(e.wl-e.t)/lead),sz=e.T.size,r=e.T.r;
   if(!s.on){s.on=true;s.g.visible=true;s.star.material.map=sigStarTex(k);s.star.material.needsUpdate=true;s.glow.material.color.setHex(SIG[k].hex);s.ring.material.color.setHex(SIG[k].hex);sigSound(k)}
@@ -174,6 +186,7 @@ const SMC={fire:0x5a1a24,water:0x1c2458,nature:0x1c3a2c};
 function smoke(e){if(fx.length>460)return;const sz=e.T.size,mat=new THREE.SpriteMaterial({map:SMOKE_T,color:e.T.boss?0x2a1436:SMC[e.el],transparent:true,opacity:0,depthWrite:false}),m=new THREE.Sprite(mat),a=rnd(0,6.28),r=e.T.r*rnd(.4,1);
   m.position.set(e.x+Math.sin(a)*r,sz*rnd(.1,.6),e.z+Math.cos(a)*r);const s0=sz*rnd(.8,1.3)*(e.T.boss?1.3:1);m.scale.setScalar(s0);scene.add(m);fx.push({m,mat,t:0,life:rnd(.9,1.4),kind:'smoke',vy:rnd(.7,1.4)*(e.T.boss?1.4:1),s0,op:.3+.12*e.aura})}
 function killEnemy(e,quiet){ // quiet: cleared by the boss arrival - shatters, no kill/xp/drops/hazards
+  if(!quiet&&e.ultHeld&&KA.ult&&KA.ult.tg===e&&!KA.ult.struck){e.hp=1;return} /* the ultimate's target (titan too) cannot die before the final thrust */
   if(!quiet&&!e.finHeld&&G.mode==='story'&&storyFinal(e)){storyHold(e);return} // the stage's last hit: freeze on it, zoom in, then let it shatter where you can see it
   e.state='dead';scene.remove(e.g);if(e.tele){scene.remove(e.tele.g);e.tele=null}if(e.slamRing){scene.remove(e.slamRing);e.slamRing=null}if(e.line){scene.remove(e.line);e.line=null}
   enemies=enemies.filter(o=>o!==e);if(!quiet)G.kills++;if(!quiet&&e.wv===G.wave)G.wl=Math.max(0,G.wl-1);sfx('shatter');if(!quiet&&G.mode==='story')storyKill(e);

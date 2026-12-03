@@ -155,7 +155,7 @@ function kPokeTick(m){const e=m.foe,live=e&&e.state!=='dead'&&e.state!=='spawn';
     if(live&&Math.hypot(e.x-P.x,e.z-P.z)<WEAP.sword.reach+e.T.r+1.5){stabFx(e,m.ox,m.oz,m.dx,m.dz);if(e.isRock)hitRock(e,dmg*KAEL_BASIC);else hitEnemy(e,dmg,{x:P.x,z:P.z,kb:9,el:P.el,bonus:1,kind:'sword',basic:true})}
     else kStreak(P.x+m.dx,P.z+m.dz,P.face,3,.7,.25,1.15);
     hs(.035);shake=Math.max(shake,.25);sfx('slam')})}
-function kStab(u){const e=u.tg;const dx=u.lx-P.x,dz=u.lz-P.z,d=Math.hypot(dx,dz)||1;P.face=Math.atan2(dx,dz);
+function kStab(u){const e=u.tg;u.struck=true;if(e)e.ultHeld=false;const dx=u.lx-P.x,dz=u.lz-P.z,d=Math.hypot(dx,dz)||1;P.face=Math.atan2(dx,dz);
   if(kAlive(e)){stabFx(e,P.x,P.z,dx/d,dz/d);hitEnemy(e,340,{x:P.x,z:P.z,kb:6,el:'fire',bonus:1,kind:'sword'});e.stun=Math.max(e.stun||0,1)}else kStreak(P.x+dx/2,P.z+dz/2,P.face,d+1.5,.9,.3,1.15);
   hs(.24);shake=Math.max(shake,.7);sfx('slam');sfx('swing');kFlash(.22);G.slowmo=.35;P.lockT=P.poseT=1.35;P.inv=Math.max(P.inv,1.6); /* he stays on that last hit, planted and extended, before control comes back */setTimeout(()=>kVig(false),450)} // impact: a hard freeze, a flash, then a slow tail
 function kStartStab(u){if(kAlive(u.tg))P.tgt=u.tg;startMove('kstab');P.mv.lv=3;P.face=Math.atan2(u.lx-P.x,u.lz-P.z);G.slowmo=.5;kVig(true);u.stab=true} // the focus: everything slows and the edges close in while he lunges
@@ -199,6 +199,7 @@ function kaelTick(dt,raw){
   for(const e of enemies){if(!kAlive(e)){e.kpx=undefined;continue}
     if(e.kSlow>G.time&&e.kpx!==undefined){e.x-=(e.x-e.kpx)*.45;e.z-=(e.z-e.kpz)*.45}e.kpx=e.x;e.kpz=e.z}
   if(KA.ult){const u=KA.ult;u.t+=(raw||dt);for(const e of u.ev)if(!e.d&&u.t>=e.t){e.d=true;e.f()}if(u.type==='F'){u.acc-=dt;P.inv=Math.max(P.inv,.3); // invulnerable for the whole ultimate
+      if(u.tg&&!u.struck)u.tg.ultHeld=true;
       if(kAlive(u.tg)){u.lx=u.tg.x;u.lz=u.tg.z;if(u.phase==='flurry'&&u.tg.hp<1)u.tg.hp=1}
       if(u.phase==='flurry'){
         if(!u.hit){if(kChase(u.lx,u.lz,dt,kRad(u.tg))&&u.acc<=0){u.acc=KGAP;kPass(u)}} // run in, then the passes

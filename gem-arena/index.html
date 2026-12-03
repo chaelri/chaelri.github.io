@@ -728,14 +728,14 @@ Object.assign(window,{THREE,buildGemChibi,tickGems,gemGeo,gemMat,gemInstMat,DIM,
 <script defer src="./js/core.js?v=4"></script>
 <script defer src="./js/world.js?v=2"></script>
 <script defer src="./js/hero.js?v=1"></script>
-<script defer src="./js/enemies.js?v=14"></script>
-<script defer src="./js/combat.js?v=11"></script>
+<script defer src="./js/enemies.js?v=15"></script>
+<script defer src="./js/combat.js?v=12"></script>
 <script defer src="./js/moves.js?v=3"></script>
 <script defer src="./js/skills.js?v=11"></script>
 <script defer src="./js/game.js?v=4"></script>
 <script defer src="./js/story.js?v=22"></script>
 <script defer src="./js/cutscene.js?v=7"></script>
-<script defer src="./js/kael.js?v=55"></script>
+<script defer src="./js/kael.js?v=56"></script>
 <script defer src="./js/academy.js?v=7"></script>
 <script defer src="./js/route.js?v=24"></script>
 <style>/* cutscene subtitle card: same look as the skill cards (cream, squircle, tan edge, bold lowercase title), not clickable */
@@ -769,6 +769,15 @@ body #xpFill{border-radius:0!important;background:#f5c76b!important;box-shadow:n
 body #lvB{align-self:flex-end;height:38px;border-radius:0}
 body #lvB::before{border-radius:0}
 @media (pointer:coarse),(max-width:760px){body #lvB{height:30px}}
+
+/* Charlie: the level-up card look for the menus, and no outlines or borders on any of them, selected or not */
+#cards button,#cards button:hover,#cards button:focus,#cards button:focus-visible,#cards button.sel,#cards button.on{border:0!important;outline:0!important;box-shadow:none!important}
+#cards button:hover,#cards button:focus-visible{translate:0 -8px}
+.gb,.md,.smD,#wal,.gb:hover,.md:hover,.gb:active,.md:active,.md.lock:hover{border:0!important;box-shadow:none!important;outline:0!important;corner-shape:squircle}
+.gb{border-radius:34px}.gb.pri{border-radius:42px}.md,.smD{border-radius:55px}#wal{corner-shape:round;border-radius:999px}
+.gb:hover,.md:hover{translate:0 -4px;transform:none}.gb:focus-visible,.md:focus-visible{translate:0 -4px;filter:brightness(1.07);outline:0!important}
+.sn i{border:0!important}.sn.on::after{box-shadow:none!important}.sn:focus-visible{outline:0!important;filter:brightness(1.15)}
+.star path,.star.on path{stroke:none!important}
 </style>
 <script>
 // installed app plays landscape: Android locks the screen; iOS draws the stage rotated (head script)
