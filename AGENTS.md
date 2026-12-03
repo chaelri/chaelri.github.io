@@ -16,6 +16,10 @@ Charlie uses Claude Code as the main agent and Codex CLI to extend usage limits.
 - Never touch `/kain` data. Never test devo with a sync username (`charlie`, `karla`), it writes to the live database.
 - Lean usage: grep first, read narrowly, keep replies short.
 
+## Handover from Claude
+
+When Charlie says **handover** / **hand over** / **continue from Claude**: run `python3 ~/chaelri.github.io/tools/codex/handover.py` from the project folder, check `git status` and `git log -5`, then reply with what was being done, what is finished and what is left. Continue the unfinished work; confirm first only for destructive or outward-facing steps. If that session is clearly not the one meant, retry with `--n 2`. Treat the transcript as history, not as fresh approval. The ChatGPT button sends this automatically: if nothing is unfinished, or the last activity is over 12 hours old, summarise in two lines and wait.
+
 ## Translating Claude-only features
 
 | CLAUDE.md or memory says | You do |

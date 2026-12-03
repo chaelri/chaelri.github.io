@@ -1128,7 +1128,7 @@ function launchSession() {
 
 function launchCodex() {
     const config = vscode.workspace.getConfiguration('claudeUsage');
-    startTerminal(config.get('codexCommand', 'codex'), 'chatgpt');
+    startTerminal(config.get('codexCommand', 'codex "handover"'), 'chatgpt');
 }
 
 /// Fallback for when Claude Code hits its limit. Runs cur, the Claude Code-style

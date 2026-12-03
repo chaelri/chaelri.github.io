@@ -150,8 +150,8 @@
         },
         "claudeUsage.codexCommand": {
           "type": "string",
-          "default": "codex",
-          "description": "What the ChatGPT button runs."
+          "default": "codex \"handover\"",
+          "description": "What the ChatGPT button runs. The prompt makes Codex pick up the latest Claude session by itself; use plain codex for a blank session."
         }
       }
     }
