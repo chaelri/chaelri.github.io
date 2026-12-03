@@ -135,7 +135,7 @@ function grassField(o,count,inside,y=0){
   const M=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),A=col(o.gA),B=col(o.gB),F=o.flowers&&col(o.flowers),t=new THREE.Color();let n=0,guard=0;
   while(n<count&&guard++<count*6){const x=rnd(-48,48),z=rnd(-48,48);const k=inside(x,z);if(k<=0)continue;
     const nz=fbm(x*.07,z*.07),tall=.75+.5*fbm(x*.2+3,z*.2)+rnd(-.12,.12);
-    const h=.36*tall*k,w=.17*rnd(.85,1.15);e.set(rnd(-.08,.08),rnd(0,Math.PI*2),rnd(-.08,.08));q.setFromEuler(e);
+    const h=.36*tall*k,w=.187*rnd(.85,1.15);e.set(rnd(-.08,.08),rnd(0,Math.PI*2),rnd(-.08,.08));q.setFromEuler(e);
     M.compose(new THREE.Vector3(x,y,z),q,new THREE.Vector3(w,h,w));mesh.setMatrixAt(n,M);
     t.copy(A).lerp(B,clamp((nz-.3)*1.6+rnd(-.08,.08)));
     if(F){const f=fbm(x*.11+40,z*.11-7);if(f>.62&&rand()<clamp((f-.62)*6))t.copy(F).multiplyScalar(rnd(.95,1.1))}
@@ -166,7 +166,7 @@ function forest(o,grp,place,count,y=0){
 }
 
 const o={sky:['#9477ac','#e8ae8c'],fog:'#c0a094',hemi:['#f0d6cc','#66783a',1.3],sun:['#ffcf85',1.7,[16,12,-4]], /* day, a notch below the original golden hour so the bloom shows (2026-12-02) */
-     ground:'#85a13f',gA:'#819d40',gB:'#adb95a',flowers:'#ffe27a',daisy:.0008,
+     ground:'#536f49',gA:'#3d6b4b',gB:'#83a76c',flowers:'#ffe27a',daisy:.0008,
      leafTop:'#a1b44d',leafBot:'#476228',trunk:'#64402d',hedge:['#a1b44d','#476228'],edge:'hedge'}
 seed=7;scene.background=col(o.fog);scene.fog=new THREE.Fog(col(o.fog),70,170);scene.add(skyDome(o.sky[0],o.sky[1]));
 hemi.color.copy(col(o.hemi[0]));hemi.groundColor.copy(col(o.hemi[1]));hemi.intensity=o.hemi[2]*1.4;
