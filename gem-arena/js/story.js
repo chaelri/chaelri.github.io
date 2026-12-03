@@ -43,16 +43,7 @@ function storyGo(){
 function storyPick(){const m=curW().mix||{shard:1};let tot=0;for(const k in m)tot+=m[k];let r=Math.random()*tot;for(const k in m){r-=m[k];if(r<=0)return k}return 'shard'}
 function storyEl(){return SS.st.el&&Math.random()<.6?SS.st.el:undefined}
 function storyLabel(){const st=SS.st;if(st.obj.type==='survive')return fmt(Math.max(0,st.obj.t-G.time))+' left';return G.boss?'titan':G.wq?G.wl+' left':''}
-/* the finishing shot: once one enemy is left in the last section and it is nearly dead, time slows and the camera pans around it and Kael until the killing blow */
-function storyFinal(){
-  const st=SS.st;if(!st||SS.end||st.obj.type==='survive'||SS.i+1<st.waves.length)return;
-  if(SS.fin){if(performance.now()-SS.fin.t0>3000)SS.fin=null;else{G.slowmo=Math.max(G.slowmo||0,.3);return}}
-  const live=enemies.filter(o=>o.state!=='dead'&&o.state!=='spawn'),e=live[0];if(live.length!==1)return;
-  const boss=e.T&&e.T.boss;if(!boss&&(G.boss||curW().boss||G.wsp<G.wq))return;
-  if(e.hp<=(boss?e.max*.06:Math.min(e.max,50))){ // one more hit finishes it
-    SS.fin={e,x:e.x,z:e.z,t0:performance.now()};G.slowmo=Math.max(G.slowmo||0,.3)}
-}
-function storyTick(){if(SS.end||!P.alive||G.title||!SS.st)return;routeTick();storyFinal();if(SS.st.obj.type==='survive'&&G.time>=SS.st.obj.t)storyWin()}
+function storyTick(){if(SS.end||!P.alive||G.title||!SS.st)return;routeTick();if(SS.st.obj.type==='survive'&&G.time>=SS.st.obj.t)storyWin()}
 function bannerShow(h){const b=$('wvB');b.innerHTML=h;b.getAnimations().forEach(a=>a.cancel());
   b.animate([{opacity:0,transform:'translateY(16px) scale(.9)',easing:'cubic-bezier(.2,.8,.2,1)'},{opacity:1,transform:'none',offset:.1},{opacity:1,transform:'none',offset:.93,easing:'ease-in'},{opacity:0,transform:'translateY(-6px)'}],{duration:2600})}
 function storyBanner(){
@@ -65,13 +56,13 @@ function storyBanner(){
 function storyKill(e){
   if(SS.end||!SS.st||SS.st.obj.type==='survive'||SS.i+1<SS.st.waves.length)return;
   const boss=e.T&&e.T.boss;
-  if(boss||(!G.boss&&!curW().boss&&G.wl<=0&&G.wsp>=G.wq&&!enemies.some(o=>o!==e&&o.state!=='dead')))storyWin();
+  if(boss||(!G.boss&&!curW().boss&&G.wl<=0&&G.wsp>=G.wq&&!enemies.some(o=>o!==e&&o.state!=='dead')))storyWin(e);
 }
-function storyWin(){
-  if(SS.end)return;SS.end=true;const tok=G.runId;SS.win={t0:performance.now()};
+function storyWin(e){ // e = the monster whose death ended the stage: that last hit gets the slow-mo and the camera pan (like ZZZ's finisher)
+  if(SS.end)return;SS.end=true;const tok=G.runId;SS.win={t0:performance.now()};if(e)SS.fin={e,x:e.x,z:e.z,t0:SS.win.t0};if(typeof hitStop!=='undefined')hitStop=Math.max(hitStop,.14);
   SS.res={win:true,time:G.time,kills:G.kills,hp:P.hp/P.max};
   P.inv=99;for(const o of [...enemies])if(o.state!=='dead')killEnemy(o,true);
-  G.wq=0;G.wsp=0;G.wl=0;G.event=null;G.slowmo=Math.max(G.slowmo||0,1.5);sfx('levelUp');
+  G.wq=0;G.wsp=0;G.wl=0;G.event=null;G.slowmo=Math.max(G.slowmo||0,1.4);sfx('levelUp');
   setTimeout(()=>bannerShow(`<b>stage <i>clear</i></b><span>${SS.st.name}</span>`),900);
   setTimeout(()=>{if(G.runId===tok&&G.mode==='story')storyFinish()},4300);
 }
