@@ -305,7 +305,7 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);if(KAEL)kaelTick(dt,raw);if(AC
     if(!gone)for(const r of rocks)if(Math.hypot(p.x-r.x,p.z-r.z)<r.T.r){gone=true;ringFx(p.x,p.z,0xd8cbff,.2,.8,.2,.6);r.shakeT=.12;break}
     if(!gone&&P.alive&&P.roll<=0&&Math.hypot(P.x-p.x,P.z-p.z)<.75){hurtPlayer(p.dmg,p.x-p.vx*.1,p.z-p.vz*.1,p.el);gone=true;ringFx(p.x,p.z,EL[p.el].hex,.2,1,.2,.8)}
     if(gone){scene.remove(p.m);eproj=eproj.filter(o=>o!==p)}}
-  if(G.boss){const b=G.boss;$('bossFill').style.width=clamp(b.hp/b.max)*100+'%';$('bossGhost').style.width=clamp(b.ghost/b.max)*100+'%'}
+  if(G.boss)drawBossBar(G.boss);
   // ---- rocks ----
   for(const r of rocks){r.rise=Math.min(1,r.rise+dt*1.5);r.shakeT=Math.max(0,r.shakeT-dt);r.g.position.set(r.x+(r.shakeT>0?rnd(-.08,.08):0),-2.4*(1-easeOut(r.rise)),r.z);r.flash.value=Math.max(0,r.flash.value-dt*5);if(r.crT){const u=r.g.children[0].material.uniforms.uCrack;u.value+=(r.crT-u.value)*(1-Math.exp(-10*dt))}if(r.bar.visible){r.bar.quaternion.copy(camera.quaternion);const f=clamp(r.hp/r.max);r.fl.scale.x=1.4*Math.max(.001,f);r.fl.position.x=-.7*(1-f)}}
   // ---- hazards ----
@@ -413,3 +413,11 @@ function shatterCres(f){const n=f.spin?28:18;
   for(let i=0;i<n;i++){const la=-f.span/2+f.span*i/(n-1),a=la+f.face,rr=rnd(1.75,2.3)*f.base,x=f.x+Math.sin(a)*rr,z=f.z+Math.cos(a)*rr;
     const m=new THREE.Mesh(chunkG,ARROW_M[f.el]);m.position.set(x,1.05+rnd(-.15,.15),z);m.rotation.set(rnd(0,6),rnd(0,6),rnd(0,6));m.scale.setScalar(rnd(.8,1.4)*f.base);m.castShadow=true;scene.add(m);
     shards.push({m,vx:Math.sin(a)*rnd(2,4.5),vz:Math.cos(a)*rnd(2,4.5),vy:rnd(1,3.5),rx:rnd(-8,8),rz:rnd(-8,8),t:0,life:rnd(.45,.7)});if(i%2)trail(x,1.1,z,f.el,.3,1.2)}}
+// Boss HP is shown as stacked colour layers (x4 -> x1): each one empties fast and reveals the next, so hits feel like progress.
+const BOSS_LAYERS=['#f0506b','#ff9f2e','#3fa9f5','#a66cff']; // bottom (last) -> top (first)
+function drawBossBar(b){const n=BOSS_LAYERS.length,left=clamp(b.hp/b.max)*n,i=Math.max(0,Math.ceil(left-1e-6)-1),bar=$('bossBar'),fill=$('bossFill'),tag=$('bossE');
+  fill.style.width=clamp(left-i)*100+'%';$('bossGhost').style.width=clamp(clamp(b.ghost/b.max)*n-i)*100+'%';
+  if(b.layer===i&&tag.firstChild)return;const broke=b.layer>i;b.layer=i;
+  fill.style.setProperty('background',BOSS_LAYERS[i],'important');bar.style.setProperty('background',i?BOSS_LAYERS[i-1]:'rgba(28,19,21,.3)','important');
+  bar.style.setProperty('--under',i?'.55':'1');tag.innerHTML='<b>\u00d7'+(i+1)+'</b>';
+  if(broke){tag.firstChild.animate([{scale:2},{scale:1}],{duration:380,easing:'ease-out'});bar.animate([{filter:'brightness(2.6)'},{filter:'brightness(1)'}],{duration:320})}}

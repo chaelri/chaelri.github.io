@@ -756,6 +756,8 @@ body #hpBar::after{display:none!important}
 body.hudB #hud{background:none!important} /* no dark glow behind the hp bar either: nothing on the screen but the outline and the fill */
 body #hpBar i,body #bossBar i{border-radius:0!important}
 body #hpFill,body #bossFill{background:#f0506b!important}
+#bossBar::before{content:'';position:absolute;inset:0;background:#1c1315;opacity:calc(1 - var(--under,1));pointer-events:none}
+#bossE b{display:inline-block;font-size:20px}
 body #hpFill.low{background:#ff3b52!important}
 body #xpBar{border-radius:0!important;border:3px solid #1c1315;background:rgba(28,19,21,.3)!important;height:12px!important;box-sizing:border-box}
 body #xpFill{border-radius:0!important;background:#f5c76b!important;box-shadow:none}
