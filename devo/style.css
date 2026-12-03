@@ -11822,7 +11822,8 @@ body.light .dlgm-box.old .dlgm-name { color: #be185d; }
 .dlgm-grip.open i { width: 24px; margin-left: -12px; background: rgba(107,95,69,.6); }
 .dlgm-grip:focus-visible { outline: 3px solid #be185d; outline-offset: -3px; border-radius: 8px; }
 .dlgm-box.old .dlgm-grip { display: none; }
-.dlgm-act { height: 40px; padding: 0 16px; border-radius: 999px; border: 0; background: #be185d; color: #fff; font: 700 15px/1 "Fredoka", "Nunito", sans-serif; display: inline-flex; align-items: center; cursor: pointer; }
+.dlgm-act, .dlgm-mount .ai-card-label { font: 700 15px/1 "Fredoka", "Nunito", sans-serif; letter-spacing: 0; text-transform: none; }
+.dlgm-act { height: 44px; padding: 0 16px; border-radius: 999px; border: 0; background: #be185d; color: #fff; display: inline-flex; align-items: center; cursor: pointer; }
 .dlgm-act.on { background: #fff; color: #be185d; }
 .dlgm-act:focus-visible { outline: 3px solid #fff; outline-offset: -5px; }
 .dlgm-mount:not(:empty) { padding: 24px 0 8px; cursor: auto; user-select: text; -webkit-user-select: text; }
@@ -11832,36 +11833,31 @@ body.light .dlgm-box.old .dlgm-name { color: #be185d; }
 .dlgm-mount > .inline-ai-card, .dlgm-mount > .verse-chat-wrapper { position: relative; margin: 0; max-width: none; overflow: visible; background: #283052; border: 0; border-radius: 34px; padding: 32px 24px 24px; color: #cfc8b4; box-shadow: none; animation: none; }
 .dlgm-mount .ai-card-gradient { background: none; padding: 0; }
 .dlgm-mount .ai-card-header { margin: 0; padding: 0; height: 0; }
-.dlgm-mount .ai-card-label { position: absolute; left: 24px; top: -16px; height: 32px; padding: 0 16px; border-radius: 999px; background: #be185d; color: #fff; font: 700 15px/32px "Fredoka", "Nunito", sans-serif; letter-spacing: 0; text-transform: none; }
+.dlgm-mount .ai-card-label { position: absolute; left: 24px; top: -16px; height: 32px; padding: 0 16px; border-radius: 999px; background: #be185d; color: #fff; line-height: 32px; }
 /* No ✕ here: tapping the pressed context / ask pill closes it (Charlie, 2026-11-26). */
 .dlgm-mount .ai-card-close { display: none; }
-.dlgm-mount .ai-md-content, .dlgm-mount .ai-md-content p { color: #cfc8b4; font-size: 14px; line-height: 1.55; }
+.dlgm-mount .ai-md-content, .dlgm-mount .ai-md-content p, .dlgm-mount .chat-msg { font: 400 14px/1.55 "Fredoka", "Nunito", sans-serif; }
+.dlgm-mount .ai-md-content, .dlgm-mount .ai-md-content p { color: #cfc8b4; }
 .dlgm-mount .ai-md-content strong, .dlgm-mount .ai-md-content em { color: #f3eee0; }
 .dlgm-mount .ai-md-content a { color: #f9a8d4; }
 .dlgm-mount .inline-ai-dig-footer { display: none; }
 .dlgm-mount .sparkle-loader .sparkle-text { color: #cfc8b4; }
-.dlgm-mount .chat-empty-state { padding: 0 0 16px; align-items: stretch; }
-.dlgm-mount .chat-empty-state > .material-icons, .dlgm-mount .chat-empty-text { display: none; }
-.dlgm-mount .chat-suggestions { margin-top: 0; }
-.dlgm-mount .chat-suggestion-chip, .dlgm-mount .chat-followup-chip { min-height: 40px; padding: 8px 16px; border: 0; border-radius: 21px; background: rgba(255,255,255,.07); color: #f3eee0; font: 600 14px/1.4 "Fredoka", "Nunito", sans-serif; }
-.dlgm-mount .chat-suggestion-chip:hover, .dlgm-mount .chat-followup-chip:hover { background: rgba(255,255,255,.12); }
-.dlgm-mount .chat-followups { padding: 0 0 16px; }
-.dlgm-mount .chat-followups-label { color: #cfc8b4; }
 .dlgm-mount .chat-history { padding: 0 0 16px; }
-.dlgm-mount .chat-msg { font-size: 14px; line-height: 1.55; }
 .dlgm-mount .chat-msg.bot { background: #1f2945; border: 0; color: #f3eee0; }
 .dlgm-mount .chat-msg.bot strong, .dlgm-mount .chat-msg.bot em { color: #fff; }
 .dlgm-mount .chat-msg.user { background: #be185d; box-shadow: none; }
 .dlgm-mount .chat-typing .sparkle-text { color: #cfc8b4; }
 .dlgm-mount .chat-input-area { padding: 0; border-top: 0; }
-.dlgm-mount .chat-input-area textarea { background: #1b2238; border: 0; color: #f3eee0; font-size: 15px; }
+.dlgm-mount .chat-input-area textarea { background: #1b2238; border: 0; color: #f3eee0; font: 400 16px/1.5 "Fredoka", "Nunito", sans-serif; min-width: 0; }
 .dlgm-mount .chat-input-area textarea::placeholder { color: #a9b0c0; }
 .dlgm-mount .chat-input-area .chat-send-btn { border-radius: 50%; background: #1b2238; color: #cfc8b4; box-shadow: none; }
 .dlgm-mount .chat-input-area .chat-send-btn.active { background: #be185d; color: #fff; }
 body.light .dlgm-mount > .inline-ai-card, body.light .dlgm-mount > .verse-chat-wrapper { background: #e6e0d2; color: #5c5139; }
 body.light .dlgm-mount .ai-md-content, body.light .dlgm-mount .ai-md-content p, body.light .dlgm-mount .ai-card-close, body.light .dlgm-mount .sparkle-loader .sparkle-text { color: #5c5139; }
 body.light .dlgm-mount .ai-md-content strong, body.light .dlgm-mount .ai-md-content em { color: #2b2318; }
-body.light .dlgm-mount .chat-suggestion-chip, body.light .dlgm-mount .chat-followup-chip, body.light .dlgm-mount .chat-msg.bot, body.light .dlgm-mount .chat-input-area textarea, body.light .dlgm-mount .chat-input-area .chat-send-btn { background: #fffdf7; color: #2b2318; }
+body.light .dlgm-mount .chat-msg.bot, body.light .dlgm-mount .chat-input-area textarea, body.light .dlgm-mount .chat-input-area .chat-send-btn:not(.active) { background: #fffdf7; color: #2b2318; }
+body.light .dlgm-mount .chat-input-area textarea::placeholder { color: #655947; }
+.dlgm-mount .chat-input-area :is(textarea, .chat-send-btn):focus-visible { outline: 2px solid #be185d; outline-offset: 2px; }
 .dlgm-end { text-align: center; color: #a9b0c0; font: 700 16px/1.4 "Fredoka", "Nunito", sans-serif; margin-top: 24px; }
 
 /* split: landscape phone + desktop */

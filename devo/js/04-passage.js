@@ -562,7 +562,7 @@ IMPORTANT: Bold the key theological terms and important words using **double ast
   }
 }
 
-async function toggleVerseChat(key, book, chapter, verse, text, mountEl) {
+async function toggleVerseChat(key, book, chapter, verse, text, mountEl, { showSuggestions = true } = {}) {
   if (mountEl.querySelector(".verse-chat-wrapper")) {
     const verseWrap = mountEl.closest?.(".verse");
     _collapsePanel(mountEl, verseWrap?.querySelector('[data-action="ask"]'), () => {
@@ -583,8 +583,6 @@ async function toggleVerseChat(key, book, chapter, verse, text, mountEl) {
   // History always starts empty on open (we wiped it on the previous close,
   // but be defensive in case the chat was first-opened in a stale path).
   verseChatHistories[key] = [];
-  const hasHistory = false;
-
 
   // In the reader the chat wears the Quick Context card's header (label + ✕);
   // other surfaces (canvas, TTS pause, retell) have their own chrome.
@@ -592,8 +590,8 @@ async function toggleVerseChat(key, book, chapter, verse, text, mountEl) {
   mountEl.innerHTML = `
     <div class="verse-chat-wrapper">
       ${inReader ? `<div class="ai-card-header verse-chat-head"><span class="ai-card-label">Ask</span><button class="ai-card-close" title="Close">✕</button></div>` : ""}
-      <div class="chat-history${hasHistory ? "" : " hidden"}" id="chat-hist-${key}"></div>
-      <div id="chat-empty-${key}" class="${hasHistory ? "hidden" : ""}">
+      <div class="chat-history hidden" id="chat-hist-${key}"></div>
+      ${showSuggestions ? `<div id="chat-empty-${key}">
         <div class="chat-empty-state">
           <span class="material-icons">chat_bubble_outline</span>
           <span class="chat-empty-text">Ask anything about this verse</span>
@@ -602,13 +600,13 @@ async function toggleVerseChat(key, book, chapter, verse, text, mountEl) {
           </div>
         </div>
       </div>
-      <div id="chat-followups-${key}" class="chat-followups" style="display:none"></div>
+      <div id="chat-followups-${key}" class="chat-followups" style="display:none"></div>` : ""}
       <div id="chat-typing-${key}" class="chat-typing" style="display:none">
         ${sparkleLoaderHTML('Thinking…')}
       </div>
       <div class="chat-input-area">
-        <textarea placeholder="Ask about this verse..." id="chat-input-${key}"></textarea>
-        <button class="chat-send-btn" id="chat-send-${key}"><span class="material-icons">send</span></button>
+        <textarea aria-label="Ask about this verse" placeholder="Ask about this verse..." id="chat-input-${key}"></textarea>
+        <button type="button" class="chat-send-btn" id="chat-send-${key}" aria-label="Send question"><span class="material-icons" aria-hidden="true">send</span></button>
       </div>
     </div>
   `;
@@ -625,15 +623,6 @@ async function toggleVerseChat(key, book, chapter, verse, text, mountEl) {
   const followupsEl = document.getElementById(`chat-followups-${key}`);
   const typingEl = document.getElementById(`chat-typing-${key}`);
 
-  // Render existing history if any
-  if (hasHistory) {
-    renderChatHistory(key, histEl);
-    // Show follow-ups if we have them
-    if (window._chatFollowups[key]?.length) {
-      renderFollowups(key);
-    }
-  }
-
   // Update send button active state
   const updateSendState = () => {
     sendBtn.classList.toggle('active', !!input.value.trim());
@@ -641,7 +630,7 @@ async function toggleVerseChat(key, book, chapter, verse, text, mountEl) {
   input.addEventListener('input', updateSendState);
 
   // Fetch suggested questions
-  if (!hasHistory) {
+  if (showSuggestions) {
     fetchSuggestedQuestions(book, chapter, verse, text, key, suggestEl);
   }
 
@@ -681,6 +670,7 @@ RULES:
   }
 
   function renderFollowups(k) {
+    if (!followupsEl) return;
     const chips = window._chatFollowups[k] || [];
     if (!chips.length) { followupsEl.style.display = 'none'; return; }
     followupsEl.style.display = '';
@@ -707,13 +697,13 @@ RULES:
     updateSendState();
 
     // Hide empty state, show history
-    emptyEl.classList.add("hidden");
+    emptyEl?.classList.add("hidden");
     histEl.classList.remove("hidden");
     renderChatHistory(key, histEl);
 
     // Show typing indicator, hide follow-ups
     typingEl.style.display = '';
-    followupsEl.style.display = 'none';
+    if (followupsEl) followupsEl.style.display = 'none';
     histEl.scrollTop = histEl.scrollHeight;
 
     try {

@@ -291,7 +291,7 @@
       if (act === "context") {
         fetchInlineQuickContext({ book: bookName(), chapter: v.chapter, verse: v.verse, text: v.text }, m);
       } else {
-        toggleVerseChat(keyOf(v.book_id, v.chapter, v.verse), bookName(), v.chapter, v.verse, v.text, m);
+        toggleVerseChat(keyOf(v.book_id, v.chapter, v.verse), bookName(), v.chapter, v.verse, v.text, m, { showSuggestions: false });
         m.querySelector(".verse-chat-wrapper")?.insertAdjacentHTML("afterbegin",
           `<div class="ai-card-header"><span class="ai-card-label">Ask</span></div>`);
       }
