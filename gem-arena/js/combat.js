@@ -10,7 +10,7 @@ function hitEnemy(e,base,o){ // o:{x,z,kb,el,bonus,kind}
   const m=mult(o.el,e.el),cr=o.crit||o.kind!=='nova'&&Math.random()<U.crit*.1,sk=o.basic?1:SKM(),dmg=Math.max(1,Math.round(base*ATKM()*sk*(1+.2*U.dmg)*m*(o.bonus||1)*(cr?2+.25*U.critd+(o.crit?.3*Math.max(0,U.leap-1):0):1)*(e.elite&&m<=1?.5:1)*(P.buff&&P.buff.type==='power'?1.5:1)*(G.mode==='story'&&G.stage&&G.stage.pdm||1)*(KAEL&&o.basic?KAEL_BASIC:1)));
   e.hp-=dmg;G.dmg+=dmg;ultGain(o);
   if(e===G.boss)$('bossBar').animate([{transform:'translateX(-5px)'},{transform:'translateX(5px)'},{transform:'none'}],{duration:180});e.flash.value=1;e.ghostWait=.35;e.shakeT=.25;e.pop=1;
-  const dx=e.x-o.x,dz=e.z-o.z,L=Math.hypot(dx,dz)||1,k=o.kb/e.T.size*(e.frozen>0?.3:1);e.kx+=dx/L*k;e.kz+=dz/L*k;
+  const dx=e.x-o.x,dz=e.z-o.z,L=Math.hypot(dx,dz)||1,k=o.kb/e.T.size*(e.frozen>0?.3:1)*(e.state==='wind'||e.state==='dash'?.12:1); /* poise: once it commits, hits do not push it off its attack */e.kx+=dx/L*k;e.kz+=dz/L*k;
   e.body.scale.set(1.18,.8,1.18);
   if(o.acc){e.accD=(e.accN&&!e.accN.dead&&nums.includes(e.accN)?e.accD:0)+dmg;e.accN=holdNum(e.accN,e.x,e.T.size*1.3+.7,e.z,e.accD,'acc',null,.8)}
   else popNum(e.x,e.T.size*1.3+.7,e.z,dmg,cr?'crit':m<1?'resist':'');
