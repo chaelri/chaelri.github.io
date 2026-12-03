@@ -69,12 +69,15 @@ function routeTick(){
 
 let RT_GATE=null;
 function routeGate(){
-  if(!RT_GATE){ // a pane of glass across the path (Minecraft's world border), made of the hero shield's own material: icy 0xaee6ff, additive, double-sided
-    const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');
-    x.fillStyle='#aee6ff';x.fillRect(0,0,128,128);x.strokeStyle='#ffffff';x.lineWidth=7;x.strokeRect(0,0,128,128);
-    const tx=new THREE.CanvasTexture(c);tx.wrapS=tx.wrapT=THREE.RepeatWrapping;tx.colorSpace=THREE.SRGBColorSpace;const W=8.9;tx.repeat.set(W*2/2.2,5/2.2);
-    const m=new THREE.Mesh(new THREE.PlaneGeometry(W*2,5),new THREE.MeshBasicMaterial({map:tx,transparent:true,opacity:.5,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));m.position.y=2.5;
-    RT_GATE=new THREE.Group();RT_GATE.add(m);scene.add(RT_GATE)}
+  if(!RT_GATE){ // the hero shield's look as a wall: a faceted pane (jittered triangles), warm additive glow and white facet edges
+    const W=8.9,geo=new THREE.PlaneGeometry(W*2,5,8,3),pos=geo.attributes.position;
+    for(let i=0;i<pos.count;i++){const x=pos.getX(i),y=pos.getY(i),edge=Math.abs(x)>=W-.01||Math.abs(y)>=2.49;
+      if(!edge){pos.setX(i,x+Math.sin(i*12.9)*.55);pos.setY(i,y+Math.sin(i*7.3)*.5)}pos.setZ(i,Math.sin(i*4.1)*.2)}
+    geo.translate(0,2.5,0);
+    RT_GATE=new THREE.Group();
+    RT_GATE.add(new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0xffe6d8,transparent:true,opacity:.3,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide})));
+    RT_GATE.add(new THREE.LineSegments(new THREE.WireframeGeometry(geo),new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.85,depthWrite:false})));
+    scene.add(RT_GATE)}
   const g=NAV&&NAV.gate;RT_GATE.visible=!!g;if(!g)return;
   RT_GATE.position.set(g.x,0,g.z);RT_GATE.rotation.y=g.ry;
 }
