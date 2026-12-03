@@ -577,7 +577,7 @@ function snapshot() {
         deploy: deploy,
         sessions: sessions,
         cursorIcon: CURSOR_ICON,
-        claudeIcon: CLAUDE_ICON,
+        claudeIcon: CLAUDE_ICON_ORANGE,
         cursor: cursorRow(),
         cursorNote: cursorNote,
         cursorLogo: CURSOR_LOGO,
@@ -710,6 +710,15 @@ function page() {
      it keeps that colour when the usage bar above turns warn or hot. */
   .hero .meter.clock, .row .meter.clock { height: 4px; margin: 4px 0 6px; }
   .meter.clock > i { background: var(--vscode-descriptionForeground); opacity: .7; }
+  .provider { padding: 16px 0; border-bottom: 1px solid var(--vscode-widget-border, var(--track)); }
+  .provider-head { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; }
+  .provider-head img { width: 20px; height: 20px; object-fit: contain; }
+  .provider-head strong { flex: 1; font-size: 13px; font-weight: 600; }
+  button.provider-launch { margin: 0; padding: 4px 8px; border: 1px solid var(--vscode-button-border, var(--track)); border-radius: 4px; color: var(--vscode-foreground); font-size: 12px; }
+  button.provider-launch:hover { background: var(--vscode-toolbar-hoverBackground, var(--track)); text-decoration: none; }
+  button.provider-launch:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 2px; }
+  .provider .row + .row { margin-top: 16px; }
+  .provider .note { line-height: 1.4; }
   .cursor-logo { display: block; width: 48px; height: 48px; margin: 24px auto; border-radius: 11px; }
   .codex-logo { display: block; width: 48px; height: 48px; margin: 24px auto; }
   .vscode-light .codex-logo { filter: invert(1); }
@@ -812,7 +821,6 @@ function page() {
 </style>
 </head>
 <body>
-<img class="logo" src="${CLAUDE_ICON_ORANGE}" alt="Claude">
 <div id="root"></div>
 <script nonce="${nonce}">
   const vscode = acquireVsCodeApi();
@@ -860,28 +868,26 @@ function page() {
       meter(limit.percent, limit.kind) + clockHtml(limit) + footHtml(limit) + '</div>';
   }
 
-  const codexBlock = (data) =>
-    '<hr><img class="codex-logo" src="' + data.codexLogo + '" alt="ChatGPT Plus">' +
-    (data.codex.length
-      ? data.codex.map(rowHtml).join('')
-      : '<div class="note muted">' + esc(data.codexNote || 'No limits reported yet') + '</div>');
+  const provider = (name, icon, action, content) =>
+    '<section class="provider" aria-label="' + esc(name) + ' usage">' +
+    '<div class="provider-head"><img src="' + icon + '" alt=""><strong>' + esc(name) + '</strong>' +
+    '<button class="provider-launch" data-send="' + action + '" title="Open ' + esc(name) + ' CLI">Open</button></div>' + content + '</section>';
 
-  const copilotBlock = (data) =>
-    '<hr><img class="codex-logo" src="' + data.copilotIcon + '" alt="GitHub Copilot">' +
-    (data.copilot.length ? data.copilot.map(rowHtml).join('')
-      : '<div class="note muted">' + esc(data.copilotNote || 'No limits reported yet') + '</div>');
-
-  // Cursor stays folded away until asked for; the choice survives reloads.
-  let cursorOpen = !!(vscode.getState() || {}).cursorOpen;
-  let lastData = null;
-  const cursorBlock = (data) => {
-    lastData = data;
-    return codexBlock(data) + '<hr><button class="fold" data-send="fold" aria-expanded="' + cursorOpen + '">' +
-      (cursorOpen ? 'Hide' : 'Show') + ' Cursor usage</button>' +
-      (cursorOpen
-        ? '<img class="cursor-logo" src="' + data.cursorLogo + '" alt="Cursor">' +
-          (data.cursor ? data.cursor.map(rowHtml).join('') : '<div class="note muted">' + esc(data.cursorNote) + '</div>')
-        : '') + copilotBlock(data);
+  const providerBlocks = (data) => {
+    const claude = data.error
+      ? '<div class="note muted">' + esc(data.error) + '</div>'
+      : data.limits.length ? data.limits.map(rowHtml).join('')
+      : '<div class="note muted">' + (data.loading ? 'Loading usage…' : 'No usage reported yet') + '</div>';
+    const chatgpt = data.codex.length ? data.codex.map(rowHtml).join('')
+      : '<div class="note muted">' + esc(data.codexNote || 'No limits reported yet') + '</div>';
+    const cursor = data.cursor ? data.cursor.map(rowHtml).join('')
+      : '<div class="note muted">' + esc(data.cursorNote || 'Loading Cursor usage…') + '</div>';
+    const copilot = data.copilot.length ? data.copilot.map(rowHtml).join('')
+      : '<div class="note muted">' + esc(data.copilotNote || 'No limits reported yet') + '</div>';
+    return provider('Claude', data.claudeIcon, 'claude', claude) +
+      provider('ChatGPT', data.codexIcon, 'codex', chatgpt) +
+      provider('Cursor', data.cursorIcon, 'cursor', cursor) +
+      provider('Copilot', data.copilotIcon, 'copilot', copilot);
   };
 
   function rowHtml(limit) {
@@ -926,15 +932,7 @@ function page() {
     '<span class="lbl">Bling alert on every reply</span><span class="sw"><i></i></span></button>';
 
   const footerHtml = (data) =>
-    '<div class="bottom"><hr>' +
-    '<button class="cursor-cli primary" data-send="claude" title="New Claude Code session">' +
-    '<img src="' + data.claudeIcon + '" alt="">Claude</button>' +
-    '<button class="cursor-cli" data-send="codex" title="New Codex CLI session on ChatGPT Plus">' +
-    '<img src="' + data.codexIcon + '" alt="">ChatGPT</button>' +
-    '<button class="cursor-cli" data-send="cursor" title="New Cursor CLI session, pinned to Claude">' +
-    '<img src="' + data.cursorIcon + '" alt="">Cursor</button>' +
-    '<button class="cursor-cli copilot" data-send="copilot" title="New GitHub Copilot CLI session">' +
-    '<img src="' + data.copilotIcon + '" alt="">Copilot</button>' +
+    '<div class="bottom">' +
     blingHtml(data.bling) +
     deployHtml(data.deploy) +
     '<div class="footer"><span class="muted">' + esc(data.updated) + '</span>' +
@@ -952,36 +950,7 @@ function page() {
   }
 
   function render(data) {
-    if (data.error) {
-      root.innerHTML =
-        '<div class="notice"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">' +
-        '<path d="M8 1.5 15 14.5H1L8 1.5Zm0 4.2a.8.8 0 0 0-.8.86l.25 3.1a.55.55 0 0 0 1.1 0l.25-3.1A.8.8 0 0 0 8 5.7Z' +
-        'm0 5.6a.85.85 0 1 0 0 1.7.85.85 0 0 0 0-1.7Z"/></svg>' +
-        '<div><p>' + esc(data.error) + '</p>' +
-        '<p class="muted">The endpoint could not be read, so no number is shown — a stale one is never passed off as current.</p>' +
-        '</div></div>' + cursorBlock(data) + sessionsHtml(data.sessions) + footerHtml(data);
-      paint();
-      return;
-    }
-
-    if (!data.limits.length) {
-      root.innerHTML =
-        '<div class="skeleton">' +
-        heroHtml({ percent: 0, label: data.loading ? 'Loading' : 'No data', reset: '', remaining: '' }) +
-        '<hr>' + rowHtml({ percent: 0, label: '\\u2014', reset: '', remaining: '' }) + '</div>' +
-        sessionsHtml(data.sessions) + footerHtml(data);
-      return;
-    }
-
-    const session = data.limits.find((l) => l.kind === 'session');
-    const rest = data.limits.filter((l) => l !== session);
-    root.innerHTML =
-      (session ? heroHtml(session) : '') +
-      (session && rest.length ? '<hr>' : '') +
-      rest.map(rowHtml).join('') +
-      cursorBlock(data) +
-      sessionsHtml(data.sessions) +
-      footerHtml(data);
+    root.innerHTML = providerBlocks(data) + sessionsHtml(data.sessions) + footerHtml(data);
     paint();
   }
 
@@ -1006,14 +975,11 @@ function page() {
   root.addEventListener('click', (event) => {
     const button = event.target.closest('[data-send]');
     if (!button) return;
-    if (button.dataset.send !== 'fold') return vscode.postMessage(button.dataset.send);
-    cursorOpen = !cursorOpen;
-    vscode.setState({ cursorOpen });
-    render(lastData);
+    vscode.postMessage(button.dataset.send);
   });
 
   window.addEventListener('message', (event) => render(event.data));
-  render({ limits: [], loading: true, updated: 'Loading…', error: null, deploy: null, sessions: [] });
+  root.innerHTML = '<div class="note muted">Loading usage…</div>';
 </script>
 </body>
 </html>`;
