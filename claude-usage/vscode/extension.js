@@ -683,6 +683,12 @@ function page() {
   }
   .muted { color: var(--vscode-descriptionForeground); }
 
+  .view-tabs { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 0 8px; border-bottom: 1px solid var(--vscode-widget-border, var(--track)); }
+  button.view-tab { flex: 0 0 auto; margin: 0; padding: 8px; color: var(--vscode-descriptionForeground); border-radius: 8px; font-size: 12px; }
+  button.view-tab[aria-pressed="true"] { color: var(--vscode-foreground); background: var(--vscode-list-activeSelectionBackground, var(--track)); font-weight: 600; }
+  button.view-tab:hover { background: var(--vscode-toolbar-hoverBackground, var(--track)); text-decoration: none; }
+  button.view-tab:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+
   .meter { position: relative; height: 6px; border-radius: 99px; background: var(--track); overflow: hidden; }
   .meter > i {
     position: absolute; inset: 0 auto 0 0;
@@ -873,6 +879,13 @@ function page() {
     '<div class="provider-head"><img src="' + icon + '" alt=""><strong>' + esc(name) + '</strong>' +
     '<button class="provider-launch" data-send="' + action + '" title="Open ' + esc(name) + ' CLI">Open</button></div>' + content + '</section>';
 
+  const views = [['all', 'All'], ['claude', 'Claude'], ['codex', 'ChatGPT'], ['cursor', 'Cursor'], ['copilot', 'Copilot']];
+  const savedView = (vscode.getState() || {}).providerView;
+  let providerView = views.some((view) => view[0] === savedView) ? savedView : 'all';
+  let lastData = null;
+  const viewTabs = () => '<nav class="view-tabs" aria-label="Show usage for">' +
+    views.map(([id, label]) => '<button class="view-tab" data-view="' + id + '" aria-pressed="' + (providerView === id) + '">' + label + '</button>').join('') + '</nav>';
+
   const providerBlocks = (data) => {
     const claude = data.error
       ? '<div class="note muted">' + esc(data.error) + '</div>'
@@ -884,10 +897,14 @@ function page() {
       : '<div class="note muted">' + esc(data.cursorNote || 'Loading Cursor usage…') + '</div>';
     const copilot = data.copilot.length ? data.copilot.map(rowHtml).join('')
       : '<div class="note muted">' + esc(data.copilotNote || 'No limits reported yet') + '</div>';
-    return provider('Claude', data.claudeIcon, 'claude', claude) +
-      provider('ChatGPT', data.codexIcon, 'codex', chatgpt) +
-      provider('Cursor', data.cursorIcon, 'cursor', cursor) +
-      provider('Copilot', data.copilotIcon, 'copilot', copilot);
+    const blocks = [
+      ['claude', 'Claude', data.claudeIcon, claude],
+      ['codex', 'ChatGPT', data.codexIcon, chatgpt],
+      ['cursor', 'Cursor', data.cursorIcon, cursor],
+      ['copilot', 'Copilot', data.copilotIcon, copilot],
+    ];
+    return blocks.filter(([id]) => providerView === 'all' || providerView === id)
+      .map(([id, name, icon, content]) => provider(name, icon, id, content)).join('');
   };
 
   function rowHtml(limit) {
@@ -950,7 +967,8 @@ function page() {
   }
 
   function render(data) {
-    root.innerHTML = providerBlocks(data) + sessionsHtml(data.sessions) + footerHtml(data);
+    lastData = data;
+    root.innerHTML = viewTabs() + providerBlocks(data) + sessionsHtml(data.sessions) + footerHtml(data);
     paint();
   }
 
@@ -973,6 +991,15 @@ function page() {
   setInterval(tick, 30000);
 
   root.addEventListener('click', (event) => {
+    const tab = event.target.closest('[data-view]');
+    if (tab) {
+      providerView = tab.dataset.view;
+      vscode.setState({ ...(vscode.getState() || {}), providerView });
+      render(lastData);
+      const selected = root.querySelector('[data-view="' + providerView + '"]');
+      if (selected) selected.focus();
+      return;
+    }
     const button = event.target.closest('[data-send]');
     if (!button) return;
     vscode.postMessage(button.dataset.send);
