@@ -20,7 +20,7 @@
 // is visible (never a stale number shown as current).
 
 const vscode = require('vscode');
-const { execFile } = require('child_process');
+const { execFile, spawn } = require('child_process');
 const https = require('https');
 const crypto = require('crypto');
 const fs = require('fs');
@@ -377,6 +377,12 @@ async function pickSession() {
 /// Flag file read by bling/on_stop.py (a Claude Code Stop hook): while it
 /// exists, every finished reply pops the 8-bit bling alert.
 const BLING_FLAG = path.join(os.homedir(), 'bling', 'enabled');
+const svgData = (file, color) => 'data:image/svg+xml;base64,' + Buffer.from(
+    fs.readFileSync(path.join(__dirname, 'media', file), 'utf8').replace('<svg ', '<svg fill="' + color + '" ')
+).toString('base64');
+// Mid grey on the outlined button so it reads on light and dark themes; white as the section mark.
+const CODEX_ICON = svgData('openai.svg', '#8E8E93');
+const CODEX_LOGO = svgData('openai.svg', '#FFFFFF');
 const CURSOR_LOGO = 'data:image/png;base64,' + fs.readFileSync(path.join(__dirname, 'media', 'cursor-logo.png')).toString('base64');
 const CURSOR_ICON = 'data:image/png;base64,' + fs.readFileSync(path.join(__dirname, 'media', 'cursor.png')).toString('base64');
 // Same asterisk as the activity bar icon, painted white for the orange primary button.
@@ -419,6 +425,68 @@ function refreshCursor() {
             }
             resolve();
         });
+    });
+}
+
+/// ChatGPT Plus limits, asked from the Codex CLI itself (app-server speaks JSON lines
+/// on stdio), so no token is read here. null = not fetched yet.
+let codexData = null;
+
+function refreshCodex() {
+    return new Promise((resolve) => {
+        const env = { ...process.env, PATH: '/opt/homebrew/bin:/usr/local/bin:' + (process.env.PATH || '') };
+        const child = spawn('codex', ['app-server'], { env, stdio: ['pipe', 'pipe', 'ignore'] });
+        let buffer = '';
+        let done = false;
+        const finish = (data) => {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+            if (data) codexData = data;
+            child.kill();
+            resolve();
+        };
+        const timer = setTimeout(() => finish(null), 30000);
+        const send = (message) => child.stdin.write(JSON.stringify(message) + '\n');
+        child.on('error', () => finish({ error: 'Codex CLI not found' }));
+        child.on('exit', () => finish(null));
+        child.stdin.on('error', () => {});
+        child.stdout.on('data', (chunk) => {
+            const lines = (buffer + chunk).split('\n');
+            buffer = lines.pop();
+            for (const line of lines) {
+                let message;
+                try { message = JSON.parse(line); } catch (_) { continue; }
+                if (message.id === 1) {
+                    send({ method: 'initialized' });
+                    send({ id: 2, method: 'account/rateLimits/read' });
+                } else if (message.id === 2) {
+                    if (message.result) finish({ limits: message.result.rateLimits });
+                    else {
+                        const text = String((message.error && message.error.message) || 'unknown error');
+                        finish({ error: /auth|log ?in/i.test(text) ? 'Not signed in. Run codex login once.' : text });
+                    }
+                }
+            }
+        });
+        send({ id: 1, method: 'initialize', params: { clientInfo: { name: 'claude-usage', version: '1.0.0' } } });
+    });
+}
+
+function codexRows() {
+    const limits = codexData && codexData.limits;
+    if (!limits) return [];
+    return [limits.primary, limits.secondary].filter(Boolean).map((window) => {
+        const weekly = (window.windowDurationMins || 0) >= 1440;
+        const iso = window.resetsAt ? new Date(window.resetsAt * 1000).toISOString() : null;
+        return {
+            kind: weekly ? 'weekly_all' : 'session', cls: 'codex',
+            label: weekly ? 'Weekly' : 'Session · ' + Math.round((window.windowDurationMins || 300) / 60) + ' hr',
+            percent: Math.max(0, Math.min(100, Number(window.usedPercent) || 0)),
+            reset: iso ? resetText(iso) : '',
+            remaining: iso ? remainingText(iso) : '',
+            resetsAt: window.resetsAt ? window.resetsAt * 1000 : null,
+        };
     });
 }
 
@@ -471,6 +539,10 @@ function snapshot() {
         claudeIcon: CLAUDE_ICON,
         cursor: cursorRow(),
         cursorLogo: CURSOR_LOGO,
+        codexIcon: CODEX_ICON,
+        codexLogo: CODEX_LOGO,
+        codex: codexRows(),
+        codexNote: codexData ? codexData.error || '' : 'Loading',
         limits: state.limits.map((limit) => ({
             kind: String(limit.kind || ''),
             label: shortLabelFor(limit),
@@ -495,6 +567,7 @@ class UsagePanel {
         view.webview.onDidReceiveMessage((message) => {
             if (message === 'refresh') refresh();
             if (message === 'cursor') launchCursor();
+            if (message === 'codex') launchCodex();
             if (message === 'claude') launchSession();
             if (message === 'bling') {
                 toggleBling();
@@ -592,6 +665,12 @@ function page() {
   .hero .meter.clock, .row .meter.clock { height: 4px; margin: 4px 0 6px; }
   .meter.clock > i { background: var(--vscode-descriptionForeground); opacity: .7; }
   .cursor-logo { display: block; width: 48px; height: 48px; margin: 24px auto; border-radius: 11px; }
+  .codex-logo { display: block; width: 48px; height: 48px; margin: 24px auto; }
+  .vscode-light .codex-logo { filter: invert(1); }
+  .note { font-size: 12px; }
+  button.fold { width: 100%; margin: 0; padding: 6px 0; }
+  .row.codex .meter > i { background: var(--vscode-foreground); }
+  .row.codex .meter.clock > i { background: var(--vscode-descriptionForeground); }
   .row.cursor .meter > i { background: #fff; }
   .row.cursor .meter.clock > i { background: var(--vscode-descriptionForeground); }
   .hero .foot { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; }
@@ -734,10 +813,24 @@ function page() {
       meter(limit.percent, limit.kind) + clockHtml(limit) + footHtml(limit) + '</div>';
   }
 
-  const cursorBlock = (data) =>
-    data.cursor
-      ? '<hr><img class="cursor-logo" src="' + data.cursorLogo + '" alt="Cursor">' + data.cursor.map(rowHtml).join('')
-      : '';
+  const codexBlock = (data) =>
+    '<hr><img class="codex-logo" src="' + data.codexLogo + '" alt="ChatGPT Plus">' +
+    (data.codex.length
+      ? data.codex.map(rowHtml).join('')
+      : '<div class="note muted">' + esc(data.codexNote || 'No limits reported yet') + '</div>');
+
+  // Cursor stays folded away until asked for; the choice survives reloads.
+  let cursorOpen = !!(vscode.getState() || {}).cursorOpen;
+  let lastData = null;
+  const cursorBlock = (data) => {
+    lastData = data;
+    if (!data.cursor) return codexBlock(data);
+    return codexBlock(data) + '<hr><button class="fold" data-send="fold" aria-expanded="' + cursorOpen + '">' +
+      (cursorOpen ? 'Hide' : 'Show') + ' Cursor usage</button>' +
+      (cursorOpen
+        ? '<img class="cursor-logo" src="' + data.cursorLogo + '" alt="Cursor">' + data.cursor.map(rowHtml).join('')
+        : '');
+  };
 
   function rowHtml(limit) {
     return '<div class="row ' + level(limit.percent) + (limit.cls ? ' ' + limit.cls : '') + '">' +
@@ -784,6 +877,8 @@ function page() {
     '<div class="bottom"><hr>' +
     '<button class="cursor-cli primary" data-send="claude" title="New Claude Code session">' +
     '<img src="' + data.claudeIcon + '" alt="">Claude</button>' +
+    '<button class="cursor-cli" data-send="codex" title="New Codex CLI session on ChatGPT Plus">' +
+    '<img src="' + data.codexIcon + '" alt="">ChatGPT</button>' +
     '<button class="cursor-cli" data-send="cursor" title="New Cursor CLI session, pinned to Claude">' +
     '<img src="' + data.cursorIcon + '" alt="">Cursor</button>' +
     blingHtml(data.bling) +
@@ -856,7 +951,11 @@ function page() {
 
   root.addEventListener('click', (event) => {
     const button = event.target.closest('[data-send]');
-    if (button) vscode.postMessage(button.dataset.send);
+    if (!button) return;
+    if (button.dataset.send !== 'fold') return vscode.postMessage(button.dataset.send);
+    cursorOpen = !cursorOpen;
+    vscode.setState({ cursorOpen });
+    render(lastData);
   });
 
   window.addEventListener('message', (event) => render(event.data));
@@ -1012,6 +1111,7 @@ async function refresh() {
     await refreshDeploy();
     render();
     // Slow on a cold cache (~30s), so it never holds the rest of the panel up.
+    refreshCodex().then(render);
     refreshCursor().then(render);
 }
 
@@ -1024,6 +1124,11 @@ function launchSession() {
         config.get('launchCommand', 'claude --dangerously-skip-permissions'),
         config.get('launchTerminalName', 'claude')
     );
+}
+
+function launchCodex() {
+    const config = vscode.workspace.getConfiguration('claudeUsage');
+    startTerminal(config.get('codexCommand', 'codex'), 'chatgpt');
 }
 
 /// Fallback for when Claude Code hits its limit. Runs cur, the Claude Code-style
@@ -1363,6 +1468,7 @@ function activate(context) {
         vscode.commands.registerCommand('claudeUsage.refresh', refresh),
         vscode.commands.registerCommand('claudeUsage.launch', launchSession),
         vscode.commands.registerCommand('claudeUsage.launchCursor', launchCursor),
+        vscode.commands.registerCommand('claudeUsage.launchCodex', launchCodex),
         vscode.commands.registerCommand('claudeUsage.resumeSession', pickSession),
         vscode.commands.registerCommand('claudeUsage.push', pushAll),
         vscode.commands.registerCommand('claudeUsage.openSettings', () =>

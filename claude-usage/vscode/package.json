@@ -2,7 +2,7 @@
   "name": "claude-usage",
   "displayName": "Claude plan usage",
   "description": "Claude plan usage as a VS Code activity bar icon and status bar percentage.",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "publisher": "chaelri",
   "private": true,
   "license": "MIT",
@@ -39,6 +39,11 @@
       {
         "command": "claudeUsage.launch",
         "title": "Claude Usage: New Claude Session",
+        "icon": "$(terminal)"
+      },
+      {
+        "command": "claudeUsage.launchCodex",
+        "title": "Claude Usage: Open ChatGPT (Codex CLI)",
         "icon": "$(terminal)"
       },
       {
@@ -142,6 +147,11 @@
           "type": "number",
           "default": 100,
           "description": "Ordering within that end of the status bar. Higher numbers sit further LEFT, on both ends."
+        },
+        "claudeUsage.codexCommand": {
+          "type": "string",
+          "default": "codex",
+          "description": "What the ChatGPT button runs."
         }
       }
     }
