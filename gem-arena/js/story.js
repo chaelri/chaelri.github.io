@@ -109,7 +109,7 @@ async function storyPlay(id,withDlg){
 
   const cut=id==='1-1'&&withDlg&&(CTS.force||!(d&&d.n));
   if(cut)await playCutscene(id);else if(withDlg&&!(d&&d.n)&&STORY_DLG[id+'.pre'])await playDialogue(id+'.pre');
-  SS.busy=false;G.mode='story';G.stage=SS.st;startGame();storyBegin();if(cut)cutHandoff();
+  SS.busy=false;G.mode='story';G.stage=SS.st;ENV.setMossGround(id==='1-6');startGame();storyBegin();if(cut)cutHandoff();
 }
 /* pause > restart inside a story run */
 function storyRetry(){finClear();G.mode='story';reset();storyBegin();storyBanner()}

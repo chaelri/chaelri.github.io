@@ -117,11 +117,12 @@ function skyDome(top,hor){
 }
 // ground plane coloured by the same patch noise as the grass, so gaps between blades blend in
 function groundPlane(o,size,y,seg,mask){
-  const g=new THREE.PlaneGeometry(size,size,seg,seg).rotateX(-Math.PI/2);const p=g.attributes.position,c=[],A=col(o.gA),B=col(o.gB),t=new THREE.Color();
-  for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i);const n=fbm(x*.07,z*.07);t.copy(A).lerp(B,clamp((n-.3)*1.6));t.multiplyScalar(.8);
-    if(o.flowers){const f=fbm(x*.11+40,z*.11-7);if(f>.62)t.lerp(col(o.flowers).multiplyScalar(.8),clamp((f-.62)*6)*.8)}
-    c.push(t.r,t.g,t.b)}
+  const g=new THREE.PlaneGeometry(size,size,seg,seg).rotateX(-Math.PI/2);const p=g.attributes.position,c=[],moss=[],A=col(o.gA),B=col(o.gB),MA=col('#3d6b4b'),MB=col('#83a76c'),t=new THREE.Color(),mt=new THREE.Color();
+  for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i);const n=fbm(x*.07,z*.07),blend=clamp((n-.3)*1.6);t.copy(A).lerp(B,blend).multiplyScalar(.8);mt.copy(MA).lerp(MB,blend).multiplyScalar(.8);
+    if(o.flowers){const f=fbm(x*.11+40,z*.11-7);if(f>.62){const flower=col(o.flowers).multiplyScalar(.8),amount=clamp((f-.62)*6)*.8;t.lerp(flower,amount);mt.lerp(flower,amount)}}
+    c.push(t.r,t.g,t.b);moss.push(mt.r,mt.g,mt.b)}
   g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));
+  g.userData.meadowColors=g.attributes.color.array.slice();g.userData.mossColors=new Float32Array(moss);
   const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true}));m.position.y=y;m.receiveShadow=true;
   m.onBeforeCompile=s=>{
     s.uniforms.uLair=U.uLair;
@@ -132,15 +133,15 @@ function groundPlane(o,size,y,seg,mask){
 }
 function grassField(o,count,inside,y=0){
   const mesh=new THREE.InstancedMesh(BLADE,grassMat(),count);mesh.receiveShadow=true;mesh.frustumCulled=false;
-  const M=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),A=col(o.gA),B=col(o.gB),F=o.flowers&&col(o.flowers),t=new THREE.Color();let n=0,guard=0;
+  const M=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),A=col(o.gA),B=col(o.gB),MA=col('#3d6b4b'),MB=col('#83a76c'),F=o.flowers&&col(o.flowers),t=new THREE.Color(),mt=new THREE.Color(),moss=new Float32Array(count*3);let n=0,guard=0;
   while(n<count&&guard++<count*6){const x=rnd(-48,48),z=rnd(-48,48);const k=inside(x,z);if(k<=0)continue;
     const nz=fbm(x*.07,z*.07),tall=.75+.5*fbm(x*.2+3,z*.2)+rnd(-.12,.12);
-    const h=.36*tall*k,w=.187*rnd(.85,1.15);e.set(rnd(-.08,.08),rnd(0,Math.PI*2),rnd(-.08,.08));q.setFromEuler(e);
+    const h=.36*tall*k,w=.17*rnd(.85,1.15);e.set(rnd(-.08,.08),rnd(0,Math.PI*2),rnd(-.08,.08));q.setFromEuler(e);
     M.compose(new THREE.Vector3(x,y,z),q,new THREE.Vector3(w,h,w));mesh.setMatrixAt(n,M);
-    t.copy(A).lerp(B,clamp((nz-.3)*1.6+rnd(-.08,.08)));
-    if(F){const f=fbm(x*.11+40,z*.11-7);if(f>.62&&rand()<clamp((f-.62)*6))t.copy(F).multiplyScalar(rnd(.95,1.1))}
-    mesh.setColorAt(n,t);n++}
-  mesh.count=n;return mesh;
+    const blend=clamp((nz-.3)*1.6+rnd(-.08,.08));t.copy(A).lerp(B,blend);mt.copy(MA).lerp(MB,blend);
+    if(F){const f=fbm(x*.11+40,z*.11-7);if(f>.62&&rand()<clamp((f-.62)*6)){t.copy(F).multiplyScalar(rnd(.95,1.1));mt.copy(t)}}
+    mesh.setColorAt(n,t);moss.set([mt.r,mt.g,mt.b],n*3);n++}
+  mesh.count=n;mesh.userData.meadowColors=mesh.instanceColor.array.slice();mesh.userData.mossColors=moss;return mesh;
 }
 function scatterDaisies(o,grp,inside,y=0){
   const n=Math.round(96*96*o.daisy*(PHONE?.6:1));const g=new THREE.IcosahedronGeometry(.07,0);
@@ -166,16 +167,17 @@ function forest(o,grp,place,count,y=0){
 }
 
 const o={sky:['#9477ac','#e8ae8c'],fog:'#c0a094',hemi:['#f0d6cc','#66783a',1.3],sun:['#ffcf85',1.7,[16,12,-4]], /* day, a notch below the original golden hour so the bloom shows (2026-12-02) */
-     ground:'#536f49',gA:'#3d6b4b',gB:'#83a76c',flowers:'#ffe27a',daisy:.0008,
+     ground:'#85a13f',gA:'#819d40',gB:'#adb95a',flowers:'#ffe27a',daisy:.0008,
      leafTop:'#a1b44d',leafBot:'#476228',trunk:'#64402d',hedge:['#a1b44d','#476228'],edge:'hedge'}
 seed=7;scene.background=col(o.fog);scene.fog=new THREE.Fog(col(o.fog),70,170);scene.add(skyDome(o.sky[0],o.sky[1]));
 hemi.color.copy(col(o.hemi[0]));hemi.groundColor.copy(col(o.hemi[1]));hemi.intensity=o.hemi[2]*1.4;
 sun.color.copy(col(o.sun[0]));sun.intensity=o.sun[1]*1.55;
 const world=new THREE.Group();scene.add(world);
-world.add(groundPlane(o,200,0,120));
-world.add(grassField(o,PHONE?38000:120000,(x,z)=>{const d=Math.max(Math.abs(x),Math.abs(z));return d<36?1:clamp(1-(d-36)/8)}));
+const meadowGround=groundPlane(o,200,0,120),meadowGrass=grassField(o,PHONE?38000:120000,(x,z)=>{const d=Math.max(Math.abs(x),Math.abs(z));return d<36?1:clamp(1-(d-36)/8)});
+world.add(meadowGround,meadowGrass);
 scatterDaisies(o,world,(x,z)=>Math.max(Math.abs(x),Math.abs(z))<ARENA?1:0);
 window.ENV={world,h0:world.children.length};
+ENV.setMossGround=on=>{for(const [obj,attr] of [[meadowGround.geometry,meadowGround.geometry.attributes.color],[meadowGrass,meadowGrass.instanceColor]]){attr.array.set(on?obj.userData.mossColors:obj.userData.meadowColors);attr.needsUpdate=true}};
 ENV.mossFoliage=(group,[start,turn,room])=>{
   const saved=seed,colors={trunk:'#383730',leafTop:'#4c6e46',leafBot:'#1e372e'};
   const tree=treeGeo(53,colors),bush=blobCluster({n:40,rx:1.3,ry:.75,rz:1.18,top:'#607548',bot:'#273e34'});

@@ -84,6 +84,7 @@ function pickCleanup(){
 function menuHero(){G.tCls=G.cls;hero.setPalette(skinOf(G.cls));setWeapon(G.cls);hero.play('idle3')}
 /* the state half of the old showTitle: no run, menus up, the hero idles in the arena */
 function enterMenus(){
+  ENV.setMossGround(false);
   academySet(false);kaelMode(false);
   reset(true);closeMe();if($('settings').style.display==='grid')closeSettings();
   pickCleanup();TM.g.visible=TM.chev.visible=false;bubble.visible=buffRing.visible=false;
