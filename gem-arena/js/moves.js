@@ -77,7 +77,7 @@ function renderActs(){const el=$('acts');if(!el)return;el.innerHTML=P.slots.map(
 $('acts').addEventListener('pointerdown',e=>{const b=e.target.closest('.act');if(b){e.preventDefault();castActive(b.dataset.k)}});
 // a skill pressed while another is still playing waits for it to finish instead of cancelling it
 const skBusy=()=>!!(P.mv||P.xT>0||P.whirlT>0||P.quakeT>0||P.dashT>0||P.stormT>1.2||(G.starCine&&G.starCine.t<1.25)||P.spinT>0);
-function castActive(k){if(!P.alive||G.paused||P.roll>0)return;if(clsOf(k)!==P.weapon)return;if((P.acd[k]||0)>0)return;if(skBusy()){P.qk=k;return}tallyStart();
+function castActive(k){if(heroLocked()||!P.alive||G.paused||P.roll>0)return;if(clsOf(k)!==P.weapon)return;if((P.acd[k]||0)>0)return;if(skBusy()){P.qk=k;return}tallyStart();
   P.acd[k]=ACD[k](U[k])*CDM();P.acdMax=P.acdMax||{};P.acdMax[k]=P.acd[k];P.atkT=-1;P.p0=poseRead();
   if(k==='dashs'){const tg=P.tgt;let dx,dz;if(tg){dx=tg.x-P.x;dz=tg.z-P.z}else{dx=Math.sin(P.face);dz=Math.cos(P.face)}const L=Math.hypot(dx,dz)||1;P.ddx=dx/L;P.ddz=dz/L;P.dashT=.35;P.inv=Math.max(P.inv,.43);P.dHit=new Set();sfx('roll');sfx('swing')}
   if(k==='whirl'){P.whirlT=1.2;P.wtick=0;P.wfx=0;P.wsnd=0;P.wa=0}

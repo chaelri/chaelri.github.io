@@ -112,6 +112,21 @@ function kPick(){let b=null,bd=9;for(const e of enemies){if(!kAlive(e))continue;
    One target only. If it dies early he still finishes the whole sequence on the spot where it fell: all ten cuts, then the X. */
 function kChase(x,z,dt,r=0){const dx=x-P.x,dz=z-P.z,d=Math.hypot(dx,dz)||1;P.face=Math.atan2(dx,dz);if(d>1.6+r){const st=Math.min(26*dt,d-1.6-r);P.x+=dx/d*st;P.z+=dz/d*st}return d<=2.3+r} // r = the target's body radius (the titan is wide)
 function kHold(e,fn){const hp0=e.hp;e.hp+=1e6;fn();const dmg=hp0+1e6-e.hp;e.hp=Math.max(1,hp0-dmg);e.burn=0} // it takes the damage but cannot die until the X
+/* the flurry is a pierce dance (Charlie: like prism step, one target): he streaks THROUGH it, front to back and back again, one clear cut per pass.
+   Every pass leaves its line hanging; after the last one they all flare together, then the thrust. */
+const KPASS=8,KGAP=.19,KDASH=.1,KFAN=[0,.5,-.55,-.8,.85,.65,-.3,.2];
+function kPass(u){const r=kRad(u.tg),i=u.hit;if(u.base===undefined){u.base=Math.atan2(P.x-u.lx,P.z-u.lz);u.segs=[]}
+  const a=u.base+(i%2?0:Math.PI)+KFAN[i%KFAN.length],o={x:clamp(u.lx+Math.sin(a)*(r+2.1),-ARENA+.6,ARENA-.6),z:clamp(u.lz+Math.cos(a)*(r+2.1),-ARENA+.6,ARENA-.6)};if(NAV)navClamp(o,.6);
+  u.pass={t:0,x0:P.x,z0:P.z,x1:o.x,z1:o.z,cut:false};afterimage();sfx('roll');u.hit++}
+function kPassTick(u,dt){const s=u.pass;if(!s)return;s.t+=dt;const k=Math.min(1,s.t/KDASH),dx=s.x1-s.x0,dz=s.z1-s.z0,yaw=Math.atan2(dx,dz);
+  P.x=s.x0+dx*ease(k);P.z=s.z0+dz*ease(k);P.face=yaw;
+  if(!s.cut&&k>=.5){s.cut=true;const e=u.tg,alt=u.hit%2===0,A0=new THREE.Vector3(s.x0,1.15,s.z0),B=new THREE.Vector3(s.x1,1.15,s.z1);
+    P.atkT=0;P.fired=true;P.bk=alt;P.p0=poseRead();P.atkTgt=e;slashFx(false,alt?-.45:.45,1.7,alt?1:-1);
+    stabLine(A0,B,.1,.8);kStreak(u.lx,u.lz,yaw,7,.75,.45,1.15,alt?0xffd9a0:0xff7a45);u.segs.push([A0,B]);
+    if(kAlive(e))kHold(e,()=>hitEnemy(e,60,{x:s.x0,z:s.z0,kb:.6,el:'fire',bonus:1,kind:'sword'}));
+    for(let j=0;j<6;j++)ember(u.lx+rnd(-.5,.5),rnd(.5,1.8),u.lz+rnd(-.5,.5));hs(.045);G.slowmo=Math.max(G.slowmo||0,.07);shake=Math.max(shake,.22);sfx('swing');sfx('hit',true)}
+  if(k>=1){afterimage();u.pass=null;P.face=Math.atan2(u.lx-P.x,u.lz-P.z)}}
+function kFlare(u){(u.segs||[]).forEach(([a,b],i)=>stabLine(a,b,.3,.5,i*.018));ringFx(u.lx,u.lz,0xffa23c,.4,5,.55,.9);$('flash').animate([{opacity:.3},{opacity:0}],{duration:300});hs(.12);shake=Math.max(shake,.55);sfx('nova')}
 function kFlurryHit(u){const e=u.tg;P.face=Math.atan2(u.lx-P.x,u.lz-P.z);const alt=u.hit%2===1;slashFx(false,alt?-.4:.4,1.5,alt?1:-1);
   P.atkT=0;P.fired=true;P.bk=alt;P.p0=poseRead();P.atkTgt=e;if(kAlive(e))kHold(e,()=>hitEnemy(e,48,{x:P.x,z:P.z,kb:1.2,el:'fire',bonus:1,kind:'sword'}));hs(.03);shake=Math.max(shake,.15);sfx('swing');u.hit++}
 /* the X at the end, four looks to choose from (KA.xv): 1 small crescent X, 2 sharp line X, 3 carved ground X, 4 reveal X (thin lines appear, then burst) */
@@ -142,7 +157,7 @@ function kPokeTick(m){const e=m.foe,live=e&&e.state!=='dead'&&e.state!=='spawn';
     hs(.035);shake=Math.max(shake,.25);sfx('slam')})}
 function kStab(u){const e=u.tg;const dx=u.lx-P.x,dz=u.lz-P.z,d=Math.hypot(dx,dz)||1;P.face=Math.atan2(dx,dz);
   if(kAlive(e)){stabFx(e,P.x,P.z,dx/d,dz/d);hitEnemy(e,340,{x:P.x,z:P.z,kb:6,el:'fire',bonus:1,kind:'sword'});e.stun=Math.max(e.stun||0,1)}else kStreak(P.x+dx/2,P.z+dz/2,P.face,d+1.5,.9,.3,1.15);
-  hs(.24);shake=Math.max(shake,.7);sfx('slam');sfx('swing');kFlash(.22);G.slowmo=.35;setTimeout(()=>kVig(false),450)} // impact: a hard freeze, a flash, then a slow tail
+  hs(.24);shake=Math.max(shake,.7);sfx('slam');sfx('swing');kFlash(.22);G.slowmo=.35;P.lockT=P.poseT=1.35;P.inv=Math.max(P.inv,1.6); /* he stays on that last hit, planted and extended, before control comes back */setTimeout(()=>kVig(false),450)} // impact: a hard freeze, a flash, then a slow tail
 function kStartStab(u){if(kAlive(u.tg))P.tgt=u.tg;startMove('kstab');P.mv.lv=3;P.face=Math.atan2(u.lx-P.x,u.lz-P.z);G.slowmo=.5;kVig(true);u.stab=true} // the focus: everything slows and the edges close in while he lunges
 function kEndFlurry(){kVig(false);if(KA.cam&&KA.ult&&KA.ult.cp)KA.camOut={cp:KA.ult.cp.clone(),cl:KA.ult.cl.clone(),cf:KA.ult.cf,t:0};G.noAttack=false;if(KA.len0!==undefined){WEAP.sword.len=KA.len0;KA.len0=undefined}KA.ult=null}
 const KU={
@@ -185,8 +200,11 @@ function kaelTick(dt,raw){
     if(e.kSlow>G.time&&e.kpx!==undefined){e.x-=(e.x-e.kpx)*.45;e.z-=(e.z-e.kpz)*.45}e.kpx=e.x;e.kpz=e.z}
   if(KA.ult){const u=KA.ult;u.t+=(raw||dt);for(const e of u.ev)if(!e.d&&u.t>=e.t){e.d=true;e.f()}if(u.type==='F'){u.acc-=dt;P.inv=Math.max(P.inv,.3); // invulnerable for the whole ultimate
       if(kAlive(u.tg)){u.lx=u.tg.x;u.lz=u.tg.z;if(u.phase==='flurry'&&u.tg.hp<1)u.tg.hp=1}
-      if(u.phase==='flurry'){const near=kChase(u.lx,u.lz,dt,kRad(u.tg));if(near&&u.acc<=0){u.acc=.1;kFlurryHit(u)}if(u.hit>=10){u.phase='cross';u.acc=.16}}
-      else if(u.phase==='cross'&&!u.done){u.cw+=dt;const near=kChase(u.lx,u.lz,dt,kRad(u.tg));if(u.acc<=0&&(near||u.cw>.9)){u.done=true;kStartStab(u);setTimeout(kEndFlurry,520)}}}
+      if(u.phase==='flurry'){
+        if(!u.hit){if(kChase(u.lx,u.lz,dt,kRad(u.tg))&&u.acc<=0){u.acc=KGAP;kPass(u)}} // run in, then the passes
+        else if(!u.pass&&u.acc<=0){if(u.hit<KPASS){u.acc=KGAP;kPass(u)}else{u.phase='cross';u.acc=.34;kFlare(u)}}
+        kPassTick(u,dt)}
+      else if(u.phase==='cross'&&!u.done){u.cw+=dt;const near=kChase(u.lx,u.lz,dt,kRad(u.tg));if(u.acc<=0&&(near||u.cw>.9)){u.done=true;kStartStab(u);setTimeout(kEndFlurry,1150)}}}
     else if(!P.mv&&u.t>.4)KA.ult=null}
 }
 /* the ultimate's camera, three shots that follow what is happening:
@@ -201,8 +219,8 @@ function kaelCam(LK,dt){
   const u=KA.ult;if(!u||u.type!=='F')return;
   const tx=u.lx,tz=u.lz;let dx=tx-P.x,dz=tz-P.z;const d=Math.hypot(dx,dz)||1;dx/=d;dz/=d;const Lx=dz,Lz=-dx,Mx=(P.x+tx)/2,Mz=(P.z+tz)/2;let p,l,fov;
   if(u.phase==='flurry'&&u.hit===0&&d>2.6){p=[P.x+Math.sin(YAW+.45)*7.5,2.6,P.z+Math.cos(YAW+.45)*7.5];l=[P.x+dx*3,1.1,P.z+dz*3];fov=34} // stays on the normal camera's side, only lower and closer, so the start never spins the view
-  else if(u.phase==='flurry'){const ph=YAW-1.1+(u.hit/10)*1.1;u.ph1=ph;p=[Mx+Math.sin(ph)*9,3.6,Mz+Math.cos(ph)*9]; /* the orbit ends exactly on the normal camera's side, so nothing swings round when it hands back */
-   l=[Mx,1.2,Mz];fov=30}
+  else if(u.phase==='flurry'){const ph=YAW-1.1+(u.hit/KPASS)*1.1;u.ph1=ph;p=[tx+Math.sin(ph)*10.5,4.6,tz+Math.cos(ph)*10.5]; /* the orbit ends exactly on the normal camera's side, so nothing swings round when it hands back */
+   l=[tx,1.2,tz];fov=31} // centred on the enemy: he crosses the frame, the camera does not chase him
   else{const ph=YAW;p=[tx+Math.sin(ph)*7.6,2.7,tz+Math.cos(ph)*7.6];l=[tx,1.2,tz];fov=26} // the thrust: close and tight on the enemy // the X shot sits on the normal camera's line, so going home is only a zoom and a tilt, no rotation
   const T=new THREE.Vector3(...p),L=new THREE.Vector3(...l),k=1-Math.exp(-9*dt);
   if(!u.cp){u.cp=camera.position.clone();u.cl=LK.clone();u.cf=30}u.cp.lerp(T,k);u.cl.lerp(L,k);u.cf+=(fov-u.cf)*k;

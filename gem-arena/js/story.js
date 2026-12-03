@@ -67,7 +67,7 @@ function storyFinal(e){
 }
 const FIN_HOLD=.6;
 function storyHold(e){
-  e.finHeld=true;e.hp=0;e.state='dead';e.bar.scale.setScalar(0);e.flash.value=1;
+  e.finHeld=true;P.poseT=2.4;e.hp=0;e.state='dead';e.bar.scale.setScalar(0);e.flash.value=1;
   if(e.tele){scene.remove(e.tele.g);e.tele=null}if(e.slamRing){scene.remove(e.slamRing);e.slamRing=null}if(e.line){scene.remove(e.line);e.line=null}if(e.sg)e.sg.g.visible=false;
   const hold=FIN.hold[FIN.v]||FIN_HOLD;SS.fin={e,x:e.x,z:e.z,t0:performance.now()};P.inv=99;hitStop=Math.max(hitStop,hold);finStart(e);
   finT(()=>{e.flash.value=.15},.12); // one white blink, then the monster is visible again for the rest of the holdshake=Math.max(shake,.25);sfx('slam');
