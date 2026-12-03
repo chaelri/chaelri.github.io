@@ -18,7 +18,7 @@ function navRefresh(){
   const N=NAV,k=N.k,P0=N.pts,segs=[];
   for(let j=0;j<=k;j++){
     const a=P0[j],b=P0[j+1];let bx=b.x,bz=b.z,br=b.r;
-    if(j===k&&k<N.n-1){const dx=b.x-a.x,dz=b.z-a.z,L=Math.hypot(dx,dz),cut=Math.max(0,L-b.r-1.5);bx=a.x+dx/L*cut;bz=a.z+dz/L*cut;br=a.r;N.gate={x:b.x-dx/L*1.5,z:b.z-dz/L*1.5,ry:Math.atan2(dx,dz),w:b.r}}
+    if(j===k&&k<N.n-1){const dx=b.x-a.x,dz=b.z-a.z,L=Math.hypot(dx,dz);N.gate={x:b.x-dx/L*1.5,z:b.z-dz/L*1.5,ux:dx/L,uz:dz/L,ry:Math.atan2(dx,dz),w:b.r+.9}}
     if(j===k&&k>=N.n-1)N.gate=null;
     segs.push({ax:a.x,az:a.z,ar:a.r,bx:bx,bz:bz,br:br})}
   N.segs=segs;routeGate();
@@ -29,12 +29,13 @@ function navClamp(o,m){
     const dx=s.bx-s.ax,dz=s.bz-s.az,L2=dx*dx+dz*dz||1,t=clamp(((o.x-s.ax)*dx+(o.z-s.az)*dz)/L2),cx=s.ax+dx*t,cz=s.az+dz*t,r=s.ar+(s.br-s.ar)*t,d=Math.hypot(o.x-cx,o.z-cz);
     if(d-r<best){best=d-r;bx=cx;bz=cz;br=r;if(o===P)NAV.near=s}}
   if(best+m>0){const dx=o.x-bx,dz=o.z-bz,d=Math.hypot(dx,dz)||1,r=Math.max(1,br-m);o.x=bx+dx/d*r;o.z=bz+dz/d*r}
+  const g=NAV.gate;if(g){const s=(o.x-g.x)*g.ux+(o.z-g.z)*g.uz+m;if(s>0){o.x-=g.ux*s;o.z-=g.uz*s}} // the closed gate is a flat plane across the whole path, so there is no gap beside it
 }
 /* the camera turns so the way forward points up the screen (a little off-axis, like the old 45 degree view) */
 function routeYaw(s){return Math.atan2(s.ax-s.bx,s.az-s.bz)+.5}
-function routeCam(dt){const s=NAV.near;if(s)YAW=angLerp(YAW,routeYaw(s),1-Math.exp(-2.2*dt))}
+function routeCam(dt){const s=NAV.near;if(!s)return;const d=((routeYaw(s)-YAW+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI,st=d*(1-Math.exp(-1*dt)),mx=.45*dt;YAW+=Math.max(-mx,Math.min(mx,st))} // slow and smooth: eased, and never faster than about 26 degrees a second
 function navPick(from,to,lat){ // a point along the stretch, from..to as a fraction, sideways within lat of the radius
-  const s=NAV.segs[NAV.segs.length-1],u=rnd(from,to),dx=s.bx-s.ax,dz=s.bz-s.az,L=Math.hypot(dx,dz)||1,r=s.ar+(s.br-s.ar)*u,off=rnd(-lat,lat)*r;
+  const s=NAV.segs[NAV.segs.length-1],dx=s.bx-s.ax,dz=s.bz-s.az,L=Math.hypot(dx,dz)||1,u=rnd(from,NAV.gate?Math.min(to,(L-3.5)/L):to),r=s.ar+(s.br-s.ar)*u,off=rnd(-lat,lat)*r;
   return[s.ax+dx*u-dz/L*off,s.az+dz*u+dx/L*off];
 }
 function navSpawn(){let p=navPick(.35,1,.75);for(let i=0;i<12;i++){if(Math.hypot(p[0]-P.x,p[1]-P.z)>10)break;p=navPick(.35,1,.75)}return p}
@@ -68,14 +69,14 @@ function routeTick(){
 
 let RT_GATE=null;
 function routeGate(){
-  if(!RT_GATE){RT_GATE=new THREE.Group();
-    const gold=gemMat('#fbd36f','#b9801e',1),glass=new THREE.MeshBasicMaterial({color:0xf3a0ab,transparent:true,opacity:.38,depthWrite:false,side:THREE.DoubleSide});
-    const wall=new THREE.Mesh(new THREE.BoxGeometry(2,4.2,.25),glass);wall.position.y=2.1;wall.name='wall';RT_GATE.add(wall);
-    for(const s of[-1,1]){const p=new THREE.Mesh(new THREE.BoxGeometry(.9,5,.9),gold);p.position.set(s,2.5,0);p.name='pl'+s;p.castShadow=true;RT_GATE.add(p)}
+  if(!RT_GATE){ // a fence of tall gems packed edge to edge across the whole path, drawn like the rest of the world (flat gem shading + dark outline)
+    RT_GATE=new THREE.Group();const mt=[gemMat('#b6ecf5','#4a9fc0',.6),gemMat('#9fd0f5','#3b73b8',.6)],ol=new THREE.MeshBasicMaterial({color:0x1c1315,side:THREE.BackSide}),G0=new THREE.OctahedronGeometry(1),W=8.9,n=Math.ceil(W*2/1.5);
+    for(let i=0;i<n;i++){const x=-W+(i+.5)*(2*W/n),h=2.5+(i%3)*.35;
+      const m=new THREE.Mesh(G0,mt[i%2]);m.scale.set(1.05,h,.55);m.position.set(x,h,0);m.castShadow=true;
+      const o=new THREE.Mesh(G0,ol);o.scale.set(1.05+.12,h+.12,.55+.12);o.position.copy(m.position);RT_GATE.add(o,m)}
     scene.add(RT_GATE)}
   const g=NAV&&NAV.gate;RT_GATE.visible=!!g;if(!g)return;
   RT_GATE.position.set(g.x,0,g.z);RT_GATE.rotation.y=g.ry;
-  RT_GATE.getObjectByName('wall').scale.x=g.w;RT_GATE.getObjectByName('pl-1').position.x=-g.w;RT_GATE.getObjectByName('pl1').position.x=g.w;
 }
 
 /* ---- the academy along the route: low wall on both sides, halls and towers behind it, a stone path down the middle ---- */
