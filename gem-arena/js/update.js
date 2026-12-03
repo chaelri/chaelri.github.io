@@ -213,7 +213,7 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);if(KAEL)kaelTick(dt,raw);if(AC
         else if(T.tele){mv=d>8?T.speed*slow:d<5?-T.speed*.7*slow:0;if(d<T.reach&&e.cd<=0&&P.alive){e.state='wind';e.t=0;e.atk='tele';e.tele=teleMake(e,dx,dz);sfx('rumble')}}
         else if(T.ram){mv=d>9?T.speed*slow:d<4?-T.speed*.6*slow:0;if(d<T.reach&&e.cd<=0&&P.alive){const L=d||1;e.state='wind';e.t=0;e.atk='charge';e.cdx=dx/L;e.cdz=dz/L;e.face=Math.atan2(dx,dz);e.line=lineFx(e);sfx('rumble')}}
         else{mv=d>T.reach*.7?T.speed*slow:0;if(d<T.reach&&e.cd<=0&&P.alive){e.state='wind';e.t=0;e.atk=T.slam?'slam':'dash';if(T.slam){e.slamRing=dangerDisc(e.x,e.z,T.reach,T.wind/slow);sfx('rumble')}}}}
-      else if(e.state==='wind'){const wl=T.wind/slow*(T.boss&&e.atk==='dash'?(e.quick?.35:.7):1),k3=clamp(e.t/wl);e.body.rotation.x=-.3*ease(k3);e.body.position.x=Math.sin(e.t*60)*.05*k3*T.size;
+      else if(e.state==='wind'){const wl=T.wind/slow*(T.boss&&e.atk==='dash'?(e.quick?.35:.7):1),k3=(e.wl=wl,clamp(e.t/wl));e.body.rotation.x=-.3*ease(k3);e.body.position.x=Math.sin(e.t*60)*.05*k3*T.size;
         if(e.atk==='spit'||e.atk==='burst'||e.atk==='spiral'||e.atk==='rain'||e.atk==='summon')e.flash.value=Math.max(e.flash.value,.4*k3);if(e.line)lineTick(e.line,k3,e.t);if(e.tele)teleTick(e.tele,k3,e.t);
         if(e.t>=wl){e.body.position.x=0;
           if(e.atk==='slam'){if(d<T.reach+.4)hurtPlayer(Math.round(T.dmg*e.dm),e.x,e.z,e.el);ringFx(e.x,e.z,0xffffff,.5,T.reach*1.2,.3,.7);shake=Math.max(shake,T.boss?.4:.22);sfx('slam');e.state='recover';e.t=0;e.cd=T.boss?1.6:2.2;if(e.slamRing){scene.remove(e.slamRing);e.slamRing=null}}
@@ -254,6 +254,7 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);if(KAEL)kaelTick(dt,raw);if(AC
     e.flash.value=Math.max(0,e.flash.value-(e.bf||0)-dt*5);e.bf=e.burn>0?Math.random()*.08:0;e.flash.value+=e.bf; // burn flicker replaces last frame's instead of stacking (it used to build up to solid white)
     if(e.slamRing)e.slamRing.position.set(e.x,.03,e.z);
     if(e.aura&&e.state!=='spawn'){e.smT=(e.smT||0)-dt;if(e.smT<=0){e.smT=.17/e.aura;smoke(e)}}
+    sigTick(e);
     // health bar: always on, shakes when hit, white chunk drains after a beat, pops in size
     const f=clamp(e.hp/e.max);if(e.ghostWait>0)e.ghostWait-=dt;else e.ghost=Math.max(e.hp,e.ghost-e.max*1.2*dt);
     const g2=clamp(e.ghost/e.max),bu=e.fill.material.uniforms;drawEnemyLayers(e,f,g2,e.pmark>0?Math.max(0,(e.hp-e.pmark)/e.max):2);bu.uPop.value=e.pop>.5?1:0;bu.uStyle.value=HPS;bu.uN.value=HPS===7?Math.min(14,Math.max(3,Math.round(e.max/20))):HPS===5?7:8;

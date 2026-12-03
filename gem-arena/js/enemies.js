@@ -70,6 +70,24 @@ function drawEnemyLayers(e,f,g,mark){const u=e.fill.material.uniforms,n=e.layers
   if(n<2||e.layer===i)return;if(e.layer>i)e.pop=1.8;e.layer=i;
   u.uA.value.set(BOSS_LAYERS[i]);u.uB.value.set(BOSS_LAYERS[i]).multiplyScalar(.35);u.uHas.value=i?1:0;if(i)u.uUnder.value.set(BOSS_LAYERS[i-1]);
   if(!e.tag){e.tag=new THREE.Mesh(barG,layerTag(1));e.tag.scale.set(.66,.44,1);e.tag.position.x=BAR_W/2+.42;e.tag.renderOrder=7;e.inner.add(e.tag)}e.tag.material=layerTag(i+1)}
+// ---- attack signal ("gem glint"): the last half second of a wind-up shines. GOLD = quick hit, roll through it. RED = heavy, get clear.
+// A glow and a four-point glint flash on the monster while a hex ring closes on its feet; the ring meets the body as the hit lands.
+const SIG={gold:{hex:0xffc43d,f:1500,f2:2300},red:{hex:0xff2d48,f:520,f2:980}},SIG_LEAD=.55,sigHex=new THREE.RingGeometry(.84,1,6);
+const sigTex=draw=>{const c=document.createElement('canvas');c.width=c.height=128;draw(c.getContext('2d'));const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t};
+const sigGlow=sigTex(x=>{const g=x.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'rgba(255,255,255,.95)');g.addColorStop(.45,'rgba(255,255,255,.45)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,128,128)});
+const sigStar={};
+function sigStarTex(k){return sigStar[k]||(sigStar[k]=sigTex(x=>{const star=(R,r)=>{x.beginPath();for(let i=0;i<8;i++){const a=i*Math.PI/4,d=i%2?r:i%4?R*.62:R;x.lineTo(64+Math.sin(a)*d,64-Math.cos(a)*d)}x.closePath()};
+  star(60,13);x.lineJoin='round';x.lineWidth=8;x.strokeStyle='#1c1315';x.stroke();x.fillStyle='#'+SIG[k].hex.toString(16).padStart(6,'0');x.fill();star(30,7);x.fillStyle='#fff';x.fill()}))}
+function sigMake(e){const g=new THREE.Group(),sp=(map,add)=>{const s=new THREE.Sprite(new THREE.SpriteMaterial({map,transparent:true,depthTest:false,depthWrite:false,blending:add?THREE.AdditiveBlending:THREE.NormalBlending}));s.renderOrder=add?5:8;g.add(s);return s};
+  const glow=sp(sigGlow,true),star=sp(null,false),ring=new THREE.Mesh(sigHex,new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide}));ring.rotation.x=-Math.PI/2;ring.position.y=.09;g.add(ring);e.g.add(g);return{g,glow,star,ring,on:false}}
+function sigTick(e){const lead=Math.min(SIG_LEAD,e.wl||SIG_LEAD),on=e.state==='wind'&&e.atk!=='summon'&&e.wl-e.t<=lead&&!G.starCine;
+  if(!on){if(e.sg){e.sg.g.visible=false;e.sg.on=false}return}
+  const s=e.sg||(e.sg=sigMake(e)),k=e.atk==='dash'||e.atk==='spit'?'gold':'red',p=clamp(1-(e.wl-e.t)/lead),sz=e.T.size,r=e.T.r;
+  if(!s.on){s.on=true;s.g.visible=true;s.star.material.map=sigStarTex(k);s.star.material.needsUpdate=true;s.glow.material.color.setHex(SIG[k].hex);s.ring.material.color.setHex(SIG[k].hex);tone({type:'triangle',f:SIG[k].f,f2:SIG[k].f2,dur:.11,vol:.13})}
+  const pop=1+1.4*Math.max(0,1-p*4);
+  s.glow.position.y=sz*.6;s.glow.scale.setScalar((r*3.4+.6)*pop);s.glow.material.opacity=.55+.35*Math.abs(Math.sin(p*Math.PI*3));
+  s.star.position.y=sz*1.2+1.35;s.star.scale.setScalar((.9+sz*.22)*pop);s.star.material.rotation=(1-p)*1.4;
+  s.ring.scale.setScalar(r*(1.15+2.1*(1-p)));s.ring.rotation.z=p*1.6;s.ring.material.opacity=.45+.55*p}
 function barMat(el,elite){return new THREE.ShaderMaterial({vertexShader:BAR_VS,fragmentShader:BAR_FS,depthTest:false,
   uniforms:{uMark:{value:2},uT:GU.uT,uFill:{value:1},uGhost:{value:1},uPop:{value:0},uStyle:{value:HPS},uAsp:{value:(BAR_W+.12)/(BAR_H+.12)},uElite:{value:elite?1:0},uN:{value:8},uA:{value:new THREE.Color('#f0506b')},uB:{value:new THREE.Color('#8a1c2a')},uUnder:{value:new THREE.Color()},uHas:{value:0},uPlain:{value:0}}})}
 let enemies=[],arrows=[],fx=[],shards=[],nums=[],drops=[];

@@ -48,10 +48,15 @@ function crackRock(r){r.cr++;r.crT=r.cr/3; // cracks are drawn by the rock shade
   r.g.children.slice(0,4).forEach((m,i)=>{if(i){m.position.copy(r.base[i]).multiplyScalar(1+.12*r.cr);m.rotation.z+=rnd(-.08,.08)}});
   for(let i=0;i<6;i++){const m=new THREE.Mesh(shardG,gemMat(r.col[0],r.col[1],1)),a=Math.random()*Math.PI*2,sp=rnd(1.5,3.5);m.position.set(r.x,rnd(.6,1.8),r.z);m.scale.setScalar(rnd(.5,.9));scene.add(m);shards.push({m,vx:Math.cos(a)*sp,vz:Math.sin(a)*sp,vy:rnd(2,4),rx:rnd(-6,6),rz:rnd(-6,6),t:0,life:rnd(.5,.8)})}
   ringFx(r.x,r.z,new THREE.Color(r.col[0]).getHex(),.3,r.T.r+.8,.25,.7);sfx('shatter',false)}
-function hitRock(r,dmg){if(r.state==='dead')return;r.hp-=dmg;r.flash.value=.8;r.shakeT=.2;r.bar.visible=true;{const f=r.hp/r.max,st=f<.25?3:f<.55?2:f<.85?1:0;while(r.hp>0&&r.cr<st)crackRock(r)}popNum(r.x,2.6,r.z,Math.round(dmg),'');sfx('hit',false);
+const rockTags={};
+function rockTag(r){const txt=r.buff?(BUFFS[r.buff]?BUFFS[r.buff][0]:'random buff'):G.mode==='story'?'heal':'xp',col=ROCK_COL[r.buff||'none'][0],key=txt+col;
+  const t=rockTags[key]||(rockTags[key]=(()=>{const c=document.createElement('canvas');c.width=384;c.height=72;const x=c.getContext('2d');x.font='700 46px Fredoka,system-ui,sans-serif';x.textAlign='center';x.textBaseline='middle';x.lineJoin='round';x.lineWidth=12;x.strokeStyle='#1c1315';x.strokeText(txt,192,38);x.fillStyle=col;x.fillText(txt,192,38);const m=new THREE.CanvasTexture(c);m.colorSpace=THREE.SRGBColorSpace;return new THREE.MeshBasicMaterial({map:m,transparent:true,depthTest:false,depthWrite:false})})());
+  const m=new THREE.Mesh(barG,t);m.scale.set(2.4,.45,1);m.position.y=.42;m.renderOrder=8;r.bar.add(m);r.tag=m}
+function hitRock(r,dmg){if(r.state==='dead')return;if(!r.tag)rockTag(r);r.hp-=dmg;r.flash.value=.8;r.shakeT=.2;r.bar.visible=true;{const f=r.hp/r.max,st=f<.25?3:f<.55?2:f<.85?1:0;while(r.hp>0&&r.cr<st)crackRock(r)}popNum(r.x,2.6,r.z,Math.round(dmg),'');sfx('hit',false);
   if(r.hp<=0){r.state='dead';scene.remove(r.g);rocks=rocks.filter(o=>o!==r);sfx('shatter');shake=Math.max(shake,.12);
     for(let i=0;i<10;i++){const m=new THREE.Mesh(shardG,gemMat(r.col[0],r.col[1],1));const a=Math.random()*Math.PI*2,sp=rnd(2,5);m.position.set(r.x,rnd(.4,1.6),r.z);m.scale.setScalar(rnd(.8,1.4));scene.add(m);shards.push({m,vx:Math.cos(a)*sp,vz:Math.sin(a)*sp,vy:rnd(3,6),rx:rnd(-6,6),rz:rnd(-6,6),t:0,life:rnd(.9,1.3)})}
-    if(r.sz>1.2||Math.random()<.4)spawnDrop(r.x,r.z);for(let i=0;i<(r.sz>1.2?12:r.sz<1?3:6);i++)spawnXpOrb(r.x,r.z);if(r.buff)grantBuff(r.buff)}}
+    const story=G.mode==='story'; // no levels in story, so no xp orbs and the plain rock always pays a heal
+    if(r.sz>1.2||(story&&!r.buff)||Math.random()<.4)spawnDrop(r.x,r.z);if(!story)for(let i=0;i<(r.sz>1.2?12:r.sz<1?3:6);i++)spawnXpOrb(r.x,r.z);if(r.buff)grantBuff(r.buff)}}
 
 // ram charge warning: a red lane on the floor from the ram to the wall
 const laneG=new THREE.PlaneGeometry(1,1);
