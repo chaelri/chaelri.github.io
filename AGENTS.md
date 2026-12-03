@@ -1,0 +1,34 @@
+# AGENTS.md — handover for Codex (and any non-Claude agent)
+
+Charlie uses Claude Code as the main agent and Codex CLI to extend usage limits. There is **one** set of rules, written for Claude. Do not copy rules into this file; follow the originals.
+
+## Do this first, every session
+
+1. Read `CLAUDE.md` in this folder in full and follow it as your own instructions. If you start inside a subproject, read that folder's `CLAUDE.md` too.
+2. A line starting with `@` inside a `CLAUDE.md` is an import. Open that file.
+3. Read the shared memory index `~/.claude/projects/-Users-charliecayno-chaelri-github-io/memory/MEMORY.md`. Open a linked file when the task touches its topic. These are Charlie's standing rules.
+
+## Hard rules (even before you finish reading)
+
+- Reply in English, even when Charlie writes in Tagalog or Taglish.
+- After a change: commit only the files you touched, then `git push` without asking. If rejected, `git pull --rebase` and push again.
+- Confirm before anything destructive (recursive deletes, hard resets, deleting data). Claude's hook guards do not run for you.
+- Never touch `/kain` data. Never test devo with a sync username (`charlie`, `karla`), it writes to the live database.
+- Lean usage: grep first, read narrowly, keep replies short.
+
+## Translating Claude-only features
+
+| CLAUDE.md or memory says | You do |
+|---|---|
+| Invoke a skill (`charlie-design`, `design-audit`, `house-style`) | Read `.claude/skills/<name>/SKILL.md` and follow it |
+| A slash command (`/sync-knowledge`, `/handoff`) | Read `.claude/commands/<name>.md` and follow it |
+| cic / Claude in Chrome | Use your own browser tool if you have one. If not, say the check was skipped |
+| tlw with `run_in_background` | You are not woken on exit: keep `tools/tlw/serve.py` in the foreground and wait for it |
+| Hooks in `.claude/settings.json` | They do not run. Apply their intent yourself |
+| "Models" section (Sonnet) | Ignore, it is Claude-only |
+| Claude co-author line on commits | Do not add it |
+
+## Shared state
+
+- Save new memories to the memory folder above: one fact per file with frontmatter, plus a one-line pointer in `MEMORY.md`. Update an existing file instead of duplicating it.
+- If `HANDOFF.md` exists, read it before continuing someone else's task. When Charlie asks for a handoff, follow `.claude/commands/handoff.md`.

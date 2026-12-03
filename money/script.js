@@ -904,6 +904,7 @@ function brandIconFor(name) {
   if (n.includes("campus missionary")) return "cms";
   if (n.includes("tithe")) return "ccf";
   if (n.includes("claude")) return "claude";
+  if (/chat ?gpt|openai/.test(n)) return "chatgpt";
   if (n.includes("eastwest") || n.includes("east west")) return "eastwest";
   return null;
 }
