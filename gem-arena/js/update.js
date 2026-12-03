@@ -196,7 +196,8 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);if(KAEL)kaelTick(dt,raw);if(AC
     if(e.state==='spawn'){const k2=easeOut(clamp(e.t/.7));e.g.position.y=-1.6+1.6*k2;if(e.t>=.7){e.state='chase';e.t=0}}
     else{
       if(!tickStatuses(e,dt))continue;
-      e.g.position.y=0;if(e.lift>0){e.lift-=dt;e.g.position.y=2.2*Math.sin(Math.PI*clamp(1-e.lift));e.stun=Math.max(e.stun||0,.05)}const stuck=e.frozen>0||e.stun>0,slow=(e.chill>0?.55:1)*e.sp;
+      e.g.position.y=0;if(e.lift>0){e.lift-=dt;e.g.position.y=2.2*Math.sin(Math.PI*clamp(1-e.lift));e.stun=Math.max(e.stun||0,.05)}if(e.stag>0){e.stag-=dt;e.body.rotation.x=-.55*clamp(e.stag/.3);e.body.rotation.z=Math.sin(e.stag*55)*.16*clamp(e.stag/.4)}else if(e.body.rotation.z)e.body.rotation.z=0;
+      const stuck=e.frozen>0||e.stun>0||e.stag>0,slow=(e.chill>0?.55:1)*e.sp;
       if(e.state!=='dash'&&e.state!=='charge'&&!(e.state==='wind'&&e.atk==='charge')&&!(e.state==='wind'&&e.atk==='dash'&&!T.boss&&e.wl-e.t<LOCK)&&!stuck)e.face=angLerp(e.face,Math.atan2(dx,dz),1-Math.exp(-8*dt));
       let mv=0;
       if(stuck){if(e.slamRing){scene.remove(e.slamRing);e.slamRing=null}if(e.tele){scene.remove(e.tele.g);e.tele=null}}

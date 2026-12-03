@@ -6,9 +6,14 @@ let ugAt=0,ugSkill=0;
 function ultGain(o){if(!P.alive||P.charge>=1||AUTO_HIT||o.kind==='nova'||ultOn())return;let g=o.basic?.035:.025;
   if(!o.basic){if(G.time-ugAt>1||G.time<ugAt){ugAt=G.time;ugSkill=0}g=Math.min(g,.15-ugSkill);ugSkill+=g} /* a multi-hit skill on a crowd gives at most 15% a second */
   if(g>0)P.charge=Math.min(1,P.charge+g*(1+.4*U.nova))}
+/* hit reactions: light monsters flinch and lose whatever they were doing; sturdy ones (golem, ram, titan, any elite) shrug hits off */
+const STURDY={golem:1,ram:1,titan:1},FLINCH=.5;
+function flinch(e){if(e.elite||STURDY[e.type]||e.state==='spawn'||e.state==='dead'||AUTO_HIT)return;e.stag=FLINCH;
+  if(e.state!=='chase'){e.state='recover';e.t=0}e.combo=0;e.quick=false;e.cd=Math.max(e.cd||0,.9);
+  if(e.slamRing){scene.remove(e.slamRing);e.slamRing=null}if(e.line){scene.remove(e.line);e.line=null}if(e.tele){scene.remove(e.tele.g);e.tele=null}e.rain=null}
 function hitEnemy(e,base,o){ // o:{x,z,kb,el,bonus,kind}
   const m=mult(o.el,e.el),cr=o.crit||o.kind!=='nova'&&Math.random()<U.crit*.1,sk=o.basic?1:SKM(),dmg=Math.max(1,Math.round(base*ATKM()*sk*(1+.2*U.dmg)*m*(o.bonus||1)*(cr?2+.25*U.critd+(o.crit?.3*Math.max(0,U.leap-1):0):1)*(e.elite&&m<=1?.5:1)*(P.buff&&P.buff.type==='power'?1.5:1)*(G.mode==='story'&&G.stage&&G.stage.pdm||1)*(KAEL&&o.basic?KAEL_BASIC:1)));
-  e.hp-=dmg;G.dmg+=dmg;ultGain(o);
+  e.hp-=dmg;G.dmg+=dmg;ultGain(o);flinch(e);
   if(e===G.boss)$('bossBar').animate([{transform:'translateX(-5px)'},{transform:'translateX(5px)'},{transform:'none'}],{duration:180});e.flash.value=1;e.ghostWait=.35;e.shakeT=.25;e.pop=1;
   const dx=e.x-o.x,dz=e.z-o.z,L=Math.hypot(dx,dz)||1,k=o.kb/e.T.size*(e.frozen>0?.3:1)*(e.state==='wind'||e.state==='dash'?.12:1); /* poise: once it commits, hits do not push it off its attack */e.kx+=dx/L*k;e.kz+=dz/L*k;
   e.body.scale.set(1.18,.8,1.18);
