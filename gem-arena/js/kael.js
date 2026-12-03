@@ -124,11 +124,11 @@ function kXFx(x,z,v){const a=YAW,O=[0,Math.PI/2]; // the game camera is fixed at
   kFlash(.1)}
 function kCross(u){const e=u.tg;P.face=Math.atan2(u.lx-P.x,u.lz-P.z);const v=KA.xv;kXFx(u.lx,u.lz,v);
   const land=()=>{hs(.16);shake=Math.max(shake,.65);sfx('slam');sfx('swing');G.slowmo=.2}; // a heavy thud and the sword whoosh, no bellif(v==='1')land();else setTimeout(land,v==='4'?170:60);
-  if(kAlive(e)){hitEnemy(e,170,{x:P.x,z:P.z,kb:6,el:'fire',bonus:1,kind:'sword'});e.stun=Math.max(e.stun||0,1)}}
+  if(kAlive(e)){hitEnemy(e,340,{x:P.x,z:P.z,kb:6,el:'fire',bonus:1,kind:'sword'});e.stun=Math.max(e.stun||0,1)}}
 /* the last hit: one straight thrust into the enemy (the dash technique's lunge pose and the game's own stab line), instead of the X */
 MOVES.kstab={len:.5};MV_T.kstab=SK_T.dash;
 function kStab(u){const e=u.tg;const dx=u.lx-P.x,dz=u.lz-P.z,d=Math.hypot(dx,dz)||1;P.face=Math.atan2(dx,dz);
-  if(kAlive(e)){stabFx(e,P.x,P.z,dx/d,dz/d);hitEnemy(e,170,{x:P.x,z:P.z,kb:6,el:'fire',bonus:1,kind:'sword'});e.stun=Math.max(e.stun||0,1)}else kStreak(P.x+dx/2,P.z+dz/2,P.face,d+1.5,.9,.3,1.15);
+  if(kAlive(e)){stabFx(e,P.x,P.z,dx/d,dz/d);hitEnemy(e,340,{x:P.x,z:P.z,kb:6,el:'fire',bonus:1,kind:'sword'});e.stun=Math.max(e.stun||0,1)}else kStreak(P.x+dx/2,P.z+dz/2,P.face,d+1.5,.9,.3,1.15);
   hs(.24);shake=Math.max(shake,.7);sfx('slam');sfx('swing');kFlash(.22);G.slowmo=.35;setTimeout(()=>kVig(false),450)} // impact: a hard freeze, a flash, then a slow tail
 function kStartStab(u){if(kAlive(u.tg))P.tgt=u.tg;startMove('kstab');P.mv.lv=3;P.face=Math.atan2(u.lx-P.x,u.lz-P.z);G.slowmo=.5;kVig(true);u.stab=true} // the focus: everything slows and the edges close in while he lunges
 function kEndFlurry(){kVig(false);if(KA.cam&&KA.ult&&KA.ult.cp)KA.camOut={cp:KA.ult.cp.clone(),cl:KA.ult.cl.clone(),cf:KA.ult.cf,t:0};G.noAttack=false;if(KA.len0!==undefined){WEAP.sword.len=KA.len0;KA.len0=undefined}KA.ult=null}
