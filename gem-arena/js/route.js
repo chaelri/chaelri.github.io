@@ -8,7 +8,10 @@ let NAV=null;
 const RT_BASE=[[-26,30],[-26,2],[0,2],[0,-26],[26,-26]],
   RT_MAP=[(x,z)=>[x,z],(x,z)=>[-x,z],(x,z)=>[z,-x]],RT_HW=8,RT_ROOM=14,RT_GROUPS={};
 
+const MOSS_ROUTE=[{x:-5,z:30,r:8},{x:0,z:4,r:7},{x:0,z:-23,r:15}];
+
 function routeFor(st){
+  if(st.id==='1-6')return{pts:MOSS_ROUTE,n:2,k:0,hold:false,segs:[],gate:null,st,lair:MOSS_ROUTE[2]};
   const n=Math.min(st.waves.length,RT_BASE.length-1),f=RT_MAP[stIdx(st.id)%RT_MAP.length];
   const pts=RT_BASE.slice(0,n+1).map((p,i)=>{const q=f(p[0],p[1]);return{x:q[0],z:q[1],r:i===n?RT_ROOM:RT_HW}});
   return{pts,n,k:0,hold:false,segs:[],gate:null,st};
@@ -17,7 +20,7 @@ function routeFor(st){
 function navRefresh(){
   const N=NAV,k=N.k,P0=N.pts,segs=[];
   for(let j=0;j<=k;j++){
-    const a=P0[j],b=P0[j+1];let bx=b.x,bz=b.z,br=b.r;
+    const a=P0[j],b=P0[j+1];let bx=b.x,bz=b.z,br=N.lair&&j===N.n-1?a.r:b.r;
     if(j===k&&k<N.n-1){const dx=b.x-a.x,dz=b.z-a.z,L=Math.hypot(dx,dz);const off=b.r+1.2;N.gate={x:b.x-dx/L*off,z:b.z-dz/L*off,ux:dx/L,uz:dz/L,ry:Math.atan2(dx,dz),w:b.r+.9,off}}
     if(j===k&&k>=N.n-1)N.gate=null;
     segs.push({ax:a.x,az:a.z,ar:a.r,bx:bx,bz:bz,br:br})}
@@ -28,6 +31,11 @@ function navClamp(o,m){
   for(const s of NAV.segs){
     const dx=s.bx-s.ax,dz=s.bz-s.az,L2=dx*dx+dz*dz||1,t=clamp(((o.x-s.ax)*dx+(o.z-s.az)*dz)/L2),cx=s.ax+dx*t,cz=s.az+dz*t,r=s.ar+(s.br-s.ar)*t,d=Math.hypot(o.x-cx,o.z-cz);
     if(d-r<best){best=d-r;bx=cx;bz=cz;br=r;if(o===P)NAV.near=s}}
+  const room=NAV.lair;
+  if(room&&NAV.k===NAV.n-1){
+    const edge=Math.hypot(o.x-room.x,o.z-room.z)-room.r;
+    if(edge<best||NAV.inLair){best=edge;bx=room.x;bz=room.z;br=room.r;if(o===P)NAV.near=NAV.segs[NAV.n-1]}
+  }
   if(best+m>0){const dx=o.x-bx,dz=o.z-bz,d=Math.hypot(dx,dz)||1,r=Math.max(1,br-m);o.x=bx+dx/d*r;o.z=bz+dz/d*r}
   const g=NAV.gate;if(g){const s=(o.x-g.x)*g.ux+(o.z-g.z)*g.uz+m;if(s>0){o.x-=g.ux*s;o.z-=g.uz*s}} // the closed gate is a flat plane across the whole path, so there is no gap beside it
 }
@@ -43,7 +51,7 @@ function navRock(){const s=NAV.segs[NAV.segs.length-1],u=rnd(.1,.9),r=s.ar+(s.br
 
 function routeSet(st){
   if(!NAV||NAV.st!==st){NAV=routeFor(st)}else{NAV.k=0;NAV.hold=false}
-  NAV.k=0;NAV.hold=false;ARENA=40;SS.win=null;SS.fin=null;if(camera.fov!==30){camera.fov=30;camera.updateProjectionMatrix()}
+  NAV.k=0;NAV.hold=false;NAV.inLair=false;ARENA=40;SS.win=null;SS.fin=null;if(camera.fov!==30){camera.fov=30;camera.updateProjectionMatrix()}
   if(window.ENV)for(let i=ENV.h0;i<ENV.f1;i++){const o=ENV.world.children[i];if(o)o.visible=false}
   if(ACAD.g)ACAD.g.visible=false;
   let g=RT_GROUPS[st.id];if(!g){g=RT_GROUPS[st.id]=routeBuild(NAV);scene.add(g)}
@@ -79,6 +87,12 @@ function routeNext(){
 }
 function routeTick(){
   gateAnim();const N=NAV;if(!N||!N.hold)return;const a=N.pts[N.k],g=N.passed;
+  if(N.lair){
+    if(Math.hypot(P.x-N.lair.x,P.z-N.lair.z)<=N.lair.r-2){
+      N.inLair=true;N.hold=false;storyWave(false);
+    }
+    return;
+  }
   /* the next section must start however he gets there. The old gate spans the whole path, so crossing its line cannot be missed
      (a spot near the corner could be: cutting inside it skipped the titan). Last resort: it starts by itself after 8 seconds. */
   if((g&&(P.x-g.x)*g.ux+(P.z-g.z)*g.uz>0)||Math.hypot(P.x-a.x,P.z-a.z)<11.5||G.time-N.since>8){N.hold=false;storyWave(false)}
@@ -124,6 +138,9 @@ function routeBuild(N){
   const cone=(m,r,h,x,y,z,seg=10,ry=0)=>put(m,new THREE.ConeGeometry(r,h,seg),new THREE.ConeGeometry(r+W*1.5,h+W*2.4,seg),x,y+h/2,z,ry);
   const dome=(m,r,x,y,z)=>put(m,new THREE.SphereGeometry(r,18,9,0,Math.PI*2,0,Math.PI/2),new THREE.SphereGeometry(r+W,18,9,0,Math.PI*2,0,Math.PI/2),x,y,z);
   const near=(x,z)=>{let best=1e9,cx=0,cz=0;for(let i=0;i<pts.length-1;i++){const a=pts[i],b=pts[i+1],dx=b.x-a.x,dz=b.z-a.z,t=clamp(((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz)),px=a.x+dx*t,pz=a.z+dz*t,r=a.r+(b.r-a.r)*t,e=Math.hypot(x-px,z-pz)-r;if(e<best){best=e;cx=px;cz=pz}}return{e:best,x:cx,z:cz}};
+  if(N.lair){
+    buildMossLair(N,{put,box,cyl,mats,rr});
+  }else{
   // the wall: samples along both sides of every stretch and around every end, kept only where no other part of the route is inside
   let wn=0;const wall=(x,z,tx,tz)=>{if(near(x,z).e<.6)return;const ry=Math.atan2(-tz,tx);box('stone',3.7,1.5,1.1,x,0,z,ry);box('stoneD',3.2,.4,.8,x,1.5,z,ry,false);
     if(wn++%3===0){box('trim',1.6,2.6,1.6,x,0,z);cone('gold',.5,.8,x,2.6,z,4,Math.PI/4)}};
@@ -149,8 +166,68 @@ function routeBuild(N){
   // worn stone path down the middle
   for(let i=0;i<pts.length-1;i++){const a=pts[i],b=pts[i+1],dx=b.x-a.x,dz=b.z-a.z,L=Math.hypot(dx,dz),ry=Math.atan2(-dz,dx);
     for(let d=0;d<L;d+=2.2)box('path',1.6+rr()*.3,.06,1.2+rr()*.3,a.x+dx/L*d+(rr()-.5)*.6,0,a.z+dz/L*d+(rr()-.5)*.6,ry+rr()*.2,false)}
+  }
   const g=new THREE.Group();
-  for(const k in fill){const m=new THREE.Mesh(mergeGeometries(fill[k].map(q=>q.index?q.toNonIndexed():q),false),mats[k]);m.castShadow=k!=='path';m.receiveShadow=true;g.add(m)}
+  for(const k in fill){const m=new THREE.Mesh(mergeGeometries(fill[k].map(q=>q.index?q.toNonIndexed():q),false),mats[k]);m.castShadow=k!=='path'&&k!=='lairFloor'&&k!=='inlay';m.receiveShadow=true;g.add(m)}
   g.add(new THREE.Mesh(mergeGeometries(out.map(q=>q.index?q.toNonIndexed():q),false),new THREE.MeshBasicMaterial({color:0x1c1315,side:THREE.BackSide})));
   return g;
+}
+
+/* Academy masonry gives way to stone rings, exposed roots and nature gems. The walkable surface stays at combat height. */
+function buildMossLair(N,{put,box,cyl,mats,rr}){
+  const [start,turn,room]=N.pts;
+  const {x,z,r}=room;
+  Object.assign(mats,{
+    lairFloor:gemMat('#929578','#535b46',.12),
+    ruin:gemMat('#acb58a','#535f42',.25),
+    moss:gemMat('#a0bd54','#415826',.3),
+    root:gemMat('#846c4b','#463724',.15),
+    nature:gemMat(EL.nature.blade[0],EL.nature.blade[1],.55),
+    inlay:gemMat('#d9c287','#8b7446',.25)
+  });
+  const ring=(radius,width,y)=>{
+    put('inlay',new THREE.RingGeometry(radius-width,radius,48).rotateX(-Math.PI/2),null,x,y,z);
+  };
+  put('lairFloor',new THREE.CircleGeometry(r+.7,48).rotateX(-Math.PI/2),null,x,.035,z);
+  ring(r-.35,.35,.045);ring(r-1.2,.12,.045);ring(5.5,.16,.045);
+  for(let i=0;i<24;i++){
+    const a=i*Math.PI/12,px=x+Math.sin(a)*(r+.8),pz=z+Math.cos(a)*(r+.8);
+    if(Math.cos(a)>0&&Math.abs(px-x)<turn.r+1)continue;
+    const h=.55+rr()*.5;
+    box('ruin',3.8,h,1.4,px,0,pz,a);
+    box('moss',3.6,.22,1.44,px,h,pz,a,false);
+    if(i%3===0){
+      const height=2.4+rr()*2.3;
+      cyl('ruin',.83,height,px,0,pz,6);
+      cyl('moss',.93,.35,px,height,pz,6);
+      const gx=px+Math.sin(a)*1.1,gz=pz+Math.cos(a)*1.1;
+      put('nature',new THREE.OctahedronGeometry(1).scale(.64,1.8,.64),null,gx,2.15,gz,a);
+    }
+  }
+  for(const [a,b] of [[start,turn],[turn,room]]){
+    const dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz),ux=dx/len,uz=dz/len,ry=Math.atan2(ux,uz);
+    for(let d=0;d<len-(b===room?r-1:0);d+=2.4){
+      const px=a.x+ux*d,pz=a.z+uz*d;
+      box('path',b===room?5.4:3.2,.045,1.95,px,0,pz,ry,false);
+      for(const side of [-1,1]){
+        const sx=px-uz*side*(a.r+1.3),sz=pz+ux*side*(a.r+1.3);
+        if(Math.hypot(sx-x,sz-z)<r+2.5)continue;
+        const h=(b===room?1.4:.65)+rr()*.9;
+        box(b===room?'ruin':'stone',1.7,h,2.23,sx,0,sz,ry);
+        if(b===room)box('moss',1.8,.23,2.25,sx,h,sz,ry,false);
+      }
+    }
+  }
+  for(const side of [-1,1]){
+    // Keep the foreground low so the approach and the Titan stay visible from the gameplay camera.
+    for(let i=0;i<6;i++){
+      const px=x+side*(r+4+i*.8),pz=z+5-i*3.6,h=2.4+i*.56;
+      put('root',new THREE.CylinderGeometry(.25,.8,h,5).rotateZ(side*.5),null,px,h*.41,pz);
+      put('moss',new THREE.DodecahedronGeometry(1).scale(1.5,.6,1.2),null,px,h*.68,pz);
+    }
+    for(let i=0;i<4;i++){
+      const px=x+side*(5+i*3.3),pz=z-r-4-rr()*3,h=2.8+rr()*4.6;
+      put('nature',new THREE.OctahedronGeometry(1).scale(1.05,h*.55,1.2).rotateZ(side*.16),null,px,h*.43,pz,i*.6);
+    }
+  }
 }

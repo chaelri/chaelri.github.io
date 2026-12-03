@@ -2,9 +2,30 @@
 // titan boss every 4th wave
 function spawnBoss(o){let x=0,z=0;for(let k=0;k<12;k++){x=rnd(-1,1)*(ARENA-4);z=rnd(-1,1)*(ARENA-4);if(Math.hypot(x-P.x,z-P.z)>12)break}if(NAV){const q=NAV.pts[NAV.n];x=q.x;z=q.z}
   for(const o of [...enemies])if(o.state!=='dead'){ringFx(o.x,o.z,0xf0506b,.2,1.6,.35,.8);killEnemy(o,true)} // clear the field: it's a 1-on-1
-  spawnEnemy('titan',x,z,o&&o.el||undefined);const e=enemies[enemies.length-1];G.boss=e;if(o&&o.hp&&o.hp!==1){e.hp=e.ghost=e.max=Math.round(e.max*o.hp)}$('bossN').textContent=o&&o.name||'Gem Titan';e.cd=4;G.bossIntro={x,z,t:0,yaw0:cine.yaw};P.inv=Math.max(P.inv||0,3.2);
+  spawnEnemy('titan',x,z,o&&o.el||undefined);const e=enemies[enemies.length-1];G.boss=e;if(o&&o.hp&&o.hp!==1){e.hp=e.ghost=e.max=Math.round(e.max*o.hp)}$('bossN').textContent=o&&o.name||'Gem Titan';e.cd=4;
+  const lair=!!NAV?.lair;
+  G.bossIntro={x,z,t:0,yaw0:lair?YAW:cine.yaw,lair};
+  if(lair){e.face=Math.atan2(P.x-x,P.z-z);e.g.position.y=-1.6}
+  P.inv=Math.max(P.inv||0,lair?4.4:3.2);
   $('bossE').innerHTML='';
-  $('boss').style.display='flex';toast(o&&o.name?`the <b>${o.name.toLowerCase()}</b>`:'the <b>titan</b>');sfx('roar');shake=.4}
+  $('boss').style.display='flex';toast(o&&o.name?`the <b>${o.name.toLowerCase()}</b>`:'the <b>titan</b>');if(!lair){sfx('roar');shake=.4}}
+
+// The Titan rises, rears back and roars before its chase AI takes over.
+function mossTitanReveal(e,intro){
+  const t=intro.t,rear=ease(clamp((t-.75)/.55))*(1-ease(clamp((t-1.65)/.6)));
+  e.g.position.set(e.x,-1.6*(1-easeOut(clamp(t/.8))),e.z);
+  e.body.rotation.set(-.42*rear, e.face, .035*rear*Math.sin(t*29));
+  const [left,right]=e.body.userData.arms;
+  left.rotation.x=right.rotation.x=-1.25*rear;
+  if(t>=1.3&&!intro.roared){
+    intro.roared=true;
+    sfx('roar');shake=Math.max(shake,.62);
+    ringFx(e.x,e.z,EL.nature.hex,.7,8,.75,.85);
+  }
+  e.flash.value=.65*(1-clamp((t-1.3)/.55))*Number(!!intro.roared);
+  // Keep spawn protection until the shot has handed back to gameplay.
+  e.t=t>=.8?.7:0;
+}
 
 // element death effects: fire explodes after a warning, water leaves a slowing puddle, nature splits in two
 let hazards=[],storms=[];const iceG=gemGeo([[0,0],[.14,.05],[.16,.3],[.08,.55],[0,.72]],5);
@@ -158,7 +179,7 @@ function fireArrow(tgt){
 
 // roll (dodge with i-frames)
 // no steering, rolling or casting while a finishing blow is playing out
-function heroLocked(){return P.lockT>0||!!(typeof KA!=='undefined'&&KA.ult&&KA.ult.type==='F')||(G.mode==='story'&&typeof SS!=='undefined'&&!!(SS.end||(SS.fin&&enemies.includes(SS.fin.e))))}
+function heroLocked(){return !!G.bossIntro?.lair||P.lockT>0||!!(typeof KA!=='undefined'&&KA.ult&&KA.ult.type==='F')||(G.mode==='story'&&typeof SS!=='undefined'&&!!(SS.end||(SS.fin&&enemies.includes(SS.fin.e))))}
 function tryRoll(){if(heroLocked()||!P.alive||P.roll>0||P.rollCD>0||P.stormT>1.2||(G.starCine&&G.starCine.t<1.25))return;let dx=P.vx,dz=P.vz,L=Math.hypot(dx,dz);if(L<.5){dx=Math.sin(P.face);dz=Math.cos(P.face);L=1}
   if(!(typeof KA!=='undefined'&&KA.ult)){P.whirlT=0;P.quakeT=0;P.xT=0;P.dashT=0;P.spinT=0;P.mv=null} /* a roll cancels any skill (not the ultimate): there is always a way out of a gem glint */
   P.rdx=dx/L;P.rdz=dz/L;P.roll=.34;if(P.weapon==='sword')P.p0=poseRead();P.rsp=Math.max(12,moveSP()*1.7);P.rollCD=.95*Math.pow(.7,U.roll);P.rollMax=P.rollCD;P.inv=Math.max(P.inv,.38);P.atkT=-1;if(U.leap&&P.weapon==='bow'){P.tumble=true;ringFx(P.x,P.z,0xf5c76b,.3,2.2,.35,.9);for(let i=0;i<8;i++)ember(P.x+rnd(-.5,.5),rnd(.3,1.4),P.z+rnd(-.5,.5));sfx('burn')}sfx('roll');$('roll').classList.remove('ready')}

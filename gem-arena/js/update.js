@@ -192,6 +192,7 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);if(KAEL)kaelTick(dt,raw);if(AC
 
   // ---- enemies ----
   for(const e of [...enemies]){
+    if(e===G.boss&&G.bossIntro?.lair){mossTitanReveal(e,G.bossIntro);continue}
     e.t+=dt;e.ph+=dt;const T=e.T,dx=P.x-e.x,dz=P.z-e.z,d=Math.hypot(dx,dz);
     if(e.state==='spawn'){const k2=easeOut(clamp(e.t/.7));e.g.position.y=-1.6+1.6*k2;if(e.t>=.7){e.state='chase';e.t=0}}
     else{

@@ -92,15 +92,20 @@ function camStep(dt){
 G.eagleZ=(G.eagleZ||0)+(U.eagle-(G.eagleZ||0))*(1-Math.exp(-2*dt)); // eagle eye: camera eases out so the zoom is visible
 
   const bc=G.bossCine;if(bc){bc.t+=dt;if(bc.t>2.6||G.title)G.bossCine=null} // boss kill: close, low camera that circles the shatter (like prism step)
-  const bi=G.bossIntro;if(bi){bi.t+=dt;if(G.boss){bi.x=G.boss.x;bi.z=G.boss.z}if(bi.t>3.4||G.title||!P.alive)G.bossIntro=null} // boss intro: camera swoops to the titan as it rises, circles it, then eases back to you
-  const biOn=!!(bi&&bi.t<2.6),bc2=biOn?bi:bc;
+  const bi=G.bossIntro;
+  if(bi){
+    if(!bi.lair||!G.paused)bi.t+=dt;
+    if(G.boss){bi.x=G.boss.x;bi.z=G.boss.z}
+    if(bi.t>(bi.lair?4.1:3.4)||G.title||!P.alive||bi.lair&&!G.boss)G.bossIntro=null;
+  }
+  const introFocus=bi?.lair?2.95:2.6,biOn=!!(G.bossIntro&&bi.t<introFocus),bc2=biOn?bi:bc;
   const bcOn=(biOn||CINE&&bc&&bc.t<2),want=(biOn||CINE&&(bcOn||P.mv&&P.mv.k==='blink'))?1:0;cine.c+=(want-cine.c)*(1-Math.exp(-(want?(bcOn?4:7):3.5)*dt));
-  if(biOn)cine.yaw=bi.yaw0+.5*Math.sin(Math.min(1,bi.t/2.6)*Math.PI*.5)+.25;else if(bcOn)cine.yaw+=dt*.55;
+  if(biOn)cine.yaw=bi.yaw0+.5*Math.sin(Math.min(1,bi.t/introFocus)*Math.PI*.5)+.25;else if(bcOn)cine.yaw+=dt*.55;
   else if(want){const a=P.face+Math.PI*.6,b=P.face-Math.PI*.6,pick=Math.abs(wrapA(a-cine.yaw))<Math.abs(wrapA(b-cine.yaw))?a:b;cine.yaw=angLerp(cine.yaw,pick,1-Math.exp(-5*dt))}
   else if(cine.c<.02)cine.yaw=YAW;
   const c=ease(clamp(cine.c)),yaw=angLerp(YAW,cine.yaw,c),pitch=PITCH+(.42-PITCH)*c;
   camT.lerp(bcOn?new THREE.Vector3(bc2.x,0,bc2.z):new THREE.Vector3(P.x+LOBX,0,P.z+LOBZ),1-Math.exp(-(biOn?3:bcOn?4:6+8*c)*dt));shake=Math.max(0,shake-dt*1.2);
-  const D=camDist()*(1-(biOn?.12:.4)*c),sx2=rnd(-.5,.5)*shake,sy2=rnd(-.5,.5)*shake;
+  const D=camDist()*(1-(biOn?(bi.lair?.36:.12):.4)*c),sx2=rnd(-.5,.5)*shake,sy2=rnd(-.5,.5)*shake;
   camera.position.set(camT.x+Math.sin(yaw)*Math.cos(pitch)*D+sx2,Math.sin(pitch)*D+sy2,camT.z+Math.cos(yaw)*Math.cos(pitch)*D);const LK=new THREE.Vector3(camT.x,(G.look?.9:G.title?.4+.6*PKE()-(shortStage()?.7*PKE():0):.8+.2*(1-ease(clamp(G.intro))))+(biOn?1.6:.4)*c,camT.z);starCam(LK,dt);kaelCam(LK,dt);winCam(LK);cutBlend(LK,dt);
   sun.position.set(camT.x+16,12,camT.z-4);sun.target.position.copy(camT);
 }
