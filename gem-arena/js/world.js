@@ -16,7 +16,7 @@ const sun=new THREE.DirectionalLight(0xffffff,1.4);sun.castShadow=true;sun.shado
 Object.assign(sun.shadow.camera,{left:-26,right:26,top:26,bottom:-26,near:1,far:80});sun.shadow.bias=-.0006;sun.shadow.normalBias=.02;scene.add(sun,sun.target);
 
 // ================= world: golden-hour meadow (grass fries, scalloped hedge, round trees) =================
-const GU={uT:{value:0},uP:{value:new THREE.Vector2()},uWind:{value:.12},uLair:{value:new THREE.Vector3(0,0,-1)}};let MM_HEDGE=null; // minimap borrows the hedge builder
+const GU={uT:{value:0},uP:{value:new THREE.Vector2()},uWind:{value:.12},uLair:{value:new THREE.Vector3(0,0,-1)},uMossStart:{value:new THREE.Vector3()},uMossTurn:{value:new THREE.Vector3()}};let MM_HEDGE=null; // minimap borrows the hedge builder
 {const PHONE=Math.min(VW(),VH())<700,lerp=(a,b,t)=>a+(b-a)*t;
 const col=h=>new THREE.Color().setHex(typeof h==='string'?parseInt(h.slice(1),16):h,THREE.LinearSRGBColorSpace);
 let seed=1;const rand=()=>{seed=(seed*16807)%2147483647;return (seed-1)/2147483646}, rnd=(a,b)=>a+(b-a)*rand();
@@ -37,16 +37,19 @@ const realmTint=`
 function grassMat(){
   const m=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
   m.onBeforeCompile=s=>{Object.assign(s.uniforms,U);
-    s.vertexShader='uniform float uT;uniform vec2 uP;uniform float uWind;uniform vec3 uLair; varying vec2 realmXZ;\n'+s.vertexShader
+    s.vertexShader='uniform float uT;uniform vec2 uP;uniform float uWind;uniform vec3 uLair,uMossStart,uMossTurn; varying vec2 realmXZ;\n'+s.vertexShader
       .replace('#include <beginnormal_vertex>','vec3 objectNormal=vec3(0.,1.,0.);')
       .replace('#include <defaultnormal_vertex>','vec3 transformedNormal=normalMatrix*vec3(0.,1.,0.);')
       .replace('#include <project_vertex>',`
         vec4 wpos=modelMatrix*instanceMatrix*vec4(transformed,1.);
         vec3 root=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz;
         realmXZ=root.xz;
-        float pathX=-5.*clamp((root.z-4.)/26.,0.,1.);
-        float pathW=1.65+1.4*(1.-smoothstep(-10.,16.,root.z));
-        if(uLair.z>0.&&(distance(root.xz,uLair.xy)<uLair.z||(abs(root.x-pathX)<pathW&&root.z<31.)))wpos.xyz=root;
+        vec2 path=uMossTurn.xy-uMossStart.xy;
+        float u=clamp(dot(root.xz-uMossStart.xy,path)/max(dot(path,path),.01),0.,1.);
+        float approach=distance(root.xz,mix(uMossStart.xy,uMossTurn.xy,u))-mix(uMossStart.z,uMossTurn.z,u);
+        vec2 corridor=vec2(uMossTurn.x,clamp(root.z,uLair.y,uMossTurn.y));
+        bool rear=root.z<uLair.y-2.&&distance(root.xz,uLair.xy)<uLair.z+17.;
+        if(uLair.z>0.&&(distance(root.xz,uLair.xy)<uLair.z||approach<.30||distance(root.xz,corridor)<uMossTurn.z+.30||rear))wpos.xyz=root;
         float h=max(wpos.y-root.y,0.);float k=h*h*2.;
         float gust=.6+.4*sin(uT*.7+root.x*.08);
         vec2 wind=vec2(sin(uT*1.9+root.x*.45+root.z*.25),cos(uT*1.5+root.z*.4)*.5)*uWind*gust;
@@ -172,7 +175,31 @@ const world=new THREE.Group();scene.add(world);
 world.add(groundPlane(o,200,0,120));
 world.add(grassField(o,PHONE?38000:120000,(x,z)=>{const d=Math.max(Math.abs(x),Math.abs(z));return d<36?1:clamp(1-(d-36)/8)}));
 scatterDaisies(o,world,(x,z)=>Math.max(Math.abs(x),Math.abs(z))<ARENA?1:0);
-window.ENV={world,h0:world.children.length};hedgeRing(o,world,ARENA+.9,0);ENV.h1=world.children.length;MM_HEDGE=(grp,R,y,sc)=>{const sd=seed;hedgeRing(o,grp,R,y,0,sc);seed=sd};
+window.ENV={world,h0:world.children.length};
+ENV.mossFoliage=(group,[start,turn,room])=>{
+  const saved=seed,colors={trunk:'#383730',leafTop:'#4c6e46',leafBot:'#1e372e'};
+  const tree=treeGeo(53,colors),bush=blobCluster({n:40,rx:1.3,ry:.75,rz:1.18,top:'#607548',bot:'#273e34'});
+  const mat=foliageMat();
+  const add=(geo,x,y,z,scale,angle)=>{
+    const mesh=new THREE.Mesh(geo,mat);
+    mesh.position.set(x,y,z);mesh.scale.setScalar(scale);mesh.rotation.y=angle;
+    mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);
+  };
+  for(const side of [-1,1]){
+    for(let i=0;i<6;i++){
+      const u=i/5,z=turn.z+(start.z-turn.z)*u,x=turn.x+(start.x-turn.x)*u;
+      add(bush,x+side*(8.9+(i%2)*1.2),.52,z,.82+(i%3)*.22,i);
+      if(i%2===0)add(tree,x+side*(13.3+(i%3)),0,z+1,.8+i*.06,i*.8);
+    }
+  }
+  for(let i=0;i<13;i++){
+    const a=Math.PI*.42+i*Math.PI*.098,d=room.r+5.5+i%3;
+    add(bush,room.x+Math.sin(a)*d,.55,room.z+Math.cos(a)*d,1.05+(i%4)*.18,i);
+    if(i%2===0)add(tree,room.x+Math.sin(a)*(d+3),0,room.z+Math.cos(a)*(d+3),.94+(i%3)*.14,i*.7);
+  }
+  seed=saved;
+};
+hedgeRing(o,world,ARENA+.9,0);ENV.h1=world.children.length;MM_HEDGE=(grp,R,y,sc)=>{const sd=seed;hedgeRing(o,grp,R,y,0,sc);seed=sd};
 forest(o,world,(x,z)=>{const d=Math.max(Math.abs(x),Math.abs(z));return d>24&&d<62&&rand()<(d<30?.45:1)},PHONE?70:110);ENV.f1=world.children.length;
 }
 

@@ -44,7 +44,6 @@ function navClamp(o,m){
     if(edge<best||NAV.inLair){best=edge;bx=room.x;bz=room.z;br=room.r;if(o===P)NAV.near=NAV.segs[NAV.n-1]}
   }
   if(best+m>0){const dx=o.x-bx,dz=o.z-bz,d=Math.hypot(dx,dz)||1,r=Math.max(1,br-m);o.x=bx+dx/d*r;o.z=bz+dz/d*r}
-  if(NAV.inLair)o.z=Math.min(o.z,MOSS_ENTRY_Z-m);
   const g=NAV.gate;if(g&&!g.seal){const s=(o.x-g.x)*g.ux+(o.z-g.z)*g.uz+m;if(s>0){o.x-=g.ux*s;o.z-=g.uz*s}} // the closed gate is a flat plane across the whole path, so there is no gap beside it
 }
 /* the camera turns so the way forward points up the screen (a little off-axis, like the old 45 degree view) */
@@ -61,6 +60,11 @@ function routeSet(st){
   if(!NAV||NAV.st!==st){NAV=routeFor(st)}else{NAV.k=0;NAV.hold=false}
   const lair=NAV.lair;
   GU.uLair.value.set(lair?.x??0,lair?.z??0,lair?lair.r+.7:-1);
+  if(lair){
+    const [start,turn]=NAV.pts;
+    GU.uMossStart.value.set(start.x,start.z,start.r);
+    GU.uMossTurn.value.set(turn.x,turn.z,turn.r);
+  }
   NAV.k=0;NAV.hold=false;NAV.inLair=false;ARENA=40;SS.win=null;SS.fin=null;if(camera.fov!==30){camera.fov=30;camera.updateProjectionMatrix()}
   if(window.ENV)for(let i=ENV.h0;i<ENV.f1;i++){const o=ENV.world.children[i];if(o)o.visible=false}
   if(ACAD.g)ACAD.g.visible=false;
@@ -88,6 +92,7 @@ function routeOff(){GU.uLair.value.z=-1;if(typeof SS!=='undefined')SS.win=null;S
   if(!NAV&&ARENA===20)return;NAV=null;ARENA=20;YAW=Math.PI/4;
   for(const k in RT_GROUPS)RT_GROUPS[k].visible=false;
   if(RT_GATE){RT_GATE.visible=false;RT_OUT.visible=false}
+  if(RT_SEAL)RT_SEAL.visible=false;
   if(window.ENV)for(let i=ENV.h1;i<ENV.f1;i++){const o=ENV.world.children[i];if(o)o.visible=true}
 }
 /* called when the section is cleared: open the next stretch and wait for the hero to walk into it */
@@ -100,7 +105,7 @@ function routeTick(){
   if(N.lair){
     if(Math.hypot(P.x-N.lair.x,P.z-N.lair.z)<=N.lair.r-2){
       N.inLair=true;N.hold=false;
-      N.gate={x:N.lair.x,z:MOSS_ENTRY_Z,ry:0,w:N.pts[1].r,seal:true};
+      N.gate={x:N.lair.x,z:MOSS_ENTRY_Z,ry:0,seal:true};
       routeGate();storyWave(false);
     }
     return;
@@ -110,11 +115,19 @@ function routeTick(){
   if((g&&(P.x-g.x)*g.ux+(P.z-g.z)*g.uz>0)||Math.hypot(P.x-a.x,P.z-a.z)<11.5||G.time-N.since>8){N.hold=false;storyWave(false)}
 }
 
-let RT_GATE=null,RT_OUT=null,RT_LAST=null;
-function gateMake(){ // the hero shield's look as a wall: a faceted pane (jittered triangles), additive blue glow and light facet edges
+let RT_GATE=null,RT_OUT=null,RT_SEAL=null,RT_LAST=null;
+function gateMake(curved=false){ // the hero shield's look as a wall: a faceted pane (jittered triangles), additive blue glow and light facet edges
   const W=8.9,geo=new THREE.PlaneGeometry(W*2,5,8,3),pos=geo.attributes.position;
   for(let i=0;i<pos.count;i++){const x=pos.getX(i),y=pos.getY(i),edge=Math.abs(x)>=W-.01||Math.abs(y)>=2.49;
     if(!edge){pos.setX(i,x+Math.sin(i*12.9)*.55);pos.setY(i,y+Math.sin(i*7.3)*.5)}pos.setZ(i,Math.sin(i*4.1)*.2)}
+  if(curved){
+    const room=MOSS_ROUTE[2],width=MOSS_ROUTE[1].r,halfAngle=Math.asin(width/room.r);
+    for(let i=0;i<pos.count;i++){
+      const angle=pos.getX(i)/W*halfAngle,radius=room.r+pos.getZ(i)*.35;
+      pos.setX(i,Math.sin(angle)*radius);
+      pos.setZ(i,Math.cos(angle)*radius+room.z-MOSS_ENTRY_Z);
+    }
+  }
   geo.translate(0,2.5,0);
   const a=new THREE.MeshBasicMaterial({color:0x7ec4ff,transparent:true,opacity:.42,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}),
     b=new THREE.LineBasicMaterial({color:0xcfe9ff,transparent:true,opacity:.85,depthWrite:false}),g=new THREE.Group();
@@ -123,12 +136,15 @@ function gateMake(){ // the hero shield's look as a wall: a faceted pane (jitter
 const gateFade=(g,k)=>{g.userData.mats.forEach((m,i)=>m.opacity=g.userData.base[i]*k)};
 function routeGate(){
   if(!RT_GATE){RT_GATE=gateMake();RT_OUT=gateMake()}
-  const g=NAV&&NAV.gate;RT_GATE.visible=!!g;if(!g){RT_LAST=null;return}
-  RT_GATE.position.set(g.x,0,g.z);RT_GATE.rotation.y=g.ry;
-  RT_GATE.scale.set(g.seal?g.w/8.9:1,1,1);
-  RT_GATE.userData.mats[0].color.setHex(g.seal?0xff3650:0x7ec4ff);
-  RT_GATE.userData.mats[1].color.setHex(g.seal?0xffa1a8:0xcfe9ff);
-  if(RT_LAST!==g){RT_LAST=g;RT_GATE.userData.t0=performance.now();gateFade(RT_GATE,0)} // a new gate fades in
+  const g=NAV&&NAV.gate;
+  if(g?.seal&&!RT_SEAL)RT_SEAL=gateMake(true);
+  const active=g?.seal?RT_SEAL:RT_GATE;
+  RT_GATE.visible=!!g&&!g.seal;if(RT_SEAL)RT_SEAL.visible=!!g?.seal;
+  if(!g){RT_LAST=null;return}
+  active.position.set(g.x,0,g.z);active.rotation.y=g.ry;
+  active.userData.mats[0].color.setHex(g.seal?0xff3650:0x7ec4ff);
+  active.userData.mats[1].color.setHex(g.seal?0xffa1a8:0xcfe9ff);
+  if(RT_LAST!==g){RT_LAST=g;active.userData.t0=performance.now();gateFade(active,0)}
 }
 /* the cleared gate melts away: it fades and sinks, then goes */
 function routeGateOut(){
@@ -138,7 +154,7 @@ function routeGateOut(){
 function gateAnim(){
   if(!RT_GATE)return;const now=performance.now(),e=k=>k*k*(3-2*k);
   if(RT_OUT.visible){const k=Math.min(1,(now-RT_OUT.userData.t0)/1200),v=e(k);gateFade(RT_OUT,1-v);RT_OUT.scale.y=1-.9*v;if(k>=1)RT_OUT.visible=false}
-  if(RT_GATE.visible){const k=Math.min(1,(now-RT_GATE.userData.t0)/900);gateFade(RT_GATE,e(k))}
+  for(const gate of [RT_GATE,RT_SEAL])if(gate?.visible){const k=Math.min(1,(now-gate.userData.t0)/900);gateFade(gate,e(k))}
 }
 
 /* ---- the academy along the route: low wall on both sides, halls and towers behind it, a stone path down the middle ---- */
@@ -185,6 +201,7 @@ function routeBuild(N){
   const g=new THREE.Group();
   for(const k in fill){const m=new THREE.Mesh(mergeGeometries(fill[k].map(q=>q.index?q.toNonIndexed():q),false),mats[k]);m.castShadow=k!=='path'&&k!=='lairFloor'&&k!=='inlay'&&!k.startsWith('slate');m.receiveShadow=true;g.add(m)}
   g.add(new THREE.Mesh(mergeGeometries(out.map(q=>q.index?q.toNonIndexed():q),false),new THREE.MeshBasicMaterial({color:0x1c1315,side:THREE.BackSide})));
+  if(N.lair)ENV.mossFoliage(g,N.pts);
   return g;
 }
 
@@ -235,6 +252,7 @@ function buildMossLair(N,{put,box,cyl,mats,rr}){
     cyl('inlay',.52,.25,px,height+.2,pz,6);
     put('nature',new THREE.OctahedronGeometry(1).scale(.52,1,.52),null,px,height+.94,pz,Math.PI/6);
   };
+  const banks=[];
   for(const side of [-1,1]){
     const zs=Array.from({length:65},(_,i)=>z-r+(start.z+start.r-z+r)*i/64);
     zs.push(MOSS_ENTRY_Z);
@@ -248,6 +266,7 @@ function buildMossLair(N,{put,box,cyl,mats,rr}){
       }
       return [cx+side*(lo+.36),pz];
     });
+    banks.push(points);
     for(let i=1;i<points.length;i++)wall(points[i-1],points[i]);
     for(let i=4;i<points.length-4;i+=7){
       const [px,pz]=points[i];
@@ -255,7 +274,25 @@ function buildMossLair(N,{put,box,cyl,mats,rr}){
     }
     pillar(x+side*(turn.r+.36),MOSS_ENTRY_Z,3.6);
   }
+  // Pave all walkable ground on the approach from wall to wall.
+  for(let i=1;i<banks[0].length;i++){
+    const [a,b,c,d]=[banks[0][i-1],banks[1][i-1],banks[1][i],banks[0][i]];
+    if(d[1]<=MOSS_ENTRY_Z)continue;
+    const tile=new THREE.BufferGeometry();
+    tile.setAttribute('position',new THREE.Float32BufferAttribute([a,c,b,a,d,c].flatMap(([px,pz])=>[px,.018,pz]),3));
+    tile.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,1,1,1,0,0,0,0,1,1,1],2));
+    tile.computeVertexNormals();
+    put(i%4===0?'slate':'slateD',tile,null,0,0,0);
+  }
   for(const [px,pz] of [[x,z-r],[start.x,start.z+start.r]])box('ruin',1,.88,1,px,0,pz,0,false);
+  const rear=new THREE.RingGeometry(r+.4,r+19,32,3,.10,Math.PI-.20).rotateX(-Math.PI/2);
+  put('lairFloor',rear,null,x,.02,z);
+  for(let i=0;i<11;i++){
+    const a=Math.PI*.58+i*Math.PI*.084,dist=r+2.5+rr()*2;
+    const px=x+Math.sin(a)*dist,pz=z+Math.cos(a)*dist;
+    const rock=new THREE.DodecahedronGeometry(1,0).scale(1.9+rr()*1.4,1.25+rr()*1.3,1.5+rr());
+    put(i%3===0?'moss':'ruin',rock,null,px,.7,pz,rr()*Math.PI);
+  }
   for(const [a,b] of [[start,turn],[turn,{x,z:MOSS_ENTRY_Z-.6}]]){
     const dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz),yaw=Math.atan2(dx,dz);
     for(let d=0;d<len;d+=1.2){
