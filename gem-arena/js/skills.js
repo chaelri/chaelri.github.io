@@ -8,7 +8,9 @@ function spawnBoss(o){let x=0,z=0;for(let k=0;k<12;k++){x=rnd(-1,1)*(ARENA-4);z=
   if(lair){e.face=Math.atan2(P.x-x,P.z-z);e.g.position.y=-1.6}
   P.inv=Math.max(P.inv||0,lair?4.4:3.2);
   $('bossE').innerHTML='';
-  $('boss').style.display='flex';toast(o&&o.name?`the <b>${o.name.toLowerCase()}</b>`:'the <b>titan</b>');if(!lair){sfx('roar');shake=.4}}
+  $('boss').style.display='flex';
+  if(!lair){toast(o&&o.name?`the <b>${o.name.toLowerCase()}</b>`:'the <b>titan</b>');sfx('roar');shake=.4}
+}
 
 // The Titan rises, rears back and roars before its chase AI takes over.
 function mossTitanReveal(e,intro){

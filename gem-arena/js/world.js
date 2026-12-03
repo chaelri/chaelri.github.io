@@ -16,7 +16,7 @@ const sun=new THREE.DirectionalLight(0xffffff,1.4);sun.castShadow=true;sun.shado
 Object.assign(sun.shadow.camera,{left:-26,right:26,top:26,bottom:-26,near:1,far:80});sun.shadow.bias=-.0006;sun.shadow.normalBias=.02;scene.add(sun,sun.target);
 
 // ================= world: golden-hour meadow (grass fries, scalloped hedge, round trees) =================
-const GU={uT:{value:0},uP:{value:new THREE.Vector2()},uWind:{value:.12}};let MM_HEDGE=null; // minimap borrows the hedge builder
+const GU={uT:{value:0},uP:{value:new THREE.Vector2()},uWind:{value:.12},uLair:{value:new THREE.Vector3(0,0,-1)}};let MM_HEDGE=null; // minimap borrows the hedge builder
 {const PHONE=Math.min(VW(),VH())<700,lerp=(a,b,t)=>a+(b-a)*t;
 const col=h=>new THREE.Color().setHex(typeof h==='string'?parseInt(h.slice(1),16):h,THREE.LinearSRGBColorSpace);
 let seed=1;const rand=()=>{seed=(seed*16807)%2147483647;return (seed-1)/2147483646}, rnd=(a,b)=>a+(b-a)*rand();
@@ -29,12 +29,13 @@ const U=GU;
 function grassMat(){
   const m=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
   m.onBeforeCompile=s=>{Object.assign(s.uniforms,U);
-    s.vertexShader='uniform float uT;uniform vec2 uP;uniform float uWind;\n'+s.vertexShader
+    s.vertexShader='uniform float uT;uniform vec2 uP;uniform float uWind;uniform vec3 uLair;\n'+s.vertexShader
       .replace('#include <beginnormal_vertex>','vec3 objectNormal=vec3(0.,1.,0.);')
       .replace('#include <defaultnormal_vertex>','vec3 transformedNormal=normalMatrix*vec3(0.,1.,0.);')
       .replace('#include <project_vertex>',`
         vec4 wpos=modelMatrix*instanceMatrix*vec4(transformed,1.);
         vec3 root=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz;
+        if(distance(root.xz,uLair.xy)<uLair.z)wpos.xyz=root;
         float h=max(wpos.y-root.y,0.);float k=h*h*2.;
         float gust=.6+.4*sin(uT*.7+root.x*.08);
         vec2 wind=vec2(sin(uT*1.9+root.x*.45+root.z*.25),cos(uT*1.5+root.z*.4)*.5)*uWind*gust;

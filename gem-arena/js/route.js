@@ -51,6 +51,8 @@ function navRock(){const s=NAV.segs[NAV.segs.length-1],u=rnd(.1,.9),r=s.ar+(s.br
 
 function routeSet(st){
   if(!NAV||NAV.st!==st){NAV=routeFor(st)}else{NAV.k=0;NAV.hold=false}
+  const lair=NAV.lair;
+  GU.uLair.value.set(lair?.x??0,lair?.z??0,lair?lair.r+.7:-1);
   NAV.k=0;NAV.hold=false;NAV.inLair=false;ARENA=40;SS.win=null;SS.fin=null;if(camera.fov!==30){camera.fov=30;camera.updateProjectionMatrix()}
   if(window.ENV)for(let i=ENV.h0;i<ENV.f1;i++){const o=ENV.world.children[i];if(o)o.visible=false}
   if(ACAD.g)ACAD.g.visible=false;
@@ -73,7 +75,7 @@ function winCam(LK){
   camera.position.lerp(new THREE.Vector3(cx+Math.sin(a)*r,h,cz+Math.cos(a)*r),wi);LK.lerp(new THREE.Vector3(cx,1.4,cz),wi);
   const f=30+2*wi;if(Math.abs(camera.fov-f)>.01){camera.fov=f;camera.updateProjectionMatrix()}
 }
-function routeOff(){if(typeof SS!=='undefined')SS.win=null;SS.fin=null;if(camera.fov!==30){camera.fov=30;camera.updateProjectionMatrix()}
+function routeOff(){GU.uLair.value.z=-1;if(typeof SS!=='undefined')SS.win=null;SS.fin=null;if(camera.fov!==30){camera.fov=30;camera.updateProjectionMatrix()}
 
   if(!NAV&&ARENA===20)return;NAV=null;ARENA=20;YAW=Math.PI/4;
   for(const k in RT_GROUPS)RT_GROUPS[k].visible=false;

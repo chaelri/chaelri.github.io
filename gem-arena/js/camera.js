@@ -85,6 +85,7 @@ function cinRelease(){if(CIN==='0')return;
 function starCamEnd(){FLASH.value=0;cinBars(0);if(camera.fov!==30){camera.fov=30;camera.updateProjectionMatrix()}
   const sc=G.starCine;if(sc&&sc.hid)for(const o of sc.hid)o.g.visible=true}
 function camStep(dt){
+  document.body.classList.toggle('moss-reveal',!!(G.bossIntro?.lair&&!G.title&&P.alive));
   if(CTS.on){cutCam(dt);return}
   /* lobby and mode select: the hero stands left of centre, the menu sits on the right */
   G.lobK=(G.lobK||0)+((UI.scr==='lobby'||(UI.scr==='modes'||UI.scr==='story'||UI.scr==='sres')&&VW()>=800?1:0)-(G.lobK||0))*(1-Math.exp(-4*dt));
