@@ -4,7 +4,7 @@ function spawnBoss(o){let x=0,z=0;for(let k=0;k<12;k++){x=rnd(-1,1)*(ARENA-4);z=
   for(const o of [...enemies])if(o.state!=='dead'){ringFx(o.x,o.z,0xf0506b,.2,1.6,.35,.8);killEnemy(o,true)} // clear the field: it's a 1-on-1
   spawnEnemy('titan',x,z,o&&o.el||undefined);const e=enemies[enemies.length-1];G.boss=e;if(o&&o.hp&&o.hp!==1){e.hp=e.ghost=e.max=Math.round(e.max*o.hp)}$('bossN').textContent=o&&o.name||'Gem Titan';e.cd=4;
   const lair=!!NAV?.lair;
-  G.bossIntro={x,z,t:0,yaw0:lair?YAW:cine.yaw,lair};
+  G.bossIntro={x,z,t:0,yaw0:lair?Math.atan2(P.x-x,P.z-z):cine.yaw,lair};
   if(lair){e.face=Math.atan2(P.x-x,P.z-z);e.g.position.y=-1.6}
   P.inv=Math.max(P.inv||0,lair?4.4:3.2);
   $('bossE').innerHTML='';

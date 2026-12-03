@@ -265,11 +265,11 @@ function lowHealth(dt,raw){const on=P.alive&&!G.title&&P.hp<P.max*.35&&!(typeof 
 
 /* ---- the titan's loop (Charlie's, from the loop page): the same order every fight. Below half and below 20% he opens with a golem call,
    restarts the loop and plays it faster. */
-const BOSS_LOOP=['dash','slam','burst','spiral','rain','dash3','golems','slam2'],BOSS_FAST=[1,1.22,1.45],BOSS_GOLEMS=3;
+const BOSS_LOOP=['dash','slam','burst','spiral','rain','dash3','golems','slam2'],BOSS_FAST=[1,1.22,1.45],BOSS_GOLEMS=2;
 const bossPhase=e=>e.hp<e.max*.2?2:e.hp<e.max*.5?1:0,bossFast=e=>BOSS_FAST[e.phase||0];
 function bossNext(e){
-  const standing=enemies.filter(o=>o!==e&&o.type==='golem'&&o.state!=='dead').length;let room=BOSS_GOLEMS-standing; // a call in the loop only tops up to three
-  let a;if(e.callNow){e.callNow=false;a='golems';room=Math.max(1,room)} /* a new phase ALWAYS opens with a call, even if three still stand */
+  const standing=enemies.filter(o=>o!==e&&o.type==='golem'&&o.state!=='dead').length;const room=BOSS_GOLEMS-standing; // a call in the loop only tops up to two
+  let a;if(e.callNow){e.callNow=false;a=room>0?'golems':'dash'} /* open with a call whenever there is room */
   else{a=BOSS_LOOP[(e.li||0)%BOSS_LOOP.length];e.li=(e.li||0)+1;if(a==='golems'&&room<=0){a=BOSS_LOOP[(e.li||0)%BOSS_LOOP.length];e.li=(e.li||0)+1}}
   bossAttack(e,a,room)}
 function bossAttack(e,a,room){
@@ -278,5 +278,5 @@ function bossAttack(e,a,room){
   if(a==='slam2'){e.atk='slam';e.combo2=1}
   if(e.atk==='slam')e.slamRing=dangerDisc(e.x,e.z,slamR(T),SLOWER*T.wind*1.4/slow/f);
   if(a==='rain'){e.rain=[];const n=[6,8,9][e.phase||0];for(let i=0;i<n;i++){const q=rnd(0,6.28),r=i?rnd(2,6.5):0;hazards.push({kind:'bomb',x:P.x+Math.sin(q)*r,z:P.z+Math.cos(q)*r,t:0,dur:(SLOWER*T.wind*1.4/slow+.7)/f+i*.07,r:RAIN_R,dmg:Math.round(T.dmg*.8*e.dm)})}}
-  if(a==='golems')golemCall(e,String(Math.max(1,Math.min(3,room??BOSS_GOLEMS))),f);
+  if(a==='golems')golemCall(e,String(Math.max(1,Math.min(BOSS_GOLEMS,room??BOSS_GOLEMS))),f);
   bossCry(e.atk)}

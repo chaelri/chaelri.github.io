@@ -10,6 +10,13 @@ const RT_BASE=[[-26,30],[-26,2],[0,2],[0,-26],[26,-26]],
 
 const MOSS_ROUTE=[{x:-5,z:30,r:8},{x:0,z:4,r:7},{x:0,z:-23,r:15}];
 
+const MOSS_ENTRY_Z=MOSS_ROUTE[2].z+Math.sqrt(MOSS_ROUTE[2].r**2-MOSS_ROUTE[1].r**2);
+function routeEdge(s,x,z){
+  const dx=s.bx-s.ax,dz=s.bz-s.az,t=clamp(((x-s.ax)*dx+(z-s.az)*dz)/(dx*dx+dz*dz||1));
+  const cx=s.ax+dx*t,cz=s.az+dz*t,r=s.ar+(s.br-s.ar)*t;
+  return {cx,cz,r,edge:Math.hypot(x-cx,z-cz)-r};
+}
+
 function routeFor(st){
   if(st.id==='1-6')return{pts:MOSS_ROUTE,n:2,k:0,hold:false,segs:[],gate:null,st,lair:MOSS_ROUTE[2]};
   const n=Math.min(st.waves.length,RT_BASE.length-1),f=RT_MAP[stIdx(st.id)%RT_MAP.length];
@@ -29,15 +36,16 @@ function navRefresh(){
 function navClamp(o,m){
   if(!NAV)return;let best=1e9,bx=0,bz=0,br=0;
   for(const s of NAV.segs){
-    const dx=s.bx-s.ax,dz=s.bz-s.az,L2=dx*dx+dz*dz||1,t=clamp(((o.x-s.ax)*dx+(o.z-s.az)*dz)/L2),cx=s.ax+dx*t,cz=s.az+dz*t,r=s.ar+(s.br-s.ar)*t,d=Math.hypot(o.x-cx,o.z-cz);
-    if(d-r<best){best=d-r;bx=cx;bz=cz;br=r;if(o===P)NAV.near=s}}
+    const {cx,cz,r,edge}=routeEdge(s,o.x,o.z);
+    if(edge<best){best=edge;bx=cx;bz=cz;br=r;if(o===P)NAV.near=s}}
   const room=NAV.lair;
   if(room&&NAV.k===NAV.n-1){
     const edge=Math.hypot(o.x-room.x,o.z-room.z)-room.r;
     if(edge<best||NAV.inLair){best=edge;bx=room.x;bz=room.z;br=room.r;if(o===P)NAV.near=NAV.segs[NAV.n-1]}
   }
   if(best+m>0){const dx=o.x-bx,dz=o.z-bz,d=Math.hypot(dx,dz)||1,r=Math.max(1,br-m);o.x=bx+dx/d*r;o.z=bz+dz/d*r}
-  const g=NAV.gate;if(g){const s=(o.x-g.x)*g.ux+(o.z-g.z)*g.uz+m;if(s>0){o.x-=g.ux*s;o.z-=g.uz*s}} // the closed gate is a flat plane across the whole path, so there is no gap beside it
+  if(NAV.inLair)o.z=Math.min(o.z,MOSS_ENTRY_Z-m);
+  const g=NAV.gate;if(g&&!g.seal){const s=(o.x-g.x)*g.ux+(o.z-g.z)*g.uz+m;if(s>0){o.x-=g.ux*s;o.z-=g.uz*s}} // the closed gate is a flat plane across the whole path, so there is no gap beside it
 }
 /* the camera turns so the way forward points up the screen (a little off-axis, like the old 45 degree view) */
 function routeYaw(s){return Math.atan2(s.ax-s.bx,s.az-s.bz)+.5}
@@ -91,7 +99,9 @@ function routeTick(){
   gateAnim();const N=NAV;if(!N||!N.hold)return;const a=N.pts[N.k],g=N.passed;
   if(N.lair){
     if(Math.hypot(P.x-N.lair.x,P.z-N.lair.z)<=N.lair.r-2){
-      N.inLair=true;N.hold=false;storyWave(false);
+      N.inLair=true;N.hold=false;
+      N.gate={x:N.lair.x,z:MOSS_ENTRY_Z,ry:0,w:N.pts[1].r,seal:true};
+      routeGate();storyWave(false);
     }
     return;
   }
@@ -115,12 +125,15 @@ function routeGate(){
   if(!RT_GATE){RT_GATE=gateMake();RT_OUT=gateMake()}
   const g=NAV&&NAV.gate;RT_GATE.visible=!!g;if(!g){RT_LAST=null;return}
   RT_GATE.position.set(g.x,0,g.z);RT_GATE.rotation.y=g.ry;
+  RT_GATE.scale.set(g.seal?g.w/8.9:1,1,1);
+  RT_GATE.userData.mats[0].color.setHex(g.seal?0xff3650:0x7ec4ff);
+  RT_GATE.userData.mats[1].color.setHex(g.seal?0xffa1a8:0xcfe9ff);
   if(RT_LAST!==g){RT_LAST=g;RT_GATE.userData.t0=performance.now();gateFade(RT_GATE,0)} // a new gate fades in
 }
 /* the cleared gate melts away: it fades and sinks, then goes */
 function routeGateOut(){
   if(!RT_GATE||!RT_GATE.visible)return;
-  RT_OUT.position.copy(RT_GATE.position);RT_OUT.rotation.copy(RT_GATE.rotation);RT_OUT.scale.set(1,1,1);gateFade(RT_OUT,1);RT_OUT.visible=true;RT_OUT.userData.t0=performance.now();
+  RT_OUT.position.copy(RT_GATE.position);RT_OUT.rotation.copy(RT_GATE.rotation);RT_OUT.scale.copy(RT_GATE.scale);RT_OUT.userData.mats.forEach((m,i)=>m.color.copy(RT_GATE.userData.mats[i].color));gateFade(RT_OUT,1);RT_OUT.visible=true;RT_OUT.userData.t0=performance.now();
 }
 function gateAnim(){
   if(!RT_GATE)return;const now=performance.now(),e=k=>k*k*(3-2*k);
@@ -170,66 +183,85 @@ function routeBuild(N){
     for(let d=0;d<L;d+=2.2)box('path',1.6+rr()*.3,.06,1.2+rr()*.3,a.x+dx/L*d+(rr()-.5)*.6,0,a.z+dz/L*d+(rr()-.5)*.6,ry+rr()*.2,false)}
   }
   const g=new THREE.Group();
-  for(const k in fill){const m=new THREE.Mesh(mergeGeometries(fill[k].map(q=>q.index?q.toNonIndexed():q),false),mats[k]);m.castShadow=k!=='path'&&k!=='lairFloor'&&k!=='inlay';m.receiveShadow=true;g.add(m)}
+  for(const k in fill){const m=new THREE.Mesh(mergeGeometries(fill[k].map(q=>q.index?q.toNonIndexed():q),false),mats[k]);m.castShadow=k!=='path'&&k!=='lairFloor'&&k!=='inlay'&&!k.startsWith('slate');m.receiveShadow=true;g.add(m)}
   g.add(new THREE.Mesh(mergeGeometries(out.map(q=>q.index?q.toNonIndexed():q),false),new THREE.MeshBasicMaterial({color:0x1c1315,side:THREE.BackSide})));
   return g;
 }
 
-/* Academy masonry gives way to stone rings, exposed roots and nature gems. The walkable surface stays at combat height. */
+/* Follow the same capsule and room edges used by collision. */
 function buildMossLair(N,{put,box,cyl,mats,rr}){
   const [start,turn,room]=N.pts;
   const {x,z,r}=room;
   Object.assign(mats,{
-    lairFloor:gemMat('#929578','#535b46',.12),
-    ruin:gemMat('#acb58a','#535f42',.25),
-    moss:gemMat('#a0bd54','#415826',.3),
-    root:gemMat('#846c4b','#463724',.15),
-    nature:gemMat(EL.nature.blade[0],EL.nature.blade[1],.55),
-    inlay:gemMat('#d9c287','#8b7446',.25)
+    lairFloor:gemMat('#263735','#141d24',.12),
+    slate:gemMat('#30443f','#1b272b',.12),
+    slateD:gemMat('#293a39','#18242a',.12),
+    ruin:gemMat('#314940','#182628',.25),
+    moss:gemMat('#53735a','#263e37',.3),
+    nature:gemMat('#81c49c','#345b52',.8),
+    inlay:gemMat('#9b9869','#4d654d',.25)
   });
-  const ring=(radius,width,y)=>{
-    put('inlay',new THREE.RingGeometry(radius-width,radius,48).rotateX(-Math.PI/2),null,x,y,z);
+  const ring=(radius,width)=>{
+    put('inlay',new THREE.RingGeometry(radius-width,radius,64).rotateX(-Math.PI/2),null,x,.065,z);
   };
-  put('lairFloor',new THREE.CircleGeometry(r+.7,48).rotateX(-Math.PI/2),null,x,.035,z);
-  ring(r-.35,.35,.045);ring(r-1.2,.12,.045);ring(5.5,.16,.045);
-  for(let i=0;i<24;i++){
-    const a=i*Math.PI/12,px=x+Math.sin(a)*(r+.8),pz=z+Math.cos(a)*(r+.8);
-    if(Math.cos(a)>0&&Math.abs(px-x)<turn.r+1)continue;
-    const h=.55+rr()*.5;
-    box('ruin',3.8,h,1.4,px,0,pz,a);
-    box('moss',3.6,.22,1.44,px,h,pz,a,false);
-    if(i%3===0){
-      const height=2.4+rr()*2.3;
-      cyl('ruin',.83,height,px,0,pz,6);
-      cyl('moss',.93,.35,px,height,pz,6);
-      const gx=px+Math.sin(a)*1.1,gz=pz+Math.cos(a)*1.1;
-      put('nature',new THREE.OctahedronGeometry(1).scale(.64,1.8,.64),null,gx,2.15,gz,a);
+  put('lairFloor',new THREE.CircleGeometry(r+.6,64).rotateX(-Math.PI/2),null,x,.025,z);
+  for(const [inner,outer,count] of [[1,4.7,9],[4.82,8.1,14],[8.22,11.25,20],[11.38,14.65,28]]){
+    for(let i=0;i<count;i++){
+      const span=2*Math.PI/count,a=(i+.32*inner)*span,gap=.035+rr()*.024;
+      const tile=new THREE.RingGeometry(inner,outer,4,1,a+gap,span-2*gap).rotateX(-Math.PI/2);
+      put(rr()<.35?'slateD':'slate',tile,null,x,.042+rr()*.014,z);
     }
   }
-  for(const [a,b] of [[start,turn],[turn,room]]){
-    const dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz),ux=dx/len,uz=dz/len,ry=Math.atan2(ux,uz);
-    for(let d=0;d<len-(b===room?r-1:0);d+=2.4){
-      const px=a.x+ux*d,pz=a.z+uz*d;
-      box('path',b===room?5.4:3.2,.045,1.95,px,0,pz,ry,false);
-      for(const side of [-1,1]){
-        const sx=px-uz*side*(a.r+1.3),sz=pz+ux*side*(a.r+1.3);
-        if(Math.hypot(sx-x,sz-z)<r+2.5)continue;
-        const h=(b===room?1.4:.65)+rr()*.9;
-        box(b===room?'ruin':'stone',1.7,h,2.23,sx,0,sz,ry);
-        if(b===room)box('moss',1.8,.23,2.25,sx,h,sz,ry,false);
-      }
-    }
+  ring(14.8,.15);ring(8.2,.08);ring(4.81,.12);
+  for(let i=0;i<8;i++){
+    const a=i*Math.PI/4;
+    put('inlay',new THREE.CircleGeometry(.36,4).rotateX(-Math.PI/2),null,x+Math.sin(a)*5.3,.066,z+Math.cos(a)*5.3,a);
   }
+
+  const segments=[
+    {ax:start.x,az:start.z,ar:start.r,bx:turn.x,bz:turn.z,br:turn.r},
+    {ax:turn.x,az:turn.z,ar:turn.r,bx:x,bz:z,br:turn.r}
+  ];
+  const edge=(px,pz)=>Math.min(...segments.map(s=>routeEdge(s,px,pz).edge),Math.hypot(px-x,pz-z)-r);
+  const wall=(a,b)=>{
+    const dx=b[0]-a[0],dz=b[1]-a[1],px=(a[0]+b[0])/2,pz=(a[1]+b[1])/2;
+    const w=Math.hypot(dx,dz)+.22,yaw=Math.atan2(-dz,dx),h=.82+.38*clamp((18-pz)/25);
+    box('ruin',w,h,.94,px,0,pz,yaw,false);
+    box('moss',w,.13,1.01,px,h,pz,yaw,false);
+  };
+  const pillar=(px,pz,height)=>{
+    cyl('ruin',.86,height,px,0,pz,6);
+    cyl('moss',.95,.22,px,height,pz,6);
+    cyl('inlay',.52,.25,px,height+.2,pz,6);
+    put('nature',new THREE.OctahedronGeometry(1).scale(.52,1,.52),null,px,height+.94,pz,Math.PI/6);
+  };
   for(const side of [-1,1]){
-    // Keep the foreground low so the approach and the Titan stay visible from the gameplay camera.
-    for(let i=0;i<6;i++){
-      const px=x+side*(r+4+i*.8),pz=z+5-i*3.6,h=2.4+i*.56;
-      put('root',new THREE.CylinderGeometry(.25,.8,h,5).rotateZ(side*.5),null,px,h*.41,pz);
-      put('moss',new THREE.DodecahedronGeometry(1).scale(1.5,.6,1.2),null,px,h*.68,pz);
+    const zs=Array.from({length:65},(_,i)=>z-r+(start.z+start.r-z+r)*i/64);
+    zs.push(MOSS_ENTRY_Z);
+    zs.sort((a,b)=>a-b);
+    const points=zs.map(pz=>{
+      const cx=start.x*clamp((pz-turn.z)/(start.z-turn.z));
+      let lo=0,hi=r+2;
+      for(let i=0;i<16;i++){
+        const d=(lo+hi)/2;
+        if(edge(cx+side*d,pz)<=0)lo=d;else hi=d;
+      }
+      return [cx+side*(lo+.36),pz];
+    });
+    for(let i=1;i<points.length;i++)wall(points[i-1],points[i]);
+    for(let i=4;i<points.length-4;i+=7){
+      const [px,pz]=points[i];
+      if(Math.abs(pz-MOSS_ENTRY_Z)>2)pillar(px,pz,1.65+rr()*.55);
     }
-    for(let i=0;i<4;i++){
-      const px=x+side*(5+i*3.3),pz=z-r-4-rr()*3,h=2.8+rr()*4.6;
-      put('nature',new THREE.OctahedronGeometry(1).scale(1.05,h*.55,1.2).rotateZ(side*.16),null,px,h*.43,pz,i*.6);
+    pillar(x+side*(turn.r+.36),MOSS_ENTRY_Z,3.6);
+  }
+  for(const [px,pz] of [[x,z-r],[start.x,start.z+start.r]])box('ruin',1,.88,1,px,0,pz,0,false);
+  for(const [a,b] of [[start,turn],[turn,{x,z:MOSS_ENTRY_Z-.6}]]){
+    const dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz),yaw=Math.atan2(dx,dz);
+    for(let d=0;d<len;d+=1.2){
+      const px=a.x+dx*d/len,pz=a.z+dz*d/len,w=3.1+clamp((16-pz)/28)*2.6;
+      box('slate',w,.055,1.16,px,0,pz,yaw,false);
+      if(Math.floor(d/1.2)%3===0)box('inlay',w*.58,.011,.075,px,.055,pz,yaw,false);
     }
   }
 }

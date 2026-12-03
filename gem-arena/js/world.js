@@ -25,17 +25,28 @@ function vnoise(x,z){const xi=Math.floor(x),zi=Math.floor(z),xf=x-xi,zf=z-zi,u=x
   return lerp(lerp(hash(xi,zi),hash(xi+1,zi),u),lerp(hash(xi,zi+1),hash(xi+1,zi+1),u),v)}
 const fbm=(x,z)=>vnoise(x,z)*.6+vnoise(x*2.1+5,z*2.1+9)*.3+vnoise(x*4.3,z*4.3)*.1;
 const U=GU;
+const realmTint=`
+  uniform vec3 uLair;
+  varying vec2 realmXZ;
+  vec3 tintRealm(vec3 color){
+    float k=step(0.,uLair.z)*mix(.73,1.,1.-smoothstep(-11.,26.,realmXZ.y));
+    return mix(color,color*vec3(.17,.40,.49),k);
+  }
+`;
 // grass: normals point up (lit like the ground -> soft, fluffy), sway in the wind, bend away from the hero
 function grassMat(){
   const m=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
   m.onBeforeCompile=s=>{Object.assign(s.uniforms,U);
-    s.vertexShader='uniform float uT;uniform vec2 uP;uniform float uWind;uniform vec3 uLair;\n'+s.vertexShader
+    s.vertexShader='uniform float uT;uniform vec2 uP;uniform float uWind;uniform vec3 uLair; varying vec2 realmXZ;\n'+s.vertexShader
       .replace('#include <beginnormal_vertex>','vec3 objectNormal=vec3(0.,1.,0.);')
       .replace('#include <defaultnormal_vertex>','vec3 transformedNormal=normalMatrix*vec3(0.,1.,0.);')
       .replace('#include <project_vertex>',`
         vec4 wpos=modelMatrix*instanceMatrix*vec4(transformed,1.);
         vec3 root=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz;
-        if(distance(root.xz,uLair.xy)<uLair.z)wpos.xyz=root;
+        realmXZ=root.xz;
+        float pathX=-5.*clamp((root.z-4.)/26.,0.,1.);
+        float pathW=1.65+1.4*(1.-smoothstep(-10.,16.,root.z));
+        if(uLair.z>0.&&(distance(root.xz,uLair.xy)<uLair.z||(abs(root.x-pathX)<pathW&&root.z<31.)))wpos.xyz=root;
         float h=max(wpos.y-root.y,0.);float k=h*h*2.;
         float gust=.6+.4*sin(uT*.7+root.x*.08);
         vec2 wind=vec2(sin(uT*1.9+root.x*.45+root.z*.25),cos(uT*1.5+root.z*.4)*.5)*uWind*gust;
@@ -43,7 +54,7 @@ function grassMat(){
         wpos.xz+=wind*k+d/max(dist,.001)*push*h*1.1;
         wpos.y-=push*h*.45;
         vec4 mvPosition=viewMatrix*wpos;gl_Position=projectionMatrix*mvPosition;`);
-    s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nnormal=normalize(vNormal);');
+    s.fragmentShader=realmTint+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb=tintRealm(diffuseColor.rgb);').replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nnormal=normalize(vNormal);');
   };
   return m;
 }
@@ -108,7 +119,13 @@ function groundPlane(o,size,y,seg,mask){
     if(o.flowers){const f=fbm(x*.11+40,z*.11-7);if(f>.62)t.lerp(col(o.flowers).multiplyScalar(.8),clamp((f-.62)*6)*.8)}
     c.push(t.r,t.g,t.b)}
   g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));
-  const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true}));m.position.y=y;m.receiveShadow=true;return m;
+  const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true}));m.position.y=y;m.receiveShadow=true;
+  m.onBeforeCompile=s=>{
+    s.uniforms.uLair=U.uLair;
+    s.vertexShader='varying vec2 realmXZ;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nrealmXZ=position.xz;');
+    s.fragmentShader=realmTint+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb=tintRealm(diffuseColor.rgb);');
+  };
+  return m;
 }
 function grassField(o,count,inside,y=0){
   const mesh=new THREE.InstancedMesh(BLADE,grassMat(),count);mesh.receiveShadow=true;mesh.frustumCulled=false;

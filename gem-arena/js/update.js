@@ -72,6 +72,7 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);if(KAEL)kaelTick(dt,raw);if(AC
   P.x=clamp(P.x+mx*raw,-ARENA+.6,ARENA-.6);P.z=clamp(P.z+mz*raw,-ARENA+.6,ARENA-.6);if(NAV)navClamp(P,.6);
   if(P.roll<=0&&P.dashT<=0)for(const e of enemies){if(e.state==='spawn')continue;const dx=P.x-e.x,dz=P.z-e.z,d=Math.hypot(dx,dz),m=e.T.r+.5;if(d<m&&d>1e-4){P.x=e.x+dx/d*m;P.z=e.z+dz/d*m}}
   for(const r of rocks){const dx=P.x-r.x,dz=P.z-r.z,d=Math.hypot(dx,dz),m=r.T.r+.5;if(d<m&&d>1e-4){P.x=r.x+dx/d*m;P.z=r.z+dz/d*m}}
+  if(NAV?.lair)navClamp(P,.6);
   P.inv=Math.max(0,P.inv-raw);P.hurtT=Math.max(0,P.hurtT-raw);P.roll=Math.max(0,P.roll-raw);P.dashT=Math.max(0,P.dashT-raw);P.whirlT=Math.max(0,P.whirlT-raw);P.quakeT=Math.max(0,P.quakeT-raw);P.xT=Math.max(0,(P.xT||0)-raw);for(const k in P.acd)P.acd[k]=Math.max(0,P.acd[k]-raw);
   if(P.rollCD>0){P.rollCD-=raw;$('roll').style.setProperty('--p',1-Math.max(P.rollCD,0)/P.rollMax);if(P.rollCD<=0)$('roll').classList.add('ready')}
   // the ultimate no longer fills with time: only landing basic attacks and skills charges it (see ultGain)
@@ -206,8 +207,8 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);if(KAEL)kaelTick(dt,raw);if(AC
       else if(e.state==='chase'){e.cd-=dt*(e.haste||1);
         if(T.ranged){mv=d>8?T.speed*slow:d<5.5?-T.speed*.8*slow:0;if(d<T.reach&&e.cd<=0&&P.alive){e.state='wind';e.t=0;e.atk='spit'}}
         else if(T.boss){mv=d>3.5?T.speed*slow*(e.rage?1.3:1):0;
-          if(!e.rage&&e.hp<e.max*.5){e.rage=true;e.haste=(e.haste||1)*1.4;e.flash.value=1;shake=Math.max(shake,.5);sfx('roar');toast('the titan <b>enrages</b>');$('flash').animate([{opacity:.35},{opacity:0}],{duration:500});ringFx(e.x,e.z,0xf0506b,.5,9,.6,.8)}
-          if(!e.rage2&&e.hp<e.max*.2){e.rage2=true;e.haste=(e.haste||1)*1.12;e.flash.value=1;shake=Math.max(shake,.6);bossCry('last');toast('the titan is <b>desperate</b>');$('flash').animate([{opacity:.5,background:'#ff3b1f'},{opacity:0,background:'#ff3b1f'}],{duration:700});ringFx(e.x,e.z,WARN,.5,11,.8,.9);e.aura=2.4}
+          if(!e.rage&&e.hp<e.max*.5){e.face=Math.atan2(dx,dz);e.rage=true;e.haste=(e.haste||1)*1.4;e.flash.value=1;shake=Math.max(shake,.5);sfx('roar');toast('the titan <b>enrages</b>');$('flash').animate([{opacity:.35},{opacity:0}],{duration:500});ringFx(e.x,e.z,0xf0506b,.5,9,.6,.8)}
+          if(!e.rage2&&e.hp<e.max*.2){e.face=Math.atan2(dx,dz);e.rage2=true;e.haste=(e.haste||1)*1.12;e.flash.value=1;shake=Math.max(shake,.6);bossCry('last');toast('the titan is <b>desperate</b>');$('flash').animate([{opacity:.5,background:'#ff3b1f'},{opacity:0,background:'#ff3b1f'}],{duration:700});ringFx(e.x,e.z,WARN,.5,11,.8,.9);e.aura=2.4}
           const ph=bossPhase(e);if(ph>(e.phase||0)){e.phase=ph;e.callNow=true;e.li=0;e.cd=Math.min(e.cd,.4)} // a new phase opens with a golem call, then the loop starts over, faster
           if(e.cd<=0&&P.alive)bossNext(e)}
         else if(T.mage){mv=d>8.5?T.speed*slow:d<6?-T.speed*slow:0;
