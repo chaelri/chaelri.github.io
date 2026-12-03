@@ -58,14 +58,26 @@ function storyBanner(){
     d.boss?`<b><i>${st.boss.name.toLowerCase()}</i></b><span>defeat it</span>`:
     `<b>wave <i>${SS.i+1}</i></b><span>${last?'last wave · ':''}${G.wq} monsters</span>`);
 }
-/* the final monster of the stage (or the titan) is spotted as it dies, so the victory shot starts on that very kill */
-function storyKill(e){
-  if(SS.end||!SS.st||SS.st.obj.type==='survive'||SS.i+1<SS.st.waves.length)return;
-  const boss=e.T&&e.T.boss;
-  if(boss||(!G.boss&&!curW().boss&&G.wl<=0&&G.wsp>=G.wq&&!enemies.some(o=>o!==e&&o.state!=='dead')))storyWin(e);
+/* the final monster of the stage (or the titan). The lethal blow is held: time all but stops and the camera snaps in while the monster
+   is still standing; only then does it shatter, in slow-mo, and the victory shot carries on from the same camera move. */
+function storyFinal(e){
+  if(SS.end||!SS.st||SS.st.obj.type==='survive'||SS.i+1<SS.st.waves.length)return false;
+  if(e.T&&e.T.boss)return true;
+  return !G.boss&&!curW().boss&&G.wsp>=G.wq&&G.wl<=(e.wv===G.wave?1:0)&&!enemies.some(o=>o!==e&&o.state!=='dead');
 }
+const FIN_HOLD=.6;
+function storyHold(e){
+  e.finHeld=true;e.hp=0;e.state='dead';e.bar.visible=false;e.flash.value=1;
+  if(e.tele){scene.remove(e.tele.g);e.tele=null}if(e.slamRing){scene.remove(e.slamRing);e.slamRing=null}if(e.line){scene.remove(e.line);e.line=null}if(e.sg)e.sg.g.visible=false;
+  SS.fin={e,x:e.x,z:e.z,t0:performance.now()};P.inv=99;hitStop=Math.max(hitStop,FIN_HOLD);shake=Math.max(shake,.25);sfx('slam');
+  const run=G.runId;(function wait(){if(G.runId!==run||G.mode!=='story'||SS.end)return;
+    if(G.paused||performance.now()-SS.fin.t0<FIN_HOLD*1000){requestAnimationFrame(wait);return}
+    $('flash').animate([{opacity:.6},{opacity:0}],{duration:500});ringFx(e.x,e.z,0xffffff,.4,5,.7,.9);shake=Math.max(shake,.6);
+    G.slowmo=Math.max(G.slowmo||0,4.6);killEnemy(e)})();
+}
+function storyKill(e){if(storyFinal(e))storyWin(e)} // spotted as it dies, so the victory carries straight on from that kill
 function storyWin(e){ // e = the monster whose death ended the stage: that last hit gets the slow-mo and the camera pan (like ZZZ's finisher)
-  if(SS.end)return;SS.end=true;const tok=G.runId;SS.win={t0:performance.now()};if(e)SS.fin={e,x:e.x,z:e.z,t0:SS.win.t0};if(typeof hitStop!=='undefined')hitStop=Math.max(hitStop,.14);
+  if(SS.end)return;SS.end=true;const tok=G.runId;SS.win={t0:performance.now()};if(e&&!(SS.fin&&SS.fin.e===e))SS.fin={e,x:e.x,z:e.z,t0:SS.win.t0};if(typeof hitStop!=='undefined')hitStop=Math.max(hitStop,.14);
   SS.res={win:true,time:G.time,kills:G.kills,hp:P.hp/P.max};
   P.inv=99;for(const o of [...enemies])if(o.state!=='dead')killEnemy(o,true);
   G.wq=0;G.wsp=0;G.wl=0;G.event=null;G.slowmo=Math.max(G.slowmo||0,4.6); // stays in slow-mo all the way to the victory titlesfx('levelUp');
