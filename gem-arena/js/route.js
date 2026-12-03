@@ -18,7 +18,7 @@ function navRefresh(){
   const N=NAV,k=N.k,P0=N.pts,segs=[];
   for(let j=0;j<=k;j++){
     const a=P0[j],b=P0[j+1];let bx=b.x,bz=b.z,br=b.r;
-    if(j===k&&k<N.n-1){const dx=b.x-a.x,dz=b.z-a.z,L=Math.hypot(dx,dz);N.gate={x:b.x-dx/L*1.5,z:b.z-dz/L*1.5,ux:dx/L,uz:dz/L,ry:Math.atan2(dx,dz),w:b.r+.9}}
+    if(j===k&&k<N.n-1){const dx=b.x-a.x,dz=b.z-a.z,L=Math.hypot(dx,dz);const off=b.r+1.2;N.gate={x:b.x-dx/L*off,z:b.z-dz/L*off,ux:dx/L,uz:dz/L,ry:Math.atan2(dx,dz),w:b.r+.9,off}}
     if(j===k&&k>=N.n-1)N.gate=null;
     segs.push({ax:a.x,az:a.z,ar:a.r,bx:bx,bz:bz,br:br})}
   N.segs=segs;routeGate();
@@ -35,7 +35,7 @@ function navClamp(o,m){
 function routeYaw(s){return Math.atan2(s.ax-s.bx,s.az-s.bz)+.5}
 function routeCam(dt){const s=NAV.near;if(!s)return;const d=((routeYaw(s)-YAW+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI,st=d*(1-Math.exp(-1*dt)),mx=.45*dt;YAW+=Math.max(-mx,Math.min(mx,st))} // slow and smooth: eased, and never faster than about 26 degrees a second
 function navPick(from,to,lat){ // a point along the stretch, from..to as a fraction, sideways within lat of the radius
-  const s=NAV.segs[NAV.segs.length-1],dx=s.bx-s.ax,dz=s.bz-s.az,L=Math.hypot(dx,dz)||1,u=rnd(from,NAV.gate?Math.min(to,(L-3.5)/L):to),r=s.ar+(s.br-s.ar)*u,off=rnd(-lat,lat)*r;
+  const s=NAV.segs[NAV.segs.length-1],dx=s.bx-s.ax,dz=s.bz-s.az,L=Math.hypot(dx,dz)||1,u=rnd(from,NAV.gate?Math.min(to,(L-NAV.gate.off-2)/L):to),r=s.ar+(s.br-s.ar)*u,off=rnd(-lat,lat)*r;
   return[s.ax+dx*u-dz/L*off,s.az+dz*u+dx/L*off];
 }
 function navSpawn(){let p=navPick(.35,1,.75);for(let i=0;i<12;i++){if(Math.hypot(p[0]-P.x,p[1]-P.z)>10)break;p=navPick(.35,1,.75)}return p}
@@ -69,12 +69,12 @@ function routeTick(){
 
 let RT_GATE=null;
 function routeGate(){
-  if(!RT_GATE){ // a fence of tall gems packed edge to edge across the whole path, drawn like the rest of the world (flat gem shading + dark outline)
-    RT_GATE=new THREE.Group();const mt=[gemMat('#b6ecf5','#4a9fc0',.6),gemMat('#9fd0f5','#3b73b8',.6)],ol=new THREE.MeshBasicMaterial({color:0x1c1315,side:THREE.BackSide}),G0=new THREE.OctahedronGeometry(1),W=8.9,n=Math.ceil(W*2/1.5);
-    for(let i=0;i<n;i++){const x=-W+(i+.5)*(2*W/n),h=2.5+(i%3)*.35;
-      const m=new THREE.Mesh(G0,mt[i%2]);m.scale.set(1.05,h,.55);m.position.set(x,h,0);m.castShadow=true;
-      const o=new THREE.Mesh(G0,ol);o.scale.set(1.05+.12,h+.12,.55+.12);o.position.copy(m.position);RT_GATE.add(o,m)}
-    scene.add(RT_GATE)}
+  if(!RT_GATE){ // a pane of glass across the path, like Minecraft's world border: tinted, see-through, with a faint grid
+    const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');
+    x.fillStyle='rgba(120,205,255,.30)';x.fillRect(0,0,128,128);x.strokeStyle='rgba(235,250,255,.85)';x.lineWidth=5;x.strokeRect(0,0,128,128);
+    const tx=new THREE.CanvasTexture(c);tx.wrapS=tx.wrapT=THREE.RepeatWrapping;tx.colorSpace=THREE.SRGBColorSpace;const W=8.9;tx.repeat.set(W*2/2.2,5/2.2);
+    const m=new THREE.Mesh(new THREE.PlaneGeometry(W*2,5),new THREE.MeshBasicMaterial({map:tx,transparent:true,depthWrite:false,side:THREE.DoubleSide}));m.position.y=2.5;
+    RT_GATE=new THREE.Group();RT_GATE.add(m);scene.add(RT_GATE)}
   const g=NAV&&NAV.gate;RT_GATE.visible=!!g;if(!g)return;
   RT_GATE.position.set(g.x,0,g.z);RT_GATE.rotation.y=g.ry;
 }
