@@ -92,7 +92,7 @@ function kSunder(m){
   fireOnce(m,'c3',.8,()=>{arcHit(40,3.4,1.5);sfx('swing')});
   fireOnce(m,'slam',1.08,()=>{slashFx(false,Math.PI/2,2,-1);shake=Math.max(shake,.7);hs(.16);G.slowmo=.22;sfx('slam');sfx('nova');
     for(const e of [...enemies,...rocks]){if(e.isRock){if(e.state!=='dead'&&Math.hypot(e.x-P.x,e.z-P.z)<4.2+e.T.r&&angDiff(P.face,Math.atan2(e.x-P.x,e.z-P.z))<1.6)hitRock(e,130);continue}if(!kAlive(e))continue;const dx=e.x-P.x,dz=e.z-P.z,d=Math.hypot(dx,dz);if(d<4.2+e.T.r&&angDiff(P.face,Math.atan2(dx,dz))<1.6){hitEnemy(e,130,{x:P.x,z:P.z,kb:9,el:'fire',bonus:1,kind:'sword'});e.stun=Math.max(e.stun||0,.9)}}})}
-{const _mt=moveTick;moveTick=function(dt){const m=P.mv;_mt.apply(this,arguments);if(KAEL&&m&&P.mv===m){if(m.k==='sunder')kSunder(m);if(m.k==='kstab'){if(m.t<.2){m.vx=m.dx*9;m.vz=m.dz*9}fireOnce(m,'stab',.14,()=>{if(KA.ult)kStab(KA.ult)})}}}}
+{const _mt=moveTick;moveTick=function(dt){const m=P.mv;_mt.apply(this,arguments);if(KAEL&&m&&P.mv===m){if(m.k==='sunder')kSunder(m);if(m.k==='kpoke')kPokeTick(m);if(m.k==='kstab'){if(m.t<.2){m.vx=m.dx*9;m.vz=m.dz*9}fireOnce(m,'stab',.14,()=>{if(KA.ult)kStab(KA.ult)})}}}}
 /* ten sword slash ultimates, no camera yet (the camera is added to whichever he picks). Each is a body move the swordsman already has (or sunder / a spin) plus fire slashes:
    arc = the game's own slash arc with a hit, wave = one long fire slash that cuts a line, spinArc = a full spin slash */
 MOVES.kspin={len:.55};MV_T.kspin=SK_T.spin;
@@ -127,6 +127,16 @@ function kCross(u){const e=u.tg;P.face=Math.atan2(u.lx-P.x,u.lz-P.z);const v=KA.
   if(kAlive(e)){hitEnemy(e,340,{x:P.x,z:P.z,kb:6,el:'fire',bonus:1,kind:'sword'});e.stun=Math.max(e.stun||0,1)}}
 /* the last hit: one straight thrust into the enemy (the dash technique's lunge pose and the game's own stab line), instead of the X */
 MOVES.kstab={len:.5};MV_T.kstab=SK_T.dash;
+const KAEL_BASIC=.65,KPOKE_MULT=1.7; // basic attacks at 65% of the swordsman's; the third hit (a thrust) lands 1.7x a normal one
+/* basic combo: slash, slash, THRUST. The third hit borrows the ultimate's lunge pose and stab line, without its slow-mo */
+MOVES.kpoke={len:.42};MV_T.kpoke=SK_T.dash;
+function kPoke(tg){P.tgt=tg;const inv=P.inv;startMove('kpoke');P.inv=inv;P.swings++;P.cd=.5;P.mv.foe=tg} // no free i-frames from a basic attack
+function kPokeTick(m){const e=m.foe,live=e&&e.state!=='dead'&&e.state!=='spawn';
+  if(m.t<.15&&(!live||Math.hypot(e.x-P.x,e.z-P.z)>e.T.r+1)){m.vx=m.dx*8;m.vz=m.dz*8}
+  fireOnce(m,'poke',.15,()=>{const dmg=WEAP.sword.dmg*KPOKE_MULT;
+    if(live&&Math.hypot(e.x-P.x,e.z-P.z)<WEAP.sword.reach+e.T.r+1.5){stabFx(e,m.ox,m.oz,m.dx,m.dz);if(e.isRock)hitRock(e,dmg*KAEL_BASIC);else hitEnemy(e,dmg,{x:P.x,z:P.z,kb:9,el:P.el,bonus:1,kind:'sword',basic:true})}
+    else kStreak(P.x+m.dx,P.z+m.dz,P.face,3,.7,.25,1.15);
+    hs(.07);shake=Math.max(shake,.3);sfx('slam')})}
 function kStab(u){const e=u.tg;const dx=u.lx-P.x,dz=u.lz-P.z,d=Math.hypot(dx,dz)||1;P.face=Math.atan2(dx,dz);
   if(kAlive(e)){stabFx(e,P.x,P.z,dx/d,dz/d);hitEnemy(e,340,{x:P.x,z:P.z,kb:6,el:'fire',bonus:1,kind:'sword'});e.stun=Math.max(e.stun||0,1)}else kStreak(P.x+dx/2,P.z+dz/2,P.face,d+1.5,.9,.3,1.15);
   hs(.24);shake=Math.max(shake,.7);sfx('slam');sfx('swing');kFlash(.22);G.slowmo=.35;setTimeout(()=>kVig(false),450)} // impact: a hard freeze, a flash, then a slow tail

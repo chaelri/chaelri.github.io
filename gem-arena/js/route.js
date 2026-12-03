@@ -39,7 +39,7 @@ function navPick(from,to,lat){ // a point along the stretch, from..to as a fract
   return[s.ax+dx*u-dz/L*off,s.az+dz*u+dx/L*off];
 }
 function navSpawn(){let p=navPick(.35,1,.75);for(let i=0;i<12;i++){if(Math.hypot(p[0]-P.x,p[1]-P.z)>10)break;p=navPick(.35,1,.75)}return p}
-function navRock(){const s=NAV.segs[Math.floor(Math.random()*NAV.segs.length)],u=rnd(.1,.9),r=s.ar+(s.br-s.ar)*u;return[s.ax+(s.bx-s.ax)*u+rnd(-.6,.6)*r,s.az+(s.bz-s.az)*u+rnd(-.6,.6)*r]}
+function navRock(){const s=NAV.segs[NAV.segs.length-1],u=rnd(.1,.9),r=s.ar+(s.br-s.ar)*u;return[s.ax+(s.bx-s.ax)*u+rnd(-.6,.6)*r,s.az+(s.bz-s.az)*u+rnd(-.6,.6)*r]}
 
 function routeSet(st){
   if(!NAV||NAV.st!==st){NAV=routeFor(st)}else{NAV.k=0;NAV.hold=false}

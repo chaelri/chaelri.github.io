@@ -3,7 +3,7 @@
 const UPS={dmg:['sharper gems','+20% damage'],speed:['quick hands','attacks 15% faster'],multi:['split arrow','+1 arrow per shot'],pierce:['piercing arrows','arrows pass through +1 enemy'],
   arc:['wide slash','sword reaches further and wider'],spin:['whirlwind','every 3rd swing spins all the way round',1],hp:['hardened core','+25 max HP, heal 25'],move:['light step','+12% move speed'],
   crit:['facet crit','+10% chance to crit for ×2'],status:['elemental mastery','burn hits harder, freeze in 2 hits, root lasts longer',0,0,0,1],magnet:['gem magnet','heal gems pull from further and drop more'],
-  roll:['nimble','roll cooldown −30%'],nova:['nova core','ultimate charges 40% faster (swordsman: prism step gets stronger)'],
+  roll:['nimble','roll cooldown −30%'],nova:['nova core','hits charge your ultimate 40% faster (swordsman: prism step gets stronger)'],
   orbit:['prism orbit','gems circle you and cut what they touch (+1 gem per level)',3,1],bolt:['chain spark','every 2.5s a spark jumps between enemies (+2 jumps per level)',3,1],
   pulse:['frost pulse','a cold wave knocks back, hurts and slows enemies near you',3,1],meteor:['gem meteor','a big crystal crashes on the toughest enemy',3,1],
   turret:['crystal turret','drops a gold turret that shoots for 8 seconds',3,1],

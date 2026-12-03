@@ -71,7 +71,7 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);if(KAEL)kaelTick(dt,raw);if(AC
   for(const r of rocks){const dx=P.x-r.x,dz=P.z-r.z,d=Math.hypot(dx,dz),m=r.T.r+.5;if(d<m&&d>1e-4){P.x=r.x+dx/d*m;P.z=r.z+dz/d*m}}
   P.inv=Math.max(0,P.inv-raw);P.hurtT=Math.max(0,P.hurtT-raw);P.roll=Math.max(0,P.roll-raw);P.dashT=Math.max(0,P.dashT-raw);P.whirlT=Math.max(0,P.whirlT-raw);P.quakeT=Math.max(0,P.quakeT-raw);P.xT=Math.max(0,(P.xT||0)-raw);for(const k in P.acd)P.acd[k]=Math.max(0,P.acd[k]-raw);
   if(P.rollCD>0){P.rollCD-=raw;$('roll').style.setProperty('--p',1-Math.max(P.rollCD,0)/P.rollMax);if(P.rollCD<=0)$('roll').classList.add('ready')}
-  if(P.alive&&P.charge<1)P.charge=Math.min(1,P.charge+dt*(1+.4*U.nova)/14); // ultimate charges over time (14s, nova core = 40% faster)
+  // the ultimate no longer fills with time: only landing basic attacks and skills charges it (see ultGain)
   bowGlow.visible=!!P.tumble;if(P.tumble)BOWGLOW_M.opacity=.45+.3*Math.sin(t*12);
   if(P.tumble&&P.alive&&Math.random()<raw*34)ember(P.x+rnd(-.45,.45),rnd(.3,1.9),P.z+rnd(-.45,.45)); // tumble shot charged: embers, heat wisps, a pulsing gold ring
   if(P.tumble&&P.alive&&Math.random()<raw*14)trail(P.x+rnd(-.3,.3),rnd(.8,2.2),P.z+rnd(-.3,.3),'gold',.45,1.3);
@@ -98,7 +98,7 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);if(KAEL)kaelTick(dt,raw);if(AC
   if(P.lock&&P.lock.state!=='spawn'&&Math.hypot(P.lock.x-P.x,P.lock.z-P.z)-P.lock.T.r<RNG)best=P.lock;
   P.tgt=best;tgtMark(dt);P.cd-=dt*(1+.15*U.speed)*(P.buff&&P.buff.type==='haste'?1.4:1);
   if(false)applyEl(counterOf(best.el));
-  if(P.alive&&P.hurtT<=0&&P.roll<=0&&P.stormT<=0&&P.dashT<=0&&P.whirlT<=0&&P.quakeT<=0&&!(P.xT>0)&&!P.mv&&!G.noAttack&&P.atkT<0&&P.cd<=0&&best){P.atkT=0;P.fired=false;P.atkTgt=best;P.p0=poseRead();P.bk=P.swings%3===1;if(P.weapon==='sword')sfx('swing')}
+  if(P.alive&&P.hurtT<=0&&P.roll<=0&&P.stormT<=0&&P.dashT<=0&&P.whirlT<=0&&P.quakeT<=0&&!(P.xT>0)&&!P.mv&&!G.noAttack&&P.atkT<0&&P.cd<=0&&best){if(KAEL&&P.weapon==='sword'&&P.swings%3===2)kPoke(best);else{P.atkT=0;P.fired=false;P.atkTgt=best;P.p0=poseRead();P.bk=P.swings%3===1;if(P.weapon==='sword')sfx('swing')}}
   if(P.atkT>=0){
     P.atkT+=dt*(1+.15*U.speed)*(P.buff&&P.buff.type==='haste'?1.4:1);const tg=P.atkTgt;
     if(P.weapon==='sword'){

@@ -23,14 +23,15 @@ function afterimage(){const c=hero.g.clone(true),mt=new THREE.MeshBasicMaterial(
 // crystal clusters: cover from enemy shots, break for a heal gem + xp
 let rocks=[];const ROCK_COL={none:['#b8a8ee','#4a3c86'],power:['#ffd37a','#9a6a0a'],haste:['#8fdcff','#1f6fa8'],shield:['#f4f7ff','#7c8aa8'],charge:['#ff9cd0','#a3245c']};const rockG=gemGeo([[0,0],[.55,.15],[.62,1],[.4,1.6],[0,2]],6);
 function placeRocks(full){if(full){for(const r of rocks)scene.remove(r.g);rocks=[]}
-  let tries=0;while(rocks.length<5&&tries<80){tries++;let x=rnd(-15,15),z=rnd(-15,15);if(NAV){const q=navRock();x=q[0];z=q[1];const o={x,z};navClamp(o,2);if(o.x!==x||o.z!==z)continue} // wholly inside the walls and this side of the gate
+  const seg=NAV&&NAV.segs[NAV.segs.length-1],here=()=>NAV?rocks.filter(r=>r.sg===NAV.segs.length).length:rocks.length;
+  let tries=0;while(here()<(NAV?2:3)&&tries<120){tries++;let x=rnd(-15,15),z=rnd(-15,15);if(NAV){const q=navRock();x=q[0];z=q[1];const o={x,z};navClamp(o,2);if(o.x!==x||o.z!==z)continue} // wholly inside the walls and this side of the gate
     if(Math.hypot(x-P.x,z-P.z)<6||rocks.some(r=>Math.hypot(r.x-x,r.z-z)<7)||enemies.some(e=>Math.hypot(e.x-x,e.z-z)<2.5))continue;
     const g=new THREE.Group(),flash={value:0},q=Math.random(),buff=q<.35?null:['power','haste','shield'][Math.floor(Math.random()*3)],sz=!buff?.7:q>.85?1.45:1,col=ROCK_COL[buff||'none'],mt=crackMat(gemMat(col[0],col[1],buff?.7:.45,flash),col);
     for(const[sc,ox,oz,rz]of[[1.1,0,0,0],[.7,.6,.3,.35],[.6,-.5,.4,-.4],[.5,.1,-.6,.2]]){const m=new THREE.Mesh(rockG,mt);m.scale.setScalar(sc);m.position.set(ox,0,oz);m.rotation.set(rz*.5,rnd(0,6),rz);m.castShadow=true;m.receiveShadow=true;g.add(m);addHull(m,.1,OL_BLACK,sz)}
     g.scale.setScalar(sz);g.position.set(x,-2.4,z);scene.add(g);const hp=Math.round(60*sz*sz*(1+.15*(G.wave-1)));
     const bar=new THREE.Group(),bk=new THREE.Mesh(barG,new THREE.MeshBasicMaterial({color:0x1c140c,transparent:true,opacity:.85,depthTest:false,depthWrite:false})),fl=new THREE.Mesh(barG,new THREE.MeshBasicMaterial({color:0xf5c76b,transparent:true,depthTest:false,depthWrite:false}));
     bk.scale.set(1.52,.24,1);fl.scale.set(1.4,.12,1);fl.position.z=.001;bk.renderOrder=6;fl.renderOrder=7;bar.add(bk,fl);bar.position.y=2.75;bar.scale.setScalar(1/sz);bar.visible=false;g.add(bar);
-    rocks.push({x,z,g,flash,hp,max:hp,buff,sz,col,T:{r:1.1*sz},state:'rock',isRock:true,shakeT:0,rise:0,bar,fl,cr:0,base:g.children.slice(0,4).map(m=>m.position.clone())})}}
+    rocks.push({sg:seg?NAV.segs.length:0,x,z,g,flash,hp,max:hp,buff,sz,col,T:{r:1.1*sz},state:'rock',isRock:true,shakeT:0,rise:0,bar,fl,cr:0,base:g.children.slice(0,4).map(m=>m.position.clone())})}}
 // gem rock cracks: each HP stage adds glowing seams, chips fly off, and the pieces split a little further apart
 // shader cracks (glowing fractures, Charlie picked B): angular fault lines on each rock piece; more cells crack open as uCrack rises, inner gem light glows through the seams
 function crackMat(m,col){m.uniforms.uCrack={value:0};m.uniforms.uSeed={value:Math.random()*50};m.uniforms.uGlow={value:new THREE.Color(col[0]).lerp(new THREE.Color(0xffffff),.6)};
@@ -128,7 +129,7 @@ const xpOG=outGeo(xpG,1.45);
 function spawnXpOrb(x,z){const m=new THREE.Mesh(xpG,xpM);m.add(new THREE.Mesh(xpOG,OUT_M));const a=rnd(0,6.28),sp=rnd(2,4);m.position.set(x,1,z);scene.add(m);xpOrbs.push({m,x,z,y:1,vx:Math.cos(a)*sp,vz:Math.sin(a)*sp,vy:rnd(3,5),t:0})}
 const BUFFS={power:['dmg up!','#f5c76b',0xf5c76b],haste:['haste','#4cc3ff',0x4cc3ff],shield:['gem shield','#e6edf7',0xffffff]};
 function grantBuff(k0){const k=k0&&BUFFS[k0]?k0:Object.keys(BUFFS)[Math.floor(Math.random()*3)];sfx('levelUp');streak(BUFFS[k][0]);ringFx(P.x,P.z,BUFFS[k][2],.4,3,.45,.9);
-  if(k==='shield'){P.shield=2;return}P.buff={type:k,t:10}}
+  if(k==='shield'){P.shield=1;return} /* blocks one hit */P.buff={type:k,t:10}}
 const buffRing=new THREE.Mesh(new THREE.RingGeometry(1.05,1.25,6),new THREE.MeshBasicMaterial({color:0xf5c76b,transparent:true,opacity:.8,blending:THREE.AdditiveBlending,depthWrite:false}));buffRing.rotation.x=-Math.PI/2;buffRing.position.y=.06;buffRing.visible=false;hero.g.add(buffRing);
 // gem shield: faceted glass shell with a bright rim, cyan edges and a ground ring; flashes when it blocks
 const bubble=new THREE.Group();bubble.position.y=1.3;bubble.visible=false;hero.g.add(bubble);
