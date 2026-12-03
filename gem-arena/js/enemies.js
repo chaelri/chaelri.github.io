@@ -80,11 +80,9 @@ function sigStarTex(k){return sigStar[k]||(sigStar[k]=sigTex(x=>{const star=(R,r
   star(60,13);x.lineJoin='round';x.lineWidth=8;x.strokeStyle='#1c1315';x.stroke();x.fillStyle='#'+SIG[k].hex.toString(16).padStart(6,'0');x.fill();star(30,7);x.fillStyle='#fff';x.fill()}))}
 function sigMake(e){const g=new THREE.Group(),sp=(map,add)=>{const s=new THREE.Sprite(new THREE.SpriteMaterial({map,transparent:true,depthTest:false,depthWrite:false,blending:add?THREE.AdditiveBlending:THREE.NormalBlending}));s.renderOrder=add?5:8;g.add(s);return s};
   const glow=sp(sigGlow,true),star=sp(null,false),ring=new THREE.Mesh(sigHex,new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide}));ring.rotation.x=-Math.PI/2;ring.position.y=.09;g.add(ring);e.g.add(g);return{g,glow,star,ring,on:false}}
-// the warning you can hear: gold = two quick bright "ting"s going up, red = a low double alarm. Throttled so a crowd does not stack into noise.
+// the warning you can hear, from the recorded Kenney samples (never synth beeps): gold = two bright bell taps, red = two heavy metal clangs. Throttled for crowds.
 const sigAt={};
-function sigSound(k){const now=performance.now();if(now-(sigAt[k]||0)<140)return;sigAt[k]=now;
-  if(k==='gold'){tone({type:'triangle',f:1320,f2:1500,dur:.09,vol:.34});tone({type:'triangle',f:1980,f2:2300,dur:.14,vol:.34,delay:.085});tone({type:'sine',f:3960,dur:.16,vol:.1,delay:.085})}
-  else for(const d of[0,.15]){tone({type:'square',f:620,f2:470,dur:.11,vol:.2,delay:d});tone({type:'sawtooth',f:155,f2:110,dur:.13,vol:.3,delay:d})}}
+function sigSound(k){const now=performance.now();if(now-(sigAt[k]||0)<140)return;sigAt[k]=now;sfx(k==='gold'?'sigGold':'sigRed')}
 /* one warning red for every ground attack: the same bold ring-and-fill as the fire bombs */
 const WARN=0xff3b1f;
 const dashLen=T=>(T.boss?15*.38:T.r<.8?14*.4:17*.33),dashDur=T=>T.boss?.38:T.r<.8?.4:.33;

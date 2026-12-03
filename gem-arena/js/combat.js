@@ -235,15 +235,7 @@ function spit(e,ang,speed=7.5){const c=ECOL[e.el].spitter,m=new THREE.Mesh(projG
 
 /* ---- heavy attacks: sizes, the titan's cries, and impacts you can feel ---- */
 const slamR=T=>T.boss?6.4:4.3,RAIN_R=2.5;
-function bossCry(a){const t=(o,d)=>tone({...o,delay:d||0});
-  if(a==='slam')for(const d of[0,.16,.32])t({type:'sawtooth',f:170-d*200,f2:48,dur:.3,vol:.34},d);                   // three falling growls: get away from him
-  else if(a==='burst')[330,440,587,784].forEach((f,i)=>t({type:'square',f,f2:f*1.1,dur:.09,vol:.2},i*.085));            // rising steps: a ring of gems
-  else if(a==='spiral')for(let i=0;i<7;i++)t({type:'triangle',f:i%2?300:520,f2:i%2?520:300,dur:.1,vol:.3},i*.09);        // warble: the spiral
-  else if(a==='rain'){t({type:'sine',f:1900,f2:300,dur:.7,vol:.28});t({type:'sine',f:1500,f2:240,dur:.7,vol:.2},.18)}  // falling whistle: fire from above
-  else if(a==='summon')[200,200,300].forEach((f,i)=>t({type:'triangle',f,f2:f*.8,dur:.14,vol:.3},i*.17));
-  else if(a==='last'){sfx('roar');for(let i=0;i<5;i++)t({type:'sawtooth',f:90+i*45,f2:60+i*30,dur:.22,vol:.36},i*.12)}
-  else{t({type:'sawtooth',f:90,f2:240,dur:.22,vol:.36});t({type:'sawtooth',f:100,f2:280,dur:.24,vol:.36},.24)}            // two rising revs: a lunge
-  sfx('rumble')}
+function bossCry(a){sfx('cry_'+(['slam','burst','spiral','rain','summon','last'].includes(a)?a:'dash'))} // one recorded sound per attack, see SND in core.js
 function rockBurst(x,z,n,r0,r1,cols,sc){const mat=gemMat(cols[0],cols[1],.8);for(let i=0;i<n;i++){const a=i/n*6.283+rnd(-.2,.2),d=rnd(r0,r1),m=new THREE.Mesh(shardG,mat);m.position.set(x+Math.sin(a)*d,.2,z+Math.cos(a)*d);m.scale.setScalar(rnd(sc*.6,sc));scene.add(m);shards.push({m,vx:Math.sin(a)*rnd(1,3),vz:Math.cos(a)*rnd(1,3),vy:rnd(5,10),rx:rnd(-9,9),rz:rnd(-9,9),t:0,life:rnd(.8,1.2)})}}
 function pillar(x,z,r,h,col){const m=new THREE.Mesh(new THREE.CylinderGeometry(r*.55,r,h,7,1,true),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));m.position.set(x,h/2,z);scene.add(m);
   const t0=performance.now();(function f(){const k=(performance.now()-t0)/520;if(k>=1){scene.remove(m);m.geometry.dispose();m.material.dispose();return}m.scale.set(1+k*.5,k<.25?k*4:1,1+k*.5);m.position.y=h/2*m.scale.y;m.material.opacity=.85*(1-k*k);requestAnimationFrame(f)})()}
