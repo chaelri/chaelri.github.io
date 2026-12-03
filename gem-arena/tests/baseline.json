@@ -807,7 +807,8 @@
     "end": true,
     "sel": 0,
     "busy": false,
-    "act": null
+    "act": null,
+    "fin": null
    },
    "DL": {
     "on": false,
