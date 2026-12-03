@@ -145,6 +145,7 @@ function kCross(u){const e=u.tg;P.face=Math.atan2(u.lx-P.x,u.lz-P.z);const v=KA.
   if(kAlive(e)){hitEnemy(e,340,{x:P.x,z:P.z,kb:6,el:'fire',bonus:1,kind:'sword'});e.stun=Math.max(e.stun||0,1)}}
 /* the last hit: one straight thrust into the enemy (the dash technique's lunge pose and the game's own stab line), instead of the X */
 MOVES.kstab={len:.5};MV_T.kstab=SK_T.dash;
+const KAEL_SKILL=.22; // E and R: each hit now lands about like a basic attack (the ultimate and the burn are not touched)
 const KAEL_BASIC=.65,KPOKE_MULT=1.7; // basic attacks at 65% of the swordsman's; the third hit (a thrust) lands 1.7x a normal one
 /* basic combo: slash, slash, THRUST. The third hit borrows the ultimate's lunge pose and stab line, without its slow-mo */
 MOVES.kpoke={len:.34};MV_T.kpoke=SK_T.dash;
@@ -237,3 +238,12 @@ if(LAB){
     if(d.kael==='x-set'){KA.xv=String(d.v)}
     if(d.kael==='x-test'){KA.xv=String(d.v);const t=kPick()||{x:P.x+Math.sin(P.face)*2.5,z:P.z+Math.cos(P.face)*2.5};P.face=Math.atan2(t.x-P.x,t.z-P.z);kXFx(t.x,t.z,KA.xv)}
     if(d.kael==='cast'){if(d.what==='E')castActive(P.slots[0]);else if(d.what==='R')castActive(P.slots[1]);else if(d.what==='ult'){P.charge=1;tryNova()}}})}
+
+/* the ultimate's total, called out once it is over: a big gold figure that counts up */
+function kUltTotal(n){if(!(n>0))return;let d=$('kTot');if(d)d.remove();d=document.createElement('div');d.id='kTot';
+  d.style.cssText="position:fixed;left:0;right:0;top:22%;z-index:46;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:8px;color:#FFF8EC;text-shadow:0 4px 0 #1c1315,0 0 24px rgba(0,0,0,.5)";
+  d.innerHTML="<b style=\"font:italic 400 clamp(61px,11vw,99px)/1 'Editors Note',serif;color:#f5c76b\">0</b><span style=\"font:600 24px/1 Fredoka,sans-serif\">total damage</span>";document.body.appendChild(d);
+  const b=d.firstChild,t0=performance.now();(function up(){const k=Math.min(1,(performance.now()-t0)/700);b.textContent=Math.round(n*(1-Math.pow(1-k,3))).toLocaleString('en-US');if(k<1)requestAnimationFrame(up)})();
+  d.animate([{scale:1.6,opacity:0},{scale:1,opacity:1,offset:.12},{scale:1,opacity:1,offset:.82},{scale:.96,opacity:0,translate:'0 -24px'}],{duration:2600,easing:'ease-out',fill:'forwards'}).onfinish=()=>d.remove();sfx('levelUp')}
+{let was=null;
+  setInterval(()=>{if(KA.ult&&KA.ult.type==='F')was=G.runId;else if(was!==null){if(was===G.runId&&!G.title){kUltTotal(P.tally);P.tallyOn=false}was=null}},60)}

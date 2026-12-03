@@ -35,10 +35,10 @@ export const STAGES = [
     reward: { first: 120, again: 30 } },
 
   { id: '1-3', name: 'the quiet grove', tier: 3, el: 'nature', hpx: 2, pdm: .7, edm: 1.2,
-    obj: { type: 'survive', t: 60 },
+    obj: { type: 'waves' },
     waves: [ { at: [['shard', .25, -.5], ['shard', .25, .5], ['bouncer', .6, 0], ['spitter', .9, .6]] },
              { at: [['bouncer', .25, -.6], ['bouncer', .25, .6, 'w'], ['golem', .55, 0], ['spitter', .85, -.7], ['spitter', .85, .7, 'f']] } ],
-    stars: [ { k: 'clear' }, { k: 'hp', v: .5 }, { k: 'kills', v: 30 } ],
+    stars: [ { k: 'clear' }, { k: 'hp', v: .5 }, { k: 'time', v: 100 } ],
     reward: { first: 140, again: 30 } },
 
   { id: '1-4', name: 'stone path', tier: 4, el: 'nature', hpx: 2, pdm: .8, edm: 1.1,

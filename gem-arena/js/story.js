@@ -10,7 +10,7 @@ const isOpen=i=>i>=0&&i<STAGES.length&&unlocked(STAGES,SV.s.story.done,i);
 const doneOf=id=>SV.s.story.done[id];
 const curW=()=>SS.st.waves[Math.min(SS.i,SS.st.waves.length-1)];
 const escH=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-function objText(st){return st.obj.type==='survive'?`survive ${fmt(st.obj.t)}`:st.obj.type==='boss'?(st.waves.length>1?`${st.waves.length-1} wave${st.waves.length>2?'s':''}, then the titan`:'defeat the titan'):`clear ${st.waves.length} waves`}
+function objText(st){return st.obj.type==='boss'?'defeat every monster and the titan':'defeat every monster'}
 function goalText(g){return g.k==='clear'?'clear':g.k==='hp'?`${Math.round(g.v*100)}% hp left`:g.k==='time'?`under ${fmt(g.v)}`:`${g.v} kills`}
 const STAR_SVG=on=>`<svg class="star${on?' on':''}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"/></svg>`;
 const LOCK_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
@@ -48,16 +48,12 @@ function storyPlace(d){
   for(const[type,u,v,fl='']of d.at){const k=near+(far-near)*u,r=s.ar+(s.br-s.ar)*k,o={x:s.ax+dx*k-dz/L*v*r*.75,z:s.az+dz*k+dx/L*v*r*.75};navClamp(o,TYPES[type].r);
     spawnEnemy(type,o.x,o.z,fl.includes('f')?'fire':fl.includes('w')?'water':SS.st.el,{elite:fl.includes('e'),mini:fl.includes('m')});waveTag()}
 }
-function storyLabel(){const st=SS.st;if(st.obj.type==='survive')return fmt(Math.max(0,st.obj.t-G.time))+' left';return G.boss?'titan':G.wq?G.wl+' left':''}
+function storyLabel(){return ''} // story shows no counter: clear what is in front of you
 function storyTick(){if(SS.end||!P.alive||G.title||!SS.st)return;routeTick();if(SS.st.obj.type==='survive'&&G.time>=SS.st.obj.t)storyWin()}
 function bannerShow(h){const b=$('wvB');b.innerHTML=h;b.getAnimations().forEach(a=>a.cancel());
   b.animate([{opacity:0,transform:'translateY(16px) scale(.9)',easing:'cubic-bezier(.2,.8,.2,1)'},{opacity:1,transform:'none',offset:.1},{opacity:1,transform:'none',offset:.93,easing:'ease-in'},{opacity:0,transform:'translateY(-6px)'}],{duration:2600})}
-function storyBanner(){
-  const st=SS.st,d=curW(),last=SS.i+1===st.waves.length;
-  bannerShow(SS.i===0?`<b>${st.name}</b><span>${objText(st)}</span>`:
-    d.boss?`<b><i>${st.boss.name.toLowerCase()}</i></b><span>defeat it</span>`:
-    `<b>wave <i>${SS.i+1}</i></b><span>${last?'last wave · ':''}${G.wq} monsters</span>`);
-}
+function storyBanner(){ // the stage's name as it begins and the titan's as it arrives; no wave numbers or counts
+  const st=SS.st,d=curW();if(SS.i===0)bannerShow(`<b>${st.name}</b><span>${objText(st)}</span>`);else if(d.boss)bannerShow(`<b><i>${st.boss.name.toLowerCase()}</i></b><span>defeat it</span>`)}
 /* the final monster of the stage (or the titan). The lethal blow is held: time all but stops and the camera snaps in while the monster
    is still standing; only then does it shatter, in slow-mo, and the victory shot carries on from the same camera move. */
 function storyFinal(e){
