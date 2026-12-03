@@ -62,7 +62,7 @@ function startGame(){G.keepRocks=!!G.title; // the rocks from the hero picker st
 const UI={scr:null};
 const SCR_EL={landing:'title',lobby:'lobby',chars:'cls',modes:'modes',story:'story',sres:'sres',dlg:'dlg'};
 G.cls=SV.s.sel.char;
-function skinOf(c){const k=SV.s.chars[c]&&SV.s.chars[c].skin;return PALS[k]?k:(c==='bow'?'cyan':'rose')}
+function skinOf(c){return c==='bow'?'cyan':'rose'}
 function persist(){if(!SV.ro)writeSave(STORE,SV.s,Date.now())}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)persist()});
 function runEnded(r){
@@ -72,7 +72,7 @@ function runEnded(r){
   const gain=grant(SV.s,survivalShards(r),'survival',G.runId,Date.now());
   persist();renderWallet();return gain;
 }
-/* short landscape stage (phones): the pick scene pulls back and lifts the heroes so the names and skins fit under them */
+/* short landscape stage (phones): the pick scene pulls back and lifts the heroes so the names fit under them */
 function shortStage(){return VH()<=540&&VW()>VH()}
 function setScr(id){UI.scr=id;if(id)document.body.dataset.scr=id;else delete document.body.dataset.scr}
 /* the pick scene leaves both chibis posed: put the menu hero back */

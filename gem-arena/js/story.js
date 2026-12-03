@@ -215,7 +215,7 @@ function dlgTick(raw,t){
 }
 $('dlg').addEventListener('click',()=>dlgNext());
 $('dlSkip').addEventListener('click',e=>{e.stopPropagation();dlgEnd()});
-/* character select: the 3D pick scene. Picking (or back) returns to the lobby; skins save per character */
+/* character select: the 3D pick scene. Picking (or back) returns to the lobby */
 function showClass(){
   G.cls=SV.s.sel.char;
   hero.setPalette(skinOf('sword'));hero2.setPalette(skinOf('bow'));setKnight(true);setScout(false);
@@ -223,24 +223,11 @@ function showClass(){
   const from=$(SCR_EL[UI.scr]||'lobby');
   if(from&&from.style.display!=='none')from.animate([{opacity:1},{opacity:0}],{duration:250}).onfinish=()=>{if(UI.scr==='chars')from.style.display='none'};
   setScr('chars');
-  $('cls').style.display='grid';G.pick=true;G.pk=0;G.pickTo='lobby';G.clsShown=null;G.clsHot=false;G.clsArm=performance.now()+900;markCls(G.cls);renderSkins();
+  $('cls').style.display='grid';G.pick=true;G.pk=0;G.pickTo='lobby';G.clsShown=null;G.clsHot=false;G.clsArm=performance.now()+900;markCls(G.cls);
   document.querySelectorAll('#cls .cl').forEach(b=>b.classList.remove('on'));
 }
 function pickDone(){SV.s.sel.char=G.cls;pickCleanup();menuHero();SCR.go('lobby')}
 $('clBack').onclick=()=>{G.cls=SV.s.sel.char;pickCleanup();menuHero();$('cls').style.display='none';SCR.go('lobby')};
-function renderSkins(){
-  for(const box of document.querySelectorAll('#cls .skn')){
-    const c=box.dataset.c,on=skinOf(c);
-    box.innerHTML=Object.keys(PALS).filter(k=>SV.s.skins.owned[k]).map(k=>{const p=PALS[k];
-      return `<button data-k="${k}" class="${k===on?'on':''}" aria-label="${k}" aria-pressed="${k===on}" style="--c1:${p[2]};--c2:${p[0]};--c3:color-mix(in srgb,${p[0]},${p[1]});--c4:${p[3]};--c5:${p[1]}">${GEM_SVG}</button>`}).join('');
-  }
-}
-document.querySelectorAll('#cls .skn').forEach(box=>box.addEventListener('click',e=>{
-  const b=e.target.closest('button');if(!b||G.going!=null)return;
-  const c=box.dataset.c,k=b.dataset.k,h=c==='bow'?hero2:hero;audio();
-  SV.s.chars[c].skin=k;try{localStorage.setItem('gemArenaPal',k)}catch(er){}persist();
-  G.clsHot=true;markCls(c);h.setPalette(k);h.play('jump2');renderSkins();
-}));
 function markCls(c){if(G.clsShown!==c){G.clsShown=c;(c==='sword'?hero:hero2).play('idle');(c==='sword'?hero2:hero).play('idle')}G.cls=c;setWeapon(c);setKnight(true);setScout(false);document.querySelectorAll('#cls .cl').forEach(b=>b.classList.toggle('on',b.dataset.c===c))}
 function pickClass(c){if(G.going!=null||!G.pick)return;G.goOn=G.clsHot&&G.cls===c&&PK.onc===c?c:null;G.goEnd=null;markCls(c);try{localStorage.setItem('gemArenaCls',c)}catch(e){}SV.s.sel.char=c;persist();G.going=0;const cl=$('cls');cl.animate([{opacity:1},{opacity:0}],{duration:350,fill:'forwards'}).onfinish=a=>{cl.style.display='none';a.target.cancel()}}
 document.querySelectorAll('#cls .cl').forEach(b=>{b.onclick=()=>pickClass(b.dataset.c);b.onpointermove=()=>{if(performance.now()<G.clsArm||(G.clsHot&&G.cls===b.dataset.c))return;G.clsHot=true;markCls(b.dataset.c)};b.onpointerleave=e=>{if(e.relatedTarget&&e.relatedTarget.closest&&e.relatedTarget.closest('#cls .cl'))return;G.clsHot=false;G.clsShown=null;b.classList.remove('on')}});

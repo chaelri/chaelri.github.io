@@ -494,7 +494,7 @@ body:not(.ready) #title #play{visibility:hidden}
   background:#F6F0E1;color:#4A3828;font:600 15px/1 Fredoka,sans-serif;cursor:pointer;box-shadow:0 4px 0 #1c1315;transition:transform .12s,box-shadow .12s}
 .gb:hover{transform:translateY(-2px);box-shadow:0 6px 0 #1c1315}
 .gb:active{transform:translateY(4px);box-shadow:0 0 0 #1c1315}
-.gb:focus-visible,.md:focus-visible,.skn button:focus-visible{outline:3px solid #FFF8EC;outline-offset:4px}
+.gb:focus-visible,.md:focus-visible{outline:3px solid #FFF8EC;outline-offset:4px}
 .gb.pri{height:64px;border-width:4px;background:#f5c76b;color:#1c1315;font-size:24px;box-shadow:0 6px 0 #1c1315}
 .gb.pri:hover{box-shadow:0 8px 0 #1c1315}
 .gb.pri:active{box-shadow:0 0 0 #1c1315;transform:translateY(6px)}
@@ -535,14 +535,9 @@ body:not(.ready) #title #play{visibility:hidden}
   #modes{place-items:center;background:radial-gradient(ellipse 80% 70% at 50% 50%,rgba(30,20,12,.62),rgba(30,20,12,.35))}
   #modes .mdW{margin-right:0}
 }
-/* character select: one column per hero, its skins under its name */
+/* character select: one column per hero */
 #cls .clk{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;padding-bottom:calc(13cqh + 16px)}
 #cls .clk .cl{flex:1;width:100%;padding-bottom:16px}
-.skn{display:flex;gap:8px;animation:clIn .5s .7s both cubic-bezier(.2,.8,.2,1)}
-.skn button{position:relative;width:44px;height:48px;padding:0;border:0;background:none;cursor:pointer;filter:drop-shadow(0 3px 3px rgba(30,22,12,.5));transition:transform .2s cubic-bezier(.2,.9,.3,1.4)}
-.skn button .gem{position:absolute;left:6px;top:6px;width:32px;height:32px;stroke:none}
-.skn button.on{transform:translateY(-6px) scale(1.2)}
-.skn button.on::after{content:'';position:absolute;left:12px;right:12px;bottom:0;height:4px;border-radius:2px;background:#FFF8EC;box-shadow:0 0 0 2px #1c1315}
 
 /* phone landscape (short stage) */
 @container stage (max-height:540px){
@@ -693,8 +688,8 @@ body[data-scr=dlg] #snd{display:none} /* skip sits where the sound button is */
 <div id="lbox"><i></i><i></i></div><div id="cinT"></div><div id="streak"></div><div id="wvB" aria-live="polite"></div><div id="flash"></div>
 <div id="title" class="overlay"><div class="tc"><h1>gem <b>arena</b></h1><button class="big" id="play">tap to start</button></div></div>
 <div id="cls" class="overlay"><div class="clw"><h2>choose your <b>hero</b></h2><div class="clc">
-<div class="clk"><button class="cl" data-c="sword"><kbd>1</kbd><b>swordsman</b><span>close range. wide slashes, sword skills and a gem nova that grows with your blade.</span></button><div class="skn" data-c="sword"></div></div>
-<div class="clk"><button class="cl" data-c="bow"><kbd>2</kbd><b>archer</b><span>long range. split and piercing arrows, bow skills and a starfall that stacks.</span></button><div class="skn" data-c="bow"></div></div>
+<div class="clk"><button class="cl" data-c="sword"><kbd>1</kbd><b>swordsman</b><span>close range. wide slashes, sword skills and a gem nova that grows with your blade.</span></button></div>
+<div class="clk"><button class="cl" data-c="bow"><kbd>2</kbd><b>archer</b><span>long range. split and piercing arrows, bow skills and a starfall that stacks.</span></button></div>
 </div><button class="back" id="clBack">back</button></div></div>
 <div id="lobby" class="overlay"><div class="lbC"><button class="gb pri" id="lbPlay">play</button><button class="gb" id="lbChar">characters</button><button class="gb" id="lbSet">settings</button></div></div>
 <div id="modes" class="overlay"><div class="mdW"><h2>choose a <b>mode</b></h2><div class="mdC"><button class="md" id="mdSurv"><span class="mg"></span><b>survival</b><small id="mdBest"></small></button><button class="md" id="mdStory"><span class="mg"></span><b>story</b><small id="mdProg"></small></button></div><button class="back" id="mdBack">back</button></div></div>
@@ -733,8 +728,8 @@ Object.assign(window,{THREE,buildGemChibi,tickGems,gemGeo,gemMat,gemInstMat,DIM,
 <script defer src="./js/combat.js?v=20"></script>
 <script defer src="./js/moves.js?v=3"></script>
 <script defer src="./js/skills.js?v=14"></script>
-<script defer src="./js/game.js?v=5"></script>
-<script defer src="./js/story.js?v=27"></script>
+<script defer src="./js/game.js?v=6"></script>
+<script defer src="./js/story.js?v=28"></script>
 <script defer src="./js/cutscene.js?v=7"></script>
 <script defer src="./js/kael.js?v=63"></script>
 <script defer src="./js/academy.js?v=7"></script>
