@@ -85,7 +85,20 @@ const sigAt={};
 function sigSound(k){const now=performance.now();if(now-(sigAt[k]||0)<140)return;sigAt[k]=now;
   if(k==='gold'){tone({type:'triangle',f:1320,f2:1500,dur:.09,vol:.34});tone({type:'triangle',f:1980,f2:2300,dur:.14,vol:.34,delay:.085});tone({type:'sine',f:3960,dur:.16,vol:.1,delay:.085})}
   else for(const d of[0,.15]){tone({type:'square',f:620,f2:470,dur:.11,vol:.2,delay:d});tone({type:'sawtooth',f:155,f2:110,dur:.13,vol:.3,delay:d})}}
-function sigTick(e){const lead=Math.min(SIG_LEAD,e.wl||SIG_LEAD),on=e.state==='wind'&&e.atk!=='summon'&&e.wl-e.t<=lead&&!G.starCine;
+/* lunge path: while a monster winds up a dash, a gold lane with an arrow shows exactly where it will go. It tracks you, then locks and flashes. */
+const dashHead=new THREE.BufferGeometry();dashHead.setAttribute('position',new THREE.Float32BufferAttribute([-.5,0,0,.5,0,0,0,0,1],3));
+function dashLane(e){const on=e.state==='wind'&&e.atk==='dash'&&!G.starCine&&!(e.frozen>0||e.stun>0||e.stag>0);
+  if(!on){if(e.dl)e.dl.g.visible=false;return}
+  if(!e.dl){const g=new THREE.Group(),mk=geo=>{const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0xffc43d,transparent:true,depthWrite:false,depthTest:false,side:THREE.DoubleSide}));m.renderOrder=3;g.add(m);return m};
+    e.dl={g,lane:mk(laneG),fill:mk(laneG),a:mk(laneG),b:mk(laneG),head:mk(dashHead)};for(const k of['lane','fill','a','b'])e.dl[k].rotation.x=-Math.PI/2;e.g.add(g)}
+  const d=e.dl,T=e.T,L=(T.boss?5.7:T.r<.8?3.9:4.8)*e.sp+T.r*.6,W=T.r*1.3+.35,p=clamp(e.t/(e.wl||T.wind)),locked=!T.boss&&e.wl-e.t<LOCK;
+  d.g.visible=true;d.g.position.y=.08;d.g.rotation.y=e.face;
+  d.lane.scale.set(W,L,1);d.lane.position.z=L/2;d.lane.material.opacity=.16;
+  d.fill.scale.set(W,Math.max(.01,L*p),1);d.fill.position.z=L*p/2;d.fill.material.opacity=locked?.65:.34;
+  for(const[m,s]of[[d.a,-1],[d.b,1]]){m.scale.set(.09,L,1);m.position.set(s*W/2,0,L/2);m.material.opacity=locked?1:.7}
+  d.head.scale.set(W*1.7,1,1.1);d.head.position.z=L;d.head.material.opacity=locked?1:.65;
+  const col=locked?0xfff1a8:0xffc43d;for(const m of d.g.children)m.material.color.setHex(col)}
+function sigTick(e){dashLane(e);const lead=Math.min(SIG_LEAD,e.wl||SIG_LEAD),on=e.state==='wind'&&e.atk!=='summon'&&e.wl-e.t<=lead&&!G.starCine;
   if(!on){if(e.sg){e.sg.g.visible=false;e.sg.on=false}return}
   const s=e.sg||(e.sg=sigMake(e)),k=e.atk==='dash'||e.atk==='spit'?'gold':'red',p=clamp(1-(e.wl-e.t)/lead),sz=e.T.size,r=e.T.r;
   if(!s.on){s.on=true;s.g.visible=true;s.star.material.map=sigStarTex(k);s.star.material.needsUpdate=true;s.glow.material.color.setHex(SIG[k].hex);s.ring.material.color.setHex(SIG[k].hex);sigSound(k)}

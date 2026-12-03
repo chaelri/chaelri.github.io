@@ -209,7 +209,7 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);if(KAEL)kaelTick(dt,raw);if(AC
           if(e.cd<=0&&P.alive){const pool=d<5?['slam','slam','burst','spiral','rain']:['burst','dash3','rain','spiral','dash'];
             if(e.last)pool.splice(pool.indexOf(e.last)>=0?pool.indexOf(e.last):pool.length,1); // no same move twice in a row
             e.atk=pool[Math.floor(Math.random()*pool.length)];e.last=e.atk;if(e.atk==='dash3'){e.atk='dash';e.dashN=e.rage?3:2}e.state='wind';e.t=0;
-            if(e.atk==='rain'){e.rain=[];const n=e.rage?8:6;for(let i=0;i<n;i++){const a=rnd(0,6.28),r=i?rnd(1.5,6):0,x=P.x+Math.sin(a)*r,z=P.z+Math.cos(a)*r;e.rain.push([x,z]);dangerDisc(x,z,1.8,(T.wind+.3)/slow,false)}}
+            if(e.atk==='rain'){e.rain=[];const n=e.rage?8:6;for(let i=0;i<n;i++){const a=rnd(0,6.28),r=i?rnd(1.5,6):0,x=P.x+Math.sin(a)*r,z=P.z+Math.cos(a)*r;hazards.push({kind:'bomb',x,z,t:0,dur:T.wind/slow+.55+i*.05,r:1.8,dmg:Math.round(T.dmg*.8*e.dm)})}}
           if(e.atk==='slam'){e.slamRing=dangerDisc(e.x,e.z,T.reach,T.wind/slow);sfx('rumble')}else sfx('roar')}}
         else if(T.mage){mv=d>8.5?T.speed*slow:d<6?-T.speed*slow:0;
           if(e.cd<=0){const al=enemies.filter(o=>o!==e&&o.state!=='spawn'&&o.state!=='dead'&&o.hp<o.max&&Math.hypot(o.x-e.x,o.z-e.z)<7).sort((a,b)=>a.hp/a.max-b.hp/b.max).slice(0,3);
@@ -232,7 +232,7 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);if(KAEL)kaelTick(dt,raw);if(AC
           else if(e.atk==='spit'){spit(e,Math.atan2(dx,dz));e.state='recover';e.t=0;e.cd=2.2}
           else if(e.atk==='burst'){const n=14,o0=Math.random();for(let i=0;i<n;i++)spit(e,(i+o0)/n*Math.PI*2,7);shake=Math.max(shake,.2);e.state='recover';e.t=0;e.cd=1.8}
           else if(e.atk==='spiral'){e.state='spiral';e.t=0;e.sa=Math.random()*6.28;e.sacc=0;sfx('roar')}
-          else if(e.atk==='rain'){for(const [x,z] of e.rain||[])hazards.push({kind:'bomb',x,z,t:-.4,r:1.8,dmg:Math.round(T.dmg*.8*e.dm)});e.rain=null;shake=Math.max(shake,.25);sfx('slam');e.state='recover';e.t=0;e.cd=2}
+          else if(e.atk==='rain'){e.rain=null; /* its bombs are already on the ground (see the wind-up) */shake=Math.max(shake,.25);sfx('slam');e.state='recover';e.t=0;e.cd=2}
           else if(e.atk==='summon'){e.sumCD=e.rage?9:13;const n=e.rage?4:3;for(let i=0;i<n;i++){const a=i/n*6.28+rnd(0,.5),x=clamp(e.x+Math.sin(a)*4,-ARENA+2,ARENA-2),z=clamp(e.z+Math.cos(a)*4,-ARENA+2,ARENA-2);spawnEnemy(i%2?'bouncer':'shard',x,z,e.el);ringFx(x,z,0xb388ff,.3,1.6,.5,.8)}ringFx(e.x,e.z,0xb388ff,.5,6,.6,.8);shake=Math.max(shake,.3);sfx('roar');e.state='recover';e.t=0;e.cd=1.6}
           else if(e.atk==='tele'){teleHit(e);e.state='recover';e.t=0;e.cd=2.4}
           else if(e.atk==='charge'){e.state='charge';e.t=0;e.hit=false;if(e.line){scene.remove(e.line);e.line=null}sfx('roll')}
@@ -324,8 +324,8 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);if(KAEL)kaelTick(dt,raw);if(AC
   // ---- hazards ----
   for(const h of [...hazards]){h.t+=dt;
     if(h.kind==='bomb'){if(!h.m&&h.t>=0){const g=new THREE.Group(),mk=o=>new THREE.MeshBasicMaterial({color:0xff3b1f,transparent:true,opacity:o,depthWrite:false,depthTest:false});const rg=new THREE.Mesh(BOMB_RG,mk(1)),dk=new THREE.Mesh(DISK_G,mk(.35));rg.rotation.x=dk.rotation.x=-Math.PI/2;rg.scale.setScalar(h.r);rg.renderOrder=dk.renderOrder=4;g.add(rg,dk);g.position.set(h.x,.15,h.z);scene.add(g);h.m=g;h.dk=dk;h.rg=rg}
-      if(h.m){const k=clamp(h.t/BOMB_T);bombTele(h,k,dt);h.dk.scale.setScalar(Math.max(.01,h.r*k));h.dk.material.opacity=.35+.35*k;h.rg.material.opacity=.75+.25*Math.abs(Math.sin(h.t*(8+14*k)))}}
-    if(h.kind==='bomb'&&h.t>=BOMB_T){if(h.m)scene.remove(h.m);bombBoom(h);if(P.alive&&P.roll<=0&&Math.hypot(P.x-h.x,P.z-h.z)<h.r+.4)hurtPlayer(h.dmg,h.x,h.z,'fire');ringFx(h.x,h.z,0xffb070,.4,h.r*1.15,.3,.8);for(let i=0;i<8;i++)ember(h.x+rnd(-1,1)*h.r*.6,rnd(.2,1),h.z+rnd(-1,1)*h.r*.6);shake=Math.max(shake,.18);sfx('slam');hazards=hazards.filter(o=>o!==h)}
+      if(h.m){const k=clamp(h.t/(h.dur||BOMB_T));bombTele(h,k,dt);h.dk.scale.setScalar(Math.max(.01,h.r*k));h.dk.material.opacity=.35+.35*k;h.rg.material.opacity=.75+.25*Math.abs(Math.sin(h.t*(8+14*k)))}}
+    if(h.kind==='bomb'&&h.t>=(h.dur||BOMB_T)){if(h.m)scene.remove(h.m);bombBoom(h);if(P.alive&&P.roll<=0&&Math.hypot(P.x-h.x,P.z-h.z)<h.r+.4)hurtPlayer(h.dmg,h.x,h.z,'fire');ringFx(h.x,h.z,0xffb070,.4,h.r*1.15,.3,.8);for(let i=0;i<8;i++)ember(h.x+rnd(-1,1)*h.r*.6,rnd(.2,1),h.z+rnd(-1,1)*h.r*.6);shake=Math.max(shake,.18);sfx('slam');hazards=hazards.filter(o=>o!==h)}
     else if(h.kind==='puddle'){if(Math.hypot(P.x-h.x,P.z-h.z)<h.r)P.chill=Math.max(P.chill,.3);const out=seg(h.t,2.5,3);
       h.disc.material.opacity=.16*(1-out);h.edge.material.opacity=(.4+.25*Math.sin(h.t*6))*(1-out);
       h.ice.forEach((m,i)=>{m.position.y=-.8*(1-easeOut(clamp((h.t-i*.02)/.15)))-.8*out});
