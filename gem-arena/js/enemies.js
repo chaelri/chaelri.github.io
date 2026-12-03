@@ -61,8 +61,8 @@ void main(){float st=uStyle;vec2 p=(vUv-.5)*vec2(uAsp,1.),hb=vec2(uAsp*.5,.5);
         if(dd>0.)col=bg;else{if(fl&&y>.56)col=mix(col,vec3(1.),.32);if(!fl&&!gh)col=slot;}}}
   }
   gl_FragColor=vec4(col,1.);}`;
-// tanky enemies get stacked HP layers like the boss: golem x3, ram x2, elites x2-x4, ordinary mobs x1
-const hpLayers=(T,elite,mini)=>T.boss?4:Math.max(1,Math.min(4,Math.round(T.hp*(elite?2.5:1)*(mini?.4:1)/65)));
+// stacked HP layers: only the boss gets x4 (purple); elite golem x3; golem and other beefy elites x2; everyone else a single bar
+const hpLayers=(T,elite,mini)=>{if(T.boss)return 4;const h=T.hp*(elite?2.5:1)*(mini?.4:1);return h>=400?3:h>=170?2:1};
 const layerTags={};
 function layerTag(n){return layerTags[n]||(layerTags[n]=(()=>{const c=document.createElement('canvas');c.width=96;c.height=64;const x=c.getContext('2d');x.font='900 46px system-ui,sans-serif';x.textAlign='left';x.textBaseline='middle';x.lineJoin='round';x.lineWidth=12;x.strokeStyle='#1c1315';x.fillStyle='#fff';x.strokeText('\u00d7'+n,8,34);x.fillText('\u00d7'+n,8,34);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return new THREE.MeshBasicMaterial({map:t,transparent:true,depthTest:false,depthWrite:false})})())}
 function drawEnemyLayers(e,f,g,mark){const u=e.fill.material.uniforms,n=e.layers,left=f*n,i=Math.max(0,Math.ceil(left-1e-6)-1);
