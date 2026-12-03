@@ -51,7 +51,7 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);if(KAEL)kaelTick(dt,raw);if(AC
     else sfx('wave')}
   if(G.event){G.event.t-=dt;if(G.event.t<=0)G.event=null}
   if(P.alive&&!G.demo){G.spawnT-=dt;if(G.spawnT<=0){G.spawnT=Math.max(.3,.8-G.wave*.02);const cap=G.boss||G.wsp>=G.wq?0:Math.min(5+Math.floor(G.wave/3),10,enemies.length+G.wq-G.wsp); // boss fight: nothing else spawns // fewer, tankier enemies mid/late
-    const n=enemies.length<cap?1+(Math.random()<.5?1:0):0;
+    let n=enemies.length<cap?1+(Math.random()<.5?1:0):0;if(G.mode==='story')n=Math.min(n,G.wq-G.wsp); // story: never past the section's quota, so "3 left" is 3
     for(let i=0;i<n;i++){let x=0,z=0;for(let k=0;k<12;k++){x=rnd(-1,1)*(ARENA-2);z=rnd(-1,1)*(ARENA-2);if(Math.hypot(x-P.x,z-P.z)>8)break}if(NAV){const q=navSpawn();x=q[0];z=q[1]}
       const r=Math.random(),ty=G.mode==='story'?storyPick():G.wave>=2&&r<.1+G.wave*.025?'golem':G.wave>=2&&r<.28?'spitter':G.wave>=3&&r<.38?'ram':G.wave>=3&&r<.46?'mage':G.wave>=4&&r<.56?'caster':r<.66?'bouncer':'shard';
       const fast=(ty==='shard'||ty==='bouncer')&&G.wave>=2&&Math.random()<Math.min(.22,.06+.02*G.wave); // darts: fast, fragile, white-hot
