@@ -62,9 +62,9 @@ function storyWin(e){ // e = the monster whose death ended the stage: that last 
   if(SS.end)return;SS.end=true;const tok=G.runId;SS.win={t0:performance.now()};if(e)SS.fin={e,x:e.x,z:e.z,t0:SS.win.t0};if(typeof hitStop!=='undefined')hitStop=Math.max(hitStop,.14);
   SS.res={win:true,time:G.time,kills:G.kills,hp:P.hp/P.max};
   P.inv=99;for(const o of [...enemies])if(o.state!=='dead')killEnemy(o,true);
-  G.wq=0;G.wsp=0;G.wl=0;G.event=null;G.slowmo=Math.max(G.slowmo||0,1.4);sfx('levelUp');
-  setTimeout(()=>bannerShow(`<b>stage <i>clear</i></b><span>${SS.st.name}</span>`),900);
-  setTimeout(()=>{if(G.runId===tok&&G.mode==='story')storyFinish()},4300);
+  G.wq=0;G.wsp=0;G.wl=0;G.event=null;G.slowmo=Math.max(G.slowmo||0,4.6); // stays in slow-mo all the way to the victory titlesfx('levelUp');
+  setTimeout(()=>bannerShow(`<b><i>victory</i></b><span>${SS.st.name}</span>`),2300);
+  setTimeout(()=>{if(G.runId===tok&&G.mode==='story')storyFinish()},5000);
 }
 function storyLose(){if(SS.end)return;SS.end=true;SS.res={win:false,time:G.time,kills:G.kills,hp:0};storyFinish()}
 async function storyFinish(){
