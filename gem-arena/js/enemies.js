@@ -85,20 +85,24 @@ const sigAt={};
 function sigSound(k){const now=performance.now();if(now-(sigAt[k]||0)<140)return;sigAt[k]=now;
   if(k==='gold'){tone({type:'triangle',f:1320,f2:1500,dur:.09,vol:.34});tone({type:'triangle',f:1980,f2:2300,dur:.14,vol:.34,delay:.085});tone({type:'sine',f:3960,dur:.16,vol:.1,delay:.085})}
   else for(const d of[0,.15]){tone({type:'square',f:620,f2:470,dur:.11,vol:.2,delay:d});tone({type:'sawtooth',f:155,f2:110,dur:.13,vol:.3,delay:d})}}
-/* lunge path: while a monster winds up a dash, a gold lane with an arrow shows exactly where it will go. It tracks you, then locks and flashes. */
-const dashHead=new THREE.BufferGeometry();dashHead.setAttribute('position',new THREE.Float32BufferAttribute([-.5,0,0,.5,0,0,0,0,1],3));
-function dashLane(e){const on=e.state==='wind'&&e.atk==='dash'&&!G.starCine&&!(e.frozen>0||e.stun>0||e.stag>0);
+/* one warning red for every ground attack: the same bold ring-and-fill as the fire bombs */
+const WARN=0xff3b1f;
+const dashLen=T=>(T.boss?15*.38:T.r<.8?14*.4:17*.33),dashDur=T=>T.boss?.38:T.r<.8?.4:.33;
+/* lunge path: placed the moment a monster commits, and it never moves after that: step out of the red */
+function dashLane(e){const on=e.state==='wind'&&e.atk==='dash'&&e.aimed&&!G.starCine&&!(e.frozen>0||e.stun>0||e.stag>0);
   if(!on){if(e.dl)e.dl.g.visible=false;return}
-  if(!e.dl){const g=new THREE.Group(),mk=geo=>{const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0xffc43d,transparent:true,depthWrite:false,depthTest:false,side:THREE.DoubleSide}));m.renderOrder=3;g.add(m);return m};
-    e.dl={g,lane:mk(laneG),fill:mk(laneG),a:mk(laneG),b:mk(laneG),head:mk(dashHead)};for(const k of['lane','fill','a','b'])e.dl[k].rotation.x=-Math.PI/2;e.g.add(g)}
-  const d=e.dl,T=e.T,L=(T.boss?5.7:T.r<.8?3.9:4.8)*e.sp+T.r*.6,W=T.r*1.3+.35,p=clamp(e.t/(e.wl||T.wind)),locked=!T.boss&&e.wl-e.t<LOCK;
+  if(!e.dl){const g=new THREE.Group(),mk=()=>{const m=new THREE.Mesh(laneG,new THREE.MeshBasicMaterial({color:WARN,transparent:true,depthWrite:false,depthTest:false}));m.renderOrder=4;m.rotation.x=-Math.PI/2;g.add(m);return m};
+    e.dl={g,lane:mk(),fill:mk(),a:mk(),b:mk(),end:mk()};e.g.add(g)}
+  const d=e.dl,T=e.T,L=dashLen(T)*e.sp+T.r*.7,W=T.r*2+.7,p=clamp(e.t/(e.wl||T.wind)),pu=Math.abs(Math.sin(p*p*22));
   d.g.visible=true;d.g.position.y=.08;d.g.rotation.y=e.face;
-  d.lane.scale.set(W,L,1);d.lane.position.z=L/2;d.lane.material.opacity=.16;
-  d.fill.scale.set(W,Math.max(.01,L*p),1);d.fill.position.z=L*p/2;d.fill.material.opacity=locked?.65:.34;
-  for(const[m,s]of[[d.a,-1],[d.b,1]]){m.scale.set(.09,L,1);m.position.set(s*W/2,0,L/2);m.material.opacity=locked?1:.7}
-  d.head.scale.set(W*1.7,1,1.1);d.head.position.z=L;d.head.material.opacity=locked?1:.65;
-  const col=locked?0xfff1a8:0xffc43d;for(const m of d.g.children)m.material.color.setHex(col)}
-function sigTick(e){dashLane(e);const lead=Math.min(SIG_LEAD,e.wl||SIG_LEAD),on=e.state==='wind'&&e.atk!=='summon'&&e.wl-e.t<=lead&&!G.starCine;
+  d.lane.scale.set(W,L,1);d.lane.position.z=L/2;d.lane.material.opacity=.3;
+  d.fill.scale.set(W,Math.max(.01,L*p),1);d.fill.position.z=L*p/2;d.fill.material.opacity=.35+.35*p;
+  for(const[m,k]of[[d.a,-1],[d.b,1]]){m.scale.set(.18,L,1);m.position.set(k*W/2,.01,L/2);m.material.opacity=.8+.2*pu}
+  d.end.scale.set(W+.18,.18,1);d.end.position.set(0,.01,L);d.end.material.opacity=.8+.2*pu}
+/* elites wear a turning crown of gold shards, so they read apart from the ordinary ones at a glance */
+function crownTick(e){if(!e.elite)return;if(!e.crown){const c=new THREE.Group(),m=gemMat('#fff0b8','#b9801e',1.3);for(let i=0;i<3;i++){const s=new THREE.Mesh(shardG,m),a=i/3*6.283;s.position.set(Math.sin(a)*.5,0,Math.cos(a)*.5);s.scale.setScalar(2.1);addHull(s,.05,OL_BLACK);c.add(s)}c.position.y=e.T.size*1.2+1.25;e.g.add(c);e.crown=c}
+  e.crown.rotation.y=performance.now()/450;e.crown.visible=!G.starCine}
+function sigTick(e){dashLane(e);crownTick(e);const LD=e.T.boss?1.15:SIG_LEAD,lead=Math.min(LD,e.wl||LD),on=e.state==='wind'&&e.atk!=='summon'&&e.wl-e.t<=lead&&!G.starCine;
   if(!on){if(e.sg){e.sg.g.visible=false;e.sg.on=false}return}
   const s=e.sg||(e.sg=sigMake(e)),k=e.atk==='dash'||e.atk==='spit'?'gold':'red',p=clamp(1-(e.wl-e.t)/lead),sz=e.T.size,r=e.T.r;
   if(!s.on){s.on=true;s.g.visible=true;s.star.material.map=sigStarTex(k);s.star.material.needsUpdate=true;s.glow.material.color.setHex(SIG[k].hex);s.ring.material.color.setHex(SIG[k].hex);sigSound(k)}
@@ -150,22 +154,22 @@ function teleDecor(body,T,cols,v){const s=T.size,dm=gemMat(cols[0],cols[1],1.3),
   if(v==='circle'){const o=new THREE.Mesh(new THREE.OctahedronGeometry(.2),new THREE.MeshBasicMaterial({color:0xff6b7d}));o.position.y=1.85*s;body.add(o);body.userData.orb=o;add(spikeD,0,1.45,0,0,0,0,.8)}
   if(v==='cross')for(let i=0;i<4;i++){const a=i/4*Math.PI*2;add(spikeD,Math.cos(a)*.3,1.15,Math.sin(a)*.3,Math.sin(a)*.9,0,-Math.cos(a)*.9,1.1)}}
 const flatM=m=>{m.rotation.x=-Math.PI/2;return m};
-function teleMake(e,dx,dz){const v=e.v,g=new THREE.Group(),fm=new THREE.MeshBasicMaterial({color:0xff2d4a,transparent:true,opacity:.1,depthWrite:false,depthTest:false}),em=new THREE.MeshBasicMaterial({color:0xff2d4a,transparent:true,opacity:.9,depthWrite:false,depthTest:false}),Tl={g,fm,em,v,edges:[]};g.renderOrder=3;
-  if(v==='circle'){const R=2.4;Tl.x=P.x;Tl.z=P.z;Tl.R=R;g.position.set(P.x,.05,P.z);g.add(flatM(new THREE.Mesh(new THREE.CircleGeometry(R,40),fm)));const ed=flatM(new THREE.Mesh(new THREE.RingGeometry(R-.14,R,48),em));ed.position.y=.01;g.add(ed);Tl.edges.push(ed)}
+function teleMake(e,dx,dz){const v=e.v,g=new THREE.Group(),fm=new THREE.MeshBasicMaterial({color:WARN,transparent:true,opacity:.3,depthWrite:false,depthTest:false}),em=new THREE.MeshBasicMaterial({color:WARN,transparent:true,opacity:.95,depthWrite:false,depthTest:false}),Tl={g,fm,em,v,edges:[]};g.renderOrder=3;
+  if(v==='circle'){const R=2.4;Tl.x=P.x;Tl.z=P.z;Tl.R=R;g.position.set(P.x,.05,P.z);g.add(flatM(new THREE.Mesh(new THREE.CircleGeometry(R,40),fm)));const ed=flatM(new THREE.Mesh(new THREE.RingGeometry(R-.36,R,48),em));ed.position.y=.01;g.add(ed);Tl.edges.push(ed)}
   else{const L=v==='line'?13:7,W=1.5,ang=v==='line'?Math.atan2(dx,dz):Math.random()*Math.PI/2;Object.assign(Tl,{L,W,ang,x:v==='line'?e.x:P.x,z:v==='line'?e.z:P.z});g.position.set(Tl.x,.05,Tl.z);g.rotation.y=ang;
     for(const rot of v==='line'?[0]:[0,Math.PI/2]){const h=new THREE.Group(),len=v==='line'?L:2*L,cz=v==='line'?L/2:0;h.rotation.y=rot;g.add(h);
       const fill=flatM(new THREE.Mesh(new THREE.PlaneGeometry(W,len),fm));fill.position.z=cz;h.add(fill);const fr=new THREE.Group();fr.position.set(0,.01,cz);h.add(fr);
-      for(const sx of[-1,1]){const st=flatM(new THREE.Mesh(new THREE.PlaneGeometry(.12,len),em));st.position.x=sx*(W/2-.06);fr.add(st)}Tl.edges.push(fr)}}
+      for(const sx of[-1,1]){const st=flatM(new THREE.Mesh(new THREE.PlaneGeometry(.26,len),em));st.position.x=sx*(W/2-.13);fr.add(st)}Tl.edges.push(fr)}}
   g.traverse(o=>o.renderOrder=3);scene.add(g);return Tl}
-function teleTick(Tl,k,t){const q=ease(clamp(k));Tl.fm.opacity=.28+.3*k+.06*Math.sin(t*(10+22*k));Tl.em.opacity=.45+.55*Math.abs(Math.sin(t*(7+16*k)));
+function teleTick(Tl,k,t){const q=ease(clamp(k));Tl.fm.opacity=.32+.36*k+.05*Math.sin(t*(10+22*k));Tl.em.opacity=.8+.2*Math.abs(Math.sin(t*(7+16*k)));
   for(const ed of Tl.edges){if(Tl.v==='circle')ed.scale.setScalar(1+.9*(1-q));else ed.scale.x=1+2.4*(1-q)}}
 function teleHit(e){const Tl=e.tele;if(!Tl)return;scene.remove(Tl.g);Tl.fm.dispose();Tl.em.dispose();e.tele=null;const px=P.x-Tl.x,pz=P.z-Tl.z;let hit;
-  if(Tl.v==='circle'){hit=Math.hypot(px,pz)<Tl.R+.35;ringFx(Tl.x,Tl.z,0xffffff,.3,Tl.R*1.15,.3,.85);ringFx(Tl.x,Tl.z,0xff2d4a,.3,Tl.R,.4,.6);for(let i=0;i<8;i++)ember(Tl.x+rnd(-1,1)*Tl.R*.6,rnd(.2,1.2),Tl.z+rnd(-1,1)*Tl.R*.6)}
+  if(Tl.v==='circle'){hit=Math.hypot(px,pz)<Tl.R+.35;ringFx(Tl.x,Tl.z,0xffffff,.3,Tl.R*1.15,.3,.85);ringFx(Tl.x,Tl.z,0xff2d4a,.3,Tl.R,.4,.6);eruption(Tl.x,Tl.z);for(let i=0;i<7;i++){const a=i/7*6.283;eruption(Tl.x+Math.sin(a)*Tl.R*.68,Tl.z+Math.cos(a)*Tl.R*.68)}}
   else{const sa=Math.sin(Tl.ang),ca=Math.cos(Tl.ang),lz=px*sa+pz*ca,lx=px*ca-pz*sa,w=Tl.W/2+.4;
     hit=Tl.v==='line'?lz>-.5&&lz<Tl.L&&Math.abs(lx)<w:(Math.abs(lx)<w&&Math.abs(lz)<Tl.L)||(Math.abs(lz)<w&&Math.abs(lx)<Tl.L);
     const dirs=Tl.v==='line'?[[sa,ca,0,Tl.L]]:[[sa,ca,-Tl.L,Tl.L],[ca,-sa,-Tl.L,Tl.L]];
-    for(const[ux,uz,a,b]of dirs)for(let u=a;u<=b;u+=1.3){const x=Tl.x+ux*u,z=Tl.z+uz*u;ringFx(x,z,0xffffff,.2,1.1,.25,.7);if(Math.random()<.5)trail(x,rnd(.2,1),z,'fire',.4,1.3)}}
-  if(hit&&P.alive)hurtPlayer(Math.round(e.T.dmg*e.dm),Tl.x,Tl.z,e.el);shake=Math.max(shake,.22);sfx('slam')}
+    for(const[ux,uz,a,b]of dirs)for(let u=a;u<=b;u+=1.3){const x=Tl.x+ux*u,z=Tl.z+uz*u;ringFx(x,z,0xffffff,.2,1.1,.25,.7);eruption(x,z)}}
+  if(hit&&P.alive)hurtPlayer(Math.round(e.T.dmg*e.dm),Tl.x,Tl.z,e.el);shake=Math.max(shake,.55);hs(.06);$('flash').animate([{opacity:.25,background:'#ff8a4a'},{opacity:0,background:'#ff8a4a'}],{duration:300});sfx('slam');sfx('nova')}
 // aura smoke: tougher enemies trail dark smoke, the boss the most
 const SMOKE_T=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),g=x.createRadialGradient(32,32,2,32,32,31);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.5,'rgba(255,255,255,.5)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})();
 const SMC={fire:0x5a1a24,water:0x1c2458,nature:0x1c3a2c};

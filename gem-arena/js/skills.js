@@ -69,17 +69,17 @@ function hitRock(r,dmg){if(r.state==='dead')return;if(!r.tag)rockTag(r);r.hp-=dm
 // ram charge warning: a red lane on the floor from the ram to the wall
 const laneG=new THREE.PlaneGeometry(1,1);
 function lineFx(e){const tx=e.cdx>0?(ARENA-e.x)/e.cdx:e.cdx<0?(-ARENA-e.x)/e.cdx:1e9,tz=e.cdz>0?(ARENA-e.z)/e.cdz:e.cdz<0?(-ARENA-e.z)/e.cdz:1e9,L=Math.max(2,Math.min(tx,tz,30));
-  const g=new THREE.Group(),m=new THREE.Mesh(laneG,new THREE.MeshBasicMaterial({color:0xf0506b,transparent:true,opacity:.12,depthWrite:false,depthTest:false}));m.renderOrder=3;
+  const g=new THREE.Group(),m=new THREE.Mesh(laneG,new THREE.MeshBasicMaterial({color:WARN,transparent:true,opacity:.3,depthWrite:false,depthTest:false}));m.renderOrder=3;
   m.rotation.x=-Math.PI/2;m.scale.set(e.T.r*2,L,1);m.position.z=L/2;g.add(m);
   // clearer charge warning: a red fill sweeps down the lane as the wind-up builds, solid edges, a pulsing ring under the ram
-  const RED=()=>new THREE.MeshBasicMaterial({color:0xff2d4a,transparent:true,opacity:.5,depthWrite:false,depthTest:false}),W=e.T.r*2; // drawn over the grass so it can't hide
+  const RED=()=>new THREE.MeshBasicMaterial({color:WARN,transparent:true,opacity:.5,depthWrite:false,depthTest:false}),W=e.T.r*2; // drawn over the grass so it can't hide
   const fill=new THREE.Mesh(laneG,RED());fill.renderOrder=4;fill.rotation.x=-Math.PI/2;fill.position.y=.01;g.add(fill);
-  for(const sd of[-1,1]){const ed=new THREE.Mesh(laneG,RED());ed.material.opacity=.85;ed.renderOrder=5;ed.rotation.x=-Math.PI/2;ed.scale.set(.09,L,1);ed.position.set(sd*W/2,.02,L/2);g.add(ed)}
+  for(const sd of[-1,1]){const ed=new THREE.Mesh(laneG,RED());ed.material.opacity=.95;ed.renderOrder=5;ed.rotation.x=-Math.PI/2;ed.scale.set(.2,L,1);ed.position.set(sd*W/2,.02,L/2);g.add(ed)}
   const rg=new THREE.Mesh(ringG,RED());rg.renderOrder=5;rg.rotation.x=-Math.PI/2;rg.position.y=.02;g.add(rg);
   g.userData={L,W};g.position.set(e.x,.05,e.z);g.rotation.y=Math.atan2(e.cdx,e.cdz);g.renderOrder=2;scene.add(g);return g}
 function lineTick(g,k,t){const{L,W}=g.userData,[lane,fill,e1,e2,rg]=g.children,pu=.5+.5*Math.sin(t*18);
-  lane.material.opacity=.1+.12*pu;fill.scale.set(W,Math.max(.01,L*k),1);fill.position.z=L*k/2;fill.material.opacity=.22+.18*pu;
-  e1.material.opacity=e2.material.opacity=.55+.4*pu;rg.scale.setScalar(W*(.9+.5*pu));rg.material.opacity=.4+.5*pu}
+  lane.material.opacity=.3+.1*pu;fill.scale.set(W,Math.max(.01,L*k),1);fill.position.z=L*k/2;fill.material.opacity=.42+.3*pu;
+  e1.material.opacity=e2.material.opacity=.8+.2*pu;rg.scale.setScalar(W*(.9+.5*pu));rg.material.opacity=.4+.5*pu}
 
 // ===== auto skills (picked from level-up cards, up to lv 3) =====
 const SKI={orbit:'<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8" stroke-dasharray="3 4"/><circle cx="20" cy="12" r="1.8" fill="currentColor"/>',
