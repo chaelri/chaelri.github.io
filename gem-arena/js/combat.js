@@ -125,7 +125,7 @@ function puddleTick(h,dt,out){const HZ=HZW;if(HZ==='A')return;
   if(HZ==='B'&&Math.random()<dt*10)trail(h.x+rnd(-1,1)*h.r*.7,rnd(1.2,2.4),h.z+rnd(-1,1)*h.r*.7,'water',.9,.9);
   if(HZ==='C'){h.disc.material.opacity=.5*(1-out);h.spk.forEach((m,i)=>{m.position.y=-1*(1-easeOut(clamp((h.t-.05-i*.015)/.18)))-1*out})}
   if(HZ==='D'){h.rip-=dt;if(h.rip<=0&&out<.5){h.rip=.45;const w=new THREE.Mesh(BOMB_RG,HZM(0xbfe9ff,.8));w.rotation.x=-Math.PI/2;w.position.set(h.x,.12,h.z);fadeFx(w,.9,.2,h.r,.8)}if(Math.random()<dt*8){const a=rnd(0,6.28),d=Math.random()*h.r*.8;ember(h.x+Math.sin(a)*d,.15,h.z+Math.cos(a)*d)}}}
-const BOMB_T=1.15,BOMB_RG=new THREE.RingGeometry(.84,1,48);
+const BOMB_T=1.5,BOMB_RG=new THREE.RingGeometry(.84,1,48);
 // danger disc (Charlie 2026-12-02): every red ground warning = a solid ring + a translucent red fill that fills in toward impact, like the fire bomb
 function dangerDisc(x,z,R,life,grow=true){const g=new THREE.Group(),mk=o=>new THREE.MeshBasicMaterial({color:0xff3b1f,transparent:true,opacity:o,depthWrite:false,depthTest:false});
   const rg=new THREE.Mesh(BOMB_RG,mk(.8)),dk=new THREE.Mesh(DISK_G,mk(.3));rg.rotation.x=dk.rotation.x=-Math.PI/2;rg.scale.setScalar(R);dk.scale.setScalar(grow?.01:R);rg.renderOrder=dk.renderOrder=4;g.add(rg,dk);g.position.set(x,.05,z);scene.add(g);
@@ -230,7 +230,7 @@ function spawnDrop(x,z){const m=new THREE.Mesh(dropG,dropM);addHull(m,.08,OL_BLA
 
 // enemy projectiles (spitters, titan bullet ring): roll through them or step aside
 let eproj=[],falls=[];const projG=gemGeo([[0,0],[.16,.1],[.2,.25],[.12,.4],[0,.48]],5);
-function spit(e,ang,speed=7.5){const c=ECOL[e.el].spitter,m=new THREE.Mesh(projG,gemMat(c[0],c[1],1.2));m.scale.setScalar(e.T.boss?1.8:1.35);const y=e.T.boss?1.6:1.1;
+function spit(e,ang,speed=7.5){speed*=.66; /* gems you can actually see coming */const c=ECOL[e.el].spitter,m=new THREE.Mesh(projG,gemMat(c[0],c[1],1.2));m.scale.setScalar(e.T.boss?1.8:1.35);const y=e.T.boss?1.6:1.1;
   m.position.set(e.x,y,e.z);addHull(m,.14,OL_RED);scene.add(m);eproj.push({m,x:e.x+Math.sin(ang)*e.T.r,z:e.z+Math.cos(ang)*e.T.r,vx:Math.sin(ang)*speed,vz:Math.cos(ang)*speed,t:0,dmg:Math.round((e.T.boss?14:e.T.dmg)*e.dm),el:e.el,y});sfx('spit')}
 
 /* ---- heavy attacks: sizes, the titan's cries, and impacts you can feel ---- */

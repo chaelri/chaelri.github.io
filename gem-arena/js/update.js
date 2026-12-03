@@ -20,7 +20,8 @@ addEventListener('pointermove',e=>{if(e.pointerId===joyId)joyMove(e)});
 const joyEnd=e=>{if(e.pointerId!==joyId)return;joyId=null;joy.x=joy.y=0;knob.style.transform='';joyEl.classList.remove('on');document.body.classList.remove('joyOn')};
 addEventListener('pointerup',joyEnd);addEventListener('pointercancel',joyEnd);
 
-let YAW=Math.PI/4;const POUNCE=5,STALK=3.6,LOCK=.2; // monster melee: pounce from this far, circle at this distance, aim locks this long before the lunge
+let YAW=Math.PI/4;const SLOWER=1.3; /* every monster tell lasts this much longer: time to read it and react */
+const POUNCE=5,STALK=3.6,LOCK=.2; // monster melee: pounce from this far, circle at this distance, aim locks this long before the lunge
 const PKE=()=>ease(clamp(G.pk||0)),PITCH=.86,camT=new THREE.Vector3(),camDist=()=>G.look?7.5:G.demo?(VW()<VH()?24:17):G.title?(VW()<VH()?19+PKE():14-4*PKE()+(shortStage()?3.2*PKE():0)):(VW()<VH()?34:24)*(1+.22*(G.eagleZ||0))*(G.intro<1?(G.intro0??.42)+(1-(G.intro0??.42))*ease(G.intro):1);
 const ONE=new THREE.Vector3(1,1,1),GRIP=new THREE.Vector3(),GRIP2=new THREE.Vector3();
 
@@ -211,8 +212,8 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);if(KAEL)kaelTick(dt,raw);if(AC
           if(e.cd<=0&&P.alive){const pool=d<5?['slam','slam','burst','spiral','rain']:['burst','dash3','rain','spiral','dash'];
             if(e.last)pool.splice(pool.indexOf(e.last)>=0?pool.indexOf(e.last):pool.length,1); // no same move twice in a row
             e.atk=pool[Math.floor(Math.random()*pool.length)];e.last=e.atk;if(e.atk==='dash3'){e.atk='dash';e.dashN=e.rage?3:2}e.state='wind';e.t=0;
-            if(e.atk==='rain'){e.rain=[];const n=e.rage2?9:e.rage?7:5;for(let i=0;i<n;i++){const a=rnd(0,6.28),r=i?rnd(1.5,6):0,x=P.x+Math.sin(a)*r,z=P.z+Math.cos(a)*r;hazards.push({kind:'bomb',x,z,t:0,dur:T.wind*1.4/slow+.55+i*.06,r:RAIN_R,dmg:Math.round(T.dmg*.8*e.dm)})}}
-          if(e.atk==='slam')e.slamRing=dangerDisc(e.x,e.z,slamR(T),T.wind*1.4/slow);bossCry(e.atk)}}
+            if(e.atk==='rain'){e.rain=[];const n=e.rage2?9:e.rage?7:5;for(let i=0;i<n;i++){const a=rnd(0,6.28),r=i?rnd(1.5,6):0,x=P.x+Math.sin(a)*r,z=P.z+Math.cos(a)*r;hazards.push({kind:'bomb',x,z,t:0,dur:SLOWER*T.wind*1.4/slow+.7+i*.07,r:RAIN_R,dmg:Math.round(T.dmg*.8*e.dm)})}}
+          if(e.atk==='slam')e.slamRing=dangerDisc(e.x,e.z,slamR(T),SLOWER*T.wind*1.4/slow);bossCry(e.atk)}}
         else if(T.mage){mv=d>8.5?T.speed*slow:d<6?-T.speed*slow:0;
           if(e.cd<=0){const al=enemies.filter(o=>o!==e&&o.state!=='spawn'&&o.state!=='dead'&&o.hp<o.max&&Math.hypot(o.x-e.x,o.z-e.z)<7).sort((a,b)=>a.hp/a.max-b.hp/b.max).slice(0,3);
             if(al.length){e.cd=4;e.flash.value=.6;for(const a of al){const h=Math.round(a.max*.25);a.hp=Math.min(a.max,a.hp+h);a.ghost=Math.max(a.ghost,a.hp);boltFx(e,a,'nature');popNum(a.x,a.T.size*1.3+.7,a.z,'+'+h,'dot','#5fd3a5');ringFx(a.x,a.z,0x5fd3a5,.3,1.2*a.T.size,.3,.7)}sfx('spark')}else e.cd=1}}
@@ -224,13 +225,13 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);if(KAEL)kaelTick(dt,raw);if(AC
             if(!e.side||Math.random()<dt*.35)e.side=Math.random()<.5?-1:1;
             if(d<STALK+2&&!(e.root>0)){const q=e.side*T.speed*.85*slow*dt/(d||1);e.x-=dz*q;e.z+=dx*q}}
           else{mv=d>R*.8?T.speed*(small?1.35:1.7)*slow:0; // ready: rush in
-            if(d<R&&P.alive&&!(small&&enemies.some(o=>o!==e&&o.T.r<.8&&(o.state==='wind'||o.state==='dash')))){e.state='wind';e.t=0;e.atk=T.slam?'slam':'dash';e.quick=false;e.combo=e.elite?(T.slam||small?1:2):!small&&Math.random()<.4?1:0;if(T.slam){e.slamRing=dangerDisc(e.x,e.z,slamR(T),T.wind/slow);sfx('rumble')}}}}}
-      else if(e.state==='wind'){const wl=T.wind/slow*(T.boss?(e.atk==='dash'?(e.quick?.65:1.15):1.4):(T.r<.8&&e.atk==='dash'?1.7:1)*(e.quick?.65:1)),k3=(e.wl=wl,clamp(e.t/wl));e.body.rotation.x=-.3*ease(k3);e.body.position.x=Math.sin(e.t*60)*.05*k3*T.size;
+            if(d<R&&P.alive&&!(small&&enemies.some(o=>o!==e&&o.T.r<.8&&(o.state==='wind'||o.state==='dash')))){e.state='wind';e.t=0;e.atk=T.slam?'slam':'dash';e.quick=false;e.combo=e.elite?(T.slam||small?1:2):!small&&Math.random()<.4?1:0;if(T.slam){e.slamRing=dangerDisc(e.x,e.z,slamR(T),SLOWER*T.wind/slow);sfx('rumble')}}}}}
+      else if(e.state==='wind'){const wl=SLOWER*T.wind/slow*(T.boss?(e.atk==='dash'?(e.quick?.65:1.15):1.4):(T.r<.8&&e.atk==='dash'?1.7:1)*(e.quick?.65:1)),k3=(e.wl=wl,clamp(e.t/wl));e.body.rotation.x=-.3*ease(k3);e.body.position.x=Math.sin(e.t*60)*.05*k3*T.size;
         if(e.atk==='spit'||e.atk==='burst'||e.atk==='spiral'||e.atk==='rain'||e.atk==='summon')e.flash.value=Math.max(e.flash.value,.4*k3);if(e.line)lineTick(e.line,k3,e.t);if(e.tele)teleTick(e.tele,k3,e.t);
         if(e.t>=wl){e.body.position.x=0;
           if(e.atk==='slam'){const R=slamR(T),c=e.slamRing?e.slamRing.position:e;if(Math.hypot(P.x-c.x,P.z-c.z)<R)hurtPlayer(Math.round(T.dmg*e.dm),c.x,c.z,e.el); /* ground attack: his feet inside the drawn circle, nothing else */
             slamBlast(c.x,c.z,R,T.boss);if(T.boss&&e.rage2)for(let i=0;i<10;i++)spit(e,i/10*6.283,6.5);if(e.slamRing){scene.remove(e.slamRing);e.slamRing=null}
-            if(!T.boss&&e.combo>0&&P.alive){e.combo--;e.quick=true;e.t=0;e.slamRing=dangerDisc(e.x,e.z,slamR(T),T.wind*.65/slow)} // golem: a second slam right behind the first
+            if(!T.boss&&e.combo>0&&P.alive){e.combo--;e.quick=true;e.t=0;e.slamRing=dangerDisc(e.x,e.z,slamR(T),SLOWER*T.wind*.65/slow)} // golem: a second slam right behind the first
             else{e.quick=false;e.state='recover';e.t=0;e.cd=T.boss?1.6:1.7}}
           else if(e.atk==='spit'){const a=Math.atan2(dx,dz);spit(e,a);if(e.elite){spit(e,a-.3);spit(e,a+.3)}e.state='recover';e.t=0;e.cd=2.2}
           else if(e.atk==='burst'){const n=14,o0=e.o0??Math.random();e.o0=undefined;for(let i=0;i<n;i++)spit(e,(i+o0)/n*Math.PI*2,7);shake=Math.max(shake,.2);e.state='recover';e.t=0;e.cd=1.8}
@@ -240,13 +241,13 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);if(KAEL)kaelTick(dt,raw);if(AC
           else if(e.atk==='tele'){teleHit(e);e.state='recover';e.t=0;e.cd=2.4}
           else if(e.atk==='charge'){e.state='charge';e.t=0;e.hit=false;if(e.line){scene.remove(e.line);e.line=null}sfx('roll')}
           else{e.state='dash';e.t=0;e.dx=Math.sin(e.face);e.dz=Math.cos(e.face);e.face=Math.atan2(e.dx,e.dz);e.hit=false;if(!T.boss)sfx('roll')}}}
-      else if(e.state==='dash'){const sp=e.root>0?0:(T.boss?15:T.r<.8?14:17)*slow; /* lane length = this x dashDur */ e.x+=e.dx*sp*dt;e.z+=e.dz*sp*dt;e.body.rotation.x=.35;
+      else if(e.state==='dash'){const sp=e.root>0?0:(T.boss?15:T.r<.8?14:17)*LUNGE*slow; /* lane length = this x dashDur */ e.x+=e.dx*sp*dt;e.z+=e.dz*sp*dt;e.body.rotation.x=.35;
         if(!e.hit&&Math.hypot(P.x-e.x,P.z-e.z)<T.r+.5+.15){e.hit=true;hurtPlayer(Math.round(T.dmg*e.dm),e.x,e.z,e.el,1)}
         if(e.t>=dashDur(T)){if(T.boss&&e.dashN>0){e.dashN--;e.quick=true;e.state='wind';e.atk='dash';e.t=0}else if(!T.boss&&e.combo>0&&P.alive){e.combo--;e.quick=true;e.state='wind';e.atk='dash';e.t=0}else{e.quick=false;e.state='recover';e.t=0;e.cd=T.boss?1.4:T.r<.8?2.4:1.2}}}
       else if(e.state==='spiral'){mv=0;e.sacc+=dt;const step=e.rage?.06:.08;while(e.sacc>=step){e.sacc-=step;e.sa+=.42;for(let k=0;k<(e.rage?3:2);k++)spit(e,e.sa+k*Math.PI*2/(e.rage?3:2),7.5)}e.face=e.sa;if(e.t>=1.7){e.state='recover';e.t=0;e.cd=1.8}}
-      else if(e.state==='charge'){const sp=e.root>0?0:22*slow;e.x+=e.cdx*sp*dt;e.z+=e.cdz*sp*dt;e.body.rotation.x=.45;if(Math.random()<dt*25)ringFx(e.x,e.z,0xffffff,.2,.9,.25,.35);
+      else if(e.state==='charge'){const sp=e.root>0?0:16*slow;e.x+=e.cdx*sp*dt;e.z+=e.cdz*sp*dt;e.body.rotation.x=.45;if(Math.random()<dt*25)ringFx(e.x,e.z,0xffffff,.2,.9,.25,.35);
         if(!e.hit&&Math.hypot(P.x-e.x,P.z-e.z)<T.r+.55){e.hit=true;hurtPlayer(Math.round(T.dmg*e.dm),e.x-e.cdx,e.z-e.cdz,e.el,1)}
-        let stop=e.t>1.4||Math.abs(e.x)>ARENA-1||Math.abs(e.z)>ARENA-1;
+        let stop=e.t>1.9||Math.abs(e.x)>ARENA-1||Math.abs(e.z)>ARENA-1;
         for(const r of rocks)if(Math.hypot(e.x-r.x,e.z-r.z)<T.r+r.T.r){hitRock(r,999);e.frozen=1.4;stop=true;popNum(e.x,2.6,e.z,'stunned','dot','#f5c76b');break}
         if(stop){e.state='recover';e.t=0;e.cd=2.6;shake=Math.max(shake,.15);sfx('slam')}}
       else if(e.state==='recover'){mv=T.speed*.3*slow;e.body.rotation.x*=Math.exp(-8*dt);if(e.t>=.5)e.state='chase'}

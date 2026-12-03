@@ -72,7 +72,7 @@ function drawEnemyLayers(e,f,g,mark){const u=e.fill.material.uniforms,n=e.layers
   if(!e.tag){e.tag=new THREE.Mesh(barG,layerTag(1));e.tag.scale.set(.66,.44,1);e.tag.position.x=BAR_W/2+.42;e.tag.renderOrder=7;e.inner.add(e.tag)}e.tag.material=layerTag(i+1)}
 // ---- attack signal ("gem glint"): the last half second of a wind-up shines. GOLD = quick hit, roll through it. RED = heavy, get clear.
 // A glow and a four-point glint flash on the monster while a hex ring closes on its feet; the ring meets the body as the hit lands.
-const SIG={gold:{hex:0xffc43d,f:1500,f2:2300},red:{hex:0xff2d48,f:520,f2:980}},SIG_LEAD=.55,sigHex=new THREE.RingGeometry(.84,1,6);
+const SIG={gold:{hex:0xffc43d,f:1500,f2:2300},red:{hex:0xff2d48,f:520,f2:980}},SIG_LEAD=.7,sigHex=new THREE.RingGeometry(.84,1,6);
 const sigTex=draw=>{const c=document.createElement('canvas');c.width=c.height=128;draw(c.getContext('2d'));const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t};
 const sigGlow=sigTex(x=>{const g=x.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'rgba(255,255,255,.95)');g.addColorStop(.45,'rgba(255,255,255,.45)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,128,128)});
 const sigStar={};
@@ -85,7 +85,7 @@ const sigAt={};
 function sigSound(k){const now=performance.now();if(now-(sigAt[k]||0)<140)return;sigAt[k]=now;sfx(k==='gold'?'sigGold':'sigRed')}
 /* one warning red for every ground attack: the same bold ring-and-fill as the fire bombs */
 const WARN=0xff3b1f;
-const dashLen=T=>(T.boss?15*.38:T.r<.8?14*.4:17*.33),dashDur=T=>T.boss?.38:T.r<.8?.4:.33;
+const dashLen=T=>(T.boss?15*.38:T.r<.8?14*.4:17*.33),LUNGE=.76,dashDur=T=>(T.boss?.38:T.r<.8?.4:.33)/LUNGE; // lunges travel the same distance, slower
 /* lunge path: placed the moment a monster commits, and it never moves after that: step out of the red */
 function dashLane(e){const on=e.state==='wind'&&e.atk==='dash'&&e.aimed&&!G.starCine&&!(e.frozen>0||e.stun>0||e.stag>0);
   if(!on){if(e.dl)e.dl.g.visible=false;return}
