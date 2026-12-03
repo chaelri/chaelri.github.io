@@ -52,13 +52,19 @@ function storyBanner(){
     d.boss?`<b><i>${st.boss.name.toLowerCase()}</i></b><span>defeat it</span>`:
     `<b>wave <i>${SS.i+1}</i></b><span>${last?'last wave · ':''}${G.wq} monsters</span>`);
 }
+/* the final monster of the stage (or the titan) is spotted as it dies, so the victory shot starts on that very kill */
+function storyKill(e){
+  if(SS.end||!SS.st||SS.st.obj.type==='survive'||SS.i+1<SS.st.waves.length)return;
+  const boss=e.T&&e.T.boss;
+  if(boss||(!G.boss&&!curW().boss&&G.wl<=0&&G.wsp>=G.wq&&!enemies.some(o=>o!==e&&o.state!=='dead')))storyWin();
+}
 function storyWin(){
-  if(SS.end)return;SS.end=true;const tok=G.runId;
+  if(SS.end)return;SS.end=true;const tok=G.runId;SS.win={t0:performance.now()};
   SS.res={win:true,time:G.time,kills:G.kills,hp:P.hp/P.max};
   P.inv=99;for(const o of [...enemies])if(o.state!=='dead')killEnemy(o,true);
-  G.wq=0;G.wsp=0;G.wl=0;G.event=null;G.slowmo=Math.max(G.slowmo||0,1.2);sfx('levelUp');
-  bannerShow(`<b>stage <i>clear</i></b><span>${SS.st.name}</span>`);
-  setTimeout(()=>{if(G.runId===tok&&G.mode==='story')storyFinish()},2600);
+  G.wq=0;G.wsp=0;G.wl=0;G.event=null;G.slowmo=Math.max(G.slowmo||0,1.5);sfx('levelUp');
+  setTimeout(()=>bannerShow(`<b>stage <i>clear</i></b><span>${SS.st.name}</span>`),900);
+  setTimeout(()=>{if(G.runId===tok&&G.mode==='story')storyFinish()},4300);
 }
 function storyLose(){if(SS.end)return;SS.end=true;SS.res={win:false,time:G.time,kills:G.kills,hp:0};storyFinish()}
 async function storyFinish(){

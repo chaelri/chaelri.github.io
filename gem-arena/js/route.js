@@ -43,7 +43,7 @@ function navRock(){const s=NAV.segs[Math.floor(Math.random()*NAV.segs.length)],u
 
 function routeSet(st){
   if(!NAV||NAV.st!==st){NAV=routeFor(st)}else{NAV.k=0;NAV.hold=false}
-  NAV.k=0;NAV.hold=false;ARENA=40;
+  NAV.k=0;NAV.hold=false;ARENA=40;SS.win=null;if(camera.fov!==30){camera.fov=30;camera.updateProjectionMatrix()}
   if(window.ENV)for(let i=ENV.h0;i<ENV.f1;i++){const o=ENV.world.children[i];if(o)o.visible=false}
   if(ACAD.g)ACAD.g.visible=false;
   let g=RT_GROUPS[st.id];if(!g){g=RT_GROUPS[st.id]=routeBuild(NAV);scene.add(g)}
@@ -51,7 +51,15 @@ function routeSet(st){
   navRefresh();
   const a=NAV.pts[0],b=NAV.pts[1];P.x=a.x;P.z=a.z;P.face=Math.atan2(b.x-a.x,b.z-a.z);
 }
-function routeOff(){
+/* victory shot: the camera eases in and drifts slowly around the hero while the last shards fall */
+function winCam(LK){
+  const w=typeof SS!=='undefined'&&SS.win;if(!w)return;
+  const k=(performance.now()-w.t0)/1000,ez=x=>x*x*(3-2*x),wi=ez(Math.min(1,k/.9)),a=YAW+Math.min(k,4)*.32,r=8.2-1.6*Math.min(1,k/3),h=2.2+.5*Math.min(1,k/3);
+  camera.position.lerp(new THREE.Vector3(P.x+Math.sin(a)*r,h,P.z+Math.cos(a)*r),wi);LK.lerp(new THREE.Vector3(P.x,1.5,P.z),wi);
+  const f=30+5*wi;if(Math.abs(camera.fov-f)>.01){camera.fov=f;camera.updateProjectionMatrix()}
+}
+function routeOff(){if(typeof SS!=='undefined')SS.win=null;if(camera.fov!==30){camera.fov=30;camera.updateProjectionMatrix()}
+
   if(!NAV&&ARENA===20)return;NAV=null;ARENA=20;YAW=Math.PI/4;
   for(const k in RT_GROUPS)RT_GROUPS[k].visible=false;
   if(RT_GATE){RT_GATE.visible=false;RT_OUT.visible=false}
