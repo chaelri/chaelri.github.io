@@ -42,7 +42,8 @@ def summarise(d):
     summary = summary[:240] + ('…' if len(summary) > 240 else '')
     first = sents[0].lower() if sents else ''
     title = 'HEADS UP!' if re.search(r'\b(fail|error|blocked|can.t|couldn.t|won.t work|problem)\b', first) else \
-            'QUESTION!' if t.rstrip().endswith('?') else 'CLAUDE REPLIED!'
+            'QUESTION!' if t.rstrip().endswith('?') else \
+            'CODEX REPLIED!' if str(d.get('model', '')).startswith('gpt') else 'CLAUDE REPLIED!'
     folder = os.path.basename(d.get('cwd', '')) or 'Claude'
     return title, summary or 'New response in ' + folder + '.'
 

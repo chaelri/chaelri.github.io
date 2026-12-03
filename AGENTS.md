@@ -11,8 +11,8 @@ Charlie uses Claude Code as the main agent and Codex CLI to extend usage limits.
 ## Hard rules (even before you finish reading)
 
 - Reply in English, even when Charlie writes in Tagalog or Taglish.
-- After a change: commit only the files you touched, then `git push` without asking. If rejected, `git pull --rebase` and push again.
-- Confirm before anything destructive (recursive deletes, hard resets, deleting data). Claude's hook guards do not run for you.
+- After a change: commit only the files you touched, then `CLAUDE_ALLOW_PUSH=1 git push` without asking (the push hook needs the prefix). If rejected, `git pull --rebase` and push again.
+- Confirm before anything destructive (recursive deletes, hard resets, deleting data).
 - Never touch `/kain` data. Never test devo with a sync username (`charlie`, `karla`), it writes to the live database.
 - Lean usage: grep first, read narrowly, keep replies short.
 
@@ -22,9 +22,9 @@ Charlie uses Claude Code as the main agent and Codex CLI to extend usage limits.
 |---|---|
 | Invoke a skill (`charlie-design`, `design-audit`, `house-style`) | Read `.claude/skills/<name>/SKILL.md` and follow it |
 | A slash command (`/sync-knowledge`, `/handoff`) | Read `.claude/commands/<name>.md` and follow it |
-| cic / Claude in Chrome | Use your own browser tool if you have one. If not, say the check was skipped |
+| cic / Claude in Chrome | Use the `chrome` MCP server (chrome-devtools). If not, say the check was skipped |
 | tlw with `run_in_background` | You are not woken on exit: keep `tools/tlw/serve.py` in the foreground and wait for it |
-| Hooks in `.claude/settings.json` | They do not run. Apply their intent yourself |
+| Hooks in `.claude/settings.json` | Mirrored in `.codex/hooks.json` and `~/.codex/hooks.json`. Change both sides together |
 | "Models" section (Sonnet) | Ignore, it is Claude-only |
 | Claude co-author line on commits | Do not add it |
 
