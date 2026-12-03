@@ -207,12 +207,8 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);if(KAEL)kaelTick(dt,raw);if(AC
         else if(T.boss){mv=d>3.5?T.speed*slow*(e.rage?1.3:1):0;
           if(!e.rage&&e.hp<e.max*.5){e.rage=true;e.haste=(e.haste||1)*1.4;e.flash.value=1;shake=Math.max(shake,.5);sfx('roar');toast('the titan <b>enrages</b>');$('flash').animate([{opacity:.35},{opacity:0}],{duration:500});ringFx(e.x,e.z,0xf0506b,.5,9,.6,.8)}
           if(!e.rage2&&e.hp<e.max*.2){e.rage2=true;e.haste=(e.haste||1)*1.12;e.flash.value=1;shake=Math.max(shake,.6);bossCry('last');toast('the titan is <b>desperate</b>');$('flash').animate([{opacity:.5,background:'#ff3b1f'},{opacity:0,background:'#ff3b1f'}],{duration:700});ringFx(e.x,e.z,WARN,.5,11,.8,.9);e.aura=2.4}
-          e.sumCD=(e.sumCD??6)-dt;
-          if(e.cd<=0&&P.alive){const pool=d<5?['slam','slam','burst','spiral','rain']:['burst','dash3','rain','spiral','dash'];
-            if(e.last)pool.splice(pool.indexOf(e.last)>=0?pool.indexOf(e.last):pool.length,1); // no same move twice in a row
-            e.atk=pool[Math.floor(Math.random()*pool.length)];e.last=e.atk;if(e.atk==='dash3'){e.atk='dash';e.dashN=e.rage?3:2}e.state='wind';e.t=0;
-            if(e.atk==='rain'){e.rain=[];const n=e.rage2?9:e.rage?7:5;for(let i=0;i<n;i++){const a=rnd(0,6.28),r=i?rnd(1.5,6):0,x=P.x+Math.sin(a)*r,z=P.z+Math.cos(a)*r;hazards.push({kind:'bomb',x,z,t:0,dur:SLOWER*T.wind*1.4/slow+.7+i*.07,r:RAIN_R,dmg:Math.round(T.dmg*.8*e.dm)})}}
-          if(e.atk==='slam')e.slamRing=dangerDisc(e.x,e.z,slamR(T),SLOWER*T.wind*1.4/slow);bossCry(e.atk)}}
+          const ph=bossPhase(e);if(ph>(e.phase||0)){e.phase=ph;e.callNow=true;e.li=0;e.cd=Math.min(e.cd,.4)} // a new phase opens with a golem call, then the loop starts over, faster
+          if(e.cd<=0&&P.alive)bossNext(e)}
         else if(T.mage){mv=d>8.5?T.speed*slow:d<6?-T.speed*slow:0;
           if(e.cd<=0){const al=enemies.filter(o=>o!==e&&o.state!=='spawn'&&o.state!=='dead'&&o.hp<o.max&&Math.hypot(o.x-e.x,o.z-e.z)<7).sort((a,b)=>a.hp/a.max-b.hp/b.max).slice(0,3);
             if(al.length){e.cd=4;e.flash.value=.6;for(const a of al){const h=Math.round(a.max*.25);a.hp=Math.min(a.max,a.hp+h);a.ghost=Math.max(a.ghost,a.hp);boltFx(e,a,'nature');popNum(a.x,a.T.size*1.3+.7,a.z,'+'+h,'dot','#5fd3a5');ringFx(a.x,a.z,0x5fd3a5,.3,1.2*a.T.size,.3,.7)}sfx('spark')}else e.cd=1}}
@@ -225,12 +221,13 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);if(KAEL)kaelTick(dt,raw);if(AC
             if(d<STALK+2&&!(e.root>0)){const q=e.side*T.speed*.85*slow*dt/(d||1);e.x-=dz*q;e.z+=dx*q}}
           else{mv=d>R*.8?T.speed*(small?1.35:1.7)*slow:0; // ready: rush in
             if(d<R&&P.alive&&!(small&&enemies.some(o=>o!==e&&o.T.r<.8&&(o.state==='wind'||o.state==='dash')))){e.state='wind';e.t=0;e.atk=T.slam?'slam':'dash';e.quick=false;e.combo=e.elite?(T.slam||small?1:2):!small&&Math.random()<.4?1:0;if(T.slam){e.slamRing=dangerDisc(e.x,e.z,slamR(T),SLOWER*T.wind/slow);sfx('rumble')}}}}}
-      else if(e.state==='wind'){const wl=SLOWER*T.wind/slow*(T.boss?(e.atk==='dash'?(e.quick?.65:1.15):1.4):(T.r<.8&&e.atk==='dash'?1.7:1)*(e.quick?.65:1)),k3=(e.wl=wl,clamp(e.t/wl));e.body.rotation.x=-.3*ease(k3);e.body.position.x=Math.sin(e.t*60)*.05*k3*T.size;
+      else if(e.state==='wind'){const wl=SLOWER*T.wind/slow/(T.boss?bossFast(e):1)*(T.boss?(e.atk==='dash'?(e.quick?.65:1.15):e.quick?.9:1.4):(T.r<.8&&e.atk==='dash'?1.7:1)*(e.quick?.65:1)),k3=(e.wl=wl,clamp(e.t/wl));e.body.rotation.x=-.3*ease(k3);e.body.position.x=Math.sin(e.t*60)*.05*k3*T.size;
         if(e.atk==='spit'||e.atk==='burst'||e.atk==='spiral'||e.atk==='rain'||e.atk==='summon')e.flash.value=Math.max(e.flash.value,.4*k3);if(e.line)lineTick(e.line,k3,e.t);if(e.tele)teleTick(e.tele,k3,e.t);
         if(e.t>=wl){e.body.position.x=0;
           if(e.atk==='slam'){const R=slamR(T),c=e.slamRing?e.slamRing.position:e;if(Math.hypot(P.x-c.x,P.z-c.z)<R)hurtPlayer(Math.round(T.dmg*e.dm),c.x,c.z,e.el); /* ground attack: his feet inside the drawn circle, nothing else */
             slamBlast(c.x,c.z,R,T.boss);if(T.boss&&e.rage2)for(let i=0;i<10;i++)spit(e,i/10*6.283,6.5);if(e.slamRing){scene.remove(e.slamRing);e.slamRing=null}
-            if(!T.boss&&e.combo>0&&P.alive){e.combo--;e.quick=true;e.t=0;e.slamRing=dangerDisc(e.x,e.z,slamR(T),SLOWER*T.wind*.65/slow)} // golem: a second slam right behind the first
+            if(T.boss&&e.combo2&&P.alive){e.combo2=0;e.quick=true;e.t=0;e.slamRing=dangerDisc(e.x,e.z,slamR(T),SLOWER*T.wind*.9/slow/bossFast(e))} // titan: double slam
+            else if(!T.boss&&e.combo>0&&P.alive){e.combo--;e.quick=true;e.t=0;e.slamRing=dangerDisc(e.x,e.z,slamR(T),SLOWER*T.wind*.65/slow)} // golem: a second slam right behind the first
             else{e.quick=false;e.state='recover';e.t=0;e.cd=T.boss?1.6:1.7}}
           else if(e.atk==='spit'){const a=Math.atan2(dx,dz);spit(e,a);if(e.elite){spit(e,a-.3);spit(e,a+.3)}e.state='recover';e.t=0;e.cd=2.2}
           else if(e.atk==='burst'){const n=14,o0=e.o0??Math.random();e.o0=undefined;for(let i=0;i<n;i++)spit(e,(i+o0)/n*Math.PI*2,7);shake=Math.max(shake,.2);e.state='recover';e.t=0;e.cd=1.8}

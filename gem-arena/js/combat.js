@@ -238,7 +238,7 @@ const slamR=T=>T.boss?6.4:4.3,RAIN_R=2.5;
 function bossCry(){sfx('sigRed')} // one sound for every titan attack (Charlie): the picture says which one it is
 /* the titan calls golems to its side: warning circles where they will rise, always on the same two or three spots around him */
 const GOLEMS={'1':[['golem',false]],'2':[['golem',false],['golem',false]],'3':[['golem',false],['golem',false],['golem',false]],elite:[['golem',true]],mix:[['golem',false],['spitter',false],['golem',false]]};
-function golemCall(e,k){const list=GOLEMS[k]||GOLEMS['2'],a0=Math.atan2(P.x-e.x,P.z-e.z);e.call=list.map(([type,elite],i)=>{const a=a0+(list.length===1?Math.PI/2:(i/(list.length-1)-.5)*3.4),x=e.x+Math.sin(a)*5.2,z=e.z+Math.cos(a)*5.2,o={x,z};if(NAV)navClamp(o,1.4);dangerDisc(o.x,o.z,1.6,SLOWER*e.T.wind*1.4);return{type,elite,x:o.x,z:o.z}})}
+function golemCall(e,k,f=1){const list=GOLEMS[k]||GOLEMS['2'],a0=Math.atan2(P.x-e.x,P.z-e.z);e.call=list.map(([type,elite],i)=>{const a=a0+(list.length===1?Math.PI/2:(i/(list.length-1)-.5)*3.4),x=e.x+Math.sin(a)*5.2,z=e.z+Math.cos(a)*5.2,o={x,z};if(NAV)navClamp(o,1.4);dangerDisc(o.x,o.z,1.6,SLOWER*e.T.wind*1.4/f);return{type,elite,x:o.x,z:o.z}})}
 function golemRise(e){for(const c of e.call||[]){spawnEnemy(c.type,c.x,c.z,e.el,{elite:c.elite});enemies[enemies.length-1].wv=G.wave;rockBurst(c.x,c.z,10,.2,1.4,['#d9c7a0','#6f5b4b'],2.2);pillar(c.x,c.z,.9,4,0xffb070)}e.call=null;shake=Math.max(shake,.5);sfx('slam')}
 function rockBurst(x,z,n,r0,r1,cols,sc){const mat=gemMat(cols[0],cols[1],.8);for(let i=0;i<n;i++){const a=i/n*6.283+rnd(-.2,.2),d=rnd(r0,r1),m=new THREE.Mesh(shardG,mat);m.position.set(x+Math.sin(a)*d,.2,z+Math.cos(a)*d);m.scale.setScalar(rnd(sc*.6,sc));scene.add(m);shards.push({m,vx:Math.sin(a)*rnd(1,3),vz:Math.cos(a)*rnd(1,3),vy:rnd(5,10),rx:rnd(-9,9),rz:rnd(-9,9),t:0,life:rnd(.8,1.2)})}}
 function pillar(x,z,r,h,col){const m=new THREE.Mesh(new THREE.CylinderGeometry(r*.55,r,h,7,1,true),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));m.position.set(x,h/2,z);scene.add(m);
@@ -261,3 +261,21 @@ function lowHealth(dt,raw){const on=P.alive&&!G.title&&P.hp<P.max*.35&&!(typeof 
   lowB+=raw;if(lowB>=period){lowB=0;sfx('heart');if(k>.55)setTimeout(()=>sfx('heart'),70);shake=Math.max(shake,.05+.07*k)}
   const thump=t=>Math.exp(-Math.pow((lowB-t)/.055,2)),beat=Math.max(thump(.04),.75*thump(.24));
   lowEl.style.opacity=String(Math.min(1,.34+.3*k+beat*(.5+.2*k)));lowEl.style.transform=`scale(${1+.06*(1-beat)})`}
+
+/* ---- the titan's loop (Charlie's, from the loop page): the same order every fight. Below half and below 20% he opens with a golem call,
+   restarts the loop and plays it faster. */
+const BOSS_LOOP=['dash','slam','burst','spiral','rain','dash3','golems','slam2'],BOSS_FAST=[1,1.22,1.45],BOSS_GOLEMS=3;
+const bossPhase=e=>e.hp<e.max*.2?2:e.hp<e.max*.5?1:0,bossFast=e=>BOSS_FAST[e.phase||0];
+function bossNext(e){
+  const standing=enemies.filter(o=>o!==e&&o.type==='golem'&&o.state!=='dead').length;let room=BOSS_GOLEMS-standing; // a call in the loop only tops up to three
+  let a;if(e.callNow){e.callNow=false;a='golems';room=Math.max(1,room)} /* a new phase ALWAYS opens with a call, even if three still stand */
+  else{a=BOSS_LOOP[(e.li||0)%BOSS_LOOP.length];e.li=(e.li||0)+1;if(a==='golems'&&room<=0){a=BOSS_LOOP[(e.li||0)%BOSS_LOOP.length];e.li=(e.li||0)+1}}
+  bossAttack(e,a,room)}
+function bossAttack(e,a,room){
+  const T=e.T,f=bossFast(e),slow=(e.chill>0?.55:1)*e.sp;e.state='wind';e.t=0;e.wl=0;e.aimed=false;e.quick=false;e.dashN=0;e.combo=0;e.combo2=0;e.atk=a;
+  if(a==='dash3'){e.atk='dash';e.dashN=2}
+  if(a==='slam2'){e.atk='slam';e.combo2=1}
+  if(e.atk==='slam')e.slamRing=dangerDisc(e.x,e.z,slamR(T),SLOWER*T.wind*1.4/slow/f);
+  if(a==='rain'){e.rain=[];const n=[6,8,9][e.phase||0];for(let i=0;i<n;i++){const q=rnd(0,6.28),r=i?rnd(2,6.5):0;hazards.push({kind:'bomb',x:P.x+Math.sin(q)*r,z:P.z+Math.cos(q)*r,t:0,dur:(SLOWER*T.wind*1.4/slow+.7)/f+i*.07,r:RAIN_R,dmg:Math.round(T.dmg*.8*e.dm)})}}
+  if(a==='golems')golemCall(e,String(Math.max(1,Math.min(3,room??BOSS_GOLEMS))),f);
+  bossCry(e.atk)}
