@@ -215,14 +215,14 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);if(KAEL)kaelTick(dt,raw);if(AC
             if(al.length){e.cd=4;e.flash.value=.6;for(const a of al){const h=Math.round(a.max*.25);a.hp=Math.min(a.max,a.hp+h);a.ghost=Math.max(a.ghost,a.hp);boltFx(e,a,'nature');popNum(a.x,a.T.size*1.3+.7,a.z,'+'+h,'dot','#5fd3a5');ringFx(a.x,a.z,0x5fd3a5,.3,1.2*a.T.size,.3,.7)}sfx('spark')}else e.cd=1}}
         else if(T.tele){mv=d>8?T.speed*slow:d<5?-T.speed*.7*slow:0;if(d<T.reach&&e.cd<=0&&P.alive){e.state='wind';e.t=0;e.atk='tele';e.tele=teleMake(e,dx,dz);sfx('rumble')}}
         else if(T.ram){mv=d>9?T.speed*slow:d<4?-T.speed*.6*slow:0;if(d<T.reach&&e.cd<=0&&P.alive){const L=d||1;e.state='wind';e.t=0;e.atk='charge';e.cdx=dx/L;e.cdz=dz/L;e.face=Math.atan2(dx,dz);e.line=lineFx(e);sfx('rumble')}}
-        else{const R=T.slam?T.reach:POUNCE;
+        else{const R=T.slam?T.reach:POUNCE,small=T.r<.8; /* shards and bouncers: slower to strike, and they take turns */
           if(e.cd>0){ // waiting for an opening: hold at arm's length and circle the hero instead of walking into him
             mv=d>STALK+1?T.speed*1.25*slow:d<STALK-.8?-T.speed*slow:0;
             if(!e.side||Math.random()<dt*.35)e.side=Math.random()<.5?-1:1;
             if(d<STALK+2&&!(e.root>0)){const q=e.side*T.speed*.85*slow*dt/(d||1);e.x-=dz*q;e.z+=dx*q}}
-          else{mv=d>R*.8?T.speed*1.7*slow:0; // ready: rush in
-            if(d<R&&P.alive){e.state='wind';e.t=0;e.atk=T.slam?'slam':'dash';e.quick=false;e.combo=e.elite?(T.slam?1:2):Math.random()<.4?1:0;if(T.slam){e.slamRing=dangerDisc(e.x,e.z,T.reach,T.wind/slow);sfx('rumble')}}}}}
-      else if(e.state==='wind'){const wl=T.wind/slow*(T.boss?(e.atk==='dash'?(e.quick?.35:.7):1):e.quick?.65:1),k3=(e.wl=wl,clamp(e.t/wl));e.body.rotation.x=-.3*ease(k3);e.body.position.x=Math.sin(e.t*60)*.05*k3*T.size;
+          else{mv=d>R*.8?T.speed*(small?1.35:1.7)*slow:0; // ready: rush in
+            if(d<R&&P.alive&&!(small&&enemies.some(o=>o!==e&&o.T.r<.8&&(o.state==='wind'||o.state==='dash')))){e.state='wind';e.t=0;e.atk=T.slam?'slam':'dash';e.quick=false;e.combo=e.elite?(T.slam||small?1:2):!small&&Math.random()<.4?1:0;if(T.slam){e.slamRing=dangerDisc(e.x,e.z,T.reach,T.wind/slow);sfx('rumble')}}}}}
+      else if(e.state==='wind'){const wl=T.wind/slow*(T.boss?(e.atk==='dash'?(e.quick?.35:.7):1):(T.r<.8&&e.atk==='dash'?1.7:1)*(e.quick?.65:1)),k3=(e.wl=wl,clamp(e.t/wl));e.body.rotation.x=-.3*ease(k3);e.body.position.x=Math.sin(e.t*60)*.05*k3*T.size;
         if(e.atk==='spit'||e.atk==='burst'||e.atk==='spiral'||e.atk==='rain'||e.atk==='summon')e.flash.value=Math.max(e.flash.value,.4*k3);if(e.line)lineTick(e.line,k3,e.t);if(e.tele)teleTick(e.tele,k3,e.t);
         if(e.t>=wl){e.body.position.x=0;
           if(e.atk==='slam'){if(d<T.reach+.4)hurtPlayer(Math.round(T.dmg*e.dm),e.x,e.z,e.el);ringFx(e.x,e.z,0xffffff,.5,T.reach*1.2,.3,.7);shake=Math.max(shake,T.boss?.4:.22);sfx('slam');if(e.slamRing){scene.remove(e.slamRing);e.slamRing=null}
@@ -236,9 +236,9 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);if(KAEL)kaelTick(dt,raw);if(AC
           else if(e.atk==='tele'){teleHit(e);e.state='recover';e.t=0;e.cd=2.4}
           else if(e.atk==='charge'){e.state='charge';e.t=0;e.hit=false;if(e.line){scene.remove(e.line);e.line=null}sfx('roll')}
           else{e.state='dash';e.t=0;e.dx=T.boss?dx/(d||1):Math.sin(e.face);e.dz=T.boss?dz/(d||1):Math.cos(e.face);e.face=Math.atan2(e.dx,e.dz);e.hit=false;if(!T.boss)sfx('roll')}}}
-      else if(e.state==='dash'){const sp=e.root>0?0:(T.boss?15:17)*slow;e.x+=e.dx*sp*dt;e.z+=e.dz*sp*dt;e.body.rotation.x=.35;
+      else if(e.state==='dash'){const sp=e.root>0?0:(T.boss?15:T.r<.8?14:17)*slow;e.x+=e.dx*sp*dt;e.z+=e.dz*sp*dt;e.body.rotation.x=.35;
         if(!e.hit&&Math.hypot(P.x-e.x,P.z-e.z)<T.r+.5+.15){e.hit=true;hurtPlayer(Math.round(T.dmg*e.dm),e.x,e.z,e.el,1)}
-        if(e.t>=(T.boss?.38:.28)){if(T.boss&&e.dashN>0){e.dashN--;e.quick=true;e.state='wind';e.atk='dash';e.t=0}else if(!T.boss&&e.combo>0&&P.alive){e.combo--;e.quick=true;e.state='wind';e.atk='dash';e.t=0}else{e.quick=false;e.state='recover';e.t=0;e.cd=T.boss?1.4:1.2}}}
+        if(e.t>=(T.boss?.38:.28)){if(T.boss&&e.dashN>0){e.dashN--;e.quick=true;e.state='wind';e.atk='dash';e.t=0}else if(!T.boss&&e.combo>0&&P.alive){e.combo--;e.quick=true;e.state='wind';e.atk='dash';e.t=0}else{e.quick=false;e.state='recover';e.t=0;e.cd=T.boss?1.4:T.r<.8?2.4:1.2}}}
       else if(e.state==='spiral'){mv=0;e.sacc+=dt;const step=e.rage?.06:.08;while(e.sacc>=step){e.sacc-=step;e.sa+=.42;for(let k=0;k<(e.rage?3:2);k++)spit(e,e.sa+k*Math.PI*2/(e.rage?3:2),7.5)}e.face=e.sa;if(e.t>=1.7){e.state='recover';e.t=0;e.cd=1.8}}
       else if(e.state==='charge'){const sp=e.root>0?0:22*slow;e.x+=e.cdx*sp*dt;e.z+=e.cdz*sp*dt;e.body.rotation.x=.45;if(Math.random()<dt*25)ringFx(e.x,e.z,0xffffff,.2,.9,.25,.35);
         if(!e.hit&&Math.hypot(P.x-e.x,P.z-e.z)<T.r+.55){e.hit=true;hurtPlayer(Math.round(T.dmg*e.dm),e.x-e.cdx,e.z-e.cdz,e.el,1)}
