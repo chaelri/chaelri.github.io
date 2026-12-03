@@ -28,7 +28,7 @@ function storyWave(banner){
 }
 function storyBegin(){SS.fin=null;SS.i=0;SS.end=false;SS.res=null;routeSet(SS.st);$('toast').getAnimations().forEach(a=>a.cancel());storyWave(false)}
 function storyNext(){
-  if(SS.end||enemies.some(e=>e.finHeld))return; // the last hit is still being heldconst st=SS.st;
+  if(SS.end||enemies.some(e=>e.finHeld))return; /* not while the last hit is still being held */const st=SS.st;
   if(st.obj.type!=='survive'&&SS.i+1>=st.waves.length){storyWin();return}
   SS.i++;if(NAV){routeNext();return}storyWave(st.obj.type!=='survive');
 }
