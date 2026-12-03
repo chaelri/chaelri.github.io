@@ -26,24 +26,24 @@ function storyWave(banner){
   G.wave=st.tier+SS.i;G.wq=d.boss?0:d.q;G.wl=G.wq;G.wsp=0;G.wGo=G.wave;G.spawnT=Math.min(G.spawnT,1.2);
   if(banner)storyBanner();
 }
-function storyBegin(){SS.i=0;SS.end=false;SS.res=null;$('toast').getAnimations().forEach(a=>a.cancel());storyWave(false)}
+function storyBegin(){SS.i=0;SS.end=false;SS.res=null;routeSet(SS.st);$('toast').getAnimations().forEach(a=>a.cancel());storyWave(false)}
 function storyNext(){
   if(SS.end)return;const st=SS.st;
   if(st.obj.type!=='survive'&&SS.i+1>=st.waves.length){storyWin();return}
-  SS.i++;storyWave(st.obj.type!=='survive');
+  SS.i++;if(NAV){routeNext();return}storyWave(st.obj.type!=='survive');
 }
 function storyGo(){
   const d=curW();
   if(d.boss)spawnBoss(SS.st.boss);
   else if(d.swarm){toast('swarm <b>wave</b>');sfx('roar');
-    for(let i=0;i<12&&G.wsp<G.wq;i++){const a=i/12*Math.PI*2;spawnEnemy('shard',clamp(P.x+Math.cos(a)*12,-ARENA+1,ARENA-1),clamp(P.z+Math.sin(a)*12,-ARENA+1,ARENA-1),storyEl(),{mini:true});waveTag()}}
+    for(let i=0;i<12&&G.wsp<G.wq;i++){if(NAV){const q=navSpawn();spawnEnemy('shard',q[0],q[1],storyEl(),{mini:true});waveTag();continue}const a=i/12*Math.PI*2;spawnEnemy('shard',clamp(P.x+Math.cos(a)*12,-ARENA+1,ARENA-1),clamp(P.z+Math.sin(a)*12,-ARENA+1,ARENA-1),storyEl(),{mini:true});waveTag()}}
   else if(d.gold){G.event={type:'gold',t:20};toast('gold <b>rush</b>');sfx('levelUp')}
   else sfx('wave');
 }
 function storyPick(){const m=curW().mix||{shard:1};let tot=0;for(const k in m)tot+=m[k];let r=Math.random()*tot;for(const k in m){r-=m[k];if(r<=0)return k}return 'shard'}
 function storyEl(){return SS.st.el&&Math.random()<.6?SS.st.el:undefined}
-function storyLabel(){const st=SS.st;if(st.obj.type==='survive')return fmt(Math.max(0,st.obj.t-G.time))+' left';return G.boss?'titan':G.wq?G.wl+' left':''}
-function storyTick(){if(SS.end||!P.alive||G.title||!SS.st)return;if(SS.st.obj.type==='survive'&&G.time>=SS.st.obj.t)storyWin()}
+function storyLabel(){const st=SS.st;if(NAV&&NAV.hold)return 'go on';if(st.obj.type==='survive')return fmt(Math.max(0,st.obj.t-G.time))+' left';return G.boss?'titan':G.wq?G.wl+' left':''}
+function storyTick(){if(SS.end||!P.alive||G.title||!SS.st)return;routeTick();if(SS.st.obj.type==='survive'&&G.time>=SS.st.obj.t)storyWin()}
 function bannerShow(h){const b=$('wvB');b.innerHTML=h;b.getAnimations().forEach(a=>a.cancel());
   b.animate([{opacity:0,transform:'translateY(16px) scale(.9)',easing:'cubic-bezier(.2,.8,.2,1)'},{opacity:1,transform:'none',offset:.1},{opacity:1,transform:'none',offset:.93,easing:'ease-in'},{opacity:0,transform:'translateY(-6px)'}],{duration:2600})}
 function storyBanner(){

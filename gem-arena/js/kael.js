@@ -36,7 +36,7 @@ function kMagmaRing(x,z){const mat=gemMat('#ffa23c','#7a2a0e',.3),rocks=[];
     m.scale.set(...m.userData.s);addHull(m,.08,OL_BLACK);m.scale.set(0,0,0);scene.add(m);rocks.push(m)}
   return{mat,rocks}}
 const kHit=(e,dmg,o)=>{KA.busy=true;hitEnemy(e,dmg*.6,o);KA.busy=false};
-const kAlive=e=>e&&!e.isRock&&e.state!=='spawn'&&e.state!=='dead'; // a gem rock is never a living target
+const kRad=e=>kAlive(e)&&e.T&&e.T.r>1.2?e.T.r-.4:0,kAlive=e=>e&&!e.isRock&&e.state!=='spawn'&&e.state!=='dead'; // a gem rock is never a living target
 function kaelFx(dt){
   for(let i=KA.cracks.length-1;i>=0;i--){const c=KA.cracks[i];c.t+=dt;const k=c.t/c.life;c.g.children.forEach(m=>m.material.opacity=.9*Math.min(1,(1-k)*2.5));if(k>=1){c.g.children.forEach(m=>{m.geometry.dispose();m.material.dispose()});scene.remove(c.g);KA.cracks.splice(i,1)}}
   if(G.title||G.paused)return;
@@ -104,10 +104,10 @@ function kWave(off,len,w,dmg){const a=P.face+off,sx=Math.sin(a),sz=Math.cos(a);k
 /* the picked ultimate: lock-on flurry + cross cut.
    He locks onto one enemy, appears beside it and cuts it twelve times in a quick stream (48 damage a cut). If it dies he locks onto the next nearest and keeps cutting until the twelve are spent.
    Then he finishes with a big X cross cut on the one he is on: a heavy hit and stun, with a smaller hit on whoever stands next to it. No camera yet. */
-function kPick(){let b=null,bd=9;for(const e of enemies){if(!kAlive(e))continue;const d=Math.hypot(e.x-P.x,e.z-P.z);if(d<bd){bd=d;b=e}}return b}
+function kPick(){let b=null,bd=9;for(const e of enemies){if(!kAlive(e))continue;const d=Math.hypot(e.x-P.x,e.z-P.z)-kRad(e);if(d<bd){bd=d;b=e}}return b}
 /* he runs to the target (no teleport, no hopping): fast, but you see him cross the ground; he only cuts once he is beside it.
    One target only. If it dies early he still finishes the whole sequence on the spot where it fell: all ten cuts, then the X. */
-function kChase(x,z,dt){const dx=x-P.x,dz=z-P.z,d=Math.hypot(dx,dz)||1;P.face=Math.atan2(dx,dz);if(d>1.6){const st=Math.min(26*dt,d-1.6);P.x+=dx/d*st;P.z+=dz/d*st}return d<=2.3}
+function kChase(x,z,dt,r=0){const dx=x-P.x,dz=z-P.z,d=Math.hypot(dx,dz)||1;P.face=Math.atan2(dx,dz);if(d>1.6+r){const st=Math.min(26*dt,d-1.6-r);P.x+=dx/d*st;P.z+=dz/d*st}return d<=2.3+r} // r = the target's body radius (the titan is wide)
 function kHold(e,fn){const hp0=e.hp;e.hp+=1e6;fn();const dmg=hp0+1e6-e.hp;e.hp=Math.max(1,hp0-dmg);e.burn=0} // it takes the damage but cannot die until the X
 function kFlurryHit(u){const e=u.tg;P.face=Math.atan2(u.lx-P.x,u.lz-P.z);const alt=u.hit%2===1;slashFx(false,alt?-.4:.4,1.5,alt?1:-1);
   P.atkT=0;P.fired=true;P.bk=alt;P.p0=poseRead();P.atkTgt=e;if(kAlive(e))kHold(e,()=>hitEnemy(e,48,{x:P.x,z:P.z,kb:1.2,el:'fire',bonus:1,kind:'sword'}));hs(.03);shake=Math.max(shake,.15);sfx('swing');u.hit++}
@@ -148,7 +148,7 @@ const KU={
   if(!P.alive||P.charge<1||G.paused||KA.ult)return;if(skBusy()||P.roll>0){P.qk='ULT';return}
   if(KA.us==='7'){ // not available on a gem rock: it needs a living enemy, and nothing is spent if there is none
     if(P.tgt&&P.tgt.isRock){popNum(P.x,3,P.z,'no target','dot','#ffffff');return}
-    const t0=P.tgt&&kAlive(P.tgt)&&Math.hypot(P.tgt.x-P.x,P.tgt.z-P.z)<9?P.tgt:kPick();if(!t0){popNum(P.x,3,P.z,'no target','dot','#ffffff');return}
+    const t0=P.tgt&&kAlive(P.tgt)&&Math.hypot(P.tgt.x-P.x,P.tgt.z-P.z)-kRad(P.tgt)<9?P.tgt:kPick();if(!t0){popNum(P.x,3,P.z,'no target','dot','#ffffff');return}
     P.charge=0;tallyStart(1);sfx('levelUp');KA.len0=WEAP.sword.len;WEAP.sword.len=.1;G.noAttack=true;P.atkT=-1;
     KA.ult={t:0,type:'F',ev:[],hit:0,tg:t0,lx:t0?t0.x:P.x+Math.sin(P.face)*2.5,lz:t0?t0.z:P.z+Math.cos(P.face)*2.5,acc:0,phase:'flurry',cw:0};KA.cur='ult';KA.curT=G.time;return}
   const d=KU[KA.us]||KU['1'];P.charge=0;tallyStart(1);sfx('levelUp');startMove(d.body);P.mv.lv=3;P.inv=Math.max(P.inv,.6);
@@ -172,8 +172,8 @@ function kaelTick(dt,raw){
     if(e.kSlow>G.time&&e.kpx!==undefined){e.x-=(e.x-e.kpx)*.45;e.z-=(e.z-e.kpz)*.45}e.kpx=e.x;e.kpz=e.z}
   if(KA.ult){const u=KA.ult;u.t+=(raw||dt);for(const e of u.ev)if(!e.d&&u.t>=e.t){e.d=true;e.f()}if(u.type==='F'){u.acc-=dt;P.inv=Math.max(P.inv,.3); // invulnerable for the whole ultimate
       if(kAlive(u.tg)){u.lx=u.tg.x;u.lz=u.tg.z;if(u.phase==='flurry'&&u.tg.hp<1)u.tg.hp=1}
-      if(u.phase==='flurry'){const near=kChase(u.lx,u.lz,dt);if(near&&u.acc<=0){u.acc=.1;kFlurryHit(u)}if(u.hit>=10){u.phase='cross';u.acc=.16}}
-      else if(u.phase==='cross'&&!u.done){u.cw+=dt;const near=kChase(u.lx,u.lz,dt);if(u.acc<=0&&(near||u.cw>.9)){u.done=true;kStartStab(u);setTimeout(kEndFlurry,520)}}}
+      if(u.phase==='flurry'){const near=kChase(u.lx,u.lz,dt,kRad(u.tg));if(near&&u.acc<=0){u.acc=.1;kFlurryHit(u)}if(u.hit>=10){u.phase='cross';u.acc=.16}}
+      else if(u.phase==='cross'&&!u.done){u.cw+=dt;const near=kChase(u.lx,u.lz,dt,kRad(u.tg));if(u.acc<=0&&(near||u.cw>.9)){u.done=true;kStartStab(u);setTimeout(kEndFlurry,520)}}}
     else if(!P.mv&&u.t>.4)KA.ult=null}
 }
 /* the ultimate's camera, three shots that follow what is happening:

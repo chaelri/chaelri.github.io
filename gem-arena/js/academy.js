@@ -52,6 +52,7 @@ function academyBuild(){
   scene.add(g);ACAD.g=g;ACAD.col=COLS;
 }
 function academySet(on){
+  if(!on&&typeof routeOff==='function')routeOff();
   if(on&&!ACAD.g)academyBuild();ACAD.on=on;
   if(ACAD.g)ACAD.g.visible=on;
   if(window.ENV)for(let i=ENV.h0;i<ENV.h1;i++){const o=ENV.world.children[i];if(o)o.visible=!on}
@@ -59,7 +60,7 @@ function academySet(on){
 
 /* props block the hero: circles for posts and dummies, boxes for the flower beds (push the hero out along the shallower side) */
 function academyColl(){
-  if(!ACAD.on||!ACAD.col||G.title)return;
+  if(!ACAD.on||NAV||!ACAD.col||G.title)return;
   for(const c of ACAD.col){
     if(c.r){const dx=P.x-c.x,dz=P.z-c.z,d=Math.hypot(dx,dz),m=c.r+.45;if(d<m){if(d>1e-4){P.x=c.x+dx/d*m;P.z=c.z+dz/d*m}else P.x+=m}}
     else{const dx=P.x-c.x,dz=P.z-c.z,ox=c.hw+.45-Math.abs(dx),oz=c.hd+.45-Math.abs(dz);if(ox>0&&oz>0){if(ox<oz)P.x+=(dx<0?-1:1)*ox;else P.z+=(dz<0?-1:1)*oz}}}

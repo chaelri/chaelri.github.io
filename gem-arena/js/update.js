@@ -44,7 +44,7 @@ function tgtMark(dt){bossOutlineTick(TM.t);const e=P.lock||(P.tgt&&(enemies.incl
 function step(dt,t,raw=dt){if(G.demo)demoTick(dt);if(KAEL)kaelTick(dt,raw);if(ACAD.on)academyColl();if(G.mode==='story'){G.pendingLv=0;document.body.classList.add('nolv')}else if(!LAB)document.body.classList.remove('nolv');
   if(P.alive&&!G.demo)G.time+=raw;if(G.mode==='story')storyTick();
   // waves (Charlie picked banner + count): each wave spawns a set number of monsters, clearing them starts the next; every 4th wave is the titan alone
-  if(P.alive&&!G.demo&&!G.boss&&G.wl<=0&&!G.title){G.wnext=(G.wnext??.5)-raw;if(G.wnext<=0){G.wnext=null;G.mode==='story'?storyNext():startWave(G.wave+1)}}
+  if(P.alive&&!G.demo&&!G.boss&&G.wl<=0&&!G.title&&!(NAV&&NAV.hold)){G.wnext=(G.wnext??.5)-raw;if(G.wnext<=0){G.wnext=null;G.mode==='story'?storyNext():startWave(G.wave+1)}}
   if(G.wGo){const w=G.wGo;G.wGo=0;placeRocks();if(G.mode==='story')storyGo();else if(w%10===0)spawnBoss();
     else if(w%3===0){if(Math.random()<.5){G.event={type:'gold',t:20};toast('gold <b>rush</b>');sfx('levelUp')}
       else{toast('swarm <b>wave</b>');sfx('roar');for(let i=0;i<12&&G.wsp<G.wq;i++){const a=i/12*Math.PI*2;spawnEnemy('shard',clamp(P.x+Math.cos(a)*12,-ARENA+1,ARENA-1),clamp(P.z+Math.sin(a)*12,-ARENA+1,ARENA-1),undefined,{mini:true});waveTag()}}}
@@ -52,7 +52,7 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);if(KAEL)kaelTick(dt,raw);if(AC
   if(G.event){G.event.t-=dt;if(G.event.t<=0)G.event=null}
   if(P.alive&&!G.demo){G.spawnT-=dt;if(G.spawnT<=0){G.spawnT=Math.max(.3,.8-G.wave*.02);const cap=G.boss||G.wsp>=G.wq?0:Math.min(5+Math.floor(G.wave/3),10,enemies.length+G.wq-G.wsp); // boss fight: nothing else spawns // fewer, tankier enemies mid/late
     const n=enemies.length<cap?1+(Math.random()<.5?1:0):0;
-    for(let i=0;i<n;i++){let x=0,z=0;for(let k=0;k<12;k++){x=rnd(-1,1)*(ARENA-2);z=rnd(-1,1)*(ARENA-2);if(Math.hypot(x-P.x,z-P.z)>8)break}
+    for(let i=0;i<n;i++){let x=0,z=0;for(let k=0;k<12;k++){x=rnd(-1,1)*(ARENA-2);z=rnd(-1,1)*(ARENA-2);if(Math.hypot(x-P.x,z-P.z)>8)break}if(NAV){const q=navSpawn();x=q[0];z=q[1]}
       const r=Math.random(),ty=G.mode==='story'?storyPick():G.wave>=2&&r<.1+G.wave*.025?'golem':G.wave>=2&&r<.28?'spitter':G.wave>=3&&r<.38?'ram':G.wave>=3&&r<.46?'mage':G.wave>=4&&r<.56?'caster':r<.66?'bouncer':'shard';
       const fast=(ty==='shard'||ty==='bouncer')&&G.wave>=2&&Math.random()<Math.min(.22,.06+.02*G.wave); // darts: fast, fragile, white-hot
       if(fast&&G.wave>=5&&Math.random()<.2){const el=ELS[Math.floor(Math.random()*3)];for(let j=0;j<3&&G.wsp<G.wq;j++){spawnEnemy('shard',clamp(x+rnd(-1.5,1.5),-ARENA+2,ARENA-2),clamp(z+rnd(-1.5,1.5),-ARENA+2,ARENA-2),el,{fast:true});waveTag()}}
@@ -66,7 +66,7 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);if(KAEL)kaelTick(dt,raw);if(AC
   P.vx+=((ix*c-iz*s)*SP-P.vx)*k;P.vz+=((-ix*s-iz*c)*SP-P.vz)*k;
   P.kx*=Math.exp(-9*raw);P.kz*=Math.exp(-9*raw);
   let mx=P.vx+P.kx,mz=P.vz+P.kz;if(P.roll>0){mx=P.rdx*(P.rsp||12);mz=P.rdz*(P.rsp||12)}if(P.whirlT>0){mx*=.75;mz*=.75}if(P.dashT>0){const go=P.dashT<=.28?24:0;mx=P.ddx*go;mz=P.ddz*go}if(P.xT>0){const xa=.7-P.xT;const v2=xa<.45?6.5:0;mx=P.xdx*v2;mz=P.xdz*v2}if(P.mv&&P.mv.k!=='triplex'){mx=P.mv.vx;mz=P.mv.vz}  /* triple x: you keep moving (Charlie 2026-12-02) */
-  P.x=clamp(P.x+mx*raw,-ARENA+.6,ARENA-.6);P.z=clamp(P.z+mz*raw,-ARENA+.6,ARENA-.6);
+  P.x=clamp(P.x+mx*raw,-ARENA+.6,ARENA-.6);P.z=clamp(P.z+mz*raw,-ARENA+.6,ARENA-.6);if(NAV)navClamp(P,.6);
   if(P.roll<=0&&P.dashT<=0)for(const e of enemies){if(e.state==='spawn')continue;const dx=P.x-e.x,dz=P.z-e.z,d=Math.hypot(dx,dz),m=e.T.r+.5;if(d<m&&d>1e-4){P.x=e.x+dx/d*m;P.z=e.z+dz/d*m}}
   for(const r of rocks){const dx=P.x-r.x,dz=P.z-r.z,d=Math.hypot(dx,dz),m=r.T.r+.5;if(d<m&&d>1e-4){P.x=r.x+dx/d*m;P.z=r.z+dz/d*m}}
   P.inv=Math.max(0,P.inv-raw);P.hurtT=Math.max(0,P.hurtT-raw);P.roll=Math.max(0,P.roll-raw);P.dashT=Math.max(0,P.dashT-raw);P.whirlT=Math.max(0,P.whirlT-raw);P.quakeT=Math.max(0,P.quakeT-raw);P.xT=Math.max(0,(P.xT||0)-raw);for(const k in P.acd)P.acd[k]=Math.max(0,P.acd[k]-raw);
@@ -241,7 +241,7 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);if(KAEL)kaelTick(dt,raw);if(AC
       for(const o of enemies){if(o===e||o.state==='spawn')continue;const ox=e.x-o.x,oz=e.z-o.z,od=Math.hypot(ox,oz),m=e.T.r+o.T.r;if(od<m&&od>1e-4){const p=(m-od)*.5;e.x+=ox/od*p;e.z+=oz/od*p}}
       for(const r of rocks){const ox=e.x-r.x,oz=e.z-r.z,od=Math.hypot(ox,oz),m=e.T.r+r.T.r;if(od<m&&od>1e-4){e.x=r.x+ox/od*m;e.z=r.z+oz/od*m;const sd=(ox*dz-oz*dx)>0?1:-1;e.x+=-oz/od*sd*T.speed*dt;e.z+=ox/od*sd*T.speed*dt}}
       e.kx*=Math.exp(-8*dt);e.kz*=Math.exp(-8*dt);e.x+=e.kx*dt;e.z+=e.kz*dt;
-      e.x=clamp(e.x,-ARENA+.6,ARENA-.6);e.z=clamp(e.z,-ARENA+.6,ARENA-.6);
+      e.x=clamp(e.x,-ARENA+.6,ARENA-.6);e.z=clamp(e.z,-ARENA+.6,ARENA-.6);if(NAV)navClamp(e,.6);
       const bob=T.hop?Math.abs(Math.sin(e.ph*5*slow))*.45:Math.abs(Math.sin(e.ph*T.speed*2.4*slow))*.12*T.size;
       if(e.state==='chase')e.body.position.y=mv>0&&!stuck?bob:0;
       e.body.scale.lerp(ONE,1-Math.exp(-10*dt));

@@ -1,6 +1,6 @@
 'use strict';
 // titan boss every 4th wave
-function spawnBoss(o){let x=0,z=0;for(let k=0;k<12;k++){x=rnd(-1,1)*(ARENA-4);z=rnd(-1,1)*(ARENA-4);if(Math.hypot(x-P.x,z-P.z)>12)break}
+function spawnBoss(o){let x=0,z=0;for(let k=0;k<12;k++){x=rnd(-1,1)*(ARENA-4);z=rnd(-1,1)*(ARENA-4);if(Math.hypot(x-P.x,z-P.z)>12)break}if(NAV){const q=NAV.pts[NAV.n];x=q.x;z=q.z}
   for(const o of [...enemies])if(o.state!=='dead'){ringFx(o.x,o.z,0xf0506b,.2,1.6,.35,.8);killEnemy(o,true)} // clear the field: it's a 1-on-1
   spawnEnemy('titan',x,z,o&&o.el||undefined);const e=enemies[enemies.length-1];G.boss=e;if(o&&o.hp&&o.hp!==1){e.hp=e.ghost=e.max=Math.round(e.max*o.hp)}$('bossN').textContent=o&&o.name||'Gem Titan';e.cd=4;G.bossIntro={x,z,t:0,yaw0:cine.yaw};P.inv=Math.max(P.inv||0,3.2);
   $('bossE').innerHTML='';
@@ -23,7 +23,7 @@ function afterimage(){const c=hero.g.clone(true),mt=new THREE.MeshBasicMaterial(
 // crystal clusters: cover from enemy shots, break for a heal gem + xp
 let rocks=[];const ROCK_COL={none:['#b8a8ee','#4a3c86'],power:['#ffd37a','#9a6a0a'],haste:['#8fdcff','#1f6fa8'],shield:['#f4f7ff','#7c8aa8'],charge:['#ff9cd0','#a3245c']};const rockG=gemGeo([[0,0],[.55,.15],[.62,1],[.4,1.6],[0,2]],6);
 function placeRocks(full){if(full){for(const r of rocks)scene.remove(r.g);rocks=[]}
-  let tries=0;while(rocks.length<5&&tries<80){tries++;const x=rnd(-15,15),z=rnd(-15,15);
+  let tries=0;while(rocks.length<5&&tries<80){tries++;let x=rnd(-15,15),z=rnd(-15,15);if(NAV){const q=navRock();x=q[0];z=q[1]}
     if(Math.hypot(x-P.x,z-P.z)<6||rocks.some(r=>Math.hypot(r.x-x,r.z-z)<7)||enemies.some(e=>Math.hypot(e.x-x,e.z-z)<2.5))continue;
     const g=new THREE.Group(),flash={value:0},q=Math.random(),buff=q<.35?null:['power','haste','shield'][Math.floor(Math.random()*3)],sz=!buff?.7:q>.85?1.45:1,col=ROCK_COL[buff||'none'],mt=crackMat(gemMat(col[0],col[1],buff?.7:.45,flash),col);
     for(const[sc,ox,oz,rz]of[[1.1,0,0,0],[.7,.6,.3,.35],[.6,-.5,.4,-.4],[.5,.1,-.6,.2]]){const m=new THREE.Mesh(rockG,mt);m.scale.setScalar(sc);m.position.set(ox,0,oz);m.rotation.set(rz*.5,rnd(0,6),rz);m.castShadow=true;m.receiveShadow=true;g.add(m);addHull(m,.1,OL_BLACK,sz)}

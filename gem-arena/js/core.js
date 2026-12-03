@@ -8,7 +8,7 @@ const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),seg=(t,a,b)=>clamp((t-a)/(b-a
 const angLerp=(a,b,t)=>{const d=((b-a+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;return a+d*t};
 const angDiff=(a,b)=>Math.abs(((b-a+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI);
 const rnd=(a,b)=>a+Math.random()*(b-a);
-const ARENA=20;
+let ARENA=20;
 
 // ================= sound (synthesized, no files) =================
 let muted=new URLSearchParams(location.search).has('mute');
