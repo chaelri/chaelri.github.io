@@ -69,7 +69,7 @@ function drawEnemyLayers(e,f,g,mark){const u=e.fill.material.uniforms,n=e.layers
   u.uFill.value=clamp(left-i);u.uGhost.value=clamp(g*n-i);u.uMark.value=mark>1?2:clamp(mark*n-i);
   if(n<2||e.layer===i)return;if(e.layer>i)e.pop=1.8;e.layer=i;
   u.uA.value.set(BOSS_LAYERS[i]);u.uB.value.set(BOSS_LAYERS[i]).multiplyScalar(.35);u.uHas.value=i?1:0;if(i)u.uUnder.value.set(BOSS_LAYERS[i-1]);
-  if(!e.tag){e.tag=new THREE.Mesh(barG,layerTag(1));e.tag.scale.set(.66,.44,1);e.tag.position.x=BAR_W/2+.42;e.tag.renderOrder=7;e.inner.add(e.tag)}e.tag.material=layerTag(i+1)}
+  if(!e.tag){e.tag=new THREE.Mesh(barG,layerTag(1));e.tag.scale.set(.66,.44,1);e.tag.position.x=BAR_W/2+.42;e.tag.renderOrder=7;e.inner.add(e.tag)}e.tag.material=layerTag(i+1);e.tag.visible=i>0} /* the last layer needs no count */
 // ---- attack signal ("gem glint"): the last half second of a wind-up shines. GOLD = quick hit, roll through it. RED = heavy, get clear.
 // A glow and a four-point glint flash on the monster while a hex ring closes on its feet; the ring meets the body as the hit lands.
 const SIG={gold:{hex:0xffc43d,f:1500,f2:2300},red:{hex:0xff2d48,f:520,f2:980}},SIG_LEAD=.7,sigHex=new THREE.RingGeometry(.84,1,6);

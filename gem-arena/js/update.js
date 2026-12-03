@@ -436,5 +436,5 @@ function drawBossBar(b){const n=BOSS_LAYERS.length,left=clamp(b.hp/b.max)*n,i=Ma
   fill.style.width=clamp(left-i)*100+'%';$('bossGhost').style.width=clamp(clamp(b.ghost/b.max)*n-i)*100+'%';
   if(b.topLayer===i&&tag.firstChild)return;const broke=b.topLayer>i;b.topLayer=i;
   fill.style.setProperty('background',BOSS_LAYERS[i],'important');bar.style.setProperty('background',i?BOSS_LAYERS[i-1]:'rgba(28,19,21,.3)','important');
-  tag.innerHTML='<b>\u00d7'+(i+1)+'</b>';
+  tag.innerHTML=i?'<b>\u00d7'+(i+1)+'</b>':'<b></b>';
   if(broke){tag.firstChild.animate([{scale:2},{scale:1}],{duration:380,easing:'ease-out'});bar.animate([{filter:'brightness(2.6)'},{filter:'brightness(1)'}],{duration:320})}}
