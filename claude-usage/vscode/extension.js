@@ -435,6 +435,41 @@ function refreshCursor() {
 /// on stdio), so no token is read here. null = not fetched yet.
 let codexData = null;
 
+// GitHub's own Copilot entitlement endpoint also backs its VS Code usage display.
+// Clear previous numbers on failure so an old quota never looks current.
+let copilotData = null;
+function refreshCopilot() {
+    return new Promise((resolve) => {
+        const env = { ...process.env, PATH: '/opt/homebrew/bin:/usr/local/bin:' + (process.env.PATH || '') };
+        execFile('gh', ['api', '/copilot_internal/user'], { env, timeout: 15000, maxBuffer: 1024 * 1024 }, (err, stdout) => {
+            try {
+                if (err) throw err;
+                const data = JSON.parse(stdout);
+                if (!data.quota_snapshots) throw new Error('No quota reported');
+                copilotData = { quotas: data.quota_snapshots, reset: data.quota_reset_date };
+            } catch (_) {
+                copilotData = { error: 'Usage unavailable. Check GitHub sign-in and Copilot access.' };
+            }
+            resolve();
+        });
+    });
+}
+
+function copilotRows() {
+    if (!copilotData || !copilotData.quotas) return [];
+    const iso = copilotData.reset && /^\d{4}-\d{2}-\d{2}$/.test(copilotData.reset)
+        ? copilotData.reset + 'T00:00:00Z' : null;
+    return [['chat', 'Chat credits'], ['completions', 'Completions'], ['premium_interactions', 'Premium requests']]
+        .flatMap(([key, label]) => {
+            const quota = copilotData.quotas[key];
+            if (!quota || quota.unlimited || !Number.isFinite(quota.percent_remaining) || !(quota.entitlement > 0)) return [];
+            return [{ kind: 'month', cls: 'codex', label,
+                percent: Math.max(0, Math.min(100, 100 - quota.percent_remaining)),
+                reset: iso ? resetText(iso) : '', remaining: iso ? remainingText(iso) : '',
+                resetsAt: iso ? Date.parse(iso) : null }];
+        });
+}
+
 function refreshCodex() {
     return new Promise((resolve) => {
         const env = { ...process.env, PATH: '/opt/homebrew/bin:/usr/local/bin:' + (process.env.PATH || '') };
@@ -544,6 +579,8 @@ function snapshot() {
         cursorLogo: CURSOR_LOGO,
         codexIcon: CODEX_ICON,
         copilotIcon: COPILOT_ICON,
+        copilot: copilotRows(),
+        copilotNote: copilotData ? copilotData.error || '' : 'Loading',
         codexLogo: CODEX_LOGO,
         codex: codexRows(),
         codexNote: codexData ? codexData.error || '' : 'Loading',
@@ -825,13 +862,18 @@ function page() {
       ? data.codex.map(rowHtml).join('')
       : '<div class="note muted">' + esc(data.codexNote || 'No limits reported yet') + '</div>');
 
+  const copilotBlock = (data) =>
+    '<hr><img class="codex-logo" src="' + data.copilotIcon + '" alt="GitHub Copilot">' +
+    (data.copilot.length ? data.copilot.map(rowHtml).join('')
+      : '<div class="note muted">' + esc(data.copilotNote || 'No limits reported yet') + '</div>');
+
   // Cursor stays folded away until asked for; the choice survives reloads.
   let cursorOpen = !!(vscode.getState() || {}).cursorOpen;
   let lastData = null;
   const cursorBlock = (data) => {
     lastData = data;
-    if (!data.cursor) return codexBlock(data);
-    return codexBlock(data) + '<hr><button class="fold" data-send="fold" aria-expanded="' + cursorOpen + '">' +
+    if (!data.cursor) return codexBlock(data) + copilotBlock(data);
+    return codexBlock(data) + copilotBlock(data) + '<hr><button class="fold" data-send="fold" aria-expanded="' + cursorOpen + '">' +
       (cursorOpen ? 'Hide' : 'Show') + ' Cursor usage</button>' +
       (cursorOpen
         ? '<img class="cursor-logo" src="' + data.cursorLogo + '" alt="Cursor">' + data.cursor.map(rowHtml).join('')
@@ -1101,6 +1143,7 @@ async function refresh() {
     render();
     // Slow on a cold cache (~30s), so it never holds the rest of the panel up.
     refreshCodex().then(render);
+    refreshCopilot().then(render);
     refreshCursor().then(render);
 }
 
