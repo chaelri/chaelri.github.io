@@ -57,6 +57,11 @@
         "icon": "$(terminal)"
       },
       {
+        "command": "claudeUsage.launchOpenCode",
+        "title": "Claude Usage: Open OpenCode CLI",
+        "icon": "$(terminal)"
+      },
+      {
         "command": "claudeUsage.resumeSession",
         "title": "Claude Usage: Resume a Recent Session",
         "icon": "$(history)"
@@ -108,7 +113,7 @@
         "claudeUsage.launchCommand": {
           "type": "string",
           "default": "claude --dangerously-skip-permissions",
-          "description": "What the New Claude Session button runs. Spelled out in full rather than hidden behind a flag, because --dangerously-skip-permissions means tool calls execute without asking — it leans on the PreToolUse guard hook in ~/.claude/settings.json to block destructive commands. Drop the flag here to get the normal prompting session."
+          "description": "What the New Claude Session button runs. Spelled out in full rather than hidden behind a flag, because --dangerously-skip-permissions means tool calls execute without asking \u2014 it leans on the PreToolUse guard hook in ~/.claude/settings.json to block destructive commands. Drop the flag here to get the normal prompting session."
         },
         "claudeUsage.cursorCommand": {
           "type": "string",
@@ -128,7 +133,7 @@
         "claudeUsage.showStatusBar": {
           "type": "boolean",
           "default": false,
-          "description": "Also show the percentage as text in the status bar. Off by default — the activity bar icon badge is the indicator."
+          "description": "Also show the percentage as text in the status bar. Off by default \u2014 the activity bar icon badge is the indicator."
         },
         "claudeUsage.showWeekly": {
           "type": "boolean",

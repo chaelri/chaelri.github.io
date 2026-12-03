@@ -583,6 +583,7 @@ function snapshot() {
         cursorLogo: CURSOR_LOGO,
         codexIcon: CODEX_ICON,
         copilotIcon: COPILOT_ICON,
+        opencodeIcon: 'data:image/svg+xml;base64,' + Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="%238e8e93" d="M8.3 4 1 12l7.3 8 1.5-1.4L3.8 12l6-6.6zM15.7 4l-1.5 1.4 6 6.6-6 6.6 1.5 1.4 7.3-8z"/></svg>'.replace('%238e8e93', '#8e8e93')).toString('base64'),
         copilot: copilotRows(),
         copilotNote: copilotData ? copilotData.error || '' : 'Loading',
         codexLogo: CODEX_LOGO,
@@ -614,6 +615,7 @@ class UsagePanel {
             if (message === 'cursor') launchCursor();
             if (message === 'codex') launchCodex();
             if (message === 'copilot') launchCopilot();
+            if (message === 'opencode') launchOpenCode();
             if (message === 'claude') launchSession();
             if (message === 'bling') {
                 toggleBling();
@@ -879,7 +881,7 @@ function page() {
     '<div class="provider-head"><img src="' + icon + '" alt=""><strong>' + esc(name) + '</strong>' +
     '<button class="provider-launch" data-send="' + action + '" title="Open ' + esc(name) + ' CLI">Open</button></div>' + content + '</section>';
 
-  const views = [['all', 'All'], ['claude', 'Claude'], ['codex', 'ChatGPT'], ['cursor', 'Cursor'], ['copilot', 'Copilot']];
+  const views = [['all', 'All'], ['claude', 'Claude'], ['codex', 'ChatGPT'], ['cursor', 'Cursor'], ['copilot', 'Copilot'], ['opencode', 'OpenCode']];
   const savedView = (vscode.getState() || {}).providerView;
   let providerView = views.some((view) => view[0] === savedView) ? savedView : 'all';
   let lastData = null;
@@ -902,6 +904,7 @@ function page() {
       ['codex', 'ChatGPT', data.codexIcon, chatgpt],
       ['cursor', 'Cursor', data.cursorIcon, cursor],
       ['copilot', 'Copilot', data.copilotIcon, copilot],
+      ['opencode', 'OpenCode', data.opencodeIcon, '<div class="note muted">Usage limits depend on the selected provider and are not available here.</div>'],
     ];
     return blocks.filter(([id]) => providerView === 'all' || providerView === id)
       .map(([id, name, icon, content]) => provider(name, icon, id, content)).join('');
@@ -1158,6 +1161,10 @@ function launchSession() {
 function launchCodex() {
     const config = vscode.workspace.getConfiguration('claudeUsage');
     startTerminal(config.get('codexCommand', 'codex "handover"'), 'chatgpt');
+}
+
+function launchOpenCode() {
+    startTerminal('opencode', 'opencode');
 }
 
 function launchCopilot() {
@@ -1503,6 +1510,7 @@ function activate(context) {
         vscode.commands.registerCommand('claudeUsage.launchCursor', launchCursor),
         vscode.commands.registerCommand('claudeUsage.launchCodex', launchCodex),
         vscode.commands.registerCommand('claudeUsage.launchCopilot', launchCopilot),
+        vscode.commands.registerCommand('claudeUsage.launchOpenCode', launchOpenCode),
         vscode.commands.registerCommand('claudeUsage.resumeSession', pickSession),
         vscode.commands.registerCommand('claudeUsage.push', pushAll),
         vscode.commands.registerCommand('claudeUsage.openSettings', () =>
