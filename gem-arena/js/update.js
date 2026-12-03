@@ -66,7 +66,7 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);if(KAEL)kaelTick(dt,raw);if(AC
   P.vx+=((ix*c-iz*s)*SP-P.vx)*k;P.vz+=((-ix*s-iz*c)*SP-P.vz)*k;
   P.kx*=Math.exp(-9*raw);P.kz*=Math.exp(-9*raw);
   let mx=P.vx+P.kx,mz=P.vz+P.kz;if(P.roll>0){mx=P.rdx*(P.rsp||12);mz=P.rdz*(P.rsp||12)}if(P.whirlT>0){mx*=.75;mz*=.75}if(P.dashT>0){const go=P.dashT<=.28?24:0;mx=P.ddx*go;mz=P.ddz*go}if(P.xT>0){const xa=.7-P.xT;const v2=xa<.45?6.5:0;mx=P.xdx*v2;mz=P.xdz*v2}if(P.mv&&P.mv.k!=='triplex'){mx=P.mv.vx;mz=P.mv.vz}  /* triple x: you keep moving (Charlie 2026-12-02) */
-  P.x=clamp(P.x+mx*raw,-ARENA+.6,ARENA-.6);P.z=clamp(P.z+mz*raw,-ARENA+.6,ARENA-.6);if(NAV){navClamp(P,.6);routeCam(raw)}
+  P.x=clamp(P.x+mx*raw,-ARENA+.6,ARENA-.6);P.z=clamp(P.z+mz*raw,-ARENA+.6,ARENA-.6);if(NAV)navClamp(P,.6);
   if(P.roll<=0&&P.dashT<=0)for(const e of enemies){if(e.state==='spawn')continue;const dx=P.x-e.x,dz=P.z-e.z,d=Math.hypot(dx,dz),m=e.T.r+.5;if(d<m&&d>1e-4){P.x=e.x+dx/d*m;P.z=e.z+dz/d*m}}
   for(const r of rocks){const dx=P.x-r.x,dz=P.z-r.z,d=Math.hypot(dx,dz),m=r.T.r+.5;if(d<m&&d>1e-4){P.x=r.x+dx/d*m;P.z=r.z+dz/d*m}}
   P.inv=Math.max(0,P.inv-raw);P.hurtT=Math.max(0,P.hurtT-raw);P.roll=Math.max(0,P.roll-raw);P.dashT=Math.max(0,P.dashT-raw);P.whirlT=Math.max(0,P.whirlT-raw);P.quakeT=Math.max(0,P.quakeT-raw);P.xT=Math.max(0,(P.xT||0)-raw);for(const k in P.acd)P.acd[k]=Math.max(0,P.acd[k]-raw);

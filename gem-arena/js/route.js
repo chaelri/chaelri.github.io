@@ -49,7 +49,7 @@ function routeSet(st){
   let g=RT_GROUPS[st.id];if(!g){g=RT_GROUPS[st.id]=routeBuild(NAV);scene.add(g)}
   for(const k in RT_GROUPS)RT_GROUPS[k].visible=k===st.id;
   navRefresh();
-  const a=NAV.pts[0],b=NAV.pts[1];P.x=a.x;P.z=a.z;P.face=Math.atan2(b.x-a.x,b.z-a.z);NAV.near=NAV.segs[0];YAW=routeYaw(NAV.segs[0]);
+  const a=NAV.pts[0],b=NAV.pts[1];P.x=a.x;P.z=a.z;P.face=Math.atan2(b.x-a.x,b.z-a.z);
 }
 function routeOff(){
   if(!NAV&&ARENA===20)return;NAV=null;ARENA=20;YAW=Math.PI/4;
