@@ -39,7 +39,7 @@ function vicStart(){ // just after the lethal blow: everything starts from exact
   document.body.classList.add('vic');$('lbox').classList.add('on');if(RT_GATE)RT_GATE.visible=false;if(RT_OUT)RT_OUT.visible=false; /* no gate pane across the lens */
   vicAt(vicPanel,VCAM.dur*.72)}
 function vicCam(LK){
-  if(!VIC.on)return;const now=performance.now(),t=(now-VIC.t0)/1000,rdt=Math.min(.05,(now-VIC.last)/1000);VIC.last=now;
+  if(!VIC.on)return;vicClean();const now=performance.now(),t=(now-VIC.t0)/1000,rdt=Math.min(.05,(now-VIC.last)/1000);VIC.last=now;
   const c=VCAM,C=VIC.c0;if(P.mv&&P.mv.k==='vicWalk')P.mv.t=t; // the pose runs on real time, whatever the slow-mo is doing
   const once=(k,when,fn)=>{if(t>=when&&!VIC.cue[k]){VIC.cue[k]=1;fn()}};
   once('flick',1.2,()=>{sfx('swing');slashFx(false,.35,1.3,-1)});
@@ -55,6 +55,9 @@ function vicCam(LK){
   const wide=camera.aspect>1,slide=smooth((t-c.dur*.5)/2),side=wide?slide*r*.2:0;
   const goal=new THREE.Vector3(P.x+Math.cos(ang)*side,c.ly-(wide?0:slide*r*.2),P.z-Math.sin(ang)*side),look=C.look.clone().lerp(goal,smooth(t/1.5));
   camera.position.set(P.x+Math.sin(ang)*r,Math.max(.55,h),P.z+Math.cos(ang)*r);LK.copy(look);camera.lookAt(LK);if(Math.abs(camera.fov-fov)>.005){camera.fov=fov;camera.updateProjectionMatrix()}}
+/* nothing from the fight stays on him: burns, chill and hit flashes tint his gem parts, and they froze there once the pose took over his animation */
+function vicClean(){P.burn=P.chill=P.hurtT=0;P.root=0;for(const[m]of hero.mats||[])if(m.uniforms.uFlash)m.uniforms.uFlash.value=0}
+{const _st=statusFx;statusFx=function(){const r=_st.apply(this,arguments);if(VIC.on)vicClean();return r}} // runs after every other tint in the frame, just before the next one is drawn
 {const _wc=winCam;winCam=function(LK){if(VIC.on){vicCam(LK);return}_wc(LK)}}
 /* anything that starts or leaves a run takes the victory shot down first */
 {const _em=enterMenus;enterMenus=function(){vicClear();return _em.apply(this,arguments)};const _sp=storyPlay;storyPlay=function(){vicClear();return _sp.apply(this,arguments)};const _sr=storyRetry;storyRetry=function(){vicClear();return _sr.apply(this,arguments)}}
