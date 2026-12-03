@@ -82,10 +82,7 @@ function storyWin(e){ // e = the monster whose death ended the stage: that last 
   SS.res={win:true,time:G.time,kills:G.kills,hp:P.hp/P.max};
   P.inv=99;for(const o of [...enemies])if(o.state!=='dead')killEnemy(o,true);
   G.wq=0;G.wsp=0;G.wl=0;G.event=null;G.slowmo=Math.max(G.slowmo||0,4.6); // stays in slow-mo all the way to the victory titlesfx('levelUp');
-  setTimeout(()=>bannerShow(`<b><i>victory</i></b><span>${SS.st.name}</span>`),e&&FIN.v==='D'?1200:2300);
-  setTimeout(()=>{if(G.runId!==tok||G.mode!=='story')return; // victory -> results through a soft dip, never a cut
-    const v=cutVeil();v.animate([{opacity:0},{opacity:1}],{duration:600,easing:'ease-in',fill:'forwards'});
-    setTimeout(()=>{if(G.runId===tok&&G.mode==='story'){finClear();storyFinish()}v.animate([{opacity:1},{opacity:0}],{duration:800,easing:'ease-out',fill:'forwards'}).onfinish=()=>v.remove()},650)},4600);
+  setTimeout(()=>{if(G.runId===tok&&G.mode==='story')vicStart()},e?750:200); // straight into the walk-off (js/victory.js): no victory card, no fade
 }
 function storyLose(){if(SS.end)return;SS.end=true;SS.res={win:false,time:G.time,kills:G.kills,hp:0};storyFinish()}
 async function storyFinish(){
