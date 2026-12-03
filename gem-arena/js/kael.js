@@ -242,7 +242,7 @@ if(LAB){
 /* the ultimate's total, called out once it is over: a big gold figure that counts up */
 function kUltTotal(n){if(!(n>0))return;let d=$('kTot');if(d)d.remove();d=document.createElement('div');d.id='kTot';
   d.style.cssText="position:fixed;left:0;right:0;top:22%;z-index:46;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:8px;color:#FFF8EC;text-shadow:none";
-  d.innerHTML="<b style=\"font:italic 400 clamp(61px,11vw,99px)/1 'Editors Note',serif;letter-spacing:-.06em;padding-right:.06em;color:#f5c76b\">0</b><span style=\"font:600 24px/1 Fredoka,sans-serif;letter-spacing:-.03em\">total damage</span>";$('stage').appendChild(d);
+  d.innerHTML="<b style=\"font:italic 400 clamp(61px,11vw,99px)/1 'Editors Note',serif;letter-spacing:-.03em;padding-right:.03em;color:#f5c76b\">0</b><span style=\"font:600 24px/1 Fredoka,sans-serif;letter-spacing:-.01em\">total damage</span>";$('stage').appendChild(d);
   const b=d.firstChild,t0=performance.now();(function up(){const k=Math.min(1,(performance.now()-t0)/700);b.textContent=Math.round(n*(1-Math.pow(1-k,3))).toLocaleString('en-US');if(k<1)requestAnimationFrame(up)})();
   d.animate([{scale:1.6,opacity:0},{scale:1,opacity:1,offset:.12},{scale:1,opacity:1,offset:.82},{scale:.96,opacity:0,translate:'0 -24px'}],{duration:2600,easing:'ease-out',fill:'forwards'}).onfinish=()=>d.remove();sfx('levelUp')}
 {let was=null;
