@@ -75,8 +75,8 @@ function routeGate(){
       if(!edge){pos.setX(i,x+Math.sin(i*12.9)*.55);pos.setY(i,y+Math.sin(i*7.3)*.5)}pos.setZ(i,Math.sin(i*4.1)*.2)}
     geo.translate(0,2.5,0);
     RT_GATE=new THREE.Group();
-    RT_GATE.add(new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0xffe6d8,transparent:true,opacity:.3,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide})));
-    RT_GATE.add(new THREE.LineSegments(new THREE.WireframeGeometry(geo),new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.85,depthWrite:false})));
+    RT_GATE.add(new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0xcfe6ff,transparent:true,opacity:.34,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide})));
+    RT_GATE.add(new THREE.LineSegments(new THREE.WireframeGeometry(geo),new THREE.LineBasicMaterial({color:0xeaf5ff,transparent:true,opacity:.85,depthWrite:false})));
     scene.add(RT_GATE)}
   const g=NAV&&NAV.gate;RT_GATE.visible=!!g;if(!g)return;
   RT_GATE.position.set(g.x,0,g.z);RT_GATE.rotation.y=g.ry;
