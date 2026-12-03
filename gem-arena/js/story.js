@@ -2,7 +2,7 @@
 /* ================= story mode: chapter map, director, dialogue, results =================
    Survival is untouched: every story hook in the run code sits behind G.mode==='story'.
    SS holds the story run (stage, wave index, end flag, result). It outlives enterMenus(), which clears G.mode.
-   Director: storyWave/storyNext/storyGo/storyPick/storyEl replace the survival wave decisions while G.mode==='story'.
+   Director: storyWave/storyNext/storyGo/storyPlace replace the survival wave decisions while G.mode==='story'.
    G.wave stays the difficulty tier (stage tier + wave index), so enemy scaling and rock hp work unchanged. */
 const SS={st:null,i:0,end:false,res:null,sel:0,busy:false,act:null};
 const stIdx=id=>STAGES.findIndex(s=>s.id===id);
@@ -23,7 +23,7 @@ function survQuit(){if(G.mode!=='survival'||G.title||!P.alive||G.time<1)return;g
 /* ---- director ---- */
 function storyWave(banner){
   const st=SS.st,d=curW();
-  G.wave=st.tier+SS.i;G.wq=d.boss?0:d.q;G.wl=G.wq;G.wsp=0;G.wGo=G.wave;G.spawnT=Math.min(G.spawnT,1.2);
+  G.wave=st.tier+SS.i;G.wq=d.boss?0:d.at.length;G.wl=G.wq;G.wsp=0;G.wGo=G.wave;G.spawnT=Math.min(G.spawnT,1.2);
   if(banner)storyBanner();
 }
 function storyBegin(){SS.fin=null;SS.i=0;SS.end=false;SS.res=null;routeSet(SS.st);$('toast').getAnimations().forEach(a=>a.cancel());storyWave(false)}
@@ -35,13 +35,19 @@ function storyNext(){
 function storyGo(){
   const d=curW();
   if(d.boss)spawnBoss(SS.st.boss);
-  else if(d.swarm){toast('swarm <b>wave</b>');sfx('roar');
-    for(let i=0;i<12&&G.wsp<G.wq;i++){if(NAV){const q=navSpawn();spawnEnemy('shard',q[0],q[1],storyEl(),{mini:true});waveTag();continue}const a=i/12*Math.PI*2;spawnEnemy('shard',clamp(P.x+Math.cos(a)*12,-ARENA+1,ARENA-1),clamp(P.z+Math.sin(a)*12,-ARENA+1,ARENA-1),storyEl(),{mini:true});waveTag()}}
-  else if(d.gold){G.event={type:'gold',t:20};toast('gold <b>rush</b>');sfx('levelUp')}
-  else sfx('wave');
+  else{
+    if(d.swarm){toast('swarm <b>wave</b>');sfx('roar')}
+    else if(d.gold){G.event={type:'gold',t:20};toast('gold <b>rush</b>');sfx('levelUp')}
+    else sfx('wave');
+    storyPlace(d)}
 }
-function storyPick(){const m=curW().mix||{shard:1};let tot=0;for(const k in m)tot+=m[k];let r=Math.random()*tot;for(const k in m){r-=m[k];if(r<=0)return k}return 'shard'}
-function storyEl(){return SS.st.el&&Math.random()<.6?SS.st.el:undefined}
+/* the whole section's monsters, on their authored spots (see story/ch1.js) */
+function storyPlace(d){
+  const s=NAV.segs[NAV.segs.length-1],dx=s.bx-s.ax,dz=s.bz-s.az,L=Math.hypot(dx,dz)||1;
+  const near=SS.i?.2:.38,far=NAV.gate?(L-NAV.gate.off-2)/L:.88; // first stretch starts further out: the hero is standing at its mouth
+  for(const[type,u,v,fl='']of d.at){const k=near+(far-near)*u,r=s.ar+(s.br-s.ar)*k,o={x:s.ax+dx*k-dz/L*v*r*.75,z:s.az+dz*k+dx/L*v*r*.75};navClamp(o,TYPES[type].r);
+    spawnEnemy(type,o.x,o.z,fl.includes('f')?'fire':fl.includes('w')?'water':SS.st.el,{elite:fl.includes('e'),mini:fl.includes('m')});waveTag()}
+}
 function storyLabel(){const st=SS.st;if(st.obj.type==='survive')return fmt(Math.max(0,st.obj.t-G.time))+' left';return G.boss?'titan':G.wq?G.wl+' left':''}
 function storyTick(){if(SS.end||!P.alive||G.title||!SS.st)return;routeTick();if(SS.st.obj.type==='survive'&&G.time>=SS.st.obj.t)storyWin()}
 function bannerShow(h){const b=$('wvB');b.innerHTML=h;b.getAnimations().forEach(a=>a.cancel());

@@ -716,7 +716,7 @@ import * as THREE from 'three';
 import { buildGemChibi, tickGems, gemGeo, gemMat, gemInstMat, DIM, PALS } from './gem-chibi.js?v=bloom2';
 import { loadSave, writeSave } from './meta/save.js?v=2';
 import { survivalShards, storyReward, recordStage, grant, unlocked } from './meta/economy.js?v=1';
-import { CHAPTER, STAGES, CAST, DLG as STORY_DLG } from './story/ch1.js?v=2';
+import { CHAPTER, STAGES, CAST, DLG as STORY_DLG } from './story/ch1.js?v=3';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -728,12 +728,12 @@ Object.assign(window,{THREE,buildGemChibi,tickGems,gemGeo,gemMat,gemInstMat,DIM,
 <script defer src="./js/core.js?v=2"></script>
 <script defer src="./js/world.js?v=2"></script>
 <script defer src="./js/hero.js?v=1"></script>
-<script defer src="./js/enemies.js?v=5"></script>
+<script defer src="./js/enemies.js?v=6"></script>
 <script defer src="./js/combat.js?v=2"></script>
 <script defer src="./js/moves.js?v=1"></script>
 <script defer src="./js/skills.js?v=4"></script>
 <script defer src="./js/game.js?v=3"></script>
-<script defer src="./js/story.js?v=12"></script>
+<script defer src="./js/story.js?v=13"></script>
 <script defer src="./js/cutscene.js?v=6"></script>
 <script defer src="./js/kael.js?v=51"></script>
 <script defer src="./js/academy.js?v=7"></script>
@@ -747,7 +747,7 @@ body.cut #dlg .dlA{display:none}
 body.nolv #lvB,body.nolv #lvT,body.nolv #xpT,body.nolv #xpBar{display:none!important} /* story: no level-ups, so no level or xp readouts */
 @media(max-width:600px){body.cut #dlg .dlC{padding:24px 32px;border-radius:38px}body.cut #dlN{font-size:24px}body.cut #dlT{font-size:16px}}</style>
 
-<script defer src="./js/update.js?v=10"></script>
+<script defer src="./js/update.js?v=11"></script>
 <script defer src="./js/camera.js?v=3"></script>
 <script defer src="./js/main.js?v=2"></script>
 <style>/* HUD bars = the enemy head-bar look (Charlie 2026-12-02): square, thick dark outline, flat fill on a dark maroon track */
