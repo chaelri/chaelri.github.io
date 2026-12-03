@@ -69,11 +69,12 @@ const FIN_HOLD=.6;
 function storyHold(e){
   e.finHeld=true;e.hp=0;e.state='dead';e.bar.visible=false;e.flash.value=1;
   if(e.tele){scene.remove(e.tele.g);e.tele=null}if(e.slamRing){scene.remove(e.slamRing);e.slamRing=null}if(e.line){scene.remove(e.line);e.line=null}if(e.sg)e.sg.g.visible=false;
-  SS.fin={e,x:e.x,z:e.z,t0:performance.now()};P.inv=99;hitStop=Math.max(hitStop,FIN_HOLD);shake=Math.max(shake,.25);sfx('slam');
+  const hold=FIN.hold[FIN.v]||FIN_HOLD;SS.fin={e,x:e.x,z:e.z,t0:performance.now()};P.inv=99;hitStop=Math.max(hitStop,hold);finStart(e);
+  finT(()=>{e.flash.value=.15},.12); // one white blink, then the monster is visible again for the rest of the holdshake=Math.max(shake,.25);sfx('slam');
   const run=G.runId;(function wait(){if(G.runId!==run||G.mode!=='story'||SS.end)return;
-    if(G.paused||performance.now()-SS.fin.t0<FIN_HOLD*1000){requestAnimationFrame(wait);return}
+    if(G.paused||performance.now()-SS.fin.t0<hold*1000){requestAnimationFrame(wait);return}
     $('flash').animate([{opacity:.6},{opacity:0}],{duration:500});ringFx(e.x,e.z,0xffffff,.4,5,.7,.9);shake=Math.max(shake,.6);
-    G.slowmo=Math.max(G.slowmo||0,4.6);killEnemy(e)})();
+    G.slowmo=Math.max(G.slowmo||0,4.6);killEnemy(e);finHit(e)})();
 }
 function storyKill(e){if(storyFinal(e))storyWin(e)} // spotted as it dies, so the victory carries straight on from that kill
 function storyWin(e){ // e = the monster whose death ended the stage: that last hit gets the slow-mo and the camera pan (like ZZZ's finisher)

@@ -60,7 +60,8 @@ function winCam(LK){
   if(F&&F.e.state!=='dead'&&!SS.end){F.x=F.e.x;F.z=F.e.z}
   const k=(now-(F?F.t0:w.t0))/1000,wi=ez(cl(k/(F&&F.e.finHeld?.4:.7))),hk=F?(w?ez(cl(((now-w.t0)/1000-1.6)/2)):0):1; // focus on the enemy and Kael, then drift back to Kael after the kill
   const fx=F?P.x+(F.x-P.x)*.6*(1-hk):P.x,fz=F?P.z+(F.z-P.z)*.6*(1-hk):P.z,dist=F?Math.hypot(F.x-P.x,F.z-P.z):0; // look mostly at the enemy; stay back far enough that Kael never fills the screen
-  const cx=fx,cz=fz,a=YAW+Math.min(k,7)*.2,r=9.5+dist*.5-1.2*Math.min(1,k/3),h=2.8+.4*Math.min(1,k/3);
+  const side=F&&F.e.finHeld?Math.atan2(F.x-P.x,F.z-P.z)+Math.PI*.4:YAW; // the held last hit is filmed from the side, so the hero never covers it
+  const cx=fx,cz=fz,a=side+Math.min(k,7)*.2,r=9.5+dist*.5-1.2*Math.min(1,k/3),h=2.8+.4*Math.min(1,k/3);
   camera.position.lerp(new THREE.Vector3(cx+Math.sin(a)*r,h,cz+Math.cos(a)*r),wi);LK.lerp(new THREE.Vector3(cx,1.4,cz),wi);
   const f=30+2*wi;if(Math.abs(camera.fov-f)>.01){camera.fov=f;camera.updateProjectionMatrix()}
 }
