@@ -28,7 +28,7 @@ function storyWave(banner){
 }
 function storyBegin(){SS.fin=null;SS.i=0;SS.end=false;SS.res=null;routeSet(SS.st);$('toast').getAnimations().forEach(a=>a.cancel());storyWave(false)}
 function storyNext(){
-  if(SS.end)return;const st=SS.st;
+  if(SS.end||enemies.some(e=>e.finHeld))return; // the last hit is still being heldconst st=SS.st;
   if(st.obj.type!=='survive'&&SS.i+1>=st.waves.length){storyWin();return}
   SS.i++;if(NAV){routeNext();return}storyWave(st.obj.type!=='survive');
 }
@@ -67,13 +67,13 @@ function storyFinal(e){
 }
 const FIN_HOLD=.6;
 function storyHold(e){
-  e.finHeld=true;e.hp=0;e.state='dead';e.bar.visible=false;e.flash.value=1;
+  e.finHeld=true;e.hp=0;e.state='dead';e.bar.scale.setScalar(0);e.flash.value=1;
   if(e.tele){scene.remove(e.tele.g);e.tele=null}if(e.slamRing){scene.remove(e.slamRing);e.slamRing=null}if(e.line){scene.remove(e.line);e.line=null}if(e.sg)e.sg.g.visible=false;
   const hold=FIN.hold[FIN.v]||FIN_HOLD;SS.fin={e,x:e.x,z:e.z,t0:performance.now()};P.inv=99;hitStop=Math.max(hitStop,hold);finStart(e);
   finT(()=>{e.flash.value=.15},.12); // one white blink, then the monster is visible again for the rest of the holdshake=Math.max(shake,.25);sfx('slam');
-  const run=G.runId;(function wait(){if(G.runId!==run||G.mode!=='story'||SS.end)return;
+  const run=G.runId;(function wait(){if(G.runId!==run||G.mode!=='story'||SS.end){finClear();return}
     if(G.paused||performance.now()-SS.fin.t0<hold*1000){requestAnimationFrame(wait);return}
-    $('flash').animate([{opacity:.6},{opacity:0}],{duration:500});ringFx(e.x,e.z,0xffffff,.4,5,.7,.9);shake=Math.max(shake,.6);
+    $('flash').animate([{opacity:FIN.v==='D'?.28:.6},{opacity:0}],{duration:500});ringFx(e.x,e.z,0xffffff,.4,5,.7,.9);shake=Math.max(shake,.6);
     G.slowmo=Math.max(G.slowmo||0,4.6);killEnemy(e);finHit(e)})();
 }
 function storyKill(e){if(storyFinal(e))storyWin(e)} // spotted as it dies, so the victory carries straight on from that kill
@@ -82,8 +82,10 @@ function storyWin(e){ // e = the monster whose death ended the stage: that last 
   SS.res={win:true,time:G.time,kills:G.kills,hp:P.hp/P.max};
   P.inv=99;for(const o of [...enemies])if(o.state!=='dead')killEnemy(o,true);
   G.wq=0;G.wsp=0;G.wl=0;G.event=null;G.slowmo=Math.max(G.slowmo||0,4.6); // stays in slow-mo all the way to the victory titlesfx('levelUp');
-  setTimeout(()=>bannerShow(`<b><i>victory</i></b><span>${SS.st.name}</span>`),2300);
-  setTimeout(()=>{if(G.runId===tok&&G.mode==='story')storyFinish()},5000);
+  setTimeout(()=>bannerShow(`<b><i>victory</i></b><span>${SS.st.name}</span>`),e&&FIN.v==='D'?1550:2300);
+  setTimeout(()=>{if(G.runId!==tok||G.mode!=='story')return; // victory -> results through a soft dip, never a cut
+    const v=cutVeil();v.animate([{opacity:0},{opacity:1}],{duration:600,easing:'ease-in',fill:'forwards'});
+    setTimeout(()=>{if(G.runId===tok&&G.mode==='story'){finClear();storyFinish()}v.animate([{opacity:1},{opacity:0}],{duration:800,easing:'ease-out',fill:'forwards'}).onfinish=()=>v.remove()},650)},4600);
 }
 function storyLose(){if(SS.end)return;SS.end=true;SS.res={win:false,time:G.time,kills:G.kills,hp:0};storyFinish()}
 async function storyFinish(){
@@ -97,6 +99,7 @@ async function storyFinish(){
 }
 /* start a stage: the intro scene plays until the stage is first cleared (it can be skipped), retry goes straight in */
 async function storyPlay(id,withDlg){
+  finClear();
   const i=stIdx(id);if(!isOpen(i)||SS.busy)return;SS.busy=true;audio();
   SS.st=STAGES[i];SS.sel=i;SV.s.story.cur=id;persist();
   const d=doneOf(id);academySet(true);kaelMode(true);G.cls='sword'; // story: Kael is the hero, with his own fixed kit
@@ -106,7 +109,7 @@ async function storyPlay(id,withDlg){
   SS.busy=false;G.mode='story';G.stage=SS.st;startGame();storyBegin();if(cut)cutHandoff();
 }
 /* pause > restart inside a story run */
-function storyRetry(){G.mode='story';reset();storyBegin();storyBanner()}
+function storyRetry(){finClear();G.mode='story';reset();storyBegin();storyBanner()}
 
 /* ---- chapter map ---- */
 function openStory(){if(SS.busy)return;audio();const i=stIdx(SV.s.story.cur);SS.sel=isOpen(i)?i:0;SCR.go('story')}

@@ -3,7 +3,7 @@
    storyHold() freezes on the lethal blow, then shatters the monster. These dress that moment up.
    ?fin=B plays a look in the real game; ?finlab=B is the preview used by the picker page (loops the final blow of 1-1). */
 const FQ=new URLSearchParams(location.search);
-const FIN={v:(FQ.get('finlab')||FQ.get('fin')||'A').toUpperCase(),lab:FQ.has('finlab'),hold:{A:.6,B:.95,C:1.7,D:.8,E:.4},timers:[],bin:[],tok:0};
+const FIN={v:(FQ.get('finlab')||FQ.get('fin')||'D' /* Charlie picked D, impact frames */).toUpperCase(),lab:FQ.has('finlab'),hold:{A:.6,B:.95,C:1.7,D:.8,E:.4},timers:[],bin:[],tok:0};
 const finT=(fn,s)=>FIN.timers.push(setTimeout(fn,s*1000));
 const finEl=(css,tag='div')=>{const d=document.createElement(tag);d.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:40;'+css;document.body.appendChild(d);FIN.bin.push(d);return d};
 function finClear(){FIN.tok++;FIN.timers.forEach(clearTimeout);FIN.timers=[];FIN.bin.forEach(o=>o.isObject3D?scene.remove(o):o.remove());FIN.bin=[];
@@ -35,9 +35,11 @@ function finHit(e){
   if(v==='C'){FIN.bin.forEach(o=>{if(o.isObject3D)scene.remove(o)});c.style.transition='transform .5s cubic-bezier(.2,.8,.2,1)';c.style.transform='';FIN.bin.forEach(o=>{if(!o.isObject3D){o.animate([{opacity:1},{opacity:0}],{duration:900,fill:'forwards'})}});
     const dx=camera.position.x-e.x,dz=camera.position.z-e.z,L=Math.hypot(dx,dz)||1;for(let i=0;i<46;i++){const a=rnd(0,6.28),s=rnd(3,10),toward=i<12?rnd(6,13):0;iceShard(e.x,rnd(.5,1.8),e.z,['#ffffff','#6fb6e0'],rnd(1,i<12?3.2:2.2),Math.cos(a)*s*(toward?.25:1)+dx/L*toward,toward?rnd(3,6):rnd(3,9),Math.sin(a)*s*(toward?.25:1)+dz/L*toward,rnd(1.2,2))}
     $('flash').animate([{opacity:.9,background:'#d6f4ff'},{opacity:0,background:'#d6f4ff'}],{duration:600});shake=Math.max(shake,.9);sfx('nova');sfx('shatter')}
-  if(v==='D'){c.style.filter='';if(FIN.speed)FIN.speed.remove();ringFx(e.x,e.z,0xf5c76b,.5,10,.9,.9);finT(()=>ringFx(e.x,e.z,0xffffff,.5,7,.8,.9),.12);
+  if(v==='D'){ // no hard cut out of the frames: colour washes back, the speed lines fly outward and fade, and "finish" hands over to "victory"
+    c.style.filter='';c.animate([{filter:'grayscale(1) contrast(1.9) brightness(1.1)'},{filter:'grayscale(.5) contrast(1.25) brightness(1.02)',offset:.35},{filter:'grayscale(0) contrast(1) brightness(1)'}],{duration:850,easing:'ease-out'});
+    const sp=FIN.speed;if(sp)sp.animate([{opacity:.85,scale:1},{opacity:0,scale:1.45}],{duration:550,easing:'ease-out',fill:'forwards'}).onfinish=()=>sp.remove();ringFx(e.x,e.z,0xf5c76b,.5,10,.9,.9);finT(()=>ringFx(e.x,e.z,0xffffff,.5,7,.8,.9),.12);
     const w=finEl("display:grid;place-items:start center;padding-top:20vh;font:italic 400 clamp(72px,14vw,160px)/1 'Editors Note',serif;color:#f5c76b;-webkit-text-stroke:8px #1c1315;paint-order:stroke fill");w.textContent='finish';
-    w.animate([{scale:2.2,opacity:0},{scale:1,opacity:1,offset:.1},{scale:1.04,opacity:1,offset:.85},{scale:1.1,opacity:0}],{duration:1900,fill:'forwards'});finT(()=>$('lbox').classList.remove('on'),2.3);shake=Math.max(shake,1);sfx('nova')}
+    w.animate([{scale:2.2,opacity:0,filter:'blur(0px)'},{scale:1,opacity:1,filter:'blur(0px)',offset:.1},{scale:1.05,opacity:1,filter:'blur(0px)',offset:.7},{scale:1.2,opacity:0,filter:'blur(10px)'}],{duration:1900,easing:'ease-in-out',fill:'forwards'}); /* the cinema bars stay on until the results screen */shake=Math.max(shake,1);sfx('nova')}
   if(v==='E'){const tok=FIN.tok,t0=performance.now(),list=[...Array(40).keys()].map(i=>{const m=new THREE.Mesh(shardG,gemMat('#fff0b8','#b9801e',1.4)),a=rnd(0,6.28),r=rnd(1,4.2);m.scale.setScalar(rnd(.8,1.9));scene.add(m);FIN.bin.push(m);return{m,x:Math.cos(a)*r,z:Math.sin(a)*r,y:rnd(.4,3.4),d:rnd(0,.5),sp:rnd(-5,5)}});
     $('flash').animate([{opacity:.6},{opacity:0}],{duration:400});sfx('shatter');finT(()=>sfx('levelUp'),1.5);
     (function fly(){if(tok!==FIN.tok)return;const t=(performance.now()-t0)/1000;let left=0;
