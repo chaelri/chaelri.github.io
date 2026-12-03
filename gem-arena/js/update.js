@@ -233,7 +233,7 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);if(KAEL)kaelTick(dt,raw);if(AC
             if(!T.boss&&e.combo>0&&P.alive){e.combo--;e.quick=true;e.t=0;e.slamRing=dangerDisc(e.x,e.z,slamR(T),T.wind*.65/slow)} // golem: a second slam right behind the first
             else{e.quick=false;e.state='recover';e.t=0;e.cd=T.boss?1.6:1.7}}
           else if(e.atk==='spit'){const a=Math.atan2(dx,dz);spit(e,a);if(e.elite){spit(e,a-.3);spit(e,a+.3)}e.state='recover';e.t=0;e.cd=2.2}
-          else if(e.atk==='burst'){const n=14,o0=Math.random();for(let i=0;i<n;i++)spit(e,(i+o0)/n*Math.PI*2,7);shake=Math.max(shake,.2);e.state='recover';e.t=0;e.cd=1.8}
+          else if(e.atk==='burst'){const n=14,o0=e.o0??Math.random();e.o0=undefined;for(let i=0;i<n;i++)spit(e,(i+o0)/n*Math.PI*2,7);shake=Math.max(shake,.2);e.state='recover';e.t=0;e.cd=1.8}
           else if(e.atk==='spiral'){e.state='spiral';e.t=0;e.sa=Math.random()*6.28;e.sacc=0;sfx('roar')}
           else if(e.atk==='rain'){e.rain=null; /* its bombs are already on the ground (see the wind-up) */shake=Math.max(shake,.25);sfx('slam');e.state='recover';e.t=0;e.cd=2}
           else if(e.atk==='summon'){e.sumCD=e.rage?9:13;const n=e.rage?4:3;for(let i=0;i<n;i++){const a=i/n*6.28+rnd(0,.5),x=clamp(e.x+Math.sin(a)*4,-ARENA+2,ARENA-2),z=clamp(e.z+Math.cos(a)*4,-ARENA+2,ARENA-2);spawnEnemy(i%2?'bouncer':'shard',x,z,e.el);ringFx(x,z,0xb388ff,.3,1.6,.5,.8)}ringFx(e.x,e.z,0xb388ff,.5,6,.6,.8);shake=Math.max(shake,.3);sfx('roar');e.state='recover';e.t=0;e.cd=1.6}

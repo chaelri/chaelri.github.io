@@ -235,7 +235,7 @@ function spit(e,ang,speed=7.5){const c=ECOL[e.el].spitter,m=new THREE.Mesh(projG
 
 /* ---- heavy attacks: sizes, the titan's cries, and impacts you can feel ---- */
 const slamR=T=>T.boss?6.4:4.3,RAIN_R=2.5;
-function bossCry(a){sfx('cry_'+(['slam','burst','spiral','rain','summon','last'].includes(a)?a:'dash'))} // one recorded sound per attack, see SND in core.js
+function bossCry(){sfx('sigRed')} // one sound for every titan attack (Charlie): the picture says which one it is
 function rockBurst(x,z,n,r0,r1,cols,sc){const mat=gemMat(cols[0],cols[1],.8);for(let i=0;i<n;i++){const a=i/n*6.283+rnd(-.2,.2),d=rnd(r0,r1),m=new THREE.Mesh(shardG,mat);m.position.set(x+Math.sin(a)*d,.2,z+Math.cos(a)*d);m.scale.setScalar(rnd(sc*.6,sc));scene.add(m);shards.push({m,vx:Math.sin(a)*rnd(1,3),vz:Math.cos(a)*rnd(1,3),vy:rnd(5,10),rx:rnd(-9,9),rz:rnd(-9,9),t:0,life:rnd(.8,1.2)})}}
 function pillar(x,z,r,h,col){const m=new THREE.Mesh(new THREE.CylinderGeometry(r*.55,r,h,7,1,true),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));m.position.set(x,h/2,z);scene.add(m);
   const t0=performance.now();(function f(){const k=(performance.now()-t0)/520;if(k>=1){scene.remove(m);m.geometry.dispose();m.material.dispose();return}m.scale.set(1+k*.5,k<.25?k*4:1,1+k*.5);m.position.y=h/2*m.scale.y;m.material.opacity=.85*(1-k*k);requestAnimationFrame(f)})()}
