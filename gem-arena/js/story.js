@@ -61,6 +61,7 @@ function storyBanner(){
 /* the final monster of the stage (or the titan). The lethal blow is held: time all but stops and the camera snaps in while the monster
    is still standing; only then does it shatter, in slow-mo, and the victory shot carries on from the same camera move. */
 function storyFinal(e){
+  if(e.finHeld&&!SS.end)return true; // a held last hit always ends the stage, timed stages included
   if(SS.end||!SS.st||SS.st.obj.type==='survive'||SS.i+1<SS.st.waves.length)return false;
   if(e.T&&e.T.boss)return true;
   return !G.boss&&!curW().boss&&G.wsp>=G.wq&&G.wl<=(e.wv===G.wave?1:0)&&!enemies.some(o=>o!==e&&o.state!=='dead');
@@ -77,7 +78,16 @@ function storyHold(e){
     G.slowmo=Math.max(G.slowmo||0,4.6);killEnemy(e);finHit(e)})();
 }
 function storyKill(e){if(storyFinal(e))storyWin(e)} // spotted as it dies, so the victory carries straight on from that kill
-function storyWin(e){ // e = the monster whose death ended the stage: that last hit gets the slow-mo and the camera pan (like ZZZ's finisher)
+/* a stage won on the clock has no killing blow of its own, so Kael gives it one: he flashes to the nearest monster and runs it through,
+   and the same impact frames and walk-off follow */
+function storyTimeUp(){
+  const c=enemies.filter(o=>o.state!=='dead'&&o.state!=='spawn').sort((a,b)=>Math.hypot(a.x-P.x,a.z-P.z)-Math.hypot(b.x-P.x,b.z-P.z))[0];if(!c)return false;
+  const dx=c.x-P.x,dz=c.z-P.z,d=Math.hypot(dx,dz)||1,ux=dx/d,uz=dz/d,ox=P.x,oz=P.z;
+  if(d>c.T.r+1.6){afterimage();P.x=c.x-ux*(c.T.r+1.5);P.z=c.z-uz*(c.T.r+1.5);if(NAV)navClamp(P,.6)}
+  KA.ult=null;P.roll=0;P.atkT=-1;P.mv=null;P.tgt=c;startMove('kstab');P.mv.t=.24;P.face=Math.atan2(ux,uz);stabFx(c,ox,oz,ux,uz);storyHold(c);return true}
+function storyWin(e){
+  if(!e&&!SS.end){if(enemies.some(o=>o.finHeld))return;if(SS.st.obj.type==='survive'&&storyTimeUp())return}
+ // e = the monster whose death ended the stage: that last hit gets the slow-mo and the camera pan (like ZZZ's finisher)
   if(SS.end)return;SS.end=true;const tok=G.runId;SS.win={t0:performance.now()};if(e&&!(SS.fin&&SS.fin.e===e))SS.fin={e,x:e.x,z:e.z,t0:SS.win.t0};if(typeof hitStop!=='undefined')hitStop=Math.max(hitStop,.14);
   SS.res={win:true,time:G.time,kills:G.kills,hp:P.hp/P.max};
   P.inv=99;for(const o of [...enemies])if(o.state!=='dead')killEnemy(o,true);

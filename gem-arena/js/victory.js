@@ -36,12 +36,14 @@ function vicStart(){ // just after the lethal blow: everything starts from exact
   VIC.face=P.face;const dx=camera.position.x-P.x,dz=camera.position.z-P.z,lk=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion),d=Math.hypot(dx,dz);
   VIC.c0={ang:Math.atan2(dx,dz),r:d,h:camera.position.y,fov:camera.fov,look:camera.position.clone().addScaledVector(lk,d/Math.max(.3,Math.hypot(lk.x,lk.z)))};
   P.mv={k:'vicWalk',t:0,dx:Math.sin(VIC.face),dz:Math.cos(VIC.face),ev:{},set:new Set(),p0:poseRead(),lv:1,vx:0,vz:0,ox:P.x,oz:P.z};sword.visible=true;backSword.visible=false;
-  document.body.classList.add('vic');$('lbox').classList.add('on');vicAt(vicPanel,VCAM.dur*.72)}
+  document.body.classList.add('vic');$('lbox').classList.add('on');if(RT_GATE)RT_GATE.visible=false;if(RT_OUT)RT_OUT.visible=false; /* no gate pane across the lens */
+  vicAt(vicPanel,VCAM.dur*.72)}
 function vicCam(LK){
   if(!VIC.on)return;const now=performance.now(),t=(now-VIC.t0)/1000,rdt=Math.min(.05,(now-VIC.last)/1000);VIC.last=now;
   const c=VCAM,C=VIC.c0;if(P.mv&&P.mv.k==='vicWalk')P.mv.t=t; // the pose runs on real time, whatever the slow-mo is doing
   const once=(k,when,fn)=>{if(t>=when&&!VIC.cue[k]){VIC.cue[k]=1;fn()}};
   once('flick',1.2,()=>{sfx('swing');slashFx(false,.35,1.3,-1)});
+  if(t>1.2)applyEl('gem'); /* the fight is over: his chest and waist gems cool from fire back to their own pink (Kael's tick re-lights them every frame, so this runs after it) */
   once('bars',c.dur*.72,()=>$('lbox').classList.remove('on'));
   const w=VWALK;
   if(t>w[0]&&t<w[1]+.4){const g=smooth((t-w[0])/.6)*(1-smooth((t-w[1])/.4)),ph=(t-w[0])*6.4,o={x:P.x+Math.sin(VIC.face)*w[2]*g*rdt,z:P.z+Math.cos(VIC.face)*w[2]*g*rdt};navClamp(o,.8);P.x=o.x;P.z=o.z;hero.g.position.x=P.x;hero.g.position.z=P.z;

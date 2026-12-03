@@ -89,8 +89,7 @@ function step(dt,t,raw=dt){if(G.demo)demoTick(dt);if(KAEL)kaelTick(dt,raw);if(AC
   const moving=Math.hypot(P.vx,P.vz)>.6;
   // white chunk on the HP bar drains after a beat
   if(hpGhostWait>0)hpGhostWait-=dt;else if(hpGhost>P.hp){hpGhost=Math.max(P.hp,hpGhost-P.max*.9*dt);renderHp()}
-  // low HP heartbeat
-  if(P.alive&&P.hp<P.max*.3){P.heartT-=dt;if(P.heartT<=0){P.heartT=.95;sfx('heart');$('vig').animate([{opacity:.45},{opacity:.12}],{duration:700})}}
+  lowHealth(dt,raw);
 
   // ---- auto target + element + attack (no pull toward the target) ----
   const W=WEAP[P.weapon],RNG=rangeOf();let best=null,bd=1e9;

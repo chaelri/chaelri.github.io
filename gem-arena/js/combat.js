@@ -247,3 +247,13 @@ function eruption(x,z){pillar(x,z,.75,3.4,0xff5a2a);pillar(x,z,.35,4.4,0xffd27a)
 /* Kael's voice when a hit lands: two pain voices taking turns, a scream when it puts him down */
 let kHurtN=0,kHurtAt=0;
 function kaelCry(){if(!KAEL)return;if(P.hp<=0){sfx('kFall');return}const now=performance.now();if(now-kHurtAt<700)return;kHurtAt=now;sfx(kHurtN++%2?'kHurtB':'kHurtA')}
+
+/* low health: a red frame closes in and throbs twice with every heartbeat, harder and faster the closer to death */
+let lowEl=null,lowB=9;
+function lowHealth(dt,raw){const on=P.alive&&!G.title&&P.hp<P.max*.35&&!(typeof SS!=='undefined'&&G.mode==='story'&&SS.end);
+  if(!on){if(lowEl)lowEl.style.opacity=0;lowB=9;return}
+  if(!lowEl){lowEl=document.createElement('div');lowEl.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:29;opacity:0;background:radial-gradient(ellipse 78% 72% at 50% 50%,rgba(200,0,20,0) 38%,rgba(200,0,20,.55) 72%,rgba(120,0,10,.96) 100%);box-shadow:inset 0 0 14vmin 3vmin #d3001c';document.body.appendChild(lowEl)}
+  const k=clamp(1-P.hp/(P.max*.35)),period=1-.46*k; // 0 = just low, 1 = nearly gone
+  lowB+=raw;if(lowB>=period){lowB=0;sfx('heart');if(k>.55)setTimeout(()=>sfx('heart'),70);shake=Math.max(shake,.05+.07*k)}
+  const thump=t=>Math.exp(-Math.pow((lowB-t)/.055,2)),beat=Math.max(thump(.04),.75*thump(.24));
+  lowEl.style.opacity=String(Math.min(1,.34+.3*k+beat*(.5+.2*k)));lowEl.style.transform=`scale(${1+.06*(1-beat)})`}
