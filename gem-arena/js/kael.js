@@ -68,7 +68,7 @@ function kCrush(e){const a=Math.atan2(e.x-P.x,e.z-P.z);popNum(e.x,3.2,e.z,'crush
   const wasBurning=e&&e.burn>0,r=_hit.call(this,e,base,o);
   if(KAEL&&!KA.busy&&o&&o.kind==='sword'&&wasBurning&&e&&e.state!=='dead'&&!e.isRock){KA.heat=Math.min(5,KA.heat+1);KA.heatT=2.5;if(KA.heat===3||KA.heat===5)popNum(P.x,2.7,P.z,'heat '+KA.heat,'dot','#ffffff')}
   return r}}
-{const _cast=castActive;castActive=function(k){const b=(P.acd&&P.acd[k])||0;const r=_cast.apply(this,arguments);if(KAEL&&P.acd&&(P.acd[k]||0)>b){KA.cur=k;KA.curT=G.time;
+{const _cast=castActive;castActive=function(k){const b=(P.acd&&P.acd[k])||0;const r=_cast.apply(this,arguments);if(KAEL&&P.acd&&(P.acd[k]||0)>b){sfx('kVoice');KA.cur=k;KA.curT=G.time;
   if(k==='cleave'){const a=P.face;KA.lanes.push({x:P.x,z:P.z,a,t:0,life:4,sk:0,tk:0,...kMagma(P.x,P.z,a)});setTimeout(()=>{shake=Math.max(shake,.3);sfx('nova')},300)}}
   return r}}
 /* the cleave's own thrown crescent and its slam ring are not used: Kael sets the magma rocks one by one instead */
@@ -177,9 +177,9 @@ const KU={
   if(KA.us==='7'){ // not available on a gem rock: it needs a living enemy, and nothing is spent if there is none
     if(P.tgt&&P.tgt.isRock){popNum(P.x,3,P.z,'no target','dot','#ffffff');return}
     const t0=P.tgt&&kAlive(P.tgt)&&Math.hypot(P.tgt.x-P.x,P.tgt.z-P.z)-kRad(P.tgt)<9?P.tgt:kPick();if(!t0){popNum(P.x,3,P.z,'no target','dot','#ffffff');return}
-    P.charge=0;tallyStart(1);sfx('levelUp');KA.len0=WEAP.sword.len;WEAP.sword.len=.1;G.noAttack=true;P.atkT=-1;
+    P.charge=0;tallyStart(1);sfx('levelUp');sfx('kVoice');KA.len0=WEAP.sword.len;WEAP.sword.len=.1;G.noAttack=true;P.atkT=-1;
     KA.ult={t:0,type:'F',ev:[],hit:0,tg:t0,lx:t0?t0.x:P.x+Math.sin(P.face)*2.5,lz:t0?t0.z:P.z+Math.cos(P.face)*2.5,acc:0,phase:'flurry',cw:0};KA.cur='ult';KA.curT=G.time;return}
-  const d=KU[KA.us]||KU['1'];P.charge=0;tallyStart(1);sfx('levelUp');startMove(d.body);P.mv.lv=3;P.inv=Math.max(P.inv,.6);
+  const d=KU[KA.us]||KU['1'];P.charge=0;tallyStart(1);sfx('levelUp');sfx('kVoice');startMove(d.body);P.mv.lv=3;P.inv=Math.max(P.inv,.6);
   KA.ult={t:0,type:KA.us,ev:d.ev.map(e=>({t:e[0],f:e[1],d:false}))};KA.cur='ult';KA.curT=G.time}}
 {const _c2=castActive;castActive=function(k){if(KA.ult&&KA.ult.ph==='wind')return;return _c2.apply(this,arguments)}}
 /* each cut is the game's own rush slash (it already follows his body, fire coloured); we only add the impact: a hit stop, a shake and a sound */

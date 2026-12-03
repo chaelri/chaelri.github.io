@@ -93,9 +93,9 @@ try{loadSnd(new OfflineAudioContext(1,1,44100))}catch(e){}
 function playS(b,vol,rate,cap,delay){const L=SBUF[b];if(!AC||!L||!L.length)return false;const s=AC.createBufferSource(),g=AC.createGain(),t=AC.currentTime+(delay||0);s.buffer=L[Math.floor(Math.random()*L.length)];s.playbackRate.value=rate*(.94+Math.random()*.12);
   g.gain.setValueAtTime(vol,t);s.connect(g);g.connect(master);s.start(t);if(cap){g.gain.setValueAtTime(vol,t+cap*.6);g.gain.linearRampToValueAtTime(0,t+cap);s.stop(t+cap+.02)}return true}
 function playMix(n,i,big){const C=SND[n];if(!C)return false;const L=C[i]||C[0];if(!L.length)return true;let ok=false;for(const[b,v,r,cap,dl]of L)ok=playS(b,v*(big?1.35:1),r*(big?.82:1),cap,dl)||ok;return ok}
-/* attack warnings Charlie picked (mixkit.co recordings): gold = whoosh into ting, red = double glint.
+/* attack warnings Charlie picked (mixkit.co recordings): gold = beast snap, red = double glint; kVoice = Kael's effort on every skill.
    layer: [file, rate, volume, start s, length s, highpass Hz]; the silence at the head of each recording is skipped. */
-const CUE={sigGold:[['mixkit-1490',1.8,.6,0,.18,800],['mixkit-931',1.7,.9,.11,.5,700]],sigRed:[['mixkit-2793',1.7,.8,0,.16,2000],['mixkit-2793',2.05,1,.11,.4,2000]]},CBUF={};
+const CUE={sigGold:[['mixkit-1966',1.5,1,0,.35,200],['mixkit-2793',1.4,.7,.1,.35,1500]],kVoice:[['mixkit-2174',1,1,0,.8,0]],sigRed:[['mixkit-2793',1.7,.8,0,.16,2000],['mixkit-2793',2.05,1,.11,.4,2000]]},CBUF={};
 function loadCues(a){for(const id of new Set(Object.values(CUE).flat().map(l=>l[0])))fetch('sfx/'+id+'.mp3').then(r=>r.arrayBuffer()).then(x=>a.decodeAudioData(x)).then(b=>{const d=b.getChannelData(0);let i=0;while(i<d.length&&Math.abs(d[i])<.03)i++;CBUF[id]={b,skip:Math.max(0,i/b.sampleRate-.004)}}).catch(()=>{})}
 try{loadCues(new OfflineAudioContext(1,1,44100))}catch(e){}
 function playCue(n){const t0=AC.currentTime+.01;for(const[id,rate,v,at,len,hp]of CUE[n]){const x=CBUF[id];if(!x)continue;const s=AC.createBufferSource(),g=AC.createGain(),t=t0+at;s.buffer=x.b;s.playbackRate.value=rate;let node=s;if(hp){const f=AC.createBiquadFilter();f.type='highpass';f.frequency.value=hp;s.connect(f);node=f}
