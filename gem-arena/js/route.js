@@ -27,9 +27,12 @@ function navClamp(o,m){
   if(!NAV)return;let best=1e9,bx=0,bz=0,br=0;
   for(const s of NAV.segs){
     const dx=s.bx-s.ax,dz=s.bz-s.az,L2=dx*dx+dz*dz||1,t=clamp(((o.x-s.ax)*dx+(o.z-s.az)*dz)/L2),cx=s.ax+dx*t,cz=s.az+dz*t,r=s.ar+(s.br-s.ar)*t,d=Math.hypot(o.x-cx,o.z-cz);
-    if(d-r<best){best=d-r;bx=cx;bz=cz;br=r}}
+    if(d-r<best){best=d-r;bx=cx;bz=cz;br=r;if(o===P)NAV.near=s}}
   if(best+m>0){const dx=o.x-bx,dz=o.z-bz,d=Math.hypot(dx,dz)||1,r=Math.max(1,br-m);o.x=bx+dx/d*r;o.z=bz+dz/d*r}
 }
+/* the camera turns so the way forward points up the screen (a little off-axis, like the old 45 degree view) */
+function routeYaw(s){return Math.atan2(s.ax-s.bx,s.az-s.bz)+.5}
+function routeCam(dt){const s=NAV.near;if(s)YAW=angLerp(YAW,routeYaw(s),1-Math.exp(-2.2*dt))}
 function navPick(from,to,lat){ // a point along the stretch, from..to as a fraction, sideways within lat of the radius
   const s=NAV.segs[NAV.segs.length-1],u=rnd(from,to),dx=s.bx-s.ax,dz=s.bz-s.az,L=Math.hypot(dx,dz)||1,r=s.ar+(s.br-s.ar)*u,off=rnd(-lat,lat)*r;
   return[s.ax+dx*u-dz/L*off,s.az+dz*u+dx/L*off];
@@ -45,10 +48,10 @@ function routeSet(st){
   let g=RT_GROUPS[st.id];if(!g){g=RT_GROUPS[st.id]=routeBuild(NAV);scene.add(g)}
   for(const k in RT_GROUPS)RT_GROUPS[k].visible=k===st.id;
   navRefresh();
-  const a=NAV.pts[0],b=NAV.pts[1];P.x=a.x;P.z=a.z;P.face=Math.atan2(b.x-a.x,b.z-a.z);
+  const a=NAV.pts[0],b=NAV.pts[1];P.x=a.x;P.z=a.z;P.face=Math.atan2(b.x-a.x,b.z-a.z);NAV.near=NAV.segs[0];YAW=routeYaw(NAV.segs[0]);
 }
 function routeOff(){
-  if(!NAV&&ARENA===20)return;NAV=null;ARENA=20;
+  if(!NAV&&ARENA===20)return;NAV=null;ARENA=20;YAW=Math.PI/4;
   for(const k in RT_GROUPS)RT_GROUPS[k].visible=false;
   if(RT_GATE)RT_GATE.visible=false;
   if(window.ENV)for(let i=ENV.h1;i<ENV.f1;i++){const o=ENV.world.children[i];if(o)o.visible=true}
