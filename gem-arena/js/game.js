@@ -97,6 +97,13 @@ function toLobby(){enterMenus();SCR.go('lobby')}
 function riseIn(el){
   el.querySelectorAll('.gb,h2,.md,.back,.sn,.smD,.srN,.srS,.srT,.srG').forEach((n,i)=>n.animate([{opacity:0,translate:'0 16px'},{opacity:1,translate:'0 0'}],{duration:450,delay:i*60,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'}));
 }
+let washBusy=false;
+function screenWash(next){
+  if(washBusy)return;
+  const sheet=$('screenWash');washBusy=true;sheet.style.visibility='visible';
+  const a=sheet.animate([{clipPath:'inset(100% 0 0 0)'},{clipPath:'inset(0 0 0 0)',offset:.44},{clipPath:'inset(0 0 100% 0)'}],{duration:1050,easing:'cubic-bezier(.7,0,.2,1)'});
+  setTimeout(next,460);a.onfinish=()=>{sheet.style.visibility='hidden';washBusy=false};
+}
 const SCR={
   go(id){
     for(const k in SCR_EL)if(k!==id)$(SCR_EL[k]).style.display='none';
@@ -132,11 +139,11 @@ function landscapeLock(){
   if(document.fullscreenElement||!d.requestFullscreen)return;
   d.requestFullscreen({navigationUI:'hide'}).then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape')).catch(()=>{});
 }
-function landingTap(){if(UI.scr!=='landing')return;audio();landscapeLock();SCR.go('lobby')}
+function landingTap(){if(UI.scr!=='landing')return;audio();landscapeLock();screenWash(()=>SCR.go('lobby'))}
 $('title').addEventListener('click',landingTap);
 $('play').animate([{opacity:1,transform:'scale(1)'},{opacity:.55,transform:'scale(.96)'},{opacity:1,transform:'scale(1)'}],{duration:1600,iterations:Infinity});
-$('lbPlay').onclick=()=>{audio();SCR.go('modes')};
-$('lbChar').onclick=()=>{audio();showClass()};
+$('lbPlay').onclick=()=>{audio();screenWash(()=>SCR.go('modes'))};
+$('lbChar').onclick=()=>{audio();screenWash(()=>showClass())};
 $('lbSet').onclick=()=>{audio();openSettings()};
 $('toLobby').onclick=()=>toLobby();
 /* mode select: survival = the endless arena, story = locked until chapter 1 ships */
@@ -149,5 +156,5 @@ function renderModes(){
 }
 function startSurvival(){if(UI.scr!=='modes')return;academySet(false);kaelMode(false);audio();G.mode='survival';persist();startGame()}
 $('mdSurv').onclick=startSurvival;
-$('mdStory').onclick=()=>openStory();
+$('mdStory').onclick=()=>screenWash(()=>openStory());
 $('mdBack').onclick=()=>SCR.go('lobby');
