@@ -3,6 +3,8 @@ window.POSTERS=[
  {slug:"shepherd-staff",title:"Shepherd Staff Christmas Party",event:"Thanksgiving Christmas Party, Dec 4 2026",date:"2026-11-26",
   note:"CCF East Ortigas Shepherd Staff. Two sets of options: photo-real (real Pexels photos + Vision cut-outs: tree, invitation card, pine flat lay) and the simple flat set (tree, star, gift).",
   items:[
+   {file:"shepherd-staff-led-original",label:"16:9 / original layout",colour:"Dark",wide:true},
+   {file:"shepherd-staff-led-alternate",label:"16:9 / balanced layout",colour:"Dark",wide:true},
    {file:"shepherd-staff-photo-a-tree",label:"Photo A / the tree",colour:"Dark"},
    {file:"shepherd-staff-photo-b-invitation",label:"Photo B / the invitation",colour:"Red"},
    {file:"shepherd-staff-photo-c-pine",label:"Photo C / the pine",colour:"Light"},
