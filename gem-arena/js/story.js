@@ -105,7 +105,7 @@ async function storyPlay(id,withDlg){
   finClear();
   const i=stIdx(id);if(!isOpen(i)||SS.busy)return;SS.busy=true;audio();
   SS.st=STAGES[i];SS.sel=i;SV.s.story.cur=id;persist();
-  const d=doneOf(id);academySet(true);kaelMode(true);G.cls='sword'; // story: Kael is the hero, with his own fixed kit
+  const d=doneOf(id),selected=SV.s.sel.char==='bow'?'bow':'sword';academySet(true);kaelMode(selected==='sword');G.cls=selected; // the selected hero carries their own kit into the stage
 
   const cut=id==='1-1'&&withDlg&&(CTS.force||!(d&&d.n));
   if(cut)await playCutscene(id);else if(withDlg&&!(d&&d.n)&&STORY_DLG[id+'.pre'])await playDialogue(id+'.pre');

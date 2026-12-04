@@ -1,12 +1,11 @@
 'use strict';
-/* ================= Wren lab: playable samples of the three archer story kits =================
-   Open index.html?wren=A|B|C. The normal game is untouched: every patch below is inert unless
-   the query names a kit. The lab starts a survival run as the archer with a fixed kit (no xp,
-   no level cards), full ult charge, and only the pieces the three kit cards promise.
-   It is a feel test, not final tuning: numbers get rescaled when the kit goes into story. */
+/* Wren's Hunter kit is active when she is selected in story or survival.
+   ?wren=A|B|C remains an isolated, read-only kit lab with a charged ultimate.
+   The Hunter's numbers are provisional and still need play balancing. */
 const _wq = new URLSearchParams(location.search);
 const WRKIT = (_wq.get('wren') || '').toUpperCase();
 let WREN = null;
+const WR_BOW_BASE={len:WEAP.bow.len,cd:WEAP.bow.cd,dmg:WEAP.bow.dmg};
 const WK = {
   A: { name: 'storm shot', hp: 200, slots: ['fan', 'rain'], U: { fan: 2, rain: 2, eagle: 2, nova: 2, dmg: 2, crit: 2 }, bow: {} },
   B: { name: 'the hunter', hp: 190, slots: ['snipe', 'snare'], U: { snipe: 3, pierce: 1, eagle: 3, nova: 2, dmg: 2, crit: 4 }, bow: { len: .62, cd: .12, dmg: 44 } },
@@ -17,8 +16,8 @@ const WS = { snares: [], sid: 0, last: null, stacks: 0, shots: 0, roots: [] };
 const wrWood=gemMat('#79a85d','#294b30',.55),wrLeaf=gemMat('#b0d77c','#4d813b',.7);
 const wrSegGeo=new THREE.CylinderGeometry(.11,.19,1,5),wrThornGeo=new THREE.ConeGeometry(.13,.65,5);
 function wrOutlined(geo,mat,w=.045){const m=new THREE.Mesh(geo,mat);addHull(m,w,OL_BLACK);return m}
-function wrDropBind(){if(!WS.bind)return;for(const o of WS.bind.parts)scene.remove(o);WS.bind=null}
-function wrClear(){wrDropBind();for(const r of WS.roots)r.target.g.remove(r.group);WS.roots=[];if(WS.cine){scene.remove(WS.cine.charge);WS.cine.charge.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});WS.cine=null}cinBars(false)}
+function wrDropBind(){if(!WS.bind)return;for(const o of WS.bind.parts)scene.remove(o);G.noAttack=WS.bind.oldNoAttack;WS.bind=null}
+function wrClear(){if(WS.bind||WS.cine)P.lockT=0;wrDropBind();for(const r of WS.roots)r.target.g.remove(r.group);WS.roots=[];if(WS.cine){G.noAttack=WS.cine.oldNoAttack;scene.remove(WS.cine.charge);WS.cine.charge.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});WS.cine=null}cinBars(false)}
 function wrRoot(e){
  const group=new THREE.Group(),r=Math.max(.55,e.T.r||.7),h=Math.max(.9,e.T.size||1);
  for(let j=0;j<7;j++){
@@ -41,7 +40,7 @@ function wrenInit() {
   const k = WK[WREN]; if (!k) return;
   for (const key in U) U[key] = 0;
   for (const [key, v] of Object.entries(k.U)) U[key] = v;
-  P.max = P.hp = k.hp; P.charge = 1; P.acd = {}; P.acdMax = {};
+  P.max = P.hp = k.hp; hpGhost=P.hp; P.charge = WK[WRKIT] ? 1 : 0; P.acd = {}; P.acdMax = {};
   P.slots = [...k.slots];
   for (const s of P.slots) U[s] = Math.max(1, U[s] || 0);
   WEAP.bow.len = k.bow.len || .5;
@@ -94,7 +93,7 @@ function wrenInit() {
   const _cast = castActive;
   castActive = function (k) {
     if (WREN === 'B' && k === 'snare') {
-      if (heroLocked() || !P.alive || G.paused || P.roll > 0) return;
+      if (WS.bind || WS.cine || heroLocked() || !P.alive || G.paused || P.roll > 0) return;
       if ((P.acd.snare || 0) > 0) return;
       if (skBusy()) { P.qk = k; return; }
       const tg = enemies.filter(e=>e&&e.state!=='dead'&&e.state!=='spawn').sort((a,b)=>Math.hypot(a.x-P.x,a.z-P.z)-Math.hypot(b.x-P.x,b.z-P.z))[0];
@@ -102,7 +101,7 @@ function wrenInit() {
       P.acd.snare = ACD.snare(); P.acdMax.snare = P.acd.snare;
       P.face=Math.atan2(tg.x-P.x,tg.z-P.z);
       const parts=Array.from({length:16},(_,i)=>{const m=wrOutlined(i%3===2?wrThornGeo:wrSegGeo,i%4===0?wrLeaf:wrWood,.045);m.visible=false;scene.add(m);return m});
-      WS.bind={t:0,tg,parts,start:new THREE.Vector3(P.x,.15,P.z),face:P.face};P.lockT=Math.max(P.lockT||0,.9);P.atkT=-1;sfx('root');
+      WS.bind={t:0,tg,parts,start:new THREE.Vector3(P.x,.15,P.z),face:P.face,oldNoAttack:G.noAttack};G.noAttack=true;P.lockT=Math.max(P.lockT||0,.9);P.atkT=-1;sfx('root');
       return;
     }
     return _cast.apply(this, arguments);
@@ -153,12 +152,12 @@ function snareTick(dt) {
   const _nova = tryNova;
   tryNova = function () {
     if (WREN === 'B' && P.weapon === 'bow') {
-      if (!P.alive || P.charge < 1 || G.paused) return;
+      if (WS.bind || WS.cine || !P.alive || P.charge < 1 || G.paused) return;
       if (skBusy() || P.roll > 0) { P.qk = 'ULT'; return; }
       P.charge=0;tallyStart(1);P.inv=Math.max(P.inv,2.8);P.lockT=Math.max(P.lockT||0,2.0);P.atkT=-1;
       const tg=enemies.filter(e=>e&&e.state!=='dead'&&e.state!=='spawn').sort((a,b)=>Math.hypot(a.x-P.x,a.z-P.z)-Math.hypot(b.x-P.x,b.z-P.z))[0];
       if(tg){P.tgt=tg;P.face=Math.atan2(tg.x-P.x,tg.z-P.z)}
-      const charge=new THREE.Group(),orb=new THREE.Mesh(new THREE.IcosahedronGeometry(.16,1),new THREE.MeshBasicMaterial({color:0xffe59b}));const halo=new THREE.Mesh(new THREE.TorusGeometry(.28,.025,6,32),new THREE.MeshBasicMaterial({color:0xffca4d}));charge.add(orb,halo);charge.visible=false;scene.add(charge);WS.cine={t:0,fired:false,charge,orb,halo,face:P.face};cinBars(true);sfx('levelUp');
+      const charge=new THREE.Group(),orb=new THREE.Mesh(new THREE.IcosahedronGeometry(.16,1),new THREE.MeshBasicMaterial({color:0xffe59b}));const halo=new THREE.Mesh(new THREE.TorusGeometry(.28,.025,6,32),new THREE.MeshBasicMaterial({color:0xffca4d}));charge.add(orb,halo);charge.visible=false;scene.add(charge);WS.cine={t:0,fired:false,charge,orb,halo,face:P.face,oldNoAttack:G.noAttack};G.noAttack=true;cinBars(true);sfx('levelUp');
       return;
     }
     const r = _nova.apply(this, arguments);
@@ -170,11 +169,11 @@ function snareTick(dt) {
 /* ---- no xp in the lab, and every reset puts the kit back ---- */
 {
   const _gain = gainXp;
-  gainXp = function () { if (WREN) return; return _gain.apply(this, arguments); };
+  gainXp = function () { if (WREN && (G.mode==='story' || WK[WRKIT])) return; return _gain.apply(this, arguments); };
   const _reset = reset;
   reset = function (quiet) {
     const r = _reset.apply(this, arguments);
-    if (WREN && G.mode === 'survival') wrenInit();
+    if (WREN && (G.mode === 'survival' || G.mode === 'story')) wrenInit();
     return r;
   };
   const _step = step;
@@ -204,11 +203,20 @@ function snareTick(dt) {
         hero.g.updateMatrixWorld(true);nock.getWorldPosition(c.charge.position);c.charge.visible=!release;c.orb.scale.setScalar(.5+ch*1.3);c.halo.rotation.set(Math.PI/2,c.t*4,c.t*5);c.halo.scale.setScalar(.5+ch*.9);
         if(!release&&Math.random()<.45){const a=Math.random()*Math.PI*2,r=.5+Math.random()*.6;trail(c.charge.position.x+Math.cos(a)*r,c.charge.position.y+rnd(-.5,.5),c.charge.position.z+Math.sin(a)*r,'gold',.4,.75)}
         if(release&&!c.fired){c.fired=true;shootArrow(P.face,null,900,99,true);const a=arrows[arrows.length-1];if(a){a.tcrit=true;a.m.scale.multiplyScalar(1.8)}ringFx(P.x,P.z,0xffdb7b,.4,3,.4,.9);shake=.55;hs(.1);sfx('slam')}
-        if(c.t>2.5){scene.remove(c.charge);c.orb.geometry.dispose();c.halo.geometry.dispose();c.orb.material.dispose();c.halo.material.dispose();WS.cine=null;cinBars(false)}
+        if(c.t>2.5){scene.remove(c.charge);c.orb.geometry.dispose();c.halo.geometry.dispose();c.orb.material.dispose();c.halo.material.dispose();G.noAttack=c.oldNoAttack;WS.cine=null;cinBars(false)}
       }
     }
     return r;
   };
+}
+
+/* Normal character selection activates Wren's Hunter kit; lab URLs keep their explicit kit. */
+function wrenMode(on){if(!on){wrClear();clearSnares();Object.assign(WEAP.bow,WR_BOW_BASE)}WREN=on?'B':null}
+{
+ const _start=startGame;
+ startGame=function(){if(!WK[WRKIT])wrenMode(G.cls==='bow'&&(G.mode==='story'||G.mode==='survival'));return _start.apply(this,arguments)};
+ const _menus=enterMenus;
+ enterMenus=function(){if(!WK[WRKIT])wrenMode(false);return _menus.apply(this,arguments)};
 }
 
 /* ---- a small lab strip so kits can be flipped without leaving the run ---- */
