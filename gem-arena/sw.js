@@ -9,7 +9,7 @@
 // One fixed shell cache. (A Date.now() name made a new cache every time the browser restarted the worker,
 // and caches.match() then served the OLDEST copy on a slow network - a stale, crashing build.)
 // Bump SW_VERSION on any change to this file; network-first keeps the shell itself fresh.
-const SW_VERSION = 30;
+const SW_VERSION = 31;
 const SHELL_CACHE = "gem-arena-shell";
 const CDN_CACHE = "gem-arena-cdn-v1";
 const SFX_CACHE = "gem-arena-sfx-v1";
@@ -34,24 +34,25 @@ const CORE_ASSETS = [
   "./js/finisher.js?v=6",
   "./js/xray.js?v=3",
   "./js/world.js?v=6",
-  "./js/warden.js?v=1",
-  "./js/hero.js?v=6",
+  "./js/warden.js?v=2",
+  "./js/hero.js?v=7",
   "./js/enemies.js?v=16",
-  "./js/combat.js?v=22",
-  "./js/moves.js?v=3",
-  "./js/skills.js?v=14",
-  "./js/game.js?v=15",
+  "./js/combat.js?v=23",
+  "./js/moves.js?v=4",
+  "./js/skills.js?v=15",
+  "./js/game.js?v=16",
   "./js/story.js?v=35",
-  "./js/update.js?v=35",
-  "./js/team.js?v=9",
+  "./js/update.js?v=36",
+  "./js/team.js?v=10",
   "./js/route.js?v=27",
   "./js/academy.js?v=7",
   "./js/cutscene.js?v=8",
-  "./js/camera.js?v=11",
+  "./js/camera.js?v=12",
   "./js/title.js?v=1",
-  "./js/main.js?v=12",
+  "./js/sol.js?v=1",
+  "./js/main.js?v=13",
   "./js/kael.js?v=65",
-  "./js/wren.js?v=4",
+  "./js/wren.js?v=5",
   "./manifest.json",
   "./icons/icon-192.png",
   "./icons/icon-512.png",

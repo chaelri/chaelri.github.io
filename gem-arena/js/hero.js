@@ -42,8 +42,9 @@ const moteM=new THREE.PointsMaterial({color:new THREE.Color(0xfff0c0).multiplySc
 const motes=new THREE.Points(moteGeo,moteM);motes.frustumCulled=false;scene.add(motes);
 function motesTick(t){for(let i=0;i<MOTE_N;i++){const b=moteBase[i],dx=(((b[0]+t*.15*Math.sin(b[3])-P.x)%48)+48)%48-24,dz=(((b[1]+t*.12*Math.cos(b[3])-P.z)%48)+48)%48-24;motePos[i*3]=P.x+dx;motePos[i*3+1]=b[2]+Math.sin(t*.9+b[3])*.35;motePos[i*3+2]=P.z+dz}moteGeo.attributes.position.needsUpdate=true}
 // swordsman knight gear (tlw pick A, 2026-12-02): steel helm + red plume, chest plate, pauldrons, gold belt, tassets, boots. Shown only for the sword class.
-const knightGear=[];
-{const ST=gemMat('#e3eaff','#4f5b95',.9),ST2=gemMat('#c3cff7','#38437a',.9),GO=gemMat('#FBBF24','#8a5a08',1.2),VI=gemMat('#2a3262','#05070f',.4),PL=gemMat('#ff6b8a','#9b1b3c',.9),JW=gemMat('#ff8fc0','#a3245c',1.5);
+function dressKnight(h){
+ const knightGear=[],{neck,spine,hips,arms,legs}=h.parts;
+ const ST=gemMat('#e3eaff','#4f5b95',.9),ST2=gemMat('#c3cff7','#38437a',.9),GO=gemMat('#FBBF24','#8a5a08',1.2),VI=gemMat('#2a3262','#05070f',.4),PL=gemMat('#ff6b8a','#9b1b3c',.9),JW=gemMat('#ff8fc0','#a3245c',1.5);
  const kg=(par,geo,mt,p=[0,0,0],r=[0,0,0],s=[1,1,1])=>{const o=new THREE.Mesh(geo,mt);o.position.set(...p);o.rotation.set(...r);o.scale.set(...s);o.castShadow=true;par.add(o);knightGear.push(o);return o};
  const bx=(w,h,d)=>new THREE.BoxGeometry(w,h,d);
  kg(neck,gemGeo([[0,-.1],[.5,-.08],[.58,.16],[.61,.42],[.55,.68],[.36,.9],[0,1.0]],10),ST);
@@ -57,9 +58,12 @@ const knightGear=[];
  kg(spine,gemGeo([[0,0],[.1,.06],[0,.12]],4),JW,[0,.15,.46],[Math.PI/2,0,0],[1.5,.6,1.5]);
  kg(hips,gemGeo([[.5,-.22],[.52,-.08],[.4,.02],[0,.04]],10),ST2);
  for(const a of arms){const z=a.userData.s*.2;kg(a,gemGeo([[.36,0],[.4,.1],[.3,.24],[0,.32]],8),ST,[0,-.1,0],[0,0,z],[1,1,.9]);kg(a,gemGeo([[.38,0],[.42,.03],[.42,.07],[.38,.1]],8),GO,[0,-.1,0],[0,0,z],[1,1,.9])}
- for(const l of legs){const j=l.userData.lower,lo=l.userData.lowerLen;kg(j,gemGeo([[0,0],[.2,0],[.26,.05],[.25,.16],[.21,.26],[0,.26]],6),ST2,[0,-lo,.04],[0,0,0],[1,1,1.25]);kg(j,gemGeo([[.27,0],[.31,.04],[.3,.12],[.26,.14]],6),GO,[0,-lo+.2,.01],[0,0,0],[1,1.1,1.1])}}
+ for(const l of legs){const j=l.userData.lower,lo=l.userData.lowerLen;kg(j,gemGeo([[0,0],[.2,0],[.26,.05],[.25,.16],[.21,.26],[0,.26]],6),ST2,[0,-lo,.04],[0,0,0],[1,1,1.25]);kg(j,gemGeo([[.27,0],[.31,.04],[.3,.12],[.26,.14]],6),GO,[0,-lo+.2,.01],[0,0,0],[1,1.1,1.1])}
 /* Warm fire-toned trim and a gold chest gem; the silver knight silhouette stays the same. */
 {const warm=gemMat('#ffad5e','#a43818',1.0),gold=gemMat('#fbd568','#a86113',1.2);for(const i of[1,12,14,16,18])knightGear[i].material=warm;knightGear[7].material=gold}
+ return knightGear;
+}
+const knightGear=dressKnight(hero);
 const setKnight=on=>knightGear.forEach(o=>o.visible=on);
 // archer scout gear (tlw pick C, 2026-12-02; hood swapped for the feather cap, take 2 pick C): feather cap + scarf collar, short cloak, bandolier, quiver, bracers, boots. Built for hero (title/game) and hero2 (class pick).
 function dressScout(h){const out=[],{neck,spine,hips,arms,legs}=h.parts;
@@ -170,8 +174,8 @@ const P={x:0,z:0,vx:0,vz:0,kx:0,kz:0,face:Math.PI,hp:100,max:100,inv:0,hurtT:0,a
   roll:0,rollCD:0,rdx:0,rdz:1,burn:0,burnTick:0,chill:0,combo:0,comboT:0,heartT:0,lv:1,xp:0,need:7,charge:0,swings:0,spinT:0,novaT:0,rollMax:.95,stormT:0,stormN:0,stormAcc:0,slots:[],acd:{},dashT:0,whirlT:0,quakeT:0,dHit:new Set(),buff:null,shield:0,xT:0,mv:null};
 const U={critd:0,eagle:0,fan:0,rain:0,snipe:0,leap:0,gnova:0,dmg:0,speed:0,multi:0,pierce:0,arc:0,spin:0,hp:0,move:0,crit:0,status:0,magnet:0,roll:0,nova:0,orbit:0,bolt:0,pulse:0,meteor:0,turret:0,dashs:0,whirl:0,quake:0,xslash:0,xmark:0,triplex:0,rush:0,rising:0,blink:0,cleave:0};
 // growth: every level adds 5% attack; skills hit harder and come back sooner as you level, so late game they out-scale basic attacks
-const ATKM=()=>(1+.05*(P.lv-1))*(typeof TEAM!=='undefined'&&TEAM.flagTime>0&&Math.hypot(P.x-flagDisc.position.x,P.z-flagDisc.position.z)<4?1.16:1)*(typeof TEAM!=='undefined'&&TEAM.ultTime>0?1.12:1),SKM=()=>1.4+.02*(P.lv-1),CDM=()=>Math.max(.3,1-.006*(P.lv-1)),KEYS='ERCXVG',SLOTS=6;
-const moveSP=()=>7.2*(1+.12*U.move)*(P.chill>0?.65:1)*(P.buff&&P.buff.type==='haste'?1.35:1)*(typeof TEAM!=='undefined'&&TEAM.flagTime>0&&Math.hypot(P.x-flagDisc.position.x,P.z-flagDisc.position.z)<4?1.12:1);
+const ATKM=()=>(1+.05*(P.lv-1))*solDamage(),SKM=()=>1.4+.02*(P.lv-1),CDM=()=>Math.max(.3,1-.006*(P.lv-1)),KEYS='ERCXVG',SLOTS=6;
+const moveSP=()=>7.2*(1+.12*U.move)*(P.chill>0?.65:1)*(P.buff&&P.buff.type==='haste'?1.35:1)*solHaste();
 const rangeOf=()=>P.weapon==='sword'?WEAP.sword.reach+.5*U.arc:WEAP.bow.range+2*U.eagle;
 function setWeapon(w,keepLook){P.weapon=w;P.atkT=-1;if(!keepLook){setKnight(w==='sword');setScout(w==='bow')}sword.visible=w==='sword';bow.visible=w==='bow';document.querySelectorAll('#weap .ib').forEach(b=>b.classList.toggle('on',b.dataset.w===w))}
 function setElMode(m){P.elMode=m;if(m!=='auto')applyEl(m);document.querySelectorAll('#els .ib').forEach(b=>b.classList.toggle('on',b.dataset.e===m))}

@@ -14,21 +14,21 @@ const WK = {
 const WS = { snares: [], sid: 0, last: null, stacks: 0, shots: 0, roots: [] };
 /* Wren's root: faceted wood, green bark and black silhouettes, in the game's gem style. */
 const wrWood=gemMat('#79a85d','#294b30',.55),wrLeaf=gemMat('#b0d77c','#4d813b',.7);
-const wrSegGeo=new THREE.CylinderGeometry(.11,.19,1,5),wrThornGeo=new THREE.ConeGeometry(.13,.65,5);
+const wrSegGeo=new THREE.CylinderGeometry(.16,.23,1,5),wrThornGeo=new THREE.ConeGeometry(.22,.94,5);
 function wrOutlined(geo,mat,w=.045){const m=new THREE.Mesh(geo,mat);addHull(m,w,OL_BLACK);return m}
-function wrDropBind(){if(!WS.bind)return;for(const o of WS.bind.parts)scene.remove(o);G.noAttack=WS.bind.oldNoAttack;WS.bind=null}
-function wrClear(){if(WS.bind||WS.cine)P.lockT=0;wrDropBind();for(const r of WS.roots)r.target.g.remove(r.group);WS.roots=[];if(WS.cine){G.noAttack=WS.cine.oldNoAttack;scene.remove(WS.cine.charge);WS.cine.charge.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});WS.cine=null}cinBars(false)}
+function wrDropBind(){if(!WS.bind)return;for(const o of [...WS.bind.branches,...WS.bind.thorns.flat()])scene.remove(o);WS.bind=null}
+function wrClear(){if(WS.cine)P.lockT=0;wrDropBind();for(const r of WS.roots)r.target.g.remove(r.group);WS.roots=[];if(WS.cine){G.noAttack=WS.cine.oldNoAttack;scene.remove(WS.cine.charge);WS.cine.charge.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});WS.cine=null}cinBars(false)}
 function wrRoot(e){
  const group=new THREE.Group(),r=Math.max(.55,e.T.r||.7),h=Math.max(.9,e.T.size||1);
  for(let j=0;j<7;j++){
   const a=j*Math.PI*2/7,base=new THREE.Vector3(Math.cos(a)*r*1.5,.03,Math.sin(a)*r*1.5),tip=new THREE.Vector3(Math.cos(a)*r*.78,h*(.8+(j%3)*.18),Math.sin(a)*r*.78),dir=tip.clone().sub(base);
   const branch=wrOutlined(wrSegGeo,wrWood,.05);branch.position.copy(base).add(tip).multiplyScalar(.5);branch.scale.set(1,dir.length(),1);branch.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());group.add(branch);
-  const thorn=wrOutlined(wrThornGeo,j%2?wrLeaf:wrWood,.04);thorn.position.copy(tip);thorn.quaternion.copy(branch.quaternion);thorn.scale.setScalar(.8);group.add(thorn);
+  const thorn=wrOutlined(wrThornGeo,j%2?wrLeaf:wrWood,.04);thorn.position.copy(tip);thorn.quaternion.copy(branch.quaternion);thorn.scale.setScalar(1.14);group.add(thorn);
  }
  group.scale.y=.01;e.g.add(group);WS.roots.push({target:e,group,t:0,life:2.4});e.root=Math.max(e.root||0,2.4);ringFx(e.x,e.z,0x7cac65,.3,r*1.8,.35,.6)
 }
 /* ---- only kit B has a skill the game does not ship yet: the thorn snare ---- */
-UPS.snare = ['binding root', 'reach toward a target and root it', 3, 1, 2, 1];
+UPS.snare = ['binding root', 'send a thorny vine that damages and roots an enemy', 3, 1, 2, 1];
 ACI.snare = '<path d="M12 21V8M12 14l-5-4M12 17l5-4M6 21l1-5M18 21l-1-5M4 6l3 2M20 6l-3 2"/>';
 ACD.snare = () => 7;
 
@@ -93,19 +93,69 @@ function wrenInit() {
   const _cast = castActive;
   castActive = function (k) {
     if (WREN === 'B' && k === 'snare') {
-      if (WS.bind || WS.cine || heroLocked() || !P.alive || G.paused || P.roll > 0) return;
+      if (WS.cine || heroLocked() || !P.alive || G.paused || P.roll > 0) return;
       if ((P.acd.snare || 0) > 0) return;
-      if (skBusy()) { P.qk = k; return; }
-      const tg = enemies.filter(e=>e&&e.state!=='dead'&&e.state!=='spawn').sort((a,b)=>Math.hypot(a.x-P.x,a.z-P.z)-Math.hypot(b.x-P.x,b.z-P.z))[0];
+      let tg=null,distance=Infinity;
+      for(const enemy of enemies){
+        if(enemy.state==='dead'||enemy.state==='spawn')continue;
+        const d=Math.hypot(enemy.x-P.x,enemy.z-P.z);
+        if(enemy===P.lock){tg=enemy;break}
+        if(d<distance){distance=d;tg=enemy}
+      }
       if(!tg)return;
-      P.acd.snare = ACD.snare(); P.acdMax.snare = P.acd.snare;
-      P.face=Math.atan2(tg.x-P.x,tg.z-P.z);
-      const parts=Array.from({length:16},(_,i)=>{const m=wrOutlined(i%3===2?wrThornGeo:wrSegGeo,i%4===0?wrLeaf:wrWood,.045);m.visible=false;scene.add(m);return m});
-      WS.bind={t:0,tg,parts,start:new THREE.Vector3(P.x,.15,P.z),face:P.face,oldNoAttack:G.noAttack};G.noAttack=true;P.lockT=Math.max(P.lockT||0,.9);P.atkT=-1;sfx('root');
+      wrDropBind();
+      P.acd.snare=ACD.snare();
+      P.acdMax=P.acdMax||{};P.acdMax.snare=P.acd.snare;
+      const start=new THREE.Vector3(P.x,.18,P.z);
+      const segments=Math.round(clamp(Math.hypot(tg.x-P.x,tg.z-P.z)/1.35,5,18));
+      function piece(geometry,mat){
+        const m=wrOutlined(geometry,mat,.055);m.visible=false;scene.add(m);return m;
+      }
+      const branches=Array.from({length:segments},()=>piece(wrSegGeo,wrWood));
+      const thorns=branches.map((_,i)=>[piece(wrThornGeo,wrLeaf),piece(wrThornGeo,i%2?wrLeaf:wrWood)]);
+      WS.bind={t:0,tg,branches,thorns,start,el:P.el,flight:clamp(Math.hypot(tg.x-P.x,tg.z-P.z)/45,.20,.46)};
+      sfx('root');
       return;
     }
     return _cast.apply(this, arguments);
   };
+}
+
+function wrBindTick(dt){
+  const b=WS.bind,target=b.tg;
+  b.t+=dt;
+  if(!b.hit&&(target.state==='dead'||!enemies.includes(target))){wrDropBind();return}
+  const fade=1-clamp((b.t-b.flight)/.18);
+  if(fade<=0){wrDropBind();return}
+  const progress=clamp(b.t/b.flight),dest=new THREE.Vector3(target.x,.20,target.z);
+  const delta=dest.clone().sub(b.start),length=delta.length();
+  const side=new THREE.Vector3(-delta.z,0,delta.x).normalize(),up=new THREE.Vector3(0,1,0);
+  const count=b.branches.length,width=clamp(length*.11,.30,1.18);
+  function point(i){
+    const u=i/count;
+    return b.start.clone().lerp(dest,u).addScaledVector(side,i%2?-width*Math.sin(Math.PI*u):width*Math.sin(Math.PI*u)).addScaledVector(up,.25*Math.sin(Math.PI*u));
+  }
+  for(const [i,branch] of b.branches.entries()){
+    const a=point(i),z=point(i+1),grow=clamp(progress*count-i);
+    const tip=a.clone().lerp(z,grow),direction=tip.clone().sub(a);
+    branch.visible=grow>0;
+    branch.position.copy(a).add(tip).multiplyScalar(.5);
+    branch.scale.set(fade,Math.max(.01,direction.length()),fade);
+    if(grow>0)branch.quaternion.setFromUnitVectors(up,direction.normalize());
+    for(const [j,thorn] of b.thorns[i].entries()){
+      const sign=j===0?-1:1,spread=side.clone().multiplyScalar(sign*.72).addScaledVector(up,.75+j*.15);
+      thorn.visible=grow>.46;
+      thorn.position.copy(a).lerp(tip,.62+j*.21).addScaledVector(spread,.17);
+      thorn.scale.setScalar(easeOut(grow)*fade);
+      thorn.quaternion.setFromUnitVectors(up,spread.normalize());
+    }
+  }
+  if(progress>=1&&!b.hit){
+    b.hit=true;
+    hitEnemy(target,48,{x:b.start.x,z:b.start.z,kb:0,el:b.el,bonus:1,kind:'skill'});
+    if(target.state!=='dead')wrRoot(target);
+    sfx('root');
+  }
 }
 
 function makeSnare(x, z) {
@@ -152,7 +202,7 @@ function snareTick(dt) {
   const _nova = tryNova;
   tryNova = function () {
     if (WREN === 'B' && P.weapon === 'bow') {
-      if (WS.bind || WS.cine || !P.alive || P.charge < 1 || G.paused) return;
+      if (WS.cine || !P.alive || P.charge < 1 || G.paused) return;
       if (skBusy() || P.roll > 0) { P.qk = 'ULT'; return; }
       P.charge=0;tallyStart(1);P.inv=Math.max(P.inv,2.8);P.lockT=Math.max(P.lockT||0,2.0);P.atkT=-1;
       const tg=enemies.filter(e=>e&&e.state!=='dead'&&e.state!=='spawn').sort((a,b)=>Math.hypot(a.x-P.x,a.z-P.z)-Math.hypot(b.x-P.x,b.z-P.z))[0];
@@ -185,18 +235,7 @@ function snareTick(dt) {
     if (WREN === 'B' && !G.paused && !G.title && P.alive) {
       snareTick(dt);
       for(let i=WS.roots.length-1;i>=0;i--){const q=WS.roots[i];q.t+=dt;q.group.scale.y=Math.min(1,q.t/.24);if(q.t>q.life-.35)q.group.scale.setScalar(Math.max(0,(q.life-q.t)/.35));if(q.t>=q.life||q.target.state==='dead'){q.target.g.remove(q.group);WS.roots.splice(i,1)}}
-      if(WS.bind){
-        const b=WS.bind;b.t+=dt;const wind=Math.min(1,b.t/.18),travel=Math.min(1,Math.max(0,(b.t-.13)/.65));
-        P.face=b.face;hero.g.rotation.y=b.face;armR.rotation.set(-.3-1.35*wind,0,-.15-.22*wind);elR.rotation.set(-.3,0,-.2);spine.rotation.y=-.22*wind;
-        const dest=new THREE.Vector3(b.tg.x,.12,b.tg.z),d=dest.clone().sub(b.start),side=new THREE.Vector3(-d.z,0,d.x).normalize();
-        for(let i=0;i<b.parts.length;i++){
-          const p=b.parts[i],q=Math.floor(i/2)/8,q2=Math.min(1,q+1/8),offset=(i%2?1:-1)*.16;
-          const point=k=>b.start.clone().lerp(dest,k).addScaledVector(side,offset+(Math.floor(k*8)%2?.18:-.18));
-          const a=point(q),z=point(q2);a.y=.12+(i%2)*.10;z.y=.12+(Math.floor(q*8)%2?.42:.05);const dir=z.clone().sub(a);
-          p.visible=travel>q;p.position.copy(a).add(z).multiplyScalar(.5);p.scale.set(1,Math.max(.01,dir.length()*Math.min(1,(travel-q)*8)),1);if(dir.lengthSq()>1e-8)p.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());
-        }
-        if(b.t>=.82||b.tg.state==='dead'){const tg=b.tg;wrDropBind();if(tg.state!=='dead'){wrRoot(tg);hitEnemy(tg,12,{x:P.x,z:P.z,kb:0,el:P.el,bonus:1,kind:'skill'});sfx('root')}}
-      }
+      if(WS.bind)wrBindTick(dt);
       if(WS.cine){
         const c=WS.cine;c.t+=dt;P.inv=Math.max(P.inv,.2);P.atkT=-1;const ch=Math.min(1,c.t/1.6),release=c.t>1.75;
         armL.rotation.set(-1.5,0,0);elL.rotation.set(0,0,0);armR.rotation.set(-1.25-.2*ch,0,-.2-.2*ch);elR.rotation.z=-(.35+1.8*ch);spine.rotation.y=.35*ch;setString(release?0:ch);

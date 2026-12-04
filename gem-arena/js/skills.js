@@ -181,7 +181,7 @@ function fireArrow(tgt){
 
 // roll (dodge with i-frames)
 // no steering, rolling or casting while a finishing blow is playing out
-function heroLocked(){return !!G.bossIntro?.lair||P.lockT>0||!!(typeof KA!=='undefined'&&KA.ult&&KA.ult.type==='F')||(G.mode==='story'&&typeof SS!=='undefined'&&!!(SS.end||(SS.fin&&enemies.includes(SS.fin.e))))}
+function heroLocked(){return solLocked()||!!G.bossIntro?.lair||P.lockT>0||!!(typeof KA!=='undefined'&&KA.ult&&KA.ult.type==='F')||(G.mode==='story'&&typeof SS!=='undefined'&&!!(SS.end||(SS.fin&&enemies.includes(SS.fin.e))))}
 function tryRoll(){if(heroLocked()||!P.alive||P.roll>0||P.rollCD>0||P.stormT>1.2||(G.starCine&&G.starCine.t<1.25))return;let dx=P.vx,dz=P.vz,L=Math.hypot(dx,dz);if(L<.5){dx=Math.sin(P.face);dz=Math.cos(P.face);L=1}
   if(!(typeof KA!=='undefined'&&KA.ult)){P.whirlT=0;P.quakeT=0;P.xT=0;P.dashT=0;P.spinT=0;P.mv=null} /* a roll cancels any skill (not the ultimate): there is always a way out of a gem glint */
   P.rdx=dx/L;P.rdz=dz/L;P.roll=.34;if(P.weapon==='sword')P.p0=poseRead();P.rsp=Math.max(12,moveSP()*1.7);P.rollCD=.95*Math.pow(.7,U.roll);P.rollMax=P.rollCD;P.inv=Math.max(P.inv,.38);P.atkT=-1;if(U.leap&&P.weapon==='bow'){P.tumble=true;ringFx(P.x,P.z,0xf5c76b,.3,2.2,.35,.9);for(let i=0;i<8;i++)ember(P.x+rnd(-.5,.5),rnd(.3,1.4),P.z+rnd(-.5,.5));sfx('burn')}sfx('roll');$('roll').classList.remove('ready')}

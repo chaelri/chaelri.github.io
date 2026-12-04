@@ -134,6 +134,7 @@ G.eagleZ=(G.eagleZ||0)+(U.eagle-(G.eagleZ||0))*(1-Math.exp(-2*dt)); // eagle eye
     if(t<1.75){cp=base.clone().addScaledVector(side,-4.6).addScaledVector(f,1.2);cp.y=1.65;cl=base.clone().addScaledVector(f,.1);cl.y=1.38;fov=40}else{const p=Math.min(1,(t-1.75)/.5);cp=base.clone().addScaledVector(side,-3.2).addScaledVector(f,-4+3*p);cp.y=2;cl=base.clone().addScaledVector(f,4+6*p);cl.y=1;fov=45}
     camera.position.lerp(cp,blend);LK.lerp(cl,blend);camera.lookAt(LK);camera.fov=30+(fov-30)*blend;camera.updateProjectionMatrix();wrenCameraActive=true
   }else if(wrenCameraActive){camera.fov=30;camera.updateProjectionMatrix();wrenCameraActive=false}
+  solCamera(LK);
   sun.position.set(camT.x+16,12,camT.z-4);sun.target.position.copy(camT);
 }
 

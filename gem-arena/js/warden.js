@@ -122,6 +122,35 @@ function buildDuskWarden(h){
     pole.rotation.x=-arm-elbow-lean;
     pole.rotation.z=-spread-.13;
   }
+  const up=new THREE.Vector3(0,1,0),direction=new THREE.Vector3();
+  const bodyRotation=new THREE.Quaternion(),handRotation=new THREE.Quaternion();
+  function pointPole(x,y,z){
+    h.g.getWorldQuaternion(bodyRotation);
+    pole.parent.getWorldQuaternion(handRotation).invert();
+    direction.set(x,y,z).normalize().applyQuaternion(bodyRotation).applyQuaternion(handRotation);
+    pole.quaternion.setFromUnitVectors(up,direction);
+  }
+  function swing(p,hand,heavy){
+    const draw=easeOut(clamp((p-.12)/.20)),sweep=clamp((p-.31)/.28),recovery=easeOut(clamp((p-.67)/.33));
+    const angle=hand*(-1.28*draw+(1.43+1.28*draw)*sweep)*(1-recovery);
+    const torque=angle*(heavy?.52:.37);
+    arms[1].rotation.set(-.95+.30*Math.abs(angle)+.92*recovery,.27,angle*.59+.18);
+    elbows[1].rotation.set(-.43+.27*sweep,0,-torque*.68);
+    arms[0].rotation.set(-.34-.22*draw,0,-.39);
+    elbows[0].rotation.x=-.46;
+    spine.rotation.y=torque;spine.rotation.x=(heavy?.23:.14)*draw*(1-recovery);
+    hips.rotation.y=torque*.51;hips.position.y-=.15*draw*(1-recovery);
+    for(const knee of knees)knee.rotation.x=.38*draw*(1-recovery);
+    pointPole(Math.sin(angle),.025+recovery*.85,Math.cos(angle)*(1-recovery));
+  }
+  function raise(p){
+    const lift=easeOut(clamp(p/.62))*(1-easeOut(clamp((p-.72)/.28)));
+    arms[1].rotation.set(-.15-2.10*lift,0,.23+.23*lift);
+    elbows[1].rotation.set(-.55+.23*lift,0,0);
+    arms[0].rotation.set(-.35*lift,0,-.15-.44*lift);
+    spine.rotation.x=-.21*lift;
+    pointPole(.14*(1-lift),1,.21*(1-lift));
+  }
   show(false);
-  return {show,pose,plant,animate,worldPole};
+  return {show,pose,plant,swing,raise,animate,worldPole,pole};
 }

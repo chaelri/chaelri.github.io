@@ -203,16 +203,29 @@ function showCombo(){const c=$('combo');if(P.combo<3){c.style.opacity=0;return}c
 
 // player HP bar: fill drops at once, a white chunk shows what was lost and drains after a beat, the bar shakes
 let hpGhost=100,hpGhostWait=0;
-function renderHp(){const f=P.hp/P.max*100;$('hpFill').style.width=f+'%';$('hpBar').style.setProperty('--hpn',Math.max(3,Math.round(P.max/20)));$('hpGhost').style.width=Math.max(f,hpGhost/P.max*100)+'%';$('hpT').textContent=Math.ceil(P.hp);$('hpMax').textContent='/ '+P.max;$('hpFill').classList.toggle('low',P.hp<P.max*.3)}
+function renderHp(){
+  const scale=typeof TEAM!=='undefined'&&TEAM.enabled?92:100;
+  const fill=P.hp/P.max*scale;
+  const guard=typeof TEAM==='undefined'?0:teamShield();
+  $('hpFill').style.width=fill+'%';
+  $('hpShield').style.left=fill+'%';$('hpShield').style.width=guard/P.max*scale+'%';
+  $('hpBar').style.setProperty('--hpn',Math.max(3,Math.round(P.max/20)));
+  $('hpGhost').style.width=Math.max(fill,hpGhost/P.max*scale)+'%';
+  $('hpT').textContent=Math.ceil(P.hp);$('hpMax').textContent='/ '+P.max;
+  $('hpFill').classList.toggle('low',P.hp<P.max*.3);
+}
 function hurtPlayer(dmg,fx_,fz,el,noStatus){
-  if(P.inv>0||!P.alive)return;if(P.shield>0){P.shield--;P.inv=.5;SHU.uF.value=1;ringFx(P.x,P.z,0xffffff,.5,2,.3,.9);popNum(P.x,2.6,P.z,'blocked','dot','#e6edf7');sfx('freeze');return}P.hp=Math.max(0,P.hp-dmg);kaelCry();P.inv=.9;P.hurtT=.42;P.atkT=-1;hpGhostWait=.4;
+  if(P.inv>0||!P.alive)return;if(P.shield>0){P.shield--;P.inv=.5;SHU.uF.value=1;ringFx(P.x,P.z,0xffffff,.5,2,.3,.9);popNum(P.x,2.6,P.z,'blocked','dot','#e6edf7');sfx('freeze');return}
+  dmg=teamAbsorb(dmg);
+  if(dmg<=0){P.inv=.32;sfx('freeze');return}
+  P.hp=Math.max(0,P.hp-dmg);kaelCry();P.inv=.9;P.hurtT=.42;P.atkT=-1;hpGhostWait=.4;
   const dx=P.x-fx_,dz=P.z-fz,L=Math.hypot(dx,dz)||1,kb=el==='nature'?12:9;P.kx=dx/L*kb;P.kz=dz/L*kb;shake=.35;hs(.06);hero.play('hurt');
   if(!noStatus){if(el==='fire'){P.burn=2;P.burnTick=.5;P.burnDmg=Math.max(3,Math.round(dmg*.12))}if(el==='water')P.chill=1}
   popNum(P.x,2.6,P.z,'-'+dmg,'me');sfx('hurt');renderHp();
   $('hpBar').animate([{transform:'translateX(0)'},{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'translateX(-4px)'},{transform:'translateX(3px)'},{transform:'translateX(0)'}],{duration:320});
   $('hpFill').animate([{filter:'brightness(3)'},{filter:'brightness(1)'}],{duration:260});
   $('vig').animate([{opacity:.9},{opacity:0}],{duration:520,easing:'ease-out'});
-  if(P.hp<=0&&typeof TEAM!=='undefined'){TEAM.members[TEAM.active].hp=0;const next=Object.keys(TEAM.members).find(k=>k!==TEAM.active&&TEAM.members[k].hp>0);if(next){teamSwitch(next,true);P.inv=1.2;toast('teammate <b>steps in</b>');return}}
+  if(P.hp<=0&&TEAM.enabled){TEAM.members[TEAM.active].hp=0;const next=Object.keys(TEAM.members).find(k=>k!==TEAM.active&&TEAM.members[k].hp>0);if(next){teamSwitch(next,true);P.inv=1.2;toast('teammate <b>steps in</b>');return}}
   if(P.hp<=0){P.alive=false;P.deadT=0;sfx('die');setTimeout(()=>{if(G.mode==='story'){storyLose();return}let best={wave:0,kills:0};try{best=JSON.parse(localStorage.getItem('gemArenaBest')||'{"wave":0,"kills":0}')}catch(er){}
     const nb=G.wave>best.wave||(G.wave===best.wave&&G.kills>best.kills);if(nb){best={wave:G.wave,kills:G.kills};try{localStorage.setItem('gemArenaBest',JSON.stringify(best))}catch(er){}}const gain=runEnded({wave:G.wave,kills:G.kills});
     const st=[['wave',G.wave],['kills',G.kills],['level',P.lv],['best combo',G.best],['time',fmt(G.time)],['damage',fmtBig(G.dmg)]],ups=Object.entries(U).filter(([k,v])=>v);
