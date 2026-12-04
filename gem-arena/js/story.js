@@ -169,7 +169,7 @@ function playDialogue(id){
   const sc=STORY_DLG[id];if(!sc)return Promise.resolve();
   return new Promise(res=>{
     Object.assign(DL,{on:true,sc,id,i:-1,n:0,ty:0,res,spk:null,animT:0});
-    hero.setPalette(skinOf('sword'));hero2.setPalette(skinOf('bow'));setWeapon('sword');setKnight(true);setScout(false);
+    battleWarden.show(false);hero.setPalette(skinOf('sword'));hero2.setPalette(skinOf('bow'));setWeapon('sword');setKnight(true);setScout(false);
     sword.visible=bow.visible=false;backSword.visible=true;backBow.visible=false;
     hero.g.visible=hero2.g.visible=false;for(const k in DL.npc)DL.npc[k].g.visible=false;
     sc.cast.forEach(k=>{const a=actorOf(k);a.g.visible=true;a.g.scale.setScalar(1);a.play('idle')});
@@ -215,22 +215,130 @@ function dlgTick(raw,t){
 }
 $('dlg').addEventListener('click',()=>dlgNext());
 $('dlSkip').addEventListener('click',e=>{e.stopPropagation();dlgEnd()});
-/* character select: the 3D pick scene. Picking (or back) returns to the lobby */
+/* Character select keeps the lineup in the same order as the controls. */
+const PICK_HEROES=[['bow',hero2],['sword',hero],['support',hero3]];
+const PICK_SHORTCUTS=['sword','bow','support'];
+const pickButtons=[...document.querySelectorAll('#cls .cl')];
+const pickerLine=$('cls').querySelector('.clc');
 function showClass(destination='lobby'){
-  G.cls=SV.s.sel.char;
-  hero.setPalette(skinOf('sword'));hero2.setPalette(skinOf('bow'));hero3.setPalette('gold');setKnight(true);setScout(false);
-  if(G.tCls==='bow'){hero2.g.rotation.y=hero.g.rotation.y;hero2.g.position.set(P.x,0,P.z)}
   const from=$(SCR_EL[UI.scr]||'lobby');
-  if(from&&from.style.display!=='none')from.animate([{opacity:1},{opacity:0}],{duration:250}).onfinish=()=>{if(UI.scr==='chars')from.style.display='none'};
+  if(from&&from!==$('cls'))from.style.display='none';
+  battleWarden.show(false);
+  hero.setPalette(skinOf('sword'));
+  hero2.setPalette(skinOf('bow'));
+  hero3.setPalette(skinOf('support'));
+  setWeapon('sword');setScout(false);
   setScr('chars');
-  $('cls').style.display='grid';G.pick=true;G.pk=0;G.pickTo=destination;hero3.g.visible=true;G.clsShown=null;G.clsHot=false;G.clsArm=performance.now()+900;markCls(G.cls);
-  document.querySelectorAll('#cls .cl').forEach(b=>b.classList.remove('on'));
+  $('cls').style.display='grid';
+  G.pick=true;G.pk=0;G.pickTo=destination;G.going=null;G.clsHot=false;G.solPreview=0;G.kaelIntro=SV.s.sel.char==='sword'?2.2:0;
+  G.clsArm=performance.now()+450;
+  markCls(SV.s.sel.char);
+  $('clsTitle').focus({preventScroll:true});
 }
-function pickDone(){const destination=G.pickTo||'lobby';SV.s.sel.char=G.cls;pickCleanup();menuHero();SCR.go(destination)}
-$('clBack').onclick=()=>{G.cls=SV.s.sel.char;pickCleanup();menuHero();$('cls').style.display='none';SCR.go('lobby')};
-function markCls(c){if(G.clsShown!==c){G.clsShown=c;(c==='sword'?hero:c==='bow'?hero2:hero3).play('idle')}G.cls=c;setWeapon(c==='support'?'sword':c);setKnight(c==='sword');setScout(c==='bow');document.querySelectorAll('#cls .cl').forEach(b=>b.classList.toggle('on',b.dataset.c===c))}
-function pickClass(c){if(G.going!=null||!G.pick)return;if(c==='support'){markCls(c);SV.s.sel.char=c;persist();screenWash(()=>pickDone());return}G.goOn=G.clsHot&&G.cls===c&&PK.onc===c?c:null;G.goEnd=null;markCls(c);try{localStorage.setItem('gemArenaCls',c)}catch(e){}SV.s.sel.char=c;persist();G.going=0;const cl=$('cls');cl.animate([{opacity:1},{opacity:0}],{duration:350,fill:'forwards'}).onfinish=a=>{cl.style.display='none';a.target.cancel()}}
-document.querySelectorAll('#cls .cl').forEach(b=>{b.onclick=()=>pickClass(b.dataset.c);b.onpointermove=()=>{if(G.going!=null||performance.now()<G.clsArm||(G.clsHot&&G.cls===b.dataset.c))return;G.clsHot=true;markCls(b.dataset.c)};b.onpointerleave=e=>{if(G.going!=null||e.relatedTarget&&e.relatedTarget.closest&&e.relatedTarget.closest('#cls .cl'))return;G.clsHot=false;G.clsShown=null;b.classList.remove('on')}});
+function pickDone(){
+  const destination=G.pickTo||'lobby';
+  SV.s.sel.char=G.cls;
+  pickCleanup();
+  SCR.go(destination);
+}
+$('clBack').onclick=()=>{
+  G.cls=SV.s.sel.char;
+  pickCleanup();
+  SCR.go('lobby');
+};
+function markCls(c){
+  if(G.cls!==c){G.solPreview=0;G.kaelIntro=0}
+  G.cls=c;
+  for(const button of pickButtons){
+    const active=button.dataset.c===c;
+    button.classList.toggle('on',active);
+    button.setAttribute('aria-current',active?'true':'false');
+  }
+}
+function pickClass(c){
+  if(G.going!=null||!G.pick)return;
+  G.goOn=c==='support'||(G.clsHot&&G.cls===c&&PK.onc===c)?c:null;
+  G.goEnd=null;
+  markCls(c);
+  G.going=0;
+  if(c==='support')G.solPreview=0;
+  $('cls').animate([{opacity:1},{opacity:0}],{duration:350,fill:'forwards',id:'confirmHero'});
+}
+function pickKey(e){
+  const number=['Digit1','Digit2','Digit3'].indexOf(e.code);
+  const current=PICK_HEROES.findIndex(([c])=>c===G.cls);
+  if(e.code==='Escape')$('clBack').click();
+  else if(G.going!=null)return;
+  else if(number>=0)pickClass(PICK_SHORTCUTS[number]);
+  else if(e.code==='ArrowLeft'||e.code==='ArrowRight'){
+    e.preventDefault();
+    const next=(current+(e.code==='ArrowLeft'?2:1))%3;
+    G.clsHot=true;
+    markCls(PICK_HEROES[next][0]);
+    pickButtons[next].focus({preventScroll:true});
+  }else if((e.code==='Enter'||e.code==='Space')&&!e.target.closest?.('button')){
+    e.preventDefault();
+    pickClass(G.cls);
+  }
+}
+for(const button of pickButtons){
+  const c=button.dataset.c;
+  function preview(){
+    if(G.going!=null)return;
+    G.clsHot=true;markCls(c);
+  }
+  button.onclick=()=>pickClass(c);
+  button.onfocus=preview;
+  button.onpointermove=e=>{if(e.pointerType==='mouse'&&performance.now()>=G.clsArm)preview()};
+}
+function pickDistance(){return Math.max(12.5,9*VH()/VW())}
+function tickPicker(raw,t){
+  tickFx(raw);
+  G.pk=Math.min(1,G.pk+raw/.45);
+  G.kaelIntro=Math.max(0,G.kaelIntro-raw);
+  // Layout coordinates stay in landscape even when the phone stage is rotated.
+  const width=pickerLine.offsetWidth;
+  const half=pickDistance()*Math.tan(Math.PI/12)*VW()/VH();
+  const spacing=half*2*width/VW()/3;
+  const offset=half*2*((pickerLine.offsetLeft+width/2)/VW()-.5);
+  const rx=Math.cos(YAW),rz=-Math.sin(YAW);
+  const leaving=G.going!=null;
+  for(const [index,[c,h]] of PICK_HEROES.entries()){
+    const selected=G.cls===c,acting=leaving?G.goOn===c:selected&&(G.clsHot||(c==='sword'&&G.kaelIntro>0));
+    const delay=G.goOn==='support'?WARDEN_PLANT_TIME:0;
+    const travel=leaving?ease(clamp((G.going-delay)/.7)):0;
+    const slide=offset+(index-1)*spacing*(selected?1-travel:1);
+    h.g.visible=true;
+    const forward=c==='sword'?.9:0;
+    h.g.position.set(P.x+rx*slide+Math.sin(YAW)*forward,0,P.z+rz*slide+Math.cos(YAW)*forward);
+    h.g.scale.setScalar((.88+.12*PKE())*(selected?1.06:1-travel*.36));
+    const angle=c==='bow'?(acting?-Math.PI/2:-.52):c==='support'?.52:0;
+    h.g.rotation.y=angLerp(h.g.rotation.y,YAW+angle*(1-travel),1-Math.exp(-10*raw));
+    h.update(raw);
+    if(c==='support'){
+      const previous=G.solPreview;
+      if(acting)G.solPreview=Math.min(WARDEN_PLANT_TIME,previous+raw);
+      if(acting&&previous<WARDEN_PLANT_TIME){
+        pickWarden.plant(G.solPreview,t);
+        if(previous<WARDEN_HIT&&G.solPreview>=WARDEN_HIT){
+          ringFx(h.g.position.x,h.g.position.z,0xb594fa,.3,2.7,.45,.9);
+          sfx('slam');
+        }
+      }else pickWarden.pose(t);
+    }
+    else pickPose(h,c,acting,t);
+  }
+  bow.visible=false;
+  if(leaving){
+    G.going+=raw;
+    if(G.goEnd===null){
+      const cycle=G.goOn==='sword'?3.4:2.4;
+      const finish=G.goOn==='sword'?2.2:2.4;
+      G.goEnd=G.goOn==='support'?WARDEN_PLANT_TIME+.7:G.goOn?Math.max(.7,finish-(t-(PK.t0||0))%cycle):.7;
+    }
+    if(G.going>=G.goEnd)pickDone();
+  }
+}
 let meWas=null,meSel=null;
 function toggleMe(){$('me').classList.contains('on')?closeMe():openMe()}
 function openMe(){if(G.title||!P.alive||$('lvl').style.display==='grid'||$('pause').style.display==='grid')return;meWas=G.paused;G.paused=true;keys.clear();joy.x=joy.y=0;meSel=null;$('me').classList.add('on');renderMe()}

@@ -104,7 +104,7 @@ function playCutscene(id){
     cutInit();if(CTS.set){scene.remove(CTS.set.g);scene.remove(CTS.set.sm);CTS.set=null}
     Object.assign(CTS,{on:true,T:0,ts:1,res,ci:0,crackT:-1,jumped:false,landed:false,fin:false,done:false,follow:null,snap:null,blend:null,o:{x:P.x,z:P.z}});
     CTS.kp.copy(cW(0,10,6.2));cutBuild();
-    hero.setPalette(skinOf('sword'));setWeapon('sword');setKnight(true);setScout(false);sword.visible=bow.visible=false;backSword.visible=true;backBow.visible=false;
+    battleWarden.show(false);hero.setPalette(skinOf('sword'));setWeapon('sword');setKnight(true);setScout(false);sword.visible=bow.visible=false;backSword.visible=true;backBow.visible=false;
     hero.g.visible=true;hero2.g.visible=false;for(const k in DL.npc)DL.npc[k].g.visible=false;hero.g.scale.setScalar(1);hero.play('idle');
     document.body.classList.add('cut');document.querySelector('#dlg .dlC').style.opacity=0;SCR.go('dlg');
     cutStep(1/60);

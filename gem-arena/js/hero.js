@@ -5,7 +5,7 @@ const hero=buildGemChibi({palette:palKey,joints:true});scene.add(hero.g);
 hero.g.traverse(o=>{if(o.isMesh&&o.material.isShaderMaterial)o.castShadow=true});
 // hero pick: a second chibi holding the bow stands beside the swordsman
 const hero2=buildGemChibi({palette:'cyan',joints:true});hero2.g.visible=false;scene.add(hero2.g);hero2.g.traverse(o=>{if(o.isMesh)o.castShadow=true});
-const hero3=buildGemChibi({palette:'gold',joints:true});hero3.g.visible=false;scene.add(hero3.g);hero3.g.traverse(o=>{if(o.isMesh)o.castShadow=true});
+const hero3=buildGemChibi({palette:'amethyst',joints:true});hero3.g.visible=false;scene.add(hero3.g);hero3.g.traverse(o=>{if(o.isMesh)o.castShadow=true});
 const{arms,legs,spine,neck,flip,air,knees,elbows,hips}=hero.parts,armL=arms[0],armR=arms[1],elL=elbows[0],elR=elbows[1];
 const FLASH=hero.mats[0][0].uniforms.uFlash,HAND=-armR.userData.lowerLen-.02;
 const bladeM=gemMat('#ffc2a0','#b8401a',1.4),coreM=new THREE.MeshBasicMaterial({color:0xff7a45,transparent:true,opacity:.6,blending:THREE.AdditiveBlending,depthWrite:false});
@@ -31,7 +31,7 @@ function hullGeo(g){let h=HG.get(g);if(h)return h;const src=g.index?g.toNonIndex
     nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,mx=(ax+bx+cx)/3-c.x,my=(ay+by+cy)/3-c.y,mz=(az+bz+cz)/3-c.z;
     if(nx*mx+ny*my+nz*mz<0){p[i+3]=cx;p[i+4]=cy;p[i+5]=cz;p[i+6]=bx;p[i+7]=by;p[i+8]=bz}}
   h=new THREE.BufferGeometry();h.setAttribute('position',new THREE.BufferAttribute(p,3));HG.set(g,h);return h}
-function addHull(m,w,mt,extra=1){if(!m.isMesh||!m.material.isShaderMaterial||m.userData.hull)return;m.geometry.computeBoundingBox();const bb=m.geometry.boundingBox,c=bb.getCenter(new THREE.Vector3()),h=bb.getSize(new THREE.Vector3()).multiplyScalar(.5),sc=m.scale;
+function addHull(m,w,mt,extra=1,opaque=false){if(!m.isMesh||(!opaque&&!m.material.isShaderMaterial)||m.userData.hull)return;m.geometry.computeBoundingBox();const bb=m.geometry.boundingBox,c=bb.getCenter(new THREE.Vector3()),h=bb.getSize(new THREE.Vector3()).multiplyScalar(.5),sc=m.scale;
   const k=new THREE.Vector3(1+w/Math.max(h.x*Math.abs(sc.x)*extra,.05),1+w/Math.max(h.y*Math.abs(sc.y)*extra,.05),1+w/Math.max(h.z*Math.abs(sc.z)*extra,.05));
   stampM(m.material);const hl=new THREE.Mesh(hullGeo(m.geometry),mt);hl.renderOrder=3;hl.scale.copy(k);hl.position.set(c.x*(1-k.x),c.y*(1-k.y),c.z*(1-k.z));m.add(hl);m.userData.hull=hl}
 // bloom motes: drifting light specks around the player (HDR colour = the bloom pass turns them into soft glints)
@@ -86,6 +86,7 @@ function dressScout(h){const out=[],{neck,spine,hips,arms,legs}=h.parts;
  return out}
 const scoutGear=dressScout(hero);dressScout(hero2);
 const setScout=on=>scoutGear.forEach(o=>o.visible=on);
+const battleWarden=buildDuskWarden(hero),pickWarden=buildDuskWarden(hero3);pickWarden.show(true);
 {const ms=[];for(const h of[hero,hero2,hero3])h.g.traverse(o=>{if(o.isMesh&&o.material.isShaderMaterial)ms.push(o)});ms.forEach(o=>addHull(o,.1,OL_BLACK))} // black outline on the hero gems + gear
 const bow=new THREE.Group();bow.position.set(0,HAND,0);elL.add(bow);
 const bowPts=[];for(let i=0;i<=12;i++){const th=-1.15+2.3*i/12;bowPts.push(new THREE.Vector3(0,-(Math.cos(th)-.75)*.32,Math.sin(th)*.62))}
