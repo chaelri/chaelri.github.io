@@ -105,7 +105,7 @@ async function storyPlay(id,withDlg){
   finClear();
   const i=stIdx(id);if(!isOpen(i)||SS.busy)return;SS.busy=true;audio();
   SS.st=STAGES[i];SS.sel=i;SV.s.story.cur=id;persist();
-  const d=doneOf(id),selected=SV.s.sel.char==='bow'?'bow':'sword';academySet(true);kaelMode(selected==='sword');G.cls=selected; // the selected hero carries their own kit into the stage
+  const d=doneOf(id),selected=['sword','bow','support'].includes(SV.s.sel.char)?SV.s.sel.char:'sword';academySet(true);kaelMode(selected==='sword');G.cls=selected; // the selected hero carries their own kit into the stage
 
   const cut=id==='1-1'&&withDlg&&(CTS.force||!(d&&d.n));
   if(cut)await playCutscene(id);else if(withDlg&&!(d&&d.n)&&STORY_DLG[id+'.pre'])await playDialogue(id+'.pre');
@@ -216,20 +216,20 @@ function dlgTick(raw,t){
 $('dlg').addEventListener('click',()=>dlgNext());
 $('dlSkip').addEventListener('click',e=>{e.stopPropagation();dlgEnd()});
 /* character select: the 3D pick scene. Picking (or back) returns to the lobby */
-function showClass(){
+function showClass(destination='lobby'){
   G.cls=SV.s.sel.char;
-  hero.setPalette(skinOf('sword'));hero2.setPalette(skinOf('bow'));setKnight(true);setScout(false);
+  hero.setPalette(skinOf('sword'));hero2.setPalette(skinOf('bow'));hero3.setPalette('gold');setKnight(true);setScout(false);
   if(G.tCls==='bow'){hero2.g.rotation.y=hero.g.rotation.y;hero2.g.position.set(P.x,0,P.z)}
   const from=$(SCR_EL[UI.scr]||'lobby');
   if(from&&from.style.display!=='none')from.animate([{opacity:1},{opacity:0}],{duration:250}).onfinish=()=>{if(UI.scr==='chars')from.style.display='none'};
   setScr('chars');
-  $('cls').style.display='grid';G.pick=true;G.pk=0;G.pickTo='lobby';G.clsShown=null;G.clsHot=false;G.clsArm=performance.now()+900;markCls(G.cls);
+  $('cls').style.display='grid';G.pick=true;G.pk=0;G.pickTo=destination;hero3.g.visible=true;G.clsShown=null;G.clsHot=false;G.clsArm=performance.now()+900;markCls(G.cls);
   document.querySelectorAll('#cls .cl').forEach(b=>b.classList.remove('on'));
 }
-function pickDone(){SV.s.sel.char=G.cls;pickCleanup();menuHero();SCR.go('lobby')}
+function pickDone(){const destination=G.pickTo||'lobby';SV.s.sel.char=G.cls;pickCleanup();menuHero();SCR.go(destination)}
 $('clBack').onclick=()=>{G.cls=SV.s.sel.char;pickCleanup();menuHero();$('cls').style.display='none';SCR.go('lobby')};
-function markCls(c){if(G.clsShown!==c){G.clsShown=c;(c==='sword'?hero:hero2).play('idle');(c==='sword'?hero2:hero).play('idle')}G.cls=c;setWeapon(c);setKnight(true);setScout(false);document.querySelectorAll('#cls .cl').forEach(b=>b.classList.toggle('on',b.dataset.c===c))}
-function pickClass(c){if(G.going!=null||!G.pick)return;G.goOn=G.clsHot&&G.cls===c&&PK.onc===c?c:null;G.goEnd=null;markCls(c);try{localStorage.setItem('gemArenaCls',c)}catch(e){}SV.s.sel.char=c;persist();G.going=0;const cl=$('cls');cl.animate([{opacity:1},{opacity:0}],{duration:350,fill:'forwards'}).onfinish=a=>{cl.style.display='none';a.target.cancel()}}
+function markCls(c){if(G.clsShown!==c){G.clsShown=c;(c==='sword'?hero:c==='bow'?hero2:hero3).play('idle')}G.cls=c;setWeapon(c==='support'?'sword':c);setKnight(c==='sword');setScout(c==='bow');document.querySelectorAll('#cls .cl').forEach(b=>b.classList.toggle('on',b.dataset.c===c))}
+function pickClass(c){if(G.going!=null||!G.pick)return;if(c==='support'){markCls(c);SV.s.sel.char=c;persist();screenWash(()=>pickDone());return}G.goOn=G.clsHot&&G.cls===c&&PK.onc===c?c:null;G.goEnd=null;markCls(c);try{localStorage.setItem('gemArenaCls',c)}catch(e){}SV.s.sel.char=c;persist();G.going=0;const cl=$('cls');cl.animate([{opacity:1},{opacity:0}],{duration:350,fill:'forwards'}).onfinish=a=>{cl.style.display='none';a.target.cancel()}}
 document.querySelectorAll('#cls .cl').forEach(b=>{b.onclick=()=>pickClass(b.dataset.c);b.onpointermove=()=>{if(G.going!=null||performance.now()<G.clsArm||(G.clsHot&&G.cls===b.dataset.c))return;G.clsHot=true;markCls(b.dataset.c)};b.onpointerleave=e=>{if(G.going!=null||e.relatedTarget&&e.relatedTarget.closest&&e.relatedTarget.closest('#cls .cl'))return;G.clsHot=false;G.clsShown=null;b.classList.remove('on')}});
 let meWas=null,meSel=null;
 function toggleMe(){$('me').classList.contains('on')?closeMe():openMe()}

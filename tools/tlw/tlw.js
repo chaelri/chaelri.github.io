@@ -80,7 +80,7 @@
     if (!b) return;
     const k = b.dataset.pick;
     if (picks.has(k)) picks.delete(k);
-    else { if (!multi) picks.clear(); picks.add(k); }
+    else { if (!multi) picks.clear(); else if(b.dataset.pickGroup)btns().filter(x=>x.dataset.pickGroup===b.dataset.pickGroup).forEach(x=>picks.delete(x.dataset.pick)); picks.add(k); }
     refresh();
   });
   note.addEventListener("input", refresh);

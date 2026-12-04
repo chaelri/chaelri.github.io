@@ -141,7 +141,7 @@ body.hpS3 #hpFill,body.hpS4 #hpFill,body.hpS5 #hpFill,body.hpS7 #hpFill{backgrou
 .num.resist{font-size:22px;color:#D9CFBF}
 .num.dot{font-size:22px}
 .num.acc{font-size:38px;color:#ffe7a8}
-.num.total{font-size:61px;color:#F5C76B;text-shadow:0 4px 18px rgba(60,40,0,.75),0 1px 2px rgba(0,0,0,.5)}.num.total small{display:block;font:600 12px/1 Fredoka,sans-serif;letter-spacing:.15em;text-transform:uppercase;color:#FFF8EC;margin-bottom:4px}
+.num.total{font-size:61px;color:#F5C76B;text-shadow:0 2px 8px rgba(40,30,10,.8),0 4px 18px rgba(40,30,10,.6)}.num.total small{display:block;font:600 12px/1 Fredoka,sans-serif;letter-spacing:.15em;text-transform:uppercase;color:#FFF8EC;margin-bottom:4px}
 .num.me{font-size:38px;color:#ff7a8a}
 .num.heal{font-size:30px;color:var(--green)}
 #toast{position:fixed;top:22%;left:0;right:0;text-align:center;font:400 italic 61px/1 'Editors Note',serif;color:#fff;opacity:0;pointer-events:none;text-shadow:0 4px 24px rgba(0,0,0,.6)}
@@ -448,12 +448,16 @@ body.barG .rb.nova.full{animation:gemPulse 1s ease-in-out infinite alternate}
 #title #play{height:auto;padding:8px 16px;border:0;border-radius:0;background:none;box-shadow:none;color:#FFF8EC;font:600 38px/1 Fredoka,sans-serif;letter-spacing:.04em;text-shadow:0 3px 0 rgba(74,56,40,.6),0 0 16px rgba(40,30,10,.5)}
 @container stage (max-width:760px){#title h1{font-size:72px}#title h1 .mark{width:48px;height:58px}#title .sw2{gap:16px;height:56px}#title .sw2 button{width:32px;height:38px}#title #play{font-size:24px}}
 body.titling #roll,body.titling #nova,body.titling #acts{display:none!important}
+#teamSwitch{position:fixed;right:16px;top:35%;z-index:12;display:none;flex-direction:column;gap:8px}#teamSwitch button{position:relative;overflow:hidden;min-width:120px;min-height:44px;background:#f6f0e1;color:#34271d;border:3px solid #1c1315;border-radius:13px;font:700 15px Fredoka,sans-serif;cursor:pointer;box-shadow:0 4px 0 #1c1315}#teamSwitch button.on{background:#f5c76b}#teamSwitch i{position:absolute;bottom:0;left:0;height:4px;background:#f0506b}
+#supportSkills{position:fixed;right:16px;bottom:100px;z-index:12;display:none;gap:8px}#supportSkills button{min-height:44px;padding:8px;border:3px solid #1c1315;border-radius:13px;background:#f5c76b;color:#1c1315;font:700 15px Fredoka,sans-serif;cursor:pointer}#supportSkills button:disabled{opacity:.45}
+@media(max-width:760px){#teamSwitch{right:8px;top:16%;gap:4px}#teamSwitch button{min-width:72px;font-size:12px;min-height:40px}#teamSwitch b{display:none}#supportSkills{right:8px;bottom:66px}#supportSkills button{font-size:12px;min-height:40px}}
+
 
 /* cinematic letterbox + title (starfall) */
 #lbox{position:fixed;inset:0;pointer-events:none;z-index:30}#lbox i{position:absolute;left:0;right:0;height:0;background:#120c06;transition:height .45s cubic-bezier(.2,.8,.2,1)}#lbox i:first-child{top:0}#lbox i:last-child{bottom:0}
 #lbox.on i,body.moss-reveal #lbox i{height:11cqh}
 body.moss-reveal :is(#boss,#hud,#stats,#acts,#nova,#roll,#toast,#wvB,#stB,#skills,#combo){visibility:hidden}
-#cinT{position:fixed;left:0;right:0;bottom:3cqh;text-align:center;z-index:31;pointer-events:none;opacity:0;font:400 italic 38px/1 'Editors Note',serif;color:#F5C76B;letter-spacing:.25em;text-shadow:0 2px 12px rgba(40,30,10,.6)}
+#cinT{position:fixed;left:0;right:0;bottom:3cqh;text-align:center;z-index:31;pointer-events:none;opacity:0;font:400 italic 38px/1 'Editors Note',serif;color:#F5C76B;letter-spacing:.25em;text-shadow:0 2px 8px rgba(40,30,10,.8),0 4px 18px rgba(40,30,10,.6)}
 @media (pointer:coarse),(max-width:760px){#cinT{font-size:38px}}
 /* wave banner + monsters left */
 #wvL{display:block;font:600 12px/1 Fredoka,sans-serif;letter-spacing:.06em;color:#FFF8EC;margin-top:6px;font-style:normal;white-space:nowrap;text-shadow:0 1px 1px rgba(40,30,10,.25)}
@@ -538,6 +542,10 @@ body:not(.ready) #title #play{visibility:hidden}
   #modes{place-items:center;background:radial-gradient(ellipse 80% 70% at 50% 50%,rgba(30,20,12,.62),rgba(30,20,12,.35))}
   #modes .mdW{margin-right:0}
 }
+/* character select: three teammates share the stage */
+#cls .clc{max-width:1100px}
+#cls .clk{flex:1}
+@container stage (max-width:760px){#cls .clc{gap:0}#cls .cl{padding-left:4px;padding-right:4px}#cls .cl b{font-size:24px}#cls .cl span{font-size:12px}}
 /* character select: one column per hero */
 #cls .clk{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;padding-bottom:calc(13cqh + 16px)}
 #cls .clk .cl{flex:1;width:100%;padding-bottom:16px}
@@ -694,6 +702,7 @@ body[data-scr=dlg] #snd{display:none} /* skip sits where the sound button is */
 <div id="cls" class="overlay"><div class="clw"><h2>choose your <b>hero</b></h2><div class="clc">
 <div class="clk"><button class="cl" data-c="sword"><kbd>1</kbd><b>swordsman</b><span>close range. wide slashes, sword skills and a gem nova that grows with your blade.</span></button></div>
 <div class="clk"><button class="cl" data-c="bow"><kbd>2</kbd><b>wren</b><span>long range. piercing shot, binding roots and a charged bow ultimate.</span></button></div>
+<div class="clk"><button class="cl" data-c="support"><kbd>3</kbd><b>standard bearer</b><span>rally flag, binding roots and a healing cry that stays with your team.</span></button></div>
 </div><button class="back" id="clBack">back</button></div></div>
 <div id="lobby" class="overlay"><div class="lbC"><button class="gb pri" id="lbPlay">play</button><button class="gb" id="lbChar">characters</button><button class="gb" id="lbSet">settings</button></div></div>
 <div id="modes" class="overlay"><div class="mdW"><h2>choose a <b>mode</b></h2><div class="mdC"><button class="md" id="mdSurv"><span class="mg"></span><b>survival</b><small id="mdBest"></small></button><button class="md" id="mdStory"><span class="mg"></span><b>story</b><small id="mdProg"></small></button></div><button class="back" id="mdBack">back</button></div></div>
@@ -714,7 +723,7 @@ body[data-scr=dlg] #snd{display:none} /* skip sits where the sound button is */
 <script type="module">
 import * as THREE from 'three';
 import { buildGemChibi, tickGems, gemGeo, gemMat, gemInstMat, DIM, PALS } from './gem-chibi.js?v=bloom2';
-import { loadSave, writeSave } from './meta/save.js?v=2';
+import { loadSave, writeSave } from './meta/save.js?v=4';
 import { survivalShards, storyReward, recordStage, grant, unlocked } from './meta/economy.js?v=1';
 import { CHAPTER, STAGES, CAST, DLG as STORY_DLG } from './story/ch1.js?v=5';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -727,15 +736,15 @@ Object.assign(window,{THREE,buildGemChibi,tickGems,gemGeo,gemMat,gemInstMat,DIM,
 </script>
 <script defer src="./js/core.js?v=6"></script>
 <script defer src="./js/world.js?v=6"></script>
-<script defer src="./js/hero.js?v=2"></script>
+<script defer src="./js/hero.js?v=5"></script>
 <script defer src="./js/enemies.js?v=16"></script>
-<script defer src="./js/combat.js?v=20"></script>
+<script defer src="./js/combat.js?v=22"></script>
 <script defer src="./js/moves.js?v=3"></script>
 <script defer src="./js/skills.js?v=14"></script>
-<script defer src="./js/game.js?v=7"></script>
-<script defer src="./js/story.js?v=31"></script>
+<script defer src="./js/game.js?v=13"></script>
+<script defer src="./js/story.js?v=34"></script>
 <script defer src="./js/cutscene.js?v=7"></script>
-<script defer src="./js/kael.js?v=63"></script>
+<script defer src="./js/kael.js?v=64"></script>
 <script defer src="./js/academy.js?v=7"></script>
 <script defer src="./js/route.js?v=27"></script>
 <style>/* cutscene subtitle card: same look as the skill cards (cream, squircle, tan edge, bold lowercase title), not clickable */
@@ -747,16 +756,17 @@ body.cut #dlg .dlA{display:none}
 body.nolv #lvB,body.nolv #lvT,body.nolv #xpT,body.nolv #xpBar{display:none!important} /* story: no level-ups, so no level or xp readouts */
 @media(max-width:600px){body.cut #dlg .dlC{padding:24px 32px;border-radius:38px}body.cut #dlN{font-size:24px}body.cut #dlT{font-size:16px}}</style>
 
-<script defer src="./js/update.js?v=29"></script>
-<script defer src="./js/camera.js?v=7"></script>
+<script defer src="./js/update.js?v=32"></script>
+<script defer src="./js/camera.js?v=9"></script>
 <script defer src="./js/xray.js?v=3"></script>
 <script defer src="./js/finisher.js?v=6"></script>
 <script defer src="./js/zoo.js?v=1"></script>
 <script defer src="./js/balert.js?v=3"></script>
 <script defer src="./js/victory.js?v=10"></script>
 <script defer src="./js/bosslab.js?v=1"></script>
-<script defer src="./js/main.js?v=5"></script>
-<script defer src="./js/wren.js?v=3"></script>
+<script defer src="./js/main.js?v=10"></script>
+<script defer src="./js/wren.js?v=4"></script>
+<script defer src="./js/team.js?v=6"></script>
 <style>/* HUD bars = the enemy head-bar look (Charlie 2026-12-02): square, thick dark outline, flat fill on a dark maroon track */
 body #hpBar,body #bossBar{border-radius:0!important;clip-path:none!important;-webkit-mask:none!important;mask:none!important;transform:none!important;background:rgba(28,19,21,.3)!important;border:4px solid #1c1315; /* faint tint (tlw A): an empty bar still reads as a container, ground still visible */box-shadow:none!important;box-sizing:border-box;height:22px!important;overflow:hidden}
 body #hpBar::after{display:none!important}

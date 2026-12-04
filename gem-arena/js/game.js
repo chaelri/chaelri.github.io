@@ -55,14 +55,23 @@ ringFx(px+Math.sin(fa)*.9,pz+Math.cos(fa)*.9,0xffffff,.3,2,.35,.9);
   sp.needsUpdate=true}
 function startGame(){G.keepRocks=!!G.title; // the rocks from the hero picker stay put into the run
   setTimeout(()=>{if(!G.title)waveBanner(1)},1300);
-  hero.g.visible=true;hero.setPalette(skinOf(G.cls));leaveMenus();$('xF').style.display='none';flyA.visible=false;sword.userData.r.rotation.set(Math.PI/2-.5,0,0);G.pick=false;hero2.g.visible=false;hero.g.scale.setScalar(1);{const tD=camDist(),gD=(VW()<VH()?34:24)*(1+.22*(G.eagleZ||0));G.intro0=clamp(tD/gD,.3,1)}G.intro=0;document.body.classList.add('intro');setTimeout(()=>document.body.classList.remove('intro'),2200);backSword.visible=backBow.visible=false;$('title').style.display='none';$('cls').style.display='none';G.title=false;document.body.classList.remove('titling');reset();P.face=YAW;setWeapon(G.cls);P.idleT=1;sword.visible=bow.visible=false;backSword.visible=G.cls==='sword';backBow.visible=G.cls==='bow'} // start with the weapon already on the back (no flash in hand)
+  hero.g.visible=true;hero3.g.visible=false;hero.setPalette(skinOf(G.cls));leaveMenus();$('xF').style.display='none';flyA.visible=false;sword.userData.r.rotation.set(Math.PI/2-.5,0,0);G.pick=false;hero2.g.visible=false;hero.g.scale.setScalar(1);{const tD=camDist(),gD=(VW()<VH()?34:24)*(1+.22*(G.eagleZ||0));G.intro0=clamp(tD/gD,.3,1)}G.intro=0;document.body.classList.add('intro');setTimeout(()=>document.body.classList.remove('intro'),2200);backSword.visible=backBow.visible=false;$('title').style.display='none';$('cls').style.display='none';G.title=false;document.body.classList.remove('titling');reset();P.face=YAW;setWeapon(G.cls);P.idleT=1;sword.visible=bow.visible=false;backSword.visible=G.cls==='sword';backBow.visible=G.cls==='bow'} // start with the weapon already on the back (no flash in hand)
 /* ================= menus: landing, lobby, character select, mode select =================
    G.title stays true on every menu screen, so the run code's G.title guards keep working.
    UI.scr names the screen (body[data-scr] mirrors it for CSS). G.mode is set when a run starts. */
 const UI={scr:null};
 const SCR_EL={landing:'title',lobby:'lobby',chars:'cls',modes:'modes',story:'story',sres:'sres',dlg:'dlg'};
+let titleEnemySet=[];
+function titleEnemies(on){
+  for(const e of titleEnemySet){scene.remove(e.g);const i=enemies.indexOf(e);if(i>=0)enemies.splice(i,1)}titleEnemySet=[];
+  if(!on)return;
+  const side=new THREE.Vector3(Math.cos(YAW),0,-Math.sin(YAW)),front=new THREE.Vector3(Math.sin(YAW),0,Math.cos(YAW));
+  for(const [type,el,s,d] of [['bouncer','fire',-4.7,-4],['bouncer','nature',4.7,-4],['shard','water',0,-6]]){
+    const x=P.x+side.x*s+front.x*d,z=P.z+side.z*s+front.z*d;spawnEnemy(type,x,z,el,{elite:false});const e=enemies[enemies.length-1];e.g.position.y=0;e.g.scale.setScalar(.75);e.state='idle';e.bar.visible=false;titleEnemySet.push(e)
+  }
+}
 G.cls=SV.s.sel.char;
-function skinOf(c){return c==='bow'?'cyan':'rose'}
+function skinOf(c){return c==='bow'?'cyan':c==='support'?'gold':'rose'}
 function persist(){if(!SV.ro)writeSave(STORE,SV.s,Date.now())}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)persist()});
 function runEnded(r){
@@ -78,20 +87,20 @@ function setScr(id){UI.scr=id;if(id)document.body.dataset.scr=id;else delete doc
 /* the pick scene leaves both chibis posed: put the menu hero back */
 function pickCleanup(){
   G.pick=false;G.pk=0;G.going=null;G.goOn=null;G.pickTo=null;
-  hero.g.visible=true;hero2.g.visible=false;hero.g.scale.setScalar(1);hero2.g.scale.setScalar(1);
+  hero.g.visible=true;hero2.g.visible=false;hero3.g.visible=false;hero.g.scale.setScalar(1);hero2.g.scale.setScalar(1);hero3.g.scale.setScalar(1);
   $('xF').style.display='none';flyA.visible=false;nock2.visible=false;sword.userData.r.rotation.set(Math.PI/2-.5,0,0);
 }
-function menuHero(){G.tCls=G.cls;hero.setPalette(skinOf(G.cls));setWeapon(G.cls);hero.play('idle3')}
+function menuHero(){G.tCls=G.cls;hero.setPalette(skinOf(G.cls));setWeapon(G.cls==='support'?'sword':G.cls);if(G.cls==='support'){setKnight(false);sword.visible=false;backSword.visible=false}hero.play('idle3')}
 /* the state half of the old showTitle: no run, menus up, the hero idles in the arena */
 function enterMenus(){
   ENV.setMossGround(false);
   academySet(false);kaelMode(false);
   reset(true);closeMe();if($('settings').style.display==='grid')closeSettings();
-  pickCleanup();TM.g.visible=TM.chev.visible=false;bubble.visible=buffRing.visible=false;
+  pickCleanup();hero2.play('idle2');hero3.play('idle3');TM.g.visible=TM.chev.visible=false;bubble.visible=buffRing.visible=false;
   G.title=true;G.mode=null;document.body.classList.add('titling');G.paused=true;
   menuHero();
 }
-function leaveMenus(){for(const k in SCR_EL)$(SCR_EL[k]).style.display='none';setScr(null)}
+function leaveMenus(){for(const k in SCR_EL)$(SCR_EL[k]).style.display='none';titleEnemies(false);setScr(null)}
 function toLobby(){enterMenus();SCR.go('lobby')}
 /* screen pieces build in: rise 16px + fade, 60 ms stagger (Web Animations, so OS reduce-motion does not hide it) */
 function riseIn(el){
@@ -101,13 +110,17 @@ let washBusy=false;
 function screenWash(next){
   if(washBusy)return;
   const sheet=$('screenWash');washBusy=true;sheet.style.visibility='visible';
-  const a=sheet.animate([{clipPath:'inset(100% 0 0 0)'},{clipPath:'inset(0 0 0 0)',offset:.44},{clipPath:'inset(0 0 100% 0)'}],{duration:1050,easing:'cubic-bezier(.7,0,.2,1)'});
+  const wash=new URLSearchParams(location.search).get('menuWash')||'A';
+  const frames=wash==='B'?[{clipPath:'inset(0 50% 0 50%)'},{clipPath:'inset(0 0 0 0)',offset:.44},{clipPath:'inset(0 50% 0 50%)'}]:wash==='C'?[{clipPath:'circle(0% at 50% 50%)'},{clipPath:'circle(150% at 50% 50%)',offset:.44},{clipPath:'circle(0% at 50% 50%)'}]:[{clipPath:'inset(100% 0 0 0)'},{clipPath:'inset(0 0 0 0)',offset:.44},{clipPath:'inset(0 0 100% 0)'}];
+  const a=sheet.animate(frames,{duration:1050,easing:'cubic-bezier(.7,0,.2,1)'});
   setTimeout(next,460);a.onfinish=()=>{sheet.style.visibility='hidden';washBusy=false};
 }
 const SCR={
   go(id){
     for(const k in SCR_EL)if(k!==id)$(SCR_EL[k]).style.display='none';
     setScr(id);
+    if(id==='landing'||titleEnemySet.length)titleEnemies(id==='landing');
+    if(id==='landing'){hero.setPalette('rose');setWeapon('sword');setKnight(true);setScout(false)}else if(id==='lobby')menuHero();
     const el=$(SCR_EL[id]);el.style.display='grid';
     if(id==='modes')renderModes();
     if(id==='story')renderStory();
@@ -142,8 +155,8 @@ function landscapeLock(){
 function landingTap(){if(UI.scr!=='landing')return;audio();landscapeLock();screenWash(()=>SCR.go('lobby'))}
 $('title').addEventListener('click',landingTap);
 $('play').animate([{opacity:1,transform:'scale(1)'},{opacity:.55,transform:'scale(.96)'},{opacity:1,transform:'scale(1)'}],{duration:1600,iterations:Infinity});
-$('lbPlay').onclick=()=>{audio();screenWash(()=>SCR.go('modes'))};
-$('lbChar').onclick=()=>{audio();screenWash(()=>showClass())};
+$('lbPlay').onclick=()=>{audio();screenWash(()=>showClass('modes'))};
+$('lbChar').onclick=()=>{audio();screenWash(()=>showClass('lobby'))};
 $('lbSet').onclick=()=>{audio();openSettings()};
 $('toLobby').onclick=()=>toLobby();
 /* mode select: survival = the endless arena, story = locked until chapter 1 ships */

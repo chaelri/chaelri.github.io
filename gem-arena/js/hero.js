@@ -5,6 +5,7 @@ const hero=buildGemChibi({palette:palKey,joints:true});scene.add(hero.g);
 hero.g.traverse(o=>{if(o.isMesh&&o.material.isShaderMaterial)o.castShadow=true});
 // hero pick: a second chibi holding the bow stands beside the swordsman
 const hero2=buildGemChibi({palette:'cyan',joints:true});hero2.g.visible=false;scene.add(hero2.g);hero2.g.traverse(o=>{if(o.isMesh)o.castShadow=true});
+const hero3=buildGemChibi({palette:'gold',joints:true});hero3.g.visible=false;scene.add(hero3.g);hero3.g.traverse(o=>{if(o.isMesh)o.castShadow=true});
 const{arms,legs,spine,neck,flip,air,knees,elbows,hips}=hero.parts,armL=arms[0],armR=arms[1],elL=elbows[0],elR=elbows[1];
 const FLASH=hero.mats[0][0].uniforms.uFlash,HAND=-armR.userData.lowerLen-.02;
 const bladeM=gemMat('#ffc2a0','#b8401a',1.4),coreM=new THREE.MeshBasicMaterial({color:0xff7a45,transparent:true,opacity:.6,blending:THREE.AdditiveBlending,depthWrite:false});
@@ -85,7 +86,7 @@ function dressScout(h){const out=[],{neck,spine,hips,arms,legs}=h.parts;
  return out}
 const scoutGear=dressScout(hero);dressScout(hero2);
 const setScout=on=>scoutGear.forEach(o=>o.visible=on);
-{const ms=[];for(const h of[hero,hero2])h.g.traverse(o=>{if(o.isMesh&&o.material.isShaderMaterial)ms.push(o)});ms.forEach(o=>addHull(o,.1,OL_BLACK))} // black outline on the hero gems + gear
+{const ms=[];for(const h of[hero,hero2,hero3])h.g.traverse(o=>{if(o.isMesh&&o.material.isShaderMaterial)ms.push(o)});ms.forEach(o=>addHull(o,.1,OL_BLACK))} // black outline on the hero gems + gear
 const bow=new THREE.Group();bow.position.set(0,HAND,0);elL.add(bow);
 const bowPts=[];for(let i=0;i<=12;i++){const th=-1.15+2.3*i/12;bowPts.push(new THREE.Vector3(0,-(Math.cos(th)-.75)*.32,Math.sin(th)*.62))}
 {const limb=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(bowPts),24,.045,5),gemMat('#FBBF24','#8a5a08',1));limb.castShadow=true;bow.add(limb)}
@@ -168,8 +169,8 @@ const P={x:0,z:0,vx:0,vz:0,kx:0,kz:0,face:Math.PI,hp:100,max:100,inv:0,hurtT:0,a
   roll:0,rollCD:0,rdx:0,rdz:1,burn:0,burnTick:0,chill:0,combo:0,comboT:0,heartT:0,lv:1,xp:0,need:7,charge:0,swings:0,spinT:0,novaT:0,rollMax:.95,stormT:0,stormN:0,stormAcc:0,slots:[],acd:{},dashT:0,whirlT:0,quakeT:0,dHit:new Set(),buff:null,shield:0,xT:0,mv:null};
 const U={critd:0,eagle:0,fan:0,rain:0,snipe:0,leap:0,gnova:0,dmg:0,speed:0,multi:0,pierce:0,arc:0,spin:0,hp:0,move:0,crit:0,status:0,magnet:0,roll:0,nova:0,orbit:0,bolt:0,pulse:0,meteor:0,turret:0,dashs:0,whirl:0,quake:0,xslash:0,xmark:0,triplex:0,rush:0,rising:0,blink:0,cleave:0};
 // growth: every level adds 5% attack; skills hit harder and come back sooner as you level, so late game they out-scale basic attacks
-const ATKM=()=>1+.05*(P.lv-1),SKM=()=>1.4+.02*(P.lv-1),CDM=()=>Math.max(.3,1-.006*(P.lv-1)),KEYS='ERCXVG',SLOTS=6;
-const moveSP=()=>7.2*(1+.12*U.move)*(P.chill>0?.65:1)*(P.buff&&P.buff.type==='haste'?1.35:1);
+const ATKM=()=>(1+.05*(P.lv-1))*(typeof TEAM!=='undefined'&&TEAM.flagTime>0&&Math.hypot(P.x-flagDisc.position.x,P.z-flagDisc.position.z)<4?1.16:1)*(typeof TEAM!=='undefined'&&TEAM.ultTime>0?1.12:1),SKM=()=>1.4+.02*(P.lv-1),CDM=()=>Math.max(.3,1-.006*(P.lv-1)),KEYS='ERCXVG',SLOTS=6;
+const moveSP=()=>7.2*(1+.12*U.move)*(P.chill>0?.65:1)*(P.buff&&P.buff.type==='haste'?1.35:1)*(typeof TEAM!=='undefined'&&TEAM.flagTime>0&&Math.hypot(P.x-flagDisc.position.x,P.z-flagDisc.position.z)<4?1.12:1);
 const rangeOf=()=>P.weapon==='sword'?WEAP.sword.reach+.5*U.arc:WEAP.bow.range+2*U.eagle;
 function setWeapon(w,keepLook){P.weapon=w;P.atkT=-1;if(!keepLook){setKnight(w==='sword');setScout(w==='bow')}sword.visible=w==='sword';bow.visible=w==='bow';document.querySelectorAll('#weap .ib').forEach(b=>b.classList.toggle('on',b.dataset.w===w))}
 function setElMode(m){P.elMode=m;if(m!=='auto')applyEl(m);document.querySelectorAll('#els .ib').forEach(b=>b.classList.toggle('on',b.dataset.e===m))}

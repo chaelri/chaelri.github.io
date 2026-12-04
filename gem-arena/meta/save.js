@@ -9,7 +9,7 @@
 export const SAVE_V = 2;
 export const SAVE_KEY = 'gemArenaSave';
 const BAK_KEY = SAVE_KEY + '.bak';
-const CHARS = ['sword', 'bow'];
+const CHARS = ['sword', 'bow', 'support'];
 
 export function defaults(now = 0) {
   return {
@@ -18,7 +18,7 @@ export function defaults(now = 0) {
     runId: 0,
     wallet: { shards: 0, crystals: 0, crystalsPaid: 0 },
     sel: { char: 'sword' },
-    chars: { sword: { owned: true, skin: 'rose' }, bow: { owned: true, skin: 'cyan' } },
+    chars: { sword: { owned: true, skin: 'rose' }, bow: { owned: true, skin: 'cyan' }, support: { owned: true, skin: 'gold' } },
     /* every palette that was free on the old title screen stays owned */
     skins: { owned: { rose: 1, cyan: 1, amethyst: 1, emerald: 1, gold: 1 } },
     up: {},
@@ -54,7 +54,7 @@ export function repair(s, now = 0) {
   for (const k of ['shards', 'crystals', 'crystalsPaid']) s.wallet[k] = int0(s.wallet[k]);
   s.surv.best.wave = int0(s.surv.best.wave); s.surv.best.kills = int0(s.surv.best.kills); s.surv.runs = int0(s.surv.runs);
   if (!CHARS.includes(s.sel.char)) s.sel.char = 'sword';
-  for (const c of CHARS) if (typeof s.chars[c].skin !== 'string') s.chars[c].skin = c === 'bow' ? 'cyan' : 'rose';
+  for (const c of CHARS) if (typeof s.chars[c].skin !== 'string') s.chars[c].skin = c === 'bow' ? 'cyan' : c === 'support' ? 'gold' : 'rose';
   if (s.ledger.length > 100) s.ledger = s.ledger.slice(-100);
   for (const id of Object.keys(s.story.done)) {
     const d = s.story.done[id];

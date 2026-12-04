@@ -8,7 +8,7 @@ let WREN = null;
 const WR_BOW_BASE={len:WEAP.bow.len,cd:WEAP.bow.cd,dmg:WEAP.bow.dmg};
 const WK = {
   A: { name: 'storm shot', hp: 200, slots: ['fan', 'rain'], U: { fan: 2, rain: 2, eagle: 2, nova: 2, dmg: 2, crit: 2 }, bow: {} },
-  B: { name: 'the hunter', hp: 190, slots: ['snipe', 'snare'], U: { snipe: 3, pierce: 1, eagle: 3, nova: 2, dmg: 2, crit: 4 }, bow: { len: .62, cd: .12, dmg: 44 } },
+  B: { name: 'the hunter', hp: 100, slots: ['snipe', 'snare'], U: { snipe: 1, pierce: 1, eagle: 2, nova: 1, dmg: 0, crit: 2 }, bow: { len: .62, cd: .12, dmg: 30 } },
   C: { name: 'the skirmisher', hp: 190, slots: ['leap', 'rain'], U: { leap: 2, rain: 2, eagle: 2, nova: 2, dmg: 2, crit: 2 }, bow: { len: .4, cd: .055, dmg: 30 } },
 };
 const WS = { snares: [], sid: 0, last: null, stacks: 0, shots: 0, roots: [] };
@@ -82,7 +82,7 @@ function wrenInit() {
         if (WS.last === e) WS.stacks = Math.min(5, WS.stacks + 1);
         else { WS.last = e; WS.stacks = 1; }
         base *= 1 + .08 * (WS.stacks - 1);
-      } else if (WREN === 'B' && Math.hypot(e.x - P.x, e.z - P.z) > 8) base *= 1.2;
+      } else if (WREN === 'B' && Math.hypot(e.x - P.x, e.z - P.z) > 8) base *= 1.1;
     }
     return _hitEnemy.call(this, e, base, o);
   };
@@ -195,14 +195,14 @@ function snareTick(dt) {
           const a=point(q),z=point(q2);a.y=.12+(i%2)*.10;z.y=.12+(Math.floor(q*8)%2?.42:.05);const dir=z.clone().sub(a);
           p.visible=travel>q;p.position.copy(a).add(z).multiplyScalar(.5);p.scale.set(1,Math.max(.01,dir.length()*Math.min(1,(travel-q)*8)),1);if(dir.lengthSq()>1e-8)p.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());
         }
-        if(b.t>=.82||b.tg.state==='dead'){const tg=b.tg;wrDropBind();if(tg.state!=='dead'){wrRoot(tg);hitEnemy(tg,22,{x:P.x,z:P.z,kb:0,el:P.el,bonus:1,kind:'skill'});sfx('root')}}
+        if(b.t>=.82||b.tg.state==='dead'){const tg=b.tg;wrDropBind();if(tg.state!=='dead'){wrRoot(tg);hitEnemy(tg,12,{x:P.x,z:P.z,kb:0,el:P.el,bonus:1,kind:'skill'});sfx('root')}}
       }
       if(WS.cine){
         const c=WS.cine;c.t+=dt;P.inv=Math.max(P.inv,.2);P.atkT=-1;const ch=Math.min(1,c.t/1.6),release=c.t>1.75;
         armL.rotation.set(-1.5,0,0);elL.rotation.set(0,0,0);armR.rotation.set(-1.25-.2*ch,0,-.2-.2*ch);elR.rotation.z=-(.35+1.8*ch);spine.rotation.y=.35*ch;setString(release?0:ch);
         hero.g.updateMatrixWorld(true);nock.getWorldPosition(c.charge.position);c.charge.visible=!release;c.orb.scale.setScalar(.5+ch*1.3);c.halo.rotation.set(Math.PI/2,c.t*4,c.t*5);c.halo.scale.setScalar(.5+ch*.9);
         if(!release&&Math.random()<.45){const a=Math.random()*Math.PI*2,r=.5+Math.random()*.6;trail(c.charge.position.x+Math.cos(a)*r,c.charge.position.y+rnd(-.5,.5),c.charge.position.z+Math.sin(a)*r,'gold',.4,.75)}
-        if(release&&!c.fired){c.fired=true;shootArrow(P.face,null,900,99,true);const a=arrows[arrows.length-1];if(a){a.tcrit=true;a.m.scale.multiplyScalar(1.8)}ringFx(P.x,P.z,0xffdb7b,.4,3,.4,.9);shake=.55;hs(.1);sfx('slam')}
+        if(release&&!c.fired){c.fired=true;shootArrow(P.face,null,1450,99,true);const a=arrows[arrows.length-1];if(a){a.tcrit=true;a.m.scale.multiplyScalar(1.8)}ringFx(P.x,P.z,0xffdb7b,.4,3,.4,.9);shake=.55;hs(.1);sfx('slam')}
         if(c.t>2.5){scene.remove(c.charge);c.orb.geometry.dispose();c.halo.geometry.dispose();c.orb.material.dispose();c.halo.material.dispose();G.noAttack=c.oldNoAttack;WS.cine=null;cinBars(false)}
       }
     }

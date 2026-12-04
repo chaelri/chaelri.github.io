@@ -212,6 +212,7 @@ function hurtPlayer(dmg,fx_,fz,el,noStatus){
   $('hpBar').animate([{transform:'translateX(0)'},{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'translateX(-4px)'},{transform:'translateX(3px)'},{transform:'translateX(0)'}],{duration:320});
   $('hpFill').animate([{filter:'brightness(3)'},{filter:'brightness(1)'}],{duration:260});
   $('vig').animate([{opacity:.9},{opacity:0}],{duration:520,easing:'ease-out'});
+  if(P.hp<=0&&typeof TEAM!=='undefined'){TEAM.members[TEAM.active].hp=0;const next=Object.keys(TEAM.members).find(k=>k!==TEAM.active&&TEAM.members[k].hp>0);if(next){teamSwitch(next,true);P.inv=1.2;toast('teammate <b>steps in</b>');return}}
   if(P.hp<=0){P.alive=false;P.deadT=0;sfx('die');setTimeout(()=>{if(G.mode==='story'){storyLose();return}let best={wave:0,kills:0};try{best=JSON.parse(localStorage.getItem('gemArenaBest')||'{"wave":0,"kills":0}')}catch(er){}
     const nb=G.wave>best.wave||(G.wave===best.wave&&G.kills>best.kills);if(nb){best={wave:G.wave,kills:G.kills};try{localStorage.setItem('gemArenaBest',JSON.stringify(best))}catch(er){}}const gain=runEnded({wave:G.wave,kills:G.kills});
     const st=[['wave',G.wave],['kills',G.kills],['level',P.lv],['best combo',G.best],['time',fmt(G.time)],['damage',fmtBig(G.dmg)]],ups=Object.entries(U).filter(([k,v])=>v);
