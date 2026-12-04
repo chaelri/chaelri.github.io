@@ -84,6 +84,7 @@ function cinRelease(){if(CIN==='0')return;
   if(CIN==='D'){hitStop=Math.max(hitStop,.32);const c=renderer.domElement;c.style.transition='none';c.style.filter='saturate(.15) contrast(1.15) brightness(1.15)';setTimeout(()=>{c.style.transition='filter .45s ease-out';c.style.filter=''},330);$('flash').animate([{opacity:.7},{opacity:0}],{duration:500})}}
 function starCamEnd(){FLASH.value=0;cinBars(0);if(camera.fov!==30){camera.fov=30;camera.updateProjectionMatrix()}
   const sc=G.starCine;if(sc&&sc.hid)for(const o of sc.hid)o.g.visible=true}
+let menuRock=null,menuRockActive=false,wrenCameraActive=false;
 function camStep(dt){
   document.body.classList.toggle('moss-reveal',!!(G.bossIntro?.lair&&!G.title&&P.alive));
   if(CTS.on){cutCam(dt);return}
@@ -108,6 +109,18 @@ G.eagleZ=(G.eagleZ||0)+(U.eagle-(G.eagleZ||0))*(1-Math.exp(-2*dt)); // eagle eye
   camT.lerp(bcOn?new THREE.Vector3(bc2.x,0,bc2.z):new THREE.Vector3(P.x+LOBX,0,P.z+LOBZ),1-Math.exp(-(biOn?3:bcOn?4:6+8*c)*dt));shake=Math.max(0,shake-dt*1.2);
   const D=camDist()*(1-(biOn?(bi.lair?.36:.12):.4)*c),sx2=rnd(-.5,.5)*shake,sy2=rnd(-.5,.5)*shake;
   camera.position.set(camT.x+Math.sin(yaw)*Math.cos(pitch)*D+sx2,Math.sin(pitch)*D+sy2,camT.z+Math.cos(yaw)*Math.cos(pitch)*D);const LK=new THREE.Vector3(camT.x,(G.look?.9:G.title?.4+.6*PKE()-(shortStage()?.7*PKE():0):.8+.2*(1-ease(clamp(G.intro))))+(biOn?1.6:.4)*c,camT.z);starCam(LK,dt);kaelCam(LK,dt);winCam(LK);cutBlend(LK,dt);
+  /* The selected rock-hero shot lives only in the sword lobby, never in play or character selection. */
+  const rockShot=G.title&&UI.scr==='lobby'&&!G.pick&&G.tCls==='sword'&&!CTS.on&&!DL.on;
+  if(rockShot){
+    if(!menuRock){menuRock=new THREE.Mesh(new THREE.DodecahedronGeometry(1.05,0),new THREE.MeshStandardMaterial({color:0x75675b,roughness:1,flatShading:true}));menuRock.scale.set(1.7,.9,1.2);menuRock.castShadow=true;menuRock.receiveShadow=true;scene.add(menuRock)}
+    const h=hero.g.position;menuRock.visible=true;menuRock.position.set(h.x,.35,h.z);h.y=1.05;const a=YAW-.3,offset=clamp(camera.aspect*.65,.35,1.65),rx=Math.cos(YAW)*offset,rz=-Math.sin(YAW)*offset;
+    camera.position.set(h.x+Math.sin(a)*7.8+rx,1.1,h.z+Math.cos(a)*7.8+rz);camera.lookAt(h.x+rx,2.05,h.z+rz);camera.fov=35;camera.updateProjectionMatrix();menuRockActive=true;
+  }else{if(menuRock)menuRock.visible=false;if(menuRockActive){camera.fov=30;camera.updateProjectionMatrix();menuRockActive=false}}
+  /* Wren's chosen draw-and-release camera, only while her Hunter ultimate is active. */
+  if(typeof WS!=='undefined'&&WS.cine){const u=WS.cine,t=u.t,blend=Math.min(1,t/.35,Math.max(0,(2.5-t)/.4)),f=new THREE.Vector3(Math.sin(u.face),0,Math.cos(u.face)),side=new THREE.Vector3(Math.cos(u.face),0,-Math.sin(u.face)),base=new THREE.Vector3(P.x,0,P.z);let cp,cl,fov;
+    if(t<1.75){cp=base.clone().addScaledVector(side,-4.6).addScaledVector(f,1.2);cp.y=1.65;cl=base.clone().addScaledVector(f,.1);cl.y=1.38;fov=40}else{const p=Math.min(1,(t-1.75)/.5);cp=base.clone().addScaledVector(side,-3.2).addScaledVector(f,-4+3*p);cp.y=2;cl=base.clone().addScaledVector(f,4+6*p);cl.y=1;fov=45}
+    camera.position.lerp(cp,blend);LK.lerp(cl,blend);camera.lookAt(LK);camera.fov=30+(fov-30)*blend;camera.updateProjectionMatrix();wrenCameraActive=true
+  }else if(wrenCameraActive){camera.fov=30;camera.updateProjectionMatrix();wrenCameraActive=false}
   sun.position.set(camT.x+16,12,camT.z-4);sun.target.position.copy(camT);
 }
 

@@ -57,6 +57,8 @@ const knightGear=[];
  kg(hips,gemGeo([[.5,-.22],[.52,-.08],[.4,.02],[0,.04]],10),ST2);
  for(const a of arms){const z=a.userData.s*.2;kg(a,gemGeo([[.36,0],[.4,.1],[.3,.24],[0,.32]],8),ST,[0,-.1,0],[0,0,z],[1,1,.9]);kg(a,gemGeo([[.38,0],[.42,.03],[.42,.07],[.38,.1]],8),GO,[0,-.1,0],[0,0,z],[1,1,.9])}
  for(const l of legs){const j=l.userData.lower,lo=l.userData.lowerLen;kg(j,gemGeo([[0,0],[.2,0],[.26,.05],[.25,.16],[.21,.26],[0,.26]],6),ST2,[0,-lo,.04],[0,0,0],[1,1,1.25]);kg(j,gemGeo([[.27,0],[.31,.04],[.3,.12],[.26,.14]],6),GO,[0,-lo+.2,.01],[0,0,0],[1,1.1,1.1])}}
+/* Warm fire-toned trim and a gold chest gem; the silver knight silhouette stays the same. */
+{const warm=gemMat('#ffad5e','#a43818',1.0),gold=gemMat('#fbd568','#a86113',1.2);for(const i of[1,12,14,16,18])knightGear[i].material=warm;knightGear[7].material=gold}
 const setKnight=on=>knightGear.forEach(o=>o.visible=on);
 // archer scout gear (tlw pick C, 2026-12-02; hood swapped for the feather cap, take 2 pick C): feather cap + scarf collar, short cloak, bandolier, quiver, bracers, boots. Built for hero (title/game) and hero2 (class pick).
 function dressScout(h){const out=[],{neck,spine,hips,arms,legs}=h.parts;

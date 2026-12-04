@@ -12,10 +12,24 @@ const WK = {
   B: { name: 'the hunter', hp: 190, slots: ['snipe', 'snare'], U: { snipe: 3, pierce: 1, eagle: 3, nova: 2, dmg: 2, crit: 4 }, bow: { len: .62, cd: .12, dmg: 44 } },
   C: { name: 'the skirmisher', hp: 190, slots: ['leap', 'rain'], U: { leap: 2, rain: 2, eagle: 2, nova: 2, dmg: 2, crit: 2 }, bow: { len: .4, cd: .055, dmg: 30 } },
 };
-const WS = { snares: [], sid: 0, last: null, stacks: 0, shots: 0 };
-
+const WS = { snares: [], sid: 0, last: null, stacks: 0, shots: 0, roots: [] };
+/* Wren's root: faceted wood, green bark and black silhouettes, in the game's gem style. */
+const wrWood=gemMat('#79a85d','#294b30',.55),wrLeaf=gemMat('#b0d77c','#4d813b',.7);
+const wrSegGeo=new THREE.CylinderGeometry(.11,.19,1,5),wrThornGeo=new THREE.ConeGeometry(.13,.65,5);
+function wrOutlined(geo,mat,w=.045){const m=new THREE.Mesh(geo,mat);addHull(m,w,OL_BLACK);return m}
+function wrDropBind(){if(!WS.bind)return;for(const o of WS.bind.parts)scene.remove(o);WS.bind=null}
+function wrClear(){wrDropBind();for(const r of WS.roots)r.target.g.remove(r.group);WS.roots=[];if(WS.cine){scene.remove(WS.cine.charge);WS.cine.charge.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});WS.cine=null}cinBars(false)}
+function wrRoot(e){
+ const group=new THREE.Group(),r=Math.max(.55,e.T.r||.7),h=Math.max(.9,e.T.size||1);
+ for(let j=0;j<7;j++){
+  const a=j*Math.PI*2/7,base=new THREE.Vector3(Math.cos(a)*r*1.5,.03,Math.sin(a)*r*1.5),tip=new THREE.Vector3(Math.cos(a)*r*.78,h*(.8+(j%3)*.18),Math.sin(a)*r*.78),dir=tip.clone().sub(base);
+  const branch=wrOutlined(wrSegGeo,wrWood,.05);branch.position.copy(base).add(tip).multiplyScalar(.5);branch.scale.set(1,dir.length(),1);branch.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());group.add(branch);
+  const thorn=wrOutlined(wrThornGeo,j%2?wrLeaf:wrWood,.04);thorn.position.copy(tip);thorn.quaternion.copy(branch.quaternion);thorn.scale.setScalar(.8);group.add(thorn);
+ }
+ group.scale.y=.01;e.g.add(group);WS.roots.push({target:e,group,t:0,life:2.4});e.root=Math.max(e.root||0,2.4);ringFx(e.x,e.z,0x7cac65,.3,r*1.8,.35,.6)
+}
 /* ---- only kit B has a skill the game does not ship yet: the thorn snare ---- */
-UPS.snare = ['thorn snare', 'bow skill: roots the first enemy to step in it', 3, 1, 2, 1];
+UPS.snare = ['binding root', 'reach toward a target and root it', 3, 1, 2, 1];
 ACI.snare = '<path d="M12 21V8M12 14l-5-4M12 17l5-4M6 21l1-5M18 21l-1-5M4 6l3 2M20 6l-3 2"/>';
 ACD.snare = () => 7;
 
@@ -34,7 +48,7 @@ function wrenInit() {
   WEAP.bow.cd = k.bow.cd || .09;
   WEAP.bow.dmg = k.bow.dmg || 36;
   WS.last = null; WS.stacks = 0; WS.shots = 0;
-  clearSnares();
+  wrClear(); clearSnares();
   setWeapon('bow'); renderHp(); renderActs();
 }
 
@@ -83,12 +97,12 @@ function wrenInit() {
       if (heroLocked() || !P.alive || G.paused || P.roll > 0) return;
       if ((P.acd.snare || 0) > 0) return;
       if (skBusy()) { P.qk = k; return; }
+      const tg = enemies.filter(e=>e&&e.state!=='dead'&&e.state!=='spawn').sort((a,b)=>Math.hypot(a.x-P.x,a.z-P.z)-Math.hypot(b.x-P.x,b.z-P.z))[0];
+      if(!tg)return;
       P.acd.snare = ACD.snare(); P.acdMax.snare = P.acd.snare;
-      const tg = P.tgt && P.tgt.state !== 'dead' ? P.tgt : null;
-      const a = tg ? Math.atan2(tg.x - P.x, tg.z - P.z) : P.face;
-      makeSnare(tg ? tg.x : P.x + Math.sin(a) * 6, tg ? tg.z : P.z + Math.cos(a) * 6);
-      P.atkT = .27; P.fired = true; P.atkTgt = tg; P.p0 = poseRead();
-      sfx('bow'); sfx('root');
+      P.face=Math.atan2(tg.x-P.x,tg.z-P.z);
+      const parts=Array.from({length:16},(_,i)=>{const m=wrOutlined(i%3===2?wrThornGeo:wrSegGeo,i%4===0?wrLeaf:wrWood,.045);m.visible=false;scene.add(m);return m});
+      WS.bind={t:0,tg,parts,start:new THREE.Vector3(P.x,.15,P.z),face:P.face};P.lockT=Math.max(P.lockT||0,.9);P.atkT=-1;sfx('root');
       return;
     }
     return _cast.apply(this, arguments);
@@ -141,23 +155,10 @@ function snareTick(dt) {
     if (WREN === 'B' && P.weapon === 'bow') {
       if (!P.alive || P.charge < 1 || G.paused) return;
       if (skBusy() || P.roll > 0) { P.qk = 'ULT'; return; }
-      P.charge = 0; tallyStart(1); P.inv = Math.max(P.inv, 1.6);
-      G.slowmo = Math.max(G.slowmo || 0, .8);
-      sfx('levelUp');
-      setTimeout(() => {
-        if (!P.alive || WREN !== 'B' || G.paused) return;
-        let b = null, bd = 1e9;
-        for (const e of enemies) {
-          if (!e || e.state === 'dead' || e.state === 'spawn') continue;
-          const d = Math.hypot(e.x - P.x, e.z - P.z);
-          if (d < bd) { bd = d; b = e; }
-        }
-        if (b) { P.tgt = b; P.face = Math.atan2(b.x - P.x, b.z - P.z); }
-        bowSkill('snipe');
-        const a = arrows[arrows.length - 1];
-        if (a) a.tcrit = true;
-        shake = Math.max(shake, .45); hs(.08); sfx('slam');
-      }, 320);
+      P.charge=0;tallyStart(1);P.inv=Math.max(P.inv,2.8);P.lockT=Math.max(P.lockT||0,2.0);P.atkT=-1;
+      const tg=enemies.filter(e=>e&&e.state!=='dead'&&e.state!=='spawn').sort((a,b)=>Math.hypot(a.x-P.x,a.z-P.z)-Math.hypot(b.x-P.x,b.z-P.z))[0];
+      if(tg){P.tgt=tg;P.face=Math.atan2(tg.x-P.x,tg.z-P.z)}
+      const charge=new THREE.Group(),orb=new THREE.Mesh(new THREE.IcosahedronGeometry(.16,1),new THREE.MeshBasicMaterial({color:0xffe59b}));const halo=new THREE.Mesh(new THREE.TorusGeometry(.28,.025,6,32),new THREE.MeshBasicMaterial({color:0xffca4d}));charge.add(orb,halo);charge.visible=false;scene.add(charge);WS.cine={t:0,fired:false,charge,orb,halo,face:P.face};cinBars(true);sfx('levelUp');
       return;
     }
     const r = _nova.apply(this, arguments);
@@ -178,8 +179,34 @@ function snareTick(dt) {
   };
   const _step = step;
   step = function (dt) {
+    if(WS.cine){P.face=WS.cine.face;P.aimPt=null;XF.fs=WS.cine.face}
     const r = _step.apply(this, arguments);
-    if (WREN === 'B' && !G.paused && !G.title && P.alive) snareTick(dt);
+    if(WS.cine){P.face=WS.cine.face;hero.g.rotation.y=WS.cine.face;XF.fs=WS.cine.face}
+    if (WREN==='B' && (!P.alive || G.title) && (WS.bind || WS.cine || WS.roots.length)) wrClear();
+    if (WREN === 'B' && !G.paused && !G.title && P.alive) {
+      snareTick(dt);
+      for(let i=WS.roots.length-1;i>=0;i--){const q=WS.roots[i];q.t+=dt;q.group.scale.y=Math.min(1,q.t/.24);if(q.t>q.life-.35)q.group.scale.setScalar(Math.max(0,(q.life-q.t)/.35));if(q.t>=q.life||q.target.state==='dead'){q.target.g.remove(q.group);WS.roots.splice(i,1)}}
+      if(WS.bind){
+        const b=WS.bind;b.t+=dt;const wind=Math.min(1,b.t/.18),travel=Math.min(1,Math.max(0,(b.t-.13)/.65));
+        P.face=b.face;hero.g.rotation.y=b.face;armR.rotation.set(-.3-1.35*wind,0,-.15-.22*wind);elR.rotation.set(-.3,0,-.2);spine.rotation.y=-.22*wind;
+        const dest=new THREE.Vector3(b.tg.x,.12,b.tg.z),d=dest.clone().sub(b.start),side=new THREE.Vector3(-d.z,0,d.x).normalize();
+        for(let i=0;i<b.parts.length;i++){
+          const p=b.parts[i],q=Math.floor(i/2)/8,q2=Math.min(1,q+1/8),offset=(i%2?1:-1)*.16;
+          const point=k=>b.start.clone().lerp(dest,k).addScaledVector(side,offset+(Math.floor(k*8)%2?.18:-.18));
+          const a=point(q),z=point(q2);a.y=.12+(i%2)*.10;z.y=.12+(Math.floor(q*8)%2?.42:.05);const dir=z.clone().sub(a);
+          p.visible=travel>q;p.position.copy(a).add(z).multiplyScalar(.5);p.scale.set(1,Math.max(.01,dir.length()*Math.min(1,(travel-q)*8)),1);if(dir.lengthSq()>1e-8)p.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());
+        }
+        if(b.t>=.82||b.tg.state==='dead'){const tg=b.tg;wrDropBind();if(tg.state!=='dead'){wrRoot(tg);hitEnemy(tg,22,{x:P.x,z:P.z,kb:0,el:P.el,bonus:1,kind:'skill'});sfx('root')}}
+      }
+      if(WS.cine){
+        const c=WS.cine;c.t+=dt;P.inv=Math.max(P.inv,.2);P.atkT=-1;const ch=Math.min(1,c.t/1.6),release=c.t>1.75;
+        armL.rotation.set(-1.5,0,0);elL.rotation.set(0,0,0);armR.rotation.set(-1.25-.2*ch,0,-.2-.2*ch);elR.rotation.z=-(.35+1.8*ch);spine.rotation.y=.35*ch;setString(release?0:ch);
+        hero.g.updateMatrixWorld(true);nock.getWorldPosition(c.charge.position);c.charge.visible=!release;c.orb.scale.setScalar(.5+ch*1.3);c.halo.rotation.set(Math.PI/2,c.t*4,c.t*5);c.halo.scale.setScalar(.5+ch*.9);
+        if(!release&&Math.random()<.45){const a=Math.random()*Math.PI*2,r=.5+Math.random()*.6;trail(c.charge.position.x+Math.cos(a)*r,c.charge.position.y+rnd(-.5,.5),c.charge.position.z+Math.sin(a)*r,'gold',.4,.75)}
+        if(release&&!c.fired){c.fired=true;shootArrow(P.face,null,900,99,true);const a=arrows[arrows.length-1];if(a){a.tcrit=true;a.m.scale.multiplyScalar(1.8)}ringFx(P.x,P.z,0xffdb7b,.4,3,.4,.9);shake=.55;hs(.1);sfx('slam')}
+        if(c.t>2.5){scene.remove(c.charge);c.orb.geometry.dispose();c.halo.geometry.dispose();c.orb.material.dispose();c.halo.material.dispose();WS.cine=null;cinBars(false)}
+      }
+    }
     return r;
   };
 }
@@ -189,20 +216,22 @@ function wrenTag() {
   let el = $('wrenTag');
   if (!el) {
     el = document.createElement('div'); el.id = 'wrenTag';
-    el.innerHTML = '<span>wren lab</span><em id="wrenSt"></em><a data-k="A">A</a><a data-k="B">B</a><a data-k="C">C</a><a class="q" href="./">menu</a>';
+    el.innerHTML = '<span>wren lab</span><em id="wrenSt"></em><a data-k="A">A</a><a data-k="B">B</a><a data-k="C">C</a><button type="button" id="wrRefill">refill skills</button><a class="q" href="./">menu</a>';
     (document.getElementById('stage') || document.body).appendChild(el);
     el.addEventListener('click', ev => {
+      if(ev.target.closest('#wrRefill')){P.charge=1;P.acd.snare=0;P.acd.snipe=0;return}
       const a = ev.target.closest('a[data-k]'); if (!a) return;
       location.search = '?wren=' + a.dataset.k;
     });
     const st = document.createElement('style');
     st.textContent = `
-#wrenTag{position:absolute;left:16px;bottom:16px;z-index:9;display:flex;align-items:center;gap:6px;
+#wrenTag{position:absolute;left:50%;top:max(16px,env(safe-area-inset-top));transform:translateX(-50%);z-index:9;display:flex;align-items:center;gap:6px;
   padding:6px 8px;border-radius:14px;background:rgba(30,22,12,.78);border:1px solid rgba(245,199,107,.28);
   font:600 13px/1 Fredoka,system-ui,sans-serif;letter-spacing:.02em;color:#f6f0e1}
 #wrenTag span{opacity:.6;text-transform:uppercase;font-size:11px;letter-spacing:.12em;margin:0 2px 0 4px}
 #wrenTag em{margin-right:4px;font-style:normal;font-size:11px;letter-spacing:.04em;color:#f5c76b;min-width:0}
 #wrenTag em:empty{display:none}
+#wrenTag button{font:600 13px Fredoka,system-ui;color:#1c1315;background:#f5c76b;border:0;border-radius:8px;padding:8px;cursor:pointer}
 #wrenTag a{min-width:28px;height:28px;display:grid;place-items:center;border-radius:9px;
   color:#f6f0e1;text-decoration:none;background:rgba(246,240,225,.08)}
 #wrenTag a:hover{background:rgba(246,240,225,.18)}
@@ -219,7 +248,7 @@ function wrenHint() {
   if ($('wrenHint')) return;
   const say = {
     A: 'E arrow fan · R arrow rain · F starfall — every 3rd draw splits into three',
-    B: 'E piercing shot · R thorn snare · F deadeye — every 3rd arrow crits',
+    B: 'E piercing shot · R binding root · F charged deadeye — every 3rd arrow crits',
     C: 'E backstep volley · R rain runner · F starfall — roll for a guaranteed crit',
   };
   const d = document.createElement('div');
@@ -227,7 +256,7 @@ function wrenHint() {
   (document.getElementById('stage') || document.body).appendChild(d);
   const st = document.createElement('style');
   st.textContent = `
-#wrenHint{position:absolute;left:16px;bottom:66px;max-width:min(560px,calc(100% - 32px));z-index:9;
+#wrenHint{position:absolute;left:max(16px,env(safe-area-inset-left));bottom:max(16px,env(safe-area-inset-bottom));max-width:min(560px,calc(100% - 32px));z-index:9;
   padding:7px 11px;border-radius:11px;background:rgba(30,22,12,.78);border:1px solid rgba(245,199,107,.22);
   font:500 12.5px/1.35 Fredoka,system-ui,sans-serif;letter-spacing:.01em;color:#f6f0e1;
   animation:wrenHintOut .8s 12s both}
@@ -244,7 +273,7 @@ function wrenHint() {
     if (WS.stacks > 1) t += ` · steady ×${WS.stacks}`;
   } else if (WREN === 'B') {
     t = `crit in ${3 - WS.shots % 3}`;
-    t += (P.acd.snare || 0) > 0 ? ` · snare ${Math.ceil(P.acd.snare)}s` : ' · snare ready';
+    t += (P.acd.snare || 0) > 0 ? ` · root ${Math.ceil(P.acd.snare)}s` : ' · root ready';
   } else if (WREN === 'C') {
     t = P.tumble ? 'tumble charged' : `roll ${P.rollCD > 0 ? Math.ceil(P.rollCD) + 's' : 'ready'}`;
   }
