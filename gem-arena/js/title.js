@@ -11,7 +11,7 @@ const titleArrowDirection=new THREE.Vector3();
 const TITLE_CYCLE=5.8;
 const TITLE_IMPACT=1.12;
 const TITLE_RELEASE=.72;
-const TITLE_RALLY=1.47;
+const TITLE_RALLY=1.60;
 const TITLE_ENCOUNTER=[
   ['titan',-.55,1.18,1.08],
   ['bouncer',-.76,3.0,.88],

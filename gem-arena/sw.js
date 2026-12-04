@@ -9,7 +9,7 @@
 // One fixed shell cache. (A Date.now() name made a new cache every time the browser restarted the worker,
 // and caches.match() then served the OLDEST copy on a slow network - a stale, crashing build.)
 // Bump SW_VERSION on any change to this file; network-first keeps the shell itself fresh.
-const SW_VERSION = 29;
+const SW_VERSION = 30;
 const SHELL_CACHE = "gem-arena-shell";
 const CDN_CACHE = "gem-arena-cdn-v1";
 const SFX_CACHE = "gem-arena-sfx-v1";
@@ -42,15 +42,15 @@ const CORE_ASSETS = [
   "./js/skills.js?v=14",
   "./js/game.js?v=15",
   "./js/story.js?v=35",
-  "./js/update.js?v=34",
-  "./js/team.js?v=8",
+  "./js/update.js?v=35",
+  "./js/team.js?v=9",
   "./js/route.js?v=27",
   "./js/academy.js?v=7",
   "./js/cutscene.js?v=8",
   "./js/camera.js?v=11",
   "./js/title.js?v=1",
   "./js/main.js?v=12",
-  "./js/kael.js?v=64",
+  "./js/kael.js?v=65",
   "./js/wren.js?v=4",
   "./manifest.json",
   "./icons/icon-192.png",

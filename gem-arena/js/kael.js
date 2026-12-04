@@ -8,7 +8,8 @@
    R       : scorching cleave. The overhead cleave, then a lane of magma rocks that Kael sets one by one, pulsing for 4s that slows and burns what stands in it. Crushes pulled enemies.
    Ultimate: inferno rush. The crescent rush (three fast cuts and a spin) with fire slash trails and a burst of fire slashes at the end. No camera moves.
    Story mode has no level-ups, no xp and no dash (every hero rolls). The lab posts messages from the tlw page: {kael:'cast',what:'E'|'R'|'ult'}. */
-const _qk=new URLSearchParams(location.search),LAB=_qk.has('lab');let KAEL=_qk.has('kael'); // on for story stages (Kael is the story's hero), off in survival; ?kael=1 forces it on
+const _qk=new URLSearchParams(location.search),LAB=_qk.has('lab');let KAEL=_qk.has('kael');
+const KAEL_SKILLS=['whirl','cleave'];
 function kaelMode(on){if(typeof kClearGround==='function')kClearGround();KAEL=on||_qk.has('kael');if(!KAEL){if(KA.ult&&KA.ult.type==='F'){G.noAttack=false}KA.ult=null;if(KA.len0!==undefined){WEAP.sword.len=KA.len0;KA.len0=undefined}document.body.classList.remove('nolv');const v=document.getElementById('kvig');if(v)v.style.opacity=0}}
 const KA={us:_qk.get('ult')||'7',xv:_qk.get('x')||'1',cam:true,camOut:null,run:-1,ult:null,busy:false,fl:null,heat:0,heatT:0,cur:null,curT:-9,cracks:[],lanes:[],meteors:[],buff:null,base:null,ph:0,hp:0};
 /* skill combos: the cyclone is a normal spin that tags every enemy it hits as scorched, and the cleave that lands on a scorched enemy crushes it (x1.6 and a crack in the ground) */
@@ -53,7 +54,18 @@ function kaelFx(dt){
 function kClearGround(){ // the magma rocks and cracks live in the scene, so emptying the lists alone left them lying there for good
   for(const l of KA.lanes){l.rocks.forEach(r=>{r.traverse(o=>{if(o!==r&&o.geometry)o.geometry.dispose()});scene.remove(r)});l.mat.dispose()}KA.lanes.length=0;
   for(const c of KA.cracks){c.g.children.forEach(m=>{m.geometry.dispose();m.material.dispose()});scene.remove(c.g)}KA.cracks.length=0}
-function kaelInit(){if(KA.len0!==undefined){WEAP.sword.len=KA.len0;KA.len0=undefined}G.noAttack=false;P.slots=['whirl','cleave'];for(const k of P.slots)U[k]=Math.max(1,U[k]||0);P.acd={};P.elMode='cycle';applyEl('fire');KA.ult=null;KA.heat=0;KA.cur=null;kClearGround();renderActs()}
+function kaelInit(){if(KA.len0!==undefined){WEAP.sword.len=KA.len0;KA.len0=undefined}G.noAttack=false;P.slots=KAEL_SKILLS.slice();for(const k of P.slots)U[k]=Math.max(1,U[k]||0);P.elMode='cycle';applyEl('fire');KA.ult=null;KA.heat=0;KA.cur=null;kClearGround();renderActs()}
+function teamKael(active){
+  if(!active&&KA.ult)kaelMode(false);
+  KAEL=active;
+  if(!KAEL)return;
+  if(KA.run!==G.runId){
+    KA.run=G.runId;
+    kaelInit();
+  }else{
+    applyEl('fire');
+  }
+}
 function kaelSet(){}
 {const _gx=gainXp;gainXp=function(n){if(KAEL&&(G.mode==='story'||LAB))return;return _gx.apply(this,arguments)}} // no xp, so no level-up banner either
 /* ---- combos and heat ---- */
