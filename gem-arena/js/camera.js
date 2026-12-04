@@ -110,20 +110,14 @@ G.eagleZ=(G.eagleZ||0)+(U.eagle-(G.eagleZ||0))*(1-Math.exp(-2*dt)); // eagle eye
   camT.lerp(bcOn?new THREE.Vector3(bc2.x,0,bc2.z):new THREE.Vector3(P.x+LOBX,0,P.z+LOBZ),1-Math.exp(-(biOn?3:bcOn?4:6+8*c)*dt));shake=Math.max(0,shake-dt*1.2);
   const D=camDist()*(1-(biOn?(bi.lair?.36:.12):.4)*c),sx2=rnd(-.5,.5)*shake,sy2=rnd(-.5,.5)*shake;
   camera.position.set(camT.x+Math.sin(yaw)*Math.cos(pitch)*D+sx2,Math.sin(pitch)*D+sy2,camT.z+Math.cos(yaw)*Math.cos(pitch)*D);const LK=new THREE.Vector3(camT.x,(G.look?.9:G.title?.4+.6*PKE()-(shortStage()?.7*PKE():0):.8+.2*(1-ease(clamp(G.intro))))+(biOn?1.6:.4)*c,camT.z);starCam(LK,dt);kaelCam(LK,dt);winCam(LK);cutBlend(LK,dt);
-  if(!(G.title&&['landing','lobby','modes'].includes(UI.scr))&&[35,38,44].includes(camera.fov)){camera.fov=30;camera.updateProjectionMatrix()}
+  if(!(G.title&&['landing','lobby','modes'].includes(UI.scr))&&[35,36,38,44].includes(camera.fov)){camera.fov=30;camera.updateProjectionMatrix()}
   if(G.title&&G.pick){
     const distance=pickDistance();
     camera.position.set(P.x+Math.sin(YAW)*distance,3.2,P.z+Math.cos(YAW)*distance);
     camera.lookAt(P.x,1.06,P.z);
     if(camera.fov!==30){camera.fov=30;camera.updateProjectionMatrix()}
   }
-  if(G.title&&UI.scr==='landing'){
-    const side=new THREE.Vector3(Math.cos(YAW),0,-Math.sin(YAW));
-    const front=new THREE.Vector3(Math.sin(YAW),0,Math.cos(YAW));
-    const v=MENU_CAM==='B'?[1.1,7.5,1.55,44]:MENU_CAM==='C'?[4,10,3.8,35]:[2.1,9,2.9,38];
-    camera.position.copy(new THREE.Vector3(P.x,0,P.z).addScaledVector(side,v[0]).addScaledVector(front,v[1]));camera.position.y=v[2];
-    camera.lookAt(P.x+side.x*.7,1.7,P.z+side.z*.7);camera.fov=v[3];camera.updateProjectionMatrix();
-  }
+  if(G.title&&UI.scr==='landing')titleCamera();
   /* Character close-up keeps the live arena and its gem materials behind the menu. */
   if(G.title&&(UI.scr==='lobby'||UI.scr==='modes')&&!G.pick&&!CTS.on&&!DL.on){
     const side=new THREE.Vector3(Math.cos(YAW),0,-Math.sin(YAW));

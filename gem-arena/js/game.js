@@ -18,7 +18,7 @@ function lowerBody(h,[hy,hd,l0,l1,k0,k1,w,y,sx,sy,st],sg){const{hips,legs,knees,
   legs[0].rotation.set(l0,-hy*sg*.8,-w);legs[1].rotation.set(l1,-hy*sg*.8,w);knees[0].rotation.x=k0;knees[1].rotation.x=k1;air.position.y=y;spine.rotation.x=sx;spine.rotation.y=sy*sg;neck.rotation.set(-sx*.5,-(sy+hy)*sg*.6,0);
   if(st){h.g.position.x+=Math.sin(h.g.rotation.y)*st;h.g.position.z+=Math.cos(h.g.rotation.y)*st}}
 const kfLerp=(K,u)=>{let i=0;while(i<K.length-2&&u>K[i+1][0])i++;const[a0,A]=K[i],[a1,B]=K[i+1],k=ease(clamp((u-a0)/((a1-a0)||1)));return A.map((v,j)=>v+(B[j]-v)*k)};
-function pickPose(h,c,on,t){if(on&&PK.onc!==c){PK.onc=c;PK.t0=t;PK.x1=PK.x2=PK.x3=PK.shot=PK.hitS=PK.drawS=false;PK.ik=null}else if(!on&&PK.onc===c)PK.onc=null;const tt=t-(PK.t0||0);const{arms,elbows,spine,neck}=h.parts,[aL,aR]=arms,[eL,eR]=elbows,sr=sword.userData.r,sg=aR.userData.s>0?1:-1,xf=$('xF');
+function pickPose(h,c,on,t,previewTime){if(on&&PK.onc!==c){PK.onc=c;PK.t0=t;PK.x1=PK.x2=PK.x3=PK.shot=PK.hitS=PK.drawS=false;PK.ik=null}else if(!on&&PK.onc===c)PK.onc=null;const tt=t-(PK.t0||0);const{arms,elbows,spine,neck}=h.parts,[aL,aR]=arms,[eL,eR]=elbows,sr=sword.userData.r,sg=aR.userData.s>0?1:-1,xf=$('xF');
   if(c==='sword'){sword.rotation.set(0,0,0);
     if(!on){sword.visible=false;backSword.visible=true;xf.style.display='none';return}
     const u=G.ppU!=null?G.ppU:tt%3.4,inHand=u>.35&&u<1.85;sword.visible=inHand;backSword.visible=!inHand;
@@ -38,7 +38,7 @@ ringFx(px+Math.sin(fa)*.9,pz+Math.cos(fa)*.9,0xffffff,.3,2,.35,.9);
     return}
   // archer
   if(!on){nock2.visible=false;flyA.visible=false;const p=string2.attributes.position;p.setXYZ(1,0,bowPts[0].y,0);p.needsUpdate=true;PK.ik=null;return}
-  const u=G.ppU!=null?G.ppU:tt%2.4,draw=u<.3?0:u<1.1?ease((u-.3)/.8):u<1.6?1:0,rel=u>=1.6;
+  const u=previewTime??G.ppU??tt%2.4,draw=u<.3?0:u<1.1?ease((u-.3)/.8):u<1.6?1:0,rel=u>=1.6;
   aL.rotation.set(-1.5,0,0);eL.rotation.set(0,0,0);spine.rotation.y=.35*sg;neck.rotation.y=-.3*sg;
   // archer footwork: wide split stance, front knee soft, back knee loaded; sinks and leans back on the draw, little hop forward on the release
   {const B=[[0,[0,0,0,0,0,0,0,0,0,.35,0]],[.3,[.15,.1,-.3,.3,.3,.45,.22,0,.02,.35,0]],[1.1,[.3,.18,-.35,.35,.35,.7,.26,0,-.14,.35,0]],[1.6,[.3,.18,-.35,.35,.35,.7,.26,0,-.14,.35,0]],
@@ -65,9 +65,16 @@ let titleEnemySet=[];
 function titleEnemies(on){
   for(const e of titleEnemySet){scene.remove(e.g);const i=enemies.indexOf(e);if(i>=0)enemies.splice(i,1)}titleEnemySet=[];
   if(!on)return;
-  const side=new THREE.Vector3(Math.cos(YAW),0,-Math.sin(YAW)),front=new THREE.Vector3(Math.sin(YAW),0,Math.cos(YAW));
-  for(const [type,el,s,d] of [['bouncer','fire',-4.7,-4],['bouncer','nature',4.7,-4],['shard','water',0,-6]]){
-    const x=P.x+side.x*s+front.x*d,z=P.z+side.z*s+front.z*d;spawnEnemy(type,x,z,el,{elite:false});const e=enemies[enemies.length-1];e.g.position.y=0;e.g.scale.setScalar(.75);e.state='idle';e.bar.visible=false;titleEnemySet.push(e)
+  const position=new THREE.Vector3();
+  for(const [type,side,depth,scale] of TITLE_ENCOUNTER){
+    titlePoint(position,side,0,depth);
+    spawnEnemy(type,position.x,position.z,'nature',{elite:false});
+    const enemy=enemies[enemies.length-1];
+    enemy.g.position.y=0;
+    enemy.g.scale.setScalar(scale);
+    enemy.state='idle';
+    enemy.bar.visible=false;
+    titleEnemySet.push(enemy);
   }
 }
 G.cls=SV.s.sel.char;
@@ -120,6 +127,7 @@ const SCR={
   go(id){
     for(const k in SCR_EL)if(k!==id)$(SCR_EL[k]).style.display='none';
     setScr(id);
+    if(id==='landing'||titleEnemySet.length)resetTitleIntro();
     if(id==='landing'||titleEnemySet.length)titleEnemies(id==='landing');
     if(id==='landing'){battleWarden.show(false);hero.setPalette('rose');setWeapon('sword');setKnight(true);setScout(false)}else if(id==='lobby'||id==='modes')menuHero();
     const el=$(SCR_EL[id]);el.style.display='grid';
