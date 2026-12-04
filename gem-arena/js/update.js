@@ -43,7 +43,7 @@ function tgtMark(dt){bossOutlineTick(TM.t);const e=P.lock||(P.tgt&&(enemies.incl
     const sx=(v.x+1)/2*R.width+R.left,sy=(1-v.y)/2*R.height+R.top,d=Math.hypot(sx-es.x,sy-es.y),lim=Math.max(44,e.T.size*(e.T.boss?42:36)*(24/camera.position.distanceTo(camT)));
     if(d<lim&&d<bd){bd=d;b=e}}
   if(b){P.lock=P.lock===b?null:b;if(P.lock){sfx('swing');ringFx(b.x,b.z,0xff3b5c,.3,b.T.r*1.6+.6,.35,.7)}}else P.lock=null})}
-function step(dt,t,raw=dt){teamTick(dt);if(G.demo)demoTick(dt);if(KAEL)kaelTick(dt,raw);if(ACAD.on)academyColl();if(G.mode==='story'){G.pendingLv=0;document.body.classList.add('nolv')}else if(!LAB)document.body.classList.remove('nolv');
+function step(dt,t,raw=dt){teamTick(dt,raw);if(G.demo)demoTick(dt);if(KAEL)kaelTick(dt,raw);if(ACAD.on)academyColl();if(G.mode==='story'){G.pendingLv=0;document.body.classList.add('nolv')}else if(!LAB)document.body.classList.remove('nolv');
   if(P.alive&&!G.demo)G.time+=raw;if(G.mode==='story')storyTick();
   // waves (Charlie picked banner + count): each wave spawns a set number of monsters, clearing them starts the next; every 4th wave is the titan alone
   if(P.alive&&!G.demo&&!G.boss&&G.wl<=0&&!G.title&&!(NAV&&NAV.hold)){G.wnext=(G.wnext??.5)-raw;if(G.wnext<=0){G.wnext=null;G.mode==='story'?storyNext():startWave(G.wave+1)}}
@@ -150,7 +150,7 @@ function step(dt,t,raw=dt){teamTick(dt);if(G.demo)demoTick(dt);if(KAEL)kaelTick(
     if(k>0&&k<1&&P.alive){const w=Math.sin(Math.PI*k),L=(o,x,z)=>{o.rotation.x+=(x-o.rotation.x)*w;o.rotation.z+=(z-o.rotation.z)*w};
       if(P.weapon==='sword'){L(armR,-2.5,.55);L(elR,-1.3,0);const sr=sword.userData.r;sr.rotation.x+=(2.8-sr.rotation.x)*w;neck.rotation.y+=.25*w}
       else{L(armL,-2.5,-.55);L(elL,-1.3,0);neck.rotation.y-=.25*w}}
-    sword.visible=P.weapon==='sword'&&!sh;backSword.visible=P.weapon==='sword'&&sh;bow.visible=P.weapon==='bow'&&!sh;backBow.visible=P.weapon==='bow'&&sh}
+    const armedSword=P.weapon==='sword'&&TEAM.active!=='support';sword.visible=armedSword&&!sh;backSword.visible=armedSword&&sh;bow.visible=P.weapon==='bow'&&!sh;backBow.visible=P.weapon==='bow'&&sh}
   if(P.roll>0){P.ghostT=(P.ghostT||0)-raw;if(P.ghostT<=0){P.ghostT=.05;afterimage()}}
   {let posed=false;const run=(T,t,S)=>{poseOn(samp(T,t,S));posed=true};
     if(P.weapon==='sword'&&P.atkT>=0&&P.alive&&P.hurtT<=0&&P.roll<=0)run(P.bk?SK_T.basic2:SK_T.basic,P.atkT,P.p0);
