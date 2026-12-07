@@ -122,18 +122,28 @@ struct PowerRow: View {
 struct ReplyRow: View {
     @ObservedObject var model: Model
 
-    var look: (title: String, icon: String, color: Color) {
+    var look: (title: String, color: Color) {
         let name = replyTitle.hasPrefix("CODEX") ? "Codex" : "Claude"
-        if replyTitle.hasPrefix("HEADS") { return ("Heads up", "exclamationmark", Color(red: 1.0, green: 0.42, blue: 0.36)) }
-        if replyTitle.hasPrefix("QUESTION") { return ("\(name) has a question", "questionmark", Color(red: 1.0, green: 0.82, blue: 0.25)) }
-        return ("\(name) replied", "sparkle", Color(red: 0.93, green: 0.56, blue: 0.42))
+        if replyTitle.hasPrefix("HEADS") { return ("Heads up", Color(red: 1.0, green: 0.42, blue: 0.36)) }
+        if replyTitle.hasPrefix("QUESTION") { return ("\(name) has a question", Color(red: 1.0, green: 0.82, blue: 0.25)) }
+        return ("\(name) replied", Color(red: 0.93, green: 0.56, blue: 0.42))
+    }
+
+    // The same logo files as the VS Code usage panel.
+    var logo: NSImage {
+        let codex = replyTitle.hasPrefix("CODEX")
+        let path = Bundle.main.bundlePath + "/../claude-usage/vscode/media/" + (codex ? "openai.svg" : "claude.svg")
+        var svg = (try? String(contentsOfFile: path, encoding: .utf8)) ?? ""
+        svg = codex ? svg.replacingOccurrences(of: "<svg ", with: "<svg fill=\"#FFFFFF\" ")
+                    : svg.replacingOccurrences(of: "currentColor", with: "#D97757")
+        return NSImage(data: Data(svg.utf8)) ?? NSImage()
     }
 
     var body: some View {
         HStack(spacing: 16) {
-            Image(systemName: look.icon)
-                .font(.system(size: 20, weight: .bold))
-                .foregroundStyle(look.color)
+            Image(nsImage: logo)
+                .resizable()
+                .frame(width: 36, height: 36)
                 .scaleEffect(model.pop ? 1 : 0.2)
                 .rotationEffect(.degrees(model.pop ? 0 : -90))
                 .frame(width: 48, height: 48)
