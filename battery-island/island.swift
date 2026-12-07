@@ -445,6 +445,56 @@ let lavender = Color(red: 0.69, green: 0.73, blue: 0.96)
 
 struct Limit: Decodable { let kind: String; let label: String; let percent: Double; let resetsAt: Double? }
 struct Usage: Decodable { let at: Double; let limits: [Limit] }
+// The island keeps usage.json fresh by itself, so the numbers move even when VS Code's extension
+// is not polling. Shares the file with the extension: whoever sees it stale fetches.
+var nextUsageFetch = Date.distantPast
+func freshenUsage() {
+    let file = blingDir + "/usage.json"
+    let age = ((try? FileManager.default.attributesOfItem(atPath: file))?[.modificationDate] as? Date).map { Date().timeIntervalSince($0) }
+    if Date() < nextUsageFetch || (age ?? 999) < 90 { return }
+    nextUsageFetch = Date().addingTimeInterval(90)
+    DispatchQueue.global(qos: .utility).async {
+        let security = Process(), pipe = Pipe()
+        security.executableURL = URL(fileURLWithPath: "/usr/bin/security")
+        security.arguments = ["find-generic-password", "-s", "Claude Code-credentials", "-w"]
+        security.standardOutput = pipe
+        guard (try? security.run()) != nil else { return }
+        let secret = pipe.fileHandleForReading.readDataToEndOfFile()
+        guard let json = (try? JSONSerialization.jsonObject(with: secret)) as? [String: Any],
+              let token = (json["claudeAiOauth"] as? [String: Any])?["accessToken"] as? String else { return }
+        var request = URLRequest(url: URL(string: "https://api.anthropic.com/api/oauth/usage")!, timeoutInterval: 15)
+        request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        request.setValue("oauth-2025-04-20", forHTTPHeaderField: "anthropic-beta")
+        URLSession.shared.dataTask(with: request) { data, response, _ in
+            guard (response as? HTTPURLResponse)?.statusCode == 200, let data = data,
+                  let body = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+                  let limits = body["limits"] as? [[String: Any]] else {
+                // Rate limit or expired login: wait 5 minutes.
+                DispatchQueue.main.async { nextUsageFetch = Date().addingTimeInterval(300) }
+                return
+            }
+            let iso = ISO8601DateFormatter()
+            iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            let plain = ISO8601DateFormatter()
+            let out: [[String: Any]] = limits.compactMap { limit in
+                let model = ((limit["scope"] as? [String: Any])?["model"] as? [String: Any])?["display_name"] as? String ?? ""
+                guard !model.lowercased().contains("fable"),
+                      let kind = limit["kind"] as? String, let percent = limit["percent"] as? Double else { return nil }
+                let label = kind == "session" ? "Session · 5 hr"
+                    : kind == "weekly_all" ? "Weekly · all models" : "Weekly · " + (model.isEmpty ? kind : model)
+                var row: [String: Any] = ["kind": kind, "label": label, "percent": percent]
+                if let text = limit["resets_at"] as? String, let date = iso.date(from: text) ?? plain.date(from: text) {
+                    row["resetsAt"] = date.timeIntervalSince1970 * 1000
+                }
+                return row
+            }
+            if let encoded = try? JSONSerialization.data(withJSONObject: ["at": Date().timeIntervalSince1970 * 1000, "limits": out]) {
+                try? encoded.write(to: URL(fileURLWithPath: file), options: .atomic)
+            }
+        }.resume()
+    }
+}
+
 struct Reply: Decodable, Identifiable {
     let id: String; let title: String; let text: String; let folder: String
     var pids: [Int]? = nil
@@ -1908,6 +1958,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let level = batteryPercent(), power = onAC()
             if self.model.battery != level { self.model.battery = level }
             if self.model.charging != power { self.model.charging = power }
+            if ticks % 20 == 0 { freshenUsage() }
             if ticks % 20 == 0, let data = files.contents(atPath: blingDir + "/usage.json"),
                let usage = try? JSONDecoder().decode(Usage.self, from: data) { self.model.usage = usage }
             if ticks % 4 == 0 {
