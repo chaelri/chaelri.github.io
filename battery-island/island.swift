@@ -525,11 +525,14 @@ struct CodingView: View {
                         Image(nsImage: agentLogo(codex: false)).resizable().frame(width: 14, height: 14)
                         meter(countdown(limits.first { $0.kind == "session" }), limits.first { $0.kind == "session" })
                     }
-                    .frame(width: Self.wing)
-                    Spacer().frame(width: notch.width)
-                    meter("Wk", limits.first { $0.kind == "weekly_all" }).frame(width: Self.wing)
+                    .padding(.leading, 20)   // same margin as the right side, so the strip looks centred
+                    .frame(width: Self.wing, alignment: .leading)
+                    Spacer(minLength: 0)
+                    meter("Wk", limits.first { $0.kind == "weekly_all" })
+                        .padding(.trailing, 20)
+                        .frame(width: Self.wing, alignment: .trailing)
                 }
-                .frame(height: strip)
+                .frame(width: width, height: strip)
 
                 if detail {
                     ForEach(Array(limits.enumerated()), id: \.offset) { _, limit in
