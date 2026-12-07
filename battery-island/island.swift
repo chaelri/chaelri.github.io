@@ -171,7 +171,7 @@ struct ReplyRow: View {
             Image(nsImage: logo)
                 .resizable()
                 .frame(width: 36, height: 36)
-                .rotationEffect(.degrees(model.spin ? 360 : 0))   // idle: a slow turn
+                .scaleEffect(model.zoom ? 1.18 : 1)   // idle: a slow zoom in and back
                 .scaleEffect(model.pop ? 1 : 0.2)
                 .frame(width: 48, height: 48)
             VStack(alignment: .leading, spacing: 4) {
@@ -196,7 +196,7 @@ final class Model: ObservableObject {
     @Published var fill: CGFloat = isPlug || mode != "unplug" ? 0 : 1
     @Published var pop = false
     @Published var pulse = false
-    @Published var spin = false
+    @Published var zoom = false
     @Published var floating = false   // stacked under another island
 }
 
@@ -348,7 +348,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             withAnimation(.spring(response: 0.4, dampingFraction: 0.45)) { self.model.pop = true }
         }
         if isReply {
-            after(0.5) { withAnimation(.linear(duration: 10).repeatForever(autoreverses: false)) { self.model.spin = true } }
+            after(0.5) { withAnimation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true)) { self.model.zoom = true } }
         }
         after(0.9) {
             withAnimation(.easeOut(duration: 1.3).repeatCount(4, autoreverses: false)) { self.model.pulse = true }
