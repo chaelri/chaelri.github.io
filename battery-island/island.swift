@@ -837,7 +837,7 @@ final class Coding: ObservableObject {
     @Published var images: [String] = []   // pasted pictures waiting to go with the draft
     @Published var fieldHeight: CGFloat = 52
     @Published var outbox: [Sent] = []   // shown at once, until the transcript has it
-    @Published var peek = false   // the pointer is on the notch, or still in what it dropped down
+    @Published var shut = FileManager.default.fileExists(atPath: blingDir + "/island-shut")   // closed by a click on the notch
     @Published var failed = false
     @Published var shown = false
     @Published var now = Date()
@@ -1440,9 +1440,33 @@ struct CodingView: View {
         }
         return Array(out.filter { model.hidden[$0.id] == nil }.prefix(12))
     }
-    // At rest only the strip shows; the cards drop down from the notch.
-    var dropped: Bool { model.peek || model.viewing != nil }
+    var dropped: Bool { model.shown && !model.shut }
     var chipsHeight: CGFloat { dropped ? CGFloat((chips.count + 4) / 4) * 48 + 8 : 0 }
+
+    // A click on the notch opens and closes the island. Closed, only two small ears stay out.
+    func toggle() {
+        if !model.shut && model.viewing != nil { closeChat() }
+        model.composing = nil
+        model.shut.toggle()
+        let flag = blingDir + "/island-shut"
+        if model.shut { FileManager.default.createFile(atPath: flag, contents: nil) }
+        else { try? FileManager.default.removeItem(atPath: flag) }
+    }
+
+    var ears: some View {
+        HStack(spacing: 0) {
+            Image(nsImage: agentLogo(codex: false)).resizable().frame(width: 14, height: 14)
+                .frame(width: 40)
+            Spacer(minLength: 0)
+            HStack(spacing: 3) {
+                ForEach(Array(chips.prefix(4))) { chip in
+                    Circle().fill(chip.busy ? claudeOrange : chip.color).frame(width: 6, height: 6)
+                }
+            }
+            .frame(width: 40)
+        }
+        .frame(width: width, height: notch.height)
+    }
 
     func newSession() {
         model.newFailed = false
@@ -1589,9 +1613,9 @@ struct CodingView: View {
     static let tallest: CGFloat = 420   // most height one message may take
     func rowHeight(_ reply: Reply) -> CGFloat { min(textSize(reply, width - (pinned ? 122 : 98)).height.rounded(.up) + 4, Self.tallest) + (pinned ? 50 : 34) + (model.composing == reply.id ? composer : 0) }
 
-    var width: CGFloat { !model.shown ? notch.width : notch.width + Self.wing * 2 }
+    var width: CGFloat { !model.shown ? notch.width : model.shut ? notch.width + 80 : notch.width + Self.wing * 2 }
     var height: CGFloat {
-        if !model.shown { return notch.height }
+        if !model.shown || model.shut { return notch.height }
         return strip + model.replies.reduce(0) { $0 + rowHeight($1) } + (model.replies.isEmpty ? 0 : 8) + chipsHeight
             + (model.viewing == nil ? 0 : Self.chatHeight)
     }
@@ -1650,6 +1674,7 @@ struct CodingView: View {
     var body: some View {
         VStack(spacing: 0) {
             VStack(spacing: 0) {
+              if model.shown && model.shut { ears } else {
                 HStack(spacing: 0) {
                     HStack(spacing: 6) {
                         Image(nsImage: agentLogo(codex: false)).resizable().frame(width: 14, height: 14)
@@ -1663,14 +1688,6 @@ struct CodingView: View {
                     .frame(width: Self.wing, alignment: .leading)
                     Spacer(minLength: 0)
                     HStack(spacing: 10) {
-                        if model.shown {   // one dot per session
-                            HStack(spacing: 4) {
-                                ForEach(Array(chips.prefix(8))) { chip in
-                                    Circle().fill(chip.busy ? claudeOrange : chip.color).frame(width: 7, height: 7)
-                                }
-                            }
-                            .padding(.trailing, 2)
-                        }
                         meter("Weekly Limit", limits.first { $0.kind == "weekly_all" }, bar: false)
                         batteryView
                     }
@@ -1693,12 +1710,20 @@ struct CodingView: View {
                         .frame(width: width, height: Self.chatHeight)
                         .id(session.id)
                 }
+              }
             }
             .frame(width: width, height: height, alignment: .top)
+            .overlay(alignment: .top) {
+                Color.clear.frame(width: model.shut ? width : notch.width, height: notch.height)
+                    .contentShape(Rectangle())
+                    .onTapGesture(perform: toggle)
+                    .accessibilityLabel(model.shut ? "Open island" : "Close island")
+                    .accessibilityAddTraits(.isButton)
+            }
             .background(Color.black)
-            .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: height > strip ? 24 : 16,
-                                              bottomTrailingRadius: height > strip ? 24 : 16, style: .continuous))
-            .shadow(color: .black.opacity(height > strip ? 0.45 : 0), radius: 16, y: 8)
+            .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: model.shut ? 13 : height > strip ? 24 : 16,
+                                              bottomTrailingRadius: model.shut ? 13 : height > strip ? 24 : 16, style: .continuous))
+            .shadow(color: .black.opacity(!model.shut && height > strip ? 0.45 : 0), radius: 16, y: 8)
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -1846,39 +1871,16 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let height = view.height
             let over = abs(mouse.x - screen.frame.midX) <= view.width / 2 && mouse.y >= screen.frame.maxY - height
             if self.model.hover != over { self.model.hover = over }
-            self.panel.ignoresMouseEvents = !(over && self.panel.alphaValue > 0.5)
             try? String(Double(height)).write(toFile: stackDir + "/" + stackName, atomically: true, encoding: .utf8)
         }
         tick()
         Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { _ in tick() }
-        // The notch drops the sessions down. Anywhere else in the menu bar: get out of the way of
-        // whatever is being clicked under the island. Nothing clickable can sit under the notch itself.
-        var away = false
-        var onNotch = 0, off = 0
-        Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
-            guard let self = self, self.model.shown else { return }
+        // Click-through follows the pointer closely, so a quick click on the notch lands.
+        Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
+            guard let self = self else { return }
             let mouse = NSEvent.mouseLocation
-            let dx = abs(mouse.x - screen.frame.midX)
-            let inBar = mouse.x >= screen.frame.minX && mouse.x <= screen.frame.maxX
-                && mouse.y >= screen.frame.maxY - menuBar && mouse.y <= screen.frame.maxY + 1
-            let atNotch = inBar && dx <= notch.width / 2
-            onNotch = atNotch ? onNotch + 1 : 0
-            if onNotch >= 2 && !self.model.peek { self.model.peek = true }
-            // Open: stays while the pointer is in the cards, with a moment's grace to cut a corner on the way.
-            if self.model.peek {
-                let inside = atNotch || (dx <= view.width / 2 && mouse.y >= screen.frame.maxY - view.height
-                    && mouse.y < screen.frame.maxY - view.strip)
-                off = inside || self.model.composing != nil ? 0 : off + 1
-                if off >= 4 { self.model.peek = false }
-            }
-            let top = inBar && !atNotch && !self.model.peek
-            if top == away { return }
-            away = top
-            if top { self.panel.ignoresMouseEvents = true }
-            NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.15
-                self.panel.animator().alphaValue = top ? 0 : 1
-            }
+            let over = abs(mouse.x - screen.frame.midX) <= view.width / 2 && mouse.y >= screen.frame.maxY - view.height
+            if self.panel.ignoresMouseEvents == over { self.panel.ignoresMouseEvents = !over }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { self.model.shown = true }
     }
