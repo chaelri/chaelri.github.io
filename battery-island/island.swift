@@ -1973,7 +1973,7 @@ struct CodingView: View {
     var bareEar: Bool { model.shown && model.shut && chips.isEmpty }
     var shift: CGFloat { bareEar ? -20 : 0 }
 
-    // Pointing at the notch opens the island and leaving tucks it away; a click does either at once.
+    // The top bar always shows. Pointing at it drops the cards and leaving puts them away; a click on the notch does either at once.
     func toggle() {
         model.peeking = false   // first: closing the chat must not hide it a second time
         model.composing = nil
@@ -1981,18 +1981,6 @@ struct CodingView: View {
         model.shut.toggle()
         model.peeking = !model.shut
         if model.shut { model.rested = false }   // stays tucked until the pointer comes back
-    }
-
-    // Tucked: nothing but a lip under the notch with one light per session.
-    var ears: some View {
-        HStack(spacing: 4) {
-            if chips.isEmpty { Capsule().fill(.white.opacity(0.3)).frame(width: 24, height: 3) }
-            ForEach(Array(chips.prefix(5))) { chip in
-                Capsule().fill(chip.busy ? claudeOrange : chip.color).frame(width: 16, height: 3)
-            }
-        }
-        .padding(.bottom, 2)
-        .frame(width: width, height: notch.height + 6, alignment: .bottom)
     }
 
     func newHere(_ folder: String, resume: String? = nil) {
@@ -2161,10 +2149,10 @@ struct CodingView: View {
     static let tallest: CGFloat = 420   // most height one message may take
     func rowHeight(_ reply: Reply) -> CGFloat { min(textSize(reply, width - (pinned ? 130 : 98)).height.rounded(.up) + 4, Self.tallest) + (pinned ? 58 : 44) + (model.composing == reply.id ? composer : 0) }
 
-    var width: CGFloat { !model.shown ? notch.width : model.shut ? notch.width : notch.width + Self.wing * 2 }
+    var width: CGFloat { !model.shown ? notch.width : notch.width + Self.wing * 2 }
     var height: CGFloat {
         if !model.shown { return notch.height }
-        if model.shut { return notch.height + 6 }
+        if model.shut { return strip }
         return strip + model.replies.reduce(0) { $0 + rowHeight($1) } + (model.replies.isEmpty ? 0 : 8) + chipsHeight
             + (model.picker.map { PickList.height($0.picks.count) } ?? 0)
     }
@@ -2222,7 +2210,6 @@ struct CodingView: View {
     var body: some View {
         VStack(spacing: 0) {
             VStack(spacing: 0) {
-              if model.shown && model.shut { ears } else {
                 HStack(spacing: 0) {
                     HStack(spacing: 6) {
                         Image(nsImage: agentLogo(codex: false)).resizable().frame(width: 14, height: 14)
@@ -2236,7 +2223,7 @@ struct CodingView: View {
                     .frame(width: Self.wing, alignment: .leading)
                     Spacer(minLength: 0)
                     HStack(spacing: 10) {
-                        if chips.isEmpty {
+                        if chips.isEmpty && !model.shut {
                             Button(action: recent) {
                                 Image(systemName: "clock.arrow.circlepath").font(.system(size: 11, weight: .bold)).foregroundStyle(claudeOrange)
                                     .frame(width: 22, height: 22)
@@ -2255,6 +2242,14 @@ struct CodingView: View {
                             .buttonStyle(.plain)
                             .help("New session")
                             .accessibilityLabel("New session")
+                        }
+                        // Tucked, the cards are hidden: one light per session says how they are doing.
+                        if model.shut {
+                            HStack(spacing: 4) {
+                                ForEach(Array(chips.prefix(5))) { chip in
+                                    Circle().fill(chip.busy ? claudeOrange : chip.color).frame(width: 6, height: 6)
+                                }
+                            }
                         }
                         meter("Weekly Limit", limits.first { $0.kind == "weekly_all" }, bar: false)
                         batteryView
@@ -2277,11 +2272,10 @@ struct CodingView: View {
                     PickList(heading: picker.heading, picks: picker.picks, choose: choose) { model.picker = nil }
                         .frame(width: width, height: PickList.height(picker.picks.count))
                 }
-              }
             }
             .frame(width: width, height: height, alignment: .top)
             .overlay(alignment: .top) {
-                Color.clear.frame(width: model.shut ? width : notch.width, height: model.shut ? notch.height + 6 : notch.height)
+                Color.clear.frame(width: notch.width, height: notch.height)
                     .contentShape(Rectangle())
                     .onTapGesture(perform: toggle)
                     .accessibilityLabel(model.shut ? "Open island" : "Close island")
