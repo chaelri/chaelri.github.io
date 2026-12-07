@@ -1014,7 +1014,7 @@ function page() {
   const blingHtml = (on) =>
     '<button class="bling' + (on ? ' on' : '') + '" data-send="bling" role="switch" aria-checked="' + !!on + '" ' +
     'title="' + '${process.platform === 'darwin' ? 'Show a notch alert' : 'Pop a ringing alert'}' + ' after every Claude reply">' +
-    '<span class="lbl">' + '${process.platform === 'darwin' ? 'Dynamic Island' : 'Bling alert'}' + ' on every reply</span><span class="sw"><i></i></span></button>';
+    '<span class="lbl">' + '${process.platform === 'darwin' ? 'Island' : 'Bling'}' + ' on replies</span><span class="sw"><i></i></span></button>';
 
   const codingHtml = (on) => on === null ? '' :
     '<button class="bling' + (on ? ' on' : '') + '" data-send="coding" role="switch" aria-checked="' + !!on + '" ' +

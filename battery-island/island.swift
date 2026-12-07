@@ -447,7 +447,7 @@ struct Bar: View {
     var body: some View {
         ZStack(alignment: .leading) {
             Capsule().fill(.white.opacity(0.18))
-            Capsule().fill(color).frame(width: max(height, width * min(1, max(0, fraction))))
+            if fraction > 0 { Capsule().fill(color).frame(width: max(height, width * min(1, fraction))) }
         }
         .frame(width: width, height: height)
     }
@@ -457,7 +457,7 @@ struct CodingView: View {
     @ObservedObject var model: Coding
     let notch: CGSize
 
-    static let wing: CGFloat = 232
+    static let wing: CGFloat = 288
 
     // A window that has already reset reads 0 until the next fetch.
     func used(_ limit: Limit?) -> Double? {
@@ -522,6 +522,13 @@ struct CodingView: View {
         .font(.system(size: 12, weight: .bold, design: .rounded))
     }
 
+    static let clock: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "EEE MMM d h:mm:ss"
+        return f
+    }()
+
     func meter(_ name: String, _ limit: Limit?, bar: Bool = true) -> some View {
         let p = used(limit)
         return HStack(spacing: 6) {
@@ -541,6 +548,10 @@ struct CodingView: View {
                     HStack(spacing: 6) {
                         Image(nsImage: agentLogo(codex: false)).resizable().frame(width: 14, height: 14)
                         meter(countdown(limits.first { $0.kind == "session" }), limits.first { $0.kind == "session" })
+                        Text(Self.clock.string(from: model.now))
+                            .font(.system(size: 12, weight: .bold, design: .rounded))
+                            .monospacedDigit().foregroundStyle(.white).lineLimit(1).fixedSize()
+                            .padding(.leading, 4)
                     }
                     .padding(.leading, 16)   // same margin as the right side, so the strip looks centred
                     .frame(width: Self.wing, alignment: .leading)
@@ -665,11 +676,26 @@ final class CodingDelegate: NSObject, NSApplicationDelegate {
             let height = view.height
             let over = abs(mouse.x - screen.frame.midX) <= view.width / 2 && mouse.y >= screen.frame.maxY - height
             if self.model.hover != over { self.model.hover = over }
-            self.panel.ignoresMouseEvents = !(over && !self.model.replies.isEmpty)
+            self.panel.ignoresMouseEvents = !(over && !self.model.replies.isEmpty && self.panel.alphaValue > 0.5)
             try? String(Double(height)).write(toFile: stackDir + "/" + stackName, atomically: true, encoding: .utf8)
         }
         tick()
         Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { _ in tick() }
+        // Pointer in the menu bar: get out of the way of whatever is being clicked under the island.
+        var away = false
+        Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
+            guard let self = self else { return }
+            let mouse = NSEvent.mouseLocation
+            let top = mouse.x >= screen.frame.minX && mouse.x <= screen.frame.maxX
+                && mouse.y >= screen.frame.maxY - menuBar && mouse.y <= screen.frame.maxY + 1
+            if top == away { return }
+            away = top
+            if top { self.panel.ignoresMouseEvents = true }
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.15
+                self.panel.animator().alphaValue = top ? 0 : 1
+            }
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { self.model.shown = true }
     }
 
