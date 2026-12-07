@@ -2336,7 +2336,11 @@ struct CodingView: View {
                 if !pinned { replyRows }
                 if model.shown {
                     VStack(spacing: 4) {
-                        if gridShown { chipGrid }
+                        // Stays mounted while tucked, so it rides the island's spring instead of popping in.
+                        if !chips.isEmpty {
+                            chipGrid.opacity(dropped ? 1 : 0).offset(y: dropped ? 0 : -12)
+                                .allowsHitTesting(dropped).accessibilityHidden(!dropped)
+                        }
                         if pinned && !model.replies.isEmpty { replyRows }
                     }
                     .frame(width: width, height: chipsHeight + (pinned && !model.replies.isEmpty ? model.replies.reduce(4) { $0 + rowHeight($1) } : 0), alignment: .top)
