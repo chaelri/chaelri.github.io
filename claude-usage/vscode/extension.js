@@ -435,11 +435,34 @@ async function focusSession() {
     }
 }
 
+/// A reply typed into the island lands in ~/bling/send.json. The window that owns the terminal
+/// takes the file (so the island knows it arrived) and types the text, then Return.
+async function sendReply() {
+    const file = path.join(os.homedir(), 'bling', 'send.json');
+    let request;
+    try {
+        request = JSON.parse(fs.readFileSync(file, 'utf8'));
+    } catch (_) {
+        return;
+    }
+    if (Date.now() - request.at > 10000) return;
+    for (const terminal of vscode.window.terminals) {
+        if (!request.pids.includes(await terminal.processId)) continue;
+        try { fs.unlinkSync(file); } catch (_) { return; }
+        terminal.sendText(request.text, false);
+        setTimeout(() => terminal.sendText('\r', false), 150);
+        return;
+    }
+}
+
 function watchFocus(context) {
     if (process.platform !== 'darwin') return;
     const dir = path.join(os.homedir(), 'bling');
     fs.mkdirSync(dir, { recursive: true });
-    const watcher = fs.watch(dir, (_, name) => { if (name === 'focus.json') focusSession(); });
+    const watcher = fs.watch(dir, (_, name) => {
+        if (name === 'focus.json') focusSession();
+        if (name === 'send.json') sendReply();
+    });
     context.subscriptions.push({ dispose: () => watcher.close() });
 }
 

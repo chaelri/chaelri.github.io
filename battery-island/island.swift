@@ -387,7 +387,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         after(0.9) {
             withAnimation(.easeOut(duration: 1.3).repeatCount(4, autoreverses: false)) { self.model.pulse = true }
         }
-        after(isReply ? 6 : compact ? 2.8 : 7) { self.dismiss() }
+        var left = isReply ? 6.0 : compact ? 2.8 : 7.0   // only counts down while the pointer is elsewhere
+        Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] timer in
+            guard let self = self else { return }
+            let mouse = NSEvent.mouseLocation, frame = self.panel.frame
+            let tall = (self.model.floating ? 0 : notch.height) + (compact ? 36 : isReply ? 96 : 80)
+            if abs(mouse.x - frame.midX) <= 200 && mouse.y >= frame.maxY - tall && mouse.y <= frame.maxY + 1 { return }
+            left -= 0.25
+            if left <= 0 { timer.invalidate(); self.dismiss() }
+        }
     }
 
     func dismiss() {
@@ -424,10 +432,70 @@ final class Coding: ObservableObject {
     @Published var usage: Usage?
     @Published var replies: [Reply] = []
     @Published var hover = false
+    @Published var composing: String?   // id of the reply being answered
+    @Published var draft = ""
+    @Published var failed = false
     @Published var shown = false
     @Published var now = Date()
     @Published var battery = batteryPercent()
     @Published var charging = onAC()
+}
+
+// Hands a typed answer to the claude-usage extension, which types it into the session's terminal.
+// The window that owns the terminal deletes the file; if it is still there, nobody took it.
+func sendToSession(_ reply: Reply, _ text: String, done: @escaping (Bool) -> Void) {
+    let path = blingDir + "/send.json"
+    let body: [String: Any] = ["pids": reply.pids ?? [], "text": text, "at": Date().timeIntervalSince1970 * 1000]
+    guard let data = try? JSONSerialization.data(withJSONObject: body),
+          (try? data.write(to: URL(fileURLWithPath: path), options: .atomic)) != nil else { return done(false) }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+        let waiting = FileManager.default.fileExists(atPath: path)
+        if waiting { try? FileManager.default.removeItem(atPath: path) }
+        done(!waiting)
+    }
+}
+
+struct ReplyField: View {
+    @ObservedObject var model: Coding
+    let send: () -> Void
+    let cancel: () -> Void
+    let open: () -> Void
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        HStack(spacing: 8) {
+            TextField(model.failed ? "Not sent. Reload the VS Code window" : "Reply, then press Return", text: $model.draft)
+                .textFieldStyle(.plain)
+                .font(.system(size: 13))
+                .foregroundStyle(.white)
+                .focused($focused)
+                .onSubmit(send)
+                .onExitCommand(perform: cancel)
+                .padding(.horizontal, 12)
+                .frame(height: 28)
+                .background(Capsule().fill(.white.opacity(0.14)))
+            Button("Open", action: open)
+                .buttonStyle(.plain)
+                .font(.system(size: 12, weight: .bold, design: .rounded))
+                .foregroundStyle(claudeOrange)
+                .padding(.horizontal, 8)
+                .frame(height: 28)
+        }
+        .environment(\.colorScheme, .dark)
+        .onAppear { DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { focused = true } }
+    }
+}
+
+// A borderless panel takes the keyboard only if it says so, and has no Edit menu for the shortcuts.
+final class KeyPanel: NSPanel {
+    override var canBecomeKey: Bool { true }
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        let actions = ["x": "cut:", "c": "copy:", "v": "paste:", "a": "selectAll:"]
+        if event.modifierFlags.contains(.command), let name = actions[event.charactersIgnoringModifiers ?? ""] {
+            return NSApp.sendAction(Selector((name)), to: nil, from: self)
+        }
+        return super.performKeyEquivalent(with: event)
+    }
 }
 
 // The same logo files as the VS Code usage panel.
@@ -474,6 +542,9 @@ struct CodingView: View {
     // A little short of the menu bar, leaving a gap above the app underneath.
     var strip: CGFloat { min(menuBar, notch.height) - 4 }
     let tap: (Reply?) -> Void
+    let send: (Reply) -> Void
+    let cancel: () -> Void
+    let open: (Reply) -> Void
     // The size of a reply's message when it may be at most `limit` wide.
     func textSize(_ reply: Reply, _ limit: CGFloat) -> CGSize {
         let font = NSFont.systemFont(ofSize: 13)
@@ -482,7 +553,7 @@ struct CodingView: View {
                                                      attributes: [.font: font]).size
     }
     static let tallest: CGFloat = 420   // most height one message may take
-    func rowHeight(_ reply: Reply) -> CGFloat { min(textSize(reply, width - 64).height.rounded(.up) + 4, Self.tallest) + 34 }
+    func rowHeight(_ reply: Reply) -> CGFloat { min(textSize(reply, width - 64).height.rounded(.up) + 4, Self.tallest) + 34 + (model.composing == reply.id ? 40 : 0) }
 
     var width: CGFloat { !model.shown ? notch.width : notch.width + Self.wing * 2 }
     var height: CGFloat {
@@ -581,10 +652,15 @@ struct CodingView: View {
                     }
                     .padding(.horizontal, 16)
                     .padding(.top, 8)
-                    .frame(width: width, height: rowHeight(reply), alignment: .top)
+                    .frame(width: width, height: rowHeight(reply) - (model.composing == reply.id ? 40 : 0), alignment: .top)
                     .contentShape(Rectangle())
                     .onTapGesture { tap(reply) }
                     .transition(.opacity)
+                    if model.composing == reply.id {
+                        ReplyField(model: model, send: { send(reply) }, cancel: cancel, open: { open(reply) })
+                            .padding(.horizontal, 16)
+                            .frame(width: width, height: 40, alignment: .top)
+                    }
                 }
             }
             .frame(width: width, height: height, alignment: .top)
@@ -618,10 +694,11 @@ func replyHeading(_ title: String) -> String {
     return name
 }
 
-final class CodingDelegate: NSObject, NSApplicationDelegate {
+final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let model = Coding()
     var panel: NSPanel!
     var ding: NSSound?
+    var heldUntil = Date.distantPast
     let pidFile = blingDir + "/coding.pid"
     let inbox = blingDir + "/replies"
 
@@ -640,7 +717,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate {
             notch = CGSize(width: screen.frame.width - l.width - r.width, height: screen.safeAreaInsets.top)
         }
         let size = CGSize(width: notch.width + CodingView.wing * 2 + 40, height: screen.frame.height * 0.9)
-        panel = NSPanel(contentRect: NSRect(x: screen.frame.midX - size.width / 2, y: screen.frame.maxY - size.height,
+        panel = KeyPanel(contentRect: NSRect(x: screen.frame.midX - size.width / 2, y: screen.frame.maxY - size.height,
                                             width: size.width, height: size.height),
                         styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.level = .screenSaver
@@ -652,9 +729,26 @@ final class CodingDelegate: NSObject, NSApplicationDelegate {
         let menuBar = screen.frame.maxY - screen.visibleFrame.maxY
         let view = CodingView(model: model, notch: notch, menuBar: menuBar) { [weak self] reply in
             guard let self = self, let reply = reply else { return }
-            jumpToSession(folder: reply.folder, pids: reply.pids ?? [])
-            self.model.replies.removeAll { $0.id == reply.id }
+            if (reply.pids ?? []).isEmpty { self.open(reply); return }
+            if self.model.composing != reply.id { self.model.draft = ""; self.model.failed = false }
+            self.model.composing = reply.id
+            self.panel.makeKeyAndOrderFront(nil)
+        } send: { [weak self] reply in
+            guard let self = self else { return }
+            let text = self.model.draft.trimmingCharacters(in: .whitespacesAndNewlines)
+            if text.isEmpty { return }
+            self.model.draft = ""
+            self.model.failed = false
+            sendToSession(reply, text) { sent in
+                if sent { self.close(reply) } else { self.model.draft = text; self.model.failed = true }
+            }
+        } cancel: { [weak self] in
+            self?.model.composing = nil
+            self?.panel.resignKey()
+        } open: { [weak self] reply in
+            self?.open(reply)
         }
+        panel.delegate = self
         panel.contentView = ClickThroughFocus(rootView: view)
         panel.orderFrontRegardless()
 
@@ -699,6 +793,21 @@ final class CodingDelegate: NSObject, NSApplicationDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { self.model.shown = true }
     }
 
+    func close(_ reply: Reply) {
+        if model.composing == reply.id { model.composing = nil }
+        model.replies.removeAll { $0.id == reply.id }
+    }
+
+    func open(_ reply: Reply) {
+        jumpToSession(folder: reply.folder, pids: reply.pids ?? [])
+        close(reply)
+    }
+
+    // Clicking elsewhere with nothing typed gives up on answering.
+    func windowDidResignKey(_ notification: Notification) {
+        if model.draft.isEmpty { model.composing = nil }
+    }
+
     // Replies dropped by bling/on_stop.py. A session replaces its own row; 3 rows at most, 6s each.
     func collect() {
         for name in ((try? FileManager.default.contentsOfDirectory(atPath: inbox)) ?? []).sorted() where name.hasSuffix(".json") {
@@ -709,7 +818,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate {
             reply.until = Date().addingTimeInterval(6)
             model.replies.removeAll { $0.id == reply.id }
             model.replies.append(reply)
-            if model.replies.count > 3 { model.replies.removeFirst() }
+            if model.replies.count > 3, let i = model.replies.firstIndex(where: { $0.id != model.composing }) { model.replies.remove(at: i) }
             if !reply.title.hasPrefix("CODEX") {
                 let file = reply.title.hasPrefix("HEADS") ? "/System/Library/Sounds/Hero.aiff"
                     : reply.title.hasPrefix("QUESTION") ? "/System/Library/Sounds/Funk.aiff"
@@ -718,14 +827,16 @@ final class CodingDelegate: NSObject, NSApplicationDelegate {
                 ding?.play()
             }
         }
-        // Rows under the pointer stay until it leaves.
-        if !model.hover && model.replies.contains(where: { ($0.until ?? .distantPast) < Date() }) {
+        // Rows stay while the pointer is on them or an answer is being typed, and 3s after.
+        if model.hover || model.composing != nil { heldUntil = Date().addingTimeInterval(3) }
+        if Date() > heldUntil && model.replies.contains(where: { ($0.until ?? .distantPast) < Date() }) {
             model.replies.removeAll { ($0.until ?? .distantPast) < Date() }
         }
     }
 
     func quit() {
         if !model.shown { return }
+        model.composing = nil
         model.replies = []
         model.shown = false
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
