@@ -49,11 +49,15 @@ def main():
         kw['start_new_session'] = True
     island = os.path.join(HERE, '..', 'battery-island', 'island')
     if platform.system() == 'Darwin' and os.path.exists(island):
-        subprocess.run(['pkill', '-f', 'battery-island/island reply'])  # newest reply replaces the old one
+        session = d.get('session_id', '')
+        if session:  # a session replaces its own island; other sessions stack
+            subprocess.run(['pkill', '-f', 'battery-island/island reply .* %s$' % session])
         cmd = [os.path.abspath(island), 'reply']
+        extra = [session]
     else:
         cmd = [sys.executable, os.path.join(HERE, 'bling.py')]
-    subprocess.Popen(cmd + [title, msg, d.get('cwd', '')], **kw)
+        extra = []
+    subprocess.Popen(cmd + [title, msg, d.get('cwd', '')] + extra, **kw)
 
 if __name__ == '__main__':
     main()

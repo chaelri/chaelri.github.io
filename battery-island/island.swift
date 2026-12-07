@@ -1,6 +1,6 @@
-// Dynamic Island style battery alert.
+// Dynamic Island style battery and Claude reply alerts. Islands on screen at once stack downwards.
 // Usage: island low|full|charged|plug|unplug [percent]   (percent defaults to the real battery level)
-//        island reply "TITLE" "message" [folder]   (Claude reply alert, see bling/on_stop.py)
+//        island reply "TITLE" "message" [folder] [session]   (Claude reply alert, see bling/on_stop.py)
 //        island watch   (stays running, shows all of them on its own; started by
 //                        ~/Library/LaunchAgents/com.charlie.battery-island.plist)
 import AppKit
@@ -73,6 +73,33 @@ if mode == "watch" {
 }
 
 // Plug / unplug: a short island that only grows sideways from the notch.
+// One file per island on screen, so separate processes can line up under each other.
+// Battery islands sort first (they belong at the notch), then replies, oldest first.
+let stackDir = NSHomeDirectory() + "/bling/islands"
+let stackName = "\(isReply ? 1 : 0)-\(Int(Date().timeIntervalSince1970 * 1000))-\(getpid())"
+
+func stackEntries() -> [String] {
+    let names = (try? FileManager.default.contentsOfDirectory(atPath: stackDir)) ?? []
+    return names.sorted().filter { name in
+        let pid = pid_t(name.split(separator: "-").last ?? "") ?? 0
+        if pid > 0 && kill(pid, 0) == 0 { return true }
+        try? FileManager.default.removeItem(atPath: stackDir + "/" + name)   // left by a killed island
+        return false
+    }
+}
+
+// How far below the top of the screen this island sits (0 = attached to the notch).
+func stackOffset(_ entries: [String], notchHeight: CGFloat) -> CGFloat {
+    var y: CGFloat = 0
+    for (i, name) in entries.enumerated() {
+        if name == stackName { break }
+        let kind = (try? String(contentsOfFile: stackDir + "/" + name, encoding: .utf8)) ?? "reply"
+        let body: CGFloat = kind == "compact" ? (i == 0 ? 4 : 36) : kind == "reply" ? 96 : 80
+        y += body + 8 + (i == 0 ? notchHeight : 0)
+    }
+    return y
+}
+
 struct PowerRow: View {
     @ObservedObject var model: Model
     let notch: CGSize
@@ -154,7 +181,8 @@ struct ReplyRow: View {
                         .opacity(model.pulse ? 0 : 0.8)
                 }
             VStack(alignment: .leading, spacing: 4) {
-                Text(look.title)
+                Text(replyFolder.isEmpty ? look.title : look.title + " · " + (replyFolder as NSString).lastPathComponent)
+                    .lineLimit(1)
                     .font(.system(size: 16, weight: .semibold, design: .rounded))
                     .foregroundStyle(.white)
                 Text(replyText)
@@ -174,6 +202,7 @@ final class Model: ObservableObject {
     @Published var fill: CGFloat = isPlug || mode != "unplug" ? 0 : 1
     @Published var pop = false
     @Published var pulse = false
+    @Published var floating = false   // stacked under another island
 }
 
 struct IslandView: View {
@@ -183,24 +212,28 @@ struct IslandView: View {
 
     var accent: Color { isLow ? Color(red: 1.0, green: 0.42, blue: 0.36) : Color(red: 0.30, green: 0.87, blue: 0.47) }
     var width: CGFloat { model.open ? (compact ? notch.width + 240 : 400) : notch.width }
-    var height: CGFloat { model.open ? notch.height + (compact ? 4 : isReply ? 96 : 80) : notch.height }
+    var inset: CGFloat { model.floating ? 0 : notch.height }
+    var height: CGFloat { model.open ? (compact ? inset + (model.floating ? 36 : 4) : inset + (isReply ? 96 : 80)) : notch.height }
+    var radius: CGFloat { model.open ? (compact ? 16 : 32) : 10 }
 
     var body: some View {
         VStack(spacing: 0) {
             ZStack(alignment: .top) {
-                UnevenRoundedRectangle(bottomLeadingRadius: model.open ? (compact ? 16 : 32) : 10,
-                                       bottomTrailingRadius: model.open ? (compact ? 16 : 32) : 10,
+                UnevenRoundedRectangle(topLeadingRadius: model.floating ? radius : 0,
+                                       bottomLeadingRadius: radius,
+                                       bottomTrailingRadius: radius,
+                                       topTrailingRadius: model.floating ? radius : 0,
                                        style: .continuous)
                     .fill(Color.black)
 
                 Group {
                     if compact {
                         PowerRow(model: model, notch: notch)
-                            .frame(height: notch.height + 4)
+                            .frame(height: model.floating ? 36 : notch.height + 4)
                     } else if isReply {
                         ReplyRow(model: model)
                             .frame(width: 400, height: 96)
-                            .padding(.top, notch.height - 4)
+                            .padding(.top, max(0, inset - 4))
                     } else {
                         HStack(spacing: 16) {
                             ZStack {
@@ -238,7 +271,7 @@ struct IslandView: View {
                         }
                         .padding(.horizontal, 24)
                         .frame(width: 400, height: 80)
-                        .padding(.top, notch.height - 4)
+                        .padding(.top, max(0, inset - 4))
                     }
                 }
                 .opacity(model.shown ? 1 : 0)
@@ -248,6 +281,7 @@ struct IslandView: View {
             .frame(width: width, height: height, alignment: .top)
             .clipped(antialiased: false)
             .shadow(color: .black.opacity(model.open ? 0.45 : 0), radius: 16, y: 8)
+            .opacity(model.floating && !model.open ? 0 : 1)
             .contentShape(Rectangle())
             .onTapGesture(perform: close)
             Spacer(minLength: 0)
@@ -291,6 +325,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             self?.dismiss()
         })
+        try? FileManager.default.createDirectory(atPath: stackDir, withIntermediateDirectories: true)
+        try? (compact ? "compact" : isReply ? "reply" : "card").write(toFile: stackDir + "/" + stackName, atomically: true, encoding: .utf8)
+        let place = { [weak self] (animate: Bool) in
+            guard let self = self else { return }
+            let entries = stackEntries()
+            if isReply, let me = entries.firstIndex(of: stackName), entries.count - me > 4 { self.dismiss() }   // keep 4 replies
+            let y = stackOffset(entries, notchHeight: notch.height)
+            let origin = NSPoint(x: screen.frame.midX - size.width / 2, y: screen.frame.maxY - size.height - y)
+            if self.model.floating != (y > 0) { withAnimation(.spring(response: 0.35)) { self.model.floating = y > 0 } }
+            if self.panel.frame.origin != origin {
+                self.panel.setFrame(NSRect(origin: origin, size: size), display: true, animate: animate)
+            }
+        }
+        place(false)
+        Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { _ in place(true) }
         panel.orderFrontRegardless()
 
         after(0.15) {
@@ -314,7 +363,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         closing = true
         withAnimation(.easeIn(duration: 0.18)) { model.shown = false }
         withAnimation(.spring(response: 0.4, dampingFraction: 0.9).delay(0.08)) { model.open = false }
-        after(0.6) { NSApp.terminate(nil) }
+        after(0.6) {
+            try? FileManager.default.removeItem(atPath: stackDir + "/" + stackName)
+            NSApp.terminate(nil)
+        }
     }
 
     func after(_ seconds: Double, _ work: @escaping () -> Void) {
