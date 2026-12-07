@@ -211,6 +211,7 @@ namespace Island
         {
             if (quitting) return;
             if (!File.Exists(Paths.In("coding"))) { Quit(); return; }
+            if (ticks % 20 == 0) Data.FreshenUsage();
             if (ticks % 20 == 0 && Json.File(Paths.In("usage.json")) is JsonElement usage)
                 limits = usage.Get("limits").Items().Take(3).Select(l => new Limit { Kind = l.Str("kind"), Percent = l.Num("percent") ?? 0, ResetsAt = l.Num("resetsAt") }).ToList();
             if (ticks % 4 == 0) { ReadLive(); RefreshHistory(); }

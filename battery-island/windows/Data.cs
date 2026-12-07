@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Net.Http;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -169,6 +170,41 @@ namespace Island
             var lines = text.Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries);
             var shown = string.Join("\n", lines.Take(4).Select(l => l.Length > 160 ? l.Substring(0, 160) : l.TrimEnd('\r')));
             return lines.Length > 4 ? shown + "\n… " + (lines.Length - 4) + " more lines" : shown;
+        }
+
+        static DateTime nextUsageFetch = DateTime.MinValue;
+        static readonly HttpClient http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+        // The island keeps usage.json fresh by itself, so the numbers move even when VS Code's extension
+        // is not polling. Shares the file with the extension: whoever sees it stale fetches.
+        public static async void FreshenUsage()
+        {
+            var file = Paths.In("usage.json");
+            if (DateTime.Now < nextUsageFetch || (File.Exists(file) && (DateTime.Now - File.GetLastWriteTime(file)).TotalSeconds < 90)) return;
+            nextUsageFetch = DateTime.Now.AddSeconds(90);
+            try
+            {
+                var token = Json.File(IOPath.Combine(Paths.Home, ".claude", ".credentials.json"))?.Get("claudeAiOauth")?.Str("accessToken");
+                if (token == null) return;
+                var request = new HttpRequestMessage(HttpMethod.Get, "https://api.anthropic.com/api/oauth/usage");
+                request.Headers.Add("Authorization", "Bearer " + token);
+                request.Headers.Add("anthropic-beta", "oauth-2025-04-20");
+                var response = await http.SendAsync(request);
+                var body = response.IsSuccessStatusCode ? Json.Parse(await response.Content.ReadAsStringAsync()) : null;
+                if (body?.Get("limits") == null) { nextUsageFetch = DateTime.Now.AddMinutes(5); return; }   // rate limit or expired login
+                var limits = new List<Dictionary<string, object>>();
+                foreach (var l in body.Value.Get("limits").Items())
+                {
+                    var model = l.Get("scope")?.Get("model")?.Str("display_name") ?? "";
+                    var kind = l.Str("kind");
+                    if (model.ToLower().Contains("fable") || kind == null || !(l.Num("percent") is double percent)) continue;
+                    var label = kind == "session" ? "Session · 5 hr" : kind == "weekly_all" ? "Weekly · all models" : "Weekly · " + (model.Length == 0 ? kind : model);
+                    var row = new Dictionary<string, object> { { "kind", kind }, { "label", label }, { "percent", percent } };
+                    if (Stamp(l.Str("resets_at")) is double at) row["resetsAt"] = at * 1000;
+                    limits.Add(row);
+                }
+                Write(file, JsonSerializer.Serialize(new { at = Now * 1000, limits }));
+            }
+            catch (Exception) { nextUsageFetch = DateTime.Now.AddMinutes(5); }
         }
 
         // A transcript as the terminal shows it: prompts, Claude's text, tool calls and the start of their output.
