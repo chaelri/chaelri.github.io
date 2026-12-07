@@ -43,6 +43,7 @@ const SESSION_ID = /^[0-9a-fA-F-]{8,64}$/;
 let item = null;
 let panel = null;
 let timer = null;
+let islandTimer = null;
 let state = { limits: [], error: null, loading: false, updatedAt: null };
 let output = null;
 let deploy = { text: null, level: null, url: null };
@@ -1271,7 +1272,9 @@ function buildItem() {
     item.show();
 }
 
-async function refresh() {
+const ISLAND_FRESH_MS = 60 * 1000;
+
+async function fetchUsage() {
     if (state.loading) return;
     state.loading = true;
     render();
@@ -1289,6 +1292,26 @@ async function refresh() {
         state.loading = false;
         render();
     }
+}
+
+/// The island only shows what is on disk, so keep that about a minute old. Every window
+/// shares the file, so whichever looks first fetches and the rest skip.
+async function freshenIsland() {
+    if (process.platform !== 'darwin' || !fs.existsSync(CODING_FLAG)) return;
+    const file = path.join(os.homedir(), 'bling', 'usage.json');
+    try {
+        if (Date.now() - fs.statSync(file).mtimeMs < ISLAND_FRESH_MS) return;
+    } catch (_) { /* not written yet */ }
+    await fetchUsage();
+    if (!state.error) return;
+    // Back off for 5 minutes in every window (rate limit, expired login).
+    const later = new Date(Date.now() + 4 * ISLAND_FRESH_MS);
+    try { fs.utimesSync(file, later, later); } catch (_) {}
+}
+
+async function refresh() {
+    if (state.loading) return;
+    await fetchUsage();
     // Separate from the usage try/catch above: a GitHub outage must not be
     // reported as a usage error, and vice versa.
     await refreshSessions();
@@ -1642,6 +1665,8 @@ function restartTimer() {
     if (timer) clearInterval(timer);
     const seconds = vscode.workspace.getConfiguration('claudeUsage').get('pollSeconds', 300);
     timer = setInterval(refresh, Math.max(60, seconds) * 1000);
+    if (islandTimer) clearInterval(islandTimer);
+    islandTimer = setInterval(freshenIsland, 15000);
 }
 
 function activate(context) {
@@ -1703,6 +1728,7 @@ function activate(context) {
 
 function deactivate() {
     if (timer) clearInterval(timer);
+    if (islandTimer) clearInterval(islandTimer);
     if (deployTimer) clearTimeout(deployTimer);
     if (sessionWatchTimer) clearTimeout(sessionWatchTimer);
     if (sessionWatcher) sessionWatcher.close();

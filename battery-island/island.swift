@@ -1890,7 +1890,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             sendToSession(to, text, images) { sent in
                 if !sent { self.model.outbox.removeAll { $0.id == echo.id } }
                 if sent { self.model.pending.removeAll { $0.id == session.id } }   // its working chip takes over
-                if sent && self.model.peeking { self.closeChat() }
+                if sent { if self.model.peeking { self.closeChat() } }
                 else { if self.model.draft.isEmpty { self.model.draft = text; self.model.images = images }; self.model.failed = true }
             }
         } closeChat: { [weak self] in
