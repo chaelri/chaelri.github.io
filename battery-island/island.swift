@@ -170,10 +170,10 @@ struct ReplyRow: View {
         HStack(spacing: 16) {
             Image(nsImage: logo)
                 .resizable()
-                .frame(width: 36, height: 36)
-                .scaleEffect(model.zoom ? 1.18 : 1)   // idle: a slow zoom in and back
+                .frame(width: 52, height: 52)
+                .scaleEffect(model.zoom ? 1.12 : 1)   // idle: a slow zoom in and back
                 .scaleEffect(model.pop ? 1 : 0.2)
-                .frame(width: 48, height: 48)
+                .frame(width: 60, height: 60)
             VStack(alignment: .leading, spacing: 4) {
                 Text(replyFolder.isEmpty ? title : title + " · " + (replyFolder as NSString).lastPathComponent)
                     .lineLimit(1)
