@@ -1,5 +1,7 @@
 // Dynamic Island style battery alert.
-// Usage: island low|full [percent]   (percent defaults to the real battery level)
+// Usage: island low|full|plug|unplug [percent]   (percent defaults to the real battery level)
+//        island watch   (stays running, shows plug/unplug; started by
+//                        ~/Library/LaunchAgents/com.charlie.battery-island.plist)
 import AppKit
 import SwiftUI
 import IOKit.ps
@@ -15,13 +17,90 @@ func batteryPercent() -> Int {
 }
 
 let args = CommandLine.arguments
-let isLow = (args.count > 1 ? args[1] : "low") != "full"
+let mode = args.count > 1 ? args[1] : "low"
+let isLow = mode != "full"
+let isPlug = mode == "plug"
+let compact = isPlug || mode == "unplug"
 let percent = args.count > 2 ? Int(args[2]) ?? batteryPercent() : batteryPercent()
+
+func onAC() -> Bool {
+    let blob = IOPSCopyPowerSourcesInfo().takeRetainedValue()
+    return IOPSGetProvidingPowerSourceType(blob).takeUnretainedValue() as String == kIOPSACPowerValue
+}
+
+var lastAC = onAC()
+var child: Process?
+
+func powerChanged() {
+    let now = onAC()
+    if now == lastAC { return }   // percent ticks also fire this
+    lastAC = now
+    child?.terminate()
+    child = Process()
+    child?.executableURL = URL(fileURLWithPath: Bundle.main.executablePath!)
+    child?.arguments = [now ? "plug" : "unplug"]
+    try? child?.run()
+}
+
+if mode == "watch" {
+    let source = IOPSNotificationCreateRunLoopSource({ _ in powerChanged() }, nil).takeRetainedValue()
+    CFRunLoopAddSource(CFRunLoopGetMain(), source, .defaultMode)
+    CFRunLoopRun()
+    exit(0)
+}
+
+// Plug / unplug: a short island that only grows sideways from the notch.
+struct PowerRow: View {
+    @ObservedObject var model: Model
+    let notch: CGSize
+
+    var accent: Color {
+        if isPlug { return Color(red: 0.30, green: 0.87, blue: 0.47) }
+        return percent <= 20 ? Color(red: 1.0, green: 0.42, blue: 0.36) : .white
+    }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Image(systemName: isPlug ? "bolt.fill" : "powerplug.fill")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(accent)
+                    .scaleEffect(isPlug && !model.pop ? 0.2 : 1)
+                    .rotationEffect(.degrees(isPlug && !model.pop ? -50 : 0))
+                    .offset(x: !isPlug && model.pop ? -4 : 0)
+                    .shadow(color: accent.opacity(isPlug && model.pop ? 0.9 : 0), radius: 8)
+                Text(isPlug ? "Charging" : "Unplugged")
+                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.white)
+            }
+            .frame(width: 120)
+            Spacer().frame(width: notch.width)
+            HStack(spacing: 8) {
+                Text("\(percent)%")
+                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(accent)
+                HStack(spacing: 1) {
+                    ZStack(alignment: .leading) {
+                        RoundedRectangle(cornerRadius: 4).stroke(.white.opacity(0.4), lineWidth: 1)
+                        RoundedRectangle(cornerRadius: 2).fill(accent)
+                            .frame(width: max(2, 22 * model.fill))
+                            .padding(2)
+                    }
+                    .frame(width: 26, height: 13)
+                    Capsule().fill(.white.opacity(0.4)).frame(width: 2, height: 5)
+                }
+            }
+            .frame(width: 120)
+        }
+    }
+}
 
 final class Model: ObservableObject {
     @Published var open = false
     @Published var shown = false
-    @Published var fill: CGFloat = 0
+    @Published var fill: CGFloat = isPlug || mode != "unplug" ? 0 : 1
+    @Published var pop = false
 }
 
 struct IslandView: View {
@@ -30,46 +109,53 @@ struct IslandView: View {
     let close: () -> Void
 
     var accent: Color { isLow ? Color(red: 1.0, green: 0.42, blue: 0.36) : Color(red: 0.30, green: 0.87, blue: 0.47) }
-    var width: CGFloat { model.open ? 400 : notch.width }
-    var height: CGFloat { model.open ? notch.height + 80 : notch.height }
+    var width: CGFloat { model.open ? (compact ? notch.width + 240 : 400) : notch.width }
+    var height: CGFloat { model.open ? notch.height + (compact ? 4 : 80) : notch.height }
 
     var body: some View {
         VStack(spacing: 0) {
             ZStack(alignment: .top) {
-                UnevenRoundedRectangle(bottomLeadingRadius: model.open ? 32 : 10,
-                                       bottomTrailingRadius: model.open ? 32 : 10,
+                UnevenRoundedRectangle(bottomLeadingRadius: model.open ? (compact ? 16 : 32) : 10,
+                                       bottomTrailingRadius: model.open ? (compact ? 16 : 32) : 10,
                                        style: .continuous)
                     .fill(Color.black)
 
-                HStack(spacing: 16) {
-                    ZStack {
-                        Circle().stroke(accent.opacity(0.22), lineWidth: 5)
-                        Circle().trim(from: 0, to: model.fill)
-                            .stroke(accent, style: StrokeStyle(lineWidth: 5, lineCap: .round))
-                            .rotationEffect(.degrees(-90))
-                        Image(systemName: isLow ? "bolt.fill" : "powerplug.fill")
-                            .font(.system(size: 18, weight: .bold))
-                            .foregroundStyle(accent)
-                    }
-                    .frame(width: 48, height: 48)
+                Group {
+                    if compact {
+                        PowerRow(model: model, notch: notch)
+                            .frame(height: notch.height + 4)
+                    } else {
+                        HStack(spacing: 16) {
+                            ZStack {
+                                Circle().stroke(accent.opacity(0.22), lineWidth: 5)
+                                Circle().trim(from: 0, to: model.fill)
+                                    .stroke(accent, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                                    .rotationEffect(.degrees(-90))
+                                Image(systemName: isLow ? "bolt.fill" : "powerplug.fill")
+                                    .font(.system(size: 18, weight: .bold))
+                                    .foregroundStyle(accent)
+                            }
+                            .frame(width: 48, height: 48)
 
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(isLow ? "Please charge now" : "Remove the charger")
-                            .font(.system(size: 16, weight: .semibold, design: .rounded))
-                            .foregroundStyle(.white)
-                        Text(isLow ? "Battery is running low" : "Charged enough")
-                            .font(.system(size: 13, weight: .medium, design: .rounded))
-                            .foregroundStyle(.white.opacity(0.62))
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(isLow ? "Please charge now" : "Remove the charger")
+                                    .font(.system(size: 16, weight: .semibold, design: .rounded))
+                                    .foregroundStyle(.white)
+                                Text(isLow ? "Battery is running low" : "Charged enough")
+                                    .font(.system(size: 13, weight: .medium, design: .rounded))
+                                    .foregroundStyle(.white.opacity(0.62))
+                            }
+                            Spacer(minLength: 8)
+                            Text("\(percent)%")
+                                .font(.system(size: 26, weight: .bold, design: .rounded))
+                                .monospacedDigit()
+                                .foregroundStyle(accent)
+                        }
+                        .padding(.horizontal, 24)
+                        .frame(width: 400, height: 80)
+                        .padding(.top, notch.height - 4)
                     }
-                    Spacer(minLength: 8)
-                    Text("\(percent)%")
-                        .font(.system(size: 26, weight: .bold, design: .rounded))
-                        .monospacedDigit()
-                        .foregroundStyle(accent)
                 }
-                .padding(.horizontal, 24)
-                .frame(width: 400, height: 80)
-                .padding(.top, notch.height - 4)
                 .opacity(model.shown ? 1 : 0)
                 .blur(radius: model.shown ? 0 : 8)
                 .scaleEffect(model.shown ? 1 : 0.9, anchor: .top)
@@ -117,7 +203,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             withAnimation(.easeOut(duration: 0.3)) { self.model.shown = true }
             withAnimation(.easeInOut(duration: 0.9)) { self.model.fill = CGFloat(percent) / 100 }
         }
-        after(7) { self.dismiss() }
+        after(0.45) {
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.45)) { self.model.pop = true }
+        }
+        after(compact ? 2.8 : 7) { self.dismiss() }
     }
 
     func dismiss() {
