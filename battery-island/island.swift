@@ -1308,7 +1308,7 @@ struct CodingView: View {
         }
         return Array(out.filter { model.hidden[$0.id] == nil }.prefix(12))
     }
-    var chipsHeight: CGFloat { chips.isEmpty || model.collapsed ? 36 : CGFloat((chips.count + 3) / 4) * 48 + 28 }
+    var chipsHeight: CGFloat { chips.isEmpty || model.collapsed ? 36 : CGFloat((chips.count + 4) / 4) * 48 + 28 }
 
     func fold() {
         model.collapsed.toggle()
@@ -1317,14 +1317,35 @@ struct CodingView: View {
         else { try? FileManager.default.removeItem(atPath: flag) }
     }
 
-    var newButton: some View {
-        Button {
-            model.newFailed = false
-            model.awaiting = (Set(model.live.map { $0.id }), Date().addingTimeInterval(20))
-            handOff("new.json", [:]) { taken in
-                if !taken { model.awaiting = nil; model.newFailed = true }
+    func newSession() {
+        model.newFailed = false
+        model.awaiting = (Set(model.live.map { $0.id }), Date().addingTimeInterval(20))
+        handOff("new.json", [:]) { taken in
+            if !taken { model.awaiting = nil; model.newFailed = true }
+        }
+    }
+
+    // The square + that follows the last card.
+    var newTile: some View {
+        Button(action: newSession) {
+            HStack(spacing: 8) {
+                Image(systemName: "plus").font(.system(size: 15, weight: .semibold))
+                if model.newFailed { Text("Reload VS Code first").font(.system(size: 11, weight: .bold, design: .rounded)) }
             }
-        } label: {
+            .foregroundStyle(claudeOrange)
+            .padding(.horizontal, model.newFailed ? 12 : 0)
+            .frame(minWidth: 40, minHeight: 40)
+            .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.12)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .help("New session")
+        .accessibilityLabel("New session")
+    }
+
+    var newButton: some View {
+        Button(action: newSession) {
             HStack(spacing: 4) {
                 Image(systemName: "plus")
                 Text(model.newFailed ? "Reload VS Code first" : "New session")
@@ -1345,11 +1366,12 @@ struct CodingView: View {
                     ForEach(chips) { Circle().fill($0.color).frame(width: 7, height: 7) }
                     Text("\(chips.count) session\(chips.count == 1 ? "" : "s")")
                 }
-                Image(systemName: model.collapsed ? "chevron.down" : "chevron.up")
+                if model.collapsed { Image(systemName: "chevron.down") }
+                else { Capsule().fill(.white.opacity(0.35)).frame(width: 36, height: 4) }
             }
             .font(.system(size: 11, weight: .bold, design: .rounded))
             .foregroundStyle(.white.opacity(0.6))
-            .padding(.horizontal, 16)
+            .padding(.horizontal, model.collapsed ? 16 : 40)
             .frame(height: model.collapsed ? 24 : 20)
             .contentShape(Rectangle())
         }
@@ -1395,6 +1417,7 @@ struct CodingView: View {
                 .frame(height: 40)
                 .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(model.viewing?.id == chip.id ? 0.28 : 0.12)))
             }
+            newTile
         }
         .padding(.horizontal, 16)
         .padding(.top, 4)
@@ -1531,9 +1554,13 @@ struct CodingView: View {
                 if model.shown {
                     VStack(spacing: 4) {
                         if !model.collapsed && !chips.isEmpty { chipGrid }
-                        HStack(spacing: 4) {
-                            if !chips.isEmpty { foldButton }
-                            newButton
+                        // Open: just the grab bar. Folded: count in the middle, New session on the right.
+                        if chips.isEmpty { newButton }
+                        else {
+                            ZStack {
+                                foldButton
+                                if model.collapsed { HStack { Spacer(); newButton.padding(.trailing, 4) } }
+                            }
                         }
                     }
                     .padding(.top, model.collapsed || chips.isEmpty ? 4 : 0)
