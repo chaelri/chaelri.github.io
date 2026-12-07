@@ -397,6 +397,43 @@ const CLAUDE_ICON_ORANGE = 'data:image/svg+xml;base64,' + Buffer.from(
     fs.readFileSync(path.join(__dirname, 'media', 'claude.svg'), 'utf8').replace('fill="currentColor"', 'fill="#D97757"')
 ).toString('base64');
 
+/// Coding mode (macOS): battery-island keeps these numbers on the notch while the flag exists.
+const CODING_FLAG = path.join(os.homedir(), 'bling', 'coding');
+const ISLAND = path.join(__dirname, '..', '..', 'battery-island', 'island');
+
+function startCodingIsland() {
+    if (process.platform !== 'darwin' || !fs.existsSync(CODING_FLAG) || !fs.existsSync(ISLAND)) return;
+    // The island quits by itself if one is already running.
+    spawn(fs.realpathSync(ISLAND), ['coding'], { detached: true, stdio: 'ignore' }).on('error', () => {}).unref();
+}
+
+function writeIslandUsage() {
+    // `at` is the fetch time, so the island can dim numbers that stopped updating.
+    if (process.platform !== 'darwin' || state.error || !state.limits.length) return;
+    try {
+        const file = path.join(os.homedir(), 'bling', 'usage.json');
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, JSON.stringify({
+            at: Date.now(),
+            limits: snapshot().limits.map(({ kind, label, percent, resetsAt }) => ({ kind, label, percent, resetsAt })),
+        }));
+    } catch (_) { /* the island is optional */ }
+}
+
+function toggleCoding() {
+    try {
+        if (fs.existsSync(CODING_FLAG)) fs.unlinkSync(CODING_FLAG);
+        else {
+            fs.mkdirSync(path.dirname(CODING_FLAG), { recursive: true });
+            fs.writeFileSync(CODING_FLAG, '');
+            writeIslandUsage();
+            startCodingIsland();
+        }
+    } catch (err) {
+        vscode.window.showErrorMessage('Coding mode toggle failed: ' + err.message);
+    }
+}
+
 function toggleBling() {
     try {
         if (fs.existsSync(BLING_FLAG)) fs.unlinkSync(BLING_FLAG);
@@ -571,6 +608,7 @@ function cursorRow() {
 function snapshot() {
     return {
         bling: fs.existsSync(BLING_FLAG),
+        coding: process.platform === 'darwin' ? fs.existsSync(CODING_FLAG) : null,
         error: state.error,
         loading: state.loading,
         updated: updatedText(),
@@ -617,6 +655,10 @@ class UsagePanel {
             if (message === 'copilot') launchCopilot();
             if (message === 'opencode') launchOpenCode();
             if (message === 'claude') launchSession();
+            if (message === 'coding') {
+                toggleCoding();
+                this.post();
+            }
             if (message === 'bling') {
                 toggleBling();
                 this.post();
@@ -951,8 +993,14 @@ function page() {
     'title="' + (process.platform === 'darwin' ? 'Show a notch alert' : 'Pop a ringing alert') + ' after every Claude reply">' +
     '<span class="lbl">' + (process.platform === 'darwin' ? 'Dynamic Island' : 'Bling alert') + ' on every reply</span><span class="sw"><i></i></span></button>';
 
+  const codingHtml = (on) => on === null ? '' :
+    '<button class="bling' + (on ? ' on' : '') + '" data-send="coding" role="switch" aria-checked="' + !!on + '" ' +
+    'title="Keep Claude usage on the notch">' +
+    '<span class="lbl">Coding mode</span><span class="sw"><i></i></span></button>';
+
   const footerHtml = (data) =>
     '<div class="bottom">' +
+    codingHtml(data.coding) +
     blingHtml(data.bling) +
     deployHtml(data.deploy) +
     '<div class="footer"><span class="muted">' + esc(data.updated) + '</span>' +
@@ -1130,6 +1178,7 @@ async function refresh() {
         state.limits = (Array.isArray(data.limits) ? data.limits : []).filter((limit) => !isFable(limit));
         state.error = null;
         state.updatedAt = Date.now();
+        writeIslandUsage();
     } catch (err) {
         state.error = err && err.message ? err.message : String(err);
     } finally {
@@ -1542,6 +1591,7 @@ function activate(context) {
 
     render();
     refresh();
+    startCodingIsland();
     restartTimer();
     watchSessions();
 }

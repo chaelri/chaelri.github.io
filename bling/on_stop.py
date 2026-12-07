@@ -25,6 +25,20 @@ def alive(pid):
     except OSError:
         return False
 
+def to_coding_island(d, title, msg):
+    # Coding mode has an island on screen already: hand it the reply instead of opening a second one.
+    try:
+        if not os.path.exists(os.path.join(HOME, 'coding')) or not alive(int(open(os.path.join(HOME, 'coding.pid')).read())):
+            return False
+        key = d.get('session_id') or 'reply'
+        path = os.path.join(HOME, 'replies', key + '.json')
+        with open(path + '.tmp', 'w') as f:
+            json.dump({'id': key, 'title': title, 'text': msg, 'folder': d.get('cwd', '')}, f)
+        os.replace(path + '.tmp', path)
+        return True
+    except (OSError, ValueError):
+        return False
+
 def main():
     if not os.path.exists(os.path.join(HOME, 'enabled')):
         return
@@ -47,6 +61,8 @@ def main():
         kw['creationflags'] = 0x00000008 | 0x00000200  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
     else:
         kw['start_new_session'] = True
+    if platform.system() == 'Darwin' and to_coding_island(d, title, msg):
+        return
     island = os.path.join(HERE, '..', 'battery-island', 'island')
     if platform.system() == 'Darwin' and os.path.exists(island):
         session = d.get('session_id', '')

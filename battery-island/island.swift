@@ -1,6 +1,8 @@
 // Dynamic Island style battery and Claude reply alerts. Islands on screen at once stack downwards.
 // Usage: island low|full|charged|plug|unplug [percent]   (percent defaults to the real battery level)
 //        island reply "TITLE" "message" [folder] [session]   (Claude reply alert, see bling/on_stop.py)
+//        island coding   (stays on the notch with Claude usage; replies open inside it. Started by the
+//                         "Coding mode" switch in the claude-usage VS Code panel)
 //        island watch   (stays running, shows all of them on its own; started by
 //                        ~/Library/LaunchAgents/com.charlie.battery-island.plist)
 import AppKit
@@ -96,7 +98,7 @@ let soundPath: String? = {
 }()
 let sound = soundPath.flatMap { NSSound(contentsOfFile: $0, byReference: true) }
 
-let stackName = "\(isReply ? 1 : 0)-\(Int(Date().timeIntervalSince1970 * 1000))-\(getpid())"
+let stackName = "\(mode == "coding" ? "!" : isReply ? "1" : "0")-\(Int(Date().timeIntervalSince1970 * 1000))-\(getpid())"
 
 func stackEntries() -> [String] {
     let names = (try? FileManager.default.contentsOfDirectory(atPath: stackDir)) ?? []
@@ -114,6 +116,7 @@ func stackOffset(_ entries: [String], notchHeight: CGFloat) -> CGFloat {
     for (i, name) in entries.enumerated() {
         if name == stackName { break }
         let kind = (try? String(contentsOfFile: stackDir + "/" + name, encoding: .utf8)) ?? "reply"
+        if let total = Double(kind) { y += CGFloat(total) + 8; continue }   // coding island: its full height
         let body: CGFloat = kind == "compact" ? (i == 0 ? 4 : 36) : kind == "reply" ? 96 : 80
         y += body + 8 + (i == 0 ? notchHeight : 0)
     }
@@ -393,8 +396,284 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
+// MARK: - coding mode: usage stays on the notch, replies open underneath it
+
+let blingDir = NSHomeDirectory() + "/bling"
+let claudeOrange = Color(red: 0.85, green: 0.47, blue: 0.34)
+
+struct Limit: Decodable { let kind: String; let label: String; let percent: Double; let resetsAt: Double? }
+struct Usage: Decodable { let at: Double; let limits: [Limit] }
+struct Reply: Decodable, Identifiable {
+    let id: String; let title: String; let text: String; let folder: String
+    var until: Date? = nil
+    enum CodingKeys: String, CodingKey { case id, title, text, folder }
+}
+
+final class Coding: ObservableObject {
+    @Published var usage: Usage?
+    @Published var replies: [Reply] = []
+    @Published var hover = false
+    @Published var shown = false
+    @Published var now = Date()
+}
+
+// The same logo files as the VS Code usage panel.
+func agentLogo(codex: Bool) -> NSImage {
+    let path = Bundle.main.bundlePath + "/../claude-usage/vscode/media/" + (codex ? "openai.svg" : "claude.svg")
+    var svg = (try? String(contentsOfFile: path, encoding: .utf8)) ?? ""
+    svg = codex ? svg.replacingOccurrences(of: "<svg ", with: "<svg fill=\"#FFFFFF\" ")
+                : svg.replacingOccurrences(of: "currentColor", with: "#D97757")
+    return NSImage(data: Data(svg.utf8)) ?? NSImage()
+}
+
+struct Bar: View {
+    let fraction: Double
+    let color: Color
+    let width: CGFloat
+    var height: CGFloat = 4
+    var body: some View {
+        ZStack(alignment: .leading) {
+            Capsule().fill(.white.opacity(0.18))
+            Capsule().fill(color).frame(width: max(height, width * min(1, max(0, fraction))))
+        }
+        .frame(width: width, height: height)
+    }
+}
+
+struct CodingView: View {
+    @ObservedObject var model: Coding
+    let notch: CGSize
+    let tap: (Reply?) -> Void
+
+    static let wing: CGFloat = 112
+
+    // A window that has already reset reads 0 until the next fetch.
+    func used(_ limit: Limit?) -> Double? {
+        guard let l = limit else { return nil }
+        if let r = l.resetsAt, r / 1000 < model.now.timeIntervalSince1970 { return 0 }
+        return l.percent
+    }
+    func color(_ p: Double) -> Color {
+        p >= 90 ? Color(red: 1.0, green: 0.42, blue: 0.36) : p >= 70 ? Color(red: 1.0, green: 0.76, blue: 0.28) : claudeOrange
+    }
+    var stale: Bool { model.usage.map { model.now.timeIntervalSince1970 - $0.at / 1000 > 900 } ?? true }
+    var detail: Bool { model.hover && model.replies.isEmpty && model.usage != nil }
+    var limits: [Limit] { Array((model.usage?.limits ?? []).prefix(3)) }
+    var strip: CGFloat { notch.height + 4 }
+    var width: CGFloat { !model.shown ? notch.width : detail || !model.replies.isEmpty ? 440 : notch.width + Self.wing * 2 }
+    var height: CGFloat {
+        if !model.shown { return notch.height }
+        if detail { return strip + CGFloat(limits.count) * 56 + 8 }
+        return strip + CGFloat(model.replies.count) * 80
+    }
+
+    func left(_ limit: Limit) -> String {
+        guard let r = limit.resetsAt else { return "" }
+        let s = Int(r / 1000 - model.now.timeIntervalSince1970)
+        if s <= 0 { return "reset" }
+        let d = s / 86400, h = s % 86400 / 3600, m = s % 3600 / 60
+        return d > 0 ? "in \(d)d \(h)h" : h > 0 ? "in \(h)h \(m)m" : "in \(m)m"
+    }
+    func resets(_ limit: Limit) -> String {
+        guard let r = limit.resetsAt else { return "" }
+        let date = Date(timeIntervalSince1970: r / 1000)
+        let f = DateFormatter()
+        f.dateFormat = r / 1000 - model.now.timeIntervalSince1970 > 86400 ? "EEE h:mm a" : "h:mm a"
+        return "resets " + f.string(from: date)
+    }
+
+    func meter(_ name: String, _ limit: Limit?) -> some View {
+        let p = used(limit)
+        return HStack(spacing: 6) {
+            Text(name).foregroundStyle(.white.opacity(0.55))
+            Text(p.map { "\(Int($0.rounded()))%" } ?? "--").monospacedDigit().foregroundStyle(.white)
+            Bar(fraction: (p ?? 0) / 100, color: color(p ?? 0), width: 28)
+        }
+        .font(.system(size: 12, weight: .bold, design: .rounded))
+        .lineLimit(1)
+        .opacity(stale ? 0.45 : 1)
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            VStack(spacing: 0) {
+                HStack(spacing: 0) {
+                    HStack(spacing: 6) {
+                        Image(nsImage: agentLogo(codex: false)).resizable().frame(width: 14, height: 14)
+                        meter("5h", limits.first { $0.kind == "session" })
+                    }
+                    .frame(width: Self.wing)
+                    Spacer().frame(width: notch.width)
+                    meter("Wk", limits.first { $0.kind == "weekly_all" }).frame(width: Self.wing)
+                }
+                .frame(height: strip)
+
+                if detail {
+                    ForEach(Array(limits.enumerated()), id: \.offset) { _, limit in
+                        VStack(spacing: 6) {
+                            HStack {
+                                Text(limit.label).foregroundStyle(.white)
+                                Spacer()
+                                Text("\(Int((used(limit) ?? 0).rounded()))%").monospacedDigit().foregroundStyle(.white)
+                            }
+                            .font(.system(size: 13, weight: .semibold, design: .rounded))
+                            Bar(fraction: (used(limit) ?? 0) / 100, color: color(used(limit) ?? 0), width: 392, height: 6)
+                            HStack {
+                                Text(resets(limit))
+                                Spacer()
+                                Text(left(limit))
+                            }
+                            .font(.system(size: 11, weight: .medium, design: .rounded))
+                            .foregroundStyle(.white.opacity(0.55))
+                        }
+                        .frame(width: 392, height: 56)
+                    }
+                }
+
+                ForEach(model.replies) { reply in
+                    HStack(spacing: 16) {
+                        Image(nsImage: agentLogo(codex: reply.title.hasPrefix("CODEX"))).resizable().frame(width: 40, height: 40)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(replyHeading(reply.title)).lineLimit(1)
+                                .font(.system(size: 15, weight: .semibold, design: .rounded))
+                                .foregroundStyle(.white)
+                            Text(reply.text).lineLimit(2)
+                                .font(.system(size: 13, weight: .medium, design: .rounded))
+                                .foregroundStyle(.white.opacity(0.62))
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 24)
+                    .frame(width: 440, height: 80)
+                    .contentShape(Rectangle())
+                    .onTapGesture { tap(reply) }
+                    .transition(.opacity)
+                }
+            }
+            .frame(width: width, height: height, alignment: .top)
+            .background(Color.black)
+            .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: height > strip ? 32 : 16,
+                                              bottomTrailingRadius: height > strip ? 32 : 16, style: .continuous))
+            .shadow(color: .black.opacity(height > strip ? 0.45 : 0), radius: 16, y: 8)
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .animation(.spring(response: 0.42, dampingFraction: 0.75), value: height)
+        .animation(.spring(response: 0.42, dampingFraction: 0.75), value: width)
+    }
+}
+
+func replyHeading(_ title: String) -> String {
+    let name = title.hasPrefix("CODEX") ? "Codex" : "Claude"
+    if title.hasPrefix("HEADS") { return "Heads up" }
+    if title.hasPrefix("QUESTION") { return "\(name) has a question" }
+    return "\(name) replied"
+}
+
+final class CodingDelegate: NSObject, NSApplicationDelegate {
+    let model = Coding()
+    var panel: NSPanel!
+    var ding: NSSound?
+    let pidFile = blingDir + "/coding.pid"
+    let inbox = blingDir + "/replies"
+
+    func applicationDidFinishLaunching(_ note: Notification) {
+        // Every VS Code window may try to start it: one copy only.
+        if let old = try? String(contentsOfFile: pidFile, encoding: .utf8), let pid = pid_t(old), pid > 0, kill(pid, 0) == 0 { exit(0) }
+        let files = FileManager.default
+        try? files.createDirectory(atPath: stackDir, withIntermediateDirectories: true)
+        try? files.removeItem(atPath: inbox)   // nothing old
+        try? files.createDirectory(atPath: inbox, withIntermediateDirectories: true)
+        try? String(getpid()).write(toFile: pidFile, atomically: true, encoding: .utf8)
+
+        let screen = NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.main!
+        var notch = CGSize(width: 180, height: 32)
+        if screen.safeAreaInsets.top > 0, let l = screen.auxiliaryTopLeftArea, let r = screen.auxiliaryTopRightArea {
+            notch = CGSize(width: screen.frame.width - l.width - r.width, height: screen.safeAreaInsets.top)
+        }
+        let size = CGSize(width: 520, height: 380)
+        panel = NSPanel(contentRect: NSRect(x: screen.frame.midX - size.width / 2, y: screen.frame.maxY - size.height,
+                                            width: size.width, height: size.height),
+                        styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.level = .screenSaver
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = false
+        panel.ignoresMouseEvents = true
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
+        let view = CodingView(model: model, notch: notch) { [weak self] reply in
+            guard let self = self, let reply = reply else { return }
+            let open = Process()
+            open.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+            open.arguments = ["-a", "Visual Studio Code"] + (reply.folder.isEmpty ? [] : [reply.folder])
+            try? open.run()
+            self.model.replies.removeAll { $0.id == reply.id }
+        }
+        panel.contentView = ClickThroughFocus(rootView: view)
+        panel.orderFrontRegardless()
+
+        var ticks = 0
+        let tick = { [weak self] in
+            guard let self = self else { return }
+            if !files.fileExists(atPath: blingDir + "/coding") { self.quit(); return }
+            self.model.now = Date()
+            if ticks % 20 == 0, let data = files.contents(atPath: blingDir + "/usage.json"),
+               let usage = try? JSONDecoder().decode(Usage.self, from: data) { self.model.usage = usage }
+            ticks += 1
+            self.collect()
+
+            // Mouse position decides hover and click-through: the empty part of the window never blocks clicks.
+            let mouse = NSEvent.mouseLocation
+            let height = view.height
+            let over = abs(mouse.x - screen.frame.midX) <= view.width / 2 && mouse.y >= screen.frame.maxY - height
+            if self.model.hover != over { self.model.hover = over }
+            self.panel.ignoresMouseEvents = !(over && !self.model.replies.isEmpty)
+            try? String(Double(height)).write(toFile: stackDir + "/" + stackName, atomically: true, encoding: .utf8)
+        }
+        tick()
+        Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { _ in tick() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { self.model.shown = true }
+    }
+
+    // Replies dropped by bling/on_stop.py. A session replaces its own row; 3 rows at most, 6s each.
+    func collect() {
+        for name in ((try? FileManager.default.contentsOfDirectory(atPath: inbox)) ?? []).sorted() where name.hasSuffix(".json") {
+            let path = inbox + "/" + name
+            guard let data = FileManager.default.contents(atPath: path),
+                  var reply = try? JSONDecoder().decode(Reply.self, from: data) else { continue }
+            try? FileManager.default.removeItem(atPath: path)
+            reply.until = Date().addingTimeInterval(6)
+            model.replies.removeAll { $0.id == reply.id }
+            model.replies.append(reply)
+            if model.replies.count > 3 { model.replies.removeFirst() }
+            if !reply.title.hasPrefix("CODEX") {
+                let file = reply.title.hasPrefix("HEADS") ? "/System/Library/Sounds/Hero.aiff"
+                    : reply.title.hasPrefix("QUESTION") ? "/System/Library/Sounds/Funk.aiff"
+                    : "/System/Library/PrivateFrameworks/ToneLibrary.framework/Versions/A/Resources/AlertTones/EncoreInfinitum/Droplet-EncoreInfinitum.caf"
+                ding = NSSound(contentsOfFile: file, byReference: true)
+                ding?.play()
+            }
+        }
+        // Rows under the pointer stay until it leaves.
+        if !model.hover && model.replies.contains(where: { ($0.until ?? .distantPast) < Date() }) {
+            model.replies.removeAll { ($0.until ?? .distantPast) < Date() }
+        }
+    }
+
+    func quit() {
+        if !model.shown { return }
+        model.replies = []
+        model.shown = false
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+            try? FileManager.default.removeItem(atPath: stackDir + "/" + stackName)
+            try? FileManager.default.removeItem(atPath: self.pidFile)
+            NSApp.terminate(nil)
+        }
+    }
+}
+
 let app = NSApplication.shared
-let delegate = AppDelegate()
+let delegate: NSApplicationDelegate = mode == "coding" ? CodingDelegate() : AppDelegate()
 app.delegate = delegate
 app.setActivationPolicy(.accessory)
 app.run()
