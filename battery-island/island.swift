@@ -999,6 +999,9 @@ func ancestry(_ pid: Int) -> [Int] {
     return chain
 }
 
+// A chat left behind by an island that has since restarted: no parent, so nothing can type into it or close it.
+func orphan(_ pids: [Int]) -> Int? { pids.first.flatMap { ancestry($0).count == 1 ? $0 : nil } }
+
 func transcriptPath(_ session: Running) -> String { transcriptPath(cwd: session.cwd, id: session.sessionId) }
 func transcriptPath(cwd: String, id: String) -> String {
     let folder = String(cwd.map { $0.isASCII && ($0.isLetter || $0.isNumber) ? $0 : "-" })
@@ -1088,7 +1091,7 @@ final class Headless {
         save(saved().filter { $0 != id && $0 != before } + [id])
     }
 
-    func start(in folder: String, resume: String? = nil) -> Bool {
+    @discardableResult func start(in folder: String, resume: String? = nil) -> Int? {
         signal(SIGPIPE, SIG_IGN)   // a write to a session that just ended must not take the island with it
         let process = Process(), input = Pipe(), output = Pipe()
         process.executableURL = URL(fileURLWithPath: "/bin/zsh")
@@ -1119,12 +1122,15 @@ final class Headless {
                 self?.onGone(Int(done.processIdentifier), nil)
             }
         }
-        guard (try? process.run()) != nil else { return false }
+        guard (try? process.run()) != nil else { return nil }
         pid = Int(process.processIdentifier)
         running[pid] = (process, input.fileHandleForWriting)
         if let id = resume { ids[pid] = id }
-        return true
+        return pid
     }
+
+    // The process of ours that is running this chat now.
+    func pid(of id: String) -> Int? { ids.first { $0.value == id && running[$0.key] != nil }?.key }
 
     private func read(_ line: Data, from pid: Int) {
         guard let o = try? JSONSerialization.jsonObject(with: line) as? [String: Any], let id = o["request_id"] as? String else { return }
@@ -1208,84 +1214,70 @@ func chatPicks(open: Set<String>) -> [Pick] {
     return picks
 }
 
-// Past chats as notifications: the latest one on top of a stack, a tap fans out the rest.
+final class Pointed: ObservableObject { @Published var id: String? }
+
+// Past chats: one solid panel under the island, newest first.
 struct PickList: View {
     let picks: [Pick]
-    let fanned: Bool
-    let fan: () -> Void
     let choose: (Pick) -> Void
     let close: () -> Void
-    static let width: CGFloat = 400
-    static let card: CGFloat = 88
-    static func list(_ count: Int) -> CGFloat { CGFloat(max(min(count, 5), 1)) * (card + 8) - 8 }
-    static func height(_ count: Int, fanned: Bool) -> CGFloat {
-        8 + (fanned ? list(count) : card + (count > 1 ? 20 : 0)) + 8 + 32 + 16
-    }
+    @StateObject private var pointed = Pointed()   // the row under the pointer
+    static let width: CGFloat = 480
+    static let row: CGFloat = 56
+    static func list(_ count: Int) -> CGFloat { CGFloat(max(min(count, 7), 1)) * row }
+    static func height(_ count: Int) -> CGFloat { 8 + 8 + 32 + list(count) + 8 + 16 }
 
-    func note(_ pick: Pick) -> some View {
+    func line(_ pick: Pick) -> some View {
         Button { choose(pick) } label: {
-            HStack(spacing: 16) {
-                Image(nsImage: agentLogo(codex: false)).resizable().frame(width: 48, height: 48)
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(pick.title).lineLimit(1)
-                            .font(.system(size: 14, weight: .semibold, design: .rounded)).foregroundStyle(.white)
-                        Spacer(minLength: 0)
-                        Text(pick.detail).lineLimit(1).truncationMode(.head)
-                            .font(.system(size: 11, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.62))
-                            .layoutPriority(1)
-                    }
-                    Text(pick.preview).lineLimit(2).multilineTextAlignment(.leading)
-                        .font(.system(size: 12, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.62))
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 16) {
+                    Text(pick.title).lineLimit(1)
+                        .font(.system(size: 13, weight: .semibold, design: .rounded)).foregroundStyle(.white)
+                    Spacer(minLength: 0)
+                    Text(pick.detail).lineLimit(1).fixedSize()
+                        .font(.system(size: 11, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.5))
                 }
+                Text(pick.preview).lineLimit(1)
+                    .font(.system(size: 12, design: .rounded)).foregroundStyle(.white.opacity(0.6))
             }
-            .padding(.horizontal, 20)
-            .frame(width: Self.width, height: Self.card)
-            .background(RoundedRectangle(cornerRadius: 32, style: .continuous).fill(.black))
+            .padding(.horizontal, 16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(height: Self.row)
+            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(.white.opacity(pointed.id == pick.id ? 0.14 : 0)))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-    }
-
-    func peek(_ width: CGFloat, _ opacity: Double) -> some View {
-        UnevenRoundedRectangle(bottomLeadingRadius: 16, bottomTrailingRadius: 16, style: .continuous)
-            .fill(.black.opacity(opacity)).frame(width: width, height: 8)
-    }
-
-    func pill<Label: View>(_ action: @escaping () -> Void, @ViewBuilder label: () -> Label) -> some View {
-        Button(action: action) {
-            label().font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(.white)
-                .padding(.horizontal, 12).frame(minWidth: 32).frame(height: 32)
-                .background(Capsule().fill(.black))
-                .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
+        .onHover { pointed.id = $0 ? pick.id : pointed.id == pick.id ? nil : pointed.id }
     }
 
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 0) {
+            HStack {
+                Text("Past chats").font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(claudeOrange)
+                Spacer(minLength: 0)
+                Button(action: close) {
+                    Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(.white.opacity(0.7))
+                        .frame(width: 24, height: 24)
+                        .background(Circle().fill(.white.opacity(0.14)))
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Close")
+            }
+            .padding(.leading, 16).padding(.trailing, 4)
+            .frame(height: 32)
             if picks.isEmpty {
                 Text("No past chats").font(.system(size: 12, weight: .medium, design: .rounded)).foregroundStyle(.white)
-                    .frame(width: Self.width, height: Self.card)
-                    .background(RoundedRectangle(cornerRadius: 32, style: .continuous).fill(.black))
-            } else if fanned {
-                ScrollView(showsIndicators: false) { VStack(spacing: 8) { ForEach(picks) { note($0) } } }
-                    .frame(width: Self.width, height: Self.list(picks.count))
+                    .frame(height: Self.row)
             } else {
-                VStack(spacing: 2) {
-                    note(picks[0])
-                    if picks.count > 1 {
-                        peek(Self.width * 0.9, 0.75)
-                        peek(Self.width * 0.8, 0.45)
-                    }
-                }
-            }
-            HStack(spacing: 8) {
-                if picks.count > 1 { pill(fan) { Text(fanned ? "Show less" : "\(picks.count - 1) older chats") } }
-                pill(close) { Image(systemName: "xmark").font(.system(size: 10, weight: .bold)) }
-                    .accessibilityLabel("Close")
+                ScrollView { VStack(spacing: 0) { ForEach(picks) { line($0) } } }
+                    .frame(height: Self.list(picks.count))
             }
         }
+        .padding(8)
+        .frame(width: Self.width)
+        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(.black))
+        .shadow(color: .black.opacity(0.45), radius: 8, y: 4)
         .padding(.top, 8)
     }
 }
@@ -1357,7 +1349,6 @@ struct AskCard: View {
 final class Coding: ObservableObject {
     @Published var asks: [Ask] = []
     @Published var picker: (heading: String, picks: [Pick])?   // the past chats under the island
-    @Published var fanned = false   // all of them, not just the latest
     var awaiting: (known: Set<String>, until: Date)?   // + pressed: open the session that turns up
     @Published var armed: (id: String, until: Date)?   // × pressed once: a second press closes the terminal
     @Published var closeFailed: String?
@@ -1386,9 +1377,16 @@ final class Coding: ObservableObject {
 
 // Hands a typed answer to the claude-usage extension, which types it into the session's terminal.
 // The window that owns the terminal deletes the file; if it is still there, nobody took it.
-func sendToSession(_ reply: Reply, _ text: String, _ images: [String], done: @escaping (Bool) -> Void) {
-    if let pid = Headless.shared.owns(reply.pids ?? []) { return done(Headless.shared.send(pid, text, images)) }
-    handOff("send-\(Int(Date().timeIntervalSince1970 * 1000)).json", ["pids": reply.pids ?? [], "text": text, "images": images], done: done)
+// `live` is the session's processes right now, nil when it has none: then the island resumes the chat itself.
+func sendToSession(_ reply: Reply, _ live: [Int]?, _ text: String, _ images: [String], done: @escaping (Bool) -> Void) {
+    var live = live
+    var pid = Headless.shared.pid(of: reply.id) ?? Headless.shared.owns(live ?? reply.pids ?? [])
+    if pid == nil, let left = orphan(live ?? []) { kill(pid_t(left), SIGTERM); live = nil }
+    if pid == nil && live == nil && FileManager.default.fileExists(atPath: transcriptPath(cwd: reply.folder, id: reply.id)) {
+        pid = Headless.shared.start(in: reply.folder, resume: reply.id)
+    }
+    if let pid = pid { return done(Headless.shared.send(pid, text, images)) }
+    handOff("send-\(Int(Date().timeIntervalSince1970 * 1000)).json", ["pids": live ?? reply.pids ?? [], "text": text, "images": images], done: done)
 }
 
 func handOff(_ name: String, _ fields: [String: Any], done: @escaping (Bool) -> Void) {
@@ -1691,6 +1689,12 @@ struct ReplyField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
+            if model.failed {
+                Text("Not sent. Press Return again, or reload the VS Code window")
+                    .font(.system(size: 11, weight: .bold, design: .rounded))
+                    .foregroundStyle(Color(red: 1.0, green: 0.42, blue: 0.36))
+                    .frame(height: 16)
+            }
             if !model.images.isEmpty {
                 HStack(spacing: 8) {
                     ForEach(Array(model.images.enumerated()), id: \.element) { i, path in
@@ -1730,7 +1734,7 @@ struct ReplyField: View {
                     .frame(height: model.fieldHeight)
                     .overlay(alignment: .topLeading) {
                         if model.draft.isEmpty {
-                            Text(model.failed ? "Not sent. Reload the VS Code window" : "Reply. Return sends, Shift+Return for a new line")
+                            Text("Reply. Return sends, Shift+Return for a new line")
                                 .font(term(12)).foregroundStyle(.white.opacity(0.45))
                                 .padding(.leading, 11).padding(.top, 8)
                                 .allowsHitTesting(false)
@@ -1994,12 +1998,14 @@ struct CodingView: View {
             model.hidden[chip.id] = Date().timeIntervalSince1970
             return
         }
-        handOff("close.json", ["pids": live.pids]) { closed in
+        let closed: (Bool) -> Void = { closed in
             if !closed { model.closeFailed = chip.id; return }
             if model.viewing?.id == chip.id { closeChat() }
             if let r = chip.reply { dismiss(r) }
             model.hidden[chip.id] = Date().timeIntervalSince1970   // gone before the next read of the list
         }
+        if let left = orphan(live.pids) { closed(kill(pid_t(left), SIGTERM) == 0) }
+        else { handOff("close.json", ["pids": live.pids], done: closed) }
     }
 
     // One chip per open session, oldest first so they stay put. Replies from anything else (Codex) follow.
@@ -2048,12 +2054,11 @@ struct CodingView: View {
 
     func newHere(_ folder: String, resume: String? = nil) {
         model.awaiting = (Set(model.live.map { $0.id }), Date().addingTimeInterval(20))
-        if !Headless.shared.start(in: folder, resume: resume) { model.awaiting = nil }
+        if Headless.shared.start(in: folder, resume: resume) == nil { model.awaiting = nil }
     }
     // Pressing the same button again puts the list away.
     func list(_ heading: String, _ picks: () -> [Pick]) {
         if model.picker?.heading == heading { model.picker = nil; return }
-        model.fanned = false
         model.picker = (heading, picks())
     }
     func recent() { list("Past chats") { chatPicks(open: Set(model.live.map { $0.id })) } }
@@ -2209,7 +2214,7 @@ struct CodingView: View {
         return (plain as NSString).boundingRect(with: CGSize(width: limit, height: 1000), options: .usesLineFragmentOrigin,
                                                      attributes: [.font: font]).size
     }
-    var composer: CGFloat { model.fieldHeight + (model.images.isEmpty ? 0 : 48) + (pinned ? 16 : 8) }   // 16 inside the bubble, like the sides
+    var composer: CGFloat { model.fieldHeight + (model.images.isEmpty ? 0 : 48) + (model.failed ? 24 : 0) + (pinned ? 16 : 8) }   // 16 inside the bubble, like the sides
     static let tallest: CGFloat = 420   // most height one message may take
     func rowHeight(_ reply: Reply) -> CGFloat { min(textSize(reply, width - (pinned ? 130 : 98)).height.rounded(.up) + 4, Self.tallest) + (pinned ? 58 : 44) + (model.composing == reply.id ? composer : 0) }
 
@@ -2220,10 +2225,10 @@ struct CodingView: View {
         return strip + model.replies.reduce(0) { $0 + rowHeight($1) } + (model.replies.isEmpty ? 0 : 8) + chipsHeight
             + stackHeight
     }
-    // The notification stack hangs below the black shape, inside the same clickable area.
+    // The past-chat list hangs below the black shape, inside the same clickable area.
     var stackHeight: CGFloat {
         guard model.shown, !model.shut, let picker = model.picker else { return 0 }
-        return PickList.height(picker.picks.count, fanned: model.fanned)
+        return PickList.height(picker.picks.count)
     }
 
     func left(_ limit: Limit) -> String {
@@ -2352,7 +2357,7 @@ struct CodingView: View {
             .shadow(color: .black.opacity(!model.shut && height - stackHeight > strip ? 0.45 : 0), radius: 16, y: 8)
             .offset(x: shift)
             if stackHeight > 0, let picker = model.picker {
-                PickList(picks: picker.picks, fanned: model.fanned, fan: { model.fanned.toggle() }, choose: choose) { model.picker = nil }
+                PickList(picks: picker.picks, choose: choose) { model.picker = nil }
                     .frame(width: width, height: stackHeight, alignment: .top)
                     .offset(x: shift)
             }
@@ -2441,7 +2446,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             self.model.draft = ""
             self.model.images = []
             self.model.failed = false
-            sendToSession(reply, text, images) { sent in
+            sendToSession(reply, self.model.live.first { $0.id == reply.id }?.pids, text, images) { sent in
                 if sent {
                     self.close(reply)
                     self.panel.orderOut(nil)   // hands the keyboard back to the app underneath
@@ -2475,7 +2480,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let to = Reply(id: session.id, title: "", text: "", folder: session.folder, pids: session.pids)
             let echo = Sent(session: session.id, text: text, before: copies(of: text, in: self.model.messages))
             self.model.outbox.append(echo)
-            sendToSession(to, text, images) { sent in
+            sendToSession(to, self.model.live.first { $0.id == session.id }?.pids, text, images) { sent in
                 if !sent { self.model.outbox.removeAll { $0.id == echo.id } }
                 if sent { self.model.pending.removeAll { $0.id == session.id } }   // its working chip takes over
                 if !sent { if self.model.draft.isEmpty { self.model.draft = text; self.model.images = images }; self.model.failed = true }
@@ -2650,7 +2655,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         // Reopen once the old process has finished its turn and gone, so one chat never has two writers.
         reopen.removeAll { id in
             if running.contains(where: { $0.sessionId == id }) { return false }
-            if let folder = Folders.of(id) { _ = Headless.shared.start(in: folder, resume: id) }
+            if let folder = Folders.of(id) { Headless.shared.start(in: folder, resume: id) }
             return true
         }
         for session in running where Headless.shared.owns([session.pid]) != nil && files.fileExists(atPath: transcriptPath(session)) {
@@ -2688,6 +2693,9 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             } else if wait.until < Date() {
                 model.awaiting = nil
             }
+        }
+        if let v = model.viewing, let now = model.live.first(where: { $0.id == v.id }), now.pids != v.pids {
+            model.viewing = Viewing(id: v.id, name: v.name, folder: v.folder, pids: now.pids, transcript: v.transcript)
         }
         // A new turn started after the reply: that reply has been answered.
         model.pending.removeAll { p in model.live.contains { $0.id == p.id && $0.state == "working" && $0.at > (p.arrived?.timeIntervalSince1970 ?? 0) + 2 } }
