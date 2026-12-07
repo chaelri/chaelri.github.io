@@ -444,10 +444,29 @@ struct Chip: Identifiable {
 }
 
 struct Message: Identifiable, Equatable {
-    enum Kind { case me, read, claude, tool, result, queued }
+    enum Kind { case me, read, claude, tool, result, queued, done }
     let id: String; let kind: Kind; let text: String
 }
 struct Viewing { let id: String; let name: String; let folder: String; let pids: [Int]; let transcript: String }
+
+// The terminal's closing line. Its verb is not saved, so each turn gets one from its id.
+func turnLine(_ id: String, _ ms: Double, _ stamp: String) -> String {
+    let verbs = ["Churned", "Baked", "Brewed", "Cooked", "Crunched", "Sautéed", "Worked", "Cogitated"]
+    let s = Int(ms / 1000)
+    var line = verbs[id.unicodeScalars.reduce(0) { $0 + Int($1.value) } % verbs.count]
+        + " for " + (s < 60 ? "\(s)s" : "\(s / 60)m \(s % 60)s")
+    let iso = ISO8601DateFormatter()
+    iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+    if let date = iso.date(from: stamp) {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "h:mm a"
+        line += " · done " + f.string(from: date)
+    }
+    return line
+}
+// The terminal's font.
+func term(_ size: CGFloat) -> Font { .custom("Menlo", size: size) }
 
 // A transcript as the terminal shows it: prompts, Claude's text, tool calls and the start of their output.
 func history(_ path: String) -> [Message] {
@@ -488,6 +507,10 @@ func history(_ path: String) -> [Message] {
             // Typed while Claude was working; with a pasted image the prompt is a list of blocks.
             let blocks = extra["prompt"] as? [[String: Any]] ?? []
             add(uuid, .read, extra["prompt"] as? String ?? blocks.compactMap { $0["text"] as? String }.joined(separator: "\n"))
+            continue
+        }
+        if type == "system", row["subtype"] as? String == "turn_duration" {
+            add(uuid, .done, turnLine(uuid, row["durationMs"] as? Double ?? 0, row["timestamp"] as? String ?? ""))
             continue
         }
         guard type == "user" || type == "assistant", let content = (row["message"] as? [String: Any])?["content"] else { continue }
@@ -548,12 +571,12 @@ struct MessageView: View {
     let message: Message
 
     func prose(_ text: String) -> some View {
-        Text(styled(text)).font(.system(size: 13))
+        Text(styled(text)).font(term(12))
             .textSelection(.enabled)
             .fixedSize(horizontal: false, vertical: true)
     }
     func mono(_ text: String, _ opacity: Double) -> some View {
-        Text(text).font(.system(size: 11, design: .monospaced))
+        Text(text).font(term(11))
             .foregroundStyle(.white.opacity(opacity))
             .textSelection(.enabled)
             .fixedSize(horizontal: false, vertical: true)
@@ -576,6 +599,14 @@ struct MessageView: View {
                     }
                 }
             }
+        case .done:
+            HStack(spacing: 8) {
+                Text("✻").frame(width: 8)
+                Text(message.text)
+                Spacer(minLength: 0)
+            }
+            .font(term(12)).foregroundStyle(.white.opacity(0.5))
+            .padding(.top, 4)
         case .tool:
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Circle().fill(claudeOrange).frame(width: 6, height: 6)
@@ -756,7 +787,7 @@ struct ChatView: View {
             .font(.system(size: 11, weight: .bold, design: .rounded))
             ForEach(queued.prefix(3)) { m in
                 Text(m.text).lineLimit(1)
-                    .font(.system(size: 12)).foregroundStyle(.white.opacity(0.7))
+                    .font(term(11)).foregroundStyle(.white.opacity(0.7))
                     .padding(.horizontal, 12).frame(height: 24)
                     .overlay(Capsule().stroke(.white.opacity(0.3), style: StrokeStyle(lineWidth: 1, dash: [4])))
             }
@@ -817,7 +848,7 @@ struct ChatView: View {
                     Spacer(minLength: 0)
                     Text(String(format: "%d:%02d", seconds / 60, seconds % 60)).monospacedDigit().foregroundStyle(.white.opacity(0.7))
                 }
-                .font(.system(size: 12, weight: .bold, design: .rounded))
+                .font(term(12))
                 .padding(.horizontal, 12)
                 .frame(height: 32)
                 .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(claudeOrange.opacity(0.16)))
@@ -908,7 +939,7 @@ struct TextArea: NSViewRepresentable {
         view.isRichText = false
         view.allowsUndo = true
         view.drawsBackground = false
-        view.font = .systemFont(ofSize: 13)
+        view.font = NSFont(name: "Menlo", size: 12)
         view.textColor = .white
         view.insertionPointColor = .white
         view.textContainerInset = NSSize(width: 6, height: 8)
@@ -987,7 +1018,7 @@ struct ReplyField: View {
                     .overlay(alignment: .topLeading) {
                         if model.draft.isEmpty {
                             Text(model.failed ? "Not sent. Reload the VS Code window" : "Reply. Return sends, Shift+Return for a new line")
-                                .font(.system(size: 13)).foregroundStyle(.white.opacity(0.45))
+                                .font(term(12)).foregroundStyle(.white.opacity(0.45))
                                 .padding(.leading, 11).padding(.top, 8)
                                 .allowsHitTesting(false)
                         }
@@ -1061,7 +1092,7 @@ struct ToolRun: View {
             Button { fold.open.toggle() } label: {
                 HStack(spacing: 8) {
                     Image(systemName: fold.open ? "chevron.down" : "chevron.right").font(.system(size: 9, weight: .bold)).frame(width: 8)
-                    Text(summary).font(.system(size: 12, weight: .medium, design: .rounded))
+                    Text(summary).font(term(12))
                     Spacer(minLength: 0)
                 }
                 .foregroundStyle(.white.opacity(0.55))
@@ -1083,14 +1114,14 @@ struct ToolRun: View {
                         .opacity(Int(time.date.timeIntervalSinceReferenceDate * 2) % 2 == 0 ? 1 : 0)
                 }
                 .frame(width: 8, height: 8)
-                Text(parts[0]).font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                Text(parts[0]).font(term(12).bold()).foregroundStyle(.white)
             }
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text("└")
                 Text(parts.dropFirst().joined(separator: "  ")).lineLimit(3)
                 Spacer(minLength: 0)
             }
-            .font(.system(size: 11, design: .monospaced)).foregroundStyle(.white.opacity(0.6))
+            .font(term(11)).foregroundStyle(.white.opacity(0.6))
             .padding(.leading, 16)
         }
     }
@@ -1370,7 +1401,7 @@ struct CodingView: View {
     }
     // The size of a reply's message when it may be at most `limit` wide.
     func textSize(_ reply: Reply, _ limit: CGFloat) -> CGSize {
-        let font = NSFont.systemFont(ofSize: 13)
+        let font = NSFont(name: "Menlo", size: 12)!
         let plain = reply.text.replacingOccurrences(of: "**", with: "").replacingOccurrences(of: "`", with: "")
         return (plain as NSString).boundingRect(with: CGSize(width: limit, height: 1000), options: .usesLineFragmentOrigin,
                                                      attributes: [.font: font]).size
@@ -1470,7 +1501,7 @@ struct CodingView: View {
                                 .font(.system(size: 13, weight: .bold, design: .rounded))
                                 .foregroundStyle(.white)
                             Text(styled(reply.text))
-                                .font(.system(size: 13))
+                                .font(term(12))
                                 .foregroundStyle(.white.opacity(0.82))
                         }
                         Spacer(minLength: 0)
