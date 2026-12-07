@@ -785,7 +785,10 @@ struct ChatView: View {
             ScrollViewReader { scroll in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 8) {
-                        ForEach(model.messages) { m in MessageView(message: m).id(m.id) }
+                        ForEach(folded(model.messages)) { run in
+                            if run.tools { ToolRun(messages: run.messages) }
+                            else { MessageView(message: run.messages[0]) }
+                        }
                         Color.clear.frame(height: 1).id("end")
                     }
                     .padding(.trailing, 12)   // clear of the scrollbar
@@ -984,6 +987,60 @@ final class KeyPanel: NSPanel {
             return NSApp.sendAction(Selector((name)), to: nil, from: self)
         }
         return super.performKeyEquivalent(with: event)
+    }
+}
+
+// Back-to-back tool calls and their output count as one run.
+struct Run: Identifiable {
+    var messages: [Message]
+    var id: String { messages[0].id }
+    var tools: Bool { messages[0].kind == .tool || messages[0].kind == .result }
+}
+
+func folded(_ messages: [Message]) -> [Run] {
+    var out: [Run] = []
+    for m in messages where m.kind != .queued {
+        let next = Run(messages: [m])
+        if next.tools, out.last?.tools == true { out[out.count - 1].messages.append(m) } else { out.append(next) }
+    }
+    return out
+}
+
+final class Fold: ObservableObject { @Published var open = false }
+
+// One line like the terminal's "Ran 4 shell commands"; click for the logs.
+struct ToolRun: View {
+    let messages: [Message]
+    @StateObject private var fold = Fold()   // @State needs Xcode's macro plugin
+
+    var summary: String {
+        let names = messages.filter { $0.kind == .tool }.map { $0.text.components(separatedBy: "  ")[0] }
+        var rest = names.count
+        var parts: [String] = []
+        for (tools, verb, one, many) in [(["Bash"], "ran", "shell command", "shell commands"), (["Read"], "read", "file", "files"),
+                                         (["Edit", "Write"], "made", "edit", "edits")] {
+            let n = names.filter(tools.contains).count
+            if n > 0 { parts.append("\(verb) \(n) \(n == 1 ? one : many)"); rest -= n }
+        }
+        if rest > 0 { parts.append("used \(rest) \(rest == 1 ? "tool" : "tools")") }
+        let line = parts.isEmpty ? "tool output" : parts.joined(separator: ", ")
+        return line.prefix(1).uppercased() + line.dropFirst()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button { fold.open.toggle() } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: fold.open ? "chevron.down" : "chevron.right").font(.system(size: 9, weight: .bold)).frame(width: 8)
+                    Text(summary).font(.system(size: 12, weight: .medium, design: .rounded))
+                    Spacer(minLength: 0)
+                }
+                .foregroundStyle(.white.opacity(0.55))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            if fold.open { ForEach(messages) { m in MessageView(message: m) } }
+        }
     }
 }
 
