@@ -484,16 +484,10 @@ struct CodingView: View {
         return (reply.text as NSString).boundingRect(with: CGSize(width: limit, height: 1000), options: .usesLineFragmentOrigin,
                                                      attributes: [.font: font]).size
     }
-    static let widest: CGFloat = 900
-    static let chrome: CGFloat = 64   // logo, gap and side margins around the message
-    func rowHeight(_ reply: Reply) -> CGFloat { min(textSize(reply, width - Self.chrome).height.rounded(.up), 64) + 30 }
+    static let tallest: CGFloat = 320   // most height one message may take
+    func rowHeight(_ reply: Reply) -> CGFloat { min(textSize(reply, width - 64).height.rounded(.up), Self.tallest) + 30 }
 
-    // As wide as the longest message needs, up to `widest`; never narrower than the closed strip.
-    var width: CGFloat {
-        if !model.shown { return notch.width }
-        let text = model.replies.map { textSize($0, 10000).width.rounded(.up) + Self.chrome + 8 }.max() ?? 0
-        return max(notch.width + Self.wing * 2, min(text, Self.widest), detail ? 440 : 0)
-    }
+    var width: CGFloat { !model.shown ? notch.width : notch.width + Self.wing * 2 }
     var height: CGFloat {
         if !model.shown { return notch.height }
         if detail { return strip + CGFloat(limits.count) * 56 + 8 }
@@ -580,7 +574,7 @@ struct CodingView: View {
                             Text(replyHeading(reply.title)).lineLimit(1)
                                 .font(.system(size: 13, weight: .bold, design: .rounded))
                                 .foregroundStyle(.white)
-                            Text(reply.text).lineLimit(4)
+                            Text(reply.text)
                                 .font(.system(size: 12, weight: .medium, design: .rounded))
                                 .foregroundStyle(.white.opacity(0.62))
                         }
@@ -636,7 +630,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate {
         if screen.safeAreaInsets.top > 0, let l = screen.auxiliaryTopLeftArea, let r = screen.auxiliaryTopRightArea {
             notch = CGSize(width: screen.frame.width - l.width - r.width, height: screen.safeAreaInsets.top)
         }
-        let size = CGSize(width: CodingView.widest + 40, height: 420)
+        let size = CGSize(width: notch.width + CodingView.wing * 2 + 40, height: screen.frame.height * 0.9)
         panel = NSPanel(contentRect: NSRect(x: screen.frame.midX - size.width / 2, y: screen.frame.maxY - size.height,
                                             width: size.width, height: size.height),
                         styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)

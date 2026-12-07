@@ -36,10 +36,10 @@ def summarise(d):
     sents = re.split(r'(?<=[.!?])\s+', t)
     summary = ''
     for s in sents:
-        if len(summary) + len(s) > 400 and summary:
+        if len(summary) + len(s) > 1500 and summary:
             break
         summary = (summary + ' ' + s).strip()
-    summary = summary[:420] + ('…' if len(summary) > 420 else '')
+    summary = summary[:1600] + ('…' if len(summary) > 1600 else '')
     first = sents[0].lower() if sents else ''
     title = 'HEADS UP!' if re.search(r'\b(fail|error|blocked|can.t|couldn.t|won.t work|problem)\b', first) else \
             'QUESTION!' if t.rstrip().endswith('?') else \
