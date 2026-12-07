@@ -299,9 +299,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             withAnimation(.spring(response: 0.4, dampingFraction: 0.45)) { self.model.pop = true }
         }
         after(0.9) {
-            withAnimation(.easeOut(duration: 1.3).repeatCount(4, autoreverses: false)) { self.model.pulse = true }
+            withAnimation(.easeOut(duration: 1.3).repeatCount(isReply ? 1000 : 4, autoreverses: false)) { self.model.pulse = true }
         }
-        after(compact ? 2.8 : isReply ? 8 : 7) { self.dismiss() }
+        if !isReply { after(compact ? 2.8 : 7) { self.dismiss() } }   // a reply stays until clicked
     }
 
     func dismiss() {
