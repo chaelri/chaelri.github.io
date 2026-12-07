@@ -103,7 +103,8 @@ body:has(#lvl[style*="grid"],#lvl[style*="flex"],#over[style*="grid"]) :is(.num,
 #appShop button b{font-size:15px}#appShop button em{font-style:normal;font-weight:700;margin-top:auto}#appShop button i{font-style:normal;color:#6E5A47}
 #appShop button:disabled{opacity:.55}#appShop button:active{scale:.96}`;
   /* ---- picked from the tlw: XP gems with a colour glow (no white outline) ---- */
-  const bare=spawnXpOrb;spawnXpOrb=function(...a){bare.apply(this,a);xpOrbs[xpOrbs.length-1].m.clear()};
+  const bare=spawnXpOrb,rimG=outGeo(xpG,1.16),rimM=new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide,depthWrite:false});
+  spawnXpOrb=function(...a){bare.apply(this,a);const m=xpOrbs[xpOrbs.length-1].m,rim=new THREE.Mesh(rimG,rimM);m.clear();rim.renderOrder=1;m.renderOrder=2;m.add(rim)};
   /* ---- picked from the tlw: level-up cards as squircle blobs with the gem on top ---- */
   const ICO={dmg:'<path d="M12 3l7 9-7 9-7-9zM12 8v8M8 12h8"/>',speed:'<path d="M13 3L5 14h6l-1 7 9-12h-6z"/>',multi:'<path d="M12 21v-8M12 13L5 5M12 13l7-8M5 10V5h5M19 10V5h-5"/>',
     pierce:'<path d="M3 21L21 3M13 3h8v8M7 10l7 7"/>',arc:'<path d="M3 18C5 6 19 6 21 18M7 18c1-5 9-5 10 0"/>',spin:'<path d="M20 12a8 8 0 1 1-3-6.2M17 2v4h-4"/>',
