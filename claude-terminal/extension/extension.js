@@ -1,4 +1,5 @@
 const vscode = require('vscode');
+const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const { spawn } = require('child_process');
@@ -96,24 +97,32 @@ async function activate(context) {
     }
     env.CLAUDE_CODE_ENABLE_TODO_TOOLS = '1';
     const folders = vscode.workspace.workspaceFolders;
-    const term = vscode.window.createTerminal({
+    const start = (args = []) => vscode.window.createTerminal({
         name: 'claude',
         shellPath: CLAUDE,
-        shellArgs: ['--dangerously-skip-permissions'],
+        shellArgs: ['--dangerously-skip-permissions', ...args],
         cwd: folders && folders.length ? folders[0].uri.fsPath : undefined,
         iconPath: new vscode.ThemeIcon('sparkle'),
         env,
     });
+    const term = start();
     term.show(false);
     await vscode.commands.executeCommand('workbench.action.closeSidebar');
     await vscode.commands.executeCommand('workbench.action.closeAuxiliaryBar');
 
-    // Quitting claude quits the app.
+    // Quitting the last claude quits the app.
     context.subscriptions.push(
-        vscode.window.onDidCloseTerminal((t) => {
-            if (t === term) vscode.commands.executeCommand('workbench.action.closeWindow');
+        vscode.window.onDidCloseTerminal(() => {
+            if (!vscode.window.terminals.some((t) => !t.exitStatus)) {
+                vscode.commands.executeCommand('workbench.action.closeWindow');
+            }
         })
     );
+
+    // claude-usage is disabled in this window, so listen to the island from here.
+    // realpath: this folder is reached through a junction in ~/.vscode/extensions.
+    const link = require(path.join(fs.realpathSync(__dirname), '..', '..', 'claude-usage', 'vscode', 'island-link'));
+    link(vscode, context, () => start(['--model', 'sonnet', '--effort', 'medium']).show(false));
 }
 
 function deactivate() {}

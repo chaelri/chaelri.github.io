@@ -23,7 +23,7 @@ namespace Island
     sealed class CodingWindow : Overlay
     {
         // There is no real notch on this PC: one the size of a MacBook's is drawn.
-        const double NotchW = 185, NotchH = 32, Wing = 288, Strip = NotchH - 4, ChatHeight = 440, Tallest = 420;
+        const double NotchW = 185, NotchH = 32, Wing = 288, Strip = NotchH - 4, ChatHeight = 440, Tallest = 420, Sliver = 4, SliverWidth = 120;
 
         // state (the Mac's `Coding` model)
         List<Limit> limits = new List<Limit>();
@@ -171,7 +171,7 @@ namespace Island
         void Shape()
         {
             var w = Math.Max(1, width.Value); var h = Math.Max(1, height.Value);
-            var radius = shut ? 13 : targetH > Strip ? 24 : 16;
+            var radius = shut ? Sliver : targetH > Strip ? 24 : 16;
             Ui.Corners(body, w, h, 0, radius);
             shadow.Width = w; shadow.Height = h; shadow.CornerRadius = new CornerRadius(0, 0, radius, radius);
             shadow.Visibility = !shut && targetH > NotchH ? Visibility.Visible : Visibility.Hidden;
@@ -538,7 +538,7 @@ namespace Island
             var dropped = shown && !shut;
             var gridShown = dropped && (chips.Count > 0 || newFailed);
             var pinned = dropped && chips.Count > 0;   // with the pills showing, a reply hangs under them and points at its own
-            targetW = !shown ? NotchW : shut ? NotchW + (chips.Count == 0 ? 40 : 80) : NotchW + Wing * 2;
+            targetW = shut ? SliverWidth : !shown ? NotchW : NotchW + Wing * 2;
             content.Width = targetW;
 
             DrawTop(chips);
@@ -579,11 +579,10 @@ namespace Island
         void Measure()
         {
             content.Measure(new Size(targetW, double.PositiveInfinity));
-            var tall = !shown || shut ? NotchH : Math.Max(Strip, content.DesiredSize.Height);
+            var tall = shut ? Sliver : !shown ? NotchH : Math.Max(Strip, content.DesiredSize.Height);
             targetH = tall;
             width.Target = targetW;
             height.Target = tall;
-            shift.Target = shown && shut && Chips().Count == 0 ? -20 : 0;   // no right ear, so the black sits off centre
             notchTap.Width = shut ? targetW : NotchW;
             Shape();
         }
@@ -599,22 +598,14 @@ namespace Island
                 : clock + Used(session) + Countdown(session) + Used(weekly) + battery + (chips.Count == 0) + shown;
             if (!Changed("top", sig)) return;
             top.Children.Clear();
-            top.Height = ears ? NotchH : Strip;
+            top.Height = ears ? Sliver : Strip;
             top.Width = targetW;
             top.Opacity = shown ? 1 : 0;
             if (ears)
             {
-                var logo = Ui.Logo(false, 14);
-                logo.HorizontalAlignment = HorizontalAlignment.Left; logo.Margin = new Thickness(13, 0, 0, 0);
-                top.Children.Add(logo);
-                if (chips.Count > 0)
-                {
-                    var dots = Ui.Row(3, chips.Take(4).Select(c => (UIElement)Ui.Dot(6, c.Busy ? Ui.Orange : c.Color)).ToArray());
-                    var slot = new Grid { Width = 40, HorizontalAlignment = HorizontalAlignment.Right };
-                    dots.HorizontalAlignment = HorizontalAlignment.Center;
-                    slot.Children.Add(dots);
-                    top.Children.Add(slot);
-                }
+                // Hidden: only a thin handle on the screen's edge, tinted by the first session.
+                var first = chips.FirstOrDefault(c => c.Busy) ?? chips.FirstOrDefault();
+                if (first != null) top.Children.Add(new Border { Background = Ui.Brush(first.Busy ? Ui.Orange : first.Color) });
                 return;
             }
             var time = Ui.Text(clock, 12, Brushes.White);
