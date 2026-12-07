@@ -91,6 +91,13 @@ func powerChanged() {   // fires on plug, unplug and every percent tick
 }
 
 if mode == "watch" {
+    // Started at login, so coding mode comes back without VS Code. It quits by itself if one is already up.
+    if FileManager.default.fileExists(atPath: NSHomeDirectory() + "/bling/coding") {
+        let coding = Process()
+        coding.executableURL = URL(fileURLWithPath: Bundle.main.executablePath!)
+        coding.arguments = ["coding"]
+        try? coding.run()
+    }
     let source = IOPSNotificationCreateRunLoopSource({ _ in powerChanged() }, nil).takeRetainedValue()
     CFRunLoopAddSource(CFRunLoopGetMain(), source, .defaultMode)
     CFRunLoopRun()
