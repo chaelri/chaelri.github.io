@@ -1,6 +1,6 @@
 // Dynamic Island style battery alert.
-// Usage: island low|full|plug|unplug [percent]   (percent defaults to the real battery level)
-//        island watch   (stays running, shows plug/unplug; started by
+// Usage: island low|full|charged|plug|unplug [percent]   (percent defaults to the real battery level)
+//        island watch   (stays running, shows all of them on its own; started by
 //                        ~/Library/LaunchAgents/com.charlie.battery-island.plist)
 import AppKit
 import SwiftUI
@@ -18,7 +18,8 @@ func batteryPercent() -> Int {
 
 let args = CommandLine.arguments
 let mode = args.count > 1 ? args[1] : "low"
-let isLow = mode != "full"
+let isLow = mode == "low"
+let isCharged = mode == "charged"
 let isPlug = mode == "plug"
 let compact = isPlug || mode == "unplug"
 let percent = args.count > 2 ? Int(args[2]) ?? batteryPercent() : batteryPercent()
@@ -30,16 +31,33 @@ func onAC() -> Bool {
 
 var lastAC = onAC()
 var child: Process?
+var lastPct = batteryPercent()
 
-func powerChanged() {
-    let now = onAC()
-    if now == lastAC { return }   // percent ticks also fire this
-    lastAC = now
+var toldFull = lastAC && batteryPercent() >= 100
+
+func show(_ mode: String) {
     child?.terminate()
     child = Process()
     child?.executableURL = URL(fileURLWithPath: Bundle.main.executablePath!)
-    child?.arguments = [now ? "plug" : "unplug"]
+    child?.arguments = [mode]
     try? child?.run()
+}
+
+func powerChanged() {   // fires on plug, unplug and every percent tick
+    let now = onAC(), pct = batteryPercent()
+    defer { lastPct = pct }
+    if now != lastAC {
+        lastAC = now
+        toldFull = now && pct >= 100   // plugged in already full: just the plug island
+        show(now ? "plug" : "unplug")
+    } else if now && !toldFull && pct >= 100 {
+        toldFull = true
+        show("charged")
+    } else if now && lastPct < 80 && pct >= 80 {
+        show("full")
+    } else if !now && lastPct > 20 && pct <= 20 {
+        show("low")
+    }
 }
 
 if mode == "watch" {
@@ -101,6 +119,7 @@ final class Model: ObservableObject {
     @Published var shown = false
     @Published var fill: CGFloat = isPlug || mode != "unplug" ? 0 : 1
     @Published var pop = false
+    @Published var pulse = false
 }
 
 struct IslandView: View {
@@ -131,17 +150,25 @@ struct IslandView: View {
                                 Circle().trim(from: 0, to: model.fill)
                                     .stroke(accent, style: StrokeStyle(lineWidth: 5, lineCap: .round))
                                     .rotationEffect(.degrees(-90))
-                                Image(systemName: isLow ? "bolt.fill" : "powerplug.fill")
+                                Image(systemName: isCharged ? "checkmark" : isLow ? "bolt.fill" : "powerplug.fill")
                                     .font(.system(size: 18, weight: .bold))
                                     .foregroundStyle(accent)
+                                    .scaleEffect(isCharged && !model.pop ? 0.2 : 1)
                             }
                             .frame(width: 48, height: 48)
+                            .background {
+                                if isCharged {   // ripples while it is still plugged in
+                                    Circle().stroke(accent, lineWidth: 2)
+                                        .scaleEffect(model.pulse ? 1.5 : 1)
+                                        .opacity(model.pulse ? 0 : 0.8)
+                                }
+                            }
 
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(isLow ? "Please charge now" : "Remove the charger")
+                                Text(isCharged ? "Fully charged" : isLow ? "Please charge now" : "Remove the charger")
                                     .font(.system(size: 16, weight: .semibold, design: .rounded))
                                     .foregroundStyle(.white)
-                                Text(isLow ? "Battery is running low" : "Charged enough")
+                                Text(isCharged ? "Safe to unplug now" : isLow ? "Battery is running low" : "Charged enough")
                                     .font(.system(size: 13, weight: .medium, design: .rounded))
                                     .foregroundStyle(.white.opacity(0.62))
                             }
@@ -205,6 +232,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         after(0.45) {
             withAnimation(.spring(response: 0.4, dampingFraction: 0.45)) { self.model.pop = true }
+        }
+        after(0.9) {
+            withAnimation(.easeOut(duration: 1.3).repeatCount(4, autoreverses: false)) { self.model.pulse = true }
         }
         after(compact ? 2.8 : 7) { self.dismiss() }
     }
