@@ -538,14 +538,14 @@ func onImageTag(_ text: String, _ count: Int, _ width: CGFloat, _ point: CGPoint
 // The hand cursor while the pointer is on an image tag.
 struct TagCursor: ViewModifier {
     let text: String, count: Int
-    @State private var width: CGFloat = 0
+    private var width = State<CGFloat>(initialValue: 0)   // @State's macro isn't in the command line tools
     func body(content: Content) -> some View {
         content
             .background(GeometryReader { box in
-                Color.clear.onAppear { width = box.size.width }.onChange(of: box.size.width) { width = box.size.width }
+                Color.clear.onAppear { width.wrappedValue = box.size.width }.onChange(of: box.size.width) { width.wrappedValue = box.size.width }
             })
             .onContinuousHover { phase in
-                if case .active(let point) = phase, count > 0, onImageTag(text, count, width, point) { NSCursor.pointingHand.set() }
+                if case .active(let point) = phase, count > 0, onImageTag(text, count, width.wrappedValue, point) { NSCursor.pointingHand.set() }
                 else { NSCursor.arrow.set() }
             }
     }
