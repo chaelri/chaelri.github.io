@@ -588,6 +588,8 @@ struct MessageView: View {
                 Spacer(minLength: 0)
             }
         case .claude:
+            HStack(alignment: .top, spacing: 8) {
+            Circle().fill(.white).frame(width: 8, height: 8).padding(.top, 4)
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(Array(pieces(message.text).enumerated()), id: \.offset) { _, piece in
                     switch piece {
@@ -616,6 +618,7 @@ struct MessageView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+            }
     }
 }
 
@@ -908,7 +911,10 @@ struct TextArea: NSViewRepresentable {
         view.textContainer?.widthTracksTextView = true
         view.string = model.draft
         let model = self.model
-        view.onImage = { model.images.append($0) }
+        view.onImage = { [weak view] path in
+            model.images.append(path)
+            view?.insertText("[Image #\(model.images.count)] ", replacementRange: view?.selectedRange() ?? NSRange())
+        }
         view.onSkip = skip
         let scroll = NSScrollView()
         scroll.drawsBackground = false
@@ -939,11 +945,25 @@ struct ReplyField: View {
                 HStack(spacing: 8) {
                     ForEach(Array(model.images.enumerated()), id: \.element) { i, path in
                         HStack(spacing: 6) {
+                            Button { Viewer.show(path) } label: {
+                            HStack(spacing: 6) {
                             Image(nsImage: NSImage(contentsOfFile: path) ?? NSImage())
                                 .resizable().aspectRatio(contentMode: .fill)
                                 .frame(width: 40, height: 32).clipShape(RoundedRectangle(cornerRadius: 5))
                             Text("Image #\(i + 1)").font(.system(size: 11, weight: .medium)).foregroundStyle(.white)
-                            Button { model.images.removeAll { $0 == path } } label: {
+                            }
+                            .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain).help("Show full screen")
+                            Button {
+                                var text = model.draft.replacingOccurrences(of: "[Image #\(i + 1)] ", with: "")
+                                    .replacingOccurrences(of: "[Image #\(i + 1)]", with: "")
+                                for n in stride(from: i + 2, through: model.images.count, by: 1) {
+                                    text = text.replacingOccurrences(of: "[Image #\(n)]", with: "[Image #\(n - 1)]")
+                                }
+                                model.draft = text
+                                model.images.removeAll { $0 == path }
+                            } label: {
                                 Image(systemName: "xmark").font(.system(size: 9, weight: .bold))
                                     .foregroundStyle(.white.opacity(0.6)).frame(width: 20, height: 20).contentShape(Rectangle())
                             }
@@ -1067,6 +1087,28 @@ struct ToolRun: View {
             .font(.system(size: 11, design: .monospaced)).foregroundStyle(.white.opacity(0.6))
             .padding(.leading, 16)
         }
+    }
+}
+
+// A pasted picture over the whole screen, above the island; click anywhere to close.
+final class Viewer: NSImageView {
+    static var window: NSPanel?
+    override func mouseDown(with event: NSEvent) { Viewer.window?.orderOut(nil); Viewer.window = nil }
+
+    static func show(_ path: String) {
+        guard let image = NSImage(contentsOfFile: path), let screen = NSScreen.main else { return }
+        window?.orderOut(nil)
+        let panel = NSPanel(contentRect: screen.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.level = NSWindow.Level(rawValue: NSWindow.Level.screenSaver.rawValue + 1)
+        panel.backgroundColor = NSColor.black.withAlphaComponent(0.92)
+        panel.isOpaque = false
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        let view = Viewer(frame: NSRect(origin: .zero, size: screen.frame.size))
+        view.image = image
+        view.imageScaling = .scaleProportionallyDown
+        panel.contentView = view
+        panel.orderFrontRegardless()
+        window = panel
     }
 }
 

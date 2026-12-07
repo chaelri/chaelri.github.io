@@ -458,7 +458,16 @@ async function typeIntoSession(name) {
                 return pause();
             }
             // Bracketed paste: new lines don't submit, and a picture's path becomes [Image #n].
-            for (const part of [...(request.images || []), request.text].filter(Boolean)) {
+            // An [Image #n] in the text is where the island's nth picture goes; the rest lead.
+            const images = request.images || [], placed = new Set();
+            const pieces = (request.text || '').split(/\[Image #(\d+)\]/).map((piece, i) => {
+                if (i % 2 === 0) return piece;
+                const n = piece - 1;
+                if (!images[n] || placed.has(n)) return `[Image #${piece}]`;
+                placed.add(n);
+                return images[n];
+            });
+            for (const part of [...images.filter((_, n) => !placed.has(n)), ...pieces].filter(Boolean)) {
                 terminal.sendText('\x1b[200~' + part + '\x1b[201~', false);
                 await pause();
             }
