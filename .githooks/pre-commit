@@ -1,0 +1,10 @@
+#!/bin/sh
+# Blocks secrets from entering this PUBLIC repo. Enable per clone: git config core.hooksPath .githooks
+bad_files=$(git diff --cached --name-only --diff-filter=AR | grep -iE 'service[-_]?account.*\.json$|firebase-adminsdk.*\.json$|client_secret.*\.json$|(^|/)\.env(\..*)?$|\.(pem|p12)$' | grep -vE '\.example$')
+bad_lines=$(git diff --cached -U0 --no-color -- . ':(exclude).githooks' | grep -E '^\+' | grep -E -e '-----BEGIN ([A-Z]+ )?PRIVATE KEY-----' -e '"private_key_id"' -e 'GOCSPX-[0-9A-Za-z_-]{20}' -e '1//0[0-9A-Za-z_-]{40}' -e 'gh[pousr]_[0-9A-Za-z]{36}' -e 'github_pat_[0-9A-Za-z_]{40}' -e 'sk-(ant|proj)-[0-9A-Za-z_-]{20}' -e '[0-9]{8,10}:AA[0-9A-Za-z_-]{33}' -e 'discord\.com/api/webhooks/[0-9]+/' | cut -c1-40)
+if [ -n "$bad_files$bad_lines" ]; then
+  echo "COMMIT BLOCKED: looks like a secret."
+  [ -n "$bad_files" ] && echo "$bad_files"
+  [ -n "$bad_lines" ] && echo "$bad_lines..."
+  exit 1
+fi
