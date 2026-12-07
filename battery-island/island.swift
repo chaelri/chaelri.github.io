@@ -1395,7 +1395,18 @@ struct ChatWindow: View {
             }
         }
         .frame(minWidth: 420, minHeight: 360)
+        .ignoresSafeArea()   // no title bar of its own
     }
+}
+
+// Pressing here moves the window.
+struct DragHandle: NSViewRepresentable {
+    final class Grip: NSView {
+        override func mouseDown(with event: NSEvent) { window?.performDrag(with: event) }
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    }
+    func makeNSView(context: Context) -> Grip { Grip() }
+    func updateNSView(_ view: Grip, context: Context) {}
 }
 
 struct ChatView: View {
@@ -1445,6 +1456,7 @@ struct ChatView: View {
             HStack(spacing: 8) {
                 Text(session.name).lineLimit(1)
                     .font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                    .allowsHitTesting(false)
                 if let l = waiting {
                     Text(l.detail).lineLimit(1)
                         .font(.system(size: 11, weight: .medium, design: .rounded))
@@ -1454,7 +1466,17 @@ struct ChatView: View {
                 if Headless.shared.owns(session.pids) == nil { Button("Open") { jumpToSession(folder: session.folder, pids: session.pids); close() }
                     .buttonStyle(.plain)
                     .font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(claudeOrange) }
+                Button(action: close) {
+                    Image(systemName: "xmark").font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(.white.opacity(0.7))
+                        .frame(width: 24, height: 24)
+                        .background(Circle().fill(.white.opacity(0.14)))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Close")
             }
+            .frame(height: 32)
+            .background(DragHandle())
             ScrollViewReader { scroll in
                 ScrollView {
                     // Not lazy: a lazy stack jumped to the end before its rows were drawn, leaving it black.
@@ -2497,7 +2519,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     var chatRoot: (() -> AnyView)?
     var chatWindow: KeyPanel?
 
-    // The conversation lives in an ordinary window: it can be moved, resized, covered and Cmd+Tabbed to.
+    // The conversation floats in its own small island: on top of everything, dragged by its header, resized by its edges.
     func show(_ session: Viewing) {
         if model.viewing?.id != session.id {
             model.composing = nil
@@ -2513,10 +2535,12 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         refreshHistory()
         if chatWindow == nil, let root = chatRoot {
             let window = KeyPanel(contentRect: NSRect(x: 0, y: 0, width: 560, height: 640),
-                                  styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+                                  styleMask: [.titled, .closable, .resizable, .fullSizeContentView, .nonactivatingPanel], backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
             window.hidesOnDeactivate = false
-            window.level = .normal
+            window.level = .floating   // stays above other windows and full-screen apps, like the island
+            window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+            for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] { window.standardWindowButton(button)?.isHidden = true }
             window.appearance = NSAppearance(named: .darkAqua)
             window.titlebarAppearsTransparent = true
             window.titleVisibility = .hidden   // the chat names itself
@@ -2528,9 +2552,12 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             window.setFrameAutosaveName("island-chat")   // remembers where it was put
             chatWindow = window
         }
+        // Left mostly off screen (or on a display that is gone): bring it back where it can be grabbed.
+        if let window = chatWindow {
+            let seen = NSScreen.screens.map { $0.visibleFrame.intersection(window.frame) }.contains { $0.width >= 200 && $0.height >= 100 }
+            if !seen { window.center() }
+        }
         chatWindow?.title = session.name
-        NSApp.setActivationPolicy(.regular)   // in the Dock and Cmd+Tab while the window is up
-        NSApp.activate(ignoringOtherApps: true)
         chatWindow?.makeKeyAndOrderFront(nil)
     }
 
@@ -2539,7 +2566,6 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         model.draft = ""
         model.images = []
         chatWindow?.orderOut(nil)
-        NSApp.setActivationPolicy(.accessory)
         settle()
     }
 
