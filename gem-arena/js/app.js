@@ -68,6 +68,13 @@ if(Q.has('app')){
 #skills{top:calc((var(--sa-t,0px) + 144px) / .7)!important;bottom:auto!important;left:24px!important;right:auto!important;width:auto!important;justify-content:flex-start!important;pointer-events:none;zoom:.7;opacity:.85}
 #combo{top:calc(var(--sa-t,0px) + 184px)!important;left:16px!important;scale:.7}
 .edge{opacity:.7;scale:.7}
+/* square tiles instead of the round gem cuts; the dark part from the top is the cooldown */
+body .rb .gem,body #skills .sk .gem{display:none!important}
+body .rb::before,body .rb::after{display:none!important}
+body #acts .rb,body #roll,body #nova,body #skills .sk{--tile:#7c5cd6;border-radius:13px!important;color:#FFF8EC!important;border:0!important;filter:drop-shadow(0 3px 4px rgba(30,22,12,.45))!important;
+  background:linear-gradient(rgba(20,12,8,.62) calc((1 - var(--p,1)) * 100%),transparent 0) var(--tile)!important}
+body #roll{--tile:#db2777;border-radius:21px!important}body #nova{--tile:#b7791f}body #skills .sk{--tile:#12805f;border-radius:8px!important}
+body #acts .rb>svg:not(.gem),body #roll>svg:not(.gem),body #nova>svg:not(.gem){stroke:#FFF8EC;width:48%!important;height:48%!important}
 #appShop{width:min(360px,calc(100cqw - 32px));margin:16px auto;font-family:Fredoka,sans-serif}
 #appShop p{margin:0 0 8px;color:#FFF8EC;font-size:15px;text-align:center}
 #appShop p b{all:unset;color:#f5c76b;font-weight:700}

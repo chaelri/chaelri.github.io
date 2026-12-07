@@ -16,7 +16,7 @@ function setFps(m){FPS_MODE=m;FPS_CAP=m==='60'?60:0;fpsSlow=0;try{localStorage.s
  for(const ev of['gesturestart','gesturechange','dblclick'])document.addEventListener(ev,e=>e.preventDefault(),{passive:false})}let acc0=0,frAvg=16,frN=0;
 renderer.setAnimationLoop(()=>{let real=clock.getDelta();if(FPS_CAP){acc0+=real;if(acc0<1/FPS_CAP-.002)return;real=acc0;acc0=0}
   if(G.lvOpen>1&&G.paused)return;if(G.lvOpen)G.lvOpen++; // level-up card: keep the last frame on screen, skip the 3D+bloom render (the old frame stays on the canvas)
-  if(!G.paused){frAvg+=(real*1000-frAvg)*.05;fpsAuto(real)}if(!G.paused&&++frN>90){frN=0;const np=frAvg>26?Math.max(PR_MIN,PR-.25):G.title&&frAvg<(FPS_CAP===60?15:9)&&PR<PR_MAX?Math.min(PR_MAX,PR+.25):PR;if(np!==PR){PR=np;renderer.setPixelRatio(PR);composer.setPixelRatio&&composer.setPixelRatio(PR);composer.setSize(VW(),VH())}}
+  if(!G.paused){frAvg+=(real*1000-frAvg)*.05;fpsAuto(real)}if(!G.paused&&++frN>90){frN=0;const np=frAvg>26?Math.max(PR_MIN,PR-.25):(G.title||APP)&&frAvg<(APP?19:FPS_CAP===60?15:9)&&PR<PR_MAX?Math.min(PR_MAX,PR+.25):PR;if(np!==PR){PR=np;renderer.setPixelRatio(PR);composer.setPixelRatio&&composer.setPixelRatio(PR);composer.setSize(VW(),VH())}}
   real=Math.min(real,.2)*SLOW;const nSub=Math.max(1,Math.ceil(real/.034)),t=clock.elapsedTime;let raw=real/nSub;
   for(let si=0;si<nSub;si++){const dt=(hitStop>0?raw*.06:raw)*(G.slowmo>0?.3:1)*solSlow();if(G.slowmo>0)G.slowmo-=raw;hitStop=Math.max(0,hitStop-raw);hsCD-=raw; // hit-stop: a short freeze on a solid hit, rate-limited
   if(!G.paused)step(dt,t,raw);else if(G.title&&si===0&&G.pick){tickPicker(raw,t)}
