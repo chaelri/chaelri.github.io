@@ -706,14 +706,15 @@ func handOff(_ name: String, _ fields: [String: Any], done: @escaping (Bool) -> 
 }
 
 // A turning arc: unmistakably still going.
+// The terminal's "Clauding…" star, growing and shrinking.
 struct Spinner: View {
     var size: CGFloat = 12
     var body: some View {
-        TimelineView(.animation) { time in
-            Circle().trim(from: 0, to: 0.72)
-                .stroke(claudeOrange, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+        TimelineView(.periodic(from: .now, by: 0.12)) { time in
+            let frames = ["·", "✢", "✳\u{FE0E}", "✶", "✻", "✽", "✻", "✶", "✳\u{FE0E}", "✢"]
+            Text(frames[Int(time.date.timeIntervalSinceReferenceDate / 0.12) % frames.count])
+                .font(.system(size: size * 1.3, weight: .bold)).foregroundStyle(claudeOrange)
                 .frame(width: size, height: size)
-                .rotationEffect(.degrees(time.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 0.9) / 0.9 * 360))
         }
     }
 }
@@ -785,8 +786,9 @@ struct ChatView: View {
             ScrollViewReader { scroll in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 8) {
-                        ForEach(folded(model.messages)) { run in
-                            if run.tools { ToolRun(messages: run.messages) }
+                        let runs = folded(model.messages)
+                        ForEach(runs) { run in
+                            if run.tools { ToolRun(messages: run.messages, live: working != nil && run.id == runs.last?.id) }
                             else { MessageView(message: run.messages[0]) }
                         }
                         Color.clear.frame(height: 1).id("end")
@@ -1011,6 +1013,7 @@ final class Fold: ObservableObject { @Published var open = false }
 // One line like the terminal's "Ran 4 shell commands"; click for the logs.
 struct ToolRun: View {
     let messages: [Message]
+    var live = false   // Claude is still on this run: show the call in progress
     @StateObject private var fold = Fold()   // @State needs Xcode's macro plugin
 
     var summary: String {
@@ -1040,6 +1043,29 @@ struct ToolRun: View {
             }
             .buttonStyle(.plain)
             if fold.open { ForEach(messages) { m in MessageView(message: m) } }
+            else if live, let call = messages.last(where: { $0.kind == .tool }) { current(call) }
+        }
+    }
+
+    // Blinking dot and the call under it, as in the terminal.
+    func current(_ call: Message) -> some View {
+        let parts = call.text.components(separatedBy: "  ")
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                TimelineView(.periodic(from: .now, by: 0.5)) { time in
+                    Circle().fill(.white.opacity(0.8)).frame(width: 8, height: 8)
+                        .opacity(Int(time.date.timeIntervalSinceReferenceDate * 2) % 2 == 0 ? 1 : 0)
+                }
+                .frame(width: 8, height: 8)
+                Text(parts[0]).font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(.white)
+            }
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text("└")
+                Text(parts.dropFirst().joined(separator: "  ")).lineLimit(3)
+                Spacer(minLength: 0)
+            }
+            .font(.system(size: 11, design: .monospaced)).foregroundStyle(.white.opacity(0.6))
+            .padding(.leading, 16)
         }
     }
 }
