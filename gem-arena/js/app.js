@@ -66,15 +66,11 @@ if(Q.has('app')){
 #hud{top:calc(var(--sa-t,0px) + 64px)!important}
 /* passives: a small read-only strip under the bars, away from the buttons you press */
 #skills{top:calc((var(--sa-t,0px) + 144px) / .7)!important;bottom:auto!important;left:24px!important;right:auto!important;width:auto!important;justify-content:flex-start!important;pointer-events:none;zoom:.7;opacity:.85}
-#combo{top:calc(var(--sa-t,0px) + 184px)!important;left:16px!important;scale:.7}
+#combo{scale:.7}
 .edge{opacity:.7;scale:.7}
-/* square tiles instead of the round gem cuts; the dark part from the top is the cooldown */
-body .rb .gem,body #skills .sk .gem{display:none!important}
-body .rb::before,body .rb::after{display:none!important}
-body #acts .rb,body #roll,body #nova,body #skills .sk{--tile:#7c5cd6;border-radius:13px!important;color:#FFF8EC!important;border:0!important;filter:drop-shadow(0 3px 4px rgba(30,22,12,.45))!important;
-  background:linear-gradient(rgba(20,12,8,.62) calc((1 - var(--p,1)) * 100%),transparent 0) var(--tile)!important}
-body #roll{--tile:#db2777;border-radius:21px!important}body #nova{--tile:#b7791f}body #skills .sk{--tile:#12805f;border-radius:8px!important}
-body #acts .rb>svg:not(.gem),body #roll>svg:not(.gem),body #nova>svg:not(.gem){stroke:#FFF8EC;width:48%!important;height:48%!important}
+/* the gem cut and its cooldown veil, cut as a square instead of a near-round octagon */
+body .gem .veil{clip-path:url(#gemSq)!important}
+#combo{top:calc(50% - 96px)!important;left:calc(50% + 40px)!important}
 #appShop{width:min(360px,calc(100cqw - 32px));margin:16px auto;font-family:Fredoka,sans-serif}
 #appShop p{margin:0 0 8px;color:#FFF8EC;font-size:15px;text-align:center}
 #appShop p b{all:unset;color:#f5c76b;font-weight:700}
@@ -82,6 +78,13 @@ body #acts .rb>svg:not(.gem),body #roll>svg:not(.gem),body #nova>svg:not(.gem){s
 #appShop button{display:flex;flex-direction:column;align-items:center;gap:4px;min-height:112px;padding:16px 8px;border:0;border-radius:21px;background:#F6F0E1;color:#4A3828;font:500 12px/1.3 Fredoka,sans-serif}
 #appShop button b{font-size:15px}#appShop button em{font-style:normal;font-weight:700;margin-top:auto}#appShop button i{font-style:normal;color:#6E5A47}
 #appShop button:disabled{opacity:.55}#appShop button:active{scale:.96}`;
+  const P2=(c,p)=>`<polygon class="${c}" points="${p}"/>`;
+  const SQ=P2('c1','7,2 29,2 29,16 16,16')+P2('c2','29,2 51,2 42,16 29,16')+P2('c3','51,2 56,7 42,16')+P2('c4','56,7 56,29 42,29 42,16')+P2('c5','56,29 56,51 42,42 42,29')
+    +P2('c5','56,51 51,56 42,42')+P2('c4','51,56 7,56 16,42 42,42')+P2('c3','7,56 2,51 16,42')+P2('c3','2,51 2,29 16,29 16,42')+P2('c2','2,29 2,7 16,16 16,29')+P2('c1','2,7 7,2 16,16')
+    +P2('c3','16,16 42,16 42,42 16,42')+P2('hi','18,18 28,18 18,28')+'<rect class="veil" x="0" y="0" width="58"/>';
+  document.body.insertAdjacentHTML('beforeend','<svg width="0" height="0" style="position:absolute"><clipPath id="gemSq"><polygon points="7,2 51,2 56,7 56,51 51,56 7,56 2,51 2,7"/></clipPath></svg>');
+  const square=()=>document.querySelectorAll('#acts svg.gem,#skills svg.gem,#roll svg.gem,#nova svg.gem').forEach(g=>{if(!g.dataset.sq){g.dataset.sq=1;g.innerHTML=SQ}});
+  new MutationObserver(square).observe($('stage'),{childList:true,subtree:true});square();
   addEventListener('pointerdown',()=>audio(),{once:true,capture:true}); // iOS only starts sound from a touch
   setTimeout(()=>{G.cls=HERO;G.mode='survival';document.documentElement.classList.remove('boot');academySet(false);kaelMode(false);startGame();post('ready')},0);
 }
