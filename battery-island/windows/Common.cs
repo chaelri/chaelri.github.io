@@ -352,8 +352,14 @@ namespace Island
         [DllImport("winmm.dll", CharSet = CharSet.Unicode)] static extern bool PlaySoundW(string file, IntPtr module, uint flags);
 
         [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int state);
-        // A game in exclusive full screen: stay out of its way.
-        public static bool GameOnScreen() => SHQueryUserNotificationState(out var s) == 0 && s == 3;
+        [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
+        [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+        [DllImport("user32.dll")] static extern int GetSystemMetrics(int i);
+        // A game in exclusive full screen and in front: stay out of its way. Windows keeps reporting the
+        // state after alt-tab, so the front window must also cover the whole screen.
+        public static bool GameOnScreen() => SHQueryUserNotificationState(out var s) == 0 && s == 3
+            && GetWindowRect(GetForegroundWindow(), out var r)
+            && r.Left <= 0 && r.Top <= 0 && r.Right >= GetSystemMetrics(0) && r.Bottom >= GetSystemMetrics(1);
         public static void SetStyle(IntPtr h, int bit, bool on)
         {
             var now = GetWindowLong(h, -20);
