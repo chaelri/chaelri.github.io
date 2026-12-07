@@ -400,19 +400,22 @@ const CLAUDE_ICON_ORANGE = 'data:image/svg+xml;base64,' + Buffer.from(
     fs.readFileSync(path.join(__dirname, 'media', 'claude.svg'), 'utf8').replace('fill="currentColor"', 'fill="#D97757"')
 ).toString('base64');
 
-/// Coding mode (macOS): battery-island keeps these numbers on the notch while the flag exists.
+/// Coding mode (macOS and Windows): battery-island keeps these numbers on the notch while the flag exists.
+const HAS_ISLAND = process.platform === 'darwin' || process.platform === 'win32';
 const CODING_FLAG = path.join(os.homedir(), 'bling', 'coding');
-const ISLAND = path.join(__dirname, '..', '..', 'battery-island', 'island');
+const ISLAND = process.platform === 'win32'
+    ? path.join(process.env.LOCALAPPDATA || '', 'Island', 'Island.exe')   // battery-island/windows/install.ps1
+    : path.join(__dirname, '..', '..', 'battery-island', 'island');
 
 function startCodingIsland() {
-    if (process.platform !== 'darwin' || !fs.existsSync(CODING_FLAG) || !fs.existsSync(ISLAND)) return;
+    if (!HAS_ISLAND || !fs.existsSync(CODING_FLAG) || !fs.existsSync(ISLAND)) return;
     // The island quits by itself if one is already running.
     spawn(fs.realpathSync(ISLAND), ['coding'], { detached: true, stdio: 'ignore' }).on('error', () => {}).unref();
 }
 
 function writeIslandUsage() {
     // `at` is the fetch time, so the island can dim numbers that stopped updating.
-    if (process.platform !== 'darwin' || state.error || !state.limits.length) return;
+    if (!HAS_ISLAND || state.error || !state.limits.length) return;
     try {
         const file = path.join(os.homedir(), 'bling', 'usage.json');
         fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -514,7 +517,7 @@ function newSession() {
 }
 
 function watchFocus(context) {
-    if (process.platform !== 'darwin') return;
+    if (!HAS_ISLAND) return;
     const dir = path.join(os.homedir(), 'bling');
     fs.mkdirSync(dir, { recursive: true });
     const watcher = fs.watch(dir, (_, name) => {
@@ -715,7 +718,7 @@ function cursorRow() {
 function snapshot() {
     return {
         bling: fs.existsSync(BLING_FLAG),
-        coding: process.platform === 'darwin' ? fs.existsSync(CODING_FLAG) : null,
+        coding: HAS_ISLAND ? fs.existsSync(CODING_FLAG) : null,
         error: state.error,
         loading: state.loading,
         updated: updatedText(),
@@ -1097,8 +1100,8 @@ function page() {
 
   const blingHtml = (on) =>
     '<button class="bling' + (on ? ' on' : '') + '" data-send="bling" role="switch" aria-checked="' + !!on + '" ' +
-    'title="' + '${process.platform === 'darwin' ? 'Show a notch alert' : 'Pop a ringing alert'}' + ' after every Claude reply">' +
-    '<span class="lbl">' + '${process.platform === 'darwin' ? 'Island' : 'Bling'}' + ' on replies</span><span class="sw"><i></i></span></button>';
+    'title="' + '${HAS_ISLAND ? 'Show a notch alert' : 'Pop a ringing alert'}' + ' after every Claude reply">' +
+    '<span class="lbl">' + '${HAS_ISLAND ? 'Island' : 'Bling'}' + ' on replies</span><span class="sw"><i></i></span></button>';
 
   const codingHtml = (on) => on === null ? '' :
     '<button class="bling' + (on ? ' on' : '') + '" data-send="coding" role="switch" aria-checked="' + !!on + '" ' +
@@ -1299,7 +1302,7 @@ async function fetchUsage() {
 /// The island only shows what is on disk, so keep that about a minute old. Every window
 /// shares the file, so whichever looks first fetches and the rest skip.
 async function freshenIsland() {
-    if (process.platform !== 'darwin' || !fs.existsSync(CODING_FLAG)) return;
+    if (!HAS_ISLAND || !fs.existsSync(CODING_FLAG)) return;
     const file = path.join(os.homedir(), 'bling', 'usage.json');
     try {
         if (Date.now() - fs.statSync(file).mtimeMs < ISLAND_FRESH_MS) return;

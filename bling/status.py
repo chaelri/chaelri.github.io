@@ -21,7 +21,7 @@ def doing(tool, args):
     return 'Using ' + tool.split('__')[-1].replace('_', ' ')
 
 def main():
-    d = json.load(sys.stdin)
+    d = json.load(sys.stdin.buffer)  # utf-8 on Windows too
     event, key = d.get('hook_event_name'), d.get('session_id')
     if not key or not os.path.exists(os.path.join(HOME, 'coding')):
         return

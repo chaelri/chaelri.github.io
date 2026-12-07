@@ -28,6 +28,8 @@ def alive(pid):
 def ancestors():
     # PIDs above this hook. One of them is the shell of the VS Code terminal running the session,
     # which is how a click on the island finds that tab.
+    if WINDOWS:
+        return windows_ancestors()
     try:
         rows = subprocess.run(['ps', '-axo', 'pid=,ppid='], capture_output=True, text=True).stdout.split('\n')
         parent = dict(map(int, r.split()) for r in rows if r.strip())
@@ -35,6 +37,31 @@ def ancestors():
         return []
     pids, pid = [], os.getpid()
     while pid in parent and parent[pid] > 1:
+        pid = parent[pid]
+        pids.append(pid)
+    return pids
+
+def windows_ancestors():
+    import ctypes
+    from ctypes import wintypes as w
+
+    class Entry(ctypes.Structure):
+        _fields_ = [('size', w.DWORD), ('usage', w.DWORD), ('pid', w.DWORD), ('heap', ctypes.c_void_p),
+                    ('module', w.DWORD), ('threads', w.DWORD), ('parent', w.DWORD), ('priority', ctypes.c_long),
+                    ('flags', w.DWORD), ('exe', ctypes.c_wchar * 260)]
+    k = ctypes.windll.kernel32
+    k.CreateToolhelp32Snapshot.restype = w.HANDLE
+    snap = k.CreateToolhelp32Snapshot(2, 0)
+    e = Entry()
+    e.size = ctypes.sizeof(e)
+    parent = {}
+    ok = k.Process32FirstW(w.HANDLE(snap), ctypes.byref(e))
+    while ok:
+        parent[e.pid] = e.parent
+        ok = k.Process32NextW(w.HANDLE(snap), ctypes.byref(e))
+    k.CloseHandle(w.HANDLE(snap))
+    pids, pid = [], os.getpid()
+    while parent.get(pid, 0) > 4 and parent[pid] not in pids:
         pid = parent[pid]
         pids.append(pid)
     return pids
@@ -89,7 +116,7 @@ def main():
     sys.path.insert(0, HERE)
     from summary import summarise
     try:
-        d = json.load(sys.stdin)
+        d = json.load(sys.stdin.buffer)  # utf-8 on Windows too
         title, msg = summarise(d)
     except Exception:
         d, title, msg = {}, 'CLAUDE REPLIED!', 'New response.'
@@ -99,12 +126,14 @@ def main():
         kw['creationflags'] = 0x00000008 | 0x00000200  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
     else:
         kw['start_new_session'] = True
-    if platform.system() == 'Darwin' and to_coding_island(d, title, msg):
+    if platform.system() in ('Darwin', 'Windows') and to_coding_island(d, title, msg):
         return
     island = os.path.join(HERE, '..', 'battery-island', 'island')
-    if platform.system() == 'Darwin' and os.path.exists(island):
+    if WINDOWS:
+        island = os.path.join(os.environ.get('LOCALAPPDATA', ''), 'Island', 'Island.exe')
+    if platform.system() in ('Darwin', 'Windows') and os.path.exists(island):
         session = d.get('session_id', '')
-        if session:  # a session replaces its own island; other sessions stack
+        if session and not WINDOWS:  # a session replaces its own island; other sessions stack
             subprocess.run(['pkill', '-f', 'battery-island/island reply .* %s$' % session])
         cmd = [os.path.abspath(island), 'reply']
         extra = [session]
