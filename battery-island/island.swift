@@ -456,7 +456,7 @@ struct OpenTop: Shape {
     var radius: CGFloat
     var animatableData: CGFloat { get { radius } set { radius = newValue } }
     func path(in rect: CGRect) -> Path {
-        let r = rect.insetBy(dx: 1, dy: 1)
+        let r = rect.insetBy(dx: 0.75, dy: 0.5)
         var p = Path()
         p.move(to: CGPoint(x: r.minX, y: rect.minY))
         p.addLine(to: CGPoint(x: r.minX, y: r.maxY - radius))
@@ -471,7 +471,6 @@ struct OpenTop: Shape {
 struct CodingView: View {
     @ObservedObject var model: Coding
     let notch: CGSize
-    let tap: (Reply?) -> Void
 
     static let wing: CGFloat = 164
 
@@ -487,7 +486,10 @@ struct CodingView: View {
     var stale: Bool { model.usage.map { model.now.timeIntervalSince1970 - $0.at / 1000 > 900 } ?? true }
     var detail: Bool { model.hover && model.replies.isEmpty && model.usage != nil }
     var limits: [Limit] { Array((model.usage?.limits ?? []).prefix(3)) }
-    var strip: CGFloat { notch.height + 4 }
+    let menuBar: CGFloat
+    // Level with the menu bar, so nothing hangs over the app underneath (at least 1pt under the notch for the border).
+    var strip: CGFloat { max(notch.height + 1, menuBar) }
+    let tap: (Reply?) -> Void
     // The size of a reply's message when it may be at most `limit` wide.
     func textSize(_ reply: Reply, _ limit: CGFloat) -> CGSize {
         let font = NSFont.systemFont(ofSize: 13)
@@ -603,7 +605,7 @@ struct CodingView: View {
             .background(Color.black)
             .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: height > strip ? 24 : 16,
                                               bottomTrailingRadius: height > strip ? 24 : 16, style: .continuous))
-            .overlay(OpenTop(radius: height > strip ? 24 : 16).stroke(claudeOrange, lineWidth: 2).opacity(model.shown && height == strip ? 1 : 0))
+            .overlay(OpenTop(radius: height > strip ? 24 : 16).stroke(claudeOrange, lineWidth: 1.5).opacity(model.shown && height == strip ? 1 : 0))
             .shadow(color: .black.opacity(height > strip ? 0.45 : 0), radius: 16, y: 8)
             Spacer(minLength: 0)
         }
@@ -662,7 +664,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate {
         panel.hasShadow = false
         panel.ignoresMouseEvents = true
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
-        let view = CodingView(model: model, notch: notch) { [weak self] reply in
+        let menuBar = screen.frame.maxY - screen.visibleFrame.maxY
+        let view = CodingView(model: model, notch: notch, menuBar: menuBar) { [weak self] reply in
             guard let self = self, let reply = reply else { return }
             jumpToSession(folder: reply.folder, pids: reply.pids ?? [])
             self.model.replies.removeAll { $0.id == reply.id }
