@@ -447,6 +447,7 @@ struct Chip: Identifiable {
 struct Message: Identifiable, Equatable {
     enum Kind { case me, read, claude, tool, result, queued, done, ended, failed }
     let id: String; let kind: Kind; let text: String
+    var images: [String] = []   // files behind its [Image #n] tags, in order
 }
 struct Viewing { let id: String; let name: String; let folder: String; let pids: [Int]; let transcript: String }
 
@@ -499,6 +500,31 @@ func workingNote(_ seconds: Int, _ tokens: Int, _ detail: String) -> String {
 // The terminal's font.
 func term(_ size: CGFloat) -> Font { .custom("Menlo", size: size) }
 
+// The pictures in a message, written out once so they can be opened again.
+func saved(_ blocks: [[String: Any]], _ id: String) -> [String] {
+    let folder = blingDir + "/pastes/seen"
+    return blocks.filter { $0["type"] as? String == "image" }.enumerated().compactMap { n, block in
+        let path = folder + "/\(id)-\(n).png"
+        if FileManager.default.fileExists(atPath: path) { return path }
+        guard let coded = (block["source"] as? [String: Any])?["data"] as? String, let data = Data(base64Encoded: coded) else { return nil }
+        try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        return (try? data.write(to: URL(fileURLWithPath: path))) != nil ? path : nil
+    }
+}
+
+// Your message with each [Image #n] tag turned into a link to its picture.
+func tagged(_ message: Message) -> AttributedString {
+    var out = styled(message.text), from = out.startIndex
+    for i in message.images.indices {
+        guard let tag = out[from...].range(of: "\\[Image #\\d+\\]", options: .regularExpression) else { break }
+        out[tag].link = URL(string: "island-image:\(i)")
+        out[tag].underlineStyle = .single
+        out[tag].foregroundColor = claudeOrange
+        from = tag.upperBound
+    }
+    return out
+}
+
 // A transcript as the terminal shows it: prompts, Claude's text, tool calls and the start of their output.
 func history(_ path: String) -> [Message] {
     guard let file = FileHandle(forReadingAtPath: path) else { return [] }
@@ -507,7 +533,7 @@ func history(_ path: String) -> [Message] {
     try? file.seek(toOffset: end > 12_000_000 ? end - 12_000_000 : 0)
     var out: [Message] = []
     var queue: [String] = []   // typed while Claude was busy, not taken yet
-    func add(_ id: String, _ kind: Message.Kind, _ raw: String) {
+    func add(_ id: String, _ kind: Message.Kind, _ raw: String, _ images: [String] = []) {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         if text.isEmpty { return }
         // A background job that ended: the terminal's green (or red) dot line.
@@ -520,7 +546,7 @@ func history(_ path: String) -> [Message] {
             return
         }
         if (kind == .me || kind == .read) && (text.hasPrefix("<") || text.hasPrefix("[Request interrupted") || text.hasPrefix("Base directory for this skill")) { return }
-        out.append(Message(id: id, kind: kind, text: String(text.prefix(20_000))))
+        out.append(Message(id: id, kind: kind, text: String(text.prefix(20_000)), images: images))
     }
     func firstLines(_ text: String) -> String {
         let lines = text.split(separator: "\n", omittingEmptySubsequences: true)
@@ -546,7 +572,7 @@ func history(_ path: String) -> [Message] {
         if type == "attachment", let extra = row["attachment"] as? [String: Any], extra["type"] as? String == "queued_command" {
             // Typed while Claude was working; with a pasted image the prompt is a list of blocks.
             let blocks = extra["prompt"] as? [[String: Any]] ?? []
-            add(uuid, .read, extra["prompt"] as? String ?? blocks.compactMap { $0["text"] as? String }.joined(separator: "\n"))
+            add(uuid, .read, extra["prompt"] as? String ?? blocks.compactMap { $0["text"] as? String }.joined(separator: "\n"), saved(blocks, uuid))
             continue
         }
         if type == "system", row["subtype"] as? String == "turn_duration" {
@@ -559,7 +585,8 @@ func history(_ path: String) -> [Message] {
             let id = "\(uuid)-\(i)"
             switch block["type"] as? String {
             case "text":
-                add(id, type == "user" ? .me : .claude, block["text"] as? String ?? "")
+                add(id, type == "user" ? .me : .claude, block["text"] as? String ?? "",
+                    type == "user" ? saved(content as? [[String: Any]] ?? [], uuid) : [])
             case "tool_use":
                 let input = block["input"] as? [String: Any] ?? [:]
                 let what = ["description", "file_path", "command", "pattern", "query", "url", "skill"].lazy.compactMap { input[$0] as? String }.first ?? ""
@@ -630,7 +657,14 @@ struct MessageView: View {
             HStack(spacing: 0) {
                 Spacer(minLength: 80)
                 VStack(alignment: .trailing, spacing: 4) {
-                    prose(message.text).foregroundStyle(.white)
+                    Text(tagged(message)).font(term(12))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .foregroundStyle(.white)
+                        .tint(claudeOrange)
+                        .environment(\.openURL, OpenURLAction { url in
+                            if let i = Int(url.absoluteString.dropFirst("island-image:".count)), message.images.indices.contains(i) { Viewer.show(message.images[i]) }
+                            return .handled
+                        })
                         .padding(.horizontal, 12).padding(.vertical, 8)
                         .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.14)))
                     if message.kind == .read {
