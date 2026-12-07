@@ -457,7 +457,7 @@ struct CodingView: View {
     @ObservedObject var model: Coding
     let notch: CGSize
 
-    static let wing: CGFloat = 176
+    static let wing: CGFloat = 232
 
     // A window that has already reset reads 0 until the next fetch.
     func used(_ limit: Limit?) -> Double? {
@@ -556,7 +556,7 @@ struct CodingView: View {
                     .frame(width: Self.wing, alignment: .leading)
                     Spacer(minLength: 0)
                     HStack(spacing: 10) {
-                        meter("Wk", limits.first { $0.kind == "weekly_all" }, bar: false)
+                        meter("Weekly Limit", limits.first { $0.kind == "weekly_all" }, bar: false)
                         batteryView
                     }
                         .padding(.trailing, 16)
