@@ -254,7 +254,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = Model()
     var panel: NSPanel!
     var closing = false
-    var sound: NSSound?
 
     func applicationDidFinishLaunching(_ note: Notification) {
         // Prefer the screen with a notch; otherwise float a pill on the main screen.
@@ -290,10 +289,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         after(0.30) {
             withAnimation(.easeOut(duration: 0.3)) { self.model.shown = true }
             withAnimation(.easeInOut(duration: 0.9)) { self.model.fill = CGFloat(percent) / 100 }
-        }
-        if isReply {   // the same ~/bling/sound.mp3 as the old alert, played once
-            sound = NSSound(contentsOfFile: NSHomeDirectory() + "/bling/sound.mp3", byReference: true) ?? NSSound(named: "Glass")
-            sound?.play()
         }
         after(0.45) {
             withAnimation(.spring(response: 0.4, dampingFraction: 0.45)) { self.model.pop = true }
