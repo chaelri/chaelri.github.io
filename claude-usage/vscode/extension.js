@@ -501,7 +501,7 @@ function newSession() {
         } catch (_) {
             return;   // another window has it
         }
-        launchSession();
+        launchSession(' --model sonnet --effort medium');
     }, vscode.window.state.focused ? 0 : 500);
 }
 
@@ -1298,10 +1298,10 @@ async function refresh() {
 /// Opens a terminal in the workspace root and starts a session in it. Always a
 /// fresh terminal rather than reusing the active one — that one may be busy, and
 /// typing into a running process would be worse than an extra tab.
-function launchSession() {
+function launchSession(flags = '') {
     const config = vscode.workspace.getConfiguration('claudeUsage');
     startTerminal(
-        config.get('launchCommand', 'claude --dangerously-skip-permissions'),
+        config.get('launchCommand', 'claude --dangerously-skip-permissions') + flags,
         config.get('launchTerminalName', 'claude')
     );
 }
@@ -1654,7 +1654,7 @@ function activate(context) {
         { dispose: () => item && item.dispose() },
         { dispose: () => output && output.dispose() },
         vscode.commands.registerCommand('claudeUsage.refresh', refresh),
-        vscode.commands.registerCommand('claudeUsage.launch', launchSession),
+        vscode.commands.registerCommand('claudeUsage.launch', () => launchSession()),
         vscode.commands.registerCommand('claudeUsage.launchCursor', launchCursor),
         vscode.commands.registerCommand('claudeUsage.launchCodex', launchCodex),
         vscode.commands.registerCommand('claudeUsage.launchCopilot', launchCopilot),
