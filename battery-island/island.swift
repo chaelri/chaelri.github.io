@@ -783,6 +783,7 @@ struct ChatView: View {
                     .padding(.trailing, 12)   // clear of the scrollbar
                 }
                 .defaultScrollAnchor(.bottom)
+                .overlay { if model.messages.isEmpty { Welcome(session: session) } }
                 .onAppear { DispatchQueue.main.async { scroll.scrollTo("end", anchor: .bottom) } }
                 .onChange(of: model.messages) { DispatchQueue.main.async { scroll.scrollTo("end", anchor: .bottom) } }
             }
@@ -975,6 +976,52 @@ final class KeyPanel: NSPanel {
             return NSApp.sendAction(Selector((name)), to: nil, from: self)
         }
         return super.performKeyEquivalent(with: event)
+    }
+}
+
+// What Claude Code prints when it opens, for a session with nothing said yet.
+struct Welcome: View {
+    let session: Viewing
+
+    var info: (version: String, model: String) {
+        let folder = NSHomeDirectory() + "/.claude/sessions/"
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? [] {
+            guard let data = FileManager.default.contents(atPath: folder + name),
+                  let row = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  row["sessionId"] as? String == session.id, let pid = row["pid"] as? Int else { continue }
+            let ps = Process(), out = Pipe()
+            ps.executableURL = URL(fileURLWithPath: "/bin/ps")
+            ps.arguments = ["-o", "command=", "-p", String(pid)]
+            ps.standardOutput = out
+            try? ps.run()
+            let words = String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self).split(separator: " ").map { $0.trimmingCharacters(in: .newlines) }
+            func flag(_ f: String) -> String? { words.firstIndex(of: f).flatMap { $0 + 1 < words.count ? words[$0 + 1] : nil } }
+            let model = [flag("--model")?.capitalized, flag("--effort").map { $0 + " effort" }].compactMap { $0 }.joined(separator: " with ")
+            return (row["version"] as? String ?? "", model)
+        }
+        return ("", "")
+    }
+
+    var body: some View {
+        let info = self.info
+        HStack(spacing: 16) {
+            Canvas { g, _ in   // the pixel mascot, on the terminal's own grid
+                func box(_ x: Double, _ y: Double, _ w: Double, _ h: Double, _ c: Color = claudeOrange) {
+                    g.fill(Path(CGRect(x: x / 2, y: y / 2, width: w / 2, height: h / 2)), with: .color(c))
+                }
+                box(14, 0, 96, 54); box(0, 29, 124, 12)
+                for x in [14.0, 30, 86, 102] { box(x, 54, 8, 14) }
+                for x in [30.0, 86] { box(x, 13, 8, 13, .black) }
+            }
+            .frame(width: 62, height: 34)
+            VStack(alignment: .leading, spacing: 4) {
+                (Text("Claude Code ").bold().foregroundColor(.white) + Text(info.version.isEmpty ? "" : "v" + info.version))
+                if !info.model.isEmpty { Text(info.model) }
+                Text((session.folder as NSString).abbreviatingWithTildeInPath).truncationMode(.middle)
+            }
+            .lineLimit(1)
+            .font(.system(size: 11, design: .monospaced)).foregroundStyle(.white.opacity(0.65))
+        }
     }
 }
 
@@ -1552,7 +1599,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let detail = state == "idle" ? "Idle" : state == "waiting" ? (hook?.state == "waiting" ? hook!.detail : "Needs you")
                 : hook?.detail ?? "Thinking"
             return Live(id: session.sessionId, state: state, detail: detail,
-                        name: info.name.isEmpty ? hook?.name ?? session.name ?? "Session" : info.name,
+                        name: info.name.isEmpty ? hook?.name ?? "New chat" : info.name,
                         folder: session.cwd, pids: info.pids, transcript: path,
                         at: (session.statusUpdatedAt ?? session.startedAt) / 1000)
         }

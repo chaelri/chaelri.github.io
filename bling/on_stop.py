@@ -61,7 +61,7 @@ def session_name(d):
                     name = row.get('customTitle') or row.get('aiTitle') or name
     except (KeyError, OSError, ValueError):
         pass
-    return name or os.path.basename(project(d)) or 'Session'
+    return name or 'New chat'
 
 def to_coding_island(d, title, msg):
     # Coding mode has an island on screen already: hand it the reply instead of opening a second one.
