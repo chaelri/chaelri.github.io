@@ -354,11 +354,11 @@
 
   // Posters: phones always show cards as rows with the show's portrait
   // poster (the 640px block in animeheaven.css); wider screens can switch
-  // the grid to posters with the filter bar's layout toggle. The 16:9 cover,
-  // cropped, holds the frame until the show page's own 2:3 image is in.
-  // Posters are kept on this machine, so each is downloaded only once. A
-  // show read before posters were kept is re-read for it once its card
-  // nears the screen.
+  // the grid to posters with the filter bar's layout toggle. The poster is
+  // the show page's own 2:3 image, never the 16:9 cover cropped: until it
+  // is in, the frame stays empty. Posters are kept on this machine, so each
+  // is downloaded only once. A show read before posters were kept is re-read
+  // for it once its card nears the screen.
   const PHONE = matchMedia("(max-width: 640px)");
   const LAYOUT_KEY = "adx.heaven.layout";
   let portrait = false;
@@ -446,12 +446,14 @@
       // the layout may have been switched back meanwhile
       if (im.dataset.adxPoster !== "wait") return;
       im.dataset.adxCover = im.getAttribute("src") || "";
-      im.addEventListener("error", () => {
-        if (im.dataset.adxPoster !== "1") return;
-        im.dataset.adxPoster = "none";
-        im.src = im.dataset.adxCover;
-      }, { once: true });
-      im.dataset.adxPoster = "1";
+      const done = (ok) => {
+        if (im.dataset.adxPoster !== "wait") return;
+        if (!ok) im.src = im.dataset.adxCover;
+        im.dataset.adxPoster = ok ? "1" : "none";
+      };
+      // shown only once it has loaded, so the cover never flashes in
+      im.addEventListener("load", () => done(true), { once: true });
+      im.addEventListener("error", () => done(false), { once: true });
       im.src = url;
     });
   });
@@ -467,7 +469,7 @@
     }
     if (state === "1" || state === "wait") return;
     if (info && !("poster" in info)) return posterIO.observe(card);
-    // no poster to be had: the cropped cover stays
+    // no poster to be had: the cover, cropped, beats an empty frame
     if (!info || !info.poster) { im.dataset.adxPoster = "none"; return; }
     im.dataset.adxPoster = "wait";
     posterSrc.set(card, info.poster);

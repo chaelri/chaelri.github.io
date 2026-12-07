@@ -1766,11 +1766,13 @@ h1 { margin: 0; font: inherit; }
 }
 
 
-/* ── posters (animeheaven.js): the cropped 16:9 cover holds the frame until
-   the show's own 2:3 poster is in. ── */
+/* ── posters (animeheaven.js): the show's own 2:3 poster, never the 16:9
+   cover cropped. Until the poster is in, the frame stays empty. ── */
+html.adx-posters .chartimg .coverimg:not([data-adx-poster="1"]):not([data-adx-poster="none"]),
+html.adx-posters .similarimg .coverimg:not([data-adx-poster="1"]):not([data-adx-poster="none"]) { opacity: 0; }
 .chartimg .coverimg,
 .similarimg .coverimg {
-  transition: transform 0.35s var(--ah-ease), filter 0.35s var(--ah-ease);
+  transition: transform 0.35s var(--ah-ease), filter 0.35s var(--ah-ease), opacity 0.3s ease;
 }
 
 /* layout toggle in the filter bar: covers / posters */
