@@ -1130,78 +1130,106 @@ enum Folders {
     static func of(_ id: String) -> String? { all().first { FileManager.default.fileExists(atPath: transcriptPath(cwd: $0, id: id)) } }
 }
 
-// The menu under +.
-final class FolderMenu: NSObject {
-    static let shared = FolderMenu()
-    private var pick: (String) -> Void = { _ in }
-
-    func show(pick: @escaping (String) -> Void) {
-        self.pick = pick
-        let menu = NSMenu()
-        for folder in Folders.all() {
-            let item = NSMenuItem(title: (folder as NSString).lastPathComponent, action: #selector(chosen(_:)), keyEquivalent: "")
-            item.target = self
-            item.representedObject = folder
-            item.toolTip = folder
-            menu.addItem(item)
-        }
-        menu.addItem(.separator())
-        let other = NSMenuItem(title: "Other folder...", action: #selector(browse), keyEquivalent: "")
-        other.target = self
-        menu.addItem(other)
-        menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
-    }
-
-    @objc private func chosen(_ item: NSMenuItem) {
-        if let folder = item.representedObject as? String { pick(folder) }
-    }
-
-    @objc private func browse() {
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.directoryURL = URL(fileURLWithPath: NSHomeDirectory())
-        panel.level = NSWindow.Level(rawValue: Int(CGShieldingWindowLevel()))   // above the island
-        NSApp.activate(ignoringOtherApps: true)
-        guard panel.runModal() == .OK, let folder = panel.url?.path else { return }
-        Folders.add(folder)
-        pick(folder)
-    }
+// One row of the list that drops under the cards: a folder to start in, or a past chat to carry on.
+struct Pick: Identifiable {
+    let id: String; let title: String; let detail: String; let folder: String
+    var resume: String? = nil
 }
 
-// Past chats of those folders, newest first, to carry one on in the island.
-final class Recent: NSObject {
-    static let shared = Recent()
-    private var pick: (String) -> Void = { _ in }
+func folderPicks() -> [Pick] {
+    Folders.all().map { Pick(id: $0, title: ($0 as NSString).lastPathComponent, detail: ($0 as NSString).abbreviatingWithTildeInPath, folder: $0) }
+        + [Pick(id: "other", title: "Other folder...", detail: "", folder: "")]
+}
 
-    func show(open: Set<String>, pick: @escaping (String) -> Void) {
-        self.pick = pick
-        let files = FileManager.default
-        var chats: [(path: String, date: Date, from: String)] = []
-        for source in Folders.all() {
-            let folder = (transcriptPath(cwd: source, id: "x") as NSString).deletingLastPathComponent
-            for name in (try? files.contentsOfDirectory(atPath: folder)) ?? [] where name.hasSuffix(".jsonl") {
-                let date = (try? files.attributesOfItem(atPath: folder + "/" + name))?[.modificationDate] as? Date ?? .distantPast
-                chats.append((folder + "/" + name, date, source == Folders.repo ? "" : (source as NSString).lastPathComponent + ": "))
+func chatPicks(open: Set<String>) -> [Pick] {
+    let files = FileManager.default, age = RelativeDateTimeFormatter()
+    age.unitsStyle = .abbreviated
+    var chats: [(path: String, date: Date, from: String)] = []
+    for source in Folders.all() {
+        let folder = (transcriptPath(cwd: source, id: "x") as NSString).deletingLastPathComponent
+        for name in (try? files.contentsOfDirectory(atPath: folder)) ?? [] where name.hasSuffix(".jsonl") {
+            let date = (try? files.attributesOfItem(atPath: folder + "/" + name))?[.modificationDate] as? Date ?? .distantPast
+            chats.append((folder + "/" + name, date, source))
+        }
+    }
+    var picks: [Pick] = []
+    for chat in chats.sorted(by: { $0.date > $1.date }) where picks.count < 20 {
+        let id = ((chat.path as NSString).lastPathComponent as NSString).deletingPathExtension
+        guard !open.contains(id), let heading = title(chat.path) else { continue }
+        let when = age.localizedString(for: chat.date, relativeTo: Date())
+        let from = chat.from == Folders.repo ? "" : (chat.from as NSString).lastPathComponent + " · "
+        picks.append(Pick(id: id, title: heading, detail: from + when, folder: chat.from, resume: id))
+    }
+    return picks
+}
+
+func browseFolder() -> String? {
+    let panel = NSOpenPanel()
+    panel.canChooseDirectories = true
+    panel.canChooseFiles = false
+    panel.directoryURL = URL(fileURLWithPath: NSHomeDirectory())
+    panel.level = NSWindow.Level(rawValue: Int(CGShieldingWindowLevel()))   // above the island
+    NSApp.activate(ignoringOtherApps: true)
+    guard panel.runModal() == .OK, let folder = panel.url?.path else { return nil }
+    Folders.add(folder)
+    return folder
+}
+
+struct PickList: View {
+    let heading: String
+    let picks: [Pick]
+    let choose: (Pick) -> Void
+    let close: () -> Void
+    static func height(_ count: Int) -> CGFloat { 48 + CGFloat(max(min(count, 7), 1)) * 48 + 8 }
+
+    var rows: some View {
+        VStack(spacing: 8) {
+            ForEach(picks) { pick in
+                Button { choose(pick) } label: {
+                    HStack(spacing: 16) {
+                        Image(systemName: pick.resume != nil ? "bubble.left" : pick.id == "other" ? "folder.badge.plus" : "folder")
+                            .font(.system(size: 13, weight: .semibold)).foregroundStyle(claudeOrange).frame(width: 16)
+                        Text(pick.title).lineLimit(1)
+                            .font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                        Spacer(minLength: 0)
+                        Text(pick.detail).lineLimit(1).truncationMode(.head)
+                            .font(.system(size: 11, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.6))
+                            .layoutPriority(pick.resume != nil ? 1 : 0)
+                    }
+                    .padding(.horizontal, 16)
+                    .frame(height: 40)
+                    .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.12)))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            if picks.isEmpty {
+                Text("No past chats").font(.system(size: 12, weight: .medium, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.6)).frame(height: 40)
             }
         }
-        let menu = NSMenu(), age = RelativeDateTimeFormatter()
-        age.unitsStyle = .abbreviated
-        for chat in chats.sorted(by: { $0.date > $1.date }) where menu.items.count < 12 {
-            let id = ((chat.path as NSString).lastPathComponent as NSString).deletingPathExtension
-            guard !open.contains(id), let heading = title(chat.path) else { continue }
-            let item = NSMenuItem(title: chat.from + String(heading.prefix(48)) + "   " + age.localizedString(for: chat.date, relativeTo: Date()),
-                                  action: #selector(chosen(_:)), keyEquivalent: "")
-            item.target = self
-            item.representedObject = id
-            menu.addItem(item)
-        }
-        if menu.items.isEmpty { menu.addItem(NSMenuItem(title: "No past chats", action: nil, keyEquivalent: "")) }
-        menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
     }
 
-    @objc private func chosen(_ item: NSMenuItem) {
-        if let id = item.representedObject as? String { pick(id) }
+    var body: some View {
+        VStack(spacing: 8) {
+            HStack {
+                Text(heading).font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                Spacer(minLength: 0)
+                Button(action: close) {
+                    Image(systemName: "xmark").font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(.white.opacity(0.7))
+                        .frame(width: 24, height: 24)
+                        .background(Circle().fill(.white.opacity(0.14)))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Close")
+            }
+            .frame(height: 32)
+            if picks.count > 7 { ScrollView { rows } } else { rows }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
     }
 }
 
@@ -1271,6 +1299,7 @@ struct AskCard: View {
 
 final class Coding: ObservableObject {
     @Published var asks: [Ask] = []
+    @Published var picker: (heading: String, picks: [Pick])?   // the list under the cards
     var awaiting: (known: Set<String>, until: Date)?   // + pressed: open the session that turns up
     @Published var armed: (id: String, until: Date)?   // × pressed once: a second press closes the terminal
     @Published var closeFailed: String?
@@ -1922,6 +1951,7 @@ struct CodingView: View {
         model.peeking = false   // first: closing the chat must not hide it a second time
         if !model.shut && model.viewing != nil { closeChat() }
         model.composing = nil
+        model.picker = nil
         model.shut.toggle()
         let flag = blingDir + "/island-shut"
         if model.shut { FileManager.default.createFile(atPath: flag, contents: nil) }
@@ -1949,8 +1979,18 @@ struct CodingView: View {
         model.awaiting = (Set(model.live.map { $0.id }), Date().addingTimeInterval(20))
         if !Headless.shared.start(in: folder, resume: resume) { model.awaiting = nil }
     }
-    func recent() { Recent.shared.show(open: Set(model.live.map { $0.id })) { id in if let folder = Folders.of(id) { newHere(folder, resume: id) } } }
-    func pickFolder() { FolderMenu.shared.show { newHere($0) } }
+    // Pressing the same button again puts the list away.
+    func list(_ heading: String, _ picks: () -> [Pick]) {
+        if model.picker?.heading == heading { model.picker = nil; return }
+        if model.viewing != nil { closeChat() }
+        model.picker = (heading, picks())
+    }
+    func recent() { list("Past chats") { chatPicks(open: Set(model.live.map { $0.id })) } }
+    func pickFolder() { list("New chat in") { folderPicks() } }
+    func choose(_ pick: Pick) {
+        model.picker = nil
+        if pick.id == "other" { if let folder = browseFolder() { newHere(folder) } } else { newHere(pick.folder, resume: pick.resume) }
+    }
 
     // + starts a session in the island itself; the clock next to it carries on a past one.
     // The square + that follows the last card.
@@ -2107,6 +2147,7 @@ struct CodingView: View {
         if !model.shown || model.shut { return notch.height }
         return strip + model.replies.reduce(0) { $0 + rowHeight($1) } + (model.replies.isEmpty ? 0 : 8) + chipsHeight
             + (model.viewing == nil ? 0 : Self.chatHeight)
+            + (model.picker.map { PickList.height($0.picks.count) } ?? 0)
     }
 
     func left(_ limit: Limit) -> String {
@@ -2212,6 +2253,10 @@ struct CodingView: View {
                     }
                     .frame(width: width, height: chipsHeight + (pinned && !model.replies.isEmpty ? model.replies.reduce(4) { $0 + rowHeight($1) } : 0), alignment: .top)
                     .clipped()
+                }
+                if model.shown, let picker = model.picker {
+                    PickList(heading: picker.heading, picks: picker.picks, choose: choose) { model.picker = nil }
+                        .frame(width: width, height: PickList.height(picker.picks.count))
                 }
                 if model.shown, let session = model.viewing {
                     ChatView(model: model, session: session, send: sendChat, close: closeChat)
@@ -2439,6 +2484,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         readHistory = nil
         model.replies.removeAll { $0.id == session.id }
         model.viewing = session
+        model.picker = nil
         refreshHistory()
         panel.makeKeyAndOrderFront(nil)
     }
@@ -2454,7 +2500,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     // Opened only for a reply: once it is read, closed or answered, hide again right away.
     func settle() {
-        if model.peeking && model.replies.isEmpty && model.viewing == nil { model.peeking = false; model.shut = true }
+        if model.peeking && model.replies.isEmpty && model.viewing == nil && model.picker == nil { model.peeking = false; model.shut = true }
     }
 
     func close(_ reply: Reply) {
@@ -2585,7 +2631,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if Date() > heldUntil && model.replies.contains(where: { ($0.until ?? .distantPast) < Date() }) {
             model.replies.removeAll { ($0.until ?? .distantPast) < Date() }
         }
-        if model.peeking && model.replies.isEmpty && model.viewing == nil && !model.hover && Date() > heldUntil {
+        if model.peeking && model.replies.isEmpty && model.viewing == nil && model.picker == nil && !model.hover && Date() > heldUntil {
             model.peeking = false
             model.shut = true
         }
