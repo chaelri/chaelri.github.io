@@ -487,8 +487,9 @@ struct CodingView: View {
     var detail: Bool { model.hover && model.replies.isEmpty && model.usage != nil }
     var limits: [Limit] { Array((model.usage?.limits ?? []).prefix(3)) }
     let menuBar: CGFloat
-    // Level with the menu bar, so nothing hangs over the app underneath (at least 1pt under the notch for the border).
-    var strip: CGFloat { max(notch.height + 1, menuBar) }
+    // A little short of the menu bar, leaving a gap above the app underneath. The notch is a few points
+    // taller, so it covers the middle of the bottom border.
+    var strip: CGFloat { min(menuBar, notch.height) - 4 }
     let tap: (Reply?) -> Void
     // The size of a reply's message when it may be at most `limit` wide.
     func textSize(_ reply: Reply, _ limit: CGFloat) -> CGSize {
