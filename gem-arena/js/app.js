@@ -86,7 +86,11 @@ if(Q.has('app')){
 #skills{top:calc((var(--sa-t,0px) + 144px) / .7)!important;bottom:auto!important;left:24px!important;right:auto!important;width:auto!important;justify-content:flex-start!important;pointer-events:none;zoom:.7;opacity:.85}
 #combo{scale:.7}
 .edge{opacity:.7;scale:.7}
-#combo{top:calc(50% - 96px)!important;left:calc(50% + 40px)!important}
+/* one lane per announcement, top to bottom: wave title, the numbers over the hero, and the toast (level up, swarm) under the hero */
+#wvB{top:calc(var(--sa-t,0px) + 176px)!important}#wvB b{font-size:38px!important}#wvB span{font-size:12px!important}
+#toast{top:62%!important}
+body:has(#lvl[style*="grid"],#lvl[style*="flex"],#over[style*="grid"]) :is(.num,#toast,#wvB,#combo){visibility:hidden}
+#combo{top:calc(50% - 40px)!important;left:calc(50% + 56px)!important}
 #appShop{width:min(360px,calc(100cqw - 32px));margin:16px auto;font-family:Fredoka,sans-serif}
 #appShop p{margin:0 0 8px;color:#FFF8EC;font-size:15px;text-align:center}
 #appShop p b{all:unset;color:#f5c76b;font-weight:700}
