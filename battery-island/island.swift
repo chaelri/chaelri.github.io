@@ -1139,10 +1139,6 @@ enum Folders {
         let added = FileManager.default.contents(atPath: list).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String] } ?? []
         return [repo] + added.filter { $0 != repo && FileManager.default.fileExists(atPath: $0) }
     }
-    static func add(_ folder: String) {
-        let next = all().dropFirst().filter { $0 != folder } + [folder]
-        try? JSONSerialization.data(withJSONObject: Array(next)).write(to: URL(fileURLWithPath: list), options: .atomic)
-    }
     // The folder a past chat belongs to: Claude Code can only resume it from there.
     static func of(_ id: String) -> String? { all().first { FileManager.default.fileExists(atPath: transcriptPath(cwd: $0, id: id)) } }
 }
@@ -1151,11 +1147,6 @@ enum Folders {
 struct Pick: Identifiable {
     let id: String; let title: String; let detail: String; let folder: String
     var resume: String? = nil
-}
-
-func folderPicks() -> [Pick] {
-    Folders.all().map { Pick(id: $0, title: ($0 as NSString).lastPathComponent, detail: ($0 as NSString).abbreviatingWithTildeInPath, folder: $0) }
-        + [Pick(id: "other", title: "Other folder...", detail: "", folder: "")]
 }
 
 func chatPicks(open: Set<String>) -> [Pick] {
@@ -1180,18 +1171,6 @@ func chatPicks(open: Set<String>) -> [Pick] {
     return picks
 }
 
-func browseFolder() -> String? {
-    let panel = NSOpenPanel()
-    panel.canChooseDirectories = true
-    panel.canChooseFiles = false
-    panel.directoryURL = URL(fileURLWithPath: NSHomeDirectory())
-    panel.level = NSWindow.Level(rawValue: Int(CGShieldingWindowLevel()))   // above the island
-    NSApp.activate(ignoringOtherApps: true)
-    guard panel.runModal() == .OK, let folder = panel.url?.path else { return nil }
-    Folders.add(folder)
-    return folder
-}
-
 struct PickList: View {
     let heading: String
     let picks: [Pick]
@@ -1204,7 +1183,7 @@ struct PickList: View {
             ForEach(picks) { pick in
                 Button { choose(pick) } label: {
                     HStack(spacing: 16) {
-                        Image(systemName: pick.resume != nil ? "bubble.left" : pick.id == "other" ? "folder.badge.plus" : "folder")
+                        Image(systemName: "bubble.left")
                             .font(.system(size: 13, weight: .semibold)).foregroundStyle(claudeOrange).frame(width: 16)
                         Text(pick.title).lineLimit(1)
                             .font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(.white)
@@ -2015,17 +1994,17 @@ struct CodingView: View {
         model.picker = (heading, picks())
     }
     func recent() { list("Past chats") { chatPicks(open: Set(model.live.map { $0.id })) } }
-    func pickFolder() { list("New chat in") { folderPicks() } }
+    func newChat() { model.picker = nil; newHere(Folders.repo) }
     func choose(_ pick: Pick) {
         model.picker = nil
-        if pick.id == "other" { if let folder = browseFolder() { newHere(folder) } } else { newHere(pick.folder, resume: pick.resume) }
+        newHere(pick.folder, resume: pick.resume)
     }
 
     // + starts a session in the island itself; the clock next to it carries on a past one.
     // The square + that follows the last card.
     var newTile: some View {
         HStack(spacing: 8) {
-        Button(action: pickFolder) {
+        Button(action: newChat) {
             Image(systemName: "plus").font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(claudeOrange)
                 .frame(width: 40, height: 40)
@@ -2255,7 +2234,7 @@ struct CodingView: View {
                             .buttonStyle(.plain)
                             .help("Past chats")
                             .accessibilityLabel("Past chats")
-                            Button(action: pickFolder) {
+                            Button(action: newChat) {
                                 Image(systemName: "plus").font(.system(size: 12, weight: .bold)).foregroundStyle(claudeOrange)
                                     .frame(width: 22, height: 22)
                                     .background(Circle().fill(.white.opacity(0.12)))
