@@ -354,10 +354,11 @@
 
   // Posters: phones always show cards as rows with the show's portrait
   // poster (the 640px block in animeheaven.css); wider screens can switch
-  // the grid to posters with the filter bar's layout toggle. The poster is
-  // the show page's own 2:3 image, never the 16:9 cover cropped: until it
-  // is in, the frame stays empty. A show read before posters were kept is
-  // re-read for it once its card nears the screen.
+  // the grid to posters with the filter bar's layout toggle. The 16:9 cover,
+  // cropped, holds the frame until the show page's own 2:3 image is in.
+  // Posters are kept on this machine, so each is downloaded only once. A
+  // show read before posters were kept is re-read for it once its card
+  // nears the screen.
   const PHONE = matchMedia("(max-width: 640px)");
   const LAYOUT_KEY = "adx.heaven.layout";
   let portrait = false;
@@ -366,17 +367,94 @@
   const syncPosterClass = () => document.documentElement.classList.toggle("adx-posters", posterMode());
   syncPosterClass();
   const coverImg = (card) => card.querySelector(".chartimg img.coverimg, .p1 img.coverimg");
-  const posterIO = new IntersectionObserver(
-    (entries) => {
-      for (const e of entries) {
-        if (!e.isIntersecting) continue;
-        posterIO.unobserve(e.target);
-        const id = showIdOf(e.target.querySelector('a[href*="anime.php"]')?.href);
-        if (id) lookup(id, false, true).then((g) => usePoster(e.target, g));
-      }
-    },
-    { rootMargin: "800px 0px" }
-  );
+  // ── poster images, saved with the Cache API ──
+  // The site is slow to serve images (20s+ at times), so at most two are
+  // downloaded at once and a saved one never goes back to the server.
+  const POSTER_CACHE = "adx.heaven.posters.v1";
+  const POSTER_MAX = 800;
+  const POSTER_CONCURRENCY = 2;
+  const posterStore = window.caches
+    ? caches.open(POSTER_CACHE).then((c) => {
+        // oldest first
+        c.keys().then((keys) => keys.slice(0, Math.max(0, keys.length - POSTER_MAX)).forEach((k) => c.delete(k)));
+        return c;
+      }).catch(() => null)
+    : Promise.resolve(null);
+  const posterUrls = new Map(); // src → Promise of what to put in the <img>
+  const posterQueue = [];
+  let posterActive = 0;
+  let posterPausedUntil = 0;
+  const pumpPosters = () => {
+    const wait = posterPausedUntil - Date.now();
+    if (wait > 0) return void setTimeout(pumpPosters, wait);
+    while (posterActive < POSTER_CONCURRENCY && posterQueue.length) {
+      const job = posterQueue.shift();
+      posterActive++;
+      fetch(job.url, { credentials: "same-origin" })
+        .then((r) => {
+          if (r.status === 429) {
+            posterPausedUntil = Date.now() + RATE_PAUSE_MS;
+            posterQueue.unshift(job);
+            return;
+          }
+          if (!r.ok || !/^image\//.test(r.headers.get("Content-Type") || "")) return job.resolve(job.url);
+          const copy = r.clone();
+          return r.blob().then((blob) => {
+            job.store?.put(job.url, copy).catch(() => {});
+            job.resolve(URL.createObjectURL(blob));
+          });
+        })
+        // another origin, or the network dropped: let the <img> try it
+        .catch(() => job.resolve(job.url))
+        .finally(() => { posterActive--; pumpPosters(); });
+    }
+  };
+  const posterUrl = (src) => {
+    const url = new URL(src, location.origin + "/").href;
+    if (!posterUrls.has(url)) {
+      posterUrls.set(url, posterStore.then(async (store) => {
+        const hit = await store?.match(url).catch(() => null);
+        if (hit) return URL.createObjectURL(await hit.blob());
+        return new Promise((resolve) => { posterQueue.push({ url, store, resolve }); pumpPosters(); });
+      }));
+    }
+    return posterUrls.get(url);
+  };
+
+  const nearScreen = (onNear) => {
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          if (!e.isIntersecting) continue;
+          io.unobserve(e.target);
+          onNear(e.target);
+        }
+      },
+      { rootMargin: "800px 0px" }
+    );
+    return io;
+  };
+  const posterIO = nearScreen((card) => {
+    const id = showIdOf(card.querySelector('a[href*="anime.php"]')?.href);
+    if (id) lookup(id, false, true).then((g) => usePoster(card, g));
+  });
+  const posterSrc = new WeakMap(); // card → poster waiting to come near the screen
+  const imageIO = nearScreen((card) => {
+    const im = coverImg(card);
+    if (!im || im.dataset.adxPoster !== "wait") return;
+    posterUrl(posterSrc.get(card)).then((url) => {
+      // the layout may have been switched back meanwhile
+      if (im.dataset.adxPoster !== "wait") return;
+      im.dataset.adxCover = im.getAttribute("src") || "";
+      im.addEventListener("error", () => {
+        if (im.dataset.adxPoster !== "1") return;
+        im.dataset.adxPoster = "none";
+        im.src = im.dataset.adxCover;
+      }, { once: true });
+      im.dataset.adxPoster = "1";
+      im.src = url;
+    });
+  });
   const usePoster = (card, info) => {
     const im = coverImg(card);
     if (!im) return;
@@ -389,18 +467,12 @@
     }
     if (state === "1" || state === "wait") return;
     if (info && !("poster" in info)) return posterIO.observe(card);
-    // no poster to be had: the cover, cropped, beats an empty frame
+    // no poster to be had: the cropped cover stays
     if (!info || !info.poster) { im.dataset.adxPoster = "none"; return; }
-    im.dataset.adxCover = im.getAttribute("src") || "";
     im.dataset.adxPoster = "wait";
-    const done = (ok) => {
-      if (im.dataset.adxPoster !== "wait") return;
-      if (!ok) im.src = im.dataset.adxCover;
-      im.dataset.adxPoster = ok ? "1" : "none";
-    };
-    im.addEventListener("load", () => done(true), { once: true });
-    im.addEventListener("error", () => done(false), { once: true });
-    im.src = info.poster;
+    posterSrc.set(card, info.poster);
+    imageIO.unobserve(card); // observing again reports its position again
+    imageIO.observe(card);
   };
   // every card already treated, after the layout or the screen width changes
   const repaintPosters = () => {
@@ -1169,7 +1241,7 @@
         id,
         title: (c.querySelector(".charttitle a, .similarname a")?.textContent || img?.alt || "").trim(),
         romaji: (c.querySelector(".charttitlejp")?.textContent || "").trim(),
-        cover: img?.getAttribute("src") || "",
+        cover: img?.dataset.adxCover || img?.getAttribute("src") || "",
         latest: c.querySelector(".chartepm")?.textContent.trim() || "",
         age: ageMs(c.querySelector(".charttimer")?.textContent || ""),
       };
