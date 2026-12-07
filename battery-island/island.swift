@@ -681,6 +681,15 @@ func history(_ path: String) -> [Message] {
                 guard let a = text.range(of: "<\(name)>"), let b = text.range(of: "</\(name)>", range: a.upperBound..<text.endIndex) else { return nil }
                 return String(text[a.upperBound..<b.lowerBound])
             }
+            // A tlw submit arrives this way too, but it is something the user said: show it as theirs.
+            if tag("summary")?.contains("tools/tlw/serve.py") == true, let path = tag("output-file"),
+               let line = (try? String(contentsOfFile: path, encoding: .utf8))?.components(separatedBy: "\n").last(where: { $0.hasPrefix("ANSWER ") }),
+               let answer = try? JSONSerialization.jsonObject(with: Data(line.dropFirst(7).utf8)) as? [String: Any] {
+                let picked = (answer["picked"] as? [[String: Any]] ?? []).compactMap { $0["label"] as? String }.joined(separator: ", ")
+                let said = [picked.isEmpty ? "" : "Picked " + picked, answer["comment"] as? String ?? ""].filter { !$0.isEmpty }
+                out.append(Message(id: id, kind: .me, text: said.joined(separator: "\n")))
+                return
+            }
             if let summary = tag("summary") { out.append(Message(id: id, kind: tag("status") == "completed" ? .ended : .failed, text: summary)) }
             return
         }
@@ -1373,6 +1382,22 @@ struct Spinner: View {
     }
 }
 
+struct ChatWindow: View {
+    @ObservedObject var model: Coding
+    let send: () -> Void
+    let close: () -> Void
+
+    var body: some View {
+        ZStack {
+            Color.black
+            if let session = model.viewing {
+                ChatView(model: model, session: session, send: send, close: close).id(session.id)
+            }
+        }
+        .frame(minWidth: 420, minHeight: 360)
+    }
+}
+
 struct ChatView: View {
     @ObservedObject var model: Coding
     let session: Viewing
@@ -1429,14 +1454,6 @@ struct ChatView: View {
                 if Headless.shared.owns(session.pids) == nil { Button("Open") { jumpToSession(folder: session.folder, pids: session.pids); close() }
                     .buttonStyle(.plain)
                     .font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(claudeOrange) }
-                Button(action: close) {
-                    Image(systemName: "xmark").font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(.white.opacity(0.7))
-                        .frame(width: 24, height: 24)
-                        .background(Circle().fill(.white.opacity(0.14)))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Close")
             }
             ScrollViewReader { scroll in
                 ScrollView {
@@ -1457,7 +1474,7 @@ struct ChatView: View {
                 }
                 .defaultScrollAnchor(.bottom)
                 .overlay { if model.messages.isEmpty { Welcome(session: session) } }
-                .onAppear { DispatchQueue.main.async { scroll.scrollTo("end", anchor: .bottom) } }
+                .onAppear { for wait in [0.0, 0.3, 0.8] { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { scroll.scrollTo("end", anchor: .bottom) } } }   // a new window lays out late
                 .onChange(of: model.outbox.count) { DispatchQueue.main.async { scroll.scrollTo("end", anchor: .bottom) } }
                 .onChange(of: model.messages) { DispatchQueue.main.async { scroll.scrollTo("end", anchor: .bottom) } }
             }
@@ -1675,6 +1692,7 @@ final class KeyPanel: NSPanel {
     override var canBecomeKey: Bool { true }
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         let actions = ["x": "cut:", "c": "copy:", "v": "paste:", "a": "selectAll:", "z": "undo:"]
+        if event.modifierFlags.contains(.command) && event.charactersIgnoringModifiers == "w" && styleMask.contains(.closable) { performClose(nil); return true }
         if event.modifierFlags.contains(.command), let name = actions[event.charactersIgnoringModifiers ?? ""] {
             return NSApp.sendAction(Selector((name)), to: nil, from: self)
         }
@@ -1958,7 +1976,6 @@ struct CodingView: View {
     // Pointing at the notch opens the island and leaving tucks it away; a click does either at once.
     func toggle() {
         model.peeking = false   // first: closing the chat must not hide it a second time
-        if !model.shut && model.viewing != nil { closeChat() }
         model.composing = nil
         model.picker = nil
         model.shut.toggle()
@@ -1985,7 +2002,6 @@ struct CodingView: View {
     // Pressing the same button again puts the list away.
     func list(_ heading: String, _ picks: () -> [Pick]) {
         if model.picker?.heading == heading { model.picker = nil; return }
-        if model.viewing != nil { closeChat() }
         model.picker = (heading, picks())
     }
     func recent() { list("Past chats") { chatPicks(open: Set(model.live.map { $0.id })) } }
@@ -2150,7 +2166,6 @@ struct CodingView: View {
         if !model.shown { return notch.height }
         if model.shut { return notch.height + 6 }
         return strip + model.replies.reduce(0) { $0 + rowHeight($1) } + (model.replies.isEmpty ? 0 : 8) + chipsHeight
-            + (model.viewing == nil ? 0 : Self.chatHeight)
             + (model.picker.map { PickList.height($0.picks.count) } ?? 0)
     }
 
@@ -2262,11 +2277,6 @@ struct CodingView: View {
                     PickList(heading: picker.heading, picks: picker.picks, choose: choose) { model.picker = nil }
                         .frame(width: width, height: PickList.height(picker.picks.count))
                 }
-                if model.shown, let session = model.viewing {
-                    ChatView(model: model, session: session, send: sendChat, close: closeChat)
-                        .frame(width: width, height: Self.chatHeight)
-                        .id(session.id)
-                }
               }
             }
             .frame(width: width, height: height, alignment: .top)
@@ -2351,7 +2361,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if !self.model.replies.contains(where: { $0.id == reply.id }) {   // opened from its chip
                 self.model.replies.append(reply)
             }
-            self.model.viewing = nil
+            if self.model.viewing?.id == reply.id { self.show(self.model.viewing!); return }   // its window is open: use that
             self.model.composing = reply.id
             self.panel.makeKeyAndOrderFront(nil)
         } send: { [weak self] reply in
@@ -2404,8 +2414,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             sendToSession(to, text, images) { sent in
                 if !sent { self.model.outbox.removeAll { $0.id == echo.id } }
                 if sent { self.model.pending.removeAll { $0.id == session.id } }   // its working chip takes over
-                if sent { if self.model.peeking { self.closeChat() } }
-                else { if self.model.draft.isEmpty { self.model.draft = text; self.model.images = images }; self.model.failed = true }
+                if !sent { if self.model.draft.isEmpty { self.model.draft = text; self.model.images = images }; self.model.failed = true }
             }
         } closeChat: { [weak self] in
             self?.closeChat()
@@ -2419,6 +2428,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         Headless.shared.onGone = { [weak self] pid, id in
             self?.model.asks.removeAll { $0.pid == pid && (id == nil || $0.id == id) }
         }
+        chatRoot = { [model] in AnyView(ChatWindow(model: model, send: view.sendChat, close: view.closeChat)) }
         panel.delegate = self
         panel.contentView = ClickThroughFocus(rootView: view)
         panel.orderFrontRegardless()
@@ -2449,7 +2459,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if self.model.hover != over { self.model.hover = over }
             ReturnKey.action = { [weak self] in if let self = self, let reply = self.model.replies.last { self.close(reply) } }
             let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown)
-            ReturnKey.hold((over || idle > 2) && !self.model.shut && !self.model.replies.isEmpty && self.model.composing == nil && self.model.viewing == nil)
+            ReturnKey.hold((over || idle > 2) && !self.model.shut && !self.model.replies.isEmpty && self.model.composing == nil)
             try? String(Double(height)).write(toFile: stackDir + "/" + stackName, atomically: true, encoding: .utf8)
         }
         tick()
@@ -2465,7 +2475,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             // A short rest on the notch opens it, so passing through to the menu bar does not.
             model.hoverTicks = over && model.shut && model.rested ? model.hoverTicks + 1 : 0
             if model.hoverTicks >= 3 { model.shut = false; model.peeking = true }
-            let busy = !model.replies.isEmpty || model.viewing != nil || model.picker != nil || model.composing != nil
+            let busy = !model.replies.isEmpty || model.picker != nil || model.composing != nil
                 || model.awaiting != nil || Date() < self.holdOpen
             model.awayTicks = !over && !model.shut && !busy ? model.awayTicks + 1 : 0
             if model.awayTicks >= 12 { model.peeking = false; model.shut = true }
@@ -2490,33 +2500,63 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
     }
 
+    var chatRoot: (() -> AnyView)?
+    var chatWindow: KeyPanel?
+
+    // The conversation lives in an ordinary window: it can be moved, resized, covered and Cmd+Tabbed to.
     func show(_ session: Viewing) {
-        model.composing = nil
-        model.draft = ""
-        model.images = []
-        model.failed = false
-        model.messages = []
-        readHistory = nil
-        model.replies.removeAll { $0.id == session.id }
-        model.viewing = session
+        if model.viewing?.id != session.id {
+            model.composing = nil
+            model.draft = ""
+            model.images = []
+            model.failed = false
+            model.messages = []
+            readHistory = nil
+            model.viewing = session
+        }
         model.picker = nil
-        if model.shut { model.shut = false; model.peeking = true }
+        model.replies.removeAll { $0.id == session.id }
         refreshHistory()
-        panel.makeKeyAndOrderFront(nil)
+        if chatWindow == nil, let root = chatRoot {
+            let window = KeyPanel(contentRect: NSRect(x: 0, y: 0, width: 560, height: 640),
+                                  styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.hidesOnDeactivate = false
+            window.level = .normal
+            window.appearance = NSAppearance(named: .darkAqua)
+            window.titlebarAppearsTransparent = true
+            window.titleVisibility = .hidden   // the chat names itself
+            window.backgroundColor = .black
+            window.minSize = NSSize(width: 420, height: 360)
+            window.contentView = ClickThroughFocus(rootView: root())
+            window.delegate = self
+            window.center()
+            window.setFrameAutosaveName("island-chat")   // remembers where it was put
+            chatWindow = window
+        }
+        chatWindow?.title = session.name
+        NSApp.setActivationPolicy(.regular)   // in the Dock and Cmd+Tab while the window is up
+        NSApp.activate(ignoringOtherApps: true)
+        chatWindow?.makeKeyAndOrderFront(nil)
     }
 
     func closeChat() {
         model.viewing = nil
         model.draft = ""
         model.images = []
-        panel.orderOut(nil)   // hands the keyboard back
-        panel.orderFrontRegardless()
+        chatWindow?.orderOut(nil)
+        NSApp.setActivationPolicy(.accessory)
         settle()
+    }
+
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        if sender === chatWindow { closeChat(); return false }
+        return true
     }
 
     // Opened only for a reply: once it is read, closed or answered, hide again right away.
     func settle() {
-        if model.peeking && model.replies.isEmpty && model.viewing == nil && model.picker == nil { model.peeking = false; model.shut = true }
+        if model.peeking && model.replies.isEmpty && model.picker == nil { model.peeking = false; model.shut = true }
     }
 
     func close(_ reply: Reply) {
@@ -2609,7 +2649,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     // Clicking elsewhere with nothing typed gives up on answering.
     func windowDidResignKey(_ notification: Notification) {
-        if model.draft.isEmpty && model.images.isEmpty { model.composing = nil; model.viewing = nil }
+        if notification.object as? NSWindow !== panel { return }
+        if model.draft.isEmpty && model.images.isEmpty { model.composing = nil }
     }
 
     // Replies dropped by bling/on_stop.py. A session replaces its own row; 3 rows at most, 6s each.
@@ -2647,7 +2688,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if Date() > heldUntil && model.replies.contains(where: { ($0.until ?? .distantPast) < Date() }) {
             model.replies.removeAll { ($0.until ?? .distantPast) < Date() }
         }
-        if model.peeking && model.replies.isEmpty && model.viewing == nil && model.picker == nil && !model.hover && Date() > heldUntil {
+        if model.peeking && model.replies.isEmpty && model.picker == nil && !model.hover && Date() > heldUntil {
             model.peeking = false
             model.shut = true
         }
