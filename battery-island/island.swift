@@ -477,7 +477,7 @@ struct CodingView: View {
     var detail: Bool { model.hover && model.replies.isEmpty && model.usage != nil }
     var limits: [Limit] { Array((model.usage?.limits ?? []).prefix(3)) }
     var strip: CGFloat { notch.height + 4 }
-    var width: CGFloat { !model.shown ? notch.width : detail || !model.replies.isEmpty ? 440 : notch.width + Self.wing * 2 }
+    var width: CGFloat { !model.shown ? notch.width : max(notch.width + Self.wing * 2, detail || !model.replies.isEmpty ? 440 : 0) }   // opening never shrinks it
     var height: CGFloat {
         if !model.shown { return notch.height }
         if detail { return strip + CGFloat(limits.count) * 56 + 8 }
