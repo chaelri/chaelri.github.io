@@ -26,7 +26,7 @@ addEventListener('pointerup',joyEnd);addEventListener('pointercancel',joyEnd);
 
 let YAW=Math.PI/4;const SLOWER=1.3; /* every monster tell lasts this much longer: time to read it and react */
 const POUNCE=5,STALK=3.6,LOCK=.2; // monster melee: pounce from this far, circle at this distance, aim locks this long before the lunge
-const PKE=()=>ease(clamp(G.pk||0)),PITCH=.86,camT=new THREE.Vector3(),camDist=()=>G.look?7.5:G.demo?(VW()<VH()?24:17):G.title?(VW()<VH()?19+PKE():14-4*PKE()+(shortStage()?3.2*PKE():0)):(VW()<VH()?34:24)*(1+.22*(G.eagleZ||0))*(G.intro<1?(G.intro0??.42)+(1-(G.intro0??.42))*ease(G.intro):1);
+const PKE=()=>ease(clamp(G.pk||0)),PITCH=.86,camT=new THREE.Vector3(),camDist=()=>G.look?7.5:G.demo?(VW()<VH()?24:17):G.title?(VW()<VH()?19+PKE():14-4*PKE()+(shortStage()?3.2*PKE():0)):(VW()<VH()?(APP?52:34):24)*(1+.22*(G.eagleZ||0))*(G.intro<1?(G.intro0??.42)+(1-(G.intro0??.42))*ease(G.intro):1);
 const ONE=new THREE.Vector3(1,1,1),GRIP=new THREE.Vector3(),GRIP2=new THREE.Vector3();
 
 // ================= update =================
@@ -56,8 +56,8 @@ function step(dt,t,raw=dt){teamTick(dt,raw);if(G.demo)demoTick(dt);if(KAEL)kaelT
       else{toast('swarm <b>wave</b>');sfx('roar');for(let i=0;i<12&&G.wsp<G.wq;i++){const a=i/12*Math.PI*2;spawnEnemy('shard',clamp(P.x+Math.cos(a)*12,-ARENA+1,ARENA-1),clamp(P.z+Math.sin(a)*12,-ARENA+1,ARENA-1),undefined,{mini:true});waveTag()}}}
     else sfx('wave')}
   if(G.event){G.event.t-=dt;if(G.event.t<=0)G.event=null}
-  if(P.alive&&!G.demo){G.spawnT-=dt;if(G.spawnT<=0){G.spawnT=APP?Math.max(.22,.4-G.wave*.01):Math.max(.3,.8-G.wave*.02);const cap=G.mode==='story'||G.boss||G.wsp>=G.wq?0:Math.min(APP?11+G.wave:5+Math.floor(G.wave/3),APP?24:10,enemies.length+G.wq-G.wsp); // boss fight: nothing else spawns // fewer, tankier enemies mid/late
-    let n=enemies.length<cap?(APP?Math.min(3,cap-enemies.length):1+(Math.random()<.5?1:0)):0;// story never trickles: storyPlace puts down each section's authored monsters
+  if(P.alive&&!G.demo){G.spawnT-=dt;if(G.spawnT<=0){G.spawnT=APP?Math.max(.22,.4-G.wave*.01):Math.max(.3,.8-G.wave*.02);const cap=G.mode==='story'||G.boss||G.wsp>=G.wq?0:Math.min(APP?8+G.wave:5+Math.floor(G.wave/3),APP?18:10,enemies.length+G.wq-G.wsp); // boss fight: nothing else spawns // fewer, tankier enemies mid/late
+    let n=enemies.length<cap?(APP?Math.min(2,cap-enemies.length):1+(Math.random()<.5?1:0)):0;// story never trickles: storyPlace puts down each section's authored monsters
     for(let i=0;i<n;i++){let x=0,z=0;for(let k=0;k<12;k++){x=rnd(-1,1)*(ARENA-2);z=rnd(-1,1)*(ARENA-2);if(Math.hypot(x-P.x,z-P.z)>8)break}
       const r=Math.random(),ty=G.wave>=2&&r<.1+G.wave*.025?'golem':G.wave>=2&&r<.28?'spitter':G.wave>=3&&r<.38?'ram':G.wave>=3&&r<.46?'mage':G.wave>=4&&r<.56?'caster':r<.66?'bouncer':'shard';
       const fast=(ty==='shard'||ty==='bouncer')&&G.wave>=2&&Math.random()<Math.min(.22,.06+.02*G.wave); // darts: fast, fragile, white-hot

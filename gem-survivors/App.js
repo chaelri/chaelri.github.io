@@ -2,12 +2,14 @@ import * as Haptics from 'expo-haptics';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 
 // The game itself is gem-arena/ in this repo. ?app = portrait, straight into survival, one hero.
 const HERO = 'sword'; // equippable later: 'sword' | 'bow'
 const GAME = 'https://chaelri.github.io/gem-arena/';
-const url = () => `${GAME}?app&hero=${HERO}&t=${Date.now()}`; // t: always fetch the latest page
+// sat/sab: Dynamic Island and home bar heights. t: always fetch the latest page.
+const url = ({ top, bottom }) => `${GAME}?app&hero=${HERO}&sat=${top}&sab=${bottom}&t=${Date.now()}`;
 
 const BUZZ = {
   light: () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light),
@@ -17,12 +19,21 @@ const BUZZ = {
 };
 
 export default function App() {
-  const [source, setSource] = useState(() => ({ uri: url() }));
+  return (
+    <SafeAreaProvider>
+      <Game />
+    </SafeAreaProvider>
+  );
+}
+
+function Game() {
+  const insets = useSafeAreaInsets();
+  const [source, setSource] = useState(() => ({ uri: url(insets) }));
   const [state, setState] = useState('loading'); // loading | ready | failed
 
   const reload = () => {
     setState('loading');
-    setSource({ uri: url() });
+    setSource({ uri: url(insets) });
   };
 
   return (

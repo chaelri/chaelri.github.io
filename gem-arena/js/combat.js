@@ -55,7 +55,7 @@ function popNum(x,y,z,txt,cls,color,tag){if(!tag&&!color&&(cls===''||cls==='resi
 const edgePool=[];
 function drawEdges(){let n=0;if(!G.title&&P.alive){const W=VW(),H=VH(),m=28,list=[];
     for(const e of enemies){if(e.state==='spawn'||e.T.boss)continue;v3.set(e.x,1,e.z).project(camera);const sx=(v3.x*.5+.5)*W,sy=(-v3.y*.5+.5)*H;if(sx>0&&sx<W&&sy>0&&sy<H&&v3.z<1)continue;list.push([e,sx,sy,(e.x-P.x)**2+(e.z-P.z)**2])}
-    list.sort((a,b)=>a[3]-b[3]);for(const[e,sx,sy]of list.slice(0,10)){const cx=W/2,cy=H/2,dx=sx-cx,dy=sy-cy,k=Math.min((W/2-m)/Math.abs(dx||1e-3),(H/2-m)/Math.abs(dy||1e-3));
+    list.sort((a,b)=>a[3]-b[3]);for(const[e,sx,sy]of list.slice(0,APP?3:10)){const cx=W/2,cy=H/2,dx=sx-cx,dy=sy-cy,k=Math.min((W/2-m)/Math.abs(dx||1e-3),(H/2-m)/Math.abs(dy||1e-3));
       const x=cx+dx*k,y=cy+dy*k,ang=Math.atan2(dy,dx)+Math.PI/2;let el=edgePool[n];if(!el){el=document.createElement('i');el.innerHTML='<svg viewBox="0 0 24 22"><path d="M12 3 L21 19 L3 19Z"/></svg>';$('edges').appendChild(el);edgePool[n]=el}n++;
       el.className='edge'+(e.T.boss?' big':'');el.style.setProperty('--c',EL[e.el].c);el.style.display='';el.style.transform=`translate(${x}px,${y}px) translate(-50%,-50%) rotate(${ang}rad)`}}
   for(let i=n;i<edgePool.length;i++)edgePool[i].style.display='none';
@@ -77,7 +77,7 @@ function bossPortrait(b){if(b._pic||b.state==='spawn')return;b._pic=1; // a stil
   renderer.setClearColor(cc,ca);b.bar.visible=bv;hl.forEach(h=>h.visible=true);hid.forEach(o=>o.visible=true);scene.background=bg;scene.fog=fog;
   const d=bpImg.data;for(let y=0;y<128;y++)d.set(bpBuf.subarray((127-y)*512,(128-y)*512),y*512);bpCtx.putImageData(bpImg,0,0)}
 // ---- waves ----
-const waveQuota=w=>w%10===0?0:APP?Math.min(9+w*2,32):Math.min(3+Math.ceil(w/3),12); /* ~7s per wave, 30 waves in ~4 min: tiny quotas (4 -> 12), titan only every 10th wave */
+const waveQuota=w=>w%10===0?0:APP?Math.min(7+w,24):Math.min(3+Math.ceil(w/3),12); /* ~7s per wave, 30 waves in ~4 min: tiny quotas (4 -> 12), titan only every 10th wave */
 function waveTag(){const e=enemies[enemies.length-1];if(e){e.wv=G.wave;G.wsp++}}
 function startWave(w){G.wave=w;G.wq=waveQuota(w);G.wl=G.wq;G.wsp=0;G.wGo=w;G.spawnT=Math.min(G.spawnT,1.2);waveBanner(w)}
 function waveBanner(w){if(G.mode==='story'){storyBanner();return}const b=$('wvB');b.innerHTML=w%10===0?`<b>wave <i>${w}</i></b><span>the titan</span>`:`<b>wave <i>${w}</i></b><span>${G.wq} monsters</span>`;b.getAnimations().forEach(a=>a.cancel());

@@ -35,7 +35,7 @@ if(Q.has('app')){
     const now=performance.now();streakN=now-streakAt<450?streakN+1:1;streakAt=now;
     const big=e.elite||e.T.size>1.4;
     if(big){hitStop=Math.max(hitStop,.11);shake=Math.max(shake,.42);post('heavy')}
-    else if(streakN%5===0){hitStop=Math.max(hitStop,.07);shake=Math.max(shake,.34);post('heavy');$('flash').animate([{opacity:.22},{opacity:0}],{duration:220})}
+    else if(streakN%5===0){hitStop=Math.max(hitStop,.06);shake=Math.max(shake,.22);post('heavy')}
   };
   const open=openLevel;openLevel=function(...a){if(P.alive)return open.apply(this,a)}; // never over the death screen
   let ping=0,pingAt=0;
@@ -55,7 +55,19 @@ if(Q.has('app')){
       SV.s.wallet.shards-=c;owned[k]=lvOf(k)+1;localStorage.setItem('gemAppUp',JSON.stringify(owned));persist();renderWallet();sfx('levelUp');shop(r)};
   }
   /* ---- 4. cleaner portrait screen ---- */
-  css.textContent+=`#stB,#wvL,#stats .wb{display:none!important}
+  /* the shell passes the iPhone's insets: the WebView does not report the Dynamic Island on its own */
+  for(const[v,k,side]of[['--sa-t','sat','top'],['--sa-b','sab','bottom']])if(+Q.get(k))document.documentElement.style.setProperty(v,`max(${+Q.get(k)}px,env(safe-area-inset-${side},0px))`);
+  // calmer screen: only crits and your own damage/heals get numbers, ordinary monsters carry no health bar
+  const pop=popNum;popNum=function(x,y,z,txt,cls,...a){if(cls===''||cls==='dot'||cls==='resist')return;return pop.call(this,x,y,z,txt,cls,...a)};
+  const spawn=spawnEnemy;spawnEnemy=function(...a){const n=enemies.length,r=spawn.apply(this,a),e=enemies[enemies.length-1];
+    if(enemies.length>n&&!e.T.boss&&!e.elite&&e.bar.children[0])e.bar.children[0].visible=false;return r};
+  css.textContent+=`#stB,#wvL,#stats .wb,#streak{display:none!important}
+#stats,#pz,#snd{top:calc(var(--sa-t,0px) + 8px)!important}
+#hud{top:calc(var(--sa-t,0px) + 64px)!important}
+/* passives: a small read-only strip under the bars, away from the buttons you press */
+#skills{top:calc((var(--sa-t,0px) + 144px) / .7)!important;bottom:auto!important;left:24px!important;right:auto!important;width:auto!important;justify-content:flex-start!important;pointer-events:none;zoom:.7;opacity:.85}
+#combo{top:calc(var(--sa-t,0px) + 184px)!important;left:16px!important;scale:.7}
+.edge{opacity:.7;scale:.7}
 #appShop{width:min(360px,calc(100cqw - 32px));margin:16px auto;font-family:Fredoka,sans-serif}
 #appShop p{margin:0 0 8px;color:#FFF8EC;font-size:15px;text-align:center}
 #appShop p b{all:unset;color:#f5c76b;font-weight:700}
