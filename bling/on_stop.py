@@ -50,6 +50,19 @@ def rich_text(d):
     except Exception:
         return ''
 
+def session_name(d):
+    # The title Claude Code gives the session, for the island's chip.
+    name = ''
+    try:
+        with open(d['transcript_path'], encoding='utf-8') as f:
+            for line in f:
+                if '"ai-title"' in line or '"custom-title"' in line:
+                    row = json.loads(line)
+                    name = row.get('customTitle') or row.get('aiTitle') or name
+    except (KeyError, OSError, ValueError):
+        pass
+    return name or os.path.basename(project(d)) or 'Session'
+
 def to_coding_island(d, title, msg):
     # Coding mode has an island on screen already: hand it the reply instead of opening a second one.
     try:
@@ -58,7 +71,7 @@ def to_coding_island(d, title, msg):
         key = d.get('session_id') or 'reply'
         path = os.path.join(HOME, 'replies', key + '.json')
         with open(path + '.tmp', 'w') as f:
-            json.dump({'id': key, 'title': title, 'text': rich_text(d) or msg, 'folder': project(d), 'pids': ancestors()}, f)
+            json.dump({'id': key, 'title': title, 'text': rich_text(d) or msg, 'folder': project(d), 'pids': ancestors(), 'name': session_name(d)}, f)
         os.replace(path + '.tmp', path)
         return True
     except (OSError, ValueError):

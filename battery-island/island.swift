@@ -424,13 +424,30 @@ struct Usage: Decodable { let at: Double; let limits: [Limit] }
 struct Reply: Decodable, Identifiable {
     let id: String; let title: String; let text: String; let folder: String
     var pids: [Int]? = nil
+    var name: String? = nil
     var until: Date? = nil
-    enum CodingKeys: String, CodingKey { case id, title, text, folder, pids }
+    var arrived: Date? = nil
+    enum CodingKeys: String, CodingKey { case id, title, text, folder, pids, name }
+}
+
+// What a session is doing right now, written by bling/status.py.
+struct Live: Decodable {
+    let id: String; let state: String; let detail: String; let name: String; let folder: String
+    let pids: [Int]; let transcript: String; let at: Double
+}
+struct Chip: Identifiable {
+    let id: String; let name: String; let status: String; let color: Color
+    let busy: Bool
+    let reply: Reply?   // set once the turn is over
+    let live: Live?
 }
 
 final class Coding: ObservableObject {
+    @Published var live: [Live] = []
+    @Published var hidden: Set<String> = []   // working chips closed with ×, until that turn ends
     @Published var usage: Usage?
-    @Published var replies: [Reply] = []
+    @Published var replies: [Reply] = []   // cards on screen
+    @Published var pending: [Reply] = []   // not handled yet: a chip each once the card is gone
     @Published var hover = false
     @Published var composing: String?   // id of the reply being answered
     @Published var draft = ""
@@ -550,6 +567,62 @@ struct CodingView: View {
     let cancel: () -> Void
     let open: (Reply) -> Void
     let dismiss: (Reply) -> Void
+    let jump: (Live) -> Void
+    var chips: [Chip] {
+        let carded = Set(model.replies.map { $0.id })
+        let busy = model.live.filter { !carded.contains($0.id) && !model.hidden.contains($0.id) }.map { l in
+            Chip(id: l.id, name: l.name, status: l.detail,
+                 color: l.state == "waiting" ? Color(red: 1.0, green: 0.76, blue: 0.28) : claudeOrange,
+                 busy: l.state == "working", reply: nil, live: l)
+        }
+        let done = model.pending.filter { p in !carded.contains(p.id) && !model.live.contains { $0.id == p.id } }.map { r in
+            Chip(id: r.id, name: r.name ?? "Session",
+                 status: r.title.hasPrefix("QUESTION") ? "Asked you something" : r.title.hasPrefix("HEADS") ? "Done, check it" : "Done",
+                 color: Color(red: 0.30, green: 0.87, blue: 0.47), busy: false, reply: r, live: nil)
+        }
+        return Array((done + busy).prefix(12))
+    }
+    var chipsHeight: CGFloat { chips.isEmpty ? 0 : CGFloat((chips.count + 3) / 4) * 48 + 4 }
+
+    var chipGrid: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
+            ForEach(chips) { chip in
+                HStack(spacing: 0) {
+                    Button { if let r = chip.reply { tap(r) } else if let l = chip.live { jump(l) } } label: {
+                        HStack(spacing: 8) {
+                            Circle().fill(chip.color).frame(width: 7, height: 7)
+                                .opacity(chip.busy && Int(model.now.timeIntervalSince1970 * 1.6) % 2 == 0 ? 0.25 : 1)
+                                .animation(.easeInOut(duration: 0.5), value: model.now)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(chip.name).lineLimit(1)
+                                    .font(.system(size: 12, weight: .bold, design: .rounded))
+                                    .foregroundStyle(.white)
+                                Text(chip.status).lineLimit(1)
+                                    .font(.system(size: 11, weight: .medium, design: .rounded))
+                                    .foregroundStyle(.white.opacity(0.6))
+                            }
+                        }
+                        .padding(.leading, 12)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    Button { if let r = chip.reply { dismiss(r) } else { model.hidden.insert(chip.id) } } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(.white.opacity(0.6))
+                            .frame(width: 28, height: 28)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel("Dismiss")
+                }
+                .buttonStyle(.plain)
+                .frame(height: 40)
+                .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.12)))
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 4)
+    }
     // The size of a reply's message when it may be at most `limit` wide.
     func textSize(_ reply: Reply, _ limit: CGFloat) -> CGSize {
         let font = NSFont.systemFont(ofSize: 13)
@@ -563,7 +636,7 @@ struct CodingView: View {
     var width: CGFloat { !model.shown ? notch.width : notch.width + Self.wing * 2 }
     var height: CGFloat {
         if !model.shown { return notch.height }
-        return strip + model.replies.reduce(0) { $0 + rowHeight($1) } + (model.replies.isEmpty ? 0 : 8)
+        return strip + model.replies.reduce(0) { $0 + rowHeight($1) } + (model.replies.isEmpty ? 0 : 8) + chipsHeight
     }
 
     func left(_ limit: Limit) -> String {
@@ -677,6 +750,7 @@ struct CodingView: View {
                             .frame(width: width, height: 40, alignment: .top)
                     }
                 }
+                if model.shown && !chips.isEmpty { chipGrid.frame(width: width, height: chipsHeight, alignment: .top) }
             }
             .frame(width: width, height: height, alignment: .top)
             .background(Color.black)
@@ -746,6 +820,9 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             guard let self = self, let reply = reply else { return }
             if (reply.pids ?? []).isEmpty { self.open(reply); return }
             if self.model.composing != reply.id { self.model.draft = ""; self.model.failed = false }
+            if !self.model.replies.contains(where: { $0.id == reply.id }) {   // opened from its chip
+                self.model.replies.append(reply)
+            }
             self.model.composing = reply.id
             self.panel.makeKeyAndOrderFront(nil)
         } send: { [weak self] reply in
@@ -774,6 +851,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 self.panel.orderOut(nil)
                 self.panel.orderFrontRegardless()
             }
+        } jump: { live in
+            jumpToSession(folder: live.folder, pids: live.pids)
         }
         panel.delegate = self
         panel.contentView = ClickThroughFocus(rootView: view)
@@ -789,15 +868,17 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if self.model.charging != power { self.model.charging = power }
             if ticks % 20 == 0, let data = files.contents(atPath: blingDir + "/usage.json"),
                let usage = try? JSONDecoder().decode(Usage.self, from: data) { self.model.usage = usage }
+            if ticks % 4 == 0 { self.readLive() }
             ticks += 1
             self.collect()
+            self.markSeen()
 
             // Mouse position decides hover and click-through: the empty part of the window never blocks clicks.
             let mouse = NSEvent.mouseLocation
             let height = view.height
             let over = abs(mouse.x - screen.frame.midX) <= view.width / 2 && mouse.y >= screen.frame.maxY - height
             if self.model.hover != over { self.model.hover = over }
-            self.panel.ignoresMouseEvents = !(over && !self.model.replies.isEmpty && self.panel.alphaValue > 0.5)
+            self.panel.ignoresMouseEvents = !(over && !(self.model.replies.isEmpty && view.chips.isEmpty) && self.panel.alphaValue > 0.5)
             try? String(Double(height)).write(toFile: stackDir + "/" + stackName, atomically: true, encoding: .utf8)
         }
         tick()
@@ -823,6 +904,49 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func close(_ reply: Reply) {
         if model.composing == reply.id { model.composing = nil }
         model.replies.removeAll { $0.id == reply.id }
+        model.pending.removeAll { $0.id == reply.id }
+    }
+
+    // Sessions in the middle of a turn. Esc fires no hook, so an interrupted one is spotted in its
+    // transcript; anything silent for 30 minutes is dropped.
+    func readLive() {
+        let folder = blingDir + "/status"
+        var found: [Live] = []
+        for name in ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).sorted() where name.hasSuffix(".json") {
+            let path = folder + "/" + name
+            guard let data = FileManager.default.contents(atPath: path),
+                  let live = try? JSONDecoder().decode(Live.self, from: data) else { continue }
+            var interrupted = false
+            if let file = FileHandle(forReadingAtPath: live.transcript) {
+                let end = (try? file.seekToEnd()) ?? 0
+                try? file.seek(toOffset: end > 1500 ? end - 1500 : 0)
+                let tail = String(decoding: (try? file.readToEnd()) ?? Data(), as: UTF8.self)
+                interrupted = tail.split(separator: "\n").last?.contains("[Request interrupted by user") == true
+                try? file.close()
+            }
+            if interrupted || Date().timeIntervalSince1970 - live.at > 1800 {
+                try? FileManager.default.removeItem(atPath: path)
+                continue
+            }
+            found.append(live)
+        }
+        model.live = found
+        model.hidden.formIntersection(found.map { $0.id })
+        // A new turn started after the reply: that reply has been answered.
+        model.pending.removeAll { p in found.contains { $0.id == p.id && $0.at > (p.arrived?.timeIntervalSince1970 ?? 0) + 2 } }
+    }
+
+    // The claude-usage extension says which terminal is in front. 2s of that counts as handled.
+    func markSeen() {
+        guard !model.pending.isEmpty, let data = FileManager.default.contents(atPath: blingDir + "/looking.json"),
+              let look = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let pid = look["pid"] as? Int, let since = look["since"] as? Double, let at = look["at"] as? Double else { return }
+        let now = Date().timeIntervalSince1970
+        if now - at / 1000 > 3 { return }   // stale: VS Code is not in front
+        let seen = model.pending.filter { reply in
+            (reply.pids ?? []).contains(pid) && now - max(since / 1000, reply.arrived?.timeIntervalSince1970 ?? 0) >= 2
+        }
+        if !seen.isEmpty { model.pending.removeAll { p in seen.contains { $0.id == p.id } } }
     }
 
     func open(_ reply: Reply) {
@@ -843,6 +967,10 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                   var reply = try? JSONDecoder().decode(Reply.self, from: data) else { continue }
             try? FileManager.default.removeItem(atPath: path)
             reply.until = Date().addingTimeInterval(6)
+            reply.arrived = Date()
+            model.pending.removeAll { $0.id == reply.id }
+            model.pending.append(reply)
+            if model.pending.count > 12 { model.pending.removeFirst() }
             model.replies.removeAll { $0.id == reply.id }
             model.replies.append(reply)
             if model.replies.count > 3, let i = model.replies.firstIndex(where: { $0.id != model.composing }) { model.replies.remove(at: i) }

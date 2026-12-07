@@ -455,6 +455,22 @@ async function sendReply() {
     }
 }
 
+/// Tells the island which terminal is in front, so a reply that has been looked at stops
+/// waiting as a chip. Only the focused window writes.
+function watchLooking(context) {
+    let pid, since;
+    const timer = setInterval(async () => {
+        const terminal = vscode.window.state.focused && vscode.window.activeTerminal;
+        const now = terminal ? await terminal.processId : undefined;
+        if (now !== pid) { pid = now; since = Date.now(); }
+        if (!pid || !fs.existsSync(CODING_FLAG)) return;
+        try {
+            fs.writeFileSync(path.join(os.homedir(), 'bling', 'looking.json'), JSON.stringify({ pid, since, at: Date.now() }));
+        } catch (_) { /* the island is optional */ }
+    }, 1000);
+    context.subscriptions.push({ dispose: () => clearInterval(timer) });
+}
+
 function watchFocus(context) {
     if (process.platform !== 'darwin') return;
     const dir = path.join(os.homedir(), 'bling');
@@ -464,6 +480,7 @@ function watchFocus(context) {
         if (name === 'send.json') sendReply();
     });
     context.subscriptions.push({ dispose: () => watcher.close() });
+    watchLooking(context);
 }
 
 function toggleCoding() {
