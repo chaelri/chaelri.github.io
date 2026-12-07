@@ -571,7 +571,7 @@ struct CodingView: View {
             .background(Color.black)
             .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: height > strip ? 32 : 16,
                                               bottomTrailingRadius: height > strip ? 32 : 16, style: .continuous))
-            .overlay(OpenTop(radius: height > strip ? 32 : 16).stroke(claudeOrange, lineWidth: 2).opacity(model.shown ? 1 : 0))
+            .overlay(OpenTop(radius: height > strip ? 32 : 16).stroke(claudeOrange, lineWidth: 2).opacity(model.shown && height == strip ? 1 : 0))
             .shadow(color: .black.opacity(height > strip ? 0.45 : 0), radius: 16, y: 8)
             Spacer(minLength: 0)
         }
