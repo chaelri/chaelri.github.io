@@ -448,8 +448,12 @@ func sendToSession(_ reply: Reply, _ text: String, done: @escaping (Bool) -> Voi
     let body: [String: Any] = ["pids": reply.pids ?? [], "text": text, "at": Date().timeIntervalSince1970 * 1000]
     guard let data = try? JSONSerialization.data(withJSONObject: body),
           (try? data.write(to: URL(fileURLWithPath: path), options: .atomic)) != nil else { return done(false) }
-    DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+    var tries = 0
+    Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { timer in
         let waiting = FileManager.default.fileExists(atPath: path)
+        tries += 1
+        if waiting && tries < 40 { return }
+        timer.invalidate()
         if waiting { try? FileManager.default.removeItem(atPath: path) }
         done(!waiting)
     }
@@ -740,7 +744,11 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             self.model.draft = ""
             self.model.failed = false
             sendToSession(reply, text) { sent in
-                if sent { self.close(reply) } else { self.model.draft = text; self.model.failed = true }
+                if sent {
+                    self.close(reply)
+                    self.panel.orderOut(nil)   // hands the keyboard back to the app underneath
+                    self.panel.orderFrontRegardless()
+                } else { self.model.draft = text; self.model.failed = true }
             }
         } cancel: { [weak self] in
             self?.model.composing = nil
