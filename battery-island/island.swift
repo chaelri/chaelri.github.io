@@ -462,7 +462,7 @@ struct CodingView: View {
     let notch: CGSize
     let tap: (Reply?) -> Void
 
-    static let wing: CGFloat = 144
+    static let wing: CGFloat = 164
 
     // A window that has already reset reads 0 until the next fetch.
     func used(_ limit: Limit?) -> Double? {
@@ -525,11 +525,11 @@ struct CodingView: View {
                         Image(nsImage: agentLogo(codex: false)).resizable().frame(width: 14, height: 14)
                         meter(countdown(limits.first { $0.kind == "session" }), limits.first { $0.kind == "session" })
                     }
-                    .padding(.leading, 20)   // same margin as the right side, so the strip looks centred
+                    .padding(.leading, 16)   // same margin as the right side, so the strip looks centred
                     .frame(width: Self.wing, alignment: .leading)
                     Spacer(minLength: 0)
                     meter("Wk", limits.first { $0.kind == "weekly_all" })
-                        .padding(.trailing, 20)
+                        .padding(.trailing, 16)
                         .frame(width: Self.wing, alignment: .trailing)
                 }
                 .frame(width: width, height: strip)
