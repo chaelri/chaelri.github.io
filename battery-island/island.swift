@@ -1876,6 +1876,7 @@ struct CodingView: View {
     let menuBar: CGFloat
     // A little short of the menu bar, leaving a gap above the app underneath.
     var strip: CGFloat { min(menuBar, notch.height) - 4 }
+    var corner: CGFloat { model.shut ? 13 : height > strip ? 24 : 16 }
     let tap: (Reply?) -> Void
     let send: (Reply) -> Void
     let cancel: () -> Void
@@ -2200,10 +2201,11 @@ struct CodingView: View {
         .lineLimit(1)
     }
 
-    var body: some View {
-        VStack(spacing: 0) {
-            VStack(spacing: 0) {
-              if model.shown && model.shut { ears } else {
+    // ~/bling/island-bottom puts the island on the bottom edge (above the Dock), opening upward.
+    static let atBottom = FileManager.default.fileExists(atPath: NSHomeDirectory() + "/bling/island-bottom")
+    var edge: Alignment { Self.atBottom ? .bottom : .top }
+
+    @ViewBuilder var stripRow: some View {
                 HStack(spacing: 0) {
                     HStack(spacing: 6) {
                         Image(nsImage: agentLogo(codex: false)).resizable().frame(width: 14, height: 14)
@@ -2244,8 +2246,10 @@ struct CodingView: View {
                         .frame(width: Self.wing, alignment: .trailing)
                 }
                 .frame(width: width, height: strip)
+    }
 
-                if !pinned { replyRows }
+    @ViewBuilder var cards: some View {
+        if !pinned { replyRows }
                 if model.shown {
                     VStack(spacing: 4) {
                         if gridShown { chipGrid }
@@ -2254,6 +2258,9 @@ struct CodingView: View {
                     .frame(width: width, height: chipsHeight + (pinned && !model.replies.isEmpty ? model.replies.reduce(4) { $0 + rowHeight($1) } : 0), alignment: .top)
                     .clipped()
                 }
+    }
+
+    @ViewBuilder var drawer: some View {
                 if model.shown, let picker = model.picker {
                     PickList(heading: picker.heading, picks: picker.picks, choose: choose) { model.picker = nil }
                         .frame(width: width, height: PickList.height(picker.picks.count))
@@ -2263,10 +2270,17 @@ struct CodingView: View {
                         .frame(width: width, height: Self.chatHeight)
                         .id(session.id)
                 }
-              }
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            VStack(spacing: 0) {
+              if model.shown && model.shut { ears }
+              else if Self.atBottom { drawer; cards; stripRow }
+              else { stripRow; cards; drawer }
             }
-            .frame(width: width, height: height, alignment: .top)
-            .overlay(alignment: .top) {
+            .frame(width: width, height: height, alignment: edge)
+            .overlay(alignment: edge) {
                 Color.clear.frame(width: model.shut ? width : notch.width, height: notch.height)
                     .contentShape(Rectangle())
                     .onTapGesture(perform: toggle)
@@ -2274,13 +2288,12 @@ struct CodingView: View {
                     .accessibilityAddTraits(.isButton)
             }
             .background(Color.black)
-            .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: model.shut ? 13 : height > strip ? 24 : 16,
-                                              bottomTrailingRadius: model.shut ? 13 : height > strip ? 24 : 16, style: .continuous))
-            .shadow(color: .black.opacity(!model.shut && height > strip ? 0.45 : 0), radius: 16, y: 8)
+            .clipShape(UnevenRoundedRectangle(topLeadingRadius: Self.atBottom ? corner : 0, bottomLeadingRadius: Self.atBottom ? 0 : corner,
+                                              bottomTrailingRadius: Self.atBottom ? 0 : corner, topTrailingRadius: Self.atBottom ? corner : 0, style: .continuous))
+            .shadow(color: .black.opacity(!model.shut && height > strip ? 0.45 : 0), radius: 16, y: Self.atBottom ? -8 : 8)
             .offset(x: shift)
-            Spacer(minLength: 0)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: edge)
         .animation(.spring(response: 0.42, dampingFraction: 0.75), value: height)
         .animation(.spring(response: 0.42, dampingFraction: 0.75), value: width)
     }
@@ -2329,8 +2342,10 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             notch = CGSize(width: screen.frame.width - l.width - r.width, height: screen.safeAreaInsets.top)
         }
         let size = CGSize(width: notch.width + CodingView.wing * 2 + 40, height: screen.frame.height * 0.9)
-        panel = KeyPanel(contentRect: NSRect(x: screen.frame.midX - size.width / 2, y: screen.frame.maxY - size.height,
-                                            width: size.width, height: size.height),
+        let tall = CodingView.atBottom ? min(size.height, screen.visibleFrame.height) : size.height
+        panel = KeyPanel(contentRect: NSRect(x: screen.frame.midX - size.width / 2,
+                                            y: CodingView.atBottom ? screen.visibleFrame.minY : screen.frame.maxY - tall,
+                                            width: size.width, height: tall),
                         styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.level = .screenSaver
         panel.isOpaque = false
@@ -2439,12 +2454,12 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             // Mouse position decides hover and click-through: the empty part of the window never blocks clicks.
             let mouse = NSEvent.mouseLocation
             let height = view.height
-            let over = abs(mouse.x - screen.frame.midX - view.shift) <= view.width / 2 && mouse.y >= screen.frame.maxY - height
+            let over = abs(mouse.x - screen.frame.midX - view.shift) <= view.width / 2 && (CodingView.atBottom ? mouse.y <= screen.visibleFrame.minY + height : mouse.y >= screen.frame.maxY - height)
             if self.model.hover != over { self.model.hover = over }
             ReturnKey.action = { [weak self] in if let self = self, let reply = self.model.replies.last { self.close(reply) } }
             let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown)
             ReturnKey.hold((over || idle > 2) && !self.model.shut && !self.model.replies.isEmpty && self.model.composing == nil && self.model.viewing == nil)
-            try? String(Double(height)).write(toFile: stackDir + "/" + stackName, atomically: true, encoding: .utf8)
+            try? String(Double(CodingView.atBottom ? 0 : height)).write(toFile: stackDir + "/" + stackName, atomically: true, encoding: .utf8)
         }
         tick()
         Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { _ in tick() }
@@ -2452,7 +2467,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
             guard let self = self else { return }
             let mouse = NSEvent.mouseLocation
-            let over = abs(mouse.x - screen.frame.midX - view.shift) <= view.width / 2 && mouse.y >= screen.frame.maxY - view.height
+            let over = abs(mouse.x - screen.frame.midX - view.shift) <= view.width / 2 && (CodingView.atBottom ? mouse.y <= screen.visibleFrame.minY + view.height : mouse.y >= screen.frame.maxY - view.height)
             if self.panel.ignoresMouseEvents == over { self.panel.ignoresMouseEvents = !over }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { self.model.shown = true }

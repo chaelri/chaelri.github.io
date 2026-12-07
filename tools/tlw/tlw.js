@@ -46,7 +46,7 @@
       ${C.holds ? `<p><b>Holds it back:</b> ${C.holds}</p>` : ""}${C.next ? `<p><b>Next:</b> ${C.next}</p>` : ""}</div>`; })() : "";
   panel.innerHTML = conf + `<h2>your answer</h2>
     <p class="tlw-sel" id="tlwSel">Nothing picked yet.</p>
-    <textarea id="tlwNote" placeholder="Anything to add or change (optional)"></textarea>
+    <textarea id="tlwNote" placeholder="Anything to add or change. Enter sends, Shift+Enter for a new line."></textarea>
     <div class="tlw-row"><button id="tlwSend" disabled>submit to Claude</button><span id="tlwMsg"></span></div>`;
   const drawer = document.body.hasAttribute("data-tlw-drawer");
   (drawer ? document.body : document.querySelector(".wrap") || document.body).appendChild(panel);
@@ -84,6 +84,12 @@
     refresh();
   });
   note.addEventListener("input", refresh);
+  // Enter sends, Shift+Enter is a new line (Charlie, 2026-12-08).
+  note.addEventListener("keydown", e => {
+    if (e.key !== "Enter" || e.shiftKey || e.isComposing) return;
+    e.preventDefault();
+    if (!send.disabled) send.click();
+  });
   send.addEventListener("click", async () => {
     send.disabled = true; msg.textContent = "sending";
     const picked = btns().filter(b => picks.has(b.dataset.pick)).map(b => ({ id: b.dataset.pick, label: label(b) }));
