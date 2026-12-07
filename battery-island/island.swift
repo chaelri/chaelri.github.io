@@ -1441,7 +1441,12 @@ struct CodingView: View {
         return Array(out.filter { model.hidden[$0.id] == nil }.prefix(12))
     }
     var dropped: Bool { model.shown && !model.shut }
-    var chipsHeight: CGFloat { dropped ? CGFloat((chips.count + 4) / 4) * 48 + 8 : 0 }
+    // With no sessions the + sits in the top strip, not in a row of its own (unless it has a failure to report).
+    var gridShown: Bool { dropped && (!chips.isEmpty || model.newFailed) }
+    var chipsHeight: CGFloat { gridShown ? CGFloat((chips.count + 4) / 4) * 48 + 8 : 0 }
+    // Closed with no sessions there is no right ear, so the black sits off centre by half an ear.
+    var bareEar: Bool { model.shown && model.shut && chips.isEmpty }
+    var shift: CGFloat { bareEar ? -20 : 0 }
 
     // A click on the notch opens and closes the island. Closed, only two small ears stay out.
     func toggle() {
@@ -1458,12 +1463,14 @@ struct CodingView: View {
             Image(nsImage: agentLogo(codex: false)).resizable().frame(width: 14, height: 14)
                 .frame(width: 40)
             Spacer(minLength: 0)
-            HStack(spacing: 3) {
-                ForEach(Array(chips.prefix(4))) { chip in
-                    Circle().fill(chip.busy ? claudeOrange : chip.color).frame(width: 6, height: 6)
+            if !chips.isEmpty {
+                HStack(spacing: 3) {
+                    ForEach(Array(chips.prefix(4))) { chip in
+                        Circle().fill(chip.busy ? claudeOrange : chip.color).frame(width: 6, height: 6)
+                    }
                 }
+                .frame(width: 40)
             }
-            .frame(width: 40)
         }
         .frame(width: width, height: notch.height)
     }
@@ -1613,7 +1620,7 @@ struct CodingView: View {
     static let tallest: CGFloat = 420   // most height one message may take
     func rowHeight(_ reply: Reply) -> CGFloat { min(textSize(reply, width - (pinned ? 122 : 98)).height.rounded(.up) + 4, Self.tallest) + (pinned ? 50 : 34) + (model.composing == reply.id ? composer : 0) }
 
-    var width: CGFloat { !model.shown ? notch.width : model.shut ? notch.width + 80 : notch.width + Self.wing * 2 }
+    var width: CGFloat { !model.shown ? notch.width : model.shut ? notch.width + (chips.isEmpty ? 40 : 80) : notch.width + Self.wing * 2 }
     var height: CGFloat {
         if !model.shown || model.shut { return notch.height }
         return strip + model.replies.reduce(0) { $0 + rowHeight($1) } + (model.replies.isEmpty ? 0 : 8) + chipsHeight
@@ -1688,6 +1695,17 @@ struct CodingView: View {
                     .frame(width: Self.wing, alignment: .leading)
                     Spacer(minLength: 0)
                     HStack(spacing: 10) {
+                        if chips.isEmpty {
+                            Button(action: newSession) {
+                                Image(systemName: "plus").font(.system(size: 12, weight: .bold)).foregroundStyle(claudeOrange)
+                                    .frame(width: 22, height: 22)
+                                    .background(Circle().fill(.white.opacity(0.12)))
+                                    .contentShape(Circle())
+                            }
+                            .buttonStyle(.plain)
+                            .help("New session")
+                            .accessibilityLabel("New session")
+                        }
                         meter("Weekly Limit", limits.first { $0.kind == "weekly_all" }, bar: false)
                         batteryView
                     }
@@ -1699,7 +1717,7 @@ struct CodingView: View {
                 if !pinned { replyRows }
                 if model.shown {
                     VStack(spacing: 4) {
-                        if dropped { chipGrid }
+                        if gridShown { chipGrid }
                         if pinned && !model.replies.isEmpty { replyRows }
                     }
                     .frame(width: width, height: chipsHeight + (pinned && !model.replies.isEmpty ? model.replies.reduce(4) { $0 + rowHeight($1) } : 0), alignment: .top)
@@ -1724,6 +1742,7 @@ struct CodingView: View {
             .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: model.shut ? 13 : height > strip ? 24 : 16,
                                               bottomTrailingRadius: model.shut ? 13 : height > strip ? 24 : 16, style: .continuous))
             .shadow(color: .black.opacity(!model.shut && height > strip ? 0.45 : 0), radius: 16, y: 8)
+            .offset(x: shift)
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -1869,7 +1888,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             // Mouse position decides hover and click-through: the empty part of the window never blocks clicks.
             let mouse = NSEvent.mouseLocation
             let height = view.height
-            let over = abs(mouse.x - screen.frame.midX) <= view.width / 2 && mouse.y >= screen.frame.maxY - height
+            let over = abs(mouse.x - screen.frame.midX - view.shift) <= view.width / 2 && mouse.y >= screen.frame.maxY - height
             if self.model.hover != over { self.model.hover = over }
             try? String(Double(height)).write(toFile: stackDir + "/" + stackName, atomically: true, encoding: .utf8)
         }
@@ -1879,7 +1898,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
             guard let self = self else { return }
             let mouse = NSEvent.mouseLocation
-            let over = abs(mouse.x - screen.frame.midX) <= view.width / 2 && mouse.y >= screen.frame.maxY - view.height
+            let over = abs(mouse.x - screen.frame.midX - view.shift) <= view.width / 2 && mouse.y >= screen.frame.maxY - view.height
             if self.panel.ignoresMouseEvents == over { self.panel.ignoresMouseEvents = !over }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { self.model.shown = true }
