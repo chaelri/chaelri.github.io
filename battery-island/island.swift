@@ -512,6 +512,45 @@ func saved(_ blocks: [[String: Any]], _ id: String) -> [String] {
     }
 }
 
+// The island is never the active app, and macOS ignores cursor changes from the background
+// unless the window server is told otherwise.
+@_silgen_name("_CGSDefaultConnection") func defaultConnection() -> Int32
+@_silgen_name("CGSSetConnectionProperty") @discardableResult
+func setConnectionProperty(_ cid: Int32, _ target: Int32, _ key: CFString, _ value: CFTypeRef) -> Int32
+
+// Is this point (in a Menlo 12 text laid out this wide) on one of the first `count` image tags?
+func onImageTag(_ text: String, _ count: Int, _ width: CGFloat, _ point: CGPoint) -> Bool {
+    let storage = NSTextStorage(string: text, attributes: [.font: NSFont(name: "Menlo", size: 12)!])
+    let layout = NSLayoutManager(), box = NSTextContainer(size: CGSize(width: width + 0.5, height: 100_000))
+    box.lineFragmentPadding = 0
+    layout.addTextContainer(box); storage.addLayoutManager(layout)
+    let tags = (try? NSRegularExpression(pattern: "\\[Image #\\d+\\]"))?.matches(in: text, range: NSRange(location: 0, length: storage.length)) ?? []
+    return tags.prefix(count).contains { tag in
+        var hit = false
+        let glyphs = layout.glyphRange(forCharacterRange: tag.range, actualCharacterRange: nil)
+        layout.enumerateEnclosingRects(forGlyphRange: glyphs, withinSelectedGlyphRange: NSRange(location: NSNotFound, length: 0), in: box) { rect, _ in
+            if rect.contains(point) { hit = true }
+        }
+        return hit
+    }
+}
+
+// The hand cursor while the pointer is on an image tag.
+struct TagCursor: ViewModifier {
+    let text: String, count: Int
+    @State private var width: CGFloat = 0
+    func body(content: Content) -> some View {
+        content
+            .background(GeometryReader { box in
+                Color.clear.onAppear { width = box.size.width }.onChange(of: box.size.width) { width = box.size.width }
+            })
+            .onContinuousHover { phase in
+                if case .active(let point) = phase, count > 0, onImageTag(text, count, width, point) { NSCursor.pointingHand.set() }
+                else { NSCursor.arrow.set() }
+            }
+    }
+}
+
 // Your message with each [Image #n] tag turned into a link to its picture.
 func tagged(_ message: Message) -> AttributedString {
     var out = styled(message.text), from = out.startIndex
@@ -672,6 +711,7 @@ struct MessageView: View {
                             if let i = Int(url.absoluteString.dropFirst("island-image:".count)), message.images.indices.contains(i) { Viewer.show(message.images[i]) }
                             return .handled
                         })
+                        .modifier(TagCursor(text: message.text, count: message.images.count))
                         .padding(.horizontal, 12).padding(.vertical, 8)
                         .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.14)))
                     if message.kind == .read {
@@ -1694,6 +1734,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let inbox = blingDir + "/replies"
 
     func applicationDidFinishLaunching(_ note: Notification) {
+        setConnectionProperty(defaultConnection(), defaultConnection(), "SetsCursorInBackground" as CFString, kCFBooleanTrue)
         // Every VS Code window may try to start it: one copy only.
         if let old = try? String(contentsOfFile: pidFile, encoding: .utf8), let pid = pid_t(old), pid > 0, kill(pid, 0) == 0 { exit(0) }
         let files = FileManager.default
