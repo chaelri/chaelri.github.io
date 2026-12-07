@@ -465,6 +465,29 @@ func turnLine(_ id: String, _ ms: Double, _ stamp: String) -> String {
     }
     return line
 }
+// When the turn in progress began, and the tokens Claude has written in it.
+func turnSoFar(_ path: String) -> (start: Double?, tokens: Int) {
+    guard let file = FileHandle(forReadingAtPath: path) else { return (nil, 0) }
+    defer { try? file.close() }
+    let end = (try? file.seekToEnd()) ?? 0
+    try? file.seek(toOffset: end > 600_000 ? end - 600_000 : 0)
+    let iso = ISO8601DateFormatter()
+    iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+    var tokens: [String: Int] = [:]   // a reply is written over several lines, each with its total
+    for line in String(decoding: (try? file.readToEnd()) ?? Data(), as: UTF8.self).split(separator: "\n").reversed() {
+        guard line.contains("\"output_tokens\"") || line.contains("\"promptId\""),
+              let row = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
+              row["isSidechain"] as? Bool != true, let message = row["message"] as? [String: Any] else { continue }
+        if row["type"] as? String == "assistant", let id = message["id"] as? String,
+           let n = (message["usage"] as? [String: Any])?["output_tokens"] as? Int {
+            tokens[id] = max(tokens[id] ?? 0, n)
+        } else if row["type"] as? String == "user", row["isMeta"] as? Bool != true,
+                  !((message["content"] as? [[String: Any]])?.contains { $0["type"] as? String == "tool_result" } ?? false) {
+            return ((row["timestamp"] as? String).flatMap { iso.date(from: $0)?.timeIntervalSince1970 }, tokens.values.reduce(0, +))
+        }
+    }
+    return (nil, tokens.values.reduce(0, +))
+}
 // The terminal's font.
 func term(_ size: CGFloat) -> Font { .custom("Menlo", size: size) }
 
@@ -857,17 +880,22 @@ struct ChatView: View {
                 .onChange(of: model.messages) { DispatchQueue.main.async { scroll.scrollTo("end", anchor: .bottom) } }
             }
             if let l = working {
-                let seconds = max(0, Int(model.now.timeIntervalSince1970 - l.at))
+                // As the terminal puts it: verb, then time, tokens and what it is on.
+                let turn = turnSoFar(session.transcript)
+                let seconds = max(0, Int(model.now.timeIntervalSince1970 - (turn.start ?? l.at)))
+                let verbs = ["Spelunking", "Churning", "Brewing", "Cogitating", "Baking", "Cooking", "Crunching", "Clauding"]
+                let verb = verbs[Int(turn.start ?? l.at) % verbs.count]
+                var parts = [seconds < 60 ? "\(seconds)s" : "\(seconds / 60)m \(seconds % 60)s"]
+                if turn.tokens > 0 { parts.append("↓ " + (turn.tokens < 1000 ? "\(turn.tokens)" : String(format: "%.1fk", Double(turn.tokens) / 1000)) + " tokens") }
+                parts.append(l.detail.prefix(1).lowercased() + l.detail.dropFirst())
                 HStack(spacing: 8) {
-                    Spinner(size: 14)
-                    Text(l.detail).lineLimit(1).foregroundStyle(claudeOrange)
+                    Spinner(size: 12)
+                    Text(verb + "…").foregroundStyle(claudeOrange).fixedSize()
+                    Text("(" + parts.joined(separator: " · ") + ")").foregroundStyle(.white.opacity(0.5)).lineLimit(1)
                     Spacer(minLength: 0)
-                    Text(String(format: "%d:%02d", seconds / 60, seconds % 60)).monospacedDigit().foregroundStyle(.white.opacity(0.7))
                 }
                 .font(term(12))
-                .padding(.horizontal, 12)
-                .frame(height: 32)
-                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(claudeOrange.opacity(0.16)))
+                .frame(height: 20)
             }
             if !queued.isEmpty { queueList }
             // Typed text plus Return into a permission prompt would answer it, so no box while one is up.
