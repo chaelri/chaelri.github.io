@@ -112,6 +112,7 @@ chaelri.github.io/
 
 When Charlie says...
 
+- **Valorant / Riot won't connect (PLDT)** → `tools/riot-warp/README.md`. The fix is Cloudflare WARP via `tools/riot-warp/setup.ps1`, not DNS changes.
 - **"create an agent for X"** → see `knowledge/cockpit/AGENTS.md` "Create an Agent" section. Decide: built-in, custom subagent, or cockpit mode.
 - **"create a hook for X"** → see `knowledge/cockpit/HOOKS.md` "Create a Hook" section. Identify event, write script, register in `.claude/settings.json`.
 - **"make a cockpit mode for X"** → write `cockpit/modes/<name>.json`, follow existing modes in `cockpit/modes/` for shape.
