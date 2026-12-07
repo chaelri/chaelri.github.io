@@ -1317,7 +1317,8 @@ final class Coding: ObservableObject {
     @Published var fieldHeight: CGFloat = 52
     @Published var outbox: [Sent] = []   // shown at once, until the transcript has it
     var peeking = false   // opened by a reply while hidden; hides again after
-    @Published var shut = FileManager.default.fileExists(atPath: blingDir + "/island-shut")   // closed by a click on the notch
+    @Published var shut = true   // tucked at the notch until pointed at
+    var hoverTicks = 0, awayTicks = 0, rested = true   // rested: the pointer has left since the island was last tucked by a click
     @Published var failed = false
     @Published var shown = false
     @Published var now = Date()
@@ -1876,7 +1877,6 @@ struct CodingView: View {
     let menuBar: CGFloat
     // A little short of the menu bar, leaving a gap above the app underneath.
     var strip: CGFloat { min(menuBar, notch.height) - 4 }
-    var corner: CGFloat { model.shut ? 13 : height > strip ? 24 : 16 }
     let tap: (Reply?) -> Void
     let send: (Reply) -> Void
     let cancel: () -> Void
@@ -1947,33 +1947,27 @@ struct CodingView: View {
     var bareEar: Bool { model.shown && model.shut && chips.isEmpty }
     var shift: CGFloat { bareEar ? -20 : 0 }
 
-    // A click on the notch opens and closes the island. Closed, only two small ears stay out.
+    // Pointing at the notch opens the island and leaving tucks it away; a click does either at once.
     func toggle() {
         model.peeking = false   // first: closing the chat must not hide it a second time
         if !model.shut && model.viewing != nil { closeChat() }
         model.composing = nil
         model.picker = nil
         model.shut.toggle()
-        let flag = blingDir + "/island-shut"
-        if model.shut { FileManager.default.createFile(atPath: flag, contents: nil) }
-        else { try? FileManager.default.removeItem(atPath: flag) }
+        model.peeking = !model.shut
+        if model.shut { model.rested = false }   // stays tucked until the pointer comes back
     }
 
+    // Tucked: nothing but a lip under the notch with one light per session.
     var ears: some View {
-        HStack(spacing: 0) {
-            Image(nsImage: agentLogo(codex: false)).resizable().frame(width: 14, height: 14)
-                .frame(width: 40)
-            Spacer(minLength: 0)
-            if !chips.isEmpty {
-                HStack(spacing: 3) {
-                    ForEach(Array(chips.prefix(4))) { chip in
-                        Circle().fill(chip.busy ? claudeOrange : chip.color).frame(width: 6, height: 6)
-                    }
-                }
-                .frame(width: 40)
+        HStack(spacing: 4) {
+            if chips.isEmpty { Capsule().fill(.white.opacity(0.3)).frame(width: 24, height: 3) }
+            ForEach(Array(chips.prefix(5))) { chip in
+                Capsule().fill(chip.busy ? claudeOrange : chip.color).frame(width: 16, height: 3)
             }
         }
-        .frame(width: width, height: notch.height)
+        .padding(.bottom, 2)
+        .frame(width: width, height: notch.height + 6, alignment: .bottom)
     }
 
     func newHere(_ folder: String, resume: String? = nil) {
@@ -2143,9 +2137,10 @@ struct CodingView: View {
     static let tallest: CGFloat = 420   // most height one message may take
     func rowHeight(_ reply: Reply) -> CGFloat { min(textSize(reply, width - (pinned ? 130 : 98)).height.rounded(.up) + 4, Self.tallest) + (pinned ? 58 : 44) + (model.composing == reply.id ? composer : 0) }
 
-    var width: CGFloat { !model.shown ? notch.width : model.shut ? notch.width + (chips.isEmpty ? 40 : 80) : notch.width + Self.wing * 2 }
+    var width: CGFloat { !model.shown ? notch.width : model.shut ? notch.width : notch.width + Self.wing * 2 }
     var height: CGFloat {
-        if !model.shown || model.shut { return notch.height }
+        if !model.shown { return notch.height }
+        if model.shut { return notch.height + 6 }
         return strip + model.replies.reduce(0) { $0 + rowHeight($1) } + (model.replies.isEmpty ? 0 : 8) + chipsHeight
             + (model.viewing == nil ? 0 : Self.chatHeight)
             + (model.picker.map { PickList.height($0.picks.count) } ?? 0)
@@ -2201,11 +2196,10 @@ struct CodingView: View {
         .lineLimit(1)
     }
 
-    // ~/bling/island-bottom puts the island on the bottom edge (above the Dock), opening upward.
-    static let atBottom = FileManager.default.fileExists(atPath: NSHomeDirectory() + "/bling/island-bottom")
-    var edge: Alignment { Self.atBottom ? .bottom : .top }
-
-    @ViewBuilder var stripRow: some View {
+    var body: some View {
+        VStack(spacing: 0) {
+            VStack(spacing: 0) {
+              if model.shown && model.shut { ears } else {
                 HStack(spacing: 0) {
                     HStack(spacing: 6) {
                         Image(nsImage: agentLogo(codex: false)).resizable().frame(width: 14, height: 14)
@@ -2246,10 +2240,8 @@ struct CodingView: View {
                         .frame(width: Self.wing, alignment: .trailing)
                 }
                 .frame(width: width, height: strip)
-    }
 
-    @ViewBuilder var cards: some View {
-        if !pinned { replyRows }
+                if !pinned { replyRows }
                 if model.shown {
                     VStack(spacing: 4) {
                         if gridShown { chipGrid }
@@ -2258,9 +2250,6 @@ struct CodingView: View {
                     .frame(width: width, height: chipsHeight + (pinned && !model.replies.isEmpty ? model.replies.reduce(4) { $0 + rowHeight($1) } : 0), alignment: .top)
                     .clipped()
                 }
-    }
-
-    @ViewBuilder var drawer: some View {
                 if model.shown, let picker = model.picker {
                     PickList(heading: picker.heading, picks: picker.picks, choose: choose) { model.picker = nil }
                         .frame(width: width, height: PickList.height(picker.picks.count))
@@ -2270,30 +2259,24 @@ struct CodingView: View {
                         .frame(width: width, height: Self.chatHeight)
                         .id(session.id)
                 }
-    }
-
-    var body: some View {
-        VStack(spacing: 0) {
-            VStack(spacing: 0) {
-              if model.shown && model.shut { ears }
-              else if Self.atBottom { drawer; cards; stripRow }
-              else { stripRow; cards; drawer }
+              }
             }
-            .frame(width: width, height: height, alignment: edge)
-            .overlay(alignment: edge) {
-                Color.clear.frame(width: model.shut ? width : notch.width, height: notch.height)
+            .frame(width: width, height: height, alignment: .top)
+            .overlay(alignment: .top) {
+                Color.clear.frame(width: model.shut ? width : notch.width, height: model.shut ? notch.height + 6 : notch.height)
                     .contentShape(Rectangle())
                     .onTapGesture(perform: toggle)
                     .accessibilityLabel(model.shut ? "Open island" : "Close island")
                     .accessibilityAddTraits(.isButton)
             }
             .background(Color.black)
-            .clipShape(UnevenRoundedRectangle(topLeadingRadius: Self.atBottom ? corner : 0, bottomLeadingRadius: Self.atBottom ? 0 : corner,
-                                              bottomTrailingRadius: Self.atBottom ? 0 : corner, topTrailingRadius: Self.atBottom ? corner : 0, style: .continuous))
-            .shadow(color: .black.opacity(!model.shut && height > strip ? 0.45 : 0), radius: 16, y: Self.atBottom ? -8 : 8)
+            .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: model.shut ? 13 : height > strip ? 24 : 16,
+                                              bottomTrailingRadius: model.shut ? 13 : height > strip ? 24 : 16, style: .continuous))
+            .shadow(color: .black.opacity(!model.shut && height > strip ? 0.45 : 0), radius: 16, y: 8)
             .offset(x: shift)
+            Spacer(minLength: 0)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: edge)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .animation(.spring(response: 0.42, dampingFraction: 0.75), value: height)
         .animation(.spring(response: 0.42, dampingFraction: 0.75), value: width)
     }
@@ -2323,6 +2306,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     var panel: NSPanel!
     var ding: NSSound?
     var heldUntil = Date.distantPast
+    var holdOpen = Date.distantPast   // a question just arrived: show it before tucking
     let pidFile = blingDir + "/coding.pid"
     let inbox = blingDir + "/replies"
 
@@ -2342,10 +2326,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             notch = CGSize(width: screen.frame.width - l.width - r.width, height: screen.safeAreaInsets.top)
         }
         let size = CGSize(width: notch.width + CodingView.wing * 2 + 40, height: screen.frame.height * 0.9)
-        let tall = CodingView.atBottom ? min(size.height, screen.visibleFrame.height) : size.height
-        panel = KeyPanel(contentRect: NSRect(x: screen.frame.midX - size.width / 2,
-                                            y: CodingView.atBottom ? screen.visibleFrame.minY : screen.frame.maxY - tall,
-                                            width: size.width, height: tall),
+        panel = KeyPanel(contentRect: NSRect(x: screen.frame.midX - size.width / 2, y: screen.frame.maxY - size.height,
+                                            width: size.width, height: size.height),
                         styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.level = .screenSaver
         panel.isOpaque = false
@@ -2424,6 +2406,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             guard let self = self else { return }
             self.model.asks.append(ask)
             self.model.shut = false
+            self.holdOpen = Date().addingTimeInterval(8)
         }
         Headless.shared.onGone = { [weak self] pid, id in
             self?.model.asks.removeAll { $0.pid == pid && (id == nil || $0.id == id) }
@@ -2454,12 +2437,12 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             // Mouse position decides hover and click-through: the empty part of the window never blocks clicks.
             let mouse = NSEvent.mouseLocation
             let height = view.height
-            let over = abs(mouse.x - screen.frame.midX - view.shift) <= view.width / 2 && (CodingView.atBottom ? mouse.y <= screen.visibleFrame.minY + height : mouse.y >= screen.frame.maxY - height)
+            let over = abs(mouse.x - screen.frame.midX - view.shift) <= view.width / 2 && mouse.y >= screen.frame.maxY - height
             if self.model.hover != over { self.model.hover = over }
             ReturnKey.action = { [weak self] in if let self = self, let reply = self.model.replies.last { self.close(reply) } }
             let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown)
             ReturnKey.hold((over || idle > 2) && !self.model.shut && !self.model.replies.isEmpty && self.model.composing == nil && self.model.viewing == nil)
-            try? String(Double(CodingView.atBottom ? 0 : height)).write(toFile: stackDir + "/" + stackName, atomically: true, encoding: .utf8)
+            try? String(Double(height)).write(toFile: stackDir + "/" + stackName, atomically: true, encoding: .utf8)
         }
         tick()
         Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { _ in tick() }
@@ -2467,8 +2450,17 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
             guard let self = self else { return }
             let mouse = NSEvent.mouseLocation
-            let over = abs(mouse.x - screen.frame.midX - view.shift) <= view.width / 2 && (CodingView.atBottom ? mouse.y <= screen.visibleFrame.minY + view.height : mouse.y >= screen.frame.maxY - view.height)
+            let over = abs(mouse.x - screen.frame.midX - view.shift) <= view.width / 2 && mouse.y >= screen.frame.maxY - view.height
             if self.panel.ignoresMouseEvents == over { self.panel.ignoresMouseEvents = !over }
+            let model = self.model
+            if !over { model.rested = true }
+            // A short rest on the notch opens it, so passing through to the menu bar does not.
+            model.hoverTicks = over && model.shut && model.rested ? model.hoverTicks + 1 : 0
+            if model.hoverTicks >= 3 { model.shut = false; model.peeking = true }
+            let busy = !model.replies.isEmpty || model.viewing != nil || model.picker != nil || model.composing != nil
+                || model.awaiting != nil || Date() < self.holdOpen
+            model.awayTicks = !over && !model.shut && !busy ? model.awayTicks + 1 : 0
+            if model.awayTicks >= 12 { model.peeking = false; model.shut = true }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { self.model.shown = true }
     }
@@ -2500,6 +2492,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         model.replies.removeAll { $0.id == session.id }
         model.viewing = session
         model.picker = nil
+        if model.shut { model.shut = false; model.peeking = true }
         refreshHistory()
         panel.makeKeyAndOrderFront(nil)
     }
