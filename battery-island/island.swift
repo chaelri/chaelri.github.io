@@ -677,6 +677,7 @@ final class Coding: ObservableObject {
     @Published var draft = ""
     @Published var images: [String] = []   // pasted pictures waiting to go with the draft
     @Published var fieldHeight: CGFloat = 52
+    @Published var outbox: [Sent] = []   // shown at once, until the transcript has it
     @Published var collapsed = FileManager.default.fileExists(atPath: blingDir + "/chips-collapsed")
     @Published var failed = false
     @Published var shown = false
@@ -794,6 +795,10 @@ struct ChatView: View {
                             if run.tools { ToolRun(messages: run.messages, live: working != nil && run.id == runs.last?.id) }
                             else { MessageView(message: run.messages[0]) }
                         }
+                        ForEach(model.outbox.filter { $0.session == session.id }) { sent in
+                            MessageView(message: Message(id: sent.id.uuidString, kind: .me, text: sent.text.isEmpty ? "Image" : sent.text))
+                                .opacity(0.6)
+                        }
                         Color.clear.frame(height: 1).id("end")
                     }
                     .padding(.trailing, 12)   // clear of the scrollbar
@@ -801,6 +806,7 @@ struct ChatView: View {
                 .defaultScrollAnchor(.bottom)
                 .overlay { if model.messages.isEmpty { Welcome(session: session) } }
                 .onAppear { DispatchQueue.main.async { scroll.scrollTo("end", anchor: .bottom) } }
+                .onChange(of: model.outbox.count) { DispatchQueue.main.async { scroll.scrollTo("end", anchor: .bottom) } }
                 .onChange(of: model.messages) { DispatchQueue.main.async { scroll.scrollTo("end", anchor: .bottom) } }
             }
             if let l = working {
@@ -1110,6 +1116,21 @@ final class Viewer: NSImageView {
         panel.orderFrontRegardless()
         window = panel
     }
+}
+
+struct Sent: Identifiable {
+    let id = UUID()
+    let session: String
+    let text: String
+    let before: Int   // copies of it already in the chat when it was sent
+}
+
+// How often this text was said by you, ignoring the picture numbers Claude Code gives out.
+func copies(of text: String, in messages: [Message]) -> Int {
+    func bare(_ s: String) -> String {
+        s.replacingOccurrences(of: "\\[Image #\\d+\\]", with: "", options: .regularExpression).filter { !$0.isWhitespace }
+    }
+    return messages.filter { [.me, .read, .queued].contains($0.kind) && bare($0.text) == bare(text) }.count
 }
 
 // What Claude Code prints when it opens, for a session with nothing said yet.
@@ -1607,7 +1628,10 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             self.model.images = []
             self.model.failed = false
             let to = Reply(id: session.id, title: "", text: "", folder: session.folder, pids: session.pids)
+            let echo = Sent(session: session.id, text: text, before: copies(of: text, in: self.model.messages))
+            self.model.outbox.append(echo)
             sendToSession(to, text, images) { sent in
+                if !sent { self.model.outbox.removeAll { $0.id == echo.id } }
                 if sent { self.model.pending.removeAll { $0.id == session.id } }   // its working chip takes over
                 else { if self.model.draft.isEmpty { self.model.draft = text; self.model.images = images }; self.model.failed = true }
             }
@@ -1673,7 +1697,10 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         DispatchQueue.global(qos: .userInitiated).async {
             let messages = history(session.transcript)
             DispatchQueue.main.async {
-                if self.model.viewing?.id == session.id && messages != self.model.messages { self.model.messages = messages }
+                if self.model.viewing?.id == session.id && messages != self.model.messages {
+                    self.model.messages = messages
+                    self.model.outbox.removeAll { $0.session == session.id && copies(of: $0.text, in: messages) > $0.before }
+                }
             }
         }
     }
