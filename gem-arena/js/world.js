@@ -8,7 +8,7 @@ document.getElementById('stage').prepend(renderer.domElement);
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x0b1220);scene.fog=new THREE.Fog(0x0b1220,55,110);
 const camera=new THREE.PerspectiveCamera(30,VW()/VH(),1,300);
 // soft glow on gem highlights, slashes and blasts
-const composer=new EffectComposer(renderer,new THREE.WebGLRenderTarget(VW(),VH(),{type:THREE.HalfFloatType,stencilBuffer:true,samples:MOB?0:4})); /* MSAA on desktop (bloom target skipped it = jaggies) */ // stencil: boss outline
+const composer=new EffectComposer(renderer,new THREE.WebGLRenderTarget(VW(),VH(),{type:THREE.HalfFloatType,stencilBuffer:true,samples:MOB&&!APP?0:4})); /* MSAA on desktop (bloom target skipped it = jaggies) */ // stencil: boss outline
 composer.addPass(new RenderPass(scene,camera));
 const bloom=new UnrealBloomPass(new THREE.Vector2(VW(),VH()),.22,.4,.9);{const bs=bloom.setSize.bind(bloom);bloom.setSize=(w,h)=>bs(Math.round(w/2),Math.round(h/2))} /* half-res bloom: same glow, a quarter of the cost */composer.addPass(bloom);composer.addPass(new OutputPass());
 const hemi=new THREE.HemisphereLight(0xaab8ff,0x0b1220,1.3);scene.add(hemi);

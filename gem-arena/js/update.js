@@ -26,7 +26,7 @@ addEventListener('pointerup',joyEnd);addEventListener('pointercancel',joyEnd);
 
 let YAW=Math.PI/4;const SLOWER=1.3; /* every monster tell lasts this much longer: time to read it and react */
 const POUNCE=5,STALK=3.6,LOCK=.2; // monster melee: pounce from this far, circle at this distance, aim locks this long before the lunge
-const PKE=()=>ease(clamp(G.pk||0)),PITCH=.86,camT=new THREE.Vector3(),camDist=()=>G.look?7.5:G.demo?(VW()<VH()?24:17):G.title?(VW()<VH()?19+PKE():14-4*PKE()+(shortStage()?3.2*PKE():0)):(VW()<VH()?(APP?52:34):24)*(1+.22*(G.eagleZ||0))*(G.intro<1?(G.intro0??.42)+(1-(G.intro0??.42))*ease(G.intro):1);
+const PKE=()=>ease(clamp(G.pk||0)),PITCH=.86,camT=new THREE.Vector3(),camDist=()=>G.look?7.5:G.demo?(VW()<VH()?24:17):G.title?(VW()<VH()?19+PKE():14-4*PKE()+(shortStage()?3.2*PKE():0)):(VW()<VH()?(APP?44:34):24)*(1+.22*(G.eagleZ||0))*(G.intro<1?(G.intro0??.42)+(1-(G.intro0??.42))*ease(G.intro):1);
 const ONE=new THREE.Vector3(1,1,1),GRIP=new THREE.Vector3(),GRIP2=new THREE.Vector3();
 
 // ================= update =================
