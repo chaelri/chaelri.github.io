@@ -2320,7 +2320,7 @@ struct CodingView: View {
                                 .accessibilityLabel("New session")
                             }
                             .opacity(dropped ? 1 : 0).scaleEffect(dropped ? 1 : 0.4).offset(y: dropped ? 0 : -12)
-                            .animation(.spring(response: 0.42, dampingFraction: 0.75), value: dropped)
+                            .animation(.spring(response: 0.22, dampingFraction: 0.82), value: dropped)
                             .allowsHitTesting(dropped).accessibilityHidden(!dropped)
                         }
                         // Tucked, the cards are hidden: one light per session says how they are doing.
@@ -2374,8 +2374,8 @@ struct CodingView: View {
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .animation(.spring(response: 0.42, dampingFraction: 0.75), value: height)
-        .animation(.spring(response: 0.42, dampingFraction: 0.75), value: width)
+        .animation(.spring(response: 0.22, dampingFraction: 0.82), value: height)
+        .animation(.spring(response: 0.22, dampingFraction: 0.82), value: width)
     }
 }
 
