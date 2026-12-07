@@ -642,6 +642,21 @@ func unpasted(_ text: String) -> String {
     text.replacingOccurrences(of: "</?pasted_content[^>]*>", with: "", options: .regularExpression)
 }
 
+// Says what a call is for. Browser and connector calls carry no description of their own.
+func purpose(_ name: String, _ input: [String: Any]) -> String {
+    if let said = ["action_summary", "description", "file_path", "command", "pattern", "query", "skill"].lazy.compactMap({ input[$0] as? String }).first(where: { !$0.isEmpty }) { return said }
+    if let url = input["url"] as? String { return "Opening " + (URL(string: url)?.host ?? url) }
+    switch (name.components(separatedBy: "__").last ?? name, input["action"] as? String) {
+    case (_, "screenshot"), (_, "zoom"): return "Looking at the page"
+    case (_, "wait"): return "Waiting for the page to load"
+    case (_, "scroll"), (_, "scroll_to"): return "Scrolling the page"
+    case ("get_page_text", _), ("read_page", _): return "Reading the page"
+    case ("get_thread", _), ("get_message", _): return "Reading an email"
+    case ("tabs_context_mcp", _), ("tabs_create_mcp", _): return "Getting a browser tab ready"
+    default: return "Using " + (name.components(separatedBy: "__").last ?? name).replacingOccurrences(of: "_", with: " ")
+    }
+}
+
 // A transcript as the terminal shows it: prompts, Claude's text, tool calls and the start of their output.
 func history(_ path: String) -> [Message] {
     guard let file = FileHandle(forReadingAtPath: path) else { return [] }
@@ -706,7 +721,7 @@ func history(_ path: String) -> [Message] {
                     type == "user" ? saved(content as? [[String: Any]] ?? [], uuid) : [])
             case "tool_use":
                 let input = block["input"] as? [String: Any] ?? [:]
-                let what = ["description", "file_path", "command", "pattern", "query", "url", "skill"].lazy.compactMap { input[$0] as? String }.first ?? ""
+                let what = purpose(block["name"] as? String ?? "Tool", input)
                 add(id, .tool, (block["name"] as? String ?? "Tool").components(separatedBy: "__").last! + "  " + String(what.prefix(120)))
             case "tool_result":
                 let parts = block["content"] as? [[String: Any]] ?? []

@@ -18,7 +18,15 @@ def doing(tool, args):
         return 'Searching'
     if tool == 'Agent':
         return 'Running an agent'
-    return 'Using ' + tool.split('__')[-1].replace('_', ' ')
+    # Browser and connector calls: say what they are for, not the tool's name.
+    if args.get('action_summary'):
+        return args['action_summary']
+    if args.get('url'):
+        return 'Opening ' + args['url'].split('//')[-1].split('/')[0]
+    short = tool.split('__')[-1]
+    plain = {'get_page_text': 'Reading the page', 'read_page': 'Reading the page', 'get_thread': 'Reading an email',
+             'search_threads': 'Searching Gmail', 'computer': 'Looking at the page'}
+    return plain.get(short) or 'Using ' + short.replace('_', ' ')
 
 def main():
     d = json.load(sys.stdin.buffer)  # utf-8 on Windows too
