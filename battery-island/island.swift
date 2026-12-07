@@ -10,7 +10,7 @@ import SwiftUI
 import IOKit.ps
 import Carbon.HIToolbox
 
-// Return as a system hot key, held only while the pointer is on a reply card, so typing elsewhere is untouched.
+// Return as a system hot key, held while a reply card is up. Not while typing elsewhere (a key in the last 2s).
 enum ReturnKey {
     static var action: () -> Void = {}
     static var keys: [EventHotKeyRef] = []
@@ -1920,7 +1920,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let over = abs(mouse.x - screen.frame.midX - view.shift) <= view.width / 2 && mouse.y >= screen.frame.maxY - height
             if self.model.hover != over { self.model.hover = over }
             ReturnKey.action = { [weak self] in if let self = self, let reply = self.model.replies.last { self.close(reply) } }
-            ReturnKey.hold(over && !self.model.shut && !self.model.replies.isEmpty && self.model.composing == nil && self.model.viewing == nil)
+            let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown)
+            ReturnKey.hold((over || idle > 2) && !self.model.shut && !self.model.replies.isEmpty && self.model.composing == nil && self.model.viewing == nil)
             try? String(Double(height)).write(toFile: stackDir + "/" + stackName, atomically: true, encoding: .utf8)
         }
         tick()
