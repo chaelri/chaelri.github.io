@@ -43,6 +43,13 @@ def project(d):
     # The folder the session was opened in; cwd can wander into a subfolder, which would open a new window.
     return os.environ.get('CLAUDE_PROJECT_DIR') or d.get('cwd', '')
 
+def rich_text(d):
+    from summary import rich
+    try:
+        return rich(d)
+    except Exception:
+        return ''
+
 def to_coding_island(d, title, msg):
     # Coding mode has an island on screen already: hand it the reply instead of opening a second one.
     try:
@@ -51,7 +58,7 @@ def to_coding_island(d, title, msg):
         key = d.get('session_id') or 'reply'
         path = os.path.join(HOME, 'replies', key + '.json')
         with open(path + '.tmp', 'w') as f:
-            json.dump({'id': key, 'title': title, 'text': msg, 'folder': project(d), 'pids': ancestors()}, f)
+            json.dump({'id': key, 'title': title, 'text': rich_text(d) or msg, 'folder': project(d), 'pids': ancestors()}, f)
         os.replace(path + '.tmp', path)
         return True
     except (OSError, ValueError):

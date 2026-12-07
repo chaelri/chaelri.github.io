@@ -30,6 +30,20 @@ def clean(t):
     t = re.sub(r'[*`>]+', '', t)
     return re.sub(r'\s+', ' ', t).strip()
 
+def rich(d, limit=1600):
+    """The reply with its shape kept (paragraphs, bullets, bold, code) for the coding mode island."""
+    t = re.sub(r'```.*?```', '', last_reply(d), flags=re.S)
+    t = re.sub(r'^[ \t]*\|?[ \t:|-]*---[ \t:|-]*$\n?', '', t, flags=re.M)             # table rules
+    t = re.sub(r'^[ \t]*\|(.*)\|[ \t]*$', lambda m: '• ' + ' · '.join(c.strip() for c in m[1].split('|')), t, flags=re.M)
+    t = re.sub(r'^#+[ \t]*(.+)$', r'**\1**', t, flags=re.M)                              # headings
+    t = re.sub(r'^([ \t]*)[-*][ \t]+', r'\1• ', t, flags=re.M)                            # bullets
+    t = re.sub(r'\[([^\]]+)\]\([^)]+\)', r'\1', t)                                       # links
+    t = re.sub(r'\n\s*\n+', '\n\n', t).strip()
+    if len(t) <= limit:
+        return t
+    cut = t[:limit].rsplit(' ', 1)[0]
+    return cut + ('**' if cut.count('**') % 2 else '') + '…'
+
 def summarise(d):
     """(title, summary) for the bling alert from Stop-hook JSON."""
     t = clean(last_reply(d))

@@ -490,13 +490,13 @@ struct CodingView: View {
     var strip: CGFloat { notch.height + 4 }
     // The size of a reply's message when it may be at most `limit` wide.
     func textSize(_ reply: Reply, _ limit: CGFloat) -> CGSize {
-        var font = NSFont.systemFont(ofSize: 12, weight: .medium)
-        if let d = font.fontDescriptor.withDesign(.rounded) { font = NSFont(descriptor: d, size: 12) ?? font }
-        return (reply.text as NSString).boundingRect(with: CGSize(width: limit, height: 1000), options: .usesLineFragmentOrigin,
+        let font = NSFont.systemFont(ofSize: 13)
+        let plain = reply.text.replacingOccurrences(of: "**", with: "").replacingOccurrences(of: "`", with: "")
+        return (plain as NSString).boundingRect(with: CGSize(width: limit, height: 1000), options: .usesLineFragmentOrigin,
                                                      attributes: [.font: font]).size
     }
-    static let tallest: CGFloat = 320   // most height one message may take
-    func rowHeight(_ reply: Reply) -> CGFloat { min(textSize(reply, width - 64).height.rounded(.up), Self.tallest) + 30 }
+    static let tallest: CGFloat = 420   // most height one message may take
+    func rowHeight(_ reply: Reply) -> CGFloat { min(textSize(reply, width - 64).height.rounded(.up) + 4, Self.tallest) + 34 }
 
     var width: CGFloat { !model.shown ? notch.width : notch.width + Self.wing * 2 }
     var height: CGFloat {
@@ -585,9 +585,9 @@ struct CodingView: View {
                             Text(replyHeading(reply.title)).lineLimit(1)
                                 .font(.system(size: 13, weight: .bold, design: .rounded))
                                 .foregroundStyle(.white)
-                            Text(reply.text)
-                                .font(.system(size: 12, weight: .medium, design: .rounded))
-                                .foregroundStyle(.white.opacity(0.62))
+                            Text(styled(reply.text))
+                                .font(.system(size: 13))
+                                .foregroundStyle(.white.opacity(0.82))
                         }
                         Spacer(minLength: 0)
                     }
@@ -611,6 +611,17 @@ struct CodingView: View {
         .animation(.spring(response: 0.42, dampingFraction: 0.75), value: height)
         .animation(.spring(response: 0.42, dampingFraction: 0.75), value: width)
     }
+}
+
+// Inline markdown (bold, code) with the line breaks as written.
+func styled(_ text: String) -> AttributedString {
+    var out = (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
+        ?? AttributedString(text)
+    for run in out.runs {
+        if run.inlinePresentationIntent?.contains(.stronglyEmphasized) == true { out[run.range].foregroundColor = .white }
+        if run.inlinePresentationIntent?.contains(.code) == true { out[run.range].foregroundColor = claudeOrange }
+    }
+    return out
 }
 
 func replyHeading(_ title: String) -> String {
