@@ -420,6 +420,29 @@ function writeIslandUsage() {
     } catch (_) { /* the island is optional */ }
 }
 
+/// A click on an island reply writes ~/bling/focus.json. Every window sees it; only the one
+/// that owns the session's terminal reacts.
+async function focusSession() {
+    let request;
+    try {
+        request = JSON.parse(fs.readFileSync(path.join(os.homedir(), 'bling', 'focus.json'), 'utf8'));
+    } catch (_) {
+        return;
+    }
+    if (Date.now() - request.at > 10000) return;
+    for (const terminal of vscode.window.terminals) {
+        if (request.pids.includes(await terminal.processId)) return terminal.show();
+    }
+}
+
+function watchFocus(context) {
+    if (process.platform !== 'darwin') return;
+    const dir = path.join(os.homedir(), 'bling');
+    fs.mkdirSync(dir, { recursive: true });
+    const watcher = fs.watch(dir, (_, name) => { if (name === 'focus.json') focusSession(); });
+    context.subscriptions.push({ dispose: () => watcher.close() });
+}
+
 function toggleCoding() {
     try {
         if (fs.existsSync(CODING_FLAG)) fs.unlinkSync(CODING_FLAG);
@@ -1592,6 +1615,7 @@ function activate(context) {
     render();
     refresh();
     startCodingIsland();
+    watchFocus(context);
     restartTimer();
     watchSessions();
 }

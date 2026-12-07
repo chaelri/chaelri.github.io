@@ -308,6 +308,18 @@ struct IslandView: View {
     }
 }
 
+// A click on a reply: bring the project's window forward, then the claude-usage extension shows
+// the terminal tab whose shell is one of `pids`.
+func jumpToSession(folder: String, pids: [Int]) {
+    if !pids.isEmpty, let data = try? JSONSerialization.data(withJSONObject: ["pids": pids, "at": Date().timeIntervalSince1970 * 1000]) {
+        try? data.write(to: URL(fileURLWithPath: NSHomeDirectory() + "/bling/focus.json"), options: .atomic)
+    }
+    let open = Process()
+    open.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+    open.arguments = ["-a", "Visual Studio Code"] + (folder.isEmpty ? [] : [folder])
+    try? open.run()
+}
+
 final class ClickThroughFocus<V: View>: NSHostingView<V> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
@@ -335,11 +347,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.hasShadow = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
         panel.contentView = ClickThroughFocus(rootView: IslandView(model: model, notch: notch) { [weak self] in
-            if isReply {   // a click jumps back to that project in VS Code
-                let open = Process()
-                open.executableURL = URL(fileURLWithPath: "/usr/bin/open")
-                open.arguments = ["-a", "Visual Studio Code"] + (replyFolder.isEmpty ? [] : [replyFolder])
-                try? open.run()
+            if isReply {   // a click jumps back to that session in VS Code
+                let pids = (ProcessInfo.processInfo.environment["ISLAND_PIDS"] ?? "").split(separator: ",").compactMap { Int($0) }
+                jumpToSession(folder: replyFolder, pids: pids)
             }
             self?.dismiss()
         })
@@ -405,8 +415,9 @@ struct Limit: Decodable { let kind: String; let label: String; let percent: Doub
 struct Usage: Decodable { let at: Double; let limits: [Limit] }
 struct Reply: Decodable, Identifiable {
     let id: String; let title: String; let text: String; let folder: String
+    var pids: [Int]? = nil
     var until: Date? = nil
-    enum CodingKeys: String, CodingKey { case id, title, text, folder }
+    enum CodingKeys: String, CodingKey { case id, title, text, folder, pids }
 }
 
 final class Coding: ObservableObject {
@@ -642,10 +653,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
         let view = CodingView(model: model, notch: notch) { [weak self] reply in
             guard let self = self, let reply = reply else { return }
-            let open = Process()
-            open.executableURL = URL(fileURLWithPath: "/usr/bin/open")
-            open.arguments = ["-a", "Visual Studio Code"] + (reply.folder.isEmpty ? [] : [reply.folder])
-            try? open.run()
+            jumpToSession(folder: reply.folder, pids: reply.pids ?? [])
             self.model.replies.removeAll { $0.id == reply.id }
         }
         panel.contentView = ClickThroughFocus(rootView: view)

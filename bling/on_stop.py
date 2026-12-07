@@ -25,6 +25,24 @@ def alive(pid):
     except OSError:
         return False
 
+def ancestors():
+    # PIDs above this hook. One of them is the shell of the VS Code terminal running the session,
+    # which is how a click on the island finds that tab.
+    try:
+        rows = subprocess.run(['ps', '-axo', 'pid=,ppid='], capture_output=True, text=True).stdout.split('\n')
+        parent = dict(map(int, r.split()) for r in rows if r.strip())
+    except (OSError, ValueError):
+        return []
+    pids, pid = [], os.getpid()
+    while pid in parent and parent[pid] > 1:
+        pid = parent[pid]
+        pids.append(pid)
+    return pids
+
+def project(d):
+    # The folder the session was opened in; cwd can wander into a subfolder, which would open a new window.
+    return os.environ.get('CLAUDE_PROJECT_DIR') or d.get('cwd', '')
+
 def to_coding_island(d, title, msg):
     # Coding mode has an island on screen already: hand it the reply instead of opening a second one.
     try:
@@ -33,7 +51,7 @@ def to_coding_island(d, title, msg):
         key = d.get('session_id') or 'reply'
         path = os.path.join(HOME, 'replies', key + '.json')
         with open(path + '.tmp', 'w') as f:
-            json.dump({'id': key, 'title': title, 'text': msg, 'folder': d.get('cwd', '')}, f)
+            json.dump({'id': key, 'title': title, 'text': msg, 'folder': project(d), 'pids': ancestors()}, f)
         os.replace(path + '.tmp', path)
         return True
     except (OSError, ValueError):
@@ -70,10 +88,11 @@ def main():
             subprocess.run(['pkill', '-f', 'battery-island/island reply .* %s$' % session])
         cmd = [os.path.abspath(island), 'reply']
         extra = [session]
+        kw['env'] = dict(os.environ, ISLAND_PIDS=','.join(map(str, ancestors())))
     else:
         cmd = [sys.executable, os.path.join(HERE, 'bling.py')]
         extra = []
-    subprocess.Popen(cmd + [title, msg, d.get('cwd', '')] + extra, **kw)
+    subprocess.Popen(cmd + [title, msg, project(d)] + extra, **kw)
 
 if __name__ == '__main__':
     main()
