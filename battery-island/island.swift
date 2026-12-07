@@ -444,7 +444,7 @@ struct Chip: Identifiable {
 }
 
 struct Message: Identifiable, Equatable {
-    enum Kind { case me, claude, tool, result }
+    enum Kind { case me, claude, tool, result, queued }
     let id: String; let kind: Kind; let text: String
 }
 struct Viewing { let id: String; let name: String; let folder: String; let pids: [Int]; let transcript: String }
@@ -456,6 +456,7 @@ func history(_ path: String) -> [Message] {
     let end = (try? file.seekToEnd()) ?? 0
     try? file.seek(toOffset: end > 12_000_000 ? end - 12_000_000 : 0)
     var out: [Message] = []
+    var queue: [String] = []   // typed while Claude was busy, not taken yet
     func add(_ id: String, _ kind: Message.Kind, _ raw: String) {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         if text.isEmpty { return }
@@ -468,6 +469,18 @@ func history(_ path: String) -> [Message] {
         return lines.count > 4 ? shown + "\n… \(lines.count - 4) more lines" : shown
     }
     for line in String(decoding: (try? file.readToEnd()) ?? Data(), as: UTF8.self).split(separator: "\n") {
+        if line.contains("\"queue-operation\""),
+           let row = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
+           row["type"] as? String == "queue-operation" {
+            let content = row["content"] as? String
+            switch row["operation"] as? String {
+            case "enqueue": queue.append(content ?? "")
+            case "popAll": queue = []
+            default:   // dequeue takes the oldest, remove names the one it takes
+                if let i = content.flatMap({ queue.firstIndex(of: $0) }) ?? (queue.isEmpty ? nil : 0) { queue.remove(at: i) }
+            }
+            continue
+        }
         guard let row = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
               let type = row["type"] as? String, let uuid = row["uuid"] as? String,
               row["isMeta"] as? Bool != true, row["isSidechain"] as? Bool != true, row["isCompactSummary"] as? Bool != true else { continue }
@@ -493,7 +506,8 @@ func history(_ path: String) -> [Message] {
             }
         }
     }
-    return Array(out.suffix(500))
+    let waiting = queue.filter { !$0.isEmpty && !$0.hasPrefix("<") }
+    return Array(out.suffix(500)) + waiting.enumerated().map { Message(id: "queued-\($0.offset)", kind: .queued, text: $0.element) }
 }
 
 // Claude's text split into paragraphs, tables and fenced code.
@@ -545,6 +559,8 @@ struct MessageView: View {
 
     var body: some View {
         switch message.kind {
+        case .queued:
+            EmptyView()   // listed above the typing area instead
         case .me:
             HStack(spacing: 0) {
                 Spacer(minLength: 80)
@@ -661,7 +677,7 @@ final class Coding: ObservableObject {
 // Hands a typed answer to the claude-usage extension, which types it into the session's terminal.
 // The window that owns the terminal deletes the file; if it is still there, nobody took it.
 func sendToSession(_ reply: Reply, _ text: String, _ images: [String], done: @escaping (Bool) -> Void) {
-    handOff("send.json", ["pids": reply.pids ?? [], "text": text, "images": images], done: done)
+    handOff("send-\(Int(Date().timeIntervalSince1970 * 1000)).json", ["pids": reply.pids ?? [], "text": text, "images": images], done: done)
 }
 
 func handOff(_ name: String, _ fields: [String: Any], done: @escaping (Bool) -> Void) {
@@ -681,6 +697,19 @@ func handOff(_ name: String, _ fields: [String: Any], done: @escaping (Bool) -> 
     }
 }
 
+// A turning arc: unmistakably still going.
+struct Spinner: View {
+    var size: CGFloat = 12
+    var body: some View {
+        TimelineView(.animation) { time in
+            Circle().trim(from: 0, to: 0.72)
+                .stroke(claudeOrange, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                .frame(width: size, height: size)
+                .rotationEffect(.degrees(time.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 0.9) / 0.9 * 360))
+        }
+    }
+}
+
 struct ChatView: View {
     @ObservedObject var model: Coding
     let session: Viewing
@@ -689,13 +718,45 @@ struct ChatView: View {
 
     var waiting: Live? { model.live.first { $0.id == session.id && $0.state == "waiting" } }
     var working: Live? { model.live.first { $0.id == session.id && $0.state == "working" } }
+    var queued: [Message] { model.messages.filter { $0.kind == .queued } }
+
+    // Esc in the terminal: Claude drops what it is doing and takes the queued messages.
+    func skip() {
+        if working == nil { return }
+        handOff("interrupt.json", ["pids": session.pids]) { sent in if !sent { model.failed = true } }
+    }
+
+    var queueList: some View {
+        VStack(alignment: .trailing, spacing: 4) {
+            HStack(spacing: 8) {
+                Text(queued.count > 3 ? "Queued next, \(queued.count - 3) more below these" : "Queued next")
+                    .foregroundStyle(.white.opacity(0.6))
+                if working != nil {
+                    Button("Send now?  Ctrl+C", action: skip)
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.black)
+                        .padding(.horizontal, 12)
+                        .frame(height: 24)
+                        .background(Capsule().fill(claudeOrange))
+                }
+            }
+            .font(.system(size: 11, weight: .bold, design: .rounded))
+            ForEach(queued.prefix(3)) { m in
+                Text(m.text).lineLimit(1)
+                    .font(.system(size: 12)).foregroundStyle(.white.opacity(0.7))
+                    .padding(.horizontal, 12).frame(height: 24)
+                    .overlay(Capsule().stroke(.white.opacity(0.3), style: StrokeStyle(lineWidth: 1, dash: [4])))
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .trailing)
+    }
 
     var body: some View {
         VStack(spacing: 8) {
             HStack(spacing: 8) {
                 Text(session.name).lineLimit(1)
                     .font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(.white)
-                if let l = working ?? waiting {
+                if let l = waiting {
                     Text(l.detail).lineLimit(1)
                         .font(.system(size: 11, weight: .medium, design: .rounded))
                         .foregroundStyle(l.state == "waiting" ? Color(red: 1.0, green: 0.76, blue: 0.28) : claudeOrange)
@@ -725,6 +786,20 @@ struct ChatView: View {
                 .onAppear { DispatchQueue.main.async { scroll.scrollTo("end", anchor: .bottom) } }
                 .onChange(of: model.messages) { DispatchQueue.main.async { scroll.scrollTo("end", anchor: .bottom) } }
             }
+            if let l = working {
+                let seconds = max(0, Int(model.now.timeIntervalSince1970 - l.at))
+                HStack(spacing: 8) {
+                    Spinner(size: 14)
+                    Text(l.detail).lineLimit(1).foregroundStyle(claudeOrange)
+                    Spacer(minLength: 0)
+                    Text(String(format: "%d:%02d", seconds / 60, seconds % 60)).monospacedDigit().foregroundStyle(.white.opacity(0.7))
+                }
+                .font(.system(size: 12, weight: .bold, design: .rounded))
+                .padding(.horizontal, 12)
+                .frame(height: 32)
+                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(claudeOrange.opacity(0.16)))
+            }
+            if !queued.isEmpty { queueList }
             // Typed text plus Return into a permission prompt would answer it, so no box while one is up.
             if waiting != nil || session.pids.isEmpty {
                 Text("Answer this one in the terminal")
@@ -732,7 +807,7 @@ struct ChatView: View {
                     .foregroundStyle(.white.opacity(0.6))
                     .frame(height: 28)
             } else {
-                ReplyField(model: model, send: send, cancel: close, open: nil)
+                ReplyField(model: model, send: send, cancel: close, open: nil, skip: skip)
             }
         }
         .padding(.horizontal, 16)
@@ -745,9 +820,11 @@ struct ChatView: View {
 // The typing area: Return sends, Shift+Return is a new line, Cmd or Ctrl+V takes a copied picture.
 final class Area: NSTextView {
     var onImage: (String) -> Void = { _ in }
+    var onSkip: () -> Void = {}
 
     override func keyDown(with event: NSEvent) {
         if event.modifierFlags.contains(.control) && event.charactersIgnoringModifiers == "v" { paste(nil); return }
+        if event.modifierFlags.contains(.control) && event.charactersIgnoringModifiers == "c" { onSkip(); return }
         super.keyDown(with: event)
     }
 
@@ -775,6 +852,7 @@ struct TextArea: NSViewRepresentable {
     @ObservedObject var model: Coding
     let send: () -> Void
     let cancel: () -> Void
+    let skip: () -> Void
 
     final class Link: NSObject, NSTextViewDelegate {
         var area: TextArea
@@ -817,6 +895,7 @@ struct TextArea: NSViewRepresentable {
         view.string = model.draft
         let model = self.model
         view.onImage = { model.images.append($0) }
+        view.onSkip = skip
         let scroll = NSScrollView()
         scroll.drawsBackground = false
         scroll.documentView = view
@@ -828,6 +907,7 @@ struct TextArea: NSViewRepresentable {
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         context.coordinator.area = self
         guard let view = scroll.documentView as? Area else { return }
+        view.onSkip = skip
         if view.string != model.draft { view.string = model.draft; context.coordinator.fit(view) }
     }
 }
@@ -837,6 +917,7 @@ struct ReplyField: View {
     let send: () -> Void
     let cancel: () -> Void
     let open: (() -> Void)?
+    var skip: () -> Void = {}
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -861,7 +942,7 @@ struct ReplyField: View {
                 .frame(height: 40)
             }
             HStack(alignment: .bottom, spacing: 8) {
-                TextArea(model: model, send: send, cancel: cancel)
+                TextArea(model: model, send: send, cancel: cancel, skip: skip)
                     .frame(height: model.fieldHeight)
                     .overlay(alignment: .topLeading) {
                         if model.draft.isEmpty {
@@ -1054,9 +1135,8 @@ struct CodingView: View {
                                      transcript: chip.reply?.transcript ?? chip.live?.transcript ?? ""))
                     } label: {
                         HStack(spacing: 8) {
-                            Circle().fill(chip.color).frame(width: 7, height: 7)
-                                .opacity(chip.busy && Int(model.now.timeIntervalSince1970 * 1.6) % 2 == 0 ? 0.25 : 1)
-                                .animation(.easeInOut(duration: 0.5), value: model.now)
+                            if chip.busy { Spinner(size: 10) }
+                            else { Circle().fill(chip.color).frame(width: 7, height: 7).frame(width: 10) }
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(chip.name).lineLimit(1)
                                     .font(.system(size: 12, weight: .bold, design: .rounded))
@@ -1320,7 +1400,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     self.close(reply)
                     self.panel.orderOut(nil)   // hands the keyboard back to the app underneath
                     self.panel.orderFrontRegardless()
-                } else { self.model.draft = text; self.model.images = images; self.model.failed = true }
+                } else { if self.model.draft.isEmpty { self.model.draft = text; self.model.images = images }; self.model.failed = true }
             }
         } cancel: { [weak self] in
             self?.model.composing = nil
@@ -1349,7 +1429,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let to = Reply(id: session.id, title: "", text: "", folder: session.folder, pids: session.pids)
             sendToSession(to, text, images) { sent in
                 if sent { self.model.pending.removeAll { $0.id == session.id } }   // its working chip takes over
-                else { self.model.draft = text; self.model.images = images; self.model.failed = true }
+                else { if self.model.draft.isEmpty { self.model.draft = text; self.model.images = images }; self.model.failed = true }
             }
         } closeChat: { [weak self] in
             self?.closeChat()

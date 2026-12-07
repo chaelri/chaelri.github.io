@@ -435,10 +435,12 @@ async function focusSession() {
     }
 }
 
-/// A reply typed into the island lands in ~/bling/send.json. The window that owns the terminal
-/// takes the file (so the island knows it arrived) and types the text, then Return.
-async function sendReply() {
-    const file = path.join(os.homedir(), 'bling', 'send.json');
+/// What the island types: ~/bling/send-*.json (a reply) or interrupt.json (Esc: skip the current
+/// step). The window that owns the terminal takes the file, so the island knows it arrived.
+/// Everything is typed in order, one thing at a time.
+let typing = Promise.resolve();
+async function typeIntoSession(name) {
+    const file = path.join(os.homedir(), 'bling', name);
     let request;
     try {
         request = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -449,28 +451,22 @@ async function sendReply() {
     for (const terminal of vscode.window.terminals) {
         if (!request.pids.includes(await terminal.processId)) continue;
         try { fs.unlinkSync(file); } catch (_) { return; }
-        // Bracketed paste: new lines don't submit, and a picture's path becomes [Image #n].
-        const parts = [...(request.images || []), request.text].filter(Boolean);
-        parts.forEach((part, i) => setTimeout(() => terminal.sendText('\x1b[200~' + part + '\x1b[201~', false), i * 400));
-        setTimeout(() => terminal.sendText('\r', false), parts.length * 400);
+        const pause = () => new Promise(done => setTimeout(done, 400));
+        typing = typing.then(async () => {
+            if (name === 'interrupt.json') {
+                terminal.sendText('\x1b', false);
+                return pause();
+            }
+            // Bracketed paste: new lines don't submit, and a picture's path becomes [Image #n].
+            for (const part of [...(request.images || []), request.text].filter(Boolean)) {
+                terminal.sendText('\x1b[200~' + part + '\x1b[201~', false);
+                await pause();
+            }
+            terminal.sendText('\r', false);
+            await pause();
+        }).catch(() => {});
         return;
     }
-}
-
-/// Tells the island which terminal is in front, so a reply that has been looked at stops
-/// waiting as a chip. Only the focused window writes.
-function watchLooking(context) {
-    let pid, since;
-    const timer = setInterval(async () => {
-        const terminal = vscode.window.state.focused && vscode.window.activeTerminal;
-        const now = terminal ? await terminal.processId : undefined;
-        if (now !== pid) { pid = now; since = Date.now(); }
-        if (!pid || !fs.existsSync(CODING_FLAG)) return;
-        try {
-            fs.writeFileSync(path.join(os.homedir(), 'bling', 'looking.json'), JSON.stringify({ pid, since, at: Date.now() }));
-        } catch (_) { /* the island is optional */ }
-    }, 1000);
-    context.subscriptions.push({ dispose: () => clearInterval(timer) });
 }
 
 /// × twice on an island chip: close that session's terminal.
@@ -511,7 +507,7 @@ function watchFocus(context) {
     fs.mkdirSync(dir, { recursive: true });
     const watcher = fs.watch(dir, (_, name) => {
         if (name === 'focus.json') focusSession();
-        if (name === 'send.json') sendReply();
+        if (name && /^(send-\d+|interrupt)\.json$/.test(name)) typeIntoSession(name);
         if (name === 'close.json') closeSession();
         if (name === 'new.json') newSession();
     });
