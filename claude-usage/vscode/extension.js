@@ -110,6 +110,8 @@ function getUsage(token, requestPath = USAGE_PATH) {
             (res) => {
                 let body = '';
                 res.on('data', (chunk) => (body += chunk));
+                // A reply cut off mid-body fires no 'end', which left `loading` stuck on.
+                res.on('aborted', () => reject(new Error('Connection dropped')));
                 res.on('end', () => {
                     if (res.statusCode === 401 || res.statusCode === 403) {
                         return reject(new Error('Login expired — run `claude` once'));
@@ -1720,9 +1722,10 @@ function activate(context) {
 
     render();
     refresh();
+    // Timers first: a throw in the island extras below must not stop the usage polling.
+    restartTimer();
     startCodingIsland();
     watchFocus(context);
-    restartTimer();
     watchSessions();
 }
 
