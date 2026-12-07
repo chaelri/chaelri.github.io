@@ -451,23 +451,6 @@ struct Bar: View {
     }
 }
 
-// The island outline without its top edge, which is the edge of the screen.
-struct OpenTop: Shape {
-    var radius: CGFloat
-    var animatableData: CGFloat { get { radius } set { radius = newValue } }
-    func path(in rect: CGRect) -> Path {
-        let r = rect.insetBy(dx: 0.75, dy: 0.5)
-        var p = Path()
-        p.move(to: CGPoint(x: r.minX, y: rect.minY))
-        p.addLine(to: CGPoint(x: r.minX, y: r.maxY - radius))
-        p.addArc(tangent1End: CGPoint(x: r.minX, y: r.maxY), tangent2End: CGPoint(x: r.minX + radius, y: r.maxY), radius: radius)
-        p.addLine(to: CGPoint(x: r.maxX - radius, y: r.maxY))
-        p.addArc(tangent1End: CGPoint(x: r.maxX, y: r.maxY), tangent2End: CGPoint(x: r.maxX, y: r.maxY - radius), radius: radius)
-        p.addLine(to: CGPoint(x: r.maxX, y: rect.minY))
-        return p
-    }
-}
-
 struct CodingView: View {
     @ObservedObject var model: Coding
     let notch: CGSize
@@ -487,8 +470,7 @@ struct CodingView: View {
     var detail: Bool { model.hover && model.replies.isEmpty && model.usage != nil }
     var limits: [Limit] { Array((model.usage?.limits ?? []).prefix(3)) }
     let menuBar: CGFloat
-    // A little short of the menu bar, leaving a gap above the app underneath. The notch is a few points
-    // taller, so it covers the middle of the bottom border.
+    // A little short of the menu bar, leaving a gap above the app underneath.
     var strip: CGFloat { min(menuBar, notch.height) - 4 }
     let tap: (Reply?) -> Void
     // The size of a reply's message when it may be at most `limit` wide.
@@ -606,7 +588,6 @@ struct CodingView: View {
             .background(Color.black)
             .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: height > strip ? 24 : 16,
                                               bottomTrailingRadius: height > strip ? 24 : 16, style: .continuous))
-            .overlay(OpenTop(radius: height > strip ? 24 : 16).stroke(claudeOrange, lineWidth: 1.5).opacity(model.shown && height == strip ? 1 : 0))
             .shadow(color: .black.opacity(height > strip ? 0.45 : 0), radius: 16, y: 8)
             Spacer(minLength: 0)
         }
