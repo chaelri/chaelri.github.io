@@ -44,6 +44,7 @@ const CORE_ASSETS = [
   "./js/story.js?v=35",
   "./js/update.js?v=36",
   "./js/team.js?v=10",
+  "./js/app.js?v=1",
   "./js/route.js?v=27",
   "./js/academy.js?v=7",
   "./js/cutscene.js?v=8",

@@ -29,6 +29,7 @@
   window.ROT=0;
   function flipped(){try{return localStorage.getItem('gemArenaRot')==='-1'}catch(e){return false}}
   function want(){
+    if(Q.has('app'))return 0; /* the Expo shell plays portrait */
     if(forced!==null)return forced;
     if(!coarse.matches||innerWidth>=innerHeight)return 0;
     var o=screen.orientation&&screen.orientation.type;
@@ -60,7 +61,7 @@
   if(coarse.addEventListener)coarse.addEventListener('change',relayout);
   layoutStage();
   /* the landing is plain HTML, visible before three.js loads (dev and demo modes skip it) */
-  if(!/[?&](demo|train|look|ultdemo)\b/.test(location.search))H.classList.add('boot');
+  if(!/[?&](demo|train|look|ultdemo|app)\b/.test(location.search))H.classList.add('boot');
 })();
 </script>
 <style>
@@ -779,6 +780,7 @@ body.nolv #lvB,body.nolv #lvT,body.nolv #xpT,body.nolv #xpBar{display:none!impor
 <script defer src="./js/main.js?v=13"></script>
 <script defer src="./js/wren.js?v=5"></script>
 <script defer src="./js/team.js?v=10"></script>
+<script defer src="./js/app.js?v=1"></script>
 <style>/* HUD bars = the enemy head-bar look (Charlie 2026-12-02): square, thick dark outline, flat fill on a dark maroon track */
 body #hpBar,body #bossBar{border-radius:0!important;clip-path:none!important;-webkit-mask:none!important;mask:none!important;transform:none!important;background:rgba(28,19,21,.3)!important;border:4px solid #1c1315; /* faint tint (tlw A): an empty bar still reads as a container, ground still visible */box-shadow:none!important;box-sizing:border-box;height:22px!important;overflow:hidden}
 body #hpBar::after{display:none!important}
