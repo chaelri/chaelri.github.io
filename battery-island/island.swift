@@ -1430,6 +1430,69 @@ struct CodingView: View {
         .accessibilityLabel(model.collapsed ? "Show sessions" : "Hide sessions")
     }
 
+    // With the pills showing, a reply hangs under them and points at its own.
+    var pinned: Bool { !model.collapsed && !chips.isEmpty }
+
+    func bubble(_ reply: Reply) -> some View {
+        let cell = (width - 56) / 4
+        return ZStack(alignment: .topLeading) {
+            RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.09))
+                .padding(.horizontal, 16).padding(.top, 8)
+            if let i = chips.firstIndex(where: { $0.id == reply.id }) {
+                Path { p in
+                    p.move(to: CGPoint(x: 0, y: 8)); p.addLine(to: CGPoint(x: 8, y: 0)); p.addLine(to: CGPoint(x: 16, y: 8))
+                }
+                .fill(.white.opacity(0.09))
+                .frame(width: 16, height: 8)
+                .offset(x: 16 + CGFloat(i % 4) * (cell + 8) + cell / 2 - 8)
+            }
+        }
+    }
+
+    @ViewBuilder var replyRows: some View {
+        VStack(spacing: 0) {
+                ForEach(model.replies) { reply in
+                    VStack(spacing: 0) {
+                    HStack(alignment: .top, spacing: 10) {
+                        Image(nsImage: agentLogo(codex: reply.title.hasPrefix("CODEX"))).resizable()
+                            .frame(width: 18, height: 18)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(replyHeading(reply.title)).lineLimit(1)
+                                .font(.system(size: 13, weight: .bold, design: .rounded))
+                                .foregroundStyle(.white)
+                            Text(styled(reply.text))
+                                .font(term(12))
+                                .foregroundStyle(.white.opacity(0.82))
+                        }
+                        Spacer(minLength: 0)
+                        Button { dismiss(reply) } label: {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundStyle(.white.opacity(0.7))
+                                .frame(width: 24, height: 24)
+                                .background(Circle().fill(.white.opacity(0.14)))
+                                .contentShape(Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Dismiss")
+                    }
+                    .padding(.horizontal, pinned ? 28 : 16)
+                    .padding(.top, pinned ? 16 : 8)
+                    .frame(width: width, height: rowHeight(reply) - (model.composing == reply.id ? composer : 0), alignment: .top)
+                    .contentShape(Rectangle())
+                    .onTapGesture { tap(reply) }
+                    .transition(.opacity)
+                    if model.composing == reply.id {
+                        ReplyField(model: model, send: { send(reply) }, cancel: cancel, open: { open(reply) })
+                            .padding(.horizontal, pinned ? 28 : 16)
+                            .frame(width: width, height: composer, alignment: .top)
+                    }
+                    }
+                    .background(alignment: .top) { if pinned { bubble(reply) } }
+                }
+        }
+    }
+
     var chipGrid: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
             ForEach(chips) { chip in
@@ -1467,6 +1530,7 @@ struct CodingView: View {
                 .buttonStyle(.plain)
                 .frame(height: 40)
                 .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(model.viewing?.id == chip.id ? 0.28 : 0.12)))
+                .overlay { if model.replies.contains(where: { $0.id == chip.id }) { RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(chip.color, lineWidth: 1.5) } }
             }
             newTile
         }
@@ -1482,7 +1546,7 @@ struct CodingView: View {
     }
     var composer: CGFloat { model.fieldHeight + (model.images.isEmpty ? 0 : 48) + 8 }   // + the 8 under the cards = 16, like the sides
     static let tallest: CGFloat = 420   // most height one message may take
-    func rowHeight(_ reply: Reply) -> CGFloat { min(textSize(reply, width - 98).height.rounded(.up) + 4, Self.tallest) + 34 + (model.composing == reply.id ? composer : 0) }
+    func rowHeight(_ reply: Reply) -> CGFloat { min(textSize(reply, width - (pinned ? 122 : 98)).height.rounded(.up) + 4, Self.tallest) + (pinned ? 50 : 34) + (model.composing == reply.id ? composer : 0) }
 
     var width: CGFloat { !model.shown ? notch.width : notch.width + Self.wing * 2 }
     var height: CGFloat {
@@ -1566,45 +1630,11 @@ struct CodingView: View {
                 }
                 .frame(width: width, height: strip)
 
-                ForEach(model.replies) { reply in
-                    HStack(alignment: .top, spacing: 10) {
-                        Image(nsImage: agentLogo(codex: reply.title.hasPrefix("CODEX"))).resizable()
-                            .frame(width: 18, height: 18)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(replyHeading(reply.title)).lineLimit(1)
-                                .font(.system(size: 13, weight: .bold, design: .rounded))
-                                .foregroundStyle(.white)
-                            Text(styled(reply.text))
-                                .font(term(12))
-                                .foregroundStyle(.white.opacity(0.82))
-                        }
-                        Spacer(minLength: 0)
-                        Button { dismiss(reply) } label: {
-                            Image(systemName: "xmark")
-                                .font(.system(size: 10, weight: .bold))
-                                .foregroundStyle(.white.opacity(0.7))
-                                .frame(width: 24, height: 24)
-                                .background(Circle().fill(.white.opacity(0.14)))
-                                .contentShape(Circle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Dismiss")
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.top, 8)
-                    .frame(width: width, height: rowHeight(reply) - (model.composing == reply.id ? composer : 0), alignment: .top)
-                    .contentShape(Rectangle())
-                    .onTapGesture { tap(reply) }
-                    .transition(.opacity)
-                    if model.composing == reply.id {
-                        ReplyField(model: model, send: { send(reply) }, cancel: cancel, open: { open(reply) })
-                            .padding(.horizontal, 16)
-                            .frame(width: width, height: composer, alignment: .top)
-                    }
-                }
+                if !pinned { replyRows }
                 if model.shown {
                     VStack(spacing: 4) {
                         if !model.collapsed && !chips.isEmpty { chipGrid }
+                        if pinned && !model.replies.isEmpty { replyRows }
                         // Open: just the grab bar. Folded: count in the middle, New session on the right.
                         if chips.isEmpty { newButton }
                         else {
@@ -1615,7 +1645,7 @@ struct CodingView: View {
                         }
                     }
                     .padding(.top, model.collapsed || chips.isEmpty ? 4 : 0)
-                    .frame(width: width, height: chipsHeight, alignment: .top)
+                    .frame(width: width, height: chipsHeight + (pinned && !model.replies.isEmpty ? model.replies.reduce(4) { $0 + rowHeight($1) } : 0), alignment: .top)
                 }
                 if model.shown, let session = model.viewing {
                     ChatView(model: model, session: session, send: sendChat, close: closeChat)
