@@ -444,7 +444,7 @@ struct Chip: Identifiable {
 }
 
 struct Message: Identifiable, Equatable {
-    enum Kind { case me, read, claude, tool, result, queued, done }
+    enum Kind { case me, read, claude, tool, result, queued, done, ended, failed }
     let id: String; let kind: Kind; let text: String
 }
 struct Viewing { let id: String; let name: String; let folder: String; let pids: [Int]; let transcript: String }
@@ -479,6 +479,15 @@ func history(_ path: String) -> [Message] {
     func add(_ id: String, _ kind: Message.Kind, _ raw: String) {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         if text.isEmpty { return }
+        // A background job that ended: the terminal's green (or red) dot line.
+        if text.hasPrefix("<task-notification>") {
+            func tag(_ name: String) -> String? {
+                guard let a = text.range(of: "<\(name)>"), let b = text.range(of: "</\(name)>", range: a.upperBound..<text.endIndex) else { return nil }
+                return String(text[a.upperBound..<b.lowerBound])
+            }
+            if let summary = tag("summary") { out.append(Message(id: id, kind: tag("status") == "completed" ? .ended : .failed, text: summary)) }
+            return
+        }
         if (kind == .me || kind == .read) && (text.hasPrefix("<") || text.hasPrefix("[Request interrupted") || text.hasPrefix("Base directory for this skill")) { return }
         out.append(Message(id: id, kind: kind, text: String(text.prefix(20_000))))
     }
@@ -598,6 +607,13 @@ struct MessageView: View {
                             .font(.system(size: 10, weight: .bold, design: .rounded)).foregroundStyle(claudeOrange)
                     }
                 }
+            }
+        case .ended, .failed:
+            HStack(alignment: .top, spacing: 8) {
+                Circle().fill(message.kind == .ended ? Color(red: 0.42, green: 0.73, blue: 0.45) : Color(red: 1.0, green: 0.42, blue: 0.36))
+                    .frame(width: 8, height: 8).padding(.top, 4)
+                prose(message.text).foregroundStyle(.white.opacity(0.82))
+                Spacer(minLength: 0)
             }
         case .done:
             HStack(spacing: 8) {
