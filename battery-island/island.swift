@@ -149,11 +149,11 @@ struct PowerRow: View {
 struct ReplyRow: View {
     @ObservedObject var model: Model
 
-    var look: (title: String, color: Color) {
+    var title: String {
         let name = replyTitle.hasPrefix("CODEX") ? "Codex" : "Claude"
-        if replyTitle.hasPrefix("HEADS") { return ("Heads up", Color(red: 1.0, green: 0.42, blue: 0.36)) }
-        if replyTitle.hasPrefix("QUESTION") { return ("\(name) has a question", Color(red: 1.0, green: 0.82, blue: 0.25)) }
-        return ("\(name) replied", Color(red: 0.93, green: 0.56, blue: 0.42))
+        if replyTitle.hasPrefix("HEADS") { return "Heads up" }
+        if replyTitle.hasPrefix("QUESTION") { return "\(name) has a question" }
+        return "\(name) replied"
     }
 
     // The same logo files as the VS Code usage panel.
@@ -171,17 +171,11 @@ struct ReplyRow: View {
             Image(nsImage: logo)
                 .resizable()
                 .frame(width: 36, height: 36)
+                .rotationEffect(.degrees(model.spin ? 360 : 0))   // idle: a slow turn
                 .scaleEffect(model.pop ? 1 : 0.2)
-                .rotationEffect(.degrees(model.pop ? 0 : -90))
                 .frame(width: 48, height: 48)
-                .background(Circle().fill(look.color.opacity(0.18)))
-                .background {
-                    Circle().stroke(look.color, lineWidth: 2)
-                        .scaleEffect(model.pulse ? 1.5 : 1)
-                        .opacity(model.pulse ? 0 : 0.8)
-                }
             VStack(alignment: .leading, spacing: 4) {
-                Text(replyFolder.isEmpty ? look.title : look.title + " · " + (replyFolder as NSString).lastPathComponent)
+                Text(replyFolder.isEmpty ? title : title + " · " + (replyFolder as NSString).lastPathComponent)
                     .lineLimit(1)
                     .font(.system(size: 16, weight: .semibold, design: .rounded))
                     .foregroundStyle(.white)
@@ -202,6 +196,7 @@ final class Model: ObservableObject {
     @Published var fill: CGFloat = isPlug || mode != "unplug" ? 0 : 1
     @Published var pop = false
     @Published var pulse = false
+    @Published var spin = false
     @Published var floating = false   // stacked under another island
 }
 
@@ -352,8 +347,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         after(0.45) {
             withAnimation(.spring(response: 0.4, dampingFraction: 0.45)) { self.model.pop = true }
         }
+        if isReply {
+            after(0.5) { withAnimation(.linear(duration: 10).repeatForever(autoreverses: false)) { self.model.spin = true } }
+        }
         after(0.9) {
-            withAnimation(.easeOut(duration: 1.3).repeatCount(isReply ? 1000 : 4, autoreverses: false)) { self.model.pulse = true }
+            withAnimation(.easeOut(duration: 1.3).repeatCount(4, autoreverses: false)) { self.model.pulse = true }
         }
         if !isReply { after(compact ? 2.8 : 7) { self.dismiss() } }   // a reply stays until clicked
     }
