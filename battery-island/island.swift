@@ -637,6 +637,11 @@ func tagged(_ message: Message) -> AttributedString {
     return out
 }
 
+// A long paste is saved wrapped in <pasted_content> tags; show and compare what was typed.
+func unpasted(_ text: String) -> String {
+    text.replacingOccurrences(of: "</?pasted_content[^>]*>", with: "", options: .regularExpression)
+}
+
 // A transcript as the terminal shows it: prompts, Claude's text, tool calls and the start of their output.
 func history(_ path: String) -> [Message] {
     guard let file = FileHandle(forReadingAtPath: path) else { return [] }
@@ -646,7 +651,7 @@ func history(_ path: String) -> [Message] {
     var out: [Message] = []
     var queue: [String] = []   // typed while Claude was busy, not taken yet
     func add(_ id: String, _ kind: Message.Kind, _ raw: String, _ images: [String] = []) {
-        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = unpasted(raw).trimmingCharacters(in: .whitespacesAndNewlines)
         if text.isEmpty { return }
         // A background job that ended: the terminal's green (or red) dot line.
         if text.hasPrefix("<task-notification>") {
@@ -717,7 +722,7 @@ func history(_ path: String) -> [Message] {
             }
         }
     }
-    let waiting = queue.filter { !$0.isEmpty && !$0.hasPrefix("<") }
+    let waiting = queue.map { unpasted($0).trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty && !$0.hasPrefix("<") }
     return Array(out.suffix(500)) + waiting.enumerated().map { Message(id: "queued-\($0.offset)", kind: .queued, text: $0.element) }
 }
 
