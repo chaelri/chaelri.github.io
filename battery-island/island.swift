@@ -2297,25 +2297,31 @@ struct CodingView: View {
                     .frame(width: Self.wing, alignment: .leading)
                     Spacer(minLength: 0)
                     HStack(spacing: 10) {
-                        if chips.isEmpty && !model.shut {
-                            Button(action: recent) {
-                                Image(systemName: "clock.arrow.circlepath").font(.system(size: 11, weight: .bold)).foregroundStyle(claudeOrange)
-                                    .frame(width: 22, height: 22)
-                                    .background(Circle().fill(.white.opacity(0.12)))
-                                    .contentShape(Circle())
+                        // Stays mounted while tucked, so both buttons ride the spring instead of popping in.
+                        if chips.isEmpty {
+                            HStack(spacing: 10) {
+                                Button(action: recent) {
+                                    Image(systemName: "clock.arrow.circlepath").font(.system(size: 11, weight: .bold)).foregroundStyle(claudeOrange)
+                                        .frame(width: 22, height: 22)
+                                        .background(Circle().fill(.white.opacity(0.12)))
+                                        .contentShape(Circle())
+                                }
+                                .buttonStyle(.plain)
+                                .help("Past chats")
+                                .accessibilityLabel("Past chats")
+                                Button(action: newChat) {
+                                    Image(systemName: "plus").font(.system(size: 12, weight: .bold)).foregroundStyle(claudeOrange)
+                                        .frame(width: 22, height: 22)
+                                        .background(Circle().fill(.white.opacity(0.12)))
+                                        .contentShape(Circle())
+                                }
+                                .buttonStyle(.plain)
+                                .help("New session")
+                                .accessibilityLabel("New session")
                             }
-                            .buttonStyle(.plain)
-                            .help("Past chats")
-                            .accessibilityLabel("Past chats")
-                            Button(action: newChat) {
-                                Image(systemName: "plus").font(.system(size: 12, weight: .bold)).foregroundStyle(claudeOrange)
-                                    .frame(width: 22, height: 22)
-                                    .background(Circle().fill(.white.opacity(0.12)))
-                                    .contentShape(Circle())
-                            }
-                            .buttonStyle(.plain)
-                            .help("New session")
-                            .accessibilityLabel("New session")
+                            .opacity(dropped ? 1 : 0).scaleEffect(dropped ? 1 : 0.4).offset(y: dropped ? 0 : -12)
+                            .animation(.spring(response: 0.42, dampingFraction: 0.75), value: dropped)
+                            .allowsHitTesting(dropped).accessibilityHidden(!dropped)
                         }
                         // Tucked, the cards are hidden: one light per session says how they are doing.
                         if model.shut {
