@@ -741,10 +741,15 @@ func history(_ path: String) -> [Message] {
     return Array(out.suffix(500)) + waiting.enumerated().map { Message(id: "queued-\($0.offset)", kind: .queued, text: $0.element) }
 }
 
-// Claude's text split into paragraphs, tables and fenced code.
-enum Piece { case text(String), table([[String]]), code(String) }
+// Claude's text split into paragraphs, tables, fenced code and quotes (drafts to send).
+enum Piece { case text(String), table([[String]]), code(String), quote(String) }
 func pieces(_ text: String) -> [Piece] {
-    var out: [Piece] = [], plain: [String] = [], table: [[String]] = [], code: [String]? = nil
+    var out: [Piece] = [], plain: [String] = [], table: [[String]] = [], code: [String]? = nil, quote: [String] = []
+    func flushQuote() {
+        let joined = quote.joined(separator: "\n").trimmingCharacters(in: .newlines)
+        if !joined.isEmpty { out.append(.quote(joined)) }
+        quote = []
+    }
     func flushPlain() {
         let joined = plain.joined(separator: "\n").trimmingCharacters(in: .newlines)
         if !joined.isEmpty { out.append(.text(joined)) }
@@ -753,6 +758,12 @@ func pieces(_ text: String) -> [Piece] {
     func flushTable() { if !table.isEmpty { out.append(.table(table)); table = [] } }
     for line in text.components(separatedBy: "\n") {
         let t = line.trimmingCharacters(in: .whitespaces)
+        if code == nil && t.hasPrefix(">") {
+            flushPlain(); flushTable()
+            quote.append(String(t.dropFirst(t.hasPrefix("> ") ? 2 : 1)))
+            continue
+        }
+        flushQuote()
         if t.hasPrefix("```") {
             if let open = code { out.append(.code(open.joined(separator: "\n"))); code = nil }
             else { flushPlain(); flushTable(); code = [] }
@@ -769,7 +780,7 @@ func pieces(_ text: String) -> [Piece] {
         }
     }
     if let open = code { out.append(.code(open.joined(separator: "\n"))) }
-    flushPlain(); flushTable()
+    flushPlain(); flushTable(); flushQuote()
     return out
 }
 
@@ -878,6 +889,25 @@ struct MessageView: View {
                     switch piece {
                     case .text(let text):
                         prose(text).foregroundStyle(.white.opacity(0.82))
+                    case .quote(let text):
+                        VStack(alignment: .leading, spacing: 8) {
+                            prose(text).foregroundStyle(.white)
+                            HStack {
+                                Spacer(minLength: 0)
+                                Button {
+                                    NSPasteboard.general.clearContents()
+                                    NSPasteboard.general.setString(text, forType: .string)
+                                } label: {
+                                    Label("Copy", systemImage: "doc.on.doc")
+                                        .font(.system(size: 11, weight: .bold, design: .rounded))
+                                        .padding(.horizontal, 12).padding(.vertical, 6)
+                                        .background(Capsule().fill(.white.opacity(0.14)))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(16)
+                        .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.09)))
                     case .code(let text):
                         mono(text, 0.82).padding(8)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -1881,6 +1911,7 @@ struct CodingView: View {
 
 // Inline markdown (bold, code) with the line breaks as written.
 func styled(_ text: String) -> AttributedString {
+    let text = text.replacingOccurrences(of: "(?m)^> ?", with: "", options: .regularExpression)
     var out = (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
         ?? AttributedString(text)
     for run in out.runs {
