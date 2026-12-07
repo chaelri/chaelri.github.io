@@ -56,8 +56,8 @@ function step(dt,t,raw=dt){teamTick(dt,raw);if(G.demo)demoTick(dt);if(KAEL)kaelT
       else{toast('swarm <b>wave</b>');sfx('roar');for(let i=0;i<12&&G.wsp<G.wq;i++){const a=i/12*Math.PI*2;spawnEnemy('shard',clamp(P.x+Math.cos(a)*12,-ARENA+1,ARENA-1),clamp(P.z+Math.sin(a)*12,-ARENA+1,ARENA-1),undefined,{mini:true});waveTag()}}}
     else sfx('wave')}
   if(G.event){G.event.t-=dt;if(G.event.t<=0)G.event=null}
-  if(P.alive&&!G.demo){G.spawnT-=dt;if(G.spawnT<=0){G.spawnT=Math.max(.3,.8-G.wave*.02);const cap=G.mode==='story'||G.boss||G.wsp>=G.wq?0:Math.min(5+Math.floor(G.wave/3),10,enemies.length+G.wq-G.wsp); // boss fight: nothing else spawns // fewer, tankier enemies mid/late
-    let n=enemies.length<cap?1+(Math.random()<.5?1:0):0;// story never trickles: storyPlace puts down each section's authored monsters
+  if(P.alive&&!G.demo){G.spawnT-=dt;if(G.spawnT<=0){G.spawnT=APP?Math.max(.22,.4-G.wave*.01):Math.max(.3,.8-G.wave*.02);const cap=G.mode==='story'||G.boss||G.wsp>=G.wq?0:Math.min(APP?11+G.wave:5+Math.floor(G.wave/3),APP?24:10,enemies.length+G.wq-G.wsp); // boss fight: nothing else spawns // fewer, tankier enemies mid/late
+    let n=enemies.length<cap?(APP?Math.min(3,cap-enemies.length):1+(Math.random()<.5?1:0)):0;// story never trickles: storyPlace puts down each section's authored monsters
     for(let i=0;i<n;i++){let x=0,z=0;for(let k=0;k<12;k++){x=rnd(-1,1)*(ARENA-2);z=rnd(-1,1)*(ARENA-2);if(Math.hypot(x-P.x,z-P.z)>8)break}
       const r=Math.random(),ty=G.wave>=2&&r<.1+G.wave*.025?'golem':G.wave>=2&&r<.28?'spitter':G.wave>=3&&r<.38?'ram':G.wave>=3&&r<.46?'mage':G.wave>=4&&r<.56?'caster':r<.66?'bouncer':'shard';
       const fast=(ty==='shard'||ty==='bouncer')&&G.wave>=2&&Math.random()<Math.min(.22,.06+.02*G.wave); // darts: fast, fragile, white-hot
@@ -341,7 +341,7 @@ function step(dt,t,raw=dt){teamTick(dt,raw);if(G.demo)demoTick(dt);if(KAEL)kaelT
       if(h.t>=3){scene.remove(h.m);hazards=hazards.filter(o=>o!==h)}}}
   // ---- loot: xp gems fly to you, buffs tick ----
   for(const o of [...xpOrbs]){o.t+=dt;if(o.t<.35){o.vy-=14*dt;o.x+=o.vx*dt;o.z+=o.vz*dt;o.y=Math.max(.3,o.y+o.vy*dt)}else{const dx=P.x-o.x,dz=P.z-o.z,d=Math.hypot(dx,dz)||1,sp=Math.min(d,(8+o.t*20)*dt);o.x+=dx/d*sp;o.z+=dz/d*sp;o.y+=(1.2-o.y)*Math.min(1,dt*6);
-      if(d<.6&&P.alive){scene.remove(o.m);xpOrbs=xpOrbs.filter(q=>q!==o);gainXp(1);trail(P.x,1.4,P.z,'fire',.25,.9);tone({f:1200+rnd(0,400),dur:.08,vol:.05});continue}}
+      if(d<.6&&P.alive){scene.remove(o.m);xpOrbs=xpOrbs.filter(q=>q!==o);gainXp(o.v||1);trail(P.x,1.4,P.z,'fire',.25,.9);if(APP)xpPing();else tone({f:1200+rnd(0,400),dur:.08,vol:.05});continue}}
     o.m.position.set(o.x,o.y,o.z);o.m.rotation.y+=dt*6}
   if(P.buff){P.buff.t-=dt;if(P.buff.t<=0)P.buff=null}
   buffRing.visible=!!P.buff;if(P.buff){buffRing.material.color.setHex(BUFFS[P.buff.type][2]);buffRing.rotation.z+=dt*2;buffRing.material.opacity=P.buff.t<2&&Math.sin(t*20)>0?.2:.8}

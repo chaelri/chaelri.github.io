@@ -77,7 +77,7 @@ function bossPortrait(b){if(b._pic||b.state==='spawn')return;b._pic=1; // a stil
   renderer.setClearColor(cc,ca);b.bar.visible=bv;hl.forEach(h=>h.visible=true);hid.forEach(o=>o.visible=true);scene.background=bg;scene.fog=fog;
   const d=bpImg.data;for(let y=0;y<128;y++)d.set(bpBuf.subarray((127-y)*512,(128-y)*512),y*512);bpCtx.putImageData(bpImg,0,0)}
 // ---- waves ----
-const waveQuota=w=>w%10===0?0:Math.min(3+Math.ceil(w/3),12); /* ~7s per wave, 30 waves in ~4 min: tiny quotas (4 -> 12), titan only every 10th wave */
+const waveQuota=w=>w%10===0?0:APP?Math.min(9+w*2,32):Math.min(3+Math.ceil(w/3),12); /* ~7s per wave, 30 waves in ~4 min: tiny quotas (4 -> 12), titan only every 10th wave */
 function waveTag(){const e=enemies[enemies.length-1];if(e){e.wv=G.wave;G.wsp++}}
 function startWave(w){G.wave=w;G.wq=waveQuota(w);G.wl=G.wq;G.wsp=0;G.wGo=w;G.spawnT=Math.min(G.spawnT,1.2);waveBanner(w)}
 function waveBanner(w){if(G.mode==='story'){storyBanner();return}const b=$('wvB');b.innerHTML=w%10===0?`<b>wave <i>${w}</i></b><span>the titan</span>`:`<b>wave <i>${w}</i></b><span>${G.wq} monsters</span>`;b.getAnimations().forEach(a=>a.cancel());

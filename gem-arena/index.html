@@ -23,6 +23,7 @@
    VW()/VH() = stage size, toStage(e) = pointer position in stage pixels. ?rot=1 / ?rot=-1 forces it for testing. */
 (function(){
   var H=document.documentElement,Q=new URLSearchParams(location.search);
+  window.APP=Q.has('app');
   var forced=Q.has('rot')?Math.sign(+Q.get('rot')||0):null;
   var coarse=matchMedia('(pointer:coarse)');
   var S={w:innerWidth,h:innerHeight,iw:innerWidth,ih:innerHeight},last='';
@@ -749,7 +750,7 @@ Object.assign(window,{THREE,buildGemChibi,tickGems,gemGeo,gemMat,gemInstMat,DIM,
 <script defer src="./js/warden.js?v=2"></script>
 <script defer src="./js/hero.js?v=7"></script>
 <script defer src="./js/enemies.js?v=16"></script>
-<script defer src="./js/combat.js?v=23"></script>
+<script defer src="./js/combat.js?v=24"></script>
 <script defer src="./js/moves.js?v=4"></script>
 <script defer src="./js/skills.js?v=15"></script>
 <script defer src="./js/game.js?v=16"></script>
@@ -767,7 +768,7 @@ body.cut #dlg .dlA{display:none}
 body.nolv #lvB,body.nolv #lvT,body.nolv #xpT,body.nolv #xpBar{display:none!important} /* story: no level-ups, so no level or xp readouts */
 @media(max-width:600px){body.cut #dlg .dlC{padding:24px 32px;border-radius:38px}body.cut #dlN{font-size:24px}body.cut #dlT{font-size:16px}}</style>
 
-<script defer src="./js/update.js?v=36"></script>
+<script defer src="./js/update.js?v=37"></script>
 <script defer src="./js/camera.js?v=12"></script>
 <script defer src="./js/xray.js?v=3"></script>
 <script defer src="./js/finisher.js?v=6"></script>
@@ -780,7 +781,7 @@ body.nolv #lvB,body.nolv #lvT,body.nolv #xpT,body.nolv #xpBar{display:none!impor
 <script defer src="./js/main.js?v=13"></script>
 <script defer src="./js/wren.js?v=5"></script>
 <script defer src="./js/team.js?v=10"></script>
-<script defer src="./js/app.js?v=1"></script>
+<script defer src="./js/app.js?v=4"></script>
 <style>/* HUD bars = the enemy head-bar look (Charlie 2026-12-02): square, thick dark outline, flat fill on a dark maroon track */
 body #hpBar,body #bossBar{border-radius:0!important;clip-path:none!important;-webkit-mask:none!important;mask:none!important;transform:none!important;background:rgba(28,19,21,.3)!important;border:4px solid #1c1315; /* faint tint (tlw A): an empty bar still reads as a container, ground still visible */box-shadow:none!important;box-sizing:border-box;height:22px!important;overflow:hidden}
 body #hpBar::after{display:none!important}

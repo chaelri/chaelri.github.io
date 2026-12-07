@@ -16,6 +16,53 @@ if(Q.has('app')){
   const HAP={shatter:'light',hurt:'heavy',die:'error',levelUp:'success',roar:'heavy'};
   const play=sfx;let last=0;
   sfx=function(n,...a){const h=HAP[n];if(h){const now=performance.now();if(h!=='light'||now-last>110){last=now;post(h)}}return play(n,...a)};
+  /* ---- 1. fast start: first card after a few kills, monsters hit a little softer because there are more of them ---- */
+  const UPG={hp:['vitality','+12% health'],dmg:['might','+10% damage'],xp:['insight','+10% xp']},COST=[10,20,35,55,80];
+  let owned={};try{owned=JSON.parse(localStorage.getItem('gemAppUp')||'{}')}catch(e){}
+  const lvOf=k=>owned[k]||0;
+  const hurt=hurtPlayer;hurtPlayer=function(d,...a){return hurt.call(this,Math.max(1,Math.round(d*.75)),...a)};
+  const hit=hitEnemy;hitEnemy=function(e,base,...a){return hit.call(this,e,base*(1+.1*lvOf('dmg')),...a)};
+  const begin2=teamBegin;
+  teamBegin=function(k){begin2(k);const m=TEAM.members[k];m.max=Math.round(m.max*(1+.12*lvOf('hp')));m.hp=m.max;P.max=P.hp=hpGhost=m.max;P.need=4;renderHp();renderXp()};
+  /* ---- 2. heavier hits: XP bursts out and flies to you, big kills freeze a beat, streaks shake ---- */
+  const kill=killEnemy;let streakN=0,streakAt=0;
+  killEnemy=function(e,quiet){
+    let got=0;const gx=gainXp;gainXp=n=>{got+=n};
+    try{kill.call(this,e,quiet)}finally{gainXp=gx}
+    if(quiet||e.state!=='dead')return;
+    if(got){const v=got*(P.lv<4?1:.6)*(1+.1*lvOf('xp')),total=Math.max(1,Math.floor(v)+(Math.random()<v%1?1:0)),n=Math.min(total,5);
+      for(let i=0;i<n;i++){spawnXpOrb(e.x,e.z);xpOrbs[xpOrbs.length-1].v=Math.floor(total/n)+(i<total%n?1:0)}}
+    const now=performance.now();streakN=now-streakAt<450?streakN+1:1;streakAt=now;
+    const big=e.elite||e.T.size>1.4;
+    if(big){hitStop=Math.max(hitStop,.11);shake=Math.max(shake,.42);post('heavy')}
+    else if(streakN%5===0){hitStop=Math.max(hitStop,.07);shake=Math.max(shake,.34);post('heavy');$('flash').animate([{opacity:.22},{opacity:0}],{duration:220})}
+  };
+  const open=openLevel;openLevel=function(...a){if(P.alive)return open.apply(this,a)}; // never over the death screen
+  let ping=0,pingAt=0;
+  window.xpPing=()=>{const now=performance.now();ping=now-pingAt<600?Math.min(ping+1,14):0;if(now-pingAt<45)return;pingAt=now;playS('pluck',.35,1+ping*.07,.18)};
+  /* ---- 3. one more run: shards buy permanent upgrades, and the death screen says how close you were ---- */
+  let prevBest=0;
+  const ended=runEnded;
+  runEnded=function(r){prevBest=SV.s.surv.best.wave;const gain=ended.call(this,r);setTimeout(()=>shop(r),0);return gain};
+  function shop(r){
+    const ob=document.querySelector('#overT .ob');
+    if(ob&&prevBest){const gap=prevBest-r.wave;ob.textContent=gap<0?'new best wave!':gap===0?'you tied your best wave':`${gap} wave${gap>1?'s':''} short of your best`}
+    let box=$('appShop');if(!box){box=document.createElement('div');box.id='appShop';$('overT').after(box)}
+    const have=SV.s.wallet.shards;
+    box.innerHTML=`<p><b>${have}</b> shards</p><div>${Object.entries(UPG).map(([k,[name,txt]])=>{const l=lvOf(k),c=COST[l];
+      return `<button data-up="${k}" ${c===undefined||have<c?'disabled':''}><b>${name}</b><small>${txt}</small><em>${c===undefined?'max':c+' shards'}</em><i>lv ${l}</i></button>`}).join('')}</div>`;
+    box.onclick=ev=>{const b=ev.target.closest('button[data-up]');if(!b||b.disabled)return;const k=b.dataset.up,c=COST[lvOf(k)];if(c===undefined||SV.s.wallet.shards<c)return;
+      SV.s.wallet.shards-=c;owned[k]=lvOf(k)+1;localStorage.setItem('gemAppUp',JSON.stringify(owned));persist();renderWallet();sfx('levelUp');shop(r)};
+  }
+  /* ---- 4. cleaner portrait screen ---- */
+  css.textContent+=`#stB,#wvL,#stats .wb{display:none!important}
+#appShop{width:min(360px,calc(100cqw - 32px));margin:16px auto;font-family:Fredoka,sans-serif}
+#appShop p{margin:0 0 8px;color:#FFF8EC;font-size:15px;text-align:center}
+#appShop p b{all:unset;color:#f5c76b;font-weight:700}
+#appShop>div{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#appShop button{display:flex;flex-direction:column;align-items:center;gap:4px;min-height:112px;padding:16px 8px;border:0;border-radius:21px;background:#F6F0E1;color:#4A3828;font:500 12px/1.3 Fredoka,sans-serif}
+#appShop button b{font-size:15px}#appShop button em{font-style:normal;font-weight:700;margin-top:auto}#appShop button i{font-style:normal;color:#6E5A47}
+#appShop button:disabled{opacity:.55}#appShop button:active{scale:.96}`;
   addEventListener('pointerdown',()=>audio(),{once:true,capture:true}); // iOS only starts sound from a touch
   setTimeout(()=>{G.cls=HERO;G.mode='survival';document.documentElement.classList.remove('boot');academySet(false);kaelMode(false);startGame();post('ready')},0);
 }
