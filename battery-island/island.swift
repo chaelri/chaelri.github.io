@@ -549,6 +549,7 @@ struct CodingView: View {
     let send: (Reply) -> Void
     let cancel: () -> Void
     let open: (Reply) -> Void
+    let dismiss: (Reply) -> Void
     // The size of a reply's message when it may be at most `limit` wide.
     func textSize(_ reply: Reply, _ limit: CGFloat) -> CGSize {
         let font = NSFont.systemFont(ofSize: 13)
@@ -557,7 +558,7 @@ struct CodingView: View {
                                                      attributes: [.font: font]).size
     }
     static let tallest: CGFloat = 420   // most height one message may take
-    func rowHeight(_ reply: Reply) -> CGFloat { min(textSize(reply, width - 64).height.rounded(.up) + 4, Self.tallest) + 34 + (model.composing == reply.id ? 40 : 0) }
+    func rowHeight(_ reply: Reply) -> CGFloat { min(textSize(reply, width - 98).height.rounded(.up) + 4, Self.tallest) + 34 + (model.composing == reply.id ? 40 : 0) }
 
     var width: CGFloat { !model.shown ? notch.width : notch.width + Self.wing * 2 }
     var height: CGFloat {
@@ -653,6 +654,16 @@ struct CodingView: View {
                                 .foregroundStyle(.white.opacity(0.82))
                         }
                         Spacer(minLength: 0)
+                        Button { dismiss(reply) } label: {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundStyle(.white.opacity(0.7))
+                                .frame(width: 24, height: 24)
+                                .background(Circle().fill(.white.opacity(0.14)))
+                                .contentShape(Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Dismiss")
                     }
                     .padding(.horizontal, 16)
                     .padding(.top, 8)
@@ -755,6 +766,14 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             self?.panel.resignKey()
         } open: { [weak self] reply in
             self?.open(reply)
+        } dismiss: { [weak self] reply in
+            guard let self = self else { return }
+            let typing = self.model.composing == reply.id
+            self.close(reply)
+            if typing {
+                self.panel.orderOut(nil)
+                self.panel.orderFrontRegardless()
+            }
         }
         panel.delegate = self
         panel.contentView = ClickThroughFocus(rootView: view)
