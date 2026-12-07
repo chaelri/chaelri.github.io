@@ -175,7 +175,7 @@ struct ReplyRow: View {
                 .scaleEffect(model.pop ? 1 : 0.2)
                 .frame(width: 60, height: 60)
             VStack(alignment: .leading, spacing: 4) {
-                Text(replyFolder.isEmpty ? title : title + " · " + (replyFolder as NSString).lastPathComponent)
+                Text(title)
                     .lineLimit(1)
                     .font(.system(size: 16, weight: .semibold, design: .rounded))
                     .foregroundStyle(.white)
