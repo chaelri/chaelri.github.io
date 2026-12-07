@@ -418,6 +418,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 let blingDir = NSHomeDirectory() + "/bling"
 let claudeOrange = Color(red: 0.85, green: 0.47, blue: 0.34)
+let lavender = Color(red: 0.69, green: 0.73, blue: 0.96)
 
 struct Limit: Decodable { let kind: String; let label: String; let percent: Double; let resetsAt: Double? }
 struct Usage: Decodable { let at: Double; let limits: [Limit] }
@@ -790,11 +791,12 @@ func handOff(_ name: String, _ fields: [String: Any], done: @escaping (Bool) -> 
 // The terminal's "Clauding…" star, growing and shrinking.
 struct Spinner: View {
     var size: CGFloat = 12
+    var color = claudeOrange
     var body: some View {
         TimelineView(.periodic(from: .now, by: 0.12)) { time in
             let frames = ["·", "✢", "✳\u{FE0E}", "✶", "✻", "✽", "✻", "✶", "✳\u{FE0E}", "✢"]
             Text(frames[Int(time.date.timeIntervalSinceReferenceDate / 0.12) % frames.count])
-                .font(.system(size: size * 1.3, weight: .bold)).foregroundStyle(claudeOrange)
+                .font(.system(size: size * 1.3, weight: .bold)).foregroundStyle(color)
                 .frame(width: size, height: size)
         }
     }
@@ -893,9 +895,9 @@ struct ChatView: View {
                 let verbs = ["Spelunking", "Churning", "Brewing", "Cogitating", "Baking", "Cooking", "Crunching", "Clauding"]
                 let verb = verbs[Int(turn.start ?? l.at) % verbs.count]
                 HStack(spacing: 8) {
-                    Spinner(size: 12)
-                    Text(verb + "…").foregroundStyle(claudeOrange).fixedSize()
-                    Text(workingNote(seconds, turn.tokens, l.detail)).foregroundStyle(.white.opacity(0.5)).lineLimit(1)
+                    Spinner(size: 12, color: lavender)
+                    Text(verb + "…").foregroundStyle(lavender).fixedSize()
+                    Text(workingNote(seconds, turn.tokens, l.detail)).foregroundStyle(lavender).lineLimit(1)
                     Spacer(minLength: 0)
                 }
                 .font(term(12))
@@ -1860,7 +1862,9 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             known[session.sessionId] = info
             let hook = files.contents(atPath: blingDir + "/status/" + session.sessionId + ".json")
                 .flatMap { try? JSONDecoder().decode(Live.self, from: $0) }
-            let state = session.status == "busy" ? (hook?.state == "waiting" ? "waiting" : "working")
+            let replied = model.pending.first { $0.id == session.sessionId }?.arrived?.timeIntervalSince1970
+            let over = replied.map { (session.statusUpdatedAt ?? 0) / 1000 < $0 && Date().timeIntervalSince1970 - $0 < 10 } ?? false
+            let state = session.status == "busy" && !over ? (hook?.state == "waiting" ? "waiting" : "working")
                 : session.status == "waiting" ? "waiting" : "idle"
             let detail = state == "idle" ? "Idle" : state == "waiting" ? (hook?.state == "waiting" ? hook!.detail : "Needs you")
                 : hook?.detail ?? "Thinking"
@@ -1927,8 +1931,13 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 let file = reply.title.hasPrefix("HEADS") ? "/System/Library/Sounds/Hero.aiff"
                     : reply.title.hasPrefix("QUESTION") ? "/System/Library/Sounds/Funk.aiff"
                     : "/System/Library/PrivateFrameworks/ToneLibrary.framework/Versions/A/Resources/AlertTones/EncoreInfinitum/Droplet-EncoreInfinitum.caf"
-                ding = NSSound(contentsOfFile: file, byReference: true)
-                ding?.play()
+                // Draw the finished turn first, then sound once it has slid in.
+                readLive()
+                refreshHistory()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                    self.ding = NSSound(contentsOfFile: file, byReference: true)
+                    self.ding?.play()
+                }
             }
         }
         // Rows stay while the pointer is on them or an answer is being typed, and 3s after.
