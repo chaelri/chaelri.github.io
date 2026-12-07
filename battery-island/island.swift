@@ -444,7 +444,7 @@ struct Chip: Identifiable {
 }
 
 struct Message: Identifiable, Equatable {
-    enum Kind { case me, claude, tool, result, queued }
+    enum Kind { case me, read, claude, tool, result, queued }
     let id: String; let kind: Kind; let text: String
 }
 struct Viewing { let id: String; let name: String; let folder: String; let pids: [Int]; let transcript: String }
@@ -460,7 +460,7 @@ func history(_ path: String) -> [Message] {
     func add(_ id: String, _ kind: Message.Kind, _ raw: String) {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         if text.isEmpty { return }
-        if kind == .me && (text.hasPrefix("<") || text.hasPrefix("[Request interrupted") || text.hasPrefix("Base directory for this skill")) { return }
+        if (kind == .me || kind == .read) && (text.hasPrefix("<") || text.hasPrefix("[Request interrupted") || text.hasPrefix("Base directory for this skill")) { return }
         out.append(Message(id: id, kind: kind, text: String(text.prefix(20_000))))
     }
     func firstLines(_ text: String) -> String {
@@ -485,7 +485,9 @@ func history(_ path: String) -> [Message] {
               let type = row["type"] as? String, let uuid = row["uuid"] as? String,
               row["isMeta"] as? Bool != true, row["isSidechain"] as? Bool != true, row["isCompactSummary"] as? Bool != true else { continue }
         if type == "attachment", let extra = row["attachment"] as? [String: Any], extra["type"] as? String == "queued_command" {
-            add(uuid, .me, extra["prompt"] as? String ?? "")   // typed while Claude was working
+            // Typed while Claude was working; with a pasted image the prompt is a list of blocks.
+            let blocks = extra["prompt"] as? [[String: Any]] ?? []
+            add(uuid, .read, extra["prompt"] as? String ?? blocks.compactMap { $0["text"] as? String }.joined(separator: "\n"))
             continue
         }
         guard type == "user" || type == "assistant", let content = (row["message"] as? [String: Any])?["content"] else { continue }
@@ -561,12 +563,18 @@ struct MessageView: View {
         switch message.kind {
         case .queued:
             EmptyView()   // listed above the typing area instead
-        case .me:
+        case .me, .read:
             HStack(spacing: 0) {
                 Spacer(minLength: 80)
-                prose(message.text).foregroundStyle(.white)
-                    .padding(.horizontal, 12).padding(.vertical, 8)
-                    .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.14)))
+                VStack(alignment: .trailing, spacing: 4) {
+                    prose(message.text).foregroundStyle(.white)
+                        .padding(.horizontal, 12).padding(.vertical, 8)
+                        .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.14)))
+                    if message.kind == .read {
+                        Label("Read by Claude", systemImage: "checkmark")
+                            .font(.system(size: 10, weight: .bold, design: .rounded)).foregroundStyle(claudeOrange)
+                    }
+                }
             }
         case .tool:
             HStack(alignment: .firstTextBaseline, spacing: 8) {
