@@ -1035,14 +1035,14 @@ final class Headless {
         save(saved().filter { $0 != id && $0 != before } + [id])
     }
 
-    func start(resume: String? = nil) -> Bool {
+    func start(in folder: String, resume: String? = nil) -> Bool {
         signal(SIGPIPE, SIG_IGN)   // a write to a session that just ended must not take the island with it
         let process = Process(), input = Pipe(), output = Pipe()
         process.executableURL = URL(fileURLWithPath: "/bin/zsh")
         process.arguments = ["-ilc", "exec claude -p --input-format stream-json --output-format stream-json --verbose"
             + " --permission-prompt-tool stdio --dangerously-skip-permissions --chrome"
             + (resume.flatMap { UUID(uuidString: $0) }.map { " --resume " + $0.uuidString.lowercased() } ?? "")]
-        process.currentDirectoryURL = URL(fileURLWithPath: Bundle.main.bundlePath).deletingLastPathComponent()
+        process.currentDirectoryURL = URL(fileURLWithPath: folder)
         var env = ProcessInfo.processInfo.environment.filter { !$0.key.hasPrefix("CLAUDE") }
         env["CLAUDE_CODE_ENABLE_TODO_TOOLS"] = "1"
         process.environment = env
@@ -1114,27 +1114,83 @@ final class Headless {
     }
 }
 
-// Past chats of this repo, newest first, to carry one on in the island.
+// Where a session can start: this repo, then every folder picked before.
+enum Folders {
+    static let repo = URL(fileURLWithPath: Bundle.main.bundlePath).deletingLastPathComponent().path
+    private static let list = NSHomeDirectory() + "/bling/folders.json"
+    static func all() -> [String] {
+        let added = FileManager.default.contents(atPath: list).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String] } ?? []
+        return [repo] + added.filter { $0 != repo && FileManager.default.fileExists(atPath: $0) }
+    }
+    static func add(_ folder: String) {
+        let next = all().dropFirst().filter { $0 != folder } + [folder]
+        try? JSONSerialization.data(withJSONObject: Array(next)).write(to: URL(fileURLWithPath: list), options: .atomic)
+    }
+    // The folder a past chat belongs to: Claude Code can only resume it from there.
+    static func of(_ id: String) -> String? { all().first { FileManager.default.fileExists(atPath: transcriptPath(cwd: $0, id: id)) } }
+}
+
+// The menu under +.
+final class FolderMenu: NSObject {
+    static let shared = FolderMenu()
+    private var pick: (String) -> Void = { _ in }
+
+    func show(pick: @escaping (String) -> Void) {
+        self.pick = pick
+        let menu = NSMenu()
+        for folder in Folders.all() {
+            let item = NSMenuItem(title: (folder as NSString).lastPathComponent, action: #selector(chosen(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = folder
+            item.toolTip = folder
+            menu.addItem(item)
+        }
+        menu.addItem(.separator())
+        let other = NSMenuItem(title: "Other folder...", action: #selector(browse), keyEquivalent: "")
+        other.target = self
+        menu.addItem(other)
+        menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+    }
+
+    @objc private func chosen(_ item: NSMenuItem) {
+        if let folder = item.representedObject as? String { pick(folder) }
+    }
+
+    @objc private func browse() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.directoryURL = URL(fileURLWithPath: NSHomeDirectory())
+        panel.level = NSWindow.Level(rawValue: Int(CGShieldingWindowLevel()))   // above the island
+        NSApp.activate(ignoringOtherApps: true)
+        guard panel.runModal() == .OK, let folder = panel.url?.path else { return }
+        Folders.add(folder)
+        pick(folder)
+    }
+}
+
+// Past chats of those folders, newest first, to carry one on in the island.
 final class Recent: NSObject {
     static let shared = Recent()
     private var pick: (String) -> Void = { _ in }
 
     func show(open: Set<String>, pick: @escaping (String) -> Void) {
         self.pick = pick
-        let repo = URL(fileURLWithPath: Bundle.main.bundlePath).deletingLastPathComponent().path
-        let folder = (transcriptPath(cwd: repo, id: "x") as NSString).deletingLastPathComponent
         let files = FileManager.default
-        func changed(_ name: String) -> Date {
-            (try? files.attributesOfItem(atPath: folder + "/" + name))?[.modificationDate] as? Date ?? .distantPast
+        var chats: [(path: String, date: Date, from: String)] = []
+        for source in Folders.all() {
+            let folder = (transcriptPath(cwd: source, id: "x") as NSString).deletingLastPathComponent
+            for name in (try? files.contentsOfDirectory(atPath: folder)) ?? [] where name.hasSuffix(".jsonl") {
+                let date = (try? files.attributesOfItem(atPath: folder + "/" + name))?[.modificationDate] as? Date ?? .distantPast
+                chats.append((folder + "/" + name, date, source == Folders.repo ? "" : (source as NSString).lastPathComponent + ": "))
+            }
         }
-        let names = ((try? files.contentsOfDirectory(atPath: folder)) ?? []).filter { $0.hasSuffix(".jsonl") }
-            .map { ($0, changed($0)) }.sorted { $0.1 > $1.1 }
         let menu = NSMenu(), age = RelativeDateTimeFormatter()
         age.unitsStyle = .abbreviated
-        for (name, date) in names where menu.items.count < 12 {
-            let id = String(name.dropLast(6))
-            guard !open.contains(id), let heading = title(folder + "/" + name) else { continue }
-            let item = NSMenuItem(title: String(heading.prefix(48)) + "   " + age.localizedString(for: date, relativeTo: Date()),
+        for chat in chats.sorted(by: { $0.date > $1.date }) where menu.items.count < 12 {
+            let id = ((chat.path as NSString).lastPathComponent as NSString).deletingPathExtension
+            guard !open.contains(id), let heading = title(chat.path) else { continue }
+            let item = NSMenuItem(title: chat.from + String(heading.prefix(48)) + "   " + age.localizedString(for: chat.date, relativeTo: Date()),
                                   action: #selector(chosen(_:)), keyEquivalent: "")
             item.target = self
             item.representedObject = id
@@ -1180,7 +1236,21 @@ struct AskCard: View {
                 let question = q["question"] as? String ?? ""
                 Text(question).font(term(12)).foregroundStyle(.white).fixedSize(horizontal: false, vertical: true)
                 ForEach(Array((q["options"] as? [[String: Any]] ?? []).enumerated()), id: \.offset) { _, option in
-                    pill(option["label"] as? String ?? "", false) { pick(question, option["label"] as? String ?? "") }
+                    Button { pick(question, option["label"] as? String ?? "") } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(option["label"] as? String ?? "")
+                                .font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                            if let about = option["description"] as? String, !about.isEmpty {
+                                Text(about).font(.system(size: 11, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.65))
+                            }
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 16).padding(.vertical, 8)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.14)))
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
                 }
                 pill("Skip", false) { finish(ask, allow: false) }
             } else {
@@ -1371,7 +1441,11 @@ struct ChatView: View {
             if !queued.isEmpty { queueList }
             // Typed text plus Return into a permission prompt would answer it, so no box while one is up.
             if let ask = model.asks.first(where: { session.pids.contains($0.pid) }) {
-                AskCard(model: model, ask: ask)
+                ViewThatFits(in: .vertical) {   // many options scroll instead of pushing the chat out
+                    AskCard(model: model, ask: ask)
+                    ScrollView { AskCard(model: model, ask: ask) }
+                }
+                .frame(maxHeight: 280)
             } else if (waiting != nil && Headless.shared.owns(session.pids) == nil) || session.pids.isEmpty {
                 Text("Answer this one in the terminal")
                     .font(.system(size: 12, weight: .medium, design: .rounded))
@@ -1871,17 +1945,18 @@ struct CodingView: View {
         .frame(width: width, height: notch.height)
     }
 
-    func newHere(resume: String? = nil) {
+    func newHere(_ folder: String, resume: String? = nil) {
         model.awaiting = (Set(model.live.map { $0.id }), Date().addingTimeInterval(20))
-        if !Headless.shared.start(resume: resume) { model.awaiting = nil }
+        if !Headless.shared.start(in: folder, resume: resume) { model.awaiting = nil }
     }
-    func recent() { Recent.shared.show(open: Set(model.live.map { $0.id })) { newHere(resume: $0) } }
+    func recent() { Recent.shared.show(open: Set(model.live.map { $0.id })) { id in if let folder = Folders.of(id) { newHere(folder, resume: id) } } }
+    func pickFolder() { FolderMenu.shared.show { newHere($0) } }
 
     // + starts a session in the island itself; the clock next to it carries on a past one.
     // The square + that follows the last card.
     var newTile: some View {
         HStack(spacing: 8) {
-        Button { newHere() } label: {
+        Button(action: pickFolder) {
             Image(systemName: "plus").font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(claudeOrange)
                 .frame(width: 40, height: 40)
@@ -2111,7 +2186,7 @@ struct CodingView: View {
                             .buttonStyle(.plain)
                             .help("Past chats")
                             .accessibilityLabel("Past chats")
-                            Button { newHere() } label: {
+                            Button(action: pickFolder) {
                                 Image(systemName: "plus").font(.system(size: 12, weight: .bold)).foregroundStyle(claudeOrange)
                                     .frame(width: 22, height: 22)
                                     .background(Circle().fill(.white.opacity(0.12)))
@@ -2403,10 +2478,9 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             running.append(session)
         }
         // Reopen once the old process has finished its turn and gone, so one chat never has two writers.
-        let repo = URL(fileURLWithPath: Bundle.main.bundlePath).deletingLastPathComponent().path
         reopen.removeAll { id in
             if running.contains(where: { $0.sessionId == id }) { return false }
-            if files.fileExists(atPath: transcriptPath(cwd: repo, id: id)) { _ = Headless.shared.start(resume: id) }
+            if let folder = Folders.of(id) { _ = Headless.shared.start(in: folder, resume: id) }
             return true
         }
         for session in running where Headless.shared.owns([session.pid]) != nil && files.fileExists(atPath: transcriptPath(session)) {
