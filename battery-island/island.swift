@@ -994,7 +994,151 @@ func title(_ path: String) -> String? {
     return nil
 }
 
+// A permission request or question from a session the island runs itself.
+struct Ask: Identifiable {
+    let id: String; let pid: Int; let tool: String; let input: [String: Any]
+    var answers: [String: String] = [:]
+    var questions: [[String: Any]] { tool == "AskUserQuestion" ? input["questions"] as? [[String: Any]] ?? [] : [] }
+}
+
+// Claude Code without a terminal: the island starts it and talks to it over stream-json.
+// Skills, CLAUDE.md, memory and hooks load the same. These sessions end when the island does.
+final class Headless {
+    static let shared = Headless()
+    private var running: [Int: (process: Process, input: FileHandle)] = [:]
+    var onAsk: (Ask) -> Void = { _ in }
+    var onGone: (_ pid: Int, _ ask: String?) -> Void = { _, _ in }
+
+    func owns(_ pids: [Int]) -> Int? { pids.first { running[$0] != nil } }
+
+    func start() -> Bool {
+        signal(SIGPIPE, SIG_IGN)   // a write to a session that just ended must not take the island with it
+        let process = Process(), input = Pipe(), output = Pipe()
+        process.executableURL = URL(fileURLWithPath: "/bin/zsh")
+        process.arguments = ["-ilc", "exec claude -p --input-format stream-json --output-format stream-json --verbose"
+            + " --permission-prompt-tool stdio --dangerously-skip-permissions --chrome"]
+        process.currentDirectoryURL = URL(fileURLWithPath: Bundle.main.bundlePath).deletingLastPathComponent()
+        var env = ProcessInfo.processInfo.environment.filter { !$0.key.hasPrefix("CLAUDE") }
+        env["CLAUDE_CODE_ENABLE_TODO_TOOLS"] = "1"
+        process.environment = env
+        process.standardInput = input
+        process.standardOutput = output
+        process.standardError = FileHandle.nullDevice
+        var buffer = Data(), pid = 0
+        output.fileHandleForReading.readabilityHandler = { [weak self] handle in
+            let data = handle.availableData
+            if data.isEmpty { handle.readabilityHandler = nil; return }
+            buffer.append(data)
+            while let end = buffer.firstIndex(of: 10) {
+                let line = Data(buffer[buffer.startIndex..<end])
+                buffer.removeSubrange(buffer.startIndex...end)
+                DispatchQueue.main.async { self?.read(line, from: pid) }
+            }
+        }
+        process.terminationHandler = { [weak self] done in
+            DispatchQueue.main.async {
+                self?.running[Int(done.processIdentifier)] = nil
+                self?.onGone(Int(done.processIdentifier), nil)
+            }
+        }
+        guard (try? process.run()) != nil else { return false }
+        pid = Int(process.processIdentifier)
+        running[pid] = (process, input.fileHandleForWriting)
+        return true
+    }
+
+    private func read(_ line: Data, from pid: Int) {
+        guard let o = try? JSONSerialization.jsonObject(with: line) as? [String: Any], let id = o["request_id"] as? String else { return }
+        if o["type"] as? String == "control_cancel_request" { onGone(pid, id); return }
+        guard o["type"] as? String == "control_request", let request = o["request"] as? [String: Any],
+              request["subtype"] as? String == "can_use_tool" else { return }
+        onAsk(Ask(id: id, pid: pid, tool: request["tool_name"] as? String ?? "Tool", input: request["input"] as? [String: Any] ?? [:]))
+    }
+
+    @discardableResult private func write(_ pid: Int, _ message: [String: Any]) -> Bool {
+        guard let session = running[pid], var data = try? JSONSerialization.data(withJSONObject: message) else { return false }
+        data.append(10)
+        return (try? session.input.write(contentsOf: data)) != nil
+    }
+
+    func send(_ pid: Int, _ text: String, _ images: [String]) -> Bool {
+        var content: [[String: Any]] = images.compactMap { path in
+            guard let data = FileManager.default.contents(atPath: path) else { return nil }
+            return ["type": "image", "source": ["type": "base64", "media_type": "image/png", "data": data.base64EncodedString()]]
+        }
+        if !text.isEmpty { content.append(["type": "text", "text": text]) }
+        return write(pid, ["type": "user", "message": ["role": "user", "content": content]])
+    }
+
+    func answer(_ ask: Ask, allow: Bool) {
+        var input = ask.input
+        if !ask.answers.isEmpty { input["answers"] = ask.answers }
+        let response: [String: Any] = allow ? ["behavior": "allow", "updatedInput": input] : ["behavior": "deny", "message": "Denied from the island"]
+        write(ask.pid, ["type": "control_response", "response": ["subtype": "success", "request_id": ask.id, "response": response]])
+    }
+
+    func interrupt(_ pid: Int) -> Bool {
+        write(pid, ["type": "control_request", "request_id": UUID().uuidString, "request": ["subtype": "interrupt"]])
+    }
+
+    func close(_ pid: Int) {
+        try? running[pid]?.input.close()
+        running[pid]?.process.terminate()
+    }
+}
+
+struct AskCard: View {
+    @ObservedObject var model: Coding
+    let ask: Ask
+
+    func pill(_ label: String, _ filled: Bool, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(label).lineLimit(1)
+                .font(.system(size: 12, weight: .bold, design: .rounded))
+                .foregroundStyle(filled ? .black : .white)
+                .padding(.horizontal, 16).frame(height: 32)
+                .background(Capsule().fill(filled ? claudeOrange : .white.opacity(0.14)))
+        }
+        .buttonStyle(.plain)
+    }
+    func finish(_ done: Ask, allow: Bool) {
+        Headless.shared.answer(done, allow: allow)
+        model.asks.removeAll { $0.id == done.id }
+    }
+    func pick(_ question: String, _ label: String) {
+        var next = ask
+        next.answers[question] = label
+        if next.answers.count >= next.questions.count { finish(next, allow: true) }
+        else if let i = model.asks.firstIndex(where: { $0.id == ask.id }) { model.asks[i] = next }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let q = ask.questions.first(where: { ask.answers[$0["question"] as? String ?? ""] == nil }) {
+                let question = q["question"] as? String ?? ""
+                Text(question).font(term(12)).foregroundStyle(.white).fixedSize(horizontal: false, vertical: true)
+                ForEach(Array((q["options"] as? [[String: Any]] ?? []).enumerated()), id: \.offset) { _, option in
+                    pill(option["label"] as? String ?? "", false) { pick(question, option["label"] as? String ?? "") }
+                }
+                pill("Skip", false) { finish(ask, allow: false) }
+            } else {
+                Text("Allow \(ask.tool)?").font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                Text(ask.input["command"] as? String ?? ask.input["file_path"] as? String ?? "").lineLimit(4)
+                    .font(term(11)).foregroundStyle(.white.opacity(0.7))
+                HStack(spacing: 8) {
+                    pill("Allow", true) { finish(ask, allow: true) }
+                    pill("Deny", false) { finish(ask, allow: false) }
+                }
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.09)))
+    }
+}
+
 final class Coding: ObservableObject {
+    @Published var asks: [Ask] = []
     var awaiting: (known: Set<String>, until: Date)?   // + pressed: open the session that turns up
     @Published var newFailed = false
     @Published var armed: (id: String, until: Date)?   // × pressed once: a second press closes the terminal
@@ -1024,6 +1168,7 @@ final class Coding: ObservableObject {
 // Hands a typed answer to the claude-usage extension, which types it into the session's terminal.
 // The window that owns the terminal deletes the file; if it is still there, nobody took it.
 func sendToSession(_ reply: Reply, _ text: String, _ images: [String], done: @escaping (Bool) -> Void) {
+    if let pid = Headless.shared.owns(reply.pids ?? []) { return done(Headless.shared.send(pid, text, images)) }
     handOff("send-\(Int(Date().timeIntervalSince1970 * 1000)).json", ["pids": reply.pids ?? [], "text": text, "images": images], done: done)
 }
 
@@ -1071,7 +1216,8 @@ struct ChatView: View {
 
     // Esc in the terminal: Claude drops what it is doing and takes the queued messages.
     func skip() {
-        if working == nil { return }
+        if working == nil && waiting == nil { return }
+        if let pid = Headless.shared.owns(session.pids) { if !Headless.shared.interrupt(pid) { model.failed = true }; return }
         handOff("interrupt.json", ["pids": session.pids]) { sent in if !sent { model.failed = true } }
     }
 
@@ -1111,9 +1257,9 @@ struct ChatView: View {
                         .foregroundStyle(l.state == "waiting" ? Color(red: 1.0, green: 0.76, blue: 0.28) : claudeOrange)
                 }
                 Spacer(minLength: 0)
-                Button("Open") { jumpToSession(folder: session.folder, pids: session.pids); close() }
+                if Headless.shared.owns(session.pids) == nil { Button("Open") { jumpToSession(folder: session.folder, pids: session.pids); close() }
                     .buttonStyle(.plain)
-                    .font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(claudeOrange)
+                    .font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(claudeOrange) }
                 Button(action: close) {
                     Image(systemName: "xmark").font(.system(size: 10, weight: .bold))
                         .foregroundStyle(.white.opacity(0.7))
@@ -1163,7 +1309,9 @@ struct ChatView: View {
             }
             if !queued.isEmpty { queueList }
             // Typed text plus Return into a permission prompt would answer it, so no box while one is up.
-            if waiting != nil || session.pids.isEmpty {
+            if let ask = model.asks.first(where: { session.pids.contains($0.pid) }) {
+                AskCard(model: model, ask: ask)
+            } else if (waiting != nil && Headless.shared.owns(session.pids) == nil) || session.pids.isEmpty {
                 Text("Answer this one in the terminal")
                     .font(.system(size: 12, weight: .medium, design: .rounded))
                     .foregroundStyle(.white.opacity(0.6))
@@ -1585,6 +1733,13 @@ struct CodingView: View {
             return
         }
         model.armed = nil
+        if let pid = Headless.shared.owns(live.pids) {
+            Headless.shared.close(pid)
+            if model.viewing?.id == chip.id { closeChat() }
+            if let r = chip.reply { dismiss(r) }
+            model.hidden[chip.id] = Date().timeIntervalSince1970
+            return
+        }
         handOff("close.json", ["pids": live.pids]) { closed in
             if !closed { model.closeFailed = chip.id; return }
             if model.viewing?.id == chip.id { closeChat() }
@@ -1663,11 +1818,29 @@ struct CodingView: View {
         }
     }
 
+    func newHere() {
+        model.newFailed = false
+        model.awaiting = (Set(model.live.map { $0.id }), Date().addingTimeInterval(20))
+        if !Headless.shared.start() { model.awaiting = nil }
+    }
+
+    // + starts a session in the island itself; the terminal button next to it opens one in VS Code.
     // The square + that follows the last card.
     var newTile: some View {
+        HStack(spacing: 8) {
+        Button(action: newHere) {
+            Image(systemName: "plus").font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(claudeOrange)
+                .frame(width: 40, height: 40)
+                .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.12)))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("New session")
+        .accessibilityLabel("New session")
         Button(action: newSession) {
             HStack(spacing: 8) {
-                Image(systemName: "plus").font(.system(size: 15, weight: .semibold))
+                Image(systemName: "terminal").font(.system(size: 13, weight: .semibold))
                 if model.newFailed { Text("Reload VS Code first").font(.system(size: 11, weight: .bold, design: .rounded)) }
             }
             .foregroundStyle(claudeOrange)
@@ -1677,9 +1850,10 @@ struct CodingView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .help("New session in VS Code")
+        .accessibilityLabel("New session in VS Code")
+        }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .help("New session")
-        .accessibilityLabel("New session")
     }
 
     // With the pills showing, a reply hangs under them and points at its own.
@@ -2053,6 +2227,14 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         } closeChat: { [weak self] in
             self?.closeChat()
         }
+        Headless.shared.onAsk = { [weak self] ask in
+            guard let self = self else { return }
+            self.model.asks.append(ask)
+            self.model.shut = false
+        }
+        Headless.shared.onGone = { [weak self] pid, id in
+            self?.model.asks.removeAll { $0.pid == pid && (id == nil || $0.id == id) }
+        }
         panel.delegate = self
         panel.contentView = ClickThroughFocus(rootView: view)
         panel.orderFrontRegardless()
@@ -2173,7 +2355,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 .flatMap { try? JSONDecoder().decode(Live.self, from: $0) }
             let replied = model.pending.first { $0.id == session.sessionId }?.arrived?.timeIntervalSince1970
             let over = replied.map { (session.statusUpdatedAt ?? 0) / 1000 < $0 && Date().timeIntervalSince1970 - $0 < 10 } ?? false
-            let state = session.status == "busy" && !over ? (hook?.state == "waiting" ? "waiting" : "working")
+            let asking = model.asks.contains { $0.pid == session.pid }
+            let state = asking ? "waiting" : session.status == "busy" && !over ? (hook?.state == "waiting" ? "waiting" : "working")
                 : session.status == "waiting" ? "waiting" : "idle"
             let detail = state == "idle" ? "Idle" : state == "waiting" ? (hook?.state == "waiting" ? hook!.detail : "Needs you")
                 : hook?.detail ?? "Thinking"
@@ -2211,6 +2394,10 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func open(_ reply: Reply) {
+        if Headless.shared.owns(reply.pids ?? []) != nil {
+            show(Viewing(id: reply.id, name: reply.name ?? "Claude", folder: reply.folder, pids: reply.pids ?? [], transcript: reply.transcript ?? ""))
+            return
+        }
         jumpToSession(folder: reply.folder, pids: reply.pids ?? [])
         close(reply)
     }
