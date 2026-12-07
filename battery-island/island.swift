@@ -76,6 +76,26 @@ if mode == "watch" {
 // One file per island on screen, so separate processes can line up under each other.
 // Battery islands sort first (they belong at the notch), then replies, oldest first.
 let stackDir = NSHomeDirectory() + "/bling/islands"
+// One system sound per alert (picked 2026-12-07). Codex replies stay silent.
+let soundPath: String? = {
+    let tones = "/System/Library/PrivateFrameworks/ToneLibrary.framework/Versions/A/Resources/AlertTones/"
+    let encore = { (name: String) in tones + "EncoreInfinitum/\(name)-EncoreInfinitum.caf" }
+    let mac = { (name: String) in "/System/Library/Sounds/\(name).aiff" }
+    switch mode {
+    case "reply":
+        if replyTitle.hasPrefix("CODEX") { return nil }
+        if replyTitle.hasPrefix("HEADS") { return mac("Hero") }
+        return replyTitle.hasPrefix("QUESTION") ? mac("Funk") : encore("Droplet")
+    case "plug": return mac("Blow")
+    case "unplug": return mac("Submarine")
+    case "low": return encore("Rattle")
+    case "full": return tones + "Modern/Circles.m4r"
+    case "charged": return encore("Milestone")
+    default: return nil
+    }
+}()
+let sound = soundPath.flatMap { NSSound(contentsOfFile: $0, byReference: true) }
+
 let stackName = "\(isReply ? 1 : 0)-\(Int(Date().timeIntervalSince1970 * 1000))-\(getpid())"
 
 func stackEntries() -> [String] {
@@ -336,6 +356,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         place(false)
         Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { _ in place(true) }
         panel.orderFrontRegardless()
+        sound?.play()
 
         after(0.15) {
             withAnimation(.spring(response: 0.45, dampingFraction: 0.68)) { self.model.open = true }
