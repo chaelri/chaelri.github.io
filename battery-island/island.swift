@@ -773,6 +773,37 @@ func pieces(_ text: String) -> [Piece] {
     return out
 }
 
+// A table column's share of the width follows its longest cell, within limits.
+func columnWeights(_ rows: [[String]]) -> [CGFloat] {
+    (0..<(rows.map(\.count).max() ?? 0)).map { c in
+        CGFloat(min(max(rows.map { c < $0.count ? $0[c].count : 0 }.max() ?? 1, 8), 48))
+    }
+}
+
+// One table row. Widths are fixed before measuring, so the height reported is the height drawn.
+// (SwiftUI's Grid got wrapped text wrong: blank gaps in rows and the next message drawn over it.)
+struct Columns: Layout {
+    let weights: [CGFloat]
+    var gap: CGFloat = 16
+    private func widths(_ total: CGFloat, _ n: Int) -> [CGFloat] {
+        let used = (0..<n).map { $0 < weights.count ? weights[$0] : 8 }
+        let free = max(total - gap * CGFloat(max(n - 1, 0)), 0), sum = max(used.reduce(0, +), 1)
+        return used.map { free * $0 / sum }
+    }
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let total = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? 600
+        let heights = zip(subviews, widths(total, subviews.count)).map { $0.sizeThatFits(ProposedViewSize(width: $1, height: nil)).height }
+        return CGSize(width: total, height: heights.max() ?? 0)
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX
+        for (view, width) in zip(subviews, widths(bounds.width, subviews.count)) {
+            view.place(at: CGPoint(x: x, y: bounds.minY), anchor: .topLeading, proposal: ProposedViewSize(width: width, height: nil))
+            x += width + gap
+        }
+    }
+}
+
 struct MessageView: View {
     let message: Message
 
@@ -852,9 +883,9 @@ struct MessageView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.white.opacity(0.08)))
                     case .table(let rows):
-                        Grid(alignment: .topLeading, horizontalSpacing: 16, verticalSpacing: 6) {
+                        VStack(alignment: .leading, spacing: 6) {
                             ForEach(Array(rows.enumerated()), id: \.offset) { i, row in
-                                GridRow {
+                                Columns(weights: columnWeights(rows)) {
                                     ForEach(Array(row.enumerated()), id: \.offset) { _, cell in
                                         prose(cell).fontWeight(i == 0 ? .bold : .regular)
                                             .foregroundStyle(.white.opacity(i == 0 ? 1 : 0.82))
