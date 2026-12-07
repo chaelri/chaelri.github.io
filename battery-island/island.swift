@@ -440,12 +440,29 @@ struct Bar: View {
     }
 }
 
+// The island outline without its top edge, which is the edge of the screen.
+struct OpenTop: Shape {
+    var radius: CGFloat
+    var animatableData: CGFloat { get { radius } set { radius = newValue } }
+    func path(in rect: CGRect) -> Path {
+        let r = rect.insetBy(dx: 1, dy: 1)
+        var p = Path()
+        p.move(to: CGPoint(x: r.minX, y: rect.minY))
+        p.addLine(to: CGPoint(x: r.minX, y: r.maxY - radius))
+        p.addArc(tangent1End: CGPoint(x: r.minX, y: r.maxY), tangent2End: CGPoint(x: r.minX + radius, y: r.maxY), radius: radius)
+        p.addLine(to: CGPoint(x: r.maxX - radius, y: r.maxY))
+        p.addArc(tangent1End: CGPoint(x: r.maxX, y: r.maxY), tangent2End: CGPoint(x: r.maxX, y: r.maxY - radius), radius: radius)
+        p.addLine(to: CGPoint(x: r.maxX, y: rect.minY))
+        return p
+    }
+}
+
 struct CodingView: View {
     @ObservedObject var model: Coding
     let notch: CGSize
     let tap: (Reply?) -> Void
 
-    static let wing: CGFloat = 112
+    static let wing: CGFloat = 124
 
     // A window that has already reset reads 0 until the next fetch.
     func used(_ limit: Limit?) -> Double? {
@@ -554,6 +571,7 @@ struct CodingView: View {
             .background(Color.black)
             .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: height > strip ? 32 : 16,
                                               bottomTrailingRadius: height > strip ? 32 : 16, style: .continuous))
+            .overlay(OpenTop(radius: height > strip ? 32 : 16).stroke(claudeOrange, lineWidth: 2).opacity(model.shown ? 1 : 0))
             .shadow(color: .black.opacity(height > strip ? 0.45 : 0), radius: 16, y: 8)
             Spacer(minLength: 0)
         }
