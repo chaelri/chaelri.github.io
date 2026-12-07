@@ -488,6 +488,13 @@ func turnSoFar(_ path: String) -> (start: Double?, tokens: Int) {
     }
     return (nil, tokens.values.reduce(0, +))
 }
+// "(18s · ↓ 1.7k tokens · thinking)"
+func workingNote(_ seconds: Int, _ tokens: Int, _ detail: String) -> String {
+    var parts = [seconds < 60 ? "\(seconds)s" : "\(seconds / 60)m \(seconds % 60)s"]
+    if tokens > 0 { parts.append("↓ " + (tokens < 1000 ? "\(tokens)" : String(format: "%.1fk", Double(tokens) / 1000)) + " tokens") }
+    parts.append(detail.prefix(1).lowercased() + detail.dropFirst())
+    return "(" + parts.joined(separator: " · ") + ")"
+}
 // The terminal's font.
 func term(_ size: CGFloat) -> Font { .custom("Menlo", size: size) }
 
@@ -885,13 +892,10 @@ struct ChatView: View {
                 let seconds = max(0, Int(model.now.timeIntervalSince1970 - (turn.start ?? l.at)))
                 let verbs = ["Spelunking", "Churning", "Brewing", "Cogitating", "Baking", "Cooking", "Crunching", "Clauding"]
                 let verb = verbs[Int(turn.start ?? l.at) % verbs.count]
-                var parts = [seconds < 60 ? "\(seconds)s" : "\(seconds / 60)m \(seconds % 60)s"]
-                if turn.tokens > 0 { parts.append("↓ " + (turn.tokens < 1000 ? "\(turn.tokens)" : String(format: "%.1fk", Double(turn.tokens) / 1000)) + " tokens") }
-                parts.append(l.detail.prefix(1).lowercased() + l.detail.dropFirst())
                 HStack(spacing: 8) {
                     Spinner(size: 12)
                     Text(verb + "…").foregroundStyle(claudeOrange).fixedSize()
-                    Text("(" + parts.joined(separator: " · ") + ")").foregroundStyle(.white.opacity(0.5)).lineLimit(1)
+                    Text(workingNote(seconds, turn.tokens, l.detail)).foregroundStyle(.white.opacity(0.5)).lineLimit(1)
                     Spacer(minLength: 0)
                 }
                 .font(term(12))
