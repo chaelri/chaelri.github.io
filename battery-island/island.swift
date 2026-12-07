@@ -176,7 +176,7 @@ struct ReplyRow: View {
         let name = replyTitle.hasPrefix("CODEX") ? "Codex" : "Claude"
         if replyTitle.hasPrefix("HEADS") { return "Heads up" }
         if replyTitle.hasPrefix("QUESTION") { return "\(name) has a question" }
-        return "\(name) replied"
+        return name
     }
 
     // The same logo files as the VS Code usage panel.
@@ -481,7 +481,7 @@ struct CodingView: View {
     var height: CGFloat {
         if !model.shown { return notch.height }
         if detail { return strip + CGFloat(limits.count) * 56 + 8 }
-        return strip + CGFloat(model.replies.count) * 80
+        return strip + CGFloat(model.replies.count) * 60 + (model.replies.isEmpty ? 0 : 6)
     }
 
     func left(_ limit: Limit) -> String {
@@ -543,7 +543,7 @@ struct CodingView: View {
                                 Text("\(Int((used(limit) ?? 0).rounded()))%").monospacedDigit().foregroundStyle(.white)
                             }
                             .font(.system(size: 13, weight: .semibold, design: .rounded))
-                            Bar(fraction: (used(limit) ?? 0) / 100, color: color(used(limit) ?? 0), width: 392, height: 6)
+                            Bar(fraction: (used(limit) ?? 0) / 100, color: color(used(limit) ?? 0), width: width - 32, height: 6)
                             HStack {
                                 Text(resets(limit))
                                 Spacer()
@@ -552,25 +552,27 @@ struct CodingView: View {
                             .font(.system(size: 11, weight: .medium, design: .rounded))
                             .foregroundStyle(.white.opacity(0.55))
                         }
-                        .frame(width: 392, height: 56)
+                        .frame(width: width - 32, height: 56)
                     }
                 }
 
                 ForEach(model.replies) { reply in
-                    HStack(spacing: 16) {
-                        Image(nsImage: agentLogo(codex: reply.title.hasPrefix("CODEX"))).resizable().frame(width: 40, height: 40)
-                        VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .top, spacing: 10) {
+                        Image(nsImage: agentLogo(codex: reply.title.hasPrefix("CODEX"))).resizable()
+                            .frame(width: 18, height: 18)
+                        VStack(alignment: .leading, spacing: 2) {
                             Text(replyHeading(reply.title)).lineLimit(1)
-                                .font(.system(size: 15, weight: .semibold, design: .rounded))
+                                .font(.system(size: 13, weight: .bold, design: .rounded))
                                 .foregroundStyle(.white)
                             Text(reply.text).lineLimit(2)
-                                .font(.system(size: 13, weight: .medium, design: .rounded))
+                                .font(.system(size: 12, weight: .medium, design: .rounded))
                                 .foregroundStyle(.white.opacity(0.62))
                         }
                         Spacer(minLength: 0)
                     }
-                    .padding(.horizontal, 24)
-                    .frame(width: 440, height: 80)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 8)
+                    .frame(width: width, height: 60, alignment: .top)
                     .contentShape(Rectangle())
                     .onTapGesture { tap(reply) }
                     .transition(.opacity)
@@ -578,9 +580,9 @@ struct CodingView: View {
             }
             .frame(width: width, height: height, alignment: .top)
             .background(Color.black)
-            .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: height > strip ? 32 : 16,
-                                              bottomTrailingRadius: height > strip ? 32 : 16, style: .continuous))
-            .overlay(OpenTop(radius: height > strip ? 32 : 16).stroke(claudeOrange, lineWidth: 2).opacity(model.shown && height == strip ? 1 : 0))
+            .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: height > strip ? 24 : 16,
+                                              bottomTrailingRadius: height > strip ? 24 : 16, style: .continuous))
+            .overlay(OpenTop(radius: height > strip ? 24 : 16).stroke(claudeOrange, lineWidth: 2).opacity(model.shown && height == strip ? 1 : 0))
             .shadow(color: .black.opacity(height > strip ? 0.45 : 0), radius: 16, y: 8)
             Spacer(minLength: 0)
         }
@@ -594,7 +596,7 @@ func replyHeading(_ title: String) -> String {
     let name = title.hasPrefix("CODEX") ? "Codex" : "Claude"
     if title.hasPrefix("HEADS") { return "Heads up" }
     if title.hasPrefix("QUESTION") { return "\(name) has a question" }
-    return "\(name) replied"
+    return name
 }
 
 final class CodingDelegate: NSObject, NSApplicationDelegate {
