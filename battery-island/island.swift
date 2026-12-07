@@ -790,7 +790,7 @@ final class Coding: ObservableObject {
     @Published var images: [String] = []   // pasted pictures waiting to go with the draft
     @Published var fieldHeight: CGFloat = 52
     @Published var outbox: [Sent] = []   // shown at once, until the transcript has it
-    @Published var collapsed = FileManager.default.fileExists(atPath: blingDir + "/chips-collapsed")
+    @Published var peek = false   // the pointer is on the notch, or still in what it dropped down
     @Published var failed = false
     @Published var shown = false
     @Published var now = Date()
@@ -1393,14 +1393,9 @@ struct CodingView: View {
         }
         return Array(out.filter { model.hidden[$0.id] == nil }.prefix(12))
     }
-    var chipsHeight: CGFloat { chips.isEmpty || model.collapsed ? 36 : CGFloat((chips.count + 4) / 4) * 48 + 28 }
-
-    func fold() {
-        model.collapsed.toggle()
-        let flag = blingDir + "/chips-collapsed"
-        if model.collapsed { FileManager.default.createFile(atPath: flag, contents: nil) }
-        else { try? FileManager.default.removeItem(atPath: flag) }
-    }
+    // At rest only the strip shows; the cards drop down from the notch.
+    var dropped: Bool { model.peek || model.viewing != nil }
+    var chipsHeight: CGFloat { dropped ? CGFloat((chips.count + 4) / 4) * 48 + 8 : 0 }
 
     func newSession() {
         model.newFailed = false
@@ -1429,43 +1424,8 @@ struct CodingView: View {
         .accessibilityLabel("New session")
     }
 
-    var newButton: some View {
-        Button(action: newSession) {
-            HStack(spacing: 4) {
-                Image(systemName: "plus")
-                Text(model.newFailed ? "Reload VS Code first" : "New session")
-            }
-            .font(.system(size: 11, weight: .bold, design: .rounded))
-            .foregroundStyle(claudeOrange)
-            .padding(.horizontal, 12)
-            .frame(height: 20)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-    }
-
-    var foldButton: some View {
-        Button(action: fold) {
-            HStack(spacing: 6) {
-                if model.collapsed {
-                    ForEach(chips) { Circle().fill($0.color).frame(width: 7, height: 7) }
-                    Text("\(chips.count) session\(chips.count == 1 ? "" : "s")")
-                }
-                if model.collapsed { Image(systemName: "chevron.down") }
-                else { Capsule().fill(.white.opacity(0.35)).frame(width: 36, height: 4) }
-            }
-            .font(.system(size: 11, weight: .bold, design: .rounded))
-            .foregroundStyle(.white.opacity(0.6))
-            .padding(.horizontal, model.collapsed ? 16 : 40)
-            .frame(height: model.collapsed ? 24 : 20)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(model.collapsed ? "Show sessions" : "Hide sessions")
-    }
-
     // With the pills showing, a reply hangs under them and points at its own.
-    var pinned: Bool { !model.collapsed && !chips.isEmpty }
+    var pinned: Bool { dropped && !chips.isEmpty }
 
     func bubble(_ reply: Reply) -> some View {
         let cell = (width - 56) / 4
@@ -1656,6 +1616,14 @@ struct CodingView: View {
                     .frame(width: Self.wing, alignment: .leading)
                     Spacer(minLength: 0)
                     HStack(spacing: 10) {
+                        if model.shown {   // one dot per session
+                            HStack(spacing: 4) {
+                                ForEach(Array(chips.prefix(8))) { chip in
+                                    Circle().fill(chip.busy ? claudeOrange : chip.color).frame(width: 7, height: 7)
+                                }
+                            }
+                            .padding(.trailing, 2)
+                        }
                         meter("Weekly Limit", limits.first { $0.kind == "weekly_all" }, bar: false)
                         batteryView
                     }
@@ -1667,19 +1635,11 @@ struct CodingView: View {
                 if !pinned { replyRows }
                 if model.shown {
                     VStack(spacing: 4) {
-                        if !model.collapsed && !chips.isEmpty { chipGrid }
+                        if dropped { chipGrid }
                         if pinned && !model.replies.isEmpty { replyRows }
-                        // Open: just the grab bar. Folded: count in the middle, New session on the right.
-                        if chips.isEmpty { newButton }
-                        else {
-                            ZStack {
-                                foldButton
-                                if model.collapsed { HStack { Spacer(); newButton.padding(.trailing, 4) } }
-                            }
-                        }
                     }
-                    .padding(.top, model.collapsed || chips.isEmpty ? 4 : 0)
                     .frame(width: width, height: chipsHeight + (pinned && !model.replies.isEmpty ? model.replies.reduce(4) { $0 + rowHeight($1) } : 0), alignment: .top)
+                    .clipped()
                 }
                 if model.shown, let session = model.viewing {
                     ChatView(model: model, session: session, send: sendChat, close: closeChat)
@@ -1843,13 +1803,27 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         tick()
         Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { _ in tick() }
-        // Pointer in the menu bar: get out of the way of whatever is being clicked under the island.
+        // The notch drops the sessions down. Anywhere else in the menu bar: get out of the way of
+        // whatever is being clicked under the island. Nothing clickable can sit under the notch itself.
         var away = false
+        var onNotch = 0, off = 0
         Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
-            guard let self = self else { return }
+            guard let self = self, self.model.shown else { return }
             let mouse = NSEvent.mouseLocation
-            let top = mouse.x >= screen.frame.minX && mouse.x <= screen.frame.maxX
+            let dx = abs(mouse.x - screen.frame.midX)
+            let inBar = mouse.x >= screen.frame.minX && mouse.x <= screen.frame.maxX
                 && mouse.y >= screen.frame.maxY - menuBar && mouse.y <= screen.frame.maxY + 1
+            let atNotch = inBar && dx <= notch.width / 2
+            onNotch = atNotch ? onNotch + 1 : 0
+            if onNotch >= 2 && !self.model.peek { self.model.peek = true }
+            // Open: stays while the pointer is in the cards, with a moment's grace to cut a corner on the way.
+            if self.model.peek {
+                let inside = atNotch || (dx <= view.width / 2 && mouse.y >= screen.frame.maxY - view.height
+                    && mouse.y < screen.frame.maxY - view.strip)
+                off = inside || self.model.composing != nil ? 0 : off + 1
+                if off >= 4 { self.model.peek = false }
+            }
+            let top = inBar && !atNotch && !self.model.peek
             if top == away { return }
             away = top
             if top { self.panel.ignoresMouseEvents = true }
