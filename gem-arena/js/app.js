@@ -30,7 +30,7 @@ if(Q.has('app')){
     let got=0;const gx=gainXp;gainXp=n=>{got+=n};
     try{kill.call(this,e,quiet)}finally{gainXp=gx}
     if(quiet||e.state!=='dead')return;
-    if(got){const v=got*(P.lv<4?1:.6)*(1+.1*lvOf('xp')),total=Math.max(1,Math.floor(v)+(Math.random()<v%1?1:0)),n=Math.min(total,5);
+    if(got){const v=got*(P.lv<4?1:.6)*(1+.1*lvOf('xp')),total=Math.max(1,Math.floor(v)+(Math.random()<v%1?1:0)),n=Math.min(total,2);
       for(let i=0;i<n;i++){spawnXpOrb(e.x,e.z);xpOrbs[xpOrbs.length-1].v=Math.floor(total/n)+(i<total%n?1:0)}}
     const now=performance.now();streakN=now-streakAt<450?streakN+1:1;streakAt=now;
     const big=e.elite||e.T.size>1.4;
@@ -68,8 +68,6 @@ if(Q.has('app')){
 #skills{top:calc((var(--sa-t,0px) + 144px) / .7)!important;bottom:auto!important;left:24px!important;right:auto!important;width:auto!important;justify-content:flex-start!important;pointer-events:none;zoom:.7;opacity:.85}
 #combo{scale:.7}
 .edge{opacity:.7;scale:.7}
-/* the gem cut and its cooldown veil, cut as a square instead of a near-round octagon */
-body .gem .veil{clip-path:url(#gemSq)!important}
 #combo{top:calc(50% - 96px)!important;left:calc(50% + 40px)!important}
 #appShop{width:min(360px,calc(100cqw - 32px));margin:16px auto;font-family:Fredoka,sans-serif}
 #appShop p{margin:0 0 8px;color:#FFF8EC;font-size:15px;text-align:center}
@@ -78,13 +76,6 @@ body .gem .veil{clip-path:url(#gemSq)!important}
 #appShop button{display:flex;flex-direction:column;align-items:center;gap:4px;min-height:112px;padding:16px 8px;border:0;border-radius:21px;background:#F6F0E1;color:#4A3828;font:500 12px/1.3 Fredoka,sans-serif}
 #appShop button b{font-size:15px}#appShop button em{font-style:normal;font-weight:700;margin-top:auto}#appShop button i{font-style:normal;color:#6E5A47}
 #appShop button:disabled{opacity:.55}#appShop button:active{scale:.96}`;
-  const P2=(c,p)=>`<polygon class="${c}" points="${p}"/>`;
-  const SQ=P2('c1','7,2 29,2 29,16 16,16')+P2('c2','29,2 51,2 42,16 29,16')+P2('c3','51,2 56,7 42,16')+P2('c4','56,7 56,29 42,29 42,16')+P2('c5','56,29 56,51 42,42 42,29')
-    +P2('c5','56,51 51,56 42,42')+P2('c4','51,56 7,56 16,42 42,42')+P2('c3','7,56 2,51 16,42')+P2('c3','2,51 2,29 16,29 16,42')+P2('c2','2,29 2,7 16,16 16,29')+P2('c1','2,7 7,2 16,16')
-    +P2('c3','16,16 42,16 42,42 16,42')+P2('hi','18,18 28,18 18,28')+'<rect class="veil" x="0" y="0" width="58"/>';
-  document.body.insertAdjacentHTML('beforeend','<svg width="0" height="0" style="position:absolute"><clipPath id="gemSq"><polygon points="7,2 51,2 56,7 56,51 51,56 7,56 2,51 2,7"/></clipPath></svg>');
-  const square=()=>document.querySelectorAll('#acts svg.gem,#skills svg.gem,#roll svg.gem,#nova svg.gem').forEach(g=>{if(!g.dataset.sq){g.dataset.sq=1;g.innerHTML=SQ}});
-  new MutationObserver(square).observe($('stage'),{childList:true,subtree:true});square();
   addEventListener('pointerdown',()=>audio(),{once:true,capture:true}); // iOS only starts sound from a touch
   setTimeout(()=>{G.cls=HERO;G.mode='survival';document.documentElement.classList.remove('boot');academySet(false);kaelMode(false);startGame();post('ready')},0);
 }

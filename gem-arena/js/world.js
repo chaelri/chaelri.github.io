@@ -2,15 +2,15 @@
 // ================= renderer =================
 const MOB=matchMedia('(pointer:coarse)').matches; // phones/tablets: sharp pixels instead of MSAA, lighter shadows/bloom/grass
 const renderer=new THREE.WebGLRenderer({antialias:!MOB,powerPreference:'high-performance'});
-const PR_MAX=Math.min(devicePixelRatio,APP?3:MOB?2:1.5),PR_MIN=APP?Math.min(devicePixelRatio,2.25):MOB?1.5:1; /* the app camera is zoomed out, so it needs the pixels */let PR=PR_MAX;renderer.setPixelRatio(PR);renderer.setSize(VW(),VH());
+const PR_MAX=Math.min(devicePixelRatio,APP?2.25:MOB?2:1.5),PR_MIN=APP?Math.min(devicePixelRatio,1.75):MOB?1.5:1; /* the app camera is zoomed out, so it needs the pixels */let PR=PR_MAX;renderer.setPixelRatio(PR);renderer.setSize(VW(),VH());
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.LinearSRGBColorSpace;
 document.getElementById('stage').prepend(renderer.domElement);
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x0b1220);scene.fog=new THREE.Fog(0x0b1220,55,110);
 const camera=new THREE.PerspectiveCamera(30,VW()/VH(),1,300);
 // soft glow on gem highlights, slashes and blasts
-const composer=new EffectComposer(renderer,new THREE.WebGLRenderTarget(VW(),VH(),{type:THREE.HalfFloatType,stencilBuffer:true,samples:MOB&&!APP?0:4})); /* MSAA on desktop (bloom target skipped it = jaggies) */ // stencil: boss outline
+const composer=new EffectComposer(renderer,new THREE.WebGLRenderTarget(VW(),VH(),{type:THREE.HalfFloatType,stencilBuffer:true,samples:APP?2:MOB?0:4})); /* MSAA on desktop (bloom target skipped it = jaggies) */ // stencil: boss outline
 composer.addPass(new RenderPass(scene,camera));
-const bloom=new UnrealBloomPass(new THREE.Vector2(VW(),VH()),.22,.4,.9);{const bs=bloom.setSize.bind(bloom);bloom.setSize=(w,h)=>bs(Math.round(w/2),Math.round(h/2))} /* half-res bloom: same glow, a quarter of the cost */composer.addPass(bloom);composer.addPass(new OutputPass());
+const bloom=new UnrealBloomPass(new THREE.Vector2(VW(),VH()),.22,.4,.9);{const bs=bloom.setSize.bind(bloom);bloom.setSize=(w,h)=>bs(Math.round(w/2),Math.round(h/2))} /* half-res bloom: same glow, a quarter of the cost */bloom.enabled=!APP;composer.addPass(bloom);composer.addPass(new OutputPass());
 const hemi=new THREE.HemisphereLight(0xaab8ff,0x0b1220,1.3);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xffffff,1.4);sun.castShadow=true;sun.shadow.mapSize.set(MOB?1024:2048,MOB?1024:2048);
 Object.assign(sun.shadow.camera,{left:-26,right:26,top:26,bottom:-26,near:1,far:80});sun.shadow.bias=-.0006;sun.shadow.normalBias=.02;scene.add(sun,sun.target);
