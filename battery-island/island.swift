@@ -8,6 +8,29 @@
 import AppKit
 import SwiftUI
 import IOKit.ps
+import Carbon.HIToolbox
+
+// Return as a system hot key, held only while the pointer is on a reply card, so typing elsewhere is untouched.
+enum ReturnKey {
+    static var action: () -> Void = {}
+    static var keys: [EventHotKeyRef] = []
+    static var installed = false
+
+    static func hold(_ on: Bool) {
+        if on == !keys.isEmpty { return }
+        if !on { keys.forEach { UnregisterEventHotKey($0) }; keys = []; return }
+        if !installed {
+            installed = true
+            var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+            InstallEventHandler(GetApplicationEventTarget(), { _, _, _ in ReturnKey.action(); return noErr }, 1, &spec, nil, nil)
+        }
+        for (i, code) in [kVK_Return, kVK_ANSI_KeypadEnter].enumerated() {
+            var key: EventHotKeyRef?
+            RegisterEventHotKey(UInt32(code), 0, EventHotKeyID(signature: 0x49534C44, id: UInt32(i)), GetApplicationEventTarget(), 0, &key)
+            if let key = key { keys.append(key) }
+        }
+    }
+}
 
 func batteryPercent() -> Int {
     let blob = IOPSCopyPowerSourcesInfo().takeRetainedValue()
@@ -1817,7 +1840,12 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             guard let self = self else { return }
             let text = self.model.draft.trimmingCharacters(in: .whitespacesAndNewlines)
             let images = self.model.images
-            if text.isEmpty && images.isEmpty { return }
+            if text.isEmpty && images.isEmpty {   // Return on an empty box: done with it
+                self.close(reply)
+                self.panel.orderOut(nil)
+                self.panel.orderFrontRegardless()
+                return
+            }
             self.model.draft = ""
             self.model.images = []
             self.model.failed = false
@@ -1891,6 +1919,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let height = view.height
             let over = abs(mouse.x - screen.frame.midX - view.shift) <= view.width / 2 && mouse.y >= screen.frame.maxY - height
             if self.model.hover != over { self.model.hover = over }
+            ReturnKey.action = { [weak self] in if let self = self, let reply = self.model.replies.last { self.close(reply) } }
+            ReturnKey.hold(over && !self.model.shut && !self.model.replies.isEmpty && self.model.composing == nil && self.model.viewing == nil)
             try? String(Double(height)).write(toFile: stackDir + "/" + stackName, atomically: true, encoding: .utf8)
         }
         tick()
