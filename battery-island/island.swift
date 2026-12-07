@@ -477,11 +477,27 @@ struct CodingView: View {
     var detail: Bool { model.hover && model.replies.isEmpty && model.usage != nil }
     var limits: [Limit] { Array((model.usage?.limits ?? []).prefix(3)) }
     var strip: CGFloat { notch.height + 4 }
-    var width: CGFloat { !model.shown ? notch.width : max(notch.width + Self.wing * 2, detail || !model.replies.isEmpty ? 440 : 0) }   // opening never shrinks it
+    // The size of a reply's message when it may be at most `limit` wide.
+    func textSize(_ reply: Reply, _ limit: CGFloat) -> CGSize {
+        var font = NSFont.systemFont(ofSize: 12, weight: .medium)
+        if let d = font.fontDescriptor.withDesign(.rounded) { font = NSFont(descriptor: d, size: 12) ?? font }
+        return (reply.text as NSString).boundingRect(with: CGSize(width: limit, height: 1000), options: .usesLineFragmentOrigin,
+                                                     attributes: [.font: font]).size
+    }
+    static let widest: CGFloat = 900
+    static let chrome: CGFloat = 64   // logo, gap and side margins around the message
+    func rowHeight(_ reply: Reply) -> CGFloat { min(textSize(reply, width - Self.chrome).height.rounded(.up), 64) + 30 }
+
+    // As wide as the longest message needs, up to `widest`; never narrower than the closed strip.
+    var width: CGFloat {
+        if !model.shown { return notch.width }
+        let text = model.replies.map { textSize($0, 10000).width.rounded(.up) + Self.chrome + 8 }.max() ?? 0
+        return max(notch.width + Self.wing * 2, min(text, Self.widest), detail ? 440 : 0)
+    }
     var height: CGFloat {
         if !model.shown { return notch.height }
         if detail { return strip + CGFloat(limits.count) * 56 + 8 }
-        return strip + CGFloat(model.replies.count) * 60 + (model.replies.isEmpty ? 0 : 6)
+        return strip + model.replies.reduce(0) { $0 + rowHeight($1) } + (model.replies.isEmpty ? 0 : 8)
     }
 
     func left(_ limit: Limit) -> String {
@@ -564,7 +580,7 @@ struct CodingView: View {
                             Text(replyHeading(reply.title)).lineLimit(1)
                                 .font(.system(size: 13, weight: .bold, design: .rounded))
                                 .foregroundStyle(.white)
-                            Text(reply.text).lineLimit(2)
+                            Text(reply.text).lineLimit(4)
                                 .font(.system(size: 12, weight: .medium, design: .rounded))
                                 .foregroundStyle(.white.opacity(0.62))
                         }
@@ -572,7 +588,7 @@ struct CodingView: View {
                     }
                     .padding(.horizontal, 16)
                     .padding(.top, 8)
-                    .frame(width: width, height: 60, alignment: .top)
+                    .frame(width: width, height: rowHeight(reply), alignment: .top)
                     .contentShape(Rectangle())
                     .onTapGesture { tap(reply) }
                     .transition(.opacity)
@@ -620,7 +636,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate {
         if screen.safeAreaInsets.top > 0, let l = screen.auxiliaryTopLeftArea, let r = screen.auxiliaryTopRightArea {
             notch = CGSize(width: screen.frame.width - l.width - r.width, height: screen.safeAreaInsets.top)
         }
-        let size = CGSize(width: 520, height: 380)
+        let size = CGSize(width: CodingView.widest + 40, height: 420)
         panel = NSPanel(contentRect: NSRect(x: screen.frame.midX - size.width / 2, y: screen.frame.maxY - size.height,
                                             width: size.width, height: size.height),
                         styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
