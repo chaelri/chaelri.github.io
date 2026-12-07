@@ -469,7 +469,6 @@ struct CodingView: View {
         p >= 90 ? Color(red: 1.0, green: 0.42, blue: 0.36) : p >= 70 ? Color(red: 1.0, green: 0.76, blue: 0.28) : claudeOrange
     }
     var stale: Bool { model.usage.map { model.now.timeIntervalSince1970 - $0.at / 1000 > 900 } ?? true }
-    var detail: Bool { model.hover && model.replies.isEmpty && model.usage != nil }
     var limits: [Limit] { Array((model.usage?.limits ?? []).prefix(3)) }
     let menuBar: CGFloat
     // A little short of the menu bar, leaving a gap above the app underneath.
@@ -488,7 +487,6 @@ struct CodingView: View {
     var width: CGFloat { !model.shown ? notch.width : notch.width + Self.wing * 2 }
     var height: CGFloat {
         if !model.shown { return notch.height }
-        if detail { return strip + CGFloat(limits.count) * 56 + 8 }
         return strip + model.replies.reduce(0) { $0 + rowHeight($1) } + (model.replies.isEmpty ? 0 : 8)
     }
 
@@ -503,14 +501,6 @@ struct CodingView: View {
     func countdown(_ limit: Limit?) -> String {
         let t = limit.map { left($0) } ?? ""
         return t.hasPrefix("in ") ? String(t.dropFirst(3)) : "5h"   // not started or already reset: a full window
-    }
-
-    func resets(_ limit: Limit) -> String {
-        guard let r = limit.resetsAt else { return "" }
-        let date = Date(timeIntervalSince1970: r / 1000)
-        let f = DateFormatter()
-        f.dateFormat = r / 1000 - model.now.timeIntervalSince1970 > 86400 ? "EEE h:mm a" : "h:mm a"
-        return "resets " + f.string(from: date)
     }
 
     // The Mac's own battery: bolt and green while on power, red when low.
@@ -563,28 +553,6 @@ struct CodingView: View {
                         .frame(width: Self.wing, alignment: .trailing)
                 }
                 .frame(width: width, height: strip)
-
-                if detail {
-                    ForEach(Array(limits.enumerated()), id: \.offset) { _, limit in
-                        VStack(spacing: 6) {
-                            HStack {
-                                Text(limit.label).foregroundStyle(.white)
-                                Spacer()
-                                Text("\(Int((used(limit) ?? 0).rounded()))%").monospacedDigit().foregroundStyle(.white)
-                            }
-                            .font(.system(size: 13, weight: .semibold, design: .rounded))
-                            Bar(fraction: (used(limit) ?? 0) / 100, color: color(used(limit) ?? 0), width: width - 32, height: 6)
-                            HStack {
-                                Text(resets(limit))
-                                Spacer()
-                                Text(left(limit))
-                            }
-                            .font(.system(size: 11, weight: .medium, design: .rounded))
-                            .foregroundStyle(.white.opacity(0.55))
-                        }
-                        .frame(width: width - 32, height: 56)
-                    }
-                }
 
                 ForEach(model.replies) { reply in
                     HStack(alignment: .top, spacing: 10) {
