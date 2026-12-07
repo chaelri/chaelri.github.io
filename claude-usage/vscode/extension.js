@@ -491,6 +491,20 @@ async function closeSession() {
     }
 }
 
+/// + on the island: start a session. The focused window takes it, otherwise whichever is first.
+function newSession() {
+    const file = path.join(os.homedir(), 'bling', 'new.json');
+    setTimeout(() => {
+        try {
+            if (Date.now() - JSON.parse(fs.readFileSync(file, 'utf8')).at > 10000) return;
+            fs.unlinkSync(file);
+        } catch (_) {
+            return;   // another window has it
+        }
+        launchSession();
+    }, vscode.window.state.focused ? 0 : 500);
+}
+
 function watchFocus(context) {
     if (process.platform !== 'darwin') return;
     const dir = path.join(os.homedir(), 'bling');
@@ -499,6 +513,7 @@ function watchFocus(context) {
         if (name === 'focus.json') focusSession();
         if (name === 'send.json') sendReply();
         if (name === 'close.json') closeSession();
+        if (name === 'new.json') newSession();
     });
     context.subscriptions.push({ dispose: () => watcher.close() });
     watchLooking(context);

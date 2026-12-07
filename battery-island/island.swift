@@ -634,6 +634,8 @@ func title(_ path: String) -> String? {
 }
 
 final class Coding: ObservableObject {
+    var awaiting: (known: Set<String>, until: Date)?   // + pressed: open the session that turns up
+    @Published var newFailed = false
     @Published var armed: (id: String, until: Date)?   // × pressed once: a second press closes the terminal
     @Published var closeFailed: String?
     @Published var viewing: Viewing?   // the session whose conversation is open
@@ -993,13 +995,34 @@ struct CodingView: View {
         }
         return Array(out.filter { model.hidden[$0.id] == nil }.prefix(12))
     }
-    var chipsHeight: CGFloat { chips.isEmpty ? 0 : model.collapsed ? 36 : CGFloat((chips.count + 3) / 4) * 48 + 28 }
+    var chipsHeight: CGFloat { chips.isEmpty || model.collapsed ? 36 : CGFloat((chips.count + 3) / 4) * 48 + 28 }
 
     func fold() {
         model.collapsed.toggle()
         let flag = blingDir + "/chips-collapsed"
         if model.collapsed { FileManager.default.createFile(atPath: flag, contents: nil) }
         else { try? FileManager.default.removeItem(atPath: flag) }
+    }
+
+    var newButton: some View {
+        Button {
+            model.newFailed = false
+            model.awaiting = (Set(model.live.map { $0.id }), Date().addingTimeInterval(20))
+            handOff("new.json", [:]) { taken in
+                if !taken { model.awaiting = nil; model.newFailed = true }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "plus")
+                Text(model.newFailed ? "Reload VS Code first" : "New session")
+            }
+            .font(.system(size: 11, weight: .bold, design: .rounded))
+            .foregroundStyle(claudeOrange)
+            .padding(.horizontal, 12)
+            .frame(height: 20)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     var foldButton: some View {
@@ -1193,12 +1216,15 @@ struct CodingView: View {
                             .frame(width: width, height: composer, alignment: .top)
                     }
                 }
-                if model.shown && !chips.isEmpty {
+                if model.shown {
                     VStack(spacing: 4) {
-                        if !model.collapsed { chipGrid }
-                        foldButton
+                        if !model.collapsed && !chips.isEmpty { chipGrid }
+                        HStack(spacing: 4) {
+                            if !chips.isEmpty { foldButton }
+                            newButton
+                        }
                     }
-                    .padding(.top, model.collapsed ? 4 : 0)
+                    .padding(.top, model.collapsed || chips.isEmpty ? 4 : 0)
                     .frame(width: width, height: chipsHeight, alignment: .top)
                 }
                 if model.shown, let session = model.viewing {
@@ -1311,17 +1337,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             }
         } view: { [weak self] session in
             guard let self = self else { return }
-            if self.model.viewing?.id == session.id { self.closeChat(); return }
-            self.model.composing = nil
-            self.model.draft = ""
-            self.model.images = []
-            self.model.failed = false
-            self.model.messages = []
-            self.readHistory = nil
-            self.model.replies.removeAll { $0.id == session.id }
-            self.model.viewing = session
-            self.refreshHistory()
-            self.panel.makeKeyAndOrderFront(nil)
+            if self.model.viewing?.id == session.id { self.closeChat() } else { self.show(session) }
         } sendChat: { [weak self] in
             guard let self = self, let session = self.model.viewing else { return }
             let text = self.model.draft.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1365,7 +1381,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let height = view.height
             let over = abs(mouse.x - screen.frame.midX) <= view.width / 2 && mouse.y >= screen.frame.maxY - height
             if self.model.hover != over { self.model.hover = over }
-            self.panel.ignoresMouseEvents = !(over && !(self.model.replies.isEmpty && view.chips.isEmpty && self.model.viewing == nil) && self.panel.alphaValue > 0.5)
+            self.panel.ignoresMouseEvents = !(over && self.panel.alphaValue > 0.5)
             try? String(Double(height)).write(toFile: stackDir + "/" + stackName, atomically: true, encoding: .utf8)
         }
         tick()
@@ -1400,6 +1416,19 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 if self.model.viewing?.id == session.id && messages != self.model.messages { self.model.messages = messages }
             }
         }
+    }
+
+    func show(_ session: Viewing) {
+        model.composing = nil
+        model.draft = ""
+        model.images = []
+        model.failed = false
+        model.messages = []
+        readHistory = nil
+        model.replies.removeAll { $0.id == session.id }
+        model.viewing = session
+        refreshHistory()
+        panel.makeKeyAndOrderFront(nil)
     }
 
     func closeChat() {
@@ -1449,6 +1478,14 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         for (id, when) in model.hidden where model.live.contains(where: { $0.id == id && $0.at > when + 1 }) {
             model.hidden[id] = nil
+        }
+        if let wait = model.awaiting {
+            if let new = model.live.first(where: { !wait.known.contains($0.id) }) {
+                model.awaiting = nil
+                show(Viewing(id: new.id, name: new.name, folder: new.folder, pids: new.pids, transcript: new.transcript))
+            } else if wait.until < Date() {
+                model.awaiting = nil
+            }
         }
         // A new turn started after the reply: that reply has been answered.
         model.pending.removeAll { p in model.live.contains { $0.id == p.id && $0.state == "working" && $0.at > (p.arrived?.timeIntervalSince1970 ?? 0) + 2 } }
