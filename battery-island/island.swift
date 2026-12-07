@@ -815,6 +815,71 @@ struct Columns: Layout {
     }
 }
 
+// Claude's reply with its tables, code and drafts drawn, in the chat and in the pop-up card.
+struct ClaudeText: View {
+    let text: String
+
+    func prose(_ text: String) -> some View {
+        Text(styled(text)).font(term(12))
+            .textSelection(.enabled)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+    func mono(_ text: String, _ opacity: Double) -> some View {
+        Text(text).font(term(11))
+            .foregroundStyle(.white.opacity(opacity))
+            .textSelection(.enabled)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    var body: some View {
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(Array(pieces(text).enumerated()), id: \.offset) { _, piece in
+                    switch piece {
+                    case .text(let text):
+                        prose(text).foregroundStyle(.white.opacity(0.82))
+                    case .quote(let text):
+                        VStack(alignment: .leading, spacing: 8) {
+                            prose(text).foregroundStyle(.white)
+                            HStack {
+                                Spacer(minLength: 0)
+                                Button {
+                                    NSPasteboard.general.clearContents()
+                                    NSPasteboard.general.setString(text, forType: .string)
+                                } label: {
+                                    Label("Copy", systemImage: "doc.on.doc")
+                                        .font(.system(size: 11, weight: .bold, design: .rounded))
+                                        .padding(.horizontal, 12).padding(.vertical, 6)
+                                        .background(Capsule().fill(.white.opacity(0.14)))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(16)
+                        .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.09)))
+                    case .code(let text):
+                        mono(text, 0.82).padding(8)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.white.opacity(0.08)))
+                    case .table(let rows):
+                        VStack(alignment: .leading, spacing: 6) {
+                            ForEach(Array(rows.enumerated()), id: \.offset) { i, row in
+                                Columns(weights: columnWeights(rows)) {
+                                    ForEach(Array(row.enumerated()), id: \.offset) { _, cell in
+                                        prose(cell).fontWeight(i == 0 ? .bold : .regular)
+                                            .foregroundStyle(.white.opacity(i == 0 ? 1 : 0.82))
+                                    }
+                                }
+                                if i < rows.count - 1 { Divider().overlay(.white.opacity(0.18)) }
+                            }
+                        }
+                        .padding(12)
+                        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.white.opacity(0.06)))
+                    }
+                }
+            }
+    }
+}
+
 struct MessageView: View {
     let message: Message
 
@@ -884,52 +949,8 @@ struct MessageView: View {
         case .claude:
             HStack(alignment: .top, spacing: 8) {
             Circle().fill(.white).frame(width: 8, height: 8).padding(.top, 4)
-            VStack(alignment: .leading, spacing: 8) {
-                ForEach(Array(pieces(message.text).enumerated()), id: \.offset) { _, piece in
-                    switch piece {
-                    case .text(let text):
-                        prose(text).foregroundStyle(.white.opacity(0.82))
-                    case .quote(let text):
-                        VStack(alignment: .leading, spacing: 8) {
-                            prose(text).foregroundStyle(.white)
-                            HStack {
-                                Spacer(minLength: 0)
-                                Button {
-                                    NSPasteboard.general.clearContents()
-                                    NSPasteboard.general.setString(text, forType: .string)
-                                } label: {
-                                    Label("Copy", systemImage: "doc.on.doc")
-                                        .font(.system(size: 11, weight: .bold, design: .rounded))
-                                        .padding(.horizontal, 12).padding(.vertical, 6)
-                                        .background(Capsule().fill(.white.opacity(0.14)))
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                        .padding(16)
-                        .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.09)))
-                    case .code(let text):
-                        mono(text, 0.82).padding(8)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.white.opacity(0.08)))
-                    case .table(let rows):
-                        VStack(alignment: .leading, spacing: 6) {
-                            ForEach(Array(rows.enumerated()), id: \.offset) { i, row in
-                                Columns(weights: columnWeights(rows)) {
-                                    ForEach(Array(row.enumerated()), id: \.offset) { _, cell in
-                                        prose(cell).fontWeight(i == 0 ? .bold : .regular)
-                                            .foregroundStyle(.white.opacity(i == 0 ? 1 : 0.82))
-                                    }
-                                }
-                                if i < rows.count - 1 { Divider().overlay(.white.opacity(0.18)) }
-                            }
-                        }
-                        .padding(12)
-                        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.white.opacity(0.06)))
-                    }
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            ClaudeText(text: message.text)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
             }
     }
@@ -1132,9 +1153,9 @@ struct ChatView: View {
                 let verbs = ["Spelunking", "Churning", "Brewing", "Cogitating", "Baking", "Cooking", "Crunching", "Clauding"]
                 let verb = verbs[Int(turn.start ?? l.at) % verbs.count]
                 HStack(spacing: 8) {
-                    Spinner(size: 12, color: lavender)
-                    Text(verb + "…").foregroundStyle(lavender).fixedSize()
-                    Text(workingNote(seconds, turn.tokens, l.detail)).foregroundStyle(lavender).lineLimit(1)
+                    Spinner(size: 12, color: claudeOrange)
+                    Text(verb + "…").foregroundStyle(claudeOrange).fixedSize()
+                    Text(workingNote(seconds, turn.tokens, l.detail)).foregroundStyle(claudeOrange).lineLimit(1)
                     Spacer(minLength: 0)
                 }
                 .font(term(12))
@@ -1691,9 +1712,7 @@ struct CodingView: View {
                             Text(replyHeading(reply.title)).lineLimit(1)
                                 .font(.system(size: 13, weight: .bold, design: .rounded))
                                 .foregroundStyle(.white)
-                            Text(styled(reply.text))
-                                .font(term(12))
-                                .foregroundStyle(.white.opacity(0.82))
+                            ClaudeText(text: reply.text)
                         }
                         Spacer(minLength: 0)
                         Button { dismiss(reply) } label: {
@@ -1710,6 +1729,7 @@ struct CodingView: View {
                     .padding(.horizontal, pinned ? 32 : 16)
                     .padding(.top, pinned ? 24 : 12)
                     .frame(width: width, height: rowHeight(reply) - (model.composing == reply.id ? composer : 0), alignment: .top)
+                    .clipped()
                     .contentShape(Rectangle())
                     .onTapGesture { tap(reply) }
                     .transition(.opacity)
@@ -1770,6 +1790,11 @@ struct CodingView: View {
     }
     // The size of a reply's message when it may be at most `limit` wide.
     func textSize(_ reply: Reply, _ limit: CGFloat) -> CGSize {
+        // Tables, code and drafts are taller than their source text, so measure what gets drawn.
+        if pieces(reply.text).contains(where: { if case .text = $0 { return false }; return true }) {
+            let drawn = NSHostingController(rootView: ClaudeText(text: reply.text).frame(width: limit, alignment: .leading))
+            return drawn.sizeThatFits(in: CGSize(width: limit, height: 10000))
+        }
         let font = NSFont(name: "Menlo", size: 12)!
         let plain = reply.text.replacingOccurrences(of: "**", with: "").replacingOccurrences(of: "`", with: "")
         return (plain as NSString).boundingRect(with: CGSize(width: limit, height: 1000), options: .usesLineFragmentOrigin,
