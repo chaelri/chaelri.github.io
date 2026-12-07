@@ -634,6 +634,8 @@ func title(_ path: String) -> String? {
 }
 
 final class Coding: ObservableObject {
+    @Published var armed: (id: String, until: Date)?   // × pressed once: a second press closes the terminal
+    @Published var closeFailed: String?
     @Published var viewing: Viewing?   // the session whose conversation is open
     @Published var messages: [Message] = []
     @Published var live: [Live] = []
@@ -654,8 +656,13 @@ final class Coding: ObservableObject {
 // Hands a typed answer to the claude-usage extension, which types it into the session's terminal.
 // The window that owns the terminal deletes the file; if it is still there, nobody took it.
 func sendToSession(_ reply: Reply, _ text: String, done: @escaping (Bool) -> Void) {
-    let path = blingDir + "/send.json"
-    let body: [String: Any] = ["pids": reply.pids ?? [], "text": text, "at": Date().timeIntervalSince1970 * 1000]
+    handOff("send.json", ["pids": reply.pids ?? [], "text": text], done: done)
+}
+
+func handOff(_ name: String, _ fields: [String: Any], done: @escaping (Bool) -> Void) {
+    let path = blingDir + "/" + name
+    var body = fields
+    body["at"] = Date().timeIntervalSince1970 * 1000
     guard let data = try? JSONSerialization.data(withJSONObject: body),
           (try? data.write(to: URL(fileURLWithPath: path), options: .atomic)) != nil else { return done(false) }
     var tries = 0
@@ -826,6 +833,26 @@ struct CodingView: View {
     let sendChat: () -> Void
     let closeChat: () -> Void
     static let chatHeight: CGFloat = 440
+    // × on a session's chip closes its terminal, on the second press. Other chips are just dismissed.
+    func end(_ chip: Chip) {
+        guard let live = chip.live else {
+            if let r = chip.reply { dismiss(r) }
+            return
+        }
+        model.closeFailed = nil
+        guard let armed = model.armed, armed.id == chip.id, armed.until > Date() else {
+            model.armed = (chip.id, Date().addingTimeInterval(3))
+            return
+        }
+        model.armed = nil
+        handOff("close.json", ["pids": live.pids]) { closed in
+            if !closed { model.closeFailed = chip.id; return }
+            if model.viewing?.id == chip.id { closeChat() }
+            if let r = chip.reply { dismiss(r) }
+            model.hidden[chip.id] = Date().timeIntervalSince1970   // gone before the next read of the list
+        }
+    }
+
     // One chip per open session, oldest first so they stay put. Replies from anything else (Codex) follow.
     var chips: [Chip] {
         let green = Color(red: 0.30, green: 0.87, blue: 0.47)
@@ -842,6 +869,13 @@ struct CodingView: View {
         }
         out += model.pending.filter { p in !model.live.contains { $0.id == p.id } }.map { r in
             Chip(id: r.id, name: r.name ?? "Session", status: done(r), color: green, busy: false, reply: r, live: nil)
+        }
+        let red = Color(red: 1.0, green: 0.42, blue: 0.36)
+        out = out.map { chip in
+            let asking = model.armed.map { $0.id == chip.id && $0.until > model.now } ?? false
+            if !asking && model.closeFailed != chip.id { return chip }
+            return Chip(id: chip.id, name: chip.name, status: asking ? "× again to close" : "Reload VS Code first",
+                        color: red, busy: false, reply: chip.reply, live: chip.live)
         }
         return Array(out.filter { model.hidden[$0.id] == nil }.prefix(12))
     }
@@ -873,17 +907,14 @@ struct CodingView: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
                     }
-                    Button {
-                        model.hidden[chip.id] = Date().timeIntervalSince1970
-                        if let r = chip.reply { dismiss(r) }
-                    } label: {
+                    Button { end(chip) } label: {
                         Image(systemName: "xmark")
                             .font(.system(size: 9, weight: .bold))
                             .foregroundStyle(.white.opacity(0.6))
                             .frame(width: 28, height: 28)
                             .contentShape(Rectangle())
                     }
-                    .accessibilityLabel("Dismiss")
+                    .accessibilityLabel(chip.live == nil ? "Dismiss" : "Close session")
                 }
                 .buttonStyle(.plain)
                 .frame(height: 40)

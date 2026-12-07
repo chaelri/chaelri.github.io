@@ -471,6 +471,24 @@ function watchLooking(context) {
     context.subscriptions.push({ dispose: () => clearInterval(timer) });
 }
 
+/// × twice on an island chip: close that session's terminal.
+async function closeSession() {
+    const file = path.join(os.homedir(), 'bling', 'close.json');
+    let request;
+    try {
+        request = JSON.parse(fs.readFileSync(file, 'utf8'));
+    } catch (_) {
+        return;
+    }
+    if (Date.now() - request.at > 10000) return;
+    for (const terminal of vscode.window.terminals) {
+        if (!request.pids.includes(await terminal.processId)) continue;
+        try { fs.unlinkSync(file); } catch (_) { return; }
+        terminal.dispose();
+        return;
+    }
+}
+
 function watchFocus(context) {
     if (process.platform !== 'darwin') return;
     const dir = path.join(os.homedir(), 'bling');
@@ -478,6 +496,7 @@ function watchFocus(context) {
     const watcher = fs.watch(dir, (_, name) => {
         if (name === 'focus.json') focusSession();
         if (name === 'send.json') sendReply();
+        if (name === 'close.json') closeSession();
     });
     context.subscriptions.push({ dispose: () => watcher.close() });
     watchLooking(context);
