@@ -1016,7 +1016,43 @@ func title(_ path: String) -> String? {
         if let row = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
            let name = (row["customTitle"] ?? row["aiTitle"]) as? String { return name }
     }
+    return firstAsk(file)
+}
+
+// Chats the island runs itself never get a title written, so their first message names them.
+func firstAsk(_ file: FileHandle) -> String? {
+    try? file.seek(toOffset: 0)
+    for line in String(decoding: (try? file.read(upToCount: 3_000_000)) ?? Data(), as: UTF8.self).split(separator: "\n")
+    where line.contains("\"user\"") {
+        guard let row = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
+              row["type"] as? String == "user", row["isMeta"] as? Bool != true,
+              let content = (row["message"] as? [String: Any])?["content"] else { continue }
+        let raw = content as? String
+            ?? (content as? [[String: Any]])?.compactMap { $0["text"] as? String }.joined(separator: " ") ?? ""
+        let text = raw.replacingOccurrences(of: "(?s)<([a-z_-]+)[^>]*>.*?</\\1[^>]*>|\\[Image[^\\]]*\\]", with: "", options: .regularExpression)
+            .split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+        if !text.isEmpty && !text.hasPrefix("[Request") { return String(text.prefix(60)) }
+    }
     return nil
+}
+
+// The last thing Claude said in a chat, flattened for its notification card.
+func lastReply(_ path: String) -> String {
+    guard let file = FileHandle(forReadingAtPath: path) else { return "" }
+    defer { try? file.close() }
+    let end = (try? file.seekToEnd()) ?? 0
+    try? file.seek(toOffset: end > 600_000 ? end - 600_000 : 0)
+    for line in String(decoding: (try? file.readToEnd()) ?? Data(), as: UTF8.self).split(separator: "\n").reversed()
+    where line.contains("\"assistant\"") {
+        guard let row = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
+              row["type"] as? String == "assistant",
+              let blocks = (row["message"] as? [String: Any])?["content"] as? [[String: Any]] else { continue }
+        let text = blocks.compactMap { $0["text"] as? String }.joined(separator: " ")
+            .replacingOccurrences(of: "[*`#>|]", with: "", options: .regularExpression)
+            .split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+        if !text.isEmpty { return String(text.prefix(200)) }
+    }
+    return ""
 }
 
 // A permission request or question from a session the island runs itself.
@@ -1147,6 +1183,7 @@ enum Folders {
 struct Pick: Identifiable {
     let id: String; let title: String; let detail: String; let folder: String
     var resume: String? = nil
+    var preview = ""
 }
 
 func chatPicks(open: Set<String>) -> [Pick] {
@@ -1166,65 +1203,89 @@ func chatPicks(open: Set<String>) -> [Pick] {
         guard !open.contains(id), let heading = title(chat.path) else { continue }
         let when = age.localizedString(for: chat.date, relativeTo: Date())
         let from = chat.from == Folders.repo ? "" : (chat.from as NSString).lastPathComponent + " · "
-        picks.append(Pick(id: id, title: heading, detail: from + when, folder: chat.from, resume: id))
+        picks.append(Pick(id: id, title: heading, detail: from + when, folder: chat.from, resume: id, preview: lastReply(chat.path)))
     }
     return picks
 }
 
+// Past chats as notifications: the latest one on top of a stack, a tap fans out the rest.
 struct PickList: View {
-    let heading: String
     let picks: [Pick]
+    let fanned: Bool
+    let fan: () -> Void
     let choose: (Pick) -> Void
     let close: () -> Void
-    static func height(_ count: Int) -> CGFloat { 48 + CGFloat(max(min(count, 7), 1)) * 48 + 8 }
+    static let width: CGFloat = 400
+    static let card: CGFloat = 88
+    static func list(_ count: Int) -> CGFloat { CGFloat(max(min(count, 5), 1)) * (card + 8) - 8 }
+    static func height(_ count: Int, fanned: Bool) -> CGFloat {
+        8 + (fanned ? list(count) : card + (count > 1 ? 20 : 0)) + 8 + 32 + 16
+    }
 
-    var rows: some View {
-        VStack(spacing: 8) {
-            ForEach(picks) { pick in
-                Button { choose(pick) } label: {
-                    HStack(spacing: 16) {
-                        Image(systemName: "bubble.left")
-                            .font(.system(size: 13, weight: .semibold)).foregroundStyle(claudeOrange).frame(width: 16)
+    func note(_ pick: Pick) -> some View {
+        Button { choose(pick) } label: {
+            HStack(spacing: 16) {
+                Image(nsImage: agentLogo(codex: false)).resizable().frame(width: 48, height: 48)
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text(pick.title).lineLimit(1)
-                            .font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                            .font(.system(size: 14, weight: .semibold, design: .rounded)).foregroundStyle(.white)
                         Spacer(minLength: 0)
                         Text(pick.detail).lineLimit(1).truncationMode(.head)
-                            .font(.system(size: 11, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.6))
-                            .layoutPriority(pick.resume != nil ? 1 : 0)
+                            .font(.system(size: 11, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.62))
+                            .layoutPriority(1)
                     }
-                    .padding(.horizontal, 16)
-                    .frame(height: 40)
-                    .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.12)))
-                    .contentShape(Rectangle())
+                    Text(pick.preview).lineLimit(2).multilineTextAlignment(.leading)
+                        .font(.system(size: 12, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.62))
                 }
-                .buttonStyle(.plain)
             }
-            if picks.isEmpty {
-                Text("No past chats").font(.system(size: 12, weight: .medium, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.6)).frame(height: 40)
-            }
+            .padding(.horizontal, 20)
+            .frame(width: Self.width, height: Self.card)
+            .background(RoundedRectangle(cornerRadius: 32, style: .continuous).fill(.black))
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+    }
+
+    func peek(_ width: CGFloat, _ opacity: Double) -> some View {
+        UnevenRoundedRectangle(bottomLeadingRadius: 16, bottomTrailingRadius: 16, style: .continuous)
+            .fill(.black.opacity(opacity)).frame(width: width, height: 8)
+    }
+
+    func pill<Label: View>(_ action: @escaping () -> Void, @ViewBuilder label: () -> Label) -> some View {
+        Button(action: action) {
+            label().font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                .padding(.horizontal, 12).frame(minWidth: 32).frame(height: 32)
+                .background(Capsule().fill(.black))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
     }
 
     var body: some View {
         VStack(spacing: 8) {
-            HStack {
-                Text(heading).font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(.white)
-                Spacer(minLength: 0)
-                Button(action: close) {
-                    Image(systemName: "xmark").font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(.white.opacity(0.7))
-                        .frame(width: 24, height: 24)
-                        .background(Circle().fill(.white.opacity(0.14)))
+            if picks.isEmpty {
+                Text("No past chats").font(.system(size: 12, weight: .medium, design: .rounded)).foregroundStyle(.white)
+                    .frame(width: Self.width, height: Self.card)
+                    .background(RoundedRectangle(cornerRadius: 32, style: .continuous).fill(.black))
+            } else if fanned {
+                ScrollView(showsIndicators: false) { VStack(spacing: 8) { ForEach(picks) { note($0) } } }
+                    .frame(width: Self.width, height: Self.list(picks.count))
+            } else {
+                VStack(spacing: 2) {
+                    note(picks[0])
+                    if picks.count > 1 {
+                        peek(Self.width * 0.9, 0.75)
+                        peek(Self.width * 0.8, 0.45)
+                    }
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Close")
             }
-            .frame(height: 32)
-            if picks.count > 7 { ScrollView { rows } } else { rows }
-            Spacer(minLength: 0)
+            HStack(spacing: 8) {
+                if picks.count > 1 { pill(fan) { Text(fanned ? "Show less" : "\(picks.count - 1) older chats") } }
+                pill(close) { Image(systemName: "xmark").font(.system(size: 10, weight: .bold)) }
+                    .accessibilityLabel("Close")
+            }
         }
-        .padding(.horizontal, 16)
         .padding(.top, 8)
     }
 }
@@ -1295,7 +1356,8 @@ struct AskCard: View {
 
 final class Coding: ObservableObject {
     @Published var asks: [Ask] = []
-    @Published var picker: (heading: String, picks: [Pick])?   // the list under the cards
+    @Published var picker: (heading: String, picks: [Pick])?   // the past chats under the island
+    @Published var fanned = false   // all of them, not just the latest
     var awaiting: (known: Set<String>, until: Date)?   // + pressed: open the session that turns up
     @Published var armed: (id: String, until: Date)?   // × pressed once: a second press closes the terminal
     @Published var closeFailed: String?
@@ -1991,6 +2053,7 @@ struct CodingView: View {
     // Pressing the same button again puts the list away.
     func list(_ heading: String, _ picks: () -> [Pick]) {
         if model.picker?.heading == heading { model.picker = nil; return }
+        model.fanned = false
         model.picker = (heading, picks())
     }
     func recent() { list("Past chats") { chatPicks(open: Set(model.live.map { $0.id })) } }
@@ -2155,7 +2218,12 @@ struct CodingView: View {
         if !model.shown { return notch.height }
         if model.shut { return strip }
         return strip + model.replies.reduce(0) { $0 + rowHeight($1) } + (model.replies.isEmpty ? 0 : 8) + chipsHeight
-            + (model.picker.map { PickList.height($0.picks.count) } ?? 0)
+            + stackHeight
+    }
+    // The notification stack hangs below the black shape, inside the same clickable area.
+    var stackHeight: CGFloat {
+        guard model.shown, !model.shut, let picker = model.picker else { return 0 }
+        return PickList.height(picker.picks.count, fanned: model.fanned)
     }
 
     func left(_ limit: Limit) -> String {
@@ -2193,7 +2261,7 @@ struct CodingView: View {
     static let clock: DateFormatter = {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "EEE MMM d h:mm:ss"
+        f.dateFormat = "EEE MMM d h:mm:ss a"
         return f
     }()
 
@@ -2269,12 +2337,8 @@ struct CodingView: View {
                     .frame(width: width, height: chipsHeight + (pinned && !model.replies.isEmpty ? model.replies.reduce(4) { $0 + rowHeight($1) } : 0), alignment: .top)
                     .clipped()
                 }
-                if model.shown, let picker = model.picker {
-                    PickList(heading: picker.heading, picks: picker.picks, choose: choose) { model.picker = nil }
-                        .frame(width: width, height: PickList.height(picker.picks.count))
-                }
             }
-            .frame(width: width, height: height, alignment: .top)
+            .frame(width: width, height: height - stackHeight, alignment: .top)
             .overlay(alignment: .top) {
                 Color.clear.frame(width: notch.width, height: notch.height)
                     .contentShape(Rectangle())
@@ -2283,10 +2347,15 @@ struct CodingView: View {
                     .accessibilityAddTraits(.isButton)
             }
             .background(Color.black)
-            .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: model.shut ? 13 : height > strip ? 24 : 16,
-                                              bottomTrailingRadius: model.shut ? 13 : height > strip ? 24 : 16, style: .continuous))
-            .shadow(color: .black.opacity(!model.shut && height > strip ? 0.45 : 0), radius: 16, y: 8)
+            .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: model.shut ? 13 : height - stackHeight > strip ? 24 : 16,
+                                              bottomTrailingRadius: model.shut ? 13 : height - stackHeight > strip ? 24 : 16, style: .continuous))
+            .shadow(color: .black.opacity(!model.shut && height - stackHeight > strip ? 0.45 : 0), radius: 16, y: 8)
             .offset(x: shift)
+            if stackHeight > 0, let picker = model.picker {
+                PickList(picks: picker.picks, fanned: model.fanned, fan: { model.fanned.toggle() }, choose: choose) { model.picker = nil }
+                    .frame(width: width, height: stackHeight, alignment: .top)
+                    .offset(x: shift)
+            }
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
