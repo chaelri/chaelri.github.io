@@ -1539,7 +1539,7 @@ struct CodingView: View {
                         }
                         Spacer(minLength: 0)
                         Button { dismiss(reply) } label: {
-                            Image(systemName: "xmark")
+                            Image(systemName: "checkmark")
                                 .font(.system(size: 10, weight: .bold))
                                 .foregroundStyle(.white.opacity(0.7))
                                 .frame(width: 24, height: 24)
@@ -1547,7 +1547,7 @@ struct CodingView: View {
                                 .contentShape(Circle())
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("Dismiss")
+                        .accessibilityLabel("Done")
                     }
                     .padding(.horizontal, pinned ? 32 : 16)
                     .padding(.top, pinned ? 24 : 12)
