@@ -1380,7 +1380,6 @@ struct CodingView: View {
     func color(_ p: Double) -> Color {
         p >= 90 ? Color(red: 1.0, green: 0.42, blue: 0.36) : p >= 70 ? Color(red: 1.0, green: 0.76, blue: 0.28) : claudeOrange
     }
-    var stale: Bool { model.usage.map { model.now.timeIntervalSince1970 - $0.at / 1000 > 900 } ?? true }
     var limits: [Limit] { Array((model.usage?.limits ?? []).prefix(3)) }
     let menuBar: CGFloat
     // A little short of the menu bar, leaving a gap above the app underneath.
@@ -1669,13 +1668,12 @@ struct CodingView: View {
     func meter(_ name: String, _ limit: Limit?, bar: Bool = true) -> some View {
         let p = used(limit)
         return HStack(spacing: 6) {
-            Text(name).foregroundStyle(.white.opacity(0.55))
+            Text(name).foregroundStyle(.white)
             Text(p.map { "\(Int($0.rounded()))%" } ?? "--").monospacedDigit().foregroundStyle(.white)
             if bar { Bar(fraction: (p ?? 0) / 100, color: color(p ?? 0), width: 28) }
         }
         .font(.system(size: 12, weight: .bold, design: .rounded))
         .lineLimit(1)
-        .opacity(stale ? 0.45 : 1)
     }
 
     var body: some View {
