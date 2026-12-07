@@ -426,6 +426,8 @@ final class Coding: ObservableObject {
     @Published var hover = false
     @Published var shown = false
     @Published var now = Date()
+    @Published var battery = batteryPercent()
+    @Published var charging = onAC()
 }
 
 // The same logo files as the VS Code usage panel.
@@ -455,7 +457,7 @@ struct CodingView: View {
     @ObservedObject var model: Coding
     let notch: CGSize
 
-    static let wing: CGFloat = 164
+    static let wing: CGFloat = 176
 
     // A window that has already reset reads 0 until the next fetch.
     func used(_ limit: Limit?) -> Double? {
@@ -511,12 +513,31 @@ struct CodingView: View {
         return "resets " + f.string(from: date)
     }
 
-    func meter(_ name: String, _ limit: Limit?) -> some View {
+    // The Mac's own battery: bolt and green while on power, red when low.
+    var batteryView: some View {
+        let tint = model.charging ? Color(red: 0.30, green: 0.87, blue: 0.47)
+            : model.battery <= 20 ? Color(red: 1.0, green: 0.42, blue: 0.36) : .white
+        return HStack(spacing: 4) {
+            if model.charging { Image(systemName: "bolt.fill").font(.system(size: 10, weight: .bold)).foregroundStyle(tint) }
+            Text("\(model.battery)%").monospacedDigit().foregroundStyle(.white).lineLimit(1).fixedSize()
+            HStack(spacing: 1) {
+                ZStack(alignment: .leading) {
+                    RoundedRectangle(cornerRadius: 3).stroke(.white.opacity(0.4), lineWidth: 1)
+                    RoundedRectangle(cornerRadius: 1.5).fill(tint).frame(width: max(2, 18 * CGFloat(model.battery) / 100)).padding(2)
+                }
+                .frame(width: 22, height: 11)
+                Capsule().fill(.white.opacity(0.4)).frame(width: 2, height: 4)
+            }
+        }
+        .font(.system(size: 12, weight: .bold, design: .rounded))
+    }
+
+    func meter(_ name: String, _ limit: Limit?, bar: Bool = true) -> some View {
         let p = used(limit)
         return HStack(spacing: 6) {
             Text(name).foregroundStyle(.white.opacity(0.55))
             Text(p.map { "\(Int($0.rounded()))%" } ?? "--").monospacedDigit().foregroundStyle(.white)
-            Bar(fraction: (p ?? 0) / 100, color: color(p ?? 0), width: 28)
+            if bar { Bar(fraction: (p ?? 0) / 100, color: color(p ?? 0), width: 28) }
         }
         .font(.system(size: 12, weight: .bold, design: .rounded))
         .lineLimit(1)
@@ -534,7 +555,10 @@ struct CodingView: View {
                     .padding(.leading, 16)   // same margin as the right side, so the strip looks centred
                     .frame(width: Self.wing, alignment: .leading)
                     Spacer(minLength: 0)
-                    meter("Wk", limits.first { $0.kind == "weekly_all" })
+                    HStack(spacing: 10) {
+                        meter("Wk", limits.first { $0.kind == "weekly_all" }, bar: false)
+                        batteryView
+                    }
                         .padding(.trailing, 16)
                         .frame(width: Self.wing, alignment: .trailing)
                 }
@@ -660,6 +684,9 @@ final class CodingDelegate: NSObject, NSApplicationDelegate {
             guard let self = self else { return }
             if !files.fileExists(atPath: blingDir + "/coding") { self.quit(); return }
             self.model.now = Date()
+            let level = batteryPercent(), power = onAC()
+            if self.model.battery != level { self.model.battery = level }
+            if self.model.charging != power { self.model.charging = power }
             if ticks % 20 == 0, let data = files.contents(atPath: blingDir + "/usage.json"),
                let usage = try? JSONDecoder().decode(Usage.self, from: data) { self.model.usage = usage }
             ticks += 1
