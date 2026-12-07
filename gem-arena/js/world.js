@@ -2,7 +2,7 @@
 // ================= renderer =================
 const MOB=matchMedia('(pointer:coarse)').matches; // phones/tablets: sharp pixels instead of MSAA, lighter shadows/bloom/grass
 const renderer=new THREE.WebGLRenderer({antialias:!MOB,powerPreference:'high-performance'});
-const PR_MAX=Math.min(devicePixelRatio,APP?2.25:MOB?2:1.5),PR_MIN=APP?Math.min(devicePixelRatio,1.75):MOB?1.5:1; /* the app camera is zoomed out, so it needs the pixels */let PR=PR_MAX;renderer.setPixelRatio(PR);renderer.setSize(VW(),VH());
+const PR_MAX=Math.min(devicePixelRatio,APP?2.75:MOB?2:1.5),PR_MIN=APP?Math.min(devicePixelRatio,2.25):MOB?1.5:1; /* the app camera is zoomed out, so it needs the pixels */let PR=PR_MAX;renderer.setPixelRatio(PR);renderer.setSize(VW(),VH());
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.LinearSRGBColorSpace;
 document.getElementById('stage').prepend(renderer.domElement);
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x0b1220);scene.fog=new THREE.Fog(0x0b1220,55,110);

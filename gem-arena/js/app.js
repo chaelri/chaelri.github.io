@@ -27,6 +27,7 @@ if(Q.has('app')){
   /* ---- 2. heavier hits: XP bursts out and flies to you, big kills freeze a beat, streaks shake ---- */
   const kill=killEnemy;let streakN=0,streakAt=0;
   killEnemy=function(e,quiet){
+    if(!quiet&&e===G.boss&&!e.finHeld&&!e.ultHeld){bossHold(e);return}
     let got=0;const gx=gainXp;gainXp=n=>{got+=n};
     try{kill.call(this,e,quiet)}finally{gainXp=gx}
     if(quiet||e.state!=='dead')return;
@@ -37,6 +38,17 @@ if(Q.has('app')){
     else if(streakN%5===0){hitStop=Math.max(hitStop,.06);shake=Math.max(shake,.22);post('heavy')}
   };
   const open=openLevel;openLevel=function(...a){if(P.alive)return open.apply(this,a)}; // never over the death screen
+  // the titan's last hit: story mode's finisher (freeze, red impact frames, then it shatters)
+  function bossHold(e){
+    e.finHeld=true;P.poseT=2.4;e.hp=0;e.state='dead';e.bar.scale.setScalar(0);e.flash.value=1;
+    if(e.tele){scene.remove(e.tele.g);e.tele=null}if(e.slamRing){scene.remove(e.slamRing);e.slamRing=null}if(e.line){scene.remove(e.line);e.line=null}if(e.sg)e.sg.g.visible=false;
+    const hold=FIN.hold[FIN.v],run=G.runId,t0=performance.now();P.inv=99;hitStop=Math.max(hitStop,hold);finStart(e);post('heavy');sfx('slam');
+    finT(()=>{e.flash.value=.15},.12);
+    (function wait(){if(G.runId!==run){finClear();return}
+      if(G.paused||performance.now()-t0<hold*1000){requestAnimationFrame(wait);return}
+      $('flash').animate([{opacity:.28},{opacity:0}],{duration:500});ringFx(e.x,e.z,0xffffff,.4,5,.7,.9);shake=Math.max(shake,.6);
+      killEnemy(e);finHit(e);post('success');P.inv=2;setTimeout(()=>{if(G.runId===run)finClear()},1600)})();
+  }
   // every monster leaves its own gem: its colour, and bigger the more it is worth
   const MATS={};
   function dropGem(e,v){
