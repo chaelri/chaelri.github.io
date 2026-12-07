@@ -89,7 +89,7 @@ function winCam(LK){
 }
 function routeOff(){GU.uLair.value.z=-1;if(typeof SS!=='undefined')SS.win=null;SS.fin=null;if(camera.fov!==30){camera.fov=30;camera.updateProjectionMatrix()}
 
-  if(!NAV&&ARENA===20)return;NAV=null;ARENA=20;YAW=Math.PI/4;
+  if(!NAV&&ARENA===ARENA0)return;NAV=null;ARENA=ARENA0;YAW=Math.PI/4;
   for(const k in RT_GROUPS)RT_GROUPS[k].visible=false;
   if(RT_GATE){RT_GATE.visible=false;RT_OUT.visible=false}
   if(RT_SEAL)RT_SEAL.visible=false;

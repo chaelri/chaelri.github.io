@@ -1,6 +1,6 @@
 'use strict';
 // titan boss every 4th wave
-function spawnBoss(o){let x=0,z=0;for(let k=0;k<12;k++){x=rnd(-1,1)*(ARENA-4);z=rnd(-1,1)*(ARENA-4);if(Math.hypot(x-P.x,z-P.z)>12)break}if(NAV){const q=NAV.pts[NAV.n];x=q.x;z=q.z}
+function spawnBoss(o){let x=0,z=0;for(let k=0;k<12;k++){x=APP?clamp(P.x+rnd(-18,18),-ARENA+4,ARENA-4):rnd(-1,1)*(ARENA-4);z=APP?clamp(P.z+rnd(-18,18),-ARENA+4,ARENA-4):rnd(-1,1)*(ARENA-4);if(Math.hypot(x-P.x,z-P.z)>12)break}if(NAV){const q=NAV.pts[NAV.n];x=q.x;z=q.z}
   for(const o of [...enemies])if(o.state!=='dead'){ringFx(o.x,o.z,0xf0506b,.2,1.6,.35,.8);killEnemy(o,true)} // clear the field: it's a 1-on-1
   spawnEnemy('titan',x,z,o&&o.el||undefined);const e=enemies[enemies.length-1];G.boss=e;if(o&&o.hp&&o.hp!==1){e.hp=e.ghost=e.max=Math.round(e.max*o.hp)}$('bossN').textContent=o&&o.name||'Gem Titan';e.cd=4;
   const lair=!!NAV?.lair;
@@ -59,7 +59,7 @@ function placeRocks(full){if(NAV&&!full)return; // story rocks are laid once, wh
     for(let j=0;j<NAV.n;j++){const a=NAV.pts[j],b=NAV.pts[j+1],dx=b.x-a.x,dz=b.z-a.z,L=Math.hypot(dx,dz)||1,side=j%2?-1:1,off=side*a.r*.55,buff=kinds[j%4];
       mkRock(a.x+dx*.55-dz/L*off,a.z+dz*.55+dx/L*off,buff,buff?1:.8,1)}
     return}
-  let tries=0;while(rocks.length<2&&tries<120){tries++;const x=rnd(-15,15),z=rnd(-15,15);
+  let tries=0;while(rocks.length<2&&tries<120){tries++;const x=APP?clamp(P.x+rnd(-15,15),-ARENA+3,ARENA-3):rnd(-15,15),z=APP?clamp(P.z+rnd(-15,15),-ARENA+3,ARENA-3):rnd(-15,15);
     if(Math.hypot(x-P.x,z-P.z)<6||rocks.some(r=>Math.hypot(r.x-x,r.z-z)<7)||enemies.some(e=>Math.hypot(e.x-x,e.z-z)<2.5))continue;
     const q=Math.random(),buff=q<.35?null:['power','haste','shield'][Math.floor(Math.random()*3)];mkRock(x,z,buff,!buff?.7:q>.85?1.45:1)}}
 // gem rock cracks: each HP stage adds glowing seams, chips fly off, and the pieces split a little further apart

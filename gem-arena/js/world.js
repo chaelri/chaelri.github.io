@@ -149,6 +149,15 @@ function scatterDaisies(o,grp,inside,y=0){
   while(k<n&&guard++<n*20){const x=rnd(-40,40),z=rnd(-40,40);if(inside(x,z)<.8)continue;M.makeTranslation(x,y+.36+rnd(0,.1),z);m.setMatrixAt(k++,M)}
   m.count=k;grp.add(m);
 }
+function tileInstances(grp,cell){
+  const M=new THREE.Matrix4(),C=new THREE.Color();
+  for(const src of [...grp.children]){if(!src.isInstancedMesh||!src.count)continue;const tiles=new Map();
+    for(let i=0;i<src.count;i++){src.getMatrixAt(i,M);const k=Math.floor(M.elements[12]/cell)+','+Math.floor(M.elements[14]/cell);(tiles.get(k)||tiles.set(k,[]).get(k)).push(i)}
+    for(const ids of tiles.values()){const m=new THREE.InstancedMesh(src.geometry,src.material,ids.length);
+      ids.forEach((id,j)=>{src.getMatrixAt(id,M);m.setMatrixAt(j,M);if(src.instanceColor){src.getColorAt(id,C);m.setColorAt(j,C)}});
+      m.castShadow=src.castShadow;m.receiveShadow=src.receiveShadow;m.renderOrder=src.renderOrder;if(src.customDepthMaterial)m.customDepthMaterial=src.customDepthMaterial;m.computeBoundingSphere();grp.add(m)}
+    grp.remove(src)}
+}
 function hedgeRing(o,grp,R,y,yOff=0,sc=1){
   const vars=[0,1,2].map(i=>{seed=40+i;return blobCluster({n:46,rx:1,ry:.75,rz:1,leaf:.36,top:o.hedge[0],bot:o.hedge[1]})});
   const meshes=vars.map(g=>{const m=new THREE.InstancedMesh(g,hedgeMat(),200);m.castShadow=true;m.receiveShadow=true;m.count=0;grp.add(m);return m});
@@ -173,7 +182,7 @@ seed=7;scene.background=col(o.fog);scene.fog=new THREE.Fog(col(o.fog),70,170);co
 hemi.color.copy(col(o.hemi[0]));hemi.groundColor.copy(col(o.hemi[1]));hemi.intensity=o.hemi[2]*1.4;
 sun.color.copy(col(o.sun[0]));sun.intensity=o.sun[1]*1.55;
 const world=new THREE.Group();scene.add(world);
-const meadowGround=groundPlane(o,200,0,120),meadowGrass=grassField(o,PHONE?38000:120000,(x,z)=>{const d=Math.max(Math.abs(x),Math.abs(z));return d<36?1:clamp(1-(d-36)/8)});
+const meadowGround=groundPlane(o,200,0,120),meadowGrass=grassField(o,APP?90000:PHONE?38000:120000,(x,z)=>{const d=Math.max(Math.abs(x),Math.abs(z)),R=APP?ARENA+14:36;return d<R?1:clamp(1-(d-R)/8)},...(APP?[0,ARENA+22]:[]));
 world.add(meadowGround,meadowGrass);
 scatterDaisies(o,world,(x,z)=>Math.max(Math.abs(x),Math.abs(z))<ARENA?1:0);
 window.ENV={world,h0:world.children.length};
@@ -210,7 +219,8 @@ ENV.mossFoliage=(group,[start,turn,room])=>{
   seed=saved;
 };
 hedgeRing(o,world,ARENA+.9,0);ENV.h1=world.children.length;MM_HEDGE=(grp,R,y,sc)=>{const sd=seed;hedgeRing(o,grp,R,y,0,sc);seed=sd};
-forest(o,world,(x,z)=>{const d=Math.max(Math.abs(x),Math.abs(z));return d>24&&d<62&&rand()<(d<30?.45:1)},PHONE?70:110);ENV.f1=world.children.length;
+forest(o,world,(x,z)=>{const d=Math.max(Math.abs(x),Math.abs(z));return APP?d>ARENA+3&&d<ARENA+23&&rand()<(d<ARENA+9?.45:1):d>24&&d<62&&rand()<(d<30?.45:1)},APP?200:PHONE?70:110);ENV.f1=world.children.length;
+if(APP)tileInstances(world,18); /* big map: cut grass, flowers, hedges and trees into tiles so off-screen ones are not drawn */
 }
 
 // ================= elements =================

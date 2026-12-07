@@ -30,14 +30,20 @@ if(Q.has('app')){
     let got=0;const gx=gainXp;gainXp=n=>{got+=n};
     try{kill.call(this,e,quiet)}finally{gainXp=gx}
     if(quiet||e.state!=='dead')return;
-    if(got){const v=got*(P.lv<4?1:.6)*(1+.1*lvOf('xp')),total=Math.max(1,Math.floor(v)+(Math.random()<v%1?1:0)),n=Math.min(total,2);
-      for(let i=0;i<n;i++){spawnXpOrb(e.x,e.z);xpOrbs[xpOrbs.length-1].v=Math.floor(total/n)+(i<total%n?1:0)}}
+    if(got){const v=got*(1+.1*lvOf('xp'));dropGem(e,Math.max(1,Math.floor(v)+(Math.random()<v%1?1:0)))}
     const now=performance.now();streakN=now-streakAt<450?streakN+1:1;streakAt=now;
     const big=e.elite||e.T.size>1.4;
     if(big){hitStop=Math.max(hitStop,.11);shake=Math.max(shake,.42);post('heavy')}
     else if(streakN%5===0){hitStop=Math.max(hitStop,.06);shake=Math.max(shake,.22);post('heavy')}
   };
   const open=openLevel;openLevel=function(...a){if(P.alive)return open.apply(this,a)}; // never over the death screen
+  // every monster leaves its own gem: its colour, and bigger the more it is worth
+  const MATS={};
+  function dropGem(e,v){
+    if(xpOrbs.length>=60){let far=0,fd=-1;xpOrbs.forEach((o,i)=>{const d=(o.x-P.x)**2+(o.z-P.z)**2;if(d>fd){fd=d;far=i}});const o=xpOrbs.splice(far,1)[0];scene.remove(o.m);v+=o.v||1}
+    spawnXpOrb(e.x,e.z);const o=xpOrbs[xpOrbs.length-1],c=ECOL[e.el][e.type];o.v=v;
+    o.m.material=MATS[c[0]+c[1]]||(MATS[c[0]+c[1]]=gemMat(c[0],c[1],1.5));o.m.scale.setScalar(Math.min(3,1.3+Math.sqrt(v)*.35));
+  }
   let ping=0,pingAt=0;
   window.xpPing=()=>{const now=performance.now();ping=now-pingAt<600?Math.min(ping+1,14):0;if(now-pingAt<45)return;pingAt=now;playS('pluck',.35,1+ping*.07,.18)};
   /* ---- 3. one more run: shards buy permanent upgrades, and the death screen says how close you were ---- */
