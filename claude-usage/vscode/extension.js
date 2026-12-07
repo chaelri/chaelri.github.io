@@ -449,8 +449,10 @@ async function sendReply() {
     for (const terminal of vscode.window.terminals) {
         if (!request.pids.includes(await terminal.processId)) continue;
         try { fs.unlinkSync(file); } catch (_) { return; }
-        terminal.sendText(request.text, false);
-        setTimeout(() => terminal.sendText('\r', false), 150);
+        // Bracketed paste: new lines don't submit, and a picture's path becomes [Image #n].
+        const parts = [...(request.images || []), request.text].filter(Boolean);
+        parts.forEach((part, i) => setTimeout(() => terminal.sendText('\x1b[200~' + part + '\x1b[201~', false), i * 400));
+        setTimeout(() => terminal.sendText('\r', false), parts.length * 400);
         return;
     }
 }

@@ -646,6 +646,9 @@ final class Coding: ObservableObject {
     @Published var hover = false
     @Published var composing: String?   // id of the reply being answered
     @Published var draft = ""
+    @Published var images: [String] = []   // pasted pictures waiting to go with the draft
+    @Published var fieldHeight: CGFloat = 52
+    @Published var collapsed = FileManager.default.fileExists(atPath: blingDir + "/chips-collapsed")
     @Published var failed = false
     @Published var shown = false
     @Published var now = Date()
@@ -655,8 +658,8 @@ final class Coding: ObservableObject {
 
 // Hands a typed answer to the claude-usage extension, which types it into the session's terminal.
 // The window that owns the terminal deletes the file; if it is still there, nobody took it.
-func sendToSession(_ reply: Reply, _ text: String, done: @escaping (Bool) -> Void) {
-    handOff("send.json", ["pids": reply.pids ?? [], "text": text], done: done)
+func sendToSession(_ reply: Reply, _ text: String, _ images: [String], done: @escaping (Bool) -> Void) {
+    handOff("send.json", ["pids": reply.pids ?? [], "text": text, "images": images], done: done)
 }
 
 func handOff(_ name: String, _ fields: [String: Any], done: @escaping (Bool) -> Void) {
@@ -731,8 +734,99 @@ struct ChatView: View {
             }
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 8)
+        .padding(.top, 8)
+        .padding(.bottom, 16)   // same as the sides
         .environment(\.colorScheme, .dark)
+    }
+}
+
+// The typing area: Return sends, Shift+Return is a new line, Cmd or Ctrl+V takes a copied picture.
+final class Area: NSTextView {
+    var onImage: (String) -> Void = { _ in }
+
+    override func keyDown(with event: NSEvent) {
+        if event.modifierFlags.contains(.control) && event.charactersIgnoringModifiers == "v" { paste(nil); return }
+        super.keyDown(with: event)
+    }
+
+    override func paste(_ sender: Any?) {
+        let board = NSPasteboard.general
+        let kinds = ["png", "jpg", "jpeg", "gif", "webp", "heic", "tiff"]
+        let files = (board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? [])
+            .filter { kinds.contains($0.pathExtension.lowercased()) }
+        // A copied picture file, or a screenshot (picture and no text). Anything with text is text.
+        let source: NSImage? = files.first.flatMap { NSImage(contentsOf: $0) }
+            ?? (board.string(forType: .string) == nil ? NSImage(pasteboard: board) : nil)
+        guard let tiff = source?.tiffRepresentation,
+              let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) else {
+            pasteAsPlainText(sender)
+            return
+        }
+        let folder = blingDir + "/pastes"
+        try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        let path = folder + "/paste-\(Int(Date().timeIntervalSince1970 * 1000)).png"
+        if (try? png.write(to: URL(fileURLWithPath: path))) != nil { onImage(path) }
+    }
+}
+
+struct TextArea: NSViewRepresentable {
+    @ObservedObject var model: Coding
+    let send: () -> Void
+    let cancel: () -> Void
+
+    final class Link: NSObject, NSTextViewDelegate {
+        var area: TextArea
+        init(_ area: TextArea) { self.area = area }
+
+        func fit(_ view: NSTextView) {
+            guard let layout = view.layoutManager, let box = view.textContainer else { return }
+            layout.ensureLayout(for: box)
+            let height = min(120, max(52, layout.usedRect(for: box).height.rounded(.up) + 16))
+            if area.model.fieldHeight != height { DispatchQueue.main.async { self.area.model.fieldHeight = height } }
+        }
+        func textDidChange(_ note: Notification) {
+            guard let view = note.object as? NSTextView else { return }
+            area.model.draft = view.string
+            fit(view)
+        }
+        func textView(_ view: NSTextView, doCommandBy command: Selector) -> Bool {
+            if command == #selector(NSResponder.cancelOperation(_:)) { area.cancel(); return true }
+            if command != #selector(NSResponder.insertNewline(_:)) { return false }
+            if NSApp.currentEvent?.modifierFlags.contains(.shift) == true { view.insertNewlineIgnoringFieldEditor(nil) }
+            else { area.send() }
+            return true
+        }
+    }
+    func makeCoordinator() -> Link { Link(self) }
+
+    func makeNSView(context: Context) -> NSScrollView {
+        let view = Area(frame: NSRect(x: 0, y: 0, width: 600, height: 52))
+        view.delegate = context.coordinator
+        view.isRichText = false
+        view.allowsUndo = true
+        view.drawsBackground = false
+        view.font = .systemFont(ofSize: 13)
+        view.textColor = .white
+        view.insertionPointColor = .white
+        view.textContainerInset = NSSize(width: 6, height: 8)
+        view.autoresizingMask = [.width]
+        view.isVerticallyResizable = true
+        view.textContainer?.widthTracksTextView = true
+        view.string = model.draft
+        let model = self.model
+        view.onImage = { model.images.append($0) }
+        let scroll = NSScrollView()
+        scroll.drawsBackground = false
+        scroll.documentView = view
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { view.window?.makeFirstResponder(view) }
+        context.coordinator.fit(view)
+        return scroll
+    }
+
+    func updateNSView(_ scroll: NSScrollView, context: Context) {
+        context.coordinator.area = self
+        guard let view = scroll.documentView as? Area else { return }
+        if view.string != model.draft { view.string = model.draft; context.coordinator.fit(view) }
     }
 }
 
@@ -741,31 +835,51 @@ struct ReplyField: View {
     let send: () -> Void
     let cancel: () -> Void
     let open: (() -> Void)?
-    @FocusState private var focused: Bool
 
     var body: some View {
-        HStack(spacing: 8) {
-            TextField(model.failed ? "Not sent. Reload the VS Code window" : "Reply, then press Return", text: $model.draft)
-                .textFieldStyle(.plain)
-                .font(.system(size: 13))
-                .foregroundStyle(.white)
-                .focused($focused)
-                .onSubmit(send)
-                .onExitCommand(perform: cancel)
-                .padding(.horizontal, 12)
-                .frame(height: 28)
-                .background(Capsule().fill(.white.opacity(0.14)))
-            if let open = open {
-                Button("Open", action: open)
-                    .buttonStyle(.plain)
-                    .font(.system(size: 12, weight: .bold, design: .rounded))
-                    .foregroundStyle(claudeOrange)
-                    .padding(.horizontal, 8)
-                    .frame(height: 28)
+        VStack(alignment: .leading, spacing: 8) {
+            if !model.images.isEmpty {
+                HStack(spacing: 8) {
+                    ForEach(Array(model.images.enumerated()), id: \.element) { i, path in
+                        HStack(spacing: 6) {
+                            Image(nsImage: NSImage(contentsOfFile: path) ?? NSImage())
+                                .resizable().aspectRatio(contentMode: .fill)
+                                .frame(width: 40, height: 32).clipShape(RoundedRectangle(cornerRadius: 5))
+                            Text("Image #\(i + 1)").font(.system(size: 11, weight: .medium)).foregroundStyle(.white)
+                            Button { model.images.removeAll { $0 == path } } label: {
+                                Image(systemName: "xmark").font(.system(size: 9, weight: .bold))
+                                    .foregroundStyle(.white.opacity(0.6)).frame(width: 20, height: 20).contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain).accessibilityLabel("Remove image")
+                        }
+                        .padding(4)
+                        .background(RoundedRectangle(cornerRadius: 8).fill(.white.opacity(0.1)))
+                    }
+                }
+                .frame(height: 40)
+            }
+            HStack(alignment: .bottom, spacing: 8) {
+                TextArea(model: model, send: send, cancel: cancel)
+                    .frame(height: model.fieldHeight)
+                    .overlay(alignment: .topLeading) {
+                        if model.draft.isEmpty {
+                            Text(model.failed ? "Not sent. Reload the VS Code window" : "Reply. Return sends, Shift+Return for a new line")
+                                .font(.system(size: 13)).foregroundStyle(.white.opacity(0.45))
+                                .padding(.leading, 11).padding(.top, 8)
+                                .allowsHitTesting(false)
+                        }
+                    }
+                    .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.14)))
+                if let open = open {
+                    Button("Open", action: open)
+                        .buttonStyle(.plain)
+                        .font(.system(size: 12, weight: .bold, design: .rounded))
+                        .foregroundStyle(claudeOrange)
+                        .padding(.horizontal, 8)
+                        .frame(height: 28)
+                }
             }
         }
-        .environment(\.colorScheme, .dark)
-        .onAppear { DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { focused = true } }
     }
 }
 
@@ -773,7 +887,7 @@ struct ReplyField: View {
 final class KeyPanel: NSPanel {
     override var canBecomeKey: Bool { true }
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        let actions = ["x": "cut:", "c": "copy:", "v": "paste:", "a": "selectAll:"]
+        let actions = ["x": "cut:", "c": "copy:", "v": "paste:", "a": "selectAll:", "z": "undo:"]
         if event.modifierFlags.contains(.command), let name = actions[event.charactersIgnoringModifiers ?? ""] {
             return NSApp.sendAction(Selector((name)), to: nil, from: self)
         }
@@ -879,7 +993,33 @@ struct CodingView: View {
         }
         return Array(out.filter { model.hidden[$0.id] == nil }.prefix(12))
     }
-    var chipsHeight: CGFloat { chips.isEmpty ? 0 : CGFloat((chips.count + 3) / 4) * 48 + 12 }
+    var chipsHeight: CGFloat { chips.isEmpty ? 0 : model.collapsed ? 36 : CGFloat((chips.count + 3) / 4) * 48 + 28 }
+
+    func fold() {
+        model.collapsed.toggle()
+        let flag = blingDir + "/chips-collapsed"
+        if model.collapsed { FileManager.default.createFile(atPath: flag, contents: nil) }
+        else { try? FileManager.default.removeItem(atPath: flag) }
+    }
+
+    var foldButton: some View {
+        Button(action: fold) {
+            HStack(spacing: 6) {
+                if model.collapsed {
+                    ForEach(chips) { Circle().fill($0.color).frame(width: 7, height: 7) }
+                    Text("\(chips.count) session\(chips.count == 1 ? "" : "s")")
+                }
+                Image(systemName: model.collapsed ? "chevron.down" : "chevron.up")
+            }
+            .font(.system(size: 11, weight: .bold, design: .rounded))
+            .foregroundStyle(.white.opacity(0.6))
+            .padding(.horizontal, 16)
+            .frame(height: model.collapsed ? 24 : 20)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(model.collapsed ? "Show sessions" : "Hide sessions")
+    }
 
     var chipGrid: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
@@ -931,8 +1071,9 @@ struct CodingView: View {
         return (plain as NSString).boundingRect(with: CGSize(width: limit, height: 1000), options: .usesLineFragmentOrigin,
                                                      attributes: [.font: font]).size
     }
+    var composer: CGFloat { model.fieldHeight + (model.images.isEmpty ? 0 : 48) + 8 }   // + the 8 under the cards = 16, like the sides
     static let tallest: CGFloat = 420   // most height one message may take
-    func rowHeight(_ reply: Reply) -> CGFloat { min(textSize(reply, width - 98).height.rounded(.up) + 4, Self.tallest) + 34 + (model.composing == reply.id ? 40 : 0) }
+    func rowHeight(_ reply: Reply) -> CGFloat { min(textSize(reply, width - 98).height.rounded(.up) + 4, Self.tallest) + 34 + (model.composing == reply.id ? composer : 0) }
 
     var width: CGFloat { !model.shown ? notch.width : notch.width + Self.wing * 2 }
     var height: CGFloat {
@@ -1042,17 +1183,24 @@ struct CodingView: View {
                     }
                     .padding(.horizontal, 16)
                     .padding(.top, 8)
-                    .frame(width: width, height: rowHeight(reply) - (model.composing == reply.id ? 40 : 0), alignment: .top)
+                    .frame(width: width, height: rowHeight(reply) - (model.composing == reply.id ? composer : 0), alignment: .top)
                     .contentShape(Rectangle())
                     .onTapGesture { tap(reply) }
                     .transition(.opacity)
                     if model.composing == reply.id {
                         ReplyField(model: model, send: { send(reply) }, cancel: cancel, open: { open(reply) })
                             .padding(.horizontal, 16)
-                            .frame(width: width, height: 40, alignment: .top)
+                            .frame(width: width, height: composer, alignment: .top)
                     }
                 }
-                if model.shown && !chips.isEmpty { chipGrid.frame(width: width, height: chipsHeight, alignment: .top) }
+                if model.shown && !chips.isEmpty {
+                    VStack(spacing: 4) {
+                        if !model.collapsed { chipGrid }
+                        foldButton
+                    }
+                    .padding(.top, model.collapsed ? 4 : 0)
+                    .frame(width: width, height: chipsHeight, alignment: .top)
+                }
                 if model.shown, let session = model.viewing {
                     ChatView(model: model, session: session, send: sendChat, close: closeChat)
                         .frame(width: width, height: Self.chatHeight)
@@ -1126,7 +1274,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let view = CodingView(model: model, notch: notch, menuBar: menuBar) { [weak self] reply in
             guard let self = self, let reply = reply else { return }
             if (reply.pids ?? []).isEmpty { self.open(reply); return }
-            if self.model.composing != reply.id { self.model.draft = ""; self.model.failed = false }
+            if self.model.composing != reply.id { self.model.draft = ""; self.model.images = []; self.model.failed = false }
             if !self.model.replies.contains(where: { $0.id == reply.id }) {   // opened from its chip
                 self.model.replies.append(reply)
             }
@@ -1136,15 +1284,17 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         } send: { [weak self] reply in
             guard let self = self else { return }
             let text = self.model.draft.trimmingCharacters(in: .whitespacesAndNewlines)
-            if text.isEmpty { return }
+            let images = self.model.images
+            if text.isEmpty && images.isEmpty { return }
             self.model.draft = ""
+            self.model.images = []
             self.model.failed = false
-            sendToSession(reply, text) { sent in
+            sendToSession(reply, text, images) { sent in
                 if sent {
                     self.close(reply)
                     self.panel.orderOut(nil)   // hands the keyboard back to the app underneath
                     self.panel.orderFrontRegardless()
-                } else { self.model.draft = text; self.model.failed = true }
+                } else { self.model.draft = text; self.model.images = images; self.model.failed = true }
             }
         } cancel: { [weak self] in
             self?.model.composing = nil
@@ -1164,6 +1314,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if self.model.viewing?.id == session.id { self.closeChat(); return }
             self.model.composing = nil
             self.model.draft = ""
+            self.model.images = []
             self.model.failed = false
             self.model.messages = []
             self.readHistory = nil
@@ -1174,13 +1325,15 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         } sendChat: { [weak self] in
             guard let self = self, let session = self.model.viewing else { return }
             let text = self.model.draft.trimmingCharacters(in: .whitespacesAndNewlines)
-            if text.isEmpty { return }
+            let images = self.model.images
+            if text.isEmpty && images.isEmpty { return }
             self.model.draft = ""
+            self.model.images = []
             self.model.failed = false
             let to = Reply(id: session.id, title: "", text: "", folder: session.folder, pids: session.pids)
-            sendToSession(to, text) { sent in
+            sendToSession(to, text, images) { sent in
                 if sent { self.model.pending.removeAll { $0.id == session.id } }   // its working chip takes over
-                else { self.model.draft = text; self.model.failed = true }
+                else { self.model.draft = text; self.model.images = images; self.model.failed = true }
             }
         } closeChat: { [weak self] in
             self?.closeChat()
@@ -1252,6 +1405,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func closeChat() {
         model.viewing = nil
         model.draft = ""
+        model.images = []
         panel.orderOut(nil)   // hands the keyboard back
         panel.orderFrontRegardless()
     }
@@ -1320,7 +1474,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     // Clicking elsewhere with nothing typed gives up on answering.
     func windowDidResignKey(_ notification: Notification) {
-        if model.draft.isEmpty { model.composing = nil; model.viewing = nil }
+        if model.draft.isEmpty && model.images.isEmpty { model.composing = nil; model.viewing = nil }
     }
 
     // Replies dropped by bling/on_stop.py. A session replaces its own row; 3 rows at most, 6s each.
