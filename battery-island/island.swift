@@ -1,5 +1,6 @@
 // Dynamic Island style battery alert.
 // Usage: island low|full|charged|plug|unplug [percent]   (percent defaults to the real battery level)
+//        island reply "TITLE" "message" [folder]   (Claude reply alert, see bling/on_stop.py)
 //        island watch   (stays running, shows all of them on its own; started by
 //                        ~/Library/LaunchAgents/com.charlie.battery-island.plist)
 import AppKit
@@ -22,6 +23,10 @@ let isLow = mode == "low"
 let isCharged = mode == "charged"
 let isPlug = mode == "plug"
 let compact = isPlug || mode == "unplug"
+let isReply = mode == "reply"
+let replyTitle = args.count > 2 ? args[2] : "CLAUDE REPLIED!"
+let replyText = args.count > 3 ? args[3] : "New response."
+let replyFolder = args.count > 4 ? args[4] : ""
 let percent = args.count > 2 ? Int(args[2]) ?? batteryPercent() : batteryPercent()
 
 func onAC() -> Bool {
@@ -114,6 +119,45 @@ struct PowerRow: View {
     }
 }
 
+struct ReplyRow: View {
+    @ObservedObject var model: Model
+
+    var look: (title: String, icon: String, color: Color) {
+        let name = replyTitle.hasPrefix("CODEX") ? "Codex" : "Claude"
+        if replyTitle.hasPrefix("HEADS") { return ("Heads up", "exclamationmark", Color(red: 1.0, green: 0.42, blue: 0.36)) }
+        if replyTitle.hasPrefix("QUESTION") { return ("\(name) has a question", "questionmark", Color(red: 1.0, green: 0.82, blue: 0.25)) }
+        return ("\(name) replied", "sparkle", Color(red: 0.93, green: 0.56, blue: 0.42))
+    }
+
+    var body: some View {
+        HStack(spacing: 16) {
+            Image(systemName: look.icon)
+                .font(.system(size: 20, weight: .bold))
+                .foregroundStyle(look.color)
+                .scaleEffect(model.pop ? 1 : 0.2)
+                .rotationEffect(.degrees(model.pop ? 0 : -90))
+                .frame(width: 48, height: 48)
+                .background(Circle().fill(look.color.opacity(0.18)))
+                .background {
+                    Circle().stroke(look.color, lineWidth: 2)
+                        .scaleEffect(model.pulse ? 1.5 : 1)
+                        .opacity(model.pulse ? 0 : 0.8)
+                }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(look.title)
+                    .font(.system(size: 16, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.white)
+                Text(replyText)
+                    .font(.system(size: 13, weight: .medium, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.62))
+                    .lineLimit(3)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 24)
+    }
+}
+
 final class Model: ObservableObject {
     @Published var open = false
     @Published var shown = false
@@ -129,7 +173,7 @@ struct IslandView: View {
 
     var accent: Color { isLow ? Color(red: 1.0, green: 0.42, blue: 0.36) : Color(red: 0.30, green: 0.87, blue: 0.47) }
     var width: CGFloat { model.open ? (compact ? notch.width + 240 : 400) : notch.width }
-    var height: CGFloat { model.open ? notch.height + (compact ? 4 : 80) : notch.height }
+    var height: CGFloat { model.open ? notch.height + (compact ? 4 : isReply ? 96 : 80) : notch.height }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -143,6 +187,10 @@ struct IslandView: View {
                     if compact {
                         PowerRow(model: model, notch: notch)
                             .frame(height: notch.height + 4)
+                    } else if isReply {
+                        ReplyRow(model: model)
+                            .frame(width: 400, height: 96)
+                            .padding(.top, notch.height - 4)
                     } else {
                         HStack(spacing: 16) {
                             ZStack {
@@ -198,10 +246,15 @@ struct IslandView: View {
     }
 }
 
+final class ClickThroughFocus<V: View>: NSHostingView<V> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = Model()
     var panel: NSPanel!
     var closing = false
+    var sound: NSSound?
 
     func applicationDidFinishLaunching(_ note: Notification) {
         // Prefer the screen with a notch; otherwise float a pill on the main screen.
@@ -220,7 +273,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.backgroundColor = .clear
         panel.hasShadow = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
-        panel.contentView = NSHostingView(rootView: IslandView(model: model, notch: notch) { [weak self] in self?.dismiss() })
+        panel.contentView = ClickThroughFocus(rootView: IslandView(model: model, notch: notch) { [weak self] in
+            if isReply {   // a click jumps back to that project in VS Code
+                let open = Process()
+                open.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+                open.arguments = ["-a", "Visual Studio Code"] + (replyFolder.isEmpty ? [] : [replyFolder])
+                try? open.run()
+            }
+            self?.dismiss()
+        })
         panel.orderFrontRegardless()
 
         after(0.15) {
@@ -230,13 +291,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             withAnimation(.easeOut(duration: 0.3)) { self.model.shown = true }
             withAnimation(.easeInOut(duration: 0.9)) { self.model.fill = CGFloat(percent) / 100 }
         }
+        if isReply {   // the same ~/bling/sound.mp3 as the old alert, played once
+            sound = NSSound(contentsOfFile: NSHomeDirectory() + "/bling/sound.mp3", byReference: true) ?? NSSound(named: "Glass")
+            sound?.play()
+        }
         after(0.45) {
             withAnimation(.spring(response: 0.4, dampingFraction: 0.45)) { self.model.pop = true }
         }
         after(0.9) {
             withAnimation(.easeOut(duration: 1.3).repeatCount(4, autoreverses: false)) { self.model.pulse = true }
         }
-        after(compact ? 2.8 : 7) { self.dismiss() }
+        after(compact ? 2.8 : isReply ? 8 : 7) { self.dismiss() }
     }
 
     func dismiss() {

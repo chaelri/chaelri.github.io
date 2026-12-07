@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # Claude Code Stop hook (macOS / Windows / Linux): when ~/bling/enabled exists (toggled from the Claude Usage
-# panel), every finished reply pops the 8-bit bling alert with a short summary of the reply. Never blocks Claude.
+# panel), every finished reply shows a short summary of the reply: the notch island on macOS (battery-island/), the
+# 8-bit bling window elsewhere or if the island is not built. Never blocks Claude.
 import json, os, platform, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -46,7 +47,13 @@ def main():
         kw['creationflags'] = 0x00000008 | 0x00000200  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
     else:
         kw['start_new_session'] = True
-    subprocess.Popen([sys.executable, os.path.join(HERE, 'bling.py'), title, msg, d.get('cwd', '')], **kw)
+    island = os.path.join(HERE, '..', 'battery-island', 'island')
+    if platform.system() == 'Darwin' and os.path.exists(island):
+        subprocess.run(['pkill', '-f', 'battery-island/island reply'])  # newest reply replaces the old one
+        cmd = [os.path.abspath(island), 'reply']
+    else:
+        cmd = [sys.executable, os.path.join(HERE, 'bling.py')]
+    subprocess.Popen(cmd + [title, msg, d.get('cwd', '')], **kw)
 
 if __name__ == '__main__':
     main()
