@@ -868,8 +868,9 @@ struct ChatView: View {
             }
             ScrollViewReader { scroll in
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 8) {
-                        let runs = folded(model.messages)
+                    // Not lazy: a lazy stack jumped to the end before its rows were drawn, leaving it black.
+                    VStack(alignment: .leading, spacing: 8) {
+                        let runs = Array(folded(model.messages).suffix(80))
                         ForEach(runs) { run in
                             if run.tools { ToolRun(messages: run.messages, live: working != nil && run.id == runs.last?.id) }
                             else { MessageView(message: run.messages[0]) }
