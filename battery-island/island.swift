@@ -1083,7 +1083,11 @@ struct TextArea: NSViewRepresentable {
             if command == #selector(NSResponder.cancelOperation(_:)) { area.cancel(); return true }
             if command != #selector(NSResponder.insertNewline(_:)) { return false }
             if NSApp.currentEvent?.modifierFlags.contains(.shift) == true { view.insertNewlineIgnoringFieldEditor(nil) }
-            else { area.send() }
+            else {
+                area.send()
+                // Empty the box here too; the SwiftUI update alone has left sent text behind.
+                if view.string != area.model.draft { view.string = area.model.draft; fit(view) }
+            }
             return true
         }
     }
