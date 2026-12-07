@@ -823,18 +823,26 @@ struct Columns: Layout {
 }
 
 // Claude's reply with its tables, code and drafts drawn, in the chat and in the pop-up card.
+struct Selectable: ViewModifier {
+    let on: Bool
+    @ViewBuilder func body(content: Content) -> some View {
+        if on { content.textSelection(.enabled) } else { content.textSelection(.disabled) }
+    }
+}
+
 struct ClaudeText: View {
     let text: String
+    var selectable = true   // off in the pop-up: selectable text swallows the click that opens the reply box
 
     func prose(_ text: String) -> some View {
         Text(styled(text)).font(term(12))
-            .textSelection(.enabled)
+            .modifier(Selectable(on: selectable))
             .fixedSize(horizontal: false, vertical: true)
     }
     func mono(_ text: String, _ opacity: Double) -> some View {
         Text(text).font(term(11))
             .foregroundStyle(.white.opacity(opacity))
-            .textSelection(.enabled)
+            .modifier(Selectable(on: selectable))
             .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -2045,7 +2053,7 @@ struct CodingView: View {
                             Text(replyHeading(reply.title)).lineLimit(1)
                                 .font(.system(size: 13, weight: .bold, design: .rounded))
                                 .foregroundStyle(.white)
-                            ClaudeText(text: reply.text)
+                            ClaudeText(text: reply.text, selectable: false)
                         }
                         Spacer(minLength: 0)
                         Button { dismiss(reply) } label: {
