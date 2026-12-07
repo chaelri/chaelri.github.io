@@ -353,7 +353,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         after(0.9) {
             withAnimation(.easeOut(duration: 1.3).repeatCount(4, autoreverses: false)) { self.model.pulse = true }
         }
-        if !isReply { after(compact ? 2.8 : 7) { self.dismiss() } }   // a reply stays until clicked
+        after(isReply ? 6 : compact ? 2.8 : 7) { self.dismiss() }
     }
 
     func dismiss() {

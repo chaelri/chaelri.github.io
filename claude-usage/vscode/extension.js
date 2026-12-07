@@ -948,8 +948,8 @@ function page() {
 
   const blingHtml = (on) =>
     '<button class="bling' + (on ? ' on' : '') + '" data-send="bling" role="switch" aria-checked="' + !!on + '" ' +
-    'title="Pop a ringing alert after every Claude reply">' +
-    '<span class="lbl">Bling alert on every reply</span><span class="sw"><i></i></span></button>';
+    'title="' + (process.platform === 'darwin' ? 'Show a notch alert' : 'Pop a ringing alert') + ' after every Claude reply">' +
+    '<span class="lbl">' + (process.platform === 'darwin' ? 'Dynamic Island' : 'Bling alert') + ' on every reply</span><span class="sw"><i></i></span></button>';
 
   const footerHtml = (data) =>
     '<div class="bottom">' +
