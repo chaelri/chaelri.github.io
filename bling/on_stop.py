@@ -71,7 +71,7 @@ def to_coding_island(d, title, msg):
         key = d.get('session_id') or 'reply'
         path = os.path.join(HOME, 'replies', key + '.json')
         with open(path + '.tmp', 'w') as f:
-            json.dump({'id': key, 'title': title, 'text': rich_text(d) or msg, 'folder': project(d), 'pids': ancestors(), 'name': session_name(d)}, f)
+            json.dump({'id': key, 'title': title, 'text': rich_text(d) or msg, 'folder': project(d), 'pids': ancestors(), 'name': session_name(d), 'transcript': d.get('transcript_path', '')}, f)
         os.replace(path + '.tmp', path)
         return True
     except (OSError, ValueError):

@@ -425,9 +425,10 @@ struct Reply: Decodable, Identifiable {
     let id: String; let title: String; let text: String; let folder: String
     var pids: [Int]? = nil
     var name: String? = nil
+    var transcript: String? = nil
     var until: Date? = nil
     var arrived: Date? = nil
-    enum CodingKeys: String, CodingKey { case id, title, text, folder, pids, name }
+    enum CodingKeys: String, CodingKey { case id, title, text, folder, pids, name, transcript }
 }
 
 // What a session is doing right now, written by bling/status.py.
@@ -442,7 +443,33 @@ struct Chip: Identifiable {
     let live: Live?
 }
 
+struct Message: Identifiable, Equatable { let id: Int; let mine: Bool; let text: String }
+struct Viewing { let id: String; let name: String; let folder: String; let pids: [Int]; let transcript: String }
+
+// The typed and spoken parts of a transcript: your prompts and Claude's text, newest 60.
+func history(_ path: String) -> [Message] {
+    guard let file = FileHandle(forReadingAtPath: path) else { return [] }
+    defer { try? file.close() }
+    let end = (try? file.seekToEnd()) ?? 0
+    try? file.seek(toOffset: end > 3_000_000 ? end - 3_000_000 : 0)
+    var out: [Message] = []
+    for (i, line) in String(decoding: (try? file.readToEnd()) ?? Data(), as: UTF8.self).split(separator: "\n").enumerated() {
+        guard let row = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
+              let type = row["type"] as? String, type == "user" || type == "assistant",
+              row["isMeta"] as? Bool != true, row["isSidechain"] as? Bool != true, row["isCompactSummary"] as? Bool != true,
+              let content = (row["message"] as? [String: Any])?["content"] else { continue }
+        let blocks = content as? [[String: Any]] ?? []
+        let text = (content as? String ?? blocks.compactMap { $0["type"] as? String == "text" ? $0["text"] as? String : nil }
+            .joined(separator: "\n")).trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.isEmpty || (type == "user" && (text.hasPrefix("<") || text.hasPrefix("[Request interrupted") || text.hasPrefix("Base directory for this skill"))) { continue }
+        out.append(Message(id: i, mine: type == "user", text: String(text.prefix(4000))))
+    }
+    return Array(out.suffix(60))
+}
+
 final class Coding: ObservableObject {
+    @Published var viewing: Viewing?   // the session whose conversation is open
+    @Published var messages: [Message] = []
     @Published var live: [Live] = []
     @Published var hidden: Set<String> = []   // working chips closed with ×, until that turn ends
     @Published var usage: Usage?
@@ -476,11 +503,86 @@ func sendToSession(_ reply: Reply, _ text: String, done: @escaping (Bool) -> Voi
     }
 }
 
+struct ChatView: View {
+    @ObservedObject var model: Coding
+    let session: Viewing
+    let send: () -> Void
+    let close: () -> Void
+
+    var waiting: Live? { model.live.first { $0.id == session.id && $0.state == "waiting" } }
+    var working: Live? { model.live.first { $0.id == session.id && $0.state == "working" } }
+
+    var body: some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                Text(session.name).lineLimit(1)
+                    .font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                if let l = working ?? waiting {
+                    Text(l.detail).lineLimit(1)
+                        .font(.system(size: 11, weight: .medium, design: .rounded))
+                        .foregroundStyle(l.state == "waiting" ? Color(red: 1.0, green: 0.76, blue: 0.28) : claudeOrange)
+                }
+                Spacer(minLength: 0)
+                Button("Open") { jumpToSession(folder: session.folder, pids: session.pids); close() }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(claudeOrange)
+                Button(action: close) {
+                    Image(systemName: "xmark").font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(.white.opacity(0.7))
+                        .frame(width: 24, height: 24)
+                        .background(Circle().fill(.white.opacity(0.14)))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Close")
+            }
+            ScrollViewReader { scroll in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        ForEach(model.messages) { m in
+                            HStack(spacing: 0) {
+                                if m.mine { Spacer(minLength: 80) }
+                                Text(styled(m.text))
+                                    .font(.system(size: 13))
+                                    .foregroundStyle(.white.opacity(m.mine ? 1 : 0.82))
+                                    .textSelection(.enabled)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .padding(.horizontal, m.mine ? 12 : 0)
+                                    .padding(.vertical, m.mine ? 8 : 0)
+                                    .background(RoundedRectangle(cornerRadius: 13, style: .continuous)
+                                        .fill(.white.opacity(m.mine ? 0.14 : 0)))
+                                if !m.mine { Spacer(minLength: 0) }
+                            }
+                            .id(m.id)
+                        }
+                        Color.clear.frame(height: 1).id(-1)
+                    }
+                    .padding(.trailing, 12)   // clear of the scrollbar
+                }
+                .defaultScrollAnchor(.bottom)
+                .onAppear { DispatchQueue.main.async { scroll.scrollTo(-1, anchor: .bottom) } }
+                .onChange(of: model.messages) { DispatchQueue.main.async { scroll.scrollTo(-1, anchor: .bottom) } }
+            }
+            // Typed text plus Return into a permission prompt would answer it, so no box while one is up.
+            if waiting != nil || session.pids.isEmpty {
+                Text("Answer this one in the terminal")
+                    .font(.system(size: 12, weight: .medium, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.6))
+                    .frame(height: 28)
+            } else {
+                ReplyField(model: model, send: send, cancel: close, open: nil)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .environment(\.colorScheme, .dark)
+    }
+}
+
 struct ReplyField: View {
     @ObservedObject var model: Coding
     let send: () -> Void
     let cancel: () -> Void
-    let open: () -> Void
+    let open: (() -> Void)?
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -495,12 +597,14 @@ struct ReplyField: View {
                 .padding(.horizontal, 12)
                 .frame(height: 28)
                 .background(Capsule().fill(.white.opacity(0.14)))
-            Button("Open", action: open)
-                .buttonStyle(.plain)
-                .font(.system(size: 12, weight: .bold, design: .rounded))
-                .foregroundStyle(claudeOrange)
-                .padding(.horizontal, 8)
-                .frame(height: 28)
+            if let open = open {
+                Button("Open", action: open)
+                    .buttonStyle(.plain)
+                    .font(.system(size: 12, weight: .bold, design: .rounded))
+                    .foregroundStyle(claudeOrange)
+                    .padding(.horizontal, 8)
+                    .frame(height: 28)
+            }
         }
         .environment(\.colorScheme, .dark)
         .onAppear { DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { focused = true } }
@@ -567,7 +671,10 @@ struct CodingView: View {
     let cancel: () -> Void
     let open: (Reply) -> Void
     let dismiss: (Reply) -> Void
-    let jump: (Live) -> Void
+    let view: (Viewing) -> Void
+    let sendChat: () -> Void
+    let closeChat: () -> Void
+    static let chatHeight: CGFloat = 440
     var chips: [Chip] {
         let carded = Set(model.replies.map { $0.id })
         let busy = model.live.filter { !carded.contains($0.id) && !model.hidden.contains($0.id) }.map { l in
@@ -582,13 +689,17 @@ struct CodingView: View {
         }
         return Array((done + busy).prefix(12))
     }
-    var chipsHeight: CGFloat { chips.isEmpty ? 0 : CGFloat((chips.count + 3) / 4) * 48 + 4 }
+    var chipsHeight: CGFloat { chips.isEmpty ? 0 : CGFloat((chips.count + 3) / 4) * 48 + 12 }
 
     var chipGrid: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
             ForEach(chips) { chip in
                 HStack(spacing: 0) {
-                    Button { if let r = chip.reply { tap(r) } else if let l = chip.live { jump(l) } } label: {
+                    Button {
+                        view(Viewing(id: chip.id, name: chip.name, folder: chip.reply?.folder ?? chip.live?.folder ?? "",
+                                     pids: chip.reply?.pids ?? chip.live?.pids ?? [],
+                                     transcript: chip.reply?.transcript ?? chip.live?.transcript ?? ""))
+                    } label: {
                         HStack(spacing: 8) {
                             Circle().fill(chip.color).frame(width: 7, height: 7)
                                 .opacity(chip.busy && Int(model.now.timeIntervalSince1970 * 1.6) % 2 == 0 ? 0.25 : 1)
@@ -617,7 +728,7 @@ struct CodingView: View {
                 }
                 .buttonStyle(.plain)
                 .frame(height: 40)
-                .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.12)))
+                .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(model.viewing?.id == chip.id ? 0.28 : 0.12)))
             }
         }
         .padding(.horizontal, 16)
@@ -637,6 +748,7 @@ struct CodingView: View {
     var height: CGFloat {
         if !model.shown { return notch.height }
         return strip + model.replies.reduce(0) { $0 + rowHeight($1) } + (model.replies.isEmpty ? 0 : 8) + chipsHeight
+            + (model.viewing == nil ? 0 : Self.chatHeight)
     }
 
     func left(_ limit: Limit) -> String {
@@ -751,6 +863,11 @@ struct CodingView: View {
                     }
                 }
                 if model.shown && !chips.isEmpty { chipGrid.frame(width: width, height: chipsHeight, alignment: .top) }
+                if model.shown, let session = model.viewing {
+                    ChatView(model: model, session: session, send: sendChat, close: closeChat)
+                        .frame(width: width, height: Self.chatHeight)
+                        .id(session.id)
+                }
             }
             .frame(width: width, height: height, alignment: .top)
             .background(Color.black)
@@ -823,6 +940,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if !self.model.replies.contains(where: { $0.id == reply.id }) {   // opened from its chip
                 self.model.replies.append(reply)
             }
+            self.model.viewing = nil
             self.model.composing = reply.id
             self.panel.makeKeyAndOrderFront(nil)
         } send: { [weak self] reply in
@@ -851,8 +969,29 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 self.panel.orderOut(nil)
                 self.panel.orderFrontRegardless()
             }
-        } jump: { live in
-            jumpToSession(folder: live.folder, pids: live.pids)
+        } view: { [weak self] session in
+            guard let self = self else { return }
+            if self.model.viewing?.id == session.id { self.closeChat(); return }
+            self.model.composing = nil
+            self.model.draft = ""
+            self.model.failed = false
+            self.model.messages = history(session.transcript)
+            self.model.replies.removeAll { $0.id == session.id }
+            self.model.viewing = session
+            self.panel.makeKeyAndOrderFront(nil)
+        } sendChat: { [weak self] in
+            guard let self = self, let session = self.model.viewing else { return }
+            let text = self.model.draft.trimmingCharacters(in: .whitespacesAndNewlines)
+            if text.isEmpty { return }
+            self.model.draft = ""
+            self.model.failed = false
+            let to = Reply(id: session.id, title: "", text: "", folder: session.folder, pids: session.pids)
+            sendToSession(to, text) { sent in
+                if sent { self.model.pending.removeAll { $0.id == session.id } }   // its working chip takes over
+                else { self.model.draft = text; self.model.failed = true }
+            }
+        } closeChat: { [weak self] in
+            self?.closeChat()
         }
         panel.delegate = self
         panel.contentView = ClickThroughFocus(rootView: view)
@@ -868,7 +1007,13 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if self.model.charging != power { self.model.charging = power }
             if ticks % 20 == 0, let data = files.contents(atPath: blingDir + "/usage.json"),
                let usage = try? JSONDecoder().decode(Usage.self, from: data) { self.model.usage = usage }
-            if ticks % 4 == 0 { self.readLive() }
+            if ticks % 4 == 0 {
+                self.readLive()
+                if let session = self.model.viewing {
+                    let messages = history(session.transcript)
+                    if messages != self.model.messages { self.model.messages = messages }
+                }
+            }
             ticks += 1
             self.collect()
             self.markSeen()
@@ -878,7 +1023,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let height = view.height
             let over = abs(mouse.x - screen.frame.midX) <= view.width / 2 && mouse.y >= screen.frame.maxY - height
             if self.model.hover != over { self.model.hover = over }
-            self.panel.ignoresMouseEvents = !(over && !(self.model.replies.isEmpty && view.chips.isEmpty) && self.panel.alphaValue > 0.5)
+            self.panel.ignoresMouseEvents = !(over && !(self.model.replies.isEmpty && view.chips.isEmpty && self.model.viewing == nil) && self.panel.alphaValue > 0.5)
             try? String(Double(height)).write(toFile: stackDir + "/" + stackName, atomically: true, encoding: .utf8)
         }
         tick()
@@ -899,6 +1044,13 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { self.model.shown = true }
+    }
+
+    func closeChat() {
+        model.viewing = nil
+        model.draft = ""
+        panel.orderOut(nil)   // hands the keyboard back
+        panel.orderFrontRegardless()
     }
 
     func close(_ reply: Reply) {
@@ -956,7 +1108,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     // Clicking elsewhere with nothing typed gives up on answering.
     func windowDidResignKey(_ notification: Notification) {
-        if model.draft.isEmpty { model.composing = nil }
+        if model.draft.isEmpty { model.composing = nil; model.viewing = nil }
     }
 
     // Replies dropped by bling/on_stop.py. A session replaces its own row; 3 rows at most, 6s each.
@@ -972,7 +1124,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             model.pending.append(reply)
             if model.pending.count > 12 { model.pending.removeFirst() }
             model.replies.removeAll { $0.id == reply.id }
-            model.replies.append(reply)
+            if model.viewing?.id != reply.id { model.replies.append(reply) }   // already reading it
             if model.replies.count > 3, let i = model.replies.firstIndex(where: { $0.id != model.composing }) { model.replies.remove(at: i) }
             if !reply.title.hasPrefix("CODEX") {
                 let file = reply.title.hasPrefix("HEADS") ? "/System/Library/Sounds/Hero.aiff"
@@ -992,6 +1144,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func quit() {
         if !model.shown { return }
         model.composing = nil
+        model.viewing = nil
         model.replies = []
         model.shown = false
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
