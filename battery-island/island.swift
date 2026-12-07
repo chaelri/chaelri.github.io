@@ -598,13 +598,18 @@ func saved(_ blocks: [[String: Any]], _ id: String) -> [String] {
 @_silgen_name("CGSSetConnectionProperty") @discardableResult
 func setConnectionProperty(_ cid: Int32, _ target: Int32, _ key: CFString, _ value: CFTypeRef) -> Int32
 
+// [Image #n] wraps as one word: a hard space inside it, and a break allowed just before it.
+func unbroken(_ text: String) -> String {
+    text.replacingOccurrences(of: "\\[Image #(\\d+)\\]", with: "\u{200B}[Image\u{00A0}#$1]", options: .regularExpression)
+}
+
 // Is this point (in a Menlo 12 text laid out this wide) on one of the first `count` image tags?
 func onImageTag(_ text: String, _ count: Int, _ width: CGFloat, _ point: CGPoint) -> Bool {
-    let storage = NSTextStorage(string: text, attributes: [.font: NSFont(name: "Menlo", size: 12)!])
+    let storage = NSTextStorage(string: unbroken(text), attributes: [.font: NSFont(name: "Menlo", size: 12)!])
     let layout = NSLayoutManager(), box = NSTextContainer(size: CGSize(width: width + 0.5, height: 100_000))
     box.lineFragmentPadding = 0
     layout.addTextContainer(box); storage.addLayoutManager(layout)
-    let tags = (try? NSRegularExpression(pattern: "\\[Image #\\d+\\]"))?.matches(in: text, range: NSRange(location: 0, length: storage.length)) ?? []
+    let tags = (try? NSRegularExpression(pattern: "\\[Image\\s#\\d+\\]"))?.matches(in: storage.string, range: NSRange(location: 0, length: storage.length)) ?? []
     return tags.prefix(count).contains { tag in
         var hit = false
         let glyphs = layout.glyphRange(forCharacterRange: tag.range, actualCharacterRange: nil)
@@ -633,9 +638,9 @@ struct TagCursor: ViewModifier {
 
 // Your message with each [Image #n] tag turned into a link to its picture.
 func tagged(_ message: Message) -> AttributedString {
-    var out = styled(message.text), from = out.startIndex
+    var out = styled(unbroken(message.text)), from = out.startIndex
     for i in message.images.indices {
-        guard let tag = out[from...].range(of: "\\[Image #\\d+\\]", options: .regularExpression) else { break }
+        guard let tag = out[from...].range(of: "\\[Image\\s#\\d+\\]", options: .regularExpression) else { break }
         out[tag].link = URL(string: "island-image:\(i)")
         out[tag].underlineStyle = .single
         out[tag].foregroundColor = claudeOrange
