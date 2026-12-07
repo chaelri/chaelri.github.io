@@ -443,35 +443,201 @@ struct Chip: Identifiable {
     let live: Live?
 }
 
-struct Message: Identifiable, Equatable { let id: Int; let mine: Bool; let text: String }
+struct Message: Identifiable, Equatable {
+    enum Kind { case me, claude, tool, result }
+    let id: String; let kind: Kind; let text: String
+}
 struct Viewing { let id: String; let name: String; let folder: String; let pids: [Int]; let transcript: String }
 
-// The typed and spoken parts of a transcript: your prompts and Claude's text, newest 60.
+// A transcript as the terminal shows it: prompts, Claude's text, tool calls and the start of their output.
 func history(_ path: String) -> [Message] {
     guard let file = FileHandle(forReadingAtPath: path) else { return [] }
     defer { try? file.close() }
     let end = (try? file.seekToEnd()) ?? 0
-    try? file.seek(toOffset: end > 3_000_000 ? end - 3_000_000 : 0)
+    try? file.seek(toOffset: end > 12_000_000 ? end - 12_000_000 : 0)
     var out: [Message] = []
-    for (i, line) in String(decoding: (try? file.readToEnd()) ?? Data(), as: UTF8.self).split(separator: "\n").enumerated() {
-        guard let row = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
-              let type = row["type"] as? String, type == "user" || type == "assistant",
-              row["isMeta"] as? Bool != true, row["isSidechain"] as? Bool != true, row["isCompactSummary"] as? Bool != true,
-              let content = (row["message"] as? [String: Any])?["content"] else { continue }
-        let blocks = content as? [[String: Any]] ?? []
-        let text = (content as? String ?? blocks.compactMap { $0["type"] as? String == "text" ? $0["text"] as? String : nil }
-            .joined(separator: "\n")).trimmingCharacters(in: .whitespacesAndNewlines)
-        if text.isEmpty || (type == "user" && (text.hasPrefix("<") || text.hasPrefix("[Request interrupted") || text.hasPrefix("Base directory for this skill"))) { continue }
-        out.append(Message(id: i, mine: type == "user", text: String(text.prefix(4000))))
+    func add(_ id: String, _ kind: Message.Kind, _ raw: String) {
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.isEmpty { return }
+        if kind == .me && (text.hasPrefix("<") || text.hasPrefix("[Request interrupted") || text.hasPrefix("Base directory for this skill")) { return }
+        out.append(Message(id: id, kind: kind, text: String(text.prefix(20_000))))
     }
-    return Array(out.suffix(60))
+    func firstLines(_ text: String) -> String {
+        let lines = text.split(separator: "\n", omittingEmptySubsequences: true)
+        let shown = lines.prefix(4).map { String($0.prefix(160)) }.joined(separator: "\n")
+        return lines.count > 4 ? shown + "\n… \(lines.count - 4) more lines" : shown
+    }
+    for line in String(decoding: (try? file.readToEnd()) ?? Data(), as: UTF8.self).split(separator: "\n") {
+        guard let row = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
+              let type = row["type"] as? String, let uuid = row["uuid"] as? String,
+              row["isMeta"] as? Bool != true, row["isSidechain"] as? Bool != true, row["isCompactSummary"] as? Bool != true else { continue }
+        if type == "attachment", let extra = row["attachment"] as? [String: Any], extra["type"] as? String == "queued_command" {
+            add(uuid, .me, extra["prompt"] as? String ?? "")   // typed while Claude was working
+            continue
+        }
+        guard type == "user" || type == "assistant", let content = (row["message"] as? [String: Any])?["content"] else { continue }
+        if let text = content as? String { add(uuid, type == "user" ? .me : .claude, text); continue }
+        for (i, block) in ((content as? [[String: Any]]) ?? []).enumerated() {
+            let id = "\(uuid)-\(i)"
+            switch block["type"] as? String {
+            case "text":
+                add(id, type == "user" ? .me : .claude, block["text"] as? String ?? "")
+            case "tool_use":
+                let input = block["input"] as? [String: Any] ?? [:]
+                let what = ["description", "file_path", "command", "pattern", "query", "url", "skill"].lazy.compactMap { input[$0] as? String }.first ?? ""
+                add(id, .tool, (block["name"] as? String ?? "Tool").components(separatedBy: "__").last! + "  " + String(what.prefix(120)))
+            case "tool_result":
+                let parts = block["content"] as? [[String: Any]] ?? []
+                add(id, .result, firstLines(block["content"] as? String ?? parts.compactMap { $0["text"] as? String }.joined(separator: "\n")))
+            default: break
+            }
+        }
+    }
+    return Array(out.suffix(500))
+}
+
+// Claude's text split into paragraphs, tables and fenced code.
+enum Piece { case text(String), table([[String]]), code(String) }
+func pieces(_ text: String) -> [Piece] {
+    var out: [Piece] = [], plain: [String] = [], table: [[String]] = [], code: [String]? = nil
+    func flushPlain() {
+        let joined = plain.joined(separator: "\n").trimmingCharacters(in: .newlines)
+        if !joined.isEmpty { out.append(.text(joined)) }
+        plain = []
+    }
+    func flushTable() { if !table.isEmpty { out.append(.table(table)); table = [] } }
+    for line in text.components(separatedBy: "\n") {
+        let t = line.trimmingCharacters(in: .whitespaces)
+        if t.hasPrefix("```") {
+            if let open = code { out.append(.code(open.joined(separator: "\n"))); code = nil }
+            else { flushPlain(); flushTable(); code = [] }
+        } else if code != nil {
+            code!.append(line)
+        } else if t.hasPrefix("|") && t.hasSuffix("|") && t.count > 1 {
+            flushPlain()
+            let cells = t.dropFirst().dropLast().replacingOccurrences(of: "\\|", with: "\u{1}").components(separatedBy: "|")
+                .map { $0.replacingOccurrences(of: "\u{1}", with: "|").trimmingCharacters(in: .whitespaces) }
+            if !cells.allSatisfy({ !$0.isEmpty && $0.allSatisfy { "-: ".contains($0) } }) { table.append(cells) }
+        } else {
+            flushTable()
+            plain.append(t.hasPrefix("#") ? "**" + t.drop { $0 == "#" || $0 == " " } + "**" : line)
+        }
+    }
+    if let open = code { out.append(.code(open.joined(separator: "\n"))) }
+    flushPlain(); flushTable()
+    return out
+}
+
+struct MessageView: View {
+    let message: Message
+
+    func prose(_ text: String) -> some View {
+        Text(styled(text)).font(.system(size: 13))
+            .textSelection(.enabled)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+    func mono(_ text: String, _ opacity: Double) -> some View {
+        Text(text).font(.system(size: 11, design: .monospaced))
+            .foregroundStyle(.white.opacity(opacity))
+            .textSelection(.enabled)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    var body: some View {
+        switch message.kind {
+        case .me:
+            HStack(spacing: 0) {
+                Spacer(minLength: 80)
+                prose(message.text).foregroundStyle(.white)
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.14)))
+            }
+        case .tool:
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Circle().fill(claudeOrange).frame(width: 6, height: 6)
+                mono(message.text, 0.75)
+                Spacer(minLength: 0)
+            }
+        case .result:
+            HStack(spacing: 0) {
+                mono(message.text, 0.45).padding(.leading, 14)
+                Spacer(minLength: 0)
+            }
+        case .claude:
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(Array(pieces(message.text).enumerated()), id: \.offset) { _, piece in
+                    switch piece {
+                    case .text(let text):
+                        prose(text).foregroundStyle(.white.opacity(0.82))
+                    case .code(let text):
+                        mono(text, 0.82).padding(8)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.white.opacity(0.08)))
+                    case .table(let rows):
+                        Grid(alignment: .topLeading, horizontalSpacing: 16, verticalSpacing: 6) {
+                            ForEach(Array(rows.enumerated()), id: \.offset) { i, row in
+                                GridRow {
+                                    ForEach(Array(row.enumerated()), id: \.offset) { _, cell in
+                                        prose(cell).fontWeight(i == 0 ? .bold : .regular)
+                                            .foregroundStyle(.white.opacity(i == 0 ? 1 : 0.82))
+                                    }
+                                }
+                                if i < rows.count - 1 { Divider().overlay(.white.opacity(0.18)) }
+                            }
+                        }
+                        .padding(12)
+                        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.white.opacity(0.06)))
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+// Claude Code keeps one file per running session in ~/.claude/sessions.
+struct Running: Decodable {
+    let pid: Int; let sessionId: String; let cwd: String; let startedAt: Double
+    let kind: String?; let name: String?; let status: String?; let statusUpdatedAt: Double?
+}
+
+// A process and everything above it: one of these is the shell of its VS Code terminal.
+func ancestry(_ pid: Int) -> [Int] {
+    var chain: [Int] = [], current = pid_t(pid)
+    while current > 1 && chain.count < 12 {
+        chain.append(Int(current))
+        var info = kinfo_proc(), size = MemoryLayout<kinfo_proc>.stride
+        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, current]
+        if sysctl(&mib, 4, &info, &size, nil, 0) != 0 || size == 0 { break }
+        current = info.kp_eproc.e_ppid
+    }
+    return chain
+}
+
+func transcriptPath(_ session: Running) -> String {
+    let folder = String(session.cwd.map { $0.isASCII && ($0.isLetter || $0.isNumber) ? $0 : "-" })
+    return NSHomeDirectory() + "/.claude/projects/" + folder + "/" + session.sessionId + ".jsonl"
+}
+
+// The title Claude Code gave the session, from the end of its transcript.
+func title(_ path: String) -> String? {
+    guard let file = FileHandle(forReadingAtPath: path) else { return nil }
+    defer { try? file.close() }
+    let end = (try? file.seekToEnd()) ?? 0
+    try? file.seek(toOffset: end > 600_000 ? end - 600_000 : 0)
+    for line in String(decoding: (try? file.readToEnd()) ?? Data(), as: UTF8.self).split(separator: "\n").reversed()
+    where line.contains("-title\"") {
+        if let row = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
+           let name = (row["customTitle"] ?? row["aiTitle"]) as? String { return name }
+    }
+    return nil
 }
 
 final class Coding: ObservableObject {
     @Published var viewing: Viewing?   // the session whose conversation is open
     @Published var messages: [Message] = []
     @Published var live: [Live] = []
-    @Published var hidden: Set<String> = []   // working chips closed with ×, until that turn ends
+    @Published var hidden: [String: Double] = [:]   // chips closed with ×, until the session next does something
     @Published var usage: Usage?
     @Published var replies: [Reply] = []   // cards on screen
     @Published var pending: [Reply] = []   // not handled yet: a chip each once the card is gone
@@ -537,30 +703,15 @@ struct ChatView: View {
             }
             ScrollViewReader { scroll in
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 12) {
-                        ForEach(model.messages) { m in
-                            HStack(spacing: 0) {
-                                if m.mine { Spacer(minLength: 80) }
-                                Text(styled(m.text))
-                                    .font(.system(size: 13))
-                                    .foregroundStyle(.white.opacity(m.mine ? 1 : 0.82))
-                                    .textSelection(.enabled)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                    .padding(.horizontal, m.mine ? 12 : 0)
-                                    .padding(.vertical, m.mine ? 8 : 0)
-                                    .background(RoundedRectangle(cornerRadius: 13, style: .continuous)
-                                        .fill(.white.opacity(m.mine ? 0.14 : 0)))
-                                if !m.mine { Spacer(minLength: 0) }
-                            }
-                            .id(m.id)
-                        }
-                        Color.clear.frame(height: 1).id(-1)
+                    LazyVStack(alignment: .leading, spacing: 8) {
+                        ForEach(model.messages) { m in MessageView(message: m).id(m.id) }
+                        Color.clear.frame(height: 1).id("end")
                     }
                     .padding(.trailing, 12)   // clear of the scrollbar
                 }
                 .defaultScrollAnchor(.bottom)
-                .onAppear { DispatchQueue.main.async { scroll.scrollTo(-1, anchor: .bottom) } }
-                .onChange(of: model.messages) { DispatchQueue.main.async { scroll.scrollTo(-1, anchor: .bottom) } }
+                .onAppear { DispatchQueue.main.async { scroll.scrollTo("end", anchor: .bottom) } }
+                .onChange(of: model.messages) { DispatchQueue.main.async { scroll.scrollTo("end", anchor: .bottom) } }
             }
             // Typed text plus Return into a permission prompt would answer it, so no box while one is up.
             if waiting != nil || session.pids.isEmpty {
@@ -675,19 +826,24 @@ struct CodingView: View {
     let sendChat: () -> Void
     let closeChat: () -> Void
     static let chatHeight: CGFloat = 440
+    // One chip per open session, oldest first so they stay put. Replies from anything else (Codex) follow.
     var chips: [Chip] {
-        let carded = Set(model.replies.map { $0.id })
-        let busy = model.live.filter { !carded.contains($0.id) && !model.hidden.contains($0.id) }.map { l in
-            Chip(id: l.id, name: l.name, status: l.detail,
-                 color: l.state == "waiting" ? Color(red: 1.0, green: 0.76, blue: 0.28) : claudeOrange,
-                 busy: l.state == "working", reply: nil, live: l)
+        let green = Color(red: 0.30, green: 0.87, blue: 0.47)
+        func done(_ r: Reply) -> String {
+            r.title.hasPrefix("QUESTION") ? "Asked you something" : r.title.hasPrefix("HEADS") ? "Done, check it" : "Done"
         }
-        let done = model.pending.filter { p in !carded.contains(p.id) && !model.live.contains { $0.id == p.id } }.map { r in
-            Chip(id: r.id, name: r.name ?? "Session",
-                 status: r.title.hasPrefix("QUESTION") ? "Asked you something" : r.title.hasPrefix("HEADS") ? "Done, check it" : "Done",
-                 color: Color(red: 0.30, green: 0.87, blue: 0.47), busy: false, reply: r, live: nil)
+        var out = model.live.map { l -> Chip in
+            let reply = l.state == "idle" ? model.pending.first { $0.id == l.id } : nil
+            return Chip(id: l.id, name: l.name,
+                        status: reply.map(done) ?? l.detail,
+                        color: reply != nil ? green : l.state == "waiting" ? Color(red: 1.0, green: 0.76, blue: 0.28)
+                            : l.state == "working" ? claudeOrange : Color.white.opacity(0.3),
+                        busy: l.state == "working", reply: reply, live: l)
         }
-        return Array((done + busy).prefix(12))
+        out += model.pending.filter { p in !model.live.contains { $0.id == p.id } }.map { r in
+            Chip(id: r.id, name: r.name ?? "Session", status: done(r), color: green, busy: false, reply: r, live: nil)
+        }
+        return Array(out.filter { model.hidden[$0.id] == nil }.prefix(12))
     }
     var chipsHeight: CGFloat { chips.isEmpty ? 0 : CGFloat((chips.count + 3) / 4) * 48 + 12 }
 
@@ -697,7 +853,7 @@ struct CodingView: View {
                 HStack(spacing: 0) {
                     Button {
                         view(Viewing(id: chip.id, name: chip.name, folder: chip.reply?.folder ?? chip.live?.folder ?? "",
-                                     pids: chip.reply?.pids ?? chip.live?.pids ?? [],
+                                     pids: chip.live?.pids ?? chip.reply?.pids ?? [],
                                      transcript: chip.reply?.transcript ?? chip.live?.transcript ?? ""))
                     } label: {
                         HStack(spacing: 8) {
@@ -717,7 +873,10 @@ struct CodingView: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
                     }
-                    Button { if let r = chip.reply { dismiss(r) } else { model.hidden.insert(chip.id) } } label: {
+                    Button {
+                        model.hidden[chip.id] = Date().timeIntervalSince1970
+                        if let r = chip.reply { dismiss(r) }
+                    } label: {
                         Image(systemName: "xmark")
                             .font(.system(size: 9, weight: .bold))
                             .foregroundStyle(.white.opacity(0.6))
@@ -975,9 +1134,11 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             self.model.composing = nil
             self.model.draft = ""
             self.model.failed = false
-            self.model.messages = history(session.transcript)
+            self.model.messages = []
+            self.readHistory = nil
             self.model.replies.removeAll { $0.id == session.id }
             self.model.viewing = session
+            self.refreshHistory()
             self.panel.makeKeyAndOrderFront(nil)
         } sendChat: { [weak self] in
             guard let self = self, let session = self.model.viewing else { return }
@@ -1009,10 +1170,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                let usage = try? JSONDecoder().decode(Usage.self, from: data) { self.model.usage = usage }
             if ticks % 4 == 0 {
                 self.readLive()
-                if let session = self.model.viewing {
-                    let messages = history(session.transcript)
-                    if messages != self.model.messages { self.model.messages = messages }
-                }
+                self.refreshHistory()
             }
             ticks += 1
             self.collect()
@@ -1046,6 +1204,20 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { self.model.shown = true }
     }
 
+    var readHistory: Date?   // modification date of the transcript last parsed
+    func refreshHistory() {
+        guard let session = model.viewing,
+              let changed = (try? FileManager.default.attributesOfItem(atPath: session.transcript))?[.modificationDate] as? Date,
+              changed != readHistory else { return }
+        readHistory = changed
+        DispatchQueue.global(qos: .userInitiated).async {
+            let messages = history(session.transcript)
+            DispatchQueue.main.async {
+                if self.model.viewing?.id == session.id && messages != self.model.messages { self.model.messages = messages }
+            }
+        }
+    }
+
     func closeChat() {
         model.viewing = nil
         model.draft = ""
@@ -1059,33 +1231,42 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         model.pending.removeAll { $0.id == reply.id }
     }
 
-    // Sessions in the middle of a turn. Esc fires no hook, so an interrupted one is spotted in its
-    // transcript; anything silent for 30 minutes is dropped.
+    var known: [String: (pids: [Int], name: String, checked: Date)] = [:]
+
+    // Every open session: busy or idle from Claude Code's own list, the detail from bling/status.py.
     func readLive() {
-        let folder = blingDir + "/status"
-        var found: [Live] = []
-        for name in ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).sorted() where name.hasSuffix(".json") {
-            let path = folder + "/" + name
-            guard let data = FileManager.default.contents(atPath: path),
-                  let live = try? JSONDecoder().decode(Live.self, from: data) else { continue }
-            var interrupted = false
-            if let file = FileHandle(forReadingAtPath: live.transcript) {
-                let end = (try? file.seekToEnd()) ?? 0
-                try? file.seek(toOffset: end > 1500 ? end - 1500 : 0)
-                let tail = String(decoding: (try? file.readToEnd()) ?? Data(), as: UTF8.self)
-                interrupted = tail.split(separator: "\n").last?.contains("[Request interrupted by user") == true
-                try? file.close()
-            }
-            if interrupted || Date().timeIntervalSince1970 - live.at > 1800 {
-                try? FileManager.default.removeItem(atPath: path)
-                continue
-            }
-            found.append(live)
+        let files = FileManager.default, folder = NSHomeDirectory() + "/.claude/sessions"
+        var running: [Running] = []
+        for name in (try? files.contentsOfDirectory(atPath: folder)) ?? [] where name.hasSuffix(".json") {
+            guard let data = files.contents(atPath: folder + "/" + name),
+                  let session = try? JSONDecoder().decode(Running.self, from: data),
+                  session.kind == "interactive", kill(pid_t(session.pid), 0) == 0 else { continue }
+            running.append(session)
         }
-        model.live = found
-        model.hidden.formIntersection(found.map { $0.id })
+        model.live = running.sorted { $0.startedAt < $1.startedAt }.map { session in
+            let path = transcriptPath(session)
+            var info = known[session.sessionId] ?? (ancestry(session.pid), "", .distantPast)
+            if Date().timeIntervalSince(info.checked) > 15 {
+                info.name = title(path) ?? info.name
+                info.checked = Date()
+            }
+            known[session.sessionId] = info
+            let hook = files.contents(atPath: blingDir + "/status/" + session.sessionId + ".json")
+                .flatMap { try? JSONDecoder().decode(Live.self, from: $0) }
+            let state = session.status == "busy" ? (hook?.state == "waiting" ? "waiting" : "working")
+                : session.status == "waiting" ? "waiting" : "idle"
+            let detail = state == "idle" ? "Idle" : state == "waiting" ? (hook?.state == "waiting" ? hook!.detail : "Needs you")
+                : hook?.detail ?? "Thinking"
+            return Live(id: session.sessionId, state: state, detail: detail,
+                        name: info.name.isEmpty ? hook?.name ?? session.name ?? "Session" : info.name,
+                        folder: session.cwd, pids: info.pids, transcript: path,
+                        at: (session.statusUpdatedAt ?? session.startedAt) / 1000)
+        }
+        for (id, when) in model.hidden where model.live.contains(where: { $0.id == id && $0.at > when + 1 }) {
+            model.hidden[id] = nil
+        }
         // A new turn started after the reply: that reply has been answered.
-        model.pending.removeAll { p in found.contains { $0.id == p.id && $0.at > (p.arrived?.timeIntervalSince1970 ?? 0) + 2 } }
+        model.pending.removeAll { p in model.live.contains { $0.id == p.id && $0.state == "working" && $0.at > (p.arrived?.timeIntervalSince1970 ?? 0) + 2 } }
     }
 
     // The claude-usage extension says which terminal is in front. 2s of that counts as handled.
@@ -1122,6 +1303,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             reply.arrived = Date()
             model.pending.removeAll { $0.id == reply.id }
             model.pending.append(reply)
+            model.hidden[reply.id] = nil
             if model.pending.count > 12 { model.pending.removeFirst() }
             model.replies.removeAll { $0.id == reply.id }
             if model.viewing?.id != reply.id { model.replies.append(reply) }   // already reading it
