@@ -593,7 +593,14 @@ func history(_ path: String) -> [Message] {
                 add(id, .tool, (block["name"] as? String ?? "Tool").components(separatedBy: "__").last! + "  " + String(what.prefix(120)))
             case "tool_result":
                 let parts = block["content"] as? [[String: Any]] ?? []
-                add(id, .result, firstLines(block["content"] as? String ?? parts.compactMap { $0["text"] as? String }.joined(separator: "\n")))
+                let result = block["content"] as? String ?? parts.compactMap { $0["text"] as? String }.joined(separator: "\n")
+                add(id, .result, firstLines(result))
+                // An answer submitted on a tlw page is the user talking, just from outside the chat.
+                if let answer = (try? JSONSerialization.jsonObject(with: Data(result.utf8))) as? [String: Any],
+                   let picked = answer["picked"] as? [String], let comment = answer["comment"] as? String, answer["at"] != nil {
+                    let said = (picked.isEmpty ? [] : ["Picked " + picked.joined(separator: ", ")]) + (comment.isEmpty ? [] : [comment])
+                    add(id + "-tlw", .me, said.joined(separator: "\n"))
+                }
             default: break
             }
         }
