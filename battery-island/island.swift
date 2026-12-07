@@ -462,7 +462,7 @@ struct CodingView: View {
     let notch: CGSize
     let tap: (Reply?) -> Void
 
-    static let wing: CGFloat = 124
+    static let wing: CGFloat = 144
 
     // A window that has already reset reads 0 until the next fetch.
     func used(_ limit: Limit?) -> Double? {
@@ -491,6 +491,12 @@ struct CodingView: View {
         let d = s / 86400, h = s % 86400 / 3600, m = s % 3600 / 60
         return d > 0 ? "in \(d)d \(h)h" : h > 0 ? "in \(h)h \(m)m" : "in \(m)m"
     }
+    // Time left in the 5-hour window, for the closed strip.
+    func countdown(_ limit: Limit?) -> String {
+        let t = limit.map { left($0) } ?? ""
+        return t.hasPrefix("in ") ? String(t.dropFirst(3)) : "5h"   // not started or already reset: a full window
+    }
+
     func resets(_ limit: Limit) -> String {
         guard let r = limit.resetsAt else { return "" }
         let date = Date(timeIntervalSince1970: r / 1000)
@@ -517,7 +523,7 @@ struct CodingView: View {
                 HStack(spacing: 0) {
                     HStack(spacing: 6) {
                         Image(nsImage: agentLogo(codex: false)).resizable().frame(width: 14, height: 14)
-                        meter("5h", limits.first { $0.kind == "session" })
+                        meter(countdown(limits.first { $0.kind == "session" }), limits.first { $0.kind == "session" })
                     }
                     .frame(width: Self.wing)
                     Spacer().frame(width: notch.width)
