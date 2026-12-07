@@ -975,9 +975,10 @@ func ancestry(_ pid: Int) -> [Int] {
     return chain
 }
 
-func transcriptPath(_ session: Running) -> String {
-    let folder = String(session.cwd.map { $0.isASCII && ($0.isLetter || $0.isNumber) ? $0 : "-" })
-    return NSHomeDirectory() + "/.claude/projects/" + folder + "/" + session.sessionId + ".jsonl"
+func transcriptPath(_ session: Running) -> String { transcriptPath(cwd: session.cwd, id: session.sessionId) }
+func transcriptPath(cwd: String, id: String) -> String {
+    let folder = String(cwd.map { $0.isASCII && ($0.isLetter || $0.isNumber) ? $0 : "-" })
+    return NSHomeDirectory() + "/.claude/projects/" + folder + "/" + id + ".jsonl"
 }
 
 // The title Claude Code gave the session, from the end of its transcript.
@@ -1011,12 +1012,29 @@ final class Headless {
 
     func owns(_ pids: [Int]) -> Int? { pids.first { running[$0] != nil } }
 
-    func start() -> Bool {
+    // Sessions to bring back after a restart. Only closing one by hand takes it off the list.
+    private let list = NSHomeDirectory() + "/bling/headless.json"
+    private var ids: [Int: String] = [:]
+    func saved() -> [String] {
+        FileManager.default.contents(atPath: list).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String] } ?? []
+    }
+    private func save(_ all: [String]) {
+        try? JSONSerialization.data(withJSONObject: all).write(to: URL(fileURLWithPath: list), options: .atomic)
+    }
+    func remember(_ pid: Int, _ id: String) {
+        if ids[pid] == id { return }
+        let before = ids[pid]
+        ids[pid] = id
+        save(saved().filter { $0 != id && $0 != before } + [id])
+    }
+
+    func start(resume: String? = nil) -> Bool {
         signal(SIGPIPE, SIG_IGN)   // a write to a session that just ended must not take the island with it
         let process = Process(), input = Pipe(), output = Pipe()
         process.executableURL = URL(fileURLWithPath: "/bin/zsh")
         process.arguments = ["-ilc", "exec claude -p --input-format stream-json --output-format stream-json --verbose"
-            + " --permission-prompt-tool stdio --dangerously-skip-permissions --chrome"]
+            + " --permission-prompt-tool stdio --dangerously-skip-permissions --chrome"
+            + (resume.flatMap { UUID(uuidString: $0) }.map { " --resume " + $0.uuidString.lowercased() } ?? "")]
         process.currentDirectoryURL = URL(fileURLWithPath: Bundle.main.bundlePath).deletingLastPathComponent()
         var env = ProcessInfo.processInfo.environment.filter { !$0.key.hasPrefix("CLAUDE") }
         env["CLAUDE_CODE_ENABLE_TODO_TOOLS"] = "1"
@@ -1044,6 +1062,7 @@ final class Headless {
         guard (try? process.run()) != nil else { return false }
         pid = Int(process.processIdentifier)
         running[pid] = (process, input.fileHandleForWriting)
+        if let id = resume { ids[pid] = id }
         return true
     }
 
@@ -1082,8 +1101,44 @@ final class Headless {
     }
 
     func close(_ pid: Int) {
+        if let id = ids.removeValue(forKey: pid) { save(saved().filter { $0 != id }) }
         try? running[pid]?.input.close()
         running[pid]?.process.terminate()
+    }
+}
+
+// Past chats of this repo, newest first, to carry one on in the island.
+final class Recent: NSObject {
+    static let shared = Recent()
+    private var pick: (String) -> Void = { _ in }
+
+    func show(open: Set<String>, pick: @escaping (String) -> Void) {
+        self.pick = pick
+        let repo = URL(fileURLWithPath: Bundle.main.bundlePath).deletingLastPathComponent().path
+        let folder = (transcriptPath(cwd: repo, id: "x") as NSString).deletingLastPathComponent
+        let files = FileManager.default
+        func changed(_ name: String) -> Date {
+            (try? files.attributesOfItem(atPath: folder + "/" + name))?[.modificationDate] as? Date ?? .distantPast
+        }
+        let names = ((try? files.contentsOfDirectory(atPath: folder)) ?? []).filter { $0.hasSuffix(".jsonl") }
+            .map { ($0, changed($0)) }.sorted { $0.1 > $1.1 }
+        let menu = NSMenu(), age = RelativeDateTimeFormatter()
+        age.unitsStyle = .abbreviated
+        for (name, date) in names where menu.items.count < 12 {
+            let id = String(name.dropLast(6))
+            guard !open.contains(id), let heading = title(folder + "/" + name) else { continue }
+            let item = NSMenuItem(title: String(heading.prefix(48)) + "   " + age.localizedString(for: date, relativeTo: Date()),
+                                  action: #selector(chosen(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = id
+            menu.addItem(item)
+        }
+        if menu.items.isEmpty { menu.addItem(NSMenuItem(title: "No past chats", action: nil, keyEquivalent: "")) }
+        menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+    }
+
+    @objc private func chosen(_ item: NSMenuItem) {
+        if let id = item.representedObject as? String { pick(id) }
     }
 }
 
@@ -1140,7 +1195,6 @@ struct AskCard: View {
 final class Coding: ObservableObject {
     @Published var asks: [Ask] = []
     var awaiting: (known: Set<String>, until: Date)?   // + pressed: open the session that turns up
-    @Published var newFailed = false
     @Published var armed: (id: String, until: Date)?   // × pressed once: a second press closes the terminal
     @Published var closeFailed: String?
     @Published var viewing: Viewing?   // the session whose conversation is open
@@ -1775,8 +1829,8 @@ struct CodingView: View {
         return Array(out.filter { model.hidden[$0.id] == nil }.prefix(12))
     }
     var dropped: Bool { model.shown && !model.shut }
-    // With no sessions the + sits in the top strip, not in a row of its own (unless it has a failure to report).
-    var gridShown: Bool { dropped && (!chips.isEmpty || model.newFailed) }
+    // With no sessions the + sits in the top strip, not in a row of its own.
+    var gridShown: Bool { dropped && !chips.isEmpty }
     var chipsHeight: CGFloat { gridShown ? CGFloat((chips.count + 4) / 4) * 48 + 8 : 0 }
     // Closed with no sessions there is no right ear, so the black sits off centre by half an ear.
     var bareEar: Bool { model.shown && model.shut && chips.isEmpty }
@@ -1810,25 +1864,17 @@ struct CodingView: View {
         .frame(width: width, height: notch.height)
     }
 
-    func newSession() {
-        model.newFailed = false
+    func newHere(resume: String? = nil) {
         model.awaiting = (Set(model.live.map { $0.id }), Date().addingTimeInterval(20))
-        handOff("new.json", [:]) { taken in
-            if !taken { model.awaiting = nil; model.newFailed = true }
-        }
+        if !Headless.shared.start(resume: resume) { model.awaiting = nil }
     }
+    func recent() { Recent.shared.show(open: Set(model.live.map { $0.id })) { newHere(resume: $0) } }
 
-    func newHere() {
-        model.newFailed = false
-        model.awaiting = (Set(model.live.map { $0.id }), Date().addingTimeInterval(20))
-        if !Headless.shared.start() { model.awaiting = nil }
-    }
-
-    // + starts a session in the island itself; the terminal button next to it opens one in VS Code.
+    // + starts a session in the island itself; the clock next to it carries on a past one.
     // The square + that follows the last card.
     var newTile: some View {
         HStack(spacing: 8) {
-        Button(action: newHere) {
+        Button { newHere() } label: {
             Image(systemName: "plus").font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(claudeOrange)
                 .frame(width: 40, height: 40)
@@ -1838,20 +1884,16 @@ struct CodingView: View {
         .buttonStyle(.plain)
         .help("New session")
         .accessibilityLabel("New session")
-        Button(action: newSession) {
-            HStack(spacing: 8) {
-                Image(systemName: "terminal").font(.system(size: 13, weight: .semibold))
-                if model.newFailed { Text("Reload VS Code first").font(.system(size: 11, weight: .bold, design: .rounded)) }
-            }
-            .foregroundStyle(claudeOrange)
-            .padding(.horizontal, model.newFailed ? 12 : 0)
-            .frame(minWidth: 40, minHeight: 40)
-            .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.12)))
-            .contentShape(Rectangle())
+        Button(action: recent) {
+            Image(systemName: "clock.arrow.circlepath").font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(claudeOrange)
+                .frame(width: 40, height: 40)
+                .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.12)))
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help("New session in VS Code")
-        .accessibilityLabel("New session in VS Code")
+        .help("Past chats")
+        .accessibilityLabel("Past chats")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -2053,7 +2095,16 @@ struct CodingView: View {
                     Spacer(minLength: 0)
                     HStack(spacing: 10) {
                         if chips.isEmpty {
-                            Button(action: newSession) {
+                            Button(action: recent) {
+                                Image(systemName: "clock.arrow.circlepath").font(.system(size: 11, weight: .bold)).foregroundStyle(claudeOrange)
+                                    .frame(width: 22, height: 22)
+                                    .background(Circle().fill(.white.opacity(0.12)))
+                                    .contentShape(Circle())
+                            }
+                            .buttonStyle(.plain)
+                            .help("Past chats")
+                            .accessibilityLabel("Past chats")
+                            Button { newHere() } label: {
                                 Image(systemName: "plus").font(.system(size: 12, weight: .bold)).foregroundStyle(claudeOrange)
                                     .frame(width: 22, height: 22)
                                     .background(Circle().fill(.white.opacity(0.12)))
@@ -2334,6 +2385,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     var known: [String: (pids: [Int], name: String, checked: Date)] = [:]
 
     // Every open session: busy or idle from Claude Code's own list, the detail from bling/status.py.
+    var reopen = Headless.shared.saved()
     func readLive() {
         let files = FileManager.default, folder = NSHomeDirectory() + "/.claude/sessions"
         var running: [Running] = []
@@ -2342,6 +2394,16 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                   let session = try? JSONDecoder().decode(Running.self, from: data),
                   session.kind == "interactive", kill(pid_t(session.pid), 0) == 0 else { continue }
             running.append(session)
+        }
+        // Reopen once the old process has finished its turn and gone, so one chat never has two writers.
+        let repo = URL(fileURLWithPath: Bundle.main.bundlePath).deletingLastPathComponent().path
+        reopen.removeAll { id in
+            if running.contains(where: { $0.sessionId == id }) { return false }
+            if files.fileExists(atPath: transcriptPath(cwd: repo, id: id)) { _ = Headless.shared.start(resume: id) }
+            return true
+        }
+        for session in running where Headless.shared.owns([session.pid]) != nil && files.fileExists(atPath: transcriptPath(session)) {
+            Headless.shared.remember(session.pid, session.sessionId)
         }
         model.live = running.sorted { $0.startedAt < $1.startedAt }.map { session in
             let path = transcriptPath(session)
