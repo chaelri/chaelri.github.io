@@ -464,7 +464,14 @@ namespace Island
         {
             newFailed = false;
             awaiting = (new HashSet<string>(live.Select(l => l.Id)), DateTime.Now.AddSeconds(20));
-            Data.HandOff("new.json", new Dictionary<string, object>(), taken => { if (!taken) { awaiting = null; newFailed = true; } Render(); });
+            Data.HandOff("new.json", new Dictionary<string, object>(), taken => { if (!taken) { awaiting = null; newFailed = true; Expire(() => newFailed = false); } Render(); });
+        }
+
+        // A "Reload VS Code first" notice leaves by itself, so it cannot outlive the reload.
+        void Expire(Action clear)
+        {
+            System.Windows.Threading.DispatcherTimer timer = null;
+            timer = Ui.Every(5, () => { timer.Stop(); clear(); Render(); });
         }
 
         // × on a session's chip closes its terminal, on the second press. Other chips are just dismissed.
@@ -476,7 +483,7 @@ namespace Island
             armedId = null;
             Data.HandOff("close.json", new Dictionary<string, object> { { "pids", chip.Live.Pids } }, closed =>
             {
-                if (!closed) { closeFailed = chip.Id; Render(); return; }
+                if (!closed) { closeFailed = chip.Id; Expire(() => closeFailed = null); Render(); return; }
                 if (viewing?.Id == chip.Id) CloseChat();
                 if (chip.Reply != null) CloseReply(chip.Reply);
                 hidden[chip.Id] = Data.Now;   // gone before the next read of the list
