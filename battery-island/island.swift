@@ -837,6 +837,7 @@ final class Coding: ObservableObject {
     @Published var images: [String] = []   // pasted pictures waiting to go with the draft
     @Published var fieldHeight: CGFloat = 52
     @Published var outbox: [Sent] = []   // shown at once, until the transcript has it
+    var peeking = false   // opened by a reply while hidden; hides again after
     @Published var shut = FileManager.default.fileExists(atPath: blingDir + "/island-shut")   // closed by a click on the notch
     @Published var failed = false
     @Published var shown = false
@@ -1451,6 +1452,7 @@ struct CodingView: View {
     func toggle() {
         if !model.shut && model.viewing != nil { closeChat() }
         model.composing = nil
+        model.peeking = false
         model.shut.toggle()
         let flag = blingDir + "/island-shut"
         if model.shut { FileManager.default.createFile(atPath: flag, contents: nil) }
@@ -1527,7 +1529,7 @@ struct CodingView: View {
                     HStack(alignment: .top, spacing: 10) {
                         Image(nsImage: agentLogo(codex: reply.title.hasPrefix("CODEX"))).resizable()
                             .frame(width: 18, height: 18)
-                        VStack(alignment: .leading, spacing: 2) {
+                        VStack(alignment: .leading, spacing: 6) {
                             Text(replyHeading(reply.title)).lineLimit(1)
                                 .font(.system(size: 13, weight: .bold, design: .rounded))
                                 .foregroundStyle(.white)
@@ -1547,15 +1549,15 @@ struct CodingView: View {
                         .buttonStyle(.plain)
                         .accessibilityLabel("Dismiss")
                     }
-                    .padding(.horizontal, pinned ? 28 : 16)
-                    .padding(.top, pinned ? 16 : 8)
+                    .padding(.horizontal, pinned ? 32 : 16)
+                    .padding(.top, pinned ? 24 : 12)
                     .frame(width: width, height: rowHeight(reply) - (model.composing == reply.id ? composer : 0), alignment: .top)
                     .contentShape(Rectangle())
                     .onTapGesture { tap(reply) }
                     .transition(.opacity)
                     if model.composing == reply.id {
                         ReplyField(model: model, send: { send(reply) }, cancel: cancel, open: { open(reply) })
-                            .padding(.horizontal, pinned ? 28 : 16)
+                            .padding(.horizontal, pinned ? 32 : 16)
                             .frame(width: width, height: composer, alignment: .top)
                     }
                     }
@@ -1615,9 +1617,9 @@ struct CodingView: View {
         return (plain as NSString).boundingRect(with: CGSize(width: limit, height: 1000), options: .usesLineFragmentOrigin,
                                                      attributes: [.font: font]).size
     }
-    var composer: CGFloat { model.fieldHeight + (model.images.isEmpty ? 0 : 48) + 8 }   // + the 8 under the cards = 16, like the sides
+    var composer: CGFloat { model.fieldHeight + (model.images.isEmpty ? 0 : 48) + (pinned ? 16 : 8) }   // 16 inside the bubble, like the sides
     static let tallest: CGFloat = 420   // most height one message may take
-    func rowHeight(_ reply: Reply) -> CGFloat { min(textSize(reply, width - (pinned ? 122 : 98)).height.rounded(.up) + 4, Self.tallest) + (pinned ? 50 : 34) + (model.composing == reply.id ? composer : 0) }
+    func rowHeight(_ reply: Reply) -> CGFloat { min(textSize(reply, width - (pinned ? 130 : 98)).height.rounded(.up) + 4, Self.tallest) + (pinned ? 58 : 44) + (model.composing == reply.id ? composer : 0) }
 
     var width: CGFloat { !model.shown ? notch.width : model.shut ? notch.width + (chips.isEmpty ? 40 : 80) : notch.width + Self.wing * 2 }
     var height: CGFloat {
@@ -2030,6 +2032,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             model.pending.append(reply)
             model.hidden[reply.id] = nil
             if model.pending.count > 12 { model.pending.removeFirst() }
+            if model.shut { model.shut = false; model.peeking = true }
             model.replies.removeAll { $0.id == reply.id }
             if model.viewing?.id != reply.id { model.replies.append(reply) }   // already reading it
             if model.replies.count > 3, let i = model.replies.firstIndex(where: { $0.id != model.composing }) { model.replies.remove(at: i) }
@@ -2050,6 +2053,10 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if model.hover || model.composing != nil { heldUntil = Date().addingTimeInterval(3) }
         if Date() > heldUntil && model.replies.contains(where: { ($0.until ?? .distantPast) < Date() }) {
             model.replies.removeAll { ($0.until ?? .distantPast) < Date() }
+        }
+        if model.peeking && model.replies.isEmpty && model.viewing == nil && !model.hover && Date() > heldUntil {
+            model.peeking = false
+            model.shut = true
         }
     }
 
