@@ -1450,9 +1450,9 @@ struct CodingView: View {
 
     // A click on the notch opens and closes the island. Closed, only two small ears stay out.
     func toggle() {
+        model.peeking = false   // first: closing the chat must not hide it a second time
         if !model.shut && model.viewing != nil { closeChat() }
         model.composing = nil
-        model.peeking = false
         model.shut.toggle()
         let flag = blingDir + "/island-shut"
         if model.shut { FileManager.default.createFile(atPath: flag, contents: nil) }
@@ -1858,6 +1858,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             sendToSession(to, text, images) { sent in
                 if !sent { self.model.outbox.removeAll { $0.id == echo.id } }
                 if sent { self.model.pending.removeAll { $0.id == session.id } }   // its working chip takes over
+                if sent && self.model.peeking { self.closeChat() }
                 else { if self.model.draft.isEmpty { self.model.draft = text; self.model.images = images }; self.model.failed = true }
             }
         } closeChat: { [weak self] in
@@ -1940,12 +1941,19 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         model.images = []
         panel.orderOut(nil)   // hands the keyboard back
         panel.orderFrontRegardless()
+        settle()
+    }
+
+    // Opened only for a reply: once it is read, closed or answered, hide again right away.
+    func settle() {
+        if model.peeking && model.replies.isEmpty && model.viewing == nil { model.peeking = false; model.shut = true }
     }
 
     func close(_ reply: Reply) {
         if model.composing == reply.id { model.composing = nil }
         model.replies.removeAll { $0.id == reply.id }
         model.pending.removeAll { $0.id == reply.id }
+        settle()
     }
 
     var known: [String: (pids: [Int], name: String, checked: Date)] = [:]
