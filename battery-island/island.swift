@@ -2262,11 +2262,17 @@ struct CodingView: View {
                 Text(next).font(.system(size: 11, weight: .bold, design: .rounded))
                 Image(systemName: "arrow.left.arrow.right").font(.system(size: 8, weight: .semibold))
             }
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
             .foregroundStyle(providerTint)
-            .padding(.horizontal, 6)
+            .padding(.horizontal, 8)
+            .frame(height: 20)
+            .background(.white.opacity(0.12), in: Capsule())
             .frame(height: max(20, strip))
             .contentShape(Rectangle())
         }
+        .fixedSize(horizontal: true, vertical: false)
+        .layoutPriority(1)
         .buttonStyle(.plain)
         .help("Switch to " + next)
         .accessibilityLabel("Switch to " + next)
@@ -2499,7 +2505,7 @@ struct CodingView: View {
                         meter(countdown(limits.first { $0.kind == "session" }), limits.first { $0.kind == "session" })
                         Text(Self.clock.string(from: model.now))
                             .font(.system(size: 12, weight: .bold, design: .rounded))
-                            .monospacedDigit().foregroundStyle(.white).lineLimit(1).fixedSize()
+                            .monospacedDigit().foregroundStyle(.white).lineLimit(1)
                             .padding(.leading, 4)
                     }
                     .padding(.leading, 16)   // same margin as the right side, so the strip looks centred
