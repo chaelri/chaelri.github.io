@@ -14,6 +14,10 @@ Chronological notes for ongoing work in `servo/`. **Newest first.** Append-only 
 
 ---
 
+## 2026-12-08 — Missed wakes were an RTDB `423 Locked`, not WoL
+
+Both scheduled runs (5:55 and 3:55) got HTTP 500: `/servo-poweron` received `423` from RTDB on read and write, so no `click` was sent. By 22:35 the database answered again and the board handled a `press`. Why it was locked is unknown (no audit log entry). If a wake is missed, check the `autoclicker-weekday-click` job status (project `gen-lang-client-0614956024`) before touching WoL. Don't "Force run" it while the PC is on: a stale heartbeat makes it shut the PC down.
+
 ## 2026-11-28 — GFiber retired, WoL board on CharLa
 
 GFiber is gone, and the PC is now on CharLa too (192.168.1.45), so the subnet problem from 11-09 no longer applies. Reflashed `wol-power.ino` with CharLa as the only network. On boot it connected (RSSI -35), saw the PC was on and opened the Firebase stream.
