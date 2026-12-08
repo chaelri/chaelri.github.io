@@ -2097,7 +2097,7 @@ struct CodingView: View {
     @ObservedObject var model: Coding
     let notch: CGSize
 
-    static let wing: CGFloat = 320
+    static let wing: CGFloat = 360
 
     // A window that has already reset reads 0 until the next fetch.
     func used(_ limit: Limit?) -> Double? {
@@ -2514,7 +2514,6 @@ struct CodingView: View {
                 HStack(spacing: 0) {
                     HStack(spacing: 6) {
                         providerSwitch
-                        meter(countdown(limits.first { $0.kind == "session" }), limits.first { $0.kind == "session" })
                         Text(Self.clock.string(from: model.now))
                             .font(.system(size: 12, weight: .bold, design: .rounded))
                             .monospacedDigit().foregroundStyle(.white).lineLimit(1)
@@ -2558,6 +2557,7 @@ struct CodingView: View {
                                 }
                             }
                         }
+                        meter(countdown(limits.first { $0.kind == "session" }), limits.first { $0.kind == "session" })
                         meter("Weekly Limit", limits.first { $0.kind == "weekly_all" }, bar: false)
                         batteryView
                     }
