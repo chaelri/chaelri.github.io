@@ -2980,6 +2980,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             try? input.fileHandleForWriting.write(contentsOf: Data(next.text.utf8))
             try? input.fileHandleForWriting.close()
             var buffer = Data()
+            var completed = false
             while true {
                 let chunk = output.fileHandleForReading.availableData
                 if chunk.isEmpty { break }
@@ -2988,16 +2989,21 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     let line = buffer.prefix(upTo: newline)
                     buffer.removeSubrange(...newline)
                     guard let event = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any] else { continue }
+                    if event["type"] as? String == "turn.completed" { completed = true }
                     DispatchQueue.main.async { [weak self] in self?.readCodexEvent(event) }
                 }
             }
             child.waitUntilExit()
+            let succeeded = completed && child.terminationStatus == 0
             DispatchQueue.main.async { [weak self] in
                 guard let self, self.model.codexChat?.id == session.id else { return }
                 if self.model.codexInterrupted {
                     self.addCodexMessage(.ended, "Turn interrupted")
                 } else if child.terminationStatus != 0 && self.model.codexMessages.last?.kind != .failed {
                     self.addCodexMessage(.failed, "Codex exited before completing the turn.")
+                }
+                if succeeded && !self.model.codexInterrupted {
+                    self.playReplySound()
                 }
                 self.model.codexProcess = nil
                 self.model.codexStarted = nil
@@ -3150,6 +3156,18 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if model.draft.isEmpty && model.images.isEmpty { model.composing = nil }
     }
 
+    func playReplySound(title: String = "") {
+        let file = title.hasPrefix("HEADS") ? "/System/Library/Sounds/Hero.aiff"
+            : title.hasPrefix("QUESTION") ? "/System/Library/Sounds/Funk.aiff"
+            : "/System/Library/PrivateFrameworks/ToneLibrary.framework/Versions/A/Resources/AlertTones/EncoreInfinitum/Droplet-EncoreInfinitum.caf"
+        // Draw the finished turn before playing the alert.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+            guard let self else { return }
+            self.ding = NSSound(contentsOfFile: file, byReference: true)
+            self.ding?.play()
+        }
+    }
+
     // Replies dropped by bling/on_stop.py. A session replaces its own row; 3 rows at most, 6s each.
     func collect() {
         for name in ((try? FileManager.default.contentsOfDirectory(atPath: inbox)) ?? []).sorted() where name.hasSuffix(".json") {
@@ -3168,16 +3186,9 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if model.viewing?.id != reply.id { model.replies.append(reply) }   // already reading it
             if model.replies.count > 3, let i = model.replies.firstIndex(where: { $0.id != model.composing }) { model.replies.remove(at: i) }
             if !reply.title.hasPrefix("CODEX") {
-                let file = reply.title.hasPrefix("HEADS") ? "/System/Library/Sounds/Hero.aiff"
-                    : reply.title.hasPrefix("QUESTION") ? "/System/Library/Sounds/Funk.aiff"
-                    : "/System/Library/PrivateFrameworks/ToneLibrary.framework/Versions/A/Resources/AlertTones/EncoreInfinitum/Droplet-EncoreInfinitum.caf"
-                // Draw the finished turn first, then sound once it has slid in.
                 readLive()
                 refreshHistory()
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
-                    self.ding = NSSound(contentsOfFile: file, byReference: true)
-                    self.ding?.play()
-                }
+                playReplySound(title: reply.title)
             }
         }
         // Rows stay while the pointer is on them or an answer is being typed, and 3s after.
