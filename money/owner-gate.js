@@ -9,9 +9,9 @@ const FONT = "Inter,system-ui,sans-serif";
 // sdk: { watch(cb), google(), signOut(), password?(email, pass) }
 // Resolves with the user once an allowed account is signed in.
 export function ownerGate(sdk, { title = "Money", line = "Sign in to see our money.", allow = OWNERS, skippable = false } = {}) {
-  let el = null, skipped = false;
+  let el = null, root = null, skipped = false;
   const say = (text, warn) => {
-    const msg = el.querySelector("[role=status]");
+    const msg = root.querySelector("[role=status]");
     msg.textContent = text;
     msg.style.color = warn ? "#FFB938" : "#F2EFEA";
   };
@@ -24,9 +24,13 @@ export function ownerGate(sdk, { title = "Money", line = "Sign in to see our mon
   function build() {
     el = document.createElement("div");
     el.id = "signin-gate";
-    el.style.cssText = "position:fixed;inset:0;z-index:100000;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;overflow:auto;background:#0F1012;color:#F2EFEA;text-align:center;font:400 15px/1.4 " + FONT;
+    // A shadow root keeps each app's own button and heading styles out of this screen.
+    root = el.attachShadow({ mode: "open" });
+    const box = document.createElement("div");
+    el.style.cssText = "all:initial;position:fixed;inset:0;z-index:100000";
+    box.style.cssText = "box-sizing:border-box;height:100%;inset:0;z-index:100000;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:max(24px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));overflow:auto;background:#0F1012;color:#F2EFEA;text-align:center;font:400 15px/1.4 " + FONT;
     const face = (name, extra) => `<img src="${asset(name)}" alt="" style="width:88px;height:88px;border-radius:50%;object-fit:cover;border:3px solid #0F1012;${extra}">`;
-    el.innerHTML = `<div style="display:flex;margin-bottom:24px">${allow === OWNERS ? face("avatar-charlie.jpg", "") + face("avatar-karla.jpg", "margin-left:-16px") : ""}</div>
+    box.innerHTML = `<style>*{box-sizing:border-box;flex-shrink:0}[hidden]{display:none!important}</style><div style="display:flex;margin-bottom:24px">${allow === OWNERS ? face("avatar-charlie.jpg", "") + face("avatar-karla.jpg", "margin-left:-16px") : ""}</div>
       <h1 style="font:800 38px/1 ${FONT};color:#F2EFEA;margin:0 0 8px">${title}</h1>
       <p role="status" style="margin:0 0 32px;max-width:272px;min-height:42px;text-wrap:balance"></p>
       <button type="button" data-google style="display:flex;align-items:center;gap:12px;height:56px;padding:0 24px;border:0;border-radius:13px;background:#F2EFEA;color:#0F1012;font:700 15px ${FONT};cursor:pointer">${G}<span>Sign in with Google</span></button>
@@ -37,13 +41,14 @@ export function ownerGate(sdk, { title = "Money", line = "Sign in to see our mon
         <button style="height:48px;padding:0 24px;border:0;border-radius:13px;background:#F2EFEA;color:#0F1012;font:700 15px ${FONT}">Sign in</button>
       </form>` : ""}
       ${skippable ? `<button type="button" data-skip style="${link}">Not now</button>` : ""}`;
-    el.querySelector("[data-google]").onclick = () => attempt(sdk.google);
-    const pw = el.querySelector("[data-pw]"), form = el.querySelector("form");
+    root.appendChild(box);
+    root.querySelector("[data-google]").onclick = () => attempt(sdk.google);
+    const pw = root.querySelector("[data-pw]"), form = root.querySelector("form");
     if (pw) {
       pw.onclick = () => { form.hidden = false; pw.hidden = true; };
       form.onsubmit = (e) => { e.preventDefault(); attempt(() => sdk.password(form.email.value.trim(), form.pass.value)); };
     }
-    const skip = el.querySelector("[data-skip]");
+    const skip = root.querySelector("[data-skip]");
     if (skip) skip.onclick = () => { skipped = true; el.remove(); };
     document.body.appendChild(el);
     say(line);
