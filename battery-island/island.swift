@@ -530,11 +530,21 @@ enum CodexCLI {
         let result: Info?
     }
 
-    static func usage() -> (limits: [Limit], version: String?)? {
+    static func process(_ arguments: [String]) -> Process? {
         guard let executable else { return nil }
-        let child = Process(), input = Pipe(), output = Pipe()
+        let child = Process()
         child.executableURL = URL(fileURLWithPath: executable)
-        child.arguments = ["app-server"]
+        child.currentDirectoryURL = URL(fileURLWithPath: Folders.repo)
+        child.arguments = arguments
+        var environment = ProcessInfo.processInfo.environment
+        environment["PATH"] = "/opt/homebrew/bin:/usr/local/bin:" + (environment["PATH"] ?? "/usr/bin:/bin")
+        child.environment = environment
+        return child
+    }
+
+    static func usage() -> (limits: [Limit], version: String?)? {
+        guard let child = process(["app-server"]) else { return nil }
+        let input = Pipe(), output = Pipe()
         child.standardInput = input
         child.standardOutput = output
         child.standardError = FileHandle.nullDevice
@@ -576,15 +586,7 @@ enum CodexCLI {
         }
     }
 
-    static func openTerminal() throws {
-        guard let executable else { throw CocoaError(.fileNoSuchFile) }
-        let script = URL(fileURLWithPath: blingDir).appendingPathComponent("open-codex.command")
-        func quote(_ value: String) -> String { "'" + value.replacingOccurrences(of: "'", with: "'\"'\"'") + "'" }
-        let command = "#!/bin/sh\ncd \(quote(Folders.repo)) || exit 1\nexec \(quote(executable))\n"
-        try command.write(to: script, atomically: true, encoding: .utf8)
-        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: script.path)
-        guard NSWorkspace.shared.open(script) else { throw CocoaError(.fileReadUnknown) }
-    }
+
 }
 
 struct Reply: Decodable, Identifiable {
@@ -614,7 +616,7 @@ struct Message: Identifiable, Equatable {
     let id: String; let kind: Kind; let text: String
     var images: [String] = []   // files behind its [Image #n] tags, in order
 }
-struct Viewing { let id: String; let name: String; let folder: String; let pids: [Int]; let transcript: String }
+struct Viewing { let id: String; let name: String; let folder: String; let pids: [Int]; let transcript: String; var codex = false }
 
 // The terminal's closing line. Its verb is not saved, so each turn gets one from its id.
 func turnLine(_ id: String, _ ms: Double, _ stamp: String) -> String {
@@ -1475,7 +1477,12 @@ final class Coding: ObservableObject {
     @Published var codexSelected = UserDefaults.standard.bool(forKey: "islandCodexSelected")
     @Published var codexLimits: [Limit]?
     @Published var codexVersion: String?
-    @Published var codexLaunchFailed = false
+    @Published var codexChat: Viewing?
+    @Published var codexMessages: [Message] = []
+    @Published var codexStarted: Date?
+    var codexThread: String?
+    var codexProcess: Process?
+    var codexInterrupted = false
     private var nextCodexFetch = Date.distantPast
     private var fetchingCodex = false
 
@@ -1595,11 +1602,24 @@ struct ChatView: View {
     let close: () -> Void
 
     var waiting: Live? { model.live.first { $0.id == session.id && $0.state == "waiting" } }
-    var working: Live? { model.live.first { $0.id == session.id && $0.state == "working" } }
+    var working: Live? {
+        if session.codex, let began = model.codexStarted {
+            return Live(id: session.id, state: "working", detail: "Thinking", name: session.name,
+                        folder: session.folder, pids: [], transcript: "", at: began.timeIntervalSince1970)
+        }
+        return model.live.first { $0.id == session.id && $0.state == "working" }
+    }
     var queued: [Message] { model.messages.filter { $0.kind == .queued } }
 
     // Esc in the terminal: Claude drops what it is doing and takes the queued messages.
     func skip() {
+        if session.codex {
+            if let process = model.codexProcess, process.isRunning {
+                model.codexInterrupted = true
+                process.interrupt()
+            }
+            return
+        }
         if working == nil && waiting == nil { return }
         if let pid = Headless.shared.owns(session.pids) { if !Headless.shared.interrupt(pid) { model.failed = true }; return }
         handOff("interrupt.json", ["pids": session.pids]) { sent in if !sent { model.failed = true } }
@@ -1676,7 +1696,24 @@ struct ChatView: View {
                     Color.black
                 })
                 .defaultScrollAnchor(.bottom)
-                .overlay { if model.messages.isEmpty { Welcome(session: session) } }
+                .overlay {
+                    if model.messages.isEmpty {
+                        if session.codex {
+                            HStack(spacing: 16) {
+                                Image(nsImage: agentLogo(codex: true)).resizable().scaledToFit()
+                                    .frame(width: 28, height: 28).opacity(0.7)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text("OpenAI Codex" + (model.codexVersion.map { " (v" + $0 + ")" } ?? "")).bold()
+                                    Text((session.folder as NSString).abbreviatingWithTildeInPath)
+                                        .foregroundStyle(.secondary)
+                                }
+                                .font(term(12))
+                            }
+                        } else {
+                            Welcome(session: session)
+                        }
+                    }
+                }
                 .onAppear { for wait in [0.0, 0.3, 0.8] { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { scroll.scrollTo("end", anchor: .bottom) } } }   // a new window lays out late
                 .onChange(of: model.outbox.count) { DispatchQueue.main.async { scroll.scrollTo("end", anchor: .bottom) } }
                 .onChange(of: model.messages) { DispatchQueue.main.async { scroll.scrollTo("end", anchor: .bottom) } }
@@ -1686,7 +1723,7 @@ struct ChatView: View {
                 let turn = turnSoFar(session.transcript)
                 let seconds = max(0, Int(model.now.timeIntervalSince1970 - (turn.start ?? l.at)))
                 let verbs = ["Spelunking", "Churning", "Brewing", "Cogitating", "Baking", "Cooking", "Crunching", "Clauding"]
-                let verb = verbs[Int(turn.start ?? l.at) % verbs.count]
+                let verb = session.codex ? "Thinking" : verbs[Int(turn.start ?? l.at) % verbs.count]
                 HStack(spacing: 8) {
                     Spinner(size: 12, color: claudeOrange)
                     Text(verb + "…").foregroundStyle(claudeOrange).fixedSize()
@@ -1704,7 +1741,7 @@ struct ChatView: View {
                     ScrollView { AskCard(model: model, ask: ask) }
                 }
                 .frame(maxHeight: 280)
-            } else if (waiting != nil && Headless.shared.owns(session.pids) == nil) || session.pids.isEmpty {
+            } else if (waiting != nil && Headless.shared.owns(session.pids) == nil) || (session.pids.isEmpty && !session.codex) {
                 Text("Answer this one in the terminal")
                     .font(.system(size: 12, weight: .medium, design: .rounded))
                     .foregroundStyle(.white.opacity(0.6))
@@ -2152,7 +2189,13 @@ struct CodingView: View {
 
     // One chip per open session, oldest first so they stay put. Replies from anything else (Codex) follow.
     var chips: [Chip] {
-        if model.codexSelected { return [] }
+        if model.codexSelected {
+            guard let session = model.codexChat else { return [] }
+            let busy = model.codexStarted != nil
+            return [Chip(id: session.id, name: session.name, status: busy ? "Thinking" : "Idle",
+                         color: busy ? CodexCLI.tint : .white.opacity(0.3), busy: busy, reply: nil,
+                         live: nil)]
+        }
         let green = Color(red: 0.30, green: 0.87, blue: 0.47)
         func done(_ r: Reply) -> String {
             r.title.hasPrefix("QUESTION") ? "Asked you something" : r.title.hasPrefix("HEADS") ? "Done, check it" : "Done"
@@ -2181,7 +2224,7 @@ struct CodingView: View {
     // With no sessions the + sits in the top strip, not in a row of its own.
     var gridShown: Bool { dropped && !chips.isEmpty }
     var chipsHeight: CGFloat {
-        if dropped && model.codexSelected { return 80 }
+        if dropped && model.codexSelected { return 56 }
         return gridShown ? CGFloat((chips.count + 4) / 4) * 48 + 8 : 0
     }
     // Closed with no sessions there is no right ear, so the black sits off centre by half an ear.
@@ -2211,40 +2254,54 @@ struct CodingView: View {
     func newChat() {
         model.picker = nil
         if model.codexSelected {
-            do {
-                try CodexCLI.openTerminal()
-                model.codexLaunchFailed = false
-            } catch {
-                model.codexLaunchFailed = true
+            if model.codexStarted != nil, let session = model.codexChat {
+                view(session)
+                return
             }
+            let session = Viewing(id: UUID().uuidString, name: "New chat", folder: Folders.repo,
+                                  pids: [], transcript: "", codex: true)
+            model.codexChat = session
+            model.codexMessages = []
+            model.codexThread = nil
+            view(session)
         } else {
             newHere(Folders.repo)
         }
     }
 
     var codexPanel: some View {
-        HStack(spacing: 16) {
-            Image(nsImage: agentLogo(codex: true))
-                .renderingMode(.template).resizable().scaledToFit()
-                .frame(width: 24, height: 24).foregroundStyle(.white.opacity(0.7))
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) {
+        HStack(spacing: 8) {
+            Button {
+                if let session = model.codexChat { view(session) } else { newChat() }
+            } label: {
                 HStack(spacing: 8) {
-                    Text("OpenAI Codex").bold()
-                    if let version = model.codexVersion {
-                        Text("(v\(version))").foregroundStyle(.secondary)
+                    Image(nsImage: agentLogo(codex: true)).resizable().scaledToFit()
+                        .frame(width: 14, height: 14)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(model.codexChat?.name ?? "New chat").bold()
+                        Text(model.codexStarted == nil ? "Idle" : "Thinking").foregroundStyle(.secondary)
                     }
+                    .lineLimit(1)
+                    Spacer(minLength: 0)
                 }
-                Text((Folders.repo as NSString).abbreviatingWithTildeInPath)
-                    .foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-                if model.codexLaunchFailed { Text("Couldn’t open Codex CLI").foregroundStyle(.orange) }
+                .font(.system(size: 12, design: .rounded))
+                .padding(.horizontal, 12)
+                .frame(width: (width - 56) / 4, height: 40)
+                .background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 13))
+                .contentShape(Rectangle())
             }
-            Spacer(minLength: 8)
-            Button("Open Codex CLI", action: newChat)
+            .buttonStyle(.plain)
+            Button(action: newChat) {
+                Image(systemName: "plus").font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(CodexCLI.tint).frame(width: 40, height: 40)
+                    .background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 13))
+            }
+            .buttonStyle(.plain)
+            .help("New Codex chat")
+            Spacer(minLength: 0)
         }
-        .font(.system(size: 13, design: .monospaced))
-        .padding(.horizontal, 24)
-        .frame(height: 80)
+        .padding(.horizontal, 16)
+        .frame(height: 56)
     }
 
     func providerTab(_ name: String, codex: Bool) -> some View {
@@ -2314,7 +2371,7 @@ struct CodingView: View {
     }
 
     // With the pills showing, a reply hangs under them and points at its own.
-    var pinned: Bool { dropped && !chips.isEmpty }
+    var pinned: Bool { dropped && !model.codexSelected && !chips.isEmpty }
 
     func bubble(_ reply: Reply) -> some View {
         let cell = (width - 56) / 4
@@ -2712,6 +2769,10 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let text = self.model.draft.trimmingCharacters(in: .whitespacesAndNewlines)
             let images = self.model.images
             if text.isEmpty && images.isEmpty { return }
+            if session.codex {
+                self.sendCodex(text, images: images)
+                return
+            }
             self.model.draft = ""
             self.model.images = []
             self.model.failed = false
@@ -2821,7 +2882,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             model.draft = ""
             model.images = []
             model.failed = false
-            model.messages = []
+            model.messages = session.codex ? model.codexMessages : []
             freshReplies = []
             readHistory = nil
             model.viewing = session
@@ -2854,6 +2915,90 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         chatWindow?.title = session.name
         chatWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    func sendCodex(_ text: String, images: [String]) {
+        guard model.codexProcess == nil, let session = model.codexChat else { return }
+        var arguments = ["exec"]
+        if model.codexThread != nil { arguments.append("resume") }
+        arguments.append("--json")
+        for image in images { arguments += ["--image", image] }
+        if let thread = model.codexThread { arguments.append(thread) }
+        arguments.append("-")
+        let input = Pipe(), output = Pipe()
+        guard let child = CodexCLI.process(arguments) else {
+            model.failed = true
+            return
+        }
+        child.standardInput = input
+        child.standardOutput = output
+        child.standardError = FileHandle.nullDevice
+        do { try child.run() } catch {
+            model.failed = true
+            return
+        }
+        model.draft = ""
+        model.images = []
+        model.failed = false
+        model.codexProcess = child
+        model.codexInterrupted = false
+        model.codexStarted = Date()
+        addCodexMessage(.me, text.isEmpty ? "Image" : text, images: images)
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            try? input.fileHandleForWriting.write(contentsOf: Data(text.utf8))
+            try? input.fileHandleForWriting.close()
+            var buffer = Data()
+            while true {
+                let chunk = output.fileHandleForReading.availableData
+                if chunk.isEmpty { break }
+                buffer.append(chunk)
+                while let newline = buffer.firstIndex(of: 10) {
+                    let line = buffer.prefix(upTo: newline)
+                    buffer.removeSubrange(...newline)
+                    guard let event = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any] else { continue }
+                    DispatchQueue.main.async { [weak self] in self?.readCodexEvent(event) }
+                }
+            }
+            child.waitUntilExit()
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.model.codexChat?.id == session.id else { return }
+                if self.model.codexInterrupted {
+                    self.addCodexMessage(.ended, "Turn interrupted")
+                } else if child.terminationStatus != 0 && self.model.codexMessages.last?.kind != .failed {
+                    self.addCodexMessage(.failed, "Codex exited before completing the turn.")
+                }
+                self.model.codexProcess = nil
+                self.model.codexStarted = nil
+                self.model.refreshCodexUsage()
+            }
+        }
+    }
+
+    func addCodexMessage(_ kind: Message.Kind, _ text: String, images: [String] = []) {
+        model.codexMessages.append(Message(id: UUID().uuidString, kind: kind, text: text, images: images))
+        if model.viewing?.codex == true { model.messages = model.codexMessages }
+    }
+
+    func readCodexEvent(_ event: [String: Any]) {
+        switch event["type"] as? String {
+        case "thread.started":
+            model.codexThread = event["thread_id"] as? String ?? model.codexThread
+        case "item.completed":
+            guard let item = event["item"] as? [String: Any] else { return }
+            if item["type"] as? String == "agent_message", let text = item["text"] as? String {
+                addCodexMessage(.claude, text)
+            } else if item["type"] as? String == "command_execution", let command = item["command"] as? String {
+                addCodexMessage(.tool, command)
+                if let output = item["aggregated_output"] as? String, !output.isEmpty {
+                    addCodexMessage(.result, output)
+                }
+            }
+        case "turn.failed":
+            let error = event["error"] as? [String: Any]
+            addCodexMessage(.failed, error?["message"] as? String ?? "Codex could not complete the turn.")
+        default:
+            break
+        }
     }
 
     func closeChat() {
