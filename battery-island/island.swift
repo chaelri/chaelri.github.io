@@ -1509,9 +1509,6 @@ struct ChatView: View {
                         .foregroundStyle(l.state == "waiting" ? Color(red: 1.0, green: 0.76, blue: 0.28) : claudeOrange)
                 }
                 Spacer(minLength: 0)
-                if Headless.shared.owns(session.pids) == nil { Button("Open") { jumpToSession(folder: session.folder, pids: session.pids); close() }
-                    .buttonStyle(.plain)
-                    .font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(claudeOrange) }
                 Button(action: close) {
                     Image(systemName: "xmark").font(.system(size: 10, weight: .bold))
                         .foregroundStyle(.white.opacity(0.7))
