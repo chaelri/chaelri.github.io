@@ -1584,6 +1584,7 @@ struct ChatView: View {
             }
         }
         .padding(24)
+        .background(alignment: .top) { DragHandle().frame(height: 56) }   // the padding above the title drags too
         .environment(\.colorScheme, .dark)
     }
 }
