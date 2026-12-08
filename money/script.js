@@ -9,6 +9,7 @@ import {
   query,
   limitToLast,
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+import { keepBackup, latestBackup, saveBackupFile } from "./backup.js";
 
 // =============================
 // Firebase config (existing project, new joint path)
@@ -117,7 +118,10 @@ function timeline() {
 function showSync() { const b = $("sync-bar"); if (b) b.style.opacity = "1"; }
 function hideSync() { const b = $("sync-bar"); if (b) b.style.opacity = "0"; }
 let pendingEchoes = 0; // count of our own writes whose onValue echo should not re-render
+let cloudLoaded = false; // never write until the real data has arrived, or a blank or old copy could replace it
 async function syncSet() {
+  if (!cloudLoaded) { toast("Not connected, change not saved", "error"); return; }
+  keepBackup(appData);
   logChanges();
   pendingEchoes++;
   showSync();
@@ -388,8 +392,12 @@ function historyCardHtml() {
       <span id="history-count" class="text-[11px] font-bold text-slate-500">${historyLines().length}</span>
     </summary>
     <div id="history-rows">${historyRowsHtml()}</div>
+    <button type="button" onclick="saveBackupFile()" class="w-full flex items-center justify-center gap-2 px-4 py-3 border-t border-white/5 text-xs font-bold text-slate-400">
+      <span class="material-icons text-base">download</span>Save a backup file
+    </button>
   </details>`;
 }
+window.saveBackupFile = saveBackupFile;
 function refreshHistoryUi() {
   const rows = $("history-rows"), count = $("history-count");
   if (rows) rows.innerHTML = historyRowsHtml();
@@ -2674,6 +2682,14 @@ document.addEventListener("keydown", (e) => {
 });
 
 let firstLoad = true;
+function showBackup(why) {
+  const copy = latestBackup();
+  appData = copy ? normalize(clone(copy.data)) : emptyData();
+  clampSelected();
+  renderAll();
+  const from = copy ? `, showing this device's copy from ${new Date(copy.ts).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : "";
+  toast(why + from, "error");
+}
 function boot() {
   runIntro();
   onValue(query(historyRef, limitToLast(HISTORY_SHOWN)), (snap) => {
@@ -2684,6 +2700,14 @@ function boot() {
     // Skip re-render for the echo of our own writes (appData is already current locally).
     if (!firstLoad && pendingEchoes > 0) { pendingEchoes--; return; }
     const val = snap.val();
+    if (!val && latestBackup()) { // the cloud data is gone: show this device's copy and keep writes off
+      cloudLoaded = false;
+      showBackup("Cloud data is missing");
+      if (firstLoad) { firstLoad = false; revealApp(); }
+      return;
+    }
+    cloudLoaded = true;
+    keepBackup(val);
     appData = val ? normalize(val) : emptyData();
     logBaseline = clone(appData);
     // One-time fix: the Extra Spending sub-expense counts from Nov 2026, not from the parent's July start.
@@ -2709,18 +2733,16 @@ function boot() {
     }
   }, (err) => {
     console.error(err);
-    appData = emptyData();
-    renderAll();
+    cloudLoaded = false;
+    showBackup("Offline");
     revealApp();
-    toast("Offline — check connection", "error");
   });
 
   // safety: reveal even if Firebase is slow
   setTimeout(() => {
     if (firstLoad) {
       firstLoad = false;
-      appData = appData || emptyData();
-      renderAll();
+      if (appData) renderAll(); else showBackup("Still connecting");
       revealApp();
     }
   }, 4000);
