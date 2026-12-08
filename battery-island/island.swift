@@ -2257,26 +2257,17 @@ struct CodingView: View {
             UserDefaults.standard.set(codex, forKey: "islandCodexSelected")
             model.refreshCodexUsage()
         } label: {
-            HStack(spacing: 4) {
-                if codex {
-                    Image(nsImage: agentLogo(codex: true))
-                        .resizable().scaledToFit().frame(width: 12, height: 12)
-                        .opacity(selected ? 0.9 : 0.7)
-                        .accessibilityHidden(true)
-                }
-                Text(name)
-            }
-            .font(.system(size: 11, weight: selected ? .bold : .medium))
-            .lineLimit(1)
-            .fixedSize(horizontal: true, vertical: false)
-            .foregroundStyle(.white.opacity(selected ? 1 : 0.7))
-            .padding(.horizontal, 6)
-            .frame(height: 20)
+            Image(nsImage: agentLogo(codex: codex))
+                .resizable().scaledToFit()
+                .frame(width: 14, height: 14)
+                .opacity(selected ? 1 : 0.7)
+                .frame(width: 26, height: 20)
             .background(.white.opacity(selected ? 0.16 : 0), in: RoundedRectangle(cornerRadius: 8))
             .frame(height: max(20, strip))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(name)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .help("Switch to " + name)
     }
