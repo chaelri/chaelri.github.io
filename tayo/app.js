@@ -21,6 +21,13 @@ const db = getDatabase(fbApp);
 const auth = getAuth(fbApp);
 const storage = getStorage(fbApp);
 const ALLOWED_EMAILS = ["charliecayno@gmail.com", "kasromantico@gmail.com"];
+// Nothing below reads the database until one of us is signed in (the rules refuse anyone else).
+const { ownerGate } = await import("../money/owner-gate.js");
+await ownerGate({
+  watch: (cb) => onAuthStateChanged(auth, cb),
+  google: () => signInWithPopup(auth, new GoogleAuthProvider()),
+  signOut: () => signOut(auth),
+}, { title: "Tayo", line: "Sign in to open our journal." });
 
 const GEMINI_PROXY = "https://gemini-proxy-668755364170.asia-southeast1.run.app";
 const WEDDING_DATE = new Date("2026-07-02T00:00:00+08:00");

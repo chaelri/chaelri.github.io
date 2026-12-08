@@ -41,6 +41,16 @@ const app = initializeApp(firebaseConfig);
 const db = getDatabase(app);
 const storage = getStorage(app);
 
+// Nothing below reads the database until one of us is signed in (the rules refuse anyone else).
+const { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } = await import("https://www.gstatic.com/firebasejs/9.6.1/firebase-auth.js");
+const { ownerGate } = await import("../money/owner-gate.js");
+const auth = getAuth(app);
+await ownerGate({
+  watch: (cb) => onAuthStateChanged(auth, cb),
+  google: () => signInWithPopup(auth, new GoogleAuthProvider()),
+  signOut: () => signOut(auth),
+}, { title: "WeddingBar", line: "Sign in to see our wedding plans." });
+
 // =============================
 // DOM refs
 // =============================
@@ -2322,12 +2332,10 @@ function hideUploadLoader() {
 // SERVICE WORKER
 // =======================================================
 if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker
-      .register("sw.js")
-      .then((reg) => console.log("SW OK:", reg.scope))
-      .catch((err) => console.warn("SW FAIL", err));
-  });
+  navigator.serviceWorker
+    .register("sw.js")
+    .then((reg) => console.log("SW OK:", reg.scope))
+    .catch((err) => console.warn("SW FAIL", err));
 }
 
 // =======================================================

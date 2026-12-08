@@ -832,7 +832,17 @@ function init() {
 }
 
 if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', init);
+  document.addEventListener('DOMContentLoaded', startWhenSignedIn);
 } else {
-  init();
+  startWhenSignedIn();
+}
+
+// Records load only after an allowed account signs in (the database rules refuse anyone else).
+function startWhenSignedIn() {
+  import('https://chaelri.github.io/money/owner-gate.js').then(({ ownerGate }) => ownerGate({
+  watch: (cb) => fbAuth.onAuthStateChanged(cb),
+    google: () => fbAuth.signInWithPopup(new firebase.auth.GoogleAuthProvider()),
+    password: (email, pass) => fbAuth.signInWithEmailAndPassword(email, pass),
+    signOut: () => fbAuth.signOut(),
+  }, { title: 'Stay Interviews', line: 'Sign in to see the records.', allow: ALLOWED_EDITORS })).then(init);
 }

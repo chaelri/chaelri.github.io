@@ -309,6 +309,23 @@ async function _initFirebase() {
   await _loadScript("https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js");
   if (!_fbApp) _fbApp = firebase.initializeApp(FIREBASE_CONFIG);
   _fbDb = firebase.database();
+  await _loadScript("https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js");
+  await _signedIn();
+}
+
+// The synced paths are readable only by Charlie and Karla. Offline, a saved sign-in still counts.
+// "Not now" leaves the app working from this device and holds the changes until the next sign-in.
+let _signedInPromise = null;
+function _signedIn() {
+  _signedInPromise ||= import("../money/owner-gate.js").then(({ ownerGate }) => {
+    const auth = firebase.auth();
+    return ownerGate({
+      watch: (cb) => auth.onAuthStateChanged(cb),
+      google: () => auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()),
+      signOut: () => auth.signOut(),
+    }, { title: "Devo", line: "Sign in to sync your notes.", skippable: true });
+  }).catch((e) => { _signedInPromise = null; throw e; });
+  return _signedInPromise;
 }
 
 // ── Initial merge: pull remote, fold in any local data, push back ───────────

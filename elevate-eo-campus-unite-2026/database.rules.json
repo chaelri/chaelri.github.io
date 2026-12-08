@@ -57,6 +57,45 @@
         ".write": "auth != null && auth.token.email_verified == true && (auth.token.email == 'charliecayno@gmail.com' || auth.token.email == 'maui.victorio@ccf.org.ph' || auth.token.email == 'christian.ilao@ccf.org.ph' || auth.token.email == 'kobe.serrano@cm.ccf.org.ph' || auth.token.email == 'jharmaine4@gmail.com' || auth.token.email == 'angelica.macalalad@ccf.org.ph' || auth.token.email == 'anggemacalalad@gmail.com' || auth.token.email == 'serranokobe1@gmail.com' || auth.token.email == 'marcoangelo@gmail.com' || auth.token.email == 'marcosabeniano@gmail.com' || auth.token.email == 'ilao.christian.gonzales@gmail.com' || auth.token.email == 'ilaomauirochell@gmail.com')"
       }
     },
+    "devo-sync": {
+      ".read": "auth != null && auth.token.email_verified == true && (auth.token.email == 'charliecayno@gmail.com' || auth.token.email == 'kasromantico@gmail.com')",
+      ".write": "auth != null && auth.token.email_verified == true && (auth.token.email == 'charliecayno@gmail.com' || auth.token.email == 'kasromantico@gmail.com')"
+    },
+    "devo-sync-karla": {
+      ".read": "auth != null && auth.token.email_verified == true && (auth.token.email == 'charliecayno@gmail.com' || auth.token.email == 'kasromantico@gmail.com')",
+      ".write": "auth != null && auth.token.email_verified == true && (auth.token.email == 'charliecayno@gmail.com' || auth.token.email == 'kasromantico@gmail.com')"
+    },
+    "weddingGuests": {
+      ".read": "auth != null && auth.token.email_verified == true && (auth.token.email == 'charliecayno@gmail.com' || auth.token.email == 'kasromantico@gmail.com')",
+      ".write": "auth != null && auth.token.email_verified == true && (auth.token.email == 'charliecayno@gmail.com' || auth.token.email == 'kasromantico@gmail.com')"
+    },
+    "weddingCosts": {
+      ".read": "auth != null && auth.token.email_verified == true && (auth.token.email == 'charliecayno@gmail.com' || auth.token.email == 'kasromantico@gmail.com')",
+      ".write": "auth != null && auth.token.email_verified == true && (auth.token.email == 'charliecayno@gmail.com' || auth.token.email == 'kasromantico@gmail.com')"
+    },
+    "weddingNextSteps": {
+      ".read": "auth != null && auth.token.email_verified == true && (auth.token.email == 'charliecayno@gmail.com' || auth.token.email == 'kasromantico@gmail.com')",
+      ".write": "auth != null && auth.token.email_verified == true && (auth.token.email == 'charliecayno@gmail.com' || auth.token.email == 'kasromantico@gmail.com')"
+    },
+    "tayo": {
+      ".read": "auth != null && auth.token.email_verified == true && (auth.token.email == 'charliecayno@gmail.com' || auth.token.email == 'kasromantico@gmail.com')",
+      ".write": "auth != null && auth.token.email_verified == true && (auth.token.email == 'charliecayno@gmail.com' || auth.token.email == 'kasromantico@gmail.com')",
+      "moods": {
+        "charlie": {
+          "$id": {
+            ".write": "!data.exists()"
+          }
+        }
+      }
+    },
+    "guard_exit_interview": {
+      ".read": "auth != null && auth.token.email_verified == true && (auth.token.email == 'willy23.mgc@gmail.com' || auth.token.email == 'kasromantico@gmail.com' || auth.token.email == 'charliecayno@gmail.com')",
+      ".write": "auth != null && auth.token.email_verified == true && (auth.token.email == 'willy23.mgc@gmail.com' || auth.token.email == 'kasromantico@gmail.com' || auth.token.email == 'charliecayno@gmail.com')"
+    },
+    "guard_exit_interview_config": {
+      ".read": "auth != null && auth.token.email_verified == true && (auth.token.email == 'willy23.mgc@gmail.com' || auth.token.email == 'kasromantico@gmail.com' || auth.token.email == 'charliecayno@gmail.com')",
+      ".write": "auth != null && auth.token.email_verified == true && (auth.token.email == 'willy23.mgc@gmail.com' || auth.token.email == 'kasromantico@gmail.com' || auth.token.email == 'charliecayno@gmail.com')"
+    },
     "$other": {
       ".read": true,
       ".write": true
