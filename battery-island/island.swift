@@ -2224,7 +2224,10 @@ struct CodingView: View {
 
     var codexPanel: some View {
         HStack(spacing: 16) {
-            Text(">_").bold().foregroundStyle(CodexCLI.tint)
+            Image(nsImage: agentLogo(codex: true))
+                .renderingMode(.template).resizable().scaledToFit()
+                .frame(width: 24, height: 24).foregroundStyle(.white.opacity(0.7))
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
                     Text("OpenAI Codex").bold()
@@ -2254,11 +2257,10 @@ struct CodingView: View {
             model.refreshCodexUsage()
         } label: {
             HStack(spacing: 4) {
-                if model.codexSelected {
-                    Text(">_").font(.system(size: 11, weight: .bold, design: .monospaced))
-                } else {
-                    Image(nsImage: agentLogo(codex: false)).resizable().frame(width: 14, height: 14)
-                }
+                Image(nsImage: agentLogo(codex: model.codexSelected))
+                    .resizable().scaledToFit().frame(width: 14, height: 14)
+                    .opacity(model.codexSelected ? 0.7 : 1)
+                    .accessibilityHidden(true)
                 Text(next).font(.system(size: 11, weight: .bold, design: .rounded))
                 Image(systemName: "arrow.left.arrow.right").font(.system(size: 8, weight: .semibold))
             }
