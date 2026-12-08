@@ -2332,7 +2332,7 @@ struct CodingView: View {
         } label: {
             Image(nsImage: agentLogo(codex: codex))
                 .resizable().scaledToFit()
-                .frame(width: 14, height: 14)
+                .frame(width: codex ? 11 : 14, height: codex ? 11 : 14)
                 .opacity(selected ? 1 : 0.7)
                 .frame(width: 26, height: 20)
             .background(.white.opacity(selected ? 0.16 : 0), in: RoundedRectangle(cornerRadius: 8))
