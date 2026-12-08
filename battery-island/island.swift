@@ -1965,7 +1965,7 @@ struct CodingView: View {
     @ObservedObject var model: Coding
     let notch: CGSize
 
-    static let wing: CGFloat = 288
+    static let wing: CGFloat = 320
 
     // A window that has already reset reads 0 until the next fetch.
     func used(_ limit: Limit?) -> Double? {
@@ -2283,8 +2283,8 @@ struct CodingView: View {
     func meter(_ name: String, _ limit: Limit?, bar: Bool = true) -> some View {
         let p = used(limit)
         return HStack(spacing: 6) {
-            Text(name).foregroundStyle(.white)
-            Text(p.map { "\(Int($0.rounded()))%" } ?? "--").monospacedDigit().foregroundStyle(.white)
+            Text(name).foregroundStyle(.white).fixedSize()
+            Text(p.map { "\(Int($0.rounded()))%" } ?? "--").monospacedDigit().foregroundStyle(.white).fixedSize()
             if bar { Bar(fraction: (p ?? 0) / 100, color: color(p ?? 0), width: 28) }
         }
         .font(.system(size: 12, weight: .bold, design: .rounded))
