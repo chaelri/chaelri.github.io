@@ -2290,7 +2290,7 @@ window.saveModal = async function () {
     appData.spend[k] = appData.spend[k] || {};
     appData.spend[k][ex.child.id] = cur;
     await syncSet();
-    closeModal(); renderAll(); toast("Logged"); celebrate();
+    closeModal(); renderAll(); toast("Logged");
     return;
   }
   const name = ($("f-name")?.value || "").trim();
@@ -2306,7 +2306,7 @@ window.saveModal = async function () {
       appData.accounts.push({ id: generateId(), name, amount, owner });
     }
     await syncSet();
-    closeModal(); renderAll(); toast("Saved"); celebrate();
+    closeModal(); renderAll(); toast("Saved");
     return;
   }
 
@@ -2326,7 +2326,7 @@ window.saveModal = async function () {
       }
     }
     await syncSet();
-    closeModal(); renderAll(); toast("Saved"); celebrate();
+    closeModal(); renderAll(); toast("Saved");
     return;
   }
 
@@ -2378,7 +2378,7 @@ window.saveModal = async function () {
     list.push({ id: generateId(), name, amount, start, end: recurring ? end : null, recurring, every, dueDay });
   }
   await syncSet();
-  closeModal(); renderAll(); toast("Saved"); celebrate();
+  closeModal(); renderAll(); toast("Saved");
 };
 
 window.togglePaidQuick = async function (event, id, kind) {
@@ -2546,50 +2546,6 @@ function toast(msg, type = "ok") {
   t.classList.add("show");
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => t.classList.remove("show"), 2000);
-}
-
-// =============================
-// Money rain celebration
-// =============================
-function celebrate() {
-  const canvas = $("money-canvas");
-  if (!canvas) return;
-  const ctx = canvas.getContext("2d");
-  canvas.width = window.innerWidth;
-  canvas.height = window.innerHeight;
-  canvas.style.opacity = "1";
-  const gemColors = ["#FB9B6B", "#4ADE9F", "#60A5FA", "#A78BFA", "#FBBF24", "#7DD3FC"];
-  const bills = Array.from({ length: 18 }, () => ({
-    x: Math.random() * canvas.width,
-    y: -40 - Math.random() * 200,
-    vy: 3 + Math.random() * 4,
-    vx: (Math.random() - 0.5) * 2,
-    rot: Math.random() * Math.PI,
-    vr: (Math.random() - 0.5) * 0.2,
-    e: gemColors[Math.floor(Math.random() * gemColors.length)],
-    size: 24 + Math.random() * 16,
-  }));
-  let frames = 0;
-  function draw() {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    bills.forEach((b) => {
-      b.y += b.vy; b.x += b.vx; b.rot += b.vr;
-      ctx.save();
-      ctx.translate(b.x, b.y);
-      ctx.rotate(b.rot);
-      const g = b.size / 24; // a small brilliant-cut gem instead of emoji
-      ctx.scale(g, g);
-      ctx.fillStyle = b.e; ctx.beginPath(); ctx.moveTo(-12, -2); ctx.lineTo(-6, -10); ctx.lineTo(6, -10); ctx.lineTo(12, -2); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = b.e; ctx.beginPath(); ctx.moveTo(-12, -2); ctx.lineTo(12, -2); ctx.lineTo(0, 12); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = "rgba(0,0,0,.2)"; ctx.beginPath(); ctx.moveTo(-12, -2); ctx.lineTo(12, -2); ctx.lineTo(0, 12); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = "rgba(255,255,255,.35)"; ctx.beginPath(); ctx.moveTo(-6, -10); ctx.lineTo(6, -10); ctx.lineTo(3, -2); ctx.lineTo(-3, -2); ctx.closePath(); ctx.fill();
-      ctx.restore();
-    });
-    frames++;
-    if (frames < 90) requestAnimationFrame(draw);
-    else { canvas.style.opacity = "0"; ctx.clearRect(0, 0, canvas.width, canvas.height); }
-  }
-  draw();
 }
 
 // =============================
