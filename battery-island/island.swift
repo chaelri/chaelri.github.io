@@ -1281,8 +1281,7 @@ struct PickList: View {
         }
         .padding(8)
         .frame(width: Self.width)
-        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(.black))
-        .shadow(color: .black.opacity(0.45), radius: 8, y: 4)
+        .glassEffect(.regular.tint(.black.opacity(0.55)), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .padding(.top, 8)
     }
 }
@@ -1511,13 +1510,13 @@ struct ChatView: View {
                 }
                 Spacer(minLength: 0)
                 Button(action: close) {
-                    Image(systemName: "xmark").font(.system(size: 10, weight: .bold))
+                    Image(systemName: "minus").font(.system(size: 10, weight: .bold))
                         .foregroundStyle(.white.opacity(0.7))
                         .frame(width: 24, height: 24)
                         .background(Circle().fill(.white.opacity(0.14)))
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Close")
+                .accessibilityLabel("Minimize")
             }
             .frame(height: 32)
             .background(DragHandle())
@@ -2371,10 +2370,18 @@ struct CodingView: View {
                     .accessibilityLabel(model.shut ? "Open island" : "Close island")
                     .accessibilityAddTraits(.isButton)
             }
-            .background(Color.black)
+            // Open it is the chat window's liquid glass; tucked it stays black so it reads as the notch.
+            .background {
+                if model.shut { Color.black }
+                else {   // pushed past the top so the glass rim doesn't draw a line along the screen edge
+                    Color.clear.glassEffect(.regular.tint(.black.opacity(0.55)),
+                                            in: UnevenRoundedRectangle(bottomLeadingRadius: height - stackHeight > strip ? 24 : 16,
+                                                                       bottomTrailingRadius: height - stackHeight > strip ? 24 : 16, style: .continuous))
+                        .padding(.top, -4)
+                }
+            }
             .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: model.shut ? 13 : height - stackHeight > strip ? 24 : 16,
                                               bottomTrailingRadius: model.shut ? 13 : height - stackHeight > strip ? 24 : 16, style: .continuous))
-            .shadow(color: .black.opacity(!model.shut && height - stackHeight > strip ? 0.45 : 0), radius: 16, y: 8)
             .offset(x: shift)
             if stackHeight > 0, let picker = model.picker {
                 PickList(picks: picker.picks, choose: choose) { model.picker = nil }
