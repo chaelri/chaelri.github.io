@@ -2557,11 +2557,10 @@ struct CodingView: View {
         let d = s / 86400, h = s % 86400 / 3600, m = s % 3600 / 60
         return d > 0 ? "in \(d)d \(h)h" : h > 0 ? "in \(h)h \(m)m" : "in \(m)m"
     }
-    // Time left in the 5-hour window, for the closed strip.
-    func countdown(_ limit: Limit?) -> String {
-        if model.codexSelected && limit == nil { return "5h" }
+    // Time left in a usage window (5-hour or weekly), for the closed strip.
+    func countdown(_ limit: Limit?, full: String = "5h") -> String {
         let t = limit.map { left($0) } ?? ""
-        return t.hasPrefix("in ") ? String(t.dropFirst(3)) : "5h"   // not started or already reset: a full window
+        return t.hasPrefix("in ") ? String(t.dropFirst(3)) : full   // not started or already reset: a full window
     }
 
     // The Mac's own battery: bolt and green while on power, red when low.
@@ -2651,7 +2650,7 @@ struct CodingView: View {
                             }
                         }
                         meter(countdown(limits.first { $0.kind == "session" }), limits.first { $0.kind == "session" })
-                        meter("Weekly Limit", limits.first { $0.kind == "weekly_all" }, bar: false)
+                        meter(countdown(limits.first { $0.kind == "weekly_all" }, full: "7d"), limits.first { $0.kind == "weekly_all" }, bar: false)
                         batteryView
                     }
                         .padding(.trailing, 16)
