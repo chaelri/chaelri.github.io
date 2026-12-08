@@ -1432,14 +1432,15 @@ struct ChatWindow: View {
     let close: () -> Void
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 34, style: .continuous)
         ZStack {
-            Color.black
+            Color.clear
             if let session = model.viewing {
                 ChatView(model: model, session: session, send: send, close: close).id(session.id)
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 34, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 34, style: .continuous).strokeBorder(.white.opacity(0.12)).allowsHitTesting(false))
+        .clipShape(shape)
+        .glassEffect(.regular.tint(.black.opacity(0.55)), in: shape)   // dark enough to read over a bright page
         .frame(minWidth: 420, minHeight: 360)
         .ignoresSafeArea()   // no title bar of its own
     }
