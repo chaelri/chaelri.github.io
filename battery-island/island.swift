@@ -2247,37 +2247,47 @@ struct CodingView: View {
         .frame(height: 80)
     }
 
-    var providerSwitch: some View {
-        let next = model.codexSelected ? "Claude" : "Codex"
+    func providerTab(_ name: String, codex: Bool) -> some View {
+        let selected = model.codexSelected == codex
         return Button {
+            guard !selected else { return }
             model.picker = nil
             model.composing = nil
-            model.codexSelected.toggle()
-            UserDefaults.standard.set(model.codexSelected, forKey: "islandCodexSelected")
+            model.codexSelected = codex
+            UserDefaults.standard.set(codex, forKey: "islandCodexSelected")
             model.refreshCodexUsage()
         } label: {
             HStack(spacing: 4) {
-                Image(nsImage: agentLogo(codex: model.codexSelected))
-                    .resizable().scaledToFit().frame(width: 14, height: 14)
-                    .opacity(model.codexSelected ? 0.7 : 1)
-                    .accessibilityHidden(true)
-                Text(next).font(.system(size: 11, weight: .bold, design: .rounded))
-                Image(systemName: "arrow.left.arrow.right").font(.system(size: 8, weight: .semibold))
+                if codex {
+                    Image(nsImage: agentLogo(codex: true))
+                        .resizable().scaledToFit().frame(width: 12, height: 12)
+                        .opacity(selected ? 0.9 : 0.7)
+                        .accessibilityHidden(true)
+                }
+                Text(name)
             }
+            .font(.system(size: 11, weight: selected ? .bold : .medium))
             .lineLimit(1)
             .fixedSize(horizontal: true, vertical: false)
-            .foregroundStyle(providerTint)
-            .padding(.horizontal, 8)
+            .foregroundStyle(.white.opacity(selected ? 1 : 0.7))
+            .padding(.horizontal, 6)
             .frame(height: 20)
-            .background(.white.opacity(0.12), in: Capsule())
+            .background(.white.opacity(selected ? 0.16 : 0), in: RoundedRectangle(cornerRadius: 8))
             .frame(height: max(20, strip))
             .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .help("Switch to " + name)
+    }
+
+    var providerSwitch: some View {
+        HStack(spacing: 0) {
+            providerTab("Claude", codex: false)
+            providerTab("ChatGPT", codex: true)
+        }
         .fixedSize(horizontal: true, vertical: false)
         .layoutPriority(1)
-        .buttonStyle(.plain)
-        .help("Switch to " + next)
-        .accessibilityLabel("Switch to " + next)
     }
     func choose(_ pick: Pick) {
         model.picker = nil
