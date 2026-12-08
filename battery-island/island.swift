@@ -2616,6 +2616,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             window.appearance = NSAppearance(named: .darkAqua)
             window.isOpaque = false             // the view draws its own rounded shape
             window.backgroundColor = .clear
+            window.hasShadow = false           // the system one draws a second, squarer rim around the glass
             window.minSize = NSSize(width: 420, height: 360)
             window.contentView = ClickThroughFocus(rootView: root())
             window.delegate = self
