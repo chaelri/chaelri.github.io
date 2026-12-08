@@ -2226,7 +2226,7 @@ struct CodingView: View {
     }
     var composer: CGFloat { model.fieldHeight + (model.images.isEmpty ? 0 : 48) + (model.failed ? 24 : 0) + (pinned ? 16 : 8) }   // 16 inside the bubble, like the sides
     static let tallest: CGFloat = 420   // most height one message may take
-    func rowHeight(_ reply: Reply) -> CGFloat { min(textSize(reply, width - (pinned ? 130 : 98)).height.rounded(.up) + 4, Self.tallest) + (pinned ? 58 : 44) + (model.composing == reply.id ? composer : 0) }
+    func rowHeight(_ reply: Reply) -> CGFloat { min(textSize(reply, width - (pinned ? 136 : 104)).height.rounded(.up) + 4, Self.tallest) + (pinned ? 58 : 44) + (model.composing == reply.id ? composer : 0) }
 
     var width: CGFloat { !model.shown ? notch.width : notch.width + Self.wing * 2 }
     var height: CGFloat {
