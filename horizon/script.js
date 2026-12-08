@@ -10,6 +10,7 @@ import {
   onValue,
   get,
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+import { requireOwner } from "../money/auth.js";
 
 // --- Firebase Config (same as Money app) ---
 const firebaseConfig = {
@@ -1425,7 +1426,7 @@ function renderAll() {
 // =============================================
 // INITIALIZATION
 // =============================================
-window.addEventListener("DOMContentLoaded", async () => {
+window.addEventListener("DOMContentLoaded", () => requireOwner(firebaseApp, async () => {
   runSplash();
 
   // Show loading
@@ -1468,4 +1469,4 @@ window.addEventListener("DOMContentLoaded", async () => {
       </div>
     `;
   }
-});
+}));

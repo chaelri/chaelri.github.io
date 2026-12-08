@@ -10,6 +10,7 @@ import {
   limitToLast,
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
 import { keepBackup, latestBackup, saveBackupFile } from "./backup.js";
+import { requireOwner } from "./auth.js";
 
 // =============================
 // Firebase config (existing project, new joint path)
@@ -2748,4 +2749,4 @@ function boot() {
   }, 4000);
 }
 
-boot();
+requireOwner(firebaseApp, boot);

@@ -1,52 +1,65 @@
 {
   "rules": {
-    ".read": true,
-    ".write": true,
-
+    "money_joint_v1": {
+      ".read": "auth != null && auth.token.email_verified == true && (auth.token.email == 'charliecayno@gmail.com' || auth.token.email == 'kasromantico@gmail.com')",
+      ".write": "auth != null && auth.token.email_verified == true && (auth.token.email == 'charliecayno@gmail.com' || auth.token.email == 'kasromantico@gmail.com')"
+    },
+    "money_joint_history_v1": {
+      ".read": "auth != null && auth.token.email_verified == true && (auth.token.email == 'charliecayno@gmail.com' || auth.token.email == 'kasromantico@gmail.com')",
+      ".write": "auth != null && auth.token.email_verified == true && (auth.token.email == 'charliecayno@gmail.com' || auth.token.email == 'kasromantico@gmail.com')"
+    },
+    "money_joint_snapshots_v1": {
+      ".read": "auth != null && auth.token.email_verified == true && (auth.token.email == 'charliecayno@gmail.com' || auth.token.email == 'kasromantico@gmail.com')",
+      ".write": "auth != null && auth.token.email_verified == true && (auth.token.email == 'charliecayno@gmail.com' || auth.token.email == 'kasromantico@gmail.com')"
+    },
+    "chalee_v1": {
+      ".read": "auth != null && auth.token.email_verified == true && (auth.token.email == 'charliecayno@gmail.com' || auth.token.email == 'kasromantico@gmail.com')",
+      ".write": "auth != null && auth.token.email_verified == true && (auth.token.email == 'charliecayno@gmail.com' || auth.token.email == 'kasromantico@gmail.com')"
+    },
+    "karla_v1": {
+      ".read": "auth != null && auth.token.email_verified == true && (auth.token.email == 'charliecayno@gmail.com' || auth.token.email == 'kasromantico@gmail.com')",
+      ".write": "auth != null && auth.token.email_verified == true && (auth.token.email == 'charliecayno@gmail.com' || auth.token.email == 'kasromantico@gmail.com')"
+    },
     "elevate-eo-campus-unite-2026": {
       ".read": false,
       ".write": false,
-
       "tickets": {
         ".read": "auth != null && auth.token.email_verified == true && (auth.token.email == 'charliecayno@gmail.com' || auth.token.email == 'maui.victorio@ccf.org.ph' || auth.token.email == 'christian.ilao@ccf.org.ph' || auth.token.email == 'kobe.serrano@cm.ccf.org.ph' || auth.token.email == 'jharmaine4@gmail.com' || auth.token.email == 'angelica.macalalad@ccf.org.ph' || auth.token.email == 'anggemacalalad@gmail.com' || auth.token.email == 'serranokobe1@gmail.com' || auth.token.email == 'marcoangelo@gmail.com' || auth.token.email == 'marcosabeniano@gmail.com' || auth.token.email == 'ilao.christian.gonzales@gmail.com' || auth.token.email == 'ilaomauirochell@gmail.com')",
         ".write": "auth != null && auth.token.email_verified == true && (auth.token.email == 'charliecayno@gmail.com' || auth.token.email == 'maui.victorio@ccf.org.ph' || auth.token.email == 'christian.ilao@ccf.org.ph' || auth.token.email == 'kobe.serrano@cm.ccf.org.ph' || auth.token.email == 'jharmaine4@gmail.com' || auth.token.email == 'angelica.macalalad@ccf.org.ph' || auth.token.email == 'anggemacalalad@gmail.com' || auth.token.email == 'serranokobe1@gmail.com' || auth.token.email == 'marcoangelo@gmail.com' || auth.token.email == 'marcosabeniano@gmail.com' || auth.token.email == 'ilao.christian.gonzales@gmail.com' || auth.token.email == 'ilaomauirochell@gmail.com')",
-
         "$ticketId": {
           ".read": "auth != null",
           ".write": "auth != null && data.exists() && data.child('registered').val() != true && newData.child('registered').val() == true"
         }
       },
-
       "registrations": {
         ".read": "auth != null && auth.token.email_verified == true && (auth.token.email == 'charliecayno@gmail.com' || auth.token.email == 'maui.victorio@ccf.org.ph' || auth.token.email == 'christian.ilao@ccf.org.ph' || auth.token.email == 'kobe.serrano@cm.ccf.org.ph' || auth.token.email == 'jharmaine4@gmail.com' || auth.token.email == 'angelica.macalalad@ccf.org.ph' || auth.token.email == 'anggemacalalad@gmail.com' || auth.token.email == 'serranokobe1@gmail.com' || auth.token.email == 'marcoangelo@gmail.com' || auth.token.email == 'marcosabeniano@gmail.com' || auth.token.email == 'ilao.christian.gonzales@gmail.com' || auth.token.email == 'ilaomauirochell@gmail.com')",
         ".write": "auth != null && auth.token.email_verified == true && (auth.token.email == 'charliecayno@gmail.com' || auth.token.email == 'maui.victorio@ccf.org.ph' || auth.token.email == 'christian.ilao@ccf.org.ph' || auth.token.email == 'kobe.serrano@cm.ccf.org.ph' || auth.token.email == 'jharmaine4@gmail.com' || auth.token.email == 'angelica.macalalad@ccf.org.ph' || auth.token.email == 'anggemacalalad@gmail.com' || auth.token.email == 'serranokobe1@gmail.com' || auth.token.email == 'marcoangelo@gmail.com' || auth.token.email == 'marcosabeniano@gmail.com' || auth.token.email == 'ilao.christian.gonzales@gmail.com' || auth.token.email == 'ilaomauirochell@gmail.com')",
-
         "$ticketId": {
           ".read": "auth != null",
           ".write": "auth != null && !data.exists() && newData.child('ticketId').val() == $ticketId && root.child('elevate-eo-campus-unite-2026/tickets').child($ticketId).exists()",
           ".validate": "newData.hasChildren(['name', 'ticketId', 'registeredAt'])"
         }
       },
-
       "interests": {
         ".read": "auth != null && auth.token.email_verified == true && (auth.token.email == 'charliecayno@gmail.com' || auth.token.email == 'maui.victorio@ccf.org.ph' || auth.token.email == 'christian.ilao@ccf.org.ph' || auth.token.email == 'kobe.serrano@cm.ccf.org.ph' || auth.token.email == 'jharmaine4@gmail.com' || auth.token.email == 'angelica.macalalad@ccf.org.ph' || auth.token.email == 'anggemacalalad@gmail.com' || auth.token.email == 'serranokobe1@gmail.com' || auth.token.email == 'marcoangelo@gmail.com' || auth.token.email == 'marcosabeniano@gmail.com' || auth.token.email == 'ilao.christian.gonzales@gmail.com' || auth.token.email == 'ilaomauirochell@gmail.com')",
-
         "$ticketId": {
           ".read": "auth != null",
           ".write": "auth != null && root.child('elevate-eo-campus-unite-2026/tickets').child($ticketId).exists()",
           ".validate": "newData.hasChildren(['choice', 'ticketId', 'createdAt'])"
         }
       },
-
       "raffle": {
         ".read": "auth != null && auth.token.email_verified == true && (auth.token.email == 'charliecayno@gmail.com' || auth.token.email == 'maui.victorio@ccf.org.ph' || auth.token.email == 'christian.ilao@ccf.org.ph' || auth.token.email == 'kobe.serrano@cm.ccf.org.ph' || auth.token.email == 'jharmaine4@gmail.com' || auth.token.email == 'angelica.macalalad@ccf.org.ph' || auth.token.email == 'anggemacalalad@gmail.com' || auth.token.email == 'serranokobe1@gmail.com' || auth.token.email == 'marcoangelo@gmail.com' || auth.token.email == 'marcosabeniano@gmail.com' || auth.token.email == 'ilao.christian.gonzales@gmail.com' || auth.token.email == 'ilaomauirochell@gmail.com')",
         ".write": "auth != null && auth.token.email_verified == true && (auth.token.email == 'charliecayno@gmail.com' || auth.token.email == 'maui.victorio@ccf.org.ph' || auth.token.email == 'christian.ilao@ccf.org.ph' || auth.token.email == 'kobe.serrano@cm.ccf.org.ph' || auth.token.email == 'jharmaine4@gmail.com' || auth.token.email == 'angelica.macalalad@ccf.org.ph' || auth.token.email == 'anggemacalalad@gmail.com' || auth.token.email == 'serranokobe1@gmail.com' || auth.token.email == 'marcoangelo@gmail.com' || auth.token.email == 'marcosabeniano@gmail.com' || auth.token.email == 'ilao.christian.gonzales@gmail.com' || auth.token.email == 'ilaomauirochell@gmail.com')"
       },
-
       "checkinLog": {
         ".read": "auth != null && auth.token.email_verified == true && (auth.token.email == 'charliecayno@gmail.com' || auth.token.email == 'maui.victorio@ccf.org.ph' || auth.token.email == 'christian.ilao@ccf.org.ph' || auth.token.email == 'kobe.serrano@cm.ccf.org.ph' || auth.token.email == 'jharmaine4@gmail.com' || auth.token.email == 'angelica.macalalad@ccf.org.ph' || auth.token.email == 'anggemacalalad@gmail.com' || auth.token.email == 'serranokobe1@gmail.com' || auth.token.email == 'marcoangelo@gmail.com' || auth.token.email == 'marcosabeniano@gmail.com' || auth.token.email == 'ilao.christian.gonzales@gmail.com' || auth.token.email == 'ilaomauirochell@gmail.com')",
         ".write": "auth != null && auth.token.email_verified == true && (auth.token.email == 'charliecayno@gmail.com' || auth.token.email == 'maui.victorio@ccf.org.ph' || auth.token.email == 'christian.ilao@ccf.org.ph' || auth.token.email == 'kobe.serrano@cm.ccf.org.ph' || auth.token.email == 'jharmaine4@gmail.com' || auth.token.email == 'angelica.macalalad@ccf.org.ph' || auth.token.email == 'anggemacalalad@gmail.com' || auth.token.email == 'serranokobe1@gmail.com' || auth.token.email == 'marcoangelo@gmail.com' || auth.token.email == 'marcosabeniano@gmail.com' || auth.token.email == 'ilao.christian.gonzales@gmail.com' || auth.token.email == 'ilaomauirochell@gmail.com')"
       }
+    },
+    "$other": {
+      ".read": true,
+      ".write": true
     }
   }
 }
