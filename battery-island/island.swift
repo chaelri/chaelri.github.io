@@ -911,15 +911,15 @@ struct ClaudeText: View {
 
 var freshReplies: Set<String> = []   // replies that arrived while the chat was open
 
-// A new reply fades up 6 points; ones already there when the chat opened stay put.
+// A new reply rises 10 points and comes into focus; ones already there when the chat opened stay put.
 final class Risen: ObservableObject { @Published var done = false }
 struct Rise: ViewModifier {
     let id: String
     @StateObject private var risen = Risen()   // @State needs Xcode's macro plugin
     func body(content: Content) -> some View {
         let waiting = !risen.done && freshReplies.contains(id)
-        content.opacity(waiting ? 0 : 1).offset(y: waiting ? 6 : 0)
-            .onAppear { withAnimation(.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.42)) { risen.done = true } }
+        content.opacity(waiting ? 0 : 1).blur(radius: waiting ? 6 : 0).offset(y: waiting ? 10 : 0)
+            .onAppear { withAnimation(.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.65)) { risen.done = true } }
     }
 }
 
