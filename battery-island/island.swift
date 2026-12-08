@@ -1438,6 +1438,8 @@ struct ChatWindow: View {
                 ChatView(model: model, session: session, send: send, close: close).id(session.id)
             }
         }
+        .clipShape(RoundedRectangle(cornerRadius: 34, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 34, style: .continuous).strokeBorder(.white.opacity(0.12)).allowsHitTesting(false))
         .frame(minWidth: 420, minHeight: 360)
         .ignoresSafeArea()   // no title bar of its own
     }
@@ -1537,7 +1539,12 @@ struct ChatView: View {
                         Color.clear.frame(height: 1).id("end")
                     }
                     .padding(.trailing, 12)   // clear of the scrollbar
+                    .padding(.top, 32)   // the first message sits below the fade
                 }
+                .mask(VStack(spacing: 0) {   // text fades out under the title
+                    LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 32)
+                    Color.black
+                })
                 .defaultScrollAnchor(.bottom)
                 .overlay { if model.messages.isEmpty { Welcome(session: session) } }
                 .onAppear { for wait in [0.0, 0.3, 0.8] { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { scroll.scrollTo("end", anchor: .bottom) } } }   // a new window lays out late
@@ -1576,9 +1583,7 @@ struct ChatView: View {
                 ReplyField(model: model, send: send, cancel: close, open: nil, skip: skip)
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 8)
-        .padding(.bottom, 16)   // same as the sides
+        .padding(24)
         .environment(\.colorScheme, .dark)
     }
 }
@@ -1764,7 +1769,7 @@ final class KeyPanel: NSPanel {
     override var canBecomeKey: Bool { true }
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         let actions = ["x": "cut:", "c": "copy:", "v": "paste:", "a": "selectAll:", "z": "undo:"]
-        if event.modifierFlags.contains(.command) && event.charactersIgnoringModifiers == "w" && styleMask.contains(.closable) { performClose(nil); return true }
+        if event.modifierFlags.contains(.command) && event.charactersIgnoringModifiers == "w" && styleMask.contains(.closable) { _ = delegate?.windowShouldClose?(self); return true }   // borderless: performClose only beeps
         if event.modifierFlags.contains(.command), let name = actions[event.charactersIgnoringModifiers ?? ""] {
             return NSApp.sendAction(Selector((name)), to: nil, from: self)
         }
@@ -2603,16 +2608,14 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         refreshHistory()
         if chatWindow == nil, let root = chatRoot {
             let window = KeyPanel(contentRect: NSRect(x: 0, y: 0, width: 560, height: 640),
-                                  styleMask: [.titled, .closable, .resizable, .fullSizeContentView, .nonactivatingPanel], backing: .buffered, defer: false)
+                                  styleMask: [.borderless, .closable, .resizable, .nonactivatingPanel], backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
             window.hidesOnDeactivate = false
             window.level = .floating   // stays above other windows and full-screen apps, like the island
             window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-            for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] { window.standardWindowButton(button)?.isHidden = true }
             window.appearance = NSAppearance(named: .darkAqua)
-            window.titlebarAppearsTransparent = true
-            window.titleVisibility = .hidden   // the chat names itself
-            window.backgroundColor = .black
+            window.isOpaque = false             // the view draws its own rounded shape
+            window.backgroundColor = .clear
             window.minSize = NSSize(width: 420, height: 360)
             window.contentView = ClickThroughFocus(rootView: root())
             window.delegate = self
