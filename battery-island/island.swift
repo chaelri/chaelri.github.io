@@ -502,6 +502,91 @@ func freshenUsage() {
     }
 }
 
+enum CodexCLI {
+    static let executable = ["/opt/homebrew/bin/codex", "/usr/local/bin/codex",
+                             NSHomeDirectory() + "/.local/bin/codex"]
+        .first(where: FileManager.default.isExecutableFile(atPath:))
+    static let tint = Color(red: 0.49, green: 0.71, blue: 1)
+
+    struct Window: Decodable {
+        let usedPercent: Double
+        let windowDurationMins: Int?
+        let resetsAt: Double?
+
+        var limit: Limit? {
+            guard let minutes = windowDurationMins, minutes > 0 else { return nil }
+            let weekly = minutes >= 1440
+            return Limit(kind: weekly ? "weekly_all" : "session",
+                         label: weekly ? "Weekly Limit" : "\(minutes / 60)h",
+                         percent: min(100, max(0, usedPercent)),
+                         resetsAt: resetsAt.map { $0 * 1000 })
+        }
+    }
+    struct Windows: Decodable { let primary: Window?; let secondary: Window? }
+    struct Result: Decodable { let rateLimits: Windows }
+    struct Response: Decodable { let result: Result? }
+    struct Initialize: Decodable {
+        struct Info: Decodable { let userAgent: String }
+        let result: Info?
+    }
+
+    static func usage() -> (limits: [Limit], version: String?)? {
+        guard let executable else { return nil }
+        let child = Process(), input = Pipe(), output = Pipe()
+        child.executableURL = URL(fileURLWithPath: executable)
+        child.arguments = ["app-server"]
+        child.standardInput = input
+        child.standardOutput = output
+        child.standardError = FileHandle.nullDevice
+        guard (try? child.run()) != nil else { return nil }
+        func send(_ message: String) {
+            try? input.fileHandleForWriting.write(contentsOf: Data((message + "\n").utf8))
+        }
+        let timeout = DispatchWorkItem { if child.isRunning { child.terminate() } }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 20, execute: timeout)
+        defer {
+            timeout.cancel()
+            if child.isRunning { child.terminate() }
+            child.waitUntilExit()
+        }
+        send(#"{"id":1,"method":"initialize","params":{"clientInfo":{"name":"battery-island","version":"1.0.0"}}}"#)
+        var pending = Data()
+        var version: String?
+        while true {
+            let chunk = output.fileHandleForReading.availableData
+            if chunk.isEmpty { return nil }
+            pending.append(chunk)
+            while let newline = pending.firstIndex(of: 10) {
+                let line = pending.prefix(upTo: newline)
+                pending.removeSubrange(...newline)
+                // Initialize returns a different result shape from the limits request.
+                struct ID: Decodable { let id: Int }
+                guard let id = (try? JSONDecoder().decode(ID.self, from: line))?.id else { continue }
+                if id == 1 {
+                    let userAgent = (try? JSONDecoder().decode(Initialize.self, from: line))?.result?.userAgent
+                    version = userAgent?.split(separator: " ").first?.split(separator: "/").last.map(String.init)
+                    send(#"{"method":"initialized"}"#)
+                    send(#"{"id":2,"method":"account/rateLimits/read"}"#)
+                } else if id == 2 {
+                    guard let windows = (try? JSONDecoder().decode(Response.self, from: line))?.result?.rateLimits else { return nil }
+                    let limits = [windows.primary?.limit, windows.secondary?.limit].compactMap { $0 }
+                    return (limits, version)
+                }
+            }
+        }
+    }
+
+    static func openTerminal() throws {
+        guard let executable else { throw CocoaError(.fileNoSuchFile) }
+        let script = URL(fileURLWithPath: blingDir).appendingPathComponent("open-codex.command")
+        func quote(_ value: String) -> String { "'" + value.replacingOccurrences(of: "'", with: "'\"'\"'") + "'" }
+        let command = "#!/bin/sh\ncd \(quote(Folders.repo)) || exit 1\nexec \(quote(executable))\n"
+        try command.write(to: script, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: script.path)
+        guard NSWorkspace.shared.open(script) else { throw CocoaError(.fileReadUnknown) }
+    }
+}
+
 struct Reply: Decodable, Identifiable {
     let id: String; let title: String; let text: String; let folder: String
     var pids: [Int]? = nil
@@ -1387,6 +1472,28 @@ final class Coding: ObservableObject {
     @Published var live: [Live] = []
     @Published var hidden: [String: Double] = [:]   // chips closed with ×, until the session next does something
     @Published var usage: Usage?
+    @Published var codexSelected = UserDefaults.standard.bool(forKey: "islandCodexSelected")
+    @Published var codexLimits: [Limit]?
+    @Published var codexVersion: String?
+    @Published var codexLaunchFailed = false
+    private var nextCodexFetch = Date.distantPast
+    private var fetchingCodex = false
+
+    func refreshCodexUsage() {
+        guard codexSelected, !fetchingCodex, Date() >= nextCodexFetch else { return }
+        fetchingCodex = true
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            let usage = CodexCLI.usage()
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.fetchingCodex = false
+                self.codexLimits = usage?.limits
+                if let version = usage?.version { self.codexVersion = version }
+                self.nextCodexFetch = Date().addingTimeInterval(usage == nil ? 30 : 90)
+            }
+        }
+    }
+
     @Published var replies: [Reply] = []   // cards on screen
     @Published var pending: [Reply] = []   // not handled yet: a chip each once the card is gone
     @Published var hover = false
@@ -1999,9 +2106,10 @@ struct CodingView: View {
         return l.percent
     }
     func color(_ p: Double) -> Color {
-        p >= 90 ? Color(red: 1.0, green: 0.42, blue: 0.36) : p >= 70 ? Color(red: 1.0, green: 0.76, blue: 0.28) : claudeOrange
+        p >= 90 ? Color(red: 1.0, green: 0.42, blue: 0.36) : p >= 70 ? Color(red: 1.0, green: 0.76, blue: 0.28) : providerTint
     }
-    var limits: [Limit] { Array((model.usage?.limits ?? []).prefix(3)) }
+    var providerTint: Color { model.codexSelected ? CodexCLI.tint : claudeOrange }
+    var limits: [Limit] { model.codexSelected ? model.codexLimits ?? [] : Array((model.usage?.limits ?? []).prefix(3)) }
     let menuBar: CGFloat
     // A little short of the menu bar, leaving a gap above the app underneath.
     var strip: CGFloat { min(menuBar, notch.height) - 4 }
@@ -2044,6 +2152,7 @@ struct CodingView: View {
 
     // One chip per open session, oldest first so they stay put. Replies from anything else (Codex) follow.
     var chips: [Chip] {
+        if model.codexSelected { return [] }
         let green = Color(red: 0.30, green: 0.87, blue: 0.47)
         func done(_ r: Reply) -> String {
             r.title.hasPrefix("QUESTION") ? "Asked you something" : r.title.hasPrefix("HEADS") ? "Done, check it" : "Done"
@@ -2071,7 +2180,10 @@ struct CodingView: View {
     var dropped: Bool { model.shown && !model.shut }
     // With no sessions the + sits in the top strip, not in a row of its own.
     var gridShown: Bool { dropped && !chips.isEmpty }
-    var chipsHeight: CGFloat { gridShown ? CGFloat((chips.count + 4) / 4) * 48 + 8 : 0 }
+    var chipsHeight: CGFloat {
+        if dropped && model.codexSelected { return 80 }
+        return gridShown ? CGFloat((chips.count + 4) / 4) * 48 + 8 : 0
+    }
     // Closed with no sessions there is no right ear, so the black sits off centre by half an ear.
     var bareEar: Bool { model.shown && model.shut && chips.isEmpty }
     var shift: CGFloat { bareEar ? -20 : 0 }
@@ -2096,7 +2208,69 @@ struct CodingView: View {
         model.picker = (heading, picks())
     }
     func recent() { list("Past chats") { chatPicks(open: Set(model.live.map { $0.id })) } }
-    func newChat() { model.picker = nil; newHere(Folders.repo) }
+    func newChat() {
+        model.picker = nil
+        if model.codexSelected {
+            do {
+                try CodexCLI.openTerminal()
+                model.codexLaunchFailed = false
+            } catch {
+                model.codexLaunchFailed = true
+            }
+        } else {
+            newHere(Folders.repo)
+        }
+    }
+
+    var codexPanel: some View {
+        HStack(spacing: 16) {
+            Text(">_").bold().foregroundStyle(CodexCLI.tint)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
+                    Text("OpenAI Codex").bold()
+                    if let version = model.codexVersion {
+                        Text("(v\(version))").foregroundStyle(.secondary)
+                    }
+                }
+                Text((Folders.repo as NSString).abbreviatingWithTildeInPath)
+                    .foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                if model.codexLaunchFailed { Text("Couldn’t open Codex CLI").foregroundStyle(.orange) }
+            }
+            Spacer(minLength: 8)
+            Button("Open Codex CLI", action: newChat)
+        }
+        .font(.system(size: 13, design: .monospaced))
+        .padding(.horizontal, 24)
+        .frame(height: 80)
+    }
+
+    var providerSwitch: some View {
+        let next = model.codexSelected ? "Claude" : "Codex"
+        return Button {
+            model.picker = nil
+            model.composing = nil
+            model.codexSelected.toggle()
+            UserDefaults.standard.set(model.codexSelected, forKey: "islandCodexSelected")
+            model.refreshCodexUsage()
+        } label: {
+            HStack(spacing: 4) {
+                if model.codexSelected {
+                    Text(">_").font(.system(size: 11, weight: .bold, design: .monospaced))
+                } else {
+                    Image(nsImage: agentLogo(codex: false)).resizable().frame(width: 14, height: 14)
+                }
+                Text(next).font(.system(size: 11, weight: .bold, design: .rounded))
+                Image(systemName: "arrow.left.arrow.right").font(.system(size: 8, weight: .semibold))
+            }
+            .foregroundStyle(providerTint)
+            .padding(.horizontal, 6)
+            .frame(height: max(20, strip))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("Switch to " + next)
+        .accessibilityLabel("Switch to " + next)
+    }
     func choose(_ pick: Pick) {
         model.picker = nil
         newHere(pick.folder, resume: pick.resume)
@@ -2274,6 +2448,7 @@ struct CodingView: View {
     }
     // Time left in the 5-hour window, for the closed strip.
     func countdown(_ limit: Limit?) -> String {
+        if model.codexSelected && limit == nil { return "5h" }
         let t = limit.map { left($0) } ?? ""
         return t.hasPrefix("in ") ? String(t.dropFirst(3)) : "5h"   // not started or already reset: a full window
     }
@@ -2320,7 +2495,7 @@ struct CodingView: View {
             VStack(spacing: 0) {
                 HStack(spacing: 0) {
                     HStack(spacing: 6) {
-                        Image(nsImage: agentLogo(codex: false)).resizable().frame(width: 14, height: 14)
+                        providerSwitch
                         meter(countdown(limits.first { $0.kind == "session" }), limits.first { $0.kind == "session" })
                         Text(Self.clock.string(from: model.now))
                             .font(.system(size: 12, weight: .bold, design: .rounded))
@@ -2332,7 +2507,7 @@ struct CodingView: View {
                     Spacer(minLength: 0)
                     HStack(spacing: 10) {
                         // Stays mounted while tucked, so both buttons ride the spring instead of popping in.
-                        if chips.isEmpty {
+                        if chips.isEmpty && !model.codexSelected {
                             HStack(spacing: 10) {
                                 Button(action: recent) {
                                     Image(systemName: "clock.arrow.circlepath").font(.system(size: 11, weight: .bold)).foregroundStyle(claudeOrange)
@@ -2377,7 +2552,9 @@ struct CodingView: View {
                 if model.shown {
                     VStack(spacing: 4) {
                         // Stays mounted while tucked, so it rides the island's spring instead of popping in.
-                        if !chips.isEmpty {
+                        if dropped && model.codexSelected {
+                            codexPanel
+                        } else if !chips.isEmpty {
                             chipGrid.opacity(dropped ? 1 : 0).offset(y: dropped ? 0 : -12)
                                 .allowsHitTesting(dropped).accessibilityHidden(!dropped)
                         }
@@ -2562,7 +2739,10 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let level = batteryPercent(), power = onAC()
             if self.model.battery != level { self.model.battery = level }
             if self.model.charging != power { self.model.charging = power }
-            if ticks % 20 == 0 { freshenUsage() }
+            if ticks % 20 == 0 {
+                freshenUsage()
+                self.model.refreshCodexUsage()
+            }
             if ticks % 20 == 0, let data = files.contents(atPath: blingDir + "/usage.json"),
                let usage = try? JSONDecoder().decode(Usage.self, from: data) { self.model.usage = usage }
             if ticks % 4 == 0 {
