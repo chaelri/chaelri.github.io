@@ -3084,7 +3084,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     // Opened only for a reply: once it is read, closed or answered, hide again right away.
     func settle() {
-        if model.peeking && model.replies.isEmpty && model.picker == nil { model.peeking = false; model.shut = true }
+        if model.peeking && model.replies.isEmpty && model.picker == nil && !model.hover { model.peeking = false; model.shut = true }
     }
 
     func close(_ reply: Reply) {
