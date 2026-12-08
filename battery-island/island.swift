@@ -507,6 +507,9 @@ enum CodexCLI {
                              NSHomeDirectory() + "/.local/bin/codex"]
         .first(where: FileManager.default.isExecutableFile(atPath:))
     static let tint = Color(red: 0.49, green: 0.71, blue: 1)
+    static let model = "gpt-6.2-sol"
+    static let modelLabel = "GPT-6.2 Sol"
+    static let fastPreference = "islandCodexFast"
 
     struct Window: Decodable {
         let usedPercent: Double
@@ -1481,6 +1484,7 @@ final class Coding: ObservableObject {
     @Published var codexChat: Viewing?
     @Published var codexMessages: [Message] = []
     @Published var codexQueue: [Message] = []
+    @Published var codexFast = UserDefaults.standard.object(forKey: CodexCLI.fastPreference) as? Bool ?? true
     @Published var codexStarted: Date?
     var codexThread: String?
     var codexProcess: Process?
@@ -1660,6 +1664,13 @@ struct ChatView: View {
                 Text(session.name).lineLimit(1)
                     .font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(.white)
                     .allowsHitTesting(false)
+                if session.codex {
+                    Text(CodexCLI.modelLabel + (model.codexFast ? " · Fast" : ""))
+                        .font(term(11))
+                        .foregroundStyle(accent)
+                        .lineLimit(1)
+                        .help("Type /fast to toggle Fast Mode for the next turn")
+                }
                 if let l = waiting {
                     Text(l.detail).lineLimit(1)
                         .font(.system(size: 11, weight: .medium, design: .rounded))
@@ -2923,6 +2934,13 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func sendCodex(_ text: String, images: [String]) {
+        if images.isEmpty && text == "/fast" {
+            model.codexFast.toggle()
+            UserDefaults.standard.set(model.codexFast, forKey: CodexCLI.fastPreference)
+            model.draft = ""
+            model.failed = false
+            return
+        }
         model.codexQueue.append(Message(id: UUID().uuidString, kind: .queued, text: text, images: images))
         model.draft = ""
         model.images = []
@@ -2933,7 +2951,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func startNextCodexTurn() {
         guard model.codexProcess == nil, let session = model.codexChat,
               let next = model.codexQueue.first else { return }
-        var arguments = ["exec"]
+        let serviceTier = model.codexFast ? "fast" : "default"
+        var arguments = ["-c", "model=\"\(CodexCLI.model)\"", "-c", "service_tier=\"\(serviceTier)\"", "exec"]
         if model.codexThread != nil { arguments.append("resume") }
         arguments.append("--json")
         for image in next.images { arguments += ["--image", image] }
