@@ -1007,6 +1007,18 @@ func ancestry(_ pid: Int) -> [Int] {
 // A chat left behind by an island that has since restarted: no parent, so nothing can type into it or close it.
 func orphan(_ pids: [Int]) -> Int? { pids.first.flatMap { ancestry($0).count == 1 ? $0 : nil } }
 
+// When no VS Code window answers, end the session here: hang up its shell so the tab goes too, then Claude itself.
+func endSession(_ pids: [Int]) {
+    guard let claude = pids.first.map({ pid_t($0) }) else { return }
+    if pids.count > 1 {
+        var name = [CChar](repeating: 0, count: 64)
+        proc_name(pid_t(pids[1]), &name, 64)
+        if ["zsh", "bash", "fish", "sh"].contains(String(cString: name)) { kill(pid_t(pids[1]), SIGHUP) }
+    }
+    kill(claude, SIGTERM)
+    DispatchQueue.main.asyncAfter(deadline: .now() + 2) { if kill(claude, 0) == 0 { kill(claude, SIGKILL) } }
+}
+
 func transcriptPath(_ session: Running) -> String { transcriptPath(cwd: session.cwd, id: session.sessionId) }
 func transcriptPath(cwd: String, id: String) -> String {
     let folder = String(cwd.map { $0.isASCII && ($0.isLetter || $0.isNumber) ? $0 : "-" })
@@ -1355,7 +1367,6 @@ final class Coding: ObservableObject {
     @Published var picker: (heading: String, picks: [Pick])?   // the past chats under the island
     var awaiting: (known: Set<String>, until: Date)?   // + pressed: open the session that turns up
     @Published var armed: (id: String, until: Date)?   // × pressed once: a second press closes the terminal
-    @Published var closeFailed: String?
     @Published var viewing: Viewing?   // the session whose conversation is open
     @Published var messages: [Message] = []
     @Published var live: [Live] = []
@@ -1994,7 +2005,6 @@ struct CodingView: View {
             if let r = chip.reply { dismiss(r) }
             return
         }
-        model.closeFailed = nil
         guard let armed = model.armed, armed.id == chip.id, armed.until > Date() else {
             model.armed = (chip.id, Date().addingTimeInterval(3))
             return
@@ -2008,7 +2018,7 @@ struct CodingView: View {
             return
         }
         let closed: (Bool) -> Void = { closed in
-            if !closed { model.closeFailed = chip.id; return }
+            if !closed { endSession(live.pids) }
             if model.viewing?.id == chip.id { closeChat() }
             if let r = chip.reply { dismiss(r) }
             model.hidden[chip.id] = Date().timeIntervalSince1970   // gone before the next read of the list
@@ -2037,8 +2047,8 @@ struct CodingView: View {
         let red = Color(red: 1.0, green: 0.42, blue: 0.36)
         out = out.map { chip in
             let asking = model.armed.map { $0.id == chip.id && $0.until > model.now } ?? false
-            if !asking && model.closeFailed != chip.id { return chip }
-            return Chip(id: chip.id, name: chip.name, status: asking ? "× again to close" : "Reload VS Code first",
+            if !asking { return chip }
+            return Chip(id: chip.id, name: chip.name, status: "× again to close",
                         color: red, busy: false, reply: chip.reply, live: chip.live)
         }
         return Array(out.filter { model.hidden[$0.id] == nil }.prefix(12))

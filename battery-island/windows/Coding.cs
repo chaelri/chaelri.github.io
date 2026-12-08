@@ -35,7 +35,7 @@ namespace Island
         readonly List<Sent> outbox = new List<Sent>();      // shown at once, until the transcript has it
         List<Message> messages = new List<Message>();
         Viewing viewing;
-        string composing, closeFailed, armedId;
+        string composing, armedId;
         DateTime armedUntil, heldUntil;
         (HashSet<string> known, DateTime until)? awaiting;
         bool newFailed, peeking, shut, failed, shown, hover, quitting;
@@ -478,12 +478,12 @@ namespace Island
         void End(Chip chip)
         {
             if (chip.Live == null) { if (chip.Reply != null) CloseReply(chip.Reply); Render(); return; }
-            closeFailed = null;
             if (!(armedId == chip.Id && armedUntil > DateTime.Now)) { armedId = chip.Id; armedUntil = DateTime.Now.AddSeconds(3); Render(); return; }
             armedId = null;
             Data.HandOff("close.json", new Dictionary<string, object> { { "pids", chip.Live.Pids } }, closed =>
             {
-                if (!closed) { closeFailed = chip.Id; Expire(() => closeFailed = null); Render(); return; }
+                // No VS Code window answered, so end the session here.
+                if (!closed) try { System.Diagnostics.Process.GetProcessById(chip.Live.Pids.First()).Kill(); } catch (Exception) { }
                 if (viewing?.Id == chip.Id) CloseChat();
                 if (chip.Reply != null) CloseReply(chip.Reply);
                 hidden[chip.Id] = Data.Now;   // gone before the next read of the list
@@ -510,8 +510,8 @@ namespace Island
             foreach (var chip in out_)
             {
                 var asking = armedId == chip.Id && armedUntil > DateTime.Now;
-                if (!asking && closeFailed != chip.Id) continue;
-                chip.Status = asking ? "× again to close" : "Reload VS Code first"; chip.Color = Ui.Red; chip.Busy = false;
+                if (!asking) continue;
+                chip.Status = "× again to close"; chip.Color = Ui.Red; chip.Busy = false;
             }
             return out_.Where(c => !hidden.ContainsKey(c.Id)).Take(12).ToList();
         }
