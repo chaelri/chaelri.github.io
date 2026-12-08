@@ -724,13 +724,13 @@ struct TagCursor: ViewModifier {
 }
 
 // Your message with each [Image #n] tag turned into a link to its picture.
-func tagged(_ message: Message) -> AttributedString {
-    var out = styled(unbroken(message.text)), from = out.startIndex
+func tagged(_ message: Message, accent: Color) -> AttributedString {
+    var out = styled(unbroken(message.text), accent: accent), from = out.startIndex
     for i in message.images.indices {
         guard let tag = out[from...].range(of: "\\[Image\\s#\\d+\\]", options: .regularExpression) else { break }
         out[tag].link = URL(string: "island-image:\(i)")
         out[tag].underlineStyle = .single
-        out[tag].foregroundColor = claudeOrange
+        out[tag].foregroundColor = accent
         from = tag.upperBound
     }
     return out
@@ -1012,9 +1012,10 @@ struct Rise: ViewModifier {
 
 struct MessageView: View {
     let message: Message
+    var accent = claudeOrange
 
     func prose(_ text: String) -> some View {
-        Text(styled(text)).font(term(12))
+        Text(styled(text, accent: accent)).font(term(12))
             .textSelection(.enabled)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -1033,10 +1034,10 @@ struct MessageView: View {
             HStack(spacing: 0) {
                 Spacer(minLength: 80)
                 VStack(alignment: .trailing, spacing: 4) {
-                    Text(tagged(message)).font(term(12))
+                    Text(tagged(message, accent: accent)).font(term(12))
                         .fixedSize(horizontal: false, vertical: true)
                         .foregroundStyle(.white)
-                        .tint(claudeOrange)
+                        .tint(accent)
                         .environment(\.openURL, OpenURLAction { url in
                             if let i = Int(url.absoluteString.dropFirst("island-image:".count)), message.images.indices.contains(i) { Viewer.show(message.images[i]) }
                             return .handled
@@ -1067,7 +1068,7 @@ struct MessageView: View {
             .padding(.top, 4)
         case .tool:
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Circle().fill(claudeOrange).frame(width: 6, height: 6)
+                Circle().fill(accent).frame(width: 6, height: 6)
                 mono(message.text, 0.75)
                 Spacer(minLength: 0)
             }
@@ -1479,10 +1480,11 @@ final class Coding: ObservableObject {
     @Published var codexVersion: String?
     @Published var codexChat: Viewing?
     @Published var codexMessages: [Message] = []
+    @Published var codexQueue: [Message] = []
     @Published var codexStarted: Date?
     var codexThread: String?
     var codexProcess: Process?
-    var codexInterrupted = false
+    @Published var codexInterrupted = false
     private var nextCodexFetch = Date.distantPast
     private var fetchingCodex = false
 
@@ -1609,12 +1611,13 @@ struct ChatView: View {
         }
         return model.live.first { $0.id == session.id && $0.state == "working" }
     }
-    var queued: [Message] { model.messages.filter { $0.kind == .queued } }
+    var accent: Color { session.codex ? CodexCLI.tint : claudeOrange }
+    var queued: [Message] { session.codex ? model.codexQueue : model.messages.filter { $0.kind == .queued } }
 
     // Esc in the terminal: Claude drops what it is doing and takes the queued messages.
     func skip() {
         if session.codex {
-            if let process = model.codexProcess, process.isRunning {
+            if !model.codexInterrupted, let process = model.codexProcess, process.isRunning {
                 model.codexInterrupted = true
                 process.interrupt()
             }
@@ -1631,17 +1634,18 @@ struct ChatView: View {
                 Text(queued.count > 3 ? "Queued next, \(queued.count - 3) more below these" : "Queued next")
                     .foregroundStyle(.white.opacity(0.6))
                 if working != nil {
-                    Button("Send now?  Ctrl+C", action: skip)
+                    Button(session.codex && model.codexInterrupted ? "Stopping…" : "Send now · Ctrl+C", action: skip)
                         .buttonStyle(.plain)
                         .foregroundStyle(.black)
                         .padding(.horizontal, 12)
                         .frame(height: 24)
-                        .background(Capsule().fill(claudeOrange))
+                        .background(Capsule().fill(accent))
+                        .disabled(session.codex && model.codexInterrupted)
                 }
             }
             .font(.system(size: 11, weight: .bold, design: .rounded))
             ForEach(queued.prefix(3)) { m in
-                Text(m.text).lineLimit(1)
+                Text(m.text.isEmpty ? "Image" : m.text).lineLimit(1)
                     .font(term(11)).foregroundStyle(.white.opacity(0.7))
                     .padding(.horizontal, 12).frame(height: 24)
                     .overlay(Capsule().stroke(.white.opacity(0.3), style: StrokeStyle(lineWidth: 1, dash: [4])))
@@ -1680,7 +1684,7 @@ struct ChatView: View {
                         let runs = Array(folded(model.messages).suffix(80))
                         ForEach(runs) { run in
                             if run.tools { ToolRun(messages: run.messages, live: working != nil && run.id == runs.last?.id) }
-                            else { MessageView(message: run.messages[0]) }
+                            else { MessageView(message: run.messages[0], accent: accent) }
                         }
                         ForEach(model.outbox.filter { $0.session == session.id }) { sent in
                             MessageView(message: Message(id: sent.id.uuidString, kind: .me, text: sent.text.isEmpty ? "Image" : sent.text))
@@ -1723,11 +1727,11 @@ struct ChatView: View {
                 let turn = turnSoFar(session.transcript)
                 let seconds = max(0, Int(model.now.timeIntervalSince1970 - (turn.start ?? l.at)))
                 let verbs = ["Spelunking", "Churning", "Brewing", "Cogitating", "Baking", "Cooking", "Crunching", "Clauding"]
-                let verb = session.codex ? "Thinking" : verbs[Int(turn.start ?? l.at) % verbs.count]
+                let verb = session.codex ? (model.codexInterrupted ? "Stopping" : "Thinking") : verbs[Int(turn.start ?? l.at) % verbs.count]
                 HStack(spacing: 8) {
-                    Spinner(size: 12, color: claudeOrange)
-                    Text(verb + "…").foregroundStyle(claudeOrange).fixedSize()
-                    Text(workingNote(seconds, turn.tokens, l.detail)).foregroundStyle(claudeOrange).lineLimit(1)
+                    Spinner(size: 12, color: accent)
+                    Text(verb + "…").foregroundStyle(accent).fixedSize()
+                    Text(workingNote(seconds, turn.tokens, l.detail)).foregroundStyle(accent).lineLimit(1)
                     Spacer(minLength: 0)
                 }
                 .font(term(12))
@@ -2262,6 +2266,7 @@ struct CodingView: View {
                                   pids: [], transcript: "", codex: true)
             model.codexChat = session
             model.codexMessages = []
+            model.codexQueue = []
             model.codexThread = nil
             view(session)
         } else {
@@ -2665,13 +2670,13 @@ struct CodingView: View {
 }
 
 // Inline markdown (bold, code) with the line breaks as written.
-func styled(_ text: String) -> AttributedString {
+func styled(_ text: String, accent: Color = claudeOrange) -> AttributedString {
     let text = text.replacingOccurrences(of: "(?m)^> ?", with: "", options: .regularExpression)
     var out = (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
         ?? AttributedString(text)
     for run in out.runs {
         if run.inlinePresentationIntent?.contains(.stronglyEmphasized) == true { out[run.range].foregroundColor = .white }
-        if run.inlinePresentationIntent?.contains(.code) == true { out[run.range].foregroundColor = claudeOrange }
+        if run.inlinePresentationIntent?.contains(.code) == true { out[run.range].foregroundColor = accent }
     }
     return out
 }
@@ -2918,11 +2923,20 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func sendCodex(_ text: String, images: [String]) {
-        guard model.codexProcess == nil, let session = model.codexChat else { return }
+        model.codexQueue.append(Message(id: UUID().uuidString, kind: .queued, text: text, images: images))
+        model.draft = ""
+        model.images = []
+        model.failed = false
+        startNextCodexTurn()
+    }
+
+    func startNextCodexTurn() {
+        guard model.codexProcess == nil, let session = model.codexChat,
+              let next = model.codexQueue.first else { return }
         var arguments = ["exec"]
         if model.codexThread != nil { arguments.append("resume") }
         arguments.append("--json")
-        for image in images { arguments += ["--image", image] }
+        for image in next.images { arguments += ["--image", image] }
         if let thread = model.codexThread { arguments.append(thread) }
         arguments.append("-")
         let input = Pipe(), output = Pipe()
@@ -2937,15 +2951,14 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             model.failed = true
             return
         }
-        model.draft = ""
-        model.images = []
+        model.codexQueue.removeFirst()
         model.failed = false
         model.codexProcess = child
         model.codexInterrupted = false
         model.codexStarted = Date()
-        addCodexMessage(.me, text.isEmpty ? "Image" : text, images: images)
+        addCodexMessage(.me, next.text.isEmpty ? "Image" : next.text, images: next.images)
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            try? input.fileHandleForWriting.write(contentsOf: Data(text.utf8))
+            try? input.fileHandleForWriting.write(contentsOf: Data(next.text.utf8))
             try? input.fileHandleForWriting.close()
             var buffer = Data()
             while true {
@@ -2969,7 +2982,9 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 }
                 self.model.codexProcess = nil
                 self.model.codexStarted = nil
+                self.model.codexInterrupted = false
                 self.model.refreshCodexUsage()
+                self.startNextCodexTurn()
             }
         }
     }
