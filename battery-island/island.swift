@@ -606,7 +606,25 @@ struct Reply: Decodable, Identifiable {
 struct Live: Decodable {
     let id: String; let state: String; let detail: String; let name: String; let folder: String
     let pids: [Int]; let transcript: String; let at: Double
+    var shells: Int? = nil   // Bash commands still running under the session
 }
+// Claude Code runs each Bash command in a shell that sources its snapshot. Ones older than
+// 10s count, so a quick command does not flash a note.
+func runningShells() -> [Int: Int] {
+    let ps = Process(), out = Pipe()
+    ps.executableURL = URL(fileURLWithPath: "/bin/ps")
+    ps.arguments = ["-Ao", "ppid=,etime=,command="]
+    ps.standardOutput = out
+    guard (try? ps.run()) != nil else { return [:] }
+    var count: [Int: Int] = [:]
+    for line in String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self).split(separator: "\n")
+    where line.contains("/.claude/shell-snapshots/") {
+        let parts = line.split(separator: " ", maxSplits: 2)
+        if parts.count == 3, let parent = Int(parts[0]), !parts[1].hasPrefix("00:0") { count[parent, default: 0] += 1 }
+    }
+    return count
+}
+func shellNote(_ count: Int) -> String { count == 1 ? "1 shell" : "\(count) shells" }
 struct Chip: Identifiable {
     let id: String; let name: String; let status: String; let color: Color
     let busy: Bool
@@ -1748,6 +1766,15 @@ struct ChatView: View {
                 .font(term(12))
                 .frame(height: 20)
             }
+            if let n = model.live.first(where: { $0.id == session.id })?.shells {
+                HStack(spacing: 8) {
+                    Image(systemName: "terminal")
+                    Text(shellNote(n) + " running in the background")
+                    Spacer(minLength: 0)
+                }
+                .font(term(12)).foregroundStyle(.white.opacity(0.6))
+                .frame(height: 20)
+            }
             if !queued.isEmpty { queueList }
             // Typed text plus Return into a permission prompt would answer it, so no box while one is up.
             if let ask = model.asks.first(where: { session.pids.contains($0.pid) }) {
@@ -2218,7 +2245,9 @@ struct CodingView: View {
         var out = model.live.map { l -> Chip in
             let reply = l.state == "idle" ? model.pending.first { $0.id == l.id } : nil
             return Chip(id: l.id, name: l.name,
-                        status: reply.map(done) ?? l.detail,
+                        status: l.shells.map { n in
+                            reply == nil && l.state == "idle" ? shellNote(n) + " running" : (reply.map(done) ?? l.detail) + " · " + shellNote(n)
+                        } ?? reply.map(done) ?? l.detail,
                         color: reply != nil ? green : l.state == "waiting" ? Color(red: 1.0, green: 0.76, blue: 0.28)
                             : l.state == "working" ? claudeOrange : Color.white.opacity(0.3),
                         busy: l.state == "working", reply: reply, live: l)
@@ -3088,6 +3117,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         for session in running where Headless.shared.owns([session.pid]) != nil && files.fileExists(atPath: transcriptPath(session)) {
             Headless.shared.remember(session.pid, session.sessionId)
         }
+        let shells = runningShells()
         model.live = running.sorted { $0.startedAt < $1.startedAt }.map { session in
             let path = transcriptPath(session)
             var info = known[session.sessionId] ?? (ancestry(session.pid), "", .distantPast)
@@ -3108,7 +3138,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             return Live(id: session.sessionId, state: state, detail: detail,
                         name: info.name.isEmpty ? hook?.name ?? "New chat" : info.name,
                         folder: session.cwd, pids: info.pids, transcript: path,
-                        at: (session.statusUpdatedAt ?? session.startedAt) / 1000)
+                        at: (session.statusUpdatedAt ?? session.startedAt) / 1000,
+                        shells: shells[session.pid])
         }
         for (id, when) in model.hidden where model.live.contains(where: { $0.id == id && $0.at > when + 1 }) {
             model.hidden[id] = nil
