@@ -1580,8 +1580,9 @@ struct ChatView: View {
                 ReplyField(model: model, send: send, cancel: close, open: nil, skip: skip)
             }
         }
-        .padding(24)
-        .background(alignment: .top) { DragHandle().frame(height: 56) }   // the padding above the title drags too
+        .padding([.horizontal, .bottom], 24)
+        .padding(.top, 12)   // the 32pt title row adds its own air
+        .background(alignment: .top) { DragHandle().frame(height: 44) }   // the padding above the title drags too
         .environment(\.colorScheme, .dark)
     }
 }
