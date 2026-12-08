@@ -909,6 +909,20 @@ struct ClaudeText: View {
     }
 }
 
+var freshReplies: Set<String> = []   // replies that arrived while the chat was open
+
+// A new reply fades up 6 points; ones already there when the chat opened stay put.
+final class Risen: ObservableObject { @Published var done = false }
+struct Rise: ViewModifier {
+    let id: String
+    @StateObject private var risen = Risen()   // @State needs Xcode's macro plugin
+    func body(content: Content) -> some View {
+        let waiting = !risen.done && freshReplies.contains(id)
+        content.opacity(waiting ? 0 : 1).offset(y: waiting ? 6 : 0)
+            .onAppear { withAnimation(.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.42)) { risen.done = true } }
+    }
+}
+
 struct MessageView: View {
     let message: Message
 
@@ -981,6 +995,7 @@ struct MessageView: View {
             ClaudeText(text: message.text)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
+            .modifier(Rise(id: message.id))
             }
     }
 }
@@ -2599,6 +2614,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let messages = history(session.transcript)
             DispatchQueue.main.async {
                 if self.model.viewing?.id == session.id && messages != self.model.messages {
+                    if !self.model.messages.isEmpty { freshReplies = Set(messages.map(\.id)).subtracting(self.model.messages.map(\.id)) }
                     self.model.messages = messages
                     self.model.outbox.removeAll { $0.session == session.id && copies(of: $0.text, in: messages) > $0.before }
                 }
@@ -2617,6 +2633,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             model.images = []
             model.failed = false
             model.messages = []
+            freshReplies = []
             readHistory = nil
             model.viewing = session
         }
