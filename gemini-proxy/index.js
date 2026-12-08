@@ -20,7 +20,7 @@ app.use(express.json({ limit: "10mb" }));
 app.use((req, res, next) => {
   res.set("Access-Control-Allow-Origin", "*");
   res.set("Access-Control-Allow-Methods", "POST, OPTIONS");
-  res.set("Access-Control-Allow-Headers", "Content-Type");
+  res.set("Access-Control-Allow-Headers", "Content-Type, Authorization");
   if (req.method === "OPTIONS") return res.status(204).send("");
   next();
 });
@@ -253,7 +253,26 @@ async function getDriveAccessToken() {
   return data.access_token;
 }
 
-app.post("/upload-drive", async (req, res) => {
+// Writing into Drive needs a signed-in owner. The token is checked with Firebase Auth itself.
+const DRIVE_OWNERS = ["charliecayno@gmail.com", "kasromantico@gmail.com"];
+async function requireOwner(req, res, next) {
+  const idToken = (req.get("authorization") || "").replace(/^Bearer /, "");
+  try {
+    const r = idToken && await fetch("https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=AIzaSyB8ahT56WbEUaGAymsRNNA-DrfZnUnWIwk", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ idToken }),
+    });
+    const user = r && r.ok ? (await r.json()).users?.[0] : null;
+    if (user?.emailVerified && DRIVE_OWNERS.includes(user.email)) return next();
+    res.status(401).json({ error: "sign in with an allowed account" });
+  } catch (e) {
+    console.error("owner check failed:", e);
+    res.status(503).json({ error: "could not check the sign-in" });
+  }
+}
+
+app.post("/upload-drive", requireOwner, async (req, res) => {
   try {
     const { filename, imageBase64, app: appKey } = req.body || {};
     if (!filename || !imageBase64) {
@@ -336,316 +355,6 @@ app.post("/upload-drive", async (req, res) => {
   } catch (e) {
     console.error("Upload error:", e);
     res.status(500).json({ error: e.message || "Upload failed" });
-  }
-});
-
-// ---------------------------------------------------------------------------
-// Wedding planning sheet — two-way sync for collaterals/details/
-// ---------------------------------------------------------------------------
-// The collaterals/details page asks Charlie + Karla to fill in cells from
-// their wedding sheet (SONGLIST, CHECKLIST, SUPPLIER'S LIST tabs). Two
-// endpoints back it:
-//   POST /sheets-update  → write a row's cells (web → sheet, instant)
-//   POST /sheets-read    → batch-get the same cells back (sheet → web, polled)
-//
-// Auth: separate refresh token with `spreadsheets` scope (the existing
-// DRIVE_OAUTH_* token only has `drive.file`, which can't see files the app
-// didn't create). Set up by gemini-proxy/setup-sheets-oauth.sh.
-//
-// Safelist below restricts which tab + column combinations can be written
-// or read. Anything else is rejected with 400.
-
-const WEDDING_SHEET_ID = "1AhowIveOjjVy73F6_x4c5ajsZXJE5wpu-tuLGQYIQzk";
-const SHEETS_QUOTA_PROJECT = "gen-lang-client-0614956024";
-
-const SHEET_ACCESS = {
-  "SONGLIST":        { cols: new Set(["B", "C"]) },
-  "CHECKLIST":       { cols: new Set(["C"]) },
-  "SUPPLIER'S LIST": { cols: new Set(["D", "E"]) },
-};
-
-function validateSheetItem(item) {
-  if (!item || typeof item !== "object") return "item missing";
-  const { tab, row, cols } = item;
-  const access = SHEET_ACCESS[tab];
-  if (!access) return `tab "${tab}" not in safelist`;
-  if (!Number.isInteger(row) || row < 1 || row > 500) return `row ${row} out of range`;
-  if (!Array.isArray(cols) || cols.length === 0 || cols.length > 4) return "cols must be 1-4";
-  for (const c of cols) {
-    if (typeof c !== "string" || !/^[A-Z]$/.test(c)) return `bad column "${c}"`;
-    if (!access.cols.has(c)) return `column ${c} not writable on ${tab}`;
-  }
-  return null;
-}
-
-function a1RangeFor(item) {
-  // Quote sheet names that have spaces/apostrophes; escape inner apostrophes
-  // per A1-notation rules ('SUPPLIER''S LIST'!D3).
-  const escaped = item.tab.replace(/'/g, "''");
-  const tabPart = /[\s']/.test(item.tab) ? `'${escaped}'` : escaped;
-  const start = `${item.cols[0]}${item.row}`;
-  const end   = `${item.cols[item.cols.length - 1]}${item.row}`;
-  return item.cols.length === 1 ? `${tabPart}!${start}` : `${tabPart}!${start}:${end}`;
-}
-
-let sheetsTokenCache = { token: null, expiresAt: 0 };
-async function getSheetsAccessToken() {
-  if (sheetsTokenCache.token && Date.now() < sheetsTokenCache.expiresAt - 60_000) {
-    return sheetsTokenCache.token;
-  }
-  const cid  = process.env.SHEETS_OAUTH_CLIENT_ID;
-  const csec = process.env.SHEETS_OAUTH_CLIENT_SECRET;
-  const rt   = process.env.SHEETS_OAUTH_REFRESH_TOKEN;
-  if (!cid || !csec || !rt) {
-    throw new Error("Sheets OAuth not configured. Run gemini-proxy/setup-sheets-oauth.sh.");
-  }
-  const r = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      client_id: cid,
-      client_secret: csec,
-      refresh_token: rt,
-      grant_type: "refresh_token",
-    }),
-  });
-  if (!r.ok) {
-    throw new Error(`Sheets OAuth refresh failed (${r.status}): ${(await r.text()).slice(0, 200)}`);
-  }
-  const data = await r.json();
-  sheetsTokenCache = {
-    token: data.access_token,
-    expiresAt: Date.now() + (data.expires_in || 3600) * 1000,
-  };
-  return data.access_token;
-}
-
-function sheetsHeaders(token) {
-  return {
-    Authorization: `Bearer ${token}`,
-    "x-goog-user-project": SHEETS_QUOTA_PROJECT,
-  };
-}
-
-function normalizeSheetLabel(s) {
-  return String(s || "").trim().replace(/\s+/g, " ").toLowerCase();
-}
-
-// Read column A of `tab` and return every non-blank row as { label, row } in
-// sheet order. The browser uses this to keep its label→row map fresh; the
-// /sheets-update + /sheets-delete-row endpoints also use it to resolve a
-// label to a current row even if the sheet was edited mid-flight.
-async function fetchColumnA(token, tab) {
-  const escaped = tab.replace(/'/g, "''");
-  const tabRef = /[\s']/.test(tab) ? `'${escaped}'` : escaped;
-  const url = `https://sheets.googleapis.com/v4/spreadsheets/${WEDDING_SHEET_ID}/values/${encodeURIComponent(`${tabRef}!A1:A500`)}`;
-  const r = await fetch(url, { headers: sheetsHeaders(token) });
-  if (!r.ok) throw new Error(`column A read failed: ${r.status}`);
-  const j = await r.json();
-  const out = [];
-  (j.values || []).forEach((cells, i) => {
-    const v = (cells[0] || "").toString();
-    if (v.trim()) out.push({ label: v, row: i + 1 });
-  });
-  return out;
-}
-
-// Find every row whose column-A label matches `label` (case- and
-// whitespace-insensitive). May return 0, 1, or more rows.
-async function findRowsByLabel(token, tab, label) {
-  const entries = await fetchColumnA(token, tab);
-  const norm = normalizeSheetLabel(label);
-  return entries.filter((e) => normalizeSheetLabel(e.label) === norm).map((e) => e.row);
-}
-
-// Resolve { row, label } → an actual row in the sheet. When `label` is
-// provided we look it up live so a row-drift between browser fetch and write
-// can't cause us to clobber the wrong cell. When the label is ambiguous
-// (e.g. "SHOES" appears twice in CHECKLIST), we prefer the match closest to
-// the provided `row` hint. Falls back to the raw `row` if no label given or
-// no match found (so empty-A continuation rows like SDE slots 2-4 still work).
-async function resolveRow(token, tab, { row, label }) {
-  if (label) {
-    const matches = await findRowsByLabel(token, tab, label);
-    if (matches.length === 1) return matches[0];
-    if (matches.length > 1 && Number.isInteger(row)) {
-      matches.sort((a, b) => Math.abs(a - row) - Math.abs(b - row));
-      return matches[0];
-    }
-    if (matches.length === 0 && !Number.isInteger(row)) {
-      throw new Error(`label "${label}" not found in ${tab}`);
-    }
-  }
-  return row;
-}
-
-let _sheetIdCache = null;
-async function getSheetIdMap(token) {
-  if (_sheetIdCache) return _sheetIdCache;
-  const url = `https://sheets.googleapis.com/v4/spreadsheets/${WEDDING_SHEET_ID}?fields=sheets.properties(sheetId,title)`;
-  const r = await fetch(url, { headers: sheetsHeaders(token) });
-  if (!r.ok) throw new Error(`spreadsheets.get failed: ${r.status}`);
-  const j = await r.json();
-  const map = {};
-  for (const s of j.sheets || []) {
-    map[s.properties.title] = s.properties.sheetId;
-  }
-  _sheetIdCache = map;
-  return map;
-}
-
-// Return label→row mappings for every tracked tab. Browser polls this on each
-// tick so it always knows the current row for every label.
-app.post("/sheets-labels", async (_req, res) => {
-  try {
-    const token = await getSheetsAccessToken();
-    const labels = {};
-    for (const tab of Object.keys(SHEET_ACCESS)) {
-      const entries = await fetchColumnA(token, tab);
-      // For ambiguous labels (e.g. SHOES, PERFUME in CHECKLIST) we return
-      // every match so the browser can pick by closest-row.
-      const byLabel = {};
-      for (const { label, row } of entries) {
-        const key = label;
-        (byLabel[key] = byLabel[key] || []).push(row);
-      }
-      labels[tab] = byLabel;
-    }
-    res.json({ labels });
-  } catch (e) {
-    console.error("sheets-labels error:", e);
-    res.status(500).json({ error: e.message || "sheets-labels failed" });
-  }
-});
-
-// Delete a single row in the sheet. Body: { tab, row?, label? }
-// At least one of `row` and `label` must be given. Uses Sheets batchUpdate
-// with a deleteDimension request so subsequent rows shift up.
-app.post("/sheets-delete-row", async (req, res) => {
-  try {
-    const { tab, row, label } = req.body || {};
-    const access = SHEET_ACCESS[tab];
-    if (!access) return res.status(400).json({ error: `tab "${tab}" not in safelist` });
-    if (!Number.isInteger(row) && !label) {
-      return res.status(400).json({ error: "row or label required" });
-    }
-    const token = await getSheetsAccessToken();
-    const resolved = await resolveRow(token, tab, { row, label });
-    if (!Number.isInteger(resolved) || resolved < 2 || resolved > 500) {
-      return res.status(400).json({ error: "could not resolve a valid row to delete" });
-    }
-    const sheetMap = await getSheetIdMap(token);
-    const sheetId = sheetMap[tab];
-    if (sheetId == null) return res.status(500).json({ error: `sheetId for "${tab}" not found` });
-    const url = `https://sheets.googleapis.com/v4/spreadsheets/${WEDDING_SHEET_ID}:batchUpdate`;
-    const r = await fetch(url, {
-      method: "POST",
-      headers: { ...sheetsHeaders(token), "Content-Type": "application/json" },
-      body: JSON.stringify({
-        requests: [{
-          deleteDimension: {
-            range: {
-              sheetId,
-              dimension: "ROWS",
-              startIndex: resolved - 1, // 0-indexed, inclusive
-              endIndex: resolved,        // 0-indexed, exclusive
-            },
-          },
-        }],
-      }),
-    });
-    if (!r.ok) {
-      const text = await r.text();
-      return res.status(502).json({ error: `delete failed (${r.status}): ${text.slice(0, 300)}` });
-    }
-    res.json({ deletedRow: resolved, tab });
-  } catch (e) {
-    console.error("sheets-delete-row error:", e);
-    res.status(500).json({ error: e.message || "sheets-delete-row failed" });
-  }
-});
-
-// Write one row's cells. Body: { tab, row, cols, values, label? }
-//   values is a 1D array of strings matching cols.length.
-//   If `label` is supplied we look it up in column A so we still hit the
-//   right cell even if the sheet's row numbering has drifted since the
-//   browser last refreshed.
-app.post("/sheets-update", async (req, res) => {
-  try {
-    const { tab, row, cols, values, label } = req.body || {};
-    const err = validateSheetItem({ tab, row, cols });
-    if (err) return res.status(400).json({ error: err });
-    if (!Array.isArray(values) || values.length !== cols.length) {
-      return res.status(400).json({ error: "values must be a 1D array matching cols.length" });
-    }
-    for (const v of values) {
-      if (typeof v !== "string") return res.status(400).json({ error: "values must be strings" });
-      if (v.length > 2000) return res.status(400).json({ error: "value too long (>2000 chars)" });
-    }
-    const token = await getSheetsAccessToken();
-    const resolvedRow = await resolveRow(token, tab, { row, label });
-    if (!Number.isInteger(resolvedRow)) {
-      return res.status(404).json({ error: `could not resolve a row (label="${label || "?"}", row=${row})` });
-    }
-    const range = a1RangeFor({ tab, row: resolvedRow, cols });
-    const url = `https://sheets.googleapis.com/v4/spreadsheets/${WEDDING_SHEET_ID}/values/${encodeURIComponent(range)}?valueInputOption=USER_ENTERED`;
-    const r = await fetch(url, {
-      method: "PUT",
-      headers: { ...sheetsHeaders(token), "Content-Type": "application/json" },
-      body: JSON.stringify({ values: [values] }),
-    });
-    if (!r.ok) {
-      const text = await r.text();
-      console.error("Sheets update failed:", r.status, text);
-      return res.status(502).json({ error: `Sheets update failed (${r.status}): ${text.slice(0, 300)}` });
-    }
-    const j = await r.json();
-    res.json({ updatedRange: j.updatedRange, updatedCells: j.updatedCells, resolvedRow });
-  } catch (e) {
-    console.error("sheets-update error:", e);
-    res.status(500).json({ error: e.message || "sheets-update failed" });
-  }
-});
-
-// Batch-read multiple cells. Body: { items: [{ tab, row, cols }, ...] }
-// Returns: { results: [{ tab, row, cols, values: [...] }, ...] } in input order.
-app.post("/sheets-read", async (req, res) => {
-  try {
-    const { items } = req.body || {};
-    if (!Array.isArray(items) || items.length === 0) {
-      return res.status(400).json({ error: "items array required" });
-    }
-    if (items.length > 200) {
-      return res.status(400).json({ error: "too many items (>200)" });
-    }
-    for (const it of items) {
-      const err = validateSheetItem(it);
-      if (err) return res.status(400).json({ error: err });
-    }
-    const ranges = items.map(a1RangeFor);
-    const token  = await getSheetsAccessToken();
-    const qs = ranges.map((r) => `ranges=${encodeURIComponent(r)}`).join("&");
-    const url = `https://sheets.googleapis.com/v4/spreadsheets/${WEDDING_SHEET_ID}/values:batchGet?${qs}`;
-    const r = await fetch(url, { headers: sheetsHeaders(token) });
-    if (!r.ok) {
-      const text = await r.text();
-      console.error("Sheets read failed:", r.status, text);
-      return res.status(502).json({ error: `Sheets read failed (${r.status}): ${text.slice(0, 300)}` });
-    }
-    const j = await r.json();
-    const valueRanges = j.valueRanges || [];
-    const results = items.map((it, i) => {
-      const vr = valueRanges[i];
-      const row = vr?.values?.[0] || [];
-      // Pad with "" so the array length always matches cols (Sheets trims
-      // trailing empties from the response).
-      const values = it.cols.map((_, k) => typeof row[k] === "string" ? row[k] : "");
-      return { tab: it.tab, row: it.row, cols: it.cols, values };
-    });
-    res.json({ results });
-  } catch (e) {
-    console.error("sheets-read error:", e);
-    res.status(500).json({ error: e.message || "sheets-read failed" });
   }
 });
 

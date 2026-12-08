@@ -5,6 +5,7 @@
 // Folder: https://drive.google.com/drive/folders/1IJWFdaSe8xSuqK-FJEJjMzhyqnOBQNhW
 
 import { blobToBase64 } from "./export.js";
+import { ownerIdToken } from "../../money/id-token.js";
 
 export const COLLATERALS_FOLDER_URL =
   "https://drive.google.com/drive/folders/1IJWFdaSe8xSuqK-FJEJjMzhyqnOBQNhW";
@@ -26,7 +27,7 @@ export async function uploadPngBlob(blob, filename) {
   const base64 = await blobToBase64(blob);
   const r = await fetch(`${PROXY}/upload-drive`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${await ownerIdToken()}` },
     body: JSON.stringify({ filename, imageBase64: base64, app: "collaterals" }),
   });
   if (!r.ok) {

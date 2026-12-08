@@ -717,7 +717,10 @@ async function uploadToDrive() {
 
   const r = await fetch(DRIVE_UPLOAD_URL, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${await (await import("../money/id-token.js")).ownerIdToken()}`,
+    },
     body: JSON.stringify({ filename, imageBase64 }),
   });
   if (!r.ok) {
