@@ -117,6 +117,9 @@ def main():
     from summary import summarise
     try:
         d = json.load(sys.stdin.buffer)  # utf-8 on Windows too
+        # Codex chats display their own replies, including the chat built into Island.
+        if d.get('turn_id') or str(d.get('model', '')).startswith('gpt'):
+            return
         title, msg = summarise(d)
     except Exception:
         d, title, msg = {}, 'CLAUDE REPLIED!', 'New response.'

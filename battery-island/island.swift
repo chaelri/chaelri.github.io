@@ -2200,10 +2200,16 @@ struct CodingView: View {
     let view: (Viewing) -> Void
     let sendChat: () -> Void
     let closeChat: () -> Void
+    let endCodexChat: () -> Void
     static let chatHeight: CGFloat = 440
-    // × on a session's chip closes its terminal, on the second press. Other chips are just dismissed.
+    func armedToClose(_ id: String) -> Bool {
+        model.armed.map { $0.id == id && $0.until > model.now } ?? false
+    }
+
+    // Session chips close on the second press. Reply-only chips are dismissed.
     func end(_ chip: Chip) {
-        guard let live = chip.live else {
+        let isCodex = model.codexChat?.id == chip.id
+        if !isCodex && chip.live == nil {
             if let r = chip.reply { dismiss(r) }
             return
         }
@@ -2212,6 +2218,8 @@ struct CodingView: View {
             return
         }
         model.armed = nil
+        if isCodex { endCodexChat(); return }
+        guard let live = chip.live else { return }
         if let pid = Headless.shared.owns(live.pids) {
             Headless.shared.close(pid)
             if model.viewing?.id == chip.id { closeChat() }
@@ -2229,13 +2237,15 @@ struct CodingView: View {
         else { handOff("close.json", ["pids": live.pids], done: closed) }
     }
 
-    // One chip per open session, oldest first so they stay put. Replies from anything else (Codex) follow.
+    // One chip per open session, oldest first so they stay put. Reply-only chips follow.
     var chips: [Chip] {
         if model.codexSelected {
             guard let session = model.codexChat else { return [] }
             let busy = model.codexStarted != nil
-            return [Chip(id: session.id, name: session.name, status: busy ? "Thinking" : "Idle",
-                         color: busy ? CodexCLI.tint : .white.opacity(0.3), busy: busy, reply: nil,
+            let asking = armedToClose(session.id)
+            let color = asking ? Color(red: 1, green: 0.42, blue: 0.36) : busy ? CodexCLI.tint : .white.opacity(0.3)
+            return [Chip(id: session.id, name: session.name, status: asking ? "× again to close" : busy ? "Thinking" : "Idle",
+                         color: color, busy: busy && !asking, reply: nil,
                          live: nil)]
         }
         let green = Color(red: 0.30, green: 0.87, blue: 0.47)
@@ -2257,8 +2267,7 @@ struct CodingView: View {
         }
         let red = Color(red: 1.0, green: 0.42, blue: 0.36)
         out = out.map { chip in
-            let asking = model.armed.map { $0.id == chip.id && $0.until > model.now } ?? false
-            if !asking { return chip }
+            if !armedToClose(chip.id) { return chip }
             return Chip(id: chip.id, name: chip.name, status: "× again to close",
                         color: red, busy: false, reply: chip.reply, live: chip.live)
         }
@@ -2268,7 +2277,6 @@ struct CodingView: View {
     // With no sessions the + sits in the top strip, not in a row of its own.
     var gridShown: Bool { dropped && !chips.isEmpty }
     var chipsHeight: CGFloat {
-        if dropped && model.codexSelected { return 56 }
         return gridShown ? CGFloat((chips.count + 4) / 4) * 48 + 8 : 0
     }
     // Closed with no sessions there is no right ear, so the black sits off centre by half an ear.
@@ -2314,41 +2322,6 @@ struct CodingView: View {
         }
     }
 
-    var codexPanel: some View {
-        HStack(spacing: 8) {
-            Button {
-                if let session = model.codexChat { view(session) } else { newChat() }
-            } label: {
-                HStack(spacing: 8) {
-                    Image(nsImage: agentLogo(codex: true)).resizable().scaledToFit()
-                        .frame(width: 14, height: 14)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(model.codexChat?.name ?? "New chat").bold()
-                        Text(model.codexStarted == nil ? "Idle" : "Thinking").foregroundStyle(.secondary)
-                    }
-                    .lineLimit(1)
-                    Spacer(minLength: 0)
-                }
-                .font(.system(size: 12, design: .rounded))
-                .padding(.horizontal, 12)
-                .frame(width: (width - 56) / 4, height: 40)
-                .background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 13))
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            Button(action: newChat) {
-                Image(systemName: "plus").font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(CodexCLI.tint).frame(width: 40, height: 40)
-                    .background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 13))
-            }
-            .buttonStyle(.plain)
-            .help("New Codex chat")
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 16)
-        .frame(height: 56)
-    }
-
     func providerTab(_ name: String, codex: Bool) -> some View {
         let selected = model.codexSelected == codex
         return Button {
@@ -2391,26 +2364,28 @@ struct CodingView: View {
     // The square + that follows the last card.
     var newTile: some View {
         HStack(spacing: 8) {
-        Button(action: newChat) {
-            Image(systemName: "plus").font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(claudeOrange)
-                .frame(width: 40, height: 40)
-                .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.12)))
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .help("New session")
-        .accessibilityLabel("New session")
-        Button(action: recent) {
-            Image(systemName: "clock.arrow.circlepath").font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(claudeOrange)
-                .frame(width: 40, height: 40)
-                .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.12)))
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .help("Past chats")
-        .accessibilityLabel("Past chats")
+            Button(action: newChat) {
+                Image(systemName: "plus").font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(providerTint)
+                    .frame(width: 40, height: 40)
+                    .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.12)))
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("New session")
+            .accessibilityLabel("New session")
+            if !model.codexSelected {
+                Button(action: recent) {
+                    Image(systemName: "clock.arrow.circlepath").font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(claudeOrange)
+                        .frame(width: 40, height: 40)
+                        .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.12)))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("Past chats")
+                .accessibilityLabel("Past chats")
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -2480,14 +2455,16 @@ struct CodingView: View {
     var chipGrid: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
             ForEach(chips) { chip in
+                let codex = model.codexSelected
                 HStack(spacing: 0) {
                     Button {
-                        view(Viewing(id: chip.id, name: chip.name, folder: chip.reply?.folder ?? chip.live?.folder ?? "",
+                        view(model.codexChat.flatMap { $0.id == chip.id ? $0 : nil }
+                             ?? Viewing(id: chip.id, name: chip.name, folder: chip.reply?.folder ?? chip.live?.folder ?? "",
                                      pids: chip.live?.pids ?? chip.reply?.pids ?? [],
                                      transcript: chip.reply?.transcript ?? chip.live?.transcript ?? ""))
                     } label: {
                         HStack(spacing: 8) {
-                            if chip.busy { Spinner(size: 10) }
+                            if chip.busy { Spinner(size: 10, color: codex ? CodexCLI.tint : claudeOrange) }
                             else { Circle().fill(chip.color).frame(width: 7, height: 7).frame(width: 10) }
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(chip.name).lineLimit(1)
@@ -2509,7 +2486,7 @@ struct CodingView: View {
                             .frame(width: 28, height: 28)
                             .contentShape(Rectangle())
                     }
-                    .accessibilityLabel(chip.live == nil ? "Dismiss" : "Close session")
+                    .accessibilityLabel(chip.live == nil && !codex ? "Dismiss" : "Close session")
                 }
                 .buttonStyle(.plain)
                 .frame(height: 40)
@@ -2616,19 +2593,21 @@ struct CodingView: View {
                     Spacer(minLength: 0)
                     HStack(spacing: 10) {
                         // Stays mounted while tucked, so both buttons ride the spring instead of popping in.
-                        if chips.isEmpty && !model.codexSelected {
+                        if chips.isEmpty {
                             HStack(spacing: 10) {
-                                Button(action: recent) {
-                                    Image(systemName: "clock.arrow.circlepath").font(.system(size: 11, weight: .bold)).foregroundStyle(claudeOrange)
-                                        .frame(width: 22, height: 22)
-                                        .background(Circle().fill(.white.opacity(0.12)))
-                                        .contentShape(Circle())
+                                if !model.codexSelected {
+                                    Button(action: recent) {
+                                        Image(systemName: "clock.arrow.circlepath").font(.system(size: 11, weight: .bold)).foregroundStyle(claudeOrange)
+                                            .frame(width: 22, height: 22)
+                                            .background(Circle().fill(.white.opacity(0.12)))
+                                            .contentShape(Circle())
+                                    }
+                                    .buttonStyle(.plain)
+                                    .help("Past chats")
+                                    .accessibilityLabel("Past chats")
                                 }
-                                .buttonStyle(.plain)
-                                .help("Past chats")
-                                .accessibilityLabel("Past chats")
                                 Button(action: newChat) {
-                                    Image(systemName: "plus").font(.system(size: 12, weight: .bold)).foregroundStyle(claudeOrange)
+                                    Image(systemName: "plus").font(.system(size: 12, weight: .bold)).foregroundStyle(providerTint)
                                         .frame(width: 22, height: 22)
                                         .background(Circle().fill(.white.opacity(0.12)))
                                         .contentShape(Circle())
@@ -2662,9 +2641,7 @@ struct CodingView: View {
                 if model.shown {
                     VStack(spacing: 4) {
                         // Stays mounted while tucked, so it rides the island's spring instead of popping in.
-                        if dropped && model.codexSelected {
-                            codexPanel
-                        } else if !chips.isEmpty {
+                        if !chips.isEmpty {
                             chipGrid.opacity(dropped ? 1 : 0).offset(y: dropped ? 0 : -12)
                                 .allowsHitTesting(dropped).accessibilityHidden(!dropped)
                         }
@@ -2830,6 +2807,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             }
         } closeChat: { [weak self] in
             self?.closeChat()
+        } endCodexChat: { [weak self] in
+            self?.endCodexChat()
         }
         Headless.shared.onAsk = { [weak self] ask in
             guard let self = self else { return }
@@ -3008,7 +2987,6 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             try? input.fileHandleForWriting.write(contentsOf: Data(next.text.utf8))
             try? input.fileHandleForWriting.close()
             var buffer = Data()
-            var completed = false
             while true {
                 let chunk = output.fileHandleForReading.availableData
                 if chunk.isEmpty { break }
@@ -3017,21 +2995,19 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     let line = buffer.prefix(upTo: newline)
                     buffer.removeSubrange(...newline)
                     guard let event = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any] else { continue }
-                    if event["type"] as? String == "turn.completed" { completed = true }
-                    DispatchQueue.main.async { [weak self] in self?.readCodexEvent(event) }
+                    DispatchQueue.main.async { [weak self] in
+                        guard let self, self.model.codexChat?.id == session.id else { return }
+                        self.readCodexEvent(event)
+                    }
                 }
             }
             child.waitUntilExit()
-            let succeeded = completed && child.terminationStatus == 0
             DispatchQueue.main.async { [weak self] in
                 guard let self, self.model.codexChat?.id == session.id else { return }
                 if self.model.codexInterrupted {
                     self.addCodexMessage(.ended, "Turn interrupted")
                 } else if child.terminationStatus != 0 && self.model.codexMessages.last?.kind != .failed {
                     self.addCodexMessage(.failed, "Codex exited before completing the turn.")
-                }
-                if succeeded && !self.model.codexInterrupted {
-                    self.playReplySound()
                 }
                 self.model.codexProcess = nil
                 self.model.codexStarted = nil
@@ -3043,8 +3019,12 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func addCodexMessage(_ kind: Message.Kind, _ text: String, images: [String] = []) {
-        model.codexMessages.append(Message(id: UUID().uuidString, kind: kind, text: text, images: images))
-        if model.viewing?.codex == true { model.messages = model.codexMessages }
+        let message = Message(id: UUID().uuidString, kind: kind, text: text, images: images)
+        model.codexMessages.append(message)
+        if model.viewing?.codex == true {
+            if kind == .claude { freshReplies = [message.id] }
+            model.messages = model.codexMessages
+        }
     }
 
     func readCodexEvent(_ event: [String: Any]) {
@@ -3061,12 +3041,27 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     addCodexMessage(.result, output)
                 }
             }
+        case "turn.completed":
+            if !model.codexInterrupted { playReplySound(delay: 0) }
         case "turn.failed":
             let error = event["error"] as? [String: Any]
             addCodexMessage(.failed, error?["message"] as? String ?? "Codex could not complete the turn.")
         default:
             break
         }
+    }
+
+    func endCodexChat() {
+        let process = model.codexProcess
+        if model.viewing?.codex == true { closeChat() }
+        model.codexChat = nil
+        model.codexMessages = []
+        model.codexQueue = []
+        model.codexThread = nil
+        model.codexStarted = nil
+        model.codexInterrupted = false
+        model.codexProcess = nil
+        if let process, process.isRunning { process.terminate() }
     }
 
     func closeChat() {
@@ -3186,12 +3181,12 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if model.draft.isEmpty && model.images.isEmpty { model.composing = nil }
     }
 
-    func playReplySound(title: String = "") {
+    func playReplySound(title: String = "", delay: TimeInterval = 0.4) {
         let file = title.hasPrefix("HEADS") ? "/System/Library/Sounds/Hero.aiff"
             : title.hasPrefix("QUESTION") ? "/System/Library/Sounds/Funk.aiff"
             : "/System/Library/PrivateFrameworks/ToneLibrary.framework/Versions/A/Resources/AlertTones/EncoreInfinitum/Droplet-EncoreInfinitum.caf"
-        // Draw the finished turn before playing the alert.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+        // Inbox alerts allow time for their notification to draw.
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
             guard let self else { return }
             self.ding = NSSound(contentsOfFile: file, byReference: true)
             self.ding?.play()
