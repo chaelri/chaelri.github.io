@@ -123,7 +123,10 @@
             <h2>Interviews</h2>
             <button id="btn-new-record" class="v2-primary"><span class="material-icons">add</span>New interview</button>
           </div>
-          <input id="v2-find" class="v2-input" type="search" placeholder="Find a guard or detachment" aria-label="Find a guard or detachment" autocomplete="off" />
+          <div class="v2-find-row">
+            <input id="v2-find" class="v2-input" type="search" placeholder="Find a guard or detachment" aria-label="Find a guard or detachment" autocomplete="off" />
+            <select id="v2-sort" class="v2-input" aria-label="Sort guards"><option value="az">A to Z</option><option value="za">Z to A</option><option value="new">Newest first</option><option value="old">Oldest first</option></select>
+          </div>
           <div id="record-list"></div>
         </div>
       </aside>

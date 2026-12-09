@@ -138,3 +138,26 @@ body{background:var(--paper)!important;color:var(--ink)}
  .v2-card #section-nav{padding:8px 8px 8px 16px}
  .v2-card .section-nav-item{min-height:44px}
 }
+
+/* ===== compact guard cards: count pill instead of a progress bar ===== */
+.v2-count{display:none;font-style:normal}
+#record-list{gap:4px}
+#record-list .v2-card{position:relative}
+#record-list .v2-progress>span:first-child,#record-list .v2-progress>small{display:none}
+#record-list .v2-count{display:inline-flex;align-items:center;justify-content:center;min-width:44px;height:28px;padding:0 8px;border-radius:99px;background:var(--soft);color:var(--pri);font-size:12px;font-weight:700}
+#record-list .v2-count.full{background:var(--pri);color:#fff}
+#record-list .v2-open-record{flex-direction:row;align-items:center;gap:8px;padding:8px 16px;min-height:60px}
+#record-list .v2-progress{width:auto;flex:none}
+#record-list .v2-who small{font-size:13px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#record-list .v2-card .btn-delete-record{position:absolute;right:8px;top:8px;width:32px;height:32px;margin:0;background:#fff;opacity:0;transition:opacity .15s}
+#record-list .v2-card:hover .btn-delete-record,#record-list .v2-card .btn-delete-record:focus-visible{opacity:1}
+#record-list .v2-card:hover .v2-count{opacity:0}
+@media (hover:none),(max-width:1023.98px){
+ #record-list .v2-card .btn-delete-record{opacity:1}
+ #record-list .v2-card:hover .v2-count{opacity:1}
+ #record-list .v2-open-record{padding-right:48px}
+ #record-list .v2-count{position:absolute;right:48px;top:16px}
+}
+.v2-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:50vh;color:var(--muted);font-size:19px}
+.v2-empty .material-icons{font-size:48px}
+.v2-find-row{display:flex;gap:8px}.v2-find-row .v2-input{flex:1;min-width:0}.v2-find-row select.v2-input{flex:none;width:136px;padding:0 8px;cursor:pointer}

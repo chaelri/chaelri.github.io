@@ -20,14 +20,16 @@ function v2Done(r) {
 }
 const v2Name = (r, i) => (r.fullName && r.fullName.trim()) || `Record #${String(i + 1).padStart(4, '0')}`;
 
+let v2Collapsed = false; // desktop: tapping the open guard again closes it
 let v2Rise = true; // cards rise in once per screen, never on a click or keystroke
 const v2Desk = () => innerWidth >= 1024;
 renderRecordList = () => {
   const list = v2$('record-list'), home = v2$('v2-interview'), secs = v2$('col-sections');
   const q = v2$('v2-find').value.trim().toLowerCase();
   const rows = records.map((r, i) => ({ r, i }))
-    .filter(({ r, i }) => !q || `${v2Name(r, i)} ${r.detachment || ''}`.toLowerCase().includes(q))
-    .reverse();
+    .filter(({ r, i }) => !q || `${v2Name(r, i)} ${r.detachment || ''}`.toLowerCase().includes(q));
+  const sort = v2$('v2-sort').value, byName = (a, b) => v2Name(a.r, a.i).localeCompare(v2Name(b.r, b.i), undefined, { sensitivity: 'base' });
+  rows.sort(sort === 'az' ? byName : sort === 'za' ? (a, b) => byName(b, a) : sort === 'old' ? (a, b) => a.i - b.i : (a, b) => b.i - a.i);
   const shape = rows.map(x => x.i).join(',') + `|${records.length > 1}|${q}`;
   const parts = r => { const n = v2Done(r).filter(Boolean).length; return [n, n === SECTIONS.length ? 'Complete' : `${n} of ${SECTIONS.length} parts`]; };
   if (list.dataset.shape !== shape) {
@@ -36,9 +38,9 @@ renderRecordList = () => {
     list.innerHTML = rows.map(({ r, i }, k) => {
       const [n, label] = parts(r);
       return `<div class="v2-card" data-idx="${i}" style="--i:${Math.min(k, 8)}">
-        <button class="v2-open-record" data-idx="${i}">
+        <button class="v2-open-record" data-idx="${i}" title="${escHtml(r.detachment || '')}">
           <span class="v2-who"><b>${escHtml(v2Name(r, i))}</b><small>${escHtml(r.detachment || 'No detachment yet')}</small></span>
-          <span class="v2-progress"><span><i style="width:${n / SECTIONS.length * 100}%"></i></span><small>${label}</small></span>
+          <span class="v2-progress"><span><i style="width:${n / SECTIONS.length * 100}%"></i></span><small>${label}</small><em class="v2-count${n === SECTIONS.length ? ' full' : ''}">${n}/${SECTIONS.length}</em></span>
         </button>
         ${records.length > 1 ? `<button class="btn-delete-record" data-idx="${i}" title="Delete" aria-label="Delete ${escHtml(v2Name(r, i))}"><span class="material-icons">delete_outline</span></button>` : ''}
       </div>`;
@@ -59,9 +61,12 @@ renderRecordList = () => {
       card.querySelector('.v2-who small').textContent = r.detachment || 'No detachment yet';
       card.querySelector('.v2-progress i').style.width = `${n / SECTIONS.length * 100}%`;
       card.querySelector('.v2-progress small').textContent = label;
+      const em = card.querySelector('.v2-count');
+      em.textContent = `${n}/${SECTIONS.length}`;
+      em.classList.toggle('full', n === SECTIONS.length);
     });
   }
-  const open = v2Desk() || v2$('panel-container').classList.contains('v2-open');
+  const open = (v2Desk() || v2$('panel-container').classList.contains('v2-open')) && !v2Collapsed;
   list.querySelectorAll('.v2-card').forEach(c => c.classList.toggle('active', open && +c.dataset.idx === activeRecordIdx));
   // Desktop: the open guard shows its sections right inside its card. Phone: strip above the form.
   const card = list.querySelector('.v2-card.active');
@@ -69,6 +74,14 @@ renderRecordList = () => {
   if (secs.parentElement !== spot) spot.appendChild(secs);
 };
 function v2Open(i) {
+  if (v2Desk() && !v2Collapsed && i === activeRecordIdx) {
+    v2Collapsed = true;
+    v2$('form-content').dataset.tag = '';
+    renderRecordList();
+    renderFormSection();
+    return;
+  }
+  v2Collapsed = false;
   activeRecordIdx = i;
   activeSectionId = 'guard-info';
   renderAll();
@@ -77,11 +90,15 @@ function v2Open(i) {
   requestAnimationFrame(() => document.querySelector('.v2-card.active')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
 }
 const v2AddRecord = addRecord;
-addRecord = () => { if (!isEditor) return; v2$('v2-find').value = ''; v2AddRecord(); setMobilePanel('form'); };
+addRecord = () => { if (!isEditor) return; v2Collapsed = false; v2$('v2-find').value = ''; v2AddRecord(); setMobilePanel('form'); };
 
 // ─── Interview screen ───
 const v2Section = renderFormSection;
 renderFormSection = () => {
+  if (v2Collapsed && v2Desk()) {
+    v2$('form-content').innerHTML = '<div class="v2-empty"><span class="material-icons">touch_app</span><p>Pick a guard on the left</p></div>';
+    return;
+  }
   v2Section();
   const r = records[activeRecordIdx];
   if (!r) return;
@@ -192,6 +209,8 @@ function v2Picker(r, field) {
   inp.focus();
 }
 
+v2$('v2-sort').value = localStorage.getItem('gei_sort') || 'az';
+v2$('v2-sort').addEventListener('change', () => { localStorage.setItem('gei_sort', v2$('v2-sort').value); renderRecordList(); });
 v2$('v2-find').addEventListener('input', renderRecordList);
 v2$('v2-back').addEventListener('click', () => { renderRecordList(); setMobilePanel('records'); });
 // Switching company returns to its list.
@@ -210,3 +229,4 @@ switchCompany = id => {
 };
 
 addEventListener('resize', renderRecordList);
+
