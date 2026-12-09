@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Guard Exit Interview Tracker (new look)</title>
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg" />
+  <link rel="shortcut icon" href="../favicon.svg" />
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Google Material Icons -->
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet" />
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Firebase Realtime Database + Auth -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+
+  <!-- xlsx-js-style for colored Excel export -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+  <!-- Custom Styles -->
+  <link rel="stylesheet" href="../style.css" />
+  <link rel="stylesheet" href="v2.css" />
+</head>
+<body class="bg-slate-100 min-h-screen flex flex-col readonly-mode">
+
+  <!-- ===== SPLASH SCREEN ===== -->
+  <div id="splash-screen">
+    <div id="splash-content">
+      <span class="material-icons" id="splash-icon">shield</span>
+      <div id="splash-company-name">New Manela</div>
+      <div id="splash-subtitle">Guard Exit Interview Tracker</div>
+      <div id="splash-dots"><span></span><span></span><span></span></div>
+    </div>
+  </div>
+
+  <!-- ===== HEADER ===== -->
+  <header id="app-header" class="fixed top-0 left-0 right-0 z-50 bg-blue-900 text-white shadow-lg">
+    <div id="header-inner" class="flex items-center justify-between px-4 py-3 gap-4">
+      <!-- Left: Title -->
+      <div class="flex items-center gap-3 min-w-0">
+        <span class="material-icons text-2xl text-blue-300 flex-shrink-0">shield</span>
+        <div class="min-w-0">
+          <h1 class="text-base font-bold leading-tight truncate">Guard Exit Interview Tracker</h1>
+          <p id="header-subtitle" class="text-xs text-blue-300 font-medium">0 completed · 1 total</p>
+        </div>
+      </div>
+
+      <!-- Company Tabs -->
+      <div id="header-company-tabs" class="flex items-center gap-1 bg-blue-800 rounded-lg p-1">
+        <button id="btn-company-manela" class="company-tab active-company px-3 py-1 rounded text-sm font-semibold flex items-center gap-1">
+          <span class="material-icons text-sm">business</span> New Manela
+        </button>
+        <button id="btn-company-moriah" class="company-tab px-3 py-1 rounded text-sm font-semibold flex items-center gap-1">
+          <span class="material-icons text-sm">business</span> New Moriah
+        </button>
+      </div>
+
+      <div class="hidden md:flex items-center flex-shrink-0">
+        <div id="auth-control" class="flex items-center"></div>
+      </div>
+    </div>
+    <!-- Mobile auth control (visible on mobile only, sits below header row) -->
+    <div id="auth-control-mobile" class="md:hidden flex justify-end px-4 pb-2"></div>
+    <!-- Read-only banner (only visible when body has .readonly-mode) -->
+    <div id="readonly-banner">
+      <span class="material-icons">visibility</span>
+      <span>View only — sign in as an authorized editor to make changes</span>
+    </div>
+  </header>
+
+  <!-- ===== MAIN CONTENT ===== -->
+  <nav id="v2-side" aria-label="Main">
+        <button id="btn-form-view" class="header-tab active-tab px-3 py-1.5 rounded text-sm font-medium flex items-center gap-1">
+          <span class="material-icons text-base">edit_note</span>
+          <span >Interviews</span>
+        </button>
+        <button id="btn-summary-view" class="header-tab px-3 py-1.5 rounded text-sm font-medium flex items-center gap-1">
+          <span class="material-icons text-base">bar_chart</span>
+          <span >Summary</span>
+        </button>
+        <button id="btn-table-view" class="header-tab px-3 py-1.5 rounded text-sm font-medium flex items-center gap-1">
+          <span class="material-icons text-base">table_view</span>
+          <span >Table</span>
+        </button>
+        <button id="btn-export-csv" class="px-3 py-1.5 rounded text-sm font-medium flex items-center gap-1 bg-emerald-700 hover:bg-emerald-600 transition-colors">
+          <span class="material-icons text-base">table_chart</span>
+          <span >Export Excel</span>
+        </button>
+        <button id="btn-settings" class="header-settings-btn px-2 py-1.5 rounded text-sm font-medium flex items-center justify-center" title="Detachments">
+          <span class="material-icons text-base">apartment</span><span>Detachments</span>
+        </button>
+  </nav>
+
+  <main class="flex-1 overflow-hidden" id="main-content">
+
+    <!-- FORM VIEW -->
+    <div id="form-view" class="flex h-form-view">
+
+      <!-- Mobile breadcrumb nav bar (hidden on desktop) -->
+      <div id="mobile-form-nav" class="mobile-form-nav">
+        <button id="mobile-back-btn" class="mobile-back-btn">
+          <span class="material-icons" style="font-size:18px">arrow_back_ios_new</span>
+          <span id="mobile-back-label">Records</span>
+        </button>
+        <span id="mobile-breadcrumb" class="mobile-breadcrumb-title"></span>
+        <span style="width:72px"></span>
+      </div>
+
+      <!-- Panel container: flex on desktop, slide-panels on mobile -->
+      <div id="panel-container" class="flex flex-1 overflow-hidden">
+
+      <aside id="col-records">
+        <div class="v2-wrap">
+          <div class="v2-title">
+            <h2>Interviews</h2>
+            <button id="btn-new-record" class="v2-primary"><span class="material-icons">add</span>New interview</button>
+          </div>
+          <input id="v2-find" class="v2-input" type="search" placeholder="Find a guard or detachment" aria-label="Find a guard or detachment" autocomplete="off" />
+          <div id="record-list"></div>
+        </div>
+      </aside>
+
+      <div id="v2-interview">
+        <div class="v2-bar">
+          <button id="v2-back"><span class="material-icons">arrow_back</span>All interviews</button>
+          <strong id="v2-name"></strong>
+          <span>Saves by itself</span>
+        </div>
+        <nav id="col-sections"><div id="section-nav"></div></nav>
+        <section id="col-form"><div id="form-content"></div></section>
+      </div>
+
+      </div><!-- /panel-container -->
+    </div>
+
+    <!-- DETACHMENTS VIEW -->
+    <div id="det-view" class="hidden overflow-y-auto h-form-view">
+      <div class="v2-wrap">
+        <div class="v2-title"><h2>Detachments</h2><span id="v2-det-count"></span></div>
+        <form id="v2-det-form" autocomplete="off">
+          <input id="detachment-search-input" class="v2-input" type="search" placeholder="Type a name to find it or add it" aria-label="Find or add a detachment" />
+          <button id="v2-det-add" class="v2-primary" type="submit" disabled><span class="material-icons">add</span>Add</button>
+        </form>
+        <div id="detachment-manager-list" class="detachment-list"></div>
+      </div>
+    </div>
+
+    <!-- SUMMARY VIEW (hidden by default) -->
+    <div id="summary-view" class="hidden overflow-y-auto h-form-view p-4 lg:p-6">
+      <div id="summary-content" class="max-w-5xl mx-auto"></div>
+    </div>
+
+    <!-- TABLE VIEW (hidden by default) -->
+    <div id="table-view" class="hidden h-form-view flex flex-col">
+      <div id="table-toolbar" class="flex items-center gap-3 px-4 py-2 bg-white border-b border-slate-200 flex-shrink-0"></div>
+      <div id="table-scroll" class="flex-1 overflow-auto">
+        <div id="table-content"></div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Mobile bottom nav (hidden on desktop) -->
+  <nav id="mobile-bottom-nav" class="mobile-bottom-nav">
+    <button class="mobile-nav-btn active-mobile-nav" id="mobile-nav-form">
+      <span class="material-icons">edit_note</span>
+      <span>Interviews</span>
+    </button>
+    <button class="mobile-nav-btn" id="mobile-nav-summary">
+      <span class="material-icons">bar_chart</span>
+      <span>Summary</span>
+    </button>
+    <button class="mobile-nav-btn" id="mobile-nav-table">
+      <span class="material-icons">table_view</span>
+      <span>Table</span>
+    </button>
+    <button class="mobile-nav-btn" id="mobile-nav-export">
+      <span class="material-icons">table_chart</span>
+      <span>Export</span>
+    </button>
+    <button class="mobile-nav-btn mobile-nav-editor-only" id="mobile-nav-settings">
+      <span class="material-icons">apartment</span>
+      <span>Detachments</span>
+    </button>
+  </nav>
+
+  <!-- Shared datalist for detachment typeaheads (populated dynamically) -->
+  <datalist id="detachment-options"></datalist>
+
+  <script src="../app.js"></script>
+  <script src="v2.js"></script>
+</body>
+</html>

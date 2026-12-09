@@ -85,3 +85,6 @@ Non-editors: view-only, create/delete/edit hidden, inputs disabled.
 ## Storage Keys (localStorage)
 - `exit_interview_records_manela`, `exit_interview_records_moriah`
 - `exit_interview_active_company`
+
+## New look (v2, 2026-12-09)
+`v2/` is a redesign being reviewed. It loads `../app.js` + `../style.css` and only replaces screens (`v2/v2.js`, `v2/v2.css`); same live data. The original page is unchanged. Changes to globals in `app.js` must be checked against `v2/v2.js` overrides. Push to both repos.
