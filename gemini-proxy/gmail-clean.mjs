@@ -89,7 +89,8 @@ async function cmdAuth(f) {
   url.searchParams.set("scope", SCOPES);
   url.searchParams.set("access_type", "offline");
   url.searchParams.set("prompt", "consent");
-  if (f.login_hint) url.searchParams.set("login_hint", f.login_hint);
+  const hint = f.login_hint || (f.account === "karla" ? "kasromantico@gmail.com" : "");
+  if (hint) url.searchParams.set("login_hint", hint);
 
   console.log(`\nSign in as the ${f.account} account. If the browser does not open:\n`);
   console.log(url.toString() + "\n");
