@@ -1987,14 +1987,6 @@ struct ReplyField: View {
                         }
                     }
                     .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.14)))
-                if let open = open {
-                    Button("Open", action: open)
-                        .buttonStyle(.plain)
-                        .font(.system(size: 12, weight: .bold, design: .rounded))
-                        .foregroundStyle(claudeOrange)
-                        .padding(.horizontal, 8)
-                        .frame(height: 28)
-                }
             }
         }
     }
