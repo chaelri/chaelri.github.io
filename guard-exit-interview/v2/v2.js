@@ -20,30 +20,61 @@ function v2Done(r) {
 }
 const v2Name = (r, i) => (r.fullName && r.fullName.trim()) || `Record #${String(i + 1).padStart(4, '0')}`;
 
+let v2Rise = true; // cards rise in once per screen, never on a click or keystroke
+const v2Desk = () => innerWidth >= 1024;
 renderRecordList = () => {
-  const list = v2$('record-list');
+  const list = v2$('record-list'), home = v2$('v2-interview'), secs = v2$('col-sections');
   const q = v2$('v2-find').value.trim().toLowerCase();
   const rows = records.map((r, i) => ({ r, i }))
     .filter(({ r, i }) => !q || `${v2Name(r, i)} ${r.detachment || ''}`.toLowerCase().includes(q))
     .reverse();
-  list.innerHTML = rows.map(({ r, i }) => {
-    const n = v2Done(r).filter(Boolean).length, all = SECTIONS.length;
-    return `<div class="v2-card" style="--i:${Math.min(rows.findIndex(x => x.i === i), 8)}">
-      <button class="v2-open-record" data-idx="${i}">
-        <span class="v2-who"><b>${escHtml(v2Name(r, i))}</b><small>${escHtml(r.detachment || 'No detachment yet')}</small></span>
-        <span class="v2-progress"><span><i style="width:${n / all * 100}%"></i></span><small>${n === all ? 'Complete' : `${n} of ${all} parts`}</small></span>
-      </button>
-      ${records.length > 1 ? `<button class="btn-delete-record" data-idx="${i}" title="Delete" aria-label="Delete ${escHtml(v2Name(r, i))}"><span class="material-icons">delete_outline</span></button>` : ''}
-    </div>`;
-  }).join('') || `<p class="v2-none">No one matches “${escHtml(q)}”.</p>`;
-  list.querySelectorAll('.v2-open-record').forEach(b => b.onclick = () => v2Open(+b.dataset.idx));
-  list.querySelectorAll('.btn-delete-record').forEach(b => b.onclick = () => confirmDelete(+b.dataset.idx));
+  const shape = rows.map(x => x.i).join(',') + `|${records.length > 1}|${q}`;
+  const parts = r => { const n = v2Done(r).filter(Boolean).length; return [n, n === SECTIONS.length ? 'Complete' : `${n} of ${SECTIONS.length} parts`]; };
+  if (list.dataset.shape !== shape) {
+    // The set of guards changed: rebuild. Park the sections strip first so it survives.
+    if (secs.parentElement !== home) home.appendChild(secs);
+    list.innerHTML = rows.map(({ r, i }, k) => {
+      const [n, label] = parts(r);
+      return `<div class="v2-card" data-idx="${i}" style="--i:${Math.min(k, 8)}">
+        <button class="v2-open-record" data-idx="${i}">
+          <span class="v2-who"><b>${escHtml(v2Name(r, i))}</b><small>${escHtml(r.detachment || 'No detachment yet')}</small></span>
+          <span class="v2-progress"><span><i style="width:${n / SECTIONS.length * 100}%"></i></span><small>${label}</small></span>
+        </button>
+        ${records.length > 1 ? `<button class="btn-delete-record" data-idx="${i}" title="Delete" aria-label="Delete ${escHtml(v2Name(r, i))}"><span class="material-icons">delete_outline</span></button>` : ''}
+      </div>`;
+    }).join('') || `<p class="v2-none">No one matches “${escHtml(q)}”.</p>`;
+    list.dataset.shape = shape;
+    list.querySelectorAll('.v2-open-record').forEach(b => b.onclick = () => v2Open(+b.dataset.idx));
+    list.querySelectorAll('.btn-delete-record').forEach(b => b.onclick = () => confirmDelete(+b.dataset.idx));
+    if (v2Rise) {
+      v2Rise = false;
+      list.classList.add('rise');
+      setTimeout(() => list.classList.remove('rise'), 900);
+    }
+  } else {
+    // Same guards: just patch the text, so nothing flashes while typing or clicking.
+    rows.forEach(({ r, i }) => {
+      const card = list.querySelector(`.v2-card[data-idx="${i}"]`), [n, label] = parts(r);
+      card.querySelector('.v2-who b').textContent = v2Name(r, i);
+      card.querySelector('.v2-who small').textContent = r.detachment || 'No detachment yet';
+      card.querySelector('.v2-progress i').style.width = `${n / SECTIONS.length * 100}%`;
+      card.querySelector('.v2-progress small').textContent = label;
+    });
+  }
+  const open = v2Desk() || v2$('panel-container').classList.contains('v2-open');
+  list.querySelectorAll('.v2-card').forEach(c => c.classList.toggle('active', open && +c.dataset.idx === activeRecordIdx));
+  // Desktop: the open guard shows its sections right inside its card. Phone: strip above the form.
+  const card = list.querySelector('.v2-card.active');
+  const spot = v2Desk() && card ? card : home;
+  if (secs.parentElement !== spot) spot.appendChild(secs);
 };
 function v2Open(i) {
   activeRecordIdx = i;
   activeSectionId = 'guard-info';
   renderAll();
   setMobilePanel('form');
+  v2$('col-form').scrollTop = 0;
+  requestAnimationFrame(() => document.querySelector('.v2-card.active')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
 }
 const v2AddRecord = addRecord;
 addRecord = () => { if (!isEditor) return; v2$('v2-find').value = ''; v2AddRecord(); setMobilePanel('form'); };
@@ -70,8 +101,8 @@ renderFormSection = () => {
     v2$('col-form').scrollTop = 0;
   };
   v2$('form-content').appendChild(btn);
-  // Replay the rise only when the section changes, not on every re-render.
-  const tag = `${activeRecordIdx}:${activeSectionId}`, box = v2$('form-content');
+  // Rise only when a different guard opens; switching sections inside one stays still.
+  const tag = `${activeRecordIdx}`, box = v2$('form-content');
   if (box.dataset.tag !== tag) {
     box.dataset.tag = tag;
     box.animate([{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: 360, easing: 'cubic-bezier(.2,.8,.2,1)' });
@@ -86,7 +117,7 @@ switchView = view => {
   v2$('det-view').classList.toggle('hidden', view !== 'det');
   v2$('btn-settings').classList.toggle('active-tab', view === 'det');
   v2$('mobile-nav-settings').classList.toggle('active-mobile-nav', view === 'det');
-  if (view === 'form') renderRecordList();
+  if (view === 'form') { v2Rise = true; v2$('record-list').dataset.shape = ''; renderRecordList(); }
   if (view === 'det') v2Detachments();
   const el = v2$(view === 'form' ? 'form-view' : `${view}-view`);
   el.animate([{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.2,.8,.2,1)' });
@@ -170,7 +201,12 @@ switchCompany = id => {
   v2Company(id);
   setTimeout(() => {
     v2$('v2-find').value = v2$('detachment-search-input').value = '';
+    v2Rise = true;
+    v2$('record-list').dataset.shape = '';
+    renderRecordList();
     setMobilePanel('records');
     if (currentView === 'det') v2Detachments();
   }, 450);
 };
+
+addEventListener('resize', renderRecordList);

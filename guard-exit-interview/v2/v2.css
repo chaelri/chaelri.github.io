@@ -41,7 +41,8 @@ body{background:var(--paper)!important;color:var(--ink)}
 
 /* list */
 #record-list{display:flex;flex-direction:column;gap:8px}
-.v2-card{display:flex;align-items:center;background:#fff;border:1px solid var(--line);border-radius:13px;transition:border-color .15s,box-shadow .15s;animation:v2rise .4s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i) * 50ms)}
+.v2-card{display:flex;align-items:center;background:#fff;border:1px solid var(--line);border-radius:13px;transition:border-color .15s,box-shadow .15s;}
+#record-list.rise .v2-card{animation:v2rise .4s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i) * 50ms)}
 .v2-card:hover{border-color:var(--pri-2);box-shadow:0 4px 16px rgb(17 26 51/.08)}
 .v2-open-record{flex:1;min-width:0;display:flex;align-items:center;gap:24px;padding:16px;min-height:80px;text-align:left;border-radius:13px}
 .v2-who{flex:1;min-width:0}.v2-who b{display:block;font-size:19px;font-weight:700}.v2-who small{display:block;font-size:15px;color:var(--muted)}
@@ -115,3 +116,25 @@ body{background:var(--paper)!important;color:var(--ink)}
 @media (min-width:768px) and (max-width:1023.98px){#auth-control-mobile{display:none}}
 /* undo the old three-panel phone slide from ../style.css */
 #panel-container #col-sections,#panel-container #col-form{position:relative!important;inset:auto!important;transform:none!important;width:auto!important;height:auto!important}
+
+/* ===== desktop: the guard list stays visible, the open guard shows its sections inside its card ===== */
+.v2-card.active{border-color:var(--pri-2);box-shadow:0 0 0 2px var(--pri-2)}
+.v2-card.active .v2-who b{color:var(--pri)}
+@media (min-width:1024px){
+ #panel-container{display:grid!important;grid-template-columns:376px 1fr}
+ #col-records{position:static;transform:none!important;visibility:visible!important;overflow:auto;background:#fff;border-right:1px solid var(--line)}
+ #v2-interview{position:static;transform:none!important;visibility:visible!important;min-height:0;min-width:0;grid-template-columns:minmax(0,1fr);grid-template-rows:1fr;grid-template-areas:"form"}
+ .v2-bar{display:none}
+ #v2-interview>#col-sections{display:none}
+ .v2-wrap{padding:24px 16px;max-width:none}
+ .v2-title h2{font-size:24px}
+ .v2-title .v2-primary{min-height:44px;padding:0 16px}
+ .v2-open-record{flex-direction:column;align-items:stretch;gap:8px;min-height:0}
+ .v2-progress{width:100%}.v2-progress small{text-align:left}
+ .v2-who b{font-size:16px}.v2-who small{font-size:15px}
+ .v2-card{flex-wrap:wrap}
+ .v2-card .btn-delete-record{align-self:flex-start;margin-top:8px}
+ .v2-card #col-sections{flex-basis:100%;border:0;background:none;overflow:visible;border-top:1px solid var(--line)}
+ .v2-card #section-nav{padding:8px 8px 8px 16px}
+ .v2-card .section-nav-item{min-height:44px}
+}
