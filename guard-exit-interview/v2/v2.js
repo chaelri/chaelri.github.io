@@ -230,3 +230,46 @@ switchCompany = id => {
 
 addEventListener('resize', renderRecordList);
 
+
+// ─── Summary: big number + list ───
+renderSummaryCharts = function () {
+  const container = v2$('summary-content');
+  let div = v2$('summary-charts');
+  if (!div) { div = document.createElement('div'); div.id = 'summary-charts'; container.appendChild(div); }
+  const done = getFilteredCompleted();
+  const badge = v2$('summary-count-badge');
+  if (badge) badge.innerHTML = `<strong>${done.length}</strong> record${done.length !== 1 ? 's' : ''}`;
+  updateResetButtonState();
+
+  const now = new Date();
+  const months = Array.from({ length: 6 }, (_, k) => {
+    const d = new Date(now.getFullYear(), now.getMonth() - 5 + k, 1);
+    const y = d.getFullYear(), m = d.getMonth() + 1;
+    const n = done.filter(r => { const x = new Date(String(r.dateOfExit)); return !isNaN(x) && x.getUTCFullYear() === y && x.getUTCMonth() + 1 === m; }).length;
+    return { n, name: d.toLocaleString('default', { month: 'short' }) };
+  });
+  const maxM = Math.max(...months.map(m => m.n), 1);
+  const busiest = months.reduce((a, b) => (b.n > a.n ? b : a), months[0]);
+
+  const factors = done.map(r => r.mainExitFactor).filter(Boolean);
+  const top = factors.length ? mode(factors) : '';
+  const topN = top ? factors.filter(f => f === top).length : 0;
+  const rec = done.filter(r => r.wouldRecommend);
+  const recYes = rec.filter(r => r.wouldRecommend === 'Yes').length;
+  const trust = done.flatMap(r => TRUST_FIELDS.map(f => r[`ti_${key(f)}`]).filter(v => v != null));
+  const avgTrust = trust.length ? (trust.reduce((a, b) => a + b, 0) / trust.length).toFixed(1) : '';
+  const safe = done.filter(r => r.safeToSpeak);
+  const safeYes = safe.filter(r => r.safeToSpeak === 'Yes').length;
+
+  const item = (t, s, tag, cls) => `<div class="v2s-li"><div><b>${t}</b><br><span>${s}</span></div><span class="v2s-tag ${cls}">${tag}</span></div>`;
+  div.innerHTML = `<div class="v2s">
+    <div class="v2s-hero"><div><span class="v2s-lbl">Completed exits</span><div class="v2s-num">${done.length}</div><p>${escHtml(summaryPeriod.detachment || 'All detachments')}</p></div>
+      <div class="v2s-bars">${months.map(m => `<div><b>${m.n || ''}</b><i style="height:${Math.round(m.n / maxM * 64)}px" class="${m.n && m === busiest ? 'top' : ''}"></i><span>${m.name}</span></div>`).join('')}</div></div>
+    <div class="v2s-card">
+      ${item('Main reason', top ? `Most cited exit factor, ${topN} of ${done.length}` : 'No exit factor recorded yet', top ? escHtml(top) : 'No data', 'up')}
+      ${item('Busiest month', 'Exits in the last 6 months', busiest.n ? `${busiest.name}, ${busiest.n}` : 'No data', 'in')}
+      ${item('Would recommend', rec.length ? `${recYes} of ${rec.length} guards` : 'Not answered yet', rec.length ? Math.round(recYes / rec.length * 100) + '%' : 'No data', 'ok')}
+      ${item('Average trust', 'Across all trust fields', avgTrust ? avgTrust + ' / 5' : 'No data', 'in')}
+      ${item('Safe to speak up', 'Supervision section', safe.length ? `Yes, ${safeYes} of ${safe.length}` : 'No data', 'ok')}
+    </div></div>`;
+};
