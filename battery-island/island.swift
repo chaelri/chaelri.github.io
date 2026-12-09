@@ -678,6 +678,26 @@ func turnSoFar(_ path: String) -> (start: Double?, tokens: Int) {
     }
     return (nil, tokens.values.reduce(0, +))
 }
+// The conversation's size so far: everything the last reply read, plus what it wrote. Cached until the file grows.
+var contextCache: [String: (size: UInt64, tokens: Int)] = [:]
+func contextTokens(_ path: String) -> Int {
+    guard !path.isEmpty, let file = FileHandle(forReadingAtPath: path) else { return 0 }
+    defer { try? file.close() }
+    let end = (try? file.seekToEnd()) ?? 0
+    if let hit = contextCache[path], hit.size == end { return hit.tokens }
+    try? file.seek(toOffset: end > 300_000 ? end - 300_000 : 0)
+    var total = 0
+    for line in String(decoding: (try? file.readToEnd()) ?? Data(), as: UTF8.self).split(separator: "\n").reversed() {
+        guard line.contains("\"output_tokens\""),
+              let row = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
+              row["isSidechain"] as? Bool != true, row["type"] as? String == "assistant",
+              let u = (row["message"] as? [String: Any])?["usage"] as? [String: Any] else { continue }
+        total = ["input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens", "output_tokens"].reduce(0) { $0 + (u[$1] as? Int ?? 0) }
+        break
+    }
+    contextCache[path] = (end, total)
+    return total
+}
 // "(18s · ↓ 1.7k tokens · thinking)"
 func workingNote(_ seconds: Int, _ tokens: Int, _ detail: String) -> String {
     var parts = [seconds < 60 ? "\(seconds)s" : "\(seconds / 60)m \(seconds % 60)s"]
@@ -1682,6 +1702,11 @@ struct ChatView: View {
                 Text(session.name).lineLimit(1)
                     .font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(.white)
                     .allowsHitTesting(false)
+                if !session.codex, case let n = contextTokens(session.transcript), n > 0 {
+                    Text(n < 1000 ? "\(n) tokens" : String(format: "%.1fk tokens", Double(n) / 1000))
+                        .font(term(11)).foregroundStyle(.white.opacity(0.5)).lineLimit(1)
+                        .allowsHitTesting(false)
+                }
                 if session.codex {
                     Text(CodexCLI.modelLabel + (model.codexFast ? " · Fast" : ""))
                         .font(term(11))
