@@ -1759,8 +1759,20 @@ struct ChatView: View {
                             else { MessageView(message: run.messages[0], accent: accent) }
                         }
                         ForEach(model.outbox.filter { $0.session == session.id }) { sent in
-                            MessageView(message: Message(id: sent.id.uuidString, kind: .me, text: sent.text.isEmpty ? "Image" : sent.text))
-                                .opacity(0.6)
+                            VStack(alignment: .trailing, spacing: 4) {
+                                MessageView(message: Message(id: sent.id.uuidString, kind: .me, text: sent.text.isEmpty ? "Image" : sent.text))
+                                    .opacity(0.6)
+                                if working != nil {
+                                    Button("Send now", action: skip)
+                                        .buttonStyle(.plain)
+                                        .font(.system(size: 11, weight: .bold, design: .rounded))
+                                        .foregroundStyle(.black)
+                                        .padding(.horizontal, 12)
+                                        .frame(height: 24)
+                                        .background(Capsule().fill(accent))
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .trailing)
                         }
                         Color.clear.frame(height: 1).id("end")
                     }
