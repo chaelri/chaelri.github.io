@@ -241,35 +241,43 @@ renderSummaryCharts = function () {
   if (badge) badge.innerHTML = `<strong>${done.length}</strong> record${done.length !== 1 ? 's' : ''}`;
   updateResetButtonState();
 
-  const now = new Date();
+  // trend = the 6 months ending at the latest exit date (or this month if there are none)
+  const dts = done.map(r => new Date(String(r.dateOfExit))).filter(x => !isNaN(x));
+  const last = dts.length ? new Date(Math.max(...dts)) : new Date();
   const months = Array.from({ length: 6 }, (_, k) => {
-    const d = new Date(now.getFullYear(), now.getMonth() - 5 + k, 1);
+    const d = new Date(last.getUTCFullYear(), last.getUTCMonth() - 5 + k, 1);
     const y = d.getFullYear(), m = d.getMonth() + 1;
-    const n = done.filter(r => { const x = new Date(String(r.dateOfExit)); return !isNaN(x) && x.getUTCFullYear() === y && x.getUTCMonth() + 1 === m; }).length;
-    return { n, name: d.toLocaleString('default', { month: 'short' }) };
+    const n = dts.filter(x => x.getUTCFullYear() === y && x.getUTCMonth() + 1 === m).length;
+    return { n, name: d.toLocaleString('default', { month: 'short' }) + (m === 1 || k === 0 ? ' ' + String(y).slice(2) : '') };
   });
   const maxM = Math.max(...months.map(m => m.n), 1);
   const busiest = months.reduce((a, b) => (b.n > a.n ? b : a), months[0]);
 
+  // main reason = Main Factor if filled in, else the exit-reason category most guards ticked
   const factors = done.map(r => r.mainExitFactor).filter(Boolean);
-  const top = factors.length ? mode(factors) : '';
-  const topN = top ? factors.filter(f => f === top).length : 0;
+  let top = factors.length ? mode(factors) : '', topN = top ? factors.filter(f => f === top).length : 0, topSub = 'Most cited main exit factor';
+  if (!top) {
+    const cats = EXIT_REASON_CATEGORIES.map(c => ({ label: c.label, n: done.filter(r => c.items.some(l => r[`er_${key(l)}`] === true)).length }));
+    const best = cats.reduce((a, b) => (b.n > a.n ? b : a), { n: 0 });
+    if (best.n) { top = best.label; topN = best.n; topSub = 'Most ticked exit reason'; }
+  }
   const rec = done.filter(r => r.wouldRecommend);
   const recYes = rec.filter(r => r.wouldRecommend === 'Yes').length;
   const trust = done.flatMap(r => TRUST_FIELDS.map(f => r[`ti_${key(f)}`]).filter(v => v != null));
   const avgTrust = trust.length ? (trust.reduce((a, b) => a + b, 0) / trust.length).toFixed(1) : '';
   const safe = done.filter(r => r.safeToSpeak);
-  const safeYes = safe.filter(r => r.safeToSpeak === 'Yes').length;
+  const sc = { Yes: 0, Somewhat: 0, No: 0 };
+  safe.forEach(r => { if (sc[r.safeToSpeak] !== undefined) sc[r.safeToSpeak]++; });
 
   const item = (t, s, tag, cls) => `<div class="v2s-li"><div><b>${t}</b><br><span>${s}</span></div><span class="v2s-tag ${cls}">${tag}</span></div>`;
   div.innerHTML = `<div class="v2s">
     <div class="v2s-hero"><div><span class="v2s-lbl">Completed exits</span><div class="v2s-num">${done.length}</div><p>${escHtml(summaryPeriod.detachment || 'All detachments')}</p></div>
       <div class="v2s-bars">${months.map(m => `<div><b>${m.n || ''}</b><i style="height:${Math.round(m.n / maxM * 64)}px" class="${m.n && m === busiest ? 'top' : ''}"></i><span>${m.name}</span></div>`).join('')}</div></div>
     <div class="v2s-card">
-      ${item('Main reason', top ? `Most cited exit factor, ${topN} of ${done.length}` : 'No exit factor recorded yet', top ? escHtml(top) : 'No data', 'up')}
-      ${item('Busiest month', 'Exits in the last 6 months', busiest.n ? `${busiest.name}, ${busiest.n}` : 'No data', 'in')}
+      ${item('Main reason', top ? `${topSub}, ${topN} of ${done.length}` : 'No exit reason recorded yet', top ? escHtml(top) : 'No data', 'up')}
+      ${item('Busiest month', dts.length ? `Exits, ${months[0].name} to ${months[5].name}` : 'No exit dates recorded', busiest.n ? `${busiest.name}, ${busiest.n}` : 'No data', 'in')}
       ${item('Would recommend', rec.length ? `${recYes} of ${rec.length} guards` : 'Not answered yet', rec.length ? Math.round(recYes / rec.length * 100) + '%' : 'No data', 'ok')}
       ${item('Average trust', 'Across all trust fields', avgTrust ? avgTrust + ' / 5' : 'No data', 'in')}
-      ${item('Safe to speak up', 'Supervision section', safe.length ? `Yes, ${safeYes} of ${safe.length}` : 'No data', 'ok')}
+      ${item('Safe to speak up', safe.length ? `Yes ${sc.Yes} · Somewhat ${sc.Somewhat} · No ${sc.No}` : 'Not answered yet', safe.length ? Math.round(sc.Yes / safe.length * 100) + '% yes' : 'No data', 'ok')}
     </div></div>`;
 };
