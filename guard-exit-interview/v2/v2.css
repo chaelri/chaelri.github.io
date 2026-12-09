@@ -183,3 +183,15 @@ body{background:var(--paper)!important;color:var(--ink)}
 .v2s-tag.ok{background:#d6f0e0;color:#14532d}
 .v2s-tag.in{background:var(--soft);color:var(--pri)}
 @media(max-width:719px){.v2s{grid-template-columns:1fr}.v2s-hero{padding:24px}.v2s-card{padding:8px 16px}}
+
+/* delete: only on the guard that is open, centred, outlined so it reads as a button */
+#record-list .v2-card .btn-delete-record{opacity:0;pointer-events:none;top:50%;right:12px;transform:translateY(-50%);width:40px;height:40px;border:1px solid var(--line);border-radius:13px;background:#fff;color:var(--ink);cursor:pointer;transition:opacity .15s,background .15s,color .15s,border-color .15s}
+#record-list .v2-card.active .btn-delete-record{opacity:1;pointer-events:auto}
+#record-list .v2-card.active .v2-count{opacity:0}
+#record-list .v2-card .btn-delete-record:hover,#record-list .v2-card .btn-delete-record:focus-visible{background:#fee2e2;border-color:#b91c1c;color:#b91c1c}
+#record-list .v2-card:hover:not(.active) .v2-count{opacity:1}
+@media (hover:none),(max-width:1023.98px){
+ #record-list .v2-card .btn-delete-record{opacity:0;pointer-events:none}
+ #record-list .v2-card.active .btn-delete-record{opacity:1;pointer-events:auto}
+ #record-list .v2-card.active .v2-count{opacity:0}
+}
