@@ -298,7 +298,7 @@ public sealed class StepCard : UserControl
                 var dbl = new CheckBox { Content = "Double click", IsChecked = s.DoubleClick };
                 dbl.Click += (_, _) => { s.DoubleClick = dbl.IsChecked == true; editor.StepChanged(); };
                 Add(dbl);
-                Add(Hint("Runs in Chrome and clicks the middle of whatever it returns: an element, or {x, y} in page pixels. ClickFlow keeps trying until it is found. Needs the ClickFlow Chrome (own profile, sign in once); it opens by itself."));
+                Add(Hint("Runs in Chrome and clicks the middle of whatever it returns: an element, or {x, y} in page pixels. ClickFlow keeps trying until it is found. An Open link in Chrome step before this one opens the page in ClickFlow's own Chrome automatically (sign in there once)."));
                 break;
             }
             case StepType.DiscordMessage:

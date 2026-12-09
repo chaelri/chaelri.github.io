@@ -109,7 +109,8 @@ public static class ClickEngine
                 await PostClipboard(step.Url, ct);
                 break;
             case StepType.OpenUrl:
-                await OpenInChrome(step.Url, ct);
+                // A later Find in Chrome step can only see the ClickFlow Chrome, so open the page there.
+                await OpenInChrome(step.Url, ct, automation: ctx.Steps.Skip(ctx.StepIndex + 1).Any(s => s.Type == StepType.FindClick && !s.ShowOnly));
                 break;
             case StepType.FindClick:
             {
@@ -190,7 +191,7 @@ public static class ClickEngine
     /// Opens the link in Google Chrome (a new tab, or a new window if Chrome wasn't running),
     /// then maximizes that window and brings it to the front before the next step runs.
     /// Falls back to the default browser when Chrome isn't installed.
-    public static async Task OpenInChrome(string raw, CancellationToken ct)
+    public static async Task OpenInChrome(string raw, CancellationToken ct, bool automation = false)
     {
         var url = OpenLink.Normalized(raw) ?? throw new EngineException($"\"{raw}\" isn't a valid http(s) URL");
         var chrome = ChromePath();
@@ -199,8 +200,9 @@ public static class ClickEngine
             Process.Start(new ProcessStartInfo(url.AbsoluteUri) { UseShellExecute = true })?.Dispose();
             return;
         }
+        if (automation) await PageFinder.EnsureChrome(ct);
         var before = ChromeWindows().ToDictionary(w => w.Hwnd, w => w.Title);
-        Process.Start(new ProcessStartInfo(chrome) { UseShellExecute = false, ArgumentList = { url.AbsoluteUri } })?.Dispose();
+        Process.Start(new ProcessStartInfo(chrome) { UseShellExecute = false, ArgumentList = { url.AbsoluteUri } }.WithAutomation(automation))?.Dispose();
 
         // Chrome tries to activate its own window, but Windows' foreground lock refuses a
         // process launched from the tray, so it only flashes in the taskbar. Find the window

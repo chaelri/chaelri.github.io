@@ -79,7 +79,14 @@ public static class PageFinder
         })()
         """;
 
-    static async Task EnsureChrome(CancellationToken ct)
+    /// Adds the ClickFlow profile, so the link goes to the Chrome the finder can talk to.
+    public static ProcessStartInfo WithAutomation(this ProcessStartInfo psi, bool on)
+    {
+        if (on) { psi.ArgumentList.Add($"--user-data-dir={ProfileDir}"); psi.ArgumentList.Add($"--remote-debugging-port={Port}"); }
+        return psi;
+    }
+
+    internal static async Task EnsureChrome(CancellationToken ct)
     {
         if (await Reachable()) return;
         var chrome = ClickEngine.ChromePath() ?? throw new EngineException("Chrome isn't installed");
