@@ -706,6 +706,25 @@ func workingNote(_ seconds: Int, _ tokens: Int, _ detail: String) -> String {
     return "(" + parts.joined(separator: " · ") + ")"
 }
 // The terminal's font.
+/// Odometer text: each character that changes rolls up, the rest stay put.
+struct RollingText: View {
+    let text: String
+    var body: some View {
+        let chars = Array(text)
+        HStack(spacing: 0) {
+            ForEach(Array(chars.enumerated()), id: \.offset) { _, ch in
+                Text(String(ch)).id(ch)
+                    .transition(.asymmetric(
+                        insertion: .move(edge: .bottom).combined(with: .opacity),
+                        removal: .move(edge: .top).combined(with: .opacity)))
+                    .frame(height: 15).clipped()
+                    .animation(.timingCurve(0.7, 0, 0.2, 1, duration: 0.5), value: ch)
+            }
+        }
+        .font(term(11)).foregroundStyle(.white.opacity(0.5)).lineLimit(1).fixedSize()
+    }
+}
+
 func term(_ size: CGFloat) -> Font { .custom("Menlo", size: size) }
 
 // The pictures in a message, written out once so they can be opened again.
@@ -1703,8 +1722,7 @@ struct ChatView: View {
                     .font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(.white)
                     .allowsHitTesting(false)
                 if !session.codex, case let n = contextTokens(session.transcript), n > 0 {
-                    Text(n < 1000 ? "\(n) tokens" : String(format: "%.1fk tokens", Double(n) / 1000))
-                        .font(term(11)).foregroundStyle(.white.opacity(0.5)).lineLimit(1)
+                    RollingText(text: n < 1000 ? "\(n) tokens" : String(format: "%.1fk tokens", Double(n) / 1000))
                         .allowsHitTesting(false)
                 }
                 if session.codex {
