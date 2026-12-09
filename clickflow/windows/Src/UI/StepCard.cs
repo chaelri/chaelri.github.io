@@ -287,6 +287,20 @@ public sealed class StepCard : UserControl
                 Add(Hint(ClickEngine.ChromePath() != null ? "Opens in a new Chrome tab. https:// is added when left out." : "Chrome isn't installed, so it opens in the default browser."));
                 Add(DelayRow());
                 break;
+            case StepType.FindClick:
+            {
+                TextField(s.Text, v => s.Text = v, "JavaScript expression: document.querySelector('#clock-in')", multiline: true);
+                var row = new WrapPanel();
+                Field(row, "Give up after", s.Seconds, 1, 600, 1, v => s.Seconds = v, "seconds");
+                DelayRow(row);
+                Add(row);
+                TextField(s.Url, v => s.Url = v, "Only the tab whose address contains… (optional)");
+                var dbl = new CheckBox { Content = "Double click", IsChecked = s.DoubleClick };
+                dbl.Click += (_, _) => { s.DoubleClick = dbl.IsChecked == true; editor.StepChanged(); };
+                Add(dbl);
+                Add(Hint("Runs in Chrome and clicks the middle of whatever it returns: an element, or {x, y} in page pixels. ClickFlow keeps trying until it is found. Needs the ClickFlow Chrome (own profile, sign in once); it opens by itself."));
+                break;
+            }
             case StepType.DiscordMessage:
             {
                 var c = new Composer(s.Text, MessageVars.ForMessage, () => "text read earlier");

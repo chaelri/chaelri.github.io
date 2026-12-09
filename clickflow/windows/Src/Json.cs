@@ -79,6 +79,13 @@ public static class Json
                 c["url"] = s.Url;
                 c["delayBefore"] = s.DelayBefore;
                 break;
+            case StepType.FindClick:
+                c["text"] = s.Text;
+                c["url"] = s.Url;
+                c["seconds"] = s.Seconds;
+                c["doubleClick"] = s.DoubleClick;
+                c["delayBefore"] = s.DelayBefore;
+                break;
             case StepType.Shutdown:
                 c["text"] = s.Text;
                 c["onlyIfServo"] = s.OnlyIfServo;
@@ -121,6 +128,7 @@ public static class Json
             SendDiscord = Bool(c, "sendDiscord") ?? legacyDiscord,
             TextOnly = Bool(c, "textOnly") ?? false,
             OnlyIfServo = Bool(c, "onlyIfServo") ?? false,
+            DoubleClick = Bool(c, "doubleClick") ?? false,
         };
         // "Include the text it read" became the {text} variable in the message.
         if (type == StepType.ReadText && (Bool(c, "includeText") ?? !legacyDiscord) && !s.Text.Contains("{text}"))

@@ -5,7 +5,7 @@ namespace ClickFlow;
 // ---------- Steps ----------
 
 /// Raw values match the Mac app's macros.json, so exports move between the two.
-public enum StepType { LeftClick, DoubleClick, RightClick, Move, Wait, TypeText, KeyShortcut, PostClipboard, ReadText, OpenUrl, DiscordMessage, Shutdown }
+public enum StepType { LeftClick, DoubleClick, RightClick, Move, Wait, TypeText, KeyShortcut, PostClipboard, ReadText, OpenUrl, DiscordMessage, Shutdown, FindClick }
 
 public static class StepTypes
 {
@@ -17,7 +17,7 @@ public static class StepTypes
         StepType.Move => "move", StepType.Wait => "wait", StepType.TypeText => "typeText",
         StepType.KeyShortcut => "keyShortcut", StepType.PostClipboard => "postClipboard",
         StepType.ReadText => "readText", StepType.OpenUrl => "openURL", StepType.DiscordMessage => "discordMessage",
-        StepType.Shutdown => "shutdown",
+        StepType.Shutdown => "shutdown", StepType.FindClick => "findClick",
         _ => "wait",
     };
 
@@ -29,7 +29,7 @@ public static class StepTypes
         StepType.Move => "Move mouse", StepType.Wait => "Wait", StepType.TypeText => "Type text",
         StepType.KeyShortcut => "Key shortcut", StepType.PostClipboard => "Post clipboard",
         StepType.ReadText => "Screenshot area", StepType.OpenUrl => "Open link in Chrome",
-        StepType.DiscordMessage => "Send to Discord", StepType.Shutdown => "Force shut down", _ => "",
+        StepType.DiscordMessage => "Send to Discord", StepType.Shutdown => "Force shut down", StepType.FindClick => "Find in Chrome, click", _ => "",
     };
 
     /// Segoe Fluent Icons / Segoe MDL2 Assets glyphs.
@@ -38,7 +38,7 @@ public static class StepTypes
         StepType.LeftClick => "", StepType.DoubleClick => "", StepType.RightClick => "",
         StepType.Move => "", StepType.Wait => "", StepType.TypeText => "",
         StepType.KeyShortcut => "", StepType.PostClipboard => "", StepType.ReadText => "",
-        StepType.OpenUrl => "", StepType.DiscordMessage => "", StepType.Shutdown => "", _ => "",
+        StepType.OpenUrl => "", StepType.DiscordMessage => "", StepType.Shutdown => "", StepType.FindClick => "", _ => "",
     };
 
     public static bool HasPoint(this StepType t) => t is StepType.LeftClick or StepType.DoubleClick or StepType.RightClick or StepType.Move;
@@ -50,7 +50,7 @@ public static class StepTypes
         StepType.LeftClick => "Clicking", StepType.DoubleClick => "Double-clicking", StepType.RightClick => "Right-clicking",
         StepType.Move => "Moving", StepType.Wait => "Waiting", StepType.TypeText => "Typing",
         StepType.KeyShortcut => "Pressing", StepType.PostClipboard => "Sending", StepType.ReadText => "Capturing",
-        StepType.OpenUrl => "Opening", StepType.DiscordMessage => "Sending", StepType.Shutdown => "Shutting down", _ => "",
+        StepType.OpenUrl => "Opening", StepType.DiscordMessage => "Sending", StepType.Shutdown => "Shutting down", StepType.FindClick => "Finding", _ => "",
     };
 
     /// What a preview / show-only step says instead of doing it.
@@ -61,7 +61,7 @@ public static class StepTypes
         StepType.TypeText => "Would type this", StepType.KeyShortcut => "Would press this",
         StepType.PostClipboard => "Would post the clipboard", StepType.ReadText => "Would capture this area",
         StepType.OpenUrl => "Would open this link", StepType.DiscordMessage => "Would send this message",
-        StepType.Shutdown => "Would shut down the PC", _ => "",
+        StepType.Shutdown => "Would shut down the PC", StepType.FindClick => "Would find it and click", _ => "",
     };
 
     /// Steps that post synthetic input (Windows needs no permission for that, but a locked screen blocks it).
@@ -96,6 +96,8 @@ public sealed class Step
     /// Force shut down: only when the last 5:55 / 3:55 servo check clicked (/servo/lastRun),
     /// so a PC that was already on at that slot is never turned off under someone.
     public bool OnlyIfServo;
+    /// Find in Chrome: double-click instead of a single click.
+    public bool DoubleClick;
 
     public Step() { }
     public Step(StepType type) { Type = type; }
@@ -139,6 +141,8 @@ public sealed class Step
                     return Text.Trim().Length == 0 ? "Force shut down the PC (unsaved work is lost)" : "Send to Discord, then force shut down the PC";
                 case StepType.OpenUrl:
                     return $"Open {OpenLink.Normalized(Url)?.Host ?? (Url.Length == 0 ? "a link" : Url)} in Chrome";
+                case StepType.FindClick:
+                    return $"Find {(Text.Trim().Length == 0 ? "…" : Text.Trim().Replace("\r", "").Replace("\n", " "))} in Chrome, then {(DoubleClick ? "double-click" : "click")}";
                 case StepType.ReadText:
                     var outs = new List<string> { "text" };
                     if (CopyResult) outs.Add("clipboard");

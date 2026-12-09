@@ -111,6 +111,12 @@ public static class ClickEngine
             case StepType.OpenUrl:
                 await OpenInChrome(step.Url, ct);
                 break;
+            case StepType.FindClick:
+            {
+                var at = await PageFinder.Locate(step, ct);
+                await Click(at, right: false, count: step.DoubleClick ? 2 : 1, ct);
+                break;
+            }
             case StepType.DiscordMessage:
                 var msg = MessageVars.Fill(step.Text, ctx.LastOutput ?? "", ctx.MacroName).Trim();
                 if (msg.Length == 0) throw new EngineException("The Discord message is empty");
@@ -225,10 +231,10 @@ public static class ClickEngine
         await Task.Delay(300, ct);   // let the tab settle before a click or typing step
     }
 
-    sealed record ChromeWindow(nint Hwnd, string Title);
+    internal sealed record ChromeWindow(nint Hwnd, string Title);
 
     /// Visible Chrome browser windows, topmost first (EnumWindows walks the Z order).
-    static List<ChromeWindow> ChromeWindows()
+    internal static List<ChromeWindow> ChromeWindows()
     {
         var list = new List<ChromeWindow>();
         var pids = new Dictionary<uint, bool>();
@@ -258,7 +264,7 @@ public static class ClickEngine
 
     /// Maximizes and focuses a window from a background process. Sharing the foreground
     /// thread's input state is what lets SetForegroundWindow through the foreground lock.
-    static void Activate(nint hwnd)
+    internal static void Activate(nint hwnd)
     {
         if (IsIconic(hwnd)) ShowWindow(hwnd, SW_RESTORE);
         if (!IsZoomed(hwnd) && !CoversScreen(hwnd)) ShowWindow(hwnd, SW_MAXIMIZE);
