@@ -118,6 +118,11 @@ public static class ClickEngine
                 await Click(at, right: false, count: step.DoubleClick ? 2 : 1, ct);
                 break;
             }
+            case StepType.AskClaude:
+            {
+                var answer = await ClaudeChrome.Run(step, ctx.LastOutput ?? "", ctx.MacroName, ct);
+                return answer.Length == 0 ? null : answer;
+            }
             case StepType.DiscordMessage:
                 var msg = MessageVars.Fill(step.Text, ctx.LastOutput ?? "", ctx.MacroName).Trim();
                 if (msg.Length == 0) throw new EngineException("The Discord message is empty");

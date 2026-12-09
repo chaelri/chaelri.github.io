@@ -98,13 +98,14 @@ static class SelfTest
                 new Step(StepType.ReadText) { X = 1, Y = 2, Width = 30, Height = 40, SendDiscord = true, TextOnly = true, CopyResult = false, Text = "In: {text}" },
                 new Step(StepType.OpenUrl) { Url = "https://x.com" },
                 new Step(StepType.FindClick) { Text = "document.body", Url = "x.com", Seconds = 5, DoubleClick = true },
+                new Step(StepType.AskClaude) { Text = "open x.com", Seconds = 120 },
                 new Step(StepType.Shutdown) { DelayBefore = 2, Text = "PC Shutdown at {time}", OnlyIfServo = true },
             },
             Schedules = { new Schedule { Repeat = RepeatKind.Interval, CustomDays = { 2, 3 }, Conditions = { RequireApp = "chrome", MinIdleSeconds = 60 } } },
         };
         var back = Json.ParseMacros(Json.MacroFile(new[] { m }))!.Single();
         Check(back.Id == m.Id && back.Name == m.Name && back.RepeatCount == 3 && back.RepeatDelay == 1.5, "macro fields");
-        Check(back.Steps.Count == 7 && back.Steps[6].Type == StepType.Shutdown && back.Steps[6].DelayBefore == 2 && back.Steps[6].Text == "PC Shutdown at {time}" && back.Steps[6].OnlyIfServo && back.Steps[5] is { Type: StepType.FindClick, DoubleClick: true, Url: "x.com", Seconds: 5, Text: "document.body" } && back.Steps[0].X == 10 && back.Steps[0].Y == -20 && back.Steps[0].Name == "a", "click step");
+        Check(back.Steps.Count == 8 && back.Steps[6] is { Type: StepType.AskClaude, Seconds: 120, Text: "open x.com" } && back.Steps[7].Type == StepType.Shutdown && back.Steps[7].DelayBefore == 2 && back.Steps[7].Text == "PC Shutdown at {time}" && back.Steps[7].OnlyIfServo && back.Steps[5] is { Type: StepType.FindClick, DoubleClick: true, Url: "x.com", Seconds: 5, Text: "document.body" } && back.Steps[0].X == 10 && back.Steps[0].Y == -20 && back.Steps[0].Name == "a", "click step");
         Check(back.Steps[2].ShowOnly && back.Steps[2].Keys == "ctrl+s", "show-only shortcut");
         var rt = back.Steps[3];
         Check(rt.TextOnly && rt.SendDiscord && !rt.CopyResult && rt.Width == 30 && rt.Text == "In: {text}", "screenshot step");

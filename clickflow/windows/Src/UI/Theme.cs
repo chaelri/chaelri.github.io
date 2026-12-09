@@ -55,7 +55,7 @@ public static class Theme
     public static Color StepColor(StepType t) => t switch
     {
         StepType.LeftClick or StepType.DoubleClick or StepType.RightClick or StepType.FindClick => Accent,
-        StepType.OpenUrl or StepType.DiscordMessage => Accent,
+        StepType.OpenUrl or StepType.DiscordMessage or StepType.AskClaude => Accent,
         StepType.Wait or StepType.ReadText => Purple,
         StepType.Move or StepType.TypeText or StepType.KeyShortcut or StepType.PostClipboard => Muted2,
         StepType.Shutdown => Red,

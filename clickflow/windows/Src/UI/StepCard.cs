@@ -301,6 +301,16 @@ public sealed class StepCard : UserControl
                 Add(Hint("Runs in Chrome and clicks the middle of whatever it returns: an element, or {x, y} in page pixels. ClickFlow keeps trying until it is found. An Open link in Chrome step before this one opens the page in ClickFlow's own Chrome automatically (sign in there once)."));
                 break;
             }
+            case StepType.AskClaude:
+            {
+                TextField(s.Text, v => s.Text = v, "What Claude should do in Chrome: open the guard tracker and click Export", multiline: true);
+                var row = new WrapPanel();
+                Field(row, "Give up after", s.Seconds, 10, 1800, 10, v => s.Seconds = v, "seconds");
+                DelayRow(row);
+                Add(row);
+                Add(Hint("Runs Claude Code headless with Claude in Chrome, on your own subscription (no API key). Needs Claude Code signed in and the Claude extension connected in Chrome. Uses your 5-hour and weekly limits, so keep schedules sparse. Claude's final answer becomes {text} for a later Discord step."));
+                break;
+            }
             case StepType.DiscordMessage:
             {
                 var c = new Composer(s.Text, MessageVars.ForMessage, () => "text read earlier");

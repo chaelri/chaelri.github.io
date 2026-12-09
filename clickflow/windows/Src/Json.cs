@@ -79,6 +79,11 @@ public static class Json
                 c["url"] = s.Url;
                 c["delayBefore"] = s.DelayBefore;
                 break;
+            case StepType.AskClaude:
+                c["text"] = s.Text;
+                c["seconds"] = s.Seconds;
+                c["delayBefore"] = s.DelayBefore;
+                break;
             case StepType.FindClick:
                 c["text"] = s.Text;
                 c["url"] = s.Url;
