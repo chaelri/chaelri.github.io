@@ -8,7 +8,7 @@ POST /submit  -> writes <folder>/answer.json, prints ANSWER, then EXITS
                  (Claude must start this with run_in_background so the exit
                  notifies it; --keep stays up after a submit)
 """
-import json, os, sys, threading, time
+import atexit, json, os, secrets, socket, sys, threading, time
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from functools import partial
 
@@ -17,11 +17,40 @@ PORT = int(sys.argv[2]) if len(sys.argv) > 2 else 8820
 WIDGET = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tlw.js")
 
 
+# The phone reaches the page over the home Wi-Fi. Anyone else on the network
+# needs the key: it comes in the link (?k=) once, then rides a cookie.
+KEY = secrets.token_urlsafe(16)
+LIVE = os.path.expanduser("~/bling/tlw-live.json")
+
+
+def lan_ip():
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("10.255.255.255", 1))  # picks the Wi-Fi address, sends nothing
+        return s.getsockname()[0]
+    except OSError:
+        return None
+
+
 class H(SimpleHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
+    def allowed(self):
+        if self.client_address[0] in ("127.0.0.1", "::1", "::ffff:127.0.0.1"):
+            return True
+        if f"tlw={KEY}" in (self.headers.get("Cookie") or ""):
+            return True
+        return f"k={KEY}" in self.path
+
+    def end_headers(self):
+        self.send_header("Set-Cookie", f"tlw={KEY}; Path=/; SameSite=Strict")
+        super().end_headers()
+
     def do_GET(self):
+        if not self.allowed():
+            self.send_error(403)
+            return
         if self.path.split("?")[0] == "/tlw.js":
             body = open(WIDGET, "rb").read()
             self.send_response(200)
@@ -33,6 +62,9 @@ class H(SimpleHTTPRequestHandler):
         super().do_GET()
 
     def do_POST(self):
+        if not self.allowed():
+            self.send_error(403)
+            return
         if self.path != "/submit":
             self.send_error(404)
             return
@@ -54,5 +86,16 @@ class H(SimpleHTTPRequestHandler):
 
 
 KEEP = "--keep" in sys.argv
-SRV = ThreadingHTTPServer(("127.0.0.1", PORT), partial(H, directory=ROOT))
-SRV.serve_forever()
+SRV = ThreadingHTTPServer(("0.0.0.0", PORT), partial(H, directory=ROOT))
+IP = lan_ip()
+if IP:
+    # The island shows this link on the phone remote while the page is up.
+    os.makedirs(os.path.dirname(LIVE), exist_ok=True)
+    with open(LIVE, "w") as f:
+        json.dump({"url": f"http://{IP}:{PORT}/?k={KEY}", "pid": os.getpid(), "name": os.path.basename(ROOT)}, f)
+    atexit.register(lambda: os.path.exists(LIVE) and json.load(open(LIVE)).get("pid") == os.getpid() and os.remove(LIVE))
+    print(f"phone: http://{IP}:{PORT}/?k={KEY}", flush=True)
+try:
+    SRV.serve_forever()
+finally:
+    SRV.server_close()

@@ -17,21 +17,22 @@
   --st:env(safe-area-inset-top);--sb:env(safe-area-inset-bottom);--sl:env(safe-area-inset-left);--sr:env(safe-area-inset-right)}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;background:#08080a}
-body{font:400 16px/1.4 -apple-system,"SF Pro Rounded",ui-rounded,system-ui,sans-serif;color:#fff;overflow:hidden;
+body{font:400 16px/1.4 ui-rounded,-apple-system,system-ui,sans-serif;color:#fff;overflow:hidden;
   background:radial-gradient(80% 40% at 50% 0%,rgba(217,120,87,.14),transparent 70%),#08080a}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
-.screen{position:fixed;inset:0;display:flex;flex-direction:column;padding:calc(var(--st) + 8px) calc(var(--sr) + 16px) calc(var(--sb) + 16px) calc(var(--sl) + 16px)}
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;padding:calc(var(--st) + 8px) calc(var(--sr) + 16px) max(8px, calc(var(--sb) - 16px)) calc(var(--sl) + 16px)}
+body.kb .screen{padding-bottom:8px}
 .hide{display:none!important}
 .top{display:flex;align-items:center;gap:8px;min-height:48px;flex:none}
 .top h1{font-size:24px;font-weight:700}
 .top .name{font-size:15px;font-weight:700;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sp{flex:1}
-.circ{width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.12);display:grid;place-items:center;color:var(--o);font-size:24px;font-weight:700;flex:none}
-.pill{height:36px;padding:0 16px;border-radius:999px;background:rgba(255,255,255,.12);display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:var(--t2);flex:none}
+.circ{width:44px;height:44px;border-radius:13px;background:rgba(255,255,255,.12);display:grid;place-items:center;color:var(--o);font-size:24px;font-weight:700;flex:none}
+.pill{height:36px;padding:0 16px;border-radius:13px;background:rgba(255,255,255,.12);display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:var(--t2);flex:none}
 .pill.ok{background:var(--g);color:#0b2414}.pill.warn{background:var(--y);color:#2a1f05}
 .list{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:8px 0 24px}
 .lbl{color:var(--t2);font-size:12px;font-weight:700;padding:8px 0 0}
-.card{background:rgba(255,255,255,.09);border-radius:21px;padding:12px 16px;display:flex;align-items:center;gap:12px;min-height:64px;text-align:left;width:100%}
+.card{background:rgba(255,255,255,.12);border-radius:13px;padding:12px 16px;display:flex;align-items:center;gap:12px;min-height:64px;text-align:left;width:100%}
 .card .t{min-width:0;flex:1}.card b,.card i{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card i{font-style:normal;color:var(--t2);font-size:12px}
 .card.past{background:none;min-height:56px;padding:8px 16px}
@@ -43,33 +44,59 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .empty{color:var(--t2);font-size:15px;padding:16px 0}
 /* chat */
 .msgs{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:8px 8px 16px 0}
-.me{align-self:flex-end;background:rgba(255,255,255,.14);border-radius:21px;padding:8px 16px;max-width:85%;white-space:pre-wrap;word-break:break-word}
-.me.sending{opacity:.55}
-.ai{font-family:Menlo,ui-monospace,monospace;font-size:13px;line-height:1.5;color:rgba(255,255,255,.9);white-space:pre-wrap;word-break:break-word}
-.ai b{color:#fff}.ai code{color:var(--o)}
-.tool{font-family:Menlo,ui-monospace,monospace;font-size:12px;color:var(--t2);text-align:left}
-.tool summary{list-style:none;min-height:24px}.tool summary::-webkit-details-marker{display:none}
-.tool pre{white-space:pre-wrap;word-break:break-word;margin-top:8px;max-height:240px;overflow:auto}
+/* chat = the island's terminal look: Menlo, dot-led rows, tool runs folded */
+.msgs{font-family:Menlo,ui-monospace,monospace}
+.me{align-self:flex-end;display:flex;flex-direction:column;align-items:flex-end;gap:4px;max-width:85%}
+.me>div{background:rgba(255,255,255,.14);border-radius:13px;padding:8px 12px;font-size:14px;line-height:1.4;white-space:pre-wrap;word-break:break-word}
+.me.sending>div{opacity:.6}
+.me .read{font:700 12px ui-rounded,-apple-system,sans-serif;color:var(--o)}
+.row{display:flex;gap:8px;align-items:flex-start;font-size:14px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
+.row>i{width:8px;height:8px;border-radius:50%;flex:none;margin-top:7px;background:#fff}
+.row.ai{color:rgba(255,255,255,.92)}.ai b{color:#fff}.ai code{color:var(--o)}
+.row.end>i{background:#6BBA73}.row.fail>i{background:var(--r)}.row.end,.row.fail{color:rgba(255,255,255,.82)}
+.row.done{color:rgba(255,255,255,.5);font-size:13px}.row.done>i{background:none;width:8px;height:auto;margin:0}
+.run{display:flex;flex-direction:column;gap:8px;font-size:13px}
+.run>button{display:flex;gap:8px;align-items:center;color:rgba(255,255,255,.55);text-align:left;min-height:24px;font:inherit}
+.run>button .ch{width:8px;font-size:12px;transition:transform .15s}.run.open>button .ch{transform:rotate(90deg)}
+.call{display:flex;flex-direction:column;gap:4px}
+.call b{display:flex;gap:8px;align-items:center;color:#fff}
+.call b i{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.8)}
+.call.live b i{animation:blink 1s steps(1) infinite}@keyframes blink{50%{opacity:0}}
+.call .in{display:flex;gap:8px;padding-left:16px;font-size:12px;color:rgba(255,255,255,.6);white-space:pre-wrap;word-break:break-word}
+.call.live .in span:last-child{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.call .out{padding-left:32px;font-size:12px;color:rgba(255,255,255,.45);white-space:pre-wrap;word-break:break-word}
 .note{font-size:12px;color:var(--t2)}
-.queued{align-self:flex-end;border:1px dashed rgba(255,255,255,.3);border-radius:21px;padding:8px 16px;color:var(--t2);max-width:85%}
-.work{display:flex;align-items:center;gap:8px;font-family:Menlo,ui-monospace,monospace;font-size:12px;color:var(--o);min-height:32px;flex:none}
-.work .sp{flex:1}
-.now{height:32px;padding:0 16px;border-radius:999px;background:var(--o);color:#111;font:700 12px -apple-system,system-ui,sans-serif}
-.ask{background:rgba(255,255,255,.1);border-radius:21px;padding:16px;display:flex;flex-direction:column;gap:12px;flex:none;margin-bottom:8px}
+.queued{align-self:flex-end;border:1px dashed rgba(255,255,255,.3);border-radius:13px;padding:8px 12px;color:var(--t2);max-width:85%;font-size:14px}
+.work{display:flex;align-items:center;gap:8px;font-family:Menlo,ui-monospace,monospace;font-size:13px;color:var(--o);min-height:32px;flex:none;white-space:nowrap;overflow:hidden}
+.work #workText{overflow:hidden;text-overflow:ellipsis}
+.spin{display:inline-block;animation:spin 2.4s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+.now{height:32px;padding:0 12px;border-radius:8px;background:var(--o);color:#111;font:700 12px ui-rounded,-apple-system,sans-serif}
+.tlw{display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.12);border-radius:13px;padding:8px 8px 8px 16px;flex:none;margin-bottom:8px;font-size:15px}
+.tlw b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tlw a{height:36px;padding:0 16px;border-radius:8px;background:var(--o);color:#111;font-weight:700;font-size:15px;display:grid;place-items:center;text-decoration:none}
+.ask{background:rgba(255,255,255,.12);border-radius:13px;padding:16px;display:flex;flex-direction:column;gap:12px;flex:none;margin-bottom:8px}
 .ask b{font-size:15px}.ask .what{color:var(--t2);font-size:12px;font-family:Menlo,ui-monospace,monospace;word-break:break-word}
 .opts{display:flex;gap:8px;flex-wrap:wrap}
-.opt{min-height:44px;padding:0 16px;border-radius:999px;font-weight:700;font-size:15px;border:1px solid rgba(255,255,255,.3)}
+.opt{min-height:44px;padding:0 16px;border-radius:13px;font-weight:700;font-size:15px;border:1px solid rgba(255,255,255,.3)}
 .opt.f{background:var(--o);color:#111;border-color:var(--o)}
 .reply{display:flex;gap:8px;align-items:flex-end;flex:none}
-.reply textarea{flex:1;min-height:44px;max-height:160px;border-radius:21px;background:rgba(255,255,255,.1);border:0;color:#fff;
+.reply textarea{flex:1;min-height:44px;max-height:160px;border-radius:13px;background:rgba(255,255,255,.12);border:0;color:#fff;
   font:16px/1.4 Menlo,ui-monospace,monospace;padding:11px 16px;resize:none;outline:none}
 .reply textarea::placeholder{color:var(--t2)}
-.send{width:44px;height:44px;border-radius:50%;background:var(--o);color:#111;display:grid;place-items:center;font-weight:700;font-size:21px;flex:none}
-.endBtn{height:36px;padding:0 16px;border-radius:999px;background:rgba(255,255,255,.12);color:var(--t2);font-size:12px;font-weight:700;flex:none}
+.send{width:44px;height:44px;border-radius:13px;background:var(--o);color:#111;display:grid;place-items:center;font-weight:700;font-size:21px;flex:none}
+.endBtn{height:36px;padding:0 16px;border-radius:13px;background:rgba(255,255,255,.12);color:var(--t2);font-size:12px;font-weight:700;flex:none}
 .endBtn.armed{background:rgba(255,107,92,.2);color:var(--r)}
-.photo{width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.12);display:grid;place-items:center;color:var(--o);font-size:21px;flex:none}
+.photo{width:44px;height:44px;border-radius:13px;background:rgba(255,255,255,.12);display:grid;place-items:center;color:var(--o);font-size:21px;flex:none}
 .thumbs{display:flex;gap:8px;flex:none;padding-bottom:8px}.thumbs:empty{display:none}
 .thumbs img{width:56px;height:56px;object-fit:cover;border-radius:13px}
+/* the Mac's menu-bar strip: usage windows + battery */
+.strip{display:flex;align-items:center;justify-content:flex-end;gap:16px;min-height:24px;flex:none;font:700 13px ui-rounded,-apple-system,sans-serif;color:#fff;white-space:nowrap}
+.strip:empty{display:none}
+.strip span{display:flex;align-items:center;gap:8px}
+.strip .bar{width:48px;height:5px;border-radius:3px;background:rgba(255,255,255,.18);overflow:hidden}.strip .bar i{display:block;height:100%;border-radius:3px}
+.batt{width:24px;height:12px;border:1.5px solid rgba(255,255,255,.8);border-radius:4px;padding:1px;position:relative}
+.batt::after{content:"";position:absolute;right:-4px;top:3px;width:2px;height:4px;border-radius:1px;background:rgba(255,255,255,.8)}
+.batt i{display:block;height:100%;border-radius:2px;background:#fff}
 /* sheet */
 .veil{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;padding:0 calc(var(--sr) + 8px) calc(var(--sb) + 8px) calc(var(--sl) + 8px)}
 .sheet{width:100%;background:#1c1c20;border-radius:21px;padding:16px;display:flex;flex-direction:column;gap:16px}
@@ -79,7 +106,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .tg{width:52px;height:32px;border-radius:999px;background:rgba(255,255,255,.2);position:relative;flex:none;transition:background .2s}
 .tg::after{content:"";position:absolute;left:3px;top:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:left .2s}
 .tg.on{background:var(--g)}.tg.on::after{left:23px}
-.off{height:44px;border-radius:999px;background:rgba(255,107,92,.16);color:var(--r);font-weight:700}
+.off{height:44px;border-radius:13px;background:rgba(255,107,92,.16);color:var(--r);font-weight:700}
 .cap{color:var(--t2);font-size:12px}
 .center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:0 16px}
 .center h1{font-size:24px}
@@ -99,6 +126,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 </div></section>
 
 <section id="vList" class="screen hide">
+  <div class="strip"></div>
   <div class="top"><h1>Chats</h1><span class="sp"></span>
     <button class="pill" id="macPill">Mac</button>
     <button class="circ" id="newChat" aria-label="New chat">+</button></div>
@@ -106,10 +134,12 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 </section>
 
 <section id="vChat" class="screen hide">
+  <div class="strip"></div>
   <div class="top"><button class="circ" id="back" aria-label="Back" style="font-size:21px">‹</button><span class="name" id="chatName"></span><button class="endBtn" id="end">End</button></div>
   <div class="msgs" id="msgs"></div>
   <div id="askBox"></div>
-  <div class="work hide" id="work"><span id="workText"></span><span class="sp"></span><button class="now" id="skip">Send now</button></div>
+  <div class="work hide" id="work"><span class="spin">✻</span><span id="workText"></span></div>
+  <div id="tlwBox"></div>
   <div class="thumbs" id="thumbs"></div>
   <div class="reply" id="replyBox"><button class="photo" id="photoBtn" aria-label="Add photo">+</button><input type="file" id="photo" accept="image/*" multiple hidden><textarea id="text" rows="1" placeholder="Reply"></textarea><button class="send" id="send" aria-label="Send">↑</button></div>
 </section>
@@ -172,6 +202,7 @@ function render() {
   $("awakeTg").classList.toggle("on", !!st.awake);
   $("notifyTg").classList.toggle("on", !!st.push);
   $("macInfo").textContent = `Battery ${st.battery}%${st.charging ? ", charging" : ""}`;
+  const sh = strip(); document.querySelectorAll(".strip").forEach(e => { if (e.innerHTML !== sh) e.innerHTML = sh; });
   view === "chat" ? renderChat() : renderList();
 }
 
@@ -205,28 +236,83 @@ function renderChat() {
   const msgs = chat?.messages || [];
   // Phone-sent text stays faded until the transcript has it.
   sending = sending.filter(s => s.chat === chatId && !msgs.some(m => m.k === "me" && m.x.trim() === s.text.trim()) && Date.now() - s.at < 120000);
-  let html = "", run = [];
-  const flush = () => { if (run.length) { html += `<details class="tool"><summary>› Ran ${run.length} tool${run.length > 1 ? "s" : ""}</summary><pre>${esc(run.map(m => m.x).join("\n"))}</pre></details>`; run = []; } };
-  if (!chat) html = '<p class="note">Loading the chat…</p>';
-  for (const m of msgs) {
-    if (m.k === "tool" || m.k === "result") { run.push(m); continue; }
-    flush();
-    if (m.k === "me" || m.k === "read") html += `<div class="me">${esc(m.x)}</div>`;
-    else if (m.k === "claude") html += `<div class="ai">${rich(m.x)}</div>`;
+  // Same rows as the island: dot-led prose, tool runs folded under a summary line, the live call shown open.
+  const working = live.state === "working";
+  const runs = []; for (const m of msgs) { const last = runs[runs.length - 1];
+    if (m.k === "tool" || m.k === "result") { if (last?.tools) last.items.push(m); else runs.push({tools: true, items: [m], id: m.id}); }
+    else runs.push({tools: false, m}); }
+  let html = chat ? "" : '<p class="note">Loading the chat…</p>';
+  runs.forEach((r, i) => {
+    if (r.tools) { html += runHTML(r, working && i === runs.length - 1); return; }
+    const m = r.m;
+    if (m.k === "me" || m.k === "read") html += `<div class="me"><div>${esc(m.x)}</div>${m.k === "read" ? '<span class="read">✓ Read by Claude</span>' : ""}</div>`;
+    else if (m.k === "claude") html += `<div class="row ai"><i></i><div>${rich(m.x)}</div></div>`;
     else if (m.k === "queued") html += `<div class="queued">${esc(m.x)}</div>`;
+    else if (m.k === "done") html += `<div class="row done"><i>✻</i><div>${esc(m.x)}</div></div>`;
+    else if (m.k === "ended" || m.k === "failed") html += `<div class="row ${m.k === "ended" ? "end" : "fail"}"><i></i><div>${esc(m.x)}</div></div>`;
     else html += `<p class="note">${esc(m.x)}</p>`;
-  }
-  flush();
-  for (const s of sending) html += `<div class="me sending">${esc(s.text)}</div>`;
+  });
+  for (const s of sending) html += `<div class="me sending"><div>${esc(s.text)}</div>${working ? '<button class="now" data-skip="1">Send now</button>' : ""}</div>`;
   const el = $("msgs"), atEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
   if (html !== shownChat) { el.innerHTML = html; shownChat = html; if (atEnd || !el.dataset.seen) { el.scrollTop = el.scrollHeight; el.dataset.seen = 1; } }
 
   const ask = (st.asks || []).find(a => a.chat === chatId);
   $("askBox").innerHTML = ask ? askHTML(ask) : "";
   $("replyBox").classList.toggle("hide", !!ask);
-  const working = live.state === "working";
   $("work").classList.toggle("hide", !working);
-  $("workText").textContent = working ? "✻ " + live.detail : "";
+  workLine();
+  $("tlwBox").innerHTML = st.tlw ? `<div class="tlw"><b>Options page is up</b><a href="${esc(st.tlw)}" target="_blank" rel="noopener">Open</a></div>` : "";
+}
+
+// "Ran 2 shell commands, read 1 file", as the island sums a run.
+function runSummary(items) {
+  const names = items.filter(m => m.k === "tool").map(m => m.x.split("  ")[0]);
+  let rest = names.length; const parts = [];
+  for (const [tools, verb, one, many] of [[["Bash"], "ran", "shell command", "shell commands"], [["Skill"], "used", "skill", "skills"], [["Read"], "read", "file", "files"], [["Edit", "Write"], "made", "edit", "edits"]]) {
+    const n = names.filter(x => tools.includes(x)).length;
+    if (n) { parts.push(`${verb} ${n} ${n === 1 ? one : many}`); rest -= n; }
+  }
+  if (rest > 0) parts.push(`used ${rest} ${rest === 1 ? "tool" : "tools"}`);
+  const line = parts.length ? parts.join(", ") : "tool output";
+  return line[0].toUpperCase() + line.slice(1);
+}
+// ● Bash / └ the command itself (what the terminal shows), then the start of its output.
+function callHTML(m, out, live) {
+  const [name, ...rest] = m.x.split("  ");
+  return `<div class="call${live ? " live" : ""}"><b><i></i>${esc(name)}</b><div class="in"><span>└</span><span>${esc(m.in || rest.join("  "))}</span></div>${out && !live ? `<div class="out">${esc(out.x)}</div>` : ""}</div>`;
+}
+const openRuns = new Set();
+function runHTML(r, live) {
+  const open = openRuns.has(r.id);
+  let body = "";
+  if (open) r.items.forEach((m, i) => { if (m.k === "tool") body += callHTML(m, r.items[i + 1]?.k === "result" ? r.items[i + 1] : null, false); });
+  else if (live) { const call = [...r.items].reverse().find(m => m.k === "tool"); if (call) body = callHTML(call, null, true); }
+  return `<div class="run${open ? " open" : ""}"><button data-run="${esc(r.id)}"><span class="ch">›</span>${runSummary(r.items)}</button>${body}</div>`;
+}
+// ✻ Baking… (45s · ↓ 4.0k tokens · running a command): the island's line, ticked here every second.
+const VERBS = ["Spelunking", "Churning", "Brewing", "Cogitating", "Baking", "Cooking", "Crunching", "Clauding"];
+function workLine() {
+  const live = (box.state?.chats || []).find(c => c.id === chatId), chat = box.chat?.id === chatId ? box.chat : null;
+  if (!live || live.state !== "working") return;
+  const start = chat?.start || Date.now() / 1000, sec = Math.max(0, Math.floor(Date.now() / 1000 - start));
+  const parts = [sec < 60 ? `${sec}s` : `${Math.floor(sec / 60)}m ${sec % 60}s`];
+  const t = chat?.tokens || 0; if (t > 0) parts.push("↓ " + (t < 1000 ? t : (t / 1000).toFixed(1) + "k") + " tokens");
+  const d = live.detail || ""; if (d) parts.push(d[0].toLowerCase() + d.slice(1));
+  $("workText").textContent = `${VERBS[Math.trunc(start) % VERBS.length]}… (${parts.join(" · ")})`;
+}
+setInterval(() => { if (view === "chat") workLine(); }, 1000);
+// The strip: each usage window's time left + percent (bar on the first), then the Mac's battery.
+function strip() {
+  const st = box.state; if (!st) return "";
+  const color = p => p >= 90 ? "var(--r)" : p >= 70 ? "var(--y)" : "var(--o)";
+  const parts = (st.limits || []).slice(0, 2).map((l, i) => {
+    const left = Math.floor(l.resets / 1000 - Date.now() / 1000), p = left <= 0 && l.resets ? 0 : Math.round(l.percent);
+    const d = Math.floor(left / 86400), h = Math.floor(left % 86400 / 3600), m = Math.floor(left % 3600 / 60);
+    const when = !l.resets || left <= 0 ? (i ? "7d" : "5h") : d > 0 ? `${d}d ${h}h` : h > 0 ? `${h}h ${m}m` : `${m}m`;
+    return `<span>${when}&nbsp; ${p}%${i === 0 ? `<span class="bar"><i style="width:${Math.min(100, p)}%;background:${color(p)}"></i></span>` : ""}</span>`;
+  });
+  if (st.battery != null) parts.push(`<span>${st.battery}%<span class="batt"><i style="width:${st.battery}%;${st.charging ? "background:var(--g)" : st.battery <= 20 ? "background:var(--r)" : ""}"></i></span></span>`);
+  return parts.join("");
 }
 
 const picked = {};
@@ -242,6 +328,8 @@ function askHTML(a) {
 
 document.addEventListener("click", e => {
   const t = e.target.closest("button"); if (!t) return;
+  if (t.dataset.run) { openRuns.has(t.dataset.run) ? openRuns.delete(t.dataset.run) : openRuns.add(t.dataset.run); render(); return; }
+  if (t.dataset.skip) { send("skip", {id: chatId}); return; }
   if (t.dataset.open) { view = "chat"; chatId = t.dataset.open; shownChat = ""; $("msgs").dataset.seen = ""; send("open", {id: chatId}); render(); }
   else if (t.dataset.resume) { send("resume", {id: t.dataset.resume, folder: t.dataset.folder}); showPast = false; render(); }
   else if (t.id === "pastFold") { showPast = !showPast; if (showPast) send("past"); render(); }
@@ -255,12 +343,12 @@ document.addEventListener("click", e => {
 });
 $("back").onclick = () => { view = "list"; chatId = null; send("close"); render(); };
 $("newChat").onclick = () => send("new");
-$("skip").onclick = () => send("skip", {id: chatId});
 $("macPill").onclick = () => $("sheet").classList.remove("hide");
 $("sheet").onclick = e => { if (e.target.id === "sheet") $("sheet").classList.add("hide"); };
 $("awake").onclick = () => { send("awake"); $("awakeTg").classList.toggle("on"); };
 $("kill").onclick = () => { send("off"); $("sheet").classList.add("hide"); };
 const ta = $("text");
+if (window.visualViewport) visualViewport.onresize = () => document.body.classList.toggle("kb", visualViewport.height < innerHeight - 120);
 ta.oninput = () => { ta.style.height = "auto"; ta.style.height = Math.min(ta.scrollHeight, 160) + "px"; };
 $("send").onclick = () => {
   const text = ta.value.trim(); if ((!text && !photos.length) || !chatId) return;

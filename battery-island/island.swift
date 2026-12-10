@@ -659,6 +659,7 @@ struct Message: Identifiable, Equatable {
     enum Kind { case me, read, claude, tool, result, queued, done, ended, failed }
     let id: String; let kind: Kind; let text: String
     var images: [String] = []   // files behind its [Image #n] tags, in order
+    var input = ""              // a tool's own words (the command, path, pattern, skill), for the phone's "└" line
 }
 struct Viewing { let id: String; let name: String; let folder: String; let pids: [Int]; let transcript: String; var codex = false }
 
@@ -720,6 +721,13 @@ func contextTokens(_ path: String) -> Int {
     }
     contextCache[path] = (end, total)
     return total
+}
+// A tlw page that is up right now, as a home Wi-Fi link the phone can open (tools/tlw/serve.py writes it).
+func tlwLink() -> String? {
+    guard let data = FileManager.default.contents(atPath: blingDir + "/tlw-live.json"),
+          let live = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+          let url = live["url"] as? String, let pid = live["pid"] as? Int, kill(pid_t(pid), 0) == 0 else { return nil }
+    return url
 }
 // "(18s · ↓ 1.7k tokens · thinking)"
 func workingNote(_ seconds: Int, _ tokens: Int, _ detail: String) -> String {
@@ -914,6 +922,9 @@ func history(_ path: String) -> [Message] {
                 let input = block["input"] as? [String: Any] ?? [:]
                 let what = purpose(block["name"] as? String ?? "Tool", input)
                 add(id, .tool, (block["name"] as? String ?? "Tool").components(separatedBy: "__").last! + "  " + String(what.prefix(120)))
+                if out.last?.id == id, let own = ["command", "skill", "file_path", "pattern", "query", "url", "prompt"].lazy.compactMap({ input[$0] as? String }).first(where: { !$0.isEmpty }) {
+                    out[out.count - 1].input = String(own.prefix(600))
+                }
             case "tool_result":
                 let parts = block["content"] as? [[String: Any]] ?? []
                 let result = block["content"] as? String ?? parts.compactMap { $0["text"] as? String }.joined(separator: "\n")
@@ -3412,7 +3423,9 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         r.put("state", ["approved": true, "on": true, "vapid": WebPush.publicKey, "push": WebPush.subscription != nil, "beat": Int(Date().timeIntervalSince1970 / 60), "awake": model.remoteAwake, "battery": model.battery, "charging": model.charging,
                         "chats": model.live.filter { model.hidden[$0.id] == nil }.map {
                             ["id": $0.id, "name": $0.name, "state": $0.state, "detail": $0.detail, "shells": $0.shells ?? 0] },
-                        "asks": asks])
+                        "asks": asks, "tlw": tlwLink() ?? "",
+                        // Usage windows as the strip shows them (5-hour, weekly): percent used and when each resets (ms).
+                        "limits": (model.usage?.limits ?? []).prefix(3).map { ["label": $0.label, "percent": $0.percent, "resets": $0.resetsAt ?? 0] }])
         // The chat open on the phone, re-read whenever its transcript changes.
         guard let id = model.remoteChat, let l = model.live.first(where: { $0.id == id }) else { return }
         let changed = (try? FileManager.default.attributesOfItem(atPath: l.transcript))?[.modificationDate] as? Date ?? .distantPast
@@ -3420,8 +3433,14 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         remoteHistory = (id, changed)
         let path = l.transcript, name = l.name
         DispatchQueue.global(qos: .utility).async {
-            let messages = history(path).suffix(80).map { m -> [String: Any] in ["id": m.id, "k": "\(m.kind)", "x": String(m.text.prefix(4000))] }
-            DispatchQueue.main.async { Remote.shared.put("chat", ["id": id, "name": name, "messages": Array(messages)]) }
+            let messages = history(path).suffix(80).map { m -> [String: Any] in
+                var row: [String: Any] = ["id": m.id, "k": "\(m.kind)", "x": String(m.text.prefix(4000))]
+                if !m.input.isEmpty { row["in"] = m.input }
+                return row
+            }
+            // The working line as the island shows it: the turn's start and tokens; the phone ticks the seconds.
+            let turn = turnSoFar(path)
+            DispatchQueue.main.async { Remote.shared.put("chat", ["id": id, "name": name, "messages": Array(messages), "start": turn.start ?? l.at, "tokens": turn.tokens]) }
         }
     }
 
