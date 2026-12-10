@@ -96,6 +96,8 @@ var child: Process?
 var lastPct = batteryPercent()
 
 var toldFull = lastAC && batteryPercent() >= 100
+var pushLastPct = batteryPercent()   // coding mode's own copies, for the phone pushes
+var pushFullSent = batteryPercent() >= 100
 
 func show(_ mode: String) {
     child?.terminate()
@@ -3318,6 +3320,14 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let level = batteryPercent(), power = onAC()
             if self.model.battery != level { self.model.battery = level }
             if self.model.charging != power { self.model.charging = power }
+            // Phone push at 80% and 100% while charging, even when the phone app is closed.
+            if power && !pushFullSent && level >= 100 {
+                pushFullSent = true; WebPush.send(title: "Mac fully charged", body: "100%. Safe to unplug now", tag: "battery")
+            } else if power && pushLastPct < 80 && level >= 80 && level < 100 {
+                WebPush.send(title: "Mac at \(level)%", body: "Charged enough. Remove the charger", tag: "battery")
+            }
+            if !power || level < 100 { pushFullSent = false }
+            pushLastPct = level
             if ticks % 20 == 0 {
                 freshenUsage()
                 self.model.refreshCodexUsage()
