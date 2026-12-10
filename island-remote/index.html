@@ -42,6 +42,10 @@ body.kb .screen{padding-bottom:8px}
 .card{background:rgba(255,255,255,.12);border-radius:13px;padding:12px 16px;display:flex;align-items:center;gap:12px;min-height:64px;text-align:left;width:100%}
 .card .t{min-width:0;flex:1}.card b,.card i{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card i{font-style:normal;color:var(--t2);font-size:12px}
+.swipe{position:relative;border-radius:13px;overflow:hidden;flex:none}
+.swipe .card{background:#27272a;position:relative;transition:transform .2s ease}
+.swipe.drag .card{transition:none}
+.endSw{position:absolute;top:0;right:0;bottom:0;width:88px;background:var(--r);color:#fff;font-weight:700;font-size:15px}
 .card.past{background:none;min-height:56px;padding:8px 16px}
 .dot{width:10px;height:10px;border-radius:50%;background:rgba(255,255,255,.3);flex:none}
 .dot.working{background:var(--o);animation:pulse 1.2s ease-in-out infinite}.dot.waiting{background:var(--y)}
@@ -199,6 +203,7 @@ const LANE = `<span class="lane"><svg width="32" height="32" viewBox="0 0 24 24"
 const syncHTML = text => `<div class="sync">${LANE}<span>${text}</span></div>`;
 const DB = "https://island-remote-5e1662-default-rtdb.asia-southeast1.firebasedatabase.app";
 const $ = id => document.getElementById(id);
+let swOpen = null;   // chat card swiped open to show End
 
 // Pairing lives in the URL hash (kept so the Home Screen icon keeps it) and in localStorage as a backup.
 const hash = new URLSearchParams(location.hash.slice(1));
@@ -320,7 +325,8 @@ function renderList() {
   for (const c of st.chats || []) {
     const s = asking.has(c.id) ? "waiting" : c.state;
     const detail = (asking.has(c.id) ? "Needs you" : c.detail + (c.shells ? ` · ${c.shells} shell${c.shells > 1 ? "s" : ""}` : "")) + (c.ctx ? ` · ${ktok(c.ctx)} tokens` : "");
-    html += `<button class="card" data-open="${esc(c.id)}"><span class="dot ${s}"></span><span class="t"><b>${esc(c.name)}</b><i>${esc(detail)}</i></span></button>`;
+    // Swipe left to reveal End (kept open across the 10s re-render).
+    html += `<div class="swipe" data-sw="${esc(c.id)}"><button class="endSw" data-endchat="${esc(c.id)}">End</button><button class="card" data-open="${esc(c.id)}" style="transform:translateX(${swOpen === c.id ? -88 : 0}px)"><span class="dot ${s}"></span><span class="t"><b>${esc(c.name)}</b><i>${esc(detail)}</i></span></button></div>`;
   }
   html += `<button class="fold ${showPast ? "open" : ""}" id="pastFold"><span>Past chats</span><span class="ch">›</span></button>`;
   if (showPast) {
@@ -435,8 +441,37 @@ function askHTML(a) {
     <button class="opt" data-ask="${esc(a.id)}" data-allow="0">Deny</button><button class="opt f" data-ask="${esc(a.id)}" data-allow="1">Allow</button></div></div>`;
 }
 
+// Swipe a chat card left to reveal End.
+let sw = null;
+$("list").addEventListener("touchstart", e => {
+  const row = e.target.closest(".swipe"); if (!row) return;
+  const p = e.touches[0];
+  sw = {row, card: row.querySelector(".card"), x: p.clientX, y: p.clientY, base: swOpen === row.dataset.sw ? -88 : 0, dx: 0, on: null};
+}, {passive: true});
+$("list").addEventListener("touchmove", e => {
+  if (!sw) return;
+  const p = e.touches[0], dx = p.clientX - sw.x, dy = p.clientY - sw.y;
+  if (sw.on === null && Math.abs(dx) + Math.abs(dy) > 8) sw.on = Math.abs(dx) > Math.abs(dy);
+  if (!sw.on) return;
+  e.preventDefault();
+  sw.dx = dx; sw.row.classList.add("drag");
+  sw.card.style.transform = `translateX(${Math.min(0, Math.max(-140, sw.base + dx))}px)`;
+}, {passive: false});
+$("list").addEventListener("touchend", () => {
+  if (!sw) return;
+  if (sw.on) {
+    const open = sw.base + sw.dx < -44;
+    if (swOpen && swOpen !== sw.row.dataset.sw) { const o = document.querySelector(`.swipe[data-sw="${CSS.escape(swOpen)}"] .card`); if (o) o.style.transform = "translateX(0)"; }
+    swOpen = open ? sw.row.dataset.sw : null;
+    sw.row.classList.remove("drag");
+    sw.card.style.transform = `translateX(${open ? -88 : 0}px)`;
+    const card = sw.card; card.dataset.moved = "1"; setTimeout(() => delete card.dataset.moved, 350);
+  }
+  sw = null;
+});
+
 document.addEventListener("click", e => {
-  const t = e.target.closest("button"); if (!t) return;
+  const t = e.target.closest("button"); if (!t || t.dataset.moved) return;
   if (t.dataset.run) { openRuns.has(t.dataset.run) ? openRuns.delete(t.dataset.run) : openRuns.add(t.dataset.run); render(); return; }
   if (t.dataset.copy != null) {
     const done = () => { t.classList.add("done"); t.lastChild.textContent = "Copied"; setTimeout(() => { t.classList.remove("done"); t.lastChild.textContent = "Copy"; }, 1500); };
@@ -444,6 +479,8 @@ document.addEventListener("click", e => {
     return;
   }
   if (t.dataset.skip) { send("skip", {id: chatId}); return; }
+  if (t.dataset.endchat) { send("end", {id: t.dataset.endchat}); t.parentNode.remove(); swOpen = null; return; }
+  if (t.dataset.open && swOpen) { swOpen = null; render(); return; }   // a tap closes an open swipe first
   if (t.dataset.open) { jump = null; openChat(t.dataset.open); render(); }
   else if (t.dataset.resume) { expectChat(); send("resume", {id: t.dataset.resume, folder: t.dataset.folder}); showPast = false; render(); }
   else if (t.id === "nudgeOn") { $("notify").onclick().then(() => { const i = $("nudgeInfo"); if (i) i.textContent = $("notifyInfo").textContent; }); }
