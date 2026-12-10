@@ -3068,7 +3068,7 @@ struct CodingView: View {
                                 .accessibilityLabel("New session")
                             }
                             .opacity(dropped ? 1 : 0).scaleEffect(dropped ? 1 : 0.4).offset(y: dropped ? 0 : -12)
-                            .animation(.spring(response: 0.22, dampingFraction: 0.82), value: dropped)
+                            .animation(.spring(response: 0.14, dampingFraction: 0.86), value: dropped)
                             .allowsHitTesting(dropped).accessibilityHidden(!dropped)
                         }
                         // Tucked, the cards are hidden: one light per session says how they are doing.
@@ -3135,8 +3135,8 @@ struct CodingView: View {
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .animation(.spring(response: 0.22, dampingFraction: 0.82), value: height)
-        .animation(.spring(response: 0.22, dampingFraction: 0.82), value: width)
+        .animation(.spring(response: 0.14, dampingFraction: 0.86), value: height)
+        .animation(.spring(response: 0.14, dampingFraction: 0.86), value: width)
     }
 }
 
@@ -3332,11 +3332,11 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if !over { model.rested = true }
             // A short rest on the notch opens it, so passing through to the menu bar does not.
             model.hoverTicks = over && model.shut && model.rested ? model.hoverTicks + 1 : 0
-            if model.hoverTicks >= 3 { model.shut = false; model.peeking = true }
+            if model.hoverTicks >= 2 { model.shut = false; model.peeking = true }
             let busy = !model.replies.isEmpty || model.picker != nil || model.composing != nil
                 || model.awaiting != nil || Date() < self.holdOpen
             model.awayTicks = !over && !model.shut && !busy ? model.awayTicks + 1 : 0
-            if model.awayTicks >= 12 { model.peeking = false; model.shut = true }
+            if model.awayTicks >= 3 { model.peeking = false; model.shut = true }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { self.model.shown = true }
     }
