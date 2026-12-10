@@ -462,7 +462,7 @@ function resumePeek() {
     const {data} = JSON.parse(ev.data);
     if (!data || view !== "peek") return;
     const frame = await open(data);
-    if (!frame || frame.at < peekSince || view !== "peek") return;
+    if (!frame || frame.at < peekSince - 15000 || view !== "peek") return;   // slack for a Mac/phone clock gap
     $("peekUsage").textContent = `${((frame.used || 0) / 1000000).toFixed(1)} of 80 MB used today for Peek`;
     if (frame.error) { $("peekStatus").textContent = frame.error; return; }
     if (frame.jpg) {
@@ -474,7 +474,7 @@ function resumePeek() {
   peekES.addEventListener("put", receive); peekES.addEventListener("patch", receive);
   peekES.onerror = () => { if (view === "peek") $("peekStatus").textContent = "Reconnecting to your Mac…"; };
   peekTimer = setInterval(peekRequest, 10000);
-  peekRequest();
+  send("peek", {force: true});   // first frame now, not after the Mac's 9s throttle
 }
 $("peekOpen").onclick = () => { $("sheet").classList.add("hide"); view = "peek"; render(); resumePeek(); };
 $("peekBack").onclick = () => { pausePeek(); view = "list"; render(); };
