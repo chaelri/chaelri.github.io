@@ -1163,6 +1163,20 @@ struct MessageView: View {
                         .modifier(TagCursor(text: message.text, count: message.images.count))
                         .padding(.horizontal, 12).padding(.vertical, 8)
                         .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.14)))
+                    // Photos with no [Image #n] tag in the text (sent from the phone) show as thumbnails.
+                    let tags = message.text.components(separatedBy: "[Image #").count - 1
+                    if message.images.count > tags {
+                        HStack(spacing: 8) {
+                            ForEach(Array(message.images.dropFirst(tags)), id: \.self) { path in
+                                if let pic = NSImage(contentsOfFile: path) {
+                                    Button { Viewer.show(path) } label: {
+                                        Image(nsImage: pic).resizable().scaledToFill().frame(width: 64, height: 64)
+                                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                    }.buttonStyle(.plain).accessibilityLabel("Open photo")
+                                }
+                            }
+                        }
+                    }
                     if message.kind == .read {
                         Label("Read by Claude", systemImage: "checkmark")
                             .font(.system(size: 10, weight: .bold, design: .rounded)).foregroundStyle(claudeOrange)
