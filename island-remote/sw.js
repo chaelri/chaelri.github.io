@@ -1,4 +1,7 @@
 // Island notifications. The Mac encrypts each one to this phone's push key; the browser decrypts it here.
+// Take over right away: the PWA rarely fully closes on iOS, so a new sw.js would otherwise wait forever.
+self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", event => event.waitUntil(clients.claim()));
 self.addEventListener("push", event => {
   let data = {title: "Island", body: "Something happened"};
   try { data = event.data.json(); } catch {}
