@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Island">
+<meta name="theme-color" content="#08080a">
+<meta name="referrer" content="no-referrer">
+<title>Island</title>
+<link rel="apple-touch-icon" href="icon.png">
+<style>
+:root{--o:#D97857;--t2:rgba(255,255,255,.62);--y:#FFC247;--g:#4CDE78;--r:#FF6B5C;
+  --st:env(safe-area-inset-top);--sb:env(safe-area-inset-bottom);--sl:env(safe-area-inset-left);--sr:env(safe-area-inset-right)}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:#08080a}
+body{font:400 16px/1.4 -apple-system,"SF Pro Rounded",ui-rounded,system-ui,sans-serif;color:#fff;overflow:hidden;
+  background:radial-gradient(80% 40% at 50% 0%,rgba(217,120,87,.14),transparent 70%),#08080a}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;padding:calc(var(--st) + 8px) calc(var(--sr) + 16px) calc(var(--sb) + 16px) calc(var(--sl) + 16px)}
+.hide{display:none!important}
+.top{display:flex;align-items:center;gap:8px;min-height:48px;flex:none}
+.top h1{font-size:24px;font-weight:700}
+.top .name{font-size:15px;font-weight:700;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sp{flex:1}
+.circ{width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.12);display:grid;place-items:center;color:var(--o);font-size:24px;font-weight:700;flex:none}
+.pill{height:36px;padding:0 16px;border-radius:999px;background:rgba(255,255,255,.12);display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:var(--t2);flex:none}
+.pill.ok{background:var(--g);color:#0b2414}.pill.warn{background:var(--y);color:#2a1f05}
+.list{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:8px 0 24px}
+.lbl{color:var(--t2);font-size:12px;font-weight:700;padding:8px 0 0}
+.card{background:rgba(255,255,255,.09);border-radius:21px;padding:12px 16px;display:flex;align-items:center;gap:12px;min-height:64px;text-align:left;width:100%}
+.card .t{min-width:0;flex:1}.card b,.card i{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card i{font-style:normal;color:var(--t2);font-size:12px}
+.card.past{background:none;min-height:56px;padding:8px 16px}
+.dot{width:10px;height:10px;border-radius:50%;background:rgba(255,255,255,.3);flex:none}
+.dot.working{background:var(--o);animation:pulse 1.2s ease-in-out infinite}.dot.waiting{background:var(--y)}
+@keyframes pulse{50%{opacity:.35}}
+.fold{display:flex;align-items:center;gap:8px;color:var(--t2);font-size:12px;font-weight:700;padding:16px 0 8px;width:100%}
+.fold .ch{transition:transform .2s}.fold.open .ch{transform:rotate(90deg)}
+.empty{color:var(--t2);font-size:15px;padding:16px 0}
+/* chat */
+.msgs{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:8px 8px 16px 0}
+.me{align-self:flex-end;background:rgba(255,255,255,.14);border-radius:21px;padding:8px 16px;max-width:85%;white-space:pre-wrap;word-break:break-word}
+.me.sending{opacity:.55}
+.ai{font-family:Menlo,ui-monospace,monospace;font-size:13px;line-height:1.5;color:rgba(255,255,255,.9);white-space:pre-wrap;word-break:break-word}
+.ai b{color:#fff}.ai code{color:var(--o)}
+.tool{font-family:Menlo,ui-monospace,monospace;font-size:12px;color:var(--t2);text-align:left}
+.tool summary{list-style:none;min-height:24px}.tool summary::-webkit-details-marker{display:none}
+.tool pre{white-space:pre-wrap;word-break:break-word;margin-top:8px;max-height:240px;overflow:auto}
+.note{font-size:12px;color:var(--t2)}
+.queued{align-self:flex-end;border:1px dashed rgba(255,255,255,.3);border-radius:21px;padding:8px 16px;color:var(--t2);max-width:85%}
+.work{display:flex;align-items:center;gap:8px;font-family:Menlo,ui-monospace,monospace;font-size:12px;color:var(--o);min-height:32px;flex:none}
+.work .sp{flex:1}
+.now{height:32px;padding:0 16px;border-radius:999px;background:var(--o);color:#111;font:700 12px -apple-system,system-ui,sans-serif}
+.ask{background:rgba(255,255,255,.1);border-radius:21px;padding:16px;display:flex;flex-direction:column;gap:12px;flex:none;margin-bottom:8px}
+.ask b{font-size:15px}.ask .what{color:var(--t2);font-size:12px;font-family:Menlo,ui-monospace,monospace;word-break:break-word}
+.opts{display:flex;gap:8px;flex-wrap:wrap}
+.opt{min-height:44px;padding:0 16px;border-radius:999px;font-weight:700;font-size:15px;border:1px solid rgba(255,255,255,.3)}
+.opt.f{background:var(--o);color:#111;border-color:var(--o)}
+.reply{display:flex;gap:8px;align-items:flex-end;flex:none}
+.reply textarea{flex:1;min-height:44px;max-height:160px;border-radius:21px;background:rgba(255,255,255,.1);border:0;color:#fff;
+  font:16px/1.4 Menlo,ui-monospace,monospace;padding:11px 16px;resize:none;outline:none}
+.reply textarea::placeholder{color:var(--t2)}
+.send{width:44px;height:44px;border-radius:50%;background:var(--o);color:#111;display:grid;place-items:center;font-weight:700;font-size:21px;flex:none}
+/* sheet */
+.veil{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;padding:0 calc(var(--sr) + 8px) calc(var(--sb) + 8px) calc(var(--sl) + 8px)}
+.sheet{width:100%;background:#1c1c20;border-radius:21px;padding:16px;display:flex;flex-direction:column;gap:16px}
+.sheet h2{font-size:15px}
+.sw{display:flex;align-items:center;gap:12px;width:100%;text-align:left;min-height:44px}
+.sw .t{flex:1}.sw i{display:block;font-style:normal;color:var(--t2);font-size:12px}
+.tg{width:52px;height:32px;border-radius:999px;background:rgba(255,255,255,.2);position:relative;flex:none;transition:background .2s}
+.tg::after{content:"";position:absolute;left:3px;top:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:left .2s}
+.tg.on{background:var(--g)}.tg.on::after{left:23px}
+.off{height:44px;border-radius:999px;background:rgba(255,107,92,.16);color:var(--r);font-weight:700}
+.cap{color:var(--t2);font-size:12px}
+.center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:0 16px}
+.center h1{font-size:24px}
+.center p{color:var(--t2);max-width:320px}
+</style>
+</head>
+<body>
+
+<section id="vPair" class="screen hide"><div class="center">
+  <h1>Pair with your Mac</h1>
+  <p>On the Mac, open the island full screen (⌥⌘C), tap the phone icon, then Pair a phone, and scan the code with your Camera.</p>
+</div></section>
+
+<section id="vWait" class="screen hide"><div class="center">
+  <h1 id="waitTitle">Click Allow on your Mac</h1>
+  <p id="waitText">The island is asking whether this phone may connect.</p>
+</div></section>
+
+<section id="vList" class="screen hide">
+  <div class="top"><h1>Chats</h1><span class="sp"></span>
+    <button class="pill" id="macPill">Mac</button>
+    <button class="circ" id="newChat" aria-label="New chat">+</button></div>
+  <div class="list" id="list"></div>
+</section>
+
+<section id="vChat" class="screen hide">
+  <div class="top"><button class="circ" id="back" aria-label="Back" style="font-size:21px">‹</button><span class="name" id="chatName"></span></div>
+  <div class="msgs" id="msgs"></div>
+  <div id="askBox"></div>
+  <div class="work hide" id="work"><span id="workText"></span><span class="sp"></span><button class="now" id="skip">Send now</button></div>
+  <div class="reply" id="replyBox"><textarea id="text" rows="1" placeholder="Reply"></textarea><button class="send" id="send" aria-label="Send">↑</button></div>
+</section>
+
+<div class="veil hide" id="sheet"><div class="sheet">
+  <h2>MacBook Pro</h2>
+  <button class="sw" id="awake"><span class="t">Always On<i>mac-toggle keeps the Mac awake</i></span><span class="tg" id="awakeTg"></span></button>
+  <p class="cap" id="macInfo"></p>
+  <button class="off" id="kill">Turn remote off</button>
+  <p class="cap">Turning it off cuts the phone link until you turn it on again at the Mac.</p>
+</div></div>
+
+<script>
+const DB = "https://island-remote-5e1662-default-rtdb.asia-southeast1.firebasedatabase.app";
+const $ = id => document.getElementById(id);
+
+// Pairing lives in the URL hash (kept so the Home Screen icon keeps it) and in localStorage as a backup.
+const hash = new URLSearchParams(location.hash.slice(1));
+let pair = hash.get("c") && hash.get("k") ? {c: hash.get("c"), k: hash.get("k")} : JSON.parse(localStorage.getItem("islandPair") || "null");
+if (pair) localStorage.setItem("islandPair", JSON.stringify(pair));
+
+const b64 = { enc: buf => btoa(String.fromCharCode(...new Uint8Array(buf))),
+              dec: s => Uint8Array.from(atob(s), c => c.charCodeAt(0)),
+              url: s => b64.dec(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)) };
+let key = null;
+async function seal(obj) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({name: "AES-GCM", iv}, key, new TextEncoder().encode(JSON.stringify(obj)));
+  return {iv: b64.enc(iv), ct: b64.enc(ct)};
+}
+async function open(box) {
+  try {
+    const plain = await crypto.subtle.decrypt({name: "AES-GCM", iv: b64.dec(box.iv)}, key, b64.dec(box.ct));
+    return JSON.parse(new TextDecoder().decode(plain));
+  } catch { return null; }   // not locked with our key: ignore
+}
+async function send(t, more = {}) {
+  const body = await seal({t, at: Date.now(), ...more});
+  return fetch(`${DB}/ch/${pair.c}/p.json`, {method: "POST", body: JSON.stringify(body)}).catch(() => null);
+}
+
+// What the Mac has published: state (chats, asks, Mac info), chat (the open one), past.
+const box = {};
+let view = "list", chatId = null, showPast = false, sending = [];
+
+function show(id) { for (const v of ["vPair", "vWait", "vList", "vChat"]) $(v).classList.toggle("hide", v !== id); }
+function esc(s) { return s.replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c])); }
+function rich(s) { return esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`([^`\n]+)`/g, "<code>$1</code>"); }
+
+function render() {
+  const st = box.state;
+  if (!st) { show("vWait"); $("waitTitle").textContent = "Connecting"; $("waitText").textContent = "Reaching the island on your Mac…"; return; }
+  if (st.on === false) { show("vWait"); $("waitTitle").textContent = "Remote is off"; $("waitText").textContent = "Turn it on from the island on your Mac (phone icon in full screen)."; return; }
+  if (!st.approved) { show("vWait"); $("waitTitle").textContent = "Click Allow on your Mac"; $("waitText").textContent = "The island is asking whether this phone may connect."; return; }
+  const stale = st.at && Date.now() - st.at > 3 * 60 * 1000;
+  $("macPill").textContent = stale ? "Mac offline" : st.awake ? "Mac on" : "Mac";
+  $("macPill").className = "pill " + (stale ? "warn" : st.awake ? "ok" : "");
+  $("awakeTg").classList.toggle("on", !!st.awake);
+  $("macInfo").textContent = `Battery ${st.battery}%${st.charging ? ", charging" : ""}`;
+  view === "chat" ? renderChat() : renderList();
+}
+
+function renderList() {
+  show("vList");
+  const st = box.state, list = $("list");
+  const asking = new Set((st.asks || []).map(a => a.chat));
+  let html = '<div class="lbl">Open</div>';
+  if (!st.chats?.length) html += '<p class="empty">No open chats. Tap + to start one.</p>';
+  for (const c of st.chats || []) {
+    const s = asking.has(c.id) ? "waiting" : c.state;
+    const detail = asking.has(c.id) ? "Needs you" : c.detail + (c.shells ? ` · ${c.shells} shell${c.shells > 1 ? "s" : ""}` : "");
+    html += `<button class="card" data-open="${esc(c.id)}"><span class="dot ${s}"></span><span class="t"><b>${esc(c.name)}</b><i>${esc(detail)}</i></span></button>`;
+  }
+  html += `<button class="fold ${showPast ? "open" : ""}" id="pastFold"><span>Past chats</span><span class="ch">›</span></button>`;
+  if (showPast) {
+    const picks = box.past?.picks;
+    if (!picks) html += '<p class="empty">Loading…</p>';
+    for (const p of picks || []) html += `<button class="card past" data-resume="${esc(p.id)}" data-folder="${esc(p.folder)}"><span class="t"><b>${esc(p.title)}</b><i>${esc(p.detail)}</i></span></button>`;
+  }
+  list.innerHTML = html;
+}
+
+let shownChat = "";
+function renderChat() {
+  show("vChat");
+  const st = box.state, live = (st.chats || []).find(c => c.id === chatId);
+  if (!live) { view = "list"; chatId = null; send("close"); return renderList(); }
+  $("chatName").textContent = live.name;
+  const chat = box.chat?.id === chatId ? box.chat : null;
+  const msgs = chat?.messages || [];
+  // Phone-sent text stays faded until the transcript has it.
+  sending = sending.filter(s => s.chat === chatId && !msgs.some(m => m.k === "me" && m.x.trim() === s.text.trim()) && Date.now() - s.at < 120000);
+  let html = "", run = [];
+  const flush = () => { if (run.length) { html += `<details class="tool"><summary>› Ran ${run.length} tool${run.length > 1 ? "s" : ""}</summary><pre>${esc(run.map(m => m.x).join("\n"))}</pre></details>`; run = []; } };
+  if (!chat) html = '<p class="note">Loading the chat…</p>';
+  for (const m of msgs) {
+    if (m.k === "tool" || m.k === "result") { run.push(m); continue; }
+    flush();
+    if (m.k === "me" || m.k === "read") html += `<div class="me">${esc(m.x)}</div>`;
+    else if (m.k === "claude") html += `<div class="ai">${rich(m.x)}</div>`;
+    else if (m.k === "queued") html += `<div class="queued">${esc(m.x)}</div>`;
+    else html += `<p class="note">${esc(m.x)}</p>`;
+  }
+  flush();
+  for (const s of sending) html += `<div class="me sending">${esc(s.text)}</div>`;
+  const el = $("msgs"), atEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+  if (html !== shownChat) { el.innerHTML = html; shownChat = html; if (atEnd || !el.dataset.seen) { el.scrollTop = el.scrollHeight; el.dataset.seen = 1; } }
+
+  const ask = (st.asks || []).find(a => a.chat === chatId);
+  $("askBox").innerHTML = ask ? askHTML(ask) : "";
+  $("replyBox").classList.toggle("hide", !!ask);
+  const working = live.state === "working";
+  $("work").classList.toggle("hide", !working);
+  $("workText").textContent = working ? "✻ " + live.detail : "";
+}
+
+const picked = {};
+function askHTML(a) {
+  if (a.questions?.length) {
+    const q = a.questions.find(q => !(picked[a.id] || {})[q.question]) || a.questions[0];
+    return `<div class="ask"><b>${esc(q.question)}</b><div class="opts">${q.options.map(o =>
+      `<button class="opt" data-ask="${esc(a.id)}" data-q="${esc(q.question)}" data-pick="${esc(o)}">${esc(o)}</button>`).join("")}</div></div>`;
+  }
+  return `<div class="ask"><b>Allow this?</b><span class="what">${esc(a.what || a.tool)}</span><div class="opts">
+    <button class="opt" data-ask="${esc(a.id)}" data-allow="0">Deny</button><button class="opt f" data-ask="${esc(a.id)}" data-allow="1">Allow</button></div></div>`;
+}
+
+document.addEventListener("click", e => {
+  const t = e.target.closest("button"); if (!t) return;
+  if (t.dataset.open) { view = "chat"; chatId = t.dataset.open; shownChat = ""; $("msgs").dataset.seen = ""; send("open", {id: chatId}); render(); }
+  else if (t.dataset.resume) { send("resume", {id: t.dataset.resume, folder: t.dataset.folder}); showPast = false; render(); }
+  else if (t.id === "pastFold") { showPast = !showPast; if (showPast) send("past"); render(); }
+  else if (t.dataset.ask && t.dataset.pick) {
+    const a = (box.state.asks || []).find(a => a.id === t.dataset.ask); if (!a) return;
+    picked[a.id] = {...(picked[a.id] || {}), [t.dataset.q]: t.dataset.pick};
+    if (Object.keys(picked[a.id]).length >= a.questions.length) send("answer", {ask: a.id, allow: true, answers: picked[a.id]});
+    render();
+  }
+  else if (t.dataset.ask) send("answer", {ask: t.dataset.ask, allow: t.dataset.allow === "1"});
+});
+$("back").onclick = () => { view = "list"; chatId = null; send("close"); render(); };
+$("newChat").onclick = () => send("new");
+$("skip").onclick = () => send("skip", {id: chatId});
+$("macPill").onclick = () => $("sheet").classList.remove("hide");
+$("sheet").onclick = e => { if (e.target.id === "sheet") $("sheet").classList.add("hide"); };
+$("awake").onclick = () => { send("awake"); $("awakeTg").classList.toggle("on"); };
+$("kill").onclick = () => { send("off"); $("sheet").classList.add("hide"); };
+const ta = $("text");
+ta.oninput = () => { ta.style.height = "auto"; ta.style.height = Math.min(ta.scrollHeight, 160) + "px"; };
+$("send").onclick = () => {
+  const text = ta.value.trim(); if (!text || !chatId) return;
+  send("send", {id: chatId, text}); sending.push({chat: chatId, text, at: Date.now()});
+  ta.value = ""; ta.oninput(); render();
+};
+
+// Live updates from the relay. RTDB streams put/patch events for /ch/<c>/m.
+let es = null;
+function connect() {
+  if (es) es.close();
+  es = new EventSource(`${DB}/ch/${pair.c}/m.json`);
+  const onEvent = async ev => {
+    const {path, data} = JSON.parse(ev.data);
+    const parts = path.split("/").filter(Boolean);
+    const sealed = parts.length === 0 ? (data || {}) : {[parts[0]]: data};
+    for (const [name, value] of Object.entries(sealed)) {
+      if (!value) { delete box[name]; continue; }
+      const plain = await open(value);
+      if (plain) box[name] = plain;
+    }
+    render();
+  };
+  es.addEventListener("put", onEvent);
+  es.addEventListener("patch", onEvent);
+}
+
+async function start() {
+  if (!pair) return show("vPair");
+  if (!crypto.subtle) { show("vWait"); $("waitTitle").textContent = "Open over https"; $("waitText").textContent = ""; return; }
+  key = await crypto.subtle.importKey("raw", b64.url(pair.k), "AES-GCM", false, ["encrypt", "decrypt"]);
+  render();
+  connect();
+  send("hello");
+  if (chatId) send("open", {id: chatId});
+}
+// iOS closes the stream in the background: reconnect and say hello on return.
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && key) { connect(); send("hello"); if (chatId) send("open", {id: chatId}); } });
+setInterval(() => { if (box.state) render(); }, 30000);
+start();
+</script>
+</body>
+</html>

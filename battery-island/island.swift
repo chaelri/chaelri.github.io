@@ -9,6 +9,8 @@ import AppKit
 import SwiftUI
 import IOKit.ps
 import Carbon.HIToolbox
+import CryptoKit
+import CoreImage
 
 // Return as a system hot key, held while a reply card is up. Not while typing elsewhere (a key in the last 2s).
 enum ReturnKey {
@@ -1558,6 +1560,14 @@ final class Coding: ObservableObject {
     @Published var messages: [Message] = []
     @Published var live: [Live] = []
     @Published var confirmEnd = false   // the chat window's "End this chat?" box
+    @Published var showPair = false
+    @Published var remoteAwake = AlwaysOn.state()
+    @Published var remoteQR: NSImage?
+    @Published var remoteAsking = false   // a phone said hello on a channel not yet allowed
+    @Published var remoteApproved = Remote.shared.approved
+    @Published var remoteOn = Remote.shared.on
+    var remotePaired: Bool { remoteApproved || remoteQR != nil || remoteAsking }
+    var remoteChat: String?   // the chat open on the phone
     @Published var expanded = UserDefaults.standard.bool(forKey: "islandChatExpanded")   // the chat window fills the screen with every chat in a sidebar
     @Published var hidden: [String: Double] = [:]   // chips closed with ×, until the session next does something
     @Published var usage: Usage?
@@ -1682,6 +1692,8 @@ struct ChatWindow: View {
             }
             .frame(maxWidth: .infinity)
         }
+        .overlay { if model.showPair { PairSheet(model: model, pair: { RemoteUI.pair?() }, allow: { RemoteUI.allow?($0) },
+                                                  power: { RemoteUI.power?() }, forget: { RemoteUI.forget?() }) } }
         .clipShape(shape)
         .glassEffect(.regular.tint(.black.opacity(model.expanded ? 0.8 : 0.55)), in: shape)   // dark enough to read over a bright page
         .frame(minWidth: 420, minHeight: 360)
@@ -1744,6 +1756,16 @@ struct Sidebar: View {
                 Image(nsImage: agentLogo(codex: false)).resizable().scaledToFit().frame(width: 16, height: 16)
                 Text("Chats").font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(.white)
                 Spacer(minLength: 0)
+                Button { model.showPair = true } label: {
+                    Image(systemName: "iphone").font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(model.remoteApproved && model.remoteOn ? Color(red: 0.30, green: 0.87, blue: 0.47) : .white.opacity(0.7))
+                        .frame(width: 24, height: 24)
+                        .background(Circle().fill(.white.opacity(0.12)))
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .help("Phone remote")
+                .accessibilityLabel("Phone remote")
                 Button { start(Folders.repo, nil) } label: {
                     Image(systemName: "plus").font(.system(size: 12, weight: .bold)).foregroundStyle(claudeOrange)
                         .frame(width: 24, height: 24)
@@ -3087,6 +3109,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         FullKey.action = { [weak self] in self?.toggleFullKey() }
         FullKey.register()
+        startRemote()
         Headless.shared.onAsk = { [weak self] ask in
             guard let self = self else { return }
             self.model.asks.append(ask)
@@ -3122,6 +3145,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 self.readLive()
                 self.refreshHistory()
             }
+            if ticks % 4 == 0 { self.publishRemote() }
+            if ticks % 240 == 0 { self.model.remoteAwake = AlwaysOn.state() }
             ticks += 1
             self.collect()
             self.markSeen()
@@ -3261,6 +3286,105 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         fitFull()
         chatWindow?.makeKeyAndOrderFront(nil)
     }
+    // MARK: Phone remote
+    var remoteHistory: (id: String, date: Date)?
+    func startRemote() {
+        let r = Remote.shared
+        RemoteUI.pair = { [weak self] in
+            r.pair()
+            self?.model.remoteQR = r.qr; self?.model.remoteApproved = false; self?.model.remoteOn = true; self?.model.remoteAsking = false
+        }
+        RemoteUI.allow = { [weak self] yes in
+            guard let self = self else { return }
+            self.model.remoteAsking = false
+            if yes { r.approve(true); self.model.remoteApproved = true; self.model.remoteQR = nil; r.resend(); self.publishRemote() }
+            else { r.pair(); self.model.remoteQR = r.qr }   // denied: that code is burnt, show a new one
+        }
+        RemoteUI.power = { [weak self] in
+            if r.on { r.resend(); r.put("state", ["approved": r.approved, "on": false]); r.on = false; r.stop() }
+            else { r.on = true; r.lastPhone = Date(); r.resend(); r.listen() }
+            self?.model.remoteOn = r.on
+        }
+        RemoteUI.forget = { [weak self] in
+            r.forget()
+            self?.model.remoteApproved = false; self?.model.remoteOn = false; self?.model.remoteQR = nil; self?.model.remoteAsking = false
+        }
+        r.onCommand = { [weak self] command in self?.remoteCommand(command) }
+        if r.on && r.channel != nil { r.listen() }
+    }
+
+    func remoteCommand(_ c: [String: Any]) {
+        let r = Remote.shared
+        guard let t = c["t"] as? String else { return }
+        if !r.approved {   // nothing runs until Allow is clicked on this Mac
+            if t == "hello" { model.remoteAsking = true; model.showPair = true }
+            r.put("state", ["approved": false, "on": true])
+            return
+        }
+        func live(_ id: Any?) -> Live? { model.live.first { $0.id == id as? String } }
+        switch t {
+        case "hello": r.resend()
+        case "open":
+            model.remoteChat = c["id"] as? String
+            remoteHistory = nil
+        case "close": model.remoteChat = nil
+        case "send":
+            guard let l = live(c["id"]), let text = c["text"] as? String, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+            sendToSession(Reply(id: l.id, title: "", text: "", folder: l.folder, pids: l.pids), l.pids, text, []) { _ in }
+        case "answer":
+            guard let i = model.asks.firstIndex(where: { $0.id == c["ask"] as? String }) else { return }
+            var ask = model.asks[i]
+            if let picks = c["answers"] as? [String: String] { ask.answers = picks }
+            Headless.shared.answer(ask, allow: c["allow"] as? Bool ?? true)
+            model.asks.remove(at: i)
+        case "skip":
+            guard let l = live(c["id"]) else { return }
+            if let pid = Headless.shared.owns(l.pids) { _ = Headless.shared.interrupt(pid) }
+            else { handOff("interrupt.json", ["pids": l.pids]) { _ in } }
+        case "new": Headless.shared.start(in: Folders.repo)
+        case "resume":   // only folders the island already knows, never a path from the network
+            if let id = c["id"] as? String, let folder = c["folder"] as? String, Folders.all().contains(folder) {
+                Headless.shared.start(in: folder, resume: id)
+            }
+        case "past":
+            let picks = chatPicks(open: Set(model.live.map { $0.id })).prefix(15)
+            r.put("past", ["picks": picks.map { ["id": $0.id, "title": $0.title, "detail": $0.detail, "folder": $0.folder] }])
+        case "awake":
+            AlwaysOn.toggle()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in self?.model.remoteAwake = AlwaysOn.state() }
+        case "off": if r.on { RemoteUI.power?() }
+        default: break
+        }
+    }
+
+    func publishRemote() {
+        let r = Remote.shared
+        guard r.on, r.channel != nil else { return }
+        if Date().timeIntervalSince(r.lastPhone) > Remote.idle { RemoteUI.power?(); return }
+        guard r.approved else { return }
+        let asks = model.asks.compactMap { a -> [String: Any]? in
+            guard let l = model.live.first(where: { $0.pids.contains(a.pid) }) else { return nil }
+            return ["id": a.id, "chat": l.id, "tool": a.tool, "what": purpose(a.tool, a.input),
+                    "questions": a.questions.map { q -> [String: Any] in
+                        ["question": q["question"] as? String ?? "",
+                         "options": (q["options"] as? [[String: Any]] ?? []).compactMap { $0["label"] as? String }] }]
+        }
+        r.put("state", ["approved": true, "on": true, "beat": Int(Date().timeIntervalSince1970 / 60), "awake": model.remoteAwake, "battery": model.battery, "charging": model.charging,
+                        "chats": model.live.filter { model.hidden[$0.id] == nil }.map {
+                            ["id": $0.id, "name": $0.name, "state": $0.state, "detail": $0.detail, "shells": $0.shells ?? 0] },
+                        "asks": asks])
+        // The chat open on the phone, re-read whenever its transcript changes.
+        guard let id = model.remoteChat, let l = model.live.first(where: { $0.id == id }) else { return }
+        let changed = (try? FileManager.default.attributesOfItem(atPath: l.transcript))?[.modificationDate] as? Date ?? .distantPast
+        if remoteHistory?.id == id && remoteHistory?.date == changed { return }
+        remoteHistory = (id, changed)
+        let path = l.transcript, name = l.name
+        DispatchQueue.global(qos: .utility).async {
+            let messages = history(path).suffix(80).map { m -> [String: Any] in ["id": m.id, "k": "\(m.kind)", "x": String(m.text.prefix(4000))] }
+            DispatchQueue.main.async { Remote.shared.put("chat", ["id": id, "name": name, "messages": Array(messages)]) }
+        }
+    }
+
     // + or a past chat from the sidebar: the session opens here once it turns up.
     func startHere(_ folder: String, resume: String?) {
         model.awaiting = (Set(model.live.map { $0.id }), Date().addingTimeInterval(20))
@@ -3595,3 +3719,247 @@ let delegate: NSApplicationDelegate = mode == "coding" ? CodingDelegate() : AppD
 app.delegate = delegate
 app.setActivationPolicy(.accessory)
 app.run()
+
+// MARK: Phone remote
+// The phone page (chaelri.github.io/island-remote) and the island meet in a Firebase Realtime Database
+// on the free Spark plan. Pairing makes a random channel id and an AES-GCM key, shown once as a QR code
+// on this screen; both stay in the Keychain here and in the phone's page URL. The database only ever
+// holds {iv, ct}: without the key nobody can read a chat or send a command.
+final class Remote: NSObject, URLSessionDataDelegate {
+    static let shared = Remote()
+    static let db = "https://island-remote-5e1662-default-rtdb.asia-southeast1.firebasedatabase.app"
+    static let page = "https://chaelri.github.io/island-remote/"
+    static let idle: TimeInterval = 12 * 3600   // no phone for this long: remote turns itself off
+
+    var key: SymmetricKey?
+    var channel: String?
+    var onCommand: (([String: Any]) -> Void)?
+    var lastPhone = Date()
+    private var task: URLSessionDataTask?
+    private var buffer = ""
+    private var written: [String: Data] = [:]   // last plaintext per box, so nothing is rewritten for no reason
+    private lazy var stream = URLSession(configuration: .default, delegate: self, delegateQueue: .main)
+
+    var on: Bool {
+        get { UserDefaults.standard.bool(forKey: "remoteOn") }
+        set { UserDefaults.standard.set(newValue, forKey: "remoteOn") }
+    }
+    var approved: Bool { channel != nil && UserDefaults.standard.string(forKey: "remoteApproved") == channel }
+    func approve(_ yes: Bool) { UserDefaults.standard.set(yes ? channel : nil, forKey: "remoteApproved") }
+
+    override init() {
+        super.init()
+        if let data = Remote.keychain(), let saved = try? JSONSerialization.jsonObject(with: data) as? [String: String],
+           let k = saved["k"].flatMap(Remote.unbase), let c = saved["c"] {
+            key = SymmetricKey(data: k); channel = c
+        }
+    }
+
+    // MARK: Keychain
+    static func keychain() -> Data? {
+        var out: AnyObject?
+        let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "island-remote",
+                                    kSecAttrAccount as String: "pairing", kSecReturnData as String: true]
+        return SecItemCopyMatching(query as CFDictionary, &out) == errSecSuccess ? out as? Data : nil
+    }
+    static func keychain(set data: Data?) {
+        let base: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "island-remote",
+                                   kSecAttrAccount as String: "pairing"]
+        SecItemDelete(base as CFDictionary)
+        if let data = data { var add = base; add[kSecValueData as String] = data; SecItemAdd(add as CFDictionary, nil) }
+    }
+    static func base(_ data: Data) -> String {
+        data.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
+    }
+    static func unbase(_ text: String) -> Data? {
+        var s = text.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        while s.count % 4 != 0 { s += "=" }
+        return Data(base64Encoded: s)
+    }
+
+    // A fresh pairing: new channel and key, the old phone stops working, and the old channel is wiped.
+    func pair() {
+        if let old = channel { request("DELETE", "/ch/\(old).json") }
+        var bytes = [UInt8](repeating: 0, count: 32)
+        _ = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
+        let k = SymmetricKey(size: .bits256)
+        key = k
+        channel = Remote.base(Data(bytes))
+        let raw = k.withUnsafeBytes { Data($0) }
+        Remote.keychain(set: try? JSONSerialization.data(withJSONObject: ["k": Remote.base(raw), "c": channel!]))
+        approve(false)
+        written = [:]
+        on = true
+        lastPhone = Date()
+        listen()
+    }
+    func forget() {
+        if let old = channel { request("DELETE", "/ch/\(old).json") }
+        stop(); Remote.keychain(set: nil); key = nil; channel = nil; approve(false); on = false
+    }
+    var link: String? {
+        guard let k = key, let c = channel else { return nil }
+        return Remote.page + "#c=\(c)&k=" + Remote.base(k.withUnsafeBytes { Data($0) })
+    }
+    var qr: NSImage? {
+        guard let link = link, let filter = CIFilter(name: "CIQRCodeGenerator") else { return nil }
+        filter.setValue(Data(link.utf8), forKey: "inputMessage")
+        filter.setValue("M", forKey: "inputCorrectionLevel")
+        guard let image = filter.outputImage?.transformed(by: CGAffineTransform(scaleX: 8, y: 8)) else { return nil }
+        let rep = NSCIImageRep(ciImage: image)
+        let out = NSImage(size: rep.size); out.addRepresentation(rep)
+        return out
+    }
+
+    // MARK: Lock and unlock
+    func seal(_ object: [String: Any]) -> [String: String]? {
+        guard let key = key, let plain = try? JSONSerialization.data(withJSONObject: object),
+              let box = try? AES.GCM.seal(plain, using: key) else { return nil }
+        return ["iv": Data(box.nonce).base64EncodedString(), "ct": (box.ciphertext + box.tag).base64EncodedString()]
+    }
+    func open(_ sealed: [String: Any]) -> [String: Any]? {
+        guard let key = key, let iv = (sealed["iv"] as? String).flatMap({ Data(base64Encoded: $0) }),
+              let ct = (sealed["ct"] as? String).flatMap({ Data(base64Encoded: $0) }), ct.count >= 16,
+              let box = try? AES.GCM.SealedBox(combined: iv + ct),
+              let plain = try? AES.GCM.open(box, using: key) else { return nil }
+        return try? JSONSerialization.jsonObject(with: plain) as? [String: Any]
+    }
+
+    // MARK: Relay
+    func request(_ method: String, _ path: String, _ body: Any? = nil) {
+        guard let url = URL(string: Remote.db + path) else { return }
+        var r = URLRequest(url: url); r.httpMethod = method; r.timeoutInterval = 20
+        if let body = body { r.httpBody = try? JSONSerialization.data(withJSONObject: body) }
+        URLSession.shared.dataTask(with: r).resume()
+    }
+    // One box per kind (state, chat, past): the phone always sees the latest, nothing piles up.
+    func put(_ name: String, _ object: [String: Any]) {
+        guard on, let c = channel, let plain = try? JSONSerialization.data(withJSONObject: object, options: .sortedKeys) else { return }
+        if written[name] == plain { return }
+        written[name] = plain
+        var stamped = object; stamped["at"] = Date().timeIntervalSince1970 * 1000
+        if let sealed = seal(stamped) { request("PUT", "/ch/\(c)/m/\(name).json", sealed) }
+    }
+    func resend() { written = [:] }
+
+    func listen() {
+        task?.cancel(); task = nil; buffer = ""
+        guard on, let c = channel, let url = URL(string: Remote.db + "/ch/\(c)/p.json") else { return }
+        var r = URLRequest(url: url); r.setValue("text/event-stream", forHTTPHeaderField: "Accept")
+        r.timeoutInterval = 24 * 3600
+        task = stream.dataTask(with: r); task?.resume()
+    }
+    func stop() { task?.cancel(); task = nil }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        guard dataTask === task else { return }
+        buffer += String(decoding: data, as: UTF8.self)
+        while let end = buffer.range(of: "\n\n") {
+            let event = String(buffer[..<end.lowerBound]); buffer = String(buffer[end.upperBound...])
+            var name = "", payload = ""
+            for line in event.split(separator: "\n") {
+                if line.hasPrefix("event:") { name = line.dropFirst(6).trimmingCharacters(in: .whitespaces) }
+                if line.hasPrefix("data:") { payload = line.dropFirst(5).trimmingCharacters(in: .whitespaces) }
+            }
+            if name == "cancel" || name == "auth_revoked" { listen(); return }
+            guard name == "put" || name == "patch",
+                  let json = try? JSONSerialization.jsonObject(with: Data(payload.utf8)) as? [String: Any],
+                  let path = json["path"] as? String else { continue }
+            var items: [String: Any] = [:]
+            if path == "/" { items = json["data"] as? [String: Any] ?? [:] }
+            else if let d = json["data"] as? [String: Any] { items[String(path.dropFirst())] = d }
+            for (id, value) in items {
+                guard let sealed = value as? [String: Any] else { continue }
+                request("DELETE", "/ch/\(channel ?? "")/p/\(id).json")
+                guard let command = open(sealed), let at = command["at"] as? Double,
+                      abs(Date().timeIntervalSince1970 * 1000 - at) < 5 * 60 * 1000 else { continue }   // locked with our key and fresh
+                lastPhone = Date()
+                onCommand?(command)
+            }
+        }
+    }
+    func urlSession(_ session: URLSession, task done: URLSessionTask, didCompleteWithError error: Error?) {
+        guard done === task else { return }
+        task = nil
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in if self?.task == nil { self?.listen() } }
+    }
+}
+
+// mac-toggle's Always On = display sleep Never on both power sources. Read here, flipped through its own agent.
+enum AlwaysOn {
+    static func state() -> Bool {
+        let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/pmset"); p.arguments = ["-g", "custom"]
+        let pipe = Pipe(); p.standardOutput = pipe
+        guard (try? p.run()) != nil else { return false }
+        let out = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        let values = out.split(separator: "\n").filter { $0.trimmingCharacters(in: .whitespaces).hasPrefix("displaysleep") }
+            .compactMap { $0.split(separator: " ").last.flatMap { Int($0) } }
+        return !values.isEmpty && values.allSatisfy { $0 == 0 }
+    }
+    static func toggle() {
+        var r = URLRequest(url: URL(string: "https://test-database-55379-default-rtdb.asia-southeast1.firebasedatabase.app/mac-toggle/command.json")!)
+        r.httpMethod = "PUT"; r.httpBody = Data("\"toggle\"".utf8); r.timeoutInterval = 10
+        URLSession.shared.dataTask(with: r).resume()
+    }
+}
+
+// The pairing card in the full-screen window: QR, then Allow, then on/off and remove.
+struct PairSheet: View {
+    @ObservedObject var model: Coding
+    let pair: () -> Void
+    let allow: (Bool) -> Void
+    let power: () -> Void
+    let forget: () -> Void
+
+    func pill(_ label: String, _ filled: Bool, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(label).font(.system(size: 12, weight: .bold, design: .rounded))
+                .foregroundStyle(filled ? .black : .white)
+                .padding(.horizontal, 16).frame(height: 32)
+                .background(Capsule().fill(filled ? claudeOrange : .white.opacity(0.14)))
+        }.buttonStyle(.plain)
+    }
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.45).contentShape(Rectangle()).onTapGesture { model.showPair = false }
+            VStack(spacing: 16) {
+                Text("Phone remote").font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                if model.remotePaired == false || model.remoteQR != nil && !model.remoteApproved && !model.remoteAsking {
+                    if let qr = model.remoteQR {
+                        Image(nsImage: qr).interpolation(.none).resizable().frame(width: 216, height: 216)
+                            .padding(12).background(RoundedRectangle(cornerRadius: 13).fill(.white))
+                        Text("Scan with your iPhone camera, open the link,\nthen tap Share → Add to Home Screen.")
+                            .multilineTextAlignment(.center)
+                            .font(.system(size: 12, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.7))
+                    } else {
+                        Text("Chat with the island from your phone, at home or outside. Locked end to end.")
+                            .multilineTextAlignment(.center).frame(width: 280)
+                            .font(.system(size: 12, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.7))
+                        pill("Pair a phone", true, pair)
+                    }
+                } else if model.remoteAsking {
+                    Text("A phone scanned the code. Let it in?")
+                        .font(.system(size: 13, weight: .medium, design: .rounded)).foregroundStyle(.white)
+                    HStack(spacing: 8) { pill("Deny", false) { allow(false) }; pill("Allow", true) { allow(true) } }
+                } else {
+                    Text(model.remoteOn ? "Your phone is connected. Remote is on." : "Remote is off. Your phone can't reach the island.")
+                        .font(.system(size: 13, weight: .medium, design: .rounded)).foregroundStyle(.white)
+                    HStack(spacing: 8) {
+                        pill("Remove phone", false, forget)
+                        pill(model.remoteOn ? "Turn off" : "Turn on", true, power)
+                    }
+                }
+            }
+            .padding(24)
+            .background(RoundedRectangle(cornerRadius: 21, style: .continuous).fill(Color(white: 0.12)))
+        }
+    }
+}
+
+enum RemoteUI {
+    static var pair: (() -> Void)?
+    static var allow: ((Bool) -> Void)?
+    static var power: (() -> Void)?
+    static var forget: (() -> Void)?
+}
