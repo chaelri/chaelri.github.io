@@ -559,8 +559,10 @@ async function start() {
 }
 
 // The island's sounds (Droplet when a chat is done, Funk when it needs you), played while the app is open.
-// iPhone only lets a page play audio after a tap, so the first tap unlocks both players.
-const players = {done: new Audio(), ask: new Audio()};
+// Played through Web Audio, not <audio>: an <audio> element makes iPhone show a Now Playing player on the lock screen.
+// iPhone only lets a page play audio after a tap, so the first tap unlocks the context.
+const ctx = new (window.AudioContext || window.webkitAudioContext)();
+const buffers = {};
 function saveSounds(snd) {
   for (const k of ["done", "ask"]) if (snd[k]) {
     try { localStorage["snd" + k[0].toUpperCase() + k.slice(1)] = snd[k]; } catch {}
@@ -568,14 +570,18 @@ function saveSounds(snd) {
   loadSounds();
 }
 function loadSounds() {
-  if (localStorage.sndDone) players.done.src = "data:audio/mp4;base64," + localStorage.sndDone;
-  if (localStorage.sndAsk) players.ask.src = "data:audio/mp4;base64," + localStorage.sndAsk;
+  for (const k of ["done", "ask"]) {
+    const b64 = localStorage["snd" + k[0].toUpperCase() + k.slice(1)]; if (!b64) continue;
+    const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+    ctx.decodeAudioData(bytes.buffer).then(buf => { buffers[k] = buf; }).catch(() => {});
+  }
 }
 loadSounds();
 document.addEventListener("touchend", function unlock() {
-  for (const a of Object.values(players)) if (a.src) { a.muted = true; a.play().then(() => { a.pause(); a.currentTime = 0; a.muted = false; }).catch(() => { a.muted = false; }); }
+  ctx.resume(); const src = ctx.createBufferSource(); src.buffer = ctx.createBuffer(1, 1, 22050); src.connect(ctx.destination); src.start();
   document.removeEventListener("touchend", unlock);
 }, {passive: true});
+function play(k) { if (!buffers[k]) return; ctx.resume(); const src = ctx.createBufferSource(); src.buffer = buffers[k]; src.connect(ctx.destination); src.start(); }
 let lastStates = null;
 function chime() {
   const st = box.state; if (!st?.chats) return;
@@ -587,7 +593,7 @@ function chime() {
       const was = lastStates[id]; if (!was || was === s) continue;
       if (s === "waiting") sound = "ask"; else if (was === "working" && s === "idle" && !sound) sound = "done";
     }
-    if (sound && players[sound].src) { players[sound].currentTime = 0; players[sound].play().catch(() => {}); }
+    if (sound) play(sound);
   }
   lastStates = now;
 }
