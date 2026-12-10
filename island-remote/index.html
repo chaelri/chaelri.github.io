@@ -187,7 +187,7 @@ body.kb .screen{padding-bottom:8px}
 
 <div class="veil hide" id="sheet"><div class="sheet">
   <h2>MacBook Pro</h2>
-  <button class="sw" id="awake"><span class="t">Always On<i>mac-toggle keeps the Mac awake</i></span><span class="tg" id="awakeTg"></span></button>
+  <button class="sw" id="awake"><span class="t">Always On<i>Keeps the Mac on, even with the lid closed</i></span><span class="tg" id="awakeTg"></span></button>
   <button class="sw" id="notify"><span class="t">Notifications<i id="notifyInfo">When a chat finishes or needs you</i></span><span class="tg" id="notifyTg"></span></button>
   <p class="cap" id="macInfo"></p>
   <button class="off" id="kill">Turn remote off</button>
@@ -297,7 +297,8 @@ function render() {
   $("macPill").setAttribute("aria-label", stale ? "Mac offline" : st.awake ? "Mac, Always On" : "Mac");
   $("awakeTg").classList.toggle("on", !!st.awake);
   $("notifyTg").classList.toggle("on", !!st.push);
-  $("macInfo").textContent = `Battery ${st.battery}%${st.charging ? ", charging" : ""}`;
+  $("macInfo").textContent = (stale ? "Mac is off or asleep" : st.lid ? "Mac is on and stays on with the lid closed" : "Mac is on, but sleeps if the lid closes")
+    + ` · Battery ${st.battery}%${st.charging ? ", charging" : ""}`;
   const sh = strip(); document.querySelectorAll(".strip").forEach(e => { if (e.innerHTML !== sh) e.innerHTML = sh; });
   if (jump) {
     const fresh = (st.chats || []).find(c => !jump.ids.has(c.id));

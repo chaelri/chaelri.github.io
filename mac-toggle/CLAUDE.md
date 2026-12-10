@@ -72,6 +72,10 @@ host, so the remote itself lives at `index.html`.
 - **`keepAwake` is deliberately not a saved setting** — it's a held `caffeinate -dimsu`
   child process, so a crashed agent can't leave the Mac awake forever. Don't
   "simplify" it into `pmset displaysleep 0`.
+- **Lid-closed awake rides the toggle too (2026-12-10).** `sync_lid()` in `publish_state()` sets
+  `pmset -a disablesleep 1` while Always On is Never on both sources, 0 otherwise or on battery
+  <= 10%. Published as `state.lidAwake`; the island phone remote shows it. Unlike `keepAwake`
+  it persists if the agent dies, so turn Always On off (or `pmset -a disablesleep 0`) to undo.
 - **Root daemon, user GUI.** `pmset` and `/Library/Preferences` writes need root;
   anything touching the window server (screen saver) goes through `sh_as_user()`
   → `launchctl asuser <uid> sudo -u <user>`. `CGSession` no longer exists on

@@ -573,12 +573,41 @@ def host_name():
     return HOSTNAME
 
 
+LID_BATTERY_FLOOR = 10  # on battery at or below this %, let a closed lid sleep the Mac again
+
+
+def lid_awake():
+    """`pmset disablesleep 1` = closing the lid no longer sleeps the Mac."""
+    rc, out, _ = sh([PMSET, "-g"])
+    m = re.search(r"SleepDisabled\s+(\d)", out) if rc == 0 else None
+    return bool(m and m.group(1) == "1")
+
+
+def battery_low():
+    rc, out, _ = sh([PMSET, "-g", "batt"])
+    if rc != 0 or "AC Power" in out:
+        return False
+    m = re.search(r"(\d+)%", out)
+    return bool(m and int(m.group(1)) <= LID_BATTERY_FLOOR)
+
+
+def sync_lid(never):
+    # Added 2026-12-10: Always On also keeps the Mac running with the lid closed,
+    # so the island phone remote keeps working. Released on low battery.
+    want = never and not battery_low()
+    if lid_awake() != want:
+        rc, _, err = sh([PMSET, "-a", "disablesleep", "1" if want else "0"])
+        log("lid awake → %s%s" % (want, "" if rc == 0 else " FAILED: " + err.strip()))
+    return lid_awake()
+
+
 def publish_state(state=None):
     global _last_publish
     st = dict(state or read_state())
     # The jiggler follows the display setting rather than being its own switch:
     # recompute here so /state can never disagree with what the thread is doing.
     JIGGLER.set(st.get("displaySleepAC") == 0 and st.get("displaySleepBatt") == 0)
+    st["lidAwake"] = sync_lid(st.get("displaySleepAC") == 0 and st.get("displaySleepBatt") == 0)
     st["jiggling"] = JIGGLER.enabled()
     st["jiggleOk"] = JIGGLER.ok
     st["jiggleAt"] = int(JIGGLER.last * 1000) if JIGGLER.last else None

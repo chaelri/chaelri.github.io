@@ -1597,6 +1597,7 @@ final class Coding: ObservableObject {
     @Published var confirmEnd = false   // the chat window's "End this chat?" box
     @Published var showPair = false
     @Published var remoteAwake = AlwaysOn.state()
+    @Published var remoteLid = AlwaysOn.lid()   // pmset disablesleep: keeps running with the lid closed
     @Published var remoteQR: NSImage?
     @Published var remoteAsking = false   // a phone said hello on a channel not yet allowed
     @Published var remoteApproved = Remote.shared.approved
@@ -3200,7 +3201,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 self.refreshHistory()
             }
             if ticks % 4 == 0 { self.publishRemote() }
-            if ticks % 240 == 0 { self.model.remoteAwake = AlwaysOn.state() }
+            if ticks % 240 == 0 { self.model.remoteAwake = AlwaysOn.state(); self.model.remoteLid = AlwaysOn.lid() }
             ticks += 1
             self.collect()
             self.markSeen()
@@ -3439,7 +3440,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             r.put("past", ["picks": picks.map { ["id": $0.id, "title": $0.title, "detail": $0.detail, "folder": $0.folder] }])
         case "awake":
             AlwaysOn.toggle()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in self?.model.remoteAwake = AlwaysOn.state() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in self?.model.remoteAwake = AlwaysOn.state(); self?.model.remoteLid = AlwaysOn.lid() }
         case "off": if r.on { RemoteUI.power?() }
         default: break
         }
@@ -3492,7 +3493,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                          "options": (q["options"] as? [[String: Any]] ?? []).compactMap { $0["label"] as? String }] }]
         }
         notifyRemote(asks)
-        r.put("state", ["approved": true, "on": true, "vapid": WebPush.publicKey, "push": WebPush.subscription != nil, "beat": Int(Date().timeIntervalSince1970 / 60), "awake": model.remoteAwake, "battery": model.battery, "charging": model.charging,
+        r.put("state", ["approved": true, "on": true, "vapid": WebPush.publicKey, "push": WebPush.subscription != nil, "beat": Int(Date().timeIntervalSince1970 / 60), "awake": model.remoteAwake, "lid": model.remoteLid, "battery": model.battery, "charging": model.charging,
                         "chats": model.live.filter { model.hidden[$0.id] == nil }.map {
                             ["id": $0.id, "name": $0.name, "state": $0.state, "detail": $0.detail, "shells": $0.shells ?? 0, "ctx": contextTokens($0.transcript)] },
                         "asks": asks, "tlw": tlwLink() ?? "",
@@ -4060,6 +4061,14 @@ enum AlwaysOn {
         let values = out.split(separator: "\n").filter { $0.trimmingCharacters(in: .whitespaces).hasPrefix("displaysleep") }
             .compactMap { $0.split(separator: " ").last.flatMap { Int($0) } }
         return !values.isEmpty && values.allSatisfy { $0 == 0 }
+    }
+    // mac-toggle sets `pmset disablesleep 1` while Always On is on (released on low battery).
+    static func lid() -> Bool {
+        let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/pmset"); p.arguments = ["-g"]
+        let pipe = Pipe(); p.standardOutput = pipe
+        guard (try? p.run()) != nil else { return false }
+        let out = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        return out.split(separator: "\n").contains { $0.contains("SleepDisabled") && $0.hasSuffix("1") }
     }
     static func toggle() {
         var r = URLRequest(url: URL(string: "https://test-database-55379-default-rtdb.asia-southeast1.firebasedatabase.app/mac-toggle/command.json")!)
