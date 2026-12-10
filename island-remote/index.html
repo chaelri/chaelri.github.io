@@ -333,7 +333,7 @@ function renderChat() {
   if ($("chatMeta").innerHTML !== meta) $("chatMeta").innerHTML = meta;
   const msgs = chat?.messages || [];
   // Phone-sent text stays faded until the transcript has it.
-  sending = sending.filter(s => s.chat === chatId && !msgs.some(m => m.k === "me" && m.x.trim() === s.text.trim()) && Date.now() - s.at < 120000);
+  sending = sending.filter(s => s.chat === chatId && !msgs.some(m => (m.k === "me" || m.k === "read" || m.k === "queued") && m.x.replace(/\s/g, "") === s.text.replace(/\s/g, "")) && Date.now() - s.at < 120000);
   // Same rows as the island: dot-led prose, tool runs folded under a summary line, the live call shown open.
   const working = live.state === "working";
   const runs = []; for (const m of msgs) { const last = runs[runs.length - 1];
