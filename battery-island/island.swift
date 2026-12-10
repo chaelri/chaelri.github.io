@@ -3885,6 +3885,25 @@ final class Remote: NSObject, URLSessionDataDelegate {
            let k = saved["k"].flatMap(Remote.unbase), let c = saved["c"] {
             key = SymmetricKey(data: k); channel = c
         }
+        // Lid closed / sleep: tell the phone right away (it would otherwise wait for the 90s stale check).
+        // On wake, forget what was written so the next publish rewrites state without the flag.
+        let ws = NSWorkspace.shared.notificationCenter
+        ws.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in self?.sleeping() }
+        ws.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in self?.resend() }
+    }
+
+    func sleeping() {
+        guard on, let c = channel, let last = written["state"],
+              var object = try? JSONSerialization.jsonObject(with: last) as? [String: Any] else { return }
+        object["sleep"] = true; object["at"] = Date().timeIntervalSince1970 * 1000
+        guard let sealed = seal(object), let url = URL(string: Remote.db + "/ch/\(c)/m/state.json") else { return }
+        var r = URLRequest(url: url); r.httpMethod = "PUT"; r.timeoutInterval = 3
+        r.httpBody = try? JSONSerialization.data(withJSONObject: sealed)
+        // Wait briefly: the Mac sleeps as soon as this handler returns.
+        let done = DispatchSemaphore(value: 0)
+        URLSession.shared.dataTask(with: r) { _, _, _ in done.signal() }.resume()
+        _ = done.wait(timeout: .now() + 3)
+        written["state"] = nil
     }
 
     // MARK: Keychain
