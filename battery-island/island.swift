@@ -3455,6 +3455,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         case "awake":
             AlwaysOn.toggle()
             DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in self?.model.remoteAwake = AlwaysOn.state(); self?.model.remoteLid = AlwaysOn.lid() }
+        case "sleep": AlwaysOn.command("sleep")
         case "off": if r.on { RemoteUI.power?() }
         default: break
         }
@@ -4084,9 +4085,11 @@ enum AlwaysOn {
         let out = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
         return out.split(separator: "\n").contains { $0.contains("SleepDisabled") && $0.hasSuffix("1") }
     }
-    static func toggle() {
+    static func toggle() { command("toggle") }
+    // mac-toggle's root daemon runs it: "toggle", or "sleep" (Always On off, then sleep now).
+    static func command(_ name: String) {
         var r = URLRequest(url: URL(string: "https://test-database-55379-default-rtdb.asia-southeast1.firebasedatabase.app/mac-toggle/command.json")!)
-        r.httpMethod = "PUT"; r.httpBody = Data("\"toggle\"".utf8); r.timeoutInterval = 10
+        r.httpMethod = "PUT"; r.httpBody = Data("\"\(name)\"".utf8); r.timeoutInterval = 10
         URLSession.shared.dataTask(with: r).resume()
     }
 }

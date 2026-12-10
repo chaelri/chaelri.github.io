@@ -194,6 +194,8 @@ body.kb .screen{padding-bottom:8px}
   <button class="sw" id="awake"><span class="t">Always On<i>Keeps the Mac on, even with the lid closed</i></span><span class="tg" id="awakeTg"></span></button>
   <button class="sw" id="notify"><span class="t">Notifications<i id="notifyInfo">When a chat finishes or needs you</i></span><span class="tg" id="notifyTg"></span></button>
   <p class="cap" id="macInfo"></p>
+  <button class="off" id="sleepMac">Put Mac to sleep</button>
+  <p class="cap">Turns Always On off, then sleeps the Mac, even with the lid closed. Open the lid to wake it.</p>
   <button class="off" id="kill">Turn remote off</button>
   <p class="cap">Turning it off cuts the phone link until you turn it on again at the Mac.</p>
 </div></div>
@@ -495,6 +497,13 @@ document.addEventListener("click", e => {
 });
 $("back").onclick = () => { jump = null; compose(false); view = "list"; chatId = null; send("close"); render(); };
 $("newChat").onclick = () => { expectChat(); send("new"); };
+let sleepArmed = 0;
+$("sleepMac").onclick = () => {
+  const b = $("sleepMac");
+  if (Date.now() - sleepArmed < 3000) { send("sleep"); sleepArmed = 0; b.textContent = "Going to sleep…"; b.disabled = true; setTimeout(() => { b.textContent = "Put Mac to sleep"; b.disabled = false; }, 15000); return; }
+  sleepArmed = Date.now(); b.textContent = "Tap again to sleep";
+  setTimeout(() => { if (Date.now() - sleepArmed >= 3000 && !b.disabled) b.textContent = "Put Mac to sleep"; }, 3100);
+};
 $("macPill").onclick = () => $("sheet").classList.remove("hide");
 $("sheet").onclick = e => { if (e.target.id === "sheet") $("sheet").classList.add("hide"); };
 $("awake").onclick = () => { send("awake"); $("awakeTg").classList.toggle("on"); };

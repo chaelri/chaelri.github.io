@@ -493,6 +493,17 @@ def do_action(cmd):
     elif cmd == "displayoff":
         sh([PMSET, "displaysleepnow"])
     elif cmd == "sleep":
+        # From the phone with the lid closed (Mac in a bag): Always On holds
+        # `disablesleep 1`, which blocks sleepnow too. Turn Always On off first,
+        # publish so sync_lid() releases it, then sleep.
+        cur = read_state()
+        if cur.get("displaySleepAC") == 0 or cur.get("displaySleepBatt") == 0:
+            fb_put("desired/displaySleepAC", TOGGLE_MINUTES)
+            fb_put("desired/displaySleepBatt", TOGGLE_MINUTES)
+            reconcile()
+        publish_state()
+        if lid_awake():
+            sh([PMSET, "-a", "disablesleep", "0"])
         sh([PMSET, "sleepnow"])
     elif cmd == "refresh":
         pass                                                   # publish handles it
