@@ -6,6 +6,11 @@ self.addEventListener("push", event => {
 });
 self.addEventListener("notificationclick", event => {
   event.notification.close();
-  event.waitUntil(clients.matchAll({type: "window", includeUncontrolled: true}).then(list =>
-    list.length ? list[0].focus() : clients.openWindow(self.registration.scope)));
+  // Chat notifications are tagged with the chat id; other tags (battery, hello, limit-refresh) just open the app.
+  const tag = event.notification.tag || "", chat = ["battery", "hello", "limit-refresh"].includes(tag) ? "" : tag;
+  event.waitUntil(clients.matchAll({type: "window", includeUncontrolled: true}).then(list => {
+    if (!list.length) return clients.openWindow(self.registration.scope + (chat ? "?chat=" + encodeURIComponent(chat) : ""));
+    if (chat) list[0].postMessage({openChat: chat});
+    return list[0].focus();
+  }));
 });

@@ -389,6 +389,12 @@ const box = {};
 let view = "list", chatId = null, showPast = false, sending = [];
 // After + or a resume: open the chat the Mac starts, once it shows up in the list (up to 60s).
 let jump = null;
+// A tapped chat notification opens that chat (sw.js passes the chat id as ?chat= or a message).
+let notifChat = null;
+function fromNotif(id) { if (id) { notifChat = {id, at: Date.now()}; if (box.state) render(); } }
+{ const q = new URLSearchParams(location.search); if (q.has("chat")) { fromNotif(q.get("chat")); history.replaceState(null, "", location.pathname); } }
+navigator.serviceWorker?.addEventListener("message", e => fromNotif(e.data?.openChat));
+navigator.serviceWorker?.getRegistration().then(r => r?.update());   // pick up sw.js changes on launch
 function expectChat() { jump = {ids: new Set((box.state?.chats || []).map(c => c.id)), at: Date.now()}; render(); }
 // Each chat keeps its own draft (text + photos), so switching chats never carries an attachment over.
 const drafts = {};
@@ -512,6 +518,11 @@ function render() {
     const fresh = (st.chats || []).find(c => !jump.ids.has(c.id));
     if (fresh) { jump = null; showPast = false; openChat(fresh.id); }
     else if (Date.now() - jump.at > 60000) jump = null;
+  }
+  if (notifChat) {
+    const id = notifChat.id;
+    if ((st.chats || []).some(c => c.id === id)) { notifChat = null; jump = null; if (composing) compose(false); if (view !== "chat" || chatId !== id) openChat(id); }
+    else if (Date.now() - notifChat.at > 30000) notifChat = null;
   }
   if (view === "peek") {
     show("vPeek");
