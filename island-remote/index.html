@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -23,6 +23,9 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .screen{position:fixed;left:0;right:0;top:var(--vt,0px);height:var(--vh,100%);display:flex;flex-direction:column;padding:calc(var(--st) + 8px) calc(var(--sr) + 16px) max(8px, calc(var(--sb) - 16px)) calc(var(--sl) + 16px)}
 body.kb .screen{padding-bottom:8px}
 .hide{display:none!important}
+/* No zoom: kills double-tap zoom; pinch is blocked in script (iOS ignores user-scalable=no). */
+*{touch-action:manipulation}
+html{-webkit-text-size-adjust:100%}
 .top{display:flex;align-items:center;gap:8px;min-height:48px;flex:none}
 .top h1{font-size:24px;font-weight:700}
 .top .name{font-size:15px;font-weight:700;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -216,6 +219,9 @@ const LANE = `<span class="lane"><svg width="32" height="32" viewBox="0 0 24 24"
 const syncHTML = text => `<div class="sync">${LANE}<span>${text}</span></div>`;
 const DB = "https://island-remote-5e1662-default-rtdb.asia-southeast1.firebasedatabase.app";
 const $ = id => document.getElementById(id);
+// iOS Safari ignores user-scalable=no, so stop pinch and double-tap zoom here.
+for (const ev of ["gesturestart", "gesturechange", "gestureend"]) document.addEventListener(ev, e => e.preventDefault(), {passive: false});
+document.addEventListener("touchmove", e => { if (e.touches.length > 1) e.preventDefault(); }, {passive: false});
 let swOpen = null, lastClam = null, lidTimer = 0;   // chat card swiped open to show End
 
 // Pairing lives in the URL hash (kept so the Home Screen icon keeps it) and in localStorage as a backup.
