@@ -1872,7 +1872,7 @@ struct ChatView: View {
     // Ending closes the Claude session for good, so it asks first. Esc cancels, Return ends.
     var endConfirm: some View {
         ZStack {
-            Color.black.opacity(0.55).contentShape(Rectangle()).onTapGesture { model.confirmEnd = false }
+            Color.black.opacity(0.3).contentShape(Rectangle()).onTapGesture { model.confirmEnd = false }
             VStack(alignment: .leading, spacing: 16) {
                 Text("End this chat?")
                     .font(.system(size: 16, weight: .bold, design: .rounded)).foregroundStyle(.white)
@@ -1885,14 +1885,14 @@ struct ChatView: View {
                     Button { model.confirmEnd = false } label: {
                         Text("Cancel").foregroundStyle(.white)
                             .padding(.horizontal, 16).frame(height: 32)
-                            .background(Capsule().fill(.white.opacity(0.14)))
+                            .glassEffect(.regular.interactive(), in: Capsule())
                     }
                     .buttonStyle(.plain)
                     .keyboardShortcut(.cancelAction)
                     Button { model.confirmEnd = false; end() } label: {
-                        Text("End chat").foregroundStyle(.white)
+                        Text("End chat").foregroundStyle(.black)
                             .padding(.horizontal, 16).frame(height: 32)
-                            .background(Capsule().fill(Color(red: 0.86, green: 0.26, blue: 0.22)))
+                            .glassEffect(.regular.tint(accent).interactive(), in: Capsule())
                     }
                     .buttonStyle(.plain)
                     .keyboardShortcut(.defaultAction)
@@ -1901,8 +1901,7 @@ struct ChatView: View {
             }
             .padding(24)
             .frame(maxWidth: 320)
-            .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color(white: 0.16)))
-            .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(.white.opacity(0.12), lineWidth: 1))
+            .glassEffect(.regular.tint(.black.opacity(0.35)), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         }
     }
 }
