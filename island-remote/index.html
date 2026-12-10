@@ -475,8 +475,15 @@ $("compClose").onclick = () => { ta.blur(); compose(false); };
 $("compSend").onclick = () => { $("send").onclick(); ta.blur(); compose(false); };
 // Keep the screen to the part above the keyboard, so the header never slides under the status bar.
 if (window.visualViewport) {
-  const fit = () => { const r = document.documentElement.style; r.setProperty("--vh", visualViewport.height + "px"); r.setProperty("--vt", visualViewport.offsetTop + "px"); };
-  visualViewport.addEventListener("resize", fit); visualViewport.addEventListener("scroll", fit); fit();
+  // iOS scrolls the page to "show" the input and reports sizes mid keyboard animation, which left the input mid-screen:
+  // undo that scroll and measure again once the keyboard has settled.
+  const fit = () => {
+    if (scrollY) scrollTo(0, 0);
+    const r = document.documentElement.style; r.setProperty("--vh", visualViewport.height + "px"); r.setProperty("--vt", visualViewport.offsetTop + "px");
+  };
+  const settle = () => { fit(); for (const ms of [100, 300, 600]) setTimeout(fit, ms); };
+  visualViewport.addEventListener("resize", settle); visualViewport.addEventListener("scroll", fit);
+  addEventListener("focusin", settle); addEventListener("focusout", settle); fit();
 }
 $("send").onclick = () => {
   const text = ta.value.trim(); if ((!text && !photos.length) || !chatId) return;
