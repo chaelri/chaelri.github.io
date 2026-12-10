@@ -20,7 +20,7 @@ html,body{height:100%;background:#08080a}
 body{font:400 16px/1.4 ui-rounded,-apple-system,system-ui,sans-serif;color:#fff;overflow:hidden;
   background:radial-gradient(80% 40% at 50% 0%,rgba(217,120,87,.14),transparent 70%),#08080a}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
-.screen{position:fixed;inset:0;display:flex;flex-direction:column;padding:calc(var(--st) + 8px) calc(var(--sr) + 16px) max(8px, calc(var(--sb) - 16px)) calc(var(--sl) + 16px)}
+.screen{position:fixed;left:0;right:0;top:var(--vt,0px);height:var(--vh,100%);display:flex;flex-direction:column;padding:calc(var(--st) + 8px) calc(var(--sr) + 16px) max(8px, calc(var(--sb) - 16px)) calc(var(--sl) + 16px)}
 body.kb .screen{padding-bottom:8px}
 .hide{display:none!important}
 .top{display:flex;align-items:center;gap:8px;min-height:48px;flex:none}
@@ -80,12 +80,24 @@ body.kb .screen{padding-bottom:8px}
 .opt{min-height:44px;padding:0 16px;border-radius:13px;font-weight:700;font-size:15px;border:1px solid rgba(255,255,255,.3)}
 .opt.f{background:var(--o);color:#111;border-color:var(--o)}
 .reply{display:flex;gap:8px;align-items:flex-end;flex:none}
-.reply textarea{flex:1;min-height:44px;max-height:160px;border-radius:13px;background:rgba(255,255,255,.12);border:0;color:#fff;
+.reply textarea{flex:1;min-height:44px;max-height:88px;border-radius:13px;background:rgba(255,255,255,.12);border:0;color:#fff;
   font:16px/1.4 Menlo,ui-monospace,monospace;padding:11px 16px;resize:none;outline:none}
 .reply textarea::placeholder{color:var(--t2)}
 .send{width:44px;height:44px;border-radius:13px;background:var(--o);color:#111;display:grid;place-items:center;font-weight:700;font-size:21px;flex:none}
-.endBtn{height:36px;padding:0 16px;border-radius:13px;background:rgba(255,255,255,.12);color:var(--t2);font-size:12px;font-weight:700;flex:none}
-.endBtn.armed{background:rgba(255,107,92,.2);color:var(--r)}
+.backLink{min-height:44px;padding-right:16px;color:var(--o);font-size:15px;font-weight:700;flex:none}
+.endLink{min-height:44px;padding-left:16px;color:var(--r);font-size:15px;font-weight:700;flex:none}
+.endLink.armed{text-decoration:underline;text-underline-offset:4px}
+.head{flex:none;padding-bottom:8px}
+.head h2{font-size:24px;font-weight:700;line-height:1.15;letter-spacing:-.01em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+.head .meta{display:flex;gap:8px;font-size:12px;color:var(--t2);margin-top:4px}.head .meta em{font-style:normal;font-weight:700;color:var(--o)}
+/* full-screen composer: a long message takes the whole screen, Close + Send on top */
+.compHead{display:none}
+#vChat.composing>:not(.compHead):not(.thumbs):not(.reply){display:none!important}
+#vChat.composing .compHead{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;min-height:48px;flex:none}
+.compHead b{font-size:15px}.compHead .backLink{justify-self:start}.compHead .send{justify-self:end}
+#vChat.composing .reply{flex:1;min-height:0;flex-direction:column;align-items:stretch}
+#vChat.composing .reply textarea{flex:1;max-height:none;background:none;padding:8px 0}
+#vChat.composing .reply .send{display:none}#vChat.composing .reply .photo{order:2}
 .photo{width:44px;height:44px;border-radius:13px;background:rgba(255,255,255,.12);display:grid;place-items:center;color:var(--o);font-size:21px;flex:none}
 .thumbs{display:flex;gap:8px;flex:none;padding-bottom:8px}.thumbs:empty{display:none}
 .thumbs img{width:56px;height:56px;object-fit:cover;border-radius:13px}
@@ -136,7 +148,9 @@ body.kb .screen{padding-bottom:8px}
 
 <section id="vChat" class="screen hide">
   <div class="strip"></div>
-  <div class="top"><button class="circ" id="back" aria-label="Back" style="font-size:21px">‹</button><span class="name" id="chatName"></span><button class="endBtn" id="end">End</button></div>
+  <div class="top"><button class="backLink" id="back">‹ Chats</button><span class="sp"></span><button class="endLink" id="end">End</button></div>
+  <div class="head"><h2 id="chatName"></h2><div class="meta" id="chatMeta"></div></div>
+  <div class="compHead"><button class="backLink" id="compClose">Close</button><b>Reply</b><button class="send" id="compSend" aria-label="Send">↑</button></div>
   <div class="msgs" id="msgs"></div>
   <div id="askBox"></div>
   <div class="work hide" id="work"><span class="spin">✻</span><span id="workText"></span></div>
@@ -243,6 +257,9 @@ function renderChat() {
   if (!live) { view = "list"; chatId = null; send("close"); return renderList(); }
   $("chatName").textContent = live.name;
   const chat = box.chat?.id === chatId ? box.chat : null;
+  const ctx = chat?.ctx || 0, asked = (st.asks || []).some(a => a.chat === chatId);
+  const meta = (ctx ? `<em>${ctx < 1000 ? ctx : (ctx / 1000).toFixed(1) + "k"} tokens</em>` : "") + `<span>${asked ? "needs you" : live.state === "working" ? "working" : "idle"}</span>`;
+  if ($("chatMeta").innerHTML !== meta) $("chatMeta").innerHTML = meta;
   const msgs = chat?.messages || [];
   // Phone-sent text stays faded until the transcript has it.
   sending = sending.filter(s => s.chat === chatId && !msgs.some(m => m.k === "me" && m.x.trim() === s.text.trim()) && Date.now() - s.at < 120000);
@@ -351,7 +368,7 @@ document.addEventListener("click", e => {
   }
   else if (t.dataset.ask) send("answer", {ask: t.dataset.ask, allow: t.dataset.allow === "1"});
 });
-$("back").onclick = () => { jump = null; view = "list"; chatId = null; send("close"); render(); };
+$("back").onclick = () => { jump = null; compose(false); view = "list"; chatId = null; send("close"); render(); };
 $("newChat").onclick = () => { expectChat(); send("new"); };
 $("macPill").onclick = () => $("sheet").classList.remove("hide");
 $("sheet").onclick = e => { if (e.target.id === "sheet") $("sheet").classList.add("hide"); };
@@ -359,7 +376,23 @@ $("awake").onclick = () => { send("awake"); $("awakeTg").classList.toggle("on");
 $("kill").onclick = () => { send("off"); $("sheet").classList.add("hide"); };
 const ta = $("text");
 if (window.visualViewport) visualViewport.onresize = () => document.body.classList.toggle("kb", visualViewport.height < innerHeight - 120);
-ta.oninput = () => { ta.style.height = "auto"; ta.style.height = Math.min(ta.scrollHeight, 160) + "px"; };
+// Past 3 lines the reply opens full screen; Close keeps the draft.
+let composing = false;
+function compose(on) { composing = on; $("vChat").classList.toggle("composing", on); ta.style.height = ""; if (!on) ta.oninput(); }
+ta.oninput = () => {
+  if (composing) return;
+  ta.style.height = "auto";
+  if (ta.scrollHeight > 92 && document.activeElement === ta) return compose(true);
+  ta.style.height = Math.min(ta.scrollHeight, 88) + "px";
+};
+ta.onfocus = () => { if (ta.scrollHeight > 92) compose(true); };
+$("compClose").onclick = () => { ta.blur(); compose(false); };
+$("compSend").onclick = () => { $("send").onclick(); ta.blur(); compose(false); };
+// Keep the screen to the part above the keyboard, so the header never slides under the status bar.
+if (window.visualViewport) {
+  const fit = () => { const r = document.documentElement.style; r.setProperty("--vh", visualViewport.height + "px"); r.setProperty("--vt", visualViewport.offsetTop + "px"); };
+  visualViewport.addEventListener("resize", fit); visualViewport.addEventListener("scroll", fit); fit();
+}
 $("send").onclick = () => {
   const text = ta.value.trim(); if ((!text && !photos.length) || !chatId) return;
   send("send", {id: chatId, text, images: photos.map(p => p.split(",")[1])});

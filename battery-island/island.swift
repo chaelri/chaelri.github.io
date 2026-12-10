@@ -3462,7 +3462,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             }
             // The working line as the island shows it: the turn's start and tokens; the phone ticks the seconds.
             let turn = turnSoFar(path)
-            DispatchQueue.main.async { Remote.shared.put("chat", ["id": id, "name": name, "messages": Array(messages), "start": turn.start ?? l.at, "tokens": turn.tokens]) }
+            DispatchQueue.main.async { Remote.shared.put("chat", ["id": id, "name": name, "messages": Array(messages), "start": turn.start ?? l.at, "tokens": turn.tokens, "ctx": contextTokens(path)]) }
         }
     }
 
