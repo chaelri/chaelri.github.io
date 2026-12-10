@@ -33,6 +33,9 @@ body.kb .screen{padding-bottom:8px}
 .mac.ok i{display:block;background:var(--g)}.mac.warn i{display:block;background:var(--y)}.mac.warn{color:var(--y)}
 .pill.ok{background:var(--g);color:#0b2414}.pill.warn{background:var(--y);color:#2a1f05}
 .list{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:8px 0 24px}
+.nudge{display:flex;align-items:center;gap:16px;background:rgba(255,255,255,.12);border-radius:13px;padding:12px 12px 12px 16px}
+.nudge .t{flex:1;min-width:0}.nudge b,.nudge i{display:block}.nudge i{font-style:normal;color:var(--t2);font-size:12px}
+.nudge .now{height:36px;padding:0 16px;font-size:15px}
 .lbl{color:var(--t2);font-size:12px;font-weight:700;padding:8px 0 0}
 .card{background:rgba(255,255,255,.12);border-radius:13px;padding:12px 16px;display:flex;align-items:center;gap:12px;min-height:64px;text-align:left;width:100%}
 .card .t{min-width:0;flex:1}.card b,.card i{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -300,7 +303,8 @@ function renderList() {
   show("vList");
   const st = box.state, list = $("list");
   const asking = new Set((st.asks || []).map(a => a.chat));
-  let html = '<div class="lbl">Open</div>';
+  let html = st.push ? "" : '<div class="nudge"><span class="t"><b>Notifications are off</b><i id="nudgeInfo">Get told when a chat finishes or needs you</i></span><button class="now" id="nudgeOn">Turn on</button></div>';
+  html += '<div class="lbl">Open</div>';
   if (jump) html += syncHTML("Starting a chat on your Mac");
   else if (!st.chats?.length) html += '<p class="empty">No open chats. Tap + to start one.</p>';
   for (const c of st.chats || []) {
@@ -432,6 +436,7 @@ document.addEventListener("click", e => {
   if (t.dataset.skip) { send("skip", {id: chatId}); return; }
   if (t.dataset.open) { jump = null; openChat(t.dataset.open); render(); }
   else if (t.dataset.resume) { expectChat(); send("resume", {id: t.dataset.resume, folder: t.dataset.folder}); showPast = false; render(); }
+  else if (t.id === "nudgeOn") { $("notify").onclick().then(() => { const i = $("nudgeInfo"); if (i) i.textContent = $("notifyInfo").textContent; }); }
   else if (t.id === "pastFold") { showPast = !showPast; if (showPast) send("past"); render(); }
   else if (t.dataset.ask && t.dataset.pick) {
     const a = (box.state.asks || []).find(a => a.id === t.dataset.ask); if (!a) return;
@@ -528,7 +533,9 @@ function connect() {
       if (!value) { delete box[name]; continue; }
       const plain = await open(value);
       if (plain) box[name] = plain;
+      if (plain && name === "sounds") saveSounds(plain);
     }
+    chime();
     render();
   };
   es.addEventListener("put", onEvent);
@@ -543,6 +550,41 @@ async function start() {
   connect();
   send("hello");
   if (chatId) send("open", {id: chatId});
+  if (!localStorage.sndDone) send("sounds");
+}
+
+// The island's sounds (Droplet when a chat is done, Funk when it needs you), played while the app is open.
+// iPhone only lets a page play audio after a tap, so the first tap unlocks both players.
+const players = {done: new Audio(), ask: new Audio()};
+function saveSounds(snd) {
+  for (const k of ["done", "ask"]) if (snd[k]) {
+    try { localStorage["snd" + k[0].toUpperCase() + k.slice(1)] = snd[k]; } catch {}
+  }
+  loadSounds();
+}
+function loadSounds() {
+  if (localStorage.sndDone) players.done.src = "data:audio/mp4;base64," + localStorage.sndDone;
+  if (localStorage.sndAsk) players.ask.src = "data:audio/mp4;base64," + localStorage.sndAsk;
+}
+loadSounds();
+document.addEventListener("touchend", function unlock() {
+  for (const a of Object.values(players)) if (a.src) { a.muted = true; a.play().then(() => { a.pause(); a.currentTime = 0; a.muted = false; }).catch(() => { a.muted = false; }); }
+  document.removeEventListener("touchend", unlock);
+}, {passive: true});
+let lastStates = null;
+function chime() {
+  const st = box.state; if (!st?.chats) return;
+  const asking = new Set((st.asks || []).map(a => a.chat));
+  const now = Object.fromEntries(st.chats.map(c => [c.id, asking.has(c.id) ? "waiting" : c.state]));
+  if (lastStates && document.visibilityState === "visible") {
+    let sound = null;
+    for (const [id, s] of Object.entries(now)) {
+      const was = lastStates[id]; if (!was || was === s) continue;
+      if (s === "waiting") sound = "ask"; else if (was === "working" && s === "idle" && !sound) sound = "done";
+    }
+    if (sound && players[sound].src) { players[sound].currentTime = 0; players[sound].play().catch(() => {}); }
+  }
+  lastStates = now;
 }
 // iOS closes the stream in the background: reconnect and say hello on return.
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && key) { connect(); send("hello"); if (chatId) send("open", {id: chatId}); } });

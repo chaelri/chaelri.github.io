@@ -948,6 +948,18 @@ func history(_ path: String) -> [Message] {
     return Array(out.suffix(500)) + waiting.enumerated().map { Message(id: "queued-\($0.offset)", kind: .queued, text: $0.element) }
 }
 
+// A system sound as AAC for the phone (Safari can't play .caf/.aiff), converted once and kept in ~/bling.
+func phoneSound(_ name: String, _ source: String) -> Data? {
+    let out = blingDir + "/remote-sounds/\(name).m4a"
+    if let data = FileManager.default.contents(atPath: out) { return data }
+    try? FileManager.default.createDirectory(atPath: blingDir + "/remote-sounds", withIntermediateDirectories: true)
+    let p = Process()
+    p.executableURL = URL(fileURLWithPath: "/usr/bin/afconvert")
+    p.arguments = ["-f", "m4af", "-d", "aac", source, out]
+    try? p.run(); p.waitUntilExit()
+    return FileManager.default.contents(atPath: out)
+}
+
 // Claude's text split into paragraphs, tables, fenced code and quotes (drafts to send).
 enum Piece { case text(String), table([[String]]), code(String), quote(String) }
 func pieces(_ text: String) -> [Piece] {
@@ -3405,6 +3417,14 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if let id = c["id"] as? String, let folder = c["folder"] as? String, Folders.all().contains(folder) {
                 Headless.shared.start(in: folder, resume: id)
             }
+        case "sounds":
+            // The island's own reply sounds, sent once over the encrypted channel (Apple's sounds can't go on the public site).
+            let tones = "/System/Library/PrivateFrameworks/ToneLibrary.framework/Versions/A/Resources/AlertTones/EncoreInfinitum/"
+            var out: [String: Any] = [:]
+            for (name, file) in [("done", tones + "Droplet-EncoreInfinitum.caf"), ("ask", "/System/Library/Sounds/Funk.aiff")] {
+                if let data = phoneSound(name, file) { out[name] = data.base64EncodedString() }
+            }
+            r.put("sounds", out)
         case "past":
             let picks = chatPicks(open: Set(model.live.map { $0.id })).prefix(15)
             r.put("past", ["picks": picks.map { ["id": $0.id, "title": $0.title, "detail": $0.detail, "folder": $0.folder] }])
@@ -3425,7 +3445,12 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let was = remoteStates[l.id]
             remoteStates[l.id] = now
             guard let was = was, was != now, WebPush.subscription != nil else { continue }
-            if was == "working" && now == "idle" { WebPush.send(title: l.name, body: "Done", tag: l.id) }
+            if was == "working" && now == "idle" {
+                // The start of Claude's reply, so the notification says something.
+                let last = history(l.transcript).last { $0.kind == .claude }?.text ?? ""
+                let line = last.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty } ?? ""
+                WebPush.send(title: l.name, body: line.isEmpty ? "Done" : String(line.replacingOccurrences(of: "**", with: "").prefix(140)), tag: l.id)
+            }
             if now == "waiting" { WebPush.send(title: l.name, body: asking.contains(l.id) ? "Needs your answer" : "Needs you", tag: l.id) }
         }
     }
