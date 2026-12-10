@@ -1694,7 +1694,10 @@ struct Sidebar: View {
     @ObservedObject var model: Coding
     let open: (Viewing) -> Void
     let start: (String, String?) -> Void
-    final class Lists: ObservableObject { @Published var past: [Pick] = []; @Published var hovered: String? }
+    final class Lists: ObservableObject {
+        @Published var past: [Pick] = []; @Published var hovered: String?
+        @Published var showPast = false; @Published var allPast = false   // past chats stay folded; open, only the 5 newest
+    }
     @StateObject private var lists = Lists()
 
     func load() {
@@ -1768,10 +1771,31 @@ struct Sidebar: View {
                         }
                     }
                     if !lists.past.isEmpty {
-                        heading("Past chats")
-                        ForEach(lists.past) { pick in
-                            row(id: pick.id, title: pick.title, detail: pick.detail, selected: false, dot: nil, busy: false) {
-                                start(pick.folder, pick.resume)
+                        Button { lists.showPast.toggle(); lists.allPast = false } label: {
+                            HStack(spacing: 8) {
+                                Text("Past chats")
+                                Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold))
+                                    .rotationEffect(.degrees(lists.showPast ? 90 : 0))
+                                Spacer(minLength: 0)
+                            }
+                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                            .foregroundStyle(.white.opacity(0.6))
+                            .padding(.horizontal, 12).padding(.top, 16).padding(.bottom, 4)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        if lists.showPast {
+                            ForEach(lists.allPast ? lists.past : Array(lists.past.prefix(5))) { pick in
+                                row(id: pick.id, title: pick.title, detail: pick.detail, selected: false, dot: nil, busy: false) {
+                                    start(pick.folder, pick.resume)
+                                }
+                            }
+                            if !lists.allPast && lists.past.count > 5 {
+                                Button("Show more") { lists.allPast = true }
+                                    .buttonStyle(.plain)
+                                    .font(.system(size: 11, weight: .bold, design: .rounded))
+                                    .foregroundStyle(claudeOrange)
+                                    .padding(.horizontal, 12).frame(height: 24)
                             }
                         }
                     }
