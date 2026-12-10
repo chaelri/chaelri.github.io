@@ -29,6 +29,8 @@ body.kb .screen{padding-bottom:8px}
 .sp{flex:1}
 .circ{width:44px;height:44px;border-radius:13px;background:rgba(255,255,255,.12);display:grid;place-items:center;color:var(--o);font-size:24px;font-weight:700;flex:none}
 .pill{height:36px;padding:0 16px;border-radius:13px;background:rgba(255,255,255,.12);display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:var(--t2);flex:none}
+.mac{position:relative;color:#fff}.mac i{position:absolute;top:8px;right:8px;width:10px;height:10px;border-radius:50%;border:2px solid #222;display:none}
+.mac.ok i{display:block;background:var(--g)}.mac.warn i{display:block;background:var(--y)}.mac.warn{color:var(--y)}
 .pill.ok{background:var(--g);color:#0b2414}.pill.warn{background:var(--y);color:#2a1f05}
 .list{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:8px 0 24px}
 .lbl{color:var(--t2);font-size:12px;font-weight:700;padding:8px 0 0}
@@ -53,7 +55,13 @@ body.kb .screen{padding-bottom:8px}
 .me .read{font:700 12px ui-rounded,-apple-system,sans-serif;color:var(--o)}
 .row{display:flex;gap:8px;align-items:flex-start;font-size:14px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
 .row>i{width:8px;height:8px;border-radius:50%;flex:none;margin-top:7px;background:#fff}
-.row.ai{color:rgba(255,255,255,.92)}.ai b{color:#fff}.ai code{color:var(--o)}
+.row.ai{color:rgba(255,255,255,.92)}
+.blocks{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.quote{background:rgba(255,255,255,.09);border-radius:13px;padding:16px;display:flex;flex-direction:column;gap:8px;color:#fff;white-space:pre-wrap}
+.copy{align-self:flex-end;display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 16px;border-radius:999px;background:rgba(255,255,255,.14);font:700 12px ui-rounded,-apple-system,sans-serif;color:#fff}
+.copy.done{background:var(--g);color:#0b2414}
+.code{margin:0;padding:8px;border-radius:8px;background:rgba(255,255,255,.08);font:12px/1.5 Menlo,ui-monospace,monospace;white-space:pre-wrap;word-break:break-word;color:rgba(255,255,255,.82)}
+.tbl{display:flex;flex-direction:column;gap:6px;white-space:normal}.tr{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}.th{font-weight:700;color:#fff}.ai b{color:#fff}.ai code{color:var(--o)}
 .row.end>i{background:#6BBA73}.row.fail>i{background:var(--r)}.row.end,.row.fail{color:rgba(255,255,255,.82)}
 .row.done{color:rgba(255,255,255,.5);font-size:13px}.row.done>i{background:none;width:8px;height:auto;margin:0}
 .run{display:flex;flex-direction:column;gap:8px;font-size:13px}
@@ -142,7 +150,7 @@ body.kb .screen{padding-bottom:8px}
 <section id="vList" class="screen hide">
   <div class="strip"></div>
   <div class="top"><h1>Chats</h1><span class="sp"></span>
-    <button class="pill" id="macPill">Mac</button>
+    <button class="circ mac" id="macPill" aria-label="Mac"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="11" rx="2"/><path d="M2 19h20"/></svg><i></i></button>
     <button class="circ" id="newChat" aria-label="New chat">+</button></div>
   <div class="list" id="list"></div>
 </section>
@@ -224,6 +232,33 @@ function rise(el) {
   fresh.forEach(r => seenRows.add(r.dataset.k));
 }
 function esc(s) { return s.replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c])); }
+// Claude's text split like the island does: paragraphs, > quotes (drafts, with Copy), fenced code, tables.
+function blocks(text) {
+  const out = []; let plain = [], table = [], code = null, quote = [];
+  const flush = () => {
+    const q = quote.join("\n").trim(); if (q) out.push(`<div class="quote"><div>${rich(q)}</div><button class="copy" data-copy="${esc(q)}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h2"/></svg><span>Copy</span></button></div>`); quote = [];
+    const p = plain.join("\n").trim(); if (p) out.push(`<div>${rich(p)}</div>`); plain = [];
+    if (table.length) { out.push(`<div class="tbl">${table.map((r, i) => `<div class="tr${i ? "" : " th"}">${r.map(c => `<span>${rich(c)}</span>`).join("")}</div>`).join("")}</div>`); table = []; }
+  };
+  for (const line of text.split("\n")) {
+    const t = line.trim();
+    if (code === null && t.startsWith(">")) { if (plain.length || table.length) { const q = quote; quote = []; flush(); quote = q; } quote.push(t.slice(t.startsWith("> ") ? 2 : 1)); continue; }
+    if (quote.length) { const p = plain, tb = table; plain = []; table = []; flush(); plain = p; table = tb; }
+    if (t.startsWith("```")) { if (code !== null) { out.push(`<pre class="code">${esc(code.join("\n"))}</pre>`); code = null; } else { flush(); code = []; } }
+    else if (code !== null) code.push(line);
+    else if (t.startsWith("|") && t.endsWith("|") && t.length > 1) {
+      if (plain.length) { const tb = table; table = []; flush(); table = tb; }
+      const cells = t.slice(1, -1).replace(/\\\|/g, "\u0001").split("|").map(c => c.replace(/\u0001/g, "|").trim());
+      if (!cells.every(c => c && /^[-: ]+$/.test(c))) table.push(cells);
+    } else {
+      if (table.length) { const p = plain; plain = []; flush(); plain = p; }
+      plain.push(t.startsWith("#") ? "**" + t.replace(/^[#\s]+/, "") + "**" : line);
+    }
+  }
+  if (code !== null) out.push(`<pre class="code">${esc(code.join("\n"))}</pre>`);
+  flush();
+  return out.join("");
+}
 function rich(s) { return esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`([^`\n]+)`/g, "<code>$1</code>"); }
 
 function render() {
@@ -232,8 +267,9 @@ function render() {
   if (st.on === false) { show("vWait"); $("waitTitle").textContent = "Remote is off"; $("waitText").textContent = "Turn it on from the island on your Mac (phone icon in full screen)."; return; }
   if (!st.approved) { show("vWait"); $("waitTitle").textContent = "Click Allow on your Mac"; $("waitText").textContent = "The island is asking whether this phone may connect."; return; }
   const stale = st.at && Date.now() - st.at > 3 * 60 * 1000;
-  $("macPill").textContent = stale ? "Mac offline" : st.awake ? "Mac on" : "Mac";
-  $("macPill").className = "pill " + (stale ? "warn" : st.awake ? "ok" : "");
+  // Laptop icon; the corner dot says Always On (green) or offline (yellow).
+  $("macPill").className = "circ mac " + (stale ? "warn" : st.awake ? "ok" : "");
+  $("macPill").setAttribute("aria-label", stale ? "Mac offline" : st.awake ? "Mac, Always On" : "Mac");
   $("awakeTg").classList.toggle("on", !!st.awake);
   $("notifyTg").classList.toggle("on", !!st.push);
   $("macInfo").textContent = `Battery ${st.battery}%${st.charging ? ", charging" : ""}`;
@@ -289,7 +325,7 @@ function renderChat() {
     if (r.tools) { html += `<div class="rw" data-k="${esc(r.id)}">` + runHTML(r, working && i === runs.length - 1) + "</div>"; return; }
     const m = r.m; html += `<div class="rw" data-k="${esc(m.id)}">`;
     if (m.k === "me" || m.k === "read") html += `<div class="me"><div>${esc(m.x)}${m.img && m.x !== "Photo" ? `<br><span class="read">${m.img} photo${m.img > 1 ? "s" : ""}</span>` : ""}</div>${m.k === "read" ? '<span class="read">✓ Read by Claude</span>' : ""}</div>`;
-    else if (m.k === "claude") html += `<div class="row ai"><i></i><div>${rich(m.x)}</div></div>`;
+    else if (m.k === "claude") html += `<div class="row ai"><i></i><div class="blocks">${blocks(m.x)}</div></div>`;
     else if (m.k === "queued") html += `<div class="queued">${esc(m.x)}</div>`;
     else if (m.k === "done") html += `<div class="row done"><i>✻</i><div>${esc(m.x)}</div></div>`;
     else if (m.k === "ended" || m.k === "failed") html += `<div class="row ${m.k === "ended" ? "end" : "fail"}"><i></i><div>${esc(m.x)}</div></div>`;
@@ -373,6 +409,11 @@ function askHTML(a) {
 document.addEventListener("click", e => {
   const t = e.target.closest("button"); if (!t) return;
   if (t.dataset.run) { openRuns.has(t.dataset.run) ? openRuns.delete(t.dataset.run) : openRuns.add(t.dataset.run); render(); return; }
+  if (t.dataset.copy != null) {
+    const done = () => { t.classList.add("done"); t.lastChild.textContent = "Copied"; setTimeout(() => { t.classList.remove("done"); t.lastChild.textContent = "Copy"; }, 1500); };
+    (navigator.clipboard?.writeText(t.dataset.copy) || Promise.reject()).then(done, () => { const a = document.createElement("textarea"); a.value = t.dataset.copy; document.body.append(a); a.select(); document.execCommand("copy"); a.remove(); done(); });
+    return;
+  }
   if (t.dataset.skip) { send("skip", {id: chatId}); return; }
   if (t.dataset.open) { jump = null; openChat(t.dataset.open); render(); }
   else if (t.dataset.resume) { expectChat(); send("resume", {id: t.dataset.resume, folder: t.dataset.folder}); showPast = false; render(); }
