@@ -1674,7 +1674,6 @@ struct ChatWindow: View {
                 Color.clear
                 if let session = model.viewing {
                     ChatView(model: model, session: session, send: send, close: close, end: end, expand: expand).id(session.id)
-                        .frame(maxWidth: model.expanded ? 920 : .infinity)
                 } else if model.expanded {
                     Text("Pick a chat on the left, or start a new one")
                         .font(.system(size: 13, weight: .medium, design: .rounded))
@@ -1684,7 +1683,7 @@ struct ChatWindow: View {
             .frame(maxWidth: .infinity)
         }
         .clipShape(shape)
-        .glassEffect(.regular.tint(.black.opacity(0.55)), in: shape)   // dark enough to read over a bright page
+        .glassEffect(.regular.tint(.black.opacity(model.expanded ? 0.8 : 0.55)), in: shape)   // dark enough to read over a bright page
         .frame(minWidth: 420, minHeight: 360)
         .ignoresSafeArea()   // no title bar of its own
     }
@@ -1911,6 +1910,8 @@ struct ChatView: View {
             }
             .frame(height: 32)
             .background(DragHandle())
+            // Full screen: title and buttons span the window, the conversation keeps a readable column in the middle.
+            VStack(spacing: 8) {
             ScrollViewReader { scroll in
                 ScrollView {
                     // Not lazy: a lazy stack jumped to the end before its rows were drawn, leaving it black.
@@ -1938,7 +1939,7 @@ struct ChatView: View {
                         }
                         Color.clear.frame(height: 1).id("end")
                     }
-                    .padding(.trailing, 12)   // clear of the scrollbar
+                    .padding(.trailing, 24)   // clear of the scrollbar
                     .padding(.top, 32)   // the first message sits below the fade
                 }
                 .mask(VStack(spacing: 0) {   // text fades out under the title
@@ -2008,6 +2009,8 @@ struct ChatView: View {
             } else {
                 ReplyField(model: model, send: send, cancel: close, open: nil, skip: skip)
             }
+            }
+            .frame(maxWidth: model.expanded ? 920 : .infinity)
         }
         .padding([.horizontal, .bottom], 24)
         .padding(.top, 12)   // the 32pt title row adds its own air
