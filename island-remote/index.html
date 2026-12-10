@@ -230,6 +230,7 @@ html{-webkit-text-size-adjust:100%}
 <section id="vList" class="screen hide">
   <div class="strip"></div>
   <div class="top"><h1>Chats</h1><span class="sp"></span>
+    <button class="circ" id="peekQuick" aria-label="Screen Peek"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
     <button class="circ mac" id="macPill" aria-label="Mac"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect class="lidg" x="4" y="5" width="16" height="11" rx="2"/><path d="M2 19h20"/></svg><i></i></button>
     <button class="circ" id="newChat" aria-label="New chat">+</button></div>
   <p class="offNote hide" id="offNote"></p>
@@ -486,7 +487,7 @@ function resumePeek() {
   peekTimer = setInterval(peekRequest, 10000);
   send("peek", {force: true});   // first frame now, not after the Mac's 9s throttle
 }
-$("peekOpen").onclick = () => { $("sheet").classList.add("hide"); view = "peek"; render(); resumePeek(); };
+$("peekQuick").onclick = $("peekOpen").onclick = () => { $("sheet").classList.add("hide"); view = "peek"; render(); resumePeek(); };
 $("peekBack").onclick = () => { pausePeek(); view = "list"; render(); };
 $("peekFullBtn").onclick = $("peekStage").onclick = () => $("peekFull").classList.remove("hide");
 $("peekFull").onclick = () => $("peekFull").classList.add("hide");
