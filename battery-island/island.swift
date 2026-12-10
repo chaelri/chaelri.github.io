@@ -948,6 +948,12 @@ func history(_ path: String) -> [Message] {
     return Array(out.suffix(500)) + waiting.enumerated().map { Message(id: "queued-\($0.offset)", kind: .queued, text: $0.element) }
 }
 
+func pushLog(_ s: String) {
+    let line = "\(Date()) \(s)\n"
+    if let h = FileHandle(forWritingAtPath: "/tmp/island-push.log") { h.seekToEndOfFile(); h.write(Data(line.utf8)); h.closeFile() }
+    else { try? line.write(toFile: "/tmp/island-push.log", atomically: true, encoding: .utf8) }
+}
+
 // A system sound as AAC for the phone (Safari can't play .caf/.aiff), converted once and kept in ~/bling.
 func phoneSound(_ name: String, _ source: String) -> Data? {
     let out = blingDir + "/remote-sounds/\(name).m4a"
@@ -3449,6 +3455,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let was = remoteStates[l.id]
             remoteStates[l.id] = now
             guard let was = was, was != now, WebPush.subscription != nil else { continue }
+            pushLog("\(l.name) \(was)->\(now) looking=\(phoneLooking) open=\(model.remoteChat ?? "-") me=\(l.id) lastPhone=\(Int(Date().timeIntervalSince(Remote.shared.lastPhone)))s")
             // No ping for the chat already open on the phone's screen; it is being read there.
             if phoneLooking, model.remoteChat == l.id, Date().timeIntervalSince(Remote.shared.lastPhone) < 60 { continue }
             if was == "working" && now == "idle" {
@@ -3460,6 +3467,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     let mine = msgs.lastIndex { $0.kind == .me } ?? -1
                     let last = msgs.enumerated().last { $0.offset > mine && $0.element.kind == .claude }?.element.text ?? ""
                     let line = last.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty } ?? ""
+                    pushLog("reply try \(tries): msgs=\(msgs.count) mine=\(mine) kinds=\(msgs.suffix(6).map { "\($0.kind)" }) line=\(line.prefix(40))")
                     if line.isEmpty && tries > 0 {
                         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { reply(tries - 1) }; return
                     }
