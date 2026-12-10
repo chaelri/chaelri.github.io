@@ -3586,6 +3586,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             phoneLooking = true
         case "close": model.remoteChat = nil
         case "hidden": phoneLooking = false
+        case "dbg": pushLog("phone: \(c["m"] as? String ?? "")")   // island-remote debug trail
         case "here": phoneLooking = true
         case "codexNew":   // the phone's + > Codex: opens the Codex chat (a fresh one unless a turn is still running)
             if model.codexStarted == nil {

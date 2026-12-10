@@ -393,16 +393,22 @@ let jump = null;
 let notifChat = null;
 function fromNotif(id) { if (id) { notifChat = {id, at: Date.now()}; if (box.state) render(); } }
 { const q = new URLSearchParams(location.search); if (q.has("chat")) { fromNotif(q.get("chat")); history.replaceState(null, "", location.pathname); } }
-navigator.serviceWorker?.addEventListener("message", e => fromNotif(e.data?.openChat));
+navigator.serviceWorker?.addEventListener("message", e => { dbg("msg " + JSON.stringify(e.data)); fromNotif(e.data?.openChat); });
 navigator.serviceWorker?.startMessages?.();
-async function notifPending() {
+// Temporary debug: forwards what happened around a notification tap to the Mac's /tmp/island-push.log.
+function dbg(m) { if (pair?.c) send("dbg", {m}); }
+async function notifPending(e) {
   if (!self.caches) return;
-  const c = await caches.open("notif"), key = new URL("__open", location.href), r = await c.match(key); if (!r) return;
+  const c = await caches.open("notif"), key = new URL("__open", location.href), r = await c.match(key);
+  const lk = new URL("__log", location.href), lr = await c.match(lk), log = lr ? await lr.text() : "";
+  if (lr) await c.delete(lk);
+  dbg(`${e?.type || "load"} hidden=${document.hidden} ctrl=${navigator.serviceWorker?.controller?.scriptURL || "none"} pending=${r ? await r.clone().text() : "none"} view=${view} chat=${chatId}${log ? "\n" + log : ""}`);
+  if (!r) return;
   await c.delete(key); const d = await r.json().catch(() => ({}));
   if (d.chat && Date.now() - d.at < 120000) fromNotif(d.chat);
 }
 notifPending();
-document.addEventListener("visibilitychange", () => { if (!document.hidden) notifPending(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) notifPending({type: "visible"}); });
 addEventListener("focus", notifPending); addEventListener("pageshow", notifPending);
 navigator.serviceWorker?.getRegistration().then(r => r?.update());   // pick up sw.js changes on launch
 function expectChat() { jump = {ids: new Set((box.state?.chats || []).map(c => c.id)), at: Date.now()}; render(); }
