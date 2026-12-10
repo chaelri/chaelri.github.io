@@ -3459,19 +3459,10 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var peekLast = Date.distantPast
     private var peekGeneration = 0
     private let peekDailyBytes = 80_000_000   // leaves room below Spark's daily download limit
-    private func peekTrace(_ message: String) {
-        let path = "/tmp/island-peek-debug.log"
-        let line = "\(Date()) \(message)\n"
-        if let handle = FileHandle(forWritingAtPath: path) {
-            handle.seekToEndOfFile(); handle.write(Data(line.utf8)); handle.closeFile()
-        } else { try? line.write(toFile: path, atomically: true, encoding: .utf8) }
-    }
 
     func capturePeek(force: Bool = false) {
-        peekTrace("capture requested")
         let r = Remote.shared
         guard r.on, r.approved, !peekBusy, Date().timeIntervalSince(peekLast) >= (force ? 2 : 9) else { return }
-        peekTrace("capture accepted")
         peekLast = Date()
         let day = Calendar.current.startOfDay(for: Date()).timeIntervalSince1970
         if UserDefaults.standard.double(forKey: "peekDay") != day {
@@ -3488,9 +3479,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         Task { @MainActor in
             defer { peekBusy = false }
             do {
-                peekTrace("listing displays")
                 let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
-                peekTrace("displays listed: \(content.displays.count)")
                 guard let display = content.displays.first else { throw NSError(domain: "Peek", code: 1) }
                 let filter = SCContentFilter(display: display, excludingWindows: [])
                 let config = SCStreamConfiguration()
@@ -3498,7 +3487,6 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 config.width = Int(Double(display.width) * scale)
                 config.height = Int(Double(display.height) * scale)
                 let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
-                peekTrace("image captured")
                 let bitmap = NSBitmapImageRep(cgImage: image)
                 var jpeg: Data?
                 for quality in [0.55, 0.4, 0.28] {
@@ -3513,11 +3501,13 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     return
                 }
                 UserDefaults.standard.set(used + outgoing, forKey: "peekBytes")
-                peekTrace("publishing frame")
                 r.putPeek(["jpg": jpeg.base64EncodedString(), "used": used + outgoing])
             } catch {
-                peekTrace("capture error: \(error)")
-                if generation == peekGeneration { r.putPeek(["error": "Allow Screen Recording for Island on your Mac, then restart it.", "used": used]) }
+                let issue = error as NSError
+                let blocked = issue.domain == "com.apple.ScreenCaptureKit.SCStreamErrorDomain" && issue.code == -3801
+                if generation == peekGeneration {
+                    r.putPeek(["error": blocked ? "Screen Recording blocked for Island. Re-enable it on Mac, then restart Island." : "Screen capture failed. Try Refresh.", "used": used])
+                }
             }
         }
     }
