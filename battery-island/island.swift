@@ -1991,6 +1991,8 @@ struct ChatView: View {
                 }
                 .onAppear { for wait in [0.0, 0.3, 0.8] { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { scroll.scrollTo("end", anchor: .bottom) } } }   // a new window lays out late
                 .onChange(of: model.outbox.count) { DispatchQueue.main.async { scroll.scrollTo("end", anchor: .bottom) } }
+                // Full screen <-> small window rewraps every message; stay at the end instead of landing mid-chat.
+                .onChange(of: model.expanded) { for wait in [0.0, 0.25, 0.5] { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { scroll.scrollTo("end", anchor: .bottom) } } }
                 .onChange(of: model.messages) { DispatchQueue.main.async { scroll.scrollTo("end", anchor: .bottom) } }
             }
             if let l = working {
