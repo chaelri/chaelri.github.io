@@ -912,7 +912,12 @@ func history(_ path: String) -> [Message] {
         }
         guard type == "user" || type == "assistant", let content = (row["message"] as? [String: Any])?["content"] else { continue }
         if let text = content as? String { add(uuid, type == "user" ? .me : .claude, text); continue }
-        for (i, block) in ((content as? [[String: Any]]) ?? []).enumerated() {
+        let blocks = (content as? [[String: Any]]) ?? []
+        // A photo sent on its own (no words) still shows as the user's message.
+        if type == "user", blocks.contains(where: { $0["type"] as? String == "image" }), !blocks.contains(where: { $0["type"] as? String == "text" }) {
+            add(uuid, .me, "Photo", saved(blocks, uuid))
+        }
+        for (i, block) in blocks.enumerated() {
             let id = "\(uuid)-\(i)"
             switch block["type"] as? String {
             case "text":
@@ -3452,6 +3457,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let messages = history(path).suffix(80).map { m -> [String: Any] in
                 var row: [String: Any] = ["id": m.id, "k": "\(m.kind)", "x": String(m.text.prefix(4000))]
                 if !m.input.isEmpty { row["in"] = m.input }
+                if !m.images.isEmpty { row["img"] = m.images.count }
                 return row
             }
             // The working line as the island shows it: the turn's start and tokens; the phone ticks the seconds.
