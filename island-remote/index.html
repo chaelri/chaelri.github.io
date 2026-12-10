@@ -54,7 +54,9 @@ body.kb .screen{padding-bottom:8px}
 .msgs{font-family:Menlo,ui-monospace,monospace}
 .me{align-self:flex-end;display:flex;flex-direction:column;align-items:flex-end;gap:4px;max-width:85%}
 .me>div{background:rgba(255,255,255,.14);border-radius:13px;padding:8px 12px;font-size:14px;line-height:1.4;white-space:pre-wrap;word-break:break-word}
-.me.sending>div{opacity:.6}
+.me.sending>div,.me.sending .pics{opacity:.6}
+.me .pics{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+.me .pics img{width:64px;height:64px;object-fit:cover;border-radius:8px}
 .me .read{font:700 12px ui-rounded,-apple-system,sans-serif;color:var(--o)}
 .row{display:flex;gap:8px;align-items:flex-start;font-size:14px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
 .row>i{width:8px;height:8px;border-radius:50%;flex:none;margin-top:7px;background:#fff}
@@ -343,7 +345,7 @@ function renderChat() {
   runs.forEach((r, i) => {
     if (r.tools) { html += `<div class="rw" data-k="${esc(r.id)}">` + runHTML(r, working && i === runs.length - 1) + "</div>"; return; }
     const m = r.m; html += `<div class="rw" data-k="${esc(m.id)}">`;
-    if (m.k === "me" || m.k === "read") html += `<div class="me"><div>${esc(m.x)}${m.img && m.x !== "Photo" ? `<br><span class="read">${m.img} photo${m.img > 1 ? "s" : ""}</span>` : ""}</div>${m.k === "read" ? '<span class="read">✓ Read by Claude</span>' : ""}</div>`;
+    if (m.k === "me" || m.k === "read") html += `<div class="me">${m.img && sentPics[m.x.replace(/\s/g, "")] ? pics(sentPics[m.x.replace(/\s/g, "")]) : ""}${m.img && sentPics[m.x.replace(/\s/g, "")] && m.x === "Photo" ? "" : `<div>${esc(m.x)}${m.img && !sentPics[m.x.replace(/\s/g, "")] ? `<br><span class="read">${m.img} photo${m.img > 1 ? "s" : ""}</span>` : ""}</div>`}${m.k === "read" ? '<span class="read">✓ Read by Claude</span>' : ""}</div>`;
     else if (m.k === "claude") html += `<div class="row ai"><i></i><div class="blocks">${blocks(m.x)}</div></div>`;
     else if (m.k === "queued") html += `<div class="queued">${esc(m.x)}</div>`;
     else if (m.k === "done") html += `<div class="row done"><i>✻</i><div>${esc(m.x)}</div></div>`;
@@ -351,7 +353,7 @@ function renderChat() {
     else html += `<p class="note">${esc(m.x)}</p>`;
     html += "</div>";
   });
-  for (const s of sending) html += `<div class="me sending" data-k="s${s.at}"><div>${esc(s.text)}</div>${working ? '<button class="now" data-skip="1">Send now</button>' : ""}</div>`;
+  for (const s of sending) html += `<div class="me sending" data-k="s${s.at}">${pics(s.pics)}${s.pics && s.pics.length && s.text === "Photo" ? "" : `<div>${esc(s.text)}</div>`}${working ? '<button class="now" data-skip="1">Send now</button>' : ""}</div>`;
   const el = $("msgs"), atEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
   if (html !== shownChat) { el.innerHTML = html; shownChat = html; rise(el); if (atEnd || !el.dataset.seen) { el.scrollTop = el.scrollHeight; el.dataset.seen = 1; } }
 
@@ -479,13 +481,16 @@ if (window.visualViewport) {
 $("send").onclick = () => {
   const text = ta.value.trim(); if ((!text && !photos.length) || !chatId) return;
   send("send", {id: chatId, text, images: photos.map(p => p.split(",")[1])});
-  sending.push({chat: chatId, text: text || "Photo", at: Date.now()});
+  sending.push({chat: chatId, text: text || "Photo", at: Date.now(), pics: photos.slice()});
+  if (photos.length) sentPics[(text || "Photo").replace(/\s/g, "")] = photos.slice();
   photos = []; $("thumbs").innerHTML = "";
   ta.value = ""; ta.oninput(); render();
 };
 
 // Photos: shrunk on the phone (longest side 1280, JPEG) so they fit the relay.
 let photos = [];
+const sentPics = {};   // photos this phone sent, by message text, so the bubble keeps showing them
+const pics = list => list && list.length ? `<span class="pics">${list.map(p => `<img src="${p}" alt="">`).join("")}</span>` : "";
 $("photoBtn").onclick = () => $("photo").click();
 $("photo").onchange = async () => {
   for (const file of [...$("photo").files].slice(0, 4 - photos.length)) {
