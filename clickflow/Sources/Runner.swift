@@ -273,10 +273,6 @@ final class Runner: ObservableObject {
         installEsc()
         displayAwake.set(true)
         let hid = Prefs.hideWindow ? WindowManager.hideMain() : false
-        // Lock real input for real runs only: Preview and step tests need the mouse for Skip / Stop.
-        if Prefs.lockInput, !preview, onlyStep == nil {
-            status?.inputLocked = InputLock.engage()
-        }
 
         task = Task { @MainActor in
             var result = RunResult.completed

@@ -34,10 +34,8 @@ MacBook's display, not this PC's pixels), set the Discord webhook in Settings, s
 - **Coordinates are physical pixels** on the virtual desktop (per-monitor DPI aware), origin at the top-left
   of the primary display. Mac points don't carry over; re-pick after importing.
 - **Shortcuts:** `cmd`/`⌘` mean Ctrl, `opt` means Alt, `win` is the Windows key. "Record keys" captures a combo.
-- **Stop:** Esc during a run, or **Ctrl+Alt+.** from any app. With the input lock on, Alt+F4 also stops
-  (and is swallowed so it doesn't close the app being driven). Ctrl+Alt+Del can't be blocked by anything.
-- **Input lock** = low-level mouse/keyboard hooks that drop everything not stamped with ClickFlow's own
-  `dwExtraInfo` signature. Windows removes a hook that stalls, and the hooks die with the process.
+- **Stop:** Esc during a run, or **Ctrl+Alt+.** from any app.
+- **No input lock:** your mouse and keyboard stay usable during a run (the lock was removed 2026-12-10).
 - **Screenshot area** reads text with Windows' own OCR (`Windows.Media.Ocr`, on-device). The HUD and markers
   use `WDA_EXCLUDEFROMCAPTURE`, so they never appear in a capture (or in your own screenshots of a run).
 - **Tray, not menu bar.** Closing the window keeps it running in the tray, where schedules keep firing.

@@ -221,9 +221,6 @@ public sealed class Runner
         InstallEsc();
         Power.KeepDisplayAwake(true);
         bool hid = Store.Shared.Prefs.HideWindowDuringRuns && (HideMain?.Invoke() ?? false);
-        // Lock real input for real runs only: Preview and step tests need the mouse for Skip / Stop.
-        if (Store.Shared.Prefs.LockInputDuringRuns && !preview && onlyStep == null)
-            st.InputLocked = InputLock.Engage();
         BusyChanged?.Invoke();
 
         Task.Run(async () =>

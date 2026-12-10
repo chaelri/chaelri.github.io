@@ -190,8 +190,6 @@ public sealed class SettingsView : UserControl
         c.Children.Add(Note("Schedules only fire while ClickFlow is running. Closing the window keeps it in the tray; quit from the tray icon."));
         c.Children.Add(Check("Hide this window while a macro runs", p.HideWindowDuringRuns, v => { p.HideWindowDuringRuns = v; store.SavePrefs(); }));
         c.Children.Add(Check("Show a ring where each click lands", p.ShowClickRing, v => { p.ShowClickRing = v; store.SavePrefs(); }));
-        c.Children.Add(Check("Lock mouse & keyboard while a macro runs", p.LockInputDuringRuns, v => { p.LockInputDuringRuns = v; store.SavePrefs(); }));
-        c.Children.Add(Note("Your touches are ignored so nothing interrupts the macro. Esc, Ctrl+Alt+. or Alt+F4 stops it and unlocks; Ctrl+Alt+Del always works. Preview and step tests never lock."));
         var stop = Theme.Label("Emergency stop: Ctrl+Alt+. from any app, or Esc during a run.", bold: true);
         stop.Margin = new Thickness(0, 6, 0, 2);
         c.Children.Add(stop);
