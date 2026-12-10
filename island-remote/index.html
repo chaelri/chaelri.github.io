@@ -186,6 +186,10 @@ async function send(t, more = {}) {
 // What the Mac has published: state (chats, asks, Mac info), chat (the open one), past.
 const box = {};
 let view = "list", chatId = null, showPast = false, sending = [];
+// After + or a resume: open the chat the Mac starts, once it shows up in the list (up to 60s).
+let jump = null;
+function expectChat() { jump = {ids: new Set((box.state?.chats || []).map(c => c.id)), at: Date.now()}; }
+function openChat(id) { view = "chat"; chatId = id; shownChat = ""; $("msgs").dataset.seen = ""; send("open", {id}); }
 
 function show(id) { for (const v of ["vPair", "vWait", "vList", "vChat"]) $(v).classList.toggle("hide", v !== id); }
 function esc(s) { return s.replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c])); }
@@ -203,6 +207,11 @@ function render() {
   $("notifyTg").classList.toggle("on", !!st.push);
   $("macInfo").textContent = `Battery ${st.battery}%${st.charging ? ", charging" : ""}`;
   const sh = strip(); document.querySelectorAll(".strip").forEach(e => { if (e.innerHTML !== sh) e.innerHTML = sh; });
+  if (jump) {
+    const fresh = (st.chats || []).find(c => !jump.ids.has(c.id));
+    if (fresh) { jump = null; showPast = false; openChat(fresh.id); }
+    else if (Date.now() - jump.at > 60000) jump = null;
+  }
   view === "chat" ? renderChat() : renderList();
 }
 
@@ -330,8 +339,8 @@ document.addEventListener("click", e => {
   const t = e.target.closest("button"); if (!t) return;
   if (t.dataset.run) { openRuns.has(t.dataset.run) ? openRuns.delete(t.dataset.run) : openRuns.add(t.dataset.run); render(); return; }
   if (t.dataset.skip) { send("skip", {id: chatId}); return; }
-  if (t.dataset.open) { view = "chat"; chatId = t.dataset.open; shownChat = ""; $("msgs").dataset.seen = ""; send("open", {id: chatId}); render(); }
-  else if (t.dataset.resume) { send("resume", {id: t.dataset.resume, folder: t.dataset.folder}); showPast = false; render(); }
+  if (t.dataset.open) { jump = null; openChat(t.dataset.open); render(); }
+  else if (t.dataset.resume) { expectChat(); send("resume", {id: t.dataset.resume, folder: t.dataset.folder}); showPast = false; render(); }
   else if (t.id === "pastFold") { showPast = !showPast; if (showPast) send("past"); render(); }
   else if (t.dataset.ask && t.dataset.pick) {
     const a = (box.state.asks || []).find(a => a.id === t.dataset.ask); if (!a) return;
@@ -341,8 +350,8 @@ document.addEventListener("click", e => {
   }
   else if (t.dataset.ask) send("answer", {ask: t.dataset.ask, allow: t.dataset.allow === "1"});
 });
-$("back").onclick = () => { view = "list"; chatId = null; send("close"); render(); };
-$("newChat").onclick = () => send("new");
+$("back").onclick = () => { jump = null; view = "list"; chatId = null; send("close"); render(); };
+$("newChat").onclick = () => { expectChat(); send("new"); };
 $("macPill").onclick = () => $("sheet").classList.remove("hide");
 $("sheet").onclick = e => { if (e.target.id === "sheet") $("sheet").classList.add("hide"); };
 $("awake").onclick = () => { send("awake"); $("awakeTg").classList.toggle("on"); };
