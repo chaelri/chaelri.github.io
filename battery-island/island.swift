@@ -2054,6 +2054,22 @@ struct ChatView: View {
                 .font(term(12)).foregroundStyle(.white.opacity(0.6))
                 .frame(height: 20)
             }
+            // A tlw page is up: open it here on the Mac (the phone gets the same bar with its Wi-Fi link).
+            if let link = tlwLink(), let here = URL(string: link.replacingOccurrences(of: #"//[0-9.]+:"#, with: "//127.0.0.1:", options: .regularExpression)) {
+                HStack(spacing: 8) {
+                    Text("Options page is up").font(.system(size: 12, weight: .bold, design: .rounded))
+                    Spacer(minLength: 0)
+                    Button("Open") { NSWorkspace.shared.open(here) }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 11, weight: .bold, design: .rounded))
+                        .foregroundStyle(.black)
+                        .padding(.horizontal, 12)
+                        .frame(height: 24)
+                        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(accent))
+                }
+                .padding(.leading, 12).padding(.trailing, 6).frame(height: 36)
+                .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.12)))
+            }
             if !queued.isEmpty { queueList }
             // Typed text plus Return into a permission prompt would answer it, so no box while one is up.
             if let ask = model.asks.first(where: { session.pids.contains($0.pid) }) {
