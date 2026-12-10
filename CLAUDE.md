@@ -12,7 +12,7 @@ When Charlie says "create a local website" (or asks for any page, tool, dashboar
 
 ## HARD RULE: restarting the Mac island
 
-"Restart the island" means close and reopen ALL of it: build (`battery-island/build.sh`), kill the `island coding` process FIRST (`ps -axo pid,command | grep '[.]/island coding'`), then `launchctl kickstart -k gui/$(id -u)/com.charlie.battery-island`, then check that `watch` and `coding` both have new start times. Kickstart alone only restarts `watch`; the pop-ups live in `coding` and keep running the old build. Charlie has had to repeat this many times.
+"Restart the island" means close and reopen ALL of it: build (`battery-island/build.sh`), kill the `island coding` process FIRST (`ps -axo pid,command | grep '[i]sland coding'`), then `launchctl kickstart -k gui/$(id -u)/com.charlie.battery-island`, then check that `watch` and `coding` both have new start times. Kickstart alone only restarts `watch`; the pop-ups live in `coding` and keep running the old build. Charlie has had to repeat this many times.
 
 ## Charlie's shorthand (applies on every device)
 

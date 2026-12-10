@@ -926,6 +926,13 @@ func history(_ path: String) -> [Message] {
     try? file.seek(toOffset: end > 12_000_000 ? end - 12_000_000 : 0)
     var out: [Message] = []
     var queue: [String] = []   // typed while Claude was busy, not taken yet
+    // Sessions started from the island (sdk-cli) get no turn_duration row, so the closing line is worked out here:
+    // from the prompt to Claude's end_turn. A real turn_duration row (terminal sessions) replaces it.
+    let stampParser = ISO8601DateFormatter()
+    stampParser.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+    var turnStart: Date? = nil
+    var pendingTurn: (id: String, ms: Double, stamp: String)? = nil
+    func flushTurn() { if let p = pendingTurn { pendingTurn = nil; add(p.id, .done, turnLine(p.id, p.ms, p.stamp)) } }
     func add(_ id: String, _ kind: Message.Kind, _ raw: String, _ images: [String] = []) {
         let text = unpasted(raw).trimmingCharacters(in: .whitespacesAndNewlines)
         if text.isEmpty { return }
@@ -978,10 +985,25 @@ func history(_ path: String) -> [Message] {
             continue
         }
         if type == "system", row["subtype"] as? String == "turn_duration" {
+            pendingTurn = nil
             add(uuid, .done, turnLine(uuid, row["durationMs"] as? Double ?? 0, row["timestamp"] as? String ?? ""))
             continue
         }
         guard type == "user" || type == "assistant", let content = (row["message"] as? [String: Any])?["content"] else { continue }
+        let stamp = row["timestamp"] as? String ?? ""
+        if type == "user" {
+            let blocks = content as? [[String: Any]] ?? []
+            let said = content as? String ?? blocks.first(where: { $0["type"] as? String == "text" })?["text"] as? String
+            if !blocks.contains(where: { $0["type"] as? String == "tool_result" }),
+               said != nil || blocks.contains(where: { $0["type"] as? String == "image" }),
+               said?.hasPrefix("Base directory for this skill") != true {
+                flushTurn()
+                turnStart = stampParser.date(from: stamp)
+            }
+        } else if (row["message"] as? [String: Any])?["stop_reason"] as? String == "end_turn",
+                  let start = turnStart, let at = stampParser.date(from: stamp) {
+            pendingTurn = (uuid + "-turn", at.timeIntervalSince(start) * 1000, stamp)
+        }
         if let text = content as? String { add(uuid, type == "user" ? .me : .claude, text); continue }
         let blocks = (content as? [[String: Any]]) ?? []
         // A photo sent on its own (no words) still shows as the user's message.
@@ -1015,6 +1037,7 @@ func history(_ path: String) -> [Message] {
             }
         }
     }
+    flushTurn()
     let waiting = queue.map { unpasted($0).trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty && !$0.hasPrefix("<") }
     return Array(out.suffix(500)) + waiting.enumerated().map { Message(id: "queued-\($0.offset)", kind: .queued, text: $0.element) }
 }
