@@ -185,6 +185,7 @@ html{-webkit-text-size-adjust:100%}
 .sw .t{flex:1}.sw i{display:block;font-style:normal;color:var(--t2);font-size:12px}
 .tg{width:52px;height:32px;border-radius:999px;background:rgba(255,255,255,.2);position:relative;flex:none;transition:background .2s}
 .tg::after{content:"";position:absolute;left:3px;top:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:left .2s}
+.sw .val{color:var(--t2);font-weight:600}
 .tg.on{background:var(--g)}.tg.on::after{left:23px}
 .off{height:44px;border-radius:13px;background:rgba(255,107,92,.16);color:var(--r);font-weight:700}
 .cap{color:var(--t2);font-size:12px}
@@ -283,6 +284,7 @@ html{-webkit-text-size-adjust:100%}
   <h2>MacBook Pro</h2>
   <button class="sw" id="peekOpen"><span class="t">Screen Peek<i>See your Mac screen while this view is open</i></span><span class="ch">›</span></button>
   <button class="sw" id="awake"><span class="t">Always On<i>Keeps the Mac on, even with the lid closed</i></span><span class="tg" id="awakeTg"></span></button>
+  <button class="sw" id="newDef"><span class="t">New chats<i>What the + button starts. Tap to change</i></span><span class="val" id="newDefVal"></span></button>
   <button class="sw" id="notify"><span class="t">Notifications<i id="notifyInfo">When a chat finishes or needs you</i></span><span class="tg" id="notifyTg"></span></button>
   <p class="cap" id="macInfo"></p>
   <button class="off" id="sleepMac">Put Mac to sleep</button>
@@ -700,7 +702,17 @@ document.addEventListener("click", e => {
   else if (t.dataset.ask) send("answer", {ask: t.dataset.ask, allow: t.dataset.allow === "1"});
 });
 $("back").onclick = () => { jump = null; compose(false); view = "list"; leaveChat(); send("close"); render(); };
-$("newChat").onclick = () => $("agentSheet").classList.remove("hide");
+// Default for the + button, kept on this phone: Claude (default), Codex, or ask each time.
+const NEW_DEFS = {claude: "Claude", codex: "Codex", ask: "Ask each time"};
+const newDef = () => NEW_DEFS[localStorage.newDef] ? localStorage.newDef : "claude";
+const showNewDef = () => { $("newDefVal").textContent = NEW_DEFS[newDef()]; };
+showNewDef();
+$("newDef").onclick = () => { const k = Object.keys(NEW_DEFS); localStorage.newDef = k[(k.indexOf(newDef()) + 1) % k.length]; showNewDef(); };
+$("newChat").onclick = () => {
+  const d = newDef();
+  if (d === "ask") $("agentSheet").classList.remove("hide");
+  else $(d === "codex" ? "newCodex" : "newClaude").click();
+};
 $("agentSheet").onclick = e => { if (e.target.id === "agentSheet") $("agentSheet").classList.add("hide"); };
 $("newClaude").onclick = () => { $("agentSheet").classList.add("hide"); expectChat(); send("new"); };
 $("newCodex").onclick = () => {
