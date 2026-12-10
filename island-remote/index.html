@@ -81,7 +81,9 @@ html{-webkit-text-size-adjust:100%}
 .mlid svg,.mlid .mback{position:absolute;inset:0;width:100%;height:100%;backface-visibility:hidden;-webkit-backface-visibility:hidden}
 .mlid .mback{border-radius:5.5%/8.3%;background:linear-gradient(#45454e,#2b2b31);transform:rotateX(180deg)}
 .mglow{transition:opacity .5s}
-.heroMac.closed .mlid{transform:rotateX(90deg)}
+.heroMac.closed .mlid{transform:var(--shut)}
+/* shut = folded forward onto the base (aluminium back up), squashed so it sits on the base and as wide as it */
+.mac3d{--shut:rotateX(-90deg) scale(1.25,.3)}
 .heroMac.closed .mglow,.heroMac.warn .mglow{opacity:0}
 .introMac{position:fixed;z-index:30;transform-origin:0 0;pointer-events:none}
 .introBloom{position:fixed;z-index:29;left:50%;top:45%;width:480px;height:480px;margin:-240px 0 0 -240px;border-radius:50%;pointer-events:none;
@@ -687,6 +689,7 @@ function macHTML() {
 <rect x="30" y="4" width="180" height="120" rx="10" fill="#1b1b20" stroke="#3b3b44" stroke-width="1.5"/><rect x="36" y="10" width="168" height="108" rx="5" fill="#0c0c0f"/><rect class="mglow" x="36" y="10" width="168" height="108" rx="5" fill="url(#${g})"/><rect x="111" y="10" width="18" height="5" rx="2.5" fill="#1b1b20"/></svg><span class="mback"></span></span>`;
 }
 $("heroMac").innerHTML = macHTML();
+const SHUT = "rotateX(-90deg) scale(1.25,.3)";
 // Intro on app open: a closed Mac in the middle opens its lid, the screen lights, then it flies into the chats-page Mac and the rest rises in.
 async function intro() {
   const target = $("heroMac"), home = $("home");
@@ -697,12 +700,12 @@ async function intro() {
   const L = (innerWidth - W) / 2, T = innerHeight * .45 - W * 150 / 240 / 2;
   ov.style.left = L + "px"; ov.style.top = T + "px";
   const lid = ov.querySelector(".mlid"), glow = ov.querySelector(".mglow");
-  lid.style.transition = "none"; lid.style.transform = "rotateX(90deg)"; glow.style.opacity = 0;
+  lid.style.transition = "none"; lid.style.transform = SHUT; glow.style.opacity = 0;
   document.body.append(bloom, ov);
   const f = {fill: "forwards"}, wait = ms => new Promise(r => setTimeout(r, ms));
   ov.animate([{opacity: 0, transform: "translateY(16px)"}, {opacity: 1, transform: "none"}], {duration: 400, easing: "ease-out", ...f});
   await wait(450);
-  await lid.animate([{transform: "rotateX(90deg)"}, {transform: "rotateX(0deg)"}], {duration: 1000, easing: "cubic-bezier(.3,1.15,.5,1)", ...f}).finished;
+  await lid.animate([{transform: SHUT}, {transform: "rotateX(0deg) scale(1,1)"}], {duration: 1000, easing: "cubic-bezier(.3,1.15,.5,1)", ...f}).finished;
   glow.animate([{opacity: 0}, {opacity: 1}], {duration: 500, easing: "ease-out", ...f});
   bloom.animate([{opacity: 0, transform: "scale(.6)"}, {opacity: 1, transform: "scale(1)"}], {duration: 600, easing: "ease-out", ...f});
   await wait(600);
