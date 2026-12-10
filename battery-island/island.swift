@@ -271,10 +271,17 @@ struct BudsRow: View {
                     .font(.system(size: 13, weight: .bold, design: .rounded))
                     .foregroundStyle(budsOn ? blue : .white.opacity(0.62))
                     .lineLimit(1)
-                Image(systemName: "wave.3.right", variableValue: budsOn ? (model.pop ? 1 : 0) : (model.pop ? 0 : 1))
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(budsOn ? blue : .white.opacity(0.45))
-                    .opacity(!budsOn && model.pop ? 0.3 : 1)
+                ZStack {   // off: the waves drain out and a muted speaker takes their spot (no empty gap)
+                    Image(systemName: "wave.3.right", variableValue: budsOn ? (model.pop ? 1 : 0) : (model.pop ? 0 : 1))
+                        .opacity(budsOn || !model.pop ? 1 : 0)
+                    if !budsOn {
+                        Image(systemName: "speaker.slash.fill")
+                            .scaleEffect(model.pop ? 1 : 0.2)
+                            .opacity(model.pop ? 1 : 0)
+                    }
+                }
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(budsOn ? blue : .white.opacity(0.62))
             }
             .frame(width: 120)
         }

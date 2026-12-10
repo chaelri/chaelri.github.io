@@ -2,6 +2,7 @@
 import Cocoa
 import Carbon
 import IOBluetooth
+import CoreBluetooth
 
 let address = "E4-98-E0-11-F5-68"
 var busy = false
@@ -36,6 +37,9 @@ var ref: EventHotKeyRef?
 var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
 InstallEventHandler(GetApplicationEventTarget(), { _, _, _ in connect(); return noErr }, 1, &spec, nil, nil)
 RegisterEventHotKey(UInt32(kVK_ANSI_B), UInt32(cmdKey | shiftKey), EventHotKeyID(signature: 0x554C5457, id: 1), GetApplicationEventTarget(), 0, &ref)
+
+// Bluetooth permission at launch -> /tmp/ultwear-auth.txt (0 not asked yet, 2 denied, 3 allowed)
+try? "\(CBManager.authorization.rawValue)".write(toFile: "/tmp/ultwear-auth.txt", atomically: true, encoding: .utf8)
 
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
