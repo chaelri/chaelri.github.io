@@ -33,6 +33,14 @@ body.kb .screen{padding-bottom:8px}
 .mac.ok i{display:block;background:var(--g)}.mac.warn i{display:block;background:var(--y)}.mac.warn{color:var(--y)}
 .offNote{background:var(--y);color:#2a1f05;border-radius:13px;padding:12px 16px;font-size:15px;font-weight:700;flex:none}
 #newChat:disabled{opacity:.4}
+/* Lid: the laptop's screen folds shut on the pill, and a toast says so once. */
+.lidg{transform-box:view-box;transform-origin:12px 16px;transition:transform .6s cubic-bezier(.3,1.4,.5,1)}
+.mac.closed .lidg{transform:scaleY(.16)}
+.lidToast{position:fixed;left:50%;top:calc(var(--st) + 8px);transform:translate(-50%,-160%);z-index:20;display:flex;align-items:center;gap:12px;
+  background:#2c2c2f;border-radius:13px;padding:12px 16px;box-shadow:0 8px 24px rgba(0,0,0,.4);transition:transform .45s cubic-bezier(.3,1.3,.5,1);white-space:nowrap}
+.lidToast.in{transform:translate(-50%,0)}
+.lidToast b,.lidToast i{display:block}.lidToast b{font-size:15px}.lidToast i{font-style:normal;font-size:12px;color:var(--t2)}
+.lidToast svg .lidg{transform:scaleY(1)}.lidToast.in svg .lidg{transform:scaleY(.16);transition-delay:.3s}
 .pill.ok{background:var(--g);color:#0b2414}.pill.warn{background:var(--y);color:#2a1f05}
 .list{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:8px 0 24px}
 .nudge{display:flex;align-items:center;gap:16px;background:rgba(255,255,255,.12);border-radius:13px;padding:12px 12px 12px 16px}
@@ -170,7 +178,7 @@ body.kb .screen{padding-bottom:8px}
 <section id="vList" class="screen hide">
   <div class="strip"></div>
   <div class="top"><h1>Chats</h1><span class="sp"></span>
-    <button class="circ mac" id="macPill" aria-label="Mac"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="11" rx="2"/><path d="M2 19h20"/></svg><i></i></button>
+    <button class="circ mac" id="macPill" aria-label="Mac"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect class="lidg" x="4" y="5" width="16" height="11" rx="2"/><path d="M2 19h20"/></svg><i></i></button>
     <button class="circ" id="newChat" aria-label="New chat">+</button></div>
   <p class="offNote hide" id="offNote"></p>
   <div class="list" id="list"></div>
@@ -189,6 +197,8 @@ body.kb .screen{padding-bottom:8px}
   <div class="reply" id="replyBox"><button class="photo" id="photoBtn" aria-label="Add photo">+</button><input type="file" id="photo" accept="image/*" multiple hidden><textarea id="text" rows="1" placeholder="Reply"></textarea><button class="send" id="send" aria-label="Send">↑</button></div>
 </section>
 
+<div class="lidToast" id="lidToast" role="status"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect class="lidg" x="4" y="5" width="16" height="11" rx="2"/><path d="M2 19h20"/></svg><span><b id="lidToastT"></b><i id="lidToastI"></i></span></div>
+
 <div class="veil hide" id="sheet"><div class="sheet">
   <h2>MacBook Pro</h2>
   <button class="sw" id="awake"><span class="t">Always On<i>Keeps the Mac on, even with the lid closed</i></span><span class="tg" id="awakeTg"></span></button>
@@ -205,7 +215,7 @@ const LANE = `<span class="lane"><svg width="32" height="32" viewBox="0 0 24 24"
 const syncHTML = text => `<div class="sync">${LANE}<span>${text}</span></div>`;
 const DB = "https://island-remote-5e1662-default-rtdb.asia-southeast1.firebasedatabase.app";
 const $ = id => document.getElementById(id);
-let swOpen = null;   // chat card swiped open to show End
+let swOpen = null, lastClam = null, lidTimer = 0;   // chat card swiped open to show End
 
 // Pairing lives in the URL hash (kept so the Home Screen icon keeps it) and in localStorage as a backup.
 const hash = new URLSearchParams(location.hash.slice(1));
@@ -301,10 +311,20 @@ function render() {
   $("newChat").disabled = !!stale;
   // Laptop icon; the corner dot says Always On (green) or offline (yellow).
   $("macPill").className = "circ mac " + (stale ? "warn" : st.awake ? "ok" : "");
+  $("macPill").classList.toggle("closed", !!st.clam && !stale);
+  // Toast once when the lid closes (not on first load).
+  if (lastClam !== null && !!st.clam !== lastClam && !stale && !st.sleep) {
+    $("lidToastT").textContent = st.clam ? "Lid closed" : "Lid opened";
+    $("lidToastI").textContent = st.clam ? (st.lid ? "Mac is still on. Keep chatting." : "Mac will sleep soon.") : "Mac is on";
+    $("lidToast").classList.add("in"); clearTimeout(lidTimer); lidTimer = setTimeout(() => $("lidToast").classList.remove("in"), 3500);
+  }
+  lastClam = !!st.clam;
   $("macPill").setAttribute("aria-label", stale ? "Mac offline" : st.awake ? "Mac, Always On" : "Mac");
   $("awakeTg").classList.toggle("on", !!st.awake);
   $("notifyTg").classList.toggle("on", !!st.push);
-  $("macInfo").textContent = (stale ? "Mac is off or asleep" : st.lid ? "Mac is on and stays on with the lid closed" : "Mac is on, but sleeps if the lid closes")
+  $("macInfo").textContent = (stale ? "Mac is off or asleep"
+      : st.clam ? (st.lid ? "Lid closed, Mac still on" : "Lid closed, Mac about to sleep")
+      : st.lid ? "Lid open, stays on if you close it" : "Lid open, sleeps if you close it")
     + ` · Battery ${st.battery}%${st.charging ? ", charging" : ""}`;
   const sh = strip(); document.querySelectorAll(".strip").forEach(e => { if (e.innerHTML !== sh) e.innerHTML = sh; });
   if (jump) {

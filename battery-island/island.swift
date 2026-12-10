@@ -1612,6 +1612,7 @@ final class Coding: ObservableObject {
     @Published var showPair = false
     @Published var remoteAwake = AlwaysOn.state()
     @Published var remoteLid = AlwaysOn.lid()   // pmset disablesleep: keeps running with the lid closed
+    @Published var lidClosed = AlwaysOn.lidClosed()
     @Published var remoteQR: NSImage?
     @Published var remoteAsking = false   // a phone said hello on a channel not yet allowed
     @Published var remoteApproved = Remote.shared.approved
@@ -3214,7 +3215,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 self.readLive()
                 self.refreshHistory()
             }
-            if ticks % 4 == 0 { self.publishRemote() }
+            if ticks % 4 == 0 { let c = AlwaysOn.lidClosed(); if self.model.lidClosed != c { self.model.lidClosed = c }; self.publishRemote() }
+            if ticks % 20 == 0 { let l = AlwaysOn.lid(); if self.model.remoteLid != l { self.model.remoteLid = l } }
             if ticks % 240 == 0 { self.model.remoteAwake = AlwaysOn.state(); self.model.remoteLid = AlwaysOn.lid() }
             ticks += 1
             self.collect()
@@ -3508,7 +3510,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                          "options": (q["options"] as? [[String: Any]] ?? []).compactMap { $0["label"] as? String }] }]
         }
         notifyRemote(asks)
-        r.put("state", ["approved": true, "on": true, "vapid": WebPush.publicKey, "push": WebPush.subscription != nil, "beat": Int(Date().timeIntervalSince1970 / 60), "awake": model.remoteAwake, "lid": model.remoteLid, "battery": model.battery, "charging": model.charging,
+        r.put("state", ["approved": true, "on": true, "vapid": WebPush.publicKey, "push": WebPush.subscription != nil, "beat": Int(Date().timeIntervalSince1970 / 60), "awake": model.remoteAwake, "lid": model.remoteLid, "clam": model.lidClosed, "battery": model.battery, "charging": model.charging,
                         "chats": model.live.filter { model.hidden[$0.id] == nil }.map {
                             ["id": $0.id, "name": $0.name, "state": $0.state, "detail": $0.detail, "shells": $0.shells ?? 0, "ctx": contextTokens($0.transcript)] },
                         "asks": asks, "tlw": tlwLink() ?? "",
@@ -4078,6 +4080,12 @@ enum AlwaysOn {
         return !values.isEmpty && values.allSatisfy { $0 == 0 }
     }
     // mac-toggle sets `pmset disablesleep 1` while Always On is on (released on low battery).
+    // Is the lid shut right now (IOPMrootDomain's AppleClamshellState)?
+    static func lidClosed() -> Bool {
+        let root = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPMrootDomain"))
+        defer { IOObjectRelease(root) }
+        return (IORegistryEntryCreateCFProperty(root, "AppleClamshellState" as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue() as? Bool) ?? false
+    }
     static func lid() -> Bool {
         let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/pmset"); p.arguments = ["-g"]
         let pipe = Pipe(); p.standardOutput = pipe
