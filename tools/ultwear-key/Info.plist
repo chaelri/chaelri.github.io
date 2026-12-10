@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>com.charlie.ultwearkey</string>
+<key>CFBundleName</key><string>UltWearKey</string>
+<key>CFBundleExecutable</key><string>UltWearKey</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>LSUIElement</key><true/>
+<key>NSBluetoothAlwaysUsageDescription</key><string>Connects your ULT WEAR headphones when you press Cmd+Shift+B.</string>
+</dict></plist>
