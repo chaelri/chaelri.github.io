@@ -389,38 +389,12 @@ const box = {};
 let view = "list", chatId = null, showPast = false, sending = [];
 // After + or a resume: open the chat the Mac starts, once it shows up in the list (up to 60s).
 let jump = null;
-// A tapped chat notification opens that chat (sw.js passes the chat id as ?chat= or a message).
+// A tapped chat notification opens that chat: the Mac's declarative push navigates to ?chat=<id>.
 let notifChat = null;
 function fromNotif(id) { if (id) { notifChat = {id, at: Date.now()}; if (box.state) render(); } }
 { const q = new URLSearchParams(location.search); if (q.has("chat")) { fromNotif(q.get("chat")); history.replaceState(null, "", location.pathname); } }
-navigator.serviceWorker?.addEventListener("message", e => { dbg("msg " + JSON.stringify(e.data)); fromNotif(e.data?.openChat); });
-navigator.serviceWorker?.startMessages?.();
-// Temporary debug: forwards what happened around a notification tap to the Mac's /tmp/island-push.log.
-function dbg(m) { if (pair?.c) send("dbg", {m}); }
-// Fallback when iOS never fires notificationclick: a chat notification sw.js showed in the last 10 minutes
-// that is now gone from Notification Center was the one tapped (or swiped away).
-async function tappedGuess(c) {
-  const k = new URL("__shown", location.href), r = await c.match(k); if (!r) return;
-  const shown = await r.json().catch(() => []), reg = await navigator.serviceWorker?.getRegistration(); if (!reg?.getNotifications) return;
-  const live = new Set((await reg.getNotifications()).map(n => n.tag));
-  const gone = shown.filter(n => !live.has(n.tag)), hid = +localStorage.hiddenAt || 0, recent = gone.filter(n => Date.now() - n.at < 600000 && n.at > hid).sort((a, b) => b.at - a.at);
-  await c.put(k, new Response(JSON.stringify(shown.filter(n => live.has(n.tag)))));
-  dbg(`guess shown=${shown.map(n => n.tag.slice(0, 8)).join(",")} live=${[...live].map(t => t.slice(0, 8)).join(",")} pick=${recent[0]?.tag.slice(0, 8) || "none"}`);
-  if (recent[0]) fromNotif(recent[0].tag);
-}
-async function notifPending(e) {
-  if (!self.caches) return;
-  const c = await caches.open("notif"), key = new URL("__open", location.href), r = await c.match(key);
-  const lk = new URL("__log", location.href), lr = await c.match(lk), log = lr ? await lr.text() : "";
-  if (lr) await c.delete(lk);
-  dbg(`${e?.type || "load"} hidden=${document.hidden} ctrl=${navigator.serviceWorker?.controller?.scriptURL || "none"} pending=${r ? await r.clone().text() : "none"} view=${view} chat=${chatId}${log ? "\n" + log : ""}`);
-  if (!r) return tappedGuess(c);
-  await c.delete(key); const d = await r.json().catch(() => ({}));
-  if (d.chat && Date.now() - d.at < 120000) fromNotif(d.chat);
-}
-notifPending();
-document.addEventListener("visibilitychange", () => { if (document.hidden) localStorage.hiddenAt = Date.now(); else { notifPending({type: "visible"}); navigator.serviceWorker?.getRegistration().then(r => r?.update()); } });   // only notifications that arrived while away count
-addEventListener("focus", notifPending); addEventListener("pageshow", notifPending);
+navigator.serviceWorker?.getRegistration().then(r => r?.update());   // pick up sw.js changes on launch
+document.addEventListener("visibilitychange", () => { if (!document.hidden) navigator.serviceWorker?.getRegistration().then(r => r?.update()); });
 navigator.serviceWorker?.getRegistration().then(r => r?.update());   // pick up sw.js changes on launch
 function expectChat() { jump = {ids: new Set((box.state?.chats || []).map(c => c.id)), at: Date.now()}; render(); }
 // Each chat keeps its own draft (text + photos), so switching chats never carries an attachment over.
