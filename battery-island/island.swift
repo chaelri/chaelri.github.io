@@ -1890,7 +1890,7 @@ struct ChatView: View {
                     .buttonStyle(.plain)
                     .keyboardShortcut(.cancelAction)
                     Button { model.confirmEnd = false; end() } label: {
-                        Text("End chat").foregroundStyle(.black)
+                        Text("End chat").foregroundStyle(.white)
                             .padding(.horizontal, 16).frame(height: 32)
                             .glassEffect(.regular.tint(accent).interactive(), in: Capsule())
                     }
