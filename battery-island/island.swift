@@ -3519,6 +3519,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var controlBounds = CGDisplayBounds(CGMainDisplayID())
     private var lastLeftClick = (at: Date.distantPast, point: CGPoint.zero)
     private var controlFrameDue = false
+    private var lastPeekJpeg = Data()
+    private var lastPeekCursor = ""
     var controlling: Bool { Date() < controlUntil }
 
     func controlCursor() -> [String: Double] {
@@ -3564,7 +3566,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         // One fresh frame shortly after the action settles, so the phone sees the result.
         if !controlFrameDue {
             controlFrameDue = true
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
                 self?.controlFrameDue = false
                 self?.capturePeek(force: true)
             }
@@ -3573,11 +3575,11 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func capturePeek(force: Bool = false) {
         let r = Remote.shared
-        let gap: TimeInterval = controlling ? 0.7 : (force ? 2 : 9)
+        let gap: TimeInterval = controlling ? 0.3 : (force ? 2 : 9)
         guard r.on, r.approved, !peekBusy, Date().timeIntervalSince(peekLast) >= gap else {
             if controlling && peekBusy && !controlFrameDue {   // a capture was running: take the next one right after
                 controlFrameDue = true
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in self?.controlFrameDue = false; self?.capturePeek(force: true) }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in self?.controlFrameDue = false; self?.capturePeek(force: true) }
             }
             return
         }
@@ -3605,17 +3607,23 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 let filter = SCContentFilter(display: display, excludingApplications: own, exceptingWindows: [])
                 let config = SCStreamConfiguration()
                 config.showsCursor = false
-                let scale = min(1.0, 1280.0 / Double(display.width))
+                // Control mode trades sharpness for speed: smaller, lighter frames go out several times a second.
+                let fast = controlling
+                let scale = min(1.0, (fast ? 1024.0 : 1280.0) / Double(display.width))
                 config.width = Int(Double(display.width) * scale)
                 config.height = Int(Double(display.height) * scale)
                 let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
                 let bitmap = NSBitmapImageRep(cgImage: image)
                 var jpeg: Data?
-                for quality in [0.55, 0.4, 0.28] {
+                for quality in fast ? [0.4, 0.28, 0.2] : [0.55, 0.4, 0.28] {
                     jpeg = bitmap.representation(using: .jpeg, properties: [.compressionFactor: quality])
-                    if (jpeg?.count ?? 0) <= 70_000 { break }
+                    if (jpeg?.count ?? 0) <= (fast ? 40_000 : 70_000) { break }
                 }
                 guard generation == peekGeneration, let jpeg = jpeg else { return }
+                // Nothing changed on screen: skip the upload, it would only burn the daily budget.
+                let cursor = controlCursor().map { "\($0.key)\(Int($0.value * 1000))" }.sorted().joined()
+                if fast && jpeg == lastPeekJpeg && cursor == lastPeekCursor { return }
+                lastPeekJpeg = jpeg; lastPeekCursor = cursor
                 // JPEG is base64 inside AES-GCM, then the encrypted box is base64 again.
                 let outgoing = (jpeg.count * 16 / 9) + 512
                 guard used + outgoing <= peekDailyBytes else {
