@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import subprocess
 """tlw server: serves a folder and takes Charlie's pick from the page.
 
 usage: python3 tools/tlw/serve.py <folder> [port] [--keep]
@@ -91,8 +92,19 @@ IP = lan_ip()
 if IP:
     # The island shows this link on the phone remote while the page is up.
     os.makedirs(os.path.dirname(LIVE), exist_ok=True)
+    # Ancestor pids, so the island shows the bar only in the chat that started this page.
+    # Stop at the chat's own claude/codex process: higher ones (VS Code, Terminal) are shared by every chat.
+    owners, pid = [], os.getppid()
+    while pid > 1 and len(owners) < 12:
+        owners.append(pid)
+        try: ppid, cmd = subprocess.run(["ps", "-o", "ppid=,command=", "-p", str(pid)], capture_output=True, text=True).stdout.strip().split(None, 1)
+        except Exception: break
+        if os.path.basename(cmd.split()[0]) in ("claude", "codex"): break
+        pid = int(ppid)
+    else:
+        owners = []
     with open(LIVE, "w") as f:
-        json.dump({"url": f"http://{IP}:{PORT}/?k={KEY}", "pid": os.getpid(), "name": os.path.basename(ROOT)}, f)
+        json.dump({"url": f"http://{IP}:{PORT}/?k={KEY}", "pid": os.getpid(), "name": os.path.basename(ROOT), "owners": owners}, f)
     atexit.register(lambda: os.path.exists(LIVE) and json.load(open(LIVE)).get("pid") == os.getpid() and os.remove(LIVE))
     print(f"phone: http://{IP}:{PORT}/?k={KEY}", flush=True)
 try:

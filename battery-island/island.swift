@@ -794,10 +794,12 @@ func contextTokens(_ path: String) -> Int {
     return total
 }
 // A tlw page that is up right now, as a home Wi-Fi link the phone can open (tools/tlw/serve.py writes it).
-func tlwLink() -> String? {
+// Only for the chat whose process started the server (its pids are among the page's owners).
+func tlwLink(for pids: [Int]) -> String? {
     guard let data = FileManager.default.contents(atPath: blingDir + "/tlw-live.json"),
           let live = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-          let url = live["url"] as? String, let pid = live["pid"] as? Int, kill(pid_t(pid), 0) == 0 else { return nil }
+          let url = live["url"] as? String, let pid = live["pid"] as? Int, kill(pid_t(pid), 0) == 0,
+          let owners = live["owners"] as? [Int], !Set(owners).isDisjoint(with: pids) else { return nil }
     return url
 }
 // "(18s · ↓ 1.7k tokens · thinking)"
@@ -2191,7 +2193,7 @@ struct ChatView: View {
                 .frame(height: 20)
             }
             // A tlw page is up: open it here on the Mac (the phone gets the same bar with its Wi-Fi link).
-            if let link = tlwLink(), let here = URL(string: link.replacingOccurrences(of: #"//[0-9.]+:"#, with: "//127.0.0.1:", options: .regularExpression)) {
+            if let link = tlwLink(for: model.live.first(where: { $0.id == session.id })?.pids ?? []), let here = URL(string: link.replacingOccurrences(of: #"//[0-9.]+:"#, with: "//127.0.0.1:", options: .regularExpression)) {
                 HStack(spacing: 8) {
                     Text("Options page is up").font(.system(size: 12, weight: .bold, design: .rounded))
                     Spacer(minLength: 0)
@@ -3765,9 +3767,9 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         notifyRemote(asks)
         r.put("state", ["approved": true, "on": true, "vapid": WebPush.publicKey, "push": WebPush.subscription != nil, "beat": Int(Date().timeIntervalSince1970 / 60), "awake": model.remoteAwake, "lid": model.remoteLid, "clam": model.lidClosed, "battery": model.battery, "charging": model.charging,
                         "chats": model.live.filter { model.hidden[$0.id] == nil }.map {
-                            ["id": $0.id, "name": $0.name, "state": $0.state, "detail": $0.detail, "shells": $0.shells ?? 0, "ctx": contextTokens($0.transcript)] } + codexRow(),
+                            ["id": $0.id, "name": $0.name, "state": $0.state, "detail": $0.detail, "shells": $0.shells ?? 0, "ctx": contextTokens($0.transcript), "tlw": tlwLink(for: $0.pids) ?? ""] } + codexRow(),
                         "codexLimits": (model.codexLimits ?? []).prefix(2).map { ["label": $0.label, "percent": $0.percent, "resets": $0.resetsAt ?? 0] },
-                        "asks": asks, "tlw": tlwLink() ?? "",
+                        "asks": asks,
                         // Usage windows as the strip shows them (5-hour, weekly): percent used and when each resets (ms).
                         "limits": (model.usage?.limits ?? []).prefix(3).map { ["label": $0.label, "percent": $0.percent, "resets": $0.resetsAt ?? 0] },
                         "refreshed": refreshed ?? [:]])

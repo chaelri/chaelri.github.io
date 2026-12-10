@@ -624,7 +624,7 @@ function renderChat() {
   $("shellBar").classList.toggle("hide", !shells);
   $("shellText").textContent = `${shells === 1 ? "1 shell" : shells + " shells"} running in the background`;
   workLine();
-  $("tlwBox").innerHTML = st.tlw ? `<div class="tlw"><b>Options page is up</b><a href="${esc(st.tlw)}" target="_blank" rel="noopener">Open</a></div>` : "";
+  $("tlwBox").innerHTML = live.tlw ? `<div class="tlw"><b>Options page is up</b><a href="${esc(live.tlw)}" target="_blank" rel="noopener">Open</a></div>` : "";
 }
 
 // "Ran 2 shell commands, read 1 file", as the island sums a run.
