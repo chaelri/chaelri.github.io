@@ -44,8 +44,6 @@ html{-webkit-text-size-adjust:100%}
 .lidToast.in{opacity:1;visibility:visible;transition:opacity .35s ease}
 .lidToast svg{color:#fff;transform:scale(.9);transition:transform .5s cubic-bezier(.3,1.4,.5,1)}.lidToast.in svg{transform:scale(1)}
 .lidToast b,.lidToast i{display:block}.lidToast b{font-size:24px}.lidToast i{font-style:normal;font-size:15px;color:var(--t2);margin-top:8px}
-.lidToast svg .lidg{transform:scaleY(1)}.lidToast.in svg .lidg{transform:scaleY(.16);transition-delay:.45s}
-.lidToast.opening svg .lidg{transform:scaleY(.16)}.lidToast.opening.in svg .lidg{transform:scaleY(1)}
 .lidIco{position:relative;display:grid;place-items:center}
 .lidIco .bfill{transform-box:fill-box;transform-origin:left center;transform:scaleX(0);transition:transform .9s cubic-bezier(.3,1,.4,1) .25s}
 .lidToast.in .bfill{transform:scaleX(1)}
@@ -75,10 +73,13 @@ html{-webkit-text-size-adjust:100%}
 .act.pri{background:var(--o);color:#1a0d07}
 .lh{font-size:24px;font-weight:700;margin-top:8px}
 /* the Mac: the same line laptop as the lid toast; closed = the lid folds down onto the base */
-.lap{display:block;color:#fff;overflow:visible}
-.lap .lidg,.lap .scr{transform-box:view-box;transform-origin:12px 16px;transition:transform .6s cubic-bezier(.3,1.4,.5,1),opacity .4s}
-.heroMac.closed .lap .lidg,.heroMac.closed .lap .scr{transform:scaleY(.16)}
-.heroMac.closed .lap .scr,.heroMac.warn .lap .scr{opacity:0}
+.lapw{display:block;position:relative}
+.lap{position:absolute;left:0;top:0;width:120px;height:120px;transform-origin:0 0;perspective:260px;perspective-origin:50% 36%}
+.lap .lid{position:absolute;left:20px;top:25px;width:80px;height:55px;border:7.5px solid #fff;border-radius:10px;transform-origin:50% 100%}
+.lap .lid i{position:absolute;inset:0;border-radius:3px;background:rgba(217,120,87,.35)}
+.lap .base{position:absolute;left:10px;top:91px;width:100px;height:7.5px;border-radius:4px;background:#fff}
+.heroMac.warn .lap .lid i{visibility:hidden}
+#heroMac{display:block;width:96px;height:96px}
 .st svg.bat{display:block;width:40px;height:20px;overflow:visible}
 .introMac{position:fixed;z-index:30;pointer-events:none}
 .introBloom{position:fixed;z-index:29;left:50%;top:45%;width:480px;height:480px;margin:-240px 0 0 -240px;border-radius:50%;pointer-events:none;
@@ -336,11 +337,10 @@ const $ = id => document.getElementById(id);
 for (const ev of ["gesturestart", "gesturechange", "gestureend"]) document.addEventListener(ev, e => e.preventDefault(), {passive: false});
 document.addEventListener("touchmove", e => { if (e.touches.length > 1) e.preventDefault(); }, {passive: false});
 let swOpen = null, lastClam = null, lidTimer = 0, lastAC = null, lastPct = null, toldFull = false;
-const LAPTOP_BIG = `<svg width="96" height="96" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect class="lidg" x="4" y="5" width="16" height="11" rx="2"/><path d="M2 19h20"/></svg>`;
 // Fullscreen announcement in the middle of whatever screen is open (lid and battery changes).
 function bigAnim(kind, title, sub, o = {}) {
   const t = $("lidToast"); t.classList.remove("in"); t.classList.toggle("opening", !!o.opening);
-  let ico = LAPTOP_BIG;
+  let ico = macHTML(96);
   if (kind !== "lid") {
     const col = kind === "low" ? "var(--r)" : kind === "unplug" ? "#fff" : "var(--g)";
     const w = Math.max(1, 14 * Math.min(100, o.pct) / 100);
@@ -352,6 +352,7 @@ function bigAnim(kind, title, sub, o = {}) {
   $("lidToastT").textContent = title; $("lidToastI").textContent = sub;
   if (o.sound) play(o.sound);
   requestAnimationFrame(() => requestAnimationFrame(() => t.classList.add("in")));
+  if (kind === "lid") { const w = $("lidIco").firstChild; setLid(w, !!o.opening, false); setTimeout(() => setLid(w, !o.opening), 450); }
   clearTimeout(lidTimer); lidTimer = setTimeout(() => t.classList.remove("in"), 2600);
 }   // chat card swiped open to show End
 
@@ -475,6 +476,7 @@ function render() {
   // Laptop icon; the corner dot says Always On (green) or offline (yellow).
   $("macPill").className = "heroMac " + (stale ? "warn" : st.awake ? "ok" : "");
   $("macPill").classList.toggle("closed", !!st.clam && !stale);
+  setLid($("heroMac").firstChild, !!st.clam && !stale, lastClam !== null);
   $("macDot").className = stale ? "warn" : st.awake ? "ok" : "";
   $("macSub").textContent = stale ? (st.sleep ? "Asleep" : "Offline")
     : [st.awake ? "Always On" : "", st.clam ? "lid closed" : "lid open", st.charging ? "charging" : ""].filter(Boolean).join(" · ");
@@ -682,7 +684,20 @@ function stats() {
   if ($("stats").innerHTML !== h) $("stats").innerHTML = h;
 }
 // The Mac drawing: the lid toast's line laptop, with an orange-lit screen while the lid is open.
-const macHTML = (px = 96) => `<svg class="lap" width="${px}" height="${px}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect class="scr" x="5.5" y="6.5" width="13" height="8" rx="1" fill="#D97857" fill-opacity=".35" stroke="none"/><rect class="lidg" x="4" y="5" width="16" height="11" rx="2"/><path d="M2 19h20"/></svg>`;
+const macHTML = (px = 96) => `<span class="lapw" style="width:${px}px;height:${px}px"><span class="lap" style="transform:scale(${px / 120})"><span class="lid"><i></i></span><span class="base"></span></span></span>`;
+// Lid hinges down toward you and lands flat on the base with a soft thud; opens back up with no overshoot.
+function setLid(w, shut, anim = true) {
+  if (!!w._shut === shut) return Promise.resolve(); w._shut = shut;
+  const lid = w.querySelector(".lid"), glow = lid.firstChild, base = w.querySelector(".base"), f = {fill: "forwards"}, up = "rotateX(0deg)", down = "rotateX(-90deg)";
+  [lid, glow].forEach(e => e.getAnimations().forEach(x => x.cancel()));
+  glow.animate([{opacity: shut ? 1 : 0}, {opacity: shut ? 0 : 1}], {duration: anim ? 400 : 0, ...f});
+  const a = lid.animate([{transform: shut ? up : down}, {transform: shut ? down : up}], {duration: anim ? (shut ? 620 : 650) : 0, easing: shut ? "cubic-bezier(.55,0,.85,.35)" : "cubic-bezier(.2,.8,.3,1)", ...f});
+  if (!shut || !anim) return a.finished;
+  return a.finished.then(() => {
+    base.animate([{transform: "none"}, {transform: "translateY(2.5px)"}, {transform: "none"}], {duration: 240, easing: "ease-out"});
+    return lid.animate([{transform: down}, {transform: "translateY(2.5px) " + down}, {transform: down}], {duration: 240, easing: "ease-out", ...f}).finished;
+  });
+}
 $("heroMac").innerHTML = macHTML();
 // Intro on app open: the laptop appears open and lit in the middle; if the Mac's lid is closed the lid folds down,
 // then it settles into the chats-page laptop and the rest rises in. It never opens and then closes.
@@ -694,7 +709,7 @@ async function intro() {
   ov.className = "introMac"; ov.innerHTML = macHTML(W); bloom.className = "introBloom";
   const L = (innerWidth - W) / 2, T = innerHeight * .45 - W / 2;
   ov.style.left = L + "px"; ov.style.top = T + "px";
-  const lid = ov.querySelector(".lidg"), scr = ov.querySelector(".scr");
+  const scr = ov.querySelector(".lid i");
   scr.style.opacity = 0;
   document.body.append(bloom, ov);
   const f = {fill: "forwards"}, wait = ms => new Promise(r => setTimeout(r, ms));
@@ -704,8 +719,8 @@ async function intro() {
   await wait(700);
   bloom.animate([{opacity: 1}, {opacity: 0}], {duration: 600, ...f});
   if ($("macPill").classList.contains("closed")) {
-    scr.animate([{opacity: 1}, {opacity: 0}], {duration: 400, ...f});
-    await Promise.all([lid, scr].map(el => el.animate([{transform: "scaleY(1)"}, {transform: "scaleY(.16)"}], {duration: 700, easing: "cubic-bezier(.5,0,.3,1.3)", ...f}).finished));
+    scr.style.opacity = ""; scr.getAnimations().forEach(x => x.cancel());
+    await setLid(ov.firstChild, true);
     await wait(250);
   }
   const t = target.getBoundingClientRect(), dx = t.left + t.width / 2 - innerWidth / 2, dy = t.top + t.height / 2 - innerHeight * .45;

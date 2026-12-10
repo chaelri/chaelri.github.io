@@ -1,0 +1,87 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>island remote: lid closing</title>
+<style>
+:root{--o:#D97857;--t2:rgba(255,255,255,.62);--bg:#08080a;--card:#16161a;--ink:#fff;--muted:rgba(255,255,255,.62);--pink:#D97857;--line:rgba(255,255,255,.12)}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:#fff;font:400 16px/1.4 ui-rounded,-apple-system,system-ui,sans-serif;padding:40px 16px 64px}
+@media(min-width:1024px){html{zoom:.8}}
+main{max-width:1080px;margin:0 auto;display:flex;flex-direction:column;gap:24px}
+h1{font-size:38px;line-height:1}p.d{color:var(--t2);max-width:640px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:24px;align-items:stretch}
+.opt{min-width:0;background:var(--card);border-radius:21px;padding:24px;display:flex;flex-direction:column;gap:16px}
+.opt h3{font-size:24px}.opt p{color:var(--t2);font-size:15px;flex:1}
+.stage{height:200px;border-radius:13px;background:#000;display:grid;place-items:center}
+.ctl{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto}
+button{font:inherit;color:inherit;cursor:pointer;border:0}
+.b{height:44px;padding:0 16px;border-radius:13px;background:rgba(255,255,255,.12);font-weight:700;font-size:15px}
+.pick{height:44px;padding:0 24px;border-radius:13px;background:var(--o);color:#1a0d07;font-weight:700;font-size:15px}
+svg{overflow:visible;color:#fff}
+.old .lidg,.old .scr{transform-box:view-box;transform-origin:12px 16px;transition:transform .6s cubic-bezier(.3,1.4,.5,1),opacity .4s}
+.old.closed .lidg,.old.closed .scr{transform:scaleY(.16)}.old.closed .scr{opacity:0}
+/* D: real hinge in 3D */
+.h3{position:relative;width:120px;height:120px;perspective:260px;perspective-origin:50% -40%}
+.h3 .lid{position:absolute;left:20px;top:25px;width:80px;height:55px;border:7.5px solid #fff;border-radius:10px;transform-origin:50% 100%;background:#000}
+.h3 .lid i{position:absolute;inset:0;border-radius:3px;background:rgba(217,120,87,.35)}
+.h3 .base{position:absolute;left:10px;top:91px;width:100px;height:7.5px;border-radius:4px;background:#fff}
+</style></head>
+<body>
+<main>
+<header><h1>lid closing</h1></header>
+<p class="d">Each one loops close, then open. All three new ones keep the lines crisp (the old one squashes the outline thin) and land the lid on the base instead of floating above it.</p>
+<div class="row">
+  <div class="opt"><h3>Before</h3><p>Squash with a bounce.</p><div class="stage" id="sA"></div>
+    <div class="ctl"><button class="b" data-t="A">Close / open</button><button class="pick" data-pick="Keep before">Keep</button></div></div>
+  <div class="opt"><h3>B. Clean fold</h3><p>The lid lowers onto the keyboard as a thin bar, smooth, no bounce. Screen dims first.</p><div class="stage" id="sB"></div>
+    <div class="ctl"><button class="b" data-t="B">Close / open</button><button class="pick" data-pick="B. Clean fold">Pick B</button></div></div>
+  <div class="opt"><h3>C. Fold + thud</h3><p>Same fold, a little faster at the end, and the base dips once when the lid lands.</p><div class="stage" id="sC"></div>
+    <div class="ctl"><button class="b" data-t="C">Close / open</button><button class="pick" data-pick="C. Fold + thud">Pick C</button></div></div>
+  <div class="opt"><h3>D. Real hinge</h3><p>The lid swings down toward you in 3D, like a real MacBook seen from the front.</p><div class="stage" id="sD"></div>
+    <div class="ctl"><button class="b" data-t="D">Close / open</button><button class="pick" data-pick="D. Real hinge">Pick D</button></div></div>
+</div>
+</main>
+<script>
+const LAP = cls => `<svg class="${cls}" width="120" height="120" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect class="scr" x="5.5" y="6.5" width="13" height="8" rx="1" fill="#D97857" fill-opacity=".35" stroke="none"/><rect class="lidg" x="4" y="5" width="16" height="11" rx="2"/><g class="basee"><path d="M2 19h20"/></g></svg>`;
+sA.innerHTML = LAP("old"); sB.innerHTML = LAP("fold"); sC.innerHTML = LAP("fold");
+sD.innerHTML = `<div class="h3"><div class="lid"><i></i></div><div class="base"></div></div>`;
+const state = {A: false, B: false, C: false, D: false};
+// tween the lid rect's geometry so the stroke never squashes
+function tween(svg, to, ms, ease) {
+  const lid = svg.querySelector(".lidg"), scr = svg.querySelector(".scr");
+  const from = {y: +lid.getAttribute("y"), h: +lid.getAttribute("height"), rx: +lid.getAttribute("rx"), o: +(scr.style.opacity || 1)};
+  const t0 = performance.now();
+  return new Promise(res => { const step = now => {
+    const k = Math.min(1, (now - t0) / ms), e = ease(k), v = (a, b) => a + (b - a) * e;
+    const y = v(from.y, to.y), h = v(from.h, to.h);
+    lid.setAttribute("y", y); lid.setAttribute("height", h); lid.setAttribute("rx", v(from.rx, to.rx));
+    scr.setAttribute("y", y + 1.5); scr.setAttribute("height", Math.max(0, h - 3)); scr.style.opacity = v(from.o, to.o);
+    k < 1 ? requestAnimationFrame(step) : res();
+  }; requestAnimationFrame(step); });
+}
+const inOut = k => k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+const easeIn = k => k * k * k;
+const outBack = k => 1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * Math.pow(k - 1, 2);
+const OPEN = {y: 5, h: 11, rx: 2, o: 1}, SHUT = {y: 15.5, h: 2, rx: 1, o: 0};
+async function run(t) {
+  const c = state[t] = !state[t];
+  if (t === "A") return sA.firstChild.classList.toggle("closed", c);
+  if (t === "B") return tween(sB.firstChild, c ? SHUT : OPEN, 700, inOut);
+  if (t === "C") {
+    const svg = sC.firstChild;
+    if (!c) return tween(svg, OPEN, 600, outBack);
+    await tween(svg, SHUT, 520, easeIn);
+    svg.querySelector(".basee").animate([{transform: "none"}, {transform: "translateY(.6px)"}, {transform: "none"}], {duration: 220, easing: "ease-out"});
+    svg.querySelector(".lidg").animate([{transform: "none"}, {transform: "translateY(.6px)"}, {transform: "none"}], {duration: 220, easing: "ease-out"});
+    return;
+  }
+  const lid = sD.querySelector(".lid"), glow = lid.firstChild, f = {fill: "forwards"};
+  glow.animate([{opacity: c ? 1 : 0}, {opacity: c ? 0 : 1}], {duration: 400, ...f});
+  return lid.animate([{transform: c ? "rotateX(0deg)" : "rotateX(-86deg)"}, {transform: c ? "rotateX(-86deg)" : "rotateX(0deg)"}], {duration: 750, easing: c ? "cubic-bezier(.5,0,.75,0)" : "cubic-bezier(.2,.8,.3,1.1)", ...f}).finished;
+}
+document.addEventListener("click", e => { const b = e.target.closest("[data-t]"); if (b) run(b.dataset.t); });
+// loop all four
+const loop = () => ["A", "B", "C", "D"].forEach(run);
+loop(); setInterval(loop, 1800);
+</script>
+<script>window.TLW_CONFIDENCE={score:6,holds:"Not sure which part looks off to you (the squashed outline, the bounce, or the lid floating above the base), so each option fixes all three differently",next:"Swap the picked close into the home laptop, the intro and the lid toast"}</script>
+<script src="/tlw.js"></script>
+</body></html>

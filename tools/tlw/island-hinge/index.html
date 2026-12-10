@@ -1,0 +1,63 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>island remote: hinge + thud</title>
+<style>
+:root{--o:#D97857;--t2:rgba(255,255,255,.62);--bg:#08080a;--card:#16161a;--ink:#fff;--muted:rgba(255,255,255,.62);--pink:#D97857;--line:rgba(255,255,255,.12)}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:#fff;font:400 16px/1.4 ui-rounded,-apple-system,system-ui,sans-serif;padding:40px 16px 64px}
+@media(min-width:1024px){html{zoom:.8}}
+main{max-width:1080px;margin:0 auto;display:flex;flex-direction:column;gap:24px}
+h1{font-size:38px;line-height:1}p.d{color:var(--t2);max-width:640px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:24px;align-items:stretch}
+.opt{min-width:0;background:var(--card);border-radius:21px;padding:24px;display:flex;flex-direction:column;gap:16px}
+.opt h3{font-size:24px}.opt p{color:var(--t2);font-size:15px;flex:1}
+.stage{height:200px;border-radius:13px;background:#000;display:grid;place-items:center}
+.ctl{display:flex;gap:8px;flex-wrap:wrap}
+button{font:inherit;color:inherit;cursor:pointer;border:0}
+.b{height:44px;padding:0 16px;border-radius:13px;background:rgba(255,255,255,.12);font-weight:700;font-size:15px}
+.pick{height:44px;padding:0 24px;border-radius:13px;background:var(--o);color:#1a0d07;font-weight:700;font-size:15px}
+.h3{position:relative;width:120px;height:120px;perspective:260px}
+.h3 .lid{position:absolute;left:20px;top:25px;width:80px;height:55px;border:7.5px solid #fff;border-radius:10px;transform-origin:50% 100%;background:#000}
+.h3 .lid i{position:absolute;inset:0;border-radius:3px;background:rgba(217,120,87,.35)}
+.h3 .base{position:absolute;left:10px;top:91px;width:100px;height:7.5px;border-radius:4px;background:#fff}
+</style></head>
+<body>
+<main>
+<header><h1>hinge + thud</h1></header>
+<p class="d">The old D swung the lid past the base. In E and F it stops lying flat on the base, then the thud from C plays. Opening has no overshoot either.</p>
+<div class="row">
+  <div class="opt"><h3>Before (D)</h3><p>Swings past the base.</p><div class="stage" id="s0"></div>
+    <div class="ctl"><button class="b" data-t="0">Close / open</button></div></div>
+  <div class="opt"><h3>E. Hinge + soft thud</h3><p>Lid lands on the base, both dip once a little.</p><div class="stage" id="s1"></div>
+    <div class="ctl"><button class="b" data-t="1">Close / open</button><button class="pick" data-pick="E. Hinge + soft thud">Pick E</button></div></div>
+  <div class="opt"><h3>F. Hinge + heavy thud</h3><p>Falls a bit faster, deeper dip, and the lid lifts a hair and settles.</p><div class="stage" id="s2"></div>
+    <div class="ctl"><button class="b" data-t="2">Close / open</button><button class="pick" data-pick="F. Hinge + heavy thud">Pick F</button></div></div>
+</div>
+</main>
+<script>
+const LAP = `<div class="h3"><div class="lid"><i></i></div><div class="base"></div></div>`;
+[s0, s1, s2].forEach(s => s.innerHTML = LAP);
+s0.firstChild.style.perspectiveOrigin = "50% -40%";
+// eye level just above the hinge: the lid lying flat toward you shows as a thin slab resting on the base
+s1.firstChild.style.perspectiveOrigin = s2.firstChild.style.perspectiveOrigin = "50% 36%";
+const shut = [false, false, false], f = {fill: "forwards"};
+async function run(n) {
+  const c = shut[n] = !shut[n], h = document.getElementById("s" + n).firstChild, lid = h.querySelector(".lid"), glow = lid.firstChild, base = h.querySelector(".base");
+  glow.animate([{opacity: c ? 1 : 0}, {opacity: c ? 0 : 1}], {duration: 400, ...f});
+  if (n === 0) return lid.animate([{transform: c ? "rotateX(0deg)" : "rotateX(-86deg)"}, {transform: c ? "rotateX(-86deg)" : "rotateX(0deg)"}], {duration: 750, easing: c ? "cubic-bezier(.5,0,.75,0)" : "cubic-bezier(.2,.8,.3,1.1)", ...f});
+  if (!c) return lid.animate([{transform: "rotateX(-90deg)"}, {transform: "rotateX(0deg)"}], {duration: 650, easing: "cubic-bezier(.2,.8,.3,1)", ...f});
+  const heavy = n === 2;
+  await lid.animate([{transform: "rotateX(0deg)"}, {transform: "rotateX(-90deg)"}], {duration: heavy ? 520 : 620, easing: "cubic-bezier(.55,0,.85,.35)", ...f}).finished;
+  const d = heavy ? 4 : 2.5;
+  base.animate([{transform: "none"}, {transform: `translateY(${d}px)`}, {transform: "none"}], {duration: 240, easing: "ease-out"});
+  lid.animate(heavy
+    ? [{transform: "rotateX(-90deg)"}, {transform: `translateY(${d}px) rotateX(-90deg)`, offset: .35}, {transform: "rotateX(-84deg)", offset: .6}, {transform: "rotateX(-90deg)"}]
+    : [{transform: "rotateX(-90deg)"}, {transform: `translateY(${d}px) rotateX(-90deg)`}, {transform: "rotateX(-90deg)"}],
+    {duration: heavy ? 380 : 240, easing: "ease-out", ...f});
+}
+document.addEventListener("click", e => { const b = e.target.closest("[data-t]"); if (b) run(+b.dataset.t); });
+const loop = () => [0, 1, 2].forEach(run);
+loop(); setInterval(loop, 1800);
+</script>
+<script>window.TLW_CONFIDENCE={score:7,holds:"The resting slab thickness is tuned by eye at 120px; it may need a nudge at the home-page size (96px)",next:"Use the pick for the home laptop, the intro and the lid toast"}</script>
+<script src="/tlw.js"></script>
+</body></html>
