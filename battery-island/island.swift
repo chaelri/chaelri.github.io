@@ -4075,6 +4075,11 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             model.pending.append(reply)
             model.hidden[reply.id] = nil
             if model.pending.count > 12 { model.pending.removeFirst() }
+            // The island remote is open on the phone: it gets the reply there, so no pop-up or ding on the Mac.
+            if phoneLooking, Date().timeIntervalSince(Remote.shared.lastPhone) < 60 {
+                if !reply.title.hasPrefix("CODEX") { readLive(); refreshHistory() }
+                continue
+            }
             if model.shut { model.shut = false; model.peeking = true }
             model.replies.removeAll { $0.id == reply.id }
             if model.viewing?.id != reply.id { model.replies.append(reply) }   // already reading it
