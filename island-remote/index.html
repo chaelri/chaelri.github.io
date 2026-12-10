@@ -140,11 +140,11 @@ html{-webkit-text-size-adjust:100%}
 .queued{align-self:flex-end;border:1px dashed rgba(255,255,255,.3);border-radius:13px;padding:8px 12px;color:var(--t2);max-width:85%;font-size:14px}
 .work{display:flex;align-items:center;gap:8px;font-family:Menlo,ui-monospace,monospace;font-size:13px;color:var(--o);min-height:32px;flex:none;white-space:nowrap;overflow:hidden}
 .shellBar{display:flex;align-items:center;gap:8px;font-family:Menlo,ui-monospace,monospace;font-size:13px;color:var(--t2);min-height:32px;flex:none;white-space:nowrap}
-.peekStage{flex:1;min-height:0;display:grid;place-items:center;margin:16px 0;background:#17171b;border-radius:21px;overflow:hidden}
+.peekStage{flex:none;display:grid;place-items:center;margin:16px 0;background:#17171b;border-radius:21px;overflow:hidden;aspect-ratio:16/10}
 .peekStage{position:relative;container-type:size;cursor:zoom-in}
 .peekStage img,.peekFull img{width:100%;height:100%;object-fit:contain}
 /* The Mac screen is landscape: on a portrait phone turn it sideways so it fills the space */
-@media (orientation:portrait){.peekStage img,.peekFull img{position:absolute;left:50%;top:50%;width:100cqh;height:100cqw;transform:translate(-50%,-50%) rotate(90deg)}}
+@media (orientation:portrait){.peekFull img{position:absolute;left:50%;top:50%;width:100cqh;height:100cqw;transform:translate(-50%,-50%) rotate(90deg)}}
 .peekBtn{display:block;margin:0 auto 8px;min-height:44px;padding:0 24px;border-radius:99px;background:#26262c;color:var(--t1,#fff);font:inherit;font-size:15px;border:0}
 .peekFull{position:fixed;inset:0;z-index:50;background:#000;display:grid;place-items:center;container-type:size;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 .peekFull.hide{display:none}
@@ -304,7 +304,7 @@ html{-webkit-text-size-adjust:100%}
   <div class="strip"></div>
   <div class="top"><button class="backLink" id="peekBack">‹ Chats</button><span class="sp"></span><h1>Mac Peek</h1><span class="sp"></span><button class="backLink" id="peekRefresh">Refresh</button></div>
   <div class="peekStage" id="peekStage"><img id="peekImage" class="hide" alt="Current Mac screen"></div>
-  <button class="peekBtn" id="peekFullBtn">Full screen</button>
+  <button class="peekBtn" id="peekFullBtn">Full screen (landscape)</button>
   <p class="peekStatus" id="peekStatus" role="status">Waiting for your Mac…</p>
   <p class="peekUsage" id="peekUsage">Updates every 10 seconds while this view is open</p>
 </section>
