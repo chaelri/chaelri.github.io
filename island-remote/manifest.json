@@ -1,0 +1,8 @@
+{
+  "name": "Island",
+  "short_name": "Island",
+  "display": "standalone",
+  "background_color": "#08080a",
+  "theme_color": "#08080a",
+  "icons": [{ "src": "icon.png", "sizes": "180x180", "type": "image/png" }]
+}

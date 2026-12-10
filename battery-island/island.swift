@@ -1355,7 +1355,8 @@ final class Headless {
     func send(_ pid: Int, _ text: String, _ images: [String]) -> Bool {
         var content: [[String: Any]] = images.compactMap { path in
             guard let data = FileManager.default.contents(atPath: path) else { return nil }
-            return ["type": "image", "source": ["type": "base64", "media_type": "image/png", "data": data.base64EncodedString()]]
+            let jpeg = data.starts(with: [0xFF, 0xD8])
+            return ["type": "image", "source": ["type": "base64", "media_type": jpeg ? "image/jpeg" : "image/png", "data": data.base64EncodedString()]]
         }
         if !text.isEmpty { content.append(["type": "text", "text": text]) }
         return write(pid, ["type": "user", "message": ["role": "user", "content": content]])
@@ -1622,7 +1623,8 @@ final class Coding: ObservableObject {
 // The window that owns the terminal deletes the file; if it is still there, nobody took it.
 // `live` is the session's processes right now, nil when it has none: then the island resumes the chat itself.
 func sendToSession(_ reply: Reply, _ live: [Int]?, _ text: String, _ images: [String], done: @escaping (Bool) -> Void) {
-    var live = live
+    // Process ids left over from a chat that has since died (an island restart): treat it as closed, so it reopens here.
+    var live = live.flatMap { pids in pids.contains { kill(pid_t($0), 0) == 0 } ? pids : nil }
     var pid = Headless.shared.pid(of: reply.id) ?? Headless.shared.owns(live ?? reply.pids ?? [])
     if pid == nil, let left = orphan(live ?? []) { kill(pid_t(left), SIGTERM); live = nil }
     if pid == nil && live == nil && FileManager.default.fileExists(atPath: transcriptPath(cwd: reply.folder, id: reply.id)) {
@@ -2216,7 +2218,7 @@ struct ReplyField: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if model.failed {
-                Text("Not sent. Press Return again, or reload the VS Code window")
+                Text("Not sent. Press Return to try again")
                     .font(.system(size: 11, weight: .bold, design: .rounded))
                     .foregroundStyle(Color(red: 1.0, green: 0.42, blue: 0.36))
                     .frame(height: 16)
@@ -3329,8 +3331,31 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             remoteHistory = nil
         case "close": model.remoteChat = nil
         case "send":
-            guard let l = live(c["id"]), let text = c["text"] as? String, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-            sendToSession(Reply(id: l.id, title: "", text: "", folder: l.folder, pids: l.pids), l.pids, text, []) { _ in }
+            guard let l = live(c["id"]) else { return }
+            let text = (c["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            // Photos come as JPEG base64; saved where the island keeps its own pictures, then attached like a paste.
+            let folder = blingDir + "/remote-images"
+            try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+            let images = (c["images"] as? [String] ?? []).prefix(4).compactMap { b64 -> String? in
+                guard let data = Data(base64Encoded: b64), data.starts(with: [0xFF, 0xD8]), data.count < 3_000_000 else { return nil }
+                let path = folder + "/\(UUID().uuidString).jpg"
+                return (try? data.write(to: URL(fileURLWithPath: path))) != nil ? path : nil
+            }
+            if text.isEmpty && images.isEmpty { return }
+            sendToSession(Reply(id: l.id, title: "", text: "", folder: l.folder, pids: l.pids), l.pids, text, Array(images)) { _ in }
+        case "end":
+            guard let l = live(c["id"]) else { return }
+            if let pid = Headless.shared.owns(l.pids) { Headless.shared.close(pid) }
+            else if let left = orphan(l.pids) { if kill(pid_t(left), SIGTERM) != 0 { endSession(l.pids) } }
+            else { handOff("close.json", ["pids": l.pids]) { closed in if !closed { endSession(l.pids) } } }
+            if model.viewing?.id == l.id { closeChat() }
+            model.hidden[l.id] = Date().timeIntervalSince1970
+            if model.remoteChat == l.id { model.remoteChat = nil }
+        case "push":
+            if let sub = c["sub"] as? [String: Any], let endpoint = sub["endpoint"] as? String, endpoint.hasPrefix("https://") {
+                WebPush.subscription = sub
+                WebPush.send(title: "Island", body: "Notifications are on", tag: "hello")
+            }
         case "answer":
             guard let i = model.asks.firstIndex(where: { $0.id == c["ask"] as? String }) else { return }
             var ask = model.asks[i]
@@ -3357,6 +3382,20 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
     }
 
+    // A chat finishing or needing an answer pings the phone (only after it has said hello once).
+    var remoteStates: [String: String] = [:]
+    func notifyRemote(_ asks: [[String: Any]]) {
+        let asking = Set(asks.compactMap { $0["chat"] as? String })
+        for l in model.live {
+            let now = asking.contains(l.id) ? "waiting" : l.state
+            let was = remoteStates[l.id]
+            remoteStates[l.id] = now
+            guard let was = was, was != now, WebPush.subscription != nil else { continue }
+            if was == "working" && now == "idle" { WebPush.send(title: l.name, body: "Done", tag: l.id) }
+            if now == "waiting" { WebPush.send(title: l.name, body: asking.contains(l.id) ? "Needs your answer" : "Needs you", tag: l.id) }
+        }
+    }
+
     func publishRemote() {
         let r = Remote.shared
         guard r.on, r.channel != nil else { return }
@@ -3369,7 +3408,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                         ["question": q["question"] as? String ?? "",
                          "options": (q["options"] as? [[String: Any]] ?? []).compactMap { $0["label"] as? String }] }]
         }
-        r.put("state", ["approved": true, "on": true, "beat": Int(Date().timeIntervalSince1970 / 60), "awake": model.remoteAwake, "battery": model.battery, "charging": model.charging,
+        notifyRemote(asks)
+        r.put("state", ["approved": true, "on": true, "vapid": WebPush.publicKey, "push": WebPush.subscription != nil, "beat": Int(Date().timeIntervalSince1970 / 60), "awake": model.remoteAwake, "battery": model.battery, "charging": model.charging,
                         "chats": model.live.filter { model.hidden[$0.id] == nil }.map {
                             ["id": $0.id, "name": $0.name, "state": $0.state, "detail": $0.detail, "shells": $0.shells ?? 0] },
                         "asks": asks])
@@ -3756,15 +3796,15 @@ final class Remote: NSObject, URLSessionDataDelegate {
     }
 
     // MARK: Keychain
-    static func keychain() -> Data? {
+    static func keychain(_ account: String = "pairing") -> Data? {
         var out: AnyObject?
         let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "island-remote",
-                                    kSecAttrAccount as String: "pairing", kSecReturnData as String: true]
+                                    kSecAttrAccount as String: account, kSecReturnData as String: true]
         return SecItemCopyMatching(query as CFDictionary, &out) == errSecSuccess ? out as? Data : nil
     }
-    static func keychain(set data: Data?) {
+    static func keychain(set data: Data?, _ account: String = "pairing") {
         let base: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "island-remote",
-                                   kSecAttrAccount as String: "pairing"]
+                                   kSecAttrAccount as String: account]
         SecItemDelete(base as CFDictionary)
         if let data = data { var add = base; add[kSecValueData as String] = data; SecItemAdd(add as CFDictionary, nil) }
     }
@@ -3788,6 +3828,7 @@ final class Remote: NSObject, URLSessionDataDelegate {
         let raw = k.withUnsafeBytes { Data($0) }
         Remote.keychain(set: try? JSONSerialization.data(withJSONObject: ["k": Remote.base(raw), "c": channel!]))
         approve(false)
+        WebPush.subscription = nil
         written = [:]
         on = true
         lastPhone = Date()
@@ -3795,7 +3836,7 @@ final class Remote: NSObject, URLSessionDataDelegate {
     }
     func forget() {
         if let old = channel { request("DELETE", "/ch/\(old).json") }
-        stop(); Remote.keychain(set: nil); key = nil; channel = nil; approve(false); on = false
+        stop(); Remote.keychain(set: nil); WebPush.subscription = nil; key = nil; channel = nil; approve(false); on = false
     }
     var link: String? {
         guard let k = key, let c = channel else { return nil }
@@ -3962,4 +4003,60 @@ enum RemoteUI {
     static var allow: ((Bool) -> Void)?
     static var power: (() -> Void)?
     static var forget: (() -> Void)?
+}
+
+// Notifications on the phone: standard Web Push sent straight from this Mac. The message is encrypted to the
+// phone's own push key (RFC 8291), so Apple only carries scrambled bytes. The VAPID signing key stays in the Keychain.
+enum WebPush {
+    static func vapid() -> P256.Signing.PrivateKey {
+        if let raw = Remote.keychain("vapid"), let key = try? P256.Signing.PrivateKey(rawRepresentation: raw) { return key }
+        let key = P256.Signing.PrivateKey()
+        Remote.keychain(set: key.rawRepresentation, "vapid")
+        return key
+    }
+    static var publicKey: String { Remote.base(vapid().publicKey.x963Representation) }
+    static var subscription: [String: Any]? {
+        get { UserDefaults.standard.data(forKey: "remotePush").flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } }
+        set { UserDefaults.standard.set(newValue.flatMap { try? JSONSerialization.data(withJSONObject: $0) }, forKey: "remotePush") }
+    }
+
+    static func send(title: String, body: String, tag: String) {
+        guard let sub = subscription, let endpoint = sub["endpoint"] as? String, let url = URL(string: endpoint),
+              let scheme = url.scheme, let host = url.host, scheme == "https",
+              let keys = sub["keys"] as? [String: Any], let p256 = (keys["p256dh"] as? String).flatMap(Remote.unbase),
+              let auth = (keys["auth"] as? String).flatMap(Remote.unbase),
+              let phone = try? P256.KeyAgreement.PublicKey(x963Representation: p256),
+              let payload = try? JSONSerialization.data(withJSONObject: ["title": title, "body": body, "tag": tag]) else { return }
+        let mine = P256.KeyAgreement.PrivateKey()
+        guard let shared = try? mine.sharedSecretFromKeyAgreement(with: phone) else { return }
+        let ourKey = mine.publicKey.x963Representation
+        let secret = SymmetricKey(data: shared.withUnsafeBytes { Data($0) })
+        let ikm = HKDF<SHA256>.expand(pseudoRandomKey: HKDF<SHA256>.extract(inputKeyMaterial: secret, salt: auth),
+                                      info: Data("WebPush: info".utf8) + Data([0]) + p256 + ourKey, outputByteCount: 32)
+        var salt = [UInt8](repeating: 0, count: 16); _ = SecRandomCopyBytes(kSecRandomDefault, 16, &salt)
+        let prk = HKDF<SHA256>.extract(inputKeyMaterial: ikm, salt: Data(salt))
+        let cek = HKDF<SHA256>.expand(pseudoRandomKey: prk, info: Data("Content-Encoding: aes128gcm".utf8) + Data([0]), outputByteCount: 16)
+        let nonce = HKDF<SHA256>.expand(pseudoRandomKey: prk, info: Data("Content-Encoding: nonce".utf8) + Data([0]), outputByteCount: 12)
+        guard let n = try? AES.GCM.Nonce(data: nonce.withUnsafeBytes { Data($0) }),
+              let sealed = try? AES.GCM.seal(payload + Data([2]), using: cek, nonce: n) else { return }
+        var bodyData = Data(salt) + Data([0, 0, 0x10, 0, UInt8(ourKey.count)]) + ourKey
+        bodyData += sealed.ciphertext + sealed.tag
+
+        let header = Remote.base(Data(#"{"typ":"JWT","alg":"ES256"}"#.utf8))
+        guard let claimsData = try? JSONSerialization.data(withJSONObject: ["aud": scheme + "://" + host,
+                  "exp": Int(Date().timeIntervalSince1970) + 12 * 3600, "sub": Remote.page]) else { return }
+        let unsigned = header + "." + Remote.base(claimsData)
+        guard let signature = try? vapid().signature(for: Data(unsigned.utf8)) else { return }
+        var r = URLRequest(url: url); r.httpMethod = "POST"; r.httpBody = bodyData; r.timeoutInterval = 20
+        r.setValue("aes128gcm", forHTTPHeaderField: "Content-Encoding")
+        r.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
+        r.setValue("3600", forHTTPHeaderField: "TTL")
+        r.setValue("high", forHTTPHeaderField: "Urgency")
+        r.setValue("vapid t=\(unsigned).\(Remote.base(signature.rawRepresentation)), k=\(publicKey)", forHTTPHeaderField: "Authorization")
+        URLSession.shared.dataTask(with: r) { _, response, _ in
+            let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+            try? "\(Date()) push \(code)\n".write(toFile: blingDir + "/remote-push.log", atomically: true, encoding: .utf8)
+            if code == 404 || code == 410 { DispatchQueue.main.async { subscription = nil } }   // the phone dropped it
+        }.resume()
+    }
 }

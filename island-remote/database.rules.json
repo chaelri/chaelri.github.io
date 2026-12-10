@@ -8,7 +8,7 @@
         ".write": "$id.length >= 43",
         "$box": {
           "$msg": {
-            ".validate": "newData.hasChildren(['iv', 'ct']) && newData.child('iv').isString() && newData.child('ct').isString() && newData.child('ct').val().length < 400000"
+            ".validate": "newData.hasChildren(['iv', 'ct']) && newData.child('iv').isString() && newData.child('ct').isString() && newData.child('ct').val().length < 2500000"
           }
         }
       }

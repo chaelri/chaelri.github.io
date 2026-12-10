@@ -11,6 +11,7 @@
 <meta name="referrer" content="no-referrer">
 <title>Island</title>
 <link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="manifest.json">
 <style>
 :root{--o:#D97857;--t2:rgba(255,255,255,.62);--y:#FFC247;--g:#4CDE78;--r:#FF6B5C;
   --st:env(safe-area-inset-top);--sb:env(safe-area-inset-bottom);--sl:env(safe-area-inset-left);--sr:env(safe-area-inset-right)}
@@ -64,6 +65,11 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   font:16px/1.4 Menlo,ui-monospace,monospace;padding:11px 16px;resize:none;outline:none}
 .reply textarea::placeholder{color:var(--t2)}
 .send{width:44px;height:44px;border-radius:50%;background:var(--o);color:#111;display:grid;place-items:center;font-weight:700;font-size:21px;flex:none}
+.endBtn{height:36px;padding:0 16px;border-radius:999px;background:rgba(255,255,255,.12);color:var(--t2);font-size:12px;font-weight:700;flex:none}
+.endBtn.armed{background:rgba(255,107,92,.2);color:var(--r)}
+.photo{width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.12);display:grid;place-items:center;color:var(--o);font-size:21px;flex:none}
+.thumbs{display:flex;gap:8px;flex:none;padding-bottom:8px}.thumbs:empty{display:none}
+.thumbs img{width:56px;height:56px;object-fit:cover;border-radius:13px}
 /* sheet */
 .veil{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;padding:0 calc(var(--sr) + 8px) calc(var(--sb) + 8px) calc(var(--sl) + 8px)}
 .sheet{width:100%;background:#1c1c20;border-radius:21px;padding:16px;display:flex;flex-direction:column;gap:16px}
@@ -100,16 +106,18 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 </section>
 
 <section id="vChat" class="screen hide">
-  <div class="top"><button class="circ" id="back" aria-label="Back" style="font-size:21px">‹</button><span class="name" id="chatName"></span></div>
+  <div class="top"><button class="circ" id="back" aria-label="Back" style="font-size:21px">‹</button><span class="name" id="chatName"></span><button class="endBtn" id="end">End</button></div>
   <div class="msgs" id="msgs"></div>
   <div id="askBox"></div>
   <div class="work hide" id="work"><span id="workText"></span><span class="sp"></span><button class="now" id="skip">Send now</button></div>
-  <div class="reply" id="replyBox"><textarea id="text" rows="1" placeholder="Reply"></textarea><button class="send" id="send" aria-label="Send">↑</button></div>
+  <div class="thumbs" id="thumbs"></div>
+  <div class="reply" id="replyBox"><button class="photo" id="photoBtn" aria-label="Add photo">+</button><input type="file" id="photo" accept="image/*" multiple hidden><textarea id="text" rows="1" placeholder="Reply"></textarea><button class="send" id="send" aria-label="Send">↑</button></div>
 </section>
 
 <div class="veil hide" id="sheet"><div class="sheet">
   <h2>MacBook Pro</h2>
   <button class="sw" id="awake"><span class="t">Always On<i>mac-toggle keeps the Mac awake</i></span><span class="tg" id="awakeTg"></span></button>
+  <button class="sw" id="notify"><span class="t">Notifications<i id="notifyInfo">When a chat finishes or needs you</i></span><span class="tg" id="notifyTg"></span></button>
   <p class="cap" id="macInfo"></p>
   <button class="off" id="kill">Turn remote off</button>
   <p class="cap">Turning it off cuts the phone link until you turn it on again at the Mac.</p>
@@ -161,6 +169,7 @@ function render() {
   $("macPill").textContent = stale ? "Mac offline" : st.awake ? "Mac on" : "Mac";
   $("macPill").className = "pill " + (stale ? "warn" : st.awake ? "ok" : "");
   $("awakeTg").classList.toggle("on", !!st.awake);
+  $("notifyTg").classList.toggle("on", !!st.push);
   $("macInfo").textContent = `Battery ${st.battery}%${st.charging ? ", charging" : ""}`;
   view === "chat" ? renderChat() : renderList();
 }
@@ -253,9 +262,47 @@ $("kill").onclick = () => { send("off"); $("sheet").classList.add("hide"); };
 const ta = $("text");
 ta.oninput = () => { ta.style.height = "auto"; ta.style.height = Math.min(ta.scrollHeight, 160) + "px"; };
 $("send").onclick = () => {
-  const text = ta.value.trim(); if (!text || !chatId) return;
-  send("send", {id: chatId, text}); sending.push({chat: chatId, text, at: Date.now()});
+  const text = ta.value.trim(); if ((!text && !photos.length) || !chatId) return;
+  send("send", {id: chatId, text, images: photos.map(p => p.split(",")[1])});
+  sending.push({chat: chatId, text: text || "Photo", at: Date.now()});
+  photos = []; $("thumbs").innerHTML = "";
   ta.value = ""; ta.oninput(); render();
+};
+
+// Photos: shrunk on the phone (longest side 1280, JPEG) so they fit the relay.
+let photos = [];
+$("photoBtn").onclick = () => $("photo").click();
+$("photo").onchange = async () => {
+  for (const file of [...$("photo").files].slice(0, 4 - photos.length)) {
+    const img = await createImageBitmap(file);
+    const scale = Math.min(1, 1280 / Math.max(img.width, img.height));
+    const c = document.createElement("canvas"); c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    photos.push(c.toDataURL("image/jpeg", 0.75));
+  }
+  $("photo").value = "";
+  $("thumbs").innerHTML = photos.map(p => `<img src="${p}" alt="">`).join("");
+};
+
+// End: tap twice (the first tap arms it for 3 seconds).
+let endArmed = 0;
+$("end").onclick = () => {
+  if (Date.now() - endArmed < 3000) { send("end", {id: chatId}); view = "list"; chatId = null; endArmed = 0; $("end").classList.remove("armed"); $("end").textContent = "End"; render(); return; }
+  endArmed = Date.now(); $("end").classList.add("armed"); $("end").textContent = "Tap to end";
+  setTimeout(() => { if (Date.now() - endArmed >= 3000) { $("end").classList.remove("armed"); $("end").textContent = "End"; } }, 3100);
+};
+
+// Notifications: Web Push straight from the Mac. iPhone only allows it from the Home Screen app.
+$("notify").onclick = async () => {
+  try {
+    if (!("serviceWorker" in navigator) || !("PushManager" in window)) { $("notifyInfo").textContent = "Add Island to your Home Screen first, then open it from there"; return; }
+    if (await Notification.requestPermission() !== "granted") { $("notifyInfo").textContent = "Allow notifications for Island in Settings"; return; }
+    const reg = await navigator.serviceWorker.register("sw.js");
+    await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: b64.url(box.state.vapid)});
+    await send("push", {sub: sub.toJSON()});
+    $("notifyInfo").textContent = "On. You should get a test notification now";
+  } catch (e) { $("notifyInfo").textContent = "Couldn't turn on: " + e.message; }
 };
 
 // Live updates from the relay. RTDB streams put/patch events for /ch/<c>/m.
