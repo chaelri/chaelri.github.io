@@ -587,7 +587,9 @@ function chime() {
   lastStates = now;
 }
 // iOS closes the stream in the background: reconnect and say hello on return.
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && key) { connect(); send("hello"); if (chatId) send("open", {id: chatId}); } });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && key) { connect(); send("hello"); if (chatId) send("open", {id: chatId}); } else if (key) send("hidden"); });
+// While a chat is on screen, tell the Mac so it doesn't push that chat's pings.
+setInterval(() => { if (key && chatId && document.visibilityState === "visible") send("here"); }, 20000);
 setInterval(() => { if (box.state) render(); }, 30000);
 start();
 </script>

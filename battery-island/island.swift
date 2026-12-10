@@ -3375,7 +3375,10 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         case "open":
             model.remoteChat = c["id"] as? String
             remoteHistory = nil
+            phoneLooking = true
         case "close": model.remoteChat = nil
+        case "hidden": phoneLooking = false
+        case "here": phoneLooking = true
         case "send":
             guard let l = live(c["id"]) else { return }
             let text = (c["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -3438,6 +3441,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     // A chat finishing or needing an answer pings the phone (only after it has said hello once).
     var remoteStates: [String: String] = [:]
+    var phoneLooking = false   // the remote page is on screen (it beats every 20s while it is)
     func notifyRemote(_ asks: [[String: Any]]) {
         let asking = Set(asks.compactMap { $0["chat"] as? String })
         for l in model.live {
@@ -3445,11 +3449,23 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let was = remoteStates[l.id]
             remoteStates[l.id] = now
             guard let was = was, was != now, WebPush.subscription != nil else { continue }
+            // No ping for the chat already open on the phone's screen; it is being read there.
+            if phoneLooking, model.remoteChat == l.id, Date().timeIntervalSince(Remote.shared.lastPhone) < 60 { continue }
             if was == "working" && now == "idle" {
-                // The start of Claude's reply, so the notification says something.
-                let last = history(l.transcript).last { $0.kind == .claude }?.text ?? ""
-                let line = last.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty } ?? ""
-                WebPush.send(title: l.name, body: line.isEmpty ? "Done" : String(line.replacingOccurrences(of: "**", with: "").prefix(140)), tag: l.id)
+                // The start of Claude's reply, so the notification says something. The chat goes idle
+                // before the reply lands in the transcript, so keep looking for a few seconds.
+                let (name, path, id) = (l.name, l.transcript, l.id)
+                func reply(_ tries: Int) {
+                    let msgs = history(path)
+                    let mine = msgs.lastIndex { $0.kind == .me } ?? -1
+                    let last = msgs.enumerated().last { $0.offset > mine && $0.element.kind == .claude }?.element.text ?? ""
+                    let line = last.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty } ?? ""
+                    if line.isEmpty && tries > 0 {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { reply(tries - 1) }; return
+                    }
+                    WebPush.send(title: name, body: line.isEmpty ? "Done" : String(line.replacingOccurrences(of: "**", with: "").prefix(140)), tag: id)
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { reply(5) }
             }
             if now == "waiting" { WebPush.send(title: l.name, body: asking.contains(l.id) ? "Needs your answer" : "Needs you", tag: l.id) }
         }
