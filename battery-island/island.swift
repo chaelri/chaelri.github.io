@@ -147,8 +147,6 @@ let soundPath: String? = {
         return replyTitle.hasPrefix("QUESTION") ? mac("Funk") : encore("Droplet")
     case "plug": return mac("Blow")
     case "unplug": return mac("Submarine")
-    case "buds-on": return mac("Glass")
-    case "buds-off": return mac("Bottle")
     case "low": return encore("Rattle")
     case "full": return tones + "Modern/Circles.m4r"
     case "charged": return encore("Milestone")
@@ -264,7 +262,7 @@ struct BudsRow: View {
                     .lineLimit(1)
                     .fixedSize()
             }
-            .frame(width: 120)
+            .frame(width: 150)
             Spacer().frame(width: notch.width)
             HStack(spacing: 6) {
                 Text(budsName)
@@ -283,7 +281,7 @@ struct BudsRow: View {
                 .font(.system(size: 12, weight: .bold))
                 .foregroundStyle(budsOn ? blue : .white.opacity(0.62))
             }
-            .frame(width: 120)
+            .frame(width: 150)
         }
     }
 }
@@ -348,7 +346,7 @@ struct IslandView: View {
     let close: () -> Void
 
     var accent: Color { isLow ? Color(red: 1.0, green: 0.42, blue: 0.36) : Color(red: 0.30, green: 0.87, blue: 0.47) }
-    var width: CGFloat { model.open ? (compact ? notch.width + 240 : 400) : notch.width }
+    var width: CGFloat { model.open ? (compact ? notch.width + (isBuds ? 300 : 240) : 400) : notch.width }   // buds: room for "Disconnected"
     var inset: CGFloat { model.floating ? 0 : notch.height }
     var height: CGFloat { model.open ? (compact ? inset + (model.floating ? 36 : 4) : inset + (isReply ? 96 : 80)) : notch.height }
     var radius: CGFloat { model.open ? (compact ? 16 : 32) : 10 }

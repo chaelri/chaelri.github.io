@@ -22,7 +22,6 @@ func connect() {
         defer { busy = false }
         guard let dev = IOBluetoothDevice(addressString: address) else { NSSound(named: "Basso")?.play(); return }
         if dev.isConnected() { dev.closeConnection(); island("buds-off"); return }
-        NSSound(named: "Pop")?.play()
         for _ in 0..<3 {
             if dev.openConnection() == kIOReturnSuccess || dev.isConnected() {
                 island("buds-on"); return
