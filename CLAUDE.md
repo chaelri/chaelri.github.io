@@ -30,6 +30,10 @@ When Charlie says **"restore my setup"** / **"set up this laptop"** / **"i got a
 
 `knowledge/hub/INDEX.md`: read on demand when a task needs cross-project orientation.
 
+## PWA push notifications (read on demand)
+
+`knowledge/hub/PWA_PUSH.md`: any PWA push work. On iPhone a notification tap only opens the right screen via Declarative Web Push (`web_push: 8030` + `navigate`); `notificationclick` never fires.
+
 ## Agents / Hooks reference (read on demand)
 
 `knowledge/cockpit/AGENTS.md` and `knowledge/cockpit/HOOKS.md` — read only when Charlie asks to create an agent, hook, or cockpit mode.
