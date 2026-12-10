@@ -196,11 +196,12 @@ html{-webkit-text-size-adjust:100%}
 .pickAgent{height:56px;border-radius:13px;background:rgba(255,255,255,.08);display:flex;align-items:center;gap:12px;padding:0 16px;text-align:left;font-weight:700}
 .pickAgent i{display:block;font-style:normal;font-weight:400;color:var(--t2);font-size:12px}
 /* the Mac's menu-bar strip: usage windows + battery */
-.strip{display:flex;align-items:center;justify-content:flex-end;gap:16px;min-height:24px;flex:none;font:700 13px ui-rounded,-apple-system,sans-serif;color:#fff;white-space:nowrap}
+.strip{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:24px;flex:none;font:700 13px ui-rounded,-apple-system,sans-serif;color:#fff;white-space:nowrap}
 .strip{margin-top:16px}
 .strip:empty{display:none}
-.strip span{display:flex;align-items:center;gap:8px}
-.strip .bar{width:48px;height:5px;border-radius:3px;background:rgba(255,255,255,.18);overflow:hidden}.strip .bar i{display:block;height:100%;border-radius:3px}
+.strip span,.strip .sg{display:flex;align-items:center;gap:8px}.strip .sg{gap:16px}.strip .sg.r{gap:8px}
+.strip .ag{display:block;width:16px;height:16px;flex:none}
+.strip .bar{width:32px;height:10px;border-radius:5px;background:rgba(255,255,255,.18);overflow:hidden}.strip .bar i{display:block;height:100%;border-radius:5px}
 .batt{width:24px;height:12px;border:1.5px solid rgba(255,255,255,.8);border-radius:4px;padding:1px;position:relative}
 .batt::after{content:"";position:absolute;right:-4px;top:3px;width:2px;height:4px;border-radius:1px;background:rgba(255,255,255,.8)}
 .batt i{display:block;height:100%;border-radius:2px;background:#fff}
@@ -729,7 +730,7 @@ async function intro() {
   pieces.forEach((p, i) => p.animate([{opacity: 0, transform: "translateY(16px)"}, {opacity: 1, transform: "none"}], {duration: 500, delay: i * 60, easing: "cubic-bezier(.2,.8,.2,1)"}).finished.then(() => p.style.opacity = ""));
 }
 
-// The strip: each usage window's time left + percent (bar on the first), then the Mac's battery.
+// The strip: usage windows on the left (time left + percent, bar on the first), the Mac's battery + which agent (Claude or Codex) on the right.
 function strip() {
   const st = box.state; if (!st) return "";
   const color = p => p >= 90 ? "var(--r)" : p >= 70 ? "var(--y)" : "var(--o)";
@@ -740,8 +741,11 @@ function strip() {
     const when = !l.resets || left <= 0 ? (i ? "7d" : "5h") : d > 0 ? `${d}d ${h}h` : h > 0 ? `${h}h ${m}m` : `${m}m`;
     return `<span>${when}&nbsp; ${p}%${i === 0 ? `<span class="bar"><i style="width:${Math.min(100, p)}%;background:${color(p)}"></i></span>` : ""}</span>`;
   });
-  if (st.battery != null) parts.push(`<span>${st.battery}%<span class="batt"><i style="width:${st.battery}%;${st.charging ? "background:var(--g)" : st.battery <= 20 ? "background:var(--r)" : ""}"></i></span></span>`);
-  return parts.join("");
+  const bat = st.battery != null ? `<span>${st.battery}%<span class="batt"><i style="width:${st.battery}%;${st.charging ? "background:var(--g)" : st.battery <= 20 ? "background:var(--r)" : ""}"></i></span></span>` : "";
+  const ag = inCodex
+    ? `<svg class="ag" viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-label="Codex"><rect x="1" y="2" width="14" height="12" rx="3.5"/><path d="M4.5 6.5 6.5 8l-2 1.5M8.5 10h3"/></svg>`
+    : `<svg class="ag" viewBox="0 0 16 16" stroke="#D97857" stroke-width="2" stroke-linecap="round" aria-label="Claude"><path d="M8 1.5v13M1.5 8h13M3.4 3.4l9.2 9.2M12.6 3.4l-9.2 9.2"/></svg>`;
+  return `<span class="sg">${parts.join("")}</span><span class="sg r">${bat}${ag}</span>`;
 }
 
 const picked = {};
