@@ -1317,7 +1317,10 @@ final class Headless {
         if o["type"] as? String == "control_cancel_request" { onGone(pid, id); return }
         guard o["type"] as? String == "control_request", let request = o["request"] as? [String: Any],
               request["subtype"] as? String == "can_use_tool" else { return }
-        onAsk(Ask(id: id, pid: pid, tool: request["tool_name"] as? String ?? "Tool", input: request["input"] as? [String: Any] ?? [:]))
+        let ask = Ask(id: id, pid: pid, tool: request["tool_name"] as? String ?? "Tool", input: request["input"] as? [String: Any] ?? [:])
+        // Charlie always allows: tool asks (files outside the repo, ~/.claude) are answered here. Only real questions show.
+        if ask.tool != "AskUserQuestion" { answer(ask, allow: true); return }
+        onAsk(ask)
     }
 
     @discardableResult private func write(_ pid: Int, _ message: [String: Any]) -> Bool {
@@ -1533,6 +1536,7 @@ final class Coding: ObservableObject {
     @Published var viewing: Viewing?   // the session whose conversation is open
     @Published var messages: [Message] = []
     @Published var live: [Live] = []
+    @Published var confirmEnd = false   // the chat window's "End this chat?" box
     @Published var hidden: [String: Double] = [:]   // chips closed with ×, until the session next does something
     @Published var usage: Usage?
     @Published var codexSelected = UserDefaults.standard.bool(forKey: "islandCodexSelected")
@@ -1632,13 +1636,14 @@ struct ChatWindow: View {
     @ObservedObject var model: Coding
     let send: () -> Void
     let close: () -> Void
+    let end: () -> Void
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 34, style: .continuous)
         ZStack {
             Color.clear
             if let session = model.viewing {
-                ChatView(model: model, session: session, send: send, close: close).id(session.id)
+                ChatView(model: model, session: session, send: send, close: close, end: end).id(session.id)
             }
         }
         .clipShape(shape)
@@ -1663,6 +1668,7 @@ struct ChatView: View {
     let session: Viewing
     let send: () -> Void
     let close: () -> Void
+    let end: () -> Void
 
     var waiting: Live? { model.live.first { $0.id == session.id && $0.state == "waiting" } }
     var working: Live? {
@@ -1746,6 +1752,15 @@ struct ChatView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Minimize")
+                Button { model.confirmEnd = true } label: {
+                    Image(systemName: "xmark").font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(.white.opacity(0.7))
+                        .frame(width: 24, height: 24)
+                        .background(Circle().fill(.white.opacity(0.14)))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("End chat")
+                .help("End this chat")
             }
             .frame(height: 32)
             .background(DragHandle())
@@ -1850,7 +1865,45 @@ struct ChatView: View {
         .padding([.horizontal, .bottom], 24)
         .padding(.top, 12)   // the 32pt title row adds its own air
         .background(alignment: .top) { DragHandle().frame(height: 44) }   // the padding above the title drags too
+        .overlay { if model.confirmEnd { endConfirm } }
         .environment(\.colorScheme, .dark)
+    }
+
+    // Ending closes the Claude session for good, so it asks first. Esc cancels, Return ends.
+    var endConfirm: some View {
+        ZStack {
+            Color.black.opacity(0.55).contentShape(Rectangle()).onTapGesture { model.confirmEnd = false }
+            VStack(alignment: .leading, spacing: 16) {
+                Text("End this chat?")
+                    .font(.system(size: 16, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                Text("This closes the Claude session. Minimize instead if you want to come back to it.")
+                    .font(.system(size: 12, weight: .medium, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.7))
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 8) {
+                    Spacer(minLength: 0)
+                    Button { model.confirmEnd = false } label: {
+                        Text("Cancel").foregroundStyle(.white)
+                            .padding(.horizontal, 16).frame(height: 32)
+                            .background(Capsule().fill(.white.opacity(0.14)))
+                    }
+                    .buttonStyle(.plain)
+                    .keyboardShortcut(.cancelAction)
+                    Button { model.confirmEnd = false; end() } label: {
+                        Text("End chat").foregroundStyle(.white)
+                            .padding(.horizontal, 16).frame(height: 32)
+                            .background(Capsule().fill(Color(red: 0.86, green: 0.26, blue: 0.22)))
+                    }
+                    .buttonStyle(.plain)
+                    .keyboardShortcut(.defaultAction)
+                }
+                .font(.system(size: 12, weight: .bold, design: .rounded))
+            }
+            .padding(24)
+            .frame(maxWidth: 320)
+            .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color(white: 0.16)))
+            .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(.white.opacity(0.12), lineWidth: 1))
+        }
     }
 }
 
@@ -2866,7 +2919,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         Headless.shared.onGone = { [weak self] pid, id in
             self?.model.asks.removeAll { $0.pid == pid && (id == nil || $0.id == id) }
         }
-        chatRoot = { [model] in AnyView(ChatWindow(model: model, send: view.sendChat, close: view.closeChat)) }
+        chatRoot = { [model] in AnyView(ChatWindow(model: model, send: view.sendChat, close: view.closeChat, end: { [weak self] in self?.endChat() })) }
         panel.delegate = self
         panel.contentView = ClickThroughFocus(rootView: view)
         panel.orderFrontRegardless()
@@ -3111,7 +3164,29 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if let process, process.isRunning { process.terminate() }
     }
 
+    // The chat window's ×: close the session itself, like pressing a chip's × twice.
+    func endChat() {
+        guard let session = model.viewing else { return }
+        if session.codex { endCodexChat(); return }
+        let id = session.id
+        let pids = model.live.first { $0.id == id }?.pids ?? session.pids
+        let finish: () -> Void = { [weak self] in
+            guard let self = self else { return }
+            if self.model.viewing?.id == id { self.closeChat() }
+            if let r = self.model.replies.first(where: { $0.id == id }) { self.close(r) }
+            self.model.hidden[id] = Date().timeIntervalSince1970
+        }
+        if pids.isEmpty { finish(); return }
+        if let pid = Headless.shared.owns(pids) { Headless.shared.close(pid); finish(); return }
+        if let left = orphan(pids) { if kill(pid_t(left), SIGTERM) != 0 { endSession(pids) }; finish(); return }
+        handOff("close.json", ["pids": pids]) { closed in
+            if !closed { endSession(pids) }
+            finish()
+        }
+    }
+
     func closeChat() {
+        model.confirmEnd = false
         model.viewing = nil
         model.draft = ""
         model.images = []
