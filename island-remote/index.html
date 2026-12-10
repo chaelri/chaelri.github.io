@@ -41,6 +41,7 @@ body.kb .screen{padding-bottom:8px}
 .lidToast.in{transform:translate(-50%,0)}
 .lidToast b,.lidToast i{display:block}.lidToast b{font-size:15px}.lidToast i{font-style:normal;font-size:12px;color:var(--t2)}
 .lidToast svg .lidg{transform:scaleY(1)}.lidToast.in svg .lidg{transform:scaleY(.16);transition-delay:.3s}
+.lidToast.opening svg .lidg{transform:scaleY(.16)}.lidToast.opening.in svg .lidg{transform:scaleY(1)}
 .pill.ok{background:var(--g);color:#0b2414}.pill.warn{background:var(--y);color:#2a1f05}
 .list{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:8px 0 24px}
 .nudge{display:flex;align-items:center;gap:16px;background:rgba(255,255,255,.12);border-radius:13px;padding:12px 12px 12px 16px}
@@ -316,7 +317,8 @@ function render() {
   if (lastClam !== null && !!st.clam !== lastClam && !stale && !st.sleep) {
     $("lidToastT").textContent = st.clam ? "Lid closed" : "Lid opened";
     $("lidToastI").textContent = st.clam ? (st.lid ? "Mac is still on. Keep chatting." : "Mac will sleep soon.") : "Mac is on";
-    $("lidToast").classList.add("in"); clearTimeout(lidTimer); lidTimer = setTimeout(() => $("lidToast").classList.remove("in"), 3500);
+    $("lidToast").classList.toggle("opening", !st.clam);
+    requestAnimationFrame(() => requestAnimationFrame(() => $("lidToast").classList.add("in"))); clearTimeout(lidTimer); lidTimer = setTimeout(() => $("lidToast").classList.remove("in"), 3500);
   }
   lastClam = !!st.clam;
   $("macPill").setAttribute("aria-label", stale ? "Mac offline" : st.awake ? "Mac, Always On" : "Mac");
