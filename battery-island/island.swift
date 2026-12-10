@@ -12,6 +12,7 @@ import IOKit.ps
 import Carbon.HIToolbox
 import CryptoKit
 import CoreImage
+import ScreenCaptureKit
 
 // Return as a system hot key, held while a reply card is up. Not while typing elsewhere (a key in the last 2s).
 enum ReturnKey {
@@ -3448,6 +3449,59 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if r.on && r.channel != nil { r.listen() }
     }
 
+    private var peekBusy = false
+    private var peekLast = Date.distantPast
+    private var peekGeneration = 0
+    private let peekDailyBytes = 80_000_000   // leaves room below Spark's daily download limit
+
+    func capturePeek(force: Bool = false) {
+        let r = Remote.shared
+        guard r.on, r.approved, !peekBusy, Date().timeIntervalSince(peekLast) >= (force ? 2 : 9) else { return }
+        peekLast = Date()
+        let day = Calendar.current.startOfDay(for: Date()).timeIntervalSince1970
+        if UserDefaults.standard.double(forKey: "peekDay") != day {
+            UserDefaults.standard.set(day, forKey: "peekDay")
+            UserDefaults.standard.set(0, forKey: "peekBytes")
+        }
+        let used = UserDefaults.standard.integer(forKey: "peekBytes")
+        let generation = peekGeneration
+        guard used < peekDailyBytes else {
+            r.putPeek(["error": "Daily Peek limit reached", "used": used])
+            return
+        }
+        peekBusy = true
+        Task { @MainActor in
+            defer { peekBusy = false }
+            do {
+                let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+                guard let display = content.displays.first else { throw NSError(domain: "Peek", code: 1) }
+                let filter = SCContentFilter(display: display, excludingWindows: [])
+                let config = SCStreamConfiguration()
+                let scale = min(1.0, 1280.0 / Double(display.width))
+                config.width = Int(Double(display.width) * scale)
+                config.height = Int(Double(display.height) * scale)
+                let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
+                let bitmap = NSBitmapImageRep(cgImage: image)
+                var jpeg: Data?
+                for quality in [0.55, 0.4, 0.28] {
+                    jpeg = bitmap.representation(using: .jpeg, properties: [.compressionFactor: quality])
+                    if (jpeg?.count ?? 0) <= 70_000 { break }
+                }
+                guard generation == peekGeneration, let jpeg = jpeg else { return }
+                // JPEG is base64 inside AES-GCM, then the encrypted box is base64 again.
+                let outgoing = (jpeg.count * 16 / 9) + 512
+                guard used + outgoing <= peekDailyBytes else {
+                    r.putPeek(["error": "Daily Peek limit reached", "used": used])
+                    return
+                }
+                UserDefaults.standard.set(used + outgoing, forKey: "peekBytes")
+                r.putPeek(["jpg": jpeg.base64EncodedString(), "used": used + outgoing])
+            } catch {
+                if generation == peekGeneration { r.putPeek(["error": "Allow Screen Recording for Island on your Mac, then restart it.", "used": used]) }
+            }
+        }
+    }
+
     func remoteCommand(_ c: [String: Any]) {
         let r = Remote.shared
         guard let t = c["t"] as? String else { return }
@@ -3458,6 +3512,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         func live(_ id: Any?) -> Live? { model.live.first { $0.id == id as? String } }
         switch t {
+        case "peek": capturePeek(force: c["force"] as? Bool ?? false)
+        case "peekStop": peekGeneration += 1; r.clearPeek()
         case "hello": r.resend()
         case "open":
             model.remoteChat = c["id"] as? String
@@ -4092,6 +4148,16 @@ final class Remote: NSObject, URLSessionDataDelegate {
         var stamped = object; stamped["at"] = Date().timeIntervalSince1970 * 1000
         if let sealed = seal(stamped) { request("PUT", "/ch/\(c)/m/\(name).json", sealed) }
     }
+    // Kept outside /m so chat listeners never download screen frames.
+    func putPeek(_ object: [String: Any]) {
+        guard on, approved, let c = channel else { return }
+        var stamped = object; stamped["at"] = Date().timeIntervalSince1970 * 1000
+        if let sealed = seal(stamped) { request("PUT", "/ch/\(c)/s/peek.json", sealed) }
+    }
+    func clearPeek() {
+        guard let c = channel else { return }
+        request("DELETE", "/ch/\(c)/s/peek.json")
+    }
     func resend() { written = [:] }
 
     func listen() {
@@ -4101,7 +4167,7 @@ final class Remote: NSObject, URLSessionDataDelegate {
         r.timeoutInterval = 24 * 3600
         task = stream.dataTask(with: r); task?.resume()
     }
-    func stop() { task?.cancel(); task = nil }
+    func stop() { task?.cancel(); task = nil; clearPeek() }
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
         guard dataTask === task else { return }
