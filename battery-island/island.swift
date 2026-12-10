@@ -3447,7 +3447,12 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             // The island's own reply sounds, sent once over the encrypted channel (Apple's sounds can't go on the public site).
             let tones = "/System/Library/PrivateFrameworks/ToneLibrary.framework/Versions/A/Resources/AlertTones/EncoreInfinitum/"
             var out: [String: Any] = [:]
-            for (name, file) in [("done", tones + "Droplet-EncoreInfinitum.caf"), ("ask", "/System/Library/Sounds/Funk.aiff")] {
+            let all = "/System/Library/PrivateFrameworks/ToneLibrary.framework/Versions/A/Resources/AlertTones/"
+            // Same files as the battery islands (soundPath), so the phone sounds like the Mac.
+            for (name, file) in [("done", tones + "Droplet-EncoreInfinitum.caf"), ("ask", "/System/Library/Sounds/Funk.aiff"),
+                                 ("plug", "/System/Library/Sounds/Blow.aiff"), ("unplug", "/System/Library/Sounds/Submarine.aiff"),
+                                 ("low", tones + "Rattle-EncoreInfinitum.caf"), ("full", all + "Modern/Circles.m4r"),
+                                 ("charged", tones + "Milestone-EncoreInfinitum.caf")] {
                 if let data = phoneSound(name, file) { out[name] = data.base64EncodedString() }
             }
             r.put("sounds", out)
