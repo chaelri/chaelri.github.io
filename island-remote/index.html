@@ -56,7 +56,36 @@ html{-webkit-text-size-adjust:100%}
 .lidToast.in .lidIco .ring{animation:ring 1.6s ease-out .6s infinite}
 @keyframes ring{0%{transform:scale(.7);opacity:.8}100%{transform:scale(1.5);opacity:0}}
 .pill.ok{background:var(--g);color:#0b2414}.pill.warn{background:var(--y);color:#2a1f05}
-.list{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:8px 0 24px}
+.list{display:flex;flex-direction:column;gap:8px}
+/* chats home: the Mac is the main thing, chats under it (one scroll) */
+.home{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:16px;padding:16px 0 24px}
+.hero{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+.heroMac{display:block;padding:8px 0 0}
+.mname{font-size:24px;font-weight:700;line-height:1.1}
+.msub{font-size:12px;color:var(--t2);display:flex;align-items:center;gap:8px}
+.msub i{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.4)}
+.msub i.ok{background:var(--g)}.msub i.warn{background:var(--y)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.st{background:rgba(255,255,255,.08);border-radius:13px;padding:8px 12px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.st small{font-size:12px;color:var(--t2);white-space:nowrap}
+.st b{font-size:15px}
+.st .bar{height:5px;border-radius:3px;background:rgba(255,255,255,.18);overflow:hidden}.st .bar i{display:block;height:100%;border-radius:3px;background:#fff}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.act{height:44px;border-radius:13px;background:rgba(255,255,255,.12);font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px}
+.act.pri{background:var(--o);color:#1a0d07}
+.lh{font-size:24px;font-weight:700;margin-top:8px}
+/* the Mac: flat base + a lid that really hinges (closed = lying on the keyboard, seen from above) */
+.mac3d{position:relative;display:block;width:200px;aspect-ratio:240/150;perspective:700px;perspective-origin:50% -60%}
+.mac3d svg.mbase{position:absolute;inset:0;width:100%;height:100%}
+.mlid{position:absolute;left:12.5%;top:2.67%;width:75%;height:80%;transform-origin:50% 100%;transform-style:preserve-3d;transition:transform .9s cubic-bezier(.3,1.15,.5,1)}
+.mlid svg,.mlid .mback{position:absolute;inset:0;width:100%;height:100%;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.mlid .mback{border-radius:5.5%/8.3%;background:linear-gradient(#45454e,#2b2b31);transform:rotateX(180deg)}
+.mglow{transition:opacity .5s}
+.heroMac.closed .mlid{transform:rotateX(90deg)}
+.heroMac.closed .mglow,.heroMac.warn .mglow{opacity:0}
+.introMac{position:fixed;z-index:30;transform-origin:0 0;pointer-events:none}
+.introBloom{position:fixed;z-index:29;left:50%;top:45%;width:480px;height:480px;margin:-240px 0 0 -240px;border-radius:50%;pointer-events:none;
+  background:radial-gradient(closest-side,rgba(217,120,87,.45),rgba(217,120,87,.12) 55%,transparent);opacity:0}
 .nudge{display:flex;align-items:center;gap:16px;background:rgba(255,255,255,.12);border-radius:13px;padding:12px 12px 12px 16px}
 .nudge .t{flex:1;min-width:0}.nudge b,.nudge i{display:block}.nudge i{font-style:normal;color:var(--t2);font-size:12px}
 .nudge .now{height:36px;padding:0 16px;font-size:15px}
@@ -239,13 +268,21 @@ html{-webkit-text-size-adjust:100%}
 </div></section>
 
 <section id="vList" class="screen hide">
-  <div class="strip"></div>
-  <div class="top"><h1>Chats</h1><span class="sp"></span>
-    <button class="circ" id="peekQuick" aria-label="Screen Peek" style="color:#fff"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M12 15l5 6H7z" fill="currentColor"/></svg></button>
-    <button class="circ mac" id="macPill" aria-label="Mac"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect class="lidg" x="4" y="5" width="16" height="11" rx="2"/><path d="M2 19h20"/></svg><i></i></button>
-    <button class="circ" id="newChat" aria-label="New chat">+</button></div>
-  <p class="offNote hide" id="offNote"></p>
-  <div class="list" id="list"></div>
+  <div class="home" id="home">
+    <div class="hero">
+      <button class="heroMac" id="macPill" aria-label="Mac"><span class="mac3d" id="heroMac"></span></button>
+      <div class="mname" id="macName">MacBook Pro</div>
+      <div class="msub"><i id="macDot"></i><span id="macSub"></span></div>
+    </div>
+    <p class="offNote hide" id="offNote"></p>
+    <div class="stats" id="stats"></div>
+    <div class="acts">
+      <button class="act" id="peekQuick" aria-label="Screen Peek"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M12 15l5 6H7z" fill="currentColor"/></svg>Peek</button>
+      <button class="act pri" id="newChat" aria-label="New chat">+ New chat</button>
+    </div>
+    <h2 class="lh">Chats</h2>
+    <div class="list" id="list"></div>
+  </div>
 </section>
 
 <section id="vChat" class="screen hide">
@@ -360,10 +397,11 @@ function loadDraft(id) { const d = drafts[id] || {text: "", photos: []}; photos 
 function leaveChat(drop) { if (drop) delete drafts[chatId]; else keepDraft(); chatId = null; loadDraft(null); }
 function openChat(id) { keepDraft(); loadDraft(id); seenRows.clear(); riseFrom = 1; view = "chat"; chatId = id; shownChat = ""; $("msgs").dataset.seen = ""; send("open", {id}); }
 
-let shownView = "";
+let shownView = "", introDone = false;
 function show(id) {
   for (const v of ["vPair", "vWait", "vList", "vChat", "vPeek"]) $(v).classList.toggle("hide", v !== id);
   if (id === shownView) return;
+  if (id === "vList" && !introDone) { introDone = true; shownView = id; requestAnimationFrame(intro); return; }
   const back = shownView === "vChat" && id === "vList"; shownView = id;
   $(id).animate([{transform: `translateX(${back ? -32 : 32}px)`, opacity: 0}, {transform: "none", opacity: 1}], {duration: 360, easing: "cubic-bezier(.2,.8,.2,1)"});
 }
@@ -438,8 +476,12 @@ function render() {
   $("offNote").textContent = st.sleep ? "Mac is asleep. Open the lid to start or reply to chats." : "Can't reach the Mac. Check that it's awake and online.";
   $("newChat").disabled = !!stale;
   // Laptop icon; the corner dot says Always On (green) or offline (yellow).
-  $("macPill").className = "circ mac " + (stale ? "warn" : st.awake ? "ok" : "");
+  $("macPill").className = "heroMac " + (stale ? "warn" : st.awake ? "ok" : "");
   $("macPill").classList.toggle("closed", !!st.clam && !stale);
+  $("macDot").className = stale ? "warn" : st.awake ? "ok" : "";
+  $("macSub").textContent = stale ? (st.sleep ? "Asleep" : "Offline")
+    : [st.awake ? "Always On" : "", st.clam ? "lid closed" : "lid open", st.charging ? "charging" : ""].filter(Boolean).join(" · ");
+  stats();
   // Toast once when the lid closes (not on first load).
   if (lastClam !== null && !!st.clam !== lastClam && !stale && !st.sleep) {
     bigAnim("lid", st.clam ? "Lid closed" : "Lid opened", st.clam ? (st.lid ? "Mac is still on. Keep chatting." : "Mac will sleep soon.") : "Mac is on", {opening: !st.clam});
@@ -622,6 +664,55 @@ function workLine() {
   $("workText").textContent = `${VERBS[Math.trunc(start) % VERBS.length]}… (${parts.join(" · ")})`;
 }
 setInterval(() => { if (view === "chat") workLine(); }, 1000);
+// Chats home: battery + the two usage windows as tiles under the Mac.
+function stats() {
+  const st = box.state; if (!st) return;
+  const color = p => p >= 90 ? "var(--r)" : p >= 70 ? "var(--y)" : "var(--o)";
+  const tile = (l, v, p, c, sub) => `<div class="st"><small>${l}</small><b>${v}</b><span class="bar"><i style="width:${Math.min(100, p)}%;background:${c}"></i></span><small>${sub}</small></div>`;
+  let h = st.battery != null ? tile("Battery", st.battery + "%", st.battery, st.charging ? "var(--g)" : st.battery <= 20 ? "var(--r)" : "#fff", st.charging ? "charging" : "on battery") : "";
+  (st.limits || []).slice(0, 2).forEach((l, i) => {
+    const left = Math.floor(l.resets / 1000 - Date.now() / 1000), p = left <= 0 && l.resets ? 0 : Math.round(l.percent);
+    const d = Math.floor(left / 86400), hr = Math.floor(left % 86400 / 3600), m = Math.floor(left % 3600 / 60);
+    const when = !l.resets || left <= 0 ? (i ? "7d" : "5h") : d > 0 ? `${d}d ${hr}h` : hr > 0 ? `${hr}h ${m}m` : `${m}m`;
+    h += tile(i ? "Week" : "Session", p + "%", p, color(p), when);
+  });
+  if ($("stats").innerHTML !== h) $("stats").innerHTML = h;
+}
+// The Mac drawing: a flat base and a lid div that hinges in 3D.
+let macN = 0;
+function macHTML() {
+  const g = "mg" + (++macN);
+  return `<svg class="mbase" viewBox="0 0 240 150" aria-hidden="true"><path d="M6 125 H234 L228 140 Q226 145 220 145 H20 Q14 145 12 140 Z" fill="#26262c" stroke="#44444d" stroke-width="1.5"/><rect x="102" y="125" width="36" height="4" rx="2" fill="#17171b"/></svg>
+<span class="mlid"><svg viewBox="30 4 180 120" aria-hidden="true"><defs><radialGradient id="${g}" cx="50%" cy="0%" r="95%"><stop offset="0" stop-color="#D97857" stop-opacity=".6"/><stop offset=".55" stop-color="#D97857" stop-opacity=".12"/><stop offset="1" stop-color="#D97857" stop-opacity="0"/></radialGradient></defs>
+<rect x="30" y="4" width="180" height="120" rx="10" fill="#1b1b20" stroke="#3b3b44" stroke-width="1.5"/><rect x="36" y="10" width="168" height="108" rx="5" fill="#0c0c0f"/><rect class="mglow" x="36" y="10" width="168" height="108" rx="5" fill="url(#${g})"/><rect x="111" y="10" width="18" height="5" rx="2.5" fill="#1b1b20"/></svg><span class="mback"></span></span>`;
+}
+$("heroMac").innerHTML = macHTML();
+// Intro on app open: a closed Mac in the middle opens its lid, the screen lights, then it flies into the chats-page Mac and the rest rises in.
+async function intro() {
+  const target = $("heroMac"), home = $("home");
+  const pieces = [...home.querySelectorAll(".hero > :not(.heroMac)"), ...[...home.children].filter(e => !e.classList.contains("hero"))];
+  target.style.opacity = 0; pieces.forEach(p => p.style.opacity = 0);
+  const W = Math.min(280, innerWidth - 64), ov = document.createElement("span"), bloom = document.createElement("div");
+  ov.className = "mac3d introMac"; ov.style.width = W + "px"; ov.innerHTML = macHTML(); bloom.className = "introBloom";
+  const L = (innerWidth - W) / 2, T = innerHeight * .45 - W * 150 / 240 / 2;
+  ov.style.left = L + "px"; ov.style.top = T + "px";
+  const lid = ov.querySelector(".mlid"), glow = ov.querySelector(".mglow");
+  lid.style.transition = "none"; lid.style.transform = "rotateX(90deg)"; glow.style.opacity = 0;
+  document.body.append(bloom, ov);
+  const f = {fill: "forwards"}, wait = ms => new Promise(r => setTimeout(r, ms));
+  ov.animate([{opacity: 0, transform: "translateY(16px)"}, {opacity: 1, transform: "none"}], {duration: 400, easing: "ease-out", ...f});
+  await wait(450);
+  await lid.animate([{transform: "rotateX(90deg)"}, {transform: "rotateX(0deg)"}], {duration: 1000, easing: "cubic-bezier(.3,1.15,.5,1)", ...f}).finished;
+  glow.animate([{opacity: 0}, {opacity: 1}], {duration: 500, easing: "ease-out", ...f});
+  bloom.animate([{opacity: 0, transform: "scale(.6)"}, {opacity: 1, transform: "scale(1)"}], {duration: 600, easing: "ease-out", ...f});
+  await wait(600);
+  const t = target.getBoundingClientRect();
+  bloom.animate([{opacity: 1}, {opacity: 0}], {duration: 700, ...f});
+  await ov.animate([{transform: "none"}, {transform: `translate(${t.left - L}px,${t.top - T}px) scale(${t.width / W})`}], {duration: 750, easing: "cubic-bezier(.7,0,.2,1)", ...f}).finished;
+  target.style.opacity = ""; ov.remove(); bloom.remove();
+  pieces.forEach((p, i) => p.animate([{opacity: 0, transform: "translateY(16px)"}, {opacity: 1, transform: "none"}], {duration: 500, delay: i * 60, easing: "cubic-bezier(.2,.8,.2,1)"}).finished.then(() => p.style.opacity = ""));
+}
+
 // The strip: each usage window's time left + percent (bar on the first), then the Mac's battery.
 function strip() {
   const st = box.state; if (!st) return "";
