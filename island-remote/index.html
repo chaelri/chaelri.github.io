@@ -230,7 +230,7 @@ html{-webkit-text-size-adjust:100%}
 <section id="vList" class="screen hide">
   <div class="strip"></div>
   <div class="top"><h1>Chats</h1><span class="sp"></span>
-    <button class="circ" id="peekQuick" aria-label="Screen Peek"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+    <button class="circ" id="peekQuick" aria-label="Screen Peek" style="color:#fff"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M12 15l5 6H7z" fill="currentColor"/></svg></button>
     <button class="circ mac" id="macPill" aria-label="Mac"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect class="lidg" x="4" y="5" width="16" height="11" rx="2"/><path d="M2 19h20"/></svg><i></i></button>
     <button class="circ" id="newChat" aria-label="New chat">+</button></div>
   <p class="offNote hide" id="offNote"></p>
@@ -331,7 +331,7 @@ async function send(t, more = {}) {
 
 // What the Mac has published: state (chats, asks, Mac info), chat (the open one), past.
 const box = {};
-let view = "list", chatId = null, showPast = false, sending = [];
+let view = "list", chatId = null, showPast = true, pastAsked = false, sending = [];
 // After + or a resume: open the chat the Mac starts, once it shows up in the list (up to 60s).
 let jump = null;
 function expectChat() { jump = {ids: new Set((box.state?.chats || []).map(c => c.id)), at: Date.now()}; render(); }
@@ -341,6 +341,7 @@ let shownView = "";
 function show(id) {
   for (const v of ["vPair", "vWait", "vList", "vChat", "vPeek"]) $(v).classList.toggle("hide", v !== id);
   if (id === shownView) return;
+  if (id !== "vList") pastAsked = false;
   const back = shownView === "vChat" && id === "vList"; shownView = id;
   $(id).animate([{transform: `translateX(${back ? -32 : 32}px)`, opacity: 0}, {transform: "none", opacity: 1}], {duration: 360, easing: "cubic-bezier(.2,.8,.2,1)"});
 }
@@ -443,7 +444,7 @@ function render() {
   const sh = strip(); document.querySelectorAll(".strip").forEach(e => { if (e.innerHTML !== sh) e.innerHTML = sh; });
   if (jump) {
     const fresh = (st.chats || []).find(c => !jump.ids.has(c.id));
-    if (fresh) { jump = null; showPast = false; openChat(fresh.id); }
+    if (fresh) { jump = null; openChat(fresh.id); }
     else if (Date.now() - jump.at > 60000) jump = null;
   }
   if (view === "peek") {
@@ -499,7 +500,6 @@ function renderList() {
   const st = box.state, list = $("list");
   const asking = new Set((st.asks || []).map(a => a.chat));
   let html = st.push ? "" : '<div class="nudge"><span class="t"><b>Notifications are off</b><i id="nudgeInfo">Get told when a chat finishes or needs you</i></span><button class="now" id="nudgeOn">Turn on</button></div>';
-  html += '<div class="lbl">Open</div>';
   if (jump) html += syncHTML("Starting a chat on your Mac");
   else if (!st.chats?.length) html += '<p class="empty">No open chats. Tap + to start one.</p>';
   for (const c of st.chats || []) {
@@ -508,6 +508,7 @@ function renderList() {
     // Swipe left to reveal End (kept open across the 10s re-render).
     html += `<div class="swipe" data-sw="${esc(c.id)}"><button class="endSw" data-endchat="${esc(c.id)}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>End</button><button class="card" data-open="${esc(c.id)}" style="${swOpen === c.id ? "width:calc(100% - 88px)" : ""}"><span class="dot ${s}"></span><span class="t"><b>${esc(c.name)}</b><i>${esc(detail)}</i></span></button></div>`;
   }
+  if (showPast && !pastAsked) { pastAsked = true; send("past"); }   // Past chats stays open: fetch once per visit to the list
   html += `<button class="fold ${showPast ? "open" : ""}" id="pastFold"><span>Past chats</span><span class="ch">›</span></button>`;
   if (showPast) {
     const picks = box.past?.picks;
@@ -667,7 +668,7 @@ document.addEventListener("click", e => {
   if (t.dataset.endchat) { send("end", {id: t.dataset.endchat}); t.parentNode.remove(); swOpen = null; return; }
   if (t.dataset.open && swOpen) { swOpen = null; render(); return; }   // a tap closes an open swipe first
   if (t.dataset.open) { jump = null; openChat(t.dataset.open); render(); }
-  else if (t.dataset.resume) { expectChat(); send("resume", {id: t.dataset.resume, folder: t.dataset.folder}); showPast = false; render(); }
+  else if (t.dataset.resume) { expectChat(); send("resume", {id: t.dataset.resume, folder: t.dataset.folder}); render(); }
   else if (t.id === "nudgeOn") { $("notify").onclick().then(() => { const i = $("nudgeInfo"); if (i) i.textContent = $("notifyInfo").textContent; }); }
   else if (t.id === "pastFold") { showPast = !showPast; if (showPast) send("past"); render(); }
   else if (t.dataset.ask && t.dataset.pick) {
