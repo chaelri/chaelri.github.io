@@ -19,16 +19,37 @@ enum ReturnKey {
     static func hold(_ on: Bool) {
         if on == !keys.isEmpty { return }
         if !on { keys.forEach { UnregisterEventHotKey($0) }; keys = []; return }
-        if !installed {
-            installed = true
-            var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
-            InstallEventHandler(GetApplicationEventTarget(), { _, _, _ in ReturnKey.action(); return noErr }, 1, &spec, nil, nil)
-        }
+        install()
         for (i, code) in [kVK_Return, kVK_ANSI_KeypadEnter].enumerated() {
             var key: EventHotKeyRef?
             RegisterEventHotKey(UInt32(code), 0, EventHotKeyID(signature: 0x49534C44, id: UInt32(i)), GetApplicationEventTarget(), 0, &key)
             if let key = key { keys.append(key) }
         }
+    }
+    // One handler for every hot key of the app; the id says which one was pressed.
+    static func install() {
+        if installed { return }
+        installed = true
+        var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+        InstallEventHandler(GetApplicationEventTarget(), { _, event, _ in
+            var id = EventHotKeyID()
+            GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
+                              nil, MemoryLayout<EventHotKeyID>.size, nil, &id)
+            if id.id == FullKey.id { FullKey.action() } else { ReturnKey.action() }
+            return noErr
+        }, 1, &spec, nil, nil)
+    }
+}
+
+// Option-Command-C from any app: the chat window full screen with every chat, or hidden again.
+enum FullKey {
+    static let id: UInt32 = 9
+    static var action: () -> Void = {}
+    static var key: EventHotKeyRef?
+    static func register() {
+        ReturnKey.install()
+        RegisterEventHotKey(UInt32(kVK_ANSI_C), UInt32(cmdKey | optionKey), EventHotKeyID(signature: 0x49534C44, id: id),
+                            GetApplicationEventTarget(), 0, &key)
     }
 }
 
@@ -1537,6 +1558,7 @@ final class Coding: ObservableObject {
     @Published var messages: [Message] = []
     @Published var live: [Live] = []
     @Published var confirmEnd = false   // the chat window's "End this chat?" box
+    @Published var expanded = UserDefaults.standard.bool(forKey: "islandChatExpanded")   // the chat window fills the screen with every chat in a sidebar
     @Published var hidden: [String: Double] = [:]   // chips closed with ×, until the session next does something
     @Published var usage: Usage?
     @Published var codexSelected = UserDefaults.standard.bool(forKey: "islandCodexSelected")
@@ -1637,19 +1659,133 @@ struct ChatWindow: View {
     let send: () -> Void
     let close: () -> Void
     let end: () -> Void
+    let expand: () -> Void
+    let open: (Viewing) -> Void
+    let start: (String, String?) -> Void
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 34, style: .continuous)
-        ZStack {
-            Color.clear
-            if let session = model.viewing {
-                ChatView(model: model, session: session, send: send, close: close, end: end).id(session.id)
+        let shape = RoundedRectangle(cornerRadius: model.expanded ? 24 : 34, style: .continuous)
+        HStack(spacing: 0) {
+            if model.expanded {
+                Sidebar(model: model, open: open, start: start)
+                Rectangle().fill(.white.opacity(0.08)).frame(width: 1)
             }
+            ZStack {
+                Color.clear
+                if let session = model.viewing {
+                    ChatView(model: model, session: session, send: send, close: close, end: end, expand: expand).id(session.id)
+                        .frame(maxWidth: model.expanded ? 920 : .infinity)
+                } else if model.expanded {
+                    Text("Pick a chat on the left, or start a new one")
+                        .font(.system(size: 13, weight: .medium, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.6))
+                }
+            }
+            .frame(maxWidth: .infinity)
         }
         .clipShape(shape)
         .glassEffect(.regular.tint(.black.opacity(0.55)), in: shape)   // dark enough to read over a bright page
         .frame(minWidth: 420, minHeight: 360)
         .ignoresSafeArea()   // no title bar of its own
+    }
+}
+
+// Full screen: every open chat down the left, past ones under them, like the island's cards.
+struct Sidebar: View {
+    @ObservedObject var model: Coding
+    let open: (Viewing) -> Void
+    let start: (String, String?) -> Void
+    final class Lists: ObservableObject { @Published var past: [Pick] = []; @Published var hovered: String? }
+    @StateObject private var lists = Lists()
+
+    func load() {
+        let openIds = Set(model.live.map { $0.id })
+        DispatchQueue.global(qos: .userInitiated).async {
+            let picks = chatPicks(open: openIds)
+            DispatchQueue.main.async { [lists] in lists.past = picks }
+        }
+    }
+    func color(_ l: Live) -> Color {
+        l.state == "waiting" ? Color(red: 1.0, green: 0.76, blue: 0.28) : l.state == "working" ? claudeOrange : .white.opacity(0.3)
+    }
+    func row(id: String, title: String, detail: String, selected: Bool, dot: Color?, busy: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                if busy { Spinner(size: 10, color: claudeOrange) }
+                else if let dot { Circle().fill(dot).frame(width: 8, height: 8) }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).lineLimit(1)
+                        .font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                    Text(detail).lineLimit(1)
+                        .font(.system(size: 11, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.6))
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 12)
+            .frame(height: 48)
+            .background(RoundedRectangle(cornerRadius: 13, style: .continuous)
+                .fill(.white.opacity(selected ? 0.16 : lists.hovered == id ? 0.08 : 0)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { lists.hovered = $0 ? id : (lists.hovered == id ? nil : lists.hovered) }
+    }
+    func heading(_ text: String) -> some View {
+        Text(text).font(.system(size: 11, weight: .bold, design: .rounded))
+            .foregroundStyle(.white.opacity(0.6))
+            .padding(.horizontal, 12).padding(.top, 16).padding(.bottom, 4)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                Image(nsImage: agentLogo(codex: false)).resizable().scaledToFit().frame(width: 16, height: 16)
+                Text("Chats").font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                Spacer(minLength: 0)
+                Button { start(Folders.repo, nil) } label: {
+                    Image(systemName: "plus").font(.system(size: 12, weight: .bold)).foregroundStyle(claudeOrange)
+                        .frame(width: 24, height: 24)
+                        .background(Circle().fill(.white.opacity(0.12)))
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .help("New session")
+                .accessibilityLabel("New session")
+            }
+            .padding(.horizontal, 12)
+            .frame(height: 40)
+            .background(DragHandle())
+            ScrollView {
+                VStack(alignment: .leading, spacing: 4) {
+                    heading("Open")
+                    if model.live.isEmpty {
+                        Text("No open chats").font(.system(size: 12, design: .rounded))
+                            .foregroundStyle(.white.opacity(0.6)).padding(.horizontal, 12)
+                    }
+                    ForEach(model.live.filter { model.hidden[$0.id] == nil }, id: \.id) { l in
+                        row(id: l.id, title: l.name, detail: l.detail, selected: model.viewing?.id == l.id,
+                            dot: color(l), busy: l.state == "working") {
+                            open(Viewing(id: l.id, name: l.name, folder: l.folder, pids: l.pids, transcript: l.transcript))
+                        }
+                    }
+                    if !lists.past.isEmpty {
+                        heading("Past chats")
+                        ForEach(lists.past) { pick in
+                            row(id: pick.id, title: pick.title, detail: pick.detail, selected: false, dot: nil, busy: false) {
+                                start(pick.folder, pick.resume)
+                            }
+                        }
+                    }
+                }
+                .padding(.bottom, 16)
+            }
+            .scrollIndicators(.never)
+        }
+        .padding(8)
+        .padding(.top, 8)
+        .frame(width: 280)
+        .onAppear(perform: load)
+        .onChange(of: model.live.map { $0.id }) { load() }
     }
 }
 
@@ -1669,6 +1805,7 @@ struct ChatView: View {
     let send: () -> Void
     let close: () -> Void
     let end: () -> Void
+    let expand: () -> Void
 
     var waiting: Live? { model.live.first { $0.id == session.id && $0.state == "waiting" } }
     var working: Live? {
@@ -1744,6 +1881,16 @@ struct ChatView: View {
                         .foregroundStyle(l.state == "waiting" ? Color(red: 1.0, green: 0.76, blue: 0.28) : claudeOrange)
                 }
                 Spacer(minLength: 0)
+                Button(action: expand) {
+                    Image(systemName: model.expanded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(.white.opacity(0.7))
+                        .frame(width: 24, height: 24)
+                        .background(Circle().fill(.white.opacity(0.14)))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(model.expanded ? "Exit full screen" : "Full screen")
+                .help(model.expanded ? "Back to the small window" : "Full screen with every chat")
                 Button(action: close) {
                     Image(systemName: "minus").font(.system(size: 10, weight: .bold))
                         .foregroundStyle(.white.opacity(0.7))
@@ -2909,6 +3056,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         } endCodexChat: { [weak self] in
             self?.endCodexChat()
         }
+        FullKey.action = { [weak self] in self?.toggleFullKey() }
+        FullKey.register()
         Headless.shared.onAsk = { [weak self] ask in
             guard let self = self else { return }
             self.model.asks.append(ask)
@@ -2918,7 +3067,10 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         Headless.shared.onGone = { [weak self] pid, id in
             self?.model.asks.removeAll { $0.pid == pid && (id == nil || $0.id == id) }
         }
-        chatRoot = { [model] in AnyView(ChatWindow(model: model, send: view.sendChat, close: view.closeChat, end: { [weak self] in self?.endChat() })) }
+        chatRoot = { [model] in AnyView(ChatWindow(model: model, send: view.sendChat, close: view.closeChat, end: { [weak self] in self?.endChat() },
+            expand: { [weak self] in self?.toggleFull() },
+            open: { [weak self] in self?.show($0) },
+            start: { [weak self] folder, resume in self?.startHere(folder, resume: resume) })) }
         panel.delegate = self
         panel.contentView = ClickThroughFocus(rootView: view)
         panel.orderFrontRegardless()
@@ -3011,7 +3163,20 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         model.picker = nil
         model.replies.removeAll { $0.id == session.id }
+        lastViewed = session.id
         refreshHistory()
+        ensureChatWindow()
+        // Left mostly off screen (or on a display that is gone): bring it back where it can be grabbed.
+        if let window = chatWindow {
+            let seen = NSScreen.screens.map { $0.visibleFrame.intersection(window.frame) }.contains { $0.width >= 200 && $0.height >= 100 }
+            if !seen { window.center() }
+        }
+        chatWindow?.title = session.name
+        fitFull()
+        chatWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    func ensureChatWindow() {
         if chatWindow == nil, let root = chatRoot {
             let window = KeyPanel(contentRect: NSRect(x: 0, y: 0, width: 560, height: 640),
                                   styleMask: [.borderless, .closable, .resizable, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -3030,13 +3195,47 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             window.setFrameAutosaveName("island-chat")   // remembers where it was put
             chatWindow = window
         }
-        // Left mostly off screen (or on a display that is gone): bring it back where it can be grabbed.
-        if let window = chatWindow {
-            let seen = NSScreen.screens.map { $0.visibleFrame.intersection(window.frame) }.contains { $0.width >= 200 && $0.height >= 100 }
-            if !seen { window.center() }
+    }
+
+    // Full screen: the chat window covers the screen it is on, with every chat in a sidebar.
+    var smallFrame: NSRect?
+    func fitFull(animate: Bool = false) {
+        guard let window = chatWindow else { return }
+        if model.expanded {
+            guard let area = (window.screen ?? NSScreen.main)?.visibleFrame, window.frame != area else { return }
+            if smallFrame == nil && window.frame.width < area.width - 40 { smallFrame = window.frame }
+            window.level = .normal   // other apps can come in front; a chip or the full-screen tile brings it back
+            window.setFrame(area, display: true, animate: animate)
+        } else {
+            window.level = .floating
+            if let small = smallFrame { window.setFrame(small, display: true, animate: animate); smallFrame = nil }
+            else if window.frame.width > 900 { window.setContentSize(NSSize(width: 560, height: 640)); window.center() }
         }
-        chatWindow?.title = session.name
+    }
+    func toggleFull() {
+        model.expanded.toggle()
+        UserDefaults.standard.set(model.expanded, forKey: "islandChatExpanded")
+        fitFull(animate: true)
+    }
+    // Option-Command-C: hide the full window if it is up, else open it on the last chat looked at (or the newest).
+    var lastViewed: String?
+    func toggleFullKey() {
+        if let window = chatWindow, window.isVisible, model.expanded { closeChat(); return }
+        if !model.expanded { model.expanded = true; UserDefaults.standard.set(true, forKey: "islandChatExpanded") }
+        if let v = model.viewing { show(v); return }
+        let open = model.live.filter { model.hidden[$0.id] == nil }
+        if let l = open.first(where: { $0.id == lastViewed }) ?? open.last {
+            show(Viewing(id: l.id, name: l.name, folder: l.folder, pids: l.pids, transcript: l.transcript))
+            return
+        }
+        ensureChatWindow()
+        fitFull()
         chatWindow?.makeKeyAndOrderFront(nil)
+    }
+    // + or a past chat from the sidebar: the session opens here once it turns up.
+    func startHere(_ folder: String, resume: String?) {
+        model.awaiting = (Set(model.live.map { $0.id }), Date().addingTimeInterval(20))
+        if Headless.shared.start(in: folder, resume: resume) == nil { model.awaiting = nil }
     }
 
     func sendCodex(_ text: String, images: [String]) {
