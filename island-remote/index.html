@@ -100,6 +100,7 @@ html{-webkit-text-size-adjust:100%}
 .note{font-size:12px;color:var(--t2)}
 .queued{align-self:flex-end;border:1px dashed rgba(255,255,255,.3);border-radius:13px;padding:8px 12px;color:var(--t2);max-width:85%;font-size:14px}
 .work{display:flex;align-items:center;gap:8px;font-family:Menlo,ui-monospace,monospace;font-size:13px;color:var(--o);min-height:32px;flex:none;white-space:nowrap;overflow:hidden}
+.shellBar{display:flex;align-items:center;gap:8px;font-family:Menlo,ui-monospace,monospace;font-size:13px;color:var(--t2);min-height:32px;flex:none;white-space:nowrap}
 .work #workText{overflow:hidden;text-overflow:ellipsis}
 .spin{display:inline-block;animation:spin 2.4s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
 .now{height:32px;padding:0 12px;border-radius:8px;background:var(--o);color:#111;font:700 12px ui-rounded,-apple-system,sans-serif}
@@ -196,6 +197,7 @@ html{-webkit-text-size-adjust:100%}
   <div class="msgs" id="msgs"></div>
   <div id="askBox"></div>
   <div class="work hide" id="work"><span class="spin">✻</span><span id="workText"></span></div>
+  <div class="shellBar hide" id="shellBar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9l3 3-3 3M13 15h4"/></svg><span id="shellText"></span></div>
   <div id="tlwBox"></div>
   <div class="thumbs" id="thumbs"></div>
   <div class="reply" id="replyBox"><button class="photo" id="photoBtn" aria-label="Add photo">+</button><input type="file" id="photo" accept="image/*" multiple hidden><textarea id="text" rows="1" placeholder="Reply"></textarea><button class="send" id="send" aria-label="Send">↑</button></div>
@@ -405,6 +407,10 @@ function renderChat() {
   $("askBox").innerHTML = ask ? askHTML(ask) : "";
   $("replyBox").classList.toggle("hide", !!ask);
   $("work").classList.toggle("hide", !working);
+  // Same line as the Mac island: Bash commands still running under this chat.
+  const shells = (box.state?.chats || []).find(c => c.id === chatId)?.shells || 0;
+  $("shellBar").classList.toggle("hide", !shells);
+  $("shellText").textContent = `${shells === 1 ? "1 shell" : shells + " shells"} running in the background`;
   workLine();
   $("tlwBox").innerHTML = st.tlw ? `<div class="tlw"><b>Options page is up</b><a href="${esc(st.tlw)}" target="_blank" rel="noopener">Open</a></div>` : "";
 }
