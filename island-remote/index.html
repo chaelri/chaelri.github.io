@@ -130,6 +130,14 @@ body.kb .screen{padding-bottom:8px}
 .tg.on{background:var(--g)}.tg.on::after{left:23px}
 .off{height:44px;border-radius:13px;background:rgba(255,107,92,.16);color:var(--r);font-weight:700}
 .cap{color:var(--t2);font-size:12px}
+/* syncing from the Mac: dots travel laptop to phone */
+.sync{margin:auto;font-family:ui-rounded,-apple-system,sans-serif;display:flex;flex-direction:column;align-items:center;gap:16px;padding:24px 0;color:var(--t2);font-size:15px;text-align:center}
+.lane{display:flex;align-items:center;gap:8px;color:#fff}
+.track{width:88px;height:2px;position:relative;background:rgba(255,255,255,.14);border-radius:1px}
+.track i{position:absolute;top:-3px;width:8px;height:8px;border-radius:50%;background:var(--o);animation:travel 1.3s cubic-bezier(.6,0,.4,1) infinite}
+.track i:nth-child(2){animation-delay:.43s}.track i:nth-child(3){animation-delay:.86s}
+@keyframes travel{0%{left:0;opacity:0}15%,85%{opacity:1}100%{left:80px;opacity:0}}
+.list .sync{margin:0}
 .center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:0 16px}
 .center h1{font-size:24px}
 .center p{color:var(--t2);max-width:320px}
@@ -143,6 +151,7 @@ body.kb .screen{padding-bottom:8px}
 </div></section>
 
 <section id="vWait" class="screen hide"><div class="center">
+  <span id="waitSync" class="hide"><span class="lane"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="11" rx="2"/><path d="M2 19h20"/></svg><span class="track"><i></i><i></i><i></i></span><svg width="24" height="32" viewBox="0 0 18 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="1" width="14" height="22" rx="3"/></svg></span></span>
   <h1 id="waitTitle">Click Allow on your Mac</h1>
   <p id="waitText">The island is asking whether this phone may connect.</p>
 </div></section>
@@ -178,6 +187,8 @@ body.kb .screen{padding-bottom:8px}
 </div></div>
 
 <script>
+const LANE = `<span class="lane"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="11" rx="2"/><path d="M2 19h20"/></svg><span class="track"><i></i><i></i><i></i></span><svg width="24" height="32" viewBox="0 0 18 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="1" width="14" height="22" rx="3"/></svg></span>`;
+const syncHTML = text => `<div class="sync">${LANE}<span>${text}</span></div>`;
 const DB = "https://island-remote-5e1662-default-rtdb.asia-southeast1.firebasedatabase.app";
 const $ = id => document.getElementById(id);
 
@@ -212,7 +223,7 @@ const box = {};
 let view = "list", chatId = null, showPast = false, sending = [];
 // After + or a resume: open the chat the Mac starts, once it shows up in the list (up to 60s).
 let jump = null;
-function expectChat() { jump = {ids: new Set((box.state?.chats || []).map(c => c.id)), at: Date.now()}; }
+function expectChat() { jump = {ids: new Set((box.state?.chats || []).map(c => c.id)), at: Date.now()}; render(); }
 function openChat(id) { seenRows.clear(); riseFrom = 1; view = "chat"; chatId = id; shownChat = ""; $("msgs").dataset.seen = ""; send("open", {id}); }
 
 let shownView = "";
@@ -264,6 +275,7 @@ function rich(s) { return esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(
 const ktok = n => n < 1000 ? `${n}` : `${(n / 1000).toFixed(1)}k`;
 function render() {
   const st = box.state;
+  $("waitSync").classList.toggle("hide", !!st);
   if (!st) { show("vWait"); $("waitTitle").textContent = "Connecting"; $("waitText").textContent = "Reaching the island on your Mac…"; return; }
   if (st.on === false) { show("vWait"); $("waitTitle").textContent = "Remote is off"; $("waitText").textContent = "Turn it on from the island on your Mac (phone icon in full screen)."; return; }
   if (!st.approved) { show("vWait"); $("waitTitle").textContent = "Click Allow on your Mac"; $("waitText").textContent = "The island is asking whether this phone may connect."; return; }
@@ -283,12 +295,14 @@ function render() {
   view === "chat" ? renderChat() : renderList();
 }
 
+let shownList = "";
 function renderList() {
   show("vList");
   const st = box.state, list = $("list");
   const asking = new Set((st.asks || []).map(a => a.chat));
   let html = '<div class="lbl">Open</div>';
-  if (!st.chats?.length) html += '<p class="empty">No open chats. Tap + to start one.</p>';
+  if (jump) html += syncHTML("Starting a chat on your Mac");
+  else if (!st.chats?.length) html += '<p class="empty">No open chats. Tap + to start one.</p>';
   for (const c of st.chats || []) {
     const s = asking.has(c.id) ? "waiting" : c.state;
     const detail = (asking.has(c.id) ? "Needs you" : c.detail + (c.shells ? ` · ${c.shells} shell${c.shells > 1 ? "s" : ""}` : "")) + (c.ctx ? ` · ${ktok(c.ctx)} tokens` : "");
@@ -297,10 +311,10 @@ function renderList() {
   html += `<button class="fold ${showPast ? "open" : ""}" id="pastFold"><span>Past chats</span><span class="ch">›</span></button>`;
   if (showPast) {
     const picks = box.past?.picks;
-    if (!picks) html += '<p class="empty">Loading…</p>';
+    if (!picks) html += syncHTML("Loading past chats from your Mac");
     for (const p of picks || []) html += `<button class="card past" data-resume="${esc(p.id)}" data-folder="${esc(p.folder)}"><span class="t"><b>${esc(p.title)}</b><i>${esc(p.detail)}</i></span></button>`;
   }
-  list.innerHTML = html;
+  if (shownList !== html) list.innerHTML = shownList = html;   // unchanged list keeps its animations running
 }
 
 let shownChat = "";
@@ -321,7 +335,7 @@ function renderChat() {
   const runs = []; for (const m of msgs) { const last = runs[runs.length - 1];
     if (m.k === "tool" || m.k === "result") { if (last?.tools) last.items.push(m); else runs.push({tools: true, items: [m], id: m.id}); }
     else runs.push({tools: false, m}); }
-  let html = chat ? "" : '<p class="note">Loading the chat…</p>';
+  let html = chat ? "" : syncHTML("Syncing from your Mac");
   runs.forEach((r, i) => {
     if (r.tools) { html += `<div class="rw" data-k="${esc(r.id)}">` + runHTML(r, working && i === runs.length - 1) + "</div>"; return; }
     const m = r.m; html += `<div class="rw" data-k="${esc(m.id)}">`;
