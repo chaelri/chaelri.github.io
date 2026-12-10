@@ -261,6 +261,7 @@ function blocks(text) {
 }
 function rich(s) { return esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`([^`\n]+)`/g, "<code>$1</code>"); }
 
+const ktok = n => n < 1000 ? `${n}` : `${(n / 1000).toFixed(1)}k`;
 function render() {
   const st = box.state;
   if (!st) { show("vWait"); $("waitTitle").textContent = "Connecting"; $("waitText").textContent = "Reaching the island on your Mac…"; return; }
@@ -290,7 +291,7 @@ function renderList() {
   if (!st.chats?.length) html += '<p class="empty">No open chats. Tap + to start one.</p>';
   for (const c of st.chats || []) {
     const s = asking.has(c.id) ? "waiting" : c.state;
-    const detail = asking.has(c.id) ? "Needs you" : c.detail + (c.shells ? ` · ${c.shells} shell${c.shells > 1 ? "s" : ""}` : "");
+    const detail = (asking.has(c.id) ? "Needs you" : c.detail + (c.shells ? ` · ${c.shells} shell${c.shells > 1 ? "s" : ""}` : "")) + (c.ctx ? ` · ${ktok(c.ctx)} tokens` : "");
     html += `<button class="card" data-open="${esc(c.id)}"><span class="dot ${s}"></span><span class="t"><b>${esc(c.name)}</b><i>${esc(detail)}</i></span></button>`;
   }
   html += `<button class="fold ${showPast ? "open" : ""}" id="pastFold"><span>Past chats</span><span class="ch">›</span></button>`;
@@ -309,8 +310,8 @@ function renderChat() {
   if (!live) { view = "list"; chatId = null; send("close"); return renderList(); }
   $("chatName").textContent = live.name;
   const chat = box.chat?.id === chatId ? box.chat : null;
-  const ctx = chat?.ctx || 0, asked = (st.asks || []).some(a => a.chat === chatId);
-  const meta = (ctx ? `<em>${ctx < 1000 ? ctx : (ctx / 1000).toFixed(1) + "k"} tokens</em>` : "") + `<span>${asked ? "needs you" : live.state === "working" ? "working" : "idle"}</span>`;
+  const ctx = chat?.ctx || live.ctx || 0, asked = (st.asks || []).some(a => a.chat === chatId);
+  const meta = (ctx ? `<em>${ktok(ctx)} tokens</em>` : "") + `<span>${asked ? "needs you" : live.state === "working" ? "working" : "idle"}</span>`;
   if ($("chatMeta").innerHTML !== meta) $("chatMeta").innerHTML = meta;
   const msgs = chat?.messages || [];
   // Phone-sent text stays faded until the transcript has it.

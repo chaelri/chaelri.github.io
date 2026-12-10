@@ -3445,7 +3445,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         notifyRemote(asks)
         r.put("state", ["approved": true, "on": true, "vapid": WebPush.publicKey, "push": WebPush.subscription != nil, "beat": Int(Date().timeIntervalSince1970 / 60), "awake": model.remoteAwake, "battery": model.battery, "charging": model.charging,
                         "chats": model.live.filter { model.hidden[$0.id] == nil }.map {
-                            ["id": $0.id, "name": $0.name, "state": $0.state, "detail": $0.detail, "shells": $0.shells ?? 0] },
+                            ["id": $0.id, "name": $0.name, "state": $0.state, "detail": $0.detail, "shells": $0.shells ?? 0, "ctx": contextTokens($0.transcript)] },
                         "asks": asks, "tlw": tlwLink() ?? "",
                         // Usage windows as the strip shows them (5-hour, weekly): percent used and when each resets (ms).
                         "limits": (model.usage?.limits ?? []).prefix(3).map { ["label": $0.label, "percent": $0.percent, "resets": $0.resetsAt ?? 0] }])
