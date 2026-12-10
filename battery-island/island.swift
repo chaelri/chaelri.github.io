@@ -3512,9 +3512,75 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var peekGeneration = 0
     private let peekDailyBytes = 80_000_000   // leaves room below Spark's daily download limit
 
+    // Remote control: a 5-minute window opened from the phone's Peek view. Moves carry an absolute,
+    // normalised position plus a sequence number, so a late packet never drags the cursor back.
+    private var controlUntil = Date.distantPast
+    private var controlSeq = 0
+    private var controlBounds = CGDisplayBounds(CGMainDisplayID())
+    private var lastLeftClick = (at: Date.distantPast, point: CGPoint.zero)
+    private var controlFrameDue = false
+    var controlling: Bool { Date() < controlUntil }
+
+    func controlCursor() -> [String: Double] {
+        guard let p = CGEvent(source: nil)?.location, controlBounds.width > 0 else { return [:] }
+        return ["cx": Double((p.x - controlBounds.minX) / controlBounds.width), "cy": Double((p.y - controlBounds.minY) / controlBounds.height)]
+    }
+
+    func controlCommand(_ t: String, _ c: [String: Any]) {
+        if t == "ctl" {
+            if c["on"] as? Bool == true {
+                if !AXIsProcessTrusted() {
+                    AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
+                    Remote.shared.putPeek(["error": "Allow Island in Accessibility on your Mac, then tap Control again."])
+                    return
+                }
+                controlUntil = Date().addingTimeInterval(300); controlSeq = 0
+                pushLog("phone: remote control on for 5 minutes")
+                capturePeek(force: true)
+            } else { controlUntil = .distantPast }
+            return
+        }
+        guard controlling, let at = c["at"] as? Double, abs(Date().timeIntervalSince1970 * 1000 - at) < 30_000 else { return }
+        let seq = c["n"] as? Int ?? 0
+        guard seq > controlSeq, let x = c["x"] as? Double, let y = c["y"] as? Double else { return }
+        controlSeq = seq
+        let b = controlBounds
+        let point = CGPoint(x: b.minX + CGFloat(min(max(x, 0), 0.999)) * b.width, y: b.minY + CGFloat(min(max(y, 0), 0.999)) * b.height)
+        func post(_ type: CGEventType, _ button: CGMouseButton, clicks: Int64 = 1) {
+            let e = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: button)
+            e?.setIntegerValueField(.mouseEventClickState, value: clicks)
+            e?.post(tap: .cghidEventTap)
+        }
+        switch t {
+        case "mv": post(.mouseMoved, .left)
+        case "click":
+            let again = Date().timeIntervalSince(lastLeftClick.at) < 0.7 && hypot(point.x - lastLeftClick.point.x, point.y - lastLeftClick.point.y) < 8
+            lastLeftClick = (again ? .distantPast : Date(), point)
+            post(.mouseMoved, .left); post(.leftMouseDown, .left, clicks: again ? 2 : 1); post(.leftMouseUp, .left, clicks: again ? 2 : 1)
+        case "rclick":
+            post(.mouseMoved, .right); post(.rightMouseDown, .right); post(.rightMouseUp, .right)
+        default: return
+        }
+        // One fresh frame shortly after the action settles, so the phone sees the result.
+        if !controlFrameDue {
+            controlFrameDue = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+                self?.controlFrameDue = false
+                self?.capturePeek(force: true)
+            }
+        }
+    }
+
     func capturePeek(force: Bool = false) {
         let r = Remote.shared
-        guard r.on, r.approved, !peekBusy, Date().timeIntervalSince(peekLast) >= (force ? 2 : 9) else { return }
+        let gap: TimeInterval = controlling ? 0.7 : (force ? 2 : 9)
+        guard r.on, r.approved, !peekBusy, Date().timeIntervalSince(peekLast) >= gap else {
+            if controlling && peekBusy && !controlFrameDue {   // a capture was running: take the next one right after
+                controlFrameDue = true
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in self?.controlFrameDue = false; self?.capturePeek(force: true) }
+            }
+            return
+        }
         peekLast = Date()
         let day = Calendar.current.startOfDay(for: Date()).timeIntervalSince1970
         if UserDefaults.standard.double(forKey: "peekDay") != day {
@@ -3533,6 +3599,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             do {
                 let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
                 guard let display = content.displays.first else { throw NSError(domain: "Peek", code: 1) }
+                controlBounds = CGDisplayBounds(display.displayID)
                 // Leave out Island's own panel and the cursor so they never cover what is under them.
                 let own = content.applications.filter { $0.processID == ProcessInfo.processInfo.processIdentifier }
                 let filter = SCContentFilter(display: display, excludingApplications: own, exceptingWindows: [])
@@ -3556,7 +3623,9 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     return
                 }
                 UserDefaults.standard.set(used + outgoing, forKey: "peekBytes")
-                r.putPeek(["jpg": jpeg.base64EncodedString(), "used": used + outgoing])
+                var frame: [String: Any] = ["jpg": jpeg.base64EncodedString(), "used": used + outgoing]
+                if controlling { frame.merge(controlCursor()) { $1 }; frame["ctl"] = controlUntil.timeIntervalSince1970 * 1000 }
+                r.putPeek(frame)
             } catch {
                 let issue = error as NSError
                 let blocked = issue.domain == "com.apple.ScreenCaptureKit.SCStreamErrorDomain" && issue.code == -3801
@@ -3578,7 +3647,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         func live(_ id: Any?) -> Live? { model.live.first { $0.id == id as? String } }
         switch t {
         case "peek": capturePeek(force: c["force"] as? Bool ?? false)
-        case "peekStop": peekGeneration += 1; r.clearPeek()
+        case "peekStop": peekGeneration += 1; controlUntil = .distantPast; r.clearPeek()
+        case "ctl", "mv", "click", "rclick": controlCommand(t, c)
         case "hello": r.resend()
         case "open":
             model.remoteChat = c["id"] as? String
