@@ -397,10 +397,11 @@ function loadDraft(id) { const d = drafts[id] || {text: "", photos: []}; photos 
 function leaveChat(drop) { if (drop) delete drafts[chatId]; else keepDraft(); chatId = null; loadDraft(null); }
 function openChat(id) { keepDraft(); loadDraft(id); seenRows.clear(); riseFrom = 1; view = "chat"; chatId = id; shownChat = ""; $("msgs").dataset.seen = ""; send("open", {id}); }
 
-let shownView = "", introDone = false;
+let shownView = "", introDone = false, edge = null, edgeDone = false;
 function show(id) {
-  for (const v of ["vPair", "vWait", "vList", "vChat", "vPeek"]) $(v).classList.toggle("hide", v !== id);
+  for (const v of ["vPair", "vWait", "vList", "vChat", "vPeek"]) $(v).classList.toggle("hide", v !== id && !(edge?.on && v === "vList"));
   if (id === shownView) return;
+  if (edgeDone) { edgeDone = false; shownView = id; return; }   // the swipe already slid it in
   if (id === "vList" && !introDone) { introDone = true; shownView = id; requestAnimationFrame(intro); return; }
   const back = shownView === "vChat" && id === "vList"; shownView = id;
   $(id).animate([{transform: `translateX(${back ? -32 : 32}px)`, opacity: 0}, {transform: "none", opacity: 1}], {duration: 360, easing: "cubic-bezier(.2,.8,.2,1)"});
@@ -813,6 +814,42 @@ document.addEventListener("click", e => {
   }
   else if (t.dataset.ask) send("answer", {ask: t.dataset.ask, allow: t.dataset.allow === "1"});
 });
+// Swipe from the left edge of a chat to go back to Chats; the list peeks in underneath as you drag.
+const vC = $("vChat"), vL = $("vList");
+vC.addEventListener("touchstart", e => {
+  const p = e.touches[0];
+  if (composing || e.touches.length > 1 || p.clientX > 28) return;
+  edge = {x: p.clientX, y: p.clientY, t: e.timeStamp, dx: 0, v: 0, on: null};
+}, {passive: true});
+vC.addEventListener("touchmove", e => {
+  if (!edge) return;
+  const p = e.touches[0], dx = p.clientX - edge.x, dy = p.clientY - edge.y;
+  if (edge.on === null && Math.abs(dx) + Math.abs(dy) > 8) {
+    edge.on = dx > 0 && Math.abs(dx) > Math.abs(dy);
+    if (!edge.on) { edge = null; return; }
+    vL.classList.remove("hide"); vL.style.zIndex = 0; vC.style.zIndex = 1;
+    vC.style.background = "#08080a"; vC.style.boxShadow = "-12px 0 32px rgba(0,0,0,.5)";
+  }
+  if (!edge.on) return;
+  e.preventDefault();
+  const x = Math.max(0, dx), w = innerWidth;
+  edge.v = (x - edge.dx) / Math.max(1, e.timeStamp - edge.t); edge.t = e.timeStamp; edge.dx = x;
+  vC.style.transform = `translateX(${x}px)`;
+  vL.style.transform = `translateX(${-w * .3 * (1 - x / w)}px)`; vL.style.opacity = .4 + .6 * x / w;
+}, {passive: false});
+const edgeEnd = () => {
+  if (!edge) return;
+  const g = edge; edge = null; if (!g.on) return;
+  const w = innerWidth, go = g.dx > w * .35 || g.v > .5, ease = "cubic-bezier(.2,.8,.2,1)", ms = 280;
+  vC.animate([{transform: `translateX(${g.dx}px)`}, {transform: `translateX(${go ? w : 0}px)`}], {duration: ms, easing: ease});
+  vL.animate([{transform: vL.style.transform, opacity: vL.style.opacity}, {transform: `translateX(${go ? 0 : -w * .3}px)`, opacity: go ? 1 : .4}], {duration: ms, easing: ease});
+  vC.style.transform = `translateX(${go ? w : 0}px)`; vL.style.transform = go ? "" : `translateX(${-w * .3}px)`; vL.style.opacity = go ? "" : .4;
+  setTimeout(() => {
+    for (const el of [vC, vL]) el.style.transform = el.style.opacity = el.style.zIndex = el.style.background = el.style.boxShadow = "";
+    if (go) { edgeDone = true; $("back").onclick(); edgeDone = false; } else if (shownView !== "vList") vL.classList.add("hide");
+  }, ms);
+};
+vC.addEventListener("touchend", edgeEnd); vC.addEventListener("touchcancel", edgeEnd);
 $("back").onclick = () => { jump = null; compose(false); view = "list"; leaveChat(); send("close"); render(); };
 // Default for the + button, kept on this phone: Claude (default), Codex, or ask each time.
 const NEW_DEFS = {claude: "Claude", codex: "Codex", ask: "Ask each time"};
