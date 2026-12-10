@@ -132,7 +132,8 @@ const hash = new URLSearchParams(location.hash.slice(1));
 let pair = hash.get("c") && hash.get("k") ? {c: hash.get("c"), k: hash.get("k")} : JSON.parse(localStorage.getItem("islandPair") || "null");
 if (pair) localStorage.setItem("islandPair", JSON.stringify(pair));
 
-const b64 = { enc: buf => btoa(String.fromCharCode(...new Uint8Array(buf))),
+// Chunked: spreading a photo-sized array into fromCharCode blows Safari's argument limit.
+const b64 = { enc: buf => { const u = new Uint8Array(buf); let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); },
               dec: s => Uint8Array.from(atob(s), c => c.charCodeAt(0)),
               url: s => b64.dec(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)) };
 let key = null;
