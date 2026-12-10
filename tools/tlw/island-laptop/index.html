@@ -1,0 +1,173 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>island remote: laptop + icon</title>
+<style>
+:root{--o:#D97857;--t2:rgba(255,255,255,.62);--g:#4CDE78;--bg:#08080a;--card:#16161a;--ink:#fff;--muted:rgba(255,255,255,.62);--pink:#D97857;--line:rgba(255,255,255,.12)}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:#fff;font:400 16px/1.4 ui-rounded,-apple-system,system-ui,sans-serif;padding:40px 16px 64px}
+@media(min-width:1024px){html{zoom:.8}}
+main{max-width:1080px;margin:0 auto;display:flex;flex-direction:column;gap:64px}
+h1{font-size:38px;line-height:1}
+h2{font-size:24px;margin-bottom:8px}
+p.d{color:var(--t2);max-width:640px;margin-bottom:24px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:24px;align-items:stretch}
+.opt{min-width:0;background:var(--card);border-radius:21px;padding:24px;display:flex;flex-direction:column;gap:16px}
+.opt h3{font-size:24px}.opt p{color:var(--t2);font-size:15px}
+.ctl{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto}
+button{font:inherit;color:inherit;cursor:pointer;border:0}
+.b{height:44px;padding:0 16px;border-radius:13px;background:rgba(255,255,255,.12);font-weight:700;font-size:15px}
+.b.on{background:#fff;color:#08080a}
+.pick{height:44px;padding:0 24px;border-radius:13px;background:var(--o);color:#1a0d07;font-weight:700;font-size:15px}
+/* phone stage */
+.phone{position:relative;width:100%;max-width:300px;height:420px;margin:0 auto;border-radius:34px;background:#000;border:2px solid #222;overflow:hidden}
+.phone .isl{position:absolute;top:12px;left:50%;width:88px;height:24px;margin-left:-44px;border-radius:13px;background:#000;box-shadow:0 0 0 1px #1a1a1a}
+.home{position:absolute;inset:56px 16px 16px;display:flex;flex-direction:column;align-items:center;gap:8px}
+.slot{width:120px;height:120px;display:grid;place-items:center}
+.mname{font-size:24px;font-weight:700}.msub{font-size:15px;color:var(--t2)}
+.rest{width:100%;display:flex;flex-direction:column;gap:8px;margin-top:16px}
+.rest i{display:block;height:44px;border-radius:13px;background:rgba(255,255,255,.08)}
+/* the laptop (same drawing as the lid toast) */
+.lap{color:#fff;overflow:visible}
+.lap .lidg{transform-box:view-box;transform-origin:12px 16px;transition:transform .6s cubic-bezier(.3,1.4,.5,1)}
+.lap .scr{transform-box:view-box;transform-origin:12px 16px;transition:transform .6s cubic-bezier(.3,1.4,.5,1),opacity .4s}
+.closed .lap .lidg,.closed .lap .scr{transform:scaleY(.16)}.closed .lap .scr{opacity:0}
+.flyer{position:absolute;left:50%;top:45%;width:180px;height:180px;margin:-90px 0 0 -90px;display:grid;place-items:center}
+.bloom{position:absolute;left:50%;top:45%;width:300px;height:300px;margin:-150px 0 0 -150px;border-radius:50%;background:radial-gradient(closest-side,rgba(217,120,87,.4),rgba(217,120,87,.1) 55%,transparent);opacity:0;pointer-events:none}
+/* icons */
+.icons{display:flex;gap:24px;align-items:flex-end;flex-wrap:wrap}
+.ic{background:var(--o);border-radius:22.5%;display:grid;place-items:center;position:relative}
+.ic .p{background:#000;border-radius:999px}
+.cap{font-size:12px;color:var(--t2);text-align:center;margin-top:8px}
+.stats{width:100%;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}
+.st{background:rgba(255,255,255,.08);border-radius:13px;padding:8px 12px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.st small{font-size:12px;color:var(--t2);white-space:nowrap}.st b{font-size:15px}
+.st .bar{height:5px;border-radius:3px;background:rgba(255,255,255,.18);overflow:hidden;margin:4px 0}.st .bar i{display:block;height:100%;border-radius:3px}
+.st svg.bat{display:block;width:40px;height:20px;overflow:visible}
+.homescreen{display:grid;grid-template-columns:repeat(4,48px);gap:16px;padding:16px;justify-content:center;border-radius:21px;background:linear-gradient(160deg,#2a2440,#141a2c)}
+.homescreen .g{width:48px;height:48px;border-radius:13px;background:rgba(255,255,255,.14)}
+</style></head>
+<body data-multi>
+<main>
+<header><h1>island remote: laptop + icon</h1></header>
+
+<section>
+<h2>Landing page</h2>
+<p class="d">The realistic 3D Mac is replaced by the same line laptop from the lid animation. Lid open = screen glows orange, lid closed = the lid folds down onto the base. The Battery tile now uses the battery from the charging animation instead of a bar.</p>
+<div class="row">
+  <div class="opt">
+    <div class="phone" id="land"><span class="isl"></span><div class="home"><div class="slot"></div><div class="mname">MacBook Pro</div><div class="msub" data-sub></div><div class="stats" id="stats"></div><div class="rest"><i></i><i></i></div></div></div>
+    <div class="ctl"><button class="b" data-bat="58">58% on battery</button><button class="b" data-bat="c">Charging</button><button class="b" data-bat="15">15% low</button></div>
+    <div class="ctl" style="margin-top:0"><button class="b on" data-land="open">Lid open</button><button class="b" data-land="closed">Lid closed</button><button class="pick" data-pick="Landing: line laptop" data-pick-group="land">Pick this</button></div>
+  </div>
+</div>
+</section>
+
+<section>
+<h2>Intro on app open</h2>
+<p class="d">Now it never opens and then closes. Try each with the Mac's lid open and closed.</p>
+<div class="row">
+  <div class="opt">
+    <h3>A. Lid folds down</h3>
+    <p>Laptop appears open and lit in the middle. If the Mac's lid is closed, the lid folds down. Then it settles into its spot.</p>
+    <div class="phone" id="iA"><span class="isl"></span><div class="bloom"></div><div class="home"><div class="slot"></div><div class="mname">MacBook Pro</div><div class="msub" data-sub></div><div class="rest"><i></i><i></i><i></i></div></div></div>
+    <div class="ctl"><button class="b" data-play="A">Replay</button><button class="pick" data-pick="Intro A: lid folds down" data-pick-group="intro">Pick A</button></div>
+  </div>
+  <div class="opt">
+    <h3>B. Drops down</h3>
+    <p>Laptop drops down from above into its spot, already in the real lid state, and lands with a small bounce. No lid motion.</p>
+    <div class="phone" id="iB"><span class="isl"></span><div class="home"><div class="slot"></div><div class="mname">MacBook Pro</div><div class="msub" data-sub></div><div class="rest"><i></i><i></i><i></i></div></div></div>
+    <div class="ctl"><button class="b" data-play="B">Replay</button><button class="pick" data-pick="Intro B: drops down" data-pick-group="intro">Pick B</button></div>
+  </div>
+</div>
+<div class="ctl" style="margin-top:24px"><button class="b" data-mac="open">Mac lid open</button><button class="b on" data-mac="closed">Mac lid closed</button></div>
+</section>
+
+<section>
+<h2>App icon</h2>
+<p class="d">Orange tile with a black island in the middle.</p>
+<div class="row">
+  <div class="opt">
+    <h3>A. Slim island</h3>
+    <div class="icons"><div><div class="ic" style="width:120px;height:120px"><span class="p" style="width:64px;height:20px"></span></div><div class="cap">120</div></div><div><div class="ic" style="width:60px;height:60px"><span class="p" style="width:32px;height:10px"></span></div><div class="cap">60</div></div></div>
+    <div class="ctl"><button class="pick" data-pick="Icon A: slim island" data-pick-group="icon">Pick A</button></div>
+  </div>
+  <div class="opt">
+    <h3>B. Bold island</h3>
+    <div class="icons"><div><div class="ic" style="width:120px;height:120px"><span class="p" style="width:76px;height:28px"></span></div><div class="cap">120</div></div><div><div class="ic" style="width:60px;height:60px"><span class="p" style="width:38px;height:14px"></span></div><div class="cap">60</div></div></div>
+    <div class="ctl"><button class="pick" data-pick="Icon B: bold island" data-pick-group="icon">Pick B</button></div>
+  </div>
+  <div class="opt">
+    <h3>On the home screen</h3>
+    <div class="homescreen"><span class="g"></span><span class="g"></span><div class="ic" style="width:48px;height:48px;border-radius:13px"><span class="p" style="width:28px;height:10px"></span></div><span class="g"></span><span class="g"></span><span class="g"></span><span class="g"></span><span class="g"></span></div>
+  </div>
+</div>
+</section>
+</main>
+<script>
+const LAP = `<svg class="lap" width="96" height="96" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect class="scr" x="5.5" y="6.5" width="13" height="8" rx="1" fill="#D97857" fill-opacity=".35" stroke="none"/><rect class="lidg" x="4" y="5" width="16" height="11" rx="2"/><path d="M2 19h20"/></svg>`;
+let mac = "closed";
+function batSVG(pct, charging) {
+  const col = charging ? "#4CDE78" : pct <= 20 ? "#FF6B5C" : "#fff", w = Math.max(1, 14 * pct / 100);
+  return `<svg class="bat" viewBox="2 7 21 10" fill="none" aria-hidden="true"><rect x="2.6" y="7.6" width="17.4" height="8.8" rx="2.2" stroke="#fff" stroke-width="1.2"/><rect x="21" y="10" width="1.5" height="4" rx=".75" fill="#fff"/><rect x="4" y="9" width="${w}" height="6" rx="1" fill="${col}"/>`
+    + (charging ? `<path d="M12 8.6 8.6 12.6h2.6l-.8 2.8 3.4-4h-2.6z" fill="#fff" stroke="#16161a" stroke-width=".7" stroke-linejoin="round"/>` : "") + `</svg>`;
+}
+function stats(b) {
+  const charging = b === "c", pct = charging ? 72 : +b;
+  document.querySelectorAll("[data-bat]").forEach(x => x.classList.toggle("on", x.dataset.bat === b));
+  const tile = (l, v, p, sub) => `<div class="st"><small>${l}</small><b>${v}</b><span class="bar"><i style="width:${p}%;background:#D97857"></i></span><small>${sub}</small></div>`;
+  document.getElementById("stats").innerHTML = `<div class="st"><small>Battery</small><b>${pct}%</b>${batSVG(pct, charging)}<small>${charging ? "charging" : "on battery"}</small></div>` + tile("Session", "34%", 34, "2h 10m") + tile("Week", "61%", 61, "3d 4h");
+}
+stats("58");
+const setState = (ph, s) => { ph.classList.toggle("closed", s === "closed"); ph.querySelector("[data-sub]").textContent = "Always On · lid " + s; };
+document.querySelectorAll(".slot").forEach(s => s.innerHTML = LAP);
+setState(document.getElementById("land"), "open");
+const wait = ms => new Promise(r => setTimeout(r, ms)), f = {fill: "forwards"};
+const ease = "cubic-bezier(.3,1.15,.5,1)";
+function prep(ph) {
+  ph.getAnimations({subtree: true}).forEach(a => a.cancel());
+  ph.querySelector(".flyer")?.remove();
+  setState(ph, mac);
+  const slot = ph.querySelector(".slot"), pieces = [...ph.querySelectorAll(".mname,.msub,.rest")];
+  slot.style.opacity = 0; pieces.forEach(p => p.style.opacity = 0);
+  return {slot, pieces};
+}
+function rise(pieces) { pieces.forEach((p, i) => p.animate([{opacity: 0, transform: "translateY(16px)"}, {opacity: 1, transform: "none"}], {duration: 500, delay: i * 60, easing: "cubic-bezier(.2,.8,.2,1)", ...f})); }
+async function playA() {
+  const ph = document.getElementById("iA"), {slot, pieces} = prep(ph);
+  const fl = document.createElement("div"); fl.className = "flyer"; fl.innerHTML = LAP.replace('width="96" height="96"', 'width="160" height="160"');
+  ph.classList.remove("closed"); ph.append(fl);
+  const scr = fl.querySelector(".scr"), lid = fl.querySelector(".lidg"), bloom = ph.querySelector(".bloom");
+  scr.style.transition = lid.style.transition = "none"; scr.style.opacity = 0;
+  await fl.animate([{opacity: 0, transform: "translateY(16px)"}, {opacity: 1, transform: "none"}], {duration: 400, easing: "ease-out", ...f}).finished;
+  scr.animate([{opacity: 0}, {opacity: 1}], {duration: 500, ...f});
+  bloom.animate([{opacity: 0, transform: "scale(.6)"}, {opacity: 1, transform: "none"}], {duration: 600, easing: "ease-out", ...f});
+  await wait(700);
+  if (mac === "closed") {
+    bloom.animate([{opacity: 1}, {opacity: 0}], {duration: 500, ...f});
+    scr.animate([{opacity: 1}, {opacity: 0}], {duration: 400, ...f});
+    await Promise.all([lid, scr].map(el => el.animate([{transform: "scaleY(1)"}, {transform: "scaleY(.16)"}], {duration: 700, easing: "cubic-bezier(.5,0,.3,1.3)", ...f}).finished));
+    await wait(250);
+  } else bloom.animate([{opacity: 1}, {opacity: 0}], {duration: 700, ...f});
+  setState(ph, mac);
+  const a = slot.getBoundingClientRect(), b = fl.getBoundingClientRect(), z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+  const k = 96 / 160, dx = (a.left + a.width / 2 - b.left - b.width / 2) / z, dy = (a.top + a.height / 2 - b.top - b.height / 2) / z;
+  await fl.animate([{transform: "none"}, {transform: `translate(${dx}px,${dy}px) scale(${k})`}], {duration: 700, easing: "cubic-bezier(.7,0,.2,1)", ...f}).finished;
+  slot.style.opacity = ""; fl.remove(); rise(pieces);
+}
+async function playB() {
+  const ph = document.getElementById("iB"), {slot, pieces} = prep(ph);
+  slot.style.opacity = "";
+  await slot.animate([{opacity: 0, transform: "translateY(-120px)"}, {opacity: 1, transform: "translateY(0)", offset: .7}, {transform: "translateY(-8px)", offset: .85}, {transform: "none"}], {duration: 900, easing: "cubic-bezier(.4,0,.6,1)", ...f}).finished;
+  rise(pieces);
+}
+document.addEventListener("click", e => {
+  const bt = e.target.closest("[data-bat]"); if (bt) stats(bt.dataset.bat);
+  const l = e.target.closest("[data-land]"), m = e.target.closest("[data-mac]"), p = e.target.closest("[data-play]");
+  if (l) { document.querySelectorAll("[data-land]").forEach(x => x.classList.toggle("on", x === l)); setState(document.getElementById("land"), l.dataset.land); }
+  if (m) { mac = m.dataset.mac; document.querySelectorAll("[data-mac]").forEach(x => x.classList.toggle("on", x === m)); playA(); playB(); }
+  if (p) (p.dataset.play === "A" ? playA : playB)();
+});
+playA(); playB();
+</script>
+<script>window.TLW_CONFIDENCE={score:7,holds:"Guessing what 'pababa' means (lid folding down vs the laptop dropping down), so both are shown",next:"Build your picks into island-remote/index.html and regenerate icon.png / icon-512.png"}</script>
+<script src="/tlw.js"></script>
+</body></html>
