@@ -1732,6 +1732,7 @@ final class Coding: ObservableObject {
     @Published var outbox: [Sent] = []   // shown at once, until the transcript has it
     var peeking = false   // opened by a reply while hidden; hides again after
     @Published var shut = true   // tucked at the notch until pointed at
+    @Published var mini = UserDefaults.standard.bool(forKey: "islandMini") { didSet { UserDefaults.standard.set(mini, forKey: "islandMini") } }   // double-click the notch: tucked strip keeps only the icons and session %
     var hoverTicks = 0, awayTicks = 0, rested = true   // rested: the pointer has left since the island was last tucked by a click
     @Published var failed = false
     @Published var shown = false
@@ -2726,6 +2727,14 @@ struct CodingView: View {
         model.peeking = false   // first: closing the chat must not hide it a second time
         model.composing = nil
         model.picker = nil
+        // The second click of a double-click: stay tucked and switch the strip between full and mini.
+        if NSApp.currentEvent?.clickCount ?? 1 >= 2 {
+            model.shut = true
+            model.peeking = false
+            model.rested = false
+            model.mini.toggle()
+            return
+        }
         model.shut.toggle()
         model.peeking = !model.shut
         if model.shut { model.rested = false }   // stays tucked until the pointer comes back
@@ -2952,7 +2961,9 @@ struct CodingView: View {
     static let tallest: CGFloat = 420   // most height one message may take
     func rowHeight(_ reply: Reply) -> CGFloat { min(textSize(reply, width - (pinned ? 136 : 104)).height.rounded(.up) + 4, Self.tallest) + (pinned ? 58 : 44) + (model.composing == reply.id ? composer : 0) }
 
-    var width: CGFloat { !model.shown ? notch.width : notch.width + Self.wing * 2 }
+    var mini: Bool { model.mini && model.shut }
+    var wing: CGFloat { mini ? 96 : Self.wing }
+    var width: CGFloat { !model.shown ? notch.width : notch.width + wing * 2 }
     var height: CGFloat {
         if !model.shown { return notch.height }
         if model.shut { return strip }
@@ -3021,17 +3032,19 @@ struct CodingView: View {
                 HStack(spacing: 0) {
                     HStack(spacing: 6) {
                         providerSwitch
-                        Text(Self.clock.string(from: model.now))
-                            .font(.system(size: 12, weight: .bold, design: .rounded))
-                            .monospacedDigit().foregroundStyle(.white).lineLimit(1)
-                            .padding(.leading, 4)
+                        if !mini {
+                            Text(Self.clock.string(from: model.now))
+                                .font(.system(size: 12, weight: .bold, design: .rounded))
+                                .monospacedDigit().foregroundStyle(.white).lineLimit(1)
+                                .padding(.leading, 4)
+                        }
                     }
                     .padding(.leading, 16)   // same margin as the right side, so the strip looks centred
-                    .frame(width: Self.wing, alignment: .leading)
+                    .frame(width: wing, alignment: .leading)
                     Spacer(minLength: 0)
                     HStack(spacing: 10) {
                         // Stays mounted while tucked, so both buttons ride the spring instead of popping in.
-                        if chips.isEmpty {
+                        if chips.isEmpty && !mini {
                             HStack(spacing: 10) {
                                 if !model.codexSelected {
                                     Button(action: recent) {
@@ -3059,19 +3072,23 @@ struct CodingView: View {
                             .allowsHitTesting(dropped).accessibilityHidden(!dropped)
                         }
                         // Tucked, the cards are hidden: one light per session says how they are doing.
-                        if model.shut {
+                        if model.shut && !mini {
                             HStack(spacing: 4) {
                                 ForEach(Array(chips.prefix(5))) { chip in
                                     Circle().fill(chip.busy ? claudeOrange : chip.color).frame(width: 6, height: 6)
                                 }
                             }
                         }
-                        meter(countdown(limits.first { $0.kind == "session" }), limits.first { $0.kind == "session" })
-                        meter(countdown(limits.first { $0.kind == "weekly_all" }, full: "7d"), limits.first { $0.kind == "weekly_all" }, bar: false)
-                        batteryView
+                        if mini {
+                            meter("", limits.first { $0.kind == "session" })
+                        } else {
+                            meter(countdown(limits.first { $0.kind == "session" }), limits.first { $0.kind == "session" })
+                            meter(countdown(limits.first { $0.kind == "weekly_all" }, full: "7d"), limits.first { $0.kind == "weekly_all" }, bar: false)
+                            batteryView
+                        }
                     }
                         .padding(.trailing, 16)
-                        .frame(width: Self.wing, alignment: .trailing)
+                        .frame(width: wing, alignment: .trailing)
                 }
                 .frame(width: width, height: strip)
 
