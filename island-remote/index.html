@@ -182,6 +182,29 @@ html{-webkit-text-size-adjust:100%}
 .center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:0 16px}
 .center h1{font-size:24px}
 .center p{color:var(--t2);max-width:320px}
+/* 5-hour limit refreshed: full-screen moment, tap or wait to close. */
+.fresh{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;
+  padding:calc(var(--st) + 24px) calc(var(--sr) + 24px) calc(var(--sb) + 24px) calc(var(--sl) + 24px);text-align:center;
+  background:radial-gradient(70% 45% at 50% 42%,rgba(217,120,87,.32),transparent 70%),#08080a;animation:frIn .4s ease-out both}
+.fresh.out{animation:frOut .35s ease-in both}
+@keyframes frIn{from{opacity:0;transform:scale(1.06)}}@keyframes frOut{to{opacity:0;transform:scale(.96)}}
+.fresh .orb{position:relative;width:200px;height:200px;margin-bottom:24px}
+.fresh svg.ringv{width:200px;height:200px;transform:rotate(-90deg)}
+.fresh .ringv circle{fill:none;stroke-width:12;stroke-linecap:round}
+.fresh .ringv .tr{stroke:rgba(217,120,87,.2)}
+.fresh .ringv .fl{stroke:var(--o);stroke-dasharray:540;stroke-dashoffset:var(--from);animation:frFill 1.6s .5s cubic-bezier(.6,0,.2,1) forwards;filter:drop-shadow(0 0 12px rgba(217,120,87,.7))}
+@keyframes frFill{to{stroke-dashoffset:0}}
+.fresh .mid{position:absolute;inset:0;display:grid;place-items:center}
+.fresh .mid svg{color:var(--o);animation:frSpin 1.6s .5s cubic-bezier(.6,0,.2,1) both,frGone .3s 2.1s forwards;grid-area:1/1}
+.fresh .mid b{grid-area:1/1;font-size:42px;font-weight:800;color:var(--o);opacity:0;animation:frPop .5s 2.2s cubic-bezier(.3,1.6,.5,1) forwards}
+@keyframes frSpin{to{transform:rotate(720deg)}}@keyframes frGone{to{opacity:0;transform:scale(.3)}}
+@keyframes frPop{from{opacity:0;transform:scale(.3)}to{opacity:1;transform:none}}
+.fresh .wave{position:absolute;inset:0;border-radius:50%;border:2px solid var(--o);opacity:0;animation:ring 1.4s 2.1s ease-out 3}
+.fresh .wave+.wave{animation-delay:2.5s}
+.fresh h2{font-size:26px;font-weight:700;opacity:0;animation:frUp .5s 2.3s ease-out forwards}
+.fresh p{font-size:16px;color:var(--t2);max-width:320px;opacity:0;animation:frUp .5s 2.5s ease-out forwards}
+.fresh small{position:absolute;bottom:calc(var(--sb) + 24px);font-size:13px;color:var(--t2);opacity:0;animation:frUp .5s 3s ease-out forwards}
+@keyframes frUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
 </style>
 </head>
 <body>
@@ -351,8 +374,27 @@ function blocks(text) {
 function rich(s) { return esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`([^`\n]+)`/g, "<code>$1</code>"); }
 
 const ktok = n => n < 1000 ? `${n}` : `${(n / 1000).toFixed(1)}k`;
+// 5-hour limit refreshed: the Mac publishes {at, sub, was}. Play once per event, only if it is recent.
+function freshCheck(st) {
+  const r = st?.refreshed; if (!r?.at || Date.now() - r.at > 30 * 60000) return;
+  if (+(localStorage.freshSeen || 0) >= r.at || document.querySelector(".fresh")) return;
+  localStorage.freshSeen = r.at;
+  const el = document.createElement("div");
+  el.className = "fresh";
+  el.style.setProperty("--from", Math.round(540 * Math.min(1, Math.max(0, (r.was ?? 92) / 100))));
+  el.innerHTML = `<div class="orb"><i class="wave"></i><i class="wave"></i>
+    <svg class="ringv" viewBox="0 0 200 200"><circle class="tr" cx="100" cy="100" r="86"/><circle class="fl" cx="100" cy="100" r="86"/></svg>
+    <div class="mid"><svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg><b>100%</b></div></div>
+    <h2>5-hour limit refreshed</h2><p>${esc(r.sub || "")}</p><small>Tap to close</small>`;
+  const close = () => { if (el.classList.contains("out")) return; el.classList.add("out"); setTimeout(() => el.remove(), 360); };
+  el.addEventListener("click", close);
+  setTimeout(close, 8000);
+  document.body.appendChild(el);
+  play("done");
+}
 function render() {
   const st = box.state;
+  freshCheck(st);
   $("waitSync").classList.toggle("hide", !!st);
   if (!st) { show("vWait"); $("waitTitle").textContent = "Connecting"; $("waitText").textContent = "Reaching the island on your Mac…"; return; }
   if (st.on === false) { show("vWait"); $("waitTitle").textContent = "Remote is off"; $("waitText").textContent = "Turn it on from the island on your Mac (phone icon in full screen)."; return; }

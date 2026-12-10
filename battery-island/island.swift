@@ -1,6 +1,7 @@
 // Dynamic Island style battery and Claude reply alerts. Islands on screen at once stack downwards.
 // Usage: island low|full|charged|plug|unplug [percent]   (percent defaults to the real battery level)
 //        island buds-on|buds-off ["ULT WEAR"]   (headphones connected / disconnected, from tools/ultwear-key)
+//        island refresh "subtitle" [percent used before]   (the 5-hour Claude limit just reset)
 //        island reply "TITLE" "message" [folder] [session]   (Claude reply alert, see bling/on_stop.py)
 //        island coding   (stays on the notch with Claude usage; replies open inside it. Started by the
 //                         "Coding mode" switch in the claude-usage VS Code panel)
@@ -77,6 +78,9 @@ let budsOn = mode == "buds-on"
 let budsName = args.count > 2 ? args[2] : "ULT WEAR"
 let compact = isPlug || mode == "unplug" || isBuds
 let isReply = mode == "reply"
+let isRefresh = mode == "refresh"
+let refreshSub = isRefresh && args.count > 2 ? args[2] : ""
+let refreshWas = isRefresh && args.count > 3 ? Double(args[3]) ?? 100 : 100
 let replyTitle = args.count > 2 ? args[2] : "CLAUDE REPLIED!"
 let replyText = args.count > 3 ? args[3] : "New response."
 let replyFolder = args.count > 4 ? args[4] : ""
@@ -151,6 +155,7 @@ let soundPath: String? = {
     case "low": return encore("Rattle")
     case "full": return tones + "Modern/Circles.m4r"
     case "charged": return encore("Milestone")
+    case "refresh": return mac("Glass")
     default: return nil
     }
 }()
@@ -334,7 +339,7 @@ struct ReplyRow: View {
 final class Model: ObservableObject {
     @Published var open = false
     @Published var shown = false
-    @Published var fill: CGFloat = isPlug || mode != "unplug" ? 0 : 1
+    @Published var fill: CGFloat = isRefresh ? CGFloat(max(0, 100 - refreshWas)) / 100 : isPlug || mode != "unplug" ? 0 : 1
     @Published var pop = false
     @Published var pulse = false
     @Published var zoom = false
@@ -346,7 +351,7 @@ struct IslandView: View {
     let notch: CGSize
     let close: () -> Void
 
-    var accent: Color { isLow ? Color(red: 1.0, green: 0.42, blue: 0.36) : Color(red: 0.30, green: 0.87, blue: 0.47) }
+    var accent: Color { isRefresh ? claudeOrange : isLow ? Color(red: 1.0, green: 0.42, blue: 0.36) : Color(red: 0.30, green: 0.87, blue: 0.47) }
     var width: CGFloat { model.open ? (compact ? notch.width + (isBuds ? 300 : 240) : 400) : notch.width }   // buds: room for "Disconnected"
     var inset: CGFloat { model.floating ? 0 : notch.height }
     var height: CGFloat { model.open ? (compact ? inset + (model.floating ? 36 : 4) : inset + (isReply ? 96 : 80)) : notch.height }
@@ -377,14 +382,15 @@ struct IslandView: View {
                                 Circle().trim(from: 0, to: model.fill)
                                     .stroke(accent, style: StrokeStyle(lineWidth: 5, lineCap: .round))
                                     .rotationEffect(.degrees(-90))
-                                Image(systemName: isCharged ? "checkmark" : isLow ? "bolt.fill" : "powerplug.fill")
+                                Image(systemName: isRefresh ? "arrow.clockwise" : isCharged ? "checkmark" : isLow ? "bolt.fill" : "powerplug.fill")
                                     .font(.system(size: 18, weight: .bold))
                                     .foregroundStyle(accent)
                                     .scaleEffect(isCharged && !model.pop ? 0.2 : 1)
+                                    .rotationEffect(.degrees(isRefresh && model.pop ? 360 : 0))
                             }
                             .frame(width: 48, height: 48)
                             .background {
-                                if isCharged {   // ripples while it is still plugged in
+                                if isCharged || isRefresh {   // ripples while it is still plugged in
                                     Circle().stroke(accent, lineWidth: 2)
                                         .scaleEffect(model.pulse ? 1.5 : 1)
                                         .opacity(model.pulse ? 0 : 0.8)
@@ -392,15 +398,15 @@ struct IslandView: View {
                             }
 
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(isCharged ? "Fully charged" : isLow ? "Please charge now" : "Remove the charger")
+                                Text(isRefresh ? "5-hour limit refreshed" : isCharged ? "Fully charged" : isLow ? "Please charge now" : "Remove the charger")
                                     .font(.system(size: 16, weight: .semibold, design: .rounded))
                                     .foregroundStyle(.white)
-                                Text(isCharged ? "Safe to unplug now" : isLow ? "Battery is running low" : "Charged enough")
+                                Text(isRefresh ? refreshSub : isCharged ? "Safe to unplug now" : isLow ? "Battery is running low" : "Charged enough")
                                     .font(.system(size: 13, weight: .medium, design: .rounded))
                                     .foregroundStyle(.white.opacity(0.62))
                             }
                             Spacer(minLength: 8)
-                            Text("\(percent)%")
+                            Text(isRefresh ? "100%" : "\(percent)%")
                                 .font(.system(size: 26, weight: .bold, design: .rounded))
                                 .monospacedDigit()
                                 .foregroundStyle(accent)
@@ -494,7 +500,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         after(0.30) {
             withAnimation(.easeOut(duration: 0.3)) { self.model.shown = true }
-            withAnimation(.easeInOut(duration: 0.9)) { self.model.fill = CGFloat(percent) / 100 }
+            withAnimation(.easeInOut(duration: isRefresh ? 1.4 : 0.9)) { self.model.fill = isRefresh ? 1 : CGFloat(percent) / 100 }
         }
         after(0.45) {
             withAnimation(.spring(response: 0.4, dampingFraction: 0.45)) { self.model.pop = true }
@@ -505,7 +511,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         after(0.9) {
             withAnimation(.easeOut(duration: 1.3).repeatCount(4, autoreverses: false)) { self.model.pulse = true }
         }
-        var left = isReply ? 6.0 : compact ? 2.8 : 7.0   // only counts down while the pointer is elsewhere
+        var left = isReply ? 6.0 : compact ? 2.8 : isRefresh ? 9.0 : 7.0   // only counts down while the pointer is elsewhere
         Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] timer in
             guard let self = self else { return }
             let mouse = NSEvent.mouseLocation, frame = self.panel.frame
@@ -3275,7 +3281,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 self.model.refreshCodexUsage()
             }
             if ticks % 20 == 0, let data = files.contents(atPath: blingDir + "/usage.json"),
-               let usage = try? JSONDecoder().decode(Usage.self, from: data) { self.model.usage = usage }
+               let usage = try? JSONDecoder().decode(Usage.self, from: data) { self.model.usage = usage; self.checkRefresh(usage) }
             if ticks % 4 == 0 {
                 self.readLive()
                 self.refreshHistory()
@@ -3453,10 +3459,19 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var peekLast = Date.distantPast
     private var peekGeneration = 0
     private let peekDailyBytes = 80_000_000   // leaves room below Spark's daily download limit
+    private func peekTrace(_ message: String) {
+        let path = "/tmp/island-peek-debug.log"
+        let line = "\(Date()) \(message)\n"
+        if let handle = FileHandle(forWritingAtPath: path) {
+            handle.seekToEndOfFile(); handle.write(Data(line.utf8)); handle.closeFile()
+        } else { try? line.write(toFile: path, atomically: true, encoding: .utf8) }
+    }
 
     func capturePeek(force: Bool = false) {
+        peekTrace("capture requested")
         let r = Remote.shared
         guard r.on, r.approved, !peekBusy, Date().timeIntervalSince(peekLast) >= (force ? 2 : 9) else { return }
+        peekTrace("capture accepted")
         peekLast = Date()
         let day = Calendar.current.startOfDay(for: Date()).timeIntervalSince1970
         if UserDefaults.standard.double(forKey: "peekDay") != day {
@@ -3473,7 +3488,9 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         Task { @MainActor in
             defer { peekBusy = false }
             do {
+                peekTrace("listing displays")
                 let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+                peekTrace("displays listed: \(content.displays.count)")
                 guard let display = content.displays.first else { throw NSError(domain: "Peek", code: 1) }
                 let filter = SCContentFilter(display: display, excludingWindows: [])
                 let config = SCStreamConfiguration()
@@ -3481,6 +3498,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 config.width = Int(Double(display.width) * scale)
                 config.height = Int(Double(display.height) * scale)
                 let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
+                peekTrace("image captured")
                 let bitmap = NSBitmapImageRep(cgImage: image)
                 var jpeg: Data?
                 for quality in [0.55, 0.4, 0.28] {
@@ -3495,8 +3513,10 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     return
                 }
                 UserDefaults.standard.set(used + outgoing, forKey: "peekBytes")
+                peekTrace("publishing frame")
                 r.putPeek(["jpg": jpeg.base64EncodedString(), "used": used + outgoing])
             } catch {
+                peekTrace("capture error: \(error)")
                 if generation == peekGeneration { r.putPeek(["error": "Allow Screen Recording for Island on your Mac, then restart it.", "used": used]) }
             }
         }
@@ -3622,6 +3642,33 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
     }
 
+    // The 5-hour window reset after being used: island on the Mac, push + full-screen animation on the phone.
+    // Only when it was used before (percent > 0), so an idle window never pings. ~/bling/refresh-test fires it once for testing.
+    var refreshed: [String: Any]?
+    func checkRefresh(_ usage: Usage) {
+        guard let session = usage.limits.first(where: { $0.kind == "session" }) else { return }
+        let defaults = UserDefaults.standard, key = "islandLastSessionPercent"
+        let was = defaults.object(forKey: key) as? Double ?? 0
+        defaults.set(session.percent, forKey: key)
+        let test = FileManager.default.fileExists(atPath: blingDir + "/refresh-test")
+        if test { try? FileManager.default.removeItem(atPath: blingDir + "/refresh-test") }
+        guard test || (was >= 5 && session.percent <= 2) else { return }
+        var sub = "Fresh 5 hours to use"
+        if let week = usage.limits.first(where: { $0.kind == "weekly_all" }) {
+            let left = Int(((week.resetsAt ?? 0) / 1000 - Date().timeIntervalSince1970).rounded())
+            let d = left / 86400, h = left % 86400 / 3600, m = left % 3600 / 60
+            let when = left <= 0 ? "" : d > 0 ? "\(d)d \(h)h" : h > 0 ? "\(h)h \(m)m" : "\(m)m"
+            sub = "Weekly: \(Int(week.percent.rounded()))% used" + (when.isEmpty ? "" : ", resets in " + when)
+        }
+        let island = Process()
+        island.executableURL = URL(fileURLWithPath: Bundle.main.executablePath!)
+        island.arguments = ["refresh", sub, String(Int(test ? max(was, 92) : was))]
+        try? island.run()
+        WebPush.send(title: "5-hour limit refreshed", body: sub, tag: "limit-refresh")
+        refreshed = ["at": Int(Date().timeIntervalSince1970 * 1000), "sub": sub, "was": test ? max(was, 92) : was]
+        publishRemote()
+    }
+
     func publishRemote() {
         let r = Remote.shared
         guard r.on, r.channel != nil else { return }
@@ -3640,7 +3687,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                             ["id": $0.id, "name": $0.name, "state": $0.state, "detail": $0.detail, "shells": $0.shells ?? 0, "ctx": contextTokens($0.transcript)] },
                         "asks": asks, "tlw": tlwLink() ?? "",
                         // Usage windows as the strip shows them (5-hour, weekly): percent used and when each resets (ms).
-                        "limits": (model.usage?.limits ?? []).prefix(3).map { ["label": $0.label, "percent": $0.percent, "resets": $0.resetsAt ?? 0] }])
+                        "limits": (model.usage?.limits ?? []).prefix(3).map { ["label": $0.label, "percent": $0.percent, "resets": $0.resetsAt ?? 0] },
+                        "refreshed": refreshed ?? [:]])
         // The chat open on the phone, re-read whenever its transcript changes.
         guard let id = model.remoteChat, let l = model.live.first(where: { $0.id == id }) else { return }
         let changed = (try? FileManager.default.attributesOfItem(atPath: l.transcript))?[.modificationDate] as? Date ?? .distantPast
