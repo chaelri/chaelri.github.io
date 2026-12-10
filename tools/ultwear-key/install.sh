@@ -6,7 +6,7 @@ APP=~/Applications/UltWearKey.app
 mkdir -p "$APP/Contents/MacOS"
 cp Info.plist "$APP/Contents/"
 swiftc -O main.swift -o "$APP/Contents/MacOS/UltWearKey"
-codesign --force -s - "$APP"
+codesign --force -s "Charlie Local Signing" "$APP" 2>/dev/null || codesign --force -s - "$APP"   # fixed cert = Bluetooth Allow survives rebuilds
 PL=~/Library/LaunchAgents/com.charlie.ultwearkey.plist
 cat > "$PL" <<P
 <?xml version="1.0" encoding="UTF-8"?>
