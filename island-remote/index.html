@@ -158,6 +158,16 @@ html{-webkit-text-size-adjust:100%}
 .photo{width:44px;height:44px;border-radius:13px;background:rgba(255,255,255,.12);display:grid;place-items:center;color:var(--o);font-size:21px;flex:none}
 .thumbs{display:flex;gap:8px;flex:none;padding-bottom:8px}.thumbs:empty{display:none}
 .thumbs img{width:56px;height:56px;object-fit:cover;border-radius:13px}
+.thumb{position:relative;flex:none}.thumb img{display:block}
+.thumb .x{position:absolute;top:-8px;right:-8px;width:24px;height:24px;border-radius:50%;background:#2c2c30;color:#fff;font-size:12px;display:grid;place-items:center;border:2px solid #000}
+.pics img{cursor:zoom-in}
+/* full-size photo viewer */
+.viewer{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.94);display:flex;flex-direction:column;gap:16px;padding:calc(var(--st) + 16px) calc(var(--sr) + 16px) calc(var(--sb) + 16px) calc(var(--sl) + 16px)}
+.viewer img{flex:1;min-height:0;width:100%;object-fit:contain}
+.viewer .vbar{display:flex;gap:8px}.viewer .vbar button{flex:1;height:44px;border-radius:13px;font-weight:700}
+.viewer #viewerClose{background:rgba(255,255,255,.12);color:#fff}
+.pickAgent{height:56px;border-radius:13px;background:rgba(255,255,255,.08);display:flex;align-items:center;gap:12px;padding:0 16px;text-align:left;font-weight:700}
+.pickAgent i{display:block;font-style:normal;font-weight:400;color:var(--t2);font-size:12px}
 /* the Mac's menu-bar strip: usage windows + battery */
 .strip{display:flex;align-items:center;justify-content:flex-end;gap:16px;min-height:24px;flex:none;font:700 13px ui-rounded,-apple-system,sans-serif;color:#fff;white-space:nowrap}
 .strip{margin-top:16px}
@@ -263,6 +273,12 @@ html{-webkit-text-size-adjust:100%}
 
 <div class="lidToast" id="lidToast" role="status"><span class="lidIco" id="lidIco"></span><span><b id="lidToastT"></b><i id="lidToastI"></i></span></div>
 
+<div class="viewer hide" id="viewer"><img id="viewerImg" alt="Photo"><div class="vbar"><button class="off" id="viewerRemove">Remove photo</button><button id="viewerClose">Close</button></div></div>
+<div class="veil hide" id="agentSheet"><div class="sheet">
+  <h2>New chat</h2>
+  <button class="pickAgent" id="newClaude"><span>Claude<i>Claude Code in the repo</i></span></button>
+  <button class="pickAgent" id="newCodex"><span>Codex<i>OpenAI Codex, same chat as the island's ChatGPT tab</i></span></button>
+</div></div>
 <div class="veil hide" id="sheet"><div class="sheet">
   <h2>MacBook Pro</h2>
   <button class="sw" id="peekOpen"><span class="t">Screen Peek<i>See your Mac screen while this view is open</i></span><span class="ch">›</span></button>
@@ -335,7 +351,12 @@ let view = "list", chatId = null, showPast = false, sending = [];
 // After + or a resume: open the chat the Mac starts, once it shows up in the list (up to 60s).
 let jump = null;
 function expectChat() { jump = {ids: new Set((box.state?.chats || []).map(c => c.id)), at: Date.now()}; render(); }
-function openChat(id) { seenRows.clear(); riseFrom = 1; view = "chat"; chatId = id; shownChat = ""; $("msgs").dataset.seen = ""; send("open", {id}); }
+// Each chat keeps its own draft (text + photos), so switching chats never carries an attachment over.
+const drafts = {};
+function keepDraft() { if (chatId) drafts[chatId] = {text: ta.value, photos: photos.slice()}; }
+function loadDraft(id) { const d = drafts[id] || {text: "", photos: []}; photos = d.photos.slice(); ta.value = d.text; drawThumbs(); if (!composing) ta.oninput(); }
+function leaveChat(drop) { if (drop) delete drafts[chatId]; else keepDraft(); chatId = null; loadDraft(null); }
+function openChat(id) { keepDraft(); loadDraft(id); seenRows.clear(); riseFrom = 1; view = "chat"; chatId = id; shownChat = ""; $("msgs").dataset.seen = ""; send("open", {id}); }
 
 let shownView = "";
 function show(id) {
@@ -520,7 +541,7 @@ let shownChat = "";
 function renderChat() {
   show("vChat");
   const st = box.state, live = (st.chats || []).find(c => c.id === chatId);
-  if (!live) { view = "list"; chatId = null; send("close"); return renderList(); }
+  if (!live) { view = "list"; leaveChat(true); send("close"); return renderList(); }
   $("chatName").textContent = live.name;
   const chat = box.chat?.id === chatId ? box.chat : null;
   const ctx = chat?.ctx || live.ctx || 0, asked = (st.asks || []).some(a => a.chat === chatId);
@@ -603,7 +624,8 @@ setInterval(() => { if (view === "chat") workLine(); }, 1000);
 function strip() {
   const st = box.state; if (!st) return "";
   const color = p => p >= 90 ? "var(--r)" : p >= 70 ? "var(--y)" : "var(--o)";
-  const parts = (st.limits || []).slice(0, 2).map((l, i) => {
+  const inCodex = view === "chat" && (st.chats || []).some(c => c.id === chatId && c.codex);
+  const parts = ((inCodex ? st.codexLimits : st.limits) || []).slice(0, 2).map((l, i) => {
     const left = Math.floor(l.resets / 1000 - Date.now() / 1000), p = left <= 0 && l.resets ? 0 : Math.round(l.percent);
     const d = Math.floor(left / 86400), h = Math.floor(left % 86400 / 3600), m = Math.floor(left % 3600 / 60);
     const when = !l.resets || left <= 0 ? (i ? "7d" : "5h") : d > 0 ? `${d}d ${h}h` : h > 0 ? `${h}h ${m}m` : `${m}m`;
@@ -677,8 +699,17 @@ document.addEventListener("click", e => {
   }
   else if (t.dataset.ask) send("answer", {ask: t.dataset.ask, allow: t.dataset.allow === "1"});
 });
-$("back").onclick = () => { jump = null; compose(false); view = "list"; chatId = null; send("close"); render(); };
-$("newChat").onclick = () => { expectChat(); send("new"); };
+$("back").onclick = () => { jump = null; compose(false); view = "list"; leaveChat(); send("close"); render(); };
+$("newChat").onclick = () => $("agentSheet").classList.remove("hide");
+$("agentSheet").onclick = e => { if (e.target.id === "agentSheet") $("agentSheet").classList.add("hide"); };
+$("newClaude").onclick = () => { $("agentSheet").classList.add("hide"); expectChat(); send("new"); };
+$("newCodex").onclick = () => {
+  $("agentSheet").classList.add("hide");
+  // A Codex turn still running stays the chat (as on the island); otherwise Codex starts fresh.
+  const busy = (box.state?.chats || []).find(c => c.codex && c.state === "working");
+  if (busy) { openChat(busy.id); render(); return; }
+  expectChat(); send("codexNew");
+};
 let sleepArmed = 0;
 $("sleepMac").onclick = () => {
   const b = $("sleepMac");
@@ -726,7 +757,7 @@ $("send").onclick = () => {
   send("send", {id: chatId, text, images: photos.map(p => p.split(",")[1])});
   sending.push({chat: chatId, text: text || "Photo", at: Date.now(), pics: photos.slice()});
   if (photos.length) sentPics[(text || "Photo").replace(/\s/g, "")] = photos.slice();
-  photos = []; $("thumbs").innerHTML = "";
+  photos = []; drawThumbs(); delete drafts[chatId];
   ta.value = ""; ta.oninput(); render();
 };
 
@@ -744,13 +775,33 @@ $("photo").onchange = async () => {
     photos.push(c.toDataURL("image/jpeg", 0.75));
   }
   $("photo").value = "";
-  $("thumbs").innerHTML = photos.map(p => `<img src="${p}" alt="">`).join("");
+  drawThumbs();
 };
+function drawThumbs() {
+  $("thumbs").innerHTML = photos.map((p, i) => `<span class="thumb"><button data-thumb="${i}" aria-label="View photo ${i + 1}"><img src="${p}" alt=""></button><button class="x" data-unthumb="${i}" aria-label="Remove photo ${i + 1}">✕</button></span>`).join("");
+}
+// Tap a photo to see it full size; attached ones (not sent yet) can be removed from there or with the ✕.
+let viewing = null;
+function viewPhoto(src, index) {
+  viewing = index; $("viewerImg").src = src; $("viewerRemove").classList.toggle("hide", index == null);
+  $("viewer").classList.remove("hide");
+  $("viewer").animate([{opacity: 0}, {opacity: 1}], {duration: 200, easing: "ease-out"});
+}
+function closeViewer() { $("viewer").classList.add("hide"); $("viewerImg").removeAttribute("src"); viewing = null; }
+$("thumbs").onclick = e => {
+  const x = e.target.closest("[data-unthumb]"), v = e.target.closest("[data-thumb]");
+  if (x) { photos.splice(+x.dataset.unthumb, 1); drawThumbs(); }
+  else if (v) viewPhoto(photos[+v.dataset.thumb], +v.dataset.thumb);
+};
+document.addEventListener("click", e => { if (e.target.matches(".pics img")) viewPhoto(e.target.src, null); });
+$("viewerClose").onclick = closeViewer;
+$("viewerImg").onclick = closeViewer;
+$("viewerRemove").onclick = () => { if (viewing != null) { photos.splice(viewing, 1); drawThumbs(); } closeViewer(); };
 
 // End: tap twice (the first tap arms it for 3 seconds).
 let endArmed = 0;
 $("end").onclick = () => {
-  if (Date.now() - endArmed < 3000) { send("end", {id: chatId}); view = "list"; chatId = null; endArmed = 0; $("end").classList.remove("armed"); $("end").textContent = "End"; render(); return; }
+  if (Date.now() - endArmed < 3000) { send("end", {id: chatId}); view = "list"; leaveChat(true); endArmed = 0; $("end").classList.remove("armed"); $("end").textContent = "End"; render(); return; }
   endArmed = Date.now(); $("end").classList.add("armed"); $("end").textContent = "Tap to end";
   setTimeout(() => { if (Date.now() - endArmed >= 3000) { $("end").classList.remove("armed"); $("end").textContent = "End"; } }, 3100);
 };

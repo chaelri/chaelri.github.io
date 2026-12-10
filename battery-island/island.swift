@@ -1707,8 +1707,8 @@ final class Coding: ObservableObject {
     private var nextCodexFetch = Date.distantPast
     private var fetchingCodex = false
 
-    func refreshCodexUsage() {
-        guard codexSelected, !fetchingCodex, Date() >= nextCodexFetch else { return }
+    func refreshCodexUsage(force: Bool = false) {
+        guard codexSelected || force, !fetchingCodex, Date() >= nextCodexFetch else { return }
         fetchingCodex = true
         DispatchQueue.global(qos: .utility).async { [weak self] in
             let usage = CodexCLI.usage()
@@ -3552,17 +3552,22 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         case "close": model.remoteChat = nil
         case "hidden": phoneLooking = false
         case "here": phoneLooking = true
+        case "codexNew":   // the phone's + > Codex: opens the Codex chat (a fresh one unless a turn is still running)
+            if model.codexStarted == nil {
+                model.codexChat = Viewing(id: UUID().uuidString, name: "New chat", folder: Folders.repo, pids: [], transcript: "", codex: true)
+                model.codexMessages = []; model.codexQueue = []; model.codexThread = nil
+                if model.viewing?.codex == true { model.messages = [] }
+            }
+            model.refreshCodexUsage(force: true)
+            publishRemote()
+        case "send" where c["id"] as? String != nil && c["id"] as? String == model.codexChat?.id,
+             "skip" where c["id"] as? String != nil && c["id"] as? String == model.codexChat?.id,
+             "end" where c["id"] as? String != nil && c["id"] as? String == model.codexChat?.id:
+            remoteCodex(t, c)
         case "send":
             guard let l = live(c["id"]) else { return }
             let text = (c["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            // Photos come as JPEG base64; saved where the island keeps its own pictures, then attached like a paste.
-            let folder = blingDir + "/remote-images"
-            try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
-            let images = (c["images"] as? [String] ?? []).prefix(4).compactMap { b64 -> String? in
-                guard let data = Data(base64Encoded: b64), data.starts(with: [0xFF, 0xD8]), data.count < 3_000_000 else { return nil }
-                let path = folder + "/\(UUID().uuidString).jpg"
-                return (try? data.write(to: URL(fileURLWithPath: path))) != nil ? path : nil
-            }
+            let images = remoteImages(c)
             if text.isEmpty && images.isEmpty { return }
             sendToSession(Reply(id: l.id, title: "", text: "", folder: l.folder, pids: l.pids), l.pids, text, Array(images)) { _ in }
         case "end":
@@ -3616,6 +3621,49 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         case "off": if r.on { RemoteUI.power?() }
         default: break
         }
+    }
+
+    // Photos come as JPEG base64; saved where the island keeps its own pictures, then attached like a paste.
+    func remoteImages(_ c: [String: Any]) -> [String] {
+        let folder = blingDir + "/remote-images"
+        try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        return (c["images"] as? [String] ?? []).prefix(4).compactMap { b64 -> String? in
+            guard let data = Data(base64Encoded: b64), data.starts(with: [0xFF, 0xD8]), data.count < 3_000_000 else { return nil }
+            let path = folder + "/\(UUID().uuidString).jpg"
+            return (try? data.write(to: URL(fileURLWithPath: path))) != nil ? path : nil
+        }
+    }
+
+    // The Codex chat from the phone: same queue as the island's composer, Stop interrupts the turn, End drops the chat.
+    var remoteCodexSign = ""
+    func codexName() -> String {
+        guard let first = model.codexMessages.first(where: { $0.kind == .me })?.text, !first.isEmpty else { return "Codex chat" }
+        return String(first.split(separator: "\n").first ?? "").prefix(48).description
+    }
+    func codexRow() -> [[String: Any]] {
+        guard let s = model.codexChat else { return [] }
+        let busy = model.codexStarted != nil
+        return [["id": s.id, "name": codexName(), "state": busy ? "working" : "idle",
+                 "detail": busy ? "Codex is working" : model.codexMessages.isEmpty ? "Codex · say something" : "Codex", "shells": 0, "ctx": 0, "codex": true]]
+    }
+
+    func remoteCodex(_ t: String, _ c: [String: Any]) {
+        switch t {
+        case "send":
+            let text = (c["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let images = remoteImages(c)
+            if text.isEmpty && images.isEmpty { return }
+            model.codexQueue.append(Message(id: UUID().uuidString, kind: .queued, text: text, images: images))
+            startNextCodexTurn()
+        case "skip":
+            if !model.codexInterrupted, let process = model.codexProcess, process.isRunning { model.codexInterrupted = true; process.interrupt() }
+        default:   // end
+            if let process = model.codexProcess, process.isRunning { model.codexInterrupted = true; process.interrupt() }
+            if model.viewing?.codex == true { closeChat() }
+            if model.remoteChat == model.codexChat?.id { model.remoteChat = nil }
+            model.codexChat = nil; model.codexMessages = []; model.codexQueue = []; model.codexThread = nil
+        }
+        publishRemote()
     }
 
     // A chat finishing or needing an answer pings the phone (only after it has said hello once).
@@ -3694,11 +3742,26 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         notifyRemote(asks)
         r.put("state", ["approved": true, "on": true, "vapid": WebPush.publicKey, "push": WebPush.subscription != nil, "beat": Int(Date().timeIntervalSince1970 / 60), "awake": model.remoteAwake, "lid": model.remoteLid, "clam": model.lidClosed, "battery": model.battery, "charging": model.charging,
                         "chats": model.live.filter { model.hidden[$0.id] == nil }.map {
-                            ["id": $0.id, "name": $0.name, "state": $0.state, "detail": $0.detail, "shells": $0.shells ?? 0, "ctx": contextTokens($0.transcript)] },
+                            ["id": $0.id, "name": $0.name, "state": $0.state, "detail": $0.detail, "shells": $0.shells ?? 0, "ctx": contextTokens($0.transcript)] } + codexRow(),
+                        "codexLimits": (model.codexLimits ?? []).prefix(2).map { ["label": $0.label, "percent": $0.percent, "resets": $0.resetsAt ?? 0] },
                         "asks": asks, "tlw": tlwLink() ?? "",
                         // Usage windows as the strip shows them (5-hour, weekly): percent used and when each resets (ms).
                         "limits": (model.usage?.limits ?? []).prefix(3).map { ["label": $0.label, "percent": $0.percent, "resets": $0.resetsAt ?? 0] },
                         "refreshed": refreshed ?? [:]])
+        if phoneLooking, model.codexChat != nil { model.refreshCodexUsage(force: true) }
+        if let s = model.codexChat, model.remoteChat == s.id {   // the Codex chat lives in memory, so it goes up as is
+            let rows = (model.codexMessages.suffix(80) + model.codexQueue).map { m -> [String: Any] in
+                var row: [String: Any] = ["id": m.id, "k": "\(m.kind)", "x": String(m.text.prefix(4000))]
+                if !m.images.isEmpty { row["img"] = m.images.count }
+                return row
+            }
+            let sign = "\(rows.count)|\(model.codexMessages.last?.id ?? "")|\(model.codexStarted?.timeIntervalSince1970 ?? 0)"
+            if remoteCodexSign == sign { return }
+            remoteCodexSign = sign
+            r.put("chat", ["id": s.id, "name": codexName(), "messages": rows, "start": model.codexStarted?.timeIntervalSince1970 ?? 0, "tokens": 0, "ctx": 0, "codex": true])
+            return
+        }
+        remoteCodexSign = ""
         // The chat open on the phone, re-read whenever its transcript changes.
         guard let id = model.remoteChat, let l = model.live.first(where: { $0.id == id }) else { return }
         let changed = (try? FileManager.default.attributesOfItem(atPath: l.transcript))?[.modificationDate] as? Date ?? .distantPast
