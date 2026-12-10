@@ -1,5 +1,6 @@
 // Dynamic Island style battery and Claude reply alerts. Islands on screen at once stack downwards.
 // Usage: island low|full|charged|plug|unplug [percent]   (percent defaults to the real battery level)
+//        island buds-on|buds-off ["ULT WEAR"]   (headphones connected / disconnected, from tools/ultwear-key)
 //        island reply "TITLE" "message" [folder] [session]   (Claude reply alert, see bling/on_stop.py)
 //        island coding   (stays on the notch with Claude usage; replies open inside it. Started by the
 //                         "Coding mode" switch in the claude-usage VS Code panel)
@@ -70,7 +71,10 @@ let mode = args.count > 1 ? args[1] : "low"
 let isLow = mode == "low"
 let isCharged = mode == "charged"
 let isPlug = mode == "plug"
-let compact = isPlug || mode == "unplug"
+let isBuds = mode == "buds-on" || mode == "buds-off"
+let budsOn = mode == "buds-on"
+let budsName = args.count > 2 ? args[2] : "ULT WEAR"
+let compact = isPlug || mode == "unplug" || isBuds
 let isReply = mode == "reply"
 let replyTitle = args.count > 2 ? args[2] : "CLAUDE REPLIED!"
 let replyText = args.count > 3 ? args[3] : "New response."
@@ -143,6 +147,8 @@ let soundPath: String? = {
         return replyTitle.hasPrefix("QUESTION") ? mac("Funk") : encore("Droplet")
     case "plug": return mac("Blow")
     case "unplug": return mac("Submarine")
+    case "buds-on": return mac("Glass")
+    case "buds-off": return mac("Bottle")
     case "low": return encore("Rattle")
     case "full": return tones + "Modern/Circles.m4r"
     case "charged": return encore("Milestone")
@@ -186,6 +192,10 @@ struct PowerRow: View {
     }
 
     var body: some View {
+        if isBuds { BudsRow(model: model, notch: notch) } else { power }
+    }
+
+    var power: some View {
         HStack(spacing: 0) {
             HStack(spacing: 8) {
                 Image(systemName: isPlug ? "bolt.fill" : "powerplug.fill")
@@ -216,6 +226,55 @@ struct PowerRow: View {
                     .frame(width: 26, height: 13)
                     Capsule().fill(.white.opacity(0.4)).frame(width: 2, height: 5)
                 }
+            }
+            .frame(width: 120)
+        }
+    }
+}
+
+// Headphones connected / disconnected: same sideways island as Charging, with its own motion.
+// On: the headphones drop in with a blue glow and a ring ripples out, sound waves fill in next to the name.
+// Off: the headphones tip over and dim, the waves fade out.
+struct BudsRow: View {
+    @ObservedObject var model: Model
+    let notch: CGSize
+    let blue = Color(red: 0.35, green: 0.65, blue: 1.0)
+
+    var body: some View {
+        HStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Image(systemName: "headphones")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(budsOn ? blue : .white.opacity(model.pop ? 0.45 : 1))
+                    .scaleEffect(budsOn && !model.pop ? 0.2 : 1)
+                    .offset(y: budsOn && !model.pop ? -10 : 0)
+                    .rotationEffect(.degrees(!budsOn && model.pop ? 25 : 0))
+                    .shadow(color: blue.opacity(budsOn && model.pop ? 0.9 : 0), radius: 8)
+                    .background {
+                        if budsOn {
+                            Circle().stroke(blue, lineWidth: 1.5)
+                                .frame(width: 22, height: 22)
+                                .scaleEffect(model.pulse ? 1.8 : 0.8)
+                                .opacity(model.pulse ? 0 : 0.8)
+                        }
+                    }
+                Text(budsOn ? "Connected" : "Disconnected")
+                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+            .frame(width: 120)
+            Spacer().frame(width: notch.width)
+            HStack(spacing: 6) {
+                Text(budsName)
+                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                    .foregroundStyle(budsOn ? blue : .white.opacity(0.62))
+                    .lineLimit(1)
+                Image(systemName: "wave.3.right", variableValue: budsOn ? (model.pop ? 1 : 0) : (model.pop ? 0 : 1))
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(budsOn ? blue : .white.opacity(0.45))
+                    .opacity(!budsOn && model.pop ? 0.3 : 1)
             }
             .frame(width: 120)
         }

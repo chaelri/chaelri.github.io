@@ -6,17 +6,25 @@ import IOBluetooth
 let address = "E4-98-E0-11-F5-68"
 var busy = false
 
+// The notch island (battery-island) shows Connected / Disconnected and plays the sound.
+func island(_ mode: String) {
+    let p = Process()
+    p.executableURL = URL(fileURLWithPath: NSHomeDirectory() + "/chaelri.github.io/battery-island/island")
+    p.arguments = [mode, "ULT WEAR"]
+    try? p.run()
+}
+
 func connect() {
     if busy { return }
     busy = true
     DispatchQueue.global().async {
         defer { busy = false }
         guard let dev = IOBluetoothDevice(addressString: address) else { NSSound(named: "Basso")?.play(); return }
-        if dev.isConnected() { dev.closeConnection(); NSSound(named: "Tink")?.play(); return }
+        if dev.isConnected() { dev.closeConnection(); island("buds-off"); return }
         NSSound(named: "Pop")?.play()
         for _ in 0..<3 {
             if dev.openConnection() == kIOReturnSuccess || dev.isConnected() {
-                NSSound(named: "Glass")?.play(); return
+                island("buds-on"); return
             }
             Thread.sleep(forTimeInterval: 1.5)
         }
