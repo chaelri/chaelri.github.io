@@ -3481,8 +3481,11 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             do {
                 let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
                 guard let display = content.displays.first else { throw NSError(domain: "Peek", code: 1) }
-                let filter = SCContentFilter(display: display, excludingWindows: [])
+                // Leave out Island's own panel and the cursor so they never cover what is under them.
+                let own = content.applications.filter { $0.processID == ProcessInfo.processInfo.processIdentifier }
+                let filter = SCContentFilter(display: display, excludingApplications: own, exceptingWindows: [])
                 let config = SCStreamConfiguration()
+                config.showsCursor = false
                 let scale = min(1.0, 1280.0 / Double(display.width))
                 config.width = Int(Double(display.width) * scale)
                 config.height = Int(Double(display.height) * scale)
