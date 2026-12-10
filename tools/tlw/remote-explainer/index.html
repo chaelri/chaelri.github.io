@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>how the phone remote works</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#F3EFE8; --ink:#1F2A33; --primary:#3D6A86; --shape:#D6E4EA; --accent:#964F28; --muted:#4E5B66;
+  --card:#FBF9F5; --line:rgba(31,42,51,.12); --bg:#F3EFE8; --pink:#3D6A86;
+  --font:"Figtree",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,monospace;
+}
+@media(min-width:1024px){html{zoom:.8}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 16px/1.5 var(--font)}
+main{max-width:1040px;margin:0 auto;padding:64px max(16px,env(safe-area-inset-left)) 64px max(16px,env(safe-area-inset-right))}
+h1{font-size:38px;font-weight:800;line-height:1;letter-spacing:-.01em;margin:0 0 16px}
+h2{font-size:24px;font-weight:800;line-height:1.1;margin:0 0 16px}
+h3{font-size:16px;font-weight:800;margin:0 0 8px}
+p{margin:0}
+.lead{font-size:16px;color:var(--muted);max-width:640px}
+section{margin-top:64px}
+code{font:400 .875em var(--mono);background:var(--shape);padding:0 .3em;border-radius:8px}
+.hl{color:var(--primary);font-weight:800}
+
+/* the map */
+.map{display:grid;grid-template-columns:1fr 160px 1fr 160px 1fr;align-items:stretch;margin-top:40px}
+.node{background:var(--card);border-radius:21px;padding:24px;box-shadow:0 8px 24px rgba(31,42,51,.08);display:flex;flex-direction:column;gap:8px}
+.node.mid{background:var(--shape);box-shadow:none}
+.node small{font:600 12px var(--mono);color:var(--muted)}
+.node p{font-size:15px;color:var(--muted)}
+.wire{display:flex;flex-direction:column;justify-content:center;gap:8px;padding:0 8px}
+.wire span{display:flex;align-items:center;gap:8px;font:600 12px var(--mono);color:var(--primary);white-space:nowrap}
+.wire span::before{content:"";flex:1;height:2px;background:var(--primary);border-radius:2px}
+.wire span.back{flex-direction:row-reverse}
+.wire span::after{content:"";width:0;height:0;border:6px solid transparent;border-left-color:var(--primary);margin-left:-8px}
+.wire span.back::after{border-left-color:transparent;border-right-color:var(--primary);margin-left:0;margin-right:-8px}
+.lock{display:inline-flex;align-items:center;gap:8px;margin-top:auto;padding-top:8px;font-size:15px;font-weight:600;color:var(--accent)}
+
+/* steps */
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;counter-reset:s}
+.step{background:var(--card);border-radius:21px;padding:24px;box-shadow:0 8px 24px rgba(31,42,51,.08);display:flex;flex-direction:column;gap:8px}
+.step::before{counter-increment:s;content:counter(s);width:40px;height:40px;border-radius:50%;background:var(--primary);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;margin-bottom:8px}
+.step p{font-size:15px;color:var(--muted)}
+
+/* trip */
+.trip{list-style:none;margin:0;padding:0;background:var(--card);border-radius:21px;box-shadow:0 8px 24px rgba(31,42,51,.08)}
+.trip li{display:grid;grid-template-columns:120px 1fr;gap:24px;padding:16px 24px;border-top:1px solid var(--line)}
+.trip li:first-child{border-top:0}
+.trip b{font:600 12px/24px var(--mono);color:var(--primary)}
+.trip p{font-size:15px}
+
+/* security */
+.locks{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+.lk{background:var(--card);border-radius:21px;padding:24px;box-shadow:0 8px 24px rgba(31,42,51,.08)}
+.lk p{font-size:15px;color:var(--muted)}
+.lk .eg{margin-top:16px;font:400 12px/1.6 var(--mono);background:var(--shape);color:var(--ink);border-radius:13px;padding:8px 16px;overflow-x:auto;white-space:pre}
+.honest{margin-top:16px;background:var(--ink);color:#fff;border-radius:21px;padding:32px}
+.honest h2{color:#fff}
+.honest ul{margin:0;padding-left:24px;display:flex;flex-direction:column;gap:8px}
+.honest li{font-size:15px;line-height:1.5}
+.honest b{color:#F2C9A8}
+
+@media(max-width:1023.98px){
+  main{padding-top:40px}
+  .map{grid-template-columns:1fr;gap:0}
+  .wire{flex-direction:row;justify-content:center;padding:16px 0;gap:24px}
+  .wire span,.wire span.back{flex-direction:column;gap:4px}
+  .wire span::before{width:2px;height:24px;flex:none}
+  .wire span::after{border:6px solid transparent;border-top-color:var(--primary);margin:-4px 0 0}
+  .wire span.back{flex-direction:column-reverse}
+  .wire span.back::after{border:6px solid transparent;border-bottom-color:var(--primary);margin:0 0 -4px}
+  .steps{grid-template-columns:repeat(2,1fr)}
+  .locks{grid-template-columns:1fr}
+}
+@media(max-width:560px){
+  h1{font-size:38px}
+  .steps{grid-template-columns:1fr}
+  .trip li{grid-template-columns:1fr;gap:4px}
+  .honest{padding:24px}
+}
+</style>
+</head>
+<body>
+<main>
+<h1>how the phone remote works</h1>
+<p class="lead">Your iPhone and the island on your Mac never talk directly. They leave locked notes for each other in a small Firebase database, and only the two of them hold the key.</p>
+
+<div class="map">
+  <div class="node">
+    <h3>iPhone</h3>
+    <small>chaelri.github.io/island-remote</small>
+    <p>A Home Screen web app. Shows your chats, sends messages, photos, answers and End / Skip.</p>
+    <span class="lock">locks and unlocks</span>
+  </div>
+  <div class="wire"><span>commands</span><span class="back">updates</span></div>
+  <div class="node mid">
+    <h3>Firebase database</h3>
+    <small>island-remote-5e1662 · free plan</small>
+    <p>Just a mailbox. It stores scrambled boxes and passes them on. It cannot read or change them.</p>
+  </div>
+  <div class="wire"><span>commands</span><span class="back">updates</span></div>
+  <div class="node">
+    <h3>island on the Mac</h3>
+    <small>battery-island/island.swift</small>
+    <p>Listens all the time, opens each box, and drives your Claude sessions (headless or in the terminal).</p>
+    <span class="lock">locks and unlocks</span>
+  </div>
+</div>
+
+<section>
+  <h2>pairing a phone</h2>
+  <div class="steps">
+    <div class="step"><h3>Pair a phone</h3><p>On the Mac the island makes a random 256-bit <span class="hl">channel name</span> and a 256-bit <span class="hl">AES key</span>.</p></div>
+    <div class="step"><h3>Scan the QR</h3><p>The QR is a link: <code>island-remote/#c=…&amp;k=…</code>. The phone keeps both parts.</p></div>
+    <div class="step"><h3>Phone says hello</h3><p>The page sends a locked "hello". The Mac can open it, so it knows this is the QR it just showed.</p></div>
+    <div class="step"><h3>You click Allow</h3><p>Only after Allow on the Mac does anything run. Deny burns that QR and shows a new one.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>one message, start to finish</h2>
+  <ol class="trip">
+    <li><b>phone</b><p>You type "push it" and tap send. The page locks <code>{t:"send", id, text, at}</code> with AES-GCM.</p></li>
+    <li><b>phone → db</b><p>It drops the locked box into <code>/ch/&lt;channel&gt;/p</code>, the Mac's inbox.</p></li>
+    <li><b>db → Mac</b><p>The island keeps a live stream open on that inbox, so the box arrives in about a second.</p></li>
+    <li><b>Mac</b><p>It deletes the box, opens it, checks it is younger than 5 minutes, then checks you allowed this phone.</p></li>
+    <li><b>Mac → Claude</b><p>Headless chat: the text goes straight into <code>claude -p</code>. Terminal chat: it is handed over through a file in <code>~/bling</code> that the session picks up.</p></li>
+    <li><b>Mac → db</b><p>As Claude replies, the island rewrites three locked boxes: <code>state</code> (chat list, Mac status), <code>chat</code> (the open conversation), <code>past</code> (chats to resume). Only the latest copy is kept.</p></li>
+    <li><b>db → phone</b><p>The page streams those boxes, opens them with the key and redraws. Done or waiting chats also ping you with a notification.</p></li>
+  </ol>
+</section>
+
+<section>
+  <h2>why it is safe</h2>
+  <div class="locks">
+    <div class="lk">
+      <h3>Firebase only sees noise</h3>
+      <p>Every box is AES-256-GCM encrypted on the device before it leaves. Google, a leaked database URL, or anyone browsing it sees only this:</p>
+      <div class="eg">{ "iv": "q7Jd0xV…", "ct": "M2f9Kw1…Zr8=" }</div>
+    </div>
+    <div class="lk">
+      <h3>The key never travels to a server</h3>
+      <p>The key sits after the <code>#</code> in the link. Browsers never send that part to any server, so GitHub Pages and Firebase never see it. On the Mac it lives in a private file only your user can read.</p>
+    </div>
+    <div class="lk">
+      <h3>The channel cannot be found</h3>
+      <p>The database rules forbid listing channels and reject any name shorter than 43 characters. The real name is 256 random bits: guessing it is not possible.</p>
+    </div>
+    <div class="lk">
+      <h3>Nothing runs without Allow</h3>
+      <p>Even a phone with a valid QR gets nothing until you click Allow on the Mac. Pairing again wipes the old channel and key, so the old phone stops working at once.</p>
+    </div>
+    <div class="lk">
+      <h3>Tampered or replayed boxes fail</h3>
+      <p>GCM has a built-in seal: a changed byte and the box will not open. Each command is deleted after reading and anything older than 5 minutes is ignored.</p>
+    </div>
+    <div class="lk">
+      <h3>The phone has a short menu</h3>
+      <p>It cannot run shell commands. It can only send, end, skip, answer, start or resume a chat (in folders the island already knows), toggle Always On, or turn the remote off. Photos must be real JPEGs, max 4.</p>
+    </div>
+    <div class="lk">
+      <h3>Notifications are locked too</h3>
+      <p>Pings are standard Web Push, encrypted to your phone's own key. Apple carries them but sees scrambled bytes.</p>
+    </div>
+    <div class="lk">
+      <h3>It turns itself off</h3>
+      <p>If no phone checks in for 12 hours the remote switches off. You can also turn it off or remove the phone from the island's pairing card.</p>
+    </div>
+  </div>
+
+  <div class="honest">
+    <h2>what it does not protect</h2>
+    <ul>
+      <li><b>The link is a password.</b> Anyone with the QR, a screenshot of it, or your unlocked phone can chat with your Claude sessions, and those can run commands on the Mac. Never share it. If it leaks, press Pair a phone again.</li>
+      <li><b>Firebase sees timing.</b> It can tell when boxes are written and roughly how big they are, not what is in them.</li>
+      <li><b>Junk is possible, reading is not.</b> Someone who somehow learned the channel name could fill or delete boxes, but without the key the Mac ignores them.</li>
+    </ul>
+  </div>
+</section>
+</main>
+<script>window.TLW_CONFIDENCE={score:8,holds:"read from the code, not from a live trace of a real message",next:"ask about any part, or say if you want this kept as a page in the repo"}</script>
+<script src="/tlw.js"></script>
+</body>
+</html>
