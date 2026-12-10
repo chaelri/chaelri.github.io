@@ -43,6 +43,7 @@ body.kb .screen{padding-bottom:8px}
 .fold .ch{transition:transform .2s}.fold.open .ch{transform:rotate(90deg)}
 .empty{color:var(--t2);font-size:15px;padding:16px 0}
 /* chat */
+.rw{display:flex;flex-direction:column}
 .msgs{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:8px 8px 16px 0}
 /* chat = the island's terminal look: Menlo, dot-led rows, tool runs folded */
 .msgs{font-family:Menlo,ui-monospace,monospace}
@@ -204,9 +205,24 @@ let view = "list", chatId = null, showPast = false, sending = [];
 // After + or a resume: open the chat the Mac starts, once it shows up in the list (up to 60s).
 let jump = null;
 function expectChat() { jump = {ids: new Set((box.state?.chats || []).map(c => c.id)), at: Date.now()}; }
-function openChat(id) { view = "chat"; chatId = id; shownChat = ""; $("msgs").dataset.seen = ""; send("open", {id}); }
+function openChat(id) { seenRows.clear(); riseFrom = 1; view = "chat"; chatId = id; shownChat = ""; $("msgs").dataset.seen = ""; send("open", {id}); }
 
-function show(id) { for (const v of ["vPair", "vWait", "vList", "vChat"]) $(v).classList.toggle("hide", v !== id); }
+let shownView = "";
+function show(id) {
+  for (const v of ["vPair", "vWait", "vList", "vChat"]) $(v).classList.toggle("hide", v !== id);
+  if (id === shownView) return;
+  const back = shownView === "vChat" && id === "vList"; shownView = id;
+  $(id).animate([{transform: `translateX(${back ? -32 : 32}px)`, opacity: 0}, {transform: "none", opacity: 1}], {duration: 360, easing: "cubic-bezier(.2,.8,.2,1)"});
+}
+// New rows rise and come into focus, like the island on the Mac (10px, blur 6 to 0); opening a chat builds the last few in with a short stagger.
+const seenRows = new Set(); let riseFrom = 0;
+function rise(el) {
+  const fresh = [...el.querySelectorAll("[data-k]")].filter(r => !seenRows.has(r.dataset.k));
+  const open = riseFrom > 0; riseFrom = 0;
+  fresh.slice(-8).forEach((r, i) => r.animate([{transform: "translateY(10px)", opacity: 0, filter: "blur(6px)"}, {transform: "none", opacity: 1, filter: "blur(0)"}],
+    {duration: 650, delay: open ? i * 60 : 0, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards"}));
+  fresh.forEach(r => seenRows.add(r.dataset.k));
+}
 function esc(s) { return s.replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c])); }
 function rich(s) { return esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`([^`\n]+)`/g, "<code>$1</code>"); }
 
@@ -270,18 +286,19 @@ function renderChat() {
     else runs.push({tools: false, m}); }
   let html = chat ? "" : '<p class="note">Loading the chat…</p>';
   runs.forEach((r, i) => {
-    if (r.tools) { html += runHTML(r, working && i === runs.length - 1); return; }
-    const m = r.m;
+    if (r.tools) { html += `<div class="rw" data-k="${esc(r.id)}">` + runHTML(r, working && i === runs.length - 1) + "</div>"; return; }
+    const m = r.m; html += `<div class="rw" data-k="${esc(m.id)}">`;
     if (m.k === "me" || m.k === "read") html += `<div class="me"><div>${esc(m.x)}${m.img && m.x !== "Photo" ? `<br><span class="read">${m.img} photo${m.img > 1 ? "s" : ""}</span>` : ""}</div>${m.k === "read" ? '<span class="read">✓ Read by Claude</span>' : ""}</div>`;
     else if (m.k === "claude") html += `<div class="row ai"><i></i><div>${rich(m.x)}</div></div>`;
     else if (m.k === "queued") html += `<div class="queued">${esc(m.x)}</div>`;
     else if (m.k === "done") html += `<div class="row done"><i>✻</i><div>${esc(m.x)}</div></div>`;
     else if (m.k === "ended" || m.k === "failed") html += `<div class="row ${m.k === "ended" ? "end" : "fail"}"><i></i><div>${esc(m.x)}</div></div>`;
     else html += `<p class="note">${esc(m.x)}</p>`;
+    html += "</div>";
   });
-  for (const s of sending) html += `<div class="me sending"><div>${esc(s.text)}</div>${working ? '<button class="now" data-skip="1">Send now</button>' : ""}</div>`;
+  for (const s of sending) html += `<div class="me sending" data-k="s${s.at}"><div>${esc(s.text)}</div>${working ? '<button class="now" data-skip="1">Send now</button>' : ""}</div>`;
   const el = $("msgs"), atEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
-  if (html !== shownChat) { el.innerHTML = html; shownChat = html; if (atEnd || !el.dataset.seen) { el.scrollTop = el.scrollHeight; el.dataset.seen = 1; } }
+  if (html !== shownChat) { el.innerHTML = html; shownChat = html; rise(el); if (atEnd || !el.dataset.seen) { el.scrollTop = el.scrollHeight; el.dataset.seen = 1; } }
 
   const ask = (st.asks || []).find(a => a.chat === chatId);
   $("askBox").innerHTML = ask ? askHTML(ask) : "";
@@ -378,7 +395,12 @@ const ta = $("text");
 if (window.visualViewport) visualViewport.onresize = () => document.body.classList.toggle("kb", visualViewport.height < innerHeight - 120);
 // Past 3 lines the reply opens full screen; Close keeps the draft.
 let composing = false;
-function compose(on) { composing = on; $("vChat").classList.toggle("composing", on); ta.style.height = ""; if (!on) ta.oninput(); }
+function compose(on) {
+  composing = on; $("vChat").classList.toggle("composing", on); ta.style.height = ""; if (!on) ta.oninput();
+  const parts = on ? [document.querySelector(".compHead"), $("replyBox")] : [...$("vChat").children].filter(e => !e.classList.contains("hide"));
+  parts.forEach((e, i) => e.animate([{transform: `translateY(${on ? 32 : -16}px)`, opacity: 0}, {transform: "none", opacity: 1}],
+    {duration: 420, delay: i * 60, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards"}));
+}
 ta.oninput = () => {
   if (composing) return;
   ta.style.height = "auto";

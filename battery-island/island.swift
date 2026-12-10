@@ -1097,13 +1097,14 @@ struct ClaudeText: View {
 
 var freshReplies: Set<String> = []   // replies that arrived while the chat was open
 
-// A new reply rises 10 points and comes into focus; ones already there when the chat opened stay put.
+// A new row (Claude's reply, the user's message, a tool run) rises 10 points and comes into focus; ones already there when the chat opened stay put.
 final class Risen: ObservableObject { @Published var done = false }
 struct Rise: ViewModifier {
     let id: String
+    var always = false   // the user's own just-sent bubble
     @StateObject private var risen = Risen()   // @State needs Xcode's macro plugin
     func body(content: Content) -> some View {
-        let waiting = !risen.done && freshReplies.contains(id)
+        let waiting = !risen.done && (always || freshReplies.contains(id))
         content.opacity(waiting ? 0 : 1).blur(radius: waiting ? 6 : 0).offset(y: waiting ? 10 : 0)
             .onAppear { withAnimation(.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.65)) { risen.done = true } }
     }
@@ -1182,7 +1183,6 @@ struct MessageView: View {
             ClaudeText(text: message.text)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-            .modifier(Rise(id: message.id))
             }
     }
 }
@@ -1982,13 +1982,15 @@ struct ChatView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         let runs = Array(folded(model.messages).suffix(80))
                         ForEach(runs) { run in
-                            if run.tools { ToolRun(messages: run.messages, live: working != nil && run.id == runs.last?.id) }
-                            else { MessageView(message: run.messages[0], accent: accent) }
+                            Group {
+                                if run.tools { ToolRun(messages: run.messages, live: working != nil && run.id == runs.last?.id) }
+                                else { MessageView(message: run.messages[0], accent: accent) }
+                            }.modifier(Rise(id: run.id))
                         }
                         ForEach(model.outbox.filter { $0.session == session.id }) { sent in
                             VStack(alignment: .trailing, spacing: 4) {
                                 MessageView(message: Message(id: sent.id.uuidString, kind: .me, text: sent.text.isEmpty ? "Image" : sent.text))
-                                    .opacity(0.6)
+                                    .opacity(0.6).modifier(Rise(id: sent.id.uuidString, always: true))
                                 if working != nil {
                                     Button("Send now", action: skip)
                                         .buttonStyle(.plain)
@@ -3554,7 +3556,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let message = Message(id: UUID().uuidString, kind: kind, text: text, images: images)
         model.codexMessages.append(message)
         if model.viewing?.codex == true {
-            if kind == .claude { freshReplies = [message.id] }
+            if kind == .claude || kind == .me { freshReplies = [message.id] }
             model.messages = model.codexMessages
         }
     }
@@ -3837,17 +3839,30 @@ final class Remote: NSObject, URLSessionDataDelegate {
     }
 
     // MARK: Keychain
+    // Kept in a private file (0600 in a 0700 folder), like an ssh key. The keychain asked for the password
+    // again after every rebuild, because "Always Allow" is tied to the exact binary. An old keychain copy is
+    // read once and moved over.
+    static let secrets = blingDir + "/secrets"
     static func keychain(_ account: String = "pairing") -> Data? {
+        let file = secrets + "/remote-\(account)"
+        if let data = FileManager.default.contents(atPath: file) { return data }
         var out: AnyObject?
         let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "island-remote",
                                     kSecAttrAccount as String: account, kSecReturnData as String: true]
-        return SecItemCopyMatching(query as CFDictionary, &out) == errSecSuccess ? out as? Data : nil
+        guard SecItemCopyMatching(query as CFDictionary, &out) == errSecSuccess, let data = out as? Data else { return nil }
+        save(data, file)
+        return data
     }
     static func keychain(set data: Data?, _ account: String = "pairing") {
-        let base: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "island-remote",
-                                   kSecAttrAccount as String: account]
-        SecItemDelete(base as CFDictionary)
-        if let data = data { var add = base; add[kSecValueData as String] = data; SecItemAdd(add as CFDictionary, nil) }
+        let file = secrets + "/remote-\(account)"
+        SecItemDelete([kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "island-remote",
+                       kSecAttrAccount as String: account] as CFDictionary)
+        if let data = data { save(data, file) } else { try? FileManager.default.removeItem(atPath: file) }
+    }
+    static func save(_ data: Data, _ file: String) {
+        let fm = FileManager.default
+        try? fm.createDirectory(atPath: secrets, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        fm.createFile(atPath: file, contents: data, attributes: [.posixPermissions: 0o600])
     }
     static func base(_ data: Data) -> String {
         data.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
