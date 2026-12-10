@@ -419,7 +419,7 @@ async function notifPending(e) {
   if (d.chat && Date.now() - d.at < 120000) fromNotif(d.chat);
 }
 notifPending();
-document.addEventListener("visibilitychange", () => { if (document.hidden) localStorage.hiddenAt = Date.now(); else notifPending({type: "visible"}); });   // only notifications that arrived while away count
+document.addEventListener("visibilitychange", () => { if (document.hidden) localStorage.hiddenAt = Date.now(); else { notifPending({type: "visible"}); navigator.serviceWorker?.getRegistration().then(r => r?.update()); } });   // only notifications that arrived while away count
 addEventListener("focus", notifPending); addEventListener("pageshow", notifPending);
 navigator.serviceWorker?.getRegistration().then(r => r?.update());   // pick up sw.js changes on launch
 function expectChat() { jump = {ids: new Set((box.state?.chats || []).map(c => c.id)), at: Date.now()}; render(); }
