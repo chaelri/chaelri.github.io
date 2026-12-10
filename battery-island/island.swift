@@ -4475,13 +4475,23 @@ enum WebPush {
         set { UserDefaults.standard.set(newValue.flatMap { try? JSONSerialization.data(withJSONObject: $0) }, forKey: "remotePush") }
     }
 
+    // Declarative Web Push (web_push 8030): iOS shows it and opens `navigate` on tap by itself. Home Screen
+    // web apps skip notificationclick, so this is the only way a tap can open the right chat on the phone.
+    // title/body/tag stay at the top level too for the service worker's own fallback.
+    static let plainTags: Set<String> = ["battery", "hello", "limit-refresh"]
+    static func declarative(title: String, body: String, tag: String) -> [String: Any] {
+        var link = "https://chaelri.github.io/island-remote/"
+        if !plainTags.contains(tag), let id = tag.addingPercentEncoding(withAllowedCharacters: .alphanumerics) { link += "?chat=\(id)" }
+        return ["web_push": 8030, "title": title, "body": body, "tag": tag,
+                "notification": ["title": title, "body": body, "tag": tag, "navigate": link, "icon": "https://chaelri.github.io/island-remote/icon.png"]]
+    }
     static func send(title: String, body: String, tag: String) {
         guard let sub = subscription, let endpoint = sub["endpoint"] as? String, let url = URL(string: endpoint),
               let scheme = url.scheme, let host = url.host, scheme == "https",
               let keys = sub["keys"] as? [String: Any], let p256 = (keys["p256dh"] as? String).flatMap(Remote.unbase),
               let auth = (keys["auth"] as? String).flatMap(Remote.unbase),
               let phone = try? P256.KeyAgreement.PublicKey(x963Representation: p256),
-              let payload = try? JSONSerialization.data(withJSONObject: ["title": title, "body": body, "tag": tag]) else { return }
+              let payload = try? JSONSerialization.data(withJSONObject: declarative(title: title, body: body, tag: tag)) else { return }
         let mine = P256.KeyAgreement.PrivateKey()
         guard let shared = try? mine.sharedSecretFromKeyAgreement(with: phone) else { return }
         let ourKey = mine.publicKey.x963Representation

@@ -1,6 +1,6 @@
 // Island notifications. The Mac encrypts each one to this phone's push key; the browser decrypts it here.
 // Take over right away: the PWA rarely fully closes on iOS, so a new sw.js would otherwise wait forever.
-const V = "sw5";
+const V = "sw6";
 const NOT_CHAT = ["battery", "hello", "limit-refresh"];
 // Debug trail the page reads and forwards to the Mac (/tmp/island-push.log).
 const trail = m => caches.open("notif").then(async c => { const k = new URL("__log", self.registration.scope), r = await c.match(k), t = r ? await r.text() : "";
@@ -17,7 +17,11 @@ self.addEventListener("push", event => {
     const r = await c.match(k), list = (r ? await r.json().catch(() => []) : []).filter(n => n.tag !== tag);
     list.push({tag, at: Date.now()}); await c.put(k, new Response(JSON.stringify(list.slice(-20))));
   }).catch(() => {});
-  event.waitUntil(Promise.all([note, trail("push tag=" + tag), self.registration.showNotification(data.title, {body: data.body, tag: data.tag, data: {tag: data.tag}, icon: "icon.png"})]));
+  // Declarative pushes (web_push 8030) come with a proposed notification that opens its own link on tap;
+  // showing our own here would replace it with one whose tap iOS never reports, so leave it alone.
+  const decl = !!event.notification;
+  event.waitUntil(Promise.all([note, trail(`push tag=${tag} decl=${decl}`),
+    decl ? null : self.registration.showNotification(data.title, {body: data.body, tag: data.tag, data: {tag: data.tag}, icon: "icon.png"})]));
 });
 self.addEventListener("notificationclick", event => {
   event.notification.close();
