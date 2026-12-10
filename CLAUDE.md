@@ -10,6 +10,10 @@ This file is auto-loaded by Claude Code in every session opened anywhere in this
 
 When Charlie says "create a local website" (or asks for any page, tool, dashboard or UI), invoke the `charlie-design` skill BEFORE writing HTML, then run `design-audit` in Chrome (430px) before delivery. Never hand-roll styles. He has had to repeat this.
 
+## HARD RULE: restarting the Mac island
+
+"Restart the island" means close and reopen ALL of it: build (`battery-island/build.sh`), kill the `island coding` process FIRST (`ps -axo pid,command | grep '[.]/island coding'`), then `launchctl kickstart -k gui/$(id -u)/com.charlie.battery-island`, then check that `watch` and `coding` both have new start times. Kickstart alone only restarts `watch`; the pop-ups live in `coding` and keep running the old build. Charlie has had to repeat this many times.
+
 ## Charlie's shorthand (applies on every device)
 
 - **tlw** = temporary local website. A throwaway page served locally (e.g. `python -m http.server` on 127.0.0.1) to compare options or preview something. Follows the design-skill rule above. Serve it with `tools/tlw/serve.py <folder>` (add `<script src="/tlw.js">` + `data-pick` buttons) started via **run_in_background**: the server exits when Charlie presses submit (or Enter in the comment box; Shift+Enter is a new line, keep it that way in any answer box), and that exit is what wakes Claude. Respond to `answer.json` right away, unprompted. Never serve a tlw with plain `http.server` or `--keep` (Charlie submitted once and got no reply).
