@@ -32,12 +32,14 @@ svg.diag{width:100%;height:auto;display:block}
 svg.diag text{font-family:var(--mono)}
 .wire{fill:none;stroke-width:3;stroke-linecap:round;transition:opacity .15s}
 .dim{opacity:.08}
-#three{position:relative;width:100%;height:clamp(420px,64vh,640px);border-radius:13px;overflow:hidden;background:#0A111D;touch-action:none}
-#three canvas{display:block}
+#three,#three2{position:relative;width:100%;height:clamp(420px,64vh,640px);border-radius:13px;overflow:hidden;background:#0A111D;touch-action:none}
+#three canvas,#three2 canvas{display:block}
 .lbl{font:700 12px var(--mono);color:var(--ink);background:rgba(14,23,38,.86);padding:4px 8px;border-radius:8px;white-space:nowrap;pointer-events:none}
 .views{display:flex;gap:8px;flex-wrap:wrap}
+.views button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--paper)}
 .views button{height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);font:700 15px var(--font);cursor:pointer}
-@media(max-width:1023.98px){.views button{height:44px}}
+@media(max-width:1023.98px){.views button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--paper)}
+.views button{height:44px}}
 table{width:100%;border-collapse:collapse;font-size:15px}
 th{text-align:left;font:700 12px var(--font);letter-spacing:.2em;text-transform:uppercase;color:var(--muted);padding:8px}
 td{padding:8px;border-top:1px solid var(--line)}
@@ -60,6 +62,12 @@ tr.dim{opacity:.25}
       <button data-g="pwr" aria-pressed="false">power</button>
     </div>
   </div>
+
+  <section class="card">
+    <div class="top"><h2>finished build</h2><div class="views"><button data-m="closed" aria-pressed="true">closed</button><button data-m="xray" aria-pressed="false">x-ray</button><button data-m="exploded" aria-pressed="false">exploded</button></div></div>
+    <div id="three2" class="three"></div>
+    <p>3D printed case, 90 x 54 x 20 mm. X-ray shows the wires inside; exploded lifts each layer so you can see what connects to what.</p>
+  </section>
 
   <section class="card">
     <div class="top"><h2>3d build</h2><div class="views"><button data-v="top">top</button><button data-v="angle">angle</button><button data-v="close">close-up</button></div></div>
@@ -280,6 +288,129 @@ function size(){const w=host.clientWidth,h=host.clientHeight;R.setSize(w,h);LR.s
 new ResizeObserver(size).observe(host);size();go('angle',true);
 R.setAnimationLoop(now=>{if(tween){const k=Math.min(1,(now-tween.t0)/700),e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
   cam.position.lerpVectors(tween.from,tween.to,e);ctl.target.lerpVectors(tween.ft,tween.tt,e);if(k===1)tween=null}
+  ctl.update();R.render(scene,cam);LR.render(scene,cam)});
+</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {CSS2DRenderer,CSS2DObject} from 'three/addons/renderers/CSS2DRenderer.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+
+const host=document.getElementById('three2');
+const R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
+R.toneMapping=THREE.ACESFilmicToneMapping;host.appendChild(R.domElement);
+const LR=new CSS2DRenderer();LR.domElement.style.cssText='position:absolute;inset:0;pointer-events:none';host.appendChild(LR.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color('#0A111D');scene.fog=new THREE.Fog('#0A111D',22,40);
+scene.environment=new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(),.04).texture;scene.environmentIntensity=.6;
+const cam=new THREE.PerspectiveCamera(35,1,.1,200);
+const ctl=new OrbitControls(cam,R.domElement);ctl.enableDamping=true;ctl.maxPolarAngle=1.5;ctl.minDistance=4;ctl.maxDistance=40;
+const sun=new THREE.DirectionalLight('#fff',2.3);sun.position.set(-6,12,7);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-9,right:9,top:9,bottom:-9});sun.shadow.bias=-.0004;scene.add(sun,new THREE.HemisphereLight('#cfe3ff','#1a1208',.6));
+const desk=new THREE.Mesh(new THREE.PlaneGeometry(80,60),new THREE.MeshStandardMaterial({color:'#2B2520',roughness:.85}));desk.rotation.x=-Math.PI/2;desk.receiveShadow=true;scene.add(desk);
+
+const M=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:o.r??.6,metalness:o.m??0,...o.x});
+const silver=M('#C8CDD3',{r:.3,m:1}),blackPl=M('#16171A',{r:.55}),gold=M('#D4A84A',{r:.3,m:1});
+function tex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t}
+function bx(w,h,d,m,x,y,z,p){const g=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);g.position.set(x,y,z);g.castShadow=g.receiveShadow=true;p.add(g);return g}
+function cyl(r,h,m,x,y,z,p,seg=28){const g=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,seg),m);g.position.set(x,y,z);g.castShadow=true;p.add(g);return g}
+function label(txt,p,x,y,z){const d=document.createElement('div');d.className='lbl';d.textContent=txt;const o=new CSS2DObject(d);o.position.set(x,y,z);p.add(o);labels.push(o)}
+const labels=[];
+// layers that move apart in the exploded view
+const G={};['shell','lid','eink','btn','sd','base'].forEach(k=>{G[k]=new THREE.Group();scene.add(G[k])});
+const OFF={shell:0,lid:4.4,eink:3.1,btn:3.5,sd:1.6,base:0};
+
+// ---------- 3D printed housing (90 x 54 x 20 mm, PLA) ----------
+const W=9,D=5.4,TRAY=1.75,LIDT=.25;
+function rr(w,d,r,cx=0,cy=0){const s=new THREE.Shape(),x=cx-w/2,y=cy-d/2;s.moveTo(x+r,y);s.lineTo(x+w-r,y);s.quadraticCurveTo(x+w,y,x+w,y+r);s.lineTo(x+w,y+d-r);s.quadraticCurveTo(x+w,y+d,x+w-r,y+d);s.lineTo(x+r,y+d);s.quadraticCurveTo(x,y+d,x,y+d-r);s.lineTo(x,y+r);s.quadraticCurveTo(x,y,x+r,y);return s}
+const layer=tex(8,512,(c,w,h)=>{for(let y=0;y<h;y+=4){c.fillStyle=y%8?'#bbb':'#fff';c.fillRect(0,y,w,4)}});layer.wrapS=layer.wrapT=THREE.RepeatWrapping;layer.repeat.set(1,6);
+const pla=new THREE.MeshStandardMaterial({color:'#D9D3C5',roughness:.78,bumpMap:layer,bumpScale:.6,transparent:true});
+const plaLid=pla.clone();
+function ext(shape,depth,mat,y,parent,bevel=.05){const g=new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:true,bevelSize:bevel,bevelThickness:bevel,bevelSegments:3,curveSegments:16});g.rotateX(-Math.PI/2);
+  const m=new THREE.Mesh(g,mat);m.position.y=y;m.castShadow=m.receiveShadow=true;parent.add(m);return m}
+const outer=rr(W,D,.55);
+ext(outer,.2,pla,.05,G.shell);
+const wall=rr(W,D,.55);wall.holes.push(rr(W-.4,D-.4,.38));ext(wall,TRAY-.3,pla,.2,G.shell,.04);
+// lid: window for the e-ink + two button holes
+const lidS=rr(W,D,.55);lidS.holes.push(rr(4.85,2.35,.1,-.65,0));
+[[3.3,.9],[3.3,-.9]].forEach(([x,y])=>lidS.holes.push(new THREE.Path().absarc(x,y,.46,0,Math.PI*2,true)));
+ext(lidS,LIDT-.1,plaLid,TRAY+.05,G.lid,.05);
+// screen bezel lip + 4 screws in the lid
+for(const [x,z] of [[-4.05,-2.25],[4.05,-2.25],[-4.05,2.25],[4.05,2.25]]){cyl(.11,.04,silver,x,TRAY+LIDT+.02,z,G.lid,20);}
+// ports cut through the walls (dark openings)
+const hole=M('#0B0B0C',{r:.9});
+bx(.06,.32,.95,hole,W/2+.005,.62,1.25,G.shell); // ESP32 USB-C (flash)
+bx(.06,.32,.95,hole,W/2+.005,.62,-1.25,G.shell); // TP4056 USB-C (charge)
+bx(.06,.12,1.3,hole,-W/2-.005,1.0,0,G.shell);    // microSD slot
+const led=cyl(.06,.05,M('#ff4040',{x:{emissive:'#ff2020',emissiveIntensity:2.5}}),W/2+.01,1.05,-1.25,G.shell,16);led.rotation.z=Math.PI/2;
+// rubber feet
+for(const [x,z] of [[-3.8,-2],[3.8,-2],[-3.8,2],[3.8,2]])cyl(.28,.06,M('#222'),x,.02,z,G.shell);
+// printed shelf over the battery for the SD module
+bx(4.7,.08,3.1,pla,-1.6,.82,0,G.sd);
+for(const [x,z] of [[-3.8,-1.4],[.6,-1.4],[-3.8,1.4],[.6,1.4]])cyl(.12,.62,pla,x,.5,z,G.sd,16);
+
+// ---------- parts ----------
+function pcb(w,d,color,x,y,z,p,rotY=0){const g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=rotY;p.add(g);const b=bx(w,.12,d,M(color,{r:.5}),0,0,0,g);return g}
+// LiPo on the floor
+const lipo=bx(5.0,.5,3.4,new THREE.MeshStandardMaterial({color:'#B9BEC6',metalness:.85,roughness:.38}),-1.6,.47,0,G.base);
+const lab=new THREE.Mesh(new THREE.PlaneGeometry(3.4,1.9),new THREE.MeshStandardMaterial({roughness:.7,map:tex(512,286,(c,w,h)=>{c.fillStyle='#F2C14E';c.fillRect(0,0,w,h);c.fillStyle='#1A1A1A';c.font='bold 60px sans-serif';c.fillText('3.7V 1000mAh',30,110);c.font='34px sans-serif';c.fillText('Li-Po 503450',30,190)})}));
+lab.rotation.x=-Math.PI/2;lab.position.set(-1.6,.725,0);G.base.add(lab);
+label('1000 mAh LiPo',G.base,-3.4,.9,1.4);
+// ESP32 SuperMini, USB-C to the right wall
+const esp=pcb(2.3,1.8,'#1D2A6B',3.0,.4,1.25,G.base);bx(1.1,.18,1.1,silver,-.2,.15,0,esp);bx(.75,.32,.92,silver,1.0,.2,0,esp);label('ESP32-S3',esp,0,.6,0);
+// TP4056 charger, USB-C to the right wall
+const tp=pcb(2.6,1.7,'#1B4F9C',2.9,.4,-1.25,G.base);bx(.75,.32,.9,silver,1.05,.2,0,tp);bx(.6,.14,.5,blackPl,-.1,.12,0,tp);label('TP4056',tp,0,.6,0);
+// microSD on the shelf, slot to the left wall
+const sd=pcb(4.2,2.4,'#1B4F9C',-1.6,.92,0,G.sd);bx(1.5,.2,1.6,silver,-1.4,.15,0,sd);bx(.5,.03,1.1,M('#202020'),-2.2,.24,0,sd);label('microSD',sd,.4,.5,0);
+// e-ink module right under the lid window
+const ei=pcb(5.9,2.9,'#151515',-1.0,1.6,0,G.eink);
+bx(4.9,.06,2.45,M('#2A2A2A',{r:.4}),.35,.09,0,ei);
+const screen=new THREE.Mesh(new THREE.PlaneGeometry(4.7,2.25),new THREE.MeshStandardMaterial({roughness:.92,map:tex(1024,490,(c,w,h)=>{
+  c.fillStyle='#E7E4DA';c.fillRect(0,0,w,h);c.fillStyle='#1A1A1A';c.font='bold 46px Georgia,serif';c.fillText('John 1',40,74);
+  c.font='30px Georgia,serif';['1 In the beginning was the Word, and','the Word was with God, and the Word','was God. 2 He was in the beginning','with God. 3 All things came into','being through Him...'].forEach((l,i)=>c.fillText(l,40,140+i*56));
+  c.font='22px monospace';c.fillStyle='#555';c.fillText('1 / 4',w-110,h-26)})}));
+screen.rotation.x=-Math.PI/2;screen.position.set(.35,.125,0);ei.add(screen);label('2.13" e-ink',ei,-1.6,.5,-1.0);
+// buttons on a strip of perfboard under the lid holes
+const pb=pcb(1.5,3.4,'#B0843E',3.3,1.42,0,G.btn);
+[['NEXT',-.9,'#3E8EF7'],['PREV',.9,'#3E8EF7']].forEach(([n,z,c])=>{bx(1.0,.3,1.0,M('#1B1B1B'),0,.21,z,pb);cyl(.38,.42,M(c,{r:.45}),0,.5,z,pb,32);label(n,pb,0,.9,z)});
+
+// ---------- internal wires (soldered, short, routed tidy) ----------
+const P={};const pad=(k,g,x,y,z)=>P[k]={g,v:new THREE.Vector3(x,y,z)};
+['VCC','GND','SDI','SCLK','CS','D/C','RST','BUSY'].forEach((n,i)=>pad('e'+n,'eink',1.78,1.54,-.95+i*.27));
+['5V','GND','3V3','IO4','IO5','IO6','IO7','IO8'].forEach((n,i)=>pad(n,'base',3.95-i*.27,.47,2.0));
+['IO13','IO12','IO11','IO10','IO9'].forEach((n,i)=>pad(n,'base',3.95-i*.27,.47,.5));
+['GND','VCC','MISO','MOSI','SCK','CS'].forEach((n,i)=>pad('s'+n,'sd',.3,.98,-.675+i*.27));
+pad('N1','btn',2.6,1.36,-1.2);pad('N2','btn',2.6,1.36,-.6);pad('P1','btn',2.6,1.36,.6);pad('P2','btn',2.6,1.36,1.2);
+pad('O+','base',1.72,.47,-.7);pad('O-','base',1.72,.47,-1.0);pad('B+','base',1.72,.47,-1.5);pad('B-','base',1.72,.47,-1.8);
+pad('L+','base',.9,.5,-1.3);pad('L-','base',.9,.5,-1.55);
+const C={v33:'#E43B3B',gnd:'#222428',v5:'#F28C28',mosi:'#2F8CF0',sck:'#2FBF5A',miso:'#9B5DE5',ctl:'#F2C14E',sdcs:'#20B2AA',btn:'#E85DB0'};
+const WL=[['eVCC','3V3','v33','eink'],['eGND','GND','gnd','eink'],['eSDI','IO11','mosi','eink'],['eSCLK','IO12','sck','eink'],['eCS','IO10','ctl','eink'],['eD/C','IO9','ctl','eink'],['eRST','IO8','ctl','eink'],['eBUSY','IO7','ctl','eink'],
+ ['sVCC','3V3','v33','sd'],['sGND','GND','gnd','sd'],['sMOSI','IO11','mosi','sd'],['sSCK','IO12','sck','sd'],['sMISO','IO13','miso','sd'],['sCS','IO6','sdcs','sd'],
+ ['N1','IO4','btn','btn'],['N2','GND','gnd','btn'],['P1','IO5','btn','btn'],['P2','GND','gnd','btn'],
+ ['O+','5V','v5','pwr'],['O-','GND','gnd','pwr'],['L+','B+','v33','pwr'],['L-','B-','gnd','pwr']];
+let ex=0;const wires=[];
+const pos=k=>P[k].v.clone().add(new THREE.Vector3(0,OFF[P[k].g]*ex,0));
+function curve(a,b,i){const A=pos(a),B=pos(b);const m=A.clone().lerp(B,.5);m.y=Math.max(A.y,B.y)+.12+(i%4)*.05;
+  return new THREE.CatmullRomCurve3([A,A.clone().add(new THREE.Vector3(0,A.y>B.y?-.12:.12,0)),m,B.clone().add(new THREE.Vector3(0,.12,0)),B],false,'centripetal')}
+WL.forEach((w,i)=>{const m=new THREE.Mesh(new THREE.TubeGeometry(curve(w[0],w[1],i),48,.028,8),new THREE.MeshStandardMaterial({color:C[w[2]],roughness:.5,transparent:true}));
+  m.castShadow=true;m.userData={w,i};scene.add(m);wires.push(m)});
+function rewire(){wires.forEach(m=>{m.geometry.dispose();m.geometry=new THREE.TubeGeometry(curve(m.userData.w[0],m.userData.w[1],m.userData.i),48,.028,8)})}
+// solder blobs on every pad
+Object.values(P).forEach(p=>{const s=new THREE.Mesh(new THREE.SphereGeometry(.05,10,8),silver);s.position.copy(p.v);G[p.g].add(s)});
+
+// ---------- modes ----------
+let mode='closed',exT=0,anim=null;
+function setMode(m){mode=m;document.querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m));
+  const see=m!=='closed';[pla,plaLid].forEach(x=>{x.opacity=see?.16:1;x.depthWrite=!see});
+  labels.forEach(l=>l.visible=see);
+  anim={t0:performance.now(),from:ex,to:m==='exploded'?1:0,cf:cam.position.clone(),tf:ctl.target.clone(),ct:cam.position.clone().sub(ctl.target).setLength(base.len*(m==='exploded'?1.45:1)).add(new THREE.Vector3(0,m==='exploded'?2.6:1,0)),tt:new THREE.Vector3(0,m==='exploded'?2.6:1,0)}}
+document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>setMode(b.dataset.m));
+listeners.push(g=>wires.forEach(m=>{const on=g==='all'||m.userData.w[3]===g;m.material.opacity=on?1:.1;m.material.depthWrite=on}));
+function size(){const w=host.clientWidth,h=host.clientHeight;R.setSize(w,h);LR.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();
+  const k=w<600?1.45:1;cam.position.set(5*k,6.5*k,7.5*k);ctl.target.set(0,1,0);base.len=cam.position.distanceTo(ctl.target)}
+const base={len:10};
+new ResizeObserver(size).observe(host);size();setMode('closed');anim=null;
+R.setAnimationLoop(now=>{if(anim){const k=Math.min(1,(now-anim.t0)/800),e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;ex=anim.from+(anim.to-anim.from)*e;
+  for(const k2 in G)G[k2].position.y=OFF[k2]*ex;rewire();cam.position.lerpVectors(anim.cf,anim.ct,e);ctl.target.lerpVectors(anim.tf,anim.tt,e);if(k===1)anim=null}
   ctl.update();R.render(scene,cam);LR.render(scene,cam)});
 </script>
 <script>window.TLW_CONFIDENCE={score:7,holds:"3D parts are modelled from typical module sizes, not exact datasheet meshes; ESP32 pin positions are approximate",next:"tell me which view helps, then I can add a real perfboard layout or soldered version"}</script>
