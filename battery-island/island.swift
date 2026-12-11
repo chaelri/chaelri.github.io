@@ -4308,6 +4308,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let serviceTier = model.codexFast ? "fast" : "default"
         var arguments = ["-c", "model=\"\(CodexCLI.model)\"", "-c", "model_reasoning_effort=\"high\"", "-c", "service_tier=\"\(serviceTier)\"", "exec"]   // Sol on high: the other models were unreliable
         if model.codexThread != nil { arguments.append("resume") }
+        arguments.append("--dangerously-bypass-approvals-and-sandbox")
         arguments.append("--json")
         for image in next.images { arguments += ["--image", image] }
         if let thread = model.codexThread { arguments.append(thread) }
