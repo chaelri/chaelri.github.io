@@ -798,6 +798,9 @@ func contextTokens(_ path: String) -> Int {
 // A tlw page that is up right now, as a home Wi-Fi link the phone can open (tools/tlw/serve.py writes it).
 // Only for the chat whose process started the server (its pids are among the page's owners).
 func tlwLink(for pids: [Int]) -> String? { tlwPage(for: pids)?.url }
+// A chat's pids plus the island's own headless process for it, which the session list can miss
+// (that hid the tlw Open bar for chats started from the island).
+func tlwPids(_ id: String, _ pids: [Int]) -> [Int] { pids + (Headless.shared.pid(of: id).map { [$0] } ?? []) }
 // The same page with its name (the page's <title>, else its folder) for the bar.
 func tlwPage(for pids: [Int]) -> (url: String, title: String)? {
     guard let data = FileManager.default.contents(atPath: blingDir + "/tlw-live.json"),
@@ -2205,7 +2208,7 @@ struct ChatView: View {
                 .frame(height: 20)
             }
             // A tlw page is up: open it here on the Mac (the phone gets the same bar with its Wi-Fi link).
-            if let page = tlwPage(for: model.live.first(where: { $0.id == session.id })?.pids ?? []), let here = URL(string: page.url.replacingOccurrences(of: #"//[0-9.]+:"#, with: "//127.0.0.1:", options: .regularExpression)) {
+            if let page = tlwPage(for: tlwPids(session.id, (model.live.first(where: { $0.id == session.id })?.pids ?? []) + session.pids)), let here = URL(string: page.url.replacingOccurrences(of: #"//[0-9.]+:"#, with: "//127.0.0.1:", options: .regularExpression)) {
                 HStack(spacing: 8) {
                     Text(page.title).font(.system(size: 12, weight: .bold, design: .rounded)).lineLimit(1).truncationMode(.tail)
                     Spacer(minLength: 0)
@@ -3868,7 +3871,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         notifyRemote(asks)
         r.put("state", ["approved": true, "on": true, "vapid": WebPush.publicKey, "push": WebPush.subscription != nil, "beat": Int(Date().timeIntervalSince1970 / 60), "awake": model.remoteAwake, "lid": model.remoteLid, "clam": model.lidClosed, "battery": model.battery, "charging": model.charging,
                         "chats": model.live.filter { model.hidden[$0.id] == nil }.map {
-                            ["id": $0.id, "name": $0.name, "state": $0.state, "detail": $0.detail, "shells": $0.shells ?? 0, "ctx": contextTokens($0.transcript), "tlw": tlwLink(for: $0.pids) ?? "", "tlwTitle": tlwPage(for: $0.pids)?.title ?? ""] } + codexRow(),
+                            ["id": $0.id, "name": $0.name, "state": $0.state, "detail": $0.detail, "shells": $0.shells ?? 0, "ctx": contextTokens($0.transcript), "tlw": tlwLink(for: tlwPids($0.id, $0.pids)) ?? "", "tlwTitle": tlwPage(for: tlwPids($0.id, $0.pids))?.title ?? ""] } + codexRow(),
                         "codexLimits": (model.codexLimits ?? []).prefix(2).map { ["label": $0.label, "percent": $0.percent, "resets": $0.resetsAt ?? 0] },
                         "asks": asks,
                         // Usage windows as the strip shows them (5-hour, weekly): percent used and when each resets (ms).
