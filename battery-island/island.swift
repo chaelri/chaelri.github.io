@@ -1762,7 +1762,7 @@ final class Coding: ObservableObject {
     @Published var composing: String?   // id of the reply being answered
     @Published var draft = ""
     @Published var images: [String] = []   // pasted pictures waiting to go with the draft
-    @Published var fieldHeight: CGFloat = 52
+    @Published var fieldHeight: CGFloat = 34
     @Published var outbox: [Sent] = []   // shown at once, until the transcript has it
     var peeking = false   // opened by a reply while hidden; hides again after
     @Published var shut = true   // tucked at the notch until pointed at
@@ -2331,7 +2331,7 @@ struct TextArea: NSViewRepresentable {
         func fit(_ view: NSTextView) {
             guard let layout = view.layoutManager, let box = view.textContainer else { return }
             layout.ensureLayout(for: box)
-            let height = min(120, max(52, layout.usedRect(for: box).height.rounded(.up) + 16))
+            let height = min(120, max(34, layout.usedRect(for: box).height.rounded(.up) + 20))
             if area.model.fieldHeight != height { DispatchQueue.main.async { self.area.model.fieldHeight = height } }
         }
         func textDidChange(_ note: Notification) {
@@ -2354,7 +2354,7 @@ struct TextArea: NSViewRepresentable {
     func makeCoordinator() -> Link { Link(self) }
 
     func makeNSView(context: Context) -> NSScrollView {
-        let view = Area(frame: NSRect(x: 0, y: 0, width: 600, height: 52))
+        let view = Area(frame: NSRect(x: 0, y: 0, width: 600, height: 34))
         view.delegate = context.coordinator
         view.isRichText = false
         view.allowsUndo = true
@@ -2362,7 +2362,7 @@ struct TextArea: NSViewRepresentable {
         view.font = NSFont(name: "Menlo", size: 12)
         view.textColor = .white
         view.insertionPointColor = .white
-        view.textContainerInset = NSSize(width: 6, height: 8)
+        view.textContainerInset = NSSize(width: 6, height: 10)
         view.autoresizingMask = [.width]
         view.isVerticallyResizable = true
         view.textContainer?.widthTracksTextView = true
@@ -2441,14 +2441,14 @@ struct ReplyField: View {
                 }
                 .frame(height: 40)
             }
-            HStack(alignment: .bottom, spacing: 8) {
+            HStack(alignment: .top, spacing: 8) {
                 TextArea(model: model, send: send, cancel: cancel, skip: skip)
                     .frame(height: model.fieldHeight)
                     .overlay(alignment: .topLeading) {
                         if model.draft.isEmpty {
-                            Text("Reply. Return sends, Shift+Return for a new line")
+                            Text("Reply (Shift+Return for a new line)").lineLimit(1)
                                 .font(term(12)).foregroundStyle(.white.opacity(0.45))
-                                .padding(.leading, 11).padding(.top, 8)
+                                .padding(.leading, 11).padding(.top, 10)
                                 .allowsHitTesting(false)
                         }
                     }
@@ -2573,7 +2573,6 @@ struct MicButton: View {
         }
         .frame(width: 34, height: 34)
         .scaleEffect(mine && voice.state == .hold ? 1.12 : 1)
-        .padding(.bottom, 9)   // centred on the one-line (52) reply field, stays by the last line when it grows
         .animation(.easeOut(duration: 0.12), value: voice.state)
         .opacity(voice.owner != nil && !mine ? 0.4 : 1)
         .contentShape(Rectangle())
