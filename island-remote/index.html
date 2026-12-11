@@ -1128,10 +1128,10 @@ $("send").addEventListener("pointerup", () => {
 });
 $("send").addEventListener("pointercancel", () => { if (voice.state === "hold") voiceStop(false); });
 $("recX").onclick = () => voiceStop(false);
-micIcon();
 
 // Photos: shrunk on the phone (longest side 1280, JPEG) so they fit the relay.
 let photos = [];
+micIcon();   // after photos exists (calling it earlier threw and left the page black)
 const sentPics = {};   // photos this phone sent, by message text, so the bubble keeps showing them
 const pics = list => list && list.length ? `<span class="pics">${list.map(p => `<img src="${p}" alt="">`).join("")}</span>` : "";
 $("photoBtn").onclick = () => $("photo").click();
