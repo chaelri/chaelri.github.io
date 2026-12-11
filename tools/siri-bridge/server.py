@@ -21,7 +21,12 @@ CLAUDE = os.path.expanduser("~/.local/bin/claude")
 STYLE = ("You are answering through Siri: your reply is read aloud on Charlie's iPhone. "
          "Reply in English, plain spoken sentences, no markdown, no lists, no code, no URLs. "
          "Keep it to 1-3 short sentences unless he asks for detail. "
-         "You can use Claude in Chrome and the Mac to do the work first.")
+         "You can use Claude in Chrome and the Mac to do the work first. "
+         "His message is Siri dictation and is often mis-heard, especially Tagalog/Taglish and tech words: "
+         "read it by sound, not spelling (e.g. 'DCI', 'CIC', 'see I see', 'sick' = cic = Claude in Chrome; "
+         "'TLW', 'tea LW' = tlw; 'Carla' = Karla; garbled Filipino words = the closest Tagalog that makes sense). "
+         "Act on the most likely meaning. If two readings lead to different actions, or the action is risky "
+         "(sending, deleting, buying, posting), do nothing and ask one short question naming your best guess.")
 
 lock = threading.Lock()
 job = {"q": "", "answer": "", "running": False, "done_at": 0, "session": None, "seen": True}
