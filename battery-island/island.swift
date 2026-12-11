@@ -1627,6 +1627,41 @@ func chatPicks(open: Set<String>) -> [Pick] {
     return picks
 }
 
+// Codex keeps its own resumable transcripts, including chats from before Island saved its open chat.
+func codexPicks() -> [Pick] {
+    let task = Process(), out = Pipe()
+    task.executableURL = URL(fileURLWithPath: "/usr/bin/sqlite3")
+    task.arguments = ["-json", NSHomeDirectory() + "/.codex/state_5.sqlite",
+                      "SELECT id, title, cwd, rollout_path, updated_at FROM threads WHERE archived=0 AND source='exec' AND has_user_event=1 ORDER BY updated_at DESC LIMIT 30"]
+    task.standardOutput = out; task.standardError = FileHandle.nullDevice
+    guard (try? task.run()) != nil else { return [] }
+    let data = out.fileHandleForReading.readDataToEndOfFile(); task.waitUntilExit()
+    guard task.terminationStatus == 0, let rows = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return [] }
+    let age = RelativeDateTimeFormatter(); age.unitsStyle = .abbreviated
+    return rows.compactMap { row in
+        guard let id = row["id"] as? String, let folder = row["cwd"] as? String,
+              let path = row["rollout_path"] as? String, FileManager.default.fileExists(atPath: path) else { return nil }
+        let name = (row["title"] as? String ?? "Codex chat").components(separatedBy: .newlines).first ?? "Codex chat"
+        let when = age.localizedString(for: Date(timeIntervalSince1970: row["updated_at"] as? Double ?? 0), relativeTo: Date())
+        return Pick(id: id, title: String(name.prefix(100)), detail: when, folder: folder, resume: id, preview: path)
+    }
+}
+
+func codexHistory(_ path: String) -> [Message] {
+    guard let data = try? String(contentsOfFile: path, encoding: .utf8) else { return [] }
+    return data.split(separator: "\n").compactMap { line -> Message? in
+        guard let bytes = line.data(using: .utf8),
+              let row = try? JSONSerialization.jsonObject(with: bytes) as? [String: Any],
+              row["type"] as? String == "response_item", let payload = row["payload"] as? [String: Any],
+              payload["type"] as? String == "message", let role = payload["role"] as? String,
+              role == "user" || (role == "assistant" && payload["phase"] as? String == "final_answer"),
+              let content = payload["content"] as? [[String: Any]] else { return nil }
+        let text = content.compactMap { $0["text"] as? String }.joined(separator: "\n")
+        guard !text.isEmpty, !text.hasPrefix("# AGENTS.md instructions"), !text.hasPrefix("<environment_context>") else { return nil }
+        return Message(id: UUID().uuidString, kind: role == "user" ? .me : .claude, text: text)
+    }
+}
+
 final class Pointed: ObservableObject { @Published var id: String? }
 
 // Past chats: one solid panel under the island, newest first.
@@ -3162,7 +3197,7 @@ struct CodingView: View {
         if model.picker?.heading == heading { model.picker = nil; return }
         model.picker = (heading, picks())
     }
-    func recent() { list("Past chats") { chatPicks(open: Set(model.live.map { $0.id })) } }
+    func recent() { list("Past chats") { model.codexSelected ? codexPicks() : chatPicks(open: Set(model.live.map { $0.id })) } }
     func newChat() {
         model.picker = nil
         if model.codexSelected {
@@ -3218,7 +3253,16 @@ struct CodingView: View {
     }
     func choose(_ pick: Pick) {
         model.picker = nil
-        newHere(pick.folder, resume: pick.resume)
+        if model.codexSelected {
+            guard model.codexStarted == nil, let id = pick.resume else { return }
+            let session = Viewing(id: id, name: pick.title, folder: pick.folder, pids: [], transcript: pick.preview, codex: true)
+            model.codexChat = session
+            model.codexMessages = codexHistory(pick.preview)
+            model.codexQueue = []
+            model.codexThread = id
+            model.saveCodex()
+            view(session)
+        } else { newHere(pick.folder, resume: pick.resume) }
     }
 
     // + starts a session in the island itself; the clock next to it carries on a past one.
@@ -3235,10 +3279,10 @@ struct CodingView: View {
             .buttonStyle(.plain)
             .help("New session")
             .accessibilityLabel("New session")
-            if !model.codexSelected {
+            if true {
                 Button(action: recent) {
                     Image(systemName: "clock.arrow.circlepath").font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(claudeOrange)
+                        .foregroundStyle(providerTint)
                         .frame(width: 40, height: 40)
                         .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.12)))
                         .contentShape(Rectangle())
@@ -4346,6 +4390,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             model.failed = true
             return
         }
+        child.currentDirectoryURL = URL(fileURLWithPath: session.folder)
         child.standardInput = input
         child.standardOutput = output
         child.standardError = FileHandle.nullDevice
