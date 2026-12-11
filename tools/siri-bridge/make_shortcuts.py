@@ -38,7 +38,8 @@ talk = workflow([
         "UUID": r, "WFRecordingStart": "Immediately", "WFRecordingEnd": "On Tap", "WFRecordingCompression": "Normal"}},
     {"WFWorkflowActionIdentifier": "is.workflow.actions.downloadurl", "WFWorkflowActionParameters": {
         "UUID": h, "WFURL": f"{BASE}/ask-audio?t={TOKEN}", "WFHTTPMethod": "POST", "WFHTTPBodyType": "File", "ShowHeaders": False,
-        "WFRequestVariable": var(r, "Recorded Audio")}},
+        "WFRequestVariable": {"Value": {"Type": "ActionOutput", "OutputUUID": r, "OutputName": "Recorded Audio"},
+                              "WFSerializationType": "WFTextTokenAttachment"}}},
     {"WFWorkflowActionIdentifier": "is.workflow.actions.showresult", "WFWorkflowActionParameters": {"Text": var(h, "Contents of URL")}},
 ], 59511)
 

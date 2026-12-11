@@ -131,6 +131,8 @@ class H(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         raw = self.rfile.read(int(self.headers.get("Content-Length") or 0))
         if path == "/ask-audio":
+            open("/tmp/siri-last-audio", "wb").write(raw)
+            print("audio:", self.headers.get("Content-Type"), len(raw), raw[:64], flush=True)
             try:
                 q = transcribe(raw)
             except Exception as e:
