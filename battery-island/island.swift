@@ -2027,8 +2027,15 @@ struct ChatView: View {
             return
         }
         if working == nil && waiting == nil { return }
-        if let pid = Headless.shared.owns(session.pids) { if !Headless.shared.interrupt(pid) { model.failed = true }; return }
-        handOff("interrupt.json", ["pids": session.pids]) { sent in if !sent { model.failed = true } }
+        // Same lookup as sending: the session's live pids, not the ones saved when the chip appeared
+        // (stale pids made Send now say "Not sent" while the message itself had gone through).
+        let saved = model.live.first { $0.id == session.id }?.pids ?? session.pids
+        let pids = saved.filter { kill(pid_t($0), 0) == 0 }
+        if let pid = Headless.shared.pid(of: session.id) ?? Headless.shared.owns(pids) {
+            if !Headless.shared.interrupt(pid) { model.failed = true }
+            return
+        }
+        handOff("interrupt.json", ["pids": pids.isEmpty ? saved : pids]) { sent in if !sent { model.failed = true } }
     }
 
     var queueList: some View {
