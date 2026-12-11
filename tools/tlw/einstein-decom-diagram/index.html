@@ -46,7 +46,7 @@ function svg(st){
  const S={1:{font:"Inter",bg:'#FFFFFF'},2:{font:"'Source Sans 3'",bg:'#FFFFFF'},3:{font:"'IBM Plex Sans'",bg:'#FFFFFF'}}[st];
  let g=`<rect width="${W}" height="${H}" fill="${S.bg}"/>`;
  g+=`<text x="48" y="72" font-family="${S.font}" font-weight="700" font-size="38" fill="#16212E">Who uses what</text>`;
- if(st===2)LANES.forEach((l,i)=>{g+=`<rect x="24" y="${ROWY[i]-24}" width="${W-48}" height="${BH+48}" rx="13" fill="${i===1?'#F1F7F3':'#FBF3F0'}"/>`});
+ 
  COLS.forEach((c,i)=>g+=`<text x="${COLX[i]}" y="128" font-family="${S.font}" font-weight="600" font-size="15" letter-spacing="1.5" fill="#5E6C84">${c.toUpperCase()}</text>`);
  const wire=(x1,y1,x2,y2,dash)=>`<path d="M${x1} ${y1} H${(x1+x2)/2} V${y2} H${x2-10}" fill="none" stroke="#16212E" stroke-width="1.5" ${dash?'stroke-dasharray="5 5" opacity=".5"':''}/><path d="M${x2} ${y2} l-10 -6 v12z" fill="#16212E" ${dash?'opacity=".5"':''}/>`;
  const cy=r=>y(r)+BH/2, ex=c=>COLX[c]+BW;
