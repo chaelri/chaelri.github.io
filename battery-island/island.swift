@@ -734,31 +734,44 @@ func runningShells() -> [Int: [ShellJob]] {
 }
 // One plain line for what a background shell is doing, from its command (Claude Code does not save the description).
 func shellSummary(_ cmd: String) -> String {
-    let steps = cmd.components(separatedBy: "&&").flatMap { $0.components(separatedBy: ";") }
-        .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-        .filter { !$0.isEmpty && !$0.hasPrefix("cd ") && !$0.hasPrefix("export ") && !$0.hasPrefix("sleep ") && !$0.contains("=$(") }
-    let main = steps.last ?? cmd, low = cmd.lowercased()
-    func port() -> String { main.range(of: #"\b\d{4,5}\b"#, options: .regularExpression).map { " on :" + main[$0] } ?? "" }
-    if low.contains("gh run watch") { return "Watching the GitHub deploy" }
-    if low.contains("tlw/serve.py") {
-        let folder = main.split(separator: " ").first { $0.contains("tools/tlw/") && !$0.hasSuffix(".py") }.map { String($0.split(separator: "/").last ?? "") } ?? ""
-        return "Serving a tlw page" + (folder.isEmpty ? "" : " (\(folder))") + ", waiting for your submit"
+    let low = cmd.lowercased()
+    let looping = (low.contains("for ") || low.contains("while ") || low.contains("until ")) && low.contains("sleep")
+    // What the job is, wherever it sits in the command (loops and pipes included).
+    let known: [([String], String)] = [
+        (["gh run watch", "gh run list", "gh run view"], "the GitHub deploy"),
+        (["gh pr checks"], "the PR checks"),
+        (["tlw/serve.py"], "a tlw page for your submit"),
+        (["http.server"], "a local web server"),
+        (["build.sh", "swiftc", "xcodebuild"], "a build"),
+        (["ffmpeg"], "a video render"),
+        (["merge-upload"], "the YouTube merge and upload"),
+        (["sf project deploy"], "a Salesforce deploy"),
+        (["sf agent"], "an Agentforce command"),
+        (["npm run dev", "vite", "next dev", "expo start"], "a dev server"),
+        (["npm install", "npm ci", "pip install", "brew install"], "package installs"),
+        (["pytest", "npm test", "jest"], "the tests"),
+        (["yt-dlp", "curl -o", "wget "], "a download"),
+        (["firebase deploy"], "a Firebase deploy"),
+        (["gcloud run deploy"], "a Cloud Run deploy"),
+        (["whisper"], "a transcription"),
+    ]
+    if let hit = known.first(where: { $0.0.contains(where: low.contains) })?.1 {
+        if looping { return "Checking " + hit + " every few seconds" }
+        switch hit {
+        case "the GitHub deploy": return "Watching the GitHub deploy"
+        case "a tlw page for your submit": return "Serving a tlw page, waiting for your submit"
+        case "a local web server", "a dev server": return "Running " + hit
+        case "package installs": return "Installing packages"
+        case "the tests": return "Running the tests"
+        default: return hit.prefix(1).uppercased() + hit.dropFirst()
+        }
     }
-    if low.contains("http.server") { return "Local web server" + port() }
-    if low.contains("build.sh") { return "Building" }
-    if low.contains("ffmpeg") { return "Rendering video" }
-    if low.contains("merge-upload") { return "Merging and uploading to YouTube" }
-    if low.contains("sf project deploy") { return "Salesforce deploy" }
-    if low.contains("sf agent") { return "Agentforce command" }
-    if low.contains("npm run dev") || low.contains("vite") || low.contains("next dev") || low.contains("expo start") { return "Dev server" + port() }
-    if low.contains("npm install") || low.contains("pip install") || low.contains("brew install") || low.contains("npm ci") { return "Installing packages" }
-    if low.contains("pytest") || low.contains("npm test") || low.contains("jest") { return "Running tests" }
-    if low.contains("git " + "push") { return "Pushing to GitHub" }
-    if low.contains("yt-dlp") || low.contains("curl -o") || low.contains("wget ") { return "Downloading" }
-    if low.contains("firebase deploy") { return "Firebase deploy" }
-    if low.contains("gcloud run deploy") { return "Cloud Run deploy" }
-    if steps.isEmpty { return "Waiting" }
-    return "Running " + (main.count > 56 ? String(main.prefix(55)) + "…" : main)
+    // Unknown: name the first real program, skipping shell plumbing.
+    let plumbing: Set<String> = ["cd", "export", "sleep", "for", "while", "until", "do", "done", "if", "then", "else", "fi", "echo", "case", "esac", "set", "source", "time", "nohup", "env"]
+    let words = cmd.components(separatedBy: CharacterSet(charactersIn: " ;&|\n()")).filter { !$0.isEmpty }
+    let program = words.first { w in !plumbing.contains(w) && !w.contains("=") && !w.hasPrefix("-") && !w.hasPrefix("$") && !w.hasPrefix("~") && !w.hasPrefix("/") && !w.hasPrefix(".") }
+    guard let program else { return looping ? "Waiting in a loop" : "Waiting" }
+    return (looping ? "Repeating " : "Running ") + program
 }
 func shellAge(_ s: Int) -> String { s >= 3600 ? "\(s / 3600)h \(s % 3600 / 60)m" : s >= 60 ? "\(s / 60)m \(String(format: "%02d", s % 60))s" : "\(s)s" }
 func shellNote(_ count: Int) -> String { count == 1 ? "1 shell" : "\(count) shells" }
