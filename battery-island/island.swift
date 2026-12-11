@@ -4154,6 +4154,17 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if let id = c["id"] as? String, let folder = c["folder"] as? String, Folders.all().contains(folder) {
                 Headless.shared.start(in: folder, resume: id)
             }
+        case "codexResume":
+            guard model.codexStarted == nil, let id = c["id"] as? String,
+                  let pick = codexPicks().first(where: { $0.id == id }) else { return }
+            let session = Viewing(id: id, name: pick.title, folder: pick.folder, pids: [], transcript: pick.preview, codex: true)
+            model.codexChat = session
+            model.codexMessages = codexHistory(pick.preview)
+            model.codexQueue = []
+            model.codexThread = id
+            model.saveCodex()
+            if model.viewing?.codex == true { model.viewing = session; model.messages = model.codexMessages }
+            publishRemote()
         case "sounds":
             // The island's own reply sounds, sent once over the encrypted channel (Apple's sounds can't go on the public site).
             let tones = "/System/Library/PrivateFrameworks/ToneLibrary.framework/Versions/A/Resources/AlertTones/EncoreInfinitum/"
@@ -4168,8 +4179,9 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             }
             r.put("sounds", out)
         case "past":
-            let picks = chatPicks(open: Set(model.live.map { $0.id })).prefix(15)
-            r.put("past", ["picks": picks.map { ["id": $0.id, "title": $0.title, "detail": $0.detail, "folder": $0.folder] }])
+            let agent = c["agent"] as? String == "codex" ? "codex" : "claude"
+            let picks = (agent == "codex" ? codexPicks() : chatPicks(open: Set(model.live.map { $0.id }))).prefix(15)
+            r.put("past", ["agent": agent, "picks": picks.map { ["id": $0.id, "title": $0.title, "detail": $0.detail, "folder": $0.folder] }])
         case "awake":
             AlwaysOn.toggle()
             DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in self?.model.remoteAwake = AlwaysOn.state(); self?.model.remoteLid = AlwaysOn.lid() }
@@ -4300,6 +4312,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         r.put("state", ["approved": true, "on": true, "vapid": WebPush.publicKey, "push": WebPush.subscription != nil, "beat": Int(Date().timeIntervalSince1970 / 60), "awake": model.remoteAwake, "lid": model.remoteLid, "clam": model.lidClosed, "battery": model.battery, "charging": model.charging,
                         "chats": model.live.filter { model.hidden[$0.id] == nil }.map {
                             ["id": $0.id, "name": $0.name, "state": $0.state, "detail": $0.detail, "shells": $0.shells ?? 0, "jobs": ($0.jobs ?? []).map { ["age": shellAge($0.secs), "what": shellSummary($0.cmd), "cmd": $0.cmd] }, "ctx": contextTokens($0.transcript), "tlw": tlwLink(for: tlwPids($0.id, $0.pids)) ?? "", "tlwTitle": tlwPage(for: tlwPids($0.id, $0.pids))?.title ?? ""] } + codexRow(),
+                        "codexModel": CodexCLI.modelLabel,
                         "codexLimits": (model.codexLimits ?? []).prefix(2).map { ["label": $0.label, "percent": $0.percent, "resets": $0.resetsAt ?? 0] },
                         "asks": asks,
                         // Usage windows as the strip shows them (5-hour, weekly): percent used and when each resets (ms).

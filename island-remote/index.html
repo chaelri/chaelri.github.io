@@ -722,9 +722,9 @@ function renderList() {
     // Swipe left to reveal End (kept open across the 10s re-render).
     html += `<div class="swipe" data-sw="${esc(c.id)}"><button class="endSw" data-endchat="${esc(c.id)}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>End</button><button class="card" data-open="${esc(c.id)}" style="${swOpen === c.id ? "width:calc(100% - 88px)" : ""}"><span class="dot ${s}"></span><span class="t"><b>${esc(c.name)}</b><i>${esc(detail)}</i></span></button></div>`;
   }
-  if (agent === "claude") html += `<button class="fold ${showPast ? "open" : ""}" id="pastFold"><span>Past chats</span><span class="ch">›</span></button>`;
-  if (showPast && agent === "claude") {
-    const picks = box.past?.picks;
+  html += `<button class="fold ${showPast ? "open" : ""}" id="pastFold"><span>Past chats</span><span class="ch">›</span></button>`;
+  if (showPast) {
+    const picks = box.past?.agent === agent ? box.past.picks : null;
     if (!picks) html += syncHTML("Loading past chats from your Mac");
     for (const p of picks || []) html += `<button class="card past" data-resume="${esc(p.id)}" data-folder="${esc(p.folder)}"><span class="t"><b>${esc(p.title)}</b><i>${esc(p.detail)}</i></span></button>`;
   }
@@ -963,9 +963,15 @@ document.addEventListener("click", e => {
   if (t.dataset.endchat) { send("end", {id: t.dataset.endchat}); t.parentNode.remove(); swOpen = null; return; }
   if (t.dataset.open && swOpen) { swOpen = null; render(); return; }   // a tap closes an open swipe first
   if (t.dataset.open) { jump = null; openChat(t.dataset.open); render(); }
-  else if (t.dataset.resume) { expectChat(); send("resume", {id: t.dataset.resume, folder: t.dataset.folder}); showPast = false; render(); }
+  else if (t.dataset.resume) {
+    const busy = agent === "codex" && (box.state?.chats || []).find(c => c.codex && c.state === "working");
+    const current = agent === "codex" && (box.state?.chats || []).find(c => c.codex && c.id === t.dataset.resume);
+    if (busy || current) { openChat((busy || current).id); }
+    else { expectChat(); send(agent === "codex" ? "codexResume" : "resume", {id: t.dataset.resume, folder: t.dataset.folder}); }
+    showPast = false; render();
+  }
   else if (t.id === "nudgeOn") { $("notify").onclick().then(() => { const i = $("nudgeInfo"); if (i) i.textContent = $("notifyInfo").textContent; }); }
-  else if (t.id === "pastFold") { showPast = !showPast; if (showPast) send("past"); render(); }
+  else if (t.id === "pastFold") { showPast = !showPast; if (showPast) { box.past = null; send("past", {agent}); } render(); }
   else if (t.dataset.ask && t.dataset.pick) {
     const a = (box.state.asks || []).find(a => a.id === t.dataset.ask); if (!a) return;
     picked[a.id] = {...(picked[a.id] || {}), [t.dataset.q]: t.dataset.pick};
@@ -1016,9 +1022,10 @@ $("back").onclick = () => { jump = null; compose(false); view = "list"; leaveCha
 const AG_SVG = {
   claude: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 1.5v13M1.5 8h13M3.4 3.4l9.2 9.2M12.6 3.4l-9.2 9.2"/></svg>',
   codex: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="2" width="14" height="12" rx="3.5"/><path d="M4.5 6.5 6.5 8l-2 1.5M8.5 10h3"/></svg>'};
-const AG = {claude: {name: "Claude", sub: "Claude Code", col: "#D97857"}, codex: {name: "Codex", sub: "GPT-6.2 Sol · high", col: "#7DB5FF"}};
+const AG = {claude: {name: "Claude", sub: "Claude Code", col: "#D97857"}, codex: {name: "Codex", sub: "GPT-6.1 Terra · Medium", col: "#7DB5FF"}};
 let agent = localStorage.agent === "codex" ? "codex" : "claude";
 function setAgent(a) {
+  if (agent !== a) showPast = false;
   agent = a; localStorage.agent = a; document.body.classList.toggle("codex", a === "codex");
   document.querySelectorAll("#agentSw button").forEach(b => b.classList.toggle("on", b.dataset.agent === a));
   shownList = ""; swOpen = null;
@@ -1029,6 +1036,7 @@ let agentBusy = false;
 async function switchAgent(to, x, y) {
   if (to === agent || agentBusy) return; agentBusy = true;
   const fx = document.createElement("div"), A = AG[to], R = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 8;
+  if (to === "codex" && box.state?.codexModel) A.sub = box.state.codexModel;
   fx.className = "agentFx"; fx.style.background = A.col;
   fx.innerHTML = AG_SVG[to] + `<b>${A.name}</b><i>${A.sub}</i>`;
   document.body.append(fx);
