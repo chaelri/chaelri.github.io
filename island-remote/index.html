@@ -440,6 +440,7 @@ let shownView = "", introDone = false, edge = null, edgeDone = false;
 function show(id) {
   for (const v of ["vPair", "vWait", "vList", "vChat", "vPeek"]) $(v).classList.toggle("hide", v !== id && !(edge?.on && v === "vList"));
   if (id === shownView) return;
+  if (id === "vChat" || id === "vPeek") introDone = true;   // opened straight into a chat (notification): going back is not a first launch
   if (edgeDone) { edgeDone = false; shownView = id; return; }   // the swipe already slid it in
   if (id === "vList" && !introDone) { introDone = true; shownView = id; requestAnimationFrame(intro); return; }
   const back = shownView === "vChat" && id === "vList"; shownView = id;
