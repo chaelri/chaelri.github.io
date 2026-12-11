@@ -734,7 +734,7 @@ struct Message: Identifiable, Equatable {
     var images: [String] = []   // files behind its [Image #n] tags, in order
     var input = ""              // a tool's own words (the command, path, pattern, skill), for the phone's "└" line
 }
-struct Viewing { let id: String; let name: String; let folder: String; let pids: [Int]; let transcript: String; var codex = false }
+struct Viewing { let id: String; let name: String; let folder: String; var pids: [Int]; let transcript: String; var codex = false }
 
 // The terminal's closing line. Its verb is not saved, so each turn gets one from its id.
 func turnLine(_ id: String, _ ms: Double, _ stamp: String) -> String {
@@ -4121,6 +4121,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                         at: (session.statusUpdatedAt ?? session.startedAt) / 1000,
                         shells: shells[session.pid])
         }
+        // The open chat keeps the pids it was opened with; follow the live ones so its question card and reply box find their process.
+        if let v = model.viewing, let now = model.live.first(where: { $0.id == v.id })?.pids, !now.isEmpty, now != v.pids { model.viewing?.pids = now }
         for (id, when) in model.hidden where model.live.contains(where: { $0.id == id && $0.at > when + 1 }) {
             model.hidden[id] = nil
         }
