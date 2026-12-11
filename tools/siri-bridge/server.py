@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Siri -> Mac Claude bridge (same Wi-Fi only).
 
-The "Ask Claude" Shortcut POSTs the spoken question to /ask; Claude runs on the Mac
+The "Ask Island" Shortcut POSTs the spoken question to /ask; Claude runs on the Mac
 (with cic) and the answer comes back as plain text for Siri to read. Answers that
-take longer than WAIT seconds keep running; "Claude update" GETs /latest later.
+take longer than WAIT seconds keep running; "Island update" GETs /latest later.
 
 Token: ~/bling/secrets/siri-bridge-token, sent as ?t= on every call.
 """
@@ -45,13 +45,13 @@ def run(q):
         job.update(answer=answer, running=False, done_at=time.time(), session=session or job["session"])
         if not job["seen"]:  # Siri already said "still working": tell him it's ready
             subprocess.Popen(["swift", os.path.join(REPO, "battery-island/push.swift"), "Claude",
-                              answer[:180] + " (say: Claude update)", "siri"], cwd=REPO)
+                              answer[:180] + " (say: Island update)", "siri"], cwd=REPO)
 
 
 def ask(q):
     with lock:
         if job["running"]:
-            return "Claude is still busy with: " + job["q"] + ". Say Claude update in a bit."
+            return "Claude is still busy with: " + job["q"] + ". Say Island update in a bit."
         job.update(q=q, answer="", running=True, seen=True)
     t = threading.Thread(target=run, args=(q,), daemon=True)
     t.start()
@@ -59,7 +59,7 @@ def ask(q):
     with lock:
         if job["running"]:
             job["seen"] = False
-            return "Claude is still working on it. I'll notify you, then say Claude update."
+            return "Claude is still working on it. I'll notify you, then say Island update."
         return job["answer"]
 
 
@@ -93,7 +93,7 @@ class H(BaseHTTPRequestHandler):
         if path == "/latest":
             return self.reply(200, latest())
         if path in ("/install/ask", "/install/update"):
-            name = "Ask Claude" if path.endswith("ask") else "Claude update"
+            name = "Ask Island" if path.endswith("ask") else "Island update"
             with open(os.path.join(HERE, "build", name + ".shortcut"), "rb") as f:
                 data = f.read()
             self.send_response(200)

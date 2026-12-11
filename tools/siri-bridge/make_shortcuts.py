@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds + signs the two Siri Shortcuts (Ask Claude, Claude update) into build/."""
+"""Builds + signs the two Siri Shortcuts (Ask Island, Island update) into build/."""
 import os, plistlib, subprocess, uuid
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOKEN = open(os.path.expanduser("~/bling/secrets/siri-bridge-token")).read().strip()
@@ -33,7 +33,7 @@ upd = workflow([
 ], 59446)
 
 os.makedirs(os.path.join(HERE, "build"), exist_ok=True)
-for name, wf in (("Ask Claude", ask), ("Claude update", upd)):
+for name, wf in (("Ask Island", ask), ("Island update", upd)):
     raw = os.path.join(HERE, "build", name + ".unsigned.shortcut")
     with open(raw, "wb") as f:
         plistlib.dump(wf, f, fmt=plistlib.FMT_BINARY)
