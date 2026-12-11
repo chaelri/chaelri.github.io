@@ -41,6 +41,17 @@ table{width:100%;border-collapse:collapse;background:var(--card);border-radius:2
 th,td{text-align:left;padding:16px 24px;vertical-align:top;border-bottom:1px solid var(--line)}
 th{font-size:var(--sm);letter-spacing:.08em;text-transform:uppercase;color:var(--primary)}
 tr:last-child td{border-bottom:0}
+.chg{margin-bottom:40px}
+.chg h3{font-size:var(--s1);margin:0 0 8px}
+.chg .why{margin:0 0 16px;max-width:760px}
+.ba{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:stretch}
+.ba > div{border-radius:13px;padding:16px 24px;font-size:var(--s0);line-height:1.5}
+.ba .b{background:var(--card);border:1px solid var(--line)}
+.ba .a{background:var(--shape)}
+.ba .t{display:block;font-size:var(--sm);font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--primary);margin-bottom:8px}
+.ba .muted{color:var(--muted)}
+.add{color:var(--ink);font-weight:700;text-decoration:underline;text-decoration-color:var(--primary);text-decoration-thickness:2px;text-underline-offset:3px}
+@media(max-width:1023.98px){.ba{grid-template-columns:1fr}}
 .qa{display:grid;gap:16px;margin-bottom:56px}
 .qa details{background:var(--card);border-radius:13px;padding:16px 24px;box-shadow:0 1px 2px rgba(30,42,48,.06)}
 .qa summary{cursor:pointer;font-weight:700;min-height:24px}
@@ -85,7 +96,7 @@ tr:last-child td{border-bottom:0}
       <li><b>Agent:</b> when the template returns that exact sentence, write nothing and call <code>mark_content_not_found</code>, so the <b>approved fallback message</b> shows instead.</li>
       <li><b>Agent:</b> one search per question, never two at once. Two-topic questions (landlord + Emergency Home Assist) made two searches and mixed the answers.</li>
     </ul>
-    <div class="status">Merged Develop in today (kept Jasmine's Jinja + Apex search), version <code>_38</code>, dry run on SIT1 passed. Regression (25 questions, Develop vs Develop + 914 + 844, real SIT1 search, same model, no deploy): passed after one fix. CS-540 "RACV contact phone number" came back as not found every time, because the numbers sit inside bill and breakdown chunks. The rule now checks every chunk first: 5 of 5 give the numbers.</div>
+    <div class="status">Merged Develop in today (kept Jasmine's Jinja + Apex search), version <code>_38</code>, dry run on SIT1 passed. Regression (25 questions, Develop vs Develop + 914 + 844, real SIT1 search, same model, no deploy): passed after one fix. CS-540 "RACV contact phone number" came back as not found every time, because the numbers sit inside bill and breakdown chunks. The rule now checks every chunk first: 5 of 5 give the numbers. <span class="warn">The landlord question (two topics) slipped into "the retrieved content does not include" once in 6 runs; the other 5 were clean.</span></div>
   </section>
 
   <section class="card">
@@ -101,6 +112,53 @@ tr:last-child td{border-bottom:0}
     </ul>
     <div class="status">Tested against the model on SIT1 search results, plus the questions from the 6 tickets that touched this prompt. Not through the agent. Develop merged in, version <code>_39</code> (goes in after 914). Regression with CS-911 in: basic plan gives one clean compare plans sentence, Extra Care gets its full list.</div>
   </section>
+</div>
+
+<h2>exactly what PR #13863 changes</h2>
+<p class="lead">2 files, 4 changes. New wording is <span class="add">underlined</span>; everything else stays the same as Develop.</p>
+
+<div class="chg">
+  <h3>1. template: new "no relevant content" rule</h3>
+  <p class="why">Gives the model one fixed sentence to use when nothing matches, instead of writing its own "the retrieved content does not include..." reply.</p>
+  <div class="ba">
+    <div class="b"><span class="t">Before</span><span class="muted">No rule. The model wrote its own reply, like "The retrieved content does not include details about Emergency Home Assist. Feel free to ask again..."</span></div>
+    <div class="a"><span class="t">After</span><span class="add">No relevant content: only when no chunk has anything relevant to the question at all (for example an unrelated question, or a product, service or place that no chunk mentions). Before using this rule, check every chunk, including chunks about other topics, for the fact, step, link or phone number that was asked for (for example RACV contact phone numbers inside a chunk about paying a bill or breaking down). If any chunk has it, answer with it instead. Otherwise reply with exactly: I could not find that information. Write nothing else: no suggestion to ask again, no mention of what the content covers, and no meta-language about retrieval.</span></div>
+  </div>
+</div>
+
+<div class="chg">
+  <h3>2. template: partial-match rule points to the new rule</h3>
+  <p class="why">The old rule told the bot to invite the member to "ask again" when nothing matched. That's the wording the ticket complains about.</p>
+  <div class="ba">
+    <div class="b"><span class="t">Before</span>Never ask the member to clarify, choose or share more detail when a chunk supports any part of the question; inviting them to ask again is only for when no chunk is relevant.</div>
+    <div class="a"><span class="t">After</span>Never ask the member to clarify, choose or share more detail when a chunk supports any part of the question; <span class="add">when no chunk is relevant, use the no-relevant-content rule below instead of inviting them to ask again.</span></div>
+  </div>
+</div>
+
+<div class="chg">
+  <h3>3. agent (General FAQ): the sentence triggers the approved fallback</h3>
+  <p class="why">When the template returns that exact sentence, the agent shows the approved fallback message instead of the template's text. Any other answer goes through as before.</p>
+  <div class="ba">
+    <div class="b"><span class="t">Before</span><code>if faq_answer != "" and faq_not_found != True:</code> show the answer</div>
+    <div class="a"><span class="t">After</span><span class="add"><code>if faq_answer == "I could not find that information." and faq_not_found != True:</code> write no text, only call <code>mark_content_not_found</code> (faq_not_found = True), so the approved fallback shows</span><br><br><code>if faq_answer != ""</code> <span class="add"><code>and faq_answer != "I could not find that information."</code></span> <code>and faq_not_found != True:</code> show the answer</div>
+  </div>
+</div>
+
+<div class="chg">
+  <h3>4. agent (General FAQ): one search per question</h3>
+  <p class="why">A two-topic question (landlord + Emergency Home Assist) made two searches at once, and the answers got mixed.</p>
+  <div class="ba">
+    <div class="b"><span class="t">Before</span>Call search_authorised_web_content once. The query is one self-contained question...</div>
+    <div class="a"><span class="t">After</span>Call search_authorised_web_content once, <span class="add">as a single call: never two calls at the same time, even when the message asks about two products or topics (keep both in the one query).</span> The query is one self-contained question...</div>
+  </div>
+</div>
+
+<div class="chg">
+  <h3>plus: version id</h3>
+  <div class="ba">
+    <div class="b"><span class="t">Before</span><code>..._37</code> (Develop, Jasmine's CS-911)</div>
+    <div class="a"><span class="t">After</span><span class="add"><code>..._38</code></span>, so the deploy actually updates the text. CS-844 takes <code>_39</code>.</div>
+  </div>
 </div>
 
 <h2>how they fit together</h2>
