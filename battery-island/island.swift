@@ -2162,15 +2162,17 @@ struct ChatView: View {
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "xmark").font(.system(size: 10, weight: .bold))
-                        if model.confirmEnd { Text("Click again to end").font(.system(size: 11, weight: .bold, design: .rounded)).fixedSize() }
+                        if model.confirmEnd { Text("End chat?").font(.system(size: 11, weight: .bold, design: .rounded)).fixedSize() }
                     }
                     .foregroundStyle(model.confirmEnd ? .white : .white.opacity(0.7))
                     .padding(.horizontal, model.confirmEnd ? 10 : 0)
                     .frame(minWidth: 24, minHeight: 24)
                     .background(Capsule().fill(model.confirmEnd ? Color(red: 1.0, green: 0.42, blue: 0.36) : .white.opacity(0.14)))
                     .contentShape(Capsule())
+                    .fixedSize()   // never squeezed: the title truncates instead
                 }
                 .buttonStyle(.plain)
+                .layoutPriority(2)
                 .accessibilityLabel(model.confirmEnd ? "Click again to end the chat" : "End chat")
                 .help("Double-click to end this chat (minimize keeps it)")
             }
