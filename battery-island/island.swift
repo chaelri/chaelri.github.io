@@ -606,6 +606,15 @@ enum CodexCLI {
     static let tint = Color(red: 0.49, green: 0.71, blue: 1)
     static let model = "gpt-6.1-terra"
     static let modelLabel = "GPT-6.1 Terra · Medium"
+    // "codex-cli 0.174.0" -> "0.174.0", for the phone's welcome banner.
+    static let version: String = {
+        guard let exe = executable else { return "" }
+        let p = Process(), out = Pipe()
+        p.executableURL = URL(fileURLWithPath: exe); p.arguments = ["--version"]; p.standardOutput = out
+        try? p.run(); p.waitUntilExit()
+        return String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+            .split(separator: " ").last.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) } ?? ""
+    }()
     static let fastPreference = "islandCodexFast"
 
     struct Window: Decodable {
@@ -4328,7 +4337,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let sign = "\(rows.count)|\(model.codexMessages.last?.id ?? "")|\(model.codexStarted?.timeIntervalSince1970 ?? 0)"
             if remoteCodexSign == sign { return }
             remoteCodexSign = sign
-            r.put("chat", ["id": s.id, "name": codexName(), "messages": rows, "start": model.codexStarted?.timeIntervalSince1970 ?? 0, "tokens": 0, "ctx": 0, "codex": true])
+            r.put("chat", ["id": s.id, "name": codexName(), "messages": rows, "start": model.codexStarted?.timeIntervalSince1970 ?? 0, "tokens": 0, "ctx": 0, "codex": true,
+                            "version": CodexCLI.version, "model": CodexCLI.modelLabel, "cwd": s.folder.replacingOccurrences(of: NSHomeDirectory(), with: "~")])
             return
         }
         remoteCodexSign = ""
