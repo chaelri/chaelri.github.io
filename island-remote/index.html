@@ -177,18 +177,18 @@ html{-webkit-text-size-adjust:100%}
 .opts{display:flex;gap:8px;flex-wrap:wrap}
 .opt{min-height:44px;padding:0 16px;border-radius:13px;font-weight:700;font-size:15px;border:1px solid rgba(255,255,255,.3)}
 .opt.f{background:var(--o);color:#111;border-color:var(--o)}
-.reply{display:flex;gap:8px;align-items:flex-end;flex:none}
-.reply textarea{flex:1;min-height:44px;max-height:88px;border-radius:13px;background:rgba(255,255,255,.12);border:0;color:#fff;
-  font:16px/1.4 Menlo,ui-monospace,monospace;padding:11px 16px;resize:none;outline:none}
+.reply{display:flex;gap:8px;align-items:flex-start;flex:none}   /* buttons stay on the first line while the box grows */
+.reply textarea{flex:1;min-height:34px;max-height:88px;border-radius:11px;background:rgba(255,255,255,.12);border:0;color:#fff;
+  font:16px/22px Menlo,ui-monospace,monospace;padding:6px 12px;resize:none;outline:none}
 .reply textarea::placeholder{color:var(--t2)}
-.send{width:44px;height:44px;border-radius:13px;background:var(--o);color:#111;display:grid;place-items:center;font-weight:700;font-size:21px;flex:none}
+.send{width:34px;height:34px;border-radius:11px;background:var(--o);color:#111;display:grid;place-items:center;font-weight:700;font-size:18px;flex:none}
 /* Voice: the send button is a mic while the box is empty. Hold = talk, let go = send; tap = start, tap = stop. Whisper on the Mac transcribes. */
 .send{touch-action:none;-webkit-user-select:none;user-select:none;transition:transform .12s}
-.send svg{width:20px;height:20px}
+.send svg{width:16px;height:16px}
 .reply.recording .send{background:var(--r);transform:scale(1.12)}
 .reply.recording.locked .send{transform:none}
 .reply.recording textarea,.reply.recording .photo{display:none}
-.rec{flex:1;min-width:0;height:44px;border-radius:13px;background:rgba(255,107,92,.16);display:none;align-items:center;gap:8px;padding:0 8px 0 16px;font:13px Menlo,ui-monospace,monospace}
+.rec{flex:1;min-width:0;height:34px;border-radius:11px;background:rgba(255,107,92,.16);display:none;align-items:center;gap:8px;padding:0 8px 0 16px;font:13px Menlo,ui-monospace,monospace}
 .reply.recording .rec{display:flex}
 .reply.cancelling .rec{background:rgba(255,255,255,.08)}.reply.cancelling .recHint{color:var(--r)}
 .recDot{width:8px;height:8px;border-radius:50%;background:var(--r);flex:none;animation:recBlink 1s ease-in-out infinite}
@@ -197,7 +197,7 @@ html{-webkit-text-size-adjust:100%}
 .recWave i{flex:none;width:3px;border-radius:2px;background:rgba(255,255,255,.8)}
 .recHint{font:700 12px ui-rounded,-apple-system,sans-serif;color:var(--t2);white-space:nowrap;flex:none}
 .reply.locked .recHint{display:none}
-.recX{display:none;height:32px;padding:0 12px;border-radius:8px;background:rgba(255,255,255,.14);font:700 12px ui-rounded,-apple-system,sans-serif;flex:none}
+.recX{display:none;height:26px;padding:0 10px;border-radius:8px;background:rgba(255,255,255,.14);font:700 12px ui-rounded,-apple-system,sans-serif;flex:none}
 .reply.locked .recX{display:block}
 .backLink{min-height:44px;padding-right:16px;color:var(--o);font-size:15px;font-weight:700;flex:none}
 .endLink{min-height:44px;padding-left:16px;color:var(--r);font-size:15px;font-weight:700;flex:none}
@@ -213,7 +213,7 @@ html{-webkit-text-size-adjust:100%}
 #vChat.composing .reply{flex:1;min-height:0;flex-direction:column;align-items:stretch}
 #vChat.composing .reply textarea{flex:1;max-height:none;background:none;padding:8px 0}
 #vChat.composing .reply .send{display:none}#vChat.composing .reply .photo{order:2}
-.photo{width:44px;height:44px;border-radius:13px;background:rgba(255,255,255,.12);display:grid;place-items:center;color:var(--o);font-size:21px;flex:none}
+.photo{width:34px;height:34px;border-radius:11px;background:rgba(255,255,255,.12);display:grid;place-items:center;color:var(--o);font-size:18px;flex:none}
 .thumbs{display:flex;gap:8px;flex:none;padding-bottom:8px}.thumbs:empty{display:none}
 .thumbs img{width:56px;height:56px;object-fit:cover;border-radius:13px}
 .thumb{position:relative;flex:none}.thumb img{display:block}
