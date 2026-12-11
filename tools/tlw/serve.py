@@ -103,8 +103,15 @@ if IP:
         pid = int(ppid)
     else:
         owners = []
+    # The island names the page by its <title> (falls back to the folder name).
+    title = os.path.basename(ROOT).replace("-", " ").capitalize()
+    try:
+        import html as _h, re as _re
+        m = _re.search(r"<title[^>]*>(.*?)</title>", open(os.path.join(ROOT, "index.html"), encoding="utf-8", errors="ignore").read(), _re.S | _re.I)
+        if m and m.group(1).strip(): title = " ".join(_h.unescape(m.group(1)).split())
+    except Exception: pass
     with open(LIVE, "w") as f:
-        json.dump({"url": f"http://{IP}:{PORT}/?k={KEY}", "pid": os.getpid(), "name": os.path.basename(ROOT), "owners": owners}, f)
+        json.dump({"url": f"http://{IP}:{PORT}/?k={KEY}", "pid": os.getpid(), "name": os.path.basename(ROOT), "title": title, "owners": owners}, f)
     atexit.register(lambda: os.path.exists(LIVE) and json.load(open(LIVE)).get("pid") == os.getpid() and os.remove(LIVE))
     print(f"phone: http://{IP}:{PORT}/?k={KEY}", flush=True)
 try:
