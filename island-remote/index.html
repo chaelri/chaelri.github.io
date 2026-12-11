@@ -64,6 +64,16 @@ html{-webkit-text-size-adjust:100%}
 .msub i{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.4)}
 .msub i.ok{background:var(--g)}.msub i.warn{background:var(--y)}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+/* Claude and Codex are two separate homes; the switch wipes the screen into the other one */
+body.codex{--o:#7DB5FF;background:radial-gradient(80% 40% at 50% 0%,rgba(125,181,255,.14),transparent 70%),#08080a}
+.agentSw{display:flex;gap:4px;padding:4px;border-radius:13px;background:rgba(255,255,255,.08);margin-top:8px}
+.agentSw button{height:36px;padding:0 16px;border-radius:9px;display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;color:var(--t2)}
+.agentSw button.on{background:rgba(255,255,255,.16);color:#fff}
+.agentSw svg{width:16px;height:16px;flex:none}
+.agentFx{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:#111;pointer-events:none}
+.agentFx svg{width:64px;height:64px}
+.agentFx b{font-size:38px;font-weight:700;line-height:1}
+.agentFx i{font-style:normal;font-size:15px;font-weight:700;opacity:.7}
 .st{background:rgba(255,255,255,.08);border-radius:13px;padding:8px 12px;display:flex;flex-direction:column;gap:4px;min-width:0}
 .st small{font-size:12px;color:var(--t2);white-space:nowrap}
 .st b{font-size:15px}
@@ -305,6 +315,7 @@ html{-webkit-text-size-adjust:100%}
       <button class="heroMac" id="macPill" aria-label="Mac"><span id="heroMac"></span></button>
       <div class="mname" id="macName">MacBook Pro</div>
       <div class="msub"><i id="macDot"></i><span id="macSub"></span></div>
+      <div class="agentSw" id="agentSw"><button data-agent="claude"></button><button data-agent="codex"></button></div>
     </div>
     <p class="offNote hide" id="offNote"></p>
     <div class="stats" id="stats"></div>
@@ -344,16 +355,10 @@ html{-webkit-text-size-adjust:100%}
 <div class="lidToast" id="lidToast" role="status"><span class="lidIco" id="lidIco"></span><span><b id="lidToastT"></b><i id="lidToastI"></i></span></div>
 
 <div class="viewer hide" id="viewer"><img id="viewerImg" alt="Photo"><div class="vbar"><button class="off" id="viewerRemove">Remove photo</button><button id="viewerClose">Close</button></div></div>
-<div class="veil hide" id="agentSheet"><div class="sheet">
-  <h2>New chat</h2>
-  <button class="pickAgent" id="newClaude"><span>Claude<i>Claude Code in the repo</i></span></button>
-  <button class="pickAgent" id="newCodex"><span>Codex<i>OpenAI Codex, same chat as the island's ChatGPT tab</i></span></button>
-</div></div>
 <div class="veil hide" id="sheet"><div class="sheet">
   <h2>MacBook Pro</h2>
   <button class="sw" id="peekOpen"><span class="t">Screen Peek<i>See your Mac screen while this view is open</i></span><span class="ch">›</span></button>
   <button class="sw" id="awake"><span class="t">Always On<i>Keeps the Mac on, even with the lid closed</i></span><span class="tg" id="awakeTg"></span></button>
-  <button class="sw" id="newDef"><span class="t">New chats<i>What the + button starts. Tap to change</i></span><span class="val" id="newDefVal"></span></button>
   <button class="sw" id="notify"><span class="t">Notifications<i id="notifyInfo">When a chat finishes or needs you</i></span><span class="tg" id="notifyTg"></span></button>
   <p class="cap" id="macInfo"></p>
   <button class="off" id="sleepMac">Put Mac to sleep</button>
@@ -434,7 +439,7 @@ const drafts = {};
 function keepDraft() { if (chatId) drafts[chatId] = {text: ta.value, photos: photos.slice()}; }
 function loadDraft(id) { const d = drafts[id] || {text: "", photos: []}; photos = d.photos.slice(); ta.value = d.text; drawThumbs(); if (!composing) ta.oninput(); }
 function leaveChat(drop) { if (drop) delete drafts[chatId]; else keepDraft(); chatId = null; loadDraft(null); }
-function openChat(id) { keepDraft(); loadDraft(id); seenRows.clear(); riseFrom = 1; view = "chat"; chatId = id; shownChat = ""; $("msgs").dataset.seen = ""; send("open", {id}); }
+function openChat(id) { const c = (box.state?.chats || []).find(x => x.id === id); if (c && !!c.codex !== (agent === "codex")) setAgent(c.codex ? "codex" : "claude"); keepDraft(); loadDraft(id); seenRows.clear(); riseFrom = 1; view = "chat"; chatId = id; shownChat = ""; $("msgs").dataset.seen = ""; send("open", {id}); }
 
 let shownView = "", introDone = false, edge = null, edgeDone = false;
 function show(id) {
@@ -702,15 +707,16 @@ function renderList() {
   const asking = new Set((st.asks || []).map(a => a.chat));
   let html = st.push ? "" : '<div class="nudge"><span class="t"><b>Notifications are off</b><i id="nudgeInfo">Get told when a chat finishes or needs you</i></span><button class="now" id="nudgeOn">Turn on</button></div>';
   if (jump) html += syncHTML("Starting a chat on your Mac");
-  else if (!st.chats?.length) html += '<p class="empty">No open chats. Tap + to start one.</p>';
-  for (const c of st.chats || []) {
+  const mine = (st.chats || []).filter(c => !!c.codex === (agent === "codex"));
+  if (!jump && !mine.length) html += `<p class="empty">No open ${AG[agent].name} chats. Tap + to start one.</p>`;
+  for (const c of mine) {
     const s = asking.has(c.id) ? "waiting" : c.state;
     const detail = (asking.has(c.id) ? "Needs you" : c.detail + (c.shells ? ` · ${c.shells} shell${c.shells > 1 ? "s" : ""}` : "")) + (c.ctx ? ` · ${ktok(c.ctx)} tokens` : "");
     // Swipe left to reveal End (kept open across the 10s re-render).
     html += `<div class="swipe" data-sw="${esc(c.id)}"><button class="endSw" data-endchat="${esc(c.id)}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>End</button><button class="card" data-open="${esc(c.id)}" style="${swOpen === c.id ? "width:calc(100% - 88px)" : ""}"><span class="dot ${s}"></span><span class="t"><b>${esc(c.name)}</b><i>${esc(detail)}</i></span></button></div>`;
   }
-  html += `<button class="fold ${showPast ? "open" : ""}" id="pastFold"><span>Past chats</span><span class="ch">›</span></button>`;
-  if (showPast) {
+  if (agent === "claude") html += `<button class="fold ${showPast ? "open" : ""}" id="pastFold"><span>Past chats</span><span class="ch">›</span></button>`;
+  if (showPast && agent === "claude") {
     const picks = box.past?.picks;
     if (!picks) html += syncHTML("Loading past chats from your Mac");
     for (const p of picks || []) html += `<button class="card past" data-resume="${esc(p.id)}" data-folder="${esc(p.folder)}"><span class="t"><b>${esc(p.title)}</b><i>${esc(p.detail)}</i></span></button>`;
@@ -820,7 +826,7 @@ function stats() {
     h = `<div class="st"><small>Battery</small><b>${st.battery}%</b><svg class="bat" viewBox="2 7 21 10" fill="none" aria-hidden="true"><rect x="2.6" y="7.6" width="17.4" height="8.8" rx="2.2" stroke="#fff" stroke-width="1.2"/><rect x="21" y="10" width="1.5" height="4" rx=".75" fill="#fff"/><rect x="4" y="9" width="${w}" height="6" rx="1" style="fill:${col}"/>`
       + (st.charging ? `<path d="M12 8.6 8.6 12.6h2.6l-.8 2.8 3.4-4h-2.6z" fill="#fff" stroke="#1d1d21" stroke-width=".7" stroke-linejoin="round"/>` : "") + `</svg><small>${st.charging ? "charging" : "on battery"}</small></div>`;
   }
-  (st.limits || []).slice(0, 2).forEach((l, i) => {
+  ((agent === "codex" ? st.codexLimits : st.limits) || []).slice(0, 2).forEach((l, i) => {
     const left = Math.floor(l.resets / 1000 - Date.now() / 1000), p = left <= 0 && l.resets ? 0 : Math.round(l.percent);
     const d = Math.floor(left / 86400), hr = Math.floor(left % 86400 / 3600), m = Math.floor(left % 3600 / 60);
     const when = !l.resets || left <= 0 ? (i ? "7d" : "5h") : d > 0 ? `${d}d ${hr}h` : hr > 0 ? `${hr}h ${m}m` : `${m}m`;
@@ -878,7 +884,7 @@ async function intro() {
 function strip() {
   const st = box.state; if (!st) return "";
   const color = p => p >= 90 ? "var(--r)" : p >= 70 ? "var(--y)" : "var(--o)";
-  const inCodex = view === "chat" && (st.chats || []).some(c => c.id === chatId && c.codex);
+  const inCodex = view === "chat" ? (st.chats || []).some(c => c.id === chatId && c.codex) : agent === "codex";
   const parts = ((inCodex ? st.codexLimits : st.limits) || []).slice(0, 2).map((l, i) => {
     const left = Math.floor(l.resets / 1000 - Date.now() / 1000), p = left <= 0 && l.resets ? 0 : Math.round(l.percent);
     const d = Math.floor(left / 86400), h = Math.floor(left % 86400 / 3600), m = Math.floor(left % 3600 / 60);
@@ -993,21 +999,42 @@ const edgeEnd = () => {
 };
 vC.addEventListener("touchend", edgeEnd); vC.addEventListener("touchcancel", edgeEnd);
 $("back").onclick = () => { jump = null; compose(false); view = "list"; leaveChat(); send("close"); render(); };
-// Default for the + button, kept on this phone: Claude (default), Codex, or ask each time.
-const NEW_DEFS = {claude: "Claude", codex: "Codex", ask: "Ask each time"};
-const newDef = () => NEW_DEFS[localStorage.newDef] ? localStorage.newDef : "claude";
-const showNewDef = () => { $("newDefVal").textContent = NEW_DEFS[newDef()]; };
-showNewDef();
-$("newDef").onclick = () => { const k = Object.keys(NEW_DEFS); localStorage.newDef = k[(k.indexOf(newDef()) + 1) % k.length]; showNewDef(); };
+// Claude and Codex each get their own home: own chats, own usage, own colour. + starts the one you are in.
+const AG_SVG = {
+  claude: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 1.5v13M1.5 8h13M3.4 3.4l9.2 9.2M12.6 3.4l-9.2 9.2"/></svg>',
+  codex: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="2" width="14" height="12" rx="3.5"/><path d="M4.5 6.5 6.5 8l-2 1.5M8.5 10h3"/></svg>'};
+const AG = {claude: {name: "Claude", sub: "Claude Code", col: "#D97857"}, codex: {name: "Codex", sub: "GPT-6.2 Sol · high", col: "#7DB5FF"}};
+let agent = localStorage.agent === "codex" ? "codex" : "claude";
+function setAgent(a) {
+  agent = a; localStorage.agent = a; document.body.classList.toggle("codex", a === "codex");
+  document.querySelectorAll("#agentSw button").forEach(b => b.classList.toggle("on", b.dataset.agent === a));
+  shownList = ""; swOpen = null;
+}
+document.querySelectorAll("#agentSw button").forEach(b => { b.innerHTML = AG_SVG[b.dataset.agent] + AG[b.dataset.agent].name; });
+setAgent(agent);
+let agentBusy = false;
+async function switchAgent(to, x, y) {
+  if (to === agent || agentBusy) return; agentBusy = true;
+  const fx = document.createElement("div"), A = AG[to], R = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 8;
+  fx.className = "agentFx"; fx.style.background = A.col;
+  fx.innerHTML = AG_SVG[to] + `<b>${A.name}</b><i>${A.sub}</i>`;
+  document.body.append(fx);
+  const kids = [...fx.children], ease = "cubic-bezier(.7,0,.2,1)", wait = ms => new Promise(r => setTimeout(r, ms));
+  kids.forEach(k => k.style.opacity = 0);
+  await fx.animate([{clipPath: `circle(0px at ${x}px ${y}px)`}, {clipPath: `circle(${R}px at ${x}px ${y}px)`}], {duration: 520, easing: ease, fill: "forwards"}).finished;
+  setAgent(to); render();   // swap the home while it is covered
+  kids.forEach((k, i) => k.animate([{opacity: 0, transform: "translateY(16px) scale(.96)"}, {opacity: 1, transform: "none"}], {duration: 360, delay: i * 60, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards"}));
+  await wait(780);
+  kids.forEach(k => k.animate([{opacity: 1}, {opacity: 0, transform: "translateY(-16px)"}], {duration: 240, easing: "ease-in", fill: "forwards"}));
+  const home = $("home"), pieces = [...home.querySelectorAll(".hero > *"), ...[...home.children].filter(e => !e.classList.contains("hero"))];
+  await fx.animate([{clipPath: `circle(${R}px at 50% 0%)`}, {clipPath: "circle(0px at 50% 0%)"}], {duration: 560, delay: 120, easing: ease, fill: "forwards"}).finished.catch(() => {});
+  fx.remove();
+  pieces.forEach((p, i) => p.animate([{opacity: 0, transform: "translateY(16px)"}, {opacity: 1, transform: "none"}], {duration: 420, delay: i * 50, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards"}));
+  agentBusy = false;
+}
+$("agentSw").onclick = e => { const b = e.target.closest("[data-agent]"); if (!b) return; const r = b.getBoundingClientRect(); switchAgent(b.dataset.agent, r.left + r.width / 2, r.top + r.height / 2); };
 $("newChat").onclick = () => {
-  const d = newDef();
-  if (d === "ask") $("agentSheet").classList.remove("hide");
-  else $(d === "codex" ? "newCodex" : "newClaude").click();
-};
-$("agentSheet").onclick = e => { if (e.target.id === "agentSheet") $("agentSheet").classList.add("hide"); };
-$("newClaude").onclick = () => { $("agentSheet").classList.add("hide"); expectChat(); send("new"); };
-$("newCodex").onclick = () => {
-  $("agentSheet").classList.add("hide");
+  if (agent === "claude") { expectChat(); send("new"); return; }
   // A Codex turn still running stays the chat (as on the island); otherwise Codex starts fresh.
   const busy = (box.state?.chats || []).find(c => c.codex && c.state === "working");
   if (busy) { openChat(busy.id); render(); return; }

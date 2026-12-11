@@ -605,7 +605,7 @@ enum CodexCLI {
         .first(where: FileManager.default.isExecutableFile(atPath:))
     static let tint = Color(red: 0.49, green: 0.71, blue: 1)
     static let model = "gpt-6.2-sol"
-    static let modelLabel = "GPT-6.2 Sol"
+    static let modelLabel = "GPT-6.2 Sol · High"
     static let fastPreference = "islandCodexFast"
 
     struct Window: Decodable {
@@ -4182,7 +4182,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         guard model.codexProcess == nil, let session = model.codexChat,
               let next = model.codexQueue.first else { return }
         let serviceTier = model.codexFast ? "fast" : "default"
-        var arguments = ["-c", "model=\"\(CodexCLI.model)\"", "-c", "service_tier=\"\(serviceTier)\"", "exec"]
+        var arguments = ["-c", "model=\"\(CodexCLI.model)\"", "-c", "model_reasoning_effort=\"high\"", "-c", "service_tier=\"\(serviceTier)\"", "exec"]   // Sol on high: the other models were unreliable
         if model.codexThread != nil { arguments.append("resume") }
         arguments.append("--json")
         for image in next.images { arguments += ["--image", image] }
