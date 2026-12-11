@@ -2569,10 +2569,9 @@ struct MicButton: View {
             RoundedRectangle(cornerRadius: 13, style: .continuous)
                 .fill(recording ? Color(red: 1.0, green: 0.42, blue: 0.36) : claudeOrange)
             if mine && voice.state == .transcribing { Spinner(size: 12, color: .black) }
-            else { Image(systemName: mine && voice.state == .locked ? "stop.fill" : "mic.fill").font(.system(size: 13, weight: .bold)).foregroundStyle(.black) }
+            else { Image(systemName: mine && voice.state == .locked ? "stop.fill" : "mic.fill").font(.system(size: 15, weight: .bold)).foregroundStyle(.black) }
         }
-        .frame(width: 34, height: 34)
-        .scaleEffect(mine && voice.state == .hold ? 1.12 : 1)
+        .frame(width: 52, height: 52)   // same height as the one-line reply field so the edges line up
         .animation(.easeOut(duration: 0.12), value: voice.state)
         .opacity(voice.owner != nil && !mine ? 0.4 : 1)
         .contentShape(Rectangle())
