@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Einstein decom page: pick a layout</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#F4F2ED;--ink:#16212E;--primary:#1F4E79;--keep:#2E6B4E;--remove:#A33A22;--decide:#F2C14E;--line:rgba(22,33,46,.14);--bg:#fff;--pink:#1F4E79;
+  --font:"IBM Plex Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --cf:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+@media(min-width:1024px){html{zoom:.8}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 16px/1.5 var(--font)}
+.wrap{max-width:1200px;margin:0 auto;padding:64px 16px 200px}
+h1{font-size:38px;line-height:1;letter-spacing:-.01em;margin:0 0 16px}
+.lead{margin:0 0 40px;max-width:720px}
+.opt{margin:0 0 64px}
+.opt-head{display:flex;gap:24px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;margin:0 0 24px}
+.opt-head h2{font-size:24px;line-height:1.1;margin:0 0 8px}
+.opt-head p{margin:0;max-width:720px}
+.pick{height:40px;padding:0 24px;border-radius:8px;border:2px solid var(--ink);background:var(--ink);color:#fff;font:600 15px var(--font);cursor:pointer;white-space:nowrap}
+.pick:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
+.tlw-pick-on{background:var(--keep)!important;border-color:var(--keep)!important}
+/* Confluence look-alike */
+.cf{background:#fff;border:1px solid var(--line);border-radius:13px;padding:40px 48px;font:400 15px/1.6 var(--cf);color:#172B4D;overflow:hidden}
+.cf h3{font:600 24px/1.25 var(--cf);margin:0 0 16px;color:#172B4D}
+.cf h4{font:600 20px/1.3 var(--cf);margin:40px 0 16px;color:#172B4D}
+.cf h5{font:600 16px/1.4 var(--cf);margin:24px 0 8px;color:#172B4D}
+.cf p{margin:0 0 16px}
+.cf code{font:400 13px var(--mono);background:#F4F5F7;padding:2px 4px;border-radius:3px;color:#172B4D;word-break:break-word}
+.panel{display:flex;gap:16px;background:#DEEBFF;border-radius:3px;padding:16px;margin:0 0 16px}
+.panel.warn{background:#FFFAE6}.panel.ok{background:#E3FCEF}
+.panel b.i{flex:none;width:24px;height:24px;border-radius:999px;background:#0052CC;color:#fff;display:flex;align-items:center;justify-content:center;font:700 15px var(--cf)}
+.panel.warn b.i{background:#FF991F;color:#172B4D}
+.panel ul{margin:0;padding-left:24px}
+table.t{width:100%;border-collapse:collapse;margin:0 0 16px;font-size:15px}
+.t th{background:#F4F5F7;text-align:left;font-weight:600;padding:8px 16px;border:1px solid #DFE1E6;vertical-align:top}
+.t td{padding:8px 16px;border:1px solid #DFE1E6;vertical-align:top}
+.t tr.grp td{background:#FAFBFC;font-weight:600}
+.lz{display:inline-block;font:700 12px/1 var(--cf);text-transform:uppercase;padding:4px 8px;border-radius:3px;white-space:nowrap}
+.lz.h{background:#FFEBE6;color:#AE2A19}.lz.m{background:#FFF7D6;color:#7F5F01}.lz.l{background:#DFE1E6;color:#253858}
+.lz.keep{background:#DCFFF1;color:#216E4E}.lz.rm{background:#FFEBE6;color:#AE2A19}.lz.dec{background:#FFF7D6;color:#7F5F01}
+.fig{margin:0 0 24px;border:1px solid #DFE1E6;border-radius:3px;overflow:auto;background:var(--paper)}
+.fig svg{display:block;width:100%;min-width:720px;height:auto}
+.cap{font-size:13px;color:#5E6C84;margin:-16px 0 24px}
+details.ex{border:1px solid #DFE1E6;border-radius:3px;margin:0 0 16px}
+details.ex summary{cursor:pointer;padding:8px 16px;font-weight:600;list-style-position:inside}
+details.ex>div{padding:0 16px 16px}
+.chk td:first-child,.chk th:first-child{width:40%}
+.box{display:inline-block;width:16px;height:16px;border:2px solid #6B778C;border-radius:3px;vertical-align:middle}
+.tabs{display:flex;gap:0;margin:0 0 24px;border-bottom:2px solid #DFE1E6;flex-wrap:wrap}
+.tabs span{padding:8px 16px;font-weight:600;color:#5E6C84}
+.tabs span.on{color:#0052CC;box-shadow:inset 0 -2px 0 #0052CC}
+.child{margin-top:24px}
+@media(max-width:1023.98px){
+  h1{font-size:24px}.cf{padding:24px 16px}.pick{height:44px}
+  .t thead{display:none}
+  .t,.t tbody,.t tr,.t td{display:block;width:100%}
+  .t tr{border:1px solid #DFE1E6;border-radius:3px;margin:0 0 8px;padding:8px 0}
+  .t td{border:0;padding:4px 16px}
+  .t td[data-label]::before{content:attr(data-label);display:block;font:700 12px var(--cf);text-transform:uppercase;color:#5E6C84;letter-spacing:.04em}
+  .t tr.grp{background:#FAFBFC}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Einstein decom page: pick a layout</h1>
+<p class="lead">Three ways to rebuild the Confluence page, each rendered the way it would look in Confluence: native tables, status labels, panels, and the flow diagram uploaded as an image. Every step says where to go, what to do, how to check it, and how to undo it.</p>
+
+<section class="opt" id="A">
+  <div class="opt-head"><div><h2>A · One page: impact, then runbook</h2><p>Top to bottom: what changes, what is affected, then a numbered runbook. Everything is visible, nothing hidden. Longest page, easiest to search.</p></div><button class="pick" data-pick="A" data-label="A one page">pick A</button></div>
+  <div class="cf" id="cfA"></div>
+</section>
+
+<section class="opt" id="B">
+  <div class="opt-head"><div><h2>B · Visual first, detail in expands</h2><p>Two diagrams carry the story (the lanes, and the delete order). The tables sit in expand sections, so the page reads in one screen and devs open what they need.</p></div><button class="pick" data-pick="B" data-label="B visual first">pick B</button></div>
+  <div class="cf" id="cfB"></div>
+</section>
+
+<section class="opt" id="C">
+  <div class="opt-head"><div><h2>C · Two pages: analysis + runbook checklist</h2><p>A short parent page with the diagram and the impact. A child page is the runbook, with a tick box per org (SIT1, UAT, Staging, Prod) so the person running it tracks progress in place.</p></div><button class="pick" data-pick="C" data-label="C two pages">pick C</button></div>
+  <div class="cf" id="cfC"></div>
+</section>
+</div>
+
+<script>
+const LANE_SVG=()=>`<svg viewBox="0 0 1200 520" role="img" aria-label="Chat lanes: what is removed and what stays">
+<style>.dn{font:600 15px 'IBM Plex Sans',sans-serif}.ds{font:400 12px 'IBM Plex Mono',monospace}.dh{font:700 24px 'IBM Plex Sans',sans-serif}.dlbl{font:700 12px 'IBM Plex Sans',sans-serif;letter-spacing:.08em}</style>
+<rect width="1200" height="520" fill="#F4F2ED"/>
+<text x="40" y="56" class="dh" fill="#16212E">Who uses what</text>
+<g class="dlbl" fill="#16212E"><text x="40" y="104">ENTRY</text><text x="272" y="104">ROUTING IN</text><text x="504" y="104">BOT / AGENT</text><text x="736" y="104">HANDOFF</text><text x="968" y="104">CONSULTANT</text></g>
+${box(40,128,'racv.com.au + MoA','Launch, site LWC','rm')}${box(272,128,'Route_to_Enhance_','RACV_chat','rm')}${box(504,128,'Einstein bot','Enhance_RACV_chat','rm')}
+${box(40,264,'New AI chat','AEM widget','keep')}${box(272,264,'Route_to_RACV_','Member_Service_Agent','keep')}${box(504,264,'Agentforce agent','Member Service Agent','keep')}
+${box(736,196,'Route_from_Enhance_','RACV_chat','keep')}${box(968,196,'ME Care Chat queue','every channel','keep')}
+${box(40,400,'Legacy chat (inactive)','Chat_Bot_Group','rm')}${box(272,400,'Live Agent button','RACV_Chat_Settings','rm')}${box(504,400,'Legacy bot','RACV_Chatbot','rm')}
+${arrow(232,168,272,168)}${arrow(464,168,504,168)}${arrow(232,304,272,304)}${arrow(464,304,504,304)}${arrow(232,440,272,440)}${arrow(464,440,504,440)}
+<path d="M696 168 H716 V236 H736" fill="none" stroke="#16212E" stroke-width="2"/><path d="M696 304 H716 V236" fill="none" stroke="#16212E" stroke-width="2"/>${arrow(928,236,968,236)}
+<path d="M600 208 V224 M600 384 V400" stroke="none"/>
+<g transform="translate(736,400)"><rect width="424" height="80" rx="8" fill="#fff" stroke="#16212E" stroke-width="1.5"/>
+<rect x="24" y="24" width="32" height="32" rx="8" fill="#A33A22"/><text x="64" y="45" class="dn" fill="#16212E">remove</text>
+<rect x="160" y="24" width="32" height="32" rx="8" fill="#2E6B4E"/><text x="200" y="45" class="dn" fill="#16212E">keep (shared)</text>
+<text x="24" y="72" class="ds" fill="#16212E"></text></g>
+</svg>`;
+function box(x,y,a,b,k){const f=k==='rm'?'#A33A22':'#2E6B4E';return `<g transform="translate(${x},${y})"><rect width="192" height="80" rx="8" fill="${f}"/><text x="16" y="34" class="dn" fill="#fff">${a}</text><text x="16" y="58" class="ds" fill="#fff">${b}</text></g>`}
+function arrow(x1,y1,x2,y2){return `<line x1="${x1}" y1="${y1}" x2="${x2-8}" y2="${y2}" stroke="#16212E" stroke-width="2"/><path d="M${x2} ${y2} l-10 -6 v12z" fill="#16212E"/>`}
+
+const ORDER_SVG=()=>{const s=['Remove from MoA site','Deactivate bot','Deactivate channel','Launch clean-up (AEM)','Regression','Soak 2 sprints','Export data','PR + manifests','Destructive deploy'];
+let g='';s.forEach((t,i)=>{const x=40+(i<5?i:i-5)*232+(i<5?0:116),y=i<5?128:288,ph=i<5?(i<4?'#1F4E79':'#16212E'):(i==5?'#16212E':'#A33A22');
+g+=`<g transform="translate(${x},${y})"><rect width="200" height="112" rx="8" fill="#fff" stroke="#16212E" stroke-width="1.5"/><circle cx="32" cy="32" r="16" fill="${ph}"/><text x="32" y="37" text-anchor="middle" class="dn" fill="#fff">${i+1}</text><text x="16" y="80" class="dn" fill="#16212E">${t}</text></g>`;
+if(i!==4&&i<8)g+=`<line x1="${x+200}" y1="${y+56}" x2="${x+224}" y2="${y+56}" stroke="#16212E" stroke-width="2"/>`});
+return `<svg viewBox="0 0 1200 440" role="img" aria-label="Decommission order"><style>.dn{font:600 15px 'IBM Plex Sans',sans-serif}.dh{font:700 24px 'IBM Plex Sans',sans-serif}.dlbl{font:700 12px 'IBM Plex Sans',sans-serif;letter-spacing:.08em}</style><rect width="1200" height="440" fill="#F4F2ED"/><text x="40" y="56" class="dh" fill="#16212E">Decommission order</text><g class="dlbl" fill="#16212E"><text x="40" y="104">PHASE 1 · SWITCH OFF (REVERSIBLE)</text><text x="156" y="264">PHASE 2 · SOAK</text><text x="388" y="264">PHASE 3 · REMOVE (DESTRUCTIVE)</text></g>${g}</svg>`};
+
+const IMPACT=[
+ ['Agent handoff to a consultant','Route_from_Enhance_RACV_chat is also the Agentforce agent\'s handoff flow (since CS-308).','h','Leave it out of destructiveChanges.xml. Do not rename it.'],
+ ['Consultant welcome message','Its only source is packages/enhanced-chatbot, which the pipeline does not deploy. The live record page uses it.','h','Step 7: move the LWC folder to force-app/main/default/lwc before deleting the package folder.'],
+ ['Rollback for racv.com.au','Einstein is the Drop 1 rollback. After removal there is no bot fallback.','h','Start only after business sign-off and BCP CS-543 is live.'],
+ ['Agent and Azure prechat','Browser__c, Browser_Language__c, Platform__c, Referring_Site__c, Screen_Resolution__c, User_Agent__c are also written by Route_to_RACV_Member_Service_Agent and External_Chat_Routing.','m','Do not delete these 6 fields.'],
+ ['Message counts and response times','6 summary fields on MessagingSession roll up MessagingSessionMetrics for every channel.','m','Do not delete them. They are not bot fields.'],
+ ['Knowledge review pages','Chatbot_Moderator and Chatbot_Read_only perm sets also grant KARequestReview and KnowledgeArticleSendFeedback.','m','Keep both perm sets. Remove only their Chatbot_Response_Feedback__c object permission.'],
+ ['Bot feedback data','Deleting Chatbot_Response_Feedback__c deletes all its records.','m','Step 6: export all records to CSV and give the file to the report owner first.'],
+ ['MoA site','mmoNewEmbeddedChatbot is placed on the RACV_Customer_Community site. Metadata delete fails while it is placed.','m','Step 1: remove it in Experience Builder and publish.'],
+ ['/botstatus REST service','External caller not known.','m','Before step 8, find the caller. Delete it only when nothing calls it.'],
+ ['Members','racv.com.au and MoA login already use the new AI chat.','l','Regression after each step (step 5).'],
+ ['Azure bot','Own lane, only shares the ME Care Chat queue.','l','No action.']];
+const COMP=[
+ ['grp','Remove now: current Einstein bot'],
+ ['Enhance_RACV_chat, Enhance_Chat_Greeting','Bot, message definition','rm','Einstein-only'],
+ ['Route_to_Enhance_RACV_chat (+3 envSpecific copies)','Routing flow','rm','Only the Einstein channel uses it'],
+ ['RACV_Enhanced_Chat','Channel + deployment','rm','Einstein entry point'],
+ ['MMO_EnhanceChatBot','VF page','rm','Hosts the Einstein deployment'],
+ ['mmoNewEmbeddedChatbot, mmoEnhancedChatbotHeader, …Messages, …Styling, …Hotjar, …Analytics','LWC (6)','rm','Einstein chat window and MoA iframe'],
+ ['mmo_enhanced_chatbot_scripts, …_analytics, …_style, MMO_EnhanceChatStyle','Static resource (4)','rm','Used only by the above'],
+ ['grp','Remove after both bots are gone'],
+ ['Chat_Bot and 9 Chat_Bot_* / *Chatbot_Response_Feedback flows','Flow (10)','rm','Called by both bots'],
+ ['CHT_ConvertTime, CHT_ConvertTimeTest','Apex','rm','Only Chat_Bot_Get_System_Time calls it'],
+ ['Chatbot_Permission, sfdc_chatbot_service_permset','Perm set','rm','Bot user access only'],
+ ['grp','Remove: legacy bot'],
+ ['RACV_Chatbot, Chat_Bot_Group, RACV_Chat_Settings','Bot, Live Agent','rm','Inactive legacy chat'],
+ ['MMO_EmbeddedChatBot (page, class, LWC), mmoLiveChatAgent, 2 Aura containers','VF, Apex, LWC, Aura','rm','Not placed on any site page'],
+ ['MMO_EmbeddedChatBotService','Apex REST /botstatus','dec','Delete after the caller is found'],
+ ['grp','Keep'],
+ ['Route_from_Enhance_RACV_chat','Routing flow','keep','Agent handoff'],
+ ['mmoEnhancedChatWelcomeMessage, Messaging_Session_Record_Page1, MMO_WelcomeMessage','LWC, page, label','keep','Consultant console, all channels'],
+ ['6 prechat fields, 6 summary fields on MessagingSession','Fields','keep','Used by agent, Azure and all channels'],
+ ['Chatbot_Moderator / Read_only perm sets','Perm set','keep','Knowledge review pages'],
+ ['grp','Owner decides'],
+ ['Chatbot_Response_Feedback__c','Object + 6 fields','dec','Report owner, after export'],
+ ['Agent_Not_Available_Counter__c, Queueing_Outside_of_Hours_Counter__c, Agent_Transfer_Time__c','Field (bot-only)','dec','Take off Messaging Session Layout first'],
+ ['Chatbot_Enabled__c, Include_in_Main_Menu__c, Section_1_Main_Menu__c, Section_2__c + 2 list views + layout','Knowledge fields','dec','Knowledge owners']];
+const STEPS=[
+ ['1','Remove Einstein chat from MoA','Experience Builder › RACV_Customer_Community','Delete the <code>mmoNewEmbeddedChatbot</code> component from every page that has it. Publish.','Logged-in MoA pages show no Einstein chat bubble.','Add the component back, publish.'],
+ ['2','Deactivate the bot','Setup › Einstein Bots › RACV chat','Deactivate the active version of <code>Enhance_RACV_chat</code>.','No version shows Active.','Activate the version.'],
+ ['3','Deactivate the channel','Setup › Messaging Settings › RACV_Enhanced_Chat','Click Deactivate.','Channel shows Inactive.','Activate.'],
+ ['4','Remove Einstein from Launch','AEM team (Adobe Launch)','Remove the Einstein branch and config from the chat rules. Publish the library.','racv.com.au only loads the new AI chat.','Republish the previous library.'],
+ ['5','Regression','SIT1, then UAT2','New AI chat on www and MoA. Ask for a consultant. Check the welcome message. Start an Azure-lane chat and check the 6 prechat fields are filled.','All pass.','Undo steps 1-4.'],
+ ['6','Export data','Data Loader','Export all fields of <code>Chatbot_Response_Feedback__c</code>, plus MessagingSession Id and the 3 bot-only fields. Give the CSV to the report owner.','Row count = <code>SELECT COUNT() FROM Chatbot_Response_Feedback__c</code>.','Not needed.'],
+ ['7','Raise the PR','salesforce2, branch from Develop','Move <code>mmoEnhancedChatWelcomeMessage</code> to <code>force-app/main/default/lwc</code>. Delete the remove list from the repo, including <code>envSpecific</code> copies. Add <code>rollback/&lt;DDMMYYYY&gt;/destructiveChanges.xml</code> + <code>package.xml</code>.','Validation deploy to SIT1 passes.','Close the PR.'],
+ ['8','Destructive deploy','Pipeline <code>sf-destructive-deploy-wrapper</code>, rollbackDate = &lt;DDMMYYYY&gt;','Run per org: SIT1, UAT, Staging, Prod. Order inside the manifest: deployment and channel, Route_to_Enhance_RACV_chat, both bots, Chat_Bot* flows, 2 perm sets, CHT_ConvertTime, VF and LWCs (Header before Analytics), static resources, legacy items.','Deploy succeeds. Regression (step 5) passes in that org.','Redeploy from the tag before the PR.'],
+ ['9','Owner items','Per owner','After sign-off: delete or keep each "Owner decides" item. Take fields off layouts and list views first.','Owner confirms in CS-909.','Restore from the export.']];
+
+const lz=(k)=>({h:'<span class="lz h">High</span>',m:'<span class="lz m">Medium</span>',l:'<span class="lz l">Low</span>',rm:'<span class="lz rm">Remove</span>',keep:'<span class="lz keep">Keep</span>',dec:'<span class="lz dec">Decide</span>'})[k];
+const code=s=>s.replace(/([A-Za-z_]+__c|[A-Za-z]+_[A-Za-z_]+|mmo[A-Za-z…]+|MMO_[A-Za-z]+|\/botstatus|force-app[\w/]*|packages\/[\w-]+)/g,'<code>$1</code>');
+function tbl(heads,rows,fn){return `<table class="t"><thead><tr>${heads.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>fn(r,heads)).join('')}</tbody></table>`}
+const td=(h,v)=>`<td data-label="${h}">${v}</td>`;
+const impactT=()=>tbl(['Area','What happens','Severity','What to do'],IMPACT,(r,h)=>`<tr>${td(h[0],'<b>'+r[0]+'</b>')}${td(h[1],code(r[1]))}${td(h[2],lz(r[2]))}${td(h[3],code(r[3]))}</tr>`);
+const compT=()=>tbl(['Component','Type','Action','Why'],COMP,(r,h)=>r[0]==='grp'?`<tr class="grp"><td colspan="4">${r[1]}</td></tr>`:`<tr>${td(h[0],code(r[0]))}${td(h[1],r[1])}${td(h[2],lz(r[2]))}${td(h[3],r[3])}</tr>`);
+const stepsT=(from,to)=>tbl(['#','Step','Where','Do','Check','Undo'],STEPS.slice(from,to),(r,h)=>`<tr>${td(h[0],'<b>'+r[0]+'</b>')}${td(h[1],'<b>'+r[1]+'</b>')}${td(h[2],r[2])}${td(h[3],r[3])}${td(h[4],r[4])}${td(h[5],r[5])}</tr>`);
+const checkT=()=>tbl(['Step','SIT1','UAT','Staging','Prod'],STEPS,(r,h)=>`<tr>${td(h[0],'<b>'+r[0]+'. '+r[1]+'</b><br>'+r[3])}${[1,2,3,4].map(i=>td(h[i],'<span class="box"></span>')).join('')}</tr>`).replace('<table class="t">','<table class="t chk">');
+const fig=(svg,cap)=>`<div class="fig">${svg}</div><p class="cap">${cap}</p>`;
+const summary=`<div class="panel"><b class="i">i</b><ul><li>No member impact today: racv.com.au and MoA login already use the new AI chat.</li><li>Two Einstein bots go: <code>Enhance_RACV_chat</code> (active, hidden) and <code>RACV_Chatbot</code> (legacy, inactive). They share 10 flows.</li><li>Some "Enhance" / "Chatbot" parts are shared and stay. They are marked Keep below.</li></ul></div>`;
+const before=`<div class="panel warn"><b class="i">!</b><div><b>Before you start:</b> business sign-off that Einstein rollback is no longer needed, and BCP CS-543 is live.</div></div>`;
+const intro=`<h3>Einstein Bot Decommissioning - Impact Analysis (CS-909)</h3><p>Impact analysis and runbook for removing the Einstein bot. Azure bot dependencies are noted, not analysed. Source: salesforce2 <code>Develop</code> and SIT1, UAT2, Staging metadata.</p>`;
+
+document.getElementById('cfA').innerHTML=intro+summary+fig(LANE_SVG(),'Image: lanes. Red is removed, green stays.')+'<h4>Impact</h4>'+impactT()+'<h4>Components</h4>'+compT()+'<h4>Runbook</h4>'+before+'<h5>Phase 1 · Switch off (reversible)</h5>'+stepsT(0,5)+'<h5>Phase 2 · Soak</h5><p>About 2 sprints. Check: no new sessions on the RACV_Enhanced_Chat channel.</p><h5>Phase 3 · Remove</h5>'+stepsT(5,9)+'<h4>Open items</h4><ul><li>Who calls <code>/botstatus</code>.</li><li>Owners of the Einstein chatbot reports and Knowledge articles.</li></ul>';
+document.getElementById('cfB').innerHTML=intro+summary+fig(LANE_SVG(),'Image: lanes. Red is removed, green stays.')+fig(ORDER_SVG(),'Image: the order. Phase 1 can be undone; phase 3 cannot.')+'<h4>Impact</h4>'+impactT()+'<details class="ex"><summary>Components (24): remove, keep, decide</summary><div>'+compT()+'</div></details><details class="ex" open><summary>Runbook: phase 1, switch off</summary><div>'+before+stepsT(0,5)+'</div></details><details class="ex"><summary>Runbook: phase 3, remove</summary><div>'+stepsT(5,9)+'</div></details>';
+document.getElementById('cfC').innerHTML='<div class="tabs"><span class="on">Parent: Impact Analysis</span><span>Child: Decommission Runbook</span></div>'+intro+summary+fig(LANE_SVG(),'Image: lanes. Red is removed, green stays.')+'<h4>Impact</h4>'+impactT()+'<h4>Components</h4>'+compT()+'<div class="child"><div class="tabs"><span>Parent: Impact Analysis</span><span class="on">Child: Decommission Runbook</span></div><h3>Einstein Bot Decommissioning - Runbook</h3>'+before+fig(ORDER_SVG(),'Image: the order.')+'<h4>Progress per org</h4>'+checkT()+'<h4>Step detail</h4>'+stepsT(0,9)+'</div>';
+</script>
+<script src="/tlw.js"></script>
+</body>
+</html>
