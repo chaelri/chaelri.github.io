@@ -4390,8 +4390,10 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 }
             }
         case "turn.completed":
+            model.codexStarted = nil
             if !model.codexInterrupted { playReplySound(delay: 0) }
         case "turn.failed":
+            model.codexStarted = nil
             let error = event["error"] as? [String: Any]
             addCodexMessage(.failed, error?["message"] as? String ?? "Codex could not complete the turn.")
         default:
