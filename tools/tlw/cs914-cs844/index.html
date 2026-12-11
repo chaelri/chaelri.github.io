@@ -85,7 +85,7 @@ tr:last-child td{border-bottom:0}
       <li><b>Agent:</b> when the template returns that exact sentence, write nothing and call <code>mark_content_not_found</code>, so the <b>approved fallback message</b> shows instead.</li>
       <li><b>Agent:</b> one search per question, never two at once. Two-topic questions (landlord + Emergency Home Assist) made two searches and mixed the answers.</li>
     </ul>
-    <div class="status">Merged Develop in today (kept Jasmine's Jinja + Apex search), version <code>_38</code>, dry run on SIT1 passed. <span class="warn">Not retested on SIT1 after the merge.</span></div>
+    <div class="status">Merged Develop in today (kept Jasmine's Jinja + Apex search), version <code>_38</code>, dry run on SIT1 passed. Regression (25 questions, Develop vs Develop + 914 + 844, real SIT1 search, same model, no deploy): passed after one fix. CS-540 "RACV contact phone number" came back as not found every time, because the numbers sit inside bill and breakdown chunks. The rule now checks every chunk first: 5 of 5 give the numbers.</div>
   </section>
 
   <section class="card">
@@ -99,7 +99,7 @@ tr:last-child td{border-bottom:0}
       <li>Roadside plan with no inclusions list: "Here's what I could find:" + one sentence with the compare plans link, then stop. The link comes from the content, not hard coded.</li>
       <li>Suggest My Products for insurance only (it shows which plan you have, not what it covers).</li>
     </ul>
-    <div class="status">Tested against the model on SIT1 search results, plus the questions from the 6 tickets that touched this prompt. Not through the agent. <span class="warn">Now conflicts with Develop: it also uses <code>_37</code>, the same as Jasmine's.</span></div>
+    <div class="status">Tested against the model on SIT1 search results, plus the questions from the 6 tickets that touched this prompt. Not through the agent. Develop merged in, version <code>_39</code> (goes in after 914). Regression with CS-911 in: basic plan gives one clean compare plans sentence, Extra Care gets its full list.</div>
   </section>
 </div>
 
@@ -123,8 +123,8 @@ tr:last-child td{border-bottom:0}
     <p>Not in wording. I kept her Jinja + <code>AF_FaqSearch</code> as they are. The version id went up to <code>_38</code>, because re-deploying the same id silently keeps the old text.</p></details>
   <details><summary>Why do both PRs keep bumping the version id?</summary>
     <p>Every deploy of this prompt needs a new id or Salesforce keeps the old text. Two PRs on one file means whichever merges second must merge Develop again and bump once more.</p></details>
-  <details><summary class="flag">Something to raise yourself: does CS-844 still work on top of CS-911?</summary>
-    <p>Jasmine's <code>AF_FaqSearch</code> already drops title-only chunks in its SQL. So CS-844's "ignore title-only chunks" rule is now redundant. More importantly, the Extra Care question might now come back with <b>no chunks</b>, and with CS-914 that means the fallback, not the compare plans link. Worth rerunning the CS-844 questions on SIT1 with both changes in.</p></details>
+  <details><summary>Does CS-844 still work on top of CS-911?</summary>
+    <p>Yes, tested. Jasmine's search already drops title-only chunks, so that one 844 rule rarely fires now, but it's harmless. Her search fills the gap with other chunks, so Extra Care now gets its full inclusions list, and the basic plan still gets the compare plans link. Off-topic questions ("capital of Peru") now get the approved fallback instead of a chatty reply.</p></details>
 </div>
 
 <p>PRs: <a href="https://bitbucket.org/racv_ICT/salesforce2/pull-requests/13863">#13863 CS-914</a> · <a href="https://bitbucket.org/racv_ICT/salesforce2/pull-requests/13844">#13844 CS-844</a></p>
