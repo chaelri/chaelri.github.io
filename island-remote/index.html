@@ -109,6 +109,10 @@ html{-webkit-text-size-adjust:100%}
 .msgs{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:8px 8px 16px 0}
 /* chat = the island's terminal look: Menlo, dot-led rows, tool runs folded */
 .msgs{font-family:Menlo,ui-monospace,monospace}
+.ccBanner{display:flex;align-items:center;gap:24px;padding:16px 8px 24px}
+.ccBanner svg{width:88px;height:56px;flex:none;shape-rendering:crispEdges}
+.ccBanner b{display:block;font-size:15px;font-weight:700;color:#fff}.ccBanner b span{font-weight:400;color:var(--t2)}
+.ccBanner i{display:block;font-style:normal;font-size:14px;color:var(--t2);margin-top:4px}
 .me{align-self:flex-end;display:flex;flex-direction:column;align-items:flex-end;gap:4px;max-width:85%}
 .me>div{background:rgba(255,255,255,.14);border-radius:13px;padding:8px 12px;font-size:14px;line-height:1.4;white-space:pre-wrap;word-break:break-word}
 .me.sending>div,.me.sending .pics{opacity:.6}
@@ -711,7 +715,7 @@ function renderChat() {
   const runs = []; for (const m of msgs) { const last = runs[runs.length - 1];
     if (m.k === "tool" || m.k === "result") { if (last?.tools) last.items.push(m); else runs.push({tools: true, items: [m], id: m.id}); }
     else runs.push({tools: false, m}); }
-  let html = chat ? "" : syncHTML("Syncing from your Mac");
+  let html = chat ? (chat.codex ? "" : bannerHTML(chat)) : syncHTML("Syncing from your Mac");
   runs.forEach((r, i) => {
     if (r.tools) { html += `<div class="rw" data-k="${esc(r.id)}">` + runHTML(r, working && i === runs.length - 1) + "</div>"; return; }
     const m = r.m; html += `<div class="rw" data-k="${esc(m.id)}">`;
@@ -739,6 +743,11 @@ function renderChat() {
   $("tlwBox").innerHTML = live.tlw ? `<div class="tlw"><b>${esc(live.tlwTitle || "Options page")}</b><a href="${esc(live.tlw)}" target="_blank" rel="noopener">Open</a></div>` : "";
 }
 
+// The Claude Code welcome banner the terminal shows at the top of a session.
+const CRAB = '<svg viewBox="0 0 11 7" aria-hidden="true"><path fill="#D97857" d="M2 0h7v1H2zM0 2h11v2H0zM2 1h7v1H2zM2 4h7v1H2zM2 5h1v2H2zM4 5h1v2H4zM6 5h1v2H6zM8 5h1v2H8z"/><path fill="#000" d="M3 1h1v2H3zM7 1h1v2H7z"/></svg>';
+function bannerHTML(c) {
+  return `<div class="ccBanner">${CRAB}<div><b>Claude Code${c.version ? ` <span>v${esc(c.version)}</span>` : ""}</b>${c.cwd ? `<i>${esc(c.cwd)}</i>` : ""}</div></div>`;
+}
 // "Ran 2 shell commands, read 1 file", as the island sums a run.
 function runSummary(items) {
   const names = items.filter(m => m.k === "tool").map(m => m.x.split("  ")[0]);

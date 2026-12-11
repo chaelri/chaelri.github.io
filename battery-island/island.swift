@@ -3894,7 +3894,17 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             }
             // The working line as the island shows it: the turn's start and tokens; the phone ticks the seconds.
             let turn = turnSoFar(path)
-            DispatchQueue.main.async { Remote.shared.put("chat", ["id": id, "name": name, "messages": Array(messages), "start": turn.start ?? l.at, "tokens": turn.tokens, "ctx": contextTokens(path)]) }
+            // Version + folder for the phone's Claude Code welcome banner, from the transcript's first rows.
+            var version = "", cwd = ""
+            if let fh = FileHandle(forReadingAtPath: path) {
+                let head = String(decoding: fh.readData(ofLength: 65536), as: UTF8.self); fh.closeFile()
+                for line in head.split(separator: "\n") where version.isEmpty || cwd.isEmpty {
+                    guard let row = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any] else { continue }
+                    if version.isEmpty, let v = row["version"] as? String { version = v }
+                    if cwd.isEmpty, let c = row["cwd"] as? String { cwd = c.replacingOccurrences(of: NSHomeDirectory(), with: "~") }
+                }
+            }
+            DispatchQueue.main.async { Remote.shared.put("chat", ["id": id, "name": name, "messages": Array(messages), "start": turn.start ?? l.at, "tokens": turn.tokens, "ctx": contextTokens(path), "version": version, "cwd": cwd]) }
         }
     }
 
