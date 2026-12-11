@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Einstein decom: diagrams that stay readable</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#F4F2ED;--ink:#16212E;--primary:#1F4E79;--line:rgba(22,33,46,.14);--pink:#1F4E79;--cf:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 16px/1.5 "IBM Plex Sans",system-ui,sans-serif}
+.wrap{max-width:1240px;margin:0 auto;padding:64px 16px 200px}
+h1{font-size:38px;line-height:1;margin:0 0 16px;letter-spacing:-.01em}
+.lead{margin:0 0 40px;max-width:760px}
+.opt{margin:0 0 64px}
+.head{display:flex;gap:24px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;margin:0 0 24px}
+.head h2{font-size:24px;line-height:1.1;margin:0 0 8px}.head p{margin:0;max-width:800px}
+.pick{height:40px;padding:0 24px;border-radius:8px;border:2px solid var(--ink);background:var(--ink);color:#fff;font:600 15px "IBM Plex Sans",sans-serif;cursor:pointer;white-space:nowrap}
+.pick:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
+.tlw-pick-on{background:#2E6B4E!important;border-color:#2E6B4E!important}
+/* real Confluence content width with the sidebar open */
+.cfw{background:#fff;border:1px solid var(--line);border-radius:13px;padding:24px 0}
+.cfcol{width:1104px;max-width:100%;margin:0 auto;padding:0 24px}
+.cfcol img,.cfcol svg{display:block;width:100%;height:auto}
+.note{font-size:15px;color:#3D4B60;margin:16px 0 0}
+table.n{width:100%;border-collapse:collapse;font:400 15px/1.5 var(--cf);color:#172B4D}
+.n th{background:#F4F5F7;text-align:left;font-weight:600;padding:8px 16px;border:1px solid #DFE1E6}
+.n td{padding:8px 16px;border:1px solid #DFE1E6;vertical-align:top}
+.n td b{display:block}
+.lz{display:inline-block;font:700 12px/1 var(--cf);text-transform:uppercase;padding:4px 8px;border-radius:3px;margin:0 0 4px}
+.lz.rm{background:#FFEBE6;color:#AE2A19}.lz.keep{background:#DCFFF1;color:#216E4E}
+.n .api{font-size:13px;color:#44546F;word-break:break-word}
+.n td.shared{background:#F3FCF7}
+@media(max-width:1023.98px){h1{font-size:24px}.pick{height:44px}.cfw{overflow-x:auto}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Diagrams that stay readable</h1>
+<p class="lead">Each preview below is shown at the real width of a Confluence page with the sidebar open (about 1100px). The fix in every option is the same idea: design at that width, so nothing gets shrunk.</p>
+
+<section class="opt"><div class="head"><div><h2>1 · Top to bottom, three lanes side by side</h2><p>The three chats are columns. Each flows down into the shared handoff and queue at the bottom. Narrow and tall, so the text stays full size.</p></div><button class="pick" data-pick="1" data-label="1 top to bottom">pick 1</button></div>
+<div class="cfw"><div class="cfcol" id="d1"></div></div><p class="note">Image width 1056px, shown at about 1:1. Titles 24px, API names 15px.</p></section>
+
+<section class="opt"><div class="head"><div><h2>2 · Two cards: goes vs stays</h2><p>No flow arrows to follow. A left card lists everything that goes, a right card lists everything that stays, and one line says why. Fastest to read.</p></div><button class="pick" data-pick="2" data-label="2 two cards">pick 2</button></div>
+<div class="cfw"><div class="cfcol" id="d2"></div></div><p class="note">Image width 1056px, shown at about 1:1.</p></section>
+
+<section class="opt"><div class="head"><div><h2>3 · No image: a Confluence table as the diagram</h2><p>Lanes are rows, steps are columns, status labels show Remove or Keep. Text is always sharp, searchable and copyable, and it scales with the page. Less pretty, never small.</p></div><button class="pick" data-pick="3" data-label="3 native table">pick 3</button></div>
+<div class="cfw"><div class="cfcol" id="d3"></div></div><p class="note">Native Confluence table with status labels.</p></section>
+</div>
+<script>
+const F="'Source Sans 3'",RM='#F7E1DB',RMT='#8A2F1B',KP='#DCEFE4',KPT='#245A41',INK='#16212E';
+const box=(x,y,w,h,t,a,k)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="${k==='rm'?RM:KP}"/><text x="${x+24}" y="${y+44}" font-family="${F}" font-weight="700" font-size="24" fill="${INK}">${t}</text><text x="${x+24}" y="${y+76}" font-family="${F}" font-size="15" fill="${k==='rm'?RMT:KPT}">${a}</text>`;
+const arr=(x1,y1,x2,y2)=>`<path d="M${x1} ${y1} V${(y1+y2)/2} H${x2} V${y2-10}" fill="none" stroke="${INK}" stroke-width="1.5"/><path d="M${x2} ${y2} l-6 -10 h12z" fill="${INK}"/>`;
+function v1(){const W=1056,cw=320,gap=48,xs=[0,cw+gap,2*(cw+gap)],bh=104,ys=[96,248,400];
+ const lanes=[['Einstein chat','rm',[['Website + MoA entry','Launch, mmoNewEmbeddedChatbot'],['Einstein routing','Route_to_Enhance_RACV_chat'],['Einstein bot','Enhance_RACV_chat']]],
+  ['New AI chat','keep',[['AEM chat widget','racv.com.au, MoA login'],['Agent routing','Route_to_RACV_Member_Service_Agent'],['Agentforce agent','RACV_Member_Service_Agent']]],
+  ['Legacy chat (inactive)','rm',[['Legacy chat page','MMO_EmbeddedChatBot'],['Live Agent button','Chat_Bot_Group'],['Legacy bot','RACV_Chatbot']]]];
+ let g=`<rect width="${W}" height="900" fill="#fff"/><text x="0" y="40" font-family="${F}" font-weight="700" font-size="38" fill="${INK}">Who uses what</text>`;
+ lanes.forEach(([n,k,items],c)=>{g+=`<text x="${xs[c]}" y="84" font-family="${F}" font-weight="600" font-size="15" letter-spacing="1.5" fill="#5E6C84">${n.toUpperCase()}</text>`;
+  items.forEach(([t,a],r)=>{g+=box(xs[c],ys[r],cw,bh,t,a,k);if(r<2)g+=`<line x1="${xs[c]+cw/2}" y1="${ys[r]+bh}" x2="${xs[c]+cw/2}" y2="${ys[r+1]-10}" stroke="${INK}" stroke-width="1.5"/><path d="M${xs[c]+cw/2} ${ys[r+1]} l-6 -10 h12z" fill="${INK}"/>`;});});
+ const hx=(W-cw*1.5)/2,hw=cw*1.5;
+ g+=arr(xs[0]+cw/2,ys[2]+bh,hx+hw*0.25,600)+arr(xs[1]+cw/2,ys[2]+bh,hx+hw*0.5,600);
+ g+=box(hx,600,hw,bh,'Handoff (shared)','Route_from_Enhance_RACV_chat','keep');
+ g+=`<line x1="${W/2}" y1="${600+bh}" x2="${W/2}" y2="${752-10}" stroke="${INK}" stroke-width="1.5"/><path d="M${W/2} 752 l-6 -10 h12z" fill="${INK}"/>`+box(hx,752,hw,bh,'Consultant queue','ME Care Chat, every channel','keep');
+ g+=`<rect x="0" y="776" width="24" height="24" rx="8" fill="${RM}"/><text x="40" y="795" font-family="${F}" font-size="15" fill="${INK}"><tspan font-weight="700">Remove</tspan></text><rect x="0" y="816" width="24" height="24" rx="8" fill="${KP}"/><text x="40" y="835" font-family="${F}" font-size="15" fill="${INK}"><tspan font-weight="700">Keep</tspan></text>`;
+ g+=`<text x="${xs[2]+cw/2}" y="${ys[2]+bh+40}" text-anchor="middle" font-family="${F}" font-size="15" fill="#5E6C84">inactive, no handoff</text>`;
+ return `<svg viewBox="0 0 ${W} 880" role="img" aria-label="Top to bottom lanes">${g}</svg>`}
+function v2(){const W=1056,cw=500;let g=`<rect width="${W}" height="856" fill="#fff"/><text x="0" y="40" font-family="${F}" font-weight="700" font-size="38" fill="${INK}">What goes, what stays</text>`;
+ const card=(x,k,title,why,rows)=>{let s=`<rect x="${x}" y="72" width="${cw}" height="760" rx="13" fill="${k==='rm'?RM:KP}"/><text x="${x+32}" y="120" font-family="${F}" font-weight="700" font-size="24" fill="${INK}">${title}</text><text x="${x+32}" y="150" font-family="${F}" font-size="15" fill="${k==='rm'?RMT:KPT}">${why}</text>`;
+  rows.forEach(([t,a],i)=>{const y=184+i*80;s+=`<rect x="${x+24}" y="${y}" width="${cw-48}" height="72" rx="8" fill="#fff"/><text x="${x+40}" y="${y+30}" font-family="${F}" font-weight="700" font-size="15" fill="${INK}">${t}</text><text x="${x+40}" y="${y+56}" font-family="${F}" font-size="15" fill="${k==='rm'?RMT:KPT}">${a}</text>`});return s};
+ g+=card(0,'rm','Goes','only the Einstein or legacy chat uses it',[['Einstein bot','Enhance_RACV_chat'],['Einstein routing','Route_to_Enhance_RACV_chat'],['Einstein channel + deployment','RACV_Enhanced_Chat'],['Bot flows (10) + Apex','Chat_Bot*, CHT_ConvertTime'],['Chat window + MoA iframe','MMO_EnhanceChatBot, 6 LWCs, 4 static'],['Legacy bot + Live Agent','RACV_Chatbot, Chat_Bot_Group'],['Legacy page + REST','MMO_EmbeddedChatBot, /botstatus*'],['Launch config (AEM)','Einstein branch in chat rules']]);
+ g+=card(W-cw,'keep','Stays','the new AI chat or every channel uses it',[['Handoff flow','Route_from_Enhance_RACV_chat'],['Consultant queue','ME Care Chat, sfdc_livemessage'],['Welcome message','mmoEnhancedChatWelcomeMessage'],['Consultant record page','Messaging_Session_Record_Page1'],['Prechat fields (6)','Browser__c, Referring_Site__c, …'],['Summary fields (6)','MessagingSessionMetrics roll-ups'],['Knowledge perm sets (2)','Chatbot_Moderator, Chatbot_Read_only'],['Shared MoA utilities','mmoUtils, mmoPubSub, MMO_AppIdentifiers']]);
+ return `<svg viewBox="0 0 ${W} 840" role="img" aria-label="What goes, what stays">${g}</svg>`}
+document.getElementById('d1').innerHTML=v1();
+document.getElementById('d2').innerHTML=v2();
+const c=(k,t,a)=>`<span class="lz ${k}">${k==='rm'?'Remove':'Keep'}</span><b>${t}</b><span class="api">${a}</span>`;
+document.getElementById('d3').innerHTML=`<table class="n"><thead><tr><th>Chat</th><th>Entry</th><th>Routing in</th><th>Bot or agent</th><th>Handoff</th><th>Consultant</th></tr></thead><tbody>
+<tr><td><b>Einstein</b></td><td>${c('rm','Website + MoA','Launch, mmoNewEmbeddedChatbot')}</td><td>${c('rm','Einstein routing','Route_to_Enhance_RACV_chat')}</td><td>${c('rm','Einstein bot','Enhance_RACV_chat')}</td><td rowspan="2" class="shared">${c('keep','Handoff (shared)','Route_from_Enhance_RACV_chat')}</td><td rowspan="2" class="shared">${c('keep','Consultant queue','ME Care Chat')}</td></tr>
+<tr><td><b>New AI chat</b></td><td>${c('keep','AEM chat widget','racv.com.au, MoA login')}</td><td>${c('keep','Agent routing','Route_to_RACV_Member_Service_Agent')}</td><td>${c('keep','Agentforce agent','RACV_Member_Service_Agent')}</td></tr>
+<tr><td><b>Legacy (inactive)</b></td><td>${c('rm','Legacy chat page','MMO_EmbeddedChatBot')}</td><td>${c('rm','Live Agent button','Chat_Bot_Group')}</td><td>${c('rm','Legacy bot','RACV_Chatbot')}</td><td colspan="2">No handoff</td></tr></tbody></table>`;
+</script>
+<script src="/tlw.js"></script>
+</body>
+</html>
