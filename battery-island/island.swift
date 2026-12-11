@@ -2583,12 +2583,14 @@ func copies(of text: String, in messages: [Message]) -> Int {
 struct Welcome: View {
     let session: Viewing
 
-    var info: (version: String, model: String) {
+    var info: (version: String, model: String) { Welcome.info(session.id) }
+
+    static func info(_ id: String) -> (version: String, model: String) {
         let folder = NSHomeDirectory() + "/.claude/sessions/"
         for name in (try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? [] {
             guard let data = FileManager.default.contents(atPath: folder + name),
                   let row = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                  row["sessionId"] as? String == session.id, let pid = row["pid"] as? Int else { continue }
+                  row["sessionId"] as? String == id, let pid = row["pid"] as? Int else { continue }
             let ps = Process(), out = Pipe()
             ps.executableURL = URL(fileURLWithPath: "/bin/ps")
             ps.arguments = ["-o", "command=", "-p", String(pid)]
@@ -3891,7 +3893,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let changed = (try? FileManager.default.attributesOfItem(atPath: l.transcript))?[.modificationDate] as? Date ?? .distantPast
         if remoteHistory?.id == id && remoteHistory?.date == changed { return }
         remoteHistory = (id, changed)
-        let path = l.transcript, name = l.name
+        let path = l.transcript, name = l.name, folder = l.folder
         DispatchQueue.global(qos: .utility).async {
             let messages = history(path).suffix(80).map { m -> [String: Any] in
                 var row: [String: Any] = ["id": m.id, "k": "\(m.kind)", "x": String(m.text.prefix(4000))]
@@ -3911,7 +3913,11 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     if cwd.isEmpty, let c = row["cwd"] as? String { cwd = c.replacingOccurrences(of: NSHomeDirectory(), with: "~") }
                 }
             }
-            DispatchQueue.main.async { Remote.shared.put("chat", ["id": id, "name": name, "messages": Array(messages), "start": turn.start ?? l.at, "tokens": turn.tokens, "ctx": contextTokens(path), "version": version, "cwd": cwd]) }
+            // A new chat has no transcript yet: the Mac's Welcome reads the same session file.
+            let info = Welcome.info(id)
+            if version.isEmpty { version = info.version }
+            if cwd.isEmpty { cwd = (folder as NSString).abbreviatingWithTildeInPath }
+            DispatchQueue.main.async { Remote.shared.put("chat", ["id": id, "name": name, "messages": Array(messages), "start": turn.start ?? l.at, "tokens": turn.tokens, "ctx": contextTokens(path), "version": version, "model": info.model, "cwd": cwd]) }
         }
     }
 
