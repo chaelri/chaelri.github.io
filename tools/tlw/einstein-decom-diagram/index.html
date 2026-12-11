@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Einstein decom: pick the diagram style</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Source+Sans+3:wght@400;600;700&family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#F4F2ED;--ink:#16212E;--primary:#1F4E79;--line:rgba(22,33,46,.14);--pink:#1F4E79}
+@media(min-width:1024px){html{zoom:.8}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 16px/1.5 "IBM Plex Sans",system-ui,sans-serif}
+.wrap{max-width:1280px;margin:0 auto;padding:64px 16px 200px}
+h1{font-size:38px;line-height:1;margin:0 0 16px;letter-spacing:-.01em}
+.lead{margin:0 0 40px;max-width:720px}
+.opt{margin:0 0 64px}
+.head{display:flex;gap:24px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;margin:0 0 24px}
+.head h2{font-size:24px;line-height:1.1;margin:0 0 8px}.head p{margin:0;max-width:760px}
+.pick{height:40px;padding:0 24px;border-radius:8px;border:2px solid var(--ink);background:var(--ink);color:#fff;font:600 15px "IBM Plex Sans",sans-serif;cursor:pointer;white-space:nowrap}
+.pick:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
+.tlw-pick-on{background:#2E6B4E!important;border-color:#2E6B4E!important}
+.fig{background:#fff;border:1px solid var(--line);border-radius:13px;overflow:auto}
+.fig svg{display:block;width:100%;min-width:760px;height:auto}
+@media(max-width:1023.98px){h1{font-size:24px}.pick{height:44px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Pick the diagram style</h1>
+<p class="lead">Same content in each: a plain-English title per box, the full API name under it (never split), and the shared part clearly marked. Only the font and the treatment change.</p>
+<section class="opt"><div class="head"><div><h2>1 · Clean outline · Inter</h2><p>White boxes with a thin outline. The status is a coloured word in the corner (Remove / Keep), so colour is never the only signal. Quiet and modern.</p></div><button class="pick" data-pick="1" data-label="1 clean outline Inter">pick 1</button></div><div class="fig" id="f1"></div></section>
+<section class="opt"><div class="head"><div><h2>2 · Soft tint lanes · Source Sans 3</h2><p>Each row sits on a faint band. Boxes are soft red or soft green with dark text, so it reads at a glance without the loud blocks.</p></div><button class="pick" data-pick="2" data-label="2 soft tint lanes Source Sans">pick 2</button></div><div class="fig" id="f2"></div></section>
+<section class="opt"><div class="head"><div><h2>3 · Stays solid, goes dashed · IBM Plex Sans</h2><p>Whatever stays is solid navy. Whatever is removed is a dashed, faded outline, like it is already on its way out. The shared part stands out the most.</p></div><button class="pick" data-pick="3" data-label="3 solid vs dashed Plex">pick 3</button></div><div class="fig" id="f3"></div></section>
+</div>
+<script>
+const W=1888,H=688,BW=320,BH=112,COLX=[48,416,784,1152,1520],ROWY=[160,328,496];
+const N=[ // col,row,title,api,kind
+ [0,0,'Website + MoA entry','Launch, mmoNewEmbeddedChatbot','rm'],[1,0,'Einstein routing','Route_to_Enhance_RACV_chat','rm'],[2,0,'Einstein bot','Enhance_RACV_chat','rm'],
+ [0,1,'New AI chat','AEM chat widget','keep'],[1,1,'Agent routing','Route_to_RACV_Member_Service_Agent','keep'],[2,1,'Agentforce agent','RACV_Member_Service_Agent','keep'],
+ [3,0.5,'Handoff (shared)','Route_from_Enhance_RACV_chat','keep'],[4,0.5,'Consultant queue','ME Care Chat','keep'],
+ [0,2,'Legacy chat (inactive)','MMO_EmbeddedChatBot','rm'],[1,2,'Live Agent button','Chat_Bot_Group','rm'],[2,2,'Legacy bot','RACV_Chatbot','rm']];
+const LANES=['Einstein lane','New AI chat lane','Legacy lane'],COLS=['Entry','Routing in','Bot or agent','Handoff','Consultant'];
+const y=r=>ROWY[0]+r*(ROWY[1]-ROWY[0]);
+function svg(st){
+ const S={1:{font:"Inter",bg:'#FFFFFF'},2:{font:"'Source Sans 3'",bg:'#FFFFFF'},3:{font:"'IBM Plex Sans'",bg:'#FFFFFF'}}[st];
+ let g=`<rect width="${W}" height="${H}" fill="${S.bg}"/>`;
+ g+=`<text x="48" y="72" font-family="${S.font}" font-weight="700" font-size="38" fill="#16212E">Who uses what</text>`;
+ if(st===2)LANES.forEach((l,i)=>{g+=`<rect x="24" y="${ROWY[i]-24}" width="${W-48}" height="${BH+48}" rx="13" fill="${i===1?'#F1F7F3':'#FBF3F0'}"/>`});
+ COLS.forEach((c,i)=>g+=`<text x="${COLX[i]}" y="128" font-family="${S.font}" font-weight="600" font-size="15" letter-spacing="1.5" fill="#5E6C84">${c.toUpperCase()}</text>`);
+ const wire=(x1,y1,x2,y2,dash)=>`<path d="M${x1} ${y1} H${(x1+x2)/2} V${y2} H${x2-10}" fill="none" stroke="#16212E" stroke-width="1.5" ${dash?'stroke-dasharray="5 5" opacity=".5"':''}/><path d="M${x2} ${y2} l-10 -6 v12z" fill="#16212E" ${dash?'opacity=".5"':''}/>`;
+ const cy=r=>y(r)+BH/2, ex=c=>COLX[c]+BW;
+ [[0,0,1,0],[1,0,2,0],[0,2,1,2],[1,2,2,2]].forEach(([c1,r1,c2,r2])=>g+=wire(ex(c1),cy(r1),COLX[c2],cy(r2),st===3));
+ [[0,1,1,1],[1,1,2,1],[3,.5,4,.5]].forEach(([c1,r1,c2,r2])=>g+=wire(ex(c1),cy(r1),COLX[c2],cy(r2),false));
+ g+=wire(ex(2),cy(0),COLX[3],cy(.5),st===3)+wire(ex(2),cy(1),COLX[3],cy(.5),false);
+ N.forEach(([c,r,t,a,k])=>{const x=COLX[c],yy=y(r),rm=k==='rm';
+  if(st===1){g+=`<rect x="${x}" y="${yy}" width="${BW}" height="${BH}" rx="8" fill="#fff" stroke="#16212E" stroke-width="1.5"/><text x="${x+16}" y="${yy+32}" font-family="${S.font}" font-weight="700" font-size="12" letter-spacing="1.2" fill="${rm?'#A33A22':'#2E6B4E'}">${rm?'REMOVE':'KEEP'}</text><text x="${x+16}" y="${yy+66}" font-family="${S.font}" font-weight="600" font-size="24" fill="#16212E">${t}</text><text x="${x+16}" y="${yy+96}" font-family="${S.font}" font-size="15" fill="#5E6C84">${a}</text>`;}
+  if(st===2){g+=`<rect x="${x}" y="${yy}" width="${BW}" height="${BH}" rx="8" fill="${rm?'#F7E1DB':'#DCEFE4'}"/><text x="${x+16}" y="${yy+48}" font-family="${S.font}" font-weight="700" font-size="24" fill="#16212E">${t}</text><text x="${x+16}" y="${yy+84}" font-family="${S.font}" font-size="15" fill="${rm?'#8A2F1B':'#245A41'}">${a}</text>`;}
+  if(st===3){g+=rm?`<rect x="${x}" y="${yy}" width="${BW}" height="${BH}" rx="8" fill="#fff" stroke="#A33A22" stroke-width="1.5" stroke-dasharray="6 5"/><text x="${x+16}" y="${yy+48}" font-family="${S.font}" font-weight="600" font-size="24" fill="#A33A22">${t}</text><text x="${x+16}" y="${yy+84}" font-family="${S.font}" font-size="15" fill="#5E6C84">${a}</text>`
+   :`<rect x="${x}" y="${yy}" width="${BW}" height="${BH}" rx="8" fill="#1F4E79"/><text x="${x+16}" y="${yy+48}" font-family="${S.font}" font-weight="600" font-size="24" fill="#fff">${t}</text><text x="${x+16}" y="${yy+84}" font-family="${S.font}" font-size="15" fill="#fff">${a}</text>`;}
+ });
+ if(st===2)LANES.forEach((l,i)=>{if(i!==1)return});
+ // legend
+ const lx=1152,ly=496;
+ if(st===1)g+=`<text x="${lx}" y="${ly+28}" font-family="${S.font}" font-size="24" fill="#16212E"><tspan font-weight="700" fill="#A33A22">REMOVE</tspan>  only the Einstein or legacy chat uses it</text><text x="${lx}" y="${ly+80}" font-family="${S.font}" font-size="24" fill="#16212E"><tspan font-weight="700" fill="#2E6B4E">KEEP</tspan>  the new AI chat or every channel uses it</text>`;
+ if(st===2)g+=`<rect x="${lx}" y="${ly+12}" width="24" height="24" rx="8" fill="#F7E1DB"/><text x="${lx+40}" y="${ly+30}" font-family="${S.font}" font-size="24" fill="#16212E"><tspan font-weight="700">Remove</tspan>  only the Einstein or legacy chat uses it</text><rect x="${lx}" y="${ly+60}" width="24" height="24" rx="8" fill="#DCEFE4"/><text x="${lx+40}" y="${ly+80}" font-family="${S.font}" font-size="24" fill="#16212E"><tspan font-weight="700">Keep</tspan>  the new AI chat or every channel uses it</text>`;
+ if(st===3)g+=`<rect x="${lx}" y="${ly+12}" width="32" height="24" rx="8" fill="#fff" stroke="#A33A22" stroke-width="1.5" stroke-dasharray="6 5"/><text x="${lx+48}" y="${ly+30}" font-family="${S.font}" font-size="24" fill="#16212E"><tspan font-weight="700">Removed</tspan>  only the Einstein or legacy chat uses it</text><rect x="${lx}" y="${ly+60}" width="32" height="24" rx="8" fill="#1F4E79"/><text x="${lx+48}" y="${ly+80}" font-family="${S.font}" font-size="24" fill="#16212E"><tspan font-weight="700">Stays</tspan>  the new AI chat or every channel uses it</text>`;
+ if(st===2)LANES.forEach((l,i)=>{});
+ return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Who uses what, style ${st}">${g}</svg>`;
+}
+[1,2,3].forEach(i=>document.getElementById('f'+i).innerHTML=svg(i));
+</script>
+<script src="/tlw.js"></script>
+</body>
+</html>
