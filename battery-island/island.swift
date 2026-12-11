@@ -2019,7 +2019,8 @@ struct ChatView: View {
         return model.live.first { $0.id == session.id && $0.state == "working" }
     }
     var accent: Color { session.codex ? CodexCLI.tint : claudeOrange }
-    var queued: [Message] { session.codex ? model.codexQueue : model.messages.filter { $0.kind == .queued } }
+    // Claude Code logs every message as queued for a moment, even when idle; only show it as queued while Claude is busy.
+    var queued: [Message] { session.codex ? model.codexQueue : working == nil ? [] : model.messages.filter { $0.kind == .queued } }
 
     // Esc in the terminal: Claude drops what it is doing and takes the queued messages.
     func skip() {
@@ -3598,7 +3599,9 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 if self.model.viewing?.id == session.id && messages != self.model.messages {
                     if !self.model.messages.isEmpty { freshReplies = Set(messages.map(\.id)).subtracting(self.model.messages.map(\.id)) }
                     self.model.messages = messages
-                    self.model.outbox.removeAll { $0.session == session.id && copies(of: $0.text, in: messages) > $0.before }
+                    let busy = self.model.live.contains { $0.id == session.id && $0.state == "working" }
+                    let taken = busy ? messages : messages.filter { $0.kind != .queued }   // idle: the plain bubble stays until Claude takes it
+                    self.model.outbox.removeAll { $0.session == session.id && copies(of: $0.text, in: taken) > $0.before }
                 }
             }
         }
