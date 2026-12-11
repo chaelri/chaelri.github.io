@@ -3,11 +3,11 @@
 
 The "Ask Island" Shortcut POSTs the spoken question to /ask; Claude runs on the Mac
 (with cic) and the answer comes back as plain text for Siri to read. Answers that
-take longer than WAIT seconds keep running; "Island update" GETs /latest later.
+take longer than WAIT seconds keep running; "What did Island say" GETs /latest later.
 
 Token: ~/bling/secrets/siri-bridge-token, sent as ?t= on every call.
 """
-import hmac, json, os, subprocess, threading, time
+import hmac, json, os, subprocess, tempfile, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
@@ -27,6 +27,21 @@ STYLE = ("You are answering through Siri: your reply is read aloud on Charlie's 
          "'TLW', 'tea LW' = tlw; 'Carla' = Karla; garbled Filipino words = the closest Tagalog that makes sense). "
          "Act on the most likely meaning. If two readings lead to different actions, or the action is risky "
          "(sending, deleting, buying, posting), do nothing and ask one short question naming your best guess.")
+
+WHISPER_MODEL = os.path.expanduser("~/whisper-models/ggml-large-v3-turbo-q5_0.bin")
+# Biases Whisper toward his words; Taglish stays as spoken.
+WHISPER_HINT = "Claude in Chrome, cic, tlw, Karla, island, YouTube, Taglish: buksan mo, i-play, paki, ano, sige."
+
+
+def transcribe(audio):
+    with tempfile.TemporaryDirectory() as d:
+        src, wav = os.path.join(d, "in"), os.path.join(d, "in.wav")
+        open(src, "wb").write(audio)
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", src, "-ar", "16000", "-ac", "1", wav], check=True, timeout=60)
+        out = subprocess.run(["whisper-cli", "-m", WHISPER_MODEL, "-f", wav, "-l", "auto", "-nt", "-np",
+                              "--prompt", WHISPER_HINT], capture_output=True, text=True, timeout=120)
+        return " ".join(out.stdout.split()).strip()
+
 
 lock = threading.Lock()
 job = {"q": "", "answer": "", "running": False, "done_at": 0, "session": None, "seen": True}
@@ -50,13 +65,13 @@ def run(q):
         job.update(answer=answer, running=False, done_at=time.time(), session=session or job["session"])
         if not job["seen"]:  # Siri already said "still working": tell him it's ready
             subprocess.Popen(["swift", os.path.join(REPO, "battery-island/push.swift"), "Claude",
-                              answer[:180] + " (say: Island update)", "siri"], cwd=REPO)
+                              answer[:180] + " (say: What did Island say)", "siri"], cwd=REPO)
 
 
 def ask(q):
     with lock:
         if job["running"]:
-            return "Claude is still busy with: " + job["q"] + ". Say Island update in a bit."
+            return "Claude is still busy with: " + job["q"] + ". Say What did Island say in a bit."
         job.update(q=q, answer="", running=True, seen=True)
     t = threading.Thread(target=run, args=(q,), daemon=True)
     t.start()
@@ -64,7 +79,7 @@ def ask(q):
     with lock:
         if job["running"]:
             job["seen"] = False
-            return "Claude is still working on it. I'll notify you, then say Island update."
+            return "Claude is still working on it. I'll notify you, then say What did Island say."
         return job["answer"]
 
 
@@ -97,8 +112,9 @@ class H(BaseHTTPRequestHandler):
             return self.reply(403, "Wrong token.")
         if path == "/latest":
             return self.reply(200, latest())
-        if path in ("/install/ask", "/install/update"):
-            name = "Ask Island" if path.endswith("ask") else "Island update"
+        names = {"/install/ask": "Ask Island", "/install/update": "What did Island say", "/install/talk": "Talk to Island"}
+        if path in names:
+            name = names[path]
             with open(os.path.join(HERE, "build", name + ".shortcut"), "rb") as f:
                 data = f.read()
             self.send_response(200)
@@ -112,9 +128,17 @@ class H(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.authed():
             return self.reply(403, "Wrong token.")
-        if urlparse(self.path).path != "/ask":
-            return self.reply(404, "Not found.")
+        path = urlparse(self.path).path
         raw = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        if path == "/ask-audio":
+            try:
+                q = transcribe(raw)
+            except Exception as e:
+                return self.reply(200, f"I couldn't transcribe that: {e}")
+            print("heard:", q, flush=True)
+            return self.reply(200, ask(q) if q else "I didn't hear anything.")
+        if path != "/ask":
+            return self.reply(404, "Not found.")
         try:
             q = json.loads(raw).get("q", "")
         except Exception:

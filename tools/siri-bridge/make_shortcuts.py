@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds + signs the two Siri Shortcuts (Ask Island, Island update) into build/."""
+"""Builds + signs the two Siri Shortcuts (Ask Island, What did Island say) into build/."""
 import os, plistlib, subprocess, uuid
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOKEN = open(os.path.expanduser("~/bling/secrets/siri-bridge-token")).read().strip()
@@ -32,8 +32,18 @@ upd = workflow([
     {"WFWorkflowActionIdentifier": "is.workflow.actions.showresult", "WFWorkflowActionParameters": {"Text": var(c, "Contents of URL")}},
 ], 59446)
 
+r, h = str(uuid.uuid4()).upper(), str(uuid.uuid4()).upper()
+talk = workflow([
+    {"WFWorkflowActionIdentifier": "is.workflow.actions.recordaudio", "WFWorkflowActionParameters": {
+        "UUID": r, "WFRecordingStart": "Immediately", "WFRecordingEnd": "On Tap", "WFRecordingCompression": "Normal"}},
+    {"WFWorkflowActionIdentifier": "is.workflow.actions.downloadurl", "WFWorkflowActionParameters": {
+        "UUID": h, "WFURL": f"{BASE}/ask-audio?t={TOKEN}", "WFHTTPMethod": "POST", "WFHTTPBodyType": "File", "ShowHeaders": False,
+        "WFRequestVariable": var(r, "Recorded Audio")}},
+    {"WFWorkflowActionIdentifier": "is.workflow.actions.showresult", "WFWorkflowActionParameters": {"Text": var(h, "Contents of URL")}},
+], 59511)
+
 os.makedirs(os.path.join(HERE, "build"), exist_ok=True)
-for name, wf in (("Ask Island", ask), ("Island update", upd)):
+for name, wf in (("Ask Island", ask), ("What did Island say", upd), ("Talk to Island", talk)):
     raw = os.path.join(HERE, "build", name + ".unsigned.shortcut")
     with open(raw, "wb") as f:
         plistlib.dump(wf, f, fmt=plistlib.FMT_BINARY)
