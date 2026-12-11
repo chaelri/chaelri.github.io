@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Einstein decom: Prod checks</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#F3F1EC;--ink:#1A2432;--primary:#1F4E79;--shape:#E2E8EF;--accent:#F2B705;--line:rgba(26,36,50,.14);--bg:#fff;--pink:#1F4E79;
+  --font:"IBM Plex Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace}
+@media(min-width:1024px){html{zoom:.8}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 16px/1.5 var(--font)}
+.wrap{max-width:880px;margin:0 auto;padding:64px 16px 160px}
+h1{font-size:38px;line-height:1;letter-spacing:-.01em;margin:0 0 16px}
+.lead{margin:0 0 40px;max-width:640px}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:13px;padding:24px;margin:0 0 24px}
+.head{display:flex;gap:16px;align-items:center;margin:0 0 16px}
+.num{flex:none;width:48px;height:48px;border-radius:999px;background:var(--accent);color:var(--ink);font-weight:700;display:flex;align-items:center;justify-content:center}
+.card.done .num{background:var(--primary);color:#fff}
+h2{font-size:24px;line-height:1.1;margin:0}
+p{margin:0 0 16px}
+ol{margin:0 0 16px;padding-left:24px}
+li{margin:0 0 8px}
+code{font:400 15px var(--mono);background:var(--shape);padding:4px 8px;border-radius:8px}
+.q{position:relative;background:var(--ink);color:#fff;border-radius:13px;padding:16px;margin:0 0 16px}
+.q pre{margin:0;font:400 15px/1.5 var(--mono);white-space:pre-wrap;word-break:break-word;padding-right:96px;min-height:40px}
+.copy{position:absolute;top:16px;right:16px;height:40px;padding:0 16px;border-radius:8px;border:0;background:var(--accent);color:var(--ink);font:600 15px var(--font);cursor:pointer}
+.copy:focus-visible,textarea:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
+label{display:block;font-weight:600;margin:0 0 8px}
+textarea.ans{width:100%;min-height:72px;resize:vertical;padding:16px;border-radius:8px;border:1px solid var(--line);background:var(--paper);color:var(--ink);font:400 16px/1.4 var(--font)}
+.muted{color:#4A5566}
+.stop{background:var(--shape);border-radius:8px;padding:16px;margin:0 0 16px}
+@media(max-width:1023.98px){h1{font-size:24px}.copy{height:44px}.q pre{padding-right:0;padding-top:56px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Einstein bot: Prod checks</h1>
+<p class="lead">Do this on the work laptop. Everything here is read-only: you only run SELECT queries. For each step, copy the query, run it, then type what you see in the box. The answers are collected at the bottom for you to send.</p>
+
+<section class="card" data-step="0">
+  <div class="head"><span class="num">0</span><h2>Open Prod and the Developer Console</h2></div>
+  <ol>
+    <li>Log in to Prod the usual way (Okta / MyApps tile).</li>
+    <li>Click the gear (top right), then <b>Developer Console</b>. It opens in a new window.</li>
+    <li>At the bottom of that window, open the <b>Query Editor</b> tab.</li>
+    <li>For each step: paste the query, click <b>Execute</b>, read the grid.</li>
+  </ol>
+  <div class="stop"><b>If Prod shows "Single Sign-On Error":</b> stop here and write that in the box. Your Prod user may be inactive.</div>
+  <label for="a0">Could you log in?</label>
+  <textarea class="ans" id="a0" placeholder="yes / no + any error text"></textarea>
+</section>
+
+<section class="card" data-step="1">
+  <div class="head"><span class="num">1</span><h2>Bot status</h2></div>
+  <p>Shows whether each Einstein bot still has an Active version.</p>
+  <div class="q"><button class="copy">copy</button><pre>SELECT BotDefinition.DeveloperName, VersionNumber, Status, LastModifiedDate FROM BotVersion WHERE BotDefinition.DeveloperName IN ('Enhance_RACV_chat','RACV_Chatbot') ORDER BY BotDefinition.DeveloperName, VersionNumber DESC</pre></div>
+  <label for="a1">Which rows say Active?</label>
+  <textarea class="ans" id="a1" placeholder="e.g. Enhance_RACV_chat v3 Active (2026-06-10), RACV_Chatbot none active"></textarea>
+</section>
+
+<section class="card" data-step="2">
+  <div class="head"><span class="num">2</span><h2>Channel status</h2></div>
+  <div class="q"><button class="copy">copy</button><pre>SELECT DeveloperName, IsActive FROM MessagingChannel WHERE DeveloperName IN ('RACV_Enhanced_Chat','External_Chat_Integration','RACV_Member_Service_Agent_Chat_Channel')</pre></div>
+  <label for="a2">true / false for each</label>
+  <textarea class="ans" id="a2" placeholder="e.g. RACV_Enhanced_Chat true, External_Chat_Integration true, Member_Service_Agent true"></textarea>
+</section>
+
+<section class="card" data-step="3">
+  <div class="head"><span class="num">3</span><h2>Chats per month, last 4 months</h2></div>
+  <p>Shows whether members still reach the Einstein channel after Drop 1.</p>
+  <div class="q"><button class="copy">copy</button><pre>SELECT MessagingChannel.DeveloperName ch, CALENDAR_YEAR(CreatedDate) y, CALENDAR_MONTH(CreatedDate) m, COUNT(Id) n FROM MessagingSession WHERE CreatedDate = LAST_N_DAYS:120 AND MessagingChannel.DeveloperName IN ('RACV_Enhanced_Chat','External_Chat_Integration','RACV_Member_Service_Agent_Chat_Channel') GROUP BY MessagingChannel.DeveloperName, CALENDAR_YEAR(CreatedDate), CALENDAR_MONTH(CreatedDate)</pre></div>
+  <label for="a3">Each row: channel, month, count</label>
+  <textarea class="ans" id="a3" placeholder="e.g. RACV_Enhanced_Chat 2026/11 5400, 2026/12 12 ..."></textarea>
+</section>
+
+<section class="card" data-step="4">
+  <div class="head"><span class="num">4</span><h2>Bot feedback records</h2></div>
+  <div class="q"><button class="copy">copy</button><pre>SELECT COUNT(Id) n, MIN(CreatedDate) first, MAX(CreatedDate) last FROM Chatbot_Response_Feedback__c</pre></div>
+  <label for="a4">Count, first date, last date</label>
+  <textarea class="ans" id="a4" placeholder="e.g. 412000, 2024-05-02, 2026-11-14"></textarea>
+</section>
+
+<section class="card" data-step="5">
+  <div class="head"><span class="num">5</span><h2>Bot reports: last run and owner</h2></div>
+  <div class="q"><button class="copy">copy</button><pre>SELECT Name, FolderName, LastRunDate, LastModifiedBy.Name FROM Report WHERE FolderName = 'Einstein Chatbot - Reporting' OR Name IN ('Messaging: Bot Chats w/o Transfer','Messaging: Automated Chat Offered','CR - All Bot Chat Transcripts') ORDER BY LastRunDate DESC NULLS LAST</pre></div>
+  <label for="a5">Latest LastRunDate, and the names in LastModifiedBy</label>
+  <textarea class="ans" id="a5" placeholder="e.g. newest run 2026-12-02 (CR - All Bot Chat Transcripts), modified by Jane P., ..."></textarea>
+</section>
+
+<section class="card" data-step="6">
+  <div class="head"><span class="num">6</span><h2>Chatbot permission sets</h2></div>
+  <div class="q"><button class="copy">copy</button><pre>SELECT PermissionSet.Name, COUNT(Id) n FROM PermissionSetAssignment WHERE Assignee.IsActive = true AND PermissionSet.Name IN ('Chatbot_Permission','Chatbot_Moderator_Permission_Set','Chatbot_Read_only_Permission_Set','sfdc_chatbot_service_permset') GROUP BY PermissionSet.Name</pre></div>
+  <label for="a6">Name and count</label>
+  <textarea class="ans" id="a6" placeholder="e.g. Chatbot_Moderator_Permission_Set 14, Chatbot_Permission 3"></textarea>
+</section>
+
+<section class="card" data-step="7">
+  <div class="head"><span class="num">7</span><h2>Who calls /botstatus</h2></div>
+  <p>First query: the setting the old status service reads.</p>
+  <div class="q"><button class="copy">copy</button><pre>SELECT Name, Value__c FROM MEX_MMOAppSettings__c WHERE Name IN ('BotName','BotVersion')</pre></div>
+  <p>Second query: whether Prod keeps API call logs.</p>
+  <div class="q"><button class="copy">copy</button><pre>SELECT EventType, LogDate FROM EventLogFile WHERE EventType = 'ApexRestApi' ORDER BY LogDate DESC LIMIT 5</pre></div>
+  <p class="muted">If the second query returns rows: Setup, then Quick Find <b>Event Log File Browser</b>, download the newest ApexRestApi file, open it and search for <code>botstatus</code>. Note the client or user name on those rows. If it says the object is not supported, write "no event monitoring".</p>
+  <label for="a7">Setting values, and what you found</label>
+  <textarea class="ans" id="a7" placeholder="e.g. BotName RACV_Chatbot, v1. Logs: 0 botstatus rows / 30 rows from user X / no event monitoring"></textarea>
+</section>
+
+<section class="card" data-step="8">
+  <div class="head"><span class="num">8</span><h2>Logged-in MoA page (optional)</h2></div>
+  <p>Needs a MoA member login (a test member is fine). Log in to <code>my.racv.com.au</code>, open the home page after login, press <b>F12</b>, open <b>Console</b>, paste this and press Enter. It only reads the page.</p>
+  <div class="q"><button class="copy">copy</button><pre>({page: location.pathname, einsteinIframe: !!document.querySelector('iframe[src*="MMO_EnhanceChatBot"]'), newChat: !!document.querySelector('.cmp-chat,#chatbotFragmentContainer')})</pre></div>
+  <p class="muted">Repeat on one or two other pages you visit after login (e.g. My products).</p>
+  <label for="a8">Page and the true / false values</label>
+  <textarea class="ans" id="a8" placeholder="e.g. /s/ einsteinIframe false newChat false; /s/my-products false false"></textarea>
+</section>
+
+<p class="muted">When done, check the box at the bottom right and press <b>submit</b>. Leave anything blank that you couldn't check.</p>
+</div>
+
+<script>
+document.querySelectorAll('.copy').forEach(b=>b.addEventListener('click',async()=>{
+  const t=b.nextElementSibling.textContent;
+  try{await navigator.clipboard.writeText(t)}catch{const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove()}
+  b.textContent='copied';setTimeout(()=>b.textContent='copy',1400);
+}));
+const titles={};document.querySelectorAll('.card').forEach(c=>titles[c.dataset.step]=c.querySelector('h2').textContent);
+function sync(){
+  const lines=[];document.querySelectorAll('.card').forEach(c=>{const v=c.querySelector('textarea.ans').value.trim();c.classList.toggle('done',!!v);if(v)lines.push(c.dataset.step+'. '+titles[c.dataset.step]+': '+v)});
+  const note=document.getElementById('tlwNote');if(note){note.value=lines.join('\n');note.dispatchEvent(new Event('input'))}
+}
+document.querySelectorAll('textarea.ans').forEach(t=>t.addEventListener('input',sync));
+</script>
+<script src="/tlw.js"></script>
+</body>
+</html>
