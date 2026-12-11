@@ -32,8 +32,8 @@ svg.diag{width:100%;height:auto;display:block}
 svg.diag text{font-family:var(--mono)}
 .wire{fill:none;stroke-width:3;stroke-linecap:round;transition:opacity .15s}
 .dim{opacity:.08}
-#three,#three2{position:relative;width:100%;height:clamp(420px,64vh,640px);border-radius:13px;overflow:hidden;background:#0A111D;touch-action:none}
-#three canvas,#three2 canvas{display:block}
+#three,#three2,#three3{position:relative;width:100%;height:clamp(420px,64vh,640px);border-radius:13px;overflow:hidden;background:#0A111D;touch-action:none}
+#three canvas,#three2 canvas,#three3 canvas{display:block}
 .lbl{font:700 12px var(--mono);color:var(--ink);background:rgba(14,23,38,.86);padding:4px 8px;border-radius:8px;white-space:nowrap;pointer-events:none}
 .views{display:flex;gap:8px;flex-wrap:wrap}
 .views button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--paper)}
@@ -65,8 +65,15 @@ tr.dim{opacity:.25}
 
   <section class="card">
     <div class="top"><h2>finished build</h2><div class="views"><button data-m="closed" aria-pressed="true">closed</button><button data-m="xray" aria-pressed="false">x-ray</button><button data-m="exploded" aria-pressed="false">exploded</button></div></div>
+    <div class="views"><button data-c="front">front</button><button data-c="ports">charging side</button><button data-c="sd">sd side</button><button data-c="under">underside</button></div>
     <div id="three2" class="three"></div>
     <p>3D printed case, 90 x 54 x 20 mm. X-ray shows the wires inside; exploded lifts each layer so you can see what connects to what.</p>
+  </section>
+
+  <section class="card">
+    <div class="top"><h2>size check</h2></div>
+    <div id="three3" class="three"></div>
+    <p>Everything at real scale, seen from above. The bare 2.13" e-ink module is the size floor: any case has to be at least a little bigger than it.</p>
   </section>
 
   <section class="card">
@@ -303,7 +310,7 @@ const LR=new CSS2DRenderer();LR.domElement.style.cssText='position:absolute;inse
 const scene=new THREE.Scene();scene.background=new THREE.Color('#0A111D');scene.fog=new THREE.Fog('#0A111D',22,40);
 scene.environment=new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(),.04).texture;scene.environmentIntensity=.6;
 const cam=new THREE.PerspectiveCamera(35,1,.1,200);
-const ctl=new OrbitControls(cam,R.domElement);ctl.enableDamping=true;ctl.maxPolarAngle=1.5;ctl.minDistance=4;ctl.maxDistance=40;
+const ctl=new OrbitControls(cam,R.domElement);ctl.enableDamping=true;ctl.maxPolarAngle=Math.PI;ctl.minDistance=4;ctl.maxDistance=40;
 const sun=new THREE.DirectionalLight('#fff',2.3);sun.position.set(-6,12,7);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
 Object.assign(sun.shadow.camera,{left:-9,right:9,top:9,bottom:-9});sun.shadow.bias=-.0004;scene.add(sun,new THREE.HemisphereLight('#cfe3ff','#1a1208',.6));
 const desk=new THREE.Mesh(new THREE.PlaneGeometry(80,60),new THREE.MeshStandardMaterial({color:'#2B2520',roughness:.85}));desk.rotation.x=-Math.PI/2;desk.receiveShadow=true;scene.add(desk);
@@ -338,12 +345,19 @@ ext(lidS,LIDT-.1,plaLid,TRAY+.05,G.lid,.05);
 for(const [x,z] of [[-4.05,-2.25],[4.05,-2.25],[-4.05,2.25],[4.05,2.25]]){cyl(.11,.04,silver,x,TRAY+LIDT+.02,z,G.lid,20);}
 // ports cut through the walls (dark openings)
 const hole=M('#0B0B0C',{r:.9});
-bx(.06,.32,.95,hole,W/2+.005,.62,1.25,G.shell); // ESP32 USB-C (flash)
-bx(.06,.32,.95,hole,W/2+.005,.62,-1.25,G.shell); // TP4056 USB-C (charge)
-bx(.06,.12,1.3,hole,-W/2-.005,1.0,0,G.shell);    // microSD slot
-const led=cyl(.06,.05,M('#ff4040',{x:{emissive:'#ff2020',emissiveIntensity:2.5}}),W/2+.01,1.05,-1.25,G.shell,16);led.rotation.z=Math.PI/2;
+bx(.06,.32,.95,hole,W/2+.045,.62,1.25,G.shell); // ESP32 USB-C (flash)
+bx(.06,.32,.95,hole,W/2+.045,.62,-1.25,G.shell); // TP4056 USB-C (charge)
+bx(.06,.12,1.3,hole,-W/2-.045,1.0,0,G.shell);    // microSD slot
+const led=cyl(.06,.05,M('#ff4040',{x:{emissive:'#ff2020',emissiveIntensity:2.5}}),W/2+.05,1.05,-1.9,G.shell,16);led.rotation.z=Math.PI/2;
+// port labels (always shown, they are what you plug into)
+function plabel(t,x,y,z){const d=document.createElement('div');d.className='lbl';d.style.background='#F2C14E';d.style.color='#0E1726';d.textContent=t;const o=new CSS2DObject(d);o.position.set(x,y,z);G.shell.add(o)}
+plabel('charge here · USB-C',W/2+.5,.62,-1.25);plabel('flash · USB-C',W/2+.5,.62,1.25);plabel('charge light',W/2+.5,1.15,-1.9);plabel('microSD slot',-W/2-.5,1.0,0);
 // rubber feet
-for(const [x,z] of [[-3.8,-2],[3.8,-2],[-3.8,2],[3.8,2]])cyl(.28,.06,M('#222'),x,.02,z,G.shell);
+for(const [x,z] of [[-3.8,-2],[3.8,-2],[-3.8,2],[3.8,2]])cyl(.28,.08,M('#222'),x,-.03,z,G.shell);
+// underside: vent slots + engraved name
+for(let i=0;i<7;i++)bx(.12,.02,1.6,hole,1.6+i*.35,-.005,0,G.shell);
+const eng=new THREE.Mesh(new THREE.PlaneGeometry(3.6,1.1),new THREE.MeshBasicMaterial({transparent:true,map:tex(512,156,(c,w,h)=>{c.fillStyle='rgba(60,55,45,.55)';c.font='bold 52px sans-serif';c.textAlign='center';c.fillText('BIBLE READER',w/2,70);c.font='30px sans-serif';c.fillText('3.7V 1000mAh · USB-C 5V',w/2,122)})}));
+eng.rotation.x=Math.PI/2;eng.position.set(-1.8,-.006,0);G.shell.add(eng);
 // printed shelf over the battery for the SD module
 bx(4.7,.08,3.1,pla,-1.6,.82,0,G.sd);
 for(const [x,z] of [[-3.8,-1.4],[.6,-1.4],[-3.8,1.4],[.6,1.4]])cyl(.12,.62,pla,x,.5,z,G.sd,16);
@@ -409,9 +423,60 @@ function size(){const w=host.clientWidth,h=host.clientHeight;R.setSize(w,h);LR.s
   const k=w<600?1.45:1;cam.position.set(5*k,6.5*k,7.5*k);ctl.target.set(0,1,0);base.len=cam.position.distanceTo(ctl.target)}
 const base={len:10};
 new ResizeObserver(size).observe(host);size();setMode('closed');anim=null;
-R.setAnimationLoop(now=>{if(anim){const k=Math.min(1,(now-anim.t0)/800),e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;ex=anim.from+(anim.to-anim.from)*e;
+const CV={front:[[5,6.5,7.5],[0,1,0]],ports:[[11,3,-3],[2,.8,-.6]],sd:[[-11,3,2],[-2,.8,0]],under:[[3,-8.5,5],[0,.5,0]]};
+let ct=null;
+document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{const v=CV[b.dataset.c],k=host.clientWidth<600?1.4:1;
+  desk.visible=b.dataset.c!=='under';
+  ct={t0:performance.now(),cf:cam.position.clone(),tf:ctl.target.clone(),ct:new THREE.Vector3(...v[0]).multiplyScalar(k),tt:new THREE.Vector3(...v[1])}});
+R.setAnimationLoop(now=>{if(ct){const k=Math.min(1,(now-ct.t0)/800),e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;cam.position.lerpVectors(ct.cf,ct.ct,e);ctl.target.lerpVectors(ct.tf,ct.tt,e);if(k===1)ct=null}
+  if(!ct&&cam.position.y<0)desk.visible=false;else if(!ct&&cam.position.y>.2)desk.visible=true;if(anim){const k=Math.min(1,(now-anim.t0)/800),e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;ex=anim.from+(anim.to-anim.from)*e;
   for(const k2 in G)G[k2].position.y=OFF[k2]*ex;rewire();cam.position.lerpVectors(anim.cf,anim.ct,e);ctl.target.lerpVectors(anim.tf,anim.tt,e);if(k===1)anim=null}
   ctl.update();R.render(scene,cam);LR.render(scene,cam)});
+</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {CSS2DRenderer,CSS2DObject} from 'three/addons/renderers/CSS2DRenderer.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+const host=document.getElementById('three3');
+const R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.toneMapping=THREE.ACESFilmicToneMapping;host.appendChild(R.domElement);
+const LR=new CSS2DRenderer();LR.domElement.style.cssText='position:absolute;inset:0;pointer-events:none';host.appendChild(LR.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color('#0A111D');
+scene.environment=new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(),.04).texture;scene.environmentIntensity=.6;
+const cam=new THREE.PerspectiveCamera(30,1,.1,200);const ctl=new OrbitControls(cam,R.domElement);ctl.enableDamping=true;
+const sun=new THREE.DirectionalLight('#fff',2.2);sun.position.set(-5,14,6);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-14,right:14,top:10,bottom:-10});scene.add(sun,new THREE.HemisphereLight('#cfe3ff','#1a1208',.6));
+const desk=new THREE.Mesh(new THREE.PlaneGeometry(80,60),new THREE.MeshStandardMaterial({color:'#2B2520',roughness:.85}));desk.rotation.x=-Math.PI/2;desk.receiveShadow=true;scene.add(desk);
+// 1 cm grid so sizes read at a glance
+const grid=new THREE.GridHelper(40,40,'#4A4038','#3A322B');grid.position.y=.003;scene.add(grid);
+const M=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:o.r??.6,metalness:o.m??0});
+function tex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t}
+function label(t,x,y,z){const d=document.createElement('div');d.className='lbl';d.innerHTML=t;const o=new CSS2DObject(d);o.position.set(x,y,z);scene.add(o)}
+function rr(w,d,r,cx=0,cy=0){const s=new THREE.Shape(),x=cx-w/2,y=cy-d/2;s.moveTo(x+r,y);s.lineTo(x+w-r,y);s.quadraticCurveTo(x+w,y,x+w,y+r);s.lineTo(x+w,y+d-r);s.quadraticCurveTo(x+w,y+d,x+w-r,y+d);s.lineTo(x+r,y+d);s.quadraticCurveTo(x,y+d,x,y+d-r);s.lineTo(x,y+r);s.quadraticCurveTo(x,y,x+r,y);return s}
+function slab(shape,h,mat,x,z){const g=new THREE.ExtrudeGeometry(shape,{depth:h-.08,bevelEnabled:true,bevelSize:.04,bevelThickness:.04,bevelSegments:3,curveSegments:16});g.rotateX(-Math.PI/2);const m=new THREE.Mesh(g,mat);m.position.set(x,.04,z);m.castShadow=m.receiveShadow=true;scene.add(m);return m}
+const screenTex=tex(1024,490,(c,w,h)=>{c.fillStyle='#E7E4DA';c.fillRect(0,0,w,h);c.fillStyle='#1A1A1A';c.font='bold 46px Georgia,serif';c.fillText('John 1',40,74);c.font='30px Georgia,serif';['1 In the beginning was the Word, and','the Word was with God, and the Word','was God. 2 He was in the beginning','with God. 3 All things came into','being through Him...'].forEach((l,i)=>c.fillText(l,40,140+i*56))});
+function screen(x,y,z){const m=new THREE.Mesh(new THREE.PlaneGeometry(4.85,2.37),new THREE.MeshStandardMaterial({map:screenTex,roughness:.92}));m.rotation.x=-Math.PI/2;m.position.set(x,y,z);scene.add(m)}
+const pla=M('#D9D3C5',{r:.78});
+// 1) bare e-ink module 59 x 29 mm (display area 48.5 x 23.7 mm)
+{const x=-9.5,z=0;const b=new THREE.Mesh(new THREE.BoxGeometry(5.9,.12,2.9),M('#151515',{r:.5}));b.position.set(x,.06,z);b.castShadow=true;scene.add(b);
+ const p=new THREE.Mesh(new THREE.BoxGeometry(4.9,.08,2.45),M('#2A2A2A'));p.position.set(x+.35,.16,z);scene.add(p);screen(x+.35,.205,z);
+ label('2.13" e-ink module<br>59 × 29 mm',x,.4,2.3);label('screen 48 × 24 mm',x+.35,.4,-1.9)}
+// 2) compact case 68 x 42 x 18 mm: buttons on the side edge, parts stacked under the screen
+{const x=-1.2,z=0,W=6.8,D=4.2;const s=rr(W,D,.5);s.holes.push(rr(4.85,2.37,.08,.15,.45));slab(s,1.8,pla,x,z);
+ const fl=new THREE.Mesh(new THREE.BoxGeometry(W-.4,.05,D-.4),M('#151515'));fl.position.set(x,1.62,z);scene.add(fl);screen(x+.15,1.66,z-.45);
+ for(const zz of [-.6,.6]){const c=new THREE.Mesh(new THREE.CylinderGeometry(.3,.3,.18,28),M('#3E8EF7',{r:.45}));c.rotation.z=Math.PI/2;c.position.set(x+W/2+.06,.9,z+zz);c.castShadow=true;scene.add(c)}
+ label('compact case<br>68 × 42 × 18 mm',x,2.2,2.6)}
+// 3) the case shown above, 90 x 54 x 20 mm
+{const x=8.6,z=0,W=9,D=5.4;const s=rr(W,D,.55);s.holes.push(rr(4.85,2.35,.1,-.65,0));
+ [[3.3,.9],[3.3,-.9]].forEach(([a,b])=>s.holes.push(new THREE.Path().absarc(a,b,.46,0,Math.PI*2,true)));slab(s,2.0,pla,x,z);
+ const fl=new THREE.Mesh(new THREE.BoxGeometry(W-.4,.05,D-.4),M('#151515'));fl.position.set(x,1.8,z);scene.add(fl);screen(x-.65,1.85,z);
+ for(const zz of [-.9,.9]){const c=new THREE.Mesh(new THREE.CylinderGeometry(.38,.38,.35,28),M('#3E8EF7',{r:.45}));c.position.set(x+3.3,1.95,z+zz);scene.add(c)}
+ label('current case<br>90 × 54 × 20 mm',x,2.4,3.3)}
+// credit card for scale 85.6 x 54 mm
+{const c=new THREE.Mesh(new THREE.BoxGeometry(8.56,.08,5.4),new THREE.MeshStandardMaterial({roughness:.4,map:tex(512,323,(g,w,h)=>{g.fillStyle='#5A6B8C';g.fillRect(0,0,w,h);g.fillStyle='#D4A84A';g.fillRect(48,110,70,54);g.fillStyle='#E8EEF6';g.font='26px monospace';g.fillText('0000 0000 0000 0000',48,230)})}));
+ c.position.set(-1.2,.04,7.2);c.castShadow=true;scene.add(c);label('credit card<br>86 × 54 mm',-1.2,.4,10.3)}
+function size(){const w=host.clientWidth,h=host.clientHeight;R.setSize(w,h);LR.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();const k=w<600?2.1:1;cam.position.set(0,27*k,17*k);ctl.target.set(0,0,3.4)}
+new ResizeObserver(size).observe(host);size();
+R.setAnimationLoop(()=>{ctl.update();R.render(scene,cam);LR.render(scene,cam)});
 </script>
 <script>window.TLW_CONFIDENCE={score:7,holds:"3D parts are modelled from typical module sizes, not exact datasheet meshes; ESP32 pin positions are approximate",next:"tell me which view helps, then I can add a real perfboard layout or soldered version"}</script>
 <script src="/tlw.js"></script>
