@@ -2154,15 +2154,25 @@ struct ChatView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Minimize")
-                Button { model.confirmEnd = true } label: {
-                    Image(systemName: "xmark").font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(.white.opacity(0.7))
-                        .frame(width: 24, height: 24)
-                        .background(Circle().fill(.white.opacity(0.14)))
+                // Ending is for good, so it takes two clicks: the first turns the x into a red "Click again to end" pill for 3s.
+                Button {
+                    if model.confirmEnd { model.confirmEnd = false; end(); return }
+                    withAnimation(.easeOut(duration: 0.15)) { model.confirmEnd = true }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 3) { withAnimation(.easeOut(duration: 0.15)) { model.confirmEnd = false } }
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "xmark").font(.system(size: 10, weight: .bold))
+                        if model.confirmEnd { Text("Click again to end").font(.system(size: 11, weight: .bold, design: .rounded)).fixedSize() }
+                    }
+                    .foregroundStyle(model.confirmEnd ? .white : .white.opacity(0.7))
+                    .padding(.horizontal, model.confirmEnd ? 10 : 0)
+                    .frame(minWidth: 24, minHeight: 24)
+                    .background(Capsule().fill(model.confirmEnd ? Color(red: 1.0, green: 0.42, blue: 0.36) : .white.opacity(0.14)))
+                    .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("End chat")
-                .help("End this chat")
+                .accessibilityLabel(model.confirmEnd ? "Click again to end the chat" : "End chat")
+                .help("Double-click to end this chat (minimize keeps it)")
             }
             .frame(height: 32)
             .background(DragHandle())
@@ -2282,7 +2292,6 @@ struct ChatView: View {
         .padding([.horizontal, .bottom], 24)
         .padding(.top, 12)   // the 32pt title row adds its own air
         .background(alignment: .top) { DragHandle().frame(height: 44) }   // the padding above the title drags too
-        .overlay { if model.confirmEnd { endConfirm } }
         .environment(\.colorScheme, .dark)
     }
 
