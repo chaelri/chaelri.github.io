@@ -782,13 +782,13 @@ struct Chip: Identifiable {
     let live: Live?
 }
 
-struct Message: Identifiable, Equatable {
-    enum Kind { case me, read, claude, tool, result, queued, done, ended, failed }
+struct Message: Identifiable, Equatable, Codable {
+    enum Kind: String, Codable { case me, read, claude, tool, result, queued, done, ended, failed }
     let id: String; let kind: Kind; let text: String
     var images: [String] = []   // files behind its [Image #n] tags, in order
     var input = ""              // a tool's own words (the command, path, pattern, skill), for the phone's "└" line
 }
-struct Viewing { let id: String; let name: String; let folder: String; var pids: [Int]; let transcript: String; var codex = false }
+struct Viewing: Codable { let id: String; let name: String; let folder: String; var pids: [Int]; let transcript: String; var codex = false }
 
 // The terminal's closing line. Its verb is not saved, so each turn gets one from its id.
 func turnLine(_ id: String, _ ms: Double, _ stamp: String) -> String {
@@ -1791,6 +1791,30 @@ final class Coding: ObservableObject {
     var codexThread: String?
     var codexProcess: Process?
     @Published var codexInterrupted = false
+    private struct SavedCodex: Codable {
+        let chat: Viewing
+        let messages: [Message]
+        let thread: String?
+    }
+    private let codexFile = NSHomeDirectory() + "/bling/codex-chat.json"
+    init() {
+        if let data = FileManager.default.contents(atPath: codexFile),
+           let saved = try? JSONDecoder().decode(SavedCodex.self, from: data) {
+            codexChat = saved.chat
+            codexMessages = saved.messages
+            codexThread = saved.thread
+        }
+    }
+    func saveCodex() {
+        guard let chat = codexChat else {
+            try? FileManager.default.removeItem(atPath: codexFile)
+            return
+        }
+        let saved = SavedCodex(chat: chat, messages: codexMessages, thread: codexThread)
+        if let data = try? JSONEncoder().encode(saved) {
+            try? data.write(to: URL(fileURLWithPath: codexFile), options: .atomic)
+        }
+    }
     private var nextCodexFetch = Date.distantPast
     private var fetchingCodex = false
 
@@ -3152,6 +3176,7 @@ struct CodingView: View {
             model.codexMessages = []
             model.codexQueue = []
             model.codexThread = nil
+            model.saveCodex()
             view(session)
         } else {
             newHere(Folders.repo)
@@ -4042,6 +4067,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if model.codexStarted == nil {
                 model.codexChat = Viewing(id: UUID().uuidString, name: "New chat", folder: Folders.repo, pids: [], transcript: "", codex: true)
                 model.codexMessages = []; model.codexQueue = []; model.codexThread = nil
+                model.saveCodex()
                 if model.viewing?.codex == true { model.messages = [] }
             }
             model.refreshCodexUsage(force: true)
@@ -4148,6 +4174,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if model.viewing?.codex == true { closeChat() }
             if model.remoteChat == model.codexChat?.id { model.remoteChat = nil }
             model.codexChat = nil; model.codexMessages = []; model.codexQueue = []; model.codexThread = nil
+            model.saveCodex()
         }
         publishRemote()
     }
@@ -4312,6 +4339,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         arguments.append("--json")
         for image in next.images { arguments += ["--image", image] }
         if let thread = model.codexThread { arguments.append(thread) }
+        arguments.append("--")
         arguments.append("-")
         let input = Pipe(), output = Pipe()
         guard let child = CodexCLI.process(arguments) else {
@@ -4369,6 +4397,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func addCodexMessage(_ kind: Message.Kind, _ text: String, images: [String] = []) {
         let message = Message(id: UUID().uuidString, kind: kind, text: text, images: images)
         model.codexMessages.append(message)
+        model.saveCodex()
         if model.viewing?.codex == true {
             if kind == .claude || kind == .me { freshReplies = [message.id] }
             model.messages = model.codexMessages
@@ -4379,6 +4408,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         switch event["type"] as? String {
         case "thread.started":
             model.codexThread = event["thread_id"] as? String ?? model.codexThread
+            model.saveCodex()
         case "item.completed":
             guard let item = event["item"] as? [String: Any] else { return }
             if item["type"] as? String == "agent_message", let text = item["text"] as? String {
@@ -4408,6 +4438,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         model.codexMessages = []
         model.codexQueue = []
         model.codexThread = nil
+        model.saveCodex()
         model.codexStarted = nil
         model.codexInterrupted = false
         model.codexProcess = nil
@@ -4476,8 +4507,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         // Reopen once the old process has finished its turn and gone, so one chat never has two writers.
         reopen.removeAll { id in
             if running.contains(where: { $0.sessionId == id }) { return false }
-            if let folder = Folders.of(id) { Headless.shared.start(in: folder, resume: id) }
-            return true
+            guard let folder = Folders.of(id) else { return false }
+            return Headless.shared.start(in: folder, resume: id) != nil
         }
         for session in running where Headless.shared.owns([session.pid]) != nil && files.fileExists(atPath: transcriptPath(session)) {
             Headless.shared.remember(session.pid, session.sessionId)
