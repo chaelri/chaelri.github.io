@@ -2050,11 +2050,7 @@ struct ChatView: View {
                     .foregroundStyle(.white.opacity(0.6))
                 if working != nil {
                     Button(session.codex && model.codexInterrupted ? "Stopping…" : "Send now · Ctrl+C", action: skip)
-                        .buttonStyle(.plain)
-                        .foregroundStyle(.black)
-                        .padding(.horizontal, 12)
-                        .frame(height: 24)
-                        .background(Capsule().fill(accent))
+                        .buttonStyle(PillButton(fill: accent))
                         .disabled(session.codex && model.codexInterrupted)
                 }
             }
@@ -2141,12 +2137,8 @@ struct ChatView: View {
                                     .opacity(0.6).modifier(Rise(id: sent.id.uuidString, always: true))
                                 if working != nil {
                                     Button("Send now", action: skip)
-                                        .buttonStyle(.plain)
+                                        .buttonStyle(PillButton(fill: accent))
                                         .font(.system(size: 11, weight: .bold, design: .rounded))
-                                        .foregroundStyle(.black)
-                                        .padding(.horizontal, 12)
-                                        .frame(height: 24)
-                                        .background(Capsule().fill(accent))
                                 }
                             }
                             .frame(maxWidth: .infinity, alignment: .trailing)
@@ -2555,6 +2547,39 @@ final class VoiceRec: ObservableObject {
             self?.state = .idle; self?.owner = nil
             if !text.isEmpty { send(text) }
         }
+    }
+}
+
+// Filled pill button: hand cursor and a lighter fill on hover, a little dip on press.
+struct PillButton: ButtonStyle {
+    let fill: Color
+    func makeBody(configuration: Configuration) -> some View { Pill(configuration: configuration, fill: fill) }
+    struct Pill: View {
+        let configuration: ButtonStyleConfiguration
+        let fill: Color
+        @Environment(\.isEnabled) var enabled
+        @StateObject private var hover = Hovered()
+        var body: some View {
+            configuration.label
+                .foregroundStyle(.black)
+                .padding(.horizontal, 12).frame(height: 24)
+                .background(Capsule().fill(fill).brightness(hover.on && enabled ? 0.08 : 0))
+                .scaleEffect(configuration.isPressed ? 0.95 : 1)
+                .opacity(enabled ? 1 : 0.6)
+                .animation(.easeOut(duration: 0.12), value: hover.on)
+                .animation(.easeOut(duration: 0.08), value: configuration.isPressed)
+                .contentShape(Capsule())
+                .onHover { on in hover.on = on; hover.hand(on && enabled) }
+                .onDisappear { hover.hand(false) }   // gone under the pointer: give the arrow back
+        }
+    }
+}
+final class Hovered: ObservableObject {
+    @Published var on = false
+    private var pushed = false
+    func hand(_ want: Bool) {
+        if want && !pushed { NSCursor.pointingHand.push(); pushed = true }
+        else if !want && pushed { NSCursor.pop(); pushed = false }
     }
 }
 

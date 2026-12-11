@@ -169,6 +169,7 @@ html{-webkit-text-size-adjust:100%}
 .work #workText{overflow:hidden;text-overflow:ellipsis}
 .spin{display:inline-block;animation:spin 2.4s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
 .now{height:32px;padding:0 12px;border-radius:8px;background:var(--o);color:#111;font:700 12px ui-rounded,-apple-system,sans-serif}
+.now{cursor:pointer;transition:filter .12s,transform .08s}@media (hover:hover){.now:hover{filter:brightness(1.08)}}.now:active{transform:scale(.95)}
 .tlw{display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.12);border-radius:13px;padding:8px 8px 8px 16px;flex:none;margin-bottom:8px;font-size:15px}
 .tlw b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tlw a{height:36px;padding:0 16px;border-radius:8px;background:var(--o);color:#111;font-weight:700;font-size:15px;display:grid;place-items:center;text-decoration:none}
