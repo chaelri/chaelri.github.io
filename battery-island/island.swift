@@ -3809,7 +3809,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     var readHistory: Date?   // modification date of the transcript last parsed
     func refreshHistory() {
-        guard let session = model.viewing,
+        guard let session = model.viewing, !session.codex,
               let changed = (try? FileManager.default.attributesOfItem(atPath: session.transcript))?[.modificationDate] as? Date,
               changed != readHistory else { return }
         readHistory = changed
