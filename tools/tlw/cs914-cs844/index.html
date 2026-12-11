@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CS-914 + CS-844: the two FAQ prompt PRs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#F2F0EA; --ink:#1E2A30; --primary:#3D6A73; --shape:#DCE6E3; --accent:#97502B; --card:#FBFAF6;
+  --line:rgba(30,42,48,.14); --bg:#FBFAF6; --muted:#4F5F66; --pink:#3D6A73;
+  --s0:15px; --s1:24px; --s2:38px; --sm:12px;
+  --font:"Source Sans 3", system-ui, sans-serif; --mono:"JetBrains Mono", ui-monospace, monospace;
+}
+@media(min-width:1024px){html{zoom:.8}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 16px/1.5 var(--font);
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.wrap{max-width:1040px;margin:0 auto;padding:64px 16px}
+h1{font-size:var(--s2);line-height:1;letter-spacing:-.01em;margin:0 0 16px}
+h2{font-size:var(--s1);line-height:1.1;margin:0 0 16px}
+h3{font-size:16px;margin:24px 0 8px}
+p{margin:0 0 16px}
+.lead{max-width:680px;margin-bottom:40px}
+a{color:var(--primary);font-weight:600}
+code{font:400 15px var(--mono);background:var(--shape);padding:0 8px;border-radius:8px;overflow-wrap:anywhere}
+.flow{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin:0 0 56px}
+.flow span{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 16px}
+.flow span.hl{background:var(--primary);color:#fff;border-color:var(--primary)}
+.flow b{color:var(--primary)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:stretch;margin-bottom:56px}
+.card{background:var(--card);border-radius:21px;padding:32px;box-shadow:0 1px 2px rgba(30,42,48,.06),0 8px 24px rgba(30,42,48,.06);display:flex;flex-direction:column}
+.card .meta{font-size:var(--sm);color:var(--primary);font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin:0 0 8px}
+.card ul{margin:0 0 16px;padding-left:24px}
+.card li{margin-bottom:8px}
+.quote{background:var(--shape);border-radius:13px;padding:16px;margin:0 0 16px;font-size:var(--s0)}
+.status{margin-top:auto;border-top:1px solid var(--line);padding-top:16px;font-size:var(--s0)}
+.status .warn{color:var(--accent);font-weight:700}
+table{width:100%;border-collapse:collapse;background:var(--card);border-radius:21px;overflow:hidden;box-shadow:0 1px 2px rgba(30,42,48,.06),0 8px 24px rgba(30,42,48,.06);margin-bottom:56px}
+th,td{text-align:left;padding:16px 24px;vertical-align:top;border-bottom:1px solid var(--line)}
+th{font-size:var(--sm);letter-spacing:.08em;text-transform:uppercase;color:var(--primary)}
+tr:last-child td{border-bottom:0}
+.qa{display:grid;gap:16px;margin-bottom:56px}
+.qa details{background:var(--card);border-radius:13px;padding:16px 24px;box-shadow:0 1px 2px rgba(30,42,48,.06)}
+.qa summary{cursor:pointer;font-weight:700;min-height:24px}
+.qa details p{margin:8px 0 0}
+.flag{color:var(--accent);font-weight:700}
+@media(max-width:1023.98px){
+  .wrap{padding:40px 16px}
+  .grid{grid-template-columns:1fr}
+  .card{padding:24px}
+  thead{display:none}
+  table,tbody,tr,td{display:block}
+  tr{padding:16px 24px;border-bottom:1px solid var(--line)}
+  td{padding:0;border:0}
+  td:first-child{font-weight:700;margin-bottom:8px}
+  td+td::before{content:attr(data-l) ": ";font-weight:600;color:var(--primary)}
+  td+td{margin-top:8px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>your two FAQ prompt PRs</h1>
+<p class="lead">Both edit the same file, the FAQ prompt template <code>RACV_Answer_Authorised_Web_Content</code>. Both fix the same complaint from CS-700: the bot talks about its own search ("the retrieved content does not include...") instead of answering.</p>
+
+<div class="flow">
+  <span>member asks</span><b>→</b>
+  <span>search finds chunks (<code>AF_FaqSearch</code>)</span><b>→</b>
+  <span class="hl">prompt template writes the answer</span><b>→</b>
+  <span>agent (General FAQ) shows it</span>
+</div>
+
+<div class="grid">
+  <section class="card">
+    <p class="meta">CS-914 · PR #13863</p>
+    <h2>nothing relevant found</h2>
+    <p>When search finds nothing about the question, the bot made up its own "can't find it" reply.</p>
+    <div class="quote">"Does Emergency Home Assist cover electrical faults?" → "The retrieved content does not include details about... please ask again specifying the plan name..."</div>
+    <h3>The fix, in 2 places</h3>
+    <ul>
+      <li><b>Template:</b> if no chunk is relevant at all, reply with exactly <code>I could not find that information.</code> and nothing else.</li>
+      <li><b>Agent:</b> when the template returns that exact sentence, write nothing and call <code>mark_content_not_found</code>, so the <b>approved fallback message</b> shows instead.</li>
+      <li><b>Agent:</b> one search per question, never two at once. Two-topic questions (landlord + Emergency Home Assist) made two searches and mixed the answers.</li>
+    </ul>
+    <div class="status">Merged Develop in today (kept Jasmine's Jinja + Apex search), version <code>_38</code>, dry run on SIT1 passed. <span class="warn">Not retested on SIT1 after the merge.</span></div>
+  </section>
+
+  <section class="card">
+    <p class="meta">CS-844 · PR #13844</p>
+    <h2>plan found, but no list</h2>
+    <p>Search sometimes returned only a plan's title ("Extra Care plan details") without its inclusions. The bot then wrote a heading with nothing under it, or explained what was missing.</p>
+    <div class="quote">"What am I covered for in my Extra Care roadside plan?" → "The Extra Care plan inclusions are:" (empty)</div>
+    <h3>The fix, template only</h3>
+    <ul>
+      <li>Ignore chunks that are only a title.</li>
+      <li>Roadside plan with no inclusions list: "Here's what I could find:" + one sentence with the compare plans link, then stop. The link comes from the content, not hard coded.</li>
+      <li>Suggest My Products for insurance only (it shows which plan you have, not what it covers).</li>
+    </ul>
+    <div class="status">Tested against the model on SIT1 search results, plus the questions from the 6 tickets that touched this prompt. Not through the agent. <span class="warn">Now conflicts with Develop: it also uses <code>_37</code>, the same as Jasmine's.</span></div>
+  </section>
+</div>
+
+<h2>how they fit together</h2>
+<table>
+  <thead><tr><th>What search finds</th><th>Bot reply</th><th>Rule from</th></tr></thead>
+  <tbody>
+    <tr><td>Chunks that answer it</td><td data-l="Bot reply">Normal answer with links</td><td data-l="Rule from">existing</td></tr>
+    <tr><td>Some of it, or a plan with no list</td><td data-l="Bot reply">"Here's what I could find:" + what's there (or the compare plans link)</td><td data-l="Rule from">CS-844, CS-700</td></tr>
+    <tr><td>Nothing relevant at all</td><td data-l="Bot reply">Approved fallback message</td><td data-l="Rule from">CS-914</td></tr>
+  </tbody>
+</table>
+
+<h2>questions Vishnu might ask</h2>
+<div class="qa">
+  <details open><summary>Isn't matching an exact sentence fragile?</summary>
+    <p>Yes, that's the weak spot. If the model changes a word, the check misses and the text goes out as a normal answer. The template says "reply with exactly" to keep it stable. It's the smallest change that reuses the existing fallback. A flag field would be sturdier if he prefers that.</p></details>
+  <details><summary>Will partial answers now turn into "not found"?</summary>
+    <p>No. The CS-914 rule only fires when no chunk is relevant at all. The partial-match path from CS-844 and CS-700 is unchanged.</p></details>
+  <details><summary>Does it clash with Jasmine's CS-911?</summary>
+    <p>Not in wording. I kept her Jinja + <code>AF_FaqSearch</code> as they are. The version id went up to <code>_38</code>, because re-deploying the same id silently keeps the old text.</p></details>
+  <details><summary>Why do both PRs keep bumping the version id?</summary>
+    <p>Every deploy of this prompt needs a new id or Salesforce keeps the old text. Two PRs on one file means whichever merges second must merge Develop again and bump once more.</p></details>
+  <details><summary class="flag">Something to raise yourself: does CS-844 still work on top of CS-911?</summary>
+    <p>Jasmine's <code>AF_FaqSearch</code> already drops title-only chunks in its SQL. So CS-844's "ignore title-only chunks" rule is now redundant. More importantly, the Extra Care question might now come back with <b>no chunks</b>, and with CS-914 that means the fallback, not the compare plans link. Worth rerunning the CS-844 questions on SIT1 with both changes in.</p></details>
+</div>
+
+<p>PRs: <a href="https://bitbucket.org/racv_ICT/salesforce2/pull-requests/13863">#13863 CS-914</a> · <a href="https://bitbucket.org/racv_ICT/salesforce2/pull-requests/13844">#13844 CS-844</a></p>
+
+</div>
+<script src="/tlw.js"></script>
+</body>
+</html>
