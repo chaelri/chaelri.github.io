@@ -2,7 +2,9 @@
 
 Charlie uses Claude Code as the main agent and Codex CLI to extend usage limits. There is **one** set of rules, written for Claude. Do not copy rules into this file; follow the originals.
 
-## Do this first, every session
+## Before the first task in each session
+
+Reply directly to a standalone greeting or acknowledgement. Defer the setup below until Charlie asks for work.
 
 1. Read `CLAUDE.md` in this folder in full and follow it as your own instructions. If you start inside a subproject, read that folder's `CLAUDE.md` too.
 2. A line starting with `@` inside a `CLAUDE.md` is an import. Open that file.
