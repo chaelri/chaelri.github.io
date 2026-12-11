@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>bible reader wiring</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#0E1726; --shape:#15223A; --ink:#E8EEF6; --muted:#9FB0C6; --primary:#5CC8FF; --accent:#F2C14E;
+  --line:rgba(232,238,246,.12);
+  --bg:var(--paper); --card:var(--shape); --pink:#F2C14E;
+  --font:'Space Grotesk',system-ui,sans-serif; --mono:'JetBrains Mono',ui-monospace,monospace;
+}
+@media(min-width:1024px){html{zoom:.8}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 16px/1.4 var(--font);padding:64px max(16px,env(safe-area-inset-right)) 64px max(16px,env(safe-area-inset-left))}
+.wrap{max-width:1120px;margin:0 auto;display:flex;flex-direction:column;gap:40px}
+h1{font-size:38px;font-weight:700;line-height:.95;letter-spacing:-.01em;margin:0}
+h1 span{color:var(--accent)}
+h2{font-size:24px;font-weight:700;line-height:1;margin:0}
+p{margin:0;color:var(--muted)}
+.head{display:flex;flex-direction:column;gap:16px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);font:700 15px var(--font);cursor:pointer}
+.chips button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--paper)}
+@media(max-width:1023.98px){.chips button{height:44px}}
+.card{background:var(--shape);border-radius:21px;padding:24px;display:flex;flex-direction:column;gap:16px}
+.card .top{display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap}
+svg.diag{width:100%;height:auto;display:block}
+svg.diag text{font-family:var(--mono)}
+.wire{fill:none;stroke-width:3;stroke-linecap:round;transition:opacity .15s}
+.dim{opacity:.08}
+#three{position:relative;width:100%;height:clamp(420px,64vh,640px);border-radius:13px;overflow:hidden;background:#0A111D;touch-action:none}
+#three canvas{display:block}
+.lbl{font:700 12px var(--mono);color:var(--ink);background:rgba(14,23,38,.86);padding:4px 8px;border-radius:8px;white-space:nowrap;pointer-events:none}
+.views{display:flex;gap:8px;flex-wrap:wrap}
+.views button{height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);font:700 15px var(--font);cursor:pointer}
+@media(max-width:1023.98px){.views button{height:44px}}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font:700 12px var(--font);letter-spacing:.2em;text-transform:uppercase;color:var(--muted);padding:8px}
+td{padding:8px;border-top:1px solid var(--line)}
+td.m{font-family:var(--mono)}
+.sw{display:inline-block;width:16px;height:16px;border-radius:999px;vertical-align:-3px;margin-right:8px}
+tr.dim{opacity:.25}
+@media(max-width:600px){th:nth-child(4),td:nth-child(4){display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>bible reader <span>wiring</span></h1>
+    <p>ESP32-S3 SuperMini, 2.13" SSD1680 e-ink, microSD, two buttons, LiPo + TP4056. The e-ink and SD share MOSI and SCK.</p>
+    <div class="chips" id="chips">
+      <button data-g="all" aria-pressed="true">everything</button>
+      <button data-g="eink" aria-pressed="false">e-ink</button>
+      <button data-g="sd" aria-pressed="false">microSD</button>
+      <button data-g="btn" aria-pressed="false">buttons</button>
+      <button data-g="pwr" aria-pressed="false">power</button>
+    </div>
+  </div>
+
+  <section class="card">
+    <div class="top"><h2>3d build</h2><div class="views"><button data-v="top">top</button><button data-v="angle">angle</button><button data-v="close">close-up</button></div></div>
+    <div id="three"></div>
+    <p>Drag to turn, pinch or scroll to zoom. Jumper wires plug onto the header pins with dupont ends.</p>
+  </section>
+
+  <section class="card">
+    <div class="top"><h2>schematic</h2></div>
+    <svg class="diag" id="diag" viewBox="0 0 1000 640" role="img" aria-label="wiring diagram"></svg>
+  </section>
+
+  <section class="card">
+    <div class="top"><h2>every wire</h2></div>
+    <table><thead><tr><th>part</th><th>pin</th><th>esp32</th><th>signal</th></tr></thead><tbody id="rows"></tbody></table>
+  </section>
+</div>
+
+<script>
+const NET={v33:'#FF7A7A',gnd:'#9AAEC6',v5:'#FFB36B',mosi:'#5CC8FF',sck:'#7DDB8F',miso:'#C79BFF',ctl:'#F2C14E',sdcs:'#4FD1C5',btn:'#F78FD0',bat:'#FF7A7A'};
+const SIG={v33:'3.3 V power',gnd:'ground',v5:'5 V in',mosi:'SPI MOSI (shared)',sck:'SPI clock (shared)',miso:'SPI MISO',ctl:'e-ink control',sdcs:'SD chip select',btn:'button input',bat:'battery +'};
+// part, part pin, esp pin, net, group
+const W=[
+ ['e-ink','VCC','3V3','v33','eink'],['e-ink','GND','GND','gnd','eink'],['e-ink','SDI','IO11','mosi','eink'],['e-ink','SCLK','IO12','sck','eink'],
+ ['e-ink','CS','IO10','ctl','eink'],['e-ink','D/C','IO9','ctl','eink'],['e-ink','RST','IO8','ctl','eink'],['e-ink','BUSY','IO7','ctl','eink'],
+ ['microSD','VCC','3V3','v33','sd'],['microSD','GND','GND','gnd','sd'],['microSD','MOSI','IO11','mosi','sd'],['microSD','SCK','IO12','sck','sd'],
+ ['microSD','MISO','IO13','miso','sd'],['microSD','CS','IO6','sdcs','sd'],
+ ['NEXT','leg 1','IO4','btn','btn'],['NEXT','leg 2','GND','gnd','btn'],['PREV','leg 1','IO5','btn','btn'],['PREV','leg 2','GND','gnd','btn'],
+ ['TP4056','OUT+','5V','v5','pwr'],['TP4056','OUT-','GND','gnd','pwr'],['LiPo','red +','TP4056 B+','bat','pwr'],['LiPo','black -','TP4056 B-','gnd','pwr']
+];
+document.getElementById('rows').innerHTML=W.map(w=>`<tr data-g="${w[4]}"><td>${w[0]}</td><td class="m">${w[1]}</td><td class="m"><span class="sw" style="background:${NET[w[3]]}"></span>${w[2]}</td><td>${SIG[w[3]]}</td></tr>`).join('');
+
+// ---------- 2D schematic ----------
+const S=[];const T=(x,y,s,o={})=>S.push(`<text x="${x}" y="${y}" font-size="${o.fs||15}" fill="${o.c||'#E8EEF6'}" text-anchor="${o.a||'start'}" font-weight="${o.w||400}" dominant-baseline="middle">${s}</text>`);
+const box=(x,y,w,h,title,sub)=>{S.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="13" fill="#0E1726" stroke="rgba(232,238,246,.28)" stroke-width="2"/>`);T(x+16,y+24,title,{fs:16,w:700});if(sub)T(x+16,y+46,sub,{fs:12,c:'#9FB0C6'})};
+box(40,40,200,290,'2.13" e-ink');box(40,370,200,230,'microSD');
+box(420,110,160,450,'ESP32-S3');box(760,40,200,250,'buttons');
+box(760,330,200,140,'TP4056');box(760,530,200,70,'');T(860,574,'1000 mAh LiPo',{a:'middle',fs:16,w:700});
+const L=['3V3','GND','IO11','IO12','IO10','IO9','IO8','IO7','IO13','IO6'],EL={};L.forEach((p,i)=>EL[p]=190+i*36);
+const ER={IO4:190,IO5:228,GND:400,'5V':438};
+const pin=(x,y,lab,side)=>{S.push(`<circle cx="${x}" cy="${y}" r="5" fill="#E8EEF6"/>`);T(side==='r'?x-12:x+12,y,lab,{a:side==='r'?'end':'start'})};
+const EI=['VCC','GND','SDI','SCLK','CS','D/C','RST','BUSY'],SD=['VCC','GND','MOSI','SCK','MISO','CS'];
+const P={};EI.forEach((p,i)=>P['e-ink'+p]=[240,96+i*28]);SD.forEach((p,i)=>P['microSD'+p]=[240,426+i*28]);
+P['NEXTleg 1']=[760,100];P['NEXTleg 2']=[760,132];P['PREVleg 1']=[760,196];P['PREVleg 2']=[760,228];
+P['TP4056OUT+']=[760,388];P['TP4056OUT-']=[760,424];
+const wires=[];
+W.forEach(w=>{const a=P[w[0]+w[1]];let d;
+  if(w[0]==='LiPo'){const x=w[1][0]==='r'?820:900;d=`M${x} 530 L${x} 470`}
+  else if(w[4]==='eink'||w[4]==='sd'){const y=EL[w[2]];d=`M${a[0]} ${a[1]} C${a[0]+90} ${a[1]},${420-90} ${y},420 ${y}`}
+  else{const y=ER[w[2]];d=`M${a[0]} ${a[1]} C${a[0]-90} ${a[1]},${580+90} ${y},580 ${y}`}
+  wires.push(`<path class="wire" data-g="${w[4]}" d="${d}" stroke="${NET[w[3]]}"/>`)});
+S.push(...wires);
+EI.forEach(p=>pin(...P['e-ink'+p],p,'r'));SD.forEach(p=>pin(...P['microSD'+p],p,'r'));
+L.forEach(p=>pin(420,EL[p],p,'l'));Object.entries(ER).forEach(([p,y])=>pin(580,y,p,'r'));
+[['NEXT',116],['PREV',212]].forEach(([n,y])=>{S.push(`<rect x="868" y="${y-24}" width="48" height="48" rx="8" fill="#22324D"/><circle cx="892" cy="${y}" r="14" fill="#F78FD0"/>`);T(780,y,n,{fs:16,w:700});pin(760,y-16,'',);pin(760,y+16,'')});
+pin(760,388,'OUT+');pin(760,424,'OUT-');
+[[820,'B+'],[900,'B-']].forEach(([x,l])=>{S.push(`<circle cx="${x}" cy="470" r="5" fill="#E8EEF6"/>`);T(x,452,l,{a:'middle'})});
+
+document.getElementById('diag').innerHTML=S.join('');
+
+// ---------- filter ----------
+const listeners=[];
+document.getElementById('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  document.querySelectorAll('#chips button').forEach(x=>x.setAttribute('aria-pressed',x===b));
+  const g=b.dataset.g;document.querySelectorAll('[data-g]').forEach(el=>{if(el.tagName==='BUTTON')return;el.classList.toggle('dim',g!=='all'&&el.dataset.g!==g)});
+  listeners.forEach(f=>f(g))});
+</script>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {CSS2DRenderer,CSS2DObject} from 'three/addons/renderers/CSS2DRenderer.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+
+const host=document.getElementById('three');
+const R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
+R.toneMapping=THREE.ACESFilmicToneMapping;host.appendChild(R.domElement);
+const LR=new CSS2DRenderer();LR.domElement.style.cssText='position:absolute;inset:0;pointer-events:none';host.appendChild(LR.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color('#0A111D');scene.fog=new THREE.Fog('#0A111D',22,40);
+scene.environment=new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(),.04).texture;scene.environmentIntensity=.55;
+const cam=new THREE.PerspectiveCamera(35,1,.1,200);
+const ctl=new OrbitControls(cam,R.domElement);ctl.enableDamping=true;ctl.maxPolarAngle=1.45;ctl.minDistance=3;ctl.maxDistance=40;
+const sun=new THREE.DirectionalLight('#fff',2.2);sun.position.set(-6,12,6);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-10,right:10,top:10,bottom:-10});sun.shadow.bias=-.0004;scene.add(sun,new THREE.HemisphereLight('#cfe3ff','#1a1208',.6));
+
+// desk mat
+const mat=new THREE.Mesh(new THREE.PlaneGeometry(80,60),new THREE.MeshStandardMaterial({color:'#1F3A34',roughness:.95}));
+mat.rotation.x=-Math.PI/2;mat.receiveShadow=true;scene.add(mat);
+const grid=new THREE.GridHelper(80,160,'#2E5048','#26443D');grid.position.y=.002;scene.add(grid);
+
+const M=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:o.r??.6,metalness:o.m??0,...o.x});
+const gold=M('#D4A84A',{r:.3,m:1}),silver=M('#C8CDD3',{r:.3,m:1}),blackPl=M('#16171A',{r:.55});
+function bx(w,h,d,m,x,y,z,parent){const g=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);g.position.set(x,y,z);g.castShadow=g.receiveShadow=true;(parent||scene).add(g);return g}
+function cyl(r,h,m,x,y,z,parent,seg=24){const g=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,seg),m);g.position.set(x,y,z);g.castShadow=true;(parent||scene).add(g);return g}
+function label(txt,obj,y){const d=document.createElement('div');d.className='lbl';d.textContent=txt;const o=new CSS2DObject(d);o.position.set(0,y,0);obj.add(o)}
+function tex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t}
+// PCB with copper-ish silk on top. Units: 1 = 10 mm
+function pcb(w,d,color,x,z,silk){const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
+  const top=silk?new THREE.MeshStandardMaterial({map:tex(512,Math.round(512*d/w),silk),roughness:.5}):M(color,{r:.5});
+  const side=M('#C9B98A',{r:.8});
+  const b=new THREE.Mesh(new THREE.BoxGeometry(w,.16,d),[side,side,top,M(color),side,side]);b.position.y=.38;b.castShadow=b.receiveShadow=true;g.add(b);return g}
+// male header pins pointing up, on a black bar; returns world-ish top points
+const PINY=.9;
+function header(g,pts){pts.forEach(([x,z])=>{bx(.25,.25,.25,blackPl,x,.585,z,g);bx(.064,.6,.064,gold,x,.76,z,g)})}
+// dupont female housing seated on a pin
+function dupont(p,col){const h=bx(.25,.42,.25,blackPl,p.x,PINY+.12,p.z);return new THREE.Vector3(p.x,PINY+.33,p.z)}
+
+// ---------- ESP32-S3 SuperMini (18 x 23 mm, sits on its header pins) ----------
+const esp=pcb(1.8,2.3,'#1D2A6B',0,0,(c,w,h)=>{c.fillStyle='#1D2A6B';c.fillRect(0,0,w,h);c.strokeStyle='#3A4FA8';c.lineWidth=3;
+  for(let i=0;i<14;i++){c.beginPath();c.moveTo(60,30+i*48);c.lineTo(w/2,60+i*40);c.stroke()}
+  c.fillStyle='#E8EEF6';c.font='bold 26px monospace';c.textAlign='center';c.fillText('ESP32-S3',w/2,h-130);c.fillText('SuperMini',w/2,h-96)});
+cyl(.08,.1,M('#111'),0,.5,0,esp);
+const shield=bx(1.1,.18,1.1,silver,0,.55,-.2,esp);
+bx(.92,.36,.75,silver,0,.62,1.0,esp); // USB-C
+cyl(.06,.06,M('#e8e8e8'),.55,.49,.55,esp);cyl(.06,.06,M('#e8e8e8'),-.55,.49,.55,esp); // boot/rst
+cyl(.03,.04,M('#ff3b3b',{x:{emissive:'#ff2020',emissiveIntensity:2}}),.6,.48,.3,esp);
+label('ESP32-S3 SuperMini',esp,1.3);
+const LP=['5V','GND','3V3','IO4','IO5','IO6','IO7','IO8'],RP=['IO13','IO12','IO11','IO10','IO9','IO1','IO2','IO3'];
+const ESP={};const espPts=[];
+LP.forEach((n,i)=>{const z=.95-i*.27;espPts.push([-.76,z]);ESP[n]=new THREE.Vector3(-.76,PINY,z)});
+RP.forEach((n,i)=>{const z=.95-i*.27;espPts.push([.76,z]);ESP[n]=new THREE.Vector3(.76,PINY,z)});
+header(esp,espPts);
+// pin names silkscreen next to the pins
+LP.concat(RP).forEach((n,i)=>{const p=ESP[n];const t=tex(128,48,(c,w,h)=>{c.fillStyle='#fff';c.font='bold 30px monospace';c.textAlign='center';c.textBaseline='middle';c.fillText(n,w/2,h/2)});
+  const s=new THREE.Mesh(new THREE.PlaneGeometry(.36,.135),new THREE.MeshBasicMaterial({map:t,transparent:true}));s.rotation.x=-Math.PI/2;s.position.set(p.x>0?p.x-.3:p.x+.3,.462,p.z);esp.add(s)});
+
+// ---------- 2.13" e-ink module (behind the ESP32) ----------
+const EZ=-4.4;
+const eink=pcb(6.0,3.0,'#151515',0,EZ);
+const panel=bx(4.9,.06,2.45,M('#2A2A2A',{r:.4}),.35,.49,0,eink);
+const screen=new THREE.Mesh(new THREE.PlaneGeometry(4.7,2.25),new THREE.MeshStandardMaterial({roughness:.92,map:tex(1024,490,(c,w,h)=>{
+  c.fillStyle='#E7E4DA';c.fillRect(0,0,w,h);c.fillStyle='#1A1A1A';c.font='bold 46px Georgia,serif';c.fillText('Genesis 1',40,74);
+  c.font='30px Georgia,serif';['1 In the beginning God created','the heavens and the earth. 2 The','earth was a formless and desolate','emptiness, and darkness was over','the surface of the deep...'].forEach((l,i)=>c.fillText(l,40,140+i*56));
+  c.font='22px monospace';c.fillStyle='#555';c.fillText('1 / 3',w-110,h-26)})}));
+screen.rotation.x=-Math.PI/2;screen.position.set(.35,.525,0);eink.add(screen);
+bx(.5,.05,1.2,M('#C48A2C',{r:.4,m:.3}),-2.45,.48,0,eink); // FPC ribbon
+label('2.13" e-ink SSD1680',eink,1.4);
+const EIN=['VCC','GND','SDI','SCLK','CS','D/C','RST','BUSY'],EINK={};
+// 8-pin header along the edge that faces the ESP32
+header(eink,EIN.map((n,i)=>{const x=-.95+i*.27;EINK[n]=new THREE.Vector3(x,PINY,EZ+1.25);return [x,1.25]}));
+
+// ---------- microSD SPI module (right) ----------
+const SX=4.6;
+const sd=pcb(4.2,2.4,'#1B4F9C',SX,0);
+bx(1.5,.2,1.6,silver,1.0,.56,0,sd); // card socket
+bx(1.25,.03,1.1,M('#202020'),1.25,.68,0,sd); // card
+cyl(.18,.22,M('#111'),-.4,.56,-.6,sd);bx(.5,.14,.4,blackPl,-.3,.53,.55,sd);
+label('microSD module',sd,1.3);
+const SDN=['GND','VCC','MISO','MOSI','SCK','CS'],SDP={};
+header(sd,SDN.map((n,i)=>{const z=-.675+i*.27;SDP[n]=new THREE.Vector3(SX-1.85,PINY,z);return [-1.85,z]}));
+
+// ---------- tactile buttons on a small perfboard (left) ----------
+const BX=-4.4;
+const pb=pcb(2.6,3.8,'#B0843E',BX,.2,(c,w,h)=>{c.fillStyle='#B0843E';c.fillRect(0,0,w,h);c.fillStyle='#7C5A26';for(let x=20;x<w;x+=36)for(let y=20;y<h;y+=36){c.beginPath();c.arc(x,y,7,0,7);c.fill()}});
+const BTN={};
+[['NEXT',-.85],['PREV',1.0]].forEach(([n,z])=>{bx(1.2,.35,1.2,M('#1B1B1B'),0,.635,z,pb);silver&&bx(1.1,.04,1.1,silver,0,.83,z,pb);
+  const cap=cyl(.42,.3,M(n==='NEXT'?'#3E8EF7':'#F2C14E',{r:.45}),0,.98,z,pb,32);label(n,cap,.5);
+  header(pb,[[.95,z-.4],[.95,z+.4]]);BTN[n]=[new THREE.Vector3(BX+.95,PINY,.2+z-.4),new THREE.Vector3(BX+.95,PINY,.2+z+.4)]});
+
+// ---------- TP4056 + LiPo (front) ----------
+const TZ=3.7;
+const tp=pcb(1.7,2.6,'#1B4F9C',-.6,TZ);
+bx(.9,.36,.75,silver,0,.62,1.05,tp);bx(.5,.14,.6,blackPl,-.3,.53,0,tp);bx(.35,.1,.35,blackPl,.35,.52,-.3,tp);
+cyl(.05,.04,M('#ff3b3b',{x:{emissive:'#ff2020',emissiveIntensity:1.5}}),.55,.48,.45,tp);
+label('TP4056',tp,1.2);
+const pad=(g,x,z)=>cyl(.1,.04,silver,x,.48,z,g);
+const TPp={'OUT+':new THREE.Vector3(-.6-.5,.5,TZ-1.1),'OUT-':new THREE.Vector3(-.6+.5,.5,TZ-1.1),'B+':new THREE.Vector3(-.6+.6,.5,TZ+.25),'B-':new THREE.Vector3(-.6+.6,.5,TZ+.65)};
+pad(tp,-.5,-1.1);pad(tp,.5,-1.1);pad(tp,.6,.25);pad(tp,.6,.65);
+const lipo=new THREE.Group();lipo.position.set(3.4,0,4.6);scene.add(lipo);
+const pouch=new THREE.Mesh(new THREE.BoxGeometry(3.4,.5,4.8,1,1,1),new THREE.MeshStandardMaterial({color:'#B9BEC6',metalness:.85,roughness:.38}));
+pouch.position.y=.25;pouch.castShadow=pouch.receiveShadow=true;lipo.add(pouch);
+const lab=new THREE.Mesh(new THREE.PlaneGeometry(2.6,1.6),new THREE.MeshStandardMaterial({roughness:.7,map:tex(512,316,(c,w,h)=>{c.fillStyle='#F2C14E';c.fillRect(0,0,w,h);c.fillStyle='#1A1A1A';c.font='bold 64px sans-serif';c.fillText('3.7V',36,100);c.fillText('1000mAh',36,190);c.font='32px sans-serif';c.fillText('Li-Po 503450',36,260)})}));
+lab.rotation.x=-Math.PI/2;lab.position.set(0,.505,.4);lipo.add(lab);
+bx(1.0,.2,.3,M('#E0D7C0'),-1.0,.25,-2.45,lipo); // PCM strip
+label('1000 mAh LiPo',lipo,.9);
+
+// ---------- wires ----------
+const wireMeshes=[];
+function wire(a,b,color,g,o={}){ // a,b = contact points; dupont ends hop over the board
+  const pts=[];const A=o.solderA?a.clone():dupont(a),B=o.solderB?b.clone():dupont(b);
+  const up=o.lift??(.8+A.distanceTo(B)*.16);
+  const mid=A.clone().lerp(B,.5);mid.y=Math.max(A.y,B.y)+up;
+  pts.push(A,A.clone().add(new THREE.Vector3(0,.5,0)),mid,B.clone().add(new THREE.Vector3(0,.5,0)),B);
+  if(o.jitter){mid.x+=o.jitter;mid.z+=o.jitter*.6}
+  const curve=new THREE.CatmullRomCurve3(pts,false,'centripetal');
+  const m=new THREE.MeshStandardMaterial({color,roughness:.5,transparent:true});
+  const t=new THREE.Mesh(new THREE.TubeGeometry(curve,80,.045,10),m);t.castShadow=true;t.userData.g=g;scene.add(t);wireMeshes.push(t);
+  return t}
+const NETC={v33:'#E43B3B',gnd:'#222428',v5:'#F28C28',mosi:'#2F8CF0',sck:'#2FBF5A',miso:'#9B5DE5',ctl:'#F2C14E',sdcs:'#20B2AA',btn:'#E85DB0',bat:'#E43B3B'};
+let j=0;const J=()=>((j++%5)-2)*.12;
+// e-ink -> ESP
+[['VCC','3V3','v33'],['GND','GND','gnd'],['SDI','IO11','mosi'],['SCLK','IO12','sck'],['CS','IO10','ctl'],['D/C','IO9','ctl'],['RST','IO8','ctl'],['BUSY','IO7','ctl']]
+ .forEach(([p,e,n])=>wire(EINK[p],ESP[e],NETC[n],'eink',{jitter:J()}));
+// microSD -> ESP (VCC/GND/MOSI/SCK piggy-back onto the same ESP pins: 2 wires into one Y-split dupont)
+[['VCC','3V3','v33'],['GND','GND','gnd'],['MOSI','IO11','mosi'],['SCK','IO12','sck'],['MISO','IO13','miso'],['CS','IO6','sdcs']]
+ .forEach(([p,e,n])=>wire(SDP[p],ESP[e],NETC[n],'sd',{jitter:J(),lift:1.6+Math.abs(J())}));
+// buttons
+wire(BTN.NEXT[0],ESP.IO4,NETC.btn,'btn');wire(BTN.NEXT[1],ESP.GND,NETC.gnd,'btn',{lift:1.9});
+wire(BTN.PREV[0],ESP.IO5,NETC.btn,'btn',{lift:1.3});wire(BTN.PREV[1],ESP.GND,NETC.gnd,'btn',{lift:2.2});
+// power: soldered to TP4056 pads, dupont on the ESP32 pins
+wire(TPp['OUT+'],ESP['5V'],NETC.v5,'pwr',{solderA:true,lift:.9});
+wire(TPp['OUT-'],ESP.GND,NETC.gnd,'pwr',{solderA:true,lift:1.2});
+const L0=new THREE.Vector3(3.4-1.0,.3,4.6-2.6);
+wire(L0.clone().add(new THREE.Vector3(-.2,0,0)),TPp['B+'],'#E43B3B','pwr',{solderA:true,solderB:true,lift:.35});
+wire(L0.clone().add(new THREE.Vector3(.2,0,0)),TPp['B-'],'#222428','pwr',{solderA:true,solderB:true,lift:.45});
+
+listeners.push(g=>wireMeshes.forEach(w=>{const on=g==='all'||w.userData.g===g;w.material.opacity=on?1:.1;w.material.depthWrite=on}));
+
+// ---------- camera views ----------
+const VIEWS={angle:[[5.5,8,8.5],[0,0,0]],top:[[0,19,.01],[0,0,0]],close:[[3.2,4.2,4.2],[0,.6,-.6]]};
+let tween=null;
+function go(v,instant){const [p,t]=VIEWS[v];const from=cam.position.clone(),ft=ctl.target.clone(),to=new THREE.Vector3(...p),tt=new THREE.Vector3(...t);
+  if(instant){cam.position.copy(to);ctl.target.copy(tt);return}tween={t0:performance.now(),from,ft,to,tt}}
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>go(b.dataset.v));
+function size(){const w=host.clientWidth,h=host.clientHeight;R.setSize(w,h);LR.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();
+  VIEWS.angle[0]=w<600?[8,13,13]:[5.5,8,8.5];VIEWS.top[0]=w<600?[0,30,.01]:[0,19,.01]}
+new ResizeObserver(size).observe(host);size();go('angle',true);
+R.setAnimationLoop(now=>{if(tween){const k=Math.min(1,(now-tween.t0)/700),e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
+  cam.position.lerpVectors(tween.from,tween.to,e);ctl.target.lerpVectors(tween.ft,tween.tt,e);if(k===1)tween=null}
+  ctl.update();R.render(scene,cam);LR.render(scene,cam)});
+</script>
+<script>window.TLW_CONFIDENCE={score:7,holds:"3D parts are modelled from typical module sizes, not exact datasheet meshes; ESP32 pin positions are approximate",next:"tell me which view helps, then I can add a real perfboard layout or soldered version"}</script>
+<script src="/tlw.js"></script>
+</body>
+</html>
