@@ -66,6 +66,22 @@ tr:last-child td{border-bottom:0}
 </style>
 <style>.muted{color:var(--muted)} td{font-size:var(--s0)}</style></head><body><div class="wrap">
 <h1>CS-876: no hard-coded phone number</h1>
+<div class="card" style="margin-bottom:40px">
+<p class="meta">Summary</p>
+<h2>One cleanup PR: #13874</h2>
+<p>Everything for the hard-coding cleanup is in one PR: <a href="https://bitbucket.org/racv_ICT/salesforce2/pull-requests/13874">https://bitbucket.org/racv_ICT/salesforce2/pull-requests/13874</a></p>
+<ul>
+<li><b>Removed the hard-coded number.</b> The interstate fallback no longer says "call 13 11 11". With no interstate article, the agent shows the approved fallback.</li>
+<li><b>Removed 2 lines CS-911 made unnecessary.</b> The car insurance quote rule (CS-700) and the "chunk that is only its title" example (CS-844). Jasmine's search already drops title-only chunks.</li>
+<li><b>Kept the rest.</b> Removing the interstate, CS-780, 834, 843 or 844 rules brought their bugs back.</li>
+</ul>
+<table style="margin-bottom:16px"><thead><tr><th>PR</th><th>What happens</th></tr></thead><tbody>
+<tr><td>#13874 cleanup (this)</td><td data-l="Status">Open, all reviewers added</td></tr>
+<tr><td>#13863 CS-914</td><td data-l="Status">Keep. Separate ticket, still needed (off-topic questions)</td></tr>
+<tr><td>#13844 CS-844</td><td data-l="Status">Not needed after CS-911 (ticket questions 5/5). Decline once Charlie says go</td></tr>
+</tbody></table>
+<p style="margin:0"><b>Regression:</b> 25 of 27 Sprint 90 questions pass every run (3 runs). The other 2 fail the same way on Develop: CS-780 compare wording, and the off-topic question CS-914 fixes. Not yet run as a live chat through the agent.</p>
+</div>
 <p class="lead">The interstate rule in <code>RACV_Answer_Authorised_Web_Content</code> told the model to reply with a fixed line and <code>13 11 11</code> when no chunk covered interstate roadside. The fix returns the not-found sentence instead, which the agent already turns into the approved fallback. Tested before and after through the same model with real SIT1 chunks (CS-911 Apex search shape), no deploy. PR: <a href="https://bitbucket.org/racv_ICT/salesforce2/pull-requests/13874">https://bitbucket.org/racv_ICT/salesforce2/pull-requests/13874</a></p>
 <div class="ba" style="margin-bottom:56px"><div class="b"><span class="t">Before (Develop)</span>If no chunk talks about roadside assistance in other states, do not guess or explain: reply with exactly this, with nothing before or after it: For roadside assistance while you're travelling interstate, call [13 11 11](tel:131111). This is the only exception to the phone number rules.</div>
 <div class="a"><span class="t">After</span>If no chunk talks about roadside assistance in other states, do not guess or explain: <span class="add">reply with exactly: I could not find that information. Write nothing else.</span></div></div>
