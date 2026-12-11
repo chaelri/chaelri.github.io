@@ -4454,14 +4454,24 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         case "thread.started":
             model.codexThread = event["thread_id"] as? String ?? model.codexThread
             model.saveCodex()
-        case "item.completed":
+        case "item.started", "item.completed":
             guard let item = event["item"] as? [String: Any] else { return }
-            if item["type"] as? String == "agent_message", let text = item["text"] as? String {
+            let completed = event["type"] as? String == "item.completed"
+            if completed, item["type"] as? String == "agent_message", let text = item["text"] as? String {
                 addCodexMessage(.claude, text)
             } else if item["type"] as? String == "command_execution", let command = item["command"] as? String {
-                addCodexMessage(.tool, command)
-                if let output = item["aggregated_output"] as? String, !output.isEmpty {
-                    addCodexMessage(.result, output)
+                let id = "codex-command-" + (item["id"] as? String ?? UUID().uuidString)
+                if !model.codexMessages.contains(where: { $0.id == id }) {
+                    var call = Message(id: id, kind: .tool, text: "Bash  " + String(command.prefix(120)))
+                    call.input = String(command.prefix(600))
+                    model.codexMessages.append(call)
+                    model.saveCodex()
+                    if model.viewing?.codex == true { model.messages = model.codexMessages }
+                }
+                if completed, let output = item["aggregated_output"] as? String, !output.isEmpty {
+                    let lines = output.split(separator: "\n", omittingEmptySubsequences: true)
+                    let shown = lines.prefix(4).map { String($0.prefix(160)) }.joined(separator: "\n")
+                    addCodexMessage(.result, shown + (lines.count > 4 ? "\n… \(lines.count - 4) more lines" : ""))
                 }
             }
         case "turn.completed":
