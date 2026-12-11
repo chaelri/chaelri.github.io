@@ -145,6 +145,8 @@ body.codex{--o:#7DB5FF;background:radial-gradient(80% 40% at 50% 0%,rgba(125,181
 .run{display:flex;flex-direction:column;gap:8px;font-size:13px}
 .run>button{display:flex;gap:8px;align-items:center;color:rgba(255,255,255,.55);text-align:left;min-height:24px;font:inherit}
 .run>button .ch{width:8px;font-size:12px;transition:transform .15s}.run.open>button .ch{transform:rotate(90deg)}
+/* an open run keeps its header pinned while you scroll its logs, so it can always be closed */
+.run.open>button{position:sticky;top:0;z-index:1;background:#08080a;box-shadow:0 8px 8px -4px #08080a}
 .call{display:flex;flex-direction:column;gap:4px}
 .call b{display:flex;gap:8px;align-items:center;color:#fff}
 .call b i{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.8)}
@@ -155,7 +157,12 @@ body.codex{--o:#7DB5FF;background:radial-gradient(80% 40% at 50% 0%,rgba(125,181
 .note{font-size:12px;color:var(--t2)}
 .queued{align-self:flex-end;border:1px dashed rgba(255,255,255,.3);border-radius:13px;padding:8px 12px;color:var(--t2);max-width:85%;font-size:14px}
 .work{display:flex;align-items:center;gap:8px;font-family:Menlo,ui-monospace,monospace;font-size:13px;color:var(--o);min-height:32px;flex:none;white-space:nowrap;overflow:hidden}
-.shellBar{display:flex;align-items:center;gap:8px;font-family:Menlo,ui-monospace,monospace;font-size:13px;color:var(--t2);min-height:32px;flex:none;white-space:nowrap}
+.shellBar{display:flex;align-items:center;gap:8px;font-family:Menlo,ui-monospace,monospace;font-size:13px;color:var(--t2);min-height:32px;flex:none;white-space:nowrap;width:100%;text-align:left}
+.shellBar .ch{font-size:12px;transition:transform .15s}.shellBar.open .ch{transform:rotate(90deg)}
+.shellJobs{flex:none;display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:13px;background:rgba(255,255,255,.08);font:13px Menlo,ui-monospace,monospace;max-height:40vh;overflow-y:auto;margin-bottom:8px}
+.shellJobs div{display:grid;grid-template-columns:64px 1fr;gap:4px 12px;min-width:0}
+.shellJobs b{font-weight:400;color:var(--o)}.shellJobs span{color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.shellJobs i{grid-column:2;font-style:normal;color:var(--t2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
 .peekStage{flex:none;display:grid;place-items:center;margin:16px 0;background:#17171b;border-radius:21px;overflow:hidden;aspect-ratio:16/10}
 .peekStage{position:relative;container-type:size;cursor:zoom-in}
 .peekPane{position:relative;width:100%;height:100%}
@@ -336,7 +343,7 @@ body.codex{--o:#7DB5FF;background:radial-gradient(80% 40% at 50% 0%,rgba(125,181
   <div class="msgs" id="msgs"></div>
   <div id="askBox"></div>
   <div class="work hide" id="work"><span class="spin">✻</span><span id="workText"></span></div>
-  <div class="shellBar hide" id="shellBar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9l3 3-3 3M13 15h4"/></svg><span id="shellText"></span></div>
+  <button class="shellBar hide" id="shellBar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9l3 3-3 3M13 15h4"/></svg><span id="shellText"></span><span class="ch">›</span></button><div class="shellJobs hide" id="shellJobs"></div>
   <div id="tlwBox"></div>
   <div class="thumbs" id="thumbs"></div>
   <div class="reply" id="replyBox"><button class="photo" id="photoBtn" aria-label="Add photo">+</button><input type="file" id="photo" accept="image/*" multiple hidden><textarea id="text" rows="1" placeholder="Reply"></textarea><div class="rec" id="rec"><span class="recDot"></span><span id="recTime">0:00</span><span class="recWave" id="recWave"></span><span class="recHint">← slide to cancel</span><button class="recX" id="recX">Cancel</button></div><button class="send" id="send" aria-label="Send">↑</button></div>
@@ -423,7 +430,7 @@ async function send(t, more = {}) {
 
 // What the Mac has published: state (chats, asks, Mac info), chat (the open one), past.
 const box = {};
-let view = "list", chatId = null, showPast = false, sending = [];
+let view = "list", chatId = null, showPast = false, sending = [], shellsOpen = false;
 // After + or a resume: open the chat the Mac starts, once it shows up in the list (up to 60s).
 let jump = null;
 // A tapped chat notification opens that chat: the Mac's declarative push navigates to ?chat=<id>.
@@ -766,6 +773,11 @@ function renderChat() {
   // Same line as the Mac island: Bash commands still running under this chat.
   const shells = (box.state?.chats || []).find(c => c.id === chatId)?.shells || 0;
   $("shellBar").classList.toggle("hide", !shells);
+  const jobs = (box.state?.chats || []).find(c => c.id === chatId)?.jobs || [];
+  $("shellBar").classList.toggle("open", shellsOpen && !!shells);
+  $("shellJobs").classList.toggle("hide", !shellsOpen || !shells);
+  const jh = jobs.map(j => `<div><b>${esc(j.age)}</b><span>${esc(j.what)}</span><i>${esc(j.cmd)}</i></div>`).join("");
+  if ($("shellJobs").innerHTML !== jh) $("shellJobs").innerHTML = jh;
   $("shellText").textContent = `${shells === 1 ? "1 shell" : shells + " shells"} running in the background`;
   workLine();
   $("tlwBox").innerHTML = live.tlw ? `<div class="tlw"><b>${esc(live.tlwTitle || "Options page")}</b><a href="${esc(live.tlw)}" target="_blank" rel="noopener">Open</a></div>` : "";
@@ -998,6 +1010,7 @@ const edgeEnd = () => {
   }, ms);
 };
 vC.addEventListener("touchend", edgeEnd); vC.addEventListener("touchcancel", edgeEnd);
+$("shellBar").onclick = () => { shellsOpen = !shellsOpen; render(); };
 $("back").onclick = () => { jump = null; compose(false); view = "list"; leaveChat(); send("close"); render(); };
 // Claude and Codex each get their own home: own chats, own usage, own colour. + starts the one you are in.
 const AG_SVG = {

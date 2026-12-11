@@ -704,23 +704,63 @@ struct Live: Decodable {
     let id: String; let state: String; let detail: String; let name: String; let folder: String
     let pids: [Int]; let transcript: String; let at: Double
     var shells: Int? = nil   // Bash commands still running under the session
+    var jobs: [ShellJob]? = nil   // the same shells, for the expanded list
 }
 // Claude Code runs each Bash command in a shell that sources its snapshot. Ones older than
 // 10s count, so a quick command does not flash a note.
-func runningShells() -> [Int: Int] {
+struct ShellJob: Decodable, Hashable { let cmd: String; let secs: Int }
+func runningShells() -> [Int: [ShellJob]] {
     let ps = Process(), out = Pipe()
     ps.executableURL = URL(fileURLWithPath: "/bin/ps")
     ps.arguments = ["-Ao", "ppid=,etime=,command="]
     ps.standardOutput = out
     guard (try? ps.run()) != nil else { return [:] }
-    var count: [Int: Int] = [:]
+    var jobs: [Int: [ShellJob]] = [:]
     for line in String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self).split(separator: "\n")
     where line.contains("/.claude/shell-snapshots/") {
         let parts = line.split(separator: " ", maxSplits: 2)
-        if parts.count == 3, let parent = Int(parts[0]), !parts[1].hasPrefix("00:0") { count[parent, default: 0] += 1 }
+        guard parts.count == 3, let parent = Int(parts[0]), !parts[1].hasPrefix("00:0") else { continue }
+        // etime is [[dd-]hh:]mm:ss
+        let dayed = parts[1].split(separator: "-"), days = dayed.count == 2 ? Int(dayed[0]) ?? 0 : 0
+        let secs = days * 86400 + (dayed.last ?? "").split(separator: ":").reduce(0) { $0 * 60 + (Int($1) ?? 0) }
+        // The command itself sits in eval '...' < /dev/null
+        var cmd = String(parts[2])
+        if let a = cmd.range(of: "eval '"), let b = cmd.range(of: "' < /dev/null", options: .backwards), a.upperBound <= b.lowerBound {
+            cmd = String(cmd[a.upperBound..<b.lowerBound]).replacingOccurrences(of: "'\"'\"'", with: "'")
+        }
+        jobs[parent, default: []].append(ShellJob(cmd: cmd, secs: secs))
     }
-    return count
+    return jobs
 }
+// One plain line for what a background shell is doing, from its command (Claude Code does not save the description).
+func shellSummary(_ cmd: String) -> String {
+    let steps = cmd.components(separatedBy: "&&").flatMap { $0.components(separatedBy: ";") }
+        .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        .filter { !$0.isEmpty && !$0.hasPrefix("cd ") && !$0.hasPrefix("export ") && !$0.hasPrefix("sleep ") && !$0.contains("=$(") }
+    let main = steps.last ?? cmd, low = cmd.lowercased()
+    func port() -> String { main.range(of: #"\b\d{4,5}\b"#, options: .regularExpression).map { " on :" + main[$0] } ?? "" }
+    if low.contains("gh run watch") { return "Watching the GitHub deploy" }
+    if low.contains("tlw/serve.py") {
+        let folder = main.split(separator: " ").first { $0.contains("tools/tlw/") && !$0.hasSuffix(".py") }.map { String($0.split(separator: "/").last ?? "") } ?? ""
+        return "Serving a tlw page" + (folder.isEmpty ? "" : " (\(folder))") + ", waiting for your submit"
+    }
+    if low.contains("http.server") { return "Local web server" + port() }
+    if low.contains("build.sh") { return "Building" }
+    if low.contains("ffmpeg") { return "Rendering video" }
+    if low.contains("merge-upload") { return "Merging and uploading to YouTube" }
+    if low.contains("sf project deploy") { return "Salesforce deploy" }
+    if low.contains("sf agent") { return "Agentforce command" }
+    if low.contains("npm run dev") || low.contains("vite") || low.contains("next dev") || low.contains("expo start") { return "Dev server" + port() }
+    if low.contains("npm install") || low.contains("pip install") || low.contains("brew install") || low.contains("npm ci") { return "Installing packages" }
+    if low.contains("pytest") || low.contains("npm test") || low.contains("jest") { return "Running tests" }
+    if low.contains("git " + "push") { return "Pushing to GitHub" }
+    if low.contains("yt-dlp") || low.contains("curl -o") || low.contains("wget ") { return "Downloading" }
+    if low.contains("firebase deploy") { return "Firebase deploy" }
+    if low.contains("gcloud run deploy") { return "Cloud Run deploy" }
+    if steps.isEmpty { return "Waiting" }
+    return "Running " + (main.count > 56 ? String(main.prefix(55)) + "…" : main)
+}
+func shellAge(_ s: Int) -> String { s >= 3600 ? "\(s / 3600)h \(s % 3600 / 60)m" : s >= 60 ? "\(s / 60)m \(String(format: "%02d", s % 60))s" : "\(s)s" }
 func shellNote(_ count: Int) -> String { count == 1 ? "1 shell" : "\(count) shells" }
 struct Chip: Identifiable {
     let id: String; let name: String; let status: String; let color: Color
@@ -1764,6 +1804,14 @@ final class Coding: ObservableObject {
     @Published var images: [String] = []   // pasted pictures waiting to go with the draft
     @Published var fieldHeight: CGFloat = 34
     @Published var outbox: [Sent] = []   // shown at once, until the transcript has it
+    @Published var shellsOpen = false   // the shells line is expanded into one row per shell
+    var drafts: [String: (text: String, images: [String])] = [:]   // unsent text per chat, kept while you look at another one
+    // Park the box's text under the chat it belongs to and bring back what was typed for the next one.
+    func switchDraft(from old: String?, to new: String?) {
+        if let old { drafts[old] = draft.isEmpty && images.isEmpty ? nil : (draft, images) }
+        let next = new.flatMap { drafts[$0] }
+        draft = next?.text ?? ""; images = next?.images ?? []; failed = false
+    }
     var peeking = false   // opened by a reply while hidden; hides again after
     @Published var shut = true   // tucked at the notch until pointed at
     @Published var mini = UserDefaults.standard.bool(forKey: "islandMini") { didSet { UserDefaults.standard.set(mini, forKey: "islandMini") } }   // double-click the notch: tucked strip keeps only the icons and session %
@@ -2148,6 +2196,7 @@ struct ChatView: View {
                     .padding(.trailing, 24)   // clear of the scrollbar
                     .padding(.top, 32)   // the first message sits below the fade
                 }
+                .coordinateSpace(name: "chat")   // open tool runs measure against it to pin their header
                 .mask(VStack(spacing: 0) {   // text fades out under the title
                     LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 32)
                     Color.black
@@ -2192,14 +2241,8 @@ struct ChatView: View {
                 .font(term(12))
                 .frame(height: 20)
             }
-            if let n = model.live.first(where: { $0.id == session.id })?.shells {
-                HStack(spacing: 8) {
-                    Image(systemName: "terminal")
-                    Text(shellNote(n) + " running in the background")
-                    Spacer(minLength: 0)
-                }
-                .font(term(12)).foregroundStyle(.white.opacity(0.6))
-                .frame(height: 20)
+            if let live = model.live.first(where: { $0.id == session.id }), let n = live.shells {
+                ShellsLine(count: n, jobs: live.jobs ?? [], open: $model.shellsOpen)
             }
             // A tlw page is up: open it here on the Mac (the phone gets the same bar with its Wi-Fi link).
             if let page = tlwPage(for: tlwPids(session.id, (model.live.first(where: { $0.id == session.id })?.pids ?? []) + session.pids)), let here = URL(string: page.url.replacingOccurrences(of: #"//[0-9.]+:"#, with: "//127.0.0.1:", options: .regularExpression)) {
@@ -2550,6 +2593,50 @@ final class VoiceRec: ObservableObject {
     }
 }
 
+// "2 shells running in the background"; click to open one row per shell: how long, and what it is doing.
+struct ShellsLine: View {
+    let count: Int
+    let jobs: [ShellJob]
+    @Binding var open: Bool
+    @StateObject private var hover = Hovered()
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button { withAnimation(.easeOut(duration: 0.2)) { open.toggle() } } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "terminal")
+                    Text(shellNote(count) + " running in the background")
+                    Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold))
+                        .rotationEffect(.degrees(open ? 90 : 0))
+                    Spacer(minLength: 0)
+                }
+                .foregroundStyle(.white.opacity(hover.on ? 0.85 : 0.6))
+                .frame(height: 20).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .onHover { on in hover.on = on; hover.hand(on) }
+            .onDisappear { hover.hand(false) }
+            if open {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(jobs, id: \.self) { job in
+                        HStack(alignment: .firstTextBaseline, spacing: 12) {
+                            Text(shellAge(job.secs)).monospacedDigit().foregroundStyle(claudeOrange).frame(width: 56, alignment: .leading)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(shellSummary(job.cmd)).foregroundStyle(.white).lineLimit(1)
+                                Text(job.cmd).foregroundStyle(.white.opacity(0.45)).lineLimit(1).truncationMode(.tail)
+                            }
+                        }
+                    }
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.08)))
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+        }
+        .font(term(12))
+    }
+}
+
 // Filled pill button: hand cursor and a lighter fill on hover, a little dip on press.
 struct PillButton: ButtonStyle {
     let fill: Color
@@ -2704,7 +2791,10 @@ func folded(_ messages: [Message]) -> [Run] {
     return out
 }
 
-final class Fold: ObservableObject { @Published var open = false }
+final class Fold: ObservableObject {
+    @Published var open = false
+    @Published var frame = CGRect.zero   // where the run sits in the chat's scroll view, for the sticky header
+}
 
 // One line like the terminal's "Ran 4 shell commands"; click for the logs.
 struct ToolRun: View {
@@ -2726,6 +2816,9 @@ struct ToolRun: View {
         return line.prefix(1).uppercased() + line.dropFirst()
     }
 
+    // Open and scrolled past: the header slides down with the view (below the 32pt title fade) until the run ends, so it can always be closed.
+    var stick: CGFloat { fold.open ? max(0, min(32 - fold.frame.minY, fold.frame.height - 24)) : 0 }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Button { fold.open.toggle() } label: {
@@ -2735,12 +2828,21 @@ struct ToolRun: View {
                     Spacer(minLength: 0)
                 }
                 .foregroundStyle(.white.opacity(0.55))
+                .frame(minHeight: 24)
+                .background(Color.black.opacity(stick > 0 ? 1 : 0))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .offset(y: stick)
+            .zIndex(1)
             if fold.open { ForEach(messages) { m in MessageView(message: m) } }
             else if live, let call = messages.last(where: { $0.kind == .tool }) { current(call) }
         }
+        .background(GeometryReader { g in
+            Color.clear
+                .onAppear { fold.frame = g.frame(in: .named("chat")) }
+                .onChange(of: g.frame(in: .named("chat"))) { _, f in if fold.open || fold.frame == .zero { fold.frame = f } }
+        })
     }
 
     // Blinking dot and the call under it, as in the terminal.
@@ -3460,7 +3562,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let view = CodingView(model: model, notch: notch, menuBar: menuBar) { [weak self] reply in
             guard let self = self, let reply = reply else { return }
             if (reply.pids ?? []).isEmpty { self.open(reply); return }
-            if self.model.composing != reply.id { self.model.draft = ""; self.model.images = []; self.model.failed = false }
+            if self.model.composing != reply.id { self.model.switchDraft(from: self.model.composing ?? self.model.viewing?.id, to: reply.id) }
             if !self.model.replies.contains(where: { $0.id == reply.id }) {   // opened from its chip
                 self.model.replies.append(reply)
             }
@@ -3638,10 +3740,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     // The conversation floats in its own small island: on top of everything, dragged by its header, resized by its edges.
     func show(_ session: Viewing) {
         if model.viewing?.id != session.id {
+            model.switchDraft(from: model.composing ?? model.viewing?.id, to: session.id)
             model.composing = nil
-            model.draft = ""
-            model.images = []
-            model.failed = false
             model.messages = session.codex ? model.codexMessages : []
             freshReplies = []
             readHistory = nil
@@ -4104,7 +4204,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         notifyRemote(asks)
         r.put("state", ["approved": true, "on": true, "vapid": WebPush.publicKey, "push": WebPush.subscription != nil, "beat": Int(Date().timeIntervalSince1970 / 60), "awake": model.remoteAwake, "lid": model.remoteLid, "clam": model.lidClosed, "battery": model.battery, "charging": model.charging,
                         "chats": model.live.filter { model.hidden[$0.id] == nil }.map {
-                            ["id": $0.id, "name": $0.name, "state": $0.state, "detail": $0.detail, "shells": $0.shells ?? 0, "ctx": contextTokens($0.transcript), "tlw": tlwLink(for: tlwPids($0.id, $0.pids)) ?? "", "tlwTitle": tlwPage(for: tlwPids($0.id, $0.pids))?.title ?? ""] } + codexRow(),
+                            ["id": $0.id, "name": $0.name, "state": $0.state, "detail": $0.detail, "shells": $0.shells ?? 0, "jobs": ($0.jobs ?? []).map { ["age": shellAge($0.secs), "what": shellSummary($0.cmd), "cmd": $0.cmd] }, "ctx": contextTokens($0.transcript), "tlw": tlwLink(for: tlwPids($0.id, $0.pids)) ?? "", "tlwTitle": tlwPage(for: tlwPids($0.id, $0.pids))?.title ?? ""] } + codexRow(),
                         "codexLimits": (model.codexLimits ?? []).prefix(2).map { ["label": $0.label, "percent": $0.percent, "resets": $0.resetsAt ?? 0] },
                         "asks": asks,
                         // Usage windows as the strip shows them (5-hour, weekly): percent used and when each resets (ms).
@@ -4310,9 +4410,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func closeChat() {
         model.confirmEnd = false
+        model.switchDraft(from: model.viewing?.id, to: nil)
         model.viewing = nil
-        model.draft = ""
-        model.images = []
         chatWindow?.orderOut(nil)
         settle()
     }
@@ -4378,7 +4477,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                         name: info.name.isEmpty ? hook?.name ?? "New chat" : info.name,
                         folder: session.cwd, pids: info.pids, transcript: path,
                         at: (session.statusUpdatedAt ?? session.startedAt) / 1000,
-                        shells: shells[session.pid])
+                        shells: shells[session.pid]?.count, jobs: shells[session.pid])
         }
         // The open chat keeps the pids it was opened with; follow the live ones so its question card and reply box find their process.
         if let v = model.viewing, let now = model.live.first(where: { $0.id == v.id })?.pids, !now.isEmpty, now != v.pids { model.viewing?.pids = now }
