@@ -2443,7 +2443,7 @@ struct ReplyField: View {
             }
             HStack(alignment: .top, spacing: 8) {
                 TextArea(model: model, send: send, cancel: cancel, skip: skip)
-                    .frame(height: model.fieldHeight)
+                    .frame(maxWidth: .infinity).frame(height: model.fieldHeight)
                     .overlay(alignment: .topLeading) {
                         if model.draft.isEmpty {
                             Text("Reply (Shift+Return for a new line)").lineLimit(1)
@@ -2454,9 +2454,13 @@ struct ReplyField: View {
                     }
                     .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.14)))
                     .overlay { if voice.owner == voiceID && voice.state != .idle { RecStrip(voice: voice) } }
-                MicButton(voice: voice, id: voiceID) { text in
-                    model.draft = model.draft.isEmpty ? text : model.draft + " " + text
-                    send()
+                // Mic only while the box is blank (spaces count as blank) or this box is recording.
+                if model.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || voice.owner == voiceID {
+                    MicButton(voice: voice, id: voiceID) { text in
+                        model.draft = model.draft.isEmpty ? text : model.draft + " " + text
+                        send()
+                    }
+                    .fixedSize()
                 }
             }
         }
