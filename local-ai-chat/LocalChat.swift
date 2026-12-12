@@ -2,6 +2,7 @@ import SwiftUI
 import AppKit
 
 struct Message: Codable, Identifiable { var id = UUID(); var role: String; var content: String; var detail: String? = nil }
+struct Memory: Codable, Identifiable { var id = UUID(); var text: String }
 struct Chat: Codable, Identifiable { var id = UUID(); var title: String = "New chat"; var messages: [Message] = []; var updated = Date() }
 
 @MainActor final class ChatStore: ObservableObject {
@@ -12,17 +13,38 @@ struct Chat: Codable, Identifiable { var id = UUID(); var title: String = "New c
     @Published var status = "Ready"
     @Published var showChats = false
     @Published var started: Date?
+    @Published var memories: [Memory] = []
+    @Published var showMemory = false
+    @Published var memoryToRemove: Memory?
     private var server: Process?
     private let home = FileManager.default.homeDirectoryForCurrentUser
     private var directory: URL { home.appendingPathComponent("Library/Application Support/Local Chat", isDirectory: true) }
     private var file: URL { directory.appendingPathComponent("chats.json") }
+    private var memoryFile: URL { directory.appendingPathComponent("memories.json") }
     var current: Chat? { chats.first { $0.id == selected } }
     init() {
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         if let data = try? Data(contentsOf: file), let saved = try? JSONDecoder().decode([Chat].self, from: data) { chats = saved }
+        if let data = try? Data(contentsOf: memoryFile), let saved = try? JSONDecoder().decode([Memory].self, from: data) { memories = saved }
         if chats.isEmpty { newChat() } else { selected = chats[0].id }
     }
     func save() { if let data = try? JSONEncoder().encode(chats) { try? data.write(to: file, options: .atomic) } }
+    func saveMemories(_ items: [Memory]) throws {
+        let data = try JSONEncoder().encode(items)
+        try data.write(to: memoryFile, options: .atomic)
+        memories = items
+    }
+    func removeMemory(_ id: UUID) {
+        do { try saveMemories(memories.filter { $0.id != id }) }
+        catch { status = "Couldn’t update memory" }
+    }
+    func requestedMemory(_ text: String) -> String? {
+        let pattern = #"(?i)^(?:please\s+)?(?:remember(?:\s+that)?|remember this|tandaan(?: mo)?|alalahanin(?: mo)?)\s*[:,]?\s+(.+)$"#
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.dotMatchesLineSeparators]),
+              let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+              let range = Range(match.range(at: 1), in: text) else { return nil }
+        return String(text[range]).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
     func newChat() { let chat = Chat(); chats.insert(chat, at: 0); selected = chat.id; draft = ""; showChats = false; save() }
     func select(_ id: UUID) { selected = id; showChats = false }
     func shutdown() { if let process = server, process.isRunning { process.terminate() }; server = nil }
@@ -39,8 +61,25 @@ struct Chat: Codable, Identifiable { var id = UUID(); var title: String = "New c
         guard !text.isEmpty, !busy, let id = selected, let index = chats.firstIndex(where: { $0.id == id }) else { return }
         draft = ""; chats[index].messages.append(Message(role: "user", content: text))
         if chats[index].messages.count == 1 { chats[index].title = String(text.prefix(42)) }
-        chats[index].updated = Date(); save(); busy = true; started = Date(); status = "Starting local AI…"
-        let history = Array(chats[index].messages.filter { $0.role == "user" || $0.role == "assistant" }.suffix(12)).map { ["role": $0.role, "content": $0.content] }
+        chats[index].updated = Date()
+        if let memory = requestedMemory(text), !memory.isEmpty {
+            let response: String
+            if memory.count > 300 { response = "That memory is too long. Please keep it under 300 characters." }
+            else if memories.count >= 20 && !memories.contains(where: { $0.text.caseInsensitiveCompare(memory) == .orderedSame }) { response = "My memory list is full. Open Memories to remove an item first." }
+            else {
+                do {
+                    if !memories.contains(where: { $0.text.caseInsensitiveCompare(memory) == .orderedSame }) { try saveMemories(memories + [Memory(text: memory)]) }
+                    response = "Saved to memory: \(memory)"
+                } catch { response = "I couldn’t save that memory. Please try again." }
+            }
+            chats[index].messages.append(Message(role: "assistant", content: response)); save(); return
+        }
+        save(); busy = true; started = Date(); status = "Starting local AI…"
+        var history = Array(chats[index].messages.filter { $0.role == "user" || $0.role == "assistant" }.suffix(12)).map { ["role": $0.role, "content": $0.content] }
+        if !memories.isEmpty {
+            let facts = memories.map { "- \($0.text)" }.joined(separator: "\n")
+            history.insert(["role": "system", "content": "These are facts the user explicitly asked you to remember, written from the user's perspective. Use them when relevant. Do not invent memories. Saved facts:\n\(facts)"], at: 0)
+        }
         Task {
             do {
                 try launch()
@@ -69,9 +108,85 @@ struct Chat: Codable, Identifiable { var id = UUID(); var title: String = "New c
     }
 }
 
+
+struct ReplyBlock: Identifiable {
+    let id = UUID()
+    let kind: Kind
+    let text: String
+    enum Kind { case paragraph, heading, bullet, numbered, code }
+}
+func replyBlocks(_ source: String) -> [ReplyBlock] {
+    var blocks: [ReplyBlock] = []
+    var paragraph: [String] = []
+    var code: [String] = []
+    var inCode = false
+    func flush() {
+        if !paragraph.isEmpty { blocks.append(ReplyBlock(kind: .paragraph, text: paragraph.joined(separator: "\n"))); paragraph = [] }
+    }
+    for line in source.components(separatedBy: "\n") {
+        let trimmed = line.trimmingCharacters(in: .whitespaces)
+        if trimmed.hasPrefix("```") {
+            if inCode { blocks.append(ReplyBlock(kind: .code, text: code.joined(separator: "\n"))); code = []; inCode = false }
+            else { flush(); inCode = true }
+        } else if inCode { code.append(line) }
+        else if trimmed.isEmpty { flush() }
+        else if trimmed.hasPrefix("# ") || trimmed.hasPrefix("## ") || trimmed.hasPrefix("### ") {
+            flush(); blocks.append(ReplyBlock(kind: .heading, text: String(trimmed.drop(while: { $0 == "#" || $0 == " " }))))
+        } else if trimmed.hasPrefix("- ") || trimmed.hasPrefix("* ") {
+            flush(); blocks.append(ReplyBlock(kind: .bullet, text: String(trimmed.dropFirst(2))))
+        } else if let range = trimmed.range(of: #"^\d+[.)]\s+"#, options: .regularExpression) {
+            flush(); blocks.append(ReplyBlock(kind: .numbered, text: String(trimmed[range.lowerBound...])))
+        } else { paragraph.append(line) }
+    }
+    flush()
+    if inCode { blocks.append(ReplyBlock(kind: .code, text: code.joined(separator: "\n"))) }
+    return blocks
+}
+struct ReplyText: View {
+    let content: String
+    private func formatted(_ text: String) -> AttributedString {
+        (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(text)
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach(replyBlocks(content)) { block in
+                switch block.kind {
+                case .bullet:
+                    HStack(alignment: .firstTextBaseline, spacing: 12) { Text("•"); Text(formatted(block.text)).frame(maxWidth: .infinity, alignment: .leading) }
+                case .heading:
+                    Text(formatted(block.text)).font(.system(size: 20, weight: .bold)).frame(maxWidth: .infinity, alignment: .leading)
+                case .code:
+                    ScrollView(.horizontal) { Text(block.text).font(.system(size: 14, design: .monospaced)).textSelection(.enabled).padding(16).frame(maxWidth: .infinity, alignment: .leading) }.background(Color.black.opacity(0.35)).cornerRadius(13)
+                case .numbered, .paragraph:
+                    Text(formatted(block.text)).frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+        }.font(.system(size: 16)).lineSpacing(5).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 struct VisualEffect: NSViewRepresentable {
     func makeNSView(context: Context) -> NSVisualEffectView { let view = NSVisualEffectView(); view.material = .hudWindow; view.blendingMode = .behindWindow; view.state = .active; return view }
     func updateNSView(_ nsView: NSVisualEffectView, context: Context) {}
+}
+struct MemoryView: View {
+    @ObservedObject var store: ChatStore
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack { Text("Memories").font(.system(size: 24, weight: .bold)); Spacer(); Button("Done") { store.showMemory = false } }
+            Text("Saved on this Mac and shared with future chats.").foregroundStyle(.secondary)
+            if store.memories.isEmpty { Text("No memories yet. Say ‘Remember that…’ in a chat.").foregroundStyle(.secondary).padding(.vertical, 16) }
+            else { ScrollView { VStack(spacing: 8) { ForEach(store.memories) { memory in
+                HStack(alignment: .top, spacing: 16) { Text(memory.text).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled); Button("Remove") { store.memoryToRemove = memory } }
+                .padding(16).background(Color.primary.opacity(0.07)).cornerRadius(13)
+            } } } }
+            Spacer(minLength: 0)
+        }.padding(24).frame(minWidth: 440, minHeight: 320)
+        .alert("Remove this memory?", isPresented: Binding(get: { store.memoryToRemove != nil }, set: { if !$0 { store.memoryToRemove = nil } })) {
+            Button("Cancel", role: .cancel) { store.memoryToRemove = nil }
+            Button("Remove", role: .destructive) { if let memory = store.memoryToRemove { store.removeMemory(memory.id) }; store.memoryToRemove = nil }
+        } message: { Text(store.memoryToRemove?.text ?? "") }
+    }
 }
 struct ContentView: View {
     @ObservedObject var store: ChatStore
@@ -94,6 +209,7 @@ struct ContentView: View {
                     Text("Local AI").foregroundStyle(Color(red: 0.51, green: 0.73, blue: 1)).font(.system(size: 14, weight: .medium, design: .monospaced))
                     Spacer(minLength: 4)
                     Text(store.status).font(.system(size: 13)).foregroundStyle(.white.opacity(0.75))
+                    Button { store.showMemory = true } label: { Image(systemName: "brain") }.help("Memories")
                     Button(action: store.newChat) { Image(systemName: "square.and.pencil") }.help("New chat").disabled(store.busy)
                 }.buttonStyle(.plain).padding(.horizontal, 24).padding(.vertical, 16)
                 Divider().overlay(Color.white.opacity(0.1))
@@ -103,7 +219,7 @@ struct ContentView: View {
                         ForEach(store.current?.messages ?? []) { msg in
                             VStack(alignment: .leading, spacing: 8) {
                                 Text(msg.role == "user" ? "You" : msg.role == "error" ? "Couldn’t reply" : "Local AI").font(.system(size: 13, weight: .semibold)).foregroundStyle(msg.role == "error" ? Color(red:1,green:0.65,blue:0.57) : Color(red:0.6,green:0.78,blue:1))
-                                Text(msg.content).font(.system(size: 16, design: .monospaced)).textSelection(.enabled).frame(maxWidth:.infinity, alignment:.leading)
+                                if msg.role == "assistant" { ReplyText(content: msg.content) } else { Text(msg.content).font(.system(size: 16, design: .monospaced)).textSelection(.enabled).frame(maxWidth:.infinity, alignment:.leading) }
                                 if let detail = msg.detail { Text(detail).font(.system(size: 13, design: .monospaced)).foregroundStyle(.white.opacity(0.7)) }
                             }.id(msg.id)
                         }
@@ -116,6 +232,7 @@ struct ContentView: View {
                     Button(action: store.send) { Image(systemName: "arrow.up").font(.system(size: 15, weight: .bold)).frame(width: 32, height: 32).background(Color(red:0.48,green:0.68,blue:0.93)).foregroundStyle(Color.black).clipShape(Circle()) }.buttonStyle(.plain).disabled(store.busy || store.draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
                 }.padding(16).background(Color.white.opacity(0.12)).cornerRadius(21).padding(24)
             }.frame(minWidth: 420, minHeight: 480)
+        }.sheet(isPresented: $store.showMemory) { MemoryView(store: store) 
         }.foregroundStyle(.white).background(VisualEffect().overlay(Color(red:0.025, green:0.04, blue:0.06).opacity(0.78))).frame(minWidth: 460, minHeight: 480)
     }
 }
