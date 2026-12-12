@@ -88,12 +88,13 @@ body.go .ico{display:flex}
 .panel .top .acts{display:flex;gap:16px}
 .panel .top .btn{height:48px;padding:0 24px}
 /* contents */
-#toc .body{position:absolute;left:0;right:0;top:128px;bottom:48px;overflow:auto;display:flex;flex-direction:column;gap:8px;align-items:center;justify-content:center}
-.trow{display:flex;align-items:center;gap:32px;width:960px;height:88px;padding:0 24px;border-radius:21px;cursor:pointer;color:var(--ink);text-decoration:none}
-.trow:hover{background:#F3F3F5}
-.trow i{flex:none;width:64px;height:64px;border-radius:50%;background:#E6F6FD;color:var(--navy);font:800 var(--s3)/1 var(--font);font-style:normal;display:flex;align-items:center;justify-content:center}
-.trow.cur i{background:var(--mag);color:#fff}
-.trow span{font-size:var(--s3);font-weight:600;letter-spacing:-.005em;line-height:1.2}
+#toc .body{position:absolute;left:96px;right:96px;top:128px;bottom:48px;display:flex;align-items:flex-start;padding-top:240px;justify-content:space-between}
+.trow{display:flex;flex-direction:column;align-items:center;gap:40px;width:220px;cursor:pointer;color:var(--ink);text-decoration:none;text-align:center}
+.trow i{position:relative;width:200px;height:200px;border-radius:50%;color:#fff;font:900 99px/1 var(--font);font-style:normal;display:flex;align-items:center;justify-content:center;transition:transform .25s cubic-bezier(.3,1.4,.5,1)}
+.trow i:after{content:"";position:absolute;left:28px;bottom:-22px;width:56px;height:56px;background:inherit;clip-path:polygon(0 0,100% 0,0 100%);z-index:-1}
+.trow:hover i{transform:scale(1.08)}
+.trow span{font-size:var(--s4);font-weight:800;line-height:1.25}
+.trow.cur span{color:var(--mag)}
 .trow svg{display:block}
 /* booklet viewer */
 #book .stage2{position:absolute;left:272px;right:64px;top:128px;bottom:48px;display:flex;align-items:center;justify-content:center;background:#F4F4F4;border-radius:34px;overflow:hidden}
@@ -164,10 +165,11 @@ async function load(){
 }
 function buildToc(){
   const b=$('#tocBody');b.innerHTML='';const curSec=slides[cur]?slides[cur].dataset.sec:null;
-  SECTIONS.forEach(sec=>{const first=slides.findIndex(s=>s.dataset.sec===sec.id);if(first<0)return;
+  const cols=['#2E3191','#EC008C','#0090C8','#00A651','#F73F52','#2E3191','#0090C8'];
+  SECTIONS.forEach((sec,k)=>{const first=slides.findIndex(s=>s.dataset.sec===sec.id);if(first<0)return;
     const a=document.createElement('a');a.className='trow'+(sec.id===curSec?' cur':'');
-    const mark=sec.num||'<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
-    a.innerHTML=`<i>${mark}</i><span>${sec.title}</span>`;
+    const mark=sec.num||'<svg viewBox="0 0 24 24" width="72" height="72" fill="#fff"><path d="M8 5v14l11-7z"/></svg>';
+    a.innerHTML=`<i style="background:${cols[k%cols.length]}">${mark}</i><span>${sec.title}</span>`;
     a.onclick=()=>{closePanels();start(first)};b.appendChild(a)});
 }
 function setSlide(n){cur=n;slides.forEach((s,j)=>s.classList.toggle('on',j===n));
