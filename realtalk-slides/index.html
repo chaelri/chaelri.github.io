@@ -76,7 +76,7 @@ b,.b{font-weight:800}
 .btn{font:800 23px var(--font);height:64px;padding:0 40px;border-radius:999px;border:2px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
 .btn.solid{background:var(--mag);border-color:var(--mag);color:#fff}
 #wash{z-index:60;pointer-events:none}
-#wash i{position:absolute;top:-210px;width:1500px;height:1500px;border-radius:50%;transform:translateX(-260%)}
+#wash i{position:absolute;width:400px;height:400px;left:0;top:0;border-radius:50%;transform:scale(0)}
 .ico{position:absolute;bottom:32px;z-index:55;width:56px;height:56px;border-radius:50%;border:0;background:#fff;box-shadow:0 2px 12px #0002;cursor:pointer;display:none;align-items:center;justify-content:center}
 body.go .ico{display:flex}
 .ico:hover{box-shadow:0 2px 12px #0005}
@@ -138,7 +138,7 @@ body.go .ico{display:flex}
 <div id="book" class="layer panel"><div class="top"><h2>Real Talk booklet</h2><div class="acts"><span class="pg" id="bpg" style="align-self:center;margin-right:16px"></span><a class="btn solid" href="Real-Talk.pdf" download>Download PDF</a><button class="btn" data-close>Close</button></div></div>
   <div class="rail" id="rail"></div><div class="stage2"><img id="bimg" alt=""></div><button class="nav l" id="bprev">&lsaquo;</button><button class="nav r" id="bnext">&rsaquo;</button></div>
 
-<div id="wash" class="layer"><i style="background:var(--mag)"></i><i style="background:var(--cyan)"></i><i style="background:var(--yel)"></i></div>
+<div id="wash" class="layer"><i style="background:var(--mag)"></i></div>
 
 </div></div>
 </div>
@@ -159,7 +159,7 @@ let slides=[], cur=-1, busy=false, started=false;
 let SW=1920,SH=1080;
 function fit(){const vw=view.clientWidth,vh=view.clientHeight,k=Math.min(vw/1920,vh/1080);SW=vw/k;SH=vh/k;
   stage.style.width=SW+'px';stage.style.height=SH+'px';stage.style.transform=`scale(${k})`;
-  const D=Math.max(1500,Math.hypot(SW,SH)*.62);$$('#wash i').forEach((b,i)=>{b.style.width=b.style.height=D+'px';b.style.top=(SH/2-D/2)+'px';b.style.left=((SW/3)*(i+.5)-D/2)+'px'})}
+}
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 
 async function load(){
@@ -176,7 +176,7 @@ function buildToc(){
     const a=document.createElement('a');a.className='trow'+(sec.id===curSec?' cur':'');
     const mark=sec.num||'<svg viewBox="0 0 24 24" width="72" height="72" fill="#fff"><path d="M8 5v14l11-7z"/></svg>';
     a.innerHTML=`<i style="background:${cols[k%cols.length]}">${mark}</i><span>${sec.title}</span>`;
-    a.onclick=()=>{closePanels();start(first)};b.appendChild(a)});
+    a.onclick=()=>{setOrigin(a.querySelector('i'));closePanels();start(first)};b.appendChild(a)});
 }
 function setSlide(n){cur=n;slides.forEach((s,j)=>s.classList.toggle('on',j===n));
   slides.forEach(s=>s.querySelectorAll('.count').forEach(c=>c.remove()));
@@ -187,11 +187,15 @@ function setSlide(n){cur=n;slides.forEach((s,j)=>s.classList.toggle('on',j===n))
 function enter(n){const s=slides[n];
   s.querySelectorAll('.o').forEach((o,i)=>o.animate([{transform:'scale(.7)',opacity:0},{transform:'scale(1)',opacity:1}],{duration:700,delay:80*i,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'}));
   [...s.children].filter(e=>!e.classList.contains('o')&&!e.classList.contains('count')).forEach((e,i)=>e.animate([{transform:'translateY(24px)',opacity:0},{transform:'none',opacity:1}],{duration:560,delay:120+70*i,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'}));}
-async function wash(dir,mid){ // sweeping bubbles cover the screen, swap while covered, sweep away
-  const bs=$$('#wash i'), f=dir>=0?-260:260, t=dir>=0?260:-260;
-  const anims=bs.map((b,i)=>{return b.animate([{transform:`translateX(${f}%)`},{transform:'translateX(0)',offset:.46},{transform:'translateX(0)',offset:.54},{transform:`translateX(${t}%)`}],
-      {duration:1100,delay:i*90,easing:'cubic-bezier(.65,0,.35,1)',fill:'both'})});
-  await wait(560+90*2);mid();await Promise.all(anims.map(a=>a.finished));anims.forEach(a=>a.cancel());bs.forEach(b=>b.style.transform='translateX(-260%)');}
+let origin=null;
+function setOrigin(el){const r=el.getBoundingClientRect(),st=stage.getBoundingClientRect(),k=st.width/SW;origin=[(r.left+r.width/2-st.left)/k,(r.top+r.height/2-st.top)/k]}
+async function wash(dir,mid){ // one bubble grows from where you tapped, covers the screen, swap, shrinks away
+  const c=$('#wash i'),[ox,oy]=origin||[SW/2,SH/2];origin=null;
+  const far=Math.max(Math.hypot(ox,oy),Math.hypot(SW-ox,oy),Math.hypot(ox,SH-oy),Math.hypot(SW-ox,SH-oy)),S=(far*2/400)+.2;
+  c.style.left=(ox-200)+'px';c.style.top=(oy-200)+'px';
+  await c.animate([{transform:'scale(0)'},{transform:`scale(${S})`}],{duration:650,easing:'cubic-bezier(.65,0,.35,1)',fill:'forwards'}).finished;mid();
+  await c.animate([{transform:`scale(${S})`},{transform:'scale(0)'}],{duration:650,easing:'cubic-bezier(.65,0,.35,1)',fill:'forwards'}).finished;
+  c.getAnimations().forEach(a=>a.cancel());c.style.transform='scale(0)';}
 async function go(n,force){ n=Math.max(0,Math.min(slides.length-1,n)); if(busy||n===cur)return;
   const newSec=slides[n].dataset.sec!==slides[cur].dataset.sec;
   if(newSec||force){busy=true;await wash(n>=cur?1:-1,()=>{setSlide(n);enter(n)});busy=false}
@@ -225,7 +229,7 @@ document.addEventListener('fullscreenchange',()=>{document.body.classList.toggle
 $('#hFs').onclick=fs;
 $('#hToc').onclick=$('#iToc').onclick=()=>{buildToc();openPanel('#toc')};
 $('#tBook').onclick=$('#iBook').onclick=()=>{openPanel('#book');bookTo(bp)};
-$('#iBegin').onclick=()=>start(0);
+$('#iBegin').onclick=()=>{setOrigin($('#iBegin'));start(0)};
 $$('[data-close]').forEach(b=>b.onclick=closePanels);
 $('#bprev').onclick=()=>bookTo(bp-1);$('#bnext').onclick=()=>bookTo(bp+1);
 addEventListener('keydown',e=>{if(e.target.matches('input,textarea'))return;const k=e.key;
