@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Real Talk: Intro to Session 1</title>
+<title>Real Talk</title>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400;0,600;0,800;0,900;1,400;1,600&display=swap" rel="stylesheet">
 <style>
 /* Real Talk booklet look: white page, speech-bubble shapes in magenta / cyan / yellow, navy where they overlap.
@@ -22,7 +22,7 @@ html,body{height:100%;background:#1c1819;font-family:var(--font);color:var(--ink
 .bar button,.bar a{font:600 14px var(--font);height:32px;padding:0 16px;border-radius:999px;border:0;background:var(--mag);color:#fff;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
 .bar a{background:none;border:1px solid #fff6;}
 .bar .sp{flex:1}
-body.fs .bar{display:none}
+
 
 .s{position:absolute;inset:0;padding:112px 144px;display:none;flex-direction:column;justify-content:center}
 .s.on{display:flex}
@@ -66,324 +66,76 @@ b,.b{font-weight:800}
 .formula .badge{width:512px;height:512px;font-size:var(--s3);padding:48px;flex-direction:column}
 .formula .badge small{font-size:var(--s4);font-weight:600;margin-top:16px;line-height:1.3}
 .pray{background:#fff;border-radius:34px;padding:48px 64px}
+
+/* ---- app shell ---- */
+body.fs .bar{display:none}
+.layer{position:absolute;inset:0;overflow:hidden}
+#intro{z-index:40;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+#intro .logo{width:720px;height:auto;opacity:0}
+#intro .sub{font-size:var(--s3);font-weight:600;margin-top:8px;opacity:0}
+#intro .acts{display:flex;gap:24px;margin-top:56px;opacity:0}
+.btn{font:800 23px var(--font);height:64px;padding:0 40px;border-radius:999px;border:2px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+.btn.solid{background:var(--mag);border-color:var(--mag);color:#fff}
+#wash{z-index:60;pointer-events:none}
+#wash i{position:absolute;top:-210px;width:1500px;height:1500px;border-radius:50%;transform:translateX(-130%)}
+#hud{position:absolute;top:32px;right:32px;z-index:55;display:flex;gap:16px;transition:opacity .3s}
+#hud.idle{opacity:0}
+#hud button{font:800 23px var(--font);height:48px;padding:0 24px;border-radius:999px;border:2px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer}
+#progress{position:absolute;left:0;bottom:0;height:8px;background:var(--mag);z-index:55;width:0;transition:width .5s cubic-bezier(.7,0,.2,1)}
+.panel{z-index:70;background:#fff;display:none}
+.panel.open{display:block}
+.panel .top{position:absolute;left:0;right:0;top:0;height:112px;display:flex;align-items:center;justify-content:space-between;padding:0 64px}
+.panel .top h2{font-size:var(--s2);font-weight:900;letter-spacing:-.01em}
+.panel .top .acts{display:flex;gap:16px}
+.panel .top .btn{height:48px;padding:0 24px}
+/* contents */
+#toc .body{position:absolute;left:64px;right:64px;top:128px;bottom:48px;overflow:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:40px;align-content:start}
+.sec{border-radius:34px;padding:40px;color:var(--ink)}
+.sec.c0{background:#FFE6F4}.sec.c1{background:#DDF3FD}.sec.c2{background:#FFFBC2}
+.sec h3{font-size:var(--s3);font-weight:900;margin-bottom:8px}
+.sec .st{font-size:var(--s4);font-weight:600;margin-bottom:24px}
+.sec a{display:flex;gap:16px;align-items:baseline;font-size:var(--s4);font-weight:600;line-height:1.3;padding:8px 0;color:var(--ink);text-decoration:none;cursor:pointer}
+.sec a b{flex:none;width:40px;color:var(--mag);font-weight:800}
+.sec a:hover{text-decoration:underline}
+.sec.wide{grid-column:span 2}.sec.wide .lst{columns:2;column-gap:40px}.sec a{break-inside:avoid}
+.sec.soon{opacity:.6}
+.sec.soon .st{margin:0}
+/* booklet viewer */
+#book .stage2{position:absolute;left:272px;right:64px;top:128px;bottom:48px;display:flex;align-items:center;justify-content:center;background:#F4F4F4;border-radius:34px;overflow:hidden}
+#book .stage2 img{max-width:100%;max-height:100%;object-fit:contain;display:block}
+#book .rail{position:absolute;left:64px;top:128px;bottom:48px;width:176px;overflow:auto;display:flex;flex-direction:column;gap:16px}
+#book .rail img{width:100%;border-radius:13px;border:3px solid #E6E6E6;cursor:pointer;display:block}
+#book .rail img.on{border-color:var(--mag)}
+#book .nav{position:absolute;top:50%;margin-top:-32px;width:64px;height:64px;border-radius:50%;border:0;background:var(--mag);color:#fff;font:900 38px var(--font);cursor:pointer;z-index:2}
+#book .nav.l{left:304px}#book .nav.r{right:96px}
+#book .pg{font-size:var(--s4);font-weight:800}
 </style>
 </head>
 <body>
 <div id="app">
 <div id="view"><div id="stage">
 
-<!-- 1 title -->
-<section class="s on center" data-n="Title">
-  <img src="logo.png" alt="Real Talk" style="width:720px;height:auto;margin:0 auto">
-  <p class="md" style="margin-top:8px">A simple booklet of simple truths</p>
-</section>
+<div id="slides"></div>
 
-<!-- 2 intro -->
-<section class="s" data-n="A connected world">
-  <div class="o c" style="width:640px;height:640px;right:-160px;top:-160px"></div>
-  <div class="o m" style="width:480px;height:480px;right:96px;top:-200px"></div>
-  <div class="stack-l" style="max-width:1344px">
-    <p class="md">Today, we live in a global community so interconnected that a problem in one part of the world can affect another that’s thousands of kilometers away.</p>
-    <p class="hd navy">In this virtually expanded and complicated world,</p>
-    <p class="hd mag">Can an ordinary person make a lasting impact?</p>
-  </div>
-</section>
+<div id="progress"></div>
+<div id="hud" class="idle"><button id="hToc">Contents</button><button id="hBook">Booklet</button><button id="hFs">Full screen</button></div>
 
-<!-- 3 questions -->
-<section class="s" data-n="Questions">
-  <div class="o y" style="width:480px;height:480px;left:-160px;bottom:-200px"></div>
-  <div class="o c" style="width:720px;height:720px;right:-240px;bottom:-280px"></div>
-  <div class="stack-l" style="max-width:1344px">
-    <div class="q-row"><div class="badge m">?</div><p class="hd navy">Can you really make a significant difference in someone’s life?</p></div>
-    <div class="q-row"><div class="badge c">?</div><p class="hd navy">Can peace, security, and hope be found in the middle of our search for answers to our individual and global concerns?</p></div>
-  </div>
-</section>
+<div id="intro" class="layer">
+  <div class="o c" id="ib1" style="width:640px;height:640px;left:-200px;top:-200px;opacity:0"></div>
+  <div class="o m" id="ib2" style="width:480px;height:480px;right:-120px;top:-160px;opacity:0"></div>
+  <div class="o y" id="ib3" style="width:360px;height:360px;right:160px;bottom:-140px;opacity:0"></div>
+  <div class="o m" id="ib4" style="width:280px;height:280px;left:120px;bottom:-100px;opacity:0"></div>
+  <img class="logo" src="logo.png" alt="Real Talk" style="position:relative;z-index:2">
+  <p class="sub" style="position:relative;z-index:2">A simple booklet of simple truths</p>
+  <div class="acts" style="position:relative;z-index:2"><button class="btn solid" id="iBegin">Begin</button><button class="btn" id="iToc">Contents</button><button class="btn" id="iBook">Read the booklet</button></div>
+</div>
 
-<!-- 4 welcome -->
-<section class="s" data-n="Welcome">
-  <div class="o m" style="width:960px;height:960px;left:-240px;top:-280px"></div>
-  <div class="o c" style="width:560px;height:560px;left:480px;top:-120px"></div>
-  <div class="o y" style="width:400px;height:400px;left:160px;bottom:-160px"></div>
-  <div style="margin-left:auto;width:1000px" class="stack-l">
-    <p class="md">Welcome to</p>
-    <p class="huge mag">REAL TALK</p>
-    <p class="md">A simple booklet of simple truths that can transform lives forever.</p>
-    <p class="md it" style="font-weight:400">Together, we can explore how lasting change can happen: first in us, then in the world around us. It happens one life at a time, one by one.</p>
-  </div>
-</section>
+<div id="toc" class="layer panel"><div class="top"><h2>Contents</h2><div class="acts"><button class="btn" data-close>Close</button></div></div><div class="body" id="tocBody"></div></div>
 
-<!-- 5 story -->
-<section class="s" data-n="A greater Story">
-  <div class="o n" style="width:560px;height:560px;right:-160px;top:-200px"></div>
-  <div class="o c" style="width:400px;height:400px;right:216px;top:-216px"></div>
-  <div class="stack-l" style="max-width:1344px">
-    <p class="md">In a series of conversations, we will discover that there is a greater <b>Story</b> than all the news that we hear today.</p>
-    <p class="hd navy">This Story will change your life because it speaks volumes about the Solution to our greatest problem.</p>
-    <p class="md mag" style="font-weight:800">Are you ready to begin the journey?</p>
-    <p class="md">Then turn to the next page, and together let’s start having REAL TALK!</p>
-  </div>
-</section>
+<div id="book" class="layer panel"><div class="top"><h2>Real Talk booklet</h2><div class="acts"><span class="pg" id="bpg" style="align-self:center;margin-right:16px"></span><a class="btn solid" href="Real-Talk.pdf" download>Download PDF</a><button class="btn" data-close>Close</button></div></div>
+  <div class="rail" id="rail"></div><div class="stage2"><img id="bimg" alt=""></div><button class="nav l" id="bprev">&lsaquo;</button><button class="nav r" id="bnext">&rsaquo;</button></div>
 
-<!-- 6 let's get real -->
-<section class="s" data-n="Let’s get REAL (1/2)">
-  <div class="o c" style="width:560px;height:560px;right:-160px;top:-200px"></div>
-  <div class="o y" style="width:320px;height:320px;right:96px;bottom:-120px"></div>
-  <div class="sheet" style="background:var(--mag);padding:56px 72px;border-radius:64px;width:1632px">
-    <p class="hd" style="color:var(--ink);margin-bottom:48px">Let’s get <span style="font-size:var(--s1);font-weight:900;color:#fff;line-height:.95">REAL</span></p>
-    <div class="real"><span class="let">R</span><p><b>Recommended for one-on-one conversations.</b> This material is designed for 1on1 meet ups. It is personal and promotes a face-to-face conversation with a family member or friend.</p><span class="let">E</span><p><b>Enjoy a 6-week discussion about God and His desire for your life.</b> There are 6 sessions in this booklet, but feel free to take more time so you can maximize your learnings.</p></div>
-  </div>
-</section>
-
-<section class="s" data-n="Let’s get REAL (2/2)">
-  <div class="o c" style="width:560px;height:560px;right:-160px;top:-200px"></div>
-  <div class="o y" style="width:320px;height:320px;right:96px;bottom:-120px"></div>
-  <div class="sheet" style="background:var(--mag);padding:56px 72px;border-radius:64px;width:1632px">
-    <p class="hd" style="color:var(--ink);margin-bottom:48px">Let’s get <span style="font-size:var(--s1);font-weight:900;color:#fff;line-height:.95">REAL</span></p>
-    <div class="real"><span class="let">A</span><p><b>Ask questions.</b> Every session has personal questions to help you grow in your relationship with God and with one another. Your discussions are a safe zone for both of you, so engage, listen and be open to share your thoughts, learnings and experiences.</p><span class="let">L</span><p><b>Lead others by passing it on.</b> You probably know of someone who wants to hear what you have learned through this material. Be a blessing and share it with them as well.</p></div>
-  </div>
-</section>
-
-<!-- 7 session 1 title -->
-<section class="s" data-n="Session 1">
-  <div class="o g" style="width:480px;height:480px;left:144px;top:50%;margin-top:-240px;mix-blend-mode:normal"></div>
-  <p class="huge" style="position:absolute;left:144px;width:480px;top:50%;margin-top:-72px;text-align:center;color:#fff;font-size:240px;line-height:1;z-index:3">1</p>
-  <div style="margin-left:672px" class="stack">
-    <p class="huge" style="font-size:var(--s2);line-height:1.05">What is the most important decision you can make in your life?</p>
-  </div>
-</section>
-
-<!-- 8 three kinds -->
-<section class="s" data-n="3 kinds of decisions">
-  <div class="o y" style="width:420px;height:420px;right:-96px;top:-140px"></div>
-  <p class="hd navy" style="margin-bottom:64px">We make 3 kinds of decisions in life. They can be…</p>
-  <div class="two" style="grid-template-columns:1fr 1fr 1fr;gap:40px">
-    <div class="sheet" style="background:var(--cyan);color:var(--ink)"><p class="md b" style="margin-bottom:16px">Simple or trivial, like</p><p class="md" style="font-weight:400">“Where will I eat?” “What will I wear?”</p></div>
-    <div class="sheet" style="background:var(--yel);color:var(--ink)"><p class="md b" style="margin-bottom:16px">Significant, like</p><p class="md" style="font-weight:400">“What career should I pursue?”</p></div>
-    <div class="sheet" style="background:var(--mag);color:#fff"><p class="md b" style="margin-bottom:16px">Life changing, like</p><p class="md" style="font-weight:600">“Who do I marry?”</p></div>
-  </div>
-</section>
-
-<!-- 9 your decision -->
-<section class="s center" data-n="Your most important decision">
-  <div class="o c" style="width:640px;height:640px;left:-200px;bottom:-240px"></div>
-  <div class="o m" style="width:480px;height:480px;right:-120px;top:-160px"></div>
-  <div class="stack-l" style="max-width:1344px">
-    <p class="huge navy" style="font-size:var(--s2)">What is the most important decision you’ve made in your life?</p>
-    <p class="md">Today, you have the opportunity to make one decision that will impact your life now, your future, and your eternity.</p>
-    <p class="md" style="font-weight:400">But before getting to that decision point, let’s discuss a few things that you need to know.</p>
-  </div>
-</section>
-
-<!-- 10 truth 1 -->
-<section class="s center" data-n="Truth 1">
-  <div class="o y" style="width:320px;height:320px;right:96px;top:-96px"></div>
-  <div class="badge m" style="width:224px;height:224px;font-size:var(--s3);margin:0 auto 40px">TRUTH<br>NO. 1</div>
-  <p class="md" style="margin-bottom:16px">THE <span class="mag b">TRUTH</span> IS:</p>
-  <p class="hd" style="max-width:1344px"><span class="mag">There is a God</span> and He loves you and He desires for you to…</p>
-</section>
-
-<!-- 11 truth 1 verses -->
-<section class="s" data-n="Truth 1: verses">
-  <div class="o c" style="width:480px;height:480px;left:-160px;top:-200px"></div>
-  <div class="two">
-    <div class="sheet" style="background:#F0F9FE">
-      <p class="hd navy" style="margin-bottom:24px">Have eternal life with Him.</p>
-      <p class="ref">John 3:16</p>
-      <p class="verse">“For God so loved the world, that He gave His only begotten Son, that whoever believes in Him shall not perish, but have eternal life.”</p>
-    </div>
-    <div class="sheet" style="background:#FFFDE0">
-      <p class="hd navy" style="margin-bottom:24px">Have an abundant and meaningful life with Him.</p>
-      <p class="ref">John 10:10</p>
-      <p class="verse">“…I came that they may have life, and have it abundantly.”</p>
-    </div>
-  </div>
-</section>
-
-<!-- 12 how do we know -->
-<section class="s" data-n="How do we know?">
-  <div class="o m" style="width:720px;height:720px;right:-200px;bottom:-280px"></div>
-  <div class="stack-l" style="max-width:1344px">
-    <div class="row"><div class="badge m" style="width:288px;height:288px;font-size:var(--s3);flex:none;padding:32px">How do we know that this is true?</div>
-      <p class="hd"><span class="navy">Jesus Christ,</span> the son of God, was the one speaking in both verses.</p></div>
-    <div class="q-row"><div class="badge c">?</div><p class="hd navy">God loves you, but do you know that something separates you from Him?</p></div>
-  </div>
-</section>
-
-<!-- 13 broken world -->
-<section class="s" data-n="A broken world">
-  <div class="o y" style="width:520px;height:520px;left:-160px;bottom:-200px"></div>
-  <div class="o n" style="width:360px;height:360px;right:-96px;top:-96px"></div>
-  <div class="stack-l" style="max-width:1344px">
-    <p class="md">We live in a broken world with broken families and relationships.</p>
-    <p class="md">Pain and suffering is a reality, and many people are not experiencing a meaningful and abundant life.</p>
-    <p class="huge mag" style="font-size:var(--s1)">Why?</p>
-  </div>
-</section>
-
-<!-- 14 truth 2 -->
-<section class="s center" data-n="Truth 2">
-  <div class="o c" style="width:360px;height:360px;left:96px;top:-96px"></div>
-  <div class="badge m" style="width:224px;height:224px;font-size:var(--s3);margin:0 auto 40px">TRUTH<br>NO. 2</div>
-  <p class="md" style="margin-bottom:16px">THE <span class="mag b">TRUTH</span> IS:</p>
-  <p class="hd" style="max-width:1344px"><span class="mag">We have a sin problem</span> that separates us from God.</p>
-</section>
-
-<!-- 15 truth 2 verses -->
-<section class="s" data-n="Truth 2: verses">
-  <div class="o y" style="width:400px;height:400px;right:-120px;top:-140px"></div>
-  <div class="two">
-    <div class="sheet" style="background:#F0F9FE">
-      <p class="hd navy" style="margin-bottom:24px">Everyone has sinned.</p>
-      <p class="ref">Romans 3:23</p>
-      <p class="verse">“…for all have sinned and fall short of the glory of God.”</p>
-    </div>
-    <div class="sheet" style="background:#FFF0F8">
-      <p class="hd navy" style="margin-bottom:24px">And the penalty of sin is death.</p>
-      <p class="md" style="margin-bottom:24px">Death is eternal separation from God.</p>
-      <p class="ref">Romans 6:23</p>
-      <p class="verse">“For the wages of sin is death, but the free gift of God is eternal life in Christ Jesus our Lord.”</p>
-    </div>
-  </div>
-</section>
-
-<!-- 16 implication -->
-<section class="s" data-n="The implication">
-  <div class="o c" style="width:640px;height:640px;right:-200px;bottom:-240px"></div>
-  <div class="stack-l" style="max-width:1344px">
-    <div class="row"><div class="badge y" style="width:192px;height:192px;font-size:var(--s2);flex:none">?</div><p class="hd navy">Do you know the implication of these verses?</p></div>
-    <p class="md">Here, we see that our sin separates us from God, and oftentimes, we think that religion, good works, and good morals are the solution.</p>
-  </div>
-</section>
-
-<!-- 17 thoughts -->
-<section class="s center" data-n="Have you ever thought…">
-  <div class="o m" style="width:420px;height:420px;left:-120px;top:-140px"></div>
-  <div class="stack" style="max-width:1344px">
-    <p class="md">Have you ever had thoughts like these?</p>
-    <p class="hd navy">“I’m not that bad compared to others.”</p>
-    <p class="hd navy">“God will accept me into heaven if I do enough good works.”</p>
-    <p class="hd navy">“Hopefully, good moral character will get me into heaven.”</p>
-    <p class="md" style="margin-top:56px">This may surprise you, but none of these thoughts are true!</p>
-    <p class="md mag" style="font-weight:800">There is only one solution, and it is from God Himself.</p>
-  </div>
-</section>
-
-<!-- 18 truth 3 -->
-<section class="s center" data-n="Truth 3">
-  <div class="o y" style="width:320px;height:320px;right:96px;top:-96px"></div>
-  <div class="badge m" style="width:224px;height:224px;font-size:var(--s3);margin:0 auto 40px">TRUTH<br>NO. 3</div>
-  <p class="md" style="margin-bottom:16px">THE <span class="mag b">TRUTH</span> IS:</p>
-  <p class="hd" style="max-width:1344px">Jesus Christ is God’s answer to our problem.</p>
-</section>
-
-<!-- 19 truth 3 verses -->
-<section class="s" data-n="Truth 3: verses">
-  <div class="o c" style="width:480px;height:480px;left:-160px;top:-200px"></div>
-  <div class="two">
-    <div class="sheet" style="background:#F0F9FE">
-      <p class="hd navy" style="margin-bottom:24px">Jesus is the ONLY way to heaven.</p>
-      <p class="ref">John 14:6</p>
-      <p class="verse">Jesus said to him, “I am the way, and the truth, and the life; no one comes to the Father but through Me.”</p>
-    </div>
-    <div class="sheet" style="background:#FFF0F8">
-      <p class="md mag b" style="margin-bottom:8px">How?</p>
-      <p class="hd navy" style="margin-bottom:24px">Jesus COMPLETELY paid the penalty of our sins.</p>
-      <p class="ref">Colossians 1:13-14</p>
-      <p class="verse" style="font-size:var(--s3);line-height:1.35"><sup>13</sup>For He rescued us from the domain of darkness, and transferred us to the kingdom of His beloved Son, <sup>14</sup>in whom we have redemption, the forgiveness of sins.</p>
-    </div>
-  </div>
-</section>
-
-<!-- 20 truth 4 -->
-<section class="s center" data-n="Truth 4">
-  <div class="o c" style="width:360px;height:360px;left:96px;top:-96px"></div>
-  <div class="q-row" style="justify-content:center;margin-bottom:40px"><div class="badge c" style="width:96px;height:96px;font-size:var(--s2)">?</div><p class="md b">Do you understand what Jesus has done for us?</p></div>
-  <div class="badge m" style="width:224px;height:224px;font-size:var(--s3);margin:0 auto 40px">TRUTH<br>NO. 4</div>
-  <p class="md" style="margin-bottom:16px">THE <span class="mag b">TRUTH</span> IS:</p>
-  <p class="hd" style="max-width:1344px">Merely knowing about Jesus is not enough, we must <span class="mag">place our faith in Him</span> to save us.</p>
-</section>
-
-<!-- 21 saved -->
-<section class="s" data-n="To be saved">
-  <div class="o y" style="width:480px;height:480px;right:-160px;bottom:-200px"></div>
-  <div class="stack-l" style="max-width:1344px">
-    <p class="md">To be saved means…</p>
-    <p class="hd navy">to be forgiven from your sins,</p>
-    <p class="hd navy">to be sure you will go to heaven,</p>
-    <p class="hd navy">and to have eternal life.</p>
-  </div>
-</section>
-
-<!-- 22 ephesians -->
-<section class="s" data-n="Ephesians 2:8-10">
-  <div class="o c" style="width:480px;height:480px;left:-160px;bottom:-240px"></div>
-  <div class="stack-l" style="max-width:1536px">
-    <p class="ref" style="font-size:var(--s3)">Ephesians 2:8-10</p>
-    <p class="verse"><sup>8</sup>For by grace you have been saved through faith; and that not of yourselves, it is the gift of God; <sup>9</sup>not as a result of works, so that no one may boast. <sup>10</sup>For we are His workmanship, created in Christ Jesus for good works, which God prepared beforehand so that we would walk in them.</p>
-    <div class="q-row"><div class="badge m">?</div><p class="hd navy">What about good works? Do they save us?</p></div>
-  </div>
-</section>
-
-<!-- 23 formula -->
-<section class="s" data-n="The formula">
-  <div class="o y" style="width:360px;height:360px;right:-96px;top:-120px"></div>
-  <p class="md center" style="text-align:center;margin-bottom:56px">Based on Ephesians 2:8-10, which is the correct formula for salvation?</p>
-  <div class="formula">
-    <div class="badge" style="background:#6D6E71"><span>Faith in Jesus<br>+ Good Works<br>= Salvation</span></div>
-    <p class="hd navy">OR</p>
-    <div class="badge m"><span>Faith in Jesus<br>+ nothing from us<br>= Salvation,</span><small>that is evidenced by a life of good works</small></div>
-  </div>
-</section>
-
-<!-- 24 evidence -->
-<section class="s" data-n="Evidence of salvation">
-  <div class="o m" style="width:640px;height:640px;right:-200px;top:-240px"></div>
-  <div class="stack-l" style="max-width:1344px">
-    <div class="row"><div class="badge m" style="width:96px;height:96px;font-size:var(--s2);flex:none">!</div><p class="hd">Here, we learn that good works are not the means to salvation but the <span class="mag">EVIDENCE</span> of salvation.</p></div>
-    <div class="q-row"><div class="badge c">?</div><p class="hd navy">Knowing this, would you like to place your faith in Jesus to save you?</p></div>
-  </div>
-</section>
-
-<!-- 25 prayer -->
-<section class="s" data-n="Prayer">
-  <div class="o c" style="width:560px;height:560px;left:-200px;top:-240px"></div>
-  <div class="o y" style="width:400px;height:400px;right:-120px;bottom:-160px"></div>
-  <div style="max-width:1488px;margin:0 auto" class="stack">
-    <p class="hd navy">You can pray this prayer:</p>
-    <p class="verse" style="font-size:var(--s3);line-height:1.4">“Lord Jesus, thank You so much for loving me. I confess that I have sinned against You. Thank You for dying on the cross to pay for my sins. Today, I put my trust in You as my Lord and Savior. Please forgive me of all my sins. I repent of my sins. I accept Your free gift of eternal life and I surrender my life to You. Thank You for forgiving my sins. From this day on, I choose to love and follow You. Amen.”</p>
-  </div>
-</section>
-
-<!-- 26 1 John -->
-<section class="s" data-n="Why the most important decision?">
-  <div class="o m" style="width:480px;height:480px;left:-160px;bottom:-200px"></div>
-  <div class="stack-l" style="max-width:1536px">
-    <p class="hd navy">Why is this the most important decision ever?</p>
-    <div><p class="ref" style="font-size:var(--s3)">1 John 5:11-13</p>
-    <p class="verse" style="font-size:var(--s3);line-height:1.35"><sup>11</sup>And the testimony is this, that God has given us eternal life, and this life is in His Son. <sup>12</sup>He who has the Son has the life; he who does not have the Son of God does not have the life. <sup>13</sup>These things I have written to you who believe in the name of the Son of God, so that you may know that you have eternal life.</p></div>
-  </div>
-</section>
-
-<!-- 27 assurance -->
-<section class="s" data-n="You know">
-  <div class="o c" style="width:640px;height:640px;right:-200px;bottom:-240px"></div>
-  <div class="stack-l" style="max-width:1344px">
-    <p class="md">Because you have received God’s gift of eternal life, today you know…</p>
-    <p class="hd navy">you are going to heaven,</p>
-    <p class="hd navy">your sins are forgiven (past, present, and future),</p>
-    <p class="hd navy">and you have an eternal, personal relationship with God.</p>
-  </div>
-</section>
-
-<!-- 28 end -->
-<section class="s center" data-n="The most important decision">
-  <div class="o m" style="width:720px;height:720px;left:-240px;top:-280px"></div>
-  <div class="o c" style="width:560px;height:560px;right:-160px;bottom:-240px"></div>
-  <div class="o y" style="width:288px;height:288px;right:288px;top:96px"></div>
-  <div class="badge m" style="width:96px;height:96px;font-size:var(--s2);margin:0 auto 40px">!</div>
-  <p class="huge" style="font-size:var(--s1)">The most important decision is <span class="mag">Jesus.</span></p>
-  <p class="md" style="margin-top:48px;max-width:1248px">And the most important part of that decision is recognizing the Lordship of Jesus.</p>
-</section>
+<div id="wash" class="layer"><i style="background:var(--mag)"></i><i style="background:var(--cyan)"></i><i style="background:var(--yel)"></i></div>
 
 </div></div>
 <div class="bar">
@@ -391,30 +143,112 @@ b,.b{font-weight:800}
   <button class="pick" data-pick="Needs changes">Needs changes</button>
   <span class="sp"></span>
   <span id="pos"></span>
+  <button id="bToc" style="background:#fff;color:#231F20">Contents (C)</button>
+  <button id="bBook" style="background:#fff;color:#231F20">Booklet (B)</button>
   <button id="fsb" style="background:#fff;color:#231F20">Full screen (F)</button>
-  <a href="Real-Talk.pdf">PDF</a>
+  <a href="Real-Talk.pdf" download>Download PDF</a>
 </div>
 </div>
 <script src="/tlw.js"></script>
 <script>
-const $=s=>document.querySelector(s), slides=[...document.querySelectorAll('.s')], stage=$('#stage'), view=$('#view');
-let i=Math.max(0,Math.min(slides.length-1,(parseInt(location.hash.slice(1))||1)-1));
-function fit(){const k=Math.min(view.clientWidth/1920,view.clientHeight/1080);stage.style.transform=`scale(${k}) translate(-50%,-50%)`;}
-function show(n){i=Math.max(0,Math.min(slides.length-1,n));slides.forEach((s,j)=>s.classList.toggle('on',j===i));
-  slides.forEach(s=>{const c=s.querySelector('.count');if(c)c.remove()});
-  const c=document.createElement('span');c.className='count';c.textContent=(i+1)+' / '+slides.length;slides[i].appendChild(c);
-  $('#pos').textContent=(i+1)+' / '+slides.length+' · '+slides[i].dataset.n;history.replaceState(null,'','#'+(i+1));}
+const SECTIONS=[
+ {id:'intro',title:'Introduction',sub:'Welcome and how to use this booklet',file:'slides/intro.html'},
+ {id:'s1',title:'Session 1',sub:'What is the most important decision you can make in your life?',file:'slides/session1.html'},
+ {id:'s2',title:'Session 2',sub:'What does Jesus require of us? The Lordship of Jesus',file:'slides/session2.html',soon:true},
+ {id:'s3',title:'Session 3',sub:'Who drives your life? The Power of the Holy Spirit',file:'slides/session3.html',soon:true},
+ {id:'s4',title:'Session 4',file:'slides/session4.html',soon:true},
+ {id:'s5',title:'Session 5',file:'slides/session5.html',soon:true},
+ {id:'s6',title:'Session 6',file:'slides/session6.html',soon:true}];
+const BOOK_PAGES=18;
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const stage=$('#stage'), view=$('#view'), host=$('#slides');
+let slides=[], cur=-1, busy=false, started=false;
+
+function fit(){const k=Math.min(view.clientWidth/1920,view.clientHeight/1080);stage.style.transform=`scale(${k}) translate(-50%,-50%)`}
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+
+async function load(){
+  for(const sec of SECTIONS){ if(sec.soon) continue;
+    const t=await (await fetch(sec.file,{cache:'no-cache'})).text();
+    const d=document.createElement('div');d.innerHTML=t;
+    d.querySelectorAll('.s').forEach(el=>{el.dataset.sec=sec.id;host.appendChild(el);slides.push(el)});}
+  buildToc();
+}
+function buildToc(){
+  const b=$('#tocBody');b.innerHTML='';
+  SECTIONS.forEach((sec,k)=>{const box=document.createElement('div');box.className='sec c'+(k%3)+(sec.soon?' soon':'');
+    box.innerHTML=`<h3>${sec.title}</h3>`+(sec.sub?`<p class="st">${sec.sub}</p>`:'')+(sec.soon?'<p class="st">Coming soon</p>':'');
+    if(!sec.soon){const l=document.createElement('div');l.className='lst';let c=0;slides.forEach((s,i)=>{if(s.dataset.sec!==sec.id)return;c++;const a=document.createElement('a');a.innerHTML=`<b>${i+1}</b><span>${s.dataset.n}</span>`;a.onclick=()=>{closePanels();start(i)};l.appendChild(a)});if(c>10)box.classList.add('wide');box.appendChild(l)}
+    b.appendChild(box)});
+}
+function setSlide(n){cur=n;slides.forEach((s,j)=>s.classList.toggle('on',j===n));
+  slides.forEach(s=>s.querySelectorAll('.count').forEach(c=>c.remove()));
+  const c=document.createElement('span');c.className='count';c.textContent=(n+1)+' / '+slides.length;slides[n].appendChild(c);
+  $('#progress').style.width=((n+1)/slides.length*100)+'%';
+  $('#pos').textContent=(n+1)+' / '+slides.length+' · '+slides[n].dataset.n;history.replaceState(null,'','#'+(n+1));}
+function enter(n){const s=slides[n];
+  s.querySelectorAll('.o').forEach((o,i)=>o.animate([{transform:'scale(.7)',opacity:0},{transform:'scale(1)',opacity:1}],{duration:700,delay:80*i,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'}));
+  [...s.children].filter(e=>!e.classList.contains('o')&&!e.classList.contains('count')).forEach((e,i)=>e.animate([{transform:'translateY(24px)',opacity:0},{transform:'none',opacity:1}],{duration:560,delay:120+70*i,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'}));}
+async function wash(dir,mid){ // sweeping bubbles cover the screen, swap while covered, sweep away
+  const bs=$$('#wash i'), f=dir>=0?-130:130, t=dir>=0?130:-130;
+  const anims=bs.map((b,i)=>{b.style.left=(-270+i*480)+'px';
+    return b.animate([{transform:`translateX(${f}%)`},{transform:'translateX(0)',offset:.46},{transform:'translateX(0)',offset:.54},{transform:`translateX(${t}%)`}],
+      {duration:1100,delay:i*90,easing:'cubic-bezier(.65,0,.35,1)',fill:'both'})});
+  await wait(560+90*2);mid();await Promise.all(anims.map(a=>a.finished));anims.forEach(a=>a.cancel());bs.forEach(b=>b.style.transform='translateX(-130%)');}
+async function go(n){ n=Math.max(0,Math.min(slides.length-1,n)); if(busy||n===cur)return; busy=true;
+  await wash(n>=cur?1:-1,()=>{setSlide(n);enter(n)}); busy=false;}
+async function start(n){ // from intro / panels into a slide
+  if(!started){started=true;busy=true;await wash(1,()=>{$('#intro').style.display='none';setSlide(n);enter(n)});busy=false;}
+  else go(n);}
+function closePanels(){$$('.panel').forEach(p=>p.classList.remove('open'))}
+function openPanel(id){closePanels();$(id).classList.add('open');}
+function toggle(id){$(id).classList.contains('open')?closePanels():openPanel(id)}
+
+/* intro animation */
+function playIntro(){
+  const logo=$('#intro .logo');
+  ['#ib1','#ib2','#ib3','#ib4'].forEach((id,i)=>$(id).animate([{transform:'scale(.2)',opacity:0},{transform:'scale(1.06)',opacity:1,offset:.7},{transform:'scale(1)',opacity:1}],{duration:900,delay:100+120*i,easing:'cubic-bezier(.3,1.4,.5,1)',fill:'both'}));
+  logo.animate([{transform:'scale(.5) rotate(-6deg)',opacity:0},{transform:'scale(1.05) rotate(1deg)',opacity:1,offset:.7},{transform:'none',opacity:1}],{duration:1000,delay:500,easing:'cubic-bezier(.3,1.3,.5,1)',fill:'both'});
+  $('#intro .sub').animate([{transform:'translateY(24px)',opacity:0},{transform:'none',opacity:1}],{duration:600,delay:1300,easing:'cubic-bezier(.2,.8,.2,1)',fill:'both'});
+  $('#intro .acts').animate([{transform:'translateY(24px)',opacity:0},{transform:'none',opacity:1}],{duration:600,delay:1600,easing:'cubic-bezier(.2,.8,.2,1)',fill:'both'});
+}
+
+/* booklet viewer */
+let bp=1;
+function bookInit(){const r=$('#rail');for(let i=1;i<=BOOK_PAGES;i++){const im=new Image();im.loading='lazy';im.src=`pages/p-${String(i).padStart(2,'0')}.jpg`;im.onclick=()=>bookTo(i);r.appendChild(im)}}
+function bookTo(n){bp=Math.max(1,Math.min(BOOK_PAGES,n));$('#bimg').src=`pages/p-${String(bp).padStart(2,'0')}.jpg`;
+  $$('#rail img').forEach((im,i)=>im.classList.toggle('on',i+1===bp));$('#bpg').textContent=bp+' / '+BOOK_PAGES;
+  const on=$('#rail img.on');if(on)on.scrollIntoView({block:'nearest'});}
+
+/* wiring */
 function fs(){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}
 document.addEventListener('fullscreenchange',()=>{document.body.classList.toggle('fs',!!document.fullscreenElement);fit()});
-$('#fsb').onclick=fs;
-addEventListener('keydown',e=>{if(e.target.matches('input,textarea'))return;
-  if(['ArrowRight','ArrowDown','PageDown',' ','Enter'].includes(e.key)){e.preventDefault();show(i+1)}
-  else if(['ArrowLeft','ArrowUp','PageUp','Backspace'].includes(e.key)){e.preventDefault();show(i-1)}
-  else if(e.key==='Home')show(0);else if(e.key==='End')show(slides.length-1);else if(e.key==='f'||e.key==='F')fs();});
-view.addEventListener('click',e=>{const r=view.getBoundingClientRect();show(e.clientX-r.left>r.width*.3?i+1:i-1)});
+$('#fsb').onclick=$('#hFs').onclick=fs;
+$('#bToc').onclick=$('#hToc').onclick=$('#iToc').onclick=()=>openPanel('#toc');
+$('#bBook').onclick=$('#hBook').onclick=$('#iBook').onclick=()=>{openPanel('#book');bookTo(bp)};
+$('#iBegin').onclick=()=>start(0);
+$$('[data-close]').forEach(b=>b.onclick=closePanels);
+$('#bprev').onclick=()=>bookTo(bp-1);$('#bnext').onclick=()=>bookTo(bp+1);
+addEventListener('keydown',e=>{if(e.target.matches('input,textarea'))return;const k=e.key;
+  const inBook=$('#book').classList.contains('open');
+  if(k==='Escape'){closePanels();return}
+  if(k==='c'||k==='C'){toggle('#toc');return}
+  if(k==='b'||k==='B'){if(inBook)closePanels();else{openPanel('#book');bookTo(bp)}return}
+  if(k==='f'||k==='F'){fs();return}
+  if(inBook){if(k==='ArrowRight'||k==='ArrowDown'||k==='PageDown')bookTo(bp+1);if(k==='ArrowLeft'||k==='ArrowUp'||k==='PageUp')bookTo(bp-1);return}
+  if($('#toc').classList.contains('open'))return;
+  if(!started){if(k==='Enter'||k===' '||k==='ArrowRight'){e.preventDefault();start(0)}return}
+  if(['ArrowRight','ArrowDown','PageDown',' ','Enter'].includes(k)){e.preventDefault();go(cur+1)}
+  else if(['ArrowLeft','ArrowUp','PageUp','Backspace'].includes(k)){e.preventDefault();go(cur-1)}
+  else if(k==='Home')go(0);else if(k==='End')go(slides.length-1)});
+$('#slides').addEventListener('click',e=>{if(!started)return;const r=view.getBoundingClientRect();go(e.clientX-r.left>r.width*.3?cur+1:cur-1)});
 let tx=null;view.addEventListener('touchstart',e=>tx=e.touches[0].clientX,{passive:true});
-view.addEventListener('touchend',e=>{if(tx==null)return;const d=e.changedTouches[0].clientX-tx;if(Math.abs(d)>40){show(d<0?i+1:i-1);e.preventDefault()}tx=null});
-addEventListener('resize',fit);fit();show(i);
+view.addEventListener('touchend',e=>{if(tx==null||!started)return;const d=e.changedTouches[0].clientX-tx;if(Math.abs(d)>40)go(d<0?cur+1:cur-1);tx=null});
+let idle;function wake(){$('#hud').classList.remove('idle');clearTimeout(idle);idle=setTimeout(()=>{if(started)$('#hud').classList.add('idle')},2400)}
+view.addEventListener('mousemove',wake);view.addEventListener('touchstart',wake,{passive:true});
+addEventListener('resize',fit);fit();bookInit();
+load().then(()=>{const h=parseInt(location.hash.slice(1));
+  if(h>0&&h<=slides.length){started=true;$('#intro').style.display='none';setSlide(h-1);enter(h-1);wake()}else playIntro()});
 </script>
 </body>
 </html>
