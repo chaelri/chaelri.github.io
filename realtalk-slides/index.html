@@ -91,7 +91,6 @@ body.go .ico{display:flex}
 #toc .body{position:absolute;left:96px;right:96px;top:128px;bottom:48px;display:flex;align-items:flex-start;padding-top:240px;justify-content:space-between}
 .trow{display:flex;flex-direction:column;align-items:center;gap:40px;width:220px;cursor:pointer;color:var(--ink);text-decoration:none;text-align:center}
 .trow i{position:relative;width:200px;height:200px;border-radius:50%;color:#fff;font:900 99px/1 var(--font);font-style:normal;display:flex;align-items:center;justify-content:center;transition:transform .25s cubic-bezier(.3,1.4,.5,1)}
-.trow i:after{content:"";position:absolute;left:28px;bottom:-22px;width:56px;height:56px;background:inherit;clip-path:polygon(0 0,100% 0,0 100%);z-index:-1}
 .trow:hover i{transform:scale(1.08)}
 .trow span{font-size:var(--s4);font-weight:800;line-height:1.25}
 .trow.cur span{color:var(--mag)}
@@ -117,7 +116,6 @@ body.go .ico{display:flex}
 .carrow .tag{flex:none;width:340px;height:340px;margin-left:-24px;padding:32px;font-size:var(--s3);line-height:1.1}
 .venn{display:flex;justify-content:center;align-items:center;margin-top:16px}
 .vb{position:relative;width:520px;height:520px;border-radius:50%;display:flex;align-items:center;justify-content:center;text-align:center;padding:96px 88px;font-size:var(--s3);font-weight:800;line-height:1.2;margin:0 -44px}
-.vb:after{content:'';position:absolute;left:84px;bottom:-4px;width:64px;height:64px;background:inherit;clip-path:polygon(0 0,100% 0,0 100%);z-index:-1}
 .vb:nth-child(2){z-index:2}
 .kinds{display:flex;flex-direction:column;gap:40px}
 .kinds .kx{font-weight:400;margin-top:4px}
@@ -127,6 +125,9 @@ body.go .ico{display:flex}
 .hd.navy b{color:var(--mag);font-weight:800}
 .md.sup{font-weight:400}
 .md.sup b{font-weight:800}
+/* speech-bubble tail: a triangle whose base sits inside the circle, so it grows out of the bubble smoothly */
+.badge,.vb,.trow i{position:relative}
+.badge:after,.vb:after,.trow i:after{content:"";position:absolute;inset:-30%;background:inherit;clip-path:polygon(42.2% 79.3%,23.8% 65.2%,22.8% 80.2%);pointer-events:none}
 /* verse slides: booklet page style, no cards, centred, coloured headings (picked option A) */
 .sheet:not([style*="40px 48px"]):not([style*="var(--mag)"]):not([style*="var(--cyan)"]):not([style*="var(--yel)"]){background:none!important;padding:0 32px;text-align:center}
 .sheet:not([style*="40px 48px"]) .hd.navy{color:#0088C2}
