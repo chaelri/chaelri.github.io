@@ -68,7 +68,6 @@ b,.b{font-weight:800}
 .pray{background:#fff;border-radius:34px;padding:48px 64px}
 
 /* ---- app shell ---- */
-body.fs .bar{display:none}
 .layer{position:absolute;inset:0;overflow:hidden}
 #intro{z-index:40;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
 #intro .logo{width:720px;height:auto;opacity:0}
@@ -78,9 +77,9 @@ body.fs .bar{display:none}
 .btn.solid{background:var(--mag);border-color:var(--mag);color:#fff}
 #wash{z-index:60;pointer-events:none}
 #wash i{position:absolute;top:-210px;width:1500px;height:1500px;border-radius:50%;transform:translateX(-130%)}
-#hud{position:absolute;top:32px;right:32px;z-index:55;display:flex;gap:16px;transition:opacity .3s}
-#hud.idle{opacity:0}
-#hud button{font:800 23px var(--font);height:48px;padding:0 24px;border-radius:999px;border:2px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer}
+.ico{position:absolute;bottom:32px;z-index:55;width:56px;height:56px;border-radius:50%;border:0;background:#fff;box-shadow:0 2px 12px #0002;cursor:pointer;display:none;align-items:center;justify-content:center}
+body.go .ico{display:flex}
+.ico:hover{box-shadow:0 2px 12px #0005}
 #progress{position:absolute;left:0;bottom:0;height:8px;background:var(--mag);z-index:55;width:0;transition:width .5s cubic-bezier(.7,0,.2,1)}
 .panel{z-index:70;background:#fff;display:none}
 .panel.open{display:block}
@@ -113,7 +112,8 @@ body.fs .bar{display:none}
 <div id="slides"></div>
 
 <div id="progress"></div>
-<div id="hud" class="idle"><button id="hToc">Contents</button><button id="hBook">Booklet</button><button id="hFs">Full screen</button></div>
+<button id="hToc" class="ico" title="Contents (C)" aria-label="Contents" style="left:56px"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#231F20" stroke-width="2.5" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+<button id="hFs" class="ico" title="Full screen (F)" aria-label="Full screen" style="right:56px"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#231F20" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
 
 <div id="intro" class="layer">
   <div class="o c" id="ib1" style="width:640px;height:640px;left:-200px;top:-200px;opacity:0"></div>
@@ -125,7 +125,7 @@ body.fs .bar{display:none}
   <div class="acts" style="position:relative;z-index:2"><button class="btn solid" id="iBegin">Begin</button><button class="btn" id="iToc">Contents</button><button class="btn" id="iBook">Read the booklet</button></div>
 </div>
 
-<div id="toc" class="layer panel"><div class="top"><h2>Contents</h2><div class="acts"><button class="btn" data-close>Close</button></div></div><div class="body" id="tocBody"></div></div>
+<div id="toc" class="layer panel"><div class="top"><h2>Contents</h2><div class="acts"><button class="btn" id="tBook">Read the booklet</button><button class="btn" data-close>Close</button></div></div><div class="body" id="tocBody"></div></div>
 
 <div id="book" class="layer panel"><div class="top"><h2>Real Talk booklet</h2><div class="acts"><span class="pg" id="bpg" style="align-self:center;margin-right:16px"></span><a class="btn solid" href="Real-Talk.pdf" download>Download PDF</a><button class="btn" data-close>Close</button></div></div>
   <div class="rail" id="rail"></div><div class="stage2"><img id="bimg" alt=""></div><button class="nav l" id="bprev">&lsaquo;</button><button class="nav r" id="bnext">&rsaquo;</button></div>
@@ -185,7 +185,7 @@ async function go(n,force){ n=Math.max(0,Math.min(slides.length-1,n)); if(busy||
   if(newSec||force){busy=true;await wash(n>=cur?1:-1,()=>{setSlide(n);enter(n)});busy=false}
   else{setSlide(n);enter(n)}}
 async function start(n){ // from intro / panels into a slide
-  if(!started){started=true;busy=true;await wash(1,()=>{$('#intro').style.display='none';setSlide(n);enter(n)});busy=false;}
+  if(!started){started=true;busy=true;await wash(1,()=>{document.body.classList.add('go');$('#intro').style.display='none';setSlide(n);enter(n)});busy=false;}
   else go(n,true);}
 function closePanels(){$$('.panel').forEach(p=>p.classList.remove('open'))}
 function openPanel(id){closePanels();$(id).classList.add('open');}
@@ -212,7 +212,7 @@ function fs(){document.fullscreenElement?document.exitFullscreen():document.docu
 document.addEventListener('fullscreenchange',()=>{document.body.classList.toggle('fs',!!document.fullscreenElement);fit()});
 $('#hFs').onclick=fs;
 $('#hToc').onclick=$('#iToc').onclick=()=>openPanel('#toc');
-$('#hBook').onclick=$('#iBook').onclick=()=>{openPanel('#book');bookTo(bp)};
+$('#tBook').onclick=$('#iBook').onclick=()=>{openPanel('#book');bookTo(bp)};
 $('#iBegin').onclick=()=>start(0);
 $$('[data-close]').forEach(b=>b.onclick=closePanels);
 $('#bprev').onclick=()=>bookTo(bp-1);$('#bnext').onclick=()=>bookTo(bp+1);
@@ -231,11 +231,10 @@ addEventListener('keydown',e=>{if(e.target.matches('input,textarea'))return;cons
 $('#slides').addEventListener('click',e=>{if(!started)return;const r=view.getBoundingClientRect();go(e.clientX-r.left>r.width*.3?cur+1:cur-1)});
 let tx=null;view.addEventListener('touchstart',e=>tx=e.touches[0].clientX,{passive:true});
 view.addEventListener('touchend',e=>{if(tx==null||!started)return;const d=e.changedTouches[0].clientX-tx;if(Math.abs(d)>40)go(d<0?cur+1:cur-1);tx=null});
-let idle;function wake(){$('#hud').classList.remove('idle');clearTimeout(idle);idle=setTimeout(()=>{if(started){$('#hud').classList.add('idle');0}},2400)}
-view.addEventListener('mousemove',wake);view.addEventListener('touchstart',wake,{passive:true});
+function wake(){}
 addEventListener('resize',fit);fit();bookInit();
 load().then(()=>{const h=parseInt(location.hash.slice(1));
-  if(h>0&&h<=slides.length){started=true;$('#intro').style.display='none';setSlide(h-1);enter(h-1);wake()}else playIntro()});
+  if(h>0&&h<=slides.length){started=true;document.body.classList.add('go');$('#intro').style.display='none';setSlide(h-1);enter(h-1);wake()}else playIntro()});
 </script>
 </body>
 </html>
