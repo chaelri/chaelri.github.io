@@ -38,9 +38,9 @@ h1,h2,h3,p{font-weight:600}
 .ink{color:var(--ink)}.navy{color:var(--navy)}.mag{color:var(--mag)}.white{color:#fff}
 .it{font-style:italic;font-weight:400}
 b,.b{font-weight:800}
-.ref{font-size:var(--s4);font-weight:800;margin:0 0 8px}
+.ref{font-size:var(--s3);font-weight:800;margin:0 0 16px}
 .verse{font-size:var(--s3);font-style:italic;font-weight:400;line-height:1.35}
-.verse sup{font-size:.55em;font-style:normal;font-weight:800;color:var(--mag)}
+.verse sup{font-size:.72em;font-style:normal;font-weight:800;color:var(--mag)}
 .center{text-align:center;align-items:center}
 .stack>*+*{margin-top:24px}
 .stack-l>*+*{margin-top:40px}
@@ -108,6 +108,10 @@ body.go .ico{display:flex}
 
 .bl{display:flex;gap:24px;font-weight:400;margin-bottom:16px}.bl span:first-child{flex:none}
 .bl b{font-weight:800}
+.ncols{display:grid;grid-template-columns:1fr 1fr;gap:32px 80px}
+.nit{display:flex;gap:32px;align-items:baseline}
+.nit b{flex:none;width:88px;text-align:right;font-size:99px;font-weight:900;line-height:1;color:var(--mag)}
+.ref2{font-weight:800;color:var(--mag);white-space:nowrap}
 /* verse slides: booklet page style, no cards, centred, coloured headings (picked option A) */
 .sheet:not([style*="40px 48px"]):not([style*="var(--mag)"]):not([style*="var(--cyan)"]):not([style*="var(--yel)"]){background:none!important;padding:0 32px;text-align:center}
 .sheet:not([style*="40px 48px"]) .hd.navy{color:#0088C2}
@@ -130,7 +134,7 @@ body.go .ico{display:flex}
   <div class="o m" id="ib2" style="width:480px;height:480px;right:-120px;top:-160px;opacity:0"></div>
   <div class="o y" id="ib3" style="width:360px;height:360px;right:160px;bottom:-140px;opacity:0"></div>
   <div class="o m" id="ib4" style="width:280px;height:280px;left:120px;bottom:-100px;opacity:0"></div>
-  <img class="logo" src="logo.png" alt="Real Talk" style="position:relative;z-index:2">
+  <img class="logo" src="logo.svg" alt="Real Talk" style="position:relative;z-index:2">
   <p class="sub" style="position:relative;z-index:2">A simple booklet of simple truths</p>
   <div class="acts" style="position:relative;z-index:2"><button class="btn solid" id="iBegin">Begin</button><button class="btn" id="iToc">Contents</button><button class="btn" id="iBook">Read the booklet</button></div>
 </div>
