@@ -47,7 +47,7 @@ b,.b{font-weight:800}
 
 /* round badge with text centred */
 .badge{display:flex;align-items:center;justify-content:center;text-align:center;border-radius:50%;color:#fff;font-weight:900;line-height:1.05}
-.badge.m{background:var(--mag)}.badge.c{background:var(--cyan);color:var(--ink)}.badge.y{background:var(--yel);color:var(--ink)}.badge.n{background:var(--navy)}.badge.g{background:var(--green)}
+.badge.m{background:var(--mag)}.badge.c{background:var(--cyan);color:var(--ink)}.badge.y{background:var(--yel);color:var(--ink)}.badge.r{background:#F73F52}.badge.n{background:var(--navy)}.badge.g{background:var(--green)}
 .row{display:flex;align-items:center;gap:40px}
 .q-row{display:flex;align-items:center;gap:40px}
 .q-row .badge{flex:none;width:96px;height:96px;font-size:var(--s2)}
@@ -89,17 +89,12 @@ body.fs .bar{display:none}
 .panel .top .acts{display:flex;gap:16px}
 .panel .top .btn{height:48px;padding:0 24px}
 /* contents */
-#toc .body{position:absolute;left:64px;right:64px;top:128px;bottom:48px;overflow:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:40px;align-content:start}
-.sec{border-radius:34px;padding:40px;color:var(--ink)}
-.sec.c0{background:#FFE6F4}.sec.c1{background:#DDF3FD}.sec.c2{background:#FFFBC2}
-.sec h3{font-size:var(--s3);font-weight:900;margin-bottom:8px}
-.sec .st{font-size:var(--s4);font-weight:600;margin-bottom:24px}
-.sec a{display:flex;gap:16px;align-items:baseline;font-size:var(--s4);font-weight:600;line-height:1.3;padding:8px 0;color:var(--ink);text-decoration:none;cursor:pointer}
-.sec a b{flex:none;width:40px;color:var(--mag);font-weight:800}
-.sec a:hover{text-decoration:underline}
-.sec.wide{grid-column:span 2}.sec.wide .lst{columns:2;column-gap:40px}.sec a{break-inside:avoid}
-.sec.soon{opacity:.6}
-.sec.soon .st{margin:0}
+#toc .body{position:absolute;left:0;right:0;top:128px;bottom:48px;overflow:auto;display:flex;flex-direction:column;gap:16px;align-items:center;justify-content:center}
+.trow{display:flex;align-items:center;gap:40px;width:1100px;height:96px;cursor:pointer;color:var(--ink);text-decoration:none}
+.trow .badge{flex:none;width:96px;height:96px;font-size:var(--s2);font-style:normal}
+.trow span{font-size:var(--s2);font-weight:800;letter-spacing:-.01em;line-height:1.05}
+.trow small{display:block;font-size:var(--s4);font-weight:800;color:var(--mag);margin-bottom:4px}
+.trow:hover span{text-decoration:underline}
 /* booklet viewer */
 #book .stage2{position:absolute;left:272px;right:64px;top:128px;bottom:48px;display:flex;align-items:center;justify-content:center;background:#F4F4F4;border-radius:34px;overflow:hidden}
 #book .stage2 img{max-width:100%;max-height:100%;object-fit:contain;display:block}
@@ -152,13 +147,13 @@ body.fs .bar{display:none}
 <script src="/tlw.js"></script>
 <script>
 const SECTIONS=[
- {id:'intro',title:'Introduction',sub:'Welcome and how to use this booklet',file:'slides/intro.html'},
- {id:'s1',title:'Session 1',sub:'What is the most important decision you can make in your life?',file:'slides/session1.html'},
- {id:'s2',title:'Session 2',sub:'What does Jesus require of us? The Lordship of Jesus',file:'slides/session2.html',soon:true},
- {id:'s3',title:'Session 3',sub:'Who drives your life? The Power of the Holy Spirit',file:'slides/session3.html',soon:true},
- {id:'s4',title:'Session 4',file:'slides/session4.html',soon:true},
- {id:'s5',title:'Session 5',file:'slides/session5.html',soon:true},
- {id:'s6',title:'Session 6',file:'slides/session6.html',soon:true}];
+ {id:'intro',num:'',title:'Welcome',file:'slides/intro.html'},
+ {id:'s1',num:'1',title:'The most important decision',file:'slides/session1.html'},
+ {id:'s2',num:'2',title:'The Lordship of Jesus',file:'slides/session2.html'},
+ {id:'s3',num:'3',title:'The Power of the Holy Spirit',file:'slides/session3.html'},
+ {id:'s4',num:'4',title:'Assurance of Salvation',file:'slides/session4.html'},
+ {id:'s5',num:'5',title:'Baptism',file:'slides/session5.html'},
+ {id:'s6',num:'6',title:'Spiritual Disciplines',file:'slides/session6.html'}];
 const BOOK_PAGES=18;
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const stage=$('#stage'), view=$('#view'), host=$('#slides');
@@ -175,11 +170,11 @@ async function load(){
   buildToc();
 }
 function buildToc(){
-  const b=$('#tocBody');b.innerHTML='';
-  SECTIONS.forEach((sec,k)=>{const box=document.createElement('div');box.className='sec c'+(k%3)+(sec.soon?' soon':'');
-    box.innerHTML=`<h3>${sec.title}</h3>`+(sec.sub?`<p class="st">${sec.sub}</p>`:'')+(sec.soon?'<p class="st">Coming soon</p>':'');
-    if(!sec.soon){const l=document.createElement('div');l.className='lst';let c=0;slides.forEach((s,i)=>{if(s.dataset.sec!==sec.id)return;c++;const a=document.createElement('a');a.innerHTML=`<b>${i+1}</b><span>${s.dataset.n}</span>`;a.onclick=()=>{closePanels();start(i)};l.appendChild(a)});if(c>10)box.classList.add('wide');box.appendChild(l)}
-    b.appendChild(box)});
+  const b=$('#tocBody');b.innerHTML='';const cols=['m','c','y','g'];
+  SECTIONS.forEach((sec,k)=>{const first=slides.findIndex(s=>s.dataset.sec===sec.id);if(first<0)return;
+    const a=document.createElement('a');a.className='trow';
+    a.innerHTML=`<i class="badge ${cols[k%4]}">${sec.num||'&#9679;'}</i><span>${sec.num?`<small>Session ${sec.num}</small>`:'<small>Start</small>'}${sec.title}</span>`;
+    a.onclick=()=>{closePanels();start(first)};b.appendChild(a)});
 }
 function setSlide(n){cur=n;slides.forEach((s,j)=>s.classList.toggle('on',j===n));
   slides.forEach(s=>s.querySelectorAll('.count').forEach(c=>c.remove()));
