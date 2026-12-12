@@ -76,7 +76,7 @@ b,.b{font-weight:800}
 .btn{font:800 23px var(--font);height:64px;padding:0 40px;border-radius:999px;border:2px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
 .btn.solid{background:var(--mag);border-color:var(--mag);color:#fff}
 #wash{z-index:60;pointer-events:none}
-#wash i{position:absolute;top:-210px;width:1500px;height:1500px;border-radius:50%;transform:translateX(-130%)}
+#wash i{position:absolute;top:-210px;width:1500px;height:1500px;border-radius:50%;transform:translateX(-260%)}
 .ico{position:absolute;bottom:32px;z-index:55;width:56px;height:56px;border-radius:50%;border:0;background:#fff;box-shadow:0 2px 12px #0002;cursor:pointer;display:none;align-items:center;justify-content:center}
 body.go .ico{display:flex}
 .ico:hover{box-shadow:0 2px 12px #0005}
@@ -175,11 +175,11 @@ function enter(n){const s=slides[n];
   s.querySelectorAll('.o').forEach((o,i)=>o.animate([{transform:'scale(.7)',opacity:0},{transform:'scale(1)',opacity:1}],{duration:700,delay:80*i,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'}));
   [...s.children].filter(e=>!e.classList.contains('o')&&!e.classList.contains('count')).forEach((e,i)=>e.animate([{transform:'translateY(24px)',opacity:0},{transform:'none',opacity:1}],{duration:560,delay:120+70*i,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'}));}
 async function wash(dir,mid){ // sweeping bubbles cover the screen, swap while covered, sweep away
-  const bs=$$('#wash i'), f=dir>=0?-130:130, t=dir>=0?130:-130;
+  const bs=$$('#wash i'), f=dir>=0?-260:260, t=dir>=0?260:-260;
   const anims=bs.map((b,i)=>{b.style.left=(-270+i*480)+'px';
     return b.animate([{transform:`translateX(${f}%)`},{transform:'translateX(0)',offset:.46},{transform:'translateX(0)',offset:.54},{transform:`translateX(${t}%)`}],
       {duration:1100,delay:i*90,easing:'cubic-bezier(.65,0,.35,1)',fill:'both'})});
-  await wait(560+90*2);mid();await Promise.all(anims.map(a=>a.finished));anims.forEach(a=>a.cancel());bs.forEach(b=>b.style.transform='translateX(-130%)');}
+  await wait(560+90*2);mid();await Promise.all(anims.map(a=>a.finished));anims.forEach(a=>a.cancel());bs.forEach(b=>b.style.transform='translateX(-260%)');}
 async function go(n,force){ n=Math.max(0,Math.min(slides.length-1,n)); if(busy||n===cur)return;
   const newSec=slides[n].dataset.sec!==slides[cur].dataset.sec;
   if(newSec||force){busy=true;await wash(n>=cur?1:-1,()=>{setSlide(n);enter(n)});busy=false}
