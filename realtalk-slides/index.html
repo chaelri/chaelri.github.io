@@ -109,11 +109,12 @@ body.go .ico{display:flex}
 .bl b{font-weight:800}
 .ncols{display:grid;grid-template-columns:1fr 1fr;gap:32px 80px}
 .nit{display:flex;gap:32px;align-items:baseline}
-.nit b{flex:none;width:88px;text-align:right;font-size:99px;font-weight:900;line-height:1;color:var(--mag)}
+.nit>b{flex:none;width:88px;text-align:right;font-size:99px;font-weight:900;line-height:1;color:var(--mag)}
+.nit p b{font-size:inherit;width:auto;text-align:left;color:var(--mag);font-weight:900;line-height:inherit}
 .ref2{font-weight:800;color:var(--mag);white-space:nowrap}
 .carrow{display:flex;align-items:center}
 .carrow .car{width:470px;height:auto;display:block;flex:none}
-.carrow .tag{flex:none;width:340px;height:340px;margin-left:-24px;padding:32px;font-size:var(--s3);line-height:1.1}
+.carrow .tag{flex:none;width:340px;height:340px;margin-left:8px;padding:32px;font-size:var(--s3);line-height:1.1}
 .venn{display:flex;justify-content:center;align-items:center;margin-top:16px}
 .vb{position:relative;width:520px;height:520px;border-radius:50%;display:flex;align-items:center;justify-content:center;text-align:center;padding:96px 88px;font-size:var(--s3);font-weight:800;line-height:1.2;margin:0 -44px}
 .vb:nth-child(2){z-index:2}
@@ -128,6 +129,7 @@ body.go .ico{display:flex}
 /* speech-bubble tail: a triangle whose base sits inside the circle, so it grows out of the bubble smoothly */
 .badge,.vb,.trow i{position:relative}
 .badge:after,.vb:after,.trow i:after{content:"";position:absolute;inset:-30%;background:inherit;clip-path:polygon(42.2% 79.3%,23.8% 65.2%,22.8% 80.2%);pointer-events:none}
+mark{background:#FFF200;color:inherit;padding:.02em .14em;border-radius:8px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 /* verse slides: booklet page style, no cards, centred, coloured headings (picked option A) */
 .sheet:not([style*="40px 48px"]):not([style*="var(--mag)"]):not([style*="var(--cyan)"]):not([style*="var(--yel)"]){background:none!important;padding:0 32px;text-align:center}
 .sheet:not([style*="40px 48px"]) .hd.navy{color:#0088C2}
