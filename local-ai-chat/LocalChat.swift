@@ -56,6 +56,68 @@ struct Chat: Codable, Identifiable { var id = UUID(); var title: String = "New c
         process.standardOutput = FileHandle.nullDevice; process.standardError = FileHandle.nullDevice
         try process.run(); server = process
     }
+    private var projectRoot: URL { home.appendingPathComponent("chaelri.github.io", isDirectory: true) }
+    private func isDesignQuestion(_ text: String) -> Bool {
+        let terms = ["design", "contrast", "palette", "color", "colour", "typography", "font", "spacing", "layout", "wcag", "hex", "maganda", "gandahan"]
+        let lower = text.lowercased()
+        return terms.contains { lower.contains($0) }
+    }
+    private func designGuidance(for text: String) -> String? {
+        let path = projectRoot.appendingPathComponent(".claude/skills/charlie-design/SKILL.md")
+        guard let skill = try? String(contentsOf: path, encoding: .utf8) else { return nil }
+        let lower = text.lowercased()
+        var sections = ["0.", "3.", "4.", "6."]
+        if ["color", "colour", "palette", "contrast", "hex"].contains(where: lower.contains) { sections.append("1.") }
+        if ["font", "type", "typography"].contains(where: lower.contains) { sections.append("2.") }
+        if ["shape", "radius", "glass"].contains(where: lower.contains) { sections.append("7.") }
+        let chunks = skill.components(separatedBy: "\n## ")
+        let chosen = chunks.filter { chunk in sections.contains { chunk.hasPrefix($0) } }
+        let guidance = chosen.map { chunk -> String in
+            let lines = chunk.components(separatedBy: "\n").filter { !$0.isEmpty }
+            return lines.prefix(7).joined(separator: "\n")
+        }.joined(separator: "\n\n")
+        return String(guidance.prefix(5000))
+    }
+    private func checkedContrast(_ text: String) -> String? {
+        let lower = text.lowercased()
+        guard ["contrast", "palette", "wcag", "color", "colour", "hex"].contains(where: lower.contains),
+              let regex = try? NSRegularExpression(pattern: #"(?i)(?<![0-9a-f])#(?:[0-9a-f]{6}|[0-9a-f]{3})(?![0-9a-f])"#) else { return nil }
+        let matches = regex.matches(in: text, range: NSRange(text.startIndex..., in: text))
+        var colors: [String] = []
+        for match in matches { if let r = Range(match.range, in: text) { let raw = String(text[r]).uppercased(); let color = raw.count == 4 ? "#" + raw.dropFirst().map { "\($0)\($0)" }.joined() : raw; if !colors.contains(color) { colors.append(color) } } }
+        guard colors.count >= 2 else { return nil }
+        guard colors.count <= 6 else { return "Please send up to six hex colours at once so I can check each pair." }
+        let checker = projectRoot.appendingPathComponent(".claude/skills/charlie-design/contrast.py").path
+        guard FileManager.default.fileExists(atPath: checker) else { return "I couldn’t find your contrast checker, so I can’t calculate this yet." }
+        var results: [String] = []
+        for i in 0..<(colors.count - 1) {
+            for j in (i + 1)..<colors.count {
+                let process = Process(); let pipe = Pipe(); process.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
+                process.arguments = [checker, "--pair", colors[i], colors[j], "--offline"]
+                process.standardOutput = pipe; process.standardError = pipe
+                do { try process.run(); process.waitUntilExit() } catch { return "I couldn’t run your contrast checker: \(error.localizedDescription)" }
+                let result = String(data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                guard process.terminationStatus == 0 || process.terminationStatus == 1, !result.isEmpty else { return "The contrast checker couldn’t complete this calculation." }
+                let compact = result.replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression).replacingOccurrences(of: "pair ", with: "")
+                results.append("- **\(compact)**")
+            }
+        }
+        return "**Contrast check**\n\n" + results.joined(separator: "\n") + "\n\nAA requires 4.5:1 for normal text or 3:1 for large text. Results are calculated by your design skill’s checker; each pair is checked regardless of which colour is foreground."
+    }
+    private func designRuleAnswer(_ text: String) -> String? {
+        let lower = text.lowercased()
+        guard lower.contains("rule") || lower.contains("standard") || lower.contains("requirement") else { return nil }
+        let marker: String
+        if lower.contains("spacing") || lower.contains("gap") || lower.contains("padding") { marker = "Spacing is strict." }
+        else if lower.contains("contrast") { marker = "Contrast & accessibility" }
+        else if lower.contains("font") || lower.contains("type size") { marker = "One ratio for everything" }
+        else { return nil }
+        let file = projectRoot.appendingPathComponent(".claude/skills/charlie-design/SKILL.md")
+        guard let skill = try? String(contentsOf: file, encoding: .utf8),
+              let line = skill.components(separatedBy: "\n").first(where: { $0.localizedCaseInsensitiveContains(marker) }) else { return nil }
+        let excerpt = line.replacingOccurrences(of: #"^[0-9]+\.\s*"#, with: "", options: .regularExpression).replacingOccurrences(of: #"^-\s*"#, with: "", options: .regularExpression)
+        return "**From your design skill**\n\n" + excerpt
+    }
     func send() {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !busy, let id = selected, let index = chats.firstIndex(where: { $0.id == id }) else { return }
@@ -74,8 +136,22 @@ struct Chat: Codable, Identifiable { var id = UUID(); var title: String = "New c
             }
             chats[index].messages.append(Message(role: "assistant", content: response)); save(); return
         }
+        if let contrast = checkedContrast(text) {
+            chats[index].messages.append(Message(role: "assistant", content: contrast)); save(); return
+        }
+        if let rule = designRuleAnswer(text) {
+            chats[index].messages.append(Message(role: "assistant", content: rule)); save(); return
+        }
         save(); busy = true; started = Date(); status = "Starting local AI…"
-        var history = Array(chats[index].messages.filter { $0.role == "user" || $0.role == "assistant" }.suffix(12)).map { ["role": $0.role, "content": $0.content] }
+        var history = Array(chats[index].messages.filter { $0.role == "user" || $0.role == "assistant" }.suffix(8)).map { message in ["role": message.role, "content": message.role == "assistant" && message.content.count > 500 ? String(message.content.prefix(500)) + "…" : message.content] }
+        let greeting = text.range(of: #"(?i)^\s*(?:hi|hello|hey|good morning|good afternoon|good evening)[!.,\s]*$"#, options: .regularExpression) != nil
+        let arithmetic = text.range(of: #"^\s*[0-9.]+\s*[+*/×÷−-]\s*[0-9.]+\s*[=?]?\s*$"#, options: .regularExpression) != nil
+        if greeting || arithmetic { history = [["role": "user", "content": text]] }
+        if isDesignQuestion(text), let guidance = designGuidance(for: text) {
+            history.insert(["role": "system", "content": "Answer in English. Follow these excerpts from Charlie's actual design skill. If a rule is not present, say you do not know. Do not claim you ran a design audit or a contrast checker unless given an actual result.\n\n" + guidance], at: 0)
+        } else {
+            history.insert(["role": "system", "content": "Reply in English. Answer the user’s most recent message directly, even if it changes subject. Be concise and honest about your capabilities. You are a local chat assistant without access to the user's apps or files unless a tool result is provided."], at: 0)
+        }
         if !memories.isEmpty {
             let facts = memories.map { "- \($0.text)" }.joined(separator: "\n")
             history.insert(["role": "system", "content": "These are facts the user explicitly asked you to remember, written from the user's perspective. Use them when relevant. Do not invent memories. Saved facts:\n\(facts)"], at: 0)
@@ -93,7 +169,7 @@ struct Chat: Codable, Identifiable { var id = UUID(); var title: String = "New c
                 status = "Thinking…"
                 var request = URLRequest(url: URL(string:"http://127.0.0.1:18080/v1/chat/completions")!)
                 request.httpMethod = "POST"; request.setValue("application/json", forHTTPHeaderField: "Content-Type"); request.timeoutInterval = 120
-                request.httpBody = try JSONSerialization.data(withJSONObject: ["model":"Qwen3.5-0.8B-MLX-4bit", "messages": history, "max_tokens":512, "temperature":0.5, "chat_template_kwargs":["enable_thinking":false]])
+                request.httpBody = try JSONSerialization.data(withJSONObject: ["model":"Qwen3.5-0.8B-MLX-4bit", "messages": history, "max_tokens":256, "temperature":0.5, "chat_template_kwargs":["enable_thinking":false]])
                 let (data, response) = try await URLSession.shared.data(for: request)
                 guard (response as? HTTPURLResponse)?.statusCode == 200, let object = try JSONSerialization.jsonObject(with: data) as? [String: Any], let choices = object["choices"] as? [[String: Any]], let message = choices.first?["message"] as? [String: Any], let answer = message["content"] as? String, !answer.isEmpty else { throw NSError(domain: "Local Chat", code: 4, userInfo: [NSLocalizedDescriptionKey: "The local AI could not complete that response. It may have stopped to protect your Mac."]) }
                 let usage = object["usage"] as? [String: Any] ?? [:]
@@ -227,7 +303,7 @@ struct ContentView: View {
                     }.padding(24).frame(maxWidth: .infinity, alignment: .leading) }
                     .onChange(of: store.current?.messages.count ?? 0) { _, _ in if let last = store.current?.messages.last { withAnimation { proxy.scrollTo(last.id, anchor: .bottom) } } }
                 }
-                HStack(alignment:.bottom, spacing: 12) {
+                HStack(alignment:.center, spacing: 12) {
                     TextField("Message local AI…", text: $store.draft, axis: .vertical).textFieldStyle(.plain).font(.system(size: 16, design:.monospaced)).lineLimit(1...5).focused($focused).onSubmit { store.send() }
                     Button(action: store.send) { Image(systemName: "arrow.up").font(.system(size: 15, weight: .bold)).frame(width: 32, height: 32).background(Color(red:0.48,green:0.68,blue:0.93)).foregroundStyle(Color.black).clipShape(Circle()) }.buttonStyle(.plain).disabled(store.busy || store.draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
                 }.padding(16).background(Color.white.opacity(0.12)).cornerRadius(21).padding(24)
@@ -243,6 +319,9 @@ struct ContentView: View {
 }
 final class AppDelegate: NSObject, NSApplicationDelegate {
     weak var store: ChatStore?
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        if let url = Bundle.main.url(forResource: "AppIcon", withExtension: "icns"), let icon = NSImage(contentsOf: url) { NSApp.applicationIconImage = icon }
+    }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
     func applicationWillTerminate(_ notification: Notification) { MainActor.assumeIsolated { store?.shutdown() } }
 }
