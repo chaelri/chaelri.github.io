@@ -1815,6 +1815,8 @@ final class Coding: ObservableObject {
     @Published var remoteAwake = AlwaysOn.state()
     @Published var remoteLid = AlwaysOn.lid()   // pmset disablesleep: keeps running with the lid closed
     @Published var lidClosed = AlwaysOn.lidClosed()
+    @Published var lidSaver = UserDefaults.standard.bool(forKey: "islandLidSaver")   // lid closed on battery: Low Power Mode, and sleep after 5 idle minutes
+    var saverLowPower = false, saverIdleSince: Date? = nil, saverSlept = false
     @Published var remoteQR: NSImage?
     @Published var remoteAsking = false   // a phone said hello on a channel not yet allowed
     @Published var remoteApproved = Remote.shared.approved
@@ -3778,7 +3780,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 self.readLive()
                 self.refreshHistory()
             }
-            if ticks % 4 == 0 { let c = AlwaysOn.lidClosed(); if self.model.lidClosed != c { self.model.lidClosed = c }; self.publishRemote() }
+            if ticks % 4 == 0 { let c = AlwaysOn.lidClosed(); if self.model.lidClosed != c { self.model.lidClosed = c }; self.lidSaverStep(); self.publishRemote() }
             if ticks % 20 == 0 { let l = AlwaysOn.lid(); if self.model.remoteLid != l { self.model.remoteLid = l } }
             if ticks % 240 == 0 { self.model.remoteAwake = AlwaysOn.state(); self.model.remoteLid = AlwaysOn.lid() }
             ticks += 1
@@ -3813,7 +3815,14 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             model.awayTicks = !over && !model.shut && !busy ? model.awayTicks + 1 : 0
             if model.awayTicks >= 1 { model.peeking = false; model.shut = true }
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { self.model.shown = true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+            self.model.shown = true
+            let openRequest = blingDir + "/open-chat-once"
+            if FileManager.default.fileExists(atPath: openRequest) {
+                try? FileManager.default.removeItem(atPath: openRequest)
+                self.toggleFullKey()
+            }
+        }
     }
 
     var readHistory: Date?   // modification date of the transcript last parsed
@@ -4195,6 +4204,10 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             AlwaysOn.toggle()
             DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in self?.model.remoteAwake = AlwaysOn.state(); self?.model.remoteLid = AlwaysOn.lid() }
         case "sleep": AlwaysOn.command("sleep")
+        case "saver":
+            model.lidSaver.toggle()
+            UserDefaults.standard.set(model.lidSaver, forKey: "islandLidSaver")
+            lidSaverStep()
         case "off": if r.on { RemoteUI.power?() }
         default: break
         }
@@ -4318,7 +4331,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                          "options": (q["options"] as? [[String: Any]] ?? []).compactMap { $0["label"] as? String }] }]
         }
         notifyRemote(asks)
-        r.put("state", ["approved": true, "on": true, "vapid": WebPush.publicKey, "push": WebPush.subscription != nil, "beat": Int(Date().timeIntervalSince1970 / 60), "awake": model.remoteAwake, "lid": model.remoteLid, "clam": model.lidClosed, "battery": model.battery, "charging": model.charging,
+        r.put("state", ["approved": true, "on": true, "vapid": WebPush.publicKey, "push": WebPush.subscription != nil, "beat": Int(Date().timeIntervalSince1970 / 60), "awake": model.remoteAwake, "lid": model.remoteLid, "clam": model.lidClosed, "saver": model.lidSaver, "battery": model.battery, "charging": model.charging,
                         "chats": model.live.filter { model.hidden[$0.id] == nil }.map {
                             ["id": $0.id, "name": $0.name, "state": $0.state, "detail": $0.detail, "shells": $0.shells ?? 0, "jobs": ($0.jobs ?? []).map { ["age": shellAge($0.secs), "what": shellSummary($0.cmd), "cmd": $0.cmd] }, "ctx": contextTokens($0.transcript), "tlw": tlwLink(for: tlwPids($0.id, $0.pids)) ?? "", "tlwTitle": tlwPage(for: tlwPids($0.id, $0.pids))?.title ?? ""] } + codexRow(),
                         "codexModel": CodexCLI.modelLabel,
@@ -4939,6 +4952,19 @@ final class Remote: NSObject, URLSessionDataDelegate {
         guard done === task else { return }
         task = nil
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in if self?.task == nil { self?.listen() } }
+    }
+}
+
+extension CodingDelegate {
+    // Lid closed on battery with the saver on: Low Power Mode, and let the Mac sleep once no chat has worked for 5 minutes.
+    func lidSaverStep() {
+        let m = model
+        let active = m.lidSaver && m.lidClosed && !m.charging
+        if active != m.saverLowPower { m.saverLowPower = active; AlwaysOn.command(active ? "lowpower1" : "lowpower0") }
+        guard active else { m.saverIdleSince = nil; m.saverSlept = false; return }
+        if m.live.contains(where: { $0.state == "working" || ($0.shells ?? 0) > 0 }) { m.saverIdleSince = nil; return }
+        let since = m.saverIdleSince ?? Date(); m.saverIdleSince = since
+        if !m.saverSlept, Date().timeIntervalSince(since) > 300 { m.saverSlept = true; AlwaysOn.command("sleep") }
     }
 }
 

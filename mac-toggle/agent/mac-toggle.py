@@ -505,6 +505,9 @@ def do_action(cmd):
         if lid_awake():
             sh([PMSET, "-a", "disablesleep", "0"])
         sh([PMSET, "sleepnow"])
+    elif cmd in ("lowpower1", "lowpower0"):
+        # Island "lid saver": Low Power Mode on battery while the lid is closed.
+        sh([PMSET, "-b", "lowpowermode", cmd[-1]])
     elif cmd == "refresh":
         pass                                                   # publish handles it
     else:

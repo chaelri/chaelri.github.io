@@ -366,6 +366,7 @@ body.codex{--o:#7DB5FF;background:radial-gradient(80% 40% at 50% 0%,rgba(125,181
   <h2>MacBook Pro</h2>
   <button class="sw" id="peekOpen"><span class="t">Screen Peek<i>See your Mac screen while this view is open</i></span><span class="ch">›</span></button>
   <button class="sw" id="awake"><span class="t">Always On<i>Keeps the Mac on, even with the lid closed</i></span><span class="tg" id="awakeTg"></span></button>
+  <button class="sw" id="saver"><span class="t">Lid saver<i>Lid closed on battery: Low Power Mode, sleeps after 5 idle minutes</i></span><span class="tg" id="saverTg"></span></button>
   <button class="sw" id="notify"><span class="t">Notifications<i id="notifyInfo">When a chat finishes or needs you</i></span><span class="tg" id="notifyTg"></span></button>
   <p class="cap" id="macInfo"></p>
   <button class="off" id="sleepMac">Put Mac to sleep</button>
@@ -554,6 +555,7 @@ function render() {
   }
   $("macPill").setAttribute("aria-label", stale ? "Mac offline" : st.awake ? "Mac, Always On" : "Mac");
   $("awakeTg").classList.toggle("on", !!st.awake);
+  $("saverTg").classList.toggle("on", !!st.saver);
   $("notifyTg").classList.toggle("on", !!st.push);
   $("macInfo").textContent = (stale ? "Mac is off or asleep"
       : st.clam ? (st.lid ? "Lid closed, Mac still on" : "Lid closed, Mac about to sleep")
@@ -1073,6 +1075,7 @@ $("sleepMac").onclick = () => {
 };
 $("macPill").onclick = () => $("sheet").classList.remove("hide");
 $("sheet").onclick = e => { if (e.target.id === "sheet") $("sheet").classList.add("hide"); };
+$("saver").onclick = () => { send("saver"); $("saverTg").classList.toggle("on"); };
 $("awake").onclick = () => { send("awake"); $("awakeTg").classList.toggle("on"); };
 $("kill").onclick = () => { send("off"); $("sheet").classList.add("hide"); };
 const ta = $("text");
