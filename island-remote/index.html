@@ -371,8 +371,6 @@ body.codex{--o:#7DB5FF;background:radial-gradient(80% 40% at 50% 0%,rgba(125,181
   <p class="cap" id="macInfo"></p>
   <button class="off" id="sleepMac">Put Mac to sleep</button>
   <p class="cap">Turns Always On off, then sleeps the Mac, even with the lid closed. Open the lid to wake it.</p>
-  <button class="off" id="kill">Turn remote off</button>
-  <p class="cap">Turning it off cuts the phone link until you turn it on again at the Mac.</p>
 </div></div>
 
 <script>
@@ -1077,7 +1075,6 @@ $("macPill").onclick = () => $("sheet").classList.remove("hide");
 $("sheet").onclick = e => { if (e.target.id === "sheet") $("sheet").classList.add("hide"); };
 $("saver").onclick = () => { send("saver"); $("saverTg").classList.toggle("on"); };
 $("awake").onclick = () => { send("awake"); $("awakeTg").classList.toggle("on"); };
-$("kill").onclick = () => { send("off"); $("sheet").classList.add("hide"); };
 const ta = $("text");
 if (window.visualViewport) visualViewport.onresize = () => document.body.classList.toggle("kb", visualViewport.height < innerHeight - 120);
 // Past 3 lines the reply opens full screen; Close keeps the draft.
