@@ -105,6 +105,12 @@ body.go .ico{display:flex}
 #book .nav{position:absolute;top:50%;margin-top:-32px;width:64px;height:64px;border-radius:50%;border:0;background:var(--mag);color:#fff;font:900 38px var(--font);cursor:pointer;z-index:2}
 #book .nav.l{left:304px}#book .nav.r{right:96px}
 #book .pg{font-size:var(--s4);font-weight:800}
+
+/* verse slides: booklet page style, no cards, centred, coloured headings (picked option A) */
+.sheet:not([style*="40px 48px"]):not([style*="var(--mag)"]):not([style*="var(--cyan)"]):not([style*="var(--yel)"]){background:none!important;padding:0 32px;text-align:center}
+.sheet:not([style*="40px 48px"]) .hd.navy{color:#0088C2}
+.two>.sheet:nth-child(2):not([style*="40px 48px"]) .hd.navy{color:#008F45}
+.s>div[style*="max-width:1632px"]{text-align:center}
 </style>
 </head>
 <body>
