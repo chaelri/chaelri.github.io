@@ -1815,8 +1815,8 @@ final class Coding: ObservableObject {
     @Published var remoteAwake = AlwaysOn.state()
     @Published var remoteLid = AlwaysOn.lid()   // pmset disablesleep: keeps running with the lid closed
     @Published var lidClosed = AlwaysOn.lidClosed()
-    @Published var lidSaver = UserDefaults.standard.bool(forKey: "islandLidSaver")   // lid closed on battery: Low Power Mode, and sleep after 5 idle minutes
-    var saverLowPower = false, saverIdleSince: Date? = nil, saverSlept = false
+    @Published var lidSaver = UserDefaults.standard.bool(forKey: "islandLidSaver")   // lid closed on battery: Low Power Mode
+    var saverLowPower = false
     @Published var remoteQR: NSImage?
     @Published var remoteAsking = false   // a phone said hello on a channel not yet allowed
     @Published var remoteApproved = Remote.shared.approved
@@ -4956,15 +4956,11 @@ final class Remote: NSObject, URLSessionDataDelegate {
 }
 
 extension CodingDelegate {
-    // Lid closed on battery with the saver on: Low Power Mode, and let the Mac sleep once no chat has worked for 5 minutes.
+    // Lid closed on battery with the saver on: Low Power Mode only. Never sleeps, so the phone link stays up.
     func lidSaverStep() {
         let m = model
         let active = m.lidSaver && m.lidClosed && !m.charging
         if active != m.saverLowPower { m.saverLowPower = active; AlwaysOn.command(active ? "lowpower1" : "lowpower0") }
-        guard active else { m.saverIdleSince = nil; m.saverSlept = false; return }
-        if m.live.contains(where: { $0.state == "working" || ($0.shells ?? 0) > 0 }) { m.saverIdleSince = nil; return }
-        let since = m.saverIdleSince ?? Date(); m.saverIdleSince = since
-        if !m.saverSlept, Date().timeIntervalSince(since) > 300 { m.saverSlept = true; AlwaysOn.command("sleep") }
     }
 }
 
