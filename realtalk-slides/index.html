@@ -133,17 +133,7 @@ body.fs .bar{display:none}
 <div id="wash" class="layer"><i style="background:var(--mag)"></i><i style="background:var(--cyan)"></i><i style="background:var(--yel)"></i></div>
 
 </div></div>
-<div class="bar">
-  <button class="pick" data-pick="Looks good">Looks good</button>
-  <button class="pick" data-pick="Needs changes">Needs changes</button>
-  <span id="pos" style="font-weight:600"></span>
-  <button id="bToc" style="background:#fff;color:#231F20">Contents (C)</button>
-  <button id="bBook" style="background:#fff;color:#231F20">Booklet (B)</button>
-  <button id="fsb" style="background:#fff;color:#231F20">Full screen (F)</button>
-  <a href="Real-Talk.pdf" download>Download PDF</a>
 </div>
-</div>
-<script src="/tlw.js"></script>
 <script>
 const SECTIONS=[
  {id:'intro',num:'',title:'Welcome',file:'slides/intro.html'},
@@ -180,8 +170,7 @@ function setSlide(n){cur=n;slides.forEach((s,j)=>s.classList.toggle('on',j===n))
   const id=slides[n].dataset.sec, grp=slides.filter(s=>s.dataset.sec===id), at=grp.indexOf(slides[n])+1;
   const c=document.createElement('span');c.className='count';c.textContent=at+' / '+grp.length;slides[n].appendChild(c);
   $('#progress').style.width=(at/grp.length*100)+'%';
-  const sec=SECTIONS.find(x=>x.id===id);
-  $('#pos').textContent=(sec.num?'Session '+sec.num:sec.title)+' · '+at+' / '+grp.length;history.replaceState(null,'','#'+(n+1));}
+    history.replaceState(null,'','#'+(n+1));}
 function enter(n){const s=slides[n];
   s.querySelectorAll('.o').forEach((o,i)=>o.animate([{transform:'scale(.7)',opacity:0},{transform:'scale(1)',opacity:1}],{duration:700,delay:80*i,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'}));
   [...s.children].filter(e=>!e.classList.contains('o')&&!e.classList.contains('count')).forEach((e,i)=>e.animate([{transform:'translateY(24px)',opacity:0},{transform:'none',opacity:1}],{duration:560,delay:120+70*i,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'}));}
@@ -221,9 +210,9 @@ function bookTo(n){bp=Math.max(1,Math.min(BOOK_PAGES,n));$('#bimg').src=`pages/p
 /* wiring */
 function fs(){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}
 document.addEventListener('fullscreenchange',()=>{document.body.classList.toggle('fs',!!document.fullscreenElement);fit()});
-$('#fsb').onclick=$('#hFs').onclick=fs;
-$('#bToc').onclick=$('#hToc').onclick=$('#iToc').onclick=()=>openPanel('#toc');
-$('#bBook').onclick=$('#hBook').onclick=$('#iBook').onclick=()=>{openPanel('#book');bookTo(bp)};
+$('#hFs').onclick=fs;
+$('#hToc').onclick=$('#iToc').onclick=()=>openPanel('#toc');
+$('#hBook').onclick=$('#iBook').onclick=()=>{openPanel('#book');bookTo(bp)};
 $('#iBegin').onclick=()=>start(0);
 $$('[data-close]').forEach(b=>b.onclick=closePanels);
 $('#bprev').onclick=()=>bookTo(bp-1);$('#bnext').onclick=()=>bookTo(bp+1);
@@ -242,7 +231,7 @@ addEventListener('keydown',e=>{if(e.target.matches('input,textarea'))return;cons
 $('#slides').addEventListener('click',e=>{if(!started)return;const r=view.getBoundingClientRect();go(e.clientX-r.left>r.width*.3?cur+1:cur-1)});
 let tx=null;view.addEventListener('touchstart',e=>tx=e.touches[0].clientX,{passive:true});
 view.addEventListener('touchend',e=>{if(tx==null||!started)return;const d=e.changedTouches[0].clientX-tx;if(Math.abs(d)>40)go(d<0?cur+1:cur-1);tx=null});
-let idle;function wake(){$('#hud').classList.remove('idle');$('.bar').classList.remove('idle');clearTimeout(idle);idle=setTimeout(()=>{if(started){$('#hud').classList.add('idle');$('.bar').classList.add('idle')}},2400)}
+let idle;function wake(){$('#hud').classList.remove('idle');clearTimeout(idle);idle=setTimeout(()=>{if(started){$('#hud').classList.add('idle');0}},2400)}
 view.addEventListener('mousemove',wake);view.addEventListener('touchstart',wake,{passive:true});
 addEventListener('resize',fit);fit();bookInit();
 load().then(()=>{const h=parseInt(location.hash.slice(1));
