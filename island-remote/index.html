@@ -845,7 +845,7 @@ function renderChat() {
     const m = r.m; html += `<div class="rw" data-k="${esc(m.id)}">`;
     if (m.k === "me" || m.k === "read") html += `<div class="me">${m.img && sentPics[m.x.replace(/\s/g, "")] ? pics(sentPics[m.x.replace(/\s/g, "")]) : ""}${m.img && sentPics[m.x.replace(/\s/g, "")] && m.x === "Photo" ? "" : `<div>${esc(m.x)}${m.img && !sentPics[m.x.replace(/\s/g, "")] ? `<br><span class="read">${m.img} photo${m.img > 1 ? "s" : ""}</span>` : ""}</div>`}${m.k === "read" ? '<span class="read">✓ Read by Claude</span>' : ""}</div>`;
     else if (m.k === "claude") html += `<div class="row ai"><i></i><div class="blocks">${blocks(m.x)}</div></div>`;
-    else if (m.k === "queued") html += `<div class="queued">${m.img ? `<span class="qimg">${m.img} photo${m.img > 1 ? "s" : ""}</span>` : ""}${esc(m.x || (m.img ? "" : "Message"))}</div>`;
+    else if (m.k === "queued") html += `<div class="queued">${m.img ? `<span class="qimg">${m.img} photo${m.img > 1 ? "s" : ""}</span>` : ""}${esc(m.x || (m.img ? "" : "Message"))}${working ? '<button class="now" data-skip="1">Send now</button>' : ""}</div>`;
     else if (m.k === "done") html += `<div class="row done"><i>✻</i><div>${esc(m.x)}</div></div>`;
     else if (m.k === "ended" || m.k === "failed") html += `<div class="row ${m.k === "ended" ? "end" : "fail"}"><i></i><div>${esc(m.x)}</div></div>`;
     else html += `<p class="note">${esc(m.x)}</p>`;

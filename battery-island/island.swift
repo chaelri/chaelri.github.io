@@ -4880,6 +4880,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         case "skip":
             if !model.externalInterrupted.contains(targetId), let process = model.externalProcesses[targetId], process.isRunning {
                 model.externalInterrupted.insert(targetId)
+                if !model.externalChats[idx].queue.isEmpty { model.externalAutoSkip.insert(targetId) }
                 process.interrupt()
             }
         default:   // end
@@ -4887,6 +4888,19 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             endCodexChat(id: targetId)
         }
         publishRemote()
+    }
+
+    private func firstReplyLine(in msgs: [Message], includeFailed: Bool = false) -> String {
+        let mine = msgs.lastIndex { $0.kind == .me } ?? -1
+        let last = msgs.enumerated().last {
+            $0.offset > mine && ($0.element.kind == .claude || (includeFailed && $0.element.kind == .failed))
+        }?.element.text ?? ""
+        return last.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty } ?? ""
+    }
+
+    private func sendReplyPush(title: String, line: String, tag: String) {
+        let body = line.isEmpty ? "Done" : String(line.replacingOccurrences(of: "**", with: "").prefix(140))
+        WebPush.send(title: title, body: body, tag: tag)
     }
 
     // A chat finishing or needing an answer pings the phone (only after it has said hello once).
@@ -4908,18 +4922,33 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 let (name, path, id) = (l.name, l.transcript, l.id)
                 func reply(_ tries: Int) {
                     let msgs = history(path)
-                    let mine = msgs.lastIndex { $0.kind == .me } ?? -1
-                    let last = msgs.enumerated().last { $0.offset > mine && $0.element.kind == .claude }?.element.text ?? ""
-                    let line = last.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty } ?? ""
-                    pushLog("reply try \(tries): msgs=\(msgs.count) mine=\(mine) kinds=\(msgs.suffix(6).map { "\($0.kind)" }) line=\(line.prefix(40))")
+                    let line = firstReplyLine(in: msgs)
+                    pushLog("reply try \(tries): msgs=\(msgs.count) line=\(line.prefix(40))")
                     if line.isEmpty && tries > 0 {
                         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { reply(tries - 1) }; return
                     }
-                    WebPush.send(title: name, body: line.isEmpty ? "Done" : String(line.replacingOccurrences(of: "**", with: "").prefix(140)), tag: id)
+                    sendReplyPush(title: name, line: line, tag: id)
                 }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1) { reply(5) }
             }
             if now == "waiting" { WebPush.send(title: l.name, body: asking.contains(l.id) ? "Needs your answer" : "Needs you", tag: l.id) }
+        }
+        // Codex and Antigravity (Gemini) chats live in model.externalChats rather than model.live.
+        for ext in model.externalChats {
+            let id = ext.chat.id
+            let name = codexName(ext)
+            let tlw = tlwPage(for: model.externalPids[id] ?? [])
+            let busy = model.externalStarted[id] != nil && tlw == nil
+            let now = tlw != nil ? "waiting" : busy ? "working" : "idle"
+            let was = remoteStates[id]
+            remoteStates[id] = now
+            guard let was = was, was != now, WebPush.subscription != nil else { continue }
+            pushLog("\(name) \(was)->\(now) looking=\(phoneLooking) open=\(model.remoteChat ?? "-") me=\(id) lastPhone=\(Int(Date().timeIntervalSince(Remote.shared.lastPhone)))s")
+            if phoneLooking, model.remoteChat == id, Date().timeIntervalSince(Remote.shared.lastPhone) < 60 { continue }
+            if was == "working" && now == "idle" {
+                sendReplyPush(title: name, line: firstReplyLine(in: ext.messages, includeFailed: true), tag: id)
+            }
+            if now == "waiting" { WebPush.send(title: name, body: "Needs you", tag: id) }
         }
     }
 
