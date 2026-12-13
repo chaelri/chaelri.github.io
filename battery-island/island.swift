@@ -929,7 +929,7 @@ struct Chip: Identifiable {
 
 struct Message: Identifiable, Equatable, Codable {
     enum Kind: String, Codable { case me, read, claude, tool, result, queued, done, ended, failed }
-    let id: String; let kind: Kind; let text: String
+    let id: String; let kind: Kind; var text: String
     var images: [String] = []   // files behind its [Image #n] tags, in order
     var input = ""              // a tool's own words (the command, path, pattern, skill), for the phone's "└" line
 }
@@ -1755,6 +1755,8 @@ struct Pick: Identifiable {
     let id: String; let title: String; let detail: String; let folder: String
     var resume: String? = nil
     var preview = ""
+    var provider = 0                  // 0 Claude, 1 Codex, 2 Gemini
+    var stamp = Date.distantPast      // when it was last touched, for merging the lists
 }
 
 func chatPicks(open: Set<String>) -> [Pick] {
@@ -1774,7 +1776,7 @@ func chatPicks(open: Set<String>) -> [Pick] {
         guard !open.contains(id), let heading = title(chat.path) else { continue }
         let when = age.localizedString(for: chat.date, relativeTo: Date())
         let from = chat.from == Folders.repo ? "" : (chat.from as NSString).lastPathComponent + " · "
-        picks.append(Pick(id: id, title: heading, detail: from + when, folder: chat.from, resume: id, preview: lastReply(chat.path)))
+        picks.append(Pick(id: id, title: heading, detail: from + when, folder: chat.from, resume: id, preview: lastReply(chat.path), provider: 0, stamp: chat.date))
     }
     return picks
 }
@@ -1797,7 +1799,7 @@ func codexPicks(open: Set<String> = []) -> [Pick] {
         if let req = rawTitle.range(of: "## My request:\n") { rawTitle = String(rawTitle[req.upperBound...]) }
         let name = rawTitle.split(separator: "\n", omittingEmptySubsequences: true).first.map(String.init) ?? "Codex chat"
         let when = age.localizedString(for: Date(timeIntervalSince1970: row["updated_at"] as? Double ?? 0), relativeTo: Date())
-        return Pick(id: id, title: String(name.prefix(100)), detail: when, folder: folder, resume: id, preview: path)
+        return Pick(id: id, title: String(name.prefix(100)), detail: when, folder: folder, resume: id, preview: path, provider: 1, stamp: Date(timeIntervalSince1970: row["updated_at"] as? Double ?? 0))
     }
 }
 
@@ -1859,7 +1861,7 @@ func geminiPicks(open: Set<String> = []) -> [Pick] {
         }
         guard !heading.isEmpty else { continue }
         let when = age.localizedString(for: chat.date, relativeTo: Date())
-        picks.append(Pick(id: chat.id, title: heading, detail: when, folder: Folders.repo, resume: chat.id, preview: chat.path))
+        picks.append(Pick(id: chat.id, title: heading, detail: when, folder: Folders.repo, resume: chat.id, preview: chat.path, provider: 2, stamp: chat.date))
     }
     return picks
 }
@@ -2358,25 +2360,23 @@ struct Sidebar: View {
     @StateObject private var lists = Lists()
 
     func load() {
-        let provider = model.provider
         let openIds = Set(model.live.map { $0.id })
-        let openExtIds = Set(model.externalChats.filter { $0.provider == provider }.flatMap { [$0.id, $0.thread ?? ""] })
+        let openCodex = Set(model.externalChats.filter { $0.provider == 1 }.flatMap { [$0.id, $0.thread ?? ""] })
+        let openGemini = Set(model.externalChats.filter { $0.provider == 2 }.flatMap { [$0.id, $0.thread ?? ""] })
         DispatchQueue.global(qos: .userInitiated).async {
-            let picks = provider == 2 ? geminiPicks(open: openExtIds) : provider == 1 ? codexPicks(open: openExtIds) : chatPicks(open: openIds)
-            DispatchQueue.main.async { [lists, model] in
-                guard model.provider == provider else { return }
-                lists.past = picks
-            }
+            let picks = (chatPicks(open: openIds) + codexPicks(open: openCodex) + geminiPicks(open: openGemini)).sorted { $0.stamp > $1.stamp }
+            DispatchQueue.main.async { [lists] in lists.past = picks }
         }
     }
+    func logo(_ provider: Int) -> NSImage { provider == 2 ? geminiLogo() : agentLogo(codex: provider == 1) }
     func color(_ l: Live) -> Color {
         l.state == "waiting" ? Color(red: 1.0, green: 0.76, blue: 0.28) : l.state == "working" ? claudeOrange : .white.opacity(0.3)
     }
-    func row(id: String, title: String, detail: String, selected: Bool, dot: Color?, busy: Bool, action: @escaping () -> Void) -> some View {
+    func row(id: String, title: String, detail: String, selected: Bool, provider: Int, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 8) {
-                if busy { Spinner(size: 10, color: claudeOrange) }
-                else if let dot { Circle().fill(dot).frame(width: 8, height: 8) }
+                Image(nsImage: logo(provider)).resizable().scaledToFit()
+                    .frame(width: provider == 1 ? 12 : 14, height: provider == 1 ? 12 : 14).frame(width: 16)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).lineLimit(1)
                         .font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(.white)
@@ -2531,28 +2531,21 @@ struct Sidebar: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 4) {
                     heading("Open")
-                    if model.codexSelected {
-                        let extChats = model.externalChats.filter { $0.provider == model.provider }
-                        if extChats.isEmpty {
-                            Text("No open chats").font(.system(size: 12, design: .rounded))
-                                .foregroundStyle(.white.opacity(0.6)).padding(.horizontal, 12)
-                        } else {
-                            ForEach(extChats.reversed()) { ext in
-                                let busy = model.externalStarted[ext.id] != nil
-                                row(id: ext.id, title: ext.chat.name, detail: busy ? "Thinking" : "Idle",
-                                    selected: model.viewing?.id == ext.id, dot: model.externalTint.opacity(0.6), busy: busy) {
-                                    open(ext.chat)
-                                }
-                            }
-                        }
-                    } else if model.live.isEmpty {
+                    let liveChats = model.live.filter { model.hidden[$0.id] == nil }
+                    if liveChats.isEmpty && model.externalChats.isEmpty {
                         Text("No open chats").font(.system(size: 12, design: .rounded))
                             .foregroundStyle(.white.opacity(0.6)).padding(.horizontal, 12)
                     }
-                    ForEach(model.codexSelected ? [] : model.live.filter { model.hidden[$0.id] == nil }, id: \.id) { l in
-                        row(id: l.id, title: l.name, detail: l.detail, selected: model.viewing?.id == l.id,
-                            dot: color(l), busy: l.state == "working") {
+                    ForEach(liveChats, id: \.id) { l in
+                        row(id: l.id, title: l.name, detail: l.detail, selected: model.viewing?.id == l.id, provider: 0) {
                             open(Viewing(id: l.id, name: l.name, folder: l.folder, pids: l.pids, transcript: l.transcript))
+                        }
+                    }
+                    ForEach(model.externalChats.reversed()) { ext in
+                        let busy = model.externalStarted[ext.id] != nil
+                        row(id: ext.id, title: ext.chat.name, detail: busy ? "Thinking" : "Idle",
+                            selected: model.viewing?.id == ext.id, provider: ext.provider) {
+                            open(ext.chat)
                         }
                     }
                     if !lists.past.isEmpty {
@@ -2571,8 +2564,8 @@ struct Sidebar: View {
                         .buttonStyle(.plain)
                         if lists.showPast {
                             ForEach(lists.allPast ? lists.past : Array(lists.past.prefix(5))) { pick in
-                                row(id: pick.id, title: pick.title, detail: pick.detail, selected: false, dot: nil, busy: false) {
-                                    if model.codexSelected { resumeExternal(pick) }
+                                row(id: pick.id, title: pick.title, detail: pick.detail, selected: false, provider: pick.provider) {
+                                    if pick.provider != 0 { resumeExternal(pick) }
                                     else { start(pick.folder, pick.resume) }
                                 }
                             }
@@ -4938,7 +4931,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func resumeExternal(_ pick: Pick) {
         guard let id = pick.resume else { return }
-        let p = model.provider == 2 ? 2 : 1
+        let p = pick.provider == 2 ? 2 : pick.provider == 1 ? 1 : (model.provider == 2 ? 2 : 1)
         if let existing = model.externalChats.first(where: { $0.provider == p && ($0.thread == id || $0.id == id) }) {
             model.activeExternalId = existing.id
             show(existing.chat)
@@ -5138,9 +5131,32 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             }
         case "step_update":
             guard let step = event["step_update"] as? [String: Any], let type = step["step_type"] as? String,
-                  !["user_input", "agent_response"].contains(type),
+                  type != "user_input",
                   let index = step["step_index"] as? Int else { return }
             let state = step["state"] as? String ?? ""
+            if type == "agent_response" {
+                let delta = step["text_delta"] as? String ?? ""
+                let msgId = "gemini-msg-\(index)"
+                if !delta.isEmpty {
+                    if let m = model.externalChats[idx].messages.firstIndex(where: { $0.id == msgId }) {
+                        model.externalChats[idx].messages[m].text += delta
+                    } else {
+                        let trimmed = delta.drop(while: \.isNewline)
+                        if !trimmed.isEmpty {
+                            let message = Message(id: msgId, kind: .claude, text: String(trimmed))
+                            model.externalChats[idx].messages.append(message)
+                            if model.viewing?.id == chatId { freshReplies = [msgId] }
+                        }
+                    }
+                }
+                if state == "DONE", let m = model.externalChats[idx].messages.firstIndex(where: { $0.id == msgId }) {
+                    model.externalChats[idx].messages[m].text = model.externalChats[idx].messages[m].text.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if model.externalChats[idx].messages[m].text.isEmpty { model.externalChats[idx].messages.remove(at: m) }
+                    model.saveCodex()
+                }
+                if model.viewing?.id == chatId { model.messages = model.externalChats[idx].messages }
+                return
+            }
             let id = "gemini-step-\(index)"
             if state == "ACTIVE" && !model.externalChats[idx].messages.contains(where: { $0.id == id }) {
                 let toolName = step["tool_name"] as? String ?? type
@@ -5166,7 +5182,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             model.externalStarted[chatId] = nil
             if result?["status"] as? String == "SUCCESS" {
                 let text = (result?["response"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-                if !text.isEmpty { addCodexMessage(.claude, text, to: chatId) }
+                let lastClaude = model.externalChats[idx].messages.last(where: { $0.kind == .claude })?.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !text.isEmpty && lastClaude != text { addCodexMessage(.claude, text, to: chatId) }
                 if !model.externalInterrupted.contains(chatId) { playReplySound(delay: 0) }
             } else {
                 addCodexMessage(.failed, result?["error"] as? String ?? "Gemini could not complete the turn.", to: chatId)
