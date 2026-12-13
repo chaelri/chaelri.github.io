@@ -657,9 +657,25 @@ enum CodexCLI {
         child.standardInput = input
         child.standardOutput = output
         child.standardError = FileHandle.nullDevice
+        // Process can close its pipe handle when the server exits while we are
+        // sending. Own a separate descriptor so that race cannot invalidate it.
+        let writeFD = dup(input.fileHandleForWriting.fileDescriptor)
+        guard writeFD >= 0 else { return nil }
+        defer { close(writeFD) }
+        guard fcntl(writeFD, F_SETNOSIGPIPE, 1) != -1 else { return nil }
         guard (try? child.run()) != nil else { return nil }
-        func send(_ message: String) {
-            try? input.fileHandleForWriting.write(contentsOf: Data((message + "\n").utf8))
+        func send(_ message: String) -> Bool {
+            let bytes = Array((message + "\n").utf8)
+            return bytes.withUnsafeBytes { buffer in
+                var sent = 0
+                while sent < buffer.count {
+                    let n = Darwin.write(writeFD, buffer.baseAddress!.advanced(by: sent), buffer.count - sent)
+                    if n < 0 && errno == EINTR { continue }
+                    guard n > 0 else { return false }
+                    sent += n
+                }
+                return true
+            }
         }
         let timeout = DispatchWorkItem { if child.isRunning { child.terminate() } }
         DispatchQueue.global().asyncAfter(deadline: .now() + 20, execute: timeout)
@@ -668,7 +684,7 @@ enum CodexCLI {
             if child.isRunning { child.terminate() }
             child.waitUntilExit()
         }
-        send(#"{"id":1,"method":"initialize","params":{"clientInfo":{"name":"battery-island","version":"1.0.0"}}}"#)
+        guard send(#"{"id":1,"method":"initialize","params":{"clientInfo":{"name":"battery-island","version":"1.0.0"}}}"#) else { return nil }
         var pending = Data()
         var version: String?
         while true {
@@ -684,8 +700,8 @@ enum CodexCLI {
                 if id == 1 {
                     let userAgent = (try? JSONDecoder().decode(Initialize.self, from: line))?.result?.userAgent
                     version = userAgent?.split(separator: " ").first?.split(separator: "/").last.map(String.init)
-                    send(#"{"method":"initialized"}"#)
-                    send(#"{"id":2,"method":"account/rateLimits/read"}"#)
+                    guard send(#"{"method":"initialized"}"#),
+                          send(#"{"id":2,"method":"account/rateLimits/read"}"#) else { return nil }
                 } else if id == 2 {
                     guard let windows = (try? JSONDecoder().decode(Response.self, from: line))?.result?.rateLimits else { return nil }
                     let limits = [windows.primary?.limit, windows.secondary?.limit].compactMap { $0 }
@@ -1830,6 +1846,7 @@ final class Coding: ObservableObject {
     @Published var hidden: [String: Double] = [:]   // chips closed with ×, until the session next does something
     @Published var usage: Usage?
     @Published var codexSelected = UserDefaults.standard.bool(forKey: "islandCodexSelected")
+    @Published var geminiSelected = UserDefaults.standard.bool(forKey: "islandGeminiSelected")
     @Published var codexLimits: [Limit]?
     @Published var codexVersion: String?
     @Published var codexChat: Viewing?
@@ -3051,6 +3068,21 @@ struct Welcome: View {
 }
 
 // The same logo files as the VS Code usage panel.
+func geminiLogo() -> NSImage {
+    let path = Bundle.main.bundlePath + "/../claude-usage/vscode/media/gemini.svg"
+    return NSImage(contentsOfFile: path) ?? NSImage()
+}
+
+// Opens Terminal on Gemini CLI: installs it first if missing, and the CLI's own first-run prompt handles Google login.
+func launchGemini() {
+    let cmd = "command -v gemini >/dev/null || brew install gemini-cli; cd ~/chaelri.github.io && gemini"
+    let script = "tell application \"Terminal\"\nactivate\ndo script \"" + cmd + "\"\nend tell"
+    let p = Process()
+    p.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+    p.arguments = ["-e", script]
+    try? p.run()
+}
+
 func agentLogo(codex: Bool) -> NSImage {
     let path = Bundle.main.bundlePath + "/../claude-usage/vscode/media/" + (codex ? "openai.svg" : "claude.svg")
     var svg = (try? String(contentsOfFile: path, encoding: .utf8)) ?? ""
@@ -3088,7 +3120,7 @@ struct CodingView: View {
     func color(_ p: Double) -> Color {
         p >= 90 ? Color(red: 1.0, green: 0.42, blue: 0.36) : p >= 70 ? Color(red: 1.0, green: 0.76, blue: 0.28) : providerTint
     }
-    var providerTint: Color { model.codexSelected ? CodexCLI.tint : claudeOrange }
+    var providerTint: Color { model.geminiSelected ? Color(red: 0.54, green: 0.71, blue: 1) : model.codexSelected ? CodexCLI.tint : claudeOrange }
     var limits: [Limit] { model.codexSelected ? model.codexLimits ?? [] : Array((model.usage?.limits ?? []).prefix(3)) }
     let menuBar: CGFloat
     // A little short of the menu bar, leaving a gap above the app underneath.
@@ -3214,6 +3246,7 @@ struct CodingView: View {
     func recent() { list("Past chats") { model.codexSelected ? codexPicks() : chatPicks(open: Set(model.live.map { $0.id })) } }
     func newChat() {
         model.picker = nil
+        if model.geminiSelected { launchGemini(); return }
         if model.codexSelected {
             if model.codexStarted != nil, let session = model.codexChat {
                 view(session)
@@ -3232,36 +3265,30 @@ struct CodingView: View {
         }
     }
 
-    func providerTab(_ name: String, codex: Bool) -> some View {
-        let selected = model.codexSelected == codex
+    // One slot: each tap moves Claude -> Codex -> Gemini -> Claude and the logo follows.
+    var providerSwitch: some View {
+        let name = model.geminiSelected ? "Gemini" : model.codexSelected ? "Codex" : "Claude"
         return Button {
-            guard !selected else { return }
             model.picker = nil
             model.composing = nil
-            model.codexSelected = codex
-            UserDefaults.standard.set(codex, forKey: "islandCodexSelected")
+            let next = model.geminiSelected ? 0 : model.codexSelected ? 2 : 1
+            model.codexSelected = next == 1
+            model.geminiSelected = next == 2
+            UserDefaults.standard.set(next == 1, forKey: "islandCodexSelected")
+            UserDefaults.standard.set(next == 2, forKey: "islandGeminiSelected")
             model.refreshCodexUsage()
         } label: {
-            Image(nsImage: agentLogo(codex: codex))
+            Image(nsImage: model.geminiSelected ? geminiLogo() : agentLogo(codex: model.codexSelected))
                 .resizable().scaledToFit()
-                .frame(width: codex ? 11 : 14, height: codex ? 11 : 14)
-                .opacity(selected ? 1 : 0.7)
+                .frame(width: model.codexSelected ? 11 : 14, height: model.codexSelected ? 11 : 14)
                 .frame(width: 26, height: 20)
-            .background(.white.opacity(selected ? 0.16 : 0), in: RoundedRectangle(cornerRadius: 8))
-            .frame(height: max(20, strip))
-            .contentShape(Rectangle())
+                .background(.white.opacity(0.16), in: RoundedRectangle(cornerRadius: 8))
+                .frame(height: max(20, strip))
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(name)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-        .help("Switch to " + name)
-    }
-
-    var providerSwitch: some View {
-        HStack(spacing: 0) {
-            providerTab("Claude", codex: false)
-            providerTab("ChatGPT", codex: true)
-        }
+        .help(name + " · tap to switch")
         .fixedSize(horizontal: true, vertical: false)
         .layoutPriority(1)
     }
