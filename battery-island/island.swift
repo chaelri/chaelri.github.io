@@ -1760,6 +1760,7 @@ struct Pick: Identifiable {
     var preview = ""
     var provider = 0                  // 0 Claude, 1 Codex, 2 Gemini
     var stamp = Date.distantPast      // when it was last touched, for merging the lists
+    var sonnet = false
 }
 
 func chatPicks(open: Set<String>) -> [Pick] {
@@ -1851,20 +1852,21 @@ func geminiPicks(open: Set<String> = []) -> [Pick] {
     for chat in chats.sorted(by: { $0.date > $1.date }) where picks.count < 30 {
         guard let data = try? String(contentsOfFile: chat.path, encoding: .utf8) else { continue }
         var heading = ""
+        var isSonnet = false
         for line in data.split(separator: "\n") {
             guard let bytes = line.data(using: .utf8),
-                  let row = try? JSONSerialization.jsonObject(with: bytes) as? [String: Any],
-                  row["type"] as? String == "USER_INPUT",
-                  let content = row["content"] as? String else { continue }
-            let clean = agyUserText(content)
-            if let first = clean.split(separator: "\n", omittingEmptySubsequences: true).first {
-                heading = String(first.prefix(100))
-                break
+                  let row = try? JSONSerialization.jsonObject(with: bytes) as? [String: Any] else { continue }
+            if let m = row["model"] as? String { isSonnet = m.hasPrefix("claude") }
+            if heading.isEmpty, row["type"] as? String == "USER_INPUT", let content = row["content"] as? String {
+                let clean = agyUserText(content)
+                if let first = clean.split(separator: "\n", omittingEmptySubsequences: true).first {
+                    heading = String(first.prefix(100))
+                }
             }
         }
         guard !heading.isEmpty else { continue }
         let when = age.localizedString(for: chat.date, relativeTo: Date())
-        picks.append(Pick(id: chat.id, title: heading, detail: when, folder: Folders.repo, resume: chat.id, preview: chat.path, provider: 2, stamp: chat.date))
+        picks.append(Pick(id: chat.id, title: heading, detail: when, folder: Folders.repo, resume: chat.id, preview: chat.path, provider: 2, stamp: chat.date, sonnet: isSonnet))
     }
     return picks
 }
@@ -2438,9 +2440,20 @@ struct Sidebar: View {
     }
 
     // Logo, model name, and a + that starts a chat on it.
-    func statusHeader(logo: NSImage, title: String, color: Color, tint: Color, action: @escaping () -> Void) -> some View {
+    func statusHeader(logo: NSImage, title: String, color: Color, tint: Color, sonnet: Bool = false, action: @escaping () -> Void) -> some View {
         HStack(spacing: 8) {
-            Image(nsImage: logo).resizable().scaledToFit().frame(width: 14, height: 14)
+            if sonnet {
+                ZStack(alignment: .bottomTrailing) {
+                    Image(nsImage: geminiLogo()).resizable().scaledToFit().frame(width: 14, height: 14)
+                    Image(nsImage: agentLogo(codex: false)).resizable().scaledToFit()
+                        .frame(width: 8, height: 8)
+                        .padding(1.5).background(Circle().fill(.black))
+                        .offset(x: 4, y: 3)
+                }
+                .frame(width: 16, height: 16)
+            } else {
+                Image(nsImage: logo).resizable().scaledToFit().frame(width: 14, height: 14)
+            }
             Text(title).lineLimit(1).font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(.white)
             Spacer(minLength: 0)
             Button(action: action) {
@@ -2489,7 +2502,7 @@ struct Sidebar: View {
                     let week = g.first { $0.kind == (i == 0 ? "weekly_all" : "weekly2") }
                     statusHeader(logo: i == 0 ? geminiLogo() : agentLogo(codex: false),
                                  title: i == 0 ? "Gemini 4 Hydrogen" : "Claude Sonnet 5.5",
-                                 color: i == 0 ? AgyCLI.tint : claudeOrange, tint: tint) {
+                                 color: i == 0 ? AgyCLI.tint : claudeOrange, tint: tint, sonnet: i == 1) {
                         UserDefaults.standard.set(choice.0, forKey: AgyCLI.preference)
                         model.geminiClaudeShown = i == 1
                         model.objectWillChange.send()
@@ -2584,7 +2597,7 @@ struct Sidebar: View {
                         .buttonStyle(.plain)
                         if lists.showPast {
                             ForEach(lists.allPast ? lists.past : Array(lists.past.prefix(5))) { pick in
-                                row(id: pick.id, title: pick.title, detail: pick.detail, selected: false, provider: pick.provider) {
+                                row(id: pick.id, title: pick.title, detail: pick.detail, selected: false, provider: pick.provider, sonnet: pick.sonnet) {
                                     if pick.provider != 0 { resumeExternal(pick) }
                                     else { start(pick.folder, pick.resume) }
                                 }
@@ -4675,9 +4688,9 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             newExternalChat()
             model.refreshCodexUsage(force: true)
             publishRemote()
-        case "send" where c["id"] as? String != nil && c["id"] as? String == model.codexChat?.id,
-             "skip" where c["id"] as? String != nil && c["id"] as? String == model.codexChat?.id,
-             "end" where c["id"] as? String != nil && c["id"] as? String == model.codexChat?.id:
+        case "send" where (c["id"] as? String).flatMap({ model.externalIndex($0) }) != nil,
+             "skip" where (c["id"] as? String).flatMap({ model.externalIndex($0) }) != nil,
+             "end" where (c["id"] as? String).flatMap({ model.externalIndex($0) }) != nil:
             remoteCodex(t, c)
         case "send":
             guard let l = live(c["id"]) else { return }
@@ -4746,7 +4759,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             } else {
                 picks = Array((agent == "gemini" ? geminiPicks() : agent == "codex" ? codexPicks() : chatPicks(open: Set(model.live.map { $0.id }))).prefix(15))
             }
-            r.put("past", ["agent": agent, "picks": picks.map { ["id": $0.id, "title": $0.title, "detail": $0.detail, "folder": $0.folder, "agent": names[min(max($0.provider, 0), 2)]] }])
+            r.put("past", ["agent": agent, "picks": picks.map { ["id": $0.id, "title": $0.title, "detail": $0.detail, "folder": $0.folder, "agent": names[min(max($0.provider, 0), 2)], "sonnet": $0.sonnet] }])
         case "awake":
             AlwaysOn.toggle()
             DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in self?.model.remoteAwake = AlwaysOn.state(); self?.model.remoteLid = AlwaysOn.lid() }
@@ -4797,36 +4810,47 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     // The Codex chat from the phone: same queue as the island's composer, Stop interrupts the turn, End drops the chat.
     var remoteCodexSign = ""
-    func codexName() -> String {
-        guard let first = model.codexMessages.first(where: { $0.kind == .me })?.text, !first.isEmpty else { return "Codex chat" }
+    func codexName(_ ext: Coding.ExternalChat) -> String {
+        if ext.chat.name != "New chat" { return ext.chat.name }
+        guard let first = ext.messages.first(where: { $0.kind == .me })?.text, !first.isEmpty else { return "New chat" }
         return String(first.split(separator: "\n").first ?? "").prefix(48).description
     }
     func codexRow() -> [[String: Any]] {
-        guard let s = model.codexChat else { return [] }
-        let pids = model.externalPids[s.id] ?? []
-        let tlw = tlwPage(for: pids)
-        let busy = model.codexStarted != nil && tlw == nil
-        let gemini = (model.externalIndex(s.id).map { model.externalChats[$0].provider } ?? (model.geminiSelected ? 2 : 1)) == 2
-        let who = gemini ? (AgyCLI.isClaude ? "Claude Sonnet" : "Gemini Hydrogen") : "Codex"
-        return [["id": s.id, "name": codexName(), "state": tlw != nil ? "waiting" : busy ? "working" : "idle",
-                 "detail": tlw != nil ? "Waiting for your pick" : busy ? "\(who) is working" : model.codexMessages.isEmpty ? "\(who) · say something" : who, "shells": 0, "ctx": 0, "codex": true,
-                 "agent": gemini ? "gemini" : "codex",
-                 "tlw": tlw?.url ?? "", "tlwTitle": tlw?.title ?? ""]]
+        return model.externalChats.reversed().map { ext in
+            let s = ext.chat
+            let pids = model.externalPids[s.id] ?? []
+            let tlw = tlwPage(for: pids)
+            let busy = model.externalStarted[s.id] != nil && tlw == nil
+            let gemini = ext.provider == 2
+            let isSonnet = gemini && (ext.modelId?.hasPrefix("claude") == true)
+            let who = gemini ? (isSonnet ? "Claude Sonnet" : "Gemini Hydrogen") : "Codex"
+            return ["id": s.id, "name": codexName(ext), "state": tlw != nil ? "waiting" : busy ? "working" : "idle",
+                    "detail": tlw != nil ? "Waiting for your pick" : busy ? "\(who) is working" : ext.messages.isEmpty ? "\(who) · say something" : who,
+                    "shells": 0, "ctx": 0, "codex": true,
+                    "agent": gemini ? "gemini" : "codex",
+                    "sonnet": isSonnet,
+                    "tlw": tlw?.url ?? "", "tlwTitle": tlw?.title ?? ""]
+        }
     }
 
     func remoteCodex(_ t: String, _ c: [String: Any]) {
+        guard let targetId = (c["id"] as? String) ?? model.codexChat?.id,
+              let idx = model.externalIndex(targetId) else { return }
         switch t {
         case "send":
             let text = (c["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             let images = remoteImages(c)
             if text.isEmpty && images.isEmpty { return }
-            model.codexQueue.append(Message(id: UUID().uuidString, kind: .queued, text: text, images: images))
-            startNextCodexTurn()
+            model.externalChats[idx].queue.append(Message(id: UUID().uuidString, kind: .queued, text: text, images: images))
+            startNextCodexTurn(chatId: targetId)
         case "skip":
-            if !model.codexInterrupted, let process = model.codexProcess, process.isRunning { model.codexInterrupted = true; process.interrupt() }
+            if !model.externalInterrupted.contains(targetId), let process = model.externalProcesses[targetId], process.isRunning {
+                model.externalInterrupted.insert(targetId)
+                process.interrupt()
+            }
         default:   // end
-            if model.remoteChat == model.codexChat?.id { model.remoteChat = nil }
-            endCodexChat(id: model.codexChat?.id)
+            if model.remoteChat == targetId { model.remoteChat = nil }
+            endCodexChat(id: targetId)
         }
         publishRemote()
     }
@@ -4918,18 +4942,22 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                         // Usage windows as the strip shows them (5-hour, weekly): percent used and when each resets (ms).
                         "limits": (model.usage?.limits ?? []).prefix(3).map { ["label": $0.label, "percent": $0.percent, "resets": $0.resetsAt ?? 0] },
                         "refreshed": refreshed ?? [:]])
-        if phoneLooking, model.codexChat != nil { model.refreshCodexUsage(force: true) }
-        if let s = model.codexChat, model.remoteChat == s.id {   // the Codex chat lives in memory, so it goes up as is
-            let rows = (model.codexMessages.suffix(80) + model.codexQueue).map { m -> [String: Any] in
+        if phoneLooking, !model.externalChats.isEmpty { model.refreshCodexUsage(force: true) }
+        if let rid = model.remoteChat, let ext = model.externalChats.first(where: { $0.id == rid }) {   // external chat lives in memory, so it goes up as is
+            let s = ext.chat
+            let started = model.externalStarted[s.id]
+            let rows = (ext.messages.suffix(80) + ext.queue).map { m -> [String: Any] in
                 var row: [String: Any] = ["id": m.id, "k": "\(m.kind)", "x": String(m.text.prefix(4000))]
                 if !m.images.isEmpty { row["img"] = m.images.count }
                 return row
             }
-            let sign = "\(rows.count)|\(model.codexMessages.last?.id ?? "")|\(model.codexStarted?.timeIntervalSince1970 ?? 0)"
+            let sign = "\(s.id)|\(rows.count)|\(ext.messages.last?.id ?? "")|\(started?.timeIntervalSince1970 ?? 0)"
             if remoteCodexSign == sign { return }
             remoteCodexSign = sign
-            r.put("chat", ["id": s.id, "name": codexName(), "messages": rows, "start": model.codexStarted?.timeIntervalSince1970 ?? 0, "tokens": 0, "ctx": 0, "codex": true, "agent": (UserDefaults.standard.object(forKey: "islandExternalOwner") as? Int ?? 1) == 2 ? "gemini" : "codex",
-                            "version": model.geminiSelected ? AgyCLI.version : CodexCLI.version, "model": (UserDefaults.standard.object(forKey: "islandExternalOwner") as? Int ?? 1) == 2 ? AgyCLI.modelLabel : CodexCLI.modelLabel + (model.codexFast ? " · Fast" : ""), "cwd": s.folder.replacingOccurrences(of: NSHomeDirectory(), with: "~")])
+            let gemini = ext.provider == 2
+            let modelLabel = gemini ? (AgyCLI.choices.first { $0.0 == ext.modelId }?.1 ?? AgyCLI.modelLabel) : CodexCLI.modelLabel + (model.codexFast ? " · Fast" : "")
+            r.put("chat", ["id": s.id, "name": codexName(ext), "messages": rows, "start": started?.timeIntervalSince1970 ?? 0, "tokens": 0, "ctx": 0, "codex": true, "agent": gemini ? "gemini" : "codex",
+                            "version": gemini ? AgyCLI.version : CodexCLI.version, "model": modelLabel, "cwd": s.folder.replacingOccurrences(of: NSHomeDirectory(), with: "~")])
             return
         }
         remoteCodexSign = ""
@@ -4991,7 +5019,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         let session = Viewing(id: id, name: pick.title, folder: pick.folder, pids: [], transcript: pick.preview, codex: true)
         let msgs = p == 2 ? geminiHistory(pick.preview) : codexHistory(pick.preview)
-        model.externalChats.append(Coding.ExternalChat(provider: p, chat: session, messages: msgs, queue: [], thread: id))
+        let modelId = p == 2 ? (pick.sonnet ? "claude-sonnet-5-5-medium" : "gemini-4-hydrogen-medium") : nil
+        model.externalChats.append(Coding.ExternalChat(provider: p, chat: session, messages: msgs, queue: [], thread: id, modelId: modelId))
         model.activeExternalId = session.id
         model.saveCodex()
         show(session)

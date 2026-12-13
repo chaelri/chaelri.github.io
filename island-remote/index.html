@@ -797,13 +797,13 @@ function renderList() {
     const s = asking.has(c.id) ? "waiting" : c.state;
     const detail = (asking.has(c.id) ? "Needs you" : c.detail + (c.shells ? ` · ${c.shells} shell${c.shells > 1 ? "s" : ""}` : "")) + (c.ctx ? ` · ${ktok(c.ctx)} tokens` : "");
     // Swipe left to reveal End (kept open across the 10s re-render).
-    html += `<div class="swipe" data-sw="${esc(c.id)}"><button class="endSw" data-endchat="${esc(c.id)}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>End</button><button class="card" data-open="${esc(c.id)}" style="${swOpen === c.id ? "width:calc(100% - 88px)" : ""}"><span class="mlogo ${chatAgent(c)}" aria-label="${chatAgent(c)}">${AG_SVG[chatAgent(c)]}</span><span class="t"><b>${esc(c.name)}</b><i>${esc(detail)}</i></span></button></div>`;
+    html += `<div class="swipe" data-sw="${esc(c.id)}"><button class="endSw" data-endchat="${esc(c.id)}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>End</button><button class="card" data-open="${esc(c.id)}" style="${swOpen === c.id ? "width:calc(100% - 88px)" : ""}"><span class="mlogo ${chatAgent(c)}" aria-label="${chatAgent(c)}">${c.sonnet ? gemSonnetSVG(18) : AG_SVG[chatAgent(c)]}</span><span class="t"><b>${esc(c.name)}</b><i>${esc(detail)}</i></span></button></div>`;
   }
   html += `<button class="fold ${showPast ? "open" : ""}" id="pastFold"><span>Past chats</span><span class="ch">›</span></button>`;
   if (showPast) {
     const picks = box.past?.agent === "all" ? box.past.picks : null;
     if (!picks) html += syncHTML("Loading past chats from your Mac");
-    for (const p of picks || []) html += `<button class="card past" data-resume="${esc(p.id)}" data-folder="${esc(p.folder)}" data-agent="${esc(p.agent || "claude")}"><span class="mlogo ${esc(p.agent || "claude")}">${AG_SVG[p.agent || "claude"]}</span><span class="t"><b>${esc(p.title)}</b><i>${esc(p.detail)}</i></span></button>`;
+    for (const p of picks || []) html += `<button class="card past" data-resume="${esc(p.id)}" data-folder="${esc(p.folder)}" data-agent="${esc(p.agent || "claude")}"><span class="mlogo ${esc(p.agent || "claude")}">${p.sonnet ? gemSonnetSVG(18) : AG_SVG[p.agent || "claude"]}</span><span class="t"><b>${esc(p.title)}</b><i>${esc(p.detail)}</i></span></button>`;
   }
   if (shownList !== html) list.innerHTML = shownList = html;   // unchanged list keeps its animations running
 }
@@ -907,6 +907,7 @@ function workLine() {
   $("workText").textContent = `${VERBS[Math.trunc(start) % VERBS.length]}… (${parts.join(" · ")})`;
 }
 setInterval(() => { if (view === "chat") workLine(); }, 1000);
+const gemSonnetSVG = (sz = 18) => `<span style="position:relative;display:inline-grid;place-items:center;width:${sz}px;height:${sz}px;flex:none">${AG_SVG.gemini.replace(/<svg /, `<svg style="width:${sz}px;height:${sz}px" `)}<span style="position:absolute;right:-4px;bottom:-3px;width:${Math.round(sz*0.6)}px;height:${Math.round(sz*0.6)}px;border-radius:50%;background:#000;color:#D97857;display:grid;place-items:center">${AG_SVG.claude.replace(/<svg /, `<svg style="width:${Math.round(sz*0.44)}px;height:${Math.round(sz*0.44)}px" `)}</span></span>`;
 // Chats home: one card per model with its usage windows and its own + to start a chat.
 function stats() {
   const st = box.state; if (!st) return;
@@ -924,7 +925,7 @@ function stats() {
   let h = "";
   if (agent === "gemini") {
     h += card(AG_SVG.gemini, "Gemini 4 Hydrogen", row("5h", gl("session"), 0, "#8AB4FF") + row("Week", gl("weekly_all"), 1, "#8AB4FF"), "gem-hydrogen");
-    h += card(AG_SVG.claude.replace("currentColor", "#D97857"), "Claude Sonnet 5.5", row("5h", gl("session2"), 0, "#D97857") + row("Week", gl("weekly2"), 1, "#D97857"), "gem-sonnet");
+    h += card(gemSonnetSVG(16), "Claude Sonnet 5.5", row("5h", gl("session2"), 0, "#D97857") + row("Week", gl("weekly2"), 1, "#D97857"), "gem-sonnet");
   } else {
     const ls = ((agent === "codex" ? st.codexLimits : st.limits) || []).slice(0, 2);
     h += card(AG_SVG[agent], agent === "codex" ? (st.codexModel || "Codex") : "Claude Code", ls.map((l, i) => row(i ? "Week" : "5h", l, i, "var(--o)")).join(""), agent);
