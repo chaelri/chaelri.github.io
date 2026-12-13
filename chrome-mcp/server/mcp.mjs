@@ -134,6 +134,74 @@ const TOOLS = [
     },
   },
   {
+    name: 'list_groups',
+    description: 'List open Chrome tab groups (groupId, title, color, collapsed, windowId, tabIds).',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
+    name: 'group_tabs',
+    description: 'Group tabs into a new or existing Chrome tab group and optionally set title, color, or collapsed state.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        tabIds: { type: 'array', items: { type: 'number' }, description: 'Tab IDs from list_pages.' },
+        groupId: { type: 'number', description: 'Optional existing groupId; omit to create a new group.' },
+        title: { type: 'string', description: 'Optional group title.' },
+        color: {
+          type: 'string',
+          enum: ['grey', 'blue', 'red', 'yellow', 'green', 'pink', 'purple', 'cyan', 'orange'],
+          description: 'Optional group color.',
+        },
+        collapsed: { type: 'boolean', description: 'Optional collapsed state.' },
+      },
+      required: ['tabIds'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'update_group',
+    description: 'Update an open Chrome tab group title, color, or collapsed state.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        groupId: { type: 'number', description: 'Group ID from list_groups.' },
+        title: { type: 'string', description: 'New group title.' },
+        color: {
+          type: 'string',
+          enum: ['grey', 'blue', 'red', 'yellow', 'green', 'pink', 'purple', 'cyan', 'orange'],
+          description: 'New group color.',
+        },
+        collapsed: { type: 'boolean', description: 'Collapse or expand the group.' },
+      },
+      required: ['groupId'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'ungroup_tabs',
+    description: 'Remove tabs from their Chrome tab group without closing them.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        tabIds: { type: 'array', items: { type: 'number' }, description: 'Tab IDs to ungroup.' },
+      },
+      required: ['tabIds'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'close_group',
+    description: 'Close all tabs in an open Chrome tab group.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        groupId: { type: 'number', description: 'Group ID from list_groups.' },
+      },
+      required: ['groupId'],
+      additionalProperties: false,
+    },
+  },
+  {
     name: 'navigate_page',
     description: 'Navigate a tab to a URL, or go back, forward, or reload.',
     inputSchema: {

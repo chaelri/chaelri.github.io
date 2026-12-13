@@ -154,6 +154,77 @@ async function handleCommand(method, params) {
       return { closed: params.pageId };
     }
 
+    case 'list_groups': {
+      const [groups, tabs] = await Promise.all([
+        chrome.tabGroups.query({}),
+        chrome.tabs.query({}),
+      ]);
+      const tabsByGroup = new Map();
+      for (const t of tabs) {
+        if (t.groupId >= 0) {
+          if (!tabsByGroup.has(t.groupId)) tabsByGroup.set(t.groupId, []);
+          tabsByGroup.get(t.groupId).push(t.id);
+        }
+      }
+      return groups.map((g) => ({
+        groupId: g.id,
+        title: g.title || '',
+        color: g.color,
+        collapsed: g.collapsed,
+        windowId: g.windowId,
+        tabIds: tabsByGroup.get(g.id) || [],
+      }));
+    }
+
+    case 'group_tabs': {
+      const opts = { tabIds: params.tabIds };
+      if (typeof params.groupId === 'number' && params.groupId >= 0) {
+        opts.groupId = params.groupId;
+      }
+      const groupId = await chrome.tabs.group(opts);
+      const update = {};
+      if (params.title !== undefined) update.title = params.title;
+      if (params.color !== undefined) update.color = params.color;
+      if (params.collapsed !== undefined) update.collapsed = params.collapsed;
+      const g = Object.keys(update).length
+        ? await chrome.tabGroups.update(groupId, update)
+        : await chrome.tabGroups.get(groupId);
+      return {
+        groupId: g.id,
+        title: g.title || '',
+        color: g.color,
+        collapsed: g.collapsed,
+        windowId: g.windowId,
+      };
+    }
+
+    case 'update_group': {
+      const update = {};
+      if (params.title !== undefined) update.title = params.title;
+      if (params.color !== undefined) update.color = params.color;
+      if (params.collapsed !== undefined) update.collapsed = params.collapsed;
+      const g = await chrome.tabGroups.update(params.groupId, update);
+      return {
+        groupId: g.id,
+        title: g.title || '',
+        color: g.color,
+        collapsed: g.collapsed,
+        windowId: g.windowId,
+      };
+    }
+
+    case 'ungroup_tabs': {
+      await chrome.tabs.ungroup(params.tabIds);
+      return { ungrouped: params.tabIds };
+    }
+
+    case 'close_group': {
+      const tabs = await chrome.tabs.query({ groupId: params.groupId });
+      const tabIds = tabs.map((t) => t.id);
+      if (tabIds.length) await chrome.tabs.remove(tabIds);
+      return { closedGroup: params.groupId, closedTabs: tabIds };
+    }
+
     case 'navigate_page': {
       const { pageId, type = 'url', url } = params;
       if (type === 'back') await chrome.tabs.goBack(pageId);
