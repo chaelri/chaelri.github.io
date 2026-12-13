@@ -603,8 +603,12 @@ func freshenUsage() {
 enum AgyCLI {
     static let executable = ["/opt/homebrew/bin/agy", "/usr/local/bin/agy", NSHomeDirectory() + "/.local/bin/agy"]
         .first(where: FileManager.default.isExecutableFile(atPath:))
-    static let model = "gemini-4-hydrogen-medium"
-    static let modelLabel = "Gemini 4 Hydrogen · Medium"
+    static let choices = [("gemini-4-hydrogen-medium", "Gemini 4 Hydrogen · Medium"),
+                          ("claude-sonnet-5-5-medium", "Claude Sonnet 5.5 · Medium")]
+    static let preference = "islandAgyModel"
+    static var model: String { UserDefaults.standard.string(forKey: preference) ?? choices[0].0 }
+    static var modelLabel: String { choices.first { $0.0 == model }?.1 ?? choices[0].1 }
+    static var isClaude: Bool { model.hasPrefix("claude") }
     static let tint = Color(red: 0.54, green: 0.71, blue: 1)
     static func process(_ arguments: [String]) -> Process? {
         guard let executable else { return nil }
@@ -2306,11 +2310,26 @@ struct ChatView: View {
                         .allowsHitTesting(false)
                 }
                 if session.codex {
-                    Text(model.externalModel)
-                        .font(term(11))
-                        .foregroundStyle(accent)
-                        .lineLimit(1)
-                        .help("Type /fast to toggle Fast Mode for the next turn")
+                    if model.geminiSelected {
+                        // Tap to swap the model for the next turn; the meters follow to that model's pair.
+                        Button {
+                            let next = AgyCLI.isClaude ? AgyCLI.choices[0].0 : AgyCLI.choices[1].0
+                            UserDefaults.standard.set(next, forKey: AgyCLI.preference)
+                            model.geminiClaudeShown = AgyCLI.isClaude
+                            model.objectWillChange.send()
+                        } label: {
+                            Text(AgyCLI.modelLabel + "  ⇄")
+                                .font(term(11)).foregroundStyle(accent).lineLimit(1)
+                        }
+                        .buttonStyle(.plain)
+                        .help("Tap to switch between Gemini 4 Hydrogen and Claude Sonnet 5.5 for the next turn")
+                    } else {
+                        Text(model.externalModel)
+                            .font(term(11))
+                            .foregroundStyle(accent)
+                            .lineLimit(1)
+                            .help("Type /fast to toggle Fast Mode for the next turn")
+                    }
                 }
                 if let l = waiting {
                     Text(l.detail).lineLimit(1)
