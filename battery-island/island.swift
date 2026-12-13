@@ -1915,6 +1915,7 @@ final class Coding: ObservableObject {
     var externalLogo: NSImage { geminiSelected ? geminiLogo() : agentLogo(codex: true) }
     @Published var codexLimits: [Limit]?
     @Published var geminiLimits: [Limit]?
+    @Published var geminiClaudeShown = false
     @Published var codexVersion: String?
     @Published var codexChat: Viewing?
     @Published var codexMessages: [Message] = []
@@ -3655,12 +3656,29 @@ struct CodingView: View {
                         if mini {
                             meter("", limits.first { $0.kind == "session" })
                         } else {
-                            meter(countdown(limits.first { $0.kind == "session" }), limits.first { $0.kind == "session" })
-                            meter(countdown(limits.first { $0.kind == "weekly_all" }, full: "7d"), limits.first { $0.kind == "weekly_all" }, bar: false)
                             if model.geminiSelected {
-                                // Claude and GPT models have their own 5h and weekly windows on the same plan.
-                                meter("C " + countdown(limits.first { $0.kind == "session2" }), limits.first { $0.kind == "session2" })
-                                meter("C " + countdown(limits.first { $0.kind == "weekly2" }, full: "7d"), limits.first { $0.kind == "weekly2" }, bar: false)
+                                // Gemini and Claude/GPT models have separate windows; one tap flips between the pair.
+                                let claude = model.geminiClaudeShown
+                                let five = limits.first { $0.kind == (claude ? "session2" : "session") }
+                                let week = limits.first { $0.kind == (claude ? "weekly2" : "weekly_all") }
+                                Button { model.geminiClaudeShown.toggle() } label: {
+                                    HStack(spacing: 16) {
+                                        Image(nsImage: claude ? agentLogo(codex: false) : geminiLogo())
+                                            .resizable().scaledToFit().frame(width: 14, height: 14)
+                                        meter(countdown(five), five)
+                                        meter(countdown(week, full: "7d"), week, bar: false)
+                                        HStack(spacing: 4) {
+                                            Circle().fill(.white.opacity(claude ? 0.3 : 1)).frame(width: 4, height: 4)
+                                            Circle().fill(.white.opacity(claude ? 1 : 0.3)).frame(width: 4, height: 4)
+                                        }
+                                    }
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .help(claude ? "Claude and GPT models · tap for Gemini" : "Gemini models · tap for Claude and GPT")
+                            } else {
+                                meter(countdown(limits.first { $0.kind == "session" }), limits.first { $0.kind == "session" })
+                                meter(countdown(limits.first { $0.kind == "weekly_all" }, full: "7d"), limits.first { $0.kind == "weekly_all" }, bar: false)
                             }
                             batteryView
                         }

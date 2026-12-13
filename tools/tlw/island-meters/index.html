@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Island meters, Gemini mode</title>
+<style>
+:root{--paper:#101114;--ink:#F4F1EC;--t2:rgba(255,255,255,.62);--o:#D97757;--b:#8AB4FF;--y:#FFC247;--r:#FF6B5C;
+  --ui:ui-rounded,-apple-system,system-ui,sans-serif}
+*{box-sizing:border-box;margin:0}
+@media(min-width:1024px){html{zoom:.8}}
+body{background:var(--paper);color:var(--ink);font:400 16px/1.4 var(--ui);padding:48px 16px 160px}
+.wrap{max-width:1200px;margin:0 auto;display:flex;flex-direction:column;gap:40px}
+h1{font-size:38px;line-height:1;font-weight:700;letter-spacing:-.01em}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:24px;align-items:stretch}
+.card{display:flex;flex-direction:column;gap:16px;background:#17181d;border-radius:21px;padding:24px}
+.card h2{font-size:24px;font-weight:700;line-height:1.1}
+.how{color:var(--t2);font-size:15px;flex:1}
+.stage{height:96px;border-radius:13px;background:#2a2d36;display:flex;align-items:flex-start;justify-content:center;overflow:hidden}
+.pick{font:700 15px var(--ui);height:40px;padding:0 24px;border-radius:13px;border:0;background:var(--b);color:#10131a;cursor:pointer;align-self:flex-start}
+.pick.sec{background:transparent;border:1px solid rgba(255,255,255,.22);color:var(--ink)}
+/* the island's right wing, 360px, as it is in the app */
+.strip{width:440px;flex:none;height:32px;background:#000;border-radius:0 0 21px 21px;display:flex;align-items:center;justify-content:flex-end;gap:16px;padding-right:16px;
+  font:700 12px/1 var(--ui);color:#fff;white-space:nowrap}
+.strip.two{height:40px}
+.m{display:flex;align-items:center;gap:8px}
+.m b{font-variant-numeric:tabular-nums}
+.bar{width:28px;height:4px;border-radius:2px;background:rgba(255,255,255,.18);position:relative;overflow:hidden;flex:none}
+.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:2px}
+.bat{display:flex;align-items:center;gap:8px}
+.bat s{width:24px;height:12px;border:1.5px solid rgba(255,255,255,.7);border-radius:4px;position:relative;display:block}
+.bat s::after{content:"";position:absolute;left:2px;top:2px;bottom:2px;width:36%;background:#fff;border-radius:2px}
+.dim{color:var(--t2)}
+.lg{width:16px;height:16px;flex:none;display:block}
+.grp{display:flex;align-items:center;gap:8px}
+.ring{width:24px;height:24px;flex:none}
+.rows{display:flex;flex-direction:column;gap:4px;align-items:flex-end}
+.rows .grp{gap:8px}
+.flip{display:flex;align-items:center;gap:16px;cursor:pointer;background:none;border:0;color:inherit;font:inherit;height:32px}
+.dots{display:flex;gap:4px}.dots i{width:4px;height:4px;border-radius:50%;background:rgba(255,255,255,.3)}.dots i.on{background:#fff}
+.note{font-size:12px;color:var(--t2)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Gemini mode: the four meters</h1>
+  <div class="grid" id="grid"></div>
+</div>
+<script>
+const G={five:1,wk:1,fiveT:"4h 56m",wkT:"6d 23h"}, C={five:0,wk:0,fiveT:"5h",wkT:"7d"};
+const star=`<svg class="lg" viewBox="0 0 24 24"><path fill="#8AB4FF" d="M12 0C12.6 6.6 17.4 11.4 24 12 17.4 12.6 12.6 17.4 12 24 11.4 17.4 6.6 12.6 0 12 6.6 11.4 11.4 6.6 12 0Z"/></svg>`;
+const ast=`<svg class="lg" viewBox="0 0 24 24" stroke="#D97757" stroke-width="2.6" stroke-linecap="round"><path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7"/></svg>`;
+const col=p=>p>=90?'#FF6B5C':p>=70?'#FFC247':'#fff';
+const bar=(p,c)=>`<span class="bar"><i style="width:${Math.max(p,3)}%;background:${c}"></i></span>`;
+const bat=`<span class="bat"><b>37%</b><s></s></span>`;
+const ring=(a,b,c)=>{const r1=10,r2=6,f=r=>2*Math.PI*r;
+  return `<svg class="ring" viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round">
+  <circle cx="12" cy="12" r="${r1}" stroke="rgba(255,255,255,.18)"/><circle cx="12" cy="12" r="${r2}" stroke="rgba(255,255,255,.18)"/>
+  <circle cx="12" cy="12" r="${r1}" stroke="${c}" stroke-dasharray="${Math.max(a,3)/100*f(r1)} 999" transform="rotate(-90 12 12)"/>
+  <circle cx="12" cy="12" r="${r2}" stroke="${c}" stroke-dasharray="${Math.max(b,3)/100*f(r2)} 999" transform="rotate(-90 12 12)" opacity=".7"/></svg>`};
+const opts=[
+ {k:"Now",t:"Now (before)",how:"Four meters in one line, the way it is today. Everything is there, but it is a wall of numbers.",
+  html:`<div class="strip"><span class="m"><span>${G.fiveT}</span><b>${G.five}%</b>${bar(G.five,'#8AB4FF')}</span><span class="m"><span>${G.wkT}</span><b>${G.wk}%</b></span><span class="m"><span>C ${C.fiveT}</span><b>${C.five}%</b>${bar(C.five,'#D97757')}</span><span class="m"><span>C ${C.wkT}</span><b>${C.wk}%</b></span>${bat}</div>`},
+ {k:"A",t:"A · Two groups, logo each",how:"One logo per group, then 5h and weekly as two plain numbers. The countdowns move to the tooltip. Same info, a third of the width.",
+  html:`<div class="strip"><span class="grp">${star}<b>${G.five}%</b><span class="dim">·</span><b>${G.wk}%</b></span><span class="grp">${ast}<b>${C.five}%</b><span class="dim">·</span><b>${C.wk}%</b></span>${bat}</div>`},
+ {k:"B",t:"B · One pair, tap to flip",how:"Shows one group at a time exactly like today, with the countdowns. Tap the meters to flip to the other group. Try it.",
+  html:`<div class="strip"><button class="flip" id="flip"></button>${bat}</div>`,init(){
+    let on=0;const b=document.getElementById('flip');
+    const draw=()=>{const g=on?C:G,lg=on?ast:star,c=on?'#D97757':'#8AB4FF';
+      b.innerHTML=`${lg}<span class="m"><span>${g.fiveT}</span><b>${g.five}%</b>${bar(g.five,c)}</span><span class="m"><span>${g.wkT}</span><b>${g.wk}%</b></span><span class="dots"><i class="${on?'':'on'}"></i><i class="${on?'on':''}"></i></span>`};
+    b.onclick=()=>{on^=1;draw()};draw()}},
+ {k:"C",t:"C · Rings",how:"Each group is one ring: outer arc is the 5h window, inner arc is the week. One number beside it for the 5h. Fastest to read, least text.",
+  html:`<div class="strip"><span class="grp">${star}${ring(G.five,G.wk,'#8AB4FF')}<b>${G.five}%</b></span><span class="grp">${ast}${ring(C.five,C.wk,'#D97757')}<b>${C.five}%</b></span>${bat}</div>`},
+ {k:"D",t:"D · Two rows",how:"Gemini on top, Claude and GPT below, each with its 5h bar and weekly number. Keeps the countdown text, but needs the strip a little taller.",
+  html:`<div class="strip two"><div class="rows"><span class="grp">${star}<span class="m"><span>${G.fiveT}</span><b>${G.five}%</b>${bar(G.five,'#8AB4FF')}</span><span class="m"><span>${G.wkT}</span><b>${G.wk}%</b></span></span><span class="grp">${ast}<span class="m"><span>${C.fiveT}</span><b>${C.five}%</b>${bar(C.five,'#D97757')}</span><span class="m"><span>${C.wkT}</span><b>${C.wk}%</b></span></span></div>${bat}</div>`}
+];
+const grid=document.getElementById('grid');
+opts.forEach(o=>{const d=document.createElement('div');d.className='card';
+  d.innerHTML=`<h2>${o.t}</h2><div class="stage">${o.html}</div><p class="how">${o.how}</p>${o.k==="Now"?"":`<button class="pick" data-pick="${o.k}">Pick ${o.k}</button>`}`;
+  grid.appendChild(d);o.init&&o.init()});
+const fit=()=>document.querySelectorAll('.stage').forEach(st=>{const k=Math.min(1,(st.clientWidth-16)/440);st.firstElementChild.style.zoom=k});
+fit();addEventListener('resize',fit);
+</script>
+<script src="/tlw.js"></script>
+</body>
+</html>
