@@ -16,7 +16,9 @@
   const chats = () => [
     {id: "c1", name: "fix the notch strip meters", state: "working", detail: "Churning", shells: 0, ctx: 48000},
     {id: "c3", name: "add Gemini to the phone island", state: "idle", detail: "Idle", shells: 1, ctx: 21000},
-    {id: "c2", name: "open /money using local server", state: "idle", detail: "Idle", shells: 0, ctx: 12000}];
+    {id: "c2", name: "open /money using local server", state: "idle", detail: "Idle", shells: 0, ctx: 12000},
+    {id: "x1", name: "refactor the notch strip", state: "idle", detail: "Codex", shells: 0, ctx: 0, codex: true, agent: "codex"},
+    {id: "g1", name: "add Gemini to the island", state: "idle", detail: "Gemini Hydrogen", shells: 0, ctx: 0, codex: true, agent: "gemini"}];
   const state = (o = {}) => ({approved: true, on: true, awake: true, clam: false, lid: false, lidMode: "unselected", battery: 78, charging: false,
     push: true, saver: false, vapid: "", limits: limits(), codexLimits: limits(), codexModel: "GPT-6.1 Terra · Medium", geminiModel: "Gemini 4 Hydrogen · Medium",
     geminiLimits: [{kind:"session",label:"Gemini 5h",percent:1,resets:now()+4.9*H},{kind:"weekly_all",label:"Gemini Weekly",percent:1,resets:now()+6.9*24*H},{kind:"session2",label:"Claude 5h",percent:0,resets:now()+4.9*H},{kind:"weekly2",label:"Claude Weekly",percent:0,resets:now()+6.9*24*H}], chats: chats(), asks: [], at: now(), ...o});
@@ -44,7 +46,7 @@
     else if (t === "answer") { st.asks = st.asks.filter(a => a.id !== m.ask); D.render(); }
     else if (t === "awake") { st.awake = !st.awake; D.render(); }
     else if (t === "saver") { st.saver = !st.saver; D.render(); }
-    else if (t === "past") later(600, () => { box.past = {agent: m.agent, picks: [{id: "p1", title: "build the island dock app", detail: "yesterday", folder: "~/chaelri.github.io"}, {id: "p2", title: "karla cv", detail: "3 days ago", folder: "~/Documents"}]}; D.render(); });
+    else if (t === "past") later(600, () => { box.past = {agent: m.agent, picks: [{id: "p1", title: "build the island dock app", detail: "yesterday", folder: "~/chaelri.github.io", agent: "claude"}, {id: "p3", title: "summarise the Einstein decom", detail: "2 days ago", folder: "~/chaelri.github.io", agent: "codex"}, {id: "p2", title: "karla cv", detail: "3 days ago", folder: "~/Documents", agent: "gemini"}]}; D.render(); });
   };
 
   window.demoStart = () => {

@@ -115,7 +115,7 @@ body.gemini{--o:#8AB4FF;background:radial-gradient(80% 40% at 50% 0%,rgba(138,18
 .lapw{display:block;position:relative}
 .lap{position:absolute;left:0;top:0;width:120px;height:120px;transform-origin:0 0;perspective:260px;perspective-origin:50% 36%}
 .lap .lid{position:absolute;left:20px;top:25px;width:80px;height:55px;border:7.5px solid #fff;border-radius:10px;transform-origin:50% 100%}
-.lap .lid i{position:absolute;inset:0;border-radius:3px;background:rgba(217,120,87,.35)}
+.lap .lid i{position:absolute;inset:0;border-radius:3px;background:transparent}   /* empty outline, no tinted fill */
 .lidToast .lap .lid i{background:#D97857}   /* the announcement screen is fully lit, not a 35% tint */
 .lap .base{position:absolute;left:10px;top:91px;width:100px;height:7.5px;border-radius:4px;background:#fff}
 .heroMac.warn .lap .lid i{visibility:hidden}
@@ -138,6 +138,7 @@ body.gemini{--o:#8AB4FF;background:radial-gradient(80% 40% at 50% 0%,rgba(138,18
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
 .endSw svg{flex:none}
 .card.past{background:none;min-height:56px;padding:8px 16px}
+.mlogo{width:24px;height:24px;display:grid;place-items:center;flex:none}.mlogo svg{width:18px;height:18px}.mlogo.claude{color:#D97857}.mlogo.codex{color:#7DB5FF}
 .dot{width:10px;height:10px;border-radius:50%;background:rgba(255,255,255,.3);flex:none}
 .dot.working{background:var(--o);animation:pulse 1.2s ease-in-out infinite}.dot.waiting{background:var(--y)}
 @keyframes pulse{50%{opacity:.35}}
@@ -788,19 +789,19 @@ function renderList() {
   const asking = new Set((st.asks || []).map(a => a.chat));
   let html = st.push ? "" : '<div class="nudge"><span class="t"><b>Notifications are off</b><i id="nudgeInfo">Get told when a chat finishes or needs you</i></span><button class="now" id="nudgeOn">Turn on</button></div>';
   if (jump) html += syncHTML("Starting a chat on your Mac");
-  const mine = (st.chats || []).filter(c => chatAgent(c) === agent);
+  const mine = st.chats || [];   // every model in one list, each row wears its model's logo
   if (!jump && !mine.length) html += `<p class="empty">No open ${AG[agent].name} chats. Tap + to start one.</p>`;
   for (const c of mine) {
     const s = asking.has(c.id) ? "waiting" : c.state;
     const detail = (asking.has(c.id) ? "Needs you" : c.detail + (c.shells ? ` · ${c.shells} shell${c.shells > 1 ? "s" : ""}` : "")) + (c.ctx ? ` · ${ktok(c.ctx)} tokens` : "");
     // Swipe left to reveal End (kept open across the 10s re-render).
-    html += `<div class="swipe" data-sw="${esc(c.id)}"><button class="endSw" data-endchat="${esc(c.id)}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>End</button><button class="card" data-open="${esc(c.id)}" style="${swOpen === c.id ? "width:calc(100% - 88px)" : ""}"><span class="dot ${s}"></span><span class="t"><b>${esc(c.name)}</b><i>${esc(detail)}</i></span></button></div>`;
+    html += `<div class="swipe" data-sw="${esc(c.id)}"><button class="endSw" data-endchat="${esc(c.id)}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>End</button><button class="card" data-open="${esc(c.id)}" style="${swOpen === c.id ? "width:calc(100% - 88px)" : ""}"><span class="mlogo ${chatAgent(c)}" aria-label="${chatAgent(c)}">${AG_SVG[chatAgent(c)]}</span><span class="t"><b>${esc(c.name)}</b><i>${esc(detail)}</i></span></button></div>`;
   }
-  if (agent !== "gemini") html += `<button class="fold ${showPast ? "open" : ""}" id="pastFold"><span>Past chats</span><span class="ch">›</span></button>`;
+  html += `<button class="fold ${showPast ? "open" : ""}" id="pastFold"><span>Past chats</span><span class="ch">›</span></button>`;
   if (showPast) {
-    const picks = box.past?.agent === agent ? box.past.picks : null;
+    const picks = box.past?.agent === "all" ? box.past.picks : null;
     if (!picks) html += syncHTML("Loading past chats from your Mac");
-    for (const p of picks || []) html += `<button class="card past" data-resume="${esc(p.id)}" data-folder="${esc(p.folder)}"><span class="t"><b>${esc(p.title)}</b><i>${esc(p.detail)}</i></span></button>`;
+    for (const p of picks || []) html += `<button class="card past" data-resume="${esc(p.id)}" data-folder="${esc(p.folder)}" data-agent="${esc(p.agent || "claude")}"><span class="mlogo ${esc(p.agent || "claude")}">${AG_SVG[p.agent || "claude"]}</span><span class="t"><b>${esc(p.title)}</b><i>${esc(p.detail)}</i></span></button>`;
   }
   if (shownList !== html) list.innerHTML = shownList = html;   // unchanged list keeps its animations running
 }
@@ -1051,14 +1052,14 @@ document.addEventListener("click", e => {
   if (t.dataset.open && swOpen) { swOpen = null; render(); return; }   // a tap closes an open swipe first
   if (t.dataset.open) { jump = null; openChat(t.dataset.open); render(); }
   else if (t.dataset.resume) {
-    const busy = agent !== "claude" && (box.state?.chats || []).find(c => c.codex && c.state === "working");
-    const current = agent !== "claude" && (box.state?.chats || []).find(c => c.codex && c.id === t.dataset.resume);
-    if (busy || current) { openChat((busy || current).id); }
-    else { expectChat(); send(agent !== "claude" ? "codexResume" : "resume", {id: t.dataset.resume, folder: t.dataset.folder}); }
+    const pa = t.dataset.agent || "claude", id = t.dataset.resume;
+    const current = pa !== "claude" && (box.state?.chats || []).find(c => c.codex && (c.id === id || c.thread === id));
+    if (current) { openChat(current.id); }
+    else { expectChat(); send(pa !== "claude" ? "codexResume" : "resume", pa !== "claude" ? {id, folder: t.dataset.folder, agent: pa} : {id, folder: t.dataset.folder}); }
     showPast = false; render();
   }
   else if (t.id === "nudgeOn") { $("notify").onclick().then(() => { const i = $("nudgeInfo"); if (i) i.textContent = $("notifyInfo").textContent; }); }
-  else if (t.id === "pastFold") { showPast = !showPast; if (showPast) { box.past = null; send("past", {agent}); } render(); }
+  else if (t.id === "pastFold") { showPast = !showPast; if (showPast) { box.past = null; send("past", {agent: "all"}); } render(); }
   else if (t.dataset.ask && t.dataset.pick) {
     const a = (box.state.asks || []).find(a => a.id === t.dataset.ask); if (!a) return;
     picked[a.id] = {...(picked[a.id] || {}), [t.dataset.q]: t.dataset.pick};
