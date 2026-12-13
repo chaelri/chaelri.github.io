@@ -94,11 +94,15 @@ if IP:
     os.makedirs(os.path.dirname(LIVE), exist_ok=True)
     # Ancestor pids, so the island shows the bar only in the chat that started this page.
     # Stop at the chat's own claude/codex process: higher ones (VS Code, Terminal) are shared by every chat.
-    owners, pid = [], os.getppid()
+    owners, pid, conv = [], os.getppid(), None
     while pid > 1 and len(owners) < 12:
         owners.append(pid)
         try: ppid, cmd = subprocess.run(["ps", "-o", "ppid=,command=", "-p", str(pid)], capture_output=True, text=True).stdout.strip().split(None, 1)
         except Exception: break
+        if not conv:
+            import re as _cre
+            cm = _cre.search(r"--conversation\s+([A-Za-z0-9-]+)", cmd)
+            if cm: conv = cm.group(1)
         if os.path.basename(cmd.split()[0]) in ("claude", "codex", "agy", "antigravity"): break
         pid = int(ppid)
     else:
@@ -110,8 +114,10 @@ if IP:
         m = _re.search(r"<title[^>]*>(.*?)</title>", open(os.path.join(ROOT, "index.html"), encoding="utf-8", errors="ignore").read(), _re.S | _re.I)
         if m and m.group(1).strip(): title = " ".join(_h.unescape(m.group(1)).split())
     except Exception: pass
+    payload = {"url": f"http://{IP}:{PORT}/?k={KEY}", "pid": os.getpid(), "name": os.path.basename(ROOT), "title": title, "owners": owners}
+    if conv: payload["conv"] = conv
     with open(LIVE, "w") as f:
-        json.dump({"url": f"http://{IP}:{PORT}/?k={KEY}", "pid": os.getpid(), "name": os.path.basename(ROOT), "title": title, "owners": owners}, f)
+        json.dump(payload, f)
     atexit.register(lambda: os.path.exists(LIVE) and json.load(open(LIVE)).get("pid") == os.getpid() and os.remove(LIVE))
     print(f"phone: http://{IP}:{PORT}/?k={KEY}", flush=True)
 try:

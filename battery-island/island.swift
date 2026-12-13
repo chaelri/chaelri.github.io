@@ -1006,16 +1006,17 @@ func contextTokens(_ path: String) -> Int {
 }
 // A tlw page that is up right now, as a home Wi-Fi link the phone can open (tools/tlw/serve.py writes it).
 // Only for the chat whose process started the server (its pids are among the page's owners).
-func tlwLink(for pids: [Int]) -> String? { tlwPage(for: pids)?.url }
+func tlwLink(for pids: [Int], conv: String? = nil) -> String? { tlwPage(for: pids, conv: conv)?.url }
 // A chat's pids plus the island's own headless process for it, which the session list can miss
 // (that hid the tlw Open bar for chats started from the island).
 func tlwPids(_ id: String, _ pids: [Int]) -> [Int] { pids + (Headless.shared.pid(of: id).map { [$0] } ?? []) }
 // The same page with its name (the page's <title>, else its folder) for the bar.
-func tlwPage(for pids: [Int]) -> (url: String, title: String)? {
+func tlwPage(for pids: [Int], conv: String? = nil) -> (url: String, title: String)? {
     guard let data = FileManager.default.contents(atPath: blingDir + "/tlw-live.json"),
           let live = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
           let url = live["url"] as? String, let pid = live["pid"] as? Int, kill(pid_t(pid), 0) == 0,
-          let owners = live["owners"] as? [Int], !Set(owners).isDisjoint(with: pids) else { return nil }
+          let owners = live["owners"] as? [Int],
+          (!Set(owners).isDisjoint(with: pids) || (conv != nil && (live["conv"] as? String) == conv)) else { return nil }
     let title = (live["title"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? (live["name"] as? String) ?? "Options page"
     return (url, title)
 }
@@ -2881,7 +2882,7 @@ struct ChatView: View {
                 .onChange(of: model.expanded) { for wait in [0.0, 0.25, 0.5] { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { scroll.scrollTo("end", anchor: .bottom) } } }
                 .onChange(of: model.messages) { DispatchQueue.main.async { scroll.scrollTo("end", anchor: .bottom) } }
             }
-            let tlw = tlwPage(for: tlwPids(session.id, (model.live.first(where: { $0.id == session.id })?.pids ?? []) + session.pids + (model.externalPids[session.id] ?? [])))
+            let tlw = tlwPage(for: tlwPids(session.id, (model.live.first(where: { $0.id == session.id })?.pids ?? []) + session.pids + (model.externalPids[session.id] ?? [])), conv: session.id)
             if let l = working, !(session.codex && tlw != nil) {
                 // As the terminal puts it: verb, then time, tokens and what it is on.
                 let turn = turnSoFar(session.transcript)
@@ -4867,7 +4868,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         return model.externalChats.reversed().map { ext in
             let s = ext.chat
             let pids = model.externalPids[s.id] ?? []
-            let tlw = tlwPage(for: pids)
+            let tlw = tlwPage(for: pids, conv: s.id)
             let busy = model.externalStarted[s.id] != nil && tlw == nil
             let gemini = ext.provider == 2
             let isSonnet = gemini && (ext.modelId?.hasPrefix("claude") == true)
@@ -4953,7 +4954,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         for ext in model.externalChats {
             let id = ext.chat.id
             let name = codexName(ext)
-            let tlw = tlwPage(for: model.externalPids[id] ?? [])
+            let tlw = tlwPage(for: model.externalPids[id] ?? [], conv: id)
             let busy = model.externalStarted[id] != nil && tlw == nil
             let now = tlw != nil ? "waiting" : busy ? "working" : "idle"
             let was = remoteStates[id]
@@ -5010,7 +5011,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         notifyRemote(asks)
         r.put("state", ["approved": true, "on": true, "vapid": WebPush.publicKey, "push": WebPush.subscription != nil, "beat": Int(Date().timeIntervalSince1970 / 60), "awake": model.remoteAwake, "lid": model.remoteLid, "clam": model.lidClosed, "saver": model.lidSaver, "lidMode": model.lidMode, "listenerPending": model.listenerRequested && !model.listenerClosedApps, "battery": model.battery, "charging": model.charging, "blog": model.batLog.json,
                         "chats": model.live.filter { model.hidden[$0.id] == nil }.map {
-                            ["id": $0.id, "name": $0.name, "state": $0.state, "detail": $0.detail, "shells": $0.shells ?? 0, "jobs": ($0.jobs ?? []).map { ["age": shellAge($0.secs), "what": shellSummary($0.cmd), "cmd": $0.cmd] }, "ctx": contextTokens($0.transcript), "tlw": tlwLink(for: tlwPids($0.id, $0.pids)) ?? "", "tlwTitle": tlwPage(for: tlwPids($0.id, $0.pids))?.title ?? ""] } + codexRow(),
+                            ["id": $0.id, "name": $0.name, "state": $0.state, "detail": $0.detail, "shells": $0.shells ?? 0, "jobs": ($0.jobs ?? []).map { ["age": shellAge($0.secs), "what": shellSummary($0.cmd), "cmd": $0.cmd] }, "ctx": contextTokens($0.transcript), "tlw": tlwLink(for: tlwPids($0.id, $0.pids), conv: $0.id) ?? "", "tlwTitle": tlwPage(for: tlwPids($0.id, $0.pids), conv: $0.id)?.title ?? ""] } + codexRow(),
                         "codexModel": CodexCLI.modelLabel + (model.codexFast ? " · Fast" : ""),
                         "geminiModel": AgyCLI.modelLabel,
                         "geminiModelId": AgyCLI.model,
