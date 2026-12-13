@@ -2546,8 +2546,10 @@ struct Sidebar: View {
                         }
                     }
                     ForEach(model.externalChats.reversed()) { ext in
-                        let busy = model.externalStarted[ext.id] != nil
-                        row(id: ext.id, title: ext.chat.name, detail: busy ? "Thinking" : "Idle",
+                        let pids = model.externalPids[ext.id] ?? []
+                        let waitingTlw = tlwPage(for: pids) != nil
+                        let busy = model.externalStarted[ext.id] != nil && !waitingTlw
+                        row(id: ext.id, title: ext.chat.name, detail: waitingTlw ? "Waiting" : busy ? "Thinking" : "Idle",
                             selected: model.viewing?.id == ext.id, provider: ext.provider) {
                             open(ext.chat)
                         }
@@ -2789,7 +2791,8 @@ struct ChatView: View {
                 .onChange(of: model.expanded) { for wait in [0.0, 0.25, 0.5] { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { scroll.scrollTo("end", anchor: .bottom) } } }
                 .onChange(of: model.messages) { DispatchQueue.main.async { scroll.scrollTo("end", anchor: .bottom) } }
             }
-            if let l = working {
+            let tlw = tlwPage(for: tlwPids(session.id, (model.live.first(where: { $0.id == session.id })?.pids ?? []) + session.pids + (model.externalPids[session.id] ?? [])))
+            if let l = working, !(session.codex && tlw != nil) {
                 // As the terminal puts it: verb, then time, tokens and what it is on.
                 let turn = turnSoFar(session.transcript)
                 let seconds = max(0, Int(model.now.timeIntervalSince1970 - (turn.start ?? l.at)))
@@ -2808,7 +2811,7 @@ struct ChatView: View {
                 ShellsLine(count: n, jobs: live.jobs ?? [], open: $model.shellsOpen)
             }
             // A tlw page is up: open it here on the Mac (the phone gets the same bar with its Wi-Fi link).
-            if let page = tlwPage(for: tlwPids(session.id, (model.live.first(where: { $0.id == session.id })?.pids ?? []) + session.pids + (model.externalPids[session.id] ?? []))), let here = URL(string: page.url.replacingOccurrences(of: #"//[0-9.]+:"#, with: "//127.0.0.1:", options: .regularExpression)) {
+            if let page = tlw, let here = URL(string: page.url.replacingOccurrences(of: #"//[0-9.]+:"#, with: "//127.0.0.1:", options: .regularExpression)) {
                 HStack(spacing: 8) {
                     Text(page.title).font(.system(size: 12, weight: .bold, design: .rounded)).lineLimit(1).truncationMode(.tail)
                     Spacer(minLength: 0)
@@ -4766,14 +4769,15 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
     func codexRow() -> [[String: Any]] {
         guard let s = model.codexChat else { return [] }
-        let busy = model.codexStarted != nil
+        let pids = model.externalPids[s.id] ?? []
+        let tlw = tlwPage(for: pids)
+        let busy = model.codexStarted != nil && tlw == nil
         let gemini = (model.externalIndex(s.id).map { model.externalChats[$0].provider } ?? (model.geminiSelected ? 2 : 1)) == 2
         let who = gemini ? (AgyCLI.isClaude ? "Claude Sonnet" : "Gemini Hydrogen") : "Codex"
-        let pids = model.externalPids[s.id] ?? []
-        return [["id": s.id, "name": codexName(), "state": busy ? "working" : "idle",
-                 "detail": busy ? "\(who) is working" : model.codexMessages.isEmpty ? "\(who) · say something" : who, "shells": 0, "ctx": 0, "codex": true,
+        return [["id": s.id, "name": codexName(), "state": tlw != nil ? "waiting" : busy ? "working" : "idle",
+                 "detail": tlw != nil ? "Waiting for your pick" : busy ? "\(who) is working" : model.codexMessages.isEmpty ? "\(who) · say something" : who, "shells": 0, "ctx": 0, "codex": true,
                  "agent": gemini ? "gemini" : "codex",
-                 "tlw": tlwLink(for: pids) ?? "", "tlwTitle": tlwPage(for: pids)?.title ?? ""]]
+                 "tlw": tlw?.url ?? "", "tlwTitle": tlw?.title ?? ""]]
     }
 
     func remoteCodex(_ t: String, _ c: [String: Any]) {
