@@ -621,13 +621,40 @@ enum AgyCLI {
         child.environment = environment
         return child
     }
-    static let version: String = {
+    private static let versionLock = NSLock()
+    private static var cachedVersion: String?
+    private static var loadingVersion = false
+    static var version: String {
+        versionLock.lock()
+        let v = cachedVersion
+        let start = !loadingVersion && v == nil
+        if start { loadingVersion = true }
+        versionLock.unlock()
+        if let v { return v }
+        if start {
+            DispatchQueue.global(qos: .utility).async { _ = fetchVersion() }
+        }
+        return ""
+    }
+    static func fetchVersion() -> String {
+        var parsed = ""
+        defer {
+            versionLock.lock()
+            cachedVersion = parsed
+            loadingVersion = false
+            versionLock.unlock()
+        }
         guard let child = process(["--version"]) else { return "" }
         let out = Pipe(); child.standardOutput = out; child.standardError = FileHandle.nullDevice
-        try? child.run(); child.waitUntilExit()
-        return String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        guard (try? child.run()) != nil else { return "" }
+        let timeout = DispatchWorkItem { if child.isRunning { child.terminate() } }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 10, execute: timeout)
+        let data = out.fileHandleForReading.readDataToEndOfFile()
+        child.waitUntilExit(); timeout.cancel()
+        parsed = String(decoding: data, as: UTF8.self)
             .split(whereSeparator: { $0 == " " || $0 == "\n" }).first(where: { $0.first?.isNumber == true }).map(String.init) ?? ""
-    }()
+        return parsed
+    }
     // `agy usage` prints "<group>\t<window>\t<remaining>%\t<reset time>" lines. Gemini models fill the
     // session/weekly meters; the Claude and GPT group rides along as session2/weekly2.
     static func usage() -> [Limit]? {
@@ -673,14 +700,41 @@ enum CodexCLI {
     static let model = "gpt-6.1-terra"
     static let modelLabel = "GPT-6.1 Terra · Medium"
     // "codex-cli 0.174.0" -> "0.174.0", for the phone's welcome banner.
-    static let version: String = {
+    private static let versionLock = NSLock()
+    private static var cachedVersion: String?
+    private static var loadingVersion = false
+    static var version: String {
+        versionLock.lock()
+        let v = cachedVersion
+        let start = !loadingVersion && v == nil
+        if start { loadingVersion = true }
+        versionLock.unlock()
+        if let v { return v }
+        if start {
+            DispatchQueue.global(qos: .utility).async { _ = fetchVersion() }
+        }
+        return ""
+    }
+    static func fetchVersion() -> String {
+        var parsed = ""
+        defer {
+            versionLock.lock()
+            cachedVersion = parsed
+            loadingVersion = false
+            versionLock.unlock()
+        }
         guard let exe = executable else { return "" }
         let p = Process(), out = Pipe()
-        p.executableURL = URL(fileURLWithPath: exe); p.arguments = ["--version"]; p.standardOutput = out
-        try? p.run(); p.waitUntilExit()
-        return String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        p.executableURL = URL(fileURLWithPath: exe); p.arguments = ["--version"]; p.standardOutput = out; p.standardError = FileHandle.nullDevice
+        guard (try? p.run()) != nil else { return "" }
+        let timeout = DispatchWorkItem { if p.isRunning { p.terminate() } }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 10, execute: timeout)
+        let data = out.fileHandleForReading.readDataToEndOfFile()
+        p.waitUntilExit(); timeout.cancel()
+        parsed = String(decoding: data, as: UTF8.self)
             .split(separator: " ").last.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) } ?? ""
-    }()
+        return parsed
+    }
     static let fastPreference = "islandCodexFast"
 
     struct Window: Decodable {
@@ -1726,7 +1780,7 @@ func chatPicks(open: Set<String>) -> [Pick] {
 }
 
 // Codex keeps its own resumable transcripts, including chats from before Island saved its open chat.
-func codexPicks() -> [Pick] {
+func codexPicks(open: Set<String> = []) -> [Pick] {
     let task = Process(), out = Pipe()
     task.executableURL = URL(fileURLWithPath: "/usr/bin/sqlite3")
     task.arguments = ["-json", NSHomeDirectory() + "/.codex/state_5.sqlite",
@@ -1737,12 +1791,103 @@ func codexPicks() -> [Pick] {
     guard task.terminationStatus == 0, let rows = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return [] }
     let age = RelativeDateTimeFormatter(); age.unitsStyle = .abbreviated
     return rows.compactMap { row in
-        guard let id = row["id"] as? String, let folder = row["cwd"] as? String,
+        guard let id = row["id"] as? String, !open.contains(id), let folder = row["cwd"] as? String,
               let path = row["rollout_path"] as? String, FileManager.default.fileExists(atPath: path) else { return nil }
         let name = (row["title"] as? String ?? "Codex chat").components(separatedBy: .newlines).first ?? "Codex chat"
         let when = age.localizedString(for: Date(timeIntervalSince1970: row["updated_at"] as? Double ?? 0), relativeTo: Date())
         return Pick(id: id, title: String(name.prefix(100)), detail: when, folder: folder, resume: id, preview: path)
     }
+}
+
+func agyUserText(_ raw: String) -> String {
+    var text = raw
+    if let start = text.range(of: "<USER_REQUEST>"), let end = text.range(of: "</USER_REQUEST>", range: start.upperBound..<text.endIndex) {
+        text = String(text[start.upperBound..<end.lowerBound])
+    }
+    text = text.replacingOccurrences(of: "\\[image: [^\\]]+\\]", with: "", options: .regularExpression)
+    return text.trimmingCharacters(in: .whitespacesAndNewlines)
+}
+
+func agyToolMessage(id: String, name: String, params: [String: Any]) -> Message {
+    let display: String
+    switch name {
+    case "read_file", "view_file": display = "Read"
+    case "edit_file", "replace_file_content", "multi_replace_file_content": display = "Edit"
+    case "write_file", "write_to_file": display = "Write"
+    case "run_command": display = "Bash"
+    case "grep_search": display = "Grep"
+    case "find_by_name", "list_dir": display = "Glob"
+    case "search_web": display = "WebSearch"
+    default: display = name.replacingOccurrences(of: "_", with: " ").capitalized
+    }
+    let keys = ["toolSummary", "description", "Path", "AbsolutePath", "TargetFile", "file_path", "CommandLine", "command", "Query", "query", "Pattern", "SearchDirectory", "DirectoryPath", "url"]
+    let detail = keys.lazy.compactMap { params[$0] as? String }.first { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } ?? ""
+    let clean = detail.trimmingCharacters(in: .whitespacesAndNewlines)
+    var call = Message(id: id, kind: .tool, text: clean.isEmpty ? display : "\(display)  \(String(clean.prefix(120)))")
+    call.input = clean
+    return call
+}
+
+func geminiPicks(open: Set<String> = []) -> [Pick] {
+    let files = FileManager.default
+    let root = NSHomeDirectory() + "/.gemini/antigravity-cli/brain"
+    guard let dirs = try? files.contentsOfDirectory(atPath: root) else { return [] }
+    var chats: [(id: String, path: String, date: Date)] = []
+    for id in dirs where !open.contains(id) && !id.hasPrefix(".") {
+        let transcript = root + "/" + id + "/.system_generated/logs/transcript.jsonl"
+        guard files.fileExists(atPath: transcript) else { continue }
+        let date = (try? files.attributesOfItem(atPath: transcript))?[.modificationDate] as? Date ?? .distantPast
+        chats.append((id, transcript, date))
+    }
+    let age = RelativeDateTimeFormatter(); age.unitsStyle = .abbreviated
+    var picks: [Pick] = []
+    for chat in chats.sorted(by: { $0.date > $1.date }) where picks.count < 30 {
+        guard let data = try? String(contentsOfFile: chat.path, encoding: .utf8) else { continue }
+        var heading = ""
+        for line in data.split(separator: "\n") {
+            guard let bytes = line.data(using: .utf8),
+                  let row = try? JSONSerialization.jsonObject(with: bytes) as? [String: Any],
+                  row["type"] as? String == "USER_INPUT",
+                  let content = row["content"] as? String else { continue }
+            let clean = agyUserText(content)
+            if let first = clean.split(separator: "\n", omittingEmptySubsequences: true).first {
+                heading = String(first.prefix(100))
+                break
+            }
+        }
+        guard !heading.isEmpty else { continue }
+        let when = age.localizedString(for: chat.date, relativeTo: Date())
+        picks.append(Pick(id: chat.id, title: heading, detail: when, folder: Folders.repo, resume: chat.id, preview: chat.path))
+    }
+    return picks
+}
+
+func geminiHistory(_ path: String) -> [Message] {
+    guard let data = try? String(contentsOfFile: path, encoding: .utf8) else { return [] }
+    var out: [Message] = []
+    for line in data.split(separator: "\n") {
+        guard let bytes = line.data(using: .utf8),
+              let row = try? JSONSerialization.jsonObject(with: bytes) as? [String: Any],
+              let type = row["type"] as? String else { continue }
+        if type == "USER_INPUT", let content = row["content"] as? String {
+            let text = agyUserText(content)
+            if !text.isEmpty { out.append(Message(id: UUID().uuidString, kind: .me, text: text)) }
+        } else if type == "PLANNER_RESPONSE" {
+            if let calls = row["tool_calls"] as? [[String: Any]] {
+                for (i, tc) in calls.enumerated() {
+                    let name = tc["name"] as? String ?? "tool"
+                    let args = tc["args"] as? [String: Any] ?? [:]
+                    let step = row["step_index"] as? Int ?? out.count
+                    out.append(agyToolMessage(id: "gemini-hist-\(step)-\(i)", name: name, params: args))
+                }
+            }
+            if let content = row["content"] as? String {
+                let text = content.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !text.isEmpty { out.append(Message(id: UUID().uuidString, kind: .claude, text: text)) }
+            }
+        }
+    }
+    return out
 }
 
 func codexHistory(_ path: String) -> [Message] {
@@ -1926,19 +2071,21 @@ final class Coding: ObservableObject {
         guard next != provider else { return }
         picker = nil
         composing = nil
-        let running = codexProcess?.isRunning == true
-        // One external chat slot: it belongs to Codex or to Gemini, so it never carries over between them.
-        let owner = UserDefaults.standard.object(forKey: "islandExternalOwner") as? Int ?? 1
-        if next != 0, owner != next, !running {
-            codexChat = nil; codexMessages = []; codexQueue = []; codexThread = nil
-            saveCodex()
-        }
-        if viewing?.codex == true && (next == 0 || owner != next) { viewing = nil }
-        if next == 0, viewing?.codex == true { viewing = nil }
         codexSelected = next != 0
         geminiSelected = next == 2
         UserDefaults.standard.set(next != 0, forKey: "islandCodexSelected")
         UserDefaults.standard.set(next == 2, forKey: "islandGeminiSelected")
+        if next == 0 {
+            if viewing?.codex == true { viewing = nil }
+        } else {
+            let match = externalChats.first(where: { $0.id == activeExternalId && $0.provider == next })
+                ?? externalChats.last(where: { $0.provider == next })
+            activeExternalId = match?.id
+            if viewing?.codex == true {
+                viewing = match?.chat
+                messages = match?.messages ?? []
+            }
+        }
         nextCodexFetch = .distantPast
         refreshCodexUsage()
     }
@@ -1950,36 +2097,107 @@ final class Coding: ObservableObject {
     @Published var geminiLimits: [Limit]?
     @Published var geminiClaudeShown = false
     @Published var codexVersion: String?
-    @Published var codexChat: Viewing?
-    @Published var codexMessages: [Message] = []
-    @Published var codexQueue: [Message] = []
+    @Published var agyVersion: String?
+    struct ExternalChat: Codable, Identifiable {
+        var id: String { chat.id }
+        let provider: Int   // 1 = Codex, 2 = Gemini
+        var chat: Viewing
+        var messages: [Message]
+        var queue: [Message]
+        var thread: String?
+    }
+    @Published var externalChats: [ExternalChat] = []
+    @Published var activeExternalId: String?
+    @Published var externalStarted: [String: Date] = [:]
+    var externalProcesses: [String: Process] = [:]
+    @Published var externalInterrupted: Set<String> = []
     @Published var codexFast = UserDefaults.standard.object(forKey: CodexCLI.fastPreference) as? Bool ?? true
-    @Published var codexStarted: Date?
-    var codexThread: String?
-    var codexProcess: Process?
-    @Published var codexInterrupted = false
+
+    func externalIndex(_ id: String) -> Int? { externalChats.firstIndex(where: { $0.id == id }) }
+    var activeExternalIndex: Int? {
+        if let id = activeExternalId, let i = externalChats.firstIndex(where: { $0.id == id }) { return i }
+        let p = provider == 2 ? 2 : 1
+        return externalChats.lastIndex(where: { $0.provider == p })
+    }
+    var codexChat: Viewing? {
+        get { activeExternalIndex.map { externalChats[$0].chat } }
+        set {
+            if let chat = newValue {
+                if let i = externalIndex(chat.id) {
+                    externalChats[i].chat = chat
+                } else {
+                    externalChats.append(ExternalChat(provider: provider == 2 ? 2 : 1, chat: chat, messages: [], queue: [], thread: nil))
+                }
+                activeExternalId = chat.id
+            } else if let i = activeExternalIndex {
+                let removedId = externalChats[i].id
+                externalChats.remove(at: i)
+                if activeExternalId == removedId {
+                    activeExternalId = externalChats.last(where: { $0.provider == (provider == 2 ? 2 : 1) })?.id
+                }
+            }
+        }
+    }
+    var codexMessages: [Message] {
+        get { activeExternalIndex.map { externalChats[$0].messages } ?? [] }
+        set { if let i = activeExternalIndex { externalChats[i].messages = newValue } }
+    }
+    var codexQueue: [Message] {
+        get { activeExternalIndex.map { externalChats[$0].queue } ?? [] }
+        set { if let i = activeExternalIndex { externalChats[i].queue = newValue } }
+    }
+    var codexThread: String? {
+        get { activeExternalIndex.flatMap { externalChats[$0].thread } }
+        set { if let i = activeExternalIndex { externalChats[i].thread = newValue } }
+    }
+    var codexStarted: Date? {
+        get { activeExternalIndex.flatMap { externalStarted[externalChats[$0].id] } }
+        set { if let i = activeExternalIndex { externalStarted[externalChats[i].id] = newValue } }
+    }
+    var codexProcess: Process? {
+        get { activeExternalIndex.flatMap { externalProcesses[externalChats[$0].id] } }
+        set { if let i = activeExternalIndex { externalProcesses[externalChats[i].id] = newValue } }
+    }
+    var codexInterrupted: Bool {
+        get { activeExternalIndex.map { externalInterrupted.contains(externalChats[$0].id) } ?? false }
+        set {
+            guard let i = activeExternalIndex else { return }
+            let id = externalChats[i].id
+            if newValue { externalInterrupted.insert(id) } else { externalInterrupted.remove(id) }
+        }
+    }
     private struct SavedCodex: Codable {
         let chat: Viewing
         let messages: [Message]
         let thread: String?
     }
     private let codexFile = NSHomeDirectory() + "/bling/codex-chat.json"
+    private let externalChatsFile = NSHomeDirectory() + "/bling/external-chats.json"
     init() {
-        if let data = FileManager.default.contents(atPath: codexFile),
-           let saved = try? JSONDecoder().decode(SavedCodex.self, from: data) {
-            codexChat = saved.chat
-            codexMessages = saved.messages
-            codexThread = saved.thread
+        if let data = FileManager.default.contents(atPath: externalChatsFile),
+           let saved = try? JSONDecoder().decode([ExternalChat].self, from: data) {
+            externalChats = saved
+            let p = UserDefaults.standard.bool(forKey: "islandGeminiSelected") ? 2 : 1
+            activeExternalId = saved.last(where: { $0.provider == p })?.id
+        } else if let data = FileManager.default.contents(atPath: codexFile),
+                  let saved = try? JSONDecoder().decode(SavedCodex.self, from: data) {
+            let owner = UserDefaults.standard.object(forKey: "islandExternalOwner") as? Int ?? 1
+            let ext = ExternalChat(provider: owner == 2 ? 2 : 1, chat: saved.chat, messages: saved.messages, queue: [], thread: saved.thread)
+            externalChats = [ext]
+            activeExternalId = ext.id
+        }
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            let agy = AgyCLI.fetchVersion()
+            let codex = CodexCLI.fetchVersion()
+            DispatchQueue.main.async {
+                if !agy.isEmpty { self?.agyVersion = agy }
+                if !codex.isEmpty, self?.codexVersion == nil { self?.codexVersion = codex }
+            }
         }
     }
     func saveCodex() {
-        guard let chat = codexChat else {
-            try? FileManager.default.removeItem(atPath: codexFile)
-            return
-        }
-        let saved = SavedCodex(chat: chat, messages: codexMessages, thread: codexThread)
-        if let data = try? JSONEncoder().encode(saved) {
-            try? data.write(to: URL(fileURLWithPath: codexFile), options: .atomic)
+        if let data = try? JSONEncoder().encode(externalChats) {
+            try? data.write(to: URL(fileURLWithPath: externalChatsFile), options: .atomic)
         }
     }
     var nextCodexFetch = Date.distantPast
@@ -2094,12 +2312,13 @@ struct ChatWindow: View {
     let open: (Viewing) -> Void
     let start: (String, String?) -> Void
     let newExternal: () -> Void
+    let resumeExternal: (Pick) -> Void
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: model.expanded ? 24 : 34, style: .continuous)
         HStack(spacing: 0) {
             if model.expanded {
-                Sidebar(model: model, open: open, start: start, newExternal: newExternal)
+                Sidebar(model: model, open: open, start: start, newExternal: newExternal, resumeExternal: resumeExternal)
                 Rectangle().fill(.white.opacity(0.08)).frame(width: 1)
             }
             ZStack {
@@ -2129,6 +2348,7 @@ struct Sidebar: View {
     let open: (Viewing) -> Void
     let start: (String, String?) -> Void
     let newExternal: () -> Void
+    let resumeExternal: (Pick) -> Void
     final class Lists: ObservableObject {
         @Published var past: [Pick] = []; @Published var hovered: String?
         @Published var showPast = false; @Published var allPast = false   // past chats stay folded; open, only the 5 newest
@@ -2136,10 +2356,15 @@ struct Sidebar: View {
     @StateObject private var lists = Lists()
 
     func load() {
+        let provider = model.provider
         let openIds = Set(model.live.map { $0.id })
+        let openExtIds = Set(model.externalChats.filter { $0.provider == provider }.flatMap { [$0.id, $0.thread ?? ""] })
         DispatchQueue.global(qos: .userInitiated).async {
-            let picks = chatPicks(open: openIds)
-            DispatchQueue.main.async { [lists] in lists.past = picks }
+            let picks = provider == 2 ? geminiPicks(open: openExtIds) : provider == 1 ? codexPicks(open: openExtIds) : chatPicks(open: openIds)
+            DispatchQueue.main.async { [lists, model] in
+                guard model.provider == provider else { return }
+                lists.past = picks
+            }
         }
     }
     func color(_ l: Live) -> Color {
@@ -2305,14 +2530,18 @@ struct Sidebar: View {
                 VStack(alignment: .leading, spacing: 4) {
                     heading("Open")
                     if model.codexSelected {
-                        if let chat = model.codexChat {
-                            row(id: chat.id, title: chat.name, detail: model.codexStarted != nil ? "Thinking" : "Idle",
-                                selected: model.viewing?.id == chat.id, dot: model.externalTint.opacity(0.6), busy: model.codexStarted != nil) {
-                                open(chat)
-                            }
-                        } else {
+                        let extChats = model.externalChats.filter { $0.provider == model.provider }
+                        if extChats.isEmpty {
                             Text("No open chats").font(.system(size: 12, design: .rounded))
                                 .foregroundStyle(.white.opacity(0.6)).padding(.horizontal, 12)
+                        } else {
+                            ForEach(extChats.reversed()) { ext in
+                                let busy = model.externalStarted[ext.id] != nil
+                                row(id: ext.id, title: ext.chat.name, detail: busy ? "Thinking" : "Idle",
+                                    selected: model.viewing?.id == ext.id, dot: model.externalTint.opacity(0.6), busy: busy) {
+                                    open(ext.chat)
+                                }
+                            }
                         }
                     } else if model.live.isEmpty {
                         Text("No open chats").font(.system(size: 12, design: .rounded))
@@ -2324,7 +2553,7 @@ struct Sidebar: View {
                             open(Viewing(id: l.id, name: l.name, folder: l.folder, pids: l.pids, transcript: l.transcript))
                         }
                     }
-                    if !lists.past.isEmpty && !model.codexSelected {
+                    if !lists.past.isEmpty {
                         Button { lists.showPast.toggle(); lists.allPast = false } label: {
                             HStack(spacing: 8) {
                                 Text("Past chats")
@@ -2341,7 +2570,8 @@ struct Sidebar: View {
                         if lists.showPast {
                             ForEach(lists.allPast ? lists.past : Array(lists.past.prefix(5))) { pick in
                                 row(id: pick.id, title: pick.title, detail: pick.detail, selected: false, dot: nil, busy: false) {
-                                    start(pick.folder, pick.resume)
+                                    if model.codexSelected { resumeExternal(pick) }
+                                    else { start(pick.folder, pick.resume) }
                                 }
                             }
                             if !lists.allPast && lists.past.count > 5 {
@@ -2363,6 +2593,8 @@ struct Sidebar: View {
         .frame(width: 280)
         .onAppear(perform: load)
         .onChange(of: model.live.map { $0.id }) { load() }
+        .onChange(of: model.provider) { lists.allPast = false; load() }
+        .onChange(of: model.externalChats.map { $0.id + ($0.thread ?? "") }) { load() }
     }
 }
 
@@ -2540,7 +2772,8 @@ struct ChatView: View {
                                 Image(nsImage: model.externalLogo).resizable().scaledToFit()
                                     .frame(width: 28, height: 28).opacity(0.7)
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text((model.geminiSelected ? "Google Gemini" : "OpenAI Codex") + ((model.geminiSelected ? AgyCLI.version : model.codexVersion ?? "") .isEmpty ? "" : " (v" + (model.geminiSelected ? AgyCLI.version : model.codexVersion ?? "") + ")")).bold()
+                                    let ver = model.geminiSelected ? (model.agyVersion ?? AgyCLI.version) : (model.codexVersion ?? "")
+                                    Text((model.geminiSelected ? "Google Gemini" : "OpenAI Codex") + (ver.isEmpty ? "" : " (v" + ver + ")")).bold()
                                     Text((session.folder as NSString).abbreviatingWithTildeInPath)
                                         .foregroundStyle(.secondary)
                                 }
@@ -3178,6 +3411,7 @@ struct ToolRun: View {
     // Blinking dot and the call under it, as in the terminal.
     func current(_ call: Message) -> some View {
         let parts = call.text.components(separatedBy: "  ")
+        let detail = parts.dropFirst().joined(separator: "  ").trimmingCharacters(in: .whitespacesAndNewlines)
         return VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
                 TimelineView(.periodic(from: .now, by: 0.5)) { time in
@@ -3187,13 +3421,15 @@ struct ToolRun: View {
                 .frame(width: 8, height: 8)
                 Text(parts[0]).font(term(12).bold()).foregroundStyle(.white)
             }
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("└")
-                Text(parts.dropFirst().joined(separator: "  ")).lineLimit(3)
-                Spacer(minLength: 0)
+            if !detail.isEmpty {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("└")
+                    Text(detail).lineLimit(3)
+                    Spacer(minLength: 0)
+                }
+                .font(term(11)).foregroundStyle(.white.opacity(0.6))
+                .padding(.leading, 16)
             }
-            .font(term(11)).foregroundStyle(.white.opacity(0.6))
-            .padding(.leading, 16)
         }
     }
 }
@@ -3451,20 +3687,24 @@ struct CodingView: View {
         if model.picker?.heading == heading { model.picker = nil; return }
         model.picker = (heading, picks())
     }
-    func recent() { list("Past chats") { model.codexSelected ? codexPicks() : chatPicks(open: Set(model.live.map { $0.id })) } }
+    func recent() {
+        list("Past chats") {
+            let openExt = Set(model.externalChats.filter { $0.provider == model.provider }.flatMap { [$0.id, $0.thread ?? ""] })
+            return model.geminiSelected ? geminiPicks(open: openExt) : model.codexSelected ? codexPicks(open: openExt) : chatPicks(open: Set(model.live.map { $0.id }))
+        }
+    }
     func newChat() {
         model.picker = nil
         if model.codexSelected {
-            if model.codexStarted != nil, let session = model.codexChat {
-                view(session)
+            if let empty = model.externalChats.last(where: { $0.provider == model.provider && $0.messages.isEmpty && model.externalStarted[$0.id] == nil }) {
+                model.activeExternalId = empty.id
+                view(empty.chat)
                 return
             }
             let session = Viewing(id: UUID().uuidString, name: "New chat", folder: Folders.repo,
                                   pids: [], transcript: "", codex: true)
-            model.codexChat = session
-            model.codexMessages = []
-            model.codexQueue = []
-            model.codexThread = nil
+            model.externalChats.append(Coding.ExternalChat(provider: model.provider, chat: session, messages: [], queue: [], thread: nil))
+            model.activeExternalId = session.id
             model.saveCodex()
             view(session)
         } else {
@@ -3495,12 +3735,16 @@ struct CodingView: View {
     func choose(_ pick: Pick) {
         model.picker = nil
         if model.codexSelected {
-            guard model.codexStarted == nil, let id = pick.resume else { return }
+            guard let id = pick.resume else { return }
+            if let existing = model.externalChats.first(where: { $0.provider == model.provider && ($0.thread == id || $0.id == id) }) {
+                model.activeExternalId = existing.id
+                view(existing.chat)
+                return
+            }
             let session = Viewing(id: id, name: pick.title, folder: pick.folder, pids: [], transcript: pick.preview, codex: true)
-            model.codexChat = session
-            model.codexMessages = codexHistory(pick.preview)
-            model.codexQueue = []
-            model.codexThread = id
+            let msgs = model.geminiSelected ? geminiHistory(pick.preview) : codexHistory(pick.preview)
+            model.externalChats.append(Coding.ExternalChat(provider: model.provider, chat: session, messages: msgs, queue: [], thread: id))
+            model.activeExternalId = session.id
             model.saveCodex()
             view(session)
         } else { newHere(pick.folder, resume: pick.resume) }
@@ -4002,7 +4246,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             expand: { [weak self] in self?.toggleFull() },
             open: { [weak self] in self?.show($0) },
             start: { [weak self] folder, resume in self?.startHere(folder, resume: resume) },
-            newExternal: { [weak self] in self?.newExternalChat() })) }
+            newExternal: { [weak self] in self?.newExternalChat() },
+            resumeExternal: { [weak self] pick in self?.resumeExternal(pick) })) }
         panel.delegate = self
         panel.contentView = ClickThroughFocus(rootView: view)
         panel.orderFrontRegardless()
@@ -4104,10 +4349,11 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     // The conversation floats in its own small island: on top of everything, dragged by its header, resized by its edges.
     func show(_ session: Viewing) {
+        if session.codex { model.activeExternalId = session.id }
         if model.viewing?.id != session.id {
             model.switchDraft(from: model.composing ?? model.viewing?.id, to: session.id)
             model.composing = nil
-            model.messages = session.codex ? model.codexMessages : []
+            model.messages = session.codex ? (model.externalIndex(session.id).map { model.externalChats[$0].messages } ?? []) : []
             freshReplies = []
             readHistory = nil
             model.viewing = session
@@ -4390,13 +4636,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 UserDefaults.standard.set(chosen, forKey: AgyCLI.preference)
                 model.geminiClaudeShown = AgyCLI.isClaude
             }
-            if model.codexStarted == nil {
-                UserDefaults.standard.set(model.provider, forKey: "islandExternalOwner")
-                model.codexChat = Viewing(id: UUID().uuidString, name: "New chat", folder: Folders.repo, pids: [], transcript: "", codex: true)
-                model.codexMessages = []; model.codexQueue = []; model.codexThread = nil
-                model.saveCodex()
-                if model.viewing?.codex == true { model.messages = [] }
-            }
+            newExternalChat()
             model.refreshCodexUsage(force: true)
             publishRemote()
         case "send" where c["id"] as? String != nil && c["id"] as? String == model.codexChat?.id,
@@ -4438,15 +4678,13 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 Headless.shared.start(in: folder, resume: id)
             }
         case "codexResume":
-            guard model.codexStarted == nil, let id = c["id"] as? String,
-                  let pick = codexPicks().first(where: { $0.id == id }) else { return }
-            let session = Viewing(id: id, name: pick.title, folder: pick.folder, pids: [], transcript: pick.preview, codex: true)
-            model.codexChat = session
-            model.codexMessages = codexHistory(pick.preview)
-            model.codexQueue = []
-            model.codexThread = id
-            model.saveCodex()
-            if model.viewing?.codex == true { model.viewing = session; model.messages = model.codexMessages }
+            guard let id = c["id"] as? String else { return }
+            let agent = c["agent"] as? String
+            if agent == "gemini" { model.selectProvider(2) }
+            else if agent == "codex" { model.selectProvider(1) }
+            let picks = model.geminiSelected ? geminiPicks() : codexPicks()
+            guard let pick = picks.first(where: { $0.id == id }) else { return }
+            resumeExternal(pick)
             publishRemote()
         case "sounds":
             // The island's own reply sounds, sent once over the encrypted channel (Apple's sounds can't go on the public site).
@@ -4462,8 +4700,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             }
             r.put("sounds", out)
         case "past":
-            let agent = c["agent"] as? String == "codex" ? "codex" : "claude"
-            let picks = (agent == "codex" ? codexPicks() : chatPicks(open: Set(model.live.map { $0.id }))).prefix(15)
+            let agent = c["agent"] as? String ?? "claude"
+            let picks = (agent == "gemini" ? geminiPicks() : agent == "codex" ? codexPicks() : chatPicks(open: Set(model.live.map { $0.id }))).prefix(15)
             r.put("past", ["agent": agent, "picks": picks.map { ["id": $0.id, "title": $0.title, "detail": $0.detail, "folder": $0.folder] }])
         case "awake":
             AlwaysOn.toggle()
@@ -4522,7 +4760,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func codexRow() -> [[String: Any]] {
         guard let s = model.codexChat else { return [] }
         let busy = model.codexStarted != nil
-        let gemini = (UserDefaults.standard.object(forKey: "islandExternalOwner") as? Int ?? 1) == 2
+        let gemini = (model.externalIndex(s.id).map { model.externalChats[$0].provider } ?? (model.geminiSelected ? 2 : 1)) == 2
         let who = gemini ? (AgyCLI.isClaude ? "Claude Sonnet" : "Gemini Hydrogen") : "Codex"
         return [["id": s.id, "name": codexName(), "state": busy ? "working" : "idle",
                  "detail": busy ? "\(who) is working" : model.codexMessages.isEmpty ? "\(who) · say something" : who, "shells": 0, "ctx": 0, "codex": true,
@@ -4540,11 +4778,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         case "skip":
             if !model.codexInterrupted, let process = model.codexProcess, process.isRunning { model.codexInterrupted = true; process.interrupt() }
         default:   // end
-            if let process = model.codexProcess, process.isRunning { model.codexInterrupted = true; process.interrupt() }
-            if model.viewing?.codex == true { closeChat() }
             if model.remoteChat == model.codexChat?.id { model.remoteChat = nil }
-            model.codexChat = nil; model.codexMessages = []; model.codexQueue = []; model.codexThread = nil
-            model.saveCodex()
+            endCodexChat(id: model.codexChat?.id)
         }
         publishRemote()
     }
@@ -4686,13 +4921,31 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     // + or a past chat from the sidebar: the session opens here once it turns up.
     func newExternalChat() {
-        if model.codexStarted != nil, let running = model.codexChat { show(running); return }
+        let p = model.provider == 2 ? 2 : 1
+        if let empty = model.externalChats.last(where: { $0.provider == p && $0.messages.isEmpty && model.externalStarted[$0.id] == nil }) {
+            model.activeExternalId = empty.id
+            show(empty.chat)
+            return
+        }
         let session = Viewing(id: UUID().uuidString, name: "New chat", folder: Folders.repo, pids: [], transcript: "", codex: true)
-        model.codexChat = session
-        model.codexMessages = []
-        model.codexQueue = []
-        model.codexThread = nil
-        UserDefaults.standard.set(model.provider, forKey: "islandExternalOwner")
+        model.externalChats.append(Coding.ExternalChat(provider: p, chat: session, messages: [], queue: [], thread: nil))
+        model.activeExternalId = session.id
+        model.saveCodex()
+        show(session)
+    }
+
+    func resumeExternal(_ pick: Pick) {
+        guard let id = pick.resume else { return }
+        let p = model.provider == 2 ? 2 : 1
+        if let existing = model.externalChats.first(where: { $0.provider == p && ($0.thread == id || $0.id == id) }) {
+            model.activeExternalId = existing.id
+            show(existing.chat)
+            return
+        }
+        let session = Viewing(id: id, name: pick.title, folder: pick.folder, pids: [], transcript: pick.preview, codex: true)
+        let msgs = p == 2 ? geminiHistory(pick.preview) : codexHistory(pick.preview)
+        model.externalChats.append(Coding.ExternalChat(provider: p, chat: session, messages: msgs, queue: [], thread: id))
+        model.activeExternalId = session.id
         model.saveCodex()
         show(session)
     }
@@ -4710,24 +4963,45 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             model.failed = false
             return
         }
-        model.codexQueue.append(Message(id: UUID().uuidString, kind: .queued, text: text, images: images))
+        guard let id = model.viewing?.codex == true ? model.viewing?.id : model.codexChat?.id else { return }
+        if let i = model.externalIndex(id) {
+            model.externalChats[i].queue.append(Message(id: UUID().uuidString, kind: .queued, text: text, images: images))
+        }
         model.draft = ""
         model.images = []
         model.failed = false
-        startNextCodexTurn()
+        startNextCodexTurn(chatId: id)
     }
 
-    func startNextCodexTurn() {
-        guard model.codexProcess == nil, let session = model.codexChat,
-              let next = model.codexQueue.first else { return }
-        if model.geminiSelected { startNextGeminiTurn(session: session, next: next); return }
+    func renameExternalIfNew(_ chatId: String, from text: String) {
+        guard let i = model.externalIndex(chatId), model.externalChats[i].chat.name == "New chat" else { return }
+        let raw = text.split(separator: "\n", omittingEmptySubsequences: true).first.map(String.init) ?? ""
+        let title = String((raw.isEmpty ? "Image" : raw).prefix(60))
+        let old = model.externalChats[i].chat
+        let updated = Viewing(id: old.id, name: title, folder: old.folder, pids: old.pids, transcript: old.transcript, codex: true)
+        model.externalChats[i].chat = updated
+        if model.viewing?.id == chatId {
+            model.viewing = updated
+            chatWindow?.title = title
+        }
+        model.saveCodex()
+    }
+
+    func startNextCodexTurn(chatId: String? = nil) {
+        guard let targetId = chatId ?? model.codexChat?.id,
+              let idx = model.externalIndex(targetId),
+              model.externalProcesses[targetId] == nil,
+              let next = model.externalChats[idx].queue.first else { return }
+        let session = model.externalChats[idx].chat
+        let chatProvider = model.externalChats[idx].provider
+        if chatProvider == 2 { startNextGeminiTurn(session: session, next: next); return }
         let serviceTier = model.codexFast ? "fast" : "default"
         var arguments = ["-c", "model=\"\(CodexCLI.model)\"", "-c", "model_reasoning_effort=\"medium\"", "-c", "service_tier=\"\(serviceTier)\"", "exec"]
-        if model.codexThread != nil { arguments.append("resume") }
+        if model.externalChats[idx].thread != nil { arguments.append("resume") }
         arguments.append("--dangerously-bypass-approvals-and-sandbox")
         arguments.append("--json")
         for image in next.images { arguments += ["--image", image] }
-        if let thread = model.codexThread { arguments.append(thread) }
+        if let thread = model.externalChats[idx].thread { arguments.append(thread) }
         arguments.append("--")
         arguments.append("-")
         let input = Pipe(), output = Pipe()
@@ -4743,12 +5017,13 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             model.failed = true
             return
         }
-        model.codexQueue.removeFirst()
+        model.externalChats[idx].queue.removeFirst()
         model.failed = false
-        model.codexProcess = child
-        model.codexInterrupted = false
-        model.codexStarted = Date()
-        addCodexMessage(.me, next.text.isEmpty ? "Image" : next.text, images: next.images)
+        model.externalProcesses[targetId] = child
+        model.externalInterrupted.remove(targetId)
+        model.externalStarted[targetId] = Date()
+        renameExternalIfNew(targetId, from: next.text)
+        addCodexMessage(.me, next.text.isEmpty ? "Image" : next.text, images: next.images, to: targetId)
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             try? input.fileHandleForWriting.write(contentsOf: Data(next.text.utf8))
             try? input.fileHandleForWriting.close()
@@ -4762,38 +5037,40 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     buffer.removeSubrange(...newline)
                     guard let event = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any] else { continue }
                     DispatchQueue.main.async { [weak self] in
-                        guard let self, self.model.codexChat?.id == session.id else { return }
-                        self.readCodexEvent(event)
+                        guard let self, self.model.externalIndex(targetId) != nil else { return }
+                        self.readCodexEvent(event, for: targetId)
                     }
                 }
             }
             child.waitUntilExit()
             DispatchQueue.main.async { [weak self] in
-                guard let self, self.model.codexChat?.id == session.id else { return }
-                if self.model.codexInterrupted {
-                    self.addCodexMessage(.ended, "Turn interrupted")
-                } else if child.terminationStatus != 0 && self.model.codexMessages.last?.kind != .failed {
-                    self.addCodexMessage(.failed, "Codex exited before completing the turn.")
+                guard let self, let i = self.model.externalIndex(targetId) else { return }
+                if self.model.externalInterrupted.contains(targetId) {
+                    self.addCodexMessage(.ended, "Turn interrupted", to: targetId)
+                } else if child.terminationStatus != 0 && self.model.externalChats[i].messages.last?.kind != .failed {
+                    self.addCodexMessage(.failed, "Codex exited before completing the turn.", to: targetId)
                 }
-                self.model.codexProcess = nil
-                self.model.codexStarted = nil
-                self.model.codexInterrupted = false
+                self.model.externalProcesses[targetId] = nil
+                self.model.externalStarted[targetId] = nil
+                self.model.externalInterrupted.remove(targetId)
                 self.model.refreshCodexUsage()
-                self.startNextCodexTurn()
+                self.startNextCodexTurn(chatId: targetId)
             }
         }
     }
 
     // One `agy -p` run per turn; the conversation id from the first turn resumes the thread.
     func startNextGeminiTurn(session: Viewing, next: Message) {
+        let targetId = session.id
+        guard let idx = model.externalIndex(targetId) else { return }
         guard AgyCLI.executable != nil else {
-            model.codexQueue.removeFirst()
-            addCodexMessage(.failed, "Antigravity CLI isn't installed. Terminal is opening to install it and sign you in.")
+            model.externalChats[idx].queue.removeFirst()
+            addCodexMessage(.failed, "Antigravity CLI isn't installed. Terminal is opening to install it and sign you in.", to: targetId)
             launchAgySetup()
             return
         }
         var arguments = ["--model", AgyCLI.model, "--dangerously-skip-permissions", "--output-format", "stream-json"]
-        if let thread = model.codexThread { arguments += ["--conversation", thread] }
+        if let thread = model.externalChats[idx].thread { arguments += ["--conversation", thread] }
         var prompt = next.text
         for image in next.images { prompt += "\n[image: \(image)]" }
         arguments += ["-p", prompt]
@@ -4803,12 +5080,13 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         child.standardOutput = output
         child.standardError = FileHandle.nullDevice
         do { try child.run() } catch { model.failed = true; return }
-        model.codexQueue.removeFirst()
+        model.externalChats[idx].queue.removeFirst()
         model.failed = false
-        model.codexProcess = child
-        model.codexInterrupted = false
-        model.codexStarted = Date()
-        addCodexMessage(.me, next.text.isEmpty ? "Image" : next.text, images: next.images)
+        model.externalProcesses[targetId] = child
+        model.externalInterrupted.remove(targetId)
+        model.externalStarted[targetId] = Date()
+        renameExternalIfNew(targetId, from: next.text)
+        addCodexMessage(.me, next.text.isEmpty ? "Image" : next.text, images: next.images, to: targetId)
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             var buffer = Data()
             var raw = ""
@@ -4824,119 +5102,141 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                         continue
                     }
                     DispatchQueue.main.async { [weak self] in
-                        guard let self, self.model.codexChat?.id == session.id else { return }
-                        self.readGeminiEvent(event)
+                        guard let self, self.model.externalIndex(targetId) != nil else { return }
+                        self.readGeminiEvent(event, for: targetId)
                     }
                 }
             }
             child.waitUntilExit()
             DispatchQueue.main.async { [weak self] in
-                guard let self, self.model.codexChat?.id == session.id else { return }
-                if self.model.codexInterrupted {
-                    self.addCodexMessage(.ended, "Turn interrupted")
-                } else if child.terminationStatus != 0 && self.model.codexMessages.last?.kind != .failed {
+                guard let self, let i = self.model.externalIndex(targetId) else { return }
+                if self.model.externalInterrupted.contains(targetId) {
+                    self.addCodexMessage(.ended, "Turn interrupted", to: targetId)
+                } else if child.terminationStatus != 0 && self.model.externalChats[i].messages.last?.kind != .failed {
                     let signedOut = raw.lowercased().contains("sign in")
-                    self.addCodexMessage(.failed, signedOut ? "Gemini is signed out. Terminal is opening so you can sign in." : "Gemini exited before completing the turn.")
+                    self.addCodexMessage(.failed, signedOut ? "Gemini is signed out. Terminal is opening so you can sign in." : "Gemini exited before completing the turn.", to: targetId)
                     if signedOut { launchAgySetup() }
                 }
-                self.model.codexProcess = nil
-                self.model.codexStarted = nil
-                self.model.codexInterrupted = false
+                self.model.externalProcesses[targetId] = nil
+                self.model.externalStarted[targetId] = nil
+                self.model.externalInterrupted.remove(targetId)
                 self.model.refreshCodexUsage()
-                self.startNextCodexTurn()
+                self.startNextCodexTurn(chatId: targetId)
             }
         }
     }
 
-    func readGeminiEvent(_ event: [String: Any]) {
+    func readGeminiEvent(_ event: [String: Any], for chatId: String) {
+        guard let idx = model.externalIndex(chatId) else { return }
         switch event["event"] as? String {
         case "init":
-            if let id = event["conversation_id"] as? String { model.codexThread = id; model.saveCodex() }
+            if let id = event["conversation_id"] as? String {
+                model.externalChats[idx].thread = id
+                model.saveCodex()
+            }
         case "step_update":
             guard let step = event["step_update"] as? [String: Any], let type = step["step_type"] as? String,
-                  !["user_input", "agent_response"].contains(type), step["state"] as? String == "ACTIVE",
+                  !["user_input", "agent_response"].contains(type),
                   let index = step["step_index"] as? Int else { return }
+            let state = step["state"] as? String ?? ""
             let id = "gemini-step-\(index)"
-            if !model.codexMessages.contains(where: { $0.id == id }) {
-                var call = Message(id: id, kind: .tool, text: type.replacingOccurrences(of: "_", with: " ").capitalized)
-                call.input = type
-                model.codexMessages.append(call)
+            if state == "ACTIVE" && !model.externalChats[idx].messages.contains(where: { $0.id == id }) {
+                let toolName = step["tool_name"] as? String ?? type
+                let params = (step["tool_info"] as? [String: Any])?["parameters"] as? [String: Any] ?? [:]
+                let call = agyToolMessage(id: id, name: toolName, params: params)
+                model.externalChats[idx].messages.append(call)
                 model.saveCodex()
-                if model.viewing?.codex == true { model.messages = model.codexMessages }
+                if model.viewing?.id == chatId { model.messages = model.externalChats[idx].messages }
+            } else if state == "DONE",
+                      let output = (step["tool_info"] as? [String: Any])?["output"] as? String, !output.isEmpty {
+                let resultId = "gemini-res-\(index)"
+                if !model.externalChats[idx].messages.contains(where: { $0.id == resultId }) {
+                    let lines = output.split(separator: "\n", omittingEmptySubsequences: true)
+                    let shown = lines.prefix(4).map { String($0.prefix(160)) }.joined(separator: "\n")
+                    let res = Message(id: resultId, kind: .result, text: shown + (lines.count > 4 ? "\n… \(lines.count - 4) more lines" : ""))
+                    model.externalChats[idx].messages.append(res)
+                    model.saveCodex()
+                    if model.viewing?.id == chatId { model.messages = model.externalChats[idx].messages }
+                }
             }
         case "result":
             let result = event["result"] as? [String: Any]
-            model.codexStarted = nil
+            model.externalStarted[chatId] = nil
             if result?["status"] as? String == "SUCCESS" {
                 let text = (result?["response"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-                if !text.isEmpty { addCodexMessage(.claude, text) }
-                if !model.codexInterrupted { playReplySound(delay: 0) }
+                if !text.isEmpty { addCodexMessage(.claude, text, to: chatId) }
+                if !model.externalInterrupted.contains(chatId) { playReplySound(delay: 0) }
             } else {
-                addCodexMessage(.failed, result?["error"] as? String ?? "Gemini could not complete the turn.")
+                addCodexMessage(.failed, result?["error"] as? String ?? "Gemini could not complete the turn.", to: chatId)
             }
         default:
             break
         }
     }
 
-    func addCodexMessage(_ kind: Message.Kind, _ text: String, images: [String] = []) {
+    func addCodexMessage(_ kind: Message.Kind, _ text: String, images: [String] = [], to chatId: String? = nil) {
+        guard let targetId = chatId ?? model.codexChat?.id,
+              let idx = model.externalIndex(targetId) else { return }
         let message = Message(id: UUID().uuidString, kind: kind, text: text, images: images)
-        model.codexMessages.append(message)
+        model.externalChats[idx].messages.append(message)
         model.saveCodex()
-        if model.viewing?.codex == true {
+        if model.viewing?.id == targetId {
             if kind == .claude || kind == .me { freshReplies = [message.id] }
-            model.messages = model.codexMessages
+            model.messages = model.externalChats[idx].messages
         }
     }
 
-    func readCodexEvent(_ event: [String: Any]) {
+    func readCodexEvent(_ event: [String: Any], for chatId: String) {
+        guard let idx = model.externalIndex(chatId) else { return }
         switch event["type"] as? String {
         case "thread.started":
-            model.codexThread = event["thread_id"] as? String ?? model.codexThread
+            model.externalChats[idx].thread = event["thread_id"] as? String ?? model.externalChats[idx].thread
             model.saveCodex()
         case "item.started", "item.completed":
             guard let item = event["item"] as? [String: Any] else { return }
             let completed = event["type"] as? String == "item.completed"
             if completed, item["type"] as? String == "agent_message", let text = item["text"] as? String {
-                addCodexMessage(.claude, text)
+                addCodexMessage(.claude, text, to: chatId)
             } else if item["type"] as? String == "command_execution", let command = item["command"] as? String {
                 let id = "codex-command-" + (item["id"] as? String ?? UUID().uuidString)
-                if !model.codexMessages.contains(where: { $0.id == id }) {
+                if !model.externalChats[idx].messages.contains(where: { $0.id == id }) {
                     var call = Message(id: id, kind: .tool, text: "Bash  " + String(command.prefix(120)))
                     call.input = String(command.prefix(600))
-                    model.codexMessages.append(call)
+                    model.externalChats[idx].messages.append(call)
                     model.saveCodex()
-                    if model.viewing?.codex == true { model.messages = model.codexMessages }
+                    if model.viewing?.id == chatId { model.messages = model.externalChats[idx].messages }
                 }
                 if completed, let output = item["aggregated_output"] as? String, !output.isEmpty {
                     let lines = output.split(separator: "\n", omittingEmptySubsequences: true)
                     let shown = lines.prefix(4).map { String($0.prefix(160)) }.joined(separator: "\n")
-                    addCodexMessage(.result, shown + (lines.count > 4 ? "\n… \(lines.count - 4) more lines" : ""))
+                    addCodexMessage(.result, shown + (lines.count > 4 ? "\n… \(lines.count - 4) more lines" : ""), to: chatId)
                 }
             }
         case "turn.completed":
-            model.codexStarted = nil
-            if !model.codexInterrupted { playReplySound(delay: 0) }
+            model.externalStarted[chatId] = nil
+            if !model.externalInterrupted.contains(chatId) { playReplySound(delay: 0) }
         case "turn.failed":
-            model.codexStarted = nil
+            model.externalStarted[chatId] = nil
             let error = event["error"] as? [String: Any]
-            addCodexMessage(.failed, error?["message"] as? String ?? "Codex could not complete the turn.")
+            addCodexMessage(.failed, error?["message"] as? String ?? "Codex could not complete the turn.", to: chatId)
         default:
             break
         }
     }
 
-    func endCodexChat() {
-        let process = model.codexProcess
-        if model.viewing?.codex == true { closeChat() }
-        model.codexChat = nil
-        model.codexMessages = []
-        model.codexQueue = []
-        model.codexThread = nil
+    func endCodexChat(id: String? = nil) {
+        guard let targetId = id ?? (model.viewing?.codex == true ? model.viewing?.id : model.codexChat?.id) else { return }
+        let process = model.externalProcesses[targetId]
+        if model.viewing?.id == targetId { closeChat() }
+        model.externalProcesses[targetId] = nil
+        model.externalStarted[targetId] = nil
+        model.externalInterrupted.remove(targetId)
+        model.externalChats.removeAll { $0.id == targetId }
+        if model.activeExternalId == targetId {
+            let p = model.provider == 2 ? 2 : 1
+            model.activeExternalId = model.externalChats.last(where: { $0.provider == p })?.id
+        }
         model.saveCodex()
-        model.codexStarted = nil
-        model.codexInterrupted = false
-        model.codexProcess = nil
         if let process, process.isRunning { process.terminate() }
     }
 
