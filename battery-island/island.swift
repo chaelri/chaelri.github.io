@@ -4768,9 +4768,21 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             Headless.shared.answer(ask, allow: c["allow"] as? Bool ?? true)
             model.asks.remove(at: i)
         case "skip":
-            guard let l = live(c["id"]) else { return }
-            if let pid = Headless.shared.owns(l.pids) { _ = Headless.shared.interrupt(pid) }
-            else { handOff("interrupt.json", ["pids": l.pids]) { _ in } }
+            if let l = live(c["id"]) {
+                if let pid = Headless.shared.owns(l.pids) { _ = Headless.shared.interrupt(pid) }
+                else { handOff("interrupt.json", ["pids": l.pids]) { _ in } }
+                return
+            }
+            if let extId = c["id"] as? String, model.externalIndex(extId) != nil {
+                if model.activeExternalId == extId, !model.codexInterrupted, let process = model.codexProcess, process.isRunning {
+                    model.codexInterrupted = true
+                    process.interrupt()
+                } else {
+                    for pid in (model.externalPids[extId] ?? []) where kill(pid_t(pid), 0) == 0 {
+                        kill(pid_t(pid), SIGINT)
+                    }
+                }
+            }
         case "new": Headless.shared.start(in: Folders.repo)
         case "resume":   // only folders the island already knows, never a path from the network
             if let id = c["id"] as? String, let folder = c["folder"] as? String, Folders.all().contains(folder) {
