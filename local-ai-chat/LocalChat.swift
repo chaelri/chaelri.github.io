@@ -179,13 +179,10 @@ struct Chat: Codable, Identifiable { var id = UUID(); var title: String = "New c
         }
         save(); busy = true; started = Date(); status = "Starting local AI…"
         var history = conversationHistory(chats[index].messages)
-        let greeting = text.range(of: #"(?i)^\s*(?:hi|hello|hey|good morning|good afternoon|good evening)[!.,\s]*$"#, options: .regularExpression) != nil
-        let arithmetic = text.range(of: #"^\s*[0-9.]+\s*[+*/×÷−-]\s*[0-9.]+\s*[=?]?\s*$"#, options: .regularExpression) != nil
-        if greeting || arithmetic { history = [["role": "user", "content": text]] }
         if isDesignQuestion(text), let guidance = designGuidance(for: text) {
             history.insert(["role": "system", "content": "Answer in English. Follow these excerpts from Charlie's actual design skill. If a rule is not present, say you do not know. Do not claim you ran a design audit or a contrast checker unless given an actual result.\n\n" + guidance], at: 0)
         } else {
-            history.insert(["role": "system", "content": "Reply in English. Answer the user’s most recent message directly, even if it changes subject. Be concise and honest about your capabilities. You are a local chat assistant without access to the user's apps or files unless a tool result is provided."], at: 0)
+            history.insert(["role": "system", "content": "Reply in English. Pay attention to the conversation and answer the user’s latest message directly, including questions or complaints about your previous response. Be natural, concise and honest about uncertainty. You run locally; the first response after starting can take longer while the model loads. You cannot see the exact cause of a delay without diagnostic data. You cannot access apps or files unless a tool result is provided."], at: 0)
         }
         if let (name, instructions) = requestedSkill(text) {
             history.insert(["role": "system", "content": "The user requested the \(name) skill. The following are its local instructions for reference. You cannot run tools or claim to have performed actions unless a real tool result is supplied.\n\n" + instructions], at: 0)
