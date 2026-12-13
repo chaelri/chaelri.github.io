@@ -5196,7 +5196,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 let text = (result?["response"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
                 let lastClaude = model.externalChats[idx].messages.last(where: { $0.kind == .claude })?.text.trimmingCharacters(in: .whitespacesAndNewlines)
                 if !text.isEmpty && lastClaude != text { addCodexMessage(.claude, text, to: chatId) }
-                let ms = (result?["duration_seconds"] as? Double).map { $0 * 1000 } ?? (started.map { Date().timeIntervalSince($0) * 1000 } ?? 0)
+                let ms = started.map { Date().timeIntervalSince($0) * 1000 } ?? (result?["duration_seconds"] as? Double).map { $0 * 1000 } ?? 0
                 addCodexMessage(.done, turnLine(UUID().uuidString, ms: ms, at: Date()), to: chatId)
                 if !model.externalInterrupted.contains(chatId) { playReplySound(delay: 0) }
             } else {
