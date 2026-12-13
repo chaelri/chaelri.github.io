@@ -2283,7 +2283,6 @@ struct Sidebar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
-                Image(nsImage: agentLogo(codex: false)).resizable().scaledToFit().frame(width: 16, height: 16)
                 Text("Chats").font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(.white)
                 Spacer(minLength: 0)
                 Button { model.showPair = true } label: {
