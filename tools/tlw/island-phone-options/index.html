@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Phone island: options</title>
+<style>
+:root{--bg:#101114;--card:#1a1b21;--ink:#F4F1EC;--muted:rgba(255,255,255,.62);--line:rgba(255,255,255,.12);--pink:#D97757;
+  --o:#D97757;--g:#4CDE78;--r:#FF6B5C;--y:#FFC247;--cx:#7DB5FF;--gm:#8AB4FF;--ui:ui-rounded,-apple-system,system-ui,sans-serif}
+*{box-sizing:border-box;margin:0}
+@media(min-width:1024px){html{zoom:.8}}
+body{background:var(--bg);color:var(--ink);font:400 16px/1.4 var(--ui);padding:48px 16px 120px}
+.wrap{max-width:1280px;margin:0 auto;display:flex;flex-direction:column;gap:64px}
+h1{font-size:38px;line-height:1;font-weight:700;letter-spacing:-.01em}
+.top p{color:var(--muted);font-size:15px;margin-top:8px;max-width:640px}
+section>h2{font-size:24px;line-height:1.1;font-weight:700}
+section>.sub{color:var(--muted);font-size:15px;margin:8px 0 24px;max-width:720px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:24px;align-items:start}
+.opt{display:flex;flex-direction:column;gap:16px;align-items:center}
+.opt h3{font-size:16px;font-weight:700;align-self:flex-start}
+.opt p{color:var(--muted);font-size:15px;align-self:flex-start;flex:1}
+.pick,.replay{font:700 15px var(--ui);height:40px;padding:0 24px;border-radius:13px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;align-self:flex-start}
+.pick:hover{border-color:var(--pink)}
+.replay{height:32px;padding:0 16px;color:var(--muted)}
+.btns{display:flex;gap:8px;align-self:flex-start}
+/* a phone, as the app draws it */
+.ph{width:min(100%,300px);height:520px;border-radius:34px;background:#08080a;border:6px solid #2b2c33;overflow:hidden;position:relative;color:#fff;flex:none}
+.ph iframe{width:390px;height:680px;border:0;transform:scale(.769);transform-origin:0 0}
+.pin{position:absolute;inset:0;padding:20px 16px;display:flex;flex-direction:column;gap:16px}
+.hero{display:flex;flex-direction:column;align-items:center;gap:4px}
+.hero .lap{width:56px;height:40px;border:4px solid #fff;border-radius:7px;background:rgba(217,120,87,.35);position:relative;margin-bottom:12px}
+.hero .lap::after{content:"";position:absolute;left:-10px;right:-10px;bottom:-12px;height:5px;border-radius:3px;background:#fff}
+.hero b{font-size:20px}.hero small{color:var(--muted);font-size:12px}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tile{background:#17181c;border-radius:13px;padding:8px;display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+.tile b{color:#fff;font-size:15px}
+.bar{height:4px;border-radius:2px;background:rgba(255,255,255,.14);overflow:hidden}.bar i{display:block;height:100%;border-radius:2px;background:var(--c,var(--o))}
+.chats{display:flex;flex-direction:column;gap:8px}
+.chats h4{font-size:20px}
+.ch{background:#17181c;border-radius:13px;padding:8px 16px;display:flex;flex-direction:column;font-size:15px;font-weight:700}
+.ch small{font-weight:400;color:var(--muted);font-size:12px}
+.lg{width:16px;height:16px;flex:none;display:block}
+.ig{background:var(--c);transition:background .3s}
+/* section 2: chat mocks */
+.msgs{flex:1;display:flex;flex-direction:column;gap:12px;overflow:hidden;justify-content:flex-end;font-size:14px}
+.ai{display:flex;gap:8px;line-height:1.4}.ai::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:#fff;margin-top:7px}
+.photo{border-radius:13px;background:linear-gradient(135deg,#3a4f8a,#d97757);}
+.sw{display:flex;gap:4px;padding:4px;border-radius:13px;background:rgba(255,255,255,.08)}
+</style>
+</head>
+<body data-multi>
+<div class="wrap">
+  <div class="top">
+    <h1>Phone island: options</h1>
+    <p>One section per note. Every option is live, so tap inside the phones. Pick one in each section, then write anything you want changed in the box at the bottom.</p>
+  </div>
+  <section id="s1"><h2>1. Chat list with Gemini</h2><p class="sub">The agent switch only has Claude and Codex. Each option adds Gemini differently and also decides what the usage tiles show.</p><div class="row" id="r1"></div></section>
+  <section id="s2"><h2>2. Chat bubbles and attaching a photo</h2><p class="sub">Same conversation in every phone: your message with a photo, Claude's answer, and a photo waiting to be sent.</p><div class="row" id="r2"></div></section>
+  <section id="s3"><h2>3. Lid closes</h2><p class="sub">Each one plays by itself, then tap Replay. The mode choice (Normal, Low Power, Close apps) is part of the animation, not a separate sheet of buttons.</p><div class="row" id="r3"></div></section>
+</div>
+<script>
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const STAR=`<svg class="lg" viewBox="0 0 24 24"><path fill="#8AB4FF" d="M12 0C12.6 6.6 17.4 11.4 24 12 17.4 12.6 12.6 17.4 12 24 11.4 17.4 6.6 12.6 0 12 6.6 11.4 11.4 6.6 12 0Z"/></svg>`;
+const AST=`<svg class="lg" viewBox="0 0 24 24" stroke="#D97757" stroke-width="2.6" stroke-linecap="round"><path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7"/></svg>`;
+const HEX=`<svg class="lg" viewBox="0 0 24 24" fill="none" stroke="#7DB5FF" stroke-width="2.4" stroke-linejoin="round"><path d="M12 2.5l8.2 4.75v9.5L12 21.5l-8.2-4.75v-9.5z"/></svg>`;
+const AG=[{k:"claude",n:"Claude",c:"#D97757",ic:AST,u:[38,3],sub:"Claude Code"},{k:"codex",n:"Codex",c:"#7DB5FF",ic:HEX,u:[12,1],sub:"GPT-6.1 Terra · Medium"},{k:"gemini",n:"Gemini",c:"#8AB4FF",ic:STAR,u:[1,1],sub:"Gemini 4 Hydrogen · Medium"}];
+function card(id,title,desc,body,opts={}){const d=document.createElement("div");d.className="opt";
+  d.innerHTML=`<h3>${title}</h3><div class="ph">${body}</div><p>${desc}</p><div class="btns">${opts.replay?'<button class="replay">Replay</button>':''}${opts.pick?`<button class="pick" data-pick="${opts.pick}" data-pick-group="${opts.group}">Pick ${opts.pick}</button>`:''}</div>`;return d}
+/* ---------- section 1 ---------- */
+const heroHTML=(a)=>`<div class="hero"><span class="lap"></span><b>MacBook Pro</b><small>Always On · lid open</small></div>`;
+const tilesHTML=a=>`<div class="tiles"><div class="tile">Battery<b>78%</b><div class="bar"><i style="width:78%;background:#fff"></i></div></div><div class="tile">Session<b>${a.u[0]}%</b><div class="bar"><i style="width:${a.u[0]}%;background:${a.c}"></i></div></div><div class="tile">Week<b>${a.u[1]}%</b><div class="bar"><i style="width:${a.u[1]}%;background:${a.c}"></i></div></div></div>`;
+const chatsHTML=a=>`<div class="chats"><h4>Chats</h4>${[["fix the notch strip meters","Churning · 48.0k tokens"],["add Gemini to the phone island","Idle · 21.0k tokens"]].map(([t,s])=>`<div class="ch">${t}<small>${s}</small></div>`).join("")}</div>`;
+function home(sw){const d=document.createElement("div");d.className="pin";let i=0;
+  const draw=()=>{const a=AG[i];d.innerHTML=heroHTML(a)+sw.html(i)+tilesHTML(a)+chatsHTML(a);sw.bind&&sw.bind(d,n=>{i=n;draw()},i)};draw();return d.outerHTML?d:d}
+function mk1(){
+  const r=$("#r1");
+  // A: three tabs with a sliding highlight
+  const A={html:i=>`<div class="sw" style="position:relative;align-self:center"><i id="hl" style="position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px)/3);border-radius:9px;background:rgba(255,255,255,.18);transition:transform .35s cubic-bezier(.2,.8,.2,1);transform:translateX(${i*100}%)"></i>${AG.map((a,j)=>`<button data-i="${j}" style="position:relative;z-index:1;display:flex;gap:8px;align-items:center;height:36px;padding:0 14px;border:0;background:none;color:${i===j?"#fff":"rgba(255,255,255,.62)"};font:700 15px var(--ui);cursor:pointer">${a.ic}${a.n}</button>`).join("")}</div>`,
+    bind:(d,set)=>$$("button[data-i]",d).forEach(b=>b.onclick=()=>set(+b.dataset.i))};
+  // B: one logo that cycles
+  const B={html:i=>`<button id="cyc" style="align-self:center;display:flex;align-items:center;gap:12px;height:48px;padding:0 20px 0 12px;border-radius:24px;border:0;background:rgba(255,255,255,.1);color:#fff;font:700 15px var(--ui);cursor:pointer"><span style="width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.14);display:grid;place-items:center">${AG[i].ic.replace('class="lg"','class="lg" style="width:18px;height:18px"')}</span><span style="text-align:left;line-height:1.2">${AG[i].n}<br><small style="font-weight:400;color:rgba(255,255,255,.62);font-size:12px">${AG[i].sub}</small></span></button>`,
+    bind:(d,set,i)=>{const b=$("#cyc",d);b.onclick=()=>{b.animate([{transform:"rotateX(0)"},{transform:"rotateX(90deg)"}],{duration:140,fill:"forwards"}).finished.then(()=>set((i+1)%3))}}};
+  // C: three agent cards that double as usage
+  const C={html:i=>`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${AG.map((a,j)=>`<button data-i="${j}" style="display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 4px;border-radius:13px;border:1px solid ${i===j?a.c:"rgba(255,255,255,.12)"};background:${i===j?"rgba(255,255,255,.1)":"transparent"};color:#fff;font:700 15px var(--ui);cursor:pointer;opacity:${i===j?1:.6};transition:all .25s">${a.ic}<span>${a.n}</span><span style="font-size:12px;color:rgba(255,255,255,.62)">${a.u[0]}% used</span></button>`).join("")}</div>`,
+    bind:(d,set)=>$$("button[data-i]",d).forEach(b=>b.onclick=()=>set(+b.dataset.i))};
+  const mkHome=sw=>{const w=document.createElement("div");w.style.cssText="position:absolute;inset:0";w.appendChild(home(sw));return w.innerHTML?w:w};
+  [["A","Three tabs","Claude, Codex and Gemini as one segmented switch. The highlight slides between them. Most familiar, a little wide.",A],["B","One logo, tap to cycle","Same idea as the Mac island: a single pill with the logo and model, each tap flips to the next. Smallest, but you can't see the others.",B],["C","Cards that show usage","Three cards that replace the switch and show how much of each plan is used, so picking an agent also tells you who has room left.",C]].forEach(([k,t,dsc,sw])=>{
+    const c=card("1"+k,k+" · "+t,dsc,"",{pick:"1"+k,group:"g1"});const ph=$(".ph",c);ph.appendChild(home(sw));r.appendChild(c)});
+}
+mk1();
+/* ---------- section 2 ---------- */
+const photo=(w,h,r=13)=>`<div class="photo" style="width:${w}px;height:${h}px;border-radius:${r}px"></div>`;
+const convo=(style)=>style;
+function mk2(){
+  const r=$("#r2");
+  // before: the real page
+  const before=document.createElement("div");before.className="opt";
+  before.innerHTML=`<h3>Now</h3><div class="ph"><iframe src="phone.html?s=stream&x=${Date.now()}" title="current chat"></iframe></div><p>The real chat screen as it is today, for comparison.</p>`;r.appendChild(before);
+  const claudeRow=`<div class="ai"><div>Got it. I resized it and attached the screenshot of the <b>lid animation</b>.</div></div>`;
+  const send=(bg,ic="↑")=>`<span style="width:36px;height:36px;border-radius:50%;background:${bg};color:#111;display:grid;place-items:center;font-weight:700;flex:none">${ic}</span>`;
+  const A=`<div class="pin" style="padding:16px;gap:12px"><div class="msgs">
+    <div style="align-self:flex-end;max-width:82%;background:rgba(217,119,87,.22);border-radius:21px 21px 8px 21px;padding:8px;display:flex;flex-direction:column;gap:8px">${photo(190,110,13)}<div style="padding:0 8px 4px;color:#fff">does this look right on the phone?</div></div>${claudeRow}</div>
+    <div style="display:flex;gap:8px;align-items:center;padding-left:4px"><div style="position:relative">${photo(56,56,13)}<i style="position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;background:#fff;color:#111;display:grid;place-items:center;font-size:12px;font-style:normal;font-weight:700">×</i></div></div>
+    <div style="display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.1);border-radius:26px;padding:6px 6px 6px 16px"><span style="font-size:22px;color:rgba(255,255,255,.62);line-height:1">+</span><span style="flex:1;color:rgba(255,255,255,.62)">Reply</span>${send("#D97757")}</div></div>`;
+  const B=`<div class="pin" style="padding:16px;gap:12px"><div class="msgs" style="font-family:Menlo,monospace;font-size:12px">
+    <div style="background:rgba(255,255,255,.1);border-radius:8px;padding:8px 12px"><span style="color:#D97757">›</span> does this look right on the phone?<div style="display:flex;gap:8px;margin-top:8px">${photo(56,40,8)}</div><div style="color:rgba(255,255,255,.62);margin-top:4px">lid-screen.png</div></div>${claudeRow.replace('class="ai"','class="ai" style="font-family:Menlo,monospace"')}</div>
+    <div style="font-family:Menlo,monospace;font-size:12px"><span style="background:rgba(255,255,255,.12);border-radius:8px;padding:4px 8px;color:#fff">lid-screen.png ×</span></div>
+    <div style="display:flex;align-items:center;gap:12px;border-top:1px solid rgba(255,255,255,.12);padding-top:12px;font-family:Menlo,monospace"><span style="color:#D97757">›</span><span style="flex:1;color:rgba(255,255,255,.62)">Reply</span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M21 12.5l-8.5 8.5a5.5 5.5 0 01-7.8-7.8l9-9a3.7 3.7 0 015.2 5.2l-9 9a1.8 1.8 0 01-2.6-2.6l8.2-8.2"/></svg><span style="color:#D97757;font-weight:700">↑</span></div></div>`;
+  const C=`<div class="pin" style="padding:16px;gap:12px"><div class="msgs">
+    <div style="background:#17181c;border-radius:13px;padding:12px;display:flex;flex-direction:column;gap:8px"><div style="font-weight:700;font-size:12px;color:rgba(255,255,255,.62)">You</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${photo(0,74,8).replace('width:0px','width:100%')}${photo(0,74,8).replace('width:0px','width:100%').replace('135deg,#3a4f8a,#d97757','135deg,#d97757,#3a4f8a')}</div><div>does this look right on the phone?</div></div>${claudeRow}</div>
+    <div style="background:rgba(255,255,255,.1);border-radius:21px;padding:12px;display:flex;flex-direction:column;gap:12px"><span style="color:rgba(255,255,255,.62)">Reply</span><div style="display:flex;align-items:center;gap:16px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 9"/></svg><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg><span style="flex:1"></span><span style="background:#D97757;color:#111;font-weight:700;border-radius:13px;padding:8px 20px">Send</span></div></div></div>`;
+  [["A","Soft bubble, photo inside","Your message is one rounded bubble that holds the photo and the text together. The waiting photo floats above a single pill with + and send built in."],["B","Terminal lines","No bubbles, like the Mac island chat. Your lines sit in a quiet band with a prompt arrow, photos are listed by name, and the composer is one prompt line with a paperclip."],["C","Card and toolbar","Your message is a card with the photos as a tidy grid. The composer has the text on top and a toolbar underneath for photo and voice, with one solid Send."]].forEach(([k,t,d],i)=>{
+    const c=card("2"+k,k+" · "+t,d,[A,B,C][i],{pick:"2"+k,group:"g2"});r.appendChild(c)});
+}
+mk2();
+/* ---------- section 3 ---------- */
+function mk3(){
+  const r=$("#r3");
+  const stage=(inner)=>`<div style="position:absolute;inset:0;background:#08080a;overflow:hidden" class="stg">${inner}</div>`;
+  const home3=`<div style="position:absolute;inset:0;padding:20px 16px;opacity:.9" class="bgHome"><div class="hero"><span class="lap"></span><b>MacBook Pro</b><small>Always On · lid open</small></div></div>`;
+  // A: the screen folds shut, then a draggable knob picks the mode
+  const A=stage(`${home3}<div class="scr" style="position:absolute;left:24px;right:24px;top:70px;bottom:200px;border-radius:21px;background:#D97857;transform-origin:50% 100%;opacity:0"></div>
+    <div class="txtA" style="position:absolute;left:0;right:0;top:150px;text-align:center;opacity:0"><b style="font-size:24px">Lid closed</b><div style="color:rgba(255,255,255,.62);font-size:15px;margin-top:8px">Mac is still on</div></div>
+    <div class="trk" style="position:absolute;left:24px;right:24px;bottom:56px;height:56px;border-radius:28px;background:rgba(255,255,255,.1);opacity:0"><div style="position:absolute;inset:0;display:flex;justify-content:space-between;align-items:center;padding:0 20px;font-size:12px;color:rgba(255,255,255,.62);font-weight:700"><span>Normal</span><span>Low power</span><span>Listen</span></div><div class="knob" style="position:absolute;left:4px;top:4px;width:96px;height:48px;border-radius:24px;background:#D97857;color:#111;display:grid;place-items:center;font-weight:700;font-size:12px;touch-action:none;cursor:grab">Normal</div></div>`);
+  // B: dynamic island pill morph
+  const B=stage(`${home3}<div class="pillB" style="position:absolute;left:50%;top:12px;width:44px;height:26px;margin-left:-22px;border-radius:13px;background:#000;border:1px solid rgba(255,255,255,.14);overflow:hidden"><div class="pc" style="position:absolute;inset:0;padding:14px;opacity:0"><div style="display:flex;align-items:center;gap:12px"><span class="miniLap" style="width:36px;height:26px;border:3px solid #fff;border-radius:5px;background:#D97757;display:block;transform-origin:50% 100%"></span><div><b style="font-size:15px">Lid closed</b><div style="font-size:12px;color:rgba(255,255,255,.62)">Mac is still on</div></div></div><div class="seg" style="margin-top:16px;display:flex;gap:4px;padding:4px;border-radius:13px;background:rgba(255,255,255,.08);position:relative"><i style="position:absolute;left:4px;top:4px;bottom:4px;width:calc((100% - 8px)/3);border-radius:9px;background:rgba(255,255,255,.2);transition:transform .35s cubic-bezier(.2,.8,.2,1)"></i>${["Normal","Low power","Listen"].map(x=>`<span style="flex:1;text-align:center;position:relative;font-size:12px;font-weight:700;line-height:32px">${x}</span>`).join("")}</div></div></div>`);
+  // C: radial orbit
+  const C=stage(`${home3}<div class="veil" style="position:absolute;inset:0;background:rgba(0,0,0,.7);opacity:0"></div><div class="orb" style="position:absolute;left:50%;top:190px;width:0;height:0">
+    <span class="cap" style="position:absolute;left:-36px;top:-26px;width:72px;height:52px;border:5px solid #fff;border-radius:9px;background:#D97757;transform-origin:50% 100%;display:block"></span>
+    ${["Normal","Low power","Listen"].map((x,i)=>`<span class="nd" data-a="${[-150,-90,-30][i]}" style="position:absolute;left:-36px;top:-36px;width:72px;height:72px;border-radius:50%;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);display:grid;place-items:center;font-size:12px;font-weight:700;opacity:0;text-align:center;line-height:1.1;cursor:pointer">${x.replace(" ","<br>")}</span>`).join("")}</div>
+    <div class="txtC" style="position:absolute;left:0;right:0;bottom:60px;text-align:center;opacity:0"><b style="font-size:24px">Lid closed</b><div style="color:rgba(255,255,255,.62);font-size:15px;margin-top:8px">Mac is still on. Pick what it does.</div></div>`);
+  const E="cubic-bezier(.2,.8,.2,1)";
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const anims={
+    async A(ph){const q=s=>$(s,ph);let tok=ph._t=Date.now();const alive=()=>ph._t===tok;
+      const scr=q(".scr"),home=q(".bgHome"),tx=q(".txtA"),trk=q(".trk"),knob=q(".knob");
+      [scr,home,tx,trk,knob].forEach(e=>e.getAnimations().forEach(a=>a.cancel()));
+      scr.style.opacity=0;tx.style.opacity=0;trk.style.opacity=0;knob.style.transform="none";knob.textContent="Normal";home.style.opacity=.9;
+      await wait(300);if(!alive())return;
+      scr.animate([{opacity:0,transform:"scale(.96)"},{opacity:1,transform:"none"}],{duration:300,fill:"forwards"});home.animate([{opacity:.9},{opacity:.15}],{duration:300,fill:"forwards"});await wait(700);if(!alive())return;
+      scr.animate([{transform:"perspective(600px) rotateX(0)",opacity:1},{transform:"perspective(600px) rotateX(-84deg)",opacity:1,offset:.7},{transform:"perspective(600px) rotateX(-90deg) scaleX(.9)",opacity:1}],{duration:640,easing:"cubic-bezier(.55,0,.85,.35)",fill:"forwards"});await wait(640);if(!alive())return;
+      scr.animate([{opacity:1,transform:"perspective(600px) rotateX(-90deg) scaleX(.9)"},{opacity:1,transform:"perspective(600px) rotateX(-90deg) scaleX(.18)"},{opacity:0,transform:"perspective(600px) rotateX(-90deg) scaleX(0)"}],{duration:420,fill:"forwards"});await wait(300);if(!alive())return;
+      tx.animate([{opacity:0,transform:"translateY(12px)"},{opacity:1,transform:"none"}],{duration:500,easing:E,fill:"forwards"});await wait(350);if(!alive())return;
+      trk.animate([{opacity:0,transform:"translateY(16px)"},{opacity:1,transform:"none"}],{duration:500,easing:E,fill:"forwards"});
+      await wait(900);if(!alive())return;
+      const w=trk.clientWidth-104,labels=["Normal","Low power","Listen"];
+      const go=async(x,i)=>{knob.animate([{transform:knob.style.transform||"none"},{transform:`translateX(${x}px)`}],{duration:650,easing:E,fill:"forwards"});knob.style.transform=`translateX(${x}px)`;await wait(330);knob.textContent=labels[i];await wait(500)};
+      await go(w/2,1);if(!alive())return;await go(w,2);if(!alive())return;await go(0,0)},
+    async B(ph){const q=s=>$(s,ph);let tok=ph._t=Date.now();const alive=()=>ph._t===tok;
+      const p=q(".pillB"),pc=q(".pc"),lap=q(".miniLap"),seg=q(".seg i"),home=q(".bgHome");
+      [p,pc,lap,seg,home].forEach(e=>e.getAnimations().forEach(a=>a.cancel()));
+      p.style.cssText="position:absolute;left:50%;top:12px;width:44px;height:26px;margin-left:-22px;border-radius:13px;background:#000;border:1px solid rgba(255,255,255,.14);overflow:hidden";pc.style.opacity=0;seg.style.transform="none";home.style.opacity=.9;
+      await wait(500);if(!alive())return;
+      home.animate([{opacity:.9},{opacity:.35}],{duration:500,fill:"forwards"});
+      p.animate([{width:"44px",height:"26px",marginLeft:"-22px"},{width:"250px",height:"26px",marginLeft:"-125px"}],{duration:380,easing:E,fill:"forwards"});await wait(380);if(!alive())return;
+      p.animate([{width:"250px",height:"26px",marginLeft:"-125px",borderRadius:"13px"},{width:"250px",height:"150px",marginLeft:"-125px",borderRadius:"28px"}],{duration:520,easing:E,fill:"forwards"});
+      pc.animate([{opacity:0},{opacity:1}],{duration:300,delay:260,fill:"forwards"});await wait(700);if(!alive())return;
+      lap.animate([{transform:"perspective(200px) rotateX(0)"},{transform:"perspective(200px) rotateX(-78deg)"}],{duration:620,easing:"cubic-bezier(.55,0,.85,.35)",fill:"forwards"});await wait(1100);if(!alive())return;
+      seg.animate([{transform:"translateX(0)"},{transform:"translateX(100%)"}],{duration:450,easing:E,fill:"forwards"});await wait(1000);if(!alive())return;
+      seg.animate([{transform:"translateX(100%)"},{transform:"translateX(200%)"}],{duration:450,easing:E,fill:"forwards"});await wait(1400);if(!alive())return;
+      pc.animate([{opacity:1},{opacity:0}],{duration:250,fill:"forwards"});p.animate([{width:"250px",height:"150px",marginLeft:"-125px",borderRadius:"28px"},{width:"44px",height:"26px",marginLeft:"-22px",borderRadius:"13px"}],{duration:480,easing:E,fill:"forwards"});home.animate([{opacity:.35},{opacity:.9}],{duration:500,fill:"forwards"})},
+    async C(ph){const q=s=>$(s,ph);let tok=ph._t=Date.now();const alive=()=>ph._t===tok;
+      const veil=q(".veil"),cap=q(".cap"),nds=$$(".nd",ph),tx=q(".txtC");
+      [veil,cap,tx,...nds].forEach(e=>e.getAnimations().forEach(a=>a.cancel()));
+      veil.style.opacity=0;tx.style.opacity=0;cap.style.transform="none";nds.forEach(n=>{n.style.opacity=0;n.style.transform="none"});
+      await wait(400);if(!alive())return;
+      veil.animate([{opacity:0},{opacity:1}],{duration:400,fill:"forwards"});await wait(300);if(!alive())return;
+      cap.animate([{transform:"perspective(300px) rotateX(0)"},{transform:"perspective(300px) rotateX(-80deg)"}],{duration:620,easing:"cubic-bezier(.55,0,.85,.35)",fill:"forwards"});await wait(700);if(!alive())return;
+      nds.forEach((n,i)=>{const a=+n.dataset.a*Math.PI/180,x=Math.cos(a)*92,y=Math.sin(a)*92;n.animate([{opacity:0,transform:"translate(0,0) scale(.3)"},{opacity:1,transform:`translate(${x}px,${y}px) scale(1)`}],{duration:520,delay:i*90,easing:"cubic-bezier(.3,1.4,.5,1)",fill:"forwards"})});
+      tx.animate([{opacity:0,transform:"translateY(12px)"},{opacity:1,transform:"none"}],{duration:500,delay:300,easing:E,fill:"forwards"});await wait(1400);if(!alive())return;
+      const n=nds[1],a=-90*Math.PI/180,x=Math.cos(a)*92,y=Math.sin(a)*92;
+      n.animate([{transform:`translate(${x}px,${y}px) scale(1)`,background:"rgba(255,255,255,.12)"},{transform:`translate(${x}px,${y}px) scale(1.25)`,background:"#D97757",color:"#111",offset:.4},{transform:`translate(${x}px,${y}px) scale(1.1)`,background:"#D97757",color:"#111"}],{duration:520,easing:E,fill:"forwards"});await wait(700);if(!alive())return;
+      nds.forEach(m=>{if(m!==n)m.animate([{opacity:1},{opacity:0}],{duration:300,fill:"forwards"})});
+      n.animate([{transform:`translate(${x}px,${y}px) scale(1.1)`,opacity:1},{transform:"translate(0,0) scale(.3)",opacity:0}],{duration:500,delay:200,easing:E,fill:"forwards"})}
+  };
+  [["A","Fold and slide","The orange Mac screen fills your phone, folds shut like the real lid and shrinks to a line. Then a slider appears: drag the knob to pick Normal, Low power or Listen."],["B","Island pill","A small pill drops in at the top, stretches, grows into a card, the laptop icon inside folds shut, and the mode switch slides under it. It melts back into the top when done."],["C","Orbit","The screen dims, the laptop closes, and the three modes pop out around it like planets. Tap one and it lights up and pulls back in."]].forEach(([k,t,d],i)=>{
+    const c=card("3"+k,k+" · "+t,d,[A,B,C][i],{pick:"3"+k,group:"g3",replay:true});r.appendChild(c);
+    const ph=$(".ph",c),run=()=>anims[k](ph);$(".replay",c).onclick=run;
+    new IntersectionObserver((es,o)=>{if(es[0].isIntersecting){run();o.disconnect()}}).observe(ph);
+    if(k==="A"){const knob=$(".knob",ph);let drag=false,sx=0,cx=0;const max=()=>$(".trk",ph).clientWidth-104;
+      knob.onpointerdown=e=>{ph._t=0;drag=true;sx=e.clientX;cx=new DOMMatrixReadOnly(getComputedStyle(knob).transform).m41;knob.setPointerCapture(e.pointerId);knob.getAnimations().forEach(a=>a.cancel())};
+      knob.onpointermove=e=>{if(!drag)return;const x=Math.max(0,Math.min(max(),cx+e.clientX-sx));knob.style.transform=`translateX(${x}px)`;knob.textContent=["Normal","Low power","Listen"][Math.round(x/max()*2)]};
+      knob.onpointerup=()=>{drag=false;const i=Math.round((new DOMMatrixReadOnly(getComputedStyle(knob).transform).m41)/max()*2);knob.animate([{transform:knob.style.transform},{transform:`translateX(${i*max()/2}px)`}],{duration:250,easing:E,fill:"forwards"});knob.style.transform=`translateX(${i*max()/2}px)`}}
+    if(k==="C")$$(".nd",ph).forEach(n=>n.onclick=()=>{ph._t=0;n.animate([{transform:n.style.transform},{transform:n.style.transform+" scale(1.2)"},{transform:n.style.transform}],{duration:300})});
+  });
+}
+mk3();
+window.TLW_CONFIDENCE={score:7,holds:"The phones are rebuilt mock-ups of the real screens, not the real app, and I only checked them on a desktop browser.",next:"Pick one in each section, then I build it into the real phone page and the Mac."};
+</script>
+<script src="/tlw.js"></script>
+</body>
+</html>
