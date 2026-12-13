@@ -936,20 +936,23 @@ struct Message: Identifiable, Equatable, Codable {
 struct Viewing: Codable { let id: String; let name: String; let folder: String; var pids: [Int]; let transcript: String; var codex = false }
 
 // The terminal's closing line. Its verb is not saved, so each turn gets one from its id.
-func turnLine(_ id: String, _ ms: Double, _ stamp: String) -> String {
+func turnLine(_ id: String, ms: Double, at date: Date?) -> String {
     let verbs = ["Churned", "Baked", "Brewed", "Cooked", "Crunched", "Sautéed", "Worked", "Cogitated"]
-    let s = Int(ms / 1000)
+    let s = max(0, Int(ms / 1000))
     var line = verbs[id.unicodeScalars.reduce(0) { $0 + Int($1.value) } % verbs.count]
         + " for " + (s < 60 ? "\(s)s" : "\(s / 60)m \(s % 60)s")
-    let iso = ISO8601DateFormatter()
-    iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-    if let date = iso.date(from: stamp) {
+    if let date {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "h:mm a"
         line += " · done " + f.string(from: date)
     }
     return line
+}
+func turnLine(_ id: String, _ ms: Double, _ stamp: String) -> String {
+    let iso = ISO8601DateFormatter()
+    iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+    return turnLine(id, ms: ms, at: iso.date(from: stamp))
 }
 // When the turn in progress began, and the tokens Claude has written in it.
 func turnSoFar(_ path: String) -> (start: Double?, tokens: Int) {
@@ -4696,8 +4699,16 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             r.put("sounds", out)
         case "past":
             let agent = c["agent"] as? String ?? "claude"
-            let picks = (agent == "gemini" ? geminiPicks() : agent == "codex" ? codexPicks() : chatPicks(open: Set(model.live.map { $0.id }))).prefix(15)
-            r.put("past", ["agent": agent, "picks": picks.map { ["id": $0.id, "title": $0.title, "detail": $0.detail, "folder": $0.folder] }])
+            let names = ["claude", "codex", "gemini"]
+            let picks: [Pick]
+            if agent == "all" {   // every model's past chats in one list, newest first
+                let openCodex = Set(model.externalChats.filter { $0.provider == 1 }.flatMap { [$0.id, $0.thread ?? ""] })
+                let openGemini = Set(model.externalChats.filter { $0.provider == 2 }.flatMap { [$0.id, $0.thread ?? ""] })
+                picks = Array((chatPicks(open: Set(model.live.map { $0.id })) + codexPicks(open: openCodex) + geminiPicks(open: openGemini)).sorted { $0.stamp > $1.stamp }.prefix(20))
+            } else {
+                picks = Array((agent == "gemini" ? geminiPicks() : agent == "codex" ? codexPicks() : chatPicks(open: Set(model.live.map { $0.id }))).prefix(15))
+            }
+            r.put("past", ["agent": agent, "picks": picks.map { ["id": $0.id, "title": $0.title, "detail": $0.detail, "folder": $0.folder, "agent": names[min(max($0.provider, 0), 2)]] }])
         case "awake":
             AlwaysOn.toggle()
             DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in self?.model.remoteAwake = AlwaysOn.state(); self?.model.remoteLid = AlwaysOn.lid() }
@@ -5179,11 +5190,14 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             }
         case "result":
             let result = event["result"] as? [String: Any]
+            let started = model.externalStarted[chatId]
             model.externalStarted[chatId] = nil
             if result?["status"] as? String == "SUCCESS" {
                 let text = (result?["response"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
                 let lastClaude = model.externalChats[idx].messages.last(where: { $0.kind == .claude })?.text.trimmingCharacters(in: .whitespacesAndNewlines)
                 if !text.isEmpty && lastClaude != text { addCodexMessage(.claude, text, to: chatId) }
+                let ms = (result?["duration_seconds"] as? Double).map { $0 * 1000 } ?? (started.map { Date().timeIntervalSince($0) * 1000 } ?? 0)
+                addCodexMessage(.done, turnLine(UUID().uuidString, ms: ms, at: Date()), to: chatId)
                 if !model.externalInterrupted.contains(chatId) { playReplySound(delay: 0) }
             } else {
                 addCodexMessage(.failed, result?["error"] as? String ?? "Gemini could not complete the turn.", to: chatId)
@@ -5232,7 +5246,9 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 }
             }
         case "turn.completed":
+            let ms = model.externalStarted[chatId].map { Date().timeIntervalSince($0) * 1000 } ?? 0
             model.externalStarted[chatId] = nil
+            addCodexMessage(.done, turnLine(UUID().uuidString, ms: ms, at: Date()), to: chatId)
             if !model.externalInterrupted.contains(chatId) { playReplySound(delay: 0) }
         case "turn.failed":
             model.externalStarted[chatId] = nil
