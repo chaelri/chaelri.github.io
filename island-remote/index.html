@@ -17,7 +17,7 @@
   --st:env(safe-area-inset-top);--sb:env(safe-area-inset-bottom);--sl:env(safe-area-inset-left);--sr:env(safe-area-inset-right)}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;background:#08080a}
-body{font:400 16px/1.4 ui-monospace,"SF Mono",Menlo,Consolas,monospace;color:#fff;overflow:hidden;
+body{font:400 16px/1.4 ui-rounded,-apple-system,system-ui,sans-serif;color:#fff;overflow:hidden;
   background:radial-gradient(80% 40% at 50% 0%,rgba(217,120,87,.14),transparent 70%),#08080a}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .screen{position:fixed;left:0;right:0;top:var(--vt,0px);height:var(--vh,100%);display:flex;flex-direction:column;padding:calc(var(--st) + 8px) calc(var(--sr) + 16px) max(8px, calc(var(--sb) - 16px)) calc(var(--sl) + 16px)}
@@ -151,7 +151,7 @@ body.gemini{--o:#8AB4FF;background:radial-gradient(80% 40% at 50% 0%,rgba(138,18
 .empty{color:var(--t2);font-size:15px;padding:16px 0}
 /* chat */
 .rw{display:flex;flex-direction:column}
-.msgs{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:14px;padding:8px 4px 16px 0}
+.msgs{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:14px;padding:8px 4px 16px 0;font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
 .ccBanner{display:flex;align-items:center;justify-content:center;gap:16px;padding:16px 8px 24px;font-size:13px;color:rgba(255,255,255,.65);min-width:0}
 .ccBanner:only-child{margin:auto 0}
 .ccBanner svg{width:62px;height:34px;flex:none;shape-rendering:crispEdges}
@@ -284,7 +284,7 @@ body.gemini{--o:#8AB4FF;background:radial-gradient(80% 40% at 50% 0%,rgba(138,18
 .pickAgent{height:56px;border-radius:13px;background:rgba(255,255,255,.08);display:flex;align-items:center;gap:12px;padding:0 16px;text-align:left;font-weight:700}
 .pickAgent i{display:block;font-style:normal;font-weight:400;color:var(--t2);font-size:12px}
 /* the Mac's menu-bar strip: usage windows + battery */
-.strip{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:24px;flex:none;font:700 13px ui-monospace,"SF Mono",Menlo,Consolas,monospace;color:#fff;white-space:nowrap}
+.strip{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:24px;flex:none;font:700 13px ui-rounded,-apple-system,sans-serif;color:#fff;white-space:nowrap}
 .strip{margin-top:16px}
 .strip:empty{display:none}
 .strip span,.strip .sg{display:flex;align-items:center;gap:8px}.strip .sg{gap:16px}.strip .sg.r{gap:8px}
