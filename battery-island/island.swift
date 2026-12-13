@@ -1817,6 +1817,8 @@ final class Coding: ObservableObject {
     @Published var lidClosed = AlwaysOn.lidClosed()
     @Published var lidSaver = UserDefaults.standard.bool(forKey: "islandLidSaver")   // lid closed on battery: Low Power Mode
     var saverLowPower = false
+    var listenerRequested = false
+    var listenerClosedApps = false
     @Published var remoteQR: NSImage?
     @Published var remoteAsking = false   // a phone said hello on a channel not yet allowed
     @Published var remoteApproved = Remote.shared.approved
@@ -3770,7 +3772,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             }
             if !power || level < 100 { pushFullSent = false }
             pushLastPct = level
-            if ticks % 20 == 0 {
+            if ticks % 20 == 0 && !self.model.listenerClosedApps {
                 freshenUsage()
                 self.model.refreshCodexUsage()
             }
@@ -3802,6 +3804,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         // Click-through follows the pointer closely, so a quick click on the notch lands.
         Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
             guard let self = self else { return }
+            if self.model.listenerClosedApps && self.model.lidClosed { return }
             let mouse = NSEvent.mouseLocation
             let over = abs(mouse.x - screen.frame.midX - view.shift) <= view.width / 2 && mouse.y >= screen.frame.maxY - view.height
             if self.panel.ignoresMouseEvents == over { self.panel.ignoresMouseEvents = !over }
@@ -4208,6 +4211,17 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             model.lidSaver.toggle()
             UserDefaults.standard.set(model.lidSaver, forKey: "islandLidSaver")
             lidSaverStep()
+        case "lidListener":
+            guard model.lidClosed else { break }
+            model.listenerRequested = true
+            model.listenerClosedApps = false
+            lidSaverStep()
+        case "lidLowPower":
+            guard model.lidClosed else { break }
+            model.listenerRequested = false
+            model.lidSaver = true
+            UserDefaults.standard.set(true, forKey: "islandLidSaver")
+            lidSaverStep()
         case "off": if r.on { RemoteUI.power?() }
         default: break
         }
@@ -4321,7 +4335,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func publishRemote() {
         let r = Remote.shared
         guard r.on, r.channel != nil else { return }
-        if Date().timeIntervalSince(r.lastPhone) > Remote.idle { RemoteUI.power?(); return }
+        if !model.listenerRequested && Date().timeIntervalSince(r.lastPhone) > Remote.idle { RemoteUI.power?(); return }
         guard r.approved else { return }
         let asks = model.asks.compactMap { a -> [String: Any]? in
             guard let l = model.live.first(where: { $0.pids.contains(a.pid) }) else { return nil }
@@ -4959,7 +4973,15 @@ extension CodingDelegate {
     // Lid closed on battery with the saver on: Low Power Mode only. Never sleeps, so the phone link stays up.
     func lidSaverStep() {
         let m = model
-        let active = m.lidSaver && m.lidClosed && !m.charging
+        if !m.lidClosed { m.listenerRequested = false; m.listenerClosedApps = false }
+        let busy = m.codexStarted != nil || m.live.contains { $0.state != "idle" || ($0.shells ?? 0) > 0 } || !m.asks.isEmpty
+        if m.listenerRequested && !busy && !m.listenerClosedApps {
+            m.listenerClosedApps = true
+            for app in NSWorkspace.shared.runningApplications where app.activationPolicy == .regular && app.processIdentifier != getpid() {
+                _ = app.terminate()
+            }
+        }
+        let active = (m.lidSaver || m.listenerRequested) && m.lidClosed && !m.charging
         if active != m.saverLowPower { m.saverLowPower = active; AlwaysOn.command(active ? "lowpower1" : "lowpower0") }
     }
 }
