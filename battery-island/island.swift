@@ -854,35 +854,76 @@ struct Live: Decodable {
 // Claude Code runs each Bash command in a shell that sources its snapshot. Ones older than
 // 10s count, so a quick command does not flash a note.
 struct ShellJob: Decodable, Hashable { let cmd: String; let secs: Int }
-func runningShells(extraPids: Set<Int> = []) -> [Int: [ShellJob]] {
+struct RunningShellsResult {
+    var byParent: [Int: [ShellJob]] = [:]
+    var byChat: [String: [ShellJob]] = [:]
+    var chatShellPids: [String: Set<Int>] = [:]
+    var livePids: Set<Int> = []
+}
+func runningShells(externalByPid: [Int: String] = [:], knownShellPids: [Int: String] = [:]) -> RunningShellsResult {
     let ps = Process(), out = Pipe()
     ps.executableURL = URL(fileURLWithPath: "/bin/ps")
-    ps.arguments = ["-Ao", "ppid=,etime=,command="]
+    ps.arguments = ["-Ao", "pid=,ppid=,etime=,command="]
     ps.standardOutput = out
-    guard (try? ps.run()) != nil else { return [:] }
-    var jobs: [Int: [ShellJob]] = [:]
-    let shellPrefixes = ["zsh -c ", "/bin/zsh -c ", "bash -c ", "/bin/bash -c ", "sh -c ", "/bin/sh -c "]
+    guard (try? ps.run()) != nil else { return RunningShellsResult() }
+    struct Row { let pid: Int; let ppid: Int; let etime: String; let cmd: String }
+    var rows: [Row] = []
+    var parentOf: [Int: Int] = [:]
+    var livePids: Set<Int> = []
     for line in String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self).split(separator: "\n") {
-        let isClaude = line.contains("/.claude/shell-snapshots/")
-        let parts = line.split(separator: " ", maxSplits: 2)
-        guard parts.count == 3, let parent = Int(parts[0]), !parts[1].hasPrefix("00:0") else { continue }
-        var cmd = String(parts[2])
+        let parts = line.split(separator: " ", maxSplits: 3, omittingEmptySubsequences: true)
+        guard parts.count == 4, let pid = Int(parts[0]), let ppid = Int(parts[1]) else { continue }
+        rows.append(Row(pid: pid, ppid: ppid, etime: String(parts[2]), cmd: String(parts[3])))
+        parentOf[pid] = ppid
+        livePids.insert(pid)
+    }
+    func externalChat(for pid: Int) -> String? {
+        if let known = knownShellPids[pid] { return known }
+        var cur = parentOf[pid]
+        for _ in 0..<16 {
+            guard let p = cur, p > 1 else { break }
+            if let chatId = externalByPid[p] { return chatId }
+            cur = parentOf[p]
+        }
+        return nil
+    }
+    var result = RunningShellsResult(livePids: livePids)
+    let shellPrefixes = [
+        "zsh -c ", "/bin/zsh -c ", "zsh -lc ", "/bin/zsh -lc ", "zsh -l -c ", "/bin/zsh -l -c ",
+        "bash -c ", "/bin/bash -c ", "bash -lc ", "/bin/bash -lc ", "bash -l -c ", "/bin/bash -l -c ",
+        "sh -c ", "/bin/sh -c ", "sh -lc ", "/bin/sh -lc "
+    ]
+    for row in rows {
+        let isClaude = row.cmd.contains("/.claude/shell-snapshots/")
+        var cmd = row.cmd
+        var chatId: String? = nil
         if isClaude {
-            // The command itself sits in eval '...' < /dev/null
             if let a = cmd.range(of: "eval '"), let b = cmd.range(of: "' < /dev/null", options: .backwards), a.upperBound <= b.lowerBound {
                 cmd = String(cmd[a.upperBound..<b.lowerBound]).replacingOccurrences(of: "'\"'\"'", with: "'")
             }
-        } else if extraPids.contains(parent), let prefix = shellPrefixes.first(where: { cmd.hasPrefix($0) }) {
-            cmd = String(cmd.dropFirst(prefix.count))
+        } else if let extId = externalChat(for: row.pid) {
+            if let prefix = shellPrefixes.first(where: { cmd.hasPrefix($0) }) {
+                cmd = String(cmd.dropFirst(prefix.count))
+            } else if knownShellPids[row.pid] == nil {
+                continue
+            }
+            chatId = extId
+            result.chatShellPids[extId, default: []].insert(row.pid)
         } else {
             continue
         }
+        guard !row.etime.hasPrefix("00:0") else { continue }
         // etime is [[dd-]hh:]mm:ss
-        let dayed = parts[1].split(separator: "-"), days = dayed.count == 2 ? Int(dayed[0]) ?? 0 : 0
+        let dayed = row.etime.split(separator: "-"), days = dayed.count == 2 ? Int(dayed[0]) ?? 0 : 0
         let secs = days * 86400 + (dayed.last ?? "").split(separator: ":").reduce(0) { $0 * 60 + (Int($1) ?? 0) }
-        jobs[parent, default: []].append(ShellJob(cmd: cmd, secs: secs))
+        let job = ShellJob(cmd: cmd, secs: secs)
+        if isClaude {
+            result.byParent[row.ppid, default: []].append(job)
+        } else if let chatId {
+            result.byChat[chatId, default: []].append(job)
+        }
     }
-    return jobs
+    return result
 }
 // One plain line for what a background shell is doing, from its command (Claude Code does not save the description).
 func shellSummary(_ cmd: String) -> String {
@@ -2136,6 +2177,7 @@ final class Coding: ObservableObject {
     @Published var externalStarted: [String: Date] = [:]
     var externalProcesses: [String: Process] = [:]
     var externalPids: [String: [Int]] = [:]
+    var externalShellPids: [String: Set<Int>] = [:]
     @Published var externalInterrupted: Set<String> = []
     var externalAutoSkip: Set<String> = []   // stopped on purpose to pick up queued messages
     @Published var codexFast = UserDefaults.standard.object(forKey: CodexCLI.fastPreference) as? Bool ?? true
@@ -5583,14 +5625,27 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         for session in running where Headless.shared.owns([session.pid]) != nil && files.fileExists(atPath: transcriptPath(session)) {
             Headless.shared.remember(session.pid, session.sessionId)
         }
-        let externalPidSet = Set(model.externalPids.values.flatMap { $0 } + model.externalProcesses.values.map { Int($0.processIdentifier) })
-        let shells = runningShells(extraPids: externalPidSet)
-        var extShells: [String: [ShellJob]] = [:]
+        var externalByPid: [Int: String] = [:]
         for ext in model.externalChats {
-            var pids = model.externalPids[ext.id] ?? []
-            if let p = model.externalProcesses[ext.id] { pids.append(Int(p.processIdentifier)) }
-            let jobs = Set(pids).flatMap { shells[$0] ?? [] }.sorted { $0.secs > $1.secs }
-            if !jobs.isEmpty { extShells[ext.id] = jobs }
+            for pid in model.externalPids[ext.id] ?? [] { externalByPid[pid] = ext.id }
+            if let p = model.externalProcesses[ext.id] { externalByPid[Int(p.processIdentifier)] = ext.id }
+        }
+        var knownShellPids: [Int: String] = [:]
+        for (chatId, pids) in model.externalShellPids {
+            for pid in pids { knownShellPids[pid] = chatId }
+        }
+        let scan = runningShells(externalByPid: externalByPid, knownShellPids: knownShellPids)
+        let shells = scan.byParent
+        for (chatId, pids) in scan.chatShellPids {
+            model.externalShellPids[chatId, default: []].formUnion(pids)
+        }
+        for chatId in Array(model.externalShellPids.keys) {
+            let alive = model.externalShellPids[chatId]?.intersection(scan.livePids) ?? []
+            model.externalShellPids[chatId] = alive.isEmpty ? nil : alive
+        }
+        var extShells: [String: [ShellJob]] = [:]
+        for (chatId, jobs) in scan.byChat where !jobs.isEmpty {
+            extShells[chatId] = jobs.sorted { $0.secs > $1.secs }
         }
         model.externalShells = extShells
         model.live = running.sorted { $0.startedAt < $1.startedAt }.map { session in
