@@ -599,6 +599,68 @@ func freshenUsage() {
     }
 }
 
+// Google's Antigravity CLI (`agy`): the Gemini side of the island. Gemini CLI no longer works for personal accounts.
+enum AgyCLI {
+    static let executable = ["/opt/homebrew/bin/agy", "/usr/local/bin/agy", NSHomeDirectory() + "/.local/bin/agy"]
+        .first(where: FileManager.default.isExecutableFile(atPath:))
+    static let model = "gemini-4-hydrogen-medium"
+    static let modelLabel = "Gemini 4 Hydrogen · Medium"
+    static let tint = Color(red: 0.54, green: 0.71, blue: 1)
+    static func process(_ arguments: [String]) -> Process? {
+        guard let executable else { return nil }
+        let child = Process()
+        child.executableURL = URL(fileURLWithPath: executable)
+        child.currentDirectoryURL = URL(fileURLWithPath: Folders.repo)
+        child.arguments = arguments
+        var environment = ProcessInfo.processInfo.environment
+        environment["PATH"] = "/opt/homebrew/bin:/usr/local/bin:" + (environment["PATH"] ?? "/usr/bin:/bin")
+        child.environment = environment
+        return child
+    }
+    static let version: String = {
+        guard let child = process(["--version"]) else { return "" }
+        let out = Pipe(); child.standardOutput = out; child.standardError = FileHandle.nullDevice
+        try? child.run(); child.waitUntilExit()
+        return String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+            .split(whereSeparator: { $0 == " " || $0 == "\n" }).first(where: { $0.first?.isNumber == true }).map(String.init) ?? ""
+    }()
+    // `agy usage` prints "<group>\t<window>\t<remaining>%\t<reset time>" lines. Gemini models fill the
+    // session/weekly meters; the Claude and GPT group rides along as session2/weekly2.
+    static func usage() -> [Limit]? {
+        guard let child = process(["usage"]) else { return nil }
+        let out = Pipe(); child.standardOutput = out; child.standardError = FileHandle.nullDevice
+        guard (try? child.run()) != nil else { return nil }
+        let timeout = DispatchWorkItem { if child.isRunning { child.terminate() } }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 20, execute: timeout)
+        let data = out.fileHandleForReading.readDataToEndOfFile()
+        child.waitUntilExit(); timeout.cancel()
+        let iso = ISO8601DateFormatter()
+        var limits: [Limit] = []
+        for line in String(decoding: data, as: UTF8.self).split(separator: "\n") {
+            let cols = line.components(separatedBy: "\t")
+            guard cols.count >= 3, let remaining = Double(cols[2].replacingOccurrences(of: "%", with: "")) else { continue }
+            let gemini = cols[0].hasPrefix("Gemini"), weekly = cols[1].hasPrefix("Weekly")
+            let kind = (weekly ? "weekly" : "session") + (gemini ? "" : "2")
+            let reset = cols.count > 3 ? iso.date(from: cols[3]).map { $0.timeIntervalSince1970 * 1000 } : nil
+            limits.append(Limit(kind: weekly && gemini ? "weekly_all" : kind, label: cols[0] + " " + cols[1],
+                                percent: min(100, max(0, 100 - remaining)), resetsAt: reset))
+        }
+        return limits.isEmpty ? nil : limits
+    }
+}
+
+// Opens Terminal for the one-time setup: install the CLI if it is missing, then sign in with Google.
+func launchAgySetup() {
+    let path = NSTemporaryDirectory() + "island-agy-setup.command"
+    let script = "#!/bin/zsh\nexport PATH=/opt/homebrew/bin:$PATH\ncommand -v agy >/dev/null || brew install --cask antigravity-cli\nagy login\necho; echo 'Done. You can close this window.'; sleep 4\n"
+    try? script.write(toFile: path, atomically: true, encoding: .utf8)
+    try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: path)
+    let p = Process()
+    p.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+    p.arguments = ["-a", "Terminal", path]
+    try? p.run()
+}
+
 enum CodexCLI {
     static let executable = ["/opt/homebrew/bin/codex", "/usr/local/bin/codex",
                              NSHomeDirectory() + "/.local/bin/codex"]
@@ -1845,9 +1907,14 @@ final class Coding: ObservableObject {
     @Published var expanded = UserDefaults.standard.bool(forKey: "islandChatExpanded")   // the chat window fills the screen with every chat in a sidebar
     @Published var hidden: [String: Double] = [:]   // chips closed with ×, until the session next does something
     @Published var usage: Usage?
-    @Published var codexSelected = UserDefaults.standard.bool(forKey: "islandCodexSelected")
+    @Published var codexSelected = UserDefaults.standard.bool(forKey: "islandCodexSelected") || UserDefaults.standard.bool(forKey: "islandGeminiSelected")
     @Published var geminiSelected = UserDefaults.standard.bool(forKey: "islandGeminiSelected")
+    var externalName: String { geminiSelected ? "Gemini" : "Codex" }
+    var externalModel: String { geminiSelected ? AgyCLI.modelLabel : CodexCLI.modelLabel + (codexFast ? " · Fast" : "") }
+    var externalTint: Color { geminiSelected ? AgyCLI.tint : CodexCLI.tint }
+    var externalLogo: NSImage { geminiSelected ? geminiLogo() : agentLogo(codex: true) }
     @Published var codexLimits: [Limit]?
+    @Published var geminiLimits: [Limit]?
     @Published var codexVersion: String?
     @Published var codexChat: Viewing?
     @Published var codexMessages: [Message] = []
@@ -1881,12 +1948,23 @@ final class Coding: ObservableObject {
             try? data.write(to: URL(fileURLWithPath: codexFile), options: .atomic)
         }
     }
-    private var nextCodexFetch = Date.distantPast
+    var nextCodexFetch = Date.distantPast
     private var fetchingCodex = false
 
     func refreshCodexUsage(force: Bool = false) {
         guard codexSelected || force, !fetchingCodex, Date() >= nextCodexFetch else { return }
         fetchingCodex = true
+        if geminiSelected {
+            DispatchQueue.global(qos: .utility).async {
+                let limits = AgyCLI.usage()
+                DispatchQueue.main.async {
+                    self.fetchingCodex = false
+                    self.geminiLimits = limits
+                    self.nextCodexFetch = Date().addingTimeInterval(limits == nil ? 30 : 90)
+                }
+            }
+            return
+        }
         DispatchQueue.global(qos: .utility).async { [weak self] in
             let usage = CodexCLI.usage()
             DispatchQueue.main.async { [weak self] in
@@ -2169,7 +2247,7 @@ struct ChatView: View {
         }
         return model.live.first { $0.id == session.id && $0.state == "working" }
     }
-    var accent: Color { session.codex ? CodexCLI.tint : claudeOrange }
+    var accent: Color { session.codex ? model.externalTint : claudeOrange }
     // Claude Code logs every message as queued for a moment, even when idle; only show it as queued while Claude is busy.
     var queued: [Message] { session.codex ? model.codexQueue : working == nil ? [] : model.messages.filter { $0.kind == .queued } }
 
@@ -2227,7 +2305,7 @@ struct ChatView: View {
                         .allowsHitTesting(false)
                 }
                 if session.codex {
-                    Text(CodexCLI.modelLabel + (model.codexFast ? " · Fast" : ""))
+                    Text(model.externalModel)
                         .font(term(11))
                         .foregroundStyle(accent)
                         .lineLimit(1)
@@ -2321,10 +2399,10 @@ struct ChatView: View {
                     if model.messages.isEmpty {
                         if session.codex {
                             HStack(spacing: 16) {
-                                Image(nsImage: agentLogo(codex: true)).resizable().scaledToFit()
+                                Image(nsImage: model.externalLogo).resizable().scaledToFit()
                                     .frame(width: 28, height: 28).opacity(0.7)
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text("OpenAI Codex" + (model.codexVersion.map { " (v" + $0 + ")" } ?? "")).bold()
+                                    Text((model.geminiSelected ? "Google Gemini" : "OpenAI Codex") + ((model.geminiSelected ? AgyCLI.version : model.codexVersion ?? "") .isEmpty ? "" : " (v" + (model.geminiSelected ? AgyCLI.version : model.codexVersion ?? "") + ")")).bold()
                                     Text((session.folder as NSString).abbreviatingWithTildeInPath)
                                         .foregroundStyle(.secondary)
                                 }
@@ -3073,16 +3151,6 @@ func geminiLogo() -> NSImage {
     return NSImage(contentsOfFile: path) ?? NSImage()
 }
 
-// Opens Terminal on Gemini CLI: installs it first if missing, and the CLI's own first-run prompt handles Google login.
-func launchGemini() {
-    let cmd = "command -v gemini >/dev/null || brew install gemini-cli; cd ~/chaelri.github.io && gemini"
-    let script = "tell application \"Terminal\"\nactivate\ndo script \"" + cmd + "\"\nend tell"
-    let p = Process()
-    p.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-    p.arguments = ["-e", script]
-    try? p.run()
-}
-
 func agentLogo(codex: Bool) -> NSImage {
     let path = Bundle.main.bundlePath + "/../claude-usage/vscode/media/" + (codex ? "openai.svg" : "claude.svg")
     var svg = (try? String(contentsOfFile: path, encoding: .utf8)) ?? ""
@@ -3120,8 +3188,8 @@ struct CodingView: View {
     func color(_ p: Double) -> Color {
         p >= 90 ? Color(red: 1.0, green: 0.42, blue: 0.36) : p >= 70 ? Color(red: 1.0, green: 0.76, blue: 0.28) : providerTint
     }
-    var providerTint: Color { model.geminiSelected ? Color(red: 0.54, green: 0.71, blue: 1) : model.codexSelected ? CodexCLI.tint : claudeOrange }
-    var limits: [Limit] { model.codexSelected ? model.codexLimits ?? [] : Array((model.usage?.limits ?? []).prefix(3)) }
+    var providerTint: Color { model.codexSelected ? model.externalTint : claudeOrange }
+    var limits: [Limit] { model.geminiSelected ? model.geminiLimits ?? [] : model.codexSelected ? model.codexLimits ?? [] : Array((model.usage?.limits ?? []).prefix(3)) }
     let menuBar: CGFloat
     // A little short of the menu bar, leaving a gap above the app underneath.
     var strip: CGFloat { min(menuBar, notch.height) - 4 }
@@ -3176,7 +3244,7 @@ struct CodingView: View {
             guard let session = model.codexChat else { return [] }
             let busy = model.codexStarted != nil
             let asking = armedToClose(session.id)
-            let color = asking ? Color(red: 1, green: 0.42, blue: 0.36) : busy ? CodexCLI.tint : .white.opacity(0.3)
+            let color = asking ? Color(red: 1, green: 0.42, blue: 0.36) : busy ? model.externalTint : .white.opacity(0.3)
             return [Chip(id: session.id, name: session.name, status: asking ? "× again to close" : busy ? "Thinking" : "Idle",
                          color: color, busy: busy && !asking, reply: nil,
                          live: nil)]
@@ -3246,7 +3314,6 @@ struct CodingView: View {
     func recent() { list("Past chats") { model.codexSelected ? codexPicks() : chatPicks(open: Set(model.live.map { $0.id })) } }
     func newChat() {
         model.picker = nil
-        if model.geminiSelected { launchGemini(); return }
         if model.codexSelected {
             if model.codexStarted != nil, let session = model.codexChat {
                 view(session)
@@ -3272,15 +3339,22 @@ struct CodingView: View {
             model.picker = nil
             model.composing = nil
             let next = model.geminiSelected ? 0 : model.codexSelected ? 2 : 1
-            model.codexSelected = next == 1
+            // Codex and Gemini share the external chat slot, so a chat never carries over between them.
+            if next != 0, model.codexProcess == nil || model.codexProcess?.isRunning == false {
+                if model.viewing?.codex == true { closeChat() }
+                model.codexChat = nil; model.codexMessages = []; model.codexQueue = []; model.codexThread = nil
+                model.saveCodex()
+            }
+            model.codexSelected = next != 0
             model.geminiSelected = next == 2
-            UserDefaults.standard.set(next == 1, forKey: "islandCodexSelected")
+            UserDefaults.standard.set(next != 0, forKey: "islandCodexSelected")
             UserDefaults.standard.set(next == 2, forKey: "islandGeminiSelected")
+            model.nextCodexFetch = .distantPast
             model.refreshCodexUsage()
         } label: {
             Image(nsImage: model.geminiSelected ? geminiLogo() : agentLogo(codex: model.codexSelected))
                 .resizable().scaledToFit()
-                .frame(width: model.codexSelected ? 11 : 14, height: model.codexSelected ? 11 : 14)
+                .frame(width: model.geminiSelected ? 14 : model.codexSelected ? 11 : 14, height: model.geminiSelected ? 14 : model.codexSelected ? 11 : 14)
                 .frame(width: 26, height: 20)
                 .background(.white.opacity(0.16), in: RoundedRectangle(cornerRadius: 8))
                 .frame(height: max(20, strip))
@@ -3410,7 +3484,7 @@ struct CodingView: View {
                                      transcript: chip.reply?.transcript ?? chip.live?.transcript ?? ""))
                     } label: {
                         HStack(spacing: 8) {
-                            if chip.busy { Spinner(size: 10, color: codex ? CodexCLI.tint : claudeOrange) }
+                            if chip.busy { Spinner(size: 10, color: codex ? model.externalTint : claudeOrange) }
                             else { Circle().fill(chip.color).frame(width: 7, height: 7).frame(width: 10) }
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(chip.name).lineLimit(1)
@@ -3583,6 +3657,11 @@ struct CodingView: View {
                         } else {
                             meter(countdown(limits.first { $0.kind == "session" }), limits.first { $0.kind == "session" })
                             meter(countdown(limits.first { $0.kind == "weekly_all" }, full: "7d"), limits.first { $0.kind == "weekly_all" }, bar: false)
+                            if model.geminiSelected {
+                                // Claude and GPT models have their own 5h and weekly windows on the same plan.
+                                meter("C " + countdown(limits.first { $0.kind == "session2" }), limits.first { $0.kind == "session2" })
+                                meter("C " + countdown(limits.first { $0.kind == "weekly2" }, full: "7d"), limits.first { $0.kind == "weekly2" }, bar: false)
+                            }
                             batteryView
                         }
                     }
@@ -4389,7 +4468,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         r.put("state", ["approved": true, "on": true, "vapid": WebPush.publicKey, "push": WebPush.subscription != nil, "beat": Int(Date().timeIntervalSince1970 / 60), "awake": model.remoteAwake, "lid": model.remoteLid, "clam": model.lidClosed, "saver": model.lidSaver, "lidMode": model.lidMode, "listenerPending": model.listenerRequested && !model.listenerClosedApps, "battery": model.battery, "charging": model.charging,
                         "chats": model.live.filter { model.hidden[$0.id] == nil }.map {
                             ["id": $0.id, "name": $0.name, "state": $0.state, "detail": $0.detail, "shells": $0.shells ?? 0, "jobs": ($0.jobs ?? []).map { ["age": shellAge($0.secs), "what": shellSummary($0.cmd), "cmd": $0.cmd] }, "ctx": contextTokens($0.transcript), "tlw": tlwLink(for: tlwPids($0.id, $0.pids)) ?? "", "tlwTitle": tlwPage(for: tlwPids($0.id, $0.pids))?.title ?? ""] } + codexRow(),
-                        "codexModel": CodexCLI.modelLabel,
+                        "codexModel": model.externalModel,
                         "codexLimits": (model.codexLimits ?? []).prefix(2).map { ["label": $0.label, "percent": $0.percent, "resets": $0.resetsAt ?? 0] },
                         "asks": asks,
                         // Usage windows as the strip shows them (5-hour, weekly): percent used and when each resets (ms).
@@ -4406,7 +4485,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if remoteCodexSign == sign { return }
             remoteCodexSign = sign
             r.put("chat", ["id": s.id, "name": codexName(), "messages": rows, "start": model.codexStarted?.timeIntervalSince1970 ?? 0, "tokens": 0, "ctx": 0, "codex": true,
-                            "version": CodexCLI.version, "model": CodexCLI.modelLabel, "cwd": s.folder.replacingOccurrences(of: NSHomeDirectory(), with: "~")])
+                            "version": model.geminiSelected ? AgyCLI.version : CodexCLI.version, "model": model.externalModel, "cwd": s.folder.replacingOccurrences(of: NSHomeDirectory(), with: "~")])
             return
         }
         remoteCodexSign = ""
@@ -4467,6 +4546,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func startNextCodexTurn() {
         guard model.codexProcess == nil, let session = model.codexChat,
               let next = model.codexQueue.first else { return }
+        if model.geminiSelected { startNextGeminiTurn(session: session, next: next); return }
         let serviceTier = model.codexFast ? "fast" : "default"
         var arguments = ["-c", "model=\"\(CodexCLI.model)\"", "-c", "model_reasoning_effort=\"medium\"", "-c", "service_tier=\"\(serviceTier)\"", "exec"]
         if model.codexThread != nil { arguments.append("resume") }
@@ -4527,6 +4607,101 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 self.model.refreshCodexUsage()
                 self.startNextCodexTurn()
             }
+        }
+    }
+
+    // One `agy -p` run per turn; the conversation id from the first turn resumes the thread.
+    func startNextGeminiTurn(session: Viewing, next: Message) {
+        guard AgyCLI.executable != nil else {
+            model.codexQueue.removeFirst()
+            addCodexMessage(.failed, "Antigravity CLI isn't installed. Terminal is opening to install it and sign you in.")
+            launchAgySetup()
+            return
+        }
+        var arguments = ["--model", AgyCLI.model, "--dangerously-skip-permissions", "--output-format", "stream-json"]
+        if let thread = model.codexThread { arguments += ["--conversation", thread] }
+        var prompt = next.text
+        for image in next.images { prompt += "\n[image: \(image)]" }
+        arguments += ["-p", prompt]
+        let output = Pipe()
+        guard let child = AgyCLI.process(arguments) else { model.failed = true; return }
+        child.currentDirectoryURL = URL(fileURLWithPath: session.folder)
+        child.standardOutput = output
+        child.standardError = FileHandle.nullDevice
+        do { try child.run() } catch { model.failed = true; return }
+        model.codexQueue.removeFirst()
+        model.failed = false
+        model.codexProcess = child
+        model.codexInterrupted = false
+        model.codexStarted = Date()
+        addCodexMessage(.me, next.text.isEmpty ? "Image" : next.text, images: next.images)
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            var buffer = Data()
+            var raw = ""
+            while true {
+                let chunk = output.fileHandleForReading.availableData
+                if chunk.isEmpty { break }
+                buffer.append(chunk)
+                while let newline = buffer.firstIndex(of: 10) {
+                    let line = buffer.prefix(upTo: newline)
+                    buffer.removeSubrange(...newline)
+                    guard let event = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any] else {
+                        raw += String(decoding: line, as: UTF8.self) + "\n"
+                        continue
+                    }
+                    DispatchQueue.main.async { [weak self] in
+                        guard let self, self.model.codexChat?.id == session.id else { return }
+                        self.readGeminiEvent(event)
+                    }
+                }
+            }
+            child.waitUntilExit()
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.model.codexChat?.id == session.id else { return }
+                if self.model.codexInterrupted {
+                    self.addCodexMessage(.ended, "Turn interrupted")
+                } else if child.terminationStatus != 0 && self.model.codexMessages.last?.kind != .failed {
+                    let signedOut = raw.lowercased().contains("sign in")
+                    self.addCodexMessage(.failed, signedOut ? "Gemini is signed out. Terminal is opening so you can sign in." : "Gemini exited before completing the turn.")
+                    if signedOut { launchAgySetup() }
+                }
+                self.model.codexProcess = nil
+                self.model.codexStarted = nil
+                self.model.codexInterrupted = false
+                self.model.refreshCodexUsage()
+                self.startNextCodexTurn()
+            }
+        }
+    }
+
+    func readGeminiEvent(_ event: [String: Any]) {
+        switch event["event"] as? String {
+        case "init":
+            if let id = event["conversation_id"] as? String { model.codexThread = id; model.saveCodex() }
+        case "step_update":
+            guard let step = event["step_update"] as? [String: Any], let type = step["step_type"] as? String,
+                  !["user_input", "agent_response"].contains(type), step["state"] as? String == "ACTIVE",
+                  let index = step["step_index"] as? Int else { return }
+            let id = "gemini-step-\(index)"
+            if !model.codexMessages.contains(where: { $0.id == id }) {
+                var call = Message(id: id, kind: .tool, text: type.replacingOccurrences(of: "_", with: " ").capitalized)
+                call.input = type
+                model.codexMessages.append(call)
+                model.saveCodex()
+                if model.viewing?.codex == true { model.messages = model.codexMessages }
+            }
+        case "result":
+            let result = event["result"] as? [String: Any]
+            model.codexStarted = nil
+            if result?["status"] as? String == "SUCCESS" {
+                let text = (result?["response"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                if !text.isEmpty { addCodexMessage(.claude, text) }
+                if !model.codexInterrupted { playReplySound(delay: 0) }
+            } else {
+                addCodexMessage(.failed, result?["error"] as? String ?? "Gemini could not complete the turn.")
+            }
+        default:
+            break
         }
     }
 
