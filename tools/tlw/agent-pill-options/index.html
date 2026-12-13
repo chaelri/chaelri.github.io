@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Phone island: model switcher options</title>
+<style>
+:root{
+  --paper:#0F1014;
+  --shape:#181A20;
+  --ink:#F4F1EC;
+  --muted:rgba(244,241,236,.68);
+  --line:rgba(244,241,236,.14);
+  --claude:#D97757;
+  --codex:#8AB4FF;
+  --gemini:#A78BFA;
+  --ui:ui-rounded,-apple-system,system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0}
+@media(min-width:1024px){html{zoom:.8}}
+body{
+  background:var(--paper);
+  color:var(--ink);
+  font:400 16px/1.4 var(--ui);
+  min-height:100vh;
+  padding:48px 16px 120px;
+}
+.wrap{max-width:1200px;margin:0 auto;display:flex;flex-direction:column;gap:32px}
+.head h1{font-size:38px;line-height:1.05;font-weight:700;letter-spacing:-.01em}
+.head p{margin-top:8px;color:var(--muted);font-size:15px;max-width:660px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:stretch}
+@media(max-width:860px){.grid{grid-template-columns:1fr}}
+.card{
+  background:var(--shape);
+  border:1px solid var(--line);
+  border-radius:21px;
+  padding:24px;
+  display:flex;
+  flex-direction:column;
+  gap:16px;
+}
+.card h2{font-size:24px;line-height:1.1;font-weight:700}
+.card .desc{color:var(--muted);font-size:15px}
+.phone{
+  background:#090A0D;
+  border:1px solid var(--line);
+  border-radius:24px;
+  padding:20px 16px 16px;
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+  transition:background 240ms ease;
+}
+.phone[data-agent="claude"]{background:linear-gradient(180deg,rgba(217,119,87,.22) 0%,#090A0D 140px)}
+.phone[data-agent="codex"]{background:linear-gradient(180deg,rgba(138,180,255,.20) 0%,#090A0D 140px)}
+.phone[data-agent="gemini"]{background:linear-gradient(180deg,rgba(167,139,250,.20) 0%,#090A0D 140px)}
+
+.stats{
+  background:rgba(255,255,255,.06);
+  border:1px solid rgba(255,255,255,.09);
+  border-radius:16px;
+  padding:14px;
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+}
+.mhead{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;font-weight:700}
+.mhead .ml{display:flex;align-items:center;gap:8px}
+.mhead .ml svg{width:14px;height:14px}
+.mhead .plus{width:24px;height:24px;border-radius:50%;background:rgba(255,255,255,.12);display:grid;place-items:center;font-size:14px}
+.wr{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.wr em{font-style:normal;width:36px;flex:none}
+.wr .bar{flex:1;height:5px;border-radius:3px;background:rgba(255,255,255,.14);overflow:hidden}
+.wr .bar i{display:block;height:100%;border-radius:3px;transition:width 220ms ease}
+.wr b{color:var(--ink);width:34px;text-align:right;font-variant-numeric:tabular-nums}
+.wr u{text-decoration:none;width:48px;text-align:right;font-variant-numeric:tabular-nums}
+
+/* Before */
+.beforePill{
+  display:flex;align-items:center;gap:12px;height:48px;padding:0 16px 0 8px;
+  border-radius:24px;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.12);
+  color:var(--ink);cursor:pointer;text-align:left;font-family:var(--ui);
+}
+.beforePill .ic{width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.14);display:grid;place-items:center;flex:none}
+.beforePill .ic svg{width:16px;height:16px}
+.beforePill .tx{display:flex;flex-direction:column;line-height:1.2;flex:1}
+.beforePill b{font-size:15px}
+.beforePill small{font-size:12px;color:var(--muted)}
+.beforePill .tap{font-size:12px;color:var(--muted);font-weight:700}
+
+/* Option A: Segmented 3-tab bar (like Mac Island) */
+.seg{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:4px;
+  padding:4px;border-radius:16px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.09);
+}
+.seg button{
+  height:36px;border:0;border-radius:12px;background:transparent;color:var(--muted);
+  display:flex;align-items:center;justify-content:center;gap:6px;
+  font:700 13px var(--ui);cursor:pointer;transition:background 160ms ease,color 160ms ease;
+}
+.seg button svg{width:14px;height:14px;flex:none}
+.seg button.on{background:rgba(255,255,255,.14);color:var(--ink)}
+
+/* Option B: Clean typographic header + subtle swap */
+.hdr{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:4px 4px;background:transparent;border:0;color:var(--ink);cursor:pointer;
+  text-align:left;font-family:var(--ui);
+}
+.hdr .left{display:flex;align-items:center;gap:10px;min-width:0}
+.hdr .left svg{width:20px;height:20px;flex:none}
+.hdr .left b{font-size:20px;line-height:1.1;font-weight:700;letter-spacing:-.01em}
+.hdr .right{
+  height:32px;padding:0 12px;border-radius:16px;
+  border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);
+  display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--muted);
+}
+
+/* Option C: Active title left + 3 icon buttons right */
+.split{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:2px 2px}
+.split .title{display:flex;flex-direction:column;line-height:1.15}
+.split .title b{font-size:20px;font-weight:700}
+.split .title small{font-size:12px;color:var(--muted)}
+.split .dots{display:flex;gap:6px}
+.split .dots button{
+  width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,.12);
+  background:rgba(255,255,255,.06);display:grid;place-items:center;cursor:pointer;
+  opacity:.55;transition:opacity 160ms ease,background 160ms ease,border-color 160ms ease;
+}
+.split .dots button svg{width:16px;height:16px}
+.split .dots button.on{opacity:1;background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.28)}
+
+/* Option D: Compact content-sized pill (no "Tap" label) */
+.miniRow{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.miniPill{
+  display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px 0 8px;
+  border-radius:18px;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.12);
+  color:var(--ink);font:700 14px var(--ui);cursor:pointer;
+}
+.miniPill svg{width:16px;height:16px;flex:none}
+.miniPill .chev{opacity:.6;font-size:12px}
+.miniSub{font-size:12px;color:var(--muted)}
+
+.actions{margin-top:auto;display:flex;gap:8px}
+.pick{
+  flex:1;height:40px;padding:0 20px;border-radius:13px;border:0;
+  background:var(--codex);color:#0F1014;font:700 15px var(--ui);cursor:pointer;
+}
+.pick.sec{background:transparent;color:var(--ink);border:1px solid var(--line)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="head">
+    <h1>Phone island: model switcher</h1>
+    <p>Tap inside any preview to switch Claude, Codex, and Gemini. Pick the switcher layout you want to replace the current pill.</p>
+  </header>
+  <main class="grid" id="grid"></main>
+</div>
+
+<script src="/tlw.js"></script>
+<script>
+const SVG = {
+  claude: `<svg viewBox="0 0 24 24" fill="none"><path d="M12 2v20M4.9 4.9l14.2 14.2M2 12h20M4.9 19.1L19.1 4.9" stroke="#D97757" stroke-width="2.4" stroke-linecap="round"/></svg>`,
+  codex: `<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="#8AB4FF" stroke-width="2.2"/><circle cx="12" cy="12" r="3" fill="#8AB4FF"/></svg>`,
+  gemini: `<svg viewBox="0 0 24 24" fill="none"><path d="M12 2.5c.8 5.2 4.3 8.7 9.5 9.5-5.2.8-8.7 4.3-9.5 9.5-.8-5.2-4.3-8.7-9.5-9.5 5.2-.8 8.7-4.3 9.5-9.5Z" fill="#A78BFA"/></svg>`
+};
+const DATA = {
+  claude: { name: "Claude", sub: "Sonnet 5.5", title: "Claude Code", color: "#D97757", p5: 18, t5: "3h 23m", pw: 12, tw: "6d 22h" },
+  codex:  { name: "Codex",  sub: "GPT-6.1 Terra · Medium", title: "GPT-6.1 Terra · Fast", color: "#8AB4FF", p5: 34, t5: "2h 10m", pw: 9, tw: "5d 14h" },
+  gemini: { name: "Gemini", sub: "Gemini 4 Hydrogen · Medium", title: "Gemini 4 Hydrogen", color: "#A78BFA", p5: 5, t5: "3h 05m", pw: 2, tw: "6d 22h" }
+};
+const ORDER = ["gemini", "claude", "codex"];
+
+function statsHTML(ag) {
+  const d = DATA[ag];
+  return `
+    <div class="stats">
+      <div class="mhead"><span class="ml">${SVG[ag]}<span>${d.title}</span></span><span class="plus">+</span></div>
+      <div class="wr"><em>5h</em><span class="bar"><i style="width:${Math.max(d.p5,3)}%;background:${d.color}"></i></span><b>${d.p5}%</b><u>${d.t5}</u></div>
+      <div class="wr"><em>Week</em><span class="bar"><i style="width:${Math.max(d.pw,3)}%;background:${d.color}"></i></span><b>${d.pw}%</b><u>${d.tw}</u></div>
+    </div>`;
+}
+
+const ITEMS = [
+  { id: "Before", title: "Before (current pill)", desc: "Full-width translucent slab with two-line text and a Tap label on the right.", isBefore: true },
+  { id: "A", title: "A · Segmented 3-tab bar", desc: "Matches the Mac Island sidebar: all 3 providers visible, 1 tap to jump directly." },
+  { id: "B", title: "B · Clean header + switch chip", desc: "No heavy pill box — bold active name on the left, compact Switch chip on the right." },
+  { id: "C", title: "C · Title + 3 icon buttons", desc: "Active provider + model on the left, 3 compact circular logos on the right for 1-tap switching." },
+  { id: "D", title: "D · Compact content-sized pill", desc: "Minimal pill sized to its label (no Tap word), with model detail tucked cleanly on the right." }
+];
+
+const grid = document.getElementById("grid");
+ITEMS.forEach(item => {
+  const el = document.createElement("section");
+  el.className = "card";
+  el.innerHTML = `
+    <div><h2>${item.title}</h2><p class="desc">${item.desc}</p></div>
+    <div class="phone" data-agent="gemini"></div>
+    <div class="actions">
+      ${item.isBefore
+        ? `<button class="pick sec" type="button" data-pick="Before">Keep Before</button>`
+        : `<button class="pick" type="button" data-pick="${item.id}">Use Option ${item.id}</button>`}
+    </div>`;
+  grid.append(el);
+
+  let ag = "gemini";
+  const phone = el.querySelector(".phone");
+  function draw() {
+    const d = DATA[ag];
+    phone.dataset.agent = ag;
+    let top = "";
+    if (item.id === "Before") {
+      top = `<button class="beforePill" type="button"><span class="ic">${SVG[ag]}</span><span class="tx"><b>${d.name}</b><small>${d.sub}</small></span><span class="tap">Tap</span></button>`;
+    } else if (item.id === "A") {
+      top = `<div class="seg">${["claude","codex","gemini"].map(k => `<button type="button" data-to="${k}" class="${k===ag?"on":""}">${SVG[k]}<span>${DATA[k].name}</span></button>`).join("")}</div>`;
+    } else if (item.id === "B") {
+      top = `<button class="hdr" type="button"><span class="left">${SVG[ag]}<b>${d.name}</b></span><span class="right">Switch ▾</span></button>`;
+    } else if (item.id === "C") {
+      top = `<div class="split"><div class="title"><b>${d.name}</b><small>${d.sub}</small></div><div class="dots">${["claude","codex","gemini"].map(k => `<button type="button" data-to="${k}" class="${k===ag?"on":""}" aria-label="${DATA[k].name}">${SVG[k]}</button>`).join("")}</div></div>`;
+    } else {
+      top = `<div class="miniRow"><button class="miniPill" type="button">${SVG[ag]}<span>${d.name}</span><span class="chev">▾</span></button><span class="miniSub">${d.sub}</span></div>`;
+    }
+    phone.innerHTML = top + statsHTML(ag);
+  }
+
+  phone.onclick = e => {
+    const to = e.target.closest("[data-to]")?.dataset.to;
+    if (to) { ag = to; draw(); return; }
+    if (e.target.closest(".beforePill,.hdr,.miniPill")) {
+      ag = ORDER[(ORDER.indexOf(ag) + 1) % ORDER.length];
+      draw();
+    }
+  };
+  draw();
+});
+</script>
+</body>
+</html>
