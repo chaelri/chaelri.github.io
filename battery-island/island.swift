@@ -2770,8 +2770,20 @@ struct ChatView: View {
                     if model.messages.isEmpty {
                         if session.codex {
                             HStack(spacing: 16) {
-                                Image(nsImage: model.externalLogo).resizable().scaledToFit()
-                                    .frame(width: 28, height: 28).opacity(0.7)
+                                if model.geminiSelected && AgyCLI.isClaude {
+                                    ZStack(alignment: .bottomTrailing) {
+                                        Image(nsImage: geminiLogo()).resizable().scaledToFit()
+                                            .frame(width: 34, height: 34).opacity(0.7)
+                                        Image(nsImage: agentLogo(codex: false)).resizable().scaledToFit()
+                                            .frame(width: 18, height: 18)
+                                            .padding(3).background(Circle().fill(.black))
+                                            .offset(x: 8, y: 6)
+                                    }
+                                    .frame(width: 42, height: 40)
+                                } else {
+                                    Image(nsImage: model.externalLogo).resizable().scaledToFit()
+                                        .frame(width: 28, height: 28).opacity(0.7)
+                                }
                                 VStack(alignment: .leading, spacing: 4) {
                                     let ver = model.geminiSelected ? (model.agyVersion ?? AgyCLI.version) : (model.codexVersion ?? "")
                                     let title = model.geminiSelected ? (AgyCLI.isClaude ? "Claude Sonnet 5.5 via Gemini" : "Google Gemini") : "OpenAI Codex"
