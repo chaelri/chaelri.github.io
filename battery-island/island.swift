@@ -2774,7 +2774,10 @@ struct ChatView: View {
                                     .frame(width: 28, height: 28).opacity(0.7)
                                 VStack(alignment: .leading, spacing: 4) {
                                     let ver = model.geminiSelected ? (model.agyVersion ?? AgyCLI.version) : (model.codexVersion ?? "")
-                                    Text((model.geminiSelected ? "Google Gemini" : "OpenAI Codex") + (ver.isEmpty ? "" : " (v" + ver + ")")).bold()
+                                    let title = model.geminiSelected ? (AgyCLI.isClaude ? "Claude Sonnet 5.5 via Gemini" : "Google Gemini") : "OpenAI Codex"
+                                    Text(title + (ver.isEmpty ? "" : " (v" + ver + ")")).bold()
+                                    Text(model.geminiSelected ? (AgyCLI.isClaude ? "Antigravity CLI · " : "") + AgyCLI.modelLabel : model.externalModel)
+                                        .foregroundStyle(.secondary)
                                     Text((session.folder as NSString).abbreviatingWithTildeInPath)
                                         .foregroundStyle(.secondary)
                                 }
