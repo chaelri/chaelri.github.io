@@ -4360,6 +4360,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if ticks % 4 == 0 { let c = AlwaysOn.lidClosed(); if self.model.lidClosed != c { self.model.lidClosed = c }; self.lidSaverStep(); self.publishRemote() }
             if ticks % 20 == 0 { let l = AlwaysOn.lid(); if self.model.remoteLid != l { self.model.remoteLid = l } }
             if ticks % 240 == 0 { self.model.remoteAwake = AlwaysOn.state(); self.model.remoteLid = AlwaysOn.lid() }
+            BatteryLog.step(ticks: ticks, pct: level, ac: power, lid: self.model.lidClosed, awake: self.model.remoteLid)
             ticks += 1
             self.collect()
             self.markSeen()
@@ -5927,6 +5928,75 @@ extension CodingDelegate {
         }
         let active = (m.lidSaver || m.listenerRequested) && m.lidClosed && !m.charging
         if active != m.saverLowPower { m.saverLowPower = active; AlwaysOn.command(active ? "lowpower1" : "lowpower0") }
+    }
+}
+
+// Battery log: ~/bling/battery-log.jsonl. One row per minute (every 30s with the lid shut) and one on every change of
+// lid, charger, Low Power Mode or Always On. Each row says what the battery is doing and what is keeping the Mac busy.
+// Report: battery-island/battery-report.py
+enum BatteryLog {
+    static let path = blingDir + "/battery-log.jsonl"
+    static var last: (lid: Bool, ac: Bool, lpm: Bool, awake: Bool)?
+    static let queue = DispatchQueue(label: "battery-log")
+
+    static func step(ticks: Int, pct: Int, ac: Bool, lid: Bool, awake: Bool) {
+        let lpm = ProcessInfo.processInfo.isLowPowerModeEnabled
+        let now = (lid: lid, ac: ac, lpm: lpm, awake: awake)
+        var why: String? = nil
+        if let l = last {
+            if l.lid != lid { why = lid ? "lid closed" : "lid opened" }
+            else if l.ac != ac { why = ac ? "charger plugged" : "charger unplugged" }
+            else if l.lpm != lpm { why = lpm ? "low power on" : "low power off" }
+            else if l.awake != awake { why = awake ? "always on" : "always on off" }
+        } else { why = "island started" }
+        last = now
+        if why == nil && ticks % (lid ? 120 : 240) != 0 { return }
+        queue.async { write(why ?? "tick", pct: pct, ac: ac, lid: lid, lpm: lpm, awake: awake) }
+    }
+
+    static func run(_ exe: String, _ args: [String]) -> String {
+        let p = Process(); p.executableURL = URL(fileURLWithPath: exe); p.arguments = args
+        let pipe = Pipe(); p.standardOutput = pipe; p.standardError = FileHandle.nullDevice
+        guard (try? p.run()) != nil else { return "" }
+        let out = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        p.waitUntilExit()
+        return out
+    }
+
+    static func write(_ why: String, pct: Int, ac: Bool, lid: Bool, lpm: Bool, awake: Bool) {
+        var row: [String: Any] = ["t": Int(Date().timeIntervalSince1970), "why": why, "pct": pct, "ac": ac, "lid": lid, "lpm": lpm, "awake": awake]
+        // Battery draw: AppleSmartBattery amperage is signed, stored as a wrapped unsigned number.
+        let svc = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleSmartBattery"))
+        if svc != 0 {
+            func num(_ k: String) -> Int64? { (IORegistryEntryCreateCFProperty(svc, k as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue() as? NSNumber).map { Int64(bitPattern: $0.uint64Value) } }
+            if let mv = num("Voltage"), let ma = num("InstantAmperage") ?? num("Amperage") {
+                row["w"] = (Double(mv) * Double(ma) / 1_000_000 * 10).rounded() / 10   // + charging, - draining
+            }
+            if let t = num("Temperature") { row["c"] = Double(t) / 100 }
+            if let cycles = num("CycleCount") { row["cycles"] = cycles }
+            IOObjectRelease(svc)
+        }
+        // Busiest processes right now (what is burning power).
+        let top = run("/bin/ps", ["-Aceo", "pcpu,comm", "-r"]).split(separator: "\n").dropFirst().prefix(4).compactMap { line -> [String: Any]? in
+            let parts = line.split(separator: " ", maxSplits: 1).map(String.init)
+            guard parts.count == 2, let cpu = Double(parts[0]), cpu >= 3 else { return nil }
+            return ["n": parts[1].trimmingCharacters(in: .whitespaces), "cpu": cpu]
+        }
+        if !top.isEmpty { row["top"] = top }
+        // Who is holding the Mac awake (power assertions).
+        var holders: [String] = []
+        for line in run("/usr/bin/pmset", ["-g", "assertions"]).split(separator: "\n") {
+            let l = line.trimmingCharacters(in: .whitespaces)
+            guard l.hasPrefix("pid "), l.contains("Prevent") || l.contains("NoDisplaySleep") || l.contains("NoIdle"),
+                  let open = l.firstIndex(of: "("), let close = l.firstIndex(of: ")"), open < close else { continue }
+            let name = String(l[l.index(after: open)..<close])
+            if !holders.contains(name) { holders.append(name) }
+        }
+        if !holders.isEmpty { row["hold"] = holders }
+        guard let data = try? JSONSerialization.data(withJSONObject: row), var line = String(data: data, encoding: .utf8) else { return }
+        line += "\n"
+        if let h = FileHandle(forWritingAtPath: path) { h.seekToEndOfFile(); h.write(Data(line.utf8)); try? h.close() }
+        else { try? line.write(toFile: path, atomically: true, encoding: .utf8) }
     }
 }
 
