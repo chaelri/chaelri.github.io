@@ -2112,6 +2112,7 @@ final class Coding: ObservableObject {
         var messages: [Message]
         var queue: [Message]
         var thread: String?
+        var modelId: String? = nil
     }
     @Published var externalChats: [ExternalChat] = []
     @Published var activeExternalId: String?
@@ -2377,11 +2378,22 @@ struct Sidebar: View {
     func color(_ l: Live) -> Color {
         l.state == "waiting" ? Color(red: 1.0, green: 0.76, blue: 0.28) : l.state == "working" ? claudeOrange : .white.opacity(0.3)
     }
-    func row(id: String, title: String, detail: String, selected: Bool, provider: Int, action: @escaping () -> Void) -> some View {
+    func row(id: String, title: String, detail: String, selected: Bool, provider: Int, sonnet: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 8) {
-                Image(nsImage: logo(provider)).resizable().scaledToFit()
-                    .frame(width: provider == 1 ? 12 : 14, height: provider == 1 ? 12 : 14).frame(width: 16)
+                if provider == 2 && sonnet {
+                    ZStack(alignment: .bottomTrailing) {
+                        Image(nsImage: geminiLogo()).resizable().scaledToFit().frame(width: 14, height: 14)
+                        Image(nsImage: agentLogo(codex: false)).resizable().scaledToFit()
+                            .frame(width: 8, height: 8)
+                            .padding(1.5).background(Circle().fill(.black))
+                            .offset(x: 4, y: 3)
+                    }
+                    .frame(width: 16, height: 16)
+                } else {
+                    Image(nsImage: logo(provider)).resizable().scaledToFit()
+                        .frame(width: provider == 1 ? 12 : 14, height: provider == 1 ? 12 : 14).frame(width: 16)
+                }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).lineLimit(1)
                         .font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(.white)
@@ -2550,8 +2562,9 @@ struct Sidebar: View {
                         let pids = model.externalPids[ext.id] ?? []
                         let waitingTlw = tlwPage(for: pids) != nil
                         let busy = model.externalStarted[ext.id] != nil && !waitingTlw
+                        let isSonnet = ext.modelId?.hasPrefix("claude") == true
                         row(id: ext.id, title: ext.chat.name, detail: waitingTlw ? "Waiting" : busy ? "Thinking" : "Idle",
-                            selected: model.viewing?.id == ext.id, provider: ext.provider) {
+                            selected: model.viewing?.id == ext.id, provider: ext.provider, sonnet: isSonnet) {
                             open(ext.chat)
                         }
                     }
@@ -2771,7 +2784,10 @@ struct ChatView: View {
                     if model.messages.isEmpty {
                         if session.codex {
                             HStack(spacing: 16) {
-                                if model.geminiSelected && AgyCLI.isClaude {
+                                let chatModelId = model.externalIndex(session.id).flatMap { model.externalChats[$0].modelId }
+                                let isSonnet = model.geminiSelected && (chatModelId?.hasPrefix("claude") ?? AgyCLI.isClaude)
+                                let modelLabel = AgyCLI.choices.first { $0.0 == chatModelId }?.1 ?? AgyCLI.modelLabel
+                                if isSonnet {
                                     ZStack(alignment: .bottomTrailing) {
                                         Image(nsImage: geminiLogo()).resizable().scaledToFit()
                                             .frame(width: 34, height: 34).opacity(0.7)
@@ -2787,9 +2803,9 @@ struct ChatView: View {
                                 }
                                 VStack(alignment: .leading, spacing: 4) {
                                     let ver = model.geminiSelected ? (model.agyVersion ?? AgyCLI.version) : (model.codexVersion ?? "")
-                                    let title = model.geminiSelected ? (AgyCLI.isClaude ? "Claude Sonnet 5.5 via Gemini" : "Google Gemini") : "OpenAI Codex"
+                                    let title = model.geminiSelected ? (isSonnet ? "Claude Sonnet 5.5 via Gemini" : "Google Gemini") : "OpenAI Codex"
                                     Text(title + (ver.isEmpty ? "" : " (v" + ver + ")")).bold()
-                                    Text(model.geminiSelected ? (AgyCLI.isClaude ? "Antigravity CLI · " : "") + AgyCLI.modelLabel : model.externalModel)
+                                    Text(model.geminiSelected ? (isSonnet ? "Antigravity CLI · " : "") + modelLabel : model.externalModel)
                                         .foregroundStyle(.secondary)
                                     Text((session.folder as NSString).abbreviatingWithTildeInPath)
                                         .foregroundStyle(.secondary)
@@ -4957,7 +4973,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             return
         }
         let session = Viewing(id: UUID().uuidString, name: "New chat", folder: Folders.repo, pids: [], transcript: "", codex: true)
-        model.externalChats.append(Coding.ExternalChat(provider: p, chat: session, messages: [], queue: [], thread: nil))
+        model.externalChats.append(Coding.ExternalChat(provider: p, chat: session, messages: [], queue: [], thread: nil, modelId: p == 2 ? AgyCLI.model : nil))
         model.activeExternalId = session.id
         model.saveCodex()
         show(session)
@@ -5105,7 +5121,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             launchAgySetup()
             return
         }
-        var arguments = ["--model", AgyCLI.model, "--dangerously-skip-permissions", "--output-format", "stream-json"]
+        let chosenModel = model.externalChats[idx].modelId ?? AgyCLI.model
+        var arguments = ["--model", chosenModel, "--dangerously-skip-permissions", "--output-format", "stream-json"]
         if let thread = model.externalChats[idx].thread { arguments += ["--conversation", thread] }
         var prompt = combinedText
         for image in combinedImages { prompt += "\n[image: \(image)]" }
@@ -5182,8 +5199,11 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         case "init":
             if let id = event["conversation_id"] as? String {
                 model.externalChats[idx].thread = id
-                model.saveCodex()
             }
+            if let initObj = event["init"] as? [String: Any], let m = initObj["model"] as? String, !m.isEmpty {
+                model.externalChats[idx].modelId = m
+            }
+            model.saveCodex()
         case "step_update":
             guard let step = event["step_update"] as? [String: Any], let type = step["step_type"] as? String,
                   type != "user_input",
