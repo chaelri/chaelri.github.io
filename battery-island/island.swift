@@ -5038,7 +5038,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             try? input.fileHandleForWriting.write(contentsOf: Data(next.text.utf8))
             try? input.fileHandleForWriting.close()
             var buffer = Data()
-            while true {
+            var sawResult = false
+            while !sawResult {
                 let chunk = output.fileHandleForReading.availableData
                 if chunk.isEmpty { break }
                 buffer.append(chunk)
@@ -5046,6 +5047,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     let line = buffer.prefix(upTo: newline)
                     buffer.removeSubrange(...newline)
                     guard let event = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any] else { continue }
+                    if let t = event["type"] as? String, t == "turn.completed" || t == "turn.failed" { sawResult = true }
                     DispatchQueue.main.async { [weak self] in
                         guard let self, self.model.externalIndex(targetId) != nil else { return }
                         self.readCodexEvent(event, for: targetId)
@@ -5101,7 +5103,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             var buffer = Data()
             var raw = ""
-            while true {
+            var sawResult = false
+            while !sawResult {
                 let chunk = output.fileHandleForReading.availableData
                 if chunk.isEmpty { break }
                 buffer.append(chunk)
@@ -5112,6 +5115,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                         raw += String(decoding: line, as: UTF8.self) + "\n"
                         continue
                     }
+                    if event["event"] as? String == "result" { sawResult = true }
                     DispatchQueue.main.async { [weak self] in
                         guard let self, self.model.externalIndex(targetId) != nil else { return }
                         self.readGeminiEvent(event, for: targetId)
