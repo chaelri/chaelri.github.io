@@ -2200,7 +2200,7 @@ struct Sidebar: View {
             Text(title).lineLimit(1).font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(.white)
             Spacer(minLength: 0)
             Button(action: action) {
-                Image(systemName: "plus").font(.system(size: 11, weight: .bold)).foregroundStyle(tint)
+                Image(systemName: "plus").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
                     .frame(width: 24, height: 24)
                     .background(Circle().fill(.white.opacity(0.12)))
                     .contentShape(Circle())
@@ -2454,7 +2454,7 @@ struct ChatView: View {
                     } else {
                         Text(model.externalModel)
                             .font(term(11))
-                            .foregroundStyle(accent)
+                            .foregroundStyle(.white)
                             .lineLimit(1)
                             .help("Type /fast to toggle Fast Mode for the next turn")
                     }
