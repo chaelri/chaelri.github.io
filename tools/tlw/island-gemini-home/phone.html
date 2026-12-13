@@ -1,0 +1,1442 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Island">
+<meta name="theme-color" content="#08080a">
+<meta name="referrer" content="no-referrer">
+<title>Island</title>
+<link rel="apple-touch-icon" href="icon.png">
+
+<style>
+:root{--o:#D97857;--t2:rgba(255,255,255,.62);--y:#FFC247;--g:#4CDE78;--r:#FF6B5C;
+  --st:env(safe-area-inset-top);--sb:env(safe-area-inset-bottom);--sl:env(safe-area-inset-left);--sr:env(safe-area-inset-right)}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:#08080a}
+body{font:400 16px/1.4 ui-rounded,-apple-system,system-ui,sans-serif;color:#fff;overflow:hidden;
+  background:radial-gradient(80% 40% at 50% 0%,rgba(217,120,87,.14),transparent 70%),#08080a}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.screen{position:fixed;left:0;right:0;top:var(--vt,0px);height:var(--vh,100%);display:flex;flex-direction:column;padding:calc(var(--st) + 8px) calc(var(--sr) + 16px) max(8px, calc(var(--sb) - 16px)) calc(var(--sl) + 16px)}
+body.kb .screen{padding-bottom:8px}
+.hide{display:none!important}
+/* No zoom: kills double-tap zoom; pinch is blocked in script (iOS ignores user-scalable=no). */
+*{touch-action:manipulation}
+html{-webkit-text-size-adjust:100%}
+.top{display:flex;align-items:center;gap:8px;min-height:48px;flex:none}
+.top h1{font-size:24px;font-weight:700}
+.top .name{font-size:15px;font-weight:700;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sp{flex:1}
+.circ{width:44px;height:44px;border-radius:13px;background:rgba(255,255,255,.12);display:grid;place-items:center;color:var(--o);font-size:24px;font-weight:700;flex:none}
+.pill{height:36px;padding:0 16px;border-radius:13px;background:rgba(255,255,255,.12);display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:var(--t2);flex:none}
+.mac{position:relative;color:#fff}.mac i{position:absolute;top:8px;right:8px;width:10px;height:10px;border-radius:50%;border:2px solid #222;display:none}
+.mac.ok i{display:block;background:var(--g)}.mac.warn i{display:block;background:var(--y)}.mac.warn{color:var(--y)}
+.offNote{background:var(--y);color:#2a1f05;border-radius:13px;padding:12px 16px;font-size:15px;font-weight:700;flex:none}
+#newChat:disabled{opacity:.4}
+/* Lid: the laptop's screen folds shut on the pill, and a toast says so once. */
+.lidg{transform-box:view-box;transform-origin:12px 16px;transition:transform .6s cubic-bezier(.3,1.4,.5,1)}
+.mac.closed .lidg{transform:scaleY(.16)}
+.lidToast{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;text-align:center;
+  background:#08080a;opacity:0;visibility:hidden;transition:opacity .35s ease,visibility 0s .35s}
+.lidToast.in{opacity:1;visibility:visible;transition:opacity .35s ease}
+.lidToast svg{color:#fff;transform:scale(.9);transition:transform .5s cubic-bezier(.3,1.4,.5,1)}.lidToast.in svg{transform:scale(1)}
+.lidToast b,.lidToast i{display:block}.lidToast b{font-size:24px}.lidToast i{font-style:normal;font-size:15px;color:var(--t2);margin-top:8px}
+.lidIco{position:relative;display:grid;place-items:center}
+.lidIco .bfill{transform-box:fill-box;transform-origin:left center;transform:scaleX(0);transition:transform .9s cubic-bezier(.3,1,.4,1) .25s}
+.lidToast.in .bfill{transform:scaleX(1)}
+.lidIco .bolt{transform-box:fill-box;transform-origin:center;transform:scale(.2) rotate(-50deg);opacity:0;transition:transform .55s cubic-bezier(.3,1.6,.5,1) .5s,opacity .2s .5s}
+.lidToast.in .bolt{transform:none;opacity:1}
+.lidIco.unplug .bolt{transform:none;opacity:1}.lidToast.in .lidIco.unplug .bolt{transform:scale(.2);opacity:0;transition-delay:.6s}
+.lidIco .ring{position:absolute;inset:-8px;border-radius:50%;border:2px solid var(--g);opacity:0}
+.lidToast.in .lidIco .ring{animation:ring 1.6s ease-out .6s infinite}
+.lidChoice{position:fixed;inset:0;z-index:60;background:#08080a;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(var(--st) + 24px) calc(var(--sr) + 24px) calc(var(--sb) + 24px) calc(var(--sl) + 24px);gap:24px}
+.lidChoice h2{font-size:24px;text-align:center}
+.lidChoice .hint{color:var(--t2);font-size:15px;margin-top:-16px;text-align:center}
+.lidChoice .orbit{position:relative;width:min(320px,100%);aspect-ratio:1;flex:none}
+.lidChoice .orbit .ring{position:absolute;inset:34px;border-radius:50%;border:1.5px dashed rgba(255,255,255,.2)}
+.lidChoice #lidChoiceMac{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
+.lidChoice .choices{position:absolute;inset:0}
+.lidChoice .choices button{position:absolute;left:50%;top:50%;width:92px;height:92px;margin:-46px 0 0 -46px;border-radius:50%;background:#1c1c20;border:1px solid rgba(255,255,255,.14);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;font-weight:700;line-height:1.1;text-align:center;padding:0 4px}
+.lidChoice .choices svg{width:24px;height:24px;flex:none;color:var(--o)}
+#lidNormal{translate:0 -126px}#lidLow{translate:109px 63px}#lidListen{translate:-109px 63px}
+.lidChoice .choices button[aria-pressed=true]{background:var(--o);border-color:var(--o);color:#111}
+.lidChoice .choices button[aria-pressed=true] svg{color:#111}
+.lidMode{margin-top:8px;min-height:44px;padding:8px 16px;border:1px solid rgba(255,255,255,.35);border-radius:999px;font-size:15px}
+@keyframes ring{0%{transform:scale(.7);opacity:.8}100%{transform:scale(1.5);opacity:0}}
+.pill.ok{background:var(--g);color:#0b2414}.pill.warn{background:var(--y);color:#2a1f05}
+.list{display:flex;flex-direction:column;gap:8px}
+/* chats home: the Mac is the main thing, chats under it (one scroll) */
+.home{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:16px;padding:16px 0 24px}
+.hero{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+.heroMac{display:block;padding:8px 0 0}
+.mname{font-size:24px;font-weight:700;line-height:1.1}
+.msub{font-size:12px;color:var(--t2);display:flex;align-items:center;gap:8px}
+.msub i{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.4)}
+.msub i.ok{background:var(--g)}.msub i.warn{background:var(--y)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+/* Claude and Codex are two separate homes; the switch wipes the screen into the other one */
+body.codex{--o:#7DB5FF;background:radial-gradient(80% 40% at 50% 0%,rgba(125,181,255,.14),transparent 70%),#08080a}
+body.gemini{--o:#8AB4FF;background:radial-gradient(80% 40% at 50% 0%,rgba(138,180,255,.14),transparent 70%),#08080a}
+.acts.gem #peekQuick{grid-column:1/-1}
+.act.sec{background:none;border:1px solid rgba(255,255,255,.3);color:#fff}
+.agentPill{display:flex;align-items:center;gap:12px;height:48px;padding:0 20px 0 8px;border-radius:24px;background:rgba(255,255,255,.1);margin-top:8px;color:#fff;text-align:left}
+.agentPill .ic{width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.14);display:grid;place-items:center;flex:none}
+.agentPill .ic svg{width:18px;height:18px}
+.agentPill .tx{display:flex;flex-direction:column;line-height:1.2;font-size:15px}.agentPill small{font-size:12px;color:var(--t2);font-weight:400}
+.agentSw{display:flex;gap:4px;padding:4px;border-radius:13px;background:rgba(255,255,255,.08);margin-top:8px}
+.agentSw button{height:36px;padding:0 16px;border-radius:9px;display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;color:var(--t2)}
+.agentSw button.on{background:rgba(255,255,255,.16);color:#fff}
+.agentSw svg{width:16px;height:16px;flex:none}
+.agentFx{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:#111;pointer-events:none}
+.agentFx svg{width:64px;height:64px}
+.agentFx b{font-size:38px;font-weight:700;line-height:1}
+.agentFx i{font-style:normal;font-size:15px;font-weight:700;opacity:.7}
+.st{background:rgba(255,255,255,.08);border-radius:13px;padding:8px 12px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.st small{font-size:12px;color:var(--t2);white-space:nowrap}
+.st b{font-size:15px}
+.st .bar{height:5px;border-radius:3px;background:rgba(255,255,255,.18);overflow:hidden}.st .bar i{display:block;height:100%;border-radius:3px;background:#fff}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.act{height:44px;border-radius:13px;background:rgba(255,255,255,.12);font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px}
+.act.pri{background:var(--o);color:#1a0d07}
+.lh{font-size:24px;font-weight:700;margin-top:8px}
+/* the Mac: the same line laptop as the lid toast; closed = the lid folds down onto the base */
+.lapw{display:block;position:relative}
+.lap{position:absolute;left:0;top:0;width:120px;height:120px;transform-origin:0 0;perspective:260px;perspective-origin:50% 36%}
+.lap .lid{position:absolute;left:20px;top:25px;width:80px;height:55px;border:7.5px solid #fff;border-radius:10px;transform-origin:50% 100%}
+.lap .lid i{position:absolute;inset:0;border-radius:3px;background:rgba(217,120,87,.35)}
+.lidToast .lap .lid i{background:#D97857}   /* the announcement screen is fully lit, not a 35% tint */
+.lap .base{position:absolute;left:10px;top:91px;width:100px;height:7.5px;border-radius:4px;background:#fff}
+.heroMac.warn .lap .lid i{visibility:hidden}
+#heroMac{display:block;width:96px;height:96px}
+.st svg.bat{display:block;width:40px;height:20px;overflow:visible}
+.introMac{position:fixed;z-index:30;pointer-events:none}
+.introBloom{position:fixed;z-index:29;left:50%;top:45%;width:480px;height:480px;margin:-240px 0 0 -240px;border-radius:50%;pointer-events:none;
+  background:radial-gradient(closest-side,rgba(217,120,87,.45),rgba(217,120,87,.12) 55%,transparent);opacity:0}
+.nudge{display:flex;align-items:center;gap:16px;background:rgba(255,255,255,.12);border-radius:13px;padding:12px 12px 12px 16px}
+.nudge .t{flex:1;min-width:0}.nudge b,.nudge i{display:block}.nudge i{font-style:normal;color:var(--t2);font-size:12px}
+.nudge .now{height:36px;padding:0 16px;font-size:15px}
+.lbl{color:var(--t2);font-size:12px;font-weight:700;padding:8px 0 0}
+.card{background:rgba(255,255,255,.12);border-radius:13px;padding:12px 16px;display:flex;align-items:center;gap:12px;min-height:64px;text-align:left;width:100%}
+.card .t{min-width:0;flex:1}.card b,.card i{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card i{font-style:normal;color:var(--t2);font-size:12px}
+.swipe{position:relative;flex:none}
+.swipe .card{background:#27272a;position:relative;transition:width .25s cubic-bezier(.3,1.2,.5,1)}
+.swipe.drag .card{transition:none}
+.endSw{position:absolute;top:0;right:0;bottom:0;width:80px;border-radius:13px;background:var(--r);color:#fff;font-weight:700;font-size:12px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.endSw svg{flex:none}
+.card.past{background:none;min-height:56px;padding:8px 16px}
+.dot{width:10px;height:10px;border-radius:50%;background:rgba(255,255,255,.3);flex:none}
+.dot.working{background:var(--o);animation:pulse 1.2s ease-in-out infinite}.dot.waiting{background:var(--y)}
+@keyframes pulse{50%{opacity:.35}}
+.fold{display:flex;align-items:center;gap:8px;color:var(--t2);font-size:12px;font-weight:700;padding:16px 0 8px;width:100%}
+.fold .ch{transition:transform .2s}.fold.open .ch{transform:rotate(90deg)}
+.empty{color:var(--t2);font-size:15px;padding:16px 0}
+/* chat */
+.rw{display:flex;flex-direction:column}
+.msgs{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:8px 8px 16px 0}
+/* chat = the island's terminal look: Menlo, dot-led rows, tool runs folded */
+.msgs{font-family:Menlo,ui-monospace,monospace}
+.ccBanner{display:flex;align-items:center;justify-content:center;gap:16px;padding:16px 8px 24px;font-size:13px;color:rgba(255,255,255,.65);min-width:0}
+.ccBanner:only-child{margin:auto 0}
+.ccBanner svg{width:62px;height:34px;flex:none;shape-rendering:crispEdges}
+.ccBanner>div{display:flex;flex-direction:column;gap:4px;min-width:0}
+.ccBanner>div>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ccBanner b{color:#fff}.ccBanner b span{font-weight:400;color:rgba(255,255,255,.65)}
+.me{align-self:stretch;display:flex;flex-direction:column;align-items:stretch;gap:8px;background:#17181c;border-radius:13px;padding:12px}
+.me::before{content:"You";font-size:12px;font-weight:700;color:var(--t2)}
+.me>div{padding:0;font-size:14px;line-height:1.4;white-space:pre-wrap;word-break:break-word}
+.me.sending>div,.me.sending .pics{opacity:.6}
+.me .pics{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.me .pics img{width:100%;height:96px;object-fit:cover;border-radius:8px}
+.me .read{font:700 12px ui-rounded,-apple-system,sans-serif;color:var(--o)}
+.row{display:flex;gap:8px;align-items:flex-start;font-size:14px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
+.row>i{width:8px;height:8px;border-radius:50%;flex:none;margin-top:7px;background:#fff}
+.row.ai{color:rgba(255,255,255,.92)}
+.blocks{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.quote{background:rgba(255,255,255,.09);border-radius:13px;padding:16px;display:flex;flex-direction:column;gap:8px;color:#fff;white-space:pre-wrap}
+.copy{align-self:flex-end;display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 16px;border-radius:999px;background:rgba(255,255,255,.14);font:700 12px ui-rounded,-apple-system,sans-serif;color:#fff}
+.copy.done{background:var(--g);color:#0b2414}
+.code{margin:0;padding:8px;border-radius:8px;background:rgba(255,255,255,.08);font:12px/1.5 Menlo,ui-monospace,monospace;white-space:pre-wrap;word-break:break-word;color:rgba(255,255,255,.82)}
+.tbl{display:flex;flex-direction:column;gap:6px;white-space:normal}.tr{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}.th{font-weight:700;color:#fff}.ai b{color:#fff}.ai code{color:var(--o)}
+.row.end>i{background:#6BBA73}.row.fail>i{background:var(--r)}.row.end,.row.fail{color:rgba(255,255,255,.82)}
+.row.done{color:rgba(255,255,255,.5);font-size:13px}.row.done>i{background:none;width:8px;height:auto;margin:0}
+.run{display:flex;flex-direction:column;gap:8px;font-size:13px}
+.run>button{display:flex;gap:8px;align-items:center;color:rgba(255,255,255,.55);text-align:left;min-height:24px;font:inherit}
+.run>button .ch{width:8px;font-size:12px;transition:transform .15s}.run.open>button .ch{transform:rotate(90deg)}
+/* an open run keeps its header pinned while you scroll its logs, so it can always be closed */
+.run.open>button{position:sticky;top:0;z-index:1;background:#08080a;box-shadow:0 8px 8px -4px #08080a}
+.call{display:flex;flex-direction:column;gap:4px}
+.call b{display:flex;gap:8px;align-items:center;color:#fff}
+.call b i{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.8)}
+.call.live b i{animation:blink 1s steps(1) infinite}@keyframes blink{50%{opacity:0}}
+.call .in{display:flex;gap:8px;padding-left:16px;font-size:12px;color:rgba(255,255,255,.6);white-space:pre-wrap;word-break:break-word}
+.call.live .in span:last-child{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.call .out{padding-left:32px;font-size:12px;color:rgba(255,255,255,.45);white-space:pre-wrap;word-break:break-word}
+.note{font-size:12px;color:var(--t2)}
+.queued{align-self:flex-end;border:1px dashed rgba(255,255,255,.3);border-radius:13px;padding:8px 12px;color:var(--t2);max-width:85%;font-size:14px}
+.work{display:flex;align-items:center;gap:8px;font-family:Menlo,ui-monospace,monospace;font-size:13px;color:var(--o);min-height:32px;flex:none;white-space:nowrap;overflow:hidden}
+.shellBar{display:flex;align-items:center;gap:8px;font-family:Menlo,ui-monospace,monospace;font-size:13px;color:var(--t2);min-height:32px;flex:none;white-space:nowrap;width:100%;text-align:left}
+.shellBar .ch{font-size:12px;transition:transform .15s}.shellBar.open .ch{transform:rotate(90deg)}
+.shellJobs{flex:none;display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:13px;background:rgba(255,255,255,.08);font:13px Menlo,ui-monospace,monospace;max-height:40vh;overflow-y:auto;margin-bottom:8px}
+.shellJobs div{display:grid;grid-template-columns:64px 1fr;gap:4px 12px;min-width:0}
+.shellJobs b{font-weight:400;color:var(--o)}.shellJobs span{color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.shellJobs i{grid-column:2;font-style:normal;color:var(--t2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.peekStage{flex:none;display:grid;place-items:center;margin:16px 0;background:#17171b;border-radius:21px;overflow:hidden;aspect-ratio:16/10}
+.peekStage{position:relative;container-type:size;cursor:zoom-in}
+.peekPane{position:relative;width:100%;height:100%}
+.peekPane img{width:100%;height:100%;object-fit:contain;display:block}
+/* The Mac screen is landscape: on a portrait phone turn it sideways so it fills the space */
+@media (orientation:portrait){.peekFull .peekPane{position:absolute;left:50%;top:50%;width:100cqh;height:100cqw;transform:translate(-50%,-50%) rotate(90deg)}}
+.peekCursor{position:absolute;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:var(--o);border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.5);pointer-events:none;transition:transform .15s}
+.peekCursor.hold{transform:scale(1.8)}
+.ctl .peekPane{touch-action:none;cursor:default;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.ctl.peekStage{cursor:default}
+.peekRow{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:8px}
+.peekRow .peekBtn{margin:0}
+.peekBtn.on{background:var(--o);color:#fff}
+.peekBtn{display:block;margin:0 auto 8px;min-height:44px;padding:0 24px;border-radius:99px;background:#26262c;color:var(--t1,#fff);font:inherit;font-size:15px;border:0}
+.peekFull{position:fixed;inset:0;z-index:50;background:#000;display:grid;place-items:center;container-type:size;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.peekFull.hide{display:none}
+.peekFull button{position:absolute;top:calc(env(safe-area-inset-top) + 8px);right:calc(env(safe-area-inset-right) + 8px);min-width:44px;min-height:44px;border-radius:99px;border:0;background:rgba(38,38,44,.8);color:#fff;font-size:15px;padding:0 16px}
+.peekStatus{color:var(--t2);font-size:15px;min-height:44px;display:flex;align-items:center;justify-content:center;text-align:center;padding-bottom:8px}
+.peekUsage{color:var(--t2);font-size:15px;text-align:center;padding-bottom:8px}
+#vPeek .top .backLink{padding:0}
+.work #workText{overflow:hidden;text-overflow:ellipsis}
+.spin{display:inline-block;animation:spin 2.4s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+.now{height:32px;padding:0 12px;border-radius:8px;background:var(--o);color:#111;font:700 12px ui-rounded,-apple-system,sans-serif}
+.now{cursor:pointer;transition:filter .12s,transform .08s}@media (hover:hover){.now:hover{filter:brightness(1.08)}}.now:active{transform:scale(.95)}
+.tlw{display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.12);border-radius:13px;padding:8px 8px 8px 16px;flex:none;margin-bottom:8px;font-size:15px}
+.tlw b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tlw a{height:36px;padding:0 16px;border-radius:8px;background:var(--o);color:#111;font-weight:700;font-size:15px;display:grid;place-items:center;text-decoration:none}
+.ask{background:rgba(255,255,255,.12);border-radius:13px;padding:16px;display:flex;flex-direction:column;gap:12px;flex:none;margin-bottom:8px}
+.ask b{font-size:15px}.ask .what{color:var(--t2);font-size:12px;font-family:Menlo,ui-monospace,monospace;word-break:break-word}
+.opts{display:flex;gap:8px;flex-wrap:wrap}
+.opt{min-height:44px;padding:0 16px;border-radius:13px;font-weight:700;font-size:15px;border:1px solid rgba(255,255,255,.3)}
+.opt.f{background:var(--o);color:#111;border-color:var(--o)}
+.reply{display:flex;flex-wrap:wrap;gap:8px;align-items:center;flex:none;background:rgba(255,255,255,.1);border-radius:21px;padding:12px}   /* text on top, photo and send underneath */
+.reply textarea{order:1;flex:1 1 100%;min-height:34px;max-height:88px;border-radius:0;background:none;border:0;color:#fff;
+  font:16px/22px Menlo,ui-monospace,monospace;padding:4px 4px 8px;resize:none;outline:none}
+.reply .rec{order:1;flex:1 1 100%}
+.reply .photo{order:2}
+.reply .send{order:3;margin-left:auto;width:56px;height:36px;border-radius:13px}
+#vChat.composing .reply{flex-wrap:nowrap}
+.reply textarea::placeholder{color:var(--t2)}
+.send{width:34px;height:34px;border-radius:11px;background:var(--o);color:#111;display:grid;place-items:center;font-weight:700;font-size:18px;flex:none}
+/* Voice: the send button is a mic while the box is empty. Hold = talk, let go = send; tap = start, tap = stop. Whisper on the Mac transcribes. */
+.send{touch-action:none;-webkit-user-select:none;user-select:none;transition:transform .12s}
+.send svg{width:16px;height:16px}
+.reply.recording .send{background:var(--r);transform:scale(1.12)}
+.reply.recording.locked .send{transform:none}
+.reply.recording textarea,.reply.recording .photo{display:none}
+.rec{flex:1;min-width:0;height:34px;border-radius:11px;background:rgba(255,107,92,.16);display:none;align-items:center;gap:8px;padding:0 8px 0 16px;font:13px Menlo,ui-monospace,monospace}
+.reply.recording .rec{display:flex}
+.reply.cancelling .rec{background:rgba(255,255,255,.08)}.reply.cancelling .recHint{color:var(--r)}
+.recDot{width:8px;height:8px;border-radius:50%;background:var(--r);flex:none;animation:recBlink 1s ease-in-out infinite}
+@keyframes recBlink{50%{opacity:.35}}
+.recWave{flex:1;min-width:0;height:24px;display:flex;align-items:center;justify-content:flex-end;gap:2px;overflow:hidden}
+.recWave i{flex:none;width:3px;border-radius:2px;background:rgba(255,255,255,.8)}
+.recHint{font:700 12px ui-rounded,-apple-system,sans-serif;color:var(--t2);white-space:nowrap;flex:none}
+.reply.locked .recHint{display:none}
+.recX{display:none;height:26px;padding:0 10px;border-radius:8px;background:rgba(255,255,255,.14);font:700 12px ui-rounded,-apple-system,sans-serif;flex:none}
+.reply.locked .recX{display:block}
+.backLink{min-height:44px;padding-right:16px;color:var(--o);font-size:15px;font-weight:700;flex:none}
+.endLink{min-height:44px;padding-left:16px;color:var(--r);font-size:15px;font-weight:700;flex:none}
+.endLink.armed{text-decoration:underline;text-underline-offset:4px}
+.head{flex:none;padding-bottom:8px}
+.head h2{font-size:24px;font-weight:700;line-height:1.15;letter-spacing:-.01em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+.head .meta{display:flex;gap:8px;font-size:12px;color:var(--t2);margin-top:4px}.head .meta em{font-style:normal;font-weight:700;color:var(--o)}
+/* full-screen composer: a long message takes the whole screen, Close + Send on top */
+.compHead{display:none}
+#vChat.composing>:not(.compHead):not(.thumbs):not(.reply){display:none!important}
+#vChat.composing .compHead{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;min-height:48px;flex:none}
+.compHead b{font-size:15px}.compHead .backLink{justify-self:start}.compHead .send{justify-self:end}
+#vChat.composing .reply{flex:1;min-height:0;flex-direction:column;align-items:stretch}
+#vChat.composing .reply textarea{flex:1;max-height:none;background:none;padding:8px 0}
+#vChat.composing .reply .send{display:none}#vChat.composing .reply .photo{order:2}
+.photo{width:36px;height:36px;border-radius:13px;background:none;display:grid;place-items:center;color:#fff;flex:none}
+.photo svg{width:22px;height:22px}
+.thumbs{display:flex;gap:8px;flex:none;padding-bottom:8px}.thumbs:empty{display:none}
+.thumbs img{width:56px;height:56px;object-fit:cover;border-radius:13px}
+.thumb{position:relative;flex:none}.thumb img{display:block}
+.thumb .x{position:absolute;top:-8px;right:-8px;width:24px;height:24px;border-radius:50%;background:#2c2c30;color:#fff;font-size:12px;display:grid;place-items:center;border:2px solid #000}
+.pics img{cursor:zoom-in}
+/* full-size photo viewer */
+.viewer{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.94);display:flex;flex-direction:column;gap:16px;padding:calc(var(--st) + 16px) calc(var(--sr) + 16px) calc(var(--sb) + 16px) calc(var(--sl) + 16px)}
+.viewer img{flex:1;min-height:0;width:100%;object-fit:contain}
+.viewer .vbar{display:flex;gap:8px}.viewer .vbar button{flex:1;height:44px;border-radius:13px;font-weight:700}
+.viewer #viewerClose{background:rgba(255,255,255,.12);color:#fff}
+.pickAgent{height:56px;border-radius:13px;background:rgba(255,255,255,.08);display:flex;align-items:center;gap:12px;padding:0 16px;text-align:left;font-weight:700}
+.pickAgent i{display:block;font-style:normal;font-weight:400;color:var(--t2);font-size:12px}
+/* the Mac's menu-bar strip: usage windows + battery */
+.strip{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:24px;flex:none;font:700 13px ui-rounded,-apple-system,sans-serif;color:#fff;white-space:nowrap}
+.strip{margin-top:16px}
+.strip:empty{display:none}
+.strip span,.strip .sg{display:flex;align-items:center;gap:8px}.strip .sg{gap:16px}.strip .sg.r{gap:8px}
+.strip .ag{display:block;width:16px;height:16px;flex:none}
+.strip .bar{width:32px;height:10px;border-radius:5px;background:rgba(255,255,255,.18);overflow:hidden}.strip .bar i{display:block;height:100%;border-radius:5px}
+.batt{width:24px;height:12px;border:1.5px solid rgba(255,255,255,.8);border-radius:4px;padding:1px;position:relative}
+.batt::after{content:"";position:absolute;right:-4px;top:3px;width:2px;height:4px;border-radius:1px;background:rgba(255,255,255,.8)}
+.batt i{display:block;height:100%;border-radius:2px;background:#fff}
+/* sheet */
+.veil{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;padding:0 calc(var(--sr) + 8px) calc(var(--sb) + 8px) calc(var(--sl) + 8px)}
+.sheet{width:100%;background:#1c1c20;border-radius:21px;padding:16px;display:flex;flex-direction:column;gap:16px}
+.sheet h2{font-size:15px}
+.sw{display:flex;align-items:center;gap:12px;width:100%;text-align:left;min-height:44px}
+.sw .t{flex:1}.sw i{display:block;font-style:normal;color:var(--t2);font-size:12px}
+.tg{width:52px;height:32px;border-radius:999px;background:rgba(255,255,255,.2);position:relative;flex:none;transition:background .2s}
+.tg::after{content:"";position:absolute;left:3px;top:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:left .2s}
+.sw .val{color:var(--t2);font-weight:600}
+.tg.on{background:var(--g)}.tg.on::after{left:23px}
+.off{height:44px;border-radius:13px;background:rgba(255,107,92,.16);color:var(--r);font-weight:700}
+.cap{color:var(--t2);font-size:12px}
+/* syncing from the Mac: dots travel laptop to phone */
+.sync{margin:auto;font-family:ui-rounded,-apple-system,sans-serif;display:flex;flex-direction:column;align-items:center;gap:16px;padding:24px 0;color:var(--t2);font-size:15px;text-align:center}
+.lane{display:flex;align-items:center;gap:8px;color:#fff}
+.track{width:88px;height:2px;position:relative;background:rgba(255,255,255,.14);border-radius:1px}
+.track i{position:absolute;top:-3px;width:8px;height:8px;border-radius:50%;background:var(--o);animation:travel 1.3s cubic-bezier(.6,0,.4,1) infinite}
+.track i:nth-child(2){animation-delay:.43s}.track i:nth-child(3){animation-delay:.86s}
+@keyframes travel{0%{left:0;opacity:0}15%,85%{opacity:1}100%{left:80px;opacity:0}}
+.list .sync{margin:0}
+.center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:0 16px}
+.center h1{font-size:24px}
+.center p{color:var(--t2);max-width:320px}
+/* 5-hour limit refreshed: full-screen moment, tap or wait to close. */
+.fresh{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;
+  padding:calc(var(--st) + 24px) calc(var(--sr) + 24px) calc(var(--sb) + 24px) calc(var(--sl) + 24px);text-align:center;
+  background:radial-gradient(70% 45% at 50% 42%,rgba(217,120,87,.32),transparent 70%),#08080a;animation:frIn .4s ease-out both}
+.fresh.out{animation:frOut .35s ease-in both}
+@keyframes frIn{from{opacity:0;transform:scale(1.06)}}@keyframes frOut{to{opacity:0;transform:scale(.96)}}
+.fresh .orb{position:relative;width:200px;height:200px;margin-bottom:24px}
+.fresh svg.ringv{width:200px;height:200px;transform:rotate(-90deg)}
+.fresh .ringv circle{fill:none;stroke-width:12;stroke-linecap:round}
+.fresh .ringv .tr{stroke:rgba(217,120,87,.2)}
+.fresh .ringv .fl{stroke:var(--o);stroke-dasharray:540;stroke-dashoffset:var(--from);animation:frFill 1.6s .5s cubic-bezier(.6,0,.2,1) forwards;filter:drop-shadow(0 0 12px rgba(217,120,87,.7))}
+@keyframes frFill{to{stroke-dashoffset:0}}
+.fresh .mid{position:absolute;inset:0;display:grid;place-items:center}
+.fresh .mid svg{color:var(--o);animation:frSpin 1.6s .5s cubic-bezier(.6,0,.2,1) both,frGone .3s 2.1s forwards;grid-area:1/1}
+.fresh .mid b{grid-area:1/1;font-size:42px;font-weight:800;color:var(--o);opacity:0;animation:frPop .5s 2.2s cubic-bezier(.3,1.6,.5,1) forwards}
+@keyframes frSpin{to{transform:rotate(720deg)}}@keyframes frGone{to{opacity:0;transform:scale(.3)}}
+@keyframes frPop{from{opacity:0;transform:scale(.3)}to{opacity:1;transform:none}}
+.fresh .wave{position:absolute;inset:0;border-radius:50%;border:2px solid var(--o);opacity:0;animation:ring 1.4s 2.1s ease-out 3}
+.fresh .wave+.wave{animation-delay:2.5s}
+.fresh h2{font-size:26px;font-weight:700;opacity:0;animation:frUp .5s 2.3s ease-out forwards}
+.fresh p{font-size:16px;color:var(--t2);max-width:320px;opacity:0;animation:frUp .5s 2.5s ease-out forwards}
+.fresh small{position:absolute;bottom:calc(var(--sb) + 24px);font-size:13px;color:var(--t2);opacity:0;animation:frUp .5s 3s ease-out forwards}
+@keyframes frUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<div aria-hidden="true" style="position:fixed;top:0;left:0;right:0;height:1px;background:#08080a;z-index:2147483647;pointer-events:none"></div>
+
+<section id="vPair" class="screen hide"><div class="center">
+  <h1>Pair with your Mac</h1>
+  <p>On the Mac, open the island full screen (⌥⌘C), tap the phone icon, then Pair a phone, and scan the code with your Camera.</p>
+</div></section>
+
+<section id="vWait" class="screen hide"><div class="center">
+  <span id="waitSync" class="hide"><span class="lane"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="11" rx="2"/><path d="M2 19h20"/></svg><span class="track"><i></i><i></i><i></i></span><svg width="24" height="32" viewBox="0 0 18 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="1" width="14" height="22" rx="3"/></svg></span></span>
+  <h1 id="waitTitle">Click Allow on your Mac</h1>
+  <p id="waitText">The island is asking whether this phone may connect.</p>
+</div></section>
+
+<section id="vList" class="screen hide">
+  <div class="home" id="home">
+    <div class="hero">
+      <button class="heroMac" id="macPill" aria-label="Mac"><span id="heroMac"></span></button>
+      <div class="mname" id="macName">MacBook Pro</div>
+      <div class="msub"><i id="macDot"></i><span id="macSub"></span></div>
+      <button class="lidMode hide" id="lidModeButton"></button>
+      <button class="agentPill" id="agentPill" aria-label="Switch agent"><span class="ic"></span><span class="tx"><b></b><small></small></span></button>
+    </div>
+    <p class="offNote hide" id="offNote"></p>
+    <div class="stats" id="stats"></div>
+    <div class="acts">
+      <button class="act" id="peekQuick" aria-label="Screen Peek"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M12 15l5 6H7z" fill="currentColor"/></svg>Peek</button>
+      <button class="act pri" id="newChat" aria-label="New chat">+ New chat</button><button class="act sec hide" id="newSonnet" aria-label="New chat with Claude Sonnet">+ Claude Sonnet</button>
+    </div>
+    <h2 class="lh">Chats</h2>
+    <div class="list" id="list"></div>
+  </div>
+</section>
+
+<section id="vChat" class="screen hide">
+  <div class="strip"></div>
+  <div class="top"><button class="backLink" id="back">‹ Chats</button><span class="sp"></span><button class="endLink" id="end">End</button></div>
+  <div class="head"><h2 id="chatName"></h2><div class="meta" id="chatMeta"></div></div>
+  <div class="compHead"><button class="backLink" id="compClose">Close</button><b>Reply</b><button class="send" id="compSend" aria-label="Send">↑</button></div>
+  <div class="msgs" id="msgs"></div>
+  <div id="askBox"></div>
+  <div class="work hide" id="work"><span class="spin">✻</span><span id="workText"></span></div>
+  <button class="shellBar hide" id="shellBar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9l3 3-3 3M13 15h4"/></svg><span id="shellText"></span><span class="ch">›</span></button><div class="shellJobs hide" id="shellJobs"></div>
+  <div id="tlwBox"></div>
+  <div class="thumbs" id="thumbs"></div>
+  <div class="reply" id="replyBox"><button class="photo" id="photoBtn" aria-label="Add photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 9"/></svg></button><input type="file" id="photo" accept="image/*" multiple hidden><textarea id="text" rows="1" placeholder="Reply"></textarea><div class="rec" id="rec"><span class="recDot"></span><span id="recTime">0:00</span><span class="recWave" id="recWave"></span><span class="recHint">← slide to cancel</span><button class="recX" id="recX">Cancel</button></div><button class="send" id="send" aria-label="Send">↑</button></div>
+</section>
+
+<div class="peekFull hide" id="peekFull"><div class="peekPane"><img id="peekFullImage" alt="Current Mac screen, full screen"><i class="peekCursor hide"></i></div><button id="peekFullClose">Close</button></div>
+<section id="vPeek" class="screen hide">
+  <div class="strip"></div>
+  <div class="top"><button class="backLink" id="peekBack">‹ Chats</button><span class="sp"></span><h1>Mac Peek</h1><span class="sp"></span><button class="backLink" id="peekRefresh">Refresh</button></div>
+  <div class="peekStage" id="peekStage"><div class="peekPane"><img id="peekImage" class="hide" alt="Current Mac screen"><i class="peekCursor hide"></i></div></div>
+  <div class="peekRow"><button class="peekBtn" id="peekFullBtn">Full screen</button><button class="peekBtn" id="peekCtl">Control (5 min)</button></div>
+  <p class="peekStatus" id="peekStatus" role="status">Waiting for your Mac…</p>
+  <p class="peekUsage" id="peekUsage">Updates every 10 seconds while this view is open</p>
+</section>
+
+<div class="lidToast" id="lidToast" role="status"><span class="lidIco" id="lidIco"></span><span><b id="lidToastT"></b><i id="lidToastI"></i></span></div>
+
+<div class="lidChoice hide" id="lidChoice" role="dialog" aria-modal="true" aria-labelledby="lidChoiceTitle">
+  <div class="orbit"><i class="ring"></i><span id="lidChoiceMac" aria-hidden="true"></span><div class="choices">
+    <button id="lidNormal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M19 5l-1.4 1.4M6.4 17.6 5 19"/></svg>Normal</button>
+    <button id="lidLow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="17" height="10" rx="2"/><path d="M22 10v4m-9-5-3 3h3l-2 3"/></svg>Low Power</button>
+    <button id="lidListen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 18a9 9 0 0 1 14 0M8 15a5 5 0 0 1 8 0M11.9 18.5h.2"/><path d="M6 5h12a2 2 0 0 1 2 2v3M4 10V7a2 2 0 0 1 2-2"/></svg>Listen</button>
+  </div></div><h2 id="lidChoiceTitle">Mac is closed</h2><p class="hint">Pick what it does while it is shut</p></div>
+
+<div class="viewer hide" id="viewer"><img id="viewerImg" alt="Photo"><div class="vbar"><button class="off" id="viewerRemove">Remove photo</button><button id="viewerClose">Close</button></div></div>
+<div class="veil hide" id="sheet"><div class="sheet">
+  <h2>MacBook Pro</h2>
+  <button class="sw" id="peekOpen"><span class="t">Screen Peek<i>See your Mac screen while this view is open</i></span><span class="ch">›</span></button>
+  <button class="sw" id="awake"><span class="t">Always On<i>Keeps the Mac on, even with the lid closed</i></span><span class="tg" id="awakeTg"></span></button>
+  <button class="sw" id="saver"><span class="t">Lid saver<i>Lid closed on battery: Low Power Mode, stays reachable</i></span><span class="tg" id="saverTg"></span></button>
+  <button class="sw" id="notify"><span class="t">Notifications<i id="notifyInfo">When a chat finishes or needs you</i></span><span class="tg" id="notifyTg"></span></button>
+  <p class="cap" id="macInfo"></p>
+  <button class="off" id="sleepMac">Put Mac to sleep</button>
+  <p class="cap">Turns Always On off, then sleeps the Mac, even with the lid closed. Open the lid to wake it.</p>
+</div></div>
+
+<script>
+const LANE = `<span class="lane"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="11" rx="2"/><path d="M2 19h20"/></svg><span class="track"><i></i><i></i><i></i></span><svg width="24" height="32" viewBox="0 0 18 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="1" width="14" height="22" rx="3"/></svg></span>`;
+const syncHTML = text => `<div class="sync">${LANE}<span>${text}</span></div>`;
+const DB = "https://island-remote-5e1662-default-rtdb.asia-southeast1.firebasedatabase.app";
+const $ = id => document.getElementById(id);
+// iOS Safari ignores user-scalable=no, so stop pinch and double-tap zoom here.
+for (const ev of ["gesturestart", "gesturechange", "gestureend"]) document.addEventListener(ev, e => e.preventDefault(), {passive: false});
+document.addEventListener("touchmove", e => { if (e.touches.length > 1) e.preventDefault(); }, {passive: false});
+let swOpen = null, lastClam = null, lidTimer = 0, lastAC = null, lastPct = null, toldFull = false;
+let lidChoiceShown = false;
+// The three modes leave the closed laptop one by one and settle on the ring around it.
+const ORBIT = {lidNormal: "0 -126px", lidLow: "109px 63px", lidListen: "-109px 63px"};
+function orbitIn() {
+  const ring = document.querySelector("#lidChoice .ring");
+  ring.animate([{clipPath: "circle(0% at 50% 50%)", opacity: 0}, {clipPath: "circle(75% at 50% 50%)", opacity: 1}], {duration: 700, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards"});
+  Object.keys(ORBIT).forEach((id, i) => $(id).animate([{translate: "0 0", scale: .3, opacity: 0}, {translate: ORBIT[id], scale: 1.08, opacity: 1, offset: .75}, {translate: ORBIT[id], scale: 1, opacity: 1}],
+    {duration: 650, delay: 250 + i * 110, easing: "cubic-bezier(.3,1,.4,1)", fill: "backwards"}));
+}
+function pickLid(cmd, id) {
+  send(cmd);
+  const all = Object.keys(ORBIT), me = $(id);
+  all.forEach(k => $(k).setAttribute("aria-pressed", k === id));
+  all.filter(k => k !== id).forEach(k => $(k).animate([{opacity: 1, scale: 1}, {opacity: 0, scale: .6}], {duration: 260, fill: "forwards"}));
+  me.animate([{scale: 1}, {scale: 1.2, offset: .35}, {translate: "0 0", scale: .2, opacity: 0}], {duration: 650, easing: "cubic-bezier(.5,0,.2,1)", fill: "forwards"});
+  $("lidChoiceMac").animate([{transform: "translate(-50%,-50%) scale(1)"}, {transform: "translate(-50%,-50%) scale(1.12)", offset: .6}, {transform: "translate(-50%,-50%) scale(1)"}], {duration: 650, delay: 250});
+  setTimeout(() => { $("lidChoice").classList.add("hide"); all.forEach(k => $(k).getAnimations().forEach(a => a.cancel())); }, 800);
+}
+function offerLidChoice(force = false) {
+  if ((force || !lidChoiceShown) && box.state?.clam && !box.state?.sleep && (!box.state?.at || Date.now() - box.state.at <= 90 * 1000)) {
+    lidChoiceShown = true;
+    const mode = box.state.lidMode || "unselected";
+    for (const [id, value] of [["lidNormal", "normal"], ["lidLow", "lowpower"], ["lidListen", "listener"]]) $(id).setAttribute("aria-pressed", mode === value);
+    $("lidChoiceMac").innerHTML = macHTML(120); setLid($("lidChoiceMac").firstChild, true, false);
+    $("lidChoice").classList.remove("hide");
+    $("lidChoice").animate([{opacity:0},{opacity:1}], {duration:300});
+    orbitIn();
+  }
+}
+// Fullscreen announcement in the middle of whatever screen is open (lid and battery changes).
+function bigAnim(kind, title, sub, o = {}) {
+  const t = $("lidToast"); t.classList.remove("in"); t.classList.toggle("opening", !!o.opening);
+  let ico = macHTML(96);
+  if (kind !== "lid") {
+    const col = kind === "low" ? "var(--r)" : kind === "unplug" ? "#fff" : "var(--g)";
+    const w = Math.max(1, 14 * Math.min(100, o.pct) / 100);
+    ico = `<svg width="120" height="120" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2" y="7" width="18" height="10" rx="2.5" stroke="#fff" stroke-width="1.2"/><rect x="21" y="10" width="1.5" height="4" rx=".75" fill="#fff"/><rect class="bfill" x="4" y="9" width="${w}" height="6" rx="1" fill="${col}"/>`
+      + (kind === "plug" || kind === "unplug" ? `<path class="bolt" d="M12 8.6 8.6 12.6h2.6l-.8 2.8 3.4-4h-2.6z" fill="#fff" stroke="#08080a" stroke-width=".7" stroke-linejoin="round"/>` : "") + `</svg>`
+      + (kind === "charged" ? `<span class="ring"></span>` : "");
+  }
+  $("lidIco").className = "lidIco " + kind; $("lidIco").innerHTML = ico;
+  $("lidToastT").textContent = title; $("lidToastI").textContent = sub;
+  if (o.sound) play(o.sound);
+  requestAnimationFrame(() => requestAnimationFrame(() => t.classList.add("in")));
+  if (kind === "lid") { const w = $("lidIco").firstChild; setLid(w, !!o.opening, false); setTimeout(() => setLid(w, !o.opening), 450); }
+  clearTimeout(lidTimer); lidTimer = setTimeout(() => t.classList.remove("in"), 2600);
+}   // chat card swiped open to show End
+
+// Pairing lives in the URL hash (kept so the Home Screen icon keeps it) and in localStorage as a backup.
+const hash = new URLSearchParams(location.hash.slice(1));
+localStorage.agent = "claude";
+let pair = {c: "demo", k: "demo"}; const _unused = hash.get("c") && hash.get("k") ? {c: hash.get("c"), k: hash.get("k")} : JSON.parse(localStorage.getItem("islandPair") || "null");
+if (pair) localStorage.setItem("islandPair", JSON.stringify(pair));
+
+// Chunked: spreading a photo-sized array into fromCharCode blows Safari's argument limit.
+const b64 = { enc: buf => { const u = new Uint8Array(buf); let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); },
+              dec: s => Uint8Array.from(atob(s), c => c.charCodeAt(0)),
+              url: s => b64.dec(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)) };
+let key = null;
+async function seal(obj) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({name: "AES-GCM", iv}, key, new TextEncoder().encode(JSON.stringify(obj)));
+  return {iv: b64.enc(iv), ct: b64.enc(ct)};
+}
+async function open(box) {
+  try {
+    const plain = await crypto.subtle.decrypt({name: "AES-GCM", iv: b64.dec(box.iv)}, key, b64.dec(box.ct));
+    return JSON.parse(new TextDecoder().decode(plain));
+  } catch { return null; }   // not locked with our key: ignore
+}
+async function send(t, more = {}) { window.demoSend && window.demoSend(t, more); return null;
+  const body = await seal({t, at: Date.now(), ...more});
+  return fetch(`${DB}/ch/${pair.c}/p.json`, {method: "POST", body: JSON.stringify(body)}).catch(() => null);
+}
+
+// What the Mac has published: state (chats, asks, Mac info), chat (the open one), past.
+const box = {};
+let view = "list", chatId = null, showPast = false, sending = [], shellsOpen = false;
+// After + or a resume: open the chat the Mac starts, once it shows up in the list (up to 60s).
+let jump = null;
+// A tapped chat notification opens that chat: the Mac's declarative push navigates to ?chat=<id>.
+let notifChat = null;
+function fromNotif(id) { if (id) { notifChat = {id, at: Date.now()}; if (box.state) render(); } }
+{ const q = new URLSearchParams(location.search); if (q.has("chat")) { fromNotif(q.get("chat")); history.replaceState(null, "", location.pathname); } }
+void 0;   // pick up sw.js changes on launch
+document.addEventListener("visibilitychange", () => { if (!document.hidden) void 0; });
+void 0;   // pick up sw.js changes on launch
+function expectChat() { jump = {ids: new Set((box.state?.chats || []).map(c => c.id)), at: Date.now()}; render(); }
+// Each chat keeps its own draft (text + photos), so switching chats never carries an attachment over.
+const drafts = {};
+function keepDraft() { if (chatId) drafts[chatId] = {text: ta.value, photos: photos.slice()}; }
+function loadDraft(id) { const d = drafts[id] || {text: "", photos: []}; photos = d.photos.slice(); ta.value = d.text; drawThumbs(); if (!composing) ta.oninput(); }
+function leaveChat(drop) { if (drop) delete drafts[chatId]; else keepDraft(); chatId = null; loadDraft(null); }
+function openChat(id) { const c = (box.state?.chats || []).find(x => x.id === id); if (c && chatAgent(c) !== agent) setAgent(chatAgent(c)); keepDraft(); loadDraft(id); seenRows.clear(); riseFrom = 1; view = "chat"; chatId = id; shownChat = ""; $("msgs").dataset.seen = ""; send("open", {id}); }
+
+let shownView = "", introDone = false, edge = null, edgeDone = false;
+function show(id) {
+  for (const v of ["vPair", "vWait", "vList", "vChat", "vPeek"]) $(v).classList.toggle("hide", v !== id && !(edge?.on && v === "vList"));
+  if (id === shownView) return;
+  if (id === "vChat" || id === "vPeek") introDone = true;   // opened straight into a chat (notification): going back is not a first launch
+  if (edgeDone) { edgeDone = false; shownView = id; return; }   // the swipe already slid it in
+  if (id === "vList" && !introDone) { introDone = true; shownView = id; requestAnimationFrame(intro); return; }
+  const back = shownView === "vChat" && id === "vList"; shownView = id;
+  $(id).animate([{transform: `translateX(${back ? -32 : 32}px)`, opacity: 0}, {transform: "none", opacity: 1}], {duration: 360, easing: "cubic-bezier(.2,.8,.2,1)"});
+}
+// New rows rise and come into focus, like the island on the Mac (10px, blur 6 to 0); opening a chat builds the last few in with a short stagger.
+const seenRows = new Set(); let riseFrom = 0;
+function rise(el) {
+  const fresh = [...el.querySelectorAll("[data-k]")].filter(r => !seenRows.has(r.dataset.k));
+  const open = riseFrom > 0; riseFrom = 0;
+  fresh.slice(-8).forEach((r, i) => r.animate([{transform: "translateY(10px)", opacity: 0, filter: "blur(6px)"}, {transform: "none", opacity: 1, filter: "blur(0)"}],
+    {duration: 650, delay: open ? i * 60 : 0, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards"}));
+  fresh.forEach(r => seenRows.add(r.dataset.k));
+}
+function esc(s) { return s.replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c])); }
+// Claude's text split like the island does: paragraphs, > quotes (drafts, with Copy), fenced code, tables.
+function blocks(text) {
+  const out = []; let plain = [], table = [], code = null, quote = [];
+  const flush = () => {
+    const q = quote.join("\n").trim(); if (q) out.push(`<div class="quote"><div>${rich(q)}</div><button class="copy" data-copy="${esc(q)}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h2"/></svg><span>Copy</span></button></div>`); quote = [];
+    const p = plain.join("\n").trim(); if (p) out.push(`<div>${rich(p)}</div>`); plain = [];
+    if (table.length) { out.push(`<div class="tbl">${table.map((r, i) => `<div class="tr${i ? "" : " th"}">${r.map(c => `<span>${rich(c)}</span>`).join("")}</div>`).join("")}</div>`); table = []; }
+  };
+  for (const line of text.split("\n")) {
+    const t = line.trim();
+    if (code === null && t.startsWith(">")) { if (plain.length || table.length) { const q = quote; quote = []; flush(); quote = q; } quote.push(t.slice(t.startsWith("> ") ? 2 : 1)); continue; }
+    if (quote.length) { const p = plain, tb = table; plain = []; table = []; flush(); plain = p; table = tb; }
+    if (t.startsWith("```")) { if (code !== null) { out.push(`<pre class="code">${esc(code.join("\n"))}</pre>`); code = null; } else { flush(); code = []; } }
+    else if (code !== null) code.push(line);
+    else if (t.startsWith("|") && t.endsWith("|") && t.length > 1) {
+      if (plain.length) { const tb = table; table = []; flush(); table = tb; }
+      const cells = t.slice(1, -1).replace(/\\\|/g, "\u0001").split("|").map(c => c.replace(/\u0001/g, "|").trim());
+      if (!cells.every(c => c && /^[-: ]+$/.test(c))) table.push(cells);
+    } else {
+      if (table.length) { const p = plain; plain = []; flush(); plain = p; }
+      plain.push(t.startsWith("#") ? "**" + t.replace(/^[#\s]+/, "") + "**" : line);
+    }
+  }
+  if (code !== null) out.push(`<pre class="code">${esc(code.join("\n"))}</pre>`);
+  flush();
+  return out.join("");
+}
+function rich(s) { return esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`([^`\n]+)`/g, "<code>$1</code>"); }
+
+const ktok = n => n < 1000 ? `${n}` : `${(n / 1000).toFixed(1)}k`;
+// 5-hour limit refreshed: the Mac publishes {at, sub, was}. Play once per event, only if it is recent.
+function freshCheck(st) {
+  const r = st?.refreshed; if (!r?.at || Date.now() - r.at > 30 * 60000) return;
+  if (+(localStorage.freshSeen || 0) >= r.at || document.querySelector(".fresh")) return;
+  localStorage.freshSeen = r.at;
+  const el = document.createElement("div");
+  el.className = "fresh";
+  el.style.setProperty("--from", Math.round(540 * Math.min(1, Math.max(0, (r.was ?? 92) / 100))));
+  el.innerHTML = `<div class="orb"><i class="wave"></i><i class="wave"></i>
+    <svg class="ringv" viewBox="0 0 200 200"><circle class="tr" cx="100" cy="100" r="86"/><circle class="fl" cx="100" cy="100" r="86"/></svg>
+    <div class="mid"><svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg><b>100%</b></div></div>
+    <h2>5-hour limit refreshed</h2><p>${esc(r.sub || "")}</p><small>Tap to close</small>`;
+  const close = () => { if (el.classList.contains("out")) return; el.classList.add("out"); setTimeout(() => el.remove(), 360); };
+  el.addEventListener("click", close);
+  setTimeout(close, 8000);
+  document.body.appendChild(el);
+  play("done");
+}
+function render() {
+  const st = box.state;
+  freshCheck(st);
+  $("waitSync").classList.toggle("hide", !!st);
+  if (!st) { show("vWait"); $("waitTitle").textContent = "Connecting"; $("waitText").textContent = "Reaching the island on your Mac…"; return; }
+  if (st.on === false) { show("vWait"); $("waitTitle").textContent = "Remote is off"; $("waitText").textContent = "Turn it on from the island on your Mac (phone icon in full screen)."; return; }
+  if (!st.approved) { show("vWait"); $("waitTitle").textContent = "Click Allow on your Mac"; $("waitText").textContent = "The island is asking whether this phone may connect."; return; }
+  // The Mac rewrites state every minute; it also says "sleep" right before the lid closes.
+  const stale = st.sleep || (st.at && Date.now() - st.at > 90 * 1000);
+  $("offNote").classList.toggle("hide", !stale);
+  $("offNote").textContent = st.sleep ? "Mac is asleep. Open the lid to start or reply to chats." : "Can't reach the Mac. Check that it's awake and online.";
+  $("newChat").disabled = !!stale;
+  // Laptop icon; the corner dot says Always On (green) or offline (yellow).
+  $("macPill").className = "heroMac " + (stale ? "warn" : st.awake ? "ok" : "");
+  $("macPill").classList.toggle("closed", !!st.clam && !stale);
+  setLid($("heroMac").firstChild, !!st.clam && !stale, lastClam !== null);
+  $("macDot").className = stale ? "warn" : st.awake ? "ok" : "";
+  $("macSub").textContent = stale ? (st.sleep ? "Asleep" : "Offline")
+    : [st.awake ? "Always On" : "", st.clam ? "lid closed" : "lid open", st.charging ? "charging" : ""].filter(Boolean).join(" · ");
+  const modes = {unselected:"Choose a mode", normal:"Normal mode", lowpower:"Low Power Mode", listener: st.listenerPending ? "Waiting for tasks" : "Close apps + listen"};
+  $("lidModeButton").classList.toggle("hide", !st.clam || stale);
+  $("lidModeButton").textContent = (modes[st.lidMode] || modes.unselected) + " · Change";
+  stats();
+  // Toast once when the lid closes (not on first load).
+  if (lastClam !== null && !!st.clam !== lastClam && !stale && !st.sleep) {
+    bigAnim("lid", st.clam ? "Lid closed" : "Lid opened", st.clam ? (st.lid ? "Mac is still on. Keep chatting." : "Mac will sleep soon.") : "Mac is on", {opening: !st.clam});
+    if (st.clam) setTimeout(offerLidChoice, 2300);
+    else { lidChoiceShown = false; $("lidChoice").classList.add("hide"); }
+  }
+  lastClam = !!st.clam;
+  // Battery: the same moments the Mac island announces (plug, unplug, 80%, 100%, 20%), with its sounds.
+  if (st.battery != null && !stale && !st.sleep) {
+    const ac = !!st.charging, pct = st.battery;
+    if (lastAC !== null) {
+      if (ac !== lastAC) { toldFull = ac && pct >= 100; bigAnim(ac ? "plug" : "unplug", ac ? "Charging" : "Unplugged", `Mac at ${pct}%`, {pct, sound: ac ? "plug" : "unplug"}); }
+      else if (ac && !toldFull && pct >= 100) { toldFull = true; bigAnim("charged", "Fully charged", "Safe to unplug now", {pct, sound: "charged"}); }
+      else if (ac && lastPct < 80 && pct >= 80) bigAnim("full", "Remove the charger", "Charged enough", {pct, sound: "full"});
+      else if (!ac && lastPct > 20 && pct <= 20) bigAnim("low", "Please charge now", "Battery is running low", {pct, sound: "low"});
+    } else toldFull = ac && pct >= 100;
+    lastAC = ac; lastPct = pct;
+  }
+  $("macPill").setAttribute("aria-label", stale ? "Mac offline" : st.awake ? "Mac, Always On" : "Mac");
+  $("awakeTg").classList.toggle("on", !!st.awake);
+  $("saverTg").classList.toggle("on", !!st.saver);
+  $("notifyTg").classList.toggle("on", !!st.push);
+  $("macInfo").textContent = (stale ? "Mac is off or asleep"
+      : st.clam ? (st.lid ? "Lid closed, Mac still on" : "Lid closed, Mac about to sleep")
+      : st.lid ? "Lid open, stays on if you close it" : "Lid open, sleeps if you close it")
+    + ` · Battery ${st.battery}%${st.charging ? ", charging" : ""}`;
+  const sh = strip(); document.querySelectorAll(".strip").forEach(e => { if (e.innerHTML !== sh) e.innerHTML = sh; });
+  if (jump) {
+    const fresh = (st.chats || []).find(c => !jump.ids.has(c.id));
+    if (fresh) { jump = null; showPast = false; openChat(fresh.id); }
+    else if (Date.now() - jump.at > 60000) jump = null;
+  }
+  if (notifChat) {
+    const id = notifChat.id;
+    if ((st.chats || []).some(c => c.id === id)) { notifChat = null; jump = null; if (composing) compose(false); if (view !== "chat" || chatId !== id) openChat(id); }
+    else if (Date.now() - notifChat.at > 30000) notifChat = null;
+  }
+  if (view === "peek") {
+    show("vPeek");
+    if (stale) $("peekStatus").textContent = st.sleep ? "Mac is asleep" : "Can't reach your Mac";
+  } else view === "chat" ? renderChat() : renderList();
+}
+
+let peekES = null, peekTimer = 0, peekSince = 0;
+function peekRequest() {
+  if (view === "peek" && document.visibilityState === "visible" && box.state?.approved && !box.state?.sleep) send("peek");
+}
+function pausePeek() {
+  clearInterval(peekTimer); peekTimer = 0;
+  if (peekES) { peekES.close(); peekES = null; }
+  if (peekSince) send("peekStop");
+  peekSince = 0;
+  ctlEnd(false);
+  $("peekImage").removeAttribute("src"); $("peekImage").classList.add("hide");
+  $("peekFullImage").removeAttribute("src"); $("peekFull").classList.add("hide");
+}
+function resumePeek() {
+  if (peekES || view !== "peek" || document.visibilityState !== "visible") return;
+  peekSince = Date.now();
+  $("peekStatus").textContent = "Waiting for your Mac…";
+  peekES = new EventSource(`${DB}/ch/${pair.c}/s/peek.json`);
+  const receive = async ev => {
+    const {data} = JSON.parse(ev.data);
+    if (!data || view !== "peek") return;
+    const frame = await open(data);
+    if (!frame || frame.at < peekSince - 15000 || view !== "peek") return;   // slack for a Mac/phone clock gap
+    $("peekUsage").textContent = `${((frame.used || 0) / 1000000).toFixed(1)} of 80 MB used today for Peek`;
+    if (frame.error) { ctlEnd(true); $("peekStatus").textContent = frame.error; return; }
+    if (frame.jpg) {
+      $("peekImage").src = $("peekFullImage").src = `data:image/jpeg;base64,${frame.jpg}`;
+      $("peekImage").classList.remove("hide");
+      if (ctl.on && frame.cx != null && Date.now() - ctl.touched > 2000) { ctl.x = frame.cx; ctl.y = frame.cy; drawCursor(); }
+      if (!ctl.on) $("peekStatus").textContent = "Live glimpse · updates every 10 seconds";
+    }
+  };
+  peekES.addEventListener("put", receive); peekES.addEventListener("patch", receive);
+  peekES.onerror = () => { if (view === "peek") $("peekStatus").textContent = "Reconnecting to your Mac…"; };
+  peekTimer = setInterval(peekRequest, 10000);
+  send("peek", {force: true});   // first frame now, not after the Mac's 9s throttle
+}
+$("peekQuick").onclick = $("peekOpen").onclick = () => { $("sheet").classList.add("hide"); view = "peek"; render(); resumePeek(); };
+$("peekBack").onclick = () => { pausePeek(); view = "list"; render(); };
+$("peekFullBtn").onclick = () => { $("peekFull").classList.remove("hide"); drawCursor(); };
+$("peekStage").onclick = () => { if (!ctl.on) $("peekFullBtn").onclick(); };
+$("peekFull").onclick = e => { if (!ctl.on || e.target === $("peekFullClose")) $("peekFull").classList.add("hide"); };
+
+// Remote control: the Peek image becomes a touchpad for 5 minutes. Drag = move the cursor,
+// tap = left click (two quick taps = double click), hold = right click.
+const ctl = {on: false, until: 0, x: .5, y: .5, n: 0, touched: 0, timer: 0, tick: 0, dirty: false};
+function ctlStatus() {
+  const left = Math.max(0, Math.ceil((ctl.until - Date.now()) / 1000));
+  $("peekStatus").textContent = `Controlling your Mac · ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")} left`;
+  if (!left) ctlEnd(true);
+}
+function ctlStart() {
+  if (!box.state?.approved || box.state?.sleep) return;
+  Object.assign(ctl, {on: true, until: Date.now() + 300000, n: 0, touched: 0});
+  send("ctl", {on: true});
+  $("peekCtl").textContent = "Stop control"; $("peekCtl").classList.add("on");
+  for (const el of [$("peekStage"), $("peekFull")]) el.classList.add("ctl");
+  ctl.tick = setInterval(ctlStatus, 1000); ctlStatus();
+  ctl.timer = setInterval(() => { if (ctl.on && Date.now() - ctl.touched > 2500) send("peek"); }, 3000);
+  drawCursor();
+}
+function ctlEnd(tell) {
+  if (!ctl.on) return;
+  ctl.on = false; clearInterval(ctl.tick); clearInterval(ctl.timer);
+  if (tell) send("ctl", {on: false});
+  $("peekCtl").textContent = "Control (5 min)"; $("peekCtl").classList.remove("on");
+  for (const el of [$("peekStage"), $("peekFull")]) el.classList.remove("ctl");
+  drawCursor();
+  if (view === "peek") $("peekStatus").textContent = "Control ended";
+}
+$("peekCtl").onclick = e => { e.stopPropagation(); ctl.on ? ctlEnd(true) : ctlStart(); };
+// Where the Mac picture sits inside its pane (object-fit: contain), in the pane's own unrotated pixels.
+function imageBox(pane) {
+  const img = pane.querySelector("img"), w = pane.offsetWidth, h = pane.offsetHeight;
+  const ratio = img.naturalWidth && img.naturalHeight ? img.naturalWidth / img.naturalHeight : 16 / 10;
+  const cw = Math.min(w, h * ratio), ch = cw / ratio;
+  return {ox: (w - cw) / 2, oy: (h - ch) / 2, cw, ch};
+}
+function drawCursor() {
+  for (const pane of document.querySelectorAll(".peekPane")) {
+    const dot = pane.querySelector(".peekCursor"), b = imageBox(pane);
+    dot.classList.toggle("hide", !ctl.on);
+    dot.style.left = `${b.ox + ctl.x * b.cw}px`; dot.style.top = `${b.oy + ctl.y * b.ch}px`;
+  }
+}
+function ctlSend(t) { send(t, {x: +ctl.x.toFixed(4), y: +ctl.y.toFixed(4), n: ++ctl.n}); }
+let ctlFlush = 0;
+function queueMove() {
+  ctl.dirty = true;
+  if (ctlFlush) return;
+  ctlFlush = setTimeout(() => { ctlFlush = 0; if (ctl.dirty && ctl.on) { ctl.dirty = false; ctlSend("mv"); } }, 70);
+}
+for (const pane of document.querySelectorAll(".peekPane")) {
+  let start = null, last = null, moved = 0, hold = 0;
+  const rotated = () => pane.closest(".peekFull") && matchMedia("(orientation: portrait)").matches;
+  pane.addEventListener("pointerdown", e => {
+    if (!ctl.on || start) return;
+    e.preventDefault(); pane.setPointerCapture(e.pointerId);
+    start = last = {x: e.clientX, y: e.clientY, id: e.pointerId}; moved = 0; ctl.touched = Date.now();
+    hold = setTimeout(() => {   // held still: right click
+      hold = -1; ctl.dirty = false; ctlSend("rclick");
+      for (const d of document.querySelectorAll(".peekCursor")) { d.classList.add("hold"); setTimeout(() => d.classList.remove("hold"), 250); }
+      navigator.vibrate?.(20);
+    }, 550);
+  });
+  pane.addEventListener("pointermove", e => {
+    if (!start || e.pointerId !== start.id) return;
+    e.preventDefault();
+    let dx = e.clientX - last.x, dy = e.clientY - last.y;
+    last = {x: e.clientX, y: e.clientY, id: e.pointerId};
+    moved += Math.hypot(dx, dy);
+    if (moved < 8 || hold === -1) return;   // small jitter still counts as a tap or a hold
+    if (hold > 0) { clearTimeout(hold); hold = 0; }
+    if (rotated()) [dx, dy] = [dy, -dx];   // the pane is turned 90deg on a portrait phone
+    const b = imageBox(pane), gain = 1 + Math.min(1.5, Math.hypot(dx, dy) / 12);   // faster swipes travel further
+    ctl.x = Math.min(.999, Math.max(0, ctl.x + dx * gain / b.cw));
+    ctl.y = Math.min(.999, Math.max(0, ctl.y + dy * gain / b.ch));
+    ctl.touched = Date.now(); drawCursor(); queueMove();
+  });
+  const end = e => {
+    if (!start || e.pointerId !== start.id) return;
+    if (hold > 0) clearTimeout(hold);
+    if (e.type === "pointerup" && hold !== -1 && moved < 8) { ctl.dirty = false; ctlSend("click"); }
+    start = null; hold = 0; ctl.touched = Date.now();
+  };
+  pane.addEventListener("pointerup", end); pane.addEventListener("pointercancel", end);
+  pane.addEventListener("contextmenu", e => e.preventDefault());
+}
+addEventListener("resize", drawCursor);
+$("peekRefresh").onclick = () => { if (view === "peek") send("peek", {force: true}); };
+
+let shownList = "";
+function renderList() {
+  show("vList"); syncActs();
+  const st = box.state, list = $("list");
+  const asking = new Set((st.asks || []).map(a => a.chat));
+  let html = st.push ? "" : '<div class="nudge"><span class="t"><b>Notifications are off</b><i id="nudgeInfo">Get told when a chat finishes or needs you</i></span><button class="now" id="nudgeOn">Turn on</button></div>';
+  if (jump) html += syncHTML("Starting a chat on your Mac");
+  const mine = (st.chats || []).filter(c => chatAgent(c) === agent);
+  if (!jump && !mine.length) html += `<p class="empty">No open ${AG[agent].name} chats. Tap + to start one.</p>`;
+  for (const c of mine) {
+    const s = asking.has(c.id) ? "waiting" : c.state;
+    const detail = (asking.has(c.id) ? "Needs you" : c.detail + (c.shells ? ` · ${c.shells} shell${c.shells > 1 ? "s" : ""}` : "")) + (c.ctx ? ` · ${ktok(c.ctx)} tokens` : "");
+    // Swipe left to reveal End (kept open across the 10s re-render).
+    html += `<div class="swipe" data-sw="${esc(c.id)}"><button class="endSw" data-endchat="${esc(c.id)}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>End</button><button class="card" data-open="${esc(c.id)}" style="${swOpen === c.id ? "width:calc(100% - 88px)" : ""}"><span class="dot ${s}"></span><span class="t"><b>${esc(c.name)}</b><i>${esc(detail)}</i></span></button></div>`;
+  }
+  if (agent !== "gemini") html += `<button class="fold ${showPast ? "open" : ""}" id="pastFold"><span>Past chats</span><span class="ch">›</span></button>`;
+  if (showPast) {
+    const picks = box.past?.agent === agent ? box.past.picks : null;
+    if (!picks) html += syncHTML("Loading past chats from your Mac");
+    for (const p of picks || []) html += `<button class="card past" data-resume="${esc(p.id)}" data-folder="${esc(p.folder)}"><span class="t"><b>${esc(p.title)}</b><i>${esc(p.detail)}</i></span></button>`;
+  }
+  if (shownList !== html) list.innerHTML = shownList = html;   // unchanged list keeps its animations running
+}
+
+let shownChat = "";
+function renderChat() {
+  show("vChat");
+  const st = box.state, live = (st.chats || []).find(c => c.id === chatId);
+  if (!live) { view = "list"; leaveChat(true); send("close"); return renderList(); }
+  $("chatName").textContent = live.name;
+  const chat = box.chat?.id === chatId ? box.chat : null;
+  const ctx = chat?.ctx || live.ctx || 0, asked = (st.asks || []).some(a => a.chat === chatId);
+  const meta = (ctx ? `<em>${ktok(ctx)} tokens</em>` : "") + `<span>${asked ? "needs you" : live.state === "working" ? "working" : "idle"}</span>`;
+  if ($("chatMeta").innerHTML !== meta) $("chatMeta").innerHTML = meta;
+  // Claude Code logs every message as queued for a moment, even when idle; only treat it as queued while Claude is busy.
+  const msgs = (chat?.messages || []).filter(m => m.k !== "queued" || live?.state === "working");
+  // Phone-sent text stays faded until the transcript has it.
+  sending = sending.filter(s => s.chat === chatId && (!s.voice || (msgs.filter(m => m.k === "me").length <= s.n && Date.now() - s.at < 90000)) && (s.voice || !msgs.some(m => (m.k === "me" || m.k === "read" || m.k === "queued") && m.x.replace(/\s/g, "") === s.text.replace(/\s/g, ""))) && Date.now() - s.at < 120000);
+  // Same rows as the island: dot-led prose, tool runs folded under a summary line, the live call shown open.
+  const working = live.state === "working";
+  const runs = []; for (const m of msgs) { const last = runs[runs.length - 1];
+    if (m.k === "tool" || m.k === "result") { if (last?.tools) last.items.push(m); else runs.push({tools: true, items: [m], id: m.id}); }
+    else runs.push({tools: false, m}); }
+  let html = chat ? bannerHTML(chat) : syncHTML("Syncing from your Mac");
+  runs.forEach((r, i) => {
+    if (r.tools) { html += `<div class="rw" data-k="${esc(r.id)}">` + runHTML(r, working && i === runs.length - 1) + "</div>"; return; }
+    const m = r.m; html += `<div class="rw" data-k="${esc(m.id)}">`;
+    if (m.k === "me" || m.k === "read") html += `<div class="me">${m.img && sentPics[m.x.replace(/\s/g, "")] ? pics(sentPics[m.x.replace(/\s/g, "")]) : ""}${m.img && sentPics[m.x.replace(/\s/g, "")] && m.x === "Photo" ? "" : `<div>${esc(m.x)}${m.img && !sentPics[m.x.replace(/\s/g, "")] ? `<br><span class="read">${m.img} photo${m.img > 1 ? "s" : ""}</span>` : ""}</div>`}${m.k === "read" ? '<span class="read">✓ Read by Claude</span>' : ""}</div>`;
+    else if (m.k === "claude") html += `<div class="row ai"><i></i><div class="blocks">${blocks(m.x)}</div></div>`;
+    else if (m.k === "queued") html += `<div class="queued">${esc(m.x)}</div>`;
+    else if (m.k === "done") html += `<div class="row done"><i>✻</i><div>${esc(m.x)}</div></div>`;
+    else if (m.k === "ended" || m.k === "failed") html += `<div class="row ${m.k === "ended" ? "end" : "fail"}"><i></i><div>${esc(m.x)}</div></div>`;
+    else html += `<p class="note">${esc(m.x)}</p>`;
+    html += "</div>";
+  });
+  for (const s of sending) html += `<div class="me sending" data-k="s${s.at}">${pics(s.pics)}${s.pics && s.pics.length && s.text === "Photo" ? "" : `<div>${esc(s.text)}</div>`}${working ? '<button class="now" data-skip="1">Send now</button>' : ""}</div>`;
+  const el = $("msgs"), atEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+  if (html !== shownChat) { el.innerHTML = html; shownChat = html; rise(el); if (atEnd || !el.dataset.seen) { el.scrollTop = el.scrollHeight; el.dataset.seen = 1; } }
+
+  const ask = (st.asks || []).find(a => a.chat === chatId);
+  $("askBox").innerHTML = ask ? askHTML(ask) : "";
+  $("replyBox").classList.toggle("hide", !!ask);
+  $("work").classList.toggle("hide", !working);
+  // Same line as the Mac island: Bash commands still running under this chat.
+  const shells = (box.state?.chats || []).find(c => c.id === chatId)?.shells || 0;
+  $("shellBar").classList.toggle("hide", !shells);
+  const jobs = (box.state?.chats || []).find(c => c.id === chatId)?.jobs || [];
+  $("shellBar").classList.toggle("open", shellsOpen && !!shells);
+  $("shellJobs").classList.toggle("hide", !shellsOpen || !shells);
+  const jh = jobs.map(j => `<div><b>${esc(j.age)}</b><span>${esc(j.what)}</span><i>${esc(j.cmd)}</i></div>`).join("");
+  if ($("shellJobs").innerHTML !== jh) $("shellJobs").innerHTML = jh;
+  $("shellText").textContent = `${shells === 1 ? "1 shell" : shells + " shells"} running in the background`;
+  workLine();
+  $("tlwBox").innerHTML = live.tlw ? `<div class="tlw"><b>${esc(live.tlwTitle || "Options page")}</b><a href="${esc(live.tlw)}" target="_blank" rel="noopener">Open</a></div>` : "";
+}
+
+// The Claude Code welcome banner the terminal shows at the top of a session.
+// Same boxes as the Mac island's Welcome canvas (124x68 grid).
+const CRAB = '<svg viewBox="0 0 124 68" aria-hidden="true"><path fill="#D97857" d="M14 0h96v54H14zM0 29h124v12H0zM14 54h8v14h-8zM30 54h8v14h-8zM86 54h8v14h-8zM102 54h8v14h-8z"/><path fill="#000" d="M30 13h8v13h-8zM86 13h8v13h-8z"/></svg>';
+// Codex gets the same banner with its own pixel mark: a >_ prompt in a terminal frame.
+const PROMPT = '<svg viewBox="0 0 124 68" aria-hidden="true"><path fill="#7DB5FF" d="M8 0h108v8H8zM8 60h108v8H8zM0 8h8v52H0zM116 8h8v52h-8zM24 14h8v8h-8zM32 22h8v8h-8zM40 30h8v8h-8zM32 38h8v8h-8zM24 46h8v8h-8zM56 46h32v8H56z"/></svg>';
+function bannerHTML(c) {
+  if (c.agent === "gemini") return `<div class="ccBanner">${AG_SVG.gemini}<div><b>Google Gemini</b>${c.model ? `<span>${esc(c.model)}</span>` : ""}${c.cwd ? `<span>${esc(c.cwd)}</span>` : ""}</div></div>`;
+  if (c.codex) return `<div class="ccBanner">${PROMPT}<div><b>OpenAI Codex${c.version ? ` <span>v${esc(c.version)}</span>` : ""}</b>${c.model ? `<span>${esc(c.model)}</span>` : ""}${c.cwd ? `<span>${esc(c.cwd)}</span>` : ""}</div></div>`;
+  return `<div class="ccBanner">${CRAB}<div><b>Claude Code${c.version ? ` <span>v${esc(c.version)}</span>` : ""}</b>${c.model ? `<span>${esc(c.model)}</span>` : ""}${c.cwd ? `<span>${esc(c.cwd)}</span>` : ""}</div></div>`;
+}
+// "Ran 2 shell commands, read 1 file", as the island sums a run.
+function runSummary(items) {
+  const names = items.filter(m => m.k === "tool").map(m => m.x.split("  ")[0]);
+  let rest = names.length; const parts = [];
+  for (const [tools, verb, one, many] of [[["Bash"], "ran", "shell command", "shell commands"], [["Skill"], "used", "skill", "skills"], [["Read"], "read", "file", "files"], [["Edit", "Write"], "made", "edit", "edits"]]) {
+    const n = names.filter(x => tools.includes(x)).length;
+    if (n) { parts.push(`${verb} ${n} ${n === 1 ? one : many}`); rest -= n; }
+  }
+  if (rest > 0) parts.push(`used ${rest} ${rest === 1 ? "tool" : "tools"}`);
+  const line = parts.length ? parts.join(", ") : "tool output";
+  return line[0].toUpperCase() + line.slice(1);
+}
+// ● Bash / └ the command itself (what the terminal shows), then the start of its output.
+function callHTML(m, out, live) {
+  const [name, ...rest] = m.x.split("  ");
+  return `<div class="call${live ? " live" : ""}"><b><i></i>${esc(name)}</b><div class="in"><span>└</span><span>${esc(m.in || rest.join("  "))}</span></div>${out && !live ? `<div class="out">${esc(out.x)}</div>` : ""}</div>`;
+}
+const openRuns = new Set();
+function runHTML(r, live) {
+  const open = openRuns.has(r.id);
+  let body = "";
+  if (open) r.items.forEach((m, i) => { if (m.k === "tool") body += callHTML(m, r.items[i + 1]?.k === "result" ? r.items[i + 1] : null, false); });
+  else if (live) { const call = [...r.items].reverse().find(m => m.k === "tool"); if (call) body = callHTML(call, null, true); }
+  return `<div class="run${open ? " open" : ""}"><button data-run="${esc(r.id)}"><span class="ch">›</span>${runSummary(r.items)}</button>${body}</div>`;
+}
+// ✻ Baking… (45s · ↓ 4.0k tokens · running a command): the island's line, ticked here every second.
+const VERBS = ["Spelunking", "Churning", "Brewing", "Cogitating", "Baking", "Cooking", "Crunching", "Clauding"];
+function workLine() {
+  const live = (box.state?.chats || []).find(c => c.id === chatId), chat = box.chat?.id === chatId ? box.chat : null;
+  if (!live || live.state !== "working") return;
+  const start = chat?.start || Date.now() / 1000, sec = Math.max(0, Math.floor(Date.now() / 1000 - start));
+  const parts = [sec < 60 ? `${sec}s` : `${Math.floor(sec / 60)}m ${sec % 60}s`];
+  const t = chat?.tokens || 0; if (t > 0) parts.push("↓ " + (t < 1000 ? t : (t / 1000).toFixed(1) + "k") + " tokens");
+  const d = live.detail || ""; if (d) parts.push(d[0].toLowerCase() + d.slice(1));
+  $("workText").textContent = `${VERBS[Math.trunc(start) % VERBS.length]}… (${parts.join(" · ")})`;
+}
+setInterval(() => { if (view === "chat") workLine(); }, 1000);
+// Chats home: battery + the two usage windows as tiles under the Mac.
+function stats() {
+  const st = box.state; if (!st) return;
+  const color = p => p >= 90 ? "var(--r)" : p >= 70 ? "var(--y)" : "var(--o)";
+  const tile = (l, v, p, c, sub) => `<div class="st"><small>${l}</small><b>${v}</b><span class="bar"><i style="width:${Math.min(100, p)}%;background:${c}"></i></span><small>${sub}</small></div>`;
+  // Battery uses the battery drawing from the charging toast (green + bolt when charging, red at 20% or less).
+  let h = "";
+  if (st.battery != null) {
+    const w = Math.max(1, 14 * Math.min(100, st.battery) / 100), col = st.charging ? "var(--g)" : st.battery <= 20 ? "var(--r)" : "#fff";
+    h = `<div class="st"><small>Battery</small><b>${st.battery}%</b><svg class="bat" viewBox="2 7 21 10" fill="none" aria-hidden="true"><rect x="2.6" y="7.6" width="17.4" height="8.8" rx="2.2" stroke="#fff" stroke-width="1.2"/><rect x="21" y="10" width="1.5" height="4" rx=".75" fill="#fff"/><rect x="4" y="9" width="${w}" height="6" rx="1" style="fill:${col}"/>`
+      + (st.charging ? `<path d="M12 8.6 8.6 12.6h2.6l-.8 2.8 3.4-4h-2.6z" fill="#fff" stroke="#1d1d21" stroke-width=".7" stroke-linejoin="round"/>` : "") + `</svg><small>${st.charging ? "charging" : "on battery"}</small></div>`;
+  }
+  const gl = k => (st.geminiLimits || []).find(l => l.kind === k);
+  const mine = agent === "gemini" ? [gl("session"), gl("weekly_all")].filter(Boolean) : (agent === "codex" ? st.codexLimits : st.limits) || [];
+  const extra = agent === "gemini" ? [["Claude 5h", gl("session2"), "5h"], ["Claude wk", gl("weekly2"), "7d"]] : [];
+  mine.slice(0, 2).forEach((l, i) => {
+    const left = Math.floor(l.resets / 1000 - Date.now() / 1000), p = left <= 0 && l.resets ? 0 : Math.round(l.percent);
+    const d = Math.floor(left / 86400), hr = Math.floor(left % 86400 / 3600), m = Math.floor(left % 3600 / 60);
+    const when = !l.resets || left <= 0 ? (i ? "7d" : "5h") : d > 0 ? `${d}d ${hr}h` : hr > 0 ? `${hr}h ${m}m` : `${m}m`;
+    h += tile(agent === "gemini" ? (i ? "Gemini wk" : "Gemini 5h") : i ? "Week" : "Session", p + "%", p, color(p), when);
+  });
+  // The Gemini plan also meters Claude and GPT models in their own windows.
+  for (const [name, l, dflt] of extra) {
+    if (!l) continue;
+    const left = Math.floor(l.resets / 1000 - Date.now() / 1000), p = left <= 0 && l.resets ? 0 : Math.round(l.percent);
+    const d = Math.floor(left / 86400), hr = Math.floor(left % 86400 / 3600), m = Math.floor(left % 3600 / 60);
+    h += tile(name, p + "%", p, color(p), !l.resets || left <= 0 ? dflt : d > 0 ? `${d}d ${hr}h` : hr > 0 ? `${hr}h ${m}m` : `${m}m`);
+  }
+  if ($("stats").innerHTML !== h) $("stats").innerHTML = h;
+}
+// The Mac drawing: the lid toast's line laptop, with an orange-lit screen while the lid is open.
+const macHTML = (px = 96) => `<span class="lapw" style="width:${px}px;height:${px}px"><span class="lap" style="transform:scale(${px / 120})"><span class="lid"><i></i></span><span class="base"></span></span></span>`;
+// Lid hinges down toward you and lands flat on the base with a soft thud; opens back up with no overshoot.
+function setLid(w, shut, anim = true) {
+  if (!!w._shut === shut) return Promise.resolve(); w._shut = shut;
+  const lid = w.querySelector(".lid"), glow = lid.firstChild, base = w.querySelector(".base"), f = {fill: "forwards"}, up = "rotateX(0deg)", down = "rotateX(-90deg)";
+  [lid, glow].forEach(e => e.getAnimations().forEach(x => x.cancel()));
+  glow.animate([{opacity: shut ? 1 : 0}, {opacity: shut ? 0 : 1}], {duration: anim ? 400 : 0, ...f});
+  const a = lid.animate([{transform: shut ? up : down}, {transform: shut ? down : up}], {duration: anim ? (shut ? 620 : 650) : 0, easing: shut ? "cubic-bezier(.55,0,.85,.35)" : "cubic-bezier(.2,.8,.3,1)", ...f});
+  if (!shut || !anim) return a.finished;
+  return a.finished.then(() => {
+    base.animate([{transform: "none"}, {transform: "translateY(2.5px)"}, {transform: "none"}], {duration: 240, easing: "ease-out"});
+    return lid.animate([{transform: down}, {transform: "translateY(2.5px) " + down}, {transform: down}], {duration: 240, easing: "ease-out", ...f}).finished;
+  });
+}
+$("heroMac").innerHTML = macHTML();
+// Intro on app open: the laptop appears open and lit in the middle; if the Mac's lid is closed the lid folds down,
+// then it settles into the chats-page laptop and the rest rises in. It never opens and then closes.
+async function intro() {
+  const target = $("heroMac"), home = $("home");
+  const pieces = [...home.querySelectorAll(".hero > :not(.heroMac)"), ...[...home.children].filter(e => !e.classList.contains("hero"))];
+  target.style.opacity = 0; pieces.forEach(p => p.style.opacity = 0);
+  const W = 160, ov = document.createElement("span"), bloom = document.createElement("div");
+  ov.className = "introMac"; ov.innerHTML = macHTML(W); bloom.className = "introBloom";
+  const L = (innerWidth - W) / 2, T = innerHeight * .45 - W / 2;
+  ov.style.left = L + "px"; ov.style.top = T + "px";
+  const scr = ov.querySelector(".lid i");
+  scr.style.opacity = 0;
+  document.body.append(bloom, ov);
+  const f = {fill: "forwards"}, wait = ms => new Promise(r => setTimeout(r, ms));
+  await ov.animate([{opacity: 0, transform: "translateY(16px)"}, {opacity: 1, transform: "none"}], {duration: 400, easing: "ease-out", ...f}).finished;
+  scr.animate([{opacity: 0}, {opacity: 1}], {duration: 500, ...f});
+  bloom.animate([{opacity: 0, transform: "scale(.6)"}, {opacity: 1, transform: "scale(1)"}], {duration: 600, easing: "ease-out", ...f});
+  await wait(700);
+  bloom.animate([{opacity: 1}, {opacity: 0}], {duration: 600, ...f});
+  if ($("macPill").classList.contains("closed")) {
+    scr.style.opacity = ""; scr.getAnimations().forEach(x => x.cancel());
+    await setLid(ov.firstChild, true);
+    await wait(250);
+    target.style.opacity = ""; ov.remove(); bloom.remove(); pieces.forEach(p => p.style.opacity = "");
+    offerLidChoice(); return;
+  }
+  const t = target.getBoundingClientRect(), dx = t.left + t.width / 2 - innerWidth / 2, dy = t.top + t.height / 2 - innerHeight * .45;
+  await ov.animate([{transform: "none"}, {transform: `translate(${dx}px,${dy}px) scale(${t.width / W})`}], {duration: 700, easing: "cubic-bezier(.7,0,.2,1)", ...f}).finished;
+  target.style.opacity = ""; ov.remove(); bloom.remove();
+  pieces.forEach((p, i) => p.animate([{opacity: 0, transform: "translateY(16px)"}, {opacity: 1, transform: "none"}], {duration: 500, delay: i * 60, easing: "cubic-bezier(.2,.8,.2,1)"}).finished.then(() => p.style.opacity = ""));
+  offerLidChoice();
+}
+
+// The strip: usage windows on the left (time left + percent, bar on the first), the Mac's battery + which agent (Claude or Codex) on the right.
+function strip() {
+  const st = box.state; if (!st) return "";
+  const color = p => p >= 90 ? "var(--r)" : p >= 70 ? "var(--y)" : "var(--o)";
+  const agNow = view === "chat" ? ((st.chats || []).find(c => c.id === chatId) ? chatAgent((st.chats || []).find(c => c.id === chatId)) : agent) : agent;
+  const parts = ((agNow === "gemini" ? (st.geminiLimits || []).filter(l => l.kind === "session" || l.kind === "weekly_all") : agNow === "codex" ? st.codexLimits : st.limits) || []).slice(0, 2).map((l, i) => {
+    const left = Math.floor(l.resets / 1000 - Date.now() / 1000), p = left <= 0 && l.resets ? 0 : Math.round(l.percent);
+    const d = Math.floor(left / 86400), h = Math.floor(left % 86400 / 3600), m = Math.floor(left % 3600 / 60);
+    const when = !l.resets || left <= 0 ? (i ? "7d" : "5h") : d > 0 ? `${d}d ${h}h` : h > 0 ? `${h}h ${m}m` : `${m}m`;
+    return `<span>${when}&nbsp; ${p}%${i === 0 ? `<span class="bar"><i style="width:${Math.min(100, p)}%;background:${color(p)}"></i></span>` : ""}</span>`;
+  });
+  const bat = st.battery != null ? `<span>${st.battery}%<span class="batt"><i style="width:${st.battery}%;${st.charging ? "background:var(--g)" : st.battery <= 20 ? "background:var(--r)" : ""}"></i></span></span>` : "";
+  const ag = agNow === "gemini"
+    ? `<svg class="ag" viewBox="0 0 24 24" aria-label="Gemini"><path fill="#8AB4FF" d="M12 0C12.6 6.6 17.4 11.4 24 12 17.4 12.6 12.6 17.4 12 24 11.4 17.4 6.6 12.6 0 12 6.6 11.4 11.4 6.6 12 0Z"/></svg>`
+    : agNow === "codex"
+    ? `<svg class="ag" viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-label="Codex"><rect x="1" y="2" width="14" height="12" rx="3.5"/><path d="M4.5 6.5 6.5 8l-2 1.5M8.5 10h3"/></svg>`
+    : `<svg class="ag" viewBox="0 0 16 16" stroke="#D97857" stroke-width="2" stroke-linecap="round" aria-label="Claude"><path d="M8 1.5v13M1.5 8h13M3.4 3.4l9.2 9.2M12.6 3.4l-9.2 9.2"/></svg>`;
+  return `<span class="sg">${parts.join("")}</span><span class="sg r">${bat}${ag}</span>`;
+}
+
+const picked = {};
+function askHTML(a) {
+  if (a.questions?.length) {
+    const q = a.questions.find(q => !(picked[a.id] || {})[q.question]) || a.questions[0];
+    return `<div class="ask"><b>${esc(q.question)}</b><div class="opts">${q.options.map(o =>
+      `<button class="opt" data-ask="${esc(a.id)}" data-q="${esc(q.question)}" data-pick="${esc(o)}">${esc(o)}</button>`).join("")}</div></div>`;
+  }
+  return `<div class="ask"><b>Allow this?</b><span class="what">${esc(a.what || a.tool)}</span><div class="opts">
+    <button class="opt" data-ask="${esc(a.id)}" data-allow="0">Deny</button><button class="opt f" data-ask="${esc(a.id)}" data-allow="1">Allow</button></div></div>`;
+}
+
+$("lidToast").addEventListener("click", () => { clearTimeout(lidTimer); $("lidToast").classList.remove("in"); });
+// Swipe a chat card left to reveal End.
+let sw = null;
+$("list").addEventListener("touchstart", e => {
+  const row = e.target.closest(".swipe"); if (!row) return;
+  const p = e.touches[0];
+  sw = {row, card: row.querySelector(".card"), x: p.clientX, y: p.clientY, base: swOpen === row.dataset.sw ? -88 : 0, dx: 0, on: null};
+}, {passive: true});
+$("list").addEventListener("touchmove", e => {
+  if (!sw) return;
+  const p = e.touches[0], dx = p.clientX - sw.x, dy = p.clientY - sw.y;
+  if (sw.on === null && Math.abs(dx) + Math.abs(dy) > 8) sw.on = Math.abs(dx) > Math.abs(dy);
+  if (!sw.on) return;
+  e.preventDefault();
+  sw.dx = dx; sw.row.classList.add("drag");
+  sw.card.style.width = `calc(100% - ${-Math.min(0, Math.max(-140, sw.base + dx))}px)`;
+}, {passive: false});
+$("list").addEventListener("touchend", () => {
+  if (!sw) return;
+  if (sw.on) {
+    const open = sw.base + sw.dx < -44;
+    if (swOpen && swOpen !== sw.row.dataset.sw) { const o = document.querySelector(`.swipe[data-sw="${CSS.escape(swOpen)}"] .card`); if (o) o.style.width = ""; }
+    swOpen = open ? sw.row.dataset.sw : null;
+    sw.row.classList.remove("drag");
+    sw.card.style.width = open ? "calc(100% - 88px)" : "";
+    const card = sw.card; card.dataset.moved = "1"; setTimeout(() => delete card.dataset.moved, 350);
+  }
+  sw = null;
+});
+
+document.addEventListener("click", e => {
+  const t = e.target.closest("button"); if (!t || t.dataset.moved) return;
+  if (t.dataset.run) { openRuns.has(t.dataset.run) ? openRuns.delete(t.dataset.run) : openRuns.add(t.dataset.run); render(); return; }
+  if (t.dataset.copy != null) {
+    const done = () => { t.classList.add("done"); t.lastChild.textContent = "Copied"; setTimeout(() => { t.classList.remove("done"); t.lastChild.textContent = "Copy"; }, 1500); };
+    (navigator.clipboard?.writeText(t.dataset.copy) || Promise.reject()).then(done, () => { const a = document.createElement("textarea"); a.value = t.dataset.copy; document.body.append(a); a.select(); document.execCommand("copy"); a.remove(); done(); });
+    return;
+  }
+  if (t.dataset.skip) { send("skip", {id: chatId}); return; }
+  if (t.dataset.endchat) { send("end", {id: t.dataset.endchat}); t.parentNode.remove(); swOpen = null; return; }
+  if (t.dataset.open && swOpen) { swOpen = null; render(); return; }   // a tap closes an open swipe first
+  if (t.dataset.open) { jump = null; openChat(t.dataset.open); render(); }
+  else if (t.dataset.resume) {
+    const busy = agent !== "claude" && (box.state?.chats || []).find(c => c.codex && c.state === "working");
+    const current = agent !== "claude" && (box.state?.chats || []).find(c => c.codex && c.id === t.dataset.resume);
+    if (busy || current) { openChat((busy || current).id); }
+    else { expectChat(); send(agent !== "claude" ? "codexResume" : "resume", {id: t.dataset.resume, folder: t.dataset.folder}); }
+    showPast = false; render();
+  }
+  else if (t.id === "nudgeOn") { $("notify").onclick().then(() => { const i = $("nudgeInfo"); if (i) i.textContent = $("notifyInfo").textContent; }); }
+  else if (t.id === "pastFold") { showPast = !showPast; if (showPast) { box.past = null; send("past", {agent}); } render(); }
+  else if (t.dataset.ask && t.dataset.pick) {
+    const a = (box.state.asks || []).find(a => a.id === t.dataset.ask); if (!a) return;
+    picked[a.id] = {...(picked[a.id] || {}), [t.dataset.q]: t.dataset.pick};
+    if (Object.keys(picked[a.id]).length >= a.questions.length) send("answer", {ask: a.id, allow: true, answers: picked[a.id]});
+    render();
+  }
+  else if (t.dataset.ask) send("answer", {ask: t.dataset.ask, allow: t.dataset.allow === "1"});
+});
+// Swipe from the left edge of a chat to go back to Chats; the list peeks in underneath as you drag.
+const vC = $("vChat"), vL = $("vList");
+vC.addEventListener("touchstart", e => {
+  const p = e.touches[0];
+  if (composing || e.touches.length > 1 || p.clientX > 28) return;
+  edge = {x: p.clientX, y: p.clientY, t: e.timeStamp, dx: 0, v: 0, on: null};
+}, {passive: true});
+vC.addEventListener("touchmove", e => {
+  if (!edge) return;
+  const p = e.touches[0], dx = p.clientX - edge.x, dy = p.clientY - edge.y;
+  if (edge.on === null && Math.abs(dx) + Math.abs(dy) > 8) {
+    edge.on = dx > 0 && Math.abs(dx) > Math.abs(dy);
+    if (!edge.on) { edge = null; return; }
+    vL.classList.remove("hide"); vL.style.zIndex = 0; vC.style.zIndex = 1;
+    vC.style.background = "#08080a"; vC.style.boxShadow = "-12px 0 32px rgba(0,0,0,.5)";
+  }
+  if (!edge.on) return;
+  e.preventDefault();
+  const x = Math.max(0, dx), w = innerWidth;
+  edge.v = (x - edge.dx) / Math.max(1, e.timeStamp - edge.t); edge.t = e.timeStamp; edge.dx = x;
+  vC.style.transform = `translateX(${x}px)`;
+  vL.style.transform = `translateX(${-w * .3 * (1 - x / w)}px)`; vL.style.opacity = .4 + .6 * x / w;
+}, {passive: false});
+const edgeEnd = () => {
+  if (!edge) return;
+  const g = edge; edge = null; if (!g.on) return;
+  const w = innerWidth, go = g.dx > w * .35 || g.v > .5, ease = "cubic-bezier(.2,.8,.2,1)", ms = 280;
+  vC.animate([{transform: `translateX(${g.dx}px)`}, {transform: `translateX(${go ? w : 0}px)`}], {duration: ms, easing: ease});
+  vL.animate([{transform: vL.style.transform, opacity: vL.style.opacity}, {transform: `translateX(${go ? 0 : -w * .3}px)`, opacity: go ? 1 : .4}], {duration: ms, easing: ease});
+  vC.style.transform = `translateX(${go ? w : 0}px)`; vL.style.transform = go ? "" : `translateX(${-w * .3}px)`; vL.style.opacity = go ? "" : .4;
+  setTimeout(() => {
+    for (const el of [vC, vL]) el.style.transform = el.style.opacity = el.style.zIndex = el.style.background = el.style.boxShadow = "";
+    if (go) { edgeDone = true; $("back").onclick(); edgeDone = false; } else if (shownView !== "vList") vL.classList.add("hide");
+  }, ms);
+};
+vC.addEventListener("touchend", edgeEnd); vC.addEventListener("touchcancel", edgeEnd);
+$("shellBar").onclick = () => { shellsOpen = !shellsOpen; render(); };
+$("back").onclick = () => { jump = null; compose(false); view = "list"; leaveChat(); send("close"); render(); };
+// Claude and Codex each get their own home: own chats, own usage, own colour. + starts the one you are in.
+const AG_SVG = {
+  gemini: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#8AB4FF" d="M12 0C12.6 6.6 17.4 11.4 24 12 17.4 12.6 12.6 17.4 12 24 11.4 17.4 6.6 12.6 0 12 6.6 11.4 11.4 6.6 12 0Z"/></svg>',
+  claude: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 1.5v13M1.5 8h13M3.4 3.4l9.2 9.2M12.6 3.4l-9.2 9.2"/></svg>',
+  codex: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="2" width="14" height="12" rx="3.5"/><path d="M4.5 6.5 6.5 8l-2 1.5M8.5 10h3"/></svg>'};
+const AG = {claude: {name: "Claude", sub: "Claude Code", col: "#D97857"}, codex: {name: "Codex", sub: "GPT-6.1 Terra · Medium", col: "#7DB5FF"}, gemini: {name: "Gemini", sub: "Gemini 4 Hydrogen · Medium", col: "#8AB4FF"}};
+const AGENTS = ["claude", "codex", "gemini"];
+let agent = AGENTS.includes(localStorage.agent) ? localStorage.agent : "claude";
+const chatAgent = c => c.agent || (c.codex ? "codex" : "claude");
+const GEM = {hydrogen: "gemini-4-hydrogen-medium", sonnet: "claude-sonnet-5-5-medium"};
+// Gemini mode has two starts (its own Gemini model, or Claude Sonnet on the same plan); the others keep the single + New chat.
+function syncActs() {
+  const g = agent === "gemini", acts = document.querySelector(".acts");
+  acts.classList.toggle("gem", g); $("newSonnet").classList.toggle("hide", !g);
+  $("newChat").textContent = g ? "+ Gemini Hydrogen" : "+ New chat";
+  const A = AG[agent], st = box.state;
+  if (agent === "codex" && st?.codexModel) A.sub = st.codexModel; if (agent === "gemini" && st?.geminiModel) A.sub = st.geminiModel;
+  $("agentPill").querySelector("small").textContent = A.sub;
+}
+function setAgent(a) {
+  if (agent !== a) showPast = false;
+  agent = a; localStorage.agent = a; document.body.classList.toggle("codex", a === "codex"); document.body.classList.toggle("gemini", a === "gemini");
+  const A = AG[a]; if (a === "codex" && box.state?.codexModel) A.sub = box.state.codexModel; if (a === "gemini" && box.state?.geminiModel) A.sub = box.state.geminiModel;
+  $("agentPill").querySelector(".ic").innerHTML = AG_SVG[a]; $("agentPill").querySelector("b").textContent = A.name; $("agentPill").querySelector("small").textContent = A.sub;
+  shownList = ""; swOpen = null; syncActs();
+}
+setAgent(agent);
+let agentBusy = false;
+async function switchAgent(to, x, y) {
+  if (to === agent || agentBusy) return; agentBusy = true;
+  const fx = document.createElement("div"), A = AG[to], R = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 8;
+  if (to === "codex" && box.state?.codexModel) A.sub = box.state.codexModel;
+  if (to === "gemini" && box.state?.geminiModel) A.sub = box.state.geminiModel;
+  fx.className = "agentFx"; fx.style.background = A.col;
+  fx.innerHTML = AG_SVG[to].replace(/#8AB4FF/g, "currentColor") + `<b>${A.name}</b><i>${A.sub}</i>`;
+  document.body.append(fx);
+  const kids = [...fx.children], ease = "cubic-bezier(.7,0,.2,1)", wait = ms => new Promise(r => setTimeout(r, ms));
+  kids.forEach(k => k.style.opacity = 0);
+  await fx.animate([{clipPath: `circle(0px at ${x}px ${y}px)`}, {clipPath: `circle(${R}px at ${x}px ${y}px)`}], {duration: 520, easing: ease, fill: "forwards"}).finished;
+  setAgent(to); send("provider", {n: AGENTS.indexOf(to)}); render();   // swap the home while it is covered
+  kids.forEach((k, i) => k.animate([{opacity: 0, transform: "translateY(16px) scale(.96)"}, {opacity: 1, transform: "none"}], {duration: 360, delay: i * 60, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards"}));
+  await wait(780);
+  kids.forEach(k => k.animate([{opacity: 1}, {opacity: 0, transform: "translateY(-16px)"}], {duration: 240, easing: "ease-in", fill: "forwards"}));
+  const home = $("home"), pieces = [...home.querySelectorAll(".hero > *"), ...[...home.children].filter(e => !e.classList.contains("hero"))];
+  await fx.animate([{clipPath: `circle(${R}px at 50% 0%)`}, {clipPath: "circle(0px at 50% 0%)"}], {duration: 560, delay: 120, easing: ease, fill: "forwards"}).finished.catch(() => {});
+  fx.remove();
+  pieces.forEach((p, i) => p.animate([{opacity: 0, transform: "translateY(16px)"}, {opacity: 1, transform: "none"}], {duration: 420, delay: i * 50, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards"}));
+  agentBusy = false;
+}
+$("agentPill").onclick = () => { const r = $("agentPill").getBoundingClientRect(); switchAgent(AGENTS[(AGENTS.indexOf(agent) + 1) % 3], r.left + r.width / 2, r.top + r.height / 2); };
+$("newChat").onclick = () => {
+  if (agent === "claude") { expectChat(); send("new"); return; }
+  // A Codex turn still running stays the chat (as on the island); otherwise Codex starts fresh.
+  const busy = (box.state?.chats || []).find(c => c.codex && c.state === "working");
+  if (busy) { openChat(busy.id); render(); return; }
+  expectChat(); send("codexNew", agent === "gemini" ? {agent, model: GEM.hydrogen} : {agent});
+};
+$("newSonnet").onclick = () => {
+  const busy = (box.state?.chats || []).find(c => c.codex && c.state === "working");
+  if (busy) { openChat(busy.id); render(); return; }
+  expectChat(); send("codexNew", {agent: "gemini", model: GEM.sonnet});
+};
+let sleepArmed = 0;
+$("sleepMac").onclick = () => {
+  const b = $("sleepMac");
+  if (Date.now() - sleepArmed < 3000) { send("sleep"); sleepArmed = 0; b.textContent = "Going to sleep…"; b.disabled = true; setTimeout(() => { b.textContent = "Put Mac to sleep"; b.disabled = false; }, 15000); return; }
+  sleepArmed = Date.now(); b.textContent = "Tap again to sleep";
+  setTimeout(() => { if (Date.now() - sleepArmed >= 3000 && !b.disabled) b.textContent = "Put Mac to sleep"; }, 3100);
+};
+$("macPill").onclick = () => $("sheet").classList.remove("hide");
+$("sheet").onclick = e => { if (e.target.id === "sheet") $("sheet").classList.add("hide"); };
+$("saver").onclick = () => { send("saver"); $("saverTg").classList.toggle("on"); };
+$("lidListen").onclick = () => pickLid("lidListener", "lidListen");
+$("lidLow").onclick = () => pickLid("lidLowPower", "lidLow");
+$("lidNormal").onclick = () => pickLid("lidNormal", "lidNormal");
+$("lidModeButton").onclick = () => offerLidChoice(true);
+$("awake").onclick = () => { send("awake"); $("awakeTg").classList.toggle("on"); };
+const ta = $("text");
+if (window.visualViewport) visualViewport.onresize = () => document.body.classList.toggle("kb", visualViewport.height < innerHeight - 120);
+// Past 3 lines the reply opens full screen; Close keeps the draft.
+let composing = false;
+function compose(on) {
+  composing = on; $("vChat").classList.toggle("composing", on); ta.style.height = ""; if (!on) ta.oninput();
+  const parts = on ? [document.querySelector(".compHead"), $("replyBox")] : [...$("vChat").children].filter(e => !e.classList.contains("hide"));
+  parts.forEach((e, i) => e.animate([{transform: `translateY(${on ? 32 : -16}px)`, opacity: 0}, {transform: "none", opacity: 1}],
+    {duration: 420, delay: i * 60, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards"}));
+}
+ta.oninput = () => {
+  micIcon();
+  if (composing) return;
+  ta.style.height = "auto";
+  if (ta.scrollHeight > 92 && document.activeElement === ta) return compose(true);
+  ta.style.height = Math.min(ta.scrollHeight, 88) + "px";
+};
+ta.onfocus = () => { if (ta.scrollHeight > 92) compose(true); };
+$("compClose").onclick = () => { ta.blur(); compose(false); };
+$("compSend").onclick = () => { $("send").onclick(); ta.blur(); compose(false); };
+// Keep the screen to the part above the keyboard, so the header never slides under the status bar.
+if (window.visualViewport) {
+  // iOS scrolls the page to "show" the input and reports sizes mid keyboard animation, which left the input mid-screen:
+  // undo that scroll and measure again once the keyboard has settled.
+  const fit = () => {
+    if (scrollY) scrollTo(0, 0);
+    const r = document.documentElement.style; r.setProperty("--vh", visualViewport.height + "px"); r.setProperty("--vt", visualViewport.offsetTop + "px");
+  };
+  const settle = () => { fit(); for (const ms of [100, 300, 600]) setTimeout(fit, ms); };
+  visualViewport.addEventListener("resize", settle); visualViewport.addEventListener("scroll", fit);
+  addEventListener("focusin", settle); addEventListener("focusout", settle); fit();
+}
+$("send").onclick = () => {
+  const text = ta.value.trim(); if ((!text && !photos.length) || !chatId) return;
+  send("send", {id: chatId, text, images: photos.map(p => p.split(",")[1])});
+  sending.push({chat: chatId, text: text || "Photo", at: Date.now(), pics: photos.slice()});
+  if (photos.length) sentPics[(text || "Photo").replace(/\s/g, "")] = photos.slice();
+  photos = []; drawThumbs(); delete drafts[chatId];
+  ta.value = ""; ta.oninput(); render();
+};
+
+// Voice: recorded here, sent as audio over the encrypted channel, Whisper on the Mac turns it into the message.
+const MIC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+const STOP = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>';
+const voice = {state: "idle", rec: null, stream: null, chunks: [], t0: 0, tick: null, downAt: 0, x: 0, cancel: false};
+function micIcon() {
+  const b = $("send"), empty = !ta.value.trim() && !photos.length;
+  const html = voice.state === "locked" ? STOP : voice.state !== "idle" || empty ? MIC : "↑";
+  if (b.innerHTML !== html) b.innerHTML = html;
+  b.setAttribute("aria-label", voice.state === "locked" ? "Stop and send" : empty ? "Hold to talk, or tap to start" : "Send");
+}
+async function voiceStart() {
+  voice.state = "starting"; voice.cancel = false; voice.chunks = [];
+  try {
+    voice.stream = await navigator.mediaDevices.getUserMedia({audio: true});
+  } catch (e) { voice.state = "idle"; micIcon(); sending.push({chat: chatId, text: "Microphone is blocked. Allow it for Island in iPhone Settings", at: Date.now() - 75000, voice: true, n: 1e9}); render(); return; }
+  if (voice.state === "idle") { voice.stream.getTracks().forEach(t => t.stop()); return; }   // let go before the mic opened
+  voice.rec = new MediaRecorder(voice.stream);
+  voice.rec.ondataavailable = e => { if (e.data.size) voice.chunks.push(e.data); };
+  voice.rec.onstop = voiceDone;
+  voice.rec.start();
+  if (voice.state === "starting") voice.state = "hold";
+  voice.t0 = Date.now(); $("recWave").innerHTML = ""; $("replyBox").classList.add("recording");
+  const ctxA = new (window.AudioContext || window.webkitAudioContext)(), an = ctxA.createAnalyser(); an.fftSize = 256;
+  ctxA.createMediaStreamSource(voice.stream).connect(an); const buf = new Uint8Array(an.fftSize); voice.ctxA = ctxA;
+  voice.tick = setInterval(() => {
+    const s = Math.floor((Date.now() - voice.t0) / 1000); $("recTime").textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+    an.getByteTimeDomainData(buf); let peak = 0; for (const v of buf) peak = Math.max(peak, Math.abs(v - 128));
+    const i = document.createElement("i"); i.style.height = Math.max(3, Math.min(24, peak / 2.5)) + "px"; $("recWave").append(i);
+    if ($("recWave").children.length > 90) $("recWave").firstChild.remove();
+    if (s >= 300) voiceStop(true);   // 5 minutes max
+  }, 90);
+  micIcon();
+}
+function voiceStop(keep) {
+  voice.cancel = !keep; clearInterval(voice.tick);
+  $("replyBox").classList.remove("recording", "locked", "cancelling"); $("recTime").textContent = "0:00";
+  const was = voice.state; voice.state = "idle"; micIcon();
+  if (voice.rec && voice.rec.state !== "inactive") voice.rec.stop();
+  else if (was === "starting") return;
+  voice.stream?.getTracks().forEach(t => t.stop()); voice.ctxA?.close().catch(() => {});
+}
+async function voiceDone() {
+  const id = chatId; voice.rec = null;
+  if (voice.cancel || !id || Date.now() - voice.t0 < 400) return;
+  const blob = new Blob(voice.chunks, {type: voice.chunks[0]?.type || "audio/mp4"});
+  const b64 = await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result.split(",")[1]); f.readAsDataURL(blob); });
+  send("send", {id, text: "", audio: b64, ext: blob.type.includes("webm") ? "webm" : "m4a"});
+  sending.push({chat: id, text: "Transcribing…", at: Date.now(), voice: true, n: (box.chat?.messages || []).filter(m => m.k === "me").length});
+  render();
+}
+$("send").addEventListener("pointerdown", e => {
+  if (voice.state === "locked") { e.preventDefault(); voiceStop(true); voice.stopped = Date.now(); return; }
+  if (ta.value.trim() || photos.length || !chatId) return;   // it's the Send button
+  e.preventDefault(); $("send").setPointerCapture(e.pointerId);
+  voice.downAt = Date.now(); voice.x = e.clientX; voiceStart();
+});
+$("send").addEventListener("pointermove", e => {
+  if (voice.state === "hold" || voice.state === "starting") $("replyBox").classList.toggle("cancelling", voice.x - e.clientX > 64);
+});
+$("send").addEventListener("pointerup", () => {
+  if (voice.state !== "hold" && voice.state !== "starting") return;
+  if (Date.now() - voice.downAt < 280) { voice.state = "locked"; $("replyBox").classList.add("locked"); micIcon(); return; }   // tap: keep recording
+  voiceStop(!$("replyBox").classList.contains("cancelling"));
+});
+$("send").addEventListener("pointercancel", () => { if (voice.state === "hold") voiceStop(false); });
+$("recX").onclick = () => voiceStop(false);
+
+// Photos: shrunk on the phone (longest side 1280, JPEG) so they fit the relay.
+let photos = [];
+micIcon();   // after photos exists (calling it earlier threw and left the page black)
+const sentPics = {};   // photos this phone sent, by message text, so the bubble keeps showing them
+const pics = list => list && list.length ? `<span class="pics">${list.map(p => `<img src="${p}" alt="">`).join("")}</span>` : "";
+$("photoBtn").onclick = () => $("photo").click();
+$("photo").onchange = async () => {
+  for (const file of [...$("photo").files].slice(0, 4 - photos.length)) {
+    const img = await createImageBitmap(file);
+    const scale = Math.min(1, 1280 / Math.max(img.width, img.height));
+    const c = document.createElement("canvas"); c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    photos.push(c.toDataURL("image/jpeg", 0.75));
+  }
+  $("photo").value = "";
+  drawThumbs();
+};
+function drawThumbs() {
+  micIcon();
+  $("thumbs").innerHTML = photos.map((p, i) => `<span class="thumb"><button data-thumb="${i}" aria-label="View photo ${i + 1}"><img src="${p}" alt=""></button><button class="x" data-unthumb="${i}" aria-label="Remove photo ${i + 1}">✕</button></span>`).join("");
+}
+// Tap a photo to see it full size; attached ones (not sent yet) can be removed from there or with the ✕.
+let viewing = null;
+function viewPhoto(src, index) {
+  viewing = index; $("viewerImg").src = src; $("viewerRemove").classList.toggle("hide", index == null);
+  $("viewer").classList.remove("hide");
+  $("viewer").animate([{opacity: 0}, {opacity: 1}], {duration: 200, easing: "ease-out"});
+}
+function closeViewer() { $("viewer").classList.add("hide"); $("viewerImg").removeAttribute("src"); viewing = null; }
+$("thumbs").onclick = e => {
+  const x = e.target.closest("[data-unthumb]"), v = e.target.closest("[data-thumb]");
+  if (x) { photos.splice(+x.dataset.unthumb, 1); drawThumbs(); }
+  else if (v) viewPhoto(photos[+v.dataset.thumb], +v.dataset.thumb);
+};
+document.addEventListener("click", e => { if (e.target.matches(".pics img")) viewPhoto(e.target.src, null); });
+$("viewerClose").onclick = closeViewer;
+$("viewerImg").onclick = closeViewer;
+$("viewerRemove").onclick = () => { if (viewing != null) { photos.splice(viewing, 1); drawThumbs(); } closeViewer(); };
+
+// End: tap twice (the first tap arms it for 3 seconds).
+let endArmed = 0;
+$("end").onclick = () => {
+  if (Date.now() - endArmed < 3000) { send("end", {id: chatId}); view = "list"; leaveChat(true); endArmed = 0; $("end").classList.remove("armed"); $("end").textContent = "End"; render(); return; }
+  endArmed = Date.now(); $("end").classList.add("armed"); $("end").textContent = "Tap to end";
+  setTimeout(() => { if (Date.now() - endArmed >= 3000) { $("end").classList.remove("armed"); $("end").textContent = "End"; } }, 3100);
+};
+
+// Notifications: Web Push straight from the Mac. iPhone only allows it from the Home Screen app.
+$("notify").onclick = async () => {
+  try {
+    if (!("serviceWorker" in navigator) || !("PushManager" in window)) { $("notifyInfo").textContent = "Add Island to your Home Screen first, then open it from there"; return; }
+    if (await Notification.requestPermission() !== "granted") { $("notifyInfo").textContent = "Allow notifications for Island in Settings"; return; }
+    const reg = await navigator.serviceWorker.register("sw.js");
+    await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: b64.url(box.state.vapid)});
+    await send("push", {sub: sub.toJSON()});
+    $("notifyInfo").textContent = "On. You should get a test notification now";
+  } catch (e) { $("notifyInfo").textContent = "Couldn't turn on: " + e.message; }
+};
+
+// Live updates from the relay. RTDB streams put/patch events for /ch/<c>/m.
+let es = null;
+function connect() { return;
+  if (es) es.close();
+  es = new EventSource(`${DB}/ch/${pair.c}/m.json`);
+  const onEvent = async ev => {
+    const {path, data} = JSON.parse(ev.data);
+    const parts = path.split("/").filter(Boolean);
+    const sealed = parts.length === 0 ? (data || {}) : {[parts[0]]: data};
+    for (const [name, value] of Object.entries(sealed)) {
+      if (!value) { delete box[name]; continue; }
+      const plain = await open(value);
+      if (plain) box[name] = plain;
+      if (plain && name === "sounds") saveSounds(plain);
+    }
+    chime();
+    render();
+  };
+  es.addEventListener("put", onEvent);
+  es.addEventListener("patch", onEvent);
+}
+
+async function start() { window.demoStart && window.demoStart(); return;
+  if (!pair) return show("vPair");
+  if (!crypto.subtle) { show("vWait"); $("waitTitle").textContent = "Open over https"; $("waitText").textContent = ""; return; }
+  key = await crypto.subtle.importKey("raw", b64.url(pair.k), "AES-GCM", false, ["encrypt", "decrypt"]);
+  render();
+  connect();
+  send("hello");
+  if (chatId) send("open", {id: chatId});
+  if (!localStorage.sndDone) send("sounds");
+}
+
+// The island's sounds (Droplet when a chat is done, Funk when it needs you), played while the app is open.
+// Played through Web Audio, not <audio>: an <audio> element makes iPhone show a Now Playing player on the lock screen.
+// iPhone only lets a page play audio after a tap, so the first tap unlocks the context.
+const ctx = new (window.AudioContext || window.webkitAudioContext)();
+const buffers = {}, SOUNDS = ["done", "ask", "plug", "unplug", "full", "charged", "low"];
+function saveSounds(snd) {
+  for (const k of SOUNDS) if (snd[k]) {
+    try { localStorage["snd" + k[0].toUpperCase() + k.slice(1)] = snd[k]; } catch {}
+  }
+  loadSounds();
+}
+function loadSounds() {
+  for (const k of SOUNDS) {
+    const b64 = localStorage["snd" + k[0].toUpperCase() + k.slice(1)]; if (!b64) continue;
+    const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+    ctx.decodeAudioData(bytes.buffer).then(buf => { buffers[k] = buf; }).catch(() => {});
+  }
+}
+loadSounds();
+document.addEventListener("touchend", function unlock() {
+  ctx.resume(); const src = ctx.createBufferSource(); src.buffer = ctx.createBuffer(1, 1, 22050); src.connect(ctx.destination); src.start();
+  document.removeEventListener("touchend", unlock);
+}, {passive: true});
+function play(k) { if (!buffers[k]) return; ctx.resume(); const src = ctx.createBufferSource(); src.buffer = buffers[k]; src.connect(ctx.destination); src.start(); }
+let lastStates = null;
+function chime() {
+  const st = box.state; if (!st?.chats) return;
+  const asking = new Set((st.asks || []).map(a => a.chat));
+  const now = Object.fromEntries(st.chats.map(c => [c.id, asking.has(c.id) ? "waiting" : c.state]));
+  if (lastStates && document.visibilityState === "visible") {
+    let sound = null;
+    for (const [id, s] of Object.entries(now)) {
+      const was = lastStates[id]; if (!was || was === s) continue;
+      if (s === "waiting") sound = "ask"; else if (was === "working" && s === "idle" && !sound) sound = "done";
+    }
+    if (sound) play(sound);
+  }
+  lastStates = now;
+}
+// iOS closes the stream in the background: reconnect and say hello on return.
+document.addEventListener("visibilitychange", () => {
+  if (!key) return;
+  if (document.visibilityState === "visible") { connect(); send("hello"); if (chatId) send("open", {id: chatId}); if (view === "peek") resumePeek(); }
+  else { if (view === "peek") pausePeek(); send("hidden"); }
+});
+// While a chat is on screen, tell the Mac so it doesn't push that chat's pings.
+setInterval(() => { if (key && chatId && document.visibilityState === "visible") send("here"); }, 20000);
+setInterval(() => { if (box.state) render(); }, 10000);
+window.demoApi = {box, render, openChat, bigAnim, setAgent, getView: () => view, fresh: () => { localStorage.freshSeen = 0; }};
+</script>
+<script src="demo.js"></script>
+<script>start();</script>
+</body>
+</html>
