@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Phone island: screens and motion</title>
+<style>
+:root{--bg:#101114;--card:#1a1b21;--ink:#F4F1EC;--muted:rgba(255,255,255,.62);--line:rgba(255,255,255,.12);--pink:#D97757;--b:#8AB4FF;
+  --ui:ui-rounded,-apple-system,system-ui,sans-serif}
+*{box-sizing:border-box;margin:0}
+@media(min-width:1024px){html{zoom:.8}}
+body{background:var(--bg);color:var(--ink);font:400 16px/1.4 var(--ui);padding:48px 16px 120px}
+.wrap{max-width:1200px;margin:0 auto;display:flex;flex-direction:column;gap:40px}
+h1{font-size:38px;line-height:1;font-weight:700;letter-spacing:-.01em}
+.top p{color:var(--muted);font-size:15px;margin-top:8px;max-width:640px}
+.main{display:grid;grid-template-columns:minmax(0,430px) minmax(0,1fr);gap:40px;align-items:start}
+@media(max-width:900px){.main{grid-template-columns:1fr}}
+.phoneCol{display:flex;flex-direction:column;gap:16px;align-items:center}
+.phone{width:min(100%,398px);aspect-ratio:390/844;border-radius:47px;background:#000;border:8px solid #2b2c33;overflow:hidden;position:relative}
+.phone iframe{width:100%;height:100%;border:0;background:#000;display:block}
+.ctl{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.btn{font:700 15px var(--ui);height:40px;padding:0 24px;border-radius:13px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+.btn.pri{background:var(--pink);border-color:var(--pink);color:#17110e}
+.now{color:var(--muted);font-size:15px;text-align:center}
+.now b{color:var(--ink)}
+.side{display:flex;flex-direction:column;gap:24px}
+.notes{background:var(--card);border-radius:21px;padding:24px;display:flex;flex-direction:column;gap:16px}
+.notes h2,.sc h2{font-size:24px;line-height:1.1;font-weight:700}
+.notes textarea{width:100%;min-height:96px;resize:vertical;padding:16px;border-radius:13px;border:1px solid var(--line);background:var(--bg);color:inherit;font:400 16px/1.4 var(--ui)}
+.notes textarea:focus{outline:3px solid var(--pink);outline-offset:2px}
+.nrow{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.hint{color:var(--muted);font-size:15px}
+.nl{display:flex;flex-direction:column;gap:8px}
+.n{display:grid;grid-template-columns:1fr auto;gap:8px 16px;padding:16px;border-radius:13px;background:var(--bg)}
+.n p{white-space:pre-wrap;font-size:16px}
+.n small{grid-column:1;color:var(--muted);font-size:12px}
+.n button{grid-row:1;grid-column:2;border:0;background:none;color:var(--muted);font:700 15px var(--ui);cursor:pointer;height:32px;padding:0 8px}
+.sc{display:flex;flex-direction:column;gap:16px}
+.grp{display:flex;flex-direction:column;gap:8px}
+.grp h3{font-size:15px;font-weight:700;color:var(--muted)}
+.s{display:flex;flex-direction:column;gap:2px;text-align:left;width:100%;padding:16px;border-radius:13px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;font-family:var(--ui)}
+.s b{font-size:16px}.s span{font-size:15px;color:var(--muted)}
+.s.on{border-color:var(--pink)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>Phone island: screens and motion</h1>
+    <p>This is the real phone page running on pretend Mac data. Tap a scenario to replay it, or tap around inside the phone yourself. Write a note the moment you think of something: it is tagged with the screen you were on and kept even if you close this page.</p>
+  </div>
+  <div class="main">
+    <div class="phoneCol">
+      <div class="phone"><iframe id="f" title="phone island" src="phone.html?s=launch"></iframe></div>
+      <div class="ctl"><button class="btn pri" id="replay">Replay</button></div>
+      <p class="now" id="now"></p>
+    </div>
+    <div class="side">
+      <section class="notes">
+        <h2>Notes</h2>
+        <textarea id="t" placeholder="What would you change? Enter saves, Shift+Enter for a new line."></textarea>
+        <div class="nrow"><button class="btn pri" id="add">Save note</button><span class="hint" id="count"></span></div>
+        <div class="nl" id="nl"></div>
+      </section>
+      <section class="sc" id="sc"></section>
+    </div>
+  </div>
+</div>
+<script>
+const SC=[
+ ["Start up",[
+  ["launch","First launch","Connecting, then Click Allow, then the list slides in with the intro."],
+  ["list","Chat list","Home tiles, usage bars, chat cards with their state dots."],
+  ["codex","Codex tab","The agent switch and the blue Codex colours."],
+  ["past","Past chats","Fold opens and the list loads from the Mac."]]],
+ ["Inside a chat",[
+  ["chat","Open a chat","The slide into a chat and the messages rising in."],
+  ["stream","Send a reply","Your message, a tool run folding, then Claude answering."],
+  ["ask","Claude asks you","The question card with option buttons."]]],
+ ["Mac alerts",[
+  ["lid","Lid closes","Full-screen toast, then the lid mode sheet."],
+  ["lidopen","Lid opens","The reverse toast."],
+  ["plug","Plugged in","Charging toast with its sound."],
+  ["unplug","Unplugged","Unplug toast."],
+  ["full","Remove the charger","Charged enough at 80%."],
+  ["charged","Fully charged","100% toast."],
+  ["low","Low battery","Please charge now at 20%."],
+  ["refresh","5-hour limit refreshed","The ring and wave celebration."]]],
+ ["Other screens",[
+  ["peek","Mac Peek","The screen mirror screen (no live image here)."],
+  ["asleep","Mac asleep","The offline note and disabled New chat."],
+  ["offline","Can't reach the Mac","Stale state note."]]]];
+const f=document.getElementById("f"),sc=document.getElementById("sc"),nowEl=document.getElementById("now");
+let cur="launch",name="First launch";
+sc.innerHTML=SC.map(([g,items])=>`<div class="grp"><h3>${g}</h3>${items.map(([k,t,d])=>`<button class="s" data-k="${k}" data-t="${t}"><b>${t}</b><span>${d}</span></button>`).join("")}</div>`).join("");
+function play(k,t){cur=k;name=t;f.src="phone.html?s="+k+"&r="+Date.now();
+  document.querySelectorAll(".s").forEach(b=>b.classList.toggle("on",b.dataset.k===k));
+  nowEl.innerHTML="Playing: <b>"+t+"</b>"}
+sc.onclick=e=>{const b=e.target.closest(".s");if(b)play(b.dataset.k,b.dataset.t)};
+document.getElementById("replay").onclick=()=>play(cur,name);
+play("launch","First launch");
+// notes: saved in this browser, tagged with the scenario, mirrored into the submit box
+const KEY="islandPhoneNotes",nl=document.getElementById("nl"),t=document.getElementById("t");
+let notes=JSON.parse(localStorage.getItem(KEY)||"[]");
+const esc=s=>s.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+function draw(){
+  nl.innerHTML=notes.map((n,i)=>`<div class="n"><p>${esc(n.text)}</p><button data-i="${i}" aria-label="Delete note">Delete</button><small>${esc(n.screen)} · ${new Date(n.at).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}</small></div>`).join("");
+  document.getElementById("count").textContent=notes.length?notes.length+" saved":"Nothing saved yet";
+  localStorage.setItem(KEY,JSON.stringify(notes));
+  const box=document.getElementById("tlwNote");
+  if(box){box.value=notes.map((n,i)=>`${i+1}. [${n.screen}] ${n.text}`).join("\n");box.dispatchEvent(new Event("input"))}
+}
+function add(){const v=t.value.trim();if(!v)return;notes.unshift({text:v,screen:name,at:Date.now()});t.value="";draw()}
+document.getElementById("add").onclick=add;
+t.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();add()}});
+nl.onclick=e=>{const b=e.target.closest("button[data-i]");if(b){notes.splice(+b.dataset.i,1);draw()}};
+window.TLW_CONFIDENCE={score:7,holds:"Data is pretend, and the Mac Peek image, voice recording, photos and push notifications are not simulated.",next:"Send me your notes and I will work through them one by one."};
+</script>
+<script src="/tlw.js"></script>
+<script>draw();</script>
+</body>
+</html>
