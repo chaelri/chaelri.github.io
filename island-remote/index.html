@@ -77,7 +77,15 @@ html{-webkit-text-size-adjust:100%}
 .msub{font-size:12px;color:var(--t2);display:flex;align-items:center;gap:8px}
 .msub i{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.4)}
 .msub i.ok{background:var(--g)}.msub i.warn{background:var(--y)}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stats{display:flex;flex-direction:column;gap:8px}
+.hero{position:relative}
+.heroPeek{position:absolute;right:0;top:0;width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.12);display:grid;place-items:center;color:#fff}
+.mcard{background:#17181c;border-radius:21px;padding:16px;display:flex;flex-direction:column;gap:8px}
+.mh{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700}.mh span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mh svg{width:16px;height:16px;flex:none;color:var(--o)}
+.plus{width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.12);display:grid;place-items:center;font-size:20px;line-height:1;color:#fff;flex:none}
+.plus:disabled{opacity:.4}
+.wr{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--t2)}.wr em{font-style:normal;width:32px}.wr .bar{display:block;flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,.14);overflow:hidden}.wr .bar i{display:block;height:100%;border-radius:2px}.wr b{color:#fff;width:32px;text-align:right}.wr u{text-decoration:none;width:56px;text-align:right}
 /* Claude and Codex are two separate homes; the switch wipes the screen into the other one */
 body.codex{--o:#7DB5FF;background:radial-gradient(80% 40% at 50% 0%,rgba(125,181,255,.14),transparent 70%),#08080a}
 body.gemini{--o:#8AB4FF;background:radial-gradient(80% 40% at 50% 0%,rgba(138,180,255,.14),transparent 70%),#08080a}
@@ -111,7 +119,7 @@ body.gemini{--o:#8AB4FF;background:radial-gradient(80% 40% at 50% 0%,rgba(138,18
 .lidToast .lap .lid i{background:#D97857}   /* the announcement screen is fully lit, not a 35% tint */
 .lap .base{position:absolute;left:10px;top:91px;width:100px;height:7.5px;border-radius:4px;background:#fff}
 .heroMac.warn .lap .lid i{visibility:hidden}
-#heroMac{display:block;width:96px;height:96px}
+#heroMac{display:block;width:72px;height:72px}
 .st svg.bat{display:block;width:40px;height:20px;overflow:visible}
 .introMac{position:fixed;z-index:30;pointer-events:none}
 .introBloom{position:fixed;z-index:29;left:50%;top:45%;width:480px;height:480px;margin:-240px 0 0 -240px;border-radius:50%;pointer-events:none;
@@ -347,6 +355,7 @@ body.gemini{--o:#8AB4FF;background:radial-gradient(80% 40% at 50% 0%,rgba(138,18
 <section id="vList" class="screen hide">
   <div class="home" id="home">
     <div class="hero">
+      <button class="heroPeek" id="peekQuick" aria-label="Screen Peek"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M12 15l5 6H7z" fill="currentColor"/></svg></button>
       <button class="heroMac" id="macPill" aria-label="Mac"><span id="heroMac"></span></button>
       <div class="mname" id="macName">MacBook Pro</div>
       <div class="msub"><i id="macDot"></i><span id="macSub"></span></div>
@@ -355,10 +364,6 @@ body.gemini{--o:#8AB4FF;background:radial-gradient(80% 40% at 50% 0%,rgba(138,18
     </div>
     <p class="offNote hide" id="offNote"></p>
     <div class="stats" id="stats"></div>
-    <div class="acts">
-      <button class="act" id="peekQuick" aria-label="Screen Peek"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M12 15l5 6H7z" fill="currentColor"/></svg>Peek</button>
-      <button class="act pri" id="newChat" aria-label="New chat">+ New chat</button><button class="act sec hide" id="newSonnet" aria-label="New chat with Claude Sonnet">+ Claude Sonnet</button>
-    </div>
     <h2 class="lh">Chats</h2>
     <div class="list" id="list"></div>
   </div>
@@ -591,14 +596,13 @@ function render() {
   const stale = st.sleep || (st.at && Date.now() - st.at > 90 * 1000);
   $("offNote").classList.toggle("hide", !stale);
   $("offNote").textContent = st.sleep ? "Mac is asleep. Open the lid to start or reply to chats." : "Can't reach the Mac. Check that it's awake and online.";
-  $("newChat").disabled = !!stale;
   // Laptop icon; the corner dot says Always On (green) or offline (yellow).
   $("macPill").className = "heroMac " + (stale ? "warn" : st.awake ? "ok" : "");
   $("macPill").classList.toggle("closed", !!st.clam && !stale);
   setLid($("heroMac").firstChild, !!st.clam && !stale, lastClam !== null);
   $("macDot").className = stale ? "warn" : st.awake ? "ok" : "";
   $("macSub").textContent = stale ? (st.sleep ? "Asleep" : "Offline")
-    : [st.awake ? "Always On" : "", st.clam ? "lid closed" : "lid open", st.charging ? "charging" : ""].filter(Boolean).join(" · ");
+    : [st.awake ? "Always On" : "", st.clam ? "lid closed" : "lid open", st.charging ? "charging" : "", st.battery != null ? st.battery + "%" : ""].filter(Boolean).join(" · ");
   const modes = {unselected:"Choose a mode", normal:"Normal mode", lowpower:"Low Power Mode", listener: st.listenerPending ? "Waiting for tasks" : "Close apps + listen"};
   $("lidModeButton").classList.toggle("hide", !st.clam || stale);
   $("lidModeButton").textContent = (modes[st.lidMode] || modes.unselected) + " · Change";
@@ -900,33 +904,27 @@ function workLine() {
   $("workText").textContent = `${VERBS[Math.trunc(start) % VERBS.length]}… (${parts.join(" · ")})`;
 }
 setInterval(() => { if (view === "chat") workLine(); }, 1000);
-// Chats home: battery + the two usage windows as tiles under the Mac.
+// Chats home: one card per model with its usage windows and its own + to start a chat.
 function stats() {
   const st = box.state; if (!st) return;
-  const color = p => p >= 90 ? "var(--r)" : p >= 70 ? "var(--y)" : "var(--o)";
-  const tile = (l, v, p, c, sub) => `<div class="st"><small>${l}</small><b>${v}</b><span class="bar"><i style="width:${Math.min(100, p)}%;background:${c}"></i></span><small>${sub}</small></div>`;
-  // Battery uses the battery drawing from the charging toast (green + bolt when charging, red at 20% or less).
-  let h = "";
-  if (st.battery != null) {
-    const w = Math.max(1, 14 * Math.min(100, st.battery) / 100), col = st.charging ? "var(--g)" : st.battery <= 20 ? "var(--r)" : "#fff";
-    h = `<div class="st"><small>Battery</small><b>${st.battery}%</b><svg class="bat" viewBox="2 7 21 10" fill="none" aria-hidden="true"><rect x="2.6" y="7.6" width="17.4" height="8.8" rx="2.2" stroke="#fff" stroke-width="1.2"/><rect x="21" y="10" width="1.5" height="4" rx=".75" fill="#fff"/><rect x="4" y="9" width="${w}" height="6" rx="1" style="fill:${col}"/>`
-      + (st.charging ? `<path d="M12 8.6 8.6 12.6h2.6l-.8 2.8 3.4-4h-2.6z" fill="#fff" stroke="#1d1d21" stroke-width=".7" stroke-linejoin="round"/>` : "") + `</svg><small>${st.charging ? "charging" : "on battery"}</small></div>`;
-  }
-  const gl = k => (st.geminiLimits || []).find(l => l.kind === k);
-  const mine = agent === "gemini" ? [gl("session"), gl("weekly_all")].filter(Boolean) : (agent === "codex" ? st.codexLimits : st.limits) || [];
-  const extra = agent === "gemini" ? [["Claude 5h", gl("session2"), "5h"], ["Claude wk", gl("weekly2"), "7d"]] : [];
-  mine.slice(0, 2).forEach((l, i) => {
+  const stale = !!(st.sleep || (st.at && Date.now() - st.at > 90 * 1000));
+  const color = (p, base) => p >= 90 ? "var(--r)" : p >= 70 ? "var(--y)" : base;
+  const row = (name, l, i, base) => {
+    if (!l) return "";
     const left = Math.floor(l.resets / 1000 - Date.now() / 1000), p = left <= 0 && l.resets ? 0 : Math.round(l.percent);
     const d = Math.floor(left / 86400), hr = Math.floor(left % 86400 / 3600), m = Math.floor(left % 3600 / 60);
     const when = !l.resets || left <= 0 ? (i ? "7d" : "5h") : d > 0 ? `${d}d ${hr}h` : hr > 0 ? `${hr}h ${m}m` : `${m}m`;
-    h += tile(agent === "gemini" ? (i ? "Gemini wk" : "Gemini 5h") : i ? "Week" : "Session", p + "%", p, color(p), when);
-  });
-  // The Gemini plan also meters Claude and GPT models in their own windows.
-  for (const [name, l, dflt] of extra) {
-    if (!l) continue;
-    const left = Math.floor(l.resets / 1000 - Date.now() / 1000), p = left <= 0 && l.resets ? 0 : Math.round(l.percent);
-    const d = Math.floor(left / 86400), hr = Math.floor(left % 86400 / 3600), m = Math.floor(left % 3600 / 60);
-    h += tile(name, p + "%", p, color(p), !l.resets || left <= 0 ? dflt : d > 0 ? `${d}d ${hr}h` : hr > 0 ? `${hr}h ${m}m` : `${m}m`);
+    return `<div class="wr"><em>${name}</em><span class="bar"><i style="width:${Math.max(p, 3)}%;background:${color(p, base)}"></i></span><b>${p}%</b><u>${when}</u></div>`;
+  };
+  const card = (svg, title, rows, model) => `<div class="mcard"><div class="mh">${svg}<span>${esc(title)}</span><button class="plus" data-new="${model}" aria-label="New chat with ${esc(title)}"${stale ? " disabled" : ""}>+</button></div>${rows}</div>`;
+  const gl = k => (st.geminiLimits || []).find(l => l.kind === k);
+  let h = "";
+  if (agent === "gemini") {
+    h += card(AG_SVG.gemini, "Gemini 4 Hydrogen", row("5h", gl("session"), 0, "#8AB4FF") + row("Week", gl("weekly_all"), 1, "#8AB4FF"), "gem-hydrogen");
+    h += card(AG_SVG.claude.replace("currentColor", "#D97857"), "Claude Sonnet 5.5", row("5h", gl("session2"), 0, "#D97857") + row("Week", gl("weekly2"), 1, "#D97857"), "gem-sonnet");
+  } else {
+    const ls = ((agent === "codex" ? st.codexLimits : st.limits) || []).slice(0, 2);
+    h += card(AG_SVG[agent], agent === "codex" ? (st.codexModel || "Codex") : "Claude Code", ls.map((l, i) => row(i ? "Week" : "5h", l, i, "var(--o)")).join(""), agent);
   }
   if ($("stats").innerHTML !== h) $("stats").innerHTML = h;
 }
@@ -945,7 +943,7 @@ function setLid(w, shut, anim = true) {
     return lid.animate([{transform: down}, {transform: "translateY(2.5px) " + down}, {transform: down}], {duration: 240, easing: "ease-out", ...f}).finished;
   });
 }
-$("heroMac").innerHTML = macHTML();
+$("heroMac").innerHTML = macHTML(72);
 // Intro on app open: the laptop appears open and lit in the middle; if the Mac's lid is closed the lid folds down,
 // then it settles into the chats-page laptop and the rest rises in. It never opens and then closes.
 async function intro() {
@@ -1117,11 +1115,7 @@ const AGENTS = ["claude", "codex", "gemini"];
 let agent = AGENTS.includes(localStorage.agent) ? localStorage.agent : "claude";
 const chatAgent = c => c.agent || (c.codex ? "codex" : "claude");
 const GEM = {hydrogen: "gemini-4-hydrogen-medium", sonnet: "claude-sonnet-5-5-medium"};
-// Gemini mode has two starts (its own Gemini model, or Claude Sonnet on the same plan); the others keep the single + New chat.
 function syncActs() {
-  const g = agent === "gemini", acts = document.querySelector(".acts");
-  acts.classList.toggle("gem", g); $("newSonnet").classList.toggle("hide", !g);
-  $("newChat").textContent = g ? "+ Gemini Hydrogen" : "+ New chat";
   const A = AG[agent], st = box.state;
   if (agent === "codex" && st?.codexModel) A.sub = st.codexModel; if (agent === "gemini" && st?.geminiModel) A.sub = st.geminiModel;
   $("agentPill").querySelector("small").textContent = A.sub;
@@ -1157,18 +1151,14 @@ async function switchAgent(to, x, y) {
   agentBusy = false;
 }
 $("agentPill").onclick = () => { const r = $("agentPill").getBoundingClientRect(); switchAgent(AGENTS[(AGENTS.indexOf(agent) + 1) % 3], r.left + r.width / 2, r.top + r.height / 2); };
-$("newChat").onclick = () => {
-  if (agent === "claude") { expectChat(); send("new"); return; }
-  // A Codex turn still running stays the chat (as on the island); otherwise Codex starts fresh.
+function startChat(m) {
+  if (m === "claude") { expectChat(); send("new"); return; }
+  // A Codex or Gemini turn still running stays the chat (as on the island); otherwise a fresh one starts.
   const busy = (box.state?.chats || []).find(c => c.codex && c.state === "working");
   if (busy) { openChat(busy.id); render(); return; }
-  expectChat(); send("codexNew", agent === "gemini" ? {agent, model: GEM.hydrogen} : {agent});
-};
-$("newSonnet").onclick = () => {
-  const busy = (box.state?.chats || []).find(c => c.codex && c.state === "working");
-  if (busy) { openChat(busy.id); render(); return; }
-  expectChat(); send("codexNew", {agent: "gemini", model: GEM.sonnet});
-};
+  expectChat(); send("codexNew", m === "codex" ? {agent: "codex"} : {agent: "gemini", model: m === "gem-sonnet" ? GEM.sonnet : GEM.hydrogen});
+}
+$("stats").onclick = e => { const b = e.target.closest("[data-new]"); if (b && !b.disabled) startChat(b.dataset.new); };
 let sleepArmed = 0;
 $("sleepMac").onclick = () => {
   const b = $("sleepMac");
