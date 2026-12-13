@@ -5004,16 +5004,19 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         guard let targetId = chatId ?? model.codexChat?.id,
               let idx = model.externalIndex(targetId),
               model.externalProcesses[targetId] == nil,
-              let next = model.externalChats[idx].queue.first else { return }
+              !model.externalChats[idx].queue.isEmpty else { return }
+        let batch = model.externalChats[idx].queue
+        let combinedText = batch.map(\.text).filter { !$0.isEmpty }.joined(separator: "\n\n")
+        let combinedImages = batch.flatMap(\.images)
         let session = model.externalChats[idx].chat
         let chatProvider = model.externalChats[idx].provider
-        if chatProvider == 2 { startNextGeminiTurn(session: session, next: next); return }
+        if chatProvider == 2 { startNextGeminiTurn(session: session, batch: batch, combinedText: combinedText, combinedImages: combinedImages); return }
         let serviceTier = model.codexFast ? "fast" : "default"
         var arguments = ["-c", "model=\"\(CodexCLI.model)\"", "-c", "model_reasoning_effort=\"medium\"", "-c", "service_tier=\"\(serviceTier)\"", "exec"]
         if model.externalChats[idx].thread != nil { arguments.append("resume") }
         arguments.append("--dangerously-bypass-approvals-and-sandbox")
         arguments.append("--json")
-        for image in next.images { arguments += ["--image", image] }
+        for image in combinedImages { arguments += ["--image", image] }
         if let thread = model.externalChats[idx].thread { arguments.append(thread) }
         arguments.append("--")
         arguments.append("-")
@@ -5030,16 +5033,16 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             model.failed = true
             return
         }
-        model.externalChats[idx].queue.removeFirst()
+        model.externalChats[idx].queue.removeAll()
         model.failed = false
         model.externalProcesses[targetId] = child
         model.externalPids[targetId, default: []].append(Int(child.processIdentifier))
         model.externalInterrupted.remove(targetId)
         model.externalStarted[targetId] = Date()
-        renameExternalIfNew(targetId, from: next.text)
-        addCodexMessage(.me, next.text.isEmpty ? "Image" : next.text, images: next.images, to: targetId)
+        renameExternalIfNew(targetId, from: batch[0].text)
+        for item in batch { addCodexMessage(.me, item.text.isEmpty ? "Image" : item.text, images: item.images, to: targetId) }
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            try? input.fileHandleForWriting.write(contentsOf: Data(next.text.utf8))
+            try? input.fileHandleForWriting.write(contentsOf: Data(combinedText.utf8))
             try? input.fileHandleForWriting.close()
             var buffer = Data()
             var sawResult = false
@@ -5076,19 +5079,19 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     // One `agy -p` run per turn; the conversation id from the first turn resumes the thread.
-    func startNextGeminiTurn(session: Viewing, next: Message) {
+    func startNextGeminiTurn(session: Viewing, batch: [Message], combinedText: String, combinedImages: [String]) {
         let targetId = session.id
         guard let idx = model.externalIndex(targetId) else { return }
         guard AgyCLI.executable != nil else {
-            model.externalChats[idx].queue.removeFirst()
+            model.externalChats[idx].queue.removeAll()
             addCodexMessage(.failed, "Antigravity CLI isn't installed. Terminal is opening to install it and sign you in.", to: targetId)
             launchAgySetup()
             return
         }
         var arguments = ["--model", AgyCLI.model, "--dangerously-skip-permissions", "--output-format", "stream-json"]
         if let thread = model.externalChats[idx].thread { arguments += ["--conversation", thread] }
-        var prompt = next.text
-        for image in next.images { prompt += "\n[image: \(image)]" }
+        var prompt = combinedText
+        for image in combinedImages { prompt += "\n[image: \(image)]" }
         arguments += ["-p", prompt]
         let output = Pipe()
         guard let child = AgyCLI.process(arguments) else { model.failed = true; return }
@@ -5096,14 +5099,14 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         child.standardOutput = output
         child.standardError = FileHandle.nullDevice
         do { try child.run() } catch { model.failed = true; return }
-        model.externalChats[idx].queue.removeFirst()
+        model.externalChats[idx].queue.removeAll()
         model.failed = false
         model.externalProcesses[targetId] = child
         model.externalPids[targetId, default: []].append(Int(child.processIdentifier))
         model.externalInterrupted.remove(targetId)
         model.externalStarted[targetId] = Date()
-        renameExternalIfNew(targetId, from: next.text)
-        addCodexMessage(.me, next.text.isEmpty ? "Image" : next.text, images: next.images, to: targetId)
+        renameExternalIfNew(targetId, from: batch[0].text)
+        for item in batch { addCodexMessage(.me, item.text.isEmpty ? "Image" : item.text, images: item.images, to: targetId) }
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             var buffer = Data()
             var raw = ""
