@@ -854,25 +854,32 @@ struct Live: Decodable {
 // Claude Code runs each Bash command in a shell that sources its snapshot. Ones older than
 // 10s count, so a quick command does not flash a note.
 struct ShellJob: Decodable, Hashable { let cmd: String; let secs: Int }
-func runningShells() -> [Int: [ShellJob]] {
+func runningShells(extraPids: Set<Int> = []) -> [Int: [ShellJob]] {
     let ps = Process(), out = Pipe()
     ps.executableURL = URL(fileURLWithPath: "/bin/ps")
     ps.arguments = ["-Ao", "ppid=,etime=,command="]
     ps.standardOutput = out
     guard (try? ps.run()) != nil else { return [:] }
     var jobs: [Int: [ShellJob]] = [:]
-    for line in String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self).split(separator: "\n")
-    where line.contains("/.claude/shell-snapshots/") {
+    let shellPrefixes = ["zsh -c ", "/bin/zsh -c ", "bash -c ", "/bin/bash -c ", "sh -c ", "/bin/sh -c "]
+    for line in String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self).split(separator: "\n") {
+        let isClaude = line.contains("/.claude/shell-snapshots/")
         let parts = line.split(separator: " ", maxSplits: 2)
         guard parts.count == 3, let parent = Int(parts[0]), !parts[1].hasPrefix("00:0") else { continue }
+        var cmd = String(parts[2])
+        if isClaude {
+            // The command itself sits in eval '...' < /dev/null
+            if let a = cmd.range(of: "eval '"), let b = cmd.range(of: "' < /dev/null", options: .backwards), a.upperBound <= b.lowerBound {
+                cmd = String(cmd[a.upperBound..<b.lowerBound]).replacingOccurrences(of: "'\"'\"'", with: "'")
+            }
+        } else if extraPids.contains(parent), let prefix = shellPrefixes.first(where: { cmd.hasPrefix($0) }) {
+            cmd = String(cmd.dropFirst(prefix.count))
+        } else {
+            continue
+        }
         // etime is [[dd-]hh:]mm:ss
         let dayed = parts[1].split(separator: "-"), days = dayed.count == 2 ? Int(dayed[0]) ?? 0 : 0
         let secs = days * 86400 + (dayed.last ?? "").split(separator: ":").reduce(0) { $0 * 60 + (Int($1) ?? 0) }
-        // The command itself sits in eval '...' < /dev/null
-        var cmd = String(parts[2])
-        if let a = cmd.range(of: "eval '"), let b = cmd.range(of: "' < /dev/null", options: .backwards), a.upperBound <= b.lowerBound {
-            cmd = String(cmd[a.upperBound..<b.lowerBound]).replacingOccurrences(of: "'\"'\"'", with: "'")
-        }
         jobs[parent, default: []].append(ShellJob(cmd: cmd, secs: secs))
     }
     return jobs
@@ -2254,6 +2261,7 @@ final class Coding: ObservableObject {
     @Published var fieldHeight: CGFloat = 34
     @Published var outbox: [Sent] = []   // shown at once, until the transcript has it
     @Published var shellsOpen = false   // the shells line is expanded into one row per shell
+    @Published var externalShells: [String: [ShellJob]] = [:]   // running background shells for Codex / Gemini chats
     var drafts: [String: (text: String, images: [String])] = [:]   // unsent text per chat, kept while you look at another one
     // Park the box's text under the chat it belongs to and bring back what was typed for the next one.
     func switchDraft(from old: String?, to new: String?) {
@@ -2581,7 +2589,9 @@ struct Sidebar: View {
                         let waitingTlw = tlwPage(for: pids) != nil
                         let busy = model.externalStarted[ext.id] != nil && !waitingTlw
                         let isSonnet = ext.modelId?.hasPrefix("claude") == true
-                        row(id: ext.id, title: ext.chat.name, detail: waitingTlw ? "Waiting" : busy ? "Thinking" : "Idle",
+                        let base = waitingTlw ? "Waiting" : busy ? "Thinking" : "Idle"
+                        let shellCount = model.externalShells[ext.id]?.count ?? 0
+                        row(id: ext.id, title: ext.chat.name, detail: shellCount > 0 ? base + " · " + shellNote(shellCount) : base,
                             selected: model.viewing?.id == ext.id, provider: ext.provider, sonnet: isSonnet) {
                             open(ext.chat)
                         }
@@ -2872,8 +2882,9 @@ struct ChatView: View {
                 .font(term(12))
                 .frame(height: 20)
             }
-            if let live = model.live.first(where: { $0.id == session.id }), let n = live.shells {
-                ShellsLine(count: n, jobs: live.jobs ?? [], open: $model.shellsOpen)
+            let jobs = model.live.first(where: { $0.id == session.id })?.jobs ?? model.externalShells[session.id] ?? []
+            if !jobs.isEmpty {
+                ShellsLine(count: jobs.count, jobs: jobs, open: $model.shellsOpen)
             }
             // A tlw page is up: open it here on the Mac (the phone gets the same bar with its Wi-Fi link).
             if let page = tlw, let here = URL(string: page.url.replacingOccurrences(of: #"//[0-9.]+:"#, with: "//127.0.0.1:", options: .regularExpression)) {
@@ -4844,9 +4855,11 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let gemini = ext.provider == 2
             let isSonnet = gemini && (ext.modelId?.hasPrefix("claude") == true)
             let who = gemini ? (isSonnet ? "Claude Sonnet" : "Gemini Hydrogen") : "Codex"
+            let jobs = model.externalShells[s.id] ?? []
             return ["id": s.id, "name": codexName(ext), "state": tlw != nil ? "waiting" : busy ? "working" : "idle",
                     "detail": tlw != nil ? "Waiting for your pick" : busy ? "\(who) is working" : ext.messages.isEmpty ? "\(who) · say something" : who,
-                    "shells": 0, "ctx": 0, "codex": true,
+                    "shells": jobs.count, "jobs": jobs.map { ["age": shellAge($0.secs), "what": shellSummary($0.cmd), "cmd": $0.cmd] },
+                    "ctx": 0, "codex": true,
                     "agent": gemini ? "gemini" : "codex",
                     "sonnet": isSonnet,
                     "tlw": tlw?.url ?? "", "tlwTitle": tlw?.title ?? ""]
@@ -5501,7 +5514,16 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         for session in running where Headless.shared.owns([session.pid]) != nil && files.fileExists(atPath: transcriptPath(session)) {
             Headless.shared.remember(session.pid, session.sessionId)
         }
-        let shells = runningShells()
+        let externalPidSet = Set(model.externalPids.values.flatMap { $0 } + model.externalProcesses.values.map { Int($0.processIdentifier) })
+        let shells = runningShells(extraPids: externalPidSet)
+        var extShells: [String: [ShellJob]] = [:]
+        for ext in model.externalChats {
+            var pids = model.externalPids[ext.id] ?? []
+            if let p = model.externalProcesses[ext.id] { pids.append(Int(p.processIdentifier)) }
+            let jobs = Set(pids).flatMap { shells[$0] ?? [] }.sorted { $0.secs > $1.secs }
+            if !jobs.isEmpty { extShells[ext.id] = jobs }
+        }
+        model.externalShells = extShells
         model.live = running.sorted { $0.startedAt < $1.startedAt }.map { session in
             let path = transcriptPath(session)
             var info = known[session.sessionId] ?? (ancestry(session.pid), "", .distantPast)
