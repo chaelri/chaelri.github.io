@@ -75,8 +75,12 @@ html{-webkit-text-size-adjust:100%}
 .heroMac{display:block;padding:8px 0 0}
 .mname{font-size:24px;font-weight:700;line-height:1.1}
 .msub{font-size:12px;color:var(--t2);display:flex;align-items:center;gap:8px}
-.msub i{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.4)}
 .msub i.ok{background:var(--g)}.msub i.warn{background:var(--y)}
+#macDot{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.4)}
+.batHero{display:inline-flex;align-items:center;gap:8px;color:#fff;font-size:15px;font-weight:700;line-height:1}
+.batIco{width:24px;height:13px;border:1.5px solid #fff;border-radius:4px;padding:2px;position:relative;display:flex;align-items:center;flex:none}
+.batIco::after{content:"";position:absolute;right:-4px;top:3px;width:2px;height:5px;border-radius:0 2px 2px 0;background:#fff}
+.batFill{display:block;height:100%;border-radius:2px}
 .stats{display:flex;flex-direction:column;gap:8px}
 .hero{position:relative}
 .heroPeek{position:absolute;right:0;top:0;width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.12);display:grid;place-items:center;color:#fff}
@@ -601,9 +605,17 @@ function render() {
   $("macPill").className = "heroMac " + (stale ? "warn" : st.awake ? "ok" : "");
   $("macPill").classList.toggle("closed", !!st.clam && !stale);
   setLid($("heroMac").firstChild, !!st.clam && !stale, lastClam !== null);
-  $("macDot").className = stale ? "warn" : st.awake ? "ok" : "";
-  $("macSub").textContent = stale ? (st.sleep ? "Asleep" : "Offline")
-    : [st.awake ? "Always On" : "", st.clam ? "lid closed" : "lid open", st.charging ? "charging" : "", st.battery != null ? st.battery + "%" : ""].filter(Boolean).join(" · ");
+  $("macDot").className = stale ? "warn" : "hide";
+  if (stale) {
+    $("macSub").textContent = st.sleep ? "Asleep" : "Offline";
+  } else if (st.battery != null) {
+    const pct = Math.max(0, Math.min(100, +st.battery || 0));
+    const fill = st.charging ? "var(--g)" : pct <= 20 ? "var(--r)" : pct <= 49 ? "var(--y)" : "var(--g)";
+    const bolt = st.charging ? `<svg width="12" height="12" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg>` : "";
+    $("macSub").innerHTML = `<span class="batHero"><span class="batIco"><span class="batFill" style="width:${pct}%;background:${fill}"></span></span><span>${pct}%</span>${bolt}</span>`;
+  } else {
+    $("macSub").textContent = "";
+  }
   const modes = {unselected:"Choose a mode", normal:"Normal mode", lowpower:"Low Power Mode", listener: st.listenerPending ? "Waiting for tasks" : "Close apps + listen"};
   $("lidModeButton").classList.toggle("hide", !st.clam || stale);
   $("lidModeButton").textContent = (modes[st.lidMode] || modes.unselected) + " · Change";
