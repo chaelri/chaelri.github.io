@@ -2262,6 +2262,7 @@ final class Coding: ObservableObject {
     @Published var outbox: [Sent] = []   // shown at once, until the transcript has it
     @Published var shellsOpen = false   // the shells line is expanded into one row per shell
     @Published var externalShells: [String: [ShellJob]] = [:]   // running background shells for Codex / Gemini chats
+    @Published var externalDetail: [String: String] = [:]   // live active tool/command label for the working line
     var drafts: [String: (text: String, images: [String])] = [:]   // unsent text per chat, kept while you look at another one
     // Park the box's text under the chat it belongs to and bring back what was typed for the next one.
     func switchDraft(from old: String?, to new: String?) {
@@ -2662,7 +2663,7 @@ struct ChatView: View {
     var waiting: Live? { model.live.first { $0.id == session.id && $0.state == "waiting" } }
     var working: Live? {
         if session.codex, let began = model.codexStarted {
-            return Live(id: session.id, state: "working", detail: "Thinking", name: session.name,
+            return Live(id: session.id, state: "working", detail: model.externalDetail[session.id] ?? "Thinking", name: session.name,
                         folder: session.folder, pids: [], transcript: "", at: began.timeIntervalSince1970)
         }
         return model.live.first { $0.id == session.id && $0.state == "working" }
@@ -5171,6 +5172,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 }
                 self.model.externalProcesses[targetId] = nil
                 self.model.externalStarted[targetId] = nil
+                self.model.externalDetail[targetId] = nil
                 self.model.externalInterrupted.remove(targetId)
                 self.model.refreshCodexUsage()
                 self.startNextCodexTurn(chatId: targetId)
@@ -5272,6 +5274,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 }
                 self.model.externalProcesses[targetId] = nil
                 self.model.externalStarted[targetId] = nil
+                self.model.externalDetail[targetId] = nil
                 self.model.externalInterrupted.remove(targetId)
                 self.model.refreshCodexUsage()
                 self.startNextCodexTurn(chatId: targetId)
@@ -5329,14 +5332,20 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 return
             }
             let id = "gemini-step-\(index)"
-            if state == "ACTIVE" && !model.externalChats[idx].messages.contains(where: { $0.id == id }) {
+            if state == "ACTIVE" {
                 let toolName = step["tool_name"] as? String ?? type
                 let params = (step["tool_info"] as? [String: Any])?["parameters"] as? [String: Any] ?? [:]
                 let call = agyToolMessage(id: id, name: toolName, params: params)
-                model.externalChats[idx].messages.append(call)
-                model.saveCodex()
-                if model.viewing?.id == chatId { model.messages = model.externalChats[idx].messages }
-            } else if state == "DONE", type == "tool" { autoSkipForQueue(chatId) }
+                model.externalDetail[chatId] = call.text.replacingOccurrences(of: "  ", with: " ")
+                if !model.externalChats[idx].messages.contains(where: { $0.id == id }) {
+                    model.externalChats[idx].messages.append(call)
+                    model.saveCodex()
+                    if model.viewing?.id == chatId { model.messages = model.externalChats[idx].messages }
+                }
+            } else if state == "DONE" {
+                model.externalDetail[chatId] = nil
+                if type == "tool" { autoSkipForQueue(chatId) }
+            }
             if state == "DONE",
                let output = (step["tool_info"] as? [String: Any])?["output"] as? String, !output.isEmpty {
                 let resultId = "gemini-res-\(index)"
@@ -5353,6 +5362,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let result = event["result"] as? [String: Any]
             let started = model.externalStarted[chatId]
             model.externalStarted[chatId] = nil
+            model.externalDetail[chatId] = nil
             if result?["status"] as? String == "SUCCESS" {
                 let text = (result?["response"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
                 let lastMe = model.externalChats[idx].messages.lastIndex(where: { $0.kind == .me }) ?? -1
