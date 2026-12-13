@@ -5210,8 +5210,9 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             model.externalStarted[chatId] = nil
             if result?["status"] as? String == "SUCCESS" {
                 let text = (result?["response"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-                let lastClaude = model.externalChats[idx].messages.last(where: { $0.kind == .claude })?.text.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !text.isEmpty && lastClaude != text { addCodexMessage(.claude, text, to: chatId) }
+                let lastMe = model.externalChats[idx].messages.lastIndex(where: { $0.kind == .me }) ?? -1
+                let streamedThisTurn = model.externalChats[idx].messages.enumerated().contains { $0.offset > lastMe && $0.element.id.hasPrefix("gemini-msg-") }
+                if !text.isEmpty && !streamedThisTurn { addCodexMessage(.claude, text, to: chatId) }
                 let ms = started.map { Date().timeIntervalSince($0) * 1000 } ?? (result?["duration_seconds"] as? Double).map { $0 * 1000 } ?? 0
                 addCodexMessage(.done, turnLine(UUID().uuidString, ms: ms, at: Date()), to: chatId)
                 if !model.externalInterrupted.contains(chatId) { playReplySound(delay: 0) }
