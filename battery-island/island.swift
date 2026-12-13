@@ -2119,6 +2119,7 @@ final class Coding: ObservableObject {
     var externalProcesses: [String: Process] = [:]
     var externalPids: [String: [Int]] = [:]
     @Published var externalInterrupted: Set<String> = []
+    var externalAutoSkip: Set<String> = []   // stopped on purpose to pick up queued messages
     @Published var codexFast = UserDefaults.standard.object(forKey: CodexCLI.fastPreference) as? Bool ?? true
 
     func externalIndex(_ id: String) -> Int? { externalChats.firstIndex(where: { $0.id == id }) }
@@ -5080,7 +5081,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             DispatchQueue.main.async { [weak self] in
                 guard let self, let i = self.model.externalIndex(targetId) else { return }
                 if self.model.externalInterrupted.contains(targetId) {
-                    self.addCodexMessage(.ended, "Turn interrupted", to: targetId)
+                    if self.model.externalAutoSkip.remove(targetId) != nil { self.addCodexMessage(.ended, "Picking up your queued messages", to: targetId) }
+                    else { self.addCodexMessage(.ended, "Turn interrupted", to: targetId) }
                 } else if child.terminationStatus != 0 && self.model.externalChats[i].messages.last?.kind != .failed {
                     self.addCodexMessage(.failed, "Codex exited before completing the turn.", to: targetId)
                 }
@@ -5148,7 +5150,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             DispatchQueue.main.async { [weak self] in
                 guard let self, let i = self.model.externalIndex(targetId) else { return }
                 if self.model.externalInterrupted.contains(targetId) {
-                    self.addCodexMessage(.ended, "Turn interrupted", to: targetId)
+                    if self.model.externalAutoSkip.remove(targetId) != nil { self.addCodexMessage(.ended, "Picking up your queued messages", to: targetId) }
+                    else { self.addCodexMessage(.ended, "Turn interrupted", to: targetId) }
                 } else if child.terminationStatus != 0 && self.model.externalChats[i].messages.last?.kind != .failed {
                     let signedOut = raw.lowercased().contains("sign in")
                     self.addCodexMessage(.failed, signedOut ? "Gemini is signed out. Terminal is opening so you can sign in." : "Gemini exited before completing the turn.", to: targetId)
@@ -5161,6 +5164,16 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 self.startNextCodexTurn(chatId: targetId)
             }
         }
+    }
+
+    // Between steps: if messages are queued, stop the turn here so they are taken up next instead of after it all ends.
+    func autoSkipForQueue(_ chatId: String) {
+        guard let i = model.externalIndex(chatId), !model.externalChats[i].queue.isEmpty,
+              !model.externalInterrupted.contains(chatId),
+              let process = model.externalProcesses[chatId], process.isRunning else { return }
+        model.externalInterrupted.insert(chatId)
+        model.externalAutoSkip.insert(chatId)
+        process.interrupt()
     }
 
     func readGeminiEvent(_ event: [String: Any], for chatId: String) {
@@ -5207,8 +5220,9 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 model.externalChats[idx].messages.append(call)
                 model.saveCodex()
                 if model.viewing?.id == chatId { model.messages = model.externalChats[idx].messages }
-            } else if state == "DONE",
-                      let output = (step["tool_info"] as? [String: Any])?["output"] as? String, !output.isEmpty {
+            } else if state == "DONE", type == "tool" { autoSkipForQueue(chatId) }
+            if state == "DONE",
+               let output = (step["tool_info"] as? [String: Any])?["output"] as? String, !output.isEmpty {
                 let resultId = "gemini-res-\(index)"
                 if !model.externalChats[idx].messages.contains(where: { $0.id == resultId }) {
                     let lines = output.split(separator: "\n", omittingEmptySubsequences: true)
@@ -5276,6 +5290,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     let shown = lines.prefix(4).map { String($0.prefix(160)) }.joined(separator: "\n")
                     addCodexMessage(.result, shown + (lines.count > 4 ? "\n… \(lines.count - 4) more lines" : ""), to: chatId)
                 }
+                if completed { autoSkipForQueue(chatId) }
             }
         case "turn.completed":
             let ms = model.externalStarted[chatId].map { Date().timeIntervalSince($0) * 1000 } ?? 0
