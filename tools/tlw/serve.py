@@ -99,7 +99,7 @@ if IP:
         owners.append(pid)
         try: ppid, cmd = subprocess.run(["ps", "-o", "ppid=,command=", "-p", str(pid)], capture_output=True, text=True).stdout.strip().split(None, 1)
         except Exception: break
-        if os.path.basename(cmd.split()[0]) in ("claude", "codex"): break
+        if os.path.basename(cmd.split()[0]) in ("claude", "codex", "agy", "antigravity"): break
         pid = int(ppid)
     else:
         owners = []

@@ -2117,6 +2117,7 @@ final class Coding: ObservableObject {
     @Published var activeExternalId: String?
     @Published var externalStarted: [String: Date] = [:]
     var externalProcesses: [String: Process] = [:]
+    var externalPids: [String: [Int]] = [:]
     @Published var externalInterrupted: Set<String> = []
     @Published var codexFast = UserDefaults.standard.object(forKey: CodexCLI.fastPreference) as? Bool ?? true
 
@@ -2807,7 +2808,7 @@ struct ChatView: View {
                 ShellsLine(count: n, jobs: live.jobs ?? [], open: $model.shellsOpen)
             }
             // A tlw page is up: open it here on the Mac (the phone gets the same bar with its Wi-Fi link).
-            if let page = tlwPage(for: tlwPids(session.id, (model.live.first(where: { $0.id == session.id })?.pids ?? []) + session.pids)), let here = URL(string: page.url.replacingOccurrences(of: #"//[0-9.]+:"#, with: "//127.0.0.1:", options: .regularExpression)) {
+            if let page = tlwPage(for: tlwPids(session.id, (model.live.first(where: { $0.id == session.id })?.pids ?? []) + session.pids + (model.externalPids[session.id] ?? []))), let here = URL(string: page.url.replacingOccurrences(of: #"//[0-9.]+:"#, with: "//127.0.0.1:", options: .regularExpression)) {
                 HStack(spacing: 8) {
                     Text(page.title).font(.system(size: 12, weight: .bold, design: .rounded)).lineLimit(1).truncationMode(.tail)
                     Spacer(minLength: 0)
@@ -4768,9 +4769,11 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let busy = model.codexStarted != nil
         let gemini = (model.externalIndex(s.id).map { model.externalChats[$0].provider } ?? (model.geminiSelected ? 2 : 1)) == 2
         let who = gemini ? (AgyCLI.isClaude ? "Claude Sonnet" : "Gemini Hydrogen") : "Codex"
+        let pids = model.externalPids[s.id] ?? []
         return [["id": s.id, "name": codexName(), "state": busy ? "working" : "idle",
                  "detail": busy ? "\(who) is working" : model.codexMessages.isEmpty ? "\(who) · say something" : who, "shells": 0, "ctx": 0, "codex": true,
-                 "agent": gemini ? "gemini" : "codex"]]
+                 "agent": gemini ? "gemini" : "codex",
+                 "tlw": tlwLink(for: pids) ?? "", "tlwTitle": tlwPage(for: pids)?.title ?? ""]]
     }
 
     func remoteCodex(_ t: String, _ c: [String: Any]) {
@@ -5026,6 +5029,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         model.externalChats[idx].queue.removeFirst()
         model.failed = false
         model.externalProcesses[targetId] = child
+        model.externalPids[targetId, default: []].append(Int(child.processIdentifier))
         model.externalInterrupted.remove(targetId)
         model.externalStarted[targetId] = Date()
         renameExternalIfNew(targetId, from: next.text)
@@ -5089,6 +5093,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         model.externalChats[idx].queue.removeFirst()
         model.failed = false
         model.externalProcesses[targetId] = child
+        model.externalPids[targetId, default: []].append(Int(child.processIdentifier))
         model.externalInterrupted.remove(targetId)
         model.externalStarted[targetId] = Date()
         renameExternalIfNew(targetId, from: next.text)

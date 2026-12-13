@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Phone island: model switch transitions</title>
+<style>
+:root{
+  --paper:#0F1014;
+  --shape:#181A20;
+  --ink:#F4F1EC;
+  --muted:rgba(244,241,236,.68);
+  --line:rgba(244,241,236,.14);
+  --claude:#D97757;
+  --codex:#8AB4FF;
+  --gemini:#A78BFA;
+  --ui:ui-rounded,-apple-system,system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0}
+@media(min-width:1024px){html{zoom:.8}}
+body{
+  background:var(--paper);
+  color:var(--ink);
+  font:400 16px/1.4 var(--ui);
+  min-height:100vh;
+  padding:48px 16px 120px;
+}
+.wrap{max-width:1160px;margin:0 auto;display:flex;flex-direction:column;gap:32px}
+.head h1{font-size:38px;line-height:1.05;font-weight:700;letter-spacing:-.01em}
+.head p{margin-top:8px;color:var(--muted);font-size:15px;max-width:640px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;align-items:stretch}
+@media(max-width:960px){.grid{grid-template-columns:1fr}}
+.opt{
+  background:var(--shape);
+  border:1px solid var(--line);
+  border-radius:21px;
+  padding:24px;
+  display:flex;
+  flex-direction:column;
+  gap:16px;
+}
+.opt h2{font-size:24px;line-height:1.1;font-weight:700}
+.opt .desc{color:var(--muted);font-size:15px}
+.phone{
+  background:#090A0D;
+  border:1px solid var(--line);
+  border-radius:24px;
+  overflow:hidden;
+  display:flex;
+  flex-direction:column;
+}
+.hero{
+  padding:20px 16px 16px;
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+  transition:background 280ms ease;
+}
+.hero[data-agent="claude"]{background:linear-gradient(180deg,rgba(217,119,87,.24),rgba(9,10,13,0))}
+.hero[data-agent="codex"]{background:linear-gradient(180deg,rgba(138,180,255,.22),rgba(9,10,13,0))}
+.hero[data-agent="gemini"]{background:linear-gradient(180deg,rgba(167,139,250,.22),rgba(9,10,13,0))}
+.pill{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  height:48px;
+  padding:0 16px 0 8px;
+  border-radius:24px;
+  background:rgba(255,255,255,.10);
+  border:1px solid rgba(255,255,255,.12);
+  color:var(--ink);
+  cursor:pointer;
+  text-align:left;
+  font-family:var(--ui);
+}
+.pill:focus-visible{outline:2px solid var(--codex);outline-offset:2px}
+.pill .ic{
+  width:32px;height:32px;border-radius:50%;
+  background:rgba(255,255,255,.14);
+  display:grid;place-items:center;flex:none;
+}
+.pill .ic svg{width:16px;height:16px}
+.pill .tx{display:flex;flex-direction:column;line-height:1.2;min-width:0;flex:1}
+.pill b{font-size:15px;font-weight:700}
+.pill small{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pill .tap{font-size:12px;color:var(--muted);font-weight:700;flex:none}
+.statsSlot{padding:0 16px 16px}
+.statsCard{
+  background:rgba(255,255,255,.06);
+  border:1px solid rgba(255,255,255,.09);
+  border-radius:16px;
+  padding:14px;
+  overflow:hidden;
+}
+.statsInner{display:flex;flex-direction:column;gap:12px}
+.mhead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mhead .ml{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700}
+.mhead .ml svg{width:14px;height:14px;flex:none}
+.mhead .plus{
+  width:24px;height:24px;border-radius:50%;
+  background:rgba(255,255,255,.12);
+  display:grid;place-items:center;font-size:14px;font-weight:700;color:var(--ink);
+}
+.wr{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.wr em{font-style:normal;width:36px;flex:none}
+.wr .bar{flex:1;height:5px;border-radius:3px;background:rgba(255,255,255,.14);overflow:hidden}
+.wr .bar i{display:block;height:100%;border-radius:3px;transition:width 260ms cubic-bezier(.2,.8,.2,1),background 220ms ease}
+.wr b{color:var(--ink);width:34px;text-align:right;font-variant-numeric:tabular-nums}
+.wr u{text-decoration:none;width:48px;text-align:right;font-variant-numeric:tabular-nums}
+.sep{height:1px;background:rgba(255,255,255,.08)}
+
+/* Option A: smooth card height + crossfade */
+.optA .statsCard{transition:height 240ms cubic-bezier(.2,.8,.2,1)}
+@keyframes fadeA{from{opacity:.25}to{opacity:1}}
+.optA .anim{animation:fadeA 180ms ease-out}
+
+/* Option B: directional slide on pill text + card inner */
+@keyframes slideB{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:none}}
+.optB .anim{animation:slideB 210ms cubic-bezier(.2,.8,.2,1)}
+
+/* Option C: instant swap + pill icon pop */
+@keyframes popC{0%{transform:scale(.86)}60%{transform:scale(1.06)}100%{transform:scale(1)}}
+.optC .pop{animation:popC 170ms cubic-bezier(.2,.8,.2,1)}
+@keyframes fadeC{from{opacity:.5}to{opacity:1}}
+.optC .anim{animation:fadeC 120ms ease-out}
+
+.actions{margin-top:auto;display:flex;gap:8px;align-items:center}
+.pick{
+  flex:1;height:40px;padding:0 20px;border-radius:13px;border:0;
+  background:var(--codex);color:#0F1014;font:700 15px var(--ui);cursor:pointer;
+}
+.pick:hover{filter:brightness(1.06)}
+.cycle{
+  height:40px;padding:0 16px;border-radius:13px;
+  border:1px solid var(--line);background:transparent;color:var(--ink);
+  font:700 15px var(--ui);cursor:pointer;
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="head">
+    <h1>Phone island: minimal switch</h1>
+    <p>Tap the agent pill inside any preview (or Next) to cycle Claude → Codex → Gemini and see how the usage limits card transitions without full-screen wipes or page refreshes.</p>
+  </header>
+
+  <main class="grid" id="grid"></main>
+</div>
+
+<script src="/tlw.js"></script>
+<script>
+const SVG = {
+  claude: `<svg viewBox="0 0 24 24" fill="none"><path d="M12 2v20M4.9 4.9l14.2 14.2M2 12h20M4.9 19.1L19.1 4.9" stroke="#D97757" stroke-width="2.4" stroke-linecap="round"/></svg>`,
+  codex: `<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="#8AB4FF" stroke-width="2.2"/><circle cx="12" cy="12" r="3" fill="#8AB4FF"/></svg>`,
+  gemini: `<svg viewBox="0 0 24 24" fill="none"><path d="M12 2.5c.8 5.2 4.3 8.7 9.5 9.5-5.2.8-8.7 4.3-9.5 9.5-.8-5.2-4.3-8.7-9.5-9.5 5.2-.8 8.7-4.3 9.5-9.5Z" fill="#A78BFA"/></svg>`
+};
+
+const DATA = {
+  claude: {
+    name: "Claude",
+    sub: "Sonnet 5.5",
+    color: "#D97757",
+    groups: [
+      { title: "Claude Code", icon: "claude", rows: [
+        { k: "5h", p: 18, t: "3h 23m" },
+        { k: "Week", p: 12, t: "6d 22h" }
+      ]}
+    ]
+  },
+  codex: {
+    name: "Codex",
+    sub: "GPT-6.1 Terra · Medium",
+    color: "#8AB4FF",
+    groups: [
+      { title: "GPT-6.1 Terra · Fast", icon: "codex", rows: [
+        { k: "5h", p: 34, t: "2h 10m" },
+        { k: "Week", p: 9, t: "5d 14h" }
+      ]}
+    ]
+  },
+  gemini: {
+    name: "Gemini",
+    sub: "Gemini 4 Hydrogen · Medium",
+    color: "#A78BFA",
+    groups: [
+      { title: "Gemini 4 Hydrogen", icon: "gemini", rows: [
+        { k: "5h", p: 5, t: "3h 05m" },
+        { k: "Week", p: 2, t: "6d 22h" }
+      ]},
+      { title: "Claude Sonnet 5.5", icon: "claude", rows: [
+        { k: "5h", p: 1, t: "3h 23m" },
+        { k: "Week", p: 0, t: "6d 22h" }
+      ]}
+    ]
+  }
+};
+
+const ORDER = ["claude", "codex", "gemini"];
+const OPTS = [
+  { id: "A", cls: "optA", title: "A · Height glide + crossfade", desc: "Pill crossfades cleanly and the usage card glides smoothly between 1-model and 2-model heights." },
+  { id: "B", cls: "optB", title: "B · Directional micro-slide", desc: "Only the pill text and usage rows slide 14px in the cycle direction while bars animate to the new %." },
+  { id: "C", cls: "optC", title: "C · Instant + icon micro-pop", desc: "Zero slide or card resize delay — icon gives a 170ms pop, rows fade softly, bars glide." }
+];
+
+const grid = document.getElementById("grid");
+
+function cardHTML(agent) {
+  const d = DATA[agent];
+  return d.groups.map((g, gi) => `
+    ${gi ? '<div class="sep"></div>' : ''}
+    <div class="mhead">
+      <span class="ml">${SVG[g.icon]}<span>${g.title}</span></span>
+      <span class="plus">+</span>
+    </div>
+    ${g.rows.map(r => `
+      <div class="wr">
+        <em>${r.k}</em>
+        <span class="bar"><i style="width:${Math.max(r.p, 3)}%;background:${d.color}"></i></span>
+        <b>${r.p}%</b>
+        <u>${r.t}</u>
+      </div>
+    `).join("")}
+  `).join("");
+}
+
+OPTS.forEach(o => {
+  const el = document.createElement("section");
+  el.className = `opt ${o.cls}`;
+  el.innerHTML = `
+    <div>
+      <h2>${o.title}</h2>
+      <p class="desc">${o.desc}</p>
+    </div>
+    <div class="phone">
+      <div class="hero" data-agent="claude">
+        <button class="pill" type="button" aria-label="Switch model">
+          <span class="ic"></span>
+          <span class="tx"><b></b><small></small></span>
+          <span class="tap">Tap</span>
+        </button>
+      </div>
+      <div class="statsSlot">
+        <div class="statsCard"><div class="statsInner"></div></div>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="cycle" type="button">Next</button>
+      <button class="pick" type="button" data-pick="${o.id}">Use Option ${o.id}</button>
+    </div>
+  `;
+  grid.append(el);
+
+  let idx = 0;
+  const hero = el.querySelector(".hero");
+  const pill = el.querySelector(".pill");
+  const ic = el.querySelector(".ic");
+  const tx = el.querySelector(".tx");
+  const b = el.querySelector(".tx b");
+  const sm = el.querySelector(".tx small");
+  const card = el.querySelector(".statsCard");
+  const inner = el.querySelector(".statsInner");
+
+  function render(animate) {
+    const ag = ORDER[idx], d = DATA[ag];
+    const prevH = card.offsetHeight;
+    hero.dataset.agent = ag;
+    ic.innerHTML = SVG[ag];
+    b.textContent = d.name;
+    sm.textContent = d.sub;
+    inner.innerHTML = cardHTML(ag);
+
+    if (!animate) return;
+    if (o.id === "A") {
+      const nextH = card.scrollHeight;
+      card.style.height = prevH + "px";
+      card.offsetHeight;
+      card.style.height = nextH + "px";
+      setTimeout(() => { card.style.height = ""; }, 260);
+    }
+    [tx, inner].forEach(n => {
+      n.classList.remove("anim");
+      void n.offsetWidth;
+      n.classList.add("anim");
+    });
+    if (o.id === "C") {
+      ic.classList.remove("pop");
+      void ic.offsetWidth;
+      ic.classList.add("pop");
+    }
+  }
+
+  const next = () => { idx = (idx + 1) % ORDER.length; render(true); };
+  pill.onclick = next;
+  el.querySelector(".cycle").onclick = next;
+  render(false);
+});
+</script>
+</body>
+</html>
