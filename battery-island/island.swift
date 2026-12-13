@@ -2197,7 +2197,7 @@ struct Sidebar: View {
     func statusHeader(logo: NSImage, title: String, color: Color, tint: Color, action: @escaping () -> Void) -> some View {
         HStack(spacing: 8) {
             Image(nsImage: logo).resizable().scaledToFit().frame(width: 14, height: 14)
-            Text(title).lineLimit(1).font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(color)
+            Text(title).lineLimit(1).font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(.white)
             Spacer(minLength: 0)
             Button(action: action) {
                 Image(systemName: "plus").font(.system(size: 11, weight: .bold)).foregroundStyle(tint)
