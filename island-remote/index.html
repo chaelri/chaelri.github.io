@@ -78,9 +78,7 @@ html{-webkit-text-size-adjust:100%}
 .msub i.ok{background:var(--g)}.msub i.warn{background:var(--y)}
 #macDot{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.4)}
 .batHero{display:inline-flex;align-items:center;gap:8px;color:#fff;font-size:15px;font-weight:700;line-height:1}
-.batIco{width:24px;height:13px;border:1.5px solid #fff;border-radius:4px;padding:2px;position:relative;display:flex;align-items:center;flex:none}
-.batIco::after{content:"";position:absolute;right:-4px;top:3px;width:2px;height:5px;border-radius:0 2px 2px 0;background:#fff}
-.batFill{display:block;height:100%;border-radius:2px}
+.batHero svg{display:block;width:26px;height:14px;flex:none}
 .stats{display:flex;flex-direction:column;gap:8px}
 .hero{position:relative}
 .heroPeek{position:absolute;right:0;top:0;width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.12);display:grid;place-items:center;color:#fff}
@@ -611,8 +609,10 @@ function render() {
   } else if (st.battery != null) {
     const pct = Math.max(0, Math.min(100, +st.battery || 0));
     const fill = st.charging ? "var(--g)" : pct <= 20 ? "var(--r)" : pct <= 49 ? "var(--y)" : "var(--g)";
-    const bolt = st.charging ? `<svg width="12" height="12" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg>` : "";
-    $("macSub").innerHTML = `<span class="batHero"><span class="batIco"><span class="batFill" style="width:${pct}%;background:${fill}"></span></span><span>${pct}%</span>${bolt}</span>`;
+    const w = Math.max(1, 14 * pct / 100);
+    const bolt = st.charging ? `<path d="M12 8.6 8.6 12.6h2.6l-.8 2.8 3.4-4h-2.6z" fill="#fff" stroke="#08080a" stroke-width=".7" stroke-linejoin="round"/>` : "";
+    const batSvg = `<svg viewBox="1 6.5 22.5 11" fill="none" aria-hidden="true"><rect x="2" y="7" width="18" height="10" rx="2.5" stroke="#fff" stroke-width="1.3"/><rect x="21" y="10" width="1.5" height="4" rx=".75" fill="#fff"/><rect x="4" y="9" width="${w}" height="6" rx="1" fill="${fill}"/>${bolt}</svg>`;
+    $("macSub").innerHTML = `<span class="batHero">${batSvg}<span>${pct}%</span></span>`;
   } else {
     $("macSub").textContent = "";
   }
