@@ -1784,7 +1784,7 @@ func codexPicks(open: Set<String> = []) -> [Pick] {
     let task = Process(), out = Pipe()
     task.executableURL = URL(fileURLWithPath: "/usr/bin/sqlite3")
     task.arguments = ["-json", NSHomeDirectory() + "/.codex/state_5.sqlite",
-                      "SELECT id, title, cwd, rollout_path, updated_at FROM threads WHERE archived=0 AND source='exec' AND has_user_event=1 ORDER BY updated_at DESC LIMIT 30"]
+                      "SELECT id, title, cwd, rollout_path, updated_at FROM threads WHERE archived=0 AND source IN ('exec', 'cli', 'vscode') AND length(trim(title)) > 0 ORDER BY updated_at DESC LIMIT 30"]
     task.standardOutput = out; task.standardError = FileHandle.nullDevice
     guard (try? task.run()) != nil else { return [] }
     let data = out.fileHandleForReading.readDataToEndOfFile(); task.waitUntilExit()
@@ -1793,7 +1793,9 @@ func codexPicks(open: Set<String> = []) -> [Pick] {
     return rows.compactMap { row in
         guard let id = row["id"] as? String, !open.contains(id), let folder = row["cwd"] as? String,
               let path = row["rollout_path"] as? String, FileManager.default.fileExists(atPath: path) else { return nil }
-        let name = (row["title"] as? String ?? "Codex chat").components(separatedBy: .newlines).first ?? "Codex chat"
+        var rawTitle = row["title"] as? String ?? "Codex chat"
+        if let req = rawTitle.range(of: "## My request:\n") { rawTitle = String(rawTitle[req.upperBound...]) }
+        let name = rawTitle.split(separator: "\n", omittingEmptySubsequences: true).first.map(String.init) ?? "Codex chat"
         let when = age.localizedString(for: Date(timeIntervalSince1970: row["updated_at"] as? Double ?? 0), relativeTo: Date())
         return Pick(id: id, title: String(name.prefix(100)), detail: when, folder: folder, resume: id, preview: path)
     }
