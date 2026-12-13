@@ -5999,7 +5999,7 @@ enum BatteryLog {
         }
         let stride = max(1, rows.count / 96)
         out.series = rows.enumerated().filter { $0.offset % stride == 0 || $0.offset == rows.count - 1 }.map { ($0.element["t"] as? Int ?? 0, $0.element["pct"] as? Int ?? 0) }
-        out.events = rows.filter { ($0["why"] as? String ?? "tick") != "tick" }.suffix(12).reversed().map {
+        out.events = rows.filter { !["tick", "island started"].contains($0["why"] as? String ?? "tick") }.suffix(12).reversed().map {
             BatEvent(t: $0["t"] as? Int ?? 0, why: $0["why"] as? String ?? "", pct: $0["pct"] as? Int ?? 0, w: $0["w"] as? Double,
                      top: (($0["top"] as? [[String: Any]])?.first?["n"] as? String) ?? "")
         }
