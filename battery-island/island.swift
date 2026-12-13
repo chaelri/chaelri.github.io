@@ -5374,14 +5374,13 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func endCodexChat(id: String? = nil) {
         guard let targetId = id ?? (model.viewing?.codex == true ? model.viewing?.id : model.codexChat?.id) else { return }
         let process = model.externalProcesses[targetId]
-        if model.viewing?.id == targetId { closeChat() }
+        if model.viewing?.id == targetId { closeChat(keepWindow: model.expanded) }
         model.externalProcesses[targetId] = nil
         model.externalStarted[targetId] = nil
         model.externalInterrupted.remove(targetId)
         model.externalChats.removeAll { $0.id == targetId }
         if model.activeExternalId == targetId {
-            let p = model.provider == 2 ? 2 : 1
-            model.activeExternalId = model.externalChats.last(where: { $0.provider == p })?.id
+            model.activeExternalId = nil
         }
         model.saveCodex()
         if let process, process.isRunning { process.terminate() }
@@ -5395,7 +5394,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let pids = model.live.first { $0.id == id }?.pids ?? session.pids
         let finish: () -> Void = { [weak self] in
             guard let self = self else { return }
-            if self.model.viewing?.id == id { self.closeChat() }
+            if self.model.viewing?.id == id { self.closeChat(keepWindow: self.model.expanded) }
             if let r = self.model.replies.first(where: { $0.id == id }) { self.close(r) }
             self.model.hidden[id] = Date().timeIntervalSince1970
         }
@@ -5408,12 +5407,15 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
     }
 
-    func closeChat() {
+    func closeChat(keepWindow: Bool = false) {
         model.confirmEnd = false
         model.switchDraft(from: model.viewing?.id, to: nil)
         model.viewing = nil
-        chatWindow?.orderOut(nil)
-        settle()
+        model.messages = []
+        if !keepWindow {
+            chatWindow?.orderOut(nil)
+            settle()
+        }
     }
 
     // Dock icon or Cmd-Tab: bring the app window up on the chat looked at last.
