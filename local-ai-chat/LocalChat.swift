@@ -67,6 +67,7 @@ struct Chat: Codable, Identifiable { var id = UUID(); var title: String = "New c
         guard let skill = try? String(contentsOf: path, encoding: .utf8) else { return nil }
         let lower = text.lowercased()
         var sections = ["0.", "3.", "4.", "6."]
+        if lower.contains("skill") || lower.contains("system") { sections = ["0.", "1.", "2.", "3.", "4.", "5.", "6.", "7."] }
         if ["color", "colour", "palette", "contrast", "hex"].contains(where: lower.contains) { sections.append("1.") }
         if ["font", "type", "typography"].contains(where: lower.contains) { sections.append("2.") }
         if ["shape", "radius", "glass"].contains(where: lower.contains) { sections.append("7.") }
@@ -76,7 +77,8 @@ struct Chat: Codable, Identifiable { var id = UUID(); var title: String = "New c
             let lines = chunk.components(separatedBy: "\n").filter { !$0.isEmpty }
             return lines.prefix(7).joined(separator: "\n")
         }.joined(separator: "\n\n")
-        return String(guidance.prefix(5000))
+        let introduction = skill.components(separatedBy: "\n## ").first ?? ""
+        return String((introduction + "\n\n" + guidance).prefix(8000))
     }
     private func checkedContrast(_ text: String) -> String? {
         let lower = text.lowercased()
@@ -180,7 +182,7 @@ struct Chat: Codable, Identifiable { var id = UUID(); var title: String = "New c
         save(); busy = true; started = Date(); status = "Starting local AI…"
         var history = conversationHistory(chats[index].messages)
         if isDesignQuestion(text), let guidance = designGuidance(for: text) {
-            history.insert(["role": "system", "content": "Answer in English. Follow these excerpts from Charlie's actual design skill. If a rule is not present, say you do not know. Do not claim you ran a design audit or a contrast checker unless given an actual result.\n\n" + guidance], at: 0)
+            history.insert(["role": "system", "content": "Answer in English. The following text is Charlie's design skill, which is available to you as reference. When asked what his design skill is, identify it by name and explain its principles from the text. Answer the actual question about the skill; do not mistake it for a question about your own ability. If a rule is not present, say you do not know. Do not claim you ran a design audit or a contrast checker unless given an actual result.\n\n" + guidance], at: 0)
         } else {
             history.insert(["role": "system", "content": "Reply in English. Pay attention to the conversation and answer the user’s latest message directly, including questions or complaints about your previous response. Be natural, concise and honest about uncertainty. You run locally; the first response after starting can take longer while the model loads. You cannot see the exact cause of a delay without diagnostic data. You cannot access apps or files unless a tool result is provided."], at: 0)
         }
