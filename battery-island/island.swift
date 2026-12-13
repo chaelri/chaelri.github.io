@@ -2193,6 +2193,24 @@ struct Sidebar: View {
         .padding(.horizontal, 4).padding(.top, 8)
     }
 
+    // Logo, model name, and a + that starts a chat on it.
+    func statusHeader(logo: NSImage, title: String, color: Color, tint: Color, action: @escaping () -> Void) -> some View {
+        HStack(spacing: 8) {
+            Image(nsImage: logo).resizable().scaledToFit().frame(width: 14, height: 14)
+            Text(title).lineLimit(1).font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(color)
+            Spacer(minLength: 0)
+            Button(action: action) {
+                Image(systemName: "plus").font(.system(size: 11, weight: .bold)).foregroundStyle(tint)
+                    .frame(width: 24, height: 24)
+                    .background(Circle().fill(.white.opacity(0.12)))
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .help("New chat with " + title)
+            .accessibilityLabel("New chat with " + title)
+        }
+    }
+
     func windowRow(_ name: String, _ limit: Limit?, tint: Color) -> some View {
         var p: Double? = limit?.percent
         var reset = ""
@@ -2223,52 +2241,28 @@ struct Sidebar: View {
                 // Each group is a model: tap its name to use it for the next turn, + starts a new chat on it.
                 let g = model.geminiLimits ?? []
                 ForEach(Array(AgyCLI.choices.enumerated()), id: \.offset) { i, choice in
-                    let chosen = AgyCLI.model == choice.0
                     let five = g.first { $0.kind == (i == 0 ? "session" : "session2") }
                     let week = g.first { $0.kind == (i == 0 ? "weekly_all" : "weekly2") }
-                    HStack(spacing: 8) {
-                        Button {
-                            UserDefaults.standard.set(choice.0, forKey: AgyCLI.preference)
-                            model.geminiClaudeShown = i == 1
-                            model.objectWillChange.send()
-                        } label: {
-                            HStack(spacing: 8) {
-                                Image(systemName: chosen ? "largecircle.fill.circle" : "circle")
-                                    .font(.system(size: 12, weight: .bold)).foregroundStyle(chosen ? tint : .white.opacity(0.4))
-                                Text(i == 0 ? "Gemini 4 Hydrogen" : "Claude Sonnet 5.5").lineLimit(1)
-                                    .font(.system(size: 13, weight: .bold, design: .rounded))
-                                    .foregroundStyle(chosen ? tint : .white)
-                                Spacer(minLength: 0)
-                            }
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        Button {
-                            UserDefaults.standard.set(choice.0, forKey: AgyCLI.preference)
-                            model.geminiClaudeShown = i == 1
-                            model.objectWillChange.send()
-                            newExternal()
-                        } label: {
-                            Image(systemName: "plus").font(.system(size: 11, weight: .bold)).foregroundStyle(tint)
-                                .frame(width: 24, height: 24)
-                                .background(Circle().fill(.white.opacity(0.12)))
-                                .contentShape(Circle())
-                        }
-                        .buttonStyle(.plain)
-                        .help("New chat with " + (i == 0 ? "Gemini 4 Hydrogen" : "Claude Sonnet 5.5"))
+                    statusHeader(logo: i == 0 ? geminiLogo() : agentLogo(codex: false),
+                                 title: i == 0 ? "Gemini 4 Hydrogen" : "Claude Sonnet 5.5",
+                                 color: i == 0 ? AgyCLI.tint : claudeOrange, tint: tint) {
+                        UserDefaults.standard.set(choice.0, forKey: AgyCLI.preference)
+                        model.geminiClaudeShown = i == 1
+                        model.objectWillChange.send()
+                        newExternal()
                     }
                     windowRow("5h", five, tint: tint)
                     windowRow("Week", week, tint: tint)
                     if i == 0 { Spacer().frame(height: 4) }
                 }
             } else if model.provider == 1 {
-                Text(CodexCLI.modelLabel + (model.codexFast ? " · Fast" : ""))
-                    .font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(tint).lineLimit(1)
+                statusHeader(logo: agentLogo(codex: true), title: CodexCLI.modelLabel + (model.codexFast ? " · Fast" : ""),
+                             color: tint, tint: tint, action: newExternal)
                 ForEach(model.codexLimits ?? [], id: \.kind) { l in
                     windowRow(l.kind == "session" ? "5h" : "Week", l, tint: tint)
                 }
             } else {
-                Text("Claude Code").font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(tint)
+                statusHeader(logo: agentLogo(codex: false), title: "Claude Code", color: tint, tint: tint) { start(Folders.repo, nil) }
                 ForEach(claudeLimits, id: \.kind) { l in
                     windowRow(l.kind == "session" ? "5h" : l.kind == "weekly_all" ? "Week" : String(l.label.prefix(6)), l, tint: tint)
                 }
@@ -2302,15 +2296,6 @@ struct Sidebar: View {
                 .buttonStyle(.plain)
                 .help("Phone remote")
                 .accessibilityLabel("Phone remote")
-                Button { model.codexSelected ? newExternal() : start(Folders.repo, nil) } label: {
-                    Image(systemName: "plus").font(.system(size: 12, weight: .bold)).foregroundStyle(model.codexSelected ? model.externalTint : claudeOrange)
-                        .frame(width: 24, height: 24)
-                        .background(Circle().fill(.white.opacity(0.12)))
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .help("New session")
-                .accessibilityLabel("New session")
             }
             .padding(.horizontal, 12)
             .frame(height: 40)
