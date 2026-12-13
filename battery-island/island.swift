@@ -2699,7 +2699,9 @@ struct ChatView: View {
                 if session.codex {
                     if false {
                     } else {
-                        Text(model.externalModel)
+                        let chatModelId = model.externalIndex(session.id).flatMap { model.externalChats[$0].modelId }
+                        let headerModel = model.geminiSelected ? (AgyCLI.choices.first { $0.0 == chatModelId }?.1 ?? model.externalModel) : model.externalModel
+                        Text(headerModel)
                             .font(term(11))
                             .foregroundStyle(.white)
                             .lineLimit(1)
@@ -5122,6 +5124,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             return
         }
         let chosenModel = model.externalChats[idx].modelId ?? AgyCLI.model
+        if model.externalChats[idx].modelId == nil { model.externalChats[idx].modelId = chosenModel; model.saveCodex() }
         var arguments = ["--model", chosenModel, "--dangerously-skip-permissions", "--output-format", "stream-json"]
         if let thread = model.externalChats[idx].thread { arguments += ["--conversation", thread] }
         var prompt = combinedText
