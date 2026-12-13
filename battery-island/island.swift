@@ -2882,7 +2882,8 @@ struct ChatView: View {
                 .onChange(of: model.expanded) { for wait in [0.0, 0.25, 0.5] { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { scroll.scrollTo("end", anchor: .bottom) } } }
                 .onChange(of: model.messages) { DispatchQueue.main.async { scroll.scrollTo("end", anchor: .bottom) } }
             }
-            let tlw = tlwPage(for: tlwPids(session.id, (model.live.first(where: { $0.id == session.id })?.pids ?? []) + session.pids + (model.externalPids[session.id] ?? [])), conv: session.id)
+            let convId = model.externalChats.first(where: { $0.id == session.id })?.thread ?? session.id
+            let tlw = tlwPage(for: tlwPids(session.id, (model.live.first(where: { $0.id == session.id })?.pids ?? []) + session.pids + (model.externalPids[session.id] ?? [])), conv: convId)
             if let l = working, !(session.codex && tlw != nil) {
                 // As the terminal puts it: verb, then time, tokens and what it is on.
                 let turn = turnSoFar(session.transcript)
@@ -4868,7 +4869,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         return model.externalChats.reversed().map { ext in
             let s = ext.chat
             let pids = model.externalPids[s.id] ?? []
-            let tlw = tlwPage(for: pids, conv: s.id)
+            let tlw = tlwPage(for: pids, conv: ext.thread ?? s.id)
             let busy = model.externalStarted[s.id] != nil && tlw == nil
             let gemini = ext.provider == 2
             let isSonnet = gemini && (ext.modelId?.hasPrefix("claude") == true)
@@ -4954,7 +4955,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         for ext in model.externalChats {
             let id = ext.chat.id
             let name = codexName(ext)
-            let tlw = tlwPage(for: model.externalPids[id] ?? [], conv: id)
+            let tlw = tlwPage(for: model.externalPids[id] ?? [], conv: ext.thread ?? id)
             let busy = model.externalStarted[id] != nil && tlw == nil
             let now = tlw != nil ? "waiting" : busy ? "working" : "idle"
             let was = remoteStates[id]
