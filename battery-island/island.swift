@@ -308,7 +308,7 @@ struct ReplyRow: View {
     // The same logo files as the VS Code usage panel.
     var logo: NSImage {
         let codex = replyTitle.hasPrefix("CODEX")
-        let path = Bundle.main.bundlePath + "/../claude-usage/vscode/media/" + (codex ? "openai.svg" : "claude.svg")
+        let path = repoRootPath + "/claude-usage/vscode/media/" + (codex ? "openai.svg" : "claude.svg")
         var svg = (try? String(contentsOfFile: path, encoding: .utf8)) ?? ""
         svg = codex ? svg.replacingOccurrences(of: "<svg ", with: "<svg fill=\"#FFFFFF\" ")
                     : svg.replacingOccurrences(of: "currentColor", with: "#D97757")
@@ -1678,8 +1678,15 @@ final class Headless {
 }
 
 // Where a session can start: this repo, then every folder picked before.
+// The repo, whether the binary runs from battery-island/ or from ~/Applications/Island.app.
+let repoRootPath: String = {
+    let exe = Bundle.main.executablePath ?? ""
+    if let r = exe.range(of: "/battery-island/") { return String(exe[..<r.lowerBound]) }
+    return NSHomeDirectory() + "/chaelri.github.io"
+}()
+
 enum Folders {
-    static let repo = URL(fileURLWithPath: Bundle.main.bundlePath).deletingLastPathComponent().path
+    static let repo = repoRootPath
     private static let list = NSHomeDirectory() + "/bling/folders.json"
     static func all() -> [String] {
         let added = FileManager.default.contents(atPath: list).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String] } ?? []
@@ -1908,7 +1915,7 @@ final class Coding: ObservableObject {
     @Published var remoteOn = Remote.shared.on
     var remotePaired: Bool { remoteApproved || remoteQR != nil || remoteAsking }
     var remoteChat: String?   // the chat open on the phone
-    @Published var expanded = UserDefaults.standard.bool(forKey: "islandChatExpanded")   // the chat window fills the screen with every chat in a sidebar
+    @Published var expanded = true   // the chat window fills the screen with every chat in a sidebar
     @Published var hidden: [String: Double] = [:]   // chips closed with ×, until the session next does something
     @Published var usage: Usage?
     @Published var codexSelected = UserDefaults.standard.bool(forKey: "islandCodexSelected") || UserDefaults.standard.bool(forKey: "islandGeminiSelected")
@@ -2337,16 +2344,6 @@ struct ChatView: View {
                         .foregroundStyle(l.state == "waiting" ? Color(red: 1.0, green: 0.76, blue: 0.28) : claudeOrange)
                 }
                 Spacer(minLength: 0)
-                Button(action: expand) {
-                    Image(systemName: model.expanded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(.white.opacity(0.7))
-                        .frame(width: 24, height: 24)
-                        .background(Circle().fill(.white.opacity(0.14)))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(model.expanded ? "Exit full screen" : "Full screen")
-                .help(model.expanded ? "Back to the small window" : "Full screen with every chat")
                 Button(action: close) {
                     Image(systemName: "minus").font(.system(size: 10, weight: .bold))
                         .foregroundStyle(.white.opacity(0.7))
@@ -3167,12 +3164,12 @@ struct Welcome: View {
 
 // The same logo files as the VS Code usage panel.
 func geminiLogo() -> NSImage {
-    let path = Bundle.main.bundlePath + "/../claude-usage/vscode/media/gemini.svg"
+    let path = repoRootPath + "/claude-usage/vscode/media/gemini.svg"
     return NSImage(contentsOfFile: path) ?? NSImage()
 }
 
 func agentLogo(codex: Bool) -> NSImage {
-    let path = Bundle.main.bundlePath + "/../claude-usage/vscode/media/" + (codex ? "openai.svg" : "claude.svg")
+    let path = repoRootPath + "/claude-usage/vscode/media/" + (codex ? "openai.svg" : "claude.svg")
     var svg = (try? String(contentsOfFile: path, encoding: .utf8)) ?? ""
     svg = codex ? svg.replacingOccurrences(of: "<svg ", with: "<svg fill=\"#FFFFFF\" ")
                 : svg.replacingOccurrences(of: "currentColor", with: "#D97757")
@@ -3259,7 +3256,9 @@ struct CodingView: View {
     }
 
     // One chip per open session, oldest first so they stay put. Reply-only chips follow.
-    var chips: [Chip] {
+    // Chats live in the Island app now; the notch strip carries no cards.
+    var chips: [Chip] { [] }
+    var legacyChips: [Chip] {
         if model.codexSelected {
             guard let session = model.codexChat else { return [] }
             let busy = model.codexStarted != nil
@@ -3637,7 +3636,7 @@ struct CodingView: View {
                     Spacer(minLength: 0)
                     HStack(spacing: 10) {
                         // Stays mounted while tucked, so both buttons ride the spring instead of popping in.
-                        if chips.isEmpty && !mini {
+                        if false && !mini {
                             HStack(spacing: 10) {
                                 if !model.codexSelected {
                                     Button(action: recent) {
@@ -4017,17 +4016,18 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         chatWindow?.title = session.name
         fitFull()
+        NSApp.activate(ignoringOtherApps: true)
         chatWindow?.makeKeyAndOrderFront(nil)
     }
 
     func ensureChatWindow() {
         if chatWindow == nil, let root = chatRoot {
             let window = KeyPanel(contentRect: NSRect(x: 0, y: 0, width: 560, height: 640),
-                                  styleMask: [.borderless, .closable, .resizable, .nonactivatingPanel], backing: .buffered, defer: false)
+                                  styleMask: [.borderless, .closable, .resizable], backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
             window.hidesOnDeactivate = false
-            window.level = .floating   // stays above other windows and full-screen apps, like the island
-            window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+            window.level = .normal   // an app window now: other apps can cover it
+            window.collectionBehavior = [.fullScreenAuxiliary]
             window.appearance = NSAppearance(named: .darkAqua)
             window.isOpaque = false             // the view draws its own rounded shape
             window.backgroundColor = .clear
@@ -4051,7 +4051,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             window.level = .normal   // other apps can come in front; a chip or the full-screen tile brings it back
             window.setFrame(area, display: true, animate: animate)
         } else {
-            window.level = .floating
+            window.level = .normal
             if let small = smallFrame { window.setFrame(small, display: true, animate: animate); smallFrame = nil }
             else if window.frame.width > 900 { window.setContentSize(NSSize(width: 560, height: 640)); window.center() }
         }
@@ -4074,6 +4074,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         ensureChatWindow()
         fitFull()
+        NSApp.activate(ignoringOtherApps: true)
         chatWindow?.makeKeyAndOrderFront(nil)
     }
     // MARK: Phone remote
@@ -4832,6 +4833,12 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         settle()
     }
 
+    // Dock icon or Cmd-Tab: bring the app window up on the chat looked at last.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !(chatWindow?.isVisible ?? false) { toggleFullKey() } else { NSApp.activate(ignoringOtherApps: true) }
+        return true
+    }
+
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         if sender === chatWindow { closeChat(); return false }
         return true
@@ -5011,7 +5018,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 let app = NSApplication.shared
 let delegate: NSApplicationDelegate = mode == "coding" ? CodingDelegate() : AppDelegate()
 app.delegate = delegate
-app.setActivationPolicy(.accessory)
+app.setActivationPolicy(mode == "coding" ? .regular : .accessory)
 app.run()
 
 // MARK: Phone remote
