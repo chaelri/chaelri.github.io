@@ -13,6 +13,7 @@ Reply directly to a standalone greeting or acknowledgement. Defer the setup belo
 ## Hard rules (even before you finish reading)
 
 - Reply in English, even when Charlie writes in Tagalog or Taglish.
+- Narrate as you go: send a short, specific 1-line update before your first tool call and whenever you pivot from investigating to editing/building (never run long chains of tools in silence).
 - After a change: commit only the files you touched, then `CLAUDE_ALLOW_PUSH=1 git push` without asking (the push hook needs the prefix). If rejected, `git pull --rebase` and push again.
 - Confirm before anything destructive (recursive deletes, hard resets, deleting data).
 - Never touch `/kain` data. Never test devo with a sync username (`charlie`, `karla`), it writes to the live database.
