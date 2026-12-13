@@ -13,9 +13,11 @@
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="manifest" href="manifest.json">
 <style>
-:root{--o:#D97857;--t2:rgba(255,255,255,.62);--y:#FFC247;--g:#4CDE78;--r:#FF6B5C;
+:root{color-scheme:dark;--o:#D97857;--t2:rgba(255,255,255,.62);--y:#FFC247;--g:#4CDE78;--r:#FF6B5C;
   --st:env(safe-area-inset-top);--sb:env(safe-area-inset-bottom);--sl:env(safe-area-inset-left);--sr:env(safe-area-inset-right)}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+.home,.msgs,.shellJobs{scrollbar-width:none}
+.home::-webkit-scrollbar,.msgs::-webkit-scrollbar,.shellJobs::-webkit-scrollbar{display:none}
 html,body{height:100%;background:#08080a}
 body{font:400 16px/1.4 ui-rounded,-apple-system,system-ui,sans-serif;color:#fff;overflow:hidden;
   background:radial-gradient(80% 40% at 50% 0%,rgba(217,120,87,.14),transparent 70%),#08080a}
