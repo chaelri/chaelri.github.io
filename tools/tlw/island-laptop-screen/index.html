@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Phone island: laptop screen colour</title>
+<style>
+:root{--bg:#101114;--card:#1a1b21;--ink:#F4F1EC;--muted:rgba(255,255,255,.62);--line:rgba(255,255,255,.12);--pink:#D97757;--ui:ui-rounded,-apple-system,system-ui,sans-serif}
+*{box-sizing:border-box;margin:0}
+@media(min-width:1024px){html{zoom:.8}}
+body{background:var(--bg);color:var(--ink);font:400 16px/1.4 var(--ui);padding:48px 16px 120px}
+.wrap{max-width:1100px;margin:0 auto;display:flex;flex-direction:column;gap:40px}
+h1{font-size:38px;line-height:1;font-weight:700;letter-spacing:-.01em}
+.top p{color:var(--muted);font-size:15px;margin-top:8px;max-width:640px}
+.opt{background:var(--card);border-radius:21px;padding:24px;display:flex;flex-direction:column;gap:16px}
+.opt h3{font-size:24px;line-height:1.1}.opt p{color:var(--muted);font-size:15px}
+.strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:16px}
+.cell{display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 8px;border-radius:13px;background:#08080a;font-size:12px;color:var(--muted)}
+.cell.cl{--ac:#D97757;background:radial-gradient(80% 60% at 50% 0%,rgba(217,119,87,.16),transparent 70%),#08080a}
+.cell.cx{--ac:#7DB5FF;background:radial-gradient(80% 60% at 50% 0%,rgba(125,181,255,.16),transparent 70%),#08080a}
+.cell.gm{--ac:#8AB4FF;background:radial-gradient(80% 60% at 50% 0%,rgba(138,180,255,.16),transparent 70%),#08080a}
+.lp{position:relative;width:64px;height:44px;border:4px solid #fff;border-radius:7px;margin-bottom:10px;overflow:hidden}
+.lpb{position:relative;width:64px;height:44px;margin-bottom:10px}
+.lpw{position:relative;width:72px;height:56px}
+.lpw .lp{position:absolute;left:4px;top:4px}.lpw::after{content:"";position:absolute;left:0;right:0;top:50px;height:4px;border-radius:2px;background:#fff}
+.lp i{position:absolute;inset:0;display:block}
+.shut .lp{height:8px;margin-top:36px}
+/* A solid accent */ .A i{background:var(--ac)} .A.shut i{background:#222}
+/* B glow */ .B i{background:radial-gradient(90% 90% at 50% 100%,var(--ac),rgba(0,0,0,.2) 75%),#0d0d10} .B.shut i{background:#0d0d10}
+/* C empty */ .C i{background:transparent}
+/* D state colour */ .D i{background:#4CDE78} .D.warn i{background:#FFC247} .D.shut i{background:#222}
+/* E diagonal */ .E i{background:linear-gradient(135deg,var(--ac),#1c1c22 85%)} .E.shut i{background:#222}
+.pick{font:700 15px var(--ui);height:40px;padding:0 24px;border-radius:13px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;align-self:flex-start}
+</style>
+</head>
+<body data-multi>
+<div class="wrap">
+  <div class="top"><h1>Laptop screen colour</h1><p>The fill is a 35% orange tint right now, so on a dark page it goes muddy (brown on Claude, blue-grey on Gemini and Codex). Each option below shows the same laptop on the three agent themes, with the lid open and shut.</p></div>
+  <div id="o"></div>
+</div>
+<script>
+const T=[["cl","Claude"],["cx","Codex"],["gm","Gemini"]];
+const lap=(k,shut,extra="")=>`<div class="lpw ${k} ${shut?"shut":""} ${extra}"><div class="lp"><i></i></div></div>`;
+const OPTS=[
+ ["A","Solid agent colour","The screen is fully lit in the agent's colour (orange, blue, blue) and goes dark when the lid shuts. Same as the lid announcement you asked to be fully orange.","A"],
+ ["B","Soft glow","A dark screen with a glow rising from the bottom in the agent's colour, like a real display in a dark room.","B"],
+ ["C","Empty outline","No fill at all, just the white laptop line drawing. The cleanest, and the agent colour shows elsewhere on the page.","C"],
+ ["D","Mac status colour","The screen shows the Mac itself: green while it is awake, yellow when it can't be reached, dark when the lid is shut. It stops following the agent colour.","D"],
+ ["E","Diagonal fade","The agent colour fading to near-black corner to corner, a bit like a wallpaper.","E"]];
+document.getElementById("o").innerHTML=`<div style="display:flex;flex-direction:column;gap:24px">${OPTS.map(([k,t,d,c])=>`<div class="opt"><h3>${k} · ${t}</h3><p>${d}</p><div class="strip">${T.map(([a,n])=>`<div class="cell ${a}">${lap(c,false)}<span>${n}, lid open</span></div>`).join("")}${T.slice(0,1).map(([a,n])=>`<div class="cell ${a}">${lap(c,true)}<span>lid shut</span></div>`).join("")}${c==="D"?`<div class="cell cl">${lap(c,false,"warn")}<span>can't reach Mac</span></div>`:""}</div><button class="pick" data-pick="${k}" data-pick-group="g">Pick ${k}</button></div>`).join("")}</div>`;
+window.TLW_CONFIDENCE={score:8,holds:"Static mock-ups at the real size. I have not put any of them into the phone page.",next:"Pick one and I change the colour, then wait for the deploy."};
+</script>
+<script src="/tlw.js"></script>
+</body>
+</html>
