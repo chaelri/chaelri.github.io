@@ -55,7 +55,8 @@ html{-webkit-text-size-adjust:100%}
 .lidChoice{position:fixed;inset:0;z-index:60;background:#08080a;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(var(--st) + 24px) calc(var(--sr) + 24px) calc(var(--sb) + 24px) calc(var(--sl) + 24px);gap:24px}
 .lidChoice h2{font-size:24px;text-align:center}
 .lidChoice .choices{width:min(100%,360px);display:flex;flex-direction:column;gap:8px}
-.lidChoice .choices button{min-height:56px;padding:16px 24px;text-align:left;background:#1c1c20;border-radius:13px;font-size:16px;font-weight:600}
+.lidChoice .choices button{min-height:64px;padding:16px 24px;text-align:left;background:#1c1c20;border-radius:13px;font-size:16px;font-weight:600;display:flex;align-items:center;gap:16px}
+.lidChoice .choices svg{width:24px;height:24px;flex:none;color:var(--o)}
 .lidChoice .choices button[aria-pressed=true]{outline:2px solid var(--o)}
 .lidMode{margin-top:8px;min-height:44px;padding:8px 16px;border:1px solid rgba(255,255,255,.35);border-radius:999px;font-size:15px}
 @keyframes ring{0%{transform:scale(.7);opacity:.8}100%{transform:scale(1.5);opacity:0}}
@@ -370,8 +371,11 @@ body.codex{--o:#7DB5FF;background:radial-gradient(80% 40% at 50% 0%,rgba(125,181
 
 <div class="lidChoice hide" id="lidChoice" role="dialog" aria-modal="true" aria-labelledby="lidChoiceTitle">
   <span id="lidChoiceMac" aria-hidden="true"></span><h2 id="lidChoiceTitle">Mac is closed</h2>
-  <div class="choices"><button id="lidNormal">Normal mode</button><button id="lidLow">Low Power Mode</button><button id="lidListen">Close apps + listen</button></div>
-  <button id="lidLater">Not now</button>
+  <div class="choices">
+    <button id="lidNormal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M19 5l-1.4 1.4M6.4 17.6 5 19"/></svg>Normal mode</button>
+    <button id="lidLow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="17" height="10" rx="2"/><path d="M22 10v4m-9-5-3 3h3l-2 3"/></svg>Low Power Mode</button>
+    <button id="lidListen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 18a9 9 0 0 1 14 0M8 15a5 5 0 0 1 8 0M11.9 18.5h.2"/><path d="M6 5h12a2 2 0 0 1 2 2v3M4 10V7a2 2 0 0 1 2-2"/></svg>Close apps + listen</button>
+  </div>
 </div>
 
 <div class="viewer hide" id="viewer"><img id="viewerImg" alt="Photo"><div class="vbar"><button class="off" id="viewerRemove">Remove photo</button><button id="viewerClose">Close</button></div></div>
@@ -1109,7 +1113,6 @@ $("saver").onclick = () => { send("saver"); $("saverTg").classList.toggle("on");
 $("lidListen").onclick = () => { send("lidListener"); $("lidChoice").classList.add("hide"); };
 $("lidLow").onclick = () => { send("lidLowPower"); $("lidChoice").classList.add("hide"); };
 $("lidNormal").onclick = () => { send("lidNormal"); $("lidChoice").classList.add("hide"); };
-$("lidLater").onclick = () => $("lidChoice").classList.add("hide");
 $("lidModeButton").onclick = () => offerLidChoice(true);
 $("awake").onclick = () => { send("awake"); $("awakeTg").classList.toggle("on"); };
 const ta = $("text");
