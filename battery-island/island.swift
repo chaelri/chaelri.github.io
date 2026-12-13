@@ -4381,8 +4381,13 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         case "hidden": phoneLooking = false
         case "dbg": pushLog("phone: \(c["m"] as? String ?? "")")   // island-remote debug trail
         case "here": phoneLooking = true
-        case "codexNew":   // the phone's + > Codex: opens the Codex chat (a fresh one unless a turn is still running)
+        case "provider":   // the phone's agent pill: 0 Claude, 1 Codex, 2 Gemini
+            if let n = c["n"] as? Int, (0...2).contains(n) { model.selectProvider(n) }
+            publishRemote()
+        case "codexNew":   // the phone's + > Codex or Gemini: opens that chat (a fresh one unless a turn is still running)
+            if let agent = c["agent"] as? String { model.selectProvider(agent == "gemini" ? 2 : 1) }
             if model.codexStarted == nil {
+                UserDefaults.standard.set(model.provider, forKey: "islandExternalOwner")
                 model.codexChat = Viewing(id: UUID().uuidString, name: "New chat", folder: Folders.repo, pids: [], transcript: "", codex: true)
                 model.codexMessages = []; model.codexQueue = []; model.codexThread = nil
                 model.saveCodex()
@@ -4513,8 +4518,11 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func codexRow() -> [[String: Any]] {
         guard let s = model.codexChat else { return [] }
         let busy = model.codexStarted != nil
+        let gemini = (UserDefaults.standard.object(forKey: "islandExternalOwner") as? Int ?? 1) == 2
+        let who = gemini ? "Gemini" : "Codex"
         return [["id": s.id, "name": codexName(), "state": busy ? "working" : "idle",
-                 "detail": busy ? "Codex is working" : model.codexMessages.isEmpty ? "Codex · say something" : "Codex", "shells": 0, "ctx": 0, "codex": true]]
+                 "detail": busy ? "\(who) is working" : model.codexMessages.isEmpty ? "\(who) · say something" : who, "shells": 0, "ctx": 0, "codex": true,
+                 "agent": gemini ? "gemini" : "codex"]]
     }
 
     func remoteCodex(_ t: String, _ c: [String: Any]) {
@@ -4614,7 +4622,10 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         r.put("state", ["approved": true, "on": true, "vapid": WebPush.publicKey, "push": WebPush.subscription != nil, "beat": Int(Date().timeIntervalSince1970 / 60), "awake": model.remoteAwake, "lid": model.remoteLid, "clam": model.lidClosed, "saver": model.lidSaver, "lidMode": model.lidMode, "listenerPending": model.listenerRequested && !model.listenerClosedApps, "battery": model.battery, "charging": model.charging,
                         "chats": model.live.filter { model.hidden[$0.id] == nil }.map {
                             ["id": $0.id, "name": $0.name, "state": $0.state, "detail": $0.detail, "shells": $0.shells ?? 0, "jobs": ($0.jobs ?? []).map { ["age": shellAge($0.secs), "what": shellSummary($0.cmd), "cmd": $0.cmd] }, "ctx": contextTokens($0.transcript), "tlw": tlwLink(for: tlwPids($0.id, $0.pids)) ?? "", "tlwTitle": tlwPage(for: tlwPids($0.id, $0.pids))?.title ?? ""] } + codexRow(),
-                        "codexModel": model.externalModel,
+                        "codexModel": CodexCLI.modelLabel + (model.codexFast ? " · Fast" : ""),
+                        "geminiModel": AgyCLI.modelLabel,
+                        "provider": model.provider,
+                        "geminiLimits": (model.geminiLimits ?? []).map { ["kind": $0.kind, "label": $0.label, "percent": $0.percent, "resets": $0.resetsAt ?? 0] },
                         "codexLimits": (model.codexLimits ?? []).prefix(2).map { ["label": $0.label, "percent": $0.percent, "resets": $0.resetsAt ?? 0] },
                         "asks": asks,
                         // Usage windows as the strip shows them (5-hour, weekly): percent used and when each resets (ms).
@@ -4630,7 +4641,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let sign = "\(rows.count)|\(model.codexMessages.last?.id ?? "")|\(model.codexStarted?.timeIntervalSince1970 ?? 0)"
             if remoteCodexSign == sign { return }
             remoteCodexSign = sign
-            r.put("chat", ["id": s.id, "name": codexName(), "messages": rows, "start": model.codexStarted?.timeIntervalSince1970 ?? 0, "tokens": 0, "ctx": 0, "codex": true,
+            r.put("chat", ["id": s.id, "name": codexName(), "messages": rows, "start": model.codexStarted?.timeIntervalSince1970 ?? 0, "tokens": 0, "ctx": 0, "codex": true, "agent": (UserDefaults.standard.object(forKey: "islandExternalOwner") as? Int ?? 1) == 2 ? "gemini" : "codex",
                             "version": model.geminiSelected ? AgyCLI.version : CodexCLI.version, "model": model.externalModel, "cwd": s.folder.replacingOccurrences(of: NSHomeDirectory(), with: "~")])
             return
         }

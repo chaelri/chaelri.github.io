@@ -54,10 +54,17 @@ html{-webkit-text-size-adjust:100%}
 .lidToast.in .lidIco .ring{animation:ring 1.6s ease-out .6s infinite}
 .lidChoice{position:fixed;inset:0;z-index:60;background:#08080a;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(var(--st) + 24px) calc(var(--sr) + 24px) calc(var(--sb) + 24px) calc(var(--sl) + 24px);gap:24px}
 .lidChoice h2{font-size:24px;text-align:center}
-.lidChoice .choices{width:min(100%,360px);display:flex;flex-direction:column;gap:8px}
-.lidChoice .choices button{min-height:64px;padding:16px 24px;text-align:left;background:#1c1c20;border-radius:13px;font-size:16px;font-weight:600;display:flex;align-items:center;gap:16px}
+.lidChoice .hint{color:var(--t2);font-size:15px;margin-top:-16px;text-align:center}
+.lidChoice .orbit{position:relative;width:min(320px,100%);aspect-ratio:1;flex:none}
+.lidChoice .orbit .ring{position:absolute;inset:34px;border-radius:50%;border:1.5px dashed rgba(255,255,255,.2)}
+.lidChoice #lidChoiceMac{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
+.lidChoice .choices{position:absolute;inset:0}
+.lidChoice .choices button{position:absolute;left:50%;top:50%;width:92px;height:92px;margin:-46px 0 0 -46px;border-radius:50%;background:#1c1c20;border:1px solid rgba(255,255,255,.14);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;font-weight:700;line-height:1.1;text-align:center;padding:0 4px}
 .lidChoice .choices svg{width:24px;height:24px;flex:none;color:var(--o)}
-.lidChoice .choices button[aria-pressed=true]{outline:2px solid var(--o)}
+#lidNormal{translate:0 -126px}#lidLow{translate:109px 63px}#lidListen{translate:-109px 63px}
+.lidChoice .choices button[aria-pressed=true]{background:var(--o);border-color:var(--o);color:#111}
+.lidChoice .choices button[aria-pressed=true] svg{color:#111}
 .lidMode{margin-top:8px;min-height:44px;padding:8px 16px;border:1px solid rgba(255,255,255,.35);border-radius:999px;font-size:15px}
 @keyframes ring{0%{transform:scale(.7);opacity:.8}100%{transform:scale(1.5);opacity:0}}
 .pill.ok{background:var(--g);color:#0b2414}.pill.warn{background:var(--y);color:#2a1f05}
@@ -73,6 +80,11 @@ html{-webkit-text-size-adjust:100%}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 /* Claude and Codex are two separate homes; the switch wipes the screen into the other one */
 body.codex{--o:#7DB5FF;background:radial-gradient(80% 40% at 50% 0%,rgba(125,181,255,.14),transparent 70%),#08080a}
+body.gemini{--o:#8AB4FF;background:radial-gradient(80% 40% at 50% 0%,rgba(138,180,255,.14),transparent 70%),#08080a}
+.agentPill{display:flex;align-items:center;gap:12px;height:48px;padding:0 20px 0 8px;border-radius:24px;background:rgba(255,255,255,.1);margin-top:8px;color:#fff;text-align:left}
+.agentPill .ic{width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.14);display:grid;place-items:center;flex:none}
+.agentPill .ic svg{width:18px;height:18px}
+.agentPill .tx{display:flex;flex-direction:column;line-height:1.2;font-size:15px}.agentPill small{font-size:12px;color:var(--t2);font-weight:400}
 .agentSw{display:flex;gap:4px;padding:4px;border-radius:13px;background:rgba(255,255,255,.08);margin-top:8px}
 .agentSw button{height:36px;padding:0 16px;border-radius:9px;display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;color:var(--t2)}
 .agentSw button.on{background:rgba(255,255,255,.16);color:#fff}
@@ -133,11 +145,12 @@ body.codex{--o:#7DB5FF;background:radial-gradient(80% 40% at 50% 0%,rgba(125,181
 .ccBanner>div{display:flex;flex-direction:column;gap:4px;min-width:0}
 .ccBanner>div>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ccBanner b{color:#fff}.ccBanner b span{font-weight:400;color:rgba(255,255,255,.65)}
-.me{align-self:flex-end;display:flex;flex-direction:column;align-items:flex-end;gap:4px;max-width:85%}
-.me>div{background:rgba(255,255,255,.14);border-radius:13px;padding:8px 12px;font-size:14px;line-height:1.4;white-space:pre-wrap;word-break:break-word}
+.me{align-self:stretch;display:flex;flex-direction:column;align-items:stretch;gap:8px;background:#17181c;border-radius:13px;padding:12px}
+.me::before{content:"You";font-size:12px;font-weight:700;color:var(--t2)}
+.me>div{padding:0;font-size:14px;line-height:1.4;white-space:pre-wrap;word-break:break-word}
 .me.sending>div,.me.sending .pics{opacity:.6}
-.me .pics{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
-.me .pics img{width:64px;height:64px;object-fit:cover;border-radius:8px}
+.me .pics{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.me .pics img{width:100%;height:96px;object-fit:cover;border-radius:8px}
 .me .read{font:700 12px ui-rounded,-apple-system,sans-serif;color:var(--o)}
 .row{display:flex;gap:8px;align-items:flex-start;font-size:14px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
 .row>i{width:8px;height:8px;border-radius:50%;flex:none;margin-top:7px;background:#fff}
@@ -203,9 +216,13 @@ body.codex{--o:#7DB5FF;background:radial-gradient(80% 40% at 50% 0%,rgba(125,181
 .opts{display:flex;gap:8px;flex-wrap:wrap}
 .opt{min-height:44px;padding:0 16px;border-radius:13px;font-weight:700;font-size:15px;border:1px solid rgba(255,255,255,.3)}
 .opt.f{background:var(--o);color:#111;border-color:var(--o)}
-.reply{display:flex;gap:8px;align-items:flex-start;flex:none}   /* buttons stay on the first line while the box grows */
-.reply textarea{flex:1;min-height:34px;max-height:88px;border-radius:11px;background:rgba(255,255,255,.12);border:0;color:#fff;
-  font:16px/22px Menlo,ui-monospace,monospace;padding:6px 12px;resize:none;outline:none}
+.reply{display:flex;flex-wrap:wrap;gap:8px;align-items:center;flex:none;background:rgba(255,255,255,.1);border-radius:21px;padding:12px}   /* text on top, photo and send underneath */
+.reply textarea{order:1;flex:1 1 100%;min-height:34px;max-height:88px;border-radius:0;background:none;border:0;color:#fff;
+  font:16px/22px Menlo,ui-monospace,monospace;padding:4px 4px 8px;resize:none;outline:none}
+.reply .rec{order:1;flex:1 1 100%}
+.reply .photo{order:2}
+.reply .send{order:3;margin-left:auto;width:56px;height:36px;border-radius:13px}
+#vChat.composing .reply{flex-wrap:nowrap}
 .reply textarea::placeholder{color:var(--t2)}
 .send{width:34px;height:34px;border-radius:11px;background:var(--o);color:#111;display:grid;place-items:center;font-weight:700;font-size:18px;flex:none}
 /* Voice: the send button is a mic while the box is empty. Hold = talk, let go = send; tap = start, tap = stop. Whisper on the Mac transcribes. */
@@ -239,7 +256,8 @@ body.codex{--o:#7DB5FF;background:radial-gradient(80% 40% at 50% 0%,rgba(125,181
 #vChat.composing .reply{flex:1;min-height:0;flex-direction:column;align-items:stretch}
 #vChat.composing .reply textarea{flex:1;max-height:none;background:none;padding:8px 0}
 #vChat.composing .reply .send{display:none}#vChat.composing .reply .photo{order:2}
-.photo{width:34px;height:34px;border-radius:11px;background:rgba(255,255,255,.12);display:grid;place-items:center;color:var(--o);font-size:18px;flex:none}
+.photo{width:36px;height:36px;border-radius:13px;background:none;display:grid;place-items:center;color:#fff;flex:none}
+.photo svg{width:22px;height:22px}
 .thumbs{display:flex;gap:8px;flex:none;padding-bottom:8px}.thumbs:empty{display:none}
 .thumbs img{width:56px;height:56px;object-fit:cover;border-radius:13px}
 .thumb{position:relative;flex:none}.thumb img{display:block}
@@ -331,7 +349,7 @@ body.codex{--o:#7DB5FF;background:radial-gradient(80% 40% at 50% 0%,rgba(125,181
       <div class="mname" id="macName">MacBook Pro</div>
       <div class="msub"><i id="macDot"></i><span id="macSub"></span></div>
       <button class="lidMode hide" id="lidModeButton"></button>
-      <div class="agentSw" id="agentSw"><button data-agent="claude"></button><button data-agent="codex"></button></div>
+      <button class="agentPill" id="agentPill" aria-label="Switch agent"><span class="ic"></span><span class="tx"><b></b><small></small></span></button>
     </div>
     <p class="offNote hide" id="offNote"></p>
     <div class="stats" id="stats"></div>
@@ -355,7 +373,7 @@ body.codex{--o:#7DB5FF;background:radial-gradient(80% 40% at 50% 0%,rgba(125,181
   <button class="shellBar hide" id="shellBar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9l3 3-3 3M13 15h4"/></svg><span id="shellText"></span><span class="ch">›</span></button><div class="shellJobs hide" id="shellJobs"></div>
   <div id="tlwBox"></div>
   <div class="thumbs" id="thumbs"></div>
-  <div class="reply" id="replyBox"><button class="photo" id="photoBtn" aria-label="Add photo">+</button><input type="file" id="photo" accept="image/*" multiple hidden><textarea id="text" rows="1" placeholder="Reply"></textarea><div class="rec" id="rec"><span class="recDot"></span><span id="recTime">0:00</span><span class="recWave" id="recWave"></span><span class="recHint">← slide to cancel</span><button class="recX" id="recX">Cancel</button></div><button class="send" id="send" aria-label="Send">↑</button></div>
+  <div class="reply" id="replyBox"><button class="photo" id="photoBtn" aria-label="Add photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 9"/></svg></button><input type="file" id="photo" accept="image/*" multiple hidden><textarea id="text" rows="1" placeholder="Reply"></textarea><div class="rec" id="rec"><span class="recDot"></span><span id="recTime">0:00</span><span class="recWave" id="recWave"></span><span class="recHint">← slide to cancel</span><button class="recX" id="recX">Cancel</button></div><button class="send" id="send" aria-label="Send">↑</button></div>
 </section>
 
 <div class="peekFull hide" id="peekFull"><div class="peekPane"><img id="peekFullImage" alt="Current Mac screen, full screen"><i class="peekCursor hide"></i></div><button id="peekFullClose">Close</button></div>
@@ -371,13 +389,11 @@ body.codex{--o:#7DB5FF;background:radial-gradient(80% 40% at 50% 0%,rgba(125,181
 <div class="lidToast" id="lidToast" role="status"><span class="lidIco" id="lidIco"></span><span><b id="lidToastT"></b><i id="lidToastI"></i></span></div>
 
 <div class="lidChoice hide" id="lidChoice" role="dialog" aria-modal="true" aria-labelledby="lidChoiceTitle">
-  <span id="lidChoiceMac" aria-hidden="true"></span><h2 id="lidChoiceTitle">Mac is closed</h2>
-  <div class="choices">
-    <button id="lidNormal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M19 5l-1.4 1.4M6.4 17.6 5 19"/></svg>Normal mode</button>
-    <button id="lidLow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="17" height="10" rx="2"/><path d="M22 10v4m-9-5-3 3h3l-2 3"/></svg>Low Power Mode</button>
-    <button id="lidListen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 18a9 9 0 0 1 14 0M8 15a5 5 0 0 1 8 0M11.9 18.5h.2"/><path d="M6 5h12a2 2 0 0 1 2 2v3M4 10V7a2 2 0 0 1 2-2"/></svg>Close apps + listen</button>
-  </div>
-</div>
+  <div class="orbit"><i class="ring"></i><span id="lidChoiceMac" aria-hidden="true"></span><div class="choices">
+    <button id="lidNormal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M19 5l-1.4 1.4M6.4 17.6 5 19"/></svg>Normal</button>
+    <button id="lidLow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="17" height="10" rx="2"/><path d="M22 10v4m-9-5-3 3h3l-2 3"/></svg>Low Power</button>
+    <button id="lidListen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 18a9 9 0 0 1 14 0M8 15a5 5 0 0 1 8 0M11.9 18.5h.2"/><path d="M6 5h12a2 2 0 0 1 2 2v3M4 10V7a2 2 0 0 1 2-2"/></svg>Listen</button>
+  </div></div><h2 id="lidChoiceTitle">Mac is closed</h2><p class="hint">Pick what it does while it is shut</p></div>
 
 <div class="viewer hide" id="viewer"><img id="viewerImg" alt="Photo"><div class="vbar"><button class="off" id="viewerRemove">Remove photo</button><button id="viewerClose">Close</button></div></div>
 <div class="veil hide" id="sheet"><div class="sheet">
@@ -401,6 +417,23 @@ for (const ev of ["gesturestart", "gesturechange", "gestureend"]) document.addEv
 document.addEventListener("touchmove", e => { if (e.touches.length > 1) e.preventDefault(); }, {passive: false});
 let swOpen = null, lastClam = null, lidTimer = 0, lastAC = null, lastPct = null, toldFull = false;
 let lidChoiceShown = false;
+// The three modes leave the closed laptop one by one and settle on the ring around it.
+const ORBIT = {lidNormal: "0 -126px", lidLow: "109px 63px", lidListen: "-109px 63px"};
+function orbitIn() {
+  const ring = document.querySelector("#lidChoice .ring");
+  ring.animate([{clipPath: "circle(0% at 50% 50%)", opacity: 0}, {clipPath: "circle(75% at 50% 50%)", opacity: 1}], {duration: 700, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards"});
+  Object.keys(ORBIT).forEach((id, i) => $(id).animate([{translate: "0 0", scale: .3, opacity: 0}, {translate: ORBIT[id], scale: 1.08, opacity: 1, offset: .75}, {translate: ORBIT[id], scale: 1, opacity: 1}],
+    {duration: 650, delay: 250 + i * 110, easing: "cubic-bezier(.3,1,.4,1)", fill: "backwards"}));
+}
+function pickLid(cmd, id) {
+  send(cmd);
+  const all = Object.keys(ORBIT), me = $(id);
+  all.forEach(k => $(k).setAttribute("aria-pressed", k === id));
+  all.filter(k => k !== id).forEach(k => $(k).animate([{opacity: 1, scale: 1}, {opacity: 0, scale: .6}], {duration: 260, fill: "forwards"}));
+  me.animate([{scale: 1}, {scale: 1.2, offset: .35}, {translate: "0 0", scale: .2, opacity: 0}], {duration: 650, easing: "cubic-bezier(.5,0,.2,1)", fill: "forwards"});
+  $("lidChoiceMac").animate([{transform: "translate(-50%,-50%) scale(1)"}, {transform: "translate(-50%,-50%) scale(1.12)", offset: .6}, {transform: "translate(-50%,-50%) scale(1)"}], {duration: 650, delay: 250});
+  setTimeout(() => { $("lidChoice").classList.add("hide"); all.forEach(k => $(k).getAnimations().forEach(a => a.cancel())); }, 800);
+}
 function offerLidChoice(force = false) {
   if ((force || !lidChoiceShown) && box.state?.clam && !box.state?.sleep && (!box.state?.at || Date.now() - box.state.at <= 90 * 1000)) {
     lidChoiceShown = true;
@@ -409,6 +442,7 @@ function offerLidChoice(force = false) {
     $("lidChoiceMac").innerHTML = macHTML(120); setLid($("lidChoiceMac").firstChild, true, false);
     $("lidChoice").classList.remove("hide");
     $("lidChoice").animate([{opacity:0},{opacity:1}], {duration:300});
+    orbitIn();
   }
 }
 // Fullscreen announcement in the middle of whatever screen is open (lid and battery changes).
@@ -475,7 +509,7 @@ const drafts = {};
 function keepDraft() { if (chatId) drafts[chatId] = {text: ta.value, photos: photos.slice()}; }
 function loadDraft(id) { const d = drafts[id] || {text: "", photos: []}; photos = d.photos.slice(); ta.value = d.text; drawThumbs(); if (!composing) ta.oninput(); }
 function leaveChat(drop) { if (drop) delete drafts[chatId]; else keepDraft(); chatId = null; loadDraft(null); }
-function openChat(id) { const c = (box.state?.chats || []).find(x => x.id === id); if (c && !!c.codex !== (agent === "codex")) setAgent(c.codex ? "codex" : "claude"); keepDraft(); loadDraft(id); seenRows.clear(); riseFrom = 1; view = "chat"; chatId = id; shownChat = ""; $("msgs").dataset.seen = ""; send("open", {id}); }
+function openChat(id) { const c = (box.state?.chats || []).find(x => x.id === id); if (c && chatAgent(c) !== agent) setAgent(chatAgent(c)); keepDraft(); loadDraft(id); seenRows.clear(); riseFrom = 1; view = "chat"; chatId = id; shownChat = ""; $("msgs").dataset.seen = ""; send("open", {id}); }
 
 let shownView = "", introDone = false, edge = null, edgeDone = false;
 function show(id) {
@@ -749,7 +783,7 @@ function renderList() {
   const asking = new Set((st.asks || []).map(a => a.chat));
   let html = st.push ? "" : '<div class="nudge"><span class="t"><b>Notifications are off</b><i id="nudgeInfo">Get told when a chat finishes or needs you</i></span><button class="now" id="nudgeOn">Turn on</button></div>';
   if (jump) html += syncHTML("Starting a chat on your Mac");
-  const mine = (st.chats || []).filter(c => !!c.codex === (agent === "codex"));
+  const mine = (st.chats || []).filter(c => chatAgent(c) === agent);
   if (!jump && !mine.length) html += `<p class="empty">No open ${AG[agent].name} chats. Tap + to start one.</p>`;
   for (const c of mine) {
     const s = asking.has(c.id) ? "waiting" : c.state;
@@ -757,7 +791,7 @@ function renderList() {
     // Swipe left to reveal End (kept open across the 10s re-render).
     html += `<div class="swipe" data-sw="${esc(c.id)}"><button class="endSw" data-endchat="${esc(c.id)}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>End</button><button class="card" data-open="${esc(c.id)}" style="${swOpen === c.id ? "width:calc(100% - 88px)" : ""}"><span class="dot ${s}"></span><span class="t"><b>${esc(c.name)}</b><i>${esc(detail)}</i></span></button></div>`;
   }
-  html += `<button class="fold ${showPast ? "open" : ""}" id="pastFold"><span>Past chats</span><span class="ch">›</span></button>`;
+  if (agent !== "gemini") html += `<button class="fold ${showPast ? "open" : ""}" id="pastFold"><span>Past chats</span><span class="ch">›</span></button>`;
   if (showPast) {
     const picks = box.past?.agent === agent ? box.past.picks : null;
     if (!picks) html += syncHTML("Loading past chats from your Mac");
@@ -824,6 +858,7 @@ const CRAB = '<svg viewBox="0 0 124 68" aria-hidden="true"><path fill="#D97857" 
 // Codex gets the same banner with its own pixel mark: a >_ prompt in a terminal frame.
 const PROMPT = '<svg viewBox="0 0 124 68" aria-hidden="true"><path fill="#7DB5FF" d="M8 0h108v8H8zM8 60h108v8H8zM0 8h8v52H0zM116 8h8v52h-8zM24 14h8v8h-8zM32 22h8v8h-8zM40 30h8v8h-8zM32 38h8v8h-8zM24 46h8v8h-8zM56 46h32v8H56z"/></svg>';
 function bannerHTML(c) {
+  if (c.agent === "gemini") return `<div class="ccBanner">${AG_SVG.gemini}<div><b>Google Gemini</b>${c.model ? `<span>${esc(c.model)}</span>` : ""}${c.cwd ? `<span>${esc(c.cwd)}</span>` : ""}</div></div>`;
   if (c.codex) return `<div class="ccBanner">${PROMPT}<div><b>OpenAI Codex${c.version ? ` <span>v${esc(c.version)}</span>` : ""}</b>${c.model ? `<span>${esc(c.model)}</span>` : ""}${c.cwd ? `<span>${esc(c.cwd)}</span>` : ""}</div></div>`;
   return `<div class="ccBanner">${CRAB}<div><b>Claude Code${c.version ? ` <span>v${esc(c.version)}</span>` : ""}</b>${c.model ? `<span>${esc(c.model)}</span>` : ""}${c.cwd ? `<span>${esc(c.cwd)}</span>` : ""}</div></div>`;
 }
@@ -876,12 +911,22 @@ function stats() {
     h = `<div class="st"><small>Battery</small><b>${st.battery}%</b><svg class="bat" viewBox="2 7 21 10" fill="none" aria-hidden="true"><rect x="2.6" y="7.6" width="17.4" height="8.8" rx="2.2" stroke="#fff" stroke-width="1.2"/><rect x="21" y="10" width="1.5" height="4" rx=".75" fill="#fff"/><rect x="4" y="9" width="${w}" height="6" rx="1" style="fill:${col}"/>`
       + (st.charging ? `<path d="M12 8.6 8.6 12.6h2.6l-.8 2.8 3.4-4h-2.6z" fill="#fff" stroke="#1d1d21" stroke-width=".7" stroke-linejoin="round"/>` : "") + `</svg><small>${st.charging ? "charging" : "on battery"}</small></div>`;
   }
-  ((agent === "codex" ? st.codexLimits : st.limits) || []).slice(0, 2).forEach((l, i) => {
+  const gl = k => (st.geminiLimits || []).find(l => l.kind === k);
+  const mine = agent === "gemini" ? [gl("session"), gl("weekly_all")].filter(Boolean) : (agent === "codex" ? st.codexLimits : st.limits) || [];
+  const extra = agent === "gemini" ? [["Claude 5h", gl("session2"), "5h"], ["Claude wk", gl("weekly2"), "7d"]] : [];
+  mine.slice(0, 2).forEach((l, i) => {
     const left = Math.floor(l.resets / 1000 - Date.now() / 1000), p = left <= 0 && l.resets ? 0 : Math.round(l.percent);
     const d = Math.floor(left / 86400), hr = Math.floor(left % 86400 / 3600), m = Math.floor(left % 3600 / 60);
     const when = !l.resets || left <= 0 ? (i ? "7d" : "5h") : d > 0 ? `${d}d ${hr}h` : hr > 0 ? `${hr}h ${m}m` : `${m}m`;
-    h += tile(i ? "Week" : "Session", p + "%", p, color(p), when);
+    h += tile(agent === "gemini" ? (i ? "Gemini wk" : "Gemini 5h") : i ? "Week" : "Session", p + "%", p, color(p), when);
   });
+  // The Gemini plan also meters Claude and GPT models in their own windows.
+  for (const [name, l, dflt] of extra) {
+    if (!l) continue;
+    const left = Math.floor(l.resets / 1000 - Date.now() / 1000), p = left <= 0 && l.resets ? 0 : Math.round(l.percent);
+    const d = Math.floor(left / 86400), hr = Math.floor(left % 86400 / 3600), m = Math.floor(left % 3600 / 60);
+    h += tile(name, p + "%", p, color(p), !l.resets || left <= 0 ? dflt : d > 0 ? `${d}d ${hr}h` : hr > 0 ? `${hr}h ${m}m` : `${m}m`);
+  }
   if ($("stats").innerHTML !== h) $("stats").innerHTML = h;
 }
 // The Mac drawing: the lid toast's line laptop, with an orange-lit screen while the lid is open.
@@ -937,15 +982,17 @@ async function intro() {
 function strip() {
   const st = box.state; if (!st) return "";
   const color = p => p >= 90 ? "var(--r)" : p >= 70 ? "var(--y)" : "var(--o)";
-  const inCodex = view === "chat" ? (st.chats || []).some(c => c.id === chatId && c.codex) : agent === "codex";
-  const parts = ((inCodex ? st.codexLimits : st.limits) || []).slice(0, 2).map((l, i) => {
+  const agNow = view === "chat" ? ((st.chats || []).find(c => c.id === chatId) ? chatAgent((st.chats || []).find(c => c.id === chatId)) : agent) : agent;
+  const parts = ((agNow === "gemini" ? (st.geminiLimits || []).filter(l => l.kind === "session" || l.kind === "weekly_all") : agNow === "codex" ? st.codexLimits : st.limits) || []).slice(0, 2).map((l, i) => {
     const left = Math.floor(l.resets / 1000 - Date.now() / 1000), p = left <= 0 && l.resets ? 0 : Math.round(l.percent);
     const d = Math.floor(left / 86400), h = Math.floor(left % 86400 / 3600), m = Math.floor(left % 3600 / 60);
     const when = !l.resets || left <= 0 ? (i ? "7d" : "5h") : d > 0 ? `${d}d ${h}h` : h > 0 ? `${h}h ${m}m` : `${m}m`;
     return `<span>${when}&nbsp; ${p}%${i === 0 ? `<span class="bar"><i style="width:${Math.min(100, p)}%;background:${color(p)}"></i></span>` : ""}</span>`;
   });
   const bat = st.battery != null ? `<span>${st.battery}%<span class="batt"><i style="width:${st.battery}%;${st.charging ? "background:var(--g)" : st.battery <= 20 ? "background:var(--r)" : ""}"></i></span></span>` : "";
-  const ag = inCodex
+  const ag = agNow === "gemini"
+    ? `<svg class="ag" viewBox="0 0 24 24" aria-label="Gemini"><path fill="#8AB4FF" d="M12 0C12.6 6.6 17.4 11.4 24 12 17.4 12.6 12.6 17.4 12 24 11.4 17.4 6.6 12.6 0 12 6.6 11.4 11.4 6.6 12 0Z"/></svg>`
+    : agNow === "codex"
     ? `<svg class="ag" viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-label="Codex"><rect x="1" y="2" width="14" height="12" rx="3.5"/><path d="M4.5 6.5 6.5 8l-2 1.5M8.5 10h3"/></svg>`
     : `<svg class="ag" viewBox="0 0 16 16" stroke="#D97857" stroke-width="2" stroke-linecap="round" aria-label="Claude"><path d="M8 1.5v13M1.5 8h13M3.4 3.4l9.2 9.2M12.6 3.4l-9.2 9.2"/></svg>`;
   return `<span class="sg">${parts.join("")}</span><span class="sg r">${bat}${ag}</span>`;
@@ -1005,10 +1052,10 @@ document.addEventListener("click", e => {
   if (t.dataset.open && swOpen) { swOpen = null; render(); return; }   // a tap closes an open swipe first
   if (t.dataset.open) { jump = null; openChat(t.dataset.open); render(); }
   else if (t.dataset.resume) {
-    const busy = agent === "codex" && (box.state?.chats || []).find(c => c.codex && c.state === "working");
-    const current = agent === "codex" && (box.state?.chats || []).find(c => c.codex && c.id === t.dataset.resume);
+    const busy = agent !== "claude" && (box.state?.chats || []).find(c => c.codex && c.state === "working");
+    const current = agent !== "claude" && (box.state?.chats || []).find(c => c.codex && c.id === t.dataset.resume);
     if (busy || current) { openChat((busy || current).id); }
-    else { expectChat(); send(agent === "codex" ? "codexResume" : "resume", {id: t.dataset.resume, folder: t.dataset.folder}); }
+    else { expectChat(); send(agent !== "claude" ? "codexResume" : "resume", {id: t.dataset.resume, folder: t.dataset.folder}); }
     showPast = false; render();
   }
   else if (t.id === "nudgeOn") { $("notify").onclick().then(() => { const i = $("nudgeInfo"); if (i) i.textContent = $("notifyInfo").textContent; }); }
@@ -1061,30 +1108,34 @@ $("shellBar").onclick = () => { shellsOpen = !shellsOpen; render(); };
 $("back").onclick = () => { jump = null; compose(false); view = "list"; leaveChat(); send("close"); render(); };
 // Claude and Codex each get their own home: own chats, own usage, own colour. + starts the one you are in.
 const AG_SVG = {
+  gemini: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#8AB4FF" d="M12 0C12.6 6.6 17.4 11.4 24 12 17.4 12.6 12.6 17.4 12 24 11.4 17.4 6.6 12.6 0 12 6.6 11.4 11.4 6.6 12 0Z"/></svg>',
   claude: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 1.5v13M1.5 8h13M3.4 3.4l9.2 9.2M12.6 3.4l-9.2 9.2"/></svg>',
   codex: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="2" width="14" height="12" rx="3.5"/><path d="M4.5 6.5 6.5 8l-2 1.5M8.5 10h3"/></svg>'};
-const AG = {claude: {name: "Claude", sub: "Claude Code", col: "#D97857"}, codex: {name: "Codex", sub: "GPT-6.1 Terra · Medium", col: "#7DB5FF"}};
-let agent = localStorage.agent === "codex" ? "codex" : "claude";
+const AG = {claude: {name: "Claude", sub: "Claude Code", col: "#D97857"}, codex: {name: "Codex", sub: "GPT-6.1 Terra · Medium", col: "#7DB5FF"}, gemini: {name: "Gemini", sub: "Gemini 4 Hydrogen · Medium", col: "#8AB4FF"}};
+const AGENTS = ["claude", "codex", "gemini"];
+let agent = AGENTS.includes(localStorage.agent) ? localStorage.agent : "claude";
+const chatAgent = c => c.agent || (c.codex ? "codex" : "claude");
 function setAgent(a) {
   if (agent !== a) showPast = false;
-  agent = a; localStorage.agent = a; document.body.classList.toggle("codex", a === "codex");
-  document.querySelectorAll("#agentSw button").forEach(b => b.classList.toggle("on", b.dataset.agent === a));
+  agent = a; localStorage.agent = a; document.body.classList.toggle("codex", a === "codex"); document.body.classList.toggle("gemini", a === "gemini");
+  const A = AG[a]; if (a === "codex" && box.state?.codexModel) A.sub = box.state.codexModel; if (a === "gemini" && box.state?.geminiModel) A.sub = box.state.geminiModel;
+  $("agentPill").querySelector(".ic").innerHTML = AG_SVG[a]; $("agentPill").querySelector("b").textContent = A.name; $("agentPill").querySelector("small").textContent = A.sub;
   shownList = ""; swOpen = null;
 }
-document.querySelectorAll("#agentSw button").forEach(b => { b.innerHTML = AG_SVG[b.dataset.agent] + AG[b.dataset.agent].name; });
 setAgent(agent);
 let agentBusy = false;
 async function switchAgent(to, x, y) {
   if (to === agent || agentBusy) return; agentBusy = true;
   const fx = document.createElement("div"), A = AG[to], R = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 8;
   if (to === "codex" && box.state?.codexModel) A.sub = box.state.codexModel;
+  if (to === "gemini" && box.state?.geminiModel) A.sub = box.state.geminiModel;
   fx.className = "agentFx"; fx.style.background = A.col;
   fx.innerHTML = AG_SVG[to] + `<b>${A.name}</b><i>${A.sub}</i>`;
   document.body.append(fx);
   const kids = [...fx.children], ease = "cubic-bezier(.7,0,.2,1)", wait = ms => new Promise(r => setTimeout(r, ms));
   kids.forEach(k => k.style.opacity = 0);
   await fx.animate([{clipPath: `circle(0px at ${x}px ${y}px)`}, {clipPath: `circle(${R}px at ${x}px ${y}px)`}], {duration: 520, easing: ease, fill: "forwards"}).finished;
-  setAgent(to); render();   // swap the home while it is covered
+  setAgent(to); send("provider", {n: AGENTS.indexOf(to)}); render();   // swap the home while it is covered
   kids.forEach((k, i) => k.animate([{opacity: 0, transform: "translateY(16px) scale(.96)"}, {opacity: 1, transform: "none"}], {duration: 360, delay: i * 60, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards"}));
   await wait(780);
   kids.forEach(k => k.animate([{opacity: 1}, {opacity: 0, transform: "translateY(-16px)"}], {duration: 240, easing: "ease-in", fill: "forwards"}));
@@ -1094,13 +1145,13 @@ async function switchAgent(to, x, y) {
   pieces.forEach((p, i) => p.animate([{opacity: 0, transform: "translateY(16px)"}, {opacity: 1, transform: "none"}], {duration: 420, delay: i * 50, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards"}));
   agentBusy = false;
 }
-$("agentSw").onclick = e => { const b = e.target.closest("[data-agent]"); if (!b) return; const r = b.getBoundingClientRect(); switchAgent(b.dataset.agent, r.left + r.width / 2, r.top + r.height / 2); };
+$("agentPill").onclick = () => { const r = $("agentPill").getBoundingClientRect(); switchAgent(AGENTS[(AGENTS.indexOf(agent) + 1) % 3], r.left + r.width / 2, r.top + r.height / 2); };
 $("newChat").onclick = () => {
   if (agent === "claude") { expectChat(); send("new"); return; }
   // A Codex turn still running stays the chat (as on the island); otherwise Codex starts fresh.
   const busy = (box.state?.chats || []).find(c => c.codex && c.state === "working");
   if (busy) { openChat(busy.id); render(); return; }
-  expectChat(); send("codexNew");
+  expectChat(); send("codexNew", {agent});
 };
 let sleepArmed = 0;
 $("sleepMac").onclick = () => {
@@ -1112,9 +1163,9 @@ $("sleepMac").onclick = () => {
 $("macPill").onclick = () => $("sheet").classList.remove("hide");
 $("sheet").onclick = e => { if (e.target.id === "sheet") $("sheet").classList.add("hide"); };
 $("saver").onclick = () => { send("saver"); $("saverTg").classList.toggle("on"); };
-$("lidListen").onclick = () => { send("lidListener"); $("lidChoice").classList.add("hide"); };
-$("lidLow").onclick = () => { send("lidLowPower"); $("lidChoice").classList.add("hide"); };
-$("lidNormal").onclick = () => { send("lidNormal"); $("lidChoice").classList.add("hide"); };
+$("lidListen").onclick = () => pickLid("lidListener", "lidListen");
+$("lidLow").onclick = () => pickLid("lidLowPower", "lidLow");
+$("lidNormal").onclick = () => pickLid("lidNormal", "lidNormal");
 $("lidModeButton").onclick = () => offerLidChoice(true);
 $("awake").onclick = () => { send("awake"); $("awakeTg").classList.toggle("on"); };
 const ta = $("text");

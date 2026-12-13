@@ -18,7 +18,8 @@
     {id: "c3", name: "add Gemini to the phone island", state: "idle", detail: "Idle", shells: 1, ctx: 21000},
     {id: "c2", name: "open /money using local server", state: "idle", detail: "Idle", shells: 0, ctx: 12000}];
   const state = (o = {}) => ({approved: true, on: true, awake: true, clam: false, lid: false, lidMode: "unselected", battery: 78, charging: false,
-    push: true, saver: false, vapid: "", limits: limits(), codexLimits: limits(), codexModel: "GPT-6.1 Terra · Medium", chats: chats(), asks: [], at: now(), ...o});
+    push: true, saver: false, vapid: "", limits: limits(), codexLimits: limits(), codexModel: "GPT-6.1 Terra · Medium", geminiModel: "Gemini 4 Hydrogen · Medium",
+    geminiLimits: [{kind:"session",label:"Gemini 5h",percent:1,resets:now()+4.9*H},{kind:"weekly_all",label:"Gemini Weekly",percent:1,resets:now()+6.9*24*H},{kind:"session2",label:"Claude 5h",percent:0,resets:now()+4.9*H},{kind:"weekly2",label:"Claude Weekly",percent:0,resets:now()+6.9*24*H}], chats: chats(), asks: [], at: now(), ...o});
   const ask = () => ({id: "a1", chat: "c3", questions: [{question: "Which model should the new phone chat start on?", options: ["Gemini 4 Hydrogen", "Claude Sonnet 5.5"]}]});
   const push = (m) => { box.state.at = now(); box.render ? 0 : 0; D.render(); };
   const later = (ms, fn) => setTimeout(fn, ms);
@@ -63,6 +64,7 @@
       asleep: () => { box.state = state({sleep: true}); D.render(); },
       offline: () => { box.state = state({at: now() - 5 * 60e3}); D.render(); },
       codex: () => { box.state = state({chats: [{id: "x1", name: "refactor the notch", state: "idle", detail: "Idle", shells: 0, ctx: 9000, codex: true}, ...chats()]}); D.setAgent("codex"); D.render(); },
+      gemini: () => { box.state = state({chats: [{id: "g1", name: "add Gemini to the island", state: "idle", detail: "Gemini", shells: 0, ctx: 0, codex: true, agent: "gemini"}, ...chats()]}); D.setAgent("gemini"); D.render(); },
       past: () => { box.state = state(); D.render(); later(1000, () => document.getElementById("pastFold").click()); },
     };
     (scenes[S] || scenes.list)();
