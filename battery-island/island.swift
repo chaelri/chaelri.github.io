@@ -2504,16 +2504,17 @@ struct Sidebar: View {
                 ForEach(Array(AgyCLI.choices.enumerated()), id: \.offset) { i, choice in
                     let five = g.first { $0.kind == (i == 0 ? "session" : "session2") }
                     let week = g.first { $0.kind == (i == 0 ? "weekly_all" : "weekly2") }
+                    let rowTint = i == 0 ? tint : claudeOrange
                     statusHeader(logo: i == 0 ? geminiLogo() : agentLogo(codex: false),
                                  title: i == 0 ? "Gemini 4 Hydrogen" : "Claude Sonnet 5.5",
-                                 color: i == 0 ? AgyCLI.tint : claudeOrange, tint: tint, sonnet: i == 1) {
+                                 color: rowTint, tint: tint, sonnet: i == 1) {
                         UserDefaults.standard.set(choice.0, forKey: AgyCLI.preference)
                         model.geminiClaudeShown = i == 1
                         model.objectWillChange.send()
                         newExternal()
                     }
-                    windowRow("5h", five, tint: tint)
-                    windowRow("Week", week, tint: tint)
+                    windowRow("5h", five, tint: rowTint)
+                    windowRow("Week", week, tint: rowTint)
                     if i == 0 { Spacer().frame(height: 4) }
                 }
             } else if model.provider == 1 {
