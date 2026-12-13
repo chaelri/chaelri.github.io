@@ -81,6 +81,8 @@ html{-webkit-text-size-adjust:100%}
 /* Claude and Codex are two separate homes; the switch wipes the screen into the other one */
 body.codex{--o:#7DB5FF;background:radial-gradient(80% 40% at 50% 0%,rgba(125,181,255,.14),transparent 70%),#08080a}
 body.gemini{--o:#8AB4FF;background:radial-gradient(80% 40% at 50% 0%,rgba(138,180,255,.14),transparent 70%),#08080a}
+.acts.gem #peekQuick{grid-column:1/-1}
+.act.sec{background:none;border:1px solid rgba(255,255,255,.3);color:#fff}
 .agentPill{display:flex;align-items:center;gap:12px;height:48px;padding:0 20px 0 8px;border-radius:24px;background:rgba(255,255,255,.1);margin-top:8px;color:#fff;text-align:left}
 .agentPill .ic{width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.14);display:grid;place-items:center;flex:none}
 .agentPill .ic svg{width:18px;height:18px}
@@ -355,7 +357,7 @@ body.gemini{--o:#8AB4FF;background:radial-gradient(80% 40% at 50% 0%,rgba(138,18
     <div class="stats" id="stats"></div>
     <div class="acts">
       <button class="act" id="peekQuick" aria-label="Screen Peek"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M12 15l5 6H7z" fill="currentColor"/></svg>Peek</button>
-      <button class="act pri" id="newChat" aria-label="New chat">+ New chat</button>
+      <button class="act pri" id="newChat" aria-label="New chat">+ New chat</button><button class="act sec hide" id="newSonnet" aria-label="New chat with Claude Sonnet">+ Claude Sonnet</button>
     </div>
     <h2 class="lh">Chats</h2>
     <div class="list" id="list"></div>
@@ -778,7 +780,7 @@ $("peekRefresh").onclick = () => { if (view === "peek") send("peek", {force: tru
 
 let shownList = "";
 function renderList() {
-  show("vList");
+  show("vList"); syncActs();
   const st = box.state, list = $("list");
   const asking = new Set((st.asks || []).map(a => a.chat));
   let html = st.push ? "" : '<div class="nudge"><span class="t"><b>Notifications are off</b><i id="nudgeInfo">Get told when a chat finishes or needs you</i></span><button class="now" id="nudgeOn">Turn on</button></div>';
@@ -1115,12 +1117,22 @@ const AG = {claude: {name: "Claude", sub: "Claude Code", col: "#D97857"}, codex:
 const AGENTS = ["claude", "codex", "gemini"];
 let agent = AGENTS.includes(localStorage.agent) ? localStorage.agent : "claude";
 const chatAgent = c => c.agent || (c.codex ? "codex" : "claude");
+const GEM = {hydrogen: "gemini-4-hydrogen-medium", sonnet: "claude-sonnet-5-5-medium"};
+// Gemini mode has two starts (its own Gemini model, or Claude Sonnet on the same plan); the others keep the single + New chat.
+function syncActs() {
+  const g = agent === "gemini", acts = document.querySelector(".acts");
+  acts.classList.toggle("gem", g); $("newSonnet").classList.toggle("hide", !g);
+  $("newChat").textContent = g ? "+ Gemini Hydrogen" : "+ New chat";
+  const A = AG[agent], st = box.state;
+  if (agent === "codex" && st?.codexModel) A.sub = st.codexModel; if (agent === "gemini" && st?.geminiModel) A.sub = st.geminiModel;
+  $("agentPill").querySelector("small").textContent = A.sub;
+}
 function setAgent(a) {
   if (agent !== a) showPast = false;
   agent = a; localStorage.agent = a; document.body.classList.toggle("codex", a === "codex"); document.body.classList.toggle("gemini", a === "gemini");
   const A = AG[a]; if (a === "codex" && box.state?.codexModel) A.sub = box.state.codexModel; if (a === "gemini" && box.state?.geminiModel) A.sub = box.state.geminiModel;
   $("agentPill").querySelector(".ic").innerHTML = AG_SVG[a]; $("agentPill").querySelector("b").textContent = A.name; $("agentPill").querySelector("small").textContent = A.sub;
-  shownList = ""; swOpen = null;
+  shownList = ""; swOpen = null; syncActs();
 }
 setAgent(agent);
 let agentBusy = false;
@@ -1130,7 +1142,7 @@ async function switchAgent(to, x, y) {
   if (to === "codex" && box.state?.codexModel) A.sub = box.state.codexModel;
   if (to === "gemini" && box.state?.geminiModel) A.sub = box.state.geminiModel;
   fx.className = "agentFx"; fx.style.background = A.col;
-  fx.innerHTML = AG_SVG[to] + `<b>${A.name}</b><i>${A.sub}</i>`;
+  fx.innerHTML = AG_SVG[to].replace(/#8AB4FF/g, "currentColor") + `<b>${A.name}</b><i>${A.sub}</i>`;
   document.body.append(fx);
   const kids = [...fx.children], ease = "cubic-bezier(.7,0,.2,1)", wait = ms => new Promise(r => setTimeout(r, ms));
   kids.forEach(k => k.style.opacity = 0);
@@ -1151,7 +1163,12 @@ $("newChat").onclick = () => {
   // A Codex turn still running stays the chat (as on the island); otherwise Codex starts fresh.
   const busy = (box.state?.chats || []).find(c => c.codex && c.state === "working");
   if (busy) { openChat(busy.id); render(); return; }
-  expectChat(); send("codexNew", {agent});
+  expectChat(); send("codexNew", agent === "gemini" ? {agent, model: GEM.hydrogen} : {agent});
+};
+$("newSonnet").onclick = () => {
+  const busy = (box.state?.chats || []).find(c => c.codex && c.state === "working");
+  if (busy) { openChat(busy.id); render(); return; }
+  expectChat(); send("codexNew", {agent: "gemini", model: GEM.sonnet});
 };
 let sleepArmed = 0;
 $("sleepMac").onclick = () => {

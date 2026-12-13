@@ -34,6 +34,10 @@
       later(1000, () => { chat.messages.push(M("tool", "Bash  ls -la")); D.render(); });
       later(1900, () => { chat.messages.push(M("result", "total 48\ndrwxr-xr-x  12 charlie  staff  384 Dec 13 21:30 .")); D.render(); });
       later(3000, () => { chat.messages.push(M("claude", "Got it. Here is what I found: the folder has **12 items**.")); chat.messages.push(M("done", "Churned for 3s · done 9:41 PM")); live.state = "idle"; live.detail = "Idle"; D.render(); });
+    } else if (t === "codexNew") {
+      const sonnet = (m.model || "").startsWith("claude");
+      st.geminiModel = sonnet ? "Claude Sonnet 5.5 · Medium" : "Gemini 4 Hydrogen · Medium";
+      later(700, () => { st.chats.unshift({id: "g9", name: "New chat", state: "idle", detail: sonnet ? "Claude Sonnet" : "Gemini Hydrogen", shells: 0, ctx: 0, codex: true, agent: m.agent || "gemini"}); chatsData.g9 = []; D.render(); });
     } else if (t === "new") {
       later(700, () => { st.chats.unshift({id: "c9", name: "New chat", state: "idle", detail: "Idle", shells: 0, ctx: 0}); chatsData.c9 = []; D.render(); });
     } else if (t === "end" || t === "close") { if (m.id) { st.chats = st.chats.filter(c => c.id !== m.id); D.render(); } }
