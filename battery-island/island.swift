@@ -4705,7 +4705,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 UserDefaults.standard.set(chosen, forKey: AgyCLI.preference)
                 model.geminiClaudeShown = AgyCLI.isClaude
             }
-            newExternalChat()
+            newExternalChat(alwaysFresh: true)
             model.refreshCodexUsage(force: true)
             publishRemote()
         case "send" where (c["id"] as? String).flatMap({ model.externalIndex($0) }) != nil,
@@ -5015,12 +5015,15 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     // + or a past chat from the sidebar: the session opens here once it turns up.
-    func newExternalChat() {
+    func newExternalChat(alwaysFresh: Bool = false) {
         let p = model.provider == 2 ? 2 : 1
-        if let empty = model.externalChats.last(where: { $0.provider == p && $0.messages.isEmpty && model.externalStarted[$0.id] == nil }) {
+        if !alwaysFresh, let empty = model.externalChats.last(where: { $0.provider == p && $0.messages.isEmpty && model.externalStarted[$0.id] == nil }) {
             model.activeExternalId = empty.id
             show(empty.chat)
             return
+        }
+        if alwaysFresh {
+            model.externalChats.removeAll { $0.provider == p && $0.messages.isEmpty && $0.queue.isEmpty && model.externalStarted[$0.id] == nil }
         }
         let session = Viewing(id: UUID().uuidString, name: "New chat", folder: Folders.repo, pids: [], transcript: "", codex: true)
         model.externalChats.append(Coding.ExternalChat(provider: p, chat: session, messages: [], queue: [], thread: nil, modelId: p == 2 ? AgyCLI.model : nil))
@@ -5163,7 +5166,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     // One `agy -p` run per turn; the conversation id from the first turn resumes the thread.
-    func startNextGeminiTurn(session: Viewing, batch: [Message], combinedText: String, combinedImages: [String]) {
+    func startNextGeminiTurn(session: Viewing, batch: [Message], combinedText: String, combinedImages: [String], retriesLeft: Int = 2, appendUserMessages: Bool = true) {
         let targetId = session.id
         guard let idx = model.externalIndex(targetId) else { return }
         guard AgyCLI.executable != nil else {
@@ -5191,12 +5194,15 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         model.externalPids[targetId, default: []].append(Int(child.processIdentifier))
         model.externalInterrupted.remove(targetId)
         model.externalStarted[targetId] = Date()
-        renameExternalIfNew(targetId, from: batch[0].text)
-        for item in batch { addCodexMessage(.me, item.text.isEmpty ? "Image" : item.text, images: item.images, to: targetId) }
+        if appendUserMessages {
+            renameExternalIfNew(targetId, from: batch[0].text)
+            for item in batch { addCodexMessage(.me, item.text.isEmpty ? "Image" : item.text, images: item.images, to: targetId) }
+        }
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             var buffer = Data()
             var raw = ""
             var sawResult = false
+            var shouldRetry = false
             while !sawResult {
                 let chunk = output.fileHandleForReading.availableData
                 if chunk.isEmpty { break }
@@ -5208,7 +5214,17 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                         raw += String(decoding: line, as: UTF8.self) + "\n"
                         continue
                     }
-                    if event["event"] as? String == "result" { sawResult = true }
+                    if event["event"] as? String == "result" {
+                        sawResult = true
+                        let res = event["result"] as? [String: Any]
+                        let status = res?["status"] as? String
+                        let err = (res?["error"] as? String ?? "").lowercased()
+                        if status != "SUCCESS", retriesLeft > 0,
+                           err.contains("empty conversation id") || err.contains("initialized by another opener") {
+                            shouldRetry = true
+                            continue
+                        }
+                    }
                     DispatchQueue.main.async { [weak self] in
                         guard let self, self.model.externalIndex(targetId) != nil else { return }
                         self.readGeminiEvent(event, for: targetId)
@@ -5216,8 +5232,23 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 }
             }
             child.waitUntilExit()
+            if !shouldRetry && retriesLeft > 0 && child.terminationStatus != 0 {
+                let lowerRaw = raw.lowercased()
+                if lowerRaw.contains("empty conversation id") || lowerRaw.contains("initialized by another opener") {
+                    shouldRetry = true
+                }
+            }
             DispatchQueue.main.async { [weak self] in
                 guard let self, let i = self.model.externalIndex(targetId) else { return }
+                if shouldRetry && !self.model.externalInterrupted.contains(targetId) {
+                    self.model.externalProcesses[targetId] = nil
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+                        guard let self, let current = self.model.externalIndex(targetId) else { return }
+                        let s = self.model.externalChats[current].chat
+                        self.startNextGeminiTurn(session: s, batch: batch, combinedText: combinedText, combinedImages: combinedImages, retriesLeft: retriesLeft - 1, appendUserMessages: false)
+                    }
+                    return
+                }
                 if self.model.externalInterrupted.contains(targetId) {
                     if self.model.externalAutoSkip.remove(targetId) != nil { self.addCodexMessage(.ended, "Picking up your queued messages", to: targetId) }
                     else { self.addCodexMessage(.ended, "Turn interrupted", to: targetId) }
