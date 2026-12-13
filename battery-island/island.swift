@@ -6022,9 +6022,11 @@ struct BatSummary {
     var events: [BatEvent] = []
     var sessions: [BatSession] = []
     var now: Double? = nil
+    var next = 0.0     // when the next row is due (epoch seconds), and the gap between rows
+    var every = 60.0
     // The phone gets the same thing as plain JSON.
     var json: [String: Any] {
-        ["series": series.map { [$0.0, $0.1] }, "now": now as Any? ?? NSNull(),
+        ["series": series.map { [$0.0, $0.1] }, "now": now as Any? ?? NSNull(), "next": next, "every": every,
          "events": events.map { ["t": $0.t, "why": $0.why, "pct": $0.pct, "w": $0.w as Any? ?? NSNull(), "top": $0.top] },
          "sessions": sessions.map { ["t0": $0.t0, "t1": $0.t1, "p0": $0.p0, "p1": $0.p1, "w": ($0.avgW * 10).rounded() / 10, "busy": $0.busy, "hold": $0.hold] }]
     }
@@ -6038,6 +6040,8 @@ enum BatteryLog {
     static var last: (lid: Bool, ac: Bool, lpm: Bool, awake: Bool)?
     static let queue = DispatchQueue(label: "battery-log")
     static var latest = BatSummary()
+    static var lastWrite = Date.distantPast
+    static var every = 60.0
     static var version = 0
 
     // Last 24h as the island and the phone show it: percent curve, lid-closed sessions, and the change events.
@@ -6094,7 +6098,9 @@ enum BatteryLog {
             else if l.awake != awake { why = awake ? "always on" : "always on off" }
         } else { why = "island started" }
         last = now
-        if why == nil && ticks % (lid ? 120 : 240) != 0 { return }
+        every = lid ? 30 : 60
+        if why == nil && Date().timeIntervalSince(lastWrite) < every { return }
+        lastWrite = Date()
         queue.async { write(why ?? "tick", pct: pct, ac: ac, lid: lid, lpm: lpm, awake: awake) }
     }
 
@@ -6142,7 +6148,7 @@ enum BatteryLog {
         if let h = FileHandle(forWritingAtPath: path) { h.seekToEndOfFile(); h.write(Data(line.utf8)); try? h.close() }
         else { try? line.write(toFile: path, atomically: true, encoding: .utf8) }
         let sum = summarize()
-        DispatchQueue.main.async { latest = sum; version += 1 }
+        DispatchQueue.main.async { var s = sum; s.next = lastWrite.timeIntervalSince1970 + every; s.every = every; latest = s; version += 1 }
     }
 }
 
@@ -6200,6 +6206,17 @@ struct BatteryLogSheet: View {
                     HStack {
                         Text("Battery log").font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(.white)
                         Spacer()
+                        TimelineView(.periodic(from: .now, by: 0.25)) { ctx in
+                            let left = max(0, b.next - ctx.date.timeIntervalSince1970)
+                            let frac = b.next == 0 ? 0 : min(1, max(0, 1 - left / b.every))
+                            HStack(spacing: 6) {
+                                ZStack {
+                                    Circle().stroke(.white.opacity(0.18), lineWidth: 2.5)
+                                    Circle().trim(from: 0, to: frac).stroke(claudeOrange, style: StrokeStyle(lineWidth: 2.5, lineCap: .round)).rotationEffect(.degrees(-90))
+                                }.frame(width: 16, height: 16)
+                                Text("\(Int(left.rounded(.up)))s").font(.system(size: 11, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(0.5)).monospacedDigit()
+                            }
+                        }
                         if let w = b.now { Text(String(format: "%@%.1f W", w < 0 ? "-" : "+", abs(w))).font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(w < 0 ? claudeOrange : .green) }
                     }
                     GeometryReader { g in

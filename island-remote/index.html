@@ -62,6 +62,9 @@ html{-webkit-text-size-adjust:100%}
 .batLog .blNow{display:flex;align-items:center;justify-content:space-between;gap:16px;font-size:24px;font-weight:700}
 .batLog .blNow .batHero{font-size:24px;gap:16px}
 .batLog .blNow .batHero svg{width:52px;height:28px}
+.batLog .blLive{display:flex;align-items:center;gap:8px}
+.batLog .blRing{width:20px;height:20px;flex:none}
+.batLog .blLive i{font-style:normal;font-size:13px;font-weight:700;color:var(--t2);min-width:24px;text-align:right;font-variant-numeric:tabular-nums}
 .batLog svg.blCurve{display:block;width:100%;height:96px;flex:none}
 .batLog .blRow{display:flex;flex-direction:column;gap:4px;font-size:15px}
 .batLog .blRow i{font-style:normal;color:var(--t2);font-size:13px}
@@ -1201,13 +1204,19 @@ function renderBatLog() {
     curve = `<svg class="blCurve" viewBox="0 0 300 96" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="var(--o)" stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
   }
   const st = box.state, pct = Math.max(0, Math.min(100, +st.battery || 0));
-  const w = `<div class="blNow"><span class="batHero">${batIcon(pct, !!st.charging)}<span>${pct}%</span></span>${b.now == null ? "" : `<span style="color:${b.now < 0 ? "var(--o)" : "var(--g)"}">${b.now < 0 ? "-" : "+"}${Math.abs(b.now).toFixed(1)} W</span>`}</div>`;
+  const w = `<div class="blNow"><span class="batHero">${batIcon(pct, !!st.charging)}<span>${pct}%</span></span><span class="blLive"><svg class="blRing" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="2.5"/><circle id="blArc" cx="10" cy="10" r="8" fill="none" stroke="var(--o)" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="50.27" stroke-dashoffset="50.27" transform="rotate(-90 10 10)"/></svg><i id="blLeft"></i>${b.now == null ? "" : `<span style="color:${b.now < 0 ? "var(--o)" : "var(--g)"}">${b.now < 0 ? "-" : "+"}${Math.abs(b.now).toFixed(1)} W</span>`}</span></div>`;
   const sess = (b.sessions || []).map(s => `<div class="blRow">${bClock(s.t0)} · ${bSpan(s.t1 - s.t0)} · ${s.p0}% to ${s.p1}% · ${s.w.toFixed(1)} W${s.busy.length ? `<i>Busiest: ${esc(s.busy.join(", "))}</i>` : ""}${s.hold.length ? `<i>Holding awake: ${esc(s.hold.join(", "))}</i>` : ""}</div>`).join("") || `<div class="blRow"><i>No closed-lid sessions yet.</i></div>`;
   const ev = (b.events || []).map(e => `<div class="blRow">${bClock(e.t)} · ${e.pct}% · ${esc(e.why)}${e.w == null ? "" : ` · ${e.w > 0 ? "+" : ""}${e.w.toFixed(1)} W`}${e.top ? `<i>${esc(e.top)}</i>` : ""}</div>`).join("");
   $("batLogBody").innerHTML = `${w}${curve}<h3>Lid closed</h3>${sess}<h3>Changes</h3>${ev}`;
 }
 $("macSub").onclick = () => { renderBatLog(); $("batLog").classList.remove("hide"); };
 $("batLogClose").onclick = () => $("batLog").classList.add("hide");
+setInterval(() => {   // ring: time since the last row, out of the gap to the next one
+  const arc = $("blArc"); if (!arc || $("batLog").classList.contains("hide")) return;
+  const b = box.state.blog || {}, left = Math.max(0, (b.next || 0) - Date.now() / 1000), every = b.every || 60;
+  arc.setAttribute("stroke-dashoffset", (50.27 * (b.next ? Math.min(1, left / every) : 1)).toFixed(2));
+  $("blLeft").textContent = b.next ? Math.ceil(left) + "s" : "";
+}, 250);
 
 $("awake").onclick = () => { send("awake"); $("awakeTg").classList.toggle("on"); };
 const ta = $("text");
