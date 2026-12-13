@@ -2062,6 +2062,9 @@ final class Coding: ObservableObject {
     @Published var live: [Live] = []
     @Published var confirmEnd = false   // the chat window's "End this chat?" box
     @Published var showPair = false
+    @Published var showBatLog = false
+    @Published var batLog = BatSummary()
+    var batLogVersion = -1
     @Published var remoteAwake = AlwaysOn.state()
     @Published var remoteLid = AlwaysOn.lid()   // pmset disablesleep: keeps running with the lid closed
     @Published var lidClosed = AlwaysOn.lidClosed()
@@ -2360,6 +2363,7 @@ struct ChatWindow: View {
         }
         .overlay { if model.showPair { PairSheet(model: model, pair: { RemoteUI.pair?() }, allow: { RemoteUI.allow?($0) },
                                                   power: { RemoteUI.power?() }, forget: { RemoteUI.forget?() }) } }
+        .overlay { if model.showBatLog { BatteryLogSheet(model: model) } }
         .clipShape(shape)
         .glassEffect(.regular.tint(.black.opacity(model.expanded ? 0.8 : 0.55)), in: shape)   // dark enough to read over a bright page
         .frame(minWidth: 420, minHeight: 360)
@@ -2556,6 +2560,16 @@ struct Sidebar: View {
             HStack(spacing: 8) {
                 Text("Chats").font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(.white)
                 Spacer(minLength: 0)
+                Button { model.showBatLog = true } label: {
+                    Image(systemName: "battery.75percent").font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(.white.opacity(0.7))
+                        .frame(width: 24, height: 24)
+                        .background(Circle().fill(.white.opacity(0.12)))
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .help("Battery log")
+                .accessibilityLabel("Battery log")
                 Button { model.showPair = true } label: {
                     Image(systemName: "iphone").font(.system(size: 12, weight: .bold))
                         .foregroundStyle(model.remoteApproved && model.remoteOn ? Color(red: 0.30, green: 0.87, blue: 0.47) : .white.opacity(0.7))
@@ -4360,6 +4374,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if ticks % 4 == 0 { let c = AlwaysOn.lidClosed(); if self.model.lidClosed != c { self.model.lidClosed = c }; self.lidSaverStep(); self.publishRemote() }
             if ticks % 20 == 0 { let l = AlwaysOn.lid(); if self.model.remoteLid != l { self.model.remoteLid = l } }
             if ticks % 240 == 0 { self.model.remoteAwake = AlwaysOn.state(); self.model.remoteLid = AlwaysOn.lid() }
+            if self.model.batLogVersion != BatteryLog.version { self.model.batLogVersion = BatteryLog.version; self.model.batLog = BatteryLog.latest }
             BatteryLog.step(ticks: ticks, pct: level, ac: power, lid: self.model.lidClosed, awake: self.model.remoteLid)
             ticks += 1
             self.collect()
@@ -4993,7 +5008,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                          "options": (q["options"] as? [[String: Any]] ?? []).compactMap { $0["label"] as? String }] }]
         }
         notifyRemote(asks)
-        r.put("state", ["approved": true, "on": true, "vapid": WebPush.publicKey, "push": WebPush.subscription != nil, "beat": Int(Date().timeIntervalSince1970 / 60), "awake": model.remoteAwake, "lid": model.remoteLid, "clam": model.lidClosed, "saver": model.lidSaver, "lidMode": model.lidMode, "listenerPending": model.listenerRequested && !model.listenerClosedApps, "battery": model.battery, "charging": model.charging,
+        r.put("state", ["approved": true, "on": true, "vapid": WebPush.publicKey, "push": WebPush.subscription != nil, "beat": Int(Date().timeIntervalSince1970 / 60), "awake": model.remoteAwake, "lid": model.remoteLid, "clam": model.lidClosed, "saver": model.lidSaver, "lidMode": model.lidMode, "listenerPending": model.listenerRequested && !model.listenerClosedApps, "battery": model.battery, "charging": model.charging, "blog": model.batLog.json,
                         "chats": model.live.filter { model.hidden[$0.id] == nil }.map {
                             ["id": $0.id, "name": $0.name, "state": $0.state, "detail": $0.detail, "shells": $0.shells ?? 0, "jobs": ($0.jobs ?? []).map { ["age": shellAge($0.secs), "what": shellSummary($0.cmd), "cmd": $0.cmd] }, "ctx": contextTokens($0.transcript), "tlw": tlwLink(for: tlwPids($0.id, $0.pids)) ?? "", "tlwTitle": tlwPage(for: tlwPids($0.id, $0.pids))?.title ?? ""] } + codexRow(),
                         "codexModel": CodexCLI.modelLabel + (model.codexFast ? " · Fast" : ""),
@@ -5931,6 +5946,21 @@ extension CodingDelegate {
     }
 }
 
+struct BatEvent { let t: Int; let why: String; let pct: Int; let w: Double?; let top: String }
+struct BatSession { let t0: Int; let t1: Int; let p0: Int; let p1: Int; let avgW: Double; let busy: [String]; let hold: [String] }
+struct BatSummary {
+    var series: [(Int, Int)] = []
+    var events: [BatEvent] = []
+    var sessions: [BatSession] = []
+    var now: Double? = nil
+    // The phone gets the same thing as plain JSON.
+    var json: [String: Any] {
+        ["series": series.map { [$0.0, $0.1] }, "now": now as Any? ?? NSNull(),
+         "events": events.map { ["t": $0.t, "why": $0.why, "pct": $0.pct, "w": $0.w as Any? ?? NSNull(), "top": $0.top] },
+         "sessions": sessions.map { ["t0": $0.t0, "t1": $0.t1, "p0": $0.p0, "p1": $0.p1, "w": ($0.avgW * 10).rounded() / 10, "busy": $0.busy, "hold": $0.hold] }]
+    }
+}
+
 // Battery log: ~/bling/battery-log.jsonl. One row per minute (every 30s with the lid shut) and one on every change of
 // lid, charger, Low Power Mode or Always On. Each row says what the battery is doing and what is keeping the Mac busy.
 // Report: battery-island/battery-report.py
@@ -5938,6 +5968,51 @@ enum BatteryLog {
     static let path = blingDir + "/battery-log.jsonl"
     static var last: (lid: Bool, ac: Bool, lpm: Bool, awake: Bool)?
     static let queue = DispatchQueue(label: "battery-log")
+    static var latest = BatSummary()
+    static var version = 0
+
+    // Last 24h as the island and the phone show it: percent curve, lid-closed sessions, and the change events.
+    static func summarize() -> BatSummary {
+        var out = BatSummary()
+        guard let fh = FileHandle(forReadingAtPath: path) else { return out }
+        let size = (try? fh.seekToEnd()) ?? 0
+        try? fh.seek(toOffset: size > 1_500_000 ? size - 1_500_000 : 0)
+        let text = String(decoding: fh.readDataToEndOfFile(), as: UTF8.self); try? fh.close()
+        let since = Int(Date().timeIntervalSince1970) - 86400
+        var rows: [[String: Any]] = []
+        for line in text.split(separator: "\n") {
+            if let d = line.data(using: .utf8), let r = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any], (r["t"] as? Int ?? 0) >= since { rows.append(r) }
+        }
+        let stride = max(1, rows.count / 96)
+        out.series = rows.enumerated().filter { $0.offset % stride == 0 || $0.offset == rows.count - 1 }.map { ($0.element["t"] as? Int ?? 0, $0.element["pct"] as? Int ?? 0) }
+        out.events = rows.filter { ($0["why"] as? String ?? "tick") != "tick" }.suffix(12).reversed().map {
+            BatEvent(t: $0["t"] as? Int ?? 0, why: $0["why"] as? String ?? "", pct: $0["pct"] as? Int ?? 0, w: $0["w"] as? Double,
+                     top: (($0["top"] as? [[String: Any]])?.first?["n"] as? String) ?? "")
+        }
+        var cur: [[String: Any]] = []
+        func close() {
+            if let a = cur.first, let b = cur.last, (b["t"] as? Int ?? 0) - (a["t"] as? Int ?? 0) >= 60 {
+                let draw = cur.filter { !($0["ac"] as? Bool ?? false) }.compactMap { $0["w"] as? Double }.map { -$0 }
+                var cpu: [String: Double] = [:], hold: [String: Int] = [:]
+                for r in cur {
+                    for t in (r["top"] as? [[String: Any]] ?? []) { cpu[t["n"] as? String ?? "", default: 0] += t["cpu"] as? Double ?? 0 }
+                    for h in (r["hold"] as? [String] ?? []) { hold[h, default: 0] += 1 }
+                }
+                out.sessions.append(BatSession(t0: a["t"] as? Int ?? 0, t1: b["t"] as? Int ?? 0, p0: a["pct"] as? Int ?? 0, p1: b["pct"] as? Int ?? 0,
+                                               avgW: draw.isEmpty ? 0 : draw.reduce(0, +) / Double(draw.count),
+                                               busy: cpu.sorted { $0.value > $1.value }.prefix(3).map { "\($0.key) \(Int($0.value / Double(cur.count)))%" },
+                                               hold: hold.sorted { $0.value > $1.value }.prefix(3).map { $0.key }))
+            }
+            cur = []
+        }
+        for r in rows {
+            if r["lid"] as? Bool ?? false { cur.append(r) } else if !cur.isEmpty { cur.append(r); close() }
+        }
+        close()
+        out.sessions = Array(out.sessions.suffix(5).reversed())
+        out.now = rows.last.flatMap { $0["w"] as? Double }
+        return out
+    }
 
     static func step(ticks: Int, pct: Int, ac: Bool, lid: Bool, awake: Bool) {
         let lpm = ProcessInfo.processInfo.isLowPowerModeEnabled
@@ -5997,6 +6072,8 @@ enum BatteryLog {
         line += "\n"
         if let h = FileHandle(forWritingAtPath: path) { h.seekToEndOfFile(); h.write(Data(line.utf8)); try? h.close() }
         else { try? line.write(toFile: path, atomically: true, encoding: .utf8) }
+        let sum = summarize()
+        DispatchQueue.main.async { latest = sum; version += 1 }
     }
 }
 
@@ -6031,6 +6108,60 @@ enum AlwaysOn {
         var r = URLRequest(url: URL(string: "https://test-database-55379-default-rtdb.asia-southeast1.firebasedatabase.app/mac-toggle/command.json")!)
         r.httpMethod = "PUT"; r.httpBody = Data("\"\(name)\"".utf8); r.timeoutInterval = 10
         URLSession.shared.dataTask(with: r).resume()
+    }
+}
+
+// Battery log: last 24h curve, lid-closed sessions and what changed. Same data the phone shows.
+struct BatteryLogSheet: View {
+    @ObservedObject var model: Coding
+    static func clock(_ t: Int) -> String { let f = DateFormatter(); f.dateFormat = "EEE h:mm a"; return f.string(from: Date(timeIntervalSince1970: TimeInterval(t))) }
+    static func span(_ s: Int) -> String { "\(s / 3600)h \(s % 3600 / 60)m" }
+    func label(_ t: String) -> some View {
+        Text(t).font(.system(size: 11, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(0.5)).textCase(.uppercase)
+    }
+    func line(_ t: String, _ dim: Bool = false) -> some View {
+        Text(t).font(.system(size: 12, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(dim ? 0.55 : 0.9)).fixedSize(horizontal: false, vertical: true)
+    }
+    var body: some View {
+        let b = model.batLog
+        ZStack {
+            Color.black.opacity(0.45).contentShape(Rectangle()).onTapGesture { model.showBatLog = false }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    HStack {
+                        Text("Battery log").font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                        Spacer()
+                        if let w = b.now { Text(String(format: "%@%.1f W", w < 0 ? "-" : "+", abs(w))).font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(w < 0 ? claudeOrange : .green) }
+                    }
+                    GeometryReader { g in
+                        Path { p in
+                            guard let first = b.series.first, let last = b.series.last, last.0 > first.0 else { return }
+                            for (i, pt) in b.series.enumerated() {
+                                let x = g.size.width * CGFloat(pt.0 - first.0) / CGFloat(last.0 - first.0)
+                                let y = g.size.height * (1 - CGFloat(pt.1) / 100)
+                                if i == 0 { p.move(to: CGPoint(x: x, y: y)) } else { p.addLine(to: CGPoint(x: x, y: y)) }
+                            }
+                        }.stroke(claudeOrange, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                    }.frame(height: 64)
+                    label("Lid closed")
+                    if b.sessions.isEmpty { line("No closed-lid sessions yet.", true) }
+                    ForEach(Array(b.sessions.enumerated()), id: \.offset) { _, s in
+                        VStack(alignment: .leading, spacing: 4) {
+                            line("\(Self.clock(s.t0)) · \(Self.span(s.t1 - s.t0)) · \(s.p0)% to \(s.p1)% · \(String(format: "%.1f", s.avgW)) W")
+                            if !s.busy.isEmpty { line("Busiest: " + s.busy.joined(separator: ", "), true) }
+                            if !s.hold.isEmpty { line("Holding awake: " + s.hold.joined(separator: ", "), true) }
+                        }
+                    }
+                    label("Changes")
+                    ForEach(Array(b.events.enumerated()), id: \.offset) { _, e in
+                        line("\(Self.clock(e.t)) · \(e.pct)% · \(e.why)" + (e.w.map { String(format: " · %+.1f W", $0) } ?? "") + (e.top.isEmpty ? "" : " · \(e.top)"), true)
+                    }
+                }
+                .padding(24).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(width: 360).frame(maxHeight: 460)
+            .background(RoundedRectangle(cornerRadius: 21, style: .continuous).fill(Color(white: 0.12)))
+        }
     }
 }
 

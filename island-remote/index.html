@@ -54,6 +54,15 @@ html{-webkit-text-size-adjust:100%}
 .lidIco.unplug .bolt{transform:none;opacity:1}.lidToast.in .lidIco.unplug .bolt{transform:scale(.2);opacity:0;transition-delay:.6s}
 .lidIco .ring{position:absolute;inset:-8px;border-radius:50%;border:2px solid var(--g);opacity:0}
 .lidToast.in .lidIco .ring{animation:ring 1.6s ease-out .6s infinite}
+.batLog{position:fixed;inset:0;z-index:60;background:#08080a;display:flex;flex-direction:column;padding:calc(var(--st) + 8px) calc(var(--sr) + 16px) calc(var(--sb) + 16px) calc(var(--sl) + 16px)}
+.batLog .top h1{font-size:17px}
+.batLog .body{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:16px;padding-top:8px}
+.batLog h3{font-size:13px;color:var(--t2);text-transform:uppercase;letter-spacing:.04em}
+.batLog .now{font-size:24px;font-weight:700}
+.batLog svg.curve{width:100%;height:96px}
+.batLog .row{display:flex;flex-direction:column;gap:4px;font-size:15px}
+.batLog .row i{font-style:normal;color:var(--t2);font-size:13px}
+.msub{cursor:pointer}
 .lidChoice{position:fixed;inset:0;z-index:60;background:#08080a;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(var(--st) + 24px) calc(var(--sr) + 24px) calc(var(--sb) + 24px) calc(var(--sl) + 24px);gap:24px}
 .lidChoice h2{font-size:24px;text-align:center}
 .lidChoice .hint{color:var(--t2);font-size:15px;margin-top:-16px;text-align:center}
@@ -400,6 +409,10 @@ body.gemini{--o:#8AB4FF;background:radial-gradient(80% 40% at 50% 0%,rgba(138,18
 
 <div class="lidToast" id="lidToast" role="status"><span class="lidIco" id="lidIco"></span><span><b id="lidToastT"></b><i id="lidToastI"></i></span></div>
 
+<div class="batLog hide" id="batLog" role="dialog" aria-modal="true" aria-labelledby="batLogTitle">
+  <div class="top"><span class="sp"></span><h1 id="batLogTitle">Battery log</h1><span class="sp"></span><button class="backLink" id="batLogClose">Close</button></div>
+  <div class="body" id="batLogBody"></div>
+</div>
 <div class="lidChoice hide" id="lidChoice" role="dialog" aria-modal="true" aria-labelledby="lidChoiceTitle">
   <div class="orbit"><i class="ring"></i><span id="lidChoiceMac" aria-hidden="true"></span><div class="choices">
     <button id="lidNormal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M19 5l-1.4 1.4M6.4 17.6 5 19"/></svg>Normal</button>
@@ -621,6 +634,7 @@ function render() {
   const modes = {unselected:"Choose a mode", normal:"Normal mode", lowpower:"Low Power Mode", listener: st.listenerPending ? "Waiting for tasks" : "Close apps + listen"};
   $("lidModeButton").classList.toggle("hide", !st.clam || stale);
   $("lidModeButton").textContent = (modes[st.lidMode] || modes.unselected) + " · Change";
+  if (!$("batLog").classList.contains("hide")) renderBatLog();
   stats();
   // Toast once when the lid closes (not on first load).
   if (lastClam !== null && !!st.clam !== lastClam && !stale && !st.sleep) {
@@ -1170,6 +1184,24 @@ $("lidListen").onclick = () => pickLid("lidListener", "lidListen");
 $("lidLow").onclick = () => pickLid("lidLowPower", "lidLow");
 $("lidNormal").onclick = () => pickLid("lidNormal", "lidNormal");
 $("lidModeButton").onclick = () => offerLidChoice(true);
+const bClock = t => new Date(t * 1000).toLocaleString([], {weekday: "short", hour: "numeric", minute: "2-digit"});
+const bSpan = s => `${Math.floor(s / 3600)}h ${Math.floor(s % 3600 / 60)}m`;
+function renderBatLog() {
+  const b = box.state.blog || {}, ser = b.series || [];
+  let curve = "";
+  if (ser.length > 1) {
+    const t0 = ser[0][0], span = ser[ser.length - 1][0] - t0 || 1;
+    const pts = ser.map(([t, p]) => `${((t - t0) / span * 300).toFixed(1)},${(96 - p * .96).toFixed(1)}`).join(" ");
+    curve = `<svg class="curve" viewBox="0 0 300 96" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="var(--o)" stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+  }
+  const w = b.now == null ? "" : `<div class="now" style="color:${b.now < 0 ? "var(--o)" : "var(--g)"}">${b.now < 0 ? "-" : "+"}${Math.abs(b.now).toFixed(1)} W</div>`;
+  const sess = (b.sessions || []).map(s => `<div class="row">${bClock(s.t0)} · ${bSpan(s.t1 - s.t0)} · ${s.p0}% to ${s.p1}% · ${s.w.toFixed(1)} W${s.busy.length ? `<i>Busiest: ${esc(s.busy.join(", "))}</i>` : ""}${s.hold.length ? `<i>Holding awake: ${esc(s.hold.join(", "))}</i>` : ""}</div>`).join("") || `<div class="row"><i>No closed-lid sessions yet.</i></div>`;
+  const ev = (b.events || []).map(e => `<div class="row">${bClock(e.t)} · ${e.pct}% · ${esc(e.why)}${e.w == null ? "" : ` · ${e.w > 0 ? "+" : ""}${e.w.toFixed(1)} W`}${e.top ? `<i>${esc(e.top)}</i>` : ""}</div>`).join("");
+  $("batLogBody").innerHTML = `${w}${curve}<h3>Lid closed</h3>${sess}<h3>Changes</h3>${ev}`;
+}
+$("macSub").onclick = () => { renderBatLog(); $("batLog").classList.remove("hide"); };
+$("batLogClose").onclick = () => $("batLog").classList.add("hide");
+
 $("awake").onclick = () => { send("awake"); $("awakeTg").classList.toggle("on"); };
 const ta = $("text");
 if (window.visualViewport) visualViewport.onresize = () => document.body.classList.toggle("kb", visualViewport.height < innerHeight - 120);
