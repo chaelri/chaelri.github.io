@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Phone island: conversation UI options</title>
+<style>
+:root{
+  --paper:#0F1014;
+  --shape:#181A20;
+  --ink:#F4F1EC;
+  --muted:rgba(244,241,236,.68);
+  --line:rgba(244,241,236,.14);
+  --blue:#8AB4FF;
+  --orange:#D97757;
+  --ui:ui-rounded,-apple-system,system-ui,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box;margin:0}
+@media(min-width:1024px){html{zoom:.8}}
+body{
+  background:var(--paper);
+  color:var(--ink);
+  font:400 16px/1.4 var(--ui);
+  min-height:100vh;
+  padding:48px 16px 120px;
+}
+.wrap{max-width:1280px;margin:0 auto;display:flex;flex-direction:column;gap:32px}
+.head h1{font-size:38px;line-height:1.05;font-weight:700;letter-spacing:-.01em}
+.head p{margin-top:8px;color:var(--muted);font-size:15px;max-width:680px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:stretch}
+@media(max-width:920px){.grid{grid-template-columns:1fr}}
+.opt{
+  background:var(--shape);
+  border:1px solid var(--line);
+  border-radius:21px;
+  padding:24px;
+  display:flex;
+  flex-direction:column;
+  gap:16px;
+}
+.opt h2{font-size:24px;line-height:1.1;font-weight:700}
+.opt .desc{color:var(--muted);font-size:15px}
+
+/* Shared phone shell */
+.phone{
+  background:#07080B;
+  border:1px solid var(--line);
+  border-radius:28px;
+  padding:14px 14px 12px;
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+  min-height:520px;
+}
+.nav{display:flex;align-items:center;justify-content:space-between;font-size:14px;font-weight:700}
+.nav .back{color:var(--blue)}
+.nav .end{color:#FF6B6B}
+.msgs{flex:1;display:flex;flex-direction:column;gap:12px;overflow:hidden}
+.code{font:500 12px var(--mono);background:rgba(255,255,255,.10);padding:2px 6px;border-radius:6px;color:#F7C97E}
+.thumb{width:28px;height:28px;border-radius:7px;background:linear-gradient(135deg,#8AB4FF,#A78BFA);flex:none;display:grid;place-items:center;font-size:11px;font-weight:700;color:#0F1014}
+
+/* Before */
+.before .title{font-size:20px;font-weight:700}
+.before .sub{font-size:12px;color:var(--muted);margin-top:2px}
+.before .msgs{font-family:var(--mono);font-size:13px;line-height:1.45}
+.before .u{background:rgba(255,255,255,.08);border-radius:13px;padding:10px 12px;display:flex;flex-direction:column;gap:4px}
+.before .u small{font-size:11px;color:var(--muted)}
+.before .a{display:flex;gap:8px;align-items:flex-start}
+.before .a i{width:7px;height:7px;border-radius:50%;background:#fff;margin-top:6px;flex:none}
+.before .run{color:var(--muted);font-size:12px}
+.before .work{color:var(--blue);font-size:12px;font-family:var(--mono)}
+.before .box{background:rgba(255,255,255,.08);border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.before .box span{color:var(--muted);font-size:15px}
+.before .brow{display:flex;justify-content:space-between;align-items:center}
+.before .icbtn{width:34px;height:34px;border-radius:10px;background:rgba(255,255,255,.1);display:grid;place-items:center;font-size:14px}
+.before .mic{width:40px;height:36px;border-radius:12px;background:var(--blue);color:#0F1014;display:grid;place-items:center;font-weight:700}
+
+/* Option A: Clean Sans + Compact Right Bubbles */
+.optA .topMeta{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.optA .title{font-size:19px;font-weight:700}
+.optA .modelTag{font-size:12px;color:var(--blue);font-weight:700}
+.optA .msgs{font-family:var(--ui);font-size:15px;line-height:1.45}
+.optA .uWrap{display:flex;justify-content:flex-end}
+.optA .u{
+  max-width:82%;background:rgba(138,180,255,.16);border:1px solid rgba(138,180,255,.24);
+  border-radius:18px 18px 4px 18px;padding:9px 14px;font-size:14px;display:flex;align-items:center;gap:8px;
+}
+.optA .a{color:var(--ink)}
+.optA .run{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);font-weight:700}
+.optA .qRow{display:flex;justify-content:flex-end;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.optA .qPill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px 4px 5px;border-radius:14px;border:1px dashed rgba(255,255,255,.28);color:var(--ink)}
+.optA .sendNow{background:var(--blue);color:#0F1014;border-radius:12px;padding:4px 10px;font-weight:700}
+.optA .bar{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.10);border-radius:22px;padding:5px 6px 5px 12px}
+.optA .bar span{flex:1;color:var(--muted);font-size:14px}
+.optA .bar .b{width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.1);display:grid;place-items:center;font-size:13px}
+.optA .bar .go{width:34px;height:34px;border-radius:50%;background:var(--blue);color:#0F1014;display:grid;place-items:center;font-weight:700}
+
+/* Option B: Editorial Thread + Tool Pill */
+.optB .title{font-size:20px;font-weight:700}
+.optB .sub{font-size:12px;color:var(--blue);font-weight:700}
+.optB .msgs{font-family:var(--ui);font-size:15px;line-height:1.48;gap:14px}
+.optB .uWrap{display:flex;justify-content:flex-end}
+.optB .u{max-width:84%;background:rgba(255,255,255,.11);border-radius:16px;padding:10px 14px;font-size:14px;display:flex;align-items:center;gap:8px}
+.optB .a{padding-left:10px;border-left:0;color:var(--ink)}
+.optB .runPill{
+  align-self:flex-start;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.10);
+  border-radius:10px;padding:5px 10px;font:600 12px var(--ui);color:var(--muted);
+}
+.optB .bar{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.09);border-radius:16px;padding:8px 10px}
+.optB .bar span{flex:1;color:var(--muted);font-size:14px}
+.optB .bar .go{height:32px;padding:0 14px;border-radius:11px;background:var(--blue);color:#0F1014;display:grid;place-items:center;font:700 13px var(--ui)}
+
+/* Option C: Minimal Hybrid + Status in Header */
+.optC .hdr{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.optC .title{font-size:18px;font-weight:700}
+.optC .live{font-size:12px;color:var(--blue);font-weight:700}
+.optC .msgs{font-family:var(--ui);font-size:15px;line-height:1.42}
+.optC .uWrap{display:flex;justify-content:flex-end}
+.optC .u{max-width:80%;background:rgba(255,255,255,.13);border-radius:18px;padding:8px 14px;font-size:14px;display:flex;align-items:center;gap:8px}
+.optC .a{display:flex;gap:8px;align-items:flex-start}
+.optC .a i{width:6px;height:6px;border-radius:50%;background:var(--blue);margin-top:8px;flex:none}
+.optC .run{font:500 12px var(--mono);color:var(--muted)}
+.optC .bar{display:flex;align-items:center;gap:8px;border-top:1px solid rgba(255,255,255,.10);padding-top:10px}
+.optC .bar span{flex:1;color:var(--muted);font-size:14px}
+.optC .bar .go{width:34px;height:34px;border-radius:50%;background:var(--blue);color:#0F1014;display:grid;place-items:center;font-weight:700}
+
+.actions{margin-top:auto;display:flex;gap:8px}
+.pick{
+  flex:1;height:40px;padding:0 20px;border-radius:13px;border:0;
+  background:var(--blue);color:#0F1014;font:700 15px var(--ui);cursor:pointer;
+}
+.pick.sec{background:transparent;color:var(--ink);border:1px solid var(--line)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="head">
+    <h1>Phone island: conversation UI</h1>
+    <p>Four live UI directions for the phone chat screen, including queued photo thumbnails and cleaner hierarchy. Pick the one you want applied to <span class="code">island-remote/index.html</span>.</p>
+  </header>
+
+  <main class="grid">
+    <!-- Before -->
+    <section class="opt before">
+      <div><h2>Before (current)</h2><p class="desc">Full-width dark "You" slabs, monospace prose, and tall bottom composer.</p></div>
+      <div class="phone">
+        <div class="nav"><span class="back">‹ Chats</span><span class="end">End</span></div>
+        <div><div class="title">kamusta</div><div class="sub">working</div></div>
+        <div class="msgs">
+          <div class="u"><small>You</small><span>apply the same changes on phone island</span></div>
+          <div class="a"><i></i><span>Built and pushed <span class="code">28f22880</span> — synced all open and past chats.</span></div>
+          <div class="run">› Ran 2 shell commands</div>
+          <div class="u"><small>You</small><span>on phone use this chatgpt logo [Image #1]</span></div>
+        </div>
+        <div class="work">✻ Churning… (13s · gemini Hydrogen is working)</div>
+        <div class="box">
+          <span>Reply</span>
+          <div class="brow"><span class="icbtn">🖼</span><span class="mic">🎙</span></div>
+        </div>
+      </div>
+      <div class="actions"><button class="pick sec" type="button" data-pick="Before">Keep Before</button></div>
+    </section>
+
+    <!-- Option A -->
+    <section class="opt optA">
+      <div><h2>A · Clean sans + right pills</h2><p class="desc">Readable sans-serif replies, compact right-aligned user pills, queued photo thumbnails, and a single-pill composer.</p></div>
+      <div class="phone">
+        <div class="nav"><span class="back">‹ Chats</span><span class="end">End</span></div>
+        <div class="topMeta"><span class="title">kamusta</span><span class="modelTag">Gemini 4 Hydrogen</span></div>
+        <div class="msgs">
+          <div class="uWrap"><div class="u">apply the same changes on phone island</div></div>
+          <div class="run">› Ran 2 shell commands</div>
+          <div class="a">Built and pushed <span class="code">28f22880</span> — synced all open and past chats with the Sonnet badge.</div>
+          <div class="uWrap"><div class="u"><span class="thumb">IMG</span><span>use this chatgpt logo</span></div></div>
+          <div class="qRow"><span class="qPill"><span class="thumb">IMG</span><span>Queued photo</span></span><span class="sendNow">Send now</span></div>
+        </div>
+        <div class="bar"><span class="b">🖼</span><span>Reply…</span><span class="b">🎙</span><span class="go">↑</span></div>
+      </div>
+      <div class="actions"><button class="pick" type="button" data-pick="A">Use Option A</button></div>
+    </section>
+
+    <!-- Option B -->
+    <section class="opt optB">
+      <div><h2>B · Editorial thread + tool pill</h2><p class="desc">Generous vertical rhythm, bordered tool-run pill, soft right-aligned bubbles, and compact Send bar.</p></div>
+      <div class="phone">
+        <div class="nav"><span class="back">‹ Chats</span><span class="end">End</span></div>
+        <div><div class="title">kamusta</div><div class="sub">Gemini 4 Hydrogen · Thinking 13s</div></div>
+        <div class="msgs">
+          <div class="uWrap"><div class="u">apply the same changes on phone island</div></div>
+          <div class="runPill">Ran 2 shell commands ›</div>
+          <div class="a">Built and pushed <span class="code">28f22880</span> — synced all open and past chats with the Sonnet badge.</div>
+          <div class="uWrap"><div class="u"><span class="thumb">IMG</span><span>use this chatgpt logo</span></div></div>
+        </div>
+        <div class="bar"><span>Reply…</span><span class="go">Send</span></div>
+      </div>
+      <div class="actions"><button class="pick" type="button" data-pick="B">Use Option B</button></div>
+    </section>
+
+    <!-- Option C -->
+    <section class="opt optC">
+      <div><h2>C · Minimal hybrid</h2><p class="desc">Pinned status in the header, compact user capsules, sans prose with subtle bullet, and edge-to-edge minimal composer.</p></div>
+      <div class="phone">
+        <div class="nav"><span class="back">‹ Chats</span><span class="end">End</span></div>
+        <div class="hdr"><span class="title">kamusta</span><span class="live">● 13s</span></div>
+        <div class="msgs">
+          <div class="uWrap"><div class="u">apply the same changes on phone island</div></div>
+          <div class="run">› Ran 2 shell commands</div>
+          <div class="a"><i></i><span>Built and pushed <span class="code">28f22880</span> — synced all open and past chats.</span></div>
+          <div class="uWrap"><div class="u"><span class="thumb">IMG</span><span>use this chatgpt logo</span></div></div>
+        </div>
+        <div class="bar"><span>Reply…</span><span class="go">↑</span></div>
+      </div>
+      <div class="actions"><button class="pick" type="button" data-pick="C">Use Option C</button></div>
+    </section>
+  </main>
+</div>
+
+<script src="/tlw.js"></script>
+</body>
+</html>

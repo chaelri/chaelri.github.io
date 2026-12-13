@@ -2690,10 +2690,23 @@ struct ChatView: View {
             }
             .font(.system(size: 11, weight: .bold, design: .rounded))
             ForEach(queued.prefix(3)) { m in
-                Text(m.text.isEmpty ? "Image" : m.text).lineLimit(1)
-                    .font(term(11)).foregroundStyle(.white.opacity(0.7))
-                    .padding(.horizontal, 12).frame(height: 24)
-                    .overlay(Capsule().stroke(.white.opacity(0.3), style: StrokeStyle(lineWidth: 1, dash: [4])))
+                HStack(spacing: 6) {
+                    ForEach(m.images, id: \.self) { path in
+                        if let pic = NSImage(contentsOfFile: path) {
+                            Button { Viewer.show(path) } label: {
+                                Image(nsImage: pic).resizable().scaledToFill()
+                                    .frame(width: 22, height: 22)
+                                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Open queued photo")
+                        }
+                    }
+                    Text(m.text.isEmpty ? (m.images.count > 1 ? "\(m.images.count) photos" : "Photo") : m.text).lineLimit(1)
+                        .font(term(11)).foregroundStyle(.white.opacity(0.7))
+                }
+                .padding(.leading, m.images.isEmpty ? 12 : 4).padding(.trailing, 12).frame(height: 28)
+                .overlay(Capsule().stroke(.white.opacity(0.3), style: StrokeStyle(lineWidth: 1, dash: [4])))
             }
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
