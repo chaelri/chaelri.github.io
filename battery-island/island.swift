@@ -1815,10 +1815,11 @@ final class Coding: ObservableObject {
     @Published var remoteAwake = AlwaysOn.state()
     @Published var remoteLid = AlwaysOn.lid()   // pmset disablesleep: keeps running with the lid closed
     @Published var lidClosed = AlwaysOn.lidClosed()
-    @Published var lidSaver = UserDefaults.standard.bool(forKey: "islandLidSaver")   // lid closed on battery: Low Power Mode
+    @Published var lidSaver = false   // chosen for this lid-close session
     var saverLowPower = false
     var listenerRequested = false
     var listenerClosedApps = false
+    var lidMode = "unselected"
     @Published var remoteQR: NSImage?
     @Published var remoteAsking = false   // a phone said hello on a channel not yet allowed
     @Published var remoteApproved = Remote.shared.approved
@@ -4209,18 +4210,31 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         case "sleep": AlwaysOn.command("sleep")
         case "saver":
             model.lidSaver.toggle()
+            model.lidMode = model.lidSaver ? "lowpower" : "normal"
+            model.listenerRequested = false
+            model.listenerClosedApps = false
             UserDefaults.standard.set(model.lidSaver, forKey: "islandLidSaver")
             lidSaverStep()
         case "lidListener":
             guard model.lidClosed else { break }
+            model.lidMode = "listener"
+            model.lidSaver = false
             model.listenerRequested = true
             model.listenerClosedApps = false
             lidSaverStep()
         case "lidLowPower":
             guard model.lidClosed else { break }
+            model.lidMode = "lowpower"
             model.listenerRequested = false
+            model.listenerClosedApps = false
             model.lidSaver = true
-            UserDefaults.standard.set(true, forKey: "islandLidSaver")
+            lidSaverStep()
+        case "lidNormal":
+            guard model.lidClosed else { break }
+            model.lidMode = "normal"
+            model.listenerRequested = false
+            model.listenerClosedApps = false
+            model.lidSaver = false
             lidSaverStep()
         case "off": if r.on { RemoteUI.power?() }
         default: break
@@ -4345,7 +4359,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                          "options": (q["options"] as? [[String: Any]] ?? []).compactMap { $0["label"] as? String }] }]
         }
         notifyRemote(asks)
-        r.put("state", ["approved": true, "on": true, "vapid": WebPush.publicKey, "push": WebPush.subscription != nil, "beat": Int(Date().timeIntervalSince1970 / 60), "awake": model.remoteAwake, "lid": model.remoteLid, "clam": model.lidClosed, "saver": model.lidSaver, "battery": model.battery, "charging": model.charging,
+        r.put("state", ["approved": true, "on": true, "vapid": WebPush.publicKey, "push": WebPush.subscription != nil, "beat": Int(Date().timeIntervalSince1970 / 60), "awake": model.remoteAwake, "lid": model.remoteLid, "clam": model.lidClosed, "saver": model.lidSaver, "lidMode": model.lidMode, "listenerPending": model.listenerRequested && !model.listenerClosedApps, "battery": model.battery, "charging": model.charging,
                         "chats": model.live.filter { model.hidden[$0.id] == nil }.map {
                             ["id": $0.id, "name": $0.name, "state": $0.state, "detail": $0.detail, "shells": $0.shells ?? 0, "jobs": ($0.jobs ?? []).map { ["age": shellAge($0.secs), "what": shellSummary($0.cmd), "cmd": $0.cmd] }, "ctx": contextTokens($0.transcript), "tlw": tlwLink(for: tlwPids($0.id, $0.pids)) ?? "", "tlwTitle": tlwPage(for: tlwPids($0.id, $0.pids))?.title ?? ""] } + codexRow(),
                         "codexModel": CodexCLI.modelLabel,
@@ -4973,7 +4987,7 @@ extension CodingDelegate {
     // Lid closed on battery with the saver on: Low Power Mode only. Never sleeps, so the phone link stays up.
     func lidSaverStep() {
         let m = model
-        if !m.lidClosed { m.listenerRequested = false; m.listenerClosedApps = false }
+        if !m.lidClosed { m.listenerRequested = false; m.listenerClosedApps = false; m.lidSaver = false; m.lidMode = "unselected" }
         let busy = m.codexStarted != nil || m.live.contains { $0.state != "idle" || ($0.shells ?? 0) > 0 } || !m.asks.isEmpty
         if m.listenerRequested && !busy && !m.listenerClosedApps {
             m.listenerClosedApps = true

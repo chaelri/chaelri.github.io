@@ -52,6 +52,12 @@ html{-webkit-text-size-adjust:100%}
 .lidIco.unplug .bolt{transform:none;opacity:1}.lidToast.in .lidIco.unplug .bolt{transform:scale(.2);opacity:0;transition-delay:.6s}
 .lidIco .ring{position:absolute;inset:-8px;border-radius:50%;border:2px solid var(--g);opacity:0}
 .lidToast.in .lidIco .ring{animation:ring 1.6s ease-out .6s infinite}
+.lidChoice{position:fixed;inset:0;z-index:60;background:#08080a;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(var(--st) + 24px) calc(var(--sr) + 24px) calc(var(--sb) + 24px) calc(var(--sl) + 24px);gap:24px}
+.lidChoice h2{font-size:24px;text-align:center}
+.lidChoice .choices{width:min(100%,360px);display:flex;flex-direction:column;gap:8px}
+.lidChoice .choices button{min-height:56px;padding:16px 24px;text-align:left;background:#1c1c20;border-radius:13px;font-size:16px;font-weight:600}
+.lidChoice .choices button[aria-pressed=true]{outline:2px solid var(--o)}
+.lidMode{margin-top:8px;min-height:44px;padding:8px 16px;border:1px solid rgba(255,255,255,.35);border-radius:999px;font-size:15px}
 @keyframes ring{0%{transform:scale(.7);opacity:.8}100%{transform:scale(1.5);opacity:0}}
 .pill.ok{background:var(--g);color:#0b2414}.pill.warn{background:var(--y);color:#2a1f05}
 .list{display:flex;flex-direction:column;gap:8px}
@@ -322,6 +328,7 @@ body.codex{--o:#7DB5FF;background:radial-gradient(80% 40% at 50% 0%,rgba(125,181
       <button class="heroMac" id="macPill" aria-label="Mac"><span id="heroMac"></span></button>
       <div class="mname" id="macName">MacBook Pro</div>
       <div class="msub"><i id="macDot"></i><span id="macSub"></span></div>
+      <button class="lidMode hide" id="lidModeButton"></button>
       <div class="agentSw" id="agentSw"><button data-agent="claude"></button><button data-agent="codex"></button></div>
     </div>
     <p class="offNote hide" id="offNote"></p>
@@ -361,12 +368,11 @@ body.codex{--o:#7DB5FF;background:radial-gradient(80% 40% at 50% 0%,rgba(125,181
 
 <div class="lidToast" id="lidToast" role="status"><span class="lidIco" id="lidIco"></span><span><b id="lidToastT"></b><i id="lidToastI"></i></span></div>
 
-<div class="veil hide" id="lidChoice" style="z-index:60" role="dialog" aria-modal="true" aria-labelledby="lidChoiceTitle"><div class="sheet">
-  <h2 id="lidChoiceTitle">Lid closed. How should the Mac stay on?</h2>
-  <button class="sw" id="lidListen"><span class="t">Close apps and listen<i>Wait for Island tasks to finish, then close apps. Phone Island stays connected.</i></span><span class="ch">›</span></button>
-  <button class="sw" id="lidLow"><span class="t">Low Power Mode<i>Keep apps open. Use Low Power Mode on battery.</i></span><span class="ch">›</span></button>
-  <button class="off" id="lidLater">Not now</button>
-</div></div>
+<div class="lidChoice hide" id="lidChoice" role="dialog" aria-modal="true" aria-labelledby="lidChoiceTitle">
+  <span id="lidChoiceMac" aria-hidden="true"></span><h2 id="lidChoiceTitle">Mac is closed</h2>
+  <div class="choices"><button id="lidNormal">Normal mode</button><button id="lidLow">Low Power Mode</button><button id="lidListen">Close apps + listen</button></div>
+  <button id="lidLater">Not now</button>
+</div>
 
 <div class="viewer hide" id="viewer"><img id="viewerImg" alt="Photo"><div class="vbar"><button class="off" id="viewerRemove">Remove photo</button><button id="viewerClose">Close</button></div></div>
 <div class="veil hide" id="sheet"><div class="sheet">
@@ -390,9 +396,14 @@ for (const ev of ["gesturestart", "gesturechange", "gestureend"]) document.addEv
 document.addEventListener("touchmove", e => { if (e.touches.length > 1) e.preventDefault(); }, {passive: false});
 let swOpen = null, lastClam = null, lidTimer = 0, lastAC = null, lastPct = null, toldFull = false;
 let lidChoiceShown = false;
-function offerLidChoice() {
-  if (!lidChoiceShown && box.state?.clam && box.state?.lid && !box.state?.sleep) {
-    lidChoiceShown = true; $("lidChoice").classList.remove("hide");
+function offerLidChoice(force = false) {
+  if ((force || !lidChoiceShown) && box.state?.clam && box.state?.lid && !box.state?.sleep) {
+    lidChoiceShown = true;
+    const mode = box.state.lidMode || "unselected";
+    for (const [id, value] of [["lidNormal", "normal"], ["lidLow", "lowpower"], ["lidListen", "listener"]]) $(id).setAttribute("aria-pressed", mode === value);
+    $("lidChoiceMac").innerHTML = macHTML(120); setLid($("lidChoiceMac").firstChild, true, false);
+    $("lidChoice").classList.remove("hide");
+    $("lidChoice").animate([{opacity:0},{opacity:1}], {duration:300});
   }
 }
 // Fullscreen announcement in the middle of whatever screen is open (lid and battery changes).
@@ -547,11 +558,14 @@ function render() {
   $("macDot").className = stale ? "warn" : st.awake ? "ok" : "";
   $("macSub").textContent = stale ? (st.sleep ? "Asleep" : "Offline")
     : [st.awake ? "Always On" : "", st.clam ? "lid closed" : "lid open", st.charging ? "charging" : ""].filter(Boolean).join(" · ");
+  const modes = {unselected:"Choose a mode", normal:"Normal mode", lowpower:"Low Power Mode", listener: st.listenerPending ? "Waiting for tasks" : "Close apps + listen"};
+  $("lidModeButton").classList.toggle("hide", !st.clam || stale || !st.lid);
+  $("lidModeButton").textContent = (modes[st.lidMode] || modes.unselected) + " · Change";
   stats();
   // Toast once when the lid closes (not on first load).
   if (lastClam !== null && !!st.clam !== lastClam && !stale && !st.sleep) {
     bigAnim("lid", st.clam ? "Lid closed" : "Lid opened", st.clam ? (st.lid ? "Mac is still on. Keep chatting." : "Mac will sleep soon.") : "Mac is on", {opening: !st.clam});
-    if (st.clam) setTimeout(offerLidChoice, 2700);
+    if (st.clam) setTimeout(offerLidChoice, 2300);
     else { lidChoiceShown = false; $("lidChoice").classList.add("hide"); }
   }
   lastClam = !!st.clam;
@@ -903,6 +917,8 @@ async function intro() {
     scr.style.opacity = ""; scr.getAnimations().forEach(x => x.cancel());
     await setLid(ov.firstChild, true);
     await wait(250);
+    target.style.opacity = ""; ov.remove(); bloom.remove(); pieces.forEach(p => p.style.opacity = "");
+    offerLidChoice(); return;
   }
   const t = target.getBoundingClientRect(), dx = t.left + t.width / 2 - innerWidth / 2, dy = t.top + t.height / 2 - innerHeight * .45;
   await ov.animate([{transform: "none"}, {transform: `translate(${dx}px,${dy}px) scale(${t.width / W})`}], {duration: 700, easing: "cubic-bezier(.7,0,.2,1)", ...f}).finished;
@@ -1092,7 +1108,9 @@ $("sheet").onclick = e => { if (e.target.id === "sheet") $("sheet").classList.ad
 $("saver").onclick = () => { send("saver"); $("saverTg").classList.toggle("on"); };
 $("lidListen").onclick = () => { send("lidListener"); $("lidChoice").classList.add("hide"); };
 $("lidLow").onclick = () => { send("lidLowPower"); $("lidChoice").classList.add("hide"); };
+$("lidNormal").onclick = () => { send("lidNormal"); $("lidChoice").classList.add("hide"); };
 $("lidLater").onclick = () => $("lidChoice").classList.add("hide");
+$("lidModeButton").onclick = () => offerLidChoice(true);
 $("awake").onclick = () => { send("awake"); $("awakeTg").classList.toggle("on"); };
 const ta = $("text");
 if (window.visualViewport) visualViewport.onresize = () => document.body.classList.toggle("kb", visualViewport.height < innerHeight - 120);
