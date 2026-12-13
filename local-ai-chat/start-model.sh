@@ -5,7 +5,7 @@ export PYTHONHOME="$BASE/Python/cpython-3.11"
 export PYTHONPATH="$BASE:$BASE/Python/framework-mlx-base/lib/python3.11/site-packages"
 export OMP_NUM_THREADS=2
 export OPENBLAS_NUM_THREADS=2
-nice -n 15 "$PYTHONHOME/bin/python3" -m omlx.cli serve --model-dir "$HOME/local-ai-test/small-model" --host 127.0.0.1 --port 18080 --memory-guard-gb 2 --max-concurrent-requests 1 --paged-ssd-cache-dir "$HOME/local-ai-test/cache" --paged-ssd-cache-max-size 2GB --hot-cache-max-size 256MB --no-hf-cache &
+nice -n 15 "$PYTHONHOME/bin/python3" -m omlx.cli serve --model-dir "$HOME/local-ai-test/medium-model" --host 127.0.0.1 --port 18080 --memory-guard-gb 3 --max-concurrent-requests 1 --paged-ssd-cache-dir "$HOME/local-ai-test/cache" --paged-ssd-cache-max-size 2GB --hot-cache-max-size 256MB --no-hf-cache &
 server=$!
 trap 'kill "$server" 2>/dev/null; wait "$server" 2>/dev/null' EXIT INT TERM
 while kill -0 "$server" 2>/dev/null; do

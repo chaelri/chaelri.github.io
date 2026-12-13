@@ -118,6 +118,41 @@ struct Chat: Codable, Identifiable { var id = UUID(); var title: String = "New c
         let excerpt = line.replacingOccurrences(of: #"^[0-9]+\.\s*"#, with: "", options: .regularExpression).replacingOccurrences(of: #"^-\s*"#, with: "", options: .regularExpression)
         return "**From your design skill**\n\n" + excerpt
     }
+    func retry() {
+        guard !busy, let id = selected, let index = chats.firstIndex(where: { $0.id == id }),
+              chats[index].messages.last?.role == "error" else { return }
+        chats[index].messages.removeLast()
+        guard let last = chats[index].messages.last, last.role == "user" else { save(); return }
+        chats[index].messages.removeLast()
+        draft = last.content
+        send()
+    }
+    // Include the newest conversation that fits, without cutting individual replies in half.
+    private func conversationHistory(_ messages: [Message]) -> [[String: String]] {
+        var result: [[String: String]] = []
+        var remaining = 24000
+        for message in messages.filter({ $0.role == "user" || $0.role == "assistant" }).reversed() {
+            let content = message.content
+            if content.count > remaining && !result.isEmpty { break }
+            let included = content.count > remaining ? String(content.suffix(remaining)) : content
+            result.append(["role": message.role, "content": included])
+            remaining -= included.count
+            if remaining <= 0 { break }
+        }
+        return result.reversed()
+    }
+    private func requestedSkill(_ text: String) -> (String, String)? {
+        let root = projectRoot.appendingPathComponent(".claude/skills", isDirectory: true)
+        guard let names = try? FileManager.default.contentsOfDirectory(atPath: root.path) else { return nil }
+        let lower = text.lowercased()
+        for name in names.sorted() where lower.contains(name.lowercased()) {
+            let file = root.appendingPathComponent(name).appendingPathComponent("SKILL.md")
+            if let contents = try? String(contentsOf: file, encoding: .utf8) {
+                return (name, String(contents.prefix(12000)))
+            }
+        }
+        return nil
+    }
     func send() {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !busy, let id = selected, let index = chats.firstIndex(where: { $0.id == id }) else { return }
@@ -143,7 +178,7 @@ struct Chat: Codable, Identifiable { var id = UUID(); var title: String = "New c
             chats[index].messages.append(Message(role: "assistant", content: rule)); save(); return
         }
         save(); busy = true; started = Date(); status = "Starting local AI…"
-        var history = Array(chats[index].messages.filter { $0.role == "user" || $0.role == "assistant" }.suffix(8)).map { message in ["role": message.role, "content": message.role == "assistant" && message.content.count > 500 ? String(message.content.prefix(500)) + "…" : message.content] }
+        var history = conversationHistory(chats[index].messages)
         let greeting = text.range(of: #"(?i)^\s*(?:hi|hello|hey|good morning|good afternoon|good evening)[!.,\s]*$"#, options: .regularExpression) != nil
         let arithmetic = text.range(of: #"^\s*[0-9.]+\s*[+*/×÷−-]\s*[0-9.]+\s*[=?]?\s*$"#, options: .regularExpression) != nil
         if greeting || arithmetic { history = [["role": "user", "content": text]] }
@@ -151,6 +186,9 @@ struct Chat: Codable, Identifiable { var id = UUID(); var title: String = "New c
             history.insert(["role": "system", "content": "Answer in English. Follow these excerpts from Charlie's actual design skill. If a rule is not present, say you do not know. Do not claim you ran a design audit or a contrast checker unless given an actual result.\n\n" + guidance], at: 0)
         } else {
             history.insert(["role": "system", "content": "Reply in English. Answer the user’s most recent message directly, even if it changes subject. Be concise and honest about your capabilities. You are a local chat assistant without access to the user's apps or files unless a tool result is provided."], at: 0)
+        }
+        if let (name, instructions) = requestedSkill(text) {
+            history.insert(["role": "system", "content": "The user requested the \(name) skill. The following are its local instructions for reference. You cannot run tools or claim to have performed actions unless a real tool result is supplied.\n\n" + instructions], at: 0)
         }
         if !memories.isEmpty {
             let facts = memories.map { "- \($0.text)" }.joined(separator: "\n")
@@ -168,15 +206,23 @@ struct Chat: Codable, Identifiable { var id = UUID(); var title: String = "New c
                 guard ready else { throw NSError(domain: "Local Chat", code: 3, userInfo: [NSLocalizedDescriptionKey: "Local AI took too long to start."]) }
                 status = "Thinking…"
                 var request = URLRequest(url: URL(string:"http://127.0.0.1:18080/v1/chat/completions")!)
-                request.httpMethod = "POST"; request.setValue("application/json", forHTTPHeaderField: "Content-Type"); request.timeoutInterval = 120
-                request.httpBody = try JSONSerialization.data(withJSONObject: ["model":"Qwen3.5-0.8B-MLX-4bit", "messages": history, "max_tokens":256, "temperature":0.5, "chat_template_kwargs":["enable_thinking":false]])
+                request.httpMethod = "POST"; request.setValue("application/json", forHTTPHeaderField: "Content-Type"); request.timeoutInterval = 300
+                request.httpBody = try JSONSerialization.data(withJSONObject: ["model":"Qwen3.5-2B-4bit", "messages": history, "max_tokens":4096, "temperature":0.5, "chat_template_kwargs":["enable_thinking":false]])
                 let (data, response) = try await URLSession.shared.data(for: request)
-                guard (response as? HTTPURLResponse)?.statusCode == 200, let object = try JSONSerialization.jsonObject(with: data) as? [String: Any], let choices = object["choices"] as? [[String: Any]], let message = choices.first?["message"] as? [String: Any], let answer = message["content"] as? String, !answer.isEmpty else { throw NSError(domain: "Local Chat", code: 4, userInfo: [NSLocalizedDescriptionKey: "The local AI could not complete that response. It may have stopped to protect your Mac."]) }
+                if let http = response as? HTTPURLResponse, http.statusCode != 200 {
+                    let body = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+                    let error = body?["error"] as? [String: Any]
+                    let reason = error?["message"] as? String ?? "The model server returned HTTP \(http.statusCode)."
+                    throw NSError(domain: "Local Chat", code: http.statusCode, userInfo: [NSLocalizedDescriptionKey: reason])
+                }
+                guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any], let choices = object["choices"] as? [[String: Any]], let message = choices.first?["message"] as? [String: Any], let answer = message["content"] as? String, !answer.isEmpty else { throw NSError(domain: "Local Chat", code: 4, userInfo: [NSLocalizedDescriptionKey: "The local AI could not complete that response. It may have stopped to protect your Mac."]) }
+                let finishReason = choices.first?["finish_reason"] as? String
+                let displayAnswer = finishReason == "length" ? answer + "\n\n[Response reached the length limit. Ask me to continue.]" : answer
                 let usage = object["usage"] as? [String: Any] ?? [:]
                 let input = usage["prompt_tokens"] as? Int ?? 0; let output = usage["completion_tokens"] as? Int ?? 0
                 let seconds = Date().timeIntervalSince(started ?? Date())
                 let detail = String(format: "%.1f sec · %d input tokens · %d output tokens", seconds, input, output)
-                if let i = chats.firstIndex(where: { $0.id == id }) { chats[i].messages.append(Message(role: "assistant", content: answer, detail: detail)); chats[i].updated = Date(); save() }
+                if let i = chats.firstIndex(where: { $0.id == id }) { chats[i].messages.append(Message(role: "assistant", content: displayAnswer, detail: detail)); chats[i].updated = Date(); save() }
                 status = "Ready"
             } catch { status = "Stopped"; if let i = chats.firstIndex(where: { $0.id == id }) { chats[i].messages.append(Message(role: "error", content: error.localizedDescription)); save() } }
             busy = false; started = nil
@@ -296,6 +342,9 @@ struct ContentView: View {
                             VStack(alignment: .leading, spacing: 8) {
                                 Text(msg.role == "user" ? "You" : msg.role == "error" ? "Couldn’t reply" : "Local AI").font(.system(size: 13, weight: .semibold)).foregroundStyle(msg.role == "error" ? Color(red:1,green:0.65,blue:0.57) : Color(red:0.6,green:0.78,blue:1))
                                 if msg.role == "assistant" { ReplyText(content: msg.content) } else { Text(msg.content).font(.system(size: 16, design: .monospaced)).textSelection(.enabled).frame(maxWidth:.infinity, alignment:.leading) }
+                                if msg.role == "error", msg.id == store.current?.messages.last?.id {
+                                    Button("Retry") { store.retry() }.disabled(store.busy)
+                                }
                                 if let detail = msg.detail { Text(detail).font(.system(size: 13, design: .monospaced)).foregroundStyle(.white.opacity(0.7)) }
                             }.id(msg.id)
                         }
