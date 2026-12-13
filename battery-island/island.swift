@@ -2076,14 +2076,19 @@ final class Coding: ObservableObject {
     @Published var geminiSelected = UserDefaults.standard.bool(forKey: "islandGeminiSelected")
     // 0 Claude, 1 Codex, 2 Gemini. The strip logo cycles it; the app sidebar picks it directly.
     var provider: Int { geminiSelected ? 2 : codexSelected ? 1 : 0 }
-    func selectProvider(_ next: Int) {
+    func syncProvider(to next: Int) {
         guard next != provider else { return }
-        picker = nil
-        composing = nil
         codexSelected = next != 0
         geminiSelected = next == 2
         UserDefaults.standard.set(next != 0, forKey: "islandCodexSelected")
         UserDefaults.standard.set(next == 2, forKey: "islandGeminiSelected")
+        nextCodexFetch = .distantPast
+        refreshCodexUsage()
+    }
+    func selectProvider(_ next: Int) {
+        guard next != provider else { return }
+        picker = nil
+        composing = nil
         if next == 0 {
             if viewing?.codex == true { viewing = nil }
         } else {
@@ -2095,8 +2100,7 @@ final class Coding: ObservableObject {
                 messages = match?.messages ?? []
             }
         }
-        nextCodexFetch = .distantPast
-        refreshCodexUsage()
+        syncProvider(to: next)
     }
     var externalName: String { geminiSelected ? "Gemini" : "Codex" }
     var externalModel: String { geminiSelected ? AgyCLI.modelLabel : CodexCLI.modelLabel + (codexFast ? " · Fast" : "") }
@@ -3583,7 +3587,7 @@ struct Welcome: View {
 
 // The same logo files as the VS Code usage panel.
 func geminiLogo() -> NSImage {
-    let path = repoRootPath + "/claude-usage/vscode/media/gemini.svg"
+    let path = repoRootPath + "/claude-usage/vscode/media/antigravity.png"
     return NSImage(contentsOfFile: path) ?? NSImage()
 }
 
@@ -4411,6 +4415,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     // The conversation floats in its own small island: on top of everything, dragged by its header, resized by its edges.
     func show(_ session: Viewing) {
+        let targetProvider = session.codex ? (model.externalIndex(session.id).map { model.externalChats[$0].provider } ?? 1) : 0
+        model.syncProvider(to: targetProvider)
         if session.codex { model.activeExternalId = session.id }
         if model.viewing?.id != session.id {
             model.switchDraft(from: model.composing ?? model.viewing?.id, to: session.id)
