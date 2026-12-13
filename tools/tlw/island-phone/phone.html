@@ -91,10 +91,12 @@ body.codex{--o:#7DB5FF;background:radial-gradient(80% 40% at 50% 0%,rgba(125,181
 body.gemini{--o:#8AB4FF;background:radial-gradient(80% 40% at 50% 0%,rgba(138,180,255,.14),transparent 70%),#08080a}
 .acts.gem #peekQuick{grid-column:1/-1}
 .act.sec{background:none;border:1px solid rgba(255,255,255,.3);color:#fff}
-.agentPill{display:flex;align-items:center;gap:12px;height:48px;padding:0 20px 0 8px;border-radius:24px;background:rgba(255,255,255,.1);margin-top:8px;color:#fff;text-align:left}
-.agentPill .ic{width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.14);display:grid;place-items:center;flex:none}
-.agentPill .ic svg{width:18px;height:18px}
-.agentPill .tx{display:flex;flex-direction:column;line-height:1.2;font-size:15px}.agentPill small{font-size:12px;color:var(--t2);font-weight:400}
+.agentRow{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;margin-top:8px}
+.agentPill{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px 0 8px;border-radius:18px;background:rgba(255,255,255,.1);color:#fff;font-size:14px;font-weight:700;text-align:left;flex:none}
+.agentPill .ic{width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.14);display:grid;place-items:center;flex:none}
+.agentPill .ic svg{width:14px;height:14px}
+.agentPill .chev{opacity:.6;font-size:12px}
+.agentSub{font-size:12px;color:var(--t2);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .agentSw{display:flex;gap:4px;padding:4px;border-radius:13px;background:rgba(255,255,255,.08);margin-top:8px}
 .agentSw button{height:36px;padding:0 16px;border-radius:9px;display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;color:var(--t2)}
 .agentSw button.on{background:rgba(255,255,255,.16);color:#fff}
@@ -361,7 +363,7 @@ body.gemini{--o:#8AB4FF;background:radial-gradient(80% 40% at 50% 0%,rgba(138,18
       <div class="mname" id="macName">MacBook Pro</div>
       <div class="msub"><i id="macDot"></i><span id="macSub"></span></div>
       <button class="lidMode hide" id="lidModeButton"></button>
-      <button class="agentPill" id="agentPill" aria-label="Switch agent"><span class="ic"></span><span class="tx"><b></b><small></small></span></button>
+      <div class="agentRow"><button class="agentPill" id="agentPill" aria-label="Switch agent"><span class="ic"></span><b></b><span class="chev">▾</span></button><span class="agentSub" id="agentSub"></span></div>
     </div>
     <p class="offNote hide" id="offNote"></p>
     <div class="stats" id="stats"></div>
@@ -1120,13 +1122,13 @@ const GEM = {hydrogen: "gemini-4-hydrogen-medium", sonnet: "claude-sonnet-5-5-me
 function syncActs() {
   const A = AG[agent], st = box.state;
   if (agent === "codex" && st?.codexModel) A.sub = st.codexModel; if (agent === "gemini" && st?.geminiModel) A.sub = st.geminiModel;
-  $("agentPill").querySelector("small").textContent = A.sub;
+  $("agentSub").textContent = A.sub;
 }
 function setAgent(a) {
   if (agent !== a) showPast = false;
   agent = a; localStorage.agent = a; document.body.classList.toggle("codex", a === "codex"); document.body.classList.toggle("gemini", a === "gemini");
   const A = AG[a]; if (a === "codex" && box.state?.codexModel) A.sub = box.state.codexModel; if (a === "gemini" && box.state?.geminiModel) A.sub = box.state.geminiModel;
-  $("agentPill").querySelector(".ic").innerHTML = AG_SVG[a]; $("agentPill").querySelector("b").textContent = A.name; $("agentPill").querySelector("small").textContent = A.sub;
+  $("agentPill").querySelector(".ic").innerHTML = AG_SVG[a]; $("agentPill").querySelector("b").textContent = A.name; $("agentSub").textContent = A.sub;
   shownList = ""; swOpen = null; syncActs();
 }
 setAgent(agent);
