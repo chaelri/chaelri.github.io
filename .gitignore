@@ -98,6 +98,7 @@ gemini-proxy/.credentials.md
 .backups/
 
 # Local OAuth token stores — never commit (GitHub push protection blocks these)
+chrome-mcp/extension/token.local.json
 gemini-proxy/.gmail-creds-*.json
 gemini-proxy/.drive-creds.json
 gemini-proxy/.drive-creds-*.json
