@@ -2206,7 +2206,7 @@ struct Sidebar: View {
         let color: Color = (p ?? 0) >= 90 ? Color(red: 1, green: 0.42, blue: 0.36) : (p ?? 0) >= 70 ? Color(red: 1, green: 0.76, blue: 0.28) : tint
         return HStack(spacing: 8) {
             Text(name).frame(width: 40, alignment: .leading).foregroundStyle(.white.opacity(0.6))
-            Bar(fraction: (p ?? 0) / 100, color: color, width: 88)
+            Bar(fraction: (p ?? 0) / 100, color: color, width: 64)
             Text(p.map { "\(Int($0.rounded()))%" } ?? "--").monospacedDigit().frame(width: 36, alignment: .trailing).foregroundStyle(.white)
             Text(reset).monospacedDigit().foregroundStyle(.white.opacity(0.6)).lineLimit(1)
             Spacer(minLength: 0)
@@ -2220,29 +2220,47 @@ struct Sidebar: View {
         let claudeLimits = Array((model.usage?.limits ?? []).prefix(3))
         return VStack(alignment: .leading, spacing: 8) {
             if model.provider == 2 {
-                Button {
-                    let next = AgyCLI.isClaude ? AgyCLI.choices[0].0 : AgyCLI.choices[1].0
-                    UserDefaults.standard.set(next, forKey: AgyCLI.preference)
-                    model.geminiClaudeShown = AgyCLI.isClaude
-                    model.objectWillChange.send()
-                } label: {
-                    HStack(spacing: 8) {
-                        Text(AgyCLI.modelLabel).lineLimit(1)
-                        Spacer(minLength: 0)
-                        Image(systemName: "arrow.left.arrow.right").font(.system(size: 11, weight: .bold))
-                    }
-                    .font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(tint)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .help("Switch between Gemini 4 Hydrogen and Claude Sonnet 5.5 for the next turn")
+                // Each group is a model: tap its name to use it for the next turn, + starts a new chat on it.
                 let g = model.geminiLimits ?? []
-                Text("Gemini models").font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(.white)
-                windowRow("5h", g.first { $0.kind == "session" }, tint: tint)
-                windowRow("Week", g.first { $0.kind == "weekly_all" }, tint: tint)
-                Text("Claude and GPT models").font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(.white).padding(.top, 4)
-                windowRow("5h", g.first { $0.kind == "session2" }, tint: tint)
-                windowRow("Week", g.first { $0.kind == "weekly2" }, tint: tint)
+                ForEach(Array(AgyCLI.choices.enumerated()), id: \.offset) { i, choice in
+                    let chosen = AgyCLI.model == choice.0
+                    let five = g.first { $0.kind == (i == 0 ? "session" : "session2") }
+                    let week = g.first { $0.kind == (i == 0 ? "weekly_all" : "weekly2") }
+                    HStack(spacing: 8) {
+                        Button {
+                            UserDefaults.standard.set(choice.0, forKey: AgyCLI.preference)
+                            model.geminiClaudeShown = i == 1
+                            model.objectWillChange.send()
+                        } label: {
+                            HStack(spacing: 8) {
+                                Image(systemName: chosen ? "largecircle.fill.circle" : "circle")
+                                    .font(.system(size: 12, weight: .bold)).foregroundStyle(chosen ? tint : .white.opacity(0.4))
+                                Text(i == 0 ? "Gemini 4 Hydrogen" : "Claude Sonnet 5.5").lineLimit(1)
+                                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                                    .foregroundStyle(chosen ? tint : .white)
+                                Spacer(minLength: 0)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        Button {
+                            UserDefaults.standard.set(choice.0, forKey: AgyCLI.preference)
+                            model.geminiClaudeShown = i == 1
+                            model.objectWillChange.send()
+                            newExternal()
+                        } label: {
+                            Image(systemName: "plus").font(.system(size: 11, weight: .bold)).foregroundStyle(tint)
+                                .frame(width: 24, height: 24)
+                                .background(Circle().fill(.white.opacity(0.12)))
+                                .contentShape(Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .help("New chat with " + (i == 0 ? "Gemini 4 Hydrogen" : "Claude Sonnet 5.5"))
+                    }
+                    windowRow("5h", five, tint: tint)
+                    windowRow("Week", week, tint: tint)
+                    if i == 0 { Spacer().frame(height: 4) }
+                }
             } else if model.provider == 1 {
                 Text(CodexCLI.modelLabel + (model.codexFast ? " · Fast" : ""))
                     .font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(tint).lineLimit(1)
@@ -2448,19 +2466,7 @@ struct ChatView: View {
                         .allowsHitTesting(false)
                 }
                 if session.codex {
-                    if model.geminiSelected {
-                        // Tap to swap the model for the next turn; the meters follow to that model's pair.
-                        Button {
-                            let next = AgyCLI.isClaude ? AgyCLI.choices[0].0 : AgyCLI.choices[1].0
-                            UserDefaults.standard.set(next, forKey: AgyCLI.preference)
-                            model.geminiClaudeShown = AgyCLI.isClaude
-                            model.objectWillChange.send()
-                        } label: {
-                            Text(AgyCLI.modelLabel + "  ⇄")
-                                .font(term(11)).foregroundStyle(accent).lineLimit(1)
-                        }
-                        .buttonStyle(.plain)
-                        .help("Tap to switch between Gemini 4 Hydrogen and Claude Sonnet 5.5 for the next turn")
+                    if false {
                     } else {
                         Text(model.externalModel)
                             .font(term(11))
