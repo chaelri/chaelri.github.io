@@ -1920,6 +1920,28 @@ final class Coding: ObservableObject {
     @Published var usage: Usage?
     @Published var codexSelected = UserDefaults.standard.bool(forKey: "islandCodexSelected") || UserDefaults.standard.bool(forKey: "islandGeminiSelected")
     @Published var geminiSelected = UserDefaults.standard.bool(forKey: "islandGeminiSelected")
+    // 0 Claude, 1 Codex, 2 Gemini. The strip logo cycles it; the app sidebar picks it directly.
+    var provider: Int { geminiSelected ? 2 : codexSelected ? 1 : 0 }
+    func selectProvider(_ next: Int) {
+        guard next != provider else { return }
+        picker = nil
+        composing = nil
+        let running = codexProcess?.isRunning == true
+        // One external chat slot: it belongs to Codex or to Gemini, so it never carries over between them.
+        let owner = UserDefaults.standard.object(forKey: "islandExternalOwner") as? Int ?? 1
+        if next != 0, owner != next, !running {
+            codexChat = nil; codexMessages = []; codexQueue = []; codexThread = nil
+            saveCodex()
+        }
+        if viewing?.codex == true && (next == 0 || owner != next) { viewing = nil }
+        if next == 0, viewing?.codex == true { viewing = nil }
+        codexSelected = next != 0
+        geminiSelected = next == 2
+        UserDefaults.standard.set(next != 0, forKey: "islandCodexSelected")
+        UserDefaults.standard.set(next == 2, forKey: "islandGeminiSelected")
+        nextCodexFetch = .distantPast
+        refreshCodexUsage()
+    }
     var externalName: String { geminiSelected ? "Gemini" : "Codex" }
     var externalModel: String { geminiSelected ? AgyCLI.modelLabel : CodexCLI.modelLabel + (codexFast ? " · Fast" : "") }
     var externalTint: Color { geminiSelected ? AgyCLI.tint : CodexCLI.tint }
@@ -2071,12 +2093,13 @@ struct ChatWindow: View {
     let expand: () -> Void
     let open: (Viewing) -> Void
     let start: (String, String?) -> Void
+    let newExternal: () -> Void
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: model.expanded ? 24 : 34, style: .continuous)
         HStack(spacing: 0) {
             if model.expanded {
-                Sidebar(model: model, open: open, start: start)
+                Sidebar(model: model, open: open, start: start, newExternal: newExternal)
                 Rectangle().fill(.white.opacity(0.08)).frame(width: 1)
             }
             ZStack {
@@ -2105,6 +2128,7 @@ struct Sidebar: View {
     @ObservedObject var model: Coding
     let open: (Viewing) -> Void
     let start: (String, String?) -> Void
+    let newExternal: () -> Void
     final class Lists: ObservableObject {
         @Published var past: [Pick] = []; @Published var hovered: String?
         @Published var showPast = false; @Published var allPast = false   // past chats stay folded; open, only the 5 newest
@@ -2143,6 +2167,101 @@ struct Sidebar: View {
         .buttonStyle(.plain)
         .onHover { lists.hovered = $0 ? id : (lists.hovered == id ? nil : lists.hovered) }
     }
+    func providerLogo(_ i: Int) -> NSImage { i == 2 ? geminiLogo() : agentLogo(codex: i == 1) }
+    var providerToggle: some View {
+        HStack(spacing: 4) {
+            ForEach(Array(["Claude", "Codex", "Gemini"].enumerated()), id: \.offset) { i, name in
+                let on = model.provider == i
+                Button { model.selectProvider(i) } label: {
+                    HStack(spacing: 6) {
+                        Image(nsImage: providerLogo(i)).resizable().scaledToFit()
+                            .frame(width: i == 1 ? 12 : 14, height: i == 1 ? 12 : 14)
+                        Text(name).font(.system(size: 12, weight: .bold, design: .rounded))
+                            .foregroundStyle(.white.opacity(on ? 1 : 0.6))
+                    }
+                    .frame(maxWidth: .infinity).frame(height: 32)
+                    .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(on ? 0.18 : 0)))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(name)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .padding(4)
+        .background(RoundedRectangle(cornerRadius: 21, style: .continuous).fill(.white.opacity(0.06)))
+        .padding(.horizontal, 4).padding(.top, 8)
+    }
+
+    func windowRow(_ name: String, _ limit: Limit?, tint: Color) -> some View {
+        var p: Double? = limit?.percent
+        var reset = ""
+        if let l = limit, let r = l.resetsAt {
+            let secs = Int(r / 1000 - model.now.timeIntervalSince1970)
+            if secs <= 0 { p = 0 } else {
+                let d = secs / 86400, h = secs % 86400 / 3600, m = secs % 3600 / 60
+                reset = d > 0 ? "\(d)d \(h)h" : h > 0 ? "\(h)h \(m)m" : "\(m)m"
+            }
+        }
+        let color: Color = (p ?? 0) >= 90 ? Color(red: 1, green: 0.42, blue: 0.36) : (p ?? 0) >= 70 ? Color(red: 1, green: 0.76, blue: 0.28) : tint
+        return HStack(spacing: 8) {
+            Text(name).frame(width: 40, alignment: .leading).foregroundStyle(.white.opacity(0.6))
+            Bar(fraction: (p ?? 0) / 100, color: color, width: 88)
+            Text(p.map { "\(Int($0.rounded()))%" } ?? "--").monospacedDigit().frame(width: 36, alignment: .trailing).foregroundStyle(.white)
+            Text(reset).monospacedDigit().foregroundStyle(.white.opacity(0.6)).lineLimit(1)
+            Spacer(minLength: 0)
+        }
+        .font(.system(size: 12, weight: .bold, design: .rounded))
+    }
+
+    // The model in use and how much of each usage window is gone, for whichever provider is picked.
+    var statusCard: some View {
+        let tint: Color = model.provider == 0 ? claudeOrange : model.externalTint
+        let claudeLimits = Array((model.usage?.limits ?? []).prefix(3))
+        return VStack(alignment: .leading, spacing: 8) {
+            if model.provider == 2 {
+                Button {
+                    let next = AgyCLI.isClaude ? AgyCLI.choices[0].0 : AgyCLI.choices[1].0
+                    UserDefaults.standard.set(next, forKey: AgyCLI.preference)
+                    model.geminiClaudeShown = AgyCLI.isClaude
+                    model.objectWillChange.send()
+                } label: {
+                    HStack(spacing: 8) {
+                        Text(AgyCLI.modelLabel).lineLimit(1)
+                        Spacer(minLength: 0)
+                        Image(systemName: "arrow.left.arrow.right").font(.system(size: 11, weight: .bold))
+                    }
+                    .font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(tint)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("Switch between Gemini 4 Hydrogen and Claude Sonnet 5.5 for the next turn")
+                let g = model.geminiLimits ?? []
+                Text("Gemini models").font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                windowRow("5h", g.first { $0.kind == "session" }, tint: tint)
+                windowRow("Week", g.first { $0.kind == "weekly_all" }, tint: tint)
+                Text("Claude and GPT models").font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(.white).padding(.top, 4)
+                windowRow("5h", g.first { $0.kind == "session2" }, tint: tint)
+                windowRow("Week", g.first { $0.kind == "weekly2" }, tint: tint)
+            } else if model.provider == 1 {
+                Text(CodexCLI.modelLabel + (model.codexFast ? " · Fast" : ""))
+                    .font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(tint).lineLimit(1)
+                ForEach(model.codexLimits ?? [], id: \.kind) { l in
+                    windowRow(l.kind == "session" ? "5h" : "Week", l, tint: tint)
+                }
+            } else {
+                Text("Claude Code").font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(tint)
+                ForEach(claudeLimits, id: \.kind) { l in
+                    windowRow(l.kind == "session" ? "5h" : l.kind == "weekly_all" ? "Week" : String(l.label.prefix(6)), l, tint: tint)
+                }
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.06)))
+        .padding(.horizontal, 4).padding(.top, 8)
+    }
+
     func heading(_ text: String) -> some View {
         Text(text).font(.system(size: 11, weight: .bold, design: .rounded))
             .foregroundStyle(.white.opacity(0.6))
@@ -2165,8 +2284,8 @@ struct Sidebar: View {
                 .buttonStyle(.plain)
                 .help("Phone remote")
                 .accessibilityLabel("Phone remote")
-                Button { start(Folders.repo, nil) } label: {
-                    Image(systemName: "plus").font(.system(size: 12, weight: .bold)).foregroundStyle(claudeOrange)
+                Button { model.codexSelected ? newExternal() : start(Folders.repo, nil) } label: {
+                    Image(systemName: "plus").font(.system(size: 12, weight: .bold)).foregroundStyle(model.codexSelected ? model.externalTint : claudeOrange)
                         .frame(width: 24, height: 24)
                         .background(Circle().fill(.white.opacity(0.12)))
                         .contentShape(Circle())
@@ -2178,20 +2297,32 @@ struct Sidebar: View {
             .padding(.horizontal, 12)
             .frame(height: 40)
             .background(DragHandle())
+            providerToggle
+            statusCard
             ScrollView {
                 VStack(alignment: .leading, spacing: 4) {
                     heading("Open")
-                    if model.live.isEmpty {
+                    if model.codexSelected {
+                        if let chat = model.codexChat {
+                            row(id: chat.id, title: chat.name, detail: model.codexStarted != nil ? "Thinking" : "Idle",
+                                selected: model.viewing?.id == chat.id, dot: model.externalTint.opacity(0.6), busy: model.codexStarted != nil) {
+                                open(chat)
+                            }
+                        } else {
+                            Text("No open chats").font(.system(size: 12, design: .rounded))
+                                .foregroundStyle(.white.opacity(0.6)).padding(.horizontal, 12)
+                        }
+                    } else if model.live.isEmpty {
                         Text("No open chats").font(.system(size: 12, design: .rounded))
                             .foregroundStyle(.white.opacity(0.6)).padding(.horizontal, 12)
                     }
-                    ForEach(model.live.filter { model.hidden[$0.id] == nil }, id: \.id) { l in
+                    ForEach(model.codexSelected ? [] : model.live.filter { model.hidden[$0.id] == nil }, id: \.id) { l in
                         row(id: l.id, title: l.name, detail: l.detail, selected: model.viewing?.id == l.id,
                             dot: color(l), busy: l.state == "working") {
                             open(Viewing(id: l.id, name: l.name, folder: l.folder, pids: l.pids, transcript: l.transcript))
                         }
                     }
-                    if !lists.past.isEmpty {
+                    if !lists.past.isEmpty && !model.codexSelected {
                         Button { lists.showPast.toggle(); lists.allPast = false } label: {
                             HStack(spacing: 8) {
                                 Text("Past chats")
@@ -3355,21 +3486,7 @@ struct CodingView: View {
     var providerSwitch: some View {
         let name = model.geminiSelected ? "Gemini" : model.codexSelected ? "Codex" : "Claude"
         return Button {
-            model.picker = nil
-            model.composing = nil
-            let next = model.geminiSelected ? 0 : model.codexSelected ? 2 : 1
-            // Codex and Gemini share the external chat slot, so a chat never carries over between them.
-            if next != 0, model.codexProcess == nil || model.codexProcess?.isRunning == false {
-                if model.viewing?.codex == true { closeChat() }
-                model.codexChat = nil; model.codexMessages = []; model.codexQueue = []; model.codexThread = nil
-                model.saveCodex()
-            }
-            model.codexSelected = next != 0
-            model.geminiSelected = next == 2
-            UserDefaults.standard.set(next != 0, forKey: "islandCodexSelected")
-            UserDefaults.standard.set(next == 2, forKey: "islandGeminiSelected")
-            model.nextCodexFetch = .distantPast
-            model.refreshCodexUsage()
+            model.selectProvider((model.provider + 1) % 3)
         } label: {
             Image(nsImage: model.geminiSelected ? geminiLogo() : agentLogo(codex: model.codexSelected))
                 .resizable().scaledToFit()
@@ -3894,7 +4011,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         chatRoot = { [model] in AnyView(ChatWindow(model: model, send: view.sendChat, close: view.closeChat, end: { [weak self] in self?.endChat() },
             expand: { [weak self] in self?.toggleFull() },
             open: { [weak self] in self?.show($0) },
-            start: { [weak self] folder, resume in self?.startHere(folder, resume: resume) })) }
+            start: { [weak self] folder, resume in self?.startHere(folder, resume: resume) },
+            newExternal: { [weak self] in self?.newExternalChat() })) }
         panel.delegate = self
         panel.contentView = ClickThroughFocus(rootView: view)
         panel.orderFrontRegardless()
@@ -4561,6 +4679,18 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     // + or a past chat from the sidebar: the session opens here once it turns up.
+    func newExternalChat() {
+        if model.codexStarted != nil, let running = model.codexChat { show(running); return }
+        let session = Viewing(id: UUID().uuidString, name: "New chat", folder: Folders.repo, pids: [], transcript: "", codex: true)
+        model.codexChat = session
+        model.codexMessages = []
+        model.codexQueue = []
+        model.codexThread = nil
+        UserDefaults.standard.set(model.provider, forKey: "islandExternalOwner")
+        model.saveCodex()
+        show(session)
+    }
+
     func startHere(_ folder: String, resume: String?) {
         model.awaiting = (Set(model.live.map { $0.id }), Date().addingTimeInterval(20))
         if Headless.shared.start(in: folder, resume: resume) == nil { model.awaiting = nil }
