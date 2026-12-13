@@ -3,43 +3,156 @@
 <head>
   <meta charset="utf-8">
   <style>
-    body {
+    * { box-sizing: border-box; }
+    html, body {
       margin: 0;
-      padding: 14px;
-      width: 220px;
-      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
-      background: #111827;
+      padding: 0;
+      width: 264px;
+      background: #000000;
       color: #f9fafb;
+      font-family: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
     }
-    .title { font-size: 13px; font-weight: 600; margin-bottom: 8px; }
-    .status { font-size: 12px; color: #9ca3af; margin-bottom: 12px; }
+    .shell {
+      padding: 14px;
+      background:
+        radial-gradient(120% 90% at 15% 0%, rgba(217, 120, 87, 0.14) 0%, transparent 55%),
+        radial-gradient(100% 80% at 90% 100%, rgba(77, 222, 120, 0.10) 0%, transparent 55%),
+        #050507;
+      border: 1px solid rgba(255, 255, 255, 0.11);
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .logo {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      flex-shrink: 0;
+    }
+    .title-group {
+      min-width: 0;
+      flex: 1;
+    }
+    .title {
+      font-size: 13.5px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      line-height: 1.2;
+      color: #ffffff;
+    }
+    .subtitle {
+      font-size: 11px;
+      font-weight: 500;
+      color: rgba(255, 255, 255, 0.56);
+      margin-top: 1px;
+    }
+    .pill {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 12px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      margin-bottom: 12px;
+    }
+    .status-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
     .dot {
-      display: inline-block;
       width: 8px;
       height: 8px;
       border-radius: 50%;
-      margin-right: 6px;
-      background: #ef4444;
+      flex-shrink: 0;
+      background: #ff6b5c;
+      box-shadow: 0 0 8px rgba(255, 107, 92, 0.55);
+      transition: background 0.18s ease, box-shadow 0.18s ease;
     }
-    .dot.on { background: #22c55e; }
+    .dot.on {
+      background: #4dde78;
+      box-shadow: 0 0 9px rgba(77, 222, 120, 0.65);
+    }
+    .dot.busy {
+      background: #ffc247;
+      box-shadow: 0 0 9px rgba(255, 194, 71, 0.6);
+    }
+    .status-text {
+      font-size: 12px;
+      font-weight: 600;
+      color: #f3f4f6;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .port {
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+      font-size: 10.5px;
+      font-weight: 500;
+      color: rgba(255, 255, 255, 0.65);
+      background: rgba(255, 255, 255, 0.08);
+      padding: 3px 7px;
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
     button {
       width: 100%;
-      padding: 7px 10px;
-      border: 0;
-      border-radius: 6px;
-      background: #2563eb;
-      color: #fff;
-      font-size: 12px;
-      font-weight: 500;
+      padding: 9px 14px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
       cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
     }
-    button:hover { background: #1d4ed8; }
+    button:hover {
+      background: rgba(255, 255, 255, 0.19);
+      border-color: rgba(255, 255, 255, 0.24);
+    }
+    button:active {
+      transform: scale(0.985);
+    }
+    button.primary {
+      background: #d97857;
+      border-color: rgba(255, 255, 255, 0.16);
+      color: #0b0b0d;
+    }
+    button.primary:hover {
+      background: #e28667;
+    }
   </style>
 </head>
 <body>
-  <div class="title">Charlie Chrome MCP</div>
-  <div class="status"><span id="dot" class="dot"></span><span id="label">Checking...</span></div>
-  <button id="reconnect">Reconnect</button>
+  <div class="shell">
+    <div class="header">
+      <img class="logo" src="icons/icon48.png" alt="Charlie Chrome MCP">
+      <div class="title-group">
+        <div class="title">Charlie Chrome MCP</div>
+        <div class="subtitle">Local browser bridge</div>
+      </div>
+    </div>
+
+    <div class="pill">
+      <div class="status-left">
+        <span id="dot" class="dot"></span>
+        <span id="label" class="status-text">Checking...</span>
+      </div>
+      <span class="port">:9229</span>
+    </div>
+
+    <button id="reconnect">Reconnect</button>
+  </div>
   <script src="popup.js"></script>
 </body>
 </html>
