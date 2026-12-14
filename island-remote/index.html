@@ -555,10 +555,15 @@ function show(id) {
 const seenRows = new Set(); let riseFrom = 0;
 function rise(el) {
   const fresh = [...el.querySelectorAll("[data-k]")].filter(r => !seenRows.has(r.dataset.k));
+  if (!fresh.length) return;
   const open = riseFrom > 0; riseFrom = 0;
-  fresh.slice(-8).forEach((r, i) => r.animate([{transform: "translateY(10px)", opacity: 0, filter: "blur(6px)"}, {transform: "none", opacity: 1, filter: "blur(0)"}],
-    {duration: 650, delay: open ? i * 60 : 0, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards"}));
   fresh.forEach(r => seenRows.add(r.dataset.k));
+  requestAnimationFrame(() => {
+    fresh.slice(-8).forEach((r, i) => r.animate(
+      [{transform: "translateY(10px)", opacity: 0, filter: "blur(6px)"}, {transform: "none", opacity: 1, filter: "blur(0)"}],
+      {duration: 650, delay: open ? i * 60 : 0, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards"}
+    ));
+  });
 }
 function esc(s) { return s.replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c])); }
 // Claude's text split like the island does: paragraphs, > quotes (drafts, with Copy), fenced code, tables.
