@@ -895,14 +895,14 @@ function renderChat() {
   const modelTag = agNow === "gemini" ? (live.sonnet || /claude/i.test(chat?.model || "") ? "Claude Sonnet 5.5" : "Gemini 4 Hydrogen")
     : agNow === "codex" ? (chat?.model || st.codexModel || "Codex")
     : (ctx ? ktok(ctx) + " tokens" : "");
-  const meta = (modelTag ? `<em>${esc(modelTag)}</em>` : "") + `<span>${asked ? "needs you" : live.state === "working" ? "working" : "idle"}</span>`;
+  const meta = (modelTag ? `<em>${esc(modelTag)}</em>` : "") + `<span>${asked ? "needs you" : live.state === "working" ? "working" : live.state === "waiting" ? "waiting" : "idle"}</span>`;
   if ($("chatMeta").innerHTML !== meta) $("chatMeta").innerHTML = meta;
-  // Claude Code logs every message as queued for a moment, even when idle; only treat it as queued while Claude is busy.
-  const msgs = (chat?.messages || []).filter(m => m.k !== "queued" || live?.state === "working");
+  // Claude Code logs every message as queued for a moment, even when idle; only treat it as queued while Claude is busy or waiting.
+  const working = live.state === "working", busy = working || live.state === "waiting";
+  const msgs = (chat?.messages || []).filter(m => m.k !== "queued" || busy);
   // Phone-sent text stays faded until the transcript has it.
   sending = sending.filter(s => s.chat === chatId && (!s.voice || (msgs.filter(m => m.k === "me").length <= s.n && Date.now() - s.at < 90000)) && (s.voice || !msgs.some(m => (m.k === "me" || m.k === "read" || m.k === "queued") && (m.x.replace(/\s/g, "") === s.text.slice(0, 4000).replace(/\s/g, "") || (s.pics?.length && s.text === "Photo" && m.img && (m.x === "Image" || m.x === "Photo"))))) && Date.now() - s.at < 120000);
   // Same rows as the island: dot-led prose, tool runs folded under a summary line, the live call shown open.
-  const working = live.state === "working";
   const runs = []; msgs.forEach((m, mi) => { const last = runs[runs.length - 1];
     if (m.k === "tool" || m.k === "result") { if (last?.tools) last.items.push(m); else runs.push({tools: true, items: [m], id: m.id, mi}); }
     else runs.push({tools: false, m, mi}); });
@@ -911,7 +911,7 @@ function renderChat() {
   const flushSending = (beforeIdx) => {
     while (pending.length && (beforeIdx == null || (pending[0].idx ?? Infinity) <= beforeIdx)) {
       const s = pending.shift();
-      html += `<div class="me sending" data-k="s${s.at}">${pics(s.pics)}${s.pics && s.pics.length && s.text === "Photo" ? "" : `<div>${esc(s.text)}</div>`}${working ? '<button class="now" data-skip="1">Send now</button>' : ""}</div>`;
+      html += `<div class="me sending" data-k="s${s.at}">${pics(s.pics)}${s.pics && s.pics.length && s.text === "Photo" ? "" : `<div>${esc(s.text)}</div>`}${busy ? '<button class="now" data-skip="1">Send now</button>' : ""}</div>`;
     }
   };
   runs.forEach((r, i) => {
@@ -920,7 +920,7 @@ function renderChat() {
     const m = r.m; html += `<div class="rw" data-k="${esc(m.id)}">`;
     if (m.k === "me" || m.k === "read") html += `<div class="me">${m.img && sentPics[m.x.replace(/\s/g, "")] ? pics(sentPics[m.x.replace(/\s/g, "")]) : ""}${m.img && sentPics[m.x.replace(/\s/g, "")] && m.x === "Photo" ? "" : `<div>${esc(m.x)}${m.img && !sentPics[m.x.replace(/\s/g, "")] ? `<br><span class="read">${m.img} photo${m.img > 1 ? "s" : ""}</span>` : ""}</div>`}${m.k === "read" ? '<span class="read">✓ Read by Claude</span>' : ""}</div>`;
     else if (m.k === "claude") html += `<div class="row ai"><i></i><div class="blocks">${blocks(m.x)}</div></div>`;
-    else if (m.k === "queued") html += `<div class="queued">${m.img ? `<span class="qimg">${m.img} photo${m.img > 1 ? "s" : ""}</span>` : ""}${esc(m.x || (m.img ? "" : "Message"))}${working ? '<button class="now" data-skip="1">Send now</button>' : ""}</div>`;
+    else if (m.k === "queued") html += `<div class="queued">${m.img ? `<span class="qimg">${m.img} photo${m.img > 1 ? "s" : ""}</span>` : ""}${esc(m.x || (m.img ? "" : "Message"))}${busy ? '<button class="now" data-skip="1">Send now</button>' : ""}</div>`;
     else if (m.k === "done") html += `<div class="row done"><i>✻</i><div>${esc(m.x)}</div></div>`;
     else if (m.k === "ended" || m.k === "failed") html += `<div class="row ${m.k === "ended" ? "end" : "fail"}"><i></i><div>${esc(m.x)}</div></div>`;
     else html += `<p class="note">${esc(m.x)}</p>`;
