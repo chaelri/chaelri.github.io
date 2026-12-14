@@ -3164,7 +3164,8 @@ struct ChatView: View {
             }
             let convId = model.externalChats.first(where: { $0.id == session.id })?.thread ?? session.id
             let tlw = tlwPage(for: tlwPids(session.id, (model.live.first(where: { $0.id == session.id })?.pids ?? []) + session.pids + (model.externalPids[session.id] ?? [])), conv: convId)
-            if let l = working, !(session.codex && tlw != nil) {
+            let isGeminiChat = session.codex && model.externalChats.first(where: { $0.id == session.id })?.provider == 2
+            if let l = working, !(session.codex && !isGeminiChat && tlw != nil) {
                 // As the terminal puts it: verb, then time, tokens and what it is on.
                 let turn = turnSoFar(session.transcript)
                 let seconds = max(0, Int(model.now.timeIntervalSince1970 - (turn.start ?? l.at)))
@@ -4786,8 +4787,14 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                         let comment = (obj["comment"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
                         let said = (picked.isEmpty ? [] : ["Picked " + picked.joined(separator: ", ")]) + (comment.isEmpty ? [] : [comment])
                         if !said.isEmpty {
-                            self.addCodexMessage(.me, said.joined(separator: "\n"), to: ext.id)
-                            self.publishRemote()
+                            let msgText = said.joined(separator: "\n")
+                            if self.model.externalProcesses[ext.id] == nil, let idx = self.model.externalIndex(ext.id) {
+                                self.model.externalChats[idx].queue.append(Message(id: UUID().uuidString, kind: .queued, text: msgText, images: []))
+                                self.startNextCodexTurn(chatId: ext.id)
+                            } else {
+                                self.addCodexMessage(.me, msgText, to: ext.id)
+                                self.publishRemote()
+                            }
                         }
                         try? files.removeItem(atPath: path)
                     } else if let mtime = (try? files.attributesOfItem(atPath: path))?[.modificationDate] as? Date,
