@@ -2464,6 +2464,7 @@ struct PopoutChatView: View {
     let minimize: () -> Void
     let close: () -> Void
     let send: () -> Void
+    let skip: () -> Void
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
@@ -2476,6 +2477,9 @@ struct PopoutChatView: View {
             s.codex ? (model.externalStarted[s.id].map { Live(id: s.id, state: "working", detail: model.externalDetail[s.id] ?? "thinking", name: s.name, folder: s.folder, pids: [], transcript: "", at: $0.timeIntervalSince1970, shells: nil, jobs: nil) })
             : model.live.first { $0.id == s.id && $0.state == "working" }
         }
+        let queued: [Message] = session.map { s in
+            s.codex ? (ext?.queue ?? []) : (working == nil ? [] : model.popoutMessages.filter { $0.kind == .queued })
+        } ?? []
         VStack(spacing: 0) {
             HStack(spacing: 8) {
                 Text(session?.name ?? "Chat").lineLimit(1)
@@ -2517,9 +2521,16 @@ struct PopoutChatView: View {
                         }
                         if let sid = session?.id {
                             ForEach(model.outbox.filter { $0.session == sid }) { sent in
-                                MessageView(message: Message(id: sent.id.uuidString, kind: .me, text: sent.text.isEmpty ? "Image" : sent.text))
-                                    .opacity(0.6)
-                                    .frame(maxWidth: .infinity, alignment: .trailing)
+                                VStack(alignment: .trailing, spacing: 4) {
+                                    MessageView(message: Message(id: sent.id.uuidString, kind: .me, text: sent.text.isEmpty ? "Image" : sent.text))
+                                        .opacity(0.6)
+                                    if working != nil {
+                                        Button("Send now", action: skip)
+                                            .buttonStyle(PillButton(fill: accent))
+                                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                                    }
+                                }
+                                .frame(maxWidth: .infinity, alignment: .trailing)
                             }
                         }
                         Color.clear.frame(height: 1).id("popend")
@@ -2549,22 +2560,28 @@ struct PopoutChatView: View {
                 .frame(height: 20)
             }
 
-            HStack(spacing: 8) {
-                TextField("", text: $model.popoutDraft, prompt: Text("Reply").foregroundStyle(.white.opacity(0.6)))
-                    .textFieldStyle(.plain)
-                    .font(term(12))
-                    .foregroundStyle(.white)
-                    .onSubmit(send)
-                Button(action: send) {
-                    Image(systemName: "arrow.up").font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(.black)
-                        .frame(width: 26, height: 26)
-                        .background(Circle().fill(accent))
+            if !queued.isEmpty {
+                VStack(alignment: .trailing, spacing: 4) {
+                    HStack(spacing: 8) {
+                        Text("\(queued.count) queued").foregroundStyle(.white.opacity(0.6))
+                        if working != nil {
+                            Button("Send now", action: skip)
+                                .buttonStyle(PillButton(fill: accent))
+                                .disabled(session?.codex == true && model.externalInterrupted.contains(session?.id ?? ""))
+                        }
+                    }
+                    .font(.system(size: 11, weight: .bold, design: .rounded))
+                    ForEach(queued.prefix(3)) { m in
+                        Text(m.text.isEmpty ? (m.images.count > 1 ? "\(m.images.count) photos" : "Photo") : m.text).lineLimit(1)
+                            .font(term(11)).foregroundStyle(.white.opacity(0.7))
+                            .padding(.horizontal, 12).frame(height: 28)
+                            .overlay(Capsule().stroke(.white.opacity(0.3), style: StrokeStyle(lineWidth: 1, dash: [4])))
+                    }
                 }
-                .buttonStyle(.plain)
+                .frame(maxWidth: .infinity, alignment: .trailing)
             }
-            .padding(.horizontal, 12).padding(.vertical, 8)
-            .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.08)))
+
+            ReplyField(model: model, send: send, cancel: {}, open: nil, skip: skip)
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 12)
@@ -2895,10 +2912,14 @@ struct Sidebar: View {
 // Pressing here moves the window.
 struct DragHandle: NSViewRepresentable {
     final class Grip: NSView {
+        override func resetCursorRects() {
+            addCursorRect(bounds, cursor: .openHand)
+        }
         override func updateTrackingAreas() {
             super.updateTrackingAreas()
             trackingAreas.forEach(removeTrackingArea)
             addTrackingArea(NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .cursorUpdate, .activeAlways], owner: self, userInfo: nil))
+            window?.invalidateCursorRects(for: self)
         }
         override func cursorUpdate(with event: NSEvent) { NSCursor.openHand.set() }
         override func mouseEntered(with event: NSEvent) { NSCursor.openHand.set() }
@@ -4876,7 +4897,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 model: model,
                 minimize: { [weak self] in self?.togglePopoutMinimize() },
                 close: { [weak self] in self?.closePopout() },
-                send: { [weak self] in self?.sendPopout() }
+                send: { [weak self] in self?.sendPopout() },
+                skip: { [weak self] in self?.skipPopout() }
             ))
             window.delegate = self
             window.center()
@@ -4927,12 +4949,15 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func sendPopout() {
         guard let session = model.popoutSession else { return }
-        let text = model.popoutDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-        if text.isEmpty { return }
-        model.popoutDraft = ""
+        let text = model.draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        let images = model.images
+        if text.isEmpty && images.isEmpty { return }
+        model.draft = ""
+        model.images = []
+        model.failed = false
         if session.codex {
             if let idx = model.externalIndex(session.id) {
-                model.externalChats[idx].queue.append(Message(id: UUID().uuidString, kind: .queued, text: text))
+                model.externalChats[idx].queue.append(Message(id: UUID().uuidString, kind: .queued, text: text, images: images))
                 startNextCodexTurn(chatId: session.id)
                 publishRemote()
             }
@@ -4941,14 +4966,36 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let to = Reply(id: session.id, title: "", text: "", folder: session.folder, pids: session.pids)
         let echo = Sent(session: session.id, text: text, before: copies(of: text, in: model.popoutMessages))
         model.outbox.append(echo)
-        sendToSession(to, model.live.first { $0.id == session.id }?.pids, text, []) { sent in
+        sendToSession(to, model.live.first { $0.id == session.id }?.pids, text, images) { sent in
             if !sent {
                 self.model.outbox.removeAll { $0.id == echo.id }
-                if self.model.popoutDraft.isEmpty { self.model.popoutDraft = text }
+                if self.model.draft.isEmpty { self.model.draft = text; self.model.images = images }
+                self.model.failed = true
             } else {
                 self.model.pending.removeAll { $0.id == session.id }
             }
         }
+    }
+
+    func skipPopout() {
+        guard let session = model.popoutSession else { return }
+        if session.codex {
+            if !model.externalInterrupted.contains(session.id), let process = model.externalProcesses[session.id], process.isRunning {
+                model.externalInterrupted.insert(session.id)
+                if let idx = model.externalIndex(session.id), !model.externalChats[idx].queue.isEmpty {
+                    model.externalAutoSkip.insert(session.id)
+                }
+                process.interrupt()
+            }
+            return
+        }
+        let saved = model.live.first { $0.id == session.id }?.pids ?? session.pids
+        let pids = saved.filter { kill(pid_t($0), 0) == 0 }
+        if let pid = Headless.shared.pid(of: session.id) ?? Headless.shared.owns(pids) {
+            if !Headless.shared.interrupt(pid) { model.failed = true }
+            return
+        }
+        handOff("interrupt.json", ["pids": pids.isEmpty ? saved : pids]) { sent in if !sent { self.model.failed = true } }
     }
 
     // The conversation floats in its own small island: on top of everything, dragged by its header, resized by its edges.
