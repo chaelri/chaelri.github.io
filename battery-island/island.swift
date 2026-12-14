@@ -1479,7 +1479,12 @@ struct Rise: ViewModifier {
     func body(content: Content) -> some View {
         let waiting = !risen.done && (always || freshReplies.contains(id))
         content.opacity(waiting ? 0 : 1).blur(radius: waiting ? 6 : 0).offset(y: waiting ? 10 : 0)
-            .onAppear { withAnimation(.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.65)) { risen.done = true } }
+            .onAppear {
+                guard !risen.done else { return }
+                DispatchQueue.main.async {
+                    withAnimation(.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.65)) { risen.done = true }
+                }
+            }
     }
 }
 
@@ -5531,7 +5536,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                         if !trimmed.isEmpty {
                             let message = Message(id: msgId, kind: .claude, text: String(trimmed))
                             model.externalChats[idx].messages.append(message)
-                            if model.viewing?.id == chatId { freshReplies = [msgId] }
+                            if model.viewing?.id == chatId { freshReplies.insert(msgId) }
                         }
                     }
                 }
@@ -5552,7 +5557,10 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 if !model.externalChats[idx].messages.contains(where: { $0.id == id }) {
                     model.externalChats[idx].messages.append(call)
                     model.saveCodex()
-                    if model.viewing?.id == chatId { model.messages = model.externalChats[idx].messages }
+                    if model.viewing?.id == chatId {
+                        freshReplies.insert(id)
+                        model.messages = model.externalChats[idx].messages
+                    }
                 }
             } else if state == "DONE" {
                 model.externalDetail[chatId] = nil
@@ -5598,7 +5606,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         model.externalChats[idx].messages.append(message)
         model.saveCodex()
         if model.viewing?.id == targetId {
-            if kind == .claude || kind == .me { freshReplies = [message.id] }
+            if kind != .result { freshReplies.insert(message.id) }
             model.messages = model.externalChats[idx].messages
         }
     }
