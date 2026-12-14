@@ -4842,7 +4842,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         if popoutWindow == nil {
             let window = KeyPanel(contentRect: NSRect(x: 0, y: 0, width: 520, height: 600),
-                                  styleMask: [.borderless, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+                                  styleMask: [.borderless, .nonactivatingPanel, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
             window.hidesOnDeactivate = false
             window.level = .screenSaver   // stays on top of every window and full-screen space
