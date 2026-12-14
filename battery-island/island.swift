@@ -2427,12 +2427,13 @@ struct ChatWindow: View {
     let newExternal: () -> Void
     let resumeExternal: (Pick) -> Void
     let popOut: (Viewing) -> Void
+    let closeChat: (String, Bool) -> Void
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: model.expanded ? 24 : 34, style: .continuous)
         HStack(spacing: 0) {
             if model.expanded {
-                Sidebar(model: model, open: open, start: start, newExternal: newExternal, resumeExternal: resumeExternal, popOut: popOut)
+                Sidebar(model: model, open: open, start: start, newExternal: newExternal, resumeExternal: resumeExternal, popOut: popOut, closeChat: closeChat)
                 Rectangle().fill(.white.opacity(0.08)).frame(width: 1)
             }
             ZStack {
@@ -2574,6 +2575,7 @@ struct Sidebar: View {
     let newExternal: () -> Void
     let resumeExternal: (Pick) -> Void
     let popOut: (Viewing) -> Void
+    let closeChat: (String, Bool) -> Void
     final class Lists: ObservableObject {
         @Published var past: [Pick] = []; @Published var hovered: String?
         @Published var showPast = false; @Published var allPast = false   // past chats stay folded; open, only the 5 newest
@@ -2593,40 +2595,58 @@ struct Sidebar: View {
     func color(_ l: Live) -> Color {
         l.state == "waiting" ? Color(red: 1.0, green: 0.76, blue: 0.28) : l.state == "working" ? claudeOrange : .white.opacity(0.3)
     }
-    func row(id: String, title: String, detail: String, selected: Bool, provider: Int, sonnet: Bool = false, doubleAction: (() -> Void)? = nil, action: @escaping () -> Void) -> some View {
-        Button {
-            if (NSApp.currentEvent?.clickCount ?? 1) >= 2, let doubleAction { doubleAction() }
-            else { action() }
-        } label: {
-            HStack(spacing: 8) {
-                if provider == 2 && sonnet {
-                    ZStack(alignment: .bottomTrailing) {
-                        Image(nsImage: geminiLogo()).resizable().scaledToFit().frame(width: 14, height: 14)
-                        Image(nsImage: agentLogo(codex: false)).resizable().scaledToFit()
-                            .frame(width: 8, height: 8)
-                            .padding(1.5).background(Circle().fill(.black))
-                            .offset(x: 4, y: 3)
+    func row(id: String, title: String, detail: String, selected: Bool, provider: Int, sonnet: Bool = false, doubleAction: (() -> Void)? = nil, closeAction: (() -> Void)? = nil, action: @escaping () -> Void) -> some View {
+        HStack(spacing: 0) {
+            Button {
+                if (NSApp.currentEvent?.clickCount ?? 1) >= 2, let doubleAction { doubleAction() }
+                else { action() }
+            } label: {
+                HStack(spacing: 8) {
+                    if provider == 2 && sonnet {
+                        ZStack(alignment: .bottomTrailing) {
+                            Image(nsImage: geminiLogo()).resizable().scaledToFit().frame(width: 14, height: 14)
+                            Image(nsImage: agentLogo(codex: false)).resizable().scaledToFit()
+                                .frame(width: 8, height: 8)
+                                .padding(1.5).background(Circle().fill(.black))
+                                .offset(x: 4, y: 3)
+                        }
+                        .frame(width: 16, height: 16)
+                    } else {
+                        Image(nsImage: logo(provider)).resizable().scaledToFit()
+                            .frame(width: provider == 1 ? 12 : 14, height: provider == 1 ? 12 : 14).frame(width: 16)
                     }
-                    .frame(width: 16, height: 16)
-                } else {
-                    Image(nsImage: logo(provider)).resizable().scaledToFit()
-                        .frame(width: provider == 1 ? 12 : 14, height: provider == 1 ? 12 : 14).frame(width: 16)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title).lineLimit(1)
+                            .font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                        Text(detail).lineLimit(1)
+                            .font(.system(size: 11, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.6))
+                    }
+                    Spacer(minLength: 0)
                 }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).lineLimit(1)
-                        .font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(.white)
-                    Text(detail).lineLimit(1)
-                        .font(.system(size: 11, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.6))
-                }
-                Spacer(minLength: 0)
+                .padding(.leading, 12)
+                .padding(.trailing, closeAction == nil ? 12 : 4)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
             }
-            .padding(.horizontal, 12)
-            .frame(height: 48)
-            .background(RoundedRectangle(cornerRadius: 13, style: .continuous)
-                .fill(.white.opacity(selected ? 0.16 : lists.hovered == id ? 0.08 : 0)))
-            .contentShape(Rectangle())
+            .buttonStyle(.plain)
+            if let closeAction {
+                Button(action: closeAction) {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(.white.opacity(lists.hovered == id ? 0.75 : 0.35))
+                        .frame(width: 24, height: 24)
+                        .background(Circle().fill(.white.opacity(lists.hovered == id ? 0.14 : 0)))
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .padding(.trailing, 8)
+                .help("Close chat")
+                .accessibilityLabel("Close chat")
+            }
         }
-        .buttonStyle(.plain)
+        .frame(height: 48)
+        .background(RoundedRectangle(cornerRadius: 13, style: .continuous)
+            .fill(.white.opacity(selected ? 0.16 : lists.hovered == id ? 0.08 : 0)))
         .onHover { lists.hovered = $0 ? id : (lists.hovered == id ? nil : lists.hovered) }
     }
     func providerLogo(_ i: Int) -> NSImage { i == 2 ? geminiLogo() : agentLogo(codex: i == 1) }
@@ -2800,7 +2820,7 @@ struct Sidebar: View {
                     }
                     ForEach(liveChats, id: \.id) { l in
                         let v = Viewing(id: l.id, name: l.name, folder: l.folder, pids: l.pids, transcript: l.transcript)
-                        row(id: l.id, title: l.name, detail: l.detail, selected: model.viewing?.id == l.id, provider: 0, doubleAction: { popOut(v) }) {
+                        row(id: l.id, title: l.name, detail: l.detail, selected: model.viewing?.id == l.id, provider: 0, doubleAction: { popOut(v) }, closeAction: { closeChat(l.id, false) }) {
                             open(v)
                         }
                     }
@@ -2812,7 +2832,7 @@ struct Sidebar: View {
                         let base = waitingTlw ? "Waiting" : busy ? "Thinking" : "Idle"
                         let shellCount = model.externalShells[ext.id]?.count ?? 0
                         row(id: ext.id, title: ext.chat.name, detail: shellCount > 0 ? base + " · " + shellNote(shellCount) : base,
-                            selected: model.viewing?.id == ext.id, provider: ext.provider, sonnet: isSonnet, doubleAction: { popOut(ext.chat) }) {
+                            selected: model.viewing?.id == ext.id, provider: ext.provider, sonnet: isSonnet, doubleAction: { popOut(ext.chat) }, closeAction: { closeChat(ext.id, true) }) {
                             open(ext.chat)
                         }
                     }
@@ -4645,7 +4665,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             start: { [weak self] folder, resume in self?.startHere(folder, resume: resume) },
             newExternal: { [weak self] in self?.newExternalChat() },
             resumeExternal: { [weak self] pick in self?.resumeExternal(pick) },
-            popOut: { [weak self] in self?.popOut($0) })) }
+            popOut: { [weak self] in self?.popOut($0) },
+            closeChat: { [weak self] id, codex in self?.endChat(id: id, codex: codex) })) }
         panel.delegate = self
         panel.contentView = ClickThroughFocus(rootView: view)
         panel.orderFrontRegardless()
@@ -5939,9 +5960,12 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     // The chat window's ×: close the session itself, like pressing a chip's × twice.
     func endChat() {
         guard let session = model.viewing else { return }
-        if session.codex { endCodexChat(); return }
-        let id = session.id
-        let pids = model.live.first { $0.id == id }?.pids ?? session.pids
+        endChat(id: session.id, codex: session.codex, fallbackPids: session.pids)
+    }
+
+    func endChat(id: String, codex: Bool, fallbackPids: [Int] = []) {
+        if codex { endCodexChat(id: id); return }
+        let pids = model.live.first { $0.id == id }?.pids ?? fallbackPids
         let finish: () -> Void = { [weak self] in
             guard let self = self else { return }
             if self.model.viewing?.id == id { self.closeChat(keepWindow: self.model.expanded) }
