@@ -2107,7 +2107,6 @@ final class Coding: ObservableObject {
     var popoutSession: Viewing?
     @Published var popoutMessages: [Message] = []
     @Published var popoutDraft = ""
-    @Published var popoutMinimized = false
     @Published var viewing: Viewing?   // the session whose conversation is open
     @Published var messages: [Message] = []
     @Published var live: [Live] = []
@@ -2461,7 +2460,6 @@ struct ChatWindow: View {
 
 struct PopoutChatView: View {
     @ObservedObject var model: Coding
-    let minimize: () -> Void
     let close: () -> Void
     let send: () -> Void
 
@@ -2481,14 +2479,6 @@ struct PopoutChatView: View {
                 Text(session?.name ?? "Chat").lineLimit(1)
                     .font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(.white)
                 Spacer(minLength: 0)
-                Button(action: minimize) {
-                    Image(systemName: model.popoutMinimized ? "plus" : "minus").font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(.white.opacity(0.7))
-                        .frame(width: 24, height: 24)
-                        .background(Circle().fill(.white.opacity(0.14)))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(model.popoutMinimized ? "Restore" : "Minimize")
                 Button(action: close) {
                     Image(systemName: "xmark").font(.system(size: 10, weight: .bold))
                         .foregroundStyle(.white.opacity(0.7))
@@ -2496,12 +2486,12 @@ struct PopoutChatView: View {
                         .background(Circle().fill(.white.opacity(0.14)))
                 }
                 .buttonStyle(.plain)
+                .help("Close floating window")
                 .accessibilityLabel("Close")
             }
             .frame(height: 32)
             .background(DragHandle())
 
-            if !model.popoutMinimized {
             ScrollViewReader { scroll in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 8) {
@@ -2560,12 +2550,11 @@ struct PopoutChatView: View {
             }
             .padding(.horizontal, 12).padding(.vertical, 8)
             .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.08)))
-            }
         }
-        .padding(model.popoutMinimized ? 10 : 16)
+        .padding(16)
         .clipShape(shape)
         .glassEffect(.regular.tint(.black.opacity(0.82)), in: shape)
-        .frame(minWidth: model.popoutMinimized ? 280 : 400, minHeight: model.popoutMinimized ? 52 : 340)
+        .frame(minWidth: 400, minHeight: 340)
         .ignoresSafeArea()
     }
 }
@@ -4853,7 +4842,6 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             window.minSize = NSSize(width: 400, height: 340)
             window.contentView = ClickThroughFocus(rootView: PopoutChatView(
                 model: model,
-                minimize: { [weak self] in self?.togglePopoutMinimize() },
                 close: { [weak self] in self?.closePopout() },
                 send: { [weak self] in self?.sendPopout() }
             ))
@@ -4863,35 +4851,12 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             popoutWindow = window
         }
         if let window = popoutWindow {
-            if model.popoutMinimized { togglePopoutMinimize() }
-            let seen = NSScreen.screens.map { $0.visibleFrame.intersection(window.frame) }.contains { $0.width >= 200 && $0.height >= 40 }
+            let seen = NSScreen.screens.map { $0.visibleFrame.intersection(window.frame) }.contains { $0.width >= 200 && $0.height >= 100 }
             if !seen { window.center() }
             window.title = session.name
             NSApp.activate(ignoringOtherApps: true)
             window.makeKeyAndOrderFront(nil)
         }
-    }
-
-    var popoutFullSize = NSSize(width: 520, height: 600)
-    func togglePopoutMinimize() {
-        guard let window = popoutWindow else { return }
-        model.popoutMinimized.toggle()
-        var frame = window.frame
-        if model.popoutMinimized {
-            popoutFullSize = frame.size
-            let newH: CGFloat = 52
-            let newW: CGFloat = 320
-            frame.origin.y += frame.height - newH
-            frame.size = NSSize(width: newW, height: newH)
-            window.minSize = NSSize(width: 280, height: 52)
-        } else {
-            let newH = max(340, popoutFullSize.height)
-            let newW = max(400, popoutFullSize.width)
-            frame.origin.y -= newH - frame.height
-            frame.size = NSSize(width: newW, height: newH)
-            window.minSize = NSSize(width: 400, height: 340)
-        }
-        window.setFrame(frame, display: true, animate: true)
     }
 
     func closePopout() {
