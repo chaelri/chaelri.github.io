@@ -4988,7 +4988,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             pushLog("\(l.name) \(was)->\(now) looking=\(phoneLooking) open=\(model.remoteChat ?? "-") me=\(l.id) lastPhone=\(Int(Date().timeIntervalSince(Remote.shared.lastPhone)))s")
             // No ping for the chat already open on the phone's screen; it is being read there.
             if phoneLooking, model.remoteChat == l.id, Date().timeIntervalSince(Remote.shared.lastPhone) < 60 { continue }
-            if was == "working" && now == "idle" {
+            if (was == "working" || was == "waiting") && now == "idle" {
                 // The start of Claude's reply, so the notification says something. The chat goes idle
                 // before the reply lands in the transcript, so keep looking for a few seconds.
                 let (name, path, id) = (l.name, l.transcript, l.id)
@@ -5017,7 +5017,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             guard let was = was, was != now, WebPush.subscription != nil else { continue }
             pushLog("\(name) \(was)->\(now) looking=\(phoneLooking) open=\(model.remoteChat ?? "-") me=\(id) lastPhone=\(Int(Date().timeIntervalSince(Remote.shared.lastPhone)))s")
             if phoneLooking, model.remoteChat == id, Date().timeIntervalSince(Remote.shared.lastPhone) < 60 { continue }
-            if was == "working" && now == "idle" {
+            if (was == "working" || was == "waiting") && now == "idle" {
                 sendReplyPush(title: name, line: firstReplyLine(in: ext.messages, includeFailed: true), tag: id)
             }
             if now == "waiting" { WebPush.send(title: name, body: "Needs you", tag: id) }
@@ -5277,6 +5277,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 self.model.externalInterrupted.remove(targetId)
                 self.model.refreshCodexUsage()
                 self.startNextCodexTurn(chatId: targetId)
+                self.publishRemote()
             }
         }
     }
@@ -5310,6 +5311,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         model.externalPids[targetId, default: []].append(Int(child.processIdentifier))
         model.externalInterrupted.remove(targetId)
         model.externalStarted[targetId] = Date()
+        publishRemote()
         if appendUserMessages {
             renameExternalIfNew(targetId, from: batch[0].text)
             for item in batch { addCodexMessage(.me, item.text.isEmpty ? "Image" : item.text, images: item.images, to: targetId) }
@@ -5379,6 +5381,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 self.model.externalInterrupted.remove(targetId)
                 self.model.refreshCodexUsage()
                 self.startNextCodexTurn(chatId: targetId)
+                self.publishRemote()
             }
         }
     }
@@ -6372,6 +6375,7 @@ enum WebPush {
         r.setValue("vapid t=\(unsigned).\(Remote.base(signature.rawRepresentation)), k=\(publicKey)", forHTTPHeaderField: "Authorization")
         URLSession.shared.dataTask(with: r) { _, response, _ in
             let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+            pushLog("push \(code) [\(tag.prefix(8))] \(title)")
             try? "\(Date()) push \(code)\n".write(toFile: blingDir + "/remote-push.log", atomically: true, encoding: .utf8)
             if code == 404 || code == 410 { DispatchQueue.main.async { subscription = nil } }   // the phone dropped it
         }.resume()
