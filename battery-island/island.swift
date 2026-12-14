@@ -5857,11 +5857,11 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         model.externalPids[targetId, default: []].append(Int(child.processIdentifier))
         model.externalInterrupted.remove(targetId)
         model.externalStarted[targetId] = Date()
-        publishRemote()
         if appendUserMessages {
             renameExternalIfNew(targetId, from: batch[0].text)
             for item in batch { addCodexMessage(.me, item.text.isEmpty ? "Image" : item.text, images: item.images, to: targetId) }
         }
+        publishRemote()
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             var buffer = Data()
             var raw = ""

@@ -900,14 +900,22 @@ function renderChat() {
   // Claude Code logs every message as queued for a moment, even when idle; only treat it as queued while Claude is busy.
   const msgs = (chat?.messages || []).filter(m => m.k !== "queued" || live?.state === "working");
   // Phone-sent text stays faded until the transcript has it.
-  sending = sending.filter(s => s.chat === chatId && (!s.voice || (msgs.filter(m => m.k === "me").length <= s.n && Date.now() - s.at < 90000)) && (s.voice || !msgs.some(m => (m.k === "me" || m.k === "read" || m.k === "queued") && m.x.replace(/\s/g, "") === s.text.replace(/\s/g, ""))) && Date.now() - s.at < 120000);
+  sending = sending.filter(s => s.chat === chatId && (!s.voice || (msgs.filter(m => m.k === "me").length <= s.n && Date.now() - s.at < 90000)) && (s.voice || !msgs.some(m => (m.k === "me" || m.k === "read" || m.k === "queued") && (m.x.replace(/\s/g, "") === s.text.slice(0, 4000).replace(/\s/g, "") || (s.pics?.length && s.text === "Photo" && m.img && (m.x === "Image" || m.x === "Photo"))))) && Date.now() - s.at < 120000);
   // Same rows as the island: dot-led prose, tool runs folded under a summary line, the live call shown open.
   const working = live.state === "working";
-  const runs = []; for (const m of msgs) { const last = runs[runs.length - 1];
-    if (m.k === "tool" || m.k === "result") { if (last?.tools) last.items.push(m); else runs.push({tools: true, items: [m], id: m.id}); }
-    else runs.push({tools: false, m}); }
+  const runs = []; msgs.forEach((m, mi) => { const last = runs[runs.length - 1];
+    if (m.k === "tool" || m.k === "result") { if (last?.tools) last.items.push(m); else runs.push({tools: true, items: [m], id: m.id, mi}); }
+    else runs.push({tools: false, m, mi}); });
   let html = chat ? bannerHTML(chat) : syncHTML("Syncing from your Mac");
+  const pending = sending.slice();
+  const flushSending = (beforeIdx) => {
+    while (pending.length && (beforeIdx == null || (pending[0].idx ?? Infinity) <= beforeIdx)) {
+      const s = pending.shift();
+      html += `<div class="me sending" data-k="s${s.at}">${pics(s.pics)}${s.pics && s.pics.length && s.text === "Photo" ? "" : `<div>${esc(s.text)}</div>`}${working ? '<button class="now" data-skip="1">Send now</button>' : ""}</div>`;
+    }
+  };
   runs.forEach((r, i) => {
+    flushSending(r.mi);
     if (r.tools) { html += `<div class="rw" data-k="${esc(r.id)}">` + runHTML(r, working && i === runs.length - 1) + "</div>"; return; }
     const m = r.m; html += `<div class="rw" data-k="${esc(m.id)}">`;
     if (m.k === "me" || m.k === "read") html += `<div class="me">${m.img && sentPics[m.x.replace(/\s/g, "")] ? pics(sentPics[m.x.replace(/\s/g, "")]) : ""}${m.img && sentPics[m.x.replace(/\s/g, "")] && m.x === "Photo" ? "" : `<div>${esc(m.x)}${m.img && !sentPics[m.x.replace(/\s/g, "")] ? `<br><span class="read">${m.img} photo${m.img > 1 ? "s" : ""}</span>` : ""}</div>`}${m.k === "read" ? '<span class="read">✓ Read by Claude</span>' : ""}</div>`;
@@ -918,7 +926,7 @@ function renderChat() {
     else html += `<p class="note">${esc(m.x)}</p>`;
     html += "</div>";
   });
-  for (const s of sending) html += `<div class="me sending" data-k="s${s.at}">${pics(s.pics)}${s.pics && s.pics.length && s.text === "Photo" ? "" : `<div>${esc(s.text)}</div>`}${working ? '<button class="now" data-skip="1">Send now</button>' : ""}</div>`;
+  flushSending(null);
   const el = $("msgs"), atEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
   if (html !== shownChat) { el.innerHTML = html; shownChat = html; rise(el); if (atEnd || !el.dataset.seen) { el.scrollTop = el.scrollHeight; el.dataset.seen = 1; } }
 
@@ -1327,7 +1335,8 @@ if (window.visualViewport) {
 $("send").onclick = () => {
   const text = ta.value.trim(); if ((!text && !photos.length) || !chatId) return;
   send("send", {id: chatId, text, images: photos.map(p => p.split(",")[1])});
-  sending.push({chat: chatId, text: text || "Photo", at: Date.now(), pics: photos.slice()});
+  const idx = (box.chat?.id === chatId ? box.chat.messages || [] : []).filter(m => m.k !== "queued").length;
+  sending.push({chat: chatId, text: text || "Photo", at: Date.now(), pics: photos.slice(), idx});
   if (photos.length) sentPics[(text || "Photo").replace(/\s/g, "")] = photos.slice();
   photos = []; drawThumbs(); delete drafts[chatId];
   ta.value = ""; ta.oninput(); render();
