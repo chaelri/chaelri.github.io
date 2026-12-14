@@ -2499,7 +2499,7 @@ struct PopoutChatView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Close")
             }
-            .frame(height: 32)
+            .frame(height: 28)
             .background(DragHandle())
 
             if !model.popoutMinimized {
@@ -2563,7 +2563,8 @@ struct PopoutChatView: View {
             .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.08)))
             }
         }
-        .padding(model.popoutMinimized ? 10 : 16)
+        .padding(.horizontal, model.popoutMinimized ? 12 : 16)
+        .padding(.vertical, model.popoutMinimized ? 8 : 12)
         .clipShape(shape)
         .glassEffect(.regular.tint(.black.opacity(0.82)), in: shape)
         .frame(minWidth: model.popoutMinimized ? 280 : 400, minHeight: model.popoutMinimized ? 52 : 340)
@@ -3042,7 +3043,7 @@ struct ChatView: View {
                 .accessibilityLabel(model.confirmEnd ? "Click again to end the chat" : "End chat")
                 .help("Double-click to end this chat (minimize keeps it)")
             }
-            .frame(height: 32)
+            .frame(height: 28)
             .background(DragHandle())
             // Full screen: title and buttons span the window, the conversation keeps a readable column in the middle.
             VStack(spacing: 8) {
@@ -4843,6 +4844,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if popoutWindow == nil {
             let window = KeyPanel(contentRect: NSRect(x: 0, y: 0, width: 520, height: 600),
                                   styleMask: [.borderless, .nonactivatingPanel, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+            window.isFloatingPanel = true
             window.isReleasedWhenClosed = false
             window.hidesOnDeactivate = false
             window.level = .screenSaver   // stays on top of every window and full-screen space
@@ -4861,6 +4863,10 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             window.delegate = self
             window.center()
             window.setFrameAutosaveName("island-popout")
+            NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+                guard let w = self?.popoutWindow, w.isVisible else { return }
+                w.orderFrontRegardless()
+            }
             popoutWindow = window
         }
         if let window = popoutWindow {
@@ -4868,9 +4874,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let seen = NSScreen.screens.map { $0.visibleFrame.intersection(window.frame) }.contains { $0.width >= 200 && $0.height >= 40 }
             if !seen { window.center() }
             window.title = session.name
-            NSApp.activate(ignoringOtherApps: true)
             window.orderFrontRegardless()
-            window.makeKeyAndOrderFront(nil)
+            window.makeKey()
         }
     }
 
