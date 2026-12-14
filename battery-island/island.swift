@@ -4621,6 +4621,19 @@ struct CodingView: View {
                             .buttonStyle(.plain)
                             .help("Open Island (⌥⌘C)")
                         }
+                        if model.teamsBadge > 0 {
+                            Button { TeamsWatcher.openTeams() } label: {
+                                HStack(spacing: 4) {
+                                    Circle().fill(Color(red: 0.48, green: 0.51, blue: 0.92)).frame(width: 7, height: 7)
+                                    Text("\(model.teamsBadge)").font(.system(size: 11, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                                }
+                                .padding(.horizontal, 7).frame(height: 22)
+                                .background(Capsule().fill(Color(red: 0.48, green: 0.51, blue: 0.92).opacity(0.28)))
+                                .contentShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
+                            .help(model.teamsChats.isEmpty ? "Microsoft Teams (\(model.teamsBadge) unread)" : "Teams: " + model.teamsChats.joined(separator: ", "))
+                        }
                     }
                     .padding(.leading, 16)   // same margin as the right side, so the strip looks centred
                     .frame(width: wing, alignment: .leading)
