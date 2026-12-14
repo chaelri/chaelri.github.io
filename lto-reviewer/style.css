@@ -13,6 +13,7 @@
   --red:#BE123C;
   --red-dark:#881337;
   --red-bg:#FFE4E6;
+  --ui:ui-rounded,-apple-system,BlinkMacSystemFont,"SF Pro Rounded","Inter",sans-serif;
 }
 *{box-sizing:border-box;margin:0}
 @media(min-width:1024px){html{zoom:.8}}
@@ -20,7 +21,7 @@ html,body{min-height:100%}
 body{
   background:var(--bg);
   color:var(--ink);
-  font:400 15px/1.45 "Plus Jakarta Sans",system-ui,sans-serif;
+  font:400 15px/1.45 var(--ui);
   padding:24px 16px calc(32px + env(safe-area-inset-bottom));
   -webkit-font-smoothing:antialiased;
 }
@@ -46,7 +47,7 @@ body{
   gap:12px;
 }
 .brand h1{
-  font:700 24px/1.1 "Fredoka",system-ui,sans-serif;
+  font:700 24px/1.1 var(--ui);
   letter-spacing:-.01em;
 }
 .seg{
@@ -63,7 +64,7 @@ body{
   border:0;
   background:transparent;
   color:var(--muted);
-  font:700 13px "Plus Jakarta Sans",system-ui,sans-serif;
+  font:700 13px var(--ui);
   cursor:pointer;
 }
 .seg button.on{
@@ -101,7 +102,7 @@ body{
   flex:none;
 }
 .jelly-box svg{width:100%;height:100%;overflow:visible}
-.hero-num{font:700 38px/1 "Fredoka",system-ui,sans-serif;color:var(--ink)}
+.hero-num{font:800 38px/1 var(--ui);color:var(--ink);letter-spacing:-.02em}
 .hero-sub{font-size:14px;color:var(--muted);margin-top:6px}
 
 /* Action Row */
@@ -119,7 +120,7 @@ body{
   border:0;
   background:var(--primary);
   color:#FFFFFF;
-  font:700 15px/1 "Plus Jakarta Sans",system-ui,sans-serif;
+  font:700 15px/1 var(--ui);
   cursor:pointer;
   box-shadow:0 5px 0 var(--primary-dark);
   display:inline-flex;
@@ -138,7 +139,7 @@ body{
   border:0;
   background:var(--surface-2);
   color:var(--ink);
-  font:700 15px/1 "Plus Jakarta Sans",system-ui,sans-serif;
+  font:700 15px/1 var(--ui);
   cursor:pointer;
   box-shadow:0 4px 0 #DDD7CC;
   display:inline-flex;
@@ -180,7 +181,7 @@ body{
 .deck-info{display:flex;flex-direction:column;gap:4px;min-width:0}
 .deck-name{font-size:15px;font-weight:700}
 .deck-meta{font-size:12px;color:var(--muted)}
-.deck-pct{font:700 16px "Fredoka",system-ui,sans-serif;color:var(--primary);flex:none}
+.deck-pct{font:800 16px var(--ui);color:var(--primary);flex:none}
 
 /* Quiz Screen */
 .quiz-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -191,7 +192,7 @@ body{
   border:0;
   background:var(--surface-2);
   color:var(--ink);
-  font:700 14px "Plus Jakarta Sans",system-ui,sans-serif;
+  font:700 14px var(--ui);
   cursor:pointer;
 }
 .quiz-meta{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
@@ -205,7 +206,8 @@ body{
 }
 .quiz-buddy-row .jelly-box{width:64px;height:64px}
 .q-text{
-  font:700 22px/1.3 "Fredoka",system-ui,sans-serif;
+  font:700 22px/1.35 var(--ui);
+  letter-spacing:-.01em;
   color:var(--ink);
 }
 @media(max-width:480px){.q-text{font-size:20px}}
@@ -220,7 +222,7 @@ body{
   background:var(--bg);
   color:var(--ink);
   text-align:left;
-  font:600 15px/1.35 "Plus Jakarta Sans",system-ui,sans-serif;
+  font:600 15px/1.35 var(--ui);
   cursor:pointer;
   box-shadow:0 3px 0 #E5E0D8;
   display:flex;
@@ -239,7 +241,7 @@ body{
   display:inline-flex;
   align-items:center;
   justify-content:center;
-  font:800 13px "Plus Jakarta Sans",system-ui,sans-serif;
+  font:800 13px var(--ui);
   flex:none;
 }
 .choice.is-correct{background:var(--primary);color:#FFFFFF;box-shadow:0 3px 0 var(--primary-dark)}
@@ -265,7 +267,7 @@ body{
 .quiz-foot{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:4px}
 .ghost-link{
   background:none;border:0;color:var(--muted);
-  font:700 14px "Plus Jakarta Sans",system-ui,sans-serif;
+  font:700 14px var(--ui);
   cursor:pointer;padding:8px 0;text-decoration:none;
 }
 
@@ -305,7 +307,7 @@ body{
   border-radius:50% 50% 0 0 / 96px 96px 0 0;
 }
 .cw{display:flex;flex-direction:column;align-items:center;gap:12px}
-.cw strong{font:700 28px "Fredoka",system-ui,sans-serif}
+.cw strong{font:800 28px var(--ui)}
 .cbar{width:160px;height:6px;border-radius:999px;background:rgba(255,255,255,.25);overflow:hidden}
 .cbar i{display:block;height:100%;width:0%;background:#FDE047;border-radius:999px}
 
