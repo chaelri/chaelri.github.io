@@ -2104,6 +2104,9 @@ final class Coding: ObservableObject {
     @Published var picker: (heading: String, picks: [Pick])?   // the past chats under the island
     var awaiting: (known: Set<String>, until: Date)?   // + pressed: open the session that turns up
     @Published var armed: (id: String, until: Date)?   // × pressed once: a second press closes the terminal
+    var popoutSession: Viewing?
+    @Published var popoutMessages: [Message] = []
+    @Published var popoutDraft = ""
     @Published var viewing: Viewing?   // the session whose conversation is open
     @Published var messages: [Message] = []
     @Published var live: [Live] = []
@@ -2423,12 +2426,13 @@ struct ChatWindow: View {
     let start: (String, String?) -> Void
     let newExternal: () -> Void
     let resumeExternal: (Pick) -> Void
+    let popOut: (Viewing) -> Void
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: model.expanded ? 24 : 34, style: .continuous)
         HStack(spacing: 0) {
             if model.expanded {
-                Sidebar(model: model, open: open, start: start, newExternal: newExternal, resumeExternal: resumeExternal)
+                Sidebar(model: model, open: open, start: start, newExternal: newExternal, resumeExternal: resumeExternal, popOut: popOut)
                 Rectangle().fill(.white.opacity(0.08)).frame(width: 1)
             }
             ZStack {
@@ -2453,6 +2457,115 @@ struct ChatWindow: View {
     }
 }
 
+struct PopoutChatView: View {
+    @ObservedObject var model: Coding
+    let minimize: () -> Void
+    let close: () -> Void
+    let send: () -> Void
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+        let session = model.popoutSession
+        let ext = session.flatMap { s in model.externalChats.first { $0.id == s.id } }
+        let isGemini = ext?.provider == 2
+        let isCodex = ext?.provider == 1
+        let accent: Color = isGemini ? AgyCLI.tint : isCodex ? CodexCLI.tint : claudeOrange
+        let working = session.flatMap { s in
+            s.codex ? (model.externalStarted[s.id].map { Live(id: s.id, state: "working", detail: model.externalDetail[s.id] ?? "thinking", name: s.name, folder: s.folder, pids: [], transcript: "", at: $0.timeIntervalSince1970, shells: nil, jobs: nil) })
+            : model.live.first { $0.id == s.id && $0.state == "working" }
+        }
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                Text(session?.name ?? "Chat").lineLimit(1)
+                    .font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                Spacer(minLength: 0)
+                Button(action: minimize) {
+                    Image(systemName: "minus").font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(.white.opacity(0.7))
+                        .frame(width: 24, height: 24)
+                        .background(Circle().fill(.white.opacity(0.14)))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Minimize")
+                Button(action: close) {
+                    Image(systemName: "xmark").font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(.white.opacity(0.7))
+                        .frame(width: 24, height: 24)
+                        .background(Circle().fill(.white.opacity(0.14)))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Close")
+            }
+            .frame(height: 32)
+            .background(DragHandle())
+
+            ScrollViewReader { scroll in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 8) {
+                        let runs = Array(folded(model.popoutMessages).suffix(80))
+                        ForEach(runs) { run in
+                            if run.tools { ToolRun(messages: run.messages, live: working != nil && run.id == runs.last?.id) }
+                            else { MessageView(message: run.messages[0], accent: accent) }
+                        }
+                        if let sid = session?.id {
+                            ForEach(model.outbox.filter { $0.session == sid }) { sent in
+                                MessageView(message: Message(id: sent.id.uuidString, kind: .me, text: sent.text.isEmpty ? "Image" : sent.text))
+                                    .opacity(0.6)
+                                    .frame(maxWidth: .infinity, alignment: .trailing)
+                            }
+                        }
+                        Color.clear.frame(height: 1).id("popend")
+                    }
+                    .padding(.trailing, 12)
+                }
+                .defaultScrollAnchor(.bottom)
+                .onChange(of: model.popoutMessages.count) { DispatchQueue.main.async { scroll.scrollTo("popend", anchor: .bottom) } }
+            }
+
+            if let l = working, let session {
+                let turn = turnSoFar(session.transcript)
+                let seconds = max(0, Int(model.now.timeIntervalSince1970 - (turn.start ?? l.at)))
+                Group {
+                    if isGemini {
+                        AntigravityWorkLine(verb: model.codexInterrupted ? "Stopping" : "Reasoning", note: workingNote(seconds, turn.tokens, l.detail))
+                    } else {
+                        HStack(spacing: 8) {
+                            Spinner(size: 12, color: accent)
+                            Text((session.codex ? "Thinking" : "Working") + "…").foregroundStyle(accent).fixedSize()
+                            Text(workingNote(seconds, turn.tokens, l.detail)).foregroundStyle(accent).lineLimit(1)
+                            Spacer(minLength: 0)
+                        }
+                    }
+                }
+                .font(term(12))
+                .frame(height: 20)
+            }
+
+            HStack(spacing: 8) {
+                TextField("Reply", text: $model.popoutDraft)
+                    .textFieldStyle(.plain)
+                    .font(term(12))
+                    .foregroundStyle(.white)
+                    .onSubmit(send)
+                Button(action: send) {
+                    Image(systemName: "arrow.up").font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(.black)
+                        .frame(width: 26, height: 26)
+                        .background(Circle().fill(accent))
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.08)))
+        }
+        .padding(16)
+        .clipShape(shape)
+        .glassEffect(.regular.tint(.black.opacity(0.82)), in: shape)
+        .frame(minWidth: 400, minHeight: 340)
+        .ignoresSafeArea()
+    }
+}
+
 // Full screen: every open chat down the left, past ones under them, like the island's cards.
 struct Sidebar: View {
     @ObservedObject var model: Coding
@@ -2460,6 +2573,7 @@ struct Sidebar: View {
     let start: (String, String?) -> Void
     let newExternal: () -> Void
     let resumeExternal: (Pick) -> Void
+    let popOut: (Viewing) -> Void
     final class Lists: ObservableObject {
         @Published var past: [Pick] = []; @Published var hovered: String?
         @Published var showPast = false; @Published var allPast = false   // past chats stay folded; open, only the 5 newest
@@ -2479,8 +2593,11 @@ struct Sidebar: View {
     func color(_ l: Live) -> Color {
         l.state == "waiting" ? Color(red: 1.0, green: 0.76, blue: 0.28) : l.state == "working" ? claudeOrange : .white.opacity(0.3)
     }
-    func row(id: String, title: String, detail: String, selected: Bool, provider: Int, sonnet: Bool = false, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+    func row(id: String, title: String, detail: String, selected: Bool, provider: Int, sonnet: Bool = false, doubleAction: (() -> Void)? = nil, action: @escaping () -> Void) -> some View {
+        Button {
+            if (NSApp.currentEvent?.clickCount ?? 1) >= 2, let doubleAction { doubleAction() }
+            else { action() }
+        } label: {
             HStack(spacing: 8) {
                 if provider == 2 && sonnet {
                     ZStack(alignment: .bottomTrailing) {
@@ -2643,11 +2760,16 @@ struct Sidebar: View {
                 Text("Chats").font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(.white)
                 Spacer(minLength: 0)
                 Button { model.showBatLog = true } label: {
-                    Image(systemName: "battery.75percent").font(.system(size: 12, weight: .bold))
-                        .foregroundStyle(.white.opacity(0.7))
-                        .frame(width: 24, height: 24)
-                        .background(Circle().fill(.white.opacity(0.12)))
-                        .contentShape(Circle())
+                    ZStack(alignment: .bottomTrailing) {
+                        Image(systemName: "battery.75percent").font(.system(size: 14, weight: .bold))
+                            .foregroundStyle(.white.opacity(0.8))
+                        Image(systemName: "waveform.path.ecg").font(.system(size: 7, weight: .bold))
+                            .foregroundStyle(.white)
+                            .padding(2).background(Circle().fill(.black))
+                            .offset(x: 3, y: 3)
+                    }
+                    .frame(width: 24, height: 24)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .help("Battery log")
@@ -2677,8 +2799,9 @@ struct Sidebar: View {
                             .foregroundStyle(.white.opacity(0.6)).padding(.horizontal, 12)
                     }
                     ForEach(liveChats, id: \.id) { l in
-                        row(id: l.id, title: l.name, detail: l.detail, selected: model.viewing?.id == l.id, provider: 0) {
-                            open(Viewing(id: l.id, name: l.name, folder: l.folder, pids: l.pids, transcript: l.transcript))
+                        let v = Viewing(id: l.id, name: l.name, folder: l.folder, pids: l.pids, transcript: l.transcript)
+                        row(id: l.id, title: l.name, detail: l.detail, selected: model.viewing?.id == l.id, provider: 0, doubleAction: { popOut(v) }) {
+                            open(v)
                         }
                     }
                     ForEach(model.externalChats.reversed()) { ext in
@@ -2689,7 +2812,7 @@ struct Sidebar: View {
                         let base = waitingTlw ? "Waiting" : busy ? "Thinking" : "Idle"
                         let shellCount = model.externalShells[ext.id]?.count ?? 0
                         row(id: ext.id, title: ext.chat.name, detail: shellCount > 0 ? base + " · " + shellNote(shellCount) : base,
-                            selected: model.viewing?.id == ext.id, provider: ext.provider, sonnet: isSonnet) {
+                            selected: model.viewing?.id == ext.id, provider: ext.provider, sonnet: isSonnet, doubleAction: { popOut(ext.chat) }) {
                             open(ext.chat)
                         }
                     }
@@ -4521,7 +4644,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             open: { [weak self] in self?.show($0) },
             start: { [weak self] folder, resume in self?.startHere(folder, resume: resume) },
             newExternal: { [weak self] in self?.newExternalChat() },
-            resumeExternal: { [weak self] pick in self?.resumeExternal(pick) })) }
+            resumeExternal: { [weak self] pick in self?.resumeExternal(pick) },
+            popOut: { [weak self] in self?.popOut($0) })) }
         panel.delegate = self
         panel.contentView = ClickThroughFocus(rootView: view)
         panel.orderFrontRegardless()
@@ -4637,6 +4761,18 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     var readHistory: Date?   // modification date of the transcript last parsed
     func refreshHistory() {
+        if let pop = model.popoutSession, !pop.codex,
+           let changed = (try? FileManager.default.attributesOfItem(atPath: pop.transcript))?[.modificationDate] as? Date,
+           changed != readHistory || pop.id != model.viewing?.id {
+            DispatchQueue.global(qos: .userInitiated).async {
+                let messages = history(pop.transcript)
+                DispatchQueue.main.async {
+                    if self.model.popoutSession?.id == pop.id && messages != self.model.popoutMessages {
+                        self.model.popoutMessages = messages
+                    }
+                }
+            }
+        }
         guard let session = model.viewing, !session.codex,
               let changed = (try? FileManager.default.attributesOfItem(atPath: session.transcript))?[.modificationDate] as? Date,
               changed != readHistory else { return }
@@ -4657,6 +4793,78 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     var chatRoot: (() -> AnyView)?
     var chatWindow: KeyPanel?
+    var popoutWindow: KeyPanel?
+
+    func popOut(_ session: Viewing) {
+        model.popoutSession = session
+        if session.codex {
+            model.popoutMessages = model.externalIndex(session.id).map { model.externalChats[$0].messages } ?? []
+        } else {
+            model.popoutMessages = history(session.transcript)
+        }
+        if popoutWindow == nil {
+            let window = KeyPanel(contentRect: NSRect(x: 0, y: 0, width: 520, height: 600),
+                                  styleMask: [.borderless, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.hidesOnDeactivate = false
+            window.level = .floating   // stays on top of everything, like Teams pop-out
+            window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+            window.appearance = NSAppearance(named: .darkAqua)
+            window.isOpaque = false
+            window.backgroundColor = .clear
+            window.hasShadow = false
+            window.minSize = NSSize(width: 400, height: 340)
+            window.contentView = ClickThroughFocus(rootView: PopoutChatView(
+                model: model,
+                minimize: { [weak self] in self?.popoutWindow?.miniaturize(nil) },
+                close: { [weak self] in self?.closePopout() },
+                send: { [weak self] in self?.sendPopout() }
+            ))
+            window.delegate = self
+            window.center()
+            window.setFrameAutosaveName("island-popout")
+            popoutWindow = window
+        }
+        if let window = popoutWindow {
+            let seen = NSScreen.screens.map { $0.visibleFrame.intersection(window.frame) }.contains { $0.width >= 200 && $0.height >= 100 }
+            if !seen { window.center() }
+            window.title = session.name
+            NSApp.activate(ignoringOtherApps: true)
+            window.makeKeyAndOrderFront(nil)
+        }
+    }
+
+    func closePopout() {
+        model.popoutSession = nil
+        model.popoutMessages = []
+        popoutWindow?.orderOut(nil)
+    }
+
+    func sendPopout() {
+        guard let session = model.popoutSession else { return }
+        let text = model.popoutDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.isEmpty { return }
+        model.popoutDraft = ""
+        if session.codex {
+            if let idx = model.externalIndex(session.id) {
+                model.externalChats[idx].queue.append(Message(id: UUID().uuidString, kind: .queued, text: text))
+                startNextCodexTurn(chatId: session.id)
+                publishRemote()
+            }
+            return
+        }
+        let to = Reply(id: session.id, title: "", text: "", folder: session.folder, pids: session.pids)
+        let echo = Sent(session: session.id, text: text, before: copies(of: text, in: model.popoutMessages))
+        model.outbox.append(echo)
+        sendToSession(to, model.live.first { $0.id == session.id }?.pids, text, []) { sent in
+            if !sent {
+                self.model.outbox.removeAll { $0.id == echo.id }
+                if self.model.popoutDraft.isEmpty { self.model.popoutDraft = text }
+            } else {
+                self.model.pending.removeAll { $0.id == session.id }
+            }
+        }
+    }
 
     // The conversation floats in its own small island: on top of everything, dragged by its header, resized by its edges.
     func show(_ session: Viewing) {
@@ -5438,8 +5646,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             DispatchQueue.main.async { [weak self] in
                 guard let self, let i = self.model.externalIndex(targetId) else { return }
                 if self.model.externalInterrupted.contains(targetId) {
-                    if self.model.externalAutoSkip.remove(targetId) != nil { self.addCodexMessage(.ended, "Picking up your queued messages", to: targetId) }
-                    else { self.addCodexMessage(.ended, "Turn interrupted", to: targetId) }
+                    if self.model.externalAutoSkip.remove(targetId) == nil { self.addCodexMessage(.ended, "Turn interrupted", to: targetId) }
                 } else if child.terminationStatus != 0 && self.model.externalChats[i].messages.last?.kind != .failed {
                     self.addCodexMessage(.failed, "Codex exited before completing the turn.", to: targetId)
                 }
@@ -5540,8 +5747,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     return
                 }
                 if self.model.externalInterrupted.contains(targetId) {
-                    if self.model.externalAutoSkip.remove(targetId) != nil { self.addCodexMessage(.ended, "Picking up your queued messages", to: targetId) }
-                    else { self.addCodexMessage(.ended, "Turn interrupted", to: targetId) }
+                    if self.model.externalAutoSkip.remove(targetId) == nil { self.addCodexMessage(.ended, "Turn interrupted", to: targetId) }
                 } else if child.terminationStatus != 0 && self.model.externalChats[i].messages.last?.kind != .failed {
                     let signedOut = raw.lowercased().contains("sign in")
                     self.addCodexMessage(.failed, signedOut ? "Gemini is signed out. Terminal is opening so you can sign in." : "Gemini exited before completing the turn.", to: targetId)
@@ -5605,6 +5811,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     model.saveCodex()
                 }
                 if model.viewing?.id == chatId { model.messages = model.externalChats[idx].messages }
+                if model.popoutSession?.id == chatId { model.popoutMessages = model.externalChats[idx].messages }
                 return
             }
             let id = "gemini-step-\(index)"
@@ -5650,7 +5857,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 let ms = started.map { Date().timeIntervalSince($0) * 1000 } ?? (result?["duration_seconds"] as? Double).map { $0 * 1000 } ?? 0
                 addCodexMessage(.done, turnLine(UUID().uuidString, ms: ms, at: Date()), to: chatId)
                 if !model.externalInterrupted.contains(chatId) { playReplySound(delay: 0) }
-            } else {
+            } else if !model.externalInterrupted.contains(chatId) && !model.externalAutoSkip.contains(chatId) {
                 addCodexMessage(.failed, result?["error"] as? String ?? "Gemini could not complete the turn.", to: chatId)
             }
         default:
@@ -5667,6 +5874,9 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if model.viewing?.id == targetId {
             if kind != .result { freshReplies.insert(message.id) }
             model.messages = model.externalChats[idx].messages
+        }
+        if model.popoutSession?.id == targetId {
+            model.popoutMessages = model.externalChats[idx].messages
         }
     }
 
@@ -5765,6 +5975,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
+        if sender === popoutWindow { closePopout(); return false }
         if sender === chatWindow { closeChat(); return false }
         return true
     }
