@@ -4043,7 +4043,7 @@ struct CodingView: View {
     var mini: Bool { model.mini && model.shut }
     var wing: CGFloat { mini ? 96 : Self.wing }
     var width: CGFloat { !model.shown ? notch.width : notch.width + wing * 2 }
-    var drawerHeight: CGFloat { dropped ? 188 : 0 }
+    var drawerHeight: CGFloat { dropped ? 212 : 0 }
     var height: CGFloat {
         if !model.shown { return notch.height }
         if model.shut { return strip }
@@ -4222,7 +4222,7 @@ struct CodingView: View {
         }
         .padding(.horizontal, 16)
         .padding(.top, 8)
-        .padding(.bottom, 12)
+        .padding(.bottom, 16)
     }
 
     var body: some View {
