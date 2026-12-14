@@ -301,11 +301,11 @@ body.gemini{--o:#8AB4FF;background:radial-gradient(80% 40% at 50% 0%,rgba(138,18
 .pickAgent{height:56px;border-radius:13px;background:rgba(255,255,255,.08);display:flex;align-items:center;gap:12px;padding:0 16px;text-align:left;font-weight:700}
 .pickAgent i{display:block;font-style:normal;font-weight:400;color:var(--t2);font-size:12px}
 /* the Mac's menu-bar strip: usage windows + battery */
-.strip{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:24px;flex:none;font:700 13px ui-rounded,-apple-system,sans-serif;color:#fff;white-space:nowrap}
+.strip{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:24px;flex:none;font:700 12px ui-rounded,-apple-system,sans-serif;color:#fff;white-space:nowrap}
 .strip{margin-top:16px}
 .strip:empty{display:none}
-.strip span,.strip .sg{display:flex;align-items:center;gap:8px}.strip .sg{gap:16px}.strip .sg.r{gap:8px}
-.strip .ag{display:block;width:16px;height:16px;flex:none}
+.strip span,.strip .sg{display:flex;align-items:center;gap:6px}.strip .sg{gap:10px}.strip .sg.r{gap:8px}
+.strip .ag{display:block;width:14px;height:14px;flex:none}
 .strip .bar{width:32px;height:10px;border-radius:5px;background:rgba(255,255,255,.18);overflow:hidden}.strip .bar i{display:block;height:100%;border-radius:5px}
 .batt{width:24px;height:12px;border:1.5px solid rgba(255,255,255,.8);border-radius:4px;padding:1px;position:relative}
 .batt::after{content:"";position:absolute;right:-4px;top:3px;width:2px;height:4px;border-radius:1px;background:rgba(255,255,255,.8)}
@@ -851,7 +851,11 @@ function renderChat() {
   $("chatName").textContent = live.name;
   const chat = box.chat?.id === chatId ? box.chat : null;
   const ctx = chat?.ctx || live.ctx || 0, asked = (st.asks || []).some(a => a.chat === chatId);
-  const meta = (ctx ? `<em>${ktok(ctx)} tokens</em>` : "") + `<span>${asked ? "needs you" : live.state === "working" ? "working" : "idle"}</span>`;
+  const agNow = chatAgent(live);
+  const modelTag = agNow === "gemini" ? (live.sonnet || /claude/i.test(chat?.model || "") ? "Claude Sonnet 5.5" : "Gemini 4 Hydrogen")
+    : agNow === "codex" ? (chat?.model || st.codexModel || "Codex")
+    : (ctx ? ktok(ctx) + " tokens" : "");
+  const meta = (modelTag ? `<em>${esc(modelTag)}</em>` : "") + `<span>${asked ? "needs you" : live.state === "working" ? "working" : "idle"}</span>`;
   if ($("chatMeta").innerHTML !== meta) $("chatMeta").innerHTML = meta;
   // Claude Code logs every message as queued for a moment, even when idle; only treat it as queued while Claude is busy.
   const msgs = (chat?.messages || []).filter(m => m.k !== "queued" || live?.state === "working");
@@ -1019,20 +1023,20 @@ async function intro() {
 // The strip: usage windows on the left (time left + percent, bar on the first), the Mac's battery + which agent (Claude or Codex) on the right.
 function strip() {
   const st = box.state; if (!st) return "";
-  const color = p => p >= 90 ? "var(--r)" : p >= 70 ? "var(--y)" : "var(--o)";
-  const curChat = view === "chat" ? (st.chats || []).find(c => c.id === chatId) : null;
-  const agNow = curChat ? chatAgent(curChat) : agent;
-  const isGemSonnet = agNow === "gemini" && !!(curChat?.sonnet || (box.chat?.id === chatId && /claude/i.test(box.chat?.model || "")));
-  const parts = ((agNow === "gemini" ? (st.geminiLimits || []).filter(l => isGemSonnet ? (l.kind === "session2" || l.kind === "weekly2") : (l.kind === "session" || l.kind === "weekly_all")) : agNow === "codex" ? st.codexLimits : st.limits) || []).slice(0, 2).map((l, i) => {
-    const left = Math.floor(l.resets / 1000 - Date.now() / 1000), p = left <= 0 && l.resets ? 0 : Math.round(l.percent);
-    const d = Math.floor(left / 86400), h = Math.floor(left % 86400 / 3600), m = Math.floor(left % 3600 / 60);
-    const when = !l.resets || left <= 0 ? (i ? "7d" : "5h") : d > 0 ? `${d}d ${h}h` : h > 0 ? `${h}h ${m}m` : `${m}m`;
-    const barCol = (agNow === "claude" || isGemSonnet) && p < 70 ? "#D97857" : color(p);
-    return `<span>${when}&nbsp; ${p}%${i === 0 ? `<span class="bar"><i style="width:${Math.min(100, p)}%;background:${barCol}"></i></span>` : ""}</span>`;
-  });
+  const pct = l => {
+    if (!l) return "--";
+    const left = Math.floor((l.resets || 0) / 1000 - Date.now() / 1000);
+    return (left <= 0 && l.resets ? 0 : Math.round(l.percent)) + "%";
+  };
+  const gl = k => (st.geminiLimits || []).find(l => l.kind === k);
+  const claude = (st.limits || [])[0];
+  const codex = (st.codexLimits || [])[0];
+  const gem4 = gl("session");
+  const sonnet = gl("session2");
+  const ic = (k, col) => AG_SVG[k].replace(/<svg /, `<svg class="ag" style="color:${col}" `);
+  const left = `<span class="sg">${ic("claude", "#D97857")}<span>${pct(claude)}</span>${ic("codex", "#fff")}<span>${pct(codex)}</span>${ic("gemini", "#8AB4FF")}<span>${pct(gem4)}</span>${gemSonnetSVG(14)}<span>${pct(sonnet)}</span></span>`;
   const bat = st.battery != null ? `<span>${st.battery}%<span class="batt"><i style="width:${st.battery}%;${st.charging ? "background:var(--g)" : st.battery <= 20 ? "background:var(--r)" : ""}"></i></span></span>` : "";
-  const ag = AG_SVG[agNow].replace(/<svg /, `<svg class="ag" style="${agNow === "claude" ? "color:#D97857" : "color:#fff"}" `);
-  return `<span class="sg">${parts.join("")}</span><span class="sg r">${bat}${ag}</span>`;
+  return `${left}<span class="sg r">${bat}</span>`;
 }
 
 const picked = {};
