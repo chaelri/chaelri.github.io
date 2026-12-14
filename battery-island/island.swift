@@ -2813,10 +2813,14 @@ struct Sidebar: View {
                 if model.teamsBadge > 0 {
                     Button { TeamsWatcher.openTeams() } label: {
                         HStack(spacing: 4) {
-                            Circle().fill(Color(red: 0.48, green: 0.51, blue: 0.92)).frame(width: 7, height: 7)
+                            if let ic = TeamsWatcher.icon {
+                                Image(nsImage: ic).resizable().interpolation(.high).frame(width: 14, height: 14)
+                            } else {
+                                Circle().fill(Color(red: 0.48, green: 0.51, blue: 0.92)).frame(width: 7, height: 7)
+                            }
                             Text("\(model.teamsBadge)").font(.system(size: 11, weight: .bold, design: .rounded)).foregroundStyle(.white)
                         }
-                        .padding(.horizontal, 7).frame(height: 22)
+                        .padding(.horizontal, 6).frame(height: 22)
                         .background(Capsule().fill(Color(red: 0.48, green: 0.51, blue: 0.92).opacity(0.24)))
                     }
                     .buttonStyle(.plain)
@@ -4624,10 +4628,14 @@ struct CodingView: View {
                         if model.teamsBadge > 0 {
                             Button { TeamsWatcher.openTeams() } label: {
                                 HStack(spacing: 4) {
-                                    Circle().fill(Color(red: 0.48, green: 0.51, blue: 0.92)).frame(width: 7, height: 7)
+                                    if let ic = TeamsWatcher.icon {
+                                        Image(nsImage: ic).resizable().interpolation(.high).frame(width: 14, height: 14)
+                                    } else {
+                                        Circle().fill(Color(red: 0.48, green: 0.51, blue: 0.92)).frame(width: 7, height: 7)
+                                    }
                                     Text("\(model.teamsBadge)").font(.system(size: 11, weight: .bold, design: .rounded)).foregroundStyle(.white)
                                 }
-                                .padding(.horizontal, 7).frame(height: 22)
+                                .padding(.horizontal, 6).frame(height: 22)
                                 .background(Capsule().fill(Color(red: 0.48, green: 0.51, blue: 0.92).opacity(0.28)))
                                 .contentShape(Capsule())
                             }
@@ -6694,6 +6702,13 @@ enum TeamsWatcher {
     private static var lastScan = Date.distantPast
     private static var cachedChats: [String] = []
 
+    static let icon: NSImage? = {
+        let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.microsoft.teams2")
+            ?? NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.microsoft.teams")
+            ?? URL(fileURLWithPath: "/Applications/Microsoft Teams.app")
+        return FileManager.default.fileExists(atPath: url.path) ? NSWorkspace.shared.icon(forFile: url.path) : nil
+    }()
+
     static func openTeams() {
         DispatchQueue.main.async {
             if let app = NSWorkspace.shared.runningApplications.first(where: { $0.bundleIdentifier?.hasPrefix("com.microsoft.teams") == true }) {
@@ -6744,18 +6759,19 @@ enum TeamsWatcher {
     private static func scanUnreadSidebar() -> [String]? {
         let wins = CGWindowListCopyWindowInfo(.optionAll, kCGNullWindowID) as? [[String: Any]] ?? []
         var bestId: Int? = nil
+        var bestWidth = 0.0
         var bestArea = 0.0
         for w in wins {
             guard let owner = w[kCGWindowOwnerName as String] as? String, owner.contains("Teams"),
                   let layer = w[kCGWindowLayer as String] as? Int, layer == 0,
                   let bounds = w[kCGWindowBounds as String] as? [String: Any],
                   let bw = bounds["Width"] as? Double, let bh = bounds["Height"] as? Double,
-                  bw > 600, bh > 400,
+                  bw > 420, bh > 320,
                   let wid = w[kCGWindowNumber as String] as? Int else { continue }
             let area = bw * bh + ((w[kCGWindowName as String] as? String)?.isEmpty == false ? 10_000_000 : 0)
-            if area > bestArea { bestArea = area; bestId = wid }
+            if area > bestArea { bestArea = area; bestId = wid; bestWidth = bw }
         }
-        guard let wid = bestId else { return nil }
+        guard let wid = bestId, bestWidth > 0 else { return nil }
         let tmp = NSTemporaryDirectory() + "island-teams-watch.png"
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
@@ -6768,8 +6784,13 @@ enum TeamsWatcher {
               let img = NSImage(contentsOfFile: tmp),
               let cg = img.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
 
-        let w = cg.width, h = cg.height
-        let crop = CGRect(x: Int(Double(w) * 0.05), y: Int(Double(h) * 0.12), width: Int(Double(w) * 0.21), height: Int(Double(h) * 0.78))
+        // Use logical points so the sidebar crop works regardless of window position or width.
+        let scale = Double(cg.width) / bestWidth
+        let x0 = min(cg.width - 1, max(0, Int(52.0 * scale)))
+        let x1 = min(cg.width, max(x0 + 1, Int(440.0 * scale)))
+        let y0 = min(cg.height - 1, max(0, Int(80.0 * scale)))
+        let y1 = min(cg.height, max(y0 + 1, cg.height - Int(40.0 * scale)))
+        let crop = CGRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0)
         guard let sidebar = cg.cropping(to: crop),
               let data = sidebar.dataProvider?.data,
               let ptr = CFDataGetBytePtr(data) else { return nil }
@@ -6783,9 +6804,11 @@ enum TeamsWatcher {
         for obs in req.results ?? [] {
             guard let text = obs.topCandidates(1).first?.string else { continue }
             let cy = Int((1.0 - obs.boundingBox.midY) * Double(sh))
+            let textRight = Int(obs.boundingBox.maxX * Double(sw))
+            let scanStart = min(sw - 1, max(0, textRight))
             var hasDot = false
-            for py in max(0, cy - 8)...min(sh - 1, cy + 8) {
-                for px in Int(Double(sw) * 0.85)..<Int(Double(sw) * 0.98) {
+            for py in max(0, cy - Int(6 * scale))...min(sh - 1, cy + Int(6 * scale)) {
+                for px in scanStart..<sw {
                     let off = py * bpr + px * bpp
                     let r = Int(ptr[off]), g = Int(ptr[off + 1]), b = Int(ptr[off + 2])
                     if b > 170 && b - r > 40 && b - g > 30 { hasDot = true; break }
