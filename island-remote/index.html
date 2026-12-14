@@ -955,14 +955,16 @@ function workLine() {
   const t = chat?.tokens || 0; if (t > 0) parts.push("↓ " + (t < 1000 ? t : (t / 1000).toFixed(1) + "k") + " tokens");
   const d = live.detail || ""; if (d) parts.push(d[0].toLowerCase() + d.slice(1));
   const isGem = chatAgent(live) === "gemini";
-  const w = $("work"), sp = w.querySelector(".spin");
+  const w = $("work"), sp = w.querySelector(".spin"), wt = $("workText");
   w.classList.toggle("ag", isGem);
   if (isGem) {
     if (!sp.dataset.ag) { sp.innerHTML = AG_SVG.gemini; sp.dataset.ag = "1"; }
-    $("workText").innerHTML = `<span class="shimmer">Reasoning…</span> <span style="color:#a1a4b0">(${esc(parts.join(" · "))})</span>`;
+    if (!wt.dataset.ag) { wt.innerHTML = '<span class="shimmer">Reasoning…</span> <span class="wMeta" style="color:#a1a4b0"></span>'; wt.dataset.ag = "1"; }
+    wt.querySelector(".wMeta").textContent = `(${parts.join(" · ")})`;
   } else {
     if (sp.dataset.ag) { sp.textContent = "✻"; delete sp.dataset.ag; }
-    $("workText").textContent = `${VERBS[Math.trunc(start) % VERBS.length]}… (${parts.join(" · ")})`;
+    if (wt.dataset.ag) { delete wt.dataset.ag; }
+    wt.textContent = `${VERBS[Math.trunc(start) % VERBS.length]}… (${parts.join(" · ")})`;
   }
 }
 setInterval(() => { if (view === "chat") workLine(); }, 1000);
