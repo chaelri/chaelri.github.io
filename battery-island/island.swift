@@ -15,6 +15,7 @@ import CryptoKit
 import CoreImage
 import ScreenCaptureKit
 import AVFoundation
+import Vision
 
 // Return as a system hot key, held while a reply card is up. Not while typing elsewhere (a key in the last 2s).
 enum ReturnKey {
@@ -2124,6 +2125,8 @@ final class Coding: ObservableObject {
     var listenerRequested = false
     var listenerClosedApps = false
     var lidMode = "unselected"
+    @Published var teamsBadge = 0
+    @Published var teamsChats: [String] = []
     @Published var remoteQR: NSImage?
     @Published var remoteAsking = false   // a phone said hello on a channel not yet allowed
     @Published var remoteApproved = Remote.shared.approved
@@ -2807,6 +2810,19 @@ struct Sidebar: View {
             HStack(spacing: 8) {
                 Text("Chats").font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(.white)
                 Spacer(minLength: 0)
+                if model.teamsBadge > 0 {
+                    Button { TeamsWatcher.openTeams() } label: {
+                        HStack(spacing: 4) {
+                            Circle().fill(Color(red: 0.48, green: 0.51, blue: 0.92)).frame(width: 7, height: 7)
+                            Text("\(model.teamsBadge)").font(.system(size: 11, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                        }
+                        .padding(.horizontal, 7).frame(height: 22)
+                        .background(Capsule().fill(Color(red: 0.48, green: 0.51, blue: 0.92).opacity(0.24)))
+                    }
+                    .buttonStyle(.plain)
+                    .help(model.teamsChats.isEmpty ? "Microsoft Teams (\(model.teamsBadge) unread)" : "Teams: " + model.teamsChats.joined(separator: ", "))
+                    .accessibilityLabel("Teams unread")
+                }
                 Button { model.showBatLog = true } label: {
                     ZStack(alignment: .bottomTrailing) {
                         Image(systemName: "battery.75percent").font(.system(size: 14, weight: .bold))
@@ -4884,6 +4900,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if ticks % 4 == 0 {
                 self.readLive()
                 self.refreshHistory()
+                if !self.model.listenerClosedApps { self.stepTeams() }
             }
             if ticks % 4 == 0 { let c = AlwaysOn.lidClosed(); if self.model.lidClosed != c { self.model.lidClosed = c }; self.lidSaverStep(); self.publishRemote() }
             if ticks % 20 == 0 { let l = AlwaysOn.lid(); if self.model.remoteLid != l { self.model.remoteLid = l } }
@@ -5437,6 +5454,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 }
             }
         case "new": Headless.shared.start(in: Folders.repo)
+        case "teamsOpen": TeamsWatcher.openTeams()
         case "resume":   // only folders the island already knows, never a path from the network
             if let id = c["id"] as? String, let folder = c["folder"] as? String, Folders.all().contains(folder) {
                 Headless.shared.start(in: folder, resume: id)
@@ -5675,7 +5693,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                          "options": (q["options"] as? [[String: Any]] ?? []).compactMap { $0["label"] as? String }] }]
         }
         notifyRemote(asks)
-        r.put("state", ["approved": true, "on": true, "vapid": WebPush.publicKey, "push": WebPush.subscription != nil, "beat": Int(Date().timeIntervalSince1970 / 60), "awake": model.remoteAwake, "lid": model.remoteLid, "clam": model.lidClosed, "saver": model.lidSaver, "lidMode": model.lidMode, "listenerPending": model.listenerRequested && !model.listenerClosedApps, "battery": model.battery, "charging": model.charging, "blog": model.batLog.json,
+        r.put("state", ["approved": true, "on": true, "vapid": WebPush.publicKey, "push": WebPush.subscription != nil, "beat": Int(Date().timeIntervalSince1970 / 60), "awake": model.remoteAwake, "lid": model.remoteLid, "clam": model.lidClosed, "saver": model.lidSaver, "lidMode": model.lidMode, "listenerPending": model.listenerRequested && !model.listenerClosedApps, "teams": ["badge": model.teamsBadge, "chats": model.teamsChats], "battery": model.battery, "charging": model.charging, "blog": model.batLog.json,
                         "chats": model.live.filter { model.hidden[$0.id] == nil }.map {
                             ["id": $0.id, "name": $0.name, "state": $0.state, "detail": $0.detail, "shells": $0.shells ?? 0, "jobs": ($0.jobs ?? []).map { ["age": shellAge($0.secs), "what": shellSummary($0.cmd), "cmd": $0.cmd] }, "ctx": contextTokens($0.transcript), "tlw": tlwLink(for: tlwPids($0.id, $0.pids), conv: $0.id) ?? "", "tlwTitle": tlwPage(for: tlwPids($0.id, $0.pids), conv: $0.id)?.title ?? ""] } + codexRow(),
                         "codexModel": CodexCLI.modelLabel + (model.codexFast ? " · Fast" : ""),
@@ -6638,6 +6656,135 @@ extension CodingDelegate {
         }
         let active = (m.lidSaver || m.listenerRequested) && m.lidClosed && !m.charging
         if active != m.saverLowPower { m.saverLowPower = active; AlwaysOn.command(active ? "lowpower1" : "lowpower0") }
+    }
+
+    func stepTeams() {
+        TeamsWatcher.poll { [weak self] badge, chats in
+            guard let self = self else { return }
+            let prev = self.model.teamsBadge
+            let changed = prev != badge || self.model.teamsChats != chats
+            self.model.teamsBadge = badge
+            self.model.teamsChats = chats
+            if badge > prev {
+                let body = chats.isEmpty ? "\(badge) unread on Teams" : chats.joined(separator: ", ")
+                WebPush.send(title: "Teams (\(badge))", body: body, tag: "teams")
+            }
+            if changed { self.publishRemote() }
+        }
+    }
+}
+
+enum TeamsWatcher {
+    private static let queue = DispatchQueue(label: "teams-watch")
+    private static var busy = false
+    private static var lastBadge = -1
+    private static var lastScan = Date.distantPast
+    private static var cachedChats: [String] = []
+
+    static func openTeams() {
+        DispatchQueue.main.async {
+            if let app = NSWorkspace.shared.runningApplications.first(where: { $0.bundleIdentifier?.hasPrefix("com.microsoft.teams") == true }) {
+                app.activate()
+            }
+        }
+    }
+
+    static func poll(done: @escaping (Int, [String]) -> Void) {
+        if busy { return }
+        busy = true
+        queue.async {
+            defer { busy = false }
+            let running = NSWorkspace.shared.runningApplications.contains { $0.bundleIdentifier?.hasPrefix("com.microsoft.teams") == true }
+            guard running else {
+                lastBadge = 0; cachedChats = []
+                DispatchQueue.main.async { done(0, []) }
+                return
+            }
+            let badge = readDockBadge()
+            let needScan = badge > 0 && (badge != lastBadge || Date().timeIntervalSince(lastScan) > 30)
+            if badge == 0 {
+                cachedChats = []
+            } else if needScan {
+                lastScan = Date()
+                if let chats = scanUnreadSidebar() { cachedChats = chats }
+            }
+            lastBadge = badge
+            let chats = cachedChats
+            DispatchQueue.main.async { done(badge, chats) }
+        }
+    }
+
+    private static func readDockBadge() -> Int {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/lsappinfo")
+        p.arguments = ["info", "-only", "StatusLabel", "Microsoft Teams"]
+        let pipe = Pipe()
+        p.standardOutput = pipe; p.standardError = FileHandle.nullDevice
+        guard (try? p.run()) != nil else { return 0 }
+        p.waitUntilExit()
+        let s = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        guard let r = s.range(of: #""label"="(\d+)""#, options: .regularExpression) else { return 0 }
+        let sub = s[r].split(separator: "=").last?.trimmingCharacters(in: CharacterSet(charactersIn: "\"")) ?? ""
+        return Int(sub) ?? 0
+    }
+
+    private static func scanUnreadSidebar() -> [String]? {
+        let wins = CGWindowListCopyWindowInfo(.optionAll, kCGNullWindowID) as? [[String: Any]] ?? []
+        var bestId: Int? = nil
+        var bestArea = 0.0
+        for w in wins {
+            guard let owner = w[kCGWindowOwnerName as String] as? String, owner.contains("Teams"),
+                  let layer = w[kCGWindowLayer as String] as? Int, layer == 0,
+                  let bounds = w[kCGWindowBounds as String] as? [String: Any],
+                  let bw = bounds["Width"] as? Double, let bh = bounds["Height"] as? Double,
+                  bw > 600, bh > 400,
+                  let wid = w[kCGWindowNumber as String] as? Int else { continue }
+            let area = bw * bh + ((w[kCGWindowName as String] as? String)?.isEmpty == false ? 10_000_000 : 0)
+            if area > bestArea { bestArea = area; bestId = wid }
+        }
+        guard let wid = bestId else { return nil }
+        let tmp = NSTemporaryDirectory() + "island-teams-watch.png"
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        p.arguments = ["-x", "-o", "-l", "\(wid)", tmp]
+        p.standardOutput = FileHandle.nullDevice; p.standardError = FileHandle.nullDevice
+        guard (try? p.run()) != nil else { return nil }
+        p.waitUntilExit()
+        defer { try? FileManager.default.removeItem(atPath: tmp) }
+        guard p.terminationStatus == 0,
+              let img = NSImage(contentsOfFile: tmp),
+              let cg = img.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
+
+        let w = cg.width, h = cg.height
+        let crop = CGRect(x: Int(Double(w) * 0.05), y: Int(Double(h) * 0.12), width: Int(Double(w) * 0.21), height: Int(Double(h) * 0.78))
+        guard let sidebar = cg.cropping(to: crop),
+              let data = sidebar.dataProvider?.data,
+              let ptr = CFDataGetBytePtr(data) else { return nil }
+        let req = VNRecognizeTextRequest()
+        req.recognitionLevel = .fast
+        try? VNImageRequestHandler(cgImage: sidebar).perform([req])
+
+        let sw = sidebar.width, sh = sidebar.height, bpr = sidebar.bytesPerRow, bpp = sidebar.bitsPerPixel / 8
+        guard bpp >= 3 else { return nil }
+        var out: [String] = []
+        for obs in req.results ?? [] {
+            guard let text = obs.topCandidates(1).first?.string else { continue }
+            let cy = Int((1.0 - obs.boundingBox.midY) * Double(sh))
+            var hasDot = false
+            for py in max(0, cy - 8)...min(sh - 1, cy + 8) {
+                for px in Int(Double(sw) * 0.85)..<Int(Double(sw) * 0.98) {
+                    let off = py * bpr + px * bpp
+                    let r = Int(ptr[off]), g = Int(ptr[off + 1]), b = Int(ptr[off + 2])
+                    if b > 170 && b - r > 40 && b - g > 30 { hasDot = true; break }
+                }
+                if hasDot { break }
+            }
+            if hasDot && !out.contains(text) {
+                out.append(text)
+                if out.count >= 5 { break }
+            }
+        }
+        return out
     }
 }
 
