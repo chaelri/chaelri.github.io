@@ -1,4 +1,4 @@
-const CACHE = "lto-reviewer-v1";
+const CACHE = "lto-reviewer-v2";
 const ASSETS = [
   "./",
   "./index.html",
