@@ -168,32 +168,32 @@ body.gemini{--o:#8AB4FF;background:radial-gradient(80% 40% at 50% 0%,rgba(138,18
 .empty{color:var(--t2);font-size:15px;padding:16px 0}
 /* chat */
 .rw{display:flex;flex-direction:column}
-.msgs{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:14px;padding:8px 4px 16px 0;font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+.msgs{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:8px 4px 16px 0;font-family:Menlo,ui-monospace,"SF Mono",Consolas,monospace}
 .ccBanner{display:flex;align-items:center;justify-content:center;gap:16px;padding:16px 8px 24px;font-size:13px;color:rgba(255,255,255,.65);min-width:0}
 .ccBanner:only-child{margin:auto 0}
 .ccBanner svg{width:62px;height:34px;flex:none;shape-rendering:crispEdges}
 .ccBanner>div{display:flex;flex-direction:column;gap:4px;min-width:0}
 .ccBanner>div>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ccBanner b{color:#fff}.ccBanner b span{font-weight:400;color:rgba(255,255,255,.65)}
-.me{align-self:flex-end;max-width:84%;display:flex;flex-direction:column;align-items:flex-start;gap:6px;background:rgba(255,255,255,.11);border-radius:16px;padding:10px 14px}
-.me>div{padding:0;font-size:13px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
+.me{align-self:flex-end;max-width:84%;display:flex;flex-direction:column;align-items:flex-start;gap:6px;background:rgba(255,255,255,.14);border-radius:13px;padding:8px 12px;color:#fff}
+.me>div{padding:0;font-size:12px;line-height:1.45;white-space:pre-wrap;word-break:break-word}
 .me.sending>div,.me.sending .pics{opacity:.6}
 .me .pics{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;width:100%}
 .me .pics img{width:100%;height:96px;object-fit:cover;border-radius:8px}
-.me .read{font-weight:700;font-size:12px;color:var(--o)}
-.row{display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
-.row>i{width:8px;height:8px;border-radius:50%;flex:none;margin-top:7px;background:#fff}
-.row.ai{color:rgba(255,255,255,.94)}
+.me .read{font-weight:700;font-size:12px;color:#D97857}
+.row{display:flex;gap:8px;align-items:flex-start;font-size:12px;line-height:1.45;white-space:pre-wrap;word-break:break-word}
+.row>i{width:8px;height:8px;border-radius:50%;flex:none;margin-top:5px;background:#fff}
+.row.ai{color:#fff}
 .blocks{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
 .quote{background:rgba(255,255,255,.09);border-radius:13px;padding:16px;display:flex;flex-direction:column;gap:8px;color:#fff;white-space:pre-wrap}
 .copy{align-self:flex-end;display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 16px;border-radius:999px;background:rgba(255,255,255,.14);font-weight:700;font-size:12px;color:#fff}
 .copy.done{background:var(--g);color:#0b2414}
-.code{margin:0;padding:8px;border-radius:8px;background:rgba(255,255,255,.08);font:12px/1.5 Menlo,ui-monospace,monospace;white-space:pre-wrap;word-break:break-word;color:rgba(255,255,255,.82)}
-.tbl{display:flex;flex-direction:column;gap:6px;white-space:normal}.tr{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}.th{font-weight:700;color:#fff}.ai b{color:#fff}.ai code{font:inherit;color:var(--o)}
+.code{margin:0;padding:8px;border-radius:8px;background:rgba(255,255,255,.08);font:12px/1.45 Menlo,ui-monospace,monospace;white-space:pre-wrap;word-break:break-word;color:rgba(255,255,255,.82)}
+.tbl{display:flex;flex-direction:column;gap:6px;white-space:normal}.tr{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}.th{font-weight:700;color:#fff}.ai b{color:#fff}.ai code{font:inherit;color:#D97857}
 .row.end>i{background:#6BBA73}.row.fail>i{background:var(--r)}.row.end,.row.fail{color:rgba(255,255,255,.82)}
-.row.done{color:rgba(255,255,255,.5);font-size:13px}.row.done>i{background:none;width:8px;height:auto;margin:0}
-.run{display:flex;flex-direction:column;gap:8px;font-size:13px}
-.run>button{display:flex;gap:8px;align-items:center;color:rgba(255,255,255,.55);text-align:left;min-height:24px;font:inherit}
+.row.done{color:rgba(255,255,255,.5);font-size:12px;padding-top:4px}.row.done>i{background:none;width:8px;height:auto;margin:0}
+.run{display:flex;flex-direction:column;gap:8px;font-size:12px}
+.run>button{display:flex;gap:8px;align-items:center;color:rgba(255,255,255,.55);text-align:left;min-height:20px;font:inherit}
 .run>button .ch{width:8px;font-size:12px;transition:transform .15s}.run.open>button .ch{transform:rotate(90deg)}
 /* an open run keeps its header pinned while you scroll its logs, so it can always be closed */
 .run.open>button{position:sticky;top:0;z-index:1;background:#08080a;box-shadow:0 8px 8px -4px #08080a}
