@@ -82,7 +82,13 @@ html{-webkit-text-size-adjust:100%}
 #lidNormal{translate:0 -126px}#lidLow{translate:109px 63px}#lidListen{translate:-109px 63px}
 .lidChoice .choices button[aria-pressed=true]{background:var(--o);border-color:var(--o);color:#111}
 .lidChoice .choices button[aria-pressed=true] svg{color:#111}
-.lidMode{margin-top:8px;min-height:44px;padding:8px 16px;border:1px solid rgba(255,255,255,.35);border-radius:999px;font-size:15px}
+.batMeta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}
+.lidMode{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 8px;margin:-10px 0 -10px -4px;font-size:15px;font-weight:600;color:var(--t2)}
+.lidMode .lidDot{width:8px;height:8px;border-radius:50%;flex:none;background:rgba(255,255,255,.4)}
+.lidMode[data-mode="listener"] .lidDot{background:var(--g)}
+.lidMode[data-mode="normal"] .lidDot{background:var(--o)}
+.lidMode[data-mode="lowpower"] .lidDot{background:var(--y)}
+.lidMode b{color:#fff;font-weight:700}
 @keyframes ring{0%{transform:scale(.7);opacity:.8}100%{transform:scale(1.5);opacity:0}}
 .pill.ok{background:var(--g);color:#0b2414}.pill.warn{background:var(--y);color:#2a1f05}
 .list{display:flex;flex-direction:column;gap:8px}
@@ -399,8 +405,10 @@ body.gemini{--o:#8AB4FF;background:#08080a}
         <button class="heroMac" id="macPill" aria-label="Mac"><span id="heroMac"></span></button>
         <div class="heroInfo">
           <div class="mname" id="macName">MacBook Pro</div>
-          <div class="msub"><i id="macDot"></i><span id="macSub"></span></div>
-          <button class="lidMode hide" id="lidModeButton"></button>
+          <div class="batMeta">
+            <div class="msub"><i id="macDot"></i><span id="macSub"></span></div>
+            <button class="lidMode hide" id="lidModeButton"></button>
+          </div>
           <div class="agentWrap"><button class="agentPill" id="agentPill" aria-label="Switch agent" aria-expanded="false"><span class="ic"></span><b></b><span class="chev"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></span></button><div class="agentDd" id="agentDd" role="menu"></div></div>
           <span class="agentSub hide" id="agentSub"></span>
         </div>
@@ -669,9 +677,12 @@ function render() {
   } else {
     $("macSub").textContent = "";
   }
-  const modes = {unselected:"Choose a mode", normal:"Normal mode", lowpower:"Low Power Mode", listener: st.listenerPending ? "Waiting for tasks" : "Close apps + listen"};
-  $("lidModeButton").classList.toggle("hide", !st.clam || stale);
-  $("lidModeButton").textContent = (modes[st.lidMode] || modes.unselected) + " · Change";
+  const modes = {unselected:"Choose mode", normal:"Normal", lowpower:"Low Power", listener: st.listenerPending ? "Waiting" : "Listen"};
+  const modeKey = st.lidMode && modes[st.lidMode] ? st.lidMode : "unselected";
+  const lidBtn = $("lidModeButton");
+  lidBtn.classList.toggle("hide", !st.clam || stale);
+  lidBtn.dataset.mode = modeKey;
+  lidBtn.innerHTML = `<i class="lidDot"></i><b>${modes[modeKey]}</b><span>›</span>`;
   if (!$("batLog").classList.contains("hide")) renderBatLog();
   stats();
   // Toast once when the lid closes (not on first load).
