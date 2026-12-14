@@ -4845,8 +4845,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                                   styleMask: [.borderless, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
             window.hidesOnDeactivate = false
-            window.level = .floating   // stays on top of everything, like Teams pop-out
-            window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+            window.level = .screenSaver   // stays on top of every window and full-screen space
+            window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
             window.appearance = NSAppearance(named: .darkAqua)
             window.isOpaque = false
             window.backgroundColor = .clear
@@ -4869,6 +4869,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if !seen { window.center() }
             window.title = session.name
             NSApp.activate(ignoringOtherApps: true)
+            window.orderFrontRegardless()
             window.makeKeyAndOrderFront(nil)
         }
     }
