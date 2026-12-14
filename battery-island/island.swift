@@ -2385,7 +2385,16 @@ struct AntigravityWorkLine: View {
         TimelineView(.animation) { time in
             let t = time.date.timeIntervalSinceReferenceDate
             let breath = 0.5 - 0.5 * cos(t * .pi * 2 / 1.8)
-            let sweep = CGFloat((t / 2.2).truncatingRemainder(dividingBy: 1.0))
+            let phase = (t / 1.8).truncatingRemainder(dividingBy: 1.0)
+            let stops: [Gradient.Stop] = [0.0, 0.25, 0.5, 0.75, 1.0].map { x in
+                let w = 0.5 + 0.5 * cos(2 * .pi * (x - phase))
+                let col = Color(
+                    red: 0.54 + (0.89 - 0.54) * w,
+                    green: 0.71 + (0.94 - 0.71) * w,
+                    blue: 1.0
+                )
+                return .init(color: col, location: x)
+            }
             HStack(spacing: 8) {
                 Image(nsImage: geminiLogo()).resizable().scaledToFit()
                     .frame(width: 14, height: 14)
@@ -2393,16 +2402,7 @@ struct AntigravityWorkLine: View {
                     .opacity(0.75 + 0.25 * breath)
                 Text(verb + "…")
                     .fontWeight(.bold)
-                    .foregroundStyle(
-                        LinearGradient(
-                            stops: [
-                                .init(color: AgyCLI.tint, location: max(0, sweep - 0.35)),
-                                .init(color: Color(red: 0.85, green: 0.93, blue: 1.0), location: sweep),
-                                .init(color: AgyCLI.tint, location: min(1, sweep + 0.35))
-                            ],
-                            startPoint: .leading, endPoint: .trailing
-                        )
-                    )
+                    .foregroundStyle(LinearGradient(stops: stops, startPoint: .leading, endPoint: .trailing))
                     .fixedSize()
                 Text(note)
                     .foregroundStyle(.white.opacity(0.6))
@@ -4596,12 +4596,14 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             guard let self = self else { return }
             if self.model.listenerClosedApps && self.model.lidClosed { return }
             let mouse = NSEvent.mouseLocation
-            let over = abs(mouse.x - screen.frame.midX - view.shift) <= view.width / 2 && mouse.y >= screen.frame.maxY - view.height
+            let inX = abs(mouse.x - screen.frame.midX - view.shift) <= view.width / 2
+            let over = inX && mouse.y >= screen.frame.maxY - view.height
+            let atTopEdge = inX && mouse.y >= screen.frame.maxY - 2
             if self.panel.ignoresMouseEvents == over { self.panel.ignoresMouseEvents = !over }
             let model = self.model
             if !over { model.rested = true }
-            // A short rest on the notch opens it, so passing through to the menu bar does not.
-            model.hoverTicks = over && model.shut && model.rested ? model.hoverTicks + 1 : 0
+            // Only the very top edge opens the drawer (like macOS Dock at the bottom edge).
+            model.hoverTicks = atTopEdge && model.shut && model.rested ? model.hoverTicks + 1 : 0
             if model.hoverTicks >= 1 { model.shut = false; model.peeking = true }
             let busy = !model.replies.isEmpty || model.picker != nil || model.composing != nil
                 || model.awaiting != nil || Date() < self.holdOpen
