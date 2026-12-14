@@ -2133,6 +2133,7 @@ final class Coding: ObservableObject {
     @Published var teamsText = ""
     @Published var teamsImage: NSImage? = nil
     @Published var teamsLoading = false
+    @Published var teamsShowShot = false
 
     func openTeamsSheet(_ chat: String? = nil) {
         let target = chat ?? teamsChats.first ?? ""
@@ -6973,16 +6974,16 @@ enum TeamsWatcher {
                             if text.contains(target.lowercased()) { return true }
                             return !tokens.isEmpty && tokens.allSatisfy { text.contains($0) }
                         }
-                        if let obs = hit {
+                        if let obs = hit,
+                           let teamsApp = NSWorkspace.shared.runningApplications.first(where: { $0.bundleIdentifier?.hasPrefix("com.microsoft.teams") == true }) {
                             let pt = CGPoint(
                                 x: win.bounds.origin.x + 52.0 + Double(obs.boundingBox.midX) * (440.0 - 52.0),
                                 y: win.bounds.origin.y + 80.0 + (1.0 - Double(obs.boundingBox.midY)) * (win.bounds.height - 120.0)
                             )
-                            openTeams()
-                            Thread.sleep(forTimeInterval: 0.35)
-                            CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: pt, mouseButton: .left)?.post(tap: .cghidEventTap)
-                            CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp, mouseCursorPosition: pt, mouseButton: .left)?.post(tap: .cghidEventTap)
-                            Thread.sleep(forTimeInterval: 0.8)
+                            let pid = teamsApp.processIdentifier
+                            CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: pt, mouseButton: .left)?.postToPid(pid)
+                            CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp, mouseCursorPosition: pt, mouseButton: .left)?.postToPid(pid)
+                            Thread.sleep(forTimeInterval: 0.7)
                             if let w2 = findWindow() { win = w2 }
                             if let cg2 = captureWindow(win.id) { cg = cg2 }
                         }
@@ -7436,9 +7437,58 @@ enum WebPush {
     }
 }
 
+struct TeamsMsgGroup: Identifiable {
+    let id = UUID()
+    let divider: String?
+    let meta: String
+    let body: String
+    let isNew: Bool
+}
+
 struct TeamsSheet: View {
     @ObservedObject var model: Coding
+
+    private static func parseMessages(_ raw: String) -> [TeamsMsgGroup] {
+        let lines = raw.split(separator: "\n", omittingEmptySubsequences: true)
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        guard !lines.isEmpty else { return [] }
+        let timeRegex = try? NSRegularExpression(pattern: #"\b\d{1,2}:\d{2}\s*(AM|PM)\b"#, options: .caseInsensitive)
+        var out: [TeamsMsgGroup] = []
+        var curMeta = ""
+        var curBody: [String] = []
+        var curNew = false
+        var seenLastRead = false
+        func flush() {
+            if !curMeta.isEmpty || !curBody.isEmpty {
+                out.append(TeamsMsgGroup(divider: nil, meta: curMeta, body: curBody.joined(separator: "\n"), isNew: curNew))
+                curMeta = ""; curBody = []
+            }
+        }
+        for line in lines {
+            if line.caseInsensitiveCompare("last read") == .orderedSame {
+                flush()
+                out.append(TeamsMsgGroup(divider: "Unread", meta: "", body: "", isNew: false))
+                seenLastRead = true
+                continue
+            }
+            let range = NSRange(line.startIndex..<line.endIndex, in: line)
+            let isMeta = line.count < 64 && timeRegex?.firstMatch(in: line, range: range) != nil
+            if isMeta {
+                flush()
+                curMeta = line
+                curNew = seenLastRead
+            } else {
+                if curMeta.isEmpty && curBody.isEmpty { curNew = seenLastRead }
+                curBody.append(line)
+            }
+        }
+        flush()
+        return out
+    }
+
     var body: some View {
+        let groups = Self.parseMessages(model.teamsText)
         ZStack {
             Color.black.opacity(0.45).contentShape(Rectangle()).onTapGesture { model.showTeams = false }
             VStack(alignment: .leading, spacing: 12) {
@@ -7447,6 +7497,13 @@ struct TeamsSheet: View {
                         .font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(.white)
                         .lineLimit(1)
                     Spacer()
+                    if model.teamsImage != nil {
+                        Button(model.teamsShowShot ? "Hide shot" : "Screenshot") { model.teamsShowShot.toggle() }
+                            .buttonStyle(.plain).font(.system(size: 12, weight: .semibold, design: .rounded))
+                            .foregroundStyle(.white.opacity(0.8))
+                            .padding(.horizontal, 10).padding(.vertical, 5)
+                            .background(Capsule().fill(.white.opacity(0.12)))
+                    }
                     Button("Refresh") { model.openTeamsSheet(model.teamsChat.isEmpty ? nil : model.teamsChat) }
                         .buttonStyle(.plain).font(.system(size: 12, weight: .semibold, design: .rounded))
                         .foregroundStyle(.white.opacity(0.8))
@@ -7477,32 +7534,39 @@ struct TeamsSheet: View {
                     }
                 }
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 12) {
-                        if model.teamsLoading && model.teamsText.isEmpty && model.teamsImage == nil {
+                    VStack(alignment: .leading, spacing: 8) {
+                        if model.teamsLoading && groups.isEmpty && model.teamsImage == nil {
                             Text("Reading Teams…").font(.system(size: 13, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.6))
                                 .padding(.vertical, 24)
                         } else {
-                            if !model.teamsPreview.isEmpty {
-                                Text(model.teamsPreview)
-                                    .font(.system(size: 13, weight: .semibold, design: .rounded))
-                                    .foregroundStyle(.white)
-                                    .textSelection(.enabled)
-                                    .padding(12)
+                            ForEach(groups) { g in
+                                if let div = g.divider {
+                                    HStack(spacing: 8) {
+                                        Rectangle().fill(Color(red: 0.48, green: 0.51, blue: 0.92).opacity(0.4)).frame(height: 1)
+                                        Text(div).font(.system(size: 10, weight: .bold, design: .rounded))
+                                            .foregroundStyle(Color(red: 0.62, green: 0.65, blue: 1.0)).textCase(.uppercase)
+                                        Rectangle().fill(Color(red: 0.48, green: 0.51, blue: 0.92).opacity(0.4)).frame(height: 1)
+                                    }.padding(.vertical, 2)
+                                } else {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        if !g.meta.isEmpty {
+                                            Text(g.meta).font(.system(size: 11, weight: .bold, design: .rounded))
+                                                .foregroundStyle(.white.opacity(0.65))
+                                        }
+                                        if !g.body.isEmpty {
+                                            Text(g.body).font(.system(size: 13, weight: .medium, design: .rounded))
+                                                .foregroundStyle(.white).textSelection(.enabled)
+                                        }
+                                    }
+                                    .padding(11)
                                     .frame(maxWidth: .infinity, alignment: .leading)
-                                    .background(RoundedRectangle(cornerRadius: 10).fill(Color(red: 0.48, green: 0.51, blue: 0.92).opacity(0.22)))
+                                    .background(RoundedRectangle(cornerRadius: 11).fill(g.isNew ? Color(red: 0.48, green: 0.51, blue: 0.92).opacity(0.24) : .white.opacity(0.06)))
+                                }
                             }
-                            if let img = model.teamsImage {
+                            if model.teamsShowShot, let img = model.teamsImage {
                                 Image(nsImage: img).resizable().aspectRatio(contentMode: .fit)
                                     .clipShape(RoundedRectangle(cornerRadius: 10))
-                            }
-                            if !model.teamsText.isEmpty {
-                                Text(model.teamsText)
-                                    .font(.system(size: 12, weight: .medium, design: .rounded))
-                                    .foregroundStyle(.white.opacity(0.85))
-                                    .textSelection(.enabled)
-                                    .padding(12)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .background(RoundedRectangle(cornerRadius: 10).fill(.white.opacity(0.06)))
+                                    .padding(.top, 4)
                             }
                         }
                     }
