@@ -2127,6 +2127,32 @@ final class Coding: ObservableObject {
     var lidMode = "unselected"
     @Published var teamsBadge = 0
     @Published var teamsChats: [String] = []
+    @Published var teamsPreview = ""
+    @Published var showTeams = false
+    @Published var teamsChat = ""
+    @Published var teamsText = ""
+    @Published var teamsImage: NSImage? = nil
+    @Published var teamsLoading = false
+
+    func openTeamsSheet(_ chat: String? = nil) {
+        let target = chat ?? teamsChats.first ?? ""
+        teamsChat = target
+        teamsLoading = true
+        showTeams = true
+        TeamsWatcher.readChat(name: target.isEmpty ? nil : target) { [weak self] payload in
+            guard let self = self else { return }
+            self.teamsLoading = false
+            self.teamsChat = payload["chat"] as? String ?? target
+            self.teamsText = payload["text"] as? String ?? (payload["error"] as? String ?? "")
+            if let p = payload["preview"] as? String, !p.isEmpty { self.teamsPreview = p }
+            if let b64 = payload["img"] as? String, !b64.isEmpty,
+               let data = Data(base64Encoded: b64) {
+                self.teamsImage = NSImage(data: data)
+            } else {
+                self.teamsImage = nil
+            }
+        }
+    }
     @Published var remoteQR: NSImage?
     @Published var remoteAsking = false   // a phone said hello on a channel not yet allowed
     @Published var remoteApproved = Remote.shared.approved
@@ -2455,6 +2481,7 @@ struct ChatWindow: View {
         .overlay { if model.showPair { PairSheet(model: model, pair: { RemoteUI.pair?() }, allow: { RemoteUI.allow?($0) },
                                                   power: { RemoteUI.power?() }, forget: { RemoteUI.forget?() }) } }
         .overlay { if model.showBatLog { BatteryLogSheet(model: model) } }
+        .overlay { if model.showTeams { TeamsSheet(model: model) } }
         .clipShape(shape)
         .glassEffect(.regular.tint(.black.opacity(model.expanded ? 0.8 : 0.55)), in: shape)   // dark enough to read over a bright page
         .frame(minWidth: 420, minHeight: 360)
@@ -2810,7 +2837,7 @@ struct Sidebar: View {
             HStack(spacing: 8) {
                 Text("Chats").font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(.white)
                 Spacer(minLength: 0)
-                Button { TeamsWatcher.openTeams() } label: {
+                Button { model.openTeamsSheet() } label: {
                     HStack(spacing: 4) {
                         if let ic = TeamsWatcher.icon {
                             Image(nsImage: ic).resizable().interpolation(.high).frame(width: 14, height: 14)
@@ -4626,7 +4653,7 @@ struct CodingView: View {
                             .buttonStyle(.plain)
                             .help("Open Island (⌥⌘C)")
                         }
-                        Button { TeamsWatcher.openTeams() } label: {
+                        Button { if !model.expanded { toggle() }; model.openTeamsSheet() } label: {
                             HStack(spacing: 4) {
                                 if let ic = TeamsWatcher.icon {
                                     Image(nsImage: ic).resizable().interpolation(.high).frame(width: 14, height: 14)
@@ -5719,7 +5746,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                          "options": (q["options"] as? [[String: Any]] ?? []).compactMap { $0["label"] as? String }] }]
         }
         notifyRemote(asks)
-        r.put("state", ["approved": true, "on": true, "vapid": WebPush.publicKey, "push": WebPush.subscription != nil, "beat": Int(Date().timeIntervalSince1970 / 60), "awake": model.remoteAwake, "lid": model.remoteLid, "clam": model.lidClosed, "saver": model.lidSaver, "lidMode": model.lidMode, "listenerPending": model.listenerRequested && !model.listenerClosedApps, "teams": ["badge": model.teamsBadge, "chats": model.teamsChats], "battery": model.battery, "charging": model.charging, "blog": model.batLog.json,
+        r.put("state", ["approved": true, "on": true, "vapid": WebPush.publicKey, "push": WebPush.subscription != nil, "beat": Int(Date().timeIntervalSince1970 / 60), "awake": model.remoteAwake, "lid": model.remoteLid, "clam": model.lidClosed, "saver": model.lidSaver, "lidMode": model.lidMode, "listenerPending": model.listenerRequested && !model.listenerClosedApps, "teams": ["badge": model.teamsBadge, "chats": model.teamsChats, "preview": model.teamsPreview], "battery": model.battery, "charging": model.charging, "blog": model.batLog.json,
                         "chats": model.live.filter { model.hidden[$0.id] == nil }.map {
                             ["id": $0.id, "name": $0.name, "state": $0.state, "detail": $0.detail, "shells": $0.shells ?? 0, "jobs": ($0.jobs ?? []).map { ["age": shellAge($0.secs), "what": shellSummary($0.cmd), "cmd": $0.cmd] }, "ctx": contextTokens($0.transcript), "tlw": tlwLink(for: tlwPids($0.id, $0.pids), conv: $0.id) ?? "", "tlwTitle": tlwPage(for: tlwPids($0.id, $0.pids), conv: $0.id)?.title ?? ""] } + codexRow(),
                         "codexModel": CodexCLI.modelLabel + (model.codexFast ? " · Fast" : ""),
@@ -6691,6 +6718,28 @@ extension CodingDelegate {
             let changed = prev != badge || self.model.teamsChats != chats
             self.model.teamsBadge = badge
             self.model.teamsChats = chats
+            if badge == 0 {
+                if !self.model.teamsPreview.isEmpty { self.model.teamsPreview = ""; self.publishRemote() }
+            } else if badge != prev || self.model.teamsPreview.isEmpty {
+                let target = chats.first
+                if TeamsWatcher.isChatOpen(target) {
+                    TeamsWatcher.readChat(name: target) { [weak self] payload in
+                        guard let self = self else { return }
+                        let p = payload["preview"] as? String ?? ""
+                        if !p.isEmpty && p != self.model.teamsPreview {
+                            self.model.teamsPreview = p
+                            self.publishRemote()
+                        }
+                        if badge > prev {
+                            let title = chats.isEmpty ? "Teams (\(badge))" : chats.joined(separator: ", ")
+                            let body = p.isEmpty ? "\(badge) unread on Teams" : p
+                            WebPush.send(title: title, body: body, tag: "teams")
+                        }
+                    }
+                    if changed { self.publishRemote() }
+                    return
+                }
+            }
             if badge > prev {
                 let body = chats.isEmpty ? "\(badge) unread on Teams" : chats.joined(separator: ", ")
                 WebPush.send(title: "Teams (\(badge))", body: body, tag: "teams")
@@ -6839,6 +6888,24 @@ enum TeamsWatcher {
         return out
     }
 
+    static func isChatOpen(_ name: String?) -> Bool {
+        guard let win = findWindow() else { return false }
+        let target = (name ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if target.isEmpty { return true }
+        let tokens = matchTokens(target)
+        let titleLower = win.name.lowercased()
+        return !tokens.isEmpty && tokens.allSatisfy { titleLower.contains($0) }
+    }
+
+    private static func extractPreview(from lines: [String]) -> String {
+        let filtered = lines.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        if let idx = filtered.lastIndex(where: { $0.lowercased().contains("last read") }) {
+            let tail = Array(filtered.dropFirst(idx + 1))
+            if !tail.isEmpty { return tail.joined(separator: " · ") }
+        }
+        return filtered.suffix(3).joined(separator: " · ")
+    }
+
     private static func matchTokens(_ name: String) -> [String] {
         name.lowercased()
             .components(separatedBy: CharacterSet.alphanumerics.inverted)
@@ -6910,6 +6977,7 @@ enum TeamsWatcher {
                 .sorted { $0.boundingBox.midY > $1.boundingBox.midY }
                 .compactMap { $0.topCandidates(1).first?.string }
             let text = lines.joined(separator: "\n")
+            let preview = extractPreview(from: lines)
 
             var imgB64 = ""
             let maxW = 960
@@ -6931,6 +6999,7 @@ enum TeamsWatcher {
             let payload: [String: Any] = [
                 "chat": resolved,
                 "text": text,
+                "preview": preview,
                 "img": imgB64,
                 "at": Int(Date().timeIntervalSince1970 * 1000)
             ]
@@ -7334,5 +7403,84 @@ enum WebPush {
             try? "\(Date()) push \(code)\n".write(toFile: blingDir + "/remote-push.log", atomically: true, encoding: .utf8)
             if code == 404 || code == 410 { DispatchQueue.main.async { subscription = nil } }   // the phone dropped it
         }.resume()
+    }
+}
+
+struct TeamsSheet: View {
+    @ObservedObject var model: Coding
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.45).contentShape(Rectangle()).onTapGesture { model.showTeams = false }
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 8) {
+                    Text(model.teamsChat.isEmpty ? "Microsoft Teams" : model.teamsChat)
+                        .font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                        .lineLimit(1)
+                    Spacer()
+                    Button("Refresh") { model.openTeamsSheet(model.teamsChat.isEmpty ? nil : model.teamsChat) }
+                        .buttonStyle(.plain).font(.system(size: 12, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.8))
+                        .padding(.horizontal, 10).padding(.vertical, 5)
+                        .background(Capsule().fill(.white.opacity(0.12)))
+                    Button("Open Teams") { TeamsWatcher.openTeams(); model.showTeams = false }
+                        .buttonStyle(.plain).font(.system(size: 12, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 10).padding(.vertical, 5)
+                        .background(Capsule().fill(Color(red: 0.48, green: 0.51, blue: 0.92).opacity(0.45)))
+                    Button { model.showTeams = false } label: {
+                        Image(systemName: "xmark").font(.system(size: 11, weight: .bold)).foregroundStyle(.white.opacity(0.7))
+                            .frame(width: 24, height: 24).background(Circle().fill(.white.opacity(0.12)))
+                    }.buttonStyle(.plain)
+                }
+                if model.teamsChats.count > 1 {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            ForEach(model.teamsChats, id: \.self) { chat in
+                                Button(chat) { model.openTeamsSheet(chat) }
+                                    .buttonStyle(.plain)
+                                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 10).padding(.vertical, 5)
+                                    .background(Capsule().fill(chat == model.teamsChat ? Color(red: 0.48, green: 0.51, blue: 0.92).opacity(0.45) : .white.opacity(0.10)))
+                            }
+                        }
+                    }
+                }
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        if model.teamsLoading && model.teamsText.isEmpty && model.teamsImage == nil {
+                            Text("Reading Teams…").font(.system(size: 13, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.6))
+                                .padding(.vertical, 24)
+                        } else {
+                            if !model.teamsPreview.isEmpty {
+                                Text(model.teamsPreview)
+                                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                                    .foregroundStyle(.white)
+                                    .textSelection(.enabled)
+                                    .padding(12)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .background(RoundedRectangle(cornerRadius: 10).fill(Color(red: 0.48, green: 0.51, blue: 0.92).opacity(0.22)))
+                            }
+                            if let img = model.teamsImage {
+                                Image(nsImage: img).resizable().aspectRatio(contentMode: .fit)
+                                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                            }
+                            if !model.teamsText.isEmpty {
+                                Text(model.teamsText)
+                                    .font(.system(size: 12, weight: .medium, design: .rounded))
+                                    .foregroundStyle(.white.opacity(0.85))
+                                    .textSelection(.enabled)
+                                    .padding(12)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .background(RoundedRectangle(cornerRadius: 10).fill(.white.opacity(0.06)))
+                            }
+                        }
+                    }
+                }
+            }
+            .padding(20)
+            .background(RoundedRectangle(cornerRadius: 20).fill(Color(white: 0.08)))
+            .padding(24)
+        }
     }
 }
