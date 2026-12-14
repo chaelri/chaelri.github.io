@@ -2480,6 +2480,7 @@ struct PopoutChatView: View {
             HStack(spacing: 8) {
                 Text(session?.name ?? "Chat").lineLimit(1)
                     .font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                    .allowsHitTesting(false)
                 Spacer(minLength: 0)
                 Button(action: minimize) {
                     Image(systemName: model.popoutMinimized ? "plus" : "minus").font(.system(size: 10, weight: .bold))
@@ -2545,7 +2546,7 @@ struct PopoutChatView: View {
             }
 
             HStack(spacing: 8) {
-                TextField("Reply", text: $model.popoutDraft)
+                TextField("", text: $model.popoutDraft, prompt: Text("Reply").foregroundStyle(.white.opacity(0.6)))
                     .textFieldStyle(.plain)
                     .font(term(12))
                     .foregroundStyle(.white)
