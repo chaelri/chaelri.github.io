@@ -84,6 +84,15 @@ html{-webkit-text-size-adjust:100%}
 .teamsActions{display:flex;gap:10px;flex:none}
 .teamsBtn{flex:1;background:rgba(255,255,255,.08);color:#fff;border-radius:12px;padding:11px 14px;font-size:14px;font-weight:600;text-align:center}
 .teamsEmpty{color:var(--t2);font-size:14px;padding:24px 0;text-align:center}
+.teamsList{display:flex;flex-direction:column;gap:8px;width:100%}
+.teamsRow{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;text-align:left;background:rgba(123,131,235,.12);color:#fff;border-radius:12px;padding:11px 15px;font-size:14px;font-weight:600}
+.teamsRow span{font-size:12px;color:var(--t2);font-weight:500;flex:none}
+.teamsMsgCard{background:rgba(255,255,255,.06);border-radius:13px;padding:12px 15px;display:flex;flex-direction:column;gap:4px}
+.teamsMsgCard.new{background:rgba(123,131,235,.18)}
+.teamsMsgMeta{font-size:12px;font-weight:700;color:rgba(255,255,255,.72)}
+.teamsMsgBody{font-size:14px;line-height:1.45;color:#fff;white-space:pre-wrap;user-select:text;-webkit-user-select:text}
+.teamsDivider{display:flex;align-items:center;gap:10px;color:#8e96ff;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;padding:2px 0}
+.teamsDivider::before,.teamsDivider::after{content:"";flex:1;height:1px;background:rgba(123,131,235,.35)}
 .msub{cursor:pointer}
 .lidChoice{position:fixed;inset:0;z-index:60;background:#08080a;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(var(--st) + 24px) calc(var(--sr) + 24px) calc(var(--sb) + 24px) calc(var(--sl) + 24px);gap:24px}
 .lidChoice h2{font-size:24px;text-align:center}
@@ -445,6 +454,7 @@ body.gemini{--o:#8AB4FF;background:#08080a}
     </div>
     <p class="offNote hide" id="offNote"></p>
     <button class="teamsNote hide" id="teamsNote"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#5059C9" d="M19.5 8.5h-3a.5.5 0 0 0-.5.5v6.2c0 1.4 1 2.6 2.4 2.8 1.6.2 3.1-1 3.1-2.6V10.5a2 2 0 0 0-2-2Z"/><circle cx="19" cy="5.5" r="2" fill="#5059C9"/><path fill="#7B83EB" d="M15.5 6.5h-5A1.5 1.5 0 0 0 9 8v7.5a3.5 3.5 0 0 0 7 0V7a.5.5 0 0 0-.5-.5Z"/><circle cx="13.5" cy="4" r="2.2" fill="#7B83EB"/><rect x="2.5" y="6.5" width="10.5" height="10.5" rx="2" fill="#4B53BC"/><path fill="#fff" d="M9.8 9.6H8.3v4.8H7V9.6H5.5V8.4h4.3v1.2Z"/></svg><div class="t"><b id="teamsTitle"></b><span id="teamsSub"></span></div></button>
+    <div class="teamsList hide" id="teamsList"></div>
     <div class="stats" id="stats"></div>
     <h2 class="lh">Chats</h2>
     <div class="list" id="list"></div>
@@ -701,11 +711,21 @@ function render() {
   $("teamsNote").classList.toggle("hide", !tm);
   if (tm) {
     const n = tm.badge || 0;
+    const chats = tm.chats || [];
     $("teamsNote").classList.toggle("idle", n === 0);
-    $("teamsTitle").textContent = n > 0 ? ((tm.chats && tm.chats.length) ? tm.chats.join(", ") : `${n} unread on Teams`) : "Teams";
-    $("teamsSub").textContent = n > 0
-      ? (tm.preview || "Tap to read message")
-      : "No unread · Tap to read";
+    if (n > 0 && chats.length > 1) {
+      $("teamsTitle").textContent = `${n} unread on Teams`;
+      $("teamsSub").textContent = "Tap a chat below to read";
+      $("teamsList").classList.remove("hide");
+      $("teamsList").innerHTML = chats.map(c => `<button class="teamsRow" data-trow="${esc(c)}"><b>${esc(c)}</b><span>Read ›</span></button>`).join("");
+      $("teamsList").querySelectorAll("[data-trow]").forEach(b => b.onclick = () => openTeamsChat(b.dataset.trow));
+    } else {
+      $("teamsList").classList.add("hide");
+      $("teamsTitle").textContent = n > 0 ? (chats[0] || `${n} unread on Teams`) : "Teams";
+      $("teamsSub").textContent = n > 0 ? (tm.preview || "Tap to read message") : "No unread · Tap to read";
+    }
+  } else {
+    $("teamsList").classList.add("hide");
   }
   // Laptop icon; the corner dot says Always On (green) or offline (yellow).
   $("macPill").className = "heroMac " + (stale ? "warn" : st.awake ? "ok" : "");
@@ -1384,6 +1404,35 @@ function openTeamsChat(chat) {
   renderTeamsModal();
   send("teamsRead", {chat: teamsSel});
 }
+function formatTeamsMessages(raw) {
+  const lines = (raw || "").split("\n").map(l => l.trim()).filter(Boolean);
+  if (!lines.length) return "";
+  const timeRe = /\b\d{1,2}:\d{2}\s*(AM|PM)\b/i;
+  const groups = [];
+  let cur = null, seenLastRead = false;
+  for (const line of lines) {
+    if (/^last read$/i.test(line)) {
+      if (cur) { groups.push(cur); cur = null; }
+      groups.push({divider: "Unread"});
+      seenLastRead = true;
+      continue;
+    }
+    if (timeRe.test(line) && line.length < 64) {
+      if (cur) groups.push(cur);
+      cur = {meta: line, body: [], isNew: seenLastRead};
+    } else {
+      if (!cur) cur = {meta: "", body: [], isNew: seenLastRead};
+      cur.body.push(line);
+    }
+  }
+  if (cur) groups.push(cur);
+  return groups.map(g => {
+    if (g.divider) return `<div class="teamsDivider">${esc(g.divider)}</div>`;
+    const meta = g.meta ? `<div class="teamsMsgMeta">${esc(g.meta)}</div>` : "";
+    const body = g.body.length ? `<div class="teamsMsgBody">${esc(g.body.join("\n"))}</div>` : "";
+    return `<div class="teamsMsgCard${g.isNew ? " new" : ""}">${meta}${body}</div>`;
+  }).join("");
+}
 function renderTeamsModal() {
   const tm = (box.state && box.state.teams) || {badge: 0, chats: []};
   const chats = tm.chats || [];
@@ -1399,10 +1448,9 @@ function renderTeamsModal() {
   } else if (data.error) {
     content = `<p class="teamsEmpty">${esc(data.error)}</p>`;
   } else {
-    const prev = data.preview ? `<div class="teamsText" style="background:rgba(123,131,235,.18);color:#fff;font-weight:600">${esc(data.preview)}</div>` : "";
+    const msgs = formatTeamsMessages(data.text);
     const img = data.img ? `<img class="teamsImg" src="data:image/jpeg;base64,${data.img}" alt="Teams chat">` : "";
-    const txt = data.text ? `<div class="teamsText">${esc(data.text)}</div>` : "";
-    content = (loading ? `<p class="teamsEmpty" style="padding:4px 0">Refreshing…</p>` : "") + prev + img + txt;
+    content = (loading ? `<p class="teamsEmpty" style="padding:4px 0">Refreshing…</p>` : "") + msgs + img;
   }
   const actions = `<div class="teamsActions"><button class="teamsBtn" id="teamsRefresh">Refresh</button><button class="teamsBtn" id="teamsOpenMac">Open on Mac</button></div>`;
   $("teamsModalBody").innerHTML = tabs + content + actions;

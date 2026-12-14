@@ -2151,6 +2151,8 @@ final class Coding: ObservableObject {
             } else {
                 self.teamsImage = nil
             }
+            NSApp.activate(ignoringOtherApps: true)
+            NSApp.windows.first(where: { $0.isVisible && $0.level == .floating })?.makeKeyAndOrderFront(nil)
         }
     }
     @Published var remoteQR: NSImage?
@@ -2886,6 +2888,29 @@ struct Sidebar: View {
             .background(DragHandle())
             providerToggle
             statusCard
+            if model.teamsBadge > 0 {
+                Button { model.openTeamsSheet() } label: {
+                    HStack(alignment: .top, spacing: 8) {
+                        if let ic = TeamsWatcher.icon {
+                            Image(nsImage: ic).resizable().interpolation(.high).frame(width: 16, height: 16).padding(.top, 2)
+                        }
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(model.teamsChats.isEmpty ? "\(model.teamsBadge) unread on Teams" : model.teamsChats.joined(separator: ", "))
+                                .font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                                .lineLimit(1)
+                            Text(model.teamsPreview.isEmpty ? "\(model.teamsBadge) unread · Click to read" : model.teamsPreview)
+                                .font(.system(size: 11, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.7))
+                                .lineLimit(2)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(red: 0.48, green: 0.51, blue: 0.92).opacity(0.22)))
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal, 4).padding(.top, 8)
+            }
             ScrollView {
                 VStack(alignment: .leading, spacing: 4) {
                     heading("Open")
@@ -6715,29 +6740,34 @@ extension CodingDelegate {
         TeamsWatcher.poll { [weak self] badge, chats in
             guard let self = self else { return }
             let prev = self.model.teamsBadge
-            let changed = prev != badge || self.model.teamsChats != chats
+            let chatsChanged = self.model.teamsChats != chats
+            let changed = prev != badge || chatsChanged
             self.model.teamsBadge = badge
             self.model.teamsChats = chats
             if badge == 0 {
                 if !self.model.teamsPreview.isEmpty { self.model.teamsPreview = ""; self.publishRemote() }
-            } else if badge != prev || self.model.teamsPreview.isEmpty {
+            } else {
                 let target = chats.first
                 if TeamsWatcher.isChatOpen(target) {
-                    TeamsWatcher.readChat(name: target) { [weak self] payload in
-                        guard let self = self else { return }
-                        let p = payload["preview"] as? String ?? ""
-                        if !p.isEmpty && p != self.model.teamsPreview {
-                            self.model.teamsPreview = p
-                            self.publishRemote()
+                    if badge != prev || chatsChanged || self.model.teamsPreview.isEmpty {
+                        TeamsWatcher.readChat(name: target) { [weak self] payload in
+                            guard let self = self else { return }
+                            let p = payload["preview"] as? String ?? ""
+                            if !p.isEmpty && p != self.model.teamsPreview {
+                                self.model.teamsPreview = p
+                                self.publishRemote()
+                            }
+                            if badge > prev {
+                                let title = chats.isEmpty ? "Teams (\(badge))" : chats.joined(separator: ", ")
+                                let body = p.isEmpty ? "\(badge) unread on Teams" : p
+                                WebPush.send(title: title, body: body, tag: "teams")
+                            }
                         }
-                        if badge > prev {
-                            let title = chats.isEmpty ? "Teams (\(badge))" : chats.joined(separator: ", ")
-                            let body = p.isEmpty ? "\(badge) unread on Teams" : p
-                            WebPush.send(title: title, body: body, tag: "teams")
-                        }
+                        if changed { self.publishRemote() }
+                        return
                     }
-                    if changed { self.publishRemote() }
-                    return
+                } else if chatsChanged && !self.model.teamsPreview.isEmpty {
+                    self.model.teamsPreview = ""
                 }
             }
             if badge > prev {
