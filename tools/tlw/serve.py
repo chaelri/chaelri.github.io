@@ -103,7 +103,7 @@ if IP:
     os.makedirs(os.path.dirname(LIVE), exist_ok=True)
     # Ancestor pids, so the island shows the bar only in the chat that started this page.
     # Stop at the chat's own claude/codex process: higher ones (VS Code, Terminal) are shared by every chat.
-    owners, pid, conv = [], os.getppid(), None
+    owners, pid, conv = [], os.getppid(), os.environ.get("TLW_CONV")
     while pid > 1 and len(owners) < 12:
         owners.append(pid)
         try: ppid, cmd = subprocess.run(["ps", "-o", "ppid=,command=", "-p", str(pid)], capture_output=True, text=True).stdout.strip().split(None, 1)
