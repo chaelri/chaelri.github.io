@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#FAF8F5">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>LTO Reviewer</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="curtain">
+  <div class="cw">
+    <strong>LTO Reviewer</strong>
+    <div class="cbar"><i id="cbarI"></i></div>
+  </div>
+</div>
+
+<main class="wrap">
+  <header class="topbar">
+    <div class="brand">
+      <h1>LTO Reviewer</h1>
+    </div>
+    <div class="seg" id="langFilter" role="group" aria-label="Language filter">
+      <button type="button" data-lang="all" class="on">All</button>
+      <button type="button" data-lang="en">English</button>
+      <button type="button" data-lang="tl">Tagalog</button>
+    </div>
+  </header>
+
+  <!-- DASHBOARD VIEW -->
+  <section id="viewDash" class="card">
+    <div class="mascot-card" id="dashMood" data-mood="idle">
+      <div class="jelly-box" data-jelly></div>
+      <div>
+        <div class="hero-num" id="dashReady">0% Mastered</div>
+        <div class="hero-sub" id="dashSub">Loading questions...</div>
+      </div>
+    </div>
+
+    <div class="action-row">
+      <button type="button" class="cta-btn" id="btnMock">Start 60-Q Mock Exam</button>
+      <button type="button" class="sec-btn" id="btnSmart">Practice Unseen</button>
+    </div>
+
+    <button type="button" class="sec-btn warn hidden" id="btnMissed">Review Missed (0)</button>
+
+    <div class="sec-label">Question Decks</div>
+    <div class="deck-list" id="deckList"></div>
+  </section>
+
+  <!-- QUIZ VIEW -->
+  <section id="viewQuiz" class="card hidden">
+    <div class="quiz-head">
+      <button type="button" class="back-btn" id="btnBack">Dashboard</button>
+      <div class="quiz-meta" id="quizMeta">Q 1 / 60</div>
+    </div>
+    <div class="pbar"><i id="quizBar"></i></div>
+
+    <div class="quiz-buddy-row" id="quizMood" data-mood="idle">
+      <div class="jelly-box" data-jelly></div>
+      <div class="sec-label" id="quizDeckLabel">Deck</div>
+    </div>
+
+    <div class="q-text" id="qText"></div>
+    <div class="choices" id="choices"></div>
+
+    <div class="feedback-box" id="feedbackBox">
+      <div class="feedback-title" id="feedbackTitle"></div>
+      <a class="feedback-link" id="feedbackVideo" target="_blank" rel="noopener">Watch source video ↗</a>
+    </div>
+
+    <div class="quiz-foot">
+      <button type="button" class="ghost-link" id="btnSkip">Skip</button>
+      <button type="button" class="cta-btn hidden" id="btnNext">Next Question</button>
+    </div>
+  </section>
+
+  <!-- SUMMARY VIEW -->
+  <section id="viewSummary" class="card hidden">
+    <div class="summary-hero" id="sumMood" data-mood="happy">
+      <div class="jelly-box" data-jelly></div>
+      <div>
+        <div class="hero-num" id="sumScore">0 / 60</div>
+        <div class="hero-sub" id="sumSub">Passing target is 80% (48/60)</div>
+      </div>
+    </div>
+
+    <div class="action-row">
+      <button type="button" class="cta-btn" id="btnSumDash">Back to Dashboard</button>
+      <button type="button" class="sec-btn warn hidden" id="btnSumRetry">Retry Missed</button>
+    </div>
+
+    <div class="sec-label hidden" id="missedLabel">Missed in this round</div>
+    <div class="missed-list" id="missedList"></div>
+  </section>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>

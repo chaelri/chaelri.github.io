@@ -1,0 +1,322 @@
+:root{
+  --bg:#FAF8F5;
+  --surface:#FFFFFF;
+  --surface-2:#F3EFE8;
+  --lav:#F2EEFF;
+  --ink:#1E1B2E;
+  --muted:#5B5576;
+  --primary:#4F46E5;
+  --primary-dark:#3730A3;
+  --yellow:#FACC15;
+  --green:#15803D;
+  --green-bg:#DCFCE7;
+  --red:#BE123C;
+  --red-dark:#881337;
+  --red-bg:#FFE4E6;
+}
+*{box-sizing:border-box;margin:0}
+@media(min-width:1024px){html{zoom:.8}}
+html,body{min-height:100%}
+body{
+  background:var(--bg);
+  color:var(--ink);
+  font:400 15px/1.45 "Plus Jakarta Sans",system-ui,sans-serif;
+  padding:24px 16px calc(32px + env(safe-area-inset-bottom));
+  -webkit-font-smoothing:antialiased;
+}
+.wrap{
+  max-width:720px;
+  margin:0 auto;
+  display:flex;
+  flex-direction:column;
+  gap:24px;
+}
+
+/* Header */
+.topbar{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:16px;
+  flex-wrap:wrap;
+}
+.brand{
+  display:flex;
+  align-items:center;
+  gap:12px;
+}
+.brand h1{
+  font:700 24px/1.1 "Fredoka",system-ui,sans-serif;
+  letter-spacing:-.01em;
+}
+.seg{
+  display:inline-flex;
+  background:var(--surface-2);
+  padding:4px;
+  border-radius:999px;
+  gap:4px;
+}
+.seg button{
+  height:36px;
+  padding:0 14px;
+  border-radius:999px;
+  border:0;
+  background:transparent;
+  color:var(--muted);
+  font:700 13px "Plus Jakarta Sans",system-ui,sans-serif;
+  cursor:pointer;
+}
+.seg button.on{
+  background:var(--surface);
+  color:var(--ink);
+  box-shadow:0 2px 8px rgba(30,27,46,.08);
+}
+
+/* Cards */
+.card{
+  background:var(--surface);
+  border-radius:34px;
+  padding:24px;
+  box-shadow:0 12px 32px rgba(30,27,46,.06);
+  display:flex;
+  flex-direction:column;
+  gap:20px;
+}
+@media(max-width:480px){
+  .card{border-radius:24px;padding:20px}
+}
+
+/* Hero Mascot Card */
+.mascot-card{
+  background:var(--lav);
+  border-radius:21px;
+  padding:20px;
+  display:flex;
+  align-items:center;
+  gap:20px;
+}
+.jelly-box{
+  width:88px;
+  height:88px;
+  flex:none;
+}
+.jelly-box svg{width:100%;height:100%;overflow:visible}
+.hero-num{font:700 38px/1 "Fredoka",system-ui,sans-serif;color:var(--ink)}
+.hero-sub{font-size:14px;color:var(--muted);margin-top:6px}
+
+/* Action Row */
+.action-row{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:12px;
+}
+@media(max-width:540px){.action-row{grid-template-columns:1fr}}
+
+.cta-btn{
+  height:50px;
+  padding:0 24px;
+  border-radius:999px;
+  border:0;
+  background:var(--primary);
+  color:#FFFFFF;
+  font:700 15px/1 "Plus Jakarta Sans",system-ui,sans-serif;
+  cursor:pointer;
+  box-shadow:0 5px 0 var(--primary-dark);
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  transition:transform .1s ease,box-shadow .1s ease;
+}
+.cta-btn:active{transform:translateY(3px);box-shadow:0 2px 0 var(--primary-dark)}
+.cta-btn:disabled{opacity:.45;cursor:default}
+
+.sec-btn{
+  height:50px;
+  padding:0 24px;
+  border-radius:999px;
+  border:0;
+  background:var(--surface-2);
+  color:var(--ink);
+  font:700 15px/1 "Plus Jakarta Sans",system-ui,sans-serif;
+  cursor:pointer;
+  box-shadow:0 4px 0 #DDD7CC;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  transition:transform .1s ease,box-shadow .1s ease;
+}
+.sec-btn:active{transform:translateY(2px);box-shadow:0 2px 0 #DDD7CC}
+.sec-btn.warn{background:#FEF3C7;color:#92400E;box-shadow:0 4px 0 #FDE68A}
+
+/* Deck List */
+.sec-label{
+  font-size:12px;
+  font-weight:800;
+  letter-spacing:.12em;
+  text-transform:uppercase;
+  color:var(--muted);
+}
+.deck-list{display:flex;flex-direction:column;gap:8px}
+.deck-row{
+  width:100%;
+  border:0;
+  background:var(--bg);
+  border-radius:16px;
+  padding:16px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:16px;
+  text-align:left;
+  cursor:pointer;
+  font-family:inherit;
+  color:var(--ink);
+  transition:transform .1s ease,background .15s ease;
+}
+.deck-row:hover{background:#F3EFE8}
+.deck-row:active{transform:scale(.99)}
+.deck-info{display:flex;flex-direction:column;gap:4px;min-width:0}
+.deck-name{font-size:15px;font-weight:700}
+.deck-meta{font-size:12px;color:var(--muted)}
+.deck-pct{font:700 16px "Fredoka",system-ui,sans-serif;color:var(--primary);flex:none}
+
+/* Quiz Screen */
+.quiz-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.back-btn{
+  height:40px;
+  padding:0 16px;
+  border-radius:999px;
+  border:0;
+  background:var(--surface-2);
+  color:var(--ink);
+  font:700 14px "Plus Jakarta Sans",system-ui,sans-serif;
+  cursor:pointer;
+}
+.quiz-meta{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.pbar{height:10px;border-radius:999px;background:var(--lav);overflow:hidden}
+.pbar i{display:block;height:100%;width:0%;background:var(--primary);border-radius:999px;transition:width .25s ease}
+
+.quiz-buddy-row{
+  display:flex;
+  align-items:center;
+  gap:16px;
+}
+.quiz-buddy-row .jelly-box{width:64px;height:64px}
+.q-text{
+  font:700 22px/1.3 "Fredoka",system-ui,sans-serif;
+  color:var(--ink);
+}
+@media(max-width:480px){.q-text{font-size:20px}}
+
+.choices{display:flex;flex-direction:column;gap:10px}
+.choice{
+  width:100%;
+  min-height:52px;
+  padding:14px 16px;
+  border-radius:16px;
+  border:0;
+  background:var(--bg);
+  color:var(--ink);
+  text-align:left;
+  font:600 15px/1.35 "Plus Jakarta Sans",system-ui,sans-serif;
+  cursor:pointer;
+  box-shadow:0 3px 0 #E5E0D8;
+  display:flex;
+  align-items:center;
+  gap:12px;
+  transition:transform .1s ease,background .15s ease,color .15s ease;
+}
+.choice:active{transform:translateY(2px)}
+.choice:disabled{cursor:default}
+.choice-key{
+  width:30px;
+  height:30px;
+  border-radius:999px;
+  background:#FDE047;
+  color:var(--ink);
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  font:800 13px "Plus Jakarta Sans",system-ui,sans-serif;
+  flex:none;
+}
+.choice.is-correct{background:var(--primary);color:#FFFFFF;box-shadow:0 3px 0 var(--primary-dark)}
+.choice.is-correct .choice-key{background:#FDE047;color:var(--ink)}
+.choice.is-wrong{background:var(--red);color:#FFFFFF;box-shadow:0 3px 0 var(--red-dark)}
+.choice.is-wrong .choice-key{background:rgba(255,255,255,.22);color:#FFFFFF}
+
+.feedback-box{
+  border-radius:16px;
+  padding:16px;
+  background:#FEF9C3;
+  color:var(--ink);
+  display:none;
+  flex-direction:column;
+  gap:8px;
+}
+.feedback-box.show{display:flex}
+.feedback-box.ok{background:var(--green-bg);color:#14532D}
+.feedback-box.bad{background:var(--red-bg);color:#881337}
+.feedback-title{font-size:15px;font-weight:800}
+.feedback-link{font-size:13px;font-weight:700;color:inherit;text-decoration:underline;align-self:flex-start}
+
+.quiz-foot{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:4px}
+.ghost-link{
+  background:none;border:0;color:var(--muted);
+  font:700 14px "Plus Jakarta Sans",system-ui,sans-serif;
+  cursor:pointer;padding:8px 0;text-decoration:none;
+}
+
+/* Summary */
+.summary-hero{
+  background:var(--lav);
+  border-radius:21px;
+  padding:24px;
+  display:flex;
+  align-items:center;
+  gap:20px;
+}
+.missed-list{display:flex;flex-direction:column;gap:8px}
+.missed-item{
+  background:var(--bg);
+  border-radius:14px;
+  padding:14px 16px;
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+}
+.missed-q{font-size:14px;font-weight:700}
+.missed-a{font-size:13px;color:var(--green);font-weight:700}
+
+/* Curtain transition */
+#curtain{
+  position:fixed;
+  inset:0;
+  z-index:100;
+  background:var(--primary);
+  color:#FFFFFF;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  transform:translateY(101%);
+  pointer-events:none;
+  border-radius:50% 50% 0 0 / 96px 96px 0 0;
+}
+.cw{display:flex;flex-direction:column;align-items:center;gap:12px}
+.cw strong{font:700 28px "Fredoka",system-ui,sans-serif}
+.cbar{width:160px;height:6px;border-radius:999px;background:rgba(255,255,255,.25);overflow:hidden}
+.cbar i{display:block;height:100%;width:0%;background:#FDE047;border-radius:999px}
+
+/* Jelly Blob Animations */
+@keyframes jelly{0%,100%{transform:scale(1,1)}40%{transform:scale(1.04,.96)}70%{transform:scale(.97,1.03)}}
+@keyframes blink{0%,92%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
+.anim-jelly{animation:jelly 2.8s ease-in-out infinite;transform-origin:50px 85px}
+.eye-blink{animation:blink 4.2s infinite;transform-origin:center}
+
+.expr{display:none}
+[data-mood="idle"] .expr-idle{display:block}
+[data-mood="happy"] .expr-happy{display:block}
+[data-mood="oops"] .expr-oops{display:block}
+.hidden{display:none!important}
