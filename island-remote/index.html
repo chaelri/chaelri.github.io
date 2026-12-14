@@ -207,7 +207,12 @@ body.gemini{--o:#8AB4FF;background:radial-gradient(80% 40% at 50% 0%,rgba(138,18
 .note{font-size:12px;color:var(--t2)}
 .queued{align-self:flex-end;display:inline-flex;align-items:center;gap:8px;border:1px dashed rgba(255,255,255,.3);border-radius:14px;padding:6px 12px;color:var(--t2);max-width:85%;font-size:13px}
 .qimg{font-weight:700;font-size:11px;background:rgba(138,180,255,.22);color:#8AB4FF;padding:2px 7px;border-radius:7px;flex:none}
-.work{display:flex;align-items:center;gap:8px;font-family:Menlo,ui-monospace,monospace;font-size:13px;color:var(--o);min-height:32px;flex:none;white-space:nowrap;overflow:hidden}
+.work{display:flex;align-items:center;gap:8px;font-family:Menlo,ui-monospace,monospace;font-size:12px;color:var(--o);min-height:32px;flex:none;white-space:nowrap;overflow:hidden}
+.work.ag .spin{width:14px;height:14px;display:inline-flex;flex:none;animation:agBreath 1.8s ease-in-out infinite}
+.work.ag .spin svg{width:14px;height:14px}
+@keyframes agBreath{0%,100%{transform:scale(.9);opacity:.75}50%{transform:scale(1.12);opacity:1}}
+.shimmer{background:linear-gradient(90deg,#8AB4FF 0%,#d8ecff 45%,#8AB4FF 90%);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shim 2.2s linear infinite;font-weight:700}
+@keyframes shim{0%{background-position:100% 0}100%{background-position:-100% 0}}
 .shellBar{display:flex;align-items:center;gap:8px;font-family:Menlo,ui-monospace,monospace;font-size:13px;color:var(--t2);min-height:32px;flex:none;white-space:nowrap;width:100%;text-align:left}
 .shellBar .ch{font-size:12px;transition:transform .15s}.shellBar.open .ch{transform:rotate(90deg)}
 .shellJobs{flex:none;display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:13px;background:rgba(255,255,255,.08);font:13px Menlo,ui-monospace,monospace;max-height:40vh;overflow-y:auto;margin-bottom:8px}
@@ -948,7 +953,16 @@ function workLine() {
   const parts = [sec < 60 ? `${sec}s` : `${Math.floor(sec / 60)}m ${sec % 60}s`];
   const t = chat?.tokens || 0; if (t > 0) parts.push("↓ " + (t < 1000 ? t : (t / 1000).toFixed(1) + "k") + " tokens");
   const d = live.detail || ""; if (d) parts.push(d[0].toLowerCase() + d.slice(1));
-  $("workText").textContent = `${VERBS[Math.trunc(start) % VERBS.length]}… (${parts.join(" · ")})`;
+  const isGem = chatAgent(live) === "gemini";
+  const w = $("work"), sp = w.querySelector(".spin");
+  w.classList.toggle("ag", isGem);
+  if (isGem) {
+    if (!sp.dataset.ag) { sp.innerHTML = AG_SVG.gemini; sp.dataset.ag = "1"; }
+    $("workText").innerHTML = `<span class="shimmer">Reasoning…</span> <span style="color:#a1a4b0">(${esc(parts.join(" · "))})</span>`;
+  } else {
+    if (sp.dataset.ag) { sp.textContent = "✻"; delete sp.dataset.ag; }
+    $("workText").textContent = `${VERBS[Math.trunc(start) % VERBS.length]}… (${parts.join(" · ")})`;
+  }
 }
 setInterval(() => { if (view === "chat") workLine(); }, 1000);
 const gemSonnetSVG = (sz = 18) => `<span style="position:relative;display:inline-grid;place-items:center;width:${sz}px;height:${sz}px;flex:none">${AG_SVG.gemini.replace(/<svg /, `<svg style="width:${sz}px;height:${sz}px" `)}<span style="position:absolute;right:-4px;bottom:-3px;width:${Math.round(sz*0.6)}px;height:${Math.round(sz*0.6)}px;border-radius:50%;background:#000;color:#D97857;display:grid;place-items:center">${AG_SVG.claude.replace(/<svg /, `<svg style="width:${Math.round(sz*0.44)}px;height:${Math.round(sz*0.44)}px" `)}</span></span>`;

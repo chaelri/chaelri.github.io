@@ -2378,6 +2378,41 @@ struct Spinner: View {
     }
 }
 
+struct AntigravityWorkLine: View {
+    let verb: String
+    let note: String
+    var body: some View {
+        TimelineView(.animation) { time in
+            let t = time.date.timeIntervalSinceReferenceDate
+            let breath = 0.5 - 0.5 * cos(t * .pi * 2 / 1.8)
+            let sweep = CGFloat((t / 2.2).truncatingRemainder(dividingBy: 1.0))
+            HStack(spacing: 8) {
+                Image(nsImage: geminiLogo()).resizable().scaledToFit()
+                    .frame(width: 14, height: 14)
+                    .scaleEffect(0.9 + 0.22 * breath)
+                    .opacity(0.75 + 0.25 * breath)
+                Text(verb + "…")
+                    .fontWeight(.bold)
+                    .foregroundStyle(
+                        LinearGradient(
+                            stops: [
+                                .init(color: AgyCLI.tint, location: max(0, sweep - 0.35)),
+                                .init(color: Color(red: 0.85, green: 0.93, blue: 1.0), location: sweep),
+                                .init(color: AgyCLI.tint, location: min(1, sweep + 0.35))
+                            ],
+                            startPoint: .leading, endPoint: .trailing
+                        )
+                    )
+                    .fixedSize()
+                Text(note)
+                    .foregroundStyle(.white.opacity(0.6))
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+            }
+        }
+    }
+}
+
 struct ChatWindow: View {
     @ObservedObject var model: Coding
     let send: () -> Void
@@ -2934,13 +2969,20 @@ struct ChatView: View {
                 // As the terminal puts it: verb, then time, tokens and what it is on.
                 let turn = turnSoFar(session.transcript)
                 let seconds = max(0, Int(model.now.timeIntervalSince1970 - (turn.start ?? l.at)))
+                let isGemini = session.codex && model.externalChats.first(where: { $0.id == session.id })?.provider == 2
                 let verbs = ["Spelunking", "Churning", "Brewing", "Cogitating", "Baking", "Cooking", "Crunching", "Clauding"]
-                let verb = session.codex ? (model.codexInterrupted ? "Stopping" : "Thinking") : verbs[Int(turn.start ?? l.at) % verbs.count]
-                HStack(spacing: 8) {
-                    Spinner(size: 12, color: accent)
-                    Text(verb + "…").foregroundStyle(accent).fixedSize()
-                    Text(workingNote(seconds, turn.tokens, l.detail)).foregroundStyle(accent).lineLimit(1)
-                    Spacer(minLength: 0)
+                let verb = session.codex ? (model.codexInterrupted ? "Stopping" : (isGemini ? "Reasoning" : "Thinking")) : verbs[Int(turn.start ?? l.at) % verbs.count]
+                Group {
+                    if isGemini {
+                        AntigravityWorkLine(verb: verb, note: workingNote(seconds, turn.tokens, l.detail))
+                    } else {
+                        HStack(spacing: 8) {
+                            Spinner(size: 12, color: accent)
+                            Text(verb + "…").foregroundStyle(accent).fixedSize()
+                            Text(workingNote(seconds, turn.tokens, l.detail)).foregroundStyle(accent).lineLimit(1)
+                            Spacer(minLength: 0)
+                        }
+                    }
                 }
                 .font(term(12))
                 .frame(height: 20)
