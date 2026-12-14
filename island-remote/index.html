@@ -183,8 +183,21 @@ body.gemini{--o:#8AB4FF;background:#08080a}
 .dot{width:10px;height:10px;border-radius:50%;background:rgba(255,255,255,.3);flex:none}
 .dot.working{background:var(--o);animation:pulse 1.2s ease-in-out infinite}.dot.waiting{background:var(--y)}
 @keyframes pulse{50%{opacity:.35}}
-.fold{display:flex;align-items:center;gap:8px;color:var(--t2);font-size:12px;font-weight:700;padding:16px 0 8px;width:100%}
-.fold .ch{transition:transform .2s}.fold.open .ch{transform:rotate(90deg)}
+.fold{display:flex;align-items:center;gap:8px;color:var(--t2);font-size:12px;font-weight:700;padding:16px 0 8px;width:100%;text-align:left}
+.fold .ch{transition:transform .2s;margin-left:auto}.fold.open .ch{transform:rotate(90deg)}
+.fold .nextNote{color:var(--o);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.sched{display:flex;flex-direction:column;gap:8px;padding-bottom:16px}
+.srow{display:flex;align-items:baseline;gap:12px;padding:10px 14px;border-radius:13px;background:rgba(255,255,255,.06);font-size:14px}
+.srow.done{opacity:.42}
+.srow.now{background:rgba(48,209,88,.14)}
+.srow.next{background:rgba(255,159,10,.14)}
+.stime{width:68px;flex:none;font-size:12px;font-weight:700;color:var(--t2);font-variant-numeric:tabular-nums}
+.srow.now .stime{color:var(--g)}.srow.next .stime{color:var(--o)}
+.sbody{flex:1;min-width:0}
+.sbody b{display:block;font-weight:600;color:var(--t1)}
+.sbody i{display:block;font-style:normal;font-size:12px;color:var(--t2);margin-top:2px}
+.stag{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;flex:none}
+.srow.now .stag{color:var(--g)}.srow.next .stag{color:var(--o)}
 .empty{color:var(--t2);font-size:15px;padding:16px 0}
 /* chat */
 .rw{display:flex;flex-direction:column}
@@ -859,6 +872,33 @@ for (const pane of document.querySelectorAll(".peekPane")) {
 addEventListener("resize", drawCursor);
 $("peekRefresh").onclick = () => { if (view === "peek") send("peek", {force: true}); };
 
+const SCHED = [
+  [360, "6:00 AM", "Auto clock-in (HR Forte)", "Stay asleep"],
+  [420, "7:00 AM", "Open Teams", "Quick tap, rest until 8:00 AM"],
+  [480, "8:00 AM", "Wake + Devotion (20m)", "Water first, start the day with the Lord"],
+  [510, "8:30 AM", "Daily Dev Standup", ""],
+  [540, "9:00 AM", "Breakfast + Mentalist + Coffee", "With Lovey"],
+  [630, "10:30 AM", "Push-ups + Air Punches", "40 counter + 10 floor + L/R punches"],
+  [660, "11:00 AM", "AEM / Salesforce Standup", ""],
+  [720, "12:00 PM", "Lunch + Mentalist", "With Lovey · water, no Coke Zero"],
+  [870, "2:30 PM", "Prayer Time (10–15m)", "Separate from devotion · no coffee after 2 PM"],
+  [990, "4:30 PM", "Kettlebells + Lovey Sit-ups", "12kg biceps, 6kg triceps, V-raises, 12–16 sit-ups"],
+  [1080, "6:00 PM", "Dinner + Mentalist", "With Lovey"],
+  [1170, "7:30 PM", "Petit Planet + Wind Down", "With Lovey · screen-free buffer at 10:45 PM"],
+  [1395, "11:15 PM", "Night Prayer & Sleep (11:45)", "8h+ sleep before 8:00 AM"]
+];
+function schedParts() {
+  const now = new Date(), m = now.getHours() * 60 + now.getMinutes();
+  let cur = -1, nxt = -1;
+  for (let i = 0; i < SCHED.length; i++) {
+    if (SCHED[i][0] <= m) cur = i;
+    else if (nxt < 0) nxt = i;
+  }
+  const nextItem = nxt >= 0 ? SCHED[nxt] : SCHED[0];
+  const mins = nxt >= 0 ? nextItem[0] - m : (1440 - m) + nextItem[0];
+  const wait = mins < 60 ? `in ${mins}m` : `in ${Math.floor(mins / 60)}h ${mins % 60}m`;
+  return {cur, nxt: nxt >= 0 ? nxt : 0, nextItem, wait};
+}
 let shownList = "";
 function renderList() {
   show("vList"); syncActs();
@@ -874,14 +914,20 @@ function renderList() {
     // Swipe left to reveal End (kept open across the 10s re-render).
     html += `<div class="swipe" data-sw="${esc(c.id)}"><button class="endSw" data-endchat="${esc(c.id)}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>End</button><button class="card" data-open="${esc(c.id)}" style="${swOpen === c.id ? "width:calc(100% - 88px)" : ""}"><span class="mlogo ${chatAgent(c)}" aria-label="${chatAgent(c)}">${c.sonnet ? gemSonnetSVG(18) : AG_SVG[chatAgent(c)]}</span><span class="t"><b>${esc(c.name)}</b><i>${esc(detail)}</i></span></button></div>`;
   }
-  html += `<button class="fold ${showPast ? "open" : ""}" id="pastFold"><span>Past chats</span><span class="ch">›</span></button>`;
+  const sp = schedParts();
+  html += `<button class="fold ${showPast ? "open" : ""}" id="pastFold"><span>Calendar schedule</span><span class="nextNote">Next: ${esc(sp.nextItem[1])} ${esc(sp.nextItem[2])} (${esc(sp.wait)})</span><span class="ch">›</span></button>`;
   if (showPast) {
-    const picks = box.past?.agent === "all" ? box.past.picks : null;
-    if (!picks) html += syncHTML("Loading past chats from your Mac");
-    for (const p of picks || []) html += `<button class="card past" data-resume="${esc(p.id)}" data-folder="${esc(p.folder)}" data-agent="${esc(p.agent || "claude")}"><span class="mlogo ${esc(p.agent || "claude")}">${p.sonnet ? gemSonnetSVG(18) : AG_SVG[p.agent || "claude"]}</span><span class="t"><b>${esc(p.title)}</b><i>${esc(p.detail)}</i></span></button>`;
+    html += '<div class="sched">';
+    SCHED.forEach(([mins, time, what, detail], i) => {
+      const cls = i === sp.cur ? "now" : i === sp.nxt ? "next" : i < sp.cur ? "done" : "";
+      const tag = i === sp.cur ? "Now" : i === sp.nxt ? sp.wait : "";
+      html += `<div class="srow ${cls}"><span class="stime">${esc(time)}</span><span class="sbody"><b>${esc(what)}</b>${detail ? `<i>${esc(detail)}</i>` : ""}</span>${tag ? `<span class="stag">${esc(tag)}</span>` : ""}</div>`;
+    });
+    html += "</div>";
   }
   if (shownList !== html) list.innerHTML = shownList = html;   // unchanged list keeps its animations running
 }
+setInterval(() => { if (view === "list") renderList(); }, 30000);
 
 let shownChat = "";
 function renderChat() {
@@ -1159,7 +1205,7 @@ document.addEventListener("click", e => {
     showPast = false; render();
   }
   else if (t.id === "nudgeOn") { $("notify").onclick().then(() => { const i = $("nudgeInfo"); if (i) i.textContent = $("notifyInfo").textContent; }); }
-  else if (t.id === "pastFold") { showPast = !showPast; if (showPast) { box.past = null; send("past", {agent: "all"}); } render(); }
+  else if (t.id === "pastFold") { showPast = !showPast; render(); }
   else if (t.dataset.ask && t.dataset.pick) {
     const a = (box.state.asks || []).find(a => a.id === t.dataset.ask); if (!a) return;
     picked[a.id] = {...(picked[a.id] || {}), [t.dataset.q]: t.dataset.pick};
