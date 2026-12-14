@@ -184,7 +184,7 @@ body.gemini{--o:#8AB4FF;background:#08080a}
 .dot.working{background:var(--o);animation:pulse 1.2s ease-in-out infinite}.dot.waiting{background:var(--y)}
 @keyframes pulse{50%{opacity:.35}}
 .fold{display:flex;align-items:center;gap:8px;color:var(--t2);font-size:12px;font-weight:700;padding:16px 0 8px;width:100%;text-align:left}
-.fold .ch{transition:transform .2s;margin-left:4px}.fold.open .ch{transform:rotate(90deg)}
+.fold .ch{display:inline-flex;align-items:center;margin-left:4px;transform:rotate(-90deg);transition:transform .2s}.fold.open .ch{transform:rotate(0deg)}
 .sched{display:flex;flex-direction:column;gap:4px;padding-bottom:16px}
 .srow{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:13px;font-size:13px}
 .srow.done{opacity:.42}
@@ -913,7 +913,7 @@ function renderList() {
     html += `<div class="swipe" data-sw="${esc(c.id)}"><button class="endSw" data-endchat="${esc(c.id)}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>End</button><button class="card" data-open="${esc(c.id)}" style="${swOpen === c.id ? "width:calc(100% - 88px)" : ""}"><span class="mlogo ${chatAgent(c)}" aria-label="${chatAgent(c)}">${c.sonnet ? gemSonnetSVG(18) : AG_SVG[chatAgent(c)]}</span><span class="t"><b>${esc(c.name)}</b><i>${esc(detail)}</i></span></button></div>`;
   }
   const sp = schedParts();
-  html += `<button class="fold ${showPast ? "open" : ""}" id="pastFold"><span>Calendar schedule</span><span class="ch">›</span></button>`;
+  html += `<button class="fold ${showPast ? "open" : ""}" id="pastFold"><span>Calendar schedule</span><span class="ch"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></span></button>`;
   if (showPast) {
     html += '<div class="sched">';
     SCHED.forEach(([mins, time, what, detail], i) => {
