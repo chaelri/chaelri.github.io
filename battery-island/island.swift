@@ -6621,15 +6621,49 @@ struct BatteryLogSheet: View {
                     label("Lid closed")
                     if b.sessions.isEmpty { line("No closed-lid sessions yet.", true) }
                     ForEach(Array(b.sessions.enumerated()), id: \.offset) { _, s in
-                        VStack(alignment: .leading, spacing: 4) {
-                            line("\(Self.clock(s.t0)) · \(Self.span(s.t1 - s.t0)) · \(s.p0)% to \(s.p1)% · \(String(format: "%.1f", s.avgW)) W")
-                            if !s.busy.isEmpty { line("Busiest: " + s.busy.joined(separator: ", "), true) }
-                            if !s.hold.isEmpty { line("Holding awake: " + s.hold.joined(separator: ", "), true) }
+                        HStack(alignment: .top, spacing: 12) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("\(s.p0)% → \(s.p1)% · \(Self.span(s.t1 - s.t0))")
+                                    .font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                                let detail = [s.busy.isEmpty ? nil : s.busy.joined(separator: ", "),
+                                              s.hold.isEmpty ? nil : s.hold.joined(separator: ", ")].compactMap { $0 }.joined(separator: " · ")
+                                if !detail.isEmpty {
+                                    Text(detail).font(.system(size: 11, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.6))
+                                }
+                            }
+                            Spacer(minLength: 0)
+                            VStack(alignment: .trailing, spacing: 2) {
+                                Text(String(format: "%.1f W", s.avgW)).font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(.white).monospacedDigit()
+                                Text(Self.clock(s.t0)).font(.system(size: 11, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.55))
+                            }
                         }
+                        .padding(12)
+                        .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.06)))
                     }
                     label("Changes")
-                    ForEach(Array(b.events.enumerated()), id: \.offset) { _, e in
-                        line("\(Self.clock(e.t)) · \(e.pct)% · \(e.why)" + (e.w.map { String(format: " · %+.1f W", $0) } ?? "") + (e.top.isEmpty ? "" : " · \(e.top)"), true)
+                    VStack(spacing: 8) {
+                        ForEach(Array(b.events.enumerated()), id: \.offset) { _, e in
+                            let what = e.why.prefix(1).uppercased() + e.why.dropFirst()
+                            let sub = Self.clock(e.t) + (e.top.isEmpty ? "" : " · \(e.top)")
+                            HStack(spacing: 12) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(what).font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(.white).lineLimit(1)
+                                    Text(sub).font(.system(size: 11, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
+                                }
+                                Spacer(minLength: 0)
+                                VStack(alignment: .trailing, spacing: 2) {
+                                    Text("\(e.pct)%").font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(.white).monospacedDigit()
+                                    if let w = e.w {
+                                        Text(String(format: "%+.1f W", w))
+                                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                                            .foregroundStyle(w > 0 ? claudeOrange : Color(red: 0.37, green: 0.83, blue: 0.54))
+                                            .monospacedDigit()
+                                    }
+                                }
+                            }
+                            .padding(12)
+                            .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.05)))
+                        }
                     }
                 }
                 .padding(24).frame(maxWidth: .infinity, alignment: .leading)
