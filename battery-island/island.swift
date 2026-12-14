@@ -6565,7 +6565,10 @@ extension CodingDelegate {
         let busy = m.codexStarted != nil || m.live.contains { $0.state != "idle" || ($0.shells ?? 0) > 0 } || !m.asks.isEmpty
         if m.listenerRequested && !busy && !m.listenerClosedApps {
             m.listenerClosedApps = true
+            let isWeekday = !Calendar.current.isDateInWeekend(Date())
             for app in NSWorkspace.shared.runningApplications where app.activationPolicy == .regular && app.processIdentifier != getpid() {
+                // Keep Microsoft Teams alive on weekdays so work chats stay reachable.
+                if isWeekday && app.bundleIdentifier?.hasPrefix("com.microsoft.teams") == true { continue }
                 _ = app.terminate()
             }
         }
