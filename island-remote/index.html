@@ -89,8 +89,10 @@ html{-webkit-text-size-adjust:100%}
 .list{display:flex;flex-direction:column;gap:8px}
 /* chats home: the Mac is the main thing, chats under it (one scroll) */
 .home{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:16px;padding:16px 0 24px}
-.hero{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
-.heroMac{display:block;padding:8px 0 0}
+.hero{display:flex;flex-direction:column;gap:8px;position:relative}
+.heroSplit{display:flex;align-items:center;gap:16px;width:100%;padding:8px 36px 4px 0;text-align:left}
+.heroMac{display:block;padding:0;flex:none}
+.heroInfo{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-width:0;flex:1}
 .mname{font-size:24px;font-weight:700;line-height:1.1}
 .msub{font-size:12px;color:var(--t2);display:flex;align-items:center;gap:8px}
 .msub i.ok{background:var(--g)}.msub i.warn{background:var(--y)}
@@ -116,7 +118,7 @@ body.gemini{--o:#8AB4FF;background:radial-gradient(80% 40% at 50% 0%,rgba(138,18
 .agentPill .ic{width:18px;height:18px;display:grid;place-items:center;flex:none}
 .agentPill .ic svg{width:18px;height:18px}
 .agentPill .chev{opacity:.6;font-size:12px}
-.agentSub{font-size:12px;color:var(--t2);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.heroInfo .agentSub{text-align:left;max-width:100%}
 .agentSw{display:flex;gap:4px;padding:4px;border-radius:13px;background:rgba(255,255,255,.08);margin-top:8px}
 .agentSw button{height:36px;padding:0 16px;border-radius:9px;display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;color:var(--t2)}
 .agentSw button.on{background:rgba(255,255,255,.16);color:#fff}
@@ -141,7 +143,7 @@ body.gemini{--o:#8AB4FF;background:radial-gradient(80% 40% at 50% 0%,rgba(138,18
 .lidToast .lap .lid i{background:#D97857}   /* the announcement screen is fully lit, not a 35% tint */
 .lap .base{position:absolute;left:10px;top:91px;width:100px;height:7.5px;border-radius:4px;background:#fff}
 .heroMac.warn .lap .lid i{visibility:hidden}
-#heroMac{display:block;width:72px;height:72px}
+#heroMac{display:block;width:128px;height:128px}
 .st svg.bat{display:block;width:40px;height:20px;overflow:visible}
 .introMac{position:fixed;z-index:30;pointer-events:none}
 .introBloom{position:fixed;z-index:29;left:50%;top:45%;width:480px;height:480px;margin:-240px 0 0 -240px;border-radius:50%;pointer-events:none;
@@ -382,11 +384,16 @@ body.gemini{--o:#8AB4FF;background:radial-gradient(80% 40% at 50% 0%,rgba(138,18
   <div class="home" id="home">
     <div class="hero">
       <button class="heroPeek" id="peekQuick" aria-label="Screen Peek"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M12 15l5 6H7z" fill="currentColor"/></svg></button>
-      <button class="heroMac" id="macPill" aria-label="Mac"><span id="heroMac"></span></button>
-      <div class="mname" id="macName">MacBook Pro</div>
-      <div class="msub"><i id="macDot"></i><span id="macSub"></span></div>
-      <button class="lidMode hide" id="lidModeButton"></button>
-      <div class="agentRow"><button class="agentPill" id="agentPill" aria-label="Switch agent"><span class="ic"></span><b></b><span class="chev">▾</span></button><span class="agentSub" id="agentSub"></span></div>
+      <div class="heroSplit">
+        <button class="heroMac" id="macPill" aria-label="Mac"><span id="heroMac"></span></button>
+        <div class="heroInfo">
+          <div class="mname" id="macName">MacBook Pro</div>
+          <div class="msub"><i id="macDot"></i><span id="macSub"></span></div>
+          <button class="lidMode hide" id="lidModeButton"></button>
+          <button class="agentPill" id="agentPill" aria-label="Switch agent"><span class="ic"></span><b></b><span class="chev">▾</span></button>
+          <span class="agentSub" id="agentSub"></span>
+        </div>
+      </div>
     </div>
     <p class="offNote hide" id="offNote"></p>
     <div class="stats" id="stats"></div>
@@ -1008,37 +1015,36 @@ function setLid(w, shut, anim = true) {
     return lid.animate([{transform: down}, {transform: "translateY(2.5px) " + down}, {transform: down}], {duration: 240, easing: "ease-out", ...f}).finished;
   });
 }
-$("heroMac").innerHTML = macHTML(72);
-// Intro on app open: the laptop appears open and lit in the middle; if the Mac's lid is closed the lid folds down,
-// then it settles into the chats-page laptop and the rest rises in. It never opens and then closes.
+$("heroMac").innerHTML = macHTML(128);
+// Intro on app open (I1 · Lid Flip & Glide): plain Mac flips open in the center, then glides into the S2 Split Cockpit hero.
 async function intro() {
   const target = $("heroMac"), home = $("home");
-  const pieces = [...home.querySelectorAll(".hero > :not(.heroMac)"), ...[...home.children].filter(e => !e.classList.contains("hero"))];
+  const pieces = [...home.querySelectorAll(".heroPeek, .heroInfo > *"), ...[...home.children].filter(e => !e.classList.contains("hero"))];
   target.style.opacity = 0; pieces.forEach(p => p.style.opacity = 0);
-  const W = 160, ov = document.createElement("span"), bloom = document.createElement("div");
-  ov.className = "introMac"; ov.innerHTML = macHTML(W); bloom.className = "introBloom";
-  const L = (innerWidth - W) / 2, T = innerHeight * .45 - W / 2;
+  const W = 170, ov = document.createElement("span");
+  ov.className = "introMac"; ov.innerHTML = macHTML(W);
+  const L = (innerWidth - W) / 2, T = innerHeight * .42 - W / 2;
   ov.style.left = L + "px"; ov.style.top = T + "px";
-  const scr = ov.querySelector(".lid i");
-  scr.style.opacity = 0;
-  document.body.append(bloom, ov);
+  document.body.append(ov);
   const f = {fill: "forwards"}, wait = ms => new Promise(r => setTimeout(r, ms));
-  await ov.animate([{opacity: 0, transform: "translateY(16px)"}, {opacity: 1, transform: "none"}], {duration: 400, easing: "ease-out", ...f}).finished;
-  scr.animate([{opacity: 0}, {opacity: 1}], {duration: 500, ...f});
-  bloom.animate([{opacity: 0, transform: "scale(.6)"}, {opacity: 1, transform: "scale(1)"}], {duration: 600, easing: "ease-out", ...f});
-  await wait(700);
-  bloom.animate([{opacity: 1}, {opacity: 0}], {duration: 600, ...f});
-  if ($("macPill").classList.contains("closed")) {
-    scr.style.opacity = ""; scr.getAnimations().forEach(x => x.cancel());
+  const lid = ov.querySelector(".lid");
+  const closed = $("macPill").classList.contains("closed");
+  if (closed) {
+    await ov.animate([{opacity: 0, transform: "translateY(16px)"}, {opacity: 1, transform: "none"}], {duration: 320, easing: "ease-out", ...f}).finished;
     await setLid(ov.firstChild, true);
-    await wait(250);
-    target.style.opacity = ""; ov.remove(); bloom.remove(); pieces.forEach(p => p.style.opacity = "");
+    await wait(200);
+    target.style.opacity = ""; ov.remove(); pieces.forEach(p => p.style.opacity = "");
     offerLidChoice(); return;
   }
-  const t = target.getBoundingClientRect(), dx = t.left + t.width / 2 - innerWidth / 2, dy = t.top + t.height / 2 - innerHeight * .45;
-  await ov.animate([{transform: "none"}, {transform: `translate(${dx}px,${dy}px) scale(${t.width / W})`}], {duration: 700, easing: "cubic-bezier(.7,0,.2,1)", ...f}).finished;
-  target.style.opacity = ""; ov.remove(); bloom.remove();
-  pieces.forEach((p, i) => p.animate([{opacity: 0, transform: "translateY(16px)"}, {opacity: 1, transform: "none"}], {duration: 500, delay: i * 60, easing: "cubic-bezier(.2,.8,.2,1)"}).finished.then(() => p.style.opacity = ""));
+  await Promise.all([
+    ov.animate([{opacity: 0}, {opacity: 1}], {duration: 220, easing: "ease-out", ...f}).finished,
+    lid.animate([{transform: "rotateX(-78deg)"}, {transform: "rotateX(0deg)"}], {duration: 480, easing: "cubic-bezier(.2,.9,.3,1)", ...f}).finished
+  ]);
+  await wait(80);
+  const t = target.getBoundingClientRect(), dx = t.left + t.width / 2 - (L + W / 2), dy = t.top + t.height / 2 - (T + W / 2);
+  await ov.animate([{transform: "none"}, {transform: `translate(${dx}px,${dy}px) scale(${t.width / W})`}], {duration: 540, easing: "cubic-bezier(.7,0,.2,1)", ...f}).finished;
+  target.style.opacity = ""; ov.remove();
+  pieces.forEach((p, i) => p.animate([{opacity: 0, transform: "translateY(14px)"}, {opacity: 1, transform: "none"}], {duration: 400, delay: i * 60, easing: "cubic-bezier(.2,.8,.2,1)"}).finished.then(() => p.style.opacity = ""));
   offerLidChoice();
 }
 
