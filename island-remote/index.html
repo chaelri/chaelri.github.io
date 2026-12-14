@@ -19,8 +19,7 @@
 .home,.msgs,.shellJobs{scrollbar-width:none}
 .home::-webkit-scrollbar,.msgs::-webkit-scrollbar,.shellJobs::-webkit-scrollbar{display:none}
 html,body{height:100%;background:#08080a}
-body{font:400 16px/1.4 ui-rounded,-apple-system,system-ui,sans-serif;color:#fff;overflow:hidden;
-  background:radial-gradient(80% 40% at 50% 0%,rgba(217,120,87,.14),transparent 70%),#08080a}
+body{font:400 16px/1.4 ui-rounded,-apple-system,system-ui,sans-serif;color:#fff;overflow:hidden;background:#08080a}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .screen{position:fixed;left:0;right:0;top:var(--vt,0px);height:var(--vh,100%);display:flex;flex-direction:column;padding:calc(var(--st) + 8px) calc(var(--sr) + 16px) max(8px, calc(var(--sb) - 16px)) calc(var(--sl) + 16px)}
 body.kb .screen{padding-bottom:8px}
@@ -110,8 +109,8 @@ html{-webkit-text-size-adjust:100%}
 .plus:disabled{opacity:.4}
 .wr{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--t2)}.wr em{font-style:normal;width:32px}.wr .bar{display:block;flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,.14);overflow:hidden}.wr .bar i{display:block;height:100%;border-radius:2px}.wr b{color:#fff;width:32px;text-align:right}.wr u{text-decoration:none;width:56px;text-align:right}
 /* Claude and Codex are two separate homes; the switch wipes the screen into the other one */
-body.codex{--o:#7DB5FF;background:radial-gradient(80% 40% at 50% 0%,rgba(125,181,255,.14),transparent 70%),#08080a}
-body.gemini{--o:#8AB4FF;background:radial-gradient(80% 40% at 50% 0%,rgba(138,180,255,.14),transparent 70%),#08080a}
+body.codex{--o:#7DB5FF;background:#08080a}
+body.gemini{--o:#8AB4FF;background:#08080a}
 .acts.gem #peekQuick{grid-column:1/-1}
 .act.sec{background:none;border:1px solid rgba(255,255,255,.3);color:#fff}
 .agentRow{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;margin-top:8px}
