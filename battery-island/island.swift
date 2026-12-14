@@ -2864,34 +2864,75 @@ struct Sidebar: View {
                             open(ext.chat)
                         }
                     }
-                    if !lists.past.isEmpty {
-                        Button { lists.showPast.toggle(); lists.allPast = false } label: {
-                            HStack(spacing: 8) {
-                                Text("Past chats")
-                                Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold))
-                                    .rotationEffect(.degrees(lists.showPast ? 90 : 0))
-                                Spacer(minLength: 0)
-                            }
-                            .font(.system(size: 11, weight: .bold, design: .rounded))
-                            .foregroundStyle(.white.opacity(0.6))
-                            .padding(.horizontal, 12).padding(.top, 16).padding(.bottom, 4)
-                            .contentShape(Rectangle())
+                    Button { lists.showPast.toggle() } label: {
+                        HStack(spacing: 6) {
+                            Text("Calendar schedule")
+                            Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold))
+                                .rotationEffect(.degrees(lists.showPast ? 90 : 0))
+                            Spacer(minLength: 0)
                         }
-                        .buttonStyle(.plain)
-                        if lists.showPast {
-                            ForEach(lists.allPast ? lists.past : Array(lists.past.prefix(5))) { pick in
-                                row(id: pick.id, title: pick.title, detail: pick.detail, selected: false, provider: pick.provider, sonnet: pick.sonnet) {
-                                    if pick.provider != 0 { resumeExternal(pick) }
-                                    else { start(pick.folder, pick.resume) }
+                        .font(.system(size: 11, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.6))
+                        .padding(.horizontal, 12).padding(.top, 16).padding(.bottom, 4)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    if lists.showPast {
+                        TimelineView(.periodic(from: .now, by: 30)) { ctx in
+                            let c = Calendar.current.dateComponents([.hour, .minute], from: ctx.date)
+                            let nowM = (c.hour ?? 0) * 60 + (c.minute ?? 0)
+                            let items: [(Int, String, String)] = [
+                                (360, "6:00 AM", "Auto clock-in (HR Forte)"),
+                                (420, "7:00 AM", "Open Teams"),
+                                (480, "8:00 AM", "Wake + Devotion (20m)"),
+                                (510, "8:30 AM", "Daily Dev Standup"),
+                                (540, "9:00 AM", "Breakfast + Mentalist + Coffee"),
+                                (630, "10:30 AM", "Push-ups + Air Punches"),
+                                (660, "11:00 AM", "AEM / Salesforce Standup"),
+                                (720, "12:00 PM", "Lunch + Mentalist"),
+                                (870, "2:30 PM", "Prayer Time (10–15m)"),
+                                (990, "4:30 PM", "Kettlebells + Lovey Sit-ups"),
+                                (1080, "6:00 PM", "Dinner + Mentalist"),
+                                (1170, "7:30 PM", "Petit Planet + Wind Down"),
+                                (1395, "11:15 PM", "Night Prayer & Sleep (11:45)")
+                            ]
+                            let curIdx = items.lastIndex(where: { $0.0 <= nowM }) ?? -1
+                            let nxtIdx = items.firstIndex(where: { $0.0 > nowM }) ?? 0
+                            let diff = items[nxtIdx].0 > nowM ? items[nxtIdx].0 - nowM : (1440 - nowM) + items[nxtIdx].0
+                            let waitText = diff < 60 ? "\(diff)m" : "\(diff / 60)h \(diff % 60)m"
+                            VStack(spacing: 4) {
+                                ForEach(Array(items.enumerated()), id: \.offset) { i, item in
+                                    let isNow = i == curIdx
+                                    let isNext = i == nxtIdx
+                                    let isDone = i < curIdx
+                                    HStack(spacing: 8) {
+                                        Text(item.1)
+                                            .font(.system(size: 11, weight: .semibold, design: .rounded).monospacedDigit())
+                                            .foregroundStyle(isNow ? .white : .white.opacity(0.6))
+                                            .frame(width: 54, alignment: .leading)
+                                        Text(item.2)
+                                            .font(.system(size: 12, weight: .semibold, design: .rounded))
+                                            .foregroundStyle(.white)
+                                            .lineLimit(1)
+                                            .truncationMode(.tail)
+                                        Spacer(minLength: 4)
+                                        if isNow {
+                                            Text("Now")
+                                                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                                                .foregroundStyle(Color(red: 48/255, green: 209/255, blue: 88/255))
+                                        } else if isNext {
+                                            Text(waitText)
+                                                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                                                .foregroundStyle(.white.opacity(0.6))
+                                        }
+                                    }
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 6)
+                                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(isNow ? .white.opacity(0.12) : .clear))
+                                    .opacity(isDone ? 0.42 : 1)
                                 }
                             }
-                            if !lists.allPast && lists.past.count > 5 {
-                                Button("Show more") { lists.allPast = true }
-                                    .buttonStyle(.plain)
-                                    .font(.system(size: 11, weight: .bold, design: .rounded))
-                                    .foregroundStyle(claudeOrange)
-                                    .padding(.horizontal, 12).frame(height: 24)
-                            }
+                            .padding(.horizontal, 4)
                         }
                     }
                 }

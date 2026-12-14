@@ -184,20 +184,18 @@ body.gemini{--o:#8AB4FF;background:#08080a}
 .dot.working{background:var(--o);animation:pulse 1.2s ease-in-out infinite}.dot.waiting{background:var(--y)}
 @keyframes pulse{50%{opacity:.35}}
 .fold{display:flex;align-items:center;gap:8px;color:var(--t2);font-size:12px;font-weight:700;padding:16px 0 8px;width:100%;text-align:left}
-.fold .ch{transition:transform .2s;margin-left:auto}.fold.open .ch{transform:rotate(90deg)}
-.fold .nextNote{color:var(--o);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.sched{display:flex;flex-direction:column;gap:8px;padding-bottom:16px}
-.srow{display:flex;align-items:baseline;gap:12px;padding:10px 14px;border-radius:13px;background:rgba(255,255,255,.06);font-size:14px}
+.fold .ch{transition:transform .2s;margin-left:4px}.fold.open .ch{transform:rotate(90deg)}
+.sched{display:flex;flex-direction:column;gap:4px;padding-bottom:16px}
+.srow{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:13px;font-size:13px}
 .srow.done{opacity:.42}
-.srow.now{background:rgba(48,209,88,.14)}
-.srow.next{background:rgba(255,159,10,.14)}
-.stime{width:68px;flex:none;font-size:12px;font-weight:700;color:var(--t2);font-variant-numeric:tabular-nums}
-.srow.now .stime{color:var(--g)}.srow.next .stime{color:var(--o)}
+.srow.now{background:rgba(255,255,255,.12)}
+.stime{width:64px;flex:none;white-space:nowrap;font-size:12px;font-weight:600;color:var(--t2);font-variant-numeric:tabular-nums}
+.srow.now .stime{color:var(--t1)}
 .sbody{flex:1;min-width:0}
-.sbody b{display:block;font-weight:600;color:var(--t1)}
-.sbody i{display:block;font-style:normal;font-size:12px;color:var(--t2);margin-top:2px}
-.stag{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;flex:none}
-.srow.now .stag{color:var(--g)}.srow.next .stag{color:var(--o)}
+.sbody b{display:block;font-weight:600;color:var(--t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sbody i{display:block;font-style:normal;font-size:12px;color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stag{font-size:12px;font-weight:600;color:var(--t2);flex:none;white-space:nowrap}
+.srow.now .stag{color:var(--g)}
 .empty{color:var(--t2);font-size:15px;padding:16px 0}
 /* chat */
 .rw{display:flex;flex-direction:column}
@@ -915,12 +913,12 @@ function renderList() {
     html += `<div class="swipe" data-sw="${esc(c.id)}"><button class="endSw" data-endchat="${esc(c.id)}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>End</button><button class="card" data-open="${esc(c.id)}" style="${swOpen === c.id ? "width:calc(100% - 88px)" : ""}"><span class="mlogo ${chatAgent(c)}" aria-label="${chatAgent(c)}">${c.sonnet ? gemSonnetSVG(18) : AG_SVG[chatAgent(c)]}</span><span class="t"><b>${esc(c.name)}</b><i>${esc(detail)}</i></span></button></div>`;
   }
   const sp = schedParts();
-  html += `<button class="fold ${showPast ? "open" : ""}" id="pastFold"><span>Calendar schedule</span><span class="nextNote">Next: ${esc(sp.nextItem[1])} ${esc(sp.nextItem[2])} (${esc(sp.wait)})</span><span class="ch">›</span></button>`;
+  html += `<button class="fold ${showPast ? "open" : ""}" id="pastFold"><span>Calendar schedule</span><span class="ch">›</span></button>`;
   if (showPast) {
     html += '<div class="sched">';
     SCHED.forEach(([mins, time, what, detail], i) => {
-      const cls = i === sp.cur ? "now" : i === sp.nxt ? "next" : i < sp.cur ? "done" : "";
-      const tag = i === sp.cur ? "Now" : i === sp.nxt ? sp.wait : "";
+      const cls = i === sp.cur ? "now" : i < sp.cur ? "done" : "";
+      const tag = i === sp.cur ? "Now" : i === sp.nxt ? sp.wait.replace(/^in /, "") : "";
       html += `<div class="srow ${cls}"><span class="stime">${esc(time)}</span><span class="sbody"><b>${esc(what)}</b>${detail ? `<i>${esc(detail)}</i>` : ""}</span>${tag ? `<span class="stag">${esc(tag)}</span>` : ""}</div>`;
     });
     html += "</div>";
