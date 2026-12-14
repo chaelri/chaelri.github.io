@@ -188,21 +188,21 @@ body.gemini{--o:#8AB4FF;background:#08080a}
 .dot{width:10px;height:10px;border-radius:50%;background:rgba(255,255,255,.3);flex:none}
 .dot.working{background:var(--o);animation:pulse 1.2s ease-in-out infinite}.dot.waiting{background:var(--y)}
 @keyframes pulse{50%{opacity:.35}}
-.schedLbl{color:var(--t2);font-size:12px;font-weight:700;padding:16px 0 8px}
+.schedLbl{color:var(--t2);font-size:12px;font-weight:700;padding:16px 0 4px}
 .sched{display:flex;flex-direction:column;gap:8px;padding-bottom:16px}
-.spot{background:rgba(255,255,255,.12);border-radius:13px;padding:12px 14px;display:flex;align-items:center;gap:10px}
+.spot{background:rgba(255,255,255,.12);border-radius:13px;padding:12px 16px;min-height:60px;display:flex;align-items:center;gap:12px}
 .stime{width:64px;flex:none;white-space:nowrap;font-size:12px;font-weight:700;color:var(--t2);font-variant-numeric:tabular-nums}
-.spot.now .stime{color:#fff}
-.spot.next .stime{color:var(--o)}
+.spot.isNow .stime{color:#fff}
+.spot.isNext .stime{color:rgba(255,255,255,.72)}
 .sbody{flex:1;min-width:0}
 .sbody b{display:block;font-size:15px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sbody i{display:block;font-style:normal;font-size:12px;color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
-.spotTag{font-size:12px;font-weight:700;padding:4px 8px;border-radius:8px;flex:none;white-space:nowrap}
-.spotTag.now{background:rgba(48,209,88,.18);color:var(--g)}
-.spotTag.next{background:rgba(255,159,10,.18);color:var(--o)}
-.restList{display:flex;flex-direction:column;gap:2px;padding:2px 4px}
-.rrow{display:flex;align-items:center;gap:10px;padding:6px 6px;font-size:13px;color:var(--t2)}
-.rrow b{color:#fff;font-weight:600;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spotTag{font-size:12px;font-weight:700;padding:4px 10px;border-radius:8px;flex:none;white-space:nowrap}
+.spotTag.isNow{background:rgba(48,209,88,.18);color:#30d158}
+.spotTag.isNext{background:rgba(255,255,255,.12);color:rgba(255,255,255,.85)}
+.restList{display:flex;flex-direction:column;gap:4px;padding:4px 16px}
+.rrow{display:flex;align-items:center;gap:12px;padding:4px 0;font-size:13px;color:var(--t2)}
+.rrow b{color:rgba(255,255,255,.88);font-weight:600;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .empty{color:var(--t2);font-size:15px;padding:16px 0}
 /* chat */
 .rw{display:flex;flex-direction:column}
@@ -930,11 +930,11 @@ function renderList() {
   html += '<div class="schedLbl">Today\'s schedule</div><div class="sched">';
   if (sp.cur >= 0) {
     const [, time, what, detail] = SCHED[sp.cur];
-    html += `<div class="spot now"><span class="stime">${esc(time)}</span><span class="sbody"><b>${esc(what)}</b>${detail ? `<i>${esc(detail)}</i>` : ""}</span><span class="spotTag now">Now</span></div>`;
+    html += `<div class="spot isNow"><span class="stime">${esc(time)}</span><span class="sbody"><b>${esc(what)}</b>${detail ? `<i>${esc(detail)}</i>` : ""}</span><span class="spotTag isNow">Now</span></div>`;
   }
   {
     const [, time, what, detail] = sp.nextItem;
-    html += `<div class="spot next"><span class="stime">${esc(time)}</span><span class="sbody"><b>${esc(what)}</b>${detail ? `<i>${esc(detail)}</i>` : ""}</span><span class="spotTag next">${esc(sp.wait)}</span></div>`;
+    html += `<div class="spot isNext"><span class="stime">${esc(time)}</span><span class="sbody"><b>${esc(what)}</b>${detail ? `<i>${esc(detail)}</i>` : ""}</span><span class="spotTag isNext">${esc(sp.wait)}</span></div>`;
   }
   const rest = SCHED.filter((_, i) => i > sp.nxt);
   if (rest.length) {
