@@ -2810,23 +2810,24 @@ struct Sidebar: View {
             HStack(spacing: 8) {
                 Text("Chats").font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(.white)
                 Spacer(minLength: 0)
-                if model.teamsBadge > 0 {
-                    Button { TeamsWatcher.openTeams() } label: {
-                        HStack(spacing: 4) {
-                            if let ic = TeamsWatcher.icon {
-                                Image(nsImage: ic).resizable().interpolation(.high).frame(width: 14, height: 14)
-                            } else {
-                                Circle().fill(Color(red: 0.48, green: 0.51, blue: 0.92)).frame(width: 7, height: 7)
-                            }
+                Button { TeamsWatcher.openTeams() } label: {
+                    HStack(spacing: 4) {
+                        if let ic = TeamsWatcher.icon {
+                            Image(nsImage: ic).resizable().interpolation(.high).frame(width: 14, height: 14)
+                                .opacity(model.teamsBadge > 0 ? 1 : 0.65)
+                        } else {
+                            Circle().fill(Color(red: 0.48, green: 0.51, blue: 0.92)).frame(width: 7, height: 7)
+                        }
+                        if model.teamsBadge > 0 {
                             Text("\(model.teamsBadge)").font(.system(size: 11, weight: .bold, design: .rounded)).foregroundStyle(.white)
                         }
-                        .padding(.horizontal, 6).frame(height: 22)
-                        .background(Capsule().fill(Color(red: 0.48, green: 0.51, blue: 0.92).opacity(0.24)))
                     }
-                    .buttonStyle(.plain)
-                    .help(model.teamsChats.isEmpty ? "Microsoft Teams (\(model.teamsBadge) unread)" : "Teams: " + model.teamsChats.joined(separator: ", "))
-                    .accessibilityLabel("Teams unread")
+                    .padding(.horizontal, model.teamsBadge > 0 ? 6 : 5).frame(height: 22)
+                    .background(Capsule().fill(model.teamsBadge > 0 ? Color(red: 0.48, green: 0.51, blue: 0.92).opacity(0.24) : .white.opacity(0.10)))
                 }
+                .buttonStyle(.plain)
+                .help(model.teamsBadge == 0 ? "Microsoft Teams (no unread)" : model.teamsChats.isEmpty ? "Microsoft Teams (\(model.teamsBadge) unread)" : "Teams: " + model.teamsChats.joined(separator: ", "))
+                .accessibilityLabel("Microsoft Teams")
                 Button { model.showBatLog = true } label: {
                     ZStack(alignment: .bottomTrailing) {
                         Image(systemName: "battery.75percent").font(.system(size: 14, weight: .bold))
@@ -4625,23 +4626,24 @@ struct CodingView: View {
                             .buttonStyle(.plain)
                             .help("Open Island (⌥⌘C)")
                         }
-                        if model.teamsBadge > 0 {
-                            Button { TeamsWatcher.openTeams() } label: {
-                                HStack(spacing: 4) {
-                                    if let ic = TeamsWatcher.icon {
-                                        Image(nsImage: ic).resizable().interpolation(.high).frame(width: 14, height: 14)
-                                    } else {
-                                        Circle().fill(Color(red: 0.48, green: 0.51, blue: 0.92)).frame(width: 7, height: 7)
-                                    }
+                        Button { TeamsWatcher.openTeams() } label: {
+                            HStack(spacing: 4) {
+                                if let ic = TeamsWatcher.icon {
+                                    Image(nsImage: ic).resizable().interpolation(.high).frame(width: 14, height: 14)
+                                        .opacity(model.teamsBadge > 0 ? 1 : 0.65)
+                                } else {
+                                    Circle().fill(Color(red: 0.48, green: 0.51, blue: 0.92)).frame(width: 7, height: 7)
+                                }
+                                if model.teamsBadge > 0 {
                                     Text("\(model.teamsBadge)").font(.system(size: 11, weight: .bold, design: .rounded)).foregroundStyle(.white)
                                 }
-                                .padding(.horizontal, 6).frame(height: 22)
-                                .background(Capsule().fill(Color(red: 0.48, green: 0.51, blue: 0.92).opacity(0.28)))
-                                .contentShape(Capsule())
                             }
-                            .buttonStyle(.plain)
-                            .help(model.teamsChats.isEmpty ? "Microsoft Teams (\(model.teamsBadge) unread)" : "Teams: " + model.teamsChats.joined(separator: ", "))
+                            .padding(.horizontal, model.teamsBadge > 0 ? 6 : 5).frame(height: 22)
+                            .background(Capsule().fill(model.teamsBadge > 0 ? Color(red: 0.48, green: 0.51, blue: 0.92).opacity(0.28) : .white.opacity(0.10)))
+                            .contentShape(Capsule())
                         }
+                        .buttonStyle(.plain)
+                        .help(model.teamsBadge == 0 ? "Microsoft Teams (no unread)" : model.teamsChats.isEmpty ? "Microsoft Teams (\(model.teamsBadge) unread)" : "Teams: " + model.teamsChats.joined(separator: ", "))
                     }
                     .padding(.leading, 16)   // same margin as the right side, so the strip looks centred
                     .frame(width: wing, alignment: .leading)

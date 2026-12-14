@@ -37,6 +37,9 @@ html{-webkit-text-size-adjust:100%}
 .mac.ok i{display:block;background:var(--g)}.mac.warn i{display:block;background:var(--y)}.mac.warn{color:var(--y)}
 .offNote{background:var(--y);color:#2a1f05;border-radius:13px;padding:12px 16px;font-size:15px;font-weight:700;flex:none}
 .teamsNote{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:rgba(123,131,235,.16);color:#fff;border-radius:13px;padding:12px 16px;flex:none}
+.teamsNote.idle{background:rgba(255,255,255,.06);color:var(--t2)}
+.teamsNote.idle svg{opacity:.75}
+.teamsNote.idle b{color:#fff}
 .teamsNote svg{width:20px;height:20px;flex:none;display:block}
 .teamsNote .t{min-width:0;flex:1}
 .teamsNote b{display:block;font-size:15px;font-weight:700;line-height:1.2}
@@ -682,11 +685,15 @@ function render() {
   const stale = st.sleep || (st.at && Date.now() - st.at > 90 * 1000);
   $("offNote").classList.toggle("hide", !stale);
   $("offNote").textContent = st.sleep ? "Mac is asleep. Open the lid to start or reply to chats." : "Can't reach the Mac. Check that it's awake and online.";
-  const tm = !stale && st.teams && st.teams.badge > 0 ? st.teams : null;
+  const tm = !stale ? (st.teams || {badge: 0, chats: []}) : null;
   $("teamsNote").classList.toggle("hide", !tm);
   if (tm) {
-    $("teamsTitle").textContent = `${tm.badge} unread on Teams`;
-    $("teamsSub").textContent = (tm.chats && tm.chats.length) ? tm.chats.join(", ") : "Tap to open Teams on Mac";
+    const n = tm.badge || 0;
+    $("teamsNote").classList.toggle("idle", n === 0);
+    $("teamsTitle").textContent = n > 0 ? `${n} unread on Teams` : "Teams";
+    $("teamsSub").textContent = n > 0
+      ? ((tm.chats && tm.chats.length) ? tm.chats.join(", ") : "Tap to open Teams on Mac")
+      : "No unread · Tap to open";
   }
   // Laptop icon; the corner dot says Always On (green) or offline (yellow).
   $("macPill").className = "heroMac " + (stale ? "warn" : st.awake ? "ok" : "");
