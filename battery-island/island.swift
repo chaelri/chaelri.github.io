@@ -2278,7 +2278,7 @@ final class Coding: ObservableObject {
         DispatchQueue.global(qos: .utility).async { [weak self] in
             let group = DispatchGroup()
             var gem: [Limit]?
-            var codex: CodexCLI.Result?
+            var codex: (limits: [Limit], version: String?)?
             group.enter()
             DispatchQueue.global(qos: .utility).async { gem = AgyCLI.usage(); group.leave() }
             group.enter()
@@ -4235,7 +4235,7 @@ struct CodingView: View {
                                 .font(.system(size: 12, weight: .bold, design: .rounded))
                                 .monospacedDigit().foregroundStyle(.white).lineLimit(1)
                             let dots = activeDotColors
-                            Button { FullKey.action?() } label: {
+                            Button { FullKey.action() } label: {
                                 HStack(spacing: 4) {
                                     ForEach(Array(dots.prefix(4).enumerated()), id: \.offset) { _, c in
                                         Circle().fill(c).frame(width: 6, height: 6)
