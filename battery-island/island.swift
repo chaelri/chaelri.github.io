@@ -3794,7 +3794,7 @@ struct CodingView: View {
     }
     // Closed with no sessions there is no right ear, so the black sits off centre by half an ear.
     var bareEar: Bool { model.shown && model.shut && chips.isEmpty }
-    var shift: CGFloat { bareEar ? -20 : 0 }
+    var shift: CGFloat { 0 }
 
     // The top bar always shows. Pointing at it drops the cards and leaving puts them away; a click on the notch does either at once.
     func toggle() {
