@@ -74,6 +74,14 @@ class H(SimpleHTTPRequestHandler):
         data["at"] = time.strftime("%Y-%m-%d %H:%M:%S")
         with open(os.path.join(ROOT, "answer.json"), "w") as f:
             json.dump(data, f, indent=2, ensure_ascii=False)
+        try:
+            ans_dir = os.path.expanduser("~/bling/tlw-answers")
+            os.makedirs(ans_dir, exist_ok=True)
+            ans_path = os.path.join(ans_dir, f"{os.getpid()}-{int(time.time() * 1000)}.json")
+            with open(ans_path, "w") as f:
+                json.dump({"conv": CONV, "owners": OWNERS, "picked": data.get("picked") or [], "comment": data.get("comment") or ""}, f)
+        except Exception:
+            pass
         print("ANSWER", json.dumps(data, ensure_ascii=False), flush=True)
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
@@ -87,6 +95,7 @@ class H(SimpleHTTPRequestHandler):
 
 
 KEEP = "--keep" in sys.argv
+CONV, OWNERS = None, []
 SRV = ThreadingHTTPServer(("0.0.0.0", PORT), partial(H, directory=ROOT))
 IP = lan_ip()
 if IP:
@@ -116,6 +125,7 @@ if IP:
     except Exception: pass
     payload = {"url": f"http://{IP}:{PORT}/?k={KEY}", "pid": os.getpid(), "name": os.path.basename(ROOT), "title": title, "owners": owners}
     if conv: payload["conv"] = conv
+    CONV, OWNERS = conv, owners
     with open(LIVE, "w") as f:
         json.dump(payload, f)
     atexit.register(lambda: os.path.exists(LIVE) and json.load(open(LIVE)).get("pid") == os.getpid() and os.remove(LIVE))

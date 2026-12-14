@@ -4472,6 +4472,39 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let level = batteryPercent(), power = onAC()
             if self.model.battery != level { self.model.battery = level }
             if self.model.charging != power { self.model.charging = power }
+            // tlw answers submitted for Gemini/Codex chats appear as user bubbles on Mac & Phone Island.
+            let ansDir = blingDir + "/tlw-answers"
+            if let names = try? files.contentsOfDirectory(atPath: ansDir) {
+                for name in names.sorted() where name.hasSuffix(".json") {
+                    let path = ansDir + "/" + name
+                    guard let data = files.contents(atPath: path),
+                          let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+                        try? files.removeItem(atPath: path); continue
+                    }
+                    let conv = obj["conv"] as? String
+                    let owners = Set(obj["owners"] as? [Int] ?? [])
+                    if let ext = self.model.externalChats.first(where: {
+                        (conv != nil && ($0.thread == conv || $0.id == conv))
+                        || !owners.isDisjoint(with: self.model.externalPids[$0.id] ?? [])
+                    }) {
+                        let picked = (obj["picked"] as? [Any] ?? []).compactMap { item -> String? in
+                            if let s = item as? String { return s }
+                            if let d = item as? [String: Any] { return (d["label"] as? String) ?? (d["id"] as? String) }
+                            return nil
+                        }
+                        let comment = (obj["comment"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                        let said = (picked.isEmpty ? [] : ["Picked " + picked.joined(separator: ", ")]) + (comment.isEmpty ? [] : [comment])
+                        if !said.isEmpty {
+                            self.addCodexMessage(.me, said.joined(separator: "\n"), to: ext.id)
+                            self.publishRemote()
+                        }
+                        try? files.removeItem(atPath: path)
+                    } else if let mtime = (try? files.attributesOfItem(atPath: path))?[.modificationDate] as? Date,
+                              Date().timeIntervalSince(mtime) > 30 {
+                        try? files.removeItem(atPath: path)
+                    }
+                }
+            }
             // Phone push at 80% and 100% while charging, even when the phone app is closed.
             if power && !pushFullSent && level >= 100 {
                 pushFullSent = true; WebPush.send(title: "Mac fully charged", body: "100%. Safe to unplug now", tag: "battery")
