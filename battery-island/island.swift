@@ -2476,7 +2476,7 @@ struct PopoutChatView: View {
             s.codex ? (model.externalStarted[s.id].map { Live(id: s.id, state: "working", detail: model.externalDetail[s.id] ?? "thinking", name: s.name, folder: s.folder, pids: [], transcript: "", at: $0.timeIntervalSince1970, shells: nil, jobs: nil) })
             : model.live.first { $0.id == s.id && $0.state == "working" }
         }
-        VStack(spacing: 8) {
+        VStack(spacing: 0) {
             HStack(spacing: 8) {
                 Text(session?.name ?? "Chat").lineLimit(1)
                     .font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(.white)
@@ -2499,10 +2499,14 @@ struct PopoutChatView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Close")
             }
-            .frame(height: 28)
+            .padding(.horizontal, model.popoutMinimized ? 12 : 16)
+            .padding(.top, model.popoutMinimized ? 8 : 10)
+            .padding(.bottom, 8)
+            .contentShape(Rectangle())
             .background(DragHandle())
 
             if !model.popoutMinimized {
+            VStack(spacing: 8) {
             ScrollViewReader { scroll in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 8) {
@@ -2562,9 +2566,10 @@ struct PopoutChatView: View {
             .padding(.horizontal, 12).padding(.vertical, 8)
             .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.08)))
             }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 12)
+            }
         }
-        .padding(.horizontal, model.popoutMinimized ? 12 : 16)
-        .padding(.vertical, model.popoutMinimized ? 8 : 12)
         .clipShape(shape)
         .glassEffect(.regular.tint(.black.opacity(0.82)), in: shape)
         .frame(minWidth: model.popoutMinimized ? 280 : 400, minHeight: model.popoutMinimized ? 52 : 340)
@@ -2890,7 +2895,19 @@ struct Sidebar: View {
 // Pressing here moves the window.
 struct DragHandle: NSViewRepresentable {
     final class Grip: NSView {
-        override func mouseDown(with event: NSEvent) { window?.performDrag(with: event) }
+        override func updateTrackingAreas() {
+            super.updateTrackingAreas()
+            trackingAreas.forEach(removeTrackingArea)
+            addTrackingArea(NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .cursorUpdate, .activeAlways], owner: self, userInfo: nil))
+        }
+        override func cursorUpdate(with event: NSEvent) { NSCursor.openHand.set() }
+        override func mouseEntered(with event: NSEvent) { NSCursor.openHand.set() }
+        override func mouseExited(with event: NSEvent) { NSCursor.arrow.set() }
+        override func mouseDown(with event: NSEvent) {
+            NSCursor.closedHand.set()
+            window?.performDrag(with: event)
+            NSCursor.openHand.set()
+        }
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     }
     func makeNSView(context: Context) -> Grip { Grip() }
@@ -4845,6 +4862,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let window = KeyPanel(contentRect: NSRect(x: 0, y: 0, width: 520, height: 600),
                                   styleMask: [.borderless, .nonactivatingPanel, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
             window.isFloatingPanel = true
+            window.isMovableByWindowBackground = true
             window.isReleasedWhenClosed = false
             window.hidesOnDeactivate = false
             window.level = .screenSaver   // stays on top of every window and full-screen space
