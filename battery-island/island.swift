@@ -3272,6 +3272,13 @@ struct ChatView: View {
 final class Area: NSTextView {
     var onImage: (String) -> Void = { _ in }
     var onSkip: () -> Void = {}
+    var onWidthChange: () -> Void = {}
+
+    override func setFrameSize(_ newSize: NSSize) {
+        let widthChanged = abs(frame.width - newSize.width) > 0.5
+        super.setFrameSize(newSize)
+        if widthChanged { onWidthChange() }
+    }
 
     override func keyDown(with event: NSEvent) {
         if event.modifierFlags.contains(.control) && event.charactersIgnoringModifiers == "v" { paste(nil); return }
@@ -3310,7 +3317,13 @@ struct TextArea: NSViewRepresentable {
         init(_ area: TextArea) { self.area = area }
 
         func fit(_ view: NSTextView) {
-            guard let layout = view.layoutManager, let box = view.textContainer else { return }
+            guard view.bounds.width > 40,
+                  let layout = view.layoutManager,
+                  let box = view.textContainer else { return }
+            let targetWidth = max(1, view.bounds.width - view.textContainerInset.width * 2)
+            if abs(box.containerSize.width - targetWidth) > 0.5 {
+                box.containerSize = NSSize(width: targetWidth, height: .greatestFiniteMagnitude)
+            }
             layout.ensureLayout(for: box)
             let height = min(120, max(34, layout.usedRect(for: box).height.rounded(.up) + 20))
             if area.model.fieldHeight != height { DispatchQueue.main.async { self.area.model.fieldHeight = height } }
@@ -3345,7 +3358,10 @@ struct TextArea: NSViewRepresentable {
         view.insertionPointColor = .white
         view.textContainerInset = NSSize(width: 6, height: 10)
         view.autoresizingMask = [.width]
+        view.isHorizontallyResizable = false
         view.isVerticallyResizable = true
+        view.minSize = NSSize(width: 0, height: 34)
+        view.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
         view.textContainer?.widthTracksTextView = true
         view.string = model.draft
         let model = self.model
@@ -3354,12 +3370,24 @@ struct TextArea: NSViewRepresentable {
             view?.insertText("[Image #\(model.images.count)] ", replacementRange: view?.selectedRange() ?? NSRange())
         }
         view.onSkip = skip
+        let coord = context.coordinator
+        view.onWidthChange = { [weak view, weak coord] in
+            guard let view, let coord else { return }
+            coord.fit(view)
+        }
         let scroll = NSScrollView()
+        scroll.hasVerticalScroller = false
+        scroll.hasHorizontalScroller = false
         scroll.drawsBackground = false
         scroll.documentView = view
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { view.window?.makeFirstResponder(view) }
         context.coordinator.fit(view)
         return scroll
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSScrollView, context: Context) -> CGSize? {
+        guard let w = proposal.width, let h = proposal.height else { return nil }
+        return CGSize(width: w, height: h)
     }
 
     func updateNSView(_ scroll: NSScrollView, context: Context) {
