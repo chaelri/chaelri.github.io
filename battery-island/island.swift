@@ -2423,7 +2423,6 @@ struct ChatWindow: View {
     let close: () -> Void
     let end: () -> Void
     let expand: () -> Void
-    var popOut: (() -> Void)? = nil
     let open: (Viewing) -> Void
     let start: (String, String?) -> Void
     let newExternal: () -> Void
