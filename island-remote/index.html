@@ -183,19 +183,21 @@ body.gemini{--o:#8AB4FF;background:#08080a}
 .dot{width:10px;height:10px;border-radius:50%;background:rgba(255,255,255,.3);flex:none}
 .dot.working{background:var(--o);animation:pulse 1.2s ease-in-out infinite}.dot.waiting{background:var(--y)}
 @keyframes pulse{50%{opacity:.35}}
-.fold{display:flex;align-items:center;gap:8px;color:var(--t2);font-size:12px;font-weight:700;padding:16px 0 8px;width:100%;text-align:left}
-.fold .ch{display:inline-flex;align-items:center;margin-left:4px;transform:rotate(-90deg);transition:transform .2s}.fold.open .ch{transform:rotate(0deg)}
-.sched{display:flex;flex-direction:column;gap:4px;padding-bottom:16px}
-.srow{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:13px;font-size:13px}
-.srow.done{opacity:.42}
-.srow.now{background:rgba(255,255,255,.12)}
-.stime{width:64px;flex:none;white-space:nowrap;font-size:12px;font-weight:600;color:var(--t2);font-variant-numeric:tabular-nums}
-.srow.now .stime{color:var(--t1)}
+.schedLbl{color:var(--t2);font-size:12px;font-weight:700;padding:16px 0 8px}
+.sched{display:flex;flex-direction:column;gap:8px;padding-bottom:16px}
+.spot{background:rgba(255,255,255,.12);border-radius:13px;padding:12px 14px;display:flex;align-items:center;gap:10px}
+.stime{width:64px;flex:none;white-space:nowrap;font-size:12px;font-weight:700;color:var(--t2);font-variant-numeric:tabular-nums}
+.spot.now .stime{color:#fff}
+.spot.next .stime{color:var(--o)}
 .sbody{flex:1;min-width:0}
-.sbody b{display:block;font-weight:600;color:var(--t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sbody i{display:block;font-style:normal;font-size:12px;color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.stag{font-size:12px;font-weight:600;color:var(--t2);flex:none;white-space:nowrap}
-.srow.now .stag{color:var(--g)}
+.sbody b{display:block;font-size:15px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sbody i{display:block;font-style:normal;font-size:12px;color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.spotTag{font-size:12px;font-weight:700;padding:4px 8px;border-radius:8px;flex:none;white-space:nowrap}
+.spotTag.now{background:rgba(48,209,88,.18);color:var(--g)}
+.spotTag.next{background:rgba(255,159,10,.18);color:var(--o)}
+.restList{display:flex;flex-direction:column;gap:2px;padding:2px 4px}
+.rrow{display:flex;align-items:center;gap:10px;padding:6px 6px;font-size:13px;color:var(--t2)}
+.rrow b{color:#fff;font-weight:600;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .empty{color:var(--t2);font-size:15px;padding:16px 0}
 /* chat */
 .rw{display:flex;flex-direction:column}
@@ -913,16 +915,22 @@ function renderList() {
     html += `<div class="swipe" data-sw="${esc(c.id)}"><button class="endSw" data-endchat="${esc(c.id)}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>End</button><button class="card" data-open="${esc(c.id)}" style="${swOpen === c.id ? "width:calc(100% - 88px)" : ""}"><span class="mlogo ${chatAgent(c)}" aria-label="${chatAgent(c)}">${c.sonnet ? gemSonnetSVG(18) : AG_SVG[chatAgent(c)]}</span><span class="t"><b>${esc(c.name)}</b><i>${esc(detail)}</i></span></button></div>`;
   }
   const sp = schedParts();
-  html += `<button class="fold ${showPast ? "open" : ""}" id="pastFold"><span>Calendar schedule</span><span class="ch"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></span></button>`;
-  if (showPast) {
-    html += '<div class="sched">';
-    SCHED.forEach(([mins, time, what, detail], i) => {
-      const cls = i === sp.cur ? "now" : i < sp.cur ? "done" : "";
-      const tag = i === sp.cur ? "Now" : i === sp.nxt ? sp.wait.replace(/^in /, "") : "";
-      html += `<div class="srow ${cls}"><span class="stime">${esc(time)}</span><span class="sbody"><b>${esc(what)}</b>${detail ? `<i>${esc(detail)}</i>` : ""}</span>${tag ? `<span class="stag">${esc(tag)}</span>` : ""}</div>`;
-    });
-    html += "</div>";
+  html += '<div class="schedLbl">Today\'s schedule</div><div class="sched">';
+  if (sp.cur >= 0) {
+    const [, time, what, detail] = SCHED[sp.cur];
+    html += `<div class="spot now"><span class="stime">${esc(time)}</span><span class="sbody"><b>${esc(what)}</b>${detail ? `<i>${esc(detail)}</i>` : ""}</span><span class="spotTag now">Now</span></div>`;
   }
+  {
+    const [, time, what, detail] = sp.nextItem;
+    html += `<div class="spot next"><span class="stime">${esc(time)}</span><span class="sbody"><b>${esc(what)}</b>${detail ? `<i>${esc(detail)}</i>` : ""}</span><span class="spotTag next">${esc(sp.wait)}</span></div>`;
+  }
+  const rest = SCHED.filter((_, i) => i > sp.nxt);
+  if (rest.length) {
+    html += '<div class="restList">';
+    for (const [, time, what] of rest) html += `<div class="rrow"><span class="stime">${esc(time)}</span><b>${esc(what)}</b></div>`;
+    html += '</div>';
+  }
+  html += '</div>';
   if (shownList !== html) list.innerHTML = shownList = html;   // unchanged list keeps its animations running
 }
 setInterval(() => { if (view === "list") renderList(); }, 30000);

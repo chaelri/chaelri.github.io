@@ -2864,76 +2864,99 @@ struct Sidebar: View {
                             open(ext.chat)
                         }
                     }
-                    Button { lists.showPast.toggle() } label: {
-                        HStack(spacing: 6) {
-                            Text("Calendar schedule")
-                            Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold))
-                                .rotationEffect(.degrees(lists.showPast ? 90 : 0))
-                            Spacer(minLength: 0)
-                        }
+                    Text("Today's schedule")
                         .font(.system(size: 11, weight: .bold, design: .rounded))
                         .foregroundStyle(.white.opacity(0.6))
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 12).padding(.top, 16).padding(.bottom, 4)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    if lists.showPast {
-                        TimelineView(.periodic(from: .now, by: 30)) { ctx in
-                            let c = Calendar.current.dateComponents([.hour, .minute], from: ctx.date)
-                            let nowM = (c.hour ?? 0) * 60 + (c.minute ?? 0)
-                            let items: [(Int, String, String)] = [
-                                (360, "6:00 AM", "Auto clock-in (HR Forte)"),
-                                (420, "7:00 AM", "Open Teams"),
-                                (480, "8:00 AM", "Wake + Devotion (20m)"),
-                                (510, "8:30 AM", "Daily Dev Standup"),
-                                (540, "9:00 AM", "Breakfast + Mentalist + Coffee"),
-                                (630, "10:30 AM", "Push-ups + Air Punches"),
-                                (660, "11:00 AM", "AEM / Salesforce Standup"),
-                                (720, "12:00 PM", "Lunch + Mentalist"),
-                                (870, "2:30 PM", "Prayer Time (10–15m)"),
-                                (990, "4:30 PM", "Kettlebells + Lovey Sit-ups"),
-                                (1080, "6:00 PM", "Dinner + Mentalist"),
-                                (1170, "7:30 PM", "Petit Planet + Wind Down"),
-                                (1395, "11:15 PM", "Night Prayer & Sleep (11:45)")
-                            ]
-                            let curIdx = items.lastIndex(where: { $0.0 <= nowM }) ?? -1
-                            let nxtIdx = items.firstIndex(where: { $0.0 > nowM }) ?? 0
-                            let diff = items[nxtIdx].0 > nowM ? items[nxtIdx].0 - nowM : (1440 - nowM) + items[nxtIdx].0
-                            let waitText = diff < 60 ? "\(diff)m" : "\(diff / 60)h \(diff % 60)m"
-                            VStack(spacing: 4) {
-                                ForEach(Array(items.enumerated()), id: \.offset) { i, item in
-                                    let isNow = i == curIdx
-                                    let isNext = i == nxtIdx
-                                    let isDone = i < curIdx
-                                    HStack(spacing: 8) {
-                                        Text(item.1)
-                                            .font(.system(size: 11, weight: .semibold, design: .rounded).monospacedDigit())
-                                            .foregroundStyle(isNow ? .white : .white.opacity(0.6))
-                                            .frame(width: 54, alignment: .leading)
-                                        Text(item.2)
-                                            .font(.system(size: 12, weight: .semibold, design: .rounded))
-                                            .foregroundStyle(.white)
-                                            .lineLimit(1)
-                                            .truncationMode(.tail)
-                                        Spacer(minLength: 4)
-                                        if isNow {
-                                            Text("Now")
-                                                .font(.system(size: 11, weight: .semibold, design: .rounded))
-                                                .foregroundStyle(Color(red: 48/255, green: 209/255, blue: 88/255))
-                                        } else if isNext {
-                                            Text(waitText)
-                                                .font(.system(size: 11, weight: .semibold, design: .rounded))
-                                                .foregroundStyle(.white.opacity(0.6))
-                                        }
+                    TimelineView(.periodic(from: .now, by: 30)) { ctx in
+                        let c = Calendar.current.dateComponents([.hour, .minute], from: ctx.date)
+                        let nowM = (c.hour ?? 0) * 60 + (c.minute ?? 0)
+                        let items: [(Int, String, String, String)] = [
+                            (360, "6:00 AM", "Auto clock-in (HR Forte)", "Stay asleep"),
+                            (420, "7:00 AM", "Open Teams", "Quick tap, rest until 8:00 AM"),
+                            (480, "8:00 AM", "Wake + Devotion (20m)", "Water first, start with the Lord"),
+                            (510, "8:30 AM", "Daily Dev Standup", ""),
+                            (540, "9:00 AM", "Breakfast + Mentalist + Coffee", "With Lovey"),
+                            (630, "10:30 AM", "Push-ups + Air Punches", "40 counter + 10 floor + punches"),
+                            (660, "11:00 AM", "AEM / Salesforce Standup", ""),
+                            (720, "12:00 PM", "Lunch + Mentalist", "With Lovey · no Coke Zero"),
+                            (870, "2:30 PM", "Prayer Time (10–15m)", "Separate from devotion"),
+                            (990, "4:30 PM", "Kettlebells + Lovey Sit-ups", "12kg biceps, 6kg triceps, V-raises"),
+                            (1080, "6:00 PM", "Dinner + Mentalist", "With Lovey"),
+                            (1170, "7:30 PM", "Petit Planet + Wind Down", "Screen-free at 10:45 PM"),
+                            (1395, "11:15 PM", "Night Prayer & Sleep (11:45)", "8h+ sleep before 8:00 AM")
+                        ]
+                        let curIdx = items.lastIndex(where: { $0.0 <= nowM }) ?? -1
+                        let nxtIdx = items.firstIndex(where: { $0.0 > nowM }) ?? 0
+                        let diff = items[nxtIdx].0 > nowM ? items[nxtIdx].0 - nowM : (1440 - nowM) + items[nxtIdx].0
+                        let waitText = diff < 60 ? "in \(diff)m" : "in \(diff / 60)h \(diff % 60)m"
+                        let green = Color(red: 48/255, green: 209/255, blue: 88/255)
+                        let amber = Color(red: 1, green: 159/255, blue: 10/255)
+                        VStack(spacing: 6) {
+                            if curIdx >= 0 {
+                                let cur = items[curIdx]
+                                HStack(spacing: 8) {
+                                    Text(cur.1)
+                                        .font(.system(size: 11, weight: .bold, design: .rounded).monospacedDigit())
+                                        .foregroundStyle(.white)
+                                        .frame(width: 52, alignment: .leading)
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        Text(cur.2).font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundStyle(.white).lineLimit(1)
+                                        if !cur.3.isEmpty { Text(cur.3).font(.system(size: 10, design: .rounded)).foregroundStyle(.white.opacity(0.6)).lineLimit(1) }
                                     }
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 6)
-                                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(isNow ? .white.opacity(0.12) : .clear))
-                                    .opacity(isDone ? 0.42 : 1)
+                                    Spacer(minLength: 4)
+                                    Text("Now")
+                                        .font(.system(size: 10, weight: .bold, design: .rounded))
+                                        .foregroundStyle(green)
+                                        .padding(.horizontal, 6).padding(.vertical, 3)
+                                        .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(green.opacity(0.18)))
                                 }
+                                .padding(.horizontal, 10).padding(.vertical, 8)
+                                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.white.opacity(0.12)))
                             }
-                            .padding(.horizontal, 4)
+                            let nxt = items[nxtIdx]
+                            HStack(spacing: 8) {
+                                Text(nxt.1)
+                                    .font(.system(size: 11, weight: .bold, design: .rounded).monospacedDigit())
+                                    .foregroundStyle(amber)
+                                    .frame(width: 52, alignment: .leading)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(nxt.2).font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundStyle(.white).lineLimit(1)
+                                    if !nxt.3.isEmpty { Text(nxt.3).font(.system(size: 10, design: .rounded)).foregroundStyle(.white.opacity(0.6)).lineLimit(1) }
+                                }
+                                Spacer(minLength: 4)
+                                Text(waitText)
+                                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                                    .foregroundStyle(amber)
+                                    .padding(.horizontal, 6).padding(.vertical, 3)
+                                    .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(amber.opacity(0.18)))
+                            }
+                            .padding(.horizontal, 10).padding(.vertical, 8)
+                            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.white.opacity(0.12)))
+
+                            let rest = Array(items.enumerated()).filter { $0.offset > nxtIdx }
+                            if !rest.isEmpty {
+                                VStack(spacing: 4) {
+                                    ForEach(rest, id: \.offset) { _, item in
+                                        HStack(spacing: 8) {
+                                            Text(item.1)
+                                                .font(.system(size: 11, weight: .semibold, design: .rounded).monospacedDigit())
+                                                .foregroundStyle(.white.opacity(0.5))
+                                                .frame(width: 52, alignment: .leading)
+                                            Text(item.2)
+                                                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                                                .foregroundStyle(.white.opacity(0.85))
+                                                .lineLimit(1)
+                                            Spacer(minLength: 0)
+                                        }
+                                        .padding(.horizontal, 10).padding(.vertical, 3)
+                                    }
+                                }
+                                .padding(.top, 2)
+                            }
                         }
+                        .padding(.horizontal, 4)
                     }
                 }
                 .padding(.bottom, 16)
