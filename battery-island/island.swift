@@ -5478,6 +5478,9 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             }
         case "new": Headless.shared.start(in: Folders.repo)
         case "teamsOpen": TeamsWatcher.openTeams()
+        case "teamsRead":
+            let chat = c["chat"] as? String
+            TeamsWatcher.readChat(name: chat) { payload in r.put("teams", payload) }
         case "resume":   // only folders the island already knows, never a path from the network
             if let id = c["id"] as? String, let folder = c["folder"] as? String, Folders.all().contains(folder) {
                 Headless.shared.start(in: folder, resume: id)
@@ -6758,23 +6761,29 @@ enum TeamsWatcher {
         return Int(sub) ?? 0
     }
 
-    private static func scanUnreadSidebar() -> [String]? {
+    private static func findWindow() -> (id: Int, name: String, bounds: CGRect)? {
         let wins = CGWindowListCopyWindowInfo(.optionAll, kCGNullWindowID) as? [[String: Any]] ?? []
-        var bestId: Int? = nil
-        var bestWidth = 0.0
-        var bestArea = 0.0
+        var best: (id: Int, name: String, bounds: CGRect, area: Double)? = nil
         for w in wins {
             guard let owner = w[kCGWindowOwnerName as String] as? String, owner.contains("Teams"),
                   let layer = w[kCGWindowLayer as String] as? Int, layer == 0,
-                  let bounds = w[kCGWindowBounds as String] as? [String: Any],
-                  let bw = bounds["Width"] as? Double, let bh = bounds["Height"] as? Double,
+                  let boundsDict = w[kCGWindowBounds as String] as? [String: Any],
+                  let bw = boundsDict["Width"] as? Double, let bh = boundsDict["Height"] as? Double,
                   bw > 420, bh > 320,
                   let wid = w[kCGWindowNumber as String] as? Int else { continue }
-            let area = bw * bh + ((w[kCGWindowName as String] as? String)?.isEmpty == false ? 10_000_000 : 0)
-            if area > bestArea { bestArea = area; bestId = wid; bestWidth = bw }
+            let bx = boundsDict["X"] as? Double ?? 0
+            let by = boundsDict["Y"] as? Double ?? 0
+            let wname = w[kCGWindowName as String] as? String ?? ""
+            let area = bw * bh + (wname.isEmpty ? 0 : 10_000_000)
+            if best == nil || area > best!.area {
+                best = (wid, wname, CGRect(x: bx, y: by, width: bw, height: bh), area)
+            }
         }
-        guard let wid = bestId, bestWidth > 0 else { return nil }
-        let tmp = NSTemporaryDirectory() + "island-teams-watch.png"
+        return best.map { ($0.id, $0.name, $0.bounds) }
+    }
+
+    private static func captureWindow(_ wid: Int) -> CGImage? {
+        let tmp = NSTemporaryDirectory() + "island-teams-\(UUID().uuidString).png"
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
         p.arguments = ["-x", "-o", "-l", "\(wid)", tmp]
@@ -6785,9 +6794,14 @@ enum TeamsWatcher {
         guard p.terminationStatus == 0,
               let img = NSImage(contentsOfFile: tmp),
               let cg = img.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
+        return cg
+    }
+
+    private static func scanUnreadSidebar() -> [String]? {
+        guard let win = findWindow(), win.bounds.width > 0, let cg = captureWindow(win.id) else { return nil }
 
         // Use logical points so the sidebar crop works regardless of window position or width.
-        let scale = Double(cg.width) / bestWidth
+        let scale = Double(cg.width) / win.bounds.width
         let x0 = min(cg.width - 1, max(0, Int(52.0 * scale)))
         let x1 = min(cg.width, max(x0 + 1, Int(440.0 * scale)))
         let y0 = min(cg.height - 1, max(0, Int(80.0 * scale)))
@@ -6823,6 +6837,105 @@ enum TeamsWatcher {
             }
         }
         return out
+    }
+
+    private static func matchTokens(_ name: String) -> [String] {
+        name.lowercased()
+            .components(separatedBy: CharacterSet.alphanumerics.inverted)
+            .filter { $0.count >= 2 && $0 != "and" }
+    }
+
+    static func readChat(name: String?, done: @escaping ([String: Any]) -> Void) {
+        queue.async {
+            guard let win0 = findWindow(), win0.bounds.width > 0 else {
+                DispatchQueue.main.async { done(["error": "Microsoft Teams window not found"]) }
+                return
+            }
+            guard var cg = captureWindow(win0.id) else {
+                DispatchQueue.main.async { done(["error": "Could not capture Teams"]) }
+                return
+            }
+            var win = win0
+            let target = (name ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            if !target.isEmpty {
+                let tokens = matchTokens(target)
+                let titleLower = win.name.lowercased()
+                let alreadyOpen = !tokens.isEmpty && tokens.allSatisfy { titleLower.contains($0) }
+                if !alreadyOpen {
+                    let scale = Double(cg.width) / win.bounds.width
+                    let x0 = min(cg.width - 1, max(0, Int(52.0 * scale)))
+                    let x1 = min(cg.width, max(x0 + 1, Int(440.0 * scale)))
+                    let y0 = min(cg.height - 1, max(0, Int(80.0 * scale)))
+                    let y1 = min(cg.height, max(y0 + 1, cg.height - Int(40.0 * scale)))
+                    if let sidebar = cg.cropping(to: CGRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0)) {
+                        let req = VNRecognizeTextRequest()
+                        req.recognitionLevel = .fast
+                        try? VNImageRequestHandler(cgImage: sidebar).perform([req])
+                        let hit = (req.results ?? []).first { obs in
+                            guard let text = obs.topCandidates(1).first?.string.lowercased() else { return false }
+                            if text.contains(target.lowercased()) { return true }
+                            return !tokens.isEmpty && tokens.allSatisfy { text.contains($0) }
+                        }
+                        if let obs = hit {
+                            let pt = CGPoint(
+                                x: win.bounds.origin.x + 52.0 + Double(obs.boundingBox.midX) * (440.0 - 52.0),
+                                y: win.bounds.origin.y + 80.0 + (1.0 - Double(obs.boundingBox.midY)) * (win.bounds.height - 120.0)
+                            )
+                            openTeams()
+                            Thread.sleep(forTimeInterval: 0.35)
+                            CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: pt, mouseButton: .left)?.post(tap: .cghidEventTap)
+                            CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp, mouseCursorPosition: pt, mouseButton: .left)?.post(tap: .cghidEventTap)
+                            Thread.sleep(forTimeInterval: 0.8)
+                            if let w2 = findWindow() { win = w2 }
+                            if let cg2 = captureWindow(win.id) { cg = cg2 }
+                        }
+                    }
+                }
+            }
+
+            let scale = Double(cg.width) / win.bounds.width
+            let px0 = min(cg.width - 1, max(0, Int(400.0 * scale)))
+            let px1 = max(px0 + 1, cg.width - Int(16.0 * scale))
+            let py0 = min(cg.height - 1, max(0, Int(100.0 * scale)))
+            let py1 = max(py0 + 1, cg.height - Int(85.0 * scale))
+            guard let pane = cg.cropping(to: CGRect(x: px0, y: py0, width: px1 - px0, height: py1 - py0)) else {
+                DispatchQueue.main.async { done(["error": "Could not crop Teams chat"]) }
+                return
+            }
+
+            let req = VNRecognizeTextRequest()
+            req.recognitionLevel = .accurate
+            try? VNImageRequestHandler(cgImage: pane).perform([req])
+            let lines = (req.results ?? [])
+                .sorted { $0.boundingBox.midY > $1.boundingBox.midY }
+                .compactMap { $0.topCandidates(1).first?.string }
+            let text = lines.joined(separator: "\n")
+
+            var imgB64 = ""
+            let maxW = 960
+            let outW = min(pane.width, maxW)
+            let outH = max(1, Int(Double(pane.height) * Double(outW) / Double(pane.width)))
+            let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: outW, pixelsHigh: outH, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
+            if let rep = rep, let ctx = NSGraphicsContext(bitmapImageRep: rep) {
+                NSGraphicsContext.saveGraphicsState()
+                NSGraphicsContext.current = ctx
+                ctx.imageInterpolation = .high
+                ctx.cgContext.draw(pane, in: CGRect(x: 0, y: 0, width: outW, height: outH))
+                NSGraphicsContext.restoreGraphicsState()
+                if let jpg = rep.representation(using: .jpeg, properties: [.compressionFactor: 0.65]) {
+                    imgB64 = jpg.base64EncodedString()
+                }
+            }
+
+            let resolved = target.isEmpty ? (win.name.components(separatedBy: " | ").dropFirst().first ?? "Teams") : target
+            let payload: [String: Any] = [
+                "chat": resolved,
+                "text": text,
+                "img": imgB64,
+                "at": Int(Date().timeIntervalSince1970 * 1000)
+            ]
+            DispatchQueue.main.async { done(payload) }
+        }
     }
 }
 
