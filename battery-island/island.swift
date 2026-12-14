@@ -2273,27 +2273,26 @@ final class Coding: ObservableObject {
     private var fetchingCodex = false
 
     func refreshCodexUsage(force: Bool = false) {
-        guard codexSelected || force, !fetchingCodex, Date() >= nextCodexFetch else { return }
+        guard !fetchingCodex, force || Date() >= nextCodexFetch else { return }
         fetchingCodex = true
-        if geminiSelected {
-            DispatchQueue.global(qos: .utility).async {
-                let limits = AgyCLI.usage()
-                DispatchQueue.main.async {
-                    self.fetchingCodex = false
-                    self.geminiLimits = limits
-                    self.nextCodexFetch = Date().addingTimeInterval(limits == nil ? 30 : 90)
-                }
-            }
-            return
-        }
         DispatchQueue.global(qos: .utility).async { [weak self] in
-            let usage = CodexCLI.usage()
+            let group = DispatchGroup()
+            var gem: [Limit]?
+            var codex: CodexCLI.Result?
+            group.enter()
+            DispatchQueue.global(qos: .utility).async { gem = AgyCLI.usage(); group.leave() }
+            group.enter()
+            DispatchQueue.global(qos: .utility).async { codex = CodexCLI.usage(); group.leave() }
+            group.wait()
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
                 self.fetchingCodex = false
-                self.codexLimits = usage?.limits
-                if let version = usage?.version { self.codexVersion = version }
-                self.nextCodexFetch = Date().addingTimeInterval(usage == nil ? 30 : 90)
+                if let gem { self.geminiLimits = gem }
+                if let codex {
+                    self.codexLimits = codex.limits
+                    self.codexVersion = codex.version
+                }
+                self.nextCodexFetch = Date().addingTimeInterval(gem == nil && codex == nil ? 30 : 90)
             }
         }
     }
@@ -4044,10 +4043,11 @@ struct CodingView: View {
     var mini: Bool { model.mini && model.shut }
     var wing: CGFloat { mini ? 96 : Self.wing }
     var width: CGFloat { !model.shown ? notch.width : notch.width + wing * 2 }
+    var drawerHeight: CGFloat { dropped ? 188 : 0 }
     var height: CGFloat {
         if !model.shown { return notch.height }
         if model.shut { return strip }
-        return strip + model.replies.reduce(0) { $0 + rowHeight($1) } + (model.replies.isEmpty ? 0 : 8) + chipsHeight
+        return strip + model.replies.reduce(0) { $0 + rowHeight($1) } + (model.replies.isEmpty ? 0 : 8) + drawerHeight
             + stackHeight
     }
     // The past-chat list hangs below the black shape, inside the same clickable area.
@@ -4106,86 +4106,163 @@ struct CodingView: View {
         .lineLimit(1)
     }
 
+    var sonnetLogo: some View {
+        ZStack(alignment: .bottomTrailing) {
+            Image(nsImage: geminiLogo()).resizable().scaledToFit().frame(width: 14, height: 14)
+            Image(nsImage: agentLogo(codex: false)).resizable().scaledToFit()
+                .frame(width: 8, height: 8)
+                .padding(1.5).background(Circle().fill(.black))
+                .offset(x: 4, y: 3)
+        }
+        .frame(width: 16, height: 16)
+    }
+
+    var activeDotColors: [Color] {
+        let liveCols = model.live.filter { model.hidden[$0.id] == nil }.map { _ in claudeOrange }
+        let extCols = model.externalChats.map { ext -> Color in
+            if ext.provider == 1 { return .white }
+            return ext.modelId?.hasPrefix("claude") == true ? claudeOrange : AgyCLI.tint
+        }
+        return liveCols + extCols
+    }
+
+    func quotaPill(_ logo: NSImage, _ limit: Limit?, sonnet: Bool = false) -> some View {
+        let p = used(limit)
+        return HStack(spacing: 4) {
+            if sonnet {
+                sonnetLogo
+            } else {
+                Image(nsImage: logo).resizable().scaledToFit().frame(width: 13, height: 13)
+            }
+            Text(p.map { "\(Int($0.rounded()))%" } ?? "--")
+                .monospacedDigit().foregroundStyle(.white).lineLimit(1).fixedSize()
+        }
+        .font(.system(size: 12, weight: .bold, design: .rounded))
+    }
+
+    func drawerWindowRow(_ name: String, _ limit: Limit?, tint: Color) -> some View {
+        let p = used(limit)
+        let when = limit.map { countdown($0, full: name == "Week" ? "7d" : "5h") } ?? (name == "Week" ? "7d" : "5h")
+        let barColor = color(p ?? 0) == providerTint ? tint : color(p ?? 0)
+        return HStack(spacing: 8) {
+            Text(name).frame(width: 36, alignment: .leading).foregroundStyle(.white.opacity(0.6))
+            Bar(fraction: (p ?? 0) / 100, color: barColor, width: 64)
+            Spacer(minLength: 0)
+            Text(p.map { "\(Int($0.rounded()))%" } ?? "--").monospacedDigit().foregroundStyle(.white)
+            Text(when).monospacedDigit().foregroundStyle(.white.opacity(0.6)).frame(width: 48, alignment: .trailing)
+        }
+        .font(.system(size: 11, weight: .bold, design: .rounded))
+    }
+
+    func drawerCard(title: String, logo: NSImage, sonnet: Bool = false, tint: Color,
+                    five: Limit?, week: Limit?, action: @escaping () -> Void) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                if sonnet {
+                    sonnetLogo
+                } else {
+                    Image(nsImage: logo).resizable().scaledToFit().frame(width: 14, height: 14)
+                }
+                Text(title).lineLimit(1)
+                    .font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                Spacer(minLength: 0)
+                Button(action: action) {
+                    Image(systemName: "plus").font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
+                        .frame(width: 22, height: 22)
+                        .background(Circle().fill(.white.opacity(0.14)))
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .help("New chat with " + title)
+            }
+            drawerWindowRow("5h", five, tint: tint)
+            drawerWindowRow("Week", week, tint: tint)
+        }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.08)))
+    }
+
+    var quotaDrawer: some View {
+        let claude = model.usage?.limits ?? []
+        let codex = model.codexLimits ?? []
+        let gem = model.geminiLimits ?? []
+        return LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+            drawerCard(title: "Claude Code", logo: agentLogo(codex: false), tint: claudeOrange,
+                       five: claude.first { $0.kind == "session" },
+                       week: claude.first { $0.kind == "weekly_all" }) {
+                model.shut = true
+                model.selectProvider(0)
+                newHere(Folders.repo)
+            }
+            drawerCard(title: "Codex", logo: agentLogo(codex: true), tint: .white,
+                       five: codex.first { $0.kind == "session" },
+                       week: codex.first { $0.kind == "weekly_all" }) {
+                model.shut = true
+                model.selectProvider(1)
+                newChat()
+            }
+            drawerCard(title: "Gemini 4 Hydrogen", logo: geminiLogo(), tint: AgyCLI.tint,
+                       five: gem.first { $0.kind == "session" },
+                       week: gem.first { $0.kind == "weekly_all" }) {
+                model.shut = true
+                UserDefaults.standard.set("gemini-4-hydrogen-medium", forKey: AgyCLI.preference)
+                model.geminiClaudeShown = false
+                model.selectProvider(2)
+                newChat()
+            }
+            drawerCard(title: "Claude Sonnet 5.5", logo: geminiLogo(), sonnet: true, tint: claudeOrange,
+                       five: gem.first { $0.kind == "session2" },
+                       week: gem.first { $0.kind == "weekly2" }) {
+                model.shut = true
+                UserDefaults.standard.set("claude-sonnet-5-5-medium", forKey: AgyCLI.preference)
+                model.geminiClaudeShown = true
+                model.selectProvider(2)
+                newChat()
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+        .padding(.bottom, 12)
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             VStack(spacing: 0) {
                 HStack(spacing: 0) {
-                    HStack(spacing: 6) {
-                        providerSwitch
+                    HStack(spacing: 8) {
                         if !mini {
                             Text(Self.clock.string(from: model.now))
                                 .font(.system(size: 12, weight: .bold, design: .rounded))
                                 .monospacedDigit().foregroundStyle(.white).lineLimit(1)
-                                .padding(.leading, 4)
+                            let dots = activeDotColors
+                            Button { FullKey.action?() } label: {
+                                HStack(spacing: 4) {
+                                    ForEach(Array(dots.prefix(4).enumerated()), id: \.offset) { _, c in
+                                        Circle().fill(c).frame(width: 6, height: 6)
+                                    }
+                                    Text(dots.isEmpty ? "Chats" : "\(dots.count) active")
+                                        .font(.system(size: 11, weight: .bold, design: .rounded))
+                                        .foregroundStyle(.white)
+                                }
+                                .padding(.horizontal, 8).frame(height: 22)
+                                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.white.opacity(0.12)))
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .help("Open Island (⌥⌘C)")
                         }
                     }
                     .padding(.leading, 16)   // same margin as the right side, so the strip looks centred
                     .frame(width: wing, alignment: .leading)
                     Spacer(minLength: 0)
                     HStack(spacing: 10) {
-                        // Stays mounted while tucked, so both buttons ride the spring instead of popping in.
-                        if false && !mini {
-                            HStack(spacing: 10) {
-                                if !model.codexSelected {
-                                    Button(action: recent) {
-                                        Image(systemName: "clock.arrow.circlepath").font(.system(size: 11, weight: .bold)).foregroundStyle(claudeOrange)
-                                            .frame(width: 22, height: 22)
-                                            .background(Circle().fill(.white.opacity(0.12)))
-                                            .contentShape(Circle())
-                                    }
-                                    .buttonStyle(.plain)
-                                    .help("Past chats")
-                                    .accessibilityLabel("Past chats")
-                                }
-                                Button(action: newChat) {
-                                    Image(systemName: "plus").font(.system(size: 12, weight: .bold)).foregroundStyle(providerTint)
-                                        .frame(width: 22, height: 22)
-                                        .background(Circle().fill(.white.opacity(0.12)))
-                                        .contentShape(Circle())
-                                }
-                                .buttonStyle(.plain)
-                                .help("New session")
-                                .accessibilityLabel("New session")
-                            }
-                            .opacity(dropped ? 1 : 0).scaleEffect(dropped ? 1 : 0.4).offset(y: dropped ? 0 : -12)
-                            .animation(.spring(response: 0.14, dampingFraction: 0.86), value: dropped)
-                            .allowsHitTesting(dropped).accessibilityHidden(!dropped)
-                        }
-                        // Tucked, the cards are hidden: one light per session says how they are doing.
-                        if model.shut && !mini {
-                            HStack(spacing: 4) {
-                                ForEach(Array(chips.prefix(5))) { chip in
-                                    Circle().fill(chip.busy ? claudeOrange : chip.color).frame(width: 6, height: 6)
-                                }
-                            }
-                        }
                         if mini {
-                            meter("", limits.first { $0.kind == "session" })
+                            meter("", model.usage?.limits.first { $0.kind == "session" })
                         } else {
-                            if model.geminiSelected {
-                                // Gemini and Claude/GPT models have separate windows; one tap flips between the pair.
-                                let claude = model.geminiClaudeShown
-                                let five = limits.first { $0.kind == (claude ? "session2" : "session") }
-                                let week = limits.first { $0.kind == (claude ? "weekly2" : "weekly_all") }
-                                Button { model.geminiClaudeShown.toggle() } label: {
-                                    HStack(spacing: 16) {
-                                        Image(nsImage: claude ? agentLogo(codex: false) : geminiLogo())
-                                            .resizable().scaledToFit().frame(width: 14, height: 14)
-                                        meter(countdown(five), five)
-                                        meter(countdown(week, full: "7d"), week, bar: false)
-                                        HStack(spacing: 4) {
-                                            Circle().fill(.white.opacity(claude ? 0.3 : 1)).frame(width: 4, height: 4)
-                                            Circle().fill(.white.opacity(claude ? 1 : 0.3)).frame(width: 4, height: 4)
-                                        }
-                                    }
-                                    .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                                .help(claude ? "Claude and GPT models · tap for Gemini" : "Gemini models · tap for Claude and GPT")
-                            } else {
-                                meter(countdown(limits.first { $0.kind == "session" }), limits.first { $0.kind == "session" })
-                                meter(countdown(limits.first { $0.kind == "weekly_all" }, full: "7d"), limits.first { $0.kind == "weekly_all" }, bar: false)
-                            }
+                            quotaPill(agentLogo(codex: false), model.usage?.limits.first { $0.kind == "session" })
+                            quotaPill(agentLogo(codex: true), model.codexLimits?.first { $0.kind == "session" })
+                            quotaPill(geminiLogo(), model.geminiLimits?.first { $0.kind == "session" })
+                            quotaPill(geminiLogo(), model.geminiLimits?.first { $0.kind == "session2" }, sonnet: true)
                             batteryView
                         }
                     }
@@ -4198,13 +4275,11 @@ struct CodingView: View {
                 if model.shown {
                     VStack(spacing: 4) {
                         // Stays mounted while tucked, so it rides the island's spring instead of popping in.
-                        if !chips.isEmpty {
-                            chipGrid.opacity(dropped ? 1 : 0).offset(y: dropped ? 0 : -12)
-                                .allowsHitTesting(dropped).accessibilityHidden(!dropped)
-                        }
+                        quotaDrawer.opacity(dropped ? 1 : 0).offset(y: dropped ? 0 : -12)
+                            .allowsHitTesting(dropped).accessibilityHidden(!dropped)
                         if pinned && !model.replies.isEmpty { replyRows }
                     }
-                    .frame(width: width, height: chipsHeight + (pinned && !model.replies.isEmpty ? model.replies.reduce(4) { $0 + rowHeight($1) } : 0), alignment: .top)
+                    .frame(width: width, height: drawerHeight + (pinned && !model.replies.isEmpty ? model.replies.reduce(4) { $0 + rowHeight($1) } : 0), alignment: .top)
                     .clipped()
                 }
             }
