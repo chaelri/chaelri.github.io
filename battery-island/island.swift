@@ -4164,13 +4164,28 @@ struct CodingView: View {
         .frame(width: 16, height: 16)
     }
 
-    var activeDotColors: [Color] {
-        let liveCols = model.live.filter { model.hidden[$0.id] == nil }.map { _ in claudeOrange }
-        let extCols = model.externalChats.map { ext -> Color in
-            if ext.provider == 1 { return .white }
-            return ext.modelId?.hasPrefix("claude") == true ? claudeOrange : AgyCLI.tint
+    var activeChatIcons: [(provider: Int, sonnet: Bool)] {
+        let live = model.live.filter { model.hidden[$0.id] == nil }.map { _ in (provider: 0, sonnet: false) }
+        let ext = model.externalChats.map { (provider: $0.provider, sonnet: $0.modelId?.hasPrefix("claude") == true) }
+        return live + ext
+    }
+
+    @ViewBuilder
+    func miniAgentIcon(_ provider: Int, sonnet: Bool) -> some View {
+        if provider == 2 && sonnet {
+            ZStack(alignment: .bottomTrailing) {
+                Image(nsImage: geminiLogo()).resizable().scaledToFit().frame(width: 11, height: 11)
+                Image(nsImage: agentLogo(codex: false)).resizable().scaledToFit()
+                    .frame(width: 6, height: 6)
+                    .padding(1).background(Circle().fill(.black))
+                    .offset(x: 2, y: 2)
+            }
+            .frame(width: 13, height: 13)
+        } else {
+            let img = provider == 2 ? geminiLogo() : agentLogo(codex: provider == 1)
+            Image(nsImage: img).resizable().scaledToFit()
+                .frame(width: provider == 1 ? 10 : 11, height: provider == 1 ? 10 : 11)
         }
-        return liveCols + extCols
     }
 
     func quotaPill(_ logo: NSImage, _ limit: Limit?, sonnet: Bool = false) -> some View {
@@ -4281,13 +4296,13 @@ struct CodingView: View {
                             Text(Self.clock.string(from: model.now))
                                 .font(.system(size: 12, weight: .bold, design: .rounded))
                                 .monospacedDigit().foregroundStyle(.white).lineLimit(1)
-                            let dots = activeDotColors
+                            let icons = activeChatIcons
                             Button { FullKey.action() } label: {
                                 HStack(spacing: 4) {
-                                    ForEach(Array(dots.prefix(4).enumerated()), id: \.offset) { _, c in
-                                        Circle().fill(c).frame(width: 6, height: 6)
+                                    ForEach(Array(icons.prefix(4).enumerated()), id: \.offset) { _, item in
+                                        miniAgentIcon(item.provider, sonnet: item.sonnet)
                                     }
-                                    Text(dots.isEmpty ? "Chats" : "\(dots.count) active")
+                                    Text(icons.isEmpty ? "Chats" : "\(icons.count) active")
                                         .font(.system(size: 11, weight: .bold, design: .rounded))
                                         .foregroundStyle(.white)
                                 }
