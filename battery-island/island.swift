@@ -1819,12 +1819,13 @@ final class Headless {
     }
 
     func send(_ pid: Int, _ text: String, _ images: [String]) -> Bool {
+        let wireText = rewritingBtw(text)
         var content: [[String: Any]] = images.compactMap { path in
             guard let data = FileManager.default.contents(atPath: path) else { return nil }
             let jpeg = data.starts(with: [0xFF, 0xD8])
             return ["type": "image", "source": ["type": "base64", "media_type": jpeg ? "image/jpeg" : "image/png", "data": data.base64EncodedString()]]
         }
-        if !text.isEmpty { content.append(["type": "text", "text": text]) }
+        if !wireText.isEmpty { content.append(["type": "text", "text": wireText]) }
         return write(pid, ["type": "user", "message": ["role": "user", "content": content]])
     }
 
@@ -2399,6 +2400,17 @@ final class Coding: ObservableObject {
 // Hands a typed answer to the claude-usage extension, which types it into the session's terminal.
 // The window that owns the terminal deletes the file; if it is still there, nobody took it.
 // `live` is the session's processes right now, nil when it has none: then the island resumes the chat itself.
+// Rewrites a leading `/btw` into a non-slash side-question prefix so `-p` print-mode CLIs
+// (Claude / agy) don't reject it as an unsupported interactive slash command.
+func rewritingBtw(_ text: String) -> String {
+    let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    let lower = trimmed.lowercased()
+    guard lower == "/btw" || lower.hasPrefix("/btw ") || lower.hasPrefix("/btw\n") else { return text }
+    let rest = String(trimmed.dropFirst(4)).trimmingCharacters(in: .whitespacesAndNewlines)
+    if rest.isEmpty { return text }
+    return "[btw side question — answer concisely, read-only if checking anything, and do not stop or derail the main task] " + rest
+}
+
 func sendToSession(_ reply: Reply, _ live: [Int]?, _ text: String, _ images: [String], done: @escaping (Bool) -> Void) {
     // Process ids left over from a chat that has since died (an island restart): treat it as closed, so it reopens here.
     var live = live.flatMap { pids in pids.contains { kill(pid_t($0), 0) == 0 } ? pids : nil }
@@ -5969,7 +5981,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         renameExternalIfNew(targetId, from: batch[0].text)
         for item in batch { addCodexMessage(.me, item.text.isEmpty ? "Image" : item.text, images: item.images, to: targetId) }
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            try? input.fileHandleForWriting.write(contentsOf: Data(combinedText.utf8))
+            let wireText = rewritingBtw(combinedText)
+            try? input.fileHandleForWriting.write(contentsOf: Data(wireText.utf8))
             try? input.fileHandleForWriting.close()
             var buffer = Data()
             var sawResult = false
@@ -6021,7 +6034,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if model.externalChats[idx].modelId == nil { model.externalChats[idx].modelId = chosenModel; model.saveCodex() }
         var arguments = ["--model", chosenModel, "--dangerously-skip-permissions", "--output-format", "stream-json"]
         if let thread = model.externalChats[idx].thread { arguments += ["--conversation", thread] }
-        var prompt = combinedText
+        var prompt = rewritingBtw(combinedText)
         for image in combinedImages { prompt += "\n[image: \(image)]" }
         arguments += ["-p", prompt]
         let output = Pipe()
