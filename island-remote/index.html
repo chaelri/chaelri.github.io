@@ -95,6 +95,12 @@ html{-webkit-text-size-adjust:100%}
 .teamsMsgBody{font-size:14px;line-height:1.45;color:#fff;white-space:pre-wrap;user-select:text;-webkit-user-select:text}
 .teamsDivider{display:flex;align-items:center;gap:10px;color:#8e96ff;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;padding:2px 0}
 .teamsDivider::before,.teamsDivider::after{content:"";flex:1;height:1px;background:rgba(123,131,235,.35)}
+.teamsFeed{display:flex;flex-direction:column;gap:8px;padding:4px 0}
+.teamsFeedItem{display:flex;flex-direction:column;gap:2px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.08)}
+.teamsFeedItem:last-of-type{border-bottom:0}
+.teamsFeedMeta{font-size:12px;font-weight:700;color:#A5ACFF}
+.teamsFeedBody{font-size:14px;line-height:1.45;color:#fff;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+.teamsMoreBtn{min-height:36px;padding:6px 14px;border-radius:999px;background:rgba(255,255,255,.08);color:#A5ACFF;font-size:12px;font-weight:700;align-self:flex-start}
 .msub{cursor:pointer}
 .lidChoice{position:fixed;inset:0;z-index:60;background:#08080a;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(var(--st) + 24px) calc(var(--sr) + 24px) calc(var(--sb) + 24px) calc(var(--sl) + 24px);gap:24px}
 .lidChoice h2{font-size:24px;text-align:center}
@@ -1390,40 +1396,41 @@ function renderBatLog() {
 }
 $("macSub").onclick = () => { renderBatLog(); $("batLog").classList.remove("hide"); };
 $("batLogClose").onclick = () => $("batLog").classList.add("hide");
-let teamsCardOpen = false, teamsAutoOpen = null, teamsSel = "", teamsReqAt = 0;
+let teamsCardOpen = false, teamsAutoOpen = null, teamsSel = "", teamsReqAt = 0, teamsShowOlder = false;
 function formatTeamsMessages(raw) {
   const lines = (raw || "").split("\n").map(l => l.trim()).filter(Boolean);
   if (!lines.length) return "";
   const timeRe = /\b(\d{1,2}:\d{2}\s*(AM|PM)|yesterday)\b/i;
   const groups = [];
-  let cur = null, seenLastRead = false;
+  let cur = null;
   for (const line of lines) {
-    if (/^last read$/i.test(line)) {
-      if (cur) { groups.push(cur); cur = null; }
-      groups.push({divider: "Unread"});
-      seenLastRead = true;
-      continue;
-    }
+    if (/^last read$/i.test(line)) continue;
     if (timeRe.test(line) && line.length < 64) {
       if (cur) groups.push(cur);
-      cur = {meta: line, body: [], isNew: seenLastRead};
+      cur = {meta: line, body: []};
     } else {
-      if (!cur) cur = {meta: "", body: [], isNew: seenLastRead};
+      if (!cur) cur = {meta: "", body: []};
       cur.body.push(line);
     }
   }
   if (cur) groups.push(cur);
-  return groups.map(g => {
-    if (g.divider) return `<div class="teamsDivider">${esc(g.divider)}</div>`;
-    const meta = g.meta ? `<div class="teamsMsgMeta">${esc(g.meta)}</div>` : "";
-    const body = g.body.length ? `<div class="teamsMsgBody">${esc(g.body.join("\n"))}</div>` : "";
-    return `<div class="teamsMsgCard${g.isNew ? " new" : ""}">${meta}${body}</div>`;
+  const rev = groups.reverse();
+  const shown = teamsShowOlder ? rev : rev.slice(0, 2);
+  const html = shown.map(g => {
+    const meta = g.meta ? `<div class="teamsFeedMeta">${esc(g.meta)}</div>` : "";
+    const body = g.body.length ? `<div class="teamsFeedBody">${esc(g.body.join("\n"))}</div>` : "";
+    return `<div class="teamsFeedItem">${meta}${body}</div>`;
   }).join("");
+  const more = rev.length > 2
+    ? `<button class="teamsMoreBtn" data-tmore="1">${teamsShowOlder ? "Show less" : `Show ${rev.length - 2} older`}</button>`
+    : "";
+  return `<div class="teamsFeed">${html}${more}</div>`;
 }
 function toggleTeamsChatInline(chat) {
   const tm = (box.state && box.state.teams) || {};
   if (teamsSel === chat) { teamsSel = ""; renderTeamsInline(tm, true); return; }
   teamsSel = chat;
+  teamsShowOlder = false;
   teamsReqAt = Date.now();
   renderTeamsInline(tm, true);
   send("teamsRead", {chat});
@@ -1438,20 +1445,20 @@ function renderTeamsInline(tm, isOpenCard) {
     const isOpen = teamsSel === c;
     let inner = "";
     if (isOpen) {
-      if (loading && !data.text && !data.error) {
+      if (loading && !data.text && !data.img && !data.error) {
         inner = `<div class="teamsChatBody"><p class="teamsEmpty" style="padding:12px 0">Reading…</p></div>`;
       } else if (data.error) {
         inner = `<div class="teamsChatBody"><p class="teamsEmpty" style="padding:12px 0">${esc(data.error)}</p></div>`;
       } else {
         const msgs = formatTeamsMessages(data.text);
-        inner = `<div class="teamsChatBody">${msgs || `<p class="teamsEmpty" style="padding:8px 0">No messages</p>`}<div class="teamsActions"><button class="teamsBtn" data-tref="${esc(c)}">Refresh</button><button class="teamsBtn" data-topen="1">Open on Mac</button></div></div>`;
+        const img = data.img ? `<img class="teamsImg" src="data:image/jpeg;base64,${data.img}" alt="Teams chat">` : "";
+        inner = `<div class="teamsChatBody">${msgs}${img}</div>`;
       }
     }
     return `<button class="teamsRow" data-trow="${esc(c)}"><b>${esc(c)}</b><span>${isOpen ? "▾" : "›"}</span></button>${inner}`;
   }).join("");
   $("teamsList").querySelectorAll("[data-trow]").forEach(b => b.onclick = () => toggleTeamsChatInline(b.dataset.trow));
-  $("teamsList").querySelectorAll("[data-tref]").forEach(b => b.onclick = () => { teamsReqAt = Date.now(); renderTeamsInline(tm, true); send("teamsRead", {chat: b.dataset.tref}); });
-  $("teamsList").querySelectorAll("[data-topen]").forEach(b => b.onclick = () => send("teamsOpen"));
+  $("teamsList").querySelectorAll("[data-tmore]").forEach(b => b.onclick = () => { teamsShowOlder = !teamsShowOlder; renderTeamsInline(tm, true); });
 }
 $("teamsNote").onclick = () => {
   const tm = (box.state && box.state.teams) || {badge: 0, chats: []};

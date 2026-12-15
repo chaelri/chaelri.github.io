@@ -2134,6 +2134,7 @@ final class Coding: ObservableObject {
     @Published var teamsText = ""
     @Published var teamsImage: NSImage? = nil
     @Published var teamsLoading = false
+    @Published var teamsShowOlder = false
 
     func toggleTeamsCard() {
         teamsExpanded.toggle()
@@ -6968,16 +6969,21 @@ enum TeamsWatcher {
                         }
                         if let obs = hit,
                            let teamsApp = NSWorkspace.shared.runningApplications.first(where: { $0.bundleIdentifier?.hasPrefix("com.microsoft.teams") == true }) {
+                            let prevApp = NSWorkspace.shared.frontmostApplication
                             let pt = CGPoint(
                                 x: win.bounds.origin.x + 52.0 + Double(obs.boundingBox.midX) * (440.0 - 52.0),
                                 y: win.bounds.origin.y + 80.0 + (1.0 - Double(obs.boundingBox.midY)) * (win.bounds.height - 120.0)
                             )
-                            let pid = teamsApp.processIdentifier
-                            CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: pt, mouseButton: .left)?.postToPid(pid)
-                            CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp, mouseCursorPosition: pt, mouseButton: .left)?.postToPid(pid)
-                            Thread.sleep(forTimeInterval: 0.7)
+                            teamsApp.activate()
+                            Thread.sleep(forTimeInterval: 0.25)
+                            CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: pt, mouseButton: .left)?.post(tap: .cghidEventTap)
+                            CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp, mouseCursorPosition: pt, mouseButton: .left)?.post(tap: .cghidEventTap)
+                            Thread.sleep(forTimeInterval: 0.65)
                             if let w2 = findWindow() { win = w2 }
                             if let cg2 = captureWindow(win.id) { cg = cg2 }
+                            if let prev = prevApp, prev.processIdentifier != teamsApp.processIdentifier {
+                                DispatchQueue.main.async { prev.activate() }
+                            }
                         }
                     }
                 }
@@ -7524,41 +7530,48 @@ extension Sidebar {
                         .buttonStyle(.plain)
 
                         if isOpen {
-                            if model.teamsLoading && groups.isEmpty {
+                            if model.teamsLoading && groups.isEmpty && model.teamsImage == nil {
                                 Text("Reading…").font(.system(size: 11, design: .rounded)).foregroundStyle(.white.opacity(0.55)).padding(.horizontal, 6)
                             } else {
+                                let rev = Array(groups.filter { $0.divider == nil }.reversed())
+                                let shown = model.teamsShowOlder ? rev : Array(rev.prefix(2))
                                 ScrollView {
-                                    VStack(alignment: .leading, spacing: 6) {
-                                        ForEach(groups) { g in
-                                            if let div = g.divider {
-                                                Text(div).font(.system(size: 9, weight: .bold, design: .rounded))
-                                                    .foregroundStyle(Color(red: 0.62, green: 0.65, blue: 1.0)).textCase(.uppercase)
-                                                    .padding(.top, 2)
-                                            } else {
-                                                VStack(alignment: .leading, spacing: 2) {
-                                                    if !g.meta.isEmpty {
-                                                        Text(g.meta).font(.system(size: 10, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(0.6))
-                                                    }
-                                                    if !g.body.isEmpty {
-                                                        Text(g.body).font(.system(size: 11, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.95))
-                                                            .textSelection(.enabled)
-                                                    }
+                                    VStack(alignment: .leading, spacing: 8) {
+                                        ForEach(Array(shown.enumerated()), id: \.element.id) { idx, g in
+                                            VStack(alignment: .leading, spacing: 2) {
+                                                if !g.meta.isEmpty {
+                                                    Text(g.meta).font(.system(size: 10, weight: .bold, design: .rounded))
+                                                        .foregroundStyle(Color(red: 0.65, green: 0.67, blue: 1.0))
                                                 }
-                                                .padding(8)
-                                                .frame(maxWidth: .infinity, alignment: .leading)
-                                                .background(RoundedRectangle(cornerRadius: 8).fill(g.isNew ? Color(red: 0.48, green: 0.51, blue: 0.92).opacity(0.22) : .white.opacity(0.05)))
+                                                if !g.body.isEmpty {
+                                                    Text(g.body).font(.system(size: 12, weight: .medium, design: .rounded))
+                                                        .foregroundStyle(.white.opacity(0.95)).textSelection(.enabled)
+                                                }
+                                            }
+                                            .padding(.vertical, 4)
+                                            if idx < shown.count - 1 {
+                                                Rectangle().fill(.white.opacity(0.08)).frame(height: 1)
                                             }
                                         }
+                                        if rev.count > 2 {
+                                            Button(model.teamsShowOlder ? "Show less" : "Show \(rev.count - 2) older") {
+                                                model.teamsShowOlder.toggle()
+                                            }
+                                            .buttonStyle(.plain)
+                                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                                            .foregroundStyle(Color(red: 0.65, green: 0.67, blue: 1.0))
+                                            .padding(.horizontal, 10).padding(.vertical, 5)
+                                            .background(Capsule().fill(.white.opacity(0.08)))
+                                        }
+                                        if let img = model.teamsImage {
+                                            Image(nsImage: img).resizable().aspectRatio(contentMode: .fit)
+                                                .clipShape(RoundedRectangle(cornerRadius: 8))
+                                                .padding(.top, 4)
+                                        }
                                     }
+                                    .padding(.horizontal, 4)
                                 }
-                                .frame(maxHeight: 220)
-                                HStack(spacing: 8) {
-                                    Button("Refresh") { model.loadTeamsChat(chat) }
-                                        .buttonStyle(.plain).font(.system(size: 10, weight: .semibold, design: .rounded)).foregroundStyle(.white.opacity(0.75))
-                                    Spacer(minLength: 0)
-                                    Button("Open Teams") { TeamsWatcher.openTeams() }
-                                        .buttonStyle(.plain).font(.system(size: 10, weight: .semibold, design: .rounded)).foregroundStyle(Color(red: 0.62, green: 0.65, blue: 1.0))
-                                }.padding(.horizontal, 4)
+                                .frame(maxHeight: 280)
                             }
                         }
                     }
