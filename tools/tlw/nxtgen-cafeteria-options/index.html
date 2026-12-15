@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NXTGEN &amp; Elevate East Ortigas — 16:9 Cafeteria Loop Options</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Oswald:wght@600;700&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #F6F1E7;
+    --surface: #FFFFFF;
+    --surface-alt: #EDE5D5;
+    --ink: #1F1616;
+    --muted: #5C4E4E;
+    --primary: #B81D24;
+    --shape: #E8C547;
+    --accent: #183254;
+    --on-dark: #FFFFFF;
+    --card: #FFFFFF;
+    --bg: #F6F1E7;
+    --line: rgba(31, 22, 22, 0.12);
+    --pink: #B81D24;
+    --font: 'Plus Jakarta Sans', system-ui, sans-serif;
+    --condensed: 'Oswald', system-ui, sans-serif;
+    --varsity: 'Alfa Slab One', Georgia, serif;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  @media (min-width: 1024px) { html { zoom: .8; } }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font: 400 15px/1.45 var(--font);
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 48px 16px 64px;
+  }
+  @media (min-width: 768px) {
+    .wrap { padding: 64px 32px 80px; }
+  }
+  header {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 32px;
+  }
+  h1 {
+    margin: 0;
+    font: 700 39px/1.05 var(--condensed);
+    letter-spacing: -0.01em;
+    text-transform: uppercase;
+  }
+  .sub {
+    margin: 0;
+    font-size: 15px;
+    color: var(--muted);
+    max-width: 680px;
+  }
+  .options {
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+  }
+  .opt-card {
+    background: var(--surface);
+    border-radius: 21px;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .opt-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .opt-info {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .opt-title {
+    margin: 0;
+    font: 700 24px/1.15 var(--condensed);
+    text-transform: uppercase;
+    letter-spacing: 0.01em;
+  }
+  .opt-desc {
+    margin: 0;
+    font-size: 15px;
+    color: var(--muted);
+  }
+  .opt-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .stage-frame {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    background: var(--accent);
+    border-radius: 13px;
+    overflow: hidden;
+  }
+  .stage-frame canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .btn-pick {
+    height: 48px;
+    padding: 0 24px;
+    border-radius: 999px;
+    border: 0;
+    background: var(--primary);
+    color: var(--on-dark);
+    font: 700 15px/1 var(--font);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .btn-util {
+    height: 48px;
+    padding: 0 24px;
+    border-radius: 999px;
+    border: 2px solid var(--ink);
+    background: var(--surface);
+    color: var(--ink);
+    font: 700 15px/1 var(--font);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  @media (min-width: 1024px) {
+    .btn-pick, .btn-util { height: 40px; }
+  }
+  .btn-pick:focus-visible, .btn-util:focus-visible {
+    outline: 3px solid var(--primary);
+    outline-offset: 2px;
+  }
+  .export-status {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    min-height: 18px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>NXTGEN &middot; Elevate East Ortigas — 16:9 Cafeteria Loops</h1>
+    <p class="sub">Three seamless 8-second 16:9 video loops for your High School Musical cafeteria scene. Preview fullscreen, or pick one and I will render the final 1080p MP4.</p>
+  </header>
+
+  <main class="options">
+    <article class="opt-card">
+      <div class="opt-head">
+        <div class="opt-info">
+          <h2 class="opt-title">Option A · Sunny East Ortigas Cafeteria</h2>
+          <p class="opt-desc">Warm daytime lunchroom with clerestory sunbeams, swaying crimson &amp; gold pennants, and lunch tables.</p>
+        </div>
+        <div class="opt-actions">
+          <button type="button" class="btn-util" data-fs="canvasA">Fullscreen 16:9</button>
+          <button type="button" class="btn-util" data-rec="canvasA" data-name="nxtgen-cafeteria-A.webm">Save 8s WebM</button>
+          <button type="button" class="btn-pick" data-pick="A" data-label="Option A · Sunny East Ortigas Cafeteria">Pick Option A</button>
+        </div>
+      </div>
+      <div class="stage-frame">
+        <canvas id="canvasA" width="1280" height="720"></canvas>
+      </div>
+      <div class="export-status" id="statusA"></div>
+    </article>
+
+    <article class="opt-card">
+      <div class="opt-head">
+        <div class="opt-info">
+          <h2 class="opt-title">Option B · Status Quo Pep-Rally Stage</h2>
+          <p class="opt-desc">High-energy crimson &amp; navy cafeteria silhouette, scoreboard crest, sweeping spotlights, and 120 BPM bounce.</p>
+        </div>
+        <div class="opt-actions">
+          <button type="button" class="btn-util" data-fs="canvasB">Fullscreen 16:9</button>
+          <button type="button" class="btn-util" data-rec="canvasB" data-name="nxtgen-cafeteria-B.webm">Save 8s WebM</button>
+          <button type="button" class="btn-pick" data-pick="B" data-label="Option B · Status Quo Pep-Rally Stage">Pick Option B</button>
+        </div>
+      </div>
+      <div class="stage-frame">
+        <canvas id="canvasB" width="1280" height="720"></canvas>
+      </div>
+      <div class="export-status" id="statusB"></div>
+    </article>
+
+    <article class="opt-card">
+      <div class="opt-head">
+        <div class="opt-info">
+          <h2 class="opt-title">Option C · Golden Hour Commons</h2>
+          <p class="opt-desc">Clean, low-clutter backdrop with tall arched windows, warm pendant lamps, and subtle parallax so live performers pop.</p>
+        </div>
+        <div class="opt-actions">
+          <button type="button" class="btn-util" data-fs="canvasC">Fullscreen 16:9</button>
+          <button type="button" class="btn-util" data-rec="canvasC" data-name="nxtgen-cafeteria-C.webm">Save 8s WebM</button>
+          <button type="button" class="btn-pick" data-pick="C" data-label="Option C · Golden Hour Commons">Pick Option C</button>
+        </div>
+      </div>
+      <div class="stage-frame">
+        <canvas id="canvasC" width="1280" height="720"></canvas>
+      </div>
+      <div class="export-status" id="statusC"></div>
+    </article>
+  </main>
+</div>
+
+<script>
+window.TLW_CONFIDENCE = {
+  score: 7,
+  holds: "These are live 720p canvas loops; once you pick a direction I can refine details and export a clean 1920x1080 MP4 via ffmpeg.",
+  next: "Pick A, B, or C (or comment with tweaks like brighter lights, bigger logo, or slower motion)."
+};
+</script>
+<script src="/tlw.js"></script>
+<script>
+(() => {
+  const LOOP_MS = 8000;
+  const TAU = Math.PI * 2;
+  const C = {
+    crimson: "#B81D24",
+    crimsonDark: "#7E1117",
+    gold: "#E8C547",
+    goldSoft: "#F5DC7A",
+    navy: "#183254",
+    navyDeep: "#0F2038",
+    cream: "#F6F1E7",
+    warmWall: "#EFE5D2",
+    wood: "#C98A4B",
+    woodDark: "#8F5A2B",
+    ink: "#1F1616"
+  };
+
+  function drawPennantString(ctx, x1, y1, x2, y2, count, sag, phase, colors) {
+    ctx.save();
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    for (let i = 0; i <= 24; i++) {
+      const t = i / 24;
+      const x = x1 + (x2 - x1) * t;
+      const y = y1 + (y2 - y1) * t + Math.sin(t * Math.PI) * sag;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    for (let i = 0; i < count; i++) {
+      const t = (i + 0.5) / count;
+      const x = x1 + (x2 - x1) * t;
+      const y = y1 + (y2 - y1) * t + Math.sin(t * Math.PI) * sag;
+      const sway = Math.sin(phase + i * 0.7) * 0.11;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(sway);
+      ctx.fillStyle = colors[i % colors.length];
+      ctx.strokeStyle = C.ink;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(-16, 0);
+      ctx.lineTo(16, 0);
+      ctx.lineTo(0, 38);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  function drawVarsityBanner(ctx, cx, cy, w, h, title, sub, bg, fg, accent) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    // Offset shadow
+    ctx.fillStyle = C.ink;
+    ctx.beginPath();
+    ctx.roundRect(-w / 2 + 6, -h / 2 + 6, w, h, 14);
+    ctx.fill();
+
+    ctx.fillStyle = bg;
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect(-w / 2, -h / 2, w, h, 14);
+    ctx.fill();
+    ctx.stroke();
+
+    // Inner trim
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(-w / 2 + 10, -h / 2 + 10, w - 20, h - 20, 8);
+    ctx.stroke();
+
+    ctx.fillStyle = fg;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = "700 44px 'Oswald', sans-serif";
+    ctx.fillText(title, 0, -14);
+
+    ctx.fillStyle = accent;
+    ctx.font = "700 20px 'Plus Jakarta Sans', sans-serif";
+    ctx.fillText(sub, 0, 24);
+    ctx.restore();
+  }
+
+  function drawLunchTable(ctx, cx, y, scale, bob) {
+    ctx.save();
+    ctx.translate(cx, y + bob);
+    ctx.scale(scale, scale);
+
+    // Legs
+    ctx.fillStyle = C.navyDeep;
+    ctx.fillRect(-130, 18, 14, 72);
+    ctx.fillRect(116, 18, 14, 72);
+
+    // Bench seats
+    ctx.fillStyle = C.crimson;
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(-165, 36, 95, 18, 6);
+    ctx.roundRect(70, 36, 95, 18, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    // Table top
+    ctx.fillStyle = C.wood;
+    ctx.beginPath();
+    ctx.roundRect(-155, 0, 310, 22, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    // Trays
+    ctx.fillStyle = C.gold;
+    ctx.beginPath();
+    ctx.roundRect(-105, -10, 62, 10, 4);
+    ctx.roundRect(42, -10, 62, 10, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // Milk cartons
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(-90, -32, 18, 22);
+    ctx.strokeRect(-90, -32, 18, 22);
+    ctx.fillStyle = C.crimson;
+    ctx.fillRect(-90, -32, 18, 7);
+
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(62, -32, 18, 22);
+    ctx.strokeRect(62, -32, 18, 22);
+    ctx.fillStyle = C.navy;
+    ctx.fillRect(62, -32, 18, 7);
+
+    ctx.restore();
+  }
+
+  function drawNote(ctx, x, y, size, color, rot) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    ctx.fillStyle = color;
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.ellipse(-size * 0.35, size * 0.35, size * 0.36, size * 0.26, -0.35, 0, TAU);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-size * 0.05, size * 0.25);
+    ctx.lineTo(-size * 0.05, -size * 0.75);
+    ctx.lineTo(size * 0.55, -size * 0.55);
+    ctx.lineTo(size * 0.55, -size * 0.30);
+    ctx.lineTo(-size * 0.05, -size * 0.48);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // OPTION A: Sunny East Ortigas Cafeteria
+  function renderA(ctx, p) {
+    const W = 1280, H = 720;
+    const phase = p * TAU;
+
+    // Warm wall
+    ctx.fillStyle = C.warmWall;
+    ctx.fillRect(0, 0, W, H);
+
+    // Wainscoting
+    ctx.fillStyle = C.navy;
+    ctx.fillRect(0, 390, W, 110);
+    ctx.fillStyle = C.gold;
+    ctx.fillRect(0, 384, W, 8);
+
+    // Clerestory Windows
+    for (let i = 0; i < 4; i++) {
+      const wx = 110 + i * 285;
+      ctx.fillStyle = "#FFF9EC";
+      ctx.strokeStyle = C.ink;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.roundRect(wx, 56, 210, 175, 10);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(wx + 105, 56);
+      ctx.lineTo(wx + 105, 231);
+      ctx.moveTo(wx, 143);
+      ctx.lineTo(wx + 210, 143);
+      ctx.stroke();
+
+      // Sunbeam
+      const beamShift = Math.sin(phase + i * 0.5) * 10;
+      ctx.save();
+      ctx.fillStyle = "rgba(232, 197, 71, 0.16)";
+      ctx.beginPath();
+      ctx.moveTo(wx, 231);
+      ctx.lineTo(wx + 210, 231);
+      ctx.lineTo(wx + 290 + beamShift, 720);
+      ctx.lineTo(wx - 40 + beamShift, 720);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Checkered cafeteria floor
+    ctx.fillStyle = "#E4D7C1";
+    ctx.fillRect(0, 500, W, 220);
+    ctx.fillStyle = "#D2C1A6";
+    const rows = 5, cols = 16;
+    for (let r = 0; r < rows; r++) {
+      const y0 = 500 + (r / rows) * 220;
+      const y1 = 500 + ((r + 1) / rows) * 220;
+      const spread0 = 1 + r * 0.08;
+      const spread1 = 1 + (r + 1) * 0.08;
+      for (let c = 0; c < cols; c++) {
+        if ((r + c) % 2 !== 0) continue;
+        const x0a = W / 2 + (c - cols / 2) * 85 * spread0;
+        const x0b = W / 2 + (c + 1 - cols / 2) * 85 * spread0;
+        const x1a = W / 2 + (c - cols / 2) * 85 * spread1;
+        const x1b = W / 2 + (c + 1 - cols / 2) * 85 * spread1;
+        ctx.beginPath();
+        ctx.moveTo(x0a, y0);
+        ctx.lineTo(x0b, y0);
+        ctx.lineTo(x1b, y1);
+        ctx.lineTo(x1a, y1);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    // Main Varsity Banner
+    drawVarsityBanner(
+      ctx,
+      W / 2,
+      295,
+      540,
+      118,
+      "NXTGEN · EAST ORTIGAS",
+      "ELEVATE CAFETERIA LIVE",
+      C.crimson,
+      "#FFFFFF",
+      C.gold
+    );
+
+    // Swaying Pennants
+    drawPennantString(ctx, -10, 24, W / 2 - 40, 125, 11, 32, phase, [C.crimson, C.gold, C.navy]);
+    drawPennantString(ctx, W / 2 + 40, 125, W + 10, 24, 11, 32, phase + 1.2, [C.gold, C.crimson, C.navy]);
+
+    // Lunch Tables (2 rows)
+    drawLunchTable(ctx, 250, 505, 0.78, Math.sin(phase) * 2.5);
+    drawLunchTable(ctx, 1030, 505, 0.78, Math.sin(phase + 1.5) * 2.5);
+    drawLunchTable(ctx, 640, 575, 1.0, Math.sin(phase + 3.0) * 3.0);
+
+    // Floating dust motes / music notes
+    for (let i = 0; i < 8; i++) {
+      const mx = (i * 170 + p * 160) % (W + 80) - 40;
+      const my = 140 + ((i * 73) % 280) + Math.sin(phase * 2 + i) * 14;
+      ctx.fillStyle = "rgba(255,255,255,0.65)";
+      ctx.beginPath();
+      ctx.arc(mx, my, 3 + (i % 3), 0, TAU);
+      ctx.fill();
+    }
+    drawNote(ctx, 180, 340 + Math.sin(phase * 2) * 12, 22, C.gold, Math.sin(phase) * 0.15);
+    drawNote(ctx, 1100, 320 + Math.cos(phase * 2) * 12, 22, C.crimson, -Math.sin(phase) * 0.15);
+  }
+
+  // OPTION B: Status Quo Pep-Rally Stage
+  function renderB(ctx, p) {
+    const W = 1280, H = 720;
+    const phase = p * TAU;
+    const beat = Math.abs(Math.sin(phase * 8)); // 16 beats per 8s = 120 BPM
+
+    // Deep Navy Backdrop
+    ctx.fillStyle = C.navyDeep;
+    ctx.fillRect(0, 0, W, H);
+
+    // Diagonal varsity stripes
+    ctx.save();
+    ctx.fillStyle = "rgba(184, 29, 36, 0.22)";
+    for (let i = -4; i < 14; i++) {
+      const x = i * 140 + ((p * 140) % 140);
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x + 56, 0);
+      ctx.lineTo(x - 180, H);
+      ctx.lineTo(x - 236, H);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Sweeping Stage Spotlights
+    for (let i = 0; i < 3; i++) {
+      const sx = 240 + i * 400;
+      const angle = Math.sin(phase + i * 2.1) * 0.28;
+      ctx.save();
+      ctx.translate(sx, -20);
+      ctx.rotate(angle);
+      const grad = ctx.createLinearGradient(0, 0, 0, 760);
+      grad.addColorStop(0, "rgba(232, 197, 71, 0.32)");
+      grad.addColorStop(1, "rgba(232, 197, 71, 0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(-24, 0);
+      ctx.lineTo(24, 0);
+      ctx.lineTo(190, 780);
+      ctx.lineTo(-190, 780);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Cafeteria Counter & Archways Silhouette
+    ctx.fillStyle = C.navy;
+    ctx.fillRect(0, 410, W, 310);
+    ctx.fillStyle = C.crimsonDark;
+    ctx.fillRect(0, 410, W, 18);
+
+    // Cafeteria menu board & windows
+    for (let i = 0; i < 5; i++) {
+      const x = 86 + i * 238;
+      ctx.fillStyle = i === 2 ? C.crimson : "#132945";
+      ctx.strokeStyle = C.gold;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(x, 220, 176, 150, 12);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Center Scoreboard / Pep-Rally Crest
+    const pulse = 1 + beat * 0.025;
+    ctx.save();
+    ctx.translate(W / 2, 145);
+    ctx.scale(pulse, pulse);
+    drawVarsityBanner(
+      ctx,
+      0,
+      0,
+      620,
+      126,
+      "ELEVATE EAST ORTIGAS",
+      "NXTGEN · STATUS QUO LIVE",
+      C.crimson,
+      C.gold,
+      "#FFFFFF"
+    );
+    ctx.restore();
+
+    // Bouncing Cafeteria Tables
+    drawLunchTable(ctx, 230, 560, 0.85, -beat * 8);
+    drawLunchTable(ctx, 640, 585, 0.96, -beat * 10);
+    drawLunchTable(ctx, 1050, 560, 0.85, -beat * 8);
+
+    // Flying Music Notes & Gold Stars
+    for (let i = 0; i < 6; i++) {
+      const nx = 140 + i * 200;
+      const ny = 330 + Math.sin(phase * 2 + i * 1.1) * 28;
+      drawNote(ctx, nx, ny, 24, i % 2 === 0 ? C.gold : "#FFFFFF", Math.sin(phase + i) * 0.25);
+    }
+
+    // Confetti specks
+    for (let i = 0; i < 18; i++) {
+      const cx = (i * 89 + p * 220) % W;
+      const cy = ((i * 113 + p * 720) % (H + 40)) - 20;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(phase * 2 + i);
+      ctx.fillStyle = i % 3 === 0 ? C.gold : i % 3 === 1 ? C.crimson : "#FFFFFF";
+      ctx.fillRect(-6, -3, 12, 6);
+      ctx.restore();
+    }
+  }
+
+  // OPTION C: Golden Hour Commons (Low-clutter performer backdrop)
+  function renderC(ctx, p) {
+    const W = 1280, H = 720;
+    const phase = p * TAU;
+
+    // Warm Golden-Hour Gradient
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, "#2A1F24");
+    bg.addColorStop(0.55, "#4E262B");
+    bg.addColorStop(1, "#1F1616");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    // Tall Arched Windows
+    for (let i = 0; i < 3; i++) {
+      const wx = 140 + i * 380;
+      const w = 240, h = 360;
+      const wGrad = ctx.createLinearGradient(wx, 70, wx, 430);
+      wGrad.addColorStop(0, "#F5DC7A");
+      wGrad.addColorStop(1, "#D8824B");
+      ctx.fillStyle = wGrad;
+      ctx.beginPath();
+      ctx.roundRect(wx, 70, w, h, [120, 120, 8, 8]);
+      ctx.fill();
+
+      // Mullions
+      ctx.strokeStyle = "#2A1F24";
+      ctx.lineWidth = 8;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(wx + w / 2, 70);
+      ctx.lineTo(wx + w / 2, 430);
+      ctx.moveTo(wx, 230);
+      ctx.lineTo(wx + w, 230);
+      ctx.moveTo(wx, 330);
+      ctx.lineTo(wx + w, 330);
+      ctx.stroke();
+
+      // Soft Floor Glow
+      const glow = ctx.createLinearGradient(wx, 430, wx, 720);
+      glow.addColorStop(0, "rgba(232, 197, 71, 0.24)");
+      glow.addColorStop(1, "rgba(232, 197, 71, 0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.moveTo(wx, 430);
+      ctx.lineTo(wx + w, 430);
+      ctx.lineTo(wx + w + 80, 720);
+      ctx.lineTo(wx - 80, 720);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Subtle Back Wall Crest (clean center focal)
+    ctx.save();
+    ctx.translate(W / 2, 230);
+    ctx.fillStyle = "rgba(24, 50, 84, 0.92)";
+    ctx.strokeStyle = C.gold;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect(-210, -64, 420, 128, 16);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = C.gold;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = "700 40px 'Oswald', sans-serif";
+    ctx.fillText("NXTGEN · EAST ORTIGAS", 0, -14);
+    ctx.fillStyle = "#FFFFFF";
+    ctx.font = "600 18px 'Plus Jakarta Sans', sans-serif";
+    ctx.fillText("ELEVATE HIGH SCHOOL MUSICAL", 0, 24);
+    ctx.restore();
+
+    // Swaying Pendant Lamps
+    for (let i = 0; i < 4; i++) {
+      const lx = 200 + i * 293;
+      const sway = Math.sin(phase + i * 0.9) * 0.05;
+      ctx.save();
+      ctx.translate(lx, 0);
+      ctx.rotate(sway);
+      ctx.strokeStyle = C.ink;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(0, 96);
+      ctx.stroke();
+
+      ctx.fillStyle = C.crimson;
+      ctx.beginPath();
+      ctx.moveTo(-28, 124);
+      ctx.lineTo(28, 124);
+      ctx.lineTo(14, 96);
+      ctx.lineTo(-14, 96);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "rgba(245, 220, 122, 0.85)";
+      ctx.beginPath();
+      ctx.arc(0, 126, 10, 0, Math.PI);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Clean Foreground Cafeteria Floor + Soft Silhouette Tables
+    ctx.fillStyle = "#191214";
+    ctx.fillRect(0, 520, W, 200);
+    ctx.fillStyle = "rgba(232, 197, 71, 0.14)";
+    ctx.fillRect(0, 520, W, 4);
+
+    // Subtle floating golden embers
+    for (let i = 0; i < 14; i++) {
+      const ex = (i * 107 + Math.sin(phase + i) * 30) % W;
+      const ey = (H - ((i * 79 + p * 360) % H));
+      ctx.fillStyle = "rgba(245, 220, 122, 0.55)";
+      ctx.beginPath();
+      ctx.arc(ex, ey, 2.5 + (i % 3), 0, TAU);
+      ctx.fill();
+    }
+  }
+
+  const canvases = [
+    { id: "canvasA", draw: renderA },
+    { id: "canvasB", draw: renderB },
+    { id: "canvasC", draw: renderC }
+  ];
+
+  function tick(now) {
+    const p = (now % LOOP_MS) / LOOP_MS;
+    for (const item of canvases) {
+      const el = document.getElementById(item.id);
+      if (el) item.draw(el.getContext("2d"), p);
+    }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+
+  // Fullscreen handler
+  document.addEventListener("click", (e) => {
+    const fsBtn = e.target.closest("[data-fs]");
+    if (fsBtn) {
+      const canvas = document.getElementById(fsBtn.dataset.fs);
+      if (canvas && canvas.requestFullscreen) canvas.requestFullscreen();
+      return;
+    }
+
+    const recBtn = e.target.closest("[data-rec]");
+    if (recBtn) {
+      const id = recBtn.dataset.rec;
+      const filename = recBtn.dataset.name || "loop.webm";
+      const canvas = document.getElementById(id);
+      const status = document.getElementById("status" + id.slice(-1));
+      if (!canvas || !canvas.captureStream || typeof MediaRecorder === "undefined") {
+        if (status) status.textContent = "Browser recording unsupported; pick an option and I will render an MP4.";
+        return;
+      }
+      recBtn.disabled = true;
+      if (status) status.textContent = "Recording 8-second 16:9 loop...";
+      const stream = canvas.captureStream(30);
+      const mime = MediaRecorder.isTypeSupported("video/webm;codecs=vp9") ? "video/webm;codecs=vp9" : "video/webm";
+      const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6000000 });
+      const chunks = [];
+      recorder.ondataavailable = (ev) => { if (ev.data.size) chunks.push(ev.data); };
+      recorder.onstop = () => {
+        const blob = new Blob(chunks, { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        a.click();
+        URL.revokeObjectURL(url);
+        recBtn.disabled = false;
+        if (status) status.textContent = "Saved " + filename;
+      };
+      recorder.start();
+      setTimeout(() => recorder.stop(), LOOP_MS);
+    }
+  });
+})();
+</script>
+</body>
+</html>
