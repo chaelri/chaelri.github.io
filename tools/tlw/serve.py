@@ -98,6 +98,29 @@ class H(SimpleHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
+        range_hdr = self.headers.get("Range")
+        path = self.translate_path(self.path)
+        if range_hdr and os.path.isfile(path) and range_hdr.startswith("bytes="):
+            size = os.path.getsize(path)
+            spec = range_hdr[6:].split(",")[0].strip()
+            start_s, _, end_s = spec.partition("-")
+            start = int(start_s) if start_s else 0
+            end = int(end_s) if end_s else size - 1
+            end = min(end, size - 1)
+            if start > end or start >= size:
+                self.send_error(416)
+                return
+            length = end - start + 1
+            self.send_response(206)
+            self.send_header("Content-Type", self.guess_type(path))
+            self.send_header("Accept-Ranges", "bytes")
+            self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+            self.send_header("Content-Length", str(length))
+            self.end_headers()
+            with open(path, "rb") as f:
+                f.seek(start)
+                self.wfile.write(f.read(length))
+            return
         super().do_GET()
 
     def do_POST(self):
