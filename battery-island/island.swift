@@ -1206,7 +1206,10 @@ struct TagCursor: ViewModifier {
 
 // Your message with each [Image #n] tag turned into a link to its picture.
 func tagged(_ message: Message, accent: Color) -> AttributedString {
-    var out = styled(unbroken(message.text), accent: accent), from = out.startIndex
+    var out = styled(unbroken(displayBtw(message.text)), accent: accent), from = out.startIndex
+    if let btw = out.range(of: "^/btw(?=\\s|$)", options: [.regularExpression, .caseInsensitive]) {
+        out[btw].foregroundColor = claudeOrange
+    }
     for i in message.images.indices {
         guard let tag = out[from...].range(of: "\\[Image\\s#\\d+\\]", options: .regularExpression) else { break }
         out[tag].link = URL(string: "island-image:\(i)")
@@ -2402,13 +2405,19 @@ final class Coding: ObservableObject {
 // `live` is the session's processes right now, nil when it has none: then the island resumes the chat itself.
 // Rewrites a leading `/btw` into a non-slash side-question prefix so `-p` print-mode CLIs
 // (Claude / agy) don't reject it as an unsupported interactive slash command.
+let btwWirePrefix = "[btw side question — answer concisely, read-only if checking anything, and do not stop or derail the main task] "
+
 func rewritingBtw(_ text: String) -> String {
     let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
     let lower = trimmed.lowercased()
     guard lower == "/btw" || lower.hasPrefix("/btw ") || lower.hasPrefix("/btw\n") else { return text }
     let rest = String(trimmed.dropFirst(4)).trimmingCharacters(in: .whitespacesAndNewlines)
     if rest.isEmpty { return text }
-    return "[btw side question — answer concisely, read-only if checking anything, and do not stop or derail the main task] " + rest
+    return btwWirePrefix + rest
+}
+
+func displayBtw(_ text: String) -> String {
+    text.hasPrefix(btwWirePrefix) ? "/btw " + text.dropFirst(btwWirePrefix.count) : text
 }
 
 func sendToSession(_ reply: Reply, _ live: [Int]?, _ text: String, _ images: [String], done: @escaping (Bool) -> Void) {
