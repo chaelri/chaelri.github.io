@@ -309,9 +309,11 @@ body.gemini{--o:#8AB4FF;background:#08080a}
 .spin{display:inline-block;animation:spin 2.4s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
 .now{height:32px;padding:0 12px;border-radius:8px;background:var(--o);color:#111;font-weight:700;font-size:12px}
 .now{cursor:pointer;transition:filter .12s,transform .08s}@media (hover:hover){.now:hover{filter:brightness(1.08)}}.now:active{transform:scale(.95)}
-.tlw{display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.12);border-radius:13px;padding:8px 8px 8px 16px;flex:none;margin-bottom:8px;font-size:15px}
-.tlw b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tlw a{height:36px;padding:0 16px;border-radius:8px;background:var(--o);color:#111;font-weight:700;font-size:15px;display:grid;place-items:center;text-decoration:none}
+.tlwStrip{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px;flex:none;scrollbar-width:none}.tlwStrip::-webkit-scrollbar{display:none}
+.tlwChip{flex:none;height:40px;padding:0 16px;border-radius:999px;background:rgba(255,255,255,.12);color:#fff;font-weight:700;font-size:14px;display:inline-flex;align-items:center;gap:8px;text-decoration:none;white-space:nowrap}
+.tlwChip.picker{background:var(--o);color:#111}
+.tlwChip i{width:6px;height:6px;border-radius:999px;background:var(--o);flex:none}
+.tlwChip.picker i{background:#111}
 .ask{background:rgba(255,255,255,.12);border-radius:13px;padding:16px;display:flex;flex-direction:column;gap:12px;flex:none;margin-bottom:8px}
 .ask b{font-size:15px}.ask .what{color:var(--t2);font-size:12px;font-family:Menlo,ui-monospace,monospace;word-break:break-word}
 .opts{display:flex;gap:8px;flex-wrap:wrap}
@@ -1048,7 +1050,8 @@ function renderChat() {
   if ($("shellJobs").innerHTML !== jh) $("shellJobs").innerHTML = jh;
   $("shellText").textContent = `${shells === 1 ? "1 shell" : shells + " shells"} running in the background`;
   workLine();
-  $("tlwBox").innerHTML = live.tlw ? `<div class="tlw"><b>${esc(live.tlwTitle || "Options page")}</b><a href="${esc(live.tlw)}" target="_blank" rel="noopener">Open</a></div>` : "";
+  const tlws = Array.isArray(live.tlws) && live.tlws.length ? live.tlws : (live.tlw ? [{ url: live.tlw, title: live.tlwTitle || "Options page", keep: false }] : []);
+  $("tlwBox").innerHTML = tlws.length ? `<div class="tlwStrip">${tlws.map(t => `<a class="tlwChip${t.keep ? "" : " picker"}" href="${esc(t.url)}" target="_blank" rel="noopener"><i></i><span>${esc(t.title || "Options page")}</span></a>`).join("")}</div>` : "";
 }
 
 // The Claude Code welcome banner the terminal shows at the top of a session.

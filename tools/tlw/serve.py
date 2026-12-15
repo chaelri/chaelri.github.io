@@ -22,6 +22,44 @@ WIDGET = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tlw.js")
 # needs the key: it comes in the link (?k=) once, then rides a cookie.
 KEY = secrets.token_urlsafe(16)
 LIVE = os.path.expanduser("~/bling/tlw-live.json")
+LIVE_DIR = os.path.expanduser("~/bling/tlw-live")
+LIVE_ITEM = os.path.join(LIVE_DIR, f"{os.getpid()}.json")
+
+
+def port_in_use(port):
+    for host in ("127.0.0.1", "::1"):
+        try:
+            with socket.create_connection((host, port), timeout=0.15):
+                return True
+        except OSError:
+            pass
+    return False
+
+
+def bind_free_server(start_port):
+    for p in range(start_port, start_port + 64):
+        if port_in_use(p):
+            continue
+        try:
+            srv = ThreadingHTTPServer(("0.0.0.0", p), partial(H, directory=ROOT))
+            return srv, srv.server_address[1]
+        except OSError:
+            continue
+    srv = ThreadingHTTPServer(("0.0.0.0", 0), partial(H, directory=ROOT))
+    return srv, srv.server_address[1]
+
+
+def cleanup_live():
+    try:
+        if os.path.exists(LIVE_ITEM):
+            os.remove(LIVE_ITEM)
+    except Exception:
+        pass
+    try:
+        if os.path.exists(LIVE) and json.load(open(LIVE)).get("pid") == os.getpid():
+            os.remove(LIVE)
+    except Exception:
+        pass
 
 
 def lan_ip():
@@ -91,12 +129,13 @@ class H(SimpleHTTPRequestHandler):
         # Exit after the answer: Claude runs this as a background job, and the
         # job ending is what wakes Claude to respond (no polling, no waiting).
         if not KEEP:
+            cleanup_live()
             threading.Thread(target=SRV.shutdown, daemon=True).start()
 
 
 KEEP = "--keep" in sys.argv
 CONV, OWNERS = None, []
-SRV = ThreadingHTTPServer(("0.0.0.0", PORT), partial(H, directory=ROOT))
+SRV, PORT = bind_free_server(PORT)
 IP = lan_ip()
 if IP:
     # The island shows this link on the phone remote while the page is up.
@@ -123,12 +162,15 @@ if IP:
         m = _re.search(r"<title[^>]*>(.*?)</title>", open(os.path.join(ROOT, "index.html"), encoding="utf-8", errors="ignore").read(), _re.S | _re.I)
         if m and m.group(1).strip(): title = " ".join(_h.unescape(m.group(1)).split())
     except Exception: pass
-    payload = {"url": f"http://{IP}:{PORT}/?k={KEY}", "pid": os.getpid(), "name": os.path.basename(ROOT), "title": title, "owners": owners}
+    payload = {"url": f"http://{IP}:{PORT}/?k={KEY}", "pid": os.getpid(), "name": os.path.basename(ROOT), "title": title, "owners": owners, "keep": KEEP, "at": int(time.time())}
     if conv: payload["conv"] = conv
     CONV, OWNERS = conv, owners
+    os.makedirs(LIVE_DIR, exist_ok=True)
+    with open(LIVE_ITEM, "w") as f:
+        json.dump(payload, f)
     with open(LIVE, "w") as f:
         json.dump(payload, f)
-    atexit.register(lambda: os.path.exists(LIVE) and json.load(open(LIVE)).get("pid") == os.getpid() and os.remove(LIVE))
+    atexit.register(cleanup_live)
     print(f"phone: http://{IP}:{PORT}/?k={KEY}", flush=True)
 try:
     SRV.serve_forever()

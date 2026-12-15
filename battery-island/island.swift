@@ -127,13 +127,33 @@ func powerChanged() {   // fires on plug, unplug and every percent tick
 }
 
 if mode == "watch" {
-    // Started at login, so coding mode comes back without VS Code. It quits by itself if one is already up.
-    if FileManager.default.fileExists(atPath: NSHomeDirectory() + "/bling/coding") {
+    // Started at login, so coding mode comes back without VS Code, and respawns if it exits while ~/bling/coding exists.
+    var spawning = false
+    func launchCodingIfNeeded() {
+        guard !spawning else { return }
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: NSHomeDirectory() + "/bling/coding") else { return }
+        if let old = try? String(contentsOfFile: NSHomeDirectory() + "/bling/coding.pid", encoding: .utf8),
+           let pid = pid_t(old.trimmingCharacters(in: .whitespacesAndNewlines)), pid > 0, kill(pid, 0) == 0 {
+            return
+        }
+        spawning = true
         let coding = Process()
         coding.executableURL = URL(fileURLWithPath: Bundle.main.executablePath!)
         coding.arguments = ["coding"]
-        try? coding.run()
+        coding.terminationHandler = { _ in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+                spawning = false
+                launchCodingIfNeeded()
+            }
+        }
+        if (try? coding.run()) == nil { spawning = false }
     }
+    launchCodingIfNeeded()
+    let watchdog = DispatchSource.makeTimerSource(queue: .main)
+    watchdog.schedule(deadline: .now() + 3.0, repeating: 3.0)
+    watchdog.setEventHandler { launchCodingIfNeeded() }
+    watchdog.resume()
     let source = IOPSNotificationCreateRunLoopSource({ _ in powerChanged() }, nil).takeRetainedValue()
     CFRunLoopAddSource(CFRunLoopGetMain(), source, .defaultMode)
     CFRunLoopRun()
@@ -1052,15 +1072,52 @@ func tlwLink(for pids: [Int], conv: String? = nil) -> String? { tlwPage(for: pid
 // A chat's pids plus the island's own headless process for it, which the session list can miss
 // (that hid the tlw Open bar for chats started from the island).
 func tlwPids(_ id: String, _ pids: [Int]) -> [Int] { pids + (Headless.shared.pid(of: id).map { [$0] } ?? []) }
+struct TlwItem: Identifiable {
+    let id: String
+    let url: String
+    let title: String
+    let keep: Bool
+    let pid: Int
+    let at: Int
+}
+
+func tlwPages(for pids: [Int], conv: String? = nil) -> [TlwItem] {
+    let dir = blingDir + "/tlw-live"
+    var items: [TlwItem] = []
+    let fm = FileManager.default
+    func parse(_ path: String, pruneDead: Bool) -> TlwItem? {
+        guard let data = fm.contents(atPath: path),
+              let live = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let url = live["url"] as? String, let pid = live["pid"] as? Int else { return nil }
+        guard kill(pid_t(pid), 0) == 0 else {
+            if pruneDead { try? fm.removeItem(atPath: path) }
+            return nil
+        }
+        let owners = live["owners"] as? [Int] ?? []
+        guard !Set(owners).isDisjoint(with: pids) || (conv != nil && (live["conv"] as? String) == conv) else { return nil }
+        let title = (live["title"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? (live["name"] as? String) ?? "Options page"
+        let keep = live["keep"] as? Bool ?? false
+        let at = live["at"] as? Int ?? 0
+        return TlwItem(id: "\(pid)-\(url)", url: url, title: title, keep: keep, pid: pid, at: at)
+    }
+    if let files = try? fm.contentsOfDirectory(atPath: dir) {
+        for f in files where f.hasSuffix(".json") {
+            if let item = parse(dir + "/" + f, pruneDead: true) { items.append(item) }
+        }
+    }
+    if items.isEmpty, let item = parse(blingDir + "/tlw-live.json", pruneDead: false) {
+        items.append(item)
+    }
+    return items.sorted { a, b in
+        if a.keep != b.keep { return !a.keep }
+        return a.at > b.at
+    }
+}
+
 // The same page with its name (the page's <title>, else its folder) for the bar.
 func tlwPage(for pids: [Int], conv: String? = nil) -> (url: String, title: String)? {
-    guard let data = FileManager.default.contents(atPath: blingDir + "/tlw-live.json"),
-          let live = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-          let url = live["url"] as? String, let pid = live["pid"] as? Int, kill(pid_t(pid), 0) == 0,
-          let owners = live["owners"] as? [Int],
-          (!Set(owners).isDisjoint(with: pids) || (conv != nil && (live["conv"] as? String) == conv)) else { return nil }
-    let title = (live["title"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? (live["name"] as? String) ?? "Options page"
-    return (url, title)
+    guard let first = tlwPages(for: pids, conv: conv).first else { return nil }
+    return (first.url, first.title)
 }
 // "(18s · ↓ 1.7k tokens · thinking)"
 func workingNote(_ seconds: Int, _ tokens: Int, _ detail: String) -> String {
@@ -3249,7 +3306,8 @@ struct ChatView: View {
                 .onChange(of: model.messages) { DispatchQueue.main.async { scroll.scrollTo("end", anchor: .bottom) } }
             }
             let convId = model.externalChats.first(where: { $0.id == session.id })?.thread ?? session.id
-            let tlw = tlwPage(for: tlwPids(session.id, (model.live.first(where: { $0.id == session.id })?.pids ?? []) + session.pids + (model.externalPids[session.id] ?? [])), conv: convId)
+            let tlwAll = tlwPages(for: tlwPids(session.id, (model.live.first(where: { $0.id == session.id })?.pids ?? []) + session.pids + (model.externalPids[session.id] ?? [])), conv: convId)
+            let tlw = tlwAll.first.map { (url: $0.url, title: $0.title) }
             let isGeminiChat = session.codex && model.externalChats.first(where: { $0.id == session.id })?.provider == 2
             if let l = working, !(session.codex && !isGeminiChat && tlw != nil) {
                 // As the terminal puts it: verb, then time, tokens and what it is on.
@@ -3277,21 +3335,28 @@ struct ChatView: View {
             if !jobs.isEmpty {
                 ShellsLine(count: jobs.count, jobs: jobs, open: $model.shellsOpen)
             }
-            // A tlw page is up: open it here on the Mac (the phone gets the same bar with its Wi-Fi link).
-            if let page = tlw, let here = URL(string: page.url.replacingOccurrences(of: #"//[0-9.]+:"#, with: "//127.0.0.1:", options: .regularExpression)) {
-                HStack(spacing: 8) {
-                    Text(page.title).font(.system(size: 12, weight: .bold, design: .rounded)).lineLimit(1).truncationMode(.tail)
-                    Spacer(minLength: 0)
-                    Button("Open") { NSWorkspace.shared.open(here) }
-                        .buttonStyle(.plain)
-                        .font(.system(size: 11, weight: .bold, design: .rounded))
-                        .foregroundStyle(.black)
-                        .padding(.horizontal, 12)
-                        .frame(height: 24)
-                        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(accent))
+            // Live tlw pages: horizontal pill strip above Reply (the phone gets the same strip with Wi-Fi links).
+            if !tlwAll.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(tlwAll) { page in
+                            if let here = URL(string: page.url.replacingOccurrences(of: #"//[0-9.]+:"#, with: "//127.0.0.1:", options: .regularExpression)) {
+                                Button { NSWorkspace.shared.open(here) } label: {
+                                    HStack(spacing: 6) {
+                                        Circle().fill(page.keep ? accent : .black).frame(width: 6, height: 6)
+                                        Text(page.title).font(.system(size: 12, weight: .bold, design: .rounded)).lineLimit(1)
+                                    }
+                                    .foregroundStyle(page.keep ? .white : .black)
+                                    .padding(.horizontal, 12)
+                                    .frame(height: 32)
+                                    .background(Capsule().fill(page.keep ? .white.opacity(0.12) : accent))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
                 }
-                .padding(.leading, 12).padding(.trailing, 6).frame(height: 36)
-                .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.12)))
+                .frame(height: 34)
             }
             if !queued.isEmpty { queueList }
             // Typed text plus Return into a permission prompt would answer it, so no box while one is up.
@@ -4973,6 +5038,9 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 try? FileManager.default.removeItem(atPath: openRequest)
                 self.toggleFullKey()
             }
+            for chat in self.model.externalChats where !chat.queue.isEmpty {
+                self.startNextCodexTurn(chatId: chat.id)
+            }
         }
     }
 
@@ -5591,7 +5659,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     "ctx": 0, "codex": true,
                     "agent": gemini ? "gemini" : "codex",
                     "sonnet": isSonnet,
-                    "tlw": tlw?.url ?? "", "tlwTitle": tlw?.title ?? ""]
+                    "tlw": tlw?.url ?? "", "tlwTitle": tlw?.title ?? "",
+                    "tlws": tlwPages(for: pids, conv: ext.thread ?? s.id).map { ["url": $0.url, "title": $0.title, "keep": $0.keep] }]
         }
     }
 
@@ -5722,7 +5791,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         notifyRemote(asks)
         r.put("state", ["approved": true, "on": true, "vapid": WebPush.publicKey, "push": WebPush.subscription != nil, "beat": Int(Date().timeIntervalSince1970 / 60), "awake": model.remoteAwake, "lid": model.remoteLid, "clam": model.lidClosed, "saver": model.lidSaver, "lidMode": model.lidMode, "listenerPending": model.listenerRequested && !model.listenerClosedApps, "teams": ["badge": model.teamsBadge, "chats": model.teamsChats, "preview": model.teamsPreview], "battery": model.battery, "charging": model.charging, "blog": model.batLog.json,
                         "chats": model.live.filter { model.hidden[$0.id] == nil }.map {
-                            ["id": $0.id, "name": $0.name, "state": $0.state, "detail": $0.detail, "shells": $0.shells ?? 0, "jobs": ($0.jobs ?? []).map { ["age": shellAge($0.secs), "what": shellSummary($0.cmd), "cmd": $0.cmd] }, "ctx": contextTokens($0.transcript), "tlw": tlwLink(for: tlwPids($0.id, $0.pids), conv: $0.id) ?? "", "tlwTitle": tlwPage(for: tlwPids($0.id, $0.pids), conv: $0.id)?.title ?? ""] } + codexRow(),
+                            let tp = tlwPages(for: tlwPids($0.id, $0.pids), conv: $0.id)
+                            return ["id": $0.id, "name": $0.name, "state": $0.state, "detail": $0.detail, "shells": $0.shells ?? 0, "jobs": ($0.jobs ?? []).map { ["age": shellAge($0.secs), "what": shellSummary($0.cmd), "cmd": $0.cmd] }, "ctx": contextTokens($0.transcript), "tlw": tp.first?.url ?? "", "tlwTitle": tp.first?.title ?? "", "tlws": tp.map { ["url": $0.url, "title": $0.title, "keep": $0.keep] }] } + codexRow(),
                         "codexModel": CodexCLI.modelLabel + (model.codexFast ? " · Fast" : ""),
                         "geminiModel": AgyCLI.modelLabel,
                         "geminiModelId": AgyCLI.model,
@@ -5918,12 +5988,12 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     }
                 }
             }
-            child.waitUntilExit()
+            self?.waitForChildExit(child, afterResult: sawResult)
             DispatchQueue.main.async { [weak self] in
                 guard let self, let i = self.model.externalIndex(targetId) else { return }
                 if self.model.externalInterrupted.contains(targetId) {
                     if self.model.externalAutoSkip.remove(targetId) == nil { self.addCodexMessage(.ended, "Turn interrupted", to: targetId) }
-                } else if child.terminationStatus != 0 && self.model.externalChats[i].messages.last?.kind != .failed {
+                } else if !sawResult && child.terminationStatus != 0 && self.model.externalChats[i].messages.last?.kind != .failed {
                     self.addCodexMessage(.failed, "Codex exited before completing the turn.", to: targetId)
                 }
                 self.model.externalProcesses[targetId] = nil
@@ -6004,8 +6074,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     }
                 }
             }
-            child.waitUntilExit()
-            if !shouldRetry && retriesLeft > 0 && child.terminationStatus != 0 {
+            self?.waitForChildExit(child, afterResult: sawResult)
+            if !shouldRetry && !sawResult && retriesLeft > 0 && child.terminationStatus != 0 {
                 let lowerRaw = raw.lowercased()
                 if lowerRaw.contains("empty conversation id") || lowerRaw.contains("initialized by another opener") {
                     shouldRetry = true
@@ -6024,7 +6094,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 }
                 if self.model.externalInterrupted.contains(targetId) {
                     if self.model.externalAutoSkip.remove(targetId) == nil { self.addCodexMessage(.ended, "Turn interrupted", to: targetId) }
-                } else if child.terminationStatus != 0 && self.model.externalChats[i].messages.last?.kind != .failed {
+                } else if !sawResult && child.terminationStatus != 0 && self.model.externalChats[i].messages.last?.kind != .failed {
                     let signedOut = raw.lowercased().contains("sign in")
                     self.addCodexMessage(.failed, signedOut ? "Gemini is signed out. Terminal is opening so you can sign in." : "Gemini exited before completing the turn.", to: targetId)
                     if signedOut { launchAgySetup() }
@@ -6040,6 +6110,23 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
     }
 
+    /// Avoids blocking the queue forever if a CLI child emits its final result (or ignores SIGINT) and hangs on exit.
+    private func waitForChildExit(_ child: Process, afterResult: Bool) {
+        guard afterResult, child.isRunning else { child.waitUntilExit(); return }
+        let exited = DispatchSemaphore(value: 0)
+        DispatchQueue.global(qos: .utility).async {
+            child.waitUntilExit()
+            exited.signal()
+        }
+        if exited.wait(timeout: .now() + 2.0) == .timedOut, child.isRunning {
+            child.terminate()
+            if exited.wait(timeout: .now() + 1.0) == .timedOut, child.isRunning {
+                kill(child.processIdentifier, SIGKILL)
+                child.waitUntilExit()
+            }
+        }
+    }
+
     // Between steps: if messages are queued, stop the turn here so they are taken up next instead of after it all ends.
     func autoSkipForQueue(_ chatId: String) {
         guard let i = model.externalIndex(chatId), !model.externalChats[i].queue.isEmpty,
@@ -6048,6 +6135,14 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         model.externalInterrupted.insert(chatId)
         model.externalAutoSkip.insert(chatId)
         process.interrupt()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { [weak self] in
+            guard let self, process.isRunning, self.model.externalProcesses[chatId] === process else { return }
+            process.terminate()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
+                guard let self, process.isRunning, self.model.externalProcesses[chatId] === process else { return }
+                kill(process.processIdentifier, SIGKILL)
+            }
+        }
     }
 
     func readGeminiEvent(_ event: [String: Any], for chatId: String) {
