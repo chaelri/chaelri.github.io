@@ -87,6 +87,8 @@ html{-webkit-text-size-adjust:100%}
 .teamsList{display:flex;flex-direction:column;gap:8px;width:100%}
 .teamsRow{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;text-align:left;background:rgba(123,131,235,.12);color:#fff;border-radius:12px;padding:11px 15px;font-size:14px;font-weight:600}
 .teamsRow span{font-size:12px;color:var(--t2);font-weight:500;flex:none}
+.teamsInline{display:flex;flex-direction:column;gap:8px;width:100%;padding-top:4px}
+.teamsChatBody{display:flex;flex-direction:column;gap:8px;padding:4px 0 6px}
 .teamsMsgCard{background:rgba(255,255,255,.06);border-radius:13px;padding:12px 15px;display:flex;flex-direction:column;gap:4px}
 .teamsMsgCard.new{background:rgba(123,131,235,.18)}
 .teamsMsgMeta{font-size:12px;font-weight:700;color:rgba(255,255,255,.72)}
@@ -491,10 +493,6 @@ body.gemini{--o:#8AB4FF;background:#08080a}
   <div class="btop"><span class="sp"></span><h1 id="batLogTitle">Battery log</h1><span class="sp"></span><button class="backLink" id="batLogClose">Close</button></div>
   <div class="blBody" id="batLogBody"></div>
 </div>
-<div class="batLog hide" id="teamsModal" role="dialog" aria-modal="true" aria-labelledby="teamsModalTitle">
-  <div class="btop"><span class="sp"></span><h1 id="teamsModalTitle">Teams</h1><span class="sp"></span><button class="backLink" id="teamsModalClose">Close</button></div>
-  <div class="blBody" id="teamsModalBody"></div>
-</div>
 <div class="lidChoice hide" id="lidChoice" role="dialog" aria-modal="true" aria-labelledby="lidChoiceTitle">
   <div class="orbit"><i class="ring"></i><span id="lidChoiceMac" aria-hidden="true"></span><div class="choices">
     <button id="lidNormal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M19 5l-1.4 1.4M6.4 17.6 5 19"/></svg>Normal</button>
@@ -712,18 +710,15 @@ function render() {
   if (tm) {
     const n = tm.badge || 0;
     const chats = tm.chats || [];
+    if (n > 0 && teamsAutoOpen === null) teamsAutoOpen = true;
+    if (n === 0) teamsAutoOpen = null;
+    const isOpen = n > 0 ? (teamsAutoOpen !== false) : teamsCardOpen;
     $("teamsNote").classList.toggle("idle", n === 0);
-    if (n > 0 && chats.length > 1) {
-      $("teamsTitle").textContent = `${n} unread on Teams`;
-      $("teamsSub").textContent = "Tap a chat below to read";
-      $("teamsList").classList.remove("hide");
-      $("teamsList").innerHTML = chats.map(c => `<button class="teamsRow" data-trow="${esc(c)}"><b>${esc(c)}</b><span>Read ›</span></button>`).join("");
-      $("teamsList").querySelectorAll("[data-trow]").forEach(b => b.onclick = () => openTeamsChat(b.dataset.trow));
-    } else {
-      $("teamsList").classList.add("hide");
-      $("teamsTitle").textContent = n > 0 ? (chats[0] || `${n} unread on Teams`) : "Teams";
-      $("teamsSub").textContent = n > 0 ? (tm.preview || "Tap to read message") : "No unread · Tap to read";
-    }
+    $("teamsTitle").textContent = n > 0 ? `${n} unread on Teams` : "Teams";
+    $("teamsSub").textContent = n > 0
+      ? (isOpen ? "Tap to collapse" : (chats.length ? chats.join(", ") : "Tap to expand"))
+      : (isOpen ? "Tap to collapse" : "No unread · Tap to expand");
+    renderTeamsInline(tm, isOpen);
   } else {
     $("teamsList").classList.add("hide");
   }
@@ -748,7 +743,6 @@ function render() {
   lidBtn.dataset.mode = modeKey;
   lidBtn.innerHTML = `<i class="lidDot"></i><b>${modes[modeKey]}</b><span>›</span>`;
   if (!$("batLog").classList.contains("hide")) renderBatLog();
-  if (!$("teamsModal").classList.contains("hide")) renderTeamsModal();
   stats();
   // Toast once when the lid closes (not on first load).
   if (lastClam !== null && !!st.clam !== lastClam && !stale && !st.sleep) {
@@ -1396,18 +1390,11 @@ function renderBatLog() {
 }
 $("macSub").onclick = () => { renderBatLog(); $("batLog").classList.remove("hide"); };
 $("batLogClose").onclick = () => $("batLog").classList.add("hide");
-let teamsSel = "", teamsReqAt = 0;
-function openTeamsChat(chat) {
-  teamsSel = chat || "";
-  teamsReqAt = Date.now();
-  $("teamsModal").classList.remove("hide");
-  renderTeamsModal();
-  send("teamsRead", {chat: teamsSel});
-}
+let teamsCardOpen = false, teamsAutoOpen = null, teamsSel = "", teamsReqAt = 0;
 function formatTeamsMessages(raw) {
   const lines = (raw || "").split("\n").map(l => l.trim()).filter(Boolean);
   if (!lines.length) return "";
-  const timeRe = /\b\d{1,2}:\d{2}\s*(AM|PM)\b/i;
+  const timeRe = /\b(\d{1,2}:\d{2}\s*(AM|PM)|yesterday)\b/i;
   const groups = [];
   let cur = null, seenLastRead = false;
   for (const line of lines) {
@@ -1433,36 +1420,45 @@ function formatTeamsMessages(raw) {
     return `<div class="teamsMsgCard${g.isNew ? " new" : ""}">${meta}${body}</div>`;
   }).join("");
 }
-function renderTeamsModal() {
-  const tm = (box.state && box.state.teams) || {badge: 0, chats: []};
-  const chats = tm.chats || [];
+function toggleTeamsChatInline(chat) {
+  const tm = (box.state && box.state.teams) || {};
+  if (teamsSel === chat) { teamsSel = ""; renderTeamsInline(tm, true); return; }
+  teamsSel = chat;
+  teamsReqAt = Date.now();
+  renderTeamsInline(tm, true);
+  send("teamsRead", {chat});
+}
+function renderTeamsInline(tm, isOpenCard) {
+  if (!isOpenCard) { $("teamsList").classList.add("hide"); return; }
+  const chats = (tm && tm.chats && tm.chats.length) ? tm.chats : ["Active chat"];
   const data = box.teams || {};
-  $("teamsModalTitle").textContent = data.chat || teamsSel || "Teams";
-  const tabs = chats.length > 1
-    ? `<div class="teamsTabs">${chats.map(c => `<button class="teamsTab${c === (teamsSel || data.chat) ? " on" : ""}" data-tchat="${esc(c)}">${esc(c)}</button>`).join("")}</div>`
-    : "";
   const loading = !data.at || data.at < teamsReqAt;
-  let content = "";
-  if (loading && !data.img && !data.text && !data.error) {
-    content = `<p class="teamsEmpty">Reading Teams from your Mac…</p>`;
-  } else if (data.error) {
-    content = `<p class="teamsEmpty">${esc(data.error)}</p>`;
-  } else {
-    const msgs = formatTeamsMessages(data.text);
-    const img = data.img ? `<img class="teamsImg" src="data:image/jpeg;base64,${data.img}" alt="Teams chat">` : "";
-    content = (loading ? `<p class="teamsEmpty" style="padding:4px 0">Refreshing…</p>` : "") + msgs + img;
-  }
-  const actions = `<div class="teamsActions"><button class="teamsBtn" id="teamsRefresh">Refresh</button><button class="teamsBtn" id="teamsOpenMac">Open on Mac</button></div>`;
-  $("teamsModalBody").innerHTML = tabs + content + actions;
-  $("teamsModalBody").querySelectorAll("[data-tchat]").forEach(b => b.onclick = () => openTeamsChat(b.dataset.tchat));
-  $("teamsRefresh").onclick = () => openTeamsChat(teamsSel || data.chat || "");
-  $("teamsOpenMac").onclick = () => send("teamsOpen");
+  $("teamsList").classList.remove("hide");
+  $("teamsList").innerHTML = chats.map(c => {
+    const isOpen = teamsSel === c;
+    let inner = "";
+    if (isOpen) {
+      if (loading && !data.text && !data.error) {
+        inner = `<div class="teamsChatBody"><p class="teamsEmpty" style="padding:12px 0">Reading…</p></div>`;
+      } else if (data.error) {
+        inner = `<div class="teamsChatBody"><p class="teamsEmpty" style="padding:12px 0">${esc(data.error)}</p></div>`;
+      } else {
+        const msgs = formatTeamsMessages(data.text);
+        inner = `<div class="teamsChatBody">${msgs || `<p class="teamsEmpty" style="padding:8px 0">No messages</p>`}<div class="teamsActions"><button class="teamsBtn" data-tref="${esc(c)}">Refresh</button><button class="teamsBtn" data-topen="1">Open on Mac</button></div></div>`;
+      }
+    }
+    return `<button class="teamsRow" data-trow="${esc(c)}"><b>${esc(c)}</b><span>${isOpen ? "▾" : "›"}</span></button>${inner}`;
+  }).join("");
+  $("teamsList").querySelectorAll("[data-trow]").forEach(b => b.onclick = () => toggleTeamsChatInline(b.dataset.trow));
+  $("teamsList").querySelectorAll("[data-tref]").forEach(b => b.onclick = () => { teamsReqAt = Date.now(); renderTeamsInline(tm, true); send("teamsRead", {chat: b.dataset.tref}); });
+  $("teamsList").querySelectorAll("[data-topen]").forEach(b => b.onclick = () => send("teamsOpen"));
 }
 $("teamsNote").onclick = () => {
-  const chats = (box.state && box.state.teams && box.state.teams.chats) || [];
-  openTeamsChat(chats[0] || "");
+  const tm = (box.state && box.state.teams) || {badge: 0, chats: []};
+  if ((tm.badge || 0) > 0) teamsAutoOpen = teamsAutoOpen === false;
+  else teamsCardOpen = !teamsCardOpen;
+  render();
 };
-$("teamsModalClose").onclick = () => $("teamsModal").classList.add("hide");
 setInterval(() => {   // ring: time since the last row, out of the gap to the next one
   const arc = $("blArc"); if (!arc || $("batLog").classList.contains("hide")) return;
   const b = box.state.blog || {}, left = Math.max(0, (b.next || 0) - Date.now() / 1000), every = b.every || 60;
