@@ -164,17 +164,23 @@ function parseArgs(argv) {
     else if (a === "--from") out.from = argv[++i];
     else if (a === "--subject") out.subject = argv[++i];
     else if (a === "--body") out.body = argv[++i];
+    else if (a === "--body-file") out.bodyFile = argv[++i];
+    else if (a === "--thread-id") out.threadId = argv[++i];
+    else if (a === "--in-reply-to") out.inReplyTo = argv[++i];
+    else if (a === "--references") out.references = argv[++i];
     else if (a === "--attach") out.attach.push(argv[++i]);
   }
   return out;
 }
 
-async function buildMime({ from, to, subject, body, attach }) {
+async function buildMime({ from, to, subject, body, attach, inReplyTo, references }) {
   const boundary = `b_${Date.now()}_${Math.random().toString(36).slice(2)}`;
   const headerLines = [
     `From: ${from}`,
     `To: ${to}`,
     `Subject: ${encodeHeader(subject)}`,
+    ...(inReplyTo ? [`In-Reply-To: ${inReplyTo}`] : []),
+    ...(references ? [`References: ${references}`] : []),
     "MIME-Version: 1.0",
     `Content-Type: multipart/mixed; boundary="${boundary}"`,
   ];
@@ -224,12 +230,18 @@ async function cmdSend(args) {
     console.log(`attaching ${p} (${(s.size / 1024 / 1024).toFixed(2)} MB)`);
   }
 
+  const bodyText = opts.bodyFile
+    ? await readFile(opts.bodyFile, "utf8")
+    : opts.body;
+
   const mime = await buildMime({
     from,
     to: opts.to,
     subject: opts.subject,
-    body: opts.body,
+    body: bodyText,
     attach: opts.attach,
+    inReplyTo: opts.inReplyTo,
+    references: opts.references,
   });
 
   const token = await accessToken();
@@ -249,7 +261,7 @@ async function cmdSend(args) {
           "content-type": "application/json",
           "x-upload-content-type": "message/rfc822",
         },
-        body: JSON.stringify({}),
+        body: JSON.stringify(opts.threadId ? { threadId: opts.threadId } : {}),
       },
     );
     if (!init.ok) {
@@ -279,7 +291,9 @@ async function cmdSend(args) {
           authorization: `Bearer ${token}`,
           "content-type": "application/json",
         },
-        body: JSON.stringify({ raw }),
+        body: JSON.stringify(
+          opts.threadId ? { raw, threadId: opts.threadId } : { raw },
+        ),
       },
     );
     if (!r.ok) {
