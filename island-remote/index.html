@@ -282,6 +282,13 @@ body.gemini{--o:#8AB4FF;background:#08080a}
 @keyframes shim{0%{background-position:100% 0}100%{background-position:0% 0}}
 .shellBar{display:flex;align-items:center;gap:8px;font-family:Menlo,ui-monospace,monospace;font-size:13px;color:var(--t2);min-height:32px;flex:none;white-space:nowrap;width:100%;text-align:left}
 .shellBar .ch{font-size:12px;transition:transform .15s}.shellBar.open .ch{transform:rotate(90deg)}
+.shellPill{width:52px;height:20px;padding:3px;border-radius:8px;border:2.5px solid #d4d4d8;background:rgba(255,255,255,.06);display:inline-flex;align-items:center;flex:none;transition:border-color .25s ease}
+.shellPill.done{border-color:#4ade80}
+.shellPillFill{height:100%;width:0%;border-radius:3px;background:#e4e4e7;transition:width .44s cubic-bezier(.22,1,.36,1),background .25s ease}
+.shellPill.done .shellPillFill{background:#4ade80}
+.shellPct{font-weight:700;font-variant-numeric:tabular-nums;color:#e4e4e7}
+.shellPct.done{color:#4ade80}
+.shellEta{color:var(--t2);font-variant-numeric:tabular-nums}
 .shellJobs{flex:none;display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:13px;background:rgba(255,255,255,.08);font:13px Menlo,ui-monospace,monospace;max-height:40vh;overflow-y:auto;margin-bottom:8px}
 .shellJobs div{display:grid;grid-template-columns:64px 1fr;gap:4px 12px;min-width:0}
 .shellJobs b{font-weight:400;color:var(--o)}.shellJobs span{color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -479,7 +486,7 @@ body.gemini{--o:#8AB4FF;background:#08080a}
   <div class="msgs" id="msgs"></div>
   <div id="askBox"></div>
   <div class="work hide" id="work"><span class="spin">✻</span><span id="workText"></span></div>
-  <button class="shellBar hide" id="shellBar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9l3 3-3 3M13 15h4"/></svg><span id="shellText"></span><span class="ch">›</span></button><div class="shellJobs hide" id="shellJobs"></div>
+  <button class="shellBar hide" id="shellBar"><svg id="shellIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9l3 3-3 3M13 15h4"/></svg><span id="shellText"></span><span class="shellPill hide" id="shellPill"><span class="shellPillFill" id="shellPillFill"></span></span><span class="shellPct hide" id="shellPct"></span><span class="shellEta hide" id="shellEta"></span><span class="ch">›</span></button><div class="shellJobs hide" id="shellJobs"></div>
   <div id="tlwBox"></div>
   <div class="thumbs" id="thumbs"></div>
   <div class="reply" id="replyBox"><button class="photo" id="photoBtn" aria-label="Add photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 9"/></svg></button><input type="file" id="photo" accept="image/*" multiple hidden><textarea id="text" rows="1" placeholder="Reply"></textarea><div class="rec" id="rec"><span class="recDot"></span><span id="recTime">0:00</span><span class="recWave" id="recWave"></span><span class="recHint">← slide to cancel</span><button class="recX" id="recX">Cancel</button></div><button class="send" id="send" aria-label="Send">↑</button></div>
@@ -1058,7 +1065,27 @@ function renderChat() {
   $("shellJobs").classList.toggle("hide", !shellsOpen || !shells);
   const jh = jobs.map(j => `<div><b>${esc(j.age)}</b><span>${esc(j.what)}</span><i>${esc(j.cmd)}</i></div>`).join("");
   if ($("shellJobs").innerHTML !== jh) $("shellJobs").innerHTML = jh;
-  $("shellText").textContent = `${shells === 1 ? "1 shell" : shells + " shells"} running in the background`;
+  const prog = jobs.find(j => typeof j.pct === "number");
+  if (prog) {
+    const pct = Math.max(0, Math.min(100, Math.round(prog.pct)));
+    const done = pct >= 100;
+    $("shellIcon").classList.add("hide");
+    $("shellText").textContent = prog.label || (done ? "Done" : "Render");
+    $("shellPill").classList.remove("hide");
+    $("shellPill").classList.toggle("done", done);
+    $("shellPillFill").style.width = pct + "%";
+    $("shellPct").classList.remove("hide");
+    $("shellPct").classList.toggle("done", done);
+    $("shellPct").textContent = pct + "%";
+    $("shellEta").classList.toggle("hide", done || !prog.eta);
+    $("shellEta").textContent = prog.eta ? `· ${prog.eta}` : "";
+  } else {
+    $("shellIcon").classList.remove("hide");
+    $("shellPill").classList.add("hide");
+    $("shellPct").classList.add("hide");
+    $("shellEta").classList.add("hide");
+    $("shellText").textContent = `${shells === 1 ? "1 shell" : shells + " shells"} running in the background`;
+  }
   workLine();
   const tlws = Array.isArray(live.tlws) && live.tlws.length ? live.tlws : (live.tlw ? [{ url: live.tlw, title: live.tlwTitle || "Options page", keep: false }] : []);
   $("tlwBox").innerHTML = tlws.length ? `<div class="tlwStrip">${tlws.map(t => `<a class="tlwChip${t.keep ? "" : " picker"}" href="${esc(t.url)}" target="_blank" rel="noopener"><i></i><span>${esc(t.title || "Options page")}</span></a>`).join("")}</div>` : "";

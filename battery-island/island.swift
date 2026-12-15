@@ -874,7 +874,44 @@ struct Live: Decodable {
 }
 // Claude Code runs each Bash command in a shell that sources its snapshot. Ones older than
 // 10s count, so a quick command does not flash a note.
-struct ShellJob: Decodable, Hashable { let cmd: String; let secs: Int }
+struct ShellProgress: Decodable, Hashable {
+    let pct: Double
+    let eta: String?
+    let label: String?
+}
+struct ShellJob: Decodable, Hashable {
+    let cmd: String
+    let secs: Int
+    var progress: ShellProgress? = nil
+}
+private func readJobProgress(for rootPid: Int, childrenOf: [Int: [Int]]) -> ShellProgress? {
+    let dir = (NSHomeDirectory() as NSString).appendingPathComponent("bling/job-progress")
+    var queue = [rootPid]
+    var seen: Set<Int> = []
+    for _ in 0..<32 {
+        guard !queue.isEmpty else { break }
+        let pid = queue.removeFirst()
+        guard seen.insert(pid).inserted else { continue }
+        let path = (dir as NSString).appendingPathComponent("\(pid).json")
+        if let data = FileManager.default.contents(atPath: path),
+           let p = try? JSONDecoder().decode(ShellProgress.self, from: data) {
+            return p
+        }
+        queue.append(contentsOf: childrenOf[pid] ?? [])
+    }
+    return nil
+}
+private func shellJobsPayload(_ jobs: [ShellJob]) -> [[String: Any]] {
+    jobs.map { j in
+        var d: [String: Any] = ["age": shellAge(j.secs), "what": shellSummary(j.cmd), "cmd": j.cmd]
+        if let p = j.progress {
+            d["pct"] = max(0, min(100, Int(p.pct.rounded())))
+            if let eta = p.eta, !eta.isEmpty { d["eta"] = eta }
+            if let label = p.label, !label.isEmpty { d["label"] = label }
+        }
+        return d
+    }
+}
 struct RunningShellsResult {
     var byParent: [Int: [ShellJob]] = [:]
     var byChat: [String: [ShellJob]] = [:]
@@ -890,12 +927,14 @@ func runningShells(externalByPid: [Int: String] = [:], knownShellPids: [Int: Str
     struct Row { let pid: Int; let ppid: Int; let etime: String; let cmd: String }
     var rows: [Row] = []
     var parentOf: [Int: Int] = [:]
+    var childrenOf: [Int: [Int]] = [:]
     var livePids: Set<Int> = []
     for line in String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self).split(separator: "\n") {
         let parts = line.split(separator: " ", maxSplits: 3, omittingEmptySubsequences: true)
         guard parts.count == 4, let pid = Int(parts[0]), let ppid = Int(parts[1]) else { continue }
         rows.append(Row(pid: pid, ppid: ppid, etime: String(parts[2]), cmd: String(parts[3])))
         parentOf[pid] = ppid
+        childrenOf[ppid, default: []].append(pid)
         livePids.insert(pid)
     }
     func externalChat(for pid: Int) -> String? {
@@ -937,7 +976,7 @@ func runningShells(externalByPid: [Int: String] = [:], knownShellPids: [Int: Str
         // etime is [[dd-]hh:]mm:ss
         let dayed = row.etime.split(separator: "-"), days = dayed.count == 2 ? Int(dayed[0]) ?? 0 : 0
         let secs = days * 86400 + (dayed.last ?? "").split(separator: ":").reduce(0) { $0 * 60 + (Int($1) ?? 0) }
-        let job = ShellJob(cmd: cmd, secs: secs)
+        let job = ShellJob(cmd: cmd, secs: secs, progress: readJobProgress(for: row.pid, childrenOf: childrenOf))
         if isClaude {
             result.byParent[row.ppid, default: []].append(job)
         } else if let chatId {
@@ -3752,18 +3791,53 @@ struct ShellsLine: View {
     let jobs: [ShellJob]
     @Binding var open: Bool
     @StateObject private var hover = Hovered()
+    private var activeProgress: ShellProgress? { jobs.compactMap(\.progress).first }
     var body: some View {
+        let prog = activeProgress
+        let pct = max(0, min(100, prog?.pct ?? 0))
+        let done = pct >= 100
+        let borderColor = done ? Color(red: 0.29, green: 0.87, blue: 0.50) : Color(red: 0.83, green: 0.83, blue: 0.85)
+        let fillColor = done ? Color(red: 0.29, green: 0.87, blue: 0.50) : Color(red: 0.89, green: 0.89, blue: 0.91)
         VStack(alignment: .leading, spacing: 8) {
             Button { withAnimation(.easeOut(duration: 0.2)) { open.toggle() } } label: {
                 HStack(spacing: 8) {
-                    Image(systemName: "terminal")
-                    Text(shellNote(count) + " running in the background")
+                    if let prog {
+                        Text(prog.label ?? (done ? "Done" : "Rendering"))
+                            .foregroundStyle(.white.opacity(0.85))
+                        ZStack(alignment: .leading) {
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .strokeBorder(borderColor, lineWidth: 2.5)
+                                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.white.opacity(0.06)))
+                            GeometryReader { geo in
+                                let innerW = max(0, geo.size.width - 6)
+                                RoundedRectangle(cornerRadius: 3, style: .continuous)
+                                    .fill(fillColor)
+                                    .frame(width: innerW * CGFloat(pct / 100.0))
+                                    .animation(.easeOut(duration: 0.42), value: pct)
+                            }
+                            .padding(3)
+                        }
+                        .frame(width: 52, height: 20)
+                        Text("\(Int(pct.rounded()))%")
+                            .monospacedDigit()
+                            .fontWeight(.bold)
+                            .foregroundStyle(fillColor)
+                        if !done, let eta = prog.eta, !eta.isEmpty {
+                            Text("· \(eta)")
+                                .monospacedDigit()
+                                .foregroundStyle(.white.opacity(0.55))
+                        }
+                    } else {
+                        Image(systemName: "terminal")
+                        Text(shellNote(count) + " running in the background")
+                    }
                     Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold))
                         .rotationEffect(.degrees(open ? 90 : 0))
+                        .foregroundStyle(.white.opacity(hover.on ? 0.85 : 0.6))
                     Spacer(minLength: 0)
                 }
                 .foregroundStyle(.white.opacity(hover.on ? 0.85 : 0.6))
-                .frame(height: 20).contentShape(Rectangle())
+                .frame(height: 24).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .onHover { on in hover.on = on; hover.hand(on) }
@@ -5683,7 +5757,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let jobs = model.externalShells[s.id] ?? []
             return ["id": s.id, "name": codexName(ext), "state": tlw != nil ? "waiting" : busy ? "working" : "idle",
                     "detail": tlw != nil ? "Waiting for your pick" : busy ? "\(who) is working" : ext.messages.isEmpty ? "\(who) · say something" : who,
-                    "shells": jobs.count, "jobs": jobs.map { ["age": shellAge($0.secs), "what": shellSummary($0.cmd), "cmd": $0.cmd] },
+                    "shells": jobs.count, "jobs": shellJobsPayload(jobs),
                     "ctx": 0, "codex": true,
                     "agent": gemini ? "gemini" : "codex",
                     "sonnet": isSonnet,
@@ -5820,7 +5894,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         r.put("state", ["approved": true, "on": true, "vapid": WebPush.publicKey, "push": WebPush.subscription != nil, "beat": Int(Date().timeIntervalSince1970 / 60), "awake": model.remoteAwake, "lid": model.remoteLid, "clam": model.lidClosed, "saver": model.lidSaver, "lidMode": model.lidMode, "listenerPending": model.listenerRequested && !model.listenerClosedApps, "teams": ["badge": model.teamsBadge, "chats": model.teamsChats, "preview": model.teamsPreview], "battery": model.battery, "charging": model.charging, "blog": model.batLog.json,
                         "chats": model.live.filter { model.hidden[$0.id] == nil }.map {
                             let tp = tlwPages(for: tlwPids($0.id, $0.pids), conv: $0.id)
-                            return ["id": $0.id, "name": $0.name, "state": $0.state, "detail": $0.detail, "shells": $0.shells ?? 0, "jobs": ($0.jobs ?? []).map { ["age": shellAge($0.secs), "what": shellSummary($0.cmd), "cmd": $0.cmd] }, "ctx": contextTokens($0.transcript), "tlw": tp.first?.url ?? "", "tlwTitle": tp.first?.title ?? "", "tlws": tp.map { ["url": $0.url, "title": $0.title, "keep": $0.keep] }] } + codexRow(),
+                            return ["id": $0.id, "name": $0.name, "state": $0.state, "detail": $0.detail, "shells": $0.shells ?? 0, "jobs": shellJobsPayload($0.jobs ?? []), "ctx": contextTokens($0.transcript), "tlw": tp.first?.url ?? "", "tlwTitle": tp.first?.title ?? "", "tlws": tp.map { ["url": $0.url, "title": $0.title, "keep": $0.keep] }] } + codexRow(),
                         "codexModel": CodexCLI.modelLabel + (model.codexFast ? " · Fast" : ""),
                         "geminiModel": AgyCLI.modelLabel,
                         "geminiModelId": AgyCLI.model,
