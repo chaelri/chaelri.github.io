@@ -649,6 +649,10 @@ function rise(el) {
 }
 function esc(s) { return s.replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c])); }
 const BTW_WIRE_PREFIX = "[btw side question — answer concisely, read-only if checking anything, and do not stop or derail the main task] ";
+function isBtw(s) {
+  const t = String(s || "").startsWith(BTW_WIRE_PREFIX) ? "/btw " + String(s).slice(BTW_WIRE_PREFIX.length) : String(s || "");
+  return /^\s*\/btw(?=\s|$)/i.test(t);
+}
 function meText(s) {
   const t = String(s || "").startsWith(BTW_WIRE_PREFIX) ? "/btw " + String(s).slice(BTW_WIRE_PREFIX.length) : String(s || "");
   const m = t.match(/^(\s*)(\/btw)(?=\s|$)([\s\S]*)$/i);
@@ -1023,7 +1027,7 @@ function renderChat() {
   const flushSending = (beforeIdx) => {
     while (pending.length && (beforeIdx == null || (pending[0].idx ?? Infinity) <= beforeIdx)) {
       const s = pending.shift();
-      html += `<div class="me sending" data-k="s${s.at}">${pics(s.pics)}${s.pics && s.pics.length && s.text === "Photo" ? "" : `<div>${meText(s.text)}</div>`}${busy ? '<button class="now" data-skip="1">Send now</button>' : ""}</div>`;
+      html += `<div class="me sending" data-k="s${s.at}">${pics(s.pics)}${s.pics && s.pics.length && s.text === "Photo" ? "" : `<div>${meText(s.text)}</div>`}${busy && !isBtw(s.text) ? '<button class="now" data-skip="1">Send now</button>' : ""}</div>`;
     }
   };
   runs.forEach((r, i) => {
@@ -1032,7 +1036,7 @@ function renderChat() {
     const m = r.m; html += `<div class="rw" data-k="${esc(m.id)}">`;
     if (m.k === "me" || m.k === "read") html += `<div class="me">${m.img && sentPics[m.x.replace(/\s/g, "")] ? pics(sentPics[m.x.replace(/\s/g, "")]) : ""}${m.img && sentPics[m.x.replace(/\s/g, "")] && m.x === "Photo" ? "" : `<div>${meText(m.x)}${m.img && !sentPics[m.x.replace(/\s/g, "")] ? `<br><span class="read">${m.img} photo${m.img > 1 ? "s" : ""}</span>` : ""}</div>`}${m.k === "read" ? '<span class="read">✓ Read by Claude</span>' : ""}</div>`;
     else if (m.k === "claude") html += `<div class="row ai"><i></i><div class="blocks">${blocks(m.x)}</div></div>`;
-    else if (m.k === "queued") html += `<div class="queued">${m.img ? `<span class="qimg">${m.img} photo${m.img > 1 ? "s" : ""}</span>` : ""}${esc(m.x || (m.img ? "" : "Message"))}${busy ? '<button class="now" data-skip="1">Send now</button>' : ""}</div>`;
+    else if (m.k === "queued") html += `<div class="queued">${m.img ? `<span class="qimg">${m.img} photo${m.img > 1 ? "s" : ""}</span>` : ""}${m.x ? meText(m.x) : esc(m.img ? "" : "Message")}${busy && !isBtw(m.x) ? '<button class="now" data-skip="1">Send now</button>' : ""}</div>`;
     else if (m.k === "done") html += `<div class="row done"><i>✻</i><div>${esc(m.x)}</div></div>`;
     else if (m.k === "ended" || m.k === "failed") html += `<div class="row ${m.k === "ended" ? "end" : "fail"}"><i></i><div>${esc(m.x)}</div></div>`;
     else html += `<p class="note">${esc(m.x)}</p>`;

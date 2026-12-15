@@ -2420,6 +2420,11 @@ func displayBtw(_ text: String) -> String {
     text.hasPrefix(btwWirePrefix) ? "/btw " + text.dropFirst(btwWirePrefix.count) : text
 }
 
+func isBtwText(_ text: String) -> Bool {
+    let lower = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    return lower == "/btw" || lower.hasPrefix("/btw ") || lower.hasPrefix("/btw\n") || text.hasPrefix(btwWirePrefix)
+}
+
 func sendToSession(_ reply: Reply, _ live: [Int]?, _ text: String, _ images: [String], done: @escaping (Bool) -> Void) {
     // Process ids left over from a chat that has since died (an island restart): treat it as closed, so it reopens here.
     var live = live.flatMap { pids in pids.contains { kill(pid_t($0), 0) == 0 } ? pids : nil }
@@ -2606,7 +2611,7 @@ struct PopoutChatView: View {
                                 VStack(alignment: .trailing, spacing: 4) {
                                     MessageView(message: Message(id: sent.id.uuidString, kind: .me, text: sent.text.isEmpty ? "Image" : sent.text))
                                         .opacity(0.6)
-                                    if working != nil {
+                                    if working != nil && !isBtwText(sent.text) {
                                         Button("Send now", action: skip)
                                             .buttonStyle(PillButton(fill: accent))
                                             .font(.system(size: 11, weight: .bold, design: .rounded))
@@ -2646,7 +2651,7 @@ struct PopoutChatView: View {
                 VStack(alignment: .trailing, spacing: 4) {
                     HStack(spacing: 8) {
                         Text("\(queued.count) queued").foregroundStyle(.white.opacity(0.6))
-                        if working != nil {
+                        if working != nil && queued.contains(where: { !isBtwText($0.text) }) {
                             Button("Send now", action: skip)
                                 .buttonStyle(PillButton(fill: accent))
                                 .disabled(session?.codex == true && model.externalInterrupted.contains(session?.id ?? ""))
@@ -3146,7 +3151,7 @@ struct ChatView: View {
             HStack(spacing: 8) {
                 Text(queued.count > 3 ? "Queued next, \(queued.count - 3) more below these" : "Queued next")
                     .foregroundStyle(.white.opacity(0.6))
-                if working != nil {
+                if working != nil && queued.contains(where: { !isBtwText($0.text) }) {
                     Button(session.codex && model.codexInterrupted ? "Stopping…" : "Send now · Ctrl+C", action: skip)
                         .buttonStyle(PillButton(fill: accent))
                         .disabled(session.codex && model.codexInterrupted)
@@ -6151,9 +6156,11 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
     }
 
-    // Between steps: if messages are queued, stop the turn here so they are taken up next instead of after it all ends.
+    // Between steps: if non-/btw messages are queued, stop the turn here so they are taken up next instead of after it all ends.
+    // `/btw` side questions stay queued so they never interrupt an ongoing process.
     func autoSkipForQueue(_ chatId: String) {
-        guard let i = model.externalIndex(chatId), !model.externalChats[i].queue.isEmpty,
+        guard let i = model.externalIndex(chatId),
+              model.externalChats[i].queue.contains(where: { !isBtwText($0.text) }),
               !model.externalInterrupted.contains(chatId),
               let process = model.externalProcesses[chatId], process.isRunning else { return }
         model.externalInterrupted.insert(chatId)
