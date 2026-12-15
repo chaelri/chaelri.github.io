@@ -3364,13 +3364,15 @@ struct ChatView: View {
                             if let here = URL(string: page.url.replacingOccurrences(of: #"//[0-9.]+:"#, with: "//127.0.0.1:", options: .regularExpression)) {
                                 Button { NSWorkspace.shared.open(here) } label: {
                                     HStack(spacing: 6) {
-                                        Circle().fill(page.keep ? accent : .black).frame(width: 6, height: 6)
+                                        Image(systemName: "globe")
+                                            .font(.system(size: 11, weight: .semibold))
+                                            .foregroundStyle(page.keep ? .white.opacity(0.75) : accent)
                                         Text(page.title).font(.system(size: 12, weight: .bold, design: .rounded)).lineLimit(1)
                                     }
-                                    .foregroundStyle(page.keep ? .white : .black)
+                                    .foregroundStyle(.white)
                                     .padding(.horizontal, 12)
                                     .frame(height: 32)
-                                    .background(Capsule().fill(page.keep ? .white.opacity(0.12) : accent))
+                                    .background(Capsule().fill(.white.opacity(0.14)))
                                 }
                                 .buttonStyle(.plain)
                             }
