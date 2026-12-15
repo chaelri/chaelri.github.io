@@ -2128,48 +2128,6 @@ final class Coding: ObservableObject {
     @Published var teamsBadge = 0
     @Published var teamsChats: [String] = []
     @Published var teamsPreview = ""
-    @Published var teamsExpanded = true
-    @Published var teamsOpenChat: String? = nil
-    @Published var teamsChat = ""
-    @Published var teamsText = ""
-    @Published var teamsImage: NSImage? = nil
-    @Published var teamsLoading = false
-    @Published var teamsShowOlder = false
-
-    func toggleTeamsCard() {
-        teamsExpanded.toggle()
-        if teamsExpanded, teamsOpenChat == nil, let first = teamsChats.first {
-            toggleTeamsChat(first)
-        }
-    }
-
-    func toggleTeamsChat(_ chat: String) {
-        if teamsOpenChat == chat {
-            teamsOpenChat = nil
-            return
-        }
-        teamsOpenChat = chat
-        loadTeamsChat(chat)
-    }
-
-    func loadTeamsChat(_ chat: String? = nil) {
-        let target = chat ?? teamsOpenChat ?? teamsChats.first ?? ""
-        teamsChat = target
-        teamsLoading = true
-        TeamsWatcher.readChat(name: target.isEmpty ? nil : target) { [weak self] payload in
-            guard let self = self else { return }
-            self.teamsLoading = false
-            self.teamsChat = payload["chat"] as? String ?? target
-            self.teamsText = payload["text"] as? String ?? (payload["error"] as? String ?? "")
-            if let p = payload["preview"] as? String, !p.isEmpty { self.teamsPreview = p }
-            if let b64 = payload["img"] as? String, !b64.isEmpty,
-               let data = Data(base64Encoded: b64) {
-                self.teamsImage = NSImage(data: data)
-            } else {
-                self.teamsImage = nil
-            }
-        }
-    }
     @Published var remoteQR: NSImage?
     @Published var remoteAsking = false   // a phone said hello on a channel not yet allowed
     @Published var remoteApproved = Remote.shared.approved
@@ -2853,7 +2811,7 @@ struct Sidebar: View {
             HStack(spacing: 8) {
                 Text("Chats").font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(.white)
                 Spacer(minLength: 0)
-                Button { model.toggleTeamsCard() } label: {
+                Button { TeamsWatcher.openTeams() } label: {
                     HStack(spacing: 4) {
                         if let ic = TeamsWatcher.icon {
                             Image(nsImage: ic).resizable().interpolation(.high).frame(width: 14, height: 14)
@@ -2902,9 +2860,6 @@ struct Sidebar: View {
             .background(DragHandle())
             providerToggle
             statusCard
-            if model.teamsBadge > 0 || model.teamsExpanded {
-                teamsCard
-            }
             ScrollView {
                 VStack(alignment: .leading, spacing: 4) {
                     heading("Open")
@@ -4672,7 +4627,7 @@ struct CodingView: View {
                             .buttonStyle(.plain)
                             .help("Open Island (⌥⌘C)")
                         }
-                        Button { if !model.expanded { toggle() }; model.toggleTeamsCard() } label: {
+                        Button { TeamsWatcher.openTeams() } label: {
                             HStack(spacing: 4) {
                                 if let ic = TeamsWatcher.icon {
                                     Image(nsImage: ic).resizable().interpolation(.high).frame(width: 14, height: 14)
@@ -7442,145 +7397,5 @@ enum WebPush {
             try? "\(Date()) push \(code)\n".write(toFile: blingDir + "/remote-push.log", atomically: true, encoding: .utf8)
             if code == 404 || code == 410 { DispatchQueue.main.async { subscription = nil } }   // the phone dropped it
         }.resume()
-    }
-}
-
-struct TeamsMsgGroup: Identifiable {
-    let id = UUID()
-    let divider: String?
-    let meta: String
-    let body: String
-    let isNew: Bool
-
-    static func parse(_ raw: String) -> [TeamsMsgGroup] {
-        let lines = raw.split(separator: "\n", omittingEmptySubsequences: true)
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
-        guard !lines.isEmpty else { return [] }
-        let timeRegex = try? NSRegularExpression(pattern: #"\b(\d{1,2}:\d{2}\s*(AM|PM)|yesterday)\b"#, options: .caseInsensitive)
-        var out: [TeamsMsgGroup] = []
-        var curMeta = ""
-        var curBody: [String] = []
-        var curNew = false
-        var seenLastRead = false
-        func flush() {
-            if !curMeta.isEmpty || !curBody.isEmpty {
-                out.append(TeamsMsgGroup(divider: nil, meta: curMeta, body: curBody.joined(separator: "\n"), isNew: curNew))
-                curMeta = ""; curBody = []
-            }
-        }
-        for line in lines {
-            if line.caseInsensitiveCompare("last read") == .orderedSame {
-                flush()
-                out.append(TeamsMsgGroup(divider: "Unread", meta: "", body: "", isNew: false))
-                seenLastRead = true
-                continue
-            }
-            let range = NSRange(line.startIndex..<line.endIndex, in: line)
-            let isMeta = line.count < 64 && timeRegex?.firstMatch(in: line, range: range) != nil
-            if isMeta {
-                flush()
-                curMeta = line
-                curNew = seenLastRead
-            } else {
-                if curMeta.isEmpty && curBody.isEmpty { curNew = seenLastRead }
-                curBody.append(line)
-            }
-        }
-        flush()
-        return out
-    }
-}
-
-extension Sidebar {
-    var teamsCard: some View {
-        let chats = model.teamsChats.isEmpty ? ["Active chat"] : model.teamsChats
-        let groups = TeamsMsgGroup.parse(model.teamsText)
-        return VStack(alignment: .leading, spacing: 6) {
-            Button { model.toggleTeamsCard() } label: {
-                HStack(spacing: 6) {
-                    if let ic = TeamsWatcher.icon {
-                        Image(nsImage: ic).resizable().interpolation(.high).frame(width: 14, height: 14)
-                    }
-                    Text(model.teamsBadge > 0 ? "Teams · \(model.teamsBadge)" : "Teams")
-                        .font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(.white)
-                    Spacer(minLength: 0)
-                    Image(systemName: model.teamsExpanded ? "chevron.down" : "chevron.right")
-                        .font(.system(size: 10, weight: .bold)).foregroundStyle(.white.opacity(0.55))
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-
-            if model.teamsExpanded {
-                ForEach(chats, id: \.self) { chat in
-                    let isOpen = model.teamsOpenChat == chat
-                    VStack(alignment: .leading, spacing: 6) {
-                        Button { model.toggleTeamsChat(chat) } label: {
-                            HStack(spacing: 6) {
-                                Circle().fill(Color(red: 0.48, green: 0.51, blue: 0.92)).frame(width: 6, height: 6)
-                                Text(chat).font(.system(size: 11, weight: .semibold, design: .rounded)).foregroundStyle(.white).lineLimit(1)
-                                Spacer(minLength: 0)
-                                Image(systemName: isOpen ? "chevron.down" : "chevron.right")
-                                    .font(.system(size: 9, weight: .bold)).foregroundStyle(.white.opacity(0.45))
-                            }
-                            .padding(.vertical, 4).padding(.horizontal, 6)
-                            .background(RoundedRectangle(cornerRadius: 8).fill(.white.opacity(isOpen ? 0.08 : 0.04)))
-                        }
-                        .buttonStyle(.plain)
-
-                        if isOpen {
-                            if model.teamsLoading && groups.isEmpty && model.teamsImage == nil {
-                                Text("Reading…").font(.system(size: 11, design: .rounded)).foregroundStyle(.white.opacity(0.55)).padding(.horizontal, 6)
-                            } else {
-                                let rev = Array(groups.filter { $0.divider == nil }.reversed())
-                                let shown = model.teamsShowOlder ? rev : Array(rev.prefix(2))
-                                ScrollView {
-                                    VStack(alignment: .leading, spacing: 8) {
-                                        ForEach(Array(shown.enumerated()), id: \.element.id) { idx, g in
-                                            VStack(alignment: .leading, spacing: 2) {
-                                                if !g.meta.isEmpty {
-                                                    Text(g.meta).font(.system(size: 10, weight: .bold, design: .rounded))
-                                                        .foregroundStyle(Color(red: 0.65, green: 0.67, blue: 1.0))
-                                                }
-                                                if !g.body.isEmpty {
-                                                    Text(g.body).font(.system(size: 12, weight: .medium, design: .rounded))
-                                                        .foregroundStyle(.white.opacity(0.95)).textSelection(.enabled)
-                                                }
-                                            }
-                                            .padding(.vertical, 4)
-                                            if idx < shown.count - 1 {
-                                                Rectangle().fill(.white.opacity(0.08)).frame(height: 1)
-                                            }
-                                        }
-                                        if rev.count > 2 {
-                                            Button(model.teamsShowOlder ? "Show less" : "Show \(rev.count - 2) older") {
-                                                model.teamsShowOlder.toggle()
-                                            }
-                                            .buttonStyle(.plain)
-                                            .font(.system(size: 11, weight: .bold, design: .rounded))
-                                            .foregroundStyle(Color(red: 0.65, green: 0.67, blue: 1.0))
-                                            .padding(.horizontal, 10).padding(.vertical, 5)
-                                            .background(Capsule().fill(.white.opacity(0.08)))
-                                        }
-                                        if let img = model.teamsImage {
-                                            Image(nsImage: img).resizable().aspectRatio(contentMode: .fit)
-                                                .clipShape(RoundedRectangle(cornerRadius: 8))
-                                                .padding(.top, 4)
-                                        }
-                                    }
-                                    .padding(.horizontal, 4)
-                                }
-                                .frame(maxHeight: 280)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        .padding(10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.06)))
-        .padding(.horizontal, 4).padding(.top, 8)
     }
 }
