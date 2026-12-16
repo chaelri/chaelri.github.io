@@ -102,19 +102,20 @@ html{-webkit-text-size-adjust:100%}
 .teamsFeedBody{font-size:14px;line-height:1.45;color:#fff;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
 .teamsMoreBtn{min-height:36px;padding:6px 14px;border-radius:999px;background:rgba(255,255,255,.08);color:#A5ACFF;font-size:12px;font-weight:700;align-self:flex-start}
 .msub{cursor:pointer}
-.lidChoice{position:fixed;inset:0;z-index:60;background:#08080a;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(var(--st) + 24px) calc(var(--sr) + 24px) calc(var(--sb) + 24px) calc(var(--sl) + 24px);gap:24px}
-.lidChoice h2{font-size:24px;text-align:center}
-.lidChoice .hint{color:var(--t2);font-size:15px;margin-top:-16px;text-align:center}
-.lidChoice .orbit{position:relative;width:min(320px,100%);aspect-ratio:1;flex:none}
-.lidChoice .orbit .ring{position:absolute;inset:34px;border-radius:50%;border:1.5px dashed rgba(255,255,255,.2)}
-.lidChoice #lidChoiceMac{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
-.lidChoice .choices{position:absolute;inset:0}
-.lidChoice .choices button{position:absolute;left:50%;top:50%;width:92px;height:92px;margin:-46px 0 0 -46px;border-radius:50%;background:#1c1c20;border:1px solid rgba(255,255,255,.14);
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;font-weight:700;line-height:1.1;text-align:center;padding:0 4px}
-.lidChoice .choices svg{width:24px;height:24px;flex:none;color:var(--o)}
-#lidNormal{translate:0 -126px}#lidLow{translate:109px 63px}#lidListen{translate:-109px 63px}
-.lidChoice .choices button[aria-pressed=true]{background:var(--o);border-color:var(--o);color:#111}
+.lidChoice{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;padding:0 calc(var(--sr) + 8px) calc(var(--sb) + 8px) calc(var(--sl) + 8px)}
+.lidSheet{width:100%;max-width:430px;background:#1c1c20;border-radius:21px;padding:24px 16px 16px;display:flex;flex-direction:column;gap:16px}
+.lidTop{display:flex;align-items:center;gap:16px;padding:0 8px}
+.lidTopTxt{display:flex;flex-direction:column;gap:2px;min-width:0}
+.lidChoice h2{font-size:24px;font-weight:800;line-height:1.1}
+.lidChoice .hint{color:var(--t2);font-size:12px}
+.lidChoice .choices{display:flex;flex-direction:column;gap:8px}
+.lidChoice .choices button{width:100%;min-height:48px;padding:16px;border-radius:13px;background:#141418;display:flex;align-items:center;gap:16px;text-align:left}
+.lidChoice .choices svg{width:20px;height:20px;flex:none;color:var(--o)}
+.lidChoice .choices b{font-size:16px;font-weight:700;flex:1}
+.lidChoice .choices span{font-size:12px;color:var(--t2)}
+.lidChoice .choices button[aria-pressed=true]{background:var(--o);color:#111}
 .lidChoice .choices button[aria-pressed=true] svg{color:#111}
+.lidChoice .choices button[aria-pressed=true] span{color:rgba(17,17,17,.75)}
 .batMeta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}
 .lidMode{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 8px;margin:-10px 0 -10px -4px;font-size:15px;font-weight:600;color:var(--t2)}
 .lidMode .lidDot{width:8px;height:8px;border-radius:50%;flex:none;background:rgba(255,255,255,.4)}
@@ -510,11 +511,21 @@ body.gemini{--o:#8AB4FF;background:#08080a}
   <div class="blBody" id="batLogBody"></div>
 </div>
 <div class="lidChoice hide" id="lidChoice" role="dialog" aria-modal="true" aria-labelledby="lidChoiceTitle">
-  <div class="orbit"><i class="ring"></i><span id="lidChoiceMac" aria-hidden="true"></span><div class="choices">
-    <button id="lidNormal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M19 5l-1.4 1.4M6.4 17.6 5 19"/></svg>Normal</button>
-    <button id="lidLow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="17" height="10" rx="2"/><path d="M22 10v4m-9-5-3 3h3l-2 3"/></svg>Low Power</button>
-    <button id="lidListen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 18a9 9 0 0 1 14 0M8 15a5 5 0 0 1 8 0M11.9 18.5h.2"/><path d="M6 5h12a2 2 0 0 1 2 2v3M4 10V7a2 2 0 0 1 2-2"/></svg>Listen</button>
-  </div></div><h2 id="lidChoiceTitle">Mac is closed</h2><p class="hint">Pick what it does while it is shut</p></div>
+  <div class="lidSheet">
+    <div class="lidTop">
+      <span id="lidChoiceMac" aria-hidden="true"></span>
+      <div class="lidTopTxt">
+        <h2 id="lidChoiceTitle">Mac is closed</h2>
+        <p class="hint">Choose mode while shut</p>
+      </div>
+    </div>
+    <div class="choices">
+      <button id="lidNormal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M19 5l-1.4 1.4M6.4 17.6 5 19"/></svg><b>Normal</b><span>Full speed</span></button>
+      <button id="lidListen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 18a9 9 0 0 1 14 0M8 15a5 5 0 0 1 8 0M11.9 18.5h.2"/><path d="M6 5h12a2 2 0 0 1 2 2v3M4 10V7a2 2 0 0 1 2-2"/></svg><b>Listen</b><span>Reachable</span></button>
+      <button id="lidLow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="17" height="10" rx="2"/><path d="M22 10v4m-9-5-3 3h3l-2 3"/></svg><b>Low Power</b><span>Battery saver</span></button>
+    </div>
+  </div>
+</div>
 
 <div class="viewer hide" id="viewer"><img id="viewerImg" alt="Photo"><div class="vbar"><button class="off" id="viewerRemove">Remove photo</button><button id="viewerClose">Close</button></div></div>
 <div class="veil hide" id="sheet"><div class="sheet">
@@ -538,34 +549,31 @@ for (const ev of ["gesturestart", "gesturechange", "gestureend"]) document.addEv
 document.addEventListener("touchmove", e => { if (e.touches.length > 1) e.preventDefault(); }, {passive: false});
 let swOpen = null, lastClam = null, lidTimer = 0, lastAC = null, lastPct = null, toldFull = false;
 let lidChoiceShown = false;
-// The three modes leave the closed laptop one by one and settle on the ring around it.
-const ORBIT = {lidNormal: "0 -126px", lidLow: "109px 63px", lidListen: "-109px 63px"};
-function orbitIn() {
-  const ring = document.querySelector("#lidChoice .ring");
-  ring.animate([{clipPath: "circle(0% at 50% 50%)", opacity: 0}, {clipPath: "circle(75% at 50% 50%)", opacity: 1}], {duration: 700, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards"});
-  Object.keys(ORBIT).forEach((id, i) => $(id).animate([{translate: "0 0", scale: .3, opacity: 0}, {translate: ORBIT[id], scale: 1.08, opacity: 1, offset: .75}, {translate: ORBIT[id], scale: 1, opacity: 1}],
-    {duration: 650, delay: 250 + i * 110, easing: "cubic-bezier(.3,1,.4,1)", fill: "backwards"}));
+const LID_BTNS = ["lidNormal", "lidListen", "lidLow"];
+function closeLidChoice() {
+  const dlg = $("lidChoice"), sheet = dlg.querySelector(".lidSheet");
+  dlg.animate([{opacity: 1}, {opacity: 0}], {duration: 200});
+  const a = sheet.animate([{transform: "none"}, {transform: "translateY(24px)"}], {duration: 200, easing: "ease-in"});
+  a.finished.then(() => dlg.classList.add("hide"));
 }
 function pickLid(cmd, id) {
   send(cmd);
-  const all = Object.keys(ORBIT), me = $(id);
-  all.forEach(k => $(k).setAttribute("aria-pressed", k === id));
-  all.filter(k => k !== id).forEach(k => $(k).animate([{opacity: 1, scale: 1}, {opacity: 0, scale: .6}], {duration: 260, fill: "forwards"}));
-  me.animate([{scale: 1}, {scale: 1.2, offset: .35}, {translate: "0 0", scale: .2, opacity: 0}], {duration: 650, easing: "cubic-bezier(.5,0,.2,1)", fill: "forwards"});
-  $("lidChoiceMac").animate([{transform: "translate(-50%,-50%) scale(1)"}, {transform: "translate(-50%,-50%) scale(1.12)", offset: .6}, {transform: "translate(-50%,-50%) scale(1)"}], {duration: 650, delay: 250});
-  setTimeout(() => { $("lidChoice").classList.add("hide"); all.forEach(k => $(k).getAnimations().forEach(a => a.cancel())); }, 800);
+  LID_BTNS.forEach(k => $(k).setAttribute("aria-pressed", k === id));
+  setTimeout(closeLidChoice, 180);
 }
 function offerLidChoice(force = false) {
   if ((force || !lidChoiceShown) && box.state?.clam && !box.state?.sleep && (!box.state?.at || Date.now() - box.state.at <= 90 * 1000)) {
     lidChoiceShown = true;
     const mode = box.state.lidMode || "unselected";
     for (const [id, value] of [["lidNormal", "normal"], ["lidLow", "lowpower"], ["lidListen", "listener"]]) $(id).setAttribute("aria-pressed", mode === value);
-    $("lidChoiceMac").innerHTML = macHTML(120); setLid($("lidChoiceMac").firstChild, true, false);
-    $("lidChoice").classList.remove("hide");
-    $("lidChoice").animate([{opacity:0},{opacity:1}], {duration:300});
-    orbitIn();
+    $("lidChoiceMac").innerHTML = macHTML(56); setLid($("lidChoiceMac").firstChild, true, false);
+    const dlg = $("lidChoice"), sheet = dlg.querySelector(".lidSheet");
+    dlg.classList.remove("hide");
+    dlg.animate([{opacity: 0}, {opacity: 1}], {duration: 220});
+    sheet.animate([{transform: "translateY(28px)"}, {transform: "none"}], {duration: 260, easing: "cubic-bezier(.2,.9,.3,1)"});
   }
 }
+$("lidChoice").addEventListener("click", e => { if (e.target === $("lidChoice")) closeLidChoice(); });
 // Fullscreen announcement in the middle of whatever screen is open (lid and battery changes).
 function bigAnim(kind, title, sub, o = {}) {
   const t = $("lidToast"); t.classList.remove("in"); t.classList.toggle("opening", !!o.opening);
@@ -945,19 +953,8 @@ addEventListener("resize", drawCursor);
 $("peekRefresh").onclick = () => { if (view === "peek") send("peek", {force: true}); };
 
 const SCHED = [
-  [360, "6:00 AM", "Auto clock-in (HR Forte)", "Stay asleep"],
-  [420, "7:00 AM", "Open Teams", "Quick tap, rest until 8:00 AM"],
-  [480, "8:00 AM", "Wake + Devotion (20m)", "Water first, start the day with the Lord"],
-  [510, "8:30 AM", "Daily Dev Standup", ""],
-  [540, "9:00 AM", "Breakfast + Mentalist + Coffee", "With Lovey"],
-  [630, "10:30 AM", "Push-ups + Air Punches", "40 counter + 10 floor + L/R punches"],
-  [660, "11:00 AM", "AEM / Salesforce Standup", ""],
-  [720, "12:00 PM", "Lunch + Mentalist", "With Lovey · water, no Coke Zero"],
-  [870, "2:30 PM", "Prayer Time (10–15m)", "Separate from devotion · no coffee after 2 PM"],
-  [990, "4:30 PM", "Kettlebells + Lovey Sit-ups", "12kg biceps, 6kg triceps, V-raises, 12–16 sit-ups"],
-  [1080, "6:00 PM", "Dinner + Mentalist", "With Lovey"],
-  [1170, "7:30 PM", "Petit Planet + Wind Down", "With Lovey · screen-free buffer at 10:45 PM"],
-  [1395, "11:15 PM", "Night Prayer & Sleep (11:45)", "8h+ sleep before 8:00 AM"]
+  [660, "11:00 AM", "Daily Standup - AEM/Agentforce", "11:00 – 11:30 AM"],
+  [780, "1:00 PM", "Weekly Transcript Review", "1:00 – 1:30 PM"]
 ];
 function schedParts() {
   const now = new Date(), m = now.getHours() * 60 + now.getMinutes();
