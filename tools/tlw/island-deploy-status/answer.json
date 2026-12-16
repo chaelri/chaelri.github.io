@@ -1,0 +1,15 @@
+{
+  "page": "Island: deploy status",
+  "picked": [
+    {
+      "id": "phone-B",
+      "label": "Phone B · Status chip"
+    },
+    {
+      "id": "mac-B",
+      "label": "Mac B · Tinted pill"
+    }
+  ],
+  "comment": "",
+  "at": "2026-12-17 02:47:14"
+}

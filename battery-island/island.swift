@@ -2635,6 +2635,37 @@ final class Coding: ObservableObject {
     @Published var now = Date()
     @Published var battery = batteryPercent()
     @Published var charging = onAC()
+    // GitHub Pages deploy of chaelri.github.io: "run" (yellow), "ok" (green), "fail" (red), "" = unknown.
+    @Published var deployLevel = ""
+    @Published var deployText = ""
+}
+
+/// Polls the latest GitHub Actions run (the same source as the claude-usage VS Code panel) through `gh`.
+enum DeployWatch {
+    static func poll(_ done: @escaping (String, String) -> Void) {
+        DispatchQueue.global(qos: .utility).async {
+            let p = Process(), out = Pipe()
+            p.executableURL = URL(fileURLWithPath: "/opt/homebrew/bin/gh")
+            p.arguments = ["api", "repos/chaelri/chaelri.github.io/actions/runs?per_page=1", "--jq",
+                           ".workflow_runs[0] | [.status, (.conclusion // \"\"), .updated_at] | @tsv"]
+            p.standardOutput = out; p.standardError = FileHandle.nullDevice
+            do { try p.run() } catch { return }
+            p.waitUntilExit()
+            let line = String(data: out.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8)?
+                .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let f = line.components(separatedBy: "\t")
+            guard p.terminationStatus == 0, f.count == 3 else { return }
+            var level = "run", text = "Deploying…"
+            if f[0] == "completed" {
+                if f[1] == "success" {
+                    level = "ok"
+                    let mins = max(0, Int(Date().timeIntervalSince(ISO8601DateFormatter().date(from: f[2]) ?? Date()) / 60))
+                    text = mins < 1 ? "Live · now" : mins < 60 ? "Live · \(mins)m ago" : mins < 1440 ? "Live · \(mins / 60)h ago" : "Live · \(mins / 1440)d ago"
+                } else { level = "fail"; text = "Deploy failed" }
+            }
+            DispatchQueue.main.async { done(level, text) }
+        }
+    }
 }
 
 // Hands a typed answer to the claude-usage extension, which types it into the session's terminal.
@@ -5012,6 +5043,21 @@ struct CodingView: View {
         .padding(.bottom, 16)
     }
 
+    /// Tinted pill: yellow spinner while deploying, green check once live, red cross on failure.
+    var deployPill: some View {
+        let c: Color = model.deployLevel == "run" ? Color(red: 1, green: 0.76, blue: 0.28)
+            : model.deployLevel == "ok" ? Color(red: 0.30, green: 0.87, blue: 0.47) : Color(red: 1, green: 0.42, blue: 0.36)
+        return HStack(spacing: 4) {
+            if model.deployLevel == "run" { ProgressView().controlSize(.mini).scaleEffect(0.7).frame(width: 10, height: 10) }
+            else { Image(systemName: model.deployLevel == "ok" ? "checkmark" : "xmark").font(.system(size: 9, weight: .heavy)) }
+            Text(model.deployText).font(.system(size: 11, weight: .bold, design: .rounded)).lineLimit(1)
+        }
+        .foregroundStyle(c)
+        .padding(.horizontal, 8).frame(height: 22)
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(c.opacity(0.18)))
+        .help("GitHub Pages deploy of chaelri.github.io")
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             VStack(spacing: 0) {
@@ -5066,6 +5112,7 @@ struct CodingView: View {
                             quotaPill(agentLogo(codex: true), model.codexLimits?.first { $0.kind == "session" })
                             quotaPill(geminiLogo(), model.geminiLimits?.first { $0.kind == "session" })
                             quotaPill(geminiLogo(), model.geminiLimits?.first { $0.kind == "session2" }, sonnet: true)
+                            if !model.deployLevel.isEmpty { deployPill }
                             batteryView
                         }
                     }
@@ -5284,6 +5331,20 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         panel.delegate = self
         panel.contentView = ClickThroughFocus(rootView: view)
         panel.orderFrontRegardless()
+
+        var deployTicks = 0
+        let pollDeploy = { [weak self] in
+            DeployWatch.poll { level, text in
+                guard let m = self?.model else { return }
+                if m.deployLevel != level { m.deployLevel = level }
+                if m.deployText != text { m.deployText = text }
+            }
+        }
+        pollDeploy()
+        Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in
+            deployTicks += 1
+            if self?.model.deployLevel == "run" || deployTicks % 4 == 0 { pollDeploy() }
+        }
 
         var ticks = 0
         let tick = { [weak self] in
@@ -6166,7 +6227,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                          "options": (q["options"] as? [[String: Any]] ?? []).compactMap { $0["label"] as? String }] }]
         }
         notifyRemote(asks)
-        r.put("state", ["approved": true, "on": true, "vapid": WebPush.publicKey, "push": WebPush.subscription != nil, "beat": Int(Date().timeIntervalSince1970 / 60), "awake": model.remoteAwake, "lid": model.remoteLid, "clam": model.lidClosed, "saver": model.lidSaver, "lidMode": model.lidMode, "listenerPending": model.listenerRequested && !model.listenerClosedApps, "teams": model.teamsJSON, "sched": model.schedJSON, "battery": model.battery, "charging": model.charging, "blog": model.batLog.json,
+        r.put("state", ["approved": true, "on": true, "vapid": WebPush.publicKey, "push": WebPush.subscription != nil, "beat": Int(Date().timeIntervalSince1970 / 60), "awake": model.remoteAwake, "lid": model.remoteLid, "clam": model.lidClosed, "saver": model.lidSaver, "lidMode": model.lidMode, "listenerPending": model.listenerRequested && !model.listenerClosedApps, "teams": model.teamsJSON, "sched": model.schedJSON, "battery": model.battery, "charging": model.charging, "deploy": model.deployLevel, "deployText": model.deployText, "blog": model.batLog.json,
                         "chats": model.live.filter { model.hidden[$0.id] == nil }.map {
                             let tp = tlwPages(for: tlwPids($0.id, $0.pids), conv: $0.id)
                             return ["id": $0.id, "name": $0.name, "state": $0.state, "detail": $0.detail, "shells": $0.shells ?? 0, "jobs": shellJobsPayload($0.jobs ?? []), "ctx": contextTokens($0.transcript), "tlw": tp.first?.url ?? "", "tlwTitle": tp.first?.title ?? "", "tlws": tp.map { ["url": $0.url, "title": $0.title, "keep": $0.keep] }] } + codexRow(),

@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Island: deploy status</title>
+<style>
+:root{
+  --bg:#101114; --card:#1A1B21; --surface:#08080A; --ink:#F4F1EC; --muted:#A3A8B4;
+  --line:rgba(255,255,255,.12); --pink:#D97757;
+  --yellow:#FFC247; --green:#4CDE78; --red:#FF6B5C; --dark-ink:#08080A;
+  --ui:ui-rounded,-apple-system,"SF Pro Rounded",system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0}
+@media(min-width:1024px){html{zoom:.8}}
+body{background:var(--bg);color:var(--ink);font:400 16px/1.4 var(--ui);padding:48px 16px 96px}
+.wrap{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:32px}
+h1{font-size:38px;line-height:1.05;font-weight:700;letter-spacing:-.01em}
+.lead{color:var(--muted);font-size:15px;max-width:640px;margin-top:16px}
+h2.sec{font-size:24px;line-height:1.15;font-weight:700}
+.states{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sb{height:44px;padding:0 24px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:700 15px/1 var(--ui);cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.sb[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--dark-ink)}
+.sb:focus-visible,.pick:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.grid{display:grid;gap:24px;align-items:stretch}
+.g4{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+.g2{grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr))}
+.opt{background:var(--card);border-radius:21px;padding:24px;display:flex;flex-direction:column;gap:16px;min-width:0}
+.opt h3{font-size:24px;line-height:1.15;font-weight:700}
+.opt p{color:var(--muted);font-size:15px}
+.surf{background:var(--surface);border-radius:34px;display:flex;flex-direction:column;justify-content:center;min-width:0;position:relative;overflow:hidden}
+.btns{margin-top:auto;display:flex;gap:8px}
+.pick{height:44px;padding:0 24px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);font:700 15px/1 var(--ui);cursor:pointer}
+.pick:hover{border-color:var(--pink)}
+.tlw-pick-on{background:var(--pink)!important;border-color:var(--pink)!important;color:var(--dark-ink)!important}
+#tlwSend{color:var(--dark-ink)!important}
+#tlwSend:disabled{opacity:1!important;background:#2B2C33!important;color:var(--muted)!important}
+
+/* status colours per state */
+[data-s="run"]{--c:var(--yellow)}
+[data-s="ok"]{--c:var(--green)}
+[data-s="fail"]{--c:var(--red)}
+@keyframes breathe{50%{opacity:.3}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes sweep{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}
+@keyframes ring{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--c) 55%,transparent)}100%{box-shadow:0 0 0 8px transparent}}
+.dot{width:8px;height:8px;border-radius:999px;background:var(--c);flex:none}
+[data-s="run"] .dot{animation:breathe 1.4s ease-in-out infinite}
+.spn{width:14px;height:14px;border-radius:999px;border:2px solid color-mix(in srgb,var(--c) 30%,transparent);border-top-color:var(--c);animation:spin .9s linear infinite;flex:none}
+.ico{width:14px;height:14px;flex:none;stroke:var(--c);fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+
+/* ===== PHONE ISLAND (portrait, ~390 wide) ===== */
+.ph{width:100%;max-width:390px;margin:0 auto;padding:24px 24px 24px}
+.hero{display:flex;flex-direction:column;align-items:center;gap:8px;padding:32px 0 16px}
+.lap{width:48px;height:32px;border:3px solid var(--ink);border-radius:8px;position:relative;margin-bottom:16px}
+.lap::after{content:"";position:absolute;left:-8px;right:-8px;bottom:-10px;height:4px;border-radius:4px;background:var(--ink)}
+.hero-title{font-size:24px;font-weight:700;line-height:1.1}
+.hero-sub{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.hero-sub .dot{background:var(--green)}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;border-top:1px solid rgba(255,255,255,.08);padding-top:16px;margin-top:8px}
+.tile{background:#17181C;border-radius:13px;padding:16px;font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:8px}
+.tile b{color:var(--ink);font-size:15px}
+.dline{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:var(--c);margin-top:8px}
+.dline span.t{color:var(--c)}
+.dline em{font-style:normal;color:var(--muted);font-weight:400}
+.dchip{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 16px;border-radius:999px;font-size:12px;font-weight:700;color:var(--c);background:color-mix(in srgb,var(--c) 16%,#08080A);margin-top:8px}
+.topbar{position:absolute;left:0;right:0;top:0;height:4px;background:rgba(255,255,255,.06);overflow:hidden}
+.topbar i{display:block;height:100%;background:var(--c);border-radius:999px}
+[data-s="run"] .topbar i{width:40%;animation:sweep 1.4s ease-in-out infinite}
+[data-s="ok"] .topbar i,[data-s="fail"] .topbar i{width:100%}
+.hrow{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:700;margin-bottom:8px;min-height:24px}
+.hrow .r{display:inline-flex;align-items:center;gap:8px;color:var(--c)}
+
+/* ===== MAC ISLAND (landscape strip) ===== */
+.stage{background:linear-gradient(180deg,#20232d 0%,#121319 100%);border-radius:21px;padding:0 16px 24px;overflow-x:auto;display:flex;flex-direction:column;gap:16px}
+.lbl{margin-top:16px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.12em;color:var(--muted)}
+.shell{background:#000;border-radius:0 0 21px 21px;min-width:640px;width:max-content;margin:0 auto;box-shadow:0 12px 32px rgba(0,0,0,.55)}
+.strip{height:36px;display:grid;grid-template-columns:1fr 140px 1fr;align-items:center;padding:0 16px;gap:8px;font-size:12px;font-weight:700}
+.wl{display:flex;align-items:center;gap:8px;min-width:0}
+.wr{display:flex;align-items:center;gap:16px;justify-content:flex-end;min-width:0}
+.notch{height:32px;background:#000;border-radius:0 0 13px 13px;display:flex;align-items:center;justify-content:center}
+.cam{width:8px;height:8px;border-radius:999px;background:#181a20;border:1px solid #262934}
+.mi{display:inline-flex;align-items:center;gap:8px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.qb{width:28px;height:4px;border-radius:999px;background:rgba(255,255,255,.18);overflow:hidden;display:inline-block}
+.qb i{display:block;height:100%;border-radius:999px}
+.pillsm{display:inline-flex;align-items:center;gap:8px;height:24px;padding:0 8px;border-radius:8px;background:rgba(255,255,255,.12);white-space:nowrap}
+.dpill{display:inline-flex;align-items:center;gap:8px;height:24px;padding:0 8px;border-radius:8px;color:var(--c);background:color-mix(in srgb,var(--c) 18%,#000);white-space:nowrap}
+.dtxt{display:inline-flex;align-items:center;gap:8px;color:var(--c);white-space:nowrap}
+.bat{display:inline-flex;align-items:center;gap:8px;color:#fff}
+.clk{color:#fff;font-variant-numeric:tabular-nums}
+.grow{display:inline-flex;align-items:center;gap:8px;color:var(--c);white-space:nowrap}
+.grow .dot{position:relative}
+[data-s="run"] .grow .dot{animation:breathe 1.4s ease-in-out infinite}
+.ringdot{animation:ring 1.4s ease-out infinite}
+.keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px}
+.key{background:var(--card);border-radius:13px;padding:16px;display:flex;flex-direction:column;gap:8px;font-size:15px;color:var(--muted)}
+.key b{color:var(--ink);display:flex;align-items:center;gap:8px}
+@media(max-width:480px){.ph{padding:16px}}
+</style>
+</head>
+<body data-multi>
+<div class="wrap">
+  <div>
+    <h1>Island: deploy status</h1>
+    <p class="lead">The VS Code Claude usage panel shows whether your last push has gone live: a yellow dot while GitHub Pages deploys, green once it is live, red if the run failed. Here is how that would sit on the phone island and the Mac island. Flip the state to see each take.</p>
+  </div>
+
+  <div class="states" role="group" aria-label="Deploy state">
+    <button class="sb" data-st="run" aria-pressed="true">Deploying</button>
+    <button class="sb" data-st="ok" aria-pressed="false">Deployed</button>
+    <button class="sb" data-st="fail" aria-pressed="false">Failed</button>
+    <button class="sb" id="auto" aria-pressed="false">Play the sequence</button>
+  </div>
+
+  <h2 class="sec">Phone island</h2>
+  <div class="grid g4" id="phone"></div>
+
+  <h2 class="sec">Mac island</h2>
+  <div class="grid g2" id="mac"></div>
+
+  <div class="keys">
+    <div class="key"><b><span class="dot" style="background:var(--yellow)"></span>Deploying</b>Latest push is building on GitHub Pages. Dot breathes or a spinner turns.</div>
+    <div class="key"><b><span class="dot" style="background:var(--green)"></span>Deployed</b>Run finished and matches your last commit. Shows "Live" and how long ago.</div>
+    <div class="key"><b><span class="dot" style="background:var(--red)"></span>Failed</b>The run failed. Tapping it opens the run on GitHub.</div>
+  </div>
+</div>
+
+<script>
+const TXT = {run:"Deploying…", ok:"Live", fail:"Deploy failed"};
+const AGO = {run:"", ok:" · 4m ago", fail:""};
+const CHECK = `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
+const CROSS = `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
+const glyph = s => s==="run" ? `<span class="spn"></span>` : s==="ok" ? CHECK : CROSS;
+
+const hero = (extra, s, mid="") => `
+  <div class="hero">
+    <span class="lap"></span>
+    <div class="hero-title">MacBook Pro</div>
+    <div class="hero-sub"><i class="dot"></i><span>Always On · lid open</span></div>
+    ${extra}
+  </div>
+  <div class="tiles">
+    <div class="tile">Claude<b>62% left</b></div>
+    <div class="tile">Codex<b>88% left</b></div>
+  </div>`;
+
+const PHONE = [
+  {id:"now", title:"Now", desc:"Phone island today. Nothing about deploys.", pick:false,
+   body:(s)=>`<div class="surf ph" data-s="${s}">${hero("",s)}</div>`},
+  {id:"A", title:"A · Dot line", desc:"Same line as the VS Code panel: a dot and a few words under the status line. Quietest.", pick:true,
+   body:(s)=>`<div class="surf ph" data-s="${s}">${hero(`<div class="dline"><i class="dot"></i><span class="t">${TXT[s]}</span>${AGO[s]?`<em>${AGO[s].slice(3)}</em>`:""}</div>`,s)}</div>`},
+  {id:"B", title:"B · Status chip", desc:"A tinted chip with a spinner while deploying, a check once live, a cross on failure. Clearest at a glance.", pick:true,
+   body:(s)=>`<div class="surf ph" data-s="${s}">${hero(`<div class="dchip">${glyph(s)}<span>${TXT[s]}${AGO[s]}</span></div>`,s)}</div>`},
+  {id:"C", title:"C · Top progress bar", desc:"A thin bar along the top edge: yellow sweep while deploying, solid green when live. Text only when it changes.", pick:true,
+   body:(s)=>`<div class="surf ph" data-s="${s}"><div class="topbar"><i></i></div>${hero(s==="ok"?"":`<div class="dline"><i class="dot"></i><span class="t">${TXT[s]}</span></div>`,s)}</div>`}
+];
+
+const strip = (right) => `
+  <div class="shell"><div class="strip">
+    <div class="wl">
+      <span class="pillsm"><span style="color:#D97857">✦</span>Claude<span class="qb"><i style="width:62%;background:#D97857"></i></span>62%</span>
+      <span class="mi" style="color:var(--muted)">Codex 88%</span>
+    </div>
+    <div class="notch"><i class="cam"></i></div>
+    <div class="wr">${right}
+      <span class="bat"><svg width="25" height="11" viewBox="0 0 25 11" aria-hidden="true"><rect x=".5" y=".5" width="21" height="10" rx="3" fill="none" stroke="#fff" opacity=".6"/><rect x="2" y="2" width="12" height="7" rx="1.5" fill="#fff"/><rect x="22.5" y="3.5" width="2" height="4" rx="1" fill="#fff" opacity=".6"/></svg>66%</span>
+      <span class="clk">Thu 11:42</span>
+    </div>
+  </div></div>`;
+
+const MAC = [
+  {id:"now", title:"Now", desc:"Mac island strip today.", pick:false,
+   body:(s)=>`<div class="stage"><span class="lbl">Top strip</span><div data-s="${s}">${strip("")}</div></div>`},
+  {id:"A", title:"A · Dot and word", desc:"Dot plus one word in the right wing, left of the battery. Text turns green and says how long ago.", pick:true,
+   body:(s)=>`<div class="stage"><span class="lbl">Top strip</span><div data-s="${s}">${strip(`<span class="dtxt"><i class="dot"></i>${TXT[s]}${AGO[s]}</span>`)}</div></div>`},
+  {id:"B", title:"B · Tinted pill", desc:"Same pill shape as the Claude usage pill, tinted yellow, green or red, with a spinner or check.", pick:true,
+   body:(s)=>`<div class="stage"><span class="lbl">Top strip</span><div data-s="${s}">${strip(`<span class="dpill">${glyph(s)}${TXT[s]}</span>`)}</div></div>`},
+  {id:"C", title:"C · Dot that grows a label", desc:"Just a dot at rest. The word only appears while deploying or failed, and collapses back to a green dot once live.", pick:true,
+   body:(s)=>`<div class="stage"><span class="lbl">Top strip</span><div data-s="${s}">${strip(`<span class="grow"><i class="dot ${s==="run"?"ringdot":""}"></i>${s==="ok"?"":TXT[s]}</span>`)}</div></div>`}
+];
+
+let state = "run", timer = null;
+function card(o, dev){
+  return `<div class="opt"><h3>${o.title}</h3><p>${o.desc}</p>${o.body(state)}
+    ${o.pick?`<div class="btns"><button class="pick" data-pick="${dev}-${o.id}" data-label="${dev === "phone" ? "Phone" : "Mac"} ${o.title}">Pick ${dev === "phone" ? "phone" : "mac"} ${o.id}</button></div>`:""}</div>`;
+}
+function render(){
+  const keep = new Set([...document.querySelectorAll("[data-pick].tlw-pick-on")].map(b=>b.dataset.pick));
+  document.getElementById("phone").innerHTML = PHONE.map(o=>card(o,"phone")).join("");
+  document.getElementById("mac").innerHTML = MAC.map(o=>card(o,"mac")).join("");
+  keep.forEach(k=>{const b=document.querySelector(`[data-pick="${k}"]`); if(b) b.classList.add("tlw-pick-on");});
+  document.querySelectorAll(".sb[data-st]").forEach(b=>b.setAttribute("aria-pressed", b.dataset.st===state));
+}
+document.querySelectorAll(".sb[data-st]").forEach(b=>b.onclick=()=>{stop(); state=b.dataset.st; render();});
+function stop(){ if(timer){clearInterval(timer);timer=null;} document.getElementById("auto").setAttribute("aria-pressed","false"); }
+document.getElementById("auto").onclick=()=>{
+  if(timer){stop();return;}
+  document.getElementById("auto").setAttribute("aria-pressed","true");
+  state="run"; render();
+  let n=0; timer=setInterval(()=>{ n++; state = (n%2)? "ok":"run"; render(); document.getElementById("auto").setAttribute("aria-pressed","true"); },2800);
+};
+render();
+window.TLW_CONFIDENCE={score:7,holds:"Colours and layout match the islands, but the real strip and hero were rebuilt from the earlier tlw pages, not pixel-compared against live builds.",next:"Pick one take per island, then wire the GitHub Actions poll from the VS Code extension into both."};
+</script>
+<script src="/tlw.js"></script>
+</body>
+</html>

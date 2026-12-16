@@ -138,6 +138,11 @@ html{-webkit-text-size-adjust:100%}
 .heroInfo{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:8px;min-width:0}
 .mname{font-size:24px;font-weight:700;line-height:1.1}
 .msub{font-size:12px;color:var(--t2);display:flex;align-items:center;gap:8px}
+.dpill{display:none;align-items:center;gap:8px;height:32px;padding:0 16px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;color:var(--c);background:color-mix(in srgb,var(--c) 16%,#08080A)}
+.dpill.run{--c:#FFC247;display:inline-flex}.dpill.ok{--c:#4CDE78;display:inline-flex}.dpill.fail{--c:#FF6B5C;display:inline-flex}
+.dpill .spn{width:12px;height:12px;border-radius:50%;border:2px solid color-mix(in srgb,var(--c) 30%,transparent);border-top-color:var(--c);animation:dspin .9s linear infinite}
+.dpill svg{width:12px;height:12px;stroke:var(--c);fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+@keyframes dspin{to{transform:rotate(360deg)}}
 .msub i.ok{background:var(--g)}.msub i.warn{background:var(--y)}
 #macDot{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.4)}
 .batHero{display:inline-flex;align-items:center;gap:8px;color:#fff;font-size:15px;font-weight:700;line-height:1}
@@ -496,6 +501,7 @@ body.gemini{--o:#8AB4FF;background:#08080a}
             <div class="msub"><i id="macDot"></i><span id="macSub"></span></div>
             <button class="lidMode hide" id="lidModeButton"></button>
           </div>
+          <span class="dpill" id="deployPill"></span>
           <div class="agentWrap"><button class="agentPill" id="agentPill" aria-label="Switch agent" aria-expanded="false"><span class="ic"></span><b></b><span class="chev"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></span></button><div class="agentDd" id="agentDd" role="menu"></div></div>
           <span class="agentSub hide" id="agentSub"></span>
         </div>
@@ -826,6 +832,9 @@ function render() {
   } else {
     $("macSub").textContent = "";
   }
+  const dp = $("deployPill"), dl = !stale && st.deploy ? st.deploy : "";
+  dp.className = "dpill" + (dl ? " " + dl : "");
+  dp.innerHTML = dl ? (dl === "run" ? '<span class="spn"></span>' : dl === "ok" ? '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>') + '<span>' + (st.deployText || "") + '</span>' : "";
   const modes = {unselected:"Choose mode", normal:"Normal", lowpower:"Low Power", listener: st.listenerPending ? "Waiting" : "Listen"};
   const modeKey = st.lidMode && modes[st.lidMode] ? st.lidMode : "unselected";
   const lidBtn = $("lidModeButton");
