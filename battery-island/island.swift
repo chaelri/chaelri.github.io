@@ -6746,11 +6746,13 @@ final class Remote: NSObject, URLSessionDataDelegate {
     private var task: URLSessionDataTask?
     private var buffer = ""
     private var lastEvent = Date()
-    private var watchdog: Timer?
+    private var stalledCount = 0
+    private var watchdog: DispatchSourceTimer?
+    private var activity: NSObjectProtocol?
     private let pathMonitor = NWPathMonitor()
     private var lastPathStatus: NWPath.Status?
+    private var stream: URLSession?
     private var written: [String: Data] = [:]   // last plaintext per box, so nothing is rewritten for no reason
-    private lazy var stream = URLSession(configuration: .default, delegate: self, delegateQueue: .main)
 
     var on: Bool {
         get { UserDefaults.standard.bool(forKey: "remoteOn") }
@@ -6777,7 +6779,10 @@ final class Remote: NSObject, URLSessionDataDelegate {
             guard let self else { return }
             let prev = self.lastPathStatus
             self.lastPathStatus = path.status
-            if prev != nil, path.status == .satisfied, self.on, self.channel != nil {
+            if prev != nil, path.status == .satisfied, self.on, self.channel != nil,
+               prev != .satisfied || Date().timeIntervalSince(self.lastEvent) > 3 {
+                pushLog("remote: network changed, reconnecting")
+                self.resetStream()
                 self.listen()
             }
         }
@@ -6883,11 +6888,27 @@ final class Remote: NSObject, URLSessionDataDelegate {
     }
 
     // MARK: Relay
-    func request(_ method: String, _ path: String, _ body: Any? = nil) {
+    private func resetStream() {
+        task?.cancel(); task = nil
+        stream?.invalidateAndCancel(); stream = nil
+    }
+    private func activeStream() -> URLSession {
+        if let stream { return stream }
+        let c = URLSessionConfiguration.default
+        c.requestCachePolicy = .reloadIgnoringLocalCacheData
+        c.waitsForConnectivity = false
+        let s = URLSession(configuration: c, delegate: self, delegateQueue: .main)
+        stream = s
+        return s
+    }
+    func request(_ method: String, _ path: String, _ body: Any? = nil, onFail: (() -> Void)? = nil) {
         guard let url = URL(string: Remote.db + path) else { return }
         var r = URLRequest(url: url); r.httpMethod = method; r.timeoutInterval = 20
         if let body = body { r.httpBody = try? JSONSerialization.data(withJSONObject: body) }
-        URLSession.shared.dataTask(with: r).resume()
+        URLSession.shared.dataTask(with: r) { _, resp, err in
+            let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+            if err != nil || !(200..<300).contains(code) { onFail?() }
+        }.resume()
     }
     // One box per kind (state, chat, past): the phone always sees the latest, nothing piles up.
     func put(_ name: String, _ object: [String: Any]) {
@@ -6895,7 +6916,11 @@ final class Remote: NSObject, URLSessionDataDelegate {
         if written[name] == plain { return }
         written[name] = plain
         var stamped = object; stamped["at"] = Date().timeIntervalSince1970 * 1000
-        if let sealed = seal(stamped) { request("PUT", "/ch/\(c)/m/\(name).json", sealed) }
+        if let sealed = seal(stamped) {
+            request("PUT", "/ch/\(c)/m/\(name).json", sealed) { [weak self] in
+                DispatchQueue.main.async { if self?.written[name] == plain { self?.written.removeValue(forKey: name) } }
+            }
+        }
     }
     // Kept outside /m so chat listeners never download screen frames.
     func putPeek(_ object: [String: Any]) {
@@ -6909,27 +6934,67 @@ final class Remote: NSObject, URLSessionDataDelegate {
     }
     func resend() { written = [:] }
 
+    private func consume(_ items: [String: Any]) {
+        for (id, value) in items {
+            guard let sealed = value as? [String: Any] else { continue }
+            request("DELETE", "/ch/\(channel ?? "")/p/\(id).json")
+            guard let command = open(sealed), let at = command["at"] as? Double,
+                  abs(Date().timeIntervalSince1970 * 1000 - at) < 5 * 60 * 1000 else { continue }   // locked with our key and fresh
+            lastPhone = Date()
+            onCommand?(command)
+        }
+    }
+
+    private func pollPending() {
+        guard on, let c = channel, let url = URL(string: Remote.db + "/ch/\(c)/p.json") else { return }
+        var r = URLRequest(url: url); r.timeoutInterval = 8
+        r.cachePolicy = .reloadIgnoringLocalCacheData
+        URLSession.shared.dataTask(with: r) { [weak self] data, resp, _ in
+            guard let data, (resp as? HTTPURLResponse)?.statusCode == 200,
+                  let items = try? JSONSerialization.jsonObject(with: data) as? [String: Any], !items.isEmpty else { return }
+            DispatchQueue.main.async { self?.consume(items) }
+        }.resume()
+    }
+
     func listen() {
         task?.cancel(); task = nil; buffer = ""; lastEvent = Date()
         guard on, let c = channel, let url = URL(string: Remote.db + "/ch/\(c)/p.json") else { return }
+        if activity == nil {
+            activity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "Island remote listener")
+        }
         var r = URLRequest(url: url); r.setValue("text/event-stream", forHTTPHeaderField: "Accept")
+        r.cachePolicy = .reloadIgnoringLocalCacheData
         r.timeoutInterval = 24 * 3600
-        task = stream.dataTask(with: r); task?.resume()
+        task = activeStream().dataTask(with: r); task?.resume()
+        pollPending()
         if watchdog == nil {
-            watchdog = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in
+            let t = DispatchSource.makeTimerSource(queue: .main)
+            t.schedule(deadline: .now() + 10, repeating: 10, leeway: .seconds(1))
+            t.setEventHandler { [weak self] in
                 guard let self, self.on, self.channel != nil else { return }
-                if self.task == nil || Date().timeIntervalSince(self.lastEvent) > 65 {
-                    pushLog("remote: sse stalled (\(Int(Date().timeIntervalSince(self.lastEvent)))s), reconnecting")
+                let age = Date().timeIntervalSince(self.lastEvent)
+                if self.task == nil || age > 45 {
+                    self.stalledCount += 1
+                    pushLog("remote: sse stalled (\(Int(age))s, #\(self.stalledCount)), polling & reconnecting")
+                    self.pollPending()
+                    if self.stalledCount >= 2 { self.resetStream() }
                     self.listen()
                 }
             }
+            t.resume()
+            watchdog = t
         }
     }
-    func stop() { task?.cancel(); task = nil; watchdog?.invalidate(); watchdog = nil; clearPeek() }
+    func stop() {
+        resetStream()
+        watchdog?.cancel(); watchdog = nil
+        if let a = activity { ProcessInfo.processInfo.endActivity(a); activity = nil }
+        clearPeek()
+    }
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
         guard dataTask === task else { return }
-        lastEvent = Date()
+        lastEvent = Date(); stalledCount = 0
         buffer += String(decoding: data, as: UTF8.self)
         while let end = buffer.range(of: "\n\n") {
             let event = String(buffer[..<end.lowerBound]); buffer = String(buffer[end.upperBound...])
@@ -6945,20 +7010,15 @@ final class Remote: NSObject, URLSessionDataDelegate {
             var items: [String: Any] = [:]
             if path == "/" { items = json["data"] as? [String: Any] ?? [:] }
             else if let d = json["data"] as? [String: Any] { items[String(path.dropFirst())] = d }
-            for (id, value) in items {
-                guard let sealed = value as? [String: Any] else { continue }
-                request("DELETE", "/ch/\(channel ?? "")/p/\(id).json")
-                guard let command = open(sealed), let at = command["at"] as? Double,
-                      abs(Date().timeIntervalSince1970 * 1000 - at) < 5 * 60 * 1000 else { continue }   // locked with our key and fresh
-                lastPhone = Date()
-                onCommand?(command)
-            }
+            consume(items)
         }
     }
     func urlSession(_ session: URLSession, task done: URLSessionTask, didCompleteWithError error: Error?) {
         guard done === task else { return }
         task = nil
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in if self?.task == nil { self?.listen() } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+            if self?.on == true, self?.task == nil { self?.listen() }
+        }
     }
 }
 
