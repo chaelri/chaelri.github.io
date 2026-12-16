@@ -2372,6 +2372,60 @@ final class Coding: ObservableObject {
             }
         }
     }
+    // Teams via Chrome (teams-sync.sh): the chat list on Refresh, the last 5 messages when a chat is tapped. No live OCR.
+    @Published var tmChatList: [String] = []
+    @Published var tmUpdated = 0
+    @Published var tmBusy = false
+    @Published var tmError = ""
+    @Published var tmReadChat = ""
+    @Published var tmReadBusy = false
+    @Published var tmReadMsgs: [[String: String]] = []
+    @Published var tmReadError = ""
+    @Published var tmReadAt = 0
+    static func runTeamsSync(_ chat: String?) -> [String: Any]? {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/bin/bash")
+        p.arguments = [Folders.repo + "/battery-island/teams-sync.sh"] + (chat.map { [$0] } ?? [])
+        let pipe = Pipe()
+        p.standardOutput = pipe; p.standardError = FileHandle.nullDevice
+        guard (try? p.run()) != nil else { return nil }
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        p.waitUntilExit()
+        guard p.terminationStatus == 0 else { return nil }
+        return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+    }
+    func refreshTeams(done: (() -> Void)? = nil) {
+        if tmBusy || tmReadBusy { return }
+        tmBusy = true; tmError = ""
+        DispatchQueue.global().async {
+            let r = Coding.runTeamsSync(nil)
+            DispatchQueue.main.async {
+                if let chats = r?["chats"] as? [String] { self.tmChatList = chats; self.tmUpdated = Int(Date().timeIntervalSince1970) }
+                else { self.tmError = "Could not read Teams in Chrome" }
+                self.tmBusy = false
+                done?()
+            }
+        }
+    }
+    func readTeamsChat(_ chat: String, done: (() -> Void)? = nil) {
+        if tmBusy || tmReadBusy { return }
+        tmReadBusy = true; tmReadChat = chat; tmReadMsgs = []; tmReadError = ""
+        DispatchQueue.global().async {
+            let r = Coding.runTeamsSync(chat)
+            DispatchQueue.main.async {
+                if let m = r?["msgs"] as? [[String: Any]] {
+                    self.tmReadMsgs = m.map { ["a": $0["a"] as? String ?? "", "t": $0["t"] as? String ?? "", "b": $0["b"] as? String ?? ""] }
+                } else { self.tmReadError = "Could not open that chat in Chrome" }
+                self.tmReadAt = Int(Date().timeIntervalSince1970)
+                self.tmReadBusy = false
+                done?()
+            }
+        }
+    }
+    var teamsJSON: [String: Any] {
+        ["badge": teamsBadge, "list": tmChatList, "updated": tmUpdated, "busy": tmBusy, "error": tmError,
+         "read": ["chat": tmReadChat, "busy": tmReadBusy, "msgs": tmReadMsgs, "error": tmReadError, "at": tmReadAt]]
+    }
     @Published var remoteQR: NSImage?
     @Published var remoteAsking = false   // a phone said hello on a channel not yet allowed
     @Published var remoteApproved = Remote.shared.approved
@@ -5862,9 +5916,13 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         case "schedRefresh":
             model.refreshSchedule { [weak self] in self?.publishRemote() }
             publishRemote()
+        case "teamsRefresh":
+            model.refreshTeams { [weak self] in self?.publishRemote() }
+            publishRemote()
         case "teamsRead":
-            let chat = c["chat"] as? String
-            TeamsWatcher.readChat(name: chat) { payload in r.put("teams", payload) }
+            guard let chat = c["chat"] as? String, !chat.isEmpty else { return }
+            model.readTeamsChat(chat) { [weak self] in self?.publishRemote() }
+            publishRemote()
         case "resume":   // only folders the island already knows, never a path from the network
             if let id = c["id"] as? String, let folder = c["folder"] as? String, Folders.all().contains(folder) {
                 Headless.shared.start(in: folder, resume: id)
@@ -6108,7 +6166,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                          "options": (q["options"] as? [[String: Any]] ?? []).compactMap { $0["label"] as? String }] }]
         }
         notifyRemote(asks)
-        r.put("state", ["approved": true, "on": true, "vapid": WebPush.publicKey, "push": WebPush.subscription != nil, "beat": Int(Date().timeIntervalSince1970 / 60), "awake": model.remoteAwake, "lid": model.remoteLid, "clam": model.lidClosed, "saver": model.lidSaver, "lidMode": model.lidMode, "listenerPending": model.listenerRequested && !model.listenerClosedApps, "teams": ["badge": model.teamsBadge, "chats": model.teamsChats, "preview": model.teamsPreview], "sched": model.schedJSON, "battery": model.battery, "charging": model.charging, "blog": model.batLog.json,
+        r.put("state", ["approved": true, "on": true, "vapid": WebPush.publicKey, "push": WebPush.subscription != nil, "beat": Int(Date().timeIntervalSince1970 / 60), "awake": model.remoteAwake, "lid": model.remoteLid, "clam": model.lidClosed, "saver": model.lidSaver, "lidMode": model.lidMode, "listenerPending": model.listenerRequested && !model.listenerClosedApps, "teams": model.teamsJSON, "sched": model.schedJSON, "battery": model.battery, "charging": model.charging, "blog": model.batLog.json,
                         "chats": model.live.filter { model.hidden[$0.id] == nil }.map {
                             let tp = tlwPages(for: tlwPids($0.id, $0.pids), conv: $0.id)
                             return ["id": $0.id, "name": $0.name, "state": $0.state, "detail": $0.detail, "shells": $0.shells ?? 0, "jobs": shellJobsPayload($0.jobs ?? []), "ctx": contextTokens($0.transcript), "tlw": tp.first?.url ?? "", "tlwTitle": tp.first?.title ?? "", "tlws": tp.map { ["url": $0.url, "title": $0.title, "keep": $0.keep] }] } + codexRow(),
@@ -7219,45 +7277,13 @@ extension CodingDelegate {
         if active != m.saverLowPower { m.saverLowPower = active; AlwaysOn.command(active ? "lowpower1" : "lowpower0") }
     }
 
-    func stepTeams() {
-        TeamsWatcher.poll { [weak self] badge, chats in
+    func stepTeams() {   // dock badge only: no sidebar scan, no chat OCR
+        TeamsWatcher.poll { [weak self] badge, _ in
             guard let self = self else { return }
             let prev = self.model.teamsBadge
-            let chatsChanged = self.model.teamsChats != chats
-            let changed = prev != badge || chatsChanged
             self.model.teamsBadge = badge
-            self.model.teamsChats = chats
-            if badge == 0 {
-                if !self.model.teamsPreview.isEmpty { self.model.teamsPreview = ""; self.publishRemote() }
-            } else {
-                let target = chats.first
-                if TeamsWatcher.isChatOpen(target) {
-                    if badge != prev || chatsChanged || self.model.teamsPreview.isEmpty {
-                        TeamsWatcher.readChat(name: target) { [weak self] payload in
-                            guard let self = self else { return }
-                            let p = payload["preview"] as? String ?? ""
-                            if !p.isEmpty && p != self.model.teamsPreview {
-                                self.model.teamsPreview = p
-                                self.publishRemote()
-                            }
-                            if badge > prev {
-                                let title = chats.isEmpty ? "Teams (\(badge))" : chats.joined(separator: ", ")
-                                let body = p.isEmpty ? "\(badge) unread on Teams" : p
-                                WebPush.send(title: title, body: body, tag: "teams")
-                            }
-                        }
-                        if changed { self.publishRemote() }
-                        return
-                    }
-                } else if chatsChanged && !self.model.teamsPreview.isEmpty {
-                    self.model.teamsPreview = ""
-                }
-            }
-            if badge > prev {
-                let body = chats.isEmpty ? "\(badge) unread on Teams" : chats.joined(separator: ", ")
-                WebPush.send(title: "Teams (\(badge))", body: body, tag: "teams")
-            }
-            if changed { self.publishRemote() }
+            if badge > prev { WebPush.send(title: "Teams (\(badge))", body: "\(badge) unread on Teams", tag: "teams") }
+            if badge != prev { self.publishRemote() }
         }
     }
 }
@@ -7296,15 +7322,8 @@ enum TeamsWatcher {
                 return
             }
             let badge = readDockBadge()
-            let needScan = badge > 0 && (badge != lastBadge || Date().timeIntervalSince(lastScan) > 30)
-            if badge == 0 {
-                cachedChats = []
-            } else if needScan {
-                lastScan = Date()
-                if let chats = scanUnreadSidebar() { cachedChats = chats }
-            }
             lastBadge = badge
-            let chats = cachedChats
+            let chats: [String] = []
             DispatchQueue.main.async { done(badge, chats) }
         }
     }
