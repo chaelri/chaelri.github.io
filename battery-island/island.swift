@@ -2303,6 +2303,52 @@ final class Coding: ObservableObject {
     @Published var teamsBadge = 0
     @Published var teamsChats: [String] = []
     @Published var teamsPreview = ""
+    @Published var schedDays: [SchedDay] = Coding.readSchedule().days
+    @Published var schedUpdated = Coding.readSchedule().updated
+    @Published var schedBusy = false
+    struct SchedEvent { let s: Int; let e: Int; let t: String }
+    struct SchedDay { let date: String; let events: [SchedEvent] }
+    static func dayKey(_ offset: Int) -> String {
+        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.locale = Locale(identifier: "en_US_POSIX")
+        return f.string(from: Calendar.current.date(byAdding: .day, value: offset, to: Date()) ?? Date())
+    }
+    static func clockText(_ m: Int) -> String {
+        let h = (m / 60) % 24, mm = m % 60
+        return String(format: "%d:%02d %@", h % 12 == 0 ? 12 : h % 12, mm, h < 12 ? "AM" : "PM")
+    }
+    static func readSchedule() -> (days: [SchedDay], updated: Int) {
+        guard let d = try? Data(contentsOf: URL(fileURLWithPath: NSHomeDirectory() + "/bling/schedule.json")),
+              let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return ([], 0) }
+        let days = (j["days"] as? [[String: Any]] ?? []).map { day in
+            SchedDay(date: day["date"] as? String ?? "", events: (day["events"] as? [[String: Any]] ?? []).map {
+                SchedEvent(s: $0["s"] as? Int ?? 0, e: $0["e"] as? Int ?? 0, t: $0["t"] as? String ?? "") })
+        }
+        return (days, j["updated"] as? Int ?? 0)
+    }
+    var schedJSON: [String: Any] {
+        ["updated": schedUpdated, "busy": schedBusy,
+         "days": schedDays.map { ["date": $0.date, "events": $0.events.map { ["s": $0.s, "e": $0.e, "t": $0.t] }] }]
+    }
+    func schedEvents(_ offset: Int) -> [SchedEvent] {
+        schedDays.first { $0.date == Coding.dayKey(offset) }?.events ?? []
+    }
+    func refreshSchedule(done: (() -> Void)? = nil) {
+        if schedBusy { return }
+        schedBusy = true
+        DispatchQueue.global().async {
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: "/bin/bash")
+            p.arguments = [Folders.repo + "/battery-island/calendar-sync.sh"]
+            p.standardOutput = FileHandle.nullDevice; p.standardError = FileHandle.nullDevice
+            try? p.run(); p.waitUntilExit()
+            let r = Coding.readSchedule()
+            DispatchQueue.main.async {
+                if p.terminationStatus == 0 { self.schedDays = r.days; self.schedUpdated = r.updated }
+                self.schedBusy = false
+                done?()
+            }
+        }
+    }
     @Published var remoteQR: NSImage?
     @Published var remoteAsking = false   // a phone said hello on a channel not yet allowed
     @Published var remoteApproved = Remote.shared.approved
@@ -3085,18 +3131,33 @@ struct Sidebar: View {
                             open(ext.chat)
                         }
                     }
-                    Text("Today's schedule")
-                        .font(.system(size: 11, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.6))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 12).padding(.top, 16).padding(.bottom, 4)
+                    HStack {
+                        Text("Today's schedule")
+                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                            .foregroundStyle(.white.opacity(0.6))
+                        Spacer()
+                        Button { model.refreshSchedule() } label: {
+                            Image(systemName: "arrow.clockwise")
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundStyle(.white.opacity(model.schedBusy ? 0.35 : 0.7))
+                                .frame(width: 22, height: 22)
+                        }
+                        .buttonStyle(.plain)
+                        .help(model.schedBusy ? "Reading Teams calendar..." : "Refresh from Teams calendar")
+                        .accessibilityLabel("Refresh schedule")
+                    }
+                    .padding(.horizontal, 12).padding(.top, 16).padding(.bottom, 4)
+                    let todayItems: [(Int, Int, String, String, String)] = model.schedEvents(0).map {
+                        ($0.s, $0.e, Coding.clockText($0.s), $0.t, Coding.clockText($0.s) + " – " + Coding.clockText($0.e))
+                    }
+                    if todayItems.isEmpty {
+                        Text(model.schedUpdated == 0 ? "Tap refresh to load from Teams" : "No meetings today")
+                            .font(.system(size: 12, design: .rounded)).foregroundStyle(.white.opacity(0.6)).padding(.horizontal, 12)
+                    } else {
                     TimelineView(.periodic(from: .now, by: 30)) { ctx in
                         let c = Calendar.current.dateComponents([.hour, .minute], from: ctx.date)
                         let nowM = (c.hour ?? 0) * 60 + (c.minute ?? 0)
-                        let items: [(Int, Int, String, String, String)] = [
-                            (660, 690, "11:00 AM", "Daily Standup - AEM/Agentforce", "11:00 – 11:30 AM"),
-                            (780, 810, "1:00 PM", "Weekly Transcript Review", "1:00 – 1:30 PM")
-                        ]
+                        let items = todayItems
                         let curIdx = items.lastIndex(where: { $0.0 <= nowM && nowM < $0.1 }) ?? -1
                         let rawNxtIdx = items.firstIndex(where: { $0.0 > nowM })
                         let nxtIdx = rawNxtIdx ?? 0
@@ -3168,6 +3229,26 @@ struct Sidebar: View {
                             }
                         }
                         .padding(.horizontal, 4)
+                    }
+                    }
+                    let tmr = model.schedEvents(1)
+                    if !tmr.isEmpty {
+                        Text("Tomorrow")
+                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                            .foregroundStyle(.white.opacity(0.6))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 12).padding(.top, 12).padding(.bottom, 2)
+                        ForEach(Array(tmr.enumerated()), id: \.offset) { _, ev in
+                            HStack(spacing: 8) {
+                                Text(Coding.clockText(ev.s))
+                                    .font(.system(size: 11, weight: .semibold, design: .rounded).monospacedDigit())
+                                    .foregroundStyle(.white.opacity(0.5)).frame(width: 52, alignment: .leading)
+                                Text(ev.t).font(.system(size: 11, weight: .semibold, design: .rounded))
+                                    .foregroundStyle(.white.opacity(0.85)).lineLimit(1)
+                                Spacer(minLength: 0)
+                            }
+                            .padding(.horizontal, 14).padding(.vertical, 3)
+                        }
                     }
                 }
                 .padding(.bottom, 16)
@@ -5740,6 +5821,9 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             }
         case "new": Headless.shared.start(in: Folders.repo)
         case "teamsOpen": TeamsWatcher.openTeams()
+        case "schedRefresh":
+            model.refreshSchedule { [weak self] in self?.publishRemote() }
+            publishRemote()
         case "teamsRead":
             let chat = c["chat"] as? String
             TeamsWatcher.readChat(name: chat) { payload in r.put("teams", payload) }
@@ -5986,7 +6070,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                          "options": (q["options"] as? [[String: Any]] ?? []).compactMap { $0["label"] as? String }] }]
         }
         notifyRemote(asks)
-        r.put("state", ["approved": true, "on": true, "vapid": WebPush.publicKey, "push": WebPush.subscription != nil, "beat": Int(Date().timeIntervalSince1970 / 60), "awake": model.remoteAwake, "lid": model.remoteLid, "clam": model.lidClosed, "saver": model.lidSaver, "lidMode": model.lidMode, "listenerPending": model.listenerRequested && !model.listenerClosedApps, "teams": ["badge": model.teamsBadge, "chats": model.teamsChats, "preview": model.teamsPreview], "battery": model.battery, "charging": model.charging, "blog": model.batLog.json,
+        r.put("state", ["approved": true, "on": true, "vapid": WebPush.publicKey, "push": WebPush.subscription != nil, "beat": Int(Date().timeIntervalSince1970 / 60), "awake": model.remoteAwake, "lid": model.remoteLid, "clam": model.lidClosed, "saver": model.lidSaver, "lidMode": model.lidMode, "listenerPending": model.listenerRequested && !model.listenerClosedApps, "teams": ["badge": model.teamsBadge, "chats": model.teamsChats, "preview": model.teamsPreview], "sched": model.schedJSON, "battery": model.battery, "charging": model.charging, "blog": model.batLog.json,
                         "chats": model.live.filter { model.hidden[$0.id] == nil }.map {
                             let tp = tlwPages(for: tlwPids($0.id, $0.pids), conv: $0.id)
                             return ["id": $0.id, "name": $0.name, "state": $0.state, "detail": $0.detail, "shells": $0.shells ?? 0, "jobs": shellJobsPayload($0.jobs ?? []), "ctx": contextTokens($0.transcript), "tlw": tp.first?.url ?? "", "tlwTitle": tp.first?.title ?? "", "tlws": tp.map { ["url": $0.url, "title": $0.title, "keep": $0.keep] }] } + codexRow(),
