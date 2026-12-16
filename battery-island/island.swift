@@ -2316,6 +2316,10 @@ final class Coding: ObservableObject {
         let f = DateFormatter(); f.dateFormat = "EEE, MMM d"; f.locale = Locale(identifier: "en_US_POSIX")
         return f.string(from: Calendar.current.date(byAdding: .day, value: offset, to: Date()) ?? Date())
     }
+    static func rangeText(_ s: Int, _ e: Int) -> String {
+        let a = clockText(s), b = clockText(e)
+        return a.suffix(2) == b.suffix(2) ? String(a.dropLast(3)) + " – " + b : a + " – " + b
+    }
     static func clockText(_ m: Int) -> String {
         let h = (m / 60) % 24, mm = m % 60
         return String(format: "%d:%02d %@", h % 12 == 0 ? 12 : h % 12, mm, h < 12 ? "AM" : "PM")
@@ -3152,7 +3156,7 @@ struct Sidebar: View {
                     }
                     .padding(.horizontal, 12).padding(.top, 16).padding(.bottom, 4)
                     let todayItems: [(Int, Int, String, String, String)] = model.schedEvents(0).map {
-                        ($0.s, $0.e, Coding.clockText($0.s), $0.t, Coding.clockText($0.s) + " – " + Coding.clockText($0.e))
+                        ($0.s, $0.e, Coding.clockText($0.s), $0.t, Coding.rangeText($0.s, $0.e))
                     }
                     if todayItems.isEmpty {
                         Text(model.schedUpdated == 0 ? "Tap refresh to load from Teams" : "No meetings today")
@@ -3176,7 +3180,7 @@ struct Sidebar: View {
                                     Text(cur.2)
                                         .font(.system(size: 11, weight: .bold, design: .rounded).monospacedDigit())
                                         .foregroundStyle(.white)
-                                        .lineLimit(1).minimumScaleFactor(0.8).frame(width: 64, alignment: .leading)
+                                        .lineLimit(1).minimumScaleFactor(0.8).frame(width: 58, alignment: .leading)
                                     VStack(alignment: .leading, spacing: 1) {
                                         Text(cur.3).font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundStyle(.white).lineLimit(1)
                                         if !cur.4.isEmpty { Text(cur.4).font(.system(size: 10, design: .rounded)).foregroundStyle(.white.opacity(0.6)).lineLimit(1) }
@@ -3196,7 +3200,7 @@ struct Sidebar: View {
                                 Text(nxt.2)
                                     .font(.system(size: 11, weight: .bold, design: .rounded).monospacedDigit())
                                     .foregroundStyle(amber)
-                                    .lineLimit(1).minimumScaleFactor(0.8).frame(width: 64, alignment: .leading)
+                                    .lineLimit(1).minimumScaleFactor(0.8).frame(width: 58, alignment: .leading)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(nxt.3).font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundStyle(.white).lineLimit(1)
                                     if !nxt.4.isEmpty { Text(nxt.4).font(.system(size: 10, design: .rounded)).foregroundStyle(.white.opacity(0.6)).lineLimit(1) }
@@ -3219,7 +3223,7 @@ struct Sidebar: View {
                                             Text(item.2)
                                                 .font(.system(size: 11, weight: .semibold, design: .rounded).monospacedDigit())
                                                 .foregroundStyle(.white.opacity(0.5))
-                                                .lineLimit(1).minimumScaleFactor(0.8).frame(width: 64, alignment: .leading)
+                                                .lineLimit(1).minimumScaleFactor(0.8).frame(width: 58, alignment: .leading)
                                             Text(item.3)
                                                 .font(.system(size: 11, weight: .semibold, design: .rounded))
                                                 .foregroundStyle(.white.opacity(0.85))
@@ -3246,7 +3250,7 @@ struct Sidebar: View {
                             HStack(spacing: 8) {
                                 Text(Coding.clockText(ev.s))
                                     .font(.system(size: 11, weight: .semibold, design: .rounded).monospacedDigit())
-                                    .foregroundStyle(.white.opacity(0.5)).lineLimit(1).minimumScaleFactor(0.8).frame(width: 64, alignment: .leading)
+                                    .foregroundStyle(.white.opacity(0.5)).lineLimit(1).minimumScaleFactor(0.8).frame(width: 58, alignment: .leading)
                                 Text(ev.t).font(.system(size: 11, weight: .semibold, design: .rounded))
                                     .foregroundStyle(.white.opacity(0.85)).lineLimit(1)
                                 Spacer(minLength: 0)
