@@ -902,6 +902,18 @@ private func readJobProgress(for rootPid: Int, childrenOf: [Int: [Int]]) -> Shel
     }
     return nil
 }
+private func dismissCompletedProgress(ids: [String]) {
+    let dir = (NSHomeDirectory() as NSString).appendingPathComponent("bling/job-progress")
+    guard let files = try? FileManager.default.contentsOfDirectory(atPath: dir) else { return }
+    let idSet = Set(ids.filter { !$0.isEmpty })
+    for file in files where file.hasSuffix(".json") {
+        let path = (dir as NSString).appendingPathComponent(file)
+        guard let data = FileManager.default.contents(atPath: path),
+              let p = try? JSONDecoder().decode(ShellProgress.self, from: data),
+              p.pct >= 100, let conv = p.conv, idSet.contains(conv) else { continue }
+        try? FileManager.default.removeItem(atPath: path)
+    }
+}
 private func shellJobsPayload(_ jobs: [ShellJob]) -> [[String: Any]] {
     jobs.map { j in
         var d: [String: Any] = ["age": shellAge(j.secs), "what": shellSummary(j.cmd), "cmd": j.cmd]
@@ -990,24 +1002,28 @@ func runningShells(externalByPid: [Int: String] = [:], knownShellPids: [Int: Str
         let rowByPid = Dictionary(uniqueKeysWithValues: rows.map { ($0.pid, $0) })
         for file in files where file.hasSuffix(".json") {
             let stem = String(file.dropLast(5))
-            guard let pid = Int(stem), livePids.contains(pid), let row = rowByPid[pid] else { continue }
+            guard let pid = Int(stem) else { continue }
             let path = (progDir as NSString).appendingPathComponent(file)
             guard let data = FileManager.default.contents(atPath: path),
                   let p = try? JSONDecoder().decode(ShellProgress.self, from: data),
                   let conv = p.conv, !conv.isEmpty else { continue }
-            if result.chatShellPids[conv]?.contains(pid) == true { continue }
-            // Skip if an ancestor is already tracked for this chat
-            var cur = parentOf[pid], alreadyTracked = false
-            for _ in 0..<16 {
-                guard let anc = cur, anc > 1 else { break }
-                if result.chatShellPids[conv]?.contains(anc) == true { alreadyTracked = true; break }
-                cur = parentOf[anc]
+            if livePids.contains(pid), let row = rowByPid[pid] {
+                if result.chatShellPids[conv]?.contains(pid) == true { continue }
+                var cur = parentOf[pid], alreadyTracked = false
+                for _ in 0..<16 {
+                    guard let anc = cur, anc > 1 else { break }
+                    if result.chatShellPids[conv]?.contains(anc) == true { alreadyTracked = true; break }
+                    cur = parentOf[anc]
+                }
+                if alreadyTracked { continue }
+                let dayed = row.etime.split(separator: "-"), days = dayed.count == 2 ? Int(dayed[0]) ?? 0 : 0
+                let secs = days * 86400 + (dayed.last ?? "").split(separator: ":").reduce(0) { $0 * 60 + (Int($1) ?? 0) }
+                result.chatShellPids[conv, default: []].insert(pid)
+                result.byChat[conv, default: []].append(ShellJob(cmd: row.cmd, secs: secs, progress: p))
+            } else if p.pct >= 100 {
+                // Keep completed (100%) jobs visible until dismissed with ×
+                result.byChat[conv, default: []].append(ShellJob(cmd: p.label ?? "Done", secs: 0, progress: p))
             }
-            if alreadyTracked { continue }
-            let dayed = row.etime.split(separator: "-"), days = dayed.count == 2 ? Int(dayed[0]) ?? 0 : 0
-            let secs = days * 86400 + (dayed.last ?? "").split(separator: ":").reduce(0) { $0 * 60 + (Int($1) ?? 0) }
-            result.chatShellPids[conv, default: []].insert(pid)
-            result.byChat[conv, default: []].append(ShellJob(cmd: row.cmd, secs: secs, progress: p))
         }
     }
     return result
@@ -3425,7 +3441,11 @@ struct ChatView: View {
             }
             let jobs = model.live.first(where: { $0.id == session.id })?.jobs ?? model.externalShells[session.id] ?? []
             if !jobs.isEmpty {
-                ShellsLine(count: jobs.count, jobs: jobs, open: $model.shellsOpen)
+                ShellsLine(count: jobs.count, jobs: jobs, open: $model.shellsOpen, onDismiss: {
+                    let thread = model.externalChats.first(where: { $0.id == session.id })?.thread
+                    dismissCompletedProgress(ids: [session.id, thread].compactMap { $0 })
+                    model.externalShells[session.id] = nil
+                })
             }
             // Live tlw pages: horizontal pill strip above Reply (the phone gets the same strip with Wi-Fi links).
             if !tlwAll.isEmpty {
@@ -3817,6 +3837,7 @@ struct ShellsLine: View {
     let count: Int
     let jobs: [ShellJob]
     @Binding var open: Bool
+    var onDismiss: (() -> Void)? = nil
     @StateObject private var hover = Hovered()
     private var activeProgress: ShellProgress? { jobs.compactMap(\.progress).first }
     var body: some View {
@@ -3826,49 +3847,61 @@ struct ShellsLine: View {
         let borderColor = done ? Color(red: 0.29, green: 0.87, blue: 0.50) : Color(red: 0.83, green: 0.83, blue: 0.85)
         let fillColor = done ? Color(red: 0.29, green: 0.87, blue: 0.50) : Color(red: 0.89, green: 0.89, blue: 0.91)
         VStack(alignment: .leading, spacing: 8) {
-            Button { withAnimation(.easeOut(duration: 0.2)) { open.toggle() } } label: {
-                HStack(spacing: 8) {
-                    if let prog {
-                        Text(prog.label ?? (done ? "Done" : "Rendering"))
-                            .foregroundStyle(.white.opacity(0.85))
-                        ZStack(alignment: .leading) {
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .strokeBorder(borderColor, lineWidth: 2.5)
-                                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.white.opacity(0.06)))
-                            GeometryReader { geo in
-                                let innerW = max(0, geo.size.width - 6)
-                                RoundedRectangle(cornerRadius: 3, style: .continuous)
-                                    .fill(fillColor)
-                                    .frame(width: innerW * CGFloat(pct / 100.0))
-                                    .animation(.easeOut(duration: 0.42), value: pct)
+            HStack(spacing: 8) {
+                Button { withAnimation(.easeOut(duration: 0.2)) { open.toggle() } } label: {
+                    HStack(spacing: 8) {
+                        if let prog {
+                            Text(prog.label ?? (done ? "Done" : "Rendering"))
+                                .foregroundStyle(.white.opacity(0.85))
+                            ZStack(alignment: .leading) {
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .strokeBorder(borderColor, lineWidth: 2.5)
+                                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.white.opacity(0.06)))
+                                GeometryReader { geo in
+                                    let innerW = max(0, geo.size.width - 6)
+                                    RoundedRectangle(cornerRadius: 3, style: .continuous)
+                                        .fill(fillColor)
+                                        .frame(width: innerW * CGFloat(pct / 100.0))
+                                        .animation(.easeOut(duration: 0.42), value: pct)
+                                }
+                                .padding(3)
                             }
-                            .padding(3)
-                        }
-                        .frame(width: 52, height: 20)
-                        Text("\(Int(pct.rounded()))%")
-                            .monospacedDigit()
-                            .fontWeight(.bold)
-                            .foregroundStyle(fillColor)
-                        if !done, let eta = prog.eta, !eta.isEmpty {
-                            Text("· \(eta)")
+                            .frame(width: 52, height: 20)
+                            Text("\(Int(pct.rounded()))%")
                                 .monospacedDigit()
-                                .foregroundStyle(.white.opacity(0.55))
+                                .fontWeight(.bold)
+                                .foregroundStyle(fillColor)
+                            if !done, let eta = prog.eta, !eta.isEmpty {
+                                Text("· \(eta)")
+                                    .monospacedDigit()
+                                    .foregroundStyle(.white.opacity(0.55))
+                            }
+                        } else {
+                            Image(systemName: "terminal")
+                            Text(shellNote(count) + " running in the background")
                         }
-                    } else {
-                        Image(systemName: "terminal")
-                        Text(shellNote(count) + " running in the background")
+                        Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold))
+                            .rotationEffect(.degrees(open ? 90 : 0))
+                            .foregroundStyle(.white.opacity(hover.on ? 0.85 : 0.6))
                     }
-                    Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold))
-                        .rotationEffect(.degrees(open ? 90 : 0))
-                        .foregroundStyle(.white.opacity(hover.on ? 0.85 : 0.6))
-                    Spacer(minLength: 0)
+                    .foregroundStyle(.white.opacity(hover.on ? 0.85 : 0.6))
+                    .frame(height: 24).contentShape(Rectangle())
                 }
-                .foregroundStyle(.white.opacity(hover.on ? 0.85 : 0.6))
-                .frame(height: 24).contentShape(Rectangle())
+                .buttonStyle(.plain)
+                .onHover { on in hover.on = on; hover.hand(on) }
+                .onDisappear { hover.hand(false) }
+                Spacer(minLength: 0)
+                if done, let onDismiss {
+                    Button(action: onDismiss) {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(.white.opacity(0.65))
+                            .frame(width: 24, height: 24)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
             }
-            .buttonStyle(.plain)
-            .onHover { on in hover.on = on; hover.hand(on) }
-            .onDisappear { hover.hand(false) }
             if open {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(jobs, id: \.self) { job in
@@ -5629,6 +5662,11 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             newExternalChat(alwaysFresh: true)
             model.refreshCodexUsage(force: true)
             publishRemote()
+        case "dismissProgress":
+            let cid = c["id"] as? String ?? ""
+            let thread = model.externalChats.first(where: { $0.id == cid })?.thread
+            dismissCompletedProgress(ids: [cid, thread].compactMap { $0 })
+            model.externalShells[cid] = nil
         case "send" where (c["id"] as? String).flatMap({ model.externalIndex($0) }) != nil,
              "skip" where (c["id"] as? String).flatMap({ model.externalIndex($0) }) != nil,
              "end" where (c["id"] as? String).flatMap({ model.externalIndex($0) }) != nil:
