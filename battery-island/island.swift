@@ -5004,9 +5004,7 @@ struct CodingView: View {
                     .frame(width: wing, alignment: .leading)
                     Spacer(minLength: 0)
                     HStack(spacing: 10) {
-                        if mini {
-                            meter("", model.usage?.limits.first { $0.kind == "session" })
-                        } else {
+                        if !mini {
                             quotaPill(agentLogo(codex: false), model.usage?.limits.first { $0.kind == "session" })
                             quotaPill(agentLogo(codex: true), model.codexLimits?.first { $0.kind == "session" })
                             quotaPill(geminiLogo(), model.geminiLimits?.first { $0.kind == "session" })
