@@ -878,6 +878,7 @@ struct ShellProgress: Decodable, Hashable {
     let pct: Double
     let eta: String?
     let label: String?
+    let conv: String?
 }
 struct ShellJob: Decodable, Hashable {
     let cmd: String
@@ -981,6 +982,32 @@ func runningShells(externalByPid: [Int: String] = [:], knownShellPids: [Int: Str
             result.byParent[row.ppid, default: []].append(job)
         } else if let chatId {
             result.byChat[chatId, default: []].append(job)
+        }
+    }
+    // Also attach live job-progress/<pid>.json entries tagged with `conv` (survives print-mode CLI turn exits)
+    let progDir = (NSHomeDirectory() as NSString).appendingPathComponent("bling/job-progress")
+    if let files = try? FileManager.default.contentsOfDirectory(atPath: progDir) {
+        let rowByPid = Dictionary(uniqueKeysWithValues: rows.map { ($0.pid, $0) })
+        for file in files where file.hasSuffix(".json") {
+            let stem = String(file.dropLast(5))
+            guard let pid = Int(stem), livePids.contains(pid), let row = rowByPid[pid] else { continue }
+            let path = (progDir as NSString).appendingPathComponent(file)
+            guard let data = FileManager.default.contents(atPath: path),
+                  let p = try? JSONDecoder().decode(ShellProgress.self, from: data),
+                  let conv = p.conv, !conv.isEmpty else { continue }
+            if result.chatShellPids[conv]?.contains(pid) == true { continue }
+            // Skip if an ancestor is already tracked for this chat
+            var cur = parentOf[pid], alreadyTracked = false
+            for _ in 0..<16 {
+                guard let anc = cur, anc > 1 else { break }
+                if result.chatShellPids[conv]?.contains(anc) == true { alreadyTracked = true; break }
+                cur = parentOf[anc]
+            }
+            if alreadyTracked { continue }
+            let dayed = row.etime.split(separator: "-"), days = dayed.count == 2 ? Int(dayed[0]) ?? 0 : 0
+            let secs = days * 86400 + (dayed.last ?? "").split(separator: ":").reduce(0) { $0 * 60 + (Int($1) ?? 0) }
+            result.chatShellPids[conv, default: []].insert(pid)
+            result.byChat[conv, default: []].append(ShellJob(cmd: row.cmd, secs: secs, progress: p))
         }
     }
     return result
