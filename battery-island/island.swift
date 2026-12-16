@@ -2333,6 +2333,18 @@ final class Coding: ObservableObject {
         }
         return (days, j["updated"] as? Int ?? 0)
     }
+    var schedPushed = Set<String>()
+    // Phone push when a meeting from the schedule starts. Reads the live schedule, so refreshed events are picked up.
+    func checkMeetingPush() {
+        let c = Calendar.current.dateComponents([.hour, .minute], from: Date())
+        let nowM = (c.hour ?? 0) * 60 + (c.minute ?? 0)
+        for ev in schedEvents(0) where nowM >= ev.s && nowM <= ev.s + 1 {
+            let k = Coding.dayKey(0) + "|\(ev.s)|" + ev.t
+            if schedPushed.contains(k) { continue }
+            schedPushed.insert(k)
+            WebPush.send(title: ev.t, body: "Starts now · " + Coding.rangeText(ev.s, ev.e), tag: "meeting-\(ev.s)")
+        }
+    }
     var schedJSON: [String: Any] {
         ["updated": schedUpdated, "busy": schedBusy,
          "days": schedDays.map { ["date": $0.date, "events": $0.events.map { ["s": $0.s, "e": $0.e, "t": $0.t] }] }]
@@ -5249,6 +5261,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     }
                 }
             }
+            self.model.checkMeetingPush()
             // Phone push at 80% and 100% while charging, even when the phone app is closed.
             if power && !pushFullSent && level >= 100 {
                 pushFullSent = true; WebPush.send(title: "Mac fully charged", body: "100%. Safe to unplug now", tag: "battery")
