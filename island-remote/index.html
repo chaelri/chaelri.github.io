@@ -225,6 +225,24 @@ body.gemini{--o:#8AB4FF;background:#08080a}
 .dot{width:10px;height:10px;border-radius:50%;background:rgba(255,255,255,.3);flex:none}
 .dot.working{background:var(--o);animation:pulse 1.2s ease-in-out infinite}.dot.waiting{background:var(--y)}
 @keyframes pulse{50%{opacity:.35}}
+.msBox{padding:20px 0 24px}
+.msHead{display:flex;align-items:center;justify-content:space-between;color:var(--t2);font-size:13px;font-weight:700;padding:0 4px 10px}
+.msRef{color:var(--t2);width:32px;height:32px;display:grid;place-items:center;border-radius:999px}
+.msRef.busy svg{animation:msSpin 1s linear infinite}
+@keyframes msSpin{to{transform:rotate(360deg)}}
+.msNext{background:rgba(255,255,255,.12);border-radius:16px;padding:12px 14px;display:flex;align-items:center;gap:12px;margin-bottom:6px}
+.msT{width:70px;flex:none;white-space:nowrap;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--t2)}
+.msNext .msT{color:#fff}
+.msB{flex:1;min-width:0}
+.msB b{display:block;font-size:15px;font-weight:700;color:#fff}
+.msB i{display:block;font-style:normal;font-size:12px;color:var(--t2);margin-top:2px}
+.msTag{font-size:12px;font-weight:700;padding:4px 10px;border-radius:8px;flex:none;white-space:nowrap;background:rgba(255,255,255,.12);color:rgba(255,255,255,.85)}
+.msTag.now{background:rgba(48,209,88,.18);color:#30d158}
+.msRow{display:flex;align-items:baseline;gap:12px;padding:7px 14px}
+.msRow b{font-size:14px;font-weight:700;color:rgba(255,255,255,.88);min-width:0}
+.msRow.past b{color:var(--t2)}
+.msDay{font-size:12px;font-weight:700;color:var(--t2);padding:16px 4px 4px}
+.msEmpty{color:var(--t2);font-size:14px;padding:12px 4px}
 .schedLbl{color:var(--t2);font-size:12px;font-weight:700;padding:16px 0 4px}
 .sched{display:flex;flex-direction:column;gap:8px;padding-bottom:16px}
 .spot{background:rgba(255,255,255,.12);border-radius:13px;padding:12px 16px;min-height:60px;display:flex;align-items:center;gap:12px}
@@ -482,7 +500,6 @@ body.gemini{--o:#8AB4FF;background:#08080a}
     <p class="offNote hide" id="offNote"></p>
     <button class="teamsNote hide" id="teamsNote"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#5059C9" d="M19.5 8.5h-3a.5.5 0 0 0-.5.5v6.2c0 1.4 1 2.6 2.4 2.8 1.6.2 3.1-1 3.1-2.6V10.5a2 2 0 0 0-2-2Z"/><circle cx="19" cy="5.5" r="2" fill="#5059C9"/><path fill="#7B83EB" d="M15.5 6.5h-5A1.5 1.5 0 0 0 9 8v7.5a3.5 3.5 0 0 0 7 0V7a.5.5 0 0 0-.5-.5Z"/><circle cx="13.5" cy="4" r="2.2" fill="#7B83EB"/><rect x="2.5" y="6.5" width="10.5" height="10.5" rx="2" fill="#4B53BC"/><path fill="#fff" d="M9.8 9.6H8.3v4.8H7V9.6H5.5V8.4h4.3v1.2Z"/></svg><div class="t"><b id="teamsTitle"></b><span id="teamsSub"></span></div></button>
     <div class="teamsList hide" id="teamsList"></div>
-    <div class="sched hide" id="sched"><div class="schedHead"><h2 class="lh" id="schedToday">Today</h2><button class="schedBtn" id="schedBtn">Refresh</button></div><div id="schedBody"></div></div>
     <div class="stats" id="stats"></div>
     <h2 class="lh">Chats</h2>
     <div class="list" id="list"></div>
@@ -628,26 +645,35 @@ async function send(t, more = {}) {
   return fetch(`${DB}/ch/${pair.c}/p.json`, {method: "POST", body: JSON.stringify(body)}).catch(() => null);
 }
 
+let schedData = null;
 function renderSched(sc) {
-  $("sched").classList.toggle("hide", !sc);
-  if (!sc) return;
+  schedData = sc || null;
+  if (typeof view !== "undefined" && view === "list") renderList();
+}
+function schedHTML() {
+  const sc = schedData;
+  if (!sc) return "";
   const key = o => { const d = new Date(Date.now() + o * 864e5); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
   const clock = m => { const h = Math.floor(m / 60) % 24; return (h % 12 || 12) + ":" + String(m % 60).padStart(2, "0") + " " + (h < 12 ? "AM" : "PM"); };
   const day = o => ((sc.days || []).find(d => d.date === key(o)) || {events: []}).events;
-  const nowM = new Date().getHours() * 60 + new Date().getMinutes();
-  const esc = s => String(s).replace(/[&<>]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;"}[c]));
-  const today = day(0), tmr = day(1);
+  const now = new Date(), nowM = now.getHours() * 60 + now.getMinutes();
+  const esc = t => String(t).replace(/[&<>]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;"}[c]));
   const lab = o => new Date(Date.now() + o * 864e5).toLocaleDateString("en-US", {weekday: "short", month: "short", day: "numeric"});
-  $("schedToday").textContent = "Today · " + lab(0);
-  const nxt = today.findIndex(e => e.s > nowM);
-  let out = today.length ? "" : `<div class="teamsEmpty">${sc.updated ? "No meetings today" : "Tap refresh to load from Teams"}</div>`;
-  today.forEach((e, i) => { const cls = e.s <= nowM && nowM < e.e ? "now" : i === nxt ? "next" : ""; out += `<div class="schedRow ${cls}"><b>${clock(e.s)}</b><span>${esc(e.t)}</span></div>`; });
-  if (tmr.length) { out += `<div class="schedDay">Tomorrow · ${lab(1)}</div>`; tmr.forEach(e => { out += `<div class="schedRow"><b>${clock(e.s)}</b><span>${esc(e.t)}</span></div>`; }); }
-  $("schedBody").innerHTML = out;
-  $("schedBtn").textContent = sc.busy ? "Reading Teams..." : "Refresh";
-  $("schedBtn").classList.toggle("busy", !!sc.busy);
+  const range = e => { const f = m => clock(m).replace(/ (AM|PM)$/, ""); const a = clock(e.s), b = clock(e.e); return a.slice(-2) === b.slice(-2) ? f(e.s) + " – " + b : a + " – " + b; };
+  const today = day(0), tmr = day(1);
+  const focus = today.findIndex(e => e.e > nowM);   // running now, else the next one
+  let h = '<div class="msHead"><span>Today · ' + lab(0) + '</span><button class="msRef' + (sc.busy ? " busy" : "") + '" id="schedBtn" aria-label="Refresh schedule"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.5-5.8"/><path d="M20 4v5h-5"/></svg></button></div>';
+  if (!today.length) h += '<div class="msEmpty">' + (sc.busy ? "Reading Teams…" : sc.updated ? "No meetings today" : "Tap refresh to load from Teams") + '</div>';
+  today.forEach((e, i) => {
+    if (i === focus) {
+      const running = e.s <= nowM, mins = e.s - nowM;
+      const tag = running ? "Now" : mins < 60 ? `in ${mins}m` : `in ${Math.floor(mins / 60)}h ${mins % 60}m`;
+      h += `<div class="msNext"><span class="msT">${clock(e.s)}</span><span class="msB"><b>${esc(e.t)}</b><i>${range(e)}</i></span><span class="msTag${running ? " now" : ""}">${tag}</span></div>`;
+    } else h += `<div class="msRow${i < focus || (focus < 0) ? " past" : ""}"><span class="msT">${clock(e.s)}</span><b>${esc(e.t)}</b></div>`;
+  });
+  if (tmr.length) { h += `<div class="msDay">Tomorrow · ${lab(1)}</div>`; tmr.forEach(e => { h += `<div class="msRow"><span class="msT">${clock(e.s)}</span><b>${esc(e.t)}</b></div>`; }); }
+  return h;
 }
-$("schedBtn").onclick = () => send("schedRefresh");
 
 // What the Mac has published: state (chats, asks, Mac info), chat (the open one), past.
 const box = {};
@@ -983,22 +1009,6 @@ for (const pane of document.querySelectorAll(".peekPane")) {
 addEventListener("resize", drawCursor);
 $("peekRefresh").onclick = () => { if (view === "peek") send("peek", {force: true}); };
 
-const SCHED = [
-  [660, 690, "11:00 AM", "Daily Standup - AEM/Agentforce", "11:00 – 11:30 AM"],
-  [780, 810, "1:00 PM", "Weekly Transcript Review", "1:00 – 1:30 PM"]
-];
-function schedParts() {
-  const now = new Date(), m = now.getHours() * 60 + now.getMinutes();
-  let cur = -1, nxt = -1;
-  for (let i = 0; i < SCHED.length; i++) {
-    if (SCHED[i][0] <= m && m < SCHED[i][1]) cur = i;
-    if (nxt < 0 && SCHED[i][0] > m) nxt = i;
-  }
-  const nextItem = nxt >= 0 ? SCHED[nxt] : SCHED[0];
-  const mins = nxt >= 0 ? nextItem[0] - m : (1440 - m) + nextItem[0];
-  const wait = mins < 60 ? `in ${mins}m` : `in ${Math.floor(mins / 60)}h ${mins % 60}m`;
-  return {cur, nxt, nextItem, wait};
-}
 let shownList = "";
 function renderList() {
   show("vList"); syncActs();
@@ -1014,25 +1024,10 @@ function renderList() {
     // Swipe left to reveal End (kept open across the 10s re-render).
     html += `<div class="swipe" data-sw="${esc(c.id)}"><button class="endSw" data-endchat="${esc(c.id)}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>End</button><button class="card" data-open="${esc(c.id)}" style="${swOpen === c.id ? "width:calc(100% - 88px)" : ""}"><span class="mlogo ${chatAgent(c)}" aria-label="${chatAgent(c)}">${c.sonnet ? gemSonnetSVG(18) : AG_SVG[chatAgent(c)]}</span><span class="t"><b>${esc(c.name)}</b><i>${esc(detail)}</i></span></button></div>`;
   }
-  const sp = schedParts();
-  html += '<div class="schedLbl">Today\'s schedule</div><div class="sched">';
-  if (sp.cur >= 0) {
-    const [, , time, what, detail] = SCHED[sp.cur];
-    html += `<div class="spot isNow"><span class="stime">${esc(time)}</span><span class="sbody"><b>${esc(what)}</b>${detail ? `<i>${esc(detail)}</i>` : ""}</span><span class="spotTag isNow">Now</span></div>`;
-  }
-  {
-    const [, , time, what, detail] = sp.nextItem;
-    html += `<div class="spot isNext"><span class="stime">${esc(time)}</span><span class="sbody"><b>${esc(what)}</b>${detail ? `<i>${esc(detail)}</i>` : ""}</span><span class="spotTag isNext">${esc(sp.wait)}</span></div>`;
-  }
-  const rest = sp.nxt >= 0 ? SCHED.filter((_, i) => i > sp.nxt) : [];
-  if (rest.length) {
-    html += '<div class="restList">';
-    for (const [, , time, what] of rest) html += `<div class="rrow"><span class="stime">${esc(time)}</span><b>${esc(what)}</b></div>`;
-    html += '</div>';
-  }
-  html += '</div>';
+  html += '<div class="msBox">' + schedHTML() + '</div>';
   if (shownList !== html) list.innerHTML = shownList = html;   // unchanged list keeps its animations running
 }
+document.addEventListener("click", e => { if (e.target.closest("#schedBtn")) send("schedRefresh"); });
 setInterval(() => { if (view === "list") renderList(); }, 30000);
 
 let shownChat = "";
