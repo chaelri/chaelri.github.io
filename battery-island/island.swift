@@ -6540,8 +6540,10 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         var extShells: [String: [ShellJob]] = [:]
         for (chatId, jobs) in scan.byChat where !jobs.isEmpty {
-            extShells[chatId] = jobs.sorted { $0.secs > $1.secs }
+            let targetId = model.externalChats.first(where: { $0.thread == chatId })?.id ?? chatId
+            extShells[targetId, default: []].append(contentsOf: jobs)
         }
+        for k in extShells.keys { extShells[k]?.sort { $0.secs > $1.secs } }
         model.externalShells = extShells
         model.live = running.sorted { $0.startedAt < $1.startedAt }.map { session in
             let path = transcriptPath(session)
