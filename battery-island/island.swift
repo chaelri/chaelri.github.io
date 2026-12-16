@@ -3060,12 +3060,13 @@ struct Sidebar: View {
                     TimelineView(.periodic(from: .now, by: 30)) { ctx in
                         let c = Calendar.current.dateComponents([.hour, .minute], from: ctx.date)
                         let nowM = (c.hour ?? 0) * 60 + (c.minute ?? 0)
-                        let items: [(Int, String, String, String)] = [
-                            (660, "11:00 AM", "Daily Standup - AEM/Agentforce", "11:00 – 11:30 AM"),
-                            (780, "1:00 PM", "Weekly Transcript Review", "1:00 – 1:30 PM")
+                        let items: [(Int, Int, String, String, String)] = [
+                            (660, 690, "11:00 AM", "Daily Standup - AEM/Agentforce", "11:00 – 11:30 AM"),
+                            (780, 810, "1:00 PM", "Weekly Transcript Review", "1:00 – 1:30 PM")
                         ]
-                        let curIdx = items.lastIndex(where: { $0.0 <= nowM }) ?? -1
-                        let nxtIdx = items.firstIndex(where: { $0.0 > nowM }) ?? 0
+                        let curIdx = items.lastIndex(where: { $0.0 <= nowM && nowM < $0.1 }) ?? -1
+                        let rawNxtIdx = items.firstIndex(where: { $0.0 > nowM })
+                        let nxtIdx = rawNxtIdx ?? 0
                         let diff = items[nxtIdx].0 > nowM ? items[nxtIdx].0 - nowM : (1440 - nowM) + items[nxtIdx].0
                         let waitText = diff < 60 ? "in \(diff)m" : "in \(diff / 60)h \(diff % 60)m"
                         let green = Color(red: 48/255, green: 209/255, blue: 88/255)
@@ -3074,13 +3075,13 @@ struct Sidebar: View {
                             if curIdx >= 0 {
                                 let cur = items[curIdx]
                                 HStack(spacing: 8) {
-                                    Text(cur.1)
+                                    Text(cur.2)
                                         .font(.system(size: 11, weight: .bold, design: .rounded).monospacedDigit())
                                         .foregroundStyle(.white)
                                         .frame(width: 52, alignment: .leading)
                                     VStack(alignment: .leading, spacing: 1) {
-                                        Text(cur.2).font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundStyle(.white).lineLimit(1)
-                                        if !cur.3.isEmpty { Text(cur.3).font(.system(size: 10, design: .rounded)).foregroundStyle(.white.opacity(0.6)).lineLimit(1) }
+                                        Text(cur.3).font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundStyle(.white).lineLimit(1)
+                                        if !cur.4.isEmpty { Text(cur.4).font(.system(size: 10, design: .rounded)).foregroundStyle(.white.opacity(0.6)).lineLimit(1) }
                                     }
                                     Spacer(minLength: 4)
                                     Text("Now")
@@ -3094,13 +3095,13 @@ struct Sidebar: View {
                             }
                             let nxt = items[nxtIdx]
                             HStack(spacing: 8) {
-                                Text(nxt.1)
+                                Text(nxt.2)
                                     .font(.system(size: 11, weight: .bold, design: .rounded).monospacedDigit())
                                     .foregroundStyle(amber)
                                     .frame(width: 52, alignment: .leading)
                                 VStack(alignment: .leading, spacing: 1) {
-                                    Text(nxt.2).font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundStyle(.white).lineLimit(1)
-                                    if !nxt.3.isEmpty { Text(nxt.3).font(.system(size: 10, design: .rounded)).foregroundStyle(.white.opacity(0.6)).lineLimit(1) }
+                                    Text(nxt.3).font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundStyle(.white).lineLimit(1)
+                                    if !nxt.4.isEmpty { Text(nxt.4).font(.system(size: 10, design: .rounded)).foregroundStyle(.white.opacity(0.6)).lineLimit(1) }
                                 }
                                 Spacer(minLength: 4)
                                 Text(waitText)
@@ -3112,16 +3113,16 @@ struct Sidebar: View {
                             .padding(.horizontal, 10).padding(.vertical, 8)
                             .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.white.opacity(0.12)))
 
-                            let rest = Array(items.enumerated()).filter { $0.offset > nxtIdx }
+                            let rest = rawNxtIdx != nil ? Array(items.enumerated()).filter { $0.offset > nxtIdx } : []
                             if !rest.isEmpty {
                                 VStack(spacing: 4) {
                                     ForEach(rest, id: \.offset) { _, item in
                                         HStack(spacing: 8) {
-                                            Text(item.1)
+                                            Text(item.2)
                                                 .font(.system(size: 11, weight: .semibold, design: .rounded).monospacedDigit())
                                                 .foregroundStyle(.white.opacity(0.5))
                                                 .frame(width: 52, alignment: .leading)
-                                            Text(item.2)
+                                            Text(item.3)
                                                 .font(.system(size: 11, weight: .semibold, design: .rounded))
                                                 .foregroundStyle(.white.opacity(0.85))
                                                 .lineLimit(1)

@@ -953,20 +953,20 @@ addEventListener("resize", drawCursor);
 $("peekRefresh").onclick = () => { if (view === "peek") send("peek", {force: true}); };
 
 const SCHED = [
-  [660, "11:00 AM", "Daily Standup - AEM/Agentforce", "11:00 – 11:30 AM"],
-  [780, "1:00 PM", "Weekly Transcript Review", "1:00 – 1:30 PM"]
+  [660, 690, "11:00 AM", "Daily Standup - AEM/Agentforce", "11:00 – 11:30 AM"],
+  [780, 810, "1:00 PM", "Weekly Transcript Review", "1:00 – 1:30 PM"]
 ];
 function schedParts() {
   const now = new Date(), m = now.getHours() * 60 + now.getMinutes();
   let cur = -1, nxt = -1;
   for (let i = 0; i < SCHED.length; i++) {
-    if (SCHED[i][0] <= m) cur = i;
-    else if (nxt < 0) nxt = i;
+    if (SCHED[i][0] <= m && m < SCHED[i][1]) cur = i;
+    if (nxt < 0 && SCHED[i][0] > m) nxt = i;
   }
   const nextItem = nxt >= 0 ? SCHED[nxt] : SCHED[0];
   const mins = nxt >= 0 ? nextItem[0] - m : (1440 - m) + nextItem[0];
   const wait = mins < 60 ? `in ${mins}m` : `in ${Math.floor(mins / 60)}h ${mins % 60}m`;
-  return {cur, nxt: nxt >= 0 ? nxt : 0, nextItem, wait};
+  return {cur, nxt, nextItem, wait};
 }
 let shownList = "";
 function renderList() {
@@ -986,17 +986,17 @@ function renderList() {
   const sp = schedParts();
   html += '<div class="schedLbl">Today\'s schedule</div><div class="sched">';
   if (sp.cur >= 0) {
-    const [, time, what, detail] = SCHED[sp.cur];
+    const [, , time, what, detail] = SCHED[sp.cur];
     html += `<div class="spot isNow"><span class="stime">${esc(time)}</span><span class="sbody"><b>${esc(what)}</b>${detail ? `<i>${esc(detail)}</i>` : ""}</span><span class="spotTag isNow">Now</span></div>`;
   }
   {
-    const [, time, what, detail] = sp.nextItem;
+    const [, , time, what, detail] = sp.nextItem;
     html += `<div class="spot isNext"><span class="stime">${esc(time)}</span><span class="sbody"><b>${esc(what)}</b>${detail ? `<i>${esc(detail)}</i>` : ""}</span><span class="spotTag isNext">${esc(sp.wait)}</span></div>`;
   }
-  const rest = SCHED.filter((_, i) => i > sp.nxt);
+  const rest = sp.nxt >= 0 ? SCHED.filter((_, i) => i > sp.nxt) : [];
   if (rest.length) {
     html += '<div class="restList">';
-    for (const [, time, what] of rest) html += `<div class="rrow"><span class="stime">${esc(time)}</span><b>${esc(what)}</b></div>`;
+    for (const [, , time, what] of rest) html += `<div class="rrow"><span class="stime">${esc(time)}</span><b>${esc(what)}</b></div>`;
     html += '</div>';
   }
   html += '</div>';
