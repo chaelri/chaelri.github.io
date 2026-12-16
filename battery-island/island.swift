@@ -150,10 +150,41 @@ if mode == "watch" {
         }
         if (try? coding.run()) == nil { spawning = false }
     }
+    // Reap orphaned headless Chrome processes (PPID 1 with /tmp/ user-data-dir) so they don't hijack GUI Chrome launches.
+    func reapOrphanedHeadlessChrome() {
+        DispatchQueue.global(qos: .utility).async {
+            let ps = Process()
+            ps.executableURL = URL(fileURLWithPath: "/bin/ps")
+            ps.arguments = ["-axo", "pid=,ppid=,command="]
+            let pipe = Pipe()
+            ps.standardOutput = pipe
+            ps.standardError = FileHandle.nullDevice
+            guard (try? ps.run()) != nil else { return }
+            let data = pipe.fileHandleForReading.readDataToEndOfFile()
+            ps.waitUntilExit()
+            guard let out = String(data: data, encoding: .utf8) else { return }
+            for line in out.split(separator: "\n") {
+                let parts = line.trimmingCharacters(in: .whitespaces).split(separator: " ", maxSplits: 2, omittingEmptySubsequences: true)
+                guard parts.count == 3, let pid = pid_t(parts[0]), let ppid = pid_t(parts[1]), ppid == 1 else { continue }
+                let cmd = String(parts[2])
+                if cmd.contains("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"),
+                   cmd.contains("--headless"),
+                   cmd.contains("--user-data-dir=/tmp/") {
+                    kill(pid, SIGKILL)
+                }
+            }
+        }
+    }
     launchCodingIfNeeded()
+    reapOrphanedHeadlessChrome()
+    var watchTicks = 0
     let watchdog = DispatchSource.makeTimerSource(queue: .main)
     watchdog.schedule(deadline: .now() + 3.0, repeating: 3.0)
-    watchdog.setEventHandler { launchCodingIfNeeded() }
+    watchdog.setEventHandler {
+        launchCodingIfNeeded()
+        watchTicks += 1
+        if watchTicks % 10 == 0 { reapOrphanedHeadlessChrome() }
+    }
     watchdog.resume()
     let source = IOPSNotificationCreateRunLoopSource({ _ in powerChanged() }, nil).takeRetainedValue()
     CFRunLoopAddSource(CFRunLoopGetMain(), source, .defaultMode)
