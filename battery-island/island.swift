@@ -16,6 +16,7 @@ import CoreImage
 import ScreenCaptureKit
 import AVFoundation
 import Vision
+import Network
 
 // Return as a system hot key, held while a reply card is up. Not while typing elsewhere (a key in the last 2s).
 enum ReturnKey {
@@ -6744,6 +6745,10 @@ final class Remote: NSObject, URLSessionDataDelegate {
     var lastPhone = Date()
     private var task: URLSessionDataTask?
     private var buffer = ""
+    private var lastEvent = Date()
+    private var watchdog: Timer?
+    private let pathMonitor = NWPathMonitor()
+    private var lastPathStatus: NWPath.Status?
     private var written: [String: Data] = [:]   // last plaintext per box, so nothing is rewritten for no reason
     private lazy var stream = URLSession(configuration: .default, delegate: self, delegateQueue: .main)
 
@@ -6764,7 +6769,19 @@ final class Remote: NSObject, URLSessionDataDelegate {
         // On wake, forget what was written so the next publish rewrites state without the flag.
         let ws = NSWorkspace.shared.notificationCenter
         ws.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in self?.sleeping() }
-        ws.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in self?.resend() }
+        ws.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.resend()
+            if self?.on == true { self?.listen() }
+        }
+        pathMonitor.pathUpdateHandler = { [weak self] path in
+            guard let self else { return }
+            let prev = self.lastPathStatus
+            self.lastPathStatus = path.status
+            if prev != nil, path.status == .satisfied, self.on, self.channel != nil {
+                self.listen()
+            }
+        }
+        pathMonitor.start(queue: .main)
     }
 
     func sleeping() {
@@ -6893,16 +6910,26 @@ final class Remote: NSObject, URLSessionDataDelegate {
     func resend() { written = [:] }
 
     func listen() {
-        task?.cancel(); task = nil; buffer = ""
+        task?.cancel(); task = nil; buffer = ""; lastEvent = Date()
         guard on, let c = channel, let url = URL(string: Remote.db + "/ch/\(c)/p.json") else { return }
         var r = URLRequest(url: url); r.setValue("text/event-stream", forHTTPHeaderField: "Accept")
         r.timeoutInterval = 24 * 3600
         task = stream.dataTask(with: r); task?.resume()
+        if watchdog == nil {
+            watchdog = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in
+                guard let self, self.on, self.channel != nil else { return }
+                if self.task == nil || Date().timeIntervalSince(self.lastEvent) > 65 {
+                    pushLog("remote: sse stalled (\(Int(Date().timeIntervalSince(self.lastEvent)))s), reconnecting")
+                    self.listen()
+                }
+            }
+        }
     }
-    func stop() { task?.cancel(); task = nil; clearPeek() }
+    func stop() { task?.cancel(); task = nil; watchdog?.invalidate(); watchdog = nil; clearPeek() }
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
         guard dataTask === task else { return }
+        lastEvent = Date()
         buffer += String(decoding: data, as: UTF8.self)
         while let end = buffer.range(of: "\n\n") {
             let event = String(buffer[..<end.lowerBound]); buffer = String(buffer[end.upperBound...])
