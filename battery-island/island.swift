@@ -3182,7 +3182,7 @@ struct Sidebar: View {
                                         .foregroundStyle(.white)
                                         .lineLimit(1).minimumScaleFactor(0.8).frame(width: 58, alignment: .leading)
                                     VStack(alignment: .leading, spacing: 1) {
-                                        Text(cur.3).font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundStyle(.white).lineLimit(1)
+                                        Text(cur.3).font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundStyle(.white).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                                         if !cur.4.isEmpty { Text(cur.4).font(.system(size: 10, design: .rounded)).foregroundStyle(.white.opacity(0.6)).lineLimit(1) }
                                     }
                                     Spacer(minLength: 4)
@@ -3202,7 +3202,7 @@ struct Sidebar: View {
                                     .foregroundStyle(amber)
                                     .lineLimit(1).minimumScaleFactor(0.8).frame(width: 58, alignment: .leading)
                                 VStack(alignment: .leading, spacing: 1) {
-                                    Text(nxt.3).font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundStyle(.white).lineLimit(1)
+                                    Text(nxt.3).font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundStyle(.white).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                                     if !nxt.4.isEmpty { Text(nxt.4).font(.system(size: 10, design: .rounded)).foregroundStyle(.white.opacity(0.6)).lineLimit(1) }
                                 }
                                 Spacer(minLength: 4)
@@ -3227,7 +3227,7 @@ struct Sidebar: View {
                                             Text(item.3)
                                                 .font(.system(size: 11, weight: .semibold, design: .rounded))
                                                 .foregroundStyle(.white.opacity(0.85))
-                                                .lineLimit(1)
+                                                .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                                             Spacer(minLength: 0)
                                         }
                                         .padding(.horizontal, 10).padding(.vertical, 3)
@@ -3252,7 +3252,7 @@ struct Sidebar: View {
                                     .font(.system(size: 11, weight: .semibold, design: .rounded).monospacedDigit())
                                     .foregroundStyle(.white.opacity(0.5)).lineLimit(1).minimumScaleFactor(0.8).frame(width: 58, alignment: .leading)
                                 Text(ev.t).font(.system(size: 11, weight: .semibold, design: .rounded))
-                                    .foregroundStyle(.white.opacity(0.85)).lineLimit(1)
+                                    .foregroundStyle(.white.opacity(0.85)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                                 Spacer(minLength: 0)
                             }
                             .padding(.horizontal, 14).padding(.vertical, 3)
