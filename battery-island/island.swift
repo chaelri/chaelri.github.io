@@ -2312,6 +2312,10 @@ final class Coding: ObservableObject {
         let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.locale = Locale(identifier: "en_US_POSIX")
         return f.string(from: Calendar.current.date(byAdding: .day, value: offset, to: Date()) ?? Date())
     }
+    static func dayLabel(_ offset: Int) -> String {
+        let f = DateFormatter(); f.dateFormat = "EEE, MMM d"; f.locale = Locale(identifier: "en_US_POSIX")
+        return f.string(from: Calendar.current.date(byAdding: .day, value: offset, to: Date()) ?? Date())
+    }
     static func clockText(_ m: Int) -> String {
         let h = (m / 60) % 24, mm = m % 60
         return String(format: "%d:%02d %@", h % 12 == 0 ? 12 : h % 12, mm, h < 12 ? "AM" : "PM")
@@ -3132,7 +3136,7 @@ struct Sidebar: View {
                         }
                     }
                     HStack {
-                        Text("Today's schedule")
+                        Text("Today · " + Coding.dayLabel(0))
                             .font(.system(size: 11, weight: .bold, design: .rounded))
                             .foregroundStyle(.white.opacity(0.6))
                         Spacer()
@@ -3172,7 +3176,7 @@ struct Sidebar: View {
                                     Text(cur.2)
                                         .font(.system(size: 11, weight: .bold, design: .rounded).monospacedDigit())
                                         .foregroundStyle(.white)
-                                        .frame(width: 52, alignment: .leading)
+                                        .lineLimit(1).minimumScaleFactor(0.8).frame(width: 64, alignment: .leading)
                                     VStack(alignment: .leading, spacing: 1) {
                                         Text(cur.3).font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundStyle(.white).lineLimit(1)
                                         if !cur.4.isEmpty { Text(cur.4).font(.system(size: 10, design: .rounded)).foregroundStyle(.white.opacity(0.6)).lineLimit(1) }
@@ -3192,7 +3196,7 @@ struct Sidebar: View {
                                 Text(nxt.2)
                                     .font(.system(size: 11, weight: .bold, design: .rounded).monospacedDigit())
                                     .foregroundStyle(amber)
-                                    .frame(width: 52, alignment: .leading)
+                                    .lineLimit(1).minimumScaleFactor(0.8).frame(width: 64, alignment: .leading)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(nxt.3).font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundStyle(.white).lineLimit(1)
                                     if !nxt.4.isEmpty { Text(nxt.4).font(.system(size: 10, design: .rounded)).foregroundStyle(.white.opacity(0.6)).lineLimit(1) }
@@ -3215,7 +3219,7 @@ struct Sidebar: View {
                                             Text(item.2)
                                                 .font(.system(size: 11, weight: .semibold, design: .rounded).monospacedDigit())
                                                 .foregroundStyle(.white.opacity(0.5))
-                                                .frame(width: 52, alignment: .leading)
+                                                .lineLimit(1).minimumScaleFactor(0.8).frame(width: 64, alignment: .leading)
                                             Text(item.3)
                                                 .font(.system(size: 11, weight: .semibold, design: .rounded))
                                                 .foregroundStyle(.white.opacity(0.85))
@@ -3233,7 +3237,7 @@ struct Sidebar: View {
                     }
                     let tmr = model.schedEvents(1)
                     if !tmr.isEmpty {
-                        Text("Tomorrow")
+                        Text("Tomorrow · " + Coding.dayLabel(1))
                             .font(.system(size: 11, weight: .bold, design: .rounded))
                             .foregroundStyle(.white.opacity(0.6))
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -3242,7 +3246,7 @@ struct Sidebar: View {
                             HStack(spacing: 8) {
                                 Text(Coding.clockText(ev.s))
                                     .font(.system(size: 11, weight: .semibold, design: .rounded).monospacedDigit())
-                                    .foregroundStyle(.white.opacity(0.5)).frame(width: 52, alignment: .leading)
+                                    .foregroundStyle(.white.opacity(0.5)).lineLimit(1).minimumScaleFactor(0.8).frame(width: 64, alignment: .leading)
                                 Text(ev.t).font(.system(size: 11, weight: .semibold, design: .rounded))
                                     .foregroundStyle(.white.opacity(0.85)).lineLimit(1)
                                 Spacer(minLength: 0)

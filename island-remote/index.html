@@ -142,7 +142,7 @@ html{-webkit-text-size-adjust:100%}
 .schedBtn{background:rgba(255,255,255,.08);color:#fff;border-radius:999px;padding:7px 14px;font-size:13px;font-weight:600}
 .schedBtn.busy{opacity:.5}
 .schedRow{display:flex;gap:12px;align-items:baseline;padding:6px 2px}
-.schedRow b{font-size:13px;color:var(--t2);font-weight:600;width:68px;flex:none}
+.schedRow b{font-size:13px;color:var(--t2);font-weight:600;width:76px;flex:none;white-space:nowrap}
 .schedRow span{font-size:14px;font-weight:600;color:#fff;min-width:0}
 .schedRow.now b,.schedRow.next b{color:#FF9F0A}
 .schedDay{font-size:12px;font-weight:700;color:var(--t2);padding-top:8px}
@@ -482,7 +482,7 @@ body.gemini{--o:#8AB4FF;background:#08080a}
     <p class="offNote hide" id="offNote"></p>
     <button class="teamsNote hide" id="teamsNote"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#5059C9" d="M19.5 8.5h-3a.5.5 0 0 0-.5.5v6.2c0 1.4 1 2.6 2.4 2.8 1.6.2 3.1-1 3.1-2.6V10.5a2 2 0 0 0-2-2Z"/><circle cx="19" cy="5.5" r="2" fill="#5059C9"/><path fill="#7B83EB" d="M15.5 6.5h-5A1.5 1.5 0 0 0 9 8v7.5a3.5 3.5 0 0 0 7 0V7a.5.5 0 0 0-.5-.5Z"/><circle cx="13.5" cy="4" r="2.2" fill="#7B83EB"/><rect x="2.5" y="6.5" width="10.5" height="10.5" rx="2" fill="#4B53BC"/><path fill="#fff" d="M9.8 9.6H8.3v4.8H7V9.6H5.5V8.4h4.3v1.2Z"/></svg><div class="t"><b id="teamsTitle"></b><span id="teamsSub"></span></div></button>
     <div class="teamsList hide" id="teamsList"></div>
-    <div class="sched hide" id="sched"><div class="schedHead"><h2 class="lh">Today's schedule</h2><button class="schedBtn" id="schedBtn">Refresh</button></div><div id="schedBody"></div></div>
+    <div class="sched hide" id="sched"><div class="schedHead"><h2 class="lh" id="schedToday">Today</h2><button class="schedBtn" id="schedBtn">Refresh</button></div><div id="schedBody"></div></div>
     <div class="stats" id="stats"></div>
     <h2 class="lh">Chats</h2>
     <div class="list" id="list"></div>
@@ -637,10 +637,12 @@ function renderSched(sc) {
   const nowM = new Date().getHours() * 60 + new Date().getMinutes();
   const esc = s => String(s).replace(/[&<>]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;"}[c]));
   const today = day(0), tmr = day(1);
+  const lab = o => new Date(Date.now() + o * 864e5).toLocaleDateString("en-US", {weekday: "short", month: "short", day: "numeric"});
+  $("schedToday").textContent = "Today · " + lab(0);
   const nxt = today.findIndex(e => e.s > nowM);
   let out = today.length ? "" : `<div class="teamsEmpty">${sc.updated ? "No meetings today" : "Tap refresh to load from Teams"}</div>`;
   today.forEach((e, i) => { const cls = e.s <= nowM && nowM < e.e ? "now" : i === nxt ? "next" : ""; out += `<div class="schedRow ${cls}"><b>${clock(e.s)}</b><span>${esc(e.t)}</span></div>`; });
-  if (tmr.length) { out += `<div class="schedDay">Tomorrow</div>`; tmr.forEach(e => { out += `<div class="schedRow"><b>${clock(e.s)}</b><span>${esc(e.t)}</span></div>`; }); }
+  if (tmr.length) { out += `<div class="schedDay">Tomorrow · ${lab(1)}</div>`; tmr.forEach(e => { out += `<div class="schedRow"><b>${clock(e.s)}</b><span>${esc(e.t)}</span></div>`; }); }
   $("schedBody").innerHTML = out;
   $("schedBtn").textContent = sc.busy ? "Reading Teams..." : "Refresh";
   $("schedBtn").classList.toggle("busy", !!sc.busy);
