@@ -3061,19 +3061,8 @@ struct Sidebar: View {
                         let c = Calendar.current.dateComponents([.hour, .minute], from: ctx.date)
                         let nowM = (c.hour ?? 0) * 60 + (c.minute ?? 0)
                         let items: [(Int, String, String, String)] = [
-                            (360, "6:00 AM", "Auto clock-in (HR Forte)", "Stay asleep"),
-                            (420, "7:00 AM", "Open Teams", "Quick tap, rest until 8:00 AM"),
-                            (480, "8:00 AM", "Wake + Devotion (20m)", "Water first, start with the Lord"),
-                            (510, "8:30 AM", "Daily Dev Standup", ""),
-                            (540, "9:00 AM", "Breakfast + Mentalist + Coffee", "With Lovey"),
-                            (630, "10:30 AM", "Push-ups + Air Punches", "40 counter + 10 floor + punches"),
-                            (660, "11:00 AM", "AEM / Salesforce Standup", ""),
-                            (720, "12:00 PM", "Lunch + Mentalist", "With Lovey · no Coke Zero"),
-                            (870, "2:30 PM", "Prayer Time (10–15m)", "Separate from devotion"),
-                            (990, "4:30 PM", "Kettlebells + Lovey Sit-ups", "12kg biceps, 6kg triceps, V-raises"),
-                            (1080, "6:00 PM", "Dinner + Mentalist", "With Lovey"),
-                            (1170, "7:30 PM", "Petit Planet + Wind Down", "Screen-free at 10:45 PM"),
-                            (1395, "11:15 PM", "Night Prayer & Sleep (11:45)", "8h+ sleep before 8:00 AM")
+                            (660, "11:00 AM", "Daily Standup - AEM/Agentforce", "11:00 – 11:30 AM"),
+                            (780, "1:00 PM", "Weekly Transcript Review", "1:00 – 1:30 PM")
                         ]
                         let curIdx = items.lastIndex(where: { $0.0 <= nowM }) ?? -1
                         let nxtIdx = items.firstIndex(where: { $0.0 > nowM }) ?? 0
