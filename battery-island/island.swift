@@ -3167,8 +3167,8 @@ struct Sidebar: View {
                         let nxtIdx = rawNxtIdx ?? 0
                         let diff = items[nxtIdx].0 > nowM ? items[nxtIdx].0 - nowM : (1440 - nowM) + items[nxtIdx].0
                         let waitText = diff < 60 ? "in \(diff)m" : "in \(diff / 60)h \(diff % 60)m"
-                        let green = Color(red: 48/255, green: 209/255, blue: 88/255)
-                        let amber = Color(red: 1, green: 159/255, blue: 10/255)
+                        let green = Color.white
+                        let amber = Color.white
                         VStack(spacing: 6) {
                             if curIdx >= 0 {
                                 let cur = items[curIdx]
