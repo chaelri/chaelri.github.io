@@ -2335,7 +2335,8 @@ final class Coding: ObservableObject {
     }
     var schedPushed = Set<String>()
     // Phone push when a meeting from the schedule starts. Reads the live schedule, so refreshed events are picked up.
-    func checkMeetingPush() {
+    @discardableResult func checkMeetingPush() -> [SchedEvent] {
+        var fired: [SchedEvent] = []
         let c = Calendar.current.dateComponents([.hour, .minute], from: Date())
         let nowM = (c.hour ?? 0) * 60 + (c.minute ?? 0)
         for ev in schedEvents(0) where nowM >= ev.s && nowM <= ev.s + 1 {
@@ -2343,7 +2344,9 @@ final class Coding: ObservableObject {
             if schedPushed.contains(k) { continue }
             schedPushed.insert(k)
             WebPush.send(title: ev.t, body: "Starts now · " + Coding.rangeText(ev.s, ev.e), tag: "meeting-\(ev.s)")
+            fired.append(ev)
         }
+        return fired
     }
     var schedJSON: [String: Any] {
         ["updated": schedUpdated, "busy": schedBusy,
@@ -4655,7 +4658,7 @@ struct CodingView: View {
                 ForEach(model.replies) { reply in
                     VStack(spacing: 0) {
                     HStack(alignment: .top, spacing: 10) {
-                        Image(nsImage: agentLogo(codex: reply.title.hasPrefix("CODEX"))).resizable()
+                        Image(nsImage: replyLogo(reply.title)).resizable().scaledToFit()
                             .frame(width: 18, height: 18)
                         VStack(alignment: .leading, spacing: 6) {
                             Text(replyHeading(reply.title)).lineLimit(1)
@@ -5075,7 +5078,23 @@ func styled(_ text: String, accent: Color = claudeOrange) -> AttributedString {
     return out
 }
 
+func replyLogo(_ title: String) -> NSImage {
+    if title.hasPrefix("MEETING") {
+        let img = NSImage(systemSymbolName: "calendar", accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: 16, weight: .semibold).applying(.init(paletteColors: [.white])))
+        return img ?? NSImage()
+    }
+    if title.hasPrefix("GEMINI") {
+        var svg = (try? String(contentsOfFile: repoRootPath + "/claude-usage/vscode/media/gemini.svg", encoding: .utf8)) ?? ""
+        svg = svg.replacingOccurrences(of: "currentColor", with: "#8AB4F8")
+        return NSImage(data: Data(svg.utf8)) ?? NSImage()
+    }
+    return agentLogo(codex: title.hasPrefix("CODEX"))
+}
+
 func replyHeading(_ title: String) -> String {
+    if title.hasPrefix("MEETING") { return "Meeting starting" }
+    if title.hasPrefix("GEMINI") { return "Gemini" }
     let name = title.hasPrefix("CODEX") ? "Codex" : "Claude"
     if title.hasPrefix("HEADS") { return "Heads up" }
     if title.hasPrefix("QUESTION") { return "\(name) has a question" }
@@ -5259,7 +5278,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     }
                 }
             }
-            self.model.checkMeetingPush()
+            self.checkMacPops()
             // Phone push at 80% and 100% while charging, even when the phone app is closed.
             if power && !pushFullSent && level >= 100 {
                 pushFullSent = true; WebPush.send(title: "Mac fully charged", body: "100%. Safe to unplug now", tag: "battery")
@@ -6773,6 +6792,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func open(_ reply: Reply) {
+        if reply.title.hasPrefix("MEETING") { TeamsWatcher.openTeams(); close(reply); return }
+        if let ext = model.externalChats.first(where: { $0.chat.id == reply.id }) { show(ext.chat); close(reply); return }
         if Headless.shared.owns(reply.pids ?? []) != nil {
             show(Viewing(id: reply.id, name: reply.name ?? "Claude", folder: reply.folder, pids: reply.pids ?? [], transcript: reply.transcript ?? ""))
             return
@@ -6787,8 +6808,33 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if model.draft.isEmpty && model.images.isEmpty { model.composing = nil }
     }
 
+    // Mac island pop-ups for things that do not come from Claude's Stop hook: meeting starts and Codex/Gemini replies.
+    var popBusy: [String: Bool] = [:]
+    func macPop(id: String, title: String, text: String, folder: String, name: String? = nil) {
+        var rec: [String: Any] = ["id": id, "title": title, "text": text, "folder": folder]
+        if let name { rec["name"] = name }
+        guard let data = try? JSONSerialization.data(withJSONObject: rec) else { return }
+        try? FileManager.default.createDirectory(atPath: inbox, withIntermediateDirectories: true)
+        try? data.write(to: URL(fileURLWithPath: inbox + "/" + id + ".json"), options: .atomic)
+    }
+    func checkMacPops() {
+        for ev in model.checkMeetingPush() {
+            macPop(id: "meeting-\(ev.s)", title: "MEETING", text: ev.t + " · " + Coding.rangeText(ev.s, ev.e), folder: Folders.repo)
+        }
+        for ext in model.externalChats {
+            let id = ext.chat.id
+            let busy = model.externalStarted[id] != nil
+            let was = popBusy[id]
+            popBusy[id] = busy
+            guard was == true, !busy, model.viewing?.id != id else { continue }
+            let line = firstReplyLine(in: ext.messages)
+            if line.isEmpty { continue }
+            macPop(id: id, title: ext.provider == 2 ? "GEMINI REPLIED" : "CODEX REPLIED", text: line, folder: ext.chat.folder, name: codexName(ext))
+        }
+    }
+
     func playReplySound(title: String = "", delay: TimeInterval = 0.4) {
-        let file = title.hasPrefix("HEADS") ? "/System/Library/Sounds/Hero.aiff"
+        let file = (title.hasPrefix("HEADS") || title.hasPrefix("MEETING")) ? "/System/Library/Sounds/Hero.aiff"
             : title.hasPrefix("QUESTION") ? "/System/Library/Sounds/Funk.aiff"
             : "/System/Library/PrivateFrameworks/ToneLibrary.framework/Versions/A/Resources/AlertTones/EncoreInfinitum/Droplet-EncoreInfinitum.caf"
         // Inbox alerts allow time for their notification to draw.
@@ -6814,14 +6860,16 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if model.pending.count > 12 { model.pending.removeFirst() }
             // The island remote is open on the phone: it gets the reply there, so no pop-up or ding on the Mac.
             if phoneLooking, Date().timeIntervalSince(Remote.shared.lastPhone) < 60 {
-                if !reply.title.hasPrefix("CODEX") { readLive(); refreshHistory() }
+                if !(reply.title.hasPrefix("CODEX") || reply.title.hasPrefix("GEMINI") || reply.title.hasPrefix("MEETING")) { readLive(); refreshHistory() }
                 continue
             }
             if model.shut { model.shut = false; model.peeking = true }
             model.replies.removeAll { $0.id == reply.id }
             if model.viewing?.id != reply.id { model.replies.append(reply) }   // already reading it
             if model.replies.count > 3, let i = model.replies.firstIndex(where: { $0.id != model.composing }) { model.replies.remove(at: i) }
-            if !reply.title.hasPrefix("CODEX") {
+            if reply.title.hasPrefix("MEETING") {
+                playReplySound(title: reply.title)
+            } else if !(reply.title.hasPrefix("CODEX") || reply.title.hasPrefix("GEMINI")) {
                 readLive()
                 refreshHistory()
                 playReplySound(title: reply.title)
