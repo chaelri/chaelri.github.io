@@ -3844,7 +3844,7 @@ struct ShellsLine: View {
         let prog = activeProgress
         let pct = max(0, min(100, prog?.pct ?? 0))
         let done = pct >= 100
-        let borderColor = done ? Color(red: 0.29, green: 0.87, blue: 0.50) : Color(red: 0.83, green: 0.83, blue: 0.85)
+        let borderColor = Color(red: 0.83, green: 0.83, blue: 0.85)
         let fillColor = done ? Color(red: 0.29, green: 0.87, blue: 0.50) : Color(red: 0.89, green: 0.89, blue: 0.91)
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
@@ -3853,6 +3853,8 @@ struct ShellsLine: View {
                         if let prog {
                             Text(prog.label ?? (done ? "Done" : "Rendering"))
                                 .foregroundStyle(.white.opacity(0.85))
+                                .lineLimit(1)
+                                .truncationMode(.tail)
                             ZStack(alignment: .leading) {
                                 RoundedRectangle(cornerRadius: 8, style: .continuous)
                                     .strokeBorder(borderColor, lineWidth: 2.5)

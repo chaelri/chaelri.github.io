@@ -282,11 +282,11 @@ body.gemini{--o:#8AB4FF;background:#08080a}
 @keyframes shim{0%{background-position:100% 0}100%{background-position:0% 0}}
 .shellBar{display:flex;align-items:center;gap:8px;font-family:Menlo,ui-monospace,monospace;font-size:13px;color:var(--t2);min-height:32px;flex:none;white-space:nowrap;width:100%;text-align:left}
 .shellBar .ch{font-size:12px;transition:transform .15s}.shellBar.open .ch{transform:rotate(90deg)}
-.shellPill{width:52px;height:20px;padding:3px;border-radius:8px;border:2.5px solid #d4d4d8;background:rgba(255,255,255,.06);display:inline-flex;align-items:center;flex:none;transition:border-color .25s ease}
-.shellPill.done{border-color:#4ade80}
+.shellPill{width:52px;height:20px;padding:3px;border-radius:8px;border:2.5px solid #d4d4d8;background:rgba(255,255,255,.06);display:inline-flex;align-items:center;flex:none}
 .shellPillFill{height:100%;width:0%;border-radius:3px;background:#e4e4e7;transition:width .44s cubic-bezier(.22,1,.36,1),background .25s ease}
 .shellPill.done .shellPillFill{background:#4ade80}
-.shellClose{margin-left:auto;padding:4px 8px;border-radius:999px;font-size:13px;font-weight:700;color:var(--t2);cursor:pointer}
+#shellText{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.shellClose{margin-left:auto;padding:4px 8px;border-radius:999px;font-size:13px;font-weight:700;color:var(--t2);cursor:pointer;flex:none}
 .shellPct{font-weight:700;font-variant-numeric:tabular-nums;color:#e4e4e7}
 .shellPct.done{color:#4ade80}
 .shellEta{color:var(--t2);font-variant-numeric:tabular-nums}
