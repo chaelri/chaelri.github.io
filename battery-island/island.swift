@@ -3042,10 +3042,12 @@ struct Sidebar: View {
                     }
                     ForEach(model.externalChats.reversed()) { ext in
                         let pids = model.externalPids[ext.id] ?? []
-                        let waitingTlw = tlwPage(for: pids) != nil
-                        let busy = model.externalStarted[ext.id] != nil && !waitingTlw
+                        let tlw = tlwPages(for: pids, conv: ext.thread ?? ext.id).first
+                        let waitingTlw = tlw != nil && tlw?.keep == false
+                        let gemini = ext.provider == 2
+                        let busy = model.externalStarted[ext.id] != nil && (gemini || !waitingTlw)
                         let isSonnet = ext.modelId?.hasPrefix("claude") == true
-                        let base = waitingTlw ? "Waiting" : busy ? "Thinking" : "Idle"
+                        let base = busy ? "Thinking" : waitingTlw ? "Waiting" : "Idle"
                         let shellCount = model.externalShells[ext.id]?.count ?? 0
                         row(id: ext.id, title: ext.chat.name, detail: shellCount > 0 ? base + " · " + shellNote(shellCount) : base,
                             selected: model.viewing?.id == ext.id, provider: ext.provider, sonnet: isSonnet, doubleAction: { popOut(ext.chat) }, closeAction: { closeChat(ext.id, true) }) {
@@ -3406,9 +3408,9 @@ struct ChatView: View {
             }
             let convId = model.externalChats.first(where: { $0.id == session.id })?.thread ?? session.id
             let tlwAll = tlwPages(for: tlwPids(session.id, (model.live.first(where: { $0.id == session.id })?.pids ?? []) + session.pids + (model.externalPids[session.id] ?? [])), conv: convId)
-            let tlw = tlwAll.first.map { (url: $0.url, title: $0.title) }
+            let waitingPicker = tlwAll.first?.keep == false
             let isGeminiChat = session.codex && model.externalChats.first(where: { $0.id == session.id })?.provider == 2
-            if let l = working, !(session.codex && !isGeminiChat && tlw != nil) {
+            if let l = working, !(session.codex && !isGeminiChat && waitingPicker) {
                 // As the terminal puts it: verb, then time, tokens and what it is on.
                 let turn = turnSoFar(session.transcript)
                 let seconds = max(0, Int(model.now.timeIntervalSince1970 - (turn.start ?? l.at)))
@@ -5807,20 +5809,22 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         return model.externalChats.reversed().map { ext in
             let s = ext.chat
             let pids = model.externalPids[s.id] ?? []
-            let tlw = tlwPage(for: pids, conv: ext.thread ?? s.id)
-            let busy = model.externalStarted[s.id] != nil && tlw == nil
+            let tp = tlwPages(for: pids, conv: ext.thread ?? s.id)
+            let tlw = tp.first
+            let waitingPicker = tlw != nil && tlw?.keep == false
             let gemini = ext.provider == 2
             let isSonnet = gemini && (ext.modelId?.hasPrefix("claude") == true)
             let who = gemini ? (isSonnet ? "Claude Sonnet" : "Gemini Hydrogen") : "Codex"
+            let busy = model.externalStarted[s.id] != nil && (gemini || !waitingPicker)
             let jobs = model.externalShells[s.id] ?? []
-            return ["id": s.id, "name": codexName(ext), "state": tlw != nil ? "waiting" : busy ? "working" : "idle",
-                    "detail": tlw != nil ? "Waiting for your pick" : busy ? "\(who) is working" : ext.messages.isEmpty ? "\(who) · say something" : who,
+            return ["id": s.id, "name": codexName(ext), "state": busy ? "working" : waitingPicker ? "waiting" : "idle",
+                    "detail": busy ? "\(who) is working" : waitingPicker ? "Waiting for your pick" : ext.messages.isEmpty ? "\(who) · say something" : who,
                     "shells": jobs.count, "jobs": shellJobsPayload(jobs),
                     "ctx": 0, "codex": true,
                     "agent": gemini ? "gemini" : "codex",
                     "sonnet": isSonnet,
                     "tlw": tlw?.url ?? "", "tlwTitle": tlw?.title ?? "",
-                    "tlws": tlwPages(for: pids, conv: ext.thread ?? s.id).map { ["url": $0.url, "title": $0.title, "keep": $0.keep] }]
+                    "tlws": tp.map { ["url": $0.url, "title": $0.title, "keep": $0.keep] }]
         }
     }
 
@@ -5894,9 +5898,11 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         for ext in model.externalChats {
             let id = ext.chat.id
             let name = codexName(ext)
-            let tlw = tlwPage(for: model.externalPids[id] ?? [], conv: ext.thread ?? id)
-            let busy = model.externalStarted[id] != nil && tlw == nil
-            let now = tlw != nil ? "waiting" : busy ? "working" : "idle"
+            let tlw = tlwPages(for: model.externalPids[id] ?? [], conv: ext.thread ?? id).first
+            let waitingPicker = tlw != nil && tlw?.keep == false
+            let gemini = ext.provider == 2
+            let busy = model.externalStarted[id] != nil && (gemini || !waitingPicker)
+            let now = busy ? "working" : waitingPicker ? "waiting" : "idle"
             let was = remoteStates[id]
             remoteStates[id] = now
             guard let was = was, was != now, WebPush.subscription != nil else { continue }
