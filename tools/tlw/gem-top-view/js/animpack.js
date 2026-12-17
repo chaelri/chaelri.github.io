@@ -21,6 +21,7 @@ function beam(x1,z1,x2,z2,c,w,life,op=.9){const dx=x2-x1,dz=z2-z1,d=Math.hypot(d
   const o=put(m,(x1+x2)/2,(z1+z2)/2,life,(q,k)=>{q.scale.y=w*(1-k*.7);mt.opacity=op*Math.pow(1-k,1.2)},[mt]);if(o)o.rotation.z=Math.atan2(-dz,dx);return o}
 function xbar(x,z,c,len,rot,life,w=.35,op=.9){const g=new THREE.Group(),mt=mat(c,op);for(const s of[1,-1]){const p=new THREE.Mesh(gPlane,mt);p.scale.set(len,w,1);p.rotation.z=rot+s*Math.PI/4;g.add(p)}
   return put(g,x,z,life,(o,k)=>{const s=.3+.7*ease(k<.25?k*4:1);o.scale.set(s,s,1);mt.opacity=op*Math.pow(1-k,1.3)},[mt])}
+window.__beam=beam;
 const later=(ms,fn)=>{const id=G.runId;setTimeout(()=>{if(id===G.runId&&!G.title)fn()},ms)};
 const hex=h=>h;
 const pf=()=>P.face,fx=Math.sin,fz=Math.cos;
@@ -82,7 +83,6 @@ const cs=camStep;camStep=function(dt){cs(dt);
   const t=performance.now()/1000;
   monitors(dt);
   /* basic swing: a crescent in the facing direction */
-  if(P.weapon==='sword'&&P.atkT>=0&&pAtk<0)arc(P.x,P.z,P.face,0xfff2c8,WEAP.sword.reach+.4,1.7,.22,.6,.4,.7);
   pAtk=P.atkT;
   /* gem pickup */
   if(xpOrbs.length<lastOrbs&&P.alive){spark(P.x,.8,P.z,0xfff0a0,4,2.4,.3,1.4);if(budget>0){budget--;ring(P.x,P.z,0xfff0a0,.2,1,.18,.12,.6)}}

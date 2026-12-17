@@ -17,8 +17,8 @@ geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('
 const pts=new THREE.Points(geo,new THREE.PointsMaterial({size:.3,vertexColors:true,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
 pts.frustumCulled=false;pts.renderOrder=4;scene.add(pts);
 let head=0;
-function spark(x,y,z,hex,n,speed,life,spread){const r=((hex>>16)&255)/255,g=((hex>>8)&255)/255,b=(hex&255)/255;
-  for(let i=0;i<n;i++){const p=P_[head];head=(head+1)%N;const a=Math.random()*6.283,s=speed*(.5+Math.random()*.7);
+function spark(x,y,z,hex,n,speed,life,spread,ang,cone){const r=((hex>>16)&255)/255,g=((hex>>8)&255)/255,b=(hex&255)/255;
+  for(let i=0;i<n;i++){const p=P_[head];head=(head+1)%N;const a=ang===undefined?Math.random()*6.283:ang+(Math.random()-.5)*cone,s=speed*(.5+Math.random()*.7);
     p.t=0;p.life=life*(.7+Math.random()*.6);p.x=x;p.y=y;p.z=z;p.vx=Math.cos(a)*s;p.vz=Math.sin(a)*s;p.vy=(spread||0)+Math.random()*1.2;p.r=r;p.g=g;p.b=b}}
 function sparkTick(dt){for(let i=0;i<N;i++){const p=P_[i];if(p.t>=p.life){col[i*3]=col[i*3+1]=col[i*3+2]=0;continue}
   p.t+=dt;p.x+=p.vx*dt;p.z+=p.vz*dt;p.y+=p.vy*dt;p.vx*=.94;p.vz*=.94;p.vy-=2*dt;const f=Math.max(0,1-p.t/p.life),f2=f*f;
