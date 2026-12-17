@@ -59,7 +59,8 @@ function ambient(t){
 const crit=[];const CC=[0xffc4d6,0xcfe8ff,0xfff2b0,0xd4f5c4,0xe6d1ff,0xffd9b0];
 for(let i=0;i<6;i++){const m=new THREE.Mesh(new THREE.IcosahedronGeometry(.3,0),new THREE.MeshBasicMaterial({color:CC[i]}));
   const e1=new THREE.Mesh(new THREE.ConeGeometry(.09,.3,4),m.material);e1.position.set(-.12,.3,0);const e2=e1.clone();e2.position.x=.12;m.add(e1,e2);
-  scene.add(m);crit.push({m,x:rnd(-8,8),z:rnd(-14,14),tx:0,tz:0,ph:rnd(0,6.28),w:0})}
+  scene.add(m);crit.push({m,x:rnd(-8,8),z:rnd(-14,14),tx:0,tz:0,ph:rnd(0,6.28),w:0,cheer:0})}
+window.__crit=crit;
 function critters(dt,t){for(const c of crit){
   let fx=0,fz=0;for(const e of enemies){const dx=c.x-e.x,dz=c.z-e.z,d=Math.hypot(dx,dz);if(d<6&&d>.01){fx+=dx/d;fz+=dz/d}}
   const hd=Math.hypot(c.x-P.x,c.z-P.z);if(hd<2.5){fx+=(c.x-P.x)/(hd||1);fz+=(c.z-P.z)/(hd||1)}
@@ -67,7 +68,7 @@ function critters(dt,t){for(const c of crit){
   if(fl>.1){c.tx=c.x+fx/fl*5;c.tz=c.z+fz/fl*5;sp=4.2}else{c.w-=dt;if(c.w<=0){c.w=rnd(1.5,4);c.tx=c.x+rnd(-5,5);c.tz=c.z+rnd(-5,5)}sp=Math.hypot(c.tx-c.x,c.tz-c.z)>.4?1.3:0}
   const dx=c.tx-c.x,dz=c.tz-c.z,d=Math.hypot(dx,dz)||1;if(sp){c.x=clamp(c.x+dx/d*sp*dt,-ARENA+2,ARENA-2);c.z=clamp(c.z+dz/d*sp*dt,-ARENA+2,ARENA-2);c.m.rotation.y=Math.atan2(dx,dz)}
   if(Math.hypot(c.x-P.x,c.z-P.z)>24){const a=rnd(0,6.28);c.x=clamp(P.x+Math.cos(a)*12,-ARENA+2,ARENA-2);c.z=clamp(P.z+Math.sin(a)*14,-ARENA+2,ARENA-2);c.tx=c.x;c.tz=c.z}
-  c.m.position.set(c.x,.3+(sp?Math.abs(Math.sin(t*(sp>3?14:7)+c.ph))*(sp>3?.45:.22):0),c.z)}}
+  c.cheer=Math.max(0,(c.cheer||0)-dt);c.m.position.set(c.x,.3+(sp?Math.abs(Math.sin(t*(sp>3?14:7)+c.ph))*(sp>3?.45:.22):0)+(c.cheer>0?Math.abs(Math.sin(t*16+c.ph))*.9:0),c.z)}}
 
 /* ---------- B: time of day (multiply tint over the run) ---------- */
 const STOPS=[[0,[255,226,196]],[150,[255,255,255]],[300,[255,222,168]],[480,[196,170,222]],[660,[150,162,208]]];

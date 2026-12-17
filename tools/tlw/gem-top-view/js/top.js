@@ -6,7 +6,7 @@
     base(dt);
     if(window.__tlwTick)window.__tlwTick(dt);
     if(G.title||CTS.on)return;
-    const H=(VW()<VH()?58*HM:camDist()*HM)*(window.__zoomK||1),x=camT.x,z=camT.z;
+    const H=(VW()<VH()?58*HM:camDist()*HM)*(window.__zoomK||1)*(1-(window.__punch||0)),x=camT.x,z=camT.z;
     camera.up.set(-Math.sin(YAW),0,-Math.cos(YAW));
     camera.position.set(x,H,z);
     camera.lookAt(x,0,z);

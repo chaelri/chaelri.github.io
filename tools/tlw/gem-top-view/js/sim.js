@@ -1,5 +1,5 @@
 /* test bot (only loaded with ?sim): fast-forwards the real game without rendering and plays like an average player */
-window.__log=[];window.__lastLog=0;
+window.__nosel=true;window.__log=[];window.__lastLog=0;
 window.__sim=function(budgetMs,fear){const t0=performance.now(),dt=1/30;let steps=0;
   while(performance.now()-t0<budgetMs&&P.alive){
     if(G.paused){const b=document.querySelector('#cards button');if(b){b.click();continue}else G.paused=false}
