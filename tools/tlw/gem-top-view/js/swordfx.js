@@ -2,9 +2,30 @@
    1 blade trail that follows the real animated tip   2 lunge into the strike and a small recoil when the blade connects (visual only)
    3 cut mark through the enemy along the blade's path   4 directional sparks   5 gem chips flying off   6 combo: slash, backhand, thrust (Kael's own third hit) */
 (function(){
-if(!window.APP||!window.__S||!window.__spark)return;
-const S=window.__S,spark=window.__spark,E=id=>document.getElementById(id);
+if(!window.APP||!window.__S)return;
+const S=window.__S;
 const ease=x=>x*x*(3-2*x),cl=x=>Math.max(0,Math.min(1,x));
+
+
+/* ---------- small spark pool (additive points that fade out) ---------- */
+const NS=200,sgeo=new THREE.BufferGeometry(),spos=new Float32Array(NS*3),scol=new Float32Array(NS*3),SP=[];
+for(let i=0;i<NS;i++){SP.push({t:9,life:1,x:0,y:-50,z:0,vx:0,vy:0,vz:0,r:0,g:0,b:0});spos[i*3+1]=-50}
+sgeo.setAttribute('position',new THREE.BufferAttribute(spos,3));sgeo.setAttribute('color',new THREE.BufferAttribute(scol,3));
+const spts=new THREE.Points(sgeo,new THREE.PointsMaterial({size:.28,vertexColors:true,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));spts.frustumCulled=false;spts.renderOrder=4;scene.add(spts);
+let sHead=0;
+function spark(x,y,z,hex,n,speed,life,spread,ang,cone){const r=((hex>>16)&255)/255,g=((hex>>8)&255)/255,b=(hex&255)/255;
+  for(let i=0;i<n;i++){const p=SP[sHead];sHead=(sHead+1)%NS;const a=ang===undefined?Math.random()*6.283:ang+(Math.random()-.5)*cone,s=speed*(.5+Math.random()*.7);
+    p.t=0;p.life=life*(.7+Math.random()*.6);p.x=x;p.y=y;p.z=z;p.vx=Math.cos(a)*s;p.vz=Math.sin(a)*s;p.vy=(spread||0)+Math.random()*1.2;p.r=r;p.g=g;p.b=b}}
+function sparkTick(dt){for(let i=0;i<NS;i++){const p=SP[i];if(p.t>=p.life){scol[i*3]=scol[i*3+1]=scol[i*3+2]=0;continue}
+  p.t+=dt;p.x+=p.vx*dt;p.z+=p.vz*dt;p.y+=p.vy*dt;p.vx*=.94;p.vz*=.94;p.vy-=2*dt;const f=Math.max(0,1-p.t/p.life),f2=f*f;
+  spos[i*3]=p.x;spos[i*3+1]=Math.max(.1,p.y);spos[i*3+2]=p.z;scol[i*3]=p.r*f2;scol[i*3+1]=p.g*f2;scol[i*3+2]=p.b*f2}
+  sgeo.attributes.position.needsUpdate=true;sgeo.attributes.color.needsUpdate=true}
+
+/* ---------- cut marks: a flat bar that flashes and fades ---------- */
+const cuts=[],gPlane=new THREE.PlaneGeometry(1,1);
+function beam(x1,z1,x2,z2,c,w,life,op){const dx=x2-x1,dz=z2-z1,d=Math.hypot(dx,dz)||.01,mt=new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:op,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending}),m=new THREE.Mesh(gPlane,mt);
+  m.scale.set(d,w,1);m.rotation.set(-Math.PI/2,0,Math.atan2(-dz,dx));m.position.set((x1+x2)/2,.1,(z1+z2)/2);m.renderOrder=3;scene.add(m);cuts.push({m,mt,t:0,life,op,w})}
+function cutsTick(dt){for(let i=cuts.length-1;i>=0;i--){const c=cuts[i];c.t+=dt;const k=c.t/c.life;if(k>=1){scene.remove(c.m);c.mt.dispose();cuts.splice(i,1);continue}c.m.scale.y=c.w*(1-k*.7);c.mt.opacity=c.op*Math.pow(1-k,1.2)}}
 
 /* ---------- 1 the trail ---------- */
 const NT=16,LIFE=.24,idx=[];
@@ -35,7 +56,7 @@ const he=hitEnemy;hitEnemy=function(e,base,o){const r=he.apply(this,arguments);
     /* travel direction of the blade (forehand sweeps right to left, backhand the other way), tilted a little forward */
     let tx=left[0]*sgn*.9+ux*.4,tz=left[1]*sgn*.9+uz*.4;const tl=Math.hypot(tx,tz)||1;tx/=tl;tz/=tl;
     const L=1.3+e.T.size*.8;
-    if(window.__beam)window.__beam(e.x-tx*L,e.z-tz*L,e.x+tx*L,e.z+tz*L,0xffffff,.16,.17,.95),window.__beam(e.x-tx*L*1.15,e.z-tz*L*1.15,e.x+tx*L*1.15,e.z+tz*L*1.15,0xffe3a0,.4,.2,.5);
+    beam(e.x-tx*L,e.z-tz*L,e.x+tx*L,e.z+tz*L,0xffffff,.16,.17,.95);beam(e.x-tx*L*1.15,e.z-tz*L*1.15,e.x+tx*L*1.15,e.z+tz*L*1.15,0xffe3a0,.4,.2,.5);
     spark(e.x-ux*e.T.r*.4,.9,e.z-uz*e.T.r*.4,0xfff0c0,9,7,.3,1.2,Math.atan2(uz,ux),1.1);
     spark(e.x,.9,e.z,0xffffff,4,4,.22,1);
     /* gem chips fly off along the blow */
@@ -44,11 +65,15 @@ const he=hitEnemy;hitEnemy=function(e,base,o){const r=he.apply(this,arguments);
     recoil=.14}
   return r};
 
+/* ---------- comfort: no floating numbers, no slow-motion ---------- */
+if(!TUNE.fx.numbers){popNum=function(){return null};holdNum=function(){return null}}
+
 /* ---------- the frame ---------- */
 const cs=camStep;camStep=function(dt){cs(dt);
   dt=Math.min(dt,.1);budget=4;
+  if(!TUNE.fx.hitstop)hitStop=0;if(!TUNE.fx.slowmo&&P.alive)G.slowmo=0;
   if(G.title){tgeo.setDrawRange(0,0);return}
-  if(!G.paused){
+  if(!G.paused){sparkTick(dt);cutsTick(dt);
     const swinging=P.alive&&(P.weapon==='sword')&&(P.atkT>=0||P.spinT>0||P.whirlT>0||P.quakeT>0||P.dashT>0||P.xT>0||(P.mv&&P.mv.k));
     trail(dt,!!swinging);
     /* 2 lunge into the strike, recoil on contact (visual only: the hero's real position is untouched) */
