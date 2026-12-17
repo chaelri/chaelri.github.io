@@ -1,6 +1,6 @@
 /* tlw: complete top view. Straight-down camera that follows the hero; screen-up = the direction the hero's controls call "forward". */
 (function(){
-  const q=new URLSearchParams(location.search),HM=parseFloat(q.get('h'))||1.5;
+  const q=new URLSearchParams(location.search),HM=parseFloat(q.get('h'))||1.0;
   const base=camStep;
   camStep=function(dt){
     base(dt);
@@ -20,3 +20,33 @@
     }catch(e){console.error('tlw start',e)}},900);
   },200);
 })();
+
+/* ---- survivors pacing (portrait/app mode only) ---- */
+if(window.APP){
+  /* tiers: a new kind of monster joins the pool as the waves climb; early waves are only tiny green shards */
+  const POOL=[
+    {w:1,wt:10,ty:'shard',el:'nature',mini:true},
+    {w:4,wt:6,ty:'shard',el:'nature'},
+    {w:5,wt:5,ty:'shard',el:'water',mini:true},
+    {w:7,wt:5,ty:'shard',el:'water'},
+    {w:8,wt:4,ty:'bouncer',el:'nature',mini:true},
+    {w:11,wt:4,ty:'bouncer',el:'water'},
+    {w:12,wt:3,ty:'shard',el:'fire'},
+    {w:14,wt:3,ty:'spitter',el:'nature'},
+    {w:16,wt:3,ty:'bouncer',el:'fire'},
+    {w:18,wt:2,ty:'ram',el:'water'},
+    {w:20,wt:2,ty:'golem',el:'fire'},
+    {w:23,wt:2,ty:'mage',el:'water'},
+    {w:26,wt:2,ty:'caster',el:'fire'}];
+  window.tierPick=function(){const p=POOL.filter(t=>G.wave>=t.w);let s=0;for(const t of p)s+=t.wt;let r=Math.random()*s;for(const t of p){r-=t.wt;if(r<=0)return t}return p[0]};
+  /* every monster shows its health bar; in a straight-down view "above" is screen-up, so the bar sits on the monster's screen-up side */
+  const sp=spawnEnemy;
+  spawnEnemy=function(...a){const n=enemies.length,r=sp.apply(this,a),e=enemies[enemies.length-1];
+    if(enemies.length>n&&e&&e.bar&&!e.T.boss){
+      if(e.bar.children[0])e.bar.children[0].visible=true;
+      e.bar.scale.setScalar(e.mini?.55:.8);
+      const off=e.T.size*(e.mini?.75:1)*.8+.3;
+      e.bar.position.x-=Math.sin(YAW)*off;e.bar.position.z-=Math.cos(YAW)*off}
+    return r};
+  const tb=teamBegin;teamBegin=function(k){tb(k);P.need=25;renderXp()};
+}
