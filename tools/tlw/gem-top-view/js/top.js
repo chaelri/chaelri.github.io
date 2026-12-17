@@ -1,3 +1,5 @@
+/* ---- every difficulty number lives here (tuned with a bot, see knowledge in the commit message) ---- */
+window.TUNE=Object.assign({hp0:1.8,hpW:0.1,hpG:1.1,dm0:1,dmW:0.1,sp0:0.85,spW:0.06,spCap:1.7,cap0:10,capW:8,capMax:70,sp0s:0.34,spw:0.02,spMin:0.12,touch:0.9,boss:[1,1.6,2.3,3.2,4.4],bossDm:1.3,bossHp:[8000,16000,28000,42000,60000],hdmg:14,hcd:0.42,hg:0},(()=>{try{return JSON.parse(new URLSearchParams(location.search).get('tune')||'{}')}catch(e){return {}}})());
 /* tlw: complete top view. Straight-down camera that follows the hero; screen-up = the direction the hero's controls call "forward". */
 (function(){
   const q=new URLSearchParams(location.search),HM=parseFloat(q.get('h'))||1.0;
@@ -63,16 +65,16 @@ if(window.APP){
 
 /* ---- 1. power you can see, 2. things that scare you, 3. a reason to move (portrait/app mode only) ---- */
 if(window.APP){
-  const S={run:null,lv:1,ev:40,evN:0,ring:null,ang:0,blades:[],wt:0,ac:0,rr:2,rg:0};
+  const S={run:null,lv:1,ev:40,evN:0,ring:null,ang:0,blades:[],wt:0,ac:0,rr:2,rg:0,calm:0,kc:0,kt:0,gi:0,nb:150,bn:0};
   window.__S=S;const bladeGeo=new THREE.OctahedronGeometry(.4),bladeMat=new THREE.MeshBasicMaterial({color:0xffe48a});
-  function tlwReset(){for(const b of S.blades)scene.remove(b);S.blades=[];S.lv=1;S.ev=40;S.evN=0;S.run=G.runId;S.wt=0;S.ac=0;S.rr=2;S.rg=0;U.regen=0;U.guard=0;WEAP.sword.reach=2.7;WEAP.sword.dmg=48;WEAP.bow.dmg=36;rrLabel()}
+  function tlwReset(){for(const b of S.blades)scene.remove(b);S.blades=[];S.lv=1;S.ev=40;S.evN=0;S.run=G.runId;S.nb=150;S.bn=0;P.slots=[];renderActs();S.calm=0;S.kc=0;S.kt=0;S.gi=0;S.wt=0;S.ac=0;S.rr=2;S.rg=0;U.regen=0;U.guard=0;WEAP.sword.reach=2.4;WEAP.sword.dmg=TUNE.hdmg;WEAP.sword.cd=TUNE.hcd;WEAP.bow.dmg=TUNE.hdmg*.75;WEAP.bow.cd=.2;rrLabel()}
   function growth(){ /* every level: longer, harder sword; the blade ring joins at level 3 and gains a blade every 2 levels */
-    const lv=P.lv;WEAP.sword.reach=2.7+Math.min(1.8,.14*(lv-1));WEAP.sword.dmg=Math.round(48*(1+.08*(lv-1)));WEAP.bow.dmg=Math.round(36*(1+.08*(lv-1)));
-    const want=lv>=3?Math.min(8,2+Math.floor((lv-3)/2)):0;
+    const lv=P.lv;WEAP.sword.reach=2.4+Math.min(1.2,.1*(lv-1));WEAP.sword.dmg=Math.round(TUNE.hdmg*(1+TUNE.hg*(lv-1)));WEAP.bow.dmg=Math.round(TUNE.hdmg*.75*(1+TUNE.hg*(lv-1)));
+    const want=lv>=4?Math.min(6,2+Math.floor((lv-4)/3)):0;
     while(S.blades.length<want){const m=new THREE.Mesh(bladeGeo,bladeMat);m.scale.set(.55,.25,2.2);m.renderOrder=3;scene.add(m);S.blades.push(m)}
-    if(lv===3)toast('blade <b>ring</b>');else if(lv>3&&lv%2===1)toast('+1 <b>blade</b>');else if(lv===8)toast('blades <b>faster</b>');
+    if(lv===4)toast('blade <b>ring</b>');else if(lv>4&&(lv-4)%3===0&&want<=6)toast('+1 <b>blade</b>');
   }
-  const gx=gainXp;gainXp=function(n){const l0=P.lv;gx.call(this,n);if(P.lv!==l0)growth()};
+  const gx=gainXp;gainXp=function(n){const l0=P.lv;gx.call(this,n);if(P.lv!==l0){growth();hs(.14);S.calm=Math.max(S.calm,5)}};
   const ang=a=>a;
   window.__tlwTick=function(dt){
     if(S.run!==G.runId)tlwReset();
@@ -86,8 +88,18 @@ if(window.APP){
     S.ac-=dt;if(S.ac<=0){S.ac=.25;if(nearestFrom(P.x,P.z,9)&&!skBusy()&&!heroLocked())for(const k of P.slots){if(clsOf(k)===P.weapon&&!((P.acd[k]||0)>0)){castActive(k);break}}}
     /* constant stream: the wave number is just a clock, nobody waits for a wave to be cleared */
     if(!G.boss){S.wt+=dt;if(S.wt>=25){S.wt=0;startWave(G.wave+1)}}
+    /* breathers: after an event, a level-up or a milestone the horde thins out for a few seconds */
+    if(S.calm>0){S.calm-=dt;G.spawnT=Math.max(G.spawnT,.9)}
+    if(S.kt>0){S.kt-=dt;if(S.kt<=0)S.kc=0}
+    /* goals: a milestone every minute of survival: a 60% heal, a gem burst and a breather */
+    {const T=G.time,list=[60,120,180,240,300],next=S.gi<list.length?list[S.gi]:300+60*(S.gi-list.length+1),prev=S.gi===0?0:S.gi<=list.length?list[S.gi-1]:300+60*(S.gi-list.length);
+      const gi=document.getElementById('goal');if(gi){gi.querySelector('b').style.width=Math.min(100,(T-prev)/(next-prev)*100)+'%';gi.lastElementChild.textContent=Math.floor(T/60)+':'+String(Math.floor(T%60)).padStart(2,'0')+'  next reward '+Math.floor(next/60)+':00'}
+      if(T>=next){S.gi++;P.hp=Math.min(P.max,P.hp+P.max*.6);renderHp();for(let i=0;i<12;i++){spawnXpOrb(P.x,P.z);const o=xpOrbs[xpOrbs.length-1];o.v=2}S.calm=8;toast(next>=300?'goal <b>reached</b>':'milestone <b>'+Math.floor(next/60)+':00</b>');ringFx(P.x,P.z,0xf5c76b,.4,7,.8,.9)}}
     /* passives */
     if(U.regen&&P.hp<P.max){S.rg+=dt;if(S.rg>=.5){P.hp=Math.min(P.max,P.hp+.75*U.regen*1.0);S.rg=0;renderHp()}}
+    /* bosses on a clock: the first one at 2:30, then every ~2:50 after the last one falls; each is tougher */
+    if(!G.boss&&G.time>=S.nb&&G.mode==='survival'){S.bn++;S.nb=1e9;spawnBoss({hp:1,name:['Gem Titan','Gem Titan II','Gem Titan III','Elder Titan','Elder Titan II'][Math.min(4,S.bn-1)]});if(G.boss){const hb=TUNE.bossHp[Math.min(4,S.bn-1)];G.boss.max=G.boss.hp=G.boss.ghost=hb}return}
+    if(S.nb>=1e9&&!G.boss)S.nb=G.time+170;
     /* events */
     if(G.boss||G.mode!=='survival')return;
     S.ev-=dt;if(S.ev>0)return;
@@ -117,4 +129,21 @@ if(window.APP){
   rb.onclick=()=>{if(__S.rr<=0)return;__S.rr--;rrLabel();G.paused=false;G.lvOpen=0;$('lvl').style.display='none';openLevel()};
   new MutationObserver(()=>rrLabel()).observe($('cards'),{childList:true});
   rrLabel();
+}
+
+if(window.APP){
+  const S=window.__S,kj=killEnemy;
+  killEnemy=function(e,quiet){const r=kj.apply(this,arguments);
+    if(e&&!quiet&&!e.T.boss){S.kc++;S.kt=1.2;
+      const hex=e.cB.getHex();ringFx(e.x,e.z,hex,.3,3.4*e.T.size,.5,.9);ringFx(e.x,e.z,0xffffff,.2,1.8*e.T.size,.3,.7);
+      for(let i=0;i<6;i++)ember(e.x+rnd(-.5,.5),rnd(.4,1.3),e.z+rnd(-.5,.5));
+      try{playS('pluck',.2,1+Math.min(.9,S.kc*.05),.12)}catch(_){}
+      if(e.elite||e.chest){shake=Math.max(shake,.25);hs(.1)}}
+    return r};
+  const st=document.createElement('style');
+  st.textContent='#nova{right:calc(24px + var(--sa-r,0px))!important;bottom:calc(32px + var(--sa-b,0px))!important;width:96px!important;height:96px!important}#goal{position:fixed;left:50%;translate:-50% 0;top:calc(var(--sa-t,0px) + 140px);width:56%;pointer-events:none;z-index:5;text-align:center}#goal i{display:block;height:6px;border-radius:3px;background:rgba(255,248,236,.28);overflow:hidden;position:relative}#goal i b{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:#F5C76B}#goal span{display:block;margin-top:8px;font:600 12px/1 Fredoka,sans-serif;letter-spacing:.04em;color:#FFF8EC;text-shadow:0 1px 3px rgba(40,30,10,.6)}';
+  document.head.appendChild(st);
+  const g=document.createElement('div');g.id='goal';g.innerHTML='<i><b style="width:0"></b></i><span></span>';
+  /* the bar is the first child: the tick sets firstElementChild.style.width, so point it at the inner fill */
+  document.body.appendChild(g);
 }

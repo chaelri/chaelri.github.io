@@ -79,7 +79,7 @@ if(Q.has('app')){
   /* the shell passes the iPhone's insets: the WebView does not report the Dynamic Island on its own */
   for(const[v,k,side]of[['--sa-t','sat','top'],['--sa-b','sab','bottom']])if(+Q.get(k))document.documentElement.style.setProperty(v,`max(${+Q.get(k)}px,env(safe-area-inset-${side},0px))`);
   // calmer screen: only crits and your own damage/heals get numbers, ordinary monsters carry no health bar
-  const pop=popNum;popNum=function(x,y,z,txt,cls,...a){if(cls===''||cls==='dot'||cls==='resist')return;return pop.call(this,x,y,z,txt,cls,...a)};
+  const pop=popNum;popNum=function(x,y,z,txt,cls,...a){if(cls==='dot')return;return pop.call(this,x,y,z,txt,cls,...a)};
   const spawn=spawnEnemy;spawnEnemy=function(...a){const n=enemies.length,r=spawn.apply(this,a),e=enemies[enemies.length-1];
     if(enemies.length>n&&!e.T.boss&&!e.elite&&e.bar.children[0])e.bar.children[0].visible=false;return r};
   css.textContent+=`#stB,#wvL,#stats .wb,#streak{display:none!important}
