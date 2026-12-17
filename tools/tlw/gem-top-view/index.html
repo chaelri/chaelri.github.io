@@ -1,8 +1,23 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Gem Arena, top view</title>
-<style>html,body{margin:0;height:100%;background:#2b2418}body{display:flex;align-items:center;justify-content:center}
-iframe{border:0;background:#000;width:min(100vw,calc(100vh*430/932));height:min(100vh,calc(100vw*932/430));max-width:430px;max-height:932px;border-radius:34px}
-@media(max-width:500px){iframe{width:100vw;height:100dvh;max-width:none;max-height:none;border-radius:0}}</style></head>
-<body><iframe id="g" allow="autoplay"></iframe><script>
-const q=new URLSearchParams(location.search);q.set('app','');q.set('v',Date.now());
-g.src='game.html?'+q;addEventListener('load',()=>g.focus());
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;background:#2b2418;font-family:Fredoka,system-ui,sans-serif}
+body{display:flex;align-items:center;justify-content:center}
+#frame{position:relative;width:min(100vw,calc(100vh*430/932));height:min(100vh,calc(100vw*932/430));max-width:430px;max-height:932px;border-radius:34px;overflow:hidden;background:#6b7a2e}
+iframe{border:0;width:100%;height:100%;display:none;background:#000}
+#pick{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:16px;padding:32px 24px;background:#6b7a2e;color:#F6F0E1}
+#pick h1{margin:0 0 8px;font:600 38px/1 Fredoka,sans-serif;text-align:center;letter-spacing:-.01em}
+#pick button{display:flex;flex-direction:column;gap:8px;align-items:center;text-align:center;padding:32px 24px;border:0;border-radius:34px;background:#F6F0E1;color:#4A3828;font:500 15px/1.4 Fredoka,sans-serif}
+#pick button b{font:600 38px/1 Fredoka,sans-serif}#pick button:active{scale:.97}
+@media(max-width:500px){#frame{width:100vw;height:100dvh;max-width:none;max-height:none;border-radius:0}}
+</style></head>
+<body><div id="frame"><iframe id="g" allow="autoplay"></iframe>
+<div id="pick"><h1>choose your hero</h1>
+<button data-h="sword"><b>sword</b>hits hard up close. grows spinning blades.</button>
+<button data-h="bow"><b>bow</b>shoots from far away. safer, softer hits.</button></div></div>
+<script>
+const g=document.getElementById('g'),pick=document.getElementById('pick'),q=new URLSearchParams(location.search);
+function go(h){const p=new URLSearchParams(location.search);p.set('app','');p.set('hero',h);p.set('v',Date.now());g.src='game.html?'+p;g.style.display='block';pick.style.display='none';g.addEventListener('load',()=>g.focus(),{once:true})}
+pick.addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(b.dataset.h)});
+if(q.get('hero'))go(q.get('hero')==='bow'?'bow':'sword');
 </script></body></html>

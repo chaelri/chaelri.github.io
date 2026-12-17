@@ -51,13 +51,13 @@ function tgtMark(dt){bossOutlineTick(TM.t);const e=P.lock||(P.tgt&&(enemies.incl
 function step(dt,t,raw=dt){teamTick(dt,raw);if(G.demo)demoTick(dt);if(KAEL)kaelTick(dt,raw);else if(KA.lanes.length||KA.cracks.length)kaelFx(raw);if(ACAD.on)academyColl();if(G.mode==='story'){G.pendingLv=0;document.body.classList.add('nolv')}else if(!LAB)document.body.classList.remove('nolv');
   if(P.alive&&!G.demo)G.time+=raw;if(G.mode==='story')storyTick();
   // waves (Charlie picked banner + count): each wave spawns a set number of monsters, clearing them starts the next; every 4th wave is the titan alone
-  if(P.alive&&!G.demo&&!G.boss&&G.wl<=0&&!G.title&&!(NAV&&NAV.hold)){G.wnext=(G.wnext??.5)-raw;if(G.wnext<=0){G.wnext=null;G.mode==='story'?storyNext():startWave(G.wave+1)}}
+  if(!APP&&P.alive&&!G.demo&&!G.boss&&G.wl<=0&&!G.title&&!(NAV&&NAV.hold)){G.wnext=(G.wnext??.5)-raw;if(G.wnext<=0){G.wnext=null;G.mode==='story'?storyNext():startWave(G.wave+1)}}
   if(G.wGo){const w=G.wGo;G.wGo=0;placeRocks();if(G.mode==='story')storyGo();else if(w%10===0)spawnBoss();
     else if(w%3===0){if(Math.random()<.5){G.event={type:'gold',t:20};toast('gold <b>rush</b>');sfx('levelUp')}
       else{toast('swarm <b>wave</b>');sfx('roar');for(let i=0;i<12&&G.wsp<G.wq;i++){const a=i/12*Math.PI*2;spawnEnemy('shard',clamp(P.x+Math.cos(a)*12,-ARENA+1,ARENA-1),clamp(P.z+Math.sin(a)*12,-ARENA+1,ARENA-1),APP&&w<7?'nature':undefined,{mini:true});waveTag()}}}
     else sfx('wave')}
   if(G.event){G.event.t-=dt;if(G.event.t<=0)G.event=null}
-  if(P.alive&&!G.demo){G.spawnT-=dt;if(G.spawnT<=0){G.spawnT=APP?.45:Math.max(.3,.8-G.wave*.02);const cap=G.mode==='story'||G.boss||G.wsp>=G.wq?0:Math.min(APP?10+3*G.wave:5+Math.floor(G.wave/3),APP?46:10,enemies.length+G.wq-G.wsp); // boss fight: nothing else spawns // fewer, tankier enemies mid/late
+  if(P.alive&&!G.demo){G.spawnT-=dt;if(G.spawnT<=0){G.spawnT=APP?Math.max(.2,.5-.012*G.wave):Math.max(.3,.8-G.wave*.02);const cap=G.mode==='story'||G.boss||G.wsp>=G.wq?0:Math.min(APP?10+3*G.wave:5+Math.floor(G.wave/3),APP?46:10,enemies.length+G.wq-G.wsp); // boss fight: nothing else spawns // fewer, tankier enemies mid/late
     let n=enemies.length<cap?(APP?Math.min(1+(Math.random()<.3?1:0),cap-enemies.length):1+(Math.random()<.5?1:0)):0;// story never trickles: storyPlace puts down each section's authored monsters
     for(let i=0;i<n;i++){let x=0,z=0;for(let k=0;k<12;k++){if(APP){const q=rnd(0,6.28),d=rnd(10,15);x=clamp(P.x+Math.sin(q)*d,-ARENA+2,ARENA-2);z=clamp(P.z+Math.cos(q)*d,-ARENA+2,ARENA-2)}else{x=rnd(-1,1)*(ARENA-2);z=rnd(-1,1)*(ARENA-2)}if(Math.hypot(x-P.x,z-P.z)>8)break}
       const TP=APP?tierPick():null,r=Math.random(),ty=TP?TP.ty:G.wave>=2&&r<.1+G.wave*.025?'golem':G.wave>=2&&r<.28?'spitter':G.wave>=3&&r<.38?'ram':G.wave>=3&&r<.46?'mage':G.wave>=4&&r<.56?'caster':r<.66?'bouncer':'shard';
