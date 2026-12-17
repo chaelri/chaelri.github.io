@@ -1,0 +1,196 @@
+'use strict';
+/* Three heroes share the arena position. Each keeps health and ultimate charge; the standard bearer's effects stay active while another hero fights. */
+const TEAM_BASE={sword:100,bow:100,support:125};
+const TEAM={active:'sword',enabled:false,members:Object.fromEntries(Object.entries(TEAM_BASE).map(([k,max])=>[k,{hp:max,max,charge:0,guard:0}])),swapCD:0,swapAnim:0,pending:null,slots:{sword:[],bow:[],support:[]}};
+const teamEl=document.createElement('div');teamEl.id='teamSwitch';teamEl.innerHTML='<button data-team="sword"><span class="tm">1 <b>kael</b></span><span class="av"><img alt=""></span><i></i><em></em></button><button data-team="bow"><span class="tm">2 <b>wren</b></span><span class="av"><img alt=""></span><i></i><em></em></button><button data-team="support"><span class="tm">3 <b>sol</b></span><span class="av"><img alt=""></span><i></i><em></em></button>';document.querySelector('#stage').append(teamEl);
+function teamAvatars(){
+  try{
+    const sz=96,rt=new THREE.WebGLRenderTarget(sz,sz),sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(28,1,.1,20),wp=new THREE.Vector3();
+    sc.add(new THREE.AmbientLight(0xffffff,.7));
+    const dl=new THREE.DirectionalLight(0xffffff,.9);dl.position.set(1.5,3,2.5);sc.add(dl);
+    const cv=document.createElement('canvas');cv.width=cv.height=sz;
+    const cx=cv.getContext('2d'),img=cx.createImageData(sz,sz),buf=new Uint8Array(sz*sz*4);
+    const oldBg=renderer.getClearColor(new THREE.Color()),oldA=renderer.getClearAlpha();
+    renderer.setClearColor(0x000000,0);
+    for(const k of['sword','bow','support']){
+      const h=buildGemChibi({palette:skinOf(k),joints:true});
+      if(k==='sword')dressKnight(h);else if(k==='bow')dressScout(h);else buildDuskWarden(h).show(true);
+      const meshes=[];h.g.traverse(o=>{if(o.isMesh&&o.material.isShaderMaterial)meshes.push(o)});
+      for(const o of meshes)addHull(o,.08,OL_BLACK);
+      h.g.rotation.y=.26;sc.add(h.g);
+      h.g.updateMatrixWorld(true);h.parts.neck.getWorldPosition(wp);
+      cam.position.set(.52,wp.y+.48,2.55);cam.lookAt(0,wp.y+.40,0);
+      renderer.setRenderTarget(rt);renderer.clear();renderer.render(sc,cam);
+      renderer.readRenderTargetPixels(rt,0,0,sz,sz,buf);
+      for(let y=0;y<sz;y++)img.data.set(buf.subarray((sz-1-y)*sz*4,(sz-y)*sz*4),y*sz*4);
+      cx.putImageData(img,0,0);
+      teamEl.querySelector(`[data-team="${k}"] .av img`).src=cv.toDataURL('image/png');
+      sc.remove(h.g);
+    }
+    renderer.setRenderTarget(null);renderer.setClearColor(oldBg,oldA);rt.dispose();
+  }catch(e){}
+}
+teamAvatars();
+const SOL_SKILLS=[
+  ['flag','Q','Rally Flag','<path d="M5 21V3m0 1c5-4 8 4 14 0v10c-6 4-9-4-14 0M3 21h12"/>'],
+  ['slash','R','Opening Slash','<path d="M3 20c6-2 13-8 17-17-1 7-3 13-9 17M5 14l3-6 5 2-3 5"/>'],
+  ['ult','F','Healing Standard','<path d="M12 21S4 16 4 10a4 4 0 0 1 8 0 4 4 0 0 1 8 0c0 6-8 11-8 11Zm0-12v7m-3-3h6m-3-11v2"/>'],
+];
+const skillEl=document.createElement('div');
+skillEl.id='supportSkills';
+skillEl.innerHTML=SOL_SKILLS.map(([id,key,name,icon])=>`<button type="button" data-support="${id}" aria-label="${name}" aria-keyshortcuts="${key}" title="${name}"><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg><span>${name}</span><kbd>${key}</kbd></button>`).join('');
+document.querySelector('#stage').append(skillEl);
+const teamButtons=[...teamEl.querySelectorAll('button')];
+for(const button of teamButtons){
+  button.setAttribute('aria-label',button.querySelector('b').textContent);
+  button.setAttribute('aria-keyshortcuts',button.textContent.trim()[0]);
+}
+const SWAP_ANIM=.22;
+function teamRender(){
+  teamEl.style.display=!TEAM.enabled||G.title||G.demo?'none':'flex';
+  skillEl.style.display='none';
+  $('nova').style.display='';
+  for(const b of teamButtons){
+    const k=b.dataset.team,m=TEAM.members[k],active=k===TEAM.active;
+    b.classList.toggle('on',active);
+    b.setAttribute('aria-pressed',active);
+    b.disabled=m.hp<=0;
+    const health=Math.max(0,m.hp/m.max*92);
+    b.querySelector('i').style.width=health+'%';
+    const guard=b.querySelector('em');
+    guard.style.left=health+'%';guard.style.width=92*m.guard/m.max+'%';
+  }
+  const locked=solLocked();
+  skillEl.querySelector('[data-support=flag]').disabled=locked||SOL.rally>0;
+  skillEl.querySelector('[data-support=slash]').disabled=locked||SOL.aegisCD>0;
+  skillEl.querySelector('[data-support=ult]').disabled=locked||P.charge<1||SOL.heal>0;
+}
+function swapBlocked(){
+  return TEAM.swapCD>0||heroLocked()||skBusy()||P.roll>0||P.novaT>0||P.stormT>0||KA.ult;
+}
+function teamSwitch(k,force=false){
+  if(!TEAM.enabled||G.title||G.paused||!P.alive||(!force&&G.demo))return;
+  if(k===TEAM.active){TEAM.pending=null;return}
+  if(!(TEAM.members[k]?.hp>0))return;
+  // Finish committed moves before swapping. A knockout still brings in a teammate immediately.
+  if(!force&&swapBlocked()){
+    TEAM.pending={hero:k,run:G.runId,time:1};
+    return;
+  }
+  TEAM.pending=null;SOL.action=null;solEndCamera();
+  const old=TEAM.members[TEAM.active];
+  old.hp=P.hp;old.max=P.max;old.charge=P.charge;
+  if(TEAM.active==='sword'||TEAM.active==='bow')TEAM.slots[TEAM.active]=P.slots.slice();
+
+  TEAM.active=k;
+  const m=TEAM.members[k];
+  P.max=m.max;P.hp=m.hp;P.charge=m.charge;
+  hpGhost=P.hp;hpGhostWait=0;
+  P.inv=Math.max(P.inv,.45);
+  P.qk=null;P.mv=null;P.atkT=-1;P.cd=.15;P.hurtT=0;
+  if(force)P.roll=P.dashT=P.xT=P.whirlT=P.quakeT=P.spinT=P.novaT=P.stormT=0;
+  equipTeamHero(k);
+  TEAM.swapCD=.55;TEAM.swapAnim=SWAP_ANIM;
+  hero.g.scale.setScalar(.9);
+  ringFx(P.x,P.z,k==='support'?0xf5c76b:k==='bow'?0x35c9e2:0xf472b6,.35,2.6,.28,.75);
+  sfx('roll');
+  renderHp();teamRender();
+}
+function equipTeamHero(k){
+  G.cls=k==='support'?'sword':k;
+  wrenMode(k==='bow');
+  if(k==='bow'){
+    Object.assign(WEAP.bow,WK.B.bow);
+    P.slots=TEAM.slots.bow.slice();
+    U.snipe=Math.max(U.snipe||0,1);
+    U.snare=Math.max(U.snare||0,1);
+  }else if(k==='support'){
+    P.slots=TEAM.slots.support.slice();
+    U.flag=Math.max(U.flag||0,1);
+    U.aegis=Math.max(U.aegis||0,1);
+  }else{
+    P.slots=TEAM.slots.sword.slice();
+  }
+  hero.setPalette(skinOf(k));
+  setWeapon(G.cls);
+  teamKael(k==='sword');
+  renderActs();
+  if(k==='support'){
+    setKnight(false);setScout(false);sword.visible=false;backSword.visible=false;
+  }
+  battleWarden.show(k==='support');
+}
+// The global double-tap guard suppresses synthetic clicks after rapid touch taps.
+teamEl.addEventListener('touchend',e=>{
+  const b=e.target.closest('button');
+  if(!b||b.disabled)return;
+  e.preventDefault();
+  teamSwitch(b.dataset.team);
+},{passive:false});
+teamEl.addEventListener('click',e=>{const b=e.target.closest('button');if(b)teamSwitch(b.dataset.team)});skillEl.addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(b){e.preventDefault();supportCast(b.dataset.support)}});
+addEventListener('keydown',e=>{
+  if(G.title||G.paused||e.repeat||e.metaKey||e.ctrlKey)return;
+  const k={Digit1:'sword',Digit2:'bow',Digit3:'support'}[e.code];
+  if(k)teamSwitch(k);
+},true);
+function teamTick(dt,raw){
+  if(G.title){TEAM.pending=null;return}
+  TEAM.swapCD=Math.max(0,TEAM.swapCD-raw);
+  const req=TEAM.pending;
+  if(req){
+    req.time-=raw;
+    if(req.run!==G.runId||req.time<=0||!P.alive||G.demo||TEAM.members[req.hero].hp<=0){
+      TEAM.pending=null;
+    }else if(!swapBlocked()){
+      teamSwitch(req.hero);
+    }
+  }
+  if(TEAM.swapAnim>0){
+    TEAM.swapAnim=Math.max(0,TEAM.swapAnim-raw);
+    hero.g.scale.setScalar(1-.1*Math.pow(TEAM.swapAnim/SWAP_ANIM,2));
+  }
+  const current=TEAM.members[TEAM.active];
+  current.hp=P.hp;current.max=P.max;current.charge=P.charge;
+  solTick(dt,raw);
+  teamRender();
+}
+function teamShield(){return TEAM.enabled?TEAM.members[TEAM.active].guard:0}
+function teamAbsorb(dmg){
+  const member=TEAM.members[TEAM.active],used=Math.min(teamShield(),dmg);
+  if(used){member.guard-=used;renderHp()}
+  return dmg-used;
+}
+function teamBegin(k){
+  TEAM.enabled=G.mode==='story'||G.mode==='survival';
+  TEAM.active=k;TEAM.slots={sword:KAEL_SKILLS.slice(),bow:['snipe','snare'],support:['flag','aegis']};TEAM.pending=null;TEAM.swapCD=TEAM.swapAnim=0;
+  wrClear();clearSnares();solReset();
+  for(const [id,m] of Object.entries(TEAM.members)){
+    const base=id===k&&k!=='support'?P.max:TEAM_BASE[id];
+    m.max=Math.round(base*(TEAM.enabled?1.10:1));m.hp=m.max;m.charge=0;m.guard=0;
+  }
+  const member=TEAM.members[k];
+  P.max=member.max;P.hp=member.hp;member.charge=P.charge;
+  hpGhost=P.hp;hpGhostWait=0;
+  if(TEAM.enabled&&!WK[WRKIT])equipTeamHero(k);
+  renderHp();teamRender();
+}
+let teamStarting=false;
+const teamReset=reset;
+reset=function(quiet){
+  const k=TEAM.active;
+  teamReset.apply(this,arguments);
+  if(quiet){
+    TEAM.enabled=false;TEAM.pending=null;
+    for(const m of Object.values(TEAM.members))m.guard=0;
+    solReset();renderHp();
+  }else if(TEAM.enabled&&!teamStarting)teamBegin(k);
+};
+const teamStart=startGame;
+startGame=function(){
+  const k=G.cls;
+  if(k==='support')G.cls='sword';
+  teamStarting=true;
+  try{teamStart.apply(this,arguments)}finally{teamStarting=false}
+  teamBegin(k);
+};
+if(new URLSearchParams(location.search).has('review'))window.gemReview={go(id){if(!G.title){enterMenus();SCR.go('lobby')}if(id==='arena'){SCR.go('modes');startSurvival();return}screenWash(()=>{if(id==='chars')showClass('modes');else if(id==='story')openStory();else SCR.go(id)})}};

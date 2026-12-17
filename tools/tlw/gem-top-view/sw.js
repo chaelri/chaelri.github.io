@@ -1,0 +1,167 @@
+// sw.js — Gem Arena offline-first shell (same aggressive pattern as devo).
+//   - Every SW update gets a brand-new shell cache (Date.now() in the id), skips waiting
+//     and claims open tabs at once; old shell caches are deleted on activate.
+//   - App shell (index.html, gem-chibi.js, manifest, icons): network first, no-store,
+//     but give up after NET_TIMEOUT_MS and serve the cached copy.
+//   - three.js + addons (jsdelivr) and Google Fonts: cache first, refreshed in the background.
+//   - Sound effects: cache first, never revalidated (bump SFX_CACHE if they change).
+
+// One fixed shell cache. (A Date.now() name made a new cache every time the browser restarted the worker,
+// and caches.match() then served the OLDEST copy on a slow network - a stale, crashing build.)
+// Bump SW_VERSION on any change to this file; network-first keeps the shell itself fresh.
+const SW_VERSION = 31;
+const SHELL_CACHE = "gem-arena-shell";
+const CDN_CACHE = "gem-arena-cdn-v1";
+const SFX_CACHE = "gem-arena-sfx-v1";
+const KEEP = new Set([CDN_CACHE, SFX_CACHE]);
+const NET_TIMEOUT_MS = 6000; // the game page is big; give a slow connection more time before falling back
+const WEAK_WINDOW_MS = 30000;
+let weakUntil = 0;
+
+const CORE_ASSETS = [
+  "./",
+  "./index.html",
+  "./gem-chibi.js",
+  "./gem-chibi.js?v=bloom2",
+  "./meta/save.js?v=4",
+  "./meta/economy.js?v=1",
+  "./story/ch1.js?v=5",
+  "./js/core.js?v=7",
+  "./js/bosslab.js?v=1",
+  "./js/victory.js?v=10",
+  "./js/balert.js?v=3",
+  "./js/zoo.js?v=1",
+  "./js/finisher.js?v=6",
+  "./js/xray.js?v=3",
+  "./js/world.js?v=12",
+  "./js/warden.js?v=2",
+  "./js/hero.js?v=7",
+  "./js/enemies.js?v=16",
+  "./js/combat.js?v=25",
+  "./js/moves.js?v=4",
+  "./js/skills.js?v=16",
+  "./js/game.js?v=16",
+  "./js/story.js?v=35",
+  "./js/update.js?v=40",
+  "./js/team.js?v=10",
+  "./js/app.js?v=19",
+  "./js/route.js?v=28",
+  "./js/academy.js?v=7",
+  "./js/cutscene.js?v=8",
+  "./js/camera.js?v=12",
+  "./js/title.js?v=1",
+  "./js/sol.js?v=1",
+  "./js/main.js?v=14",
+  "./js/kael.js?v=65",
+  "./js/wren.js?v=5",
+  "./manifest.json",
+  "./icons/icon-192.png",
+  "./icons/icon-512.png",
+  "./icons/icon-maskable-512.png",
+  "./icons/apple-touch-icon.png",
+  "./icons/favicon.svg",
+];
+const CDN_ASSETS = [
+  "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/EffectComposer.js",
+  "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/OutputPass.js",
+  "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/RenderPass.js",
+  "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/UnrealBloomPass.js",
+  "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/BokehPass.js",
+  "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/MaskPass.js",
+  "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/Pass.js",
+  "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/ShaderPass.js",
+  "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/shaders/BokehShader.js",
+  "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/shaders/CopyShader.js",
+  "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/shaders/LuminosityHighPassShader.js",
+  "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/shaders/OutputShader.js",
+  "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/utils/BufferGeometryUtils.js",
+  "https://fonts.googleapis.com/css2?family=Fredoka:wght@300..700&display=swap",
+];
+const CDN_HOSTS = new Set(["cdn.jsdelivr.net", "fonts.googleapis.com", "fonts.gstatic.com"]);
+
+self.addEventListener("install", (event) => {
+  self.skipWaiting();
+  event.waitUntil((async () => {
+    const shell = await caches.open(SHELL_CACHE);
+    // one by one, not addAll: a single 404 must not fail the whole install
+    await Promise.allSettled(CORE_ASSETS.map(async (url) => {
+      const res = await fetch(new Request(url, { cache: "no-store" }));
+      if (!res.ok) throw new Error(`${url} → ${res.status}`);
+      await shell.put(url, res);
+    }));
+    const cdn = await caches.open(CDN_CACHE);
+    await Promise.allSettled(CDN_ASSETS.map(async (url) => {
+      if (await cdn.match(url)) return;
+      const res = await fetch(url);
+      if (res.ok || res.type === "opaque") await cdn.put(url, res);
+    }));
+  })());
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter((k) => k !== SHELL_CACHE && !KEEP.has(k)).map((k) => caches.delete(k))); // also clears the old gem-arena-ga-* piles
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener("fetch", (event) => {
+  const req = event.request;
+  if (req.method !== "GET") return;
+  const url = new URL(req.url);
+
+  if (url.origin !== self.location.origin) {
+    if (CDN_HOSTS.has(url.hostname)) event.respondWith(cacheFirst(req, CDN_CACHE, true));
+    return;
+  }
+  if (url.pathname.includes("/sfx/")) { event.respondWith(cacheFirst(req, SFX_CACHE, false)); return; }
+
+  if (req.mode === "navigate") {
+    event.respondWith(networkWithTimeout(event, req, "./index.html")
+      .then((res) => res || new Response("Offline", { status: 503, statusText: "Offline" })));
+    return;
+  }
+  event.respondWith(networkWithTimeout(event, req)
+    .then((res) => res || new Response("Offline and not cached", { status: 504, statusText: "Gateway Timeout" })));
+});
+
+async function cacheFirst(req, cacheName, refresh) {
+  const cache = await caches.open(cacheName);
+  const hit = await cache.match(req, { ignoreVary: true });
+  if (hit && !refresh) return hit;
+  const update = fetch(req).then((res) => {
+    if (res.ok || res.type === "opaque") cache.put(req, res.clone());
+    return res;
+  }).catch(() => null);
+  if (hit) return hit;
+  return (await update) || new Response("Offline and not cached", { status: 504, statusText: "Gateway Timeout" });
+}
+
+function networkWithTimeout(event, req, fallbackUrl) {
+  const network = fetch(req, { cache: "no-store" }).then(async (res) => {
+    if (res.ok) { const cache = await caches.open(SHELL_CACHE); await cache.put(fallbackUrl || req, res.clone()); }
+    return res;
+  });
+  event.waitUntil(network.catch(() => {}));
+  const fromCache = async () => {
+    const shell = await caches.open(SHELL_CACHE); // only our one shell cache, never an old leftover
+    return (await shell.match(req, { ignoreSearch: req.mode === "navigate" })) ||
+      (fallbackUrl && ((await shell.match(fallbackUrl)) || (await shell.match("./")))) || null;
+  };
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (res) => { if (!settled && res) { settled = true; resolve(res); } };
+    const timer = setTimeout(async () => {
+      const cached = await fromCache();
+      if (cached) { weakUntil = Date.now() + WEAK_WINDOW_MS; finish(cached); }
+    }, Date.now() < weakUntil ? 0 : NET_TIMEOUT_MS);
+    network.then((res) => { clearTimeout(timer); if (!settled) weakUntil = 0; finish(res); })
+      .catch(async () => {
+        clearTimeout(timer); weakUntil = Date.now() + WEAK_WINDOW_MS;
+        const cached = await fromCache();
+        if (cached) finish(cached); else if (!settled) { settled = true; resolve(null); }
+      });
+  });
+}
