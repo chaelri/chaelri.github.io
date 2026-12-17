@@ -353,7 +353,7 @@ function step(dt,t,raw=dt){teamTick(dt,raw);if(G.demo)demoTick(dt);if(KAEL)kaelT
       if(Math.random()<dt*6){const a=rnd(0,6.28),d=Math.random()*h.r;trail(h.x+Math.sin(a)*d,rnd(.1,.6),h.z+Math.cos(a)*d,'water',.5,.8)}puddleTick(h,dt,out);
       if(h.t>=3){scene.remove(h.m);hazards=hazards.filter(o=>o!==h)}}}
   // ---- loot: xp gems fly to you, buffs tick ----
-  for(const o of [...xpOrbs]){o.t+=dt;if(o.t<.35){o.vy-=14*dt;o.x+=o.vx*dt;o.z+=o.vz*dt;o.y=Math.max(.3,o.y+o.vy*dt)}else if(APP&&!o.pull&&!(o.pull=Math.hypot(P.x-o.x,P.z-o.z)<2.8+1.2*U.magnet)){o.y=.45+Math.sin(o.t*4)*.08}else{if(APP)o.t=Math.min(o.t,1.2);const dx=P.x-o.x,dz=P.z-o.z,d=Math.hypot(dx,dz)||1,sp=Math.min(d,(8+o.t*20)*dt);o.x+=dx/d*sp;o.z+=dz/d*sp;o.y+=(1.2-o.y)*Math.min(1,dt*6);
+  for(const o of [...xpOrbs]){o.t+=dt;if(o.t<.35){o.vy-=14*dt;o.x+=o.vx*dt;o.z+=o.vz*dt;o.y=Math.max(.3,o.y+o.vy*dt)}else if(APP&&!o.pull&&!(o.pull=Math.hypot(P.x-o.x,P.z-o.z)<1.6+.25*P.lv+1.2*U.magnet)){o.y=.45+Math.sin(o.t*4)*.08}else{if(APP)o.t=Math.min(o.t,1.2);const dx=P.x-o.x,dz=P.z-o.z,d=Math.hypot(dx,dz)||1,sp=Math.min(d,(8+o.t*20)*dt);o.x+=dx/d*sp;o.z+=dz/d*sp;o.y+=(1.2-o.y)*Math.min(1,dt*6);
       if(d<.6&&P.alive){scene.remove(o.m);xpOrbs=xpOrbs.filter(q=>q!==o);gainXp(o.v||1);trail(P.x,1.4,P.z,'fire',.25,.9);if(APP)xpPing();else tone({f:1200+rnd(0,400),dur:.08,vol:.05});continue}}
     o.m.position.set(o.x,o.y,o.z);o.m.rotation.y+=dt*6}
   if(P.buff){P.buff.t-=dt;if(P.buff.t<=0)P.buff=null}
