@@ -1,5 +1,3 @@
-/* ---- every difficulty number lives here (tuned with a bot, see knowledge in the commit message) ---- */
-window.TUNE=Object.assign({hp0:1.8,hpW:0.1,hpG:1.1,dm0:1,dmW:0.1,sp0:0.85,spW:0.06,spCap:1.7,cap0:10,capW:8,capMax:70,sp0s:0.34,spw:0.02,spMin:0.12,touch:0.9,boss:[1,1.6,2.3,3.2,4.4],bossDm:1.3,bossHp:[8000,16000,28000,42000,60000],hdmg:14,hcd:0.42,hg:0},(()=>{try{return JSON.parse(new URLSearchParams(location.search).get('tune')||'{}')}catch(e){return {}}})());
 /* tlw: complete top view. Straight-down camera that follows the hero; screen-up = the direction the hero's controls call "forward". */
 (function(){
   const q=new URLSearchParams(location.search),HM=parseFloat(q.get('h'))||1.0;
@@ -8,7 +6,7 @@ window.TUNE=Object.assign({hp0:1.8,hpW:0.1,hpG:1.1,dm0:1,dmW:0.1,sp0:0.85,spW:0.
     base(dt);
     if(window.__tlwTick)window.__tlwTick(dt);
     if(G.title||CTS.on)return;
-    const H=(VW()<VH()?58*HM:camDist()*HM),x=camT.x,z=camT.z;
+    const H=(VW()<VH()?58*HM:camDist()*HM)*(window.__zoomK||1),x=camT.x,z=camT.z;
     camera.up.set(-Math.sin(YAW),0,-Math.cos(YAW));
     camera.position.set(x,H,z);
     camera.lookAt(x,0,z);
