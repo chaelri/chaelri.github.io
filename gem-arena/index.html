@@ -459,7 +459,7 @@ body.titling #roll,body.titling #nova,body.titling #acts{display:none!important}
 #supportSkills button:disabled{background:#271c2d;color:#d6c5dc}
 #supportSkills button:disabled svg{stroke:#bda6c3}
 #supportSkills button:focus-visible{outline:2px solid #fff3db;outline-offset:2px}
-@media(max-width:760px){#teamSwitch{right:8px;top:16%;gap:4px}#teamSwitch button{min-width:0;padding:4px 6px 6px 8px;gap:4px;font-size:12px;min-height:42px}#teamSwitch b{display:none}#teamSwitch .av{width:32px;height:32px}}
+@media(max-width:760px){#teamSwitch{right:calc(10px + var(--sa-r,0px));top:176px;gap:6px}#teamSwitch button{min-width:72px;padding:4px 8px 6px 10px;gap:6px;font-size:13px;min-height:44px}#teamSwitch b{display:none}#teamSwitch .av{width:32px;height:32px}}
 @media(pointer:coarse),(max-width:760px){#supportSkills span{display:none}#supportSkills button{min-width:48px}}
 
 
@@ -491,6 +491,10 @@ body.titling #wvB,body.titling #wvL{display:none}
   #skills{left:calc(16px + var(--sa-l))!important}
   #pz{right:calc(64px + var(--sa-r))!important}#snd{right:calc(12px + var(--sa-r))!important}#stB{right:calc(116px + var(--sa-r))!important}
   #roll{right:calc(16px + var(--sa-r))!important}#nova{right:calc(108px + var(--sa-r))!important}#acts{right:calc(16px + var(--sa-r))!important}
+  #mm{right:calc(10px + var(--sa-r))!important}
+  #teamSwitch{top:58px!important;left:calc(12px + var(--sa-l))!important;right:auto!important;flex-direction:row!important;gap:6px!important}
+  #teamSwitch button{min-width:68px!important;min-height:44px!important;padding:4px 6px 6px 8px!important;gap:4px!important;font-size:13px!important}
+  #teamSwitch b{display:none!important}#teamSwitch .av{width:32px!important;height:32px!important}
   #cards{width:min(600px,calc(100cqw - 48px - var(--sa-l) - var(--sa-r)));gap:12px}
   .card2,.panel,#over .card,#settings .card,#pause .card{border-radius:28px} /* phone landscape: compact cards need a smaller squircle radius */
   #cards button{padding:14px 18px;gap:4px}#cards .card2 b{font-size:15px;padding-right:20px}#cards .card2 span{font-size:12px;line-height:1.35}#cards .card2 i{font-size:12px}#cards .card2 kbd{display:none}
