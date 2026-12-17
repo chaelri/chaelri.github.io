@@ -8,13 +8,17 @@ const STAND={hd:0,k0:0,k1:0,l0:-.06,l1:.1,w:.14,sy:0,sx:0,hy:0,ry:0,y:0};
 const OFF={...STAND,...CUT.low,bx:.12,bz:-.42,fx:-.22,sx:.05};
 MV_T.vicWalk=TL([[0,{}],[.4,{},'s'],[1.05,{...STAND,ax:-1.15,az:.25,ex:-.9,wx:.5,bx:.1,bz:-.3,fx:-.3,sy:.35},'s'],[1.2,{ax:-1.9,az:1,ex:-.35,wx:0,sy:.75},'o'],[1.45,{ax:-.25,az:-.55,ex:-.1,wx:1.3,sy:-.55,hd:.14,k0:.4,k1:.35,l0:-.2,l1:.15},'i'],
   [2.3,OFF,'s'],[4.9,{}],[5.7,{sy:-1,hy:-.3,sx:-.04},'s'],[8,{sy:-.95}]]);MOVES.vicWalk={len:999};
+MV_T.vicBow=TL([[0,{}],[.45,{...STAND,bx:-1.3,bz:-.15,fx:-.2,ax:-.9,az:-.2,ex:-.4,sy:.25},'s'],[1.15,{...STAND,bx:-2.3,bz:-.45,fx:-1.1,ax:-.2,az:.18,ex:-.25,sy:.2,sx:-.04},'o'],[1.55,{...STAND,bx:.1,bz:-.3,fx:-.2,ax:.12,az:.2,ex:-.18,sy:0,sx:.03},'s'],
+  [2.1,{...STAND,bx:.12,bz:-.28,fx:-.22,ax:.12,az:.22,ex:-.2,sx:.05},'s'],[4.9,{}],[5.7,{sy:-.95,hy:-.28,sx:-.03},'s'],[8,{sy:-.9}]]);MOVES.vicBow={len:999};
+MV_T.vicSol=TL([[0,{}],[.45,{...STAND,ax:-1.2,az:.25,ex:-.5,bx:.1,bz:-.3,fx:-.2,sy:.18},'s'],[1.15,{...STAND,ax:-2.25,az:.2,ex:-.25,bx:-.2,bz:-.35,fx:-.3,sx:-.06,sy:.1},'o'],[1.65,{...STAND,ax:-.95,az:.28,ex:-.55,bx:.1,bz:-.28,fx:-.2,sx:.03,sy:0},'s'],
+  [2.1,{...STAND,ax:-.92,az:.28,ex:-.55,bx:.12,bz:-.28,fx:-.2,sx:.05},'s'],[4.9,{}],[5.7,{sy:-.92,hy:-.26,sx:-.03},'s'],[8,{sy:-.88}]]);MOVES.vicSol={len:999};
 const VWALK=[2.1,4.9,1.25]; // from s, to s, units a second
 /* where the camera ends up: angle from his facing (a bit past straight behind), distance, height, look height, lens; dip is the low point of the move */
 const VCAM={rel:Math.PI+.35,r:8.2,h:2.1,ly:1.35,fov:32,dip:{r:-2,h:-1.1,fov:-3},dur:4.4};
 const smooth=k=>{k=clamp(k);return k*k*k*(k*(k*6-15)+10)};
 const vicAt=(fn,s)=>VIC.timers.push(setTimeout(fn,s*1000));
 function vicClear(){VIC.timers.forEach(clearTimeout);VIC.timers=[];if(!VIC.on&&!VIC.el)return;VIC.on=false;if(VIC.el){VIC.el.remove();VIC.el=null}
-  document.body.classList.remove('vic');$('lbox').classList.remove('on');if(P.mv&&P.mv.k==='vicWalk')P.mv=null;P.lockT=0}
+  document.body.classList.remove('vic');$('lbox').classList.remove('on');if(P.mv&&MOVES[P.mv.k]&&P.mv.k.startsWith('vic'))P.mv=null;P.lockT=0}
 /* the stage is banked the moment it is won, so leaving early loses nothing */
 function vicBank(){const st=SS.st,res=SS.res,prev=doneOf(st.id);res.first=!(prev&&prev.n);res.rw=storyReward(st,res,prev);res.gain=grant(SV.s,res.rw.shards,'story '+st.id,G.runId,Date.now());
   recordStage(SV.s,st.id,st,res);const i=stIdx(st.id);if(STAGES[i+1]){SS.sel=i+1;SV.s.story.cur=STAGES[i+1].id}persist();renderWallet()}
@@ -35,15 +39,26 @@ function vicStart(){ // just after the lethal blow: everything starts from exact
   VIC.on=true;VIC.leaving=false;VIC.t0=performance.now();VIC.last=VIC.t0;VIC.cue={};P.lockT=999;P.poseT=0;P.atkT=-1;if(typeof KA!=='undefined')KA.ult=null;vicBank();
   VIC.face=P.face;const dx=camera.position.x-P.x,dz=camera.position.z-P.z,lk=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion),d=Math.hypot(dx,dz);
   VIC.c0={ang:Math.atan2(dx,dz),r:d,h:camera.position.y,fov:camera.fov,look:camera.position.clone().addScaledVector(lk,d/Math.max(.3,Math.hypot(lk.x,lk.z)))};
-  P.mv={k:'vicWalk',t:0,dx:Math.sin(VIC.face),dz:Math.cos(VIC.face),ev:{},set:new Set(),p0:poseRead(),lv:1,vx:0,vz:0,ox:P.x,oz:P.z};sword.visible=true;backSword.visible=false;
+  const role=typeof TEAM!=='undefined'&&TEAM.enabled?TEAM.active:(G.cls==='bow'?'bow':'sword');
+  VIC.role=role;const mvKey=role==='bow'?'vicBow':role==='support'?'vicSol':'vicWalk';
+  P.mv={k:mvKey,t:0,dx:Math.sin(VIC.face),dz:Math.cos(VIC.face),ev:{},set:new Set(),p0:poseRead(),lv:1,vx:0,vz:0,ox:P.x,oz:P.z};
+  sword.visible=role==='sword';backSword.visible=false;bow.visible=role==='bow';backBow.visible=false;
+  if(typeof battleWarden!=='undefined')battleWarden.pole.visible=role==='support';
   document.body.classList.add('vic');$('lbox').classList.add('on');if(RT_GATE)RT_GATE.visible=false;if(RT_OUT)RT_OUT.visible=false; /* no gate pane across the lens */
   vicAt(vicPanel,VCAM.dur*.72)}
 function vicCam(LK){
   if(!VIC.on)return;vicClean();const now=performance.now(),t=(now-VIC.t0)/1000,rdt=Math.min(.05,(now-VIC.last)/1000);VIC.last=now;
-  const c=VCAM,C=VIC.c0;if(P.mv&&P.mv.k==='vicWalk')P.mv.t=t; // the pose runs on real time, whatever the slow-mo is doing
+  const c=VCAM,C=VIC.c0;if(P.mv&&P.mv.k.startsWith('vic'))P.mv.t=t; // the pose runs on real time, whatever the slow-mo is doing
   const once=(k,when,fn)=>{if(t>=when&&!VIC.cue[k]){VIC.cue[k]=1;fn()}};
-  once('flick',1.2,()=>{sfx('swing');slashFx(false,.35,1.3,-1)});
-  if(t>1.2)applyEl('gem'); /* the fight is over: his chest and waist gems cool from fire back to their own pink (Kael's tick re-lights them every frame, so this runs after it) */
+  if(VIC.role==='bow'){
+    once('flick',1.15,()=>{sfx('swing');ringFx(P.x,P.z,0x35c9e2,.22,2.2,.35,.7)});
+    once('sheath',1.45,()=>{bow.visible=false;backBow.visible=true});
+  }else if(VIC.role==='support'){
+    once('flick',1.15,()=>{sfx('heal');if(typeof solPulse==='function')solPulse(P.x,P.z,0xf5c76b);ringFx(P.x,P.z,0xd8b4fe,.24,2.4,.4,.75)});
+  }else{
+    once('flick',1.2,()=>{sfx('swing');slashFx(false,.35,1.3,-1)});
+    if(t>1.2)applyEl('gem'); /* the fight is over: his chest and waist gems cool from fire back to their own pink (Kael's tick re-lights them every frame, so this runs after it) */
+  }
   once('bars',c.dur*.72,()=>$('lbox').classList.remove('on'));
   const w=VWALK;
   if(t>w[0]&&t<w[1]+.4){const g=smooth((t-w[0])/.6)*(1-smooth((t-w[1])/.4)),ph=(t-w[0])*6.4,o={x:P.x+Math.sin(VIC.face)*w[2]*g*rdt,z:P.z+Math.cos(VIC.face)*w[2]*g*rdt};navClamp(o,.8);P.x=o.x;P.z=o.z;hero.g.position.x=P.x;hero.g.position.z=P.z;

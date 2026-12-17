@@ -195,7 +195,7 @@ function solImpact(action){
   }else solStrike(action);
 }
 function solPose(dt,raw,t,moving){
-  if(!solActive())return;
+  if(!solActive()||(typeof VIC!=='undefined'&&VIC.on))return;
   if(P.hurtT>0||P.roll>0||!P.alive){
     if(SOL.action){SOL.action=null;battleWarden.pole.visible=true}
     battleWarden.animate(t,moving);

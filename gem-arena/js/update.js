@@ -149,7 +149,7 @@ function step(dt,t,raw=dt){teamTick(dt,raw);if(G.demo)demoTick(dt);if(KAEL)kaelT
       else setString(0);
     }
   }else setString(0);
-  {if(P.weapon==='bow')P.combatT=best?.6:Math.max(0,(P.combatT||0)-raw);const idleNow=P.alive&&!moving&&P.roll<=0&&P.atkT<0&&!P.mv&&!(P.xT>0||P.dashT>0||P.whirlT>0||P.quakeT>0||P.spinT>0||P.novaT>0||P.stormT>0||P.combatT>0);
+  if(!(typeof VIC!=='undefined'&&VIC.on)){if(P.weapon==='bow')P.combatT=best?.6:Math.max(0,(P.combatT||0)-raw);const idleNow=P.alive&&!moving&&P.roll<=0&&P.atkT<0&&!P.mv&&!(P.xT>0||P.dashT>0||P.whirlT>0||P.quakeT>0||P.spinT>0||P.novaT>0||P.stormT>0||P.combatT>0);
     P.idleT=idleNow?(P.idleT||0)+raw:0;const k=clamp((P.idleT-.5)/.45),sh=k>=.5; // standing still and not fighting: reach over the shoulder, weapon goes on the back
     if(k>0&&k<1&&P.alive){const w=Math.sin(Math.PI*k),L=(o,x,z)=>{o.rotation.x+=(x-o.rotation.x)*w;o.rotation.z+=(z-o.rotation.z)*w};
       if(P.weapon==='sword'){L(armR,-2.5,.55);L(elR,-1.3,0);const sr=sword.userData.r;sr.rotation.x+=(2.8-sr.rotation.x)*w;neck.rotation.y+=.25*w}
