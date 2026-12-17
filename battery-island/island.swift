@@ -1497,7 +1497,7 @@ func phoneSound(_ name: String, _ source: String) -> Data? {
 }
 
 // Claude's text split into paragraphs, tables, fenced code and quotes (drafts to send).
-enum Piece { case text(String), table([[String]]), code(String), quote(String) }
+enum Piece { case text(String), table([[String]]), code(String), quote(String), rule }
 func pieces(_ text: String) -> [Piece] {
     var out: [Piece] = [], plain: [String] = [], table: [[String]] = [], code: [String]? = nil, quote: [String] = []
     func flushQuote() {
@@ -1524,6 +1524,9 @@ func pieces(_ text: String) -> [Piece] {
             else { flushPlain(); flushTable(); code = [] }
         } else if code != nil {
             code!.append(line)
+        } else if t.count >= 3 && Set(t).count == 1 && (t.first == "-" || t.first == "*" || t.first == "_") {
+            flushPlain(); flushTable()
+            out.append(.rule)
         } else if t.hasPrefix("|") && t.hasSuffix("|") && t.count > 1 {
             flushPlain()
             let cells = t.dropFirst().dropLast().replacingOccurrences(of: "\\|", with: "\u{1}").components(separatedBy: "|")
@@ -1637,6 +1640,8 @@ struct ClaudeText: View {
                         }
                         .padding(12)
                         .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.white.opacity(0.06)))
+                    case .rule:
+                        Divider().overlay(.white.opacity(0.18)).padding(.vertical, 2)
                     }
                 }
             }
