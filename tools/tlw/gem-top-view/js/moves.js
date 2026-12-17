@@ -21,7 +21,7 @@ for(const[k,c]of Object.entries({nova:3,roll:3,crit:10,speed:12,move:8,magnet:5,
 const CLS_ONLY={arc:'sword',spin:'sword',multi:'bow',pierce:'bow',eagle:'bow',leap:'bow'};
 const clsOf=k=>CLS_ONLY[k]||(UPS[k][4]===1?'sword':UPS[k][4]===2?'bow':null);
 function renderXp(){$('lvN').textContent=P.lv;$('lvB').style.setProperty('--x',P.xp/P.need);$('lvT').textContent='lv '+P.lv;$('xpT').textContent=`${P.xp} / ${P.need}`;$('xpFill').style.width=(P.xp/P.need*100)+'%'} // gold xp line under the HP bar
-function gainXp(n){if(G.demo)return;const lv0=P.lv;P.xp+=n;while(P.xp>=P.need){P.xp-=P.need;P.lv++;P.need=APP?Math.round(14+P.lv*11):Math.round(4+P.lv*2.2);G.pendingLv++}renderXp();
+function gainXp(n){if(G.demo)return;const lv0=P.lv;P.xp+=n;while(P.xp>=P.need){P.xp-=P.need;P.lv++;P.need=APP?Math.round(8+P.lv*4.5):Math.round(4+P.lv*2.2);G.pendingLv++}renderXp();
   
   if(P.lv>lv0){levelFx();applyEvolve(P.lv);if(!G.paused&&P.alive)setTimeout(openLevel,900)}}
 // character evolves: crown at lv5, shoulder crystals at lv8, gold aura at lv12

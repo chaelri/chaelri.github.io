@@ -40,19 +40,21 @@ if(window.APP){
     {w:26,wt:2,ty:'caster',el:'fire'}];
   window.tierPick=function(){const p=POOL.filter(t=>G.wave>=t.w);let s=0;for(const t of p)s+=t.wt;let r=Math.random()*s;for(const t of p){r-=t.wt;if(r<=0)return t}return p[0]};
   /* every monster shows its health bar; in a straight-down view "above" is screen-up, so the bar sits on the monster's screen-up side */
+  /* vivid colours that separate from the olive grass */
+  const V={nature:{shard:['#c8ff4a','#2f8a0c'],bouncer:['#9bff6a','#1f7a2a']},water:{shard:['#44dcff','#0a58b8'],bouncer:['#6fa0ff','#2a3fc0']},fire:{shard:['#ff6a2e','#a01010'],bouncer:['#ff4a6a','#9a1030']}};
+  for(const el in V)for(const ty in V[el])ECOL[el][ty]=V[el][ty];
+  const GLOWTEX=(()=>{const cv=document.createElement('canvas');cv.width=cv.height=128;const x=cv.getContext('2d'),g=x.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'rgba(255,255,255,.9)');g.addColorStop(.35,'rgba(255,255,255,.45)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,128,128);return new THREE.CanvasTexture(cv)})();
   const sp=spawnEnemy;
   spawnEnemy=function(...a){const n=enemies.length,r=sp.apply(this,a),e=enemies[enemies.length-1];
     if(enemies.length>n&&e&&e.bar&&!e.T.boss){
       if(e.bar.children[0])e.bar.children[0].visible=true;
-      /* visibility: a bigger body, a dark pad and a white ring under every monster so it pops off the grass */
-      const K=1.55,R=e.T.r*1.5*K;
+      /* visibility: bigger body + vivid colour (no ring, no pad, no glow) */
+      const K=1.7,R=e.T.r*2.4*K;
       if(e.bm)e.bm.scale.multiplyScalar(K);
-      const pad=new THREE.Mesh(new THREE.CircleGeometry(R,28),new THREE.MeshBasicMaterial({color:0x1a1208,transparent:true,opacity:.45,depthWrite:false}));
-      const ring=new THREE.Mesh(new THREE.RingGeometry(R*.86,R,28),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.95,depthWrite:false}));
-      for(const m of[pad,ring]){m.rotation.x=-Math.PI/2;m.position.y=.07;m.renderOrder=2;e.g.add(m)}
+      e.walk=Math.random()*6.28;
       e.bar.scale.setScalar(e.mini?.8:1);
       const off=e.T.size*(e.mini?.75:1)*K*.8+.5;
       e.bar.position.x-=Math.sin(YAW)*off;e.bar.position.z-=Math.cos(YAW)*off}
     return r};
-  const tb=teamBegin;teamBegin=function(k){tb(k);P.need=25;renderXp()};
+  const tb=teamBegin;teamBegin=function(k){tb(k);P.need=10;renderXp()};
 }

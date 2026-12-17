@@ -57,7 +57,6 @@ if(Q.has('app')){
   function dropGem(e,v){
     if(xpOrbs.length>=60){let far=0,fd=-1;xpOrbs.forEach((o,i)=>{const d=(o.x-P.x)**2+(o.z-P.z)**2;if(d>fd){fd=d;far=i}});const o=xpOrbs.splice(far,1)[0];scene.remove(o.m);v+=o.v||1}
     spawnXpOrb(e.x,e.z);const o=xpOrbs[xpOrbs.length-1],c=ECOL[e.el][e.type];o.v=v;
-    o.m.add(glow(c[0]));
     o.m.material=MATS[c[0]+c[1]]||(MATS[c[0]+c[1]]=gemMat(c[0],c[1],1.5));o.m.scale.setScalar(Math.min(3.6,1.9+Math.sqrt(v)*.4));
   }
   let ping=0,pingAt=0;

@@ -59,7 +59,7 @@ function step(dt,t,raw=dt){teamTick(dt,raw);if(G.demo)demoTick(dt);if(KAEL)kaelT
   if(G.event){G.event.t-=dt;if(G.event.t<=0)G.event=null}
   if(P.alive&&!G.demo){G.spawnT-=dt;if(G.spawnT<=0){G.spawnT=APP?.45:Math.max(.3,.8-G.wave*.02);const cap=G.mode==='story'||G.boss||G.wsp>=G.wq?0:Math.min(APP?10+3*G.wave:5+Math.floor(G.wave/3),APP?46:10,enemies.length+G.wq-G.wsp); // boss fight: nothing else spawns // fewer, tankier enemies mid/late
     let n=enemies.length<cap?(APP?Math.min(1+(Math.random()<.3?1:0),cap-enemies.length):1+(Math.random()<.5?1:0)):0;// story never trickles: storyPlace puts down each section's authored monsters
-    for(let i=0;i<n;i++){let x=0,z=0;for(let k=0;k<12;k++){if(APP){const q=rnd(0,6.28),d=rnd(14,22);x=clamp(P.x+Math.sin(q)*d,-ARENA+2,ARENA-2);z=clamp(P.z+Math.cos(q)*d,-ARENA+2,ARENA-2)}else{x=rnd(-1,1)*(ARENA-2);z=rnd(-1,1)*(ARENA-2)}if(Math.hypot(x-P.x,z-P.z)>8)break}
+    for(let i=0;i<n;i++){let x=0,z=0;for(let k=0;k<12;k++){if(APP){const q=rnd(0,6.28),d=rnd(10,15);x=clamp(P.x+Math.sin(q)*d,-ARENA+2,ARENA-2);z=clamp(P.z+Math.cos(q)*d,-ARENA+2,ARENA-2)}else{x=rnd(-1,1)*(ARENA-2);z=rnd(-1,1)*(ARENA-2)}if(Math.hypot(x-P.x,z-P.z)>8)break}
       const TP=APP?tierPick():null,r=Math.random(),ty=TP?TP.ty:G.wave>=2&&r<.1+G.wave*.025?'golem':G.wave>=2&&r<.28?'spitter':G.wave>=3&&r<.38?'ram':G.wave>=3&&r<.46?'mage':G.wave>=4&&r<.56?'caster':r<.66?'bouncer':'shard';
       const fast=(ty==='shard'||ty==='bouncer')&&G.wave>=(APP?9:2)&&Math.random()<Math.min(.22,.06+.02*G.wave); // darts: fast, fragile, white-hot
       if(fast&&G.wave>=5&&Math.random()<.2){const el=ELS[Math.floor(Math.random()*3)];for(let j=0;j<3&&G.wsp<G.wq;j++){spawnEnemy('shard',clamp(x+rnd(-1.5,1.5),-ARENA+2,ARENA-2),clamp(z+rnd(-1.5,1.5),-ARENA+2,ARENA-2),el,{fast:true});waveTag()}}
@@ -228,7 +228,11 @@ function step(dt,t,raw=dt){teamTick(dt,raw);if(G.demo)demoTick(dt);if(KAEL)kaelT
             if(al.length){e.cd=4;e.flash.value=.6;for(const a of al){const h=Math.round(a.max*.25);a.hp=Math.min(a.max,a.hp+h);a.ghost=Math.max(a.ghost,a.hp);boltFx(e,a,'nature');popNum(a.x,a.T.size*1.3+.7,a.z,'+'+h,'dot','#5fd3a5');ringFx(a.x,a.z,0x5fd3a5,.3,1.2*a.T.size,.3,.7)}sfx('spark')}else e.cd=1}}
         else if(T.tele){mv=d>8?T.speed*slow:d<5?-T.speed*.7*slow:0;if(d<T.reach&&e.cd<=0&&P.alive){e.state='wind';e.t=0;e.atk='tele';e.tele=teleMake(e,dx,dz);sfx('rumble')}}
         else if(T.ram){mv=d>9?T.speed*slow:d<4?-T.speed*.6*slow:0;if(d<T.reach&&e.cd<=0&&P.alive){const L=d||1;e.state='wind';e.t=0;e.atk='charge';e.cdx=dx/L;e.cdz=dz/L;e.face=Math.atan2(dx,dz);e.line=lineFx(e);sfx('rumble')}}
-        else if(APP&&(e.type==='shard'||e.type==='bouncer')){mv=T.speed*slow; /* survivors style: walk straight at the hero, hurt on touch, no waiting, circling or wind-up */
+        else if(APP&&(e.type==='shard'||e.type==='bouncer')){mv=T.speed*slow*(.85+.3*Math.sin(e.ph*2.2+(e.walk||0))); /* uneven stride */
+          {const wb=Math.sin(e.ph*2.6+(e.walk||0))*T.speed*.35*slow*dt/(d||1);e.x-=dz*wb;e.z+=dx*wb; /* a lazy weave instead of a ruler line */
+           for(const o of enemies){if(o===e||o.state==='spawn')continue;const ox=e.x-o.x,oz=e.z-o.z,od=Math.hypot(ox,oz),mn=(T.r+o.T.r)*1.3;if(od<mn&&od>.001){const pu=(mn-od)*3*dt/od;e.x+=ox*pu;e.z+=oz*pu}} /* no stacking */
+          if(!(e.stag>0)){e.body.position.y=Math.abs(Math.sin(e.ph*7+(e.walk||0)))*.16*T.size;e.body.rotation.x=-.22}} /* hop-walk, leaning in */
+          /* survivors style: walk straight at the hero, hurt on touch, no waiting, circling or wind-up */
           if(d<T.r+.6&&e.cd<=0&&P.alive){hurtPlayer(Math.round(T.dmg*e.dm),e.x,e.z,e.el);e.cd=.8}}
         else{const R=T.slam?T.reach:POUNCE,small=T.r<.8; /* shards and bouncers: slower to strike, and they take turns */
           if(e.cd>0){ // waiting for an opening: hold at arm's length and circle the hero instead of walking into him
