@@ -2,8 +2,17 @@
 
 const SOL_RALLY={duration:9,damage:1.20,haste:1.28,color:0xff485a};
 const SOL_HEAL={duration:6,initial:.23,tick:.05,shield:.08,color:0x75ff9a};
-const SOL_MOVES={basic:{hit:.21,length:.47},slash:{hit:.34,length:.83},flag:{hit:.52,length:1.08},ult:{hit:1.04,length:1.65}};
-const SOL={action:null,rally:0,heal:0,slashCD:0,nextPlus:0,nextHeal:0,hand:1,cine:null};
+const SOL_AEGIS={cd:6,shield:.12,maxShield:.35,range:4.6,color:0xd8b4fe};
+const SOL_MOVES={basic:{hit:.21,length:.47},aegis:{hit:.28,length:.68},flag:{hit:.52,length:1.08},ult:{hit:1.04,length:1.65}};
+UPS.flag=['rally flag','plant a banner that boosts team damage and speed',1,1,3,1];
+UPS.aegis=['prism ward','grant the team a shield, cleanse debuffs, and push enemies back',1,1,3,1];
+ACI.flag='<path d="M5 21V3m0 1c5-4 8 4 14 0v10c-6 4-9-4-14 0M3 21h12"/>';
+ACI.aegis='<path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3Z"/><path d="M12 8v6m-3-3h6"/>';
+ACD.flag=()=>SOL_RALLY.duration;
+ACD.aegis=()=>SOL_AEGIS.cd;
+CLS_ONLY.flag='support';
+CLS_ONLY.aegis='support';
+const SOL={action:null,rally:0,heal:0,aegisCD:0,nextPlus:0,nextHeal:0,hand:1,cine:null};
 const solMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const solPoint=new THREE.Vector3(),solView=new THREE.Vector3(),solLook=new THREE.Vector3();
 const solPlusShape=new THREE.Shape();
@@ -124,46 +133,59 @@ function solAction(kind,target){
     P.charge=0;
     P.inv=Math.max(P.inv,SOL_MOVES.ult.length);
     SOL.cine={time:0,face,x:P.x,z:P.z,allies:[]};
-  }else if(kind==='slash')SOL.slashCD=2.5;
+  }else if(kind==='aegis'){const cd=SOL_AEGIS.cd*CDM();SOL.aegisCD=cd;P.acd.aegis=cd;P.acdMax=P.acdMax||{};P.acdMax.aegis=cd}
   sfx(kind==='ult'?'levelUp':'swing');
 }
 function supportCast(kind){
   if(!solActive()||G.title||G.paused||!P.alive||P.hurtT>0||heroLocked())return;
-  if((kind==='flag'&&SOL.rally>0)||(kind==='slash'&&SOL.slashCD>0)||(kind==='ult'&&(P.charge<1||SOL.heal>0)))return;
+  if((kind==='flag'&&SOL.rally>0)||(kind==='aegis'&&SOL.aegisCD>0)||(kind==='ult'&&(P.charge<1||SOL.heal>0)))return;
   if(P.roll>0||skBusy()||(SOL.action&&SOL.action.kind!=='basic')){P.qk=kind==='ult'?'ULT':'sol:'+kind;return}
-  const tgt=P.tgt?.state!=='dead'?P.tgt:null;
-  solAction(kind,kind==='slash'?tgt:null);
+  solAction(kind,null);
   teamRender();
 }
 function solStrike(action){
-  const strong=action.kind==='slash',range=strong?4.4:2.8;
-  battleWarden.pole.localToWorld(solPoint.set(0,strong?1.08:.88,0));
-  streakFx(solPoint.x,solPoint.y,solPoint.z,action.face+action.hand*.29,strong?2.75:1.75,{life:.31,w:strong?.24:.14});
+  const range=2.8;
+  battleWarden.pole.localToWorld(solPoint.set(0,.88,0));
+  streakFx(solPoint.x,solPoint.y,solPoint.z,action.face+action.hand*.29,1.75,{life:.31,w:.14});
   const trail=fx.at(-1);
-  trail.mat.color.setHex(strong?0xbd86fb:0xffdea9);
+  trail.mat.color.setHex(0xffdea9);
   for(const e of [...enemies,...rocks]){
     if(e.state==='spawn'||e.state==='dead')continue;
     const dx=e.x-P.x,dz=e.z-P.z,d=Math.hypot(dx,dz);
     if(d>range+e.T.r||d>e.T.r+.45&&angDiff(action.face,Math.atan2(dx,dz))>1.30)continue;
-    if(e.isRock){hitRock(e,strong?32:15);continue}
-    if(strong&&!(e===G.boss&&G.bossIntro?.lair)){
-      e.stun=Math.max(e.stun||0,1.2);
-      if(e.state==='wind'||e.state==='dash'||e.state==='charge'){
-        e.state='recover';e.t=0;e.cd=Math.max(0,e.cd||0);
-        if(e.slamRing){scene.remove(e.slamRing);e.slamRing=null}
-        if(e.tele){scene.remove(e.tele.g);e.tele=null}
-      }
-    }
-    hitEnemy(e,strong?32:15,{x:P.x,z:P.z,kb:strong?12:3,el:'gem',kind:strong?'skill':'sword',basic:!strong});
+    if(e.isRock){hitRock(e,15);continue}
+    hitEnemy(e,15,{x:P.x,z:P.z,kb:3,el:'gem',kind:'sword',basic:true});
   }
+}
+function solAegis(){
+  P.burn=0;P.chill=0;P.inv=Math.max(P.inv,.35);
+  for(const member of Object.values(TEAM.members)){
+    if(member.hp<=0)continue;
+    const add=Math.round(member.max*SOL_AEGIS.shield),cap=Math.round(member.max*SOL_AEGIS.maxShield);
+    member.guard=Math.min(cap,(member.guard||0)+add);
+  }
+  ringFx(P.x,P.z,SOL_AEGIS.color,.3,SOL_AEGIS.range,.42,.92);
+  solPulse(P.x,P.z,SOL_AEGIS.color);
+  popNum(P.x,2.7,P.z,'ward!','dot','#e8c8ff');
+  for(const e of [...enemies,...rocks]){
+    if(e.state==='spawn'||e.state==='dead')continue;
+    const d=Math.hypot(e.x-P.x,e.z-P.z);
+    if(d>SOL_AEGIS.range+e.T.r)continue;
+    if(e.isRock){hitRock(e,18);continue}
+    if(!(e===G.boss&&G.bossIntro?.lair))e.stun=Math.max(e.stun||0,.6);
+    hitEnemy(e,18,{x:P.x,z:P.z,kb:14,el:'gem',kind:'skill',basic:false});
+  }
+  renderHp();sfx('freeze');
 }
 function solImpact(action){
   if(action.kind==='flag'){
     battleWarden.pole.localToWorld(solPoint.set(0,-.55,0));
     solGround.flag.position.set(solPoint.x,.55,solPoint.z);
-    SOL.rally=SOL_RALLY.duration;SOL.nextPlus=1.25;
+    SOL.rally=SOL_RALLY.duration;SOL.nextPlus=1.25;P.acd.flag=SOL_RALLY.duration;P.acdMax=P.acdMax||{};P.acdMax.flag=SOL_RALLY.duration;
     ringFx(solPoint.x,solPoint.z,SOL_RALLY.color,.22,2.5,.55,.84);
     solPulse(P.x,P.z,SOL_RALLY.color);sfx('slam');
+  }else if(action.kind==='aegis'){
+    solAegis();
   }else if(action.kind==='ult'){
     SOL.heal=SOL_HEAL.duration;SOL.nextHeal=1;
     solSky.flag.position.set(P.x,2.55,P.z);
@@ -190,10 +212,13 @@ function solPose(dt,raw,t,moving){
   if(action.kind==='flag'){
     battleWarden.plant(elapsed,t);
     battleWarden.pole.visible=!action.hit||elapsed>.76;
+  }else if(action.kind==='aegis'){
+    battleWarden.raise(Math.min(1,elapsed/move.length));
+    battleWarden.pole.visible=true;
   }else if(action.kind==='ult'){
     battleWarden.raise(elapsed/move.length);
     battleWarden.pole.visible=!action.hit||elapsed>1.44;
-  }else battleWarden.swing(elapsed/move.length,action.hand,action.kind==='slash');
+  }else battleWarden.swing(elapsed/move.length,action.hand,false);
   if(!action.hit&&previous<=move.hit&&action.time>=move.hit){action.hit=true;solImpact(action)}
   if(action.time>=move.length){
     battleWarden.pole.visible=true;
@@ -205,7 +230,7 @@ function solHaste(){return SOL.rally>0?SOL_RALLY.haste:1}
 function solDamage(){return SOL.rally>0?SOL_RALLY.damage:1}
 function solSlow(){return SOL.action?.kind==='ult'&&!solMotion.matches?.34:1}
 function solReset(){
-  Object.assign(SOL,{action:null,rally:0,heal:0,slashCD:0,nextPlus:0,nextHeal:0,hand:1});
+  Object.assign(SOL,{action:null,rally:0,heal:0,aegisCD:0,nextPlus:0,nextHeal:0,hand:1});
   solEndCamera();
   solDial(solGround,0,SOL_RALLY.duration);
   solDial(solSky,0,SOL_HEAL.duration);
@@ -213,7 +238,8 @@ function solReset(){
 }
 const solHeroOutline=solTintOutline(hero.g,solOutline);
 function solTick(dt,raw){
-  SOL.slashCD=Math.max(0,SOL.slashCD-raw);
+  SOL.aegisCD=Math.max(0,SOL.aegisCD-raw);
+  P.acd.aegis=SOL.aegisCD;P.acd.flag=SOL.rally;
   if(SOL.rally>0){
     SOL.rally=Math.max(0,SOL.rally-raw);SOL.nextPlus-=raw;
     if(SOL.rally>0&&SOL.nextPlus<=0){SOL.nextPlus+=1.25;if(P.alive)solPulse(P.x,P.z,SOL_RALLY.color);for(const h of SOL.cine?.allies||[])solPulse(h.g.position.x,h.g.position.z,SOL_RALLY.color)}
