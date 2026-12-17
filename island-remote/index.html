@@ -283,6 +283,7 @@ body.gemini{--o:#8AB4FF;background:#08080a}
 .me .pics{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;width:100%}
 .me .pics img{width:100%;height:96px;object-fit:cover;border-radius:8px}
 .me .read{font-weight:700;font-size:12px;color:#D97857}
+.me .deepPill{display:inline-flex;align-items:center;height:24px;padding:0 12px;margin-right:8px;border-radius:999px;background:linear-gradient(90deg,#2F6FED 0%,#0A7E60 36%,#A85F00 68%,#D03A36 100%);color:#fff;font:700 12px/1 -apple-system,system-ui,sans-serif;vertical-align:middle;white-space:nowrap}
 .me .btw{font-weight:700;color:#D97857}
 .row{display:flex;gap:8px;align-items:flex-start;font-size:12px;line-height:1.45;white-space:pre-wrap;word-break:break-word}
 .row>i{width:8px;height:8px;border-radius:50%;flex:none;margin-top:5px;background:#fff}
@@ -737,6 +738,8 @@ function isBtw(s) {
 }
 function meText(s) {
   const t = String(s || "").startsWith(BTW_WIRE_PREFIX) ? "/btw " + String(s).slice(BTW_WIRE_PREFIX.length) : String(s || "");
+  const dm = t.match(/^\s*deep:\s*(\S[\s\S]*)$/i);
+  if (dm) return `<span class="deepPill">deep</span>${esc(dm[1])}`;
   const m = t.match(/^(\s*)(\/btw)(?=\s|$)([\s\S]*)$/i);
   return m ? `${esc(m[1])}<span class="btw">${esc(m[2])}</span>${esc(m[3])}` : esc(t);
 }

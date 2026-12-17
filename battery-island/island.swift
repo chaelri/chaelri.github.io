@@ -1663,6 +1663,26 @@ struct Rise: ViewModifier {
     }
 }
 
+// "deep:" at the start of a message shows as a white-on-gradient "deep" pill (Gemini-icon colours, deepened so white text passes 4.5:1).
+let deepGradient = LinearGradient(stops: [
+    .init(color: Color(red: 0.184, green: 0.435, blue: 0.929), location: 0),
+    .init(color: Color(red: 0.039, green: 0.494, blue: 0.376), location: 0.36),
+    .init(color: Color(red: 0.659, green: 0.373, blue: 0.0), location: 0.68),
+    .init(color: Color(red: 0.816, green: 0.227, blue: 0.212), location: 1)], startPoint: .leading, endPoint: .trailing)
+func hasDeepPrefix(_ text: String) -> Bool { text.range(of: #"^\s*deep:\s*\S"#, options: [.regularExpression, .caseInsensitive]) != nil }
+func withoutDeepPrefix(_ message: Message) -> Message {
+    guard hasDeepPrefix(message.text), let r = message.text.range(of: #"^\s*deep:\s*"#, options: [.regularExpression, .caseInsensitive]) else { return message }
+    var out = message; out.text = String(message.text[r.upperBound...]); return out
+}
+struct DeepPill: View {
+    var body: some View {
+        Text("deep").font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(.white)
+            .padding(.horizontal, 12).frame(height: 24)
+            .background(Capsule().fill(deepGradient))
+            .accessibilityLabel("Deep mode")
+    }
+}
+
 struct MessageView: View {
     let message: Message
     var accent = claudeOrange
@@ -1687,7 +1707,10 @@ struct MessageView: View {
             HStack(spacing: 0) {
                 Spacer(minLength: 80)
                 VStack(alignment: .trailing, spacing: 4) {
-                    Text(tagged(message, accent: accent)).font(term(12))
+                    HStack(alignment: .center, spacing: 8) {
+                        if hasDeepPrefix(message.text) { DeepPill() }
+                        Text(tagged(withoutDeepPrefix(message), accent: accent)).font(term(12))
+                    }
                         .fixedSize(horizontal: false, vertical: true)
                         .foregroundStyle(.white)
                         .tint(accent)
