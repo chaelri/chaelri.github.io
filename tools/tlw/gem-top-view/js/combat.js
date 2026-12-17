@@ -49,7 +49,7 @@ function holdNum(n,x,y,z,txt,cls,tag,life=.9){if(!n||n.dead||!nums.includes(n)){
   else{n.el.innerHTML=(tag?`<small>${tag}</small>`:'')+txt;n.t=.0}n.x=x;n.y=y;n.z=z;n.life=life;return n}
 function popNum(x,y,z,txt,cls,color,tag){if(!tag&&!color&&(cls===''||cls==='resist')&&/^\d+$/.test(String(txt))){const v=+txt; // merge: a hit near a fresh number of the same kind adds into it instead of a new label
     for(const n of nums)if(n.v!=null&&n.cls===cls&&!n.stick&&!n.keep&&n.t<.3&&Math.abs(n.x-x)<1&&Math.abs(n.z-z)<1){n.v+=v;n.el.textContent=n.v;n.t=Math.min(n.t,.08);n.vy=Math.min(n.vy,-160);return}}
-  if(nums.length>(MOB?24:36)){if(cls==='dot'||cls==='resist'||cls==='')return;const i=nums.findIndex(n=>!n.keep);if(i>=0){const o=nums.splice(i,1)[0];o.el.remove()}}const el=document.createElement('div');el.className='num '+cls;if(color)el.style.color=color;el.innerHTML=(tag?`<small>${tag}</small>`:'')+txt;numsEl.appendChild(el);
+  if(nums.length>60){if(cls==='dot'||cls==='resist'||cls==='')return;const i=nums.findIndex(n=>!n.keep);if(i>=0){const o=nums.splice(i,1)[0];o.el.remove()}}const el=document.createElement('div');el.className='num '+cls;if(color)el.style.color=color;el.innerHTML=(tag?`<small>${tag}</small>`:'')+txt;numsEl.appendChild(el);
   if(cls==='crit')for(let i=0;i<3;i++){const st=document.createElement('i');st.className='st';st.style.left=(i*26-10)+'%';st.style.top=(i%2?-14:-4)+'px';el.appendChild(st);st.animate([{transform:'scale(0) rotate(0)'},{transform:'scale(1.2) rotate(90deg)',offset:.3},{transform:'scale(0) rotate(180deg)'}],{duration:700,delay:i*60,fill:'both'})}
   const big=cls==='crit'||cls==='me';nums.push({el,x,y,z,t:0,ox:0,oy:0,vx:rnd(-70,70),vy:big?-330:-240,life:big?1:.75,big,cls,v:!tag&&!color&&/^\d+$/.test(String(txt))?+txt:null})}
 const edgePool=[];
@@ -77,7 +77,7 @@ function bossPortrait(b){if(b._pic||b.state==='spawn')return;b._pic=1; // a stil
   renderer.setClearColor(cc,ca);b.bar.visible=bv;hl.forEach(h=>h.visible=true);hid.forEach(o=>o.visible=true);scene.background=bg;scene.fog=fog;
   const d=bpImg.data;for(let y=0;y<128;y++)d.set(bpBuf.subarray((127-y)*512,(128-y)*512),y*512);bpCtx.putImageData(bpImg,0,0)}
 // ---- waves ----
-const waveQuota=w=>w%10===0?0:APP?Math.min(7+w,24):Math.min(3+Math.ceil(w/3),12); /* ~7s per wave, 30 waves in ~4 min: tiny quotas (4 -> 12), titan only every 10th wave */
+const waveQuota=w=>w%10===0?0:APP?Math.min(30+4*w,120):Math.min(3+Math.ceil(w/3),12); /* ~7s per wave, 30 waves in ~4 min: tiny quotas (4 -> 12), titan only every 10th wave */
 function waveTag(){const e=enemies[enemies.length-1];if(e){e.wv=G.wave;G.wsp++}}
 function startWave(w){G.wave=w;G.wq=waveQuota(w);G.wl=G.wq;G.wsp=0;G.wGo=w;G.spawnT=Math.min(G.spawnT,1.2);waveBanner(w)}
 function waveBanner(w){if(G.mode==='story'){storyBanner();return}const b=$('wvB');b.innerHTML=w%10===0?`<b>wave <i>${w}</i></b><span>the titan</span>`:`<b>wave <i>${w}</i></b><span>${G.wq} monsters</span>`;b.getAnimations().forEach(a=>a.cancel());
