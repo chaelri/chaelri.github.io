@@ -5,8 +5,9 @@ const TEAM={active:'sword',enabled:false,members:Object.fromEntries(Object.entri
 const teamEl=document.createElement('div');teamEl.id='teamSwitch';teamEl.innerHTML='<button data-team="sword"><span class="tm">1 <b>kael</b></span><span class="av"><img alt=""></span><i></i><em></em></button><button data-team="bow"><span class="tm">2 <b>wren</b></span><span class="av"><img alt=""></span><i></i><em></em></button><button data-team="support"><span class="tm">3 <b>sol</b></span><span class="av"><img alt=""></span><i></i><em></em></button>';document.querySelector('#stage').append(teamEl);
 function teamAvatars(){
   try{
-    const sz=96,rt=new THREE.WebGLRenderTarget(sz,sz),sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(28,1,.1,20);
-    cam.position.set(.48,1.38,2.35);cam.lookAt(0,1.18,0);
+    const sz=96,rt=new THREE.WebGLRenderTarget(sz,sz),sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(28,1,.1,20),wp=new THREE.Vector3();
+    sc.add(new THREE.AmbientLight(0xffffff,.7));
+    const dl=new THREE.DirectionalLight(0xffffff,.9);dl.position.set(1.5,3,2.5);sc.add(dl);
     const cv=document.createElement('canvas');cv.width=cv.height=sz;
     const cx=cv.getContext('2d'),img=cx.createImageData(sz,sz),buf=new Uint8Array(sz*sz*4);
     const oldBg=renderer.getClearColor(new THREE.Color()),oldA=renderer.getClearAlpha();
@@ -16,7 +17,9 @@ function teamAvatars(){
       if(k==='sword')dressKnight(h);else if(k==='bow')dressScout(h);else buildDuskWarden(h).show(true);
       const meshes=[];h.g.traverse(o=>{if(o.isMesh&&o.material.isShaderMaterial)meshes.push(o)});
       for(const o of meshes)addHull(o,.08,OL_BLACK);
-      h.g.rotation.y=.28;sc.add(h.g);
+      h.g.rotation.y=.26;sc.add(h.g);
+      h.g.updateMatrixWorld(true);h.parts.neck.getWorldPosition(wp);
+      cam.position.set(.52,wp.y+.48,2.55);cam.lookAt(0,wp.y+.40,0);
       renderer.setRenderTarget(rt);renderer.clear();renderer.render(sc,cam);
       renderer.readRenderTargetPixels(rt,0,0,sz,sz,buf);
       for(let y=0;y<sz;y++)img.data.set(buf.subarray((sz-1-y)*sz*4,(sz-y)*sz*4),y*sz*4);
