@@ -228,6 +228,8 @@ function step(dt,t,raw=dt){teamTick(dt,raw);if(G.demo)demoTick(dt);if(KAEL)kaelT
             if(al.length){e.cd=4;e.flash.value=.6;for(const a of al){const h=Math.round(a.max*.25);a.hp=Math.min(a.max,a.hp+h);a.ghost=Math.max(a.ghost,a.hp);boltFx(e,a,'nature');popNum(a.x,a.T.size*1.3+.7,a.z,'+'+h,'dot','#5fd3a5');ringFx(a.x,a.z,0x5fd3a5,.3,1.2*a.T.size,.3,.7)}sfx('spark')}else e.cd=1}}
         else if(T.tele){mv=d>8?T.speed*slow:d<5?-T.speed*.7*slow:0;if(d<T.reach&&e.cd<=0&&P.alive){e.state='wind';e.t=0;e.atk='tele';e.tele=teleMake(e,dx,dz);sfx('rumble')}}
         else if(T.ram){mv=d>9?T.speed*slow:d<4?-T.speed*.6*slow:0;if(d<T.reach&&e.cd<=0&&P.alive){const L=d||1;e.state='wind';e.t=0;e.atk='charge';e.cdx=dx/L;e.cdz=dz/L;e.face=Math.atan2(dx,dz);e.line=lineFx(e);sfx('rumble')}}
+        else if(APP&&(e.type==='shard'||e.type==='bouncer')){mv=T.speed*slow; /* survivors style: walk straight at the hero, hurt on touch, no waiting, circling or wind-up */
+          if(d<T.r+.6&&e.cd<=0&&P.alive){hurtPlayer(Math.round(T.dmg*e.dm),e.x,e.z,e.el);e.cd=.8}}
         else{const R=T.slam?T.reach:POUNCE,small=T.r<.8; /* shards and bouncers: slower to strike, and they take turns */
           if(e.cd>0){ // waiting for an opening: hold at arm's length and circle the hero instead of walking into him
             mv=d>STALK+1?T.speed*1.25*slow:d<STALK-.8?-T.speed*slow:0;

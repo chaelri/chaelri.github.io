@@ -44,8 +44,14 @@ if(window.APP){
   spawnEnemy=function(...a){const n=enemies.length,r=sp.apply(this,a),e=enemies[enemies.length-1];
     if(enemies.length>n&&e&&e.bar&&!e.T.boss){
       if(e.bar.children[0])e.bar.children[0].visible=true;
-      e.bar.scale.setScalar(e.mini?.55:.8);
-      const off=e.T.size*(e.mini?.75:1)*.8+.3;
+      /* visibility: a bigger body, a dark pad and a white ring under every monster so it pops off the grass */
+      const K=1.55,R=e.T.r*1.5*K;
+      if(e.bm)e.bm.scale.multiplyScalar(K);
+      const pad=new THREE.Mesh(new THREE.CircleGeometry(R,28),new THREE.MeshBasicMaterial({color:0x1a1208,transparent:true,opacity:.45,depthWrite:false}));
+      const ring=new THREE.Mesh(new THREE.RingGeometry(R*.86,R,28),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.95,depthWrite:false}));
+      for(const m of[pad,ring]){m.rotation.x=-Math.PI/2;m.position.y=.07;m.renderOrder=2;e.g.add(m)}
+      e.bar.scale.setScalar(e.mini?.8:1);
+      const off=e.T.size*(e.mini?.75:1)*K*.8+.5;
       e.bar.position.x-=Math.sin(YAW)*off;e.bar.position.z-=Math.cos(YAW)*off}
     return r};
   const tb=teamBegin;teamBegin=function(k){tb(k);P.need=25;renderXp()};
