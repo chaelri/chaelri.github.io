@@ -45,11 +45,11 @@ function points(n,color,size,add){const g=new THREE.BufferGeometry(),pos=new Flo
   g.setAttribute('position',new THREE.BufferAttribute(pos,3));
   const p=new THREE.Points(g,new THREE.PointsMaterial({color,size,transparent:true,opacity:.85,depthWrite:false,blending:add?THREE.AdditiveBlending:THREE.NormalBlending}));
   p.frustumCulled=false;scene.add(p);return{p,pos,off,g}}
-const petals=points(46,0xffd3e0,.34,false),flies=points(14,0xfff0a0,.3,true);petals.p.visible=!!TUNE.fx.petals;
+const petals=points(26,0xffd3e0,.34,false),flies=points(14,0xfff0a0,.3,true);petals.p.visible=!!TUNE.fx.petals;
 const wrap=(v,r)=>((v+r)%(2*r)+2*r)%(2*r)-r;
 function ambient(t){
   for(let i=0;i<petals.off.length;i++){const o=petals.off[i],j=i*3;
-    petals.pos[j]=P.x+wrap(o.x+t*.5+Math.sin(t*.6+o.ph)*1.5,16);petals.pos[j+1]=.3+(5-((t*o.sp+o.ph)%5));petals.pos[j+2]=P.z+wrap(o.z+t*.25,22)}
+    petals.pos[j]=P.x+wrap(o.x+t*.3+Math.sin(t*.5+o.ph)*1.2-P.x,16);petals.pos[j+1]=.3+(5-((t*o.sp*.6+o.ph)%5));petals.pos[j+2]=P.z+wrap(o.z+t*.15-P.z,22)}
   for(let i=0;i<flies.off.length;i++){const o=flies.off[i],j=i*3; /* world-fixed: they stay put when you move, only wrapping around you */
     flies.pos[j]=P.x+wrap(o.x+Math.sin(t*.2+o.ph)*1.2-P.x,16);flies.pos[j+1]=.8+Math.abs(Math.sin(t*.4+o.ph))*1.2;flies.pos[j+2]=P.z+wrap(o.z+Math.cos(t*.17+o.ph)*1.2-P.z,22)}
   petals.g.attributes.position.needsUpdate=true;flies.g.attributes.position.needsUpdate=true;

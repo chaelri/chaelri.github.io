@@ -11,7 +11,7 @@ const NEUTRAL=0xffe9a8,hex2=h=>'#'+h.toString(16).padStart(6,'0');
 const mixc=(h,t,k)=>{const r=(h>>16)&255,g=(h>>8)&255,b=h&255,tr=(t>>16)&255,tg=(t>>8)&255,tb=t&255;return '#'+[r+(tr-r)*k,g+(tg-g)*k,b+(tb-b)*k].map(v=>Math.round(v).toString(16).padStart(2,'0')).join('')};
 
 /* ---------- sparks: one Points object, additive, colour fades to black ---------- */
-const N=260,geo=new THREE.BufferGeometry(),pos=new Float32Array(N*3),col=new Float32Array(N*3),P_=[];
+const N=480,geo=new THREE.BufferGeometry(),pos=new Float32Array(N*3),col=new Float32Array(N*3),P_=[];
 for(let i=0;i<N;i++){P_.push({t:9,life:1,x:0,y:-50,z:0,vx:0,vy:0,vz:0,r:0,g:0,b:0});pos[i*3+1]=-50}
 geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('color',new THREE.BufferAttribute(col,3));
 const pts=new THREE.Points(geo,new THREE.PointsMaterial({size:.3,vertexColors:true,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
@@ -25,6 +25,7 @@ function sparkTick(dt){for(let i=0;i<N;i++){const p=P_[i];if(p.t>=p.life){col[i*
   pos[i*3]=p.x;pos[i*3+1]=Math.max(.1,p.y);pos[i*3+2]=p.z;col[i*3]=p.r*f2;col[i*3+1]=p.g*f2;col[i*3+2]=p.b*f2}
   geo.attributes.position.needsUpdate=true;geo.attributes.color.needsUpdate=true}
 
+window.__spark=spark;window.__PAL=PAL;window.__RAD=RAD;
 /* ---------- cast cue + the strip pop ---------- */
 S.curSkill=null;S.curT=0;let budget=0;
 const ca=castActive;castActive=function(k){const b=(P.acd&&P.acd[k])||0,r=ca.apply(this,arguments);
@@ -45,7 +46,7 @@ css.textContent=`#skStrip{position:fixed;left:calc(16px + var(--sa-l,0px));botto
 #skStrip .ic .gem{display:block!important;position:absolute;inset:0;width:100%;height:100%}#skStrip .ic .gem .veil{display:none}#skStrip .ic .gem,#skStrip .ic .gem *{stroke:none!important}
 #skStrip .ic>svg:not(.gem){position:relative;width:52%;height:52%;fill:none;stroke:#FFF8EC;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 2px rgba(20,10,30,.8))}
 #skStrip .cd{position:absolute;inset:0;border-radius:50%;background:conic-gradient(rgba(25,18,10,.62) calc(var(--p,0)*1turn),transparent 0)}
-body:has(#lvl[style*="grid"],#over[style*="grid"]) #skStrip{visibility:hidden}`;
+body:has(#lvl[style*="grid"],#over[style*="grid"]) #skStrip{visibility:hidden}#skills{display:none!important}`;
 document.head.appendChild(css);
 const strip=document.createElement('div');strip.id='skStrip';document.body.appendChild(strip);
 let key='';const els={};
@@ -59,7 +60,7 @@ function pop(k){const d=els[k];if(d)d.animate([{scale:1},{scale:1.22,offset:.4},
 
 /* ---------- the frame ---------- */
 const cs=camStep;camStep=function(dt){cs(dt);
-  dt=Math.min(dt,.1);sparkTick(dt);budget=8;
+  dt=Math.min(dt,.1);budget=8;if(!G.paused)sparkTick(dt);
   for(const e of enemies)if(e.rootM)e.rootM.visible=false; /* 5 */
   if(G.title)return;
   S.curT=Math.max(0,S.curT-dt);
