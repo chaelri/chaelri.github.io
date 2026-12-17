@@ -50,6 +50,14 @@ Charlie is on Claude Pro: tight 5-hour and weekly limits. Spend tokens like they
 - **Short replies.** Result + what to check, no recap of every step.
 - Visible-progress rules (TODO list, progress bars, shell monitor) still apply, but keep them proportionate: a TODO list only for 3+ items, the shell monitor only for jobs over a couple of minutes.
 
+## Prompt prefixes (since 2026-12-17)
+
+Default = current Standard behaviour (root cause, test once, short report). Short prompts are fine; Charlie should not have to write detailed ones.
+
+- **`deep:`** (start of message) = full steps: restate the goal + top 3 assumptions first, attack the premise ("is this the right problem? fatal flaw?"), build, then try to break the result (3 ways it fails, with evidence) and fix. Offer a Codex/Gemini second-opinion review only for big jobs, and only when asked.
+- **`quick:`** = just do it, skip checks, one-line reply.
+- Screenshot-only or vague message: open with one line saying what I think he wants, then act. Ask only if truly blocked.
+
 ## Models
 
 No model routing (removed 2026-12-02). Do all work inline on the session model (Sonnet 5.5, `.claude/settings.json`). Do not use Opus or the old cook agents; only switch models if Charlie asks.
