@@ -3,8 +3,8 @@
 const keys=new Set();
 addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.key==='Meta'||e.key==='Control'){keys.clear();return}if(e.target.closest&&e.target.closest('textarea'))return;audio();if($('settings').style.display==='grid'){if(e.code==='Escape')closeSettings();return}if(G.title){if(G.pick){pickKey(e);return}SCR.key(e);return}if(e.code==='Tab'){e.preventDefault();toggleMe();return}if($('me').classList.contains('on')){if(e.code==='Escape')closeMe();return}if(!P.alive&&e.code==='Escape'&&$('over').style.display==='grid'){toLobby();return}if(e.code==='Escape'||e.code==='KeyP'){togglePause();return}if($('pause').style.display==='grid')return;if(G.paused&&$('lvl').style.display==='grid'){const i=['Digit1','Digit2','Digit3'].indexOf(e.code);if(i>=0){const b=$('cards').children[i];if(b)choose(b.dataset.u)}return}keys.add(e.code);
   
-  if(solActive()&&(e.code==='KeyQ'||e.code==='KeyR')){
-    if(!e.repeat)supportCast(e.code==='KeyQ'?'flag':'slash');
+  if(solActive()&&(e.code==='KeyQ'||e.code==='KeyE'||e.code==='KeyR')){
+    if(!e.repeat)supportCast(e.code==='KeyR'?'slash':'flag');
     return;
   }
   if(e.code==='Space'){tryRoll();e.preventDefault()}if(e.code==='KeyF')tryNova();{const si=['KeyE','KeyR','KeyC','KeyX','KeyV','KeyG'].indexOf(e.code);if(si>=0&&P.alive&&P.slots[si])castActive(P.slots[si])}if(e.code==='KeyM')setMute(!muted);
@@ -293,7 +293,7 @@ function step(dt,t,raw=dt){teamTick(dt,raw);if(G.demo)demoTick(dt);if(KAEL)kaelT
     if(hitE){a.hit.add(hitE);(hitE.isRock?hitRock(hitE,a.dmg||WEAP.bow.dmg):(hitEnemy(hitE,a.dmg||WEAP.bow.dmg,{x:px,z:pz,kb:a.big?7:2.5,el:a.el,bonus:a.bonus,kind:'bow',basic:!a.skill,crit:a.tcrit}),a.tcrit&&(ringFx(hitE.x,hitE.z,0xf5c76b,.4,2.6,.35,.95),ringFx(hitE.x,hitE.z,0xffffff,.2,1.4,.2,.9),streakFx(hitE.x,1.1,hitE.z,.75,3.6,{life:.35,w:1.2}),streakFx(hitE.x,1.1,hitE.z,-.75,3.6,{life:.35,w:1.2}),shake=Math.max(shake,.25),hs(.07),sfx('slam'))));sfx('arrowHit');ringFx(a.x,a.z,EL[a.el].hex,.2,1,.22,.8);if(a.pierce>0){a.pierce--;a.tgt=null}else{scene.remove(a.m);arrows=arrows.filter(o=>o!==a)}}
     else if(a.t>(a.big?1.4:1)||Math.abs(a.x)>ARENA+2||Math.abs(a.z)>ARENA+2){scene.remove(a.m);arrows=arrows.filter(o=>o!==a)}
   }
-  skillsStep(dt);tallyTick();if(P.qk&&!skBusy()&&P.alive&&P.roll<=0){const k=P.qk;P.qk=null;k==='ULT'?tryNova():castActive(k)}
+  skillsStep(dt);tallyTick();if(P.qk&&!skBusy()&&P.alive&&P.roll<=0){const k=P.qk;P.qk=null;if(k==='ULT')tryNova();else if(k.startsWith('sol:'))supportCast(k.slice(4));else castActive(k)}
   // ---- bow ultimate: starfall ----
   if(P.stormT>0)P.stormT-=raw;for(const sm of storms){if(sm.delay>0){sm.delay-=raw;sm.acc=0;if(sm.delay<=0){skyShot();sm.post=G.starCine?FA_T[FA]:.25}continue}if(sm.post>0){sm.post-=raw;sm.acc=0;if(sm.post<=0)skyBurst();continue} /* rain waits for the arrow to burst in the sky */sm.acc+=raw;while(sm.acc>=.075&&sm.n<22+2*U.multi){sm.acc-=.075;sm.n++;
     const pool=[...enemies,...rocks].filter(e=>e.state!=='spawn'&&e.state!=='dead'&&Math.hypot(e.x-P.x,e.z-P.z)<17);let tx,tz; // gem rocks get arrows too

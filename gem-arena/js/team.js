@@ -1,7 +1,7 @@
 'use strict';
 /* Three heroes share the arena position. Each keeps health and ultimate charge; the standard bearer's effects stay active while another hero fights. */
 const TEAM_BASE={sword:100,bow:100,support:125};
-const TEAM={active:'sword',enabled:false,members:Object.fromEntries(Object.entries(TEAM_BASE).map(([k,max])=>[k,{hp:max,max,charge:0,guard:0}])),swapCD:0,swapAnim:0,pending:null,swordSlots:[]};
+const TEAM={active:'sword',enabled:false,members:Object.fromEntries(Object.entries(TEAM_BASE).map(([k,max])=>[k,{hp:max,max,charge:0,guard:0}])),swapCD:0,swapAnim:0,pending:null,slots:{sword:[],bow:[],support:[]}};
 const teamEl=document.createElement('div');teamEl.id='teamSwitch';teamEl.innerHTML='<button data-team="sword">1 <b>kael</b><i></i><em></em></button><button data-team="bow">2 <b>wren</b><i></i><em></em></button><button data-team="support">3 <b>sol</b><i></i><em></em></button>';document.querySelector('#stage').append(teamEl);
 const SOL_SKILLS=[
   ['flag','Q','Rally Flag','<path d="M5 21V3m0 1c5-4 8 4 14 0v10c-6 4-9-4-14 0M3 21h12"/>'],
@@ -21,6 +21,7 @@ const SWAP_ANIM=.22;
 function teamRender(){
   teamEl.style.display=!TEAM.enabled||G.title||G.demo?'none':'flex';
   skillEl.style.display=!G.title&&solActive()?'flex':'none';
+  $('nova').style.display=!G.title&&!G.demo&&solActive()?'none':'';
   for(const b of teamButtons){
     const k=b.dataset.team,m=TEAM.members[k],active=k===TEAM.active;
     b.classList.toggle('on',active);
@@ -51,7 +52,7 @@ function teamSwitch(k,force=false){
   TEAM.pending=null;SOL.action=null;solEndCamera();
   const old=TEAM.members[TEAM.active];
   old.hp=P.hp;old.max=P.max;old.charge=P.charge;
-  if(TEAM.active==='sword')TEAM.swordSlots=P.slots.slice();
+  if(TEAM.active==='sword'||TEAM.active==='bow')TEAM.slots[TEAM.active]=P.slots.slice();
 
   TEAM.active=k;
   const m=TEAM.members[k];
@@ -72,10 +73,11 @@ function equipTeamHero(k){
   wrenMode(k==='bow');
   if(k==='bow'){
     Object.assign(WEAP.bow,WK.B.bow);
-    P.slots=['snipe','snare'];
-    U.snipe=Math.max(U.snipe,1);
+    P.slots=TEAM.slots.bow.slice();
+    U.snipe=Math.max(U.snipe||0,1);
+    U.snare=Math.max(U.snare||0,1);
   }else{
-    P.slots=k==='support'?[]:TEAM.swordSlots.slice();
+    P.slots=k==='support'?[]:TEAM.slots.sword.slice();
   }
   hero.setPalette(skinOf(k));
   setWeapon(G.cls);
@@ -93,7 +95,7 @@ teamEl.addEventListener('touchend',e=>{
   e.preventDefault();
   teamSwitch(b.dataset.team);
 },{passive:false});
-teamEl.addEventListener('click',e=>{const b=e.target.closest('button');if(b)teamSwitch(b.dataset.team)});skillEl.addEventListener('click',e=>{const b=e.target.closest('button');if(b)supportCast(b.dataset.support)});
+teamEl.addEventListener('click',e=>{const b=e.target.closest('button');if(b)teamSwitch(b.dataset.team)});skillEl.addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(b){e.preventDefault();supportCast(b.dataset.support)}});
 addEventListener('keydown',e=>{
   if(G.title||G.paused||e.repeat||e.metaKey||e.ctrlKey)return;
   const k={Digit1:'sword',Digit2:'bow',Digit3:'support'}[e.code];
@@ -128,8 +130,8 @@ function teamAbsorb(dmg){
 }
 function teamBegin(k){
   TEAM.enabled=G.mode==='story'||G.mode==='survival';
-  TEAM.active=k;TEAM.swordSlots=KAEL_SKILLS.slice();TEAM.pending=null;TEAM.swapCD=TEAM.swapAnim=0;
-  solReset();
+  TEAM.active=k;TEAM.slots={sword:KAEL_SKILLS.slice(),bow:['snipe','snare'],support:[]};TEAM.pending=null;TEAM.swapCD=TEAM.swapAnim=0;
+  wrClear();clearSnares();solReset();
   for(const [id,m] of Object.entries(TEAM.members)){
     const base=id===k&&k!=='support'?P.max:TEAM_BASE[id];
     m.max=Math.round(base*(TEAM.enabled?1.10:1));m.hp=m.max;m.charge=0;m.guard=0;

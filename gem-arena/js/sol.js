@@ -128,9 +128,9 @@ function solAction(kind,target){
   sfx(kind==='ult'?'levelUp':'swing');
 }
 function supportCast(kind){
-  if(!solActive()||G.title||G.paused||!P.alive||P.hurtT>0||P.roll>0||heroLocked()||skBusy())return;
-  if(SOL.action&&SOL.action.kind!=='basic')return;
+  if(!solActive()||G.title||G.paused||!P.alive||P.hurtT>0||heroLocked())return;
   if((kind==='flag'&&SOL.rally>0)||(kind==='slash'&&SOL.slashCD>0)||(kind==='ult'&&(P.charge<1||SOL.heal>0)))return;
+  if(P.roll>0||skBusy()||(SOL.action&&SOL.action.kind!=='basic')){P.qk=kind==='ult'?'ULT':'sol:'+kind;return}
   const tgt=P.tgt?.state!=='dead'?P.tgt:null;
   solAction(kind,kind==='slash'?tgt:null);
   teamRender();

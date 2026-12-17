@@ -56,7 +56,7 @@ function kClearGround(){ // the magma rocks and cracks live in the scene, so emp
   for(const c of KA.cracks){c.g.children.forEach(m=>{m.geometry.dispose();m.material.dispose()});scene.remove(c.g)}KA.cracks.length=0}
 function kaelInit(){if(KA.len0!==undefined){WEAP.sword.len=KA.len0;KA.len0=undefined}G.noAttack=false;P.slots=KAEL_SKILLS.slice();for(const k of P.slots)U[k]=Math.max(1,U[k]||0);P.elMode='cycle';applyEl('fire');KA.ult=null;KA.heat=0;KA.cur=null;kClearGround();renderActs()}
 function teamKael(active){
-  if(!active&&KA.ult)kaelMode(false);
+  if(!active&&KA.ult){if(KA.ult.type==='F')G.noAttack=false;KA.ult=null}
   KAEL=active;
   if(!KAEL)return;
   if(KA.run!==G.runId){

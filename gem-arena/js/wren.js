@@ -104,7 +104,7 @@ function wrenInit() {
       }
       if(!tg)return;
       wrDropBind();
-      P.acd.snare=ACD.snare();
+      P.acd.snare=ACD.snare()*CDM();
       P.acdMax=P.acdMax||{};P.acdMax.snare=P.acd.snare;
       const start=new THREE.Vector3(P.x,.18,P.z);
       const segments=Math.round(clamp(Math.hypot(tg.x-P.x,tg.z-P.z)/1.35,5,18));
@@ -231,12 +231,12 @@ function snareTick(dt) {
     if(WS.cine){P.face=WS.cine.face;P.aimPt=null;XF.fs=WS.cine.face}
     const r = _step.apply(this, arguments);
     if(WS.cine){P.face=WS.cine.face;hero.g.rotation.y=WS.cine.face;XF.fs=WS.cine.face}
-    if (WREN==='B' && (!P.alive || G.title) && (WS.bind || WS.cine || WS.roots.length)) wrClear();
-    if (WREN === 'B' && !G.paused && !G.title && P.alive) {
+    if ((!P.alive || G.title) && (WS.bind || WS.cine || WS.roots.length)) wrClear();
+    if (!G.paused && !G.title && P.alive) {
       snareTick(dt);
       for(let i=WS.roots.length-1;i>=0;i--){const q=WS.roots[i];q.t+=dt;q.group.scale.y=Math.min(1,q.t/.24);if(q.t>q.life-.35)q.group.scale.setScalar(Math.max(0,(q.life-q.t)/.35));if(q.t>=q.life||q.target.state==='dead'){q.target.g.remove(q.group);WS.roots.splice(i,1)}}
       if(WS.bind)wrBindTick(dt);
-      if(WS.cine){
+      if(WREN === 'B' && WS.cine){
         const c=WS.cine;c.t+=dt;P.inv=Math.max(P.inv,.2);P.atkT=-1;const ch=Math.min(1,c.t/1.6),release=c.t>1.75;
         armL.rotation.set(-1.5,0,0);elL.rotation.set(0,0,0);armR.rotation.set(-1.25-.2*ch,0,-.2-.2*ch);elR.rotation.z=-(.35+1.8*ch);spine.rotation.y=.35*ch;setString(release?0:ch);
         hero.g.updateMatrixWorld(true);nock.getWorldPosition(c.charge.position);c.charge.visible=!release;c.orb.scale.setScalar(.5+ch*1.3);c.halo.rotation.set(Math.PI/2,c.t*4,c.t*5);c.halo.scale.setScalar(.5+ch*.9);
@@ -250,7 +250,7 @@ function snareTick(dt) {
 }
 
 /* Normal character selection activates Wren's Hunter kit; lab URLs keep their explicit kit. */
-function wrenMode(on){if(!on){wrClear();clearSnares();Object.assign(WEAP.bow,WR_BOW_BASE)}WREN=on?'B':null}
+function wrenMode(on){if(!on){if(WS.cine)wrClear();Object.assign(WEAP.bow,WR_BOW_BASE)}WREN=on?'B':null}
 {
  const _start=startGame;
  startGame=function(){if(!WK[WRKIT])wrenMode(G.cls==='bow'&&(G.mode==='story'||G.mode==='survival'));return _start.apply(this,arguments)};
