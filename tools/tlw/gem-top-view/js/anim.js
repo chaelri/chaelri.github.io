@@ -31,6 +31,7 @@ document.head.appendChild(css);
 const bossB=document.createElement('div');bossB.id='bossB';bossB.innerHTML='<b></b><span>incoming</span>';document.body.appendChild(bossB);
 const lvFlash=document.createElement('div');lvFlash.id='lvFlash';document.body.appendChild(lvFlash);
 
+if(!TUNE.fx.numbers){popNum=function(){return null};holdNum=function(){return null}}
 /* 14 pick a card: the chosen one pops, the others slide away, then the choice goes through */
 {const cards=E('cards');cards&&cards.addEventListener('click',ev=>{const c=ev.target.closest&&ev.target.closest('.card2');if(!c||window.__nosel||c.dataset.sel)return;
   ev.stopPropagation();ev.preventDefault();c.dataset.sel='1';
@@ -41,7 +42,7 @@ const lvFlash=document.createElement('div');lvFlash.id='lvFlash';document.body.a
 /* 15 boss warning banner */
 const sb=spawnBoss;spawnBoss=function(){const r=sb.apply(this,arguments);
   bossB.firstChild.textContent=(E('bossN')&&E('bossN').textContent||'titan').toLowerCase();
-  bossB.animate([{opacity:1,transform:'translateX(-100%)'},{opacity:1,transform:'translateX(0)',offset:.16},{opacity:1,transform:'translateX(0)',offset:.78},{opacity:1,transform:'translateX(100%)'}],{duration:2200,easing:'cubic-bezier(.7,0,.2,1)'}).finished.then(()=>{bossB.style.opacity=0});
+  bossB.animate(TUNE.fx.bannerSlide?[{opacity:1,transform:'translateX(-100%)'},{opacity:1,transform:'translateX(0)',offset:.16},{opacity:1,transform:'translateX(0)',offset:.78},{opacity:1,transform:'translateX(100%)'}]:[{opacity:0},{opacity:1,offset:.18},{opacity:1,offset:.78},{opacity:0}],{duration:2200,easing:'ease-in-out'}).finished.then(()=>{bossB.style.opacity=0});
   return r};
 
 /* 4 spawn telegraph: a ring that shrinks onto the spot */
@@ -51,16 +52,16 @@ const sp=spawnEnemy;spawnEnemy=function(...a){const n=enemies.length,r=sp.apply(
 /* 17 zoom punch + 2 hop + 19 cheer on level-up; 9 xp bar flash on every gain */
 const gx=gainXp;gainXp=function(n){const l0=P.lv,r=gx.apply(this,arguments);
   const f=E('xpFill');if(f)f.animate([{filter:'brightness(1.9)'},{filter:'brightness(1)'}],{duration:260});
-  if(P.lv!==l0){A.hop=.7;A.punch=Math.max(A.punch,.08);lvFlash.animate([{opacity:1},{opacity:0}],{duration:420,easing:'ease-out'});if(window.__crit)for(const c of window.__crit)c.cheer=.9}
+  if(P.lv!==l0){if(TUNE.fx.hop)A.hop=.7;if(TUNE.fx.punch)A.punch=Math.max(A.punch,.08);if(TUNE.fx.flash)lvFlash.animate([{opacity:1},{opacity:0}],{duration:420,easing:'ease-out'});if(window.__crit)for(const c of window.__crit)c.cheer=.9}
   return r};
 /* 10 hp bar shake on a hit, green glow on a heal */
 const hp0=hurtPlayer;hurtPlayer=function(){const a=P.hp,r=hp0.apply(this,arguments),t=a-P.hp;
-  if(t>0){E('hud').animate([{transform:'translateX(-7px)'},{transform:'translateX(6px)'},{transform:'translateX(-3px)'},{transform:'none'}],{duration:280});if(t>P.max*.15)A.punch=Math.max(A.punch,.04)}
+  if(t>0){E('hud').animate([{transform:'translateX(-7px)'},{transform:'translateX(6px)'},{transform:'translateX(-3px)'},{transform:'none'}],{duration:280});if(TUNE.fx.punch&&t>P.max*.15)A.punch=Math.max(A.punch,.04)}
   return r};
 const hl=healPlayer;healPlayer=function(){const a=P.hp,r=hl.apply(this,arguments);
   if(P.hp>a+3)E('hud').animate([{boxShadow:'0 0 0 rgba(125,255,168,0)'},{boxShadow:'0 0 26px rgba(125,255,168,.85)'},{boxShadow:'0 0 0 rgba(125,255,168,0)'}],{duration:520});
   return r};
-const ke=killEnemy;killEnemy=function(e,quiet){const r=ke.apply(this,arguments);if(e&&!quiet&&e.T.boss)A.punch=Math.max(A.punch,.12);return r};
+const ke=killEnemy;killEnemy=function(e,quiet){const r=ke.apply(this,arguments);if(TUNE.fx.punch&&e&&!quiet&&e.T.boss)A.punch=Math.max(A.punch,.12);return r};
 
 function reset(){A.run=G.runId;A.dropT=HOLD&&!window.__lifted?null:0;A.landed=false;A.hop=0;A.dead=false;A.dk=0;A.gi=0;A.punch=0;A.px=null;hero.g.visible=true;hero.g.scale.setScalar(1)}
 
@@ -68,19 +69,20 @@ const cs=camStep;camStep=function(dt){cs(dt);
   if(A.run!==G.runId)reset();
   if(G.title)return;
   const t=performance.now()/1000;dt=Math.min(dt,.1);
-  A.punch*=Math.exp(-dt*6);window.__punch=A.punch;
+  A.punch*=Math.exp(-dt*6);window.__punch=TUNE.fx.punch?A.punch:0;
+  if(!TUNE.fx.hitstop)hitStop=0;if(!TUNE.fx.slowmo&&P.alive)G.slowmo=0;
   /* 16 look-ahead: the view leans the way you run */
   if(A.px!==null&&dt>0){A.vx+=(clampV((P.x-A.px)/dt)-A.vx)*Math.min(1,dt*6);A.vz+=(clampV((P.z-A.pz)/dt)-A.vz)*Math.min(1,dt*6)}
   A.px=P.x;A.pz=P.z;
-  if(!G.paused){camera.position.x+=A.vx*.42;camera.position.z+=A.vz*.42;camera.lookAt(camera.position.x,0,camera.position.z)}
+  if(TUNE.fx.lookAhead&&!G.paused){camera.position.x+=A.vx*.42;camera.position.z+=A.vz*.42;camera.lookAt(camera.position.x,0,camera.position.z)}
   /* 1 drop-in */
   let yOff=0;const T=G.time;
-  if(!A.landed&&P.alive){if(HOLD&&A.dropT===null)yOff=9;else{if(A.dropT===null)A.dropT=0;A.dropT+=dt;const k=clampK(A.dropT/.6);yOff=(1-ease(k))*9;if(k>=1){A.landed=true;ringFx(P.x,P.z,0xf5c76b,.3,4.5,.6,.9);ringFx(P.x,P.z,0xffffff,.2,2.4,.4,.7);shake=Math.max(shake,.3);for(let i=0;i<10;i++)ember(P.x+rnd(-.8,.8),rnd(.1,.6),P.z+rnd(-.8,.8))}}}
+  if(!A.landed&&P.alive){if(HOLD&&A.dropT===null)yOff=9;else{if(A.dropT===null)A.dropT=0;A.dropT+=dt;const k=clampK(A.dropT/.6);yOff=(1-ease(k))*9;if(k>=1){A.landed=true;ringFx(P.x,P.z,0xf5c76b,.3,4.5,.6,.9);ringFx(P.x,P.z,0xffffff,.2,2.4,.4,.7);for(let i=0;i<10;i++)ember(P.x+rnd(-.8,.8),rnd(.1,.6),P.z+rnd(-.8,.8))}}}
   /* 2 level-up hop and spin */
   if(A.hop>0&&!G.paused){A.hop=Math.max(0,A.hop-dt);const k=1-A.hop/.7;yOff+=Math.sin(Math.PI*k)*1.5;hero.g.rotation.y+=ease(k)*Math.PI*2}
   if(yOff>0)hero.g.position.y=yOff;
   /* 3 death: slow-motion, a shatter, the hero shrinks away */
-  if(!P.alive){if(!A.dead){A.dead=true;A.dk=0;G.slowmo=Math.max(G.slowmo||0,.6);ringFx(P.x,P.z,0xffffff,.3,6,.8,.9);ringFx(P.x,P.z,0xf5c76b,.3,4,.6,.9);for(let i=0;i<26;i++)ember(P.x+rnd(-.7,.7),rnd(.2,1.7),P.z+rnd(-.7,.7))}
+  if(!P.alive){if(!A.dead){A.dead=true;A.dk=0;if(TUNE.fx.slowmo)G.slowmo=Math.max(G.slowmo||0,.6);ringFx(P.x,P.z,0xffffff,.3,6,.8,.9);ringFx(P.x,P.z,0xf5c76b,.3,4,.6,.9);for(let i=0;i<26;i++)ember(P.x+rnd(-.7,.7),rnd(.2,1.7),P.z+rnd(-.7,.7))}
     A.dk+=dt;const k=clampK(A.dk/.6);hero.g.scale.setScalar(Math.max(.001,1-ease(k)));if(k>=1)hero.g.visible=false}
   if(G.paused)return;
   /* 4 pop-in and 5 elite breathing */

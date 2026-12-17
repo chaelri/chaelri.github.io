@@ -231,7 +231,7 @@ function step(dt,t,raw=dt){teamTick(dt,raw);if(G.demo)demoTick(dt);if(KAEL)kaelT
         else if(APP&&(e.type==='shard'||e.type==='bouncer')){mv=T.speed*slow*(.85+.3*Math.sin(e.ph*2.2+(e.walk||0))); /* uneven stride */
           {const wb=Math.sin(e.ph*2.6+(e.walk||0))*T.speed*.35*slow*dt/(d||1);e.x-=dz*wb;e.z+=dx*wb; /* a lazy weave instead of a ruler line */
            for(const o of enemies){if(o===e||o.state==='spawn')continue;const ox=e.x-o.x,oz=e.z-o.z,od=Math.hypot(ox,oz),mn=(T.r+o.T.r)*1.3;if(od<mn&&od>.001){const pu=(mn-od)*3*dt/od;e.x+=ox*pu;e.z+=oz*pu}} /* no stacking */
-          if(!(e.stag>0)){e.body.position.y=Math.abs(Math.sin(e.ph*7+(e.walk||0)))*.16*T.size;e.body.rotation.x=-.22}} /* hop-walk, leaning in */
+          if(!(e.stag>0)){e.body.position.y=Math.abs(Math.sin(e.ph*5+(e.walk||0)))*.07*T.size;e.body.rotation.x=-.12}} /* hop-walk, leaning in */
           /* survivors style: walk straight at the hero, hurt on touch, no waiting, circling or wind-up */
           if(d<T.r+TUNE.touch&&e.cd<=0&&P.alive){hurtPlayer(Math.round(T.dmg*e.dm),e.x,e.z,e.el);e.cd=.8}}
         else{const R=T.slam?T.reach:POUNCE,small=T.r<.8; /* shards and bouncers: slower to strike, and they take turns */

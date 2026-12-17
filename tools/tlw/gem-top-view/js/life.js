@@ -18,16 +18,16 @@ css.textContent=`
 #hurtV,#lowV,#tod{position:fixed;inset:0;pointer-events:none}
 #hurtV{z-index:7;opacity:0;box-shadow:inset 0 0 110px 26px rgba(225,45,70,.75)}
 #lowV{z-index:6;opacity:0;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 52%,rgba(170,20,45,.5) 100%)}
-#lowV.on{animation:lowBeat 1.1s ease-in-out infinite}
-@keyframes lowBeat{0%,100%{opacity:.35}14%{opacity:.9}28%{opacity:.4}42%{opacity:.8}60%{opacity:.35}}
+#lowV.on{animation:lowBeat 2.6s ease-in-out infinite}
+@keyframes lowBeat{0%,100%{opacity:.25}50%{opacity:.5}}
 #tod{z-index:1;mix-blend-mode:multiply}
 #dirV{position:fixed;left:50%;top:46%;width:0;height:0;pointer-events:none;z-index:8;opacity:0}
 #dirV i{position:absolute;left:-17px;top:-186px;width:0;height:0;border-left:17px solid transparent;border-right:17px solid transparent;border-bottom:34px solid #ff4a62}
 #chestA{position:fixed;width:0;height:0;pointer-events:none;z-index:8;display:none}
 #chestA i{position:absolute;left:-14px;top:-14px;width:0;height:0;border-left:14px solid transparent;border-right:14px solid transparent;border-bottom:28px solid #F5C76B}
-#nova.full{animation:novaPulse 1.2s ease-in-out infinite}
+#nova.full{filter:drop-shadow(0 0 12px rgba(255,214,110,.9))}
 @keyframes novaPulse{0%,100%{filter:drop-shadow(0 0 0 rgba(255,214,110,0));scale:1}50%{filter:drop-shadow(0 0 16px rgba(255,214,110,.95));scale:1.08}}
-#xpFill.near{animation:xpGlow 1s ease-in-out infinite}
+#xpFill.near{filter:brightness(1.3) drop-shadow(0 0 5px #F5C76B)}
 @keyframes xpGlow{0%,100%{filter:brightness(1)}50%{filter:brightness(1.5) drop-shadow(0 0 6px #F5C76B)}}
 #boss{top:calc(var(--sa-t,0px) + 172px)!important;bottom:auto!important;width:70%!important}body:has(#lvl[style*="grid"],#over[style*="grid"]) :is(#goal,#chestA,#dirV,#lowV,#hurtV){visibility:hidden}
 #tlwSum{margin:24px 0 8px;text-align:center;color:#FFF8EC;font:500 15px/1.5 Fredoka,sans-serif;text-shadow:0 1px 4px rgba(30,20,10,.6)}
@@ -45,15 +45,15 @@ function points(n,color,size,add){const g=new THREE.BufferGeometry(),pos=new Flo
   g.setAttribute('position',new THREE.BufferAttribute(pos,3));
   const p=new THREE.Points(g,new THREE.PointsMaterial({color,size,transparent:true,opacity:.85,depthWrite:false,blending:add?THREE.AdditiveBlending:THREE.NormalBlending}));
   p.frustumCulled=false;scene.add(p);return{p,pos,off,g}}
-const petals=points(46,0xffd3e0,.34,false),flies=points(36,0xfff0a0,.3,true);
+const petals=points(46,0xffd3e0,.34,false),flies=points(14,0xfff0a0,.3,true);petals.p.visible=!!TUNE.fx.petals;
 const wrap=(v,r)=>((v+r)%(2*r)+2*r)%(2*r)-r;
 function ambient(t){
   for(let i=0;i<petals.off.length;i++){const o=petals.off[i],j=i*3;
     petals.pos[j]=P.x+wrap(o.x+t*.5+Math.sin(t*.6+o.ph)*1.5,16);petals.pos[j+1]=.3+(5-((t*o.sp+o.ph)%5));petals.pos[j+2]=P.z+wrap(o.z+t*.25,22)}
-  for(let i=0;i<flies.off.length;i++){const o=flies.off[i],j=i*3;
-    flies.pos[j]=P.x+wrap(o.x+Math.sin(t*.3+o.ph)*2.5,16);flies.pos[j+1]=.8+Math.abs(Math.sin(t*.7+o.ph))*1.6;flies.pos[j+2]=P.z+wrap(o.z+Math.cos(t*.25+o.ph)*2.5,22)}
+  for(let i=0;i<flies.off.length;i++){const o=flies.off[i],j=i*3; /* world-fixed: they stay put when you move, only wrapping around you */
+    flies.pos[j]=P.x+wrap(o.x+Math.sin(t*.2+o.ph)*1.2-P.x,16);flies.pos[j+1]=.8+Math.abs(Math.sin(t*.4+o.ph))*1.2;flies.pos[j+2]=P.z+wrap(o.z+Math.cos(t*.17+o.ph)*1.2-P.z,22)}
   petals.g.attributes.position.needsUpdate=true;flies.g.attributes.position.needsUpdate=true;
-  flies.p.material.opacity=.55+.35*Math.sin(t*2)}
+  flies.p.material.opacity=.5+.2*Math.sin(t*1.2)}
 
 /* ---------- B: critters that hop around and scatter from enemies ---------- */
 const crit=[];const CC=[0xffc4d6,0xcfe8ff,0xfff2b0,0xd4f5c4,0xe6d1ff,0xffd9b0];
@@ -84,8 +84,8 @@ hurtPlayer=function(d,fx_,fz_,el,...a){
   const hp0=P.hp,r=h0.call(this,Math.max(1,Math.round(d*(S.takeMul||1))),fx_,fz_,el,...a),taken=hp0-P.hp;
   if(taken>0){
     S.firstHurt=S.firstHurt||G.time<60;
-    hurtV.animate([{opacity:Math.min(1,.45+taken/P.max*3)},{opacity:0}],{duration:520,easing:'ease-out'}); /* 11 shake scaled to the hit */
-    shake=Math.max(shake,Math.min(.5,.1+taken/P.max*1.4));vib(taken>P.max*.15?[40,30,40]:22);
+    hurtV.animate([{opacity:Math.min(.55,.2+taken/P.max*1.5)},{opacity:0}],{duration:420,easing:'ease-out'}); /* 11 shake scaled to the hit */
+    vib(taken>P.max*.15?[40,30,40]:22);
     if(typeof fx_==='number'){dirV.style.transform='rotate('+screenDir(fx_,fz_).toFixed(0)+'deg)';dirV.animate([{opacity:1},{opacity:0}],{duration:800,easing:'ease-out'})} /* 1 hit direction */
     let best=null,bd=4.5;for(const e of enemies){const dd=Math.hypot(e.x-P.x,e.z-P.z);if(dd<bd){bd=dd;best=e}}
     S.killer=best?(NAMES[best.type]||'a monster'):(S.killer||'something')}
@@ -102,7 +102,7 @@ const sp0=spawnEnemy;spawnEnemy=function(...a){const n=enemies.length,r=sp0.appl
   if(enemies.length>n&&e&&e.elite&&!e.T.boss&&G.time>1){ringFx(e.x,e.z,0xf5c76b,.5,4,.9,.95);try{playS('pluck',.3,.6,.2)}catch(_){}} /* 19 elite warning */
   return r};
 const sw0=startWave;startWave=function(w){try{playS('pluck',.22,1.7,.15)}catch(_){}return sw0.apply(this,arguments)};
-const sb0=spawnBoss;spawnBoss=function(){const r=sb0.apply(this,arguments);sfx('roar');shake=Math.max(shake,.5);vib([120,60,120]);hurtV.animate([{opacity:.5},{opacity:0}],{duration:900});return r};
+const sb0=spawnBoss;spawnBoss=function(){const r=sb0.apply(this,arguments);sfx('roar');vib([120,60,120]);return r};
 
 /* ---------- C: gains, rewards ---------- */
 const GOLDM=new THREE.MeshBasicMaterial({color:0xffd45a});
@@ -142,9 +142,9 @@ const cs0=camStep;camStep=function(dt){cs0(dt);
   if(G.title)return;
   tod();chestArrow();
   /* 16 camera breathing: pull back with the crowd and for bosses */
-  const tz=1+.0028*Math.min(70,enemies.length)+(G.boss?.12:0);zk+=(tz-zk)*Math.min(1,dt*1.5);window.__zoomK=zk;
+  const tz=TUNE.fx.breathe?1+.0028*Math.min(70,enemies.length)+(G.boss?.12:0):1;zk+=(tz-zk)*Math.min(1,dt*1.5);window.__zoomK=zk;
   if(G.paused)return;
-  for(const e of enemies){if(e.state==='chase'&&!(e.stag>0)&&e.body)e.body.rotation.z=Math.sin(e.ph*3+(e.walk||0))*.12} /* 4 enemy sway */
+  if(TUNE.fx.sway)for(const e of enemies){if(e.state==='chase'&&!(e.stag>0)&&e.body)e.body.rotation.z=Math.sin(e.ph*3+(e.walk||0))*.12}
   if(P.alive){
     const low=P.hp<P.max*.3;lowV.classList.toggle('on',low); /* A low hp heartbeat */
     E('xpFill').classList.toggle('near',P.xp/P.need>.8); /* 18 */
