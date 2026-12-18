@@ -117,6 +117,7 @@ const TOOLS = [
       type: 'object',
       properties: {
         url: { type: 'string', description: 'URL to open.' },
+        wait: { type: 'boolean', description: 'Wait for the page to finish loading (default true). false returns immediately.' },
         groupId: { type: 'number', description: 'Optional tab group ID to add the tab into.' },
         active: { type: 'boolean', description: 'Activate the tab only when explicitly requested (default false).' },
       },
@@ -211,6 +212,7 @@ const TOOLS = [
         pageId: { type: 'number', description: 'Tab ID.' },
         type: { type: 'string', enum: ['url', 'back', 'forward', 'reload'], default: 'url' },
         url: { type: 'string', description: 'Target URL when type is url.' },
+        wait: { type: 'boolean', description: 'Wait for the page to finish loading (default true). false returns immediately.' },
       },
       required: ['pageId'],
       additionalProperties: false,
@@ -218,12 +220,58 @@ const TOOLS = [
   },
   {
     name: 'take_snapshot',
-    description: 'Snapshot interactive and visible elements on the page with uids for click/fill.',
+    description: 'Read the page as a structured tree: headings, landmarks, visible text, images, iframes and shadow DOM, plus interactive elements with stable refs (e12), roles, names, values and states (disabled, checked, focused, offscreen). Use refs with click/fill. mode "interactive" returns only controls and headings (smaller, faster).',
     inputSchema: {
       type: 'object',
       properties: {
         pageId: { type: 'number', description: 'Tab ID.' },
-        selector: { type: 'string', description: 'Optional CSS selector to scope snapshot.' },
+        selector: { type: 'string', description: 'Optional CSS selector to scope the snapshot.' },
+        mode: { type: 'string', enum: ['full', 'interactive'], description: 'full (default) includes page text; interactive lists only controls and headings.' },
+        maxItems: { type: 'number', description: 'Max nodes (default 1200).' },
+      },
+      required: ['pageId'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'get_page_text',
+    description: 'Return the readable text of the page (prefers main/article), like reading mode. Best for articles, docs, transcripts and long content.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        pageId: { type: 'number', description: 'Tab ID.' },
+        selector: { type: 'string', description: 'Optional CSS selector to read only that element.' },
+        maxChars: { type: 'number', description: 'Max characters (default 30000).' },
+      },
+      required: ['pageId'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'find',
+    description: 'Find elements or text on the page by a case-insensitive query over role, name, value, href and text. Returns refs you can click or fill.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        pageId: { type: 'number', description: 'Tab ID.' },
+        query: { type: 'string', description: 'Text to look for, e.g. "submit" or "email".' },
+        limit: { type: 'number', description: 'Max results (default 20).' },
+      },
+      required: ['pageId', 'query'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'scroll',
+    description: 'Scroll the page (direction up/down/top/bottom/left/right, optional amount in px) or scroll a ref/selector into view. Returns scroll position.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        pageId: { type: 'number', description: 'Tab ID.' },
+        direction: { type: 'string', enum: ['up', 'down', 'top', 'bottom', 'left', 'right'] },
+        amount: { type: 'number', description: 'Pixels (default 80% of the viewport).' },
+        uid: { type: 'string', description: 'Ref to scroll into view.' },
+        selector: { type: 'string', description: 'CSS selector to scroll into view.' },
       },
       required: ['pageId'],
       additionalProperties: false,
@@ -231,7 +279,7 @@ const TOOLS = [
   },
   {
     name: 'click',
-    description: 'Click an element by uid or CSS selector. Set trusted for canvas editors; requires background visual control permission.',
+    description: 'Click an element by ref or CSS selector, with a visible cursor, ripple and highlight on the page. Fires full pointer/mouse events. Set trusted for canvas editors; requires background visual control permission.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -272,7 +320,7 @@ const TOOLS = [
   },
   {
     name: 'fill',
-    description: 'Focus, clear, and type text into an input, textarea, or contenteditable element.',
+    description: 'Focus, clear, and type text into an input, textarea, contenteditable (real input events) or choose an option in a select. Highlights the field.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -339,7 +387,47 @@ const TOOLS = [
       additionalProperties: false,
     },
   },
-
+  {
+    name: 'upload_file',
+    description: 'Attach a local file to an <input type="file"> element on the page via DataTransfer.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        pageId: { type: 'number', description: 'Tab ID.' },
+        filePath: { type: 'string', description: 'Absolute local file path to upload.' },
+        uid: { type: 'string', description: 'Element uid from take_snapshot.' },
+        selector: { type: 'string', description: 'Optional CSS selector (defaults to input[type="file"]).' },
+        mimeType: { type: 'string', description: 'Optional MIME type override.' },
+      },
+      required: ['pageId', 'filePath'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'download_file',
+    description: 'Download a URL via Chrome Downloads API.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        url: { type: 'string', description: 'URL to download.' },
+        filename: { type: 'string', description: 'Optional relative filename inside Chrome Downloads.' },
+        saveAs: { type: 'boolean', description: 'Show Save As dialog (default false).' },
+      },
+      required: ['url'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'list_downloads',
+    description: 'List recent Chrome downloads (id, filename, state, bytesReceived, totalBytes).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        limit: { type: 'number', description: 'Max items to return (default 10).' },
+      },
+      additionalProperties: false,
+    },
+  },
 ];
 
 function writeReply(msg) {
@@ -373,8 +461,27 @@ async function handleRequest(req) {
   }
   if (method === 'tools/call') {
     const toolName = params?.name;
-    const args = params?.arguments || {};
+    let args = params?.arguments || {};
     try {
+      if (toolName === 'upload_file') {
+        const abs = path.resolve(args.filePath);
+        const buf = fs.readFileSync(abs);
+        const ext = path.extname(abs).toLowerCase();
+        const mimeMap = {
+          '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.m4a': 'audio/mp4',
+          '.mp4': 'video/mp4', '.png': 'image/png', '.jpg': 'image/jpeg',
+          '.jpeg': 'image/jpeg', '.pdf': 'application/pdf', '.json': 'application/json',
+          '.txt': 'text/plain',
+        };
+        args = {
+          pageId: args.pageId,
+          uid: args.uid,
+          selector: args.selector,
+          fileName: path.basename(abs),
+          mimeType: args.mimeType || mimeMap[ext] || 'application/octet-stream',
+          dataBase64: buf.toString('base64'),
+        };
+      }
       const result = await callBridge(toolName, args);
       if (toolName === 'take_screenshot' && result?.dataBase64) {
         writeReply({

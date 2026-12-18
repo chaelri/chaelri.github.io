@@ -70,7 +70,7 @@ const server = http.createServer((req, res) => {
     let body = '';
     req.on('data', (chunk) => {
       body += chunk;
-      if (body.length > 10 * 1024 * 1024) req.destroy();
+      if (body.length > 100 * 1024 * 1024) req.destroy();
     });
     req.on('end', async () => {
       try {

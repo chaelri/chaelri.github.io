@@ -122,6 +122,23 @@ async function execInTab(tabId, func, args = [], world = 'ISOLATED') {
 
 // Only one debugger session per tab at a time; never steal another debugger's session.
 const debugQueues = new Map();
+// Run a page-tools function (extension/page-tools.js) in the tab; inject it if the tab predates the extension.
+async function callTool(tabId, name, args = {}) {
+  const run = () => execInTab(tabId, (n, a) => {
+    try {
+      if (!window.__mcp) return '__MCP_MISSING__';
+      return Promise.resolve(window.__mcp[n](a)).catch((e) => ({ __mcpError: String(e?.message || e) }));
+    } catch (e) { return { __mcpError: String(e?.message || e) }; }
+  }, [name, args]);
+  let r = await run();
+  if (r === '__MCP_MISSING__') {
+    await chrome.scripting.executeScript({ target: { tabId }, files: ['page-tools.js'] });
+    r = await run();
+  }
+  if (r && r.__mcpError) throw new Error(r.__mcpError);
+  return r;
+}
+
 async function withDebugger(tabId, operation, timeoutMs = 12000) {
   if (!await chrome.permissions.contains({ permissions: ['debugger'] })) {
     throw new Error('Chrome debugger permission is unavailable. Reload and re-enable the extension in Chrome.');
@@ -185,6 +202,7 @@ async function handleCommand(method, params) {
       if (typeof params.groupId === 'number' && params.groupId >= 0) {
         await chrome.tabs.group({ tabIds: [tab.id], groupId: params.groupId });
       }
+      if (params.wait === false) return { pageId: tab.id, url: params.url };
       const done = await waitForTabComplete(tab.id);
       return { pageId: done.id, title: done.title, url: done.url };
     }
@@ -271,76 +289,37 @@ async function handleCommand(method, params) {
       else if (type === 'forward') await chrome.tabs.goForward(pageId);
       else if (type === 'reload') await chrome.tabs.reload(pageId);
       else await chrome.tabs.update(pageId, { url });
+      if (params.wait === false) return { pageId };
       const done = await waitForTabComplete(pageId);
       return { pageId: done.id, title: done.title, url: done.url };
     }
 
     case 'take_snapshot': {
-      return execInTab(params.pageId, (rootSel) => {
-        const root = rootSel ? document.querySelector(rootSel) : document.body;
-        if (!root) return 'Root element not found';
-        const selector = 'a,button,input,textarea,select,[role="button"],[role="link"],[role="tab"],[role="menuitem"],[contenteditable="true"],h1,h2,h3,video';
-        const els = Array.from(root.querySelectorAll(selector));
-        const lines = [`Page: ${document.title} (${location.href})`];
-        let idx = 1;
-        for (const el of els) {
-          const rect = el.getBoundingClientRect();
-          if (rect.width === 0 && rect.height === 0) continue;
-          const uid = `u${idx++}`;
-          el.setAttribute('data-mcp-uid', uid);
-          const tag = el.tagName.toLowerCase();
-          const role = el.getAttribute('role') || '';
-          const label = (
-            el.getAttribute('aria-label') ||
-            el.getAttribute('placeholder') ||
-            el.innerText ||
-            el.value ||
-            ''
-          ).replace(/\s+/g, ' ').trim().slice(0, 120);
-          const href = tag === 'a' ? el.getAttribute('href') : '';
-          lines.push(`[${uid}] <${tag}${role ? ` role=${role}` : ''}> ${JSON.stringify(label)}${href ? ` href=${href}` : ''}`);
-          if (idx > 250) {
-            lines.push('... (truncated at 250 elements)');
-            break;
-          }
-        }
-        return lines.join('\n');
-      }, [params.selector || null]);
+      return callTool(params.pageId, 'snapshot', {
+        selector: params.selector,
+        interactiveOnly: params.mode === 'interactive',
+        maxItems: params.maxItems,
+      });
     }
+
+    case 'get_page_text': return callTool(params.pageId, 'pageText', params);
+
+    case 'find': return callTool(params.pageId, 'find', params);
+
+    case 'scroll': return callTool(params.pageId, 'scroll', params);
 
     case 'click': {
       if (params.trusted) {
-        const bounds = await execInTab(params.pageId, ({ uid, selector }) => {
-          const el = uid ? document.querySelector(`[data-mcp-uid="${CSS.escape(uid)}"]`) : document.querySelector(selector);
-          if (!el) throw new Error(`Element not found: ${uid || selector}`);
-          el.scrollIntoView({ block: 'center', inline: 'center' });
-          const r = el.getBoundingClientRect();
-          if (!r.width || !r.height) throw new Error('Target element is not visible');
-          const x = Math.max(0, r.left) + (Math.min(innerWidth, r.right) - Math.max(0, r.left)) / 2;
-          const y = Math.max(0, r.top) + (Math.min(innerHeight, r.bottom) - Math.max(0, r.top)) / 2;
-          if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) throw new Error('Target is outside the viewport');
-          return { x, y };
-        }, [params]);
-        return handleCommand('click_at', { pageId: params.pageId, ...bounds, dblClick: params.dblClick });
+        const at = await callTool(params.pageId, 'target', params);
+        return handleCommand('click_at', { pageId: params.pageId, ...at, dblClick: params.dblClick, noFx: true });
       }
-      return execInTab(params.pageId, ({ uid, selector, dblClick }) => {
-        const el = uid
-          ? document.querySelector(`[data-mcp-uid="${CSS.escape(uid)}"]`)
-          : document.querySelector(selector);
-        if (!el) throw new Error(`Element not found: ${uid || selector}`);
-        el.scrollIntoView({ block: 'center', inline: 'center' });
-        el.focus?.();
-        el.click();
-        if (dblClick) {
-          el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
-        }
-        return { clicked: uid || selector, tag: el.tagName.toLowerCase() };
-      }, [params]);
+      return callTool(params.pageId, 'click', params);
     }
 
     case 'click_at': {
       const x = point(params.x, 'x'), y = point(params.y, 'y');
       const count = params.dblClick ? 2 : 1;
+      if (!params.noFx) callTool(params.pageId, 'fxClick', { x, y, dbl: !!params.dblClick }).catch(() => {});
       return withDebugger(params.pageId, async (target) => {
         for (let clickCount = 1; clickCount <= count; clickCount++) {
           for (const type of ['mousePressed', 'mouseReleased']) {
@@ -352,9 +331,12 @@ async function handleCommand(method, params) {
       });
     }
 
+
     case 'drag': {
       const x = point(params.x, 'x'), y = point(params.y, 'y');
       const toX = point(params.toX, 'toX'), toY = point(params.toY, 'toY');
+      callTool(params.pageId, 'fxClick', { x, y, label: 'drag' }).catch(() => {});
+      setTimeout(() => callTool(params.pageId, 'fxClick', { x: toX, y: toY, label: 'drop' }).catch(() => {}), 150);
       return withDebugger(params.pageId, async (target) => {
         await chrome.debugger.sendCommand(target, 'Input.dispatchMouseEvent',
           { type: 'mousePressed', x, y, button: 'left', buttons: 1, clickCount: 1 });
@@ -373,46 +355,11 @@ async function handleCommand(method, params) {
       });
     }
 
-    case 'fill': {
-      return execInTab(params.pageId, ({ uid, selector, value }) => {
-        const el = uid
-          ? document.querySelector(`[data-mcp-uid="${CSS.escape(uid)}"]`)
-          : document.querySelector(selector);
-        if (!el) throw new Error(`Element not found: ${uid || selector}`);
-        el.scrollIntoView({ block: 'center', inline: 'center' });
-        el.focus();
-        if (el.isContentEditable) {
-          el.textContent = value;
-        } else {
-          const proto = el.tagName === 'TEXTAREA'
-            ? HTMLTextAreaElement.prototype
-            : HTMLInputElement.prototype;
-          const desc = Object.getOwnPropertyDescriptor(proto, 'value');
-          if (desc?.set) desc.set.call(el, value);
-          else el.value = value;
-        }
-        el.dispatchEvent(new Event('input', { bubbles: true }));
-        el.dispatchEvent(new Event('change', { bubbles: true }));
-        return { filled: uid || selector, length: value.length };
-      }, [params]);
-    }
+    case 'fill': return callTool(params.pageId, 'fill', params);
 
-    case 'press_key': {
-      return execInTab(params.pageId, ({ uid, key }) => {
-        const el = uid
-          ? document.querySelector(`[data-mcp-uid="${CSS.escape(uid)}"]`)
-          : document.activeElement || document.body;
-        if (!el) throw new Error('Target element not found');
-        el.focus?.();
-        for (const type of ['keydown', 'keypress', 'keyup']) {
-          el.dispatchEvent(new KeyboardEvent(type, { key, bubbles: true, cancelable: true }));
-        }
-        if (key === 'Enter' && el.form) {
-          el.form.requestSubmit?.();
-        }
-        return { pressed: key };
-      }, [params]);
-    }
+
+    case 'press_key': return callTool(params.pageId, 'pressKey', params);
+
 
     case 'evaluate_script': {
       return execInTab(
@@ -437,16 +384,52 @@ async function handleCommand(method, params) {
     }
 
     case 'wait_for': {
-      return execInTab(params.pageId, async ({ text, selector, timeoutMs = 10000 }) => {
-        const start = Date.now();
-        while (Date.now() - start < timeoutMs) {
-          const textOk = !text || document.body?.innerText?.includes(text);
-          const selOk = !selector || Boolean(document.querySelector(selector));
-          if (textOk && selOk) return { found: true };
-          await new Promise((r) => setTimeout(r, 200));
-        }
-        throw new Error(`Timed out waiting for ${text || selector}`);
+      const r = await callTool(params.pageId, 'waitFor', params);
+      if (!r?.found) throw new Error(`Timed out waiting for ${params.text || params.selector}`);
+      return r;
+    }
+
+    case 'upload_file': {
+      return execInTab(params.pageId, ({ uid, selector, fileName, mimeType, dataBase64 }) => {
+        const el = uid
+          ? document.querySelector(`[data-mcp-uid="${CSS.escape(uid)}"]`)
+          : document.querySelector(selector || 'input[type="file"]');
+        if (!el) throw new Error(`File input not found: ${uid || selector || 'input[type="file"]'}`);
+        const bin = atob(dataBase64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const file = new File([bytes], fileName, { type: mimeType || 'application/octet-stream' });
+        const dt = new DataTransfer();
+        dt.items.add(file);
+        el.files = dt.files;
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+        return { uploaded: fileName, size: bytes.length, tag: el.tagName.toLowerCase() };
       }, [params]);
+    }
+
+    case 'download_file': {
+      const id = await chrome.downloads.download({
+        url: params.url,
+        filename: params.filename,
+        saveAs: Boolean(params.saveAs),
+      });
+      return { downloadId: id, url: params.url };
+    }
+
+    case 'list_downloads': {
+      const items = await chrome.downloads.search({
+        limit: params.limit || 10,
+        orderBy: ['-startTime'],
+      });
+      return items.map((d) => ({
+        id: d.id,
+        filename: d.filename,
+        state: d.state,
+        bytesReceived: d.bytesReceived,
+        totalBytes: d.totalBytes,
+        url: d.url,
+      }));
     }
 
     default:
