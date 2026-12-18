@@ -8,49 +8,44 @@
 :root{--g:#2bff52;--gd:#0a8f26;--u:8px}
 *{box-sizing:border-box;margin:0}
 html,body{height:100%;background:#000;overflow:hidden}
-body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:34px;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));-webkit-tap-highlight-color:transparent;user-select:none}
-#stage{position:relative;width:min(62vmin,340px);aspect-ratio:1;cursor:pointer;transition:transform .4s}
-#stage::before{content:"";position:absolute;inset:-22%;border-radius:50%;background:radial-gradient(circle,rgba(43,255,82,.55),rgba(43,255,82,0) 68%);opacity:.35;transition:opacity .25s;pointer-events:none}
-#stage.on::before{opacity:1}
-/* housing */
-.ring{position:absolute;inset:0;border-radius:50%;
- background:conic-gradient(from 210deg,#3a3d3a,#0d0e0d 18%,#2b2d2b 38%,#070807 55%,#34372f 74%,#0c0d0c 90%,#3a3d3a);
- box-shadow:0 22px 34px rgba(0,0,0,.9),inset 0 2px 3px rgba(255,255,255,.25),inset 0 -6px 12px rgba(0,0,0,.9)}
-.well{position:absolute;inset:7%;border-radius:50%;background:radial-gradient(circle at 50% 30%,#000,#050605 60%,#161816);
- box-shadow:inset 0 10px 18px #000,inset 0 -2px 3px rgba(255,255,255,.12)}
-.rim-glow{position:absolute;inset:9%;border-radius:50%;box-shadow:0 0 0 2px rgba(43,255,82,.18),0 0 30px 6px rgba(43,255,82,.25);transition:box-shadow .2s}
-#stage.on .rim-glow{box-shadow:0 0 0 2px rgba(120,255,140,.5),0 0 60px 18px rgba(43,255,82,.7)}
-/* dome */
-.dome{position:absolute;inset:12%;border-radius:50%;
- background:radial-gradient(circle at 50% 56%,#b9ffc6 0%,#58ff78 22%,#16d63f 52%,#087d22 82%,#04571a 100%);
- box-shadow:0 0 38px 6px rgba(43,255,82,.55),inset 0 -14px 24px rgba(0,60,10,.75),inset 0 10px 18px rgba(200,255,210,.55);
- transition:transform .09s ease-out,box-shadow .2s,filter .2s}
-.dome::before{content:"";position:absolute;left:18%;top:8%;width:50%;height:30%;border-radius:50%;
- background:radial-gradient(ellipse at 50% 40%,rgba(255,255,255,.85),rgba(255,255,255,0) 72%);transform:rotate(-14deg)}
-.dome::after{content:"";position:absolute;inset:0;border-radius:50%;
- background:radial-gradient(circle at 50% 100%,rgba(190,255,200,.45),rgba(190,255,200,0) 45%)}
-#stage.on .dome{transform:scale(.93) translateY(3%);filter:brightness(1.18) saturate(1.1);
- box-shadow:0 0 78px 20px rgba(43,255,82,.85),inset 0 -8px 18px rgba(0,60,10,.6),inset 0 10px 18px rgba(220,255,225,.7)}
-/* timer */
-#clock{width:min(92vw,520px);padding:21px 24px;border-radius:13px;
- background:linear-gradient(#9aa09a,#5d625d 18%,#343834 60%,#1b1d1b);
- box-shadow:0 14px 30px #000,inset 0 1px 2px rgba(255,255,255,.4);
- opacity:0;transform:translateY(21px) scale(.96);pointer-events:none;transition:opacity .5s,transform .5s}
-#clock.show{opacity:1;transform:none}
-#clock .lcd{border-radius:8px;background:#010401;padding:21px 16px;box-shadow:inset 0 4px 12px #000,0 0 30px rgba(43,255,82,.25)}
-#clock svg{display:block;width:100%;height:auto;overflow:visible;filter:drop-shadow(0 0 5px rgba(43,255,82,.9))}
-.seg{fill:rgba(43,255,82,.07)}.seg.l{fill:var(--g)}
-.dot{fill:var(--g)}
+body{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));-webkit-tap-highlight-color:transparent;user-select:none}
+#stage{position:relative;width:min(70vmin,400px);aspect-ratio:1/.86;cursor:pointer;filter:drop-shadow(0 0 0 transparent);transition:filter .25s}
+#stage.on{filter:drop-shadow(0 0 36px rgba(60,255,90,.75))}
+.persp{position:absolute;inset:0;perspective:1000px;perspective-origin:50% 20%}
+.tilt{position:absolute;left:0;right:0;top:0;aspect-ratio:1;transform-style:preserve-3d;transform:rotateX(58deg)}
+.tilt>*,.btn>*{position:absolute;border-radius:50%}
+.floor{inset:-14%;background:radial-gradient(circle,rgba(60,255,90,.42),rgba(60,255,90,0) 62%);opacity:.55;transition:opacity .25s;transform:translateZ(-1px)}
+#stage.on .floor{opacity:1}
+.base{inset:0;background:conic-gradient(from 200deg,#454843,#0c0d0c 16%,#31342f 36%,#060706 54%,#3b3e38 74%,#0b0c0b 90%,#454843);box-shadow:inset 0 0 0 3px rgba(255,255,255,.12)}
+.base2{inset:5%;background:radial-gradient(circle at 50% 35%,#000,#070807 70%,#1a1c19);transform:translateZ(2px)}
+.base3{inset:12%;background:conic-gradient(from 200deg,#2d302b,#070807 30%,#2a2d28 55%,#070807 80%,#2d302b);transform:translateZ(7px)}
+.ringglow{inset:15%;box-shadow:0 0 0 3px rgba(80,255,110,.25),0 0 40px 8px rgba(60,255,90,.3);transform:translateZ(9px);transition:box-shadow .2s}
+#stage.on .ringglow{box-shadow:0 0 0 3px rgba(150,255,170,.6),0 0 70px 22px rgba(60,255,90,.8)}
+.btn{inset:20%;transform-style:preserve-3d;transform:translateZ(10px);transition:transform .09s ease-out}
+#stage.on .btn{transform:translateZ(2px)}
+.btn i{inset:0;background:conic-gradient(from 0deg,#0b8a24,#27e050 12%,#0a7a20 30%,#0f9a2b 52%,#35ff62 68%,#0b8a24 100%)}
+.cap{inset:0;background:radial-gradient(circle at 50% 50%,#c8ffd0 0%,#6bff88 20%,#23dc4b 52%,#0a9a2a 84%,#067a1d 100%);
+ box-shadow:inset 0 0 28px 4px rgba(0,70,15,.55),0 0 40px 8px rgba(60,255,90,.55);transition:filter .2s}
+#stage.on .cap{filter:brightness(1.2) saturate(1.1)}
+.cap::before{content:"";position:absolute;left:16%;top:12%;width:48%;height:38%;border-radius:50%;background:radial-gradient(ellipse,rgba(255,255,255,.9),rgba(255,255,255,0) 70%);transform:rotate(-20deg)}
+/* timer: bare digits, no frame, takes no space until shown */
+#clock{position:absolute;left:50%;bottom:max(32px,env(safe-area-inset-bottom));width:min(88vw,460px);transform:translate(-50%,21px);opacity:0;pointer-events:none;transition:opacity .5s,transform .5s}
+#clock.show{opacity:1;transform:translate(-50%,0)}
+#clock svg{display:block;width:100%;height:auto;overflow:visible;filter:drop-shadow(0 0 7px rgba(124,255,107,.95)) drop-shadow(0 0 22px rgba(60,255,90,.6))}
+.seg{fill:rgba(124,255,107,.07)}.seg.l{fill:#7cff6b}
+.dot{fill:#7cff6b}
 </style>
 </head>
 <body>
-<div id="stage" role="button" aria-label="buzzer">
- <div class="ring"></div><div class="well"></div><div class="rim-glow"></div><div class="dome"></div>
-</div>
-<div id="clock"><div class="lcd"><svg id="lcd" viewBox="0 0 330 70"></svg></div></div>
+<div id="stage" role="button" aria-label="buzzer"><div class="persp"><div class="tilt">
+ <div class="floor"></div><div class="base"></div><div class="base2"></div><div class="base3"></div><div class="ringglow"></div>
+ <div class="btn" id="btn"></div>
+</div></div></div>
+<div id="clock"><svg id="lcd" viewBox="0 0 330 70"></svg></div>
 <audio id="snd" src="sound.mp3" preload="auto"></audio>
 <script>
 const stage=document.getElementById('stage'),clock=document.getElementById('clock'),snd=document.getElementById('snd'),lcd=document.getElementById('lcd');
+const btn=document.getElementById('btn');for(let z=0;z<=22;z+=2){const d=document.createElement('i');d.style.transform=`translateZ(${z}px)`;btn.appendChild(d)}const cap=document.createElement('div');cap.className='cap';cap.style.transform='translateZ(24px)';btn.appendChild(cap);
 const NS='http://www.w3.org/2000/svg';
 // 7 segments: a b c d e f g
 const MAP=['abcdef','bc','abdeg','abcdg','bcfg','acdfg','acdefg','abc','abcdefg','abcdfg'];
