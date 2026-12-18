@@ -120,6 +120,46 @@ async function execInTab(tabId, func, args = [], world = 'ISOLATED') {
   return results[0].result;
 }
 
+// Only one debugger session per tab at a time; never steal another debugger's session.
+const debugQueues = new Map();
+async function withDebugger(tabId, operation, timeoutMs = 12000) {
+  if (!await chrome.permissions.contains({ permissions: ['debugger'] })) {
+    throw new Error('Background visual control is not enabled. Open the extension menu and enable it.');
+  }
+  const previous = debugQueues.get(tabId) || Promise.resolve();
+  const work = previous.catch(() => {}).then(async () => {
+    const target = { tabId };
+    let attached = false, expired = false, timer;
+    const run = (async () => {
+      try {
+        await chrome.debugger.attach(target, '1.3');
+        attached = true;
+        if (expired) throw new Error('Background visual control timed out');
+        return await operation(target);
+      } finally {
+        if (attached) await chrome.debugger.detach(target).catch(() => {});
+      }
+    })();
+    try {
+      return await Promise.race([run, new Promise((_, reject) => {
+        timer = setTimeout(() => {
+          expired = true;
+          if (attached) { attached = false; chrome.debugger.detach(target).catch(() => {}); }
+          reject(new Error('Background visual control timed out; the tab was not activated.'));
+        }, timeoutMs);
+      })]);
+    } finally { clearTimeout(timer); }
+  });
+  debugQueues.set(tabId, work);
+  work.finally(() => { if (debugQueues.get(tabId) === work) debugQueues.delete(tabId); }).catch(() => {});
+  return work;
+}
+
+function point(value, label) {
+  if (!Number.isFinite(value) || value < 0) throw new Error(`${label} must be a non-negative number`);
+  return value;
+}
+
 async function handleCommand(method, params) {
   switch (method) {
     case 'list_pages': {
@@ -141,7 +181,7 @@ async function handleCommand(method, params) {
     }
 
     case 'new_page': {
-      const tab = await chrome.tabs.create({ url: params.url, active: true });
+      const tab = await chrome.tabs.create({ url: params.url, active: params.active === true });
       if (typeof params.groupId === 'number' && params.groupId >= 0) {
         await chrome.tabs.group({ tabIds: [tab.id], groupId: params.groupId });
       }
@@ -269,6 +309,20 @@ async function handleCommand(method, params) {
     }
 
     case 'click': {
+      if (params.trusted) {
+        const bounds = await execInTab(params.pageId, ({ uid, selector }) => {
+          const el = uid ? document.querySelector(`[data-mcp-uid="${CSS.escape(uid)}"]`) : document.querySelector(selector);
+          if (!el) throw new Error(`Element not found: ${uid || selector}`);
+          el.scrollIntoView({ block: 'center', inline: 'center' });
+          const r = el.getBoundingClientRect();
+          if (!r.width || !r.height) throw new Error('Target element is not visible');
+          const x = Math.max(0, r.left) + (Math.min(innerWidth, r.right) - Math.max(0, r.left)) / 2;
+          const y = Math.max(0, r.top) + (Math.min(innerHeight, r.bottom) - Math.max(0, r.top)) / 2;
+          if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) throw new Error('Target is outside the viewport');
+          return { x, y };
+        }, [params]);
+        return handleCommand('click_at', { pageId: params.pageId, ...bounds, dblClick: params.dblClick });
+      }
       return execInTab(params.pageId, ({ uid, selector, dblClick }) => {
         const el = uid
           ? document.querySelector(`[data-mcp-uid="${CSS.escape(uid)}"]`)
@@ -282,6 +336,41 @@ async function handleCommand(method, params) {
         }
         return { clicked: uid || selector, tag: el.tagName.toLowerCase() };
       }, [params]);
+    }
+
+    case 'click_at': {
+      const x = point(params.x, 'x'), y = point(params.y, 'y');
+      const count = params.dblClick ? 2 : 1;
+      return withDebugger(params.pageId, async (target) => {
+        for (let clickCount = 1; clickCount <= count; clickCount++) {
+          for (const type of ['mousePressed', 'mouseReleased']) {
+            await chrome.debugger.sendCommand(target, 'Input.dispatchMouseEvent',
+              { type, x, y, button: 'left', clickCount });
+          }
+        }
+        return { clicked: { x, y }, clickCount: count };
+      });
+    }
+
+    case 'drag': {
+      const x = point(params.x, 'x'), y = point(params.y, 'y');
+      const toX = point(params.toX, 'toX'), toY = point(params.toY, 'toY');
+      return withDebugger(params.pageId, async (target) => {
+        await chrome.debugger.sendCommand(target, 'Input.dispatchMouseEvent',
+          { type: 'mousePressed', x, y, button: 'left', buttons: 1, clickCount: 1 });
+        try {
+          for (let i = 1; i <= 4; i++) {
+            await chrome.debugger.sendCommand(target, 'Input.dispatchMouseEvent', {
+              type: 'mouseMoved', x: x + (toX - x) * i / 4, y: y + (toY - y) * i / 4,
+              button: 'left', buttons: 1,
+            });
+          }
+        } finally {
+          await chrome.debugger.sendCommand(target, 'Input.dispatchMouseEvent',
+            { type: 'mouseReleased', x: toX, y: toY, button: 'left', buttons: 0, clickCount: 1 });
+        }
+        return { dragged: { x, y, toX, toY } };
+      });
     }
 
     case 'fill': {
@@ -338,11 +427,13 @@ async function handleCommand(method, params) {
     }
 
     case 'take_screenshot': {
-      const tab = await chrome.tabs.update(params.pageId, { active: true });
-      await chrome.windows.update(tab.windowId, { focused: true });
-      const dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'png' });
-      const dataBase64 = dataUrl.replace(/^data:image\/png;base64,/, '');
-      return { mimeType: 'image/png', dataBase64 };
+      return withDebugger(params.pageId, async (target) => {
+        const result = await chrome.debugger.sendCommand(target, 'Page.captureScreenshot', {
+          format: 'png', fromSurface: true,
+        });
+        if (!result?.data) throw new Error('Chrome returned an empty screenshot');
+        return { mimeType: 'image/png', dataBase64: result.data };
+      });
     }
 
     case 'wait_for': {

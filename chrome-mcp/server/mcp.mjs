@@ -112,12 +112,13 @@ const TOOLS = [
   },
   {
     name: 'new_page',
-    description: 'Open a new tab at url, optionally reusing an existing tab group.',
+    description: 'Open a background tab at url; optionally activate it or reuse a tab group.',
     inputSchema: {
       type: 'object',
       properties: {
         url: { type: 'string', description: 'URL to open.' },
         groupId: { type: 'number', description: 'Optional tab group ID to add the tab into.' },
+        active: { type: 'boolean', description: 'Activate the tab only when explicitly requested (default false).' },
       },
       required: ['url'],
       additionalProperties: false,
@@ -230,7 +231,7 @@ const TOOLS = [
   },
   {
     name: 'click',
-    description: 'Click an element by uid (from take_snapshot) or CSS selector.',
+    description: 'Click an element by uid or CSS selector. Set trusted for canvas editors; requires background visual control permission.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -238,9 +239,35 @@ const TOOLS = [
         uid: { type: 'string', description: 'Element uid from take_snapshot.' },
         selector: { type: 'string', description: 'CSS selector fallback if uid not used.' },
         dblClick: { type: 'boolean', description: 'Double-click if true.' },
+        trusted: { type: 'boolean', description: 'Use background trusted input instead of a DOM click.' },
       },
       required: ['pageId'],
       additionalProperties: false,
+    },
+  },
+  {
+    name: 'click_at',
+    description: 'Click viewport coordinates in a background tab using trusted input; requires background visual control permission.',
+    inputSchema: {
+      type: 'object', properties: {
+        pageId: { type: 'number', description: 'Tab ID.' },
+        x: { type: 'number', description: 'Viewport x in CSS pixels.' },
+        y: { type: 'number', description: 'Viewport y in CSS pixels.' },
+        dblClick: { type: 'boolean', description: 'Double-click if true.' },
+      }, required: ['pageId', 'x', 'y'], additionalProperties: false,
+    },
+  },
+  {
+    name: 'drag',
+    description: 'Drag between viewport coordinates in a background tab using trusted input; requires background visual control permission.',
+    inputSchema: {
+      type: 'object', properties: {
+        pageId: { type: 'number', description: 'Tab ID.' },
+        x: { type: 'number', description: 'Starting x in CSS pixels.' },
+        y: { type: 'number', description: 'Starting y in CSS pixels.' },
+        toX: { type: 'number', description: 'Ending x in CSS pixels.' },
+        toY: { type: 'number', description: 'Ending y in CSS pixels.' },
+      }, required: ['pageId', 'x', 'y', 'toX', 'toY'], additionalProperties: false,
     },
   },
   {
@@ -287,7 +314,7 @@ const TOOLS = [
   },
   {
     name: 'take_screenshot',
-    description: 'Capture a PNG screenshot of the tab.',
+    description: 'Capture a background tab as PNG without activating it. Requires background visual control permission.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -312,6 +339,7 @@ const TOOLS = [
       additionalProperties: false,
     },
   },
+
 ];
 
 function writeReply(msg) {

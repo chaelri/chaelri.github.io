@@ -23,3 +23,22 @@ btn.addEventListener('click', () => {
     render(res?.status || 'disconnected');
   });
 });
+
+const visualButton = document.getElementById('visual-control');
+const visualStatus = document.getElementById('visual-status');
+async function refreshVisual() {
+  const enabled = await chrome.permissions.contains({ permissions: ['debugger'] });
+  visualButton.hidden = enabled;
+  visualStatus.hidden = !enabled;
+  visualStatus.textContent = enabled ? 'Background visual control enabled' : '';
+}
+visualButton.addEventListener('click', async () => {
+  try {
+    await chrome.permissions.request({ permissions: ['debugger'] });
+    await refreshVisual();
+  } catch (err) {
+    visualStatus.hidden = false;
+    visualStatus.textContent = err.message;
+  }
+});
+refreshVisual();
