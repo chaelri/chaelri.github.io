@@ -1712,7 +1712,7 @@ struct MessageView: View {
             HStack(spacing: 0) {
                 Spacer(minLength: 80)
                 VStack(alignment: .trailing, spacing: 4) {
-                    HStack(alignment: .center, spacing: 8) {
+                    HStack(alignment: .top, spacing: 8) {
                         if hasDeepPrefix(message.text) { DeepPill() }
                         Text(tagged(withoutDeepPrefix(message), accent: accent)).font(term(12))
                     }
