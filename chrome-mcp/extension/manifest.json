@@ -8,7 +8,8 @@
     "tabGroups",
     "scripting",
     "alarms",
-    "storage"
+    "storage",
+    "debugger"
   ],
   "host_permissions": [
     "<all_urls>"
@@ -32,8 +33,5 @@
       "48": "icons/icon48.png",
       "128": "icons/icon128.png"
     }
-  },
-  "optional_permissions": [
-    "debugger"
-  ]
+  }
 }

@@ -124,7 +124,7 @@ async function execInTab(tabId, func, args = [], world = 'ISOLATED') {
 const debugQueues = new Map();
 async function withDebugger(tabId, operation, timeoutMs = 12000) {
   if (!await chrome.permissions.contains({ permissions: ['debugger'] })) {
-    throw new Error('Background visual control is not enabled. Open the extension menu and enable it.');
+    throw new Error('Chrome debugger permission is unavailable. Reload and re-enable the extension in Chrome.');
   }
   const previous = debugQueues.get(tabId) || Promise.resolve();
   const work = previous.catch(() => {}).then(async () => {
