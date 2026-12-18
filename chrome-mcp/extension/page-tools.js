@@ -710,6 +710,12 @@
     return true;
   }
 
+  function setOverlayVisible(visible) {
+    const fx = document.getElementById('__mcp_fx');
+    if (fx) fx.style.visibility = visible ? 'visible' : 'hidden';
+    return true;
+  }
+
   function waitForSettled({ quietMs = 400, timeoutMs = 8000 } = {}) {
     return new Promise((resolveP) => {
       const t0 = Date.now();
@@ -762,7 +768,7 @@
 
   window.__mcp = {
     snapshot, find, pageText, click, target, fill, scroll, pressKey, waitFor, focus, hoverSynth,
-    getState, rectOf, showGrid, hideGrid, waitForSettled, clipboard,
+    getState, rectOf, showGrid, hideGrid, setOverlayVisible, waitForSettled, clipboard,
     setHud: ({ label }) => { setHud(label); return true; },
     keyFx: ({ label }) => { keyFx(label); return true; },
     fxClick: ({ x, y, dbl, label }) => { fxClick(x, y, label || (dbl ? 'double-click' : 'click'), null, dbl); return true; },

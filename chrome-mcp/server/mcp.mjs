@@ -502,6 +502,7 @@ const TOOLS = [
         scale: { type: 'number', description: 'Output scale factor (default 1 = CSS pixels).' },
         maxWidth: { type: 'number', description: 'Optional max width in pixels.' },
         grid: { type: ['boolean', 'number'], description: 'Overlay CSS-pixel coordinate grid (true = 100px, or step in px).' },
+        hideOverlay: { type: 'boolean', description: 'Hide the in-page agent overlay during capture (default true).' },
       },
       required: ['pageId'],
       additionalProperties: false,

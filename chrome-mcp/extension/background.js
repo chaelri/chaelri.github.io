@@ -732,6 +732,8 @@ async function handleCommand(method, params) {
       if (params.grid) {
         await callTool(params.pageId, 'showGrid', { step: typeof params.grid === 'number' ? params.grid : 100 });
       }
+      const hideOverlay = params.hideOverlay !== false;
+      if (hideOverlay) await callTool(params.pageId, 'setOverlayVisible', false).catch(() => {});
       try {
         return await withDebugger(params.pageId, async (target) => {
           const cap = { format, fromSurface: true, clip };
@@ -749,6 +751,7 @@ async function handleCommand(method, params) {
           };
         }, 12000, DEBUGGER_IDLE_MS);
       } finally {
+        if (hideOverlay) await callTool(params.pageId, 'setOverlayVisible', true).catch(() => {});
         if (params.grid) await callTool(params.pageId, 'hideGrid').catch(() => {});
       }
     }
