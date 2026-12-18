@@ -344,7 +344,7 @@ async function handleCommand(method, params) {
   return handleCommandInner(method, params);
 }
 
-const PRESENCE_IDLE_MS = 60000;
+const PRESENCE_IDLE_MS = 20000;
 const presenceTabs = new Map();
 const PASSIVE = new Set(['list_pages', 'list_groups', 'list_frames', 'select_page', 'close_page', 'new_page']);
 function touchPresence(tabId) {

@@ -173,8 +173,12 @@
       { duration: 340, delay, easing: 'ease-out', fill: 'both' });
     a.onfinish = () => dot.remove();
   }
+  let presenceTimer = 0;
+  const PRESENCE_IDLE_MS = 20000; // page-side timer: the MV3 service worker sleeps and loses its own timers
   function setPresence(on) {
+    clearTimeout(presenceTimer);
     presence = !!on;
+    if (presence) presenceTimer = setTimeout(() => setPresence(false), PRESENCE_IDLE_MS);
     if (presence) {
       ensureHost();
       host.style.opacity = '1';
