@@ -64,7 +64,7 @@ for(let i=0;i<6;i++){
   const segs={};
   for(const k in P){const p=document.createElementNS(NS,'polygon');p.setAttribute('points',P[k]);p.setAttribute('class','seg');g.appendChild(p);segs[k]=p}
   lcd.appendChild(g);digits.push(segs);
-  x+=48;
+  x+=53;
   if(i==1||i==3){
     [24,46].forEach(y=>{const c=document.createElementNS(NS,'rect');c.setAttribute('x',x-1);c.setAttribute('y',y-4);c.setAttribute('width',8);c.setAttribute('height',8);c.setAttribute('class','dot');lcd.appendChild(c)});
     x+=12;
