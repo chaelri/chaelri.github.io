@@ -81,7 +81,9 @@
 
   // ---------- visual feedback (Option B: Electric Cyan Studio + Circle Pulse) ----------
   const COLOR = '#4C8DFF';
-  const COLOR_ALT = '#38BDF8';
+  const COLOR_ALT = '#EA4335';
+  const GEM = ['#4285F4', '#EA4335', '#FBBC04', '#34A853'];
+  const GEM_CONIC = 'conic-gradient(#4285F4,#EA4335,#FBBC04,#34A853,#4285F4)';
   let presence = false, pillEl = null, host = null, glowEl = null, hudEl = null, hudText = null, cursor = null, hideTimer = 0, lx = null, ly = null;
 
   function ensureHost() {
@@ -90,7 +92,13 @@
     host.id = '__mcp_fx';
     host.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483647;contain:layout style;transition:opacity .35s ease;opacity:1;';
     glowEl = document.createElement('div');
-    glowEl.style.cssText = 'position:absolute;inset:0;pointer-events:none;background:radial-gradient(320px 240px at 100% 0%,rgba(76,141,255,.26),transparent 70%),radial-gradient(340px 260px at 0% 100%,rgba(56,189,248,.20),transparent 70%);box-shadow:inset 0 0 24px rgba(76,141,255,.16);';
+    glowEl.style.cssText = 'position:absolute;inset:0;pointer-events:none;overflow:hidden;box-shadow:inset 0 0 0 2px rgba(255,255,255,.22);';
+    [['left:-180px;top:-160px', GEM[0], 0], ['right:-180px;top:-160px', GEM[1], -0.8], ['right:-180px;bottom:-160px', GEM[2], -1.6], ['left:-180px;bottom:-160px', GEM[3], -2.4]].forEach(([pos, col, delay]) => {
+      const b = document.createElement('div');
+      b.style.cssText = `position:absolute;${pos};width:520px;height:420px;border-radius:50%;background:${col};filter:blur(60px);opacity:.5;pointer-events:none;`;
+      b.animate([{ opacity: 0.5, transform: 'scale(1)' }, { opacity: 0.25, transform: 'scale(.9)' }, { opacity: 0.5, transform: 'scale(1)' }], { duration: 3200, iterations: Infinity, delay: delay * 1000, easing: 'ease-in-out' });
+      glowEl.appendChild(b);
+    });
     hudEl = document.createElement('div');
     hudEl.style.cssText = 'position:absolute;right:16px;bottom:16px;padding:8px 16px;border-radius:999px;background:rgba(15,20,18,.82);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);color:#EDF2EE;font:700 12px/1 Menlo,ui-monospace,SFMono-Regular,Consolas,monospace;display:none;align-items:center;gap:8px;box-shadow:0 8px 24px rgba(0,0,0,.4);pointer-events:none;';
     const dot = document.createElement('span');
@@ -127,12 +135,17 @@
     ensureHost();
     if (!cursor || !cursor.isConnected) {
       const NS = 'http://www.w3.org/2000/svg';
-      cursor = mk('position:absolute;left:0;top:0;width:28px;height:28px;margin:-3px 0 0 -3px;filter:drop-shadow(0 0 8px rgba(76,141,255,.65)) drop-shadow(0 2px 4px rgba(0,0,0,.5));will-change:transform;');
+      cursor = mk('position:absolute;left:0;top:0;width:28px;height:28px;margin:-3px 0 0 -3px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6));will-change:transform;');
       const svg = document.createElementNS(NS, 'svg');
       svg.setAttribute('width', '28'); svg.setAttribute('height', '28'); svg.setAttribute('viewBox', '0 0 24 24');
       const p = document.createElementNS(NS, 'path');
       p.setAttribute('d', 'M4 3L19 11.5L11.5 13.5L8.5 21L4 3Z');
-      p.setAttribute('fill', COLOR); p.setAttribute('stroke', '#EDF2EE');
+      const defs = document.createElementNS(NS, 'defs');
+      const lg = document.createElementNS(NS, 'linearGradient');
+      lg.setAttribute('id', '__mcp_g'); lg.setAttribute('x1', '0'); lg.setAttribute('y1', '0'); lg.setAttribute('x2', '1'); lg.setAttribute('y2', '1');
+      [['0', GEM[0]], ['.5', GEM[1]], ['1', GEM[2]]].forEach(([o, c]) => { const st = document.createElementNS(NS, 'stop'); st.setAttribute('offset', o); st.setAttribute('stop-color', c); lg.appendChild(st); });
+      defs.appendChild(lg); svg.appendChild(defs);
+      p.setAttribute('fill', 'url(#__mcp_g)'); p.setAttribute('stroke', '#FFFFFF');
       p.setAttribute('stroke-width', '2'); p.setAttribute('stroke-linejoin', 'round');
       svg.appendChild(p); cursor.appendChild(svg);
       lx = null;
@@ -148,14 +161,14 @@
   }
   function ripple(x, y, delay = 0) {
     for (let i = 0; i < 2; i++) {
-      const r = mk(`position:absolute;left:${x - 16}px;top:${y - 16}px;width:32px;height:32px;border-radius:50%;border:2px solid ${i === 0 ? COLOR : COLOR_ALT};box-sizing:border-box;`);
+      const r = mk(`position:absolute;left:${x - 16}px;top:${y - 16}px;width:32px;height:32px;border-radius:50%;border:2px solid ${i === 0 ? GEM[0] : GEM[1]};box-sizing:border-box;`);
       const a = r.animate(
         [{ transform: 'scale(.35)', opacity: 0.95 }, { transform: 'scale(2.9)', opacity: 0 }],
         { duration: 600, delay: delay + i * 130, easing: 'ease-out', fill: 'both' }
       );
       a.onfinish = () => r.remove();
     }
-    const dot = mk(`position:absolute;left:${x - 8}px;top:${y - 8}px;width:16px;height:16px;border-radius:50%;background:${COLOR_ALT};`);
+    const dot = mk(`position:absolute;left:${x - 8}px;top:${y - 8}px;width:16px;height:16px;border-radius:50%;background:${GEM[2]};`);
     const a = dot.animate([{ transform: 'scale(1)', opacity: 0.7 }, { transform: 'scale(0)', opacity: 0 }],
       { duration: 340, delay, easing: 'ease-out', fill: 'both' });
     a.onfinish = () => dot.remove();
@@ -179,9 +192,6 @@
         host.appendChild(pillEl);
       }
       pillEl.style.display = 'flex';
-      if (!glowEl.__pulse) {
-        glowEl.__pulse = glowEl.animate([{ opacity: 0.55 }, { opacity: 1 }, { opacity: 0.55 }], { duration: 2400, iterations: Infinity, easing: 'ease-in-out' });
-      }
     } else if (host) {
       host.style.opacity = '0';
       if (pillEl) pillEl.style.display = 'none';
@@ -193,7 +203,7 @@
   }
   function ring(r) {
     if (!r) return;
-    const b = mk(`position:absolute;left:${r.left - 2}px;top:${r.top - 2}px;width:${r.width + 4}px;height:${r.height + 4}px;border:2px solid ${COLOR};border-radius:8px;box-sizing:border-box;box-shadow:0 0 0 4px rgba(76,141,255,.22);`);
+    const b = mk(`position:absolute;left:${r.left - 4}px;top:${r.top - 4}px;width:${r.width + 8}px;height:${r.height + 8}px;padding:3px;box-sizing:border-box;border-radius:10px;background:${GEM_CONIC};-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;`);
     const a = b.animate([{ opacity: 1 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], { duration: 900, fill: 'both' });
     a.onfinish = () => b.remove();
   }
