@@ -2328,9 +2328,6 @@ final class Coding: ObservableObject {
     var listenerRequested = false
     var listenerClosedApps = false
     var lidMode = "unselected"
-    @Published var teamsBadge = 0
-    @Published var teamsChats: [String] = []
-    @Published var teamsPreview = ""
     @Published var schedDays: [SchedDay] = Coding.readSchedule().days
     @Published var schedUpdated = Coding.readSchedule().updated
     @Published var schedBusy = false
@@ -2399,60 +2396,6 @@ final class Coding: ObservableObject {
                 done?()
             }
         }
-    }
-    // Teams via Chrome (teams-sync.sh): the chat list on Refresh, the last 5 messages when a chat is tapped. No live OCR.
-    @Published var tmChatList: [String] = []
-    @Published var tmUpdated = 0
-    @Published var tmBusy = false
-    @Published var tmError = ""
-    @Published var tmReadChat = ""
-    @Published var tmReadBusy = false
-    @Published var tmReadMsgs: [[String: String]] = []
-    @Published var tmReadError = ""
-    @Published var tmReadAt = 0
-    static func runTeamsSync(_ chat: String?) -> [String: Any]? {
-        let p = Process()
-        p.executableURL = URL(fileURLWithPath: "/bin/bash")
-        p.arguments = [Folders.repo + "/battery-island/teams-sync.sh"] + (chat.map { [$0] } ?? [])
-        let pipe = Pipe()
-        p.standardOutput = pipe; p.standardError = FileHandle.nullDevice
-        guard (try? p.run()) != nil else { return nil }
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        p.waitUntilExit()
-        guard p.terminationStatus == 0 else { return nil }
-        return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
-    }
-    func refreshTeams(done: (() -> Void)? = nil) {
-        if tmBusy || tmReadBusy { return }
-        tmBusy = true; tmError = ""
-        DispatchQueue.global().async {
-            let r = Coding.runTeamsSync(nil)
-            DispatchQueue.main.async {
-                if let chats = r?["chats"] as? [String] { self.tmChatList = chats; self.tmUpdated = Int(Date().timeIntervalSince1970) }
-                else { self.tmError = "Could not read Teams in Chrome" }
-                self.tmBusy = false
-                done?()
-            }
-        }
-    }
-    func readTeamsChat(_ chat: String, done: (() -> Void)? = nil) {
-        if tmBusy || tmReadBusy { return }
-        tmReadBusy = true; tmReadChat = chat; tmReadMsgs = []; tmReadError = ""
-        DispatchQueue.global().async {
-            let r = Coding.runTeamsSync(chat)
-            DispatchQueue.main.async {
-                if let m = r?["msgs"] as? [[String: Any]] {
-                    self.tmReadMsgs = m.map { ["a": $0["a"] as? String ?? "", "t": $0["t"] as? String ?? "", "b": $0["b"] as? String ?? ""] }
-                } else { self.tmReadError = "Could not open that chat in Chrome" }
-                self.tmReadAt = Int(Date().timeIntervalSince1970)
-                self.tmReadBusy = false
-                done?()
-            }
-        }
-    }
-    var teamsJSON: [String: Any] {
-        ["badge": teamsBadge, "list": tmChatList, "updated": tmUpdated, "busy": tmBusy, "error": tmError,
-         "read": ["chat": tmReadChat, "busy": tmReadBusy, "msgs": tmReadMsgs, "error": tmReadError, "at": tmReadAt]]
     }
     @Published var remoteQR: NSImage?
     @Published var remoteAsking = false   // a phone said hello on a channel not yet allowed
@@ -3200,24 +3143,6 @@ struct Sidebar: View {
             HStack(spacing: 8) {
                 Text("Chats").font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(.white)
                 Spacer(minLength: 0)
-                Button { TeamsWatcher.openTeams() } label: {
-                    HStack(spacing: 4) {
-                        if let ic = TeamsWatcher.icon {
-                            Image(nsImage: ic).resizable().interpolation(.high).frame(width: 14, height: 14)
-                                .opacity(model.teamsBadge > 0 ? 1 : 0.65)
-                        } else {
-                            Circle().fill(Color(red: 0.48, green: 0.51, blue: 0.92)).frame(width: 7, height: 7)
-                        }
-                        if model.teamsBadge > 0 {
-                            Text("\(model.teamsBadge)").font(.system(size: 11, weight: .bold, design: .rounded)).foregroundStyle(.white)
-                        }
-                    }
-                    .padding(.horizontal, model.teamsBadge > 0 ? 6 : 5).frame(height: 22)
-                    .background(Capsule().fill(model.teamsBadge > 0 ? Color(red: 0.48, green: 0.51, blue: 0.92).opacity(0.24) : .white.opacity(0.10)))
-                }
-                .buttonStyle(.plain)
-                .help(model.teamsBadge == 0 ? "Microsoft Teams (no unread)" : model.teamsChats.isEmpty ? "Microsoft Teams (\(model.teamsBadge) unread)" : "Teams: " + model.teamsChats.joined(separator: ", "))
-                .accessibilityLabel("Microsoft Teams")
                 Button { model.showBatLog = true } label: {
                     ZStack(alignment: .bottomTrailing) {
                         Image(systemName: "battery.75percent").font(.system(size: 14, weight: .bold))
@@ -5168,24 +5093,6 @@ struct CodingView: View {
                             .buttonStyle(.plain)
                             .help("Open Island (⌥⌘C)")
                         }
-                        Button { TeamsWatcher.openTeams() } label: {
-                            HStack(spacing: 4) {
-                                if let ic = TeamsWatcher.icon {
-                                    Image(nsImage: ic).resizable().interpolation(.high).frame(width: 14, height: 14)
-                                        .opacity(model.teamsBadge > 0 ? 1 : 0.65)
-                                } else {
-                                    Circle().fill(Color(red: 0.48, green: 0.51, blue: 0.92)).frame(width: 7, height: 7)
-                                }
-                                if model.teamsBadge > 0 {
-                                    Text("\(model.teamsBadge)").font(.system(size: 11, weight: .bold, design: .rounded)).foregroundStyle(.white)
-                                }
-                            }
-                            .padding(.horizontal, model.teamsBadge > 0 ? 6 : 5).frame(height: 22)
-                            .background(Capsule().fill(model.teamsBadge > 0 ? Color(red: 0.48, green: 0.51, blue: 0.92).opacity(0.28) : .white.opacity(0.10)))
-                            .contentShape(Capsule())
-                        }
-                        .buttonStyle(.plain)
-                        .help(model.teamsBadge == 0 ? "Microsoft Teams (no unread)" : model.teamsChats.isEmpty ? "Microsoft Teams (\(model.teamsBadge) unread)" : "Teams: " + model.teamsChats.joined(separator: ", "))
                     }
                     .padding(.leading, 16)   // same margin as the right side, so the strip looks centred
                     .frame(width: wing, alignment: .leading)
@@ -5495,7 +5402,6 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if ticks % 4 == 0 {
                 self.readLive()
                 self.refreshHistory()
-                if !self.model.listenerClosedApps { self.stepTeams() }
             }
             if ticks % 4 == 0 { let c = AlwaysOn.lidClosed(); if self.model.lidClosed != c { self.model.lidClosed = c }; self.lidSaverStep(); self.publishRemote() }
             if ticks % 20 == 0 { let l = AlwaysOn.lid(); if self.model.remoteLid != l { self.model.remoteLid = l } }
@@ -6057,16 +5963,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 }
             }
         case "new": Headless.shared.start(in: Folders.repo)
-        case "teamsOpen": TeamsWatcher.openTeams()
         case "schedRefresh":
             model.refreshSchedule { [weak self] in self?.publishRemote() }
-            publishRemote()
-        case "teamsRefresh":
-            model.refreshTeams { [weak self] in self?.publishRemote() }
-            publishRemote()
-        case "teamsRead":
-            guard let chat = c["chat"] as? String, !chat.isEmpty else { return }
-            model.readTeamsChat(chat) { [weak self] in self?.publishRemote() }
             publishRemote()
         case "resume":   // only folders the island already knows, never a path from the network
             if let id = c["id"] as? String, let folder = c["folder"] as? String, Folders.all().contains(folder) {
@@ -6311,7 +6209,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                          "options": (q["options"] as? [[String: Any]] ?? []).compactMap { $0["label"] as? String }] }]
         }
         notifyRemote(asks)
-        r.put("state", ["approved": true, "on": true, "vapid": WebPush.publicKey, "push": WebPush.subscription != nil, "beat": Int(Date().timeIntervalSince1970 / 60), "awake": model.remoteAwake, "lid": model.remoteLid, "clam": model.lidClosed, "saver": model.lidSaver, "lidMode": model.lidMode, "listenerPending": model.listenerRequested && !model.listenerClosedApps, "teams": model.teamsJSON, "sched": model.schedJSON, "battery": model.battery, "charging": model.charging, "deploy": model.deployLevel, "deployText": model.deployText, "blog": model.batLog.json,
+        r.put("state", ["approved": true, "on": true, "vapid": WebPush.publicKey, "push": WebPush.subscription != nil, "beat": Int(Date().timeIntervalSince1970 / 60), "awake": model.remoteAwake, "lid": model.remoteLid, "clam": model.lidClosed, "saver": model.lidSaver, "lidMode": model.lidMode, "listenerPending": model.listenerRequested && !model.listenerClosedApps, "sched": model.schedJSON, "battery": model.battery, "charging": model.charging, "deploy": model.deployLevel, "deployText": model.deployText, "blog": model.batLog.json,
                         "chats": model.live.filter { model.hidden[$0.id] == nil }.map {
                             let tp = tlwPages(for: tlwPids($0.id, $0.pids), conv: $0.id)
                             return ["id": $0.id, "name": $0.name, "state": $0.state, "detail": $0.detail, "shells": $0.shells ?? 0, "jobs": shellJobsPayload($0.jobs ?? []), "ctx": contextTokens($0.transcript), "tlw": tp.first?.url ?? "", "tlwTitle": tp.first?.title ?? "", "tlws": tp.map { ["url": $0.url, "title": $0.title, "keep": $0.keep] }] } + codexRow(),
@@ -6995,7 +6893,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func open(_ reply: Reply) {
-        if reply.title.hasPrefix("MEETING") { TeamsWatcher.openTeams(); close(reply); return }
+        if reply.title.hasPrefix("MEETING") { close(reply); return }
         if let ext = model.externalChats.first(where: { $0.chat.id == reply.id }) { show(ext.chat); close(reply); return }
         if Headless.shared.owns(reply.pids ?? []) != nil {
             show(Viewing(id: reply.id, name: reply.name ?? "Claude", folder: reply.folder, pids: reply.pids ?? [], transcript: reply.transcript ?? ""))
@@ -7411,292 +7309,12 @@ extension CodingDelegate {
         let busy = m.codexStarted != nil || m.live.contains { $0.state != "idle" || ($0.shells ?? 0) > 0 } || !m.asks.isEmpty
         if m.listenerRequested && !busy && !m.listenerClosedApps {
             m.listenerClosedApps = true
-            let isWeekday = !Calendar.current.isDateInWeekend(Date())
             for app in NSWorkspace.shared.runningApplications where app.activationPolicy == .regular && app.processIdentifier != getpid() {
-                // Keep Microsoft Teams alive on weekdays so work chats stay reachable.
-                if isWeekday && app.bundleIdentifier?.hasPrefix("com.microsoft.teams") == true { continue }
                 _ = app.terminate()
             }
         }
         let active = (m.lidSaver || m.listenerRequested) && m.lidClosed && !m.charging
         if active != m.saverLowPower { m.saverLowPower = active; AlwaysOn.command(active ? "lowpower1" : "lowpower0") }
-    }
-
-    func stepTeams() {   // dock badge only: no sidebar scan, no chat OCR
-        TeamsWatcher.poll { [weak self] badge, _ in
-            guard let self = self else { return }
-            let prev = self.model.teamsBadge
-            self.model.teamsBadge = badge
-            if badge > prev { WebPush.send(title: "Teams (\(badge))", body: "\(badge) unread on Teams", tag: "teams") }
-            if badge != prev { self.publishRemote() }
-        }
-    }
-}
-
-enum TeamsWatcher {
-    private static let queue = DispatchQueue(label: "teams-watch")
-    private static var busy = false
-    private static var lastBadge = -1
-    private static var lastScan = Date.distantPast
-    private static var cachedChats: [String] = []
-
-    static let icon: NSImage? = {
-        let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.microsoft.teams2")
-            ?? NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.microsoft.teams")
-            ?? URL(fileURLWithPath: "/Applications/Microsoft Teams.app")
-        return FileManager.default.fileExists(atPath: url.path) ? NSWorkspace.shared.icon(forFile: url.path) : nil
-    }()
-
-    static func openTeams() {
-        DispatchQueue.main.async {
-            if let app = NSWorkspace.shared.runningApplications.first(where: { $0.bundleIdentifier?.hasPrefix("com.microsoft.teams") == true }) {
-                app.activate()
-            }
-        }
-    }
-
-    static func poll(done: @escaping (Int, [String]) -> Void) {
-        if busy { return }
-        busy = true
-        queue.async {
-            defer { busy = false }
-            let running = NSWorkspace.shared.runningApplications.contains { $0.bundleIdentifier?.hasPrefix("com.microsoft.teams") == true }
-            guard running else {
-                lastBadge = 0; cachedChats = []
-                DispatchQueue.main.async { done(0, []) }
-                return
-            }
-            let badge = readDockBadge()
-            lastBadge = badge
-            let chats: [String] = []
-            DispatchQueue.main.async { done(badge, chats) }
-        }
-    }
-
-    private static func readDockBadge() -> Int {
-        let p = Process()
-        p.executableURL = URL(fileURLWithPath: "/usr/bin/lsappinfo")
-        p.arguments = ["info", "-only", "StatusLabel", "Microsoft Teams"]
-        let pipe = Pipe()
-        p.standardOutput = pipe; p.standardError = FileHandle.nullDevice
-        guard (try? p.run()) != nil else { return 0 }
-        p.waitUntilExit()
-        let s = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-        guard let r = s.range(of: #""label"="(\d+)""#, options: .regularExpression) else { return 0 }
-        let sub = s[r].split(separator: "=").last?.trimmingCharacters(in: CharacterSet(charactersIn: "\"")) ?? ""
-        return Int(sub) ?? 0
-    }
-
-    private static func findWindow() -> (id: Int, name: String, bounds: CGRect)? {
-        let wins = CGWindowListCopyWindowInfo(.optionAll, kCGNullWindowID) as? [[String: Any]] ?? []
-        var best: (id: Int, name: String, bounds: CGRect, area: Double)? = nil
-        for w in wins {
-            guard let owner = w[kCGWindowOwnerName as String] as? String, owner.contains("Teams"),
-                  let layer = w[kCGWindowLayer as String] as? Int, layer == 0,
-                  let boundsDict = w[kCGWindowBounds as String] as? [String: Any],
-                  let bw = boundsDict["Width"] as? Double, let bh = boundsDict["Height"] as? Double,
-                  bw > 420, bh > 320,
-                  let wid = w[kCGWindowNumber as String] as? Int else { continue }
-            let bx = boundsDict["X"] as? Double ?? 0
-            let by = boundsDict["Y"] as? Double ?? 0
-            let wname = w[kCGWindowName as String] as? String ?? ""
-            let area = bw * bh + (wname.isEmpty ? 0 : 10_000_000)
-            if best == nil || area > best!.area {
-                best = (wid, wname, CGRect(x: bx, y: by, width: bw, height: bh), area)
-            }
-        }
-        return best.map { ($0.id, $0.name, $0.bounds) }
-    }
-
-    private static func captureWindow(_ wid: Int) -> CGImage? {
-        let tmp = NSTemporaryDirectory() + "island-teams-\(UUID().uuidString).png"
-        let p = Process()
-        p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
-        p.arguments = ["-x", "-o", "-l", "\(wid)", tmp]
-        p.standardOutput = FileHandle.nullDevice; p.standardError = FileHandle.nullDevice
-        guard (try? p.run()) != nil else { return nil }
-        p.waitUntilExit()
-        defer { try? FileManager.default.removeItem(atPath: tmp) }
-        guard p.terminationStatus == 0,
-              let img = NSImage(contentsOfFile: tmp),
-              let cg = img.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
-        return cg
-    }
-
-    private static func scanUnreadSidebar() -> [String]? {
-        guard let win = findWindow(), win.bounds.width > 0, let cg = captureWindow(win.id) else { return nil }
-
-        // Use logical points so the sidebar crop works regardless of window position or width.
-        let scale = Double(cg.width) / win.bounds.width
-        let x0 = min(cg.width - 1, max(0, Int(52.0 * scale)))
-        let x1 = min(cg.width, max(x0 + 1, Int(440.0 * scale)))
-        let y0 = min(cg.height - 1, max(0, Int(80.0 * scale)))
-        let y1 = min(cg.height, max(y0 + 1, cg.height - Int(40.0 * scale)))
-        let crop = CGRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0)
-        guard let sidebar = cg.cropping(to: crop),
-              let data = sidebar.dataProvider?.data,
-              let ptr = CFDataGetBytePtr(data) else { return nil }
-        let req = VNRecognizeTextRequest()
-        req.recognitionLevel = .fast
-        try? VNImageRequestHandler(cgImage: sidebar).perform([req])
-
-        let sw = sidebar.width, sh = sidebar.height, bpr = sidebar.bytesPerRow, bpp = sidebar.bitsPerPixel / 8
-        guard bpp >= 3 else { return nil }
-        var out: [String] = []
-        for obs in req.results ?? [] {
-            guard let text = obs.topCandidates(1).first?.string else { continue }
-            let cy = Int((1.0 - obs.boundingBox.midY) * Double(sh))
-            let textRight = Int(obs.boundingBox.maxX * Double(sw))
-            let scanStart = min(sw - 1, max(0, textRight))
-            var hasDot = false
-            for py in max(0, cy - Int(6 * scale))...min(sh - 1, cy + Int(6 * scale)) {
-                for px in scanStart..<sw {
-                    let off = py * bpr + px * bpp
-                    let r = Int(ptr[off]), g = Int(ptr[off + 1]), b = Int(ptr[off + 2])
-                    if b > 170 && b - r > 40 && b - g > 30 { hasDot = true; break }
-                }
-                if hasDot { break }
-            }
-            if hasDot && !out.contains(text) {
-                out.append(text)
-                if out.count >= 5 { break }
-            }
-        }
-        return out
-    }
-
-    static func isChatOpen(_ name: String?) -> Bool {
-        guard let win = findWindow() else { return false }
-        let target = (name ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        if target.isEmpty { return true }
-        let tokens = matchTokens(target)
-        let titleLower = win.name.lowercased()
-        return !tokens.isEmpty && tokens.allSatisfy { titleLower.contains($0) }
-    }
-
-    private static func extractPreview(from lines: [String]) -> String {
-        let filtered = lines.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-        if let idx = filtered.lastIndex(where: { $0.lowercased().contains("last read") }) {
-            let tail = Array(filtered.dropFirst(idx + 1))
-            if !tail.isEmpty { return tail.joined(separator: " · ") }
-        }
-        return filtered.suffix(3).joined(separator: " · ")
-    }
-
-    private static func matchTokens(_ name: String) -> [String] {
-        name.lowercased()
-            .components(separatedBy: CharacterSet.alphanumerics.inverted)
-            .filter { $0.count >= 2 && $0 != "and" }
-    }
-
-    static func readChat(name: String?, done: @escaping ([String: Any]) -> Void) {
-        queue.async {
-            guard let win0 = findWindow(), win0.bounds.width > 0 else {
-                DispatchQueue.main.async { done(["error": "Microsoft Teams window not found"]) }
-                return
-            }
-            guard var cg = captureWindow(win0.id) else {
-                DispatchQueue.main.async { done(["error": "Could not capture Teams"]) }
-                return
-            }
-            var win = win0
-            let target = (name ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            if !target.isEmpty {
-                let tokens = matchTokens(target)
-                let titleLower = win.name.lowercased()
-                let alreadyOpen = !tokens.isEmpty && tokens.allSatisfy { titleLower.contains($0) }
-                if !alreadyOpen {
-                    let scale = Double(cg.width) / win.bounds.width
-                    let x0 = min(cg.width - 1, max(0, Int(52.0 * scale)))
-                    let x1 = min(cg.width, max(x0 + 1, Int(440.0 * scale)))
-                    let y0 = min(cg.height - 1, max(0, Int(80.0 * scale)))
-                    let y1 = min(cg.height, max(y0 + 1, cg.height - Int(40.0 * scale)))
-                    if let sidebar = cg.cropping(to: CGRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0)) {
-                        let req = VNRecognizeTextRequest()
-                        req.recognitionLevel = .fast
-                        try? VNImageRequestHandler(cgImage: sidebar).perform([req])
-                        let hit = (req.results ?? []).first { obs in
-                            guard let text = obs.topCandidates(1).first?.string.lowercased() else { return false }
-                            if text.contains(target.lowercased()) { return true }
-                            return !tokens.isEmpty && tokens.allSatisfy { text.contains($0) }
-                        }
-                        if let obs = hit,
-                           let teamsApp = NSWorkspace.shared.runningApplications.first(where: { $0.bundleIdentifier?.hasPrefix("com.microsoft.teams") == true }) {
-                            let prevApp = NSWorkspace.shared.frontmostApplication
-                            let pt = CGPoint(
-                                x: win.bounds.origin.x + 52.0 + Double(obs.boundingBox.midX) * (440.0 - 52.0),
-                                y: win.bounds.origin.y + 80.0 + (1.0 - Double(obs.boundingBox.midY)) * (win.bounds.height - 120.0)
-                            )
-                            teamsApp.activate()
-                            Thread.sleep(forTimeInterval: 0.25)
-                            CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: pt, mouseButton: .left)?.post(tap: .cghidEventTap)
-                            CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp, mouseCursorPosition: pt, mouseButton: .left)?.post(tap: .cghidEventTap)
-                            Thread.sleep(forTimeInterval: 0.65)
-                            if let w2 = findWindow() { win = w2 }
-                            if let cg2 = captureWindow(win.id) { cg = cg2 }
-                            if let prev = prevApp, prev.processIdentifier != teamsApp.processIdentifier {
-                                DispatchQueue.main.async { prev.activate() }
-                            }
-                        }
-                    }
-                }
-            }
-
-            let scale = Double(cg.width) / win.bounds.width
-            let px0 = min(cg.width - 1, max(0, Int(400.0 * scale)))
-            let px1 = max(px0 + 1, cg.width - Int(16.0 * scale))
-            let py0 = min(cg.height - 1, max(0, Int(155.0 * scale)))
-            let py1 = max(py0 + 1, cg.height - Int(85.0 * scale))
-            guard let pane = cg.cropping(to: CGRect(x: px0, y: py0, width: px1 - px0, height: py1 - py0)) else {
-                DispatchQueue.main.async { done(["error": "Could not crop Teams chat"]) }
-                return
-            }
-
-            let req = VNRecognizeTextRequest()
-            req.recognitionLevel = .accurate
-            try? VNImageRequestHandler(cgImage: pane).perform([req])
-            let noise: Set<String> = ["chat", "shared", "notes", "recap", "meet now", "type a message", "new messages"]
-            let lines = (req.results ?? [])
-                .sorted { $0.boundingBox.midY > $1.boundingBox.midY }
-                .compactMap { $0.topCandidates(1).first?.string }
-                .map { s -> String in
-                    var t = s.trimmingCharacters(in: .whitespacesAndNewlines)
-                    if t.hasPrefix("99 ") { t = String(t.dropFirst(3)) }
-                    return t
-                }
-                .filter { t in
-                    let low = t.lowercased()
-                    return !t.isEmpty && !noise.contains(low) && !low.hasPrefix("status of ")
-                }
-            let text = lines.joined(separator: "\n")
-            let preview = extractPreview(from: lines)
-
-            var imgB64 = ""
-            let maxW = 960
-            let outW = min(pane.width, maxW)
-            let outH = max(1, Int(Double(pane.height) * Double(outW) / Double(pane.width)))
-            let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: outW, pixelsHigh: outH, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
-            if let rep = rep, let ctx = NSGraphicsContext(bitmapImageRep: rep) {
-                NSGraphicsContext.saveGraphicsState()
-                NSGraphicsContext.current = ctx
-                ctx.imageInterpolation = .high
-                ctx.cgContext.draw(pane, in: CGRect(x: 0, y: 0, width: outW, height: outH))
-                NSGraphicsContext.restoreGraphicsState()
-                if let jpg = rep.representation(using: .jpeg, properties: [.compressionFactor: 0.65]) {
-                    imgB64 = jpg.base64EncodedString()
-                }
-            }
-
-            let resolved = target.isEmpty ? (win.name.components(separatedBy: " | ").dropFirst().first ?? "Teams") : target
-            let payload: [String: Any] = [
-                "chat": resolved,
-                "text": text,
-                "preview": preview,
-                "img": imgB64,
-                "at": Int(Date().timeIntervalSince1970 * 1000)
-            ]
-            DispatchQueue.main.async { done(payload) }
-        }
     }
 }
 

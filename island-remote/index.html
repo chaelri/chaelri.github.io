@@ -821,7 +821,7 @@ function render() {
   const stale = st.sleep || (st.at && Date.now() - st.at > 90 * 1000);
   $("offNote").classList.toggle("hide", !stale);
   $("offNote").textContent = st.sleep ? "Mac is asleep. Open the lid to start or reply to chats." : "Can't reach the Mac. Check that it's awake and online.";
-  const tm = !stale ? (st.teams || {badge: 0, list: []}) : null;
+  const tm = null;   // Teams removed from the island (RACV policy, 2026-12-18)
   $("teamsNote").classList.toggle("hide", !tm);
   if (tm) {
     const n = tm.badge || 0, list = tm.list || [];
