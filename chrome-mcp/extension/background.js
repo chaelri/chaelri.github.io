@@ -308,6 +308,14 @@ function parseModifiers(mods) {
 
 const DEBUGGER_IDLE_MS = 5000;
 
+// Attaching the debugger shows Chrome's "started debugging this browser" bar, which shifts the page down.
+// Attach first and let the layout settle, so target coordinates are measured in the final layout.
+async function primeDebugger(tabId) {
+  const had = debugSessions.has(tabId);
+  await withDebugger(tabId, async () => {}, 12000, DEBUGGER_IDLE_MS);
+  if (!had) await new Promise((r) => setTimeout(r, 400));
+}
+
 async function withState(tabId, params, fn) {
   const want = params?.returnState || params?.after;
   if (!want) return fn();
@@ -514,6 +522,7 @@ async function handleCommandInner(method, params) {
       const mods = parseModifiers(params.modifiers);
       return withState(params.pageId, params, async () => {
         if (params.trusted !== false || btn !== 'left' || mods !== 0) {
+          await primeDebugger(params.pageId).catch(() => {});
           const at = await callTool(params.pageId, 'target', {
             ...params,
             label: btn === 'right' ? 'right-click' : undefined,
@@ -555,6 +564,7 @@ async function handleCommandInner(method, params) {
 
     case 'drag': {
       let x = params.x, y = params.y, toX = params.toX, toY = params.toY;
+      await primeDebugger(params.pageId).catch(() => {});
       if (params.fromUid || params.fromSelector || params.uid || params.selector) {
         const from = await callTool(params.pageId, 'target', {
           uid: params.fromUid || params.uid,
@@ -605,6 +615,7 @@ async function handleCommandInner(method, params) {
       const text = String(params.text ?? '');
       return withState(params.pageId, params, async () => {
         if (params.uid || params.selector) {
+          await primeDebugger(params.pageId).catch(() => {});
           const at = await callTool(params.pageId, 'target', { uid: params.uid, selector: params.selector, label: 'typing…' });
           await withDebugger(params.pageId, async (target) => {
             for (const type of ['mousePressed', 'mouseReleased']) {
@@ -657,6 +668,7 @@ async function handleCommandInner(method, params) {
     case 'wheel': {
       let x = params.x, y = params.y;
       if (params.uid || params.selector) {
+        await primeDebugger(params.pageId).catch(() => {});
         const at = await callTool(params.pageId, 'target', { uid: params.uid, selector: params.selector, label: params.ctrlKey || params.metaKey ? 'zooming' : 'scrolling' });
         x = at.x; y = at.y;
       } else {
