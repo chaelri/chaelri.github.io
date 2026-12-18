@@ -160,8 +160,27 @@
       { duration: 340, delay, easing: 'ease-out', fill: 'both' });
     a.onfinish = () => dot.remove();
   }
+  let favBackup = null, favEl = null;
+  function setFavicon(on) {
+    try {
+      if (on) {
+        if (favEl && favEl.isConnected) return;
+        favBackup = Array.from(document.querySelectorAll('link[rel~="icon"]'));
+        favBackup.forEach((l) => l.remove());
+        favEl = document.createElement('link');
+        favEl.rel = 'icon'; favEl.type = 'image/png';
+        favEl.href = chrome.runtime.getURL('icons/antigravity.png');
+        document.head.appendChild(favEl);
+      } else if (favEl) {
+        favEl.remove(); favEl = null;
+        (favBackup || []).forEach((l) => document.head.appendChild(l));
+        favBackup = null;
+      }
+    } catch {}
+  }
   function setPresence(on) {
     presence = !!on;
+    setFavicon(presence);
     if (presence) {
       ensureHost();
       host.style.opacity = '1';
