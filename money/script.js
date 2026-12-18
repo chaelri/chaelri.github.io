@@ -1323,7 +1323,7 @@ function renderBudget() {
 }
 
 // ---------- Home (landing page) + the view switch: home / all / accounts / charlie / karla ----------
-let viewMode = "home"; // the app always opens on Home
+let viewMode = "all"; // the app always opens on All
 const homePg = { charlie: 0, karla: 0 };
 const HOME_PER = 4;
 // Pages in swipe order. The dots at the bottom mirror this list.
