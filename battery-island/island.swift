@@ -2900,7 +2900,7 @@ struct PopoutChatView: View {
                 .frame(maxWidth: .infinity, alignment: .trailing)
             }
 
-            ReplyField(model: model, send: send, cancel: {}, open: nil, skip: skip)
+            ReplyField(model: model, send: send, cancel: {}, open: nil, skip: skip, escInterrupts: true)
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 12)
@@ -3526,7 +3526,7 @@ struct ChatView: View {
                     .foregroundStyle(.white.opacity(0.6))
                     .frame(height: 28)
             } else {
-                ReplyField(model: model, send: send, cancel: close, open: nil, skip: skip)
+                ReplyField(model: model, send: send, cancel: close, open: nil, skip: skip, escInterrupts: true)
             }
             }
             .frame(maxWidth: model.expanded ? 920 : .infinity)
@@ -3617,6 +3617,7 @@ struct TextArea: NSViewRepresentable {
     let send: () -> Void
     let cancel: () -> Void
     let skip: () -> Void
+    var escInterrupts = false
 
     final class Link: NSObject, NSTextViewDelegate {
         var area: TextArea
@@ -3640,7 +3641,7 @@ struct TextArea: NSViewRepresentable {
             fit(view)
         }
         func textView(_ view: NSTextView, doCommandBy command: Selector) -> Bool {
-            if command == #selector(NSResponder.cancelOperation(_:)) { area.cancel(); return true }
+            if command == #selector(NSResponder.cancelOperation(_:)) { if area.escInterrupts { area.skip() } else { area.cancel() }; return true }
             if command == #selector(NSResponder.insertTab(_:)), let target = slashAutocompleteTarget(view.string) {
                 view.string = "/\(target) "
                 area.model.draft = view.string
@@ -3727,6 +3728,7 @@ struct ReplyField: View {
     let cancel: () -> Void
     let open: (() -> Void)?
     var skip: () -> Void = {}
+    var escInterrupts = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -3794,7 +3796,7 @@ struct ReplyField: View {
                 }
             }
             HStack(alignment: .top, spacing: 8) {
-                TextArea(model: model, send: send, cancel: cancel, skip: skip)
+                TextArea(model: model, send: send, cancel: cancel, skip: skip, escInterrupts: escInterrupts)
                     .frame(maxWidth: .infinity).frame(height: model.fieldHeight)
                     .overlay(alignment: .topLeading) {
                         if model.draft.isEmpty {
@@ -4278,7 +4280,12 @@ struct Sent: Identifiable {
 // How often this text was said by you, ignoring the picture numbers Claude Code gives out.
 func copies(of text: String, in messages: [Message]) -> Int {
     func bare(_ s: String) -> String {
-        s.replacingOccurrences(of: "\\[Image #\\d+\\]", with: "", options: .regularExpression).filter { !$0.isWhitespace }
+        // "/deep x" is sent (and logged by Claude) as "deep: x", so ignore that prefix when matching.
+        s.replacingOccurrences(of: "\\[Image #\\d+\\]", with: "", options: .regularExpression)
+            .replacingOccurrences(of: #"^\s*(?:/deep\s+|deep:\s*)"#, with: "", options: [.regularExpression, .caseInsensitive])
+            .replacingOccurrences(of: btwWirePrefix, with: "")
+            .replacingOccurrences(of: #"^\s*/btw\s+"#, with: "", options: [.regularExpression, .caseInsensitive])
+            .filter { !$0.isWhitespace }
     }
     return messages.filter { [.me, .read, .queued].contains($0.kind) && bare($0.text) == bare(text) }.count
 }
