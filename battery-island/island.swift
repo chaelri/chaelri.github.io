@@ -3852,6 +3852,12 @@ struct TextArea: NSViewRepresentable {
         }
         func textView(_ view: NSTextView, doCommandBy command: Selector) -> Bool {
             if command == #selector(NSResponder.cancelOperation(_:)) { area.cancel(); return true }
+            if command == #selector(NSResponder.insertTab(_:)), let target = slashAutocompleteTarget(view.string) {
+                view.string = "/\(target) "
+                area.model.draft = view.string
+                fit(view)
+                return true
+            }
             if command != #selector(NSResponder.insertNewline(_:)) { return false }
             if NSApp.currentEvent?.modifierFlags.contains(.shift) == true { view.insertNewlineIgnoringFieldEditor(nil) }
             else {
@@ -3915,6 +3921,14 @@ struct TextArea: NSViewRepresentable {
     }
 }
 
+func slashAutocompleteTarget(_ draft: String) -> String? {
+    guard draft.range(of: #"^/[a-z]*$"#, options: [.regularExpression, .caseInsensitive]) != nil else { return nil }
+    let q = String(draft.dropFirst()).lowercased()
+    if q.isEmpty || "deep".hasPrefix(q) { return "deep" }
+    if "btw".hasPrefix(q) { return "btw" }
+    return nil
+}
+
 struct ReplyField: View {
     @ObservedObject var model: Coding
     @ObservedObject var voice = VoiceRec.shared
@@ -3967,6 +3981,29 @@ struct ReplyField: View {
                 }
                 .frame(height: 40)
             }
+            if let target = slashAutocompleteTarget(model.draft) {
+                let q = String(model.draft.dropFirst()).lowercased()
+                HStack(spacing: 8) {
+                    if q.isEmpty || "deep".hasPrefix(q) {
+                        Button { model.draft = "/deep " } label: {
+                            Text("/deep").font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                                .padding(.horizontal, 12).frame(height: 24)
+                                .background(Capsule().fill(deepGradient))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    if q.isEmpty || "btw".hasPrefix(q) {
+                        Button { model.draft = "/btw " } label: {
+                            Text("/btw").font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(claudeOrange)
+                                .padding(.horizontal, 12).frame(height: 24)
+                                .background(Capsule().fill(claudeOrange.opacity(0.22)))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    Text("Tab to complete").font(.system(size: 11, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.45))
+                    Spacer(minLength: 0)
+                }
+            }
             HStack(alignment: .top, spacing: 8) {
                 TextArea(model: model, send: send, cancel: cancel, skip: skip)
                     .frame(maxWidth: .infinity).frame(height: model.fieldHeight)
@@ -3976,6 +4013,15 @@ struct ReplyField: View {
                                 .font(term(12)).foregroundStyle(.white.opacity(0.45))
                                 .padding(.leading, 11).padding(.top, 10)
                                 .allowsHitTesting(false)
+                        } else if let target = slashAutocompleteTarget(model.draft) {
+                            let suffix = String(target.dropFirst(max(0, model.draft.count - 1)))
+                            HStack(spacing: 0) {
+                                Text(model.draft).font(term(12)).foregroundStyle(.clear)
+                                Text(suffix).font(term(12)).foregroundStyle(.white.opacity(0.42))
+                            }
+                            .lineLimit(1)
+                            .padding(.leading, 11).padding(.top, 10)
+                            .allowsHitTesting(false)
                         }
                     }
                     .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.14)))
