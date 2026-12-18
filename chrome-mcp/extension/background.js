@@ -350,7 +350,7 @@ function touchPresence(tabId) {
   callTool(tabId, 'setPresence', { on: true }).catch(() => {});
   ensureAgentGroup(tabId).catch(() => {});
 }
-const AGENT_GROUP_TITLE = 'Charlie MCP';
+const AGENT_GROUP_TITLE = 'Antigravity';
 async function ensureAgentGroup(tabId) {
   if (!chrome.tabGroups || !chrome.tabs?.group) return;
   const tab = await chrome.tabs.get(tabId);
