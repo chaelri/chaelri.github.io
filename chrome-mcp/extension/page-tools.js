@@ -82,7 +82,7 @@
   // ---------- visual feedback (Option B: Electric Cyan Studio + Circle Pulse) ----------
   const COLOR = '#4C8DFF';
   const COLOR_ALT = '#38BDF8';
-  let presence = false, host = null, glowEl = null, hudEl = null, hudText = null, cursor = null, hideTimer = 0, lx = null, ly = null;
+  let presence = false, pillEl = null, host = null, glowEl = null, hudEl = null, hudText = null, cursor = null, hideTimer = 0, lx = null, ly = null;
 
   function ensureHost() {
     if (host && host.isConnected) return;
@@ -166,11 +166,24 @@
       ensureHost();
       host.style.opacity = '1';
       glowEl.style.animation = '';
+      if (!pillEl || !pillEl.isConnected) {
+        pillEl = document.createElement('div');
+        pillEl.style.cssText = 'position:absolute;left:50%;bottom:16px;transform:translateX(-50%);padding:8px 16px;border-radius:999px;background:rgba(15,20,18,.86);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);color:#EDF2EE;font:600 12px/1 -apple-system,system-ui,sans-serif;display:flex;align-items:center;gap:8px;box-shadow:0 8px 24px rgba(0,0,0,.4);pointer-events:none;white-space:nowrap;';
+        const d = document.createElement('span');
+        d.style.cssText = 'width:8px;height:8px;border-radius:999px;background:#4C8DFF;box-shadow:0 0 8px #4C8DFF;flex:none;';
+        d.animate([{ opacity: 0.4 }, { opacity: 1 }, { opacity: 0.4 }], { duration: 1400, iterations: Infinity });
+        const t = document.createElement('span');
+        t.textContent = 'Charlie MCP is active in this tab';
+        pillEl.append(d, t);
+        host.appendChild(pillEl);
+      }
+      pillEl.style.display = 'flex';
       if (!glowEl.__pulse) {
         glowEl.__pulse = glowEl.animate([{ opacity: 0.55 }, { opacity: 1 }, { opacity: 0.55 }], { duration: 2400, iterations: Infinity, easing: 'ease-in-out' });
       }
     } else if (host) {
       host.style.opacity = '0';
+      if (pillEl) pillEl.style.display = 'none';
     }
     return true;
   }

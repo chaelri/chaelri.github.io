@@ -348,6 +348,18 @@ function touchPresence(tabId) {
     callTool(tabId, 'setPresence', { on: false }).catch(() => {});
   }, PRESENCE_IDLE_MS));
   callTool(tabId, 'setPresence', { on: true }).catch(() => {});
+  ensureAgentGroup(tabId).catch(() => {});
+}
+const AGENT_GROUP_TITLE = 'Charlie MCP';
+async function ensureAgentGroup(tabId) {
+  if (!chrome.tabGroups || !chrome.tabs?.group) return;
+  const tab = await chrome.tabs.get(tabId);
+  if (tab.groupId >= 0) return; // already in a group (ours or the user's), leave it
+  const groups = await chrome.tabGroups.query({ windowId: tab.windowId, title: AGENT_GROUP_TITLE });
+  const groupId = await chrome.tabs.group(groups.length
+    ? { tabIds: [tabId], groupId: groups[0].id }
+    : { tabIds: [tabId] });
+  if (!groups.length) await chrome.tabGroups.update(groupId, { title: AGENT_GROUP_TITLE, color: 'blue' });
 }
 chrome.tabs?.onUpdated?.addListener((id, info) => {
   if (presenceTabs.has(id) && info.status === 'complete') callTool(id, 'setPresence', { on: true }).catch(() => {});
@@ -378,6 +390,8 @@ async function handleCommandInner(method, params) {
       const tab = await chrome.tabs.create({ url: params.url, active: params.active === true });
       if (typeof params.groupId === 'number' && params.groupId >= 0) {
         await chrome.tabs.group({ tabIds: [tab.id], groupId: params.groupId });
+      } else {
+        touchPresence(tab.id);
       }
       if (params.wait === false) return { pageId: tab.id, url: params.url };
       const done = await waitForTabComplete(tab.id);
