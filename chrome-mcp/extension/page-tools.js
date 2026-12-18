@@ -90,15 +90,9 @@
     if (host && host.isConnected) return;
     host = document.createElement('div');
     host.id = '__mcp_fx';
-    host.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483647;contain:layout style;transition:opacity .35s ease;opacity:1;';
+    host.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483647;contain:layout style;transition:opacity .15s ease;opacity:1;';
     glowEl = document.createElement('div');
-    glowEl.style.cssText = 'position:absolute;inset:0;pointer-events:none;overflow:hidden;box-shadow:inset 0 0 0 2px rgba(255,255,255,.22);';
-    [['left:-180px;top:-160px', GEM[0], 0], ['right:-180px;top:-160px', GEM[1], -0.8], ['right:-180px;bottom:-160px', GEM[2], -1.6], ['left:-180px;bottom:-160px', GEM[3], -2.4]].forEach(([pos, col, delay]) => {
-      const b = document.createElement('div');
-      b.style.cssText = `position:absolute;${pos};width:520px;height:420px;border-radius:50%;background:${col};filter:blur(60px);opacity:.5;pointer-events:none;`;
-      b.animate([{ opacity: 0.5, transform: 'scale(1)' }, { opacity: 0.25, transform: 'scale(.9)' }, { opacity: 0.5, transform: 'scale(1)' }], { duration: 3200, iterations: Infinity, delay: delay * 1000, easing: 'ease-in-out' });
-      glowEl.appendChild(b);
-    });
+    glowEl.style.cssText = `position:absolute;inset:0;pointer-events:none;box-sizing:border-box;padding:3px;background:${GEM_CONIC};-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;`;
     hudEl = document.createElement('div');
     hudEl.style.cssText = 'position:absolute;right:16px;bottom:16px;padding:8px 16px;border-radius:999px;background:rgba(15,20,18,.82);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);color:#EDF2EE;font:700 12px/1 Menlo,ui-monospace,SFMono-Regular,Consolas,monospace;display:none;align-items:center;gap:8px;box-shadow:0 8px 24px rgba(0,0,0,.4);pointer-events:none;';
     const dot = document.createElement('span');
@@ -119,10 +113,10 @@
     clearTimeout(hideTimer);
     if (host) host.style.opacity = '1';
     hideTimer = setTimeout(() => {
-      if (cursor) { cursor.style.transition = 'opacity .45s'; cursor.style.opacity = '0'; }
+      if (cursor) { cursor.style.transition = 'opacity .15s'; cursor.style.opacity = '0'; }
       if (hudEl) hudEl.style.display = 'none';
       if (host && !presence) host.style.opacity = '0';
-    }, 2600);
+    }, 700);
   }
   function setHud(label) {
     if (!label) return;
@@ -164,13 +158,13 @@
       const r = mk(`position:absolute;left:${x - 16}px;top:${y - 16}px;width:32px;height:32px;border-radius:50%;border:2px solid ${i === 0 ? GEM[0] : GEM[1]};box-sizing:border-box;`);
       const a = r.animate(
         [{ transform: 'scale(.35)', opacity: 0.95 }, { transform: 'scale(2.9)', opacity: 0 }],
-        { duration: 600, delay: delay + i * 130, easing: 'ease-out', fill: 'both' }
+        { duration: 320, delay: delay + i * 60, easing: 'ease-out', fill: 'both' }
       );
       a.onfinish = () => r.remove();
     }
     const dot = mk(`position:absolute;left:${x - 8}px;top:${y - 8}px;width:16px;height:16px;border-radius:50%;background:${GEM[2]};`);
     const a = dot.animate([{ transform: 'scale(1)', opacity: 0.7 }, { transform: 'scale(0)', opacity: 0 }],
-      { duration: 340, delay, easing: 'ease-out', fill: 'both' });
+      { duration: 220, delay, easing: 'ease-out', fill: 'both' });
     a.onfinish = () => dot.remove();
   }
   let presenceTimer = 0;
@@ -208,7 +202,7 @@
   function ring(r) {
     if (!r) return;
     const b = mk(`position:absolute;left:${r.left - 4}px;top:${r.top - 4}px;width:${r.width + 8}px;height:${r.height + 8}px;padding:3px;box-sizing:border-box;border-radius:10px;background:${GEM_CONIC};-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;`);
-    const a = b.animate([{ opacity: 1 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], { duration: 900, fill: 'both' });
+    const a = b.animate([{ opacity: 1 }, { opacity: 1, offset: 0.4 }, { opacity: 0 }], { duration: 380, fill: 'both' });
     a.onfinish = () => b.remove();
   }
   function fxClick(x, y, label, rect, dbl) {
