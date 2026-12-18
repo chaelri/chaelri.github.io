@@ -219,12 +219,25 @@ const TOOLS = [
     },
   },
   {
+    name: 'list_frames',
+    description: 'List all frames (including cross-origin iframes) in a tab with their frameId, parentFrameId, and url.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        pageId: { type: 'number', description: 'Tab ID.' },
+      },
+      required: ['pageId'],
+      additionalProperties: false,
+    },
+  },
+  {
     name: 'take_snapshot',
     description: 'Read the page as a structured tree: headings, landmarks, visible text, images, iframes and shadow DOM, plus interactive elements with stable refs (e12), roles, names, values and states (disabled, checked, focused, offscreen). Use refs with click/fill. mode "interactive" returns only controls and headings (smaller, faster).',
     inputSchema: {
       type: 'object',
       properties: {
         pageId: { type: 'number', description: 'Tab ID.' },
+        frameId: { type: 'number', description: 'Optional iframe frameId from list_frames.' },
         selector: { type: 'string', description: 'Optional CSS selector to scope the snapshot.' },
         mode: { type: 'string', enum: ['full', 'interactive'], description: 'full (default) includes page text; interactive lists only controls and headings.' },
         maxItems: { type: 'number', description: 'Max nodes (default 1200).' },
@@ -240,6 +253,7 @@ const TOOLS = [
       type: 'object',
       properties: {
         pageId: { type: 'number', description: 'Tab ID.' },
+        frameId: { type: 'number', description: 'Optional iframe frameId from list_frames.' },
         selector: { type: 'string', description: 'Optional CSS selector to read only that element.' },
         maxChars: { type: 'number', description: 'Max characters (default 30000).' },
       },
@@ -254,6 +268,7 @@ const TOOLS = [
       type: 'object',
       properties: {
         pageId: { type: 'number', description: 'Tab ID.' },
+        frameId: { type: 'number', description: 'Optional iframe frameId from list_frames.' },
         query: { type: 'string', description: 'Text to look for, e.g. "submit" or "email".' },
         limit: { type: 'number', description: 'Max results (default 20).' },
       },
@@ -263,15 +278,16 @@ const TOOLS = [
   },
   {
     name: 'scroll',
-    description: 'Scroll the page (direction up/down/top/bottom/left/right, optional amount in px) or scroll a ref/selector into view. Returns scroll position.',
+    description: 'Scroll the page or a target scrollable container (direction up/down/top/bottom/left/right, optional amount in px), or scroll a ref/selector into view when direction is omitted.',
     inputSchema: {
       type: 'object',
       properties: {
         pageId: { type: 'number', description: 'Tab ID.' },
+        frameId: { type: 'number', description: 'Optional iframe frameId from list_frames.' },
         direction: { type: 'string', enum: ['up', 'down', 'top', 'bottom', 'left', 'right'] },
-        amount: { type: 'number', description: 'Pixels (default 80% of the viewport).' },
-        uid: { type: 'string', description: 'Ref to scroll into view.' },
-        selector: { type: 'string', description: 'CSS selector to scroll into view.' },
+        amount: { type: 'number', description: 'Pixels (default 80% of the viewport/container).' },
+        uid: { type: 'string', description: 'Ref to scroll into view (or container to scroll inside when direction/amount is set).' },
+        selector: { type: 'string', description: 'CSS selector to scroll into view (or container to scroll inside when direction/amount is set).' },
       },
       required: ['pageId'],
       additionalProperties: false,
@@ -284,6 +300,7 @@ const TOOLS = [
       type: 'object',
       properties: {
         pageId: { type: 'number', description: 'Tab ID.' },
+        frameId: { type: 'number', description: 'Optional iframe frameId from list_frames.' },
         uid: { type: 'string', description: 'Element uid from take_snapshot.' },
         selector: { type: 'string', description: 'CSS selector fallback if uid not used.' },
         dblClick: { type: 'boolean', description: 'Double-click if true.' },
@@ -486,13 +503,15 @@ const TOOLS = [
   },
   {
     name: 'wait_for',
-    description: 'Wait until text or a CSS selector appears on the page.',
+    description: 'Wait until text or a CSS selector appears (state="visible") or disappears (state="hidden") on the page.',
     inputSchema: {
       type: 'object',
       properties: {
         pageId: { type: 'number', description: 'Tab ID.' },
+        frameId: { type: 'number', description: 'Optional iframe frameId from list_frames.' },
         text: { type: 'string', description: 'Text to wait for.' },
         selector: { type: 'string', description: 'CSS selector to wait for.' },
+        state: { type: 'string', enum: ['visible', 'hidden'], description: 'visible (default) or hidden.' },
         timeoutMs: { type: 'number', description: 'Max wait in ms (default 10000).' },
       },
       required: ['pageId'],
@@ -506,6 +525,7 @@ const TOOLS = [
       type: 'object',
       properties: {
         pageId: { type: 'number', description: 'Tab ID.' },
+        frameId: { type: 'number', description: 'Optional iframe frameId from list_frames.' },
         quietMs: { type: 'number', description: 'Required quiet window in ms (default 400).' },
         timeoutMs: { type: 'number', description: 'Max wait in ms (default 8000).' },
       },
@@ -564,14 +584,19 @@ const TOOLS = [
   },
   {
     name: 'upload_file',
-    description: 'Attach a local file to an <input type="file"> element on the page via DataTransfer.',
+    description: 'Attach a local file to an <input type="file"> via DataTransfer, or intercept a native file-chooser dialog triggered by clicking clickUid/clickSelector.',
     inputSchema: {
       type: 'object',
       properties: {
         pageId: { type: 'number', description: 'Tab ID.' },
+        frameId: { type: 'number', description: 'Optional iframe frameId from list_frames.' },
         filePath: { type: 'string', description: 'Absolute local file path to upload.' },
-        uid: { type: 'string', description: 'Element uid from take_snapshot.' },
+        uid: { type: 'string', description: 'Element uid of <input type="file"> from take_snapshot.' },
         selector: { type: 'string', description: 'Optional CSS selector (defaults to input[type="file"]).' },
+        clickUid: { type: 'string', description: 'Button uid to click to trigger a native file chooser (intercepted via CDP).' },
+        clickSelector: { type: 'string', description: 'Button CSS selector to click to trigger a native file chooser.' },
+        intercept: { type: 'boolean', description: 'Intercept the next native file chooser dialog without clicking.' },
+        timeoutMs: { type: 'number', description: 'Max wait in ms for file chooser interception (default 8000).' },
         mimeType: { type: 'string', description: 'Optional MIME type override.' },
       },
       required: ['pageId', 'filePath'],
@@ -599,6 +624,18 @@ const TOOLS = [
       type: 'object',
       properties: {
         limit: { type: 'number', description: 'Max items to return (default 10).' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'wait_for_download',
+    description: 'Wait for a Chrome download (by downloadId or latest download) to finish and return its local filename and size.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        downloadId: { type: 'number', description: 'Optional download ID from download_file or list_downloads.' },
+        timeoutMs: { type: 'number', description: 'Max wait in ms (default 30000).' },
       },
       additionalProperties: false,
     },
@@ -640,7 +677,6 @@ async function handleRequest(req) {
     try {
       if (toolName === 'upload_file') {
         const abs = path.resolve(args.filePath);
-        const buf = fs.readFileSync(abs);
         const ext = path.extname(abs).toLowerCase();
         const mimeMap = {
           '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.m4a': 'audio/mp4',
@@ -648,13 +684,20 @@ async function handleRequest(req) {
           '.jpeg': 'image/jpeg', '.pdf': 'application/pdf', '.json': 'application/json',
           '.txt': 'text/plain',
         };
+        const useChooser = Boolean(args.clickUid || args.clickSelector || args.intercept);
         args = {
           pageId: args.pageId,
+          frameId: args.frameId,
           uid: args.uid,
           selector: args.selector,
+          clickUid: args.clickUid,
+          clickSelector: args.clickSelector,
+          intercept: args.intercept,
+          timeoutMs: args.timeoutMs,
+          filePath: abs,
           fileName: path.basename(abs),
           mimeType: args.mimeType || mimeMap[ext] || 'application/octet-stream',
-          dataBase64: buf.toString('base64'),
+          ...(useChooser ? {} : { dataBase64: fs.readFileSync(abs).toString('base64') }),
         };
       }
       const result = await callBridge(toolName, args);

@@ -2,21 +2,21 @@ let ws = null;
 let keepaliveTimer = null;
 let connecting = false;
 let lastStatus = 'disconnected';
+let lastPort = 9229;
 
 async function loadConfig() {
   const url = chrome.runtime.getURL('token.local.json');
   const res = await fetch(url);
   if (!res.ok) throw new Error('Missing token.local.json — run bridge once first');
-  return res.json();
+  const cfg = await res.json();
+  if (cfg?.port) lastPort = cfg.port;
+  return cfg;
 }
 
 function setStatus(status) {
   lastStatus = status;
   chrome.storage.local.set({ status, updatedAt: Date.now() }).catch(() => {});
-  chrome.action.setBadgeText({ text: status === 'connected' ? 'ON' : '' }).catch(() => {});
-  if (status === 'connected') {
-    chrome.action.setBadgeBackgroundColor({ color: '#16a34a' }).catch(() => {});
-  }
+  chrome.action.setBadgeText({ text: '' }).catch(() => {});
 }
 
 async function connect() {
@@ -79,11 +79,21 @@ chrome.runtime.onInstalled.addListener(connect);
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg?.type === 'reconnect') {
     if (ws) try { ws.close(); } catch {}
-    connect().then(() => sendResponse({ status: lastStatus }));
+    connect().then(() => sendResponse({
+      status: lastStatus,
+      version: chrome.runtime.getManifest().version,
+      port: lastPort,
+      debugTabs: debugSessions.size,
+    }));
     return true;
   }
   if (msg?.type === 'status') {
-    sendResponse({ status: ws && ws.readyState === WebSocket.OPEN ? 'connected' : 'disconnected' });
+    sendResponse({
+      status: ws && ws.readyState === WebSocket.OPEN ? 'connected' : 'disconnected',
+      version: chrome.runtime.getManifest().version,
+      port: lastPort,
+      debugTabs: debugSessions.size,
+    });
   }
 });
 
@@ -108,9 +118,10 @@ async function waitForTabComplete(tabId, timeoutMs = 15000) {
   });
 }
 
-async function execInTab(tabId, func, args = [], world = 'ISOLATED') {
+async function execInTab(tabId, func, args = [], world = 'ISOLATED', frameId = null) {
+  const target = Number.isInteger(frameId) ? { tabId, frameIds: [frameId] } : { tabId };
   const results = await chrome.scripting.executeScript({
-    target: { tabId },
+    target,
     world,
     func,
     args,
@@ -123,16 +134,17 @@ async function execInTab(tabId, func, args = [], world = 'ISOLATED') {
 // Only one debugger session per tab at a time; never steal another debugger's session.
 const debugQueues = new Map();
 // Run a page-tools function (extension/page-tools.js) in the tab; inject it if the tab predates the extension.
-async function callTool(tabId, name, args = {}) {
+async function callTool(tabId, name, args = {}, frameId = null) {
   const run = () => execInTab(tabId, (n, a) => {
     try {
       if (!window.__mcp) return '__MCP_MISSING__';
       return Promise.resolve(window.__mcp[n](a)).catch((e) => ({ __mcpError: String(e?.message || e) }));
     } catch (e) { return { __mcpError: String(e?.message || e) }; }
-  }, [name, args]);
+  }, [name, args], 'ISOLATED', frameId);
   let r = await run();
   if (r === '__MCP_MISSING__') {
-    await chrome.scripting.executeScript({ target: { tabId }, files: ['page-tools.js'] });
+    const target = Number.isInteger(frameId) ? { tabId, frameIds: [frameId] } : { tabId };
+    await chrome.scripting.executeScript({ target, files: ['page-tools.js'] });
     r = await run();
   }
   if (r && r.__mcpError) throw new Error(r.__mcpError);
@@ -416,27 +428,37 @@ async function handleCommand(method, params) {
       return { pageId: done.id, title: done.title, url: done.url };
     }
 
+    case 'list_frames': {
+      const frames = await chrome.webNavigation.getAllFrames({ tabId: params.pageId });
+      return (frames || []).map((f) => ({
+        frameId: f.frameId,
+        parentFrameId: f.parentFrameId,
+        url: f.url,
+        errorOccurred: f.errorOccurred,
+      }));
+    }
+
     case 'take_snapshot': {
       return callTool(params.pageId, 'snapshot', {
         selector: params.selector,
         interactiveOnly: params.mode === 'interactive',
         maxItems: params.maxItems,
-      });
+      }, params.frameId);
     }
 
-    case 'get_page_text': return callTool(params.pageId, 'pageText', params);
+    case 'get_page_text': return callTool(params.pageId, 'pageText', params, params.frameId);
 
-    case 'find': return callTool(params.pageId, 'find', params);
+    case 'find': return callTool(params.pageId, 'find', params, params.frameId);
 
-    case 'scroll': return callTool(params.pageId, 'scroll', params);
+    case 'scroll': return callTool(params.pageId, 'scroll', params, params.frameId);
 
     case 'click': {
       return withState(params.pageId, params, async () => {
         if (params.trusted) {
-          const at = await callTool(params.pageId, 'target', params);
+          const at = await callTool(params.pageId, 'target', params, params.frameId);
           return handleCommand('click_at', { pageId: params.pageId, ...at, dblClick: params.dblClick, noFx: true });
         }
-        return callTool(params.pageId, 'click', params);
+        return callTool(params.pageId, 'click', params, params.frameId);
       });
     }
 
@@ -497,7 +519,7 @@ async function handleCommand(method, params) {
     }
 
     case 'fill': {
-      return withState(params.pageId, params, () => callTool(params.pageId, 'fill', params));
+      return withState(params.pageId, params, () => callTool(params.pageId, 'fill', params, params.frameId));
     }
 
     case 'type_text': {
@@ -650,7 +672,8 @@ async function handleCommand(method, params) {
           return typeof fn === 'function' ? fn() : fn;
         },
         [params.function],
-        'MAIN'
+        'MAIN',
+        params.frameId
       );
     }
 
@@ -694,13 +717,13 @@ async function handleCommand(method, params) {
     }
 
     case 'wait_for': {
-      const r = await callTool(params.pageId, 'waitFor', params);
+      const r = await callTool(params.pageId, 'waitFor', params, params.frameId);
       if (!r?.found) throw new Error(`Timed out waiting for ${params.text || params.selector}`);
       return r;
     }
 
     case 'wait_for_settled': {
-      return callTool(params.pageId, 'waitForSettled', params);
+      return callTool(params.pageId, 'waitForSettled', params, params.frameId);
     }
 
     case 'handle_dialog': {
@@ -769,6 +792,50 @@ async function handleCommand(method, params) {
     }
 
     case 'upload_file': {
+      if (params.clickUid || params.clickSelector || params.intercept) {
+        if (!params.filePath) throw new Error('filePath is required for file chooser interception');
+        return withDebugger(params.pageId, async (target) => {
+          await chrome.debugger.sendCommand(target, 'Page.enable');
+          await chrome.debugger.sendCommand(target, 'DOM.enable');
+          await chrome.debugger.sendCommand(target, 'Page.setInterceptFileChooserDialog', { enabled: true });
+          try {
+            const chooserPromise = new Promise((resolve, reject) => {
+              const timer = setTimeout(() => {
+                chrome.debugger.onEvent.removeListener(onEvent);
+                reject(new Error('Timed out waiting for file chooser dialog'));
+              }, Number(params.timeoutMs) || 8000);
+              function onEvent(source, method, eventParams) {
+                if (source.tabId === params.pageId && method === 'Page.fileChooserOpened') {
+                  clearTimeout(timer);
+                  chrome.debugger.onEvent.removeListener(onEvent);
+                  resolve(eventParams);
+                }
+              }
+              chrome.debugger.onEvent.addListener(onEvent);
+            });
+            if (params.clickUid || params.clickSelector) {
+              const at = await callTool(params.pageId, 'target', {
+                uid: params.clickUid,
+                selector: params.clickSelector,
+                label: 'uploading…',
+              }, params.frameId);
+              for (const type of ['mousePressed', 'mouseReleased']) {
+                await chrome.debugger.sendCommand(target, 'Input.dispatchMouseEvent',
+                  { type, x: at.x, y: at.y, button: 'left', clickCount: 1 });
+              }
+            }
+            const opened = await chooserPromise;
+            if (!opened?.backendNodeId) throw new Error('File chooser opened without backendNodeId');
+            await chrome.debugger.sendCommand(target, 'DOM.setFileInputFiles', {
+              files: [params.filePath],
+              backendNodeId: opened.backendNodeId,
+            });
+            return { uploaded: params.fileName || params.filePath, intercepted: true, mode: opened.mode || 'selectSingle' };
+          } finally {
+            await chrome.debugger.sendCommand(target, 'Page.setInterceptFileChooserDialog', { enabled: false }).catch(() => {});
+          }
+        }, 15000, DEBUGGER_IDLE_MS);
+      }
       return execInTab(params.pageId, ({ uid, selector, fileName, mimeType, dataBase64 }) => {
         const el = uid
           ? document.querySelector(`[data-mcp-uid="${CSS.escape(uid)}"]`)
@@ -784,7 +851,32 @@ async function handleCommand(method, params) {
         el.dispatchEvent(new Event('input', { bubbles: true }));
         el.dispatchEvent(new Event('change', { bubbles: true }));
         return { uploaded: fileName, size: bytes.length, tag: el.tagName.toLowerCase() };
-      }, [params]);
+      }, [params], 'ISOLATED', params.frameId);
+    }
+
+    case 'wait_for_download': {
+      const timeoutMs = Math.min(120000, Math.max(500, Number(params.timeoutMs) || 30000));
+      const t0 = Date.now();
+      const targetId = params.downloadId;
+      while (Date.now() - t0 < timeoutMs) {
+        const items = targetId != null
+          ? await chrome.downloads.search({ id: targetId })
+          : await chrome.downloads.search({ limit: 1, orderBy: ['-startTime'] });
+        const d = items[0];
+        if (d && (d.state === 'complete' || d.state === 'interrupted')) {
+          if (d.state === 'interrupted') throw new Error(`Download interrupted: ${d.error || d.filename}`);
+          return {
+            id: d.id,
+            filename: d.filename,
+            state: d.state,
+            totalBytes: d.totalBytes,
+            url: d.url,
+            waitedMs: Date.now() - t0,
+          };
+        }
+        await new Promise((r) => setTimeout(r, 250));
+      }
+      throw new Error('Timed out waiting for download to complete');
     }
 
     case 'download_file': {

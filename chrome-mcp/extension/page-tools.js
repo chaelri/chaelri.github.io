@@ -528,22 +528,45 @@
     return { filled: uid || selector, length: value.length };
   }
 
-  function scroll({ uid, selector, direction = 'down', amount }) {
-    if (uid || selector) {
+  function scrollableBox(el) {
+    let cur = el;
+    while (cur && cur !== document.documentElement && cur !== document.body) {
+      const cs = getComputedStyle(cur);
+      const oy = cs.overflowY, ox = cs.overflowX;
+      if ((/(auto|scroll|overlay)/.test(oy) && cur.scrollHeight > cur.clientHeight + 1) ||
+          (/(auto|scroll|overlay)/.test(ox) && cur.scrollWidth > cur.clientWidth + 1)) {
+        return cur;
+      }
+      cur = cur.parentElement;
+    }
+    return document.scrollingElement || document.documentElement;
+  }
+
+  function scroll({ uid, selector, direction, amount }) {
+    if ((uid || selector) && !direction && amount === undefined) {
       const el = resolve({ uid, selector });
       el.scrollIntoView({ block: 'center', behavior: 'instant' });
-    } else {
       const de = document.scrollingElement || document.documentElement;
-      const step = amount || Math.round(innerHeight * 0.8);
-      if (direction === 'top') de.scrollTo({ top: 0, behavior: 'instant' });
-      else if (direction === 'bottom') de.scrollTo({ top: de.scrollHeight, behavior: 'instant' });
-      else if (direction === 'up') de.scrollBy({ top: -step, behavior: 'instant' });
-      else if (direction === 'left') de.scrollBy({ left: -step, behavior: 'instant' });
-      else if (direction === 'right') de.scrollBy({ left: step, behavior: 'instant' });
-      else de.scrollBy({ top: step, behavior: 'instant' });
+      return { scrollY: Math.round(de.scrollTop), maxScrollY: Math.round(de.scrollHeight - innerHeight) };
     }
-    const de = document.scrollingElement || document.documentElement;
-    return { scrollY: Math.round(de.scrollTop), maxScrollY: Math.round(de.scrollHeight - innerHeight) };
+    const targetEl = (uid || selector) ? scrollableBox(resolve({ uid, selector })) : (document.scrollingElement || document.documentElement);
+    const dir = direction || 'down';
+    const isRoot = targetEl === document.documentElement || targetEl === document.body;
+    const viewH = isRoot ? innerHeight : targetEl.clientHeight;
+    const viewW = isRoot ? innerWidth : targetEl.clientWidth;
+    const step = amount || Math.round((dir === 'left' || dir === 'right' ? viewW : viewH) * 0.8);
+    if (dir === 'top') targetEl.scrollTo({ top: 0, behavior: 'instant' });
+    else if (dir === 'bottom') targetEl.scrollTo({ top: targetEl.scrollHeight, behavior: 'instant' });
+    else if (dir === 'up') targetEl.scrollBy({ top: -step, behavior: 'instant' });
+    else if (dir === 'left') targetEl.scrollBy({ left: -step, behavior: 'instant' });
+    else if (dir === 'right') targetEl.scrollBy({ left: step, behavior: 'instant' });
+    else targetEl.scrollBy({ top: step, behavior: 'instant' });
+    return {
+      scrollY: Math.round(targetEl.scrollTop),
+      scrollX: Math.round(targetEl.scrollLeft),
+      maxScrollY: Math.max(0, Math.round(targetEl.scrollHeight - viewH)),
+      maxScrollX: Math.max(0, Math.round(targetEl.scrollWidth - viewW)),
+    };
   }
 
   function keyFx(label) {
@@ -580,18 +603,27 @@
     return { pressed: key };
   }
 
-  function waitFor({ text, selector, timeoutMs = 10000 }) {
+  function waitFor({ text, selector, state = 'visible', timeoutMs = 10000 }) {
     return new Promise((resolveP) => {
-      const ok = () => (!text || (document.body?.innerText || '').includes(text)) && (!selector || !!deepQuery(selector));
+      const isPresent = () => {
+        const hasText = !text || (document.body?.innerText || '').includes(text);
+        let hasSel = true;
+        if (selector) {
+          const el = deepQuery(selector);
+          hasSel = !!el && (state === 'visible' ? isVisible(el) : isVisible(el));
+        }
+        return text && selector ? (hasText && hasSel) : (text ? hasText : hasSel);
+      };
+      const ok = () => (state === 'hidden' ? !isPresent() : isPresent());
       const t0 = Date.now();
-      if (ok()) return resolveP({ found: true, waitedMs: 0 });
+      if (ok()) return resolveP({ found: true, state, waitedMs: 0 });
       let pending = false;
       const done = (v) => { mo.disconnect(); clearInterval(iv); clearTimeout(to); resolveP(v); };
-      const check = () => { pending = false; if (ok()) done({ found: true, waitedMs: Date.now() - t0 }); };
+      const check = () => { pending = false; if (ok()) done({ found: true, state, waitedMs: Date.now() - t0 }); };
       const mo = new MutationObserver(() => { if (!pending) { pending = true; setTimeout(check, 40); } });
       mo.observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true });
       const iv = setInterval(check, 300);
-      const to = setTimeout(() => done({ found: false, timedOut: true }), timeoutMs);
+      const to = setTimeout(() => done({ found: false, state, timedOut: true }), timeoutMs);
     });
   }
 
