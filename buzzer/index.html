@@ -15,8 +15,8 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
 #stage.on .down{opacity:1}
 #stage.on .up{opacity:0}
 /* timer: bare digits, no frame, takes no space until shown */
-#clock{position:absolute;left:50%;bottom:max(32px,env(safe-area-inset-bottom));width:min(88vw,460px);transform:translate(-50%,21px);opacity:0;pointer-events:none;transition:opacity .5s,transform .5s}
-#clock.show{opacity:1;transform:translate(-50%,0)}
+#clock{position:absolute;left:50%;bottom:max(32px,env(safe-area-inset-bottom));width:min(88vw,460px);transform:translateX(-50%);visibility:hidden;pointer-events:none}
+#clock.show{visibility:visible}
 #clock svg{display:block;width:100%;height:auto;overflow:visible;filter:drop-shadow(0 0 7px rgba(124,255,107,.95)) drop-shadow(0 0 22px rgba(60,255,90,.6))}
 .seg{fill:rgba(124,255,107,.07)}.seg.l{fill:#7cff6b}
 .dot{fill:#7cff6b}
