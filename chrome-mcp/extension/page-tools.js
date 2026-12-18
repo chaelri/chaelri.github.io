@@ -79,15 +79,25 @@
     return { x: Math.round(l + (rr - l) / 2), y: Math.round(t + (bb - t) / 2), rect: r };
   }
 
-  // ---------- visual feedback (noticeable cursor, ripple, element ring, label chip) ----------
-  const COLOR = '#ff2d78';
-  let host = null, cursor = null, hideTimer = 0, lx = null, ly = null;
+  // ---------- visual feedback (Option B: Electric Cyan Studio + Circle Pulse) ----------
+  const COLOR = '#4C8DFF';
+  const COLOR_ALT = '#38BDF8';
+  let host = null, glowEl = null, hudEl = null, hudText = null, cursor = null, hideTimer = 0, lx = null, ly = null;
 
   function ensureHost() {
     if (host && host.isConnected) return;
     host = document.createElement('div');
     host.id = '__mcp_fx';
-    host.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483647;contain:layout style;';
+    host.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483647;contain:layout style;transition:opacity .35s ease;opacity:1;';
+    glowEl = document.createElement('div');
+    glowEl.style.cssText = 'position:absolute;inset:0;pointer-events:none;background:radial-gradient(320px 240px at 100% 0%,rgba(76,141,255,.26),transparent 70%),radial-gradient(340px 260px at 0% 100%,rgba(56,189,248,.20),transparent 70%);box-shadow:inset 0 0 24px rgba(76,141,255,.16);';
+    hudEl = document.createElement('div');
+    hudEl.style.cssText = 'position:absolute;right:16px;bottom:16px;padding:8px 16px;border-radius:999px;background:rgba(15,20,18,.82);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);color:#EDF2EE;font:700 12px/1 Menlo,ui-monospace,SFMono-Regular,Consolas,monospace;display:none;align-items:center;gap:8px;box-shadow:0 8px 24px rgba(0,0,0,.4);pointer-events:none;';
+    const dot = document.createElement('span');
+    dot.style.cssText = 'width:8px;height:8px;border-radius:999px;background:#4C8DFF;box-shadow:0 0 8px #4C8DFF;flex:none;';
+    hudText = document.createElement('span');
+    hudEl.append(dot, hudText);
+    host.append(glowEl, hudEl);
     document.documentElement.appendChild(host);
     cursor = null;
   }
@@ -97,16 +107,33 @@
     host.appendChild(d);
     return d;
   }
+  function scheduleHide() {
+    clearTimeout(hideTimer);
+    if (host) host.style.opacity = '1';
+    hideTimer = setTimeout(() => {
+      if (cursor) { cursor.style.transition = 'opacity .45s'; cursor.style.opacity = '0'; }
+      if (hudEl) hudEl.style.display = 'none';
+      if (host) host.style.opacity = '0';
+    }, 2600);
+  }
+  function setHud(label) {
+    if (!label) return;
+    ensureHost();
+    hudText.textContent = label;
+    hudEl.style.display = 'flex';
+    scheduleHide();
+  }
   function moveCursor(x, y) {
+    ensureHost();
     if (!cursor || !cursor.isConnected) {
       const NS = 'http://www.w3.org/2000/svg';
-      cursor = mk('position:absolute;left:0;top:0;width:30px;height:30px;margin:-3px 0 0 -3px;filter:drop-shadow(0 0 6px ' + COLOR + ') drop-shadow(0 2px 3px rgba(0,0,0,.5));will-change:transform;');
+      cursor = mk('position:absolute;left:0;top:0;width:28px;height:28px;margin:-3px 0 0 -3px;filter:drop-shadow(0 0 8px rgba(76,141,255,.65)) drop-shadow(0 2px 4px rgba(0,0,0,.5));will-change:transform;');
       const svg = document.createElementNS(NS, 'svg');
-      svg.setAttribute('width', '30'); svg.setAttribute('height', '30'); svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('width', '28'); svg.setAttribute('height', '28'); svg.setAttribute('viewBox', '0 0 24 24');
       const p = document.createElementNS(NS, 'path');
-      p.setAttribute('d', 'M3 2l7 19 3-8 8-3z');
-      p.setAttribute('fill', '#fff'); p.setAttribute('stroke', '#12122b');
-      p.setAttribute('stroke-width', '1.6'); p.setAttribute('stroke-linejoin', 'round');
+      p.setAttribute('d', 'M4 3L19 11.5L11.5 13.5L8.5 21L4 3Z');
+      p.setAttribute('fill', COLOR); p.setAttribute('stroke', '#EDF2EE');
+      p.setAttribute('stroke-width', '2'); p.setAttribute('stroke-linejoin', 'round');
       svg.appendChild(p); cursor.appendChild(svg);
       lx = null;
     }
@@ -114,50 +141,41 @@
     const from = lx === null ? { x, y: Math.max(0, y - 40) } : { x: lx, y: ly };
     cursor.animate(
       [{ transform: `translate(${from.x}px,${from.y}px)` }, { transform: `translate(${x}px,${y}px)` }],
-      { duration: 180, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' }
+      { duration: 180, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' }
     );
     lx = x; ly = y;
-    clearTimeout(hideTimer);
-    hideTimer = setTimeout(() => {
-      if (cursor) { cursor.style.transition = 'opacity .5s'; cursor.style.opacity = '0'; }
-    }, 2500);
+    scheduleHide();
   }
   function ripple(x, y, delay = 0) {
     for (let i = 0; i < 2; i++) {
-      const r = mk(`position:absolute;left:${x - 16}px;top:${y - 16}px;width:32px;height:32px;border-radius:50%;border:3px solid ${COLOR};box-sizing:border-box;`);
+      const r = mk(`position:absolute;left:${x - 16}px;top:${y - 16}px;width:32px;height:32px;border-radius:50%;border:2px solid ${i === 0 ? COLOR : COLOR_ALT};box-sizing:border-box;`);
       const a = r.animate(
-        [{ transform: 'scale(.3)', opacity: 0.95 }, { transform: 'scale(2.8)', opacity: 0 }],
-        { duration: 650, delay: delay + i * 140, easing: 'ease-out', fill: 'both' }
+        [{ transform: 'scale(.35)', opacity: 0.95 }, { transform: 'scale(2.9)', opacity: 0 }],
+        { duration: 600, delay: delay + i * 130, easing: 'ease-out', fill: 'both' }
       );
       a.onfinish = () => r.remove();
     }
-    const dot = mk(`position:absolute;left:${x - 9}px;top:${y - 9}px;width:18px;height:18px;border-radius:50%;background:${COLOR};`);
+    const dot = mk(`position:absolute;left:${x - 8}px;top:${y - 8}px;width:16px;height:16px;border-radius:50%;background:${COLOR_ALT};`);
     const a = dot.animate([{ transform: 'scale(1)', opacity: 0.7 }, { transform: 'scale(0)', opacity: 0 }],
-      { duration: 380, delay, easing: 'ease-out', fill: 'both' });
+      { duration: 340, delay, easing: 'ease-out', fill: 'both' });
     a.onfinish = () => dot.remove();
   }
   function chip(x, y, label) {
-    if (!label) return;
-    const left = Math.min(Math.max(8, x + 18), innerWidth - 110);
-    const top = Math.min(Math.max(8, y + 22), innerHeight - 30);
-    const c = mk(`position:absolute;left:${left}px;top:${top}px;padding:3px 9px;border-radius:999px;background:#12122b;color:#fff;font:600 11px/1.4 system-ui,sans-serif;white-space:nowrap;box-shadow:0 2px 10px rgba(0,0,0,.4);border:1px solid ${COLOR};`);
-    c.textContent = label;
-    const a = c.animate([{ opacity: 1 }, { opacity: 1, offset: 0.55 }, { opacity: 0 }], { duration: 1300, fill: 'both' });
-    a.onfinish = () => c.remove();
+    setHud(label);
   }
   function ring(r) {
     if (!r) return;
-    const b = mk(`position:absolute;left:${r.left - 2}px;top:${r.top - 2}px;width:${r.width + 4}px;height:${r.height + 4}px;border:2px solid ${COLOR};border-radius:6px;box-sizing:border-box;box-shadow:0 0 0 4px rgba(255,45,120,.25);`);
-    const a = b.animate([{ opacity: 1 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], { duration: 1000, fill: 'both' });
+    const b = mk(`position:absolute;left:${r.left - 2}px;top:${r.top - 2}px;width:${r.width + 4}px;height:${r.height + 4}px;border:2px solid ${COLOR};border-radius:8px;box-sizing:border-box;box-shadow:0 0 0 4px rgba(76,141,255,.22);`);
+    const a = b.animate([{ opacity: 1 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], { duration: 900, fill: 'both' });
     a.onfinish = () => b.remove();
   }
   function fxClick(x, y, label, rect, dbl) {
     try {
       ensureHost();
       ring(rect);
-      ripple(x, y, 120);
-      if (dbl) ripple(x, y, 300);
-      chip(x, y, label);
+      ripple(x, y, 90);
+      if (dbl) ripple(x, y, 270);
+      setHud(label || (dbl ? 'double-clicking' : 'clicking'));
       moveCursor(x, y);
       host.appendChild(cursor); // keep the arrow on top of the ripple
     } catch {}
@@ -577,8 +595,144 @@
     });
   }
 
+  let domSeq = 0;
+  try {
+    const seqObs = new MutationObserver((list) => {
+      for (const m of list) {
+        const t = m.target;
+        if (t && (t.id === '__mcp_fx' || t.id === '__mcp_grid' || t.closest?.('#__mcp_fx,#__mcp_grid'))) continue;
+        domSeq++;
+        break;
+      }
+    });
+    const startSeq = () => {
+      if (document.documentElement) seqObs.observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true });
+    };
+    if (document.documentElement) startSeq();
+    else addEventListener('DOMContentLoaded', startSeq, { once: true });
+  } catch {}
+
+  function getState() {
+    const ae = document.activeElement;
+    return {
+      title: document.title,
+      url: location.href,
+      domSeq,
+      scrollX: Math.round(scrollX),
+      scrollY: Math.round(scrollY),
+      innerWidth,
+      innerHeight,
+      dpr: window.devicePixelRatio || 1,
+      focused: ae && ae !== document.body ? (ae.getAttribute('data-mcp-uid') || ae.localName) : null,
+    };
+  }
+
+  function rectOf({ uid, selector }) {
+    const el = resolve({ uid, selector });
+    const r = topRect(el);
+    return { x: Math.max(0, r.left), y: Math.max(0, r.top), width: Math.max(1, r.width), height: Math.max(1, r.height) };
+  }
+
+  function showGrid({ step = 100 } = {}) {
+    hideGrid();
+    const s = Math.max(40, Number(step) || 100);
+    const g = document.createElement('div');
+    g.id = '__mcp_grid';
+    g.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483646;';
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('width', String(innerWidth));
+    svg.setAttribute('height', String(innerHeight));
+    svg.style.cssText = 'display:block;width:100%;height:100%;';
+    const addLine = (x1, y1, x2, y2) => {
+      const l = document.createElementNS(NS, 'line');
+      l.setAttribute('x1', x1); l.setAttribute('y1', y1); l.setAttribute('x2', x2); l.setAttribute('y2', y2);
+      l.setAttribute('stroke', 'rgba(76,141,255,0.42)'); l.setAttribute('stroke-width', '1');
+      svg.appendChild(l);
+    };
+    const addLabel = (x, y, txt) => {
+      const r = document.createElementNS(NS, 'rect');
+      r.setAttribute('x', x); r.setAttribute('y', y); r.setAttribute('width', txt.length * 6.5 + 8); r.setAttribute('height', 15);
+      r.setAttribute('rx', '4'); r.setAttribute('fill', 'rgba(15,20,18,0.85)');
+      const t = document.createElementNS(NS, 'text');
+      t.setAttribute('x', x + 4); t.setAttribute('y', y + 11);
+      t.setAttribute('fill', '#EDF2EE'); t.setAttribute('font-family', 'Menlo,monospace'); t.setAttribute('font-size', '10');
+      t.textContent = txt;
+      svg.append(r, t);
+    };
+    for (let x = s; x < innerWidth; x += s) {
+      addLine(x, 0, x, innerHeight);
+      addLabel(x + 2, 4, String(x));
+    }
+    for (let y = s; y < innerHeight; y += s) {
+      addLine(0, y, innerWidth, y);
+      addLabel(4, y + 2, String(y));
+    }
+    g.appendChild(svg);
+    document.documentElement.appendChild(g);
+    return true;
+  }
+
+  function hideGrid() {
+    document.getElementById('__mcp_grid')?.remove();
+    return true;
+  }
+
+  function waitForSettled({ quietMs = 400, timeoutMs = 8000 } = {}) {
+    return new Promise((resolveP) => {
+      const t0 = Date.now();
+      let lastChange = Date.now();
+      let lastSeq = domSeq;
+      const check = () => {
+        const now = Date.now();
+        const inFlight = Number(document.documentElement?.dataset?.mcpInflight || 0);
+        if (domSeq !== lastSeq || inFlight > 0) {
+          lastSeq = domSeq;
+          lastChange = now;
+        }
+        if (now - lastChange >= quietMs) {
+          clearInterval(iv); clearTimeout(to);
+          resolveP({ settled: true, waitedMs: now - t0, inFlight });
+        }
+      };
+      const iv = setInterval(check, 60);
+      const to = setTimeout(() => {
+        clearInterval(iv);
+        resolveP({ settled: false, timedOut: true, waitedMs: Date.now() - t0, inFlight: Number(document.documentElement?.dataset?.mcpInflight || 0) });
+      }, timeoutMs);
+    });
+  }
+
+  async function clipboard({ action = 'read', text = '' } = {}) {
+    if (action === 'write') {
+      try {
+        await navigator.clipboard.writeText(String(text));
+        return { action: 'write', length: String(text).length, ok: true };
+      } catch {
+        const ta = document.createElement('textarea');
+        ta.value = String(text);
+        ta.style.cssText = 'position:fixed;left:-9999px;top:-9999px;opacity:0;';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        ta.remove();
+        if (!ok) throw new Error('Clipboard write blocked');
+        return { action: 'write', length: String(text).length, ok: true, fallback: 'execCommand' };
+      }
+    }
+    try {
+      const content = await navigator.clipboard.readText();
+      return { action: 'read', text: content };
+    } catch (e) {
+      throw new Error('Clipboard read blocked: ' + (e?.message || e));
+    }
+  }
+
   window.__mcp = {
-    snapshot, find, pageText, click, target, fill, scroll, pressKey, waitFor, focus, hoverSynth, keyFx: ({ label }) => { keyFx(label); return true; },
+    snapshot, find, pageText, click, target, fill, scroll, pressKey, waitFor, focus, hoverSynth,
+    getState, rectOf, showGrid, hideGrid, waitForSettled, clipboard,
+    setHud: ({ label }) => { setHud(label); return true; },
+    keyFx: ({ label }) => { keyFx(label); return true; },
     fxClick: ({ x, y, dbl, label }) => { fxClick(x, y, label || (dbl ? 'double-click' : 'click'), null, dbl); return true; },
   };
 })();

@@ -279,7 +279,7 @@ const TOOLS = [
   },
   {
     name: 'click',
-    description: 'Click an element by ref or CSS selector, with a visible cursor, ripple and highlight on the page. Fires full pointer/mouse events. Set trusted for canvas editors; requires background visual control permission.',
+    description: 'Click an element by ref or CSS selector, with a visible cyan cursor and circular pulse on the page. Fires full pointer/mouse events. Set trusted for canvas editors; requires background visual control permission.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -288,6 +288,8 @@ const TOOLS = [
         selector: { type: 'string', description: 'CSS selector fallback if uid not used.' },
         dblClick: { type: 'boolean', description: 'Double-click if true.' },
         trusted: { type: 'boolean', description: 'Use background trusted input instead of a DOM click.' },
+        returnState: { type: 'boolean', description: 'Return { title, url, domChanged, focused } after action.' },
+        after: { type: 'string', enum: ['state', 'snapshot', 'screenshot'], description: 'Optional post-action state/snapshot/screenshot.' },
       },
       required: ['pageId'],
       additionalProperties: false,
@@ -302,12 +304,14 @@ const TOOLS = [
         x: { type: 'number', description: 'Viewport x in CSS pixels.' },
         y: { type: 'number', description: 'Viewport y in CSS pixels.' },
         dblClick: { type: 'boolean', description: 'Double-click if true.' },
+        returnState: { type: 'boolean', description: 'Return { title, url, domChanged, focused } after action.' },
+        after: { type: 'string', enum: ['state', 'snapshot', 'screenshot'], description: 'Optional post-action state/snapshot/screenshot.' },
       }, required: ['pageId', 'x', 'y'], additionalProperties: false,
     },
   },
   {
     name: 'drag',
-    description: 'Drag between viewport coordinates in a background tab using trusted input; requires background visual control permission.',
+    description: 'Drag between viewport coordinates or element refs/selectors in a background tab using trusted input.',
     inputSchema: {
       type: 'object', properties: {
         pageId: { type: 'number', description: 'Tab ID.' },
@@ -315,7 +319,14 @@ const TOOLS = [
         y: { type: 'number', description: 'Starting y in CSS pixels.' },
         toX: { type: 'number', description: 'Ending x in CSS pixels.' },
         toY: { type: 'number', description: 'Ending y in CSS pixels.' },
-      }, required: ['pageId', 'x', 'y', 'toX', 'toY'], additionalProperties: false,
+        fromUid: { type: 'string', description: 'Optional start element uid.' },
+        fromSelector: { type: 'string', description: 'Optional start CSS selector.' },
+        toUid: { type: 'string', description: 'Optional drop target element uid.' },
+        toSelector: { type: 'string', description: 'Optional drop target CSS selector.' },
+        steps: { type: 'number', description: 'Intermediate mouseMoved steps (default 8).' },
+        returnState: { type: 'boolean', description: 'Return { title, url, domChanged, focused } after action.' },
+        after: { type: 'string', enum: ['state', 'snapshot', 'screenshot'], description: 'Optional post-action state/snapshot/screenshot.' },
+      }, required: ['pageId'], additionalProperties: false,
     },
   },
   {
@@ -328,8 +339,51 @@ const TOOLS = [
         uid: { type: 'string', description: 'Element uid from take_snapshot.' },
         selector: { type: 'string', description: 'CSS selector fallback if uid not used.' },
         value: { type: 'string', description: 'Text to enter.' },
+        returnState: { type: 'boolean', description: 'Return { title, url, domChanged, focused } after action.' },
+        after: { type: 'string', enum: ['state', 'snapshot', 'screenshot'], description: 'Optional post-action state/snapshot/screenshot.' },
       },
       required: ['pageId', 'value'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'type_text',
+    description: 'Type text using trusted CDP Input.insertText (works in canvas editors like Canva and rich text boxes).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        pageId: { type: 'number', description: 'Tab ID.' },
+        text: { type: 'string', description: 'Text to type.' },
+        uid: { type: 'string', description: 'Optional element uid to click/focus first.' },
+        selector: { type: 'string', description: 'Optional CSS selector to click/focus first.' },
+        clear: { type: 'boolean', description: 'Select all and backspace before typing.' },
+        delayMs: { type: 'number', description: 'Optional per-character delay in ms.' },
+        pressEnter: { type: 'boolean', description: 'Press Enter after typing.' },
+        returnState: { type: 'boolean', description: 'Return { title, url, domChanged, focused } after action.' },
+        after: { type: 'string', enum: ['state', 'snapshot', 'screenshot'], description: 'Optional post-action state/snapshot/screenshot.' },
+      },
+      required: ['pageId', 'text'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'wheel',
+    description: 'Dispatch a trusted mouseWheel scroll or pinch/zoom (with ctrlKey/metaKey) at coordinates or element ref.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        pageId: { type: 'number', description: 'Tab ID.' },
+        x: { type: 'number', description: 'Viewport x in CSS pixels.' },
+        y: { type: 'number', description: 'Viewport y in CSS pixels.' },
+        uid: { type: 'string', description: 'Optional element uid.' },
+        selector: { type: 'string', description: 'Optional CSS selector.' },
+        deltaX: { type: 'number', description: 'Horizontal wheel delta.' },
+        deltaY: { type: 'number', description: 'Vertical wheel delta (negative = up / zoom in with ctrlKey).' },
+        ctrlKey: { type: 'boolean', description: 'Hold Ctrl (for canvas zoom).' },
+        metaKey: { type: 'boolean', description: 'Hold Cmd/Meta.' },
+        returnState: { type: 'boolean', description: 'Return { title, url, domChanged, focused } after action.' },
+      },
+      required: ['pageId'],
       additionalProperties: false,
     },
   },
@@ -343,6 +397,8 @@ const TOOLS = [
         key: { type: 'string', description: 'Key or combo, e.g. Enter, Escape, Control+A, Meta+Shift+Z.' },
         trusted: { type: 'boolean', description: 'Force trusted (debugger) input even for a plain key.' },
         uid: { type: 'string', description: 'Optional element uid.' },
+        returnState: { type: 'boolean', description: 'Return { title, url, domChanged, focused } after action.' },
+        after: { type: 'string', enum: ['state', 'snapshot', 'screenshot'], description: 'Optional post-action state/snapshot/screenshot.' },
       },
       required: ['pageId', 'key'],
       additionalProperties: false,
@@ -410,11 +466,19 @@ const TOOLS = [
   },
   {
     name: 'take_screenshot',
-    description: 'Capture a background tab as PNG without activating it. Requires background visual control permission.',
+    description: 'Capture a background tab at 1:1 CSS-pixel coordinates (DPR-normalized) as PNG or scaled JPEG, optionally clipped to a region/element and with a coordinate grid overlay.',
     inputSchema: {
       type: 'object',
       properties: {
         pageId: { type: 'number', description: 'Tab ID.' },
+        format: { type: 'string', enum: ['png', 'jpeg'], description: 'Image format (default png).' },
+        quality: { type: 'number', description: 'JPEG quality 10..100 (default 80).' },
+        uid: { type: 'string', description: 'Optional element uid to clip to.' },
+        selector: { type: 'string', description: 'Optional CSS selector to clip to.' },
+        clip: { type: 'object', description: 'Optional { x, y, width, height } in CSS pixels.' },
+        scale: { type: 'number', description: 'Output scale factor (default 1 = CSS pixels).' },
+        maxWidth: { type: 'number', description: 'Optional max width in pixels.' },
+        grid: { type: ['boolean', 'number'], description: 'Overlay CSS-pixel coordinate grid (true = 100px, or step in px).' },
       },
       required: ['pageId'],
       additionalProperties: false,
@@ -432,6 +496,69 @@ const TOOLS = [
         timeoutMs: { type: 'number', description: 'Max wait in ms (default 10000).' },
       },
       required: ['pageId'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'wait_for_settled',
+    description: 'Wait until DOM mutations and in-flight fetch/XHR requests go quiet.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        pageId: { type: 'number', description: 'Tab ID.' },
+        quietMs: { type: 'number', description: 'Required quiet window in ms (default 400).' },
+        timeoutMs: { type: 'number', description: 'Max wait in ms (default 8000).' },
+      },
+      required: ['pageId'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'handle_dialog',
+    description: 'Configure non-blocking handling of alert/confirm/prompt dialogs on the page.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        pageId: { type: 'number', description: 'Tab ID.' },
+        mode: { type: 'string', enum: ['native', 'auto'], description: 'auto = automatically accept/dismiss without blocking; native = browser default.' },
+        action: { type: 'string', enum: ['accept', 'dismiss'], description: 'Action for the next dialog.' },
+        promptText: { type: 'string', description: 'Text to return for the next prompt().' },
+        clearHistory: { type: 'boolean', description: 'Clear recorded dialog history.' },
+      },
+      required: ['pageId'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'clipboard',
+    description: 'Read or write text in the page clipboard.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        pageId: { type: 'number', description: 'Tab ID.' },
+        action: { type: 'string', enum: ['read', 'write'], description: 'read or write.' },
+        text: { type: 'string', description: 'Text to copy when action is write.' },
+      },
+      required: ['pageId', 'action'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'run_steps',
+    description: 'Batch multiple browser actions (click, click_at, type_text, fill, press_key, hover, drag, wheel, scroll, wait, wait_for, wait_for_settled, navigate, snapshot, screenshot) in one call.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        pageId: { type: 'number', description: 'Tab ID.' },
+        steps: {
+          type: 'array',
+          description: 'Ordered list of step objects, each with an "action" field plus that action parameters.',
+          items: { type: 'object' },
+        },
+        stopOnError: { type: 'boolean', description: 'Stop on first failed step (default true).' },
+        returnState: { type: 'boolean', description: 'Return final page state (default true).' },
+      },
+      required: ['pageId', 'steps'],
       additionalProperties: false,
     },
   },
@@ -532,11 +659,31 @@ async function handleRequest(req) {
       }
       const result = await callBridge(toolName, args);
       if (toolName === 'take_screenshot' && result?.dataBase64) {
+        const meta = { ...result };
+        delete meta.dataBase64;
         writeReply({
           jsonrpc: '2.0',
           id,
           result: {
-            content: [{ type: 'image', data: result.dataBase64, mimeType: result.mimeType || 'image/png' }],
+            content: [
+              { type: 'image', data: result.dataBase64, mimeType: result.mimeType || 'image/png' },
+              { type: 'text', text: JSON.stringify(meta) },
+            ],
+          },
+        });
+        return;
+      }
+      if (result?.screenshot?.dataBase64) {
+        const shot = result.screenshot;
+        const clean = { ...result, screenshot: { mimeType: shot.mimeType, width: shot.width, height: shot.height } };
+        writeReply({
+          jsonrpc: '2.0',
+          id,
+          result: {
+            content: [
+              { type: 'text', text: JSON.stringify(clean, null, 2) },
+              { type: 'image', data: shot.dataBase64, mimeType: shot.mimeType || 'image/png' },
+            ],
           },
         });
         return;

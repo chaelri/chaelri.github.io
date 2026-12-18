@@ -162,29 +162,73 @@ async function readLogs(tabId, kind, clear) {
   return { ...(r || { items: [] }), note: 'Note: capture started just now (this tab was open before the extension reloaded). Reload the page to capture from page load.' };
 }
 
-async function withDebugger(tabId, operation, timeoutMs = 12000) {
+const debugSessions = new Map();
+if (chrome.debugger?.onDetach?.addListener) {
+  chrome.debugger.onDetach.addListener((source) => {
+    const s = debugSessions.get(source.tabId);
+    if (s) { clearTimeout(s.timer); debugSessions.delete(source.tabId); }
+  });
+}
+if (chrome.tabs?.onRemoved?.addListener) {
+  chrome.tabs.onRemoved.addListener((tabId) => {
+    const s = debugSessions.get(tabId);
+    if (s) { clearTimeout(s.timer); debugSessions.delete(tabId); }
+  });
+}
+
+async function withDebugger(tabId, operation, timeoutMs = 12000, idleMs = 0) {
   if (!await chrome.permissions.contains({ permissions: ['debugger'] })) {
     throw new Error('Chrome debugger permission is unavailable. Reload and re-enable the extension in Chrome.');
   }
   const previous = debugQueues.get(tabId) || Promise.resolve();
   const work = previous.catch(() => {}).then(async () => {
     const target = { tabId };
-    let attached = false, expired = false, timer;
+    let session = debugSessions.get(tabId);
+    let attachedNow = false, expired = false, timer;
+    if (session) {
+      clearTimeout(session.timer);
+    }
     const run = (async () => {
       try {
-        await chrome.debugger.attach(target, '1.3');
-        attached = true;
+        if (!session) {
+          await chrome.debugger.attach(target, '1.3');
+          attachedNow = true;
+          if (idleMs > 0) {
+            session = { target, timer: 0 };
+            debugSessions.set(tabId, session);
+          }
+        }
         if (expired) throw new Error('Background visual control timed out');
-        return await operation(target);
+        return await operation(session ? session.target : target);
+      } catch (err) {
+        if (session) {
+          clearTimeout(session.timer);
+          debugSessions.delete(tabId);
+          await chrome.debugger.detach(target).catch(() => {});
+        }
+        throw err;
       } finally {
-        if (attached) await chrome.debugger.detach(target).catch(() => {});
+        if (idleMs > 0 && debugSessions.has(tabId) && !expired) {
+          const s = debugSessions.get(tabId);
+          clearTimeout(s.timer);
+          s.timer = setTimeout(() => {
+            if (debugSessions.get(tabId) === s) {
+              debugSessions.delete(tabId);
+              chrome.debugger.detach(target).catch(() => {});
+            }
+          }, idleMs);
+        } else if (attachedNow && !debugSessions.has(tabId)) {
+          await chrome.debugger.detach(target).catch(() => {});
+        }
       }
     })();
     try {
       return await Promise.race([run, new Promise((_, reject) => {
         timer = setTimeout(() => {
           expired = true;
-          if (attached) { attached = false; chrome.debugger.detach(target).catch(() => {}); }
+          const s = debugSessions.get(tabId);
+          if (s) { clearTimeout(s.timer); debugSessions.delete(tabId); }
+          if (attachedNow || s) { attachedNow = false; chrome.debugger.detach(target).catch(() => {}); }
           reject(new Error('Background visual control timed out; the tab was not activated.'));
         }, timeoutMs);
       })]);
@@ -228,6 +272,31 @@ function parseKey(spec) {
   const text = printable ? key : (main === 'Enter' && !(modifiers & 6) ? '\r' : undefined);
   const commands = (modifiers & 6) && !(modifiers & 1) && EDIT_CMD[main.toLowerCase()] ? [EDIT_CMD[main.toLowerCase()]] : undefined;
   return { key, code, vk, modifiers, text, commands, hasModifiers: modifiers !== 0 };
+}
+
+const DEBUGGER_IDLE_MS = 5000;
+
+async function withState(tabId, params, fn) {
+  const want = params?.returnState || params?.after;
+  if (!want) return fn();
+  const before = await callTool(tabId, 'getState').catch(() => null);
+  const res = await fn();
+  const after = await callTool(tabId, 'getState').catch(() => null);
+  const out = (res && typeof res === 'object' && !Array.isArray(res)) ? { ...res } : { result: res };
+  if (after) {
+    out.state = {
+      title: after.title,
+      url: after.url,
+      domChanged: before ? after.domSeq !== before.domSeq : true,
+      focused: after.focused,
+    };
+  }
+  if (params.after === 'snapshot') {
+    out.snapshot = await callTool(tabId, 'snapshot', { interactiveOnly: true, maxItems: 60 }).catch(() => null);
+  } else if (params.after === 'screenshot') {
+    out.screenshot = await handleCommand('take_screenshot', { pageId: tabId, format: 'jpeg', quality: 75 }).catch(() => null);
+  }
+  return out;
 }
 
 async function handleCommand(method, params) {
@@ -362,18 +431,20 @@ async function handleCommand(method, params) {
     case 'scroll': return callTool(params.pageId, 'scroll', params);
 
     case 'click': {
-      if (params.trusted) {
-        const at = await callTool(params.pageId, 'target', params);
-        return handleCommand('click_at', { pageId: params.pageId, ...at, dblClick: params.dblClick, noFx: true });
-      }
-      return callTool(params.pageId, 'click', params);
+      return withState(params.pageId, params, async () => {
+        if (params.trusted) {
+          const at = await callTool(params.pageId, 'target', params);
+          return handleCommand('click_at', { pageId: params.pageId, ...at, dblClick: params.dblClick, noFx: true });
+        }
+        return callTool(params.pageId, 'click', params);
+      });
     }
 
     case 'click_at': {
       const x = point(params.x, 'x'), y = point(params.y, 'y');
       const count = params.dblClick ? 2 : 1;
       if (!params.noFx) callTool(params.pageId, 'fxClick', { x, y, dbl: !!params.dblClick }).catch(() => {});
-      return withDebugger(params.pageId, async (target) => {
+      return withState(params.pageId, params, () => withDebugger(params.pageId, async (target) => {
         for (let clickCount = 1; clickCount <= count; clickCount++) {
           for (const type of ['mousePressed', 'mouseReleased']) {
             await chrome.debugger.sendCommand(target, 'Input.dispatchMouseEvent',
@@ -381,22 +452,39 @@ async function handleCommand(method, params) {
           }
         }
         return { clicked: { x, y }, clickCount: count };
-      });
+      }, 12000, DEBUGGER_IDLE_MS));
     }
 
-
     case 'drag': {
-      const x = point(params.x, 'x'), y = point(params.y, 'y');
-      const toX = point(params.toX, 'toX'), toY = point(params.toY, 'toY');
-      callTool(params.pageId, 'fxClick', { x, y, label: 'drag' }).catch(() => {});
-      setTimeout(() => callTool(params.pageId, 'fxClick', { x: toX, y: toY, label: 'drop' }).catch(() => {}), 150);
-      return withDebugger(params.pageId, async (target) => {
+      let x = params.x, y = params.y, toX = params.toX, toY = params.toY;
+      if (params.fromUid || params.fromSelector || params.uid || params.selector) {
+        const from = await callTool(params.pageId, 'target', {
+          uid: params.fromUid || params.uid,
+          selector: params.fromSelector || params.selector,
+          label: 'dragging',
+        });
+        x = from.x; y = from.y;
+      }
+      if (params.toUid || params.toSelector) {
+        const to = await callTool(params.pageId, 'target', {
+          uid: params.toUid,
+          selector: params.toSelector,
+          label: 'drop target',
+        });
+        toX = to.x; toY = to.y;
+      }
+      x = point(x, 'x'); y = point(y, 'y');
+      toX = point(toX, 'toX'); toY = point(toY, 'toY');
+      const steps = Math.max(2, Math.min(30, Number(params.steps) || 8));
+      callTool(params.pageId, 'fxClick', { x, y, label: 'dragging' }).catch(() => {});
+      setTimeout(() => callTool(params.pageId, 'fxClick', { x: toX, y: toY, label: 'dropped' }).catch(() => {}), 150);
+      return withState(params.pageId, params, () => withDebugger(params.pageId, async (target) => {
         await chrome.debugger.sendCommand(target, 'Input.dispatchMouseEvent',
           { type: 'mousePressed', x, y, button: 'left', buttons: 1, clickCount: 1 });
         try {
-          for (let i = 1; i <= 4; i++) {
+          for (let i = 1; i <= steps; i++) {
             await chrome.debugger.sendCommand(target, 'Input.dispatchMouseEvent', {
-              type: 'mouseMoved', x: x + (toX - x) * i / 4, y: y + (toY - y) * i / 4,
+              type: 'mouseMoved', x: x + (toX - x) * i / steps, y: y + (toY - y) * i / steps,
               button: 'left', buttons: 1,
             });
           }
@@ -404,25 +492,110 @@ async function handleCommand(method, params) {
           await chrome.debugger.sendCommand(target, 'Input.dispatchMouseEvent',
             { type: 'mouseReleased', x: toX, y: toY, button: 'left', buttons: 0, clickCount: 1 });
         }
-        return { dragged: { x, y, toX, toY } };
+        return { dragged: { x, y, toX, toY }, steps };
+      }, 12000, DEBUGGER_IDLE_MS));
+    }
+
+    case 'fill': {
+      return withState(params.pageId, params, () => callTool(params.pageId, 'fill', params));
+    }
+
+    case 'type_text': {
+      const text = String(params.text ?? '');
+      return withState(params.pageId, params, async () => {
+        if (params.uid || params.selector) {
+          const at = await callTool(params.pageId, 'target', { uid: params.uid, selector: params.selector, label: 'typing…' });
+          await withDebugger(params.pageId, async (target) => {
+            for (const type of ['mousePressed', 'mouseReleased']) {
+              await chrome.debugger.sendCommand(target, 'Input.dispatchMouseEvent',
+                { type, x: at.x, y: at.y, button: 'left', clickCount: 1 });
+            }
+          }, 12000, DEBUGGER_IDLE_MS);
+        } else {
+          callTool(params.pageId, 'setHud', { label: 'typing…' }).catch(() => {});
+        }
+        return withDebugger(params.pageId, async (target) => {
+          if (params.clear) {
+            const isMac = navigator.platform?.toLowerCase().includes('mac');
+            const mod = isMac ? 4 : 2;
+            await chrome.debugger.sendCommand(target, 'Input.dispatchKeyEvent', {
+              type: 'rawKeyDown', modifiers: mod, key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65, commands: ['selectAll'],
+            });
+            await chrome.debugger.sendCommand(target, 'Input.dispatchKeyEvent', {
+              type: 'keyUp', modifiers: mod, key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65,
+            });
+            await chrome.debugger.sendCommand(target, 'Input.dispatchKeyEvent', {
+              type: 'rawKeyDown', key: 'Backspace', code: 'Backspace', windowsVirtualKeyCode: 8,
+            });
+            await chrome.debugger.sendCommand(target, 'Input.dispatchKeyEvent', {
+              type: 'keyUp', key: 'Backspace', code: 'Backspace', windowsVirtualKeyCode: 8,
+            });
+          }
+          const delayMs = Math.max(0, Number(params.delayMs) || 0);
+          if (delayMs > 0) {
+            for (const ch of text) {
+              await chrome.debugger.sendCommand(target, 'Input.insertText', { text: ch });
+              await new Promise((r) => setTimeout(r, delayMs));
+            }
+          } else {
+            await chrome.debugger.sendCommand(target, 'Input.insertText', { text });
+          }
+          if (params.pressEnter) {
+            await chrome.debugger.sendCommand(target, 'Input.dispatchKeyEvent', {
+              type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r',
+            });
+            await chrome.debugger.sendCommand(target, 'Input.dispatchKeyEvent', {
+              type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13,
+            });
+          }
+          return { typed: text.length, trusted: true };
+        }, 12000, DEBUGGER_IDLE_MS);
       });
     }
 
-    case 'fill': return callTool(params.pageId, 'fill', params);
-
+    case 'wheel': {
+      let x = params.x, y = params.y;
+      if (params.uid || params.selector) {
+        const at = await callTool(params.pageId, 'target', { uid: params.uid, selector: params.selector, label: params.ctrlKey || params.metaKey ? 'zooming' : 'scrolling' });
+        x = at.x; y = at.y;
+      } else {
+        if (x === undefined || y === undefined) {
+          const st = await callTool(params.pageId, 'getState');
+          x = Math.round(st.innerWidth / 2);
+          y = Math.round(st.innerHeight / 2);
+        } else {
+          x = point(x, 'x'); y = point(y, 'y');
+        }
+        callTool(params.pageId, 'setHud', { label: params.ctrlKey || params.metaKey ? 'zooming' : 'scrolling' }).catch(() => {});
+      }
+      const modifiers = (params.altKey ? 1 : 0) | (params.ctrlKey ? 2 : 0) | (params.metaKey ? 4 : 0) | (params.shiftKey ? 8 : 0);
+      return withState(params.pageId, params, () => withDebugger(params.pageId, async (target) => {
+        await chrome.debugger.sendCommand(target, 'Input.dispatchMouseEvent', {
+          type: 'mouseWheel',
+          x,
+          y,
+          deltaX: Number(params.deltaX) || 0,
+          deltaY: Number(params.deltaY) || 0,
+          modifiers,
+        });
+        return { wheeled: { x, y, deltaX: Number(params.deltaX) || 0, deltaY: Number(params.deltaY) || 0, modifiers } };
+      }, 12000, DEBUGGER_IDLE_MS));
+    }
 
     case 'press_key': {
       const k = parseKey(params.key);
-      if (!k.hasModifiers && !params.trusted) return callTool(params.pageId, 'pressKey', params);
-      if (params.uid) await callTool(params.pageId, 'focus', { uid: params.uid });
-      callTool(params.pageId, 'keyFx', { label: params.key }).catch(() => {});
-      return withDebugger(params.pageId, async (target) => {
-        const base = { modifiers: k.modifiers, key: k.key, code: k.code, windowsVirtualKeyCode: k.vk, nativeVirtualKeyCode: k.vk };
-        await chrome.debugger.sendCommand(target, 'Input.dispatchKeyEvent', {
-          type: k.text ? 'keyDown' : 'rawKeyDown', ...base, ...(k.text ? { text: k.text } : {}), ...(k.commands ? { commands: k.commands } : {}),
-        });
-        await chrome.debugger.sendCommand(target, 'Input.dispatchKeyEvent', { type: 'keyUp', ...base });
-        return { pressed: params.key, trusted: true };
+      return withState(params.pageId, params, async () => {
+        if (!k.hasModifiers && !params.trusted) return callTool(params.pageId, 'pressKey', params);
+        if (params.uid) await callTool(params.pageId, 'focus', { uid: params.uid });
+        callTool(params.pageId, 'keyFx', { label: params.key }).catch(() => {});
+        return withDebugger(params.pageId, async (target) => {
+          const base = { modifiers: k.modifiers, key: k.key, code: k.code, windowsVirtualKeyCode: k.vk, nativeVirtualKeyCode: k.vk };
+          await chrome.debugger.sendCommand(target, 'Input.dispatchKeyEvent', {
+            type: k.text ? 'keyDown' : 'rawKeyDown', ...base, ...(k.text ? { text: k.text } : {}), ...(k.commands ? { commands: k.commands } : {}),
+          });
+          await chrome.debugger.sendCommand(target, 'Input.dispatchKeyEvent', { type: 'keyUp', ...base });
+          return { pressed: params.key, trusted: true };
+        }, 12000, DEBUGGER_IDLE_MS);
       });
     }
 
@@ -438,7 +611,7 @@ async function handleCommand(method, params) {
           for (const [dx, dy] of [[-6, -4], [0, 0]]) {
             await chrome.debugger.sendCommand(target, 'Input.dispatchMouseEvent', { type: 'mouseMoved', x: at.x + dx, y: at.y + dy });
           }
-        });
+        }, 12000, DEBUGGER_IDLE_MS);
         return { hovered: params.uid || params.selector || at, at, trusted: true };
       } catch (err) {
         if (!(params.uid || params.selector)) throw err;
@@ -482,19 +655,117 @@ async function handleCommand(method, params) {
     }
 
     case 'take_screenshot': {
-      return withDebugger(params.pageId, async (target) => {
-        const result = await chrome.debugger.sendCommand(target, 'Page.captureScreenshot', {
-          format: 'png', fromSurface: true,
-        });
-        if (!result?.data) throw new Error('Chrome returned an empty screenshot');
-        return { mimeType: 'image/png', dataBase64: result.data };
-      });
+      const format = params.format === 'jpeg' ? 'jpeg' : 'png';
+      const st = await callTool(params.pageId, 'getState');
+      let clip = params.clip ? { ...params.clip } : null;
+      if (!clip && (params.uid || params.selector)) {
+        clip = await callTool(params.pageId, 'rectOf', { uid: params.uid, selector: params.selector });
+      }
+      if (!clip) {
+        clip = { x: 0, y: 0, width: st.innerWidth, height: st.innerHeight };
+      }
+      let scale = Number(params.scale) || 1;
+      if (params.maxWidth && clip.width > params.maxWidth) {
+        scale = Math.min(scale, Number(params.maxWidth) / clip.width);
+      }
+      clip.scale = scale;
+      if (params.grid) {
+        await callTool(params.pageId, 'showGrid', { step: typeof params.grid === 'number' ? params.grid : 100 });
+      }
+      try {
+        return await withDebugger(params.pageId, async (target) => {
+          const cap = { format, fromSurface: true, clip };
+          if (format === 'jpeg') cap.quality = Math.max(10, Math.min(100, Number(params.quality) || 80));
+          const result = await chrome.debugger.sendCommand(target, 'Page.captureScreenshot', cap);
+          if (!result?.data) throw new Error('Chrome returned an empty screenshot');
+          return {
+            mimeType: format === 'jpeg' ? 'image/jpeg' : 'image/png',
+            dataBase64: result.data,
+            width: Math.round(clip.width * scale),
+            height: Math.round(clip.height * scale),
+            cssWidth: Math.round(clip.width),
+            cssHeight: Math.round(clip.height),
+            dprFixed: true,
+          };
+        }, 12000, DEBUGGER_IDLE_MS);
+      } finally {
+        if (params.grid) await callTool(params.pageId, 'hideGrid').catch(() => {});
+      }
     }
 
     case 'wait_for': {
       const r = await callTool(params.pageId, 'waitFor', params);
       if (!r?.found) throw new Error(`Timed out waiting for ${params.text || params.selector}`);
       return r;
+    }
+
+    case 'wait_for_settled': {
+      return callTool(params.pageId, 'waitForSettled', params);
+    }
+
+    case 'handle_dialog': {
+      return execInTab(params.pageId, ({ mode, action, promptText, clearHistory }) => {
+        const d = window.__mcpDialog;
+        if (!d) return { ok: false, error: 'Dialog hook not active on this page' };
+        if (mode) d.mode = mode;
+        if (action) d.next = { action, promptText };
+        const history = d.history.slice();
+        if (clearHistory) d.history.length = 0;
+        return { mode: d.mode, queued: d.next, history };
+      }, [params], 'MAIN');
+    }
+
+    case 'clipboard': {
+      return callTool(params.pageId, 'clipboard', params);
+    }
+
+    case 'run_steps': {
+      const steps = Array.isArray(params.steps) ? params.steps : [];
+      if (!steps.length) throw new Error('steps array is required');
+      const stopOnError = params.stopOnError !== false;
+      const before = await callTool(params.pageId, 'getState').catch(() => null);
+      const results = [];
+      let lastShot = null;
+      for (let i = 0; i < steps.length; i++) {
+        const step = steps[i] || {};
+        const action = step.action;
+        try {
+          let r;
+          if (action === 'wait') {
+            const ms = Math.min(30000, Math.max(0, Number(step.ms) || 200));
+            await new Promise((res) => setTimeout(res, ms));
+            r = { waitedMs: ms };
+          } else {
+            const map = { snapshot: 'take_snapshot', screenshot: 'take_screenshot', navigate: 'navigate_page' };
+            const cmd = map[action] || action;
+            r = await handleCommand(cmd, { ...step, pageId: params.pageId });
+            if (cmd === 'take_screenshot' && r?.dataBase64) {
+              lastShot = r;
+              r = { screenshotCaptured: true, mimeType: r.mimeType, width: r.width, height: r.height };
+            }
+          }
+          results.push({ step: i, action, ok: true, result: r });
+        } catch (err) {
+          results.push({ step: i, action, ok: false, error: err?.message || String(err) });
+          if (stopOnError) break;
+        }
+      }
+      const after = await callTool(params.pageId, 'getState').catch(() => null);
+      const out = {
+        completed: results.filter((x) => x.ok).length,
+        total: steps.length,
+        results,
+      };
+      if (params.returnState !== false && after) {
+        out.state = {
+          title: after.title,
+          url: after.url,
+          domChanged: before ? after.domSeq !== before.domSeq : true,
+          focused: after.focused,
+        };
+      }
+      if (lastShot) out.screenshot = lastShot;
+      return out;
     }
 
     case 'upload_file': {
