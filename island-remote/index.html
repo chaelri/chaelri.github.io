@@ -312,10 +312,11 @@ body.gemini{--o:#8AB4FF;background:#08080a}
 .queued{align-self:flex-end;display:inline-flex;align-items:center;gap:8px;border:1px dashed rgba(255,255,255,.3);border-radius:14px;padding:6px 12px;color:var(--t2);max-width:85%;font-size:13px}
 .qimg{font-weight:700;font-size:11px;background:rgba(138,180,255,.22);color:#8AB4FF;padding:2px 7px;border-radius:7px;flex:none}
 .work{display:flex;align-items:center;gap:8px;font-family:Menlo,ui-monospace,monospace;font-size:12px;color:var(--o);min-height:32px;flex:none;white-space:nowrap;overflow:hidden}
-.work.ag .spin{width:14px;height:14px;display:inline-flex;flex:none;animation:agBreath 1.8s ease-in-out infinite}
-.work.ag .spin svg{width:14px;height:14px}
+.work.ag .spin,.work.cx .spin{width:14px;height:14px;display:inline-flex;flex:none;animation:agBreath 1.8s ease-in-out infinite}
+.work.ag .spin svg,.work.cx .spin svg{width:14px;height:14px}
 @keyframes agBreath{0%,100%{transform:scale(.9);opacity:.75}50%{transform:scale(1.12);opacity:1}}
 .shimmer{background:linear-gradient(90deg,#8AB4FF 0%,#e2f0ff 25%,#8AB4FF 50%,#e2f0ff 75%,#8AB4FF 100%);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shim 1.8s linear infinite;font-weight:700}
+.work.cx .shimmer{background-image:linear-gradient(90deg,#7DB5FF 0%,#e2f0ff 25%,#7DB5FF 50%,#e2f0ff 75%,#7DB5FF 100%)}
 @keyframes shim{0%{background-position:100% 0}100%{background-position:0% 0}}
 .shellBar{display:flex;align-items:center;gap:8px;font-family:Menlo,ui-monospace,monospace;font-size:13px;color:var(--t2);min-height:32px;flex:none;white-space:nowrap;width:100%;text-align:left}
 .shellBar .ch{font-size:12px;transition:transform .15s}.shellBar.open .ch{transform:rotate(90deg)}
@@ -740,7 +741,7 @@ function isBtw(s) {
 }
 function meText(s) {
   const t = String(s || "").startsWith(BTW_WIRE_PREFIX) ? "/btw " + String(s).slice(BTW_WIRE_PREFIX.length) : String(s || "");
-  const dm = t.match(/^\s*deep:\s*(\S[\s\S]*)$/i);
+  const dm = t.match(/^\s*(?:\/deep\s+|deep:\s*)(\S[\s\S]*)$/i);
   if (dm) return `<span class="deepPill">deep</span>${esc(dm[1])}`;
   const m = t.match(/^(\s*)(\/btw)(?=\s|$)([\s\S]*)$/i);
   return m ? `${esc(m[1])}<span class="btw">${esc(m[2])}</span>${esc(m[3])}` : esc(t);
@@ -1175,16 +1176,20 @@ function workLine() {
   const parts = [sec < 60 ? `${sec}s` : `${Math.floor(sec / 60)}m ${sec % 60}s`];
   const t = chat?.tokens || 0; if (t > 0) parts.push("↓ " + (t < 1000 ? t : (t / 1000).toFixed(1) + "k") + " tokens");
   const d = live.detail || ""; if (d) parts.push(d[0].toLowerCase() + d.slice(1));
-  const isGem = chatAgent(live) === "gemini";
+  const provider = chatAgent(live);
   const w = $("work"), sp = w.querySelector(".spin"), wt = $("workText");
-  w.classList.toggle("ag", isGem);
-  if (isGem) {
-    if (!sp.dataset.ag) { sp.innerHTML = AG_SVG.gemini; sp.dataset.ag = "1"; }
-    if (!wt.dataset.ag) { wt.innerHTML = '<span class="shimmer">Reasoning…</span> <span class="wMeta" style="color:#a1a4b0"></span>'; wt.dataset.ag = "1"; }
+  w.classList.toggle("ag", provider === "gemini");
+  w.classList.toggle("cx", provider === "codex");
+  if (provider === "gemini" || provider === "codex") {
+    if (sp.dataset.provider !== provider) { sp.innerHTML = AG_SVG[provider]; sp.dataset.provider = provider; }
+    if (wt.dataset.provider !== provider) {
+      wt.innerHTML = `<span class="shimmer">${provider === "gemini" ? "Reasoning" : "Thinking"}…</span> <span class="wMeta" style="color:#a1a4b0"></span>`;
+      wt.dataset.provider = provider;
+    }
     wt.querySelector(".wMeta").textContent = `(${parts.join(" · ")})`;
   } else {
-    if (sp.dataset.ag) { sp.textContent = "✻"; delete sp.dataset.ag; }
-    if (wt.dataset.ag) { delete wt.dataset.ag; }
+    if (sp.dataset.provider) { sp.textContent = "✻"; delete sp.dataset.provider; }
+    if (wt.dataset.provider) delete wt.dataset.provider;
     wt.textContent = `${VERBS[Math.trunc(start) % VERBS.length]}… (${parts.join(" · ")})`;
   }
 }
@@ -1535,12 +1540,14 @@ function compose(on) {
     {duration: 420, delay: i * 60, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards"}));
 }
 function syncDeep() {
-  const on = /^\s*deep:/i.test(ta.value);
+  const on = /^\s*(?:\/deep(?=\s|$)|deep:)/i.test(ta.value);
   $("deepBtn").classList.toggle("on", on);
   $("deepBtn").setAttribute("aria-pressed", String(on));
 }
 $("deepBtn").onclick = () => {
-  ta.value = /^\s*deep:\s*/i.test(ta.value) ? ta.value.replace(/^\s*deep:\s*/i, "") : "deep: " + ta.value.replace(/^\s+/, "");
+  ta.value = /^\s*(?:\/deep(?:\s+|$)|deep:\s*)/i.test(ta.value)
+    ? ta.value.replace(/^\s*(?:\/deep\s*|deep:\s*)/i, "")
+    : "/deep " + ta.value.replace(/^\s+/, "");
   ta.oninput();
   ta.focus();
 };

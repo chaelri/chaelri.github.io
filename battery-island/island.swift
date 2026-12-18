@@ -1668,15 +1668,15 @@ struct Rise: ViewModifier {
     }
 }
 
-// "deep:" at the start of a message shows as a white-on-gradient "deep" pill (Gemini-icon colours, deepened so white text passes 4.5:1).
+// "/deep" (or legacy "deep:") at the start of a message shows as a white-on-gradient "deep" pill (Gemini-icon colours, deepened so white text passes 4.5:1).
 let deepGradient = LinearGradient(stops: [
     .init(color: Color(red: 0.184, green: 0.435, blue: 0.929), location: 0),
     .init(color: Color(red: 0.039, green: 0.494, blue: 0.376), location: 0.36),
     .init(color: Color(red: 0.659, green: 0.373, blue: 0.0), location: 0.68),
     .init(color: Color(red: 0.816, green: 0.227, blue: 0.212), location: 1)], startPoint: .leading, endPoint: .trailing)
-func hasDeepPrefix(_ text: String) -> Bool { text.range(of: #"^\s*deep:\s*\S"#, options: [.regularExpression, .caseInsensitive]) != nil }
+func hasDeepPrefix(_ text: String) -> Bool { text.range(of: #"^\s*(?:/deep\s+|deep:\s*)\S"#, options: [.regularExpression, .caseInsensitive]) != nil }
 func withoutDeepPrefix(_ message: Message) -> Message {
-    guard hasDeepPrefix(message.text), let r = message.text.range(of: #"^\s*deep:\s*"#, options: [.regularExpression, .caseInsensitive]) else { return message }
+    guard hasDeepPrefix(message.text), let r = message.text.range(of: #"^\s*(?:/deep\s+|deep:\s*)"#, options: [.regularExpression, .caseInsensitive]) else { return message }
     var out = message; out.text = String(message.text[r.upperBound...]); return out
 }
 struct DeepPill: View {
@@ -2706,6 +2706,10 @@ let btwWirePrefix = "[btw side question — answer concisely, read-only if check
 func rewritingBtw(_ text: String) -> String {
     let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
     let lower = trimmed.lowercased()
+    if lower == "/deep" || lower.hasPrefix("/deep ") || lower.hasPrefix("/deep\n") {
+        let rest = String(trimmed.dropFirst(5)).trimmingCharacters(in: .whitespacesAndNewlines)
+        return rest.isEmpty ? text : "deep: " + rest
+    }
     guard lower == "/btw" || lower.hasPrefix("/btw ") || lower.hasPrefix("/btw\n") else { return text }
     let rest = String(trimmed.dropFirst(4)).trimmingCharacters(in: .whitespacesAndNewlines)
     if rest.isEmpty { return text }
@@ -2730,7 +2734,7 @@ func sendToSession(_ reply: Reply, _ live: [Int]?, _ text: String, _ images: [St
         pid = Headless.shared.start(in: reply.folder, resume: reply.id)
     }
     if let pid = pid { return done(Headless.shared.send(pid, text, images)) }
-    handOff("send-\(Int(Date().timeIntervalSince1970 * 1000)).json", ["pids": live ?? reply.pids ?? [], "text": text, "images": images], done: done)
+    handOff("send-\(Int(Date().timeIntervalSince1970 * 1000)).json", ["pids": live ?? reply.pids ?? [], "text": rewritingBtw(text), "images": images], done: done)
 }
 
 func handOff(_ name: String, _ fields: [String: Any], done: @escaping (Bool) -> Void) {
@@ -2768,6 +2772,7 @@ struct Spinner: View {
 struct AntigravityWorkLine: View {
     let verb: String
     let note: String
+    var codex: Bool = false
     var body: some View {
         TimelineView(.animation) { time in
             let t = time.date.timeIntervalSinceReferenceDate
@@ -2776,14 +2781,17 @@ struct AntigravityWorkLine: View {
             let stops: [Gradient.Stop] = [0.0, 0.25, 0.5, 0.75, 1.0].map { x in
                 let w = 0.5 + 0.5 * cos(2 * .pi * (x - phase))
                 let col = Color(
-                    red: 0.54 + (0.89 - 0.54) * w,
-                    green: 0.71 + (0.94 - 0.71) * w,
+                    red: (codex ? 0.49 : 0.54) + (0.89 - (codex ? 0.49 : 0.54)) * w,
+                    green: (codex ? 0.71 : 0.71) + (0.94 - 0.71) * w,
                     blue: 1.0
                 )
                 return .init(color: col, location: x)
             }
             HStack(spacing: 8) {
-                Image(nsImage: geminiLogo()).resizable().scaledToFit()
+                Image(nsImage: codex ? agentLogo(codex: true) : geminiLogo()).resizable()
+                    .renderingMode(codex ? .template : .original)
+                    .foregroundStyle(CodexCLI.tint)
+                    .scaledToFit()
                     .frame(width: 14, height: 14)
                     .scaleEffect(0.9 + 0.22 * breath)
                     .opacity(0.75 + 0.25 * breath)
@@ -2930,6 +2938,8 @@ struct PopoutChatView: View {
                 Group {
                     if isGemini {
                         AntigravityWorkLine(verb: model.codexInterrupted ? "Stopping" : "Reasoning", note: workingNote(seconds, turn.tokens, l.detail))
+                    } else if session.codex {
+                        AntigravityWorkLine(verb: model.codexInterrupted ? "Stopping" : "Thinking", note: workingNote(seconds, turn.tokens, l.detail), codex: true)
                     } else {
                         HStack(spacing: 8) {
                             Spinner(size: 12, color: accent)
@@ -3666,8 +3676,8 @@ struct ChatView: View {
                 let verbs = ["Spelunking", "Churning", "Brewing", "Cogitating", "Baking", "Cooking", "Crunching", "Clauding"]
                 let verb = session.codex ? (model.codexInterrupted ? "Stopping" : (isGemini ? "Reasoning" : "Thinking")) : verbs[Int(turn.start ?? l.at) % verbs.count]
                 Group {
-                    if isGemini {
-                        AntigravityWorkLine(verb: verb, note: workingNote(seconds, turn.tokens, l.detail))
+                    if session.codex {
+                        AntigravityWorkLine(verb: verb, note: workingNote(seconds, turn.tokens, l.detail), codex: !isGemini)
                     } else {
                         HStack(spacing: 8) {
                             Spinner(size: 12, color: accent)
