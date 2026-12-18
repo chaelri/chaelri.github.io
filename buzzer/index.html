@@ -54,14 +54,13 @@ function render(t){
   [m/10|0,m%10,s/10|0,s%10,cs/10|0,cs%10].forEach((n,i)=>setDigit(i,n));
 }
 render(0);
-let state=0; // 0 idle, 1 playing (timer hidden), 2 stopped (timer shows the stopped time)
-function stopShow(){state=2;snd.pause();render(snd.currentTime);stage.classList.remove('on');clock.classList.add('show')}
+let state=0,t0=0; // 0 idle, 1 running (timer hidden), 2 stopped (timer shows elapsed)
+function beep(){snd.currentTime=0;snd.play()}
 function press(){
-  if(state===0){state=1;stage.classList.add('on');clock.classList.remove('show');snd.currentTime=0;render(0);snd.play()}
-  else if(state===1){stopShow()}
-  else{state=0;snd.currentTime=0;render(0);clock.classList.remove('show')}
+  if(state===0){state=1;t0=performance.now();stage.classList.add('on');clock.classList.remove('show');render(0);beep()}
+  else if(state===1){state=2;beep();render((performance.now()-t0)/1000);stage.classList.remove('on');clock.classList.add('show')}
+  else{state=0;render(0);clock.classList.remove('show')}
 }
-snd.addEventListener('ended',()=>{if(state===1)stopShow()});
 addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();if(!e.repeat)press()}});
 stage.addEventListener('pointerdown',press);
 </script>
