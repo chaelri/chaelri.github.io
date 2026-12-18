@@ -703,6 +703,11 @@ function writeReply(msg) {
   process.stdout.write(JSON.stringify(msg) + '\n');
 }
 
+const SERVER_INSTRUCTIONS =
+  'Charlie Chrome MCP controls Chrome tabs in the background. ' +
+  'Act in batches: whenever you can predict 2+ actions in a row (clicks, typing, keys, waits, scrolls, screenshots), use run_steps in one call instead of one tool call per turn. ' +
+  'Reuse an existing tab or MCP tab group before opening new tabs, and leave shared tabs on a clean state when done.';
+
 async function handleRequest(req) {
   const { id, method, params } = req;
   if (method === 'initialize') {
@@ -712,7 +717,8 @@ async function handleRequest(req) {
       result: {
         protocolVersion: '2024-11-05',
         capabilities: { tools: {} },
-        serverInfo: { name: 'charlie-chrome-mcp', version: '1.0.0' },
+        serverInfo: { name: 'charlie-chrome-mcp', version: '1.4.0' },
+        instructions: SERVER_INSTRUCTIONS,
       },
     });
     return;
