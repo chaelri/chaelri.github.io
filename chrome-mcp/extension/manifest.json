@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Charlie Chrome MCP",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Local-only Chrome bridge for Charlie's AI agents on 127.0.0.1.",
   "permissions": [
     "tabs",
@@ -9,6 +9,7 @@
     "scripting",
     "alarms",
     "storage",
+    "cookies",
     "downloads",
     "debugger",
     "webNavigation"

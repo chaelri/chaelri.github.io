@@ -69,16 +69,18 @@ const mcpSrc = fs.readFileSync(path.join(root, 'server/mcp.mjs'), 'utf8');
   assert.equal(win.__mcpDialog.history[0].action, 'dismiss');
 
   // 4. mcp.mjs declares all new tools
-  for (const name of ['run_steps', 'type_text', 'wheel', 'wait_for_settled', 'handle_dialog', 'clipboard', 'list_frames', 'wait_for_download']) {
+  for (const name of ['run_steps', 'type_text', 'wheel', 'wait_for_settled', 'handle_dialog', 'clipboard', 'list_frames', 'wait_for_download', 'set_viewport', 'save_pdf', 'storage']) {
     assert.ok(mcpSrc.includes(`name: '${name}'`), `mcp.mjs defines ${name}`);
   }
 
-  // 5. No "ON" badge, manifest v1.3.0 with webNavigation + all_frames, inner scroll + hidden wait
+  // 5. No "ON" badge, manifest v1.4.0 with webNavigation + cookies + all_frames, inner scroll + hidden wait
   const manifest = JSON.parse(fs.readFileSync(path.join(root, 'extension/manifest.json'), 'utf8'));
-  assert.equal(manifest.version, '1.3.0');
+  assert.equal(manifest.version, '1.4.0');
   assert.ok(manifest.permissions.includes('webNavigation'));
+  assert.ok(manifest.permissions.includes('cookies'));
   assert.ok(manifest.content_scripts.every((c) => c.all_frames === true));
   assert.ok(!bgSrc.includes("text: status === 'connected' ? 'ON'"), 'ON badge removed');
+  assert.ok(bgSrc.includes('parseModifiers') && bgSrc.includes('emulatingTabs'), 'Modifiers + persistent viewport emulation present');
   assert.ok(pageSrc.includes('scrollableBox') && pageSrc.includes("state === 'hidden'"), 'Inner scroll + wait_for hidden present');
 
   console.log('Upgrades: persistent debugger, Option B overlay, main-hooks dialog, and MCP tools passed');

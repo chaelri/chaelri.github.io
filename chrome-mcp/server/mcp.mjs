@@ -304,6 +304,8 @@ const TOOLS = [
         uid: { type: 'string', description: 'Element uid from take_snapshot.' },
         selector: { type: 'string', description: 'CSS selector fallback if uid not used.' },
         dblClick: { type: 'boolean', description: 'Double-click if true.' },
+        button: { type: 'string', enum: ['left', 'right', 'middle'], description: 'Mouse button (default left).' },
+        modifiers: { type: ['string', 'array'], description: 'Optional modifier keys (e.g. "Shift", "Meta+Shift", ["Alt"]).' },
         trusted: { type: 'boolean', description: 'Use background trusted input instead of a DOM click.' },
         returnState: { type: 'boolean', description: 'Return { title, url, domChanged, focused } after action.' },
         after: { type: 'string', enum: ['state', 'snapshot', 'screenshot'], description: 'Optional post-action state/snapshot/screenshot.' },
@@ -321,6 +323,8 @@ const TOOLS = [
         x: { type: 'number', description: 'Viewport x in CSS pixels.' },
         y: { type: 'number', description: 'Viewport y in CSS pixels.' },
         dblClick: { type: 'boolean', description: 'Double-click if true.' },
+        button: { type: 'string', enum: ['left', 'right', 'middle'], description: 'Mouse button (default left).' },
+        modifiers: { type: ['string', 'array'], description: 'Optional modifier keys (e.g. "Shift", "Meta").' },
         returnState: { type: 'boolean', description: 'Return { title, url, domChanged, focused } after action.' },
         after: { type: 'string', enum: ['state', 'snapshot', 'screenshot'], description: 'Optional post-action state/snapshot/screenshot.' },
       }, required: ['pageId', 'x', 'y'], additionalProperties: false,
@@ -341,6 +345,8 @@ const TOOLS = [
         toUid: { type: 'string', description: 'Optional drop target element uid.' },
         toSelector: { type: 'string', description: 'Optional drop target CSS selector.' },
         steps: { type: 'number', description: 'Intermediate mouseMoved steps (default 8).' },
+        modifiers: { type: ['string', 'array'], description: 'Optional modifier keys (e.g. "Alt" to duplicate, "Shift" to snap).' },
+        holdMs: { type: 'number', description: 'Optional pause in ms before mouseReleased.' },
         returnState: { type: 'boolean', description: 'Return { title, url, domChanged, focused } after action.' },
         after: { type: 'string', enum: ['state', 'snapshot', 'screenshot'], description: 'Optional post-action state/snapshot/screenshot.' },
       }, required: ['pageId'], additionalProperties: false,
@@ -640,6 +646,56 @@ const TOOLS = [
       additionalProperties: false,
     },
   },
+  {
+    name: 'set_viewport',
+    description: 'Emulate a custom viewport size and DPR (e.g. 390x844 mobile) via CDP Emulation, or reset back to normal.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        pageId: { type: 'number', description: 'Tab ID.' },
+        width: { type: 'number', description: 'Viewport width in CSS pixels (default 390).' },
+        height: { type: 'number', description: 'Viewport height in CSS pixels (default 844).' },
+        deviceScaleFactor: { type: 'number', description: 'Device scale factor (default 1).' },
+        mobile: { type: 'boolean', description: 'Mobile emulation flag (default true when width <= 500).' },
+        reset: { type: 'boolean', description: 'Clear viewport emulation override.' },
+      },
+      required: ['pageId'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'save_pdf',
+    description: 'Export the page as a PDF via CDP Page.printToPDF and save it to filePath.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        pageId: { type: 'number', description: 'Tab ID.' },
+        filePath: { type: 'string', description: 'Output PDF file path.' },
+        landscape: { type: 'boolean', description: 'Landscape orientation (default false).' },
+        printBackground: { type: 'boolean', description: 'Print background graphics (default true).' },
+        scale: { type: 'number', description: 'Scale factor (default 1).' },
+      },
+      required: ['pageId', 'filePath'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'storage',
+    description: 'Read, set, remove, or clear localStorage, sessionStorage, or cookies for a tab.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        pageId: { type: 'number', description: 'Tab ID.' },
+        kind: { type: 'string', enum: ['local', 'session', 'cookies'], description: 'Storage type (default local).' },
+        action: { type: 'string', enum: ['get', 'set', 'remove', 'clear'], description: 'Operation (default get).' },
+        key: { type: 'string', description: 'Key or cookie name.' },
+        value: { type: 'string', description: 'Value when action is set.' },
+        url: { type: 'string', description: 'Optional URL scope for cookies.' },
+      },
+      required: ['pageId'],
+      additionalProperties: false,
+    },
+  },
 ];
 
 function writeReply(msg) {
@@ -701,6 +757,18 @@ async function handleRequest(req) {
         };
       }
       const result = await callBridge(toolName, args);
+      if (toolName === 'save_pdf' && result?.dataBase64) {
+        const abs = path.resolve(args.filePath);
+        const buf = Buffer.from(result.dataBase64, 'base64');
+        fs.mkdirSync(path.dirname(abs), { recursive: true });
+        fs.writeFileSync(abs, buf);
+        writeReply({
+          jsonrpc: '2.0',
+          id,
+          result: { content: [{ type: 'text', text: JSON.stringify({ saved: abs, bytes: buf.length }) }] },
+        });
+        return;
+      }
       if (toolName === 'take_screenshot' && result?.dataBase64) {
         const meta = { ...result };
         delete meta.dataBase64;

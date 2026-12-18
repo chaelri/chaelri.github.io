@@ -175,14 +175,17 @@ async function readLogs(tabId, kind, clear) {
 }
 
 const debugSessions = new Map();
+const emulatingTabs = new Set();
 if (chrome.debugger?.onDetach?.addListener) {
   chrome.debugger.onDetach.addListener((source) => {
+    emulatingTabs.delete(source.tabId);
     const s = debugSessions.get(source.tabId);
     if (s) { clearTimeout(s.timer); debugSessions.delete(source.tabId); }
   });
 }
 if (chrome.tabs?.onRemoved?.addListener) {
   chrome.tabs.onRemoved.addListener((tabId) => {
+    emulatingTabs.delete(tabId);
     const s = debugSessions.get(tabId);
     if (s) { clearTimeout(s.timer); debugSessions.delete(tabId); }
   });
@@ -223,12 +226,14 @@ async function withDebugger(tabId, operation, timeoutMs = 12000, idleMs = 0) {
         if (idleMs > 0 && debugSessions.has(tabId) && !expired) {
           const s = debugSessions.get(tabId);
           clearTimeout(s.timer);
-          s.timer = setTimeout(() => {
-            if (debugSessions.get(tabId) === s) {
-              debugSessions.delete(tabId);
-              chrome.debugger.detach(target).catch(() => {});
-            }
-          }, idleMs);
+          if (!emulatingTabs.has(tabId)) {
+            s.timer = setTimeout(() => {
+              if (debugSessions.get(tabId) === s && !emulatingTabs.has(tabId)) {
+                debugSessions.delete(tabId);
+                chrome.debugger.detach(target).catch(() => {});
+              }
+            }, idleMs);
+          }
         } else if (attachedNow && !debugSessions.has(tabId)) {
           await chrome.debugger.detach(target).catch(() => {});
         }
@@ -284,6 +289,21 @@ function parseKey(spec) {
   const text = printable ? key : (main === 'Enter' && !(modifiers & 6) ? '\r' : undefined);
   const commands = (modifiers & 6) && !(modifiers & 1) && EDIT_CMD[main.toLowerCase()] ? [EDIT_CMD[main.toLowerCase()]] : undefined;
   return { key, code, vk, modifiers, text, commands, hasModifiers: modifiers !== 0 };
+}
+
+function parseModifiers(mods) {
+  if (!mods) return 0;
+  if (typeof mods === 'number') return mods;
+  const list = Array.isArray(mods) ? mods : String(mods).split(/[+,|\s]+/).filter(Boolean);
+  let mask = 0;
+  for (const m of list) {
+    const n = KEY_ALIAS[m.toLowerCase()];
+    if (n === 'Alt') mask |= 1;
+    else if (n === 'Control') mask |= 2;
+    else if (n === 'Meta') mask |= 4;
+    else if (n === 'Shift') mask |= 8;
+  }
+  return mask;
 }
 
 const DEBUGGER_IDLE_MS = 5000;
@@ -453,10 +473,22 @@ async function handleCommand(method, params) {
     case 'scroll': return callTool(params.pageId, 'scroll', params, params.frameId);
 
     case 'click': {
+      const btn = params.button || 'left';
+      const mods = parseModifiers(params.modifiers);
       return withState(params.pageId, params, async () => {
-        if (params.trusted) {
-          const at = await callTool(params.pageId, 'target', params, params.frameId);
-          return handleCommand('click_at', { pageId: params.pageId, ...at, dblClick: params.dblClick, noFx: true });
+        if (params.trusted || btn !== 'left' || mods !== 0) {
+          const at = await callTool(params.pageId, 'target', {
+            ...params,
+            label: btn === 'right' ? 'right-click' : undefined,
+          }, params.frameId);
+          return handleCommand('click_at', {
+            pageId: params.pageId,
+            ...at,
+            button: btn,
+            modifiers: mods,
+            dblClick: params.dblClick,
+            noFx: true,
+          });
         }
         return callTool(params.pageId, 'click', params, params.frameId);
       });
@@ -465,15 +497,17 @@ async function handleCommand(method, params) {
     case 'click_at': {
       const x = point(params.x, 'x'), y = point(params.y, 'y');
       const count = params.dblClick ? 2 : 1;
-      if (!params.noFx) callTool(params.pageId, 'fxClick', { x, y, dbl: !!params.dblClick }).catch(() => {});
+      const button = ['left', 'right', 'middle'].includes(params.button) ? params.button : 'left';
+      const modifiers = parseModifiers(params.modifiers);
+      if (!params.noFx) callTool(params.pageId, 'fxClick', { x, y, dbl: !!params.dblClick, label: button === 'right' ? 'right-click' : undefined }).catch(() => {});
       return withState(params.pageId, params, () => withDebugger(params.pageId, async (target) => {
         for (let clickCount = 1; clickCount <= count; clickCount++) {
           for (const type of ['mousePressed', 'mouseReleased']) {
             await chrome.debugger.sendCommand(target, 'Input.dispatchMouseEvent',
-              { type, x, y, button: 'left', clickCount });
+              { type, x, y, button, modifiers, clickCount });
           }
         }
-        return { clicked: { x, y }, clickCount: count };
+        return { clicked: { x, y }, button, modifiers, clickCount: count };
       }, 12000, DEBUGGER_IDLE_MS));
     }
 
@@ -498,23 +532,26 @@ async function handleCommand(method, params) {
       x = point(x, 'x'); y = point(y, 'y');
       toX = point(toX, 'toX'); toY = point(toY, 'toY');
       const steps = Math.max(2, Math.min(30, Number(params.steps) || 8));
+      const modifiers = parseModifiers(params.modifiers);
+      const holdMs = Math.max(0, Math.min(5000, Number(params.holdMs) || 0));
       callTool(params.pageId, 'fxClick', { x, y, label: 'dragging' }).catch(() => {});
       setTimeout(() => callTool(params.pageId, 'fxClick', { x: toX, y: toY, label: 'dropped' }).catch(() => {}), 150);
       return withState(params.pageId, params, () => withDebugger(params.pageId, async (target) => {
         await chrome.debugger.sendCommand(target, 'Input.dispatchMouseEvent',
-          { type: 'mousePressed', x, y, button: 'left', buttons: 1, clickCount: 1 });
+          { type: 'mousePressed', x, y, button: 'left', buttons: 1, modifiers, clickCount: 1 });
         try {
           for (let i = 1; i <= steps; i++) {
             await chrome.debugger.sendCommand(target, 'Input.dispatchMouseEvent', {
               type: 'mouseMoved', x: x + (toX - x) * i / steps, y: y + (toY - y) * i / steps,
-              button: 'left', buttons: 1,
+              button: 'left', buttons: 1, modifiers,
             });
           }
+          if (holdMs > 0) await new Promise((r) => setTimeout(r, holdMs));
         } finally {
           await chrome.debugger.sendCommand(target, 'Input.dispatchMouseEvent',
-            { type: 'mouseReleased', x: toX, y: toY, button: 'left', buttons: 0, clickCount: 1 });
+            { type: 'mouseReleased', x: toX, y: toY, button: 'left', buttons: 0, modifiers, clickCount: 1 });
         }
-        return { dragged: { x, y, toX, toY }, steps };
+        return { dragged: { x, y, toX, toY }, steps, modifiers };
       }, 12000, DEBUGGER_IDLE_MS));
     }
 
@@ -877,6 +914,101 @@ async function handleCommand(method, params) {
         await new Promise((r) => setTimeout(r, 250));
       }
       throw new Error('Timed out waiting for download to complete');
+    }
+
+    case 'set_viewport': {
+      if (params.reset) {
+        emulatingTabs.delete(params.pageId);
+        return withDebugger(params.pageId, async (target) => {
+          await chrome.debugger.sendCommand(target, 'Emulation.clearDeviceMetricsOverride');
+          return { reset: true };
+        }, 12000, DEBUGGER_IDLE_MS);
+      }
+      const width = Math.max(200, Math.round(Number(params.width) || 390));
+      const height = Math.max(200, Math.round(Number(params.height) || 844));
+      const deviceScaleFactor = Number(params.deviceScaleFactor) || 1;
+      const mobile = Boolean(params.mobile ?? width <= 500);
+      emulatingTabs.add(params.pageId);
+      return withDebugger(params.pageId, async (target) => {
+        await chrome.debugger.sendCommand(target, 'Emulation.setDeviceMetricsOverride', {
+          width, height, deviceScaleFactor, mobile,
+        });
+        return { width, height, deviceScaleFactor, mobile };
+      }, 12000, DEBUGGER_IDLE_MS);
+    }
+
+    case 'save_pdf': {
+      return withDebugger(params.pageId, async (target) => {
+        const res = await chrome.debugger.sendCommand(target, 'Page.printToPDF', {
+          landscape: Boolean(params.landscape),
+          printBackground: params.printBackground !== false,
+          scale: Number(params.scale) || 1,
+          transferMode: 'ReturnAsBase64',
+        });
+        if (!res?.data) throw new Error('Chrome returned an empty PDF');
+        return { dataBase64: res.data };
+      }, 20000, DEBUGGER_IDLE_MS);
+    }
+
+    case 'storage': {
+      const kind = params.kind || 'local';
+      const action = params.action || 'get';
+      if (kind === 'cookies') {
+        const tab = await chrome.tabs.get(params.pageId);
+        const targetUrl = params.url || tab.url;
+        if (action === 'get') {
+          const all = await chrome.cookies.getAll({ url: targetUrl });
+          if (params.key) {
+            const c = all.find((x) => x.name === params.key);
+            return c ? { name: c.name, value: c.value, domain: c.domain, path: c.path } : null;
+          }
+          return all.map((c) => ({ name: c.name, value: c.value, domain: c.domain, path: c.path }));
+        }
+        if (action === 'set') {
+          if (!params.key) throw new Error('key is required');
+          const c = await chrome.cookies.set({ url: targetUrl, name: params.key, value: String(params.value ?? '') });
+          return { set: c?.name || params.key };
+        }
+        if (action === 'remove') {
+          if (!params.key) throw new Error('key is required');
+          await chrome.cookies.remove({ url: targetUrl, name: params.key });
+          return { removed: params.key };
+        }
+        if (action === 'clear') {
+          const all = await chrome.cookies.getAll({ url: targetUrl });
+          for (const c of all) await chrome.cookies.remove({ url: targetUrl, name: c.name });
+          return { cleared: all.length };
+        }
+        throw new Error(`Unknown cookie action: ${action}`);
+      }
+      return execInTab(params.pageId, ({ kind: k, action: act, key, value }) => {
+        const store = k === 'session' ? window.sessionStorage : window.localStorage;
+        if (act === 'get') {
+          if (key) return { key, value: store.getItem(key) };
+          const out = {};
+          for (let i = 0; i < store.length; i++) {
+            const n = store.key(i);
+            out[n] = store.getItem(n);
+          }
+          return out;
+        }
+        if (act === 'set') {
+          if (!key) throw new Error('key is required');
+          store.setItem(key, String(value ?? ''));
+          return { set: key };
+        }
+        if (act === 'remove') {
+          if (!key) throw new Error('key is required');
+          store.removeItem(key);
+          return { removed: key };
+        }
+        if (act === 'clear') {
+          const n = store.length;
+          store.clear();
+          return { cleared: n };
+        }
+        throw new Error(`Unknown storage action: ${act}`);
+      }, [{ kind, action, key: params.key, value: params.value }], 'MAIN');
     }
 
     case 'download_file': {
