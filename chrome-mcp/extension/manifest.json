@@ -59,5 +59,15 @@
       "all_frames": true,
       "world": "MAIN"
     }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "icons/antigravity.png"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
+    }
   ]
 }
