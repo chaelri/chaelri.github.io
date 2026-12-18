@@ -174,7 +174,7 @@
     a.onfinish = () => dot.remove();
   }
   let presenceTimer = 0;
-  const PRESENCE_IDLE_MS = 20000; // page-side timer: the MV3 service worker sleeps and loses its own timers
+  const PRESENCE_IDLE_MS = 60000; // safety net only; the real signal is the finish tool / client disconnect
   function setPresence(on) {
     clearTimeout(presenceTimer);
     presence = !!on;

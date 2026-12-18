@@ -571,6 +571,11 @@ const TOOLS = [
     },
   },
   {
+    name: 'finish',
+    description: 'Call this once when your browser task is completely done. It clears the on-page "working in this tab" overlay immediately and releases the Chrome debugger (its yellow bar). Do not call it between steps of a task.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
     name: 'run_steps',
     description: 'Batch multiple browser actions (click, click_at, type_text, fill, press_key, hover, drag, wheel, scroll, wait, wait_for, wait_for_settled, navigate, snapshot, screenshot) in one call.',
     inputSchema: {
@@ -706,7 +711,8 @@ function writeReply(msg) {
 const SERVER_INSTRUCTIONS =
   'Charlie Chrome MCP controls Chrome tabs in the background. ' +
   'Act in batches: whenever you can predict 2+ actions in a row (clicks, typing, keys, waits, scrolls, screenshots), use run_steps in one call instead of one tool call per turn. ' +
-  'Reuse an existing tab or MCP tab group before opening new tabs, and leave shared tabs on a clean state when done.';
+  'Reuse an existing tab or MCP tab group before opening new tabs, and leave shared tabs on a clean state when done. ' +
+  'When the whole browser task is finished, call finish once so the on-page overlay clears right away.';
 
 async function handleRequest(req) {
   const { id, method, params } = req;
@@ -827,6 +833,20 @@ async function handleRequest(req) {
     error: { code: -32601, message: `Method not found: ${method}` },
   });
 }
+
+// Client gone (session ended / process stopped): tell the extension to clear its overlay.
+let finishing = false;
+async function finishAndExit() {
+  if (finishing) return;
+  finishing = true;
+  try {
+    await Promise.race([callBridge('finish', {}), new Promise((r) => setTimeout(r, 2000))]);
+  } catch {}
+  process.exit(0);
+}
+process.on('SIGTERM', finishAndExit);
+process.on('SIGINT', finishAndExit);
+process.stdin.on('end', finishAndExit);
 
 const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
 rl.on('line', (line) => {

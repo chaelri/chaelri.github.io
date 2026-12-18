@@ -344,9 +344,9 @@ async function handleCommand(method, params) {
   return handleCommandInner(method, params);
 }
 
-const PRESENCE_IDLE_MS = 20000;
+const PRESENCE_IDLE_MS = 60000;
 const presenceTabs = new Map();
-const PASSIVE = new Set(['list_pages', 'list_groups', 'list_frames', 'select_page', 'close_page', 'new_page']);
+const PASSIVE = new Set(['finish', 'list_pages', 'list_groups', 'list_frames', 'select_page', 'close_page', 'new_page']);
 function touchPresence(tabId) {
   if (!Number.isInteger(tabId)) return;
   const prev = presenceTabs.get(tabId);
@@ -374,8 +374,27 @@ chrome.tabs?.onUpdated?.addListener((id, info) => {
 });
 chrome.tabs?.onRemoved?.addListener((id) => { clearTimeout(presenceTabs.get(id)); presenceTabs.delete(id); });
 
+async function finishAll() {
+  const ids = Array.from(presenceTabs.keys());
+  for (const id of ids) {
+    clearTimeout(presenceTabs.get(id));
+    presenceTabs.delete(id);
+    await callTool(id, 'setPresence', { on: false }).catch(() => {});
+  }
+  // Drop idle debugger sessions too, so Chrome's "started debugging this browser" bar goes away.
+  for (const [tabId, s] of Array.from(debugSessions.entries())) {
+    if (emulatingTabs.has(tabId)) continue;
+    clearTimeout(s.timer);
+    debugSessions.delete(tabId);
+    await chrome.debugger.detach({ tabId }).catch(() => {});
+  }
+  return { finished: true, overlaysCleared: ids.length };
+}
+
 async function handleCommandInner(method, params) {
   switch (method) {
+    case 'finish': return finishAll();
+
     case 'list_pages': {
       const tabs = await chrome.tabs.query({});
       return tabs.map((t) => ({
