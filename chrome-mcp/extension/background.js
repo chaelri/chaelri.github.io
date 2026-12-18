@@ -332,6 +332,29 @@ async function withState(tabId, params, fn) {
 }
 
 async function handleCommand(method, params) {
+  if (!PASSIVE.has(method)) touchPresence(params?.pageId);
+  return handleCommandInner(method, params);
+}
+
+const PRESENCE_IDLE_MS = 60000;
+const presenceTabs = new Map();
+const PASSIVE = new Set(['list_pages', 'list_groups', 'list_frames', 'select_page', 'close_page', 'new_page']);
+function touchPresence(tabId) {
+  if (!Number.isInteger(tabId)) return;
+  const prev = presenceTabs.get(tabId);
+  if (prev) clearTimeout(prev);
+  presenceTabs.set(tabId, setTimeout(() => {
+    presenceTabs.delete(tabId);
+    callTool(tabId, 'setPresence', { on: false }).catch(() => {});
+  }, PRESENCE_IDLE_MS));
+  callTool(tabId, 'setPresence', { on: true }).catch(() => {});
+}
+chrome.tabs?.onUpdated?.addListener((id, info) => {
+  if (presenceTabs.has(id) && info.status === 'complete') callTool(id, 'setPresence', { on: true }).catch(() => {});
+});
+chrome.tabs?.onRemoved?.addListener((id) => { clearTimeout(presenceTabs.get(id)); presenceTabs.delete(id); });
+
+async function handleCommandInner(method, params) {
   switch (method) {
     case 'list_pages': {
       const tabs = await chrome.tabs.query({});
@@ -476,19 +499,24 @@ async function handleCommand(method, params) {
       const btn = params.button || 'left';
       const mods = parseModifiers(params.modifiers);
       return withState(params.pageId, params, async () => {
-        if (params.trusted || btn !== 'left' || mods !== 0) {
+        if (params.trusted !== false || btn !== 'left' || mods !== 0) {
           const at = await callTool(params.pageId, 'target', {
             ...params,
             label: btn === 'right' ? 'right-click' : undefined,
           }, params.frameId);
-          return handleCommand('click_at', {
-            pageId: params.pageId,
-            ...at,
-            button: btn,
-            modifiers: mods,
-            dblClick: params.dblClick,
-            noFx: true,
-          });
+          try {
+            return await handleCommand('click_at', {
+              pageId: params.pageId,
+              ...at,
+              button: btn,
+              modifiers: mods,
+              dblClick: params.dblClick,
+              noFx: true,
+            });
+          } catch (e) {
+            if (btn !== 'left' || mods !== 0 || params.trusted === true) throw e;
+            // debugger unavailable (e.g. DevTools attached): fall back to synthetic click
+          }
         }
         return callTool(params.pageId, 'click', params, params.frameId);
       });

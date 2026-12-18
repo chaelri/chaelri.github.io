@@ -82,7 +82,7 @@
   // ---------- visual feedback (Option B: Electric Cyan Studio + Circle Pulse) ----------
   const COLOR = '#4C8DFF';
   const COLOR_ALT = '#38BDF8';
-  let host = null, glowEl = null, hudEl = null, hudText = null, cursor = null, hideTimer = 0, lx = null, ly = null;
+  let presence = false, host = null, glowEl = null, hudEl = null, hudText = null, cursor = null, hideTimer = 0, lx = null, ly = null;
 
   function ensureHost() {
     if (host && host.isConnected) return;
@@ -113,7 +113,7 @@
     hideTimer = setTimeout(() => {
       if (cursor) { cursor.style.transition = 'opacity .45s'; cursor.style.opacity = '0'; }
       if (hudEl) hudEl.style.display = 'none';
-      if (host) host.style.opacity = '0';
+      if (host && !presence) host.style.opacity = '0';
     }, 2600);
   }
   function setHud(label) {
@@ -159,6 +159,20 @@
     const a = dot.animate([{ transform: 'scale(1)', opacity: 0.7 }, { transform: 'scale(0)', opacity: 0 }],
       { duration: 340, delay, easing: 'ease-out', fill: 'both' });
     a.onfinish = () => dot.remove();
+  }
+  function setPresence(on) {
+    presence = !!on;
+    if (presence) {
+      ensureHost();
+      host.style.opacity = '1';
+      glowEl.style.animation = '';
+      if (!glowEl.__pulse) {
+        glowEl.__pulse = glowEl.animate([{ opacity: 0.55 }, { opacity: 1 }, { opacity: 0.55 }], { duration: 2400, iterations: Infinity, easing: 'ease-in-out' });
+      }
+    } else if (host) {
+      host.style.opacity = '0';
+    }
+    return true;
   }
   function chip(x, y, label) {
     setHud(label);
@@ -769,6 +783,7 @@
   window.__mcp = {
     snapshot, find, pageText, click, target, fill, scroll, pressKey, waitFor, focus, hoverSynth,
     getState, rectOf, showGrid, hideGrid, setOverlayVisible, waitForSettled, clipboard,
+    setPresence: ({ on }) => setPresence(on),
     setHud: ({ label }) => { setHud(label); return true; },
     keyFx: ({ label }) => { keyFx(label); return true; },
     fxClick: ({ x, y, dbl, label }) => { fxClick(x, y, label || (dbl ? 'double-click' : 'click'), null, dbl); return true; },
