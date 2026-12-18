@@ -1,0 +1,18 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const src = fs.readFileSync(require('node:path').join(__dirname, '../extension/background.js'), 'utf8');
+const a = src.indexOf('const KEY_ALIAS'), b = src.indexOf('async function handleCommand');
+const ctx = vm.createContext({ String, Error });
+vm.runInContext(src.slice(a, b) + '\nthis.parseKey = parseKey;', ctx);
+const p = ctx.parseKey;
+let k = p('Control+A');
+assert.equal(k.modifiers, 2); assert.equal(k.code, 'KeyA'); assert.equal(k.vk, 65); assert.deepEqual([...k.commands], ['selectAll']); assert.equal(k.text, undefined);
+k = p('Meta+Shift+z'); assert.equal(k.modifiers, 12); assert.equal(k.key, 'Z'); assert.deepEqual([...k.commands], ['undo']);
+k = p('Enter'); assert.equal(k.hasModifiers, false); assert.equal(k.vk, 13); assert.equal(k.text, '\r');
+k = p('cmd+ArrowLeft'); assert.equal(k.modifiers, 4); assert.equal(k.vk, 37);
+k = p('x'); assert.equal(k.text, 'x');
+k = p('Control++'); assert.equal(k.key, '+'); assert.equal(k.modifiers, 2);
+k = p('F5'); assert.equal(k.vk, 116);
+assert.throws(() => p('Foo+A'), /Unknown modifier/);
+console.log('parseKey: combos, aliases, commands passed');

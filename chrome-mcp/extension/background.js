@@ -139,6 +139,29 @@ async function callTool(tabId, name, args = {}) {
   return r;
 }
 
+// Console/network buffers live in the page's MAIN world (extension/main-hooks.js).
+async function readLogs(tabId, kind, clear) {
+  const read = () => execInTab(tabId, (k, clr) => {
+    const L = window.__mcpLog;
+    if (!L) return null;
+    const items = L[k].slice();
+    let resources;
+    if (k === 'net') {
+      resources = performance.getEntriesByType('resource').slice(-300).map((e) => ({
+        t: Math.round(performance.timeOrigin + e.startTime), type: e.initiatorType || 'resource', method: 'GET', url: e.name,
+        status: e.responseStatus || 0, ms: Math.round(e.duration),
+      }));
+    }
+    if (clr) L[k].length = 0;
+    return { items, resources };
+  }, [kind, clear], 'MAIN');
+  let r = await read();
+  if (r) return r;
+  await chrome.scripting.executeScript({ target: { tabId }, files: ['main-hooks.js'], world: 'MAIN' });
+  r = await read();
+  return { ...(r || { items: [] }), note: 'Note: capture started just now (this tab was open before the extension reloaded). Reload the page to capture from page load.' };
+}
+
 async function withDebugger(tabId, operation, timeoutMs = 12000) {
   if (!await chrome.permissions.contains({ permissions: ['debugger'] })) {
     throw new Error('Chrome debugger permission is unavailable. Reload and re-enable the extension in Chrome.');
@@ -175,6 +198,36 @@ async function withDebugger(tabId, operation, timeoutMs = 12000) {
 function point(value, label) {
   if (!Number.isFinite(value) || value < 0) throw new Error(`${label} must be a non-negative number`);
   return value;
+}
+
+const KEY_ALIAS = { ctrl: 'Control', control: 'Control', cmd: 'Meta', command: 'Meta', meta: 'Meta', win: 'Meta', alt: 'Alt', option: 'Alt', shift: 'Shift', esc: 'Escape', escape: 'Escape', return: 'Enter', enter: 'Enter', del: 'Delete', delete: 'Delete', backspace: 'Backspace', tab: 'Tab', space: ' ', up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', home: 'Home', end: 'End', pageup: 'PageUp', pagedown: 'PageDown' };
+const KEY_VK = { Backspace: 8, Tab: 9, Enter: 13, Escape: 27, ' ': 32, PageUp: 33, PageDown: 34, End: 35, Home: 36, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Delete: 46 };
+const EDIT_CMD = { a: 'selectAll', c: 'copy', v: 'paste', x: 'cut', z: 'undo' };
+
+// "Control+Shift+K" -> CDP key event fields
+function parseKey(spec) {
+  const raw = String(spec ?? '');
+  if (!raw) throw new Error('key is required');
+  const parts = raw.length > 1 && raw.endsWith('+') ? [...raw.slice(0, -1).split('+').filter(Boolean), '+'] : raw.split('+');
+  let main = parts.pop();
+  let modifiers = 0;
+  for (const m of parts) {
+    const n = KEY_ALIAS[m.toLowerCase()];
+    if (n === 'Alt') modifiers |= 1;
+    else if (n === 'Control') modifiers |= 2;
+    else if (n === 'Meta') modifiers |= 4;
+    else if (n === 'Shift') modifiers |= 8;
+    else throw new Error(`Unknown modifier: ${m}`);
+  }
+  if (main.length > 1) main = KEY_ALIAS[main.toLowerCase()] || main;
+  const isLetter = /^[a-z]$/i.test(main), isDigit = /^[0-9]$/.test(main);
+  const key = isLetter && (modifiers & 8) ? main.toUpperCase() : main;
+  const code = isLetter ? 'Key' + main.toUpperCase() : isDigit ? 'Digit' + main : main === ' ' ? 'Space' : main;
+  const vk = KEY_VK[main] ?? (isLetter ? main.toUpperCase().charCodeAt(0) : isDigit ? main.charCodeAt(0) : /^F([1-9]|1[0-2])$/.test(main) ? 111 + Number(main.slice(1)) : 0);
+  const printable = key.length === 1 && !(modifiers & 6);
+  const text = printable ? key : (main === 'Enter' && !(modifiers & 6) ? '\r' : undefined);
+  const commands = (modifiers & 6) && !(modifiers & 1) && EDIT_CMD[main.toLowerCase()] ? [EDIT_CMD[main.toLowerCase()]] : undefined;
+  return { key, code, vk, modifiers, text, commands, hasModifiers: modifiers !== 0 };
 }
 
 async function handleCommand(method, params) {
@@ -358,7 +411,62 @@ async function handleCommand(method, params) {
     case 'fill': return callTool(params.pageId, 'fill', params);
 
 
-    case 'press_key': return callTool(params.pageId, 'pressKey', params);
+    case 'press_key': {
+      const k = parseKey(params.key);
+      if (!k.hasModifiers && !params.trusted) return callTool(params.pageId, 'pressKey', params);
+      if (params.uid) await callTool(params.pageId, 'focus', { uid: params.uid });
+      callTool(params.pageId, 'keyFx', { label: params.key }).catch(() => {});
+      return withDebugger(params.pageId, async (target) => {
+        const base = { modifiers: k.modifiers, key: k.key, code: k.code, windowsVirtualKeyCode: k.vk, nativeVirtualKeyCode: k.vk };
+        await chrome.debugger.sendCommand(target, 'Input.dispatchKeyEvent', {
+          type: k.text ? 'keyDown' : 'rawKeyDown', ...base, ...(k.text ? { text: k.text } : {}), ...(k.commands ? { commands: k.commands } : {}),
+        });
+        await chrome.debugger.sendCommand(target, 'Input.dispatchKeyEvent', { type: 'keyUp', ...base });
+        return { pressed: params.key, trusted: true };
+      });
+    }
+
+    case 'hover': {
+      let at = { x: params.x, y: params.y };
+      if (params.uid || params.selector) at = await callTool(params.pageId, 'target', { ...params, label: 'hover' });
+      else {
+        point(at.x, 'x'); point(at.y, 'y');
+        callTool(params.pageId, 'fxClick', { x: at.x, y: at.y, label: 'hover' }).catch(() => {});
+      }
+      try {
+        await withDebugger(params.pageId, async (target) => {
+          for (const [dx, dy] of [[-6, -4], [0, 0]]) {
+            await chrome.debugger.sendCommand(target, 'Input.dispatchMouseEvent', { type: 'mouseMoved', x: at.x + dx, y: at.y + dy });
+          }
+        });
+        return { hovered: params.uid || params.selector || at, at, trusted: true };
+      } catch (err) {
+        if (!(params.uid || params.selector)) throw err;
+        return callTool(params.pageId, 'hoverSynth', params);
+      }
+    }
+
+    case 'get_console': {
+      const logs = await readLogs(params.pageId, 'console', params.clear === true);
+      const want = params.level || 'all';
+      let items = logs.items.filter((i) => want === 'all' || i.level === want || (want === 'error' && i.level === 'error'));
+      items = items.slice(-(params.limit || 50));
+      const lines = items.map((i) => `${new Date(i.t).toISOString().slice(11, 23)} [${i.level}] ${i.text}`);
+      return (logs.note ? logs.note + '\n' : '') + (lines.length ? lines.join('\n') : '(no console messages)');
+    }
+
+    case 'get_network': {
+      const logs = await readLogs(params.pageId, 'net', params.clear === true);
+      let items = logs.items;
+      const seen = new Set(items.map((i) => i.url));
+      for (const r of logs.resources || []) if (!seen.has(r.url)) items.push(r);
+      if (params.filter) items = items.filter((i) => i.url.includes(params.filter));
+      if (params.failedOnly) items = items.filter((i) => i.status === 0 || i.status >= 400 || i.error);
+      items = items.slice(-(params.limit || 50));
+      const lines = items.map((i) => `${i.type.padEnd(6)} ${String(i.status || (i.error ? 'ERR' : '?')).padEnd(3)} ${i.method || 'GET'} ${i.url.slice(0, 200)} ${i.ms != null ? i.ms + 'ms' : ''}${i.error ? ' ' + i.error : ''}`);
+      return (logs.note ? logs.note + '\n' : '') + (lines.length ? lines.join('\n') : '(no requests captured)');
+    }
+
 
 
     case 'evaluate_script': {

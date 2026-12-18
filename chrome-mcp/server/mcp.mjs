@@ -335,15 +335,63 @@ const TOOLS = [
   },
   {
     name: 'press_key',
-    description: 'Dispatch a key press (e.g. Enter, Escape, Tab) on the active or target element.',
+    description: 'Press a key or combo on the focused (or ref) element. Plain keys: Enter, Escape, Tab, ArrowDown. Combos use real trusted input: Control+A, Meta+Shift+K, Alt+ArrowLeft, Control+Enter (Ctrl/Cmd/Alt/Shift, Meta = Cmd). Select-all, copy, paste, undo work.',
     inputSchema: {
       type: 'object',
       properties: {
         pageId: { type: 'number', description: 'Tab ID.' },
-        key: { type: 'string', description: 'Key name like Enter, Escape, Tab.' },
+        key: { type: 'string', description: 'Key or combo, e.g. Enter, Escape, Control+A, Meta+Shift+Z.' },
+        trusted: { type: 'boolean', description: 'Force trusted (debugger) input even for a plain key.' },
         uid: { type: 'string', description: 'Optional element uid.' },
       },
       required: ['pageId', 'key'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'hover',
+    description: 'Move the mouse over an element (ref/selector) or coordinates with trusted input so CSS :hover, tooltips and dropdown menus open. Shows a visible cursor.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        pageId: { type: 'number', description: 'Tab ID.' },
+        uid: { type: 'string', description: 'Element ref from take_snapshot.' },
+        selector: { type: 'string', description: 'CSS selector fallback.' },
+        x: { type: 'number', description: 'Viewport x (when no ref).' },
+        y: { type: 'number', description: 'Viewport y (when no ref).' },
+      },
+      required: ['pageId'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'get_console',
+    description: 'Read the page console (log/info/warn/error/debug, uncaught errors, failed resource loads, unhandled rejections) captured since page load.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        pageId: { type: 'number', description: 'Tab ID.' },
+        level: { type: 'string', enum: ['all', 'error', 'warn', 'log', 'info', 'debug'], description: 'Filter by level (default all).' },
+        limit: { type: 'number', description: 'Most recent N messages (default 50).' },
+        clear: { type: 'boolean', description: 'Clear the buffer after reading.' },
+      },
+      required: ['pageId'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'get_network',
+    description: 'List network requests from the page: fetch/XHR with method, status and timing, plus resource loads (scripts, images, css). Use failedOnly to find 4xx/5xx/errors.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        pageId: { type: 'number', description: 'Tab ID.' },
+        filter: { type: 'string', description: 'Only URLs containing this text.' },
+        failedOnly: { type: 'boolean', description: 'Only status 0 or >= 400, or errors.' },
+        limit: { type: 'number', description: 'Most recent N requests (default 50).' },
+        clear: { type: 'boolean', description: 'Clear fetch/XHR buffer after reading.' },
+      },
+      required: ['pageId'],
       additionalProperties: false,
     },
   },

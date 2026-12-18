@@ -480,7 +480,7 @@
   function target(p) {
     const el = resolve(p);
     const c = center(el);
-    fxClick(c.x, c.y, p.dblClick ? 'double-click' : 'click', c.rect, p.dblClick);
+    fxClick(c.x, c.y, p.label || (p.dblClick ? 'double-click' : 'click'), c.rect, p.dblClick);
     return { x: c.x, y: c.y };
   }
 
@@ -528,7 +528,31 @@
     return { scrollY: Math.round(de.scrollTop), maxScrollY: Math.round(de.scrollHeight - innerHeight) };
   }
 
+  function keyFx(label) {
+    try { ensureHost(); chip(innerWidth / 2 - 60, innerHeight - 90, '⌨ ' + label); } catch {}
+  }
+
+  function focus({ uid, selector }) {
+    const el = resolve({ uid, selector });
+    el.scrollIntoView({ block: 'center', behavior: 'instant' });
+    el.focus?.();
+    return { focused: uid || selector };
+  }
+
+  function hoverSynth(p) {
+    const el = resolve(p);
+    const c = center(el);
+    for (const t of ['pointerover', 'pointerenter', 'mouseover', 'mouseenter', 'pointermove', 'mousemove']) {
+      el.dispatchEvent(new (t.startsWith('pointer') ? PointerEvent : MouseEvent)(t, {
+        bubbles: !t.endsWith('enter'), cancelable: true, composed: true, view: window,
+        clientX: c.x, clientY: c.y, pointerType: 'mouse', isPrimary: true,
+      }));
+    }
+    return { hovered: p.uid || p.selector, at: { x: c.x, y: c.y } };
+  }
+
   function pressKey({ uid, key }) {
+    keyFx(key);
     const el = uid ? resolve({ uid }) : (document.activeElement || document.body);
     el.focus?.();
     for (const type of ['keydown', 'keypress', 'keyup']) {
@@ -554,7 +578,7 @@
   }
 
   window.__mcp = {
-    snapshot, find, pageText, click, target, fill, scroll, pressKey, waitFor,
+    snapshot, find, pageText, click, target, fill, scroll, pressKey, waitFor, focus, hoverSynth, keyFx: ({ label }) => { keyFx(label); return true; },
     fxClick: ({ x, y, dbl, label }) => { fxClick(x, y, label || (dbl ? 'double-click' : 'click'), null, dbl); return true; },
   };
 })();
