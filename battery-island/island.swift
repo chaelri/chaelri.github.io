@@ -2380,23 +2380,6 @@ final class Coding: ObservableObject {
     func schedEvents(_ offset: Int) -> [SchedEvent] {
         schedDays.first { $0.date == Coding.dayKey(offset) }?.events ?? []
     }
-    func refreshSchedule(done: (() -> Void)? = nil) {
-        if schedBusy { return }
-        schedBusy = true
-        DispatchQueue.global().async {
-            let p = Process()
-            p.executableURL = URL(fileURLWithPath: "/bin/bash")
-            p.arguments = [Folders.repo + "/battery-island/calendar-sync.sh"]
-            p.standardOutput = FileHandle.nullDevice; p.standardError = FileHandle.nullDevice
-            try? p.run(); p.waitUntilExit()
-            let r = Coding.readSchedule()
-            DispatchQueue.main.async {
-                if p.terminationStatus == 0 { self.schedDays = r.days; self.schedUpdated = r.updated }
-                self.schedBusy = false
-                done?()
-            }
-        }
-    }
     @Published var remoteQR: NSImage?
     @Published var remoteAsking = false   // a phone said hello on a channel not yet allowed
     @Published var remoteApproved = Remote.shared.approved
@@ -3200,125 +3183,6 @@ struct Sidebar: View {
                         row(id: ext.id, title: ext.chat.name, detail: shellCount > 0 ? base + " · " + shellNote(shellCount) : base,
                             selected: model.viewing?.id == ext.id, provider: ext.provider, sonnet: isSonnet, doubleAction: { popOut(ext.chat) }, closeAction: { closeChat(ext.id, true) }) {
                             open(ext.chat)
-                        }
-                    }
-                    HStack {
-                        Text("Today · " + Coding.dayLabel(0))
-                            .font(.system(size: 11, weight: .bold, design: .rounded))
-                            .foregroundStyle(.white.opacity(0.6))
-                        Spacer()
-                        Button { model.refreshSchedule() } label: {
-                            Image(systemName: "arrow.clockwise")
-                                .font(.system(size: 10, weight: .bold))
-                                .foregroundStyle(.white.opacity(model.schedBusy ? 0.35 : 0.7))
-                                .frame(width: 22, height: 22)
-                        }
-                        .buttonStyle(.plain)
-                        .help(model.schedBusy ? "Reading Teams calendar..." : "Refresh from Teams calendar")
-                        .accessibilityLabel("Refresh schedule")
-                    }
-                    .padding(.horizontal, 12).padding(.top, 16).padding(.bottom, 4)
-                    let todayItems: [(Int, Int, String, String, String)] = model.schedEvents(0).map {
-                        ($0.s, $0.e, Coding.clockText($0.s), $0.t, Coding.rangeText($0.s, $0.e))
-                    }
-                    if todayItems.isEmpty {
-                        Text(model.schedUpdated == 0 ? "Tap refresh to load from Teams" : "No meetings today")
-                            .font(.system(size: 12, design: .rounded)).foregroundStyle(.white.opacity(0.6)).padding(.horizontal, 12)
-                    } else {
-                    TimelineView(.periodic(from: .now, by: 30)) { ctx in
-                        let c = Calendar.current.dateComponents([.hour, .minute], from: ctx.date)
-                        let nowM = (c.hour ?? 0) * 60 + (c.minute ?? 0)
-                        let items = todayItems
-                        let curIdx = items.lastIndex(where: { $0.0 <= nowM && nowM < $0.1 }) ?? -1
-                        let rawNxtIdx = items.firstIndex(where: { $0.0 > nowM })
-                        let nxtIdx = rawNxtIdx ?? 0
-                        let diff = items[nxtIdx].0 > nowM ? items[nxtIdx].0 - nowM : (1440 - nowM) + items[nxtIdx].0
-                        let waitText = diff < 60 ? "in \(diff)m" : "in \(diff / 60)h \(diff % 60)m"
-                        let green = Color.white
-                        let amber = Color.white
-                        VStack(spacing: 6) {
-                            if curIdx >= 0 {
-                                let cur = items[curIdx]
-                                HStack(spacing: 8) {
-                                    Text(cur.2)
-                                        .font(.system(size: 11, weight: .bold, design: .rounded).monospacedDigit())
-                                        .foregroundStyle(.white)
-                                        .lineLimit(1).minimumScaleFactor(0.8).frame(width: 58, alignment: .leading)
-                                    VStack(alignment: .leading, spacing: 1) {
-                                        Text(cur.3).font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundStyle(.white).lineLimit(2).fixedSize(horizontal: false, vertical: true)
-                                        if !cur.4.isEmpty { Text(cur.4).font(.system(size: 10, design: .rounded)).foregroundStyle(.white.opacity(0.6)).lineLimit(1) }
-                                    }
-                                    Spacer(minLength: 4)
-                                    Text("Now")
-                                        .font(.system(size: 10, weight: .bold, design: .rounded))
-                                        .foregroundStyle(green)
-                                        .padding(.horizontal, 6).padding(.vertical, 3)
-                                        .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(green.opacity(0.18)))
-                                }
-                                .padding(.horizontal, 10).padding(.vertical, 8)
-                                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.white.opacity(0.12)))
-                            }
-                            let nxt = items[nxtIdx]
-                            HStack(spacing: 8) {
-                                Text(nxt.2)
-                                    .font(.system(size: 11, weight: .bold, design: .rounded).monospacedDigit())
-                                    .foregroundStyle(amber)
-                                    .lineLimit(1).minimumScaleFactor(0.8).frame(width: 58, alignment: .leading)
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(nxt.3).font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundStyle(.white).lineLimit(2).fixedSize(horizontal: false, vertical: true)
-                                    if !nxt.4.isEmpty { Text(nxt.4).font(.system(size: 10, design: .rounded)).foregroundStyle(.white.opacity(0.6)).lineLimit(1) }
-                                }
-                                Spacer(minLength: 4)
-                                Text(waitText)
-                                    .font(.system(size: 10, weight: .bold, design: .rounded))
-                                    .foregroundStyle(amber)
-                                    .padding(.horizontal, 6).padding(.vertical, 3)
-                                    .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(amber.opacity(0.18)))
-                            }
-                            .padding(.horizontal, 10).padding(.vertical, 8)
-                            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.white.opacity(0.12)))
-
-                            let rest = rawNxtIdx != nil ? Array(items.enumerated()).filter { $0.offset > nxtIdx } : []
-                            if !rest.isEmpty {
-                                VStack(spacing: 4) {
-                                    ForEach(rest, id: \.offset) { _, item in
-                                        HStack(spacing: 8) {
-                                            Text(item.2)
-                                                .font(.system(size: 11, weight: .semibold, design: .rounded).monospacedDigit())
-                                                .foregroundStyle(.white.opacity(0.5))
-                                                .lineLimit(1).minimumScaleFactor(0.8).frame(width: 58, alignment: .leading)
-                                            Text(item.3)
-                                                .font(.system(size: 11, weight: .semibold, design: .rounded))
-                                                .foregroundStyle(.white.opacity(0.85))
-                                                .lineLimit(2).fixedSize(horizontal: false, vertical: true)
-                                            Spacer(minLength: 0)
-                                        }
-                                        .padding(.horizontal, 10).padding(.vertical, 3)
-                                    }
-                                }
-                                .padding(.top, 2)
-                            }
-                        }
-                        .padding(.horizontal, 4)
-                    }
-                    }
-                    let tmr = model.schedEvents(1)
-                    if !tmr.isEmpty {
-                        Text("Tomorrow · " + Coding.dayLabel(1))
-                            .font(.system(size: 11, weight: .bold, design: .rounded))
-                            .foregroundStyle(.white.opacity(0.6))
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, 12).padding(.top, 12).padding(.bottom, 2)
-                        ForEach(Array(tmr.enumerated()), id: \.offset) { _, ev in
-                            HStack(spacing: 8) {
-                                Text(Coding.clockText(ev.s))
-                                    .font(.system(size: 11, weight: .semibold, design: .rounded).monospacedDigit())
-                                    .foregroundStyle(.white.opacity(0.5)).lineLimit(1).minimumScaleFactor(0.8).frame(width: 58, alignment: .leading)
-                                Text(ev.t).font(.system(size: 11, weight: .semibold, design: .rounded))
-                                    .foregroundStyle(.white.opacity(0.85)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
-                                Spacer(minLength: 0)
-                            }
-                            .padding(.horizontal, 14).padding(.vertical, 3)
                         }
                     }
                 }
@@ -5963,9 +5827,6 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 }
             }
         case "new": Headless.shared.start(in: Folders.repo)
-        case "schedRefresh":
-            model.refreshSchedule { [weak self] in self?.publishRemote() }
-            publishRemote()
         case "resume":   // only folders the island already knows, never a path from the network
             if let id = c["id"] as? String, let folder = c["folder"] as? String, Folders.all().contains(folder) {
                 Headless.shared.start(in: folder, resume: id)
