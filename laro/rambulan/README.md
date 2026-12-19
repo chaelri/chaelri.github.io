@@ -6,7 +6,9 @@ Offline island brawl for 2 to 4 players. Everyone shares ONE screen on the Mac (
 python3 laro/rambulan/server.py
 ```
 
-**iPad as the screen:** open `http://<mac-ip>:8830/tv` in Safari on the same WiFi/hotspot (the server prints the exact link). Phones still join by QR.
+**No Python (web build):** open `https://chaelri.github.io/laro/rambulan/` on the iPad (or any device) as the screen. Phones scan its QR and pair over WebRTC (`js/link.js`); the Firebase RTDB path `rambulan_rooms/<room>` only carries the one-time offer/answer and is the fallback relay if the direct channel won't open. Needs internet on the hotspot; during play inputs go device-to-device. `?web=1` forces this mode against the local server.
+
+**iPad as the screen via the Mac server:** open `http://<mac-ip>:8830/tv` (the server prints the exact link).
 
 Or double-click **Laro.command** on the Desktop and pick Rambulan.
 

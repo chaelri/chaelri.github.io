@@ -154,8 +154,8 @@ svg { display: block; }
 <div id="flash"></div>
 <div id="loading">LOADING...</div>
 
-<script type="importmap">{ "imports": { "three": "/vendor/three/three.module.js" } }</script>
-<script src="vendor/qrcode.js"></script>
+<script type="importmap">{ "imports": { "three": "../karera/vendor/three/three.module.js" } }</script>
+<script src="../karera/vendor/qrcode.js"></script>
 <script type="module">
 import("./js/main.js").then(() => document.getElementById("loading").remove())
   .catch((e) => { document.getElementById("loading").textContent = "Error: " + e.message; console.error(e); });

@@ -1,7 +1,7 @@
 // The island in 3D, seen by one shared camera that keeps every fighter in frame.
 import * as THREE from "three";
-import { GLTFLoader } from "../vendor/three/addons/loaders/GLTFLoader.js";
-import { mergeGeometries } from "../vendor/three/addons/utils/BufferGeometryUtils.js";
+import { GLTFLoader } from "../../karera/vendor/three/addons/loaders/GLTFLoader.js";
+import { mergeGeometries } from "../../karera/vendor/three/addons/utils/BufferGeometryUtils.js";
 import { R, SHORE, BOXES, CIRCLES, heightAt } from "./map.js";
 import { ICON, RARITY_COLOR } from "./icons.js";
 
@@ -163,7 +163,7 @@ export async function createWorld(canvas) {
   const loader = new GLTFLoader();
   const models = {};
   await Promise.all(["yhon", "axolotl", "capybara", "hedgehog"].map((id) => new Promise((res) => {
-    loader.load(`assets/${id}.glb`, (gl) => {
+    loader.load(`../karera/assets/${id}.glb`, (gl) => {
       const byMat = new Map();
       gl.scene.updateMatrixWorld(true);
       gl.scene.traverse((o) => {

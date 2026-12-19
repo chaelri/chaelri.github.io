@@ -2,8 +2,13 @@
 import { createMatch, step, C, W, ULTS } from "./sim.js";
 import { createWorld } from "./render.js";
 import { ICON, NAME, RARITY_COLOR } from "./icons.js";
-import { FLAT } from "../assets/flat.js";
+import { FLAT } from "../../karera/assets/flat.js";
 import { Sound } from "./sound.js";
+import { boardLink, newRoom } from "./link.js";
+
+// Web build (GitHub Pages, or ?web=1): no Python relay, phones pair over WebRTC (js/link.js).
+const WEB = /github\.io$/.test(location.hostname) || new URLSearchParams(location.search).has("web");
+const ROOM = (() => { let r = localStorage.getItem("rb_room"); if (!r) { r = newRoom(); localStorage.setItem("rb_room", r); } return r; })();
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -24,14 +29,15 @@ function freeSlot() { for (let i = 0; i < MAX; i++) if (!players.some((p) => p.s
 const player = (pid) => players.find((p) => p.pid === pid);
 
 // ---------------- network ----------------
-let ws = null;
+let ws = null, wlink = null;
 function connect() {
+  if (WEB) { wlink = boardLink(ROOM, onServer); $("offline").style.display = "none"; return; }
   ws = new WebSocket(`ws://${location.host}/ws?role=board${location.pathname.startsWith("/tv") ? "&tv=1" : ""}`);
   ws.onmessage = (e) => onServer(JSON.parse(e.data));
   ws.onclose = () => { $("offline").style.display = "block"; setTimeout(connect, 1000); };
   ws.onopen = () => ($("offline").style.display = "none");
 }
-const send = (to, m) => ws && ws.readyState === 1 && ws.send(JSON.stringify({ to, m }));
+const send = (to, m) => WEB ? wlink && wlink.send(to, m) : ws && ws.readyState === 1 && ws.send(JSON.stringify({ to, m }));
 connect();
 
 function onServer(msg) {
@@ -314,6 +320,11 @@ $("back").onclick = () => toLobby();
 // ---------------- lobby ----------------
 let net = null, pick = null;
 async function refreshNet() {
+  if (WEB) {
+    const url = new URL("phone.html?room=" + ROOM, location.href).href;
+    if ($("url").textContent !== url) { $("url").textContent = url.replace(/^https?:\/\//, ""); const q = qrcode(0, "M"); q.addData(url); q.make(); $("qr").innerHTML = q.createSvgTag({ cellSize: 6, margin: 0, scalable: true }); }
+    return;
+  }
   try { net = await (await fetch("/api/net")).json(); } catch (e) { return; }
   if (!net.ips.find((n) => n.ip === pick)) pick = net.ips[0] ? net.ips[0].ip : null;
   const url = pick ? `http://${pick}:${net.http}/p` : "";

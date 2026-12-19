@@ -186,9 +186,10 @@ body.playing #status:not(.bad) { display: none; }
 <div id="rotate"><div class="ph"></div><b class="display" style="font-size:22px">Turn your phone sideways</b></div>
 
 <script type="module">
-import { ICON, NAME } from "/js/icons.js";
-import { ULTS } from "/js/sim.js";
-import { FLAT } from "/assets/flat.js";
+import { ICON, NAME } from "./js/icons.js";
+import { ULTS } from "./js/sim.js";
+import { FLAT } from "../karera/assets/flat.js";
+import { phoneLink } from "./js/link.js";
 
 const $ = (id) => document.getElementById(id);
 const CHARS = ["yhon", "axolotl", "capybara", "hedgehog"];
@@ -223,7 +224,10 @@ function toast(t) { $("toast").textContent = t; $("toast").classList.add("on"); 
 
 // ---------- connection (WebSocket, falling back to POST + SSE) ----------
 let ws = null, fallback = false, es = null, fails = 0;
+const ROOM = new URLSearchParams(location.search).get("room");   // web build: WebRTC via js/link.js
+let wl = null;
 function connect() {
+  if (ROOM) { if (!wl) wl = phoneLink(ROOM, pid, onMsg, (ok, how) => { link(ok); $("status").textContent = ok ? (how === "direct" ? "connected" : "connected (relay)") : "connecting..."; if (ok) hello(); }); return; }
   if (fallback) return startFallback();
   const proto = location.protocol === "https:" ? "wss" : "ws";
   let opened = false;
@@ -241,12 +245,13 @@ function startFallback() {
   es.onerror = () => link(false);
 }
 function send(m) {
+  if (ROOM) return wl && wl.send(m);
   if (!fallback && ws && ws.readyState === 1) ws.send(JSON.stringify(m));
   else if (fallback) fetch(`/in?pid=${pid}`, { method: "POST", body: JSON.stringify(m), keepalive: true }).catch(() => {});
 }
 function link(ok) { $("status").textContent = ok ? "connected" : "reconnecting..."; $("status").classList.toggle("bad", !ok); }
 function hello() { if (me.name) send({ t: "join", name: me.name, char: me.char }); }
-document.addEventListener("visibilitychange", () => { if (!document.hidden && !fallback && (!ws || ws.readyState !== 1)) connect(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !ROOM && !fallback && (!ws || ws.readyState !== 1)) connect(); });
 
 function onMsg(m) {
   if (m.t === "board") hello();

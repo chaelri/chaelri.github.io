@@ -251,7 +251,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def static(self, rel):
         path = os.path.normpath(os.path.join(HERE, rel))
-        if not os.path.isfile(path) and rel.startswith(("vendor/", "assets/")):
+        if rel.startswith("karera/"):
+            rel = rel[len("karera/"):]
+            path = os.path.normpath(os.path.join(KART, rel))
+        elif not os.path.isfile(path) and rel.startswith(("vendor/", "assets/")):
             path = os.path.normpath(os.path.join(KART, rel))   # shared with Karera
         root = KART if path.startswith(KART + os.sep) else HERE
         if not path.startswith(root + os.sep) or "/." in path or not os.path.isfile(path):
@@ -284,7 +287,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.end_headers()
                 return
             return self.static("index.html")
-        if path.startswith(("/js/", "/vendor/", "/assets/")):
+        if path.startswith(("/js/", "/vendor/", "/assets/", "/karera/")):
             return self.static(path.lstrip("/"))
         return self.send(404, "not found")
 
