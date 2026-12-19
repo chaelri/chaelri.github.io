@@ -608,6 +608,9 @@ var nextUsageFetch = Date.distantPast
 func freshenUsage() {
     let file = blingDir + "/usage.json"
     let age = ((try? FileManager.default.attributesOfItem(atPath: file))?[.modificationDate] as? Date).map { Date().timeIntervalSince($0) }
+    // The keychain read is gone: it made macOS ask for the password after every Claude Code token refresh.
+    // ~/chaelri.github.io/claude-usage/statusline.py (Claude Code statusLine hook) writes usage.json instead.
+    if true { return }
     if Date() < nextUsageFetch || (age ?? 999) < 90 { return }
     nextUsageFetch = Date().addingTimeInterval(90)
     DispatchQueue.global(qos: .utility).async {

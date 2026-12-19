@@ -1203,6 +1203,8 @@ async function fetchUsage() {
 /// The island only shows what is on disk, so keep that about a minute old. Every window
 /// shares the file, so whichever looks first fetches and the rest skip.
 async function freshenIsland() {
+    // On macOS, claude-usage/statusline.py (statusLine hook) writes usage.json; reading the keychain here made macOS ask for the password.
+    if (process.platform === 'darwin') return;
     if (!HAS_ISLAND || !fs.existsSync(CODING_FLAG)) return;
     const file = path.join(os.homedir(), 'bling', 'usage.json');
     try {
