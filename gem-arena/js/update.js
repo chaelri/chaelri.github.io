@@ -1,4 +1,5 @@
 'use strict';
+let BOWARM=null;
 // ================= input =================
 const keys=new Set();
 addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.key==='Meta'||e.key==='Control'){keys.clear();return}if(e.target.closest&&e.target.closest('textarea'))return;audio();if($('settings').style.display==='grid'){if(e.code==='Escape')closeSettings();return}if(G.title){if(G.pick){pickKey(e);return}SCR.key(e);return}if(e.code==='Tab'){e.preventDefault();toggleMe();return}if($('me').classList.contains('on')){if(e.code==='Escape')closeMe();return}if(!P.alive&&e.code==='Escape'&&$('over').style.display==='grid'){toLobby();return}if(e.code==='Escape'||e.code==='KeyP'){togglePause();return}if($('pause').style.display==='grid')return;if(G.paused&&$('lvl').style.display==='grid'){const i=['Digit1','Digit2','Digit3'].indexOf(e.code);if(i>=0){const b=$('cards').children[i];if(b)choose(b.dataset.u)}return}keys.add(e.code);
@@ -183,14 +184,20 @@ function step(dt,t,raw=dt){teamTick(dt,raw);if(G.demo)demoTick(dt);if(KAEL)kaelT
     spine.rotation.set(-th*.3+(rel?0:rnd(-.012,.012)*ch),.35,0);neck.rotation.set(-th*.35,-.3,0);setString(d);
     if(APOSE.sil&&G.starCine){const fl=hero.mats;if(fl&&fl.length){for(const[m]of fl)m.uniforms.uFC.value.setRGB(.06,.05,.09);fl[0][0].uniforms.uFlash.value=.85}}if(!rel)chargeFx(ch,raw);else chargeFxEnd()}else chargeFxEnd();
   // bow: a tiny solve moves the drawing arm so the right hand sits on the string (rest point + draw); the string and nocked arrow follow the hand
-  if(P.weapon==='bow'&&P.alive&&P.hurtT<=0&&P.roll<=0&&(P.atkT>=0||P.tgt||P.stormT>0)){hero.g.updateMatrixWorld(true);
+  if(!BOWARM)BOWARM={r:armR.position.clone(),l:armL.position.clone()};armR.position.copy(BOWARM.r);armL.position.copy(BOWARM.l);
+  if(P.weapon==='bow'&&P.alive&&P.hurtT<=0&&P.roll<=0&&(P.atkT>=0||P.tgt||P.stormT>0)){
     const a=Math.max(P.atkT,0),draw=P.stormT>0?(P.stormDraw??.5):P.atkT<0?.25:a<.27?.25+.75*ease(seg(a,0,.27)):.25*(1-seg(a,.27,.42));
-    const tw=GRIP2.set(0,bowPts[0].y+.06+draw*.5,0);bow.localToWorld(tw);
+    // shared with the victory cutscene: arms reach out in front so the drawing hand and string never sit on the torso, limb flexes with the draw
+    const reach=Math.min(1,.45+draw*.55);armR.position.z+=.22*reach;armL.position.z+=.22*reach;armR.position.x-=.1*reach;
+    for(let i=0;i<limbPos.count;i++){const k=i*3,z=limbRest[k+2],bd=Math.pow(Math.min(1,Math.abs(z)/.58),2);limbPos.array[k+1]=limbRest[k+1]+draw*.19*bd}limbPos.needsUpdate=true;
+    {const sp=stringGeo.attributes.position;sp.setXYZ(0,bowPts[0].x,bowPts[0].y+draw*.19,bowPts[0].z);sp.setXYZ(2,bowPts[12].x,bowPts[12].y+draw*.19,bowPts[12].z);sp.needsUpdate=true}
+    hero.g.updateMatrixWorld(true);
+    const tw=GRIP2.set(0,bowPts[0].y+.06+draw*.5+draw*.1,0);bow.localToWorld(tw);
     const prm=[[armR.rotation,'x'],[armR.rotation,'z'],[elR.rotation,'x'],[elR.rotation,'z']],err=()=>{armR.updateMatrixWorld(true);const h=GRIP.set(0,HAND+.04,0);elR.localToWorld(h);return h.distanceToSquared(tw)};
     if(P.ik&&P.ikOn)prm.forEach(([o,k],i)=>o[k]=o[k]+(P.ik[i]-o[k])*.7);let e0=err();
     for(const st of[.25,.1,.04])for(const[o,k]of prm)for(const sg of[1,-1]){o[k]+=st*sg;const e1=err();if(e1<e0)e0=e1;else o[k]-=st*sg}
     P.ik=prm.map(([o,k])=>o[k]);P.ikOn=true;err();const h=GRIP.set(0,HAND+.04,0);elR.localToWorld(h);bow.worldToLocal(h);const L=h.length();if(L>1)h.multiplyScalar(1/L);
-    const p=stringGeo.attributes.position;p.setXYZ(1,h.x,h.y,h.z);p.needsUpdate=true;nock.position.copy(h);nock.visible=draw>.2}else P.ikOn=false;
+    const p=stringGeo.attributes.position;p.setXYZ(1,h.x,h.y,h.z);p.needsUpdate=true;nock.position.copy(h);nock.visible=draw>.2}else{P.ikOn=false;if(limbPos.array[1]!==limbRest[1]){limbPos.array.set(limbRest);limbPos.needsUpdate=true}}
   solPose(dt,raw,t,moving);
   if(P.novaT>0){P.novaT-=dt;const nk=1-P.novaT/.45;air.position.y=.8*Math.sin(Math.PI*nk);hero.g.rotation.y=P.face+nk*Math.PI*2;arms.forEach(a=>a.rotation.z=a.userData.s*2.2*Math.sin(Math.PI*nk))}
   if(P.alive&&P.inv>0&&P.hurtT<=0&&P.roll<=0&&!(P.stormT>0))FLASH.value=Math.sin(t*34)>0?.35:0;

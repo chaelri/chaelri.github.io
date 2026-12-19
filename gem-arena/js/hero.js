@@ -95,6 +95,7 @@ const battleWarden=buildDuskWarden(hero),pickWarden=buildDuskWarden(hero3);pickW
 const bow=new THREE.Group();bow.position.set(0,HAND,0);elL.add(bow);
 const bowPts=[];for(let i=0;i<=12;i++){const th=-1.15+2.3*i/12;bowPts.push(new THREE.Vector3(0,-(Math.cos(th)-.75)*.32,Math.sin(th)*.62))}
 {const limb=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(bowPts),24,.045,5),gemMat('#FBBF24','#8a5a08',1));limb.castShadow=true;bow.add(limb)}
+const bowLimb=bow.children.find(o=>o.isMesh),limbPos=bowLimb.geometry.attributes.position,limbRest=limbPos.array.slice();
 const stringGeo=new THREE.BufferGeometry().setFromPoints([bowPts[0],bowPts[0].clone().lerp(bowPts[12],.5),bowPts[12]]);
 bow.add(new THREE.Line(stringGeo,new THREE.LineBasicMaterial({color:0xf5e6c8})));
 const ARROW_PROF=[[0,0],[.1,.02],[.11,.08],[.04,.18],[.03,.55],[.13,.62],[.14,.72],[.07,.86],[0,1]];
@@ -164,7 +165,7 @@ function setString(draw){const p=stringGeo.attributes.position,mid=bowPts[0].y+d
 setString(0);
 const backBow=new THREE.Group(),bbMid=new THREE.Group(),bbIn=new THREE.Group();bbIn.rotation.x=-Math.PI/2;bbMid.rotation.y=Math.PI/2;bbMid.add(bbIn);backBow.add(bbMid); // bow lies flat on the back, curve facing sideways
 bow.children.forEach(c=>{if(c!==nock)bbIn.add(c.clone())});backBow.scale.setScalar(1.35);backBow.position.set(0,.85,-.5);backBow.rotation.set(-.15,0,.75);backBow.visible=false;spine.add(backBow); // landing archer: bow slung on the back
-const bow2=new THREE.Group();bow2.position.set(0,HAND,0);hero2.parts.elbows[0].add(bow2);bow.children.forEach(c=>{if(c.isMesh&&c!==nock)bow2.add(c.clone())});
+const bow2=new THREE.Group();bow2.position.set(0,HAND,0);hero2.parts.elbows[0].add(bow2);bow.children.forEach(c=>{if(c.isMesh&&c!==nock){const m=c.clone();m.geometry=c.geometry.clone();bow2.add(m)}});const bow2Limb=bow2.children[0],limb2Pos=bow2Limb.geometry.attributes.position,limb2Rest=limb2Pos.array.slice(),arm2Home={r:hero2.parts.arms[1].position.clone(),l:hero2.parts.arms[0].position.clone()};
 const string2=new THREE.BufferGeometry().setFromPoints([bowPts[0],bowPts[0].clone().lerp(bowPts[12],.5),bowPts[12]]);bow2.add(new THREE.Line(string2,new THREE.LineBasicMaterial({color:0xf5e6c8})));
 const nock2=new THREE.Mesh(nock.geometry,ARROW_M.gem);nock2.visible=false;bow2.add(nock2);const flyA=new THREE.Mesh(nock.geometry,ARROW_M.gem);flyA.visible=false;scene.add(flyA);
 const PK={ik:null,fly:0,shot:false,wasRel:false},PICK_M=ARROW_M.gem;

@@ -39,6 +39,10 @@ ringFx(px+Math.sin(fa)*.9,pz+Math.cos(fa)*.9,0xffffff,.3,2,.35,.9);
   // archer
   if(!on){nock2.visible=false;flyA.visible=false;const p=string2.attributes.position;p.setXYZ(1,0,bowPts[0].y,0);p.needsUpdate=true;PK.ik=null;return}
   const u=previewTime??G.ppU??tt%2.4,draw=u<.3?0:u<1.1?ease((u-.3)/.8):u<1.6?1:0,rel=u>=1.6;
+  // same fix as the in-run bow: arms reach out in front so the drawing hand and string clear the torso; the limbs flex with the draw
+  aR.position.copy(arm2Home.r);aL.position.copy(arm2Home.l);{const rc=Math.min(1,.45+draw*.55)*(rel?.6:1);aR.position.z+=.5*rc;aL.position.z+=.5*rc;aR.position.x-=.22*rc*sg}
+  {const fl=rel?0:draw;for(let i=0;i<limb2Pos.count;i++){const k=i*3,z=limb2Rest[k+2],bd=Math.pow(Math.min(1,Math.abs(z)/.58),2);limb2Pos.array[k+1]=limb2Rest[k+1]+fl*.19*bd}limb2Pos.needsUpdate=true;
+    const sp0=string2.attributes.position;sp0.setXYZ(0,bowPts[0].x,bowPts[0].y+fl*.19,bowPts[0].z);sp0.setXYZ(2,bowPts[12].x,bowPts[12].y+fl*.19,bowPts[12].z)}
   aL.rotation.set(-1.5,0,0);eL.rotation.set(0,0,0);spine.rotation.y=.35*sg;neck.rotation.y=-.3*sg;
   // archer footwork: wide split stance, front knee soft, back knee loaded; sinks and leans back on the draw, little hop forward on the release
   {const B=[[0,[0,0,0,0,0,0,0,0,0,.35,0]],[.3,[.15,.1,-.3,.3,.3,.45,.22,0,.02,.35,0]],[1.1,[.3,.18,-.35,.35,.35,.7,.26,0,-.14,.35,0]],[1.6,[.3,.18,-.35,.35,.35,.7,.26,0,-.14,.35,0]],

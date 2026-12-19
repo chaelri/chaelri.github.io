@@ -1220,7 +1220,7 @@ function stats() {
   const gl = k => (st.geminiLimits || []).find(l => l.kind === k);
   let h = "";
   if (agent === "gemini") {
-    h += card(AG_SVG.gemini, "Gemini Helium", row("5h", gl("session"), 0, "#8AB4FF") + row("Week", gl("weekly_all"), 1, "#8AB4FF"), "gem-hydrogen");
+    h += card(AG_SVG.gemini, "Gemini Helium", row("5h", gl("session"), 0, "#8AB4FF") + row("Week", gl("weekly_all"), 1, "#8AB4FF"), "gem-helium");
     h += card(gemSonnetSVG(16), "Claude Sonnet 5.5", row("5h", gl("session2"), 0, "#D97857") + row("Week", gl("weekly2"), 1, "#D97857"), "gem-sonnet");
   } else {
     const ls = ((agent === "codex" ? st.codexLimits : st.limits) || []).slice(0, 2);
@@ -1414,7 +1414,7 @@ const AG = {claude: {name: "Claude", sub: "Claude Code", col: "#D97857"}, codex:
 const AGENTS = ["claude", "codex", "gemini"];
 let agent = AGENTS.includes(localStorage.agent) ? localStorage.agent : "claude";
 const chatAgent = c => c.agent || (c.codex ? "codex" : "claude");
-const GEM = {hydrogen: "gemini-helium-medium", sonnet: "claude-sonnet-5-5-medium"};
+const GEM = {helium: "gemini-helium-medium", sonnet: "claude-sonnet-5-5-medium"};
 function syncActs() {
   const A = AG[agent], st = box.state;
   if (agent === "codex" && st?.codexModel) A.sub = st.codexModel; if (agent === "gemini" && st?.geminiModel) A.sub = st.geminiModel;
@@ -1448,7 +1448,7 @@ $("agentDd").onclick = e => { const b = e.target.closest("[data-ag]"); if (!b) r
 document.addEventListener("click", e => { if (!e.target.closest(".agentWrap")) toggleAgentDd(false); });
 function startChat(m) {
   if (m === "claude") { expectChat(); send("new"); return; }
-  expectChat(); send("codexNew", m === "codex" ? {agent: "codex"} : {agent: "gemini", model: m === "gem-sonnet" ? GEM.sonnet : GEM.hydrogen});
+  expectChat(); send("codexNew", m === "codex" ? {agent: "codex"} : {agent: "gemini", model: m === "gem-sonnet" ? GEM.sonnet : GEM.helium});
 }
 $("stats").onclick = e => { const b = e.target.closest("[data-new]"); if (b && !b.disabled) startChat(b.dataset.new); };
 let sleepArmed = 0;
