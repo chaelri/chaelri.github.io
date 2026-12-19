@@ -6958,23 +6958,15 @@ final class Remote: NSObject, URLSessionDataDelegate {
 
     // MARK: Keychain
     // Kept in a private file (0600 in a 0700 folder), like an ssh key. The keychain asked for the password
-    // again after every rebuild, because "Always Allow" is tied to the exact binary. An old keychain copy is
-    // read once and moved over.
+    // again after every rebuild, because "Always Allow" is tied to the exact binary. The island never touches the keychain.
     static let secrets = blingDir + "/secrets"
     static func keychain(_ account: String = "pairing") -> Data? {
         let file = secrets + "/remote-\(account)"
         if let data = FileManager.default.contents(atPath: file) { return data }
-        var out: AnyObject?
-        let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "island-remote",
-                                    kSecAttrAccount as String: account, kSecReturnData as String: true]
-        guard SecItemCopyMatching(query as CFDictionary, &out) == errSecSuccess, let data = out as? Data else { return nil }
-        save(data, file)
-        return data
+        return nil
     }
     static func keychain(set data: Data?, _ account: String = "pairing") {
         let file = secrets + "/remote-\(account)"
-        SecItemDelete([kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "island-remote",
-                       kSecAttrAccount as String: account] as CFDictionary)
         if let data = data { save(data, file) } else { try? FileManager.default.removeItem(atPath: file) }
     }
     static func save(_ data: Data, _ file: String) {
