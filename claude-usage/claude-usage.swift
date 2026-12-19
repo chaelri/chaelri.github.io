@@ -110,32 +110,6 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    // MARK: - auth
-
-    /// Claude Code keeps its OAuth credential in the login keychain and rotates
-    /// it, so re-read every time rather than caching a token that goes stale.
-    private func accessToken() -> String? {
-        let task = Process()
-        task.executableURL = URL(fileURLWithPath: "/usr/bin/security")
-        task.arguments = ["find-generic-password", "-s", KEYCHAIN_SERVICE, "-w"]
-        let pipe = Pipe()
-        task.standardOutput = pipe
-        task.standardError = Pipe()
-        do { try task.run() } catch { return nil }
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        task.waitUntilExit()
-        guard task.terminationStatus == 0,
-              let raw = String(data: data, encoding: .utf8)?
-                  .trimmingCharacters(in: .whitespacesAndNewlines),
-              let blob = raw.data(using: .utf8),
-              let json = try? JSONSerialization.jsonObject(with: blob) as? [String: Any]
-        else { return nil }
-
-        if let oauth = json["claudeAiOauth"] as? [String: Any],
-           let token = oauth["accessToken"] as? String { return token }
-        return json["accessToken"] as? String
-    }
-
     // MARK: - fetching
 
     /// Cursor has no plan %, so the menu shows what sessions on this Mac have used.
@@ -194,43 +168,26 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func refresh() {
         refreshCursor()
         guard !loading else { return }
-        guard let token = accessToken() else {
-            errorText = "No Claude Code login found in the keychain."
+        // No keychain: the Claude Code statusLine hook (statusline.py) writes ~/bling/usage.json,
+        // so macOS never asks for a password after Claude Code rotates its token.
+        let file = NSHomeDirectory() + "/bling/usage.json"
+        guard let data = FileManager.default.contents(atPath: file),
+              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let rows = root["limits"] as? [[String: Any]], !rows.isEmpty else {
+            errorText = "No usage yet. Start a Claude Code session."
             limits = []
             render()
             return
         }
-        loading = true
+        limits = rows.compactMap { row in
+            guard let label = row["label"] as? String, let percent = (row["percent"] as? NSNumber)?.doubleValue else { return nil }
+            let reset = (row["resetsAt"] as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue / 1000) }
+            return Limit(label: label, percent: Int(percent.rounded()), resetsAt: reset, isSession: (row["kind"] as? String) == "session")
+        }
+        errorText = nil
+        lastUpdate = (root["at"] as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue / 1000) } ?? Date()
+        noteSession()
         render()
-
-        var request = URLRequest(url: URL(string: USAGE_URL)!)
-        request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
-        request.setValue("oauth-2025-04-20", forHTTPHeaderField: "anthropic-beta")
-        request.timeoutInterval = 15
-        request.cachePolicy = .reloadIgnoringLocalCacheData
-
-        URLSession.shared.dataTask(with: request) { [weak self] data, response, error in
-            DispatchQueue.main.async {
-                guard let self = self else { return }
-                self.loading = false
-                let code = (response as? HTTPURLResponse)?.statusCode ?? 0
-                if let error = error {
-                    self.errorText = "Network: " + error.localizedDescription
-                } else if code == 401 || code == 403 {
-                    self.errorText = "Login expired — run `claude` once to refresh it."
-                } else if !(200..<300).contains(code) {
-                    self.errorText = "Usage API returned HTTP \(code)."
-                } else if let data = data, let parsed = self.parse(data) {
-                    self.limits = parsed
-                    self.errorText = nil
-                    self.lastUpdate = Date()
-                    self.noteSession()
-                } else {
-                    self.errorText = "Couldn't read the usage response."
-                }
-                self.render()
-            }
-        }.resume()
     }
 
     private func parse(_ data: Data) -> [Limit]? {

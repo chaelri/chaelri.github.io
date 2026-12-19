@@ -32,10 +32,17 @@ def local_sessions():
 
 
 def fetch(start, end):
-    token = subprocess.run(['/usr/bin/security', 'find-generic-password', '-s', 'cursor-access-token', '-w'],
-                           capture_output=True, text=True, timeout=10).stdout.strip()
+    # Cursor's own login file: plain sqlite, so macOS never asks for the keychain password.
+    token = ''
+    try:
+        db = sqlite3.connect('file:' + HOME + '/Library/Application Support/Cursor/User/globalStorage/state.vscdb?mode=ro', uri=True)
+        row = db.execute("select value from ItemTable where key='cursorAuth/accessToken'").fetchone()
+        token = (row[0] if row else '').strip()
+        db.close()
+    except sqlite3.Error:
+        pass
     if not token:
-        raise RuntimeError('Not logged in: run agent login')
+        raise RuntimeError('Not logged in to Cursor')
     events = []
     for page in range(1, MAX_PAGES + 1):
         body = {'startDate': str(start), 'endDate': str(end), 'page': page, 'pageSize': PAGE}

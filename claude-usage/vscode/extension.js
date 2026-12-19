@@ -1185,6 +1185,21 @@ async function fetchUsage() {
     state.loading = true;
     render();
     try {
+        if (process.platform === 'darwin') {
+            // No keychain: statusline.py (Claude Code statusLine hook) writes ~/bling/usage.json.
+            let file;
+            try { file = JSON.parse(fs.readFileSync(path.join(os.homedir(), 'bling', 'usage.json'), 'utf8')); } catch (_) { file = null; }
+            if (!file || !Array.isArray(file.limits) || !file.limits.length) throw new Error('No usage yet. Start a Claude Code session.');
+            state.limits = file.limits.map((l) => ({
+                kind: l.kind === 'weekly_model' ? 'weekly_scoped' : l.kind,
+                percent: l.percent,
+                resets_at: l.resetsAt ? new Date(l.resetsAt).toISOString() : null,
+                scope: l.kind === 'weekly_model' ? { model: { display_name: String(l.label).replace('Weekly · ', '') } } : undefined,
+            })).filter((limit) => !isFable(limit));
+            state.error = null;
+            state.updatedAt = file.at || Date.now();
+            return;
+        }
         const token = await accessToken();
         if (!token) throw new Error('No Claude Code login found — run `claude` once');
         const data = await getUsage(token);

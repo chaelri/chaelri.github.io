@@ -62,9 +62,7 @@ PLISTEOF
     launchctl bootstrap "gui/$(id -u)" "$PLIST"
     echo "→ running. Look for a percentage in your menu bar."
     echo
-    echo "   The FIRST refresh will pop a keychain prompt:"
-    echo "     \"claude-usage wants to use your confidential information\""
-    echo "   Click ALWAYS ALLOW, or the percentage stays as a dash."
+    echo "   No keychain: it reads ~/bling/usage.json, written by statusline.py (Claude Code statusLine hook)."
     echo "   log: $LOG"
     ;;
 
