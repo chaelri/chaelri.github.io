@@ -26,7 +26,7 @@ const player = (pid) => players.find((p) => p.pid === pid);
 // ---------------- network ----------------
 let ws = null;
 function connect() {
-  ws = new WebSocket(`ws://${location.host}/ws?role=board`);
+  ws = new WebSocket(`ws://${location.host}/ws?role=board${location.pathname.startsWith("/tv") ? "&tv=1" : ""}`);
   ws.onmessage = (e) => onServer(JSON.parse(e.data));
   ws.onclose = () => { $("offline").style.display = "block"; setTimeout(connect, 1000); };
   ws.onopen = () => ($("offline").style.display = "none");

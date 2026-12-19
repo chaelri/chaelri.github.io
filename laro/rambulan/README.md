@@ -6,6 +6,8 @@ Offline island brawl for 2 to 4 players. Everyone shares ONE screen on the Mac (
 python3 laro/rambulan/server.py
 ```
 
+**iPad as the screen:** open `http://<mac-ip>:8830/tv` in Safari on the same WiFi/hotspot (the server prints the exact link). Phones still join by QR.
+
 Or double-click **Laro.command** on the Desktop and pick Rambulan.
 
 Needs the `karera/` folder next to it: three.js, the glTF loader and the critter models are served from there.

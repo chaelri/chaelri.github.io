@@ -274,6 +274,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/net":
             ips = [{"label": l, "ip": i} for l, i in local_ips()]
             return self.send(200, json.dumps({"http": PORTS.get("http"), "https": PORTS.get("https"), "ips": ips}), "application/json")
+        if path in ("/tv", "/tv/"):
+            return self.static("index.html")  # iPad / any device on the LAN as the shared screen
         if path == "/" or path == "/index.html":
             if not self.is_local():
                 self.send_response(302)
@@ -303,7 +305,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(400, "websocket only")
         role = q.get("role", ["phone"])[0]
         pid = q.get("pid", [""])[0][:40]
-        if role == "board" and not self.is_local():
+        if role == "board" and not self.is_local() and not q.get("tv"):
             return self.send(403, "board is local only")
         if role != "board" and not pid:
             return self.send(400, "pid needed")
@@ -411,6 +413,8 @@ def main():
     for label, ip in local_ips() or [("no network", "join the WiFi first")]:
         print(f"  phones ({label:14}) http://{ip}:{port}/p")
     print(f"  board                  http://localhost:{port}/")
+    for label, ip in local_ips():
+        print(f"  iPad as the screen     http://{ip}:{port}/tv   ({label})")
     print("  Ctrl-C to stop\n", flush=True)
     if not ARGS.no_open:
         subprocess.Popen(["/usr/bin/open", f"http://localhost:{port}/"])
