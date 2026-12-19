@@ -656,10 +656,13 @@ func freshenUsage() {
 enum AgyCLI {
     static let executable = ["/opt/homebrew/bin/agy", "/usr/local/bin/agy", NSHomeDirectory() + "/.local/bin/agy"]
         .first(where: FileManager.default.isExecutableFile(atPath:))
-    static let choices = [("gemini-4-hydrogen-medium", "Gemini 4 Hydrogen · Medium"),
+    static let choices = [("gemini-helium-medium", "Gemini Helium · Medium"),
                           ("claude-sonnet-5-5-medium", "Claude Sonnet 5.5 · Medium")]
     static let preference = "islandAgyModel"
-    static var model: String { UserDefaults.standard.string(forKey: preference) ?? choices[0].0 }
+    static var model: String {
+        let saved = UserDefaults.standard.string(forKey: preference)
+        return saved.flatMap { id in choices.contains { $0.0 == id } ? id : nil } ?? choices[0].0
+    }
     static var modelLabel: String { choices.first { $0.0 == model }?.1 ?? choices[0].1 }
     static var isClaude: Bool { model.hasPrefix("claude") }
     static let tint = Color(red: 0.54, green: 0.71, blue: 1)
@@ -3085,7 +3088,7 @@ struct Sidebar: View {
                     let week = g.first { $0.kind == (i == 0 ? "weekly_all" : "weekly2") }
                     let rowTint = i == 0 ? tint : claudeOrange
                     statusHeader(logo: i == 0 ? geminiLogo() : agentLogo(codex: false),
-                                 title: i == 0 ? "Gemini 4 Hydrogen" : "Claude Sonnet 5.5",
+                                 title: i == 0 ? "Gemini Helium" : "Claude Sonnet 5.5",
                                  color: rowTint, tint: tint, sonnet: i == 1) {
                         UserDefaults.standard.set(choice.0, forKey: AgyCLI.preference)
                         model.geminiClaudeShown = i == 1
@@ -4899,11 +4902,11 @@ struct CodingView: View {
                 model.selectProvider(1)
                 newChat()
             }
-            drawerCard(title: "Gemini 4 Hydrogen", logo: geminiLogo(), tint: AgyCLI.tint,
+            drawerCard(title: "Gemini Helium", logo: geminiLogo(), tint: AgyCLI.tint,
                        five: gem.first { $0.kind == "session" },
                        week: gem.first { $0.kind == "weekly_all" }) {
                 model.shut = true
-                UserDefaults.standard.set("gemini-4-hydrogen-medium", forKey: AgyCLI.preference)
+                UserDefaults.standard.set("gemini-helium-medium", forKey: AgyCLI.preference)
                 model.geminiClaudeShown = false
                 model.selectProvider(2)
                 newChat()
@@ -5936,7 +5939,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let waitingPicker = tlw != nil && tlw?.keep == false
             let gemini = ext.provider == 2
             let isSonnet = gemini && (ext.modelId?.hasPrefix("claude") == true)
-            let who = gemini ? (isSonnet ? "Claude Sonnet" : "Gemini Hydrogen") : "Codex"
+            let who = gemini ? (isSonnet ? "Claude Sonnet" : "Gemini Helium") : "Codex"
             let busy = model.externalStarted[s.id] != nil && (gemini || !waitingPicker)
             let jobs = model.externalShells[s.id] ?? []
             return ["id": s.id, "name": codexName(ext), "state": busy ? "working" : waitingPicker ? "waiting" : "idle",
@@ -6171,7 +6174,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         let session = Viewing(id: id, name: pick.title, folder: pick.folder, pids: [], transcript: pick.preview, codex: true)
         let msgs = p == 2 ? geminiHistory(pick.preview) : codexHistory(pick.preview)
-        let modelId = p == 2 ? (pick.sonnet ? "claude-sonnet-5-5-medium" : "gemini-4-hydrogen-medium") : nil
+        let modelId = p == 2 ? (pick.sonnet ? "claude-sonnet-5-5-medium" : "gemini-helium-medium") : nil
         model.externalChats.append(Coding.ExternalChat(provider: p, chat: session, messages: msgs, queue: [], thread: id, modelId: modelId))
         model.activeExternalId = session.id
         model.saveCodex()
