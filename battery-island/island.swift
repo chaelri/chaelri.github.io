@@ -3592,6 +3592,16 @@ final class Area: NSTextView {
         if widthChanged { onWidthChange() }
     }
 
+    // One-line text is 1px taller than the 34pt box, so every click scrolled the box by that pixel and the text jumped.
+    // Only scroll when the text really overflows the visible area.
+    override func scrollRangeToVisible(_ range: NSRange) {
+        guard let clip = enclosingScrollView?.contentView, frame.height > clip.bounds.height + 4 else {
+            enclosingScrollView?.contentView.scroll(to: .zero)
+            return
+        }
+        super.scrollRangeToVisible(range)
+    }
+
     override func keyDown(with event: NSEvent) {
         if event.modifierFlags.contains(.control) && event.charactersIgnoringModifiers == "v" { paste(nil); return }
         if event.modifierFlags.contains(.control) && event.charactersIgnoringModifiers == "c" { onSkip(); return }
