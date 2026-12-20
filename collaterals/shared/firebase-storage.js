@@ -2,7 +2,7 @@
 // (template backgrounds, custom monograms, etc.) to a shared bucket so both
 // Charlie and Karla can see the same files across devices.
 //
-// Project: test-database-55379 (bucket: test-database-55379.firebasestorage.app).
+// Project: chaelri-hub-2612 (bucket: chaelri-hub-2612.firebasestorage.app).
 // Path:    collaterals/<key>/<random-name>.<ext>
 // Rules:   open read/write (same risk profile as weddingbar's storage).
 //

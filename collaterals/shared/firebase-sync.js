@@ -3,7 +3,7 @@
 // path so settings (positions, locks, configs) sync across devices and
 // between Charlie + Karla.
 //
-// Project: test-database-55379 (same as weddingbar/, autoclicker/, aircon/).
+// Project: chaelri-hub-2612 (same as weddingbar/, autoclicker/, aircon/).
 // Path:    /collaterals/<templateId>  → JSON state
 // Path:    /collaterals/_global       → reserved for cross-template settings
 //
@@ -23,13 +23,13 @@ import {
 } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-database.js";
 
 const firebaseConfig = {
-  apiKey: "AIzaSyB8ahT56WbEUaGAymsRNNA-DrfZnUnWIwk",
-  authDomain: "test-database-55379.firebaseapp.com",
-  databaseURL: "https://test-database-55379-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId: "test-database-55379",
-  storageBucket: "test-database-55379.firebasestorage.app",
-  messagingSenderId: "933688602756",
-  appId: "1:933688602756:web:392a3a4ce040cb9d4452d1",
+  apiKey: "AIzaSyB1HXxCj1074MQG3EidwlVCLL0hu_efia4",
+  authDomain: "chaelri-hub-2612.firebaseapp.com",
+  databaseURL: "https://chaelri-hub-2612-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "chaelri-hub-2612",
+  storageBucket: "chaelri-hub-2612.firebasestorage.app",
+  messagingSenderId: "368435613492",
+  appId: "1:368435613492:web:014bc9781fafedd7c99f61",
   measurementId: "G-1LSTC0N3NJ",
 };
 

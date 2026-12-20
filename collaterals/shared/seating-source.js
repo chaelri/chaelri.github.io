@@ -1,5 +1,5 @@
 // Pulls the live seating layout from the wedding invitation Firebase project
-// (charlie-karla-wedding, NOT test-database-55379) and composes a name-card
+// (charlie-karla-wedding, NOT chaelri-hub-2612) and composes a name-card
 // batch string: "Guest Name | TABLE LABEL", one per line.
 //
 // Reads three RTDB paths:
@@ -28,7 +28,7 @@ let _db = null;
 function ensureDb() {
   if (_db) return _db;
   // Named app so it doesn't collide with the collaterals Firebase project
-  // (test-database-55379) initialized in shared/firebase-sync.js.
+  // (chaelri-hub-2612) initialized in shared/firebase-sync.js.
   const app = initializeApp(WEDDING_CONFIG, "wedding-readonly");
   _db = getDatabase(app);
   return _db;

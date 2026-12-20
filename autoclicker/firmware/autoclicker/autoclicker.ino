@@ -108,12 +108,12 @@ const unsigned long WIFI_CONNECT_TIMEOUT_MS = 15000;  // 15 s before falling to 
 //                          writes here AFTER every action so any subscriber
 //                          (phone remote, dashboards) sees the truth in real
 //                          time, regardless of which platform triggered it.
-const char* FB_HOST   = "test-database-55379-default-rtdb.asia-southeast1.firebasedatabase.app";
+const char* FB_HOST   = "chaelri-hub-2612-default-rtdb.asia-southeast1.firebasedatabase.app";
 const char* DB_URL =
-  "https://test-database-55379-default-rtdb.asia-southeast1.firebasedatabase.app"
+  "https://chaelri-hub-2612-default-rtdb.asia-southeast1.firebasedatabase.app"
   "/autoclicker/command.json";
 const char* STATE_URL =
-  "https://test-database-55379-default-rtdb.asia-southeast1.firebasedatabase.app"
+  "https://chaelri-hub-2612-default-rtdb.asia-southeast1.firebasedatabase.app"
   "/autoclicker/state.json";
 
 // --- Realtime command stream -------------------------------------------------

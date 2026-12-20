@@ -20,7 +20,7 @@
 //   red    (VCC)    -> ESP32 5V
 //   yellow (signal) -> ESP32 GPIO3
 //
-// RTDB paths (shared project test-database-55379):
+// RTDB paths (shared project chaelri-hub-2612):
 //   /servo/command — phone writes "click" (or press/release/toggle); firmware
 //                    acts on it and clears it back to "".
 //   /servo/state   — firmware echoes latched state (true/false) after each act.
@@ -38,11 +38,11 @@
 WiFiMulti wifiMulti;
 
 // --- Firebase RTDB -----------------------------------------------------------
-const char* FB_HOST = "test-database-55379-default-rtdb.asia-southeast1.firebasedatabase.app";
+const char* FB_HOST = "chaelri-hub-2612-default-rtdb.asia-southeast1.firebasedatabase.app";
 const char* STREAM_PATH = "/servo/command.json";
-const char* CMD_URL   = "https://test-database-55379-default-rtdb.asia-southeast1.firebasedatabase.app/servo/command.json";
-const char* STATE_URL = "https://test-database-55379-default-rtdb.asia-southeast1.firebasedatabase.app/servo/state.json";
-const char* AUTO_URL  = "https://test-database-55379-default-rtdb.asia-southeast1.firebasedatabase.app/servo/auto.json";
+const char* CMD_URL   = "https://chaelri-hub-2612-default-rtdb.asia-southeast1.firebasedatabase.app/servo/command.json";
+const char* STATE_URL = "https://chaelri-hub-2612-default-rtdb.asia-southeast1.firebasedatabase.app/servo/state.json";
+const char* AUTO_URL  = "https://chaelri-hub-2612-default-rtdb.asia-southeast1.firebasedatabase.app/servo/auto.json";
 
 // --- Auto mode ---------------------------------------------------------------
 // While /servo/auto is true, the firmware fires a click every AUTO_INTERVAL_MS.

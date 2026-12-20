@@ -33,7 +33,7 @@ weekly() {
 [ -f "$out" ] && { weekly; exit 0; }
 token=$(gcloud auth print-access-token) || fail "gcloud login expired. Run: gcloud auth login"
 curl -sf -m 300 -H "Authorization: Bearer $token" -o "$tmp" \
-  "https://test-database-55379-default-rtdb.asia-southeast1.firebasedatabase.app/.json" || fail "download failed"
+  "https://chaelri-hub-2612-default-rtdb.asia-southeast1.firebasedatabase.app/.json" || fail "download failed"
 python3 -I -c 'import json,sys; sys.exit(0 if json.load(open(sys.argv[1])).get("money_joint_v1") else 1)' "$tmp" || fail "money data is missing from the download"
 gzip -c "$tmp" > "$out" && rm -f "$tmp"
 echo "$(date) saved $out"

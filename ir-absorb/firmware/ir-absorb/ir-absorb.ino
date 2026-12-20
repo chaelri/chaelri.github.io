@@ -40,7 +40,7 @@ WiFiMulti wifiMulti;
 
 // --- Firebase ---------------------------------------------------------------
 const String DB_BASE =
-  "https://test-database-55379-default-rtdb.asia-southeast1.firebasedatabase.app";
+  "https://chaelri-hub-2612-default-rtdb.asia-southeast1.firebasedatabase.app";
 
 // --- IR receiver ------------------------------------------------------------
 const uint16_t kCaptureBufferSize = 1024;

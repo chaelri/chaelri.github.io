@@ -27,10 +27,10 @@ export const SESSIONS = [
 ];
 
 export const FIREBASE = {
-  apiKey: "AIzaSyB8ahT56WbEUaGAymsRNNA-DrfZnUnWIwk",
-  authDomain: "test-database-55379.firebaseapp.com",
-  databaseURL: "https://test-database-55379-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId: "test-database-55379",
+  apiKey: "AIzaSyB1HXxCj1074MQG3EidwlVCLL0hu_efia4",
+  authDomain: "chaelri-hub-2612.firebaseapp.com",
+  databaseURL: "https://chaelri-hub-2612-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "chaelri-hub-2612",
 };
 export const DBURL = FIREBASE.databaseURL;
 export const ROOT = "multiply2026/notes";

@@ -55,10 +55,10 @@ const unsigned long WIFI_CONNECT_TIMEOUT_MS = 15000;
 
 // --- Firebase RTDB -----------------------------------------------------------
 const char* DB_URL =
-  "https://test-database-55379-default-rtdb.asia-southeast1.firebasedatabase.app"
+  "https://chaelri-hub-2612-default-rtdb.asia-southeast1.firebasedatabase.app"
   "/aircon/command.json";
 const char* STATE_URL =
-  "https://test-database-55379-default-rtdb.asia-southeast1.firebasedatabase.app"
+  "https://chaelri-hub-2612-default-rtdb.asia-southeast1.firebasedatabase.app"
   "/aircon/state.json";
 
 // --- Pins / timing -----------------------------------------------------------

@@ -2,11 +2,11 @@
 // tweak without reading the rest of the app lives here.
 
 export const FIREBASE_CONFIG = {
-  apiKey: "AIzaSyB8ahT56WbEUaGAymsRNNA-DrfZnUnWIwk",
-  authDomain: "test-database-55379.firebaseapp.com",
+  apiKey: "AIzaSyB1HXxCj1074MQG3EidwlVCLL0hu_efia4",
+  authDomain: "chaelri-hub-2612.firebaseapp.com",
   databaseURL:
-    "https://test-database-55379-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId: "test-database-55379",
+    "https://chaelri-hub-2612-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "chaelri-hub-2612",
 };
 
 // Same Cloud Run proxy every other app in this repo talks to.

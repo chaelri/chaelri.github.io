@@ -141,7 +141,7 @@ export async function getAsset(key) {
   } catch (e) {
     console.warn(
       "getAsset: CORS fetch failed — using download URL for display only. " +
-      "Run `gsutil cors set cors.json gs://test-database-55379.firebasestorage.app` " +
+      "Run `gsutil cors set cors.json gs://chaelri-hub-2612.firebasestorage.app` " +
       "to enable cross-device export.",
       key, e,
     );

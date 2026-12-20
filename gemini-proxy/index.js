@@ -258,7 +258,7 @@ const DRIVE_OWNERS = ["charliecayno@gmail.com", "kasromantico@gmail.com"];
 async function requireOwner(req, res, next) {
   const idToken = (req.get("authorization") || "").replace(/^Bearer /, "");
   try {
-    const r = idToken && await fetch("https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=AIzaSyB8ahT56WbEUaGAymsRNNA-DrfZnUnWIwk", {
+    const r = idToken && await fetch("https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=AIzaSyB1HXxCj1074MQG3EidwlVCLL0hu_efia4", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ idToken }),
@@ -691,7 +691,7 @@ app.post("/kain-notify", async (req, res) => {
 // means off or asleep, so the click goes through. Failing safe = skip: an
 // unreadable lastSeen never clicks, because clicking a running PC loses work
 // and a skipped morning only means pressing the button by hand.
-const SERVO_DB = "https://test-database-55379-default-rtdb.asia-southeast1.firebasedatabase.app/servo";
+const SERVO_DB = "https://chaelri-hub-2612-default-rtdb.asia-southeast1.firebasedatabase.app/servo";
 const SERVO_FRESH_MS = 6 * 60 * 1000;
 
 function servoManilaTime(ms) {

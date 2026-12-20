@@ -7,7 +7,7 @@
 # (though it is harmless to: .\heartbeat.ps1 -Via test).
 param([string]$Via = "repeat")
 
-$uri  = "https://test-database-55379-default-rtdb.asia-southeast1.firebasedatabase.app/servo/pc.json?print=silent"
+$uri  = "https://chaelri-hub-2612-default-rtdb.asia-southeast1.firebasedatabase.app/servo/pc.json?print=silent"
 $body = @{ lastSeen = @{ ".sv" = "timestamp" }; via = $Via } | ConvertTo-Json -Compress
 
 # At boot the network can take a while to come up, so keep trying for ~2 min.

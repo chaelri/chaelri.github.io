@@ -824,10 +824,10 @@ const char* AP_PASS = "aircon24";
 const unsigned long WIFI_CONNECT_TIMEOUT_MS = 15000;
 
 const char* DB_URL =
-  "https://test-database-55379-default-rtdb.asia-southeast1.firebasedatabase.app"
+  "https://chaelri-hub-2612-default-rtdb.asia-southeast1.firebasedatabase.app"
   "/aircon/command.json";
 const char* STATE_URL =
-  "https://test-database-55379-default-rtdb.asia-southeast1.firebasedatabase.app"
+  "https://chaelri-hub-2612-default-rtdb.asia-southeast1.firebasedatabase.app"
   "/aircon/state.json";
 
 const int IR_LED_PIN = 3;     // GPIO3 → 100Ω resistor → IR LED anode
@@ -970,10 +970,10 @@ void loop() {
     import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.7.0/firebase-auth.js";
 
     const app = initializeApp({
-      apiKey: "AIzaSyB8ahT56WbEUaGAymsRNNA-DrfZnUnWIwk",
-      authDomain: "test-database-55379.firebaseapp.com",
-      databaseURL: "https://test-database-55379-default-rtdb.asia-southeast1.firebasedatabase.app",
-      projectId: "test-database-55379"
+      apiKey: "AIzaSyB1HXxCj1074MQG3EidwlVCLL0hu_efia4",
+      authDomain: "chaelri-hub-2612.firebaseapp.com",
+      databaseURL: "https://chaelri-hub-2612-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "chaelri-hub-2612"
     });
     const db = getDatabase(app);
     signInAnonymously(getAuth(app));
@@ -1007,7 +1007,7 @@ void loop() {
         <div class="flex items-center gap-3">
           <span class="material-symbols-outlined text-amber-300">key</span>
           <div>
-            <div class="text-white font-medium">Firebase config <span class="text-slate-500 font-normal">— project: test-database-55379</span></div>
+            <div class="text-white font-medium">Firebase config <span class="text-slate-500 font-normal">— project: chaelri-hub-2612</span></div>
             <div class="text-xs text-slate-500">RTDB region: asia-southeast1 · path: /aircon</div>
           </div>
         </div>
@@ -1016,7 +1016,7 @@ void loop() {
       <div class="px-5 pb-5">
         <pre class="code" data-lang="js" id="codeFirebase">// Firebase — shared with autoclicker, weddingbar, echoes, etc.
 //
-// Project : test-database-55379  ·  asia-southeast1
+// Project : chaelri-hub-2612  ·  asia-southeast1
 // Paths   : /aircon/command  ← phone writes desired state
 //           /aircon/state    ← ESP32 mirrors current state
 // Auth    : anonymous (enabled)

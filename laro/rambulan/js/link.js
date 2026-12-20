@@ -10,7 +10,7 @@
 // Public path rambulan_rooms/<room>: offers/<pid>, answers/<pid>, up/<pid>, down/<pid>.
 // Nothing secret lives there (session descriptions + game inputs); rooms are random.
 
-const DB = "https://test-database-55379-default-rtdb.asia-southeast1.firebasedatabase.app/rambulan_rooms";
+const DB = "https://chaelri-hub-2612-default-rtdb.asia-southeast1.firebasedatabase.app/rambulan_rooms";
 const ICE = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] };
 const RELAY_AFTER = 6000;
 const ICE_WAIT = 2500;

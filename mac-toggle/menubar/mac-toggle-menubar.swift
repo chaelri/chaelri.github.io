@@ -14,7 +14,7 @@
 
 import Cocoa
 
-let DB = "https://test-database-55379-default-rtdb.asia-southeast1.firebasedatabase.app"
+let DB = "https://chaelri-hub-2612-default-rtdb.asia-southeast1.firebasedatabase.app"
 let REMOTE_URL = "https://chaelri.github.io/mac-toggle/"
 let POLL_SECONDS = 5.0
 let STATE_POLL_SECONDS = 20.0   // how often we ask the daemon how the nudge is doing

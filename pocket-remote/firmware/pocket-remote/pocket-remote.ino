@@ -56,10 +56,10 @@ WiFiMulti wifiMulti;
 
 // --- Firebase RTDB endpoints -------------------------------------------------
 const char* CLICK_URL =
-  "https://test-database-55379-default-rtdb.asia-southeast1.firebasedatabase.app"
+  "https://chaelri-hub-2612-default-rtdb.asia-southeast1.firebasedatabase.app"
   "/autoclicker/command.json";
 const char* AC_URL =
-  "https://test-database-55379-default-rtdb.asia-southeast1.firebasedatabase.app"
+  "https://chaelri-hub-2612-default-rtdb.asia-southeast1.firebasedatabase.app"
   "/aircon/command.json";
 
 // --- OLED --------------------------------------------------------------------

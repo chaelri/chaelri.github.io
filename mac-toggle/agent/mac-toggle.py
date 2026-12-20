@@ -40,7 +40,7 @@ import urllib.request
 # Config
 # --------------------------------------------------------------------------- #
 
-DB_URL = "https://test-database-55379-default-rtdb.asia-southeast1.firebasedatabase.app"
+DB_URL = "https://chaelri-hub-2612-default-rtdb.asia-southeast1.firebasedatabase.app"
 ROOT = "mac-toggle"
 
 STREAM_TIMEOUT = 70        # s — RTDB sends keep-alive ~every 45 s; longer gap = dead socket

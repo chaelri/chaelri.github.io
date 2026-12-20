@@ -60,7 +60,7 @@ const unsigned long WIFI_CONNECT_TIMEOUT_MS = 15000;
 // HTTPClient. Cert validation is left off (no secrets here) by relying on the
 // HTTPClient's default insecure mode for https:// URLs without a CA.
 const char* STATE_URL =
-  "https://test-database-55379-default-rtdb.asia-southeast1.firebasedatabase.app"
+  "https://chaelri-hub-2612-default-rtdb.asia-southeast1.firebasedatabase.app"
   "/spinner/state.json";
 
 // --- OLED --------------------------------------------------------------------

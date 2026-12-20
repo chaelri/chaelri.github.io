@@ -54,11 +54,11 @@ WiFiMulti wifiMulti;
 WiFiUDP udp;
 
 // --- Firebase RTDB -----------------------------------------------------------
-const char* FB_HOST = "test-database-55379-default-rtdb.asia-southeast1.firebasedatabase.app";
+const char* FB_HOST = "chaelri-hub-2612-default-rtdb.asia-southeast1.firebasedatabase.app";
 const char* STREAM_PATH = "/servokarla/command.json";
-const char* CMD_URL   = "https://test-database-55379-default-rtdb.asia-southeast1.firebasedatabase.app/servokarla/command.json";
-const char* STATE_URL = "https://test-database-55379-default-rtdb.asia-southeast1.firebasedatabase.app/servokarla/state.json";
-const char* AUTO_URL  = "https://test-database-55379-default-rtdb.asia-southeast1.firebasedatabase.app/servokarla/auto.json";
+const char* CMD_URL   = "https://chaelri-hub-2612-default-rtdb.asia-southeast1.firebasedatabase.app/servokarla/command.json";
+const char* STATE_URL = "https://chaelri-hub-2612-default-rtdb.asia-southeast1.firebasedatabase.app/servokarla/state.json";
+const char* AUTO_URL  = "https://chaelri-hub-2612-default-rtdb.asia-southeast1.firebasedatabase.app/servokarla/auto.json";
 
 // --- Auto mode ---------------------------------------------------------------
 bool autoOn = false;

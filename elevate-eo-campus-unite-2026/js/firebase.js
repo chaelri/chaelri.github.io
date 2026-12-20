@@ -1,6 +1,6 @@
 // Shared Firebase init + auth helpers.
 // v9 modular SDK loaded direct from gstatic (same pattern as weddingbar/).
-// Project: test-database-55379 (asia-southeast1) — shared with autoclicker, aircon, tayo, echoes, weddingbar.
+// Project: chaelri-hub-2612 (asia-southeast1) — shared with autoclicker, aircon, tayo, echoes, weddingbar.
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-app.js";
 import {
@@ -11,14 +11,14 @@ import {
 } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-auth.js";
 
 const firebaseConfig = {
-  apiKey: "AIzaSyB8ahT56WbEUaGAymsRNNA-DrfZnUnWIwk",
-  authDomain: "test-database-55379.firebaseapp.com",
+  apiKey: "AIzaSyB1HXxCj1074MQG3EidwlVCLL0hu_efia4",
+  authDomain: "chaelri-hub-2612.firebaseapp.com",
   databaseURL:
-    "https://test-database-55379-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId: "test-database-55379",
-  storageBucket: "test-database-55379.firebasestorage.app",
-  messagingSenderId: "933688602756",
-  appId: "1:933688602756:web:392a3a4ce040cb9d4452d1",
+    "https://chaelri-hub-2612-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "chaelri-hub-2612",
+  storageBucket: "chaelri-hub-2612.firebasestorage.app",
+  messagingSenderId: "368435613492",
+  appId: "1:368435613492:web:014bc9781fafedd7c99f61",
 };
 
 // Named Firebase app so this site has its own isolated auth persistence slot.

@@ -7359,7 +7359,7 @@ enum AlwaysOn {
     static func toggle() { command("toggle") }
     // mac-toggle's root daemon runs it: "toggle", or "sleep" (Always On off, then sleep now).
     static func command(_ name: String) {
-        var r = URLRequest(url: URL(string: "https://test-database-55379-default-rtdb.asia-southeast1.firebasedatabase.app/mac-toggle/command.json")!)
+        var r = URLRequest(url: URL(string: "https://chaelri-hub-2612-default-rtdb.asia-southeast1.firebasedatabase.app/mac-toggle/command.json")!)
         r.httpMethod = "PUT"; r.httpBody = Data("\"\(name)\"".utf8); r.timeoutInterval = 10
         URLSession.shared.dataTask(with: r).resume()
     }

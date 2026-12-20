@@ -146,7 +146,7 @@ public static class ClickEngine
 
     // ---------- Servo ----------
 
-    const string ServoLastRun = "https://test-database-55379-default-rtdb.asia-southeast1.firebasedatabase.app/servo/lastRun.json";
+    const string ServoLastRun = "https://chaelri-hub-2612-default-rtdb.asia-southeast1.firebasedatabase.app/servo/lastRun.json";
 
     /// Null when the last 5:55 / 3:55 servo check (gemini-proxy /servo-poweron) pressed the
     /// power button because the PC wasn't seen on; otherwise why the shutdown must not happen.

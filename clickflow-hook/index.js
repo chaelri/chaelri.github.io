@@ -3,7 +3,7 @@
 // exists in this service's env (DISCORD_WEBHOOK_URL), never in the repo or a client.
 import http from 'node:http';
 
-const DB = 'https://test-database-55379-default-rtdb.asia-southeast1.firebasedatabase.app';
+const DB = 'https://chaelri-hub-2612-default-rtdb.asia-southeast1.firebasedatabase.app';
 const PATH = 'clickflow/messages';
 const WEBHOOK = process.env.DISCORD_WEBHOOK_URL;
 const MAX_BODY = 64 * 1024;

@@ -38,15 +38,15 @@ WiFiMulti wifiMulti;
 
 // --- Firebase RTDB endpoints ----------------------------------------------
 const char* CLICK_URL =
-  "https://test-database-55379-default-rtdb.asia-southeast1.firebasedatabase.app"
+  "https://chaelri-hub-2612-default-rtdb.asia-southeast1.firebasedatabase.app"
   "/autoclicker/command.json";
 const char* AC_URL =
-  "https://test-database-55379-default-rtdb.asia-southeast1.firebasedatabase.app"
+  "https://chaelri-hub-2612-default-rtdb.asia-southeast1.firebasedatabase.app"
   "/aircon/command.json";
 // Mood ping POSTs to .../tayo/moods/charlie.json -- RTDB auto-generates the
 // push-id child key so each mood gets its own entry in the feed.
 const char* MOOD_URL =
-  "https://test-database-55379-default-rtdb.asia-southeast1.firebasedatabase.app"
+  "https://chaelri-hub-2612-default-rtdb.asia-southeast1.firebasedatabase.app"
   "/tayo/moods/charlie.json";
 
 // --- OLED ------------------------------------------------------------------

@@ -19,11 +19,11 @@ import {
 
 const firebaseConfig = {
   apiKey: "AIzaSyBNPdSYJXuzvmdEHIeHGkbPmFnZxUq1lAg",
-  authDomain: "test-database-55379.firebaseapp.com",
+  authDomain: "chaelri-hub-2612.firebaseapp.com",
   databaseURL:
-    "https://test-database-55379-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId: "test-database-55379",
-  storageBucket: "test-database-55379.firebasestorage.app",
+    "https://chaelri-hub-2612-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "chaelri-hub-2612",
+  storageBucket: "chaelri-hub-2612.firebasestorage.app",
   messagingSenderId: "954582649260",
   appId: "1:954582649260:web:393fcc0fddafeb571f5209",
 };

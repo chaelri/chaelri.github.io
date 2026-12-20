@@ -1,5 +1,5 @@
 // Per-template state + cross-template completion tracker.
-// Firebase-backed (test-database-55379, same project as weddingbar/) with a
+// Firebase-backed (chaelri-hub-2612, same project as weddingbar/) with a
 // localStorage write-through so UI reads stay synchronous and the page works
 // offline. Calling code shouldn't have to await anything on the read path.
 

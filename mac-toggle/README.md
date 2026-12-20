@@ -234,7 +234,7 @@ to assemble — the agent reads the current setting and writes the opposite into
 `/desired`, so it runs through the same state machine as the web page.
 
 ```
-PUT  https://test-database-55379-default-rtdb.asia-southeast1.firebasedatabase.app/mac-toggle/command.json
+PUT  https://chaelri-hub-2612-default-rtdb.asia-southeast1.firebasedatabase.app/mac-toggle/command.json
 body "toggle"          ← quotes included; a bare word isn't valid JSON and 400s
 ```
 
