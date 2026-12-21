@@ -138,10 +138,10 @@ html{-webkit-text-size-adjust:100%}
 .heroInfo{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:8px;min-width:0}
 .mname{font-size:24px;font-weight:700;line-height:1.1}
 .msub{font-size:12px;color:var(--t2);display:flex;align-items:center;gap:8px}
-.dpill{display:none;align-items:center;gap:8px;height:32px;padding:0 16px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;color:var(--c);background:color-mix(in srgb,var(--c) 16%,#08080A)}
+.dpill{display:none;flex-direction:row;flex-wrap:nowrap;align-items:center;gap:8px;height:32px;padding:0 16px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;color:var(--c);background:color-mix(in srgb,var(--c) 16%,#08080A)}
 .dpill.run{--c:#FFC247;display:inline-flex}.dpill.ok{--c:#4CDE78;display:inline-flex}.dpill.fail{--c:#FF6B5C;display:inline-flex}
-.dpill .spn{width:12px;height:12px;border-radius:50%;border:2px solid color-mix(in srgb,var(--c) 30%,transparent);border-top-color:var(--c);animation:dspin .9s linear infinite}
-.dpill svg{width:12px;height:12px;stroke:var(--c);fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.dpill .spn{display:block;flex:none;box-sizing:border-box;width:12px;height:12px;min-width:12px;border-radius:50%;border:2px solid color-mix(in srgb,var(--c) 30%,transparent);border-top-color:var(--c);animation:dspin .9s linear infinite}
+.dpill svg{display:block;flex:none;width:12px;height:12px;stroke:var(--c);fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
 @keyframes dspin{to{transform:rotate(360deg)}}
 .msub i.ok{background:var(--g)}.msub i.warn{background:var(--y)}
 #macDot{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.4)}
