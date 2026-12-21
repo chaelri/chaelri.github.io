@@ -107,3 +107,9 @@ gemini-proxy/.drive-client.json
 # ClickFlow build output
 clickflow/build/
 animedownloader-ext/_metadata/
+
+# Wake-on-LAN tokens
+servo/firmware/wol-power/secrets.h
+servo/pc-power/listener.token
+servokarla/firmware/wol-power-karla/secrets.h
+servokarla/pc-power/listener.token

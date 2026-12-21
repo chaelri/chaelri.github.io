@@ -28,6 +28,7 @@
 // Board: "ESP32C3 Dev Module", USB CDC On Boot: Enabled. Library: U8g2.
 // ===========================================================================
 
+#include "secrets.h"   // WOL_PC_TOKEN, gitignored (copy secrets.h.example)
 #include <WiFi.h>
 #include <WiFiMulti.h>
 #include <WiFiClientSecure.h>
@@ -42,7 +43,7 @@
 // MAC of Karla's wired NIC (Realtek PCIe GbE, "Ethernet"). Get-NetAdapter shows it.
 const uint8_t PC_MAC[6] = { 0x00, 0xE0, 0x4C, 0xAD, 0x18, 0xBA };
 const uint16_t PC_PORT  = 40511;                 // must match listener.ps1
-const char* PC_TOKEN    = "lcjLudnI6gkT";        // must match listener.ps1
+const char* PC_TOKEN    = WOL_PC_TOKEN;        // must match listener.ps1
 
 // --- OLED --------------------------------------------------------------------
 const int OLED_SDA = 5;

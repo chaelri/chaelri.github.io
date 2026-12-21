@@ -3,7 +3,7 @@
 #   "SERVO-OFF <token>"  -> reply "SERVO-BYE", then shut down
 # Runs forever as SYSTEM from the task install.ps1 registers.
 $Port  = 40510
-$Token = "k7Qm2vXe9Rt4"   # must match PC_TOKEN in wol-power.ino
+$Token = (Get-Content (Join-Path $PSScriptRoot "listener.token") -Raw).Trim()   # must match WOL_PC_TOKEN in secrets.h
 
 $udp = New-Object System.Net.Sockets.UdpClient($Port)
 $enc = [System.Text.Encoding]::ASCII

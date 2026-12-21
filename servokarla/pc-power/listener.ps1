@@ -3,7 +3,7 @@
 #   "KARLA-OFF <token>"  -> reply "KARLA-BYE", then shut down
 # Runs forever as SYSTEM from the task install.ps1 registers.
 $Port  = 40511
-$Token = "lcjLudnI6gkT"   # must match PC_TOKEN in wol-power-karla.ino
+$Token = (Get-Content (Join-Path $PSScriptRoot "listener.token") -Raw).Trim()   # must match WOL_PC_TOKEN in secrets.h
 
 $udp = New-Object System.Net.Sockets.UdpClient($Port)
 $enc = [System.Text.Encoding]::ASCII

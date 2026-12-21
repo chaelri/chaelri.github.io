@@ -24,7 +24,9 @@ if ($Uninstall) {
 }
 
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
+if (-not (Test-Path (Join-Path $PSScriptRoot "listener.token"))) { throw "listener.token missing: put the PC_TOKEN from the firmware secrets.h in it" }
 Copy-Item (Join-Path $PSScriptRoot "listener.ps1") $dir -Force
+Copy-Item (Join-Path $PSScriptRoot "listener.token") $dir -Force
 $script = Join-Path $dir "listener.ps1"
 
 New-NetFirewallRule -DisplayName $rule -Direction Inbound -Protocol UDP -LocalPort 40511 `

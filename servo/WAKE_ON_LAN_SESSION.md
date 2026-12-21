@@ -23,7 +23,7 @@ describes Charlie's original setup (`servo/`). Use it as the reference implement
 | Firmware | `servo/firmware/wol-power/wol-power.ino` | `servokarla/firmware/wol-power-karla/wol-power-karla.ino` (the sketch folder name must match the `.ino` name) |
 | RTDB root | `/servo/command`, `/servo/state`, `/servo/auto` | `/servokarla/command`, `/servokarla/state`, `/servokarla/auto` (same Firebase project `test-database-55379`) |
 | UDP port | 40510 | **40511** |
-| Token | `k7Qm2vXe9Rt4` | **generate a new random 12-char token**, put it in both firmware and listener |
+| Token | `(in secrets.h / listener.token, gitignored)` | **generate a new random 12-char token**, put it in both firmware and listener |
 | Ping/off messages | `SERVO-PING` / `SERVO-OFF` | `KARLA-PING` / `KARLA-OFF` (replies `KARLA-PONG` / `KARLA-BYE`) |
 | PC MAC | `E0:D5:5E:6D:49:E3` | **this PC's wired NIC MAC** (from `Get-NetAdapter`) |
 | Scheduled task | "Servo PC power listener" | "Servokarla PC power listener" |

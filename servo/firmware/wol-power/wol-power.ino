@@ -22,6 +22,7 @@
 // Board: "ESP32C3 Dev Module", USB CDC On Boot: Enabled. No extra libraries.
 // ===========================================================================
 
+#include "secrets.h"   // WOL_PC_TOKEN, gitignored (copy secrets.h.example)
 #include <WiFi.h>
 #include <WiFiMulti.h>
 #include <WiFiClientSecure.h>
@@ -33,7 +34,7 @@
 // MAC of the PC's wired NIC (Intel I211, "Ethernet"). Get-NetAdapter shows it.
 const uint8_t PC_MAC[6] = { 0xE0, 0xD5, 0x5E, 0x6D, 0x49, 0xE3 };
 const uint16_t PC_PORT  = 40510;                 // must match listener.ps1
-const char* PC_TOKEN    = "k7Qm2vXe9Rt4";        // must match listener.ps1
+const char* PC_TOKEN    = WOL_PC_TOKEN;        // must match listener.ps1
 
 // --- WiFi --------------------------------------------------------------------
 WiFiMulti wifiMulti;
