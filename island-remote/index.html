@@ -714,6 +714,8 @@ function expectChat() { jump = {ids: new Set((box.state?.chats || []).map(c => c
 // Each chat keeps its own draft (text + photos), so switching chats never carries an attachment over.
 const drafts = {};
 function keepDraft() { if (chatId) drafts[chatId] = {text: ta.value, photos: photos.slice()}; }
+// Claude logs "/deep x" as "deep: x"; compare without that prefix so the local echo is not left as a ghost.
+function normSent(t) { return String(t).replace(/^\s*(?:\/deep\s+|deep:\s*)/i, "").replace(/\s/g, ""); }
 function loadDraft(id) { const d = drafts[id] || {text: "", photos: []}; photos = d.photos.slice(); ta.value = d.text; drawThumbs(); if (!composing) ta.oninput(); syncDeep(); }
 function leaveChat(drop) { if (drop) delete drafts[chatId]; else keepDraft(); chatId = null; loadDraft(null); }
 function openChat(id) { const c = (box.state?.chats || []).find(x => x.id === id); if (c && chatAgent(c) !== agent) setAgent(chatAgent(c)); keepDraft(); loadDraft(id); seenRows.clear(); riseFrom = 1; view = "chat"; chatId = id; shownChat = ""; $("msgs").dataset.seen = ""; send("open", {id}); }
@@ -1072,7 +1074,7 @@ function renderChat() {
   const working = live.state === "working", busy = working || live.state === "waiting";
   const msgs = (chat?.messages || []).filter(m => m.k !== "queued" || busy);
   // Phone-sent text stays faded until the transcript has it.
-  sending = sending.filter(s => s.chat === chatId && (!s.voice || (msgs.filter(m => m.k === "me").length <= s.n && Date.now() - s.at < 90000)) && (s.voice || !msgs.some(m => (m.k === "me" || m.k === "read" || m.k === "queued") && (m.x.replace(/\s/g, "") === s.text.slice(0, 4000).replace(/\s/g, "") || (s.pics?.length && s.text === "Photo" && m.img && (m.x === "Image" || m.x === "Photo"))))) && Date.now() - s.at < 120000);
+  sending = sending.filter(s => s.chat === chatId && (!s.voice || (msgs.filter(m => m.k === "me").length <= s.n && Date.now() - s.at < 90000)) && (s.voice || !msgs.some(m => (m.k === "me" || m.k === "read" || m.k === "queued") && (normSent(m.x) === normSent(s.text.slice(0, 4000)) || (s.pics?.length && s.text === "Photo" && m.img && (m.x === "Image" || m.x === "Photo"))))) && Date.now() - s.at < 120000);
   // Same rows as the island: dot-led prose, tool runs folded under a summary line, the live call shown open.
   const runs = []; msgs.forEach((m, mi) => { const last = runs[runs.length - 1];
     if (m.k === "tool" || m.k === "result") { if (last?.tools) last.items.push(m); else runs.push({tools: true, items: [m], id: m.id, mi}); }
