@@ -260,7 +260,8 @@ async function requireOwner(req, res, next) {
   try {
     const r = idToken && await fetch("https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=AIzaSyB1HXxCj1074MQG3EidwlVCLL0hu_efia4", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      // The key is a browser key limited to our sites, so a server call must send an allowed referrer.
+      headers: { "Content-Type": "application/json", Referer: "https://chaelri.github.io/" },
       body: JSON.stringify({ idToken }),
     });
     const user = r && r.ok ? (await r.json()).users?.[0] : null;
