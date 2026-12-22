@@ -242,11 +242,11 @@ export function audio() {
   loadBgm(bgmWant);
 }
 const bgmBuf = {}, bgmLoading = new Set();
-let bgmWant = 'menu', bgmRate = 1, bgmVol = .22, bgmCur = null, bgmSrc = null, bgmGain = null;
+let bgmWant = 'menu', bgmRate = 1, bgmVol = .48, bgmCur = null, bgmSrc = null, bgmGain = null;
 function loadBgm(name) {
   if (!ac || bgmBuf[name] || bgmLoading.has(name)) return;
   bgmLoading.add(name);
-  fetch('sfx/bgm/' + name + '.webm?v=3').then(r => r.arrayBuffer()).then(a => ac.decodeAudioData(a))
+  fetch('sfx/bgm/' + name + '.webm?v=4').then(r => r.arrayBuffer()).then(a => ac.decodeAudioData(a))
     .then(d => { bgmBuf[name] = d; bgmLoading.delete(name); if (bgmWant === name) syncBgm(); })
     .catch(() => bgmLoading.delete(name));
 }

@@ -1,4 +1,4 @@
-import * as G from './game.js?v=13';
+import * as G from './game.js?v=14';
 import { ICON, face } from './icons.js';
 import { WORLDS } from './worlds.js';
 
@@ -142,7 +142,7 @@ function screen(id) {
   document.querySelectorAll('.scr').forEach(s => s.classList.toggle('on', s.id === id));
   document.body.classList.toggle('playing', !id);
   G.setMode(id ? 'menu' : 'play'); paint();
-  if (id) G.setBgm?.('menu', 1, .2);
+  if (id) G.setBgm?.('menu', 1, .45);
 }
 
 /* ---------- modal ---------- */
@@ -362,9 +362,9 @@ function startRun(n) {
     $('stageHud').hidden = !n;
     document.querySelector('#score').lastChild.textContent = n ? 'score' : 'squished';
     boosterBar(); G.setMode('play');
-    if (!n) { G.setBgm?.('zen', 1, .22); return; }
-    const wTrack = { meadow: ['play', 1, .19], forest: ['forest', .92, .19], snow: ['snow', 1.06, .19], lava: ['lava', 1.12, .20], school: ['school', 1.04, .19], haunted: ['haunted', .86, .20] }[run.world] || ['play', 1, .19];
-    G.setBgm?.(wTrack[0], wTrack[1] + (run.boss ? .08 : 0), wTrack[2] + (run.boss ? .03 : 0));
+    if (!n) { G.setBgm?.('zen', 1, .44); return; }
+    const wTrack = { meadow: ['play', 1, .52], forest: ['forest', 1, .54], snow: ['snow', 1, .54], lava: ['lava', 1, .50], school: ['school', 1, .52], haunted: ['haunted', 1, .56] }[run.world] || ['play', 1, .52];
+    G.setBgm?.(wTrack[0], wTrack[1] + (run.boss ? .08 : 0), wTrack[2] + (run.boss ? .06 : 0));
     stageHud();
     const intro = INTRO[n];
     if (intro && !S.seen.includes(n)) { G.pause(true); setTimeout(() => modal(`<h2>new: ${intro[1]}</h2><p>${intro[2]}</p><button class="solid">got it</button>`, () => { S.seen.push(n); store(); countdown(); }), 700); }
