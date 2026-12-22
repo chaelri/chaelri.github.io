@@ -120,8 +120,8 @@ html{-webkit-text-size-adjust:100%}
 .lidChoice .choices button[aria-pressed=true]{background:var(--o);color:#111}
 .lidChoice .choices button[aria-pressed=true] svg{color:#111}
 .lidChoice .choices button[aria-pressed=true] span{color:rgba(17,17,17,.75)}
-.batMeta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}
-.lidMode{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 8px;margin:-10px 0 -10px -4px;font-size:15px;font-weight:600;color:var(--t2)}
+.batMeta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
+.lidMode{display:inline-flex;align-items:center;justify-content:center;gap:7px;width:100%;height:46px;padding:0 12px;font-size:14px;font-weight:700;color:#fff;white-space:nowrap}
 .lidMode .lidDot{width:8px;height:8px;border-radius:50%;flex:none;background:rgba(255,255,255,.4)}
 .lidMode[data-mode="listener"] .lidDot{background:var(--g)}
 .lidMode[data-mode="normal"] .lidDot{background:var(--o)}
@@ -132,14 +132,17 @@ html{-webkit-text-size-adjust:100%}
 .list{display:flex;flex-direction:column;gap:8px}
 /* chats home: the Mac is the main thing, chats under it (one scroll) */
 .home{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:16px;padding:16px 0 24px}
-.hero{display:flex;flex-direction:column;gap:8px;position:relative}
-.heroSplit{display:flex;align-items:center;justify-content:center;gap:16px;width:100%;padding:8px 0 4px;text-align:left}
+.hero{display:flex;flex-direction:column;position:relative;background:#17181c;border-radius:26px;z-index:20}
+.heroSplit{display:flex;align-items:center;gap:14px;width:100%;padding:16px 16px 14px;text-align:left}
 .heroMac{display:block;padding:0;flex:none}
-.heroInfo{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:8px;min-width:0}
-.mname{font-size:24px;font-weight:700;line-height:1.1}
-.msub{font-size:12px;color:var(--t2);display:flex;align-items:center;gap:8px}
-.dpill{display:none;flex-direction:row;flex-wrap:nowrap;align-items:center;gap:8px;height:32px;padding:0 16px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;color:var(--c);background:color-mix(in srgb,var(--c) 16%,#08080A)}
+.heroInfo{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:6px;min-width:0;flex:1}
+.mname{font-size:21px;font-weight:700;line-height:1.1}
+.msub{font-size:12px;color:var(--t2);display:flex;align-items:center;gap:6px}
+.dpill{display:none;flex-direction:row;flex-wrap:nowrap;align-items:center;gap:5px;height:auto;padding:0;border-radius:0;font-size:13px;font-weight:700;white-space:nowrap;color:var(--c);background:none}
 .dpill.dRun{--c:#FFC247;display:inline-flex}.dpill.ok{--c:#4CDE78;display:inline-flex}.dpill.fail{--c:#FF6B5C;display:inline-flex}
+.heroActions{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid rgba(255,255,255,.07)}
+.heroActions .lidMode{border-right:1px solid rgba(255,255,255,.07)}
+.heroActions:has(.lidMode.hide){grid-template-columns:1fr}
 .dpill .spn{display:block;flex:none;box-sizing:border-box;width:12px;height:12px;min-width:12px;border-radius:50%;border:2px solid color-mix(in srgb,var(--c) 30%,transparent);border-top-color:var(--c);animation:dspin .9s linear infinite}
 .dpill svg{display:block;flex:none;width:12px;height:12px;stroke:var(--c);fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
 @keyframes dspin{to{transform:rotate(360deg)}}
@@ -156,8 +159,7 @@ html{-webkit-text-size-adjust:100%}
 .schedRow.now b,.schedRow.next b{color:#fff}
 .schedDay{font-size:12px;font-weight:700;color:var(--t2);padding-top:8px}
 .stats{display:flex;flex-direction:column;gap:8px}
-.hero{position:relative}
-.heroPeek{position:absolute;right:0;top:0;width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.12);display:grid;place-items:center;color:#fff}
+.heroPeek{width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.08);display:grid;place-items:center;color:#fff;flex:none}
 .mcard{background:#17181c;border-radius:21px;padding:16px;display:flex;flex-direction:column;gap:8px}
 .mh{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700}.mh span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mh svg{width:16px;height:16px;flex:none;color:var(--o)}
@@ -171,14 +173,14 @@ body.gemini{--o:#8AB4FF;background:#08080a}
 .acts.gem #peekQuick{grid-column:1/-1}
 .act.sec{background:none;border:1px solid rgba(255,255,255,.3);color:#fff}
 .agentRow{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;margin-top:8px}
-.agentPill{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px 0 12px;border-radius:18px;background:rgba(255,255,255,.1);color:#fff;font-size:14px;font-weight:700;text-align:left;flex:none}
-.agentPill .ic{width:18px;height:18px;display:grid;place-items:center;flex:none}
-.agentPill .ic svg{width:18px;height:18px}
-.agentWrap{position:relative;z-index:20}
+.agentPill{display:inline-flex;align-items:center;justify-content:center;gap:7px;width:100%;height:46px;padding:0 12px;border-radius:0;background:none;color:#fff;font-size:14px;font-weight:700;text-align:center;flex:none;white-space:nowrap}
+.agentPill .ic{width:17px;height:17px;display:grid;place-items:center;flex:none}
+.agentPill .ic svg{width:17px;height:17px}
+.agentWrap{position:relative;z-index:20;width:100%}
 .agentPill .chev{display:grid;place-items:center;flex:none;color:rgba(255,255,255,.72);transition:transform .2s cubic-bezier(.2,.9,.3,1)}
 .agentPill .chev svg{display:block}
 .agentPill.open .chev{transform:rotate(180deg)}
-.agentDd{position:absolute;left:0;top:44px;width:190px;background:#1E2028;border-radius:18px;padding:6px;box-shadow:0 16px 40px rgba(0,0,0,.65);display:flex;flex-direction:column;gap:2px;transform-origin:top left;opacity:0;transform:scale(.92) translateY(-6px);pointer-events:none;transition:opacity .18s ease,transform .22s cubic-bezier(.2,.9,.3,1)}
+.agentDd{position:absolute;right:8px;left:auto;top:52px;width:190px;background:#1E2028;border-radius:18px;padding:6px;box-shadow:0 16px 40px rgba(0,0,0,.65);display:flex;flex-direction:column;gap:2px;transform-origin:top right;opacity:0;transform:scale(.92) translateY(-6px);pointer-events:none;transition:opacity .18s ease,transform .22s cubic-bezier(.2,.9,.3,1)}
 .agentDd.open{opacity:1;transform:scale(1) translateY(0);pointer-events:auto}
 .agentDd button{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;color:#fff;text-align:left;font:600 14px inherit;width:100%}
 .agentDd button.on,.agentDd button:active{background:rgba(255,255,255,.1)}
@@ -211,10 +213,11 @@ body.gemini{--o:#8AB4FF;background:#08080a}
 .lap .lid-back{position:absolute;inset:-1px;border-radius:3px;background:#fff;opacity:0;pointer-events:none}
 .lap .closed-bar{position:absolute;left:14px;top:83px;width:92px;height:6px;border-radius:4px 4px 1px 1px;background:#ececf0;opacity:0;pointer-events:none}
 .lap .notch{position:absolute;left:50%;top:91px;width:22px;height:3px;margin-left:-11px;border-radius:0 0 3px 3px;background:#08080a;opacity:0;pointer-events:none}
+.hero .lap .notch{background:#17181c}
 .lidToast .lap .lid i{background:#D97857}   /* the announcement screen is fully lit, not a 35% tint */
 .lap .base{position:absolute;left:10px;top:91px;width:100px;height:7.5px;border-radius:4px;background:#fff}
 .heroMac.warn .lap .lid i{visibility:hidden}
-#heroMac{display:block;width:128px;height:128px}
+#heroMac{display:block;width:82px;height:82px}
 .st svg.bat{display:block;width:40px;height:20px;overflow:visible}
 .introMac{position:fixed;z-index:30;pointer-events:none}
 .introBloom{position:fixed;z-index:29;left:50%;top:45%;width:480px;height:480px;margin:-240px 0 0 -240px;border-radius:50%;pointer-events:none;
@@ -513,19 +516,21 @@ body.gemini{--o:#8AB4FF;background:#08080a}
 <section id="vList" class="screen hide">
   <div class="home" id="home">
     <div class="hero">
-      <button class="heroPeek" id="peekQuick" aria-label="Screen Peek"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M12 15l5 6H7z" fill="currentColor"/></svg></button>
       <div class="heroSplit">
         <button class="heroMac" id="macPill" aria-label="Mac"><span id="heroMac"></span></button>
         <div class="heroInfo">
           <div class="mname" id="macName">MacBook Pro</div>
           <div class="batMeta">
             <div class="msub"><i id="macDot"></i><span id="macSub"></span></div>
-            <button class="lidMode hide" id="lidModeButton"></button>
+            <span class="dpill" id="deployPill"></span>
           </div>
-          <span class="dpill" id="deployPill"></span>
-          <div class="agentWrap"><button class="agentPill" id="agentPill" aria-label="Switch agent" aria-expanded="false"><span class="ic"></span><b></b><span class="chev"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></span></button><div class="agentDd" id="agentDd" role="menu"></div></div>
           <span class="agentSub hide" id="agentSub"></span>
         </div>
+        <button class="heroPeek" id="peekQuick" aria-label="Screen Peek"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M12 15l5 6H7z" fill="currentColor"/></svg></button>
+      </div>
+      <div class="heroActions">
+        <button class="lidMode hide" id="lidModeButton"></button>
+        <div class="agentWrap"><button class="agentPill" id="agentPill" aria-label="Switch agent" aria-expanded="false"><span class="ic"></span><b></b><span class="chev"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></span></button><div class="agentDd" id="agentDd" role="menu"></div></div>
       </div>
     </div>
     <p class="offNote hide" id="offNote"></p>
@@ -1275,7 +1280,7 @@ function setLid(w, shut, anim = true) {
     if (closedBar) closedBar.animate([{transform: "none"}, {transform: "translateY(2px)"}, {transform: "none"}], {duration: 220, easing: "ease-out"});
   });
 }
-$("heroMac").innerHTML = macHTML(128);
+$("heroMac").innerHTML = macHTML(82);
 // Intro on app open (I1 · Lid Flip & Glide): plain Mac flips open in the center, then glides into the S2 Split Cockpit hero.
 async function intro() {
   const target = $("heroMac"), home = $("home");
