@@ -237,8 +237,8 @@ export function audio() {
   if (ac) { if (ac.state !== 'running') ac.resume(); return; }
   ac = new (window.AudioContext || window.webkitAudioContext)();
   out = ac.createDynamicsCompressor(); out.connect(ac.destination);
-  for (const s of ['slime1', 'slime2', 'slime3', 'splash', 'bubble', 'thud', 'punch', 'boom', 'sub', 'pop', 'up', 'win', 'bonk', 'pan', 'coin', 'clink'])
-    fetch('sfx/' + s + '.mp3?v=2').then(r => r.arrayBuffer()).then(a => ac.decodeAudioData(a)).then(b => buf[s] = b).catch(() => {});
+  for (const s of ['slime1', 'slime2', 'slime3', 'splash', 'bubble', 'thud', 'punch', 'boom', 'sub', 'pop', 'up', 'win', 'bonk', 'pan', 'coin', 'clink', 'anvil_es', 'donut_es', 'pan_es', 'punch_es', 'pop_es', 'thud_es'])
+    fetch('sfx/' + s + '.mp3?v=3').then(r => r.arrayBuffer()).then(a => ac.decodeAudioData(a)).then(b => buf[s] = b).catch(() => {});
 }
 const lastPlay = {};
 export function play(name, rate = 1, vol = 1) {
@@ -624,7 +624,7 @@ function explode(c) {
   if (big || bomb) play('splash', rand(.85, 1), 1);
 
   const now = performance.now(); combo = now - lastHit < 1100 + (load.longer || 0) * 200 ? combo + 1 : 1; lastHit = now;
-  play('pop', 1 + Math.min(combo, 14) * .08, .55);
+  play('pop_es', 1 + Math.min(combo, 14) * .06, .65);
   count += gold ? 5 : 1;
   hooks.pop({ type: c.type === 'spike' ? 'normal' : c.type, combo, pos: screen(V(c.x, c.r, c.z)) });
   if (combo > 2) say(V(c.x, 2.4, c.z), `combo x${combo}`, combo % 5 === 0);
@@ -706,14 +706,14 @@ const later = (t, fn) => timers.push({ t, fn });
 const std = (color, extra) => new THREE.MeshPhysicalMaterial({ color, roughness: .25, clearcoat: 1, ...extra });
 const cyl = (rt, rb, h) => new THREE.CylinderGeometry(rt, rb, h, 32);
 const TOOLS = {
-  mallet: { radius: .55, dur: .11, sound: () => play('thud', rand(.8, 1), 1), build() {
+  mallet: { radius: .55, dur: .11, sound: () => { play('thud_es', rand(.95, 1.15), .9); play('pop_es', rand(.9, 1.1), .4); }, build() {
     const g = new THREE.Group(), h = new THREE.Group(); g.add(h);
     const head = part(h, cyl(.68, .68, 1.25), std('#E0476F'), 0, .66, 0); head.name = 'head';
     for (const y of [1.3, .1]) part(h, cyl(.72, .72, .2), std('#FFD166'), 0, y, 0);
     const stick = part(h, cyl(.15, .18, 2.6), std('#FFD166'), 1.75, .68, 0); stick.rotation.z = -Math.PI / 2;
     return g;
   }, pose(m, k) { m.rotation.z = -1.5 * (1 - k * k * k); m.position.y = 1.1 * (1 - k); }, pivot: 2.6 },
-  pan: { radius: 1.45, dur: .14, sound: () => { play('pan', rand(.9, 1.1), .8); play('bonk', .7, .5); }, build() {
+  pan: { radius: 1.45, dur: .14, sound: () => { play('pan_es', rand(.95, 1.1), .95); play('thud_es', 1.1, .5); }, build() {
     const g = new THREE.Group(), h = new THREE.Group(); g.add(h);
     const iron = std('#4A3852', { metalness: .55 });
     part(h, cyl(1.45, 1.3, .3), iron, 0, .18, 0);
@@ -721,7 +721,7 @@ const TOOLS = {
     const stick = part(h, new THREE.CapsuleGeometry(.19, 1.7, 8, 16), std('#FF7FA6'), 2.5, .26, 0); stick.rotation.z = Math.PI / 2;
     return g;
   }, pose(m, k) { m.rotation.z = -1.3 * (1 - k * k); m.position.y = .9 * (1 - k); }, pivot: 2.6 },
-  anvil: { radius: 1.1, dur: .26, cool: .5, sound: () => { play('pan', 1.35, .95); play('punch', .75, .9); play('sub', .85, .95); later(.06, () => play('clink', 1.6, .65)); }, build() {
+  anvil: { radius: 1.1, dur: .26, cool: .5, sound: () => { play('anvil_es', rand(.95, 1.05), 1); play('thud_es', .8, .85); }, build() {
     const g = new THREE.Group(), h = new THREE.Group(); g.add(h);
     const iron = std('#6F6385', { metalness: .7, roughness: .3 });
     const box = (w, hh, d, y, x = 0) => part(h, new THREE.BoxGeometry(w, hh, d), iron, x, y, 0);
@@ -729,7 +729,7 @@ const TOOLS = {
     const horn = part(h, new THREE.ConeGeometry(.29, 1, 24), iron, -1.33, 1.22, 0); horn.rotation.z = Math.PI / 2;
     return g;
   }, pose(m, k) { m.rotation.z = 0; m.position.y = 11 * (1 - k * k); }, pivot: 0 },
-  glove: { radius: .9, dur: .09, sound: () => { play('punch', rand(.8, 1), 1); play('thud', 1.3, .7); }, build() {
+  glove: { radius: .9, dur: .09, sound: () => { play('punch_es', rand(.95, 1.12), 1); play('thud_es', 1.15, .6); }, build() {
     const g = new THREE.Group(), h = new THREE.Group(); g.add(h);
     const red = std('#E8364F');
     part(h, ball, red, -.1, .8, 0, .95, .8, .85); part(h, ball, red, .15, .75, .72, .42);
@@ -737,7 +737,7 @@ const TOOLS = {
     part(h, cyl(.63, .63, .18), std('#FFD166'), 1.3, .8, 0).rotation.z = Math.PI / 2;
     return g;
   }, pose(m, k) { m.rotation.z = -.5 * (1 - k); m.position.x += 0; m.position.y = 4.5 * (1 - k * k); }, pivot: 1.4 },
-  donut: { radius: 1.55, dur: .3, cool: .55, sound: () => { play('thud', .9, .85); play('bubble', 1.15, .9); play('pop', 1.25, .75); later(.05, () => play('coin', 1.35, .5)); }, build() {
+  donut: { radius: 1.55, dur: .3, cool: .55, sound: () => { play('donut_es', rand(.96, 1.08), 1); play('pop_es', 1.15, .75); later(.06, () => play('coin', 1.3, .45)); }, build() {
     const g = new THREE.Group(), h = new THREE.Group(); g.add(h);
     const flat = (geo, mat, y) => { const m = part(h, geo, mat, 0, y, 0); m.rotation.x = Math.PI / 2; return m; };
     flat(new THREE.TorusGeometry(1.15, .62, 24, 48), std('#E7A35A'), .62);
