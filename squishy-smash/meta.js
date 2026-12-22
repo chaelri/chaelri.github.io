@@ -69,7 +69,7 @@ function flyCoins(from, n) {
     const mx = from.x + (Math.random() - .5) * 120, my = from.y - 20 - Math.random() * 80;
     const at = (x, y, s) => `translate(${x / z - 10}px,${y / z - 10}px) scale(${s})`;
     c.animate([{ transform: at(from.x, from.y, .5) }, { transform: at(mx, my, 1.3), offset: .35 }, { transform: at(to.x + 10 * z, to.y + 10 * z, .9) }],
-      { duration: 620 + i * 70, easing: 'cubic-bezier(.4,0,.6,1)' }).onfinish = () => { c.remove(); if (!i) G.play('pop', 2.1, .25); };
+      { duration: 620 + i * 70, easing: 'cubic-bezier(.4,0,.6,1)' }).onfinish = () => { c.remove(); if (!i) G.play('clink', 1 + Math.random() * .3, .35); };
   }
 }
 
@@ -181,7 +181,7 @@ $('items').onclick = e => {
     }
     S.coins -= cost; bought = true;
     if (up) S.up[id]++; else S.own[tab].push(id);
-    G.play('win', 1.1, .9); toast(up ? 'upgraded!' : `${item[1]}!`);
+    G.play('coin', 1, 1); G.play('win', 1.1, .5); toast(up ? 'upgraded!' : `${item[1]}!`);
   } else G.play('pop', 1.1, .6);
   if (!up) S.use[tab] = id;
   const themeChanged = tab === 'trays' && load.theme !== id;

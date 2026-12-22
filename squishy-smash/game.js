@@ -202,8 +202,8 @@ export function audio() {
   if (ac) { if (ac.state !== 'running') ac.resume(); return; }
   ac = new (window.AudioContext || window.webkitAudioContext)();
   out = ac.createDynamicsCompressor(); out.connect(ac.destination);
-  for (const s of ['slime1', 'slime2', 'slime3', 'thud', 'punch', 'boom', 'sub', 'pop', 'up', 'win', 'bonk', 'pan'])
-    fetch('sfx/' + s + '.mp3').then(r => r.arrayBuffer()).then(a => ac.decodeAudioData(a)).then(b => buf[s] = b).catch(() => {});
+  for (const s of ['slime1', 'slime2', 'slime3', 'splash', 'bubble', 'thud', 'punch', 'boom', 'sub', 'pop', 'up', 'win', 'bonk', 'pan', 'coin', 'clink'])
+    fetch('sfx/' + s + '.mp3?v=2').then(r => r.arrayBuffer()).then(a => ac.decodeAudioData(a)).then(b => buf[s] = b).catch(() => {});
 }
 const lastPlay = {};
 export function play(name, rate = 1, vol = 1) {
@@ -521,6 +521,8 @@ function explode(c) {
   shake = Math.max(shake, big || bomb ? .55 : .2); punch = Math.max(punch, big || bomb || gold ? .07 : .02);
   play(pick(['slime1', 'slime2', 'slime3']), rand(.85, 1.25), 1);
   play('punch', rand(1.1, 1.4), .5);
+  play('bubble', rand(.8, 1.3), .7);
+  if (big || bomb) play('splash', rand(.85, 1), 1);
 
   const now = performance.now(); combo = now - lastHit < 1100 ? combo + 1 : 1; lastHit = now;
   play('pop', 1 + Math.min(combo, 14) * .08, .55);
