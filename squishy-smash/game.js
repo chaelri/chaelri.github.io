@@ -437,6 +437,7 @@ function removeCritter(c) {
 const wanted = () => rules.count || clamp(slots.length ? Math.round(slots.length * .62) : Math.round(AW * AD / 8.5), 6, Math.max(6, slots.length - 2));
 
 function bossMove(c, dt) {
+  const sfx = mode === 'play' && !paused;
   c.stun -= dt;
   if (c.stun > 0) { c.next = .5; return; }
   if (c.tele > 0) {
@@ -444,10 +445,10 @@ function bossMove(c, dt) {
     if (c.tele <= 0) { c.vy = 11; c.slam = true; c.vx = rand(-2, 2); c.vz = rand(-2, 2); }
   } else if ((c.atk -= dt) < 0 && c.y <= 0) {
     c.atk = rand(4, 6) / rules.speed; c.tele = 1.3; ring(V(c.x, 0, c.z), '#E8203F', 6, 1.2);
-    say(V(c.x, 4.5, c.z), 'hit it now!'); play('bonk', .5, .8);
+    if (sfx) { say(V(c.x, 4.5, c.z), 'hit it now!'); play('bonk', .5, .8); }
   }
   if (c.slam && c.y <= 0 && c.vy <= 0) {
-    c.slam = false; shake = .7; play('boom', .8, .8); play('sub', .9, .8); ring(V(c.x, 0, c.z), '#E8203F', AW, .7);
+    c.slam = false; if (sfx) { shake = .7; play('boom', .8, .8); play('sub', .9, .8); } ring(V(c.x, 0, c.z), '#E8203F', AW, .7);
     for (const o of critters) if (o !== c) { o.vy = rand(5, 9); o.sqv -= 5; }
     for (let i = 0; i < 2; i++) if (critters.length < 8) spawn();
   }
@@ -510,7 +511,7 @@ function stepCritter(c, dt) {
     if (o) {
       o.hp = 2; o.ice = part(o.skin, new THREE.IcosahedronGeometry(1.4, 1), new THREE.MeshPhysicalMaterial({ color: '#7DF0A8', transparent: true, opacity: .4, roughness: .05, depthWrite: false }), 0, .05, 0);
       for (let i = 0; i < 10; i++) hearts.add(V(c.x + (o.x - c.x) * i / 10, 1.4, c.z + (o.z - c.z) * i / 10), V(0, 1.5, 0), .14, '#3FD67A', .7);
-      play('bubble', 1.4, .8); say(V(o.x, 2.6, o.z), 'shielded');
+      if (mode === 'play' && !paused) { play('bubble', 1.4, .8); say(V(o.x, 2.6, o.z), 'shielded'); }
     }
   }
   if (c.type === 'boss') bossMove(c, dt);
@@ -519,7 +520,7 @@ function stepCritter(c, dt) {
     c.vy -= 24 * dt; c.y += c.vy * dt;
     if (c.y <= 0) {
       const v = -c.vy; c.y = 0; c.vy = 0; c.sqv -= Math.min(7, v * .45);
-      if (v > 9) { ring(V(c.x, 0, c.z), '#ffffff', c.r * 2, .35); play('thud', rand(1.5, 1.9), .25); }
+      if (v > 9) { ring(V(c.x, 0, c.z), '#ffffff', c.r * 2, .35); if (mode === 'play' && !paused) play('thud', rand(1.5, 1.9), .25); }
     }
   } else {
     const grip = world === 'snow' ? .8 : .15; c.vx *= Math.pow(grip, dt); c.vz *= Math.pow(grip, dt);
