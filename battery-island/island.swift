@@ -4245,34 +4245,33 @@ struct RecStrip: View {
             }
             .font(term(12)).foregroundStyle(.white)
             .padding(.leading, 10).padding(.trailing, 6)
-            .frame(maxWidth: .infinity, minHeight: 32, maxHeight: 32)
-            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color(red: 0.16, green: 0.09, blue: 0.09)))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(red.opacity(voice.cancelling || voice.state == .transcribing ? 0 : 0.1)).allowsHitTesting(false))
-            .padding(.horizontal, 6).padding(.top, 6)
+            .frame(maxWidth: .infinity, minHeight: 26, maxHeight: 26)
+            .background(red.opacity(voice.cancelling || voice.state == .transcribing ? 0.04 : 0.12))
 
             if !voice.blocked {
-                TimelineView(.periodic(from: .now, by: 0.5)) { ctx in
-                    let showCaret = Int(ctx.date.timeIntervalSinceReferenceDate * 2) % 2 == 0
-                    let live = voice.partial.isEmpty ? Text(" ").foregroundStyle(.clear) : Text(voice.partial).foregroundStyle(.white.opacity(0.95))
-                    let caret = Text(showCaret ? "▌" : " ").foregroundStyle(claudeOrange)
-                    Text("\(live)\(caret)")
-                        .font(.system(size: 13))
-                        .lineLimit(3)
-                        .frame(maxWidth: .infinity, minHeight: 28, alignment: .topLeading)
-                        .padding(.horizontal, 12).padding(.top, 7).padding(.bottom, 4)
+                ScrollViewReader { proxy in
+                    ScrollView(.vertical, showsIndicators: false) {
+                        TimelineView(.periodic(from: .now, by: 0.5)) { ctx in
+                            let showCaret = Int(ctx.date.timeIntervalSinceReferenceDate * 2) % 2 == 0
+                            let live = voice.partial.isEmpty ? Text(" ").foregroundStyle(.clear) : Text(voice.partial).foregroundStyle(.white.opacity(0.95))
+                            let caret = Text(showCaret ? "▌" : " ").foregroundStyle(claudeOrange)
+                            Text("\(live)\(caret)")
+                                .font(.system(size: 13))
+                                .frame(maxWidth: .infinity, alignment: .topLeading)
+                                .padding(.horizontal, 10).padding(.top, 6).padding(.bottom, 7)
+                                .id("voiceEnd")
+                        }
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 30, maxHeight: 76)
+                    .onChange(of: voice.partial) { _, _ in
+                        withAnimation(.easeOut(duration: 0.12)) { proxy.scrollTo("voiceEnd", anchor: .bottom) }
+                    }
                 }
-                HStack {
-                    Text("Typing live into ").foregroundStyle(.white.opacity(0.45)) +
-                    Text("Reply box").foregroundStyle(claudeOrange).fontWeight(.semibold)
-                    Spacer(minLength: 8)
-                    Text(voice.state == .locked ? "■ to send" : "Release to send").foregroundStyle(.white.opacity(0.45))
-                }
-                .font(.system(size: 10.5, design: .rounded))
-                .padding(.horizontal, 12).padding(.bottom, 7)
             }
         }
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .frame(maxWidth: .infinity)
-        .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(Color(red: 0.125, green: 0.125, blue: 0.149)))
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(red: 0.125, green: 0.125, blue: 0.149)))
     }
 }
 
