@@ -472,14 +472,14 @@ function spentIn(childId, k) { return getSpendList(childId, k).reduce((s, e) => 
 // This is what gets "locked as the final" when the child is checked; unlogged months fall back to the estimate.
 function childFinal(c, k) {
   const list = getSpendList(c.id, k);
-  return list.length ? spentIn(c.id, k) : (Number(c.amount) || 0);
+  return list.length ? spentIn(c.id, k) : amountIn(c, k);
 }
 
 function itemTotal(it, k) {
   const kids = getKids(it);
   if (!kids.length) return amountIn(it, k);
   // Budgeted estimate while unpaid; the locked final once checked.
-  return kids.filter((c) => kidActive(c, k)).reduce((s, c) => s + (isPaid(c.id, k) ? childFinal(c, k) : (Number(c.amount) || 0)), 0);
+  return kids.filter((c) => kidActive(c, k)).reduce((s, c) => s + (isPaid(c.id, k) ? childFinal(c, k) : amountIn(c, k)), 0);
 }
 // {total, paid} for an expense/income item, expanding children.
 function itemAmts(it, k) {
@@ -489,7 +489,7 @@ function itemAmts(it, k) {
   for (const c of kids) {
     if (!kidActive(c, k)) continue;
     const settled = isPaid(c.id, k);
-    const amt = settled ? childFinal(c, k) : (Number(c.amount) || 0);
+    const amt = settled ? childFinal(c, k) : amountIn(c, k);
     total += amt;
     if (settled) paid += amt;
   }
@@ -609,7 +609,7 @@ function renderMonthBanner() {
 // asItem: draw it with the same padding / icon / type sizes as a normal item row (used on Home, where sub-expenses sit beside top-level rows).
 function childRowHtml(parentId, c, k, who, asItem = false) {
   const paid = isPaid(c.id, k);
-  const est = Number(c.amount) || 0;
+  const est = amountIn(c, k);
   const spent = spentIn(c.id, k);
   const hasSpend = getSpendList(c.id, k).length > 0;
   const over = spent > est;
@@ -1429,7 +1429,7 @@ function leftLeaves(who) {
     for (const it of getItems(who, kind).filter((x) => itemActiveIn(x, k) && !x.virtual)) {
       const kids = getKids(it);
       if (kids.length) {
-        for (const c of kids) if (!isPaid(c.id, k)) out.push({ amt: Number(c.amount) || 0, html: childRowHtml(it.id, c, k, who, true) });
+        for (const c of kids) if (!isPaid(c.id, k)) out.push({ amt: amountIn(c, k), html: childRowHtml(it.id, c, k, who, true) });
       } else if (!isPaid(it.id, k)) out.push({ amt: Math.abs(Number(amountIn(it, k)) || 0), html: itemRowHtml(it, k, kind, who) });
     }
   }
@@ -2038,7 +2038,8 @@ function enhanceAddExpense() {
   if (!ex) return;
   const body = $("modal-body");
   [...body.children].forEach((c) => { c.dataset.mode = "other"; });
-  const left = (Number(ex.child.amount) || 0) - spentIn(ex.child.id, selectedKey);
+  const budget = amountIn(ex.child, selectedKey);
+  const left = budget - spentIn(ex.child.id, selectedKey);
   body.insertAdjacentHTML("afterbegin", `<div id="f-mode" class="mode-switch" role="group" aria-label="What are you adding?">
       <button type="button" class="mode-btn" data-m="extra" onclick="setExpenseMode('extra')"><span class="material-icons">payments</span>quick spend</button>
       <button type="button" class="mode-btn" data-m="other" onclick="setExpenseMode('other')"><span class="material-icons">receipt_long</span>new bill</button>
@@ -2046,7 +2047,7 @@ function enhanceAddExpense() {
   body.insertAdjacentHTML("beforeend",
     `<div data-mode="extra" class="space-y-1"><label>What did you spend on?</label><input type="text" id="f-xlabel" placeholder="e.g. grab, lunch, gas" class="w-full" /></div>` +
     `<div data-mode="extra" class="space-y-1"><label>How much? (₱)</label><input type="number" id="f-xamount" inputmode="decimal" placeholder="0" oninput="updateXLeft()" class="w-full" /></div>` +
-    `<div data-mode="extra" id="f-xleft" class="spend-left-card" data-base="${left}" data-budget="${Number(ex.child.amount) || 0}" data-month="${monthShort(selectedKey)}"><p id="f-xnum" class="spend-left-num ${xTone(left, Number(ex.child.amount) || 0)}">${left < 0 ? "-" : ""}${peso(Math.abs(left))}</p><p id="f-xcap" class="spend-left-cap">${left < 0 ? "over" : "left"} in extra spending for ${monthShort(selectedKey)}</p></div>`);
+    `<div data-mode="extra" id="f-xleft" class="spend-left-card" data-base="${left}" data-budget="${budget}" data-month="${monthShort(selectedKey)}"><p id="f-xnum" class="spend-left-num ${xTone(left, budget)}">${left < 0 ? "-" : ""}${peso(Math.abs(left))}</p><p id="f-xcap" class="spend-left-cap">${left < 0 ? "over" : "left"} in extra spending for ${monthShort(selectedKey)}</p></div>`);
   setExpenseMode("extra");
 }
 // As you type, show what would be left in extra spending after this spend.
@@ -2096,8 +2097,16 @@ window.openChildModal = function (who, parentId, childId) {
   const settledNow = c ? isPaid(c.id, selectedKey) : false;
   let body = `<p class="text-[11px] text-slate-500 mb-1">Under <span class="font-bold text-slate-300">${escapeHtml(parent.name)}</span></p>`;
   body += inputBlock("Name", "f-name", c ? c.name : "", "text", 'placeholder="e.g. Electricity"');
-  body += inputBlock("Estimate (₱)", "f-amount", c ? c.amount : "", "number", 'inputmode="decimal" placeholder="0"');
+  body += inputBlock("Estimate (₱)", "f-amount", c ? amountIn(c, selectedKey) : "", "number", 'inputmode="decimal" placeholder="0"');
   if (!isNew) {
+    body += `<div class="space-y-1"><label class="text-[10px] font-bold uppercase text-slate-500 ml-1">Apply amount to</label>
+      <select id="f-scope" onchange="const w=$('f-scope-end-wrap');if(w)w.classList.toggle('hidden',this.value!=='range');" class="w-full bg-slate-900 rounded-2xl py-4 px-5 text-base font-bold text-white focus:outline-none">
+        <option value="all">All months</option>
+        <option value="month" ${hasOverride(c.id, selectedKey) ? "selected" : ""}>${monthName(selectedKey)} ${keyParts(selectedKey).y} only</option>
+        <option value="range">${monthName(selectedKey)} ${keyParts(selectedKey).y} to…</option>
+      </select></div>
+      <div class="space-y-1 hidden" id="f-scope-end-wrap"><label class="text-[10px] font-bold uppercase text-slate-500 ml-1">Until month</label>
+        <select id="f-scope-end" class="w-full bg-slate-900 rounded-2xl py-4 px-5 text-base font-bold text-white focus:outline-none">${monthSelect("f-scope-end", selectedKey, false, selectedKey, 60)}</select></div>`;
     body += `<div id="spend-section">${spendSectionHtml(who, parentId, c)}</div>`;
     body += `<div class="flex items-center justify-between bg-slate-900 rounded-2xl px-5 py-4">
       <div><p class="text-sm font-bold text-white">Paid in ${monthShort(selectedKey)}</p><p class="text-[10px] text-slate-500">Locks the final for this month${getSpendList(c.id, selectedKey).length ? "" : " (at the estimate)"}</p></div>
@@ -2149,7 +2158,7 @@ function spendSectionHtml(who, parentId, c) {
   const k = selectedKey;
   const list = getSpendList(c.id, k);
   const spent = spentIn(c.id, k);
-  const est = Number(c.amount) || 0;
+  const est = amountIn(c, k);
   const remaining = est - spent;
   const over = remaining < 0;
   const pct = est > 0 ? Math.min(100, Math.round((spent / est) * 100)) : (spent > 0 ? 100 : 0);
@@ -2319,7 +2328,24 @@ window.saveModal = async function () {
       if (!Array.isArray(parent.children)) parent.children = [];
       if (id) {
         const c = parent.children.find((x) => x.id === id);
-        if (c) { c.name = name; c.amount = amount; }
+        if (c) {
+          c.name = name;
+          const scope = $("f-scope") ? $("f-scope").value : "all";
+          if (scope === "month") {
+            appData.overrides[selectedKey] = appData.overrides[selectedKey] || {};
+            appData.overrides[selectedKey][id] = amount;
+          } else if (scope === "range") {
+            const endKey = $("f-scope-end")?.value || selectedKey;
+            let k = selectedKey;
+            for (let i = 0; i < 60 && cmpKey(k, endKey) <= 0; i++, k = addMonths(k, 1)) {
+              appData.overrides[k] = appData.overrides[k] || {};
+              appData.overrides[k][id] = amount;
+            }
+          } else {
+            c.amount = amount;
+            if (appData.overrides[selectedKey]) delete appData.overrides[selectedKey][id];
+          }
+        }
         const pf = $("f-paid");
         if (pf) { appData.paid[selectedKey] = appData.paid[selectedKey] || {}; appData.paid[selectedKey][id] = pf.dataset.on === "true"; }
       } else {
@@ -2396,7 +2422,7 @@ window.togglePaidQuick = async function (event, id, kind) {
   if (childInfo) {
     const row = btn.closest(".item-row");
     const amtEl = row?.querySelector(".child-amt");
-    if (amtEl) amtEl.textContent = peso(nowSettled ? childFinal(childInfo.c, selectedKey) : (Number(childInfo.c.amount) || 0));
+    if (amtEl) amtEl.textContent = peso(nowSettled ? childFinal(childInfo.c, selectedKey) : amountIn(childInfo.c, selectedKey));
     const line = row?.querySelector(".child-spendline");
     if (line) line.style.display = nowSettled ? "none" : "";
   }
@@ -2522,6 +2548,7 @@ async function doDelete() {
     const parent = getItems(who, "expenses").find((x) => x.id === parentId);
     if (parent && Array.isArray(parent.children)) parent.children = parent.children.filter((c) => c.id !== id);
     for (const k of Object.keys(appData.paid)) delete appData.paid[k][id];
+    for (const k of Object.keys(appData.overrides)) { if (appData.overrides[k]) delete appData.overrides[k][id]; }
     for (const k of Object.keys(appData.spend || {})) { if (appData.spend[k]) delete appData.spend[k][id]; }
   } else {
     const { who, type, id } = activeEdit;
