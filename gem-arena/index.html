@@ -844,8 +844,8 @@ body.sty #stats>div:first-child{display:none!important} /* story: no wave counte
 #goals li[data-s=bad]{background:rgba(120,16,28,.62);color:#ffd9dd}#goals li[data-s=bad] span{text-decoration:line-through}
 body:is(.vic,.cut,.titling) #goals{display:none!important}
 @container stage (orientation:portrait){#goals{top:calc(var(--sa-t,0px) + 136px);left:calc(var(--sa-l,0px) + 12px)}#goals li{height:24px;font-size:12px;border-radius:8px}}
-/* the installed app runs landscape on a phone: the kills and time sit top left there, so the missions go under them, clear of the notch */
-@media(pointer:coarse){@container stage (orientation:landscape) and (max-height:540px){#goals{top:calc(var(--sa-t,0px) + 80px);left:calc(var(--sa-l,0px) + 12px)}#goals li{height:24px;font-size:12px;border-radius:8px}}}
+/* the installed app runs landscape on a phone: kills, time and the hero buttons sit top left there, so the missions go under all of them (passive gems drop below), clear of the notch */
+@media(pointer:coarse){@container stage (orientation:landscape) and (max-height:540px){#goals{top:calc(var(--sa-t,0px) + 136px);left:calc(var(--sa-l,0px) + 12px)}#goals li{height:24px;font-size:12px;border-radius:8px}body.sty #skills{bottom:calc(144px + var(--sa-b,0px))}}}
 </style>
 <script>
 // installed app plays landscape: Android locks the screen; iOS draws the stage rotated (head script)
