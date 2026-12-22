@@ -409,6 +409,9 @@ body.gemini{--o:#8AB4FF;background:#08080a}
 @keyframes recBlink{50%{opacity:.35}}
 .recWave{flex:1;min-width:0;height:24px;display:flex;align-items:center;justify-content:flex-end;gap:2px;overflow:hidden}
 .recWave i{flex:none;width:3px;border-radius:2px;background:rgba(255,255,255,.8)}
+.recLive{flex:1;min-width:0;display:none;font:13px/1.2 -apple-system,system-ui,sans-serif;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:rtl;text-align:left}
+.reply.hasLive .recWave{display:none}
+.reply.hasLive .recLive{display:block}
 .recHint{font:700 12px ui-rounded,-apple-system,sans-serif;color:var(--t2);white-space:nowrap;flex:none}
 .reply.locked .recHint{display:none}
 .recX{display:none;height:26px;padding:0 10px;border-radius:8px;background:rgba(255,255,255,.14);font:700 12px ui-rounded,-apple-system,sans-serif;flex:none}
@@ -554,7 +557,7 @@ body.gemini{--o:#8AB4FF;background:#08080a}
   <div id="tlwBox"></div>
   <div class="thumbs" id="thumbs"></div>
   <div class="slashBar hide" id="slashBar"><button type="button" class="slashChip deep" data-cmd="/deep ">/deep</button><button type="button" class="slashChip btw" data-cmd="/btw ">/btw</button></div>
-  <div class="reply" id="replyBox"><button class="photo" id="photoBtn" aria-label="Add photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 9"/></svg></button><button class="deepBtn" id="deepBtn" type="button" aria-pressed="false">deep</button><input type="file" id="photo" accept="image/*" multiple hidden><div class="taWrap"><div class="taGhost" aria-hidden="true"><span class="taTyped" id="taTyped"></span><span class="taHint" id="taHint"></span></div><textarea id="text" rows="1" placeholder="Reply"></textarea></div><div class="rec" id="rec"><span class="recDot"></span><span id="recTime">0:00</span><span class="recWave" id="recWave"></span><span class="recHint">← slide to cancel</span><button class="recX" id="recX">Cancel</button></div><button class="send" id="send" aria-label="Send">↑</button></div>
+  <div class="reply" id="replyBox"><button class="photo" id="photoBtn" aria-label="Add photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 9"/></svg></button><button class="deepBtn" id="deepBtn" type="button" aria-pressed="false">deep</button><input type="file" id="photo" accept="image/*" multiple hidden><div class="taWrap"><div class="taGhost" aria-hidden="true"><span class="taTyped" id="taTyped"></span><span class="taHint" id="taHint"></span></div><textarea id="text" rows="1" placeholder="Reply"></textarea></div><div class="rec" id="rec"><span class="recDot"></span><span id="recTime">0:00</span><span class="recWave" id="recWave"></span><span class="recLive" id="recLive"></span><span class="recHint">← slide to cancel</span><button class="recX" id="recX">Cancel</button></div><button class="send" id="send" aria-label="Send">↑</button></div>
 </section>
 
 <div class="peekFull hide" id="peekFull"><div class="peekPane"><img id="peekFullImage" alt="Current Mac screen, full screen"><i class="peekCursor hide"></i></div><button id="peekFullClose">Close</button></div>
@@ -1672,16 +1675,33 @@ function micIcon() {
   if (b.innerHTML !== html) b.innerHTML = html;
   b.setAttribute("aria-label", voice.state === "locked" ? "Stop and send" : empty ? "Hold to talk, or tap to start" : "Send");
 }
+async function voiceChunkSend() {
+  if (voice.busy || voice.cancel || voice.state === "idle" || !chatId || !voice.chunks.length) return;
+  const blob = new Blob(voice.chunks, {type: voice.chunks[0]?.type || "audio/mp4"});
+  if (blob.size < 2000 || blob.size >= 8_000_000) return;
+  voice.busy = true;
+  const vid = voice.id;
+  try {
+    const b64 = await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result.split(",")[1]); f.readAsDataURL(blob); });
+    if (voice.id === vid && voice.state !== "idle" && !voice.cancel) {
+      await send("voiceChunk", {id: chatId, vid, audio: b64, ext: blob.type.includes("webm") ? "webm" : "m4a"});
+    }
+  } finally {
+    setTimeout(() => { if (voice.id === vid) voice.busy = false; }, 1200);
+  }
+}
 async function voiceStart() {
-  voice.state = "starting"; voice.cancel = false; voice.chunks = [];
+  voice.state = "starting"; voice.cancel = false; voice.chunks = []; voice.busy = false; voice.liveText = "";
+  voice.id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  $("recLive").textContent = ""; $("replyBox").classList.remove("hasLive");
   try {
     voice.stream = await navigator.mediaDevices.getUserMedia({audio: true});
   } catch (e) { voice.state = "idle"; micIcon(); sending.push({chat: chatId, text: "Microphone is blocked. Allow it for Island in iPhone Settings", at: Date.now() - 75000, voice: true, n: 1e9}); render(); return; }
   if (voice.state === "idle") { voice.stream.getTracks().forEach(t => t.stop()); return; }   // let go before the mic opened
   voice.rec = new MediaRecorder(voice.stream);
-  voice.rec.ondataavailable = e => { if (e.data.size) voice.chunks.push(e.data); };
+  voice.rec.ondataavailable = e => { if (e.data.size) { voice.chunks.push(e.data); voiceChunkSend(); } };
   voice.rec.onstop = voiceDone;
-  voice.rec.start();
+  voice.rec.start(1500);
   if (voice.state === "starting") voice.state = "hold";
   voice.t0 = Date.now(); $("recWave").innerHTML = ""; $("replyBox").classList.add("recording");
   const ctxA = new (window.AudioContext || window.webkitAudioContext)(), an = ctxA.createAnalyser(); an.fftSize = 256;
@@ -1697,19 +1717,19 @@ async function voiceStart() {
 }
 function voiceStop(keep) {
   voice.cancel = !keep; clearInterval(voice.tick);
-  $("replyBox").classList.remove("recording", "locked", "cancelling"); $("recTime").textContent = "0:00";
+  $("replyBox").classList.remove("recording", "locked", "cancelling", "hasLive"); $("recTime").textContent = "0:00";
   const was = voice.state; voice.state = "idle"; micIcon();
   if (voice.rec && voice.rec.state !== "inactive") voice.rec.stop();
   else if (was === "starting") return;
   voice.stream?.getTracks().forEach(t => t.stop()); voice.ctxA?.close().catch(() => {});
 }
 async function voiceDone() {
-  const id = chatId; voice.rec = null;
+  const id = chatId, vid = voice.id, live = voice.liveText; voice.rec = null;
   if (voice.cancel || !id || Date.now() - voice.t0 < 400) return;
   const blob = new Blob(voice.chunks, {type: voice.chunks[0]?.type || "audio/mp4"});
   const b64 = await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result.split(",")[1]); f.readAsDataURL(blob); });
-  send("send", {id, text: "", audio: b64, ext: blob.type.includes("webm") ? "webm" : "m4a"});
-  sending.push({chat: id, text: "Transcribing…", at: Date.now(), voice: true, n: (box.chat?.messages || []).filter(m => m.k === "me").length});
+  send("send", {id, vid, text: "", audio: b64, ext: blob.type.includes("webm") ? "webm" : "m4a"});
+  sending.push({chat: id, vid, text: live || "Transcribing…", at: Date.now(), voice: true, n: (box.chat?.messages || []).filter(m => m.k === "me").length});
   render();
 }
 $("send").addEventListener("pointerdown", e => {
@@ -1803,6 +1823,20 @@ function connect() {
       const plain = await open(value);
       if (plain) box[name] = plain;
       if (plain && name === "sounds") saveSounds(plain);
+      if (plain && name === "voice") {
+        if (!plain.done && plain.id === voice.id && plain.text && voice.state !== "idle") {
+          voice.liveText = plain.text;
+          $("recLive").textContent = plain.text;
+          $("replyBox").classList.add("hasLive");
+        }
+        if (plain.text) {
+          for (const s of sending) if (s.voice && s.vid === plain.id) s.text = plain.text;
+        }
+        if (plain.done && plain.err) {
+          sending = sending.filter(s => !(s.voice && s.vid === plain.id));
+          sending.push({chat: chatId, text: plain.err, at: Date.now() - 82000, voice: true, n: 1e9});
+        }
+      }
     }
     chime();
     render();

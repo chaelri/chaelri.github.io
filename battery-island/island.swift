@@ -3845,11 +3845,14 @@ struct ReplyField: View {
 }
 
 // Voice: hold the mic and let go to send, or tap to start and tap again to stop. Whisper on this Mac
-// (whisper.cpp, ~/whisper-models) turns the recording into the message; the phone's audio goes through the same path.
+// (persistent whisper-server with ggml-large-v3-turbo-q5_0, falling back to whisper-cli) turns audio into text.
 enum Whisper {
     static let queue = DispatchQueue(label: "island.whisper")
     static let model = NSHomeDirectory() + "/whisper-models/ggml-large-v3-turbo-q5_0.bin"
     static let hint = "Claude in Chrome, cic, tlw, Karla, island, YouTube, Taglish: buksan mo, i-play, paki, ano, sige."
+    static let port = 8178
+    private static var serverProc: Process?
+    private static var serverStarting = false
     static func bin(_ name: String) -> String { ["/opt/homebrew/bin/", "/usr/local/bin/"].map { $0 + name }.first { FileManager.default.isExecutableFile(atPath: $0) } ?? name }
     static func run(_ path: String, _ args: [String]) -> String {
         let p = Process(), out = Pipe()
@@ -3860,15 +3863,74 @@ enum Whisper {
         p.waitUntilExit()
         return String(data: data, encoding: .utf8) ?? ""
     }
+    static func clean(_ raw: String) -> String {
+        raw.replacingOccurrences(of: #"\[[A-Z_ ]+\]|\((?:music|silence|inaudible)\)"#, with: "", options: [.regularExpression, .caseInsensitive])
+            .split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    }
+    private static func serverHealthy() -> Bool {
+        let out = run("/usr/bin/curl", ["-s", "-o", "/dev/null", "-w", "%{http_code}", "--max-time", "0.5", "http://127.0.0.1:\(port)/"])
+        return out == "200" || out == "404" || out == "405"
+    }
+    // Start a persistent whisper-server on 127.0.0.1 (reusing one if already running) so the 574 MB model stays warm on Metal.
+    static func ensureServer() {
+        queue.async {
+            if serverHealthy() { return }
+            if let p = serverProc, p.isRunning { return }
+            if serverStarting { return }
+            serverStarting = true
+            let srv = Process()
+            srv.executableURL = URL(fileURLWithPath: bin("whisper-server"))
+            srv.arguments = ["-m", model, "--host", "127.0.0.1", "--port", "\(port)", "-l", "auto", "-nt", "--prompt", hint]
+            srv.standardOutput = FileHandle.nullDevice
+            srv.standardError = FileHandle.nullDevice
+            srv.terminationHandler = { _ in queue.async { serverProc = nil; serverStarting = false } }
+            do {
+                try srv.run()
+                serverProc = srv
+                for _ in 0..<40 {
+                    Thread.sleep(forTimeInterval: 0.25)
+                    if serverHealthy() { break }
+                    if !srv.isRunning { break }
+                }
+            } catch {}
+            serverStarting = false
+        }
+    }
+    private static func inferServer(_ wav: String) -> String? {
+        if !serverHealthy() { ensureServer(); return nil }
+        let out = run("/usr/bin/curl", ["-s", "--max-time", "20", "http://127.0.0.1:\(port)/inference",
+                                        "-F", "file=@\(wav)", "-F", "response_format=json",
+                                        "-F", "temperature=0.0", "-F", "prompt=\(hint)"])
+        guard let data = out.data(using: .utf8),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let text = obj["text"] as? String else { return nil }
+        return clean(text)
+    }
+    // Copy an in-progress AVAudioRecorder WAV file and patch its RIFF/data sizes so Whisper can read it while recording.
+    static func snapshotWav(_ src: String) -> String? {
+        guard let raw = try? Data(contentsOf: URL(fileURLWithPath: src)), raw.count > 44 else { return nil }
+        var data = raw
+        let total = UInt32(data.count - 8).littleEndian
+        let body = UInt32(data.count - 44).littleEndian
+        withUnsafeBytes(of: total) { data.replaceSubrange(4..<8, with: $0) }
+        withUnsafeBytes(of: body) { data.replaceSubrange(40..<44, with: $0) }
+        let tmp = NSTemporaryDirectory() + "island-snap-\(UUID().uuidString).wav"
+        guard (try? data.write(to: URL(fileURLWithPath: tmp))) != nil else { return nil }
+        return tmp
+    }
     // Any audio file in, text out (on the whisper queue, result on main).
-    static func file(_ src: String, done: @escaping (String) -> Void) {
+    static func file(_ src: String, keep: Bool = false, done: @escaping (String) -> Void) {
         queue.async {
             let wav = src.hasSuffix(".wav") ? src : src + ".wav"
             if wav != src { _ = run(bin("ffmpeg"), ["-y", "-loglevel", "error", "-i", src, "-ar", "16000", "-ac", "1", wav]) }
-            let raw = run(bin("whisper-cli"), ["-m", model, "-f", wav, "-l", "auto", "-nt", "-np", "--prompt", hint])
-            let text = raw.replacingOccurrences(of: #"\[[A-Z_ ]+\]|\((?:music|silence|inaudible)\)"#, with: "", options: [.regularExpression, .caseInsensitive])
-                .split(whereSeparator: \.isWhitespace).joined(separator: " ")
-            try? FileManager.default.removeItem(atPath: src)
+            let text: String
+            if let fast = inferServer(wav) {
+                text = fast
+            } else {
+                let raw = run(bin("whisper-cli"), ["-m", model, "-f", wav, "-l", "auto", "-nt", "-np", "--prompt", hint])
+                text = clean(raw)
+            }
+            if !keep { try? FileManager.default.removeItem(atPath: src) }
             if wav != src { try? FileManager.default.removeItem(atPath: wav) }
             DispatchQueue.main.async { done(text) }
         }
@@ -3889,9 +3951,13 @@ final class VoiceRec: ObservableObject {
     @Published var started = Date()
     @Published var cancelling = false
     @Published var blocked = false
+    @Published var partial = ""
     private var recorder: AVAudioRecorder?
     private var timer: Timer?
     private var path = ""
+    private var ticks = 0
+    private var liveBusy = false
+    private var gen = 0
 
     func begin(_ id: String) {
         switch AVCaptureDevice.authorizationStatus(for: .audio) {
@@ -3899,24 +3965,39 @@ final class VoiceRec: ObservableObject {
         case .denied, .restricted: owner = id; blocked = true; state = .locked; return
         default: break
         }
+        Whisper.ensureServer()
         path = NSTemporaryDirectory() + "island-voice-\(UUID().uuidString).wav"
         let settings: [String: Any] = [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 16000, AVNumberOfChannelsKey: 1,
                                        AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: false]
         guard let r = try? AVAudioRecorder(url: URL(fileURLWithPath: path), settings: settings) else { return }
         r.isMeteringEnabled = true
         guard r.record() else { return }
+        gen += 1; ticks = 0; liveBusy = false; partial = ""
         recorder = r; owner = id; blocked = false; cancelling = false; levels = []; started = Date(); state = .hold
+        let mine = gen
         let t = Timer(timeInterval: 0.09, repeats: true) { [weak self] _ in
             guard let self, let r = self.recorder else { return }
             r.updateMeters()
             let db = CGFloat(max(-50, r.averagePower(forChannel: 0)))
             self.levels.append(max(3, (db + 50) / 50 * 20))
             if self.levels.count > 120 { self.levels.removeFirst(self.levels.count - 120) }
+            self.ticks += 1
+            if self.ticks % 16 == 0, !self.liveBusy, !self.cancelling, let snap = Whisper.snapshotWav(self.path) {
+                self.liveBusy = true
+                Whisper.file(snap) { [weak self] text in
+                    guard let self else { return }
+                    self.liveBusy = false
+                    if self.gen == mine && (self.state == .hold || self.state == .locked) && !text.isEmpty {
+                        self.partial = text
+                    }
+                }
+            }
             if Date().timeIntervalSince(self.started) > 300 { self.state = .locked }   // 5 minutes max: stop button waits
         }
         RunLoop.main.add(t, forMode: .common); timer = t
     }
     func cancel() {
+        gen += 1; liveBusy = false; partial = ""
         timer?.invalidate(); recorder?.stop(); recorder = nil
         try? FileManager.default.removeItem(atPath: path)
         state = .idle; owner = nil; blocked = false; cancelling = false
@@ -3926,9 +4007,11 @@ final class VoiceRec: ObservableObject {
         let long = Date().timeIntervalSince(started) > 0.4
         timer?.invalidate(); r.stop(); recorder = nil
         guard long else { return cancel() }
+        gen += 1; let mine = gen; liveBusy = false
         state = .transcribing
         Whisper.file(path) { [weak self] text in
-            self?.state = .idle; self?.owner = nil
+            guard let self, self.gen == mine else { return }
+            self.state = .idle; self.owner = nil; self.partial = ""
             if !text.isEmpty { send(text) }
         }
     }
@@ -4117,7 +4200,8 @@ struct RecStrip: View {
                 Spacer(minLength: 0)
             } else if voice.state == .transcribing {
                 Spinner(size: 12, color: claudeOrange)
-                Text("Transcribing…").foregroundStyle(claudeOrange)
+                Text(voice.partial.isEmpty ? "Transcribing…" : voice.partial)
+                    .foregroundStyle(claudeOrange).lineLimit(1).truncationMode(.head)
                 Spacer(minLength: 0)
             } else {
                 Circle().fill(red).frame(width: 8, height: 8)
@@ -4125,14 +4209,19 @@ struct RecStrip: View {
                     let s = Int(Date().timeIntervalSince(voice.started))
                     Text(String(format: "%d:%02d", s / 60, s % 60)).monospacedDigit()
                 }
-                GeometryReader { geo in
-                    HStack(spacing: 2) {
-                        Spacer(minLength: 0)
-                        ForEach(Array(voice.levels.suffix(Int(geo.size.width / 5)).enumerated()), id: \.offset) { _, h in
-                            Capsule().fill(.white.opacity(0.8)).frame(width: 3, height: h)
+                if !voice.partial.isEmpty {
+                    Text(voice.partial).foregroundStyle(.white.opacity(0.92))
+                        .lineLimit(1).truncationMode(.head).frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    GeometryReader { geo in
+                        HStack(spacing: 2) {
+                            Spacer(minLength: 0)
+                            ForEach(Array(voice.levels.suffix(Int(geo.size.width / 5)).enumerated()), id: \.offset) { _, h in
+                                Capsule().fill(.white.opacity(0.8)).frame(width: 3, height: h)
+                            }
                         }
+                        .frame(maxHeight: .infinity)
                     }
-                    .frame(maxHeight: .infinity)
                 }
                 Text(voice.state == .locked ? "Click ■ to send" : "← slide to cancel")
                     .font(.system(size: 11, weight: .bold, design: .rounded))
@@ -5764,12 +5853,30 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             r.put("state", ["approved": false, "on": true])
             return
         }
+        // Live voice chunk from the phone: transcribe on the warm whisper-server and stream partial text back.
+        if t == "voiceChunk", let audio = c["audio"] as? String {
+            let vid = c["vid"] as? String ?? ""
+            guard let data = Data(base64Encoded: audio), data.count < 12_000_000 else { return }
+            Whisper.data(data, ext: c["ext"] as? String == "webm" ? "webm" : "m4a") { text in
+                if !text.isEmpty { r.put("voice", ["id": vid, "text": text, "done": false]) }
+            }
+            return
+        }
         // A voice message from the phone: Whisper turns it into the text, then it goes through as a normal send.
         if t == "send", let audio = c["audio"] as? String {
-            guard let data = Data(base64Encoded: audio), data.count < 12_000_000 else { return }
+            let vid = c["vid"] as? String ?? ""
+            guard let data = Data(base64Encoded: audio), data.count < 12_000_000 else {
+                r.put("voice", ["id": vid, "text": "", "done": true, "err": "Audio too large or invalid"])
+                return
+            }
             Whisper.data(data, ext: c["ext"] as? String == "webm" ? "webm" : "m4a") { [weak self] text in
-                guard let self, !text.isEmpty else { return }
-                var next = c; next.removeValue(forKey: "audio"); next["text"] = text
+                guard let self else { return }
+                if text.isEmpty {
+                    r.put("voice", ["id": vid, "text": "", "done": true, "err": "Couldn't hear anything"])
+                    return
+                }
+                r.put("voice", ["id": vid, "text": text, "done": true])
+                var next = c; next.removeValue(forKey: "audio"); next.removeValue(forKey: "vid"); next["text"] = text
                 self.remoteCommand(next)
             }
             return
