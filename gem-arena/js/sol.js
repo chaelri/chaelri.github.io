@@ -143,7 +143,31 @@ function supportCast(kind){
   solAction(kind,null);
   teamRender();
 }
+/* the sweep's trail, Charlie picked the banner ribbon: purple cloth with a gold hem that follows the swing */
+const solRibbons=[],RIB_N=28;
+function solBand(color,opacity){
+  const g=new THREE.BufferGeometry(),ix=[];for(let i=0;i<RIB_N;i++){const a=i*2;ix.push(a,a+1,a+2,a+1,a+3,a+2)}
+  g.setAttribute('position',new THREE.BufferAttribute(new Float32Array((RIB_N+1)*6),3));g.setIndex(ix);
+  const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color,transparent:opacity<1,opacity,side:THREE.DoubleSide,depthWrite:opacity>=1,toneMapped:false}));
+  m.frustumCulled=false;scene.add(m);return m;
+}
+function solBandShape(m,x,z,a0,a1,radius,width,y,t){
+  const p=m.geometry.attributes.position.array;
+  for(let i=0;i<=RIB_N;i++){const u=i/RIB_N,g=a0+(a1-a0)*u,r=radius+Math.sin(u*14-t*40)*.07,w=width(u);
+    p.set([x+Math.sin(g)*(r-w),y,z+Math.cos(g)*(r-w),x+Math.sin(g)*r,y,z+Math.cos(g)*r],i*6)}
+  m.geometry.attributes.position.needsUpdate=true;
+}
+function solRibbonClear(){for(const r of solRibbons.splice(0))for(const m of [r.cloth,r.hem]){scene.remove(m);m.geometry.dispose();m.material.dispose()}}
+function solRibbonTick(dt){
+  for(const r of [...solRibbons]){
+    r.t+=dt;const k=clamp(r.t/.14),fade=clamp((r.t-.14)/.22),a0=r.face-r.hand*1.9,a1=a0+r.hand*3.8*(1-Math.pow(1-k,3)),tail=a0+(a1-a0)*fade;
+    solBandShape(r.cloth,r.x,r.z,tail,a1,2.35,u=>(.2+.75*u)*(1-fade*.5),1.05,r.t);
+    solBandShape(r.hem,r.x,r.z,tail,a1,2.5,()=>.15*(1-fade*.5),1.06,r.t);
+    if(r.t>.37){for(const m of [r.cloth,r.hem]){scene.remove(m);m.geometry.dispose();m.material.dispose()}solRibbons.splice(solRibbons.indexOf(r),1)}
+  }
+}
 function solStrike(action){
+  solRibbons.push({cloth:solBand(0x8d63c4,.92),hem:solBand(0xf5c76b,1),x:P.x,z:P.z,face:action.face,hand:action.hand,t:0});
   const range=2.8;
   for(const e of [...enemies,...rocks]){
     if(e.state==='spawn'||e.state==='dead')continue;
@@ -232,6 +256,7 @@ function solHaste(){return SOL.rally>0?SOL_RALLY.haste:1}
 function solDamage(){return SOL.rally>0?SOL_RALLY.damage:1}
 function solSlow(){return SOL.action?.kind==='ult'&&!solMotion.matches?.34:1}
 function solReset(){
+  solRibbonClear();
   Object.assign(SOL,{action:null,rally:0,heal:0,aegisCD:0,nextPlus:0,nextHeal:0,hand:1});
   solEndCamera();
   solDial(solGround,0,SOL_RALLY.duration);
@@ -240,6 +265,7 @@ function solReset(){
 }
 const solHeroOutline=solTintOutline(hero.g,solOutline);
 function solTick(dt,raw){
+  solRibbonTick(dt);
   SOL.aegisCD=Math.max(0,SOL.aegisCD-raw);
   P.acd.aegis=SOL.aegisCD;P.acd.flag=SOL.rally;
   if(SOL.rally>0){
