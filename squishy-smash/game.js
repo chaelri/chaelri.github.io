@@ -809,6 +809,12 @@ function resize() {
   const dir = V(0, 1, .68).normalize();
   const corners = [];
   for (const x of [-1, 1]) for (const z of [-1, 1]) corners.push(V(x * (AW / 2 + .8), .2, z * (AD / 2 + .8) - (z < 0 && world ? 1.6 : 0)));
+  // the menu frames the tray between the title and the button dock, so nothing sits on top of it
+  let bandTop = top, bandH = freeH;
+  if (mode === 'menu') {
+    const logo = $('logo').getBoundingClientRect(), dock = document.querySelector('#menu .stack').getBoundingClientRect();
+    if (dock.height) { bandTop = logo.bottom + 8; bandH = Math.max(120, dock.top - bandTop - 8); }
+  }
   camLook.set(0, 0, 0);
   let dist = 8;
   for (; dist < 90; dist += .25) {
@@ -816,17 +822,11 @@ function resize() {
     camera.updateProjectionMatrix(); camera.updateMatrixWorld();
     const pts = corners.map(c => c.clone().project(camera));
     const xs = pts.map(p => Math.abs(p.x)), ys = pts.map(p => p.y);
-    if (Math.max(...xs) < .98 && (Math.max(...ys) - Math.min(...ys)) / 2 * h < freeH) {
+    if (Math.max(...xs) < .98 && (Math.max(...ys) - Math.min(...ys)) / 2 * h < bandH) {
       const mid = (1 - (Math.max(...ys) + Math.min(...ys)) / 2) / 2 * h;   // centre it in the free band
-      camera.setViewOffset(w, h, 0, mid - (top + freeH / 2), w, h);
+      camera.setViewOffset(w, h, 0, mid - (bandTop + bandH / 2), w, h);
       break;
     }
-  }
-  if (mode === 'menu') {
-    camera.clearViewOffset();
-    const d = dist * (aspect < 1 ? 1.18 : 1.15);
-    camera.position.copy(dir).multiplyScalar(d); camera.lookAt(camLook);
-    camera.setViewOffset(w, h, 0, -h * .045, w, h);
   }
   camBase.copy(camera.position);
   camera.updateProjectionMatrix();
@@ -854,7 +854,7 @@ function frame(now) {
   if (paintDirty && now - painted > 50) { floor.material.map.needsUpdate = true; paintDirty = false; painted = now; }
   shake *= Math.pow(.004, real); punch *= Math.pow(.01, real);
   camera.position.copy(camBase).multiplyScalar(1 - punch);
-  if (mode === 'menu') camera.position.x += Math.sin(now / 2600) * 1.6;
+  if (mode === 'menu') camera.position.x += Math.sin(now / 2600) * .35;
   camera.lookAt(camLook);
   camera.position.x += rand(-shake, shake); camera.position.y += rand(-shake, shake); camera.position.z += rand(-shake, shake);
   renderer.render(scene, camera);

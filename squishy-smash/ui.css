@@ -102,3 +102,18 @@ button:active:not(:disabled){transform:translateY(4px) scale(1.06,.9);box-shadow
  #tools{gap:4px}#bottom .dock{gap:8px}
  #mega{width:88px;height:88px}
 }
+/* menu dock: one solid panel on a shared 4-column grid */
+.rankline{text-align:center;font-size:15px;font-weight:600;margin-top:16px}
+body.dark .rankline{color:#fff}
+#menu .logo{margin-top:8px;width:fit-content;align-self:center;margin-left:auto;margin-right:auto}
+#menu .stack{gap:16px;background:var(--paper);border:3px solid var(--ink);border-radius:34px;padding:16px 16px 24px;box-shadow:0 8px 0 rgba(58,34,51,.18)}
+#menu .duo,#menu .three{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+#menu .duo .cta{height:72px;animation:none;border-radius:24px;box-shadow:inset 0 -6px 0 var(--lip),0 4px 0 var(--ink)}
+#menu .duo #play{grid-column:span 3}
+#menu .duo .zen{font-size:15px}
+#menu .three button{height:80px}
+@media(max-height:740px){#menu .logo{font-size:38px}#menu .logo span+span{font-size:62px}.rankline{margin-top:8px}#menu .three button{height:72px}#menu .stack{padding:13px 13px 16px}}
+@media(min-width:1024px){#menu .duo .cta{height:64px}#menu .three button{height:72px}}
+#menu .duo,#menu .three{grid-template-columns:repeat(4,minmax(0,1fr))}
+#menu .stack button{min-width:0;padding-left:0;padding-right:0}
+@media(max-width:389px){#menu .stack{padding-left:8px;padding-right:8px}}
