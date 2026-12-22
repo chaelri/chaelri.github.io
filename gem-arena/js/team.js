@@ -2,7 +2,7 @@
 /* Three heroes share the arena position. Each keeps health and ultimate charge; the standard bearer's effects stay active while another hero fights. */
 const TEAM_BASE={sword:100,bow:100,support:125};
 const TEAM={active:'sword',enabled:false,members:Object.fromEntries(Object.entries(TEAM_BASE).map(([k,max])=>[k,{hp:max,max,charge:0,guard:0}])),swapCD:0,swapAnim:0,pending:null,slots:{sword:[],bow:[],support:[]}};
-const teamEl=document.createElement('div');teamEl.id='teamSwitch';teamEl.innerHTML='<button data-team="sword"><span class="tm">1 <b>kael</b></span><span class="av"><img alt=""></span><i></i><em></em></button><button data-team="bow"><span class="tm">2 <b>wren</b></span><span class="av"><img alt=""></span><i></i><em></em></button><button data-team="support"><span class="tm">3 <b>sol</b></span><span class="av"><img alt=""></span><i></i><em></em></button>';document.querySelector('#stage').append(teamEl);
+const teamEl=document.createElement('div');teamEl.id='teamSwitch';teamEl.innerHTML='<button data-team="sword"><span class="tm"><b>kael</b></span><span class="av"><img alt=""></span><i></i><em></em></button><button data-team="bow"><span class="tm"><b>wren</b></span><span class="av"><img alt=""></span><i></i><em></em></button><button data-team="support"><span class="tm"><b>sol</b></span><span class="av"><img alt=""></span><i></i><em></em></button>';document.querySelector('#stage').append(teamEl);
 function teamAvatars(){
   try{
     const sz=96,rt=new THREE.WebGLRenderTarget(sz,sz),sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(28,1,.1,20),wp=new THREE.Vector3();
@@ -14,7 +14,7 @@ function teamAvatars(){
     renderer.setClearColor(0x000000,0);
     for(const k of['sword','bow','support']){
       const h=buildGemChibi({palette:skinOf(k),joints:true});
-      if(k==='sword')dressKnight(h);else if(k==='bow')dressScout(h);else buildDuskWarden(h).show(true);
+      if(k==='support')buildDuskWarden(h).show(true); // Charlie: every icon like sol's, a clean gem head in the hero's colour
       const meshes=[];h.g.traverse(o=>{if(o.isMesh&&o.material.isShaderMaterial)meshes.push(o)});
       for(const o of meshes)addHull(o,.08,OL_BLACK);
       h.g.rotation.y=.26;sc.add(h.g);
@@ -43,7 +43,7 @@ document.querySelector('#stage').append(skillEl);
 const teamButtons=[...teamEl.querySelectorAll('button')];
 for(const button of teamButtons){
   button.setAttribute('aria-label',button.querySelector('b').textContent);
-  button.setAttribute('aria-keyshortcuts',button.textContent.trim()[0]);
+  button.setAttribute('aria-keyshortcuts',{sword:'1',bow:'2',support:'3'}[button.dataset.team]);
 }
 const SWAP_ANIM=.55;
 /* hero switch, Charlie picked the gem shatter: the old hero bursts into shards in their colour, the new one's shards gather; black outline on every shard */
@@ -77,6 +77,7 @@ function teamRender(){
     b.disabled=m.hp<=0;
     const health=Math.max(0,m.hp/m.max*100),sw=Math.min(100,100*m.guard/m.max);
     b.querySelector('i').style.width=health+'%';
+    b.style.setProperty('--hp',health);b.style.setProperty('--sh',Math.min(100,health+100*m.guard/m.max));
     const guard=b.querySelector('em');
     guard.style.left=Math.min(health,100-sw)+'%';guard.style.width=sw+'%';
   }

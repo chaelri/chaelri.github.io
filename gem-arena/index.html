@@ -734,6 +734,17 @@ body[data-scr=dlg] #snd{display:none} /* skip sits where the sound button is */
 <div id="joy" class="panel"><span></span></div><div id="joyHint"></div><div id="salProbe"></div>
 </div>
 
+<style>/* hero buttons, Charlie picked B: round icon, hp ring (grey arc = shield), name underneath, no numbers */
+#stage #teamSwitch{gap:8px!important}
+#stage #teamSwitch button{flex-direction:column!important;justify-content:center!important;width:64px;min-width:0!important;padding:0!important;gap:4px!important;background:none!important;border:0!important;box-shadow:none!important;overflow:visible!important}
+#stage #teamSwitch .av{order:1;width:52px!important;height:52px!important;border:0!important;box-sizing:border-box;padding:5px;background:conic-gradient(#f0506b calc(var(--hp,100)*1%),#c3cad8 0 calc(var(--sh,0)*1%),#1c1315 0)!important;box-shadow:0 0 0 3px #1c1315}
+#stage #teamSwitch button.on .av{box-shadow:0 0 0 3px #F5C76B,0 0 0 6px #1c1315;transform:scale(1.08)}
+#stage #teamSwitch .av img{border-radius:50%;background:#241926}
+#stage #teamSwitch .tm{order:2;justify-content:center}
+#stage #teamSwitch .tm b{display:block!important;font:700 12px/14px Fredoka,sans-serif;color:#FFF8EC;text-shadow:0 1px 0 #1c1315,0 0 6px #1c1315}
+#stage #teamSwitch button.on .tm b{color:#F5C76B}
+#stage #teamSwitch i,#stage #teamSwitch em{display:none!important}
+</style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
 import * as THREE from 'three';
@@ -784,7 +795,7 @@ body.nolv #lvB,body.nolv #lvT,body.nolv #xpT,body.nolv #xpBar{display:none!impor
 <script defer src="./js/sol.js?v=2"></script>
 <script defer src="./js/main.js?v=14"></script>
 <script defer src="./js/wren.js?v=5"></script>
-<script defer src="./js/team.js?v=13"></script>
+<script defer src="./js/team.js?v=14"></script>
 <script defer src="./js/cards.js?v=1"></script>
 <script defer src="./js/app.js?v=20"></script>
 <style>/* HUD bars = the enemy head-bar look (Charlie 2026-12-02): square, thick dark outline, flat fill on a dark maroon track */
