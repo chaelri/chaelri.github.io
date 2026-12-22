@@ -208,6 +208,9 @@ body.gemini{--o:#8AB4FF;background:#08080a}
 .lap{position:absolute;left:0;top:0;width:120px;height:120px;transform-origin:0 0;perspective:260px;perspective-origin:50% 36%}
 .lap .lid{position:absolute;left:20px;top:25px;width:80px;height:55px;border:7.5px solid #fff;border-radius:10px;transform-origin:50% 100%}
 .lap .lid i{position:absolute;inset:0;border-radius:3px;background:transparent}   /* empty outline, no tinted fill */
+.lap .lid-back{position:absolute;inset:-1px;border-radius:3px;background:#fff;opacity:0;pointer-events:none}
+.lap .closed-bar{position:absolute;left:14px;top:83px;width:92px;height:6px;border-radius:4px 4px 1px 1px;background:#ececf0;opacity:0;pointer-events:none}
+.lap .notch{position:absolute;left:50%;top:91px;width:22px;height:3px;margin-left:-11px;border-radius:0 0 3px 3px;background:#08080a;opacity:0;pointer-events:none}
 .lidToast .lap .lid i{background:#D97857}   /* the announcement screen is fully lit, not a 35% tint */
 .lap .base{position:absolute;left:10px;top:91px;width:100px;height:7.5px;border-radius:4px;background:#fff}
 .heroMac.warn .lap .lid i{visibility:hidden}
@@ -1230,19 +1233,33 @@ function stats() {
   }
   if ($("stats").innerHTML !== h) $("stats").innerHTML = h;
 }
-// The Mac drawing: the lid toast's line laptop, with an orange-lit screen while the lid is open.
-const macHTML = (px = 96) => `<span class="lapw" style="width:${px}px;height:${px}px"><span class="lap" style="transform:scale(${px / 120})"><span class="lid"><i></i></span><span class="base"></span></span></span>`;
-// Lid hinges down toward you and lands flat on the base with a soft thud; opens back up with no overshoot.
+// The Mac drawing: the lid toast's line laptop; closes into a flat side profile with a thumb notch.
+const macHTML = (px = 96) => `<span class="lapw" style="width:${px}px;height:${px}px"><span class="lap" style="transform:scale(${px / 120})"><span class="lid"><i></i><span class="lid-back"></span></span><span class="closed-bar"></span><span class="base"></span><span class="notch"></span></span></span>`;
+// Lid hinges down toward you and folds into a clean flat profile with a soft thud; opens back up with no overshoot.
 function setLid(w, shut, anim = true) {
   if (!!w._shut === shut) return Promise.resolve(); w._shut = shut;
-  const lid = w.querySelector(".lid"), glow = lid.firstChild, base = w.querySelector(".base"), f = {fill: "forwards"}, up = "rotateX(0deg)", down = "rotateX(-90deg)";
-  [lid, glow].forEach(e => e.getAnimations().forEach(x => x.cancel()));
-  glow.animate([{opacity: shut ? 1 : 0}, {opacity: shut ? 0 : 1}], {duration: anim ? 400 : 0, ...f});
-  const a = lid.animate([{transform: shut ? up : down}, {transform: shut ? down : up}], {duration: anim ? (shut ? 620 : 650) : 0, easing: shut ? "cubic-bezier(.55,0,.85,.35)" : "cubic-bezier(.2,.8,.3,1)", ...f});
+  const lid = w.querySelector(".lid"), glow = lid.firstChild, back = w.querySelector(".lid-back"),
+    closedBar = w.querySelector(".closed-bar"), notch = w.querySelector(".notch"),
+    base = w.querySelector(".base"), f = {fill: "forwards"}, up = "rotateX(0deg)", down = "rotateX(-90deg)";
+  [lid, glow, back, closedBar, notch, base].forEach(e => e && e.getAnimations().forEach(x => x.cancel()));
+  glow.animate([{opacity: shut ? 1 : 0}, {opacity: shut ? 0 : 1}], {duration: anim ? 300 : 0, ...f});
+  if (back) back.animate([{opacity: shut ? 0 : 1}, {opacity: shut ? 1 : 0}], {duration: anim ? 260 : 0, delay: anim && shut ? 120 : 0, ...f});
+  const a = lid.animate(
+    [{transform: shut ? up : down, opacity: shut ? 1 : 0}, {transform: shut ? down : up, opacity: shut ? 0 : 1}],
+    {duration: anim ? 480 : 0, easing: shut ? "cubic-bezier(.55,0,.85,.35)" : "cubic-bezier(.2,.8,.3,1)", ...f}
+  );
+  if (closedBar) closedBar.animate(
+    [{opacity: shut ? 0 : 1, transform: shut ? "translateY(-4px)" : "none"}, {opacity: shut ? 1 : 0, transform: shut ? "none" : "translateY(-4px)"}],
+    {duration: anim ? 240 : 0, delay: anim && shut ? 260 : 0, easing: "ease-out", ...f}
+  );
+  if (notch) notch.animate(
+    [{opacity: shut ? 0 : 1}, {opacity: shut ? 1 : 0}],
+    {duration: anim ? 180 : 0, delay: anim && shut ? 320 : 0, ...f}
+  );
   if (!shut || !anim) return a.finished;
   return a.finished.then(() => {
-    base.animate([{transform: "none"}, {transform: "translateY(2.5px)"}, {transform: "none"}], {duration: 240, easing: "ease-out"});
-    return lid.animate([{transform: down}, {transform: "translateY(2.5px) " + down}, {transform: down}], {duration: 240, easing: "ease-out", ...f}).finished;
+    base.animate([{transform: "none"}, {transform: "translateY(2px)"}, {transform: "none"}], {duration: 220, easing: "ease-out"});
+    if (closedBar) closedBar.animate([{transform: "none"}, {transform: "translateY(2px)"}, {transform: "none"}], {duration: 220, easing: "ease-out"});
   });
 }
 $("heroMac").innerHTML = macHTML(128);
