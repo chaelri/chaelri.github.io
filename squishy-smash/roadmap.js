@@ -1,17 +1,16 @@
-/* Detailed vertical biome journey roadmap for Squishy Smash (Stage 1 at bottom -> Stage 30 at top). */
+/* Handcrafted vertical biome journey roadmap for Squishy Smash (Stage 1 at bottom -> Stage 30 at top). */
 import { WORLDS } from './worlds.js';
 import { ICON, face } from './icons.js';
 
-const W = 720, H = 2280;
+const W = 760, H = 2400;
 const COLS = ['#FF9FB8', '#FFD166', '#8FDCC2', '#C3AEFF', '#9FD3FF'];
 
-// Smooth S-curve path coordinates for stages 1..30 (index 0 = stage 1 at bottom)
 export function stagePoints() {
   const pts = [];
   for (let i = 0; i < 30; i++) {
     const n = i + 1;
-    const x = Math.round(360 + Math.sin(i * 0.78 + 0.4) * 185);
-    const y = Math.round(2185 - i * 71);
+    const x = Math.round(380 + Math.sin(i * 0.72 + 0.35) * 185);
+    const y = Math.round(2300 - i * 75);
     pts.push({ n, x, y, boss: n % 5 === 0, wi: Math.floor(i / 5) });
   }
   return pts;
@@ -22,227 +21,301 @@ function smoothPath(pts) {
   let d = `M ${pts[0].x} ${pts[0].y}`;
   for (let i = 0; i < pts.length - 1; i++) {
     const p0 = pts[i], p1 = pts[i + 1];
-    const mx = (p0.x + p1.x) / 2, my = (p0.y + p1.y) / 2;
-    d += ` Q ${p0.x} ${p0.y} ${mx} ${my}`;
+    d += ` Q ${p0.x} ${p0.y} ${(p0.x + p1.x) / 2} ${(p0.y + p1.y) / 2}`;
   }
   const last = pts[pts.length - 1];
-  d += ` L ${last.x} ${last.y}`;
-  return d;
+  return `${d} L ${last.x} ${last.y}`;
 }
 
-const tree = (x, y, s = 1, c1 = '#4BAE58', c2 = '#66C96E') =>
+const tree3d = (x, y, s = 1, gId = 'gTree') =>
   `<g transform="translate(${x},${y}) scale(${s})">
-    <ellipse cx="0" cy="4" rx="22" ry="7" fill="rgba(25,52,20,.16)"/>
-    <rect x="-6" y="-26" width="12" height="30" rx="5" fill="#8C5B38"/>
-    <circle cx="-12" cy="-34" r="20" fill="${c1}"/>
-    <circle cx="14" cy="-32" r="18" fill="${c1}"/>
-    <circle cx="0" cy="-48" r="24" fill="${c2}"/>
-    <circle cx="-8" cy="-54" r="7" fill="rgba(255,255,255,.18)"/>
+    <ellipse cx="4" cy="8" rx="28" ry="9" fill="rgba(22,52,18,.22)"/>
+    <rect x="-7" y="-28" width="14" height="36" rx="6" fill="url(#gTrunk)"/>
+    <circle cx="-18" cy="-34" r="20" fill="url(#${gId}Dark)"/>
+    <circle cx="18" cy="-34" r="19" fill="url(#${gId}Dark)"/>
+    <circle cx="0" cy="-48" r="28" fill="url(#${gId})"/>
+    <circle cx="-10" cy="-58" r="11" fill="rgba(255,255,255,.22)"/>
   </g>`;
 
-const pine = (x, y, s = 1, c = '#17543B', snow = false) =>
+const pine3d = (x, y, s = 1, snow = false) =>
   `<g transform="translate(${x},${y}) scale(${s})">
-    <ellipse cx="0" cy="3" rx="22" ry="6" fill="rgba(0,0,0,.18)"/>
-    <rect x="-5" y="-16" width="10" height="18" rx="3" fill="#5E3D28"/>
-    <polygon points="0,-78 -28,-32 28,-32" fill="${c}"/>
-    <polygon points="0,-96 -22,-54 22,-54" fill="${snow ? '#348377' : '#206E4F'}"/>
-    <polygon points="0,-112 -16,-78 16,-78" fill="${snow ? '#469A8C' : '#28825E'}"/>
-    ${snow ? '<polygon points="0,-112 -12,-88 12,-88" fill="#FFFFFF"/><polygon points="-14,-66 -20,-55 20,-55 14,-66" fill="#FFFFFF" opacity=".9"/>' : ''}
+    <ellipse cx="4" cy="6" rx="28" ry="8" fill="rgba(0,0,0,.22)"/>
+    <rect x="-6" y="-18" width="12" height="22" rx="4" fill="#5A3924"/>
+    <polygon points="0,-78 -34,-26 34,-26" fill="${snow ? '#2A6D68' : '#124632'}"/>
+    <polygon points="0,-78 0,-26 34,-26" fill="${snow ? '#1F5753' : '#0E3828'}" opacity=".55"/>
+    <polygon points="0,-102 -26,-52 26,-52" fill="${snow ? '#3B8A82' : '#1B6144'}"/>
+    <polygon points="0,-102 0,-52 26,-52" fill="${snow ? '#2C6E68' : '#154E37'}" opacity=".5"/>
+    <polygon points="0,-124 -18,-80 18,-80" fill="${snow ? '#50A69B' : '#267D59'}"/>
+    ${snow ? `
+      <path d="M0,-124 L-12,-96 Q-4,-89 0,-96 Q5,-88 12,-96 Z" fill="#FFFFFF"/>
+      <path d="M-20,-66 Q-10,-57 0,-64 Q10,-56 20,-66 L26,-52 Q12,-46 0,-52 Q-12,-46 -26,-52 Z" fill="#F2FAFF" opacity=".95"/>
+    ` : ''}
   </g>`;
 
-const daisy = (x, y, s = 1) =>
+const bush = (x, y, s = 1, c1 = '#4CA652', c2 = '#6FD172') =>
   `<g transform="translate(${x},${y}) scale(${s})">
-    <circle cx="0" cy="-7" r="5" fill="#fff"/><circle cx="7" cy="0" r="5" fill="#fff"/>
-    <circle cx="0" cy="7" r="5" fill="#fff"/><circle cx="-7" cy="0" r="5" fill="#fff"/>
-    <circle cx="0" cy="0" r="4.5" fill="#FFC83D"/>
+    <ellipse cx="2" cy="5" rx="26" ry="7" fill="rgba(22,52,18,.18)"/>
+    <circle cx="-15" cy="-4" r="14" fill="${c1}"/>
+    <circle cx="15" cy="-3" r="13" fill="${c1}"/>
+    <circle cx="0" cy="-10" r="17" fill="${c2}"/>
+    <circle cx="-6" cy="-16" r="5" fill="rgba(255,255,255,.25)"/>
   </g>`;
 
-const mushroom = (x, y, s = 1) =>
+const daisy = (x, y, s = 1, col = '#FFFFFF') =>
   `<g transform="translate(${x},${y}) scale(${s})">
-    <ellipse cx="0" cy="2" rx="14" ry="4" fill="rgba(0,0,0,.2)"/>
-    <rect x="-6" y="-16" width="12" height="18" rx="4" fill="#F4E6D2"/>
-    <path d="M-19,-14 Q0,-38 19,-14 Z" fill="#E8455B"/>
-    <circle cx="-7" cy="-22" r="3.2" fill="#fff"/><circle cx="6" cy="-19" r="2.6" fill="#fff"/><circle cx="1" cy="-27" r="2.2" fill="#fff"/>
+    <circle cx="0" cy="-6" r="4.5" fill="${col}"/><circle cx="6" cy="0" r="4.5" fill="${col}"/>
+    <circle cx="0" cy="6" r="4.5" fill="${col}"/><circle cx="-6" cy="0" r="4.5" fill="${col}"/>
+    <circle cx="0" cy="0" r="4" fill="#FFC83D"/>
+  </g>`;
+
+const mushroom = (x, y, s = 1, cap = '#E8455B') =>
+  `<g transform="translate(${x},${y}) scale(${s})">
+    <ellipse cx="2" cy="4" rx="16" ry="5" fill="rgba(0,0,0,.22)"/>
+    <path d="M-6,-14 L-8,3 Q0,6 8,3 L6,-14 Z" fill="#F6E9D5"/>
+    <path d="M-21,-12 Q0,-40 21,-12 Q0,-7 -21,-12 Z" fill="${cap}"/>
+    <circle cx="-8" cy="-22" r="3.4" fill="#FFF7EE"/><circle cx="7" cy="-19" r="2.8" fill="#FFF7EE"/><circle cx="0" cy="-29" r="2.4" fill="#FFF7EE"/>
+  </g>`;
+
+const boulder = (x, y, s = 1, c1 = '#7E8882', c2 = '#9DA8A1') =>
+  `<g transform="translate(${x},${y}) scale(${s})">
+    <ellipse cx="3" cy="6" rx="22" ry="7" fill="rgba(0,0,0,.22)"/>
+    <path d="M-22,4 Q-20,-18 -2,-20 Q18,-18 22,4 Z" fill="${c1}"/>
+    <path d="M-16,-4 Q-10,-16 4,-15 Q12,-14 14,-3 Z" fill="${c2}"/>
   </g>`;
 
 const cactus = (x, y, s = 1) =>
   `<g transform="translate(${x},${y}) scale(${s})">
-    <ellipse cx="0" cy="3" rx="16" ry="5" fill="rgba(0,0,0,.22)"/>
-    <rect x="-8" y="-54" width="16" height="56" rx="8" fill="#3D9158"/>
-    <path d="M-8,-28 h-10 a6,6 0 0 1 -6,-6 v-12" fill="none" stroke="#3D9158" stroke-width="11" stroke-linecap="round"/>
-    <path d="M8,-34 h10 a6,6 0 0 0 6,-6 v-10" fill="none" stroke="#3D9158" stroke-width="11" stroke-linecap="round"/>
-    <circle cx="0" cy="-54" r="4" fill="#FF7FA6"/>
+    <ellipse cx="4" cy="5" rx="20" ry="6" fill="rgba(0,0,0,.26)"/>
+    <rect x="-9" y="-60" width="18" height="64" rx="9" fill="#378B52"/>
+    <rect x="-4" y="-58" width="5" height="58" rx="2.5" fill="#52AD6E" opacity=".5"/>
+    <path d="M-9,-30 h-12 a7,7 0 0 1 -7,-7 v-14" fill="none" stroke="#378B52" stroke-width="12" stroke-linecap="round"/>
+    <path d="M9,-36 h12 a7,7 0 0 0 7,-7 v-12" fill="none" stroke="#378B52" stroke-width="12" stroke-linecap="round"/>
+    <circle cx="0" cy="-61" r="5" fill="#FF7FA6"/>
   </g>`;
 
 const pumpkin = (x, y, s = 1) =>
   `<g transform="translate(${x},${y}) scale(${s})">
-    <ellipse cx="0" cy="3" rx="18" ry="5" fill="rgba(0,0,0,.3)"/>
-    <rect x="-3" y="-32" width="6" height="10" rx="2" fill="#4A7A3A"/>
-    <ellipse cx="0" cy="-12" rx="19" ry="15" fill="#FF8A1F"/>
-    <ellipse cx="0" cy="-12" rx="10" ry="15" fill="#FF9F40"/>
-    <polygon points="-8,-14 -3,-19 -1,-13" fill="#FFE866"/>
-    <polygon points="8,-14 3,-19 1,-13" fill="#FFE866"/>
-    <path d="M-9,-6 Q0,0 9,-6" fill="none" stroke="#FFE866" stroke-width="2.5" stroke-linecap="round"/>
+    <ellipse cx="2" cy="5" rx="22" ry="7" fill="rgba(0,0,0,.35)"/>
+    <circle cx="0" cy="-12" r="28" fill="#FF9F33" opacity=".16"/>
+    <rect x="-3.5" y="-34" width="7" height="11" rx="3" fill="#4B7D3B"/>
+    <ellipse cx="0" cy="-12" rx="22" ry="17" fill="#E86E14"/>
+    <ellipse cx="0" cy="-12" rx="14" ry="17" fill="#FF8C24"/>
+    <ellipse cx="0" cy="-12" rx="7" ry="17" fill="#FFA245"/>
+    <polygon points="-10,-14 -4,-21 -1,-13" fill="#FFF080"/>
+    <polygon points="10,-14 4,-21 1,-13" fill="#FFF080"/>
+    <path d="M-10,-5 Q0,2 10,-5" fill="none" stroke="#FFF080" stroke-width="3" stroke-linecap="round"/>
   </g>`;
 
 function buildBackdrop() {
-  const starDots = Array.from({ length: 34 }, (_, i) => {
-    const sx = ((i * 197 + 41) % 690) + 15;
-    const sy = ((i * 83 + 19) % 340) + 12;
-    const r = (i % 3 === 0 ? 2.4 : 1.5);
-    return `<circle cx="${sx}" cy="${sy}" r="${r}" fill="#FFF7C8" opacity="${i % 2 ? '.9' : '.55'}" class="${i % 4 === 0 ? 'twinkle' : ''}"/>`;
+  const starDots = Array.from({ length: 44 }, (_, i) => {
+    const sx = ((i * 193 + 31) % 730) + 15;
+    const sy = ((i * 79 + 17) % 360) + 12;
+    const r = i % 4 === 0 ? 2.8 : i % 2 === 0 ? 1.8 : 1.2;
+    return `<circle cx="${sx}" cy="${sy}" r="${r}" fill="#FFF7C8" opacity="${i % 2 ? '.92' : '.55'}" class="${i % 5 === 0 ? 'twinkle' : ''}"/>`;
   }).join('');
 
-  const snowFlakes = Array.from({ length: 22 }, (_, i) => {
-    const sx = ((i * 173 + 29) % 680) + 20;
-    const sy = 1140 + ((i * 61) % 340);
-    return `<circle cx="${sx}" cy="${sy}" r="${i % 3 === 0 ? 4 : 2.6}" fill="#FFFFFF" opacity=".82"/>`;
+  const snowFlakes = Array.from({ length: 28 }, (_, i) => {
+    const sx = ((i * 167 + 29) % 720) + 20;
+    const sy = 1210 + ((i * 61) % 370);
+    return `<circle cx="${sx}" cy="${sy}" r="${i % 3 === 0 ? 4.5 : 2.8}" fill="#FFFFFF" opacity=".88"/>`;
   }).join('');
 
-  const fireflies = Array.from({ length: 14 }, (_, i) => {
-    const sx = ((i * 211 + 55) % 650) + 35;
-    const sy = 1525 + ((i * 47) % 320);
-    return `<circle cx="${sx}" cy="${sy}" r="${i % 2 ? 4.5 : 3}" fill="#F6FF8A" class="firefly" style="animation-delay:${(i * .27).toFixed(2)}s"/>`;
+  const fireflies = Array.from({ length: 18 }, (_, i) => {
+    const sx = ((i * 211 + 55) % 690) + 35;
+    const sy = 1615 + ((i * 47) % 360);
+    return `<g class="firefly" style="animation-delay:${(i * .23).toFixed(2)}s">
+      <circle cx="${sx}" cy="${sy}" r="11" fill="#F6FF8A" opacity=".2"/>
+      <circle cx="${sx}" cy="${sy}" r="3.6" fill="#F9FFA8"/>
+    </g>`;
   }).join('');
 
-  const embers = Array.from({ length: 14 }, (_, i) => {
-    const sx = ((i * 163 + 48) % 660) + 30;
-    const sy = 770 + ((i * 53) % 330);
-    return `<circle cx="${sx}" cy="${sy}" r="${i % 3 === 0 ? 4 : 2.5}" fill="#FF9E33" class="firefly" style="animation-delay:${(i * .22).toFixed(2)}s"/>`;
+  const embers = Array.from({ length: 18 }, (_, i) => {
+    const sx = ((i * 157 + 42) % 700) + 30;
+    const sy = 815 + ((i * 53) % 360);
+    return `<circle cx="${sx}" cy="${sy}" r="${i % 3 === 0 ? 4.5 : 2.6}" fill="#FFA43B" class="firefly" style="animation-delay:${(i * .19).toFixed(2)}s"/>`;
   }).join('');
 
   return `<svg class="roadmap-bg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
     <defs>
       <linearGradient id="rmGrad" x1="0" y1="1" x2="0" y2="0">
-        <stop offset="0%" stop-color="#A8E082"/>
-        <stop offset="16%" stop-color="#8FD16B"/>
-        <stop offset="22%" stop-color="#2D6A4F"/>
-        <stop offset="36%" stop-color="#1B4A38"/>
-        <stop offset="42%" stop-color="#BCE0F5"/>
-        <stop offset="56%" stop-color="#E7F5FE"/>
-        <stop offset="61%" stop-color="#6E2B24"/>
-        <stop offset="74%" stop-color="#4A1B18"/>
-        <stop offset="79%" stop-color="#F6DFA7"/>
-        <stop offset="87%" stop-color="#EBD094"/>
-        <stop offset="91%" stop-color="#2A2252"/>
-        <stop offset="100%" stop-color="#14102B"/>
+        <stop offset="0%" stop-color="#A8E284"/>
+        <stop offset="15%" stop-color="#89CE64"/>
+        <stop offset="21%" stop-color="#296B50"/>
+        <stop offset="35%" stop-color="#174433"/>
+        <stop offset="40%" stop-color="#A8D6F2"/>
+        <stop offset="56%" stop-color="#EDF7FE"/>
+        <stop offset="61%" stop-color="#752C22"/>
+        <stop offset="74%" stop-color="#4A1A16"/>
+        <stop offset="79%" stop-color="#F7DFAA"/>
+        <stop offset="86%" stop-color="#E7C888"/>
+        <stop offset="90%" stop-color="#2B2157"/>
+        <stop offset="100%" stop-color="#120E28"/>
       </linearGradient>
+      <radialGradient id="gTree" cx="35%" cy="28%" r="70%"><stop offset="0%" stop-color="#7CE080"/><stop offset="100%" stop-color="#3FA34D"/></radialGradient>
+      <radialGradient id="gTreeDark" cx="35%" cy="30%" r="70%"><stop offset="0%" stop-color="#5AC465"/><stop offset="100%" stop-color="#2E853D"/></radialGradient>
+      <linearGradient id="gTrunk" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#A8734A"/><stop offset="100%" stop-color="#6F472B"/></linearGradient>
+      <radialGradient id="gLava" cx="50%" cy="50%" r="60%"><stop offset="0%" stop-color="#FFE066"/><stop offset="55%" stop-color="#FF7A1F"/><stop offset="100%" stop-color="#B83214"/></radialGradient>
+      <radialGradient id="gMoon" cx="35%" cy="35%" r="65%"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="100%" stop-color="#FFE99E"/></radialGradient>
+      <radialGradient id="gPond" cx="40%" cy="35%" r="65%"><stop offset="0%" stop-color="#A8E8FF"/><stop offset="100%" stop-color="#56B4E9"/></radialGradient>
+      <linearGradient id="gSunbeam" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#FFFBE0" stop-opacity=".22"/><stop offset="100%" stop-color="#FFFBE0" stop-opacity="0"/></linearGradient>
     </defs>
+
     <rect width="${W}" height="${H}" fill="url(#rmGrad)"/>
 
-    <!-- Soft biome wave dividers -->
-    <path d="M0,1890 Q180,1850 360,1895 T720,1880 V2280 H0 Z" fill="#98D872" opacity=".45"/>
-    <path d="M0,1510 Q200,1470 400,1520 T720,1500 V1890 Q520,1930 320,1890 T0,1900 Z" fill="#1F4A39" opacity=".45"/>
-    <path d="M0,1135 Q180,1095 360,1140 T720,1125 V1515 Q520,1550 340,1510 T0,1525 Z" fill="#DCEEFA" opacity=".4"/>
-    <path d="M0,765 Q180,730 380,770 T720,750 V1135 Q540,1175 360,1130 T0,1140 Z" fill="#5A2320" opacity=".42"/>
-    <path d="M0,385 Q180,350 360,395 T720,375 V765 Q520,795 360,760 T0,770 Z" fill="#F3D9A4" opacity=".42"/>
+    <!-- Layered rolling hills at biome transitions -->
+    <path d="M0,1980 Q190,1915 380,1985 T760,1965 V2400 H0 Z" fill="#95DB70" opacity=".55"/>
+    <path d="M0,2060 Q220,2005 420,2070 T760,2040 V2400 H0 Z" fill="#A6E284" opacity=".5"/>
+    <path d="M0,1605 Q180,1545 380,1610 T760,1590 V2000 Q540,2045 350,1995 T0,2010 Z" fill="#1F513D" opacity=".55"/>
+    <path d="M0,1205 Q200,1155 400,1215 T760,1195 V1615 Q560,1655 360,1605 T0,1620 Z" fill="#DCEFFA" opacity=".48"/>
+    <path d="M0,810 Q190,765 390,820 T760,795 V1215 Q560,1255 360,1205 T0,1220 Z" fill="#5E231D" opacity=".46"/>
+    <path d="M0,415 Q200,375 400,425 T760,405 V815 Q560,850 380,805 T0,820 Z" fill="#F4D89C" opacity=".46"/>
 
-    <!-- HAUNTED NIGHT (y: 0..380) -->
+    <!-- Forest sunbeams -->
+    <polygon points="180,1580 310,1580 180,1980 20,1980" fill="url(#gSunbeam)"/>
+    <polygon points="480,1590 610,1590 730,1960 560,1960" fill="url(#gSunbeam)"/>
+
+    <!-- ================= HAUNTED NIGHT (y: 0..410) ================= -->
     ${starDots}
-    <g transform="translate(610,96)">
-      <circle cx="0" cy="0" r="44" fill="#FFF3B0" opacity=".18"/>
-      <circle cx="0" cy="0" r="32" fill="#FFF3B0"/>
-      <circle cx="14" cy="-10" r="26" fill="#211A44"/>
+    <g transform="translate(625,112)">
+      <circle cx="0" cy="0" r="68" fill="#FFF3B0" opacity=".12"/>
+      <circle cx="0" cy="0" r="46" fill="#FFF3B0" opacity=".2"/>
+      <circle cx="0" cy="0" r="34" fill="url(#gMoon)"/>
+      <circle cx="16" cy="-12" r="28" fill="#1D163E"/>
     </g>
     <!-- Manor silhouette -->
-    <g transform="translate(64,195)" opacity=".55">
-      <rect x="0" y="30" width="76" height="62" rx="4" fill="#15102E"/>
-      <polygon points="-8,32 38,-6 84,32" fill="#15102E"/>
-      <rect x="52" y="-18" width="22" height="54" fill="#15102E"/>
-      <polygon points="46,-16 63,-42 80,-16" fill="#15102E"/>
-      <rect x="18" y="46" width="14" height="18" rx="3" fill="#FFE866"/>
-      <rect x="44" y="46" width="14" height="18" rx="3" fill="#FFE866"/>
+    <g transform="translate(46,165)">
+      <rect x="0" y="34" width="96" height="82" rx="4" fill="#171133"/>
+      <polygon points="-10,36 48,-8 106,36" fill="#120D28"/>
+      <rect x="66" y="-20" width="28" height="62" fill="#171133"/>
+      <polygon points="58,-18 80,-52 102,-18" fill="#120D28"/>
+      <rect x="18" y="54" width="18" height="22" rx="4" fill="#FFE866"/>
+      <rect x="54" y="54" width="18" height="22" rx="4" fill="#FFE866"/>
+      <rect x="74" y="-6" width="12" height="16" rx="3" fill="#FFE866"/>
     </g>
-    ${pumpkin(612, 316, 1.15)}
-    ${pumpkin(96, 336, .9)}
-    <circle cx="195" cy="145" r="5" fill="#A8F5E0" class="firefly"/>
-    <circle cx="540" cy="215" r="4" fill="#A8F5E0" class="firefly" style="animation-delay:.6s"/>
+    <!-- Spooky bare branches -->
+    <path d="M685,390 L685,280 M685,320 L655,285 M685,305 L715,270" stroke="#181233" stroke-width="10" stroke-linecap="round"/>
+    ${pumpkin(636, 355, 1.15)}
+    ${pumpkin(92, 368, .92)}
+    <circle cx="215" cy="145" r="5" fill="#A8F5E0" class="firefly"/>
+    <circle cx="540" cy="245" r="4.5" fill="#A8F5E0" class="firefly" style="animation-delay:.7s"/>
 
-    <!-- JELLY SCHOOL (y: 380..760) -->
-    <g transform="translate(560,475)">
-      <rect x="0" y="28" width="110" height="72" rx="6" fill="#FFF6EA"/>
-      <polygon points="-10,30 55,-12 120,30" fill="#E85A6F"/>
-      <rect x="42" y="64" width="26" height="36" rx="4" fill="#9E6A43"/>
-      <rect x="14" y="42" width="18" height="18" rx="3" fill="#A6DCFA"/>
-      <rect x="78" y="42" width="18" height="18" rx="3" fill="#A6DCFA"/>
-      <circle cx="55" cy="12" r="10" fill="#FFFFFF"/><path d="M55,12 v-6 m0,6 l4,3" stroke="#3A2233" stroke-width="2"/>
+    <!-- ================= JELLY SCHOOL (y: 410..810) ================= -->
+    <!-- School courtyard pastel bunting -->
+    <path d="M40,455 Q200,490 360,455 T720,455" fill="none" stroke="rgba(122,82,54,.35)" stroke-width="2.5"/>
+    <polygon points="90,464 114,468 100,492" fill="#FF7FA6"/>
+    <polygon points="150,473 174,475 162,499" fill="#5FD6B0"/>
+    <polygon points="210,474 234,472 222,497" fill="#FFD166"/>
+    <polygon points="520,468 544,471 532,495" fill="#9FD3FF"/>
+    <polygon points="580,472 604,470 592,494" fill="#C3AEFF"/>
+    <!-- Cute schoolhouse -->
+    <g transform="translate(555,505)">
+      <ellipse cx="64" cy="112" rx="76" ry="12" fill="rgba(122,82,54,.18)"/>
+      <rect x="0" y="34" width="128" height="78" rx="8" fill="#FFF8EE"/>
+      <polygon points="-12,36 64,-16 140,36" fill="#E85A6F"/>
+      <rect x="50" y="72" width="28" height="40" rx="5" fill="#A86E44"/>
+      <rect x="16" y="48" width="22" height="22" rx="4" fill="#A6DCFA"/>
+      <rect x="90" y="48" width="22" height="22" rx="4" fill="#A6DCFA"/>
+      <circle cx="64" cy="14" r="12" fill="#FFFFFF"/>
+      <path d="M64,14 v-7 m0,7 l5,3" stroke="#3A2233" stroke-width="2.4" stroke-linecap="round"/>
     </g>
-    <!-- Stacked colorful books -->
-    <g transform="translate(76,650)">
-      <rect x="0" y="0" width="76" height="18" rx="5" fill="#FF7FA6"/>
-      <rect x="6" y="-17" width="68" height="17" rx="5" fill="#5FD6B0"/>
-      <rect x="12" y="-33" width="60" height="16" rx="5" fill="#FFD166"/>
+    <!-- Stacked colorful books + pencil -->
+    <g transform="translate(58,690)">
+      <ellipse cx="44" cy="22" rx="54" ry="8" fill="rgba(122,82,54,.18)"/>
+      <rect x="0" y="0" width="88" height="20" rx="6" fill="#FF7FA6"/>
+      <rect x="6" y="-19" width="76" height="19" rx="6" fill="#5FD6B0"/>
+      <rect x="12" y="-37" width="64" height="18" rx="6" fill="#FFD166"/>
     </g>
-    <!-- Giant pencil landmark -->
-    <g transform="translate(88,490) rotate(-18)">
-      <rect x="0" y="0" width="16" height="68" rx="3" fill="#FFD166"/>
-      <polygon points="0,68 8,86 16,68" fill="#F5D3B3"/>
-      <polygon points="6,81 8,86 10,81" fill="#3A2233"/>
-      <rect x="0" y="-10" width="16" height="12" rx="3" fill="#FF8FA3"/>
+    <g transform="translate(88,520) rotate(-18)">
+      <rect x="0" y="0" width="18" height="74" rx="4" fill="#FFD166"/>
+      <polygon points="0,74 9,94 18,74" fill="#F5D3B3"/>
+      <polygon points="6.5,88 9,94 11.5,88" fill="#3A2233"/>
+      <rect x="0" y="-12" width="18" height="14" rx="4" fill="#FF8FA3"/>
     </g>
+    ${bush(630, 745, .9, '#5EBA66', '#82D985')}
 
-    <!-- LAVA DESERT (y: 760..1140) -->
+    <!-- ================= LAVA DESERT (y: 810..1210) ================= -->
     <!-- Volcano -->
-    <g transform="translate(520,820)">
-      <polygon points="-25,130 55,0 135,130" fill="#3A1512"/>
-      <ellipse cx="55" cy="0" rx="22" ry="7" fill="#FF7A1F"/>
-      <path d="M40,6 Q50,28 45,54 Q55,36 62,62 Q68,28 68,6" fill="#FF8A1F" opacity=".88"/>
-      <circle cx="52" cy="-28" r="14" fill="#6E4A45" opacity=".45"/>
-      <circle cx="66" cy="-50" r="18" fill="#6E4A45" opacity=".32"/>
+    <g transform="translate(515,850)">
+      <ellipse cx="64" cy="146" rx="108" ry="18" fill="rgba(0,0,0,.28)"/>
+      <polygon points="-32,148 64,0 160,148" fill="#381412"/>
+      <polygon points="64,0 160,148 64,148" fill="#2A0F0D" opacity=".55"/>
+      <ellipse cx="64" cy="0" rx="28" ry="9" fill="#FF7A1F"/>
+      <path d="M44,6 Q56,36 48,68 Q62,48 70,84 Q78,42 80,6" fill="#FF9424" opacity=".92"/>
+      <circle cx="58" cy="-32" r="18" fill="#6E4A45" opacity=".42"/>
+      <circle cx="78" cy="-58" r="24" fill="#6E4A45" opacity=".28"/>
     </g>
-    <!-- Lava pools -->
-    <ellipse cx="105" cy="1030" rx="68" ry="18" fill="#FF7A1F" opacity=".8"/>
-    <ellipse cx="105" cy="1030" rx="44" ry="10" fill="#FFD166" opacity=".6"/>
-    <ellipse cx="620" cy="1080" rx="54" ry="14" fill="#FF7A1F" opacity=".75"/>
-    ${cactus(86, 895, 1.05)}
-    ${cactus(635, 1020, .85)}
+    <!-- Glowing magma pools -->
+    <ellipse cx="102" cy="1095" rx="78" ry="22" fill="url(#gLava)" opacity=".92"/>
+    <ellipse cx="645" cy="1135" rx="64" ry="18" fill="url(#gLava)" opacity=".88"/>
+    ${boulder(128, 868, 1.05, '#592520', '#7A362E')}
+    ${cactus(86, 985, 1.1)}
+    ${cactus(665, 1068, .85)}
     ${embers}
 
-    <!-- SNOW PEAK (y: 1140..1520) -->
-    <!-- Alpine peaks -->
-    <g opacity=".95">
-      <polygon points="10,1360 115,1170 220,1360" fill="#9BCBE8"/>
-      <polygon points="82,1230 115,1170 148,1230 132,1244 115,1228 98,1244" fill="#FFFFFF"/>
-      <polygon points="510,1410 615,1215 720,1410" fill="#89C0E0"/>
-      <polygon points="582,1276 615,1215 648,1276 632,1290 615,1274 598,1290" fill="#FFFFFF"/>
+    <!-- ================= SNOW PEAK (y: 1210..1610) ================= -->
+    <!-- Distant alpine peaks -->
+    <g>
+      <polygon points="-10,1430 120,1210 250,1430" fill="#8BC0E0"/>
+      <polygon points="120,1210 250,1430 120,1430" fill="#73B0D4" opacity=".5"/>
+      <polygon points="84,1270 120,1210 156,1270 138,1286 120,1268 102,1286" fill="#FFFFFF"/>
+      <polygon points="510,1455 635,1235 770,1455" fill="#81B8DA"/>
+      <polygon points="635,1235 770,1455 635,1455" fill="#6CA5CA" opacity=".5"/>
+      <polygon points="596,1304 635,1235 674,1304 652,1322 635,1302 616,1322" fill="#FFFFFF"/>
     </g>
-    ${pine(82, 1465, .95, '#2A6F67', true)}
-    ${pine(635, 1485, 1.05, '#2A6F67', true)}
+    <!-- Frozen pond -->
+    <ellipse cx="115" cy="1535" rx="68" ry="20" fill="#B5E6FF" opacity=".88"/>
+    <ellipse cx="98" cy="1530" rx="28" ry="7" fill="#FFFFFF" opacity=".65"/>
+    ${pine3d(68, 1480, .92, true)}
+    ${pine3d(668, 1545, 1.05, true)}
     <!-- Cute snowman -->
-    <g transform="translate(612,1342)">
-      <ellipse cx="0" cy="24" rx="26" ry="7" fill="rgba(40,90,120,.18)"/>
-      <circle cx="0" cy="0" r="24" fill="#FFFFFF"/>
-      <circle cx="0" cy="-32" r="17" fill="#FFFFFF"/>
-      <polygon points="0,-32 18,-29 0,-26" fill="#FF8A2A"/>
-      <circle cx="-6" cy="-36" r="2.6" fill="#3A2233"/>
-      <circle cx="5" cy="-36" r="2.6" fill="#3A2233"/>
-      <path d="M-15,-18 Q0,-10 15,-18" stroke="#E8455B" stroke-width="6" fill="none" stroke-linecap="round"/>
+    <g transform="translate(632,1405)">
+      <ellipse cx="4" cy="28" rx="30" ry="9" fill="rgba(40,90,120,.2)"/>
+      <circle cx="0" cy="0" r="26" fill="#FFFFFF"/>
+      <circle cx="0" cy="-35" r="19" fill="#FFFFFF"/>
+      <polygon points="0,-35 22,-31 0,-27" fill="#FF8A2A"/>
+      <circle cx="-6" cy="-40" r="3" fill="#3A2233"/>
+      <circle cx="6" cy="-40" r="3" fill="#3A2233"/>
+      <path d="M-16,-19 Q0,-10 16,-19" stroke="#E8455B" stroke-width="7" fill="none" stroke-linecap="round"/>
     </g>
     ${snowFlakes}
 
-    <!-- DEEP FOREST (y: 1520..1900) -->
-    ${pine(78, 1650, 1.15, '#134732', false)}
-    ${pine(138, 1700, .82, '#1B5E42', false)}
-    ${pine(628, 1640, 1.2, '#134732', false)}
-    ${pine(572, 1825, .9, '#1B5E42', false)}
-    ${pine(96, 1850, .95, '#17543B', false)}
-    ${mushroom(148, 1785, 1.05)}
-    ${mushroom(598, 1720, .85)}
+    <!-- ================= DEEP FOREST (y: 1610..2000) ================= -->
+    ${pine3d(68, 1740, 1.15, false)}
+    ${pine3d(132, 1805, .82, false)}
+    ${pine3d(665, 1735, 1.18, false)}
+    ${pine3d(598, 1935, .92, false)}
+    ${pine3d(84, 1955, .95, false)}
+    ${boulder(126, 1925, .85, '#4A6E5C', '#678C78')}
+    ${mushroom(156, 1880, 1.12)}
+    ${mushroom(622, 1825, .92, '#FF8C42')}
+    ${mushroom(660, 1855, .72)}
     ${fireflies}
 
-    <!-- SUNNY MEADOW (y: 1900..2280) -->
-    <g transform="translate(96,1980)" opacity=".88">
-      <circle cx="0" cy="0" r="22" fill="#FFFFFF"/>
-      <circle cx="24" cy="-6" r="28" fill="#FFFFFF"/>
-      <circle cx="52" cy="0" r="22" fill="#FFFFFF"/>
+    <!-- ================= SUNNY MEADOW (y: 2000..2400) ================= -->
+    <!-- Puffy soft clouds -->
+    <g transform="translate(115,2058)" opacity=".9">
+      <circle cx="0" cy="0" r="24" fill="#FFFFFF"/>
+      <circle cx="28" cy="-8" r="31" fill="#FFFFFF"/>
+      <circle cx="60" cy="0" r="23" fill="#FFFFFF"/>
     </g>
-    ${tree(84, 2115, 1.15)}
-    ${tree(632, 2065, 1.1)}
-    ${tree(618, 2235, .92, '#419E4E', '#5BC264')}
-    ${daisy(155, 2210, 1.1)}
-    ${daisy(535, 2145, .9)}
-    ${daisy(118, 2165, .75)}
-    ${daisy(658, 1985, .85)}
+    <g transform="translate(610,2030)" opacity=".75">
+      <circle cx="0" cy="0" r="18" fill="#FFFFFF"/>
+      <circle cx="22" cy="-6" r="24" fill="#FFFFFF"/>
+      <circle cx="46" cy="0" r="18" fill="#FFFFFF"/>
+    </g>
+    <!-- Little pond -->
+    <ellipse cx="105" cy="2295" rx="64" ry="20" fill="url(#gPond)" opacity=".88"/>
+    <ellipse cx="86" cy="2289" rx="22" ry="6" fill="rgba(255,255,255,.55)"/>
+    ${tree3d(662, 2145, 1.12)}
+    ${tree3d(642, 2325, .95)}
+    ${tree3d(78, 2170, 1.02)}
+    ${bush(152, 2225, .95)}
+    ${bush(582, 2205, .82)}
+    ${daisy(195, 2345, 1.15)}
+    ${daisy(535, 2255, .95, '#FFE8F0')}
+    ${daisy(140, 2358, .8, '#FFF4B8')}
+    ${daisy(578, 2362, .9)}
+    ${daisy(700, 2075, .85)}
   </svg>`;
 }
 
@@ -253,20 +326,20 @@ export function renderRoadmap(container, starsMap, openStage) {
   const donePath = smoothPath(donePts);
 
   const roadSvg = `<svg class="roadmap-path" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <path d="${fullPath}" fill="none" stroke="rgba(40,22,34,.24)" stroke-width="34" stroke-linecap="round" stroke-linejoin="round" transform="translate(0,5)"/>
-    <path d="${fullPath}" fill="none" stroke="#FFF7EF" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="${fullPath}" fill="none" stroke="#E5D0C3" stroke-width="4" stroke-dasharray="10 14" stroke-linecap="round"/>
-    ${donePts.length > 1 ? `<path d="${donePath}" fill="none" stroke="#FFC83D" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" opacity=".88"/>` : ''}
+    <path d="${fullPath}" fill="none" stroke="rgba(40,22,34,.24)" stroke-width="38" stroke-linecap="round" stroke-linejoin="round" transform="translate(0,6)"/>
+    <path d="${fullPath}" fill="none" stroke="#FFF7EE" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="${fullPath}" fill="none" stroke="#E8D2C5" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="${fullPath}" fill="none" stroke="#FFF9F3" stroke-width="20" stroke-dasharray="18 12" stroke-linecap="round"/>
+    ${donePts.length > 1 ? `<path d="${donePath}" fill="none" stroke="#FFC83D" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" opacity=".92"/>` : ''}
   </svg>`;
 
   const signs = WORLDS.map((w, wi) => {
     const start = wi * 5 + 1;
     let total = 0;
     for (let s = 0; s < 5; s++) total += starsMap[start + s] || 0;
-    const midY = 2045 - wi * 355;
+    const midY = 2210 - wi * 380;
     const side = wi % 2 === 0 ? 'left' : 'right';
-    const fg = w.dark || w.id === 'lava' ? '#FFFFFF' : '#3A2233';
-    const bg = w.id === 'meadow' ? '#3F6E2A' : w.id === 'forest' ? '#0E2E21' : w.id === 'snow' ? '#FFFFFF' : w.id === 'lava' ? '#FF7B33' : w.id === 'school' ? '#FFF6E5' : '#6D44D9';
+    const bg = w.id === 'meadow' ? '#3E6E28' : w.id === 'forest' ? '#0D2E20' : w.id === 'snow' ? '#FFFFFF' : w.id === 'lava' ? '#FF7A2F' : w.id === 'school' ? '#FFF6E5' : '#6F42E0';
     const tcol = w.id === 'snow' || w.id === 'school' ? '#3A2233' : '#FFFFFF';
     return `<div class="rm-sign ${side}" style="top:${(midY / H * 100).toFixed(2)}%;background:${bg};color:${tcol}">
       <strong>${w.name}</strong>
