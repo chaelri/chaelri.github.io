@@ -10,7 +10,7 @@ const SC_V={buf:{},src:null,key:''};
 function scHush(){SC_V.key='';if(SC_V.src){try{SC_V.src.stop()}catch(e){}SC_V.src=null}}
 function scLoad(k){if(!SC_V.buf[k])SC_V.buf[k]=fetch('voice/'+k.replace('#','-')+'.mp3').then(r=>r.arrayBuffer()).then(x=>new Promise((ok,no)=>{const a=audio();if(!a)return no();a.decodeAudioData(x,ok,no)}));return SC_V.buf[k].catch(()=>{delete SC_V.buf[k];return null})}
 function scSpeak(k){scHush();if(!VOICE[k]||muted)return;SC_V.key=k;scLoad(k).then(b=>{const a=audio();if(!b||!a||SC_V.key!==k)return;const s=a.createBufferSource(),g=a.createGain();s.buffer=b;g.gain.value=.95;s.connect(g);g.connect(a.destination);s.start();SC_V.src=s})}
-const SC_PAL={gild:'gold',hollow:'hollow',vale:'cyan',tam:'rose',sol:'amethyst'};
+const SC_PAL={p1:'emerald',p2:'gold',p3:'cyan',p4:'amethyst',p5:'rose',p6:'emerald',p7:'cyan',gild:'gold',hollow:'hollow',vale:'cyan',tam:'rose',sol:'amethyst'};
 function scActor(k){
   if(k==='kael')return hero;if(k==='wren')return hero2;
   const key='sc_'+k;if(DL.npc[key])return DL.npc[key];
@@ -145,7 +145,7 @@ function sceneStep(rdt){
   if(SC.v.startsWith('follow')&&SC.camI===SC.i){c.pos.lerp(pos,1-Math.exp(-6*rdt));c.look.lerp(look,1-Math.exp(-9*rdt))}else{c.pos.copy(pos);c.look.copy(look)}SC.camI=SC.i;
   c.fov=fov;c.ap=.0007;c.mb=.01;c.focus=null;SC.shake=Math.max(0,SC.shake-rdt*1.6);c.shake=.3*SC.shake;
   for(const k in SC.act){const a=SC.act[k],h=scActor(k),w=scW(a.x,a.y,a.z); /* anyone standing between the camera and the subject steps out of the shot */
-    let block=false;if(SC.subj&&!SC.subj.includes(k)){const dx=c.look.x-c.pos.x,dz=c.look.z-c.pos.z,L=Math.hypot(dx,dz)||1,al=((w.x-c.pos.x)*dx+(w.z-c.pos.z)*dz)/L,lat=Math.abs((w.x-c.pos.x)*dz-(w.z-c.pos.z)*dx)/L;block=al>-1&&al<L-1.4&&lat<1.8}
+    let block=false;if(SC.subj&&!SC.subj.includes(k)){const dx=c.look.x-c.pos.x,dz=c.look.z-c.pos.z,L=Math.hypot(dx,dz)||1,al=((w.x-c.pos.x)*dx+(w.z-c.pos.z)*dz)/L,lat=Math.abs((w.x-c.pos.x)*dz-(w.z-c.pos.z)*dx)/L;block=al>-1&&al<L-1.4&&lat<(/^(on|low)/.test(SC.v)?3:1.8)}
     h.g.visible=!block;h.g.position.copy(w);h.g.rotation.y=YAW+a.face;h.parts.spine.rotation.y=0;h.update(dt);
     if(h===hero){const ar=armR.rotation,er=elR.rotation;armL.rotation.set(ar.x,-ar.y,-ar.z);elL.rotation.set(er.x,-er.y,-er.z);armR.rotation.set(0,0,armR.userData.s*.1);elR.rotation.set(-.12,0,0)}
     scPose(k,dt)}
