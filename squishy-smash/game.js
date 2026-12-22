@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { WORLDS, weather } from './worlds.js';
-import { makeSetting, biome, tick as tickSetting } from './roadmap.js?v=26';
+import { makeSetting, biome, tick as tickSetting } from './roadmap.js?v=30';
 
 const $ = id => document.getElementById(id);
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);

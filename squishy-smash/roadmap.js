@@ -417,7 +417,11 @@ function createView(box) {
       if (!head) continue;
       const foot = head3.set(n.pos.x, TOP, n.pos.z + (boss ? 1.45 : 1.05)).project(camera);
       const fy = (1 - foot.y) / 2 * v.h, h = fy - head[1];
-      n.el.style.left = head[0] + 'px'; n.el.style.top = head[1] + 'px'; n.el.style.height = h + 'px'; n.el.style.width = h * .85 + 'px';
+      n.el.style.left = head[0] + 'px'; n.el.style.top = head[1] + 'px';
+      if (n.next) { /* keep the play button on screen when its pad is near an edge */
+        const chip = n.el.querySelector('.rm-num'), half = chip.offsetWidth * .54 + 8;
+        chip.style.translate = clamp(head[0], half, v.w - half) - head[0] + 'px';
+      } n.el.style.height = h + 'px'; n.el.style.width = h * .85 + 'px';
       const d = v.dolls.children[i];
       if (n.alive) {
         const t = time.value * (n.next ? 5 : 2) + i, hop = n.next ? Math.abs(Math.sin(t)) * .45 : 0, sq = Math.sin(t * (n.next ? 2 : 1)) * .03;
@@ -461,6 +465,8 @@ export function renderRoadmap(container, starsMap, openStage, makeDoll) {
     el.dataset.n = n; el.disabled = locked; el.setAttribute('aria-label', 'stage ' + n);
     el.innerHTML = `<b class="rm-num">${n}${st ? `<span class="rm-stars">${[1, 2, 3].map(s => starSvg(s <= st)).join('')}</span>` : ''}</b>`;
   });
+  /* the stage you are on wears its own play button */
+  if (!starsMap[openStage]) V.nodes[openStage - 1].el.innerHTML = `<b class="rm-num"><i class="go"></i>stage ${openStage}</b>`;
   V.signs.forEach(({ el }, i) => {
     let total = 0;
     for (let s = 1; s <= 5; s++) total += starsMap[i * 5 + s] || 0;
