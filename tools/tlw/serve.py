@@ -91,7 +91,8 @@ class H(SimpleHTTPRequestHandler):
             self.send_error(403)
             return
         if self.path.split("?")[0] == "/tlw.js":
-            body = open(WIDGET, "rb").read()
+            prefix = f"window.TLW_AGENT={json.dumps(AGENT)};\n".encode("utf-8") if AGENT else b""
+            body = prefix + open(WIDGET, "rb").read()
             self.send_response(200)
             self.send_header("Content-Type", "text/javascript; charset=utf-8")
             self.send_header("Cache-Control", "no-store")
@@ -157,7 +158,7 @@ class H(SimpleHTTPRequestHandler):
 
 
 KEEP = "--keep" in sys.argv
-CONV, OWNERS = None, []
+CONV, OWNERS, AGENT = None, [], (os.environ.get("TLW_AGENT") or "").strip()
 SRV, PORT = bind_free_server(PORT)
 IP = lan_ip()
 if IP:
@@ -166,6 +167,7 @@ if IP:
     # Ancestor pids, so the island shows the bar only in the chat that started this page.
     # Stop at the chat's own claude/codex process: higher ones (VS Code, Terminal) are shared by every chat.
     owners, pid, conv = [], os.getppid(), os.environ.get("TLW_CONV")
+    AGENT_NAMES = {"claude": "Claude", "codex": "Codex", "agy": "Gemini", "antigravity": "Gemini"}
     while pid > 1 and len(owners) < 12:
         owners.append(pid)
         try: ppid, cmd = subprocess.run(["ps", "-o", "ppid=,command=", "-p", str(pid)], capture_output=True, text=True).stdout.strip().split(None, 1)
@@ -174,7 +176,10 @@ if IP:
             import re as _cre
             cm = _cre.search(r"--conversation\s+([A-Za-z0-9-]+)", cmd)
             if cm: conv = cm.group(1)
-        if os.path.basename(cmd.split()[0]) in ("claude", "codex", "agy", "antigravity"): break
+        base_cmd = os.path.basename(cmd.split()[0]).lower()
+        if base_cmd in AGENT_NAMES:
+            if not AGENT: AGENT = AGENT_NAMES[base_cmd]
+            break
         pid = int(ppid)
     else:
         owners = []

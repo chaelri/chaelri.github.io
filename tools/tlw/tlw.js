@@ -44,10 +44,13 @@
     return `<div class="tlw-conf" style="--c:${col}"><div class="n">${n}<small>/10</small></div><div class="k">how final</div>
       <div class="tlw-meter">${[...Array(10)].map((_, i) => `<i class="${i < n ? "on" : ""}"></i>`).join("")}</div>
       ${C.holds ? `<p><b>Holds it back:</b> ${C.holds}</p>` : ""}${C.next ? `<p><b>Next:</b> ${C.next}</p>` : ""}</div>`; })() : "";
+  const agent = (window.TLW_AGENT || "").trim();
+  const submitLabel = agent ? `submit to ${agent}` : "submit";
+  const sentLabel = agent ? `sent. ${agent} has it.` : "sent.";
   panel.innerHTML = conf + `<h2>your answer</h2>
     <p class="tlw-sel" id="tlwSel">Nothing picked yet.</p>
     <textarea id="tlwNote" placeholder="Anything to add or change. Enter sends, Shift+Enter for a new line."></textarea>
-    <div class="tlw-row"><button id="tlwSend" disabled>submit to Claude</button><span id="tlwMsg"></span></div>`;
+    <div class="tlw-row"><button id="tlwSend" disabled>${submitLabel}</button><span id="tlwMsg"></span></div>`;
   const drawer = document.body.hasAttribute("data-tlw-drawer");
   (drawer ? document.body : document.querySelector(".wrap") || document.body).appendChild(panel);
   // page sets only some of the vars the panel borrows (e.g. a brown --ink but no --card) -> use the panel's own set
@@ -97,7 +100,7 @@
       const r = await fetch("/submit", { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ page: document.title, picked, comment: note.value.trim() }) });
       if (!r.ok) throw 0;
-      msg.textContent = "sent. Claude has it.";
+      msg.textContent = sentLabel;
       send.textContent = "submit again";
       send.disabled = false;
     } catch { msg.textContent = "could not send. is the tlw server running?"; send.disabled = false; }
