@@ -208,7 +208,7 @@ function renderHp(){
   const guard=typeof TEAM==='undefined'?0:teamShield(),sw=Math.min(100,guard/P.max*100);
   $('hpFill').style.width=fill+'%';
   /* sol's shield is extra health on top: it fills the missing part first, and whatever does not fit folds back over the red from the right end */
-  $('hpShield').style.left=Math.min(fill,100-sw)+'%';$('hpShield').style.width=sw+'%';
+  $('hpShield').style.left=Math.min(fill,100-sw)+'%';$('hpShield').style.width=sw+'%';$('hpShield').style.display=sw>0?'':'none';
   $('hpBar').style.setProperty('--hpn',Math.max(3,Math.round(P.max/20)));
   $('hpGhost').style.width=Math.max(fill,hpGhost/P.max*100)+'%';
   $('hpT').textContent=Math.ceil(P.hp)+(guard>=1?' +'+Math.ceil(guard):'');$('hpMax').textContent='/ '+P.max;

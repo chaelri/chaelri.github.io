@@ -130,18 +130,15 @@ function buildDuskWarden(h){
     direction.set(x,y,z).normalize().applyQuaternion(bodyRotation).applyQuaternion(handRotation);
     pole.quaternion.setFromUnitVectors(up,direction);
   }
-  function swing(p,hand,heavy){
-    const draw=easeOut(clamp((p-.12)/.20)),sweep=clamp((p-.31)/.28),recovery=easeOut(clamp((p-.67)/.33));
-    const angle=hand*(-1.28*draw+(1.43+1.28*draw)*sweep)*(1-recovery);
-    const torque=angle*(heavy?.52:.37);
-    arms[1].rotation.set(-.95+.30*Math.abs(angle)+.92*recovery,.27,angle*.59+.18);
-    elbows[1].rotation.set(-.43+.27*sweep,0,-torque*.68);
-    arms[0].rotation.set(-.34-.22*draw,0,-.39);
-    elbows[0].rotation.x=-.46;
-    spine.rotation.y=torque;spine.rotation.x=(heavy?.23:.14)*draw*(1-recovery);
-    hips.rotation.y=torque*.51;hips.position.y-=.15*draw*(1-recovery);
-    for(const knee of knees)knee.rotation.x=.38*draw*(1-recovery);
-    pointPole(Math.sin(angle),.025+recovery*.85,Math.cos(angle)*(1-recovery));
+  /* basic attack, Charlie picked the wide sweep: draw back, then both hands carry the banner across in one big arc */
+  function swing(p,hand){
+    const q=clamp(p),draw=easeOut(clamp(q/.24)),sweep=easeOut(clamp((q-.24)/.3)),rec=easeOut(clamp((q-.7)/.3)),angle=hand*(-2*draw+4*sweep)*(1-rec),load=draw*(1-rec);
+    arms[1].rotation.set(-1.25,.2,angle*.5);elbows[1].rotation.set(-.35,0,0);
+    arms[0].rotation.set(-1.1,0,angle*.4-.3);elbows[0].rotation.x=-.8;
+    spine.rotation.set(.22*load,angle*.55,0);hips.rotation.y=angle*.3;hips.position.y-=.2*load;
+    for(const knee of knees)knee.rotation.x=.45*load;
+    legs[0].rotation.x=-.3*load;
+    pointPole(Math.sin(angle),.05,Math.cos(angle));
   }
   function raise(p){
     const lift=easeOut(clamp(p/.62))*(1-easeOut(clamp((p-.72)/.28)));

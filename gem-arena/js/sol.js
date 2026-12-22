@@ -3,7 +3,7 @@
 const SOL_RALLY={duration:9,damage:1.20,haste:1.28,color:0xff485a};
 const SOL_HEAL={duration:6,initial:.23,tick:.05,shield:.08,color:0x75ff9a};
 const SOL_AEGIS={cd:6,shield:.12,maxShield:.35,range:4.6,color:0xd8b4fe};
-const SOL_MOVES={basic:{hit:.21,length:.47},aegis:{hit:.28,length:.68},flag:{hit:.52,length:1.08},ult:{hit:1.04,length:1.65}};
+const SOL_MOVES={basic:{hit:.19,length:.46},aegis:{hit:.28,length:.68},flag:{hit:.52,length:1.08},ult:{hit:1.04,length:1.65}};
 UPS.flag=['rally flag','plant a banner that boosts team damage and speed',1,1,3,1];
 UPS.aegis=['prism ward','grant the team a shield, cleanse debuffs, and push enemies back',1,1,3,1];
 ACI.flag='<path d="M5 21V3m0 1c5-4 8 4 14 0v10c-6 4-9-4-14 0M3 21h12"/>';
@@ -145,10 +145,6 @@ function supportCast(kind){
 }
 function solStrike(action){
   const range=2.8;
-  battleWarden.pole.localToWorld(solPoint.set(0,.88,0));
-  streakFx(solPoint.x,solPoint.y,solPoint.z,action.face+action.hand*.29,1.75,{life:.31,w:.14});
-  const trail=fx.at(-1);
-  trail.mat.color.setHex(0xffdea9);
   for(const e of [...enemies,...rocks]){
     if(e.state==='spawn'||e.state==='dead')continue;
     const dx=e.x-P.x,dz=e.z-P.z,d=Math.hypot(dx,dz);
