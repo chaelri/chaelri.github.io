@@ -18,10 +18,16 @@ const TITLE_ENCOUNTER=[
   ['golem',-.34,-2.4,.91],
 ];
 const TITLE_ATTACKERS=[
-  {h:hero,side:.22,depth:.55,scale:1.15,turn:-.45},
-  {h:hero2,side:.48,depth:-.45,scale:.98,turn:-.55},
-  {h:hero3,side:.42,depth:1.35,scale:1.0,turn:-.35},
+  {h:hero,side:.06,depth:-.5,scale:1.4,turn:-1.15},
+  {h:hero2,side:.71,depth:-.9,scale:1.25,turn:-1.2},
+  {h:hero3,side:.41,depth:-1.4,scale:1.35,turn:-.95},
 ];
+/* battle stances facing the titan, in lowerBody order: [hip turn, hip drop, front leg, back leg, front knee, back knee, stance width, air, lean, twist, step] */
+const TITLE_STANCE=new Map([
+  [hero,[.25,.27,-.85,.6,.95,.4,.16,0,.3,-.35,0]],
+  [hero2,[-.3,.16,-.55,.45,.5,.25,.22,0,.08,.3,0]],
+  [hero3,[.2,.24,-.75,.55,.85,.35,.18,0,.34,-.2,0]],
+]);
 
 function titleCamera(){
   const sway=titleMotion.matches?0:Math.sin(TITLE_SHOT.elapsed*.42)*.28;
@@ -81,14 +87,15 @@ function tickTitleIntro(dt,t){
     h.update(reduced?0:dt);
     h.parts.spine.rotation.z+=wind;
     h.parts.neck.rotation.z+=wind*.6;
+    lowerBody(h,TITLE_STANCE.get(h),1); // before aiming, so weapons aim from the final pose
 
     if(h===hero){
-      armR.rotation.set(-1.12,.08,.28+wind*.5);
-      elR.rotation.set(-.25,0,0);
-      armL.rotation.set(.38,0,-.34-wind*.7);
+      armR.rotation.set(-2.45+wind*.5,.15,.75); // sword cocked back over the shoulder, ready to cut
+      elR.rotation.set(-1.15,0,0);
+      armL.rotation.set(-1.25,0,-.3-wind*.7); // free hand out toward the titan
       sword.visible=true;backSword.visible=false;bow.visible=false;backBow.visible=false;
       sword.rotation.set(0,0,0);
-      titleAim(sword.userData.r,target,titleUp);
+      sword.userData.r.rotation.set(Math.PI,0,0);
     }else if(h===hero2){
       bow2.visible=true;
       pickPose(h,'bow',true,t,.42);
@@ -96,8 +103,9 @@ function tickTitleIntro(dt,t){
     }else{
       pickWarden.pose(t,0);
       const [lead]=h.parts.arms;
-      lead.rotation.set(-1.08,-.15,-.26+wind*.4);
-      h.parts.elbows[0].rotation.x=-.34;
+      lead.rotation.set(-1.5,-.15,-.3+wind*.4);
+      h.parts.elbows[0].rotation.x=-.2;
+      titleAim(pickWarden.pole,target,titleUp); // banner levelled like a spear
     }
   }
   tickFx(dt);
