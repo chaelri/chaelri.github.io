@@ -878,8 +878,7 @@ function render() {
   // Toast once when the lid closes (not on first load).
   if (lastClam !== null && !!st.clam !== lastClam && !stale && !st.sleep) {
     bigAnim("lid", st.clam ? "Lid closed" : "Lid opened", st.clam ? (st.lid ? "Mac is still on. Keep chatting." : "Mac will sleep soon.") : "Mac is on", {opening: !st.clam});
-    if (st.clam) setTimeout(offerLidChoice, 2300);
-    else { lidChoiceShown = false; $("lidChoice").classList.add("hide"); }
+    if (!st.clam) { lidChoiceShown = false; $("lidChoice").classList.add("hide"); }
   }
   lastClam = !!st.clam;
   // Battery: the same moments the Mac island announces (plug, unplug, 80%, 100%, 20%), with its sounds.
@@ -1299,7 +1298,7 @@ async function intro() {
     await setLid(ov.firstChild, true);
     await wait(200);
     target.style.opacity = ""; ov.remove(); pieces.forEach(p => p.style.opacity = "");
-    offerLidChoice(); return;
+    return;
   }
   await Promise.all([
     ov.animate([{opacity: 0}, {opacity: 1}], {duration: 220, easing: "ease-out", ...f}).finished,
@@ -1310,7 +1309,6 @@ async function intro() {
   await ov.animate([{transform: "none"}, {transform: `translate(${dx}px,${dy}px) scale(${t.width / W})`}], {duration: 540, easing: "cubic-bezier(.7,0,.2,1)", ...f}).finished;
   target.style.opacity = ""; ov.remove();
   pieces.forEach((p, i) => p.animate([{opacity: 0, transform: "translateY(14px)"}, {opacity: 1, transform: "none"}], {duration: 400, delay: i * 60, easing: "cubic-bezier(.2,.8,.2,1)"}).finished.then(() => p.style.opacity = ""));
-  offerLidChoice();
 }
 
 // The strip: usage windows on the left (time left + percent, bar on the first), the Mac's battery + which agent (Claude or Codex) on the right.

@@ -7183,6 +7183,12 @@ extension CodingDelegate {
     func lidSaverStep() {
         let m = model
         if !m.lidClosed { m.listenerRequested = false; m.listenerClosedApps = false; m.lidSaver = false; m.lidMode = "unselected" }
+        else if m.lidMode == "unselected" {
+            m.lidMode = "listener"
+            m.lidSaver = false
+            m.listenerRequested = true
+            m.listenerClosedApps = false
+        }
         let busy = m.codexStarted != nil || m.live.contains { $0.state != "idle" || ($0.shells ?? 0) > 0 } || !m.asks.isEmpty
         if m.listenerRequested && !busy && !m.listenerClosedApps {
             m.listenerClosedApps = true
