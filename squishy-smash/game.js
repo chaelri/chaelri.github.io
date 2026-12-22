@@ -373,18 +373,20 @@ function makeCritter(type, color) {
     if (world && load.hat === 'none') skin.add(makeOutfit(look().outfit));
     else { const hat = makeHat(load.hat); hat.position.set(0, .94, .05); hat.rotation.z = -.12; skin.add(hat); }
   }
-  const arms = [];
+  const arms = [], feet = [];
+  const footMat = new THREE.MeshPhysicalMaterial({ color: type === 'spike' ? '#5E1E2E' : '#FF8A5B', roughness: .85 });
   for (const x of [-1, 1]) {
     const arm = new THREE.Group(); arm.position.set(x * .96, -.05, .25); skin.add(arm); arms.push(arm);
     part(arm, ball, mat, x * .14, -.08, 0, .2, .3, .2);
-    part(skin, ball, mat, x * .48, -.66, .72, .3, .17, .34);
+    const foot = new THREE.Group(); foot.position.set(x * .44, -.64, .58); skin.add(foot); feet.push(foot);
+    part(foot, ball, footMat, 0, 0, .14, .28, .17, .36);
   }
   let ice = null;
   if (rules.frozen && type === 'normal' && Math.random() < rules.frozen) ice = part(skin, new THREE.IcosahedronGeometry(1.45, 0), new THREE.MeshPhysicalMaterial({ color: '#CDEEFF', transparent: true, opacity: .45, roughness: .05, clearcoat: 1, depthWrite: false }), 0, .1, 0);
   const shadow = new THREE.Mesh(shadowGeo, new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2; scene.add(shadow);
   scene.add(g);
-  return { g, body, mat, wob, eyes, lids, mouthO, shadow, arms, ice: ice || armor, skin };
+  return { g, body, mat, wob, eyes, lids, mouthO, shadow, arms, feet, ice: ice || armor, skin };
 }
 
 const critters = [];
@@ -467,6 +469,10 @@ function live(c, dt) {
   c.arms.forEach((a, i) => {
     const side = i ? 1 : -1;
     a.rotation.z = side * (fly ? 2.2 : wave && i ? 2.3 + Math.sin(t * 14) * .5 : dance ? 1.4 + Math.sin(t * 9 + i * 3.14) * .9 : Math.sin(t * 3 + i * 3) * .15);
+  });
+  c.feet?.forEach((f, i) => {
+    const s = i ? 1 : -1;
+    f.rotation.x = fly ? Math.sin(t * 18 + s * 1.4) * .45 : dance ? Math.sin(t * 10 + i * 3.14) * .28 : 0;
   });
   if (dance) { c.g.rotation.z += Math.sin(t * 9) * .22; c.sqv += Math.sin(t * 18) * 3 * dt; }
   if (c.act === 'spin') c.g.rotation.y = (t * 7) % 6.283;
