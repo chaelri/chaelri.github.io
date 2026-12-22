@@ -17,8 +17,29 @@ const VWALK=[2.1,4.9,1.25]; // from s, to s, units a second
 const VCAM={rel:Math.PI+.35,r:8.2,h:2.1,ly:1.35,fov:32,dip:{r:-2,h:-1.1,fov:-3},dur:4.4};
 const smooth=k=>{k=clamp(k);return k*k*k*(k*(k*6-15)+10)};
 const vicAt=(fn,s)=>VIC.timers.push(setTimeout(fn,s*1000));
-function vicClear(){VIC.timers.forEach(clearTimeout);VIC.timers=[];if(!VIC.on&&!VIC.el)return;VIC.on=false;if(VIC.el){VIC.el.remove();VIC.el=null}
+function vicClear(){vicFxClear();VIC.timers.forEach(clearTimeout);VIC.timers=[];if(!VIC.on&&!VIC.el)return;VIC.on=false;if(VIC.el){VIC.el.remove();VIC.el=null}
   document.body.classList.remove('vic');$('lbox').classList.remove('on');if(P.mv&&MOVES[P.mv.k]&&P.mv.k.startsWith('vic'))P.mv=null;P.lockT=0}
+/* wren and sol stay where they are and have their own finishers (Charlie's picks): wren shoots an arrow to the sky and light rains down, sol raises the banner into a purple pillar */
+const VFX=[],vicSpan=(t,a,d)=>{const k=clamp((t-a)/d);return k*k*(3-2*k)};
+const vicGlow=(color,opacity=1)=>new THREE.MeshBasicMaterial({color,transparent:true,opacity,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false});
+const vicAdd=(geo,mat,d)=>{const m=new THREE.Mesh(geo,mat);m.visible=false;scene.add(m);VFX.push(Object.assign({m},d))};
+function vicFxClear(){for(const s of VFX){scene.remove(s.m);s.m.geometry.dispose();s.m.material.dispose()}VFX.length=0}
+function vicFxTick(t){for(const s of VFX){const m=s.m;
+  if(s.kind==='mote'){const k=(t*.4*s.sp+s.o)%1;m.visible=true;m.position.set(P.x+Math.sin(s.a+t*.5)*s.r,k*3.4,P.z+Math.cos(s.a+t*.5)*s.r);m.material.opacity=Math.sin(Math.PI*k)}
+  else if(s.kind==='pillar'){const k=vicSpan(t,s.at,.4)*(1-vicSpan(t,s.at+1.2,.8));m.visible=k>0;m.position.set(P.x,6,P.z);m.scale.set(k+.001,1,k+.001)}
+  else if(s.kind==='arrow'){const k=clamp((t-s.at)/.5);m.visible=k>0&&k<1;m.position.set(P.x,2+k*k*14,P.z)}
+  else if(s.kind==='rain'){const k=clamp((t-s.at)/.7);m.visible=k>0;m.position.set(P.x+s.x,Math.max(.1,9*(1-k*k)),P.z+s.z);m.scale.set(1,k<1?3:.6,1);m.material.opacity=k<1?1:1-clamp((t-s.at-.7)/.6)}}}
+function vicPose(t,once){const h=hero.parts;
+  if(VIC.role==='bow'){const up=vicSpan(t,1.2,.5),loose=vicSpan(t,2.3,.15),a=up*(1-vicSpan(t,3,.6));
+    hero.g.rotation.y=VIC.face+.4*up;armL.rotation.set(-2.85*a,0,-.1);elL.rotation.x=-.1*a;armR.rotation.set((-2.3*(1-loose)-.5*loose)*a,0,.5*a);elR.rotation.x=-2*(1-loose)*a;
+    h.spine.rotation.x=-.3*a;h.neck.rotation.x=-.4*a;h.legs[0].rotation.x=-.35*a;h.legs[1].rotation.x=.35*a;
+    once('shot',2.3,()=>{sfx('bow');vicAdd(new THREE.CylinderGeometry(.09,.02,1.6,6),vicGlow(0xbff4ff),{kind:'arrow',at:t})});
+    once('rain',2.8,()=>{sfx('levelUp');for(let i=0;i<34;i++)vicAdd(new THREE.OctahedronGeometry(.13),vicGlow(i%3?0x35c9e2:0xf5c76b),{kind:'rain',at:t+i*.035,x:Math.sin(i*2.4)*(1+i*.11),z:Math.cos(i*2.4)*(1+i*.11)})});
+  }else{const up=vicSpan(t,1.2,.7);if(typeof battleWarden!=='undefined')battleWarden.raise(.6*up);
+    hero.g.rotation.y=VIC.face+Math.PI*.8*vicSpan(t,1.2,1);h.neck.rotation.x=-.3*up;h.air.position.y+=.25*up+Math.sin(t*2.4)*.05*up;
+    once('sky',1.75,()=>{sfx('heal');ringFx(P.x,P.z,0xd8b4fe,.3,4,.7,.95);vicAdd(new THREE.CylinderGeometry(.9,.9,12,20,1,true),vicGlow(0xb98cff,.5),{kind:'pillar',at:t});
+      for(let i=0;i<26;i++)vicAdd(new THREE.OctahedronGeometry(.09),vicGlow(0xd8b4fe),{kind:'mote',a:i/26*6.28,r:.5+Math.random()*2,sp:.5+Math.random(),o:Math.random()})})}
+  vicFxTick(t)}
 /* the stage is banked the moment it is won, so leaving early loses nothing */
 function vicBank(){const st=SS.st,res=SS.res,prev=doneOf(st.id);res.first=!(prev&&prev.n);res.rw=storyReward(st,res,prev);res.gain=grant(SV.s,res.rw.shards,'story '+st.id,G.runId,Date.now());
   recordStage(SV.s,st.id,st,res);const i=stIdx(st.id);if(STAGES[i+1]){SS.sel=i+1;SV.s.story.cur=STAGES[i+1].id}persist();renderWallet()}
@@ -52,7 +73,6 @@ function vicCam(LK){
   const once=(k,when,fn)=>{if(t>=when&&!VIC.cue[k]){VIC.cue[k]=1;fn()}};
   if(VIC.role==='bow'){
     once('flick',1.15,()=>{sfx('swing');ringFx(P.x,P.z,0x35c9e2,.22,2.2,.35,.7)});
-    once('sheath',1.45,()=>{bow.visible=false;backBow.visible=true});
   }else if(VIC.role==='support'){
     once('flick',1.15,()=>{sfx('heal');if(typeof solPulse==='function')solPulse(P.x,P.z,0xf5c76b);ringFx(P.x,P.z,0xd8b4fe,.24,2.4,.4,.75)});
   }else{
@@ -61,9 +81,11 @@ function vicCam(LK){
   }
   once('bars',c.dur*.72,()=>$('lbox').classList.remove('on'));
   const w=VWALK;
-  if(t>w[0]&&t<w[1]+.4){const g=smooth((t-w[0])/.6)*(1-smooth((t-w[1])/.4)),ph=(t-w[0])*6.4,o={x:P.x+Math.sin(VIC.face)*w[2]*g*rdt,z:P.z+Math.cos(VIC.face)*w[2]*g*rdt};navClamp(o,.8);P.x=o.x;P.z=o.z;hero.g.position.x=P.x;hero.g.position.z=P.z;
+  const walks=VIC.role!=='bow'&&VIC.role!=='support';
+  if(walks&&t>w[0]&&t<w[1]+.4){const g=smooth((t-w[0])/.6)*(1-smooth((t-w[1])/.4)),ph=(t-w[0])*6.4,o={x:P.x+Math.sin(VIC.face)*w[2]*g*rdt,z:P.z+Math.cos(VIC.face)*w[2]*g*rdt};navClamp(o,.8);P.x=o.x;P.z=o.z;hero.g.position.x=P.x;hero.g.position.z=P.z;
     const sw=Math.sin(ph)*.52*g;legs[0].rotation.x+=sw;legs[1].rotation.x-=sw;knees[0].rotation.x+=Math.max(0,-Math.cos(ph))*.7*g;knees[1].rotation.x+=Math.max(0,Math.cos(ph))*.7*g;air.position.y+=Math.abs(Math.cos(ph))*.07*g;armL.rotation.x-=sw*.5;
     const step=Math.floor(ph/Math.PI);if(step!==VIC.cue.step&&g>.6){VIC.cue.step=step;try{if(audio())playS('footstep_grass',.55,.9)}catch(e){}}}
+  if(!walks)vicPose(t,(k,when,fn)=>once(k,when,fn));
   // one continuous camera move: from the finisher's own framing, dipping low and close past his side, to rest behind him
   const k=smooth((t-.25)/c.dur),bell=Math.sin(Math.PI*k),endAng=VIC.face+c.rel;let da=wrapA(endAng-C.ang);const after=Math.max(0,t-c.dur-.25);
   const ang=C.ang+da*k+.2*t*Math.exp(-t*1.6)+after*.028,r=C.r+(c.r-C.r)*k+c.dip.r*bell+after*.09,h=C.h+(c.h-C.h)*k+c.dip.h*bell+after*.04,fov=C.fov+(c.fov-C.fov)*k+c.dip.fov*bell;
@@ -76,7 +98,7 @@ function vicClean(){P.burn=P.chill=P.hurtT=0;P.root=0;for(const[m]of hero.mats||
 {const _wc=winCam;winCam=function(LK){if(VIC.on){vicCam(LK);return}_wc(LK)}}
 /* anything that starts or leaves a run takes the victory shot down first */
 {const _em=enterMenus;enterMenus=function(){vicClear();return _em.apply(this,arguments)};const _sp=storyPlay;storyPlay=function(){vicClear();return _sp.apply(this,arguments)};const _sr=storyRetry;storyRetry=function(){vicClear();return _sr.apply(this,arguments)}}
-document.head.insertAdjacentHTML('beforeend',`<style>body.vic :is(#toast,#wvB,#hud,#stats,#acts,#nova,#roll,#pz,#snd,#stB,#skills,#combo,#mm,#edges,#joy,#boss,#bossMk){visibility:hidden!important}
+document.head.insertAdjacentHTML('beforeend',`<style>body.vic :is(#teamSwitch,#toast,#wvB,#hud,#stats,#acts,#nova,#roll,#pz,#snd,#stB,#skills,#combo,#mm,#edges,#joy,#boss,#bossMk){visibility:hidden!important}
 #vicP{position:fixed;inset:0;z-index:45;display:flex;align-items:center;justify-content:flex-end;box-sizing:border-box;padding:calc(var(--sa-t,0px) + 8px) calc(var(--sa-r,0px) + 24px) calc(var(--sa-b,0px) + 8px) calc(var(--sa-l,0px) + 24px);background:linear-gradient(90deg,rgba(20,12,8,0) 42%,rgba(20,12,8,.72));pointer-events:none;color:#FFF8EC;font-family:Fredoka,sans-serif;text-shadow:0 2px 10px rgba(30,20,12,.6)}
 #vicP .vw>button,#vicP .vb{pointer-events:auto}
 #vicP .vw{width:min(360px,44cqw);display:flex;flex-direction:column;gap:8px;align-items:stretch;text-align:center}
