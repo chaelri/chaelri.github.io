@@ -161,6 +161,7 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--to") out.to = argv[++i];
+    else if (a === "--cc") out.cc = argv[++i];
     else if (a === "--from") out.from = argv[++i];
     else if (a === "--subject") out.subject = argv[++i];
     else if (a === "--body") out.body = argv[++i];
@@ -173,11 +174,12 @@ function parseArgs(argv) {
   return out;
 }
 
-async function buildMime({ from, to, subject, body, attach, inReplyTo, references }) {
+async function buildMime({ from, to, cc, subject, body, attach, inReplyTo, references }) {
   const boundary = `b_${Date.now()}_${Math.random().toString(36).slice(2)}`;
   const headerLines = [
     `From: ${from}`,
     `To: ${to}`,
+    ...(cc ? [`Cc: ${cc}`] : []),
     `Subject: ${encodeHeader(subject)}`,
     ...(inReplyTo ? [`In-Reply-To: ${inReplyTo}`] : []),
     ...(references ? [`References: ${references}`] : []),
@@ -237,6 +239,7 @@ async function cmdSend(args) {
   const mime = await buildMime({
     from,
     to: opts.to,
+    cc: opts.cc,
     subject: opts.subject,
     body: bodyText,
     attach: opts.attach,
