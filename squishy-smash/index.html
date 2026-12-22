@@ -5,210 +5,74 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>squishy smash</title>
 <meta name="theme-color" content="#FFF1E6">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='17' r='13' fill='%23FF9FB8' stroke='%233A2233' stroke-width='3'/><circle cx='11' cy='15' r='2' fill='%233A2233'/><circle cx='21' cy='15' r='2' fill='%233A2233'/></svg>">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&display=swap" rel="stylesheet">
 <style>
 :root{--paper:#FFF1E6;--ink:#3A2233;--primary:#B52F55;--shape:#FFD166;--accent:#1F6F60}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden;overscroll-behavior:none}
-body{background:var(--paper);color:var(--ink);font:400 16px/1.4 Fredoka,system-ui,sans-serif;user-select:none;-webkit-user-select:none}
-main{height:100dvh;max-width:960px;margin:0 auto;display:flex;flex-direction:column;gap:16px;
- padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+body{background:var(--paper);color:var(--ink);font:400 16px/1.4 Fredoka,system-ui,sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:pointer}
+#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none}
+.hud{position:fixed;left:0;right:0;pointer-events:none;display:flex;flex-direction:column;align-items:center;
+ padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+.hud>*{width:100%;max-width:560px}
+.hud button{pointer-events:auto}
+#top{top:0;gap:8px;padding-top:max(16px,env(safe-area-inset-top))}
+#bottom{bottom:0;gap:16px;padding-bottom:max(16px,env(safe-area-inset-bottom))}
 header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px}
 h1{font-size:38px;line-height:.95;font-weight:600}
 h1 span{color:var(--primary);display:block}
-#count{text-align:right;font-size:15px}
-#count b{display:block;font-size:38px;line-height:1;font-weight:600;font-variant-numeric:tabular-nums}
-.meter{display:flex;flex-direction:column;gap:8px;font-size:15px}
-.meter div:first-child{display:flex;justify-content:space-between;gap:16px}
+#score{text-align:right;font-size:15px}
+#n{display:block;font-size:38px;line-height:1;font-weight:600;font-variant-numeric:tabular-nums}
+.label{display:flex;justify-content:space-between;gap:16px;font-size:15px}
 .track{height:24px;border:2px solid var(--ink);border-radius:999px;background:#fff;overflow:hidden}
-#fill{height:100%;width:100%;background:var(--primary);transition:width .25s,background .25s}
-#stage{flex:1;min-height:0;position:relative;border:2px solid var(--ink);border-radius:34px;background:#fff;box-shadow:4px 4px 0 var(--ink);overflow:hidden}
-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:pointer}
-nav{display:flex;justify-content:space-between;gap:16px}
-button{font:600 16px Fredoka,system-ui,sans-serif;color:var(--ink);height:48px;padding:0 24px;border:2px solid var(--ink);border-radius:999px;background:transparent;cursor:pointer}
-button.solid{background:var(--shape);box-shadow:4px 4px 0 var(--ink)}
-button.solid:active{transform:translate(4px,4px);box-shadow:none}
+.track i{display:block;height:100%;transition:width .25s,background .25s}
+#fill{width:100%;background:var(--primary)}
+.row{display:flex;gap:8px;justify-content:center}
+button{font:600 16px Fredoka,system-ui,sans-serif;color:var(--ink);height:48px;padding:0 16px;border:2px solid var(--ink);border-radius:999px;background:#fff;cursor:pointer;white-space:nowrap}
 button:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
-@media(min-width:1024px){html{zoom:.8}main{height:calc(100vh / .8)}button{height:40px}}
+.tool{flex:1;box-shadow:0 4px 0 var(--ink);transition:transform .1s,box-shadow .1s}
+.tool[aria-pressed=true]{background:var(--shape);transform:translateY(4px);box-shadow:none}
+#mega{position:relative;overflow:hidden;height:56px;width:100%;max-width:560px;box-shadow:0 4px 0 var(--ink)}
+#mega i{position:absolute;left:0;top:0;bottom:0;width:0;background:#FFD166;transition:width .2s}
+#mega span{position:relative}
+#mega.ready i{background:var(--primary)}
+#mega.ready{color:#fff;animation:pulse .6s infinite alternate}
+@keyframes pulse{to{transform:scale(1.04)}}
+.small{display:flex;justify-content:space-between}
+.small button{height:44px;font-size:15px}
+.pop{position:fixed;left:0;top:0;pointer-events:none;font-weight:600;font-size:24px;white-space:nowrap;color:var(--ink);
+ -webkit-text-stroke:6px #fff;paint-order:stroke fill;z-index:5}
+.pop.big{font-size:38px;color:var(--primary)}
+#err{position:fixed;inset:0;display:none;place-content:center;text-align:center;padding:24px}
+@media(min-width:1024px){
+ #bottom{flex-direction:column}
+ button{height:40px}#mega{height:48px}.small button{height:32px}
+}
 </style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
 <body>
-<main>
- <header>
-  <h1>squishy <span>smash</span></h1>
-  <div id="count"><b id="n">0</b>squished</div>
- </header>
- <div class="meter">
-  <div><span id="mood">stress level: very high</span><span id="pct">100%</span></div>
-  <div class="track"><div id="fill"></div></div>
+<canvas id="c" aria-label="Tap the jelly critters to squish them"></canvas>
+<div id="flash"></div>
+<div class="hud" id="top">
+ <header><h1>squishy <span>smash</span></h1><div id="score"><b id="n">0</b>squished</div></header>
+ <div class="label"><span id="mood">stress level: very high</span><span id="pct">100%</span></div>
+ <div class="track"><i id="fill"></i></div>
+</div>
+<div class="hud" id="bottom">
+ <button id="mega"><i></i><span>mega smash</span></button>
+ <div class="row" id="tools">
+  <button class="tool" data-tool="mallet" aria-pressed="true">mallet</button>
+  <button class="tool" data-tool="pan" aria-pressed="false">frying pan</button>
+  <button class="tool" data-tool="anvil" aria-pressed="false">anvil</button>
  </div>
- <div id="stage"><canvas id="c" aria-label="Tap the critters to squish them"></canvas></div>
- <nav>
-  <button id="snd" aria-pressed="true">sound on</button>
-  <button id="wipe" class="solid">wipe the mess</button>
- </nav>
-</main>
-<script>
-const $=id=>document.getElementById(id);
-const stage=$('stage'),cv=$('c'),ctx=cv.getContext('2d');
-const paint=document.createElement('canvas'),pctx=paint.getContext('2d');
-const INK='#3A2233';
-const COLORS=['#FF9FB8','#FFD166','#8FDCC2','#C3AEFF','#9FD3FF','#FFB38A'];
-const KINDS=['bear','bunny','cat','chick','mochi'];
-let W=0,H=0,D=1,critters=[],bits=[],words=[],hammers=[],shake=0,count=0,stress=100,combo=0,last=0;
-
-/* sound: recorded samples (Kenney, CC0) through WebAudio so taps can overlap */
-let ac,on=true;const buf={};
-const SND=['impactSoft_medium_000','impactSoft_medium_001','impactSoft_heavy_000','bong_001','pluck_001','maximize_001','confirmation_002'];
-function audio(){
- if(ac){if(ac.state!=='running')ac.resume();return}
- ac=new(window.AudioContext||window.webkitAudioContext)();
- SND.forEach(s=>fetch('sfx/'+s+'.mp3').then(r=>r.arrayBuffer()).then(a=>ac.decodeAudioData(a)).then(b=>buf[s]=b).catch(()=>{}));
-}
-function play(s,rate=1,vol=.8){
- if(!on||!ac||!buf[s])return;
- const src=ac.createBufferSource(),g=ac.createGain();
- src.buffer=buf[s];src.playbackRate.value=rate;g.gain.value=vol;
- src.connect(g).connect(ac.destination);src.start();
-}
-
-const rand=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.random()*a.length|0];
-function size(){
- const w=stage.clientWidth,h=stage.clientHeight;D=Math.min(devicePixelRatio||1,2);
- const old=document.createElement('canvas');old.width=paint.width;old.height=paint.height;
- if(old.width)old.getContext('2d').drawImage(paint,0,0);
- W=w;H=h;cv.width=paint.width=w*D;cv.height=paint.height=h*D;
- pctx.setTransform(1,0,0,1,0,0);if(old.width)pctx.drawImage(old,0,0);
- pctx.setTransform(D,0,0,D,0,0);
-}
-const wanted=()=>Math.max(5,Math.min(14,Math.round(W*H/26000)));
-function spawn(){
- const r=rand(34,48);
- let x,y,i=0;
- do{x=rand(r+8,W-r-8);y=rand(r*1.6,H-r-8)}while(i++<20&&critters.some(c=>Math.hypot(c.x-x,c.y-y)<c.r+r));
- critters.push({x,y,r,vx:rand(-22,22),vy:rand(-22,22),col:pick(COLORS),kind:pick(KINDS),born:0,phase:rand(0,6),hit:-1});
-}
-
-function blob(g,x,y,rx,ry,fill){g.beginPath();g.ellipse(x,y,rx,ry,0,0,7);g.fillStyle=fill;g.fill();g.stroke()}
-function draw(c,t){
- const r=c.r;let sx=1,sy=1,pop=Math.min(1,c.born/.35);
- pop=pop<1?pop+Math.sin(pop*Math.PI)*.25:1;
- const b=Math.sin(t*3+c.phase)*.04;sx+=b;sy-=b;
- if(c.hit>=0){const k=Math.min(1,c.hit/.12);sx=1+.7*k;sy=1-.75*k}
- ctx.save();ctx.translate(c.x,c.y+r);ctx.scale(sx*pop,sy*pop);ctx.translate(0,-r);
- ctx.lineWidth=3;ctx.strokeStyle=INK;ctx.lineJoin='round';
- if(c.kind==='bear'){blob(ctx,-r*.65,-r*.68,r*.34,r*.34,c.col);blob(ctx,r*.65,-r*.68,r*.34,r*.34,c.col)}
- if(c.kind==='bunny'){for(const s of[-1,1]){ctx.save();ctx.translate(s*r*.38,-r*.9);ctx.rotate(s*.2);blob(ctx,0,-r*.3,r*.22,r*.62,c.col);ctx.restore()}}
- if(c.kind==='cat'){for(const s of[-1,1]){ctx.beginPath();ctx.moveTo(s*r*.95,-r*.2);ctx.lineTo(s*r*.82,-r*1.18);ctx.lineTo(s*r*.2,-r*.85);ctx.closePath();ctx.fillStyle=c.col;ctx.fill();ctx.stroke()}}
- if(c.kind==='chick'){for(const s of[-1,0,1])blob(ctx,s*r*.16,-r*.95-(s?0:r*.1),r*.09,r*.22,c.col)}
- blob(ctx,0,0,r,r*.92,c.col);
- ctx.fillStyle='rgba(255,255,255,.6)';ctx.beginPath();ctx.ellipse(-r*.45,-r*.45,r*.2,r*.12,-.7,0,7);ctx.fill();
- ctx.fillStyle='rgba(232,72,110,.4)';for(const s of[-1,1]){ctx.beginPath();ctx.ellipse(s*r*.58,r*.2,r*.16,r*.1,0,0,7);ctx.fill()}
- ctx.fillStyle=ctx.strokeStyle=INK;
- if(c.hit>=0){for(const s of[-1,1]){ctx.beginPath();ctx.moveTo(s*r*.48,-r*.2);ctx.lineTo(s*r*.24,-r*.06);ctx.lineTo(s*r*.48,r*.08);ctx.stroke()}}
- else for(const s of[-1,1]){
-  const blink=(t+c.phase)%4<.12;
-  ctx.beginPath();ctx.ellipse(s*r*.34,-r*.08,r*.11,blink?r*.02:r*.14,0,0,7);ctx.fill();
-  if(!blink){ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(s*r*.34+r*.04,-r*.13,r*.045,0,7);ctx.fill();ctx.fillStyle=INK}
- }
- if(c.kind==='chick'){ctx.beginPath();ctx.moveTo(-r*.14,r*.14);ctx.lineTo(r*.14,r*.14);ctx.lineTo(0,r*.32);ctx.closePath();ctx.fillStyle='#FF8A3D';ctx.fill();ctx.stroke()}
- else{ctx.beginPath();ctx.arc(-r*.09,r*.17,r*.09,0,Math.PI);ctx.stroke();ctx.beginPath();ctx.arc(r*.09,r*.17,r*.09,0,Math.PI);ctx.stroke()}
- ctx.restore();
-}
-
-function splat(c){
- pctx.globalAlpha=.55;pctx.fillStyle=c.col;
- const dot=(x,y,r)=>{pctx.beginPath();pctx.arc(x,y,r,0,7);pctx.fill()};
- pctx.beginPath();
- for(let i=0;i<=14;i++){const a=i/14*6.283,d=c.r*(i%2?rand(.6,.8):rand(1,1.4));
-  const x=c.x+Math.cos(a)*d,y=c.y+c.r*.3+Math.sin(a)*d*.8;i?pctx.quadraticCurveTo(c.x+Math.cos(a-.22)*d*1.15,c.y+c.r*.3+Math.sin(a-.22)*d*.92,x,y):pctx.moveTo(x,y)}
- pctx.fill();
- for(let i=0;i<9;i++){const a=rand(0,6.28),d=rand(c.r*1.4,c.r*2.4);dot(c.x+Math.cos(a)*d,c.y+Math.sin(a)*d,rand(3,9))}
- pctx.globalAlpha=1;
-}
-function say(x,y,text,big){words.push({x:Math.max(64,Math.min(W-64,x)),y:Math.max(48,y),text,t:0,big})}
-
-function calm(){
- $('fill').style.width=stress+'%';
- $('fill').style.background=stress>33?'#B52F55':'#1F6F60';
- $('pct').textContent=Math.round(stress)+'%';
- $('mood').textContent='stress level: '+(stress>75?'very high':stress>50?'high':stress>25?'melting':stress>0?'almost zen':'totally calm');
-}
-function smash(c){
- c.hit=0;count++;
- const now=performance.now();combo=now-last<900?combo+1:1;last=now;
- $('n').textContent=count;
- splat(c);shake=Math.min(12,5+combo);
- for(let i=0;i<14;i++){const a=rand(0,6.28),v=rand(90,320);bits.push({x:c.x,y:c.y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-120,r:rand(4,10),col:c.col,t:0,heart:i<4})}
- say(c.x,c.y-c.r,combo>2?'x'+combo+'!':pick(['squish!','boop!','splat!','plop!','bonk!']),combo>2);
- play(pick(['impactSoft_medium_000','impactSoft_medium_001','impactSoft_heavy_000']),rand(.9,1.2),1);
- play('pluck_001',1+Math.min(combo,12)*.09,.6);
- if(combo%10===0)play('maximize_001',1,.7);
- navigator.vibrate&&navigator.vibrate(18);
- const before=stress;stress=Math.max(0,stress-2.5);calm();
- if(before>0&&stress===0){play('confirmation_002');say(W/2,H/2,'ahh, so calm',true);setTimeout(()=>say(W/2,H/2+48,'keep squishing'),700)}
-}
-
-cv.addEventListener('pointerdown',e=>{
- audio();
- const b=cv.getBoundingClientRect(),x=(e.clientX-b.left)*W/b.width,y=(e.clientY-b.top)*H/b.height;
- hammers.push({x,y,t:0});
- let hit=false;
- for(const c of critters)if(c.hit<0&&Math.hypot(c.x-x,c.y-y)<c.r*1.3){smash(c);hit=true}
- if(!hit){play('bong_001',rand(.9,1.1),.4);shake=3}
-});
-$('wipe').onclick=()=>{audio();pctx.clearRect(0,0,W,H);play('maximize_001',.8,.5)};
-$('snd').onclick=e=>{audio();on=!on;e.target.textContent=on?'sound on':'sound off';e.target.setAttribute('aria-pressed',on)};
-
-function hammer(h){
- const k=Math.min(1,h.t/.09),ang=1.1*(1-k*k);
- ctx.save();ctx.globalAlpha=h.t>.22?Math.max(0,1-(h.t-.22)/.1):1;
- ctx.translate(h.x+56,h.y+8);ctx.rotate(ang);ctx.lineWidth=3;ctx.strokeStyle=INK;
- const box=(x,y,w,hh,f,r)=>{ctx.beginPath();ctx.roundRect(x,y,w,hh,r);ctx.fillStyle=f;ctx.fill();ctx.stroke()};
- box(-48,-7,80,14,'#FFD166',7);box(-76,-30,40,56,'#B52F55',13);
- ctx.restore();
-}
-let prev=performance.now();
-function frame(now){
- const dt=Math.min(.033,(now-prev)/1000),t=now/1000;prev=now;
- ctx.setTransform(D,0,0,D,0,0);ctx.clearRect(0,0,W,H);
- shake*=Math.pow(.001,dt);
- ctx.translate(rand(-shake,shake),rand(-shake,shake));
- ctx.drawImage(paint,0,0,W,H);
- critters=critters.filter(c=>c.hit<.3);
- while(critters.filter(c=>c.hit<0).length<wanted()&&W)spawn();
- for(const c of critters){
-  c.born+=dt;
-  if(c.hit>=0)c.hit+=dt;else{
-   c.x+=c.vx*dt;c.y+=c.vy*dt;
-   if(c.x<c.r||c.x>W-c.r){c.vx*=-1;c.x=Math.max(c.r,Math.min(W-c.r,c.x))}
-   if(c.y<c.r*1.5||c.y>H-c.r){c.vy*=-1;c.y=Math.max(c.r*1.5,Math.min(H-c.r,c.y))}
-  }
-  draw(c,t);
- }
- bits=bits.filter(p=>(p.t+=dt)<.8);
- for(const p of bits){
-  p.vy+=600*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;
-  ctx.globalAlpha=1-p.t/.8;ctx.fillStyle=p.heart?'#E8486E':p.col;ctx.beginPath();
-  if(p.heart){const r=p.r;ctx.moveTo(p.x,p.y+r);ctx.bezierCurveTo(p.x-r*2,p.y-r*.4,p.x-r*.6,p.y-r*1.6,p.x,p.y-r*.4);ctx.bezierCurveTo(p.x+r*.6,p.y-r*1.6,p.x+r*2,p.y-r*.4,p.x,p.y+r)}
-  else ctx.arc(p.x,p.y,p.r,0,7);
-  ctx.fill();
- }
- ctx.globalAlpha=1;
- hammers=hammers.filter(h=>(h.t+=dt)<.32);hammers.forEach(hammer);
- words=words.filter(w=>(w.t+=dt)<1.1);
- ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
- for(const w of words){
-  ctx.globalAlpha=Math.min(1,(1.1-w.t)*3);ctx.font=`600 ${w.big?38:24}px Fredoka,system-ui,sans-serif`;
-  ctx.lineWidth=6;ctx.strokeStyle='#fff';ctx.strokeText(w.text,w.x,w.y-w.t*40);
-  ctx.fillStyle=INK;ctx.fillText(w.text,w.x,w.y-w.t*40);
- }
- ctx.globalAlpha=1;
- requestAnimationFrame(frame);
-}
-new ResizeObserver(()=>{size();critters.forEach(c=>{c.x=Math.min(c.x,W-c.r);c.y=Math.min(c.y,H-c.r)})}).observe(stage);
-size();calm();requestAnimationFrame(frame);
-</script>
+ <div class="small"><button id="snd" aria-pressed="true">sound on</button><button id="wipe">wipe the mess</button></div>
+</div>
+<div id="err">This game needs 3D graphics, which did not load.<br>Check your connection and reload.</div>
+<script type="module" src="game.js"></script>
+<script>addEventListener('error',e=>{if(e.target.tagName==='SCRIPT'||/three/.test(e.message||''))document.getElementById('err').style.display='grid'},true)</script>
 </body>
 </html>
