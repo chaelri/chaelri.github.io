@@ -1,6 +1,7 @@
-import * as G from './game.js?v=17';
+import * as G from './game.js?v=18';
 import { ICON, face } from './icons.js';
 import { WORLDS } from './worlds.js';
+import { renderRoadmap } from './roadmap.js?v=18';
 
 const $ = id => document.getElementById(id);
 const { load, hooks } = G;
@@ -430,15 +431,8 @@ function finish(win) {
   checkTrophies();
 }
 function renderMap() {
-  const open = unlocked();
-  const nodes = Array.from({ length: STAGES }, (_, i) => {
-    const n = i + 1, st = S.stars[n] || 0, boss = n % 5 === 0;
-    const w = worldOf(n), head = n % 5 === 1 ? `<h3 style="--w:${w.ground};--t:${w.dark ? '#fff' : '#3A2233'}">${w.name}<span>${w.trick}</span></h3>` : '';
-    const x = `--x:${Math.round(Math.sin(n * 1.15) * 104)}px`;
-    return head + `<button class="stage${boss ? ' boss' : ''}${n === open && !st ? ' next' : ''}" style="${x}" data-n="${n}" aria-label="stage ${n}" ${n > open ? 'disabled' : ''}>${boss ? ICON.crown : ''}${face(boss ? w.boss[1] : ['#FF9FB8', '#FFD166', '#8FDCC2', '#C3AEFF', '#9FD3FF'][n % 5], n > open ? 'sleep' : boss ? 'sad' : 'happy')}<b>${n}</b><small>${'★'.repeat(st)}${'☆'.repeat(3 - st)}</small>${n > open ? `<span class="lock">${ICON.lock}</span>` : ''}</button>` + (boss ? '' : `<i class="dots" style="--x:${Math.round(Math.sin((n + .5) * 1.15) * 104)}px"></i>`);
-  });
-  // one box per world: invisible on phones, a card per world on wide screens
-  $('stageList').innerHTML = WORLDS.map((w, i) => `<div class="world">${nodes.slice(i * 5, i * 5 + 5).join('')}</div>`).join('');
+  renderRoadmap($('stageList'), S.stars, unlocked());
+  requestAnimationFrame(() => document.querySelector('.rm-node.next')?.scrollIntoView({ block: 'center', behavior: 'instant' }));
 }
 $('stageList').onclick = e => { const b = e.target.closest('button'); if (b && !b.disabled) { G.audio(); startRun(+b.dataset.n); } };
 function renderTrophies() {
