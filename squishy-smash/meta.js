@@ -1,4 +1,4 @@
-import * as G from './game.js?v=12';
+import * as G from './game.js?v=13';
 import { ICON, face } from './icons.js';
 import { WORLDS } from './worlds.js';
 
@@ -363,8 +363,8 @@ function startRun(n) {
     document.querySelector('#score').lastChild.textContent = n ? 'score' : 'squished';
     boosterBar(); G.setMode('play');
     if (!n) { G.setBgm?.('zen', 1, .22); return; }
-    const wTrack = { meadow: ['play', 1, .19], forest: ['forest', 1, .26], snow: ['snow', 1, .26], lava: ['lava', 1, .26], school: ['school', 1.12, .2], haunted: ['haunted', .94, .28] }[run.world] || ['play', 1, .19];
-    G.setBgm?.(wTrack[0], wTrack[1] + (run.boss ? .08 : 0), wTrack[2] + (run.boss ? .04 : 0));
+    const wTrack = { meadow: ['play', 1, .19], forest: ['forest', .92, .19], snow: ['snow', 1.06, .19], lava: ['lava', 1.12, .20], school: ['school', 1.04, .19], haunted: ['haunted', .86, .20] }[run.world] || ['play', 1, .19];
+    G.setBgm?.(wTrack[0], wTrack[1] + (run.boss ? .08 : 0), wTrack[2] + (run.boss ? .03 : 0));
     stageHud();
     const intro = INTRO[n];
     if (intro && !S.seen.includes(n)) { G.pause(true); setTimeout(() => modal(`<h2>new: ${intro[1]}</h2><p>${intro[2]}</p><button class="solid">got it</button>`, () => { S.seen.push(n); store(); countdown(); }), 700); }
