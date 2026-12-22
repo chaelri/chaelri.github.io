@@ -99,7 +99,7 @@ function toolbar() {
   const show = owned.filter(w => w[0] === S.use.weapons);
   for (const w of [...owned].reverse()) if (show.length < 3 && !show.includes(w)) show.push(w);
   show.sort((a, b) => a[2] - b[2]);
-  $('tools').innerHTML = show.map(w => `<button class="tool" data-tool="${w[0]}" aria-label="${w[1]}" aria-pressed="${w[0] === S.use.weapons}"><img alt="" src="${thumb('tool', w[0])}"><small>${w[1].split(' ').pop()}</small></button>`).join('');
+  $('tools').innerHTML = show.map((w, i) => `<button class="tool" data-key="${i + 1}" data-tool="${w[0]}" aria-label="${w[1]}" aria-pressed="${w[0] === S.use.weapons}"><img alt="" src="${thumb('tool', w[0])}"><small>${w[1].split(' ').pop()}</small></button>`).join('');
   G.setTool(S.use.weapons);
 }
 $('tools').onclick = e => {
@@ -321,12 +321,14 @@ function finish(win) {
 }
 function renderMap() {
   const open = unlocked();
-  $('stageList').innerHTML = Array.from({ length: STAGES }, (_, i) => {
+  const nodes = Array.from({ length: STAGES }, (_, i) => {
     const n = i + 1, st = S.stars[n] || 0, boss = n % 5 === 0;
     const w = worldOf(n), head = n % 5 === 1 ? `<h3 style="--w:${w.ground};--t:${w.dark ? '#fff' : '#3A2233'}">${w.name}<span>${w.trick}</span></h3>` : '';
     const x = `--x:${Math.round(Math.sin(n * 1.15) * 104)}px`;
     return head + `<button class="stage${boss ? ' boss' : ''}${n === open && !st ? ' next' : ''}" style="${x}" data-n="${n}" aria-label="stage ${n}" ${n > open ? 'disabled' : ''}>${boss ? ICON.crown : ''}${face(boss ? w.boss[1] : ['#FF9FB8', '#FFD166', '#8FDCC2', '#C3AEFF', '#9FD3FF'][n % 5], n > open ? 'sleep' : boss ? 'sad' : 'happy')}<b>${n}</b><small>${'★'.repeat(st)}${'☆'.repeat(3 - st)}</small>${n > open ? `<span class="lock">${ICON.lock}</span>` : ''}</button>` + (boss ? '' : `<i class="dots" style="--x:${Math.round(Math.sin((n + .5) * 1.15) * 104)}px"></i>`);
-  }).join('');
+  });
+  // one box per world: invisible on phones, a card per world on wide screens
+  $('stageList').innerHTML = WORLDS.map((w, i) => `<div class="world">${nodes.slice(i * 5, i * 5 + 5).join('')}</div>`).join('');
 }
 $('stageList').onclick = e => { const b = e.target.closest('button'); if (b && !b.disabled) { G.audio(); startRun(+b.dataset.n); } };
 function renderTrophies() {
@@ -358,6 +360,15 @@ $('home').onclick = () => {
   modal(`<h2>nice smashing</h2><div class="stats"><div><b>${round.pops}</b>squished</div><div><b>${round.combo}</b>best combo</div><div><b>${round.coins}</b>coins</div></div><button class="solid" data-v="home">go home</button><button data-v="stay">keep smashing</button>`,
     v => v === 'home' ? leave() : G.pause(false));
 };
+
+addEventListener('keydown', e => {
+  if (e.repeat || e.metaKey || e.ctrlKey) return;
+  const open = $('modal').classList.contains('on'), playing = document.body.classList.contains('playing');
+  if (e.key === 'Escape' && !open) { if (playing) $('home').click(); else document.querySelector('.scr.on .back')?.click(); }
+  if (!playing || open) return;
+  if (e.code === 'Space') { e.preventDefault(); $('mega').click(); }
+  if (/^[1-9]$/.test(e.key)) $('tools').children[+e.key - 1]?.click();
+});
 
 for (const id of ['logo']) $(id).querySelectorAll('span').forEach((s, row) => s.innerHTML = [...s.textContent].map((ch, i) => `<b style="animation-delay:${(i + row * 7) * .08}s">${ch}</b>`).join(''));
 

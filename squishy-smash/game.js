@@ -800,18 +800,21 @@ function resize() {
   const w = innerWidth, h = innerHeight, aspect = w / h;
   renderer.setSize(w, h, false);
   camera.aspect = aspect; camera.clearViewOffset();
-  const top = $('top').offsetHeight + 8, bottom = $('bottom').offsetHeight + 8;
-  const freeH = Math.max(200, h - top - bottom);
-  const ratio = w / freeH, wide = ratio > 1.2;
-  const nw = wide ? clamp(8 * ratio * .85, 9, 15) : 6.8;
-  const nad = wide ? 8 : clamp(nw / ratio * 1.02, 7, 11);
+  // wide screens keep navigation in a side panel and give the tray the rest
+  const sideways = matchMedia('(min-width:800px) and (orientation:landscape)').matches;
+  const left = sideways ? $('top').getBoundingClientRect().right + 16 : 0;
+  const top = sideways ? 16 : $('top').offsetHeight + 8, bottom = sideways ? 16 : $('bottom').offsetHeight + 8;
+  const freeW = w - left, freeH = Math.max(200, h - top - bottom);
+  const ratio = freeW / freeH, wide = ratio > 1.2;
+  const nw = wide ? clamp(11 * ratio * .9, 11, 19) : sideways ? 9 : 6.8;
+  const nad = wide ? 11 : clamp(nw / ratio * 1.02, 7, 11);
   if (Math.abs(nw - AW) > .2 || Math.abs(nad - AD) > .2 || !floor) { AW = nw; AD = nad; buildArena(); dress(); }
   const dir = V(0, 1, .68).normalize();
   const corners = [];
   for (const x of [-1, 1]) for (const z of [-1, 1]) corners.push(V(x * (AW / 2 + .8), .2, z * (AD / 2 + .8) - (z < 0 && world ? 1.6 : 0)));
   // the menu frames the tray between the title and the button dock, so nothing sits on top of it
   let bandTop = top, bandH = freeH;
-  if (mode === 'menu') {
+  if (mode === 'menu' && !sideways) {
     const logo = $('logo').getBoundingClientRect(), dock = document.querySelector('#menu .stack').getBoundingClientRect();
     if (dock.height) { bandTop = logo.bottom + 8; bandH = Math.max(120, dock.top - bandTop - 8); }
   }
@@ -821,10 +824,11 @@ function resize() {
     camera.position.copy(dir).multiplyScalar(dist); camera.lookAt(camLook);
     camera.updateProjectionMatrix(); camera.updateMatrixWorld();
     const pts = corners.map(c => c.clone().project(camera));
-    const xs = pts.map(p => Math.abs(p.x)), ys = pts.map(p => p.y);
-    if (Math.max(...xs) < .98 && (Math.max(...ys) - Math.min(...ys)) / 2 * h < bandH) {
+    const ys = pts.map(p => p.y);
+    if ((Math.max(...pts.map(p => p.x)) - Math.min(...pts.map(p => p.x))) / 2 * w < freeW * .97 && (Math.max(...ys) - Math.min(...ys)) / 2 * h < bandH) {
       const mid = (1 - (Math.max(...ys) + Math.min(...ys)) / 2) / 2 * h;   // centre it in the free band
-      camera.setViewOffset(w, h, 0, mid - (bandTop + bandH / 2), w, h);
+      const midX = (1 + (Math.max(...pts.map(p => p.x)) + Math.min(...pts.map(p => p.x))) / 2) / 2 * w;
+      camera.setViewOffset(w, h, midX - (left + freeW / 2), mid - (bandTop + bandH / 2), w, h);
       break;
     }
   }
