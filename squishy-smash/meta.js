@@ -1,4 +1,4 @@
-import * as G from './game.js?v=16';
+import * as G from './game.js?v=17';
 import { ICON, face } from './icons.js';
 import { WORLDS } from './worlds.js';
 
