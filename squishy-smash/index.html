@@ -140,7 +140,7 @@ body.dark .logo,body.dark .logo span+span{color:#FFD166}
 .list.map h3 span{display:block;font-size:15px;font-weight:400}
 </style>
 <link rel="stylesheet" href="ui.css">
-<link rel="stylesheet" href="desktop.css?v=5">
+<link rel="stylesheet" href="desktop.css?v=6">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
 <body>
@@ -148,8 +148,19 @@ body.dark .logo,body.dark .logo span+span{color:#FFD166}
 <div id="flash"></div>
 <div class="hud" id="top">
  <header class="bar topline"><div class="tl"><button class="icon" id="home" aria-label="Home" data-ic="home"></button><button class="icon" id="snd" aria-label="Sound" data-ic="sound"></button><button class="icon" id="wipe" aria-label="Wipe the mess" data-ic="sponge"></button></div><div class="wallet"><i class="coin"></i><span class="coins">0</span></div><div id="score"><b id="n">0</b>squished</div></header>
- <div class="label"><span id="mood">stress level: very high</span><span id="pct">100%</span></div>
- <div class="track"><i id="fill"></i></div>
+ <div id="stageHud" hidden>
+  <div class="c-stats">
+   <span class="c-clock" id="hudClock">40s</span>
+   <div class="c-goal">
+    <div class="c-goal-top"><span id="hudTitle">Runner</span><span id="hudRatio">0/6</span></div>
+    <div class="c-bar"><i id="hudFill"></i></div>
+   </div>
+   <span class="c-score" id="hudPts">0</span>
+  </div>
+  <div class="c-star-row"><span id="hudPace">3-star pace</span><span class="c-stars" id="hudStars"></span></div>
+ </div>
+ <div class="label" id="zenLbl"><span id="mood">stress level: very high</span><span id="pct">100%</span></div>
+ <div class="track" id="zenTrack"><i id="fill"></i></div>
 </div>
 <div class="hud" id="bottom">
  <div id="boosts"></div>
@@ -195,7 +206,7 @@ body.dark .logo,body.dark .logo span+span{color:#FFD166}
 <div id="count"></div>
 <div id="curtain"><div id="mascot"></div><strong>squishy</strong><div class="track"><i id="cbar"></i></div></div>
 <div id="err">This game needs 3D graphics, which did not load.<br>Check your connection and reload.</div>
-<script type="module" src="meta.js?v=5"></script>
+<script type="module" src="meta.js?v=6"></script>
 <script>addEventListener('error',e=>{if(e.target.tagName==='SCRIPT'||/three/.test(e.message||''))document.getElementById('err').style.display='grid'},true)</script>
 </body>
 </html>

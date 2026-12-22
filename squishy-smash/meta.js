@@ -301,27 +301,44 @@ function checkTrophies() {
 }
 let run = null;          // the round being played
 const bar = (left, right, frac, color) => { $('mood').textContent = left; $('pct').textContent = right; $('fill').style.width = frac * 100 + '%'; $('fill').style.background = color; };
+const starSvg = on => `<svg class="${on ? 'on' : 'off'}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.4l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.3l-5.9 3.1 1.2-6.5-4.8-4.6 6.6-.9z"/></svg>`;
 function stageHud() {
   if (!run || run.zen) return;
   const t = Math.ceil(run.left);
+  const clk = $('hudClock'), fill = $('hudFill'), starsEl = $('hudStars');
+  clk.textContent = `${t}s`;
+  clk.classList.toggle('low', t <= 10);
+  $('hudPts').textContent = run.score.toLocaleString();
+  $('n').textContent = run.score.toLocaleString();
+  let curStars = 0, pace = '3-star pace', frac = 0, barCol = '#FF5F8D';
   if (run.boss) {
     const s2 = Math.ceil(run.time * .22), s3 = Math.ceil(run.time * .45);
-    const cur = t > s3 ? '★★★' : t > s2 ? '★★' : '★';
-    bar(`${run.boss.name} · ${t}s · ${cur}`, `${Math.ceil(run.hp * run.boss.hp)} hp`, run.hp, '#B52F55');
+    curStars = t > s3 ? 3 : t > s2 ? 2 : 1;
+    $('hudTitle').textContent = run.boss.name;
+    $('hudRatio').textContent = `${Math.ceil(run.hp * run.boss.hp)} hp`;
+    frac = run.hp; barCol = '#D63667';
+    pace = curStars === 3 ? '3-star pace' : curStars === 2 ? `2-star pace` : '1-star pace';
   } else if (run.kind === 'hunt') {
     const s2 = Math.ceil(run.time * .22), s3 = Math.ceil(run.time * .45);
-    const cur = t > s3 ? '★★★' : t > s2 ? '★★' : '★';
-    bar(`hunt ${NAMES[run.hunt]} · ${t}s · ${cur}`, `${run.got} / ${run.need}`, run.got / run.need, '#1F6F60');
+    curStars = t > s3 ? 3 : t > s2 ? 2 : 1;
+    $('hudTitle').textContent = NAMES[run.hunt] ? NAMES[run.hunt][0].toUpperCase() + NAMES[run.hunt].slice(1) : 'Hunt';
+    $('hudRatio').textContent = `${run.got}/${run.need}`;
+    frac = run.got / run.need; barCol = '#FF5F8D';
+    pace = curStars === 3 ? '3-star pace' : curStars === 2 ? '2-star pace' : '1-star pace';
   } else {
     const t2 = Math.round(run.target * 1.5), t3 = Math.round(run.target * 2.2);
-    const nextGoal = run.score < run.target ? run.target : run.score < t2 ? t2 : t3;
-    const label = run.score >= t3 ? '★★★' : run.score >= t2 ? '★★☆' : run.score >= run.target ? '★☆☆' : '☆☆☆';
-    const right = run.score >= t3 ? `${run.score.toLocaleString()} · ★★★` : `${run.score.toLocaleString()} / ${nextGoal.toLocaleString()} · ${label}`;
-    const color = run.score >= t3 ? 'linear-gradient(90deg,#FFD166,#FF9F1C)' : 'linear-gradient(90deg,#FF7AA2,#FFC940)';
-    bar(`stage ${run.n} · ${t}s`, right, Math.min(1, run.score / nextGoal), color);
+    curStars = run.score >= t3 ? 3 : run.score >= t2 ? 2 : run.score >= run.target ? 1 : 0;
+    const nextGoal = curStars === 0 ? run.target : curStars === 1 ? t2 : t3;
+    $('hudTitle').textContent = `Stage ${run.n}`;
+    $('hudRatio').textContent = curStars === 3 ? 'MAX' : `${run.score.toLocaleString()}/${nextGoal.toLocaleString()}`;
+    frac = Math.min(1, run.score / nextGoal);
+    barCol = curStars === 3 ? '#FFC83D' : '#FF5F8D';
+    pace = curStars === 3 ? 'All 3 stars!' : `Next: ${nextGoal.toLocaleString()}`;
   }
-  $('n').textContent = run.score.toLocaleString();
-  $('mood').style.color = t <= 10 ? '#B52F55' : '';
+  fill.style.width = `${Math.round(frac * 100)}%`;
+  fill.style.background = barCol;
+  $('hudPace').textContent = pace;
+  starsEl.innerHTML = [1, 2, 3].map(i => starSvg(i <= curStars)).join('');
 }
 function startRun(n) {
   const rules = n && rulesFor(n);
@@ -329,6 +346,8 @@ function startRun(n) {
   round = { coins: 0, pops: 0, combo: 0 };
   go(() => {
     screen(null); G.newRound(n ? run : { zen: true }); $('wipe').hidden = !!n; $('mood').style.color = '';
+    document.body.classList.toggle('in-stage', !!n);
+    $('stageHud').hidden = !n;
     document.querySelector('#score').lastChild.textContent = n ? 'score' : 'squished';
     boosterBar(); G.setMode('play');
     if (!n) return;
