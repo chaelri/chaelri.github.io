@@ -19,7 +19,7 @@ const SCENES={
 '1-1.post':[
   {v:'orbit:0,0,14',d:3,put:{kael:[-1.5,.5,3.14],wren:[2,.5,3.14]},foe:[['a','shard',0,-3,1.8]],ev:[[.6,'charge','a','kael',.6],[.8,'shoot','wren','a'],[2,'play','kael','hurt']]},
   {v:'two:kael,wren',d:2.8,put:{kael:[-1.5,.5,.4],wren:[1.8,.4,-.4]},ev:[[0,'play','kael','jump']],s:['kael','Hey! That one was mine!']},
-  {v:'on:wren',s:['wren','You two seconds slow is not my problem.']},
+  {v:'on:wren',s:['wren','You were two seconds slow. Not my problem.']},
   {v:'ground:0,2.6',d:3.8,mood:'dark',prop:[['shard',0,1.6,2.6]],ev:[[.8,'ring',[0,2.6],0xffd27a,3],[1.8,'ring',[0,2.6],0xffd27a,4]],s:['wren','That piece did not shatter. It is humming your song.']},
   {v:'orbit:0,2,13',d:3.2,ev:[[.3,'beam',[0,2.6],0xfff0b0,1.3],[.4,'knock','kael',-3.5,2],[.4,'knock','wren',3.5,2],[.45,'flash'],[.5,'slow',.8,.3]]},
   {v:'on:hollow',d:4,mood:'red',put:{hollow:[0,-4]},ev:[[0,'beam',[0,-4],0x7a3cff,.9]],s:['hollow','It remembers you, Kael.'],h:'how does it know his name?'},

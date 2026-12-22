@@ -5,6 +5,11 @@
 const SC_K=1.45; /* spreads the set out: the chibis are about 2.8 tall and 2 wide */
 const SC={list:null,i:0,t:0,d:0,act:{},foes:{},props:[],fx:[],tw:[],ev:[],arm:{},rocks:[],slow:0,slowK:1,shake:0,sword:false};
 const SC_NAMES={kael:'kael',wren:'wren',sol:'sol',gild:'gild',vale:'lady vale',hollow:'the hollow',tam:'tam',orin:'orin'};
+/* recorded lines (voice/lines.js): played on the game's audio context, so the sound button mutes them too */
+const SC_V={buf:{},src:null,key:''};
+function scHush(){SC_V.key='';if(SC_V.src){try{SC_V.src.stop()}catch(e){}SC_V.src=null}}
+function scLoad(k){if(!SC_V.buf[k])SC_V.buf[k]=fetch('voice/'+k.replace('#','-')+'.mp3').then(r=>r.arrayBuffer()).then(x=>new Promise((ok,no)=>{const a=audio();if(!a)return no();a.decodeAudioData(x,ok,no)}));return SC_V.buf[k].catch(()=>{delete SC_V.buf[k];return null})}
+function scSpeak(k){scHush();if(!VOICE[k]||muted)return;SC_V.key=k;scLoad(k).then(b=>{const a=audio();if(!b||!a||SC_V.key!==k)return;const s=a.createBufferSource(),g=a.createGain();s.buffer=b;g.gain.value=.95;s.connect(g);g.connect(a.destination);s.start();SC_V.src=s})}
 const SC_PAL={gild:'gold',hollow:'hollow',vale:'cyan',tam:'rose',sol:'amethyst'};
 function scActor(k){
   if(k==='kael')return hero;if(k==='wren')return hero2;
@@ -115,7 +120,8 @@ function scShot(i){
   for(const k of s.hide||[])SC_DO.hide(k);
   (s.foe||[]).forEach(a=>scFoe(...a));(s.prop||[]).forEach(a=>scProp(...a));
   if('mood' in s)scMood(s.mood);
-  SC.ev=(s.ev||[]).map(e=>e.slice());SC.d=s.d||Math.max(2.4,1.2+(s.s?s.s[1].length*.045:0));SC.v=s.v;
+  const vk=SC.id+'#'+i;SC.ev=(s.ev||[]).map(e=>e.slice());SC.d=Math.max(s.d||Math.max(2.4,1.2+(s.s?s.s[1].length*.045:0)),VOICE[vk]&&!muted?VOICE[vk]+.55:0);SC.v=s.v;
+  scSpeak(vk);
   SC.subj=/^(wide|sky|crown|orbit)/.test(s.v)?null:(s.v.split(':')[1]||'').split(',');
   scTitle(s.h||'');
   const box=document.querySelector('#dlg .dlC');box.getAnimations().forEach(a=>a.cancel());
@@ -149,8 +155,9 @@ function sceneStep(rdt){
   if(SC.t>=SC.d)sceneNext();
 }
 function sceneNext(){if(!CTS.on||CTS.fin||!SC.list)return;scFlush();if(SC.i+1<SC.list.length)scShot(SC.i+1);else sceneEnd()}
-function sceneEnd(){if(CTS.fin)return;CTS.fin=CTS.done=true;cutEnd()}
+function sceneEnd(){if(CTS.fin)return;scHush();CTS.fin=CTS.done=true;cutEnd()}
 function sceneClear(){
+  scHush();
   for(const id in SC.foes){scene.remove(SC.foes[id].e.g);enemies=enemies.filter(o=>o!==SC.foes[id].e)}
   for(const p of SC.props)scene.remove(p.g);for(const f of SC.fx)scene.remove(f.m);
   for(const k in SC.act){const h=scActor(k);h.g.visible=false;h.parts.spine.rotation.y=0;if(k==='tam'||k==='sol')h.setPalette(SC_PAL[k])}
@@ -163,7 +170,7 @@ function playScene(id){
     cutInit();
     academySet(true);ENV.setMossGround(id.startsWith('1-6'));
     Object.assign(CTS,{on:true,T:0,fin:false,done:false,script:true,o:{x:0,z:0},res:()=>{sceneClear();res()}});
-    CTS.kp.set(0,0,0);SC.list=SCENES[id];SC.camI=-1;SC.rocks=rocks.slice();for(const r of SC.rocks)r.g.visible=false;
+    CTS.kp.set(0,0,0);SC.id=id;SC.list=SCENES[id];for(const k in VOICE)if(k.startsWith(id+'#'))scLoad(k);SC.camI=-1;SC.rocks=rocks.slice();for(const r of SC.rocks)r.g.visible=false;
     battleWarden.show(false);hero.setPalette(skinOf('sword'));hero2.setPalette(skinOf('bow'));setWeapon('sword');setKnight(true);setScout(false);sword.visible=bow.visible=false;backSword.visible=true;backBow.visible=false;
     hero.g.visible=hero2.g.visible=hero3.g.visible=false;hero.g.scale.setScalar(1);hero2.g.scale.setScalar(1);for(const k in DL.npc)DL.npc[k].g.visible=false;
     document.body.classList.add('cut');SCR.go('dlg');scShot(0);sceneStep(1/60);
