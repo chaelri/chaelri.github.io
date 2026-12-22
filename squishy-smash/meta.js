@@ -86,7 +86,7 @@ hooks.pop = ({ type, combo, pos }) => {
   S.stats.pop++; S.stats.combo = Math.max(S.stats.combo, combo);
   if (run && !run.zen && !run.over) { if (type === run.hunt) run.got++;
     run.score += Math.round(({ gold: 500, big: 300, bomb: 150, runner: 300, ninja: 300, healer: 250, helmet: 200, splitter: 200 }[type] || 100) * (1 + Math.min(combo, 20) / 10) / 10) * 10;
-    if (run.kind === 'hunt' && run.got >= run.need) finish(true); else if (run.kind === 'swings' && run.score >= run.target * 2.2) finish(true); stageHud(); }
+    if (run.kind === 'hunt' && run.got >= run.need) finish(true); stageHud(); }
   if (run?.zen && G.state().stress <= 2) S.stats.zen = 1;
   if (TROPHIES.some(t => !S.won.includes(t[0]) && stat(t[3]) >= t[4])) queueMicrotask(checkTrophies);
   progress('pop', 1); progress('combo', combo); if (type !== 'normal' && type !== 'mini') progress(type, 1);
@@ -266,7 +266,7 @@ const HUNT = { 3: 'gold', 8: 'runner', 13: 'splitter', 18: 'helmet', 23: 'ninja'
 const NAMES = { gold: 'golden', runner: 'runner', splitter: 'twin', helmet: 'helmet', ninja: 'ninja' };
 function rulesFor(n) {
   const boss = n % 5 === 0, w = worldOf(n), intro = INTRO[n];
-  const kind = boss ? 'boss' : n % 5 === 3 ? 'hunt' : n % 5 === 4 ? 'swings' : 'score';
+  const kind = boss ? 'boss' : n % 5 === 3 ? 'hunt' : 'score';
   const weights = {};
   for (const [t, from] of Object.entries(FROM)) if (n >= from) weights[t] = SHARE[t] * Math.min(1.6, 1 + (n - from) * .03);
   if (intro && intro[0] in FROM) weights[intro[0]] = .24;
@@ -275,9 +275,9 @@ function rulesFor(n) {
   const score = Math.round((2800 + n * 420) * (w.id === 'snow' || w.id === 'haunted' || w.id === 'forest' ? .85 : 1) / 100) * 100;
   return { n, world: w.id, kind, weights, intro: intro && intro[0] in FROM ? intro[0] : null,
     speed: .75 + n * .04, count: boss ? 3 : Math.min(12, 4 + Math.floor(n / 3)), frozen: n >= 12 && w.id === 'snow' ? .3 : 0,
-    time: (boss ? 60 : kind === 'swings' ? 60 : 40) + (S.use.pets === 'turtle' ? 8 : 0),
-    target: kind === 'score' ? score : kind === 'swings' ? Math.round(score * .9 / 100) * 100 : 0,
-    hunt: HUNT[n], need: kind === 'hunt' ? 5 + Math.floor(n / 5) : 0, swings: kind === 'swings' ? 22 + Math.floor(n / 3) : 0,
+    time: (boss ? 60 : 40) + (S.use.pets === 'turtle' ? 8 : 0),
+    target: kind === 'score' ? score : 0,
+    hunt: HUNT[n], need: kind === 'hunt' ? 5 + Math.floor(n / 5) : 0,
     boss: boss ? { name: w.boss[0], color: w.boss[1], hp: 24 + n * 3 } : null };
 }
 const starsTotal = () => Object.values(S.stars).reduce((a, b) => a + b, 0);
@@ -304,10 +304,8 @@ const bar = (left, right, frac, color) => { $('mood').textContent = left; $('pct
 function stageHud() {
   if (!run || run.zen) return;
   const t = Math.ceil(run.left);
-  const got = run.score >= run.target ? '#1F6F60' : '#B52F55';
   if (run.boss) bar(`${run.boss.name} · ${t}s`, `${Math.ceil(run.hp * run.boss.hp)} hp`, run.hp, '#B52F55');
   else if (run.kind === 'hunt') bar(`hunt ${NAMES[run.hunt]} jellies · ${t}s`, `${run.got} / ${run.need}`, run.got / run.need, '#1F6F60');
-  else if (run.kind === 'swings') bar(`${run.swings} swings left · ${t}s`, `${run.score.toLocaleString()} / ${run.target.toLocaleString()}`, Math.min(1, run.score / run.target), got);
   else bar(`stage ${run.n} · ${t}s`, `${run.score.toLocaleString()} / ${run.target.toLocaleString()}`, Math.min(1, run.score / run.target), run.score >= run.target ? '#1F6F60' : '#B52F55');
   $('n').textContent = run.score.toLocaleString();
   $('mood').style.color = t <= 10 ? '#B52F55' : '';
@@ -343,7 +341,7 @@ hooks.tick = dt => {
   run.left -= dt;
   const t = Math.ceil(run.left);
   if (t <= 5 && t !== run.shown) { run.shown = t; G.play('pop', .7, .7); }
-  if (run.left <= 0) { run.left = 0; finish((run.kind === 'score' || run.kind === 'swings') && run.score >= run.target); }
+  if (run.left <= 0) { run.left = 0; finish(run.kind === 'score' && run.score >= run.target); }
   stageHud();
 };
 hooks.boss = f => { if (run && !run.zen) { run.hp = f; run.score += 150; stageHud(); } };
@@ -368,7 +366,7 @@ function finish(win) {
   S.coins += bonus; store(); paint();
   G.play(win ? 'win' : 'bonk', win ? 1 : .5, 1);
   const next = win && n < STAGES;
-  modal(`<h2>${win ? (boss ? 'boss down!' : 'stage clear!') : run.kind === 'swings' && run.left > 0 ? 'out of swings' : "time's up"}</h2>
+  modal(`<h2>${win ? (boss ? 'boss down!' : 'stage clear!') : "time's up"}</h2>
     <div class="stars">${[1, 2, 3].map(i => `<i class="${i <= stars ? 'on' : ''}">★</i>`).join('')}</div>
     <div class="stats"><div><b>${score.toLocaleString()}</b>score</div><div><b>${(S.best[n] || 0).toLocaleString()}</b>${record ? 'new best!' : 'best'}</div><div><b>${round.coins + bonus}</b>coins</div></div>
     <button class="solid" data-v="${next ? 'next' : 'retry'}">${next ? 'next stage' : 'try again'}</button>${next ? '<button data-v="retry">replay for stars</button>' : ''}<button data-v="map">stage map</button>`,
@@ -397,7 +395,7 @@ function renderTrophies() {
   $('reset').onclick = startOver;
 }
 
-/* ---------- boosters and swings ---------- */
+/* ---------- boosters and cooldowns ---------- */
 function boosterBar() {
   const on = run && !run.zen;
   $('boosts').innerHTML = on ? SHOP.boosters.map(([id, name]) => `<button data-b="${id}" aria-label="${name}" ${S.boost[id] && run.used < 2 ? '' : 'disabled'}>${ICON[id]}<b>${S.boost[id]}</b></button>`).join('') : '';
@@ -410,10 +408,6 @@ $('boosts').onclick = e => {
 hooks.swing = seconds => {
   const b = $('tools').querySelector('[aria-pressed=true]');
   if (b && seconds > .2) b.animate([{ filter: 'brightness(.6)' }, { filter: 'brightness(.85)', offset: .9 }, { filter: 'brightness(1.15)' }], { duration: seconds * 1000 });
-  if (!run || run.zen || run.over || run.kind !== 'swings') return;
-  run.swings--; stageHud();
-  const mine = run;
-  if (run.swings <= 0) { G.pause(true); setTimeout(() => { if (run === mine && !run.over) finish(run.score >= run.target); }, 900); }
 };
 function startOver() {
   modal(`<h2>start over?</h2><p>Coins, items, stars and trophies go back to zero.</p><button class="solid" data-v="keep">keep my progress</button><button data-v="wipe">erase everything</button>`,
