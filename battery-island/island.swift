@@ -3925,33 +3925,30 @@ enum Whisper {
     }
     // Copy an in-progress AVAudioRecorder WAV file and patch its RIFF/data sizes so Whisper can read it while recording.
     // macOS inserts a FLLR padding chunk before "data", so search for the real "data" marker instead of assuming offset 40.
-    // Optionally slice the PCM tail to keep live preview latency flat even on long recordings.
-    static func snapshotWav(_ src: String, maxSeconds: Double = 10) -> (path: String, offsetBytes: Int)? {
+    // Uses startOffset so live preview only transcribes the active chunk while earlier chunks stay committed in UI.
+    static func snapshotWav(_ src: String, startOffset: Int = 0) -> (path: String, totalPcm: Int)? {
         guard let raw = try? Data(contentsOf: URL(fileURLWithPath: src)), raw.count > 64 else { return nil }
         let searchRange = 12..<min(raw.count, 8192)
         guard let marker = raw.range(of: Data("data".utf8), in: searchRange), marker.upperBound + 4 <= raw.count else { return nil }
         let pcmStart = marker.upperBound + 4
         let totalPcm = raw.count - pcmStart
-        guard totalPcm >= 16000 else { return nil }   // wait for at least 0.5s of 16 kHz PCM16
-        let maxBytes = Int(maxSeconds * 32000) & ~1   // 16 kHz * 2 bytes/sample = 32,000 B/s
+        let offset = min(max(0, startOffset & ~1), totalPcm)
+        let pcmBytes = totalPcm - offset
+        guard pcmBytes >= 16000 else { return nil }   // wait for at least 0.5s of 16 kHz PCM16
         var data: Data
-        let offsetBytes: Int
-        if totalPcm > maxBytes {
-            offsetBytes = (totalPcm - maxBytes) & ~1
+        if offset > 0 {
             data = Data(raw[0..<pcmStart])
-            data.append(raw[(pcmStart + offsetBytes)..<raw.count])
+            data.append(raw[(pcmStart + offset)..<raw.count])
         } else {
-            offsetBytes = 0
             data = raw
         }
-        let pcmBytes = data.count - pcmStart
         let total = UInt32(data.count - 8).littleEndian
         let body = UInt32(pcmBytes).littleEndian
         withUnsafeBytes(of: total) { data.replaceSubrange(4..<8, with: $0) }
         withUnsafeBytes(of: body) { data.replaceSubrange(marker.upperBound..<pcmStart, with: $0) }
         let tmp = NSTemporaryDirectory() + "island-snap-\(UUID().uuidString).wav"
         guard (try? data.write(to: URL(fileURLWithPath: tmp))) != nil else { return nil }
-        return (tmp, offsetBytes)
+        return (tmp, totalPcm)
     }
     // Any audio file in, text out (fast live preview runs on liveQueue/small-q5_1; final runs on queue/large-v3-turbo).
     static func file(_ src: String, keep: Bool = false, fast: Bool = false, done: @escaping (String) -> Void) {
@@ -3996,6 +3993,9 @@ final class VoiceRec: ObservableObject {
     private var ticks = 0
     private var liveBusy = false
     private var gen = 0
+    private var committed = ""
+    private var lastChunk = ""
+    private var windowStart = 0
 
     func begin(_ id: String) {
         switch AVCaptureDevice.authorizationStatus(for: .audio) {
@@ -4010,7 +4010,7 @@ final class VoiceRec: ObservableObject {
         guard let r = try? AVAudioRecorder(url: URL(fileURLWithPath: path), settings: settings) else { return }
         r.isMeteringEnabled = true
         guard r.record() else { return }
-        gen += 1; ticks = 0; liveBusy = false; partial = ""
+        gen += 1; ticks = 0; liveBusy = false; partial = ""; committed = ""; lastChunk = ""; windowStart = 0
         recorder = r; owner = id; blocked = false; cancelling = false; levels = []; started = Date(); state = .hold
         let mine = gen
         let t = Timer(timeInterval: 0.09, repeats: true) { [weak self] _ in
@@ -4020,13 +4020,22 @@ final class VoiceRec: ObservableObject {
             self.levels.append(max(3, (db + 50) / 50 * 20))
             if self.levels.count > 120 { self.levels.removeFirst(self.levels.count - 120) }
             self.ticks += 1
-            if self.ticks % 6 == 0, !self.liveBusy, !self.cancelling, let snap = Whisper.snapshotWav(self.path, maxSeconds: 10) {
+            if self.ticks % 6 == 0, !self.liveBusy, !self.cancelling, let snap = Whisper.snapshotWav(self.path, startOffset: self.windowStart) {
                 self.liveBusy = true
+                let chunkStart = self.windowStart
                 Whisper.file(snap.path, fast: true) { [weak self] text in
                     guard let self else { return }
                     self.liveBusy = false
-                    if self.gen == mine && (self.state == .hold || self.state == .locked) && !text.isEmpty {
-                        self.partial = snap.offsetBytes > 0 ? "… " + text : text
+                    guard self.gen == mine && (self.state == .hold || self.state == .locked) else { return }
+                    if !text.isEmpty {
+                        self.lastChunk = text
+                        self.partial = self.committed.isEmpty ? text : self.committed + " " + text
+                    }
+                    // Every 10 seconds, commit this chunk so preview stays fast with zero cropping of earlier words.
+                    if snap.totalPcm - chunkStart >= 320_000, !self.lastChunk.isEmpty {
+                        self.committed = self.committed.isEmpty ? self.lastChunk : self.committed + " " + self.lastChunk
+                        self.lastChunk = ""
+                        self.windowStart = snap.totalPcm
                     }
                 }
             }
@@ -4035,7 +4044,7 @@ final class VoiceRec: ObservableObject {
         RunLoop.main.add(t, forMode: .common); timer = t
     }
     func cancel() {
-        gen += 1; liveBusy = false; partial = ""
+        gen += 1; liveBusy = false; partial = ""; committed = ""; lastChunk = ""; windowStart = 0
         timer?.invalidate(); recorder?.stop(); recorder = nil
         try? FileManager.default.removeItem(atPath: path)
         state = .idle; owner = nil; blocked = false; cancelling = false
