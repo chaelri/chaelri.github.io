@@ -80,7 +80,8 @@
 .c-stars .off path{fill:#F1E4DC;stroke:#C9B7C0;stroke-width:1.4}
 body.in-stage #top #score,body.in-stage #zenLbl,body.in-stage #zenTrack{display:none!important}
 /* Full-bleed edge-to-edge vertical biome journey roadmap */
-#map.scr.sheet{padding:0!important;gap:0!important;background:none!important;display:block!important;position:fixed!important;inset:0!important;overflow:hidden!important}
+#map.scr.sheet.on{padding:0!important;gap:0!important;background:none!important;display:block!important;position:fixed!important;inset:0!important;overflow:hidden!important}
+#map.scr.sheet:not(.on){display:none!important}
 #map.scr.sheet>*{max-width:none!important}
 #map .topline{position:absolute!important;top:0;left:0;right:0;z-index:20;padding:max(14px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) 14px max(18px,env(safe-area-inset-left))!important;pointer-events:none;background:linear-gradient(180deg,rgba(14,18,22,.32),transparent)}
 #map .topline>*{pointer-events:auto}
