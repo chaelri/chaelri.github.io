@@ -117,3 +117,11 @@ body.dark .rankline{color:#fff}
 #menu .duo,#menu .three{grid-template-columns:repeat(4,minmax(0,1fr))}
 #menu .stack button{min-width:0;padding-left:0;padding-right:0}
 @media(max-width:389px){#menu .stack{padding-left:8px;padding-right:8px}}
+/* boosters */
+#boosts{display:flex;justify-content:flex-end;gap:8px}
+#boosts:empty{display:none}
+#boosts button{width:56px;height:56px;padding:0;border-radius:50%;display:grid;place-items:center;--c:#FFF6FA}
+#boosts button:disabled{opacity:.45;box-shadow:none}
+#boosts b{position:absolute;right:-4px;top:-4px;min-width:24px;height:24px;border-radius:999px;background:var(--ink);color:#fff;font-size:12px;line-height:24px}
+@media(min-width:800px) and (orientation:landscape){#boosts{justify-content:center;padding-bottom:16px}}
+@media(min-width:800px) and (max-height:699px) and (orientation:landscape){#boosts{padding-bottom:8px}#boosts button{width:44px;height:44px}}

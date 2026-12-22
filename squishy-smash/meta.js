@@ -7,23 +7,27 @@ const { load, hooks } = G;
 
 /* ---------- catalog ---------- */
 const SHOP = {
-  weapons: [['mallet', 'mallet', 0, 'the classic'], ['pan', 'frying pan', 150, 'wide hit'], ['glove', 'boxing glove', 400, 'double damage'], ['anvil', 'anvil', 900, 'crushes big ones'], ['donut', 'giant donut', 2000, 'huge sweet slam']],
-  trays: [['strawberry', 'strawberry milk', 0], ['mint', 'mint picnic', 200], ['ocean', 'ocean pop', 350], ['galaxy', 'night galaxy', 700], ['royal', 'royal gold', 1500]],
-  hats: [['none', 'no hat', 0], ['party', 'party hat', 120], ['flower', 'daisy', 250], ['phones', 'headphones', 500], ['crown', 'tiny crown', 1200]],
-  bursts: [['classic', 'hearts and stars', 0], ['party', 'confetti party', 300], ['bubble', 'bubble pop', 450], ['love', 'love bomb', 600], ['galaxy', 'star nova', 1000]],
-  upgrades: [['power', 'bigger hits', 200, '+10% hit size per level'], ['greed', 'coin magnet', 250, '+25% coins per level'], ['charge', 'mega charger', 220, 'mega fills faster']],
+  weapons: [['mallet', 'mallet', 0, 'quick and simple'], ['pan', 'frying pan', 400, 'wide, slow'], ['glove', 'boxing glove', 900, 'double damage'], ['anvil', 'anvil', 2000, 'breaks anything'],
+    ['frost', 'frost hammer', 3000, 'freezes the crowd'], ['donut', 'giant donut', 4500, 'huge sweet slam'], ['thunder', 'thunder mallet', 5500, 'lightning hits 3 more'], ['golden', 'golden mallet', 8000, 'double coins']],
+  pets: [['none', 'no pet', 0, ''], ['bee', 'busy bee', 1200, 'pops one every 6s'], ['turtle', 'tick turtle', 1800, '+8 seconds per stage'], ['cat', 'lucky cat', 2600, 'more golden jellies'], ['dragon', 'baby dragon', 7000, 'zaps three every 9s']],
+  boosters: [['freeze', 'freeze', 120, 'stops everyone 5s'], ['time', 'extra time', 160, '+10 seconds'], ['zap', 'zap', 200, 'lightning hits 6']],
+  upgrades: [['power', 'bigger hits', 500, '+10% hit size'], ['speedy', 'quick hands', 600, '7% faster swings'], ['longer', 'combo keeper', 400, 'combos last longer'], ['greed', 'coin magnet', 700, '+15% coins'], ['charge', 'mega charger', 550, 'mega fills faster']],
+  trays: [['strawberry', 'strawberry milk', 0], ['mint', 'mint picnic', 600], ['ocean', 'ocean pop', 1100], ['galaxy', 'night galaxy', 2200], ['royal', 'royal gold', 5000]],
+  hats: [['none', 'no hat', 0], ['party', 'party hat', 400], ['flower', 'daisy', 800], ['phones', 'headphones', 1600], ['crown', 'tiny crown', 4000]],
+  bursts: [['classic', 'hearts and stars', 0], ['party', 'confetti party', 900], ['bubble', 'bubble pop', 1400], ['love', 'love bomb', 2000], ['galaxy', 'star nova', 3500]],
 };
-const KIND = { weapons: 'tool', trays: 'theme', hats: 'hat', bursts: 'fx' };
-const SLOT = { trays: 'theme', hats: 'hat', bursts: 'fx' };
+const KIND = { weapons: 'tool', pets: 'pet', trays: 'theme', hats: 'hat', bursts: 'fx' };
+const SLOT = { pets: 'pet', trays: 'theme', hats: 'hat', bursts: 'fx' };
 const MAXLV = 5;
 
 /* ---------- save ---------- */
 const KEY = 'squishy-save-v1';
-const fresh = { coins: 0, xp: 0, level: 1, own: { weapons: ['mallet'], trays: ['strawberry'], hats: ['none'], bursts: ['classic'] },
-  use: { weapons: 'mallet', trays: 'strawberry', hats: 'none', bursts: 'classic' }, stars: {}, best: {}, stats: { pop: 0, combo: 0, mega: 0, boss: 0, zen: 0 }, won: [], up: { power: 0, greed: 0, charge: 0 }, goals: null, gift: '', streak: 0, sound: true };
+const fresh = { coins: 0, xp: 0, level: 1, own: { weapons: ['mallet'], trays: ['strawberry'], hats: ['none'], bursts: ['classic'], pets: ['none'] },
+  boost: { freeze: 1, time: 1, zap: 1 }, seen: [],
+  use: { weapons: 'mallet', trays: 'strawberry', hats: 'none', bursts: 'classic', pets: 'none' }, stars: {}, best: {}, stats: { pop: 0, combo: 0, mega: 0, boss: 0, zen: 0 }, won: [], up: { power: 0, greed: 0, charge: 0, speedy: 0, longer: 0 }, goals: null, gift: '', streak: 0, sound: true };
 let S;
 try { S = { ...structuredClone(fresh), ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { S = structuredClone(fresh); }
-S.stats = { ...fresh.stats, ...S.stats };
+for (const k of ['stats', 'own', 'use', 'up', 'boost']) S[k] = { ...fresh[k], ...S[k] };
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
 
 /* ---------- goals ---------- */
@@ -74,19 +78,23 @@ function flyCoins(from, n) {
 }
 
 hooks.pop = ({ type, combo, pos }) => {
-  const base = type === 'gold' ? 25 : type === 'big' ? 10 : type === 'bomb' ? 5 : 2;
-  const n = Math.round((base + Math.min(5, Math.floor(combo / 3))) * (1 + load.greed * .25));
+  // stages pay per pop; zen is for relaxing, so it pays a trickle
+  const zen = !run || run.zen;
+  const base = type === 'gold' ? (S.use.pets === 'cat' ? 12 : 6) : zen ? (S.stats.pop % 4 ? 0 : 1) : type === 'normal' || type === 'mini' ? 1 : 2;
+  const n = Math.round(base * (1 + load.greed * .15) * (S.use.weapons === 'golden' ? 2 : 1));
   round.coins += n; round.pops++; round.combo = Math.max(round.combo, combo);
   S.stats.pop++; S.stats.combo = Math.max(S.stats.combo, combo);
-  if (run && !run.zen && !run.over) { run.score += Math.round((type === 'gold' ? 500 : type === 'big' ? 300 : type === 'bomb' ? 150 : 100) * (1 + Math.min(combo, 20) / 10) / 10) * 10; stageHud(); }
+  if (run && !run.zen && !run.over) { if (type === run.hunt) run.got++;
+    run.score += Math.round(({ gold: 500, big: 300, bomb: 150, runner: 300, ninja: 300, healer: 250, helmet: 200, splitter: 200 }[type] || 100) * (1 + Math.min(combo, 20) / 10) / 10) * 10;
+    if (run.kind === 'hunt' && run.got >= run.need) finish(true); else if (run.kind === 'swings' && run.score >= run.target * 2.2) finish(true); stageHud(); }
   if (run?.zen && G.state().stress <= 2) S.stats.zen = 1;
   if (TROPHIES.some(t => !S.won.includes(t[0]) && stat(t[3]) >= t[4])) queueMicrotask(checkTrophies);
   progress('pop', 1); progress('combo', combo); if (type !== 'normal' && type !== 'mini') progress(type, 1);
   if (++S.xp >= xpNeed()) {
-    S.xp = 0; S.level++; const bonus = 50 + S.level * 10; S.coins += bonus; round.coins += bonus;
+    S.xp = 0; S.level++; const bonus = 20 + S.level * 5; S.coins += bonus; round.coins += bonus;
     toast(`level ${S.level}! +${bonus}`); G.play('up', 1.2, .8);
   }
-  earn(n); flyCoins(pos, Math.min(6, 1 + Math.floor(n / 4))); store();
+  earn(n); if (n) flyCoins(pos, Math.min(5, n)); store();
 };
 hooks.mega = () => { S.stats.mega++; progress('mega', 1); store(); };
 hooks.hud = () => queueMicrotask(stageHud);
@@ -99,7 +107,7 @@ function toolbar() {
   const show = owned.filter(w => w[0] === S.use.weapons);
   for (const w of [...owned].reverse()) if (show.length < 3 && !show.includes(w)) show.push(w);
   show.sort((a, b) => a[2] - b[2]);
-  $('tools').innerHTML = show.map((w, i) => `<button class="tool" data-key="${i + 1}" data-tool="${w[0]}" aria-label="${w[1]}" aria-pressed="${w[0] === S.use.weapons}"><img alt="" src="${thumb('tool', w[0])}"><small>${w[1].split(' ').pop()}</small></button>`).join('');
+  $('tools').innerHTML = show.map((w, i) => `<button class="tool" data-key="${i + 1}" data-tool="${w[0]}" aria-label="${w[1]}" aria-pressed="${w[0] === S.use.weapons}"><img alt="" src="${thumb('tool', w[0])}"><small>${w[1].split(' ')[/(mallet|hammer)$/.test(w[1]) && w[1].includes(' ') ? 0 : w[1].split(' ').length - 1]}</small></button>`).join('');
   G.setTool(S.use.weapons);
 }
 $('tools').onclick = e => {
@@ -150,9 +158,10 @@ const thumbs = {};
 const thumb = (kind, id) => thumbs[kind + id] ||= G.thumbnail(kind, id);
 const price = n => `<i class="coin"></i>${n.toLocaleString()}`;
 function renderShop() {
-  $('tabs').innerHTML = Object.keys(SHOP).map(t => `<button data-t="${t}" aria-pressed="${t === tab}">${ICON[t === 'weapons' ? 'power' : t === 'upgrades' ? 'charge' : t]}${t}</button>`).join('');
-  $('items').className = 'list' + (tab === 'upgrades' ? ' rows' : '');
+  $('tabs').innerHTML = Object.keys(SHOP).map(t => `<button data-t="${t}" aria-pressed="${t === tab}">${ICON[{ weapons: 'power', upgrades: 'charge', pets: 'pet', boosters: 'zap' }[t] || t]}${t}</button>`).join('');
+  $('items').className = 'list' + (tab === 'upgrades' || tab === 'boosters' ? ' rows' : '');
   $('items').innerHTML = SHOP[tab].map(([id, name, cost, note]) => {
+    if (tab === 'boosters') return `<div class="item"><span class="badge">${ICON[id]}</span><div><h3>${name} · you have ${S.boost[id]}</h3><p>${note}</p></div><button data-id="${id}" class="${S.coins >= cost ? 'buy' : 'poor'}">${price(cost)}</button></div>`;
     if (tab === 'upgrades') {
       const lv = S.up[id], p = cost * (lv + 1), max = lv >= MAXLV;
       return `<div class="item"><span class="badge">${ICON[id]}</span><div><h3>${name}</h3><p>${note}</p><div class="track"><i style="width:${lv / MAXLV * 100}%"></i></div></div><button data-id="${id}" class="${max ? 'used' : S.coins >= p ? 'buy' : 'poor'}">${max ? 'max' : price(p)}</button></div>`;
@@ -169,6 +178,10 @@ $('tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return;
 $('items').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
   const id = b.dataset.id, item = SHOP[tab].find(i => i[0] === id);
+  if (tab === 'boosters') {
+    if (S.coins < item[2]) { G.play('bonk', .7, .6); return toast(`${item[2] - S.coins} more coins`); }
+    S.coins -= item[2]; S.boost[id]++; G.play('coin', 1, 1); store(); paint(); return renderShop();
+  }
   const up = tab === 'upgrades', own = up ? S.up[id] >= MAXLV : S.own[tab].includes(id);
   const cost = up ? item[2] * (S.up[id] + 1) : item[2];
   if (up && own) return;
@@ -219,7 +232,7 @@ $('openGift').onclick = () => {
   G.audio();
   if (S.gift === today()) return modal(`<h2>come back tomorrow</h2><p>Your next gift unlocks at midnight.</p><button class="solid">okay</button>`);
   const yesterday = new Date(Date.now() - 864e5).toLocaleDateString('en-CA');
-  const streak = S.gift === yesterday ? S.streak + 1 : 1, prize = 80 + Math.min(streak, 7) * 20;
+  const streak = S.gift === yesterday ? S.streak + 1 : 1, prize = 40 + Math.min(streak, 7) * 10;
   S.gift = today(); S.streak = streak; S.coins += prize; store(); paint();
   G.play('win', 1, 1);
   modal(`<h2>daily gift</h2><div class="prize"><i class="coin"></i>${prize}</div><p>day ${streak} in a row</p><button class="solid">yay</button>`);
@@ -228,11 +241,44 @@ $('openGift').onclick = () => {
 
 /* ---------- stages, bosses, trophies ---------- */
 const STAGES = 30, worldOf = n => WORLDS[Math.ceil(n / 5) - 1];
+/* stage -> the one new thing it introduces */
+const INTRO = {
+  1: ['normal', 'jelly', 'Tap them before the clock runs out. Quick hits build a combo.'],
+  2: ['big', 'chonky jelly', 'Takes three hits, then bursts into babies.'],
+  3: ['gold', 'golden jelly', 'Worth a lot of points and coins. Catch them.'],
+  4: ['spike', 'grumpy jelly', 'Do not hit it. You lose 4 seconds and your combo.'],
+  6: ['hide', 'deep forest', 'Forest jellies dive underground. Wait for them to come back up.'],
+  7: ['helmet', 'helmet jelly', 'The first hit only knocks the helmet off.'],
+  8: ['runner', 'runner jelly', 'Small and fast. It runs away from your aim.'],
+  9: ['bomb', 'bomb jelly', 'Pop it to blow up everyone nearby.'],
+  11: ['slide', 'snow peak', 'The floor is ice. Everyone slides.'],
+  12: ['frozen', 'frozen jelly', 'Break the ice first, then squish.'],
+  13: ['splitter', 'twin jelly', 'Splits into two little ones when popped.'],
+  16: ['dash', 'lava desert', 'Too hot to stand still. They dash without warning.'],
+  17: ['healer', 'nurse jelly', 'Gives shields to the others. Get it first.'],
+  21: ['jump', 'jelly school', 'Recess. They jump too high to hit for a moment.'],
+  22: ['ninja', 'ninja jelly', 'Vanishes on the first hit. Find it again.'],
+  26: ['ghost', 'haunted night', 'They turn into ghosts you cannot touch.'],
+};
+const FROM = { big: 2, gold: 3, spike: 4, helmet: 7, runner: 8, bomb: 9, splitter: 13, healer: 17, ninja: 22 };
+const SHARE = { big: .07, gold: .05, spike: .1, helmet: .12, runner: .1, bomb: .07, splitter: .1, healer: .05, ninja: .1 };
+const HUNT = { 3: 'gold', 8: 'runner', 13: 'splitter', 18: 'helmet', 23: 'ninja', 28: 'runner' };
+const NAMES = { gold: 'golden', runner: 'runner', splitter: 'twin', helmet: 'helmet', ninja: 'ninja' };
 function rulesFor(n) {
-  const boss = n % 5 === 0, w = worldOf(n);
-  return { n, world: w.id, speed: 1 + n * .035, bomb: .07, gold: .06, spike: n < 3 ? 0 : Math.min(.24, .06 + n * .007),
-    time: boss ? 60 : 40, target: boss ? 0 : Math.round((4500 + n * 420) * (w.id === 'snow' || w.id === 'haunted' || w.id === 'forest' ? .85 : 1) / 100) * 100,
-    boss: boss ? { name: w.boss[0], color: w.boss[1], hp: 30 + n * 2 } : null };
+  const boss = n % 5 === 0, w = worldOf(n), intro = INTRO[n];
+  const kind = boss ? 'boss' : n % 5 === 3 ? 'hunt' : n % 5 === 4 ? 'swings' : 'score';
+  const weights = {};
+  for (const [t, from] of Object.entries(FROM)) if (n >= from) weights[t] = SHARE[t] * Math.min(1.6, 1 + (n - from) * .03);
+  if (intro && intro[0] in FROM) weights[intro[0]] = .24;
+  if (kind === 'hunt') weights[HUNT[n]] = .32;
+  if (S.use.pets === 'cat' && n >= 3) weights.gold = (weights.gold || 0) + .05;
+  const score = Math.round((2800 + n * 420) * (w.id === 'snow' || w.id === 'haunted' || w.id === 'forest' ? .85 : 1) / 100) * 100;
+  return { n, world: w.id, kind, weights, intro: intro && intro[0] in FROM ? intro[0] : null,
+    speed: .75 + n * .04, count: boss ? 3 : Math.min(12, 4 + Math.floor(n / 3)), frozen: n >= 12 && w.id === 'snow' ? .3 : 0,
+    time: (boss ? 60 : kind === 'swings' ? 60 : 40) + (S.use.pets === 'turtle' ? 8 : 0),
+    target: kind === 'score' ? score : kind === 'swings' ? Math.round(score * .9 / 100) * 100 : 0,
+    hunt: HUNT[n], need: kind === 'hunt' ? 5 + Math.floor(n / 5) : 0, swings: kind === 'swings' ? 22 + Math.floor(n / 3) : 0,
+    boss: boss ? { name: w.boss[0], color: w.boss[1], hp: 24 + n * 3 } : null };
 }
 const starsTotal = () => Object.values(S.stars).reduce((a, b) => a + b, 0);
 const unlocked = () => { let n = 1; while (n < STAGES && S.stars[n]) n++; return n; };
@@ -258,18 +304,27 @@ const bar = (left, right, frac, color) => { $('mood').textContent = left; $('pct
 function stageHud() {
   if (!run || run.zen) return;
   const t = Math.ceil(run.left);
+  const got = run.score >= run.target ? '#1F6F60' : '#B52F55';
   if (run.boss) bar(`${run.boss.name} · ${t}s`, `${Math.ceil(run.hp * run.boss.hp)} hp`, run.hp, '#B52F55');
+  else if (run.kind === 'hunt') bar(`hunt ${NAMES[run.hunt]} jellies · ${t}s`, `${run.got} / ${run.need}`, run.got / run.need, '#1F6F60');
+  else if (run.kind === 'swings') bar(`${run.swings} swings left · ${t}s`, `${run.score.toLocaleString()} / ${run.target.toLocaleString()}`, Math.min(1, run.score / run.target), got);
   else bar(`stage ${run.n} · ${t}s`, `${run.score.toLocaleString()} / ${run.target.toLocaleString()}`, Math.min(1, run.score / run.target), run.score >= run.target ? '#1F6F60' : '#B52F55');
   $('n').textContent = run.score.toLocaleString();
   $('mood').style.color = t <= 10 ? '#B52F55' : '';
 }
 function startRun(n) {
-  run = n ? { ...rulesFor(n), left: rulesFor(n).time, score: 0, hp: 1, over: false, shown: 0 } : { zen: true };
+  const rules = n && rulesFor(n);
+  run = n ? { ...rules, left: rules.time, score: 0, got: 0, hp: 1, over: false, shown: 0, used: 0 } : { zen: true };
   round = { coins: 0, pops: 0, combo: 0 };
   go(() => {
     screen(null); G.newRound(n ? run : { zen: true }); $('wipe').hidden = !!n; $('mood').style.color = '';
     document.querySelector('#score').lastChild.textContent = n ? 'score' : 'squished';
-    if (n) { stageHud(); countdown(); if (n % 5 === 1) toast(worldOf(n).name); }
+    boosterBar(); G.setMode('play');
+    if (!n) return;
+    stageHud();
+    const intro = INTRO[n];
+    if (intro && !S.seen.includes(n)) { G.pause(true); setTimeout(() => modal(`<h2>new: ${intro[1]}</h2><p>${intro[2]}</p><button class="solid">got it</button>`, () => { S.seen.push(n); store(); countdown(); }), 700); }
+    else countdown();
   });
 }
 async function countdown() {
@@ -288,7 +343,7 @@ hooks.tick = dt => {
   run.left -= dt;
   const t = Math.ceil(run.left);
   if (t <= 5 && t !== run.shown) { run.shown = t; G.play('pop', .7, .7); }
-  if (run.left <= 0) { run.left = 0; finish(!run.boss && run.score >= run.target); }
+  if (run.left <= 0) { run.left = 0; finish((run.kind === 'score' || run.kind === 'swings') && run.score >= run.target); }
   stageHud();
 };
 hooks.boss = f => { if (run && !run.zen) { run.hp = f; run.score += 150; stageHud(); } };
@@ -302,15 +357,18 @@ function finish(win) {
   if (run.over) return;
   run.over = true; G.pause(true);
   const { n, score, boss } = run;
-  const stars = !win ? 0 : boss ? (run.left > 25 ? 3 : run.left > 12 ? 2 : 1) : score >= run.target * 2 ? 3 : score >= run.target * 1.5 ? 2 : 1;
+  const spare = run.left / run.time;
+  const stars = !win ? 0 : boss || run.kind === 'hunt' ? (spare > .45 ? 3 : spare > .22 ? 2 : 1) : score >= run.target * 2.2 ? 3 : score >= run.target * 1.5 ? 2 : 1;
   const record = score > (S.best[n] || 0);
-  const bonus = win ? stars * 40 + (boss ? 250 : 0) : 0;
+  // only new stars pay well, so replaying an easy stage is not a coin farm
+  const fresh = Math.max(0, stars - (S.stars[n] || 0));
+  const bonus = win ? 5 + fresh * 30 + (boss && !S.stars[n] ? 200 : 0) : 0;
   if (record) S.best[n] = score;
   S.stars[n] = Math.max(S.stars[n] || 0, stars); if (!S.stars[n]) delete S.stars[n];
   S.coins += bonus; store(); paint();
   G.play(win ? 'win' : 'bonk', win ? 1 : .5, 1);
   const next = win && n < STAGES;
-  modal(`<h2>${win ? (boss ? 'boss down!' : 'stage clear!') : "time's up"}</h2>
+  modal(`<h2>${win ? (boss ? 'boss down!' : 'stage clear!') : run.kind === 'swings' && run.left > 0 ? 'out of swings' : "time's up"}</h2>
     <div class="stars">${[1, 2, 3].map(i => `<i class="${i <= stars ? 'on' : ''}">★</i>`).join('')}</div>
     <div class="stats"><div><b>${score.toLocaleString()}</b>score</div><div><b>${(S.best[n] || 0).toLocaleString()}</b>${record ? 'new best!' : 'best'}</div><div><b>${round.coins + bonus}</b>coins</div></div>
     <button class="solid" data-v="${next ? 'next' : 'retry'}">${next ? 'next stage' : 'try again'}</button>${next ? '<button data-v="retry">replay for stars</button>' : ''}<button data-v="map">stage map</button>`,
@@ -334,7 +392,32 @@ $('stageList').onclick = e => { const b = e.target.closest('button'); if (b && !
 function renderTrophies() {
   const best = Object.values(S.best).reduce((a, b) => a + b, 0);
   $('trophyList').innerHTML = `<div class="item"><span class="badge">${ICON.trophy}</span><div><h3>records</h3><p>total high score ${best.toLocaleString()} · best combo x${S.stats.combo} · ${S.stats.pop.toLocaleString()} squished · ${S.stats.boss} bosses</p></div></div>` +
-    TROPHIES.map(([id, name, how, k, n, coins]) => `<div class="item"><span class="badge${S.won.includes(id) ? '' : ' off'}">${ICON.medal}</span><div><h3>${name}</h3><p>${how}</p><div class="track"><i style="width:${Math.min(1, stat(k) / n) * 100}%"></i></div></div><button class="${S.won.includes(id) ? 'used' : 'poor'}">${S.won.includes(id) ? 'done' : price(coins)}</button></div>`).join('');
+    TROPHIES.map(([id, name, how, k, n, coins]) => `<div class="item"><span class="badge${S.won.includes(id) ? '' : ' off'}">${ICON.medal}</span><div><h3>${name}</h3><p>${how}</p><div class="track"><i style="width:${Math.min(1, stat(k) / n) * 100}%"></i></div></div><button class="${S.won.includes(id) ? 'used' : 'poor'}">${S.won.includes(id) ? 'done' : price(coins)}</button></div>`).join('') +
+    `<div class="item"><span class="badge">${ICON.home}</span><div><h3>start over</h3><p>play the new stage order from the beginning</p></div><button id="reset">reset</button></div>`;
+  $('reset').onclick = startOver;
+}
+
+/* ---------- boosters and swings ---------- */
+function boosterBar() {
+  const on = run && !run.zen;
+  $('boosts').innerHTML = on ? SHOP.boosters.map(([id, name]) => `<button data-b="${id}" aria-label="${name}" ${S.boost[id] && run.used < 2 ? '' : 'disabled'}>${ICON[id]}<b>${S.boost[id]}</b></button>`).join('') : '';
+}
+$('boosts').onclick = e => {
+  const b = e.target.closest('button'); if (!b || b.disabled || !run || run.over || $('count').style.display === 'grid') return;
+  const id = b.dataset.b; S.boost[id]--; run.used++; if (id === 'time') run.left += 10;
+  G.booster(id); store(); boosterBar(); stageHud();
+};
+hooks.swing = seconds => {
+  const b = $('tools').querySelector('[aria-pressed=true]');
+  if (b && seconds > .2) b.animate([{ filter: 'brightness(.6)' }, { filter: 'brightness(.85)', offset: .9 }, { filter: 'brightness(1.15)' }], { duration: seconds * 1000 });
+  if (!run || run.zen || run.over || run.kind !== 'swings') return;
+  run.swings--; stageHud();
+  const mine = run;
+  if (run.swings <= 0) { G.pause(true); setTimeout(() => { if (run === mine && !run.over) finish(run.score >= run.target); }, 900); }
+};
+function startOver() {
+  modal(`<h2>start over?</h2><p>Coins, items, stars and trophies go back to zero.</p><button class="solid" data-v="keep">keep my progress</button><button data-v="wipe">erase everything</button>`,
+    v => { if (v === 'wipe') { localStorage.removeItem(KEY); location.reload(); } });
 }
 
 /* ---------- navigation ---------- */
