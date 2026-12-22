@@ -1226,7 +1226,7 @@ function stats() {
     h += card(gemSonnetSVG(16), "Claude Sonnet 5.5", row("5h", gl("session2"), 0, "#D97857") + row("Week", gl("weekly2"), 1, "#D97857"), "gem-sonnet");
   } else {
     const ls = ((agent === "codex" ? st.codexLimits : st.limits) || []).slice(0, 2);
-    h += card(AG_SVG[agent], agent === "codex" ? (st.codexModel || "Codex") : "Claude Code", ls.map((l, i) => row(i ? "Week" : "5h", l, i, "var(--o)")).join(""), agent);
+    h += card(AG_SVG[agent], agent === "codex" ? (st.codexModel || "Codex") : "Claude Sonnet 5.6", ls.map((l, i) => row(i ? "Week" : "5h", l, i, "var(--o)")).join(""), agent);
   }
   if ($("stats").innerHTML !== h) $("stats").innerHTML = h;
 }

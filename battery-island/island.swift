@@ -608,9 +608,7 @@ var nextUsageFetch = Date.distantPast
 func freshenUsage() {
     let file = blingDir + "/usage.json"
     let age = ((try? FileManager.default.attributesOfItem(atPath: file))?[.modificationDate] as? Date).map { Date().timeIntervalSince($0) }
-    // The keychain read is gone: it made macOS ask for the password after every Claude Code token refresh.
-    // ~/chaelri.github.io/claude-usage/statusline.py (Claude Code statusLine hook) writes usage.json instead.
-    if true { return }
+    // Reads Claude Code's token from the keychain (read-only, never refreshes it). statusline.py also writes usage.json.
     if Date() < nextUsageFetch || (age ?? 999) < 90 { return }
     nextUsageFetch = Date().addingTimeInterval(90)
     DispatchQueue.global(qos: .utility).async {
@@ -3109,7 +3107,7 @@ struct Sidebar: View {
                     windowRow(l.kind == "session" ? "5h" : "Week", l, tint: tint)
                 }
             } else {
-                statusHeader(logo: agentLogo(codex: false), title: "Claude Code", color: tint, tint: tint) { start(Folders.repo, nil) }
+                statusHeader(logo: agentLogo(codex: false), title: "Claude Sonnet 5.6", color: tint, tint: tint) { start(Folders.repo, nil) }
                 ForEach(claudeLimits, id: \.kind) { l in
                     windowRow(l.kind == "session" ? "5h" : l.kind == "weekly_all" ? "Week" : String(l.label.prefix(6)), l, tint: tint)
                 }
@@ -4391,6 +4389,9 @@ struct CodingView: View {
     // A window that has already reset reads 0 until the next fetch.
     func used(_ limit: Limit?) -> Double? {
         guard let l = limit else { return nil }
+        // Claude numbers only update while a terminal session redraws its status line. Older than 10 min = unknown, not 0.
+        if !model.geminiSelected && !model.codexSelected, let at = model.usage?.at,
+           model.now.timeIntervalSince1970 - at / 1000 > 600 { return nil }
         if let r = l.resetsAt, r / 1000 < model.now.timeIntervalSince1970 { return 0 }
         return l.percent
     }
@@ -4901,7 +4902,7 @@ struct CodingView: View {
         let codex = model.codexLimits ?? []
         let gem = model.geminiLimits ?? []
         return LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-            drawerCard(title: "Claude Code", logo: agentLogo(codex: false), tint: claudeOrange,
+            drawerCard(title: "Claude Sonnet 5.6", logo: agentLogo(codex: false), tint: claudeOrange,
                        five: claude.first { $0.kind == "session" },
                        week: claude.first { $0.kind == "weekly_all" }) {
                 model.shut = true
