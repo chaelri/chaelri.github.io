@@ -51,6 +51,74 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
  #bottom{flex-direction:column}
  button{height:40px}#mega{height:48px}.small button{height:32px}
 }
+
+body{transition:none}
+svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.coin{display:inline-block;width:20px;height:20px;border-radius:50%;background:#FFC220;border:2px solid var(--ink);box-shadow:inset 0 0 0 3px #FFE38A;flex:none}
+.wallet{display:flex;align-items:center;gap:8px;font-weight:600;font-size:24px;font-variant-numeric:tabular-nums}
+.icon{width:48px;padding:0;display:grid;place-items:center;pointer-events:auto}
+header.bar{align-items:center}
+body:not(.playing) .hud{visibility:hidden;transform:translateY(16px)}
+body .hud{transition:transform .4s cubic-bezier(.2,1.4,.4,1)}
+.scr{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;z-index:10;
+ padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.scr.on{display:flex}
+.scr>*{width:100%;max-width:560px}
+#menu{justify-content:space-between;pointer-events:none}
+#menu button{pointer-events:auto}
+.topline{display:flex;justify-content:space-between;align-items:center;gap:16px}
+.lvl{display:flex;flex-direction:column;gap:8px;width:160px;font-size:15px}
+.lvl .track{height:16px}
+.lvl .track i{background:var(--accent)}
+.logo{text-align:center;font-size:62px;line-height:.9;font-weight:600;margin-top:24px}
+.logo span{display:block}
+.logo b{display:inline-block;font-weight:600;animation:hop 2.4s infinite}
+.logo span+span{color:var(--primary);font-size:100px}
+@keyframes hop{0%,70%,100%{transform:none}78%{transform:translateY(-16px) scale(.92,1.12)}86%{transform:translateY(0) scale(1.14,.86)}93%{transform:scale(.97,1.03)}}
+.stack{display:flex;flex-direction:column;gap:16px;margin-top:auto}
+.big{height:72px;font-size:38px;background:var(--primary);color:#fff;box-shadow:0 8px 0 var(--ink)}
+.big:active{transform:translateY(8px);box-shadow:none}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.three button{height:72px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;border-radius:21px;box-shadow:0 4px 0 var(--ink);position:relative}
+.dot{position:absolute;top:8px;right:16px;width:13px;height:13px;border-radius:50%;background:var(--primary);display:none}
+.dot.on{display:block}
+.sheet{background:var(--paper)}
+.sheet h2{font-size:38px;line-height:1;font-weight:600}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:16px 0;flex:none;scrollbar-width:none}
+.tabs button{flex:1 0 auto;height:44px;padding:0 13px;font-size:15px}
+.tabs button[aria-pressed=true]{background:var(--ink);color:#fff}
+.list{flex:1;min-height:0;overflow-y:auto;display:grid;grid-template-columns:1fr 1fr;gap:16px;align-content:start;padding-bottom:16px;scrollbar-width:none}
+.list.rows{grid-template-columns:1fr}
+.item{background:#fff;border-radius:21px;padding:16px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;min-width:0}
+.item img{width:100%;max-width:128px;aspect-ratio:1}
+.item h3{font-size:15px;font-weight:600}
+.item p{font-size:12px}
+.item button{margin-top:auto;width:100%;display:flex;align-items:center;justify-content:center;gap:8px;height:44px}
+.item button.buy{background:var(--shape)}
+.item button.poor{background:#fff}
+.item button.used{background:var(--accent);border-color:var(--accent);color:#fff}
+.item .track{width:100%;height:16px}
+.item .track i{background:var(--accent)}
+.rows .item{flex-direction:row;text-align:left;gap:16px}
+.rows .item>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.rows .item button{width:auto;margin:0;padding:0 16px;flex:none}
+#modal{position:fixed;inset:0;z-index:30;background:rgba(58,34,51,.55);display:none;place-items:center;padding:24px}
+#modal.on{display:grid}
+#card{background:var(--paper);border-radius:34px;padding:24px;width:100%;max-width:360px;display:flex;flex-direction:column;gap:16px;text-align:center}
+#card h2{font-size:38px;line-height:1;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;font-size:12px}
+.stats b{display:block;font-size:24px;font-weight:600}
+.prize{display:flex;justify-content:center;align-items:center;gap:8px;font-size:38px;font-weight:600}
+.solid{background:var(--shape);box-shadow:0 4px 0 var(--ink)}
+.fly{position:fixed;left:0;top:0;z-index:20;pointer-events:none}
+#curtain{position:fixed;left:0;right:0;top:-96px;bottom:0;z-index:40;background:#B52F55;color:#fff;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:16px;transform:translateY(110%);border-radius:50% 50% 0 0/96px 96px 0 0;pointer-events:none}
+#curtain.busy{pointer-events:auto}
+#curtain strong{font-size:62px;font-weight:600;line-height:1}
+#curtain .track{width:200px;border-color:#fff;background:transparent;height:16px}
+#curtain .track i{background:#FFD166;width:0}
+@media(min-width:720px){.list{grid-template-columns:repeat(3,1fr)}.list.rows{grid-template-columns:1fr}}
+@media(max-height:740px){.logo{font-size:38px;margin-top:8px}.logo span+span{font-size:62px}}
+@media(min-width:1024px){.big{height:56px;font-size:24px}.three button{height:56px}.tabs button,.item button{height:36px}.icon{width:40px}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
@@ -58,21 +126,43 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 <canvas id="c" aria-label="Tap the jelly critters to squish them"></canvas>
 <div id="flash"></div>
 <div class="hud" id="top">
- <header><h1>squishy <span>smash</span></h1><div id="score"><b id="n">0</b>squished</div></header>
+ <header class="bar topline"><button class="icon" id="home" aria-label="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg></button><div class="wallet"><i class="coin"></i><span class="coins">0</span></div><div id="score"><b id="n">0</b>squished</div></header>
  <div class="label"><span id="mood">stress level: very high</span><span id="pct">100%</span></div>
  <div class="track"><i id="fill"></i></div>
 </div>
 <div class="hud" id="bottom">
  <button id="mega"><i></i><span>mega smash</span></button>
- <div class="row" id="tools">
-  <button class="tool" data-tool="mallet" aria-pressed="true">mallet</button>
-  <button class="tool" data-tool="pan" aria-pressed="false">frying pan</button>
-  <button class="tool" data-tool="anvil" aria-pressed="false">anvil</button>
- </div>
- <div class="small"><button id="snd" aria-pressed="true">sound on</button><button id="wipe">wipe the mess</button></div>
+ <div class="row" id="tools"></div>
+ <div class="small"><button id="snd">sound on</button><button id="wipe">wipe the mess</button></div>
 </div>
+<section class="scr on" id="menu">
+ <div>
+  <div class="topline"><div class="lvl"><span>level <b id="lv">1</b></span><div class="track"><i id="xp"></i></div></div><div class="wallet"><i class="coin"></i><span class="coins">0</span></div></div>
+  <h1 class="logo" id="logo" aria-label="squishy smash"><span>squishy</span><span>smash</span></h1>
+ </div>
+ <div class="stack">
+  <button class="big" id="play">play</button>
+  <div class="three">
+   <button id="openShop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h16l-1.5 11h-13zM8 9a4 4 0 018 0"/></svg>shop</button>
+   <button id="openGoals"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>goals<i class="dot" id="goalDot"></i></button>
+   <button id="openGift"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7C7 7 7 2 12 7c5-5 5 0 0 0"/></svg>daily gift<i class="dot" id="giftDot"></i></button>
+  </div>
+ </div>
+</section>
+<section class="scr sheet" id="shop">
+ <div class="topline"><button class="icon back" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg></button><h2>shop</h2><div class="wallet"><i class="coin"></i><span class="coins">0</span></div></div>
+ <div class="tabs" id="tabs"></div>
+ <div class="list" id="items"></div>
+</section>
+<section class="scr sheet" id="goals">
+ <div class="topline"><button class="icon back" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg></button><h2>goals</h2><div class="wallet"><i class="coin"></i><span class="coins">0</span></div></div>
+ <div class="tabs"></div>
+ <div class="list rows" id="goalList"></div>
+</section>
+<div id="modal"><div id="card" role="dialog" aria-modal="true"></div></div>
+<div id="curtain"><strong>squishy</strong><div class="track"><i id="cbar"></i></div></div>
 <div id="err">This game needs 3D graphics, which did not load.<br>Check your connection and reload.</div>
-<script type="module" src="game.js"></script>
+<script type="module" src="meta.js"></script>
 <script>addEventListener('error',e=>{if(e.target.tagName==='SCRIPT'||/three/.test(e.message||''))document.getElementById('err').style.display='grid'},true)</script>
 </body>
 </html>
