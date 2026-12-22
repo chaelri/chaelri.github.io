@@ -3830,7 +3830,12 @@ struct ReplyField: View {
                         }
                     }
                     .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.14)))
-                    .overlay { if voice.owner == voiceID && voice.state != .idle { RecStrip(voice: voice) } }
+                    .opacity(voice.owner == voiceID && voice.state != .idle ? 0 : 1)
+                    .frame(height: voice.owner == voiceID && voice.state != .idle ? 0 : nil)
+                    .overlay { if voice.owner == voiceID && voice.state != .idle { EmptyView() } }
+                if voice.owner == voiceID && voice.state != .idle {
+                    RecStrip(voice: voice)
+                }
                 // Mic only while the box is blank (spaces count as blank) or this box is recording.
                 if model.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || voice.owner == voiceID {
                     MicButton(voice: voice, id: voiceID) { text in
@@ -4200,25 +4205,24 @@ struct RecStrip: View {
     @ObservedObject var voice: VoiceRec
     var body: some View {
         let red = Color(red: 1.0, green: 0.42, blue: 0.36)
-        HStack(spacing: 8) {
-            if voice.blocked {
-                Text("Microphone blocked: System Settings > Privacy > Microphone > Island").lineLimit(1)
-                Spacer(minLength: 0)
-            } else if voice.state == .transcribing {
-                Spinner(size: 12, color: claudeOrange)
-                Text(voice.partial.isEmpty ? "Transcribing…" : voice.partial)
-                    .foregroundStyle(claudeOrange).lineLimit(1).truncationMode(.head)
-                Spacer(minLength: 0)
-            } else {
-                Circle().fill(red).frame(width: 8, height: 8)
-                TimelineView(.periodic(from: .now, by: 1)) { _ in
-                    let s = Int(Date().timeIntervalSince(voice.started))
-                    Text(String(format: "%d:%02d", s / 60, s % 60)).monospacedDigit()
-                }
-                if !voice.partial.isEmpty {
-                    Text(voice.partial).foregroundStyle(.white.opacity(0.92))
-                        .lineLimit(1).truncationMode(.head).frame(maxWidth: .infinity, alignment: .leading)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                if voice.blocked {
+                    Text("Microphone blocked: System Settings > Privacy > Microphone > Island").lineLimit(1)
+                    Spacer(minLength: 0)
+                } else if voice.state == .transcribing {
+                    Spinner(size: 12, color: claudeOrange)
+                    Text("Finalizing…").foregroundStyle(claudeOrange).fixedSize()
+                    Spacer(minLength: 0)
                 } else {
+                    TimelineView(.periodic(from: .now, by: 0.5)) { ctx in
+                        Circle().fill(red.opacity(Int(ctx.date.timeIntervalSinceReferenceDate * 2) % 2 == 0 ? 1 : 0.35))
+                            .frame(width: 8, height: 8)
+                    }
+                    TimelineView(.periodic(from: .now, by: 1)) { _ in
+                        let s = Int(Date().timeIntervalSince(voice.started))
+                        Text(String(format: "%d:%02d", s / 60, s % 60)).monospacedDigit()
+                    }
                     GeometryReader { geo in
                         HStack(spacing: 2) {
                             Spacer(minLength: 0)
@@ -4228,23 +4232,47 @@ struct RecStrip: View {
                         }
                         .frame(maxHeight: .infinity)
                     }
-                    Text(voice.state == .locked ? "Click ■ to send" : "← slide to cancel")
+                    Text(voice.cancelling ? "Release to cancel" : "Listening…")
                         .font(.system(size: 11, weight: .bold, design: .rounded))
-                        .foregroundStyle(voice.cancelling ? red : .white.opacity(0.6)).fixedSize()
+                        .foregroundStyle(voice.cancelling ? red : .white.opacity(0.65)).fixedSize()
+                }
+                if voice.state == .locked || voice.blocked {
+                    Button("Cancel") { voice.cancel() }
+                        .buttonStyle(.plain).font(.system(size: 11, weight: .bold, design: .rounded))
+                        .padding(.horizontal, 8).frame(height: 24)
+                        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.white.opacity(0.14)))
                 }
             }
-            if voice.state == .locked || voice.blocked {
-                Button("Cancel") { voice.cancel() }
-                    .buttonStyle(.plain).font(.system(size: 11, weight: .bold, design: .rounded))
-                    .padding(.horizontal, 8).frame(height: 24)
-                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.white.opacity(0.14)))
+            .font(term(12)).foregroundStyle(.white)
+            .padding(.leading, 10).padding(.trailing, 6)
+            .frame(maxWidth: .infinity, minHeight: 32, maxHeight: 32)
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color(red: 0.16, green: 0.09, blue: 0.09)))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(red.opacity(voice.cancelling || voice.state == .transcribing ? 0 : 0.1)).allowsHitTesting(false))
+            .padding(.horizontal, 6).padding(.top, 6)
+
+            if !voice.blocked {
+                TimelineView(.periodic(from: .now, by: 0.5)) { ctx in
+                    let showCaret = Int(ctx.date.timeIntervalSinceReferenceDate * 2) % 2 == 0
+                    let live = voice.partial.isEmpty ? Text(" ").foregroundStyle(.clear) : Text(voice.partial).foregroundStyle(.white.opacity(0.95))
+                    let caret = Text(showCaret ? "▌" : " ").foregroundStyle(claudeOrange)
+                    Text("\(live)\(caret)")
+                        .font(.system(size: 13))
+                        .lineLimit(3)
+                        .frame(maxWidth: .infinity, minHeight: 28, alignment: .topLeading)
+                        .padding(.horizontal, 12).padding(.top, 7).padding(.bottom, 4)
+                }
+                HStack {
+                    Text("Typing live into ").foregroundStyle(.white.opacity(0.45)) +
+                    Text("Reply box").foregroundStyle(claudeOrange).fontWeight(.semibold)
+                    Spacer(minLength: 8)
+                    Text(voice.state == .locked ? "■ to send" : "Release to send").foregroundStyle(.white.opacity(0.45))
+                }
+                .font(.system(size: 10.5, design: .rounded))
+                .padding(.horizontal, 12).padding(.bottom, 7)
             }
         }
-        .font(term(12)).foregroundStyle(.white)
-        .padding(.leading, 12).padding(.trailing, 6)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(Color(red: 0.16, green: 0.09, blue: 0.09)))
-        .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(red.opacity(voice.cancelling || voice.state == .transcribing ? 0 : 0.1)).allowsHitTesting(false))
+        .frame(maxWidth: .infinity)
+        .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(Color(red: 0.125, green: 0.125, blue: 0.149)))
     }
 }
 
