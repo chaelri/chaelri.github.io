@@ -1,4 +1,4 @@
-import * as G from './game.js?v=30';
+import * as G from './game.js?v=31';
 import { ICON, face } from './icons.js?v=25';
 import { WORLDS } from './worlds.js';
 import { renderRoadmap } from './roadmap.js?v=30';

@@ -438,6 +438,11 @@ function makeCritter(type, color) {
     for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283, y = i % 2 ? .55 : .1, d = V(Math.cos(a), y, Math.sin(a) * .8 - .25).normalize();
       const sp = part(skin, new THREE.ConeGeometry(.16, .55, 10), inkMat, d.x * 1.08, d.y * 1.08, d.z * 1.08); sp.quaternion.setFromUnitVectors(UP, d); }
     for (const x of [-1, 1]) part(face, new THREE.BoxGeometry(.38, .08, .06), white, x * .34, .4, 1.02).rotation.z = x * .45;
+    const tongue = new THREE.Group(); tongue.position.set(0, -.16, 1.08); tongue.visible = false; face.add(tongue); g.userData.tongue = tongue;
+    const pink = new THREE.MeshPhysicalMaterial({ color: '#FF7AA2', roughness: .35, clearcoat: 1 });
+    part(tongue, ball, inkMat, 0, 0, -.03, .24, .11, .06);
+    part(tongue, ball, pink, 0, -.2, .05, .17, .27, .08);
+    part(tongue, ball, inkMat, 0, -.19, .128, .012, .17, .012);
   }
   if (type === 'boss') { const h = makeHat('crown'); h.scale.setScalar(1.15); h.position.set(0, .94, .1); skin.add(h);
     for (const x of [-1, 1]) part(face, new THREE.BoxGeometry(.34, .07, .05), inkMat, x * .34, .4, 1.02).rotation.z = x * .35; }
@@ -538,6 +543,27 @@ function bossMove(c, dt) {
     for (let i = 0; i < 2; i++) if (critters.length < 8) spawn();
   }
 }
+/* the red spiky one mocks you: tongue out, a wink, hands flapping by its head, a butt wiggle and a taunt */
+const TAUNTS = ['bleh!', 'nyah nyah!', 'miss me!', 'hehe, no touchy', 'too slow!'];
+function tease(c) {
+  const t = c.t, on = t % 1.7 < 1.2, tongue = c.g.userData.tongue;
+  tongue.visible = on;
+  c.arms.forEach((a, i) => {
+    const side = i ? 1 : -1;
+    a.position.set(side * (on ? 1.12 : .96), on ? .5 : -.05, on ? .35 : .25); a.scale.setScalar(on ? 1.6 : 1);
+    a.rotation.z = side * (on ? 1.9 + Math.sin(t * 22) * .7 : .2);
+  });
+  if (on !== c.teasing) {
+    c.teasing = on;
+    if (on && mode === 'play' && !paused && Math.random() < .6) say(V(c.x, c.r * 2.8, c.z), pick(TAUNTS));
+  }
+  if (!on) return;
+  tongue.rotation.z = Math.sin(t * 16) * .35; tongue.scale.set(1.5, 1.5 + Math.sin(t * 13) * .25, 1.4);
+  c.mouthO.visible = false;
+  c.eyes[1].visible = false; c.lids[1].visible = true; /* wink */
+  c.g.rotation.z += Math.sin(t * 11) * .26; c.g.rotation.y = Math.sin(t * 5.5) * .4;
+  c.g.position.y = c.y + Math.abs(Math.sin(t * 11)) * .22;
+}
 function live(c, dt) {
   const mortal = c.type !== 'boss';
   if ((c.actT -= dt) < 0) { c.act = c.act === 'idle' ? pick(['wave', 'dance', 'sleep', 'spin']) : 'idle'; c.actT = c.act === 'idle' ? rand(1.5, 4) : rand(1.2, 2.6); if (!mortal && c.act === 'sleep') c.act = 'dance'; }
@@ -563,6 +589,7 @@ function live(c, dt) {
   if (dance) { c.g.rotation.z += Math.sin(t * 9) * .22; c.sqv += Math.sin(t * 18) * 3 * dt; }
   if (c.act === 'spin') c.g.rotation.y = (t * 7) % 6.283;
   if (c.act === 'sleep') { c.next = Math.max(c.next, .5); c.body.scale.y *= .9 + Math.sin(t * 2.5) * .05; for (let i = 0; i < 2; i++) { c.eyes[i].visible = false; c.lids[i].visible = true; } }
+  if (c.type === 'spike') tease(c);
   if (world === 'forest') c.g.position.y = c.y - (c.hide > 0 ? Math.min(1, c.hide * 4, (1.3 - c.hide) * 4) * c.r * 1.9 : 0);
   if (world === 'haunted') {
     const ghost = c.hide > 0;
