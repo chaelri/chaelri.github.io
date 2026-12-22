@@ -88,7 +88,7 @@ const SND={
   spit:[[['slime',.4,1.6]],[['laserRetro',.2,1]],[['impactSoft_medium',.4,1.3]]],
   roar:[[['spaceEngineLarge',.5,.6,.9],['lowFrequency_explosion',.45,.5,1]],[['engineCircular',.5,.4]],[['lowFrequency_explosion',.6,.4]]]};
 /* Charlie's picks 2026-12-22: takes made with Ear Shot (sfx/es-*.mp3); each replaces that event's mixes above */
-for(const n of ['hit','weak','shatter','arrowHit','roll','heart','heal','spawn','rumble','spark','freeze','root']){SFILES['es_'+n]=['es-'+n+'.mp3'];SND[n]=[[['es_'+n,n==='spawn'?.45:.8,1]]]}
+for(const n of ['hit','weak','shatter','arrowHit','roll','heart','spawn','rumble','spark','freeze','root']){SFILES['es_'+n]=['es-'+n+'.mp3'];SND[n]=[[['es_'+n,n==='spawn'?.45:.8,1]]]}
 SFILES.es_wave=['es-wave-brass.mp3'];SND.wave=[[['es_wave',.8,1]]]; // new wave: low brass blast
 const SBUF={};let sndPick={},sndLoading=false;try{sndPick=JSON.parse(localStorage.getItem('gemArenaSnd')||'{}')}catch(e){}
 function loadSnd(a){if(sndLoading)return;sndLoading=true;for(const[b,fs]of Object.entries(SFILES))for(const f of fs)fetch('sfx/'+f).then(r=>r.arrayBuffer()).then(x=>a.decodeAudioData(x)).then(buf=>(SBUF[b]=SBUF[b]||[]).push(buf)).catch(()=>{})}

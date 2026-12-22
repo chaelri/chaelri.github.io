@@ -119,13 +119,22 @@ function riseIn(el){
   el.querySelectorAll('.gb,h2,.md,.back,.sn,.smD,.srN,.srS,.srT,.srG').forEach((n,i)=>n.animate([{opacity:0,translate:'0 16px'},{opacity:1,translate:'0 0'}],{duration:450,delay:i*60,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'}));
 }
 let washBusy=false;
+/* menu transition, Charlie picked the sword cut: two halves close on a diagonal, a gold slash, they part */
 function screenWash(next){
-  if(washBusy)return;
-  const sheet=$('screenWash');washBusy=true;sheet.style.visibility='visible';
-  const wash=new URLSearchParams(location.search).get('menuWash')||'A';
-  const frames=wash==='B'?[{clipPath:'inset(0 50% 0 50%)'},{clipPath:'inset(0 0 0 0)',offset:.44},{clipPath:'inset(0 50% 0 50%)'}]:wash==='C'?[{clipPath:'circle(0% at 50% 50%)'},{clipPath:'circle(150% at 50% 50%)',offset:.44},{clipPath:'circle(0% at 50% 50%)'}]:[{clipPath:'inset(100% 0 0 0)'},{clipPath:'inset(0 0 0 0)',offset:.44},{clipPath:'inset(0 0 100% 0)'}];
-  const a=sheet.animate(frames,{duration:1050,easing:'cubic-bezier(.7,0,.2,1)'});
-  setTimeout(next,460);a.onfinish=()=>{sheet.style.visibility='hidden';washBusy=false};
+  if(washBusy)return;washBusy=true;
+  const mk=(css,parent)=>{const d=document.createElement('div');d.style.cssText=css;parent.appendChild(d);return d};
+  const l=mk('position:fixed;inset:0;z-index:95;overflow:hidden;pointer-events:none',document.body),E='cubic-bezier(.7,0,.2,1)';
+  const half=clip=>mk(`position:absolute;inset:0;background:#F6EFE2;clip-path:polygon(${clip})`,l);
+  const a=half('0 0,100% 0,100% 30%,0 70%'),b=half('0 70%,100% 30%,100% 100%,0 100%');
+  const line=mk('position:absolute;left:-10%;top:50%;width:120%;height:4px;margin-top:-2px;background:#F5C76B;box-shadow:0 0 24px 6px #F5C76B;opacity:0',l);
+  line.style.rotate=-Math.atan(innerHeight*.4/innerWidth)+'rad';
+  a.animate([{translate:'0 -100%'},{translate:'0 0'}],{duration:260,easing:E,fill:'both'});
+  b.animate([{translate:'0 100%'},{translate:'0 0'}],{duration:260,easing:E,fill:'both'});
+  setTimeout(()=>{next();
+    line.animate([{opacity:0,scale:'0 1'},{opacity:1,scale:'1 1',offset:.4},{opacity:0,scale:'1 1'}],{duration:320});
+    a.animate([{translate:'0 0'},{translate:'-12% -100%'}],{duration:380,delay:180,easing:E,fill:'both'});
+    b.animate([{translate:'0 0'},{translate:'12% 100%'}],{duration:380,delay:180,easing:E,fill:'both'});
+    setTimeout(()=>{l.remove();washBusy=false},600)},280);
 }
 const SCR={
   go(id){
