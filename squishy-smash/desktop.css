@@ -210,3 +210,5 @@ body .rm-node.next .rm-num{background:#B8336A;color:#fff;font-size:24px;line-hei
 @keyframes cta{to{scale:1.07}}
 body #menu .logo span{white-space:nowrap}
 @media(min-width:800px) and (orientation:landscape){body #menu .logo{padding:16px 16px 24px;font-size:40px}body #menu .logo span+span{font-size:64px}}
+/* the map's stage buttons are only hit areas: nothing may be painted over the critter */
+body #stageList button.rm-node{background:none!important;box-shadow:none!important;border:0!important;-webkit-tap-highlight-color:transparent}

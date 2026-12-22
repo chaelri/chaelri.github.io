@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { WORLDS, weather } from './worlds.js';
-import { makeSetting, biome, tick as tickSetting } from './roadmap.js?v=32';
+import { makeSetting, biome, tick as tickSetting } from './roadmap.js?v=36';
 
 const $ = id => document.getElementById(id);
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -546,26 +546,38 @@ function bossMove(c, dt) {
     for (let i = 0; i < 2; i++) if (critters.length < 8) spawn();
   }
 }
-/* the red spiky one mocks you: tongue out, a wink, hands flapping by its head, a butt wiggle and a taunt */
-const TAUNTS = ['bleh!', 'nyah nyah!', 'miss me!', 'hehe, no touchy', 'too slow!'];
+/* the red spiky one mocks you, taking turns: tongue and waving hands, a raspberry in your face,
+   a butt wiggle with a look back, and pulling its eyelid down. No speech bubbles: they cover the tray. */
 function tease(c) {
-  const t = c.t, on = t % 1.7 < 1.2, tongue = c.g.userData.tongue;
-  tongue.visible = on;
-  c.arms.forEach((a, i) => {
-    const side = i ? 1 : -1;
-    a.position.set(side * (on ? 1.12 : .96), on ? .5 : -.05, on ? .35 : .25); a.scale.setScalar(on ? 1.6 : 1);
-    a.rotation.z = side * (on ? 1.9 + Math.sin(t * 22) * .7 : .2);
-  });
-  if (on !== c.teasing) {
-    c.teasing = on;
-    if (on && mode === 'play' && !paused && Math.random() < .6) say(V(c.x, c.r * 2.8, c.z), pick(TAUNTS));
-  }
+  const t = c.t, turn = Math.floor(t / 1.8), p = t % 1.8, on = p < 1.5;
+  /* a random one each time, never the same twice in a row */
+  if (turn !== c.turn) { c.turn = turn; c.tease = ((c.tease ?? Math.random() * 4 | 0) + 1 + (Math.random() * 3 | 0)) % 4; }
+  const act = c.tease;
+  const tongue = c.g.userData.tongue, [L, R] = c.arms;
+  const wink = i => { c.eyes[i].visible = false; c.lids[i].visible = true; };
+  const out = (x, y, z) => { tongue.visible = true; c.mouthO.visible = false; tongue.scale.set(x, y, z); };
+  c.arms.forEach((a, i) => { a.position.set((i ? 1 : -1) * .96, -.05, .25); a.scale.setScalar(1); });
+  tongue.visible = false; tongue.rotation.z = 0;
   if (!on) return;
-  tongue.rotation.z = Math.sin(t * 16) * .35; tongue.scale.set(1.5, 1.5 + Math.sin(t * 13) * .25, 1.4);
-  c.mouthO.visible = false;
-  c.eyes[1].visible = false; c.lids[1].visible = true; /* wink */
-  c.g.rotation.z += Math.sin(t * 11) * .26; c.g.rotation.y = Math.sin(t * 5.5) * .4;
-  c.g.position.y = c.y + Math.abs(Math.sin(t * 11)) * .22;
+  if (act === 0) { /* bleh: wink, hands flapping by its head */
+    out(1.5, 1.5 + Math.sin(t * 13) * .25, 1.4); tongue.rotation.z = Math.sin(t * 16) * .35; wink(1);
+    c.arms.forEach((a, i) => { const s = i ? 1 : -1; a.position.set(s * 1.12, .5, .35); a.scale.setScalar(1.6); a.rotation.z = s * (1.9 + Math.sin(t * 22) * .7); });
+    c.g.rotation.z += Math.sin(t * 11) * .26; c.g.rotation.y = Math.sin(t * 5.5) * .4; c.g.position.y = c.y + Math.abs(Math.sin(t * 11)) * .22;
+  } else if (act === 1) { /* raspberry: leans in, buzzing tongue, spit */
+    out(1.7, 1.5 + Math.sin(t * 70) * .2, 1.5); tongue.rotation.z = Math.sin(t * 55) * .22; wink(0); wink(1);
+    c.g.position.z = c.z + .45; c.g.rotation.x = .2; c.g.rotation.y = Math.sin(t * 9) * .3; c.body.scale.x *= 1.1 + Math.sin(t * 60) * .02;
+    if (!paused && Math.random() < .5) drops.add(V(c.x + rand(-.3, .3), .75 * c.r, c.z + 1.5 * c.r), V(rand(-3, 3), rand(.5, 3), rand(1, 4)), .07, '#BFE9FF', .5);
+  } else if (act === 2) { /* butt wiggle, then looks back */
+    if (p < .95) {
+      c.g.rotation.set(-.3, Math.PI + Math.sin(t * 15) * .45, Math.sin(t * 15) * .22); c.g.position.y = c.y + Math.abs(Math.sin(t * 15)) * .2;
+      c.arms.forEach((a, i) => { a.position.set((i ? 1 : -1) * .9, -.35 + Math.abs(Math.sin(t * 15 + i * 1.57)) * .2, -.6); a.scale.setScalar(1.5); });
+    } else { c.g.rotation.y = .75; out(1.5, 1.6, 1.4); tongue.rotation.z = Math.sin(t * 16) * .3; wink(1); }
+  } else { /* pulls its eyelid down */
+    out(1.6, 1.9, 1.4); tongue.rotation.z = Math.sin(t * 6) * .15; wink(1); c.eyes[0].scale.set(1.5, 1.75, 1.3);
+    R.rotation.z = 2.4 + Math.sin(t * 18) * .5; R.scale.setScalar(1.5);
+    L.position.set(-.42, -.3, 1.2); L.scale.setScalar(1.4 + Math.sin(t * 8) * .1); L.rotation.z = -.3;
+    c.g.position.z = c.z + .5; c.g.rotation.z = .2 + Math.sin(t * 6) * .1;
+  }
 }
 function live(c, dt) {
   const mortal = c.type !== 'boss';

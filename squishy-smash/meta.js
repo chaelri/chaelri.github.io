@@ -1,7 +1,7 @@
-import * as G from './game.js?v=33';
+import * as G from './game.js?v=36';
 import { ICON, face } from './icons.js?v=25';
 import { WORLDS } from './worlds.js';
-import { renderRoadmap } from './roadmap.js?v=32';
+import { renderRoadmap } from './roadmap.js?v=36';
 
 const $ = id => document.getElementById(id);
 const { load, hooks } = G;
