@@ -82,7 +82,22 @@ function wrenInit() {
         if (WS.last === e) WS.stacks = Math.min(5, WS.stacks + 1);
         else { WS.last = e; WS.stacks = 1; }
         base *= 1 + .08 * (WS.stacks - 1);
-      } else if (WREN === 'B' && Math.hypot(e.x - P.x, e.z - P.z) > 8) base *= 1.1;
+      } else if (WREN === 'B') {
+        if (Math.hypot(e.x - P.x, e.z - P.z) > 8) base *= 1.1;
+        /* passive focus: every monster keeps its own count (the arrows pierce), the fifth bursts into everything beside it */
+        if (!e.isRock) {
+          const n = e.wrFocus = (e.wrFocus || 0) + 1; WS.stacks = n;
+          base *= 1 + .08 * (n - 1);
+          if (n >= 5) { e.wrFocus = WS.stacks = 0; WS.burst = e; base *= 1.8; }
+          else if (n > 1) popNum(e.x, (e.T.size || 1) + 2.4, e.z, 'focus ' + n, 'dot', '#8ff4ff');
+        }
+      }
+    }
+    const b = WS.burst; WS.burst = null;
+    if (b) {
+      const bx = b.x, bz = b.z;
+      popNum(bx, (b.T.size || 1) + 2.4, bz, 'focus burst!', 'dot', '#F5C76B'); ringFx(bx, bz, 0x8ff4ff, .3, 3.4, .4, .95); ringFx(bx, bz, 0xf5c76b, .2, 2.4, .3, .9); shake = Math.max(shake, .35); sfx('nova');
+      for (const n of [...enemies]) if (n !== b && n.state !== 'spawn' && n.state !== 'dead' && Math.hypot(n.x - bx, n.z - bz) < 3.4 + n.T.r) _hitEnemy.call(this, n, base * .6, { x: bx, z: bz, kb: 6, el: o.el, kind: 'skill' });
     }
     return _hitEnemy.call(this, e, base, o);
   };
@@ -320,6 +335,7 @@ function wrenHint() {
     if (WS.stacks > 1) t += ` · steady ×${WS.stacks}`;
   } else if (WREN === 'B') {
     t = `crit in ${3 - WS.shots % 3}`;
+    if (WS.stacks > 1) t += ` · focus ${WS.stacks}/5`;
     t += (P.acd.snare || 0) > 0 ? ` · root ${Math.ceil(P.acd.snare)}s` : ' · root ready';
   } else if (WREN === 'C') {
     t = P.tumble ? 'tumble charged' : `roll ${P.rollCD > 0 ? Math.ceil(P.rollCD) + 's' : 'ready'}`;

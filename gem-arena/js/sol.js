@@ -2,17 +2,18 @@
 
 const SOL_RALLY={duration:9,damage:1.20,haste:1.28,color:0xff485a};
 const SOL_HEAL={duration:6,initial:.23,tick:.05,shield:.08,color:0x75ff9a};
-const SOL_AEGIS={cd:6,shield:.12,maxShield:.35,range:4.6,color:0xd8b4fe};
+const SOL_AEGIS={cd:8,range:6,sleep:2.2,heal:.03,color:0xd8b4fe}; /* key stays 'aegis'; the skill is lullaby */
+const SOL_HUM={every:3,heal:.04,color:0x9fffc0}; /* passive: every third swing that lands heals the squad */
 const SOL_MOVES={basic:{hit:.19,length:.46},aegis:{hit:.28,length:.68},flag:{hit:.52,length:1.08},ult:{hit:1.04,length:1.65}};
 UPS.flag=['rally flag','plant a banner that boosts team damage and speed',1,1,3,1];
-UPS.aegis=['prism ward','grant the team a shield, cleanse debuffs, and push enemies back',1,1,3,1];
+UPS.aegis=['lullaby','a song that puts enemies to sleep; every sleeper heals the squad. passive hum: every third hit heals',1,1,3,1];
 ACI.flag='<path d="M5 21V3m0 1c5-4 8 4 14 0v10c-6 4-9-4-14 0M3 21h12"/>';
-ACI.aegis='<path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3Z"/><path d="M12 8v6m-3-3h6"/>';
+ACI.aegis='<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>';
 ACD.flag=()=>SOL_RALLY.duration;
 ACD.aegis=()=>SOL_AEGIS.cd;
 CLS_ONLY.flag='support';
 CLS_ONLY.aegis='support';
-const SOL={action:null,rally:0,heal:0,aegisCD:0,nextPlus:0,nextHeal:0,hand:1,cine:null};
+const SOL={action:null,rally:0,heal:0,aegisCD:0,nextPlus:0,nextHeal:0,hand:1,cine:null,hum:0,waves:[]};
 const solMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const solPoint=new THREE.Vector3(),solView=new THREE.Vector3(),solLook=new THREE.Vector3();
 const solPlusShape=new THREE.Shape();
@@ -65,34 +66,8 @@ function solDial(standard,time,duration){
   arc.geometry.setDrawRange(total-count,count);
 }
 
-let solCastingAllies=null;
-function solShowAllies(cine){
-  if(solMotion.matches)return;
-  if(!solCastingAllies){
-    solCastingAllies=[buildGemChibi({palette:'rose',joints:true}),buildGemChibi({palette:'cyan',joints:true})];
-    dressKnight(solCastingAllies[0]);dressScout(solCastingAllies[1]);
-    for(const {g} of solCastingAllies){
-      const shapes=[];g.traverse(o=>{if(o.isMesh&&o.material.isShaderMaterial)shapes.push(o)});
-      for(const o of shapes)addHull(o,.10,OL_BLACK);
-      g.userData.solOutline=solTintOutline(g,solOutline);
-      scene.add(g);
-    }
-  }
-  const sideX=Math.cos(cine.face),sideZ=-Math.sin(cine.face),frontX=Math.sin(cine.face),frontZ=Math.cos(cine.face);
-  cine.allies=[];
-  for(const [i,h] of solCastingAllies.entries()){
-    const member=TEAM.members[i===0?'sword':'bow'];
-    const side=i===0?-1.65:1.65;
-    h.g.visible=member.hp>0;
-    h.g.position.set(P.x+sideX*side-frontX*.7,0,P.z+sideZ*side-frontZ*.7);
-    h.g.rotation.y=cine.face;
-    if(h.g.visible)cine.allies.push(h);
-  }
-}
-function solEndCamera(){
-  if(solCastingAllies)for(const h of solCastingAllies)h.g.visible=false;
-  SOL.cine=null;
-}
+/* the ultimate frames Sol alone: the other two heroes are not on the field, so they never pop in */
+function solEndCamera(){SOL.cine=null}
 function solPlus(x,y,z,color){
   const material=new THREE.MeshBasicMaterial({color,transparent:true,depthWrite:false,toneMapped:false,side:THREE.DoubleSide});
   const m=new THREE.Mesh(solPlusGeo,material);m.position.set(x,y,z);scene.add(m);
@@ -168,34 +143,46 @@ function solRibbonTick(dt){
 }
 function solStrike(action){
   solRibbons.push({cloth:solBand(0x8d63c4,.92),hem:solBand(0xf5c76b,1),x:P.x,z:P.z,face:action.face,hand:action.hand,t:0});
-  const range=2.8;
+  const range=2.8;let landed=false;
   for(const e of [...enemies,...rocks]){
     if(e.state==='spawn'||e.state==='dead')continue;
     const dx=e.x-P.x,dz=e.z-P.z,d=Math.hypot(dx,dz);
     if(d>range+e.T.r||d>e.T.r+.45&&angDiff(action.face,Math.atan2(dx,dz))>1.30)continue;
     if(e.isRock){hitRock(e,15);continue}
-    hitEnemy(e,15,{x:P.x,z:P.z,kb:3,el:'gem',kind:'sword',basic:true});
+    hitEnemy(e,15,{x:P.x,z:P.z,kb:3,el:'gem',kind:'sword',basic:true});landed=true;
   }
+  if(landed&&++SOL.hum>=SOL_HUM.every){SOL.hum=0;solMend(SOL_HUM.heal);solPulse(P.x,P.z,SOL_HUM.color);ringFx(P.x,P.z,SOL_HUM.color,.3,2,.45,.7);popNum(P.x,2.9,P.z,'hum \u266a','dot','#9fffc0')}
 }
-function solAegis(){
-  P.burn=0;P.chill=0;P.inv=Math.max(P.inv,.35);
+function solMend(share){ /* heal every standing hero, the active one included */
+  const current=TEAM.members[TEAM.active];
   for(const member of Object.values(TEAM.members)){
-    if(member.hp<=0)continue;
-    const add=Math.round(member.max*SOL_AEGIS.shield),cap=Math.round(member.max*SOL_AEGIS.maxShield);
-    member.guard=Math.min(cap,(member.guard||0)+add);
+    const hp=member===current?P.hp:member.hp,max=member===current?P.max:member.max;
+    if(hp>0)member.hp=Math.min(max,hp+Math.round(max*share));
   }
-  ringFx(P.x,P.z,SOL_AEGIS.color,.3,SOL_AEGIS.range,.42,.92);
-  solPulse(P.x,P.z,SOL_AEGIS.color);
-  popNum(P.x,2.7,P.z,'ward!','dot','#e8c8ff');
-  for(const e of [...enemies,...rocks]){
-    if(e.state==='spawn'||e.state==='dead')continue;
-    const d=Math.hypot(e.x-P.x,e.z-P.z);
-    if(d>SOL_AEGIS.range+e.T.r)continue;
-    if(e.isRock){hitRock(e,18);continue}
-    if(!(e===G.boss&&G.bossIntro?.lair))e.stun=Math.max(e.stun||0,.6);
-    hitEnemy(e,18,{x:P.x,z:P.z,kb:14,el:'gem',kind:'skill',basic:false});
+  P.hp=current.hp;renderHp();
+}
+function solAegis(){ /* lullaby: three sound waves roll out, whatever they reach falls asleep */
+  P.burn=0;P.chill=0;P.inv=Math.max(P.inv,.35);
+  for(let i=0;i<3;i++)SOL.waves.push({t:i*.22,x:P.x,z:P.z,first:i===0});
+  popNum(P.x,2.9,P.z,'lullaby \u266a','dot','#e8c8ff');sfx('heal');
+}
+function solWaveTick(dt){
+  for(const w of [...SOL.waves]){
+    w.t-=dt;if(w.t>0)continue;SOL.waves.splice(SOL.waves.indexOf(w),1);
+    ringFx(w.x,w.z,SOL_AEGIS.color,.3,SOL_AEGIS.range,.7,.85);solPulse(w.x,w.z,SOL_AEGIS.color);
+    if(!w.first)continue;
+    let asleep=0;
+    for(const e of [...enemies,...rocks]){
+      if(e.state==='spawn'||e.state==='dead')continue;
+      if(Math.hypot(e.x-w.x,e.z-w.z)>SOL_AEGIS.range+e.T.r)continue;
+      if(e.isRock){hitRock(e,18);continue}
+      hitEnemy(e,12,{x:w.x,z:w.z,kb:0,el:'gem',kind:'skill',basic:false});
+      if(e.state==='dead'||e===G.boss&&G.bossIntro?.lair)continue;
+      e.stun=Math.max(e.stun||0,e===G.boss?1:SOL_AEGIS.sleep);asleep++;
+      popNum(e.x,(e.T.size||1)+1.6,e.z,'z z z','dot','#e8c8ff');
+    }
+    if(asleep)solMend(SOL_AEGIS.heal*Math.min(5,asleep));
   }
-  renderHp();sfx('freeze');
 }
 function solImpact(action){
   if(action.kind==='flag'){
@@ -209,7 +196,6 @@ function solImpact(action){
   }else if(action.kind==='ult'){
     SOL.heal=SOL_HEAL.duration;SOL.nextHeal=1;
     solSky.flag.position.set(P.x,2.55,P.z);
-    if(SOL.cine)solShowAllies(SOL.cine);
     solHeal(true);
     ringFx(P.x,P.z,SOL_HEAL.color,.28,2.5,.60,.82);sfx('heal');
   }else solStrike(action);
@@ -256,7 +242,7 @@ function solHaste(){return SOL.rally>0?SOL_RALLY.haste:1}
 function solDamage(){return SOL.rally>0?SOL_RALLY.damage:1}
 function solSlow(){return SOL.action?.kind==='ult'&&!solMotion.matches?.34:1}
 function solReset(){
-  solRibbonClear();
+  solRibbonClear();SOL.waves=[];SOL.hum=0;
   Object.assign(SOL,{action:null,rally:0,heal:0,aegisCD:0,nextPlus:0,nextHeal:0,hand:1});
   solEndCamera();
   solDial(solGround,0,SOL_RALLY.duration);
@@ -265,7 +251,7 @@ function solReset(){
 }
 const solHeroOutline=solTintOutline(hero.g,solOutline);
 function solTick(dt,raw){
-  solRibbonTick(dt);
+  solRibbonTick(dt);solWaveTick(dt);
   SOL.aegisCD=Math.max(0,SOL.aegisCD-raw);
   P.acd.aegis=SOL.aegisCD;P.acd.flag=SOL.rally;
   if(SOL.rally>0){
@@ -292,7 +278,7 @@ function solCamera(look){
     const time=shot.time,close=easeOut(clamp(time/.26))*(1-easeOut(clamp((time-1.03)/.55)));
     const pan=ease(clamp((time-.90)/.51))*(1-ease(clamp((time-2.00)/1.15)));
     if(pan>0){
-      const shift=Math.sin(shot.face+Math.PI/2)*(time-1.43)*1.65;
+      const shift=Math.sin(shot.face+Math.PI/2)*(time-1.43)*.35;
       solLook.set(shot.x+shift,1.42,shot.z);
       solView.set(shot.x+Math.sin(YAW)*7.8+shift,5.4,shot.z+Math.cos(YAW)*7.8);
       camera.position.lerp(solView,pan);look.lerp(solLook,pan);

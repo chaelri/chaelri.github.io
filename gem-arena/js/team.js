@@ -33,7 +33,7 @@ function teamAvatars(){
 teamAvatars();
 const SOL_SKILLS=[
   ['flag','Q','Rally Flag','<path d="M5 21V3m0 1c5-4 8 4 14 0v10c-6 4-9-4-14 0M3 21h12"/>'],
-  ['slash','R','Opening Slash','<path d="M3 20c6-2 13-8 17-17-1 7-3 13-9 17M5 14l3-6 5 2-3 5"/>'],
+  ['slash','R','Lullaby','<path d="M3 20c6-2 13-8 17-17-1 7-3 13-9 17M5 14l3-6 5 2-3 5"/>'],
   ['ult','F','Healing Standard','<path d="M12 21S4 16 4 10a4 4 0 0 1 8 0 4 4 0 0 1 8 0c0 6-8 11-8 11Zm0-12v7m-3-3h6m-3-11v2"/>'],
 ];
 const skillEl=document.createElement('div');

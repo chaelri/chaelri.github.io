@@ -107,9 +107,9 @@ async function storyPlay(id,withDlg,replay){
   SS.st=STAGES[i];SS.replay=!!replay||(!withDlg&&SS.replay&&SS.sel===i);SS.sel=i;SV.s.story.cur=id;persist();
   const d=doneOf(id),selected=['sword','bow','support'].includes(SV.s.sel.char)?SV.s.sel.char:'sword';academySet(true);kaelMode(selected==='sword');G.cls=selected; // the selected hero carries their own kit into the stage
 
-  const see=withDlg&&(replay||!(d&&d.n)),cut=id==='1-1'&&(see||CTS.force&&withDlg);
-  if(cut)await playCutscene(id);else if(see&&SCENES[id+'.pre'])await playScene(id+'.pre');
-  SS.busy=false;G.mode='story';G.stage=SS.st;ENV.setMossGround(id==='1-6');startGame();storyBegin();if(cut||see&&SCENES[id+'.pre'])cutHandoff();
+  const see=withDlg&&(replay||!(d&&d.n)||CTS.force&&id==='1-1');
+  if(see&&SCENES[id+'.pre'])await playScene(id+'.pre');
+  SS.busy=false;G.mode='story';G.stage=SS.st;ENV.setMossGround(id==='1-6');startGame();storyBegin();if(see&&SCENES[id+'.pre'])cutHandoff();
 }
 /* pause > restart inside a story run */
 function storyRetry(){finClear();G.mode='story';reset();storyBegin();storyBanner()}
