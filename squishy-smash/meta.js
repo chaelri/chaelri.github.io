@@ -270,7 +270,7 @@ function rulesFor(n) {
   const weights = {};
   for (const [t, from] of Object.entries(FROM)) if (n >= from) weights[t] = SHARE[t] * Math.min(1.6, 1 + (n - from) * .03);
   if (intro && intro[0] in FROM) weights[intro[0]] = .24;
-  if (kind === 'hunt') weights[HUNT[n]] = .32;
+  if (kind === 'hunt') weights[HUNT[n]] = .42;
   if (S.use.pets === 'cat' && n >= 3) weights.gold = (weights.gold || 0) + .05;
   const score = Math.round((2800 + n * 420) * (w.id === 'snow' || w.id === 'haunted' || w.id === 'forest' ? .85 : 1) / 100) * 100;
   return { n, world: w.id, kind, weights, intro: intro && intro[0] in FROM ? intro[0] : null,
@@ -302,13 +302,18 @@ function checkTrophies() {
 let run = null;          // the round being played
 const bar = (left, right, frac, color) => { $('mood').textContent = left; $('pct').textContent = right; $('fill').style.width = frac * 100 + '%'; $('fill').style.background = color; };
 const starSvg = on => `<svg class="${on ? 'on' : 'off'}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.4l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.3l-5.9 3.1 1.2-6.5-4.8-4.6 6.6-.9z"/></svg>`;
+let lastHudScore = -1, lastHudGot = -1;
 function stageHud() {
   if (!run || run.zen) return;
   const t = Math.ceil(run.left);
-  const clk = $('hudClock'), fill = $('hudFill'), starsEl = $('hudStars');
+  const clk = $('hudClock'), fill = $('hudFill'), starsEl = $('hudStars'), ptsEl = $('hudPts');
   clk.textContent = `${t}s`;
   clk.classList.toggle('low', t <= 10);
-  $('hudPts').textContent = run.score.toLocaleString();
+  ptsEl.textContent = run.score.toLocaleString();
+  if (run.score !== lastHudScore && lastHudScore >= 0) {
+    ptsEl.animate([{ transform: 'scale(1.28)', color: '#FF5F8D' }, { transform: 'scale(1)', color: '#3A2233' }], { duration: 180, easing: 'ease-out' });
+  }
+  lastHudScore = run.score;
   $('n').textContent = run.score.toLocaleString();
   let curStars = 0, pace = '3-star pace', frac = 0, barCol = '#FF5F8D';
   if (run.boss) {
@@ -321,8 +326,13 @@ function stageHud() {
   } else if (run.kind === 'hunt') {
     const s2 = Math.ceil(run.time * .22), s3 = Math.ceil(run.time * .45);
     curStars = t > s3 ? 3 : t > s2 ? 2 : 1;
-    $('hudTitle').textContent = NAMES[run.hunt] ? NAMES[run.hunt][0].toUpperCase() + NAMES[run.hunt].slice(1) : 'Hunt';
+    const targetName = NAMES[run.hunt] ? NAMES[run.hunt][0].toUpperCase() + NAMES[run.hunt].slice(1) : 'target';
+    $('hudTitle').textContent = `Catch ${targetName}`;
     $('hudRatio').textContent = `${run.got}/${run.need}`;
+    if (run.got !== lastHudGot && lastHudGot >= 0) {
+      $('hudRatio').animate([{ transform: 'scale(1.35)', color: '#2FA177' }, { transform: 'scale(1)', color: '#3A2233' }], { duration: 240, easing: 'ease-out' });
+    }
+    lastHudGot = run.got;
     frac = run.got / run.need; barCol = '#FF5F8D';
     pace = curStars === 3 ? '3-star pace' : curStars === 2 ? '2-star pace' : '1-star pace';
   } else {
@@ -343,6 +353,7 @@ function stageHud() {
 function startRun(n) {
   const rules = n && rulesFor(n);
   run = n ? { ...rules, left: rules.time, score: 0, got: 0, hp: 1, over: false, shown: 0, used: 0 } : { zen: true };
+  lastHudScore = 0; lastHudGot = 0;
   round = { coins: 0, pops: 0, combo: 0 };
   go(() => {
     screen(null); G.newRound(n ? run : { zen: true }); $('wipe').hidden = !!n; $('mood').style.color = '';
