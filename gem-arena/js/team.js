@@ -86,7 +86,7 @@ function teamRender(){
   skillEl.querySelector('[data-support=ult]').disabled=locked||P.charge<1||SOL.heal>0;
 }
 function swapBlocked(){
-  return TEAM.swapCD>0||heroLocked()||skBusy()||P.roll>0||P.novaT>0||P.stormT>0||KA.ult;
+  return TEAM.swapCD>0||solLocked()||heroLocked()||skBusy()||P.roll>0||P.novaT>0||P.stormT>0||KA.ult;
 }
 function teamSwitch(k,force=false){
   if(!TEAM.enabled||G.title||G.paused||!P.alive||(!force&&G.demo))return;

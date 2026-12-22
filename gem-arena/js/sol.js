@@ -197,6 +197,8 @@ function solImpact(action){
 function solPose(dt,raw,t,moving){
   if(!solActive()||(typeof VIC!=='undefined'&&VIC.on))return;
   if(P.hurtT>0||P.roll>0||!P.alive){
+    const cut=SOL.action;
+    if(cut&&cut.kind!=='basic'&&!cut.hit&&P.alive){cut.hit=true;solImpact(cut)} // a roll or a hit ends the pose early, the skill still lands
     if(SOL.action){SOL.action=null;battleWarden.pole.visible=true}
     battleWarden.animate(t,moving);
     return;
@@ -208,7 +210,10 @@ function solPose(dt,raw,t,moving){
   const speed=action.kind==='basic'?(1+.15*U.speed)*solHaste():1;
   action.time+=action.kind==='ult'?raw:dt*speed;
   const elapsed=action.hit?action.time:Math.min(action.time,move.hit);
-  P.face=action.face;hero.g.rotation.y=P.face;
+  /* rally flag and prism ward are cast on the move: keep facing where he runs and let the legs keep running, only the upper body casts */
+  const free=moving&&(action.kind==='flag'||action.kind==='aegis');
+  if(!free){P.face=action.face;hero.g.rotation.y=P.face}
+  const {hips,legs,knees}=hero.parts,run=free&&{y:hips.position.y,h:hips.rotation.clone(),l:legs.map(l=>l.rotation.clone()),k:knees.map(k=>k.rotation.clone())};
   if(action.kind==='flag'){
     battleWarden.plant(elapsed,t);
     battleWarden.pole.visible=!action.hit||elapsed>.76;
@@ -219,6 +224,7 @@ function solPose(dt,raw,t,moving){
     battleWarden.raise(elapsed/move.length);
     battleWarden.pole.visible=!action.hit||elapsed>1.44;
   }else battleWarden.swing(elapsed/move.length,action.hand,false);
+  if(run){hips.position.y=run.y;hips.rotation.copy(run.h);legs.forEach((l,i)=>l.rotation.copy(run.l[i]));knees.forEach((k,i)=>k.rotation.copy(run.k[i]))}
   if(!action.hit&&previous<=move.hit&&action.time>=move.hit){action.hit=true;solImpact(action)}
   if(action.time>=move.length){
     battleWarden.pole.visible=true;
