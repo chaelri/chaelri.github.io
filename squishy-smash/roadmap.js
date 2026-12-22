@@ -325,7 +325,7 @@ export function renderRoadmap(container, starsMap, openStage) {
   const donePts = pts.slice(0, Math.min(openStage, 30));
   const donePath = smoothPath(donePts);
 
-  const roadSvg = `<svg class="roadmap-path" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  const roadSvg = `<svg class="roadmap-path" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
     <path d="${fullPath}" fill="none" stroke="rgba(40,22,34,.24)" stroke-width="38" stroke-linecap="round" stroke-linejoin="round" transform="translate(0,6)"/>
     <path d="${fullPath}" fill="none" stroke="#FFF7EE" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"/>
     <path d="${fullPath}" fill="none" stroke="#E8D2C5" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
