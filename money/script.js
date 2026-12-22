@@ -2707,6 +2707,31 @@ function boot() {
       appData.items.charlie.expenses.push({ id: "extra-spending", name: "Extra Spending", amount: 15000, recurring: true, start: appData.startMonth, budget: true });
       syncSet();
     }
+    // One-time migration: Tatay's HMO (₱3k/mo, Jan–May 2027) taken from Extra Spending (₱7k Jan–May, ₱10k June+).
+    if (val && !appData.tatayHmo2027) {
+      const ex = findExtraSpending();
+      if (ex) {
+        appData.tatayHmo2027 = true;
+        appData.overrides = appData.overrides || {};
+        for (const k of ["2027-01", "2027-02", "2027-03", "2027-04", "2027-05"]) {
+          appData.overrides[k] = appData.overrides[k] || {};
+          appData.overrides[k][ex.child.id] = 7000;
+        }
+        // If Jan 2027 has a ₱3,000 spend entry already logged for it, remove that duplicate so Jan stays ₱7,000 left.
+        const janList = getSpendList(ex.child.id, "2027-01");
+        const hmoIdx = janList.findIndex((e) => Number(e.amount) === 3000 && /hmo|tatay/i.test(e.label || ""));
+        const dupIdx = hmoIdx >= 0 ? hmoIdx : (janList.length === 1 && Number(janList[0].amount) === 3000 ? 0 : -1);
+        if (dupIdx >= 0) {
+          janList.splice(dupIdx, 1);
+          appData.spend["2027-01"][ex.child.id] = janList;
+        }
+        const list = appData.items[ex.who].expenses;
+        if (!list.some((x) => x.id === "tatay-hmo-2027" || /tatay.*hmo/i.test(x.name || ""))) {
+          list.push({ id: "tatay-hmo-2027", name: "Tatay's HMO", amount: 3000, recurring: true, start: "2027-01", end: "2027-05", every: null, dueDay: null });
+        }
+        syncSet();
+      }
+    }
     if (reconcileAutoPaid()) syncSet();
     if (firstLoad) {
       firstLoad = false;
