@@ -237,7 +237,7 @@ export function audio() {
   if (ac) { if (ac.state !== 'running') ac.resume(); return; }
   ac = new (window.AudioContext || window.webkitAudioContext)();
   out = ac.createDynamicsCompressor(); out.connect(ac.destination);
-  for (const s of ['slime1', 'slime2', 'slime3', 'splash', 'bubble', 'thud', 'punch', 'boom', 'sub', 'pop', 'up', 'win', 'bonk', 'pan', 'coin', 'clink', 'anvil_es', 'donut_es', 'pan_es', 'punch_es', 'pop_es', 'thud_es'])
+  for (const s of ['slime1', 'slime2', 'slime3', 'splash', 'bubble', 'thud', 'punch', 'boom', 'sub', 'pop', 'up', 'win', 'bonk', 'pan', 'coin', 'clink', 'anvil_es', 'donut_es', 'pan_es', 'punch_es', 'pop_es', 'thud_es', 'bomb_es'])
     fetch('sfx/' + s + '.mp3?v=3').then(r => r.arrayBuffer()).then(a => ac.decodeAudioData(a)).then(b => buf[s] = b).catch(() => {});
   for (const b of ['menu', 'play', 'zen'])
     fetch('sfx/bgm/' + b + '.webm?v=1').then(r => r.arrayBuffer()).then(a => ac.decodeAudioData(a)).then(d => { bgmBuf[b] = d; syncBgm(); }).catch(() => {});
@@ -678,11 +678,11 @@ function explode(c) {
   navigator.vibrate?.(big || bomb ? 45 : 15);
 
   if (gold) { say(V(c.x, 3, c.z), 'golden! +5', true); play('win', 1.2, .8); slow = .5; mega = Math.min(100, mega + 25); }
-  if (big) { say(V(c.x, 3, c.z), 'KA-SPLOOSH!', true); play('sub', 1, .9); slow = .45; flash(.55);
+  if (big) { say(V(c.x, 3, c.z), 'KA-SPLOOSH!', true); play('bomb_es', .8, 1); play('splash', .95, .75); slow = .45; flash(.55);
     if (c.type === 'big') for (let i = 0; i < 4; i++) spawn('mini', c.x, c.z, .45); }
   if (c.type === 'splitter' && !c.wiped) { say(V(c.x, 3, c.z), 'split!'); for (let i = 0; i < 2; i++) spawn('mini', c.x, c.z, .48); }
   if (bomb) {
-    play('boom', 1, .9); play('sub', 1.1, .8); flash(.7); say(V(c.x, 3, c.z), 'boom!', true); slow = .55;
+    play('bomb_es', rand(.96, 1.08), 1); play('pop_es', .85, .6); flash(.7); say(V(c.x, 3, c.z), 'boom!', true); slow = .55;
     ring(p, '#FFB300', 8, .6);
     for (const o of [...critters]) if (o !== c && !o.dead) {
       const d = Math.hypot(o.x - c.x, o.z - c.z);
