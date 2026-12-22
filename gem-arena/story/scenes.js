@@ -6,23 +6,23 @@
    put = {who:[x,z,face,anim]}, foe = [[id,type,x,z,size]], prop = [[kind,x,y,z]], hide = [who], ev = [[time,verb,...]] (verbs: SC_DO) */
 const SCENES={
 '1-1.pre':[
-  {v:'crown',d:3.6,mood:'dark',prop:[['crown',0,6,-7]],put:{hollow:[0,-1.5,3.14]},ev:[[1.2,'beam',[0,-1.5],0x8a5cff,1.2]],s:['hollow','Nine hundred and ninety nine students. One crown.']},
+  {v:'crown',d:3.6,mood:'dark',prop:[['crown',0,6,-7]],put:{hollow:[0,-1.5,3.14]},ev:[[1.2,'beam',[0,-1.5],0x8a5cff,1.2]],s:['hollow',"999 kids... and only one crown. So let's break it."]},
   {v:'crown',d:2.6,ev:[[.3,'bolt','hollow',[0,7.5,-7],0xb98cff,.6],[.9,'slow',1.2,.2],[.95,'flash'],[1,'unprop','crown'],[1,'burst',0,7,-7,120],[1.1,'sfx','roar']]},
   {v:'orbit:0,0,19',d:3.8,mood:'',hide:['hollow'],ev:[[0,'rain',0,0,48]],h:'the crown has fallen'},
-  {v:'follow:kael',d:3.2,put:{kael:[-6,3,1.6]},ev:[[.1,'run','kael',-3,1.5,.7],[.85,'leap','kael',0,.5,4.5,1.1],[1.1,'slow',.7,.35]],s:['kael','Falling treasure! Dibs! All of it!']},
-  {v:'low:wren',d:3,put:{wren:[3,.6,-1.2]},s:['wren','You are ranked last. You cannot even dib.']},
-  {v:'two:kael,wren',d:2.8,foe:[['a','shard',-3.5,-3.5,1.5],['b','shard',4.5,-3,1.5]],ev:[[.2,'sfx','roar'],[.7,'face','wren','b'],[1,'face','kael','a']],s:['wren','Kael. The treasure has teeth.']},
+  {v:'follow:kael',d:3.2,put:{kael:[-6,3,1.6]},ev:[[.1,'run','kael',-3,1.5,.7],[.85,'leap','kael',0,.5,4.5,1.1],[1.1,'slow',.7,.35]],s:['kael',"Yo, it's raining treasure! Dibs! I call dibs on ALL of it!"]},
+  {v:'low:wren',d:3,put:{wren:[3,.6,-1.2]},s:['wren',"You're dead last, Kael. You don't get dibs. You don't get anything."]},
+  {v:'two:kael,wren',d:2.8,foe:[['a','shard',-3.5,-3.5,1.5],['b','shard',4.5,-3,1.5]],ev:[[.2,'sfx','roar'],[.7,'face','wren','b'],[1,'face','kael','a']],s:['wren',"Uh... Kael? Your treasure's got teeth."]},
   {v:'orbit:0,-1,15',d:3.2,ev:[[.3,'slash','kael','a'],[.9,'shoot','wren','b'],[1.6,'play','kael','jump']]},
-  {v:'boss:g',d:3.4,mood:'red',foe:[['g','golem',0,-7,2.3]],ev:[[.7,'slam','g'],[1.35,'knock','kael',-2,2.5],[1.4,'knock','wren',3.5,2.5]],s:['wren','That one did not come from a small piece.']},
-  {v:'low:kael',d:3,put:{kael:[-1,1.5,3.14]},ev:[[.2,'face','kael','g'],[1,'play','kael','jump']],s:['kael','Good. Small pieces are boring.'],h:'last rank'},
+  {v:'boss:g',d:3.4,mood:'red',foe:[['g','golem',0,-7,2.3]],ev:[[.7,'slam','g'],[1.35,'knock','kael',-2,2.5],[1.4,'knock','wren',3.5,2.5]],s:['wren',"Okay, no. No way that thing came from a tiny piece."]},
+  {v:'low:kael',d:3,put:{kael:[-1,1.5,3.14]},ev:[[.2,'face','kael','g'],[1,'play','kael','jump']],s:['kael',"Good. The tiny ones were getting boring anyway."],h:'last rank'},
 ],
 '1-1.post':[
   {v:'orbit:0,0,14',d:3,put:{kael:[-1.5,.5,3.14],wren:[2,.5,3.14]},foe:[['a','shard',0,-3,1.8]],ev:[[.6,'charge','a','kael',.6],[.8,'shoot','wren','a'],[2,'play','kael','hurt']]},
   {v:'two:kael,wren',d:2.8,put:{kael:[-1.5,.5,.4],wren:[1.8,.4,-.4]},ev:[[0,'play','kael','jump']],s:['kael','Hey! That one was mine!']},
-  {v:'on:wren',s:['wren','You were two seconds slow. Not my problem.']},
-  {v:'ground:0,2.6',d:3.8,mood:'dark',prop:[['shard',0,1.6,2.6]],ev:[[.8,'ring',[0,2.6],0xffd27a,3],[1.8,'ring',[0,2.6],0xffd27a,4]],s:['wren','That piece did not shatter. It is humming your song.']},
+  {v:'on:wren',s:['wren',"Then be faster, slowpoke."]},
+  {v:'ground:0,2.6',d:3.8,mood:'dark',prop:[['shard',0,1.6,2.6]],ev:[[.8,'ring',[0,2.6],0xffd27a,3],[1.8,'ring',[0,2.6],0xffd27a,4]],s:['wren',"Wait... why's that one still glowing? Is it... humming your song?"]},
   {v:'orbit:0,2,13',d:3.2,ev:[[.3,'beam',[0,2.6],0xfff0b0,1.3],[.4,'knock','kael',-3.5,2],[.4,'knock','wren',3.5,2],[.45,'flash'],[.5,'slow',.8,.3]]},
-  {v:'on:hollow',d:4,mood:'red',put:{hollow:[0,-4]},ev:[[0,'beam',[0,-4],0x7a3cff,.9]],s:['hollow','It remembers you, Kael.'],h:'how does it know his name?'},
+  {v:'on:hollow',d:4,mood:'red',put:{hollow:[0,-4]},ev:[[0,'beam',[0,-4],0x7a3cff,.9]],s:['hollow',"Found you, Kael."],h:'how does it know his name?'},
 ],
 '1-2.pre':[
   {v:'orbit:0,0,16',d:3,put:{kael:[-1,.5,3.14],wren:[2,.8,3.14]},foe:[['a','shard',-5,-5,1.4],['b','shard',-1,-6,1.4],['c','shard',4,-5,1.4],['e','shard',6,-2,1.4]],ev:[[.6,'charge','a','kael',1.4],[.7,'charge','b','kael',1.5],[.8,'charge','c','wren',1.5],[1,'charge','e','wren',1.6]],s:['wren','They are not after the shards. They are after you!']},
