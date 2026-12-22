@@ -90,6 +90,7 @@ const SND={
 /* Charlie's picks 2026-12-22: takes made with Ear Shot (sfx/es-*.mp3); each replaces that event's mixes above */
 for(const n of ['hit','weak','shatter','arrowHit','roll','heart','spawn','rumble','spark','freeze']){SFILES['es_'+n]=['es-'+n+'.mp3'];SND[n]=[[['es_'+n,n==='spawn'?.45:.8,1]]]}
 Object.assign(SFILES,{heal_rise:['maximize_002.ogg'],heal_air:['forceField_001.ogg'],heal_cloth:['cloth2.ogg']});SND.heal=[[['heal_rise',.45,1,.3],['heal_air',.1,1.8,.35],['heal_cloth',.3,1.5]]]; // heal: Charlie picked the airy take
+Object.assign(SFILES,{root_wood:['impactWood_heavy_000.ogg'],root_creak:['creak1.ogg']});SND.root=[[['root_wood',.55,.9],['root_creak',.7,1,.4]]]; // binding roots: Charlie picked the heavier wood
 const SBUF={};let sndPick={},sndLoading=false;try{sndPick=JSON.parse(localStorage.getItem('gemArenaSnd')||'{}')}catch(e){}
 function loadSnd(a){if(sndLoading)return;sndLoading=true;for(const[b,fs]of Object.entries(SFILES))for(const f of fs)fetch('sfx/'+f).then(r=>r.arrayBuffer()).then(x=>a.decodeAudioData(x)).then(buf=>(SBUF[b]=SBUF[b]||[]).push(buf)).catch(()=>{})}
 try{loadSnd(new OfflineAudioContext(1,1,44100))}catch(e){}
