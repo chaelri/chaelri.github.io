@@ -168,7 +168,7 @@ function landscapeLock(){
 function landingTap(){if(UI.scr!=='landing')return;audio();landscapeLock();screenWash(()=>SCR.go('lobby'))}
 $('title').addEventListener('click',landingTap);
 $('play').animate([{opacity:1,transform:'scale(1)'},{opacity:.55,transform:'scale(.96)'},{opacity:1,transform:'scale(1)'}],{duration:1600,iterations:Infinity});
-$('lbPlay').onclick=()=>{audio();screenWash(()=>showClass('modes'))};
+$('lbPlay').onclick=()=>{audio();screenWash(()=>SCR.go('modes'))}; /* all heroes are playable (swap in the run): no picker on the way in */
 $('lbChar').onclick=()=>{audio();screenWash(()=>showClass('lobby'))};
 $('lbSet').onclick=()=>{audio();openSettings()};
 $('toLobby').onclick=()=>toLobby();
