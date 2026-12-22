@@ -45,7 +45,27 @@ for(const button of teamButtons){
   button.setAttribute('aria-label',button.querySelector('b').textContent);
   button.setAttribute('aria-keyshortcuts',button.textContent.trim()[0]);
 }
-const SWAP_ANIM=.22;
+const SWAP_ANIM=.55;
+/* hero switch, Charlie picked the gem shatter: the old hero bursts into shards in their colour, the new one's shards gather; black outline on every shard */
+const SWAP_COL={sword:0xf472b6,bow:0x35c9e2,support:0xa78bfa},swapGeo=new THREE.OctahedronGeometry(.2);
+let swapShards=[];
+function swapClear(){for(const s of swapShards)scene.remove(s.m);swapShards=[]}
+function swapShatter(from,to){
+  swapClear();
+  for(const [k,neu] of [[from,false],[to,true]])for(let i=0;i<18;i++){
+    const m=new THREE.Mesh(swapGeo,new THREE.MeshBasicMaterial({color:SWAP_COL[k]}));addHull(m,.1,OL_BLACK,1,true);scene.add(m);
+    swapShards.push({m,neu,a:i/18*6.28+Math.random(),y:(neu?.2:.3)+Math.random()*1.8,s:neu?1.6+Math.random():2+Math.random()*2});
+  }
+}
+function swapTick(t){ /* t = seconds since the switch */
+  for(const s of swapShards){
+    if(!s.neu){const k=clamp(t/.34),o=1-Math.pow(1-k,3);s.m.position.set(P.x+Math.sin(s.a)*s.s*o,s.y+o*.6-k*k*1.4,P.z+Math.cos(s.a)*s.s*o);s.m.scale.setScalar(1.3*(1-k));s.m.rotation.set(t*9,s.a,t*7);s.m.visible=k<1}
+    else{const k=clamp((t-.04)/.24),r=s.s*(1-k*k);s.m.position.set(P.x+Math.sin(s.a+k*2)*r,s.y,P.z+Math.cos(s.a+k*2)*r);s.m.rotation.set(t*8,s.a,0);s.m.visible=k>0&&k<1}
+  }
+  const q=clamp((t-.1)/.24),back=1+2.7*Math.pow(q-1,3)+1.7*Math.pow(q-1,2);
+  hero.g.scale.setScalar(Math.max(.01,back));
+  if(t>=.34){hero.g.scale.setScalar(1);swapClear()}
+}
 function teamRender(){
   teamEl.style.display=!TEAM.enabled||G.title||G.demo?'none':'flex';
   skillEl.style.display='none';
@@ -82,6 +102,7 @@ function teamSwitch(k,force=false){
   old.hp=P.hp;old.max=P.max;old.charge=P.charge;
   if(TEAM.active==='sword'||TEAM.active==='bow')TEAM.slots[TEAM.active]=P.slots.slice();
 
+  swapShatter(TEAM.active,k);
   TEAM.active=k;
   const m=TEAM.members[k];
   P.max=m.max;P.hp=m.hp;P.charge=m.charge;
@@ -91,7 +112,7 @@ function teamSwitch(k,force=false){
   if(force)P.roll=P.dashT=P.xT=P.whirlT=P.quakeT=P.spinT=P.novaT=P.stormT=0;
   equipTeamHero(k);
   TEAM.swapCD=.55;TEAM.swapAnim=SWAP_ANIM;
-  hero.g.scale.setScalar(.9);
+  hero.g.scale.setScalar(.01);
   ringFx(P.x,P.z,k==='support'?0xf5c76b:k==='bow'?0x35c9e2:0xf472b6,.35,2.6,.28,.75);
   sfx('roll');
   renderHp();teamRender();
@@ -147,7 +168,8 @@ function teamTick(dt,raw){
   }
   if(TEAM.swapAnim>0){
     TEAM.swapAnim=Math.max(0,TEAM.swapAnim-raw);
-    hero.g.scale.setScalar(1-.1*Math.pow(TEAM.swapAnim/SWAP_ANIM,2));
+    swapTick(SWAP_ANIM-TEAM.swapAnim);
+    if(!TEAM.swapAnim){swapClear();hero.g.scale.setScalar(1)}
   }
   const current=TEAM.members[TEAM.active];
   current.hp=P.hp;current.max=P.max;current.charge=P.charge;
@@ -162,6 +184,7 @@ function teamAbsorb(dmg){
 }
 function teamBegin(k){
   TEAM.enabled=G.mode==='story'||G.mode==='survival';
+  swapClear();hero.g.scale.setScalar(1);
   TEAM.active=k;TEAM.slots={sword:KAEL_SKILLS.slice(),bow:['snipe','snare'],support:['flag','aegis']};TEAM.pending=null;TEAM.swapCD=TEAM.swapAnim=0;
   wrClear();clearSnares();solReset();
   for(const [id,m] of Object.entries(TEAM.members)){
@@ -180,7 +203,7 @@ reset=function(quiet){
   const k=TEAM.active;
   teamReset.apply(this,arguments);
   if(quiet){
-    TEAM.enabled=false;TEAM.pending=null;
+    swapClear();TEAM.enabled=false;TEAM.pending=null;
     for(const m of Object.values(TEAM.members))m.guard=0;
     solReset();renderHp();
   }else if(TEAM.enabled&&!teamStarting)teamBegin(k);
