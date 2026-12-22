@@ -1692,6 +1692,28 @@ struct DeepPill: View {
     }
 }
 
+// "/neon" at the start of a Gemini Helium message runs that single turn on Gemini Neon (High) in the same thread.
+let neonGradient = LinearGradient(stops: [
+    .init(color: Color(red: 0.149, green: 0.388, blue: 0.922), location: 0),
+    .init(color: Color(red: 0.424, green: 0.157, blue: 0.851), location: 1)], startPoint: .leading, endPoint: .trailing)
+func hasNeonPrefix(_ text: String) -> Bool { text.range(of: #"^\s*/neon\s+\S"#, options: [.regularExpression, .caseInsensitive]) != nil }
+func stripNeonPrefix(_ text: String) -> String {
+    guard hasNeonPrefix(text), let r = text.range(of: #"^\s*/neon\s+"#, options: [.regularExpression, .caseInsensitive]) else { return text }
+    return String(text[r.upperBound...])
+}
+func withoutNeonPrefix(_ message: Message) -> Message {
+    guard hasNeonPrefix(message.text) else { return message }
+    var out = message; out.text = stripNeonPrefix(message.text); return out
+}
+struct NeonPill: View {
+    var body: some View {
+        Text("neon").font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(.white)
+            .padding(.horizontal, 12).frame(height: 24)
+            .background(Capsule().fill(neonGradient))
+            .accessibilityLabel("Gemini Neon High")
+    }
+}
+
 struct MessageView: View {
     let message: Message
     var accent = claudeOrange
@@ -1718,7 +1740,8 @@ struct MessageView: View {
                 VStack(alignment: .trailing, spacing: 4) {
                     HStack(alignment: .top, spacing: 8) {
                         if hasDeepPrefix(message.text) { DeepPill() }
-                        Text(tagged(withoutDeepPrefix(message), accent: accent)).font(term(12))
+                        else if hasNeonPrefix(message.text) { NeonPill() }
+                        Text(tagged(hasDeepPrefix(message.text) ? withoutDeepPrefix(message) : withoutNeonPrefix(message), accent: accent)).font(term(12))
                     }
                         .fixedSize(horizontal: false, vertical: true)
                         .foregroundStyle(.white)
@@ -2397,6 +2420,16 @@ final class Coding: ObservableObject {
     @Published var geminiSelected = UserDefaults.standard.bool(forKey: "islandGeminiSelected")
     // 0 Claude, 1 Codex, 2 Gemini. The strip logo cycles it; the app sidebar picks it directly.
     var provider: Int { geminiSelected ? 2 : codexSelected ? 1 : 0 }
+    var isGeminiHeliumSession: Bool {
+        guard provider == 2 else { return false }
+        if let viewId = viewing?.id, let idx = externalIndex(viewId), externalChats[idx].provider == 2 {
+            return (externalChats[idx].modelId ?? AgyCLI.model).hasPrefix("gemini-helium")
+        }
+        if let activeId = activeExternalId, let idx = externalIndex(activeId), externalChats[idx].provider == 2 {
+            return (externalChats[idx].modelId ?? AgyCLI.model).hasPrefix("gemini-helium")
+        }
+        return AgyCLI.model.hasPrefix("gemini-helium")
+    }
     func syncProvider(to next: Int) {
         guard next != provider else { return }
         codexSelected = next != 0
@@ -3656,7 +3689,7 @@ struct TextArea: NSViewRepresentable {
         }
         func textView(_ view: NSTextView, doCommandBy command: Selector) -> Bool {
             if command == #selector(NSResponder.cancelOperation(_:)) { if area.escInterrupts { area.skip() } else { area.cancel() }; return true }
-            if command == #selector(NSResponder.insertTab(_:)), let target = slashAutocompleteTarget(view.string) {
+            if command == #selector(NSResponder.insertTab(_:)), let target = slashAutocompleteTarget(view.string, includeNeon: area.model.isGeminiHeliumSession) {
                 view.string = "/\(target) "
                 area.model.draft = view.string
                 fit(view)
@@ -3725,11 +3758,13 @@ struct TextArea: NSViewRepresentable {
     }
 }
 
-func slashAutocompleteTarget(_ draft: String) -> String? {
+func slashAutocompleteTarget(_ draft: String, includeNeon: Bool = false) -> String? {
     guard draft.range(of: #"^/[a-z]*$"#, options: [.regularExpression, .caseInsensitive]) != nil else { return nil }
     let q = String(draft.dropFirst()).lowercased()
+    if includeNeon && (q == "n" || (q.count > 0 && "neon".hasPrefix(q))) { return "neon" }
     if q.isEmpty || "deep".hasPrefix(q) { return "deep" }
     if "btw".hasPrefix(q) { return "btw" }
+    if includeNeon && q.isEmpty { return "neon" }
     return nil
 }
 
@@ -3786,7 +3821,7 @@ struct ReplyField: View {
                 }
                 .frame(height: 40)
             }
-            if let target = slashAutocompleteTarget(model.draft) {
+            if let target = slashAutocompleteTarget(model.draft, includeNeon: model.isGeminiHeliumSession) {
                 let q = String(model.draft.dropFirst()).lowercased()
                 HStack(spacing: 8) {
                     if q.isEmpty || "deep".hasPrefix(q) {
@@ -3805,6 +3840,14 @@ struct ReplyField: View {
                         }
                         .buttonStyle(.plain)
                     }
+                    if model.isGeminiHeliumSession && (q.isEmpty || "neon".hasPrefix(q)) {
+                        Button { model.draft = "/neon " } label: {
+                            Text("/neon").font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                                .padding(.horizontal, 12).frame(height: 24)
+                                .background(Capsule().fill(neonGradient))
+                        }
+                        .buttonStyle(.plain)
+                    }
                     Text("Tab to complete").font(.system(size: 11, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.45))
                     Spacer(minLength: 0)
                 }
@@ -3818,7 +3861,7 @@ struct ReplyField: View {
                                 .font(term(12)).foregroundStyle(.white.opacity(0.45))
                                 .padding(.leading, 11).padding(.top, 10)
                                 .allowsHitTesting(false)
-                        } else if let target = slashAutocompleteTarget(model.draft) {
+                        } else if let target = slashAutocompleteTarget(model.draft, includeNeon: model.isGeminiHeliumSession) {
                             let suffix = String(target.dropFirst(max(0, model.draft.count - 1)))
                             HStack(spacing: 0) {
                                 Text(model.draft).font(term(12)).foregroundStyle(.clear)
@@ -6499,11 +6542,13 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             launchAgySetup()
             return
         }
-        let chosenModel = model.externalChats[idx].modelId ?? AgyCLI.model
-        if model.externalChats[idx].modelId == nil { model.externalChats[idx].modelId = chosenModel; model.saveCodex() }
+        let baseModel = model.externalChats[idx].modelId ?? AgyCLI.model
+        if model.externalChats[idx].modelId == nil { model.externalChats[idx].modelId = baseModel; model.saveCodex() }
+        let useNeon = baseModel.hasPrefix("gemini-helium") && hasNeonPrefix(combinedText)
+        let chosenModel = useNeon ? "gemini-4-neon-high" : baseModel
         var arguments = ["--model", chosenModel, "--dangerously-skip-permissions", "--output-format", "stream-json"]
         if let thread = model.externalChats[idx].thread { arguments += ["--conversation", thread] }
-        var prompt = rewritingBtw(combinedText)
+        var prompt = rewritingBtw(useNeon ? stripNeonPrefix(combinedText) : combinedText)
         for image in combinedImages { prompt += "\n[image: \(image)]" }
         arguments += ["-p", prompt]
         let output = Pipe()
