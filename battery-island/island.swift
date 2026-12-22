@@ -3849,15 +3849,18 @@ struct ReplyField: View {
     }
 }
 
-// Voice: hold the mic and let go to send, or tap to start and tap again to stop. Whisper on this Mac
-// (persistent whisper-server with ggml-large-v3-turbo-q5_0, falling back to whisper-cli) turns audio into text.
+// Voice: hold the mic and let go to send, or tap to start and tap again to stop. Two persistent whisper-servers:
+// small-q5_1 (port 8179) for fast live preview while speaking, large-v3-turbo-q5_0 (port 8178) for final Taglish accuracy.
 enum Whisper {
     static let queue = DispatchQueue(label: "island.whisper")
+    static let liveQueue = DispatchQueue(label: "island.whisper.live")
     static let model = NSHomeDirectory() + "/whisper-models/ggml-large-v3-turbo-q5_0.bin"
+    static let fastModel = NSHomeDirectory() + "/whisper-models/ggml-small-q5_1.bin"
     static let hint = "Claude in Chrome, cic, tlw, Karla, island, YouTube, Taglish: buksan mo, i-play, paki, ano, sige."
     static let port = 8178
-    private static var serverProc: Process?
-    private static var serverStarting = false
+    static let fastPort = 8179
+    private static var procs: [Int: Process] = [:]
+    private static var starting: Set<Int> = []
     static func bin(_ name: String) -> String { ["/opt/homebrew/bin/", "/usr/local/bin/"].map { $0 + name }.first { FileManager.default.isExecutableFile(atPath: $0) } ?? name }
     static func run(_ path: String, _ args: [String]) -> String {
         let p = Process(), out = Pipe()
@@ -3872,38 +3875,47 @@ enum Whisper {
         raw.replacingOccurrences(of: #"\[[A-Z_ ]+\]|\((?:music|silence|inaudible)\)"#, with: "", options: [.regularExpression, .caseInsensitive])
             .split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
-    private static func serverHealthy() -> Bool {
-        let out = run("/usr/bin/curl", ["-s", "-o", "/dev/null", "-w", "%{http_code}", "--max-time", "0.5", "http://127.0.0.1:\(port)/"])
+    private static func serverHealthy(_ p: Int) -> Bool {
+        let out = run("/usr/bin/curl", ["-s", "-o", "/dev/null", "-w", "%{http_code}", "--max-time", "0.5", "http://127.0.0.1:\(p)/"])
         return out == "200" || out == "404" || out == "405"
     }
-    // Start a persistent whisper-server on 127.0.0.1 (reusing one if already running) so the 574 MB model stays warm on Metal.
-    static func ensureServer() {
-        queue.async {
-            if serverHealthy() { return }
-            if let p = serverProc, p.isRunning { return }
-            if serverStarting { return }
-            serverStarting = true
+    private static func startOne(port p: Int, modelPath: String) {
+        let q = p == fastPort ? liveQueue : queue
+        q.async {
+            guard FileManager.default.fileExists(atPath: modelPath) else { return }
+            if serverHealthy(p) { return }
+            if let proc = procs[p], proc.isRunning { return }
+            if starting.contains(p) { return }
+            starting.insert(p)
             let srv = Process()
             srv.executableURL = URL(fileURLWithPath: bin("whisper-server"))
-            srv.arguments = ["-m", model, "--host", "127.0.0.1", "--port", "\(port)", "-l", "auto", "-nt", "--prompt", hint]
+            srv.arguments = ["-m", modelPath, "--host", "127.0.0.1", "--port", "\(p)", "-l", "auto", "-nt", "--prompt", hint]
             srv.standardOutput = FileHandle.nullDevice
             srv.standardError = FileHandle.nullDevice
-            srv.terminationHandler = { _ in queue.async { serverProc = nil; serverStarting = false } }
+            srv.terminationHandler = { _ in q.async { procs[p] = nil; starting.remove(p) } }
             do {
                 try srv.run()
-                serverProc = srv
+                procs[p] = srv
                 for _ in 0..<40 {
                     Thread.sleep(forTimeInterval: 0.25)
-                    if serverHealthy() { break }
+                    if serverHealthy(p) { break }
                     if !srv.isRunning { break }
                 }
             } catch {}
-            serverStarting = false
+            starting.remove(p)
         }
     }
-    private static func inferServer(_ wav: String) -> String? {
-        if !serverHealthy() { ensureServer(); return nil }
-        let out = run("/usr/bin/curl", ["-s", "--max-time", "20", "http://127.0.0.1:\(port)/inference",
+    static func ensureServer() {
+        startOne(port: port, modelPath: model)
+        startOne(port: fastPort, modelPath: fastModel)
+    }
+    private static func inferServer(_ wav: String, fast: Bool) -> String? {
+        let p = (fast && FileManager.default.fileExists(atPath: fastModel)) ? fastPort : port
+        if !serverHealthy(p) {
+            if p == fastPort { startOne(port: fastPort, modelPath: fastModel) } else { startOne(port: port, modelPath: model) }
+            return nil
+        }
+        let out = run("/usr/bin/curl", ["-s", "--max-time", fast ? "8" : "20", "http://127.0.0.1:\(p)/inference",
                                         "-F", "file=@\(wav)", "-F", "response_format=json",
                                         "-F", "temperature=0.0", "-F", "prompt=\(hint)"])
         guard let data = out.data(using: .utf8),
@@ -3913,30 +3925,45 @@ enum Whisper {
     }
     // Copy an in-progress AVAudioRecorder WAV file and patch its RIFF/data sizes so Whisper can read it while recording.
     // macOS inserts a FLLR padding chunk before "data", so search for the real "data" marker instead of assuming offset 40.
-    static func snapshotWav(_ src: String) -> String? {
+    // Optionally slice the PCM tail to keep live preview latency flat even on long recordings.
+    static func snapshotWav(_ src: String, maxSeconds: Double = 10) -> (path: String, offsetBytes: Int)? {
         guard let raw = try? Data(contentsOf: URL(fileURLWithPath: src)), raw.count > 64 else { return nil }
         let searchRange = 12..<min(raw.count, 8192)
         guard let marker = raw.range(of: Data("data".utf8), in: searchRange), marker.upperBound + 4 <= raw.count else { return nil }
         let pcmStart = marker.upperBound + 4
-        let pcmBytes = raw.count - pcmStart
-        guard pcmBytes >= 16000 else { return nil }   // wait for at least 0.5s of 16 kHz PCM16
-        var data = raw
+        let totalPcm = raw.count - pcmStart
+        guard totalPcm >= 16000 else { return nil }   // wait for at least 0.5s of 16 kHz PCM16
+        let maxBytes = Int(maxSeconds * 32000) & ~1   // 16 kHz * 2 bytes/sample = 32,000 B/s
+        var data: Data
+        let offsetBytes: Int
+        if totalPcm > maxBytes {
+            offsetBytes = (totalPcm - maxBytes) & ~1
+            data = Data(raw[0..<pcmStart])
+            data.append(raw[(pcmStart + offsetBytes)..<raw.count])
+        } else {
+            offsetBytes = 0
+            data = raw
+        }
+        let pcmBytes = data.count - pcmStart
         let total = UInt32(data.count - 8).littleEndian
         let body = UInt32(pcmBytes).littleEndian
         withUnsafeBytes(of: total) { data.replaceSubrange(4..<8, with: $0) }
         withUnsafeBytes(of: body) { data.replaceSubrange(marker.upperBound..<pcmStart, with: $0) }
         let tmp = NSTemporaryDirectory() + "island-snap-\(UUID().uuidString).wav"
         guard (try? data.write(to: URL(fileURLWithPath: tmp))) != nil else { return nil }
-        return tmp
+        return (tmp, offsetBytes)
     }
-    // Any audio file in, text out (on the whisper queue, result on main).
-    static func file(_ src: String, keep: Bool = false, done: @escaping (String) -> Void) {
-        queue.async {
+    // Any audio file in, text out (fast live preview runs on liveQueue/small-q5_1; final runs on queue/large-v3-turbo).
+    static func file(_ src: String, keep: Bool = false, fast: Bool = false, done: @escaping (String) -> Void) {
+        let q = fast ? liveQueue : queue
+        q.async {
             let wav = src.hasSuffix(".wav") ? src : src + ".wav"
             if wav != src { _ = run(bin("ffmpeg"), ["-y", "-loglevel", "error", "-i", src, "-ar", "16000", "-ac", "1", wav]) }
             let text: String
-            if let fast = inferServer(wav) {
-                text = fast
+            if let hit = inferServer(wav, fast: fast) {
+                text = hit
+            } else if fast {
+                text = ""
             } else {
                 let raw = run(bin("whisper-cli"), ["-m", model, "-f", wav, "-l", "auto", "-nt", "-np", "--prompt", hint])
                 text = clean(raw)
@@ -3946,10 +3973,10 @@ enum Whisper {
             DispatchQueue.main.async { done(text) }
         }
     }
-    static func data(_ data: Data, ext: String, done: @escaping (String) -> Void) {
+    static func data(_ data: Data, ext: String, fast: Bool = false, done: @escaping (String) -> Void) {
         let src = NSTemporaryDirectory() + "island-voice-\(UUID().uuidString).\(ext)"
         guard (try? data.write(to: URL(fileURLWithPath: src))) != nil else { return done("") }
-        file(src, done: done)
+        file(src, fast: fast, done: done)
     }
 }
 
@@ -3993,13 +4020,13 @@ final class VoiceRec: ObservableObject {
             self.levels.append(max(3, (db + 50) / 50 * 20))
             if self.levels.count > 120 { self.levels.removeFirst(self.levels.count - 120) }
             self.ticks += 1
-            if self.ticks % 12 == 0, !self.liveBusy, !self.cancelling, let snap = Whisper.snapshotWav(self.path) {
+            if self.ticks % 6 == 0, !self.liveBusy, !self.cancelling, let snap = Whisper.snapshotWav(self.path, maxSeconds: 10) {
                 self.liveBusy = true
-                Whisper.file(snap) { [weak self] text in
+                Whisper.file(snap.path, fast: true) { [weak self] text in
                     guard let self else { return }
                     self.liveBusy = false
                     if self.gen == mine && (self.state == .hold || self.state == .locked) && !text.isEmpty {
-                        self.partial = text
+                        self.partial = snap.offsetBytes > 0 ? "… " + text : text
                     }
                 }
             }
@@ -5886,11 +5913,11 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             r.put("state", ["approved": false, "on": true])
             return
         }
-        // Live voice chunk from the phone: transcribe on the warm whisper-server and stream partial text back.
+        // Live voice chunk from the phone: transcribe on the fast small-q5_1 server and stream partial text back.
         if t == "voiceChunk", let audio = c["audio"] as? String {
             let vid = c["vid"] as? String ?? ""
             guard let data = Data(base64Encoded: audio), data.count < 12_000_000 else { return }
-            Whisper.data(data, ext: c["ext"] as? String == "webm" ? "webm" : "m4a") { text in
+            Whisper.data(data, ext: c["ext"] as? String == "webm" ? "webm" : "m4a", fast: true) { text in
                 if !text.isEmpty { r.put("voice", ["id": vid, "text": text, "done": false]) }
             }
             return
