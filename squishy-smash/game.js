@@ -400,7 +400,7 @@ function spawn(forced, x, z, scale) {
     if (CAP[type] && critters.filter(c => c.type === type).length >= CAP[type]) type = 'normal';
   }
   const color = type === 'boss' ? rules.boss.color : TINT[type] || pick(COLORS);
-  const r = scale || (type === 'boss' ? 2.1 : type === 'big' ? 1.3 : type === 'runner' ? .52 : rand(.62, .74));
+  const r = scale || (type === 'boss' ? 2.1 : type === 'big' ? 1.3 : type === 'runner' ? .62 : rand(.62, .74));
   let slot = -1;
   if (x === undefined) {
     if (type !== 'boss' && slots.length) {
@@ -494,9 +494,13 @@ function stepCritter(c, dt) {
     return;
   }
   if (c.type === 'runner') {
-    if (aim && c.y <= 0 && Math.hypot(c.x - aim.x, c.z - aim.z) < 2.2) {
+    c.dodgeT = (c.dodgeT || 0) - dt;
+    if (aim && c.y <= 0 && c.dodgeT <= 0 && Math.hypot(c.x - aim.x, c.z - aim.z) < 1.35) {
       const open = freeSlots(c);
-      if (open.length) { c.slot = pick(open); c.homeX = slots[c.slot].x; c.homeZ = slots[c.slot].z; c.vy = 5.5; c.sqv += 4; }
+      if (open.length) {
+        c.slot = pick(open); c.homeX = slots[c.slot].x; c.homeZ = slots[c.slot].z;
+        c.vy = 4.2; c.sqv += 3.5; c.dodgeT = rand(1.4, 2.2);
+      }
     }
     if (Math.random() < dt * 8) drops.add(V(c.x, .3, c.z), V(-c.vx * .2, 1, -c.vz * .2), .05, '#ffffff', .4);
   }
