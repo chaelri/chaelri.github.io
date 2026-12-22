@@ -1326,7 +1326,7 @@ function strip() {
   const sonnet = gl("session2");
   const ic = (k, col) => AG_SVG[k].replace(/<svg /, `<svg class="ag" style="color:${col}" `);
   const left = `<span class="sg">${ic("claude", "#D97857")}<span>${pct(claude)}</span>${ic("codex", "#fff")}<span>${pct(codex)}</span>${ic("gemini", "#8AB4FF")}<span>${pct(gem4)}</span>${gemSonnetSVG(14)}<span>${pct(sonnet)}</span></span>`;
-  const bat = st.battery != null ? `<span>${st.battery}%<span class="batt"><i style="width:${st.battery}%;${st.charging ? "background:var(--g)" : st.battery <= 20 ? "background:var(--r)" : ""}"></i></span></span>` : "";
+  const bat = st.battery != null ? `<span>${st.battery}%<span class="batt"><i style="width:${st.battery}%;${st.charging ? "background:var(--g)" : st.lowPower ? "background:var(--y)" : st.battery <= 20 ? "background:var(--r)" : ""}"></i></span></span>` : "";
   return `${left}<span class="sg r">${bat}</span>`;
 }
 
