@@ -239,11 +239,17 @@ export function audio() {
   out = ac.createDynamicsCompressor(); out.connect(ac.destination);
   for (const s of ['slime1', 'slime2', 'slime3', 'splash', 'bubble', 'thud', 'punch', 'boom', 'sub', 'pop', 'up', 'win', 'bonk', 'pan', 'coin', 'clink', 'anvil_es', 'donut_es', 'pan_es', 'punch_es', 'pop_es', 'thud_es', 'bomb_es'])
     fetch('sfx/' + s + '.mp3?v=3').then(r => r.arrayBuffer()).then(a => ac.decodeAudioData(a)).then(b => buf[s] = b).catch(() => {});
-  for (const b of ['menu', 'play', 'zen'])
-    fetch('sfx/bgm/' + b + '.webm?v=1').then(r => r.arrayBuffer()).then(a => ac.decodeAudioData(a)).then(d => { bgmBuf[b] = d; syncBgm(); }).catch(() => {});
+  loadBgm(bgmWant);
 }
-const bgmBuf = {};
+const bgmBuf = {}, bgmLoading = new Set();
 let bgmWant = 'menu', bgmRate = 1, bgmVol = .22, bgmCur = null, bgmSrc = null, bgmGain = null;
+function loadBgm(name) {
+  if (!ac || bgmBuf[name] || bgmLoading.has(name)) return;
+  bgmLoading.add(name);
+  fetch('sfx/bgm/' + name + '.webm?v=2').then(r => r.arrayBuffer()).then(a => ac.decodeAudioData(a))
+    .then(d => { bgmBuf[name] = d; bgmLoading.delete(name); if (bgmWant === name) syncBgm(); })
+    .catch(() => bgmLoading.delete(name));
+}
 export function syncBgm() {
   if (!ac || !out) return;
   const target = load.sound ? bgmVol : 0;
@@ -252,7 +258,7 @@ export function syncBgm() {
     return;
   }
   const b = bgmBuf[bgmWant];
-  if (!b) return;
+  if (!b) { loadBgm(bgmWant); return; }
   if (bgmCur === bgmWant && bgmSrc) {
     bgmSrc.playbackRate.setTargetAtTime(bgmRate, ac.currentTime, .2);
     bgmGain?.gain.setTargetAtTime(target, ac.currentTime, .2);
