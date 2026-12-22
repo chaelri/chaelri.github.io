@@ -304,9 +304,22 @@ const bar = (left, right, frac, color) => { $('mood').textContent = left; $('pct
 function stageHud() {
   if (!run || run.zen) return;
   const t = Math.ceil(run.left);
-  if (run.boss) bar(`${run.boss.name} · ${t}s`, `${Math.ceil(run.hp * run.boss.hp)} hp`, run.hp, '#B52F55');
-  else if (run.kind === 'hunt') bar(`hunt ${NAMES[run.hunt]} jellies · ${t}s`, `${run.got} / ${run.need}`, run.got / run.need, '#1F6F60');
-  else bar(`stage ${run.n} · ${t}s`, `${run.score.toLocaleString()} / ${run.target.toLocaleString()}`, Math.min(1, run.score / run.target), run.score >= run.target ? '#1F6F60' : '#B52F55');
+  if (run.boss) {
+    const s2 = Math.ceil(run.time * .22), s3 = Math.ceil(run.time * .45);
+    const cur = t > s3 ? '★★★' : t > s2 ? '★★' : '★';
+    bar(`${run.boss.name} · ${t}s · ${cur}`, `${Math.ceil(run.hp * run.boss.hp)} hp`, run.hp, '#B52F55');
+  } else if (run.kind === 'hunt') {
+    const s2 = Math.ceil(run.time * .22), s3 = Math.ceil(run.time * .45);
+    const cur = t > s3 ? '★★★' : t > s2 ? '★★' : '★';
+    bar(`hunt ${NAMES[run.hunt]} · ${t}s · ${cur}`, `${run.got} / ${run.need}`, run.got / run.need, '#1F6F60');
+  } else {
+    const t2 = Math.round(run.target * 1.5), t3 = Math.round(run.target * 2.2);
+    const nextGoal = run.score < run.target ? run.target : run.score < t2 ? t2 : t3;
+    const label = run.score >= t3 ? '★★★' : run.score >= t2 ? '★★' : run.score >= run.target ? '★' : '';
+    const right = run.score >= t3 ? `${run.score.toLocaleString()} (★★★)` : `${run.score.toLocaleString()} / ${nextGoal.toLocaleString()} (${run.score >= t2 ? '★★★' : run.score >= run.target ? '★★' : '★'})`;
+    const color = run.score >= t3 ? '#E9A100' : run.score >= run.target ? '#1F6F60' : '#B52F55';
+    bar(`stage ${run.n} · ${t}s${label ? ' · ' + label : ''}`, right, Math.min(1, run.score / nextGoal), color);
+  }
   $('n').textContent = run.score.toLocaleString();
   $('mood').style.color = t <= 10 ? '#B52F55' : '';
 }
@@ -366,8 +379,12 @@ function finish(win) {
   S.coins += bonus; store(); paint();
   G.play(win ? 'win' : 'bonk', win ? 1 : .5, 1);
   const next = win && n < STAGES;
+  const goalLine = boss || run.kind === 'hunt'
+    ? (stars === 3 ? 'all 3 stars earned!' : `★★ ${Math.ceil(run.time * .22)}s left · ★★★ ${Math.ceil(run.time * .45)}s left`)
+    : (stars === 3 ? 'all 3 stars earned!' : `★ ${run.target.toLocaleString()} · ★★ ${Math.round(run.target * 1.5).toLocaleString()} · ★★★ ${Math.round(run.target * 2.2).toLocaleString()}`);
   modal(`<h2>${win ? (boss ? 'boss down!' : 'stage clear!') : "time's up"}</h2>
     <div class="stars">${[1, 2, 3].map(i => `<i class="${i <= stars ? 'on' : ''}">★</i>`).join('')}</div>
+    <p style="font-size:13px;font-weight:700;opacity:.72;margin-top:-6px">${goalLine}</p>
     <div class="stats"><div><b>${score.toLocaleString()}</b>score</div><div><b>${(S.best[n] || 0).toLocaleString()}</b>${record ? 'new best!' : 'best'}</div><div><b>${round.coins + bonus}</b>coins</div></div>
     <button class="solid" data-v="${next ? 'next' : 'retry'}">${next ? 'next stage' : 'try again'}</button>${next ? '<button data-v="retry">replay for stars</button>' : ''}<button data-v="map">stage map</button>`,
     v => { if (v === 'map') { run = null; go(() => { renderMap(); screen('map'); }); } else startRun(v === 'next' ? n + 1 : n); });
