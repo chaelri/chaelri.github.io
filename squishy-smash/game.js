@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { WORLDS, scenery, weather } from './worlds.js';
 
 const $ = id => document.getElementById(id);
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -18,8 +19,25 @@ export const THEMES = {
 };
 /* set by meta.js */
 export const load = { theme: 'strawberry', hat: 'none', fx: 'classic', power: 0, greed: 0, charge: 0, sound: true };
-export const hooks = { pop() {}, mega() {}, hud() {}, denyMega() {} };
+export const hooks = { pop() {}, mega() {}, hud() {}, tick() {}, boss() {}, bossDown() {}, grump() {} };
+let rules = { zen: true, speed: 1, bomb: .08, gold: .06, spike: 0, boss: null }, paused = false;
+export const pause = v => { paused = v; holding = false; };
 let mode = 'menu';
+let world = null, land = null, sky = null;     // world = null means the player's own zen tray
+const look = () => world ? WORLDS.find(w => w.id === world) : THEMES[load.theme];
+function dress() {
+  if (land) { scene.remove(land); land.children[0].geometry.dispose(); }
+  if (sky) { scene.remove(sky); sky.geometry.dispose(); sky.material.dispose(); sky.dispose(); }
+  const id = world || 'meadow', w = WORLDS.find(x => x.id === id), dark = world ? w.dark : false;
+  land = sky = null;
+  if (world) { land = scenery(world, AW, AD); sky = weather(world); scene.add(land, sky); }
+  const bg = world ? w.ground : THEMES[load.theme].bg;
+  scene.background.set(bg);
+  scene.fog = world ? new THREE.Fog(bg, 24, 62) : null;
+  document.documentElement.style.setProperty('--sky', bg);
+  document.body.classList.toggle('dark', dark);
+  document.querySelector('meta[name=theme-color]').content = bg;
+}
 
 /* ---------- renderer ---------- */
 const cv = $('c');
@@ -65,7 +83,7 @@ function buildArena() {
   floor = new THREE.Mesh(new THREE.PlaneGeometry(fw, fd), new THREE.MeshStandardMaterial({ map: tex, roughness: .45, envMapIntensity: .25 }));
   floor.rotation.x = -Math.PI / 2; scene.add(floor);
   tray = new THREE.Group();
-  const mat = new THREE.MeshPhysicalMaterial({ color: THEMES[load.theme].rim, roughness: .3, clearcoat: 1 });
+  const mat = new THREE.MeshPhysicalMaterial({ color: look().rim, roughness: .3, clearcoat: 1 });
   const bar = (len, x, z, along) => {
     const m = new THREE.Mesh(new THREE.CapsuleGeometry(.32, len, 6, 16), mat);
     m.rotation.z = along ? Math.PI / 2 : 0; if (!along) m.rotation.x = Math.PI / 2;
@@ -75,8 +93,8 @@ function buildArena() {
   scene.add(tray);
 }
 function clearFloor() {
-  pctx.globalAlpha = 1; pctx.fillStyle = THEMES[load.theme].floor; pctx.fillRect(0, 0, paint.width, paint.height);
-  pctx.fillStyle = THEMES[load.theme].tile;
+  pctx.globalAlpha = 1; pctx.fillStyle = look().floor; pctx.fillRect(0, 0, paint.width, paint.height);
+  pctx.fillStyle = look().tile;
   for (let y = 0; y < paint.height; y += PX) for (let x = 0; x < paint.width; x += PX)
     if ((x / PX + y / PX) % 2 < 1) pctx.fillRect(x, y, PX, PX);
   paintDirty = true;
@@ -237,6 +255,25 @@ export function makeHat(name) {
   }
   return g;
 }
+export function makeOutfit(name) {
+  const g = new THREE.Group(), m = (c, extra) => new THREE.MeshPhysicalMaterial({ color: c, roughness: .35, clearcoat: .6, ...extra });
+  if (name === 'flower') { const h = makeHat('flower'); h.scale.setScalar(.8); h.position.set(.35, .92, .2); h.rotation.z = -.4; g.add(h); }
+  if (name === 'sprout') { part(g, new THREE.CylinderGeometry(.04, .05, .4, 8), m('#3F8F4A'), 0, 1.1, 0); for (const x of [-1, 1]) part(g, ball, m('#5FD66B'), x * .24, 1.32, 0, .28, .07, .17).rotation.z = x * .5; }
+  if (name === 'beanie') {
+    part(g, new THREE.SphereGeometry(.6, 24, 12, 0, 6.29, 0, Math.PI / 2), m('#E8455B'), 0, .66, 0);
+    part(g, new THREE.TorusGeometry(.6, .11, 10, 32), m('#FFFFFF'), 0, .68, 0).rotation.x = Math.PI / 2; part(g, ball, m('#FFFFFF'), 0, 1.3, 0, .17);
+    part(g, new THREE.TorusGeometry(1.02, .15, 10, 40), m('#4A90E2'), 0, -.42, 0).rotation.x = Math.PI / 2;
+  }
+  if (name === 'shades') { const f = new THREE.Group(); f.rotation.x = -.42; g.add(f); for (const x of [-1, 1]) part(f, new THREE.BoxGeometry(.48, .3, .08), m('#1C1430', { roughness: .05 }), x * .34, .15, 1.13); part(f, new THREE.BoxGeometry(.24, .06, .06), m('#1C1430'), 0, .24, 1.14); }
+  if (name === 'glasses') {
+    const f = new THREE.Group(); f.rotation.x = -.42; g.add(f);
+    for (const x of [-1, 1]) part(f, new THREE.TorusGeometry(.23, .035, 8, 24), m('#3A2233'), x * .34, .14, 1.13);
+    part(f, new THREE.BoxGeometry(.24, .04, .04), m('#3A2233'), 0, .17, 1.14);
+    part(g, new THREE.BoxGeometry(.9, .07, .9), m('#2B2340'), 0, 1.06, 0).rotation.y = .6; part(g, new THREE.CylinderGeometry(.35, .4, .22, 20), m('#2B2340'), 0, .93, 0); part(g, ball, m('#FFC940'), .34, 1.02, .34, .09);
+  }
+  if (name === 'witch') { const t = part(g, new THREE.ConeGeometry(.42, 1, 24), m('#3B2066'), .05, 1.42, 0); t.rotation.z = -.2; part(g, new THREE.CylinderGeometry(.75, .75, .07, 32), m('#3B2066'), 0, .93, 0); part(g, new THREE.TorusGeometry(.4, .055, 8, 24), m('#FF8A1F'), .01, 1.04, 0).rotation.x = Math.PI / 2; }
+  return g;
+}
 function makeCritter(type, color) {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
   const mat = new THREE.MeshPhysicalMaterial({ color, roughness: .16, clearcoat: 1, clearcoatRoughness: .08, emissive: color, emissiveIntensity: .12, sheen: .4, sheenColor: '#ffffff' });
@@ -278,26 +315,46 @@ function makeCritter(type, color) {
     g.userData.spark = part(skin, ball, basic('#FFB300'), -.09, 1.48, 0, .14);
   }
   if (type === 'gold') { const c = part(skin, new THREE.CylinderGeometry(.34, .26, .28, 6, 1, true), new THREE.MeshStandardMaterial({ color: '#FFD84A', metalness: .8, roughness: .2, side: THREE.DoubleSide }), 0, 1.08, 0); c.rotation.z = .18; }
-  if (type === 'normal' || type === 'big') { const hat = makeHat(load.hat); hat.position.set(0, .94, .05); hat.rotation.z = -.12; skin.add(hat); }
+  if (type === 'spike') {
+    for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283, y = i % 2 ? .55 : .1, d = V(Math.cos(a), y, Math.sin(a) * .8 - .25).normalize();
+      const sp = part(skin, new THREE.ConeGeometry(.16, .55, 10), inkMat, d.x * 1.08, d.y * 1.08, d.z * 1.08); sp.quaternion.setFromUnitVectors(UP, d); }
+    for (const x of [-1, 1]) part(face, new THREE.BoxGeometry(.38, .08, .06), white, x * .34, .4, 1.02).rotation.z = x * .45;
+  }
+  if (type === 'boss') { const h = makeHat('crown'); h.scale.setScalar(1.15); h.position.set(0, .94, .1); skin.add(h);
+    for (const x of [-1, 1]) part(face, new THREE.BoxGeometry(.34, .07, .05), inkMat, x * .34, .4, 1.02).rotation.z = x * .35; }
+  if (type === 'normal' || type === 'big' || type === 'mini') {
+    if (world && load.hat === 'none') skin.add(makeOutfit(look().outfit));
+    else { const hat = makeHat(load.hat); hat.position.set(0, .94, .05); hat.rotation.z = -.12; skin.add(hat); }
+  }
+  const arms = [];
+  for (const x of [-1, 1]) {
+    const arm = new THREE.Group(); arm.position.set(x * .96, -.05, .25); skin.add(arm); arms.push(arm);
+    part(arm, ball, mat, x * .14, -.08, 0, .2, .3, .2);
+    part(skin, ball, mat, x * .48, -.66, .72, .3, .17, .34);
+  }
+  let ice = null;
+  if (world === 'snow' && type === 'normal' && Math.random() < .3) ice = part(skin, new THREE.IcosahedronGeometry(1.45, 0), new THREE.MeshPhysicalMaterial({ color: '#CDEEFF', transparent: true, opacity: .45, roughness: .05, clearcoat: 1, depthWrite: false }), 0, .1, 0);
   const shadow = new THREE.Mesh(shadowGeo, new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2; scene.add(shadow);
   scene.add(g);
-  return { g, body, mat, wob, eyes, lids, mouthO, shadow };
+  return { g, body, mat, wob, eyes, lids, mouthO, shadow, arms, ice };
 }
 
 const critters = [];
 function spawn(forced, x, z, scale) {
   const roll = Math.random();
-  const type = forced || (roll < .08 ? 'bomb' : roll < .14 ? 'gold' : roll < .22 && !critters.some(c => c.type === 'big') ? 'big' : 'normal');
-  const color = type === 'bomb' ? '#5B4B78' : type === 'gold' ? '#FFC21A' : pick(COLORS);
-  const r = scale || (type === 'big' ? 1.3 : rand(.62, .82));
+  const t1 = rules.bomb, t2 = t1 + rules.gold, t3 = t2 + rules.spike;
+  const type = forced && forced !== 'mini' ? forced : forced === 'mini' ? 'mini' : (roll < t1 ? 'bomb' : roll < t2 ? 'gold' : roll < t3 && critters.filter(c => c.type === 'spike').length < 3 ? 'spike' : roll < t3 + .08 && !critters.some(c => c.type === 'big') ? 'big' : 'normal');
+  const color = type === 'bomb' ? '#5B4B78' : type === 'gold' ? '#FFC21A' : type === 'spike' ? '#8E2F45' : type === 'boss' ? rules.boss.color : pick(COLORS);
+  const r = scale || (type === 'boss' ? 2.1 : type === 'big' ? 1.3 : rand(.62, .82));
   if (x === undefined) {
     let i = 0;
     do { x = rand(-AW / 2 + r, AW / 2 - r); z = rand(-AD / 2 + r, AD / 2 - r); }
     while (i++ < 30 && critters.some(c => Math.hypot(c.x - x, c.z - z) < c.r + r + .3));
   }
-  const c = Object.assign(makeCritter(type, color), { type, color, r, x, z, y: forced === 'mini' ? .5 : rand(3, 5), vx: rand(-.6, .6), vy: 0, vz: rand(-.6, .6),
-    sq: 0, sqv: 0, hp: type === 'big' ? 3 : 1, next: rand(.4, 2.5), blink: rand(1, 4), dead: 0, safe: forced === 'mini' ? .45 : 0, t: rand(0, 9) });
+  const c0 = makeCritter(type, color);
+  const c = Object.assign(c0, { type, color, r, x, z, y: forced === 'mini' ? .5 : rand(3, 5), vx: rand(-.6, .6), vy: 0, vz: rand(-.6, .6),
+    sq: 0, sqv: 0, hp: type === 'boss' ? rules.boss.hp : type === 'big' ? 3 : c0.ice ? 2 : 1, act: 'idle', actT: rand(1, 4), trick: rand(2, 6), hide: 0, atk: 3.5, tele: 0, stun: 0, next: rand(.4, 2.5), blink: rand(1, 4), dead: 0, safe: forced === 'mini' ? .45 : 0, t: rand(0, 9) });
   if (forced === 'mini') { c.vy = rand(5, 8); c.vx = rand(-3, 3); c.vz = rand(-3, 3); }
   c.g.scale.setScalar(r);
   critters.push(c);
@@ -309,8 +366,53 @@ function removeCritter(c) {
 }
 const wanted = () => clamp(Math.round(AW * AD / 8.5), 7, 14);
 
+function bossMove(c, dt) {
+  c.stun -= dt;
+  if (c.stun > 0) { c.next = .5; return; }
+  if (c.tele > 0) {
+    c.tele -= dt; c.next = 1; c.sq = Math.sin(c.t * 40) * .1 - .12;
+    if (c.tele <= 0) { c.vy = 11; c.slam = true; c.vx = rand(-2, 2); c.vz = rand(-2, 2); }
+  } else if ((c.atk -= dt) < 0 && c.y <= 0) {
+    c.atk = rand(4, 6) / rules.speed; c.tele = 1.3; ring(V(c.x, 0, c.z), '#E8203F', 6, 1.2);
+    say(V(c.x, 4.5, c.z), 'hit it now!'); play('bonk', .5, .8);
+  }
+  if (c.slam && c.y <= 0 && c.vy <= 0) {
+    c.slam = false; shake = .7; play('boom', .8, .8); play('sub', .9, .8); ring(V(c.x, 0, c.z), '#E8203F', AW, .7);
+    for (const o of critters) if (o !== c) { o.vy = rand(5, 9); o.sqv -= 5; }
+    for (let i = 0; i < 2; i++) if (critters.length < 8) spawn(Math.random() < .5 ? 'spike' : 'normal');
+  }
+}
+function live(c, dt) {
+  const mortal = c.type !== 'boss';
+  if ((c.actT -= dt) < 0) { c.act = c.act === 'idle' ? pick(['wave', 'dance', 'sleep', 'spin']) : 'idle'; c.actT = c.act === 'idle' ? rand(1.5, 4) : rand(1.2, 2.6); if (!mortal && c.act === 'sleep') c.act = 'dance'; }
+  if (c.hide > 0) c.hide -= dt;
+  if ((c.trick -= dt) < 0 && mortal && c.y <= 0) {
+    c.trick = rand(3, 7) / rules.speed;
+    if (world === 'forest') { c.hide = 1.3; for (let i = 0; i < 10; i++) chunks.add(V(c.x, .15, c.z), V(rand(-3, 3), rand(2, 5), rand(-3, 3)), rand(.07, .14), '#6B4A33', .7); }
+    if (world === 'haunted') { c.hide = 1.4; glow(V(c.x, 1, c.z), '#A8F5E0', 3); }
+    if (world === 'lava') { const a = rand(0, 6.28); c.vx = Math.cos(a) * 9; c.vz = Math.sin(a) * 9; c.sqv += 4; }
+    if (world === 'school') { c.vy = rand(10, 12); c.sqv += 5; }
+  }
+  if (world === 'lava' && Math.random() < dt * .8) drops.add(V(c.x + c.r * .7, c.r * 1.7, c.z), V(rand(.5, 1.5), rand(1, 2), 0), .06, '#9FE0FF', .6);
+  if (c.act === 'sleep' && Math.random() < dt * 2.2) stars.add(V(c.x + .3, c.r * 2, c.z), V(rand(.2, .6), 7, 0), .09, '#BFD8FF', 1);
+  const t = c.t, dance = c.act === 'dance', wave = c.act === 'wave', fly = c.y > 0;
+  c.arms.forEach((a, i) => {
+    const side = i ? 1 : -1;
+    a.rotation.z = side * (fly ? 2.2 : wave && i ? 2.3 + Math.sin(t * 14) * .5 : dance ? 1.4 + Math.sin(t * 9 + i * 3.14) * .9 : Math.sin(t * 3 + i * 3) * .15);
+  });
+  if (dance) { c.g.rotation.z += Math.sin(t * 9) * .22; c.sqv += Math.sin(t * 18) * 3 * dt; }
+  if (c.act === 'spin') c.g.rotation.y = (t * 7) % 6.283;
+  if (c.act === 'sleep') { c.next = Math.max(c.next, .5); c.body.scale.y *= .9 + Math.sin(t * 2.5) * .05; for (let i = 0; i < 2; i++) { c.eyes[i].visible = false; c.lids[i].visible = true; } }
+  if (world === 'forest') c.g.position.y = c.y - (c.hide > 0 ? Math.min(1, c.hide * 4, (1.3 - c.hide) * 4) * c.r * 1.9 : 0);
+  if (world === 'haunted') {
+    const ghost = c.hide > 0;
+    if (ghost !== c.ghost) { c.ghost = ghost; c.g.traverse(o => { if (o.material) { if (o.material.userData.o === undefined) { o.material = o.material.clone(); o.material.userData.o = o.material.opacity; if (o.parent && o.material.color) c.mat2 = 1; } o.material.transparent = ghost || o.material.userData.o < 1; o.material.opacity = ghost ? .14 : o.material.userData.o; o.material.needsUpdate = true; } }); }
+    if (ghost) c.g.position.y = c.y + .5;
+  }
+}
 function stepCritter(c, dt) {
   c.t += dt; c.safe -= dt;
+  if (c.type === 'boss') bossMove(c, dt);
   const flying = c.y > 0 || c.vy > 0;
   if (flying) {
     c.vy -= 24 * dt; c.y += c.vy * dt;
@@ -319,10 +421,10 @@ function stepCritter(c, dt) {
       if (v > 9) { ring(V(c.x, 0, c.z), '#ffffff', c.r * 2, .35); play('thud', rand(1.5, 1.9), .25); }
     }
   } else {
-    c.vx *= Math.pow(.15, dt); c.vz *= Math.pow(.15, dt);
+    const grip = world === 'snow' ? .8 : .15; c.vx *= Math.pow(grip, dt); c.vz *= Math.pow(grip, dt);
     if ((c.next -= dt) < 0) {                       // hop
-      c.next = rand(.8, 2.8); c.vy = rand(3.5, 6); c.sqv += 3.5;
-      const a = rand(0, 6.28), s = rand(.8, 2.4); c.vx = Math.cos(a) * s; c.vz = Math.sin(a) * s;
+      c.next = rand(.8, 2.8) / rules.speed; c.vy = rand(3.5, 6); c.sqv += 3.5;
+      const a = rand(0, 6.28), s = rand(.8, 2.4) * rules.speed; c.vx = Math.cos(a) * s; c.vz = Math.sin(a) * s;
     }
   }
   c.x += c.vx * dt; c.z += c.vz * dt;
@@ -350,6 +452,7 @@ function stepCritter(c, dt) {
     c.eyes[i].scale.set(scared ? 1.3 : 1, blink ? .1 : scared ? 1.3 : 1, 1);
   }
   c.mouthO.visible = scared || flying && c.vy < -6;
+  live(c, dt);
   c.shadow.position.set(c.x, .02, c.z);
   c.shadow.scale.setScalar(c.r * 3.2 * (1 / (1 + c.y * .2)));
   if (c.type === 'bomb') {
@@ -378,13 +481,15 @@ function say(pos, text, big) {
 function hud() {
   $('n').textContent = count;
   hooks.hud();
+  if (rules.zen) {
   $('fill').style.width = stress + '%';
   $('fill').style.background = stress > 33 ? '#B52F55' : '#1F6F60';
   $('pct').textContent = Math.round(stress) + '%';
   $('mood').textContent = 'stress level: ' + (stress > 75 ? 'very high' : stress > 50 ? 'high' : stress > 25 ? 'melting' : stress > 0 ? 'almost zen' : 'totally calm');
-  const b = $('mega'); b.querySelector('i').style.width = mega + '%';
+  }
+  const b = $('mega'); b.style.setProperty('--p', mega);
   b.classList.toggle('ready', mega >= 100);
-  b.querySelector('span').textContent = mega >= 100 ? 'MEGA SMASH!' : 'mega smash';
+  b.querySelector('span').textContent = mega >= 100 ? 'SMASH!' : Math.round(mega) + '%';
 }
 
 function burst(c, power = 1) {
@@ -397,8 +502,13 @@ function burst(c, power = 1) {
   play('thud', rand(.9, 1.2), .9);
 }
 function explode(c) {
-  const p = V(c.x, c.r * .7, c.z), r = c.r, gold = c.type === 'gold', big = c.type === 'big', bomb = c.type === 'bomb', pw = c.power || 1;
+  const p = V(c.x, c.r * .7, c.z), r = c.r, gold = c.type === 'gold', big = c.type === 'big' || c.type === 'boss', bomb = c.type === 'bomb', pw = c.power || 1;
   const col = c.color;
+  if (c.type === 'spike' && !c.silent) {
+    for (let i = 0; i < 40; i++) { const a = rand(0, 6.283); drops.add(p, V(Math.cos(a) * rand(2, 8), rand(2, 9), Math.sin(a) * rand(2, 8)), rand(.06, .13), '#3A2233', 3); }
+    splat(c.x, c.z, r, '#3A2233'); ring(p, '#E8203F', 5); shake = .5; flash(.4); play('boom', 1.5, .7); play('bonk', .5, 1);
+    combo = 0; say(V(c.x, 2.5, c.z), 'ouch! grumpy', true); navigator.vibrate?.([40, 30, 60]); hooks.grump(); return;
+  }
   splat(c.x, c.z, r * (big ? 1.5 : 1.05), col);
   const out = (s0, s1, u0, u1) => { const a = rand(0, 6.283), s = rand(s0, s1) * pw; return V(Math.cos(a) * s, rand(u0, u1), Math.sin(a) * s); };
   for (let i = 0; i < (big ? 130 : 65); i++) drops.add(p, out(1.5, 9, 2, 11), rand(.05, .15) * (big ? 1.3 : 1), Math.random() < .12 ? '#ffffff' : col, 3);
@@ -415,7 +525,7 @@ function explode(c) {
   const now = performance.now(); combo = now - lastHit < 1100 ? combo + 1 : 1; lastHit = now;
   play('pop', 1 + Math.min(combo, 14) * .08, .55);
   count += gold ? 5 : 1;
-  hooks.pop({ type: c.type, combo, pos: screen(V(c.x, c.r, c.z)) });
+  hooks.pop({ type: c.type === 'spike' ? 'normal' : c.type, combo, pos: screen(V(c.x, c.r, c.z)) });
   if (combo > 2) say(V(c.x, 2.4, c.z), `combo x${combo}`, combo % 5 === 0);
   else say(V(c.x, 1.8, c.z), pick(['squish!', 'splat!', 'plop!', 'boop!', 'sploosh!']));
   if (combo % 10 === 0) { play('up', 1, .8); rain(90); }
@@ -423,7 +533,7 @@ function explode(c) {
 
   if (gold) { say(V(c.x, 3, c.z), 'golden! +5', true); play('win', 1.2, .8); slow = .5; mega = Math.min(100, mega + 25); }
   if (big) { say(V(c.x, 3, c.z), 'KA-SPLOOSH!', true); play('sub', 1, .9); slow = .45; flash(.55);
-    for (let i = 0; i < 4; i++) spawn('mini', c.x, c.z, .45); }
+    if (c.type === 'big') for (let i = 0; i < 4; i++) spawn('mini', c.x, c.z, .45); }
   if (bomb) {
     play('boom', 1, .9); play('sub', 1.1, .8); flash(.7); say(V(c.x, 3, c.z), 'boom!', true); slow = .55;
     ring(p, '#FFB300', 8, .6);
@@ -433,7 +543,7 @@ function explode(c) {
       else { o.vy = 6; o.vx = (o.x - c.x) / d * 3; o.vz = (o.z - c.z) / d * 3; }
     }
   }
-  const before = stress; stress = Math.max(0, stress - (gold ? 6 : 2)); mega = Math.min(100, mega + 5 + load.charge * 2);
+  const before = stress; if (rules.zen) stress = Math.max(0, stress - (gold ? 6 : 2)); mega = Math.min(100, mega + 5 + load.charge * 2);
   if (before > 0 && stress === 0) { play('win', 1, 1); rain(350); say(V(0, 3, 0), 'ahh... so calm', true); }
   hud();
 }
@@ -445,15 +555,41 @@ function extraFx(p, out, big) {
   if (load.fx === 'galaxy') { for (let i = 0; i < 34 * n; i++) stars.add(p, out(2, 9, 3, 12), rand(.14, .34), pick(['#FFD84A', '#A98BFF', '#6FC3FF', '#FF7FA6']), rand(.9, 1.7)); ring(p, '#A98BFF', 7, .7); }
 }
 function damage(c, n = 1) {
-  if (c.dead || c.safe > 0 || !critters.includes(c)) return;
-  c.hp -= n;
+  if (c.dead || c.safe > 0 || c.hide > 0 || !critters.includes(c)) return;
+  if (c.type === 'boss') return hurtBoss(c, n);
+  if (c.ice) {
+    c.ice.parent.remove(c.ice); c.ice.geometry.dispose(); c.ice = null;
+    for (let i = 0; i < 26; i++) { const a = rand(0, 6.28); chunks.add(V(c.x, 1, c.z), V(Math.cos(a) * rand(2, 7), rand(3, 9), Math.sin(a) * rand(2, 7)), rand(.08, .2), pick(['#CDEEFF', '#FFFFFF', '#9FDcFF']), 1.4); }
+    play('pan', 1.8, .8); n = 1;
+  }
+  c.hp -= n; c.act = 'idle';
   if (c.hp <= 0) return burst(c);
   c.safe = .18; c.sq = -.55; c.sqv = -2; hitstop = .06; shake = .22;
   for (let i = 0; i < 24; i++) { const a = rand(0, 6.28); drops.add(V(c.x, 1, c.z), V(Math.cos(a) * rand(2, 6), rand(2, 7), Math.sin(a) * rand(2, 6)), rand(.05, .11), c.color, 3); }
   for (let i = 0; i < 5; i++) stars.add(V(c.x, 2.2, c.z), V(rand(-3, 3), rand(2, 5), rand(-3, 3)), .18, '#FFD84A', .8);
   splat(c.x, c.z, c.r * .6, c.color);
   play(pick(['slime2', 'slime3']), .8, .9); play('bonk', .9, .5);
-  say(V(c.x, 2.8, c.z), c.hp === 2 ? 'again!' : 'one more!');
+  say(V(c.x, 2.8, c.z), c.type !== 'big' ? 'cracked!' : c.hp === 2 ? 'again!' : 'one more!');
+}
+function hurtBoss(c, n) {
+  if (c.tele > 0) { c.tele = 0; c.stun = 1.8; n *= 3; say(V(c.x, 4.5, c.z), 'interrupted! x3', true); play('up', 1.4, .8); slow = .35; }
+  else if (c.stun > 0) n *= 2;
+  c.hp -= n; c.safe = .14; c.sq = -.4; c.sqv = -3; hitstop = .05; shake = Math.max(shake, .3);
+  const p = V(c.x, 2.4, c.z);
+  for (let i = 0; i < 30; i++) { const a = rand(0, 6.283); drops.add(p, V(Math.cos(a) * rand(3, 9), rand(3, 10), Math.sin(a) * rand(3, 9)), rand(.07, .16), c.color, 3); }
+  for (let i = 0; i < 6; i++) stars.add(p, V(rand(-5, 5), rand(3, 8), rand(-3, 5)), rand(.15, .3), '#FFD84A', .9);
+  splat(c.x + rand(-2, 2), c.z + rand(-2, 2), .7, c.color); glow(p, '#ffffff', 4);
+  play(pick(['slime2', 'slime3']), rand(.7, .9), 1); play('punch', .8, .7); say(V(c.x + rand(-1, 1), 3.6, c.z), `-${n}`);
+  hooks.boss(Math.max(0, c.hp) / rules.boss.hp);
+  if (c.hp <= 0) {
+    c.dead = 1.1; slow = 1.6; flash(.8); play('sub', .7, 1);
+    for (let i = 0; i < 9; i++) later(i * .11, () => {
+      const q = V(c.x + rand(-2, 2), rand(.5, 3), c.z + rand(-2, 2)), col = pick(COLORS);
+      for (let k = 0; k < 40; k++) { const a = rand(0, 6.283); drops.add(q, V(Math.cos(a) * rand(2, 10), rand(3, 12), Math.sin(a) * rand(2, 10)), rand(.06, .18), col, 3); }
+      splat(q.x, q.z, rand(1, 1.8), col); ring(q, col, 5); glow(q, col, 6); shake = .6; play(pick(['slime1', 'slime2', 'boom']), rand(.8, 1.2), .8);
+    });
+    rain(400); hooks.bossDown();
+  }
 }
 function rain(n) { for (let i = 0; i < n; i++) confetti.add(V(rand(-AW / 2, AW / 2), rand(5, 11), rand(-AD / 2, AD / 2)), V(rand(-1, 1), rand(-1, 2), rand(-1, 1)), rand(.09, .15), pick(COLORS), rand(2, 4)); }
 
@@ -559,7 +695,7 @@ function megaSmash() {
   later(TOOLS.anvil.dur, () => {
     flash(.85); shake = 1; punch = .12; play('boom', .7, 1); play('sub', .8, 1);
     ring(V(), '#FFB300', AD, .8); ring(V(), '#FF4F81', AD * .7, .6);
-    [...critters].forEach((c, i) => later(.05 + i * .06, () => { c.safe = 0; damage(c, 9); }));
+    [...critters].forEach((c, i) => later(.05 + i * .06, () => { c.safe = 0; c.hide = 0; if (c.type === 'spike') { c.type = 'normal'; } damage(c, c.type === 'boss' ? 12 : 9); }));
     rain(250);
   });
 }
@@ -583,12 +719,12 @@ function target(e) {
 }
 function attack() {
   const now = performance.now() / 1000;
-  if (mode !== 'play' || !aim || now < coolUntil) return;
+  if (mode !== 'play' || paused || !aim || now < coolUntil) return;
   coolUntil = now + (TOOLS[tool].cool || .09); lastSwing = now;
   swing(aim);
 }
 cv.addEventListener('pointerdown', e => { e.preventDefault(); audio(); cv.setPointerCapture(e.pointerId); holding = true; aim = target(e);
-  if (mode !== 'play') { for (const c of critters) if (aim && Math.hypot(c.x - aim.x, c.z - aim.z) < c.r * 1.4) { c.vy = 7; c.sqv = -7; play('pop', rand(1.1, 1.5), .5); } holding = false; return; }
+  if (mode !== 'play' || paused) { for (const c of critters) if (aim && Math.hypot(c.x - aim.x, c.z - aim.z) < c.r * 1.4) { c.vy = 7; c.sqv = -7; play('pop', rand(1.1, 1.5), .5); } holding = false; return; }
   attack(); });
 cv.addEventListener('pointermove', e => { if (holding || e.pointerType === 'mouse') aim = target(e); });
 const release = e => { holding = false; if (e.pointerType !== 'mouse') aim = null; };
@@ -599,21 +735,27 @@ $('mega').onclick = () => { audio(); if (mega >= 100) megaSmash(); else say(V(0,
 $('wipe').onclick = () => { audio(); clearFloor(); play('up', .9, .5); flash(.5); };
 
 export function applyTheme() {
-  const t = THEMES[load.theme];
-  scene.background.set(t.bg);
-  document.documentElement.style.setProperty('--paper', t.bg);
-  document.querySelector('meta[name=theme-color]').content = t.bg;
-  buildArena(); clearFloor();
+  buildArena(); clearFloor(); dress();
 }
 export function setMode(m) {
   mode = m; holding = false; aim = null;
   resize();
 }
-export function newRound() {
+export function leaveWorld() {
+  if (!world) return;
+  for (const c of [...critters]) removeCritter(c);
+  world = null; rules = { zen: true, speed: 1, bomb: .08, gold: .06, spike: 0, boss: null }; timers.length = 0;
+  applyTheme(); hud(); for (let i = 0; i < 6; i++) spawn('normal');
+}
+export function newRound(r) {
+  rules = { zen: false, speed: 1, bomb: .08, gold: .06, spike: 0, boss: null, ...r }; paused = false; shake = 0; hitstop = 0;
+  const moved = (rules.world || null) !== world; world = rules.world || null;
   for (const c of [...critters]) removeCritter(c);
   timers.length = 0; count = 0; stress = 100; combo = 0; mega = 0; slow = 0;
+  if (moved) { applyTheme(); resize(); }
   clearFloor(); hud();
-  for (let i = 0; i < 6; i++) spawn('normal');
+  for (let i = 0; i < (rules.boss ? 2 : 6); i++) spawn('normal');
+  if (rules.boss) spawn('boss', 0, -1);
 }
 export const state = () => ({ count, stress });
 
@@ -662,11 +804,11 @@ function resize() {
   const freeH = Math.max(200, h - top - bottom);
   const ratio = w / freeH, wide = ratio > 1.2;
   const nw = wide ? clamp(8 * ratio * .85, 9, 15) : 6.8;
-  const nad = wide ? 8 : clamp(nw / ratio * 1.15, 7, 12);
-  if (Math.abs(nw - AW) > .2 || Math.abs(nad - AD) > .2 || !floor) { AW = nw; AD = nad; buildArena(); }
+  const nad = wide ? 8 : clamp(nw / ratio * 1.02, 7, 11);
+  if (Math.abs(nw - AW) > .2 || Math.abs(nad - AD) > .2 || !floor) { AW = nw; AD = nad; buildArena(); dress(); }
   const dir = V(0, 1, .68).normalize();
   const corners = [];
-  for (const x of [-1, 1]) for (const z of [-1, 1]) corners.push(V(x * (AW / 2 + .8), .2, z * (AD / 2 + .8)));
+  for (const x of [-1, 1]) for (const z of [-1, 1]) corners.push(V(x * (AW / 2 + .8), .2, z * (AD / 2 + .8) - (z < 0 && world ? 1.6 : 0)));
   camLook.set(0, 0, 0);
   let dist = 8;
   for (; dist < 90; dist += .25) {
@@ -695,17 +837,19 @@ let prev = performance.now(), spawnT = 0, painted = 0;
 function frame(now) {
   const real = Math.min(.033, (now - prev) / 1000); prev = now;
   let dt = real;
+  if (mode === 'play' && !paused) hooks.tick(real);
   if (hitstop > 0) { hitstop -= real; dt *= .08; }
   else if (slow > 0) { slow -= real; dt *= .4; }
   for (let i = timers.length - 1; i >= 0; i--) if ((timers[i].t -= real) <= 0) timers.splice(i, 1)[0].fn();
   if (holding && now / 1000 - lastSwing > (tool === 'anvil' ? .55 : .17)) attack();
   for (let i = swings.length - 1; i >= 0; i--) if (!stepSwing(swings[i], real)) swings.splice(i, 1);
   for (const c of [...critters]) {
-    if (c.dead) { if ((c.dead -= real) <= 0) { explode(c); removeCritter(c); } }
+    if (c.dead) { if (c.type === 'boss') { c.g.scale.setScalar(c.r * (1 + Math.sin(c.dead * 60) * .08 + (1.1 - c.dead) * .35)); if ((c.dead -= real) <= 0) { explode(c); removeCritter(c); } } else if ((c.dead -= real) <= 0) { explode(c); removeCritter(c); } }
     else stepCritter(c, dt);
   }
-  if ((spawnT -= real) <= 0 && critters.length < wanted()) { spawn(); spawnT = critters.length < wanted() - 3 ? .08 : .35; }
+  if ((spawnT -= real) <= 0 && critters.length < (rules.boss ? 5 : wanted())) { spawn(); spawnT = critters.length < wanted() - 3 ? .08 : .35; }
   for (const p of POOLS) p.step(dt);
+  sky?.userData.step(real);
   for (let i = fx.length - 1; i >= 0; i--) { const f = fx[i]; f.t += dt; if (f.t >= f.dur) { f.end(); fx.splice(i, 1); } else f.run(f.t / f.dur); }
   if (paintDirty && now - painted > 50) { floor.material.map.needsUpdate = true; paintDirty = false; painted = now; }
   shake *= Math.pow(.004, real); punch *= Math.pow(.01, real);
@@ -721,4 +865,4 @@ export function start() {
   for (let i = 0; i < 6; i++) spawn('normal');
   renderer.setAnimationLoop(frame);
 }
-window.game = { critters, camera, set mega(v) { mega = v; hud(); } };
+window.game = { get world() { return world; }, critters, camera, set mega(v) { mega = v; hud(); } };

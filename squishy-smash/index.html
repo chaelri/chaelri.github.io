@@ -76,8 +76,6 @@ body .hud{transition:transform .4s cubic-bezier(.2,1.4,.4,1)}
 .logo span+span{color:var(--primary);font-size:100px}
 @keyframes hop{0%,70%,100%{transform:none}78%{transform:translateY(-16px) scale(.92,1.12)}86%{transform:translateY(0) scale(1.14,.86)}93%{transform:scale(.97,1.03)}}
 .stack{display:flex;flex-direction:column;gap:16px;margin-top:auto}
-.big{height:72px;font-size:38px;background:var(--primary);color:#fff;box-shadow:0 8px 0 var(--ink)}
-.big:active{transform:translateY(8px);box-shadow:none}
 .three{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .three button{height:72px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;border-radius:21px;box-shadow:0 4px 0 var(--ink);position:relative}
 .dot{position:absolute;top:8px;right:16px;width:13px;height:13px;border-radius:50%;background:var(--primary);display:none}
@@ -118,22 +116,42 @@ body .hud{transition:transform .4s cubic-bezier(.2,1.4,.4,1)}
 #curtain .track i{background:#FFD166;width:0}
 @media(min-width:720px){.list{grid-template-columns:repeat(3,1fr)}.list.rows{grid-template-columns:1fr}}
 @media(max-height:740px){.logo{font-size:38px;margin-top:8px}.logo span+span{font-size:62px}}
-@media(min-width:1024px){.big{height:56px;font-size:24px}.three button{height:56px}.tabs button,.item button{height:36px}.icon{width:40px}}
+@media(min-width:1024px){.three button{height:56px}.tabs button,.item button{height:36px}.icon{width:40px}}
+.three{grid-template-columns:repeat(4,1fr)}
+.duo{display:grid;grid-template-columns:1.618fr 1fr;gap:16px}
+
+.rank{display:flex;justify-content:space-between;font-size:15px;font-weight:600}
+.list.map{grid-template-columns:repeat(4,1fr);gap:16px 8px;padding-top:8px}
+.stage{height:80px;border-radius:21px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:24px;box-shadow:0 4px 0 var(--ink);padding:0}
+.stage small{font-size:15px;color:#8A5A00;letter-spacing:.1em;line-height:1}
+.stage.boss{background:var(--primary);color:#fff}
+.stage.boss small{color:#FFE38A}
+.stage.next{background:var(--shape);color:var(--ink);animation:pulse .8s infinite alternate}
+.stage.next small{color:var(--ink)}
+.stage:disabled{opacity:.4;box-shadow:none;cursor:default}
+.stars{display:flex;justify-content:center;gap:8px;font-size:62px;line-height:1;color:#E5D3DC}
+.stars i{font-style:normal}.stars i.on{color:#E9A100}
+#count{position:fixed;inset:0;display:none;place-content:center;z-index:8;font-size:100px;font-weight:600;color:var(--primary);-webkit-text-stroke:8px #fff;paint-order:stroke fill;pointer-events:none;text-align:center}
+body.dark #top header,body.dark .label,body.dark #menu .topline,body.dark .rank{color:#fff}
+body.dark .logo,body.dark .logo span+span{color:#FFD166}
+#top{padding-bottom:24px;background:linear-gradient(var(--sky,#FFF1E6) 70%,transparent)}
+.playing #top .icon{color:var(--ink)}
+.list.map h3{grid-column:1/-1;background:var(--w);color:var(--t);border-radius:21px;padding:16px;font-size:24px;line-height:1.2;font-weight:600;margin-top:8px}
+.list.map h3 span{display:block;font-size:15px;font-weight:400}
 </style>
+<link rel="stylesheet" href="ui.css">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
 <body>
 <canvas id="c" aria-label="Tap the jelly critters to squish them"></canvas>
 <div id="flash"></div>
 <div class="hud" id="top">
- <header class="bar topline"><button class="icon" id="home" aria-label="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg></button><div class="wallet"><i class="coin"></i><span class="coins">0</span></div><div id="score"><b id="n">0</b>squished</div></header>
+ <header class="bar topline"><div class="tl"><button class="icon" id="home" aria-label="Home" data-ic="home"></button><button class="icon" id="snd" aria-label="Sound" data-ic="sound"></button><button class="icon" id="wipe" aria-label="Wipe the mess" data-ic="sponge"></button></div><div class="wallet"><i class="coin"></i><span class="coins">0</span></div><div id="score"><b id="n">0</b>squished</div></header>
  <div class="label"><span id="mood">stress level: very high</span><span id="pct">100%</span></div>
  <div class="track"><i id="fill"></i></div>
 </div>
 <div class="hud" id="bottom">
- <button id="mega"><i></i><span>mega smash</span></button>
- <div class="row" id="tools"></div>
- <div class="small"><button id="snd">sound on</button><button id="wipe">wipe the mess</button></div>
+ <div class="dock"><div class="row" id="tools"></div><button id="mega" aria-label="Mega smash"></button></div>
 </div>
 <section class="scr on" id="menu">
  <div>
@@ -141,26 +159,39 @@ body .hud{transition:transform .4s cubic-bezier(.2,1.4,.4,1)}
   <h1 class="logo" id="logo" aria-label="squishy smash"><span>squishy</span><span>smash</span></h1>
  </div>
  <div class="stack">
-  <button class="big" id="play">play</button>
+  <div class="rank"><span id="rank">rookie</span><span id="totalStars"></span></div>
+  <div class="duo"><button class="cta" id="play"><span data-ic="play"></span><span id="playN">stage 1</span></button><button class="cta zen" id="zen"><span data-ic="zen"></span><span>zen</span></button></div>
   <div class="three">
-   <button id="openShop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h16l-1.5 11h-13zM8 9a4 4 0 018 0"/></svg>shop</button>
-   <button id="openGoals"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>goals<i class="dot" id="goalDot"></i></button>
-   <button id="openGift"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7C7 7 7 2 12 7c5-5 5 0 0 0"/></svg>daily gift<i class="dot" id="giftDot"></i></button>
+   <button id="openShop"><span class="slot" data-ic="shop"></span>shop</button>
+   <button id="openGoals"><span class="slot" data-ic="goals"></span>goals<i class="dot" id="goalDot"></i></button>
+   <button id="openGift"><span class="slot" data-ic="gift"></span>gift<i class="dot" id="giftDot"></i></button>
+   <button id="openTrophies"><span class="slot" data-ic="trophy"></span>trophies</button>
   </div>
  </div>
 </section>
 <section class="scr sheet" id="shop">
- <div class="topline"><button class="icon back" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg></button><h2>shop</h2><div class="wallet"><i class="coin"></i><span class="coins">0</span></div></div>
+ <div class="topline"><button class="icon back" aria-label="Back" data-ic="home"></button><h2>shop</h2><div class="wallet"><i class="coin"></i><span class="coins">0</span></div></div>
  <div class="tabs" id="tabs"></div>
  <div class="list" id="items"></div>
 </section>
 <section class="scr sheet" id="goals">
- <div class="topline"><button class="icon back" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg></button><h2>goals</h2><div class="wallet"><i class="coin"></i><span class="coins">0</span></div></div>
+ <div class="topline"><button class="icon back" aria-label="Back" data-ic="home"></button><h2>goals</h2><div class="wallet"><i class="coin"></i><span class="coins">0</span></div></div>
  <div class="tabs"></div>
  <div class="list rows" id="goalList"></div>
 </section>
+<section class="scr sheet" id="map">
+ <div class="topline"><button class="icon back" aria-label="Back" data-ic="home"></button><h2>stages</h2><div class="wallet"><i class="coin"></i><span class="coins">0</span></div></div>
+ <div class="tabs"></div>
+ <div class="list map" id="stageList"></div>
+</section>
+<section class="scr sheet" id="trophies">
+ <div class="topline"><button class="icon back" aria-label="Back" data-ic="home"></button><h2>trophies</h2><div class="wallet"><i class="coin"></i><span class="coins">0</span></div></div>
+ <div class="tabs"></div>
+ <div class="list rows" id="trophyList"></div>
+</section>
 <div id="modal"><div id="card" role="dialog" aria-modal="true"></div></div>
-<div id="curtain"><strong>squishy</strong><div class="track"><i id="cbar"></i></div></div>
+<div id="count"></div>
+<div id="curtain"><div id="mascot"></div><strong>squishy</strong><div class="track"><i id="cbar"></i></div></div>
 <div id="err">This game needs 3D graphics, which did not load.<br>Check your connection and reload.</div>
 <script type="module" src="meta.js"></script>
 <script>addEventListener('error',e=>{if(e.target.tagName==='SCRIPT'||/three/.test(e.message||''))document.getElementById('err').style.display='grid'},true)</script>
