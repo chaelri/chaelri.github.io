@@ -75,10 +75,10 @@ function teamRender(){
     b.classList.toggle('on',active);
     b.setAttribute('aria-pressed',active);
     b.disabled=m.hp<=0;
-    const health=Math.max(0,m.hp/m.max*92);
+    const health=Math.max(0,m.hp/m.max*100),sw=Math.min(100,100*m.guard/m.max);
     b.querySelector('i').style.width=health+'%';
     const guard=b.querySelector('em');
-    guard.style.left=health+'%';guard.style.width=92*m.guard/m.max+'%';
+    guard.style.left=Math.min(health,100-sw)+'%';guard.style.width=sw+'%';
   }
   const locked=solLocked();
   skillEl.querySelector('[data-support=flag]').disabled=locked||SOL.rally>0;

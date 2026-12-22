@@ -204,14 +204,14 @@ function showCombo(){const c=$('combo');if(P.combo<3){c.style.opacity=0;return}c
 // player HP bar: fill drops at once, a white chunk shows what was lost and drains after a beat, the bar shakes
 let hpGhost=100,hpGhostWait=0;
 function renderHp(){
-  const scale=typeof TEAM!=='undefined'&&TEAM.enabled?92:100;
-  const fill=P.hp/P.max*scale;
-  const guard=typeof TEAM==='undefined'?0:teamShield();
+  const fill=P.hp/P.max*100; // the full bar is max hp, always
+  const guard=typeof TEAM==='undefined'?0:teamShield(),sw=Math.min(100,guard/P.max*100);
   $('hpFill').style.width=fill+'%';
-  $('hpShield').style.left=fill+'%';$('hpShield').style.width=guard/P.max*scale+'%';
+  /* sol's shield is extra health on top: it fills the missing part first, and whatever does not fit folds back over the red from the right end */
+  $('hpShield').style.left=Math.min(fill,100-sw)+'%';$('hpShield').style.width=sw+'%';
   $('hpBar').style.setProperty('--hpn',Math.max(3,Math.round(P.max/20)));
-  $('hpGhost').style.width=Math.max(fill,hpGhost/P.max*scale)+'%';
-  $('hpT').textContent=Math.ceil(P.hp);$('hpMax').textContent='/ '+P.max;
+  $('hpGhost').style.width=Math.max(fill,hpGhost/P.max*100)+'%';
+  $('hpT').textContent=Math.ceil(P.hp)+(guard>=1?' +'+Math.ceil(guard):'');$('hpMax').textContent='/ '+P.max;
   $('hpFill').classList.toggle('low',P.hp<P.max*.3);
 }
 function hurtPlayer(dmg,fx_,fz,el,noStatus){
