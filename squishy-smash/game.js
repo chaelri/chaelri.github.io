@@ -70,9 +70,28 @@ const glowTex = radial('rgba(255,255,255,1)', 'rgba(255,255,255,0)');
 
 /* ---------- arena: tray + paintable floor ---------- */
 let AW = 8, AD = 12;                       // arena width and depth
-let paint, pctx, floor, tray, paintDirty = false, PX = 1;
+let paint, pctx, floor, tray, paintDirty = false, PX = 1, slots = [];
+function buildSlots() {
+  slots = [];
+  const cols = Math.max(3, Math.round(AW / 2.25));
+  const rows = Math.max(4, Math.round(AD / 2.25));
+  const padX = Math.max(1.05, AW / (cols + 1) * .65);
+  const padZ = Math.max(1.05, AD / (rows + 1) * .65);
+  const uw = AW - padX * 2, ud = AD - padZ * 2;
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    slots.push({
+      x: cols > 1 ? -uw / 2 + c * (uw / (cols - 1)) : 0,
+      z: rows > 1 ? -ud / 2 + r * (ud / (rows - 1)) : 0,
+    });
+  }
+}
+function freeSlots(exclude) {
+  const used = new Set(critters.filter(c => c !== exclude && !c.dead && c.slot >= 0).map(c => c.slot));
+  return slots.map((_, i) => i).filter(i => !used.has(i));
+}
 function buildArena() {
   if (floor) { scene.remove(floor, tray); floor.geometry.dispose(); floor.material.map.dispose(); floor.material.dispose(); }
+  buildSlots();
   const fw = AW + 1, fd = AD + 1;
   PX = 1024 / Math.max(fw, fd);
   const old = paint;
@@ -98,6 +117,21 @@ function clearFloor(a = 1) {
   pctx.fillStyle = look().tile;
   for (let y = 0; y < paint.height; y += PX) for (let x = 0; x < paint.width; x += PX)
     if ((x / PX + y / PX) % 2 < 1) pctx.fillRect(x, y, PX, PX);
+  // visible slot pads so players can aim precisely at each position
+  if (slots.length) {
+    const r = .78 * PX;
+    for (const s of slots) {
+      const [cx, cy] = toPaint(s.x, s.z);
+      pctx.globalAlpha = a * .32;
+      pctx.fillStyle = look().rim;
+      pctx.beginPath(); pctx.arc(cx, cy, r, 0, 7); pctx.fill();
+      pctx.globalAlpha = a * .22;
+      pctx.strokeStyle = '#3A2233';
+      pctx.lineWidth = Math.max(2, PX * .04);
+      pctx.beginPath(); pctx.arc(cx, cy, r * .92, 0, 7); pctx.stroke();
+    }
+    pctx.globalAlpha = 1;
+  }
   paintDirty = true;
 }
 const toPaint = (x, z) => [(x + (AW + 1) / 2) * PX, (z + (AD + 1) / 2) * PX];
@@ -364,25 +398,41 @@ function spawn(forced, x, z, scale) {
     if (CAP[type] && critters.filter(c => c.type === type).length >= CAP[type]) type = 'normal';
   }
   const color = type === 'boss' ? rules.boss.color : TINT[type] || pick(COLORS);
-  const r = scale || (type === 'boss' ? 2.1 : type === 'big' ? 1.3 : type === 'runner' ? .52 : rand(.62, .82));
+  const r = scale || (type === 'boss' ? 2.1 : type === 'big' ? 1.3 : type === 'runner' ? .52 : rand(.62, .74));
+  let slot = -1;
   if (x === undefined) {
-    let i = 0;
-    do { x = rand(-AW / 2 + r, AW / 2 - r); z = rand(-AD / 2 + r, AD / 2 - r); }
-    while (i++ < 30 && critters.some(c => Math.hypot(c.x - x, c.z - z) < c.r + r + .3));
+    if (type !== 'boss' && slots.length) {
+      const open = freeSlots();
+      if (open.length) { slot = pick(open); x = slots[slot].x; z = slots[slot].z; }
+    }
+    if (x === undefined) {
+      let i = 0;
+      do { x = rand(-AW / 2 + r, AW / 2 - r); z = rand(-AD / 2 + r, AD / 2 - r); }
+      while (i++ < 30 && critters.some(c => Math.hypot(c.x - x, c.z - z) < c.r + r + .3));
+    }
+  } else if (type !== 'boss' && slots.length) {
+    const open = freeSlots();
+    if (open.length) slot = open.sort((a, b) => Math.hypot(slots[a].x - x, slots[a].z - z) - Math.hypot(slots[b].x - x, slots[b].z - z))[0];
   }
   const c0 = makeCritter(type, color);
-  const c = Object.assign(c0, { type, color, r, x, z, y: forced === 'mini' ? .5 : rand(3, 5), vx: rand(-.6, .6), vy: 0, vz: rand(-.6, .6),
+  const c = Object.assign(c0, { type, color, r, x, z, slot, homeX: slot >= 0 ? slots[slot].x : x, homeZ: slot >= 0 ? slots[slot].z : z,
+    y: forced === 'mini' ? .5 : rand(3, 5), vx: 0, vy: 0, vz: 0,
     sq: 0, sqv: 0, hp: type === 'boss' ? rules.boss.hp : type === 'big' ? 3 : c0.ice || type === 'ninja' ? 2 : 1, chill: 0, heal: rand(3, 5), act: 'idle', actT: rand(1, 4), trick: rand(2, 6), hide: 0, atk: 3.5, tele: 0, stun: 0, next: rand(.4, 2.5), blink: rand(1, 4), dead: 0, safe: forced === 'mini' ? .45 : 0, t: rand(0, 9) });
-  if (forced === 'mini') { c.vy = rand(5, 8); c.vx = rand(-3, 3); c.vz = rand(-3, 3); }
+  if (forced === 'mini') { c.vy = rand(5, 8); c.vx = rand(-2.5, 2.5); c.vz = rand(-2.5, 2.5); }
+  if (type === 'spike') {
+    const warn = new THREE.Mesh(new THREE.RingGeometry(.95, 1.18, 32), new THREE.MeshBasicMaterial({ color: '#E8203F', transparent: true, opacity: .75, side: THREE.DoubleSide, depthWrite: false }));
+    warn.rotation.x = -Math.PI / 2; warn.position.set(x, .04, z); scene.add(warn); c.warn = warn;
+  }
   c.g.scale.setScalar(r);
   critters.push(c);
 }
 function removeCritter(c) {
-  scene.remove(c.g, c.shadow); c.mat.dispose(); c.shadow.material.dispose();
+  scene.remove(c.g, c.shadow); if (c.warn) { scene.remove(c.warn); c.warn.geometry.dispose(); c.warn.material.dispose(); }
+  c.mat.dispose(); c.shadow.material.dispose();
   c.g.traverse(o => { if (o.geometry && o.geometry !== bodyGeo && o.geometry !== ball && o.geometry !== arc && o.geometry !== lidGeo) o.geometry.dispose(); });
   critters.splice(critters.indexOf(c), 1);
 }
-const wanted = () => rules.count || clamp(Math.round(AW * AD / 8.5), 7, 14);
+const wanted = () => rules.count || clamp(slots.length ? Math.round(slots.length * .62) : Math.round(AW * AD / 8.5), 6, Math.max(6, slots.length - 2));
 
 function bossMove(c, dt) {
   c.stun -= dt;
@@ -438,9 +488,11 @@ function stepCritter(c, dt) {
     return;
   }
   if (c.type === 'runner') {
-    if (aim && c.y <= 0) { const dx = c.x - aim.x, dz = c.z - aim.z, d = Math.hypot(dx, dz) || 1; if (d < 3.5) { c.vx += dx / d * 30 * dt; c.vz += dz / d * 30 * dt; } }
-    c.next = Math.min(c.next, .6);
-    if (Math.random() < dt * 12) drops.add(V(c.x, .3, c.z), V(-c.vx * .2, 1, -c.vz * .2), .05, '#ffffff', .4);
+    if (aim && c.y <= 0 && Math.hypot(c.x - aim.x, c.z - aim.z) < 2.2) {
+      const open = freeSlots(c);
+      if (open.length) { c.slot = pick(open); c.homeX = slots[c.slot].x; c.homeZ = slots[c.slot].z; c.vy = 5.5; c.sqv += 4; }
+    }
+    if (Math.random() < dt * 8) drops.add(V(c.x, .3, c.z), V(-c.vx * .2, 1, -c.vz * .2), .05, '#ffffff', .4);
   }
   if (c.type === 'healer' && (c.heal -= dt) < 0) {
     c.heal = 4.5;
@@ -461,19 +513,27 @@ function stepCritter(c, dt) {
     }
   } else {
     const grip = world === 'snow' ? .8 : .15; c.vx *= Math.pow(grip, dt); c.vz *= Math.pow(grip, dt);
-    if ((c.next -= dt) < 0) {                       // hop
-      c.next = rand(.8, 2.8) / rules.speed; c.vy = rand(3.5, 6); c.sqv += 3.5;
-      const a = rand(0, 6.28), s = rand(.8, 2.4) * rules.speed; c.vx = Math.cos(a) * s; c.vz = Math.sin(a) * s;
+    if ((c.next -= dt) < 0) {                       // lively in-slot hop (bosses still roam)
+      c.next = rand(.9, 2.6) / rules.speed; c.vy = rand(3.2, 5.2); c.sqv += 3.5;
+      if (c.type === 'boss') { const a = rand(0, 6.28), s = rand(.8, 2.4) * rules.speed; c.vx = Math.cos(a) * s; c.vz = Math.sin(a) * s; }
+      else if (c.type !== 'spike' && slots.length && Math.random() < (world === 'lava' ? .65 : .28)) {
+        const open = freeSlots(c);
+        if (open.length) { c.slot = pick(open); c.homeX = slots[c.slot].x; c.homeZ = slots[c.slot].z; }
+      }
     }
   }
-  c.x += c.vx * dt; c.z += c.vz * dt;
+  if (c.type !== 'boss' && c.slot >= 0) {
+    // crisp slot anchor so critters always settle cleanly onto their pad
+    const dx = c.homeX - c.x, dz = c.homeZ - c.z;
+    c.x += dx * Math.min(1, dt * 8);
+    c.z += dz * Math.min(1, dt * 8);
+  } else {
+    c.x += c.vx * dt; c.z += c.vz * dt;
+  }
   const mx = AW / 2 - c.r, mz = AD / 2 - c.r;
   if (Math.abs(c.x) > mx) { c.x = clamp(c.x, -mx, mx); c.vx *= -1; }
   if (Math.abs(c.z) > mz) { c.z = clamp(c.z, -mz, mz); c.vz *= -1; }
-  if (!flying) for (const o of critters) if (o !== c && !o.dead) {   // soft bumping
-    const dx = c.x - o.x, dz = c.z - o.z, d = Math.hypot(dx, dz), min = (c.r + o.r) * 1.05;
-    if (d > .001 && d < min) { const p = (min - d) * 6 * dt; c.x += dx / d * p; c.z += dz / d * p; c.sqv -= p * 2; }
-  }
+  if (c.warn) { c.warn.position.set(c.x, .04, c.z); c.warn.scale.setScalar(c.r * (1 + Math.sin(c.t * 8) * .06)); }
   // jelly spring
   c.sqv += (-260 * c.sq - 9 * c.sqv) * dt; c.sq += c.sqv * dt; c.sq = clamp(c.sq, -.6, .6);
   const breathe = Math.sin(c.t * 4) * .025;
@@ -661,7 +721,7 @@ const TOOLS = {
     const stick = part(h, new THREE.CapsuleGeometry(.19, 1.7, 8, 16), std('#FF7FA6'), 2.5, .26, 0); stick.rotation.z = Math.PI / 2;
     return g;
   }, pose(m, k) { m.rotation.z = -1.3 * (1 - k * k); m.position.y = .9 * (1 - k); }, pivot: 2.6 },
-  anvil: { radius: 1.15, dur: .26, cool: .5, sound: () => { play('boom', 1.15, .8); play('sub', 1.2, .9); }, build() {
+  anvil: { radius: 1.1, dur: .26, cool: .5, sound: () => { play('pan', 1.35, .95); play('punch', .75, .9); play('sub', .85, .95); later(.06, () => play('clink', 1.6, .65)); }, build() {
     const g = new THREE.Group(), h = new THREE.Group(); g.add(h);
     const iron = std('#6F6385', { metalness: .7, roughness: .3 });
     const box = (w, hh, d, y, x = 0) => part(h, new THREE.BoxGeometry(w, hh, d), iron, x, y, 0);
@@ -677,7 +737,7 @@ const TOOLS = {
     part(h, cyl(.63, .63, .18), std('#FFD166'), 1.3, .8, 0).rotation.z = Math.PI / 2;
     return g;
   }, pose(m, k) { m.rotation.z = -.5 * (1 - k); m.position.x += 0; m.position.y = 4.5 * (1 - k * k); }, pivot: 1.4 },
-  donut: { radius: 1.75, dur: .3, cool: .55, sound: () => { play('slime2', .6, 1); play('sub', 1.4, .7); play('up', 1.3, .5); }, build() {
+  donut: { radius: 1.55, dur: .3, cool: .55, sound: () => { play('thud', .9, .85); play('bubble', 1.15, .9); play('pop', 1.25, .75); later(.05, () => play('coin', 1.35, .5)); }, build() {
     const g = new THREE.Group(), h = new THREE.Group(); g.add(h);
     const flat = (geo, mat, y) => { const m = part(h, geo, mat, 0, y, 0); m.rotation.x = Math.PI / 2; return m; };
     flat(new THREE.TorusGeometry(1.15, .62, 24, 48), std('#E7A35A'), .62);
@@ -749,6 +809,8 @@ function stepPet(dt, now) {
 for (const t of Object.values(TOOLS)) t.proto = t.build();
 let tool = 'mallet', coolUntil = 0;
 export const setTool = n => tool = n;
+const aimRing = new THREE.Mesh(new THREE.RingGeometry(.84, 1, 40), new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: .55, side: THREE.DoubleSide, depthWrite: false }));
+aimRing.rotation.x = -Math.PI / 2; aimRing.visible = false; scene.add(aimRing);
 const swings = [];
 function swing(p, name = tool, scale = 1) {
   const T = TOOLS[name], root = new THREE.Group(), model = T.proto.clone(true), pivot = new THREE.Group();
@@ -787,8 +849,10 @@ function impact(s) {
   let hit = 0;
   for (const c of [...critters]) if (!c.dead && c.y < 2.5) {
     const d = Math.hypot(c.x - s.p.x, c.z - s.p.z);
-    if (d < R + c.r * .75) { damage(c, s.T === TOOLS.anvil || s.T === TOOLS.donut ? 3 : s.T === TOOLS.glove ? 2 : 1); hit++; }
-    else if (d < R + 3) { const f = 1 - (d - R) / 3; c.vy = Math.max(c.vy, 5 * f); c.vx += (c.x - s.p.x) / d * 3 * f; c.vz += (c.z - s.p.z) / d * 3 * f; c.sqv -= 4 * f; }
+    // tighter hitboxes: regular squishies need a clean hit, grumpy spike (-4s) needs a direct slot hit
+    const hitR = c.type === 'spike' ? R * .62 + c.r * .36 : R * .88 + c.r * .42;
+    if (d < hitR) { damage(c, s.T === TOOLS.anvil || s.T === TOOLS.donut ? 3 : s.T === TOOLS.glove ? 2 : 1); hit++; }
+    else if (d < R + 2.4 && c.type !== 'spike') { const f = 1 - (d - R) / 2.4; c.vy = Math.max(c.vy, 4.5 * f); c.sqv -= 3.5 * f; }
   }
   if (s.T.power === 'freeze') { chill(s.p, R + 3.2, 2.5); ring(s.p, '#8FDCFF', 7, .5); }
   if (s.T.power === 'chain') zap(s.p, hit ? 3 : 0);
@@ -970,6 +1034,17 @@ function frame(now) {
   stepPet(dt, now);
   for (let i = fx.length - 1; i >= 0; i--) { const f = fx[i]; f.t += dt; if (f.t >= f.dur) { f.end(); fx.splice(i, 1); } else f.run(f.t / f.dur); }
   if (paintDirty && now - painted > 50) { floor.material.map.needsUpdate = true; paintDirty = false; painted = now; }
+  if (mode === 'play' && aim && !paused) {
+    const R = TOOLS[tool].radius * (1 + load.power * .1);
+    const overSpike = critters.some(c => !c.dead && c.type === 'spike' && Math.hypot(c.x - aim.x, c.z - aim.z) < R * .62 + c.r * .36);
+    aimRing.visible = true;
+    aimRing.position.set(aim.x, .06, aim.z);
+    aimRing.scale.setScalar(Math.max(.55, R));
+    aimRing.material.color.set(overSpike ? '#E8203F' : '#FFFFFF');
+    aimRing.material.opacity = overSpike ? .9 : .55;
+  } else {
+    aimRing.visible = false;
+  }
   shake *= Math.pow(.004, real); punch *= Math.pow(.01, real);
   camera.position.copy(camBase).multiplyScalar(1 - punch);
   if (mode === 'menu') camera.position.x += Math.sin(now / 2600) * .35;
