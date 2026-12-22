@@ -464,6 +464,7 @@ function spawn(forced, x, z, scale) {
   if (type === 'spike') {
     const warn = new THREE.Mesh(new THREE.RingGeometry(.95, 1.18, 32), new THREE.MeshBasicMaterial({ color: '#E8203F', transparent: true, opacity: .75, side: THREE.DoubleSide, depthWrite: false }));
     warn.rotation.x = -Math.PI / 2; warn.position.set(x, .04, z); scene.add(warn); c.warn = warn;
+    c.life = rand(4.5, 6.5);
   }
   c.g.scale.setScalar(r);
   critters.push(c);
@@ -585,6 +586,18 @@ function stepCritter(c, dt) {
   if (Math.abs(c.x) > mx) { c.x = clamp(c.x, -mx, mx); c.vx *= -1; }
   if (Math.abs(c.z) > mz) { c.z = clamp(c.z, -mz, mz); c.vz *= -1; }
   if (c.warn) { c.warn.position.set(c.x, .04, c.z); c.warn.scale.setScalar(c.r * (1 + Math.sin(c.t * 8) * .06)); }
+  if (c.type === 'spike' && c.life !== undefined) {
+    c.life -= dt;
+    if (c.life < .5) {
+      const k = Math.max(.01, c.life / .5);
+      c.g.scale.setScalar(c.r * k);
+      if (c.warn) c.warn.material.opacity = .75 * k;
+    }
+    if (c.life <= 0) {
+      if (mode === 'play' && !paused) ring(V(c.x, 0, c.z), '#E8203F', c.r * 1.8, .3);
+      removeCritter(c); return;
+    }
+  }
   // jelly spring
   c.sqv += (-260 * c.sq - 9 * c.sqv) * dt; c.sq += c.sqv * dt; c.sq = clamp(c.sq, -.6, .6);
   const breathe = Math.sin(c.t * 4) * .025;
@@ -1084,7 +1097,8 @@ function frame(now) {
     if (c.dead) { if (c.type === 'boss') { c.g.scale.setScalar(c.r * (1 + Math.sin(c.dead * 60) * .08 + (1.1 - c.dead) * .35)); if ((c.dead -= real) <= 0) { explode(c); removeCritter(c); } } else if ((c.dead -= real) <= 0) { explode(c); removeCritter(c); } }
     else stepCritter(c, dt);
   }
-  if ((spawnT -= real) <= 0 && critters.length < (rules.boss ? 5 : wanted())) { spawn(); spawnT = critters.length < wanted() - 3 ? .08 : .35; }
+  const activeCount = critters.filter(c => c.type !== 'spike').length;
+  if ((spawnT -= real) <= 0 && activeCount < (rules.boss ? 5 : wanted())) { spawn(); spawnT = activeCount < wanted() - 3 ? .08 : .35; }
   for (const p of POOLS) p.step(dt);
   sky?.userData.step(real);
   if (!rules.zen && !paused && (fadeT -= real) < 0) { fadeT = 1.2; clearFloor(.16); }
