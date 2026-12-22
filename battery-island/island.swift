@@ -3907,13 +3907,19 @@ enum Whisper {
         return clean(text)
     }
     // Copy an in-progress AVAudioRecorder WAV file and patch its RIFF/data sizes so Whisper can read it while recording.
+    // macOS inserts a FLLR padding chunk before "data", so search for the real "data" marker instead of assuming offset 40.
     static func snapshotWav(_ src: String) -> String? {
-        guard let raw = try? Data(contentsOf: URL(fileURLWithPath: src)), raw.count > 44 else { return nil }
+        guard let raw = try? Data(contentsOf: URL(fileURLWithPath: src)), raw.count > 64 else { return nil }
+        let searchRange = 12..<min(raw.count, 8192)
+        guard let marker = raw.range(of: Data("data".utf8), in: searchRange), marker.upperBound + 4 <= raw.count else { return nil }
+        let pcmStart = marker.upperBound + 4
+        let pcmBytes = raw.count - pcmStart
+        guard pcmBytes >= 16000 else { return nil }   // wait for at least 0.5s of 16 kHz PCM16
         var data = raw
         let total = UInt32(data.count - 8).littleEndian
-        let body = UInt32(data.count - 44).littleEndian
+        let body = UInt32(pcmBytes).littleEndian
         withUnsafeBytes(of: total) { data.replaceSubrange(4..<8, with: $0) }
-        withUnsafeBytes(of: body) { data.replaceSubrange(40..<44, with: $0) }
+        withUnsafeBytes(of: body) { data.replaceSubrange(marker.upperBound..<pcmStart, with: $0) }
         let tmp = NSTemporaryDirectory() + "island-snap-\(UUID().uuidString).wav"
         guard (try? data.write(to: URL(fileURLWithPath: tmp))) != nil else { return nil }
         return tmp
@@ -3982,7 +3988,7 @@ final class VoiceRec: ObservableObject {
             self.levels.append(max(3, (db + 50) / 50 * 20))
             if self.levels.count > 120 { self.levels.removeFirst(self.levels.count - 120) }
             self.ticks += 1
-            if self.ticks % 16 == 0, !self.liveBusy, !self.cancelling, let snap = Whisper.snapshotWav(self.path) {
+            if self.ticks % 12 == 0, !self.liveBusy, !self.cancelling, let snap = Whisper.snapshotWav(self.path) {
                 self.liveBusy = true
                 Whisper.file(snap) { [weak self] text in
                     guard let self else { return }
@@ -4222,10 +4228,10 @@ struct RecStrip: View {
                         }
                         .frame(maxHeight: .infinity)
                     }
+                    Text(voice.state == .locked ? "Click ■ to send" : "← slide to cancel")
+                        .font(.system(size: 11, weight: .bold, design: .rounded))
+                        .foregroundStyle(voice.cancelling ? red : .white.opacity(0.6)).fixedSize()
                 }
-                Text(voice.state == .locked ? "Click ■ to send" : "← slide to cancel")
-                    .font(.system(size: 11, weight: .bold, design: .rounded))
-                    .foregroundStyle(voice.cancelling ? red : .white.opacity(0.6)).fixedSize()
             }
             if voice.state == .locked || voice.blocked {
                 Button("Cancel") { voice.cancel() }

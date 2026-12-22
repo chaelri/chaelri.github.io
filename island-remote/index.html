@@ -409,9 +409,9 @@ body.gemini{--o:#8AB4FF;background:#08080a}
 @keyframes recBlink{50%{opacity:.35}}
 .recWave{flex:1;min-width:0;height:24px;display:flex;align-items:center;justify-content:flex-end;gap:2px;overflow:hidden}
 .recWave i{flex:none;width:3px;border-radius:2px;background:rgba(255,255,255,.8)}
-.recLive{flex:1;min-width:0;display:none;font:13px/1.2 -apple-system,system-ui,sans-serif;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:rtl;text-align:left}
-.reply.hasLive .recWave{display:none}
-.reply.hasLive .recLive{display:block}
+.recLive{flex:1;min-width:0;display:none;font:13px/1.2 -apple-system,system-ui,sans-serif;color:#fff;white-space:nowrap;overflow:hidden;justify-content:flex-end}
+.reply.hasLive .recWave,.reply.hasLive .recHint{display:none}
+.reply.hasLive .recLive{display:flex}
 .recHint{font:700 12px ui-rounded,-apple-system,sans-serif;color:var(--t2);white-space:nowrap;flex:none}
 .reply.locked .recHint{display:none}
 .recX{display:none;height:26px;padding:0 10px;border-radius:8px;background:rgba(255,255,255,.14);font:700 12px ui-rounded,-apple-system,sans-serif;flex:none}
