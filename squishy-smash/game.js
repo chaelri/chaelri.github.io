@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { WORLDS, weather } from './worlds.js';
-import { makeSetting, biome, tick as tickSetting } from './roadmap.js?v=30';
+import { makeSetting, biome, tick as tickSetting } from './roadmap.js?v=32';
 
 const $ = id => document.getElementById(id);
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -409,7 +409,7 @@ function makeCritter(type, color) {
   };
   const skin = new THREE.Group(); skin.position.y = .78; body.add(skin);
   part(skin, bodyGeo, mat, 0, 0, 0);
-  const kind = pick(['bear', 'bunny', 'cat', 'chick', 'mochi', 'frog']);
+  const kind = type === 'spike' ? 'mochi' : pick(['bear', 'bunny', 'cat', 'chick', 'mochi', 'frog']); /* no beak or ears under the spikes */
   if (kind === 'bear') for (const s of [-1, 1]) part(skin, ball, mat, s * .62, .75, 0, .3, .3, .2);
   if (kind === 'bunny') for (const s of [-1, 1]) { const e = part(skin, ball, mat, s * .34, 1.3, -.05, .2, .62, .14); e.rotation.z = -s * .18; }
   if (kind === 'cat') for (const s of [-1, 1]) { const e = part(skin, new THREE.ConeGeometry(.32, .55, 20), mat, s * .55, .88, 0); e.rotation.z = -s * .45; }
@@ -435,9 +435,12 @@ function makeCritter(type, color) {
   }
   if (type === 'gold') { const c = part(skin, new THREE.CylinderGeometry(.34, .26, .28, 6, 1, true), new THREE.MeshStandardMaterial({ color: '#FFD84A', metalness: .8, roughness: .2, side: THREE.DoubleSide }), 0, 1.08, 0); c.rotation.z = .18; }
   if (type === 'spike') {
-    for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283, y = i % 2 ? .55 : .1, d = V(Math.cos(a), y, Math.sin(a) * .8 - .25).normalize();
-      const sp = part(skin, new THREE.ConeGeometry(.16, .55, 10), inkMat, d.x * 1.08, d.y * 1.08, d.z * 1.08); sp.quaternion.setFromUnitVectors(UP, d); }
-    for (const x of [-1, 1]) part(face, new THREE.BoxGeometry(.38, .08, .06), white, x * .34, .4, 1.02).rotation.z = x * .45;
+    /* spikes all over the top, sides and back; none anywhere near the face */
+    const front = V(0, .3, .95).normalize();
+    for (let i = 0; i < 40; i++) { const y = 1 - (i + .5) / 40 * 1.45, r = Math.sqrt(1 - y * y), a = i * 2.39996, d = V(Math.cos(a) * r, y, Math.sin(a) * r);
+      if (d.dot(front) > .4) continue;
+      const sp = part(skin, new THREE.ConeGeometry(.13, .48, 10), inkMat, d.x * 1.08, d.y * 1.08, d.z * 1.08); sp.quaternion.setFromUnitVectors(UP, d); }
+    for (const x of [-1, 1]) part(face, new THREE.BoxGeometry(.38, .09, .06), inkMat, x * .34, .4, 1.02).rotation.z = x * .45;
     const tongue = new THREE.Group(); tongue.position.set(0, -.16, 1.08); tongue.visible = false; face.add(tongue); g.userData.tongue = tongue;
     const pink = new THREE.MeshPhysicalMaterial({ color: '#FF7AA2', roughness: .35, clearcoat: 1 });
     part(tongue, ball, inkMat, 0, 0, -.03, .24, .11, .06);

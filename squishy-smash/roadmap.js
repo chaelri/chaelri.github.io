@@ -145,7 +145,7 @@ let NUBS = null;
 function nubs() {
   if (NUBS) return NUBS;
   /* grass: short plump nubs (a low-poly dome), softly lit, gently swaying */
-  const blade = new THREE.SphereGeometry(1, 7, 3, 0, Math.PI * 2, 0, Math.PI / 2), bp = blade.attributes.position, nr = blade.attributes.normal, bc = [];
+  const blade = new THREE.SphereGeometry(1, 9, 4, 0, Math.PI * 2, 0, Math.PI / 2), bp = blade.attributes.position, nr = blade.attributes.normal, bc = [];
   for (let i = 0; i < bp.count; i++) {
     const b = .84 + .28 * bp.getY(i); bc.push(b, b, b);
     const n = new THREE.Vector3().fromBufferAttribute(nr, i).multiplyScalar(.55); n.y += .45; n.normalize(); nr.setXYZ(i, n.x, n.y, n.z);
@@ -183,7 +183,7 @@ export function makeSetting(w, AW, AD) {
   for (let k = 0; k < count; k++) {
     const x = rnd(-26, 26), z = rnd(-30, 20);
     if (inTray(x, z, .9) || rand() > B.grass) continue;
-    const h = .23 * (.6 + fbm(x * .5, z * .5)), wd = .19 * rnd(.8, 1.2);
+    const wd = .17 * rnd(.8, 1.25), h = .09 + .38 * rand() ** 1.5; /* short and long mixed, all plump */
     M.compose(new THREE.Vector3(x, -.12, z), q.setFromAxisAngle(up, rnd(0, 6.28)), new THREE.Vector3(wd, h, wd));
     grass.setMatrixAt(n, M); grass.setColorAt(n, patch(x, z).multiplyScalar(rnd(.96, 1.08))); n++;
   }
@@ -266,7 +266,7 @@ function buildScene() {
       const s = Math.round(clamp(-z / STEP, 0, N - 1)), pad = at(s); /* keep the stepping pads clear */
       if (Math.hypot(x - pad.x, z - pad.z) < (s % 5 === 4 ? 1.85 : 1.35)) continue;
       if (taken.some(o => Math.hypot(o[0] - x, (o[1] - z) / .7) < o[2])) continue;
-      const h = .23 * (.6 + fbm(x * .5, z * .5)), wd = .19 * rnd(.8, 1.2);
+      const wd = .17 * rnd(.8, 1.25), h = .09 + .38 * rand() ** 1.5; /* short and long mixed, all plump */
       q.setFromAxisAngle(up, rnd(0, 6.28));
       M.compose(new THREE.Vector3(x, 0, z), q, new THREE.Vector3(wd, h, wd));
       mesh.setMatrixAt(n, M); mesh.setColorAt(n, patch(x, z, t).multiplyScalar(rnd(.96, 1.08))); n++;
