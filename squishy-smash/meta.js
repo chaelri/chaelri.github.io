@@ -1,4 +1,4 @@
-import * as G from './game.js?v=9';
+import * as G from './game.js?v=10';
 import { ICON, face } from './icons.js';
 import { WORLDS } from './worlds.js';
 
@@ -115,7 +115,7 @@ $('tools').onclick = e => {
   S.use.weapons = b.dataset.tool; G.setTool(S.use.weapons); G.play('pop', 1.2, .5); store();
   for (const o of $('tools').children) o.setAttribute('aria-pressed', o === b);
 };
-function sound() { load.sound = S.sound; $('snd').innerHTML = ICON[S.sound ? 'sound' : 'mute']; }
+function sound() { load.sound = S.sound; $('snd').innerHTML = ICON[S.sound ? 'sound' : 'mute']; G.syncBgm?.(); }
 $('snd').onclick = () => { S.sound = !S.sound; sound(); store(); };
 
 /* ---------- curtain transitions ---------- */
@@ -142,6 +142,7 @@ function screen(id) {
   document.querySelectorAll('.scr').forEach(s => s.classList.toggle('on', s.id === id));
   document.body.classList.toggle('playing', !id);
   G.setMode(id ? 'menu' : 'play'); paint();
+  if (id) G.setBgm?.('menu', 1, .2);
 }
 
 /* ---------- modal ---------- */
@@ -361,7 +362,8 @@ function startRun(n) {
     $('stageHud').hidden = !n;
     document.querySelector('#score').lastChild.textContent = n ? 'score' : 'squished';
     boosterBar(); G.setMode('play');
-    if (!n) return;
+    if (!n) { G.setBgm?.('zen', 1, .22); return; }
+    G.setBgm?.(run.boss ? 'play' : 'play', run.boss ? 1.08 : 1, run.boss ? .24 : .19);
     stageHud();
     const intro = INTRO[n];
     if (intro && !S.seen.includes(n)) { G.pause(true); setTimeout(() => modal(`<h2>new: ${intro[1]}</h2><p>${intro[2]}</p><button class="solid">got it</button>`, () => { S.seen.push(n); store(); countdown(); }), 700); }
@@ -504,3 +506,5 @@ document.querySelectorAll('[data-ic]').forEach(e => e.innerHTML = ICON[e.dataset
 $('mascot').innerHTML = face('#FFD166');
 $('mega').innerHTML = ICON.mega + '<span>0%</span>';
 apply(); sound(); toolbar(); G.start(); paint(); rise();
+addEventListener('pointerdown', () => G.audio(), { once: true });
+addEventListener('keydown', () => G.audio(), { once: true });

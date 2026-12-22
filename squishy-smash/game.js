@@ -239,6 +239,40 @@ export function audio() {
   out = ac.createDynamicsCompressor(); out.connect(ac.destination);
   for (const s of ['slime1', 'slime2', 'slime3', 'splash', 'bubble', 'thud', 'punch', 'boom', 'sub', 'pop', 'up', 'win', 'bonk', 'pan', 'coin', 'clink', 'anvil_es', 'donut_es', 'pan_es', 'punch_es', 'pop_es', 'thud_es'])
     fetch('sfx/' + s + '.mp3?v=3').then(r => r.arrayBuffer()).then(a => ac.decodeAudioData(a)).then(b => buf[s] = b).catch(() => {});
+  for (const b of ['menu', 'play', 'zen'])
+    fetch('sfx/bgm/' + b + '.webm?v=1').then(r => r.arrayBuffer()).then(a => ac.decodeAudioData(a)).then(d => { bgmBuf[b] = d; syncBgm(); }).catch(() => {});
+}
+const bgmBuf = {};
+let bgmWant = 'menu', bgmRate = 1, bgmVol = .22, bgmCur = null, bgmSrc = null, bgmGain = null;
+export function syncBgm() {
+  if (!ac || !out) return;
+  const target = load.sound ? bgmVol : 0;
+  if (!load.sound) {
+    if (bgmGain) bgmGain.gain.setTargetAtTime(0, ac.currentTime, .15);
+    return;
+  }
+  const b = bgmBuf[bgmWant];
+  if (!b) return;
+  if (bgmCur === bgmWant && bgmSrc) {
+    bgmSrc.playbackRate.setTargetAtTime(bgmRate, ac.currentTime, .2);
+    bgmGain?.gain.setTargetAtTime(target, ac.currentTime, .2);
+    return;
+  }
+  if (bgmSrc && bgmGain) {
+    const oldSrc = bgmSrc, oldGain = bgmGain;
+    oldGain.gain.setTargetAtTime(0, ac.currentTime, .18);
+    setTimeout(() => { try { oldSrc.stop(); } catch {} }, 600);
+  }
+  const s = ac.createBufferSource(), g = ac.createGain();
+  s.buffer = b; s.loop = true; s.playbackRate.value = bgmRate;
+  g.gain.setValueAtTime(0, ac.currentTime);
+  g.gain.setTargetAtTime(target, ac.currentTime, .3);
+  s.connect(g).connect(ac.destination); s.start();
+  bgmSrc = s; bgmGain = g; bgmCur = bgmWant;
+}
+export function setBgm(name, rate = 1, vol = .22) {
+  bgmWant = name; bgmRate = rate; bgmVol = vol;
+  syncBgm();
 }
 const lastPlay = {};
 export function play(name, rate = 1, vol = 1) {
