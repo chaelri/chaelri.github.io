@@ -1,7 +1,7 @@
-import * as G from './game.js?v=19';
+import * as G from './game.js?v=28';
 import { ICON, face } from './icons.js?v=25';
 import { WORLDS } from './worlds.js';
-import { renderRoadmap } from './roadmap.js?v=25';
+import { renderRoadmap } from './roadmap.js?v=26';
 
 const $ = id => document.getElementById(id);
 const { load, hooks } = G;
@@ -138,7 +138,10 @@ async function go(swap) {
 function rise(sel = '.scr.on .topline, .scr.on .logo, .scr.on .stack>*, .scr.on .tabs, .scr.on .item') {
   document.querySelectorAll(sel).forEach((el, i) => el.animate([{ opacity: 0, transform: 'translateY(32px) scale(.92)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: Math.min(i, 9) * 55, easing: 'cubic-bezier(.2,1.5,.4,1)', fill: 'backwards' }));
 }
+/* the menu and zen sit in the world you have reached */
+function setHome() { load.home = Math.min(5, (unlocked() - 1) / 5 | 0); }
 function screen(id) {
+  setHome();
   if (id) G.leaveWorld();
   document.querySelectorAll('.scr').forEach(s => s.classList.toggle('on', s.id === id));
   document.body.classList.toggle('playing', !id);
@@ -173,6 +176,7 @@ function renderShop() {
   }).join('');
 }
 function apply() {
+  setHome();
   for (const t in SLOT) load[SLOT[t]] = S.use[t];
   Object.assign(load, S.up);
 }

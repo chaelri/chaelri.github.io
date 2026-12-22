@@ -184,3 +184,22 @@ body .rm-stars .off path{fill:rgba(255,255,255,.28)}
 body .rm-node.boss .rm-stars .on path{fill:#3A2233}
 body .rm-node.boss .rm-stars .off path{fill:rgba(58,34,51,.28)}
 @media(max-width:520px){body .rm-stars svg,body .rm-stars svg:nth-child(2){width:12px;height:12px}body .rm-num{gap:4px}}
+
+/* ---------- menu and play sit in the same world as the map, with the same chips ---------- */
+body{--sign:#3E6E28}
+body #top{background:none}
+body :is(.lvl,.rankline,#score,#top>.label){background:var(--chip);color:#fff!important;border-radius:13px;box-shadow:var(--flat-shadow)}
+body .lvl{padding:8px 13px}
+body .lvl .track{background:rgba(255,255,255,.22)}
+body .rankline{width:fit-content;margin:13px auto 0;padding:4px 13px}
+body #score{padding:4px 13px;min-width:88px}
+body #top>.label{padding:6px 13px}
+body #menu .logo{background:var(--sign);color:#fff;border-radius:34px;padding:16px 34px 24px;box-shadow:var(--flat-shadow);font-size:48px;margin-top:8px}
+body #menu .logo span+span{color:#FFD166;font-size:78px}
+body #menu .stack{background:none!important;box-shadow:none!important;padding:0 0 8px}
+body #menu .stack button{box-shadow:var(--flat-shadow)!important}
+@media(max-height:740px){body #menu .logo{font-size:34px;padding:8px 24px 13px}body #menu .logo span+span{font-size:55px}}
+body #stageHud>:not(.c-stats){background:var(--chip);color:#fff!important;border-radius:13px;padding:2px 13px;box-shadow:var(--flat-shadow)}
+body #stageHud>:not(.c-stats) :is(span,b,small){color:#fff}
+body #menu .logo span{color:#fff}
+body #menu .logo span+span{color:#FFD166}

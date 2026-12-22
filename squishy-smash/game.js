@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { WORLDS, scenery, weather } from './worlds.js';
+import { WORLDS, weather } from './worlds.js';
+import { makeSetting, biome, tick as tickSetting } from './roadmap.js?v=26';
 
 const $ = id => document.getElementById(id);
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -24,19 +25,22 @@ const ZEN = { zen: true, speed: 1, weights: { bomb: .08, gold: .06, big: .08 }, 
 let rules = { ...ZEN }, paused = false;
 export const pause = v => { paused = v; holding = false; };
 let mode = 'menu';
-let world = null, land = null, sky = null;     // world = null means the player's own zen tray
+let world = null, land = null, sky = null, dressed = -1, camDist = 24;
+const lands = new Map();
+/* the world you are in; on the menu and in zen, the world you have reached */
+const here = () => world ? WORLDS.findIndex(w => w.id === world) : load.home || 0;     // world = null means the player's own zen tray
 const look = () => world ? WORLDS.find(w => w.id === world) : THEMES[load.theme];
 function dress() {
-  if (land) { scene.remove(land); land.children[0].geometry.dispose(); }
+  if (land) scene.remove(land);
   if (sky) { scene.remove(sky); sky.geometry.dispose(); sky.material.dispose(); sky.dispose(); }
-  const id = world || 'meadow', w = WORLDS.find(x => x.id === id), dark = world ? w.dark : false;
-  land = sky = null;
-  if (world) { land = scenery(world, AW, AD); sky = weather(world); scene.add(land, sky); }
-  const bg = world ? w.ground : THEMES[load.theme].bg;
+  const i = here(), key = [i, AW.toFixed(1), AD.toFixed(1)].join();
+  if (!lands.has(key)) { if (lands.size > 6) lands.clear(); lands.set(key, makeSetting(i, AW, AD)); }
+  land = lands.get(key); sky = weather(WORLDS[i].id); scene.add(land, sky);
+  dressed = i;
+  const bg = biome(i).fog;
   scene.background.set(bg);
-  scene.fog = world ? new THREE.Fog(bg, 24, 62) : null;
-  document.documentElement.style.setProperty('--sky', bg);
-  document.body.classList.toggle('dark', dark);
+  scene.fog = new THREE.Fog(bg, camDist + 9, camDist + 48);
+  document.documentElement.style.setProperty('--sign', biome(i).sign);
   document.querySelector('meta[name=theme-color]').content = bg;
 }
 
@@ -45,12 +49,14 @@ const cv = $('c');
 const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
 renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#FFF1E6');
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), .04).texture;
 scene.environmentIntensity = .55;
 scene.add(new THREE.HemisphereLight(0xffffff, 0xffc9d6, .9));
-const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(-4, 10, 5); scene.add(sun);
+const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(-9, 18, 9); sun.castShadow = true; sun.shadow.mapSize.setScalar(1024); sun.shadow.bias = -.0006; sun.shadow.normalBias = .03;
+Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 70 }); scene.add(sun);
 const camera = new THREE.PerspectiveCamera(38, 1, .1, 200);
 const camBase = V(), camLook = V();
 
@@ -94,16 +100,21 @@ function buildArena() {
   buildSlots();
   const fw = AW + 1, fd = AD + 1;
   PX = 1024 / Math.max(fw, fd);
-  const old = paint;
   paint = document.createElement('canvas'); paint.width = fw * PX; paint.height = fd * PX;
   pctx = paint.getContext('2d');
-  clearFloor();
-  if (old) pctx.drawImage(old, 0, 0, paint.width, paint.height);
+  clearFloor(); /* never carry the old floor over: its pads are laid out for the old size */
+  /* move whoever is already standing on a pad to where that pad is now */
+  for (const c of [...critters]) {
+    if (c.slot < 0) continue;
+    if (c.slot >= slots.length) c.slot = freeSlots(c)[0] ?? -1;
+    if (c.slot >= 0) { c.x = c.homeX = slots[c.slot].x; c.z = c.homeZ = slots[c.slot].z; }
+    else removeCritter(c); /* a smaller tray has no pad left for them */
+  }
   const tex = new THREE.CanvasTexture(paint); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   floor = new THREE.Mesh(new THREE.PlaneGeometry(fw, fd), new THREE.MeshStandardMaterial({ map: tex, roughness: .45, envMapIntensity: .25 }));
   floor.rotation.x = -Math.PI / 2; scene.add(floor);
   tray = new THREE.Group();
-  const mat = new THREE.MeshPhysicalMaterial({ color: look().rim, roughness: .3, clearcoat: 1 });
+  const mat = new THREE.MeshLambertMaterial({ color: world ? biome(here()).edge : look().rim });
   const bar = (len, x, z, along) => {
     const m = new THREE.Mesh(new THREE.CapsuleGeometry(.32, len, 6, 16), mat);
     m.rotation.z = along ? Math.PI / 2 : 0; if (!along) m.rotation.x = Math.PI / 2;
@@ -113,15 +124,22 @@ function buildArena() {
   scene.add(tray);
 }
 function clearFloor(a = 1) {
-  pctx.globalAlpha = a; pctx.fillStyle = look().floor; pctx.fillRect(0, 0, paint.width, paint.height);
+  /* in a stage the floor is a stretch of the map's road, with its stepping pads */
+  const road = world ? biome(here()) : null;
+  pctx.globalAlpha = a; pctx.fillStyle = road ? road.path : look().floor; pctx.fillRect(0, 0, paint.width, paint.height);
   pctx.fillStyle = look().tile;
-  for (let y = 0; y < paint.height; y += PX) for (let x = 0; x < paint.width; x += PX)
+  if (!road) for (let y = 0; y < paint.height; y += PX) for (let x = 0; x < paint.width; x += PX)
     if ((x / PX + y / PX) % 2 < 1) pctx.fillRect(x, y, PX, PX);
   // visible slot pads so players can aim precisely at each position
   if (slots.length) {
     const r = .8 * PX;
     for (const s of slots) {
       const [cx, cy] = toPaint(s.x, s.z);
+      if (road) {
+        pctx.globalAlpha = a; pctx.fillStyle = road.edge; pctx.beginPath(); pctx.arc(cx, cy, r, 0, 7); pctx.fill();
+        pctx.fillStyle = '#FFF8EE'; pctx.globalAlpha = a * .9; pctx.beginPath(); pctx.arc(cx, cy, r * .76, 0, 7); pctx.fill();
+        continue;
+      }
       pctx.globalAlpha = a * .45;
       pctx.fillStyle = look().rim;
       pctx.beginPath(); pctx.arc(cx, cy, r, 0, 7); pctx.fill();
@@ -1008,6 +1026,7 @@ export function applyTheme() {
 }
 export function setMode(m) {
   mode = m; holding = false; aim = null;
+  if (dressed !== here()) dress();
   resize();
 }
 export function leaveWorld() {
@@ -1104,6 +1123,8 @@ function resize() {
       break;
     }
   }
+  camDist = dist;
+  if (scene.fog) { scene.fog.near = dist + 9; scene.fog.far = dist + 48; }
   camBase.copy(camera.position);
   camera.updateProjectionMatrix();
 }
@@ -1161,6 +1182,7 @@ function frame(now) {
   if (mode === 'menu') camera.position.x += Math.sin(now / 2600) * .35;
   camera.lookAt(camLook);
   camera.position.x += rand(-shake, shake); camera.position.y += rand(-shake, shake); camera.position.z += rand(-shake, shake);
+  tickSetting(performance.now() / 1000);
   renderer.render(scene, camera);
 }
 addEventListener('resize', resize);

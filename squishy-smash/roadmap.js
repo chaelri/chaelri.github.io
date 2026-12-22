@@ -141,6 +141,73 @@ const DECOR = {
 const time = { value: 0 };
 const PHONE = matchMedia('(pointer:coarse)').matches;
 
+let NUBS = null;
+function nubs() {
+  if (NUBS) return NUBS;
+  /* grass: short plump nubs (a low-poly dome), softly lit, gently swaying */
+  const blade = new THREE.SphereGeometry(1, 7, 3, 0, Math.PI * 2, 0, Math.PI / 2), bp = blade.attributes.position, nr = blade.attributes.normal, bc = [];
+  for (let i = 0; i < bp.count; i++) {
+    const b = .84 + .28 * bp.getY(i); bc.push(b, b, b);
+    const n = new THREE.Vector3().fromBufferAttribute(nr, i).multiplyScalar(.55); n.y += .45; n.normalize(); nr.setXYZ(i, n.x, n.y, n.z);
+  }
+  blade.setAttribute('color', new THREE.Float32BufferAttribute(bc, 3));
+  const gm = new THREE.MeshLambertMaterial({ vertexColors: true });
+  gm.onBeforeCompile = sh => {
+    sh.uniforms.uT = time;
+    sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader
+      .replace('#include <project_vertex>', `vec4 wpos=modelMatrix*instanceMatrix*vec4(transformed,1.);
+        wpos.x+=sin(uT*1.9+wpos.x*.6+wpos.z*.35)*wpos.y*.14;
+        vec4 mvPosition=viewMatrix*wpos; gl_Position=projectionMatrix*mvPosition;`);
+  };
+  return NUBS = { geo: blade, mat: gm };
+}
+
+/* the same countryside around a level's tray (and behind the main menu), so play looks like the map */
+export const biome = i => BIOME[IDS[i]];
+export const tick = t => { time.value = t; };
+export function makeSetting(w, AW, AD) {
+  seed = 11 + w * 17;
+  const id = IDS[w], B = BIOME[id], group = new THREE.Group(), A = new THREE.Color(B.g[0]), C = new THREE.Color(B.g[1]), t = new THREE.Color();
+  const M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), taken = [];
+  const patch = (x, z) => t.copy(A).lerp(C, clamp((fbm(x * .11, z * .11) - .3) * 1.8));
+  const inTray = (x, z, m) => Math.abs(x) < AW / 2 + m && Math.abs(z) < AD / 2 + m;
+
+  const gg = new THREE.PlaneGeometry(140, 140, 200, 200).rotateX(-Math.PI / 2), gp = gg.attributes.position, gc = [];
+  for (let i = 0; i < gp.count; i++) { patch(gp.getX(i), gp.getZ(i)); gc.push(t.r, t.g, t.b); }
+  gg.setAttribute('color', new THREE.Float32BufferAttribute(gc, 3));
+  const ground = new THREE.Mesh(gg, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  ground.position.y = -.12; ground.receiveShadow = true; group.add(ground);
+
+  const { geo, mat: gm } = nubs(), count = PHONE ? 7000 : 14000, grass = new THREE.InstancedMesh(geo, gm, count);
+  let n = 0;
+  for (let k = 0; k < count; k++) {
+    const x = rnd(-26, 26), z = rnd(-30, 20);
+    if (inTray(x, z, .9) || rand() > B.grass) continue;
+    const h = .23 * (.6 + fbm(x * .5, z * .5)), wd = .19 * rnd(.8, 1.2);
+    M.compose(new THREE.Vector3(x, -.12, z), q.setFromAxisAngle(up, rnd(0, 6.28)), new THREE.Vector3(wd, h, wd));
+    grass.setMatrixAt(n, M); grass.setColorAt(n, patch(x, z).multiplyScalar(rnd(.96, 1.08))); n++;
+  }
+  grass.count = n; grass.receiveShadow = true; if (n) group.add(grass);
+
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  DECOR[id].forEach(([make, count, near, , [a, b]]) => {
+    const big = near >= 2.6, total = count * 2, mesh = new THREE.InstancedMesh(make(), mat, total);
+    let n = 0;
+    for (let guard = 0; guard < total * 30 && n < total; guard++) {
+      const x = rnd(-28, 28), z = rnd(-36, 20), rad = big ? 1.1 : .5;
+      /* nothing on the tray, and nothing tall in front of it */
+      if (inTray(x, z, big ? 2.8 : 1.5) || (big && z > AD / 2 && Math.abs(x) < AW / 2 + 4.5)) continue;
+      if (taken.some(o => Math.hypot(o[0] - x, o[1] - z) < o[2] + rad)) continue;
+      taken.push([x, z, rad]);
+      const sc = rnd(a, b);
+      M.compose(new THREE.Vector3(x, -.12, z), q.setFromAxisAngle(up, rnd(-.45, .45)), new THREE.Vector3(sc, sc, sc));
+      mesh.setMatrixAt(n++, M);
+    }
+    mesh.count = n; mesh.castShadow = true; mesh.receiveShadow = true; if (n) group.add(mesh);
+  });
+  return group;
+}
+
 function buildScene() {
   seed = 7;
   const scene = new THREE.Scene();
@@ -185,21 +252,7 @@ function buildScene() {
   };
   pool(0, '#63c4ec', null, 3); pool(2, '#9fd8f7', null, 3); pool(3, '#ff8a1f', '#c23a00', 5);
 
-  /* grass: short plump nubs (a low-poly dome), softly lit, gently swaying */
-  const blade = new THREE.SphereGeometry(1, 7, 3, 0, Math.PI * 2, 0, Math.PI / 2), bp = blade.attributes.position, nr = blade.attributes.normal, bc = [];
-  for (let i = 0; i < bp.count; i++) {
-    const b = .84 + .28 * bp.getY(i); bc.push(b, b, b);
-    const n = new THREE.Vector3().fromBufferAttribute(nr, i).multiplyScalar(.55); n.y += .45; n.normalize(); nr.setXYZ(i, n.x, n.y, n.z);
-  }
-  blade.setAttribute('color', new THREE.Float32BufferAttribute(bc, 3));
-  const gm = new THREE.MeshLambertMaterial({ vertexColors: true });
-  gm.onBeforeCompile = sh => {
-    sh.uniforms.uT = time;
-    sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader
-      .replace('#include <project_vertex>', `vec4 wpos=modelMatrix*instanceMatrix*vec4(transformed,1.);
-        wpos.x+=sin(uT*1.9+wpos.x*.6+wpos.z*.35)*wpos.y*.14;
-        vec4 mvPosition=viewMatrix*wpos; gl_Position=projectionMatrix*mvPosition;`);
-  };
+  const { geo: blade, mat: gm } = nubs();
   /* one instanced mesh per world, so off-screen worlds are culled */
   const per = PHONE ? 5000 : 9000;
   IDS.forEach((id, w) => {
