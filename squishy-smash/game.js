@@ -349,6 +349,32 @@ export function makeOutfit(name) {
   if (name === 'witch') { const t = part(g, new THREE.ConeGeometry(.42, 1, 24), m('#3B2066'), .05, 1.42, 0); t.rotation.z = -.2; part(g, new THREE.CylinderGeometry(.75, .75, .07, 32), m('#3B2066'), 0, .93, 0); part(g, new THREE.TorusGeometry(.4, .055, 8, 24), m('#FF8A1F'), .01, 1.04, 0).rotation.x = Math.PI / 2; }
   return g;
 }
+/* a still critter for the stage map: same jelly body and face as the ones you squish */
+export function makeDoll(color, { kind = 'mochi', sleep = false, boss = false, envMap = null } = {}) {
+  const g = new THREE.Group(), skin = new THREE.Group(); g.add(skin);
+  const gloss = o => new THREE.MeshPhysicalMaterial({ clearcoat: 1, clearcoatRoughness: .08, envMap, envMapIntensity: .55, ...o });
+  const mat = gloss({ color, roughness: .2, emissive: color, emissiveIntensity: .1 }), footMat = gloss({ color: sleep ? '#B9AEBB' : '#FF8A5B', roughness: .8, clearcoat: 0 });
+  part(skin, bodyGeo, mat, 0, 0, 0);
+  if (kind === 'bear') for (const s of [-1, 1]) part(skin, ball, mat, s * .62, .75, 0, .3, .3, .2);
+  if (kind === 'bunny') for (const s of [-1, 1]) part(skin, ball, mat, s * .34, 1.2, -.05, .2, .55, .14).rotation.z = -s * .18;
+  if (kind === 'cat') for (const s of [-1, 1]) part(skin, new THREE.ConeGeometry(.32, .55, 20), mat, s * .55, .88, 0).rotation.z = -s * .45;
+  if (kind === 'chick') for (const s of [-1, 0, 1]) part(skin, ball, mat, s * .15, 1.05 + (s ? 0 : .08), 0, .08, .22, .08).rotation.z = -s * .5;
+  if (kind === 'frog') for (const s of [-1, 1]) part(skin, ball, mat, s * .42, .85, .3, .28);
+  const face = new THREE.Group(); face.rotation.x = -.58; skin.add(face);
+  for (const s of [-1, 1]) {
+    if (sleep) part(face, lidGeo, inkMat, s * .34, .12, 1.09).rotation.z = Math.PI;
+    else { const e = new THREE.Group(); e.position.set(s * .34, .14, 1.0); face.add(e);
+      part(e, ball, eyeMat, 0, 0, 0, .14, .19, .09); part(e, ball, white, .045, .07, .085, .05); part(e, ball, white, -.04, -.07, .085, .024); }
+    part(face, ball, blushMat, s * .6, -.1, .87, .17, .1, .04).rotation.y = s * .6;
+    part(face, arc, inkMat, s * .075, -.08, 1.09).rotation.z = Math.PI;
+    part(skin, ball, mat, s * 1.08, -.14, .25, .2, .3, .2);
+    part(skin, ball, footMat, s * .44, -.66, .72, .28, .17, .36);
+    if (boss && !sleep) part(face, new THREE.BoxGeometry(.34, .07, .05), inkMat, s * .34, .42, 1.02).rotation.z = s * .35;
+  }
+  if (boss) { const h = makeHat('crown'); h.scale.setScalar(1.15); h.position.set(0, .94, .1); skin.add(h); h.traverse(o => { if (o.isMesh) Object.assign(o.material, { envMap, metalness: .35, emissive: o.material.color.clone(), emissiveIntensity: .25 }); }); }
+  g.traverse(o => { if (o.isMesh && o.material !== blushMat) o.castShadow = true; });
+  return g;
+}
 function makeCritter(type, color) {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
   const mat = new THREE.MeshPhysicalMaterial({ color, roughness: .16, clearcoat: 1, clearcoatRoughness: .08, emissive: color, emissiveIntensity: .12, sheen: .4, sheenColor: '#ffffff' });

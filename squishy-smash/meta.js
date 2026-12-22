@@ -1,7 +1,7 @@
-import * as G from './game.js?v=18';
-import { ICON, face } from './icons.js';
+import * as G from './game.js?v=19';
+import { ICON, face } from './icons.js?v=25';
 import { WORLDS } from './worlds.js';
-import { renderRoadmap } from './roadmap.js?v=22';
+import { renderRoadmap } from './roadmap.js?v=25';
 
 const $ = id => document.getElementById(id);
 const { load, hooks } = G;
@@ -431,8 +431,7 @@ function finish(win) {
   checkTrophies();
 }
 function renderMap() {
-  renderRoadmap($('stageList'), S.stars, unlocked());
-  requestAnimationFrame(() => document.querySelector('.rm-node.next')?.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  renderRoadmap($('stageList'), S.stars, unlocked(), G.makeDoll);
 }
 $('stageList').onclick = e => { const b = e.target.closest('button'); if (b && !b.disabled) { G.audio(); startRun(+b.dataset.n); } };
 function renderTrophies() {
@@ -463,7 +462,7 @@ function startOver() {
 }
 
 /* ---------- navigation ---------- */
-$('play').onclick = () => { G.audio(); go(() => { renderMap(); screen('map'); document.querySelector('.stage.next')?.scrollIntoView({ block: 'center' }); }); };
+$('play').onclick = () => { G.audio(); go(() => { renderMap(); screen('map'); }); };
 $('zen').onclick = () => { G.audio(); startRun(0); };
 $('openTrophies').onclick = () => { G.audio(); go(() => { renderTrophies(); screen('trophies'); }); };
 $('openShop').onclick = () => { G.audio(); go(() => { renderShop(); screen('shop'); }); };

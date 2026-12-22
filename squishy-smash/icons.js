@@ -1,7 +1,7 @@
 /* Hand-drawn style icons for squishy smash: ink outline, flat fills, one highlight. */
-const wrap = d => `<svg class="ic" viewBox="0 0 32 32" aria-hidden="true"><g stroke="#3A2233" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</g></svg>`;
-const P = (d, fill = 'none') => `<path d="${d}" fill="${fill}"/>`;
-const C = (x, y, r, fill) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}"/>`;
+const wrap = d => `<svg class="ic" viewBox="0 0 32 32" aria-hidden="true"><g stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${d}</g></svg>`;
+const P = (d, fill = 'none') => `<path d="${d}" fill="${fill}"${fill === 'none' ? '' : ' stroke="none"'}/>`;
+const C = (x, y, r, fill) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="none"/>`;
 export const ICON = {
   home: wrap(P('M7 15v12h18V15', '#FFE3A3') + P('M3 16L16 4l13 12z', '#FF6B8F') + P('M13 27v-7h6v7', '#8A5A3B')),
   sound: wrap(P('M5 12h5l8-7v22l-8-7H5z', '#FFD166') + P('M22 11q4 5 0 10M25 7q8 9 0 18')),
@@ -34,7 +34,7 @@ export const ICON = {
 };
 /* the mascot: one squishy face, used on cards, trail nodes and the curtain */
 export const face = (color, mood = 'happy') => `<svg class="face" viewBox="0 0 100 86" aria-hidden="true"><g stroke="#3A2233" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
-<path d="M50 6C78 6 95 36 95 58S76 81 50 81S5 80 5 58S22 6 50 6Z" fill="${color}"/>
+<path d="M50 6C78 6 95 36 95 58S76 81 50 81S5 80 5 58S22 6 50 6Z" fill="${color}" stroke="none"/>
 <ellipse cx="28" cy="27" rx="11" ry="6" transform="rotate(-38 28 27)" fill="#fff" stroke="none" opacity=".7"/>
 <g stroke="none" fill="#E8366B" opacity=".45"><ellipse cx="20" cy="58" rx="9" ry="6"/><ellipse cx="80" cy="58" rx="9" ry="6"/></g>
 ${mood === 'sleep' ? '<path d="M27 48q8 6 16 0M57 48q8 6 16 0M44 63h12" fill="none"/>'
