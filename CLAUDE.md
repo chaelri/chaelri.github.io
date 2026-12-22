@@ -60,7 +60,7 @@ Default = current Standard behaviour (root cause, test once, short report). Shor
 
 ## Models
 
-No model routing (removed 2026-12-02). Do all work inline on the session model (Sonnet 5.5, `.claude/settings.json`). Do not use Opus or the old cook agents; only switch models if Charlie asks.
+No model routing (removed 2026-12-02). Do all work inline on the session model (the `sonnet` alias in `.claude/settings.json`, so it follows the latest Sonnet, currently 5.5). Do not use Opus or the old cook agents; only switch models if Charlie asks.
 
 ## Project-specific knowledge
 
