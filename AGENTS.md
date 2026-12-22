@@ -17,6 +17,7 @@ Reply directly to a standalone greeting or acknowledgement. Defer the setup belo
 - After a change: commit only the files you touched, then `CLAUDE_ALLOW_PUSH=1 git push` without asking (the push hook needs the prefix). If rejected, `git pull --rebase` and push again.
 - Confirm before anything destructive (recursive deletes, hard resets, deleting data).
 - Never touch `/kain` data. Never test devo with a sync username (`charlie`, `karla`), it writes to the live database.
+- Gmail & Google Drive: ALWAYS use the local CLI helpers instead of Chrome (`cic`): `node gemini-proxy/gmail-helper.mjs` / `gmail-send.mjs` / `gmail-clean.mjs` for Gmail, and `node gemini-proxy/drive-helper.mjs` for Drive (search, list, download, upload).
 - Lean usage: grep first, read narrowly, keep replies short.
 
 ## Handover from Claude
