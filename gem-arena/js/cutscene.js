@@ -60,6 +60,7 @@ const CUT_SUBS=[[5.9,8.2,'kael','Everybody down there! I am going to be the grea
 const CUT_CUES=[[5.8,()=>hero.play('idle3')],[14.6,()=>hero.play('idle2')],[17.4,()=>{CTS.crackT=CTS.T;sfx('roar')}],[CUT_JUMP,()=>{CTS.jumped=true;hero.play('jump2')}],[CUT_LAND,()=>{CTS.landed=true;hero.play('idle');sfx('wave');CTS.fin=true}]];
 
 function cutStep(dt){
+  if(CTS.script){sceneStep(dt);return}
   const S=CTS.set,want=(CTS.T>19.4&&CTS.T<22.2)?.5:1;CTS.ts+=(want-CTS.ts)*Math.min(1,dt*9);const sdt=dt*CTS.ts;CTS.T+=sdt;const T=CTS.T;
   while(CTS.ci<CUT_CUES.length&&T>=CUT_CUES[CTS.ci][0]){CUT_CUES[CTS.ci][1]();CTS.ci++}
   if(CTS.jumped&&!CTS.landed){const t=T-CUT_JUMP;CTS.kp.copy(cW(0,Math.max(0,10+5.5*t-7*t*t),6.2+4.2*t))}
@@ -98,11 +99,11 @@ function cutHandoff(){ // called right after startGame()+storyBegin(), still beh
   const v=cutVeil();requestAnimationFrame(()=>requestAnimationFrame(()=>{G.intro=0; // two frames: let the stage draw once first
     v.animate([{opacity:1},{opacity:0}],{duration:900,easing:'ease-out',fill:'forwards'}).onfinish=()=>v.remove()}));
 }
-function cutSkip(){let n=0;while(CTS.on&&!CTS.fin&&n++<3000)cutStep(1/30)}
+function cutSkip(){if(CTS.script){sceneEnd();return}let n=0;while(CTS.on&&!CTS.fin&&n++<3000)cutStep(1/30)}
 function playCutscene(id){
   return new Promise(res=>{
     cutInit();if(CTS.set){scene.remove(CTS.set.g);scene.remove(CTS.set.sm);CTS.set=null}
-    Object.assign(CTS,{on:true,T:0,ts:1,res,ci:0,crackT:-1,jumped:false,landed:false,fin:false,done:false,follow:null,snap:null,blend:null,o:{x:P.x,z:P.z}});
+    Object.assign(CTS,{script:false,on:true,T:0,ts:1,res,ci:0,crackT:-1,jumped:false,landed:false,fin:false,done:false,follow:null,snap:null,blend:null,o:{x:P.x,z:P.z}});
     CTS.kp.copy(cW(0,10,6.2));cutBuild();
     battleWarden.show(false);hero.setPalette(skinOf('sword'));setWeapon('sword');setKnight(true);setScout(false);sword.visible=bow.visible=false;backSword.visible=true;backBow.visible=false;
     hero.g.visible=true;hero2.g.visible=false;for(const k in DL.npc)DL.npc[k].g.visible=false;hero.g.scale.setScalar(1);hero.play('idle');

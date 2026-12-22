@@ -47,13 +47,13 @@ function vicBank(){const st=SS.st,res=SS.res,prev=doneOf(st.id);res.first=!(prev
 function vicLeave(then){const st=SS.st,res=SS.res,v=cutVeil();if(VIC.leaving)return;VIC.leaving=true;
   v.animate([{opacity:0},{opacity:1}],{duration:380,easing:'ease-in',fill:'forwards'});
   setTimeout(async()=>{vicClear();finClear();enterMenus();const out=()=>v.animate([{opacity:1},{opacity:0}],{duration:600,easing:'ease-out',fill:'forwards'}).onfinish=()=>v.remove();
-    if(res.first&&STORY_DLG[st.id+'.post']){out();await playDialogue(st.id+'.post');then()}else{then();out()}VIC.leaving=false},420)}
+    if((res.first||SS.replay)&&SCENES[st.id+'.post']){const p=playAfter(st.id+'.post');out();await p;then()}else{then();out()}VIC.leaving=false},420)}
 function vicPanel(){
   const st=SS.st,res=SS.res,rw=res.rw,i=stIdx(st.id),nx=STAGES[i+1],next=nx&&isOpen(i+1),el=VIC.el=document.createElement('div');el.id='vicP';
   el.innerHTML=`<div class="vw"><h2>stage <b>clear</b></h2><p class="vn">${st.id} · ${st.name}</p><div class="vs">${st.stars.map((g,k)=>`<div class="${rw.met[k]?'on':''}"><span class="mg">${STAR_SVG(rw.met[k])}</span><span>${goalText(g)}</span></div>`).join('')}</div>
     <div class="vt"><span>time <b>${fmt(res.time)}</b></span><span>kills <b>${res.kills}</b></span></div>${res.gain?`<div class="vg">${shardsHTML(res.gain)}</div>`:''}<button class="gb pri" data-a="${next?'next':'stages'}">${next?'next stage':'stages'}</button><div class="vb"><button class="gb" data-a="retry">retry</button><button class="gb" data-a="lobby">lobby</button></div></div>`;
   el.addEventListener('click',e=>{const a=e.target.closest('[data-a]');if(!a)return;const k=a.dataset.a;sfx('swing');
-    vicLeave(k==='next'?()=>storyPlay(nx.id,true):k==='retry'?()=>storyPlay(st.id,false):k==='stages'?()=>SCR.go('story'):()=>SCR.go('lobby'))});
+    vicLeave(k==='next'?()=>storyPlay(nx.id,true,SS.replay):k==='retry'?()=>storyPlay(st.id,false):k==='stages'?()=>SCR.go('story'):()=>SCR.go('lobby'))});
   $('stage').appendChild(el);el.animate([{background:'rgba(20,12,8,0)'},{}],{duration:1400});
   [...el.querySelectorAll('.vw>h2,.vw>p,.vs>div,.vt,.vg,.vw>button,.vb')].forEach((n,j)=>n.animate([{translate:'96px 0',opacity:0},{translate:'-8px 0',opacity:1,offset:.75},{translate:'0 0',opacity:1}],{duration:620,delay:j*230,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'}))}
 function vicStart(){ // just after the lethal blow: everything starts from exactly what is on screen, so nothing cuts

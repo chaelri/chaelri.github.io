@@ -26,7 +26,7 @@ function storyWave(banner){
   G.wave=st.tier+SS.i;G.wq=d.boss?0:d.at.length;G.wl=G.wq;G.wsp=0;G.wGo=G.wave;G.spawnT=Math.min(G.spawnT,1.2);
   if(banner)storyBanner();
 }
-function storyBegin(){SS.fin=null;SS.i=0;SS.end=false;SS.res=null;routeSet(SS.st);$('toast').getAnimations().forEach(a=>a.cancel());storyWave(false)}
+function storyBegin(){foeReset();SS.shown={};SS.fin=null;SS.i=0;SS.end=false;SS.res=null;routeSet(SS.st);$('toast').getAnimations().forEach(a=>a.cancel());storyWave(false)}
 function storyNext(){
   if(SS.end||enemies.some(e=>e.finHeld))return; /* not while the last hit is still being held */const st=SS.st;
   if(st.obj.type!=='survive'&&SS.i+1>=st.waves.length){storyWin();return}
@@ -39,7 +39,7 @@ function storyGo(){
     if(d.swarm){toast('swarm <b>wave</b>');sfx('roar')}
     else if(d.gold){G.event={type:'gold',t:20};toast('gold <b>rush</b>');sfx('levelUp')}
     else sfx('wave');
-    storyPlace(d)}
+    storyPlace(d);foeQueue()}
 }
 /* the whole section's monsters, on their authored spots (see story/ch1.js) */
 function storyPlace(d){
@@ -49,7 +49,7 @@ function storyPlace(d){
     spawnEnemy(type,o.x,o.z,fl.includes('f')?'fire':fl.includes('w')?'water':SS.st.el,{elite:fl.includes('e'),mini:fl.includes('m')});waveTag()}
 }
 function storyLabel(){return ''} // story shows no counter: clear what is in front of you
-function storyTick(){if(SS.end||!P.alive||G.title||!SS.st)return;routeTick();if(SS.st.obj.type==='survive'&&G.time>=SS.st.obj.t)storyWin()}
+function storyTick(){if(SS.end||!P.alive||G.title||!SS.st)return;foeTick();routeTick();if(SS.st.obj.type==='survive'&&G.time>=SS.st.obj.t)storyWin()}
 function bannerShow(h){const b=$('wvB');b.innerHTML=h;b.getAnimations().forEach(a=>a.cancel());
   b.animate([{opacity:0,transform:'translateY(16px) scale(.9)',easing:'cubic-bezier(.2,.8,.2,1)'},{opacity:1,transform:'none',offset:.1},{opacity:1,transform:'none',offset:.93,easing:'ease-in'},{opacity:0,transform:'translateY(-6px)'}],{duration:2600})}
 function storyBanner(){ // the stage's name as it begins and the titan's as it arrives; no wave numbers or counts
@@ -97,19 +97,19 @@ async function storyFinish(){
   res.gain=grant(SV.s,res.rw.shards,'story '+st.id,G.runId,Date.now());
   if(res.win){recordStage(SV.s,st.id,st,res);const i=stIdx(st.id);if(STAGES[i+1]){SS.sel=i+1;SV.s.story.cur=STAGES[i+1].id}}
   persist();enterMenus();
-  if(res.win&&first&&STORY_DLG[st.id+'.post'])await playDialogue(st.id+'.post');
+  if(res.win&&(first||SS.replay)&&SCENES[st.id+'.post'])await playAfter(st.id+'.post');
   showStoryResults();
 }
 /* start a stage: the intro scene plays until the stage is first cleared (it can be skipped), retry goes straight in */
-async function storyPlay(id,withDlg){
+async function storyPlay(id,withDlg,replay){
   finClear();
   const i=stIdx(id);if(!isOpen(i)||SS.busy)return;SS.busy=true;audio();
-  SS.st=STAGES[i];SS.sel=i;SV.s.story.cur=id;persist();
+  SS.st=STAGES[i];SS.replay=!!replay||(!withDlg&&SS.replay&&SS.sel===i);SS.sel=i;SV.s.story.cur=id;persist();
   const d=doneOf(id),selected=['sword','bow','support'].includes(SV.s.sel.char)?SV.s.sel.char:'sword';academySet(true);kaelMode(selected==='sword');G.cls=selected; // the selected hero carries their own kit into the stage
 
-  const cut=id==='1-1'&&withDlg&&(CTS.force||!(d&&d.n));
-  if(cut)await playCutscene(id);else if(withDlg&&!(d&&d.n)&&STORY_DLG[id+'.pre'])await playDialogue(id+'.pre');
-  SS.busy=false;G.mode='story';G.stage=SS.st;ENV.setMossGround(id==='1-6');startGame();storyBegin();if(cut)cutHandoff();
+  const see=withDlg&&(replay||!(d&&d.n)),cut=id==='1-1'&&(see||CTS.force&&withDlg);
+  if(cut)await playCutscene(id);else if(see&&SCENES[id+'.pre'])await playScene(id+'.pre');
+  SS.busy=false;G.mode='story';G.stage=SS.st;ENV.setMossGround(id==='1-6');startGame();storyBegin();if(cut||see&&SCENES[id+'.pre'])cutHandoff();
 }
 /* pause > restart inside a story run */
 function storyRetry(){finClear();G.mode='story';reset();storyBegin();storyBanner()}
@@ -123,8 +123,9 @@ function renderStory(){
     return `<button class="${c}" data-i="${i}" aria-label="stage ${s.id}, ${op?s.name:'locked'}"${op?'':' aria-disabled="true"'} aria-pressed="${i===SS.sel}"><span class="mg">${GEM_SVG}</span><i>${op?i+1:LOCK_SVG}</i><span class="ss">${op?[0,1,2].map(k=>STAR_SVG(d&&d.m&(1<<k))).join(''):''}</span></button>`}).join('');
   const s=STAGES[SS.sel],d=done[s.id],best=d&&d.n?(s.obj.type==='survive'?` · best ${d.k} kills`:` · best ${fmt(d.t)}`):'';
   $('smD').innerHTML=`<div class="smI"><h3>${s.name}</h3><p>${objText(s)}${best}</p><ul class="smG">${s.stars.map((g,k)=>`<li>${STAR_SVG(d&&d.m&(1<<k))}${goalText(g)}</li>`).join('')}</ul></div>`+
-    `<div class="smP"><button class="gb pri" id="smPlay">play</button><small>${d&&d.n?'clear':'first clear'} <b>+${d&&d.n?s.reward.again:s.reward.first}</b></small></div>`;
+    `<div class="smP"><button class="gb pri" id="smPlay">play</button><small>${d&&d.n?'clear':'first clear'} <b>+${d&&d.n?s.reward.again:s.reward.first}</b></small>${d&&d.n?'<button id="smWatch">watch the story</button>':''}</div>`;
   $('smPlay').onclick=()=>storyPlay(s.id,true);
+  if($('smWatch'))$('smWatch').onclick=()=>storyPlay(s.id,true,true);
 }
 function storySel(i){
   if(!isOpen(i)){const b=$('smR').children[i];if(b)b.animate([{translate:'0 0'},{translate:'-6px 0'},{translate:'6px 0'},{translate:'-4px 0'},{translate:'0 0'}],{duration:320,easing:'ease-out'});return}

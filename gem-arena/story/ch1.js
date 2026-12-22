@@ -74,51 +74,5 @@ export const CAST = {
   hollow: { name: 'the hollow', pal: 'hollow' },
 };
 
-/* one scene per id: cast stands left to right, lines play in order. anim = a gem-chibi animation for the speaker */
-export const DLG = {
-  '1-1.pre': { cast: ['sword', 'gild', 'bow'], lines: [
-    { who: 'gild', text: 'The prism crown has cracked. Its pieces fell all over the meadow.' },
-    { who: 'gild', text: 'Every piece wakes up as a monster. Shatter them and bring me the shards.' },
-    { who: 'sword', anim: 'jump', text: 'Then we start here.' },
-    { who: 'bow', text: 'Stay close. They come in waves.' } ] },
-  '1-1.post': { cast: ['sword', 'gild', 'bow'], lines: [
-    { who: 'bow', text: 'That was the first handful.' },
-    { who: 'gild', anim: 'idle3', text: 'Good. The crown can be mended, one shard at a time.' } ] },
-
-  '1-2.pre': { cast: ['sword', 'bow'], lines: [
-    { who: 'bow', text: 'The grass is moving, and it is not the wind.' },
-    { who: 'sword', text: 'A swarm. Keep moving and let them come to us.' } ] },
-  '1-2.post': { cast: ['sword', 'gild', 'bow'], lines: [
-    { who: 'sword', text: 'These shards are warm.' },
-    { who: 'gild', text: 'That is the crown\'s power. It wakes in whoever carries it.' } ] },
-
-  '1-3.pre': { cast: ['sword', 'gild', 'bow'], lines: [
-    { who: 'gild', text: 'The grove is full of them. You cannot clear it, only hold it.' },
-    { who: 'bow', text: 'For how long?' },
-    { who: 'gild', text: 'One minute. Until the light turns.' } ] },
-  '1-3.post': { cast: ['sword', 'gild', 'bow'], lines: [
-    { who: 'gild', anim: 'idle3', text: 'The light turned. Well held.' } ] },
-
-  '1-4.pre': { cast: ['sword', 'bow'], lines: [
-    { who: 'sword', text: 'Bigger ones ahead. They hit like falling rocks.' },
-    { who: 'bow', text: 'Then do not stand where they fall.' } ] },
-  '1-4.post': { cast: ['sword', 'bow'], lines: [
-    { who: 'bow', anim: 'jump2', text: 'Gold in the stones. The crown had expensive taste.' } ] },
-
-  '1-5.pre': { cast: ['sword', 'hollow', 'bow'], lines: [
-    { who: 'hollow', text: 'Why gather them? A broken crown is a quiet crown.' },
-    { who: 'sword', text: 'Who are you?' },
-    { who: 'hollow', text: 'The Hollow. I want every gem to stop shining. Starting with yours.' } ] },
-  '1-5.post': { cast: ['sword', 'hollow', 'bow'], lines: [
-    { who: 'hollow', text: 'Keep your shards for now. The moss titan will take them back.' },
-    { who: 'bow', text: 'Moss titan?' } ] },
-
-  '1-6.pre': { cast: ['sword', 'gild', 'bow'], lines: [
-    { who: 'gild', text: 'The biggest piece landed here and grew into a titan.' },
-    { who: 'bow', text: 'It is made of moss and crown.' },
-    { who: 'sword', anim: 'jump', text: 'Then it shatters like the rest.' } ] },
-  '1-6.post': { cast: ['sword', 'gild', 'bow'], lines: [
-    { who: 'gild', anim: 'idle3', text: 'The meadow is clear. The first piece of the crown is ours.' },
-    { who: 'bow', text: 'And the rest of it?' },
-    { who: 'sword', anim: 'jump2', text: 'Past the meadow. We keep walking.' } ] },
-};
+/* stage scenes live in story/scenes.js */
+export const DLG = {};

@@ -89,6 +89,7 @@ const MENU_CAM=new URLSearchParams(location.search).get('menuCam')||'A';
 function camStep(dt){
   document.body.classList.toggle('moss-reveal',!!(G.bossIntro?.lair&&!G.title&&P.alive));
   if(CTS.on){cutCam(dt);return}
+  if(foeCam(dt))return;
   /* lobby and mode select: the hero stands left of centre, the menu sits on the right */
   G.lobK=(G.lobK||0)+((UI.scr==='lobby'||(UI.scr==='modes'||UI.scr==='story'||UI.scr==='sres')&&VW()>=800?1:0)-(G.lobK||0))*(1-Math.exp(-4*dt));
   const lobOff=G.lobK*camDist()*Math.tan(camera.fov*Math.PI/360)*camera.aspect*.42,LOBX=Math.cos(YAW)*lobOff,LOBZ=-Math.sin(YAW)*lobOff;

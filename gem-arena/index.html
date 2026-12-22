@@ -751,7 +751,7 @@ import * as THREE from 'three';
 import { buildGemChibi, tickGems, gemGeo, gemMat, gemInstMat, DIM, PALS } from './gem-chibi.js?v=bloom2';
 import { loadSave, writeSave } from './meta/save.js?v=4';
 import { survivalShards, storyReward, recordStage, grant, unlocked } from './meta/economy.js?v=1';
-import { CHAPTER, STAGES, CAST, DLG as STORY_DLG } from './story/ch1.js?v=5';
+import { CHAPTER, STAGES, CAST, DLG as STORY_DLG } from './story/ch1.js?v=6';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -769,8 +769,10 @@ Object.assign(window,{THREE,buildGemChibi,tickGems,gemGeo,gemMat,gemInstMat,DIM,
 <script defer src="./js/moves.js?v=4"></script>
 <script defer src="./js/skills.js?v=17"></script>
 <script defer src="./js/game.js?v=18"></script>
-<script defer src="./js/story.js?v=35"></script>
-<script defer src="./js/cutscene.js?v=8"></script>
+<script defer src="./js/story.js?v=36"></script>
+<script defer src="./js/cutscene.js?v=9"></script>
+<script defer src="./story/scenes.js?v=1"></script>
+<script defer src="./js/scenes.js?v=1"></script>
 <script defer src="./js/kael.js?v=65"></script>
 <script defer src="./js/academy.js?v=7"></script>
 <script defer src="./js/route.js?v=28"></script>
@@ -784,12 +786,12 @@ body.nolv #lvB,body.nolv #lvT,body.nolv #xpT,body.nolv #xpBar{display:none!impor
 @media(max-width:600px){body.cut #dlg .dlC{padding:24px 32px;border-radius:38px}body.cut #dlN{font-size:24px}body.cut #dlT{font-size:16px}}</style>
 
 <script defer src="./js/update.js?v=40"></script>
-<script defer src="./js/camera.js?v=12"></script>
+<script defer src="./js/camera.js?v=13"></script>
 <script defer src="./js/xray.js?v=3"></script>
 <script defer src="./js/finisher.js?v=6"></script>
 <script defer src="./js/zoo.js?v=1"></script>
 <script defer src="./js/balert.js?v=3"></script>
-<script defer src="./js/victory.js?v=11"></script>
+<script defer src="./js/victory.js?v=12"></script>
 <script defer src="./js/bosslab.js?v=1"></script>
 <script defer src="./js/title.js?v=2"></script>
 <script defer src="./js/sol.js?v=4"></script>
@@ -835,6 +837,12 @@ body #lvB::before{border-radius:0}
 .smD .smP small{height:32px;display:flex;align-items:center;justify-content:center;gap:4px;font-size:15px}
 @media (pointer:coarse),(max-width:760px){.smD{padding:16px;gap:8px;border-radius:42px}.smD .smP{width:104px}.smD .smP .gb.pri{font-size:24px;border-radius:28px}.smD .smG li{height:24px;padding:0 8px;font-size:12px}.smD .smP small{height:24px;font-size:12px}}
 @media(max-width:520px){.smW{width:100%!important;max-width:100%!important;box-sizing:border-box;padding-left:16px!important;padding-right:16px!important}.smD{width:100%;box-sizing:border-box}#smR{width:100%;gap:0!important;justify-content:space-between}#smR .sn{width:56px;flex:0 1 auto;min-width:0}#story h2{font-size:24px}}
+body.titling #teamSwitch,body.foe #teamSwitch{display:none!important}
+body.foe #hud,body.foe #stats,body.foe #acts,body.foe #roll,body.foe #nova,body.foe #joy,body.foe #pz,body.foe #combo,body.foe #mm,body.foe #skills,body.foe #goals,body.foe #edges,body.cut #edges{visibility:hidden!important}
+body.foe #lbox i{height:11cqh}
+#smWatch{background:none;border:0;min-height:44px;font:600 15px Fredoka,sans-serif;color:#4A3828;text-decoration:underline;cursor:pointer}
+#foeCard{display:none;position:absolute;left:calc(var(--sa-l,0px) + 24px);bottom:calc(11cqh + 16px);z-index:47;width:min(336px,44%);box-sizing:border-box;padding:24px 32px;background:#F6F0E1;border-radius:38px;corner-shape:squircle;box-shadow:0 8px 24px rgba(30,20,12,.4);color:#1c1315;font-family:Fredoka,sans-serif;cursor:pointer;text-transform:lowercase}
+#foeCard small{display:block;font-weight:600;font-size:13px;color:#A8324A}#foeCard b{display:block;font:400 italic 38px/1.1 'Editors Note',serif;margin:8px 0}#foeCard i{display:block;font-style:normal;font-size:15px;color:#5c4a38}#foeCard p{margin:16px 0 0;font-size:15px;font-weight:500}#foeCard em{font-style:normal;font-weight:700}
 body.sty #stats>div:first-child{display:none!important} /* story: no wave counter, no monsters left */
 #goals{position:fixed;left:calc(var(--sa-l,0px) + 16px);top:calc(var(--sa-t,0px) + 16px);z-index:28;margin:0;padding:0;list-style:none;display:none;flex-direction:column;gap:4px;pointer-events:none;transform-origin:left top}
 #goals li{display:flex;align-items:center;gap:8px;height:32px;padding:0 16px 0 8px;border-radius:13px;background:rgba(28,19,21,.5);color:#FFF8EC;font:600 15px/1 Fredoka,sans-serif;white-space:nowrap;transform-origin:left center}
