@@ -119,15 +119,15 @@ function clearFloor(a = 1) {
     if ((x / PX + y / PX) % 2 < 1) pctx.fillRect(x, y, PX, PX);
   // visible slot pads so players can aim precisely at each position
   if (slots.length) {
-    const r = .78 * PX;
+    const r = .8 * PX;
     for (const s of slots) {
       const [cx, cy] = toPaint(s.x, s.z);
-      pctx.globalAlpha = a * .32;
+      pctx.globalAlpha = a * .45;
       pctx.fillStyle = look().rim;
       pctx.beginPath(); pctx.arc(cx, cy, r, 0, 7); pctx.fill();
-      pctx.globalAlpha = a * .22;
+      pctx.globalAlpha = a * .4;
       pctx.strokeStyle = '#3A2233';
-      pctx.lineWidth = Math.max(2, PX * .04);
+      pctx.lineWidth = Math.max(2.5, PX * .05);
       pctx.beginPath(); pctx.arc(cx, cy, r * .92, 0, 7); pctx.stroke();
     }
     pctx.globalAlpha = 1;
@@ -809,8 +809,14 @@ function stepPet(dt, now) {
 for (const t of Object.values(TOOLS)) t.proto = t.build();
 let tool = 'mallet', coolUntil = 0;
 export const setTool = n => tool = n;
-const aimRing = new THREE.Mesh(new THREE.RingGeometry(.84, 1, 40), new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: .55, side: THREE.DoubleSide, depthWrite: false }));
-aimRing.rotation.x = -Math.PI / 2; aimRing.visible = false; scene.add(aimRing);
+const aimGroup = new THREE.Group();
+const aimFill = new THREE.Mesh(new THREE.CircleGeometry(.92, 40), new THREE.MeshBasicMaterial({ color: '#E8366B', transparent: true, opacity: .16, side: THREE.DoubleSide, depthWrite: false }));
+const aimOuter = new THREE.Mesh(new THREE.RingGeometry(.86, 1.04, 40), new THREE.MeshBasicMaterial({ color: '#3A2233', transparent: true, opacity: .88, side: THREE.DoubleSide, depthWrite: false }));
+const aimInner = new THREE.Mesh(new THREE.RingGeometry(.76, .88, 40), new THREE.MeshBasicMaterial({ color: '#E8366B', transparent: true, opacity: .95, side: THREE.DoubleSide, depthWrite: false }));
+aimGroup.add(aimFill, aimOuter, aimInner);
+aimGroup.rotation.x = -Math.PI / 2; aimGroup.visible = false; scene.add(aimGroup);
+const hoverPad = new THREE.Mesh(new THREE.RingGeometry(.78, .96, 40), new THREE.MeshBasicMaterial({ color: '#E8366B', transparent: true, opacity: .78, side: THREE.DoubleSide, depthWrite: false }));
+hoverPad.rotation.x = -Math.PI / 2; hoverPad.visible = false; scene.add(hoverPad);
 const swings = [];
 function swing(p, name = tool, scale = 1) {
   const T = TOOLS[name], root = new THREE.Group(), model = T.proto.clone(true), pivot = new THREE.Group();
@@ -1037,13 +1043,27 @@ function frame(now) {
   if (mode === 'play' && aim && !paused) {
     const R = TOOLS[tool].radius * (1 + load.power * .1);
     const overSpike = critters.some(c => !c.dead && c.type === 'spike' && Math.hypot(c.x - aim.x, c.z - aim.z) < R * .62 + c.r * .36);
-    aimRing.visible = true;
-    aimRing.position.set(aim.x, .06, aim.z);
-    aimRing.scale.setScalar(Math.max(.55, R));
-    aimRing.material.color.set(overSpike ? '#E8203F' : '#FFFFFF');
-    aimRing.material.opacity = overSpike ? .9 : .55;
+    const col = overSpike ? '#E8203F' : '#E8366B';
+    aimGroup.visible = true;
+    aimGroup.position.set(aim.x, .08, aim.z);
+    aimGroup.scale.setScalar(Math.max(.55, R));
+    aimInner.material.color.set(col);
+    aimFill.material.color.set(col);
+    aimFill.material.opacity = overSpike ? .28 : .16;
+    aimOuter.material.color.set(overSpike ? '#7A0A1E' : '#3A2233');
+    // highlight the nearest board slot pad directly under the cursor/touch
+    let best = null, bd = 1.4;
+    for (const s of slots) { const d = Math.hypot(s.x - aim.x, s.z - aim.z); if (d < bd) { bd = d; best = s; } }
+    if (best) {
+      const slotSpike = critters.some(c => !c.dead && c.type === 'spike' && Math.hypot(c.x - best.x, c.z - best.z) < 1.0);
+      hoverPad.visible = true;
+      hoverPad.position.set(best.x, .055, best.z);
+      hoverPad.material.color.set(slotSpike ? '#E8203F' : '#E8366B');
+      hoverPad.material.opacity = slotSpike ? .9 : .72;
+    } else hoverPad.visible = false;
   } else {
-    aimRing.visible = false;
+    aimGroup.visible = false;
+    hoverPad.visible = false;
   }
   shake *= Math.pow(.004, real); punch *= Math.pow(.01, real);
   camera.position.copy(camBase).multiplyScalar(1 - punch);
