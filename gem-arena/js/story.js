@@ -245,6 +245,7 @@ function markCls(c){
     button.classList.toggle('on',active);
     button.setAttribute('aria-current',active?'true':'false');
   }
+  for(const[code,h]of PICK_HEROES)setHeroOutline(h,code===c?OL_GOLD:OL_BLACK);
 }
 function pickClass(c){
   if(!G.pick)return;
