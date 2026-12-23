@@ -275,7 +275,7 @@ const royaleRange=()=>BR.me?brReach(BR.me):3,royaleZoom=()=>(VW()<VH()?1.05:1.36
 function royaleHit(e,dmg,o){ // your damage against heroes: same length of fight as theirs against you. 0 = a wall was in the way
   if(o.kind!=='nova'&&!KA.ult&&!brClear(P.x,P.z,e.x,e.z)&&!brClear(o.x,o.z,e.x,e.z))return 0;
   if(e.isGuardian||e.isPest){e.angry=BR.me;const n=Math.max(1,Math.round(dmg*.8));brChargeHit(BR.me,e,Math.min(n,24));if(e.net)duoHit(e,n,o);return n}
-  if(!e.isBot)return dmg;if(e.rollT>0||brBlocked(e))return 0;const k=o.kind==='nova'||KA.ult?2:o.basic?0:ultOn()?2:1;
+  if(!e.isBot)return dmg;if(e.rollT>0||brBlocked(e))return 0;const k=o.kind==='nova'||o.ult||KA.ult?2:o.basic?0:ultOn()?2:1;
   let n=Math.max(1,Math.round(Math.min(dmg*BR_T.me[G.cls][k],BR_T.cap[k])));if(e.net)duoHit(e,n,o);e.hitBy=BR.me;e.hitT=G.time;e.hurtT=.12;brOpen(e,.8);brDodge(e,P);if(k<2)brChargeHit(BR.me,e,n);
   const g=Math.min(e.guard,n);e.guard-=g;if(g)brShieldHit(e,e.guard);const left=Math.max(0,Math.round(n-g));if(!left){popNum(e.x,3,e.z,'shield','dot','#6fd8ff');e.flash.value=.7;sfx('freeze');return 0}brImpact(e,k>0&&n>=14||n>=26,o.x,o.z,BR.me);return left}
 

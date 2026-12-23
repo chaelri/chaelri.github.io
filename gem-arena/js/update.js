@@ -299,9 +299,9 @@ function step(dt,t,raw=dt){teamTick(dt,raw);if(G.demo)demoTick(dt);if(KAEL)kaelT
     const px=a.x,pz=a.z;a.x+=a.vx*dt;a.z+=a.vz*dt;let hitE=null;
     if(G.mode==='royale'&&royalePointInWall(a.x,a.z,.12)){ringFx(a.x,a.z,EL[a.el].hex,.15,.8,.2,.7);scene.remove(a.m);arrows=arrows.filter(o=>o!==a);continue}
     for(const e of [...enemies,...rocks]){if(e.state==='spawn'||a.hit.has(e))continue;const sx=a.x-px,sz=a.z-pz,L2=sx*sx+sz*sz||1,u=clamp(((e.x-px)*sx+(e.z-pz)*sz)/L2),cx=px+sx*u,cz=pz+sz*u;
-      if(Math.hypot(e.x-cx,e.z-cz)<e.T.r+(a.big?.8:.15)){hitE=e;break}}
+      if(Math.hypot(e.x-cx,e.z-cz)<e.T.r+(a.hitR??(a.big?.8:.15))){hitE=e;break}}
     a.m.position.set(a.x,1,a.z);a.m.rotation.y=Math.atan2(a.vx,a.vz);if(Math.random()<(arrows.length>12?.35:.8))trail(a.x-a.vx*.012,1,a.z-a.vz*.012,a.el);
-    if(hitE){a.hit.add(hitE);(hitE.isRock?hitRock(hitE,a.dmg||WEAP.bow.dmg):(hitEnemy(hitE,a.dmg||WEAP.bow.dmg,{x:px,z:pz,kb:a.big?7:2.5,el:a.el,bonus:a.bonus,kind:'bow',basic:!a.skill,crit:a.tcrit}),a.tcrit&&(ringFx(hitE.x,hitE.z,0xf5c76b,.4,2.6,.35,.95),ringFx(hitE.x,hitE.z,0xffffff,.2,1.4,.2,.9),streakFx(hitE.x,1.1,hitE.z,.75,3.6,{life:.35,w:1.2}),streakFx(hitE.x,1.1,hitE.z,-.75,3.6,{life:.35,w:1.2}),shake=Math.max(shake,.25),hs(.07),sfx('slam'))));sfx('arrowHit');ringFx(a.x,a.z,EL[a.el].hex,.2,1,.22,.8);if(a.pierce>0){a.pierce--;a.tgt=null}else{scene.remove(a.m);arrows=arrows.filter(o=>o!==a)}}
+    if(hitE){a.hit.add(hitE);(hitE.isRock?hitRock(hitE,a.dmg||WEAP.bow.dmg):(hitEnemy(hitE,a.dmg||WEAP.bow.dmg,{x:px,z:pz,kb:a.big?7:2.5,el:a.el,bonus:a.bonus,kind:'bow',basic:!a.skill,crit:a.tcrit,ult:a.ult}),a.tcrit&&(ringFx(hitE.x,hitE.z,0xf5c76b,.4,2.6,.35,.95),ringFx(hitE.x,hitE.z,0xffffff,.2,1.4,.2,.9),streakFx(hitE.x,1.1,hitE.z,.75,3.6,{life:.35,w:1.2}),streakFx(hitE.x,1.1,hitE.z,-.75,3.6,{life:.35,w:1.2}),shake=Math.max(shake,.25),hs(.07),sfx('slam'))));sfx('arrowHit');ringFx(a.x,a.z,EL[a.el].hex,.2,1,.22,.8);if(a.pierce>0){a.pierce--;a.tgt=null}else{scene.remove(a.m);arrows=arrows.filter(o=>o!==a)}}
     else if(a.t>(a.big?1.4:1)||Math.abs(a.x)>ARENA+2||Math.abs(a.z)>ARENA+2){scene.remove(a.m);arrows=arrows.filter(o=>o!==a)}
   }
   skillsStep(dt);tallyTick();if(P.qk&&!skBusy()&&P.alive&&P.roll<=0){const k=P.qk;P.qk=null;if(k==='ULT')tryNova();else if(k.startsWith('sol:'))supportCast(k.slice(4));else castActive(k)}
