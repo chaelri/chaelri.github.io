@@ -1694,8 +1694,8 @@ struct DeepPill: View {
 
 // "/neon" at the start of a Gemini Helium message runs that single turn on Gemini Neon (High) in the same thread.
 let neonGradient = LinearGradient(stops: [
-    .init(color: Color(red: 0.149, green: 0.388, blue: 0.922), location: 0),
-    .init(color: Color(red: 0.424, green: 0.157, blue: 0.851), location: 1)], startPoint: .leading, endPoint: .trailing)
+    .init(color: Color(red: 0.357, green: 0.129, blue: 0.714), location: 0),
+    .init(color: Color(red: 0.745, green: 0.094, blue: 0.365), location: 1)], startPoint: .leading, endPoint: .trailing)
 func hasNeonPrefix(_ text: String) -> Bool { text.range(of: #"^\s*/neon\s+\S"#, options: [.regularExpression, .caseInsensitive]) != nil }
 func stripNeonPrefix(_ text: String) -> String {
     guard hasNeonPrefix(text), let r = text.range(of: #"^\s*/neon\s+"#, options: [.regularExpression, .caseInsensitive]) else { return text }
