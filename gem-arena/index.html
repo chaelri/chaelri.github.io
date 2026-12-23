@@ -802,6 +802,13 @@ body.royale:not(.titling) :is(#stats small,#hpTop,#hpMax){opacity:1!important}
 #toast .brCd{font-size:160px;line-height:1;text-shadow:0 2px 6px rgba(30,20,12,.3)!important}
 @container stage (max-height:540px){#toast .brCd{font-size:99px}}
 #brEdit{display:none}body.royale #brEdit{display:block}
+body.royale #overT{display:flex;flex-direction:column;align-items:center;gap:8px}
+body.royale #overT p{margin:0;font-family:Fredoka,sans-serif;color:#FFF8EC}
+body.royale #overT .brSub{font-weight:600;font-size:24px;line-height:1.3}
+body.royale #overT .brMeta{display:flex;align-items:center;justify-content:center;gap:8px;font-weight:500;font-size:15px;line-height:1.4;opacity:.8}
+body.royale #overT .osh{display:inline-flex;align-items:center;gap:4px}
+body.royale #over .orow{align-items:center;margin-top:16px}
+body.royale #over :is(#toLobby,#brEdit){border:0;font-size:15px;min-width:0;padding:0 16px;min-height:44px;height:44px}
 #over sup{font:600 24px/1 Fredoka,sans-serif;vertical-align:baseline;opacity:.75}
 
 /* match: words and shapes sit straight on the scene, like the rest of the HUD */
@@ -897,7 +904,7 @@ body.nolv #lvB,body.nolv #lvT,body.nolv #xpT,body.nolv #xpBar{display:none!impor
 <script defer src="./js/team.js?v=19"></script>
 <script defer src="./js/royale-map.js?v=4"></script>
 <script defer src="./js/royale-bots.js?v=4"></script>
-<script defer src="./js/royale.js?v=6"></script>
+<script defer src="./js/royale.js?v=7"></script>
 <script defer src="./js/cards.js?v=1"></script>
 <script defer src="./js/app.js?v=20"></script>
 <style>/* HUD bars = the enemy head-bar look (Charlie 2026-12-02): square, thick dark outline, flat fill on a dark maroon track */

@@ -129,8 +129,9 @@ function brEnd(won){
   const gain=earned?grant(SV.s,earned,'royale',G.runId,Date.now()):0;persist();renderWallet();const run=G.runId;
   setTimeout(()=>{if(!BR.on||G.runId!==run)return;const h=BR_HERO[G.cls];
     $('over').querySelector('h2').innerHTML=won?'last hero <b>standing</b>':'you <b>fell</b>';
-    $('overT').innerHTML=`<p class="ob">${won?`${h.name} takes the crown court`:BR.lastBy?`beaten by ${BR.lastBy.isGuardian?'a guardian':BR.lastBy.name}`:'the zone took you'}</p><div class="os"><div><b>${BR.place}<sup>/${BR.total}</sup></b><small>place</small></div><div><b>${BR.kills}</b><small>beaten</small></div><div><b>${fmt(G.time)}</b><small>time</small></div></div>
-      <div class="osub"><span><b>${fmtBig(G.dmg)}</b> damage</span><span><b>${BR.looted}</b> gems picked up</span>${gain?`<span class="osh">${shardsHTML(gain)} shards</span>`:BR.usedAuto?'<span>auto match, no shards</span>':''}</div>`;
+    /* one big line (the headline above), one line that says why, one small line of numbers */
+    const nth=['1st','2nd','3rd'][BR.place-1]||BR.place+'th',why=won?`${h.name} takes the crown`:BR.lastBy?`beaten by ${BR.lastBy.isGuardian?'a guardian':BR.lastBy.name}`:'the zone took you';
+    $('overT').innerHTML=`<p class="brSub">${won?why:`${nth} of ${BR.total} · ${why}`}</p><p class="brMeta">${BR.kills} ${BR.kills===1?'kill':'kills'} · ${fmt(G.time)}${gain?` · <span class="osh">${shardsHTML(gain)} shards</span>`:''}</p>`;
     $('over').style.display='grid'},won?2600:1700)}
 
 /* auto: the rivals' brain drives your hero */
