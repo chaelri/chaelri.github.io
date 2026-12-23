@@ -182,13 +182,13 @@ function brChess(dt){
   if(!BRL.next){BRL.turn-=dt;if(BRL.turn>0)return;BRL.turn=rnd(2.6,4);
     const n=BR_BOARD.n,busy=(i,j)=>i<0||j<0||i>=n||j>=n||j===5&&i<=2||BRL.pieces.some(p=>p.i===i&&p.j===j),opts=[];
     for(const p of BRL.pieces)for(const[a,b]of BR_MOVES[p.kind]){const far=p.kind==='pawn'||p.kind==='knight'?1:3;for(let k=1;k<=far;k++){if(busy(p.i+a*k,p.j+b*k))break;opts.push([p,p.i+a*k,p.j+b*k,k])}}
-    if(!opts.length)return;const[p,i,j,k]=opts[Math.floor(Math.random()*opts.length)],t=brTile(i,j);BRL.next={p,i,j,x0:p.w.x,z0:p.w.z,x:t.x,z:t.z,t:-.9,len:.28+.12*k};if(near_)brTele(t.x,t.z,0,Math.PI,1.35,.9+BRL.next.len,0xf5c76b);return}
+    if(MP.on&&!MP.host||!opts.length)return;const[p,i,j,k]=opts[Math.floor(Math.random()*opts.length)],t=brTile(i,j);if(MP.on)netSend({c:[BRL.pieces.indexOf(p),i,j,k]});BRL.next={p,i,j,x0:p.w.x,z0:p.w.z,x:t.x,z:t.z,t:-.9,len:.28+.12*k};if(near_)brTele(t.x,t.z,0,Math.PI,1.35,.9+BRL.next.len,0xf5c76b);return}
   const m=BRL.next,p=m.p;m.t+=dt;if(m.t<0){p.g.position.y=.1+.25*clamp((m.t+.9)/.3);return}
   const k=clamp(m.t/m.len),e=k*k*(3-2*k);p.w.x=m.x0+(m.x-m.x0)*e;p.w.z=m.z0+(m.z-m.z0)*e;p.g.position.set(p.w.x,.1+.25*(1-k)+(p.kind==='knight'?Math.sin(k*Math.PI)*2.4:0),p.w.z);
   if(k<1)return;p.i=m.i;p.j=m.j;BRL.next=null;BRP.block=null;
   if(near_){sfx('slam');ringFx(m.x,m.z,0xf5c76b,.6,2.2,.35,.9);if(Math.hypot(P.x-m.x,P.z-m.z)<9)shake=Math.max(shake,.12)}
   const push=u=>{const dx=u.x-m.x,dz=u.z-m.z,d=Math.hypot(dx,dz)||1;if(d>1.6)return false;u.kx+=dx/d*9;u.kz+=dz/d*9;return true};
-  if(P.alive&&!BR.over&&push(P))brHurtMe(18,null,m.x,m.z,'gem');for(const b of[...BR.bots])if(b.state!=='dead'&&push(b)){b.hp-=18;b.flash.value=1;if(b.shown)popNum(b.x,2.9,b.z,18,'');if(b.hp<=0)brFell(b,null)}}
+  if(P.alive&&!BR.over&&push(P))brHurtMe(18,null,m.x,m.z,'gem');for(const b of[...BR.bots])if(b.state!=='dead'&&!b.net&&push(b)){b.hp-=18;b.flash.value=1;if(b.shown)popNum(b.x,2.9,b.z,18,'');if(b.hp<=0)brFell(b,null)}}
 
 /* ---- moon gates: cross the surface, keep walking on the other side of the map ---- */
 function brGateCross(u,isMe){
@@ -206,9 +206,9 @@ function brTickRooms(dt,raw){
   BRL.arms.rotation.y+=.3*dt;const a=BRL.arms.rotation.y;for(const p of BRL.planets){p.w.x=Math.cos(p.o-a)*p.r;p.w.z=Math.sin(p.o-a)*p.r}
   for(const[g,x,y,z]of BRL.spin){g.rotation.x+=x*dt;g.rotation.y+=y*dt;g.rotation.z+=z*dt}
   {const t=G.time*1.15%1,b=Math.exp(-t*7)+.6*Math.exp(-Math.abs(t-.28)*14);BRL.heart.scale.setScalar(1+.14*b);BRL.heart.rotation.y+=dt*.4}
-  if(BR.hold<=0){brChess(dt);if(P.alive&&!BR.over)brGateCross(P,true);for(const b of BR.bots)if(b.state!=='dead')brGateCross(b,false);
+  if(BR.hold<=0){brChess(dt);if(P.alive&&!BR.over)brGateCross(P,true);for(const b of BR.bots)if(b.state!=='dead'&&!b.net)brGateCross(b,false);
     /* the glass house grows a heal gem again a while after the last one was taken */
-    const r=BR_ROOMS[4],x=r.x,z=r.z-1;if(BR.loot.some(o=>o.garden))BRL.garden=18;else if((BRL.garden-=dt)<=0){brDrop('medkit',1,x,z,true);BR.loot[BR.loot.length-1].garden=true;if(brNear(x,z))ringFx(x,z,0x7fe08a,.3,1.8,.5,.9)}}
+    const r=BR_ROOMS[4],x=r.x,z=r.z-1;if(MP.on&&!MP.host);else if(BR.loot.some(o=>o.garden))BRL.garden=18;else if((BRL.garden-=dt)<=0){brDrop('medkit',1,x,z,true);BR.loot[BR.loot.length-1].garden=true;if(brNear(x,z))ringFx(x,z,0x7fe08a,.3,1.8,.5,.9)}}
   /* the room you are in */
   const now=brRoomAt(P.x,P.z),f=1-Math.exp(-9*raw);if(now&&now!==BRL.cur)brPlace(now.name);BRL.cur=now;
   if(now&&BRL.room!==now&&(BRL.k<.05||!BRL.room))BRL.room=now;BRL.k+=((now&&now===BRL.room?1:0)-BRL.k)*f;if(!now&&BRL.k<.004){BRL.k=0;BRL.room=null}

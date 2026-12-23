@@ -9,7 +9,7 @@
 // One fixed shell cache. (A Date.now() name made a new cache every time the browser restarted the worker,
 // and caches.match() then served the OLDEST copy on a slow network - a stale, crashing build.)
 // Bump SW_VERSION on any change to this file; network-first keeps the shell itself fresh.
-const SW_VERSION = 62;
+const SW_VERSION = 63;
 const SHELL_CACHE = "gem-arena-shell";
 const CDN_CACHE = "gem-arena-cdn-v1";
 const SFX_CACHE = "gem-arena-sfx-v1";
@@ -36,40 +36,42 @@ const CORE_ASSETS = [
   "./js/zoo.js?v=1",
   "./js/finisher.js?v=6",
   "./js/xray.js?v=3",
+  "./js/net.js?v=1",
+  "./js/duo.js?v=1",
   "./js/world.js?v=14",
   "./js/warden.js?v=3",
   "./js/hero.js?v=9",
-  "./js/enemies.js?v=20",
-  "./js/combat.js?v=34",
+  "./js/enemies.js?v=21",
+  "./js/combat.js?v=35",
   "./js/moves.js?v=4",
-  "./js/skills.js?v=22",
-  "./js/game.js?v=22",
-  "./js/story.js?v=39",
-  "./js/update.js?v=47",
+  "./js/skills.js?v=23",
+  "./js/game.js?v=23",
+  "./js/story.js?v=40",
+  "./js/update.js?v=48",
   "./js/team.js?v=22",
   "./js/royale-map.js?v=9",
-  "./js/royale-build.js?v=6",
+  "./js/royale-build.js?v=7",
   "./js/royale-light.js?v=1",
   "./js/royale-fuse.js?v=1",
-  "./js/royale-kits.js?v=4",
-  "./js/royale-loot.js?v=3",
-  "./js/royale-bots.js?v=13",
-  "./js/royale-duel.js?v=3",
-  "./js/royale-cloak.js?v=1",
-  "./js/royale-anim.js?v=5",
+  "./js/royale-kits.js?v=6",
+  "./js/royale-loot.js?v=4",
+  "./js/royale-bots.js?v=15",
+  "./js/royale-duel.js?v=4",
+  "./js/royale-cloak.js?v=2",
+  "./js/royale-anim.js?v=6",
   "./js/royale-power.js?v=1",
-  "./js/royale.js?v=26",
+  "./js/royale.js?v=27",
   "./js/cards.js?v=1",
   "./js/app.js?v=20",
   "./js/route.js?v=28",
   "./js/academy.js?v=7",
   "./js/cutscene.js?v=10",
-  "./js/camera.js?v=15",
+  "./js/camera.js?v=16",
   "./js/title.js?v=3",
-  "./js/sol.js?v=9",
-  "./js/main.js?v=15",
-  "./js/kael.js?v=67",
-  "./js/wren.js?v=9",
+  "./js/sol.js?v=10",
+  "./js/main.js?v=16",
+  "./js/kael.js?v=68",
+  "./js/wren.js?v=10",
   "./js/sound2.js?v=2",
   "./manifest.json",
   "./icons/icon-192.png",
@@ -95,7 +97,7 @@ const CDN_ASSETS = [
   "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/utils/BufferGeometryUtils.js",
   "https://fonts.googleapis.com/css2?family=Fredoka:wght@300..700&display=swap",
 ];
-const CDN_HOSTS = new Set(["cdn.jsdelivr.net", "fonts.googleapis.com", "fonts.gstatic.com"]);
+const CDN_HOSTS = new Set(["cdn.jsdelivr.net", "www.gstatic.com", "fonts.googleapis.com", "fonts.gstatic.com"]);
 
 self.addEventListener("install", (event) => {
   self.skipWaiting();

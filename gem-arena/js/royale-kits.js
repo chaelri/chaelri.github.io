@@ -13,25 +13,27 @@ const BRK={vines:[],vorts:[],marks:[],flags:[],lanes:[]};
 const brDmg=(b,n)=>n*BR_LOOT.power.v[b.gear.power]*(b.rally>0?SOL_RALLY.damage:1);
 
 function brAct(b,k,f){
+  if(MP.on&&!b.net)duoBotAct(b,k,f);
   const face=Math.atan2(f.x-b.x,f.z-b.z),[len,at]=BR_ACT[k==='ult'?'ult'+b.cls:k];brOpen(b,Math.min(len,3)+.5);
   const a=b.act={k,t:0,len,at,f,face,hit:false,tick:0,n:b.cls==='sword'?b.swings%3:b.swings%2,p0:brRead(b),wa:0,wfx:0};b.face=face;
   if(k==='cleave'){brTeleLane(b.x,b.z,face,11,.34);BRK.lanes.push({...kMagma(b.x,b.z,face),b,x:b.x,z:b.z,face,t:0,tk:0,life:4})}
   else if(k==='snipe')brTeleLane(b.x,b.z,face,16,at,.32);
-  else if(k==='ult'){b.ult=0;if(b.sword)Object.assign(a,{phase:'flurry',hits:0,acc:0,lx:f.x,lz:f.z,cw:0,segs:[],pt:0}),brSeize(f);if(b.cls==='bow'){b.inv=2.8;brTeleLane(b.x,b.z,face,26,at,.6)}if(b.cls==='support')b.inv=1.65;if(b.shown)sfx('levelUp')}
+  else if(k==='ult'){b.ult=0;if(b.sword)Object.assign(a,{phase:'flurry',hits:0,acc:0,lx:f.x,lz:f.z,cw:0,segs:[],pt:0}),f.isMe&&brUlting(f)||brSeize(f);if(b.cls==='bow'){b.inv=2.8;brTeleLane(b.x,b.z,face,26,at,.6)}if(b.cls==='support')b.inv=1.65;if(b.shown)sfx('levelUp')}
   if(b.shown&&'swing sweep whirl cleave'.includes(k))sfx('swing')}
 
 /* everyone in an area takes the hit (walls stop it) */
 const brPrey=b=>[...brFoes(b),...enemies.filter(e=>(e.isGuardian||e.isPest)&&e.state!=='dead')];
 function brArea(b,x,z,r,dmg,{face=null,arc=0,el=b.el,then}={}){let n=0;
   for(const f of brPrey(b)){const dx=f.x-x,dz=f.z-z,d=Math.hypot(dx,dz);
-    if(d>r+(f.isMe?.35:f.T.r*.6)||face!==null&&d>.9&&angDiff(face,Math.atan2(dx,dz))>arc||!brClear(x,z,f.x,f.z)||brBlocked(f))continue;n++;brStrike(b,f,dmg,x,z,el);if(then&&brUp(f))then(f)}
+    if(d>r+(f.isMe?.35:f.T.r*.6)||face!==null&&d>.9&&angDiff(face,Math.atan2(dx,dz))>arc||!brClear(x,z,f.x,f.z)||brBlocked(f))continue;n++;brStrike(b,f,dmg,x,z,el);if(then&&brUp(f)&&!b.isPeer)then(f)}
   return n}
 function brStrike(b,f,dmg,x,z,el,hold){
+  if(b.isPeer||f.net)return; /* two players: the other phone says what its hero hits, and what hits its hero */
   if(brBlocked(f))return;
   if(f.brMark&&f.brMark.by===b&&f.brMark.until>G.time)dmg*=SOL_AEGIS.vuln;
   if(hold)dmg=Math.min(dmg,f.hp-1);dmg=Math.round(dmg);if(dmg<1)return;
   brChargeHit(b,f,dmg);if(f.isMe)brHurtMe(dmg,b,x,z,el);else brHurt(f,dmg,b)}
-const brStunned=(f,s)=>{if(f.isMe){if(P.inv<=.13&&!(P.roll>0))BR.rootT=Math.max(BR.rootT,s)}else f.stun=Math.max(f.stun||0,s)};
+const brStunned=(f,s)=>{if(f.isMe){if(P.inv<=.13&&!(P.roll>0))BR.rootT=Math.max(BR.rootT,s)}else if(!f.net)f.stun=Math.max(f.stun||0,s)};
 
 function brActTick(b,dt){
   const a=b.act,D=BR_DMG[b.cls],sn=Math.sin(b.face),cs=Math.cos(b.face);a.t+=dt;
@@ -79,7 +81,7 @@ function brFlag(src,b,y,life){if(!brNear(b.x,b.z,0))return;const g=src.clone();g
 function brTickKits(dt){
   for(const v of BRK.vines){if(!brUp(v.f)&&!v.landed){v.dead=1;wrVineDrop(v);continue}
     const r=wrVineTick(v,dt,v.f.x,v.f.z);
-    if(r==='hit'){const f=v.f;v.landed=true;if(!(f.isMe?P.roll>0:f.rollT>0)&&!brBlocked(f)){brStrike(v.b,f,brDmg(v.b,BR_DMG.bow.snare),v.start.x,v.start.z,'nature');if(brUp(f)){if(f.isMe){BR.rootT=Math.max(BR.rootT,2.4);wrRoot({g:hero.g,x:P.x,z:P.z,T:{r:.55,size:1.2}})}else wrRoot(f)}}if(brNear(f.x,f.z))sfx('root')}
+    if(r==='hit'){const f=v.f;v.landed=true;if(!(f.isMe?P.roll>0:f.rollT>0)&&!brBlocked(f)){brStrike(v.b,f,brDmg(v.b,BR_DMG.bow.snare),v.start.x,v.start.z,'nature');if(brUp(f)&&!f.net&&!v.b.isPeer){if(f.isMe){BR.rootT=Math.max(BR.rootT,2.4);wrRoot({g:hero.g,x:P.x,z:P.z,T:{r:.55,size:1.2}})}else wrRoot(f)}}if(brNear(f.x,f.z))sfx('root')}
     else if(r==='done'){v.dead=1;wrVineDrop(v)}}
   BRK.vines=BRK.vines.filter(v=>!v.dead);
   for(const v of BRK.vorts){solWellSpin(v,dt);

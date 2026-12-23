@@ -30,15 +30,15 @@ function brTag(text,color){
   c.font="600 40px Fredoka,sans-serif";c.textAlign='center';c.textBaseline='middle';c.fillStyle=color;c.shadowColor='rgba(30,20,12,.95)';c.shadowBlur=10;c.shadowOffsetY=2;c.fillText(text,128,34);c.fillText(text,128,34);
   const t=new THREE.CanvasTexture(cv);t.generateMipmaps=false;t.minFilter=THREE.LinearFilter;return t}
 const brPlaneG=new THREE.PlaneGeometry(1,1),brFlat=(color,z,order)=>{const m=new THREE.Mesh(brPlaneG,new THREE.MeshBasicMaterial({color,depthTest:false,transparent:true,depthWrite:false,toneMapped:false}));m.position.z=z;m.renderOrder=order;return m};
-function brSpawnBot(cls,n,x,z){
-  const cfg=BR_HERO[cls],g=new THREE.Group(),body=brBody(cls),bar=new THREE.Group(),tex=brTag(cfg.name+' '+n,'#ffffff');
+function brSpawnBot(cls,n,x,z,name=BR_HERO[cls].name+' '+n){
+  const cfg=BR_HERO[cls],g=new THREE.Group(),body=brBody(cls),bar=new THREE.Group(),tex=brTag(name,cfg.lit);
   g.position.set(x,0,z);g.add(body.ch.g);if(body.fuse)g.add(body.fuse.holder);
   const back=brFlat(0x1c1315,0,8),fill=brFlat(0xf0506b,.002,9),shield=brFlat(0x6fd8ff,.003,10),tag=new THREE.Mesh(brPlaneG,new THREE.MeshBasicMaterial({map:tex,transparent:true,depthTest:false,depthWrite:false,toneMapped:false}));
   back.scale.set(1.84,.32,1);fill.scale.set(1.68,.16,1);shield.scale.set(.01,.16,1);tag.scale.set(2.1,.525,1);tag.position.y=.4;tag.renderOrder=10;bar.add(back,fill,shield,tag);bar.position.y=2.95;g.add(bar);
   const ice=new THREE.Mesh(tGeo.golem,new THREE.MeshBasicMaterial({color:0xcfefff,transparent:true,opacity:0,depthWrite:false}));ice.scale.set(1.5,2.2,1.5);ice.visible=false;g.add(ice);
   const rootM=new THREE.Mesh(ringG,new THREE.MeshBasicMaterial({color:0x5fe08f,transparent:true,opacity:0,depthWrite:false}));rootM.rotation.x=-Math.PI/2;rootM.position.y=.06;rootM.scale.setScalar(1.1);rootM.visible=false;g.add(rootM);
   scene.add(g);
-  const face=Math.atan2(-x,-z),b=Object.assign(body,{isBot:true,cls,name:cfg.name+' '+n,cfg,g,body:body.ch.g,bar,fill,shield,tag,tex,ice,rootM,flash:{value:0},type:'bouncer',el:cfg.el,T:{r:.62,size:1.25},
+  const face=Math.atan2(-x,-z),b=Object.assign(body,{isBot:true,cls,name,cfg,g,body:body.ch.g,bar,fill,shield,tag,tex,ice,rootM,flash:{value:0},type:'bouncer',el:cfg.el,T:{r:.62,size:1.25},
     x,z,vx:0,vz:0,kx:0,kz:0,face,hp:cfg.hp,max:cfg.hp,guard:0,gear:{armor:0,power:0,visor:0,boots:0},ult:0,state:'chase',t:0,
     burn:0,burnTick:0,chill:0,chillN:0,frozen:0,stun:0,root:0,natN:0,stag:0,lift:0,shakeT:0,pop:0,ghostWait:0,
     act:null,cd:0,skillCD:rnd(1,2),cdE:rnd(1,3),cdR:rnd(3,6),rollCD:rnd(1,3),rollT:0,rally:0,swings:0,shotsN:0,hum:0,healT:0,healN:0,inv:0,kSlow:0,focus:new Map(),hurtT:0,spinY:0,shown:false},brMind());
@@ -68,17 +68,17 @@ function brTickTeles(dt){
 /* ---- senses ---- */
 /* the bush rule, the same for everybody: inside a bush you cannot be seen, unless the other hero is right next to you or you just attacked or got hit */
 const brSpotR=u=>BR_LOOT.visor.v[u.gear?u.gear.visor:0],brOpen=(u,t)=>{u.openT=Math.max(u.openT||0,G.time+t)};
-const brHid=(v,u)=>{if(!u.cls)return false;const d=Math.hypot(u.x-v.x,u.z-v.z),open=G.time<(u.openT||0);
+const brHid=(v,u)=>{if(!u.cls||u.ally&&v.isMe)return false;const d=Math.hypot(u.x-v.x,u.z-v.z),open=G.time<(u.openT||0);
   if(brWalled(v,u)&&(!brClear(v.x,v.z,u.x,u.z)||d>5&&!open))return true; /* a roof between you: only through a doorway */
   return !open&&brBushAt(u.x,u.z)>=0&&d>brSpotR(v)};
 const brSees=(u,f)=>Math.hypot(f.x-u.x,f.z-u.z)<BR_HERO[u.cls].see*BR_PERK.zoom[u.gear.visor]&&!brHid(u,f)&&brClear(u.x,u.z,f.x,f.z);
 const brUp=e=>e&&(e.isMe?P.alive:e.state!=='dead'&&e.hp>0);
 const brReach=u=>BR_HERO[u.cls].reach;
-function brFoes(u){const l=BR.bots.filter(b=>b!==u&&b.state!=='dead');if(!u.isMe&&P.alive&&!BR.over)l.push(BR.me);return l}
+function brFoes(u){const l=BR.bots.filter(b=>b!==u&&b.state!=='dead'&&!(u.isMe&&b.ally));if(!u.isMe&&!u.ally&&P.alive&&!BR.over)l.push(BR.me);return l}
 function brSense(u){
   let best=null,score=1e9;
   const calm=G.time<BR_T.calm; /* the opening is for looting: only fight someone who is right there or who hit you */
-  const mob=f=>f.isMe&&f!==u.foe&&f!==u.hitBy&&!u.isMe&&BR.bots.filter(b=>b!==u&&b.foe===f&&b.state!=='dead').length>=(BR.storm.phase?2:1); /* nobody joins a pile on you: one at a time early, two later */
+  const mob=f=>(f.isMe||f.isPeer)&&f!==u.foe&&f!==u.hitBy&&!u.isMe&&BR.bots.filter(b=>b!==u&&b.foe===f&&b.state!=='dead').length>=(BR.storm.phase?2:1); /* nobody joins a pile on you: one at a time early, two later */
   for(const f of brFoes(u)){if(mob(f))continue;if(calm&&f!==u.hitBy&&f!==u.foe&&Math.hypot(f.x-u.x,f.z-u.z)>4||!brSees(u,f))continue;const s=Math.hypot(f.x-u.x,f.z-u.z)-(f===u.foe?3:0)-(f===u.hitBy?2.5:0)+f.hp/f.max*3;if(s<score){score=s;best=f}}
   for(const e of enemies){if(!(e.isGuardian||e.isPest)||e.state==='dead'||!brSees(u,e))continue;const s=Math.hypot(e.x-u.x,e.z-u.z)+(e.isBox?(u.isMe||BR.storm.phase<3?5:20)-(e.tier===3?3:0):u.hp>u.max*(e.isPest?.45:.65)?e.isPest?4:7:20);if(s<score&&s<18){score=s;best=e}}
   if(best){if(best!==u.foe)u.react=u.isMe?.05:rnd(.28,.55);u.foe=best;u.foeT=G.time;u.lx=best.x;u.lz=best.z}
@@ -149,6 +149,7 @@ function brMend(b,k){if(b.hitBy&&b.hitBy.isBot&&G.time-b.hitT<6)k*=Math.min(1,BR
 
 /* ---- one rival, one frame ---- */
 function brTickBot(b,dt,raw){
+  if(b.net){duoBot(b,dt,raw);return} /* somebody else's phone moves this one */
   if(!tickStatuses(b,dt))return;if(b.act&&b.act.k==='ult'||b.inv>0)b.stun=b.frozen=b.root=0;const by=brPin(b,b);
   b.cd-=dt;b.skillCD-=dt;b.cdE-=dt;b.cdR-=dt;brTickPower(b,dt);b.rollCD-=dt;b.rally=Math.max(0,b.rally-dt);b.hurtT=Math.max(0,b.hurtT-dt);b.stag=0;b.lift=0;
   b.flash.value=Math.max(0,b.flash.value-raw*5);brWhite(b,Math.min(.6,b.flash.value)); /* real time, so a hit stop holds the white */
@@ -178,17 +179,18 @@ function brTickBot(b,dt,raw){
   const k=1-Math.exp(-13*dt);b.vx+=(vx-b.vx)*k;b.vz+=(vz-b.vz)*k;b.kx*=Math.exp(-9*dt);b.kz*=Math.exp(-9*dt);b.x+=(b.vx+b.kx)*dt;b.z+=(b.vz+b.kz)*dt;
   for(const o of BR.bots){if(o===b)continue;const dx=b.x-o.x,dz=b.z-o.z,d=Math.hypot(dx,dz);if(d<1.2&&d>1e-3){b.x+=dx/d*(1.2-d)*.5;b.z+=dz/d*(1.2-d)*.5}}
   brWallPush(b,b.T.r);if(by)brPin(b,b); /* not even the orrery's turning arm moves them */b.g.position.set(b.x,0,b.z);
-  brRegen(b,dt);
+  brRegen(b,dt);brShow(b,raw,moving)}
+function brShow(b,raw,moving){
   const hid=P.alive&&!BR.over&&brHid(BR.me,b);b.g.visible=!hid;b.shown=!hid&&brNear(b.x,b.z);if(hid)return; /* shown = in view and close enough to hear */
   if(Math.hypot(b.x-P.x,b.z-P.z)<32){brDraw(b,raw,moving);if(b.fuse){b.g.updateMatrixWorld(true);b.fuse.sync()}}else b.g.visible=false}
 /* ---- damage between rivals (yours goes through hitEnemy) ---- */
-function brDodge(b,from){if(b.rollCD>0||b.act||b.root>0||b.stun>0||Math.random()>.3||brHeldBy(b))return;b.rollCD=rnd(4,6.5);b.rollT=.32;b.p0=brRead(b);b.rollA=Math.atan2(from.x-b.x,from.z-b.z)+b.side*Math.PI/2;if(b.shown)sfx('roll')}
+function brDodge(b,from){if(b.net||b.rollCD>0||b.act||b.root>0||b.stun>0||Math.random()>.3||brHeldBy(b))return;b.rollCD=rnd(4,6.5);b.rollT=.32;b.p0=brRead(b);b.rollA=Math.atan2(from.x-b.x,from.z-b.z)+b.side*Math.PI/2;if(MP.on)duoBotAct(b,'roll');if(b.shown)sfx('roll')}
 function brHurt(e,dmg,src){
-  if(e.state==='dead')return;let n=e.isBot&&src&&src.isBot?Math.max(1,Math.round(dmg*BR_T.duel)):dmg;
+  if(e.state==='dead')return;if(e.net){duoHurt(e,dmg,src);return}let n=e.isBot&&src&&src.isBot?Math.max(1,Math.round(dmg*BR_T.duel)):dmg;
   if(e.isBot){if(e.rollT>0||brBlocked(e,!src))return;const g=Math.min(e.guard,n);e.guard-=g;n=Math.max(0,Math.round(n-g));if(g)brShieldHit(e,e.guard);e.hitBy=src;e.hitT=G.time;brOpen(e,.8);brDodge(e,src||e)}else if(e.isGuardian||e.isPest)e.angry=src;
   e.hp-=n;e.flash.value=1;e.hurtT=.12;e.by=src;
   if(brNear(e.x,e.z,.3))popNum(e.x,e.isBot?2.9:e.T.size*1.3+.7,e.z,n||'shield',n?'':'dot',n?null:'#6fd8ff');
   if(e.hp<=0)brFell(e,src)}
 function brFell(e,src){ // killed by a rival or the zone: only plays the shatter if you can see it
-  e.by=src;if(brNear(e.x,e.z)){killEnemy(e,true);return}
+  if(e.net&&!e.netDead)return;e.by=src;if(brNear(e.x,e.z)){killEnemy(e,true);return}
   e.state='dead';scene.remove(e.g);enemies=enemies.filter(o=>o!==e);for(const k of['tele','slamRing','line'])if(e[k]){scene.remove(k==='tele'?e.tele.g:e[k]);e[k]=null}royaleOnKill(e,true)}

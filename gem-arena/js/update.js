@@ -2,7 +2,7 @@
 let BOWARM=null;
 // ================= input =================
 const keys=new Set();
-addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.key==='Meta'||e.key==='Control'){keys.clear();return}if(e.target.closest&&e.target.closest('textarea'))return;audio();if($('settings').style.display==='grid'){if(e.code==='Escape')closeSettings();return}if(G.title){if(G.pick){pickKey(e);return}SCR.key(e);return}if(e.code==='Tab'){e.preventDefault();if(G.mode!=='royale')toggleMe();return} /* the stats sheet talks about waves */if($('me').classList.contains('on')){if(e.code==='Escape')closeMe();return}if((!P.alive||G.mode==='royale'&&BR.over)&&e.code==='Escape'&&$('over').style.display==='grid'){toLobby();return}if(e.code==='Escape'||e.code==='KeyP'){togglePause();return}if($('pause').style.display==='grid')return;if(G.paused&&$('lvl').style.display==='grid'){const i=['Digit1','Digit2','Digit3'].indexOf(e.code);if(i>=0){const b=$('cards').children[i];if(b)choose(b.dataset.u)}return}keys.add(e.code);
+addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.key==='Meta'||e.key==='Control'){keys.clear();return}if(e.target.closest&&e.target.closest('textarea'))return;audio();if(G.title){if(G.pick){pickKey(e);return}SCR.key(e);return}if(e.code==='Tab'){e.preventDefault();if(G.mode!=='royale')toggleMe();return} /* the stats sheet talks about waves */if($('me').classList.contains('on')){if(e.code==='Escape')closeMe();return}if((!P.alive||G.mode==='royale'&&BR.over)&&e.code==='Escape'&&$('over').style.display==='grid'){toLobby();return}if(e.code==='Escape'||e.code==='KeyP'){togglePause();return}if($('pause').style.display==='grid')return;if(G.paused&&$('lvl').style.display==='grid'){const i=['Digit1','Digit2','Digit3'].indexOf(e.code);if(i>=0){const b=$('cards').children[i];if(b)choose(b.dataset.u)}return}keys.add(e.code);
   
   if(e.code==='KeyB'&&G.mode==='royale'&&!e.repeat){brSetAuto(!BR.auto);return}
   if(solActive()&&(e.code==='KeyQ'||e.code==='KeyE'||e.code==='KeyR')){
@@ -10,7 +10,7 @@ addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.key==='Meta'||e.key===
     return;
   }
   if(e.code==='Space'){tryRoll();e.preventDefault()}if(e.code==='KeyF')tryNova();{const si=['KeyE','KeyR','KeyC','KeyX','KeyV','KeyG'].indexOf(e.code);if(si>=0&&P.alive&&P.slots[si])castActive(P.slots[si])}if(e.code==='KeyM')setMute(!muted);
-  if((!P.alive||G.mode==='royale'&&BR.over)&&(e.code==='Enter'||e.code==='KeyR')&&$('over').style.display==='grid')reset();
+  if((!P.alive||G.mode==='royale'&&BR.over)&&(e.code==='Enter'||e.code==='KeyR')&&$('over').style.display==='grid')$('again').click();
   if(e.code.startsWith('Arrow'))e.preventDefault()});
 // macOS drops the keyup of any key released while Cmd is held, so a held W would stay stuck: clear on Cmd/Ctrl, on blur, on tab hide
 addEventListener('keyup',e=>{keys.delete(e.code);if(e.key==='Meta'||e.key==='Control'||e.metaKey)keys.clear()});addEventListener('blur',()=>keys.clear());document.addEventListener('visibilitychange',()=>{if(document.hidden)keys.clear()});addEventListener('contextmenu',()=>keys.clear());
@@ -50,7 +50,7 @@ function tgtMark(dt){bossOutlineTick(TM.t);const e=P.lock||(P.tgt&&(enemies.incl
     if(d<lim&&d<bd){bd=d;b=e}}
   if(b){P.lock=P.lock===b?null:b;if(P.lock){sfx('swing');ringFx(b.x,b.z,0xff3b5c,.3,b.T.r*1.6+.6,.35,.7)}}else P.lock=null})}
 function step(dt,t,raw=dt){teamTick(dt,raw);if(G.demo)demoTick(dt);if(KAEL)kaelTick(dt,raw);else if(KA.lanes.length||KA.cracks.length)kaelFx(raw);if(ACAD.on)academyColl();if(G.mode==='story'||G.mode==='royale'){G.pendingLv=0;document.body.classList.add('nolv')}else if(!LAB)document.body.classList.remove('nolv');
-  if(P.alive&&!G.demo)G.time+=raw;if(G.mode==='story')storyTick();
+  if((P.alive||MP.on)&&!G.demo)G.time+=raw;if(G.mode==='story')storyTick();
   /* waves (skipped in royale mode, which uses shrinking zone + rival heroes) */
   if(G.mode!=='royale'&&P.alive&&!G.demo&&!G.boss&&G.wl<=0&&!G.title&&!(NAV&&NAV.hold)){G.wnext=(G.wnext??.5)-raw;if(G.wnext<=0){G.wnext=null;G.mode==='story'?storyNext():startWave(G.wave+1)}}
   if(G.mode!=='royale'&&G.wGo){const w=G.wGo;G.wGo=0;placeRocks();if(G.mode==='story')storyGo();else if(w%10===0)spawnBoss();

@@ -24,7 +24,7 @@ const brBoxInk=new THREE.MeshBasicMaterial({color:0x2a1a16,side:THREE.BackSide})
 /* a monster-shaped slot in the enemy list, so every attack in the game already knows how to hit it */
 function brFoe(type,x,z,el,hp,tier,o={}){
   spawnEnemy(type,x,z,el,{elite:tier===3});const e=enemies[enemies.length-1];if(e.ring){scene.remove(e.ring);fx=fx.filter(f=>f.m!==e.ring);e.ring=null}
-  Object.assign(e,{tier,homeX:x,homeZ:z,state:'chase',t:1,hp,max:hp,ghost:hp,angry:null,smash:0,elite:false,layers:1,...o});e.g.position.y=0;return e}
+  Object.assign(e,{tier,homeX:x,homeZ:z,state:'chase',t:1,hp,max:hp,ghost:hp,angry:null,smash:0,elite:false,layers:1,...o});e.g.position.y=0;e.def=[type,x,z,el,hp,tier,o];return e}
 function brChest(into,tier,flash={value:0}){
   if(tier===3){
     const inner=new THREE.Group();inner.scale.setScalar(1.16);into.add(inner);
@@ -41,7 +41,7 @@ function brChest(into,tier,flash={value:0}){
 function brBox(x,z,tier){
   const e=brFoe('shard',x,z,'fire',tier===3?140:tier>1?95:60,tier,{isPest:true,isBox:true,bm:null});e.T={...TYPES.shard,r:tier===3?.95:.85,size:1};
   e.body.clear();brChest(e.body,tier,e.flash);
-  e.face=e.body.rotation.y=rnd(-.5,.5);e.bar.position.y=tier===3?2.15:1.75;e.bar.visible=false;e.shine=tier===3?{x,z,c:[.78,.42,1],r:4.8,k:.62}:{x,z,c:tier>1?[.45,.8,1]:[1,.76,.36],r:3.4,k:.42};return e}
+  e.face=e.body.rotation.y=rnd(-.5,.5);e.def=['box',x,z,tier];e.bar.position.y=tier===3?2.15:1.75;e.bar.visible=false;e.shine=tier===3?{x,z,c:[.78,.42,1],r:4.8,k:.62}:{x,z,c:tier>1?[.45,.8,1]:[1,.76,.36],r:3.4,k:.42};return e}
 /* boxes do nothing but shake, and they are solid */
 function brTickBox(e,dt){
   e.flash.value=Math.max(0,e.flash.value-dt*6);e.kx=e.kz=0;e.lift=e.stag=e.frozen=e.chill=e.burn=e.root=0;e.ice.visible=e.rootM.visible=false;
@@ -95,7 +95,7 @@ function brFillMap(){
   /* loose gems: scattered with room between them, never in the same place twice */
   for(let i=0;i<20;i++){const q=out(5.6,1);if(!q)break;const k=brBag();brDrop(k,brRoll(k,.14),q.x,q.z)}}
 /* later on: one fresh box inside the next circle, never in front of anyone */
-function brRestock(){const s=BR.storm;for(let i=0;i<40;i++){const p=brSpot(s.nx,s.nz,Math.max(3,s.nr*.85),1.5);if(brBushAt(p.x,p.z)>=0||[P,...BR.bots].some(u=>Math.hypot(u.x-p.x,u.z-p.z)<(i<20?13:7)))continue;brBox(p.x,p.z,2);return}}
+function brRestock(){const s=BR.storm;for(let i=0;i<40;i++){const p=brSpot(s.nx,s.nz,Math.max(3,s.nr*.85),1.5);if(brBushAt(p.x,p.z)>=0||[P,...BR.bots].some(u=>Math.hypot(u.x-p.x,u.z-p.z)<(i<20?13:7)))continue;const e=brBox(p.x,p.z,2);if(MP.on)duoSpawned(e);return}}
 
 /* ---- ears ---- */
 const BRE={r:16,el:null,list:[],step:0};
@@ -109,7 +109,7 @@ function brStepSnd(b,d){
 /* someone lying still, or anyone in a bush, makes no sound: the bushes stay the place to hide */
 function brEars(dt){
   const near=[];
-  if(P.alive&&!BR.over&&BR.hold<=0)for(const b of BR.bots){if(b.state==='dead')continue;
+  if(P.alive&&!BR.over&&BR.hold<=0)for(const b of BR.bots){if(b.state==='dead'||b.ally)continue;
     const d=Math.hypot(b.x-P.x,b.z-P.z),m=Math.hypot(b.x-(b.ex??b.x),b.z-(b.ez??b.z));b.ex=b.x;b.ez=b.z;
     b.walk=(b.walk||0)+(m<1?m:0);b.moving=m/Math.max(dt,.001)>1?.5:Math.max(0,(b.moving||0)-dt);
     if(d>BRE.r||brBushAt(b.x,b.z)>=0){b.heardK=Math.max(0,(b.heardK||0)-dt*3);continue}

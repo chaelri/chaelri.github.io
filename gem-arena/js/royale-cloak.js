@@ -25,6 +25,6 @@ function brCloaks(raw){
   if(!brMyCloak){brMyCloak=brCloakMake();hero.g.add(brMyCloak.g)}me.cloak=brMyCloak;
   const on=brInvul(me);brCloakTick(me.cloak,on,raw);if(on!==me.gold){me.gold=on;document.body.classList.toggle('brGold',on)}
   for(const b of BR.bots){const i=brInvul(b);if(!b.cloak){if(!i)continue;b.cloak=brCloakMake();b.g.add(b.cloak.g)}
-    brCloakTick(b.cloak,i,raw);if(i!==b.gold){b.gold=i;b.fill.material.color.setHex(i?0xf5c14e:0xf0506b)}}
+    brCloakTick(b.cloak,i,raw);if(i!==b.gold){b.gold=i;b.fill.material.color.setHex(i?0xf5c14e:b.ally?0x35c88a:0xf0506b)}}
   if(DUEL.on)$('brDuel').children[1].classList.toggle('gold',brInvul(DUEL.foe))}
 function brCloaksClear(){document.body.classList.remove('brGold');if(brMyCloak){brMyCloak.g.visible=false;brMyCloak.u.uA.value=0}}

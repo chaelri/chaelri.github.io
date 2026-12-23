@@ -251,7 +251,7 @@ function spawnDrop(x,z){const m=new THREE.Mesh(dropG,dropM);addHull(m,.08,OL_BLA
 
 // enemy projectiles (spitters, titan bullet ring): roll through them or step aside
 let eproj=[],falls=[];const projG=gemGeo([[0,0],[.16,.1],[.2,.25],[.12,.4],[0,.48]],5);
-function spit(e,ang,speed=7.5){speed*=.66; /* gems you can actually see coming */const c=ECOL[e.el].spitter,m=new THREE.Mesh(projG,gemMat(c[0],c[1],1.2));m.scale.setScalar(e.T.boss?1.8:1.35);const y=e.T.boss?1.6:1.1;
+function spit(e,ang,speed=7.5){if(MP.on&&e.id&&!e.net)netSend({z:[e.id,ang,speed]});speed*=.66; /* gems you can actually see coming */const c=ECOL[e.el].spitter,m=new THREE.Mesh(projG,gemMat(c[0],c[1],1.2));m.scale.setScalar(e.T.boss?1.8:1.35);const y=e.T.boss?1.6:1.1;
   m.position.set(e.x,y,e.z);addHull(m,.14,OL_RED);scene.add(m);eproj.push({m,x:e.x+Math.sin(ang)*e.T.r,z:e.z+Math.cos(ang)*e.T.r,vx:Math.sin(ang)*speed,vz:Math.cos(ang)*speed,t:0,dmg:Math.round((e.T.boss?14:e.T.dmg)*e.dm),el:e.el,y});sfx('spit')}
 
 /* ---- heavy attacks: sizes, the titan's cries, and impacts you can feel ---- */

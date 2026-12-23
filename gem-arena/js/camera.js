@@ -5,18 +5,6 @@ const cine={c:0,yaw:YAW};
 function setHp(i){HPS=i;document.body.classList.remove('hpS1','hpS2','hpS3','hpS4','hpS5','hpS6','hpS7');if(i)document.body.classList.add('hpS'+i);try{localStorage.setItem('gemArenaHp',HP_STYLES[i])}catch(e){}}setHp(HPS);
 function setCine(on){CINE=on;try{localStorage.setItem('gemArenaCine',on?'1':'0')}catch(e){}}
 setCine(CINE);
-let stWas=null;
-function drawSettings(){$('stHp').innerHTML=HP_STYLES.map((h,i)=>`<button data-hp="${i}" class="${i===HPS?'on':''}">${h}</button>`).join('');
-  $('stFps').innerHTML=[['auto','auto'],['120','120'],['60','60']].map(([t,v])=>`<button data-fps="${v}" class="${v===FPS_MODE?'on':''}">${t}${v==='auto'&&FPS_MODE==='auto'&&FPS_CAP?' · 60 now':''}</button>`).join('');
-  $('stCam').innerHTML=[['on',1],['off',0]].map(([t,v])=>`<button data-cam="${v}" class="${!!v===CINE?'on':''}">${t}</button>`).join('');
-  $('stRotS').style.display=canFlip()?'':'none';$('stRot').innerHTML=[['off',0],['on',1]].map(([t,v])=>`<button data-rot="${v}" class="${!!v===isFlipped()?'on':''}">${t}</button>`).join('');
-  $('stSnd').innerHTML=Object.keys(SND).map(n=>`<div class="sr"><span>${n}</span>${SND[n].map((_,i)=>`<button data-n="${n}" data-i="${i}" class="${(sndPick[n]??0)===i?'on':''}" aria-label="${n} ${'ABC'[i]}">${'ABC'[i]}</button>`).join('')}</div>`).join('');report()}
-function openSettings(){stWas=G.paused;G.paused=true;$('settings').style.display='grid';drawSettings();$('stDone').focus({preventScroll:true})}
-function closeSettings(){$('settings').style.display='none';if(stWas!==null)G.paused=stWas;stWas=null}
-$('settings').addEventListener('click',e=>{if(e.target.id==='settings'){closeSettings();return}const b=e.target.closest('button');if(!b)return;audio();
-  if(b.id==='stDone')return closeSettings();if(b.dataset.hp)setHp(+b.dataset.hp);if(b.dataset.cam)setCine(b.dataset.cam==='1');if(b.dataset.fps)setFps(b.dataset.fps);if(b.dataset.rot)setFlip(b.dataset.rot==='1');
-  if(b.dataset.n){const n=b.dataset.n,i=+b.dataset.i;sndPick[n]=i;try{localStorage.setItem('gemArenaSnd',JSON.stringify(sndPick))}catch(er){}playMix(n,i,n==='hit')}drawSettings()});
-$('pSet').onclick=openSettings;
 const FC_HURT=new THREE.Color('#ff526b'),FC_BURN=new THREE.Color('#ff6a00'),FC_HEAT=new THREE.Color('#ff9a2e');
 function burnTint(t){if(APOSE.sil&&G.starCine)return;const on=P.burn>0&&P.alive&&!G.title,ms=hero.mats;if(!ms||!ms.length)return;const fl=ms[0][0].uniforms.uFlash;for(const[m]of ms)m.uniforms.uFC.value.copy(on&&fl.value<.75?FC_BURN:FC_HURT);if(on)fl.value=Math.max(fl.value,.5+.2*Math.sin(t*14))} // burning: hero glows orange
 // burn / chill visuals on the hero (?st=A..D while Charlie picks; A = current)

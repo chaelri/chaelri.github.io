@@ -189,7 +189,8 @@ const SMC={fire:0x5a1a24,water:0x1c2458,nature:0x1c3a2c};
 function smoke(e){if(fx.length>460)return;const sz=e.T.size,mat=new THREE.SpriteMaterial({map:SMOKE_T,color:e.T.boss?0x2a1436:SMC[e.el],transparent:true,opacity:0,depthWrite:false}),m=new THREE.Sprite(mat),a=rnd(0,6.28),r=e.T.r*rnd(.4,1);
   m.position.set(e.x+Math.sin(a)*r,sz*rnd(.1,.6),e.z+Math.cos(a)*r);const s0=sz*rnd(.8,1.3)*(e.T.boss?1.3:1);m.scale.setScalar(s0);scene.add(m);fx.push({m,mat,t:0,life:rnd(.9,1.4),kind:'smoke',vy:rnd(.7,1.4)*(e.T.boss?1.4:1),s0,op:.3+.12*e.aura})}
 function killEnemy(e,quiet){ // quiet: cleared by the boss arrival - shatters, no kill/xp/drops/hazards
-  if(!quiet&&e.ultHeld&&KA.ult&&KA.ult.tg===e&&!KA.ult.struck){e.hp=1;return} /* the ultimate's target (titan too) cannot die before the final thrust */
+  if(!quiet&&!e.netDead&&!e.finHeld&&e.ultHeld&&KA.ult&&KA.ult.tg===e&&!KA.ult.struck){e.hp=1;return} /* the ultimate's target (titan too) cannot die before the final thrust */
+  if(e.net&&!e.netDead){e.hp=Math.max(1,e.hp);return} /* two players: it falls when the phone that owns it says so */
   if(!quiet&&!e.finHeld&&G.mode==='story'&&storyFinal(e)){storyHold(e);return} // the stage's last hit: freeze on it, zoom in, then let it shatter where you can see it
   if(G.mode==='royale'&&royaleLast(e))return; // the match's last rival gets the same finisher
   e.state='dead';scene.remove(e.g);if(e.tele){scene.remove(e.tele.g);e.tele=null}if(e.slamRing){scene.remove(e.slamRing);e.slamRing=null}if(e.line){scene.remove(e.line);e.line=null}

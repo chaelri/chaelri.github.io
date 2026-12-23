@@ -91,7 +91,7 @@ function menuHero(){G.tCls=G.cls;battleWarden.show(G.cls==='support');hero.setPa
 function enterMenus(){
   ENV.setMossGround(false);
   academySet(false);if(typeof royaleSet==='function')royaleSet(false);kaelMode(false);
-  G.cls=SV.s.sel.char;reset(true);closeMe();if($('settings').style.display==='grid')closeSettings();
+  G.cls=SV.s.sel.char;reset(true);closeMe();
   pickCleanup();hero2.play('idle2');hero3.play('idle3');TM.g.visible=TM.chev.visible=false;bubble.visible=buffRing.visible=false;
   G.title=true;G.mode=null;document.body.classList.add('titling');G.paused=true;
   menuHero();
@@ -162,7 +162,6 @@ function landingTap(){if(UI.scr!=='landing')return;audio();landscapeLock();scree
 $('title').addEventListener('click',landingTap);
 $('play').animate([{opacity:1,transform:'scale(1)'},{opacity:.55,transform:'scale(.96)'},{opacity:1,transform:'scale(1)'}],{duration:1600,iterations:Infinity});
 $('lbPlay').onclick=()=>{audio();screenWash(()=>SCR.go('modes'))};
-$('lbSet').onclick=()=>{audio();openSettings()};
 $('toLobby').onclick=()=>toLobby();
 /* mode select: survival = the endless arena, story = locked until chapter 1 ships */
 function renderModes(){if(typeof royaleRenderSetup==='function')royaleRenderSetup()} /* the wallet can draw before royale.js has loaded */

@@ -10,15 +10,14 @@ const TOUCH=matchMedia('(pointer:coarse)').matches;
 let FPS_MODE='auto';try{FPS_MODE=localStorage.getItem('gemArenaFpsMode')||'auto'}catch(e){} // auto = run as fast as the screen allows (120 on ProMotion), drop to 60 when it can't keep up / heats up
 let FPS_CAP=FPS_MODE==='60'?60:0,fpsSlow=0;
 function fpsAuto(real){if(FPS_MODE!=='auto'||FPS_CAP)return;if(real>1/80)fpsSlow+=real;else fpsSlow=Math.max(0,fpsSlow-real*.5);if(fpsSlow>4){FPS_CAP=60;fpsSlow=0}} // ~4s of frames slower than 80fps: settle at a steady 60
-function setFps(m){FPS_MODE=m;FPS_CAP=m==='60'?60:0;fpsSlow=0;try{localStorage.setItem('gemArenaFpsMode',m)}catch(e){}}
 // iOS Safari ignores user-scalable=no: block double-tap zoom and pinch zoom by hand
 {let lastTE=0;document.addEventListener('touchend',e=>{const now=performance.now();if(now-lastTE<350&&!e.target.closest('input,select,textarea,label'))e.preventDefault();lastTE=now},{passive:false});
  for(const ev of['gesturestart','gesturechange','dblclick'])document.addEventListener(ev,e=>e.preventDefault(),{passive:false})}let acc0=0,frAvg=16,frN=0;
 renderer.setAnimationLoop(()=>{let real=clock.getDelta();if(FPS_CAP){acc0+=real;if(acc0<1/FPS_CAP-.002)return;real=acc0;acc0=0}
   if(G.lvOpen>1&&G.paused)return;if(G.lvOpen)G.lvOpen++; // level-up card: keep the last frame on screen, skip the 3D+bloom render (the old frame stays on the canvas)
   if(!G.paused){frAvg+=(real*1000-frAvg)*.05;fpsAuto(real)}if(!G.paused&&++frN>90){frN=0;const np=frAvg>26?Math.max(PR_MIN,PR-.25):(G.title||APP)&&frAvg<(APP?19:FPS_CAP===60?15:9)&&PR<PR_MAX?Math.min(PR_MAX,PR+.25):PR;if(np!==PR){PR=np;renderer.setPixelRatio(PR);composer.setPixelRatio&&composer.setPixelRatio(PR);composer.setSize(VW(),VH())}}
-  real=Math.min(real,.2)*SLOW;const nSub=Math.max(1,Math.ceil(real/.034)),t=clock.elapsedTime;let raw=real/nSub;
-  for(let si=0;si<nSub;si++){const dt=(hitStop>0?raw*.06:raw)*(G.slowmo>0?.3:1)*solSlow();if(G.slowmo>0)G.slowmo-=raw;hitStop=Math.max(0,hitStop-raw);hsCD-=raw; // hit-stop: a short freeze on a solid hit, rate-limited
+  real=Math.min(real,.2)*SLOW;const nSub=Math.max(1,Math.ceil(real/.034)),t=clock.elapsedTime;let raw=real/nSub;const live=MP.on&&!BR.fin&&!BR.over;if(live){hitStop=Math.min(hitStop,.06);G.slowmo=0} /* two players: no slow motion, only a short catch on your own hits */
+  for(let si=0;si<nSub;si++){const dt=(hitStop>0?raw*.06:raw)*(G.slowmo>0?.3:1)*(live?1:solSlow());if(G.slowmo>0)G.slowmo-=raw;hitStop=Math.max(0,hitStop-raw);hsCD-=raw; // hit-stop: a short freeze on a solid hit, rate-limited
   if(!G.paused)step(dt,t,raw);else if(G.title&&si===0&&G.pick){tickPicker(raw,t)}
   else if(G.title&&si===0&&CTS.on){cutTick(raw)}else if(G.title&&si===0&&DL.on){dlgTick(raw,t)}else if(G.title&&si===0&&UI.scr==='landing'&&!G.look){tickTitleIntro(real,t)}else if(G.title&&si===0){hero2.g.visible=false;hero3.g.visible=false;hero.g.scale.setScalar(1);hero.update(raw);
     if(P.weapon==='sword'){const ar=armR.rotation,er=elR.rotation;armL.rotation.set(ar.x,-ar.y,-ar.z);elL.rotation.set(er.x,-er.y,-er.z);armR.rotation.set(0,0,armR.userData.s*.1);elR.rotation.set(-.12,0,0)}sword.visible=bow.visible=false;backSword.visible=P.weapon==='sword';backBow.visible=P.weapon==='bow';hero.g.position.set(P.x,0,P.z);hero.g.rotation.y=YAW+(['lobby','modes'].includes(UI.scr)?Math.PI:0)+Math.sin(t*.5)*.12;if(UI.scr==='modes'&&P.weapon==='sword'&&G.cls!=='support'){armR.rotation.x=-.75;elR.rotation.x=-.3;sword.visible=true;backSword.visible=false}if(G.cls==='support'&&(UI.scr==='lobby'||UI.scr==='modes')){sword.visible=backSword.visible=false;battleWarden.pose(t)}if(G.look){if(EVO.aura)EVO.aura.rotation.z+=raw*1.5;evoTick(t)}}}
@@ -73,9 +72,9 @@ function demoTick(dt){const S=DM.S;if(!S)return;DM.t+=dt;if(P.hp<P.max*.5)P.hp=P
 const TR={k:'basic',mx:0,mz:-3,get x(){return this.mx},get z(){return this.mz}},TSK=[['basic','basic swing'],['wide','wide slash'],['whirlwind','whirlwind'],['dashs','crystal dash'],['whirl','shard whirl'],['quake','gem quake'],['xslash','x slash'],
   ['xmark','x mark'],['triplex','triple x'],['rush','crescent rush'],['rising','rising moon'],['blink','prism step'],['cleave','moon cleave']];
 function trainUI(){document.body.classList.add('training');P.aimPt=TR;const bar=document.createElement('div');bar.id='trainBar';bar.className='panel';
-  bar.innerHTML=TSK.map(([k,n],i)=>`<button data-k="${k}" class="${k===TR.k?'on':''}">${n}</button>`).join('')+`<button id="trSet">settings</button>`;$('stage').appendChild(bar);
+  bar.innerHTML=TSK.map(([k,n],i)=>`<button data-k="${k}" class="${k===TR.k?'on':''}">${n}</button>`).join('');$('stage').appendChild(bar);
   const sel=k=>{TR.k=k;bar.querySelectorAll('[data-k]').forEach(b=>b.classList.toggle('on',b.dataset.k===k))};
-  bar.addEventListener('pointerdown',e=>{e.stopPropagation();const b=e.target.closest('button');if(!b)return;audio();if(b.dataset.k)sel(b.dataset.k);else if(b.id==='trSet')openSettings()});
+  bar.addEventListener('pointerdown',e=>{e.stopPropagation();const b=e.target.closest('button');if(!b)return;audio();if(b.dataset.k)sel(b.dataset.k)});
   addEventListener('wheel',e=>{const i=TSK.findIndex(t=>t[0]===TR.k),j=(i+(e.deltaY>0?1:-1)+TSK.length)%TSK.length;sel(TSK[j][0])},{passive:true});
   report();
   const ray=new THREE.Raycaster(),gp=new THREE.Plane(new THREE.Vector3(0,1,0),0),hit=new THREE.Vector3(),ndc=new THREE.Vector2();

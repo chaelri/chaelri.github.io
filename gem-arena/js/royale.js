@@ -27,7 +27,7 @@ const BR={on:false,over:false,hold:0,auto:false,guards:true,roster:{sword:3,bow:
   me:null,total:0,kills:0,looted:0,lastBy:null,rootT:0,zoom:1,look:{x:0,z:0},storm:{x:0,z:0,r:BR_START_R,nx:0,nz:0,nr:29,phase:0,t:24,closing:false,tick:0},mapT:0,won:false,endT:0};
 let brSave={games:0,wins:0,best:0,kills:0};
 try{const s=JSON.parse(localStorage.getItem('gemArenaRoyale')||'{}');Object.assign(brSave,s.stats);if(s.roster)for(const k of BR_KEYS)BR.roster[k]=clamp(s.roster[k]|0,0,8);if('guards'in s)BR.guards=!!s.guards}catch(e){}
-const brStore=()=>{try{localStorage.setItem('gemArenaRoyale',JSON.stringify({stats:brSave,roster:BR.roster,guards:BR.guards}))}catch(e){}};
+const brStore=()=>{if(MP.room){duoSet();return}try{localStorage.setItem('gemArenaRoyale',JSON.stringify({stats:brSave,roster:BR.roster,guards:BR.guards}))}catch(e){}};
 
 function brMakeMe(){
   return Object.assign({isMe:true,cls:G.cls,gear:BR.gear,name:'you',get x(){return P.x},get z(){return P.z},get vx(){return P.vx},get vz(){return P.vz},get face(){return P.face},get hp(){return P.hp},get max(){return P.max},get guard(){return P.guard||0},get ult(){return P.charge},set ult(v){}},brMind())}
@@ -48,13 +48,14 @@ function brLootTex(kind,c){const key=kind+c[2];if(brGemTex[key])return brGemTex[
   for(const[w,col]of[[5,'#1c1315'],[2.4,'#FFF8EC']]){x.lineWidth=w;x.strokeStyle=col;for(const m of BR_LOOT[kind].i.matchAll(/d="([^"]+)"/g))x.stroke(new Path2D(m[1]))}
   const t=new THREE.CanvasTexture(cv);t.generateMipmaps=false;t.minFilter=THREE.LinearFilter;return brGemTex[key]=t}
 const brCols=(kind,tier)=>kind==='medkit'?BR_HEAL:kind==='ult'?BR_GOLD:BR_TIER[tier];
-function brDrop(kind,tier,x,z,pop=false){
+function brDrop(kind,tier,x,z,pop=false,id=0){
+  if(MP.on&&!MP.host&&!id)return; /* the other phone puts things on the ground */
   if(brInWall(x,z,.6)){const s=brSpot(x,z,2,.7);x=s.x;z=s.z}
   const g=new THREE.Group(),gem=new THREE.Mesh(brPlaneG,new THREE.MeshBasicMaterial({map:brLootTex(kind,brCols(kind,tier)),transparent:true,alphaTest:.5,toneMapped:false}));
   gem.scale.setScalar(kind==='medkit'||kind==='ult'?.92:.86+.1*tier);
   const shade=new THREE.Mesh(brShadeG,brShadeM);shade.rotation.x=-Math.PI/2;shade.position.y=.06;
   const ring=new THREE.Mesh(brRingG,new THREE.MeshBasicMaterial({color:0xffd978,transparent:true,depthWrite:false,toneMapped:false}));ring.rotation.x=-Math.PI/2;ring.position.y=.08;
-  g.add(shade,ring,gem);g.position.set(x,0,z);scene.add(g);BR.loot.push({kind,tier,x,z,g,gem,ring,s:gem.scale.x,t:pop?0:rnd(1,6)})}
+  g.add(shade,ring,gem);g.position.set(x,0,z);scene.add(g);const o={kind,tier,x,z,g,gem,ring,s:gem.scale.x,t:pop?0:rnd(1,6),id};BR.loot.push(o);if(MP.on&&MP.host)duoLoot(o)}
 function brTake(o){scene.remove(o.g);o.gem.material.dispose();o.ring.material.dispose();o.gone=true}
 function brPop(o){const m=new THREE.Mesh(brPlaneG,o.gem.material.clone());m.material.alphaTest=.01;m.position.set(o.x,o.gem.position.y,o.z);m.scale.setScalar(o.s);m.quaternion.copy(camera.quaternion);scene.add(m);BR.pops.push({m,s:o.s,t:0})} /* grabbed: the gem leaps up and fades */
 function brTickPops(dt){BR.pops=BR.pops.filter(p=>{p.t+=dt;const k=Math.min(1,p.t/.42);p.m.position.y=.6+k*1.9;p.m.scale.setScalar(p.s*(1+.8*Math.sin(k*Math.PI)));p.m.material.opacity=1-k;if(k<1)return true;scene.remove(p.m);p.m.material.dispose();return false})}
@@ -73,19 +74,21 @@ function brTickLoot(dt){
   for(const o of BR.loot){o.t+=dt;const inP=clamp(o.t/.35),h=Math.abs(Math.sin(o.t*4)),sq=h<.25?1-h/.25:0,k=o.t*1.1%1; /* hop, squash on landing, pulsing ring */
     o.gem.position.y=.55+h*.42+(1-inP)*1.2;o.gem.scale.set(o.s*(1+.16*sq),o.s*(1-.18*sq),o.s);o.gem.quaternion.copy(camera.quaternion);o.ring.scale.setScalar(.8+k*.9);o.ring.material.opacity=.95*(1-k);
     if(o.t<.35)continue;
-    for(const u of P.alive&&!BR.over?[BR.me,...BR.bots]:BR.bots){if(Math.hypot(u.x-o.x,u.z-o.z)>1.25||!brGive(u,o))continue;if(u.isMe){BR.looted++;ringFx(o.x,o.z,new THREE.Color(brCols(o.kind,o.tier)[2]).getHex(),.3,1.9,.35,.9)}brPop(o);brTake(o);break}}
+    for(const u of P.alive&&!BR.over?[BR.me,...BR.bots]:BR.bots){if(u.net||Math.hypot(u.x-o.x,u.z-o.z)>1.25||!brGive(u,o))continue;if(u.isMe){BR.looted++;ringFx(o.x,o.z,new THREE.Color(brCols(o.kind,o.tier)[2]).getHex(),.3,1.9,.35,.9)}if(MP.on)duoTook(o,u);brPop(o);brTake(o);break}}
   BR.loot=BR.loot.filter(o=>!o.gone)}
 /* ---- the zone ---- */
 function brNextZone(){const s=BR.storm,p=BR_PHASES[s.phase];s.nr=p.r;const room=Math.max(0,Math.min(s.r,BR_ARENA)-p.r-1),a=rnd(0,Math.PI*2),d=s.phase?Math.min(room,s.r*.45)*Math.sqrt(Math.random()):rnd(0,8);s.nx=s.x+Math.cos(a)*d;s.nz=s.z+Math.sin(a)*d}
+const brZoneCall=()=>{toast('the zone is <b>closing</b>');sfx('rumble')};
 function brTickZone(dt){
   const s=BR.storm,p=BR_PHASES[s.phase];s.t-=dt;
-  if(!s.closing){if(s.t<=0){Object.assign(s,{closing:true,t:p.shrink,r0:s.r,x0:s.x,z0:s.z});toast('the zone is <b>closing</b>');sfx('rumble')}}
+  const mine=!MP.on||MP.host; /* two players: one phone turns the page, the other runs the same clock and waits for it */
+  if(!s.closing){if(s.t<=0){if(mine){Object.assign(s,{closing:true,t:p.shrink,r0:s.r,x0:s.x,z0:s.z});brZoneCall();if(MP.on)duoZone()}else s.t=0}}
   else{const k=clamp(1-s.t/p.shrink);s.r=s.r0+(s.nr-s.r0)*k;s.x=s.x0+(s.nx-s.x0)*k;s.z=s.z0+(s.nz-s.z0)*k;
-    if(s.t<=0){s.closing=false;if(s.phase<BR_PHASES.length-1){s.phase++;s.t=BR_PHASES[s.phase].wait;brNextZone();if(s.phase<4)brRestock()}else s.t=0}}
+    if(s.t<=0&&!mine)s.t=0;else if(s.t<=0){s.closing=false;if(s.phase<BR_PHASES.length-1){s.phase++;s.t=BR_PHASES[s.phase].wait;brNextZone();if(MP.on)duoZone();if(s.phase<4)brRestock()}else{s.t=0;if(MP.on)duoZone()}}}
   const out=u=>Math.hypot(u.x-s.x,u.z-s.z)>s.r;BR.outside=P.alive&&out(P);
   s.tick-=dt;if(s.tick>0)return;s.tick=.5;const n=p.dmg;
-  for(const b of [...BR.bots])if(b.state!=='dead'&&out(b)){b.hp-=n;b.hitT=G.time;/* no healing out there */if(b.shown)popNum(b.x,2.9,b.z,n,'dot','#ff8fa3');if(b.hp<=0)brFell(b,null)}
-  if(BR.outside&&!BR.over){P.hp=Math.max(0,P.hp-n);BR.me.hitT=G.time;hpGhostWait=.3;popNum(P.x,2.6,P.z,'-'+n,'me');renderHp();$('vig').animate([{opacity:.6},{opacity:0}],{duration:450});sfx('burn');if(P.hp<=0){BR.lastBy=null;brLose()}}}
+  for(const b of [...BR.bots])if(b.state!=='dead'&&!b.net&&out(b)){b.hp-=n;b.hitT=G.time;/* no healing out there */if(b.shown)popNum(b.x,2.9,b.z,n,'dot','#ff8fa3');if(b.hp<=0)brFell(b,null)}
+  if(BR.outside&&!BR.over&&!BR.fin){P.hp=Math.max(0,P.hp-n);BR.me.hitT=G.time;hpGhostWait=.3;popNum(P.x,2.6,P.z,'-'+n,'me');renderHp();$('vig').animate([{opacity:.6},{opacity:0}],{duration:450});sfx('burn');if(P.hp<=0){BR.lastBy=null;brLose()}}}
 
 /* ---- your hero taking hits ---- */
 function brHurtMe(dmg,b,x,z,el){if(P.alive&&brBlocked(BR.me)||BR.over||P.inv>0||!P.alive)return;BR.src=b;brOpen(BR.me,.8);BR.me.hitBy=b;BR.me.hitT=G.time;hurtPlayer(dmg,x,z,el,true);BR.src=null}
@@ -93,7 +96,7 @@ function royaleDown(){BR.lastBy=BR.src||enemies.find(e=>(e.isGuardian||e.isPest)
 
 /* ---- guardians: asleep until someone comes close, then they guard their own spot ---- */
 function royaleGuard(e,dt){ // true = handled here, false = the normal monster code runs (awake and after you)
-  if(e.isBox)return brTickBox(e,dt);const pest=e.isPest,wake=pest?BR_PEST.see:6.5,leash=pest?BR_PEST.leash:11;if(BR.hold>0&&pest)e.wanT=1;
+  if(e.net)return duoMob(e,dt);if(e.isBox)return brTickBox(e,dt);const pest=e.isPest,wake=pest?BR_PEST.see:6.5,leash=pest?BR_PEST.leash:11;if(BR.hold>0&&pest)e.wanT=1;
   const near=(x,z,r)=>Math.hypot(x-e.x,z-e.z)<r;
   if(BR.hold<=0&&!BR.over&&!e.angry){if(P.alive&&near(P.x,P.z,wake)&&!brHid(e,BR.me)&&brClear(e.x,e.z,P.x,P.z))e.angry=BR.me;else{const b=BR.bots.find(q=>q.state!=='dead'&&near(q.x,q.z,4.2)&&brClear(e.x,e.z,q.x,q.z));if(b)e.angry=b}}
   if(e.angry&&(!brUp(e.angry)||Math.hypot(e.angry.x-e.homeX,e.angry.z-e.homeZ)>leash||BR.over)){e.angry=null;if(e.state!=='chase'){for(const k of['tele','slamRing','line'])if(e[k]){scene.remove(k==='tele'?e.tele.g:e[k]);e[k]=null}e.state='chase';e.t=0}}
@@ -104,7 +107,7 @@ function royaleGuard(e,dt){ // true = handled here, false = the normal monster c
   const f=e.angry,tx=f?f.x:e.wx??e.homeX,tz=f?f.z:e.wz??e.homeZ,d=Math.hypot(tx-e.x,tz-e.z);let hop=0;
   if(e.smash>0){e.smash-=dt;hop=e.smash>.35?Math.sin((1-(e.smash-.35)/.55)*Math.PI)*1.1:0;if(e.smash<=.35&&!e.hitDone){e.hitDone=true;for(const b of [...BR.bots])if(b.state!=='dead'&&near(b.x,b.z,pest?2:2.9))brHurt(b,pest?5:e.tier===3?20:14,e);if(!pest&&brNear(e.x,e.z)){ringFx(e.x,e.z,0xff304d,.4,3,.35,.6);sfx('slam')}}}
   else{const sp=pest?f?3:1.1:f?2.6:3.5;if(d>(f?2:.3)&&!(e.frozen>0||e.stun>0||e.root>0)){e.x+=(tx-e.x)/d*sp*dt;e.z+=(tz-e.z)/d*sp*dt;e.face=angLerp(e.face||0,Math.atan2(tx-e.x,tz-e.z),1-Math.exp(-8*dt));e.ph+=dt;hop=Math.abs(Math.sin(e.ph*6))*.18}
-    if(f&&d<2.6){e.cd-=dt;if(e.cd<=0){e.cd=1.5;e.smash=.9;e.hitDone=false;if(!pest)brTele(e.x,e.z,0,Math.PI,2.9,.55)}}
+    if(f&&d<2.6){e.cd-=dt;if(e.cd<=0){e.cd=1.5;e.smash=.9;e.hitDone=false;if(!pest){brTele(e.x,e.z,0,Math.PI,2.9,.55);if(MP.on)netSend({y:[e.x,e.z,2.9,.55]})}}}
     if(!f&&d<.5&&e.hp<e.max)e.hp=Math.min(e.max,e.hp+20*dt)}
   e.x+=e.kx*dt;e.z+=e.kz*dt;brWallPush(e,e.T.r);e.body.rotation.y=e.face||0;e.g.position.set(e.x,hop,e.z);
   const q=clamp(e.hp/e.max);e.ghost=e.hp;e.bar.visible=q<.999;if(e.bar.visible){e.bar.quaternion.copy(camera.quaternion);drawEnemyLayers(e,q,q,2)}
@@ -117,7 +120,7 @@ const brName=u=>`<b${u&&!u.isMe&&BR_HERO[u.cls]?` style="color:${BR_HERO[u.cls].
 const brFeedDraw=()=>{$('brFeed').innerHTML=BR.feed.map(f=>{const u=f.u,c=u.isMe?G.cls:u.cls,cls=(f.by&&f.by.isMe?' mine':'')+(u.isMe?' lost':'')+(f.fresh?' in':'');f.fresh=false;
   return`<div class="kf${cls}">${brHead(c)}<span>${brName(f.by)} <i>${f.by?'beat':'took'}</i> ${brName(u)}</span></div>`}).join('')};
 function royaleOnKill(e,quiet){
-  if(!BR.on)return;const mine=!quiet,by=mine?BR.me:e.by;
+  if(!BR.on)return;const mine=!quiet,by=mine?BR.me:e.by;if(MP.on)duoKilled(e,by);
   if(e.isPest){brSpill(e);return}
   if(e.isGuardian){const n=e.tier===3?3:1,ks=[...BR_GEAR].sort(()=>Math.random()-.5);for(let i=0;i<n;i++){const a=i/n*Math.PI*2;brDrop(ks[i],Math.min(e.tier,2),e.x+Math.cos(a)*1.4,e.z+Math.sin(a)*1.4,true)}brDrop('medkit',1,e.x,e.z,true);return}
   if(!e.isBot)return;
@@ -125,8 +128,9 @@ function royaleOnKill(e,quiet){
   brKnockout(by);if(mine){BR.kills++;brKo(e)}
   brFeed(by,e);
   const best=[...BR_GEAR].sort((a,b)=>e.gear[b]-e.gear[a]).filter(k=>e.gear[k]).slice(0,2);best.forEach((k,i)=>brDrop(k,e.gear[k],e.x+(i?-1:1),e.z,true));brDrop('medkit',1,e.x,e.z+1,true);
-  const left=BR.bots.length;
-  if(!left&&P.alive&&!BR.over)brWin()}
+  if(!brLeft().length&&P.alive&&!BR.over)brWin();else if(MP.on)duoOver()}
+/* who still stands against you */
+const brLeft=()=>BR.bots.filter(b=>!b.ally);
 /* minimal floating knockout pair, top of the screen: your gem vs the rival's, "you beat ..." and shard pips */
 const brShard=`<svg viewBox="0 0 28 44"><path d="M14 0L26 16L14 44L2 16Z" fill="#1c1315" stroke="#1c1315" stroke-width="4" stroke-linejoin="round"/><path d="M14 0L2 16L14 18Z" fill="#fff3cf"/><path d="M14 0L26 16L14 18Z" fill="#f5c76b"/><path d="M2 16L14 18L14 44Z" fill="#e0a63e"/><path d="M26 16L14 18L14 44Z" fill="#a8701c"/></svg>`;
 const brCrossed=`<svg class="vs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 19L19 5M15 5h4v4M5 5l14 14M5 9V5h4"/></svg>`;
@@ -145,13 +149,13 @@ function brKo(e){
   const run=G.runId;sfx('sigGold');setTimeout(()=>{if(G.runId===run)sfx('spark')},320);
   ringFx(e.x,e.z,0xf5c76b,.4,3.6,.6,.95);ringFx(e.x,e.z,0xffffff,.3,2.2,.4,.8);for(let i=0;i<12;i++)trail(e.x+rnd(-1,1),rnd(.4,2.6),e.z+rnd(-1,1),'gold',.8,1.8)}
 function brLose(){ // your last moment gets the finisher too, then your gem breaks
-  if(BR.over||BR.fin)return;BR.place=BR.bots.length+1;P.tgt=null;KA.ult=null;const c=BR_HERO[G.cls].gem;
+  if(BR.over||BR.fin||MP.on&&duoFell())return;BR.place=BR.bots.length+1;P.tgt=null;KA.ult=null;const c=BR_HERO[G.cls].gem;
   brFinish({x:P.x,z:P.z,T:{r:.6,size:1.25}},BR.lastBy,()=>{brFeed(BR.lastBy,BR.me);P.alive=false;P.deadT=0;sfx('die');sfx('shatter');for(let i=0;i<14;i++){const a=rnd(0,6.28),s=rnd(3,8);iceShard(P.x,rnd(.6,1.6),P.z,[c[1],c[4]],rnd(1,1.9),Math.cos(a)*s,rnd(3,7),Math.sin(a)*s,rnd(.9,1.4))}brEnd(false)})}
 function brWin(){BR.place=1;P.inv=0;P.hp=Math.max(1,P.hp);G.slowmo=Math.max(G.slowmo||0,1);brEnd(true)}
 function brEnd(won){
   BR.over=true;BR.won=won;BR.endT=0;
   const earned=BR.auto||BR.usedAuto?0:Math.round((won?4*BR.total:Math.max(0,BR.total-BR.place)*1.5)+BR.kills*4);
-  if(!BR.usedAuto){brSave.games++;brSave.kills+=BR.kills;if(won)brSave.wins++;brSave.best=brSave.best?Math.min(brSave.best,BR.place):BR.place;brStore()}
+  if(!MP.on&&!BR.usedAuto){brSave.games++;brSave.kills+=BR.kills;if(won)brSave.wins++;brSave.best=brSave.best?Math.min(brSave.best,BR.place):BR.place;brStore()}
   const gain=earned?grant(SV.s,earned,'royale',G.runId,Date.now()):0;persist();renderWallet();const run=G.runId;
   setTimeout(()=>{if(!BR.on||G.runId!==run)return;const h=BR_HERO[G.cls];
     $('over').classList.toggle('won',won);
@@ -159,11 +163,11 @@ function brEnd(won){
     /* one big line (the headline above), one line that says why, one small line of numbers */
     const nth=['1st','2nd','3rd'][BR.place-1]||BR.place+'th',why=won?`${h.name} takes the crown`:BR.lastBy?`beaten by ${BR.lastBy.isPest?'a monster':BR.lastBy.isGuardian?'a guardian':BR.lastBy.name}`:'the zone took you';
     $('overT').innerHTML=`<p class="brSub">${won?why:`${nth} of ${BR.total} · ${why}`}</p><p class="brMeta">${BR.kills} ${BR.kills===1?'kill':'kills'} · ${fmt(G.time)}${gain?` · <span class="osh">${shardsHTML(gain)} shards</span>`:''}</p>`;
-    finClear();$('over').style.display='grid'},won?2900:2100)}
+    if(MP.on)duoResults(won,gain);finClear();$('over').style.display='grid'},won?2900:2100)}
 
 /* auto: the rivals' brain drives your hero */
 function royaleAuto(dt){
-  if(!BR.on||!BR.auto||!P.alive||BR.over||BR.hold>0)return null;
+  if(!BR.on||!BR.auto||MP.on||!P.alive||BR.over||BR.hold>0)return null;
   const u=BR.me,pl=brPlan(u,dt),f=pl.foe;
   if(f){const d=Math.hypot(f.x-P.x,f.z-P.z),far=G.cls==='bow';if(P.charge>=1&&d<(far?13:7)&&(G.cls!=='sword'||brCanSeize(f))&&(G.cls!=='support'||P.hp<P.max*.6))tryNova();
     else if(G.cls==='support'){if(SOL.rally<=0&&d<8)supportCast('flag');else if(SOL.aegisCD<=0&&d<6.5)supportCast('aegis')}
@@ -171,7 +175,7 @@ function royaleAuto(dt){
     if(P.rollCD<=0&&u.hitBy&&G.time-u.hitT<.2&&Math.random()<.1)tryRoll()}
   if(!pl.go)return{ix:0,iz:0};const a=brSteer(u,pl.x,pl.z,dt);if(a===null)return{ix:0,iz:0};
   const wx=Math.sin(a),wz=Math.cos(a),s=Math.sin(YAW),c=Math.cos(YAW),k=pl.slow||1;return{ix:(wx*c-wz*s)*k,iz:(-wx*s-wz*c)*k}}
-function brSetAuto(on){BR.auto=on;if(on&&BR.on)BR.usedAuto=true;brAutoBtn();if(BR.on&&!G.title)toast(on?'auto <b>on</b>':'you have <b>control</b>')}
+function brSetAuto(on){if(MP.on)return;BR.auto=on;if(on&&BR.on)BR.usedAuto=true;brAutoBtn();if(BR.on&&!G.title)toast(on?'auto <b>on</b>':'you have <b>control</b>')}
 
 /* ---- HUD ---- */
 /* hero portraits: head and shoulders in the outfit they wear in the match (the team switcher keeps its plain gem heads) */
@@ -200,7 +204,7 @@ function brMapDraw(){
   c.fillStyle='rgba(255,60,100,.34)';c.beginPath();c.rect(-R,-R,R*2,R*2);c.arc(s.x,s.z,Math.max(.01,s.r),0,Math.PI*2,true);c.fill();c.strokeStyle='#ff6b8a';c.lineWidth=1.3;c.beginPath();c.arc(s.x,s.z,Math.max(.01,s.r),0,Math.PI*2);c.stroke();
   if(s.nr>.5){c.strokeStyle='#f5c76b';c.lineWidth=1;c.setLineDash([3,2.4]);c.beginPath();c.arc(s.nx,s.nz,s.nr,0,Math.PI*2);c.stroke();c.setLineDash([])}
   for(const e of enemies)if(e.isBox){const p3=e.tier===3;c.lineWidth=p3?1:.8;c.strokeStyle=p3?'#ffe278':'#1c1315';c.fillStyle=p3?'#c47bff':'#fff3cf';c.beginPath();c.roundRect(e.x-(p3?2.2:1.7),e.z-(p3?1.7:1.3),p3?4.4:3.4,p3?3.4:2.6,.7);c.fill();c.stroke()}
-  c.lineWidth=.9;for(const b of BR.bots)if(b.shown||BR.gear.visor===3&&Math.hypot(b.x-P.x,b.z-P.z)<BR_PERK.sense){c.fillStyle=b.shown?'#ff304d':'#d9a8ff';c.beginPath();c.arc(b.x,b.z,2.3,0,Math.PI*2);c.fill();c.stroke()}
+  c.lineWidth=.9;for(const b of BR.bots)if(b.ally){c.fillStyle='#5fe3d0';c.beginPath();c.arc(b.x,b.z,2.7,0,Math.PI*2);c.fill();c.stroke()}else if(b.shown||BR.gear.visor===3&&Math.hypot(b.x-P.x,b.z-P.z)<BR_PERK.sense){c.fillStyle=b.shown?'#ff304d':'#d9a8ff';c.beginPath();c.arc(b.x,b.z,2.3,0,Math.PI*2);c.fill();c.stroke()}
   c.restore();c.fillStyle='#f5c76b';c.strokeStyle='#1c1315';c.lineWidth=1.1;c.beginPath();c.arc(P.x,P.z,2.7,0,Math.PI*2);c.fill();c.stroke();void u}
 let brHudKey='';
 function royaleHud(){ // called by the main loop four times a second, instead of the wave counters
@@ -214,7 +218,7 @@ function brClean(){
   for(const o of BR.shots)scene.remove(o.m);for(const q of BR.teles)scene.remove(q.base,q.grow);for(const o of BR.loot)scene.remove(o.g);for(const p of BR.pops)scene.remove(p.m);for(const b of BR.bots){scene.remove(b.g);b.tex.dispose()}
   Object.assign(BR,{shots:[],teles:[],loot:[],pops:[],bots:[],feed:[]});$('brFeed').innerHTML='';$('brWarn').classList.remove('on')}
 function royaleSet(on){ // off: put the arena back exactly as the menus and the other modes expect it
-  if(on||!BR.on)return;BR.on=false;brClean();brMapShow(false);document.body.classList.remove('royale');ARENA=ARENA0;P.inv=0;G.noAttack=false;
+  if(on||!BR.on)return;BR.on=false;duoOff();brClean();brMapShow(false);document.body.classList.remove('royale');ARENA=ARENA0;P.inv=0;G.noAttack=false;
   const l=$('stats').querySelectorAll('small');l[0].textContent='wave';l[2].textContent='time';$('stats').classList.remove('brHot');$('over').classList.remove('won');$('over').querySelector('h2').innerHTML='you <b>fell</b>'}
 function royaleBegin(){
   brClean();document.body.classList.add('royale');ARENA=BR_ARENA;brMapShow(true);
@@ -227,12 +231,13 @@ function royaleBegin(){
   if(cls==='sword')teamKael(true);if(cls==='support'){setKnight(false);setScout(false);sword.visible=backSword.visible=false;P.slots=['flag','aegis'];applyEl('gem')}
   U.eagle=0;for(const k of P.slots)U[k]=Math.max(1,U[k]||0);hero.setPalette(skinOf(cls));battleWarden.show(cls==='support');
   Object.assign(P,{max:cfg.hp,hp:cfg.hp,guard:0,charge:0,lv:1,xp:0,inv:0,acd:{},acdMax:{}});hpGhost=P.max;renderActs();renderHp();BR.me=brMakeMe();
+  if(MP.on)duoSpawn();else{
   /* spawns: evenly round the outer path, shuffled */
   const list=BR_KEYS.flatMap(k=>Array(BR.roster[k]).fill(k));if(!list.length)list.push('sword');const n=list.length+1,off=rnd(0,Math.PI*2),slots=[...Array(n)].map((_,i)=>{const a=off+i/n*Math.PI*2,q=35.6/Math.max(Math.abs(Math.cos(a)),Math.abs(Math.sin(a)));return brSpot(Math.cos(a)*q,Math.sin(a)*q,1.5,.9)}).sort(()=>Math.random()-.5);
   P.x=slots[0].x;P.z=slots[0].z;P.face=Math.atan2(-P.x,-P.z);camT.set(P.x,0,P.z);const num={sword:0,bow:0,support:0};list.forEach((k,i)=>brSpawnBot(k,++num[k],slots[i+1].x,slots[i+1].z));BR.total=n;
-  brFillMap();const l=$('stats').querySelectorAll('small');l[0].textContent='alive';brGearHud();brAutoBtn();royaleHud();brFrame(BR.storm,[])}
+  brFillMap()}const l=$('stats').querySelectorAll('small');l[0].textContent='alive';brGearHud();brAutoBtn();royaleHud();brFrame(BR.storm,[])}
 function royaleTick(dt,raw){
-  if(!BR.on||G.title)return;
+  if(!BR.on||G.title)return;if(MP.on)dt=raw; /* two players: a hit stop is yours alone, the world never waits */
   if(BR.hold>0){BR.hold-=raw;const c=Math.ceil(BR.hold);if(c!==BR.count){BR.count=c;if(c>0&&c<=3){toast(`<span class="brCd">${c}</span>`);sfx('spark')}else if(c<=0){toast('<span class="brCd go">shatter!</span>');sfx('wave')}}}
   if(BR.hold>0||BR.over)G.noAttack=true;else if(!BR.live){BR.live=true;G.noAttack=false} /* after that the ultimates own this flag */
   BR.rootT=Math.max(0,BR.rootT-dt);
@@ -245,7 +250,7 @@ function royaleTick(dt,raw){
   const zoom=BR.won?.62:(BRL.cur?.8:1)*BR_PERK.zoom[BR.gear.visor];BR.zoom+=(zoom-BR.zoom)*(1-Math.exp(-2.2*raw));
   const lead=BR.over?0:.3,k=1-Math.exp(-2.2*raw);BR.look.x+=(P.vx*lead-BR.look.x)*k;BR.look.z+=(P.vz*lead-BR.look.z)*k;
   let f=false;for(const q of BR.feed){q.t-=raw;if(q.t<=0)f=true}if(f){BR.feed=BR.feed.filter(q=>q.t>0);brFeedDraw()}
-  brFrame(BR.storm,[BR.me,...BR.bots.filter(b=>b.g.visible)].filter(u=>brBushAt(u.x,u.z)>=0));BR.mapT-=raw;if(BR.mapT<=0){BR.mapT=.066;brMapDraw()}}
+  if(MP.on)duoTick(raw);brFrame(BR.storm,[BR.me,...BR.bots.filter(b=>b.g.visible)].filter(u=>brBushAt(u.x,u.z)>=0));BR.mapT-=raw;if(BR.mapT<=0){BR.mapT=.066;brMapDraw()}}
 
 /* ---- hooks used by the shared game code ---- */
 const royaleCollide=(o,r)=>brWallPush(o,r),royalePointInWall=(x,z,p)=>brInWall(x,z,p),
@@ -256,9 +261,9 @@ const royalePowerMult=()=>BR.on?BR_LOOT.power.v[BR.gear.power]:1,royaleSpeedMult
 const royaleRange=()=>BR.me?brReach(BR.me):3,royaleZoom=()=>(VW()<VH()?1.05:1.36)*BR.zoom;
 function royaleHit(e,dmg,o){ // your damage against heroes: same length of fight as theirs against you. 0 = a wall was in the way
   if(o.kind!=='nova'&&!KA.ult&&!brClear(P.x,P.z,e.x,e.z)&&!brClear(o.x,o.z,e.x,e.z))return 0;
-  if(e.isGuardian||e.isPest){e.angry=BR.me;const n=Math.max(1,Math.round(dmg*.8));brChargeHit(BR.me,e,Math.min(n,24));return n}
+  if(e.isGuardian||e.isPest){e.angry=BR.me;const n=Math.max(1,Math.round(dmg*.8));brChargeHit(BR.me,e,Math.min(n,24));if(e.net)duoHit(e,n,o);return n}
   if(!e.isBot)return dmg;if(e.rollT>0||brBlocked(e))return 0;const k=o.kind==='nova'||KA.ult?2:o.basic?0:ultOn()?2:1;
-  let n=Math.max(1,Math.round(Math.min(dmg*BR_T.me[G.cls][k],BR_T.cap[k])));e.hitBy=BR.me;e.hitT=G.time;e.hurtT=.12;brOpen(e,.8);brDodge(e,P);if(k<2)brChargeHit(BR.me,e,n);
+  let n=Math.max(1,Math.round(Math.min(dmg*BR_T.me[G.cls][k],BR_T.cap[k])));if(e.net)duoHit(e,n,o);e.hitBy=BR.me;e.hitT=G.time;e.hurtT=.12;brOpen(e,.8);brDodge(e,P);if(k<2)brChargeHit(BR.me,e,n);
   const g=Math.min(e.guard,n);e.guard-=g;if(g)brShieldHit(e,e.guard);const left=Math.max(0,Math.round(n-g));if(!left){popNum(e.x,3,e.z,'shield','dot','#6fd8ff');e.flash.value=.7;sfx('freeze');return 0}brImpact(e,k>0&&n>=14||n>=26,o.x,o.z,BR.me);return left}
 
 /* ---- setup screen ---- */
