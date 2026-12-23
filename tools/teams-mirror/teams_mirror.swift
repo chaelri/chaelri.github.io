@@ -227,12 +227,12 @@ func closeTeamsViaAppSwitcher(bounds: WindowBounds) {
     guard captureWindow(bounds: bounds, to: switcherPath) else { return }
     let switcherLines = recognizeText(imagePath: switcherPath)
     guard let teamsLabel = switcherLines.first(where: {
-        $0.y >= 0.08 && $0.y <= 0.30 && $0.text.lowercased().contains("teams")
+        $0.y >= 0.10 && $0.y <= 0.25 && $0.x > 0.55 && $0.text.lowercased().contains("team")
     }) else {
         return
     }
-    let cardX = max(0.18, min(0.86, teamsLabel.midX))
-    swipeUpInWindow(bounds: bounds, normX: cardX, fromY: 0.62, toY: 0.10)
+    let cardX = max(0.76, min(0.88, teamsLabel.x - 0.04))
+    swipeUpInWindow(bounds: bounds, normX: cardX, fromY: 0.62, toY: 0.08)
     usleep(450_000)
 }
 
