@@ -239,6 +239,14 @@ The playable character for 3D pages/games. Reference implementation: `.claude/sk
 
 **What Charlie rejected on the way:** floating shards orbiting the head; a gem heart in the middle of the body; the bean/pear body with separate feet and mitten hands (head merged into body, thin arms, blobby); auto-spinning previews (show a fixed 3/4 view, drag to turn).
 
+## 20. TLW options: as accurate as possible to the real thing (Charlie, 2026-12-23)
+
+When building a `tlw` (temporary local website) to compare UI or game options, **recreate the real thing as accurately as possible** — never a loose wireframe, simplified placeholder, or "vibe" stand-in.
+
+- **Use the real assets, CSS, and markup from the live app/game:** copy or load the actual fonts, exact CSS classes, colors, radii, icons, hero portraits/renders, and surrounding controls (e.g., for Gem Arena `#brSet`, use the real hero icons/portraits, real squircle `.brC` styling, real buttons/toggles, and real game backdrop — never placeholder circles or rough stand-in faces).
+- **Match exact proportions and orientation:** keep the real component's exact width, spacing, density, and orientation (landscape 932x430 for landscape games/desktop apps, portrait 430px for phone UIs).
+- **Drop-in ready:** every option should look indistinguishable from the real shipped app so the winning option's code can drop straight into the codebase without a redesign pass.
+
 ## 14. Reusable pieces (copy these, Charlie likes them)
 
 **Loading-screen curtain (screen change).** Reference implementation: `gif-maker/index.html` (search `#curtain` and `async function go`).
@@ -287,3 +295,4 @@ Always use the Web Animations API (ignores the OS reduce-motion that is ON on Ch
     - **Is it good from a UI/UX perspective?** (one-second read of what it is, clear hierarchy, every detail findable, readable at thumbnail and phone size)
     - **Does it satisfy the brief?** Write a checklist from the brief and any reference (e.g. "obviously Christmas at thumbnail size", faith context, ties to the requester's sample) before building; score each item per take.
     Fix every fail and re-render before delivering. Never hand over with just "there it is": the reply states, per take, what passes, what was fixed, and anything still weak.
+13. **TLW options match the real thing (Charlie, 2026-12-23).** Every `tlw` option is built as accurately as possible to the real live app/game — real CSS, fonts, icons, portraits/assets, surrounding controls, and proportions — never simplified stand-ins or vibe mockups.

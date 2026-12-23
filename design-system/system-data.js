@@ -313,7 +313,8 @@ manifest.webmanifest  name, short_name, start_url ./
     "looks designed for this subject and mood, one consistent shape style. if it looks like a template or the last piece, redo it",
     "screen changes are real animations (curved curtain + loader + rise), driven by the web animations api, not gated on reduce-motion; buttons show progress",
     "verified in Claude in Chrome before delivering (every web design job): JS spacing audit, real screenshots of each section, 390px mobile check; fix, re-check, then report",
-    "judge it before showing it: does anything look awkward? weird? is it good from a UI/UX perspective? does it satisfy the brief checklist? fix fails, re-render, and report per take what passes, what was fixed, what is still weak"
+    "judge it before showing it: does anything look awkward? weird? is it good from a UI/UX perspective? does it satisfy the brief checklist? fix fails, re-render, and report per take what passes, what was fixed, what is still weak",
+    "tlw options match the real thing: copy/load real CSS, fonts, icons, portraits, surrounding controls and proportions from the live app/game — never simplified placeholders or vibe mockups"
   ],
 
   extend: [
