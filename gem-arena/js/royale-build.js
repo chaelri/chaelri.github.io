@@ -20,7 +20,7 @@ const BR_BOARD={x:25,z:25,T:2.3,n:6};
 const BRL={spin:[],planets:[],pieces:[],heart:null,discs:[],flats:[],room:null,k:0,turn:0,next:null,garden:0}; /* everything that moves */
 
 function brStructures({near,outN,mats}){
-  const PI=Math.PI,OL=.13,RM=Object.fromEntries(BR_ROOMS.map(r=>[r.id,r]));
+  const PI=Math.PI,OL=.075,RM=Object.fromEntries(BR_ROOMS.map(r=>[r.id,r]));
   Object.assign(mats,{vio:gemMat('#b99bf2','#5b3aa8',1),pink:gemMat('#ff9cc4','#c02a72',1),aqua:gemMat('#8ff0f5','#1a8aa6',1),brass:gemMat('#f3c765','#9a6716',.9),wood:gemMat('#a9774a','#5f3c22',.15),woodL:gemMat('#c99a62','#80552f',.15),
     page:gemMat('#fff4dc','#d8c39a',.1),red:gemMat('#d9566b','#8a2338',.3),blue:gemMat('#5f8fd0','#2b4a86',.3),leafy:gemMat('#6fae5b','#2f6135',.2),night:gemMat('#5a4a63','#2c2233',.4),rock:gemMat('#8f7fa6','#44375a',.35),
     cloth:gemMat('#79d3c3','#2f8377',.25),clothR:gemMat('#fff1dc','#d9bf97',.2),rug:gemMat('#b8475c','#7a2036',.05),glow:gemMat('#6b5590','#3d2c60',.5),arrow:gemMat('#ffe9a8','#e0b050',0),mouth:gemMat('#33222f','#1a1118',0),lit:gemMat('#ffb65c','#d07a2c',0),litV:gemMat('#c79bff','#7a48c8',0)});
@@ -37,7 +37,7 @@ function brStructures({near,outN,mats}){
   const meshes=(s,mat,shade)=>{const g=new THREE.Group(),fl=l=>mergeGeometries(l.map(q=>q.index?q.toNonIndexed():q),false);
     for(const k in s.fill){const m=new THREE.Mesh(fl(s.fill[k]),mat(mats[k]));m.castShadow=m.receiveShadow=true;g.add(m)}
     if(s.out.length)g.add(new THREE.Mesh(fl(s.out),shade));return g};
-  const ink=()=>new THREE.MeshBasicMaterial({color:0x1c1315,side:THREE.BackSide}),inkM=brPatch(ink(),'wall');
+  const ink=()=>new THREE.MeshBasicMaterial({color:BR_LINE,side:THREE.BackSide}),inkM=brPatch(ink(),'wall');
   /* a thing that moves on its own */
   const loose=fn=>{const s={fill:{},out:[]},p=P0;P0=new THREE.Matrix4();into(s,fn);P0=p;const g=meshes(s,m=>brPatch(m,'wall'),inkM);BRM.parts.push(g);return g};
   /* what lifts off when you step inside */
@@ -68,11 +68,11 @@ function brStructures({near,outN,mats}){
 
   /* ---- centre: the star machine. Three gem planets sweep round the court on brass arms ---- */
   add('trim',C(3.1,2.9,.3,12),0,.15,0);add('stone',C(2.3,2,.5,12),0,.5,0);add('brass',C(.55,.32,2.3,8),0,1.8,0);wall(0,0,3.4,3.4);flat(0,0,3,3);
-  for(let i=0;i<12;i++){const a=i/12*PI*2;add(i%3?'brass':'gold',B(i%3?.3:.5,.08,i%3?1:1.5),Math.cos(a)*7,.05,Math.sin(a)*7,0,-a+PI/2,0,1,false)}
+  for(let i=0;i<4;i++){const a=i/4*PI*2;add('gold',B(.4,.08,1.3),Math.cos(a)*7,.05,Math.sin(a)*7,0,-a+PI/2,0,1,false)}
   for(const[a,b]of[[1,1],[1,-1],[-1,1],[-1,-1]])at(a*8.6,0,b*8.6,0,0,0,()=>{add('trim',C(1.1,.95,.5,8),0,.25,0);add('stone',C(.8,.55,1.5,8),0,1.2,0);add('brass',C(.8,.8,.2,8),0,2.05,0);add(a*b>0?'aqua':'pink',O(.62),0,3,0,0,.4,0,[1,1.35,1]);wall(a*8.6,b*8.6,1.9,1.9)});
   BRL.planets=[[5.4,0,1.15,'pink'],[5.4,2.1,.95,'aqua'],[5.4,4.2,1.05,'vio']].map(([r,o,s,m])=>({r,o,s,m,w:wall(r,0,1.9,1.9,{dyn:true})}));
   BRL.arms=loose(()=>{for(const{r,o,s,m}of BRL.planets)at(0,0,0,0,-o,0,()=>{add('brass',B(r,.2,.24),r/2,2.95,0);add('brass',C(.12,.12,1.2,6),r,2.4,0);add(m,I(s,1),r,s+.15,0,.3,.4,.2);if(m==='vio')ring('brass',s*1.5,.09,r,s+.15,0,PI/2.5,0,0,20)})});
-  const core=loose(()=>{add('gold',I(.85,0),0,0,0);ring('brass',1.5,.1,0,0,0,.5,0,0);ring('brass',2,.1,0,0,0,1.4,.6,0);ring('brass',2.45,.1,0,0,0,2.3,-.5,0)});core.position.y=4.1;BRL.spin=[[core,.25,.5,.1]];
+  const core=loose(()=>{add('gold',I(.85,0),0,0,0);ring('brass',1.25,.07,0,0,0,.5,0,0);ring('brass',1.6,.07,0,0,0,1.4,.6,0)});core.position.y=3.4;BRL.spin=[[core,.25,.5,.1]];
 
   /* ---- west and east: moon gates. Walk into one and you step out of the other ---- */
   for(const s of[-1,1])at(s*BR_GATE.x,0,0,0,PI/2,0,()=>{const R=2.55,h=2.1;ring('stone',R,.5,0,h,0,0,0,0,18,PI*2,4);ring('trim',R-.42,.14,0,h,0,0,0,0,18,PI*2,4);

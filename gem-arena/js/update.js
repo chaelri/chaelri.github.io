@@ -207,7 +207,7 @@ function step(dt,t,raw=dt){teamTick(dt,raw);if(G.demo)demoTick(dt);if(KAEL)kaelT
 
   // ---- enemies ----
   for(const e of [...enemies]){
-    if(e.isBot||e.isGuardian&&royaleGuard(e,dt))continue;
+    if(e.isBot||(e.isGuardian||e.isPest)&&royaleGuard(e,dt))continue;
     if(e===G.boss&&G.bossIntro?.lair){mossTitanReveal(e,G.bossIntro);continue}
     e.t+=dt;e.ph+=dt;const T=e.T,dx=P.x-e.x,dz=P.z-e.z,d=Math.hypot(dx,dz);
     if(e.state==='spawn'){const k2=easeOut(clamp(e.t/.7));e.g.position.y=-1.6+1.6*k2;if(e.t>=.7){e.state='chase';e.t=0}}
@@ -369,7 +369,7 @@ function step(dt,t,raw=dt){teamTick(dt,raw);if(G.demo)demoTick(dt);if(KAEL)kaelT
 function tickFx(dt){
   for(const f of [...fx]){f.t+=dt;if(f.kind==='qspike'&&f.m.isMesh&&!f.m.userData.hull)addHull(f.m,.07,OL_BLACK); /* skill crystal spikes (moon cleave, gem quake, x mark): black silhouette */const k4=clamp(f.t/f.life);
     if(f.kind==='ubeam'){const k=clamp(f.t/f.life),w=1.3*(1-.8*k);f.m.scale.set(w,30,w);f.m.material.opacity=.85*(1-k)}
-    else if(f.kind==='ddisc'){const k=clamp(f.t/f.life);if(f.grow)f.dk.scale.setScalar(Math.max(.01,f.R*k));f.dk.material.opacity=.3+.4*k;f.rg.material.opacity=.7+.3*Math.abs(Math.sin(f.t*(8+14*k)))}
+    else if(f.kind==='ddisc'){const k=clamp(f.t/f.life);if(f.grow)f.dk.scale.setScalar(Math.max(.01,f.R*k));f.dk.material.opacity=(.3+.4*k)*WQ();f.rg.material.opacity=(.7+.3*Math.abs(Math.sin(f.t*(8+14*k))))*WQ()}
     else if(f.kind==='ring'){f.m.scale.setScalar(f.r0+(f.r1-f.r0)*easeOut(k4));f.mat.opacity=f.op*(f.life>.5?.5+.5*k4:1-k4)}
     else if(f.kind==='xm'){const a=k4<.1?k4/.1:1-seg(k4,.6,1);for(const[mt,o]of f.mats)mt.opacity=o*a}
     else if(f.kind==='xproj'){const sp=TXV==='G'?11:16;if(TXV==='G'){f.sc=(f.sc||0)-dt;if(f.sc<=0){f.sc=.07;for(const a of[.73,-.73]){const l=new THREE.Mesh(PLINE_G,new THREE.MeshBasicMaterial({color:new THREE.Color(EL[f.el].hex).lerp(new THREE.Color(0xffffff),.4),transparent:true,opacity:.8,blending:THREE.AdditiveBlending,depthWrite:false}));l.position.set(f.x,.08,f.z);l.rotation.y=Math.atan2(f.dx,f.dz)+a;l.scale.set(.16,.05,2.4);scene.add(l);fx.push({m:l,mat:l.material,t:0,life:.6,kind:'fade',s0:1,s1:1,o:.8})}}}
@@ -389,10 +389,10 @@ function tickFx(dt){
       for(const e of [...enemies]){if(e.state==='spawn'||e.state==='dead'||f.hit.has(e))continue;if(Math.hypot(e.x-f.x,e.z-f.z)<r+e.T.r){f.hit.add(e);hitEnemy(e,f.dmg||90,{x:f.x,z:f.z,kb:12,el:f.el,bonus:1,kind:'nova'})}}
       for(const rk of [...rocks]){if(!f.hit.has(rk)&&Math.hypot(rk.x-f.x,rk.z-f.z)<r+rk.T.r){f.hit.add(rk);hitRock(rk,60)}}
       if(f.t>=f.life){for(const q of f.ms){const p2=q.m.position;shards.push({m:q.m,vx:Math.sin(q.a)*rnd(3,6),vz:Math.cos(q.a)*rnd(3,6),vy:rnd(2,5),rx:rnd(-8,8),rz:rnd(-8,8),t:0,life:rnd(.4,.7)});if(Math.random()<.4)trail(p2.x,p2.y,p2.z,f.el,.3,1.3)}f.ms=[]}}
-    else if(f.kind==='cres'){f.m.scale.setScalar(f.base*(.85+.15*easeOut(clamp(f.t/f.rev))));f.blade.scale.y=1-.85*seg(f.t,f.life-.14,f.life);f.gl.material.opacity=.32*clamp(f.t/f.rev)*(1-k4)}
+    else if(f.kind==='cres'){f.m.scale.setScalar(f.base*(.85+.15*easeOut(clamp(f.t/f.rev))));f.blade.scale.y=1-.85*seg(f.t,f.life-.14,f.life);f.gl.material.opacity=(.32*clamp(f.t/f.rev)*(1-k4))*AQ()}
     else if(f.kind==='streak'){if(f.t<0){f.m.visible=false;continue}f.m.visible=true;const g2=easeOut(clamp(f.t/.07)),k2=clamp(f.t/f.life);f.m.quaternion.copy(camera.quaternion);f.m.rotateZ(f.ang);
-      f.m.scale.set(f.len*(g2+.08*k2),f.len*f.w*(1.35-.35*g2)*(1-.65*seg(k2,.35,1)),1);f.mat.opacity=g2*(1-seg(k2,.45,1))}
-    else if(f.kind==='pline'){if(f.t<0){f.mat.opacity=0}else{f.mat.opacity=f.t<.08?f.t/.08:1-seg(k4,.3,1);f.m.scale.x=f.m.scale.y=.12+.1*Math.sin(f.t*30)}}
+      f.m.scale.set(f.len*(g2+.08*k2),f.len*f.w*(1.35-.35*g2)*(1-.65*seg(k2,.35,1)),1);f.mat.opacity=g2*(1-seg(k2,.45,1))*AQ()}
+    else if(f.kind==='pline'){if(f.t<0){f.mat.opacity=0}else{f.mat.opacity=(f.t<.08?f.t/.08:1-seg(k4,.3,1))*AQ();f.m.scale.x=f.m.scale.y=.12+.1*Math.sin(f.t*30)}}
     else if(f.kind==='pgrow'){f.m.scale.setScalar(.2+(f.m.userData.s-.2)*easeOut(k4))}
     else if(f.kind==='ppop'){if(!f.p1&&f.t>=.16){f.p1=1;prismShatter(f.list);for(const e of f.list)prismPop(e,1,false);shake=Math.max(shake,.35);hs(.08);sfx('shatter');sfx('slam')}
       if(f.lv>=3&&!f.p2&&f.t>=.44){f.p2=1;for(const e of f.list)prismPop(e,.6,true);shake=Math.max(shake,.4);sfx('shatter')}

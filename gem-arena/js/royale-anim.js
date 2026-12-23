@@ -44,21 +44,12 @@ function brUnaim(b){if(!b.ik)return;b.ik=null;b.ch.parts.arms[1].position.copy(b
 /* ---- effects ---- */
 const brSlash=(b,tilt,dir,o)=>{if(b.shown)slashFx(false,tilt,1,dir,{el:'fire',ang:b.face,x:b.x,z:b.z,y:1.05,...o})};
 const brRibbon=(b,hand)=>{if(b.shown)solRibbons.push({cloth:solBand(0x8d63c4,.92),hem:solBand(0xf5c76b,1),x:b.x,z:b.z,face:b.face,hand,t:0})};
-function brGhost(b){const c=b.ch.g.clone(true),mt=new THREE.MeshBasicMaterial({color:new THREE.Color(b.cfg.lit),transparent:true,opacity:.35,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending});
-  c.position.set(b.x,0,b.z);c.traverse(o=>{if(o.isMesh){if(!o.material.isShaderMaterial)o.visible=false;else{o.material=mt;o.castShadow=false}}if(o.isLine)o.visible=false});scene.add(c);fx.push({m:c,mat:mt,t:0,life:.4,kind:'ghost'})}
-/* the magma rocks of the cleave and the ultimate, for show: the damage is the rival's own */
-let brMagmas=[];
-function brMagma(b,ring,face){
-  if(!ring){const l=kMagma(b.x,b.z,face);l.rocks.forEach(r=>r.userData.ap=Math.max(0,r.userData.ap-.3));brMagmas.push({...l,t:0,life:4,tk:.4,b,x:b.x,z:b.z,face});return} /* the cleave: the full trail, which stays and burns like yours */
-  if(!b.shown)return;const l=kMagmaRing(b.x,b.z);l.rocks=l.rocks.filter(r=>{r.userData.ap=Math.max(0,r.userData.ap-.12);if(Math.hypot(r.position.x-b.x,r.position.z-b.z)<5.2)return true;scene.remove(r);return false});brMagmas.push({...l,t:0,life:1.5})}
-const brMagmaDrop=l=>{l.rocks.forEach(r=>{r.traverse(o=>{if(o!==r&&o.geometry)o.geometry.dispose()});scene.remove(r)});l.mat.dispose()};
-function brTickMagma(dt){for(const l of brMagmas){l.t+=dt;if(l.tk!==undefined&&!BR.over&&(l.tk-=dt)<=0){l.tk=.5;brLaneHit(l.b,l.x,l.z,l.face,brDmg(l.b,3))}const fade=clamp((l.life-l.t)/.4);for(const r of l.rocks){const u=r.userData,k=clamp((l.t-u.ap)/.18),f=(k<=0?0:1+2.70158*Math.pow(k-1,3)+1.70158*Math.pow(k-1,2))*fade;r.scale.set(u.s[0]*f,u.s[1]*f,u.s[2]*f)}if(l.t>=l.life){brMagmaDrop(l);l.dead=1}}if(brMagmas.some(l=>l.dead))brMagmas=brMagmas.filter(l=>!l.dead)}
-function brAnimClean(){brMagmas.forEach(brMagmaDrop);brMagmas=[]}
+function brGhost(b){if(!b.fuse)return;const m=brFuseGhost(b.fuse,b.cfg.lit,.35);scene.add(m);fx.push({m,mat:m.material,t:0,life:.4,kind:'ghost'})}
 
 /* ---- one rival, one frame ---- */
 function brDraw(b,raw,moving){
   const h=b.ch.parts,a=b.act,t=G.time,roll=b.rollT>0,hurt=b.hurtT>0&&!a&&!roll,bow=b.cls==='bow',fight=!!b.foe,aim=bow&&!hurt&&!roll&&(a||fight);
-  const loco=hurt?'hurt':moving||roll?'run':'idle';if(b.ch.current!==loco)b.ch.play(loco);
+  const loco=hurt?'hurt':moving||roll||a&&a.k==='ult'&&b.sword&&!a.pose?'run':'idle';if(b.ch.current!==loco)b.ch.play(loco);
   h.legs.forEach(l=>{l.rotation.y=l.rotation.z=0});h.hips.rotation.set(0,0,0);h.hips.position.y=HIPY;h.spine.rotation.set(0,0,0);h.neck.rotation.set(0,0,0);h.air.position.y=0;h.knees.forEach(k=>k.rotation.x=0);h.elbows.forEach(k=>k.rotation.set(-.12,0,0));h.arms.forEach(o=>o.rotation.set(0,0,o.userData.s*.1));
   if(b.sword){b.sword.rotation.set(0,0,0);b.tip.rotation.set(Math.PI/2-.5,0,0)}
   b.spinY=0;b.ch.update(raw);if(b.warden)b.warden.pose(t,0,moving);if(bow&&!aim)brUnaim(b);
@@ -70,12 +61,14 @@ function brDraw(b,raw,moving){
     if(a){
       if(a.k==='swing')brPose(b,samp(a.n===2?SK_T.dash:a.n?SK_T.basic2:SK_T.basic,a.t,a.p0));
       else if(a.k==='whirl'){brPose(b,samp(SK_T.whirl,a.t,a.p0));b.spinY=a.wa||0}
-      else brPose(b,samp(MV_T.cleave,a.t<a.at?a.t/a.at*.38:.38+a.t-a.at,a.p0))}
+      else if(a.k==='cleave')brPose(b,samp(MV_T.cleave,a.t,a.p0));
+      else if(a.pose)brPose(b,samp(a.pose,a.pt,a.p0));
+      else{h.spine.rotation.x=.6;h.neck.rotation.x=-.4;h.arms[1].rotation.set(.95,0,.3);b.tip.rotation.set(Math.PI/2+1.1,0,0)}}
     else if(moving){h.spine.scale.set(1+(h.spine.scale.x-1)*.3,1+(h.spine.scale.y-1)*.3,1+(h.spine.scale.z-1)*.3);h.hips.position.y=HIPY+(h.hips.position.y-HIPY)*.3;h.neck.rotation.z*=.3;h.spine.rotation.x=.45;h.neck.rotation.x=-.32;h.arms[1].rotation.set(.95,0,.3);h.elbows[1].rotation.set(-.15,0,0);b.tip.rotation.set(Math.PI/2+1.1,0,0);h.arms[0].rotation.x*=.6}
     else if(fight){brPose(b,BR_READY);h.spine.scale.y=1+Math.sin(t*6)*.012}
     else{h.legs[0].rotation.z=-.12;h.legs[1].rotation.z=.04;h.hips.rotation.z=-.06;h.spine.rotation.z=.05;h.neck.rotation.z+=.06}}
   else if(b.warden){if(a){
-    if(a.k==='sweep')b.warden.swing(a.t/a.len,a.n%2?1:-1);else if(a.k==='rally')b.warden.plant(a.t<a.at?a.t/a.at*.52:.52+(a.t-a.at)/(a.len-a.at)*.56,t);else b.warden.raise(a.t/a.len)}}
+    if(a.k==='sweep')b.warden.swing(a.t/a.len,a.n%2?1:-1);else if(a.k==='rally')b.warden.plant(a.t,t);else b.warden.raise(a.t/a.len)}}
   /* the same cross-fades as your hero */
   const st=roll?'roll':hurt?'hurt':aim?'aim':a?'atk':moving?'move':b.sword&&fight?'guard':'idle',J=b.J,X=b.X;
   if(aim){const at=a&&a.k!=='rally'?a:null,d=!at?.25:at.t<at.at?.25+.75*ease(at.t/at.at):.25*(1-seg(at.t,at.at,at.at+.15));brAim(b,d,at&&at.k==='ult'?.75*ease(clamp(at.t/.3))*(1-seg(at.t,at.at+.1,at.len)):0)}
@@ -86,7 +79,7 @@ function brDraw(b,raw,moving){
   /* hit reaction: squash springs back, a short shake across the screen */
   b.shakeT=Math.max(0,b.shakeT-raw);const s=Math.sin(b.shakeT*85)*.12*b.shakeT/.22;b.ch.g.position.set(s*Math.cos(YAW),0,-s*Math.sin(YAW));b.ch.g.scale.lerp(BR_ONE,1-Math.exp(-11*raw));
   b.ch.g.rotation.y=(roll?b.rollA:b.face)+b.spinY;
-  const q=clamp(b.hp/b.max),g=clamp(b.guard/b.max,0,.7);b.bar.quaternion.copy(camera.quaternion);b.fill.scale.x=Math.max(.001,1.68*q);b.fill.position.x=-.84*(1-q);
+  const q=clamp(b.hp/b.max),g=clamp(b.guard/b.max,0,.7);b.bar.quaternion.copy(camera.quaternion);b.bar.visible=!(KA.ult||G.starCine||BR.fin);b.tag.visible=Math.hypot(b.x-P.x,b.z-P.z)<9;b.fill.scale.x=Math.max(.001,1.68*q);b.fill.position.x=-.84*(1-q);
   b.shield.visible=g>.01;b.shield.scale.x=1.68*g;const l=Math.min(q,1-g);b.shield.position.x=-.84+1.68*(l+g/2)}
 const BR_READY={...GUARD,sx:.06,hd:.06,k0:.25,k1:.25,l0:-.12,l1:.12,bx:-.35,bz:-.3,fx:-.6};
 

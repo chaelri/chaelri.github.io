@@ -121,14 +121,7 @@ function wrenInit() {
       wrDropBind();
       P.acd.snare=ACD.snare()*CDM();
       P.acdMax=P.acdMax||{};P.acdMax.snare=P.acd.snare;
-      const start=new THREE.Vector3(P.x,.18,P.z);
-      const segments=Math.round(clamp(Math.hypot(tg.x-P.x,tg.z-P.z)/1.35,5,18));
-      function piece(geometry,mat){
-        const m=wrOutlined(geometry,mat,.055);m.visible=false;scene.add(m);return m;
-      }
-      const branches=Array.from({length:segments},()=>piece(wrSegGeo,wrWood));
-      const thorns=branches.map((_,i)=>[piece(wrThornGeo,wrLeaf),piece(wrThornGeo,i%2?wrLeaf:wrWood)]);
-      WS.bind={t:0,tg,branches,thorns,start,el:P.el,flight:clamp(Math.hypot(tg.x-P.x,tg.z-P.z)/45,.20,.46)};
+      WS.bind={...wrVine(P.x,P.z,tg.x,tg.z),tg,el:P.el};
       sfx('root');
       return;
     }
@@ -136,13 +129,19 @@ function wrenInit() {
   };
 }
 
-function wrBindTick(dt){
-  const b=WS.bind,target=b.tg;
+/* the vine itself, shared with the rivals' Wren (js/royale-kits.js) */
+function wrVine(x,z,tx,tz){
+  const d=Math.hypot(tx-x,tz-z),piece=(geometry,mat)=>{const m=wrOutlined(geometry,mat,.055);m.visible=false;scene.add(m);return m};
+  const branches=Array.from({length:Math.round(clamp(d/1.35,5,18))},()=>piece(wrSegGeo,wrWood));
+  return{t:0,start:new THREE.Vector3(x,.18,z),branches,thorns:branches.map((_,i)=>[piece(wrThornGeo,wrLeaf),piece(wrThornGeo,i%2?wrLeaf:wrWood)]),flight:clamp(d/45,.20,.46)};
+}
+function wrVineDrop(b){for(const o of [...b.branches,...b.thorns.flat()])scene.remove(o)}
+/* returns 'hit' on the frame it arrives, 'done' once it has faded */
+function wrVineTick(b,dt,tx,tz){
   b.t+=dt;
-  if(!b.hit&&(target.state==='dead'||!enemies.includes(target))){wrDropBind();return}
   const fade=1-clamp((b.t-b.flight)/.18);
-  if(fade<=0){wrDropBind();return}
-  const progress=clamp(b.t/b.flight),dest=new THREE.Vector3(target.x,.20,target.z);
+  if(fade<=0)return b.hit?'done':(b.hit=true,'hit');
+  const progress=clamp(b.t/b.flight),dest=new THREE.Vector3(tx,.20,tz);
   const delta=dest.clone().sub(b.start),length=delta.length();
   const side=new THREE.Vector3(-delta.z,0,delta.x).normalize(),up=new THREE.Vector3(0,1,0);
   const count=b.branches.length,width=clamp(length*.11,.30,1.18);
@@ -165,8 +164,15 @@ function wrBindTick(dt){
       thorn.quaternion.setFromUnitVectors(up,spread.normalize());
     }
   }
-  if(progress>=1&&!b.hit){
-    b.hit=true;
+  if(progress>=1&&!b.hit){b.hit=true;return 'hit'}
+  return '';
+}
+function wrBindTick(dt){
+  const b=WS.bind,target=b.tg;
+  if(!b.hit&&(target.state==='dead'||!enemies.includes(target))){wrDropBind();return}
+  const r=wrVineTick(b,dt,target.x,target.z);
+  if(r==='done'){wrDropBind();return}
+  if(r==='hit'){
     hitEnemy(target,48,{x:b.start.x,z:b.start.z,kb:0,el:b.el,bonus:1,kind:'skill'});
     if(target.state!=='dead')wrRoot(target);
     sfx('root');

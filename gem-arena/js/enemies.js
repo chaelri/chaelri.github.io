@@ -87,16 +87,18 @@ function sigSound(k){const now=performance.now();if(now-(sigAt[k]||0)<140)return
 const WARN=0xff3b1f;
 const dashLen=T=>(T.boss?15*.38:T.r<.8?14*.4:17*.33),LUNGE=.76,dashDur=T=>(T.boss?.38:T.r<.8?.4:.33)/LUNGE; // lunges travel the same distance, slower
 /* lunge path: placed the moment a monster commits, and it never moves after that: step out of the red */
+const AQ=()=>G.mode==='royale'?.5:1; /* additive light in a fight between white heroes burns out fast: half is plenty */
+const WQ=()=>G.mode==='royale'?.42:1; /* royale: the same warnings, said more quietly */
 function dashLane(e){const on=e.state==='wind'&&e.atk==='dash'&&e.aimed&&!G.starCine&&!(e.frozen>0||e.stun>0||e.stag>0);
   if(!on){if(e.dl)e.dl.g.visible=false;return}
   if(!e.dl){const g=new THREE.Group(),mk=()=>{const m=new THREE.Mesh(laneG,new THREE.MeshBasicMaterial({color:WARN,transparent:true,depthWrite:false,depthTest:false}));m.renderOrder=4;m.rotation.x=-Math.PI/2;g.add(m);return m};
     e.dl={g,lane:mk(),fill:mk(),a:mk(),b:mk(),end:mk()};e.g.add(g)}
   const d=e.dl,T=e.T,L=dashLen(T)*e.sp+T.r*.7,W=T.r*2+.7,p=clamp(e.t/(e.wl||T.wind)),pu=Math.abs(Math.sin(p*p*22));
   d.g.visible=true;d.g.position.y=.08;d.g.rotation.y=e.face;
-  d.lane.scale.set(W,L,1);d.lane.position.z=L/2;d.lane.material.opacity=.3;
-  d.fill.scale.set(W,Math.max(.01,L*p),1);d.fill.position.z=L*p/2;d.fill.material.opacity=.35+.35*p;
-  for(const[m,k]of[[d.a,-1],[d.b,1]]){m.scale.set(.18,L,1);m.position.set(k*W/2,.01,L/2);m.material.opacity=.8+.2*pu}
-  d.end.scale.set(W+.18,.18,1);d.end.position.set(0,.01,L);d.end.material.opacity=.8+.2*pu}
+  d.lane.scale.set(W,L,1);d.lane.position.z=L/2;d.lane.material.opacity=.3*WQ();
+  d.fill.scale.set(W,Math.max(.01,L*p),1);d.fill.position.z=L*p/2;d.fill.material.opacity=(.35+.35*p)*WQ();
+  for(const[m,k]of[[d.a,-1],[d.b,1]]){m.scale.set(.18,L,1);m.position.set(k*W/2,.01,L/2);m.material.opacity=(.8+.2*pu)*WQ()}
+  d.end.scale.set(W+.18,.18,1);d.end.position.set(0,.01,L);d.end.material.opacity=(.8+.2*pu)*WQ()}
 /* elites wear a turning crown of gold shards, so they read apart from the ordinary ones at a glance */
 function crownTick(e){if(!e.elite)return;if(!e.crown){const c=new THREE.Group(),m=gemMat('#fff0b8','#b9801e',1.3);for(let i=0;i<3;i++){const s=new THREE.Mesh(shardG,m),a=i/3*6.283;s.position.set(Math.sin(a)*.5,0,Math.cos(a)*.5);s.scale.setScalar(2.1);addHull(s,.05,OL_BLACK);c.add(s)}c.position.y=e.T.size*1.2+1.25;e.g.add(c);e.crown=c}
   e.crown.rotation.y=performance.now()/450;e.crown.visible=!G.starCine}
@@ -133,7 +135,8 @@ function ebPut(key,geo,mat,o,e,fl){let b=EB[key];if(!b||b.n>=b.cap){if(b){scene.
   const i=b.n++;b.im.setMatrixAt(i,o.matrixWorld);{const sw=o.matrixWorld.getMaxScaleOnAxis(),kx=1+OL_W_E/Math.max(b.h.x*sw,.05),ky=1+OL_W_E/Math.max(b.h.y*sw,.05),kz=1+OL_W_E/Math.max(b.h.z*sw,.05),c=b.c;
     OLT1.makeTranslation(c.x,c.y,c.z);OLS.makeScale(kx,ky,kz);OLT2.makeTranslation(-c.x,-c.y,-c.z);OLM.copy(o.matrixWorld).multiply(OLT1).multiply(OLS).multiply(OLT2);b.ol.setMatrixAt(i,OLM)}
   b.iB.setXYZ(i,e.cB.r,e.cB.g,e.cB.b);b.iE.setXYZ(i,e.cE.r,e.cE.g,e.cE.b);b.iF.setX(i,fl);return true}
-function ebFlush(){for(const k in EB)EB[k].n=0;
+const EB_INK=silM(0x2a1a16); /* royale: red outlines are for rivals only */
+function ebFlush(){const ink=G.mode==='royale'&&!G.title?EB_INK:OL_RED;for(const k in EB){EB[k].n=0;EB[k].ol.material=ink}
   for(const e of enemies){const m=e.bm;if(!m||!e.g.parent||!e.g.visible||!e.body.visible)continue;e.g.updateMatrixWorld(true);
     if(!ebPut(e.type,tGeo[e.type],EB_M,m,e,e.flash.value))return ebFlush();
     for(const c of e.body.children)if(c.__eg&&c.visible&&!ebPut(e.type+c.__eg.uuid,c.__eg,EB_D,c,e,0))return ebFlush()}
@@ -195,7 +198,7 @@ function killEnemy(e,quiet){ // quiet: cleared by the boss arrival - shatters, n
   if(e===G.boss){G.boss=null;G.slowmo=Math.max(G.slowmo||0,2);G.bossCine={x:e.x,z:e.z,t:0};$('flash').animate([{opacity:.75},{opacity:0}],{duration:700});$('boss').style.display='none';toast('titan <b>shattered</b>');setTimeout(()=>healPlayer(30),300)}
   if(!quiet&&G.mode!=='royale')gainXp(Math.max(1,Math.round(({shard:1,bouncer:2,spitter:2,golem:5,titan:25,ram:3,mage:3,caster:4}[e.type]||1)*(e.elite?3:1)*(e.golden?3:1)*(e.mini?.5:1))));
   const cols=e.isBot?[e.cfg.gem[1],e.cfg.gem[4]]:ECOL[e.el][e.type];
-  {const sz=e.T.size,b=new THREE.Mesh(burstG,burstMat(e.el));b.position.set(e.x,.55*sz+.3,e.z);scene.add(b);fx.push({m:b,mat:b.material,t:0,life:.22,kind:'burst',r0:.35*sz,r1:1.6*sz+.6});
+  {const sz=e.T.size,b=new THREE.Mesh(burstG,burstMat(e.el));if(G.mode==='royale')b.material.color.multiplyScalar(.45);b.position.set(e.x,.55*sz+.3,e.z);scene.add(b);fx.push({m:b,mat:b.material,t:0,life:.22,kind:'burst',r0:.35*sz,r1:1.6*sz+.6});
     ringFx(e.x,e.z,EL[e.el].hex,.3,3*sz,.45,.7);if(!e.T.boss)hs(.06);for(let j=0;j<6;j++)trail(e.x+rnd(-.4,.4)*sz,rnd(.4,1.4)*sz,e.z+rnd(-.4,.4)*sz,e.el,.5,1.4)}
   for(let i=0,n=shards.length>160?5:12;i<n;i++){const m=bp(shardG,shardMat(cols));const a=Math.random()*Math.PI*2,s=rnd(3,8);
     m.position.set(e.x,.5*e.T.size+Math.random()*.6*e.T.size,e.z);m.scale.setScalar(e.T.size*rnd(.7,1.3));

@@ -2,15 +2,20 @@
 // ================= renderer =================
 const MOB=matchMedia('(pointer:coarse)').matches; // phones/tablets: sharp pixels instead of MSAA, lighter shadows/bloom/grass
 const renderer=new THREE.WebGLRenderer({antialias:!MOB,powerPreference:'high-performance'});
-const PR_MAX=Math.min(devicePixelRatio,APP?2.5:MOB?2:1.5),PR_MIN=APP?Math.min(devicePixelRatio,1.75):MOB?1.5:1; /* the app camera is zoomed out, so it needs the pixels */let PR=PR_MAX;renderer.setPixelRatio(PR);renderer.setSize(VW(),VH());
+const PR_MAX=Math.min(devicePixelRatio,APP?2.5:MOB?1.75:1.5),PR_MIN=APP?Math.min(devicePixelRatio,1.75):MOB?1.25:1; /* the app camera is zoomed out, so it needs the pixels */let PR=PR_MAX;renderer.setPixelRatio(PR);renderer.setSize(VW(),VH());
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.LinearSRGBColorSpace;
 document.getElementById('stage').prepend(renderer.domElement);
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x0b1220);scene.fog=new THREE.Fog(0x0b1220,55,110);
 const camera=new THREE.PerspectiveCamera(30,VW()/VH(),1,300);
 // soft glow on gem highlights, slashes and blasts
-const composer=new EffectComposer(renderer,new THREE.WebGLRenderTarget(VW(),VH(),{type:THREE.HalfFloatType,stencilBuffer:true,samples:APP?2:MOB?0:4})); /* MSAA on desktop (bloom target skipped it = jaggies) */ // stencil: boss outline
-composer.addPass(new RenderPass(scene,camera));if(APP)composer.setPixelRatio(PR); /* a custom target stays at 1x until told: that was the blur */
-const bloom=new UnrealBloomPass(new THREE.Vector2(VW(),VH()),.22,.4,.9);{const bs=bloom.setSize.bind(bloom);bloom.setSize=(w,h)=>bs(Math.round(w/2),Math.round(h/2))} /* half-res bloom: same glow, a quarter of the cost */bloom.enabled=!APP;composer.addPass(bloom);composer.addPass(new OutputPass());
+const composer=new EffectComposer(renderer,new THREE.WebGLRenderTarget(VW(),VH(),{type:THREE.HalfFloatType,stencilBuffer:true,samples:APP?2:4})); /* MSAA on desktop (bloom target skipped it = jaggies) */ // stencil: boss outline
+composer.addPass(new RenderPass(scene,camera));composer.setPixelRatio(PR); /* a custom target stays at 1x until told: that was the blur */
+const bloom=new UnrealBloomPass(new THREE.Vector2(VW(),VH()),.22,.4,.9);{const bs=bloom.setSize.bind(bloom);bloom.setSize=(w,h)=>bs(Math.round(w/2),Math.round(h/2))} /* half-res bloom: same glow, a quarter of the cost */bloom.enabled=!APP;composer.addPass(bloom);
+/* the last pass also grades the picture: warm lights, cool shade, a soft dark edge. uGr 0 = off */
+const GRADE={uGr:{value:0}};{const o=new OutputPass();Object.assign(o.material.uniforms,GRADE);let f=o.material.fragmentShader;const i=f.lastIndexOf('}');
+  o.material.fragmentShader=f.slice(0,i).replace('void main','uniform float uGr;\nvoid main')+`if(uGr>0.){vec3 c=clamp(gl_FragColor.rgb,0.,1.);float l=dot(c,vec3(.3,.59,.11));
+    c=mix(c,c*c*(3.-2.*c),.3*uGr);c+=uGr*mix(vec3(-.012,.0,.035),vec3(.025,.012,-.012),smoothstep(.12,.7,l));
+    vec2 q=(vUv-.5)*vec2(1.,.85);c*=1.-uGr*.24*smoothstep(.34,.76,length(q));gl_FragColor=vec4(c,1.);}}`;composer.addPass(o)}
 const hemi=new THREE.HemisphereLight(0xaab8ff,0x0b1220,1.3);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xffffff,1.4);sun.castShadow=true;sun.shadow.mapSize.set(MOB?1024:2048,MOB?1024:2048);
 Object.assign(sun.shadow.camera,{left:-26,right:26,top:26,bottom:-26,near:1,far:80});sun.shadow.bias=-.0006;sun.shadow.normalBias=.02;scene.add(sun,sun.target);
@@ -72,7 +77,7 @@ const BLADE=bladeGeo();
 
 // scalloped foliage: many small leaf blobs on an ellipsoid, normals from the ellipsoid centre (smooth light, bumpy edge)
 function blobCluster({n=60,rx=1,ry=.8,rz=1,leaf=.38,top='#9ccc4a',bot='#3f7a2a',cx=0,cy=0,cz=0,flat=0}){
-  const geos=[],ico=new THREE.IcosahedronGeometry(1,1),T=col(top),B=col(bot),tmp=new THREE.Color();
+  const geos=[],ells=[[cx,cy,cz,rx*.9,ry*.9,rz*.9]],ico=new THREE.IcosahedronGeometry(1,1),T=col(top),B=col(bot),tmp=new THREE.Color();
   const add=(g,center)=>{const p=g.attributes.position,nr=[],cl=[];
     for(let i=0;i<p.count;i++){const v=new THREE.Vector3(p.getX(i)-cx,p.getY(i)-cy,p.getZ(i)-cz);v.set(v.x/rx,v.y/ry,v.z/rz).normalize();
       nr.push(v.x,v.y,v.z);const t=clamp(v.y*.55+.5+(rand()-.5)*.06);tmp.copy(B).lerp(T,t*t*(3-2*t));cl.push(tmp.r,tmp.g,tmp.b)}
@@ -81,9 +86,18 @@ function blobCluster({n=60,rx=1,ry=.8,rz=1,leaf=.38,top='#9ccc4a',bot='#3f7a2a',
   const ga=Math.PI*(3-Math.sqrt(5));
   for(let i=0;i<n;i++){const y=1-(i/(n-1))*2*(1-flat*.6);const r=Math.sqrt(1-y*y),th=i*ga;
     const s=leaf*rnd(.8,1.2),g=ico.clone();g.scale(s,s*.75,s);g.rotateY(rnd(0,6));
-    g.translate(cx+Math.cos(th)*r*rx*.95,cy+y*ry*.95,cz+Math.sin(th)*r*rz*.95);add(g)}
-  return mergeGeometries(geos.map(g=>g.toNonIndexed?g.index?g.toNonIndexed():g:g));
+    const X=cx+Math.cos(th)*r*rx*.95,Y=cy+y*ry*.95,Z=cz+Math.sin(th)*r*rz*.95;g.translate(X,Y,Z);ells.push([X,Y,Z,s*.88,s*.66,s*.88]);add(g)}
+  return cullHidden(mergeGeometries(geos.map(g=>g.toNonIndexed?g.index?g.toNonIndexed():g:g)),ells);
 }
+/* a cluster is mostly overlap: drop every triangle that sits wholly inside another blob. Nothing you can see changes, the mesh is 2-3x lighter */
+function cullHidden(g,ells){
+  const p=g.attributes.position.array,keep=[],n=p.length/9;
+  for(let t=0;t<n;t++){let hid=false;
+    for(const e of ells){let all=true;for(let k=0;k<9;k+=3){const x=(p[t*9+k]-e[0])/e[3],y=(p[t*9+k+1]-e[1])/e[4],z=(p[t*9+k+2]-e[2])/e[5];if(x*x+y*y+z*z>=1){all=false;break}}if(all){hid=true;break}}
+    if(!hid)keep.push(t)}
+  const o=new THREE.BufferGeometry();
+  for(const k in g.attributes){const a=g.attributes[k],w=a.itemSize*3,d=new Float32Array(keep.length*w);keep.forEach((t,i)=>d.set(a.array.subarray(t*w,t*w+w),i*w));o.setAttribute(k,new THREE.BufferAttribute(d,a.itemSize))}
+  o.userData.ells=ells;return o}
 function treeGeo(s,o){seed=s;
   const parts=[];const trunk=new THREE.CylinderGeometry(.22,.42,3.2,7,3);trunk.translate(0,1.6,0);
   const tp=trunk.attributes.position;for(let i=0;i<tp.count;i++){const y=tp.getY(i);tp.setX(i,tp.getX(i)+Math.sin(y*.9)*.12)}
@@ -91,7 +105,7 @@ function treeGeo(s,o){seed=s;
   trunk.setAttribute('color',new THREE.Float32BufferAttribute(tc,3));parts.push(trunk.toNonIndexed());
   parts.push(blobCluster({n:110,rx:2.3,ry:1.6,rz:2.2,leaf:.5,cy:4.2,top:o.leafTop,bot:o.leafBot}));
   for(let k=0;k<3;k++){const a=k*2.1+rnd(0,1);parts.push(blobCluster({n:50,rx:1.3,ry:1.05,rz:1.3,leaf:.42,cx:Math.cos(a)*1.6,cy:3.6+rnd(-.2,.6),cz:Math.sin(a)*1.6,top:o.leafTop,bot:o.leafBot}))}
-  return mergeGeometries(parts);
+  return cullHidden(mergeGeometries(parts),parts.flatMap(q=>q.userData.ells||[]));
 }
 const foliageMat=()=>new THREE.MeshLambertMaterial({vertexColors:true});
 // hedge: leans away from the hero and jiggles while brushed, like the grass
@@ -221,7 +235,7 @@ ENV.mossFoliage=(group,[start,turn,room])=>{
 hedgeRing(o,world,ARENA+.9,0);ENV.h1=world.children.length;MM_HEDGE=(grp,R,y,sc)=>{const sd=seed;hedgeRing(o,grp,R,y,0,sc);seed=sd};
 forest(o,world,(x,z)=>{const d=Math.max(Math.abs(x),Math.abs(z));return APP?d>ARENA+3&&d<ARENA+23&&rand()<(d<ARENA+9?.45:1):d>24&&d<62&&rand()<(d<30?.45:1)},APP?200:PHONE?70:110);ENV.f1=world.children.length;
 if(APP)tileInstances(world,18); /* big map: cut grass, flowers, hedges and trees into tiles so off-screen ones are not drawn */
-ENV.kit={blobCluster,treeGeo,foliageMat,hedgeMat,rand,seeded(n,f){const s=seed;seed=n;try{return f()}finally{seed=s}}}; /* the royale courtyard grows the same plants */
+ENV.kit={tileInstances,grass:meadowGrass,blobCluster,treeGeo,foliageMat,hedgeMat,rand,seeded(n,f){const s=seed;seed=n;try{return f()}finally{seed=s}}}; /* the royale courtyard grows the same plants */
 }
 
 // ================= elements =================

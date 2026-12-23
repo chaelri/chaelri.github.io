@@ -50,13 +50,14 @@ const numsEl=$('nums'),v3=new THREE.Vector3();
 // a number that stays put and counts up (whirl damage-over-time, skill totals); re-pops each update
 function holdNum(n,x,y,z,txt,cls,tag,life=.9){if(!n||n.dead||!nums.includes(n)){popNum(x,y,z,txt,cls,null,tag);n=nums[nums.length-1];if(!n)return null;n.stick=true;n.vx=n.vy=0;n.ox=0;n.oy=-24}
   else{n.el.innerHTML=(tag?`<small>${tag}</small>`:'')+txt;n.t=.0}n.x=x;n.y=y;n.z=z;n.life=life;return n}
-function popNum(x,y,z,txt,cls,color,tag){if(!tag&&!color&&(cls===''||cls==='resist')&&/^\d+$/.test(String(txt))){const v=+txt; // merge: a hit near a fresh number of the same kind adds into it instead of a new label
+function popNum(x,y,z,txt,cls,color,tag){if(G.mode==='royale'){if(!/^[+-]?\d/.test(String(txt)))return;tag=null} /* royale: numbers only, no words floating over a fight */
+  if(!tag&&!color&&(cls===''||cls==='resist')&&/^\d+$/.test(String(txt))){const v=+txt; // merge: a hit near a fresh number of the same kind adds into it instead of a new label
     for(const n of nums)if(n.v!=null&&n.cls===cls&&!n.stick&&!n.keep&&n.t<.3&&Math.abs(n.x-x)<1&&Math.abs(n.z-z)<1){n.v+=v;n.el.textContent=n.v;n.t=Math.min(n.t,.08);n.vy=Math.min(n.vy,-160);return}}
   if(nums.length>(MOB?24:36)){if(cls==='dot'||cls==='resist'||cls==='')return;const i=nums.findIndex(n=>!n.keep);if(i>=0){const o=nums.splice(i,1)[0];o.el.remove()}}const el=document.createElement('div');el.className='num '+cls;if(color)el.style.color=color;el.innerHTML=(tag?`<small>${tag}</small>`:'')+txt;numsEl.appendChild(el);
   if(cls==='crit')for(let i=0;i<3;i++){const st=document.createElement('i');st.className='st';st.style.left=(i*26-10)+'%';st.style.top=(i%2?-14:-4)+'px';el.appendChild(st);st.animate([{transform:'scale(0) rotate(0)'},{transform:'scale(1.2) rotate(90deg)',offset:.3},{transform:'scale(0) rotate(180deg)'}],{duration:700,delay:i*60,fill:'both'})}
   const big=cls==='crit'||cls==='me';nums.push({el,x,y,z,t:0,ox:0,oy:0,vx:rnd(-70,70),vy:big?-330:-240,life:big?1:.75,big,cls,v:!tag&&!color&&/^\d+$/.test(String(txt))?+txt:null})}
 const edgePool=[];
-function drawEdges(){let n=0;if(!G.title&&P.alive){const W=VW(),H=VH(),m=28,list=[];
+function drawEdges(){if(G.mode==='royale'&&!G.title)return;let n=0;if(!G.title&&P.alive){const W=VW(),H=VH(),m=28,list=[];
     for(const e of enemies){if(e.state==='spawn'||e.T.boss)continue;v3.set(e.x,1,e.z).project(camera);const sx=(v3.x*.5+.5)*W,sy=(-v3.y*.5+.5)*H;if(sx>0&&sx<W&&sy>0&&sy<H&&v3.z<1)continue;list.push([e,sx,sy,(e.x-P.x)**2+(e.z-P.z)**2])}
     list.sort((a,b)=>a[3]-b[3]);for(const[e,sx,sy]of list.slice(0,APP?3:10)){const cx=W/2,cy=H/2,dx=sx-cx,dy=sy-cy,k=Math.min((W/2-m)/Math.abs(dx||1e-3),(H/2-m)/Math.abs(dy||1e-3));
       const x=cx+dx*k,y=cy+dy*k,ang=Math.atan2(dy,dx)+Math.PI/2;let el=edgePool[n];if(!el){el=document.createElement('i');el.innerHTML='<svg viewBox="0 0 24 22"><path d="M12 3 L21 19 L3 19Z"/></svg>';$('edges').appendChild(el);edgePool[n]=el}n++;
@@ -131,7 +132,7 @@ function puddleTick(h,dt,out){const HZ=HZW;if(HZ==='A')return;
   if(HZ==='D'){h.rip-=dt;if(h.rip<=0&&out<.5){h.rip=.45;const w=new THREE.Mesh(BOMB_RG,HZM(0xbfe9ff,.8));w.rotation.x=-Math.PI/2;w.position.set(h.x,.12,h.z);fadeFx(w,.9,.2,h.r,.8)}if(Math.random()<dt*8){const a=rnd(0,6.28),d=Math.random()*h.r*.8;ember(h.x+Math.sin(a)*d,.15,h.z+Math.cos(a)*d)}}}
 const BOMB_T=1.5,BOMB_RG=new THREE.RingGeometry(.84,1,48);
 // danger disc (Charlie 2026-12-02): every red ground warning = a solid ring + a translucent red fill that fills in toward impact, like the fire bomb
-function dangerDisc(x,z,R,life,grow=true){const g=new THREE.Group(),mk=o=>new THREE.MeshBasicMaterial({color:0xff3b1f,transparent:true,opacity:o,depthWrite:false,depthTest:false});
+function dangerDisc(x,z,R,life,grow=true){const g=new THREE.Group(),mk=o=>new THREE.MeshBasicMaterial({color:0xff3b1f,transparent:true,opacity:o*WQ(),depthWrite:false,depthTest:false});
   const rg=new THREE.Mesh(BOMB_RG,mk(.8)),dk=new THREE.Mesh(DISK_G,mk(.3));rg.rotation.x=dk.rotation.x=-Math.PI/2;rg.scale.setScalar(R);dk.scale.setScalar(grow?.01:R);rg.renderOrder=dk.renderOrder=4;g.add(rg,dk);g.position.set(x,.05,z);scene.add(g);
   fx.push({m:g,t:0,life,kind:'ddisc',R,dk,rg,grow});return g} // fire bombs warn for 1.15s (was .6)
 // ---- minimap ----
@@ -201,7 +202,7 @@ function drawNums(dt){for(const n of [...nums]){n.t+=dt;if(!n.stick){n.vy+=760*d
   n.el.style.transform=`translate(${(v3.x*.5+.5)*VW()+n.ox+sh}px,${(-v3.y*.5+.5)*VH()+n.oy}px) translate(-50%,-50%) scale(${pop})`;n.el.style.opacity=1-seg(n.t,n.life*.65,n.life);
   if(n.t>n.life){n.el.remove();n.dead=1}}nums=nums.filter(n=>!n.dead)}
 function streak(txt){const el=$('streak');el.textContent=txt;el.getAnimations().forEach(a=>a.cancel());el.animate([{opacity:0,transform:'scale(.5)'},{opacity:1,transform:'scale(1.15)',offset:.15},{opacity:1,transform:'scale(1)',offset:.3},{opacity:1,offset:.7},{opacity:0,transform:'translateY(-16px)'}],{duration:1500,easing:'ease-out'});sfx('wave')}
-function showCombo(){const c=$('combo');if(P.combo<3){c.style.opacity=0;return}c.innerHTML=`<small>combo</small><b><em>×</em>${P.combo}</b><i class="ct"><i></i></i>`;c.classList.toggle('hot',P.combo>=15);c.style.opacity=1;
+function showCombo(){const c=$('combo');if(P.combo<3||G.mode==='royale'){c.style.opacity=0;return}c.innerHTML=`<small>combo</small><b><em>×</em>${P.combo}</b><i class="ct"><i></i></i>`;c.classList.toggle('hot',P.combo>=15);c.style.opacity=1;
   c.getAnimations().forEach(a=>a.cancel());c.animate([{transform:'scale(1.35)'},{transform:'scale(1)'}],{duration:180,easing:'cubic-bezier(.2,.8,.2,1.4)'})}
 
 // player HP bar: fill drops at once, a white chunk shows what was lost and drains after a beat, the bar shakes

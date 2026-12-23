@@ -80,6 +80,7 @@ const SND={
   burn:[[['thrusterFire',.18,1.3,.15]],[['scratch',.15,1.2]],[['slime',.15,1.3]]],
   freeze:[[['impactGlass_light',.5,1.5],['glass',.3,1.3]],[['glass',.45,.9]],[['forceField',.3,1.5]]],
   root:[[['impactWood_medium',.5,1],['creak',.7,1.2,.4]],[['creak',.5,1]],[['impactWood_heavy',.5,.9]]],
+  chest:[[['impactWood_heavy',.55,.8],['impactPlate_light',.3,1.15,0,.05]]], // a loot box breaking open
   heart:[[['impactSoft_heavy',.6,.6],['impactSoft_heavy',.45,.65,0,.16]],[['impactPunch_medium',.5,.5]],[['footstep_carpet',.7,.5]]],
   die:[[['explosionCrunch',.6,.7],['impactBell_heavy',.3,.5,1.5]],[['explosionCrunch',.6,.7]],[['impactBell_heavy',.5,.5]]],
   spark:[[['laserSmall',.45,1],['glitch',.35,1]],[['glitch',.3,1]],[['laserRetro',.25,1.2]]],

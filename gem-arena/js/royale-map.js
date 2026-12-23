@@ -8,10 +8,11 @@ const BR_ARENA=40,BR_START_R=66,BR_FADE=6,BR_MASK=BR_ARENA+2;
 const BRU={
   uBrOn:{value:0},uBrM:{value:null},uBrS:{value:new THREE.Vector3(0,0,99)},uBrN:{value:new THREE.Vector3(0,0,0)},uBrT:{value:0},uBrH:{value:new THREE.Vector4()},
   uBrI:{value:new THREE.Vector4()},uBrJ:{value:new THREE.Vector4(1,1,1,0)},uBrK:{value:0}, /* the room you are in: rectangle, light colour + strength, corner radius */
+  uBrL:{value:[...Array(6)].map(()=>new THREE.Vector4())},uBrC:{value:[...Array(6)].map(()=>new THREE.Vector3())}, /* light pools (js/royale-light.js): x, z, 1/r2 and colour */
   uBrB:{value:[...Array(BR_FADE)].map(()=>new THREE.Vector3())}, /* heroes you can see inside a bush: x, z, how wide the leaves thin out */
 };
 const BR_GLSL=`
-uniform float uBrOn,uBrT;uniform float uBrK;uniform vec4 uBrH,uBrI,uBrJ;uniform vec3 uBrS,uBrN,uBrB[${BR_FADE}];uniform sampler2D uBrM;varying vec3 brW;
+uniform float uBrOn,uBrT;uniform float uBrK;uniform vec4 uBrH,uBrI,uBrJ;uniform vec3 uBrS,uBrN,uBrB[${BR_FADE}];uniform vec4 uBrL[6];uniform vec3 uBrC[6];uniform sampler2D uBrM;varying vec3 brW;float brA=1.;
 float brB2(vec2 a){a=floor(a);return fract(a.x/2.+a.y*a.y*.75);}
 float brDither(vec2 a){return brB2(.5*a)*.25+brB2(a);}
 /* soft ceiling: big sunlit faces stay under the bloom threshold, so buildings look lit, not glowing */
@@ -19,8 +20,10 @@ vec3 brSoft(vec3 c){float m=max(max(c.r,c.g),max(c.b,.001)),o=max(m-.62,0.);retu
 vec3 brShade(vec3 c,float ground){
   if(uBrOn<.5)return c;
   vec2 p=brW.xz;
-  if(uBrJ.w>.002){vec2 r=abs(p-uBrI.xy)-uBrI.zw+uBrK;float d=length(max(r,vec2(0.)))+min(max(r.x,r.y),0.)-uBrK;c*=mix(vec3(1.),mix(uBrJ.rgb,vec3(.15,.13,.21),smoothstep(0.,.5,d)),uBrJ.w);}
-  c=brSoft(c);
+  if(uBrJ.w>.002){vec2 r=abs(p-uBrI.xy)-uBrI.zw+uBrK;float d=length(max(r,vec2(0.)))+min(max(r.x,r.y),0.)-uBrK;c*=mix(vec3(1.),mix(uBrJ.rgb,vec3(.46,.44,.58),smoothstep(0.,.5,d)),uBrJ.w);}
+  c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,.78);c=brSoft(c); /* the world is a little greyer than the heroes, so your eye goes to them */
+  vec3 gl=vec3(0.);for(int i=0;i<6;i++){vec2 q=p-uBrL[i].xy;float a=max(0.,1.-dot(q,q)*uBrL[i].z);gl+=uBrC[i]*a*a*uBrL[i].w;}
+  gl=gl/(1.+.55*max(gl.r,max(gl.g,gl.b)));c+=(c*.8+.035)*gl*(1.-.55*smoothstep(.45,.95,max(c.r,max(c.g,c.b))));
   float ds=distance(p,uBrS.xy),out_=smoothstep(uBrS.z-.05,uBrS.z+.35,ds);
   vec2 q=vec2(p.x+p.y,p.x-p.y)*.42;q.x+=uBrT*.25;
   float facet=smoothstep(.93,1.,max(abs(fract(q.x)*2.-1.),abs(fract(q.y)*2.-1.)));
@@ -34,7 +37,8 @@ vec3 brShade(vec3 c,float ground){
 /* kind: 'floor' (stone paths painted on the meadow), 'grass' (blades cut away on paths), 'wall' (see-through in front of the hero), 'bush' (leaves thin out around heroes inside), 'far' */
 function brPatch(mat,kind){
   if(mat.userData.br)return mat;mat.userData.br=true;
-  const prev=mat.onBeforeCompile,gem=mat.isShaderMaterial,key='br-'+kind+(gem?'-g':'')+mat.type+prev.toString().length;
+  const prev=mat.onBeforeCompile,gem=mat.isShaderMaterial,lit=gem&&(kind==='wall'||kind==='roof');if(lit){mat.uniforms={...mat.uniforms,...THREE.UniformsUtils.clone(THREE.UniformsLib.lights)};mat.lights=true}
+  if(kind==='wall'||kind==='roof'||kind==='bush')mat.alphaToCoverage=true;const key='br-'+kind+(gem?'-g':'')+(lit?'l':'')+mat.type+prev.toString().length;
   mat.onBeforeCompile=(s,r)=>{
     prev.call(mat,s,r);Object.assign(s.uniforms,BRU);
     const end=(src,add)=>{const i=src.lastIndexOf('}');return src.slice(0,i)+add+'}'};
@@ -49,19 +53,23 @@ function brPatch(mat,kind){
       #endif
       brW=(modelMatrix*brQ).xyz;`);
     let f=BR_GLSL+s.fragmentShader;
+    if(gem&&lit){ /* gem-shaded stone knows nothing of shadows: teach it the scene's own */
+      s.vertexShader='#include <common>\n#include <shadowmap_pars_vertex>\n'+end(s.vertexShader,'vec3 transformedNormal=normalMatrix*normal;vec4 worldPosition=vec4(brW,1.);\n#include <shadowmap_vertex>\n');
+      f='#include <common>\n#include <packing>\n#include <lights_pars_begin>\n#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>\n'+f.replace(/c=mix\(c,uFC,uFlash\);/,'c*=mix(vec3(.6,.62,.8),vec3(1.04),getShadowMask());')}
     if(kind==='floor')f=f.replace('#include <color_fragment>',`#include <color_fragment>
       if(uBrOn>.5&&max(abs(brW.x),abs(brW.z))<${BR_MASK}.){
-        float mk=texture2D(uBrM,(brW.xz+${BR_MASK}.)/${BR_MASK*2}.).r;
-        vec2 g=brW.xz/1.7;g.x+=.5*mod(floor(g.y),2.);vec2 cell=floor(g),fr=fract(g);
+        vec4 mq=texture2D(uBrM,(brW.xz+${BR_MASK}.)/${BR_MASK*2}.);float mk=mq.r;
+        vec2 g=brW.xz/2.3;g.x+=.5*mod(floor(g.y),2.);vec2 cell=floor(g),fr=fract(g);
         float h1=fract(sin(dot(cell,vec2(12.9,78.2)))*43758.5),edge=min(min(fr.x,1.-fr.x),min(fr.y,1.-fr.y));
-        vec3 stone=mix(vec3(.62,.53,.37),vec3(.74,.65,.47),h1)*mix(.7,1.,smoothstep(.02,.07,edge));
-        diffuseColor.rgb=mix(diffuseColor.rgb,stone,smoothstep(.35,.55,mk+(h1-.5)*.25));
+        vec3 stone=mix(vec3(.60,.55,.46),vec3(.66,.61,.51),h1)*mix(.86,1.,smoothstep(.015,.05,edge));
+        diffuseColor.rgb=mix(diffuseColor.rgb,stone,smoothstep(.35,.6,mk+(h1-.5)*.18));
+        diffuseColor.rgb*=mix(vec3(1.),vec3(.5,.52,.62),mq.b*.9);
       }`);
     if(kind==='roof'){s.uniforms.uRoof=mat.userData.room.fade;f='uniform float uRoof;\n'+f}
     if(kind==='wall'||kind==='bush'||kind==='roof')f=f.replace(/void\s+main\s*\(\s*(void)?\s*\)\s*\{/,m=>m+(kind==='bush'?`
-      float bf=0.;for(int i=0;i<${BR_FADE};i++)if(uBrB[i].z>0.)bf=max(bf,1.-smoothstep(uBrB[i].z*.5,uBrB[i].z,distance(brW.xz,uBrB[i].xy)));if(bf*.72>brDither(gl_FragCoord.xy))discard;`:kind==='roof'?'if(uRoof>.01&&uRoof*1.03>brDither(gl_FragCoord.xy))discard;':'')+
-      'if(uBrH.z>0.&&1./gl_FragCoord.w<uBrH.w&&distance(gl_FragCoord.xy,uBrH.xy)<uBrH.z&&mod(floor(gl_FragCoord.x*.5)+floor(gl_FragCoord.y*.5),2.)>.5)discard;');
-    s.fragmentShader=end(f,`gl_FragColor.rgb=brShade(gl_FragColor.rgb,${kind==='floor'||kind==='grass'?'1.':'0.'});`);
+      float bf=0.;for(int i=0;i<${BR_FADE};i++)if(uBrB[i].z>0.)bf=max(bf,1.-smoothstep(uBrB[i].z*.5,uBrB[i].z,distance(brW.xz,uBrB[i].xy)));brA=1.-bf*.78;`:kind==='roof'?'if(uRoof>.98)discard;brA=1.-uRoof;':'')+
+      'if(uBrH.z>0.&&1./gl_FragCoord.w<uBrH.w&&distance(gl_FragCoord.xy,uBrH.xy)<uBrH.z)brA=min(brA,mix(.22,1.,smoothstep(.72,1.,distance(gl_FragCoord.xy,uBrH.xy)/uBrH.z)));');
+    s.fragmentShader=end(f,`gl_FragColor.rgb=brShade(gl_FragColor.rgb,${kind==='floor'||kind==='grass'?'1.':'0.'});gl_FragColor.a=brA<1.?clamp(brA+(brDither(gl_FragCoord.xy)-.5)*.22,0.,1.):1.;`);
   };
   mat.customProgramCacheKey=()=>key;mat.needsUpdate=true;return mat;
 }
@@ -86,15 +94,26 @@ function brMask(){
   road(2.8,[7,7],[18,18]);road(2.8,[32,25],[36,25]);road(2.8,[25,32],[25,36]);road(2.8,[3.6,31.4],[3.6,36]);road(2.8,[14.4,27],[18,26]); // chess, ship
   c.beginPath();c.arc(at(0),at(0),10.6*S,0,Math.PI*2);c.fill();
   c.globalCompositeOperation='lighter';c.fillStyle='#0f0';const cut=(l,p)=>{for(const w of l)if(!w.dyn&&!w.piece)c.fillRect(at(w.x-w.hw-p),at(w.z-w.hd-p),(w.hw+p)*2*S,(w.hd+p)*2*S)};cut(BR_WALLS,.35);cut(BRL.flats,0);
+  /* blue: a soft dark skirt where walls and bushes meet the ground */
+  c.fillStyle='#00f';c.shadowColor='#00f';c.shadowBlur=1.7*S;cut(BR_WALLS,-.15);c.shadowBlur=1.3*S;cut(BR_BUSH,-.5);c.shadowBlur=0;
   const t=new THREE.CanvasTexture(cv);t.flipY=false;t.generateMipmaps=false;t.minFilter=t.magFilter=THREE.LinearFilter;return t;
 }
 
+/* the meadow's grass again, minus the blades that would sit under stone, paths or walls */
+function brTurf(grp,src){
+  const cv=BRU.uBrM.value.image,px=cv.getContext('2d').getImageData(0,0,cv.width,cv.height).data,S=cv.width/(BR_MASK*2),M=new THREE.Matrix4(),C=new THREE.Color(),ids=[];
+  for(let i=0;i<src.count;i++){src.getMatrixAt(i,M);const x=M.elements[12],z=M.elements[14];
+    if(Math.max(Math.abs(x),Math.abs(z))<BR_ARENA+1.5){const o=(clamp(Math.floor((z+BR_MASK)*S),0,cv.height-1)*cv.width+clamp(Math.floor((x+BR_MASK)*S),0,cv.width-1))*4;if(Math.max(px[o],px[o+1])>80)continue}ids.push(i)}
+  const m=new THREE.InstancedMesh(src.geometry,src.material,ids.length);m.receiveShadow=true;
+  ids.forEach((id,j)=>{src.getMatrixAt(id,M);m.setMatrixAt(j,M);src.getColorAt(id,C);m.setColorAt(j,C)});grp.add(m)}
+
+const BR_LINE=0x54443f; /* buildings get a thin soft line; the bold black one belongs to heroes */
 const BRM={g:null,curtain:null,parts:[]};
 function brBuildMap(){
   if(BRM.g)return;
   brPatch(ENV.world.children[0].material,'floor');brPatch(ENV.world.children[1].material,'grass');
 
-  const Y=new THREE.Vector3(0,1,0),ONE=new THREE.Vector3(1,1,1),W=.13,M=new THREE.Matrix4(),Q=new THREE.Quaternion();
+  const Y=new THREE.Vector3(0,1,0),ONE=new THREE.Vector3(1,1,1),W=.075,M=new THREE.Matrix4(),Q=new THREE.Quaternion();
   const mats={stone:gemMat('#dccba6','#a58d68',.22),stoneD:gemMat('#c6b28a','#8c7651',.2),roof:gemMat('#eb9a80','#a9503f',.5),trim:gemMat('#c9a877','#8a6e47',.25),dark:gemMat('#6f5b4b','#3a2e26',.15),
     gold:gemMat('#fbd36f','#b9801e',1),teal:gemMat('#74cdb9','#2f7d70',.35),rose:gemMat('#f3a0ab','#b04a60',.35),bed:gemMat('#8a6a48','#523a26',.1)};
   /* near = inside the courtyard (cut away in front of the hero), far = scenery behind the wall */
@@ -129,20 +148,23 @@ function brBuildMap(){
 
   const g=new THREE.Group(),flat=l=>mergeGeometries(l.map(q=>q.index?q.toNonIndexed():q),false);
   const build=(fill,out,kind)=>{for(const k in fill){const m=new THREE.Mesh(flat(fill[k]),brPatch(kind==='far'?Object.assign(mats[k].clone(),{userData:{}}):mats[k],kind));m.castShadow=true;m.receiveShadow=true;g.add(m)}
-    g.add(new THREE.Mesh(flat(out),brPatch(new THREE.MeshBasicMaterial({color:0x1c1315,side:THREE.BackSide}),kind)))};
+    g.add(new THREE.Mesh(flat(out),brPatch(new THREE.MeshBasicMaterial({color:BR_LINE,side:THREE.BackSide}),kind)))};
   build(near,outN,'wall');build(far,outF,'far');g.add(...BRM.parts);
 
   /* bushes and trees: the meadow's own foliage */
-  const K=ENV.kit,q=new THREE.Quaternion(),one=(geo,mat,list)=>{const m=new THREE.InstancedMesh(geo,mat,list.length);m.castShadow=m.receiveShadow=true;m.frustumCulled=false;list.forEach((t,i)=>m.setMatrixAt(i,t));g.add(m)};
+  const K=ENV.kit,q=new THREE.Quaternion(),one=(grp,geo,mat,list,sh)=>{const m=new THREE.InstancedMesh(geo,mat,list.length);m.castShadow=m.receiveShadow=sh;list.forEach((t,i)=>m.setMatrixAt(i,t));grp.add(m)};
+  /* everything planted is cut into tiles, so what is off screen costs nothing */
+  const plants=new THREE.Group(),woods=new THREE.Group(),turf=new THREE.Group();
   const bushM=brPatch(K.hedgeMat(),'bush'),treeM=brPatch(K.foliageMat(),'far'),bush=[[],[],[]],tree=[[],[],[]];
-  const bushes=[0,1,2].map(i=>K.seeded(40+i,()=>K.blobCluster({n:40,rx:1,ry:.95,rz:1,leaf:.4,top:'#93bb45',bot:'#35612a'})));
+  const bushes=[0,1,2].map(i=>K.seeded(40+i,()=>K.blobCluster({n:40,rx:1,ry:.95,rz:1,leaf:.4,top:'#86a653',bot:'#355a35'})));
   let n=0;for(const b of BR_BUSH){if(b.sail)continue;const nx=Math.round(b.hw*2/1.2),nz=Math.round(b.hd*2/1.2);for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){const s=.98+.14*Math.sin(n*2.4);
     bush[n++%3].push(new THREE.Matrix4().compose(new THREE.Vector3(b.x+((i+.5)/nx*2-1)*b.hw+.14*Math.sin(n*5.1),.62,b.z+((j+.5)/nz*2-1)*b.hd+.14*Math.sin(n*3.7)),q.setFromAxisAngle(Y,n*1.7).clone(),new THREE.Vector3(s*.95,s*1.15,s*.95)))}}
-  bushes.forEach((b,i)=>one(b,bushM,bush[i]));
+  bushes.forEach((b,i)=>one(plants,b,bushM,bush[i],true));K.tileInstances(plants,14);
   const trees=[1,2,3].map(s=>K.seeded(1,()=>K.treeGeo(s*13,{trunk:'#64402d',leafTop:'#a1b44d',leafBot:'#476228'})));K.seeded(99,()=>{const rand=K.rand;
   for(let i=0,k=0;i<900&&k<(PHONE.matches?70:120);i++){const x=(rand()-.5)*164,z=(rand()-.5)*164,far_=Math.max(Math.abs(x),Math.abs(z)),cam=Math.max(x,z);
     if(far_<R+(cam===far_?12:15))continue;const s=.85+rand()*.5;tree[k++%3].push(new THREE.Matrix4().compose(new THREE.Vector3(x,0,z),q.setFromAxisAngle(Y,rand()*6).clone(),new THREE.Vector3(s,s,s)))}
-  trees.forEach((b,i)=>one(b,treeM,tree[i]))});
+  trees.forEach((b,i)=>one(woods,b,treeM,tree[i],false))});K.tileInstances(woods,20); /* the woods stand behind the wall: their shade never reaches the courtyard */
+  brTurf(turf,K.grass);K.tileInstances(turf,12);g.add(plants,woods,turf);
 
   /* the zone's edge standing up as a sheet of rose crystal */
   const curtain=new THREE.Mesh(new THREE.CylinderGeometry(1,1,1,96,1,true).translate(0,.5,0),new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,
@@ -154,10 +176,10 @@ function brBuildMap(){
 }
 function brMapShow(on){
   if(on)brBuildMap();
-  if(BRM.g)BRM.g.visible=on;BRU.uBrOn.value=on?1:0;BRU.uBrH.value.z=0;
+  if(BRM.g)BRM.g.visible=on;BRU.uBrOn.value=on?1:0;brLightSet(on);BRU.uBrH.value.z=0;
   if(!window.ENV)return;
-  /* the meadow's daisies, hedge ring and forest were planted for the 40 m arena */
-  for(let i=2;i<ENV.f1;i++){const o=ENV.world.children[i];if(o)o.visible=!on}
+  /* the meadow's grass (brTurf has its own copy), daisies, hedge ring and forest were planted for the 40 m arena */
+  for(let i=1;i<ENV.f1;i++){const o=ENV.world.children[i];if(o)o.visible=!on}
 }
 
 /* ---- geometry queries ---- */

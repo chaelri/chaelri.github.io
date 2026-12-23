@@ -64,23 +64,7 @@ function startGame(){battleWarden.show(false);G.keepRocks=!!G.title; // the rock
    G.title stays true on every menu screen, so the run code's G.title guards keep working.
    UI.scr names the screen (body[data-scr] mirrors it for CSS). G.mode is set when a run starts. */
 const UI={scr:null};
-const SCR_EL={landing:'title',lobby:'lobby',chars:'cls',modes:'modes',story:'story',sres:'sres',dlg:'dlg'};
-let titleEnemySet=[];
-function titleEnemies(on){
-  for(const e of titleEnemySet){scene.remove(e.g);const i=enemies.indexOf(e);if(i>=0)enemies.splice(i,1)}titleEnemySet=[];
-  if(!on)return;
-  const position=new THREE.Vector3();
-  for(const [type,side,depth,scale] of TITLE_ENCOUNTER){
-    titlePoint(position,side,0,depth);
-    spawnEnemy(type,position.x,position.z,'nature',{elite:false});
-    const enemy=enemies[enemies.length-1];
-    enemy.g.position.y=0;
-    enemy.g.scale.setScalar(scale);
-    enemy.state='idle';
-    enemy.bar.visible=false;
-    titleEnemySet.push(enemy);
-  }
-}
+const SCR_EL={landing:'title',lobby:'lobby',modes:'cls',story:'story',sres:'sres',dlg:'dlg'};
 G.cls=SV.s.sel.char;
 function skinOf(c){return c==='bow'?'cyan':c==='support'?'amethyst':'rose'}
 function persist(){if(!SV.ro)writeSave(STORE,SV.s,Date.now())}
@@ -97,8 +81,8 @@ function shortStage(){return VH()<=540&&VW()>VH()}
 function setScr(id){UI.scr=id;if(id)document.body.dataset.scr=id;else delete document.body.dataset.scr}
 /* the pick scene leaves both chibis posed: put the menu hero back */
 function pickCleanup(){
-  G.pick=false;G.pk=0;G.going=null;G.goOn=null;G.pickTo=null;PK.onc=null;
-  for(const animation of $('cls').getAnimations())if(animation.id==='confirmHero')animation.cancel();
+  G.pick=false;G.pk=0;G.going=null;G.goOn=null;PK.onc=null;
+  if(typeof brRivals==='function')brRivals(false);
   hero.g.visible=true;hero2.g.visible=false;hero3.g.visible=false;hero.g.scale.setScalar(1);hero2.g.scale.setScalar(1);hero3.g.scale.setScalar(1);
   $('xF').style.display='none';flyA.visible=false;nock2.visible=false;sword.userData.r.rotation.set(Math.PI/2-.5,0,0);
 }
@@ -112,7 +96,7 @@ function enterMenus(){
   G.title=true;G.mode=null;document.body.classList.add('titling');G.paused=true;
   menuHero();
 }
-function leaveMenus(){for(const k in SCR_EL)$(SCR_EL[k]).style.display='none';titleEnemies(false);setScr(null)}
+function leaveMenus(){for(const k in SCR_EL)$(SCR_EL[k]).style.display='none';menuArena(false);setScr(null)}
 function toLobby(){enterMenus();SCR.go('lobby')}
 /* screen pieces build in: rise 16px + fade, 60 ms stagger (Web Animations, so OS reduce-motion does not hide it) */
 function riseIn(el){
@@ -140,14 +124,15 @@ const SCR={
   go(id){
     for(const k in SCR_EL)if(k!==id)$(SCR_EL[k]).style.display='none';
     setScr(id);
-    if(id==='landing'||titleEnemySet.length)resetTitleIntro();
-    if(id==='landing'||titleEnemySet.length)titleEnemies(id==='landing');
-    if(id==='landing'){battleWarden.show(false);hero.setPalette('rose');setWeapon('sword');setKnight(true);setScout(false)}else if(id==='lobby'||id==='modes')menuHero();
+    if(G.pick&&id!=='modes')pickCleanup();
+    if(id==='landing'||UI.was==='landing')resetTitleIntro();UI.was=id;
+    menuArena(id==='landing'||id==='lobby'||id==='modes',id==='landing');
+    if(id==='landing'){battleWarden.show(false);hero.setPalette('rose');setWeapon('sword');setKnight(true);setScout(false)}else if(id==='lobby')menuHero();else if(id==='modes')openPick();
     const el=$(SCR_EL[id]);el.style.display='grid';
     if(id==='modes'){royaleRenderSetup()}
     if(id==='story')renderStory();
     renderWallet();
-    if(id==='lobby'||id==='modes'||id==='story'||id==='sres')riseIn(el);
+    if(id==='lobby'||id==='story'||id==='sres')riseIn(el);
     persist();
   },
   key(e){
@@ -155,8 +140,7 @@ const SCR={
     const k=e.code,go=k==='Enter'||k==='Space';
     if(go)e.preventDefault();
     if(UI.scr==='landing'){if(go)landingTap();return}
-    if(UI.scr==='lobby'){if(go)$('lbPlay').click();else if(k==='KeyC')showClass();return}
-    if(UI.scr==='modes'){if(go)startRoyale();else if(k==='Escape'||k==='Backspace')SCR.go('lobby');return}
+    if(UI.scr==='lobby'){if(go)$('lbPlay').click();return}
     if(UI.scr==='dlg'){if(go)dlgNext();else if(k==='Escape')dlgEnd();return}
     if(UI.scr==='story'){
       if(go)$('smPlay').click();
@@ -177,12 +161,10 @@ function landscapeLock(){
 function landingTap(){if(UI.scr!=='landing')return;audio();landscapeLock();screenWash(()=>SCR.go('lobby'))}
 $('title').addEventListener('click',landingTap);
 $('play').animate([{opacity:1,transform:'scale(1)'},{opacity:.55,transform:'scale(.96)'},{opacity:1,transform:'scale(1)'}],{duration:1600,iterations:Infinity});
-$('lbPlay').onclick=()=>{audio();screenWash(()=>SCR.go('modes'))}; /* all heroes are playable (swap in the run): no picker on the way in */
-$('lbChar').onclick=()=>{audio();screenWash(()=>showClass('lobby'))};
+$('lbPlay').onclick=()=>{audio();screenWash(()=>SCR.go('modes'))};
 $('lbSet').onclick=()=>{audio();openSettings()};
 $('toLobby').onclick=()=>toLobby();
 /* mode select: survival = the endless arena, story = locked until chapter 1 ships */
-document.querySelectorAll('#modes .mg').forEach(m=>{m.innerHTML=GEM_SVG});
 function renderModes(){if(typeof royaleRenderSetup==='function')royaleRenderSetup()} /* the wallet can draw before royale.js has loaded */
 function startSurvival(){academySet(false);if(typeof royaleSet==='function')royaleSet(false);kaelMode(false);audio();G.mode='survival';persist();startGame()}
 if($('mdSurv'))$('mdSurv').onclick=startSurvival;

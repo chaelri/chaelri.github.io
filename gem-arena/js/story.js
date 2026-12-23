@@ -221,30 +221,20 @@ const PICK_HEROES=[['bow',hero2],['sword',hero],['support',hero3]];
 const PICK_SHORTCUTS=['sword','bow','support'];
 const pickButtons=[...document.querySelectorAll('#cls .cl')];
 const pickerLine=$('cls').querySelector('.clc');
-function showClass(destination='lobby'){
-  const from=$(SCR_EL[UI.scr]||'lobby');
-  if(from&&from!==$('cls'))from.style.display='none';
+/* the one place you choose a hero: all three stand in the arena, the match settings are one tap away */
+function openPick(){
   battleWarden.show(false);
   hero.setPalette(skinOf('sword'));
   hero2.setPalette(skinOf('bow'));
   hero3.setPalette(skinOf('support'));
   setWeapon('sword');setScout(false);
-  setScr('chars');
-  $('cls').style.display='grid';
-  G.pick=true;G.pk=0;G.pickTo=destination;G.going=null;G.clsHot=false;G.solPreview=0;G.kaelIntro=SV.s.sel.char==='sword'?2.2:0;
+  G.pick=true;G.pk=0;G.clsHot=false;G.solPreview=0;G.kaelIntro=SV.s.sel.char==='sword'?2.2:0;
   G.clsArm=performance.now()+450;
   markCls(SV.s.sel.char);
   $('clsTitle').focus({preventScroll:true});
 }
-function pickDone(){
-  const destination=G.pickTo||'lobby';
-  SV.s.sel.char=G.cls;
-  pickCleanup();
-  SCR.go(destination);
-}
 $('clBack').onclick=()=>{
   G.cls=SV.s.sel.char;
-  pickCleanup();
   SCR.go('lobby');
 };
 function markCls(c){
@@ -257,40 +247,30 @@ function markCls(c){
   }
 }
 function pickClass(c){
-  if(G.going!=null||!G.pick)return;
-  G.goOn=c==='support'||(G.clsHot&&G.cls===c&&PK.onc===c)?c:null;
-  G.goEnd=null;
-  markCls(c);
-  G.going=0;
-  if(c==='support')G.solPreview=0;
-  $('cls').animate([{opacity:1},{opacity:0}],{duration:350,fill:'forwards',id:'confirmHero'});
+  if(!G.pick)return;
+  audio();sfx('spark');G.clsHot=true;G.solPreview=0;
+  markCls(c);SV.s.sel.char=c;persist();
 }
 function pickKey(e){
   const number=['Digit1','Digit2','Digit3'].indexOf(e.code);
   const current=PICK_HEROES.findIndex(([c])=>c===G.cls);
-  if(e.code==='Escape')$('clBack').click();
-  else if(G.going!=null)return;
+  if($('brSet').classList.contains('on')){if(e.code==='Escape'||e.code==='Enter'){e.preventDefault();brRivals(false)}return}
+  if(e.code==='Escape'||e.code==='Backspace')$('clBack').click();
   else if(number>=0)pickClass(PICK_SHORTCUTS[number]);
   else if(e.code==='ArrowLeft'||e.code==='ArrowRight'){
     e.preventDefault();
     const next=(current+(e.code==='ArrowLeft'?2:1))%3;
     G.clsHot=true;
-    markCls(PICK_HEROES[next][0]);
+    pickClass(PICK_HEROES[next][0]);
     pickButtons[next].focus({preventScroll:true});
   }else if((e.code==='Enter'||e.code==='Space')&&!e.target.closest?.('button')){
     e.preventDefault();
-    pickClass(G.cls);
+    startRoyale();
   }
 }
 for(const button of pickButtons){
   const c=button.dataset.c;
-  function preview(){
-    if(G.going!=null)return;
-    G.clsHot=true;markCls(c);
-  }
   button.onclick=()=>pickClass(c);
-  button.onfocus=preview;
-  button.onpointermove=e=>{if(e.pointerType==='mouse'&&performance.now()>=G.clsArm)preview()};
 }
 function pickDistance(){return Math.max(12.5,9*VH()/VW())}
 function tickPicker(raw,t){
@@ -303,18 +283,15 @@ function tickPicker(raw,t){
   const spacing=half*2*width/VW()/3;
   const offset=half*2*((pickerLine.offsetLeft+width/2)/VW()-.5);
   const rx=Math.cos(YAW),rz=-Math.sin(YAW);
-  const leaving=G.going!=null;
   for(const [index,[c,h]] of PICK_HEROES.entries()){
-    const selected=G.cls===c,acting=leaving?G.goOn===c:selected&&(G.clsHot||(c==='sword'&&G.kaelIntro>0));
-    const delay=G.goOn==='support'?WARDEN_PLANT_TIME:0;
-    const travel=leaving?ease(clamp((G.going-delay)/.7)):0;
-    const slide=offset+(index-1)*spacing*(selected?1-travel:1);
+    const selected=G.cls===c,acting=selected&&(G.clsHot||(c==='sword'&&G.kaelIntro>0));
+    const slide=offset+(index-1)*spacing;
     h.g.visible=true;
     const forward=c==='sword'?.9:0;
     h.g.position.set(P.x+rx*slide+Math.sin(YAW)*forward,0,P.z+rz*slide+Math.cos(YAW)*forward);
-    h.g.scale.setScalar((.88+.12*PKE())*(selected?1.06:1-travel*.36));
+    h.g.scale.setScalar((.88+.12*PKE())*(selected?1.06:.96));
     const angle=c==='bow'?(acting?-Math.PI/2:-.52):c==='support'?.52:0;
-    h.g.rotation.y=angLerp(h.g.rotation.y,YAW+angle*(1-travel),1-Math.exp(-10*raw));
+    h.g.rotation.y=angLerp(h.g.rotation.y,YAW+angle,1-Math.exp(-10*raw));
     h.update(raw);
     if(c==='support'){
       const previous=G.solPreview;
@@ -330,15 +307,6 @@ function tickPicker(raw,t){
     else pickPose(h,c,acting,t);
   }
   bow.visible=false;
-  if(leaving){
-    G.going+=raw;
-    if(G.goEnd===null){
-      const cycle=G.goOn==='sword'?3.4:2.4;
-      const finish=G.goOn==='sword'?2.2:2.4;
-      G.goEnd=G.goOn==='support'?WARDEN_PLANT_TIME+.7:G.goOn?Math.max(.7,finish-(t-(PK.t0||0))%cycle):.7;
-    }
-    if(G.going>=G.goEnd)pickDone();
-  }
 }
 let meWas=null,meSel=null;
 function toggleMe(){$('me').classList.contains('on')?closeMe():openMe()}

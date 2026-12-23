@@ -199,13 +199,8 @@ function solMarkEnemy(e){
   SOL.marks.set(e,{t:SOL_AEGIS.markDur,mesh,ring});
 }
 function solMarkMult(e){return SOL.marks.has(e)?SOL_AEGIS.vuln:1}
-function solAegis(){ /* vortex banner: gravity well pulls enemies into a tight cluster and marks them (+35% damage) */
-  P.inv=Math.max(P.inv,.4);
-  solVortexDrop();
-  const face=P.tgt?Math.atan2(P.tgt.x-P.x,P.tgt.z-P.z):P.face;
-  const cx=clamp(P.x+Math.sin(face)*2.4,-ARENA+2.2,ARENA-2.2);
-  const cz=clamp(P.z+Math.cos(face)*2.4,-ARENA+2.2,ARENA-2.2);
-  const R=SOL_AEGIS.range;
+/* the well on the ground, shared with the rivals' Sol (js/royale-kits.js) */
+function solWell(cx,cz,R,dur){
   const group=new THREE.Group();
   group.position.set(cx,.06,cz);
   const disc=new THREE.Mesh(new THREE.CircleGeometry(R,36),new THREE.MeshBasicMaterial({color:0x8d63c4,transparent:true,opacity:.24,depthWrite:false,toneMapped:false}));
@@ -215,18 +210,30 @@ function solAegis(){ /* vortex banner: gravity well pulls enemies into a tight c
   const swirl2=new THREE.Mesh(new THREE.RingGeometry(R*.88,R*.98,36),new THREE.MeshBasicMaterial({color:SOL_AEGIS.gold,transparent:true,opacity:.9,side:THREE.DoubleSide,depthWrite:false,toneMapped:false}));
   swirl2.rotation.x=-Math.PI/2;swirl2.position.y=.04;group.add(swirl2);
   scene.add(group);
-  SOL.vortex={cx,cz,r:R,t:0,dur:SOL_AEGIS.pullDur,group,disc,swirl1,swirl2,marked:false};
+  return{r:R,t:0,dur,group,disc,swirl1,swirl2,marked:false};
+}
+function solWellSpin(v,dt){
+  v.t+=dt;
+  const k=clamp(v.t/v.dur);
+  v.swirl1.rotation.z+=dt*9;v.swirl2.rotation.z-=dt*6;
+  v.swirl1.scale.setScalar(1-.65*k);v.swirl2.scale.setScalar(1-.55*k);
+  v.disc.material.opacity=.24*(1-k*.6);
+}
+function solAegis(){ /* vortex banner: gravity well pulls enemies into a tight cluster and marks them (+35% damage) */
+  P.inv=Math.max(P.inv,.4);
+  solVortexDrop();
+  const face=P.tgt?Math.atan2(P.tgt.x-P.x,P.tgt.z-P.z):P.face;
+  const cx=clamp(P.x+Math.sin(face)*2.4,-ARENA+2.2,ARENA-2.2);
+  const cz=clamp(P.z+Math.cos(face)*2.4,-ARENA+2.2,ARENA-2.2);
+  const R=SOL_AEGIS.range;
+  SOL.vortex={cx,cz,...solWell(cx,cz,R,SOL_AEGIS.pullDur)};
   ringFx(cx,cz,SOL_AEGIS.color,R,.4,.58,.9);
   popNum(cx,2.9,cz,'vortex \u00b7 +35% dmg','dot','#f5c76b');sfx('slam');
 }
 function solVortexTick(dt){
   const v=SOL.vortex;
   if(v){
-    v.t+=dt;
-    const k=clamp(v.t/v.dur);
-    v.swirl1.rotation.z+=dt*9;v.swirl2.rotation.z-=dt*6;
-    v.swirl1.scale.setScalar(1-.65*k);v.swirl2.scale.setScalar(1-.55*k);
-    v.disc.material.opacity=.24*(1-k*.6);
+    solWellSpin(v,dt);
     for(const e of enemies){
       if(e.state==='spawn'||e.state==='dead'||e===G.boss&&G.bossIntro?.lair)continue;
       const dx=v.cx-e.x,dz=v.cz-e.z,d=Math.hypot(dx,dz);

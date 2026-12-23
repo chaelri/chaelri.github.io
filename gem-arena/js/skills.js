@@ -41,8 +41,9 @@ function deathFx(e){if(e.T.boss)return;const sz=e.T.size;
   else if(e.el==='nature'&&!e.mini&&e.type!=='shard'&&G.mode!=='story'){for(const k of[-1,1]){spawnEnemy('shard',e.x+k*.9,e.z+k*.5,'nature',{mini:true});enemies[enemies.length-1].wv=G.wave}}}
 
 // roll afterimage: a fading pink copy of the pose
-function afterimage(){const c=hero.g.clone(true),mt=new THREE.MeshBasicMaterial({color:new THREE.Color(EL[P.el].hex).lerp(new THREE.Color(0xffffff),.35),transparent:true,opacity:.4,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending});
-  c.traverse(o=>{if(o.isMesh){if(!o.material.isShaderMaterial)o.visible=false;else{o.material=mt;o.castShadow=false}}if(o.isLine||o.isSprite)o.visible=false});scene.add(c);fx.push({m:c,mat:mt,t:0,life:.6,kind:'ghost'})}
+function afterimage(){const ro=G.mode==='royale';if(ro&&fx.filter(f=>f.kind==='ghost'&&f.copy).length>1)return; /* a copy is 150 pieces: two at a time, and flat instead of adding light on light */
+  const c=hero.g.clone(true),mt=new THREE.MeshBasicMaterial({color:new THREE.Color(EL[P.el].hex).lerp(new THREE.Color(0xffffff),.35),transparent:true,opacity:.4,depthWrite:ro,side:ro?THREE.FrontSide:THREE.DoubleSide,blending:ro?THREE.NormalBlending:THREE.AdditiveBlending});
+  c.traverse(o=>{if(o.isMesh){if(!o.material.isShaderMaterial)o.visible=false;else{o.material=mt;o.castShadow=false}}if(o.isLine||o.isSprite)o.visible=false});scene.add(c);fx.push({m:c,mat:mt,t:0,life:.6,kind:'ghost',copy:true})}
 // crystal clusters: cover from enemy shots, break for a heal gem + xp
 let rocks=[];const ROCK_COL={none:['#b8a8ee','#4a3c86'],power:['#ffd37a','#9a6a0a'],haste:['#8fdcff','#1f6fa8'],shield:['#f4f7ff','#7c8aa8'],charge:['#ff9cd0','#a3245c']};const rockG=gemGeo([[0,0],[.55,.15],[.62,1],[.4,1.6],[0,2]],6);
 function mkRock(x,z,buff,sz,rise=0){
