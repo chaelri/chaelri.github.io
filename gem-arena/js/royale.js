@@ -4,14 +4,19 @@
    royale-map.js = courtyard, bushes, zone look, walls, paths · royale-bots.js = rivals · this file = loot, zone, rules, HUD, setup screen.
    The rest of the game talks to it through the royale*() functions at the bottom. */
 const BR_LOOT={
-  armor:{name:'armor',v:[0,30,50,75],i:'<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/>'},
-  power:{name:'power',v:[1,1.14,1.28,1.45],i:'<path d="M19 3l-9 9M19 3h-4M19 3v4M8 10l6 6M6 18l3-3M4 20l2-2"/>'},
+  armor:{name:'shield',v:[0,30,50,75],i:'<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/>'},
+  power:{name:'damage',v:[1,1.14,1.28,1.45],i:'<path d="M19 3l-9 9M19 3h-4M19 3v4M8 10l6 6M6 18l3-3M4 20l2-2"/>'},
   visor:{name:'sight',v:[2.4,3.4,4.6,6],i:'<path d="M2.5 12c4-7 15-7 19 0-4 7-15 7-19 0z"/><path d="M12 9.2a2.8 2.8 0 1 0 .01 0z"/>'},
   boots:{name:'speed',v:[1,1.07,1.14,1.22],i:'<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>'},
   medkit:{name:'heal',i:'<path d="M12 5v14M5 12h14"/>'},
   ult:{name:'ultimate',i:'<path d="M12 3l6 9-6 9-6-9z"/><path d="M6 12h12"/>'},
 };
-const BR_GEAR=['armor','power','visor','boots'];
+const BR_GEAR=['armor','power','visor','boots'],BR_EMPTY=['#a89a86','#8e806d','#746756','#5b5043','#433a30']; // empty slot: dull stone, so the cream icon still reads
+/* each pickup introduces itself: what it just did, in plain words */
+const brFx=(k,t)=>k==='armor'?'blocks the next '+BR_LOOT.armor.v[t]+' damage':k==='power'?'you hit '+Math.round((BR_LOOT.power.v[t]-1)*100)+'% harder':k==='visor'?'see into bushes from farther':k==='boots'?'you run '+Math.round((BR_LOOT.boots.v[t]-1)*100)+'% faster':k==='medkit'?'health back':'ultimate charged 40%';
+function brPick(k,t){const el=$('brPick'),lv=BR_GEAR.includes(k);
+  el.innerHTML=`${brGem(brCols(k,t),BR_LOOT[k].i)}<span><b>${BR_LOOT[k].name}${lv?' '+'I'.repeat(t):''}</b>${brFx(k,t)}</span>`;
+  el.getAnimations().forEach(a=>a.cancel());el.animate([{opacity:0,translate:'0 8px'},{opacity:1,translate:'0 0',offset:.08},{opacity:1,translate:'0 0',offset:.85},{opacity:0,translate:'0 0'}],{duration:2200})}
 /* gem facet colours, light to dark: the same five steps the skill buttons use */
 const BR_TIER=[['#f4ead6','#d8c9ab','#a8967a','#7d6b54','#51432f'],['#d9ffe9','#9af0c2','#4fd08f','#1f9a5e','#0f5c38'],['#dff3ff','#a3dcff','#4fb8f5','#1d7ec2','#0d4a7a'],['#f3e2ff','#d7b0ff','#b07af2','#7f3fd0','#4c1f8a']];
 const BR_HEAL=['#ffe0ea','#ffb0c6','#f76d93','#cf2f5f','#861638'],BR_GOLD=['#fff3cc','#fde08a','#f5c76b','#d39a2a','#8a5a08'];
@@ -29,31 +34,36 @@ function brMakeMe(){
 /* close enough to matter on screen: far-off fights make no sound or sparks */
 const brNear=(x,z)=>Math.hypot(x-P.x,z-P.z)<24;
 
-const brRingG=new THREE.RingGeometry(.9,1,40);
 
-/* ---- loot: a cut gem with its icon; the colour is the tier ---- */
-const brIconTex={},brLootG=gemGeo([[0,0],[.34,.16],[.46,.42],[.34,.7],[0,.92]],7),brLootM={};
-function brIcon(kind){if(brIconTex[kind])return brIconTex[kind];const cv=document.createElement('canvas');cv.width=cv.height=96;const c=cv.getContext('2d');c.scale(4,4);c.lineCap=c.lineJoin='round';
-  for(const[w,col]of[[5.2,'#1c1315'],[2.4,'#FFF8EC']]){c.lineWidth=w;c.strokeStyle=col;for(const m of BR_LOOT[kind].i.matchAll(/d="([^"]+)"/g))c.stroke(new Path2D(m[1]))}
-  const t=new THREE.CanvasTexture(cv);t.generateMipmaps=false;t.minFilter=THREE.LinearFilter;return brIconTex[kind]=t}
+/* ---- loot: one cut gem with its icon set in the face, like the gear gems on the HUD; the colour is the tier ---- */
+const brGemTex={},brShadeG=new THREE.CircleGeometry(.34,20),brShadeM=new THREE.MeshBasicMaterial({color:0x1c1315,transparent:true,opacity:.34,depthWrite:false});
+function brLootTex(kind,c){const key=kind+c[2];if(brGemTex[key])return brGemTex[key];
+  const cv=document.createElement('canvas');cv.width=cv.height=128;const x=cv.getContext('2d');x.scale(128/60,128/60);x.translate(1,1);x.lineCap=x.lineJoin='round';
+  const O=[[17.9,2.2],[40.1,2.2],[55.8,17.9],[55.8,40.1],[40.1,55.8],[17.9,55.8],[2.2,40.1],[2.2,17.9]],I=O.map(([p,q])=>[29+(p-29)*.66,29+(q-29)*.66]);
+  const poly=(pts,fill)=>{x.beginPath();pts.forEach((p,i)=>i?x.lineTo(...p):x.moveTo(...p));x.closePath();x.fillStyle=fill;x.fill()};
+  [1,2,3,4,3,2,1,0].forEach((k,i)=>poly([O[i],O[(i+1)%8],I[(i+1)%8],I[i]],c[k]));poly(I,c[2]);
+  x.beginPath();O.forEach((p,i)=>i?x.lineTo(...p):x.moveTo(...p));x.closePath();x.lineWidth=2.6;x.strokeStyle='#1c1315';x.stroke();
+  x.translate(15.8,15.8);x.scale(1.1,1.1);
+  for(const[w,col]of[[5,'#1c1315'],[2.4,'#FFF8EC']]){x.lineWidth=w;x.strokeStyle=col;for(const m of BR_LOOT[kind].i.matchAll(/d="([^"]+)"/g))x.stroke(new Path2D(m[1]))}
+  const t=new THREE.CanvasTexture(cv);t.generateMipmaps=false;t.minFilter=THREE.LinearFilter;return brGemTex[key]=t}
 const brCols=(kind,tier)=>kind==='medkit'?BR_HEAL:kind==='ult'?BR_GOLD:BR_TIER[tier];
 function brDrop(kind,tier,x,z,pop=false){
   if(brInWall(x,z,.6)){const s=brSpot(x,z,2,.7);x=s.x;z=s.z}
-  const c=brCols(kind,tier),key=c[2],g=new THREE.Group(),gem=new THREE.Mesh(brLootG,brLootM[key]=brLootM[key]||gemMat(c[1],c[4],1.4));addHull(gem,.07,OL_BLACK);gem.scale.setScalar(kind==='medkit'||kind==='ult'?.95:.9+.12*tier);
-  const icon=new THREE.Mesh(brPlaneG,new THREE.MeshBasicMaterial({map:brIcon(kind),transparent:true,depthTest:false,depthWrite:false,toneMapped:false}));icon.scale.setScalar(.72);icon.renderOrder=8;
-  const ring=new THREE.Mesh(brRingG,new THREE.MeshBasicMaterial({color:c[2],transparent:true,opacity:.8,depthWrite:false,toneMapped:false}));ring.rotation.x=-Math.PI/2;ring.position.y=.07;ring.scale.setScalar(.75);
-  g.add(gem,icon,ring);g.position.set(x,0,z);scene.add(g);BR.loot.push({kind,tier,x,z,g,gem,icon,ring,t:pop?0:rnd(1,6)})}
-function brTake(o){scene.remove(o.g);o.icon.material.dispose();o.ring.material.dispose();o.gone=true}
+  const g=new THREE.Group(),gem=new THREE.Mesh(brPlaneG,new THREE.MeshBasicMaterial({map:brLootTex(kind,brCols(kind,tier)),transparent:true,alphaTest:.5,toneMapped:false}));
+  gem.scale.setScalar(kind==='medkit'||kind==='ult'?.92:.86+.1*tier);
+  const shade=new THREE.Mesh(brShadeG,brShadeM);shade.rotation.x=-Math.PI/2;shade.position.y=.06;
+  g.add(shade,gem);g.position.set(x,0,z);scene.add(g);BR.loot.push({kind,tier,x,z,g,gem,t:pop?0:rnd(1,6)})}
+function brTake(o){scene.remove(o.g);o.gem.material.dispose();o.gone=true}
 function brGive(u,o){ // -> picked up?
   const k=o.kind,t=o.tier,me=u.isMe;
-  if(k==='medkit'){if(u.hp>=u.max)return false;const n=Math.min(Math.round(u.max*.4),Math.ceil(u.max-u.hp));if(me)healPlayer(n);else{u.hp+=n;if(u.shown)popNum(u.x,3,u.z,'+'+n,'heal')}return true}
-  if(k==='ult'){if(u.ult>=1)return false;if(me){P.charge=Math.min(1,P.charge+.4);popNum(P.x,2.8,P.z,'ultimate +40%','dot','#f5c76b');sfx('levelUp')}else u.ult=Math.min(1,u.ult+.4);return true}
+  if(k==='medkit'){if(u.hp>=u.max)return false;const n=Math.min(Math.round(u.max*.4),Math.ceil(u.max-u.hp));if(me){healPlayer(n);brPick(k,t)}else{u.hp+=n;if(u.shown)popNum(u.x,3,u.z,'+'+n,'heal')}return true}
+  if(k==='ult'){if(u.ult>=1)return false;if(me){P.charge=Math.min(1,P.charge+.4);brPick(k,t);sfx('levelUp')}else u.ult=Math.min(1,u.ult+.4);return true}
   if(k==='armor'){const v=BR_LOOT.armor.v[t];if(t<u.gear.armor&&u.guard>=v||t===u.gear.armor&&u.guard>=v)return false;u.gear.armor=Math.max(u.gear.armor,t);if(me){P.guard=Math.max(P.guard||0,v);renderHp()}else u.guard=Math.max(u.guard,v)}
   else{if(t<=u.gear[k])return false;u.gear[k]=t}
-  if(me){popNum(P.x,2.8,P.z,BR_LOOT[k].name+' '+'I'.repeat(t),'dot',BR_TIER[t][1]);sfx(k==='armor'?'freeze':'levelUp');brGearHud(k)}
+  if(me){brPick(k,t);sfx(k==='armor'?'freeze':'levelUp');brGearHud(k)}
   return true}
 function brTickLoot(dt){
-  for(const o of BR.loot){o.t+=dt;const inP=clamp(o.t/.35);o.gem.rotation.y+=dt*1.6;o.gem.position.y=.35+Math.sin(o.t*2.6)*.1+(1-inP)*1.2;o.icon.position.y=o.gem.position.y+.46;o.icon.quaternion.copy(camera.quaternion);
+  for(const o of BR.loot){o.t+=dt;const inP=clamp(o.t/.35);o.gem.position.y=.56+Math.sin(o.t*2.4)*.05+(1-inP)*1.2;o.gem.quaternion.copy(camera.quaternion);
     if(o.t<.35)continue;
     for(const u of P.alive&&!BR.over?[BR.me,...BR.bots]:BR.bots){if(Math.hypot(u.x-o.x,u.z-o.z)>1.25||!brGive(u,o))continue;if(u.isMe){BR.looted++;ringFx(o.x,o.z,new THREE.Color(brCols(o.kind,o.tier)[2]).getHex(),.3,1.9,.35,.9)}brTake(o);break}}
   BR.loot=BR.loot.filter(o=>!o.gone)}
@@ -147,8 +157,8 @@ function royaleAuto(dt){
 function brSetAuto(on){BR.auto=on;if(on&&BR.on)BR.usedAuto=true;brAutoBtn();if(BR.on&&!G.title)toast(on?'auto <b>on</b>':'you have <b>control</b>')}
 
 /* ---- HUD ---- */
-const brGem=(c,icon,cls='')=>`<span class="brg ${cls}" style="--c1:${c[0]};--c2:${c[1]};--c3:${c[2]};--c4:${c[3]};--c5:${c[4]}">${GEM_SVG}<svg viewBox="0 0 24 24">${icon}</svg></span>`;
-function brGearHud(pop){const el=$('brGear');el.innerHTML=BR_GEAR.map(k=>{const t=BR.gear[k];return`<span title="${BR_LOOT[k].name}${t?' '+t+' of 3':': none yet'}" class="brs${t?'':' no'}" data-k="${k}">${brGem(BR_TIER[t],BR_LOOT[k].i)}</span>`}).join('');
+const brGem=(c,icon,cls='')=>`<span class="brg ${cls}" style="--c1:${c[0]};--c2:${c[1]};--c3:${c[2]};--c4:${c[3]};--c5:${c[4]}">${GEM_SVG}<svg viewBox="0 0 24 24"><g class="o">${icon}</g><g>${icon}</g></svg></span>`;
+function brGearHud(pop){const el=$('brGear');el.innerHTML=BR_GEAR.map(k=>{const t=BR.gear[k];return`<span title="${BR_LOOT[k].name}${t?' '+t+' of 3':': none yet'}" class="brs${t?'':' no'}" data-k="${k}">${brGem(t?BR_TIER[t]:BR_EMPTY,BR_LOOT[k].i)}<em>${BR_LOOT[k].name}</em></span>`}).join('');
   if(pop){const n=el.querySelector(`[data-k=${pop}]`);n&&n.animate([{transform:'scale(1.7)'},{transform:'scale(1)'}],{duration:380,easing:'cubic-bezier(.2,.8,.2,1.4)'})}}
 function brAutoBtn(){const b=$('brAuto');b.classList.toggle('on',BR.auto);b.setAttribute('aria-pressed',BR.auto)}
 function brMapDraw(){

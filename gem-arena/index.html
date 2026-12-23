@@ -698,7 +698,7 @@ body[data-scr=dlg] #snd{display:none} /* skip sits where the sound button is */
 <button id="pz" class="panel" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg></button>
 <button id="snd" class="panel" aria-label="Sound"><svg viewBox="0 0 24 24" id="sndI"></svg></button>
 <button id="brAuto" class="panel" aria-label="Auto play" title="auto play (b)"><svg viewBox="0 0 24 24"><path d="M7 9h10a3 3 0 0 1 3 3v4a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-4a3 3 0 0 1 3-3zM12 9V5M9 13.5v1.5M15 13.5v1.5"/><circle cx="12" cy="4" r="1"/></svg></button>
-<canvas id="brMap" role="img" aria-label="map"></canvas><div id="brFeed" aria-live="polite"></div><div id="brWarn">get back in the <b>zone</b></div><div id="brKo"></div>
+<div id="brPick" aria-live="polite"></div><canvas id="brMap" role="img" aria-label="map"></canvas><div id="brFeed" aria-live="polite"></div><div id="brWarn">get back in the <b>zone</b></div><div id="brKo"></div>
 <div id="combo"></div><div id="xF"><i></i><i></i></div><svg width="0" height="0" style="position:absolute"><clipPath id="gemClip"><polygon points="17.9,2.2 40.1,2.2 55.8,17.9 55.8,40.1 40.1,55.8 17.9,55.8 2.2,40.1 2.2,17.9"/></clipPath></svg>
 <div id="hud" class="panel">
   <div id="lvB" title="level · ring = xp to next level"><small>lv</small><b id="lvN">1</b></div>
@@ -812,7 +812,7 @@ body.royale #over :is(#toLobby,#brEdit){border:0;font-size:15px;min-width:0;padd
 #over sup{font:600 24px/1 Fredoka,sans-serif;vertical-align:baseline;opacity:.75}
 
 /* match: words and shapes sit straight on the scene, like the rest of the HUD */
-#brAuto,#brMap,#brGear,#brFeed,#brWarn,#brKo{display:none}
+#brAuto,#brMap,#brGear,#brFeed,#brWarn,#brKo,#brPick{display:none}
 body.royale:not(.titling) :is(#brMap,#brWarn){display:block}
 body.royale:not(.titling) #brKo{display:flex}
 body.royale:not(.titling) #brAuto{display:grid}
@@ -827,23 +827,28 @@ body.royale :is(#wvB,#stB,#teamSwitch,#weap,#stats .wb,#wvL,#edges,#skills,#lvB,
 #brFeed i{font-style:normal;opacity:.9}#brFeed b{font-weight:600}
 #brGear{gap:4px;align-self:flex-end;margin-bottom:4px}body.royale #hpTop{align-items:flex-end}
 .brs .brg{width:32px;height:32px;filter:drop-shadow(0 2px 2px rgba(30,20,12,.5))}
-.brs.no{opacity:.55}
-.brs{display:block}
+.brs.no .brg,.brs.no em{opacity:.75}
+.brs{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:48px}.brs em{font:600 12px/1 Fredoka,system-ui,sans-serif;font-style:normal;color:#FFF8EC;text-shadow:0 1px 3px rgba(20,12,8,.9)}
+/* gem icons are always cream with a dark edge, the same as the loot lying on the ground */
+.brg svg:not(.gem) g{stroke:#FFF8EC;stroke-width:2.2}.brg svg:not(.gem) g.o{stroke:#1c1315;stroke-width:4.6}
+body.royale:not(.titling) #brPick{display:flex}
+#brPick{position:fixed;z-index:29;left:50%;transform:translateX(-50%);bottom:calc(var(--sa-b,0px) + 104px);align-items:center;gap:8px;white-space:nowrap;opacity:0;pointer-events:none;color:#FFF8EC;font:500 14px/1.25 Fredoka,system-ui,sans-serif;text-shadow:0 1px 4px rgba(20,12,8,.95),0 0 12px rgba(20,12,8,.6)}
+#brPick b{display:block;font-weight:700}#brPick .brg{width:32px;height:32px;filter:drop-shadow(0 2px 2px rgba(30,20,12,.5))}
 #brWarn,#brKo{position:absolute;left:50%;transform:translateX(-50%);z-index:26;white-space:nowrap;pointer-events:none;opacity:0;color:#FFF8EC;text-shadow:0 1px 0 #1c1315,0 0 8px rgba(28,19,21,.9)}
 #brWarn{top:calc(var(--sa-t,0px) + 96px);font:400 italic 38px/1 'Editors Note',serif;transition:opacity .2s}
 #brWarn b{font-weight:400;color:#ff8fa3}#brWarn.on{opacity:1;animation:brPulse .7s ease-in-out infinite alternate}
 @keyframes brPulse{to{scale:1.06}}
-#brKo{bottom:calc(var(--sa-b,0px) + 136px);flex-direction:column;align-items:center;gap:4px;font:600 15px/1.3 Fredoka,sans-serif}
+#brKo{bottom:calc(var(--sa-b,0px) + 152px);flex-direction:column;align-items:center;gap:4px;font:600 15px/1.3 Fredoka,sans-serif}
 #brKo .brg{width:48px;height:48px}
 #brKo>b{font:400 italic 38px/1.1 'Editors Note',serif;color:#f5c76b}
 #brKo span b{font-weight:700}
 #stats.brHot div:nth-child(3) :is(b,small){color:#ff8fa3!important}
-body.royale:has(#over[style*="grid"]) :is(#brMap,#brFeed,#brGear,#brWarn,#brKo,#brAuto){display:none!important}
+body.royale:has(#over[style*="grid"]) :is(#brMap,#brFeed,#brGear,#brWarn,#brKo,#brAuto,#brPick){display:none!important}
 @container stage (max-height:540px){
   #brMap{inset:calc(var(--sa-t,0px) + 48px) calc(var(--sa-r,0px) + 12px) auto auto!important;width:112px!important;height:112px!important}
   #brFeed{top:calc(var(--sa-t,0px) + 8px);right:auto;left:calc(var(--sa-l,0px) + 12px);align-items:flex-start;font-size:12px;top:calc(var(--sa-t,0px) + 64px)}
   #brAuto{top:8px;right:calc(116px + var(--sa-r))}
-  #brWarn{top:calc(var(--sa-t,0px) + 72px);font-size:24px}#brKo{bottom:calc(var(--sa-b,0px) + 88px);gap:0}#brKo .brg{width:32px;height:32px}#brKo>b{font-size:24px}
+  #brWarn{top:calc(var(--sa-t,0px) + 72px);font-size:24px}#brKo{bottom:calc(var(--sa-b,0px) + 144px);gap:0}#brKo .brg{width:32px;height:32px}#brKo>b{font-size:24px}
 }
 @container stage (orientation:portrait){#brAuto{right:108px;top:8px}#brMap{inset:calc(var(--sa-t,0px) + 136px) 12px auto auto!important;width:112px!important;height:112px!important}#brFeed{top:calc(var(--sa-t,0px) + 144px);right:auto;left:20px;align-items:flex-start;font-size:12px}#brWarn{top:calc(var(--sa-t,0px) + 152px);font-size:24px}#brKo{bottom:calc(var(--sa-b,0px) + 240px)}}
 #stage #teamSwitch i,#stage #teamSwitch em{display:none!important}
@@ -904,7 +909,7 @@ body.nolv #lvB,body.nolv #lvT,body.nolv #xpT,body.nolv #xpBar{display:none!impor
 <script defer src="./js/team.js?v=19"></script>
 <script defer src="./js/royale-map.js?v=4"></script>
 <script defer src="./js/royale-bots.js?v=4"></script>
-<script defer src="./js/royale.js?v=7"></script>
+<script defer src="./js/royale.js?v=11"></script>
 <script defer src="./js/cards.js?v=1"></script>
 <script defer src="./js/app.js?v=20"></script>
 <style>/* HUD bars = the enemy head-bar look (Charlie 2026-12-02): square, thick dark outline, flat fill on a dark maroon track */
