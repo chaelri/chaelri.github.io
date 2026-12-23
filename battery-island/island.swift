@@ -3215,6 +3215,39 @@ struct Sidebar: View {
             HStack(spacing: 8) {
                 Text("Chats").font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(.white)
                 Spacer(minLength: 0)
+                if !model.deployLevel.isEmpty {
+                    Button {
+                        if let u = URL(string: "https://github.com/chaelri/chaelri.github.io/actions") { NSWorkspace.shared.open(u) }
+                    } label: {
+                        Group {
+                            if model.deployLevel == "run" {
+                                TimelineView(.animation) { ctx in
+                                    let deg = (ctx.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 0.9) / 0.9) * 360
+                                    Circle()
+                                        .trim(from: 0, to: 0.72)
+                                        .stroke(Color(red: 1, green: 0.58, blue: 0.16), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                                        .frame(width: 14, height: 14)
+                                        .rotationEffect(.degrees(deg))
+                                }
+                            } else if model.deployLevel == "ok" {
+                                Image(systemName: "checkmark.square.fill")
+                                    .symbolRenderingMode(.palette)
+                                    .foregroundStyle(.white, Color(red: 0.30, green: 0.87, blue: 0.47))
+                                    .font(.system(size: 15, weight: .bold))
+                            } else {
+                                Image(systemName: "xmark.square.fill")
+                                    .symbolRenderingMode(.palette)
+                                    .foregroundStyle(.white, Color(red: 1, green: 0.42, blue: 0.36))
+                                    .font(.system(size: 15, weight: .bold))
+                            }
+                        }
+                        .frame(width: 24, height: 24)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help(model.deployText.isEmpty ? "GitHub Pages deploy" : "GitHub Pages: \(model.deployText)")
+                    .accessibilityLabel(model.deployText.isEmpty ? "GitHub Pages deploy" : model.deployText)
+                }
                 Button { model.showBatLog = true } label: {
                     ZStack(alignment: .bottomTrailing) {
                         Image(systemName: "battery.75percent").font(.system(size: 14, weight: .bold))
