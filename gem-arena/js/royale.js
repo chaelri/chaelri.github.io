@@ -127,21 +127,27 @@ function royaleOnKill(e,quiet){
   const best=[...BR_GEAR].sort((a,b)=>e.gear[b]-e.gear[a]).filter(k=>e.gear[k]).slice(0,2);best.forEach((k,i)=>brDrop(k,e.gear[k],e.x+(i?-1:1),e.z,true));brDrop('medkit',1,e.x,e.z+1,true);
   const left=BR.bots.length;
   if(!left&&P.alive&&!BR.over)brWin();else if(P.alive&&!BR.over&&(left===2||left===1)&&BR.total>3)toast(left===1?'one rival <b>left</b>':'final <b>three</b>')}
-/* kill crest: the rival's gem slams in above the health bar and grows one shard for every kill in the streak */
+/* knockout card, top of the screen: the rival's gem, one shard for every knockout this match (the newest strikes in), a full ring once all are down */
 const brShard=`<svg viewBox="0 0 28 44"><path d="M14 0L26 16L14 44L2 16Z" fill="#1c1315" stroke="#1c1315" stroke-width="4" stroke-linejoin="round"/><path d="M14 0L2 16L14 18Z" fill="#fff3cf"/><path d="M14 0L26 16L14 18Z" fill="#f5c76b"/><path d="M2 16L14 18L14 44Z" fill="#e0a63e"/><path d="M26 16L14 18L14 44Z" fill="#a8701c"/></svg>`;
 function brKo(e){
-  const el=$('brKo');BR.combo=G.time-(BR.koT??-99)<5?(BR.combo||1)+1:1;BR.koT=G.time;
-  const k=Math.min(BR.combo,5),[w1,w2]=['knockout','double knockout','triple knockout'][Math.min(BR.combo,3)-1].split(' ');
+  const el=$('brKo'),n=BR.kills,all=n>=BR.total-1&&n>2,ang=(i,c)=>(i-(c-1)/2)*(all&&c===n?360/c:Math.min(36,360/c));
   clearTimeout(brKo.t);el.getAnimations({subtree:true}).forEach(a=>a.cancel());
-  el.innerHTML=`<div class="cr"><i class="ha"></i>${[...Array(k)].map((_,i)=>`<div class="sh" style="rotate:${(i-(k-1)/2)*36}deg">${brShard}</div>`).join('')}${brHead(e.cls)}</div><b>${w2?`<i>${w1}</i> ${w2}`:w1}</b><span>you beat ${brWho(e)}</span>`;
-  document.body.classList.add('brKoOn');brKo.t=setTimeout(()=>{document.body.classList.remove('brKoOn');el.innerHTML=''},2400);
-  const q=x=>el.querySelector(x),an=(n,kf,o)=>n.animate(kf,{fill:'both',...o}),out='cubic-bezier(.16,1,.3,1)';
+  el.classList.toggle('last',!BR.bots.length); /* the winning blow: it stays up over the close-up */
+  el.innerHTML=`<div class="cr"><i class="ha"></i>${[...Array(n)].map((_,i)=>`<div class="sh" style="rotate:${ang(i,n)}deg">${brShard}</div>`).join('')}${brHead(e.cls)}</div><b><i class="n">${n}</i> knockout${n>1?'s':''}</b><span>you beat ${brWho(e)}</span>`;
+  document.body.classList.add('brKoOn');brKo.t=setTimeout(()=>{document.body.classList.remove('brKoOn');el.innerHTML=''},2600);
+  const q=x=>el.querySelector(x),an=(t,kf,o)=>t.animate(kf,{fill:'both',...o}),out='cubic-bezier(.16,1,.3,1)';
+  /* room for the shards: how far the lowest and highest tips reach from the middle of the gem */
+  const d=q('.brg').offsetWidth,cos=[...Array(n)].map((_,i)=>Math.cos(ang(i,n)*Math.PI/180)),R=d*1.17,cr=q('.cr');
+  cr.style.marginTop=Math.max(0,R*Math.max(...cos)-d/2)+'px';cr.style.marginBottom=Math.max(12,-R*Math.min(...cos)-d/2+8)+'px';
+  el.style.top='';{const r=el.getBoundingClientRect();let y=0;for(const id of['stats','brDuel']){const s=$(id),b=s.getBoundingClientRect();if(b.height&&getComputedStyle(s).opacity>.1&&b.right>r.left-8&&b.left<r.right+8&&b.bottom>r.top)y=Math.max(y,b.bottom)}if(y)el.style.top=y+8+'px'} /* never over the counters or the close-up bars */
   an(q('.ha'),[{transform:'scale(.2)',opacity:0},{transform:'scale(1.15)',opacity:1,offset:.2},{transform:'scale(1)',opacity:.35}],{duration:900,delay:90,easing:out});
   an(q('.brg'),[{transform:'scale(2.6) rotate(-40deg)',opacity:0},{transform:'scale(.88)',opacity:1,offset:.6},{transform:'scale(1)',opacity:1}],{duration:260,easing:'ease-in'});
-  el.querySelectorAll('.sh svg').forEach((n,i)=>an(n,[{transform:'translateY(-70px) scale(1.5)',opacity:0},{transform:'translateY(5px)',opacity:1,offset:.7},{transform:'none',opacity:1}],{duration:240,delay:260+i*110,easing:'ease-in'}));
-  an(q('b'),[{transform:'translateY(10px)',opacity:0},{transform:'none',opacity:1}],{duration:320,delay:300,easing:out});an(q('span'),[{opacity:0},{opacity:1}],{duration:260,delay:420});
-  el.animate([{opacity:1,translate:'0 0'},{opacity:1,translate:'0 0',offset:.88},{opacity:0,translate:'0 -10px'}],{duration:2400,fill:'both'});
-  const run=G.runId;sfx('sigGold');for(let i=0;i<k;i++)setTimeout(()=>{if(G.runId===run)sfx('spark')},400+i*110);
+  el.querySelectorAll('.sh').forEach((s,i)=>{if(i<n-1)an(s,[{rotate:ang(i,n-1)+'deg'},{rotate:ang(i,n)+'deg'}],{duration:320,delay:200,easing:out});
+    else an(s.firstChild,[{transform:'translateY(-48px) scale(1.7)',opacity:0},{transform:'translateY(5px)',opacity:1,offset:.7},{transform:'none',opacity:1}],{duration:260,delay:380,easing:'ease-in'})});
+  const m=q('.n');if(n>1){m.textContent=n-1;an(m,[{transform:'none'},{transform:'scale(.7)'}],{duration:110,delay:520}).onfinish=()=>{m.textContent=n;an(m,[{transform:'scale(1.7)',color:'#fff'},{transform:'scale(.94)',offset:.65},{transform:'scale(1)'}],{duration:320,easing:'ease-out'})}}
+  an(q('b'),[{transform:'translateY(8px)',opacity:0},{transform:'none',opacity:1}],{duration:300,delay:260,easing:out});an(q('span'),[{opacity:0},{opacity:1}],{duration:260,delay:420});
+  el.animate([{opacity:1,translate:'0 0'},{opacity:1,translate:'0 0',offset:.88},{opacity:0,translate:'0 -10px'}],{duration:2600,fill:'both'});
+  const run=G.runId;sfx('sigGold');setTimeout(()=>{if(G.runId===run)sfx('spark')},600);
   ringFx(e.x,e.z,0xf5c76b,.4,3.6,.6,.95);ringFx(e.x,e.z,0xffffff,.3,2.2,.4,.8);for(let i=0;i<12;i++)trail(e.x+rnd(-1,1),rnd(.4,2.6),e.z+rnd(-1,1),'gold',.8,1.8)}
 function brLose(){ // your last moment gets the finisher too, then your gem breaks
   if(BR.over||BR.fin)return;BR.place=BR.bots.length+1;P.tgt=null;KA.ult=null;const c=BR_HERO[G.cls].gem;

@@ -9,7 +9,7 @@
 // One fixed shell cache. (A Date.now() name made a new cache every time the browser restarted the worker,
 // and caches.match() then served the OLDEST copy on a slow network - a stale, crashing build.)
 // Bump SW_VERSION on any change to this file; network-first keeps the shell itself fresh.
-const SW_VERSION = 58;
+const SW_VERSION = 59;
 const SHELL_CACHE = "gem-arena-shell";
 const CDN_CACHE = "gem-arena-cdn-v1";
 const SFX_CACHE = "gem-arena-sfx-v1";
@@ -58,7 +58,7 @@ const CORE_ASSETS = [
   "./js/royale-cloak.js?v=1",
   "./js/royale-anim.js?v=5",
   "./js/royale-power.js?v=1",
-  "./js/royale.js?v=24",
+  "./js/royale.js?v=25",
   "./js/cards.js?v=1",
   "./js/app.js?v=20",
   "./js/route.js?v=28",
@@ -70,6 +70,7 @@ const CORE_ASSETS = [
   "./js/main.js?v=15",
   "./js/kael.js?v=67",
   "./js/wren.js?v=9",
+  "./js/sound2.js?v=1",
   "./manifest.json",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
@@ -132,7 +133,7 @@ self.addEventListener("fetch", (event) => {
     if (CDN_HOSTS.has(url.hostname)) event.respondWith(cacheFirst(req, CDN_CACHE, true));
     return;
   }
-  if (url.pathname.includes("/sfx/")) { event.respondWith(cacheFirst(req, SFX_CACHE, false)); return; }
+  if (url.pathname.includes("/sfx/") || url.pathname.includes("/music/")) { event.respondWith(cacheFirst(req, SFX_CACHE, false)); return; }
 
   if (req.mode === "navigate") {
     event.respondWith(networkWithTimeout(event, req, "./index.html")
