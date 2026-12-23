@@ -49,7 +49,7 @@ function brTickBox(e,dt){
   e.x=e.homeX;e.z=e.homeZ;e.g.visible=Math.hypot(e.x-camT.x,e.z-camT.z)<30;e.g.position.set(e.x,0,e.z);e.body.rotation.set(0,e.face,Math.sin(k*20)*.13*k);e.body.scale.set(1+.1*k,1-.12*k,1+.1*k);
   const cr=e.body.userData&&e.body.userData.crownRing;
   if(cr){const p=(G.time*.85+Math.abs(e.x)*.2)%1;cr.scale.setScalar(.92+p*.34);cr.material.opacity=.78*(1-p);
-    if(e.g.visible&&Math.random()<dt*2)trail(e.x+rnd(-.65,.65),rnd(.4,1.5),e.z+rnd(-.65,.65),'br3',rnd(.45,.85),rnd(1,1.5))}
+    const rm=brRoomAt(e.x,e.z);if(e.g.visible&&(!rm||rm.open||BRL.room===rm)&&Math.random()<dt*2)trail(e.x+rnd(-.65,.65),rnd(.4,1.5),e.z+rnd(-.65,.65),'br3',rnd(.45,.85),rnd(1,1.5))}
   const push=(u,r)=>{const dx=u.x-e.x,dz=u.z-e.z,d=Math.hypot(dx,dz)||.01,m=(e.tier===3?.95:.82)+r;if(d<m){u.x=e.x+dx/d*m;u.z=e.z+dz/d*m}};if(P.alive&&!P.mv)push(P,.4);for(const b of BR.bots)if(!(b.act&&b.act.k==='ult'))push(b,.4);
   const q=clamp(e.hp/e.max);e.ghost=e.hp;e.bar.visible=e.g.visible&&q<.999;if(e.bar.visible){e.bar.quaternion.copy(camera.quaternion);drawEnemyLayers(e,q,q,2)}
   return true}
@@ -73,23 +73,21 @@ function brFillMap(){
   const taken=[],free=(x,z,gap,pad=1)=>!brInWall(x,z,pad)&&brBushAt(x,z)<0&&!taken.some(q=>Math.hypot(q[0]-x,q[1]-z)<Math.max(gap,q[2])),
     keep=(x,z,gap)=>{taken.push([x,z,Math.max(2.2,gap||2.2)]);return{x,z}},
     out=(gap,pad,far=0,lim=36)=>{for(let i=0;i<300;i++){const x=rnd(-lim,lim),z=rnd(-lim,lim);if(!brRoomAt(x,z)&&Math.hypot(x,z)>far&&free(x,z,gap,pad))return keep(x,z,2.2)}return null},
-    room=(r,gap)=>{for(let i=0;i<120;i++){const x=r.x+rnd(-1,1)*(r.hw-1.5),z=r.z+rnd(-1,1)*(r.hd-1.3);if(brRoomAt(x,z)===r&&free(x,z,gap,.8))return keep(x,z,2.2)}return null};
+    room=(r,gap,pad=.8)=>{for(let i=0;i<120;i++){const x=r.x+rnd(-1,1)*(r.hw-1.5),z=r.z+rnd(-1,1)*(r.hd-1.3);if(brRoomAt(x,z)===r&&free(x,z,gap,pad))return keep(x,z,2.2)}return null};
   brBagL=[];taken.push([P.x,P.z,3]);for(const b of BR.bots)taken.push([b.x,b.z,3]);
   /* guardians: the crown one always holds its room, the others move between the rest */
   const held=BR.guards?BR_ROOMS.filter(r=>r.guard&&r.guard[0]==='golem').concat(BR_ROOMS.filter(r=>r.guard&&r.guard[0]!=='golem').sort(()=>Math.random()-.5).slice(0,2)):[];
   for(const r of held){const[t,x,z,el]=r.guard,gold=t==='golem';brFoe(t,r.x+x,r.z+z,el,gold?300:130,gold?3:2,{isGuardian:true});taken.push([r.x+x,r.z+z,2.6])}
-  /* indoors is blue and lower only: purple power-ups live exclusively in the 2 crowned chests outdoors */
-  for(const r of BR_ROOMS){const h=held.includes(r),b=room(r,2.4);if(b)brBox(b.x,b.z,h||Math.random()<.4?2:1);
+  /* 2 purple crowned jackpot chests: inside 2 random buildings far apart from each other, never outside */
+  const r1=BR_ROOMS[Math.floor(Math.random()*BR_ROOMS.length)],farR=BR_ROOMS.filter(r=>r!==r1&&Math.hypot(r.x-r1.x,r.z-r1.z)>=40);
+  const jackpotRooms=new Set([r1,farR[Math.floor(Math.random()*farR.length)]||BR_ROOMS.find(r=>r!==r1)]);
+  /* building floor loot and other chests stay blue and lower; only the 2 crowned chests drop purple */
+  for(const r of BR_ROOMS){
+    const h=held.includes(r),jp=jackpotRooms.has(r);
+    let b=room(r,2.4,jp?1.05:.8);
+    if(!b&&jp)b=room(r,1.4,.85)||(r.loot.length?keep(r.x+r.loot[0][0],r.z+r.loot[0][1],2.2):null);
+    if(b)brBox(b.x,b.z,jp?3:h||Math.random()<.4?2:1);
     for(let i=0,n=Math.floor(rnd(1,3.99));i<n;i++){const q=room(r,2);if(q){const k=brBag();brDrop(k,brRoll(k,.45),q.x,q.z)}}}
-  /* 2 purple crowned jackpot chests: random outdoor spots, far apart from each other and away from spawn points */
-  const units=[P,...BR.bots],cands=[];
-  for(let i=0;i<420&&cands.length<40;i++){const x=rnd(-35,35),z=rnd(-35,35);if(brRoomAt(x,z)||!free(x,z,4,1.6))continue;if(units.some(u=>Math.hypot(u.x-x,u.z-z)<7))continue;cands.push({x,z})}
-  if(cands.length<2)for(let i=0;i<300&&cands.length<12;i++){const x=rnd(-35,35),z=rnd(-35,35);if(!brRoomAt(x,z)&&free(x,z,3,1.5))cands.push({x,z})}
-  if(cands.length){
-    const c1=cands[Math.floor(Math.random()*cands.length)];keep(c1.x,c1.z,6);brBox(c1.x,c1.z,3);
-    const rest=cands.filter(q=>q!==c1),far=rest.filter(q=>Math.hypot(q.x-c1.x,q.z-c1.z)>=42);
-    const pool=far.length?far:rest.sort((a,b)=>Math.hypot(b.x-c1.x,b.z-c1.z)-Math.hypot(a.x-c1.x,a.z-c1.z)).slice(0,3);
-    if(pool.length){const c2=pool[Math.floor(Math.random()*pool.length)];keep(c2.x,c2.z,6);brBox(c2.x,c2.z,3)}}
   for(let i=0;i<6;i++){const q=out(11,1.5);if(q)brBox(q.x,q.z,Math.random()<.2?2:1)}
   /* two or three small ones guard each find; one of them carries it */
   if(BR.guards)for(let i=0;i<4;i++){const q=out(8,1.8);if(!q)continue;const el=ELS[Math.floor(Math.random()*3)],n=Math.random()<.4?3:2;
