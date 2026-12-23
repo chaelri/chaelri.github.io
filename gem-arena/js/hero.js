@@ -22,7 +22,7 @@ const sword=new THREE.Group();sword.position.set(0,HAND,0);elR.add(sword);
  const grip=new THREE.Mesh(new THREE.CylinderGeometry(.045,.05,.3,6),gemMat('#3a4170','#0b0f1e',.6));grip.position.y=-.13;
  r.add(blade,guard,grip);r.rotation.x=Math.PI/2-.5;sword.add(r);sword.userData.r=r;r.traverse(o=>{if(o.isMesh)o.castShadow=true})}
 // title: sword sheathed across the back (handle over the right shoulder), both hands free
-const backSword=sword.userData.r.clone();backSword.scale.setScalar(.85);backSword.position.set(.32,1.12,-.48);backSword.rotation.set(-.25,0,Math.PI+.65);backSword.visible=false;spine.add(backSword);
+const backSword=sword.userData.r.clone();backSword.scale.setScalar(.85);backSword.position.set(.42,1.02,-.84);backSword.rotation.set(0,0,Math.PI+.8);backSword.visible=false;spine.add(backSword);
 // outlines (Charlie, 2026-12-02): every enemy gets the boss's red outline (instanced back-face shell), the hero and gem rocks get a black one (per-mesh back-face hull)
 /* tlw pick B (bold silhouette): shells draw only outside every figure (stencil), so inner parts stay clean */const silM=c=>new THREE.MeshBasicMaterial({color:c,side:THREE.BackSide,depthWrite:false,stencilWrite:true,stencilRef:1,stencilFunc:THREE.NotEqualStencilFunc}),OL_RED=silM(0xff1f48),OL_BLACK=silM(0x0a0a12),OL_GOLD=silM(0xf5c76b),OL_W_E=.08,stampM=mt=>Object.assign(mt,{stencilWrite:true,stencilRef:1,stencilZPass:THREE.ReplaceStencilOp}),OLT1=new THREE.Matrix4(),OLS=new THREE.Matrix4(),OLT2=new THREE.Matrix4(),OLM=new THREE.Matrix4();
 const setHeroOutline=(h,mt)=>h.g.traverse(o=>{if(o.userData.hull)o.userData.hull.material=mt;else if(o.userData.clothInk)o.material=hlInk(mt)});
@@ -57,8 +57,8 @@ function dressKnight(h){
  kg(spine,gemGeo([[0,0],[.1,.12],[0,.24]],6),PL,[0,.56,.56],[Math.PI/2,0,0],[1.5,.5,1.5]);
  kg(spine,gemGeo([[0,0],[.42,0],[.47,.05],[.46,.12],[0,.13]],10),GO,[0,.1,0]);
  kg(spine,gemGeo([[0,0],[.1,.06],[0,.12]],4),JW,[0,.15,.46],[Math.PI/2,0,0],[1.5,.6,1.5]);
- kg(hips,gemGeo([[.5,-.22],[.52,-.08],[.4,.02],[0,.04]],10),ST2);
- for(const a of arms){const z=a.userData.s*.2;kg(a,gemGeo([[.36,0],[.4,.1],[.3,.24],[0,.32]],8),ST,[0,-.1,0],[0,0,z],[1,1,.9]);kg(a,gemGeo([[.38,0],[.42,.03],[.42,.07],[.38,.1]],8),GO,[0,-.1,0],[0,0,z],[1,1,.9])}
+ kg(hips,gemGeo([[.45,-.12],[.48,-.04],[.4,.02],[0,.04]],10),ST2);
+ for(const a of arms){const z=a.userData.s*.2;kg(a,gemGeo([[.36,0],[.4,.1],[.3,.24],[0,.32]],8),ST,[0,-.04,0],[0,0,z],[.74,.8,.74]);kg(a,gemGeo([[.38,0],[.42,.03],[.42,.07],[.38,.1]],8),GO,[0,-.04,0],[0,0,z],[.74,.8,.74])}
  for(const l of legs){const j=l.userData.lower,lo=l.userData.lowerLen;kg(j,gemGeo([[0,0],[.2,0],[.26,.05],[.25,.16],[.21,.26],[0,.26]],6),ST2,[0,-lo,.04],[0,0,0],[1,1,1.25]);kg(j,gemGeo([[.27,0],[.31,.04],[.3,.12],[.26,.14]],6),GO,[0,-lo+.2,.01],[0,0,0],[1,1.1,1.1])}
 /* Warm fire-toned trim and a gold chest gem; the silver knight silhouette stays the same. */
 {const warm=gemMat('#ffad5e','#a43818',1.0),gold=gemMat('#fbd568','#a86113',1.2);for(const i of[1,12,14,16,18])knightGear[i].material=warm;knightGear[7].material=gold}
@@ -88,7 +88,6 @@ function dressScout(h){const out=[],{neck,spine,hips,arms,legs}=h.parts;
  const q=new THREE.Group();q.position.set(-.3,.6,-.52);q.rotation.set(-.15,0,.5);spine.add(q);
  kg(q,new THREE.CylinderGeometry(.14,.14,.7,7),LE);kg(q,gemGeo([[.15,0],[.18,.05],[.18,.12],[.15,.16]],7),GO,[0,.3,0]);
  for(let i=0;i<3;i++)kg(q,gemGeo([[0,0],[.05,.06],[.05,.26],[0,.34]],4),PL,[(i-1)*.07,.5,(i%2)*.05],[0,0,(i-1)*.12],[1,1,.5]);
- for(const a of arms)kg(a,gemGeo([[.22,-.26],[.26,-.3],[.25,-.5],[.2,-.56]],6),LE2,[0,-.02,0]);
  for(const l of legs){const j=l.userData.lower,lo=l.userData.lowerLen;kg(j,gemGeo([[0,0],[.2,0],[.26,.05],[.25,.16],[.21,.26],[0,.26]],6),LE2,[0,-lo,.04],[0,0,0],[1,1,1.25]);kg(j,gemGeo([[.27,0],[.31,.04],[.3,.12],[.26,.14]],6),MO2,[0,-lo+.2,.01],[0,0,0],[1,1.1,1.1])}
  for(const i of[7,5,4,3,1])out.splice(i,1)[0].removeFromParent(); /* old band, small feathers and cloak: the brim, big feather and scarf replace them */
  out[0].scale.set(1.04,1.09,1.04);
@@ -171,7 +170,7 @@ function skyShot(){chargeFxEnd();const th=APOSE.th,f=P.face,dir=new THREE.Vector
 function setString(draw){const p=stringGeo.attributes.position,mid=bowPts[0].y+draw*.42;p.setXYZ(1,0,mid,0);p.needsUpdate=true;nock.position.set(0,mid,0);nock.visible=draw>.05}
 setString(0);
 const backBow=new THREE.Group(),bbMid=new THREE.Group(),bbIn=new THREE.Group();bbIn.rotation.x=-Math.PI/2;bbMid.rotation.y=Math.PI/2;bbMid.add(bbIn);backBow.add(bbMid); // bow lies flat on the back, curve facing sideways
-bow.children.forEach(c=>{if(c!==nock)bbIn.add(c.clone())});backBow.scale.setScalar(1.35);backBow.position.set(0,.85,-.5);backBow.rotation.set(-.15,0,.75);backBow.visible=false;spine.add(backBow); // landing archer: bow slung on the back
+bow.children.forEach(c=>{if(c!==nock)bbIn.add(c.clone())});backBow.scale.setScalar(1.35);backBow.position.set(0,.72,-.87);backBow.rotation.set(0,0,.75);backBow.visible=false;spine.add(backBow);hero.sheathed=()=>backSword.visible||backBow.visible; /* a weapon on the back holds the cape down */ // landing archer: bow slung on the back
 const bow2=new THREE.Group();bow2.position.set(0,HAND,0);bow2.scale.setScalar(1.3);hero2.parts.elbows[0].add(bow2);bow.children.forEach(c=>{if(c.isMesh&&c!==nock){const m=c.clone();m.geometry=c.geometry.clone();bow2.add(m)}});const bow2Limb=bow2.children[0],limb2Pos=bow2Limb.geometry.attributes.position,limb2Rest=limb2Pos.array.slice(),arm2Home={r:hero2.parts.arms[1].position.clone(),l:hero2.parts.arms[0].position.clone()};
 const string2=new THREE.BufferGeometry().setFromPoints([bowPts[0],bowPts[0].clone().lerp(bowPts[12],.5),bowPts[12]]);bow2.add(new THREE.Line(string2,new THREE.LineBasicMaterial({color:0xf5e6c8})));
 const nock2=new THREE.Mesh(nock.geometry,ARROW_M.gem);nock2.visible=false;bow2.add(nock2);const flyA=new THREE.Mesh(nock.geometry,ARROW_M.gem);flyA.visible=false;scene.add(flyA);
