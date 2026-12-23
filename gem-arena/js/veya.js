@@ -291,8 +291,9 @@ function vySelfVenom(n=1,dur=VY_CFG.venomDur){
     popNum(P.x,3.15,P.z,'withered!','say','#ff85c0');
     ringFx(P.x,P.z,0xff65a6,.28,2.1,.38,.92);
     ringFx(P.x,P.z,0x92fba5,.20,1.5,.32,.8);
-    sfx('root');
+    sfx('vyWither');
   }else if(prev===0){
+    sfx('vyVenom');
     popNum(P.x,2.9,P.z,'poisoned','say','#92fba5');
     ringFx(P.x,P.z,0x38f29c,.25,1.5,.32,.78);
   }
@@ -327,9 +328,11 @@ function vyVenom(e,n=1,ult=false){
   p.left=VY_CFG.venomDur;
   p.n=Math.min(VY_CFG.venomMax,p.n+n);
   if(ult)p.ult=true;
+  if(p.n>prev)sfx('vyVenom');
   if(p.n>=VY_CFG.venomMax&&prev<VY_CFG.venomMax){
     popNum(e.x,(e.T?e.T.size:1.2)*1.2+1.6,e.z,'withered!','say','#ff85c0');
     ringFx(e.x,e.z,0xff65a6,.25,1.8,.36,.9);
+    sfx('vyWither');
   }
 }
 
@@ -349,6 +352,7 @@ function vyClearVenom(e){
   if(had&&!quiet&&veyaActive()&&P.alive){
     ringFx(rx,rz,0x92fba5,.2,VY_CFG.sporeR,.4,.85);
     popNum(rx,2.7,rz,'spore burst!','dot','#92fba5');
+    sfx('vySpore');
     for(const o of vyNear({x:rx,z:rz},VY_CFG.sporeR)){
       if(o===e)continue;
       vyVenom(o,2);
@@ -389,10 +393,10 @@ function vyBasic(e){
         hitEnemy(e,14,{x:sx,z:sz,kb:.9,el:'nature',kind:'skill',basic:true});
         ringFx(tx,tz,0x92fba5,.15,1.0,.22,.78);
       }
-      sfx('arrowHit');
+      sfx('vyHit');
     }
   }});
-  sfx('bow');
+  sfx('vyCast');
 }
 
 function vySpawnBloom(x,z,r,dur,ult=false){
@@ -413,7 +417,7 @@ function veyaCast(k){
     const cd=ACD.briar()*CDM();P.acd.briar=cd;P.acdMax=P.acdMax||{};P.acdMax.briar=cd;
     VY.pose=.44;
     vySpawnBloom(px,pz,3.0,4.2,false);
-    sfx('root');
+    sfx('vyBriar');
     return;
   }
   if(k==='seed'){
@@ -447,10 +451,10 @@ function veyaCast(k){
       if(crushed.size){
         const first=[...crushed][0];
         popNum(first.x,3.2,first.z,gBonus?'garden crush!':'bloom crush!','say','#ff85c0');
-        hs(.07);shake=Math.max(shake,.36);sfx('slam');sfx('nova');
+        hs(.07);shake=Math.max(shake,.36);sfx('vyCrush');
       }else{
         popNum(P.x,2.9,P.z,'seed burst!','dot','#ff9cc9');
-        shake=Math.max(shake,.18);sfx('nova');
+        shake=Math.max(shake,.18);sfx('vySeed');
       }
     }else{
       /* standalone un-combo'd Seed Burst: intentionally modest poke that primes 1 Venom */
@@ -462,7 +466,7 @@ function veyaCast(k){
         vyVenom(o,1);
         hitEnemy(o,14,{x:P.x,z:P.z,kb:1.5,el:'nature',kind:'skill'});
       }
-      sfx('root');
+      sfx('vySeed');
     }
     return;
   }
@@ -491,7 +495,7 @@ function veyaCast(k){
     G.noAttack=true;
     cinBars(true);
     if(!vyMotion.matches)vyVig(true);
-    sfx('levelUp');sfx('rumble');
+    sfx('vyUltRise');
   }
 }
 
@@ -524,7 +528,7 @@ function vyErupt(c){
   const fl=$('flash');if(fl)fl.animate([{opacity:.42,background:'#d8ffe6'},{opacity:0,background:'#d8ffe6'}],{duration:420});
   hs(.08);shake=Math.max(shake,.62);
   if(!MP.on)G.slowmo=Math.max(G.slowmo||0,.26);
-  sfx('slam');sfx('nova');
+  sfx('vyUltPlunge');
   popNum(P.x,3.3,P.z,'night garden!','dot','#92fba5');
 }
 
@@ -592,6 +596,7 @@ function veyaTick(dt,raw,t){
     if(p.tick<=0){
       p.tick+=VY_CFG.venomTick;
       hitEnemy(e,p.n*3.5,{x:e.x,z:e.z,kb:0,el:'nature',kind:'skill',ult:p.ult&&VY.garden>0,acc:1});
+      sfx('vyTick');
       e.shakeT=Math.max(e.shakeT||0,.11);
       if(e.isBot&&typeof brTint==='function')brTint(e,p.n>=VY_CFG.venomMax?0xff65a6:0x38f29c,.5);
       trail(e.x,1.1,e.z,'nature',.38,p.n>=VY_CFG.venomMax?1.6:1.3);

@@ -164,7 +164,7 @@ function rkAnimateCage(g,t,dur,cx,cz,rMax,showBolts){
         if(showBolts){
           const wx=cx+py.p.x*r,wz=cz+py.p.z*r;
           rkSkyBolt(wx,wz,i%2===0);
-          sfx('spark');
+          sfx('rkPylon');
         }
       }
     }
@@ -218,6 +218,7 @@ function rkMarkCond(e,dur=RK_CFG.condDur){
   if(!was&&G.time-(e.rkCondPop||-9)>1.2){
     e.rkCondPop=G.time;
     popNum(e.x,(e.T?e.T.size:1.2)*1.2+1.0,e.z,'conductive','say','#ffdf6b');
+    sfx('rkCond');
     ringFx(e.x,e.z,0x94faff,.2,1.6,.28,.85);
   }
 }
@@ -334,6 +335,7 @@ function rkSelfCond(dur=RK_CFG.condDur){
   if(!RK.selfRig&&hero&&hero.g)RK.selfRig=rkStatusRig(hero.g,1.55,.78);
   if(!was){
     popNum(P.x,2.35,P.z,'conductive','say','#ffdf6b');
+    sfx('rkCond');
     ringFx(P.x,P.z,0x94faff,.22,1.6,.28,.85);
   }
 }
@@ -348,7 +350,7 @@ function rkSelfShock(dur=.68,gold=false){
     popNum(P.x,3.35,P.z,gold?'overloaded!':'shocked!','say',gold?'#ffdf6b':'#94faff');
     ringFx(P.x,P.z,gold?0xffcf54:0x94faff,.25,1.85,.3,.9);
     for(let i=0;i<(gold?8:5);i++)trail(P.x+rnd(-.65,.65),rnd(.35,2.0),P.z+rnd(-.65,.65),gold?'gold':'water',.38,1.5);
-    sfx('spark');
+    sfx(gold?'rkOverload':'rkShock');
   }
   const el=window.shockV;
   if(el){
@@ -368,6 +370,7 @@ function rkGainStatic(n=1){
   const prev=RK.static;
   RK.static=Math.min(RK_CFG.staticMax,RK.static+n);
   RK.staticT=RK_CFG.staticDur;
+  if(RK.static>prev)sfx('rkStatic');
   if(RK.static===RK_CFG.staticMax&&prev<RK_CFG.staticMax){
     popNum(P.x,2.9,P.z,'overcharged!','dot','#ffcf54');
     ringFx(P.x,P.z,0xffcf54,.25,1.8,.32,.8);
@@ -391,7 +394,7 @@ function rkBasic(e){
   const surge=RK.static>=RK_CFG.staticMax;
   if(surge){RK.static=0;RK.staticT=0}
   if(e.isRock){
-    rkZap(P,e,surge);hitRock(e,surge?28:16);sfx('spark');return;
+    rkZap(P,e,surge);hitRock(e,surge?28:16);sfx(surge?'rkSurge':'rkZap');return;
   }
   const seen=new Set();let from=P,cur=e;
   while(cur&&seen.size<3){
@@ -410,10 +413,10 @@ function rkBasic(e){
   if(surge){
     ringFx(e.x,e.z,0xffcf54,.3,2.5,.36,.92);
     popNum(e.x,3.0,e.z,'surge!','say','#ffcf54');
-    shake=Math.max(shake,.2);sfx('nova');
+    shake=Math.max(shake,.2);sfx('rkSurge');
   }else{
     rkGainStatic(1);
-    sfx('spark');
+    sfx('rkZap');
   }
 }
 
@@ -445,7 +448,7 @@ function rookCast(k){
     const cd=ACD.tripwire()*CDM();P.acd.tripwire=cd;P.acdMax=P.acdMax||{};P.acdMax.tripwire=cd;
     RK.pose=.42;
     rkSpawnWire(a,b,4.0);
-    sfx('spark');
+    sfx('rkTrip');
     return;
   }
   if(k==='railrush'){
@@ -464,7 +467,7 @@ function rookCast(k){
     const cd=ACD.railrush()*CDM();P.acd.railrush=cd;P.acdMax=P.acdMax||{};P.acdMax.railrush=cd;
     RK.dash={a:{x:P.x,z:P.z},b:{x:ex,z:ez},t:0,dur:.24,hit:new Set(),ghostT:0};
     P.inv=Math.max(P.inv,.38);RK.pose=.38;
-    sfx('roll');sfx('spark');
+    sfx('rkRail');
     return;
   }
   if(k==='ult'){
@@ -489,7 +492,7 @@ function rookCast(k){
     G.noAttack=true;
     cinBars(true);
     if(!rkMotion.matches)rkVig(true);
-    sfx('rumble');sfx('spark');
+    sfx('rkUltCharge');
   }
 }
 
@@ -511,7 +514,7 @@ function rkDeploy(c){
   const fl=$('flash');if(fl)fl.animate([{opacity:.42,background:'#d8fdff'},{opacity:0,background:'#d8fdff'}],{duration:400});
   hs(.10);shake=Math.max(shake,.64);
   if(!MP.on)G.slowmo=Math.max(G.slowmo||0,.26);
-  sfx('levelUp');sfx('slam');sfx('nova');
+  sfx('rkSlam');
   popNum(P.x,3.3,P.z,'overclock!','dot','#ffcf54');
 }
 
@@ -548,7 +551,7 @@ function rookTick(dt,raw,t){
         if(rkLive(e)&&!(G.mode==='royale'&&brInvul(e)))e.stun=Math.max(e.stun||0,.7);
         rkSkyBolt(e.x,e.z,true);
         popNum(e.x,3.2,e.z,'short circuit!','say','#ffdf6b');
-        hs(.07);shake=Math.max(shake,.36);sfx('slam');sfx('nova');
+        hs(.07);shake=Math.max(shake,.36);sfx('rkShort');
         rkGainStatic(2);
       }else{
         rkMarkCond(e);
