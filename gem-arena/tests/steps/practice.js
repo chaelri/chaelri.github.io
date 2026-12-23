@@ -11,3 +11,8 @@ for(const[k,u]of[['sword',9.4],['support',15.6],['bow',12.5]]){await on('rival '
 await evalJS('window.A=[BR_WALLS.length];reset();run(.5);0');console.log('restart',await st());
 await evalJS('enterMenus();SCR.go("modes");0');console.log('menu',await evalJS('JSON.stringify([PRAC.on,BR_WALLS.length,BR_SEGS.length,BR_BUSH.length,BR_ROOMS.length,BR_LAMPS.length,document.body.className,ENV.world.visible,ENV.sky.visible,BR_T.calm,ARENA])'));
 await evalJS(`BR.auto=true;G.mode='royale';startGame();BR.hold=.01;run(40);0`);console.log('match',await evalJS('JSON.stringify([PRAC.on,BR.bots.length,BR.kills,BR.storm.r.toFixed(1),!!BR.can,P.hp])'));
+/* every swap direction: the buttons are that hero's own, none greyed out, and each one really casts */
+await evalJS(`toLobby();BR.auto=false;PRAC.on=true;G.cls='sword';G.mode='royale';startGame();0`);await wait(1500);
+console.log('swaps',await evalJS(`(()=>{const run=s=>{for(let i=0;i<s*60;i++)step(1/60,G.time,1/60)},out=[];run(1);
+ for(const k of ['bow','sword','support','sword','bow','support','bow','sword']){prBecome(k);run(1.5);const p=prW(.6,-6);P.x=p.x;P.z=p.z;prReady();run(.1);const off=document.querySelectorAll('#acts .act.off').length,cast=P.slots.map(s=>{if(k==='support'){supportCast(s)}else castActive(s);const ok=k==='support'?(s==='flag'?SOL.rally>0:SOL.aegisCD>0)||!!SOL.action:P.acd[s]>0;const why=ok?true:[heroLocked(),P.roll>0,skBusy(),P.acd[s]||0,G.paused,P.alive,P.weapon].join('/');run(2.5);return why});out.push(k+' '+P.slots.join('+')+' off='+off+' cast='+cast.join())}
+ return out.join(' | ')})()`));

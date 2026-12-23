@@ -237,7 +237,7 @@ function royaleSet(on){ // off: put the arena back exactly as the menus and the 
 function brEquip(cls){
   const cfg=BR_HERO[cls];G.cls=cls;TEAM.active=cls;teamKael(false);wrenMode(cls==='bow');for(const k in U)U[k]=0;
   if(cls==='bow')wrenInit();else setWeapon('sword');
-  if(cls==='sword')teamKael(true);if(cls==='support'){setKnight(false);setScout(false);sword.visible=backSword.visible=false;P.slots=['flag','aegis'];applyEl('gem')}
+  if(cls==='sword'){teamKael(true);P.slots=KAEL_SKILLS.slice()/* teamKael only fills these the first time in a run */}if(cls==='support'){setKnight(false);setScout(false);sword.visible=backSword.visible=false;P.slots=['flag','aegis'];applyEl('gem')}
   U.eagle=0;for(const k of P.slots)U[k]=Math.max(1,U[k]||0);hero.setPalette(skinOf(cls));battleWarden.show(cls==='support');
   Object.assign(P,{max:cfg.hp,hp:cfg.hp,guard:0,charge:0,lv:1,xp:0,inv:0,acd:{},acdMax:{}});hpGhost=P.max;renderActs();renderHp();BR.me=brMakeMe();}
 function royaleBegin(){
