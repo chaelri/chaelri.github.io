@@ -5,7 +5,7 @@ const TEAM={active:'sword',enabled:false,members:Object.fromEntries(Object.entri
 const teamEl=document.createElement('div');teamEl.id='teamSwitch';teamEl.innerHTML='<button data-team="sword"><span class="tm"><b>kael</b></span><span class="av"><img alt=""></span><i></i><em></em></button><button data-team="bow"><span class="tm"><b>wren</b></span><span class="av"><img alt=""></span><i></i><em></em></button><button data-team="support"><span class="tm"><b>sol</b></span><span class="av"><img alt=""></span><i></i><em></em></button>';document.querySelector('#stage').append(teamEl);
 function teamAvatars(){
   try{
-    const sz=96,rt=new THREE.WebGLRenderTarget(sz,sz),sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(28,1,.1,20),wp=new THREE.Vector3();
+    const sz=192,rt=new THREE.WebGLRenderTarget(sz,sz),sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(28,1,.1,20),wp=new THREE.Vector3();
     sc.add(new THREE.AmbientLight(0xffffff,.7));
     const dl=new THREE.DirectionalLight(0xffffff,.9);dl.position.set(1.5,3,2.5);sc.add(dl);
     const cv=document.createElement('canvas');cv.width=cv.height=sz;

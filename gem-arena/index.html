@@ -765,6 +765,8 @@ body[data-scr=dlg] #snd{display:none} /* skip sits where the sound button is */
 .brg .gem{position:absolute;inset:0;width:100%;height:100%;stroke:none}
 .brg svg:not(.gem){position:absolute;inset:24%;width:52%;height:52%;fill:none;stroke:#1c1315;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .brH .brg{animation:none}
+.brg.hd{border-radius:50%;overflow:hidden}.brg.hd img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.brH .brg.hd{width:64px;height:64px}
 .brHd{display:flex;align-items:center;justify-content:space-between;margin-top:8px}
 .brP{display:flex;gap:8px}
 .brP button{height:36px;padding:0 16px;border-radius:21px;corner-shape:squircle;background:#E9DFC9;font:600 15px/1 Fredoka,sans-serif}
@@ -791,13 +793,13 @@ body[data-scr=dlg] #snd{display:none} /* skip sits where the sound button is */
   #modes .brW h2{align-self:flex-start;margin-left:16px}
   .brC{width:432px;padding:16px;gap:8px;border-radius:42px}
   .brC>h3{display:none}
-  .brH{flex-direction:row;justify-content:center;padding:4px;gap:8px;border-radius:26px;height:56px}.brH .brg{width:40px;height:40px}.brH b{font-size:20px}
+  .brH{flex-direction:row;justify-content:center;padding:4px;gap:8px;border-radius:26px;height:56px}.brH .brg.hd{width:44px;height:44px}.brH b{font-size:20px}
   .brHd{margin-top:0}.brP button{height:44px}
   .brSt button{width:44px;height:44px}.brT button{height:44px}
   .brF .gb.pri{height:48px}
 }
 /* bright map: same soft shadow as the title, never an outline */
-body.royale:not(.titling) :is(#stats b,#stats small,#hpTop b,#hpMax,#brFeed,#brWarn,#brKo,#toast,#combo,.act kbd,#hud kbd){text-shadow:0 1px 2px rgba(30,20,12,.55),0 2px 12px rgba(30,20,12,.6)!important}
+body.royale:not(.titling) :is(#stats b,#stats small,#hpTop b,#hpMax,#brWarn,#brKo,#toast,#combo,.act kbd,#hud kbd){text-shadow:0 1px 2px rgba(30,20,12,.55),0 2px 12px rgba(30,20,12,.6)!important}
 body.royale:not(.titling) :is(#stats small,#hpTop,#hpMax){opacity:1!important}
 #toast .brCd{font-size:160px;line-height:1;text-shadow:0 2px 6px rgba(30,20,12,.3)!important}
 @container stage (max-height:540px){#toast .brCd{font-size:99px}}
@@ -823,12 +825,17 @@ body.royale :is(#wvB,#stB,#teamSwitch,#weap,#stats .wb,#wvL,#edges,#skills,#lvB,
 #brAuto svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 #brAuto.on{color:#f5c76b}
 #brMap{position:absolute!important;inset:calc(var(--sa-t,0px) + 64px) calc(var(--sa-r,0px) + 16px) auto auto!important;width:152px!important;height:152px!important;z-index:20;pointer-events:none;filter:drop-shadow(0 2px 6px rgba(30,20,12,.5))}
-#brFeed{position:absolute;top:calc(var(--sa-t,0px) + 224px);right:calc(var(--sa-r,0px) + 16px);z-index:20;flex-direction:column;align-items:flex-end;gap:4px;pointer-events:none;font:500 15px/1.3 Fredoka,sans-serif;color:#FFF8EC;text-shadow:0 1px 0 #1c1315,0 0 6px #1c1315,0 0 2px #1c1315}
-#brFeed i{font-style:normal;opacity:.9}#brFeed b{font-weight:600}
-#brGear{gap:4px;align-self:flex-end;margin-bottom:4px}body.royale #hpTop{align-items:flex-end}
+#brFeed{position:absolute;top:calc(var(--sa-t,0px) + 224px);right:calc(var(--sa-r,0px) + 16px);z-index:20;flex-direction:column;align-items:flex-end;gap:6px;pointer-events:none;font:600 15px/1.2 Fredoka,sans-serif;color:#3c2d24}
+#brFeed .kf{display:flex;align-items:center;gap:8px;padding:4px 14px 4px 4px;border-radius:999px;background:rgba(248,239,224,.94);box-shadow:0 2px 8px rgba(30,20,12,.35);white-space:nowrap;text-shadow:none}
+#brFeed .brg{width:24px;height:24px}#brFeed i{font-style:normal;font-weight:500;opacity:.75}#brFeed b{font-weight:700}
+#brFeed .mine{font-size:18px;background:#f8efe0;padding-right:18px}#brFeed .mine .brg{width:34px;height:34px}#brFeed .mine>span>b:first-child{color:#8a5a00}
+#brFeed .lost{background:#b3243f;color:#fff8ec}#brFeed .lost b{color:#fff8ec!important}
+#brFeed .in{animation:kfIn .35s cubic-bezier(.2,.9,.2,1.3) both}@keyframes kfIn{from{opacity:0;translate:40px 0;scale:1.15}}
+#brGear{gap:2px;align-self:flex-end;margin-bottom:4px}body.royale #hpTop{align-items:flex-end}
 .brs .brg{width:32px;height:32px;filter:drop-shadow(0 2px 2px rgba(30,20,12,.5))}
 .brs.no .brg,.brs.no em{opacity:.75}
-.brs{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:48px}.brs em{font:600 12px/1 Fredoka,system-ui,sans-serif;font-style:normal;color:#FFF8EC;text-shadow:0 1px 3px rgba(20,12,8,.9)}
+.brs{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:44px}
+body.royale #hpT{white-space:nowrap}body.royale #hpMax{display:none}.brs em{font:600 12px/1 Fredoka,system-ui,sans-serif;font-style:normal;color:#FFF8EC;text-shadow:0 1px 3px rgba(20,12,8,.9)}
 /* gem icons are always cream with a dark edge, the same as the loot lying on the ground */
 .brg svg:not(.gem) g{stroke:#FFF8EC;stroke-width:2.2}.brg svg:not(.gem) g.o{stroke:#1c1315;stroke-width:4.6}
 body.royale:not(.titling) #brPick{display:flex}
@@ -838,17 +845,21 @@ body.royale:not(.titling) #brPick{display:flex}
 #brWarn{top:calc(var(--sa-t,0px) + 96px);font:400 italic 38px/1 'Editors Note',serif;transition:opacity .2s}
 #brWarn b{font-weight:400;color:#ff8fa3}#brWarn.on{opacity:1;animation:brPulse .7s ease-in-out infinite alternate}
 @keyframes brPulse{to{scale:1.06}}
-#brKo{bottom:calc(var(--sa-b,0px) + 152px);flex-direction:column;align-items:center;gap:4px;font:600 15px/1.3 Fredoka,sans-serif}
-#brKo .brg{width:48px;height:48px}
-#brKo>b{font:400 italic 38px/1.1 'Editors Note',serif;color:#f5c76b}
+#brKo{bottom:calc(var(--sa-b,0px) + 148px);flex-direction:column;align-items:center;font:600 16px/1.3 Fredoka,sans-serif;text-align:center}
+#brKo .cr{position:relative;width:176px;height:112px;margin-bottom:4px}
+#brKo .brg{position:absolute;left:52px;top:36px;width:72px;height:72px;box-shadow:0 0 0 4px #f5c76b,0 0 0 7px #1c1315}
+#brKo .sh{position:absolute;left:88px;top:72px;width:0;height:0}#brKo .sh svg{position:absolute;left:-14px;top:-84px;width:28px;height:44px;overflow:visible}
+#brKo .ha{position:absolute;left:-12px;top:-28px;width:200px;height:200px;background:radial-gradient(circle,rgba(255,226,150,.85),rgba(245,199,107,.35) 35%,transparent 68%)}
+#brKo>b{font:400 italic 38px/1.1 'Editors Note',serif;color:#f5c76b}#brKo>b i{color:#FFF8EC;font-style:inherit}
 #brKo span b{font-weight:700}
+body.royale.brKoOn :is(#combo,#brPick){visibility:hidden}
 #stats.brHot div:nth-child(3) :is(b,small){color:#ff8fa3!important}
 body.royale:has(#over[style*="grid"]) :is(#brMap,#brFeed,#brGear,#brWarn,#brKo,#brAuto,#brPick){display:none!important}
 @container stage (max-height:540px){
   #brMap{inset:calc(var(--sa-t,0px) + 48px) calc(var(--sa-r,0px) + 12px) auto auto!important;width:112px!important;height:112px!important}
-  #brFeed{top:calc(var(--sa-t,0px) + 8px);right:auto;left:calc(var(--sa-l,0px) + 12px);align-items:flex-start;font-size:12px;top:calc(var(--sa-t,0px) + 64px)}
+  #brFeed{right:auto;left:calc(var(--sa-l,0px) + 12px);align-items:flex-start;font-size:13px;top:calc(var(--sa-t,0px) + 64px)}#brFeed .mine{font-size:15px}#brFeed .brg{width:20px;height:20px}#brFeed .mine .brg{width:24px;height:24px}
   #brAuto{top:8px;right:calc(116px + var(--sa-r))}
-  #brWarn{top:calc(var(--sa-t,0px) + 72px);font-size:24px}#brKo{bottom:calc(var(--sa-b,0px) + 144px);gap:0}#brKo .brg{width:32px;height:32px}#brKo>b{font-size:24px}
+  #brWarn{top:calc(var(--sa-t,0px) + 72px);font-size:24px}#brKo{bottom:calc(var(--sa-b,0px) + 100px);font-size:13px}#brKo .cr{scale:.64;transform-origin:50% 100%;margin:-40px 0 0}#brKo>b{font-size:26px}
 }
 @container stage (orientation:portrait){#brAuto{right:108px;top:8px}#brMap{inset:calc(var(--sa-t,0px) + 136px) 12px auto auto!important;width:112px!important;height:112px!important}#brFeed{top:calc(var(--sa-t,0px) + 144px);right:auto;left:20px;align-items:flex-start;font-size:12px}#brWarn{top:calc(var(--sa-t,0px) + 152px);font-size:24px}#brKo{bottom:calc(var(--sa-b,0px) + 240px)}}
 #stage #teamSwitch i,#stage #teamSwitch em{display:none!important}
@@ -906,10 +917,10 @@ body.nolv #lvB,body.nolv #lvT,body.nolv #xpT,body.nolv #xpBar{display:none!impor
 <script defer src="./js/sol.js?v=7"></script>
 <script defer src="./js/main.js?v=15"></script>
 <script defer src="./js/wren.js?v=7"></script>
-<script defer src="./js/team.js?v=19"></script>
+<script defer src="./js/team.js?v=20"></script>
 <script defer src="./js/royale-map.js?v=4"></script>
 <script defer src="./js/royale-bots.js?v=4"></script>
-<script defer src="./js/royale.js?v=12"></script>
+<script defer src="./js/royale.js?v=15"></script>
 <script defer src="./js/cards.js?v=1"></script>
 <script defer src="./js/app.js?v=20"></script>
 <style>/* HUD bars = the enemy head-bar look (Charlie 2026-12-02): square, thick dark outline, flat fill on a dark maroon track */

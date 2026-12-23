@@ -112,8 +112,10 @@ function royaleGuard(e,dt){ // true = handled here, false = the normal monster c
 
 /* ---- kills, feed, the end ---- */
 const brWho=(u,c)=>`<b style="color:${c||(u?u.isMe?'#f5c76b':BR_HERO[u.cls]?BR_HERO[u.cls].lit:'#FFF8EC':'#ff8fa3')}">${u?u.isGuardian?'a guardian':u.name:'the zone'}</b>`;
-function brFeed(html){BR.feed.unshift({html,t:4.5});BR.feed.length=Math.min(BR.feed.length,3);brFeedDraw()}
-const brFeedDraw=()=>{$('brFeed').innerHTML=BR.feed.map(f=>`<div>${f.html}</div>`).join('')};
+function brFeed(by,u){BR.feed.unshift({by,u,t:5,fresh:true});BR.feed.length=Math.min(BR.feed.length,3);brFeedDraw()}
+const brName=u=>`<b${u&&!u.isMe&&BR_HERO[u.cls]?` style="color:${BR_HERO[u.cls].gem[4]}"`:''}>${u?u.isMe?'you':u.isGuardian?'a guardian':u.name:'the zone'}</b>`;
+const brFeedDraw=()=>{$('brFeed').innerHTML=BR.feed.map(f=>{const u=f.u,c=u.isMe?G.cls:u.cls,cls=(f.by&&f.by.isMe?' mine':'')+(u.isMe?' lost':'')+(f.fresh?' in':'');f.fresh=false;
+  return`<div class="kf${cls}">${brHead(c)}<span>${brName(f.by)} <i>${f.by?'beat':'took'}</i> ${brName(u)}</span></div>`}).join('')};
 function royaleOnKill(e,quiet){
   if(!BR.on)return;const mine=!quiet,by=mine?BR.me:e.by;
   if(e.isGuardian){const n=e.tier===3?3:1,ks=[...BR_GEAR].sort(()=>Math.random()-.5);for(let i=0;i<n;i++){const a=i/n*Math.PI*2;brDrop(ks[i],e.tier,e.x+Math.cos(a)*1.4,e.z+Math.sin(a)*1.4,true)}brDrop('medkit',1,e.x,e.z,true);if(mine)toast(e.tier===3?'crown guardian <b>shattered</b>':'guardian <b>shattered</b>');return}
@@ -121,16 +123,27 @@ function royaleOnKill(e,quiet){
   BR.bots=BR.bots.filter(b=>b!==e);e.tex.dispose();for(const k of['back','fill','shield'])e[k]&&e[k].material.dispose();
   if(by&&by.isBot)by.ult=Math.min(1,by.ult+.3);
   if(mine){BR.kills++;P.charge=Math.min(1,P.charge+.1);brKo(e)}
-  brFeed(`${brWho(by)} <i>${by?'beat':'took'}</i> ${brWho(e)}`);
+  brFeed(by,e);
   const best=[...BR_GEAR].sort((a,b)=>e.gear[b]-e.gear[a]).filter(k=>e.gear[k]).slice(0,2);best.forEach((k,i)=>brDrop(k,e.gear[k],e.x+(i?-1:1),e.z,true));brDrop('medkit',1,e.x,e.z+1,true);
   const left=BR.bots.length;
   if(!left&&P.alive&&!BR.over)brWin();else if(P.alive&&!BR.over&&(left===2||left===1)&&BR.total>3)toast(left===1?'one rival <b>left</b>':'final <b>three</b>')}
+/* kill crest: the rival's gem slams in above the health bar and grows one shard for every kill in the streak */
+const brShard=`<svg viewBox="0 0 28 44"><path d="M14 0L26 16L14 44L2 16Z" fill="#1c1315" stroke="#1c1315" stroke-width="4" stroke-linejoin="round"/><path d="M14 0L2 16L14 18Z" fill="#fff3cf"/><path d="M14 0L26 16L14 18Z" fill="#f5c76b"/><path d="M2 16L14 18L14 44Z" fill="#e0a63e"/><path d="M26 16L14 18L14 44Z" fill="#a8701c"/></svg>`;
 function brKo(e){
-  const el=$('brKo'),n=BR.kills;BR.combo=G.time-(BR.koT??-99)<5?(BR.combo||1)+1:1;BR.koT=G.time;
-  el.innerHTML=`${brGem(BR_GOLD,BR_LOOT.power.i)}<b>${['knockout','double knockout','triple knockout'][Math.min(BR.combo,3)-1]}</b><span>you beat ${brWho(e)} · ${n} ${n===1?'kill':'kills'}</span>`;
-  el.getAnimations().forEach(a=>a.cancel());el.animate([{opacity:0,transform:'translate(-50%,0) scale(1.6)'},{opacity:1,transform:'translate(-50%,0) scale(1)',offset:.09},{opacity:1,transform:'translate(-50%,0) scale(1)',offset:.82},{opacity:0,transform:'translate(-50%,-12px) scale(1)'}],{duration:2400});
-  sfx('sigGold');ringFx(e.x,e.z,0xf5c76b,.4,3.6,.6,.95);ringFx(e.x,e.z,0xffffff,.3,2.2,.4,.8);for(let i=0;i<12;i++)trail(e.x+rnd(-1,1),rnd(.4,2.6),e.z+rnd(-1,1),'gold',.8,1.8)}
-function brLose(){if(BR.over)return;BR.place=BR.bots.length+1;brFeed(`${brWho(BR.lastBy)} <i>${BR.lastBy?'beat':'took'}</i> ${brWho(BR.me)}`);P.alive=false;P.deadT=0;P.tgt=null;sfx('die');G.slowmo=.7;brEnd(false)}
+  const el=$('brKo');BR.combo=G.time-(BR.koT??-99)<5?(BR.combo||1)+1:1;BR.koT=G.time;
+  const k=Math.min(BR.combo,5),[w1,w2]=['knockout','double knockout','triple knockout'][Math.min(BR.combo,3)-1].split(' ');
+  clearTimeout(brKo.t);el.getAnimations({subtree:true}).forEach(a=>a.cancel());
+  el.innerHTML=`<div class="cr"><i class="ha"></i>${[...Array(k)].map((_,i)=>`<div class="sh" style="rotate:${(i-(k-1)/2)*36}deg">${brShard}</div>`).join('')}${brHead(e.cls)}</div><b>${w2?`<i>${w1}</i> ${w2}`:w1}</b><span>you beat ${brWho(e)}</span>`;
+  document.body.classList.add('brKoOn');brKo.t=setTimeout(()=>{document.body.classList.remove('brKoOn');el.innerHTML=''},2400);
+  const q=x=>el.querySelector(x),an=(n,kf,o)=>n.animate(kf,{fill:'both',...o}),out='cubic-bezier(.16,1,.3,1)';
+  an(q('.ha'),[{transform:'scale(.2)',opacity:0},{transform:'scale(1.15)',opacity:1,offset:.2},{transform:'scale(1)',opacity:.35}],{duration:900,delay:90,easing:out});
+  an(q('.brg'),[{transform:'scale(2.6) rotate(-40deg)',opacity:0},{transform:'scale(.88)',opacity:1,offset:.6},{transform:'scale(1)',opacity:1}],{duration:260,easing:'ease-in'});
+  el.querySelectorAll('.sh svg').forEach((n,i)=>an(n,[{transform:'translateY(-70px) scale(1.5)',opacity:0},{transform:'translateY(5px)',opacity:1,offset:.7},{transform:'none',opacity:1}],{duration:240,delay:260+i*110,easing:'ease-in'}));
+  an(q('b'),[{transform:'translateY(10px)',opacity:0},{transform:'none',opacity:1}],{duration:320,delay:300,easing:out});an(q('span'),[{opacity:0},{opacity:1}],{duration:260,delay:420});
+  el.animate([{opacity:1,translate:'0 0'},{opacity:1,translate:'0 0',offset:.88},{opacity:0,translate:'0 -10px'}],{duration:2400,fill:'both'});
+  const run=G.runId;sfx('sigGold');for(let i=0;i<k;i++)setTimeout(()=>{if(G.runId===run)sfx('spark')},400+i*110);
+  ringFx(e.x,e.z,0xf5c76b,.4,3.6,.6,.95);ringFx(e.x,e.z,0xffffff,.3,2.2,.4,.8);for(let i=0;i<12;i++)trail(e.x+rnd(-1,1),rnd(.4,2.6),e.z+rnd(-1,1),'gold',.8,1.8)}
+function brLose(){if(BR.over)return;BR.place=BR.bots.length+1;brFeed(BR.lastBy,BR.me);P.alive=false;P.deadT=0;P.tgt=null;sfx('die');G.slowmo=.7;brEnd(false)}
 function brWin(){BR.place=1;P.inv=0;G.slowmo=1;toast('last hero <b>standing</b>');brEnd(true)}
 function brEnd(won){
   BR.over=true;BR.won=won;BR.endT=0;
@@ -157,6 +170,8 @@ function royaleAuto(dt){
 function brSetAuto(on){BR.auto=on;if(on&&BR.on)BR.usedAuto=true;brAutoBtn();if(BR.on&&!G.title)toast(on?'auto <b>on</b>':'you have <b>control</b>')}
 
 /* ---- HUD ---- */
+/* a hero's own head in a round portrait: the pictures team.js renders for the switch buttons */
+const brHead=k=>`<span class="brg hd" style="background:${BR_HERO[k].gem[0]}"><img alt="" src="${teamEl.querySelector(`[data-team="${k}"] .av img`).src}"></span>`;
 const brGem=(c,icon,cls='')=>`<span class="brg ${cls}" style="--c1:${c[0]};--c2:${c[1]};--c3:${c[2]};--c4:${c[3]};--c5:${c[4]}">${GEM_SVG}<svg viewBox="0 0 24 24"><g class="o">${icon}</g><g>${icon}</g></svg></span>`;
 function brGearHud(pop){const el=$('brGear');el.innerHTML=BR_GEAR.map(k=>{const t=BR.gear[k];return`<span title="${BR_LOOT[k].name}${t?' '+t+' of 3':': none yet'}" class="brs${t?'':' no'}" data-k="${k}">${brGem(t?BR_TIER[t]:BR_EMPTY,BR_LOOT[k].i)}<em>${BR_LOOT[k].name}</em></span>`}).join('');
   if(pop){const n=el.querySelector(`[data-k=${pop}]`);n&&n.animate([{transform:'scale(1.7)'},{transform:'scale(1)'}],{duration:380,easing:'cubic-bezier(.2,.8,.2,1.4)'})}}
@@ -240,7 +255,7 @@ function royaleRenderSetup(){
   $('brBest').textContent=brSave.games?`${brSave.wins} ${brSave.wins===1?'win':'wins'} in ${brSave.games} · best place ${brSave.best}`:'loot, hide, be the last one standing'}
 function startRoyale(){if(washBusy||!G.title)return;audio();landscapeLock();screenWash(()=>{G.mode='royale';SV.s.sel.char=G.cls;persist();startGame()})}
 {
-  document.querySelectorAll('#modes [data-hero]').forEach(b=>{const h=BR_HERO[b.dataset.hero];b.querySelector('i').innerHTML=brGem(h.gem,{sword:BR_LOOT.power.i,bow:'<path d="M5 3c9 2 16 9 16 18"/><path d="M5 3l16 18"/><path d="M14 13H5l3-3M5 13l3 3"/>',support:'<path d="M5 21V3m0 1c5-4 8 4 14 0v10c-6 4-9-4-14 0"/>'}[b.dataset.hero])});
+  document.querySelectorAll('#modes [data-hero]').forEach(b=>{b.querySelector('i').innerHTML=brHead(b.dataset.hero)});
   $('modes').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;audio();const d=b.dataset;
     if(d.hero){G.cls=d.hero;SV.s.sel.char=d.hero;persist();menuHero()}
     else if(d.pre)BR.roster=BR_PRESET[d.pre]();
