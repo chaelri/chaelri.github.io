@@ -174,7 +174,7 @@ function wrBindTick(dt){
   if(r==='done'){wrDropBind();return}
   if(r==='hit'){
     hitEnemy(target,48,{x:b.start.x,z:b.start.z,kb:0,el:b.el,bonus:1,kind:'skill'});
-    if(target.state!=='dead')wrRoot(target);
+    if(target.state!=='dead'&&!(G.mode==='royale'&&brInvul(target)))wrRoot(target);
     sfx('root');
   }
 }

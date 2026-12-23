@@ -251,7 +251,7 @@ function solVortexTick(dt){
         if(Math.hypot(e.x-v.cx,e.z-v.cz)>v.r+e.T.r)continue;
         if(e.isRock){hitRock(e,SOL_AEGIS.dmg);continue}
         hitEnemy(e,SOL_AEGIS.dmg,{x:v.cx,z:v.cz,kb:0,el:'gem',kind:'skill',basic:false});
-        if(e.state==='dead'||e===G.boss&&G.bossIntro?.lair)continue;
+        if(e.state==='dead'||e===G.boss&&G.bossIntro?.lair||G.mode==='royale'&&brInvul(e))continue;
         e.stun=Math.max(e.stun||0,e===G.boss?.35:SOL_AEGIS.stun);
         solMarkEnemy(e);
       }

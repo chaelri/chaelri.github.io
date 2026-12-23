@@ -50,7 +50,7 @@ const numsEl=$('nums'),v3=new THREE.Vector3();
 // a number that stays put and counts up (whirl damage-over-time, skill totals); re-pops each update
 function holdNum(n,x,y,z,txt,cls,tag,life=.9){if(!n||n.dead||!nums.includes(n)){popNum(x,y,z,txt,cls,null,tag);n=nums[nums.length-1];if(!n)return null;n.stick=true;n.vx=n.vy=0;n.ox=0;n.oy=-24}
   else{n.el.innerHTML=(tag?`<small>${tag}</small>`:'')+txt;n.t=.0}n.x=x;n.y=y;n.z=z;n.life=life;return n}
-function popNum(x,y,z,txt,cls,color,tag){if(G.mode==='royale'){if(!/^[+-]?\d/.test(String(txt)))return;tag=null} /* royale: numbers only, no words floating over a fight */
+function popNum(x,y,z,txt,cls,color,tag){if(G.mode==='royale'){if(cls!=='say'&&!/^[+-]?\d/.test(String(txt)))return;tag=null} /* royale: numbers only, no words floating over a fight, except the few that answer a button or a hit */
   if(!tag&&!color&&(cls===''||cls==='resist')&&/^\d+$/.test(String(txt))){const v=+txt; // merge: a hit near a fresh number of the same kind adds into it instead of a new label
     for(const n of nums)if(n.v!=null&&n.cls===cls&&!n.stick&&!n.keep&&n.t<.3&&Math.abs(n.x-x)<1&&Math.abs(n.z-z)<1){n.v+=v;n.el.textContent=n.v;n.t=Math.min(n.t,.08);n.vy=Math.min(n.vy,-160);return}}
   if(nums.length>(MOB?24:36)){if(cls==='dot'||cls==='resist'||cls==='')return;const i=nums.findIndex(n=>!n.keep);if(i>=0){const o=nums.splice(i,1)[0];o.el.remove()}}const el=document.createElement('div');el.className='num '+cls;if(color)el.style.color=color;el.innerHTML=(tag?`<small>${tag}</small>`:'')+txt;numsEl.appendChild(el);

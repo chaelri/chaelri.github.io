@@ -33,6 +33,7 @@ function brDuelTick(raw){
   const by=brPin(BR.me,P),u=KA.ult,foe=u&&u.type==='F'&&u.tg&&u.tg.isBot?u.tg:by;
   if(!!by!==DUEL.held)document.body.classList.toggle('brHeld',DUEL.held=!!by);
   if(foe){if(DUEL.foe!==foe){DUEL.foe=foe;DUEL.it.el=DUEL.me.el=null}DUEL.t=.9}else DUEL.t-=raw; /* stays a moment, to read what is left */
+  if(KA.ult||DUEL.bars){DUEL.bars=!!KA.ult;for(const e of enemies)if(!e.isBot&&e.bar&&e!==(KA.ult&&KA.ult.tg)){if(KA.ult){e.barWas??=e.bar.visible;e.bar.visible=false}else if(e.barWas!=null){e.bar.visible=e.barWas;e.barWas=null}}} /* a monster's bar next to the lens would cover the close-up */
   const on=DUEL.t>0&&!!DUEL.foe;if(on!==DUEL.on){DUEL.on=on;document.body.classList.toggle('brDuel',on)}
   if(!on){DUEL.foe=null;return}
   const f=DUEL.foe,l=$('brDuel').children;

@@ -145,6 +145,7 @@ body.hpS3 #hpFill,body.hpS4 #hpFill,body.hpS5 #hpFill,body.hpS7 #hpFill{backgrou
 .num.dot{font-size:22px}
 .num.acc{font-size:38px;color:#ffe7a8}
 .num.total{font-size:61px;color:#F5C76B;text-shadow:0 2px 8px rgba(40,30,10,.8),0 4px 18px rgba(40,30,10,.6)}.num.total small{display:block;font:600 12px/1 Fredoka,sans-serif;letter-spacing:.15em;text-transform:uppercase;color:#FFF8EC;margin-bottom:4px}
+.num.say{font:600 24px/1 Fredoka,sans-serif;color:#ffe08a;text-shadow:0 0 3px #1c1315,0 1px 3px #1c1315,0 2px 10px rgba(28,19,21,.8)}
 .num.me{font-size:38px;color:#ff7a8a}
 .num.heal{font-size:30px;color:var(--green)}
 #toast{position:fixed;top:22%;left:0;right:0;text-align:center;font:400 italic 61px/1 'Editors Note',serif;color:#fff;opacity:0;pointer-events:none;text-shadow:0 4px 24px rgba(0,0,0,.6)}
@@ -863,6 +864,8 @@ body.brDuel :is(#stats,#hud){opacity:0!important}
 #brDuel .b i{position:absolute;top:0;bottom:0;left:0}#brDuel>div:last-child .b i{left:auto;right:0}
 #brDuel .g{background:#fff8ec}#brDuel .f{background:linear-gradient(180deg,#ff7d92 0 30%,#ee4565 30% 75%,#c32a4c 75%)}
 #brDuel .s{background:linear-gradient(180deg,#f2fbff 0 30%,#a5dcf5 30% 70%,#6fbbe0 70%)}#brDuel>div .b .s{left:var(--at,0)}#brDuel>div:last-child .b .s{left:auto;right:var(--at,0)}
+/* untouchable: the bar turns gold */
+body.royale.brGold #hpFill,body.brGold #brDuel>div:first-child .f,#brDuel .gold .f{background:linear-gradient(180deg,#fff0b8 0 30%,#f5c14e 30% 75%,#c98a1e 75%)!important}
 /* locked by it: your buttons rest until it lets go */
 :is(#acts,#roll,#nova){transition:opacity .15s}body.brHeld :is(#acts,#roll,#nova){opacity:.35}
 #stats.brHot div:nth-child(3) :is(b,small){color:#ff8fa3!important}
@@ -897,7 +900,7 @@ Object.assign(window,{THREE,GEM_LIGHT,buildGemChibi,tickGems,gemGeo,gemMat,gemIn
 <script defer src="./js/warden.js?v=3"></script>
 <script defer src="./js/hero.js?v=9"></script>
 <script defer src="./js/enemies.js?v=20"></script>
-<script defer src="./js/combat.js?v=32"></script>
+<script defer src="./js/combat.js?v=33"></script>
 <script defer src="./js/moves.js?v=4"></script>
 <script defer src="./js/skills.js?v=21"></script>
 <script defer src="./js/game.js?v=22"></script>
@@ -906,7 +909,7 @@ Object.assign(window,{THREE,GEM_LIGHT,buildGemChibi,tickGems,gemGeo,gemMat,gemIn
 <script defer src="./story/scenes.js?v=5"></script>
 <script defer src="./voice/lines.js?v=4"></script>
 <script defer src="./js/scenes.js?v=5"></script>
-<script defer src="./js/kael.js?v=66"></script>
+<script defer src="./js/kael.js?v=67"></script>
 <script defer src="./js/academy.js?v=7"></script>
 <script defer src="./js/route.js?v=28"></script>
 <style>/* cutscene subtitle card: same look as the skill cards (cream, squircle, tan edge, bold lowercase title), not clickable */
@@ -918,7 +921,7 @@ body.cut #dlg .dlA{display:none}
 body.nolv #lvB,body.nolv #lvT,body.nolv #xpT,body.nolv #xpBar{display:none!important} /* story: no level-ups, so no level or xp readouts */
 @media(max-width:600px){body.cut #dlg .dlC{padding:24px 32px;border-radius:38px}body.cut #dlN{font-size:24px}body.cut #dlT{font-size:16px}}</style>
 
-<script defer src="./js/update.js?v=46"></script>
+<script defer src="./js/update.js?v=47"></script>
 <script defer src="./js/royale-light.js?v=1"></script>
 <script defer src="./js/camera.js?v=15"></script>
 <script defer src="./js/xray.js?v=3"></script>
@@ -928,19 +931,20 @@ body.nolv #lvB,body.nolv #lvT,body.nolv #xpT,body.nolv #xpBar{display:none!impor
 <script defer src="./js/victory.js?v=12"></script>
 <script defer src="./js/bosslab.js?v=1"></script>
 <script defer src="./js/title.js?v=3"></script>
-<script defer src="./js/sol.js?v=8"></script>
+<script defer src="./js/sol.js?v=9"></script>
 <script defer src="./js/main.js?v=15"></script>
-<script defer src="./js/wren.js?v=8"></script>
+<script defer src="./js/wren.js?v=9"></script>
 <script defer src="./js/team.js?v=21"></script>
-<script defer src="./js/royale-map.js?v=7"></script>
-<script defer src="./js/royale-build.js?v=4"></script>
+<script defer src="./js/royale-map.js?v=8"></script>
+<script defer src="./js/royale-build.js?v=5"></script>
 <script defer src="./js/royale-fuse.js?v=1"></script>
-<script defer src="./js/royale-bots.js?v=10"></script>
-<script defer src="./js/royale-kits.js?v=2"></script>
+<script defer src="./js/royale-bots.js?v=11"></script>
+<script defer src="./js/royale-kits.js?v=3"></script>
 <script defer src="./js/royale-loot.js?v=1"></script>
-<script defer src="./js/royale-duel.js?v=1"></script>
+<script defer src="./js/royale-duel.js?v=2"></script>
+<script defer src="./js/royale-cloak.js?v=1"></script>
 <script defer src="./js/royale-anim.js?v=4"></script>
-<script defer src="./js/royale.js?v=22"></script>
+<script defer src="./js/royale.js?v=23"></script>
 <script defer src="./js/cards.js?v=1"></script>
 <script defer src="./js/app.js?v=20"></script>
 <style>/* HUD bars = the enemy head-bar look (Charlie 2026-12-02): square, thick dark outline, flat fill on a dark maroon track */

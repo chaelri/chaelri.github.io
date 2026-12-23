@@ -9,7 +9,7 @@ const BR_ROOMS=[
   {id:'geode',name:'the geode',x:0,z:-27,hw:7,hd:7,round:true,tint:[.98,.84,1.32],loot:[[-4.4,1],[4.4,1],[-1.8,-4.4],[1.8,-4.4]],guard:['bouncer',0,1,'nature']},
   {id:'giant',name:"the giant's heart",x:25,z:-24,hw:7,hd:5.5,tint:[1.18,.92,.95],loot:[[-5,-3.6],[5,-3.6],[-5,3.4]],guard:['golem',0,2.2,'fire']},
   {id:'ship',name:'the skyship',x:0,z:27,hw:8.5,hd:3.7,tint:[1.18,1,.78],loot:[[-7.2,-1.9],[-7.2,1.9],[7,1.9],[2.4,-2.2]],guard:['bouncer',-2,.2,'fire']},
-  {id:'glass',name:'the glass house',x:-24,z:24,hw:6.4,hd:6.4,round:true,open:true,tint:[.96,1.1,.94],loot:[[3.6,2.4],[-3.8,2.2]],guard:null}, /* glass: everyone can see in */
+  {id:'glass',name:'the glass house',x:-24,z:24,hw:6.4,hd:6.4,round:true,open:true,tint:[.96,1.1,.94],loot:[[2.6,3.2],[-3.8,2.2]],guard:null}, /* glass: everyone can see in */
 ];
 for(const r of BR_ROOMS)Object.assign(r,{fade:{value:0},roof:null,doors:[]});
 const brRoomAt=(x,z)=>{for(const r of BR_ROOMS){const a=x-r.x,b=z-r.z;if(r.round?a*a+b*b<r.hw*r.hw:Math.abs(a)<r.hw&&Math.abs(b)<r.hd)return r}return null};
@@ -33,7 +33,7 @@ function brStructures({near,outN,mats}){
   const add=(m,g,x=0,y=0,z=0,rx=0,ry=0,rz=0,s=1,line=true,og=null)=>{const sv=Array.isArray(s)?s:[s,s,s],mx=P0.clone().multiply(M4(x,y,z,rx,ry,rz,s));if(line)out.push((og||fat(g,sv)).applyMatrix4(mx));(fill[m]=fill[m]||[]).push(g.applyMatrix4(mx))};
   const B=(w,h,d)=>new THREE.BoxGeometry(w,h,d),C=(r0,r1,h,n=8)=>new THREE.CylinderGeometry(r1,r0,h,n),K=(r,h,n=6)=>new THREE.ConeGeometry(r,h,n),O=r=>new THREE.OctahedronGeometry(r),I=(r,d=1)=>new THREE.IcosahedronGeometry(r,d);
   const ring=(m,R,r,x,y,z,rx=0,ry=0,rz=0,n=28,arc=PI*2,k=6,s=1)=>add(m,new THREE.TorusGeometry(R,r,k,n,arc),x,y,z,rx,ry,rz,s,true,new THREE.TorusGeometry(R,r+OL*.8,k,n,arc));
-  const wall=(x,z,w,d,more)=>{const o={x,z,hw:w/2,hd:d/2,...more};BR_WALLS.push(o);return o},flat=(x,z,hw,hd)=>BRL.flats.push({x,z,hw,hd});
+  const wall=(x,z,w,d,more)=>{const o={x,z,hw:w/2,hd:d/2,...more};BR_WALLS.push(o);return o},seg=(ax,az,bx,bz,t)=>BR_SEGS.push({ax,az,bx,bz,t}),flat=(x,z,hw,hd)=>BRL.flats.push({x,z,hw,hd});
   const meshes=(s,mat,shade)=>{const g=new THREE.Group(),fl=l=>mergeGeometries(l.map(q=>q.index?q.toNonIndexed():q),false);
     for(const k in s.fill){const m=new THREE.Mesh(fl(s.fill[k]),mat(mats[k]));m.castShadow=m.receiveShadow=true;g.add(m)}
     if(s.out.length)g.add(new THREE.Mesh(fl(s.out),shade));return g};
@@ -67,10 +67,10 @@ function brStructures({near,outN,mats}){
   const clump=(m,x,z,s)=>{crys(m,.5*s,1.8*s,x,z,.12,.05);crys(m,.34*s,1.1*s,x+.6*s,z+.2*s,.5,.1);crys(m,.3*s,.95*s,x-.55*s,z+.1*s,-.5,.1)};
 
   /* ---- centre: the star machine. Three gem planets sweep round the court on brass arms ---- */
-  add('trim',C(3.1,2.9,.3,12),0,.15,0);add('stone',C(2.3,2,.5,12),0,.5,0);add('brass',C(.55,.32,2.3,8),0,1.8,0);wall(0,0,3.4,3.4);flat(0,0,3,3);
+  add('trim',C(3.1,2.9,.3,12),0,.15,0);add('stone',C(2.3,2,.5,12),0,.5,0);add('brass',C(.55,.32,2.3,8),0,1.8,0);wall(0,0,3.4,3.4,{round:1.7});flat(0,0,3,3);
   for(let i=0;i<4;i++){const a=i/4*PI*2;add('gold',B(.4,.08,1.3),Math.cos(a)*7,.05,Math.sin(a)*7,0,-a+PI/2,0,1,false)}
-  for(const[a,b]of[[1,1],[1,-1],[-1,1],[-1,-1]])at(a*8.6,0,b*8.6,0,0,0,()=>{add('trim',C(1.1,.95,.5,8),0,.25,0);add('stone',C(.8,.55,1.5,8),0,1.2,0);add('brass',C(.8,.8,.2,8),0,2.05,0);add(a*b>0?'aqua':'pink',O(.62),0,3,0,0,.4,0,[1,1.35,1]);wall(a*8.6,b*8.6,1.9,1.9)});
-  BRL.planets=[[5.4,0,1.15,'pink'],[5.4,2.1,.95,'aqua'],[5.4,4.2,1.05,'vio']].map(([r,o,s,m])=>({r,o,s,m,w:wall(r,0,1.9,1.9,{dyn:true})}));
+  for(const[a,b]of[[1,1],[1,-1],[-1,1],[-1,-1]])at(a*8.6,0,b*8.6,0,0,0,()=>{add('trim',C(1.1,.95,.5,8),0,.25,0);add('stone',C(.8,.55,1.5,8),0,1.2,0);add('brass',C(.8,.8,.2,8),0,2.05,0);add(a*b>0?'aqua':'pink',O(.62),0,3,0,0,.4,0,[1,1.35,1]);wall(a*8.6,b*8.6,1.9,1.9,{round:1})});
+  BRL.planets=[[5.4,0,1.15,'pink'],[5.4,2.1,.95,'aqua'],[5.4,4.2,1.05,'vio']].map(([r,o,s,m])=>({r,o,s,m,w:wall(r,0,1.9,1.9,{dyn:true,round:.95})}));
   BRL.arms=loose(()=>{for(const{r,o,s,m}of BRL.planets)at(0,0,0,0,-o,0,()=>{add('brass',B(r,.2,.24),r/2,2.95,0);add('brass',C(.12,.12,1.2,6),r,2.4,0);add(m,I(s,1),r,s+.15,0,.3,.4,.2);if(m==='vio')ring('brass',s*1.5,.09,r,s+.15,0,PI/2.5,0,0,20)})});
   const core=loose(()=>{add('gold',I(.85,0),0,0,0);ring('brass',1.25,.07,0,0,0,.5,0,0);ring('brass',1.6,.07,0,0,0,1.4,.6,0)});core.position.y=3.4;BRL.spin=[[core,.25,.5,.1]];
 
@@ -98,9 +98,9 @@ function brStructures({near,outN,mats}){
   {const r=RM.geode,D=PI/180;at(r.x,0,r.z,0,0,0,()=>{
     add('glow',C(r.hw,r.hw,.06,20),0,.04,0,0,0,0,1,false);for(let i=0;i<14;i++){const a=i*2.4,q=1.6+(i%5)*1;add(['vio','night','rock'][i%3],C(.7,.7,.05,6),Math.cos(a)*q,.085,Math.sin(a)*q,0,a,0,1,false)}flat(r.x,r.z,5,5);
     const L=[25,45,65,115,135,155];for(let i=0;i<8;i++)L.push(205+i*18.57);
-    L.forEach((d,i)=>{const a=d*D,x=Math.cos(a)*r.hw,z=Math.sin(a)*r.hw,front=x+z>1;wall(r.x+x,r.z+z,2.35,2.35);
+    L.forEach((d,i)=>{const a=d*D,x=Math.cos(a)*r.hw,z=Math.sin(a)*r.hw,front=x+z>1;wall(r.x+x,r.z+z,2.35,2.35,{sight:true});if(i&&d-L[i-1]<30){const p=L[i-1]*D;seg(r.x+Math.cos(p)*r.hw,r.z+Math.sin(p)*r.hw,r.x+x,r.z+z,1.12)}
       if(front){add('rock',I(1.35,0),x,.1,z,i,i*2,0,[1,.7,1]);roof(r,()=>add('rock',I(1.5,0),x,1.3,z,i*1.3,i,0,[1,1.25,1]))}else{add('rock',I(1.55,0),x,1.2,z,i*1.3,i,0,[1,1.3,1]);crys(['pink','aqua','vio'][i%3],.3,1.1,Math.cos(a)*(r.hw-1.3),Math.sin(a)*(r.hw-1.3),-Math.cos(a)*.7,-Math.sin(a)*.7,.4)}});
-    for(const d of[0,90,180]){const a=d*D,c=Math.cos(a),n=Math.sin(a);entry(r,c*(r.hw+.6),n*(r.hw+.6),PI/2-a,3.4,'aqua',true);for(const q of[-1,1])wall(r.x+c*(r.hw+1.4)-n*q*2.5,r.z+n*(r.hw+1.4)+c*q*2.5,1,1)}
+    for(const d of[0,90,180]){const a=d*D,c=Math.cos(a),n=Math.sin(a);entry(r,c*(r.hw+.6),n*(r.hw+.6),PI/2-a,3.4,'aqua',true);for(const q of[-1,1]){const px=r.x+c*(r.hw+1.4)-n*q*2.5,pz=r.z+n*(r.hw+1.4)+c*q*2.5,e=a+q*25*D;wall(px,pz,1,1,{sight:true});seg(r.x+Math.cos(e)*r.hw,r.z+Math.sin(e)*r.hw,px,pz,.55)}}
     crys('vio',.85,2.6,0,-1.6,.05,0);crys('pink',.55,1.7,-.9,-1.2,-.4,.2);crys('aqua',.5,1.5,.95,-1.3,.42,.2);wall(r.x,r.z-1.5,2.2,1.7);
     for(const[x,z,m]of[[-4.1,-2.3,'pink'],[4.1,-2.3,'aqua'],[-2.6,3.1,'aqua'],[2.8,3.1,'vio']]){clump(m,x,z,.85);wall(r.x+x,r.z+z,1.5,1.1)}
     roof(r,()=>{add('rock',I(8.1,2),0,1.5,0,0,.3,0,[1,.42,1]);crys('vio',1.1,3.2,.3,.4,.06,.08,4);crys('pink',.85,2.5,-1.7,.9,-.42,.25,3.9);crys('aqua',.8,2.4,1.9,1.1,.45,.25,3.8);crys('pink',.6,1.8,1,-1.6,.25,-.4,4);crys('aqua',.55,1.6,-1,-1.5,-.3,-.4,4);
@@ -112,14 +112,14 @@ function brStructures({near,outN,mats}){
     add('stoneD',B(r.hw*2,.06,r.hd*2),0,.04,0,0,0,0,1,false);for(let i=0;i<7;i++)for(let j=0;j<5;j++)if((i+j)%2)add('trim',B(1.8,.05,1.9),(i-3)*1.95,.07,(j-2)*2.1,0,0,0,1,false);flat(r.x,r.z,r.hw,r.hd);
     shell(r,1.2,{w:[[0,3.6]],s:[[2.4,3.6]],e:[[-1.6,3.4]]},'pink',(L,front)=>{const n=Math.max(1,Math.round(L/1.7)),w=L/n;for(let i=0;i<n;i++){const x=(i-(n-1)/2)*w,h=2.1+(i%2)*.35;if(front){add('stone',B(w-.02,.75,1.1),x,.37,0);roof(r,()=>add('stone',B(w-.02,h-.6,1.1),x,.7+(h-.6)/2,0))}else{add('stone',B(w-.02,h,1.1),x,h/2,0);add('trim',B(w,.2,1.3),x,h+.1,0,0,0,0,1,false)}}});
     for(const x of[-5,-2.4,.2,2.8,5.4])ring('page',r.hd-.5,.2,x,1.1,0,0,PI/2,0,6,.72,5); // ribs
-    add('brass',C(1.35,1.1,.5,8),0,.25,-1.6);add('trim',C(.9,.7,.5,8),0,.75,-1.6);wall(r.x,r.z-1.6,2.3,2.3);
-    for(const[x,z]of[[-3.4,1.9],[3.7,1.2],[-3.2,-2.6]]){add('stoneD',C(.85,.75,.7,7),x,.35,z);add('page',C(.7,.62,.6,7),x+.08,.98,z,0,.5,0);wall(r.x+x,r.z+z,1.6,1.6)}
+    add('brass',C(1.35,1.1,.5,8),0,.25,-1.6);add('trim',C(.9,.7,.5,8),0,.75,-1.6);wall(r.x,r.z-1.6,2.3,2.3,{round:1.2});
+    for(const[x,z]of[[-3.4,1.9],[3.7,1.2],[-3.2,-2.6]]){add('stoneD',C(.85,.75,.7,7),x,.35,z);add('page',C(.7,.62,.6,7),x+.08,.98,z,0,.5,0);wall(r.x+x,r.z+z,1.6,1.6,{round:.85})}
     roof(r,()=>{const h=(R,L)=>new THREE.CylinderGeometry(R,R,L,10,1,false,0,PI).rotateZ(PI/2);add('stone',h(r.hd+.9,r.hw*2+1.4),0,2.45,0,0,0,0,[1,.48,1]);for(const x of[-5.6,4.6])add('gold',h(r.hd+1.05,.8),x,2.45,0,0,0,0,[1,.49,1]);add('trim',h(r.hd+1,.3),-1,2.45,0,0,0,0,[1,.485,1],false);
       add('teal',O(1.2),-.6,5,3.2,.7,0,0,[1.1,1.1,.45]);for(const q of[-1,1])add('gold',B(.22,.22,3.6),-.6+q*1.7,5.05,3.1,.62,0,0,1,false)})});
     BRL.heart=loose(()=>{add('pink',O(.95),0,0,0,0,0,0,[1,1.25,1]);add('pink',O(.6),.75,.35,0,0,.4,0);add('pink',O(.6),-.75,.35,0,0,-.4,0)});BRL.heart.position.set(r.x,2.1,r.z-1.6);
     /* the head rolled off by the neck, the arm still reaches for the sword */
     at(13.2,0,-17.4,0,0,0,()=>{for(const o of[-.3,.3]){const a=PI/4+o;add('night',O(.46),Math.sin(a)*2.2,1.75,Math.cos(a)*2.2,0,a,0,[.9,1.25,.6])}
-      at(0,1.5,0,-.42,.6,.3,()=>{add('stone',I(2.4,1));for(let i=0;i<8;i++){const a=i/8*PI*2;add('gold',K(.36,1.1,4),Math.cos(a)*1.5,2.2,Math.sin(a)*1.5)}ring('gold',1.6,.2,0,1.75,0,PI/2,0,0,8)})});wall(13.2,-17.4,4.3,4.3);
+      at(0,1.5,0,-.42,.6,.3,()=>{add('stone',I(2.4,1));for(let i=0;i<8;i++){const a=i/8*PI*2;add('gold',K(.36,1.1,4),Math.cos(a)*1.5,2.2,Math.sin(a)*1.5)}ring('gold',1.6,.2,0,1.75,0,PI/2,0,0,8)})});wall(13.2,-17.4,4.3,4.3,{round:2.2});
     at(20.6,.6,-15.6,0,-PI/2+.12,0,()=>{add('stone',C(.6,.9,2.2,6),0,.1,0,0,0,PI/2+.1);add('stoneD',C(.4,.8,2,6),2.2,.2,0,0,0,PI/2-.2);for(let i=0;i<4;i++)add('stone',B(.75,.26,.26),3.6,.35,-.48+i*.32,0,(i-1.5)*-.14,-.25)});wall(20.7,-14.2,1.8,4.8);
     at(20.4,0,-9.4,.1,.5,.2,()=>{add('aqua',B(1.15,4.2,.34),0,1.9,0);add('gold',B(2.9,.42,.6),0,4.2,0);add('red',C(.24,.24,1.3,6),0,5,0);add('gold',O(.45),0,5.9,0)});add('stoneD',C(1.3,.9,.4,7),20.4,.15,-9.4);wall(20.4,-9.4,1.7,1.5)}
 
@@ -142,9 +142,10 @@ function brStructures({near,outN,mats}){
   {const r=RM.glass,R=r.hw,N=12,glass=[];at(r.x,0,r.z,0,0,0,()=>{const door=i=>i===2||i===6||i===10;
     for(let i=0;i<N;i++){const a=(i+.5)/N*PI*2,b=i/N*PI*2,L=2*R*Math.sin(PI/N);add('leafy',B(.24,2.5,.24),Math.cos(b)*R,1.25,Math.sin(b)*R,0,-b,0);const x=Math.cos(a)*R*.966,z=Math.sin(a)*R*.966;
       if(door(i)){entry(r,x,z,PI/2-a,L,'pink');continue}
-      add('stone',B(L,.55,.5),x,.27,z,0,-a+PI/2,0);glass.push([r.x+x,1.5,r.z+z,-a+PI/2,L-.2]);for(const t of[-.36,-.12,.12,.36])wall(r.x+x-Math.sin(a)*L*t,r.z+z+Math.cos(a)*L*t,.95,.95)}
+      add('stone',B(L,.55,.5),x,.27,z,0,-a+PI/2,0);glass.push([r.x+x,1.5,r.z+z,-a+PI/2,L-.2]);for(const t of[-.36,-.12,.12,.36])wall(r.x+x-Math.sin(a)*L*t,r.z+z+Math.cos(a)*L*t,.95,.95,{sight:true});
+      const e=i=>door((i+N)%N)?.42:.5;seg(r.x+x+Math.sin(a)*L*e(i-1),r.z+z-Math.cos(a)*L*e(i-1),r.x+x-Math.sin(a)*L*e(i+1),r.z+z+Math.cos(a)*L*e(i+1),.27)}
     ring('leafy',R,.13,0,2.5,0,PI/2,0,0,N);for(let i=0;i<4;i++)ring('leafy',R,.11,0,2.5,0,0,i*PI/4,0,14,PI,5,[1,.4,1]);ring('leafy',R*.5,.1,0,2.5+R*.346,0,PI/2,0,0,N);add('gold',O(.5),0,5.5,0,0,0,0,[1,1.5,1]);
-    for(const[x,z]of[[-3.1,-1.6],[2.4,-3.6]]){add('bed',C(.95,1.1,.7,8),x,.35,z);for(let i=0;i<5;i++)add(['pink','gold','aqua'][i%3],O(.32),x+Math.cos(i*1.26)*.55,1+(i%2)*.3,z+Math.sin(i*1.26)*.55);wall(r.x+x,r.z+z,1.9,1.9)}
+    for(const[x,z]of[[-1.29,-4.83],[4.83,1.29]]){add('bed',C(.95,1.1,.7,8),x,.35,z);for(let i=0;i<5;i++)add(['pink','gold','aqua'][i%3],O(.32),x+Math.cos(i*1.26)*.55,1+(i%2)*.3,z+Math.sin(i*1.26)*.55);wall(r.x+x,r.z+z,1.9,1.9,{round:1})}
     add('stone',C(1.2,1.2,.1,8),0,.05,-1,0,0,0,1,false);add('leafy',C(.9,.9,.1,8),0,.09,-1,0,0,0,1,false)});flat(r.x,r.z-1,1.2,1.2);
     const gm=new THREE.MeshBasicMaterial({color:0xbfeee6,transparent:true,opacity:.26,depthWrite:false,side:THREE.DoubleSide,toneMapped:false}),gl=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.28,depthWrite:false,side:THREE.DoubleSide,toneMapped:false});
     for(const[x,y,z,a,w]of glass){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,1.9),gm),s=new THREE.Mesh(new THREE.PlaneGeometry(w*.14,1.9),gl);m.position.set(x,y,z);m.rotation.y=a;s.position.set(x,y,z);s.rotation.set(0,a,.4,'YXZ');m.renderOrder=s.renderOrder=4;BRM.parts.push(m,s)}
@@ -157,7 +158,7 @@ function brStructures({near,outN,mats}){
       bishop:m=>{base(m,.9,1.6);add(m,I(.62,1),0,2.75,0,0,0,0,[1,1.35,1]);add('gold',I(.18,0),0,3.65,0)},
       knight:m=>{base(m,.95,.7);add(m,B(.75,1.5,.95),0,1.9,.05,-.25,0,0);add(m,B(.62,.7,1.45),0,2.6,.5,.35,0,0);add(m,K(.2,.5,4),-.2,3.15,-.05);add(m,K(.2,.5,4),.2,3.15,-.05);add('gold',B(.16,1.4,.3),0,2.1,-.55,-.25,0,0)},
       queen:m=>{base(m,1,2);add(m,C(.5,.85,.6,8),0,2.9,0);for(let i=0;i<6;i++)add('gold',K(.17,.5,4),Math.cos(i*1.047)*.68,3.4,Math.sin(i*1.047)*.68);add('pink',I(.4,0),0,3.5,0)}};
-    BRL.pieces=[['rook','page',0,0],['queen','page',3,0],['pawn','page',1,1],['pawn','page',4,1],['knight','night',2,3],['pawn','night',5,3],['bishop','night',0,4],['rook','night',5,5]].map(([kind,col,i,j])=>{const s={pawn:1.4,rook:1.7,bishop:1.6,knight:1.7,queen:1.8}[kind],g=loose(()=>draw[kind](col));return{kind,i,j,i0:i,j0:j,g,w:wall(cx+q(i),cz+q(j),s,s,{piece:true})}});
+    BRL.pieces=[['rook','page',0,0],['queen','page',3,0],['pawn','page',1,1],['pawn','page',4,1],['knight','night',2,3],['pawn','night',5,3],['bishop','night',0,4],['rook','night',5,5]].map(([kind,col,i,j])=>{const s={pawn:1.4,rook:1.7,bishop:1.6,knight:1.7,queen:1.8}[kind],g=loose(()=>draw[kind](col));return{kind,i,j,i0:i,j0:j,g,w:wall(cx+q(i),cz+q(j),s,s,{piece:true,round:s/2})}});
     at(cx+q(2)-.6,.95,cz+q(5)-.2,0,.35,PI/2,()=>{base('night',1.05,2.1);add('night',C(.52,.82,.7,8),0,3,0);add('gold',O(.5),0,3.85,0,0,0,0,[.8,1.3,.8])});wall(cx+q(2)-2.3,cz+q(5)-.1,4.6,2);
     for(const[x,z,ry]of[[13.4,18.4,PI/2],[18.8,13.2,0]]){at(x,0,z,0,ry,0,()=>{for(let i=0;i<3;i++)at((i-1)*1.35,0,0,0,0,[-.02,-.16,-.42][i],()=>{add('page',B(.5,2.5,1.7),0,1.25,0);add('dark',B(.54,.08,1.4),0,1.25,0,0,0,0,1,false);for(const[y,z2]of[[1.8,.35],[1.8,-.35],[.7,0]])add('dark',C(.16,.16,.56,6),0,y,z2,0,0,PI/2,1,false)})});ry?wall(x,z,1.8,4.2):wall(x,z,4.2,1.8)}}
 

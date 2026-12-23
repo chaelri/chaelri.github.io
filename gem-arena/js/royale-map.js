@@ -80,7 +80,8 @@ const BR_BUSH=[[-17,-5.4,4.6,3.4],[17,5.4,4.6,3.4],[-17,5.2,4,3.4],[15.4,-5.2,3.
   [-36,-36,5.4,5.4],[36,-36,5.4,5.4],[-36,36,5.4,5.4],[36,36,5.4,5.4],[-36.4,-11,3.4,6.4],[36.4,11,3.4,6.4],[36.4,-11,3.4,6.4],[-36.4,11,3.4,6.4],[-13,-36.6,6.4,3.4],[13.4,-36.4,6.4,3.4],[-13.4,36.4,6.4,3.4],[14.4,36.4,6.4,3.4],
   [-24.4,26.4,4,2.4]].map(([x,z,w,d])=>({x,z,hw:w/2,hd:d/2})).concat({x:12,z:27,hw:2.3,hd:2.5,sail:true});
 const brBushAt=(x,z)=>BR_BUSH.findIndex(b=>Math.abs(x-b.x)<b.hw&&Math.abs(z-b.z)<b.hd);
-const BR_WALLS=[]; /* filled by brStructures(). dyn: planets, always moving. piece: chess, moves now and then */
+const BR_SEGS=[]; /* slanted walls: {ax,az,bx,bz,t}, t = half the thickness. What your feet meet; sight and shots still use the boxes along them */
+const BR_WALLS=[]; /* round: the radius of a round thing. sight: only for sight and shots, BR_SEGS has the feet. */ /* filled by brStructures(). dyn: planets, always moving. piece: chess, moves now and then */
 
 function brMask(){
   const N=840,cv=document.createElement('canvas');cv.width=cv.height=N;const c=cv.getContext('2d'),S=N/(BR_MASK*2),at=v=>(v+BR_MASK)*S,road=(w,...l)=>{c.lineWidth=w*S;c.beginPath();l.forEach(([x,z],i)=>i?c.lineTo(at(x),at(z)):c.moveTo(at(x),at(z)));c.stroke()};
@@ -185,8 +186,13 @@ function brMapShow(on){
 /* ---- geometry queries ---- */
 function brWallPush(o,r){
   const lim=BR_ARENA-r;o.x=clamp(o.x,-lim,lim);o.z=clamp(o.z,-lim,lim);
-  for(const w of BR_WALLS){const dx=o.x-w.x,dz=o.z-w.z,ox=w.hw+r-Math.abs(dx),oz=w.hd+r-Math.abs(dz);
-    if(ox>0&&oz>0){if(ox<oz)o.x+=(dx<0?-1:1)*ox;else o.z+=(dz<0?-1:1)*oz}}
+  /* everything is met as what it looks like, a round hero against a round, slanted or straight thing, so you slide past edges. Twice: the second pass settles a corner between two */
+  for(let n=0,hit=true;n<2&&hit;n++){hit=false;
+    for(const w of BR_WALLS){if(w.sight)continue;const dx=o.x-w.x,dz=o.z-w.z,ox=w.hw+r-Math.abs(dx),oz=w.hd+r-Math.abs(dz);if(ox<=0||oz<=0)continue;
+      if(w.round){const d=Math.hypot(dx,dz)||1e-6,p=w.round+r-d;if(p>0){o.x+=dx/d*p;o.z+=dz/d*p;hit=true}continue}
+      if(ox<r&&oz<r){const ex=r-ox,ez=r-oz,d=Math.hypot(ex,ez)||1e-6,p=r-d;if(p>0){o.x+=Math.sign(dx)*ex/d*p;o.z+=Math.sign(dz)*ez/d*p;hit=true}} /* past its corner */
+      else{hit=true;if(ox<oz)o.x+=(dx<0?-1:1)*ox;else o.z+=(dz<0?-1:1)*oz}}
+    for(const w of BR_SEGS){const vx=w.bx-w.ax,vz=w.bz-w.az,u=clamp(((o.x-w.ax)*vx+(o.z-w.az)*vz)/(vx*vx+vz*vz)),dx=o.x-w.ax-vx*u,dz=o.z-w.az-vz*u,d=Math.hypot(dx,dz)||1e-6,p=w.t+r-d;if(p>0){o.x+=dx/d*p;o.z+=dz/d*p;hit=true}}}
 }
 function brInWall(x,z,pad=0,still=false){ // still: ignore the planets, they will be gone in a moment
   if(Math.abs(x)>BR_ARENA-pad||Math.abs(z)>BR_ARENA-pad)return true;

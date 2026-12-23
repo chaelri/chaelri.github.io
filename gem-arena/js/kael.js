@@ -190,7 +190,7 @@ const KU={
   if(KA.us==='7'){ // not available on a gem rock: it needs a living enemy, and nothing is spent if there is none
     if(P.tgt&&P.tgt.isRock){popNum(P.x,3,P.z,'no target','dot','#ffffff');return}
     let t0=P.tgt&&kAlive(P.tgt)&&Math.hypot(P.tgt.x-P.x,P.tgt.z-P.z)-kRad(P.tgt)<9?P.tgt:kPick();if(G.mode==='royale'&&!(t0&&t0.isBot))t0=brHeroNear(9)||t0;if(!t0){popNum(P.x,3,P.z,'no target','dot','#ffffff');return}
-    if(G.mode==='royale'&&!brCanSeize(t0)){popNum(P.x,3,P.z,'wait','dot','#ffffff');return} /* they are in an ultimate already: yours is kept */
+    if(G.mode==='royale'&&!brCanSeize(t0)){popNum(P.x,3,P.z,'wait','say');return} /* they are in an ultimate already: yours is kept */
     P.charge=0;tallyStart(1);sfx('levelUp');sfx('kUlt');KA.len0=WEAP.sword.len;WEAP.sword.len=.1;G.noAttack=true;P.atkT=-1;
     KA.ult={t:0,type:'F',ev:[],hit:0,tg:t0,lx:t0?t0.x:P.x+Math.sin(P.face)*2.5,lz:t0?t0.z:P.z+Math.cos(P.face)*2.5,acc:0,phase:'flurry',cw:0};KA.cur='ult';KA.curT=G.time;if(G.mode==='royale')brSeize(t0);return}
   const d=KU[KA.us]||KU['1'];P.charge=0;tallyStart(1);sfx('levelUp');sfx('kUlt');startMove(d.body);P.mv.lv=3;P.inv=Math.max(P.inv,.6);

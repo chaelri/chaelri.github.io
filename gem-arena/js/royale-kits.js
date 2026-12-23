@@ -24,9 +24,10 @@ function brAct(b,k,f){
 const brPrey=b=>[...brFoes(b),...enemies.filter(e=>(e.isGuardian||e.isPest)&&e.state!=='dead')];
 function brArea(b,x,z,r,dmg,{face=null,arc=0,el=b.el,then}={}){let n=0;
   for(const f of brPrey(b)){const dx=f.x-x,dz=f.z-z,d=Math.hypot(dx,dz);
-    if(d>r+(f.isMe?.35:f.T.r*.6)||face!==null&&d>.9&&angDiff(face,Math.atan2(dx,dz))>arc||!brClear(x,z,f.x,f.z))continue;n++;brStrike(b,f,dmg,x,z,el);if(then&&brUp(f))then(f)}
+    if(d>r+(f.isMe?.35:f.T.r*.6)||face!==null&&d>.9&&angDiff(face,Math.atan2(dx,dz))>arc||!brClear(x,z,f.x,f.z)||brBlocked(f))continue;n++;brStrike(b,f,dmg,x,z,el);if(then&&brUp(f))then(f)}
   return n}
 function brStrike(b,f,dmg,x,z,el,hold){
+  if(brBlocked(f))return;
   if(f.brMark&&f.brMark.by===b&&f.brMark.until>G.time)dmg*=SOL_AEGIS.vuln;
   if(hold)dmg=Math.min(dmg,f.hp-1);dmg=Math.round(dmg);if(dmg<1)return;
   b.ult=Math.min(1,b.ult+dmg/300);if(f.isMe)brHurtMe(dmg,b,x,z,el);else brHurt(f,dmg,b)}
@@ -78,11 +79,11 @@ function brFlag(src,b,y,life){if(!brNear(b.x,b.z,0))return;const g=src.clone();g
 function brTickKits(dt){
   for(const v of BRK.vines){if(!brUp(v.f)&&!v.landed){v.dead=1;wrVineDrop(v);continue}
     const r=wrVineTick(v,dt,v.f.x,v.f.z);
-    if(r==='hit'){const f=v.f;v.landed=true;if(!(f.isMe?P.roll>0:f.rollT>0||f.inv>0)){brStrike(v.b,f,brDmg(v.b,BR_DMG.bow.snare),v.start.x,v.start.z,'nature');if(brUp(f)){if(f.isMe){BR.rootT=Math.max(BR.rootT,2.4);wrRoot({g:hero.g,x:P.x,z:P.z,T:{r:.55,size:1.2}})}else wrRoot(f)}}if(brNear(f.x,f.z))sfx('root')}
+    if(r==='hit'){const f=v.f;v.landed=true;if(!(f.isMe?P.roll>0:f.rollT>0)&&!brBlocked(f)){brStrike(v.b,f,brDmg(v.b,BR_DMG.bow.snare),v.start.x,v.start.z,'nature');if(brUp(f)){if(f.isMe){BR.rootT=Math.max(BR.rootT,2.4);wrRoot({g:hero.g,x:P.x,z:P.z,T:{r:.55,size:1.2}})}else wrRoot(f)}}if(brNear(f.x,f.z))sfx('root')}
     else if(r==='done'){v.dead=1;wrVineDrop(v)}}
   BRK.vines=BRK.vines.filter(v=>!v.dead);
   for(const v of BRK.vorts){solWellSpin(v,dt);
-    for(const f of brFoes(v.b)){const dx=v.cx-f.x,dz=v.cz-f.z,d=Math.hypot(dx,dz);if(d>=v.r||d<=.75||f.inv>0||f.isMe&&P.roll>0||!brClear(v.cx,v.cz,f.x,f.z))continue;const o=f.isMe?P:f,s=Math.min(d-.7,13.5*dt);o.x+=dx/d*s;o.z+=dz/d*s}
+    for(const f of brFoes(v.b)){const dx=v.cx-f.x,dz=v.cz-f.z,d=Math.hypot(dx,dz);if(d>=v.r||d<=.75||brInvul(f)||f.isMe&&P.roll>0||!brClear(v.cx,v.cz,f.x,f.z))continue;const o=f.isMe?P:f,s=Math.min(d-.7,13.5*dt);o.x+=dx/d*s;o.z+=dz/d*s}
     if(!v.marked&&v.t>=v.dur*.55){v.marked=true;brArea(v.b,v.cx,v.cz,v.r,brDmg(v.b,BR_DMG.support.pull),{el:'gem',then:f=>{if(!(f.isBot||f.isMe)||f.isMe&&P.roll>0)return;brStunned(f,SOL_AEGIS.stun);brMarkOn(v.b,f)}})}
     if(v.t>=v.dur){solDispose(v.group);v.dead=1}}
   BRK.vorts=BRK.vorts.filter(v=>!v.dead);
@@ -95,7 +96,7 @@ function brTickKits(dt){
     for(const r of l.rocks){const u=r.userData,k=clamp((l.t-u.ap)/.2),g=(1-Math.pow(1-k,3))*fade;r.scale.set(u.s[0]*g,u.s[1]*g,u.s[2]*g);r.visible=g>0;
       if(!u.hit&&l.t>=u.ap&&!BR.over){u.hit=true;for(const f of brPrey(l.b))if((f.brRock||0)<G.time-.09&&Math.hypot(f.x-r.position.x,f.z-r.position.z)<2+(f.isMe?.2:f.T.r)&&brClear(l.x,l.z,f.x,f.z)){f.brRock=G.time;brStrike(l.b,f,brDmg(l.b,BR_DMG.sword.rock),l.x,l.z,'fire')}}}
     if(!l.boom&&l.t>.3){l.boom=true;if(brNear(l.x,l.z)){shake=Math.max(shake,.15);sfx('slam')}}
-    if((l.tk-=dt)<=0&&l.t>.4&&l.t<l.life-.3&&!BR.over){l.tk=.4;for(const f of brPrey(l.b))if(brInLane(l.x,l.z,l.face,f)&&brClear(l.x,l.z,f.x,f.z)){f.kSlow=G.time+.7;brStrike(l.b,f,brDmg(l.b,BR_DMG.sword.lane),l.x,l.z,'fire')}}
+    if((l.tk-=dt)<=0&&l.t>.4&&l.t<l.life-.3&&!BR.over){l.tk=.4;for(const f of brPrey(l.b))if(brInLane(l.x,l.z,l.face,f)&&brClear(l.x,l.z,f.x,f.z)){if(!brInvul(f))f.kSlow=G.time+.7;brStrike(l.b,f,brDmg(l.b,BR_DMG.sword.lane),l.x,l.z,'fire')}}
     if(l.t>=l.life){brMagmaDrop(l);l.dead=1}}
   BRK.lanes=BRK.lanes.filter(l=>!l.dead)}
 function brMarkOn(b,f){const k=f.brMark={by:b,until:G.time+SOL_AEGIS.markDur},mesh=new THREE.Mesh(solMarkGeo,new THREE.MeshBasicMaterial({color:SOL_AEGIS.gold,toneMapped:false}));addHull(mesh,.09,OL_BLACK,1,true);scene.add(mesh);BRK.marks.push({f,k,mesh})}

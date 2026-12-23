@@ -88,7 +88,7 @@ function brTickZone(dt){
   if(BR.outside&&!BR.over){P.hp=Math.max(0,P.hp-n);BR.me.hitT=G.time;hpGhostWait=.3;popNum(P.x,2.6,P.z,'-'+n,'me');renderHp();$('vig').animate([{opacity:.6},{opacity:0}],{duration:450});sfx('burn');if(P.hp<=0){BR.lastBy=null;brLose()}}}
 
 /* ---- your hero taking hits ---- */
-function brHurtMe(dmg,b,x,z,el){if(BR.over||P.inv>0||!P.alive)return;BR.src=b;brOpen(BR.me,.8);BR.me.hitBy=b;BR.me.hitT=G.time;hurtPlayer(dmg,x,z,el,true);BR.src=null}
+function brHurtMe(dmg,b,x,z,el){if(P.alive&&brBlocked(BR.me)||BR.over||P.inv>0||!P.alive)return;BR.src=b;brOpen(BR.me,.8);BR.me.hitBy=b;BR.me.hitT=G.time;hurtPlayer(dmg,x,z,el,true);BR.src=null}
 function royaleDown(){BR.lastBy=BR.src||enemies.find(e=>(e.isGuardian||e.isPest)&&e.angry&&e.angry.isMe)||null;brLose()}
 
 /* ---- guardians: asleep until someone comes close, then they guard their own spot ---- */
@@ -209,7 +209,7 @@ function royaleHud(){ // called by the main loop four times a second, instead of
 
 /* ---- match start, stop, frame ---- */
 function brClean(){
-  brKitsClean();brEarsClean();brDuelClear();document.body.classList.remove('brFin');if(BR.fin){BR.fin=null;finClear()}
+  brKitsClean();brEarsClean();brDuelClear();brCloaksClear();document.body.classList.remove('brFin');if(BR.fin){BR.fin=null;finClear()}
   for(const o of BR.shots)scene.remove(o.m);for(const q of BR.teles)scene.remove(q.base,q.grow);for(const o of BR.loot)scene.remove(o.g);for(const p of BR.pops)scene.remove(p.m);for(const b of BR.bots){scene.remove(b.g);b.tex.dispose()}
   Object.assign(BR,{shots:[],teles:[],loot:[],pops:[],bots:[],feed:[]});$('brFeed').innerHTML='';$('brWarn').classList.remove('on')}
 function royaleSet(on){ // off: put the arena back exactly as the menus and the other modes expect it
@@ -240,7 +240,7 @@ function royaleTick(dt,raw){
   if(BR.over){BR.endT+=raw;if(BR.won){const k=Math.abs(Math.sin(BR.endT*5));air.position.y=k*.7;arms.forEach(a=>a.rotation.set(-2.7,0,a.userData.s*.35));if(Math.random()<raw*22)trail(P.x+rnd(-2,2),rnd(.4,3.4),P.z+rnd(-2,2),'gold',.8,2);if((BR.ringT=(BR.ringT||0)-raw)<=0){BR.ringT=.6;ringFx(P.x,P.z,0xf5c76b,.4,4,.6,.9)}}}
   for(const b of [...BR.bots])if(b.state!=='dead')brTickBot(b,dt,raw);
   for(const e of enemies)if((e.isGuardian||e.isPest)&&!e.isBox&&e.angry&&e.angry.isMe)brWallPush(e,e.T.r)
-  brTickRooms(dt,raw);brTickShots(dt);brTickTeles(dt);brTickKits(dt);brTickLoot(dt);brEars(dt);brDuelTick(raw);if(BR.hold<=0&&!BR.won)brTickZone(dt);
+  brTickRooms(dt,raw);brTickShots(dt);brTickTeles(dt);brTickKits(dt);brTickLoot(dt);brEars(dt);brDuelTick(raw);brCloaks(raw);if(BR.hold<=0&&!BR.won)brTickZone(dt);
   const zoom=BR.won?.62:BRL.cur?.8:1;BR.zoom+=(zoom-BR.zoom)*(1-Math.exp(-2.2*raw));
   const lead=BR.over?0:.3,k=1-Math.exp(-2.2*raw);BR.look.x+=(P.vx*lead-BR.look.x)*k;BR.look.z+=(P.vz*lead-BR.look.z)*k;
   let f=false;for(const q of BR.feed){q.t-=raw;if(q.t<=0)f=true}if(f){BR.feed=BR.feed.filter(q=>q.t>0);brFeedDraw()}
@@ -256,7 +256,7 @@ const royaleRange=()=>BR.me?brReach(BR.me):3,royaleZoom=()=>(VW()<VH()?1.05:1.36
 function royaleHit(e,dmg,o){ // your damage against heroes: same length of fight as theirs against you. 0 = a wall was in the way
   if(o.kind!=='nova'&&!KA.ult&&!brClear(P.x,P.z,e.x,e.z)&&!brClear(o.x,o.z,e.x,e.z))return 0;
   if(e.isGuardian||e.isPest){e.angry=BR.me;return Math.max(1,Math.round(dmg*.8))}
-  if(!e.isBot)return dmg;if(e.rollT>0||e.inv>0)return 0;const k=o.kind==='nova'||KA.ult?2:o.basic?0:ultOn()?2:1;
+  if(!e.isBot)return dmg;if(e.rollT>0||brBlocked(e))return 0;const k=o.kind==='nova'||KA.ult?2:o.basic?0:ultOn()?2:1;
   let n=Math.max(1,Math.round(Math.min(dmg*BR_T.me[G.cls][k],BR_T.cap[k])));e.hitBy=BR.me;e.hitT=G.time;e.hurtT=.12;brOpen(e,.8);brDodge(e,P);
   const g=Math.min(e.guard,n);e.guard-=g;if(g&&g===n){popNum(e.x,3,e.z,'shield','dot','#6fd8ff');e.flash.value=.7;sfx('freeze');return 0}brImpact(e,k>0&&n>=14||n>=26,o.x,o.z);return n-g}
 
