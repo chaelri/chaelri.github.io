@@ -168,8 +168,8 @@ let teamsNotice: TeamsNotice? = {
 let teamsListHeight: CGFloat = {
     guard let notice = teamsNotice, !notice.items.isEmpty else { return 0 }
     let sections = Set(notice.items.compactMap { $0.section?.lowercased() }).count
-    let raw = CGFloat(notice.items.count) * 56 + CGFloat(max(1, sections)) * 28 + 12
-    return min(440, raw)
+    let raw = CGFloat(notice.items.count) * 56 + CGFloat(max(1, sections)) * 28 + 20
+    return min(520, raw)
 }()
 func teamsInitials(_ name: String) -> String {
     let parts = name
@@ -583,7 +583,6 @@ struct IslandView: View {
                                         ForEach(Array(notice.items.enumerated()), id: \.element.id) { idx, item in
                                             let sec = item.section ?? "Chats"
                                             let prevSec = idx > 0 ? (notice.items[idx - 1].section ?? "Chats") : ""
-                                            let recent = item.isRecent ?? false
                                             if idx == 0 || sec.lowercased() != prevSec.lowercased() {
                                                 Text(sec)
                                                     .font(.system(size: 12, weight: .semibold, design: .rounded))
@@ -611,19 +610,12 @@ struct IslandView: View {
                                                             )
                                                     }
                                                 }
-                                                .overlay {
-                                                    if recent {
-                                                        Circle()
-                                                            .stroke(Color(red: 98/255, green: 100/255, blue: 167/255).opacity(0.85), lineWidth: 2)
-                                                            .frame(width: 44, height: 44)
-                                                    }
-                                                }
-                                                .frame(width: 44, height: 44)
+                                                .frame(width: 40, height: 40)
 
                                                 VStack(alignment: .leading, spacing: 2) {
                                                     HStack(spacing: 8) {
                                                         Text(item.name)
-                                                            .font(.system(size: 13, weight: recent ? .bold : .medium, design: .rounded))
+                                                            .font(.system(size: 13, weight: .semibold, design: .rounded))
                                                             .foregroundStyle(.white)
                                                             .lineLimit(1)
                                                         Spacer(minLength: 8)
@@ -640,12 +632,6 @@ struct IslandView: View {
                                                             .foregroundStyle(.white.opacity(0.60))
                                                             .lineLimit(1)
                                                     }
-                                                }
-
-                                                if recent {
-                                                    Circle()
-                                                        .fill(Color(red: 139/255, green: 141/255, blue: 242/255))
-                                                        .frame(width: 8, height: 8)
                                                 }
                                             }
                                             .padding(.vertical, 6)
@@ -748,7 +734,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if screen.safeAreaInsets.top > 0, let l = screen.auxiliaryTopLeftArea, let r = screen.auxiliaryTopRightArea {
             notch = CGSize(width: screen.frame.width - l.width - r.width, height: screen.safeAreaInsets.top)
         }
-        let size = CGSize(width: 480, height: isTeams ? min(620, max(180, notch.height + 92 + teamsListHeight)) : 180)
+        let size = CGSize(width: 480, height: isTeams ? min(700, max(180, notch.height + 92 + teamsListHeight)) : 180)
         panel = NSPanel(contentRect: NSRect(x: screen.frame.midX - size.width / 2,
                                             y: screen.frame.maxY - size.height,
                                             width: size.width, height: size.height),
