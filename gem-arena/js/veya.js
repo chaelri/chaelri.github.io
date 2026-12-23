@@ -11,9 +11,10 @@
 
 const VY_CFG={
   briarCD:6.5,seedCD:7.5,
-  range:10.2,autoCD:.64,
+  range:9,autoCD:.64,
   venomDur:4,venomTick:.65,venomMax:3,venomSlow:.88,
-  siphonShare:.018,sporeR:3.2,
+  siphonShare:.01,sporeR:3.2,
+  hold:.75,seedK:.7,crush:1.5, /* how long a bloom roots, how much each venom stack adds to a seed burst, and the bloom crush multiplier (you and rivals alike) */
   gardenDur:5.2,
   cineRise:.82,cineTotal:2.05,
 };
@@ -434,7 +435,7 @@ function veyaCast(k){
       const rad=gBonus?4.0:3.2;
       for(const q of marked){
         /* combo payoff: low base without stacks, HUGE burst on rooted/in-bloom (Bloom Crush!) or 3-stack Venom */
-        const raw=(10+12*q.n)*(q.combo?1.85:1)*(gBonus?1.2:1);
+        const raw=(10+12*VY_CFG.seedK*q.n)*(q.combo?VY_CFG.crush:1)*(gBonus?1.2:1);
         ringFx(q.x,q.z,0xff65a6,.18,rad,.45,.95);
         ringFx(q.x,q.z,0x92fba5,.12,rad*.72,.32,.85);
         if(q.combo){
@@ -571,7 +572,7 @@ function veyaTick(dt,raw,t){
       for(const e of vyNear(b,b.r)){
         if(!b.rooted.has(e)&&b.t<.85){
           b.rooted.add(e);
-          if(!(G.mode==='royale'&&brInvul(e))){e.root=Math.max(e.root||0,b.ult?1.35:1.1);popNum(e.x,3.0,e.z,'rooted','say')}
+          if(!(G.mode==='royale'&&brInvul(e))){e.root=Math.max(e.root||0,VY_CFG.hold*(b.ult?1.23:1));popNum(e.x,3.0,e.z,'rooted','say')}
         }
         vyVenom(e,1,b.ult);
         if(G.time-(e.vyBloomT||-9)>.55){
@@ -595,7 +596,7 @@ function veyaTick(dt,raw,t){
     e.vyPx=e.x;e.vyPz=e.z;
     if(p.tick<=0){
       p.tick+=VY_CFG.venomTick;
-      hitEnemy(e,p.n*3.5,{x:e.x,z:e.z,kb:0,el:'nature',kind:'skill',ult:p.ult&&VY.garden>0,acc:1});
+      hitEnemy(e,p.n*2.9,{x:e.x,z:e.z,kb:0,el:'nature',kind:'skill',ult:p.ult&&VY.garden>0,acc:1});
       sfx('vyTick');
       e.shakeT=Math.max(e.shakeT||0,.11);
       if(e.isBot&&typeof brTint==='function')brTint(e,p.n>=VY_CFG.venomMax?0xff65a6:0x38f29c,.5);

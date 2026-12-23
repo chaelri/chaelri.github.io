@@ -10,10 +10,10 @@
              lightning pillars, snapping into a spinning hexagonal Overclock laser cage (+55% OVERDRIVE on Conductive foes!). */
 
 const RK_CFG={
-  tripCD:6.5,railCD:7.5,
-  range:8.2,autoCD:.56,chainR:4.5,
+  tripCD:6.5,railCD:8.5,
+  range:8.2,autoCD:.6,chainR:3.8,
   staticMax:5,staticDur:3.5,staticSpd:.04,staticDmg:.04,
-  condDur:3.2,
+  condDur:3.2,wireHold:.5, /* the wire holds you once, on the first touch; after that it only burns */
   cageDur:4.6,cageR:4.4,
   cineCharge:.76,cineTotal:1.95,
 };
@@ -542,7 +542,7 @@ function rookTick(dt,raw,t){
     for(const e of rkNear(P,1.5)){
       if(d.hit.has(e))continue;d.hit.add(e);
       const combo=rkIsCond(e);
-      const dmg=combo?48:22; /* Tripwire -> Rail Rush = SHORT CIRCUIT x2.1+! */
+      const dmg=combo?41:19; /* Tripwire -> Rail Rush = SHORT CIRCUIT x2.1+! */
       hitEnemy(e,dmg,{x:d.a.x,z:d.a.z,kb:combo?6:3,el:'water',kind:'skill'});
       rkZap(P,e,combo);
       if(combo){
@@ -584,7 +584,7 @@ function rookTick(dt,raw,t){
         const u=clamp(((e.x-w.a.x)*dx+(e.z-w.a.z)*dz)/len);
         const px=w.a.x+dx*u,pz=w.a.z+dz*u;
         if(Math.hypot(e.x-px,e.z-pz)<1.0+(e.T?e.T.r:.6)){
-          if(!(G.mode==='royale'&&brInvul(e)))e.root=Math.max(e.root||0,.35);
+          if(!(w.held??=new Set()).has(e)&&!(G.mode==='royale'&&brInvul(e))){w.held.add(e);e.root=Math.max(e.root||0,RK_CFG.wireHold)}
           rkMarkCond(e);
           rkShock(e,.75,false);
           hitEnemy(e,8,{x:px,z:pz,kb:0,el:'water',kind:'skill',acc:1});
@@ -608,7 +608,7 @@ function rookTick(dt,raw,t){
         const a=Math.atan2(e.x-P.x,e.z-P.z)-c.g.rotation.y;
         if(Math.abs(Math.sin(3*a))*dist<2.4+(e.T?e.T.r:.6)||dist>r-.85){
           const od=rkIsCond(e);
-          hitEnemy(e,od?16:10,{x:P.x,z:P.z,kb:1.2,el:'water',kind:'skill',ult:true,acc:1});
+          hitEnemy(e,od?14:9,{x:P.x,z:P.z,kb:1.2,el:'water',kind:'skill',ult:true,acc:1});
           rkShock(e,od?1.05:.65,od);
           if(od){
             rkSkyBolt(e.x,e.z,true);

@@ -6,7 +6,7 @@ const BR_HERO={
   sword:{name:'kael',role:'close range',hp:150,see:13,reach:2.6,speed:7.2,keep:1.7,el:'fire',ink:'#A3245C',lit:'#ff8fc0',gem:['#ffd6e7','#f9a8d4','#f472b6','#db2777','#9d174d']},
   bow:{name:'wren',role:'long range',hp:115,see:16,reach:14,speed:7,keep:9,el:'nature',ink:'#0B6072',lit:'#7fe6f5',gem:['#e6fbff','#a5ecf7','#4fd6ea','#0b8fa8','#075870']},
   support:{name:'sol',role:'heals and pulls',hp:135,see:14,reach:2.7,speed:7.1,keep:1.9,el:'gem',ink:'#5B3AA8',lit:'#cdbbff',gem:['#ede6ff','#c4b5fd','#a78bfa','#7c5cd6','#4a3386']},
-  veya:{name:'veya',role:'poison and blooms',hp:120,see:15,reach:10.5,speed:7.05,keep:6.5,el:'nature',ink:'#07764b',lit:'#92fba5',gem:['#dcffe8','#92fba5','#3bd888','#0f9a5c','#064859']},
+  veya:{name:'veya',role:'poison and blooms',hp:112,see:15,reach:9,speed:7.05,keep:5.6,el:'nature',ink:'#07764b',lit:'#92fba5',gem:['#dcffe8','#92fba5','#3bd888','#0f9a5c','#064859']},
   rook:{name:'rook',role:'chain bolts and rails',hp:130,see:14,reach:8.5,speed:7.25,keep:4.8,el:'water',ink:'#9c4308',lit:'#ffdf75',gem:['#fff4cc','#ffd966','#ffbf3c','#d47812','#7c2d08']},
   bram:{name:'bram',role:'tank',hp:185,see:13,reach:3.0,speed:6.9,keep:1.8,el:'gem',ink:'#27479f',lit:'#9fc0ff',gem:['#e3ebff','#adc2ff','#6f93ff','#3357d6','#182c80']},
   sable:{name:'sable',role:'assassin',hp:130,see:14,reach:2.5,speed:7.55,keep:1.5,el:'gem',ink:'#4a2a5e',lit:'#ff8aa0',gem:['#f0ecf7','#c9c0dc','#8a7fa8','#453a5e','#1c1529']},
