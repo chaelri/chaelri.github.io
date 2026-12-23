@@ -9,7 +9,7 @@
    js/net.js carries the messages. */
 const DUO_NAMES=['charlie','karla'],DUO_MODES={duel:'1 v 1',ffa:'free for all',team:'team up'};
 const DUO={my:1,its:2,nid:10,ents:new Map(),q:[],their:{},ready:false,score:[0,0],T:{},ck:null,fast:0,world:0,init:null,rev:0,
-  set:{mode:'duel',roster:{sword:2,bow:2,support:1,veya:1,rook:1},guards:true,map:'mix'}};
+  set:{mode:'duel',roster:{sword:1,bow:1,support:1,veya:1,rook:1,bram:1,sable:1},guards:true,map:'mix'}};
 let duoName=null;
 try{duoName=localStorage.getItem('gemArenaMe');const s=JSON.parse(localStorage.getItem('gemArenaDuo')||'null');if(s&&DUO_MODES[s.mode])for(const k in DUO.set)if(k in s)DUO.set[k]=s[k];for(const k of BR_KEYS)if(!(k in DUO.set.roster))DUO.set.roster[k]=0}catch(e){}
 if(new URLSearchParams(location.search).get('me'))duoName=new URLSearchParams(location.search).get('me');if(!DUO_NAMES.includes(duoName))duoName=null;
@@ -55,7 +55,7 @@ function duoBot(b,dt,raw){
   if(b.act){brActTick(b,dt);const a=b.act;if(a&&a.k==='ult'){a.off=b.fl&32||a.t<.5?0:(a.off||0)+dt;if(a.off>.35)b.act=null}}
   const s=duoAt(b,b.isPeer?'p':'w');
   if(s){const vx=(s[1]-b.x)/Math.max(raw,.004),vz=(s[2]-b.z)/Math.max(raw,.004),k=1-Math.exp(-18*raw);if(Math.hypot(vx,vz)<60){b.vx+=(vx-b.vx)*k;b.vz+=(vz-b.vz)*k}b.x=s[1];b.z=s[2];b.face=s[3]}
-  b.inv=b.fl&2?.2:0;b.foe=b.fl&4?DUO:null;if(b.fl&1)b.openT=Math.max(b.openT||0,G.time+.15);
+  b.inv=b.fl&2?.2:0;if(b.cls==='sable')b.veil=b.fl&64?.2:0;b.foe=b.fl&4?DUO:null;if(b.fl&1)b.openT=Math.max(b.openT||0,G.time+.15);
   brTickPower(b,dt);duoHp(b);b.g.position.set(b.x,b.hopY||0,b.z);brShow(b,raw,Math.hypot(b.vx,b.vz)>1)}
 function duoMob(e,dt){
   duoStatus(e);if(e.isBox){duoHp(e);brTickBox(e,dt);duoKeep(e);return true}
@@ -68,7 +68,7 @@ function duoMob(e,dt){
 /* ---- what my phone tells the other one ---- */
 function duoHit(e,n,o){const hold=!!(KA.ult&&!KA.ult.struck&&KA.ult.tg===e),q=netSend({h:[e.id,n,R2(o.x),R2(o.z),hold?1:0,Math.round((o.kb||0)*10)]});e.pend.push({q,n:hold?Math.max(0,Math.min(n,duoTotal(e)-1)):n,t:netNow()})}
 function duoHurt(e,dmg,src){if(MP.host&&e.isPeer)netSend({u:[Math.round(dmg),R2(src?src.x:e.x),R2(src?src.z:e.z),duoId(src)]})}
-function duoBotAct(b,k,f){if(MP.host&&b.id)netSend({a:[b.id,k,duoId(f),R2(k==='roll'?b.rollA:f?Math.atan2(f.x-b.x,f.z-b.z):b.face),k==='swing'?b.swings%3:b.swings%2,Math.round(netNow())]})}
+function duoBotAct(b,k,f){if(MP.host&&b.id)netSend({a:[b.id,k,duoId(f),R2(k==='roll'?b.rollA:f?Math.atan2(f.x-b.x,f.z-b.z):b.face),k==='swing'||k==='maul'?b.swings%3:b.swings%2,Math.round(netNow())]})}
 function duoLoot(o){o.id=++DUO.nid;if(DUO.live)netSend({l:[o.id,o.kind,o.tier,R2(o.x),R2(o.z)]})}
 function duoTook(o,u){netSend({t:[o.id,duoId(u)]})}
 function duoSpawned(e){e.id=++DUO.nid;DUO.ents.set(e.id,e);if(DUO.live)netSend({m:[e.id,e.def]})}
@@ -99,10 +99,12 @@ function duoMoves(){
       else if((A.tripwire||0)>(T.tripwire||0)+.5){k='tripwire';f=rkTarget(10.5)}
       else if(RK.dash&&RK.dash!==T.rkDash){k='railrush';f=rkTarget(10.5)}
       else if(RK.pose>0&&!(T.rkPose>0)){k='zap';f=P.tgt}}
+    else if(KIT[G.cls]){const S=KIT[G.cls].S,a=S.act;if(S.cine&&S.cine!==T.kCine){k='ult';face=S.cine.face;f=rkTarget(10)}
+      else if(a&&a!==T.kAct){k=a.k==='step'?'shadowstep':a.k;n=a.n||0;f=a.f&&!a.f.isRock?a.f:rkTarget(10)}}
     else if(SOL.action&&SOL.action!==T.sol){k={basic:'sweep',flag:'rally',aegis:'pull',ult:'ult'}[SOL.action.kind];n=SOL.action.hand>0?1:0;face=k==='pull'&&P.tgt?Math.atan2(P.tgt.x-P.x,P.tgt.z-P.z):SOL.action.face}}
-  Object.assign(T,{roll:P.roll,ult:KA.ult,mv:P.mv,whirl:P.whirlT,atk:P.atkT,cine:WS.cine,snipe:A.snipe||0,bind:WS.bind,sol:SOL.action,vyCine:VY.cine,briar:A.briar||0,seed:A.seed||0,vyPose:VY.pose,rkCine:RK.cine,tripwire:A.tripwire||0,rkDash:RK.dash,rkPose:RK.pose});
+  Object.assign(T,{roll:P.roll,ult:KA.ult,mv:P.mv,whirl:P.whirlT,atk:P.atkT,cine:WS.cine,snipe:A.snipe||0,bind:WS.bind,sol:SOL.action,vyCine:VY.cine,briar:A.briar||0,seed:A.seed||0,vyPose:VY.pose,rkCine:RK.cine,tripwire:A.tripwire||0,rkDash:RK.dash,rkPose:RK.pose,kCine:KIT[G.cls]?KIT[G.cls].S.cine:null,kAct:KIT[G.cls]?KIT[G.cls].S.act:null});
   if(k)netSend({a:[DUO.my,k,duoId(f),R2(face),n,Math.round(netNow())]})}
-function duoFlags(u){const me=u.isMe;return(G.time<(u.openT||0)?1:0)|(brInvul(u)?2:0)|((me?P.tgt||P.atkT>=0:u.foe)?4:0)|((me?BR.rootT>0:u.root>0)?8:0)|(!me&&(u.stun>0||u.frozen>0)?16:0)|(brUlting(u)?32:0)}
+function duoFlags(u){const me=u.isMe;return(G.time<(u.openT||0)?1:0)|(brInvul(u)?2:0)|((me?P.tgt||P.atkT>=0:u.foe)?4:0)|((me?BR.rootT>0:u.root>0)?8:0)|(!me&&(u.stun>0||u.frozen>0)?16:0)|(brUlting(u)?32:0)|(brVeiled(u)?64:0)}
 function duoSay(){
   const now=netNow(),t=Math.round(now);
   if(now-DUO.fast>13&&P.alive){DUO.fast=now;netFast({p:[t,R2(P.x),R2(P.z),R2(P.face),Math.ceil(P.hp),Math.ceil(P.guard||0),duoGear(BR.gear),duoFlags(BR.me),NET.rx]})}
@@ -132,7 +134,7 @@ const DUO_ON={
     const by=MP.peer;x/=100;z/=100;
     if(id===DUO.my){if(!P.alive||BR.over||BR.fin||duoSafe())return;P.inv=0;if(hold)n=Math.min(n,Math.ceil(P.hp+(P.guard||0))-1);if(n>0)brHurtMe(n,by,x,z,by.el);return}
     const e=DUO.ents.get(id);if(!e||e.net||e.state==='dead'||e.finHeld)return;
-    if(e.isBot){if(e.rollT>0||brBlocked(e,true))return;if(hold)n=Math.min(n,Math.ceil(e.hp+e.guard)-1);if(n<=0)return;
+    if(e.isBot){if(e.rollT>0||brBlocked(e,true))return;n=brTough(e,n);if(hold)n=Math.min(n,Math.ceil(e.hp+e.guard)-1);if(n<=0)return;
       const g=Math.min(e.guard,n);e.guard-=g;n=Math.max(0,Math.round(n-g));if(g)brShieldHit(e,e.guard);e.hitBy=by;e.hitT=G.time;brOpen(e,.8);brDodge(e,by);e.hurtT=.12}
     else if(!e.isBox)e.angry=by;
     const dx=e.x-x,dz=e.z-z,L=Math.hypot(dx,dz)||1,k=kb/10/e.T.size;if(!e.isBox){e.kx+=dx/L*k;e.kz+=dz/L*k}
@@ -160,7 +162,7 @@ function duoPlay([id,k,fid,face,n]){
   const b=DUO.ents.get(id);if(!b||!b.net||b.state==='dead')return;face/=100;
   if(k==='roll'){b.rollT=.32;b.p0=brRead(b);b.rollA=face;if(b.act&&b.act.k!=='ult')b.act=null;if(b.shown)sfx('roll');return}
   let f=duoEnt(fid);if(f&&!brUp(f))f=null;if(k==='ult'&&b.sword&&!f)return;
-  if(!f)f={x:b.x+Math.sin(face)*6,z:b.z+Math.cos(face)*6};if(k==='swing'||k==='sweep')b.swings=n;brAct(b,k,f)}
+  if(!f)f={x:b.x+Math.sin(face)*6,z:b.z+Math.cos(face)*6};if(k==='swing'||k==='sweep'||k==='maul'||k==='fang')b.swings=n;brAct(b,k,f)}
 
 /* ---- a match ---- */
 function duoPeer(cls,x,z){

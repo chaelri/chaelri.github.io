@@ -131,7 +131,7 @@ G.eagleZ=(G.eagleZ||0)+(U.eagle-(G.eagleZ||0))*(1-Math.exp(-2*dt)); // eagle eye
     const cp=new THREE.Vector3(P.x+Math.sin(YAW)*Math.cos(pitch)*D,Math.sin(pitch)*D+.4*w,P.z+Math.cos(YAW)*Math.cos(pitch)*D),cl=new THREE.Vector3(P.x,1.05,P.z).addScaledVector(f,2.5*w);
     camera.position.lerp(cp,w);LK.lerp(cl,w);camera.lookAt(LK);const nf=30+(fov-30)*w;if(Math.abs(camera.fov-nf)>.05){camera.fov=nf;camera.updateProjectionMatrix()}wrenCameraActive=true
   }else if(wrenCameraActive){camera.fov=30;camera.updateProjectionMatrix();wrenCameraActive=false}
-  solCamera(LK);if(typeof veyaCam==='function')veyaCam(LK,dt);if(typeof rookCam==='function')rookCam(LK,dt);
+  solCamera(LK);if(typeof veyaCam==='function')veyaCam(LK,dt);if(typeof rookCam==='function')rookCam(LK,dt);if(kitOn())kitOn().cam(LK,dt);
   if(typeof brIntroCam==='function'&&brIntroCam(dt))return;
   sun.target.position.copy(camT);if(typeof SUN_OFF!=='undefined'){sun.position.copy(camT).add(SUN_OFF);brLightFrame(dt)}else sun.position.set(camT.x+16,12,camT.z-4);
 }

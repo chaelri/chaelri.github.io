@@ -57,7 +57,7 @@ function prRival(cls){
   if(PRAC.bot){const o=PRAC.bot;scene.remove(o.g);o.tex.dispose();BR.bots=BR.bots.filter(b=>b!==o);enemies=enemies.filter(b=>b!==o);if(o.brMark)o.brMark.until=0;for(const s of BR.shots)if(s.b===o){scene.remove(s.m);s.dead=1}BR.shots=BR.shots.filter(s=>!s.dead);o.state='dead'}
   PRAC.botCls=cls;PRAC.awake=false;PRAC.bot=prBody(cls,...PRR.ring,BR_HERO[cls].name);prMenu()}
 function prBecome(k){
-  const from=G.cls;swapShatter(from,k);wrClear();clearSnares();solReset();veyaReset();rookReset();P.qk=null;P.mv=null;P.atkT=-1;P.cd=.15;P.roll=P.dashT=P.xT=P.whirlT=P.quakeT=P.spinT=P.novaT=P.stormT=0;P.tgt=P.lock=null;
+  const from=G.cls;swapShatter(from,k);wrClear();clearSnares();solReset();veyaReset();rookReset();kitReset();P.qk=null;P.mv=null;P.atkT=-1;P.cd=.15;P.roll=P.dashT=P.xT=P.whirlT=P.quakeT=P.spinT=P.novaT=P.stormT=0;P.tgt=P.lock=null;
   brEquip(k);BR.rootT=0;if(BR.gear.armor){P.guard=BR_LOOT.armor.v[BR.gear.armor];renderHp()}TEAM.swapAnim=SWAP_ANIM;hero.g.scale.setScalar(.01);sfx('roll');prMenu();prArm();toast(`you are <b>${BR_HERO[k].name}</b>`)}
 const prReady=()=>{P.acd={};P.rollCD=0;P.charge=1;SOL.aegisCD=0};
 
@@ -80,7 +80,7 @@ function prDo(d){
   if(!PRAC.on||G.title||G.paused)return;
   if(d.prdo==='hp'){P.hp=P.max;hpGhost=P.max;renderHp();toast('health <b>full</b>');sfx('levelUp');return}
   if(d.prdo==='off'){Object.assign(BR.gear,{armor:0,power:0,visor:0,boots:0});P.guard=0;renderHp();brGearHud();prArm();toast('buffs <b>off</b>');return}
-  if(heroLocked()||KA.ult||P.stormT>0||P.novaT>0||SOL.action||VY.cine||RK.cine||RK.dash||TEAM.swapAnim>0){toast('wait, <b>mid move</b>');return}
+  if(heroLocked()||KA.ult||P.stormT>0||P.novaT>0||SOL.action||VY.cine||RK.cine||RK.dash||kitBusy()||TEAM.swapAnim>0){toast('wait, <b>mid move</b>');return}
   if(d.prdo==='cd'){prReady();SOL.rally=0;toast('everything is <b>ready</b>');sfx('levelUp')}
   else if(d.prh&&d.prh!==G.cls)prBecome(d.prh);
   else if(d.prs&&d.prs!==PRAC.botCls){prRival(d.prs);prStore();toast(`sparring with <b>${BR_HERO[d.prs].name}</b>`)}}

@@ -15,7 +15,7 @@ const brDmg=(b,n)=>n*BR_LOOT.power.v[b.gear.power]*(b.rally>0?SOL_RALLY.damage:1
 function brAct(b,k,f){
   if(MP.on&&!b.net)duoBotAct(b,k,f);
   const face=Math.atan2(f.x-b.x,f.z-b.z),[len,at]=BR_ACT[k==='ult'?'ult'+b.cls:k];brOpen(b,Math.min(len,3)+.5);
-  const a=b.act={k,t:0,len,at,f,face,hit:false,tick:0,n:b.cls==='sword'?b.swings%3:b.swings%2,p0:brRead(b),wa:0,wfx:0};b.face=face;
+  const a=b.act={k,t:0,len,at,f,face,hit:false,tick:0,n:b.cls==='sword'||b.cls==='bram'?b.swings%3:b.swings%2,p0:brRead(b),wa:0,wfx:0};b.face=face;const M=BOT_MOVES[k==='ult'?'ult'+b.cls:k];if(M){if(k==='ult')b.ult=0;if(M.start)M.start(b,a,f);return}
   if(k==='cleave'){brTeleLane(b.x,b.z,face,11,.34);BRK.lanes.push({...kMagma(b.x,b.z,face),b,x:b.x,z:b.z,face,t:0,tk:0,life:4})}
   else if(k==='snipe')brTeleLane(b.x,b.z,face,16,at,.32);
   else if(k==='ult'){b.ult=0;if(b.sword)Object.assign(a,{phase:'flurry',hits:0,acc:0,lx:f.x,lz:f.z,cw:0,segs:[],pt:0}),f.isMe&&brUlting(f)||brSeize(f);if(b.cls==='bow'){b.inv=2.8;brTeleLane(b.x,b.z,face,26,at,.6)}if(b.cls==='support')b.inv=1.65;if(b.cls==='veya'){b.inv=1.35;brTele(f.x,f.z,0,Math.PI,4.5,at,0x92fba5)}if(b.cls==='rook'){b.inv=1.25;brTele(b.x,b.z,0,Math.PI,RK_CFG.cageR,at,0x94faff)}if(b.shown)sfx('levelUp')}
@@ -40,6 +40,7 @@ const brStunned=(f,s)=>{if(f.isMe){if(P.inv<=.13&&!(P.roll>0))BR.rootT=Math.max(
 
 function brActTick(b,dt){
   const a=b.act,D=BR_DMG[b.cls],sn=Math.sin(b.face),cs=Math.cos(b.face);a.t+=dt;
+  const M=BOT_MOVES[a.k==='ult'?'ult'+b.cls:a.k];if(M){if(M.tick)M.tick(b,a,dt);if(!a.hit&&a.t>=a.at){a.hit=true;if(M.hit)M.hit(b,a);if(a.k!=='veil')brNoise(b,b.x,b.z,16)}if(a.t>=a.len&&b.act===a)b.act=null;return}
   if(a.k==='whirl'){a.wa+=dt*20*clamp(Math.min(a.t/.15,(a.len-a.t)/.2));if((a.wfx-=dt)<=0){a.wfx=.07;brSlash(b,0,1,{ang:b.face+a.wa+Math.PI/2-1,rev:.05,life:.2})}
     if((a.tick-=dt)<=0&&a.t<1.15){a.tick=.15;brArea(b,b.x,b.z,2.9,brDmg(b,D.whirl));if(b.shown&&Math.random()<.4)sfx('swing')}}
   else if(a.k==='railrush'&&a.dash){

@@ -217,22 +217,18 @@ function dlgTick(raw,t){
 $('dlg').addEventListener('click',()=>dlgNext());
 $('dlSkip').addEventListener('click',e=>{e.stopPropagation();dlgEnd()});
 /* Character select keeps the lineup in the same order as the controls. */
-const PICK_HEROES=[['bow',hero2],['veya',hero4],['sword',hero],['rook',hero5],['support',hero3]];
-const PICK_SHORTCUTS=['bow','veya','sword','rook','support'];
+const PICK_HEROES=[['bram',hero6],['sword',hero],['sable',hero7],['bow',hero2],['veya',hero4],['rook',hero5],['support',hero3]];
+const PICK_SHORTCUTS=PICK_HEROES.map(q=>q[0]);
 const pickButtons=[...document.querySelectorAll('#cls .cl')];
 const pickerLine=$('cls').querySelector('.clc');
 /* the one place you choose a hero: all five stand in the arena, the match settings are one tap away */
 function openPick(){
-  battleWarden.show(false);setVeya(false);setRook(false);
-  hero.setPalette(skinOf('sword'));
-  hero2.setPalette(skinOf('bow'));
-  hero3.setPalette(skinOf('support'));
-  hero4.setPalette(skinOf('veya'));
-  hero5.setPalette(skinOf('rook'));
+  battleWarden.show(false);setGear(null);
+  for(const[c,h]of PICK_HEROES)h.setPalette(skinOf(c));
   setWeapon('sword');setScout(false);
-  G.pick=true;G.pk=0;G.clsHot=false;G.clsDragYaw=0;G.solPreview=0;G.veyaPreview=0;G.rookPreview=0;G.kaelIntro=SV.s.sel.char==='sword'?2.2:0;
+  G.pick=true;G.pk=0;G.clsHot=false;G.clsDragYaw=0;G.solPreview=0;G.veyaPreview=0;G.rookPreview=0;G.kitPreview=0;G.kaelIntro=SV.s.sel.char==='sword'?2.2:0;
   G.clsArm=performance.now()+450;
-  markCls(SV.s.sel.char);
+  pickRole('all');markCls(SV.s.sel.char);
   $('clsTitle').focus({preventScroll:true});
 }
 $('clBack').onclick=()=>{
@@ -240,7 +236,7 @@ $('clBack').onclick=()=>{
   SCR.go('lobby');
 };
 function markCls(c){
-  if(G.cls!==c){G.solPreview=0;G.veyaPreview=0;G.rookPreview=0;G.kaelIntro=0;G.clsDragYaw=0}
+  if(G.cls!==c){G.solPreview=0;G.veyaPreview=0;G.rookPreview=0;G.kitPreview=0;G.kaelIntro=0;G.clsDragYaw=0}
   G.cls=c;
   for(const button of pickButtons){
     const active=button.dataset.c===c;
@@ -248,7 +244,8 @@ function markCls(c){
     button.setAttribute('aria-current',active?'true':'false');
     if(active){
       $('clName').textContent=button.querySelector('b')?.textContent||c;
-      $('clRole').textContent=button.dataset.role||'';
+      const r=ROLE_OF[c];if($('clGem').dataset.r!==r){$('clGem').dataset.r=r;$('clGem').innerHTML=roleGem(r);$('clGem').firstChild.animate([{transform:'scale(.5) rotate(-60deg)',opacity:0},{transform:'none',opacity:1}],{duration:340,easing:'cubic-bezier(.2,.9,.3,1.3)'})}
+      $('clRole').innerHTML=`<b>${ROLES[r].name}</b>, ${button.dataset.role||''}`;
       $('clBlurb').textContent=button.dataset.blurb||'';
     }
   }
@@ -262,18 +259,18 @@ function markCls(c){
 }
 function pickClass(c){
   if(!G.pick)return;
-  audio();sfx('spark');G.clsHot=true;G.solPreview=0;G.veyaPreview=0;G.rookPreview=0;
+  audio();sfx('spark');G.clsHot=true;G.solPreview=0;G.veyaPreview=0;G.rookPreview=0;G.kitPreview=0;
   markCls(c);SV.s.sel.char=c;persist();
 }
 function pickKey(e){
-  const number=['Digit1','Digit2','Digit3','Digit4','Digit5'].indexOf(e.code);
+  const number=['Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7'].indexOf(e.code);
   const current=PICK_HEROES.findIndex(([c])=>c===G.cls);
   if($('brSet').classList.contains('on')){if(e.code==='Escape'||e.code==='Enter'){e.preventDefault();brRivals(false)}return}
   if(e.code==='Escape'||e.code==='Backspace')$('clBack').click();
-  else if(number>=0&&PICK_SHORTCUTS[number])pickClass(PICK_SHORTCUTS[number]);
+  else if(number>=0&&PICK_SHORTCUTS[number]){pickRole('all');pickClass(PICK_SHORTCUTS[number])}
   else if(e.code==='ArrowLeft'||e.code==='ArrowRight'){
     e.preventDefault();
-    const n=PICK_HEROES.length,next=(current+(e.code==='ArrowLeft'?n-1:1))%n;
+    const n=PICK_HEROES.length,step=e.code==='ArrowLeft'?n-1:1;let next=(current+step)%n;while(pickButtons[next].hidden)next=(next+step)%n;
     G.clsHot=true;
     pickClass(PICK_HEROES[next][0]);
     pickButtons[next].focus({preventScroll:true});
@@ -282,6 +279,21 @@ function pickKey(e){
     startRoyale();
   }
 }
+/* the role filter: one gem per role. Tapping the one that is on, or "all", brings everybody back */
+let pickedRole='all';
+function pickRole(r){
+  pickedRole=r;for(const b of $('clF').children){const on=b.dataset.r===r;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false')}
+  for(const b of pickButtons)b.hidden=r!=='all'&&ROLE_OF[b.dataset.c]!==r;
+  if(r!=='all'&&ROLE_OF[G.cls]!==r){const b=pickButtons.find(q=>!q.hidden);if(b)pickClass(b.dataset.c)}}
+$('clF').innerHTML='<button type="button" data-r="all" class="on" aria-pressed="true"><span>all</span></button>'+Object.keys(ROLES).map(r=>`<button type="button" data-r="${r}" aria-pressed="false" aria-label="${ROLES[r].name}" title="${ROLES[r].name}">${roleGem(r)}<span>${ROLES[r].name}</span></button>`).join('');
+$('clF').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;audio();sfx('spark');pickRole(b.dataset.r===pickedRole?'all':b.dataset.r)});
+for(const b of pickButtons)b.insertAdjacentHTML('beforeend',roleGem(ROLE_OF[b.dataset.c]));
+/* what the two of them show off when you tap them: [pose, seconds, second it lands] */
+const KIT_SHOW={bram:[[{k:'maul',n:0},.6,.27],[{k:'maul',n:2},.8,.37]],sable:[[{k:'fang',n:0},.34,.1],[{k:'fang',n:1},.34,.1],[{k:'step'},.56,.2]]};
+function kitShow(c,h,acting,raw,t){
+  const pose=c==='bram'?bramPose:sablePose,L=KIT_SHOW[c],was=G.kitPreview||0;let s={k:'idle',clock:t};
+  if(acting){G.kitPreview=was+raw;let q=0;for(const[p,len,at]of L){if(was<q+len){s={...p,t:was-q,clock:t};if(was<q+at&&G.kitPreview>=q+at){const g=h.g.position;sfx(c==='bram'?(p.n===2?'bmSlam':'bmSwing'):p.k==='step'?'sbStab':'sbFang');if(p.n===2||p.k==='step')ringFx(g.x,g.z,c==='bram'?0x8fb6ff:0xff3b5f,.3,2.7,.45,.9)}break}q+=len}}
+  h.parts.spine.rotation.set(0,0,0);h.parts.neck.rotation.set(0,0,0);h.parts.hips.rotation.set(0,0,0);pose(h,s)}
 for(const button of pickButtons){
   const c=button.dataset.c;
   button.onclick=()=>pickClass(c);
@@ -334,7 +346,8 @@ function tickPicker(raw,t){
         air.position.y=0;
         arms[1].rotation.set(-.45,0,.18);elbows[1].rotation.set(-.55,0,0);
       }
-    }else if(c==='rook'){
+    }else if(KIT_SHOW[c])kitShow(c,h,acting,raw,t);
+    else if(c==='rook'){
       const {arms,elbows,spine,hips}=h.parts,prev=G.rookPreview||0;
       if(acting)G.rookPreview=Math.min(1.25,prev+raw);
       if(acting&&prev<1.25){

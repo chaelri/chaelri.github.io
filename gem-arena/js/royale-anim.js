@@ -85,6 +85,7 @@ function brDraw(b,raw,moving){
       else{const sw=Math.sin(Math.PI*clamp(a.t/a.len));h.arms[1].rotation.set(-.58-sw*1.05,0,.18);h.arms[0].rotation.set(-.78+sw*.55,0,-.18)}
     }
   }
+  else if(b.bram||b.sable){const s=a?{k:a.k==='shadowstep'?'step':a.k,t:a.t,n:a.n,clock:t}:{k:'idle',moving,clock:t};if(a)h.neck.rotation.set(0,0,0),h.hips.rotation.set(0,0,0),h.spine.rotation.set(0,0,0);(b.bram?bramPose:sablePose)(b.ch,s)}
   /* the same cross-fades as your hero */
   const st=roll?'roll':hurt?'hurt':aim?'aim':a?'atk':moving?'move':b.sword&&fight?'guard':'idle',J=b.J,X=b.X;
   if(aim){const at=a&&a.k!=='rally'?a:null,d=!at?.25:at.t<at.at?.25+.75*ease(at.t/at.at):.25*(1-seg(at.t,at.at,at.at+.15));brAim(b,d,at&&at.k==='ult'?.75*ease(clamp(at.t/.3))*(1-seg(at.t,at.at+.1,at.len)):0)}
@@ -95,7 +96,7 @@ function brDraw(b,raw,moving){
   /* hit reaction: squash springs back, a short shake across the screen */
   b.shakeT=Math.max(0,b.shakeT-raw);const s=Math.sin(b.shakeT*85)*.12*b.shakeT/.22;b.ch.g.position.set(s*Math.cos(YAW),0,-s*Math.sin(YAW));b.ch.g.scale.lerp(BR_ONE,1-Math.exp(-11*raw));
   b.ch.g.rotation.y=(roll?b.rollA:b.face)+b.spinY;
-  const full=Math.max(b.max,b.hp+b.guard),q=clamp(b.hp/full),g=clamp(b.guard/full);b.bar.quaternion.copy(camera.quaternion);b.bar.visible=!(KA.ult||G.starCine||BR.fin||DUEL.on&&DUEL.foe===b);b.tag.visible=!!b.isPeer||Math.hypot(b.x-P.x,b.z-P.z)<9;b.fill.scale.x=Math.max(.001,1.68*q);b.fill.position.x=-.84*(1-q);
+  const full=Math.max(b.max,b.hp+b.guard),q=clamp(b.hp/full),g=clamp(b.guard/full);b.bar.quaternion.copy(camera.quaternion);b.bar.visible=!(KA.ult||G.starCine||kitCine()||BR.fin||DUEL.on&&DUEL.foe===b);b.tag.visible=!!b.isPeer||Math.hypot(b.x-P.x,b.z-P.z)<9;b.fill.scale.x=Math.max(.001,1.68*q);b.fill.position.x=-.84*(1-q);
   b.shield.visible=g>.01;b.shield.scale.x=1.68*g;const l=Math.min(q,1-g);b.shield.position.x=-.84+1.68*(l+g/2)}
 const BR_READY={...GUARD,sx:.06,hd:.06,k0:.25,k1:.25,l0:-.12,l1:.12,bx:-.35,bz:-.3,fx:-.6};
 

@@ -70,7 +70,7 @@ function drawEdges(){if(G.mode==='royale'&&!G.title)return;let n=0;if(!G.title&&
   bm.style.display=show?'block':'none';// the top bar only steps aside while the boss's own bar is really readable: never during an ultimate, and not when a close-up pushes it off screen
   let own=false;if(b&&!show&&!G.title&&P.alive&&!ultOn()){b.bar.getWorldPosition(v3).project(camera);own=b.bar.visible&&v3.z<1&&Math.abs(v3.x)<.8&&v3.y<.75&&v3.y>-.85}
   $('boss').classList.toggle('seen',own)}
-const ultOn=()=>!!(G.starCine||P.stormT>0||(P.mv&&P.mv.k==='blink')||(typeof WS!=='undefined'&&WS.cine)||(typeof KA!=='undefined'&&(KA.ult||KA.camOut))||(typeof VY!=='undefined'&&VY.cine)||(typeof RK!=='undefined'&&RK.cine)||$('lbox').classList.contains('on'));
+const ultOn=()=>!!(G.starCine||P.stormT>0||(P.mv&&P.mv.k==='blink')||(typeof WS!=='undefined'&&WS.cine)||(typeof KA!=='undefined'&&(KA.ult||KA.camOut))||(typeof VY!=='undefined'&&VY.cine)||(typeof RK!=='undefined'&&RK.cine)||kitCine()||$('lbox').classList.contains('on'));
 // boss marker portrait: a small camera in front of the boss renders its real face into the marker every few frames
 const BPR=new THREE.WebGLRenderTarget(128,128),bpCam=new THREE.PerspectiveCamera(28,1,.5,80),bpBuf=new Uint8Array(128*128*4);let bpCtx=null,bpImg=null,bpF=0;
 function bossPortrait(b){if(b._pic||b.state==='spawn')return;b._pic=1; // a still headshot: rendered once per boss, titan only, on a clear background
@@ -221,7 +221,7 @@ function renderHp(){
 }
 function hurtPlayer(dmg,fx_,fz,el,noStatus){
   const br=G.mode==='royale';if(P.inv>0||!P.alive||br&&(BR.over||BR.fin||BR.hold>0))return;if(P.shield>0){P.shield--;P.inv=.5;SHU.uF.value=1;ringFx(P.x,P.z,0xffffff,.5,2,.3,.9);popNum(P.x,2.6,P.z,'blocked','dot','#e6edf7');sfx('freeze');return}
-  dmg=Math.round(teamAbsorb(dmg));
+  dmg=Math.round(teamAbsorb(Math.max(1,Math.round(kitTake(dmg)))));
   if(dmg<=0){P.inv=br?.08:.32;sfx('freeze');return}
   P.hp=Math.max(0,P.hp-dmg);kaelCry();P.inv=br?.12:.9;P.hurtT=br?.08:.42;const busy=br&&P.atkT>=0;if(!br)P.atkT=-1;hpGhostWait=.4; /* royale: rivals trade blows, so a hit does not stop your swing or make you untouchable */
   const dx=P.x-fx_,dz=P.z-fz,L=Math.hypot(dx,dz)||1,kb=(el==='nature'?12:9)*(br?.35:1);P.kx=dx/L*kb;P.kz=dz/L*kb;shake=br?.2:.35;hs(br?.03:.06);if(!busy)hero.play('hurt');

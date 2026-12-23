@@ -18,7 +18,7 @@ function brCloakMake(){
 function brCloakTick(c,on,raw){ // in: it closes round them. out: it opens and fades
   const u=c.u,a=u.uA.value;if(!on&&a<.02){u.uA.value=0;u.uF.value=0;c.g.visible=false;return}
   c.g.visible=true;u.uA.value+=((on?1:0)-a)*(1-Math.exp(-(on?14:9)*raw));u.uF.value=Math.max(0,u.uF.value-raw*3.2);u.uT.value+=raw;
-  const s=(on?1.35-.35*u.uA.value:1.3-.3*u.uA.value)+u.uF.value*.07;c.g.scale.set(s,1+(s-1)*.4,s);c.g.rotation.y+=raw*.9;u.uK.value=KA.ult||G.starCine?.45:1;c.e.material.opacity=(.95*Math.sqrt(u.uK.value))*u.uA.value} /* thinner in a close-up, so the fight stays readable */
+  const s=(on?1.35-.35*u.uA.value:1.3-.3*u.uA.value)+u.uF.value*.07;c.g.scale.set(s,1+(s-1)*.4,s);c.g.rotation.y+=raw*.9;u.uK.value=kitCine()?.14:KA.ult||G.starCine?.45:1;c.e.material.opacity=(.95*Math.sqrt(u.uK.value))*u.uA.value} /* thinner in a close-up, so the fight stays readable */
 let brMyCloak=null;
 function brCloaks(raw){
   const me=BR.me;if(P.inv<=0||BR.over)me.wasUlt=false;else if(brUlting(me))me.wasUlt=true; /* the seconds left on it after the last hit still count */

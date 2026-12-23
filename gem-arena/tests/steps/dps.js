@@ -1,7 +1,7 @@
 // Your damage next to the same rival's: 20 s on a hero that stands still, basic attacks only, then with skills. The two columns should match.
 //   node tests/play.mjs tests/steps/dps.js --url '?mute&dev' --cls bow
 const cls=process.argv[process.argv.indexOf('--cls')+1]||'sword',far=cls==='bow'?7:2;
-await evalJS(`BR.roster={sword:0,bow:0,support:0,['${cls}']:1};BR.guards=false;0`);await start(cls,'BR.auto=false');await wait(300);
+await evalJS(`for(const k of BR_KEYS)BR.roster[k]=0;BR.roster['${cls}']=1;BR.guards=false;0`);await start(cls,'BR.auto=false');await wait(300);
 await evalJS(`{window.RAF=1;BR.hold=0;window.B=BR.bots[0];window.pl0=brPlan;brDodge=()=>{};for(const e of [...enemies])if(!e.isBot){scene.remove(e.g)}enemies=enemies.filter(e=>e.isBot);BR.loot.forEach(o=>scene.remove(o.g));BR.loot=[];BR.storm.t=1e6;
  window.sum={};const h=royaleHit;royaleHit=function(e,d,o){const n=h.apply(this,arguments);const k=(o.basic?'basic':o.kind)+'';sum.me=sum.me||{};(sum.me[k]=sum.me[k]||[0,0])[0]+=n;sum.me[k][1]++;return n};
  const m=brHurtMe;brHurtMe=function(d,b){const k=b.act?b.act.k:'late';sum.rival=sum.rival||{};(sum.rival[k]=sum.rival[k]||[0,0])[0]+=d;sum.rival[k][1]++}}0`);

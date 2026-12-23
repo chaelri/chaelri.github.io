@@ -23,7 +23,7 @@ const BR_HEAL=['#ffe0ea','#ffb0c6','#f76d93','#cf2f5f','#861638'],BR_GOLD=['#fff
 /* wait, then shrink to r. Each circle lands somewhere inside the last one. */
 const BR_PHASES=[{wait:24,shrink:20,r:29,dmg:3},{wait:16,shrink:16,r:17,dmg:5},{wait:12,shrink:13,r:8,dmg:8},{wait:8,shrink:11,r:3.5,dmg:12},{wait:6,shrink:9,r:.01,dmg:18}];
 
-const BR={pick:'mix',on:false,over:false,hold:0,auto:false,guards:true,roster:{sword:2,bow:2,support:2,veya:2,rook:1},bots:[],loot:[],pops:[],shots:[],teles:[],feed:[],gear:{armor:0,power:0,visor:0,boots:0},
+const BR={pick:'mix',on:false,over:false,hold:0,auto:false,guards:true,roster:{sword:2,bow:1,support:1,veya:1,rook:1,bram:2,sable:1},bots:[],loot:[],pops:[],shots:[],teles:[],feed:[],gear:{armor:0,power:0,visor:0,boots:0},
   me:null,total:0,kills:0,looted:0,lastBy:null,rootT:0,zoom:1,look:{x:0,z:0},storm:{x:0,z:0,r:BR_START_R,nx:0,nz:0,nr:29,phase:0,t:24,closing:false,tick:0},mapT:0,won:false,endT:0};
 let brSave={games:0,wins:0,best:0,kills:0};
 try{const s=JSON.parse(localStorage.getItem('gemArenaRoyale')||'{}');Object.assign(brSave,s.stats);if(s.roster)for(const k of BR_KEYS)if(k in s.roster)BR.roster[k]=clamp(s.roster[k]|0,0,8);if('guards'in s)BR.guards=!!s.guards;if(s.map==='mix'||BR_MAPS[s.map])BR.pick=s.map}catch(e){}
@@ -96,7 +96,7 @@ function royaleGuard(e,dt){ // true = handled here, false = the normal monster c
   const near=(x,z,r)=>Math.hypot(x-e.x,z-e.z)<r;
   if(BR.hold<=0&&!BR.over&&!e.angry){if(P.alive&&near(P.x,P.z,wake)&&!brHid(e,BR.me)&&brClear(e.x,e.z,P.x,P.z))e.angry=BR.me;else{const b=BR.bots.find(q=>q.state!=='dead'&&near(q.x,q.z,4.2)&&brClear(e.x,e.z,q.x,q.z));if(b)e.angry=b}}
   if(e.angry&&(!brUp(e.angry)||Math.hypot(e.angry.x-e.homeX,e.angry.z-e.homeZ)>leash||BR.over)){e.angry=null;if(e.state!=='chase'){for(const k of['tele','slamRing','line'])if(e[k]){scene.remove(k==='tele'?e.tele.g:e[k]);e[k]=null}e.state='chase';e.t=0}}
-  if(e.angry&&e.angry.isMe){e.bar.visible=true;return false}
+  if(e.angry&&e.angry.isMe){e.bar.visible=!kitCine();return false}
   if(!tickStatuses(e,dt))return true;
   e.flash.value=Math.max(0,e.flash.value-dt*6);e.kx*=Math.exp(-9*dt);e.kz*=Math.exp(-9*dt);
   if(pest&&!e.angry&&(e.wanT-=dt)<=0){e.wanT=rnd(2,5);const q=brSpot(e.homeX,e.homeZ,2.2,.8);e.wx=q.x;e.wz=q.z} /* small ones potter about */
@@ -106,7 +106,7 @@ function royaleGuard(e,dt){ // true = handled here, false = the normal monster c
     if(f&&d<2.6){e.cd-=dt;if(e.cd<=0){e.cd=1.5;e.smash=.9;e.hitDone=false;if(!pest){brTele(e.x,e.z,0,Math.PI,2.9,.55);if(MP.on)netSend({y:[e.x,e.z,2.9,.55]})}}}
     if(!f&&d<.5&&e.hp<e.max)e.hp=Math.min(e.max,e.hp+20*dt)}
   e.x+=e.kx*dt;e.z+=e.kz*dt;brWallPush(e,e.T.r);e.body.rotation.y=e.face||0;e.g.position.set(e.x,hop,e.z);
-  const q=clamp(e.hp/e.max);e.ghost=e.hp;e.bar.visible=q<.999;if(e.bar.visible){e.bar.quaternion.copy(camera.quaternion);drawEnemyLayers(e,q,q,2)}
+  const q=clamp(e.hp/e.max);e.ghost=e.hp;e.bar.visible=q<.999&&!kitCine();if(e.bar.visible){e.bar.quaternion.copy(camera.quaternion);drawEnemyLayers(e,q,q,2)}
   return true}
 
 /* ---- kills, feed, the end ---- */
@@ -181,6 +181,8 @@ function royaleAuto(dt){
     else if(G.cls==='support'){if(SOL.rally<=0&&d<8)supportCast('flag');else if(SOL.aegisCD<=0&&d<6.5)supportCast('aegis')}
     else if(G.cls==='veya'){if(!(P.acd.briar>0)&&d<10.5)veyaCast('briar');else if(!(P.acd.seed>0)&&d<11)veyaCast('seed')}
     else if(G.cls==='rook'){if(!(P.acd.tripwire>0)&&d<9.5)rookCast('tripwire');else if(!(P.acd.railrush>0)&&d<9)rookCast('railrush')}
+    else if(G.cls==='bram'){if(!(P.acd.charge>0)&&d>2.6&&d<8)bramCast('charge');else if(!(P.acd.bulwark>0)&&d<4.5&&G.time-(u.hitT||-9)<1)bramCast('bulwark')}
+    else if(G.cls==='sable'){if(!(P.acd.veil>0)&&d>3.5&&d<12)sableCast('veil');else if(!(P.acd.shadowstep>0)&&d<8.2)sableCast('shadowstep')}
     else for(const k of P.slots)if(!(P.acd[k]>0)&&d<(far?12:3.6)){castActive(k);break}
     if(P.rollCD<=0&&u.hitBy&&G.time-u.hitT<.2&&Math.random()<.1)tryRoll()}
   if(!pl.go)return{ix:0,iz:0};const a=brSteer(u,pl.x,pl.z,dt);if(a===null)return{ix:0,iz:0};
@@ -192,7 +194,7 @@ function brSetAuto(on){if(MP.on)return;BR.auto=on;if(on&&BR.on)BR.usedAuto=true;
 const BR_FACE={};
 {const sz=256,rt=new THREE.WebGLRenderTarget(sz,sz,{samples:4}),sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(26,1,.1,20),wp=new THREE.Vector3(),cv=document.createElement('canvas'),cx=cv.getContext('2d'),buf=new Uint8Array(sz*sz*4);cv.width=cv.height=sz;
   sc.add(new THREE.AmbientLight(0xffffff,.7));const bg=renderer.getClearColor(new THREE.Color()),ba=renderer.getClearAlpha();renderer.setClearColor(0x000000,0);
-  for(const k of[...BR_KEYS,'dummy']){const h=buildGemChibi({palette:skinOf(k),joints:true});if(k==='sword')dressKnight(h);else if(k==='bow')dressScout(h);else if(k==='support')buildDuskWarden(h).show(true);else if(k==='veya')dressVeya(h);else if(k==='rook')dressRook(h);
+  for(const k of[...BR_KEYS,'dummy']){const h=buildGemChibi({palette:skinOf(k),joints:true});if(k==='sword')dressKnight(h);else if(k==='bow')dressScout(h);else if(k==='support')buildDuskWarden(h).show(true);else if(k==='veya')dressVeya(h);else if(k==='rook')dressRook(h);else if(k==='bram')dressBram(h);else if(k==='sable')dressSable(h);
     const ms=[];h.g.traverse(o=>{if(o.isMesh&&o.material.isShaderMaterial)ms.push(o)});ms.forEach(o=>addHull(o,.045,OL_BLACK));
     h.g.rotation.y=.42;sc.add(h.g);h.g.updateMatrixWorld(true);h.parts.neck.getWorldPosition(wp);cam.position.set(.4,wp.y+1.05,6);cam.lookAt(0,wp.y+.62,0);
     renderer.setRenderTarget(rt);renderer.clear();renderer.render(sc,cam);renderer.readRenderTargetPixels(rt,0,0,sz,sz,buf);
@@ -234,12 +236,13 @@ function royaleSet(on){ // off: put the arena back exactly as the menus and the 
   const l=$('stats').querySelectorAll('small');l[0].textContent='wave';l[2].textContent='time';$('stats').classList.remove('brHot');$('over').classList.remove('won');$('over').querySelector('h2').innerHTML='<b>defeat</b>'}
 /* become this hero: outfit, weapon, skills, full health. Shared with the training room (js/practice.js) */
 function brEquip(cls){
-  const cfg=BR_HERO[cls];G.cls=cls;TEAM.active=cls;teamKael(false);wrenMode(cls==='bow');veyaReset();rookReset();for(const k in U)U[k]=0;
+  const cfg=BR_HERO[cls];G.cls=cls;TEAM.active=cls;teamKael(false);wrenMode(cls==='bow');veyaReset();rookReset();kitReset();for(const k in U)U[k]=0;
   if(cls==='bow')wrenInit();else setWeapon('sword');
   if(cls==='sword'){teamKael(true);P.slots=KAEL_SKILLS.slice()/* teamKael only fills these the first time in a run */}
   if(cls==='support'){setKnight(false);setScout(false);sword.visible=backSword.visible=false;P.slots=['flag','aegis'];applyEl('gem')}
-  if(cls==='veya'){setKnight(false);setScout(false);setVeya(true);setRook(false);sword.visible=backSword.visible=bow.visible=backBow.visible=false;P.slots=['briar','seed'];applyEl('nature')}
-  if(cls==='rook'){setKnight(false);setScout(false);setVeya(false);setRook(true);sword.visible=backSword.visible=bow.visible=backBow.visible=false;P.slots=['tripwire','railrush'];applyEl('water')}
+  if(cls==='veya'){setKnight(false);setScout(false);setGear('veya');sword.visible=backSword.visible=bow.visible=backBow.visible=false;P.slots=['briar','seed'];applyEl('nature')}
+  if(cls==='rook'){setKnight(false);setScout(false);setGear('rook');sword.visible=backSword.visible=bow.visible=backBow.visible=false;P.slots=['tripwire','railrush'];applyEl('water')}
+  if(KIT[cls]){setKnight(false);setScout(false);setGear(cls);sword.visible=backSword.visible=bow.visible=backBow.visible=false;P.slots=KIT[cls].slots.slice();applyEl(KIT[cls].el)}
   U.eagle=0;for(const k of P.slots)U[k]=Math.max(1,U[k]||0);hero.setPalette(skinOf(cls));battleWarden.show(cls==='support');setNovaIcon(cls);
   Object.assign(P,{max:cfg.hp,hp:cfg.hp,guard:0,charge:0,lv:1,xp:0,inv:0,venom:0,venomN:0,shock:0,shockGold:false,cond:0,acd:{},acdMax:{}});hpGhost=P.max;renderActs();renderHp();BR.me=brMakeMe();}
 /* which place: the one you picked, or the next out of a shuffled pair, so you never get the same one three times running. Two players: the host's phone decides */
@@ -265,7 +268,7 @@ function royaleTick(dt,raw){
   if(BR.hold>0||BR.over)G.noAttack=true;else if(!BR.live){BR.live=true;G.noAttack=false} /* after that the ultimates own this flag */
   BR.rootT=Math.max(0,BR.rootT-dt);
   /* swinging, shooting or casting gives you away, like it does for them */
-  if(P.atkT>=0||SOL.action||P.mv||P.whirlT>0||P.quakeT>0||P.dashT>0||P.xT>0||P.stormT>0||P.novaT>0||KA.ult||VY.cine||VY.pose>0||RK.cine||RK.dash||RK.pose>0)brOpen(BR.me,.7);if(P.alive){brRegen(BR.me,dt);brTickPower(BR.me,dt)}
+  if(P.atkT>=0||SOL.action||P.mv||P.whirlT>0||P.quakeT>0||P.dashT>0||P.xT>0||P.stormT>0||P.novaT>0||KA.ult||VY.cine||VY.pose>0||RK.cine||RK.dash||RK.pose>0||kitBusy()&&!(SB.act&&SB.act.k==='veil'))brOpen(BR.me,.7);if(P.alive){brRegen(BR.me,dt);brTickPower(BR.me,dt)}
   if(BR.over){BR.endT+=raw;if(BR.won){const k=Math.abs(Math.sin(BR.endT*5));air.position.y=k*.7;arms.forEach(a=>a.rotation.set(-2.7,0,a.userData.s*.35));if(Math.random()<raw*22)trail(P.x+rnd(-2,2),rnd(.4,3.4),P.z+rnd(-2,2),'gold',.8,2);if((BR.ringT=(BR.ringT||0)-raw)<=0){BR.ringT=.6;ringFx(P.x,P.z,0xf5c76b,.4,4,.6,.9)}}}
   for(const b of [...BR.bots])if(b.state!=='dead')brTickBot(b,dt,raw);
   for(const e of enemies)if((e.isGuardian||e.isPest)&&!e.isBox&&e.angry&&e.angry.isMe)brWallPush(e,e.T.r)
@@ -286,15 +289,15 @@ function royaleHit(e,dmg,o){ // your damage against heroes: same length of fight
   if(o.kind!=='nova'&&!KA.ult&&!brClear(P.x,P.z,e.x,e.z)&&!brClear(o.x,o.z,e.x,e.z))return 0;
   if(e.isGuardian||e.isPest){e.angry=BR.me;const n=Math.max(1,Math.round(dmg*.8));brChargeHit(BR.me,e,Math.min(n,24));if(e.net)duoHit(e,n,o);return n}
   if(!e.isBot)return dmg;if(e.rollT>0||brBlocked(e))return 0;const k=o.kind==='nova'||o.ult||KA.ult?2:o.basic?0:ultOn()?2:1;BR.hitK=k;
-  let n=Math.max(1,Math.round(Math.min(dmg*BR_T.me[G.cls][k],BR_T.cap[k])));if(e.net)duoHit(e,n,o);e.hitBy=BR.me;e.hitT=G.time;e.hurtT=.12;brOpen(e,.8);brDodge(e,P);if(k<2)brChargeHit(BR.me,e,n);
+  let n=Math.max(1,Math.round(Math.min(dmg*BR_T.me[G.cls][k],BR_T.cap[k])));if(e.net)duoHit(e,n,o);else n=brTough(e,n);e.hitBy=BR.me;e.hitT=G.time;e.hurtT=.12;brOpen(e,.8);brDodge(e,P);if(k<2)brChargeHit(BR.me,e,n);
   const g=Math.min(e.guard,n);e.guard-=g;if(g)brShieldHit(e,e.guard);const left=Math.max(0,Math.round(n-g));if(!left){popNum(e.x,3,e.z,'shield','dot','#6fd8ff');e.flash.value=.7;sfx('freeze');return 0}brImpact(e,k>0&&n>=14||n>=26,o.x,o.z,BR.me);return left}
 
 /* ---- setup screen ---- */
-const BR_PRESET={duel:()=>{const r=Object.fromEntries(BR_KEYS.map(k=>[k,0]));r[G.cls==='sword'?'bow':'sword']=1;return r},even:()=>({sword:2,bow:2,support:2,veya:2,rook:1}),full:()=>({sword:3,bow:3,support:3,veya:3,rook:3})};
+const BR_PRESET={duel:()=>{const r=Object.fromEntries(BR_KEYS.map(k=>[k,0]));r[G.cls==='sword'?'bow':'sword']=1;return r},even:()=>({sword:2,bow:1,support:1,veya:1,rook:1,bram:2,sable:1}),full:()=>({sword:3,bow:2,support:2,veya:2,rook:2,bram:2,sable:2})};
 function royaleRenderSetup(){
   const r=BR.roster,n=BR_KEYS.reduce((s,k)=>s+(r[k]|0),0);if(!BR_KEYS.includes(G.cls))G.cls='sword';
   for(const k of BR_KEYS){r[k]=clamp(r[k]|0,0,8);$('brN-'+k).textContent=r[k];document.querySelector(`[data-adj="${k}:-1"]`).disabled=!r[k]||n<=1;document.querySelector(`[data-adj="${k}:1"]`).disabled=r[k]>=8||n>=15}
-  $('brCount').textContent=$('brCount2').textContent=n===1?'one rival':n+' rivals';$('brMini').innerHTML=BR_KEYS.filter(k=>r[k]).map(brHead).join('');for(const k in BR_PRESET){const p=BR_PRESET[k]();document.querySelector(`[data-pre=${k}]`).classList.toggle('on',BR_KEYS.every(q=>p[q]===r[q]))}
+  $('brCount').textContent=$('brCount2').textContent=n===1?'one rival':n+' rivals';$('brMini').innerHTML=BR_KEYS.filter(k=>r[k]).slice(0,4).map(brHead).join('');for(const k in BR_PRESET){const p=BR_PRESET[k]();document.querySelector(`[data-pre=${k}]`).classList.toggle('on',BR_KEYS.every(q=>p[q]===r[q]))}
   for(const[id,on]of[['brTAuto',BR.auto],['brTGuard',BR.guards]]){$(id).classList.toggle('on',on);$(id).setAttribute('aria-checked',on)}
   for(const b of $('brMapP').children){const on=b.dataset.map===BR.pick;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}
   const mr=$('brMapRow');if(mr)for(const b of mr.children){const on=b.dataset.map===BR.pick;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}

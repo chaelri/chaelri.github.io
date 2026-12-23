@@ -47,7 +47,7 @@ for(const button of teamButtons){
 }
 const SWAP_ANIM=.55;
 /* hero switch, Charlie picked the gem shatter: the old hero bursts into shards in their colour, the new one's shards gather; black outline on every shard */
-const SWAP_COL={sword:0xf472b6,bow:0x35c9e2,support:0xa78bfa,veya:0x47e2a1,rook:0xffbf3c},swapGeo=new THREE.OctahedronGeometry(.2);
+const SWAP_COL={sword:0xf472b6,bow:0x35c9e2,support:0xa78bfa,veya:0x47e2a1,rook:0xffbf3c,bram:0x5b8cff,sable:0xff3b5f},swapGeo=new THREE.OctahedronGeometry(.2);
 let swapShards=[];
 function swapClear(){for(const s of swapShards)scene.remove(s.m);swapShards=[]}
 function swapShatter(from,to){
@@ -195,7 +195,7 @@ function teamAbsorb(dmg){
 function teamBegin(k){
   if(G.mode==='royale'){
     TEAM.enabled=false;TEAM.pending=null;TEAM.swapCD=TEAM.swapAnim=0;
-    swapClear();hero.g.scale.setScalar(1);wrClear();clearSnares();solReset();if(typeof veyaReset==='function')veyaReset();if(typeof rookReset==='function')rookReset();
+    swapClear();hero.g.scale.setScalar(1);wrClear();clearSnares();solReset();if(typeof veyaReset==='function')veyaReset();if(typeof rookReset==='function')rookReset();if(typeof kitReset==='function')kitReset();
     royaleBegin();
     return;
   }
@@ -221,7 +221,7 @@ reset=function(quiet){
   if(quiet){
     swapClear();TEAM.enabled=false;TEAM.pending=null;P.guard=0;
     for(const m of Object.values(TEAM.members))m.guard=0;
-    solReset();if(typeof veyaReset==='function')veyaReset();if(typeof rookReset==='function')rookReset();if(typeof royaleSet==='function')royaleSet(false);renderHp();
+    solReset();if(typeof veyaReset==='function')veyaReset();if(typeof rookReset==='function')rookReset();if(typeof kitReset==='function')kitReset();if(typeof royaleSet==='function')royaleSet(false);renderHp();
   }else if(G.mode==='royale'&&!teamStarting){
     royaleBegin();
   }else if(TEAM.enabled&&!teamStarting)teamBegin(k);
@@ -229,7 +229,7 @@ reset=function(quiet){
 const teamStart=startGame;
 startGame=function(){
   const k=G.cls;
-  if(k==='support'||k==='veya'||k==='rook')G.cls='sword';
+  if(bareHero(k))G.cls='sword';
   teamStarting=true;
   try{teamStart.apply(this,arguments)}finally{teamStarting=false}
   if(G.mode==='royale')G.cls=k;

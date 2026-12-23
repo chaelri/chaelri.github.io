@@ -8,6 +8,9 @@ const hero2=buildGemChibi({palette:'cyan',joints:true});hero2.g.visible=false;sc
 const hero3=buildGemChibi({palette:'amethyst',joints:true});hero3.g.visible=false;scene.add(hero3.g);hero3.g.traverse(o=>{if(o.isMesh)o.castShadow=true});
 const hero4=buildGemChibi({palette:'veya',joints:true});hero4.g.visible=false;scene.add(hero4.g);hero4.g.traverse(o=>{if(o.isMesh)o.castShadow=true});
 const hero5=buildGemChibi({palette:'rook',joints:true});hero5.g.visible=false;scene.add(hero5.g);hero5.g.traverse(o=>{if(o.isMesh)o.castShadow=true});
+const hero6=buildGemChibi({palette:'bram',joints:true});hero6.g.visible=false;scene.add(hero6.g);hero6.g.traverse(o=>{if(o.isMesh)o.castShadow=true});
+const hero7=buildGemChibi({palette:'sable',joints:true});hero7.g.visible=false;scene.add(hero7.g);hero7.g.traverse(o=>{if(o.isMesh)o.castShadow=true});
+const HEROES=[hero,hero2,hero3,hero4,hero5,hero6,hero7];
 const{arms,legs,spine,neck,flip,air,knees,elbows,hips}=hero.parts,armL=arms[0],armR=arms[1],elL=elbows[0],elR=elbows[1];
 const FLASH=hero.mats[0][0].uniforms.uFlash,HAND=-armR.userData.lowerLen-.02;
 const bladeM=gemMat('#ffc2a0','#b8401a',1.4),coreM=new THREE.MeshBasicMaterial({color:0xff7a45,transparent:true,opacity:.6,blending:THREE.AdditiveBlending,depthWrite:false});
@@ -126,12 +129,13 @@ function dressRook(h){const out=[],{neck,spine,hips,legs}=h.parts;
  for(const l of legs){const j=l.userData.lower,lo=l.userData.lowerLen;kg(j,gemGeo([[0,0],[.21,0],[.27,.06],[.26,.17],[.22,.27],[0,.27]],6),ST2,[0,-lo,.04],[0,0,0],[1,1,1.28]);kg(j,gemGeo([[.28,0],[.32,.04],[.31,.12],[.27,.14]],6),BR,[0,-lo+.2,.01],[0,0,0],[1,1.1,1.1])}
  hlRook(h,out);
  return out}
-const veyaGear=dressVeya(hero),rookGear=dressRook(hero);dressVeya(hero4);dressRook(hero5);
-const setVeya=on=>veyaGear.forEach(o=>o.visible=on),setRook=on=>rookGear.forEach(o=>o.visible=on);
-setVeya(false);setRook(false);
+const veyaGear=dressVeya(hero),rookGear=dressRook(hero);dressVeya(hero4);dressRook(hero5);dressBram(hero6);dressSable(hero7);
+/* the outfits that only one hero wears, all on your own model; setGear shows one of them, or none */
+const GEAR={veya:veyaGear,rook:rookGear,bram:dressBram(hero),sable:dressSable(hero)},setGear=c=>{for(const k in GEAR)GEAR[k].forEach(o=>o.visible=k===c)};
+setGear(null);
 sword.scale.setScalar(1.35); /* weapons read from the match camera too */
 const battleWarden=buildDuskWarden(hero),pickWarden=buildDuskWarden(hero3);pickWarden.show(true);
-{const ms=[];for(const h of[hero,hero2,hero3,hero4,hero5])h.g.traverse(o=>{if(o.isMesh&&o.material.isShaderMaterial)ms.push(o)});ms.forEach(o=>addHull(o,.1,OL_BLACK))} // black outline on the hero gems + gear
+{const ms=[];for(const h of HEROES)h.g.traverse(o=>{if(o.isMesh&&o.material.isShaderMaterial)ms.push(o)});ms.forEach(o=>addHull(o,.1,OL_BLACK))} // black outline on the hero gems + gear
 const bow=new THREE.Group();bow.position.set(0,HAND,0);bow.scale.setScalar(1.3);elL.add(bow);
 const bowPts=[];for(let i=0;i<=12;i++){const th=-1.15+2.3*i/12;bowPts.push(new THREE.Vector3(0,-(Math.cos(th)-.75)*.32,Math.sin(th)*.62))}
 {const limb=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(bowPts),24,.045,5),gemMat('#FBBF24','#8a5a08',1));limb.castShadow=true;bow.add(limb)}
@@ -215,10 +219,10 @@ const P={x:0,z:0,vx:0,vz:0,kx:0,kz:0,face:Math.PI,hp:100,max:100,inv:0,hurtT:0,a
   roll:0,rollCD:0,rdx:0,rdz:1,burn:0,burnTick:0,chill:0,venom:0,venomN:0,shock:0,shockGold:false,cond:0,combo:0,comboT:0,heartT:0,lv:1,xp:0,need:7,charge:0,swings:0,spinT:0,novaT:0,rollMax:.95,stormT:0,stormN:0,stormAcc:0,slots:[],acd:{},dashT:0,whirlT:0,quakeT:0,dHit:new Set(),buff:null,shield:0,xT:0,mv:null};
 const U={critd:0,eagle:0,fan:0,rain:0,snipe:0,leap:0,gnova:0,dmg:0,speed:0,multi:0,pierce:0,arc:0,spin:0,hp:0,move:0,crit:0,status:0,magnet:0,roll:0,nova:0,orbit:0,bolt:0,pulse:0,meteor:0,turret:0,dashs:0,whirl:0,quake:0,xslash:0,xmark:0,triplex:0,rush:0,rising:0,blink:0,cleave:0};
 // growth: every level adds 5% attack; skills hit harder and come back sooner as you level, so late game they out-scale basic attacks
-const ATKM=()=>(1+.05*(P.lv-1))*solDamage()*(typeof rookDmg==='function'?rookDmg():1)*(G.mode==='royale'?royalePowerMult():1),SKM=()=>1.4+.02*(P.lv-1),CDM=()=>Math.max(.3,1-.006*(P.lv-1)),KEYS='ERCXVG',SLOTS=6;
-const moveSP=()=>7.2*(1+.12*U.move)*(P.chill>0?.65:1)*(P.venom>0?(P.venomN>=3?.82:.88):1)*(P.shock>0?.78:P.cond>0?.90:1)*(P.buff&&P.buff.type==='haste'?1.35:1)*solHaste()*(typeof rookSpeed==='function'?rookSpeed():1)*(G.mode==='royale'?royaleSpeedMult():1);
+const ATKM=()=>(1+.05*(P.lv-1))*solDamage()*(typeof rookDmg==='function'?rookDmg():1)*kitDmg()*(G.mode==='royale'?royalePowerMult():1),SKM=()=>1.4+.02*(P.lv-1),CDM=()=>Math.max(.3,1-.006*(P.lv-1)),KEYS='ERCXVG',SLOTS=6;
+const moveSP=()=>7.2*(1+.12*U.move)*(P.chill>0?.65:1)*(P.venom>0?(P.venomN>=3?.82:.88):1)*(P.shock>0?.78:P.cond>0?.90:1)*(P.buff&&P.buff.type==='haste'?1.35:1)*solHaste()*(typeof rookSpeed==='function'?rookSpeed():1)*kitSpeed()*(G.mode==='royale'?royaleSpeedMult():1);
 const rangeOf=()=>G.mode==='royale'?royaleRange():P.weapon==='sword'?WEAP.sword.reach+.5*U.arc:WEAP.bow.range+2*U.eagle;
-function setWeapon(w,keepLook){P.weapon=w;P.atkT=-1;if(!keepLook){setKnight(w==='sword');setScout(w==='bow');setVeya(false);setRook(false)}sword.visible=w==='sword';bow.visible=w==='bow';document.querySelectorAll('#weap .ib').forEach(b=>b.classList.toggle('on',b.dataset.w===w))}
+function setWeapon(w,keepLook){P.weapon=w;P.atkT=-1;if(!keepLook){setKnight(w==='sword');setScout(w==='bow');setGear(null)}sword.visible=w==='sword';bow.visible=w==='bow';document.querySelectorAll('#weap .ib').forEach(b=>b.classList.toggle('on',b.dataset.w===w))}
 function setElMode(m){P.elMode=m;if(m!=='auto')applyEl(m);document.querySelectorAll('#els .ib').forEach(b=>b.classList.toggle('on',b.dataset.e===m))}
 function applyEl(el){if(P.el===el&&bladeM.userData.el===el)return;P.el=el;bladeM.userData.el=el;bladeM.uniforms.uB.value.set(EL[el].blade[0]);bladeM.uniforms.uE.value.set(EL[el].blade[1]);coreM.color.set(EL[el].c);nock.material=ARROW_M[el];
   document.querySelectorAll('#els .ib[data-e]').forEach(b=>b.querySelector('.pick')&&(b.querySelector('.pick').style.display=P.elMode==='auto'&&b.dataset.e===el?'block':'none'))}
@@ -230,7 +234,8 @@ const ROOK_ULT_I='<path d="M12 2L21 7V17L12 22L3 17V7ZM14 6L8 13H12L10 18L16 10H
 function setNovaIcon(cls){
   const n=$('nova');if(!n)return;
   const svg=n.querySelector('svg:not(.gem)');
-  if(cls==='veya'){svg.innerHTML=VEYA_ULT_I;n.setAttribute('aria-label','Night garden');n.title='night garden: grow 3 blooms; venom ticks twice as fast for 6s'}
+  if(KIT[cls]){const u=KIT[cls].ult;svg.innerHTML=u.i;n.setAttribute('aria-label',u.name);n.title=u.title}
+  else if(cls==='veya'){svg.innerHTML=VEYA_ULT_I;n.setAttribute('aria-label','Night garden');n.title='night garden: grow 3 blooms; venom ticks twice as fast for 6s'}
   else if(cls==='rook'){svg.innerHTML=ROOK_ULT_I;n.setAttribute('aria-label','Overclock');n.title='overclock: sweep a rotating cage of electric beams around you for 5s'}
   else if(cls==='support'){svg.innerHTML=SOL_ULT_I;n.setAttribute('aria-label','Healing standard');n.title='healing standard: raise a banner that heals and shields'}
   else if(cls==='bow'){svg.innerHTML=STORM_I;n.setAttribute('aria-label','Starfall');n.title='starfall: arrows rain on every enemy near you'}

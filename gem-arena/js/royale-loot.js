@@ -51,7 +51,7 @@ function brTickBox(e,dt){
   if(cr){const p=(G.time*.85+Math.abs(e.x)*.2)%1;cr.scale.setScalar(.92+p*.34);cr.material.opacity=.78*(1-p);
     const rm=brRoomAt(e.x,e.z);if(e.g.visible&&(!rm||rm.open||BRL.room===rm)&&Math.random()<dt*2)trail(e.x+rnd(-.65,.65),rnd(.4,1.5),e.z+rnd(-.65,.65),'br3',rnd(.45,.85),rnd(1,1.5))}
   const push=(u,r)=>{const dx=u.x-e.x,dz=u.z-e.z,d=Math.hypot(dx,dz)||.01,m=(e.tier===3?.95:.82)+r;if(d<m){u.x=e.x+dx/d*m;u.z=e.z+dz/d*m}};if(P.alive&&!P.mv)push(P,.4);for(const b of BR.bots)if(!(b.act&&b.act.k==='ult'))push(b,.4);
-  const q=clamp(e.hp/e.max);e.ghost=e.hp;e.bar.visible=e.g.visible&&q<.999;if(e.bar.visible){e.bar.quaternion.copy(camera.quaternion);drawEnemyLayers(e,q,q,2)}
+  const q=clamp(e.hp/e.max);e.ghost=e.hp;e.bar.visible=e.g.visible&&q<.999&&!kitCine();if(e.bar.visible){e.bar.quaternion.copy(camera.quaternion);drawEnemyLayers(e,q,q,2)}
   return true}
 /* what falls out */
 let brBagL=[];const brBag=()=>{if(!brBagL.length)brBagL=['armor','armor','armor','power','power','power','boots','boots','visor','medkit','medkit','ult'].sort(()=>Math.random()-.5);return brBagL.pop()}; /* drawn from a shuffled bag: random order, fair share */

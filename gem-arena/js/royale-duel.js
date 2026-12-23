@@ -1,6 +1,6 @@
 /* ---- Kael's F: whoever starts it first holds the other one in place until it is over. One rule for you and the rivals ----
    Who holds whom is read from the ultimate that is running, never stored, so a hold cannot outlive it. */
-const brUlting=u=>u.isMe?!!(KA.ult||P.stormT>0||WS.cine||SOL.action&&SOL.action.kind==='ult'||(typeof VY!=='undefined'&&VY.cine)||(typeof RK!=='undefined'&&RK.cine)):!!(u.act&&u.act.k==='ult');
+const brUlting=u=>u.isMe?!!(KA.ult||P.stormT>0||WS.cine||SOL.action&&SOL.action.kind==='ult'||(typeof VY!=='undefined'&&VY.cine)||(typeof RK!=='undefined'&&RK.cine)||kitCine()):!!(u.act&&u.act.k==='ult');
 function brHeldBy(u){ // the Kael whose ultimate has u, or null
   if(G.mode!=='royale'||!u||BR.over||BR.fin||brUlting(u))return null;
   if(u.isBot&&P.alive&&KA.ult&&KA.ult.type==='F'&&KA.ult.tg===u)return BR.me;
@@ -16,7 +16,7 @@ function brSeize(u){
   if(!u.isMe){if(u.isBot)Object.assign(u,{act:null,rollT:0,inv:0,vx:0,vz:0,kx:0,kz:0,pin:null});return}
   P.qk=null;P.mv=null;P.atkT=-1;P.roll=P.dashT=P.xT=P.whirlT=P.quakeT=P.spinT=P.inv=0;P.vx=P.vz=P.kx=P.kz=0;u.pin=null;
   if(SOL.action){SOL.action=null;battleWarden.pole.visible=true;solEndCamera()}
-  if(typeof RK!=='undefined')RK.dash=null}
+  if(typeof RK!=='undefined')RK.dash=null;for(const k in KIT)KIT[k].S.dash=KIT[k].S.act=null}
 /* every frame: pinned to the spot until the thrust lands, then that hit may push them, but they stay locked to the end */
 function brPin(u,o){
   const by=brHeldBy(u);if(!by){u.pin=null;return null}
