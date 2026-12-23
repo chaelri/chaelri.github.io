@@ -15,6 +15,7 @@ struct OCRLine {
 }
 
 struct WindowBounds {
+    let id: CGWindowID
     let x: CGFloat
     let y: CGFloat
     let w: CGFloat
@@ -26,6 +27,8 @@ struct ChatItem {
     let name: String
     let time: String
     let preview: String
+    let normY: CGFloat
+    let isRecent: Bool
 }
 
 let outputDir = "/tmp/teams-mirror"
@@ -72,14 +75,30 @@ func activateMirroring() {
     _ = runShell(#"/usr/bin/open -a "iPhone Mirroring""#)
 }
 
+func launchMirroringInBackground() {
+    _ = runShell(#"/usr/bin/open -g -a "iPhone Mirroring""#)
+}
+
+func hideMirroringAndRestore(previousApp: NSRunningApplication?) {
+    if let mirrorApp = NSWorkspace.shared.runningApplications.first(where: {
+        ($0.localizedName ?? "").lowercased() == "iphone mirroring"
+    }) {
+        mirrorApp.hide()
+    }
+    if let prev = previousApp, prev.processIdentifier != ProcessInfo.processInfo.processIdentifier {
+        prev.activate(options: [])
+    }
+}
+
 func getWindowBounds() -> WindowBounds? {
-    // Primary: CoreGraphics window list (no System Events / Automation permission required)
-    if let info = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] {
+    // Primary: CoreGraphics window list (works even when behind other windows; no System Events needed)
+    if let info = CGWindowListCopyWindowInfo(.optionAll, kCGNullWindowID) as? [[String: Any]] {
         var candidates: [WindowBounds] = []
         for w in info {
             let owner = w[kCGWindowOwnerName as String] as? String ?? ""
             let layer = w[kCGWindowLayer as String] as? Int ?? -1
-            guard layer == 0, owner.lowercased() == "iphone mirroring",
+            let winID = w[kCGWindowNumber as String] as? CGWindowID ?? 0
+            guard layer == 0, winID != 0, owner.lowercased() == "iphone mirroring",
                   let dict = w[kCGWindowBounds as String] as? [String: Any],
                   let x = dict["X"] as? CGFloat,
                   let y = dict["Y"] as? CGFloat,
@@ -88,7 +107,7 @@ func getWindowBounds() -> WindowBounds? {
                   width >= 200, height >= 300 else {
                 continue
             }
-            candidates.append(WindowBounds(x: x, y: y, w: width, h: height))
+            candidates.append(WindowBounds(id: winID, x: x, y: y, w: width, h: height))
         }
         if let biggest = candidates.max(by: { $0.w * $0.h < $1.w * $1.h }) {
             return biggest
@@ -105,13 +124,19 @@ func getWindowBounds() -> WindowBounds? {
         .split(separator: ",")
         .compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }
     guard nums.count == 4 else { return nil }
-    return WindowBounds(x: CGFloat(nums[0]), y: CGFloat(nums[1]), w: CGFloat(nums[2]), h: CGFloat(nums[3]))
+    return WindowBounds(id: 0, x: CGFloat(nums[0]), y: CGFloat(nums[1]), w: CGFloat(nums[2]), h: CGFloat(nums[3]))
 }
 
 func captureWindow(bounds: WindowBounds, to path: String) -> Bool {
     try? FileManager.default.createDirectory(atPath: outputDir, withIntermediateDirectories: true)
-    let r = "\(Int(bounds.x)),\(Int(bounds.y)),\(Int(bounds.w)),\(Int(bounds.h))"
-    let res = runShell("/usr/sbin/screencapture -x -R\(r) '\(path)'")
+    let res: (status: Int32, output: String)
+    if bounds.id != 0 {
+        // Capture the window directly by ID so it works even while behind other windows
+        res = runShell("/usr/sbin/screencapture -x -o -l \(bounds.id) '\(path)'")
+    } else {
+        let r = "\(Int(bounds.x)),\(Int(bounds.y)),\(Int(bounds.w)),\(Int(bounds.h))"
+        res = runShell("/usr/sbin/screencapture -x -R\(r) '\(path)'")
+    }
     return res.status == 0 && FileManager.default.fileExists(atPath: path)
 }
 
@@ -241,11 +266,27 @@ func isSectionHeader(_ text: String) -> Bool {
     return sections.contains(clean.lowercased())
 }
 
+func isBlockedDialogText(_ text: String) -> Bool {
+    let lower = text.lowercased()
+    return lower.contains("action not allowed")
+        || lower.contains("doesn't allow screen")
+        || lower.contains("does not allow screen")
+        || lower.contains("screen capture")
+        || lower.contains("organization doesn")
+}
+
+func isTodayTimestamp(_ time: String) -> Bool {
+    let t = time.trimmingCharacters(in: .whitespaces)
+    return t.range(of: #"^\d{1,2}:\d{2}\s*(AM|PM)?$"#, options: [.regularExpression, .caseInsensitive]) != nil
+        || t.lowercased() == "today"
+}
+
 func parseChatSummary(_ lines: [OCRLine]) -> (items: [ChatItem], badges: [String]) {
     let body = lines.filter { line in
         if line.y < 0.22 || line.y > 0.89 { return false }
         let t = line.text.trimmingCharacters(in: .whitespaces)
         if t.isEmpty || t == "..." || t == "…" || t == "v" { return false }
+        if isBlockedDialogText(t) { return false }
         // Ignore floating compose button icon noise or single-char avatar initials
         if t.count <= 2 && line.x < 0.18 { return false }
         return true
@@ -315,9 +356,22 @@ func parseChatSummary(_ lines: [OCRLine]) -> (items: [ChatItem], badges: [String
         }
 
         // Only keep rows that look like real chat entries (have a timestamp or a preview)
-        let preview = previewParts.joined(separator: " ").trimmingCharacters(in: .whitespaces)
-        if !time.isEmpty || !preview.isEmpty {
-            items.append(ChatItem(section: currentSection, name: name, time: time, preview: preview))
+        var cleanName = name
+        var cleanPreview = previewParts.joined(separator: " ").trimmingCharacters(in: .whitespaces)
+        // If OCR merged a "You: ..." / "Alex: ..." preview onto the same line as the title, split it back out.
+        if cleanPreview.isEmpty, let range = cleanName.range(of: #"\s+(You|[A-Z][a-z]+):\s+"#, options: .regularExpression) {
+            cleanPreview = String(cleanName[range.lowerBound...]).trimmingCharacters(in: .whitespaces)
+            cleanName = String(cleanName[..<range.lowerBound]).trimmingCharacters(in: .whitespaces)
+        }
+        // Ignore noisy stray single-letter fragments (e.g. "C.") when we got a real preview without a valid name
+        if cleanName.count <= 2 && cleanName.hasSuffix(".") {
+            i = j
+            continue
+        }
+        if !time.isEmpty || !cleanPreview.isEmpty {
+            let isFav = currentSection.lowercased() == "favorites" || cleanName.lowercased().contains("(you)")
+            let recent = !isFav && isTodayTimestamp(time)
+            items.append(ChatItem(section: currentSection, name: cleanName, time: time, preview: cleanPreview, normY: line.y, isRecent: recent))
         }
         i = j
     }
@@ -395,14 +449,18 @@ if let idx = args.firstIndex(of: "--dry-run-image"), idx + 1 < args.count {
     exit(0)
 }
 
-activateMirroring()
+let previousApp = NSWorkspace.shared.frontmostApplication
+var didBringToFront = false
 
-var bounds: WindowBounds? = nil
-for _ in 0..<15 {
-    usleep(400_000)
-    if let b = getWindowBounds() {
-        bounds = b
-        break
+var bounds: WindowBounds? = getWindowBounds()
+if bounds == nil {
+    launchMirroringInBackground()
+    for _ in 0..<15 {
+        usleep(400_000)
+        if let b = getWindowBounds() {
+            bounds = b
+            break
+        }
     }
 }
 
@@ -440,6 +498,9 @@ if isInTeams(lines) {
     if isOnChatTab(lines) {
         note = "iPhone Mirroring is active and already open on **Microsoft Teams → Chat**."
     } else if let chatTab = findChatTab(lines) {
+        activateMirroring()
+        didBringToFront = true
+        usleep(250_000)
         clickInWindow(bounds: winBounds, normX: chatTab.midX, normY: chatTab.midY)
         usleep(900_000)
         _ = captureWindow(bounds: winBounds, to: latestImagePath)
@@ -449,6 +510,7 @@ if isInTeams(lines) {
         note = "iPhone Mirroring is in Microsoft Teams, but the Chat tab was not found."
     }
 } else {
+    didBringToFront = true
     openTeamsViaSpotlight()
     sleep(2)
     _ = captureWindow(bounds: winBounds, to: latestImagePath)
@@ -466,6 +528,11 @@ if isInTeams(lines) {
     }
 }
 
+// Keep iPhone Mirroring out of the user's way once we have the capture.
+if didBringToFront {
+    hideMirroringAndRestore(previousApp: previousApp)
+}
+
 let parsed = parseChatSummary(lines)
 let summary = formatSummary(items: parsed.items, badges: parsed.badges, note: note)
 
@@ -476,10 +543,47 @@ if copyEnabled {
     copyToClipboard(summary)
 }
 
+func cropAvatars(from imagePath: String, items: [ChatItem], dir: String) -> [String] {
+    guard let image = NSImage(contentsOfFile: imagePath),
+          let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
+        return items.map { _ in "" }
+    }
+    let imgW = CGFloat(cgImage.width)
+    let imgH = CGFloat(cgImage.height)
+    let side = imgW * 0.118
+    let cropX = max(0, imgW * 0.052)
+
+    var paths: [String] = []
+    for (idx, item) in items.enumerated() {
+        let centerY = (item.normY + 0.017) * imgH
+        let cropY = max(0, min(imgH - side, centerY - side / 2))
+        let rect = CGRect(x: cropX, y: cropY, width: side, height: side).integral
+        let outPath = "\(dir)/avatar-\(idx).png"
+        if let cropped = cgImage.cropping(to: rect) {
+            let rep = NSBitmapImageRep(cgImage: cropped)
+            if let png = rep.representation(using: .png, properties: [:]) {
+                try? png.write(to: URL(fileURLWithPath: outPath))
+                paths.append(outPath)
+                continue
+            }
+        }
+        paths.append("")
+    }
+    return paths
+}
+
 if notifyEnabled {
+    let avatarPaths = cropAvatars(from: latestImagePath, items: parsed.items, dir: outputDir)
     let jsonPath = "\(outputDir)/latest.json"
-    let jsonItems: [[String: String]] = parsed.items.map { item in
-        ["name": item.name, "time": item.time, "preview": item.preview]
+    let jsonItems: [[String: Any]] = parsed.items.enumerated().map { idx, item in
+        [
+            "section": item.section,
+            "name": item.name,
+            "time": item.time,
+            "preview": item.preview,
+            "isRecent": item.isRecent,
+            "avatarPath": avatarPaths[idx]
+        ]
     }
     let payload: [String: Any] = [
         "title": "Teams Chat",

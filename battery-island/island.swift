@@ -146,10 +146,13 @@ let isRefresh = mode == "refresh"
 let isTeams = mode == "teams"
 struct TeamsNoticeItem: Decodable, Identifiable {
     let id = UUID()
+    let section: String?
     let name: String
     let time: String
     let preview: String
-    enum CodingKeys: String, CodingKey { case name, time, preview }
+    let isRecent: Bool?
+    let avatarPath: String?
+    enum CodingKeys: String, CodingKey { case section, name, time, preview, isRecent, avatarPath }
 }
 struct TeamsNotice: Decodable {
     let title: String
@@ -164,10 +167,30 @@ let teamsNotice: TeamsNotice? = {
 }()
 let teamsListHeight: CGFloat = {
     guard let notice = teamsNotice, !notice.items.isEmpty else { return 0 }
-    // ~48pt per compact row + 6pt gap, capped nicely so it never leaves the screen
-    let raw = CGFloat(notice.items.count) * 52 + 12
-    return min(380, raw)
+    let sections = Set(notice.items.compactMap { $0.section?.lowercased() }).count
+    let raw = CGFloat(notice.items.count) * 56 + CGFloat(max(1, sections)) * 28 + 12
+    return min(440, raw)
 }()
+func teamsInitials(_ name: String) -> String {
+    let parts = name
+        .replacingOccurrences(of: "(You)", with: "")
+        .split(whereSeparator: { $0 == " " || $0 == "-" })
+        .prefix(2)
+    let letters = parts.compactMap { $0.first }.map { String($0).uppercased() }.joined()
+    return letters.isEmpty ? "T" : letters
+}
+func teamsAvatarColor(_ name: String) -> Color {
+    let palette: [Color] = [
+        Color(red: 0.23, green: 0.29, blue: 0.42),
+        Color(red: 0.38, green: 0.39, blue: 0.65),
+        Color(red: 0.48, green: 0.29, blue: 0.36),
+        Color(red: 0.18, green: 0.35, blue: 0.34),
+        Color(red: 0.29, green: 0.33, blue: 0.39),
+        Color(red: 0.31, green: 0.27, blue: 0.41)
+    ]
+    let hash = name.unicodeScalars.reduce(0) { ($0 &* 31) &+ Int($1.value) }
+    return palette[abs(hash) % palette.count]
+}
 let refreshSub = isRefresh && args.count > 2 ? args[2] : ""
 let refreshWas = isRefresh && args.count > 3 ? Double(args[3]) ?? 100 : 100
 let replyTitle = args.count > 2 ? args[2] : "CLAUDE REPLIED!"
@@ -556,33 +579,77 @@ struct IslandView: View {
 
                             if !notice.items.isEmpty {
                                 ScrollView(.vertical, showsIndicators: false) {
-                                    VStack(spacing: 6) {
-                                        ForEach(notice.items) { item in
-                                            VStack(alignment: .leading, spacing: 2) {
-                                                HStack(spacing: 8) {
-                                                    Text(item.name)
-                                                        .font(.system(size: 13, weight: .semibold, design: .rounded))
-                                                        .foregroundStyle(.white)
-                                                        .lineLimit(1)
-                                                    Spacer(minLength: 8)
-                                                    if !item.time.isEmpty {
-                                                        Text(item.time)
-                                                            .font(.system(size: 11, weight: .medium, design: .rounded))
-                                                            .foregroundStyle(.white.opacity(0.55))
+                                    VStack(alignment: .leading, spacing: 0) {
+                                        ForEach(Array(notice.items.enumerated()), id: \.element.id) { idx, item in
+                                            let sec = item.section ?? "Chats"
+                                            let prevSec = idx > 0 ? (notice.items[idx - 1].section ?? "Chats") : ""
+                                            let recent = item.isRecent ?? false
+                                            if idx == 0 || sec.lowercased() != prevSec.lowercased() {
+                                                Text(sec)
+                                                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                                                    .foregroundStyle(.white.opacity(0.68))
+                                                    .padding(.top, idx == 0 ? 4 : 12)
+                                                    .padding(.bottom, 6)
+                                                    .padding(.leading, 4)
+                                            }
+                                            HStack(spacing: 12) {
+                                                ZStack {
+                                                    if let p = item.avatarPath, !p.isEmpty, let pic = NSImage(contentsOfFile: p) {
+                                                        Image(nsImage: pic)
+                                                            .resizable()
+                                                            .scaledToFill()
+                                                            .frame(width: 40, height: 40)
+                                                            .clipShape(Circle())
+                                                    } else {
+                                                        Circle()
+                                                            .fill(teamsAvatarColor(item.name))
+                                                            .frame(width: 40, height: 40)
+                                                            .overlay(
+                                                                Text(teamsInitials(item.name))
+                                                                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                                                                    .foregroundStyle(.white)
+                                                            )
+                                                    }
+                                                }
+                                                .overlay {
+                                                    if recent {
+                                                        Circle()
+                                                            .stroke(Color(red: 98/255, green: 100/255, blue: 167/255).opacity(0.85), lineWidth: 2)
+                                                            .frame(width: 44, height: 44)
+                                                    }
+                                                }
+                                                .frame(width: 44, height: 44)
+
+                                                VStack(alignment: .leading, spacing: 2) {
+                                                    HStack(spacing: 8) {
+                                                        Text(item.name)
+                                                            .font(.system(size: 13, weight: recent ? .bold : .medium, design: .rounded))
+                                                            .foregroundStyle(.white)
+                                                            .lineLimit(1)
+                                                        Spacer(minLength: 8)
+                                                        if !item.time.isEmpty {
+                                                            Text(item.time)
+                                                                .font(.system(size: 12, weight: .regular, design: .rounded))
+                                                                .foregroundStyle(.white.opacity(0.55))
+                                                                .lineLimit(1)
+                                                        }
+                                                    }
+                                                    if !item.preview.isEmpty {
+                                                        Text(item.preview)
+                                                            .font(.system(size: 12, weight: .regular, design: .rounded))
+                                                            .foregroundStyle(.white.opacity(0.60))
                                                             .lineLimit(1)
                                                     }
                                                 }
-                                                if !item.preview.isEmpty {
-                                                    Text(item.preview)
-                                                        .font(.system(size: 12, weight: .regular, design: .rounded))
-                                                        .foregroundStyle(.white.opacity(0.62))
-                                                        .lineLimit(1)
+
+                                                if recent {
+                                                    Circle()
+                                                        .fill(Color(red: 139/255, green: 141/255, blue: 242/255))
+                                                        .frame(width: 8, height: 8)
                                                 }
                                             }
-                                            .padding(.horizontal, 12)
-                                            .padding(.vertical, 7)
-                                            .frame(maxWidth: .infinity, alignment: .leading)
-                                            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.white.opacity(0.08)))
+                                            .padding(.vertical, 6)
+                                            .padding(.horizontal, 4)
                                         }
                                     }
                                     .padding(.horizontal, 16)
@@ -3361,6 +3428,17 @@ struct Sidebar: View {
             HStack(spacing: 8) {
                 Text("Chats").font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(.white)
                 Spacer(minLength: 0)
+                Button { TeamsKey.run() } label: {
+                    Image(systemName: "bubble.left.and.text.bubble.right.fill")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 24, height: 24)
+                        .background(Circle().fill(Color(red: 98/255, green: 100/255, blue: 167/255)))
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .help("Teams Mirror (⌥⌘T)")
+                .accessibilityLabel("Teams Mirror")
                 Button { model.showBatLog = true } label: {
                     ZStack(alignment: .bottomTrailing) {
                         Image(systemName: "battery.75percent").font(.system(size: 14, weight: .bold))
@@ -5403,16 +5481,6 @@ struct CodingView: View {
                             }
                             .buttonStyle(.plain)
                             .help("Open Island (⌥⌘C)")
-                            Button { TeamsKey.action() } label: {
-                                Image(systemName: "bubble.left.and.text.bubble.right.fill")
-                                    .font(.system(size: 11, weight: .bold))
-                                    .foregroundStyle(.white)
-                                    .frame(width: 24, height: 22)
-                                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color(red: 98/255, green: 100/255, blue: 167/255)))
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .help("Open Teams Chat in iPhone Mirroring (⌥⌘T)")
                         }
                     }
                     .padding(.leading, 16)   // same margin as the right side, so the strip looks centred
