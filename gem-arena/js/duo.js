@@ -9,7 +9,7 @@
    js/net.js carries the messages. */
 const DUO_NAMES=['charlie','karla'],DUO_MODES={duel:'1 v 1',ffa:'free for all',team:'team up'};
 const DUO={my:1,its:2,nid:10,ents:new Map(),q:[],their:{},ready:false,score:[0,0],T:{},ck:null,fast:0,world:0,init:null,rev:0,
-  set:{mode:'duel',roster:{sword:2,bow:2,support:1,veya:1,rook:1},guards:true}};
+  set:{mode:'duel',roster:{sword:2,bow:2,support:1,veya:1,rook:1},guards:true,map:'mix'}};
 let duoName=null;
 try{duoName=localStorage.getItem('gemArenaMe');const s=JSON.parse(localStorage.getItem('gemArenaDuo')||'null');if(s&&DUO_MODES[s.mode])for(const k in DUO.set)if(k in s)DUO.set[k]=s[k];for(const k of BR_KEYS)if(!(k in DUO.set.roster))DUO.set.roster[k]=0}catch(e){}
 if(new URLSearchParams(location.search).get('me'))duoName=new URLSearchParams(location.search).get('me');if(!DUO_NAMES.includes(duoName))duoName=null;
@@ -124,8 +124,8 @@ const DUO_ON={
   L(s){DUO.their=s;duoDraw();duoStart()},
   S(s){if(s.rev<DUO.rev)return;DUO.rev=s.rev;Object.assign(DUO.set,s.set);DUO.ready=false;duoSetIn();duoTell();duoDraw()},
   I(m){DUO.init=m;DUO.ready=false;DUO.their.ready=false;duoBegin()},
-  U(){if(MP.on){DUO.live=true;netSend({O:1});BR.hold=3.2}},
-  O(){if(MP.on)BR.hold=3.2},
+  U(){if(MP.on){DUO.live=true;netSend({O:1});BR.hold=BRI.len}},
+  O(){if(MP.on)BR.hold=BRI.len},
   b(){DUO.their={};const mid=MP.on&&!BR.over;netDrop();if(mid)duoQuit('left the match');else duoDraw()},
   a(m){DUO.q.push(m)},
   h([id,n,x,z,hold,kb]){ // my side was hit by their hero
@@ -171,16 +171,16 @@ function duoSpawn(){ // called by royaleBegin in place of the solo spawns
   hero.g.visible=true;document.body.classList.remove('duoDead');BR.hold=BR.count=99;const mode=DUO.set.mode,duel=mode==='duel',their=DUO.their.c;
   if(MP.host){
     const list=duel?[]:BR_KEYS.flatMap(k=>Array(BR.roster[k]).fill(k)),team=mode==='team',n=list.length+(team?1:2),off=rnd(0,Math.PI*2),q0=duel?21:35.6;
-    const slots=[...Array(n)].map((_,i)=>{const a=off+i/n*Math.PI*2,q=q0/Math.max(Math.abs(Math.cos(a)),Math.abs(Math.sin(a)));return brSpot(Math.cos(a)*q,Math.sin(a)*q,1.5,.9)}).sort(()=>Math.random()-.5);
+    const slots=[...Array(n)].map((_,i)=>{const a=off+i/n*Math.PI*2,q=q0/Math.max(Math.abs(Math.cos(a)),Math.abs(Math.sin(a)));return brStart(Math.cos(a)*q,Math.sin(a)*q)}).sort(()=>Math.random()-.5);
     const me=slots.shift(),it=team?brSpot(me.x,me.z,2.8,.9):slots.shift(),num=Object.fromEntries(BR_KEYS.map(k=>[k,0]));
     P.x=me.x;P.z=me.z;duoPeer(BR_KEYS.includes(their)?their:'sword',it.x,it.z);
     list.forEach((k,i)=>{const b=brSpawnBot(k,++num[k],slots[i].x,slots[i].z);b.id=++DUO.nid;DUO.ents.set(b.id,b)});BR.total=list.length+2;
     if(duel){Object.assign(BR.storm,{phase:1,r:33,t:BR_PHASES[1].wait+8});brNextZone()} /* two people: start closer, in a smaller zone */
     brFillMap();for(const e of enemies)if(!e.isBot)duoSpawned(e);
-    netSend({I:{set:DUO.set,h:[G.cls,P.x,P.z],g:[it.x,it.z],tot:BR.total,arm:BRL.arms.rotation.y,st:{...BR.storm},
+    netSend({I:{map:BR_MAP.id,set:DUO.set,h:[G.cls,P.x,P.z],g:[it.x,it.z],tot:BR.total,arm:BRL.arms?BRL.arms.rotation.y:0,st:{...BR.storm},
       b:BR.bots.filter(b=>!b.net).map(b=>[b.id,b.cls,b.name,b.x,b.z]),m:enemies.filter(e=>!e.isBot).map(e=>[e.id,e.def]),l:BR.loot.map(o=>[o.id,o.kind,o.tier,o.x,o.z])}})}
   else{
-    const m=DUO.init;P.x=m.g[0];P.z=m.g[1];duoPeer(m.h[0],m.h[1],m.h[2]);BR.total=m.tot;Object.assign(BR.storm,m.st);BRL.arms.rotation.y=m.arm;
+    const m=DUO.init;P.x=m.g[0];P.z=m.g[1];duoPeer(m.h[0],m.h[1],m.h[2]);BR.total=m.tot;Object.assign(BR.storm,m.st);if(BRL.arms)BRL.arms.rotation.y=m.arm;
     for(const[id,cls,name,x,z]of m.b)duoNet(brSpawnBot(cls,0,x,z,name),id);for(const[id,def]of m.m)duoMake(id,def);for(const[id,k,t,x,z]of m.l)brDrop(k,t,x,z,false,id);
     DUO.live=true;netSend({U:1})}
   P.face=Math.atan2(-P.x,-P.z);camT.set(P.x,0,P.z);
@@ -222,9 +222,9 @@ setInterval(()=>{if(MP.on||DUO.wait)duoWatch()},150);
 
 /* ---- before the match: names, heroes, match type, ready ---- */
 function duoTell(){if(MP.room)netSend({L:{c:G.cls,ready:DUO.ready,v:NET.V,over:MP.on}})}
-function duoSet(){DUO.rev++;Object.assign(DUO.set,{roster:{...BR.roster},guards:BR.guards});DUO.ready=false;duoStoreSet();netSend({S:{rev:DUO.rev,set:DUO.set}});duoTell()}
+function duoSet(){DUO.rev++;Object.assign(DUO.set,{roster:{...BR.roster},guards:BR.guards,map:BR.pick});DUO.ready=false;duoStoreSet();netSend({S:{rev:DUO.rev,set:DUO.set}});duoTell()}
 const duoStoreSet=()=>{try{localStorage.setItem('gemArenaDuo',JSON.stringify(DUO.set))}catch(e){}};
-function duoSetIn(){BR.roster={...DUO.set.roster};BR.guards=DUO.set.guards;duoStoreSet();royaleRenderSetup()}
+function duoSetIn(){BR.roster={...DUO.set.roster};BR.guards=DUO.set.guards;BR.pick=DUO.set.map||'mix';duoStoreSet();royaleRenderSetup()}
 NET.onPeer=()=>{DUO.their={};DUO.rev=0;if(MP.on&&!BR.over)duoQuit('reopened the game');if(MP.host)netSend({S:{rev:DUO.rev,set:DUO.set}});duoTell()};
 NET.onState=()=>{if(MP.room)duoDraw()};
 const duoHere=()=>netUp()&&DUO.their.v;
@@ -234,14 +234,14 @@ function duoStart(){ // both ready: the host builds the match and sends it over
 function duoBegin(){
   DUO.going=true;DUO.why=null;brRivals(false);landscapeLock();
   const go=()=>{if(washBusy){setTimeout(go,60);return}screenWash(()=>{DUO.going=false;if(!NET.peerSid){duoDraw();return}
-    if(!MP.host){Object.assign(DUO.set,DUO.init.set);BR.roster={...DUO.set.roster};BR.guards=DUO.set.guards}
+    if(!MP.host){Object.assign(DUO.set,DUO.init.set);BR.roster={...DUO.set.roster};BR.guards=DUO.set.guards;BR.pick=DUO.set.map||'mix'}
     G.mode='royale';SV.s.sel.char=G.cls;persist();MP.on=true;MP.mode=DUO.set.mode;if(G.title)startGame();else reset()})};go()}
 function duoReady(){
   audio();if(!duoHere()&&!DUO.ready)return;DUO.ready=!DUO.ready;DUO.why=null;duoTell();duoDraw();duoStart()}
 function duoEnter(){
   audio();if(!duoName){duoWho(true);return}
-  if(!MP.room){MP.room=true;DUO.solo={roster:{...BR.roster},guards:BR.guards};Object.assign(DUO,{their:{},ready:false,score:[0,0],why:null})}
-  MP.host=duoName===DUO_NAMES[0];document.body.classList.add('duo');BR.roster={...DUO.set.roster};BR.guards=DUO.set.guards;netOpen(duoName,duoIt(),MP.host);
+  if(!MP.room){MP.room=true;DUO.solo={roster:{...BR.roster},guards:BR.guards,pick:BR.pick};Object.assign(DUO,{their:{},ready:false,score:[0,0],why:null})}
+  MP.host=duoName===DUO_NAMES[0];document.body.classList.add('duo');BR.roster={...DUO.set.roster};BR.guards=DUO.set.guards;BR.pick=DUO.set.map||'mix';netOpen(duoName,duoIt(),MP.host);
   if(UI.scr!=='modes')screenWash(()=>SCR.go('modes'));else royaleRenderSetup()}
 function duoLeave(){
   if(!MP.room)return;netSend({b:1});const sid=NET.sid;setTimeout(()=>{if(NET.sid===sid)netClose()},250);

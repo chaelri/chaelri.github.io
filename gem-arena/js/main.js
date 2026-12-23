@@ -15,7 +15,8 @@ function fpsAuto(real){if(FPS_MODE!=='auto'||FPS_CAP)return;if(real>1/80)fpsSlow
  for(const ev of['gesturestart','gesturechange','dblclick'])document.addEventListener(ev,e=>e.preventDefault(),{passive:false})}let acc0=0,frAvg=16,frN=0;
 /* time comes from the screen's own frame clock, not from when this code got to run, so movement is even when a frame starts late.
    The cap leaves 4 ms of slack: at 2 ms a 60 Hz phone dropped every frame that came a hair early, a visible stutter */
-let frT=0;renderer.setAnimationLoop(ft=>{let real=clock.getDelta();if(ft>0){if(frT)real=Math.max(0,ft-frT)/1000;frT=ft}if(FPS_CAP){acc0+=real;if(acc0<1/FPS_CAP-.004)return;real=acc0;acc0=0}
+let frT=0,allIn=false;addEventListener('DOMContentLoaded',()=>allIn=true); /* a frame drawn before the last script has arrived would throw, and that stops the loop for good */
+renderer.setAnimationLoop(ft=>{if(!allIn)return;let real=clock.getDelta();if(ft>0){if(frT)real=Math.max(0,ft-frT)/1000;frT=ft}if(FPS_CAP){acc0+=real;if(acc0<1/FPS_CAP-.004)return;real=acc0;acc0=0}
   if(G.lvOpen>1&&G.paused)return;if(G.lvOpen)G.lvOpen++; // level-up card: keep the last frame on screen, skip the 3D+bloom render (the old frame stays on the canvas)
   if(!G.paused){frAvg+=(real*1000-frAvg)*.05;fpsAuto(real)}if(!G.paused&&++frN>90){frN=0;const np=frAvg>26?Math.max(PR_MIN,PR-.25):(G.title||APP)&&frAvg<(APP?19:FPS_CAP===60?15:9)&&PR<PR_MAX?Math.min(PR_MAX,PR+.25):PR;if(np!==PR){PR=np;renderer.setPixelRatio(PR);composer.setPixelRatio&&composer.setPixelRatio(PR);composer.setSize(VW(),VH())}}
   real=Math.min(real,.2)*SLOW;const nSub=Math.max(1,Math.ceil(real/.034)),t=clock.elapsedTime;let raw=real/nSub;const live=MP.on&&!BR.fin&&!BR.over;if(live){hitStop=Math.min(hitStop,.06);G.slowmo=0} /* two players: no slow motion, only a short catch on your own hits */

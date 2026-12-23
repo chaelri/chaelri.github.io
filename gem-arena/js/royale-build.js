@@ -3,7 +3,7 @@
    A wheel round the star court. Five of them are places you go into (BR_ROOMS): the roof lifts off, the camera comes closer, everything outside
    goes dark, and nobody outside can see you. The other four are played in the open: planets that sweep past as moving cover, a chess game that keeps
    moving its pieces, and two moon gates that lead to each other.
-   Built with the map's own materials, outlines and shadows; brStructures() is called once by brBuildMap(). */
+   Built with the map's own materials, outlines and shadows; brStructures() is called once by brBuildCourt(). */
 const BR_ROOMS=[
   {id:'library',name:'the library',x:-24,z:-24,hw:7.5,hd:6.5,tint:[1.16,1.02,.84],loot:[[-5.6,-4.6],[5.2,-4.4],[-5.4,4.2],[.2,-1.2]],guard:['bouncer',.2,.6,'water']},
   {id:'geode',name:'the geode',x:0,z:-27,hw:7,hd:7,round:true,tint:[.98,.84,1.32],loot:[[-4.4,1],[4.4,1],[-1.8,-4.4],[1.8,-4.4]],guard:['bouncer',0,1,'nature']},
@@ -19,12 +19,9 @@ const BR_GATE={x:28,r:2.05};
 const BR_BOARD={x:25,z:25,T:2.3,n:6};
 const BRL={spin:[],planets:[],pieces:[],heart:null,discs:[],flats:[],room:null,k:0,turn:0,next:null,garden:0}; /* everything that moves */
 
-function brStructures({near,outN,mats}){
+/* the tools a map is built with: boxes, arches, walls you meet, roofs that lift. Both maps use the same ones, so they share one look */
+function brKit({near,outN,mats}){
   const PI=Math.PI,OL=.075,RM=Object.fromEntries(BR_ROOMS.map(r=>[r.id,r]));
-  Object.assign(mats,{vio:gemMat('#b99bf2','#5b3aa8',1),pink:gemMat('#ff9cc4','#c02a72',1),aqua:gemMat('#8ff0f5','#1a8aa6',1),brass:gemMat('#f3c765','#9a6716',.9),wood:gemMat('#a9774a','#5f3c22',.15),woodL:gemMat('#c99a62','#80552f',.15),
-    page:gemMat('#fff4dc','#d8c39a',.1),red:gemMat('#d9566b','#8a2338',.3),blue:gemMat('#5f8fd0','#2b4a86',.3),leafy:gemMat('#6fae5b','#2f6135',.2),night:gemMat('#5a4a63','#2c2233',.4),rock:gemMat('#8f7fa6','#44375a',.35),
-    cloth:gemMat('#79d3c3','#2f8377',.25),clothR:gemMat('#fff1dc','#d9bf97',.2),rug:gemMat('#b8475c','#7a2036',.05),glow:gemMat('#6b5590','#3d2c60',.5),arrow:gemMat('#ffe9a8','#e0b050',0),mouth:gemMat('#33222f','#1a1118',0),lit:gemMat('#ffb65c','#d07a2c',0),litV:gemMat('#c79bff','#7a48c8',0)});
-  for(const m of Object.values(mats))m.uniforms.uSpec.value=0; /* buildings are matte: the gem twinkle and white glints read as glowing, keep them for heroes and loot */
   const M4=(x,y,z,rx=0,ry=0,rz=0,s=1)=>new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),new THREE.Quaternion().setFromEuler(new THREE.Euler(rx,ry,rz,'YXZ')),Array.isArray(s)?new THREE.Vector3(...s):new THREE.Vector3(s,s,s));
   let P0=new THREE.Matrix4(),fill=near,out=outN;
   const at=(x,y,z,rx,ry,rz,fn)=>{const o=P0;P0=o.clone().multiply(M4(x,y,z,rx,ry,rz));fn();P0=o};
@@ -55,10 +52,20 @@ function brStructures({near,outN,mats}){
       add('mouth',B(w+.2,2.9,.1),0,1.45,.35,0,0,0,1,false);add('lit',B(w-.7,2.2,.1),0,1.1,.44,0,0,0,1,false);
       for(const q of[-1,1])add('trim',B(.75,3,1),q*(w/2+.3),1.5,.5);add('stone',B(w+2,.5,1.7),0,3.2,.55);add('gold',B(w+1.2,.16,.1),0,3.2,1.42,0,0,0,1,false);add(gem,O(.62),0,4.1,.7,0,0,0,[1,1.35,1])})})};
   const OUT={s:0,n:PI,e:PI/2,w:-PI/2};
-  const shell=(r,t,doors,gem,seg)=>{for(const side of'nswe'){const ns=side==='n'||side==='s',h=ns?r.hw+t/2:r.hd-t/2,front=side==='s'||side==='e',fix=(ns?r.hd:r.hw)*(front?1:-1),gaps=(doors[side]||[]).slice().sort((a,b)=>a[0]-b[0]);
+  const shell=(r,t,doors,gem,seg,way=entry,light=lamp)=>{for(const side of'nswe'){const ns=side==='n'||side==='s',h=ns?r.hw+t/2:r.hd-t/2,front=side==='s'||side==='e',fix=(ns?r.hd:r.hw)*(front?1:-1),gaps=(doors[side]||[]).slice().sort((a,b)=>a[0]-b[0]);
     const put=(a,b)=>{if(b-a<.2)return;const c=(a+b)/2,x=ns?c:fix,z=ns?fix:c;wall(r.x+x,r.z+z,ns?b-a:t,ns?t:b-a);at(x,0,z,0,ns?0:PI/2,0,()=>seg(b-a,front))};
-    let a=-h;for(const[c,w]of gaps){put(a,c-w/2);a=c+w/2;for(const q of[-1,1]){const u=c+q*(w/2+.05);lamp(ns?u:fix+(front?.65:-.65),ns?fix+(front?.65:-.65):u)}
-      entry(r,ns?c:fix+(front?.6:-.6),ns?fix+(front?.6:-.6):c,OUT[side],w,gem)}put(a,h)}};
+    let a=-h;for(const[c,w]of gaps){put(a,c-w/2);a=c+w/2;for(const q of[-1,1]){const u=c+q*(w/2+.05);light(ns?u:fix+(front?.65:-.65),ns?fix+(front?.65:-.65):u)}
+      way(r,ns?c:fix+(front?.6:-.6),ns?fix+(front?.6:-.6):c,OUT[side],w,gem)}put(a,h)}};
+  /* roofs last: one group per room, with its own fade */
+  const done=()=>{for(const r of BR_ROOMS){const s=roofs[r.id];if(!s.out.length)continue;const pt=m=>{const c=m.clone();c.userData={room:r};return brPatch(c,'roof')};const k=ink();k.userData={room:r};r.roof=meshes(s,pt,brPatch(k,'roof'));BRM.parts.push(r.roof)}};
+  return{PI,OL,RM,at,into,add,B,C,K,O,I,ring,wall,seg,flat,loose,roof,lamp,entry,OUT,shell,done}}
+
+function brStructures({near,outN,mats}){
+  Object.assign(mats,{vio:gemMat('#b99bf2','#5b3aa8',1),pink:gemMat('#ff9cc4','#c02a72',1),aqua:gemMat('#8ff0f5','#1a8aa6',1),brass:gemMat('#f3c765','#9a6716',.9),wood:gemMat('#a9774a','#5f3c22',.15),woodL:gemMat('#c99a62','#80552f',.15),
+    page:gemMat('#fff4dc','#d8c39a',.1),red:gemMat('#d9566b','#8a2338',.3),blue:gemMat('#5f8fd0','#2b4a86',.3),leafy:gemMat('#6fae5b','#2f6135',.2),night:gemMat('#5a4a63','#2c2233',.4),rock:gemMat('#8f7fa6','#44375a',.35),
+    cloth:gemMat('#79d3c3','#2f8377',.25),clothR:gemMat('#fff1dc','#d9bf97',.2),rug:gemMat('#b8475c','#7a2036',.05),glow:gemMat('#6b5590','#3d2c60',.5),arrow:gemMat('#ffe9a8','#e0b050',0),mouth:gemMat('#33222f','#1a1118',0),lit:gemMat('#ffb65c','#d07a2c',0),litV:gemMat('#c79bff','#7a48c8',0)});
+  for(const m of Object.values(mats))m.uniforms.uSpec.value=0; /* buildings are matte: the gem twinkle and white glints read as glowing, keep them for heroes and loot */
+  const{PI,OL,RM,at,into,add,B,C,K,O,I,ring,wall,seg,flat,loose,roof,lamp,entry,OUT,shell,done}=brKit({near,outN,mats});
   const book=(w,h,d,col,x,y,z,rx,ry,rz)=>at(x,y,z,rx,ry,rz,()=>{add(col,B(w,.16,d),0,h/2-.08,0);add(col,B(w,.16,d),0,-h/2+.08,0);add(col,B(.22,h,d),-w/2+.06,0,0);add('page',B(w-.35,h-.3,d-.24),.05,0,0,0,0,0,1,false);
     for(const q of[-.3,.3])add('gold',B(.1,h+.04,.16),-w/2-.05,0,d*q,0,0,0,1,false)});
   const COLS=['blue','rose','red','teal','vio','page','leafy'];let bk=0;
@@ -164,8 +171,7 @@ function brStructures({near,outN,mats}){
     const dom=(a,b)=>{add('page',B(.5,2.5,1.7),0,1.25,0);add('dark',B(.54,.08,1.4),0,1.25,0,0,0,0,1,false);pip(a,1.87);pip(b,.63)};
     for(const[x,z,ry,nums]of[[12.8,19.4,PI/2,[[1,4],[3,5],[2,6],[0,3]]],[18.8,13.2,0,[[6,1],[5,2],[4,4],[3,6]]]]){at(x,0,z,0,ry,0,()=>{for(let i=0;i<3;i++)at((i-1)*1.35,0,0,0,0,[-.02,-.16,-.42][i],()=>dom(...nums[i]));at(2.15,.25,0,0,.12,-PI/2,()=>dom(...nums[3]))});ry?wall(x,z,1.8,4.2):wall(x,z,4.2,1.8);ry?flat(x,z-3.4,1,1.4):flat(x+3.4,z,1.4,1)}}
 
-  /* roofs last: one group per room, with its own fade */
-  for(const r of BR_ROOMS){const s=roofs[r.id];if(!s.out.length)continue;const pt=m=>{const c=m.clone();c.userData={room:r};return brPatch(c,'roof')};const k=ink();k.userData={room:r};r.roof=meshes(s,pt,brPatch(k,'roof'));BRM.parts.push(r.roof)}
+  done();
   /* moon gate surfaces */
   const dm=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms:{uBrT:BRU.uBrT},vertexShader:'varying vec2 v;void main(){v=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader:`varying vec2 v;uniform float uBrT;void main(){float r=length(v);if(r>1.)discard;float a=atan(v.y,v.x)+r*2.4-uBrT*.9;float s=.5+.5*sin(a*5.);float f=step(.5,fract(r*3.-uBrT*.5));vec3 c=mix(vec3(.16,.62,.78),vec3(.62,.96,1.),s*.7+f*.3);gl_FragColor=vec4(c,mix(.55,.95,smoothstep(.55,1.,r)));}`});
@@ -201,14 +207,17 @@ function brGateCross(u,isMe){
 
 /* ---- every frame ---- */
 function brPlace(name){const el=$('brPlace');el.textContent=name;el.getAnimations().forEach(a=>a.cancel());el.animate([{opacity:0,letterSpacing:'.12em'},{opacity:1,letterSpacing:'0em',offset:.15},{opacity:1,letterSpacing:'0em',offset:.7},{opacity:0,letterSpacing:'0em'}],{duration:2000,easing:'ease-out'})}
-function brRoomsReset(){BRL.room=null;BRL.k=0;BRL.garden=0;for(const r of BR_ROOMS){r.fade.value=0;r.seen=false;if(r.roof){r.roof.visible=true;r.roof.children.forEach(m=>m.castShadow=true)}}BRU.uBrJ.value.w=0;P.gateX=undefined;P.gateT=0;brPiecesReset()}
-function brTickRooms(dt,raw){
+function brRoomsReset(){BRL.room=null;BRL.k=0;BRL.garden=0;for(const r of BR_ROOMS){r.fade.value=0;r.seen=false;if(r.roof){r.roof.visible=true;r.roof.children.forEach(m=>m.castShadow=true)}}BRU.uBrJ.value.w=0;P.gateX=undefined;P.gateT=0;BR_MAP.reset()}
+function brTickCourt(dt){
   BRL.arms.rotation.y+=.3*dt;const a=BRL.arms.rotation.y;for(const p of BRL.planets){p.w.x=Math.cos(p.o-a)*p.r;p.w.z=Math.sin(p.o-a)*p.r}
   for(const[g,x,y,z]of BRL.spin){g.rotation.x+=x*dt;g.rotation.y+=y*dt;g.rotation.z+=z*dt}
   {const t=G.time*1.15%1,b=Math.exp(-t*7)+.6*Math.exp(-Math.abs(t-.28)*14);BRL.heart.scale.setScalar(1+.14*b);BRL.heart.rotation.y+=dt*.4}
-  if(BR.hold<=0){brChess(dt);if(P.alive&&!BR.over)brGateCross(P,true);for(const b of BR.bots)if(b.state!=='dead'&&!b.net)brGateCross(b,false);
-    /* the glass house grows a heal gem again a while after the last one was taken */
-    const r=BR_ROOMS[4],x=r.x,z=r.z-1;if(MP.on&&!MP.host);else if(BR.loot.some(o=>o.garden))BRL.garden=18;else if((BRL.garden-=dt)<=0){brDrop('medkit',1,x,z,true);BR.loot[BR.loot.length-1].garden=true;if(brNear(x,z))ringFx(x,z,0x7fe08a,.3,1.8,.5,.9)}}
+  if(BR.hold<=0){brChess(dt);if(P.alive&&!BR.over)brGateCross(P,true);for(const b of BR.bots)if(b.state!=='dead'&&!b.net)brGateCross(b,false)}}
+function brTickRooms(dt,raw){
+  BR_MAP.tick(dt,raw);
+  if(BR.hold<=0){
+    /* the glass house and the moon pond grow a heal gem again a while after the last one was taken */
+    const{x,z}=BR_MAP.garden;if(MP.on&&!MP.host);else if(BR.loot.some(o=>o.garden))BRL.garden=18;else if((BRL.garden-=dt)<=0){brDrop('medkit',1,x,z,true);BR.loot[BR.loot.length-1].garden=true;if(brNear(x,z))ringFx(x,z,0x7fe08a,.3,1.8,.5,.9)}}
   /* the room you are in */
   const now=brRoomAt(P.x,P.z),f=1-Math.exp(-9*raw);if(now&&now!==BRL.cur)brPlace(now.name);BRL.cur=now;
   if(now&&BRL.room!==now&&(BRL.k<.05||!BRL.room))BRL.room=now;BRL.k+=((now&&now===BRL.room?1:0)-BRL.k)*f;if(!now&&BRL.k<.004){BRL.k=0;BRL.room=null}

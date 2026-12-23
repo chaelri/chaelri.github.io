@@ -6,6 +6,7 @@
 const BR_ARENA=40,BR_START_R=66,BR_FADE=6,BR_MASK=BR_ARENA+2;
 
 const BRU={
+  uBrF:{value:null}, /* the wood's water: how far every point is from it (js/royale-forest.js) */
   uBrOn:{value:0},uBrM:{value:null},uBrS:{value:new THREE.Vector3(0,0,99)},uBrN:{value:new THREE.Vector3(0,0,0)},uBrT:{value:0},uBrH:{value:new THREE.Vector4()},
   uBrI:{value:new THREE.Vector4()},uBrJ:{value:new THREE.Vector4(1,1,1,0)},uBrK:{value:0}, /* the room you are in: rectangle, light colour + strength, corner radius */
   uBrL:{value:[...Array(6)].map(()=>new THREE.Vector4())},uBrC:{value:[...Array(6)].map(()=>new THREE.Vector3())}, /* light pools (js/royale-light.js): x, z, 1/r2 and colour */
@@ -65,11 +66,22 @@ function brPatch(mat,kind){
         diffuseColor.rgb=mix(diffuseColor.rgb,stone,smoothstep(.35,.6,mk+(h1-.5)*.18));
         diffuseColor.rgb*=mix(vec3(1.),vec3(.5,.52,.62),mq.b*.9);
       }`);
+    if(kind==='soil')f=f.replace('#include <color_fragment>',`#include <color_fragment>
+      if(max(abs(brW.x),abs(brW.z))<${BR_MASK}.){ /* trodden earth, wet banks, and a dark lip where the ground breaks off */
+        vec4 mq=texture2D(uBrM,(brW.xz+${BR_MASK}.)/${BR_MASK*2}.);vec2 g=brW.xz*.62,cell=floor(g*vec2(1.,1.)),fr=fract(g);
+        float h1=fract(sin(dot(cell,vec2(12.9,78.2)))*43758.5),h2=fract(h1*37.3),peb=1.-smoothstep(.13+.10*h1,.16+.10*h1,distance(fr*vec2(1.,1.15),vec2(.3+.4*h1,.3+.4*h2)));
+        float mk=smoothstep(.42,.5,mq.r+(sin(brW.x*2.7+sin(brW.z*1.9))+sin(brW.z*3.1))*.035);
+        diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.43,.36,.35),vec3(.53,.46,.43),peb*step(.35,h2)),mk);
+        diffuseColor.rgb*=mix(vec3(1.),vec3(.42,.5,.62),mq.b*.85);
+        float dr=(.5-texture2D(uBrF,(brW.xz+42.)/84.).r)*8.+.04*sin(brW.x*5.+brW.z*3.);diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.40,.34,.35),vec3(.17,.19,.27),smoothstep(.02,.5,dr)),smoothstep(-.14,-.10,dr));
+        diffuseColor.rgb*=1.-.6*smoothstep(-.20,-.16,dr)*(1.-smoothstep(-.12,-.08,dr));
+      }`);
+    if(kind==='soil')f='uniform sampler2D uBrF;\n'+f;
     if(kind==='roof'){s.uniforms.uRoof=mat.userData.room.fade;f='uniform float uRoof;\n'+f}
     if(kind==='wall'||kind==='bush'||kind==='roof')f=f.replace(/void\s+main\s*\(\s*(void)?\s*\)\s*\{/,m=>m+(kind==='bush'?`
       float bf=0.;for(int i=0;i<${BR_FADE};i++)if(uBrB[i].z>0.)bf=max(bf,1.-smoothstep(uBrB[i].z*.5,uBrB[i].z,distance(brW.xz,uBrB[i].xy)));brA=1.-bf*.78;`:kind==='roof'?'if(uRoof>.98)discard;brA=1.-uRoof;':'')+
       'if(uBrH.z>0.&&1./gl_FragCoord.w<uBrH.w&&distance(gl_FragCoord.xy,uBrH.xy)<uBrH.z)brA=min(brA,mix(.22,1.,smoothstep(.72,1.,distance(gl_FragCoord.xy,uBrH.xy)/uBrH.z)));');
-    s.fragmentShader=end(f,`gl_FragColor.rgb=brShade(gl_FragColor.rgb,${kind==='floor'||kind==='grass'?'1.':'0.'});gl_FragColor.a=brA<1.?clamp(brA+(brDither(gl_FragCoord.xy)-.5)*.22,0.,1.):1.;`);
+    s.fragmentShader=end(f,`gl_FragColor.rgb=brShade(gl_FragColor.rgb,${kind==='floor'||kind==='grass'||kind==='soil'?'1.':'0.'});gl_FragColor.a=brA<1.?clamp(brA+(brDither(gl_FragCoord.xy)-.5)*.22,0.,1.):1.;`);
   };
   mat.customProgramCacheKey=()=>key;mat.needsUpdate=true;return mat;
 }
@@ -101,17 +113,25 @@ function brMask(){
 }
 
 /* the meadow's grass again, minus the blades that would sit under stone, paths or walls */
-function brTurf(grp,src){
+function brTurf(grp,src,tint=null,lim=99){
   const cv=BRU.uBrM.value.image,px=cv.getContext('2d').getImageData(0,0,cv.width,cv.height).data,S=cv.width/(BR_MASK*2),M=new THREE.Matrix4(),C=new THREE.Color(),ids=[];
-  for(let i=0;i<src.count;i++){src.getMatrixAt(i,M);const x=M.elements[12],z=M.elements[14];
+  for(let i=0;i<src.count;i++){src.getMatrixAt(i,M);const x=M.elements[12],z=M.elements[14];if(Math.max(Math.abs(x),Math.abs(z))>lim)continue;
     if(Math.max(Math.abs(x),Math.abs(z))<BR_ARENA+1.5){const o=(clamp(Math.floor((z+BR_MASK)*S),0,cv.height-1)*cv.width+clamp(Math.floor((x+BR_MASK)*S),0,cv.width-1))*4;if(Math.max(px[o],px[o+1])>80)continue}ids.push(i)}
   const m=new THREE.InstancedMesh(src.geometry,src.material,ids.length);m.receiveShadow=true;
-  ids.forEach((id,j)=>{src.getMatrixAt(id,M);m.setMatrixAt(j,M);src.getColorAt(id,C);m.setColorAt(j,C)});grp.add(m)}
+  ids.forEach((id,j)=>{src.getMatrixAt(id,M);m.setMatrixAt(j,M);src.getColorAt(id,C);if(tint)tint(C,M.elements[12],M.elements[14]);m.setColorAt(j,C)});grp.add(m)}
 
 const BR_LINE=0x54443f; /* buildings get a thin soft line; the bold black one belongs to heroes */
 const BRM={g:null,curtain:null,parts:[]};
-function brBuildMap(){
-  if(BRM.g)return;
+/* ---- more than one place to fight. The lists above always hold the place you are in: brMapUse() puts one away and lays the other out ---- */
+const BR_MAPS={court:{id:'court',name:'the star court',at:'facet academy',build:()=>brBuildCourt(),tick:dt=>brTickCourt(dt),reset:()=>brPiecesReset(),garden:{x:-24,z:23},pests:['shard','spitter','shard'],lists:null,g:null,mask:null,water:null}};
+let BR_MAP=BR_MAPS.court;
+const brLists=()=>[BR_WALLS,BR_SEGS,BR_BUSH,BR_ROOMS,BR_LAMPS,BRL.flats];
+function brMapUse(id){
+  const M=BR_MAPS[id]||BR_MAPS.court;
+  if(M!==BR_MAP){BR_MAP.lists=brLists().map(a=>a.splice(0));if(BR_MAP.g)BR_MAP.g.visible=false;BR_MAP=M;if(M.lists)brLists().forEach((a,i)=>a.push(...M.lists[i]));BRP.block=null;BRL.room=BRL.cur=null;BRL.k=0}
+  if(!M.g){BRM.parts=[];M.build();M.g=BRM.g;M.mask=BRU.uBrM.value}
+  BRM.g=M.g;BRU.uBrM.value=M.mask;if(BRM.curtain&&BRM.curtain.parent!==M.g)M.g.add(BRM.curtain)}
+function brBuildCourt(){
   brPatch(ENV.world.children[0].material,'floor');brPatch(ENV.world.children[1].material,'grass');
 
   const Y=new THREE.Vector3(0,1,0),ONE=new THREE.Vector3(1,1,1),W=.075,M=new THREE.Matrix4(),Q=new THREE.Quaternion();
@@ -175,12 +195,13 @@ function brBuildMap(){
   curtain.frustumCulled=false;curtain.renderOrder=5;g.add(curtain);BRM.curtain=curtain;
   g.visible=false;scene.add(g);BRM.g=g;
 }
-function brMapShow(on){
-  if(on)brBuildMap();
-  if(BRM.g)BRM.g.visible=on;BRU.uBrOn.value=on?1:0;brLightSet(on);BRU.uBrH.value.z=0;
+function brMapShow(on,id='court'){
+  if(on)brMapUse(id);
+  if(BRM.g)BRM.g.visible=on;BRU.uBrOn.value=on?1:0;brLightSet(on);brMood(on?BR_MAP.id:'court',on);BRU.uBrH.value.z=0;
   if(!window.ENV)return;
   /* the meadow's grass (brTurf has its own copy), daisies, hedge ring and forest were planted for the 40 m arena */
   for(let i=1;i<ENV.f1;i++){const o=ENV.world.children[i];if(o)o.visible=!on}
+  ENV.world.children[0].visible=!(on&&BR_MAP.ground); /* the wood has ground of its own, with a river cut into it */
 }
 
 /* ---- geometry queries ---- */
@@ -192,8 +213,17 @@ function brWallPush(o,r){
       if(w.round){const d=Math.hypot(dx,dz)||1e-6,p=w.round+r-d;if(p>0){o.x+=dx/d*p;o.z+=dz/d*p;hit=true}continue}
       if(ox<r&&oz<r){const ex=r-ox,ez=r-oz,d=Math.hypot(ex,ez)||1e-6,p=r-d;if(p>0){o.x+=Math.sign(dx)*ex/d*p;o.z+=Math.sign(dz)*ez/d*p;hit=true}} /* past its corner */
       else{hit=true;if(ox<oz)o.x+=(dx<0?-1:1)*ox;else o.z+=(dz<0?-1:1)*oz}}
-    for(const w of BR_SEGS){const vx=w.bx-w.ax,vz=w.bz-w.az,u=clamp(((o.x-w.ax)*vx+(o.z-w.az)*vz)/(vx*vx+vz*vz)),dx=o.x-w.ax-vx*u,dz=o.z-w.az-vz*u,d=Math.hypot(dx,dz)||1e-6,p=w.t+r-d;if(p>0){o.x+=dx/d*p;o.z+=dz/d*p;hit=true}}}
+    for(const w of BR_SEGS){const vx=w.bx-w.ax,vz=w.bz-w.az,u=clamp(((o.x-w.ax)*vx+(o.z-w.az)*vz)/(vx*vx+vz*vz)),dx=o.x-w.ax-vx*u,dz=o.z-w.az-vz*u,d=Math.hypot(dx,dz)||1e-6,p=w.t+r-d;if(p>0){o.x+=dx/d*p;o.z+=dz/d*p;hit=true}}
+    if(BR_MAP.water&&BR_MAP.water.push(o))hit=true}
 }
+/* deep water: it stops your feet, not your eyes and not your arrows. How far a point is from it, below 0 = in it */
+const brDeep=(x,z)=>BR_MAP.water?BR_MAP.water.deep(x,z):99;
+/* somewhere you cannot stand */
+const brBad=(x,z,pad=0,still=false)=>brInWall(x,z,pad,still)||brDeep(x,z)<Math.max(.35,pad*.7);
+/* a straight line you can walk, not only see along */
+function brWalk(ax,az,bx,bz,pad=0){
+  if(!brClear(ax,az,bx,bz,pad))return false;if(!BR_MAP.water)return true;
+  const n=Math.ceil(Math.hypot(bx-ax,bz-az)/.5);for(let i=1;i<=n;i++)if(brDeep(ax+(bx-ax)*i/n,az+(bz-az)*i/n)<.35)return false;return true}
 /* a gap a hero only just fits into is a trap, not a path: bridge it, so you slide past the pair instead of getting wedged between them */
 function brFillGaps(max=1.8){
   const S=BR_WALLS.filter(w=>!w.sight&&!w.dyn&&!w.piece).map(w=>w.round?{r:w.round,on:()=>[w.x,w.z],x:w.x,z:w.z}:{r:0,on:(x,z)=>[clamp(x,w.x-w.hw,w.x+w.hw),clamp(z,w.z-w.hd,w.z+w.hd)],x:w.x,z:w.z})
@@ -224,9 +254,9 @@ const BRP={N:BR_ARENA*2,block:null,g:null,from:null,seen:null,run:0};
 const brCell=v=>clamp(Math.floor(v+BR_ARENA),0,BRP.N-1),brMid=c=>c-BR_ARENA+.5;
 const brSegD=(s,x,z)=>{const vx=s.bx-s.ax,vz=s.bz-s.az,u=clamp(((x-s.ax)*vx+(z-s.az)*vz)/(vx*vx+vz*vz||1));return Math.hypot(x-s.ax-vx*u,z-s.az-vz*u)};
 function brGrid(){if(BRP.block)return;const N=BRP.N;BRP.block=new Uint8Array(N*N);if(!BRP.g){BRP.g=new Float32Array(N*N);BRP.from=new Int32Array(N*N);BRP.seen=new Int32Array(N*N)}
-  for(let j=0;j<N;j++)for(let i=0;i<N;i++){const x=brMid(i),z=brMid(j);BRP.block[j*N+i]=brInWall(x,z,.7,true)||BR_SEGS.some(s=>s.gap&&brSegD(s,x,z)<s.t+.6)?1:0}}
+  for(let j=0;j<N;j++)for(let i=0;i<N;i++){const x=brMid(i),z=brMid(j);BRP.block[j*N+i]=brInWall(x,z,.7,true)||brDeep(x,z)<.42||BR_SEGS.some(s=>s.gap&&brSegD(s,x,z)<s.t+.6)?1:0}}
 function brFree(c,px,pz){const N=BRP.N;if(!BRP.block[c])return c;let any=-1; /* the nearest open cell on this side of the wall */const x=c%N,y=(c/N)|0;
-  for(let r=1;r<6;r++)for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++){if(Math.max(Math.abs(i),Math.abs(j))!==r)continue;const a=x+i,b=y+j;if(a>=0&&b>=0&&a<N&&b<N&&!BRP.block[b*N+a]){if(brClear(px,pz,brMid(a),brMid(b),.2))return b*N+a;if(any<0)any=b*N+a}}
+  for(let r=1;r<6;r++)for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++){if(Math.max(Math.abs(i),Math.abs(j))!==r)continue;const a=x+i,b=y+j;if(a>=0&&b>=0&&a<N&&b<N&&!BRP.block[b*N+a]){if(brWalk(px,pz,brMid(a),brMid(b),.2))return b*N+a;if(any<0)any=b*N+a}}
   return any<0?c:any}
 function brPath(ax,az,bx,bz){
   brGrid();const N=BRP.N,S=brFree(brCell(az)*N+brCell(ax),ax,az),E=brFree(brCell(bz)*N+brCell(bx),bx,bz),ex=E%N,ey=(E/N)|0,run=++BRP.run,heap=[];
@@ -239,11 +269,13 @@ function brPath(ax,az,bx,bz){
       if(i&&j&&(BRP.block[y*N+a]||BRP.block[b*N+x]))continue;const w=BRP.g[c]+(i&&j?1.414:1);if(BRP.seen[n]===run&&BRP.g[n]<=w)continue;BRP.seen[n]=run;BRP.g[n]=w;BRP.from[n]=c;push(n,w+h(n))}}
   if(!found)return null;
   const raw=[];for(let c=E;c>=0;c=BRP.from[c])raw.push([brMid(c%N),brMid((c/N)|0)]);raw.reverse();
-  const out=[];let p=[ax,az],i=0;while(i<raw.length){let k=Math.min(raw.length-1,i+14);while(k>i&&!brClear(p[0],p[1],raw[k][0],raw[k][1],.62))k--;out.push(raw[k]);p=raw[k];i=k+1}
+  const out=[];let p=[ax,az],i=0;while(i<raw.length){let k=Math.min(raw.length-1,i+14);while(k>i&&!brWalk(p[0],p[1],raw[k][0],raw[k][1],.62))k--;out.push(raw[k]);p=raw[k];i=k+1}
   return out;
 }
 /* a random open spot within r of a point */
-function brSpot(cx,cz,r,pad=1.2){for(let i=0;i<24;i++){const a=rnd(0,Math.PI*2),d=r*Math.sqrt(Math.random()),x=cx+Math.cos(a)*d,z=cz+Math.sin(a)*d;if(!brInWall(x,z,pad))return{x,z}}return{x:clamp(cx,-36,36),z:clamp(cz,-36,36)}}
+function brSpot(cx,cz,r,pad=1.2){for(let i=0;i<24;i++){const a=rnd(0,Math.PI*2),d=r*Math.sqrt(Math.random()),x=cx+Math.cos(a)*d,z=cz+Math.sin(a)*d;if(!brBad(x,z,pad))return{x,z}}const o={x:clamp(cx,-36,36),z:clamp(cz,-36,36)};if(BR_MAP.water)for(let i=0;i<6;i++)brWallPush(o,pad);return o}
+/* where a hero starts: out in the open, never inside a building or a bush */
+function brStart(cx,cz){for(let r=1.5;r<17;r+=1.5)for(let i=0;i<8;i++){const p=brSpot(cx,cz,r,.9);if(!brBad(p.x,p.z,.9)&&!brRoomAt(p.x,p.z)&&brBushAt(p.x,p.z)<0)return p}return brSpot(cx,cz,3,.9)}
 
 /* ---- per frame: the zone, and the leaves around heroes you can see ---- */
 const brV=new THREE.Vector3(),brV2=new THREE.Vector2();

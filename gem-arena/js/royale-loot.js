@@ -2,7 +2,7 @@
 /* ================= royale: what is on the ground, and who is near =================
    Every match lays the map out again: gems, boxes to break open, little monsters that carry something.
    Then the ears: rivals you cannot see still make footsteps, and a small arrow round your hero says which way. */
-const BR_PEST={types:['shard','spitter','shard'],hp:{shard:42,spitter:36},see:5.2,leash:8};
+const BR_PEST={types:['shard','spitter','shard'],hp:{shard:42,spitter:36,wolf:40,bones:46,shroom:36},see:5.2,leash:8};
 
 /* ---- the box: a small chest with a cut gem for a lock, plus a crowned purple tier-3 jackpot chest ---- */
 const brBoxG=(()=>{
@@ -70,28 +70,28 @@ function brSpill(e){
 
 /* ---- a new map every match ---- */
 function brFillMap(){
-  const taken=[],free=(x,z,gap,pad=1)=>!brInWall(x,z,pad)&&brBushAt(x,z)<0&&!taken.some(q=>Math.hypot(q[0]-x,q[1]-z)<Math.max(gap,q[2])),
+  const taken=[],free=(x,z,gap,pad=1)=>!brBad(x,z,pad)&&brBushAt(x,z)<0&&!taken.some(q=>Math.hypot(q[0]-x,q[1]-z)<Math.max(gap,q[2])),
     keep=(x,z,gap)=>{taken.push([x,z,Math.max(2.2,gap||2.2)]);return{x,z}},
     out=(gap,pad,far=0,lim=36)=>{for(let i=0;i<300;i++){const x=rnd(-lim,lim),z=rnd(-lim,lim);if(!brRoomAt(x,z)&&Math.hypot(x,z)>far&&free(x,z,gap,pad))return keep(x,z,2.2)}return null},
     room=(r,gap,pad=.8)=>{for(let i=0;i<120;i++){const x=r.x+rnd(-1,1)*(r.hw-1.5),z=r.z+rnd(-1,1)*(r.hd-1.3);if(brRoomAt(x,z)===r&&free(x,z,gap,pad))return keep(x,z,2.2)}return null};
   brBagL=[];taken.push([P.x,P.z,3]);for(const b of BR.bots)taken.push([b.x,b.z,3]);
   /* guardians: the crown one always holds its room, the others move between the rest */
-  const held=BR.guards?BR_ROOMS.filter(r=>r.guard&&r.guard[0]==='golem').concat(BR_ROOMS.filter(r=>r.guard&&r.guard[0]!=='golem').sort(()=>Math.random()-.5).slice(0,2)):[];
-  for(const r of held){const[t,x,z,el]=r.guard,gold=t==='golem';brFoe(t,r.x+x,r.z+z,el,gold?300:130,gold?3:2,{isGuardian:true});taken.push([r.x+x,r.z+z,2.6])}
+  const held=BR.guards?BR_ROOMS.filter(r=>r.guard&&TYPES[r.guard[0]].slam).concat(BR_ROOMS.filter(r=>r.guard&&!TYPES[r.guard[0]].slam).sort(()=>Math.random()-.5).slice(0,2)):[];
+  for(const r of held){const[t,x,z,el]=r.guard,gold=!!TYPES[t].slam;brFoe(t,r.x+x,r.z+z,el,gold?300:130,gold?3:2,{isGuardian:true});taken.push([r.x+x,r.z+z,2.6])}
   /* 2 purple crowned jackpot chests: inside 2 random buildings far apart from each other, never outside */
-  const r1=BR_ROOMS[Math.floor(Math.random()*BR_ROOMS.length)],farR=BR_ROOMS.filter(r=>r!==r1&&Math.hypot(r.x-r1.x,r.z-r1.z)>=40);
+  const big=BR_ROOMS.filter(r=>!r.thin),r1=big[Math.floor(Math.random()*big.length)],gapTo=r=>Math.hypot(r.x-r1.x,r.z-r1.z),apart=big.filter(r=>r!==r1).sort((a,b)=>gapTo(b)-gapTo(a)),far40=apart.filter(r=>gapTo(r)>=40),farR=far40.length?far40:apart.slice(0,2);
   const jackpotRooms=new Set([r1,farR[Math.floor(Math.random()*farR.length)]||BR_ROOMS.find(r=>r!==r1)]);
   /* building floor loot and other chests stay blue and lower; only the 2 crowned chests drop purple */
   for(const r of BR_ROOMS){
     const h=held.includes(r),jp=jackpotRooms.has(r);
-    let b=room(r,2.4,jp?1.05:.8);
+    let b=r.thin?null:room(r,2.4,jp?1.05:.8);
     if(!b&&jp)b=room(r,1.4,.85)||(r.loot.length?keep(r.x+r.loot[0][0],r.z+r.loot[0][1],2.2):null);
     if(b)brBox(b.x,b.z,jp?3:h||Math.random()<.4?2:1);
     for(let i=0,n=Math.floor(rnd(1,3.99));i<n;i++){const q=room(r,2);if(q){const k=brBag();brDrop(k,brRoll(k,.45),q.x,q.z)}}}
   for(let i=0;i<6;i++){const q=out(11,1.5);if(q)brBox(q.x,q.z,Math.random()<.2?2:1)}
   /* two or three small ones guard each find; one of them carries it */
   if(BR.guards)for(let i=0;i<4;i++){const q=out(8,1.8);if(!q)continue;const el=ELS[Math.floor(Math.random()*3)],n=Math.random()<.4?3:2;
-    for(let j=0;j<n;j++){const s=brSpot(q.x,q.z,1.9,.8),t=BR_PEST.types[(i+j)%3];brFoe(t,s.x,s.z,el,BR_PEST.hp[t],1,{isPest:true,pay:j===0||Math.random()<.35,dm:.55,wanT:rnd(0,3)})}}
+    for(let j=0;j<n;j++){const s=brSpot(q.x,q.z,1.9,.8),t=BR_MAP.pests[(i+j)%BR_MAP.pests.length];brFoe(t,s.x,s.z,el,BR_PEST.hp[t],1,{isPest:true,pay:j===0||Math.random()<.35,dm:.55,wanT:rnd(0,3)})}}
   /* loose gems: scattered with room between them, never in the same place twice */
   for(let i=0;i<20;i++){const q=out(5.6,1);if(!q)break;const k=brBag();brDrop(k,brRoll(k,.14),q.x,q.z)}}
 /* later on: one fresh box inside the next circle, never in front of anyone */

@@ -20,6 +20,15 @@ function brLightSet(on){
   const c=sun.shadow.camera,b=on?22:BRG.save.box;c.left=c.bottom=-b;c.right=c.top=b;c.updateProjectionMatrix();sun.shadow.bias=on?-.0012:-.0006;sun.shadow.normalBias=on?(MOB?.075:.045):.02;
   GRADE.uGr.value=on?1:0;renderer.shadowMap.autoUpdate=true}
 
+/* each place has its own hour of the day: the court at golden hour, the wood under a big moon (bright enough to read every hero) */
+const BR_MOODS={court:{hs:0xaebfe8,hg:0x8f8a6a,hi:1.95,s:0xffdfae,si:2.75},forest:{hs:0xa9c4f2,hg:0x5d7f86,hi:2.05,s:0xdbe8ff,si:2.35,sky:['#1a2748','#6f9aa8'],fog:'#3b5b6c',near:62,far:190}};
+let brMoodOld=null;
+function brMood(id,on){
+  const c=v=>new THREE.Color().setHex(v,THREE.LinearSRGBColorSpace),h=v=>c(parseInt(v.slice(1),16)),m=BR_MOODS[id],u=ENV.sky.material.uniforms;
+  if(on){hemi.color.copy(c(m.hs));hemi.groundColor.copy(c(m.hg));hemi.intensity=m.hi;sun.color.copy(c(m.s));sun.intensity=m.si}
+  if(m.sky&&!brMoodOld){brMoodOld={bg:scene.background,fog:scene.fog,a:u.a.value.clone(),b:u.b.value.clone()};u.a.value.copy(h(m.sky[0]));u.b.value.copy(h(m.sky[1]));scene.background=h(m.fog);scene.fog=new THREE.Fog(h(m.fog),m.near,m.far)}
+  else if(!m.sky&&brMoodOld){const o=brMoodOld;brMoodOld=null;scene.background=o.bg;scene.fog=o.fog;u.a.value.copy(o.a);u.b.value.copy(o.b)}}
+
 /* the shadow box follows the camera in whole texels, so shadow edges do not crawl */
 const brLR=new THREE.Vector3(),brLU=new THREE.Vector3(),brLT=new THREE.Vector3(),brMI=new THREE.Matrix4();
 function brLightFrame(raw){

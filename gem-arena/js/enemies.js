@@ -134,12 +134,12 @@ function ebMake(geo,mat,cap){const g=geo.clone(),at=(k,n)=>{const a=new THREE.In
 function ebPut(key,geo,mat,o,e,fl){let b=EB[key];if(!b||b.n>=b.cap){if(b){scene.remove(b.im);scene.remove(b.ol);b.im.geometry.dispose()}EB[key]=ebMake(geo,mat,b?b.cap*2:48);return false}
   const i=b.n++;b.im.setMatrixAt(i,o.matrixWorld);{const sw=o.matrixWorld.getMaxScaleOnAxis(),kx=1+OL_W_E/Math.max(b.h.x*sw,.05),ky=1+OL_W_E/Math.max(b.h.y*sw,.05),kz=1+OL_W_E/Math.max(b.h.z*sw,.05),c=b.c;
     OLT1.makeTranslation(c.x,c.y,c.z);OLS.makeScale(kx,ky,kz);OLT2.makeTranslation(-c.x,-c.y,-c.z);OLM.copy(o.matrixWorld).multiply(OLT1).multiply(OLS).multiply(OLT2);b.ol.setMatrixAt(i,OLM)}
-  b.iB.setXYZ(i,e.cB.r,e.cB.g,e.cB.b);b.iE.setXYZ(i,e.cE.r,e.cE.g,e.cE.b);b.iF.setX(i,fl);return true}
+  {const q=o.__col||e;b.iB.setXYZ(i,q.cB.r,q.cB.g,q.cB.b);b.iE.setXYZ(i,q.cE.r,q.cE.g,q.cE.b)}b.iF.setX(i,fl);return true}
 const EB_INK=silM(0x2a1a16); /* royale: red outlines are for rivals only */
 function ebFlush(){const ink=G.mode==='royale'&&!G.title?EB_INK:OL_RED;for(const k in EB){EB[k].n=0;EB[k].ol.material=ink}
   for(const e of enemies){const m=e.bm;if(!m||!e.g.parent||!e.g.visible||!e.body.visible)continue;e.g.updateMatrixWorld(true);
     if(!ebPut(e.type,tGeo[e.type],EB_M,m,e,e.flash.value))return ebFlush();
-    for(const c of e.body.children)if(c.__eg&&c.visible&&!ebPut(e.type+c.__eg.uuid,c.__eg,EB_D,c,e,0))return ebFlush()}
+    for(const c of e.body.children)if(c.__eg&&c.visible&&!ebPut(c.__col?c.__eg.uuid:e.type+c.__eg.uuid,c.__eg,EB_D,c,e,c.__col?e.flash.value:0))return ebFlush()}
   for(const k in EB){const b=EB[k];if(!b.im.parent)scene.add(b.im);if(!b.ol.parent)scene.add(b.ol);b.ol.count=b.n;b.ol.instanceMatrix.needsUpdate=true;b.im.count=b.n;b.im.instanceMatrix.needsUpdate=b.iB.needsUpdate=b.iE.needsUpdate=b.iF.needsUpdate=true}}
 function spawnEnemy(type,x,z,el=ELS[Math.floor(Math.random()*3)],o={}){
   const T=TYPES[type],g=new THREE.Group(),body=new THREE.Group();g.add(body);
@@ -150,7 +150,7 @@ function spawnEnemy(type,x,z,el=ELS[Math.floor(Math.random()*3)],o={}){
   decorate(type,body,T,cols);if(T.boss)bossOutline(body);const v=T.tele?(o.v||['line','circle','cross'][Math.floor(Math.random()*3)]):null;if(v)teleDecor(body,T,cols,v);
   const bar=new THREE.Group(),inner=new THREE.Group();bar.add(inner);
   const fill=new THREE.Mesh(barG,barMat(el,elite)),ghost=fill;fill.scale.set(BAR_W+.12,BAR_H+.12,1);fill.renderOrder=6;inner.add(fill);
-  bar.position.y=T.size*1.2+.6;g.add(bar);if(T.boss)bar.scale.setScalar(1.9);
+  bar.position.y=(T.top||T.size*1.2)+.6;g.add(bar);if(T.boss)bar.scale.setScalar(1.9);
   const root=new THREE.Mesh(ringG,new THREE.MeshBasicMaterial({color:0x5fe08f,transparent:true,opacity:0,depthWrite:false}));root.rotation.x=-Math.PI/2;root.position.y=.04;root.scale.setScalar(T.r*1.4);g.add(root);
   if(elite){mesh.scale.setScalar(T.size*1.2);const gr=new THREE.Mesh(ringG,new THREE.MeshBasicMaterial({color:0xf5c76b,transparent:true,opacity:.85,depthWrite:false}));gr.rotation.x=-Math.PI/2;gr.position.y=.05;gr.scale.setScalar(T.r*1.8);g.add(gr)}
   if(o.mini)mesh.scale.setScalar(T.size*.75);if(o.fast)mesh.scale.setScalar(T.size*.8);

@@ -3,12 +3,12 @@
    A phone builds a shader the first time something is drawn with it, and that freezes the picture for a moment: the first roll, the first moon gate, the first ultimate.
    So once, during the countdown of the first match, one of everything is drawn into the real picture buffer (same format and smoothing, or the graphics chip builds it all again)
    and the next normal frame paints over it. Nothing here is ever seen. js/world.js keeps the shaders alive afterwards. */
-let brWarmed=0; /* 1 = done without rivals (the practice room), 2 = done with them */
+let brWarmed=0,brWarmMaps=new Set(); /* 1 = done without rivals (the practice room), 2 = done with them */
 function brWarm(){
-  const lv=BR.bots.some(q=>q.fuse)?2:1;if(brWarmed>=lv)return;brWarmed=lv;const extra=[],seen=[];
+  const lv=BR.bots.some(q=>q.fuse)?2:1;if(brWarmed>=lv&&brWarmMaps.has(BR_MAP.id))return;brWarmed=lv;brWarmMaps.add(BR_MAP.id);const extra=[],seen=[];
   const put=(geo,mat,o)=>{const m=o||new THREE.Mesh(geo,mat);m.castShadow=true;m.position.set(P.x,.5,P.z);scene.add(m);extra.push(m);return m},bare=new THREE.BufferGeometry().setAttribute('position',shardG.attributes.position);
   /* see-through copies for close-ups, made on clones so the real ones stay cheap to draw */
-  const ghost=m=>{const c=m.clone();c.onBeforeCompile=m.onBeforeCompile;c.userData={};xrayPatch(c,true);return c};
+  const ghost=m=>{const c=m.clone();c.onBeforeCompile=m.onBeforeCompile;c.customProgramCacheKey=m.customProgramCacheKey;c.userData={xr:m.userData.xr};xrayPatch(c,true);return c} /* one that a close-up already patched must not get it twice */;
   try{
     const b=BR.bots.find(q=>q.fuse);if(b)put(0,0,brFuseGhost(b.fuse,0xffffff,.3));
     const k=brCloakMake();k.g.visible=true;k.u.uA.value=.5;k.e.material.opacity=.5;put(0,0,k.g);

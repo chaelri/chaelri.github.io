@@ -120,9 +120,9 @@ function brPlan(u,dt){ // -> {mx,mz: where to run, face, foe: in the fight, far}
     u.sideT-=dt;if(u.sideT<=0){u.sideT=rnd(.7,1.7);u.side=Math.random()<.5?1:-1}
     const med=weak&&f.hp>f.max*.25?brBestLoot(u,16,o=>o.kind==='medkit'||o.kind==='armor'):null;
     if(med){out.x=med.x;out.z=med.z;if(d>5)out.face=null}
-    else if((weak||d<keep-1.6)&&(u.cls==='bow'||u.cls==='veya')){out.x=u.x-Math.sin(a)*5+Math.cos(a)*u.side*3;out.z=u.z-Math.cos(a)*5-Math.sin(a)*u.side*3;if(brInWall(out.x,out.z,.7)||!safe(out.x,out.z)){out.x=u.x+Math.cos(a)*u.side*4;out.z=u.z-Math.sin(a)*u.side*4}}
+    else if((weak||d<keep-1.6)&&(u.cls==='bow'||u.cls==='veya')){out.x=u.x-Math.sin(a)*5+Math.cos(a)*u.side*3;out.z=u.z-Math.cos(a)*5-Math.sin(a)*u.side*3;if(brBad(out.x,out.z,.7)||!safe(out.x,out.z)){out.x=u.x+Math.cos(a)*u.side*4;out.z=u.z-Math.sin(a)*u.side*4}}
     else if(d>keep+.7){out.x=f.x;out.z=f.z}
-    else{out.x=u.x+Math.cos(a)*u.side*3;out.z=u.z-Math.sin(a)*u.side*3;out.slow=.55;if(brInWall(out.x,out.z,.6))u.side*=-1}
+    else{out.x=u.x+Math.cos(a)*u.side*3;out.z=u.z-Math.sin(a)*u.side*3;out.slow=.55;if(brBad(out.x,out.z,.6))u.side*=-1}
     return out}
   if(f){Object.assign(out,{x:u.lx,z:u.lz,go:true});if(Math.hypot(u.lx-u.x,u.lz-u.z)<1.6)u.foe=null;u.why='chase';return out}
   if(u.hitBy&&G.time-u.hitT<1.2){out.face=Math.atan2(u.hitBy.x-u.x,u.hitBy.z-u.z)} // shot from behind: turn round
@@ -149,9 +149,9 @@ function brSteer(u,x,z,dt){
   if(Math.hypot(u.x-u.sx,u.z-u.sz)<.35)u.stuck+=dt;else{u.stuck=0;u.sx=u.x;u.sz=u.z}
   if(u.stuck>.8){u.stuck=0;u.path=null;u.pathT=0;u.sideStep=.35;u.sideA=rnd(0,Math.PI*2);if(u.why==='roam')u.goalT=0}
   if(u.sideStep>0)return u.sideA;
-  if(brClear(u.x,u.z,x,z,.6)){u.path=null;return Math.atan2(x-u.x,z-u.z)}
+  if(brWalk(u.x,u.z,x,z,.6)){u.path=null;return Math.atan2(x-u.x,z-u.z)}
   if(!u.path||!u.path.length||u.pathT<=0&&Math.hypot(x-u.px,z-u.pz)>1.5){u.path=brPath(u.x,u.z,x,z)||[[x,z]];u.pathT=.5;u.px=x;u.pz=z}
-  while(u.path.length>1&&(Math.hypot(u.path[0][0]-u.x,u.path[0][1]-u.z)<.7||brClear(u.x,u.z,u.path[1][0],u.path[1][1],.6)))u.path.shift();
+  while(u.path.length>1&&(Math.hypot(u.path[0][0]-u.x,u.path[0][1]-u.z)<.7||brWalk(u.x,u.z,u.path[1][0],u.path[1][1],.6)))u.path.shift();
   return Math.atan2(u.path[0][0]-u.x,u.path[0][1]-u.z)}
 
 /* out of a fight for four seconds: wounds close slowly, which is what the bushes are for */
@@ -166,7 +166,7 @@ function brTickBot(b,dt,raw){
   b.cd-=dt;b.skillCD-=dt;b.cdE-=dt;b.cdR-=dt;brTickPower(b,dt);b.rollCD-=dt;b.rally=Math.max(0,b.rally-dt);b.garden=Math.max(0,(b.garden||0)-dt);if(b.staticN>0){b.staticT-=dt;if(b.staticT<=0)b.staticN=0}b.hurtT=Math.max(0,b.hurtT-dt);b.stag=0;b.lift=0;
   b.flash.value=Math.max(0,b.flash.value-raw*5);if(b.tintT>0)b.tintT=Math.max(0,b.tintT-raw);brWhite(b,Math.min(.6,b.flash.value)); /* real time, so a hit stop holds the white */
   b.inv=Math.max(0,b.inv-dt);if(b.healT>0){b.healT-=dt;if((b.healN-=dt)<=0){b.healN=1;brMend(b,SOL_HEAL.tick)}}
-  const held=!!by||(b.frozen>0||b.stun>0)&&!(b.act&&b.act.k==='ult'),sp=BR_HERO[b.cls].speed*.92*BR_LOOT.boots.v[b.gear.boots]*(b.rally>0?SOL_RALLY.haste:1)*(b.cls==='rook'&&b.staticN>0?1+b.staticN*RK_CFG.staticSpd:1)*(b.chill>0?.65:1)*(!KAEL&&b.kSlow>G.time?.55:1);let vx=0,vz=0,moving=false;
+  const held=!!by||(b.frozen>0||b.stun>0)&&!(b.act&&b.act.k==='ult'),sp=BR_HERO[b.cls].speed*.92*BR_LOOT.boots.v[b.gear.boots]*(b.rally>0?SOL_RALLY.haste:1)*(b.cls==='rook'&&b.staticN>0?1+b.staticN*RK_CFG.staticSpd:1)*(b.chill>0?.65:1)*(!KAEL&&b.kSlow>G.time?.55:1)*brWade(b);let vx=0,vz=0,moving=false;
   if(held){b.act=null;if(by)b.rollT=0}
   else if(BR.hold>0||BR.over){b.look+=dt;b.face+=Math.sin(b.look*1.3)*.3*dt}
   else{
@@ -201,7 +201,7 @@ function brShow(b,raw,moving){
 /* ---- damage between rivals (yours goes through hitEnemy) ---- */
 function brDash(b,ang,cd){
   if(b.net||b.rollCD>0||b.rollT>0||b.act||b.root>0||b.stun>0||brHeldBy(b))return false;
-  let a=ang;const ok=q=>!brInWall(b.x+Math.sin(q)*2.6,b.z+Math.cos(q)*2.6,.6);
+  let a=ang;const ok=q=>!brBad(b.x+Math.sin(q)*2.6,b.z+Math.cos(q)*2.6,.6);
   if(!ok(a)){const s=b.side||1;a=ok(ang+s*.7)?ang+s*.7:ok(ang-s*.7)?ang-s*.7:ok(ang+Math.PI/2*s)?ang+Math.PI/2*s:ok(ang-Math.PI/2*s)?ang-Math.PI/2*s:ang}
   b.rollCD=cd??rnd(1.8,3.0);b.rollT=.32;b.p0=brRead(b);b.rollA=a;b.side=-b.side;
   if(MP.on)duoBotAct(b,'roll');if(b.shown)sfx('roll');return true}

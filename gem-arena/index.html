@@ -704,7 +704,7 @@ body[data-scr=dlg] #snd{display:none} /* skip sits where the sound button is */
 <div class="clk"><button class="cl" data-c="support"><b><i data-face="support"></i>sol</b><span>mid range. vortex pull, healing banner.</span></button></div>
 </div><div class="brF"><button class="gb" id="brRiv" aria-haspopup="dialog"><span id="brMini"></span><span id="brCount">9 rivals</span></button><button class="gb pri" id="brGo">drop in</button><button class="gb" id="prGo">practice</button></div><div class="brF" id="duoF"><div id="duoIt"><span id="duoFace"></span><p><b id="duoItN"></b><span><i id="duoItS"></i><em id="duoMs"></em></span></p></div><button class="gb" id="duoM" aria-haspopup="dialog">1 v 1</button><button class="gb pri" id="duoGo">ready</button></div><button class="back" id="clBack">back</button></div></div>
 <div id="lobby" class="overlay"><div class="lbC"><button class="gb pri" id="lbPlay">play</button><button class="gb" id="lbDuo">play together</button></div></div>
-<div id="brSet" role="dialog" aria-modal="true" aria-labelledby="brCount2"><div class="brC"><div class="brHd"><h3 id="brCount2">9 rivals</h3><div class="brP"><button data-pre="duel">duel</button><button data-pre="even">nine</button><button data-pre="full">full house</button></div></div><div class="brP" id="duoMode"><button data-mode="duel">1 v 1</button><button data-mode="ffa">free for all</button><button data-mode="team">team up</button></div>
+<div id="brSet" role="dialog" aria-modal="true" aria-labelledby="brCount2"><div class="brC"><div class="brHd"><h3 id="brCount2">9 rivals</h3><div class="brP"><button data-pre="duel">duel</button><button data-pre="even">nine</button><button data-pre="full">full house</button></div></div><div class="brP" id="brMapP" role="group" aria-label="map"><button data-map="mix">random map</button><button data-map="court">star court</button><button data-map="forest">hollow wood</button></div><div class="brP" id="duoMode"><button data-mode="duel">1 v 1</button><button data-mode="ffa">free for all</button><button data-mode="team">team up</button></div>
 <div class="brR"><div class="brSt"><button data-adj="sword:-1" aria-label="one less kael"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button><span><i data-face="sword"></i><b id="brN-sword">2</b></span><button data-adj="sword:1" aria-label="one more kael"><svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg></button></div><div class="brSt"><button data-adj="bow:-1" aria-label="one less wren"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button><span><i data-face="bow"></i><b id="brN-bow">2</b></span><button data-adj="bow:1" aria-label="one more wren"><svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg></button></div><div class="brSt"><button data-adj="support:-1" aria-label="one less sol"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button><span><i data-face="support"></i><b id="brN-support">2</b></span><button data-adj="support:1" aria-label="one more sol"><svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg></button></div><div class="brSt"><button data-adj="veya:-1" aria-label="one less veya"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button><span><i data-face="veya"></i><b id="brN-veya">2</b></span><button data-adj="veya:1" aria-label="one more veya"><svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg></button></div><div class="brSt"><button data-adj="rook:-1" aria-label="one less rook"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button><span><i data-face="rook"></i><b id="brN-rook">1</b></span><button data-adj="rook:1" aria-label="one more rook"><svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg></button></div></div>
 <div class="brT"><button id="brTGuard" role="switch"><span>monsters</span><i></i></button><button id="brTAuto" role="switch"><span>auto play</span><i></i></button></div>
 <div class="brE"><p id="brBest"></p><button id="duoSwap">switch</button><button class="gb" id="brDone">done</button></div></div></div>
@@ -955,12 +955,13 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 Object.assign(window,{THREE,GEM_LIGHT,buildGemChibi,tickGems,gemGeo,gemMat,gemInstMat,DIM,PALS,loadSave,writeSave,survivalShards,storyReward,recordStage,grant,unlocked,CHAPTER,STAGES,CAST,STORY_DLG,EffectComposer,RenderPass,UnrealBloomPass,OutputPass,BokehPass,mergeGeometries});
 </script>
 <script defer src="./js/core.js?v=16"></script>
-<script defer src="./js/net.js?v=2"></script>
+<script defer src="./js/net.js?v=3"></script>
 <script defer src="./js/world.js?v=16"></script>
 <script defer src="./js/herolooks.js?v=3"></script>
 <script defer src="./js/warden.js?v=5"></script>
 <script defer src="./js/hero.js?v=13"></script>
-<script defer src="./js/enemies.js?v=22"></script>
+<script defer src="./js/enemies.js?v=23"></script>
+<script defer src="./js/forest-foes.js?v=1"></script>
 <script defer src="./js/combat.js?v=38"></script>
 <script defer src="./js/moves.js?v=6"></script>
 <script defer src="./js/skills.js?v=23"></script>
@@ -983,7 +984,7 @@ body.nolv #lvB,body.nolv #lvT,body.nolv #xpT,body.nolv #xpBar{display:none!impor
 @media(max-width:600px){body.cut #dlg .dlC{padding:24px 32px;border-radius:38px}body.cut #dlN{font-size:24px}body.cut #dlT{font-size:16px}}</style>
 
 <script defer src="./js/update.js?v=52"></script>
-<script defer src="./js/royale-light.js?v=1"></script>
+<script defer src="./js/royale-light.js?v=2"></script>
 <script defer src="./js/camera.js?v=20"></script>
 <script defer src="./js/xray.js?v=3"></script>
 <script defer src="./js/finisher.js?v=6"></script>
@@ -995,24 +996,26 @@ body.nolv #lvB,body.nolv #lvT,body.nolv #xpT,body.nolv #xpBar{display:none!impor
 <script defer src="./js/sol.js?v=10"></script>
 <script defer src="./js/veya.js?v=4"></script>
 <script defer src="./js/rook.js?v=4"></script>
-<script defer src="./js/main.js?v=18"></script>
+<script defer src="./js/main.js?v=19"></script>
 <script defer src="./js/wren.js?v=12"></script>
 <script defer src="./js/team.js?v=25"></script>
-<script defer src="./js/royale-map.js?v=9"></script>
-<script defer src="./js/royale-build.js?v=7"></script>
+<script defer src="./js/royale-map.js?v=10"></script>
+<script defer src="./js/royale-build.js?v=8"></script>
+<script defer src="./js/royale-forest.js?v=1"></script>
 <script defer src="./js/royale-fuse.js?v=3"></script>
-<script defer src="./js/royale-bots.js?v=23"></script>
+<script defer src="./js/royale-bots.js?v=24"></script>
 <script defer src="./js/royale-kits.js?v=10"></script>
-<script defer src="./js/royale-loot.js?v=4"></script>
+<script defer src="./js/royale-loot.js?v=5"></script>
 <script defer src="./js/royale-duel.js?v=5"></script>
 <script defer src="./js/royale-cloak.js?v=2"></script>
 <script defer src="./js/royale-anim.js?v=9"></script>
 <script defer src="./js/royale-power.js?v=2"></script>
 <script defer src="./js/royale-icons.js?v=1"></script>
-<script defer src="./js/royale.js?v=37"></script>
-<script defer src="./js/duo.js?v=5"></script>
+<script defer src="./js/royale.js?v=38"></script>
+<script defer src="./js/royale-intro.js?v=1"></script>
+<script defer src="./js/duo.js?v=6"></script>
 <script defer src="./js/practice.js?v=4"></script>
-<script defer src="./js/royale-warm.js?v=1"></script>
+<script defer src="./js/royale-warm.js?v=2"></script>
 <script defer src="./js/cards.js?v=1"></script>
 <script defer src="./js/app.js?v=20"></script>
 <script defer src="./js/sound2.js?v=3"></script>
