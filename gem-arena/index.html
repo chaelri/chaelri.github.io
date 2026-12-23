@@ -796,11 +796,9 @@ body[data-scr=dlg] #snd{display:none} /* skip sits where the sound button is */
   .brSt button{width:44px;height:44px}.brT button{height:44px}
   .brF .gb.pri{height:48px}
 }
-/* a bright map: every number and label carries its own ink edge, so it reads on cream stone too */
-body.royale:not(.titling) :is(#stats b,#stats small,#hpTop b,#hpMax,#brFeed,#brWarn,#brKo,#toast,#combo,.act kbd,#hud kbd){-webkit-text-stroke:4px #1c1315;paint-order:stroke fill;text-shadow:none!important}
+/* bright map: same soft shadow as the title, never an outline */
+body.royale:not(.titling) :is(#stats b,#stats small,#hpTop b,#hpMax,#brFeed,#brWarn,#brKo,#toast,#combo,.act kbd,#hud kbd){text-shadow:0 1px 2px rgba(30,20,12,.55),0 2px 12px rgba(30,20,12,.6)!important}
 body.royale:not(.titling) :is(#stats small,#hpTop,#hpMax){opacity:1!important}
-body.royale:not(.titling) :is(#toast,#brWarn){-webkit-text-stroke-width:6px}
-body.royale:not(.titling) :is(#pz,#snd,#brAuto){filter:drop-shadow(0 0 1px #1c1315) drop-shadow(0 0 1px #1c1315) drop-shadow(0 1px 2px #1c1315)!important}
 #brEdit{display:none}body.royale #brEdit{display:block}
 #over sup{font:600 24px/1 Fredoka,sans-serif;vertical-align:baseline;opacity:.75}
 
@@ -896,7 +894,7 @@ body.nolv #lvB,body.nolv #lvT,body.nolv #xpT,body.nolv #xpBar{display:none!impor
 <script defer src="./js/wren.js?v=7"></script>
 <script defer src="./js/team.js?v=19"></script>
 <script defer src="./js/royale-map.js?v=4"></script>
-<script defer src="./js/royale-bots.js?v=2"></script>
+<script defer src="./js/royale-bots.js?v=3"></script>
 <script defer src="./js/royale.js?v=5"></script>
 <script defer src="./js/cards.js?v=1"></script>
 <script defer src="./js/app.js?v=20"></script>

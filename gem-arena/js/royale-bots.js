@@ -31,7 +31,7 @@ function brPose(b,p){
   h.neck.rotation.set(-p.sx*.5,-(p.sy+p.hy)*.6,0);h.air.position.y=p.y;b.spinY=p.ry}
 function brTag(text,color){
   const cv=document.createElement('canvas');cv.width=256;cv.height=64;const c=cv.getContext('2d');
-  c.font="600 40px Fredoka,sans-serif";c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';c.lineWidth=10;c.strokeStyle='#1c1315';c.strokeText(text,128,34);c.fillStyle=color;c.fillText(text,128,34);
+  c.font="600 40px Fredoka,sans-serif";c.textAlign='center';c.textBaseline='middle';c.fillStyle=color;c.shadowColor='rgba(30,20,12,.95)';c.shadowBlur=10;c.shadowOffsetY=2;c.fillText(text,128,34);c.fillText(text,128,34);
   const t=new THREE.CanvasTexture(cv);t.generateMipmaps=false;t.minFilter=THREE.LinearFilter;return t}
 const brPlaneG=new THREE.PlaneGeometry(1,1),brFlat=(color,z,order)=>{const m=new THREE.Mesh(brPlaneG,new THREE.MeshBasicMaterial({color,depthTest:false,transparent:true,depthWrite:false,toneMapped:false}));m.position.z=z;m.renderOrder=order;return m};
 function brSpawnBot(cls,n,x,z){
