@@ -352,6 +352,7 @@ body.gemini{--o:#8AB4FF;background:#08080a}
 .peekPane img{width:100%;height:100%;object-fit:contain;display:block}
 /* The Mac screen is landscape: on a portrait phone turn it sideways so it fills the space */
 @media (orientation:portrait){.peekFull .peekPane{position:absolute;left:50%;top:50%;width:100cqh;height:100cqw;transform:translate(-50%,-50%) rotate(90deg)}}
+html.portRot .peekFull .peekPane{position:absolute;left:50%;top:50%;width:100cqh;height:100cqw;transform:translate(-50%,-50%) rotate(90deg)}
 .peekCursor{position:absolute;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:var(--o);border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.5);pointer-events:none;transition:transform .15s}
 .peekCursor.hold{transform:scale(1.8)}
 .ctl .peekPane{touch-action:none;cursor:default;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -506,20 +507,47 @@ body.gemini{--o:#8AB4FF;background:#08080a}
 .fresh p{font-size:16px;color:var(--t2);max-width:320px;opacity:0;animation:frUp .5s 2.5s ease-out forwards}
 .fresh small{position:absolute;bottom:calc(var(--sb) + 24px);font-size:13px;color:var(--t2);opacity:0;animation:frUp .5s 3s ease-out forwards}
 @keyframes frUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
-.portraitOnly{position:fixed;inset:0;z-index:2147483646;background:#08080a;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px}
-.portraitOnly svg{color:var(--o)}
-.portraitOnly b{font-size:20px;font-weight:700}
-.portraitOnly span{font-size:14px;color:var(--t2)}
-@media (orientation:landscape) and (pointer:coarse){body:not(.kb) .portraitOnly{display:flex}}
+/* Force portrait view even when a mobile browser rotates to landscape */
+html.portRot body{position:fixed;left:0;top:0;width:var(--pw);height:var(--ph);transform-origin:0 0;transform:var(--prot);overflow:hidden}
+html.portRot .screen{top:0!important;height:100%!important}
+html.portRotL{--st:env(safe-area-inset-left);--sb:env(safe-area-inset-right);--sl:env(safe-area-inset-bottom);--sr:env(safe-area-inset-top)}
+html.portRotR{--st:env(safe-area-inset-right);--sb:env(safe-area-inset-left);--sl:env(safe-area-inset-top);--sr:env(safe-area-inset-bottom)}
 </style>
+<script>
+(function(){
+  var H=document.documentElement,coarse=matchMedia("(pointer:coarse)"),last="";
+  window.portRot=0;
+  function layoutPortrait(){
+    var w=innerWidth,h=innerHeight,kb=document.body&&document.body.classList.contains("kb");
+    var r=0;
+    if(coarse.matches&&w>h&&!kb){
+      var a=screen.orientation&&typeof screen.orientation.angle==="number"?screen.orientation.angle:(typeof window.orientation==="number"?window.orientation:90);
+      r=(a===270||a===-90)?1:-1;
+    }
+    var key=r+":"+w+":"+h;
+    if(key===last)return;
+    last=key;window.portRot=r;
+    H.classList.toggle("portRot",r!==0);
+    H.classList.toggle("portRotL",r===-1);
+    H.classList.toggle("portRotR",r===1);
+    if(r){
+      H.style.setProperty("--pw",h+"px");
+      H.style.setProperty("--ph",w+"px");
+      H.style.setProperty("--prot",r===-1?"translateY("+h+"px) rotate(-90deg)":"translateX("+w+"px) rotate(90deg)");
+    }else{
+      H.style.removeProperty("--pw");H.style.removeProperty("--ph");H.style.removeProperty("--prot");
+    }
+  }
+  function relayout(){layoutPortrait();requestAnimationFrame(layoutPortrait);setTimeout(layoutPortrait,300)}
+  addEventListener("resize",relayout);addEventListener("orientationchange",relayout);
+  if(screen.orientation&&screen.orientation.addEventListener)screen.orientation.addEventListener("change",relayout);
+  if(coarse.addEventListener)coarse.addEventListener("change",relayout);
+  layoutPortrait();
+})();
+</script>
 </head>
 <body>
 <div aria-hidden="true" style="position:fixed;top:0;left:0;right:0;height:1px;background:#08080a;z-index:2147483647;pointer-events:none"></div>
-<div class="portraitOnly" aria-live="polite">
-  <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M12 18h.01"/></svg>
-  <b>Portrait mode only</b>
-  <span>Rotate your phone upright to use Island.</span>
-</div>
 
 <section id="vPair" class="screen hide"><div class="center">
   <h1>Pair with your Mac</h1>
@@ -1034,7 +1062,7 @@ function queueMove() {
 }
 for (const pane of document.querySelectorAll(".peekPane")) {
   let start = null, last = null, moved = 0, hold = 0;
-  const rotated = () => pane.closest(".peekFull") && matchMedia("(orientation: portrait)").matches;
+  const full = () => !!pane.closest(".peekFull");
   pane.addEventListener("pointerdown", e => {
     if (!ctl.on || start) return;
     e.preventDefault(); pane.setPointerCapture(e.pointerId);
@@ -1053,7 +1081,10 @@ for (const pane of document.querySelectorAll(".peekPane")) {
     moved += Math.hypot(dx, dy);
     if (moved < 8 || hold === -1) return;   // small jitter still counts as a tap or a hold
     if (hold > 0) { clearTimeout(hold); hold = 0; }
-    if (rotated()) [dx, dy] = [dy, -dx];   // the pane is turned 90deg on a portrait phone
+    const q = (((window.portRot || 0) + (full() ? 1 : 0)) % 4 + 4) % 4;
+    if (q === 1) [dx, dy] = [dy, -dx];
+    else if (q === 2) [dx, dy] = [-dx, -dy];
+    else if (q === 3) [dx, dy] = [-dy, dx];
     const b = imageBox(pane), gain = 1 + Math.min(1.5, Math.hypot(dx, dy) / 12);   // faster swipes travel further
     ctl.x = Math.min(.999, Math.max(0, ctl.x + dx * gain / b.cw));
     ctl.y = Math.min(.999, Math.max(0, ctl.y + dy * gain / b.ch));
