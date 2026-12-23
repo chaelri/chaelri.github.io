@@ -248,7 +248,7 @@ func closeTeamsViaAppSwitcher(bounds: WindowBounds) {
     usleep(650_000)
 }
 
-func openTeamsViaSpotlight() {
+func openTeamsViaSpotlight(bounds: WindowBounds) {
     let script = """
     tell application "iPhone Mirroring" to activate
     delay 0.3
@@ -258,11 +258,28 @@ func openTeamsViaSpotlight() {
         end tell
         delay 0.8
         keystroke "Teams"
-        delay 0.6
+        delay 0.7
         key code 36
     end tell
     """
     _ = runAppleScript(script)
+    usleep(800_000)
+
+    // If Spotlight is still open showing "Teams — Open", click directly on the top hit or icon.
+    let spotPath = "\(outputDir)/spotlight.png"
+    guard captureWindow(bounds: bounds, to: spotPath) else { return }
+    let spotLines = recognizeText(imagePath: spotPath)
+    let joined = spotLines.map { $0.text.lowercased() }.joined(separator: " ")
+    if joined.contains("teams") && (joined.contains("open") || joined.contains("search in app")) {
+        if let hit = spotLines.first(where: { $0.y < 0.20 && $0.text.lowercased().contains("teams") }) {
+            clickInWindow(bounds: bounds, normX: hit.midX, normY: hit.midY)
+        } else if let iconLabel = spotLines.first(where: { $0.y >= 0.20 && $0.y <= 0.45 && $0.text.lowercased() == "teams" }) {
+            // Click slightly above the "Teams" label to tap its app icon
+            clickInWindow(bounds: bounds, normX: iconLabel.midX, normY: max(0.18, iconLabel.y - 0.05))
+        } else {
+            clickInWindow(bounds: bounds, normX: 0.35, normY: 0.14)
+        }
+    }
 }
 
 func isConnectingScreen(_ lines: [OCRLine]) -> Bool {
@@ -579,7 +596,7 @@ if isInTeams(lines) {
         note = "iPhone Mirroring is in Microsoft Teams, but the Chat tab was not found."
     }
 } else {
-    openTeamsViaSpotlight()
+    openTeamsViaSpotlight(bounds: winBounds)
     // Poll up to 10s for Teams to finish launching (or stop if it asks for a PIN/login).
     var reachedTeams = false
     for _ in 0..<10 {
