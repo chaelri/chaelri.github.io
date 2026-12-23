@@ -43,7 +43,7 @@ enum ReturnKey {
             var id = EventHotKeyID()
             GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
                               nil, MemoryLayout<EventHotKeyID>.size, nil, &id)
-            if id.id == FullKey.id { FullKey.action() } else { ReturnKey.action() }
+            if id.id == FullKey.id { FullKey.action() } else if id.id == TeamsKey.id { TeamsKey.action() } else { ReturnKey.action() }
             return noErr
         }, 1, &spec, nil, nil)
     }
@@ -58,6 +58,51 @@ enum FullKey {
         ReturnKey.install()
         RegisterEventHotKey(UInt32(kVK_ANSI_C), UInt32(cmdKey | optionKey), EventHotKeyID(signature: 0x49534C44, id: id),
                             GetApplicationEventTarget(), 0, &key)
+    }
+}
+
+// Option-Command-T from any app (or the notch icon): open Teams Chat in iPhone Mirroring, copy summary, show banner.
+enum TeamsKey {
+    static let id: UInt32 = 10
+    static var action: () -> Void = {}
+    static var key: EventHotKeyRef?
+    static var busy = false
+    static func register() {
+        ReturnKey.install()
+        RegisterEventHotKey(UInt32(kVK_ANSI_T), UInt32(cmdKey | optionKey), EventHotKeyID(signature: 0x49534C44, id: id),
+                            GetApplicationEventTarget(), 0, &key)
+    }
+    static func run() {
+        if busy { return }
+        busy = true
+        DispatchQueue.global(qos: .userInitiated).async {
+            defer { DispatchQueue.main.async { busy = false } }
+            let proc = Process()
+            proc.executableURL = URL(fileURLWithPath: "/bin/zsh")
+            proc.arguments = ["-c", "/Users/charliecayno/chaelri.github.io/tools/teams-mirror/run.sh"]
+            let pipe = Pipe()
+            proc.standardError = pipe
+            proc.standardOutput = Pipe()
+            do {
+                try proc.run()
+                proc.waitUntilExit()
+                if proc.terminationStatus != 0 {
+                    let data = pipe.fileHandleForReading.readDataToEndOfFile()
+                    let err = String(data: data, encoding: .utf8)?
+                        .trimmingCharacters(in: .whitespacesAndNewlines)
+                        .replacingOccurrences(of: "\"", with: "'") ?? "Failed"
+                    let note = Process()
+                    note.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+                    note.arguments = ["-e", "display notification \"\(err.prefix(160))\" with title \"Teams Mirror Error\""]
+                    try? note.run()
+                }
+            } catch {
+                let note = Process()
+                note.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+                note.arguments = ["-e", "display notification \"Could not launch teams-mirror\" with title \"Teams Mirror Error\""]
+                try? note.run()
+            }
+        }
     }
 }
 
@@ -5236,6 +5281,16 @@ struct CodingView: View {
                             }
                             .buttonStyle(.plain)
                             .help("Open Island (⌥⌘C)")
+                            Button { TeamsKey.action() } label: {
+                                Image(systemName: "bubble.left.and.text.bubble.right.fill")
+                                    .font(.system(size: 11, weight: .bold))
+                                    .foregroundStyle(.white)
+                                    .frame(width: 24, height: 22)
+                                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color(red: 98/255, green: 100/255, blue: 167/255)))
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .help("Open Teams Chat in iPhone Mirroring (⌥⌘T)")
                         }
                     }
                     .padding(.leading, 16)   // same margin as the right side, so the strip looks centred
@@ -5445,6 +5500,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         FullKey.action = { [weak self] in self?.toggleFullKey() }
         FullKey.register()
+        TeamsKey.action = { TeamsKey.run() }
+        TeamsKey.register()
         startRemote()
         Headless.shared.onAsk = { [weak self] ask in
             guard let self = self else { return }
