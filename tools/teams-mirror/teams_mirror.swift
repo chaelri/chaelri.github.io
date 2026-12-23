@@ -477,9 +477,21 @@ if copyEnabled {
 }
 
 if notifyEnabled {
-    let preview = parsed.items.prefix(3).map { $0.name }.joined(separator: ", ")
-    let notifMsg = preview.isEmpty ? "Teams Chat is open" : "Top: \(preview)"
-    _ = runAppleScript("display notification \"\(notifMsg)\" with title \"Teams Mirror\"")
+    let preview = parsed.items.prefix(3).map { item -> String in
+        item.time.isEmpty ? item.name : "\(item.name) (\(item.time))"
+    }.joined(separator: " · ")
+    let notifMsg = preview.isEmpty ? "Teams Chat is open (copied)" : preview
+    let repliesDir = NSHomeDirectory() + "/bling/replies"
+    try? FileManager.default.createDirectory(atPath: repliesDir, withIntermediateDirectories: true)
+    let payload: [String: Any] = [
+        "id": "teams-mirror",
+        "title": "TEAMS MIRROR",
+        "text": notifMsg,
+        "folder": ""
+    ]
+    if let jsonData = try? JSONSerialization.data(withJSONObject: payload, options: []) {
+        try? jsonData.write(to: URL(fileURLWithPath: "\(repliesDir)/teams-mirror.json"))
+    }
 }
 
 print(summary)

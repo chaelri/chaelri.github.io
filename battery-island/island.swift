@@ -72,6 +72,19 @@ enum TeamsKey {
         RegisterEventHotKey(UInt32(kVK_ANSI_T), UInt32(cmdKey | optionKey), EventHotKeyID(signature: 0x49534C44, id: id),
                             GetApplicationEventTarget(), 0, &key)
     }
+    static func postIslandNotice(title: String, text: String) {
+        let dir = NSHomeDirectory() + "/bling/replies"
+        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        let payload: [String: Any] = [
+            "id": "teams-mirror",
+            "title": title,
+            "text": text,
+            "folder": ""
+        ]
+        if let data = try? JSONSerialization.data(withJSONObject: payload, options: []) {
+            try? data.write(to: URL(fileURLWithPath: "\(dir)/teams-mirror.json"))
+        }
+    }
     static func run() {
         if busy { return }
         busy = true
@@ -89,18 +102,11 @@ enum TeamsKey {
                 if proc.terminationStatus != 0 {
                     let data = pipe.fileHandleForReading.readDataToEndOfFile()
                     let err = String(data: data, encoding: .utf8)?
-                        .trimmingCharacters(in: .whitespacesAndNewlines)
-                        .replacingOccurrences(of: "\"", with: "'") ?? "Failed"
-                    let note = Process()
-                    note.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-                    note.arguments = ["-e", "display notification \"\(err.prefix(160))\" with title \"Teams Mirror Error\""]
-                    try? note.run()
+                        .trimmingCharacters(in: .whitespacesAndNewlines) ?? "Failed"
+                    postIslandNotice(title: "TEAMS ERROR", text: String(err.prefix(180)))
                 }
             } catch {
-                let note = Process()
-                note.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-                note.arguments = ["-e", "display notification \"Could not launch teams-mirror\" with title \"Teams Mirror Error\""]
-                try? note.run()
+                postIslandNotice(title: "TEAMS ERROR", text: "Could not launch teams-mirror")
             }
         }
     }
@@ -7188,7 +7194,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if model.replies.count > 3, let i = model.replies.firstIndex(where: { $0.id != model.composing }) { model.replies.remove(at: i) }
             if reply.title.hasPrefix("MEETING") {
                 playReplySound(title: reply.title)
-            } else if !(reply.title.hasPrefix("CODEX") || reply.title.hasPrefix("GEMINI")) {
+            } else if !(reply.title.hasPrefix("CODEX") || reply.title.hasPrefix("GEMINI") || reply.title.hasPrefix("TEAMS")) {
                 readLive()
                 refreshHistory()
                 playReplySound(title: reply.title)
