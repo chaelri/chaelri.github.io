@@ -279,6 +279,8 @@ func isTodayTimestamp(_ time: String) -> Bool {
 func parseChatSummary(_ lines: [OCRLine]) -> (items: [ChatItem], badges: [String]) {
     let body = lines.filter { line in
         if line.y < 0.22 || line.y > 0.89 { return false }
+        // Stay strictly inside the iPhone screen bezel (exclude text bleeding behind the rounded edges)
+        if line.x < 0.06 || line.x > 0.94 || (line.x + line.w) > 0.97 { return false }
         let t = line.text.trimmingCharacters(in: .whitespaces)
         if t.isEmpty || t == "..." || t == "…" || t == "v" { return false }
         if isBlockedDialogText(t) { return false }
