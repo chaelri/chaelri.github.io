@@ -14,8 +14,8 @@ const BR_LOOT={
 const BR_GEAR=['armor','power','visor','boots'],BR_EMPTY=['#a89a86','#8e806d','#746756','#5b5043','#433a30']; // empty slot: dull stone, so the cream icon still reads
 /* each pickup introduces itself: what it just did, in plain words */
 const brFx=(k,t)=>k==='armor'?'blocks the next '+BR_LOOT.armor.v[t]+' damage':k==='power'?'you hit '+Math.round((BR_LOOT.power.v[t]-1)*100)+'% harder':k==='visor'?'see into bushes from farther':k==='boots'?'you run '+Math.round((BR_LOOT.boots.v[t]-1)*100)+'% faster':k==='medkit'?'health back':'ultimate charged 40%';
-function brPick(k,t){const el=$('brPick'),lv=BR_GEAR.includes(k);
-  el.innerHTML=`${brGem(brCols(k,t),BR_LOOT[k].i)}<span><b>${BR_LOOT[k].name}${lv?' '+'I'.repeat(t):''}</b>${brFx(k,t)}</span>`;
+function brPick(k,t,say){const el=$('brPick'),lv=BR_GEAR.includes(k);
+  el.innerHTML=`${brGem(brCols(k,t),BR_LOOT[k].i)}<span><b>${BR_LOOT[k].name}${lv?' '+'I'.repeat(t):''}</b>${say||brFx(k,t)}</span>`;
   el.getAnimations().forEach(a=>a.cancel());el.animate([{opacity:0,translate:'0 8px'},{opacity:1,translate:'0 0',offset:.08},{opacity:1,translate:'0 0',offset:.85},{opacity:0,translate:'0 0'}],{duration:2200})}
 /* gem facet colours, light to dark: the same five steps the skill buttons use */
 const BR_TIER=[['#f4ead6','#d8c9ab','#a8967a','#7d6b54','#51432f'],['#d9ffe9','#9af0c2','#4fd08f','#1f9a5e','#0f5c38'],['#dff3ff','#a3dcff','#4fb8f5','#1d7ec2','#0d4a7a'],['#f3e2ff','#d7b0ff','#b07af2','#7f3fd0','#4c1f8a']];
@@ -56,7 +56,7 @@ function brDrop(kind,tier,x,z,pop=false){
 function brTake(o){scene.remove(o.g);o.gem.material.dispose();o.gone=true}
 function brGive(u,o){ // -> picked up?
   const k=o.kind,t=o.tier,me=u.isMe;
-  if(k==='medkit'){if(u.hp>=u.max)return false;const n=Math.min(Math.round(u.max*.4),Math.ceil(u.max-u.hp));if(me){healPlayer(n);brPick(k,t)}else{u.hp+=n;if(u.shown)popNum(u.x,3,u.z,'+'+n,'heal')}return true}
+  if(k==='medkit'){if(u.hp>=u.max&&!me)return false;/* you can take it at full health, so no hurt rival gets it */const n=Math.min(Math.round(u.max*.4),Math.ceil(u.max-u.hp));if(me){if(n>0)healPlayer(n);brPick(k,t,n>0?'':'taken, no rival can use it')}else{u.hp+=n;if(u.shown)popNum(u.x,3,u.z,'+'+n,'heal')}return true}
   if(k==='ult'){if(u.ult>=1)return false;if(me){P.charge=Math.min(1,P.charge+.4);brPick(k,t);sfx('levelUp')}else u.ult=Math.min(1,u.ult+.4);return true}
   if(k==='armor'){const v=BR_LOOT.armor.v[t];if(t<u.gear.armor&&u.guard>=v||t===u.gear.armor&&u.guard>=v)return false;u.gear.armor=Math.max(u.gear.armor,t);if(me){P.guard=Math.max(P.guard||0,v);renderHp()}else u.guard=Math.max(u.guard,v)}
   else{if(t<=u.gear[k])return false;u.gear[k]=t}
