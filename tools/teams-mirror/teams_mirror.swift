@@ -220,9 +220,19 @@ func closeTeamsViaAppSwitcher(bounds: WindowBounds) {
     end tell
     """
     _ = runAppleScript(script)
-    usleep(850_000)
-    // Swipe up on the center (current) Teams card to force-close it
-    swipeUpInWindow(bounds: bounds, normX: 0.50, fromY: 0.58, toY: 0.10)
+    usleep(900_000)
+
+    // Capture the App Switcher and locate the exact "Teams" label so we never close another app.
+    let switcherPath = "\(outputDir)/switcher.png"
+    guard captureWindow(bounds: bounds, to: switcherPath) else { return }
+    let switcherLines = recognizeText(imagePath: switcherPath)
+    guard let teamsLabel = switcherLines.first(where: {
+        $0.y >= 0.08 && $0.y <= 0.30 && $0.text.lowercased().contains("teams")
+    }) else {
+        return
+    }
+    let cardX = max(0.18, min(0.86, teamsLabel.midX))
+    swipeUpInWindow(bounds: bounds, normX: cardX, fromY: 0.62, toY: 0.10)
     usleep(450_000)
 }
 
