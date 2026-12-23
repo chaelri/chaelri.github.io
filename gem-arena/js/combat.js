@@ -13,7 +13,10 @@ function flinch(e){if(e.elite||STURDY[e.type]||e.state==='spawn'||e.state==='dea
   if(e.slamRing){scene.remove(e.slamRing);e.slamRing=null}if(e.line){scene.remove(e.line);e.line=null}if(e.tele){scene.remove(e.tele.g);e.tele=null}e.rain=null}
 function hitEnemy(e,base,o){ // o:{x,z,kb,el,bonus,kind}
   if(e===G.boss&&G.bossIntro?.lair)return;
-  const m=mult(o.el,e.el),cr=o.crit||o.kind!=='nova'&&Math.random()<U.crit*.1,sk=o.basic?1:SKM(),dmg=Math.max(1,Math.round(base*ATKM()*sk*(1+.2*U.dmg)*m*(o.bonus||1)*(typeof solMarkMult==='function'?solMarkMult(e):1)*(cr?2+.25*U.critd+(o.crit?.3*Math.max(0,U.leap-1):0):1)*(e.elite&&m<=1?.5:1)*(P.buff&&P.buff.type==='power'?1.5:1)*(G.mode==='story'&&G.stage&&G.stage.pdm||1)*(KAEL&&o.basic?KAEL_BASIC:1)*(KAEL&&!o.basic&&!AUTO_HIT&&o.kind!=='nova'&&!KA.ult?KAEL_SKILL:1)));
+  const m=mult(o.el,e.el),cr=o.crit||o.kind!=='nova'&&Math.random()<U.crit*.1,sk=o.basic?1:SKM();
+  let dmg=Math.max(1,Math.round(base*ATKM()*sk*(1+.2*U.dmg)*m*(o.bonus||1)*(typeof solMarkMult==='function'?solMarkMult(e):1)*(cr?2+.25*U.critd+(o.crit?.3*Math.max(0,U.leap-1):0):1)*(e.elite&&m<=1?.5:1)*(P.buff&&P.buff.type==='power'?1.5:1)*(G.mode==='story'&&G.stage&&G.stage.pdm||1)*(KAEL&&o.basic?KAEL_BASIC:1)*(KAEL&&!o.basic&&!AUTO_HIT&&o.kind!=='nova'&&!KA.ult?KAEL_SKILL:1)));
+  if(e.isBot&&e.guard>0){const used=Math.min(e.guard,dmg);e.guard-=used;dmg-=used;if(dmg<=0){popNum(e.x,e.T.size*1.3+.7,e.z,'shield','dot','#6fd8ff');e.flash.value=.6;sfx('freeze');return}}
+  if(e.isBot&&G.mode==='royale'){e._killerName='You';if(typeof royaleRipple==='function')royaleRipple(e.x,e.z,'fight',3.4)}
   e.hp-=dmg;G.dmg+=dmg;ultGain(o);flinch(e);
   if(e===G.boss)$('bossBar').animate([{transform:'translateX(-5px)'},{transform:'translateX(5px)'},{transform:'none'}],{duration:180});e.flash.value=1;e.ghostWait=.35;e.shakeT=.25;e.pop=1;
   const dx=e.x-o.x,dz=e.z-o.z,L=Math.hypot(dx,dz)||1,k=o.kb/e.T.size*(e.frozen>0?.3:1)*(e.state==='wind'||e.state==='dash'?.12:1); /* poise: once it commits, hits do not push it off its attack */e.kx+=dx/L*k;e.kz+=dz/L*k;
@@ -225,6 +228,7 @@ function hurtPlayer(dmg,fx_,fz,el,noStatus){
   $('hpBar').animate([{transform:'translateX(0)'},{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'translateX(-4px)'},{transform:'translateX(3px)'},{transform:'translateX(0)'}],{duration:320});
   $('hpFill').animate([{filter:'brightness(3)'},{filter:'brightness(1)'}],{duration:260});
   $('vig').animate([{opacity:.9},{opacity:0}],{duration:520,easing:'ease-out'});
+  if(P.hp<=0&&G.mode==='royale'&&typeof royaleEliminatePlayer==='function'){royaleEliminatePlayer('a rival');return}
   if(P.hp<=0&&TEAM.enabled){TEAM.members[TEAM.active].hp=0;const next=Object.keys(TEAM.members).find(k=>k!==TEAM.active&&TEAM.members[k].hp>0);if(next){teamSwitch(next,true);P.inv=1.2;toast('teammate <b>steps in</b>');return}}
   if(P.hp<=0){P.alive=false;P.deadT=0;sfx('die');setTimeout(()=>{if(G.mode==='story'){storyLose();return}let best={wave:0,kills:0};try{best=JSON.parse(localStorage.getItem('gemArenaBest')||'{"wave":0,"kills":0}')}catch(er){}
     const nb=G.wave>best.wave||(G.wave===best.wave&&G.kills>best.kills);if(nb){best={wave:G.wave,kills:G.kills};try{localStorage.setItem('gemArenaBest',JSON.stringify(best))}catch(er){}}const gain=runEnded({wave:G.wave,kills:G.kills});

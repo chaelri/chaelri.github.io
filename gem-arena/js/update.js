@@ -4,6 +4,7 @@ let BOWARM=null;
 const keys=new Set();
 addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.key==='Meta'||e.key==='Control'){keys.clear();return}if(e.target.closest&&e.target.closest('textarea'))return;audio();if($('settings').style.display==='grid'){if(e.code==='Escape')closeSettings();return}if(G.title){if(G.pick){pickKey(e);return}SCR.key(e);return}if(e.code==='Tab'){e.preventDefault();toggleMe();return}if($('me').classList.contains('on')){if(e.code==='Escape')closeMe();return}if(!P.alive&&e.code==='Escape'&&$('over').style.display==='grid'){toLobby();return}if(e.code==='Escape'||e.code==='KeyP'){togglePause();return}if($('pause').style.display==='grid')return;if(G.paused&&$('lvl').style.display==='grid'){const i=['Digit1','Digit2','Digit3'].indexOf(e.code);if(i>=0){const b=$('cards').children[i];if(b)choose(b.dataset.u)}return}keys.add(e.code);
   
+  if(e.code==='KeyB'&&G.mode==='royale'&&typeof BR!=='undefined'&&!e.repeat){BR.autoPlay=!BR.autoPlay;royaleUpdateHud();toast(BR.autoPlay?'bot auto-pilot <b>on</b>':'manual control <b>on</b>');return}
   if(solActive()&&(e.code==='KeyQ'||e.code==='KeyE'||e.code==='KeyR')){
     if(!e.repeat)supportCast(e.code==='KeyR'?'aegis':'flag');
     return;
@@ -48,33 +49,34 @@ function tgtMark(dt){bossOutlineTick(TM.t);const e=P.lock||(P.tgt&&(enemies.incl
     const sx=(v.x+1)/2*R.width+R.left,sy=(1-v.y)/2*R.height+R.top,d=Math.hypot(sx-es.x,sy-es.y),lim=Math.max(44,e.T.size*(e.T.boss?42:36)*(24/camera.position.distanceTo(camT)));
     if(d<lim&&d<bd){bd=d;b=e}}
   if(b){P.lock=P.lock===b?null:b;if(P.lock){sfx('swing');ringFx(b.x,b.z,0xff3b5c,.3,b.T.r*1.6+.6,.35,.7)}}else P.lock=null})}
-function step(dt,t,raw=dt){teamTick(dt,raw);if(G.demo)demoTick(dt);if(KAEL)kaelTick(dt,raw);else if(KA.lanes.length||KA.cracks.length)kaelFx(raw);if(ACAD.on)academyColl();if(G.mode==='story'){G.pendingLv=0;document.body.classList.add('nolv')}else if(!LAB)document.body.classList.remove('nolv');
+function step(dt,t,raw=dt){teamTick(dt,raw);if(G.demo)demoTick(dt);if(KAEL)kaelTick(dt,raw);else if(KA.lanes.length||KA.cracks.length)kaelFx(raw);if(ACAD.on)academyColl();if(G.mode==='story'||G.mode==='royale'){G.pendingLv=0;document.body.classList.add('nolv')}else if(!LAB)document.body.classList.remove('nolv');
   if(P.alive&&!G.demo)G.time+=raw;if(G.mode==='story')storyTick();
-  // waves (Charlie picked banner + count): each wave spawns a set number of monsters, clearing them starts the next; every 4th wave is the titan alone
-  if(P.alive&&!G.demo&&!G.boss&&G.wl<=0&&!G.title&&!(NAV&&NAV.hold)){G.wnext=(G.wnext??.5)-raw;if(G.wnext<=0){G.wnext=null;G.mode==='story'?storyNext():startWave(G.wave+1)}}
-  if(G.wGo){const w=G.wGo;G.wGo=0;placeRocks();if(G.mode==='story')storyGo();else if(w%10===0)spawnBoss();
+  /* waves (skipped in royale mode, which uses shrinking zone + rival heroes) */
+  if(G.mode!=='royale'&&P.alive&&!G.demo&&!G.boss&&G.wl<=0&&!G.title&&!(NAV&&NAV.hold)){G.wnext=(G.wnext??.5)-raw;if(G.wnext<=0){G.wnext=null;G.mode==='story'?storyNext():startWave(G.wave+1)}}
+  if(G.mode!=='royale'&&G.wGo){const w=G.wGo;G.wGo=0;placeRocks();if(G.mode==='story')storyGo();else if(w%10===0)spawnBoss();
     else if(w%3===0){if(Math.random()<.5){G.event={type:'gold',t:20};toast('gold <b>rush</b>');sfx('levelUp')}
       else{toast('swarm <b>wave</b>');sfx('roar');for(let i=0;i<12&&G.wsp<G.wq;i++){const a=i/12*Math.PI*2;spawnEnemy('shard',clamp(P.x+Math.cos(a)*12,-ARENA+1,ARENA-1),clamp(P.z+Math.sin(a)*12,-ARENA+1,ARENA-1),undefined,{mini:true});waveTag()}}}
     else sfx('wave')}
   if(G.event){G.event.t-=dt;if(G.event.t<=0)G.event=null}
-  if(P.alive&&!G.demo){G.spawnT-=dt;if(G.spawnT<=0){G.spawnT=APP?Math.max(.22,.4-G.wave*.01):Math.max(.3,.8-G.wave*.02);const cap=G.mode==='story'||G.boss||G.wsp>=G.wq?0:Math.min(APP?8+G.wave:5+Math.floor(G.wave/3),APP?18:10,enemies.length+G.wq-G.wsp); // boss fight: nothing else spawns // fewer, tankier enemies mid/late
-    let n=enemies.length<cap?(APP?Math.min(2,cap-enemies.length):1+(Math.random()<.5?1:0)):0;// story never trickles: storyPlace puts down each section's authored monsters
+  if(G.mode!=='royale'&&P.alive&&!G.demo){G.spawnT-=dt;if(G.spawnT<=0){G.spawnT=APP?Math.max(.22,.4-G.wave*.01):Math.max(.3,.8-G.wave*.02);const cap=G.mode==='story'||G.boss||G.wsp>=G.wq?0:Math.min(APP?8+G.wave:5+Math.floor(G.wave/3),APP?18:10,enemies.length+G.wq-G.wsp);
+    let n=enemies.length<cap?(APP?Math.min(2,cap-enemies.length):1+(Math.random()<.5?1:0)):0;
     for(let i=0;i<n;i++){let x=0,z=0;for(let k=0;k<12;k++){if(APP){const q=rnd(0,6.28),d=rnd(14,22);x=clamp(P.x+Math.sin(q)*d,-ARENA+2,ARENA-2);z=clamp(P.z+Math.cos(q)*d,-ARENA+2,ARENA-2)}else{x=rnd(-1,1)*(ARENA-2);z=rnd(-1,1)*(ARENA-2)}if(Math.hypot(x-P.x,z-P.z)>8)break}
       const r=Math.random(),ty=G.wave>=2&&r<.1+G.wave*.025?'golem':G.wave>=2&&r<.28?'spitter':G.wave>=3&&r<.38?'ram':G.wave>=3&&r<.46?'mage':G.wave>=4&&r<.56?'caster':r<.66?'bouncer':'shard';
-      const fast=(ty==='shard'||ty==='bouncer')&&G.wave>=2&&Math.random()<Math.min(.22,.06+.02*G.wave); // darts: fast, fragile, white-hot
+      const fast=(ty==='shard'||ty==='bouncer')&&G.wave>=2&&Math.random()<Math.min(.22,.06+.02*G.wave);
       if(fast&&G.wave>=5&&Math.random()<.2){const el=ELS[Math.floor(Math.random()*3)];for(let j=0;j<3&&G.wsp<G.wq;j++){spawnEnemy('shard',clamp(x+rnd(-1.5,1.5),-ARENA+2,ARENA-2),clamp(z+rnd(-1.5,1.5),-ARENA+2,ARENA-2),el,{fast:true});waveTag()}}
       else{spawnEnemy(ty,x,z,undefined,{fast});waveTag()}}}}
 
-  // ---- player movement ----
+  /* ---- player movement ---- */
   let ix=0,iz=0;
   if(P.alive&&!(P.stormT>1.2||(G.starCine&&G.starCine.t<1.25))){ix=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)+joy.x;iz=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0)+joy.y}
+  if(G.mode==='royale'&&typeof royalePlayerBotInput==='function'&&Math.hypot(ix,iz)<.05){const bi=royalePlayerBotInput(dt);if(bi){ix=bi.ix;iz=bi.iz}}
   const il=Math.hypot(ix,iz);if(il>1){ix/=il;iz/=il}
   const s=Math.sin(YAW),c=Math.cos(YAW),SP=moveSP(),k=1-Math.exp(-14*raw);
   P.vx+=((ix*c-iz*s)*SP-P.vx)*k;P.vz+=((-ix*s-iz*c)*SP-P.vz)*k;
   P.kx*=Math.exp(-9*raw);P.kz*=Math.exp(-9*raw);
   let mx=P.vx+P.kx,mz=P.vz+P.kz;if(P.roll>0){mx=P.rdx*(P.rsp||12);mz=P.rdz*(P.rsp||12)}if(P.whirlT>0){mx*=.75;mz*=.75}if(P.dashT>0){const go=P.dashT<=.28?24:0;mx=P.ddx*go;mz=P.ddz*go}if(P.xT>0){const xa=.7-P.xT;const v2=xa<.45?6.5:0;mx=P.xdx*v2;mz=P.xdz*v2}if(P.mv&&P.mv.k==='kpoke'){if(Math.hypot(mx,mz)>.5){if(P.mv.t>.2)P.mv=null /* stick held: the thrust cancels into running once it has landed */}else{mx=P.mv.vx;mz=P.mv.vz}}else if(P.mv&&P.mv.k!=='triplex'){mx=P.mv.vx;mz=P.mv.vz}  /* triple x: you keep moving (Charlie 2026-12-02) */
   P.lockT=Math.max(0,(P.lockT||0)-raw);if(heroLocked()){P.vx=P.vz=P.kx=P.kz=0;if(!(P.mv&&P.mv.k==='kstab'&&!(SS.end))){mx=mz=0}} /* rooted for the ultimate and for a stage's last hit */
-  P.x=clamp(P.x+mx*raw,-ARENA+.6,ARENA-.6);P.z=clamp(P.z+mz*raw,-ARENA+.6,ARENA-.6);if(NAV)navClamp(P,.6);
+  P.x=clamp(P.x+mx*raw,-ARENA+.6,ARENA-.6);P.z=clamp(P.z+mz*raw,-ARENA+.6,ARENA-.6);if(NAV)navClamp(P,.6);if(G.mode==='royale'&&typeof royaleCollide==='function')royaleCollide(P,.55);
   if(P.roll<=0&&P.dashT<=0)for(const e of enemies){if(e.state==='spawn')continue;const dx=P.x-e.x,dz=P.z-e.z,d=Math.hypot(dx,dz),m=e.T.r+.5;if(d<m&&d>1e-4){P.x=e.x+dx/d*m;P.z=e.z+dz/d*m}}
   for(const r of rocks){const dx=P.x-r.x,dz=P.z-r.z,d=Math.hypot(dx,dz),m=r.T.r+.5;if(d<m&&d>1e-4){P.x=r.x+dx/d*m;P.z=r.z+dz/d*m}}
   if(NAV?.lair)navClamp(P,.6);
@@ -98,11 +100,11 @@ function step(dt,t,raw=dt){teamTick(dt,raw);if(G.demo)demoTick(dt);if(KAEL)kaelT
   lowHealth(dt,raw);
 
   // ---- auto target + element + attack (no pull toward the target) ----
-  const W=WEAP[P.weapon],RNG=solActive()?2.8:rangeOf();let best=null,bd=1e9;
-  for(const e of enemies){if(e.state==='spawn')continue;const d=Math.hypot(e.x-P.x,e.z-P.z)-e.T.r;if(d<RNG&&d<bd){bd=d;best=e}}
-  {let mg=null,md=1e9;for(const e of enemies){if(!e.T.mage||e.state==='spawn')continue;const d=Math.hypot(e.x-P.x,e.z-P.z)-e.T.r;if(d<RNG&&d<md){md=d;mg=e}}if(mg)best=mg}
+  const W=WEAP[P.weapon],RNG=(solActive()?2.8*(typeof royaleRangeBonus==='function'?royaleRangeBonus():1):rangeOf());let best=null,bd=1e9;
+  for(const e of enemies){if(e.state==='spawn'||e.state==='dead')continue;if(G.mode==='royale'&&typeof royaleInVision==='function'&&!royaleInVision(e.x,e.z))continue;const d=Math.hypot(e.x-P.x,e.z-P.z)-e.T.r;if(d<RNG&&d<bd){bd=d;best=e}}
+  {let mg=null,md=1e9;for(const e of enemies){if(!e.T.mage||e.state==='spawn'||e.state==='dead')continue;if(G.mode==='royale'&&typeof royaleInVision==='function'&&!royaleInVision(e.x,e.z))continue;const d=Math.hypot(e.x-P.x,e.z-P.z)-e.T.r;if(d<RNG&&d<md){md=d;mg=e}}if(mg)best=mg}
   {if(best)bd=Math.hypot(best.x-P.x,best.z-P.z)-best.T.r;for(const r of rocks){if(r.state==='dead')continue;const d=Math.hypot(r.x-P.x,r.z-P.z)-r.T.r;if(d<RNG&&d<bd){bd=d;best=r}}} /* gem rocks compete by distance: the nearest thing gets hit, enemy or rock */
-  if(P.lock&&(P.lock.state==='dead'||!(enemies.includes(P.lock)||rocks.includes(P.lock))))P.lock=null;
+  if(P.lock&&(P.lock.state==='dead'||!(enemies.includes(P.lock)||rocks.includes(P.lock))||(G.mode==='royale'&&typeof royaleInVision==='function'&&!royaleInVision(P.lock.x,P.lock.z))))P.lock=null;
   if(P.lock&&P.lock.state!=='spawn'&&Math.hypot(P.lock.x-P.x,P.lock.z-P.z)-P.lock.T.r<RNG)best=P.lock;
   P.tgt=best;tgtMark(dt);P.cd-=dt*solHaste()*(1+.15*U.speed)*(P.buff&&P.buff.type==='haste'?1.4:1);
   if(false)applyEl(counterOf(best.el));
@@ -205,6 +207,7 @@ function step(dt,t,raw=dt){teamTick(dt,raw);if(G.demo)demoTick(dt);if(KAEL)kaelT
 
   // ---- enemies ----
   for(const e of [...enemies]){
+    if(e.isBot)continue;
     if(e===G.boss&&G.bossIntro?.lair){mossTitanReveal(e,G.bossIntro);continue}
     e.t+=dt;e.ph+=dt;const T=e.T,dx=P.x-e.x,dz=P.z-e.z,d=Math.hypot(dx,dz);
     if(e.state==='spawn'){const k2=easeOut(clamp(e.t/.7));e.g.position.y=-1.6+1.6*k2;if(e.t>=.7){e.state='chase';e.t=0}}
@@ -294,6 +297,7 @@ function step(dt,t,raw=dt){teamTick(dt,raw);if(G.demo)demoTick(dt);if(KAEL)kaelT
   for(const a of [...arrows]){a.t+=dt;if(a.tcrit){ember(a.m.position.x,a.m.position.y,a.m.position.z);if(Math.random()<.6)ember(a.m.position.x,a.m.position.y,a.m.position.z)}
     if(a.tgt&&a.tgt.state!=='dead'){const want=Math.atan2(a.tgt.x-a.x,a.tgt.z-a.z),cur=Math.atan2(a.vx,a.vz),nh=angLerp(cur,want,clamp(7*dt/Math.max(angDiff(cur,want),1e-3)));a.vx=Math.sin(nh)*26;a.vz=Math.cos(nh)*26}
     const px=a.x,pz=a.z;a.x+=a.vx*dt;a.z+=a.vz*dt;let hitE=null;
+    if(G.mode==='royale'&&typeof royalePointInWall==='function'&&royalePointInWall(a.x,a.z,.12)){ringFx(a.x,a.z,EL[a.el].hex,.15,.8,.2,.7);scene.remove(a.m);arrows=arrows.filter(o=>o!==a);continue}
     for(const e of [...enemies,...rocks]){if(e.state==='spawn'||a.hit.has(e))continue;const sx=a.x-px,sz=a.z-pz,L2=sx*sx+sz*sz||1,u=clamp(((e.x-px)*sx+(e.z-pz)*sz)/L2),cx=px+sx*u,cz=pz+sz*u;
       if(Math.hypot(e.x-cx,e.z-cz)<e.T.r+(a.big?.8:.15)){hitE=e;break}}
     a.m.position.set(a.x,1,a.z);a.m.rotation.y=Math.atan2(a.vx,a.vz);if(Math.random()<(arrows.length>12?.35:.8))trail(a.x-a.vx*.012,1,a.z-a.vz*.012,a.el);
@@ -329,7 +333,7 @@ function step(dt,t,raw=dt){teamTick(dt,raw);if(G.demo)demoTick(dt);if(KAEL)kaelT
       for(const r of [...rocks])if(r.state!=='dead'&&Math.hypot(r.x-f.x,r.z-f.z)<(f.r||1.4)+r.T.r)hitRock(r,f.dmg||28)}}
   // ---- enemy projectiles ----
   for(const p of [...eproj]){p.t+=dt;p.x+=p.vx*dt;p.z+=p.vz*dt;p.m.position.set(p.x,p.y,p.z);p.m.rotation.x+=dt*8;p.m.rotation.y+=dt*6;
-    let gone=p.t>4||Math.abs(p.x)>ARENA+1||Math.abs(p.z)>ARENA+1;
+    let gone=p.t>4||Math.abs(p.x)>ARENA+1||Math.abs(p.z)>ARENA+1||(G.mode==='royale'&&typeof royalePointInWall==='function'&&royalePointInWall(p.x,p.z,.12));
     if(!gone)for(const r of rocks)if(Math.hypot(p.x-r.x,p.z-r.z)<r.T.r){gone=true;ringFx(p.x,p.z,0xd8cbff,.2,.8,.2,.6);r.shakeT=.12;break}
     if(!gone&&P.alive&&P.roll<=0&&Math.hypot(P.x-p.x,P.z-p.z)<.75){hurtPlayer(p.dmg,p.x-p.vx*.1,p.z-p.vz*.1,p.el);gone=true;ringFx(p.x,p.z,EL[p.el].hex,.2,1,.2,.8)}
     if(gone){scene.remove(p.m);eproj=eproj.filter(o=>o!==p)}}
@@ -350,6 +354,7 @@ function step(dt,t,raw=dt){teamTick(dt,raw);if(G.demo)demoTick(dt);if(KAEL)kaelT
   for(const o of [...xpOrbs]){o.t+=dt;if(o.t<.35){o.vy-=14*dt;o.x+=o.vx*dt;o.z+=o.vz*dt;o.y=Math.max(.3,o.y+o.vy*dt)}else if(APP&&!o.pull&&!(o.pull=Math.hypot(P.x-o.x,P.z-o.z)<2.8+1.2*U.magnet)){o.y=.45+Math.sin(o.t*4)*.08}else{if(APP)o.t=Math.min(o.t,1.2);const dx=P.x-o.x,dz=P.z-o.z,d=Math.hypot(dx,dz)||1,sp=Math.min(d,(8+o.t*20)*dt);o.x+=dx/d*sp;o.z+=dz/d*sp;o.y+=(1.2-o.y)*Math.min(1,dt*6);
       if(d<.6&&P.alive){scene.remove(o.m);xpOrbs=xpOrbs.filter(q=>q!==o);gainXp(o.v||1);trail(P.x,1.4,P.z,'fire',.25,.9);if(APP)xpPing();else tone({f:1200+rnd(0,400),dur:.08,vol:.05});continue}}
     o.m.position.set(o.x,o.y,o.z);o.m.rotation.y+=dt*6}
+  if(G.mode==='royale'&&typeof royaleTick==='function')royaleTick(dt,raw);
   if(P.buff){P.buff.t-=dt;if(P.buff.t<=0)P.buff=null}
   buffRing.visible=!!P.buff;if(P.buff){buffRing.material.color.setHex(BUFFS[P.buff.type][2]);buffRing.rotation.z+=dt*2;buffRing.material.opacity=P.buff.t<2&&Math.sin(t*20)>0?.2:.8}
   bubble.visible=P.shield>0;if(P.shield>0){bubble.rotation.y+=dt*.8;const pu=1+.03*Math.sin(t*4),a=P.shield>1?1:.6;bubble.scale.setScalar(pu);SHU.uA.value=a;shEdge.material.opacity=.9*a;shRing.material.opacity=(.55+.2*Math.sin(t*4))*a;shRing.rotation.z=-bubble.rotation.y}SHU.uF.value=Math.max(0,SHU.uF.value-dt*3);

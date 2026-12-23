@@ -177,13 +177,24 @@ function teamTick(dt,raw){
   solTick(dt,raw);
   teamRender();
 }
-function teamShield(){return TEAM.enabled?TEAM.members[TEAM.active].guard:0}
+function teamShield(){return TEAM.enabled?TEAM.members[TEAM.active].guard:(P.guard||0)}
 function teamAbsorb(dmg){
+  if(!TEAM.enabled){
+    const used=Math.min(P.guard||0,dmg);
+    if(used){P.guard-=used;renderHp()}
+    return dmg-used;
+  }
   const member=TEAM.members[TEAM.active],used=Math.min(teamShield(),dmg);
   if(used){member.guard-=used;renderHp()}
   return dmg-used;
 }
 function teamBegin(k){
+  if(G.mode==='royale'){
+    TEAM.enabled=false;TEAM.pending=null;TEAM.swapCD=TEAM.swapAnim=0;
+    swapClear();hero.g.scale.setScalar(1);wrClear();clearSnares();solReset();
+    if(typeof royaleBegin==='function')royaleBegin();
+    return;
+  }
   TEAM.enabled=G.mode==='story'||G.mode==='survival';
   swapClear();hero.g.scale.setScalar(1);
   TEAM.active=k;TEAM.slots={sword:KAEL_SKILLS.slice(),bow:['snipe','snare'],support:['flag','aegis']};TEAM.pending=null;TEAM.swapCD=TEAM.swapAnim=0;
@@ -204,9 +215,11 @@ reset=function(quiet){
   const k=TEAM.active;
   teamReset.apply(this,arguments);
   if(quiet){
-    swapClear();TEAM.enabled=false;TEAM.pending=null;
+    swapClear();TEAM.enabled=false;TEAM.pending=null;P.guard=0;
     for(const m of Object.values(TEAM.members))m.guard=0;
-    solReset();renderHp();
+    solReset();if(typeof royaleSet==='function')royaleSet(false);renderHp();
+  }else if(G.mode==='royale'&&!teamStarting){
+    if(typeof royaleBegin==='function')royaleBegin();
   }else if(TEAM.enabled&&!teamStarting)teamBegin(k);
 };
 const teamStart=startGame;

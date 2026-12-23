@@ -8,8 +8,8 @@ function reset(quiet){
   for(const a of arrows)scene.remove(a.m);for(const f of fx){scene.remove(f.m);if(f.kind==='solPlus')f.mat.dispose()}for(const s of shards)scene.remove(s.m);bclear();for(const d of drops)scene.remove(d.m);for(const n of nums)n.el.remove();for(const p of eproj)scene.remove(p.m);for(const h of hazards)if(h.m)scene.remove(h.m);for(const f of falls)scene.remove(f.m);for(const o of xpOrbs)scene.remove(o.m);xpOrbs=[];
   storms=[];enemies=[];arrows=[];fx=[];shards=[];nums=[];drops=[];eproj=[];hazards=[];falls=[];for(const k in U)U[k]=0;for(const m of orbitM)scene.remove(m);orbitM=[];for(const t2 of turrets)scene.remove(t2.m);turrets=[];Object.assign(SKT,{bolt:1,pulse:2,meteor:3,turret:2,oa:0});
   Object.assign(P,{qk:null,lock:null,x:0,z:0,vx:0,vz:0,kx:0,kz:0,hp:100,inv:0,hurtT:0,alive:true,deadT:0,cd:.4,atkT:-1,tgt:null,roll:0,rollCD:0,burn:0,chill:0,combo:0,comboT:0,max:100,lv:1,xp:0,need:7,charge:0,swings:0,spinT:0,novaT:0,rollMax:.95,stormT:0,stormN:0,stormAcc:0,slots:[],acd:{},acdMax:{},dashT:0,whirlT:0,quakeT:0,dHit:new Set(),buff:null,shield:0,xT:0,mv:null});renderActs();
-  Object.assign(G,{runId:Date.now(),waveT:0,wq:waveQuota(1),wl:waveQuota(1),wsp:0,wnext:null,wGo:0,time:0,kills:0,wave:1,spawnT:.6,best:0,paused:false,lvOpen:0,pendingLv:0,boss:null,bossIntro:null,dmg:0,slowmo:0,title:false,event:null,demo:false,noAttack:false});applyEvolve(1,true);$('pause').style.display='none';hpGhost=100;$('boss').style.display='none';$('lvl').style.display='none';renderXp();hero.play('idle');$('over').style.display='none';renderHp();showCombo();placeRocks(!G.keepRocks);G.keepRocks=false;if(quiet)return;toast('wave <b>1</b>');sfx('wave');
-  if(G.mode!=='story')ELS.forEach((el,i)=>{const a=i/3*Math.PI*2+.5;spawnEnemy('shard',Math.cos(a)*11,Math.sin(a)*11,el)});
+  Object.assign(G,{runId:Date.now(),waveT:0,wq:waveQuota(1),wl:waveQuota(1),wsp:0,wnext:null,wGo:0,time:0,kills:0,wave:1,spawnT:.6,best:0,paused:false,lvOpen:0,pendingLv:0,boss:null,bossIntro:null,dmg:0,slowmo:0,title:false,event:null,demo:false,noAttack:false});applyEvolve(1,true);$('pause').style.display='none';hpGhost=100;$('boss').style.display='none';$('lvl').style.display='none';renderXp();hero.play('idle');$('over').style.display='none';renderHp();showCombo();if(G.mode!=='royale')placeRocks(!G.keepRocks);G.keepRocks=false;if(quiet)return;if(G.mode!=='royale'){toast('wave <b>1</b>');sfx('wave')}
+  if(G.mode!=='story'&&G.mode!=='royale')ELS.forEach((el,i)=>{const a=i/3*Math.PI*2+.5;spawnEnemy('shard',Math.cos(a)*11,Math.sin(a)*11,el)});
 }
 $('again').onclick=()=>reset();
 // hero pick poses. swordsman: draws the sword off his back, carves an X at the screen, sheathes it again. archer: side-on, nocks an arrow, pulls the string to the cheek, looses it
@@ -106,7 +106,7 @@ function menuHero(){G.tCls=G.cls;battleWarden.show(G.cls==='support');hero.setPa
 /* the state half of the old showTitle: no run, menus up, the hero idles in the arena */
 function enterMenus(){
   ENV.setMossGround(false);
-  academySet(false);kaelMode(false);
+  academySet(false);if(typeof royaleSet==='function')royaleSet(false);kaelMode(false);
   G.cls=SV.s.sel.char;reset(true);closeMe();if($('settings').style.display==='grid')closeSettings();
   pickCleanup();hero2.play('idle2');hero3.play('idle3');TM.g.visible=TM.chev.visible=false;bubble.visible=buffRing.visible=false;
   G.title=true;G.mode=null;document.body.classList.add('titling');G.paused=true;
@@ -144,7 +144,7 @@ const SCR={
     if(id==='landing'||titleEnemySet.length)titleEnemies(id==='landing');
     if(id==='landing'){battleWarden.show(false);hero.setPalette('rose');setWeapon('sword');setKnight(true);setScout(false)}else if(id==='lobby'||id==='modes')menuHero();
     const el=$(SCR_EL[id]);el.style.display='grid';
-    if(id==='modes')renderModes();
+    if(id==='modes'){if(typeof royaleBindSetup==='function'){royaleBindSetup();royaleRenderSetup()}}
     if(id==='story')renderStory();
     renderWallet();
     if(id==='lobby'||id==='modes'||id==='story'||id==='sres')riseIn(el);
@@ -156,7 +156,7 @@ const SCR={
     if(go)e.preventDefault();
     if(UI.scr==='landing'){if(go)landingTap();return}
     if(UI.scr==='lobby'){if(go)$('lbPlay').click();else if(k==='KeyC')showClass();return}
-    if(UI.scr==='modes'){if(go||k==='Digit1')startSurvival();else if(k==='Digit2')openStory();else if(k==='Escape'||k==='Backspace')SCR.go('lobby');return}
+    if(UI.scr==='modes'){if(go&&typeof startRoyale==='function')startRoyale();else if(k==='Escape'||k==='Backspace')SCR.go('lobby');return}
     if(UI.scr==='dlg'){if(go)dlgNext();else if(k==='Escape')dlgEnd();return}
     if(UI.scr==='story'){
       if(go)$('smPlay').click();
@@ -183,13 +183,7 @@ $('lbSet').onclick=()=>{audio();openSettings()};
 $('toLobby').onclick=()=>toLobby();
 /* mode select: survival = the endless arena, story = locked until chapter 1 ships */
 document.querySelectorAll('#modes .mg').forEach(m=>{m.innerHTML=GEM_SVG});
-function renderModes(){
-  const b={...SV.s.surv.best};
-  try{const l=JSON.parse(localStorage.getItem('gemArenaBest')||'null');if(l&&(l.wave>b.wave||(l.wave===b.wave&&l.kills>b.kills))){b.wave=l.wave;b.kills=l.kills}}catch(e){}
-  {const n=STAGES.filter(x=>doneOf(x.id)&&doneOf(x.id).n).length;$('mdProg').textContent=`chapter ${CHAPTER.n} · ${n}/${STAGES.length}`}
-  $('mdBest').textContent=b.wave?`best wave ${b.wave} · ${b.kills} kills`:'no runs yet';
-}
-function startSurvival(){if(UI.scr!=='modes')return;academySet(false);kaelMode(false);audio();G.mode='survival';persist();startGame()}
-$('mdSurv').onclick=startSurvival;
-$('mdStory').onclick=()=>screenWash(()=>openStory());
-$('mdBack').onclick=()=>SCR.go('lobby');
+function renderModes(){if(typeof royaleRenderSetup==='function')royaleRenderSetup()}
+function startSurvival(){academySet(false);if(typeof royaleSet==='function')royaleSet(false);kaelMode(false);audio();G.mode='survival';persist();startGame()}
+if($('mdSurv'))$('mdSurv').onclick=startSurvival;
+if($('mdBack'))$('mdBack').onclick=()=>SCR.go('lobby');

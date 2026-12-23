@@ -697,6 +697,10 @@ body[data-scr=dlg] #snd{display:none} /* skip sits where the sound button is */
 <button id="stB" class="panel" aria-label="Stats" title="stats (tab)"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-7"/></svg></button>
 <button id="pz" class="panel" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg></button>
 <button id="snd" class="panel" aria-label="Sound"><svg viewBox="0 0 24 24" id="sndI"></svg></button>
+<button id="brBotBtn" type="button" aria-label="Toggle bot auto-pilot" title="Toggle bot auto-pilot (B)">bot: off</button>
+<canvas id="brMap" width="128" height="128" aria-label="Arena radar"></canvas>
+<div id="brFeed" aria-live="polite"></div>
+<div id="brGear" aria-label="Equipped upgrades"></div>
 <div id="combo"></div><div id="xF"><i></i><i></i></div><svg width="0" height="0" style="position:absolute"><clipPath id="gemClip"><polygon points="17.9,2.2 40.1,2.2 55.8,17.9 55.8,40.1 40.1,55.8 17.9,55.8 2.2,40.1 2.2,17.9"/></clipPath></svg>
 <div id="hud" class="panel">
   <div id="lvB" title="level · ring = xp to next level"><small>lv</small><b id="lvN">1</b></div>
@@ -717,10 +721,10 @@ body[data-scr=dlg] #snd{display:none} /* skip sits where the sound button is */
 <div id="cls" class="overlay"><div class="clw"><h2 id="clsTitle" tabindex="-1">choose your <b>hero</b></h2><div class="clc">
 <div class="clk"><button class="cl" data-c="bow"><kbd>2</kbd><b>wren</b><span>long range. piercing shot, binding roots and a charged bow ultimate.</span></button></div>
 <div class="clk"><button class="cl" data-c="sword"><kbd>1</kbd><b>kael</b><span>close range. wide slashes, sword skills and a gem nova that grows with your blade.</span></button></div>
-<div class="clk"><button class="cl" data-c="support"><kbd>3</kbd><b>sol</b><span>rally flag, binding roots and a healing cry that stays with your team.</span></button></div>
+<div class="clk"><button class="cl" data-c="support"><kbd>3</kbd><b>sol</b><span>rally flag, vortex banner pull + mark, and a healing standard.</span></button></div>
 </div><button class="back" id="clBack">back</button></div></div>
-<div id="lobby" class="overlay"><div class="lbC"><button class="gb pri" id="lbPlay">play</button><button class="gb" id="lbChar">characters</button><button class="gb" id="lbSet">settings</button></div></div>
-<div id="modes" class="overlay"><div class="mdW"><h2>choose a <b>mode</b></h2><div class="mdC"><button class="md" id="mdSurv"><span class="mg"></span><b>survival</b><small id="mdBest"></small></button><button class="md" id="mdStory"><span class="mg"></span><b>story</b><small id="mdProg"></small></button></div><button class="back" id="mdBack">back</button></div></div>
+<div id="lobby" class="overlay"><div class="lbC"><button class="gb pri" id="lbPlay">play</button><button class="gb" id="lbChar">heroes</button><button class="gb" id="lbSet">settings</button></div></div>
+<div id="modes" class="overlay"><div class="mdW brW"><h2>solo <b>royale</b></h2><div id="brSetup"></div></div></div>
 <div id="story" class="overlay"><div class="smW"><h2 id="smH"></h2><div class="smR" id="smR"></div><div class="smD" id="smD"></div><button class="back" id="smBack">back</button></div></div>
 <div id="sres" class="overlay"><div class="srW"><h2 id="srH"></h2><p class="srN" id="srN"></p><div class="srS" id="srS"></div><div class="srT" id="srT"></div><div class="srG" id="srG"></div><div class="srBt"><button class="gb pri" id="srA">next stage</button><button class="gb" id="srB">retry</button><button class="back" id="srL">lobby</button></div></div></div>
 <div id="dlg" class="overlay"><button class="back" id="dlSkip">skip</button><div class="dlC"><b id="dlN"></b><p id="dlT"></p><i class="dlA"></i></div></div>
@@ -743,6 +747,56 @@ body[data-scr=dlg] #snd{display:none} /* skip sits where the sound button is */
 #stage #teamSwitch .tm{order:2;justify-content:center}
 #stage #teamSwitch .tm b{display:block!important;font:700 12px/14px Fredoka,sans-serif;color:#FFF8EC;text-shadow:0 1px 0 #1c1315,0 0 6px #1c1315}
 #stage #teamSwitch button.on .tm b{color:#F5C76B}
+/* Solo Battle Royale setup & HUD */
+body.royale #teamSwitch,body.royale #weap,body.royale #stats .wb,body.royale #wvL{display:none!important}
+#modes .brW{width:min(760px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;padding:24px;border-radius:21px;background:rgba(19,16,29,.92);color:#F7EFE6;display:flex;flex-direction:column;gap:16px;text-align:left;align-items:stretch}
+#modes .brW h2{margin:0;font:700 32px/1 Fredoka,sans-serif;color:#F7EFE6;text-align:center}
+#modes .brW h2 b{color:#F5C76B}
+#brSetup{display:flex;flex-direction:column;gap:16px;font-family:Fredoka,"Avenir Next",system-ui,sans-serif}
+.br-sec{display:flex;flex-direction:column;gap:8px}
+.br-lbl-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.br-lbl{font-size:14px;font-weight:700;color:#C8BFE0}
+.br-heroes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.br-hero{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:14px 16px;border-radius:16px;border:0;background:#241E38;color:#F7EFE6;text-align:left;cursor:pointer;font-family:inherit;transition:transform .12s ease}
+.br-hero b{font-size:18px;color:var(--hc)}
+.br-hero span{font-size:13px;font-weight:700;color:#F5C76B}
+.br-hero small{font-size:12px;line-height:1.3;color:#C8BFE0}
+.br-hero.on{background:#342A52;box-shadow:0 0 0 3px var(--hc)}
+.br-presets{display:flex;flex-wrap:wrap;gap:6px}
+.br-presets button{height:32px;padding:0 12px;border-radius:999px;border:0;background:#241E38;color:#F7EFE6;font:600 13px/1 inherit;cursor:pointer}
+.br-presets button:hover{background:#342A52}
+.br-roster{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.br-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px;border-radius:16px;background:#241E38}
+.br-row b{display:block;font-size:16px;color:var(--hc)}
+.br-row small{display:block;font-size:12px;color:#C8BFE0}
+.br-cnt{display:flex;align-items:center;gap:8px}
+.br-cnt button{width:34px;height:34px;border-radius:999px;border:0;background:#342A52;color:#F7EFE6;font:700 18px/1 inherit;cursor:pointer;display:grid;place-items:center}
+.br-cnt span{min-width:20px;text-align:center;font:700 16px/1 inherit;color:#F7EFE6}
+.br-toggles{display:flex;flex-wrap:wrap;gap:8px}
+.br-tog{height:40px;padding:0 16px;border-radius:999px;border:0;background:#241E38;color:#C8BFE0;font:700 14px/1 inherit;cursor:pointer}
+.br-tog.on{background:#F5C76B;color:#1C140C}
+.br-go-row{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:4px}
+#brStart{min-width:180px}
+#brBotBtn{display:none;position:absolute;top:calc(var(--sa-t,0px) + 14px);right:calc(var(--sa-r,0px) + 148px);z-index:22;height:38px;padding:0 14px;border-radius:999px;border:0;background:rgba(28,19,21,.78);color:#F7EFE6;font:700 13px/1 Fredoka,sans-serif;align-items:center;cursor:pointer}
+#brBotBtn.on{background:#F5C76B;color:#1C140C}
+#brMap{display:none;position:absolute;top:calc(var(--sa-t,0px) + 64px);right:calc(var(--sa-r,0px) + 16px);z-index:20;width:116px;height:116px;border-radius:16px;background:rgba(18,15,28,.86);pointer-events:none;box-shadow:0 6px 20px rgba(0,0,0,.4)}
+#brFeed{position:absolute;top:calc(var(--sa-t,0px) + 188px);right:calc(var(--sa-r,0px) + 16px);z-index:20;display:flex;flex-direction:column;align-items:flex-end;gap:6px;pointer-events:none}
+#brFeed div{padding:6px 12px;border-radius:999px;background:rgba(18,15,28,.82);color:#F7EFE6;font:600 12px/1.2 Fredoka,sans-serif;white-space:nowrap}
+#brFeed div.mine{background:rgba(179,36,63,.92);color:#fff}
+#brGear{display:none;position:absolute;bottom:calc(var(--sa-b,0px) + 88px);left:calc(var(--sa-l,0px) + 16px);z-index:20;gap:8px;pointer-events:none}
+.bg-slot{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;background:rgba(18,15,28,.82);color:#F7EFE6;font:700 12px/1 Fredoka,sans-serif}
+.bg-slot i{width:10px;height:10px;border-radius:50%;background:var(--gc);display:block}
+@media(max-width:760px),(max-height:500px){
+  #modes .brW{padding:16px;gap:12px}
+  #modes .brW h2{font-size:24px}
+  .br-heroes,.br-roster{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .br-hero{padding:10px 12px}
+  .br-hero small{display:none}
+  #brMap{width:88px;height:88px;top:calc(var(--sa-t,0px) + 56px)}
+  #brFeed{top:calc(var(--sa-t,0px) + 150px)}
+  #brBotBtn{right:calc(var(--sa-r,0px) + 118px);height:34px;padding:0 12px}
+  #brGear{bottom:calc(var(--sa-b,0px) + 74px)}
+}
 #stage #teamSwitch i,#stage #teamSwitch em{display:none!important}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
@@ -763,12 +817,12 @@ Object.assign(window,{THREE,buildGemChibi,tickGems,gemGeo,gemMat,gemInstMat,DIM,
 <script defer src="./js/core.js?v=14"></script>
 <script defer src="./js/world.js?v=12"></script>
 <script defer src="./js/warden.js?v=3"></script>
-<script defer src="./js/hero.js?v=7"></script>
-<script defer src="./js/enemies.js?v=16"></script>
-<script defer src="./js/combat.js?v=28"></script>
+<script defer src="./js/hero.js?v=8"></script>
+<script defer src="./js/enemies.js?v=17"></script>
+<script defer src="./js/combat.js?v=29"></script>
 <script defer src="./js/moves.js?v=4"></script>
 <script defer src="./js/skills.js?v=17"></script>
-<script defer src="./js/game.js?v=18"></script>
+<script defer src="./js/game.js?v=19"></script>
 <script defer src="./js/story.js?v=37"></script>
 <script defer src="./js/cutscene.js?v=10"></script>
 <script defer src="./story/scenes.js?v=5"></script>
@@ -786,7 +840,7 @@ body.cut #dlg .dlA{display:none}
 body.nolv #lvB,body.nolv #lvT,body.nolv #xpT,body.nolv #xpBar{display:none!important} /* story: no level-ups, so no level or xp readouts */
 @media(max-width:600px){body.cut #dlg .dlC{padding:24px 32px;border-radius:38px}body.cut #dlN{font-size:24px}body.cut #dlT{font-size:16px}}</style>
 
-<script defer src="./js/update.js?v=40"></script>
+<script defer src="./js/update.js?v=41"></script>
 <script defer src="./js/camera.js?v=13"></script>
 <script defer src="./js/xray.js?v=3"></script>
 <script defer src="./js/finisher.js?v=6"></script>
@@ -795,10 +849,11 @@ body.nolv #lvB,body.nolv #lvT,body.nolv #xpT,body.nolv #xpBar{display:none!impor
 <script defer src="./js/victory.js?v=12"></script>
 <script defer src="./js/bosslab.js?v=1"></script>
 <script defer src="./js/title.js?v=2"></script>
-<script defer src="./js/sol.js?v=6"></script>
+<script defer src="./js/sol.js?v=7"></script>
 <script defer src="./js/main.js?v=14"></script>
 <script defer src="./js/wren.js?v=7"></script>
-<script defer src="./js/team.js?v=16"></script>
+<script defer src="./js/team.js?v=17"></script>
+<script defer src="./js/royale.js?v=1"></script>
 <script defer src="./js/cards.js?v=1"></script>
 <script defer src="./js/app.js?v=20"></script>
 <style>/* HUD bars = the enemy head-bar look (Charlie 2026-12-02): square, thick dark outline, flat fill on a dark maroon track */

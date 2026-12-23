@@ -79,6 +79,13 @@ function solPulse(x,z,color){
 }
 function solHeal(initial){
   if(!P.alive)return;
+  if(!TEAM.enabled){
+    P.hp=Math.min(P.max,P.hp+Math.round(P.max*(initial?SOL_HEAL.initial:SOL_HEAL.tick)));
+    if(initial)P.guard=Math.max(P.guard||0,Math.round(P.max*SOL_HEAL.shield));
+    solPulse(P.x,P.z,SOL_HEAL.color);
+    renderHp();
+    return;
+  }
   const current=TEAM.members[TEAM.active];
   for(const member of Object.values(TEAM.members)){
     const hp=member===current?P.hp:member.hp,max=member===current?P.max:member.max;
@@ -97,7 +104,7 @@ function solHeal(initial){
   renderHp();
 }
 
-function solActive(){return TEAM.enabled&&TEAM.active==='support'&&!G.demo}
+function solActive(){return (TEAM.enabled&&TEAM.active==='support'||G.mode==='royale'&&G.cls==='support')&&!G.demo}
 function solLocked(){return !!SOL.action&&SOL.action.kind!=='basic'}
 function solAction(kind,target){
   const hand=kind==='basic'?(SOL.hand*=-1):1;
@@ -153,7 +160,8 @@ function solStrike(action){
   }
   if(landed&&++SOL.hum>=SOL_HUM.every){SOL.hum=0;solMend(SOL_HUM.heal);solPulse(P.x,P.z,SOL_HUM.color);ringFx(P.x,P.z,SOL_HUM.color,.3,2,.45,.7);popNum(P.x,2.9,P.z,'hum \u266a','dot','#9fffc0')}
 }
-function solMend(share){ /* heal every standing hero, the active one included */
+function solMend(share){ /* heal every standing hero, or solo Sol in royale */
+  if(!TEAM.enabled){P.hp=Math.min(P.max,P.hp+Math.round(P.max*share));renderHp();return}
   const current=TEAM.members[TEAM.active];
   for(const member of Object.values(TEAM.members)){
     const hp=member===current?P.hp:member.hp,max=member===current?P.max:member.max;
@@ -318,7 +326,7 @@ function solReset(){
   solEndCamera();
   solDial(solGround,0,SOL_RALLY.duration);
   solDial(solSky,0,SOL_HEAL.duration);
-  battleWarden.pole.visible=TEAM.active==='support';
+  battleWarden.pole.visible=TEAM.enabled?TEAM.active==='support':G.cls==='support';
 }
 const solHeroOutline=solTintOutline(hero.g,solOutline);
 function solTick(dt,raw){

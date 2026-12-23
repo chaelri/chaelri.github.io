@@ -12,10 +12,10 @@ func battery() -> [String: Any] {
 func icon(_ level: Int, _ plugged: Bool) -> NSImage {
     let image = NSImage(size: NSSize(width: 28, height: 14), flipped: false) { _ in
         let ink = NSColor.labelColor   // follows a light or dark menu bar
-        let body = NSRect(x: 0.5, y: 0.5, width: 24, height: 13)
+        let body = NSRect(x: 0.5, y: 1.5, width: 24, height: 11)
         ink.withAlphaComponent(0.4).set()
-        NSBezierPath(roundedRect: body, xRadius: 4, yRadius: 4).stroke()
-        NSBezierPath(roundedRect: NSRect(x: 25.5, y: 4.5, width: 2, height: 5), xRadius: 1, yRadius: 1).fill()
+        NSBezierPath(roundedRect: body, xRadius: 3.5, yRadius: 3.5).stroke()
+        NSBezierPath(roundedRect: NSRect(x: 25.5, y: 5, width: 2, height: 4), xRadius: 1, yRadius: 1).fill()
         let fill = plugged ? NSColor.systemGreen : level <= 20 ? .systemRed
             : ProcessInfo.processInfo.isLowPowerModeEnabled ? .systemYellow : ink
         fill.set()
@@ -25,7 +25,7 @@ func icon(_ level: Int, _ plugged: Bool) -> NSImage {
         NSGraphicsContext.current?.cgContext.resetClip()
         if plugged {
             let bolt = NSBezierPath()
-            let points: [(CGFloat, CGFloat)] = [(14.5, 13), (8.5, 6), (12, 6), (10.5, 1), (16.5, 8), (13, 8)]
+            let points: [(CGFloat, CGFloat)] = [(14.5, 12.5), (9, 6.2), (12, 6.2), (10.5, 1.5), (16, 7.8), (13, 7.8)]
             bolt.move(to: NSPoint(x: points[0].0, y: points[0].1))
             points.dropFirst().forEach { bolt.line(to: NSPoint(x: $0.0, y: $0.1)) }
             bolt.close()
