@@ -5,7 +5,7 @@
      Kael  E whirl 1.2 s     R cleave + magma lane        F inferno rush: one target, eight passes, one thrust
      Wren  E piercing shot   R thorn vine, roots 2.4 s    F deadeye: 1.75 s draw, one huge arrow
      Sol   E rally flag 9 s  R vortex: pull, stun, mark   F healing standard */
-const BR_DMG={sword:{basic:[13,13,21],whirl:7,rock:11,lane:2,pass:6.8,stab:38.2},bow:{basic:5,crit:12,snipe:50,snare:26,ult:80},support:{basic:11,pull:41}};
+const BR_DMG={sword:{basic:[13,13,21],whirl:7,rock:12,lane:2,pass:5,stab:28.6},bow:{basic:5,crit:12,snipe:50,snare:26,ult:80},support:{basic:11,pull:41}};
 const BR_CDS={sword:{b:.6,E:()=>ACD.whirl(1),R:()=>ACD.cleave(1)},bow:{b:.8,E:()=>ACD.snipe(1),R:()=>ACD.snare()},support:{b:.6,E:()=>SOL_RALLY.duration,R:()=>SOL_AEGIS.cd}};
 /* [seconds, when it lands] */
 const BR_ACT={swing:[.4,.17],whirl:[1.2,0],cleave:[.95,0],shot:[.62,.4],snipe:[.55,.25],snare:[.45,.05],sweep:[.46,.19],pull:[.68,.28],rally:[1.08,.52],ultsword:[99,0],ultbow:[2.5,1.75],ultsupport:[1.65,1.04]};
@@ -97,7 +97,7 @@ function brTickKits(dt){
   /* magma: every rock lands in turn and hits who is there, then the lane burns and slows for four seconds */
   for(const l of BRK.lanes){l.t+=dt;const c=l.mat.uniforms.uB.value.lerpColors(KC1,KC2,.5+.5*Math.sin(l.t*5.5));void c;const fade=clamp((l.life-l.t)/.5);
     for(const r of l.rocks){const u=r.userData,k=clamp((l.t-u.ap)/.2),g=(1-Math.pow(1-k,3))*fade;r.scale.set(u.s[0]*g,u.s[1]*g,u.s[2]*g);r.visible=g>0;
-      if(!u.hit&&l.t>=u.ap&&!BR.over){u.hit=true;for(const f of brPrey(l.b))if((f.brRock||0)<G.time-.09&&Math.hypot(f.x-r.position.x,f.z-r.position.z)<2+(f.isMe?.2:f.T.r)&&brClear(l.x,l.z,f.x,f.z)){f.brRock=G.time;brStrike(l.b,f,brDmg(l.b,BR_DMG.sword.rock),l.x,l.z,'fire')}}}
+      if(!u.hit&&l.t>=u.ap&&!BR.over){u.hit=true;l.hit??=new Set();for(const f of brPrey(l.b))if(!l.hit.has(f)&&Math.hypot(f.x-r.position.x,f.z-r.position.z)<2+(f.isMe?.2:f.T.r)&&brClear(l.x,l.z,f.x,f.z)){l.hit.add(f);brStrike(l.b,f,brDmg(l.b,BR_DMG.sword.rock),l.x,l.z,'fire')}}}
     if(!l.boom&&l.t>.3){l.boom=true;if(brNear(l.x,l.z)){shake=Math.max(shake,.15);sfx('slam')}}
     if((l.tk-=dt)<=0&&l.t>.4&&l.t<l.life-.3&&!BR.over){l.tk=.4;for(const f of brPrey(l.b))if(brInLane(l.x,l.z,l.face,f)&&brClear(l.x,l.z,f.x,f.z)){if(!brInvul(f))f.kSlow=G.time+.7;brStrike(l.b,f,brDmg(l.b,BR_DMG.sword.lane),l.x,l.z,'fire')}}
     if(l.t>=l.life){brMagmaDrop(l);l.dead=1}}

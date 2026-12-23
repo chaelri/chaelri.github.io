@@ -46,7 +46,7 @@ function kaelFx(dt){
     l.mat.uniforms.uB.value.lerpColors(KC1,KC2,.5+.5*Math.sin(l.t*5.5)); // magma pulse
     const fade=Math.min(1,Math.max(0,(l.life-l.t)/.5));
     l.rocks.forEach(r=>{const u=r.userData,k=Math.min(1,Math.max(0,(l.t-u.ap)/.2)),g=u.pop?(k<=0?0:1+2.70158*Math.pow(k-1,3)+1.70158*Math.pow(k-1,2)):1-Math.pow(1-k,3),f=g*fade;r.scale.set(u.s[0]*f,u.s[1]*f,u.s[2]*f);
-      if(!u.hit&&l.t>=u.ap){u.hit=true;for(const e of [...enemies,...rocks]){if(e.isRock){if(e.state!=='dead'&&Math.hypot(e.x-r.position.x,e.z-r.position.z)<2+e.T.r)hitRock(e,28);continue}if(kAlive(e)&&Math.hypot(e.x-r.position.x,e.z-r.position.z)<2+e.T.r){hitEnemy(e,u.pop?36:28,{x:l.x,z:l.z,kb:u.pop?7:3,el:'fire',bonus:1,kind:'sword'});if(u.pop)e.stun=Math.max(e.stun||0,.5)}}}}); // each rock lands in turn and hits whoever is there
+      if(!u.hit&&l.t>=u.ap){u.hit=true;l.hit??=new Set();for(const e of [...enemies,...rocks]){if(e.isRock){if(e.state!=='dead'&&Math.hypot(e.x-r.position.x,e.z-r.position.z)<2+e.T.r)hitRock(e,28);continue}if(kAlive(e)&&!l.hit.has(e)&&Math.hypot(e.x-r.position.x,e.z-r.position.z)<2+e.T.r){l.hit.add(e);hitEnemy(e,u.pop?36:34,{x:l.x,z:l.z,kb:u.pop?7:3,el:'fire',bonus:1,kind:'sword'});if(u.pop)e.stun=Math.max(e.stun||0,.5)}}}}); // each rock lands in turn and hits whoever is there (once per lane)
     if(l.tk<=0){l.tk=.4;for(const e of [...enemies,...rocks]){if(e.isRock){if(e.state==='dead')continue;const rx=e.x-l.x,rz=e.z-l.z,ral=rx*Math.sin(l.a)+rz*Math.cos(l.a),rpe=Math.abs(rx*Math.cos(l.a)-rz*Math.sin(l.a));if(l.zr?Math.hypot(rx,rz)<l.zr+e.T.r:(ral>-.5&&ral<11&&rpe<1.7+e.T.r))hitRock(e,9);continue}if(!kAlive(e))continue;const dx=e.x-l.x,dz=e.z-l.z,al=dx*Math.sin(l.a)+dz*Math.cos(l.a),pe=Math.abs(dx*Math.cos(l.a)-dz*Math.sin(l.a));
       if(l.zr?Math.hypot(dx,dz)<l.zr+e.T.r:(al>-.5&&al<11&&pe<1.7+e.T.r)){e.kSlow=G.time+.7;kHit(e,9,{x:l.x,z:l.z,kb:0,el:'fire',bonus:1,kind:'prism'})}}}
     if(l.t>=l.life){l.rocks.forEach(r=>{r.traverse(o=>{if(o!==r&&o.geometry)o.geometry.dispose()});scene.remove(r)});l.mat.dispose();KA.lanes.splice(i,1)}}
@@ -135,7 +135,7 @@ function kPassTick(u,dt){const s=u.pass;if(!s)return;s.t+=dt;const k=Math.min(1,
   if(!s.cut&&k>=.5){s.cut=true;const e=u.tg,alt=u.hit%2===0,A0=new THREE.Vector3(s.x0,1.15,s.z0),B=new THREE.Vector3(s.x1,1.15,s.z1);
     P.atkT=0;P.fired=true;P.bk=alt;P.p0=poseRead();P.atkTgt=e;slashFx(false,alt?-.45:.45,1.7,alt?1:-1);
     stabLine(A0,B,.1,.8);kStreak(u.lx,u.lz,yaw,7,.75,.45,1.15,alt?0xffd9a0:0xff7a45);u.segs.push([A0,B]);
-    if(kAlive(e))kHold(e,()=>hitEnemy(e,60,{x:s.x0,z:s.z0,kb:.6,el:'fire',bonus:1,kind:'sword'}));
+    if(kAlive(e))kHold(e,()=>hitEnemy(e,45,{x:s.x0,z:s.z0,kb:.6,el:'fire',bonus:1,kind:'sword'}));
     for(let j=0;j<6;j++)ember(u.lx+rnd(-.5,.5),rnd(.5,1.8),u.lz+rnd(-.5,.5));hs(.045);G.slowmo=Math.max(G.slowmo||0,.07);shake=Math.max(shake,.22);sfx('swing');sfx('hit',true)}
   if(k>=1){afterimage();u.pass=null;P.face=Math.atan2(u.lx-P.x,u.lz-P.z)}}
 function kFlare(u){(u.segs||[]).forEach(([a,b],i)=>stabLine(a,b,.3,.5,i*.018));ringFx(u.lx,u.lz,0xffa23c,.4,5,.55,.9);$('flash').animate([{opacity:.3},{opacity:0}],{duration:300});hs(.12);shake=Math.max(shake,.55);sfx('nova')}
@@ -154,7 +154,7 @@ function kXFx(x,z,v){const a=YAW,O=[0,Math.PI/2]; // the game camera is fixed at
   kFlash(.1)}
 function kCross(u){const e=u.tg;P.face=Math.atan2(u.lx-P.x,u.lz-P.z);const v=KA.xv;kXFx(u.lx,u.lz,v);
   const land=()=>{hs(.16);shake=Math.max(shake,.65);sfx('slam');sfx('swing');G.slowmo=.2}; // a heavy thud and the sword whoosh, no bellif(v==='1')land();else setTimeout(land,v==='4'?170:60);
-  if(kAlive(e)){hitEnemy(e,340,{x:P.x,z:P.z,kb:6,el:'fire',bonus:1,kind:'sword'});e.stun=Math.max(e.stun||0,1)}}
+  if(kAlive(e)){hitEnemy(e,255,{x:P.x,z:P.z,kb:6,el:'fire',bonus:1,kind:'sword'});e.stun=Math.max(e.stun||0,1)}}
 /* the last hit: one straight thrust into the enemy (the dash technique's lunge pose and the game's own stab line), instead of the X */
 MOVES.kstab={len:.5};MV_T.kstab=SK_T.dash;
 const KAEL_SKILL=.22; // E and R: each hit now lands about like a basic attack (the ultimate and the burn are not touched)
@@ -169,7 +169,7 @@ function kPokeTick(m){const e=m.foe,live=e&&e.state!=='dead'&&e.state!=='spawn';
     else kStreak(P.x+m.dx,P.z+m.dz,P.face,3,.7,.25,1.15);
     hs(.035);shake=Math.max(shake,.25);sfx('slam')})}
 function kStab(u){const e=u.tg;u.struck=true;if(e)e.ultHeld=false;const dx=u.lx-P.x,dz=u.lz-P.z,d=Math.hypot(dx,dz)||1;P.face=Math.atan2(dx,dz);
-  if(kAlive(e)){stabFx(e,P.x,P.z,dx/d,dz/d);hitEnemy(e,340,{x:P.x,z:P.z,kb:6,el:'fire',bonus:1,kind:'sword'});e.stun=Math.max(e.stun||0,1)}else kStreak(P.x+dx/2,P.z+dz/2,P.face,d+1.5,.9,.3,1.15);
+  if(kAlive(e)){stabFx(e,P.x,P.z,dx/d,dz/d);hitEnemy(e,255,{x:P.x,z:P.z,kb:6,el:'fire',bonus:1,kind:'sword'});e.stun=Math.max(e.stun||0,1)}else kStreak(P.x+dx/2,P.z+dz/2,P.face,d+1.5,.9,.3,1.15);
   hs(.24);shake=Math.max(shake,.7);sfx('slam');sfx('swing');kFlash(.22);G.slowmo=.35;P.lockT=P.poseT=1.35;P.inv=Math.max(P.inv,1.6); /* he stays on that last hit, planted and extended, before control comes back */setTimeout(()=>kVig(false),450)} // impact: a hard freeze, a flash, then a slow tail
 function kStartStab(u){if(kAlive(u.tg))P.tgt=u.tg;startMove('kstab');P.mv.lv=3;P.face=Math.atan2(u.lx-P.x,u.lz-P.z);G.slowmo=.5;kVig(true);u.stab=true} // the focus: everything slows and the edges close in while he lunges
 function kEndFlurry(){kVig(false);if(KA.cam&&KA.ult&&KA.ult.cp)KA.camOut={cp:KA.ult.cp.clone(),cl:KA.ult.cl.clone(),cf:KA.ult.cf,t:0};G.noAttack=false;if(KA.len0!==undefined){WEAP.sword.len=KA.len0;KA.len0=undefined}KA.ult=null}
