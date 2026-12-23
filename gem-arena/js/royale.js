@@ -154,6 +154,7 @@ function brEnd(won){
   if(!BR.usedAuto){brSave.games++;brSave.kills+=BR.kills;if(won)brSave.wins++;brSave.best=brSave.best?Math.min(brSave.best,BR.place):BR.place;brStore()}
   const gain=earned?grant(SV.s,earned,'royale',G.runId,Date.now()):0;persist();renderWallet();const run=G.runId;
   setTimeout(()=>{if(!BR.on||G.runId!==run)return;const h=BR_HERO[G.cls];
+    $('over').classList.toggle('won',won);
     $('over').querySelector('h2').innerHTML=won?'<b>victory</b>':'you <b>fell</b>';
     /* one big line (the headline above), one line that says why, one small line of numbers */
     const nth=['1st','2nd','3rd'][BR.place-1]||BR.place+'th',why=won?`${h.name} takes the crown`:BR.lastBy?`beaten by ${BR.lastBy.isPest?'a monster':BR.lastBy.isGuardian?'a guardian':BR.lastBy.name}`:'the zone took you';
@@ -214,7 +215,7 @@ function brClean(){
   Object.assign(BR,{shots:[],teles:[],loot:[],pops:[],bots:[],feed:[]});$('brFeed').innerHTML='';$('brWarn').classList.remove('on')}
 function royaleSet(on){ // off: put the arena back exactly as the menus and the other modes expect it
   if(on||!BR.on)return;BR.on=false;brClean();brMapShow(false);document.body.classList.remove('royale');ARENA=ARENA0;P.inv=0;G.noAttack=false;
-  const l=$('stats').querySelectorAll('small');l[0].textContent='wave';l[2].textContent='time';$('stats').classList.remove('brHot');$('over').querySelector('h2').innerHTML='you <b>fell</b>'}
+  const l=$('stats').querySelectorAll('small');l[0].textContent='wave';l[2].textContent='time';$('stats').classList.remove('brHot');$('over').classList.remove('won');$('over').querySelector('h2').innerHTML='you <b>fell</b>'}
 function royaleBegin(){
   brClean();document.body.classList.add('royale');ARENA=BR_ARENA;brMapShow(true);
   for(const e of enemies)scene.remove(e.g);enemies.length=0;for(const r of rocks)scene.remove(r.g);rocks.length=0;
