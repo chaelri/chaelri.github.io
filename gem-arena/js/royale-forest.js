@@ -86,8 +86,11 @@ function fwBuild(){
 
   /* ---- small things the wood is made of ---- */
   /* a way in: gold arrows, a dark opening with a warm light in it, and a frame made of whatever the place is made of */
-  const way=(frame,lit='lit',arrows=true)=>(r,x,z,dir,w)=>{r.doors.push({x:r.x+x+Math.sin(dir)*1.6,z:r.z+z+Math.cos(dir)*1.6});at(x,0,z,0,dir,0,()=>{
-    if(arrows)for(let i=0;i<3;i++)for(const q of[-1,1])add('arrow',B(1.15,.05,.36),q*.4,.07,2+i*1.05,0,-q*.72,0,1,false);
+  /* the same sign at every door, from any side: warm paving and two tall lanterns, set out past the roof so nothing covers them */
+  const sign=(x,z,dir,w)=>{at(x,0,z,0,dir,0,()=>{for(let i=0;i<4;i++)add(i%2?'amber':'lit',B(w*(.82-i*.07),.07,.66),0,.06,1+i*.95,0,0,0,1,false);
+      for(const q of[-1,1]){const px=q*(w/2+.45);add('barkD',C(.2,.24,.4,7),px,.2,3);add('barkD',C(.11,.13,3.1,6),px,1.55,3);add('gold',C(.42,.42,.14,6),px,3.08,3);add('lit',O(.46),px,3.62,3,0,0,0,[1,1.3,1]);add('gold',K(.4,.4,6),px,4.33,3)}});
+    BR_LAMPS.push({x:x+Math.sin(dir)*3,z:z+Math.cos(dir)*3,c:[1,.72,.32],r:4.4,k:.6})};
+  const way=(frame,lit='lit',arrows=true)=>(r,x,z,dir,w)=>{r.doors.push({x:r.x+x+Math.sin(dir)*1.6,z:r.z+z+Math.cos(dir)*1.6});if(arrows)sign(x,z,dir,w);at(x,0,z,0,dir,0,()=>{
     if(r.open||!lit)return;roof(r,()=>{add('mouth',C(w*.5,w*.5,.1,14),0,.5,.3,PI/2,0,0,[1,1,1.25],false);add('mouth',B(w,.9,.1),0,.4,.3,0,0,0,1,false);{add(lit,C(w*.37,w*.37,.1,14),0,.42,.4,PI/2,0,0,[1,1,1.25],false);add(lit,B(w*.74,.6,.1),0,.3,.4,0,0,0,1,false)}frame(w)})})};
   const lantern=(x,z,h=2,m='gold')=>{add('barkD',C(.13,.1,h+.5,5),x,h/2+.2,z,0,0,.06);add('barkD',C(.07,.05,.9,5),x+.3,h+.35,z,0,0,PI/2);add(m,O(.26),x+.62,h-.05,z,0,0,0,[1,1.3,1])};
   const rockWall=(L,h,front,r,m='rock')=>{const n=Math.max(1,Math.round(L/1.6)),w=L/n,put=(y,k)=>{for(let i=0;i<n;i++)add(i%3===1?m+'D':m,I(1,0),(i-(n-1)/2)*w,y,rr(-.1,.1),i*1.1,i*2.3,0,[w*.68,k*rr(.9,1.1),.95])};if(front){put(.15,.75);roof(r,()=>put(h*.55,h*.62))}else put(h*.42,h*.66)};
@@ -151,7 +154,7 @@ function fwBuild(){
   /* ---- north east: the crypt ---- */
   {const r=RM.crypt;at(r.x,0,r.z,0,0,0,()=>{
     add('stoneD',B(r.hw*2,.06,r.hd*2),0,.03,0,0,0,0,1,false);for(let i=0;i<7;i++)for(let j=0;j<5;j++)if((i+j)%2)add('stone',B(1.7,.05,1.82),(i-3)*1.82,.065,(j-2)*1.96,0,0,0,1,false);flat(r.x,r.z,r.hw,r.hd);
-    shell(r,1.1,{s:[[.6,3.6]],w:[[.4,3.4]],n:[[-2.6,3.4]]},'fox',(L,front)=>{const n=Math.max(1,Math.round(L/1.5)),w=L/n;for(let i=0;i<n;i++){const x=(i-(n-1)/2)*w,h=2.3+(i%2)*.18;if(front){add('stone',B(w-.02,.7,1),x,.35,0);roof(r,()=>add('stone',B(w-.02,h-.7,1),x,.7+(h-.7)/2,0))}else{add(i%2?'stone':'stoneD',B(w-.02,h,1),x,h/2,0);add('trim',B(w,.18,1.2),x,h+.09,0,0,0,0,1,false)}}},(q,x,z,dir,w,g)=>dir===0?way(w=>{for(const k of[-1,1]){add('stone',B(.8,3,1.1),k*(w/2+.35),1.5,.55);add('trim',B(1,.3,1.3),k*(w/2+.35),3.05,.55)}add('stone',B(w+2.2,.55,1.5),0,3.4,.55);skull(0,3.5,.75,1.7)})(q,x,z,dir,w):entry(q,x,z,dir,w,g),(x,z)=>{add('stoneD',B(.36,2.1,.36),x,1.05,z);add('fox',O(.32),x,2.5,z,0,0,0,[1,1.3,1])});
+    shell(r,1.1,{s:[[.6,3.6]],w:[[.4,3.4]],n:[[-2.6,3.4]]},'fox',(L,front)=>{const n=Math.max(1,Math.round(L/1.5)),w=L/n;for(let i=0;i<n;i++){const x=(i-(n-1)/2)*w,h=2.3+(i%2)*.18;if(front){add('stone',B(w-.02,.7,1),x,.35,0);roof(r,()=>add('stone',B(w-.02,h-.7,1),x,.7+(h-.7)/2,0))}else{add(i%2?'stone':'stoneD',B(w-.02,h,1),x,h/2,0);add('trim',B(w,.18,1.2),x,h+.09,0,0,0,0,1,false)}}},(q,x,z,dir,w,g)=>dir===0?way(w=>{for(const k of[-1,1]){add('stone',B(.8,3,1.1),k*(w/2+.35),1.5,.55);add('trim',B(1,.3,1.3),k*(w/2+.35),3.05,.55)}add('stone',B(w+2.2,.55,1.5),0,3.4,.55);skull(0,3.5,.75,1.7)})(q,x,z,dir,w):(sign(x,z,dir,w),entry(q,x,z,dir,w,g)),(x,z)=>{add('stoneD',B(.36,2.1,.36),x,1.05,z);add('fox',O(.32),x,2.5,z,0,0,0,[1,1.3,1])});
     const tomb=(x,z,ry,open)=>{at(x,0,z,0,ry,0,()=>{add('stone',B(1.5,.85,2.9),0,.42,0);if(open){add('socket',B(1.1,.05,2.5),0,.87,0,0,0,0,1,false);skull(0,.7,-.85,.8);ribs(0,.05,0,.75);at(1,.45,.2,0,.1,-1.05,()=>add('stoneD',B(1.65,.2,3),0,0,0))}else{add('stoneD',B(1.7,.24,3.1),0,.96,0);add('trim',B(.9,.1,2.2),0,1.12,0,0,0,0,1,false);add('trim',I(.34,0),0,1.2,-.85,0,0,0,[1,.6,1])}});ry?wall(r.x+x,r.z+z,3.1,1.75):wall(r.x+x,r.z+z,open?2.1:1.75,3.1)};
     tomb(-2.4,-1.8,PI/2,false);tomb(2.9,-.2,0,true);tomb(-2.8,2.7,PI/2,false);
     for(const[x,z]of[[5.7,-4],[-5.8,4.1],[5.7,4]])skull(x,.05,z,1,PI+x);
