@@ -1743,9 +1743,13 @@ let opusGradient = LinearGradient(stops: [
     .init(color: Color(red: 0.706, green: 0.325, blue: 0.035), location: 0),
     .init(color: Color(red: 0.624, green: 0.071, blue: 0.224), location: 1)], startPoint: .leading, endPoint: .trailing)
 func hasOpusPrefix(_ text: String) -> Bool { text.range(of: #"^\s*/opus\s+\S"#, options: [.regularExpression, .caseInsensitive]) != nil }
+func stripOpusPrefix(_ text: String) -> String {
+    guard hasOpusPrefix(text), let r = text.range(of: #"^\s*/opus\s+"#, options: [.regularExpression, .caseInsensitive]) else { return text }
+    return String(text[r.upperBound...])
+}
 func withoutOpusPrefix(_ message: Message) -> Message {
-    guard hasOpusPrefix(message.text), let r = message.text.range(of: #"^\s*/opus\s+"#, options: [.regularExpression, .caseInsensitive]) else { return message }
-    var out = message; out.text = String(message.text[r.upperBound...]); return out
+    guard hasOpusPrefix(message.text) else { return message }
+    var out = message; out.text = stripOpusPrefix(message.text); return out
 }
 // The transcript logs it as <command-name> tags; put back what was typed.
 func typedOpus(_ text: String) -> String {
@@ -2470,17 +2474,22 @@ final class Coding: ObservableObject {
     @Published var geminiSelected = UserDefaults.standard.bool(forKey: "islandGeminiSelected")
     // 0 Claude, 1 Codex, 2 Gemini. The strip logo cycles it; the app sidebar picks it directly.
     var provider: Int { geminiSelected ? 2 : codexSelected ? 1 : 0 }
-    var isGeminiHydrogenSession: Bool {
-        guard provider == 2 else { return false }
+    private var activeGeminiModelId: String? {
+        guard provider == 2 else { return nil }
         if let viewId = viewing?.id, let idx = externalIndex(viewId), externalChats[idx].provider == 2 {
-            let mid = externalChats[idx].modelId ?? AgyCLI.model
-            return mid.hasPrefix("gemini-4-hydrogen") || mid.hasPrefix("gemini-hydrogen")
+            return externalChats[idx].modelId ?? AgyCLI.model
         }
         if let activeId = activeExternalId, let idx = externalIndex(activeId), externalChats[idx].provider == 2 {
-            let mid = externalChats[idx].modelId ?? AgyCLI.model
-            return mid.hasPrefix("gemini-4-hydrogen") || mid.hasPrefix("gemini-hydrogen")
+            return externalChats[idx].modelId ?? AgyCLI.model
         }
-        return AgyCLI.model.hasPrefix("gemini-4-hydrogen") || AgyCLI.model.hasPrefix("gemini-hydrogen")
+        return AgyCLI.model
+    }
+    var isGeminiHydrogenSession: Bool {
+        guard let mid = activeGeminiModelId else { return false }
+        return mid.hasPrefix("gemini-4-hydrogen") || mid.hasPrefix("gemini-hydrogen")
+    }
+    var isGeminiSonnetSession: Bool {
+        activeGeminiModelId?.hasPrefix("claude-sonnet") == true
     }
     func syncProvider(to next: Int) {
         guard next != provider else { return }
@@ -3774,7 +3783,7 @@ struct TextArea: NSViewRepresentable {
         }
         func textView(_ view: NSTextView, doCommandBy command: Selector) -> Bool {
             if command == #selector(NSResponder.cancelOperation(_:)) { if area.escInterrupts { area.skip() } else { area.cancel() }; return true }
-            if command == #selector(NSResponder.insertTab(_:)), let target = slashAutocompleteTarget(view.string, includeNeon: area.model.isGeminiHydrogenSession, includeOpus: area.model.provider == 0, includeAstra: area.model.provider == 1) {
+            if command == #selector(NSResponder.insertTab(_:)), let target = slashAutocompleteTarget(view.string, includeNeon: area.model.isGeminiHydrogenSession, includeOpus: area.model.provider == 0 || area.model.isGeminiSonnetSession, includeAstra: area.model.provider == 1) {
                 view.string = "/\(target) "
                 area.model.draft = view.string
                 fit(view)
@@ -3908,7 +3917,7 @@ struct ReplyField: View {
                 }
                 .frame(height: 40)
             }
-            if let target = slashAutocompleteTarget(model.draft, includeNeon: model.isGeminiHydrogenSession, includeOpus: model.provider == 0, includeAstra: model.provider == 1) {
+            if let target = slashAutocompleteTarget(model.draft, includeNeon: model.isGeminiHydrogenSession, includeOpus: model.provider == 0 || model.isGeminiSonnetSession, includeAstra: model.provider == 1) {
                 let q = String(model.draft.dropFirst()).lowercased()
                 HStack(spacing: 8) {
                     if q.isEmpty || "deep".hasPrefix(q) {
@@ -3935,7 +3944,7 @@ struct ReplyField: View {
                         }
                         .buttonStyle(.plain)
                     }
-                    if model.provider == 0 && (q.isEmpty || "opus".hasPrefix(q)) {
+                    if (model.provider == 0 || model.isGeminiSonnetSession) && (q.isEmpty || "opus".hasPrefix(q)) {
                         Button { model.draft = "/opus " } label: {
                             Text("/opus").font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(.white)
                                 .padding(.horizontal, 12).frame(height: 24)
@@ -3964,7 +3973,7 @@ struct ReplyField: View {
                                 .font(term(12)).foregroundStyle(.white.opacity(0.45))
                                 .padding(.leading, 11).padding(.top, 10)
                                 .allowsHitTesting(false)
-                        } else if let target = slashAutocompleteTarget(model.draft, includeNeon: model.isGeminiHydrogenSession, includeOpus: model.provider == 0, includeAstra: model.provider == 1) {
+                        } else if let target = slashAutocompleteTarget(model.draft, includeNeon: model.isGeminiHydrogenSession, includeOpus: model.provider == 0 || model.isGeminiSonnetSession, includeAstra: model.provider == 1) {
                             let suffix = String(target.dropFirst(max(0, model.draft.count - 1)))
                             HStack(spacing: 0) {
                                 Text(model.draft).font(term(12)).foregroundStyle(.clear)
@@ -6664,10 +6673,11 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let baseModel = model.externalChats[idx].modelId ?? AgyCLI.model
         if model.externalChats[idx].modelId == nil { model.externalChats[idx].modelId = baseModel; model.saveCodex() }
         let useNeon = (baseModel.hasPrefix("gemini-4-hydrogen") || baseModel.hasPrefix("gemini-hydrogen")) && hasNeonPrefix(combinedText)
-        let chosenModel = useNeon ? "gemini-4-neon-high" : baseModel
+        let useOpus = baseModel.hasPrefix("claude-sonnet") && hasOpusPrefix(combinedText)
+        let chosenModel = useNeon ? "gemini-4-neon-high" : useOpus ? "claude-opus-5-5-high" : baseModel
         var arguments = ["--model", chosenModel, "--dangerously-skip-permissions", "--output-format", "stream-json"]
         if let thread = model.externalChats[idx].thread { arguments += ["--conversation", thread] }
-        var prompt = rewritingBtw(useNeon ? stripNeonPrefix(combinedText) : combinedText)
+        var prompt = rewritingBtw(useNeon ? stripNeonPrefix(combinedText) : useOpus ? stripOpusPrefix(combinedText) : combinedText)
         for image in combinedImages { prompt += "\n[image: \(image)]" }
         arguments += ["-p", prompt]
         let output = Pipe()
