@@ -188,6 +188,7 @@ function smoke(e){if(fx.length>460)return;const sz=e.T.size,mat=new THREE.Sprite
 function killEnemy(e,quiet){ // quiet: cleared by the boss arrival - shatters, no kill/xp/drops/hazards
   if(!quiet&&e.ultHeld&&KA.ult&&KA.ult.tg===e&&!KA.ult.struck){e.hp=1;return} /* the ultimate's target (titan too) cannot die before the final thrust */
   if(!quiet&&!e.finHeld&&G.mode==='story'&&storyFinal(e)){storyHold(e);return} // the stage's last hit: freeze on it, zoom in, then let it shatter where you can see it
+  if(G.mode==='royale'&&royaleLast(e))return; // the match's last rival gets the same finisher
   e.state='dead';scene.remove(e.g);if(e.tele){scene.remove(e.tele.g);e.tele=null}if(e.slamRing){scene.remove(e.slamRing);e.slamRing=null}if(e.line){scene.remove(e.line);e.line=null}
   enemies=enemies.filter(o=>o!==e);if(!quiet)G.kills++;if(!quiet&&e.wv===G.wave)G.wl=Math.max(0,G.wl-1);sfx('shatter');if(!quiet&&G.mode==='story')storyKill(e);
   if(G.mode==='royale')royaleOnKill(e,quiet);

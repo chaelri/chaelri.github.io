@@ -218,7 +218,7 @@ function renderHp(){
   $('hpFill').classList.toggle('low',P.hp<P.max*.3);
 }
 function hurtPlayer(dmg,fx_,fz,el,noStatus){
-  const br=G.mode==='royale';if(P.inv>0||!P.alive||br&&(BR.over||BR.hold>0))return;if(P.shield>0){P.shield--;P.inv=.5;SHU.uF.value=1;ringFx(P.x,P.z,0xffffff,.5,2,.3,.9);popNum(P.x,2.6,P.z,'blocked','dot','#e6edf7');sfx('freeze');return}
+  const br=G.mode==='royale';if(P.inv>0||!P.alive||br&&(BR.over||BR.fin||BR.hold>0))return;if(P.shield>0){P.shield--;P.inv=.5;SHU.uF.value=1;ringFx(P.x,P.z,0xffffff,.5,2,.3,.9);popNum(P.x,2.6,P.z,'blocked','dot','#e6edf7');sfx('freeze');return}
   dmg=teamAbsorb(dmg);
   if(dmg<=0){P.inv=br?.08:.32;sfx('freeze');return}
   P.hp=Math.max(0,P.hp-dmg);kaelCry();P.inv=br?.12:.9;P.hurtT=br?.08:.42;const busy=br&&P.atkT>=0;if(!br)P.atkT=-1;hpGhostWait=.4; /* royale: rivals trade blows, so a hit does not stop your swing or make you untouchable */
