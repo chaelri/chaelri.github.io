@@ -2773,6 +2773,22 @@ function boot() {
         syncSet();
       }
     }
+    // One-time migration: move ₱62,501.54 BPI credit out of accounts (back to ₱0) and apply it directly to Medical Bills (Jan–Feb paid via credit, ₱8,180.29 left in Mar).
+    if (val && !appData.bpiCreditToMedBills) {
+      appData.bpiCreditToMedBills = true;
+      const bpi = (appData.accounts || []).find((a) => a.id === "acc2" || (a.owner === "charlie" && /bpi/i.test(a.name || "")));
+      if (bpi) bpi.amount = 0;
+      appData.paid = appData.paid || {};
+      appData.paid["2027-01"] = appData.paid["2027-01"] || {};
+      appData.paid["2027-01"]["medical-bills-jan-2027"] = true;
+      appData.paid["2027-01"]["medical-bills-2027"] = true;
+      appData.paid["2027-02"] = appData.paid["2027-02"] || {};
+      appData.paid["2027-02"]["medical-bills-2027"] = true;
+      appData.overrides = appData.overrides || {};
+      appData.overrides["2027-03"] = appData.overrides["2027-03"] || {};
+      appData.overrides["2027-03"]["medical-bills-2027"] = 8180.29;
+      syncSet();
+    }
     if (reconcileAutoPaid()) syncSet();
     if (firstLoad) {
       firstLoad = false;
