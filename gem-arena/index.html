@@ -806,10 +806,10 @@ body.royale :is(#wvB,#stB,#teamSwitch,#weap,#stats .wb,#wvL,#edges,#skills,#lvB,
 #brFeed .mine{font-size:18px;background:#f8efe0;padding-right:18px}#brFeed .mine .brg{width:34px;height:34px}#brFeed .mine>span>b:first-child{color:#8a5a00}
 #brFeed .lost{background:#b3243f;color:#fff8ec}#brFeed .lost b{color:#fff8ec!important}
 #brFeed .in{animation:kfIn .35s cubic-bezier(.2,.9,.2,1.3) both}@keyframes kfIn{from{opacity:0;translate:40px 0;scale:1.15}}
-#brGear{gap:2px;align-self:flex-end;margin-bottom:4px}body.royale #hpTop{align-items:flex-end}
-.brs .brg{width:32px;height:32px;filter:drop-shadow(0 2px 2px rgba(30,20,12,.5))}
+#brGear{gap:4px;align-self:flex-end;margin-bottom:4px}body.royale #hpTop{align-items:flex-end}
+.brs .brg{width:40px;height:40px;filter:drop-shadow(0 2px 2px rgba(30,20,12,.5))}
 body.royale:not(.titling) :is(#flash,#vig){filter:opacity(.45)}
-.brs{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:36px}
+.brs{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:42px}
 body.royale #hpT{white-space:nowrap}body.royale #hpMax{display:none}
 /* gem icons are always cream with a dark edge, the same as the loot lying on the ground */
 .brg svg:not(.gem) g{stroke:#FFF8EC;stroke-width:2.2}.brg svg:not(.gem) g.o{stroke:#1c1315;stroke-width:4.6}
@@ -822,7 +822,7 @@ body.royale:not(.titling) #brEar{display:block}
 #brEar svg{display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 1px 2px rgba(20,12,8,.7))}
 #brEar :is(path,ellipse,circle){fill:currentColor;stroke:#1c1315;stroke-width:3.4;paint-order:stroke fill;stroke-linejoin:round}#brEar .hot{color:#ff8a9d}
 #brPick{position:fixed;z-index:29;left:50%;transform:translateX(-50%);bottom:calc(var(--sa-b,0px) + 104px);align-items:center;gap:8px;white-space:nowrap;opacity:0;pointer-events:none;color:#FFF8EC;font:500 14px/1.25 Fredoka,system-ui,sans-serif;text-shadow:0 1px 4px rgba(20,12,8,.95),0 0 12px rgba(20,12,8,.6)}
-#brPick b{display:block;font-weight:700}#brPick .brg{width:32px;height:32px;filter:drop-shadow(0 2px 2px rgba(30,20,12,.5))}
+#brPick b{display:block;font-weight:700}#brPick .brg{width:40px;height:40px;filter:drop-shadow(0 2px 2px rgba(30,20,12,.5))}
 #brWarn,#brKo{position:absolute;left:50%;transform:translateX(-50%);z-index:26;white-space:nowrap;pointer-events:none;opacity:0;color:#FFF8EC;text-shadow:0 1px 0 #1c1315,0 0 8px rgba(28,19,21,.9)}
 #brWarn{top:calc(var(--sa-t,0px) + 96px);font:400 italic 38px/1 'Editors Note',serif;transition:opacity .2s}
 #brWarn b{font-weight:400;color:#ff8fa3}#brWarn.on{opacity:1;animation:brPulse .7s ease-in-out infinite alternate}
