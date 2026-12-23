@@ -58,7 +58,7 @@ ringFx(px+Math.sin(fa)*.9,pz+Math.cos(fa)*.9,0xffffff,.3,2,.35,.9);
     const k=u-1.6;if(!PK.hitS&&k>.4){PK.hitS=true;sfx('arrowHit')}if(k<.1)PK.hitS=false;flyA.visible=k<.45;flyA.position.copy(PK.p0).addScaledVector(PK.dir,k*28)}
   sp.needsUpdate=true}
 function startGame(){battleWarden.show(false);G.keepRocks=!!G.title; // the rocks from the hero picker stay put into the run
-  setTimeout(()=>{if(!G.title)waveBanner(1)},1300);
+  setTimeout(()=>{if(!G.title&&G.mode!=='royale')waveBanner(1)},1300);
   hero.g.visible=true;hero3.g.visible=false;hero.setPalette(skinOf(G.cls));leaveMenus();$('xF').style.display='none';flyA.visible=false;sword.userData.r.rotation.set(Math.PI/2-.5,0,0);G.pick=false;hero2.g.visible=false;hero.g.scale.setScalar(1);{const tD=camDist(),gD=(VW()<VH()?34:24)*(1+.22*(G.eagleZ||0));G.intro0=clamp(tD/gD,.3,1)}G.intro=0;document.body.classList.add('intro');setTimeout(()=>document.body.classList.remove('intro'),2200);backSword.visible=backBow.visible=false;$('title').style.display='none';$('cls').style.display='none';G.title=false;document.body.classList.remove('titling');reset();P.face=YAW;setWeapon(G.cls);P.idleT=1;sword.visible=bow.visible=false;backSword.visible=G.cls==='sword';backBow.visible=G.cls==='bow'} // start with the weapon already on the back (no flash in hand)
 /* ================= menus: landing, lobby, character select, mode select =================
    G.title stays true on every menu screen, so the run code's G.title guards keep working.
