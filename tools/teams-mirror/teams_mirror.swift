@@ -270,6 +270,16 @@ func isConnectingScreen(_ lines: [OCRLine]) -> Bool {
     return joined.contains("connecting to") || joined.contains("connecting…")
 }
 
+func isTeamsLockScreen(_ lines: [OCRLine]) -> Bool {
+    let joined = lines.map { $0.text.lowercased() }.joined(separator: " ")
+    return joined.contains("enter pin")
+        || joined.contains("enter your pin")
+        || joined.contains("enter passcode")
+        || joined.contains("unlock teams")
+        || joined.contains("microsoft authenticator")
+        || joined.contains("sign in to")
+}
+
 func isBlockedScreen(_ lines: [OCRLine]) -> String? {
     let joined = lines.map { $0.text.lowercased() }.joined(separator: " ")
     if joined.contains("iphone in use") {
@@ -554,6 +564,7 @@ guard connected else {
 }
 
 var note = ""
+var leaveMirroringOpen = false
 if isInTeams(lines) {
     if isOnChatTab(lines) {
         note = "iPhone Mirroring is active and already open on **Microsoft Teams → Chat**."
@@ -569,29 +580,66 @@ if isInTeams(lines) {
     }
 } else {
     openTeamsViaSpotlight()
-    sleep(2)
-    _ = captureWindow(bounds: winBounds, to: latestImagePath)
-    lines = recognizeText(imagePath: latestImagePath)
-    if isInTeams(lines) && !isOnChatTab(lines), let chatTab = findChatTab(lines) {
+    // Poll up to 10s for Teams to finish launching (or stop if it asks for a PIN/login).
+    var reachedTeams = false
+    for _ in 0..<10 {
+        sleep(1)
+        _ = captureWindow(bounds: winBounds, to: latestImagePath)
+        lines = recognizeText(imagePath: latestImagePath)
+        if isTeamsLockScreen(lines) {
+            leaveMirroringOpen = true
+            break
+        }
+        if isInTeams(lines) {
+            reachedTeams = true
+            break
+        }
+    }
+    if leaveMirroringOpen {
+        let jsonPath = "\(outputDir)/error.json"
+        let payload: [String: Any] = [
+            "title": "Teams Locked",
+            "subtitle": "Enter your PIN in iPhone Mirroring, then run again.",
+            "error": true,
+            "items": []
+        ]
+        if let data = try? JSONSerialization.data(withJSONObject: payload, options: []) {
+            try? data.write(to: URL(fileURLWithPath: jsonPath))
+            let islandBin = NSHomeDirectory() + "/Applications/Island.app/Contents/MacOS/island"
+            if FileManager.default.isExecutableFile(atPath: islandBin) {
+                let proc = Process()
+                proc.executableURL = URL(fileURLWithPath: islandBin)
+                proc.arguments = ["teams", jsonPath]
+                proc.standardOutput = FileHandle.nullDevice
+                proc.standardError = FileHandle.nullDevice
+                try? proc.run()
+            }
+        }
+        fputs("Blocked: Teams is locked. Enter your PIN in iPhone Mirroring.\n", stderr)
+        exit(0)
+    }
+    if reachedTeams && !isOnChatTab(lines), let chatTab = findChatTab(lines) {
         clickInWindow(bounds: winBounds, normX: chatTab.midX, normY: chatTab.midY)
         usleep(900_000)
         _ = captureWindow(bounds: winBounds, to: latestImagePath)
         lines = recognizeText(imagePath: latestImagePath)
     }
-    if isInTeams(lines) && isOnChatTab(lines) {
+    if reachedTeams && isOnChatTab(lines) {
         note = "Opened **Microsoft Teams → Chat** via iPhone Mirroring Spotlight."
+    } else if reachedTeams {
+        note = "Opened Microsoft Teams, but the Chat tab was not active."
     } else {
-        note = "Attempted to open Teams via Spotlight; check the screen capture at \(latestImagePath)."
+        leaveMirroringOpen = true
+        fputs("Error: Teams did not finish opening. Leaving iPhone Mirroring open.\n", stderr)
+        exit(1)
     }
 }
 
-// Close Teams via the iPhone App Switcher so the next run opens it fresh.
-if isInTeams(lines) {
+// Close Teams via the iPhone App Switcher and quit Mirroring only after a valid Teams capture.
+if !leaveMirroringOpen && isInTeams(lines) {
     closeTeamsViaAppSwitcher(bounds: winBounds)
+    hideMirroringAndRestore(previousApp: previousApp)
 }
-
-// Immediately hide iPhone Mirroring and return focus to whatever app was in front.
-hideMirroringAndRestore(previousApp: previousApp)
 
 let parsed = parseChatSummary(lines)
 let summary = formatSummary(items: parsed.items, badges: parsed.badges, note: note)
