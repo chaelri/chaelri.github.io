@@ -160,7 +160,7 @@ function brBuildMap(){
   const curtain=new THREE.Mesh(new THREE.CylinderGeometry(1,1,1,96,1,true).translate(0,.5,0),new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,
     uniforms:{uBrT:BRU.uBrT,uR:{value:1}},vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader:`varying vec2 v;uniform float uBrT,uR;void main(){float n=max(6.,floor(uR*2.2));vec2 q=vec2(v.x*n+v.y*.9,v.x*n-v.y*.9);q+=uBrT*vec2(.05,-.07);
-      float e=smoothstep(.9,1.,max(abs(fract(q.x)*2.-1.),abs(fract(q.y)*2.-1.)));gl_FragColor=vec4(vec3(1.,.28,.46)*(.16+.4*e)*pow(1.-v.y,1.6),1.);}`}));
+      float e=smoothstep(.9,1.,max(abs(fract(q.x)*2.-1.),abs(fract(q.y)*2.-1.)));gl_FragColor=vec4(vec3(1.,.28,.46)*(.16+.4*e)*pow(max(0.,1.-v.y),1.6),1.);}`}));
   curtain.frustumCulled=false;curtain.renderOrder=5;g.add(curtain);BRM.curtain=curtain;
   g.visible=false;scene.add(g);BRM.g=g;
 }

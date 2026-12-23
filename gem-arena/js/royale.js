@@ -115,7 +115,11 @@ function royaleOnKill(e,quiet){
   const best=[...BR_GEAR].sort((a,b)=>e.gear[b]-e.gear[a]).filter(k=>e.gear[k]).slice(0,2);best.forEach((k,i)=>brDrop(k,e.gear[k],e.x+(i?-1:1),e.z,true));brDrop('medkit',1,e.x,e.z+1,true);
   const left=BR.bots.length;
   if(!left&&P.alive&&!BR.over)brWin();else if(P.alive&&!BR.over&&(left===2||left===1)&&BR.total>3)toast(left===1?'one rival <b>left</b>':'final <b>three</b>')}
-function brKo(e){const el=$('brKo');el.innerHTML=`beat ${brWho(e)}`;el.getAnimations().forEach(a=>a.cancel());el.animate([{opacity:0,transform:'translate(-50%,12px)'},{opacity:1,transform:'translate(-50%,0)',offset:.12},{opacity:1,transform:'translate(-50%,0)',offset:.75},{opacity:0,transform:'translate(-50%,-8px)'}],{duration:1900,easing:'ease-out'})}
+function brKo(e){
+  const el=$('brKo'),n=BR.kills;BR.combo=G.time-(BR.koT??-99)<5?(BR.combo||1)+1:1;BR.koT=G.time;
+  el.innerHTML=`${brGem(BR_GOLD,BR_LOOT.power.i)}<b>${['knockout','double knockout','triple knockout'][Math.min(BR.combo,3)-1]}</b><span>you beat ${brWho(e)} · ${n} ${n===1?'kill':'kills'}</span>`;
+  el.getAnimations().forEach(a=>a.cancel());el.animate([{opacity:0,transform:'translate(-50%,0) scale(1.6)'},{opacity:1,transform:'translate(-50%,0) scale(1)',offset:.09},{opacity:1,transform:'translate(-50%,0) scale(1)',offset:.82},{opacity:0,transform:'translate(-50%,-12px) scale(1)'}],{duration:2400});
+  sfx('sigGold');ringFx(e.x,e.z,0xf5c76b,.4,3.6,.6,.95);ringFx(e.x,e.z,0xffffff,.3,2.2,.4,.8);for(let i=0;i<12;i++)trail(e.x+rnd(-1,1),rnd(.4,2.6),e.z+rnd(-1,1),'gold',.8,1.8)}
 function brLose(){if(BR.over)return;BR.place=BR.bots.length+1;brFeed(`${brWho(BR.lastBy)} <i>${BR.lastBy?'beat':'took'}</i> ${brWho(BR.me)}`);P.alive=false;P.deadT=0;P.tgt=null;sfx('die');G.slowmo=.7;brEnd(false)}
 function brWin(){BR.place=1;P.inv=0;G.slowmo=1;toast('last hero <b>standing</b>');brEnd(true)}
 function brEnd(won){
@@ -173,7 +177,7 @@ function royaleSet(on){ // off: put the arena back exactly as the menus and the 
 function royaleBegin(){
   brClean();document.body.classList.add('royale');ARENA=BR_ARENA;brMapShow(true);
   for(const e of enemies)scene.remove(e.g);enemies.length=0;for(const r of rocks)scene.remove(r.g);rocks.length=0;
-  Object.assign(BR,{on:true,over:false,won:false,live:false,src:null,hold:3.2,count:4,kills:0,looted:0,lastBy:null,rootT:0,zoom:1,usedAuto:BR.auto,outside:false,mapT:0,look:{x:0,z:0},gear:{armor:0,power:0,visor:0,boots:0}});brHudKey='';
+  Object.assign(BR,{on:true,over:false,won:false,live:false,src:null,hold:3.2,count:4,kills:0,looted:0,lastBy:null,rootT:0,zoom:1,usedAuto:BR.auto,combo:0,koT:-99,outside:false,mapT:0,look:{x:0,z:0},gear:{armor:0,power:0,visor:0,boots:0}});brHudKey='';
   BR.storm={x:0,z:0,r:BR_START_R,nx:0,nz:0,nr:25,phase:0,t:BR_PHASES[0].wait,closing:false,tick:.5};brNextZone();
   /* your hero, alone */
   const cls=BR_KEYS.includes(G.cls)?G.cls:'sword',cfg=BR_HERO[cls];G.cls=cls;TEAM.active=cls;teamKael(false);wrenMode(cls==='bow');for(const k in U)U[k]=0;

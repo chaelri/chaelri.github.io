@@ -806,7 +806,8 @@ body.royale:not(.titling) :is(#pz,#snd,#brAuto){filter:drop-shadow(0 0 1px #1c13
 
 /* match: words and shapes sit straight on the scene, like the rest of the HUD */
 #brAuto,#brMap,#brGear,#brFeed,#brWarn,#brKo{display:none}
-body.royale:not(.titling) :is(#brMap,#brWarn,#brKo){display:block}
+body.royale:not(.titling) :is(#brMap,#brWarn){display:block}
+body.royale:not(.titling) #brKo{display:flex}
 body.royale:not(.titling) #brAuto{display:grid}
 body.royale:not(.titling) :is(#brGear,#brFeed){display:flex}
 body.royale :is(#stB,#teamSwitch,#weap,#stats .wb,#wvL,#edges,#skills,#lvB,#xpBar,#lvT,#xpT){display:none!important}
@@ -825,14 +826,17 @@ body.royale :is(#stB,#teamSwitch,#weap,#stats .wb,#wvL,#edges,#skills,#lvB,#xpBa
 #brWarn{top:calc(var(--sa-t,0px) + 96px);font:400 italic 38px/1 'Editors Note',serif;transition:opacity .2s}
 #brWarn b{font-weight:400;color:#ff8fa3}#brWarn.on{opacity:1;animation:brPulse .7s ease-in-out infinite alternate}
 @keyframes brPulse{to{scale:1.06}}
-#brKo{bottom:calc(var(--sa-b,0px) + 136px);font:600 24px/1 Fredoka,sans-serif}
+#brKo{bottom:calc(var(--sa-b,0px) + 136px);flex-direction:column;align-items:center;gap:4px;font:600 15px/1.3 Fredoka,sans-serif}
+#brKo .brg{width:48px;height:48px}
+#brKo>b{font:400 italic 38px/1.1 'Editors Note',serif;color:#f5c76b}
+#brKo span b{font-weight:700}
 #stats.brHot div:nth-child(3) :is(b,small){color:#ff8fa3!important}
 body.royale:has(#over[style*="grid"]) :is(#brMap,#brFeed,#brGear,#brWarn,#brKo,#brAuto){display:none!important}
 @container stage (max-height:540px){
   #brMap{inset:calc(var(--sa-t,0px) + 48px) calc(var(--sa-r,0px) + 12px) auto auto!important;width:112px!important;height:112px!important}
   #brFeed{top:calc(var(--sa-t,0px) + 8px);right:auto;left:calc(var(--sa-l,0px) + 12px);align-items:flex-start;font-size:12px;top:calc(var(--sa-t,0px) + 64px)}
   #brAuto{top:8px;right:calc(116px + var(--sa-r))}
-  #brWarn{top:calc(var(--sa-t,0px) + 72px);font-size:24px}#brKo{bottom:calc(var(--sa-b,0px) + 104px);font-size:20px}
+  #brWarn{top:calc(var(--sa-t,0px) + 72px);font-size:24px}#brKo{bottom:calc(var(--sa-b,0px) + 88px);gap:0}#brKo .brg{width:32px;height:32px}#brKo>b{font-size:24px}
 }
 @container stage (orientation:portrait){#brAuto{right:108px;top:8px}#brMap{inset:calc(var(--sa-t,0px) + 136px) 12px auto auto!important;width:112px!important;height:112px!important}#brFeed{top:calc(var(--sa-t,0px) + 144px);right:auto;left:20px;align-items:flex-start;font-size:12px}#brWarn{top:calc(var(--sa-t,0px) + 152px);font-size:24px}#brKo{bottom:calc(var(--sa-b,0px) + 240px)}}
 #stage #teamSwitch i,#stage #teamSwitch em{display:none!important}
@@ -891,9 +895,9 @@ body.nolv #lvB,body.nolv #lvT,body.nolv #xpT,body.nolv #xpBar{display:none!impor
 <script defer src="./js/main.js?v=15"></script>
 <script defer src="./js/wren.js?v=7"></script>
 <script defer src="./js/team.js?v=19"></script>
-<script defer src="./js/royale-map.js?v=3"></script>
+<script defer src="./js/royale-map.js?v=4"></script>
 <script defer src="./js/royale-bots.js?v=2"></script>
-<script defer src="./js/royale.js?v=4"></script>
+<script defer src="./js/royale.js?v=5"></script>
 <script defer src="./js/cards.js?v=1"></script>
 <script defer src="./js/app.js?v=20"></script>
 <style>/* HUD bars = the enemy head-bar look (Charlie 2026-12-02): square, thick dark outline, flat fill on a dark maroon track */
