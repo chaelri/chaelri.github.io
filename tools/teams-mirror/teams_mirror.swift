@@ -271,13 +271,11 @@ func openTeamsViaSpotlight(bounds: WindowBounds) {
     let spotLines = recognizeText(imagePath: spotPath)
     let joined = spotLines.map { $0.text.lowercased() }.joined(separator: " ")
     if joined.contains("teams") && (joined.contains("open") || joined.contains("search in app")) {
-        if let hit = spotLines.first(where: { $0.y < 0.20 && $0.text.lowercased().contains("teams") }) {
-            clickInWindow(bounds: bounds, normX: hit.midX, normY: hit.midY)
-        } else if let iconLabel = spotLines.first(where: { $0.y >= 0.20 && $0.y <= 0.45 && $0.text.lowercased() == "teams" }) {
-            // Click slightly above the "Teams" label to tap its app icon
+        if let iconLabel = spotLines.first(where: { $0.y >= 0.20 && $0.y <= 0.35 && $0.x >= 0.06 && $0.x <= 0.50 && $0.text.lowercased() == "teams" }) {
+            // Click directly on the big Teams app icon above its label (not the "Teams - Open" search field).
             clickInWindow(bounds: bounds, normX: iconLabel.midX, normY: max(0.18, iconLabel.y - 0.05))
         } else {
-            clickInWindow(bounds: bounds, normX: 0.35, normY: 0.14)
+            clickInWindow(bounds: bounds, normX: 0.185, normY: 0.225)
         }
     }
 }
