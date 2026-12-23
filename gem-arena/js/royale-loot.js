@@ -4,56 +4,92 @@
    Then the ears: rivals you cannot see still make footsteps, and a small arrow round your hero says which way. */
 const BR_PEST={types:['shard','spitter','shard'],hp:{shard:42,spitter:36},see:5.2,leash:8};
 
-/* ---- the box: a small chest with a cut gem for a lock ---- */
+/* ---- the box: a small chest with a cut gem for a lock, plus a crowned purple tier-3 jackpot chest ---- */
 const brBoxG=(()=>{
   const flat=l=>mergeGeometries(l.map(q=>q.index?q.toNonIndexed():q),false),B=(w,h,d,x,y,z)=>new THREE.BoxGeometry(w,h,d).translate(x,y,z);
-  const L=(r,w)=>{const g=new THREE.CylinderGeometry(r,r,w,10);g.rotateZ(Math.PI/2);g.scale(1,.8,1);return g.translate(0,.62,0)};
+  const C=(r0,r1,h,n=8)=>new THREE.CylinderGeometry(r1,r0,h,n),K=(r,h,n=6)=>new THREE.ConeGeometry(r,h,n),O=r=>new THREE.OctahedronGeometry(r);
+  const L=(r,w,sy=.8,y=.62)=>{const g=new THREE.CylinderGeometry(r,r,w,10);g.rotateZ(Math.PI/2);g.scale(1,sy,1);return g.translate(0,y,0)};
+  const fat=(g,ol=.085)=>{const c=g.clone();c.computeBoundingBox();const b=c.boundingBox,sz=b.getSize(new THREE.Vector3()),ctr=b.getCenter(new THREE.Vector3());c.translate(-ctr.x,-ctr.y,-ctr.z);c.scale((sz.x/2+ol)/Math.max(sz.x/2,.01),(sz.y/2+ol)/Math.max(sz.y/2,.01),(sz.z/2+ol)/Math.max(sz.z/2,.01));c.translate(ctr.x,ctr.y,ctr.z);return c};
   const wood=flat([B(1.36,.62,.92,0,.33,0),L(.46,1.34)]),gold=flat([B(.17,.68,1,-.5,.34,0),B(.17,.68,1,.5,.34,0),L(.51,.17).translate(-.5,0,0),L(.51,.17).translate(.5,0,0),B(1.44,.1,1,0,.62,0)]);
-  const gem=new THREE.OctahedronGeometry(.23);gem.scale(1,1.15,.6);gem.translate(0,.62,.53);
-  const hull=flat([B(1.54,.78,1.1,0,.34,0),L(.57,1.5),gem.clone().translate(0,-.62,-.53).scale(1.3,1.3,1.3).translate(0,.62,.53)]);return{wood,gold,gem,hull}})();
+  const gem=O(.23);gem.scale(1,1.15,.6);gem.translate(0,.62,.53);
+  const hull=flat([B(1.54,.78,1.1,0,.34,0),L(.57,1.5),gem.clone().translate(0,-.62,-.53).scale(1.3,1.3,1.3).translate(0,.62,.53)]);
+  const cBase=B(1.42,.66,.96,0,.35,0),cLid=L(.49,1.4,.84,.66),cCorners=[];
+  for(const sx of[-1,1])for(const sz of[-1,1])cCorners.push(B(.24,.24,.24,sx*.65,.14,sz*.43));
+  const cBand=C(.28,.32,.14,8).translate(0,1.12,0),cProngs=[K(.085,.28,5).translate(0,1.31,.22),K(.075,.23,5).translate(-.22,1.28,.06),K(.075,.23,5).translate(.22,1.28,.06),K(.075,.22,5).translate(-.14,1.27,-.2),K(.075,.22,5).translate(.14,1.27,-.2)];
+  const cGold=flat([B(.18,.72,1.05,-.52,.36,0),B(.18,.72,1.05,.52,.36,0),L(.54,.18,.84,.66).translate(-.52,0,0),L(.54,.18,.84,.66).translate(.52,0,0),B(1.5,.11,1.05,0,.66,0),...cCorners,cBand,...cProngs,O(.3).scale(1.05,1.22,.45).translate(0,.66,.52)]);
+  const cFront=O(.24).scale(1,1.2,.62).translate(0,.66,.58),cTop=O(.17).scale(1,1.35,1).translate(0,1.29,0);
+  const cHull=flat([fat(cBase,.09),fat(cLid,.095),fat(cFront,.07),fat(cBand,.075),fat(cTop,.07),...cProngs.map(p=>fat(p,.06))]);
+  return{wood,gold,gem,hull,cBody:flat([cBase,cLid]),cGold,cGem:flat([cFront,cTop]),cHull,ring:new THREE.RingGeometry(.95,1.15,32)}})();
 const brBoxInk=new THREE.MeshBasicMaterial({color:0x2a1a16,side:THREE.BackSide});
 /* a monster-shaped slot in the enemy list, so every attack in the game already knows how to hit it */
 function brFoe(type,x,z,el,hp,tier,o={}){
   spawnEnemy(type,x,z,el,{elite:tier===3});const e=enemies[enemies.length-1];if(e.ring){scene.remove(e.ring);fx=fx.filter(f=>f.m!==e.ring);e.ring=null}
   Object.assign(e,{tier,homeX:x,homeZ:z,state:'chase',t:1,hp,max:hp,ghost:hp,angry:null,smash:0,elite:false,layers:1,...o});e.g.position.y=0;return e}
 function brChest(into,tier,flash={value:0}){
+  if(tier===3){
+    const inner=new THREE.Group();inner.scale.setScalar(1.16);into.add(inner);
+    const mk=(g,m,cast=true)=>{const q=new THREE.Mesh(g,m);q.castShadow=q.receiveShadow=cast;inner.add(q);return q};
+    mk(brBoxG.cBody,gemMat('#c892ff','#581ea8',.26,flash,'#ffffff'));
+    mk(brBoxG.cGold,gemMat('#ffe278','#b67414',.85,flash,'#ffffff'),false);
+    mk(brBoxG.cGem,gemMat('#ffd8ff','#b52bff',1,flash,'#ffffff'),false);
+    inner.add(new THREE.Mesh(brBoxG.cHull,brBoxInk));
+    const ring=new THREE.Mesh(brBoxG.ring,new THREE.MeshBasicMaterial({color:0xc07dff,transparent:true,opacity:.72,depthWrite:false,side:THREE.DoubleSide,toneMapped:false}));
+    ring.rotation.x=-Math.PI/2;ring.position.y=.05;into.add(ring);into.userData.crownRing=ring;return into}
   const c=tier>1?['#8fd8ff','#1d6ec2']:['#b98256','#6b4126'],mk=(g,m)=>{const q=new THREE.Mesh(g,m);q.castShadow=q.receiveShadow=true;into.add(q);return q};
   const wood=mk(brBoxG.wood,gemMat(c[0],c[1],.12,flash,'#ffffff')),gold=mk(brBoxG.gold,gemMat('#ffd873','#b0761c',.7,flash,'#ffffff'));mk(brBoxG.gem,gemMat('#fff1b8','#ff9f2e',1,flash,'#ffffff')).castShadow=false;
   if(tier<2)wood.material.uniforms.uSpec.value=.05;gold.castShadow=false;into.add(new THREE.Mesh(brBoxG.hull,brBoxInk));return into}
 function brBox(x,z,tier){
-  const e=brFoe('shard',x,z,'fire',tier>1?95:60,tier,{isPest:true,isBox:true,bm:null});e.T={...TYPES.shard,r:.85,size:1};
+  const e=brFoe('shard',x,z,'fire',tier===3?140:tier>1?95:60,tier,{isPest:true,isBox:true,bm:null});e.T={...TYPES.shard,r:tier===3?.95:.85,size:1};
   e.body.clear();brChest(e.body,tier,e.flash);
-  e.face=e.body.rotation.y=rnd(-.5,.5);e.bar.position.y=1.75;e.bar.visible=false;e.shine={x,z,c:tier>1?[.45,.8,1]:[1,.76,.36],r:3.4,k:.42};return e}
+  e.face=e.body.rotation.y=rnd(-.5,.5);e.bar.position.y=tier===3?2.15:1.75;e.bar.visible=false;e.shine=tier===3?{x,z,c:[.78,.42,1],r:4.8,k:.62}:{x,z,c:tier>1?[.45,.8,1]:[1,.76,.36],r:3.4,k:.42};return e}
 /* boxes do nothing but shake, and they are solid */
 function brTickBox(e,dt){
   e.flash.value=Math.max(0,e.flash.value-dt*6);e.kx=e.kz=0;e.lift=e.stag=e.frozen=e.chill=e.burn=e.root=0;e.ice.visible=e.rootM.visible=false;
   e.shakeT=Math.max(0,(e.shakeT||0)-dt);if(e.flash.value>.6)e.shakeT=.22;const k=e.shakeT/.22;
   e.x=e.homeX;e.z=e.homeZ;e.g.visible=Math.hypot(e.x-camT.x,e.z-camT.z)<30;e.g.position.set(e.x,0,e.z);e.body.rotation.set(0,e.face,Math.sin(k*20)*.13*k);e.body.scale.set(1+.1*k,1-.12*k,1+.1*k);
-  const push=(u,r)=>{const dx=u.x-e.x,dz=u.z-e.z,d=Math.hypot(dx,dz)||.01,m=.82+r;if(d<m){u.x=e.x+dx/d*m;u.z=e.z+dz/d*m}};if(P.alive&&!P.mv)push(P,.4);for(const b of BR.bots)if(!(b.act&&b.act.k==='ult'))push(b,.4);
+  const cr=e.body.userData&&e.body.userData.crownRing;
+  if(cr){const p=(G.time*.85+Math.abs(e.x)*.2)%1;cr.scale.setScalar(.92+p*.34);cr.material.opacity=.78*(1-p);
+    if(e.g.visible&&Math.random()<dt*2)trail(e.x+rnd(-.65,.65),rnd(.4,1.5),e.z+rnd(-.65,.65),'br3',rnd(.45,.85),rnd(1,1.5))}
+  const push=(u,r)=>{const dx=u.x-e.x,dz=u.z-e.z,d=Math.hypot(dx,dz)||.01,m=(e.tier===3?.95:.82)+r;if(d<m){u.x=e.x+dx/d*m;u.z=e.z+dz/d*m}};if(P.alive&&!P.mv)push(P,.4);for(const b of BR.bots)if(!(b.act&&b.act.k==='ult'))push(b,.4);
   const q=clamp(e.hp/e.max);e.ghost=e.hp;e.bar.visible=e.g.visible&&q<.999;if(e.bar.visible){e.bar.quaternion.copy(camera.quaternion);drawEnemyLayers(e,q,q,2)}
   return true}
 /* what falls out */
 let brBagL=[];const brBag=()=>{if(!brBagL.length)brBagL=['armor','armor','armor','power','power','power','boots','boots','visor','medkit','medkit','ult'].sort(()=>Math.random()-.5);return brBagL.pop()}; /* drawn from a shuffled bag: random order, fair share */
 const brRoll=(k,p2,p3=0)=>!BR_GEAR.includes(k)?1:Math.random()<p3?3:Math.random()<p2?2:1;
 function brSpill(e){
+  if(e.isBox&&e.tier===3){
+    const ks=[...BR_GEAR].sort(()=>Math.random()-.5).slice(0,3),off=rnd(0,6.28);
+    ks.forEach((k,i)=>{const a=off+i/3*6.28;brDrop(k,3,e.x+Math.cos(a)*1.3,e.z+Math.sin(a)*1.3,true)});
+    if(brNear(e.x,e.z)){brGlow(e.x,e.z,0xc86bff,7,.9,1.3);ringFx(e.x,e.z,0xc86bff,.4,3.6,.5,.95);ringFx(e.x,e.z,0xffe280,.3,2.4,.45,.9);
+      for(let i=0;i<12;i++){const a=i/12*6.283;iceShard(e.x,.9,e.z,['#f3d6ff','#8b35e8'],1.2,Math.cos(a)*5.2,rnd(3.2,6.2),Math.sin(a)*5.2,.72)}sfx('chest')}
+    return}
   const n=e.isBox?e.tier>1?3:2:e.pay?1:0,off=rnd(0,6.28),used=[];
   for(let i=0;i<n;i++){let k=brBag();for(let j=0;j<6&&(used.includes(k)||e.isBox&&!i&&!BR_GEAR.includes(k));j++)k=brBag();used.push(k);const a=off+i/n*6.28;
-    brDrop(k,e.isBox?e.tier>1?brRoll(k,1,.3):brRoll(k,.4):brRoll(k,.3),e.x+Math.cos(a)*1.15,e.z+Math.sin(a)*1.15,true)}
+    brDrop(k,e.isBox?e.tier>1?brRoll(k,1,0):brRoll(k,.4,0):brRoll(k,.3,0),e.x+Math.cos(a)*1.15,e.z+Math.sin(a)*1.15,true)}
   if(e.isBox&&brNear(e.x,e.z)){brGlow(e.x,e.z,0xffc65c,5,.7,1);sfx('chest')}}
 
 /* ---- a new map every match ---- */
 function brFillMap(){
   const taken=[],free=(x,z,gap,pad=1)=>!brInWall(x,z,pad)&&brBushAt(x,z)<0&&!taken.some(q=>Math.hypot(q[0]-x,q[1]-z)<Math.max(gap,q[2])),
-    keep=(x,z,gap)=>{taken.push([x,z,2.2]);return{x,z}},
-    out=(gap,pad,far=0,lim=36)=>{for(let i=0;i<300;i++){const x=rnd(-lim,lim),z=rnd(-lim,lim);if(!brRoomAt(x,z)&&Math.hypot(x,z)>far&&free(x,z,gap,pad))return keep(x,z,gap)}return null},
-    room=(r,gap)=>{for(let i=0;i<120;i++){const x=r.x+rnd(-1,1)*(r.hw-1.5),z=r.z+rnd(-1,1)*(r.hd-1.3);if(brRoomAt(x,z)===r&&free(x,z,gap,.8))return keep(x,z,gap)}return null};
+    keep=(x,z,gap)=>{taken.push([x,z,Math.max(2.2,gap||2.2)]);return{x,z}},
+    out=(gap,pad,far=0,lim=36)=>{for(let i=0;i<300;i++){const x=rnd(-lim,lim),z=rnd(-lim,lim);if(!brRoomAt(x,z)&&Math.hypot(x,z)>far&&free(x,z,gap,pad))return keep(x,z,2.2)}return null},
+    room=(r,gap)=>{for(let i=0;i<120;i++){const x=r.x+rnd(-1,1)*(r.hw-1.5),z=r.z+rnd(-1,1)*(r.hd-1.3);if(brRoomAt(x,z)===r&&free(x,z,gap,.8))return keep(x,z,2.2)}return null};
   brBagL=[];taken.push([P.x,P.z,3]);for(const b of BR.bots)taken.push([b.x,b.z,3]);
   /* guardians: the crown one always holds its room, the others move between the rest */
   const held=BR.guards?BR_ROOMS.filter(r=>r.guard&&r.guard[0]==='golem').concat(BR_ROOMS.filter(r=>r.guard&&r.guard[0]!=='golem').sort(()=>Math.random()-.5).slice(0,2)):[];
   for(const r of held){const[t,x,z,el]=r.guard,gold=t==='golem';brFoe(t,r.x+x,r.z+z,el,gold?300:130,gold?3:2,{isGuardian:true});taken.push([r.x+x,r.z+z,2.6])}
-  /* indoors is worth the risk */
+  /* indoors is blue and lower only: purple power-ups live exclusively in the 2 crowned chests outdoors */
   for(const r of BR_ROOMS){const h=held.includes(r),b=room(r,2.4);if(b)brBox(b.x,b.z,h||Math.random()<.4?2:1);
     for(let i=0,n=Math.floor(rnd(1,3.99));i<n;i++){const q=room(r,2);if(q){const k=brBag();brDrop(k,brRoll(k,.45),q.x,q.z)}}}
+  /* 2 purple crowned jackpot chests: random outdoor spots, far apart from each other and away from spawn points */
+  const units=[P,...BR.bots],cands=[];
+  for(let i=0;i<420&&cands.length<40;i++){const x=rnd(-35,35),z=rnd(-35,35);if(brRoomAt(x,z)||!free(x,z,4,1.6))continue;if(units.some(u=>Math.hypot(u.x-x,u.z-z)<7))continue;cands.push({x,z})}
+  if(cands.length<2)for(let i=0;i<300&&cands.length<12;i++){const x=rnd(-35,35),z=rnd(-35,35);if(!brRoomAt(x,z)&&free(x,z,3,1.5))cands.push({x,z})}
+  if(cands.length){
+    const c1=cands[Math.floor(Math.random()*cands.length)];keep(c1.x,c1.z,6);brBox(c1.x,c1.z,3);
+    const rest=cands.filter(q=>q!==c1),far=rest.filter(q=>Math.hypot(q.x-c1.x,q.z-c1.z)>=42);
+    const pool=far.length?far:rest.sort((a,b)=>Math.hypot(b.x-c1.x,b.z-c1.z)-Math.hypot(a.x-c1.x,a.z-c1.z)).slice(0,3);
+    if(pool.length){const c2=pool[Math.floor(Math.random()*pool.length)];keep(c2.x,c2.z,6);brBox(c2.x,c2.z,3)}}
   for(let i=0;i<6;i++){const q=out(11,1.5);if(q)brBox(q.x,q.z,Math.random()<.2?2:1)}
   /* two or three small ones guard each find; one of them carries it */
   if(BR.guards)for(let i=0;i<4;i++){const q=out(8,1.8);if(!q)continue;const el=ELS[Math.floor(Math.random()*3)],n=Math.random()<.4?3:2;

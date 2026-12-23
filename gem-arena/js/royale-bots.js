@@ -80,7 +80,7 @@ function brSense(u){
   const calm=G.time<BR_T.calm; /* the opening is for looting: only fight someone who is right there or who hit you */
   const mob=f=>f.isMe&&f!==u.foe&&f!==u.hitBy&&!u.isMe&&BR.bots.filter(b=>b!==u&&b.foe===f&&b.state!=='dead').length>=(BR.storm.phase?2:1); /* nobody joins a pile on you: one at a time early, two later */
   for(const f of brFoes(u)){if(mob(f))continue;if(calm&&f!==u.hitBy&&f!==u.foe&&Math.hypot(f.x-u.x,f.z-u.z)>4||!brSees(u,f))continue;const s=Math.hypot(f.x-u.x,f.z-u.z)-(f===u.foe?3:0)-(f===u.hitBy?2.5:0)+f.hp/f.max*3;if(s<score){score=s;best=f}}
-  for(const e of enemies){if(!(e.isGuardian||e.isPest)||e.state==='dead'||!brSees(u,e))continue;const s=Math.hypot(e.x-u.x,e.z-u.z)+(e.isBox?u.isMe||BR.storm.phase<3?5:20:u.hp>u.max*(e.isPest?.45:.65)?e.isPest?4:7:20);if(s<score&&s<18){score=s;best=e}}
+  for(const e of enemies){if(!(e.isGuardian||e.isPest)||e.state==='dead'||!brSees(u,e))continue;const s=Math.hypot(e.x-u.x,e.z-u.z)+(e.isBox?(u.isMe||BR.storm.phase<3?5:20)-(e.tier===3?3:0):u.hp>u.max*(e.isPest?.45:.65)?e.isPest?4:7:20);if(s<score&&s<18){score=s;best=e}}
   if(best){if(best!==u.foe)u.react=u.isMe?.05:rnd(.28,.55);u.foe=best;u.foeT=G.time;u.lx=best.x;u.lz=best.z}
   else if(u.foe&&(!brUp(u.foe)||G.time-u.foeT>3.2))u.foe=null}
 /* a fight makes noise: rivals nearby may come looking */
