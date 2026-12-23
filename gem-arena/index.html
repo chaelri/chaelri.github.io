@@ -841,13 +841,21 @@ body.royale:not(.titling) #brEar{display:block}
 #brWarn{top:calc(var(--sa-t,0px) + 96px);font:400 italic 38px/1 'Editors Note',serif;transition:opacity .2s}
 #brWarn b{font-weight:400;color:#ff8fa3}#brWarn.on{opacity:1;animation:brPulse .7s ease-in-out infinite alternate}
 @keyframes brPulse{to{scale:1.06}}
-#brKo{top:calc(var(--sa-t,0px) + 96px);flex-direction:column;align-items:center;font:600 16px/1.25 Fredoka,system-ui,sans-serif;text-align:center}
-#brKo .cr{position:relative;width:72px;height:72px}
-#brKo .brg{position:absolute;inset:0;width:72px;height:72px;box-shadow:0 0 0 4px #f5c76b,0 0 0 7px #1c1315}
-#brKo .sh{position:absolute;left:50%;top:50%;width:0;height:0}#brKo .sh svg{position:absolute;left:-14px;top:-84px;width:28px;height:44px;overflow:visible}
-#brKo .ha{position:absolute;inset:-56px;background:radial-gradient(circle,rgba(255,226,150,.85),rgba(245,199,107,.35) 35%,transparent 68%)}
-#brKo>b{font:400 italic 38px/1 'Editors Note',serif;color:#f5c76b;-webkit-text-stroke:4px #1c1315;paint-order:stroke fill}#brKo>b i{display:inline-block;color:#FFF8EC;font-size:1.618em;line-height:.8;margin-right:.06em}
-#brKo>span{-webkit-text-stroke:3px #1c1315;paint-order:stroke fill}#brKo span b{font-weight:700}
+#brKo{top:calc(var(--sa-t,0px) + 92px);font:600 16px/1.25 Fredoka,system-ui,sans-serif;text-align:center}
+#brKo .ban{position:relative;display:flex;align-items:center;gap:14px;padding:10px 22px;background:linear-gradient(180deg,#2e1e23,#1c1315);border-top:2px solid #f5c76b;border-bottom:2px solid #f5c76b;box-shadow:0 8px 24px rgba(18,10,12,.75),0 0 0 2px #1c1315;clip-path:polygon(14px 0,100% 0,calc(100% - 14px) 100%,0 100%);overflow:hidden}
+#brKo .ban::after{content:'';position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,rgba(255,243,207,.24) 50%,transparent 65%);transform:translateX(-120%);animation:kbSweep .75s .15s cubic-bezier(.16,1,.3,1) forwards}
+#brKo .gemPair{display:flex;align-items:center;gap:6px}
+#brKo .brg{width:40px;height:40px;box-shadow:0 0 0 2px #f5c76b,0 0 0 4px #1c1315}
+#brKo .foe .brg{filter:grayscale(.45) brightness(.72);box-shadow:0 0 0 2px #7a666b,0 0 0 4px #1c1315}
+#brKo .vs{width:22px;height:22px;color:#f5c76b;flex:none}
+#brKo .mid{text-align:left;padding-left:4px}
+#brKo .mid em{font:400 italic 30px/.95 'Editors Note',serif;color:#f5c76b;display:block;-webkit-text-stroke:3px #1c1315;paint-order:stroke fill}
+#brKo .mid em .n{display:inline-block;color:#FFF8EC}
+#brKo .mid .who{display:block;font-size:14px;color:#FFF8EC;opacity:.92}
+#brKo .mid .who b{font-weight:700}
+#brKo .pips{display:flex;gap:3px;margin-left:6px;align-items:center}
+#brKo .pips svg{width:14px;height:22px}
+@keyframes kbSweep{to{transform:translateX(120%)}}
 body.royale.brKoOn :is(#combo,#brPick){visibility:hidden}body.royale.brKoOn #brFeed .mine{display:none}body.brFin #brKo.last{visibility:visible;z-index:60}
 body.brFin :is(#brDuel,#brEar,#stats,#brMap,#brFeed,#brWarn,#hud,#acts,#roll,#nova,#combo,#brKo,#brPick,#brPlace,#brAuto,#pz,#snd){visibility:hidden}
 /* Kael's F: both health bars across the top, you on the left. The match numbers step aside for those three seconds */
@@ -874,10 +882,10 @@ body.royale:has(#over[style*="grid"]) :is(#brDuel,#brEar,#brMap,#brFeed,#brGear,
   #brMap{inset:calc(var(--sa-t,0px) + 48px) calc(var(--sa-r,0px) + 12px) auto auto!important;width:112px!important;height:112px!important}
   #brFeed{right:auto;left:calc(var(--sa-l,0px) + 12px);align-items:flex-start;font-size:13px;top:calc(var(--sa-t,0px) + 64px)}#brFeed .mine{font-size:15px}#brFeed .brg{width:20px;height:20px}#brFeed .mine .brg{width:24px;height:24px}
   #brAuto{top:8px;right:calc(116px + var(--sa-r))}
-  #brWarn{top:calc(var(--sa-t,0px) + 72px);font-size:24px}#brKo{top:calc(var(--sa-t,0px) + 8px);font-size:14px}#brKo .cr,#brKo .brg{width:56px;height:56px}#brKo .brg{box-shadow:0 0 0 3px #f5c76b,0 0 0 5px #1c1315}#brKo .sh svg{left:-11px;top:-65px;width:22px;height:34px}#brKo .ha{inset:-40px}#brKo>b{font-size:26px}
+  #brWarn{top:calc(var(--sa-t,0px) + 72px);font-size:24px}#brKo{top:calc(var(--sa-t,0px) + 10px);font-size:13px}#brKo .ban{padding:7px 16px;gap:10px}#brKo .brg{width:32px;height:32px}#brKo .mid em{font-size:24px}#brKo .mid .who{font-size:12px}
 }
 @container stage (max-height:540px){#brDuel{top:calc(var(--sa-t,0px) + 10px)}#brDuel .brg{width:40px;height:40px}#brDuel .b{height:16px}}
-@container stage (orientation:portrait){#brDuel{top:calc(var(--sa-t,0px) + 64px);width:calc(100cqw - 32px);gap:12px}#brDuel .brg{width:40px;height:40px}#brAuto{right:108px;top:8px}#brMap{inset:calc(var(--sa-t,0px) + 136px) 12px auto auto!important;width:112px!important;height:112px!important}#brFeed{top:calc(var(--sa-t,0px) + 144px);right:auto;left:20px;align-items:flex-start;font-size:12px}#brWarn{top:calc(var(--sa-t,0px) + 152px);font-size:24px}#brKo{top:calc(var(--sa-t,0px) + 124px);font-size:14px}body.brKoOn #brMap{opacity:0}#brKo>b{font-size:26px}}
+@container stage (orientation:portrait){#brDuel{top:calc(var(--sa-t,0px) + 64px);width:calc(100cqw - 32px);gap:12px}#brDuel .brg{width:40px;height:40px}#brAuto{right:108px;top:8px}#brMap{inset:calc(var(--sa-t,0px) + 136px) 12px auto auto!important;width:112px!important;height:112px!important}#brFeed{top:calc(var(--sa-t,0px) + 144px);right:auto;left:20px;align-items:flex-start;font-size:12px}#brWarn{top:calc(var(--sa-t,0px) + 152px);font-size:24px}#brKo{top:calc(var(--sa-t,0px) + 124px);font-size:13px}body.brKoOn #brMap{opacity:0}#brKo .ban{padding:8px 14px;gap:8px}#brKo .brg{width:32px;height:32px}#brKo .mid em{font-size:23px}#brKo .pips{display:none}}
 #stage #teamSwitch i,#stage #teamSwitch em{display:none!important}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
