@@ -2,18 +2,18 @@
 
 const SOL_RALLY={duration:9,damage:1.20,haste:1.28,color:0xff485a};
 const SOL_HEAL={duration:6,initial:.23,tick:.05,shield:.08,color:0x75ff9a};
-const SOL_AEGIS={cd:8,range:6,sleep:2.2,heal:.03,color:0xd8b4fe}; /* key stays 'aegis'; the skill is lullaby */
+const SOL_AEGIS={cd:8,range:7.8,pullDur:.72,markDur:6,vuln:1.35,dmg:22,stun:.75,color:0xd8b4fe,gold:0xf5c76b}; /* key stays 'aegis'; the skill is vortex banner */
 const SOL_HUM={every:3,heal:.04,color:0x9fffc0}; /* passive: every third swing that lands heals the squad */
 const SOL_MOVES={basic:{hit:.19,length:.46},aegis:{hit:.28,length:.68},flag:{hit:.52,length:1.08},ult:{hit:1.04,length:1.65}};
 UPS.flag=['rally flag','plant a banner that boosts team damage and speed',1,1,3,1];
-UPS.aegis=['lullaby','a song that puts enemies to sleep; every sleeper heals the squad. passive hum: every third hit heals',1,1,3,1];
+UPS.aegis=['vortex banner','pulls nearby enemies into one cluster and marks them (+35% damage for 6s). passive hum: every third hit heals',1,1,3,1];
 ACI.flag='<path d="M5 21V3m0 1c5-4 8 4 14 0v10c-6 4-9-4-14 0M3 21h12"/>';
-ACI.aegis='<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>';
+ACI.aegis='<path d="M12 3a9 9 0 1 1-6.4 2.6"/><path d="M12 7a5 5 0 1 1-3.5 1.5"/><circle cx="12" cy="12" r="2" fill="currentColor"/>';
 ACD.flag=()=>SOL_RALLY.duration;
 ACD.aegis=()=>SOL_AEGIS.cd;
 CLS_ONLY.flag='support';
 CLS_ONLY.aegis='support';
-const SOL={action:null,rally:0,heal:0,aegisCD:0,nextPlus:0,nextHeal:0,hand:1,cine:null,hum:0,waves:[]};
+const SOL={action:null,rally:0,heal:0,aegisCD:0,nextPlus:0,nextHeal:0,hand:1,cine:null,hum:0,vortex:null,marks:new Map()};
 const solMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const solPoint=new THREE.Vector3(),solView=new THREE.Vector3(),solLook=new THREE.Vector3();
 const solPlusShape=new THREE.Shape();
@@ -161,27 +161,98 @@ function solMend(share){ /* heal every standing hero, the active one included */
   }
   P.hp=current.hp;renderHp();
 }
-function solAegis(){ /* lullaby: three sound waves roll out, whatever they reach falls asleep */
-  P.burn=0;P.chill=0;P.inv=Math.max(P.inv,.35);
-  for(let i=0;i<3;i++)SOL.waves.push({t:i*.22,x:P.x,z:P.z,first:i===0});
-  popNum(P.x,2.9,P.z,'lullaby \u266a','dot','#e8c8ff');sfx('heal');
-}
-function solWaveTick(dt){
-  for(const w of [...SOL.waves]){
-    w.t-=dt;if(w.t>0)continue;SOL.waves.splice(SOL.waves.indexOf(w),1);
-    ringFx(w.x,w.z,SOL_AEGIS.color,.3,SOL_AEGIS.range,.7,.85);solPulse(w.x,w.z,SOL_AEGIS.color);
-    if(!w.first)continue;
-    let asleep=0;
-    for(const e of [...enemies,...rocks]){
-      if(e.state==='spawn'||e.state==='dead')continue;
-      if(Math.hypot(e.x-w.x,e.z-w.z)>SOL_AEGIS.range+e.T.r)continue;
-      if(e.isRock){hitRock(e,18);continue}
-      hitEnemy(e,12,{x:w.x,z:w.z,kb:0,el:'gem',kind:'skill',basic:false});
-      if(e.state==='dead'||e===G.boss&&G.bossIntro?.lair)continue;
-      e.stun=Math.max(e.stun||0,e===G.boss?1:SOL_AEGIS.sleep);asleep++;
-      popNum(e.x,(e.T.size||1)+1.6,e.z,'z z z','dot','#e8c8ff');
+const solMarkGeo=new THREE.OctahedronGeometry(.30,0);
+function solDispose(o){
+  if(!o)return;
+  scene.remove(o);
+  o.traverse?.(c=>{
+    if(c.geometry&&c.geometry!==solMarkGeo)c.geometry.dispose?.();
+    if(c.material&&c.material!==OL_BLACK){
+      if(Array.isArray(c.material))c.material.forEach(m=>m!==OL_BLACK&&m.dispose?.());
+      else c.material.dispose?.();
     }
-    if(asleep)solMend(SOL_AEGIS.heal*Math.min(5,asleep));
+  });
+}
+function solVortexDrop(){if(SOL.vortex){solDispose(SOL.vortex.group);SOL.vortex=null}}
+function solVortexClear(){
+  solVortexDrop();
+  for(const m of SOL.marks.values()){solDispose(m.mesh);solDispose(m.ring)}
+  SOL.marks.clear();
+}
+function solMarkEnemy(e){
+  const prev=SOL.marks.get(e);
+  if(prev){prev.t=SOL_AEGIS.markDur;return}
+  const mesh=new THREE.Mesh(solMarkGeo,new THREE.MeshBasicMaterial({color:SOL_AEGIS.gold,toneMapped:false}));
+  addHull(mesh,.09,OL_BLACK,1,true);
+  scene.add(mesh);
+  const ring=new THREE.Mesh(new THREE.RingGeometry(e.T.r+.15,e.T.r+.34,24),new THREE.MeshBasicMaterial({color:SOL_AEGIS.color,transparent:true,opacity:.85,side:THREE.DoubleSide,depthWrite:false,toneMapped:false}));
+  ring.rotation.x=-Math.PI/2;
+  scene.add(ring);
+  SOL.marks.set(e,{t:SOL_AEGIS.markDur,mesh,ring});
+}
+function solMarkMult(e){return SOL.marks.has(e)?SOL_AEGIS.vuln:1}
+function solAegis(){ /* vortex banner: gravity well pulls enemies into a tight cluster and marks them (+35% damage) */
+  P.inv=Math.max(P.inv,.4);
+  solVortexDrop();
+  const face=P.tgt?Math.atan2(P.tgt.x-P.x,P.tgt.z-P.z):P.face;
+  const cx=clamp(P.x+Math.sin(face)*2.4,-ARENA+2.2,ARENA-2.2);
+  const cz=clamp(P.z+Math.cos(face)*2.4,-ARENA+2.2,ARENA-2.2);
+  const R=SOL_AEGIS.range;
+  const group=new THREE.Group();
+  group.position.set(cx,.06,cz);
+  const disc=new THREE.Mesh(new THREE.CircleGeometry(R,36),new THREE.MeshBasicMaterial({color:0x8d63c4,transparent:true,opacity:.24,depthWrite:false,toneMapped:false}));
+  disc.rotation.x=-Math.PI/2;group.add(disc);
+  const swirl1=new THREE.Mesh(new THREE.RingGeometry(R*.45,R*.56,36),new THREE.MeshBasicMaterial({color:SOL_AEGIS.color,transparent:true,opacity:.9,side:THREE.DoubleSide,depthWrite:false,toneMapped:false}));
+  swirl1.rotation.x=-Math.PI/2;swirl1.position.y=.03;group.add(swirl1);
+  const swirl2=new THREE.Mesh(new THREE.RingGeometry(R*.88,R*.98,36),new THREE.MeshBasicMaterial({color:SOL_AEGIS.gold,transparent:true,opacity:.9,side:THREE.DoubleSide,depthWrite:false,toneMapped:false}));
+  swirl2.rotation.x=-Math.PI/2;swirl2.position.y=.04;group.add(swirl2);
+  scene.add(group);
+  SOL.vortex={cx,cz,r:R,t:0,dur:SOL_AEGIS.pullDur,group,disc,swirl1,swirl2,marked:false};
+  ringFx(cx,cz,SOL_AEGIS.color,R,.4,.58,.9);
+  popNum(cx,2.9,cz,'vortex \u00b7 +35% dmg','dot','#f5c76b');sfx('slam');
+}
+function solVortexTick(dt){
+  const v=SOL.vortex;
+  if(v){
+    v.t+=dt;
+    const k=clamp(v.t/v.dur);
+    v.swirl1.rotation.z+=dt*9;v.swirl2.rotation.z-=dt*6;
+    v.swirl1.scale.setScalar(1-.65*k);v.swirl2.scale.setScalar(1-.55*k);
+    v.disc.material.opacity=.24*(1-k*.6);
+    for(const e of enemies){
+      if(e.state==='spawn'||e.state==='dead'||e===G.boss&&G.bossIntro?.lair)continue;
+      const dx=v.cx-e.x,dz=v.cz-e.z,d=Math.hypot(dx,dz);
+      if(d<v.r&&d>.75){
+        const pull=Math.min(d-.7,(e.T.boss?2.5:13.5)*dt);
+        e.x=clamp(e.x+dx/d*pull,-ARENA+1,ARENA-1);
+        e.z=clamp(e.z+dz/d*pull,-ARENA+1,ARENA-1);
+        e.g.position.set(e.x,e.g.position.y,e.z);
+      }
+    }
+    if(!v.marked&&v.t>=v.dur*.55){
+      v.marked=true;
+      for(const e of [...enemies,...rocks]){
+        if(e.state==='spawn'||e.state==='dead')continue;
+        if(Math.hypot(e.x-v.cx,e.z-v.cz)>v.r+e.T.r)continue;
+        if(e.isRock){hitRock(e,SOL_AEGIS.dmg);continue}
+        hitEnemy(e,SOL_AEGIS.dmg,{x:v.cx,z:v.cz,kb:0,el:'gem',kind:'skill',basic:false});
+        if(e.state==='dead'||e===G.boss&&G.bossIntro?.lair)continue;
+        e.stun=Math.max(e.stun||0,e===G.boss?.35:SOL_AEGIS.stun);
+        solMarkEnemy(e);
+      }
+      ringFx(v.cx,v.cz,SOL_AEGIS.gold,.3,3.6,.45,.9);
+    }
+    if(v.t>=v.dur)solVortexDrop();
+  }
+  for(const [e,m] of [...SOL.marks.entries()]){
+    m.t-=dt;
+    if(m.t<=0||e.state==='dead'||!enemies.includes(e)){
+      solDispose(m.mesh);solDispose(m.ring);SOL.marks.delete(e);continue;
+    }
+    m.mesh.position.set(e.x,(e.T.size||1)*1.45+.65+Math.sin(G.time*7)*.12,e.z);
+    m.mesh.rotation.y+=dt*4.5;
+    m.ring.position.set(e.x,.06,e.z);
+    m.ring.rotation.z+=dt*2.5;
   }
 }
 function solImpact(action){
@@ -242,7 +313,7 @@ function solHaste(){return SOL.rally>0?SOL_RALLY.haste:1}
 function solDamage(){return SOL.rally>0?SOL_RALLY.damage:1}
 function solSlow(){return SOL.action?.kind==='ult'&&!solMotion.matches?.34:1}
 function solReset(){
-  solRibbonClear();SOL.waves=[];SOL.hum=0;
+  solRibbonClear();solVortexClear();SOL.hum=0;
   Object.assign(SOL,{action:null,rally:0,heal:0,aegisCD:0,nextPlus:0,nextHeal:0,hand:1});
   solEndCamera();
   solDial(solGround,0,SOL_RALLY.duration);
@@ -251,7 +322,7 @@ function solReset(){
 }
 const solHeroOutline=solTintOutline(hero.g,solOutline);
 function solTick(dt,raw){
-  solRibbonTick(dt);solWaveTick(dt);
+  solRibbonTick(dt);solVortexTick(dt);
   SOL.aegisCD=Math.max(0,SOL.aegisCD-raw);
   P.acd.aegis=SOL.aegisCD;P.acd.flag=SOL.rally;
   if(SOL.rally>0){

@@ -33,7 +33,7 @@ function teamAvatars(){
 teamAvatars();
 const SOL_SKILLS=[
   ['flag','Q','Rally Flag','<path d="M5 21V3m0 1c5-4 8 4 14 0v10c-6 4-9-4-14 0M3 21h12"/>'],
-  ['slash','R','Lullaby','<path d="M3 20c6-2 13-8 17-17-1 7-3 13-9 17M5 14l3-6 5 2-3 5"/>'],
+  ['aegis','R','Vortex Banner','<path d="M12 3a9 9 0 1 1-6.4 2.6"/><path d="M12 7a5 5 0 1 1-3.5 1.5"/><circle cx="12" cy="12" r="2" fill="currentColor"/>'],
   ['ult','F','Healing Standard','<path d="M12 21S4 16 4 10a4 4 0 0 1 8 0 4 4 0 0 1 8 0c0 6-8 11-8 11Zm0-12v7m-3-3h6m-3-11v2"/>'],
 ];
 const skillEl=document.createElement('div');
@@ -83,7 +83,7 @@ function teamRender(){
   }
   const locked=solLocked();
   skillEl.querySelector('[data-support=flag]').disabled=locked||SOL.rally>0;
-  skillEl.querySelector('[data-support=slash]').disabled=locked||SOL.aegisCD>0;
+  skillEl.querySelector('[data-support=aegis]').disabled=locked||SOL.aegisCD>0;
   skillEl.querySelector('[data-support=ult]').disabled=locked||P.charge<1||SOL.heal>0;
 }
 function swapBlocked(){
