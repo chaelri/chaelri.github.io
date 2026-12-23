@@ -2732,6 +2732,21 @@ function boot() {
         syncSet();
       }
     }
+    // One-time migration: Dec 2026 medical bills (₱69,231.83 over 3 months Jan–Mar 2027 + ₱1,450 one-time Jan 2027).
+    if (val && !appData.medicalBillsDec2026) {
+      appData.medicalBillsDec2026 = true;
+      const list = appData.items.charlie.expenses;
+      if (!list.some((x) => x.id === "medical-bills-2027")) {
+        list.push({ id: "medical-bills-2027", name: "Medical Bills", amount: 23077.28, recurring: true, start: "2027-01", end: "2027-03", every: null, dueDay: null });
+      }
+      appData.overrides = appData.overrides || {};
+      appData.overrides["2027-03"] = appData.overrides["2027-03"] || {};
+      appData.overrides["2027-03"]["medical-bills-2027"] = 23077.27;
+      if (!list.some((x) => x.id === "medical-bills-jan-2027")) {
+        list.push({ id: "medical-bills-jan-2027", name: "Medical Bills (One-Time)", amount: 1450, recurring: false, start: "2027-01", end: null, every: null, dueDay: null });
+      }
+      syncSet();
+    }
     if (reconcileAutoPaid()) syncSet();
     if (firstLoad) {
       firstLoad = false;
