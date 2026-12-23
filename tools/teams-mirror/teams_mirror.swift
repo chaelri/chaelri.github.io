@@ -91,8 +91,8 @@ func hideMirroringAndRestore(previousApp: NSRunningApplication?) {
 }
 
 func getWindowBounds() -> WindowBounds? {
-    // Primary: CoreGraphics window list (works even when behind other windows; no System Events needed)
-    if let info = CGWindowListCopyWindowInfo(.optionAll, kCGNullWindowID) as? [[String: Any]] {
+    // Primary: CoreGraphics window list (no System Events / Automation permission required)
+    if let info = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] {
         var candidates: [WindowBounds] = []
         for w in info {
             let owner = w[kCGWindowOwnerName as String] as? String ?? ""
@@ -129,14 +129,9 @@ func getWindowBounds() -> WindowBounds? {
 
 func captureWindow(bounds: WindowBounds, to path: String) -> Bool {
     try? FileManager.default.createDirectory(atPath: outputDir, withIntermediateDirectories: true)
-    let res: (status: Int32, output: String)
-    if bounds.id != 0 {
-        // Capture the window directly by ID so it works even while behind other windows
-        res = runShell("/usr/sbin/screencapture -x -o -l \(bounds.id) '\(path)'")
-    } else {
-        let r = "\(Int(bounds.x)),\(Int(bounds.y)),\(Int(bounds.w)),\(Int(bounds.h))"
-        res = runShell("/usr/sbin/screencapture -x -R\(r) '\(path)'")
-    }
+    // Region capture works reliably for iPhone Mirroring (window-ID capture `-l` returns solid black).
+    let r = "\(Int(bounds.x)),\(Int(bounds.y)),\(Int(bounds.w)),\(Int(bounds.h))"
+    let res = runShell("/usr/sbin/screencapture -x -R\(r) '\(path)'")
     return res.status == 0 && FileManager.default.fileExists(atPath: path)
 }
 
@@ -363,8 +358,9 @@ func parseChatSummary(_ lines: [OCRLine]) -> (items: [ChatItem], badges: [String
             cleanPreview = String(cleanName[range.lowerBound...]).trimmingCharacters(in: .whitespaces)
             cleanName = String(cleanName[..<range.lowerBound]).trimmingCharacters(in: .whitespaces)
         }
-        // Ignore noisy stray single-letter fragments (e.g. "C.") when we got a real preview without a valid name
-        if cleanName.count <= 2 && cleanName.hasSuffix(".") {
+        // Ignore noisy stray dot/punctuation fragments (e.g. "•••" menu icon or "C.")
+        let alnumCount = cleanName.filter { $0.isLetter || $0.isNumber }.count
+        if alnumCount < 2 || (cleanName.count <= 2 && cleanName.hasSuffix(".")) {
             i = j
             continue
         }
@@ -450,21 +446,19 @@ if let idx = args.firstIndex(of: "--dry-run-image"), idx + 1 < args.count {
 }
 
 let previousApp = NSWorkspace.shared.frontmostApplication
-var didBringToFront = false
+activateMirroring()
 
-var bounds: WindowBounds? = getWindowBounds()
-if bounds == nil {
-    launchMirroringInBackground()
-    for _ in 0..<15 {
-        usleep(400_000)
-        if let b = getWindowBounds() {
-            bounds = b
-            break
-        }
+var bounds: WindowBounds? = nil
+for _ in 0..<15 {
+    usleep(300_000)
+    if let b = getWindowBounds() {
+        bounds = b
+        break
     }
 }
 
 guard let winBounds = bounds else {
+    hideMirroringAndRestore(previousApp: previousApp)
     fputs("Error: Could not find iPhone Mirroring window.\n", stderr)
     exit(1)
 }
@@ -498,9 +492,7 @@ if isInTeams(lines) {
     if isOnChatTab(lines) {
         note = "iPhone Mirroring is active and already open on **Microsoft Teams → Chat**."
     } else if let chatTab = findChatTab(lines) {
-        activateMirroring()
-        didBringToFront = true
-        usleep(250_000)
+        usleep(200_000)
         clickInWindow(bounds: winBounds, normX: chatTab.midX, normY: chatTab.midY)
         usleep(900_000)
         _ = captureWindow(bounds: winBounds, to: latestImagePath)
@@ -510,7 +502,6 @@ if isInTeams(lines) {
         note = "iPhone Mirroring is in Microsoft Teams, but the Chat tab was not found."
     }
 } else {
-    didBringToFront = true
     openTeamsViaSpotlight()
     sleep(2)
     _ = captureWindow(bounds: winBounds, to: latestImagePath)
@@ -528,10 +519,8 @@ if isInTeams(lines) {
     }
 }
 
-// Keep iPhone Mirroring out of the user's way once we have the capture.
-if didBringToFront {
-    hideMirroringAndRestore(previousApp: previousApp)
-}
+// Immediately hide iPhone Mirroring and return focus to whatever app was in front.
+hideMirroringAndRestore(previousApp: previousApp)
 
 let parsed = parseChatSummary(lines)
 let summary = formatSummary(items: parsed.items, badges: parsed.badges, note: note)
