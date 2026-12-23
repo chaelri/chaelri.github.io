@@ -195,14 +195,14 @@ func swipeUpInWindow(bounds: WindowBounds, normX: CGFloat, fromY: CGFloat, toY: 
     if let down = CGEvent(mouseEventSource: source, mouseType: .leftMouseDown, mouseCursorPosition: start, mouseButton: .left) {
         down.post(tap: .cghidEventTap)
     }
-    let steps = 14
+    let steps = 8
     for s in 1...steps {
         let t = CGFloat(s) / CGFloat(steps)
         let pt = CGPoint(x: start.x, y: start.y + (end.y - start.y) * t)
         if let drag = CGEvent(mouseEventSource: source, mouseType: .leftMouseDragged, mouseCursorPosition: pt, mouseButton: .left) {
             drag.post(tap: .cghidEventTap)
         }
-        usleep(14_000)
+        usleep(8_000)
     }
     if let up = CGEvent(mouseEventSource: source, mouseType: .leftMouseUp, mouseCursorPosition: end, mouseButton: .left) {
         up.post(tap: .cghidEventTap)
@@ -222,18 +222,26 @@ func closeTeamsViaAppSwitcher(bounds: WindowBounds) {
     _ = runAppleScript(script)
     usleep(900_000)
 
-    // Capture the App Switcher and locate the exact "Teams" label so we never close another app.
+    // Capture the App Switcher and locate the "Teams" label (clipped "Team" on the far right).
+    // Since we only call this immediately after confirming isInTeams(lines), the rightmost card
+    // at x = 0.84 is Teams even if OCR misses the faint label over a bright wallpaper.
     let switcherPath = "\(outputDir)/switcher.png"
-    guard captureWindow(bounds: bounds, to: switcherPath) else { return }
-    let switcherLines = recognizeText(imagePath: switcherPath)
-    guard let teamsLabel = switcherLines.first(where: {
-        $0.y >= 0.10 && $0.y <= 0.25 && $0.x > 0.55 && $0.text.lowercased().contains("team")
-    }) else {
-        return
+    var cardX: CGFloat = 0.84
+    var source = "fallback"
+    if captureWindow(bounds: bounds, to: switcherPath) {
+        let switcherLines = recognizeText(imagePath: switcherPath)
+        if let teamsLabel = switcherLines.first(where: {
+            $0.y >= 0.10 && $0.y <= 0.25 && $0.x > 0.55 && $0.text.lowercased().contains("team")
+        }) {
+            cardX = max(0.76, min(0.88, teamsLabel.x - 0.04))
+            source = "ocr(\(teamsLabel.text)@\(String(format: "%.2f", teamsLabel.x)))"
+        }
     }
-    let cardX = max(0.76, min(0.88, teamsLabel.x - 0.04))
-    swipeUpInWindow(bounds: bounds, normX: cardX, fromY: 0.62, toY: 0.08)
-    usleep(450_000)
+    let logLine = "\(Date()) swipe Teams cardX=\(String(format: "%.2f", cardX)) source=\(source)\n"
+    try? logLine.write(toFile: "\(outputDir)/switcher.log", atomically: true, encoding: .utf8)
+
+    swipeUpInWindow(bounds: bounds, normX: cardX, fromY: 0.65, toY: 0.05)
+    usleep(650_000)
 }
 
 func openTeamsViaSpotlight() {
