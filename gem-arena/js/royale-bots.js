@@ -8,6 +8,8 @@ const BR_HERO={
   support:{name:'sol',role:'heals and pulls',hp:135,see:14,reach:2.7,speed:7.1,keep:1.9,el:'gem',ink:'#5B3AA8',lit:'#cdbbff',gem:['#ede6ff','#c4b5fd','#a78bfa','#7c5cd6','#4a3386']},
 };
 const BR_KEYS=['sword','bow','support'];
+/* the training dummy: a bare steel gem, as tough as kael */
+PALS.steel=['#aab6c2','#505c68','#7f8c99','#3c4650'];BR_HERO.dummy={name:'dummy',hp:150,see:0,reach:0,speed:0,keep:0,el:'gem',ink:'#3a434d',lit:'#dfe7ef',gem:['#f4f8fb','#d5dde5','#aab5c1','#76828f','#4a545f']};
 
 /* ---- body ---- */
 function brCopy(o,swap){ // light copy of a weapon: shares geometry, skips the outline shells (they are rebuilt in the rival colour)
@@ -20,7 +22,7 @@ function brBody(cls){
   const ch=buildGemChibi({palette:skinOf(cls),joints:true}),pt=ch.parts,out={ch,warden:null,sword:null,nock:null};
   if(cls==='sword'){dressKnight(ch);brBlade=brBlade||gemMat(EL.fire.blade[0],EL.fire.blade[1],1.5);const s=out.sword=brCopy(sword,new Map([[bladeM,brBlade]]));out.tip=s.children[0];pt.elbows[1].add(s)}
   else if(cls==='bow'){dressScout(ch);const b=brCopy(bow);out.nock=new THREE.Mesh(nock.geometry,ARROW_M.nature);out.nock.visible=false;b.add(out.nock);pt.elbows[0].add(b)}
-  else{out.warden=buildDuskWarden(ch);out.warden.show(true)}
+  else if(cls==='support'){out.warden=buildDuskWarden(ch);out.warden.show(true)}
   if(cls==='bow'){ch.g.traverse(o=>{if(o.geometry===stringGeo)out.string=o.geometry=stringGeo.clone();else if(o.geometry===bowLimb.geometry)o.geometry=out.limbG=bowLimb.geometry.clone()});out.bow=out.nock.parent;out.armL0=pt.arms[0].position.clone();out.armR0=pt.arms[1].position.clone()}
   brOwn(out);const ms=[];ch.g.traverse(o=>{if(o.isMesh&&o.material.isShaderMaterial)ms.push(o)});ms.forEach(o=>addHull(o,.1,OL_RED));
   out.J=[...pt.legs,...pt.knees,...pt.arms,...pt.elbows,pt.spine,pt.neck,pt.hips,...(out.sword?[out.sword,out.tip]:[])];out.fuse=brFuse(out,cls+skinOf(cls),o=>o===out.nock||o.geometry===out.limbG);if(out.fuse)out.ink.setHex(BR_INK);out.X={st:'idle',from:null,t:0,d:0,shown:null};

@@ -199,7 +199,7 @@ const world=new THREE.Group();scene.add(world);
 const meadowGround=groundPlane(o,200,0,120),meadowGrass=grassField(o,APP?90000:PHONE?38000:120000,(x,z)=>{const d=Math.max(Math.abs(x),Math.abs(z)),R=APP?ARENA+14:36;return d<R?1:clamp(1-(d-R)/8)},...(APP?[0,ARENA+22]:[]));
 world.add(meadowGround,meadowGrass);
 scatterDaisies(o,world,(x,z)=>Math.max(Math.abs(x),Math.abs(z))<ARENA?1:0);
-window.ENV={world,h0:world.children.length};
+window.ENV={world,sky:meadowSky,h0:world.children.length};
 let mossFar=null,mossHorizon=null,mossSky=null;const normalSky=meadowSky.geometry;
 ENV.setMossGround=on=>{
   if(on&&!mossFar){const saved=seed;mossFar=grassField(o,PHONE?16000:45000,(x,z)=>{const d=Math.max(Math.abs(x),Math.abs(z));return d<40?0:d<128?1:clamp(1-(d-128)/12)},0,140);seed=saved;scene.add(mossFar);

@@ -674,6 +674,7 @@ body[data-scr=dlg] #snd{display:none} /* skip sits where the sound button is */
 <button id="snd" class="panel" aria-label="Sound"><svg viewBox="0 0 24 24" id="sndI"></svg></button>
 <button id="brAuto" class="panel" aria-label="Auto play" title="auto play (b)"><svg viewBox="0 0 24 24"><path d="M7 9h10a3 3 0 0 1 3 3v4a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-4a3 3 0 0 1 3-3zM12 9V5M9 13.5v1.5M15 13.5v1.5"/><circle cx="12" cy="4" r="1"/></svg></button>
 <div id="brPlace" aria-live="polite"></div><div id="brPick" aria-live="polite"></div><canvas id="brMap" role="img" aria-label="map"></canvas><div id="brFeed" aria-live="polite"></div><div id="brWarn">get back in the <b>zone</b></div><div id="brKo"></div><div id="brEar" aria-hidden="true"></div><div id="brDuel" aria-hidden="true"><div></div><div></div></div>
+<div id="prM"><p><span id="prS"></span><b id="prT"></b></p><p class="sum"><b id="prN">0</b><span>damage</span></p><dl><div><dd id="prD">0</dd><dt>per second</dt></div><div><dd id="prB">0</dd><dt>best hit</dt></div><div><dd id="prC">0</dd><dt id="prCn">combo</dt></div><div><dd id="prK">–</dd><dt id="prKn"></dt></div></dl><div class="mix"><i id="prX0"></i><i id="prX1"></i><i id="prX2"></i></div><div class="key"><span>basic <b id="prY0"></b></span><span>skills <b id="prY1"></b></span><span>ult <b id="prY2"></b></span></div><div class="ch"><button data-prw="5">5 s</button><button data-prw="10">10 s</button><button data-prw="20">20 s</button><button id="prOpen">results</button></div></div>
 <div id="combo"></div><div id="xF"><i></i><i></i></div><svg width="0" height="0" style="position:absolute"><clipPath id="gemClip"><polygon points="17.9,2.2 40.1,2.2 55.8,17.9 55.8,40.1 40.1,55.8 17.9,55.8 2.2,40.1 2.2,17.9"/></clipPath></svg>
 <div id="hud" class="panel">
   <div id="lvB" title="level · ring = xp to next level"><small>lv</small><b id="lvN">1</b></div>
@@ -695,12 +696,13 @@ body[data-scr=dlg] #snd{display:none} /* skip sits where the sound button is */
 <div class="clk"><button class="cl" data-c="bow"><b><i data-face="bow"></i>wren</b><span>long range. arrows, roots, one huge shot.</span></button></div>
 <div class="clk"><button class="cl" data-c="sword"><b><i data-face="sword"></i>kael</b><span>close range. fast blade, burning ground.</span></button></div>
 <div class="clk"><button class="cl" data-c="support"><b><i data-face="support"></i>sol</b><span>mid range. vortex pull, healing banner.</span></button></div>
-</div><div class="brF"><button class="gb" id="brRiv" aria-haspopup="dialog"><span id="brMini"></span><span id="brCount">9 rivals</span></button><button class="gb pri" id="brGo">drop in</button></div><div class="brF" id="duoF"><div id="duoIt"><span id="duoFace"></span><p><b id="duoItN"></b><span><i id="duoItS"></i><em id="duoMs"></em></span></p></div><button class="gb" id="duoM" aria-haspopup="dialog">1 v 1</button><button class="gb pri" id="duoGo">ready</button></div><button class="back" id="clBack">back</button></div></div>
+</div><div class="brF"><button class="gb" id="brRiv" aria-haspopup="dialog"><span id="brMini"></span><span id="brCount">9 rivals</span></button><button class="gb pri" id="brGo">drop in</button><button class="gb" id="prGo">practice</button></div><div class="brF" id="duoF"><div id="duoIt"><span id="duoFace"></span><p><b id="duoItN"></b><span><i id="duoItS"></i><em id="duoMs"></em></span></p></div><button class="gb" id="duoM" aria-haspopup="dialog">1 v 1</button><button class="gb pri" id="duoGo">ready</button></div><button class="back" id="clBack">back</button></div></div>
 <div id="lobby" class="overlay"><div class="lbC"><button class="gb pri" id="lbPlay">play</button><button class="gb" id="lbDuo">play together</button></div></div>
 <div id="brSet" role="dialog" aria-modal="true" aria-labelledby="brCount2"><div class="brC"><div class="brHd"><h3 id="brCount2">9 rivals</h3><div class="brP"><button data-pre="duel">duel</button><button data-pre="even">nine</button><button data-pre="full">full house</button></div></div><div class="brP" id="duoMode"><button data-mode="duel">1 v 1</button><button data-mode="ffa">free for all</button><button data-mode="team">team up</button></div>
 <div class="brR"><div class="brSt"><button data-adj="sword:-1" aria-label="one less kael"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button><span><i data-face="sword"></i><b id="brN-sword">3</b></span><button data-adj="sword:1" aria-label="one more kael"><svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg></button></div><div class="brSt"><button data-adj="bow:-1" aria-label="one less wren"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button><span><i data-face="bow"></i><b id="brN-bow">3</b></span><button data-adj="bow:1" aria-label="one more wren"><svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg></button></div><div class="brSt"><button data-adj="support:-1" aria-label="one less sol"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button><span><i data-face="support"></i><b id="brN-support">3</b></span><button data-adj="support:1" aria-label="one more sol"><svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg></button></div></div>
 <div class="brT"><button id="brTGuard" role="switch"><span>monsters</span><i></i></button><button id="brTAuto" role="switch"><span>auto play</span><i></i></button></div>
 <div class="brE"><p id="brBest"></p><button id="duoSwap">switch</button><button class="gb" id="brDone">done</button></div></div></div>
+<div id="prR" role="dialog" aria-modal="true" aria-labelledby="prRh"><div class="brC"><div class="brHd"><h3 id="prRh">damage per second</h3><div class="brP"><button data-prw="5">5 s</button><button data-prw="10">10 s</button><button data-prw="20">20 s</button></div></div><table id="prTb"></table><div class="brE"><button id="prCopy">copy all</button><button id="prWipe">clear</button><button class="gb" id="prOk">done</button></div></div></div>
 <div id="duoWho" class="duoC" role="dialog" aria-modal="true" aria-labelledby="duoWhoH"><div class="brC"><h3 id="duoWhoH">who is playing on this phone?</h3><div class="duoN"><button data-me="charlie">charlie</button><button data-me="karla">karla</button></div></div></div>
 <div id="duoMsg" aria-live="polite"></div><div id="duoWait" class="duoC" role="alertdialog" aria-labelledby="duoWaitT"><div><h2 id="duoWaitT"></h2><button class="gb" id="duoOut">leave match</button></div></div>
 <div id="story" class="overlay"><div class="smW"><h2 id="smH"></h2><div class="smR" id="smR"></div><div class="smD" id="smD"></div><button class="back" id="smBack">back</button></div></div>
@@ -873,6 +875,28 @@ body.royale:has(#over[style*="grid"]) :is(#brDuel,#brEar,#brMap,#brFeed,#brGear,
 }
 @container stage (max-height:540px){#brDuel{top:calc(var(--sa-t,0px) + 10px)}#brDuel .brg{width:40px;height:40px}#brDuel .b{height:16px}}
 @container stage (orientation:portrait){#brDuel{top:calc(var(--sa-t,0px) + 64px);width:calc(100cqw - 32px);gap:12px}#brDuel .brg{width:40px;height:40px}#brAuto{right:108px;top:8px}#brMap{inset:calc(var(--sa-t,0px) + 136px) 12px auto auto!important;width:112px!important;height:112px!important}#brFeed{top:calc(var(--sa-t,0px) + 144px);right:auto;left:20px;align-items:flex-start;font-size:12px}#brWarn{top:calc(var(--sa-t,0px) + 152px);font-size:24px}#brKo{top:calc(var(--sa-t,0px) + 118px);font-size:13px}body.brKoOn #brMap{opacity:0}#brKo .hTitle{font-size:26px}#brKo .rib .brg{width:24px;height:24px}}
+/* ===== practice: the meter top left where the match counters sit, and the results sheet in the same cream card as the rivals ===== */
+#prM,#prR{display:none}
+body.prac :is(#stats,#brMap,#brFeed,#brWarn,#streak){display:none!important}
+body.prac:not(.titling) #prM{display:block}
+#prM{position:fixed;z-index:26;left:calc(var(--sa-l,0px) + 16px);top:calc(var(--sa-t,0px) + 16px);width:224px;box-sizing:border-box;padding:16px;border-radius:21px;corner-shape:squircle;background:rgba(28,19,21,.86);color:#FFF8EC;font:500 12px/1.3 Fredoka,sans-serif;pointer-events:none}
+#prM p{display:flex;align-items:baseline;justify-content:space-between;margin:0;font-size:15px}#prM p b{font-weight:600;font-variant-numeric:tabular-nums}
+#prM .sum{justify-content:flex-start;gap:8px}#prM .sum b{transform-origin:left;font:700 38px/1.1 Fredoka,sans-serif;font-variant-numeric:tabular-nums}
+#prM[data-st=run] #prT{color:#f5c76b}#prM[data-st=done] .sum b{color:#f5c76b}
+#prM dl{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}#prM dd{margin:0;font:600 15px/1.2 Fredoka,sans-serif;font-variant-numeric:tabular-nums}#prM dt{white-space:nowrap;opacity:.85}
+#prM .mix{display:flex;height:8px;background:rgba(255,248,236,.2);overflow:hidden}#prM .mix i{flex:0 1 0;min-width:0}#prX0{background:#FFF8EC}#prX1{background:#f5c76b}#prX2{background:#ff7d92}
+#prM .key{display:flex;justify-content:space-between;margin:4px 0 8px}#prM .key span:nth-child(2) b{color:#f5c76b}#prM .key span:nth-child(3) b{color:#ff9dac}#prM .key b{font-weight:600}
+#prM .ch{display:flex;gap:4px;margin:0 -8px -8px;pointer-events:auto}#prM .ch button{flex:1;height:32px;padding:0;border:0;border-radius:13px;corner-shape:squircle;background:none;color:#FFF8EC;font:600 12px/1 Fredoka,sans-serif;cursor:pointer;white-space:nowrap}
+#prM .ch button:hover{background:rgba(255,248,236,.14)}#prM .ch .on{background:#FFF8EC!important;color:#3C2D24}#prM #prOpen{flex:1.7;color:#f5c76b}
+#prM[data-st=spar] .ch{display:none}
+body.brDuel #prM,body.brFin #prM{opacity:0}
+#prR{position:fixed;inset:0;z-index:48;place-items:center;background:rgba(30,20,12,.5)}#prR.on{display:grid}#prR .brHd{margin-top:0}
+#prTb{width:100%;border-collapse:collapse;table-layout:fixed;font:500 15px/1.2 Fredoka,sans-serif;color:#4A3828}#prTb th{padding:0;font-weight:600;text-align:center;height:32px}#prTb tr>th:first-child{width:28%;text-align:left}
+#prTb th span{display:flex;align-items:center;gap:8px}#prTb .brg{width:36px;height:36px}#prTb td{height:56px;padding:0;text-align:center}#prTb td b{display:block;font:600 24px/1.1 Fredoka,sans-serif;font-variant-numeric:tabular-nums}#prTb td small{font-size:12px;color:#5c4a39}#prTb .top b{color:#a3123a}#prTb .top small{color:#a3123a;font-weight:600}#prTb .no{font-weight:500;color:#7d6a55}
+#prR .brE>button:not(.gb){height:44px;padding:0 8px;border:0;background:none;color:#4A3828;font:600 15px/1 Fredoka,sans-serif;text-decoration:underline;text-underline-offset:4px;cursor:pointer}#prR .brE>button:disabled{opacity:.45;cursor:default}
+#prOk{height:44px;margin-left:auto;background:#4A3828;color:#F6F0E1;box-shadow:none}
+@container stage (max-height:540px){#prM{left:calc(var(--sa-l,0px) + 12px);top:calc(var(--sa-t,0px) + 8px);width:208px;padding:12px 16px}#prM .sum b{font-size:24px}#prM dl{gap:4px 8px;margin:4px 0}#prM .ch button{height:36px}#prTb td{height:48px}#prTb th{height:24px}}
+@container stage (orientation:portrait){#prM{top:calc(var(--sa-t,0px) + 128px);left:12px;width:200px;padding:12px 16px}#prM dl>div:nth-child(n+3),#prM .mix,#prM .key{display:none}#cls .brF{gap:8px;padding-left:12px;padding-right:12px}#cls .brF .gb{padding:0 16px;font-size:15px}#cls .brF .gb.pri{min-width:112px}#brMini{display:none!important}#prTb tr>th:first-child{width:26%}#prTb td b{font-size:15px}}
 /* ===== two players: partner, match type and ready under the heroes; same cream cards and buttons as solo ===== */
 #duoF,#duoMode,#duoSwap,#duoMsg{display:none}
 body.duo #cls .brF:not(#duoF),body.duo .brHd .brP [data-pre=duel],body.duo #brTAuto,body.duo #brAuto,body.duo #restart{display:none!important}
@@ -918,14 +942,14 @@ Object.assign(window,{THREE,GEM_LIGHT,buildGemChibi,tickGems,gemGeo,gemMat,gemIn
 </script>
 <script defer src="./js/core.js?v=16"></script>
 <script defer src="./js/net.js?v=1"></script>
-<script defer src="./js/world.js?v=14"></script>
+<script defer src="./js/world.js?v=15"></script>
 <script defer src="./js/warden.js?v=3"></script>
 <script defer src="./js/hero.js?v=9"></script>
 <script defer src="./js/enemies.js?v=22"></script>
 <script defer src="./js/combat.js?v=36"></script>
 <script defer src="./js/moves.js?v=4"></script>
 <script defer src="./js/skills.js?v=23"></script>
-<script defer src="./js/game.js?v=24"></script>
+<script defer src="./js/game.js?v=25"></script>
 <script defer src="./js/story.js?v=40"></script>
 <script defer src="./js/cutscene.js?v=10"></script>
 <script defer src="./story/scenes.js?v=5"></script>
@@ -960,18 +984,19 @@ body.nolv #lvB,body.nolv #lvT,body.nolv #xpT,body.nolv #xpBar{display:none!impor
 <script defer src="./js/royale-map.js?v=9"></script>
 <script defer src="./js/royale-build.js?v=7"></script>
 <script defer src="./js/royale-fuse.js?v=1"></script>
-<script defer src="./js/royale-bots.js?v=17"></script>
+<script defer src="./js/royale-bots.js?v=18"></script>
 <script defer src="./js/royale-kits.js?v=6"></script>
 <script defer src="./js/royale-loot.js?v=4"></script>
 <script defer src="./js/royale-duel.js?v=4"></script>
 <script defer src="./js/royale-cloak.js?v=2"></script>
 <script defer src="./js/royale-anim.js?v=6"></script>
 <script defer src="./js/royale-power.js?v=1"></script>
-<script defer src="./js/royale.js?v=30"></script>
+<script defer src="./js/royale.js?v=31"></script>
 <script defer src="./js/duo.js?v=2"></script>
+<script defer src="./js/practice.js?v=1"></script>
 <script defer src="./js/cards.js?v=1"></script>
 <script defer src="./js/app.js?v=20"></script>
-<script defer src="./js/sound2.js?v=2"></script>
+<script defer src="./js/sound2.js?v=3"></script>
 <style>/* HUD bars = the enemy head-bar look (Charlie 2026-12-02): square, thick dark outline, flat fill on a dark maroon track */
 body #hpBar,body #bossBar{border-radius:0!important;clip-path:none!important;-webkit-mask:none!important;mask:none!important;transform:none!important;background:rgba(28,19,21,.3)!important;border:4px solid #1c1315; /* faint tint (tlw A): an empty bar still reads as a container, ground still visible */box-shadow:none!important;box-sizing:border-box;height:22px!important;overflow:hidden}
 body #hpBar::after{display:none!important}

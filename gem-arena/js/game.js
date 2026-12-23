@@ -66,7 +66,7 @@ function startGame(){battleWarden.show(false);G.keepRocks=!!G.title; // the rock
 const UI={scr:null};
 const SCR_EL={landing:'title',lobby:'lobby',modes:'cls',story:'story',sres:'sres',dlg:'dlg'};
 G.cls=SV.s.sel.char;
-function skinOf(c){return c==='bow'?'cyan':c==='support'?'amethyst':'rose'}
+function skinOf(c){return c==='bow'?'cyan':c==='support'?'amethyst':c==='dummy'?'steel':'rose'}
 function persist(){if(!SV.ro)writeSave(STORE,SV.s,Date.now())}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)persist()});
 function runEnded(r){
