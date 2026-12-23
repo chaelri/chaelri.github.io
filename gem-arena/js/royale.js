@@ -297,13 +297,63 @@ function royaleRenderSetup(){
   $('brCount').textContent=$('brCount2').textContent=n===1?'one rival':n+' rivals';$('brMini').innerHTML=BR_KEYS.filter(k=>r[k]).map(brHead).join('');for(const k in BR_PRESET){const p=BR_PRESET[k]();document.querySelector(`[data-pre=${k}]`).classList.toggle('on',BR_KEYS.every(q=>p[q]===r[q]))}
   for(const[id,on]of[['brTAuto',BR.auto],['brTGuard',BR.guards]]){$(id).classList.toggle('on',on);$(id).setAttribute('aria-checked',on)}
   for(const b of $('brMapP').children){const on=b.dataset.map===BR.pick;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}
+  const mr=$('brMapRow');if(mr)for(const b of mr.children){const on=b.dataset.map===BR.pick;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}
+  if(UI.scr==='modes'&&!BR.on)brMapThumbsInit();
   $('brBest').textContent=brSave.games?`${brSave.wins} ${brSave.wins===1?'win':'wins'} in ${brSave.games} · best place ${brSave.best}`:'loot, hide, be the last one standing'}
+/* real 3D orbiting map previews rendered directly from BR_MAPS.court & BR_MAPS.forest */
+const BR_THUMBS={ready:false,busy:false,raf:0,court:[],forest:[]};
+function brMapThumbsInit(){
+  if(BR_THUMBS.ready){if(!BR_THUMBS.raf)brMapThumbsTick();return}
+  if(BR_THUMBS.busy||typeof brMapShow!=='function'||typeof THREE==='undefined'||typeof renderer==='undefined')return;
+  const mr=$('brMapRow');if(!mr)return;BR_THUMBS.busy=true;
+  const W=220,H=128,N=16,rt=new THREE.WebGLRenderTarget(W,H,{samples:2}),cam=new THREE.PerspectiveCamera(38,W/H,1,280),buf=new Uint8Array(W*H*4);
+  const prevMap=BR_MAP.id,vis=a=>(a||[]).map(o=>{const v=o.g.visible;o.g.visible=false;return[o,v]});
+  const hid=[...vis(window.titleChests),...vis(window.titleMonsters)];
+  const pVis=P&&P.g?P.g.visible:false;if(P&&P.g)P.g.visible=false;
+  const cap=(id,r,y,tx,ty,tz)=>{
+    brMapShow(true,id);const cVis=BRM.curtain?BRM.curtain.visible:false;if(BRM.curtain)BRM.curtain.visible=false;
+    const out=[];
+    for(let i=0;i<N;i++){
+      const a=.15+.85*(i/(N-1));cam.position.set(Math.sin(a)*r,y,Math.cos(a)*r);cam.lookAt(tx,ty,tz);
+      renderer.setRenderTarget(rt);renderer.clear();renderer.render(scene,cam);renderer.readRenderTargetPixels(rt,0,0,W,H,buf);
+      const cv=document.createElement('canvas');cv.width=W;cv.height=H;const cx=cv.getContext('2d'),im=cx.createImageData(W,H);
+      for(let row=0;row<H;row++)im.data.set(buf.subarray((H-1-row)*W*4,(H-row)*W*4),row*W*4);
+      cx.putImageData(im,0,0);out.push(cv)}
+    if(BRM.curtain)BRM.curtain.visible=cVis;return out};
+  try{
+    BR_THUMBS.forest=cap('forest',30,15,-4,2,-6);
+    BR_THUMBS.court=cap('court',34,19,0,1,0);
+    BR_THUMBS.ready=true;
+  }finally{
+    renderer.setRenderTarget(null);brMapShow(true,prevMap);
+    for(const[o,v]of hid)o.g.visible=v;
+    if(P&&P.g)P.g.visible=pVis;rt.dispose();BR_THUMBS.busy=false;
+  }
+  brMapThumbsTick();
+}
+function brMapThumbsTick(){
+  if(BR_THUMBS.raf)cancelAnimationFrame(BR_THUMBS.raf);
+  const mr=$('brMapRow');if(!mr||!BR_THUMBS.ready)return;
+  const cvs={};mr.querySelectorAll('[data-map]').forEach(b=>cvs[b.dataset.map]=b.querySelector('canvas'));
+  const N=BR_THUMBS.court.length,W=220,H=128;let t0=performance.now();
+  const loop=now=>{
+    if(UI.scr!=='modes'||BR.on){BR_THUMBS.raf=0;return}
+    const p=((now-t0)*.00028)%2,u=p<=1?p:2-p,idx=Math.min(N-1,Math.floor(u*(N-1)));
+    const fc=BR_THUMBS.court[idx],ff=BR_THUMBS.forest[idx];
+    if(fc&&cvs.court)cvs.court.getContext('2d').drawImage(fc,0,0);
+    if(ff&&cvs.forest)cvs.forest.getContext('2d').drawImage(ff,0,0);
+    if(fc&&ff&&cvs.mix){const c=cvs.mix.getContext('2d');c.drawImage(fc,0,0,W/2,H,0,0,W/2,H);c.drawImage(ff,W/2,0,W/2,H,W/2,0,W/2,H);c.fillStyle='#F6F0E1';c.fillRect(W/2-1.5,0,3,H)}
+    BR_THUMBS.raf=requestAnimationFrame(loop);
+  };
+  BR_THUMBS.raf=requestAnimationFrame(loop);
+}
 /* who is in the match: a card over the hero screen */
 function brRivals(on){const el=$('brSet');if(el.classList.contains('on')===on)return;el.classList.toggle('on',on);if(on){el.querySelector('.brC').animate([{opacity:0,translate:'0 16px'},{opacity:1,translate:'0 0'}],{duration:260,easing:'cubic-bezier(.2,.8,.2,1)'});$('brDone').focus({preventScroll:true})}else $('brRiv').focus({preventScroll:true})}
 function startRoyale(){if(washBusy||!G.title)return;audio();landscapeLock();screenWash(()=>{G.mode='royale';SV.s.sel.char=G.cls;persist();startGame()})}
 {
   document.querySelectorAll('[data-face]').forEach(i=>{i.innerHTML=brHead(i.dataset.face)});
   $('brGo').onclick=startRoyale;$('brRiv').onclick=()=>{audio();brRivals(true)};$('brSet').addEventListener('pointerdown',e=>{if(e.target===$('brSet'))brRivals(false)});
+  $('brMapRow').addEventListener('click',ev=>{const b=ev.target.closest('[data-map]');if(!b)return;audio();BR.pick=b.dataset.map;brStore();royaleRenderSetup()});
   $('brSet').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;audio();const d=b.dataset;
     if(d.pre)BR.roster=BR_PRESET[d.pre]();
     else if(d.adj){const[k,v]=d.adj.split(':');BR.roster[k]=clamp(BR.roster[k]+ +v,0,8)}
