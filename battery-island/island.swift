@@ -3230,9 +3230,9 @@ struct Sidebar: View {
                                         .rotationEffect(.degrees(deg))
                                 }
                             } else if model.deployLevel == "ok" {
-                                Image(systemName: "checkmark.square.fill")
+                                Image(systemName: "checkmark.circle.fill")
                                     .symbolRenderingMode(.palette)
-                                    .foregroundStyle(.white, Color(red: 0.30, green: 0.87, blue: 0.47))
+                                    .foregroundStyle(.white, Color(red: 0.13, green: 0.55, blue: 0.28))
                                     .font(.system(size: 15, weight: .bold))
                             } else {
                                 Image(systemName: "xmark.square.fill")
