@@ -10,7 +10,7 @@ const WARDEN_PLANT=[
   [.67,[-.03,-.45,.28,-.29,.16,.16,.56]],
   [WARDEN_PLANT_TIME,[-.15,-.55,.24,0,0,0,.12]],
 ];
-function buildDuskWarden(h){
+function buildDuskWarden(h,{plain=false}={}){
   const {hips,spine,arms,elbows,legs,knees}=h.parts;
   const hipY=hips.position.y;
   const parts=[spine,...arms,...elbows,...legs,...knees];
@@ -86,6 +86,7 @@ function buildDuskWarden(h){
   folded(pennant,[[0,0,0],[.70,-.06,.05],[.94,-.23,-.04],[.70,-.43,.03],[0,-.53,0]],[.42,-.30,.10],banner);
   add(pennant,new THREE.OctahedronGeometry(.105),trim,.40,-.30,.12).scale.set(.76,1.2,.19);
   addHull(pole.children[0],.055,OL_BLACK,1,true);
+  if(!plain){hlWarden(h,gear,pennant);pole.scale.setScalar(1.12)} /* portraits stay a clean gem head */
   for(const piece of gear)stampM(piece.material);
   // The planted standard remains visible even when the wearer swaps out.
   const worldPole=pole.clone();

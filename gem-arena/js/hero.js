@@ -25,14 +25,14 @@ const sword=new THREE.Group();sword.position.set(0,HAND,0);elR.add(sword);
 const backSword=sword.userData.r.clone();backSword.scale.setScalar(.85);backSword.position.set(.32,1.12,-.48);backSword.rotation.set(-.25,0,Math.PI+.65);backSword.visible=false;spine.add(backSword);
 // outlines (Charlie, 2026-12-02): every enemy gets the boss's red outline (instanced back-face shell), the hero and gem rocks get a black one (per-mesh back-face hull)
 /* tlw pick B (bold silhouette): shells draw only outside every figure (stencil), so inner parts stay clean */const silM=c=>new THREE.MeshBasicMaterial({color:c,side:THREE.BackSide,depthWrite:false,stencilWrite:true,stencilRef:1,stencilFunc:THREE.NotEqualStencilFunc}),OL_RED=silM(0xff1f48),OL_BLACK=silM(0x0a0a12),OL_GOLD=silM(0xf5c76b),OL_W_E=.08,stampM=mt=>Object.assign(mt,{stencilWrite:true,stencilRef:1,stencilZPass:THREE.ReplaceStencilOp}),OLT1=new THREE.Matrix4(),OLS=new THREE.Matrix4(),OLT2=new THREE.Matrix4(),OLM=new THREE.Matrix4();
-const setHeroOutline=(h,mt)=>h.g.traverse(o=>{if(o.userData.hull)o.userData.hull.material=mt});
+const setHeroOutline=(h,mt)=>h.g.traverse(o=>{if(o.userData.hull)o.userData.hull.material=mt;else if(o.userData.clothInk)o.material=hlInk(mt)});
 const HG=new Map(); // outline shell geometry: gemGeo triangles are not wound consistently, so re-wind every triangle outward (else half of them show through the gem)
 function hullGeo(g){let h=HG.get(g);if(h)return h;const src=g.index?g.toNonIndexed():g,p=src.attributes.position.array.slice();g.computeBoundingBox();const c=g.boundingBox.getCenter(new THREE.Vector3());
   for(let i=0;i+8<p.length;i+=9){const ax=p[i],ay=p[i+1],az=p[i+2],bx=p[i+3],by=p[i+4],bz=p[i+5],cx=p[i+6],cy=p[i+7],cz=p[i+8],ux=bx-ax,uy=by-ay,uz=bz-az,vx=cx-ax,vy=cy-ay,vz=cz-az,
     nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,mx=(ax+bx+cx)/3-c.x,my=(ay+by+cy)/3-c.y,mz=(az+bz+cz)/3-c.z;
     if(nx*mx+ny*my+nz*mz<0){p[i+3]=cx;p[i+4]=cy;p[i+5]=cz;p[i+6]=bx;p[i+7]=by;p[i+8]=bz}}
   h=new THREE.BufferGeometry();h.setAttribute('position',new THREE.BufferAttribute(p,3));HG.set(g,h);return h}
-function addHull(m,w,mt,extra=1,opaque=false){if(!m.isMesh||(!opaque&&!m.material.isShaderMaterial)||m.userData.hull)return;m.geometry.computeBoundingBox();const bb=m.geometry.boundingBox,c=bb.getCenter(new THREE.Vector3()),h=bb.getSize(new THREE.Vector3()).multiplyScalar(.5),sc=m.scale;
+function addHull(m,w,mt,extra=1,opaque=false){if(!m.isMesh||(!opaque&&!m.material.isShaderMaterial)||m.userData.hull||m.userData.noHull)return;m.geometry.computeBoundingBox();const bb=m.geometry.boundingBox,c=bb.getCenter(new THREE.Vector3()),h=bb.getSize(new THREE.Vector3()).multiplyScalar(.5),sc=m.scale;
   const k=new THREE.Vector3(1+w/Math.max(h.x*Math.abs(sc.x)*extra,.05),1+w/Math.max(h.y*Math.abs(sc.y)*extra,.05),1+w/Math.max(h.z*Math.abs(sc.z)*extra,.05));
   stampM(m.material);const hl=new THREE.Mesh(hullGeo(m.geometry),mt);hl.renderOrder=3;hl.scale.copy(k);hl.position.set(c.x*(1-k.x),c.y*(1-k.y),c.z*(1-k.z));m.add(hl);m.userData.hull=hl}
 // bloom motes: drifting light specks around the player (HDR colour = the bloom pass turns them into soft glints)
@@ -62,6 +62,8 @@ function dressKnight(h){
  for(const l of legs){const j=l.userData.lower,lo=l.userData.lowerLen;kg(j,gemGeo([[0,0],[.2,0],[.26,.05],[.25,.16],[.21,.26],[0,.26]],6),ST2,[0,-lo,.04],[0,0,0],[1,1,1.25]);kg(j,gemGeo([[.27,0],[.31,.04],[.3,.12],[.26,.14]],6),GO,[0,-lo+.2,.01],[0,0,0],[1,1.1,1.1])}
 /* Warm fire-toned trim and a gold chest gem; the silver knight silhouette stays the same. */
 {const warm=gemMat('#ffad5e','#a43818',1.0),gold=gemMat('#fbd568','#a86113',1.2);for(const i of[1,12,14,16,18])knightGear[i].material=warm;knightGear[7].material=gold}
+ for(const o of knightGear.splice(4,2))o.removeFromParent(); /* the old thin plume: the crest replaces it */
+ hlKnight(h,knightGear);
  return knightGear;
 }
 const knightGear=dressKnight(hero);
@@ -88,12 +90,16 @@ function dressScout(h){const out=[],{neck,spine,hips,arms,legs}=h.parts;
  for(let i=0;i<3;i++)kg(q,gemGeo([[0,0],[.05,.06],[.05,.26],[0,.34]],4),PL,[(i-1)*.07,.5,(i%2)*.05],[0,0,(i-1)*.12],[1,1,.5]);
  for(const a of arms)kg(a,gemGeo([[.22,-.26],[.26,-.3],[.25,-.5],[.2,-.56]],6),LE2,[0,-.02,0]);
  for(const l of legs){const j=l.userData.lower,lo=l.userData.lowerLen;kg(j,gemGeo([[0,0],[.2,0],[.26,.05],[.25,.16],[.21,.26],[0,.26]],6),LE2,[0,-lo,.04],[0,0,0],[1,1,1.25]);kg(j,gemGeo([[.27,0],[.31,.04],[.3,.12],[.26,.14]],6),MO2,[0,-lo+.2,.01],[0,0,0],[1,1.1,1.1])}
+ for(const i of[7,5,4,3,1])out.splice(i,1)[0].removeFromParent(); /* old band, small feathers and cloak: the brim, big feather and scarf replace them */
+ out[0].scale.set(1.04,1.09,1.04);
+ hlScout(h,out);
  return out}
 const scoutGear=dressScout(hero);dressScout(hero2);
 const setScout=on=>scoutGear.forEach(o=>o.visible=on);
+sword.scale.setScalar(1.35); /* weapons read from the match camera too */
 const battleWarden=buildDuskWarden(hero),pickWarden=buildDuskWarden(hero3);pickWarden.show(true);
 {const ms=[];for(const h of[hero,hero2,hero3])h.g.traverse(o=>{if(o.isMesh&&o.material.isShaderMaterial)ms.push(o)});ms.forEach(o=>addHull(o,.1,OL_BLACK))} // black outline on the hero gems + gear
-const bow=new THREE.Group();bow.position.set(0,HAND,0);elL.add(bow);
+const bow=new THREE.Group();bow.position.set(0,HAND,0);bow.scale.setScalar(1.3);elL.add(bow);
 const bowPts=[];for(let i=0;i<=12;i++){const th=-1.15+2.3*i/12;bowPts.push(new THREE.Vector3(0,-(Math.cos(th)-.75)*.32,Math.sin(th)*.62))}
 {const limb=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(bowPts),24,.045,5),gemMat('#FBBF24','#8a5a08',1));limb.castShadow=true;bow.add(limb)}
 const bowLimb=bow.children.find(o=>o.isMesh),limbPos=bowLimb.geometry.attributes.position,limbRest=limbPos.array.slice();
@@ -166,7 +172,7 @@ function setString(draw){const p=stringGeo.attributes.position,mid=bowPts[0].y+d
 setString(0);
 const backBow=new THREE.Group(),bbMid=new THREE.Group(),bbIn=new THREE.Group();bbIn.rotation.x=-Math.PI/2;bbMid.rotation.y=Math.PI/2;bbMid.add(bbIn);backBow.add(bbMid); // bow lies flat on the back, curve facing sideways
 bow.children.forEach(c=>{if(c!==nock)bbIn.add(c.clone())});backBow.scale.setScalar(1.35);backBow.position.set(0,.85,-.5);backBow.rotation.set(-.15,0,.75);backBow.visible=false;spine.add(backBow); // landing archer: bow slung on the back
-const bow2=new THREE.Group();bow2.position.set(0,HAND,0);hero2.parts.elbows[0].add(bow2);bow.children.forEach(c=>{if(c.isMesh&&c!==nock){const m=c.clone();m.geometry=c.geometry.clone();bow2.add(m)}});const bow2Limb=bow2.children[0],limb2Pos=bow2Limb.geometry.attributes.position,limb2Rest=limb2Pos.array.slice(),arm2Home={r:hero2.parts.arms[1].position.clone(),l:hero2.parts.arms[0].position.clone()};
+const bow2=new THREE.Group();bow2.position.set(0,HAND,0);bow2.scale.setScalar(1.3);hero2.parts.elbows[0].add(bow2);bow.children.forEach(c=>{if(c.isMesh&&c!==nock){const m=c.clone();m.geometry=c.geometry.clone();bow2.add(m)}});const bow2Limb=bow2.children[0],limb2Pos=bow2Limb.geometry.attributes.position,limb2Rest=limb2Pos.array.slice(),arm2Home={r:hero2.parts.arms[1].position.clone(),l:hero2.parts.arms[0].position.clone()};
 const string2=new THREE.BufferGeometry().setFromPoints([bowPts[0],bowPts[0].clone().lerp(bowPts[12],.5),bowPts[12]]);bow2.add(new THREE.Line(string2,new THREE.LineBasicMaterial({color:0xf5e6c8})));
 const nock2=new THREE.Mesh(nock.geometry,ARROW_M.gem);nock2.visible=false;bow2.add(nock2);const flyA=new THREE.Mesh(nock.geometry,ARROW_M.gem);flyA.visible=false;scene.add(flyA);
 const PK={ik:null,fly:0,shot:false,wasRel:false},PICK_M=ARROW_M.gem;

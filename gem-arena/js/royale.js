@@ -191,7 +191,7 @@ const BR_FACE={};
   sc.add(new THREE.AmbientLight(0xffffff,.7));const bg=renderer.getClearColor(new THREE.Color()),ba=renderer.getClearAlpha();renderer.setClearColor(0x000000,0);
   for(const k of[...BR_KEYS,'dummy']){const h=buildGemChibi({palette:skinOf(k),joints:true});if(k==='sword')dressKnight(h);else if(k==='bow')dressScout(h);else if(k==='support')buildDuskWarden(h).show(true);
     const ms=[];h.g.traverse(o=>{if(o.isMesh&&o.material.isShaderMaterial)ms.push(o)});ms.forEach(o=>addHull(o,.045,OL_BLACK));
-    h.g.rotation.y=.42;sc.add(h.g);h.g.updateMatrixWorld(true);h.parts.neck.getWorldPosition(wp);cam.position.set(.4,wp.y+.75,4.6);cam.lookAt(0,wp.y+.36,0);
+    h.g.rotation.y=.42;sc.add(h.g);h.g.updateMatrixWorld(true);h.parts.neck.getWorldPosition(wp);cam.position.set(.4,wp.y+1.05,6);cam.lookAt(0,wp.y+.62,0);
     renderer.setRenderTarget(rt);renderer.clear();renderer.render(sc,cam);renderer.readRenderTargetPixels(rt,0,0,sz,sz,buf);
     const im=cx.createImageData(sz,sz);for(let y=0;y<sz;y++)im.data.set(buf.subarray((sz-1-y)*sz*4,(sz-y)*sz*4),y*sz*4);cx.putImageData(im,0,0);BR_FACE[k]=cv.toDataURL('image/png');sc.remove(h.g)}
   renderer.setRenderTarget(null);renderer.setClearColor(bg,ba);rt.dispose()}

@@ -42,7 +42,7 @@ function brSpawnBot(cls,n,x,z,name=BR_HERO[cls].name+' '+n){
   const cfg=BR_HERO[cls],g=new THREE.Group(),body=brBody(cls),bar=new THREE.Group(),tex=brTag(name,'#ffffff');
   g.position.set(x,0,z);g.add(body.ch.g);if(body.fuse)g.add(body.fuse.holder);
   const back=brFlat(0x1c1315,0,8),fill=brFlat(0xf0506b,.002,9),shield=brFlat(0x6fd8ff,.003,10),tag=new THREE.Mesh(brPlaneG,new THREE.MeshBasicMaterial({map:tex,transparent:true,depthTest:false,depthWrite:false,toneMapped:false}));
-  back.scale.set(1.84,.32,1);fill.scale.set(1.68,.16,1);shield.scale.set(.01,.16,1);tag.scale.set(5.6,.84,1);tag.position.y=.56;tag.renderOrder=10;bar.add(back,fill,shield,tag);bar.position.y=2.95;g.add(bar);
+  back.scale.set(1.84,.32,1);fill.scale.set(1.68,.16,1);shield.scale.set(.01,.16,1);tag.scale.set(5.6,.84,1);tag.position.y=.56;tag.renderOrder=10;bar.add(back,fill,shield,tag);bar.position.y=3.35;g.add(bar);
   const ice=new THREE.Mesh(tGeo.golem,new THREE.MeshBasicMaterial({color:0xcfefff,transparent:true,opacity:0,depthWrite:false}));ice.scale.set(1.5,2.2,1.5);ice.visible=false;g.add(ice);
   const rootM=new THREE.Mesh(ringG,new THREE.MeshBasicMaterial({color:0x5fe08f,transparent:true,opacity:0,depthWrite:false}));rootM.rotation.x=-Math.PI/2;rootM.position.y=.06;rootM.scale.setScalar(1.1);rootM.visible=false;g.add(rootM);
   scene.add(g);

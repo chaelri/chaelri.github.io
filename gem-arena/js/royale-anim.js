@@ -7,7 +7,7 @@ const BR_WHITE={value:new THREE.Color(1,1,1)},BR_ONE=new THREE.Vector3(1,1,1);
 /* own copy of every material, so one rival can flash without lighting up your hero, who wears the same armour; and every outline in red */
 function brOwn(out){
   const flash=out.white={value:0},seen=new Map(),hot=out.hot=[];
-  out.ch.g.traverse(o=>{if(!o.isMesh)return;const m=o.material;if(m===OL_BLACK){o.material=OL_RED;return}if(!m.isShaderMaterial&&!m.isMeshStandardMaterial)return;
+  out.ch.g.traverse(o=>{if(!o.isMesh)return;if(o.userData.clothInk){o.material=hlInk(OL_RED);return}const m=o.material;if(m===OL_BLACK){o.material=OL_RED;return}if(!m.isShaderMaterial&&!m.isMeshStandardMaterial)return;
     if(!seen.has(m)){const c=m.clone();if(m.isShaderMaterial)c.uniforms={...m.uniforms,uFlash:flash,uFC:BR_WHITE};else hot.push([c,c.emissive.clone(),c.emissiveIntensity]);seen.set(m,c)}
     o.material=seen.get(m)})}
 function brWhite(b,v){if(b.white.value===v)return;b.white.value=v;for(const[m,e,i]of b.hot){m.emissive.copy(e).lerp(BR_WHITE.value,v);m.emissiveIntensity=i+(1-i)*v}}

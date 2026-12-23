@@ -14,7 +14,7 @@ function teamAvatars(){
     renderer.setClearColor(0x000000,0);
     for(const k of['sword','bow','support']){
       const h=buildGemChibi({palette:skinOf(k),joints:true});
-      if(k==='support')buildDuskWarden(h).show(true); // Charlie: every icon like sol's, a clean gem head in the hero's colour
+      if(k==='support')buildDuskWarden(h,{plain:true}).show(true); // Charlie: every icon like sol's, a clean gem head in the hero's colour
       const meshes=[];h.g.traverse(o=>{if(o.isMesh&&o.material.isShaderMaterial)meshes.push(o)});
       for(const o of meshes)addHull(o,.08,OL_BLACK);
       h.g.rotation.y=.26;sc.add(h.g);

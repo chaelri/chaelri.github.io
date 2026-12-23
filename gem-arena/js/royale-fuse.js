@@ -15,7 +15,7 @@ const FUSE_G=new Map(); /* same outfit = same geometry */
 function brFuse(out,key,keep=()=>false){
   const root=out.ch.g,shownIn=o=>{for(let q=o;q&&q!==root;q=q.parent)if(!q.visible)return false;return true},parts=[],junk=[];
   root.traverse(o=>{if(o.isLine&&o.geometry!==out.string||o.isMesh&&(o.material.wireframe||o.material.depthTest===false&&!o.visible))junk.push(o)});junk.forEach(o=>o.parent&&o.parent.remove(o)); /* the rig's debug drawings */
-  root.traverse(o=>{if(o.isMesh&&!keep(o)&&(o.material.isMeshStandardMaterial||o.material.isShaderMaterial&&o.material.uniforms.uB)&&shownIn(o))parts.push(o)});
+  root.traverse(o=>{if(o.isMesh&&!keep(o)&&!o.userData.live&&(o.material.isMeshStandardMaterial||o.material.isShaderMaterial&&o.material.uniforms.uB)&&shownIn(o))parts.push(o)});
   const bones=[],boneOf=o=>{const b=o.parent;let i=bones.indexOf(b);if(i<0)i=bones.push(b)-1;return i};parts.forEach(o=>{o.updateMatrix();boneOf(o)});
   if(!parts.length||bones.length>BR_PARTS)return null;
   let G=FUSE_G.get(key);if(!G){const body=[],hull=[];
