@@ -4607,17 +4607,17 @@ func agentLogo(codex: Bool) -> NSImage {
     return NSImage(data: Data(svg.utf8)) ?? NSImage()
 }
 
-// A usage bar with a white tick at the share of the window still left (remaining / 5h or 7d).
+// A usage bar with a tick at the share of the window already spent (elapsed / 5h or 7d); red once usage reaches it.
 struct PaceBar: View {
     let name: String, limit: Limit?, now: Date, color: Color
     var body: some View {
         let length: Double = name == "5h" ? 18_000 : 604_800
         let reset = limit?.resetsAt.map { $0 / 1000 - now.timeIntervalSince1970 } ?? 0
-        let left = reset > 0 ? min(1, reset / length) : 1   // not started or already reset: a full window
+        let elapsed = reset > 0 ? max(0, 1 - reset / length) : 0   // not started or already reset: nothing spent
         let used = reset <= 0 && limit?.resetsAt != nil ? 0 : (limit?.percent ?? 0) / 100
         Bar(fraction: used, color: color, width: 64)
             .overlay(alignment: .leading) {
-                if limit != nil { Capsule().fill(.white).frame(width: 2, height: 10).offset(x: 62 * left) }
+                if limit != nil { Capsule().fill(used > 0 && used >= elapsed ? Color(red: 1, green: 0.42, blue: 0.36) : .white).frame(width: 2, height: 10).offset(x: 62 * elapsed) }
             }
     }
 }
