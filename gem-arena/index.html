@@ -696,13 +696,13 @@ body[data-scr=dlg] #snd{display:none} /* skip sits where the sound button is */
 <div id="lbox"><i></i><i></i></div><div id="cinT"></div><div id="streak"></div><div id="wvB" aria-live="polite"></div><div id="flash"></div>
 <div id="screenWash" aria-hidden="true"><i></i><b>gem arena</b></div>
 <div id="title" class="overlay"><div class="tc"><h1>gem <b>arena</b></h1><button class="big" id="play">tap to start</button></div></div>
-<div id="cls" class="overlay"><div class="clw"><h2 id="clsTitle" tabindex="-1">choose your <b>hero</b></h2><div class="clc">
-<div class="clk"><button class="cl" data-c="bow"><b><i data-face="bow"></i>wren</b><span>long range. arrows, roots, one huge shot.</span></button></div>
-<div class="clk"><button class="cl" data-c="veya"><b><i data-face="veya"></i>veya</b><span>mid range. toxic blooms, venom bursts.</span></button></div>
-<div class="clk"><button class="cl" data-c="sword"><b><i data-face="sword"></i>kael</b><span>close range. fast blade, burning ground.</span></button></div>
-<div class="clk"><button class="cl" data-c="rook"><b><i data-face="rook"></i>rook</b><span>mid range. chain bolts, electric rails.</span></button></div>
-<div class="clk"><button class="cl" data-c="support"><b><i data-face="support"></i>sol</b><span>mid range. vortex pull, healing banner.</span></button></div>
-</div><div class="brF"><button class="gb" id="brRiv" aria-haspopup="dialog"><span id="brMini"></span><span id="brCount">9 rivals</span></button><button class="gb pri" id="brGo">drop in</button><button class="gb" id="prGo">practice</button></div><div class="brF" id="duoF"><div id="duoIt"><span id="duoFace"></span><p><b id="duoItN"></b><span><i id="duoItS"></i><em id="duoMs"></em></span></p></div><button class="gb" id="duoM" aria-haspopup="dialog">1 v 1</button><button class="gb pri" id="duoGo">ready</button></div><button class="back" id="clBack">back</button></div></div>
+<div id="cls" class="overlay"><div class="clw"><h2 id="clsTitle" tabindex="-1">choose your <b>hero</b></h2><div class="cl-stage"><div class="cl-panel"><div class="cl-head"><h3 id="clName">kael</h3><span id="clRole">close range</span></div><p id="clBlurb">fast blade, burning ground.</p><div class="clc" role="listbox" aria-label="Heroes">
+<button class="cl" data-c="bow" data-role="long range" data-blurb="arrows, roots, one huge shot."><i data-face="bow"></i><b>wren</b></button>
+<button class="cl" data-c="veya" data-role="mid range" data-blurb="toxic blooms, venom bursts."><i data-face="veya"></i><b>veya</b></button>
+<button class="cl" data-c="sword" data-role="close range" data-blurb="fast blade, burning ground."><i data-face="sword"></i><b>kael</b></button>
+<button class="cl" data-c="rook" data-role="mid range" data-blurb="chain bolts, electric rails."><i data-face="rook"></i><b>rook</b></button>
+<button class="cl" data-c="support" data-role="mid range" data-blurb="vortex pull, healing banner."><i data-face="support"></i><b>sol</b></button>
+</div><div class="brF"><button class="gb" id="brRiv" aria-haspopup="dialog"><span id="brMini"></span><span id="brCount">9 rivals</span></button><button class="gb pri" id="brGo">drop in</button><button class="gb" id="prGo">practice</button></div><div class="brF" id="duoF"><div id="duoIt"><span id="duoFace"></span><p><b id="duoItN"></b><span><i id="duoItS"></i><em id="duoMs"></em></span></p></div><button class="gb" id="duoM" aria-haspopup="dialog">1 v 1</button><button class="gb pri" id="duoGo">ready</button></div></div></div><button class="back" id="clBack">back</button></div></div>
 <div id="lobby" class="overlay"><div class="lbC"><button class="gb pri" id="lbPlay">play</button><button class="gb" id="lbDuo">play together</button></div></div>
 <div id="brSet" role="dialog" aria-modal="true" aria-labelledby="brCount2"><div class="brC"><div class="brHd"><h3 id="brCount2">9 rivals</h3><div class="brP"><button data-pre="duel">duel</button><button data-pre="even">nine</button><button data-pre="full">full house</button></div></div><div class="brP" id="brMapP" role="group" aria-label="map"><button data-map="mix">random map</button><button data-map="court">star court</button><button data-map="forest">hollow wood</button></div><div class="brP" id="duoMode"><button data-mode="duel">1 v 1</button><button data-mode="ffa">free for all</button><button data-mode="team">team up</button></div>
 <div class="brR"><div class="brSt"><button data-adj="sword:-1" aria-label="one less kael"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button><span><i data-face="sword"></i><b id="brN-sword">2</b></span><button data-adj="sword:1" aria-label="one more kael"><svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg></button></div><div class="brSt"><button data-adj="bow:-1" aria-label="one less wren"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button><span><i data-face="bow"></i><b id="brN-bow">2</b></span><button data-adj="bow:1" aria-label="one more wren"><svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg></button></div><div class="brSt"><button data-adj="support:-1" aria-label="one less sol"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button><span><i data-face="support"></i><b id="brN-support">2</b></span><button data-adj="support:1" aria-label="one more sol"><svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg></button></div><div class="brSt"><button data-adj="veya:-1" aria-label="one less veya"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button><span><i data-face="veya"></i><b id="brN-veya">2</b></span><button data-adj="veya:1" aria-label="one more veya"><svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg></button></div><div class="brSt"><button data-adj="rook:-1" aria-label="one less rook"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button><span><i data-face="rook"></i><b id="brN-rook">1</b></span><button data-adj="rook:1" aria-label="one more rook"><svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg></button></div></div>
@@ -780,6 +780,49 @@ body[data-scr=dlg] #snd{display:none} /* skip sits where the sound button is */
   .brSt button{width:44px;height:44px}.brT button{height:44px}
   .brF{padding-bottom:calc(var(--sa-b,0px) + 16px)}.brF .gb,.brF .gb.pri{height:48px}
   #cls .clk{padding-bottom:8px}#cls .clk .cl{padding-bottom:0;gap:4px}.cl .brg{width:36px;height:36px}
+}
+/* Split Roster Grid hero select (Option C) */
+#cls{cursor:grab;touch-action:none}
+#cls:active{cursor:grabbing}
+#cls .clw{width:100%;height:100%;padding:0 calc(var(--sa-r,0px) + 24px) calc(var(--sa-b,0px) + 24px) calc(var(--sa-l,0px) + 24px);align-items:stretch;pointer-events:none}
+#cls h2{text-align:left;padding-top:calc(var(--sa-t,0px) + 20px);padding-left:64px}
+#cls .cl-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:flex-end;padding-top:16px}
+#cls .cl-panel{pointer-events:auto;width:min(440px,46vw);max-height:100%;background:#F6F0E1;color:#4A3828;border-radius:34px;corner-shape:squircle;padding:24px;display:flex;flex-direction:column;gap:14px;box-shadow:0 16px 40px rgba(20,12,8,.42)}
+#cls .cl-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+#cls #clName{margin:0;font:400 italic 38px/1 'Editors Note',serif;color:#4A3828}
+#cls #clRole{display:inline-flex;align-items:center;padding:4px 12px;border-radius:999px;background:#E9DFC9;color:#4A3828;font:600 12px/1.2 Fredoka,sans-serif;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
+#cls #clBlurb{margin:0;font:500 15px/1.4 Fredoka,sans-serif;color:#6E5A47}
+#cls .clc{flex:0 1 auto;width:100%;max-width:none;margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:8px;max-height:216px;overflow-y:auto;padding:2px}
+#cls .cl{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:8px 4px;border-radius:18px;corner-shape:squircle;background:#E9DFC9;color:#4A3828;opacity:1;transition:transform .12s ease,background .12s ease}
+#cls .cl:hover{transform:translateY(-2px)}
+#cls .cl.on{background:#f5c76b;color:#1C1315}
+#cls .cl .brg{width:46px;height:46px;border-radius:14px;box-shadow:0 0 0 2px rgba(74,56,40,.14)}
+#cls .cl.on .brg{box-shadow:0 0 0 2px #1C1315}
+#cls .cl b{display:block;font:600 13px/1.1 Fredoka,sans-serif;color:inherit;text-shadow:none}
+#cls .cl.on b{color:#1C1315}
+#cls .brF{padding:0;gap:8px;flex-wrap:wrap;justify-content:stretch}
+#cls .brF .gb,#cls .brF .gb.pri{height:46px;flex:1 1 auto;min-width:0;padding:0 16px;font-size:15px;white-space:nowrap}
+#cls #brRiv{flex:0 0 auto;padding:0 14px 0 10px}
+#cls .brF .gb{background:#E9DFC9;color:#4A3828}
+#cls .brF .gb.pri{background:#4A3828;color:#FFF8EC}
+#cls .back{pointer-events:auto}
+@container stage (orientation:portrait), (max-width:760px){
+  #cls .clw{padding:0 16px calc(var(--sa-b,0px) + 16px)}
+  #cls h2{text-align:center;padding-left:0;font-size:38px}
+  #cls .cl-stage{align-items:flex-end;justify-content:center}
+  #cls .cl-panel{width:100%;padding:16px;border-radius:26px;gap:10px}
+  #cls #clName{font-size:30px}
+  #cls .clc{grid-template-columns:repeat(auto-fill,minmax(58px,1fr));max-height:152px}
+  #cls .cl .brg{width:38px;height:38px}
+  #cls .brF .gb,#cls .brF .gb.pri{height:44px;min-width:84px;font-size:14px}
+}
+@container stage (max-height:540px){
+  #cls h2{font-size:32px;padding-top:calc(var(--sa-t,0px) + 12px);padding-left:56px}
+  #cls .cl-panel{padding:14px 16px;gap:8px;border-radius:24px}
+  #cls #clName{font-size:28px}
+  #cls .clc{max-height:126px}
+  #cls .cl .brg{width:36px;height:36px}
+  #cls .brF .gb,#cls .brF .gb.pri{height:42px}
 }
 /* bright map: same soft shadow as the title, never an outline */
 body.royale:not(.titling) :is(#stats b,#stats small,#hpTop b,#hpMax,#brWarn,#brKo,#toast,#combo,.act kbd,#hud kbd){text-shadow:0 1px 2px rgba(30,20,12,.55),0 2px 12px rgba(30,20,12,.6)!important}

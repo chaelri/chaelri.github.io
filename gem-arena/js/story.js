@@ -230,7 +230,7 @@ function openPick(){
   hero4.setPalette(skinOf('veya'));
   hero5.setPalette(skinOf('rook'));
   setWeapon('sword');setScout(false);
-  G.pick=true;G.pk=0;G.clsHot=false;G.solPreview=0;G.veyaPreview=0;G.rookPreview=0;G.kaelIntro=SV.s.sel.char==='sword'?2.2:0;
+  G.pick=true;G.pk=0;G.clsHot=false;G.clsDragYaw=0;G.solPreview=0;G.veyaPreview=0;G.rookPreview=0;G.kaelIntro=SV.s.sel.char==='sword'?2.2:0;
   G.clsArm=performance.now()+450;
   markCls(SV.s.sel.char);
   $('clsTitle').focus({preventScroll:true});
@@ -240,14 +240,25 @@ $('clBack').onclick=()=>{
   SCR.go('lobby');
 };
 function markCls(c){
-  if(G.cls!==c){G.solPreview=0;G.veyaPreview=0;G.rookPreview=0;G.kaelIntro=0}
+  if(G.cls!==c){G.solPreview=0;G.veyaPreview=0;G.rookPreview=0;G.kaelIntro=0;G.clsDragYaw=0}
   G.cls=c;
   for(const button of pickButtons){
     const active=button.dataset.c===c;
     button.classList.toggle('on',active);
     button.setAttribute('aria-current',active?'true':'false');
+    if(active){
+      $('clName').textContent=button.querySelector('b')?.textContent||c;
+      $('clRole').textContent=button.dataset.role||'';
+      $('clBlurb').textContent=button.dataset.blurb||'';
+    }
   }
   for(const[code,h]of PICK_HEROES)setHeroOutline(h,code===c?OL_GOLD:OL_BLACK);
+}
+{let drag=false,lx=0;
+  $('cls').addEventListener('pointerdown',e=>{if(e.target.closest('.cl-panel,.back'))return;drag=true;lx=e.clientX;$('cls').setPointerCapture(e.pointerId)});
+  $('cls').addEventListener('pointermove',e=>{if(!drag)return;G.clsDragYaw=(G.clsDragYaw||0)+(e.clientX-lx)*.012;lx=e.clientX});
+  const end=()=>{drag=false};
+  $('cls').addEventListener('pointerup',end);$('cls').addEventListener('pointercancel',end);
 }
 function pickClass(c){
   if(!G.pick)return;
@@ -275,26 +286,25 @@ for(const button of pickButtons){
   const c=button.dataset.c;
   button.onclick=()=>pickClass(c);
 }
-function pickDistance(){return Math.max(14.0,10.8*VH()/VW())}
+function pickDistance(){return Math.max(12.8,10.2*VH()/VW())}
 function tickPicker(raw,t){
   tickFx(raw);
   G.pk=Math.min(1,G.pk+raw/.45);
   G.kaelIntro=Math.max(0,G.kaelIntro-raw);
-  // Layout coordinates stay in landscape even when the phone stage is rotated.
-  const width=pickerLine.offsetWidth,count=PICK_HEROES.length;
+  const portrait=VH()>VW();
   const half=pickDistance()*Math.tan(Math.PI/12)*VW()/VH();
-  const spacing=half*2*width/VW()/count*.94;
-  const offset=half*2*((pickerLine.offsetLeft+width/2)/VW()-.5);
   const rx=Math.cos(YAW),rz=-Math.sin(YAW);
   for(const [index,[c,h]] of PICK_HEROES.entries()){
     const selected=G.cls===c,acting=selected&&(G.clsHot||(c==='sword'&&G.kaelIntro>0));
-    const slide=offset+(index-(count-1)/2)*spacing;
-    h.g.visible=true;
-    const forward=(c==='sword'?1.2:c==='veya'||c==='rook'?.85:.65);
-    h.g.position.set(P.x+rx*slide+Math.sin(YAW)*forward,0,P.z+rz*slide+Math.cos(YAW)*forward);
-    h.g.scale.setScalar((.84+.12*PKE())*(selected?1.08:.94));
-    const angle=c==='bow'?(acting?-Math.PI/2:-.48):c==='veya'?-.22:c==='rook'?.22:c==='support'?.48:0;
-    h.g.rotation.y=angLerp(h.g.rotation.y,YAW+angle,1-Math.exp(-10*raw));
+    h.g.visible=selected;
+    if(!selected)continue;
+    const slide=portrait?0:-half*.36;
+    const forward=portrait?1.45:1.65;
+    const yOff=portrait?.72:0;
+    h.g.position.set(P.x+rx*slide+Math.sin(YAW)*forward,yOff,P.z+rz*slide+Math.cos(YAW)*forward);
+    h.g.scale.setScalar((.88+.12*PKE())*(portrait?1.06:1.18));
+    const baseAngle=c==='bow'?(acting?-Math.PI/2:0):0;
+    h.g.rotation.y=angLerp(h.g.rotation.y,YAW+baseAngle+(G.clsDragYaw||0)+Math.sin(t*1.1)*.12,1-Math.exp(-10*raw));
     h.update(raw);
     if(c==='support'){
       const previous=G.solPreview;
