@@ -188,23 +188,39 @@ const SMOKE_T=(()=>{const c=document.createElement('canvas');c.width=c.height=64
 const SMC={fire:0x5a1a24,water:0x1c2458,nature:0x1c3a2c};
 function smoke(e){if(fx.length>460)return;const sz=e.T.size,mat=new THREE.SpriteMaterial({map:SMOKE_T,color:e.T.boss?0x2a1436:SMC[e.el],transparent:true,opacity:0,depthWrite:false}),m=new THREE.Sprite(mat),a=rnd(0,6.28),r=e.T.r*rnd(.4,1);
   m.position.set(e.x+Math.sin(a)*r,sz*rnd(.1,.6),e.z+Math.cos(a)*r);const s0=sz*rnd(.8,1.3)*(e.T.boss?1.3:1);m.scale.setScalar(s0);scene.add(m);fx.push({m,mat,t:0,life:rnd(.9,1.4),kind:'smoke',vy:rnd(.7,1.4)*(e.T.boss?1.4:1),s0,op:.3+.12*e.aura})}
+const KSLASH_G=new THREE.PlaneGeometry(4.4,.32);
+function killSlash(x,y,z,col,ang,sc){
+  const mat=new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:1,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false});
+  const m=new THREE.Mesh(KSLASH_G,mat);m.position.set(x,y,z);m.quaternion.copy(camera.quaternion);m.rotateZ(ang);m.scale.setScalar(sc);m.renderOrder=14;scene.add(m);
+  fx.push({m,mat,t:0,life:.25,sc,kind:'kslash'})}
+function killCollapse(e,cols){
+  const bot=!!e.isBot,sz=e.T.size,sc=bot?1:clamp(sz*.72,.55,1.3),r0=bot?3.0:1.9*sz;
+  hs(bot?.08:.04);shake=Math.max(shake,bot?.26:.14);sfx('hit',true);
+  if(bot&&typeof brWhite==='function')brWhite(e,1);
+  killSlash(e.x,bot?1.3:.75*sz+.3,e.z,0xfff3cf,.55,sc);killSlash(e.x,bot?1.3:.75*sz+.3,e.z,bot?0xff4d6d:EL[e.el].hex,-.55,sc);
+  const rMat=new THREE.MeshBasicMaterial({color:bot?0xff4d6d:EL[e.el].hex,transparent:true,opacity:.92,depthWrite:false});
+  const ring=new THREE.Mesh(ringG,rMat);ring.rotation.x=-Math.PI/2;ring.position.set(e.x,.08,e.z);ring.scale.setScalar(r0);scene.add(ring);
+  fx.push({m:e.g,target:bot?e.ch.g:e.g,ring,ringMat:rMat,e,cols,isBot:bot,sz,x:e.x,z:e.z,el:e.el,t:0,life:bot?.38:.24,hold:bot?.14:.08,r0,kind:'kcollapse'})}
 function killEnemy(e,quiet){ // quiet: cleared by the boss arrival - shatters, no kill/xp/drops/hazards
   if(!quiet&&!e.netDead&&!e.finHeld&&e.ultHeld&&KA.ult&&KA.ult.tg===e&&!KA.ult.struck){e.hp=1;return} /* the ultimate's target (titan too) cannot die before the final thrust */
   if(e.net&&!e.netDead){e.hp=Math.max(1,e.hp);return} /* two players: it falls when the phone that owns it says so */
   if(!quiet&&!e.finHeld&&G.mode==='story'&&storyFinal(e)){storyHold(e);return} // the stage's last hit: freeze on it, zoom in, then let it shatter where you can see it
   if(G.mode==='royale'&&royaleLast(e))return; // the match's last rival gets the same finisher
-  e.state='dead';scene.remove(e.g);if(e.tele){scene.remove(e.tele.g);e.tele=null}if(e.slamRing){scene.remove(e.slamRing);e.slamRing=null}if(e.line){scene.remove(e.line);e.line=null}
-  enemies=enemies.filter(o=>o!==e);if(!quiet)G.kills++;if(!quiet&&e.wv===G.wave)G.wl=Math.max(0,G.wl-1);sfx('shatter');if(!quiet&&G.mode==='story')storyKill(e);
+  const collapse=!quiet&&!e.T.boss&&!e.isBox&&!e.finHeld;
+  e.state='dead';if(collapse){if(e.bar)e.bar.visible=false}else scene.remove(e.g);
+  if(e.tele){scene.remove(e.tele.g);e.tele=null}if(e.slamRing){scene.remove(e.slamRing);e.slamRing=null}if(e.line){scene.remove(e.line);e.line=null}
+  enemies=enemies.filter(o=>o!==e);if(!quiet)G.kills++;if(!quiet&&e.wv===G.wave)G.wl=Math.max(0,G.wl-1);if(!collapse)sfx('shatter');if(!quiet&&G.mode==='story')storyKill(e);
   if(G.mode==='royale')royaleOnKill(e,quiet);
   if(e===G.boss){G.boss=null;G.slowmo=Math.max(G.slowmo||0,2);G.bossCine={x:e.x,z:e.z,t:0};$('flash').animate([{opacity:.75},{opacity:0}],{duration:700});$('boss').style.display='none';toast('titan <b>shattered</b>');setTimeout(()=>healPlayer(30),300)}
   if(!quiet&&G.mode!=='royale')gainXp(Math.max(1,Math.round(({shard:1,bouncer:2,spitter:2,golem:5,titan:25,ram:3,mage:3,caster:4}[e.type]||1)*(e.elite?3:1)*(e.golden?3:1)*(e.mini?.5:1))));
   const cols=e.isBot?[e.cfg.gem[1],e.cfg.gem[4]]:ECOL[e.el][e.type];
-  {const sz=e.T.size,b=new THREE.Mesh(burstG,burstMat(e.el));if(G.mode==='royale')b.material.color.multiplyScalar(.45);b.position.set(e.x,.55*sz+.3,e.z);scene.add(b);fx.push({m:b,mat:b.material,t:0,life:.22,kind:'burst',r0:.35*sz,r1:1.6*sz+.6});
-    ringFx(e.x,e.z,EL[e.el].hex,.3,3*sz,.45,.7);if(!e.T.boss)hs(.06);for(let j=0;j<6;j++)trail(e.x+rnd(-.4,.4)*sz,rnd(.4,1.4)*sz,e.z+rnd(-.4,.4)*sz,e.el,.5,1.4)}
-  for(let i=0,n=shards.length>160?5:12;i<n;i++){const m=bp(shardG,shardMat(cols));const a=Math.random()*Math.PI*2,s=rnd(3,8);
-    m.position.set(e.x,.5*e.T.size+Math.random()*.6*e.T.size,e.z);m.scale.setScalar(e.T.size*rnd(.7,1.3));
-    shards.push({m,vx:Math.cos(a)*s,vz:Math.sin(a)*s,vy:rnd(3,7),rx:rnd(-6,6),rz:rnd(-6,6),t:0,life:rnd(.9,1.3)})}
-  ringFx(e.x,e.z,0xffffff,.4,2.2*e.T.size,.35,.6);shake=Math.max(shake,.18);
+  if(collapse){killCollapse(e,cols)}else{
+    {const sz=e.T.size,b=new THREE.Mesh(burstG,burstMat(e.el));if(G.mode==='royale')b.material.color.multiplyScalar(.45);b.position.set(e.x,.55*sz+.3,e.z);scene.add(b);fx.push({m:b,mat:b.material,t:0,life:.22,kind:'burst',r0:.35*sz,r1:1.6*sz+.6});
+      ringFx(e.x,e.z,EL[e.el].hex,.3,3*sz,.45,.7);if(!e.T.boss)hs(.06);for(let j=0;j<6;j++)trail(e.x+rnd(-.4,.4)*sz,rnd(.4,1.4)*sz,e.z+rnd(-.4,.4)*sz,e.el,.5,1.4)}
+    for(let i=0,n=shards.length>160?5:12;i<n;i++){const m=bp(shardG,shardMat(cols));const a=Math.random()*Math.PI*2,s=rnd(3,8);
+      m.position.set(e.x,.5*e.T.size+Math.random()*.6*e.T.size,e.z);m.scale.setScalar(e.T.size*rnd(.7,1.3));
+      shards.push({m,vx:Math.cos(a)*s,vz:Math.sin(a)*s,vy:rnd(3,7),rx:rnd(-6,6),rz:rnd(-6,6),t:0,life:rnd(.9,1.3)})}
+    ringFx(e.x,e.z,0xffffff,.4,2.2*e.T.size,.35,.6);shake=Math.max(shake,.18)}
   if(!quiet&&G.mode!=='royale'&&(e.elite||Math.random()<(P.hp<40?.35:.12)+(e.type==='golem'?.3:0)+.05*U.magnet))spawnDrop(e.x,e.z);
   if(!quiet&&!e.isBot)deathFx(e);
 }

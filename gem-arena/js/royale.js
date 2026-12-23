@@ -131,22 +131,34 @@ function royaleOnKill(e,quiet){
   if(!brLeft().length&&P.alive&&!BR.over)brWin();else if(MP.on)duoOver()}
 /* who still stands against you */
 const brLeft=()=>BR.bots.filter(b=>!b.ally);
-/* minimal floating knockout pair, top of the screen: your gem vs the rival's, "you beat ..." and shard pips */
-const brShard=`<svg viewBox="0 0 28 44"><path d="M14 0L26 16L14 44L2 16Z" fill="#1c1315" stroke="#1c1315" stroke-width="4" stroke-linejoin="round"/><path d="M14 0L2 16L14 18Z" fill="#fff3cf"/><path d="M14 0L26 16L14 18Z" fill="#f5c76b"/><path d="M2 16L14 18L14 44Z" fill="#e0a63e"/><path d="M26 16L14 18L14 44Z" fill="#a8701c"/></svg>`;
-const brCrossed=`<svg class="vs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 19L19 5M15 5h4v4M5 5l14 14M5 9V5h4"/></svg>`;
+/* top kill banner: winged faceted crest + stacked slanted ribbons logging multi-kill streaks */
+const brSwords=`<svg class="sw" viewBox="0 0 24 24" fill="currentColor"><path d="M21 3l-6.5 2-4.5 4.5-4.5-4.5L3 3l2 6.5L9.5 14 6 17.5 4.5 16 3 17.5l3.5 3.5L8 19.5 6.5 18 10 14.5l2 2 2-2 3.5 3.5L16 19.5l1.5 1.5 3.5-3.5-1.5-1.5-1.5 1.5L14.5 14 19 9.5 21 3z" stroke="#1c1315" stroke-width="1.4" stroke-linejoin="round"/></svg>`;
+const BR_KO_TIERS=[{a:'',b:'knockout',col:'#f5c76b',col2:'#fff3cf'},{a:'double',b:'kill',col:'#ff9f43',col2:'#ffe4b5'},{a:'triple',b:'kill',col:'#ff4d6d',col2:'#ffd1dc'},{a:'quadra',b:'kill',col:'#d87bff',col2:'#f4d9ff'},{a:'rampage',b:'!',col:'#5ff5c8',col2:'#d9fff3'}];
+function brEmblem(col,col2,n){
+  const wings=n>=2?`<path d="M2 16L-8 8L0 23Z M26 16L36 8L28 23Z" fill="${col}" stroke="#1c1315" stroke-width="2.4" stroke-linejoin="round"/>`:'';
+  const crown=n>=3?`<path d="M7 5L14 -4L21 5" fill="none" stroke="${col2}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`:'';
+  const halo=n>=4?`<circle cx="14" cy="17" r="15" fill="none" stroke="${col2}" stroke-width="1.8" stroke-dasharray="4 4"/>`:'';
+  return `<svg class="emblem" viewBox="-10 -6 48 46">${halo}${wings}${crown}<path d="M14 2L26 15L14 36L2 15Z" fill="${col}" stroke="#1c1315" stroke-width="3.2" stroke-linejoin="round"/><path d="M14 2L2 15L14 17Z" fill="${col2}"/><path d="M14 2L26 15L14 17Z" fill="${col}"/></svg>`}
 function brKo(e){
-  const el=$('brKo'),n=BR.kills,pips=[...Array(Math.min(n,5))].map(()=>brShard).join('');
+  const el=$('brKo'),stay=5200;
+  BR.koLog=BR.koLog||[];
+  BR.koLog.unshift({cls:e.cls,name:e.name,whoHtml:brWho(e)});
+  if(BR.koLog.length>4)BR.koLog.length=4;
+  const n=BR.koLog.length,tier=BR_KO_TIERS[Math.min(n-1,BR_KO_TIERS.length-1)];
+  const label=tier.a?`${tier.a} <b>${tier.b}</b>`:tier.b;
   clearTimeout(brKo.t);el.getAnimations({subtree:true}).forEach(a=>a.cancel());
   el.classList.toggle('last',!BR.bots.length); /* the winning blow: it stays up over the close-up */
-  el.innerHTML=`<div class="wrap"><div class="pair"><span>${brHead(G.cls)}</span>${brCrossed}<span class="foe">${brHead(e.cls)}</span></div><div class="sub"><span class="who">you beat ${brWho(e)}</span><span class="pips">${pips}</span></div></div>`;
-  document.body.classList.add('brKoOn');brKo.t=setTimeout(()=>{document.body.classList.remove('brKoOn');el.innerHTML=''},2600);
+  el.style.setProperty('--tier',tier.col);
+  el.innerHTML=`<div class="wrap"><div class="crestRow"><i class="wing"></i>${brEmblem(tier.col,tier.col2,n)}<span class="hTitle">${label}${n>1?` <b>×${n}</b>`:''}</span><i class="wing r"></i></div><div class="log">${BR.koLog.map((v,i)=>`<div class="rib${i?' old':' fresh'}"><span>${brHead(G.cls)}</span>${brSwords}<span class="foe">${brHead(v.cls)}</span><span>you beat ${i?v.whoHtml:`<b>${v.name}</b>`}</span></div>`).join('')}</div></div>`;
+  document.body.classList.add('brKoOn');
+  brKo.t=setTimeout(()=>{BR.koLog=[];document.body.classList.remove('brKoOn');el.innerHTML=''},stay);
   const q=x=>el.querySelector(x),an=(t,kf,o)=>t&&t.animate(kf,{fill:'both',...o}),out='cubic-bezier(.16,1,.3,1)';
   el.style.top='';{const r=el.getBoundingClientRect();let y=0;for(const id of['stats','brDuel']){const s=$(id),b=s.getBoundingClientRect();if(b.height&&getComputedStyle(s).opacity>.1&&b.right>r.left-8&&b.left<r.right+8&&b.bottom>r.top)y=Math.max(y,b.bottom)}if(y)el.style.top=y+8+'px'} /* never over the counters or the close-up bars */
-  an(q('.pair'),[{transform:'translateY(-14px) scale(.9)',opacity:0},{transform:'none',opacity:1}],{duration:260,easing:out});
-  an(q('.foe'),[{transform:'scale(1.22)'},{transform:'scale(.92) rotate(10deg)'}],{duration:300,delay:120,easing:out});
-  an(q('.sub'),[{transform:'translateY(6px)',opacity:0},{transform:'none',opacity:1}],{duration:220,delay:100,easing:out});
-  el.animate([{opacity:1,translate:'0 0'},{opacity:1,translate:'0 0',offset:.88},{opacity:0,translate:'0 -10px'}],{duration:2600,fill:'both'});
-  const run=G.runId;sfx('sigGold');setTimeout(()=>{if(G.runId===run)sfx('spark')},320);
+  an(q('.crestRow'),[{transform:'scale(1.36) translateY(-10px)',opacity:0},{transform:'none',opacity:1}],{duration:280,easing:out});
+  an(q('.emblem'),[{transform:'rotate(-24deg) scale(1.38)'},{transform:'none'}],{duration:340,easing:out});
+  an(q('.rib.fresh'),[{transform:'translateX(-26px) scale(.94)',opacity:0},{transform:'none',opacity:1}],{duration:240,delay:45,easing:out});
+  el.animate([{opacity:1,translate:'0 0'},{opacity:1,translate:'0 0',offset:.9},{opacity:0,translate:'0 -10px'}],{duration:stay,fill:'both'});
+  const run=G.runId;sfx('sigGold');if(n>=2)setTimeout(()=>{if(G.runId===run)sfx('spark')},160);if(n>=3)setTimeout(()=>{if(G.runId===run)sfx('spark')},320);
   ringFx(e.x,e.z,0xf5c76b,.4,3.6,.6,.95);ringFx(e.x,e.z,0xffffff,.3,2.2,.4,.8);for(let i=0;i<12;i++)trail(e.x+rnd(-1,1),rnd(.4,2.6),e.z+rnd(-1,1),'gold',.8,1.8)}
 function brLose(){ // your last moment gets the finisher too, then your gem breaks
   if(BR.over||BR.fin||MP.on&&duoFell())return;BR.place=BR.bots.length+1;P.tgt=null;KA.ult=null;const c=BR_HERO[G.cls].gem;
@@ -216,14 +228,15 @@ function royaleHud(){ // called by the main loop four times a second, instead of
 function brClean(){
   brKitsClean();brEarsClean();brDuelClear();brCloaksClear();document.body.classList.remove('brFin');if(BR.fin){BR.fin=null;finClear()}
   for(const o of BR.shots)scene.remove(o.m);for(const q of BR.teles)scene.remove(q.base,q.grow);for(const o of BR.loot)scene.remove(o.g);for(const p of BR.pops)scene.remove(p.m);for(const b of BR.bots){scene.remove(b.g);b.tex.dispose()}
-  Object.assign(BR,{shots:[],teles:[],loot:[],pops:[],bots:[],feed:[]});$('brFeed').innerHTML='';$('brWarn').classList.remove('on')}
+  for(const f of fx){if(f.kind==='kcollapse'){scene.remove(f.m);scene.remove(f.ring);f.ringMat.dispose();f.dead=1}else if(f.kind==='kslash'){scene.remove(f.m);f.mat.dispose();f.dead=1}}fx=fx.filter(f=>!f.dead);
+  Object.assign(BR,{shots:[],teles:[],loot:[],pops:[],bots:[],feed:[],koLog:[]});clearTimeout(brKo.t);$('brKo').innerHTML='';document.body.classList.remove('brKoOn');$('brFeed').innerHTML='';$('brWarn').classList.remove('on')}
 function royaleSet(on){ // off: put the arena back exactly as the menus and the other modes expect it
   if(on||!BR.on)return;BR.on=false;duoOff();brClean();brMapShow(false);document.body.classList.remove('royale');ARENA=ARENA0;P.inv=0;G.noAttack=false;
   const l=$('stats').querySelectorAll('small');l[0].textContent='wave';l[2].textContent='time';$('stats').classList.remove('brHot');$('over').classList.remove('won');$('over').querySelector('h2').innerHTML='<b>defeat</b>'}
 function royaleBegin(){
   brClean();document.body.classList.add('royale');ARENA=BR_ARENA;brMapShow(true);
   for(const e of enemies)scene.remove(e.g);enemies.length=0;for(const r of rocks)scene.remove(r.g);rocks.length=0;
-  Object.assign(BR,{on:true,over:false,won:false,live:false,src:null,hold:3.2,count:4,kills:0,looted:0,lastBy:null,rootT:0,zoom:1,usedAuto:BR.auto,combo:0,koT:-99,outside:false,mapT:0,look:{x:0,z:0},gear:{armor:0,power:0,visor:0,boots:0}});brHudKey='';
+  Object.assign(BR,{on:true,over:false,won:false,live:false,src:null,hold:3.2,count:4,kills:0,looted:0,lastBy:null,rootT:0,zoom:1,usedAuto:BR.auto,combo:0,koT:-99,koLog:[],outside:false,mapT:0,look:{x:0,z:0},gear:{armor:0,power:0,visor:0,boots:0}});brHudKey='';
   BR.storm={x:0,z:0,r:BR_START_R,nx:0,nz:0,nr:29,phase:0,t:BR_PHASES[0].wait,closing:false,tick:.5};brNextZone();brRoomsReset();
   /* your hero, alone */
   const cls=BR_KEYS.includes(G.cls)?G.cls:'sword',cfg=BR_HERO[cls];G.cls=cls;TEAM.active=cls;teamKael(false);wrenMode(cls==='bow');for(const k in U)U[k]=0;

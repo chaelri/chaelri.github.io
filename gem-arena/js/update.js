@@ -407,9 +407,18 @@ function tickFx(dt){
     else if(f.kind==='ghost'){f.mat.opacity=.4*(1-k4)*(1-k4)}
     else if(f.kind==='trail'){f.m.scale.setScalar(f.s0*(1-k4));f.m.rotation.y+=dt*8}
     else if(f.kind==='smoke'){f.m.position.y+=f.vy*dt;f.m.scale.setScalar(f.s0*(1+1.3*k4));f.mat.opacity=f.op*Math.sin(Math.PI*k4)}
+    else if(f.kind==='kslash'){f.mat.opacity=1-k4;f.m.scale.set(f.sc*(1+k4*.75),f.sc*(1-k4*.85),1)}
+    else if(f.kind==='kcollapse'){if(f.t<f.hold){if(f.isBot&&typeof brWhite==='function')brWhite(f.e,1)}else{const u=clamp((f.t-f.hold)/(f.life-f.hold)),sc=1-u*.78;f.target.scale.set(sc,sc*(1+u*.35),sc);f.target.rotation.y+=dt*18;f.ring.scale.setScalar(f.r0*(1-u)+.18)}
+      if(f.t>=f.life){scene.remove(f.ring);f.ringMat.dispose();sfx('shatter');if(f.isBot){G.slowmo=Math.max(G.slowmo||0,.2);sfx('slam')}shake=Math.max(shake,f.isBot?.42:.22);
+        const cnt=f.isBot?(shards.length>160?12:30):(shards.length>160?5:14);
+        for(let i=0;i<cnt;i++){const a=(i/cnt)*Math.PI*2+rnd(-.25,.25),sp=rnd(3.5,9.5)*(f.isBot?1.35:1.1);
+          if(f.isBot){const pair=i%3===0?['#ffffff',f.cols[0]]:f.cols;iceShard(f.x+rnd(-.25,.25),1.1+rnd(-.2,.6),f.z+rnd(-.25,.25),pair,rnd(1,1.95),Math.cos(a)*sp,rnd(3.6,8.2),Math.sin(a)*sp,rnd(.9,1.4))}
+          else{const m=bp(shardG,shardMat(f.cols));m.position.set(f.x,.55*f.sz+rnd(0,.6*f.sz),f.z);m.scale.setScalar(f.sz*rnd(.8,1.45));shards.push({m,vx:Math.cos(a)*sp,vz:Math.sin(a)*sp,vy:rnd(3.5,7.8),rx:rnd(-8,8),rz:rnd(-8,8),t:0,life:rnd(.85,1.25)})}}
+        ringFx(f.x,f.z,f.isBot?0xff4d6d:EL[f.el].hex,.3,f.isBot?4.4:2.8*f.sz,.5,.95);ringFx(f.x,f.z,0xffffff,.25,f.isBot?2.9:2*f.sz,.34,.9);
+        for(let j=0,tn=f.isBot?14:6;j<tn;j++)trail(f.x+rnd(-.9,.9),rnd(.4,2.2),f.z+rnd(-.9,.9),f.isBot?'gold':f.el,f.isBot?.85:.5,f.isBot?1.75:1.4)}}
     else if(f.kind==='ember'){f.m.position.y+=f.vy*dt;f.m.scale.setScalar(1-k4)}
     else{f.mat.opacity=f.op*(1-k4);f.m.scale.setScalar((f.m.userData.base||1)*(1+.25*k4))}
-    if(f.t>=f.life){if(!bfree(f.m))scene.remove(f.m);if(f.kind==='bolt'||f.kind==='echo'){if(f.br)scene.remove(f.br);f.m.children.forEach(m=>m.material.dispose())}if(f.mat&&(f.kind==='ring'||f.kind==='smoke'||f.kind==='fade'||f.kind==='solPlus'))f.mat.dispose();f.dead=1}}
+    if(f.t>=f.life){if(!bfree(f.m))scene.remove(f.m);if(f.kind==='bolt'||f.kind==='echo'){if(f.br)scene.remove(f.br);f.m.children.forEach(m=>m.material.dispose())}if(f.mat&&(f.kind==='ring'||f.kind==='smoke'||f.kind==='fade'||f.kind==='solPlus'||f.kind==='kslash'))f.mat.dispose();f.dead=1}}
   fx=fx.filter(f=>!f.dead);
   for(const s2 of [...shards]){s2.t+=dt;s2.vy-=18*dt;const m=s2.m;if(m.isMesh&&!m.userData.hull)addHull(m,.06,OL_BLACK); /* shatter pieces: black silhouette */m.position.x+=s2.vx*dt;m.position.z+=s2.vz*dt;m.position.y=Math.max(.05,m.position.y+s2.vy*dt);
     if(m.position.y<=.05){s2.vx*=.85;s2.vz*=.85;s2.vy=Math.abs(s2.vy)*.3}m.rotation.x+=s2.rx*dt;m.rotation.z+=s2.rz*dt;

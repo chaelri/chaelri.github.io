@@ -9,7 +9,7 @@
 // One fixed shell cache. (A Date.now() name made a new cache every time the browser restarted the worker,
 // and caches.match() then served the OLDEST copy on a slow network - a stale, crashing build.)
 // Bump SW_VERSION on any change to this file; network-first keeps the shell itself fresh.
-const SW_VERSION = 65;
+const SW_VERSION = 66;
 const SHELL_CACHE = "gem-arena-shell";
 const CDN_CACHE = "gem-arena-cdn-v1";
 const SFX_CACHE = "gem-arena-sfx-v1";
@@ -41,13 +41,13 @@ const CORE_ASSETS = [
   "./js/world.js?v=14",
   "./js/warden.js?v=3",
   "./js/hero.js?v=9",
-  "./js/enemies.js?v=21",
+  "./js/enemies.js?v=22",
   "./js/combat.js?v=35",
   "./js/moves.js?v=4",
   "./js/skills.js?v=23",
-  "./js/game.js?v=23",
+  "./js/game.js?v=24",
   "./js/story.js?v=40",
-  "./js/update.js?v=48",
+  "./js/update.js?v=49",
   "./js/team.js?v=22",
   "./js/royale-map.js?v=9",
   "./js/royale-build.js?v=7",
@@ -60,7 +60,7 @@ const CORE_ASSETS = [
   "./js/royale-cloak.js?v=2",
   "./js/royale-anim.js?v=6",
   "./js/royale-power.js?v=1",
-  "./js/royale.js?v=27",
+  "./js/royale.js?v=29",
   "./js/cards.js?v=1",
   "./js/app.js?v=20",
   "./js/route.js?v=28",

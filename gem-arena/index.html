@@ -827,16 +827,22 @@ body.royale:not(.titling) #brEar{display:block}
 #brWarn{top:calc(var(--sa-t,0px) + 96px);font:400 italic 38px/1 'Editors Note',serif;transition:opacity .2s}
 #brWarn b{font-weight:400;color:#ff8fa3}#brWarn.on{opacity:1;animation:brPulse .7s ease-in-out infinite alternate}
 @keyframes brPulse{to{scale:1.06}}
-#brKo{top:calc(var(--sa-t,0px) + 92px);font:600 15px/1.25 Fredoka,system-ui,sans-serif;text-align:center}
+#brKo{top:calc(var(--sa-t,0px) + 84px);font:600 15px/1.25 Fredoka,system-ui,sans-serif;text-align:center}
 #brKo .wrap{display:flex;flex-direction:column;align-items:center;gap:8px}
-#brKo .pair{display:flex;align-items:center;gap:10px}
-#brKo .pair .brg{width:44px;height:44px;box-shadow:0 0 0 2.5px #f5c76b,0 0 0 5px #1c1315,0 6px 16px rgba(15,8,10,.55)}
-#brKo .pair .foe .brg{filter:grayscale(.45) brightness(.74);box-shadow:0 0 0 2.5px #7a666b,0 0 0 5px #1c1315,0 6px 16px rgba(15,8,10,.55)}
-#brKo .vs{width:20px;height:20px;color:#ff8fa3;flex:none;filter:drop-shadow(0 1px 0 #1c1315) drop-shadow(0 2px 6px rgba(15,8,10,.7))}
-#brKo .sub{display:inline-flex;align-items:center;gap:8px;font-size:15px;color:#FFF8EC;text-shadow:0 1px 0 #1c1315,0 2px 10px rgba(15,8,10,.95)}
+#brKo .crestRow{display:flex;align-items:center;gap:12px}
+#brKo .wing{width:54px;height:3px;border-radius:2px;background:linear-gradient(90deg,transparent,var(--tier,#f5c76b))}
+#brKo .wing.r{background:linear-gradient(90deg,var(--tier,#f5c76b),transparent)}
+#brKo .emblem{width:34px;height:38px;flex:none;filter:drop-shadow(0 2px 6px rgba(30,20,12,.55))}
+#brKo .hTitle{font:italic 400 32px/1 'Editors Note',Georgia,serif;color:var(--tier,#f5c76b);letter-spacing:.01em;text-shadow:0 1px 2px rgba(30,20,12,.55),0 2px 12px rgba(30,20,12,.6)}
+#brKo .hTitle b{color:#FFF8EC;font-weight:400;margin-left:4px}
+#brKo .log{display:flex;flex-direction:column;align-items:center;gap:5px}
+#brKo .rib{display:inline-flex;align-items:center;gap:9px;padding:4px 20px 4px 12px;clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);background:#FFF8EC;color:#3C2D24;font:700 14px/1.15 Fredoka,sans-serif;text-shadow:none;box-shadow:0 4px 14px rgba(15,8,10,.45)}
+#brKo .rib.old{background:rgba(28,19,21,.82);color:rgba(255,248,236,.88);transform:scale(.92);font-weight:600}
+#brKo .rib .brg{width:28px;height:28px;box-shadow:0 0 0 2px #f5c76b,0 0 0 3.5px #1c1315}
+#brKo .rib .foe .brg{filter:grayscale(.45) brightness(.78);box-shadow:0 0 0 2px #7a666b,0 0 0 3.5px #1c1315}
+#brKo .rib .sw{width:18px;height:18px;color:#b3243f;flex:none}
+#brKo .rib.old .sw{color:#ff8fa3}
 #brKo .who b{font-weight:700}
-#brKo .pips{display:flex;gap:3px;align-items:center}
-#brKo .pips svg{width:12px;height:19px}
 body.royale.brKoOn :is(#combo,#brPick){visibility:hidden}body.royale.brKoOn #brFeed .mine{display:none}body.brFin #brKo.last{visibility:visible;z-index:60}
 body.brFin :is(#brDuel,#brEar,#stats,#brMap,#brFeed,#brWarn,#hud,#acts,#roll,#nova,#combo,#brKo,#brPick,#brPlace,#brAuto,#pz,#snd){visibility:hidden}
 /* Kael's F: both health bars across the top, you on the left. The match numbers step aside for those three seconds */
@@ -863,10 +869,10 @@ body.royale:has(#over[style*="grid"]) :is(#brDuel,#brEar,#brMap,#brFeed,#brGear,
   #brMap{inset:calc(var(--sa-t,0px) + 48px) calc(var(--sa-r,0px) + 12px) auto auto!important;width:112px!important;height:112px!important}
   #brFeed{right:auto;left:calc(var(--sa-l,0px) + 12px);align-items:flex-start;font-size:13px;top:calc(var(--sa-t,0px) + 64px)}#brFeed .mine{font-size:15px}#brFeed .brg{width:20px;height:20px}#brFeed .mine .brg{width:24px;height:24px}
   #brAuto{top:8px;right:calc(116px + var(--sa-r))}
-  #brWarn{top:calc(var(--sa-t,0px) + 72px);font-size:24px}#brKo{top:calc(var(--sa-t,0px) + 10px);font-size:13px}#brKo .wrap{gap:5px}#brKo .pair .brg{width:34px;height:34px}#brKo .vs{width:16px;height:16px}#brKo .sub{font-size:13px}#brKo .pips svg{width:10px;height:16px}
+  #brWarn{top:calc(var(--sa-t,0px) + 72px);font-size:24px}#brKo{top:calc(var(--sa-t,0px) + 10px);font-size:13px}#brKo .wrap{gap:5px}#brKo .hTitle{font-size:24px}#brKo .emblem{width:26px;height:30px}#brKo .wing{width:34px}#brKo .rib{padding:3px 16px 3px 10px;font-size:12px;gap:7px}#brKo .rib .brg{width:22px;height:22px}#brKo .rib .sw{width:15px;height:15px}
 }
 @container stage (max-height:540px){#brDuel{top:calc(var(--sa-t,0px) + 10px)}#brDuel .brg{width:40px;height:40px}#brDuel .b{height:16px}}
-@container stage (orientation:portrait){#brDuel{top:calc(var(--sa-t,0px) + 64px);width:calc(100cqw - 32px);gap:12px}#brDuel .brg{width:40px;height:40px}#brAuto{right:108px;top:8px}#brMap{inset:calc(var(--sa-t,0px) + 136px) 12px auto auto!important;width:112px!important;height:112px!important}#brFeed{top:calc(var(--sa-t,0px) + 144px);right:auto;left:20px;align-items:flex-start;font-size:12px}#brWarn{top:calc(var(--sa-t,0px) + 152px);font-size:24px}#brKo{top:calc(var(--sa-t,0px) + 124px);font-size:13px}body.brKoOn #brMap{opacity:0}#brKo .pair .brg{width:36px;height:36px}#brKo .sub{font-size:13px}}
+@container stage (orientation:portrait){#brDuel{top:calc(var(--sa-t,0px) + 64px);width:calc(100cqw - 32px);gap:12px}#brDuel .brg{width:40px;height:40px}#brAuto{right:108px;top:8px}#brMap{inset:calc(var(--sa-t,0px) + 136px) 12px auto auto!important;width:112px!important;height:112px!important}#brFeed{top:calc(var(--sa-t,0px) + 144px);right:auto;left:20px;align-items:flex-start;font-size:12px}#brWarn{top:calc(var(--sa-t,0px) + 152px);font-size:24px}#brKo{top:calc(var(--sa-t,0px) + 118px);font-size:13px}body.brKoOn #brMap{opacity:0}#brKo .hTitle{font-size:26px}#brKo .rib .brg{width:24px;height:24px}}
 /* ===== two players: partner, match type and ready under the heroes; same cream cards and buttons as solo ===== */
 #duoF,#duoMode,#duoSwap,#duoMsg{display:none}
 body.duo #cls .brF:not(#duoF),body.duo .brHd .brP [data-pre=duel],body.duo #brTAuto,body.duo #brAuto,body.duo #restart{display:none!important}
@@ -915,11 +921,11 @@ Object.assign(window,{THREE,GEM_LIGHT,buildGemChibi,tickGems,gemGeo,gemMat,gemIn
 <script defer src="./js/world.js?v=14"></script>
 <script defer src="./js/warden.js?v=3"></script>
 <script defer src="./js/hero.js?v=9"></script>
-<script defer src="./js/enemies.js?v=21"></script>
+<script defer src="./js/enemies.js?v=22"></script>
 <script defer src="./js/combat.js?v=35"></script>
 <script defer src="./js/moves.js?v=4"></script>
 <script defer src="./js/skills.js?v=23"></script>
-<script defer src="./js/game.js?v=23"></script>
+<script defer src="./js/game.js?v=24"></script>
 <script defer src="./js/story.js?v=40"></script>
 <script defer src="./js/cutscene.js?v=10"></script>
 <script defer src="./story/scenes.js?v=5"></script>
@@ -937,7 +943,7 @@ body.cut #dlg .dlA{display:none}
 body.nolv #lvB,body.nolv #lvT,body.nolv #xpT,body.nolv #xpBar{display:none!important} /* story: no level-ups, so no level or xp readouts */
 @media(max-width:600px){body.cut #dlg .dlC{padding:24px 32px;border-radius:38px}body.cut #dlN{font-size:24px}body.cut #dlT{font-size:16px}}</style>
 
-<script defer src="./js/update.js?v=48"></script>
+<script defer src="./js/update.js?v=49"></script>
 <script defer src="./js/royale-light.js?v=1"></script>
 <script defer src="./js/camera.js?v=16"></script>
 <script defer src="./js/xray.js?v=3"></script>
@@ -961,7 +967,7 @@ body.nolv #lvB,body.nolv #lvT,body.nolv #xpT,body.nolv #xpBar{display:none!impor
 <script defer src="./js/royale-cloak.js?v=2"></script>
 <script defer src="./js/royale-anim.js?v=6"></script>
 <script defer src="./js/royale-power.js?v=1"></script>
-<script defer src="./js/royale.js?v=28"></script>
+<script defer src="./js/royale.js?v=29"></script>
 <script defer src="./js/duo.js?v=2"></script>
 <script defer src="./js/cards.js?v=1"></script>
 <script defer src="./js/app.js?v=20"></script>
