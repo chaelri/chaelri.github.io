@@ -228,6 +228,7 @@ startGame=function(){
   if(k==='support')G.cls='sword';
   teamStarting=true;
   try{teamStart.apply(this,arguments)}finally{teamStarting=false}
+  if(G.mode==='royale')G.cls=k;
   teamBegin(k);
 };
 if(new URLSearchParams(location.search).has('review'))window.gemReview={go(id){if(!G.title){enterMenus();SCR.go('lobby')}if(id==='arena'){SCR.go('modes');startSurvival();return}screenWash(()=>{if(id==='chars')showClass('modes');else if(id==='story')openStory();else SCR.go(id)})}};
