@@ -2747,6 +2747,23 @@ function boot() {
       }
       syncSet();
     }
+    // One-time migration: align BPI MacBook Pro M5 to full 24 months (2026-11..2028-10, ₱139,992) with first 12 months marked paid.
+    if (val && !appData.macbookPro24MoFixed) {
+      appData.macbookPro24MoFixed = true;
+      const mbp = appData.items.charlie.expenses.find((x) => x.id === "6kf44sxsr");
+      if (mbp) {
+        mbp.start = "2026-11";
+        mbp.end = "2028-10";
+        mbp.amount = 5833;
+        mbp.recurring = true;
+        appData.paid = appData.paid || {};
+        for (const k of ["2026-11", "2026-12", "2027-01", "2027-02", "2027-03", "2027-04", "2027-05", "2027-06", "2027-07", "2027-08", "2027-09", "2027-10"]) {
+          appData.paid[k] = appData.paid[k] || {};
+          appData.paid[k]["6kf44sxsr"] = true;
+        }
+        syncSet();
+      }
+    }
     if (reconcileAutoPaid()) syncSet();
     if (firstLoad) {
       firstLoad = false;
