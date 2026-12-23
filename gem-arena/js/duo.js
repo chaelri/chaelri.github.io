@@ -188,10 +188,10 @@ function duoOver(){
   if(P.alive||BR.over||BR.fin||!DUO.deadAt)return;const up=MP.peer&&MP.peer.state!=='dead',team=DUO.set.mode==='team',left=brLeft();
   if(!up)brEnd(false);else if(team&&!left.length){BR.place=1;brEnd(true)}else if(!team&&left.length===1)brEnd(false)}
 function duoResults(won,gain){
-  const it=duoIt(),mode=DUO.set.mode,duel=mode==='duel',up=MP.peer&&MP.peer.state!=='dead',by=BR.lastBy,nth=['1st','2nd','3rd'][BR.place-1]||BR.place+'th';
+  const it=duoIt(),mode=DUO.set.mode,duel=mode==='duel',up=MP.peer&&MP.peer.state!=='dead',by=BR.lastBy;
   if(mode!=='team'&&!DUO.draw){if(DUO.first==='it')DUO.score[0]++;else DUO.score[1]++}
   const who=by?by.isPest?'a monster':by.isGuardian?'a guardian':by.name:'the zone',
-    line=mode==='team'?won?`you and ${it}, last ones standing`:'you both fell':won?duel?`you beat ${it}`:'last one standing':DUO.draw?`you and ${it} fell together`:duel?by&&by.isPeer?`beaten by ${it}`:`beaten by ${who}`:`${nth} of ${BR.total}, beaten by ${who}${up?`. ${it} takes the crown`:''}`;
+    line=mode==='team'?won?`you and ${it}, last ones standing`:'you both fell':won?duel?`you beat ${it}`:'last one standing':DUO.draw?`you and ${it} fell together`:duel?by&&by.isPeer?`beaten by ${it}`:`beaten by ${who}`:`beaten by ${who}${up?`. ${it} takes the crown`:''}`;
   $('overT').innerHTML=`<p class="brSub">${line}</p>${mode==='team'?'':`<p class="duoS"><span>${duoName}</span><b>${DUO.score[0]}</b><b>${DUO.score[1]}</b><span>${it}</span></p>`}<p class="brMeta">${BR.kills} ${BR.kills===1?'kill':'kills'} · ${fmt(G.time)}${gain?` · <span class="osh">${shardsHTML(gain)} shards</span>`:''}</p>`;
   document.body.classList.remove('duoDead');duoTell();duoDraw()}
 function duoOff(){MP.on=false;MP.peer=null;DUO.live=false;DUO.ents.clear();DUO.q=[];document.body.classList.remove('duoDead');$('duoWait').classList.remove('on');if(DUO.lock){DUO.lock.release().catch(()=>{});DUO.lock=null}}
