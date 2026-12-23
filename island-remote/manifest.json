@@ -2,6 +2,7 @@
   "name": "Island",
   "short_name": "Island",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#08080a",
   "theme_color": "#08080a",
   "icons": [

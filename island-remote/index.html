@@ -506,10 +506,20 @@ body.gemini{--o:#8AB4FF;background:#08080a}
 .fresh p{font-size:16px;color:var(--t2);max-width:320px;opacity:0;animation:frUp .5s 2.5s ease-out forwards}
 .fresh small{position:absolute;bottom:calc(var(--sb) + 24px);font-size:13px;color:var(--t2);opacity:0;animation:frUp .5s 3s ease-out forwards}
 @keyframes frUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+.portraitOnly{position:fixed;inset:0;z-index:2147483646;background:#08080a;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px}
+.portraitOnly svg{color:var(--o)}
+.portraitOnly b{font-size:20px;font-weight:700}
+.portraitOnly span{font-size:14px;color:var(--t2)}
+@media (orientation:landscape) and (pointer:coarse){body:not(.kb) .portraitOnly{display:flex}}
 </style>
 </head>
 <body>
 <div aria-hidden="true" style="position:fixed;top:0;left:0;right:0;height:1px;background:#08080a;z-index:2147483647;pointer-events:none"></div>
+<div class="portraitOnly" aria-live="polite">
+  <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M12 18h.01"/></svg>
+  <b>Portrait mode only</b>
+  <span>Rotate your phone upright to use Island.</span>
+</div>
 
 <section id="vPair" class="screen hide"><div class="center">
   <h1>Pair with your Mac</h1>
@@ -1937,6 +1947,9 @@ document.addEventListener("visibilitychange", () => {
 // While a chat is on screen, tell the Mac so it doesn't push that chat's pings.
 setInterval(() => { if (key && chatId && document.visibilityState === "visible") send("here"); }, 20000);
 setInterval(() => { if (box.state) render(); }, 10000);
+function lockPortrait() { try { screen.orientation?.lock?.("portrait").catch(() => {}); } catch {} }
+lockPortrait();
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") lockPortrait(); });
 start();
 </script>
 </body>
