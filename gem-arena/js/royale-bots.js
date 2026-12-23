@@ -3,7 +3,7 @@
    Every fighter (rivals, and your own hero on auto) runs the same brain: brSense() looks and listens, brPlan() picks a goal and a move.
    Rivals wear the real hero outfits and play the real swing poses; every heavy hit draws its area on the floor first, so it can be dodged. */
 const BR_HERO={
-  sword:{name:'kael',role:'close range',hp:150,see:13,reach:2.6,speed:7.2,keep:1.7,el:'fire',ink:'#A3245C',lit:'#ff8fc0',gem:['#ffd6e7','#f9a8d4','#f472b6','#db2777','#9d174d']},
+  sword:{name:'kael',role:'close range',hp:155,see:13,reach:2.6,speed:7.2,keep:1.7,el:'fire',ink:'#A3245C',lit:'#ff8fc0',gem:['#ffd6e7','#f9a8d4','#f472b6','#db2777','#9d174d']},
   bow:{name:'wren',role:'long range',hp:115,see:16,reach:14,speed:7,keep:9,el:'nature',ink:'#0B6072',lit:'#7fe6f5',gem:['#e6fbff','#a5ecf7','#4fd6ea','#0b8fa8','#075870']},
   support:{name:'sol',role:'heals and pulls',hp:135,see:14,reach:2.7,speed:7.1,keep:1.9,el:'gem',ink:'#5B3AA8',lit:'#cdbbff',gem:['#ede6ff','#c4b5fd','#a78bfa','#7c5cd6','#4a3386']},
   veya:{name:'veya',role:'poison and blooms',hp:112,see:15,reach:9,speed:7.05,keep:5.6,el:'nature',ink:'#07764b',lit:'#92fba5',gem:['#dcffe8','#92fba5','#3bd888','#0f9a5c','#064859']},
@@ -14,7 +14,7 @@ const BR_HERO={
   sable:{name:'sable',role:'assassin',hp:130,see:14,reach:2.5,speed:7.55,keep:1.5,el:'gem',ink:'#4a2a5e',lit:'#ff8aa0',gem:['#f0ecf7','#c9c0dc','#8a7fa8','#453a5e','#1c1529']},
 };
 const BR_KEYS=['sword','bow','support','veya','rook','bram','sable','koa','iris'];
-/* the training dummy: a bare steel gem, as tough as kael */
+/* the training dummy: a bare steel gem, 150 health */
 PALS.steel=['#aab6c2','#505c68','#7f8c99','#3c4650'];BR_HERO.dummy={name:'dummy',hp:150,see:0,reach:0,speed:0,keep:0,el:'gem',ink:'#3a434d',lit:'#dfe7ef',gem:['#f4f8fb','#d5dde5','#aab5c1','#76828f','#4a545f']};
 
 /* ---- body ---- */
@@ -185,7 +185,7 @@ function brTickBot(b,dt,raw){
       const walk=k0=>{if(!pl.go||b.root>0)return;const a=brSteer(b,pl.x,pl.z,dt);if(a===null)return;const k=(pl.slow||1)*k0;vx=Math.sin(a)*sp*k;vz=Math.cos(a)*sp*k;moving=true;if(pl.face===null)pl.face=a+Math.sin((b.look+=dt)*1.7)*.22};
       if(b.act){brActTick(b,dt);const c=b.act;
         if(!c||c.k==='ult'||c.k==='cleave'||c.k==='rushfist'||c.k==='kickshot'||c.k==='charge'||c.k==='shadowstep');
-        else if(c.k==='whirl'){if(f&&!(b.root>0)){const a=Math.atan2(f.x-b.x,f.z-b.z);vx=Math.sin(a)*sp*.75;vz=Math.cos(a)*sp*.75}}
+        else if(c.k==='whirl'){if(f&&!(b.root>0)){const a=Math.atan2(f.x-b.x,f.z-b.z);vx=Math.sin(a)*sp*KL_CFG.whirlSpd;vz=Math.cos(a)*sp*KL_CFG.whirlSpd}}
         else if(c.k==='swing'&&c.n===2&&c.t>.03&&c.t<.17&&f&&d>1.1){vx=Math.sin(b.face)*10;vz=Math.cos(b.face)*10} /* the thrust steps in */
         else{walk(.85);if(f&&c.k!=='snipe')b.face=angLerp(b.face,Math.atan2(f.x-b.x,f.z-b.z),1-Math.exp(-12*dt))}}
       else{
@@ -194,7 +194,7 @@ function brTickBot(b,dt,raw){
       if(BOT_AI[b.cls]){if(f&&b.react<=0&&BR.hold<=0)BOT_AI[b.cls](b,f,d,brClear(b.x,b.z,f.x,f.z,.3),f.isMe||f.isBot)}
       else if(f&&b.react<=0&&BR.hold<=0){ /* F when charged, then E and R whenever each is ready and in reach, basic attacks between */
         const w=b.cls==='bow',h=b.cls==='support',v=b.cls==='veya',rk=b.cls==='rook',ranged=w||v||rk,C=BR_CDS[b.cls],see=brClear(b.x,b.z,f.x,f.z,.3),hero=f.isMe||f.isBot;
-        const E=b.skillCD<=0&&b.cdE<=0&&(h?hero&&d<9:d<(w?14:v?10.5:rk?9.5:2.9)&&see),R=b.skillCD<=0&&b.cdR<=0&&see&&d<(w?12:v?11:rk?9:h?7:6);
+        const E=b.skillCD<=0&&b.cdE<=0&&(h?hero&&d<9:d<(w?14:v?10.5:rk?9.5:KL_CFG.whirlAt)&&see),R=b.skillCD<=0&&b.cdR<=0&&see&&d<(w?12:v?11:rk?9:h?7:6);
         if(b.ult>=1&&hero&&(h?b.hp<b.max*.65:see&&d<(w?14:v?11:rk?6.5:9)&&(w||v||rk||brCanSeize(f))))brAct(b,'ult',f);
         else if(R&&(!w||hero)){b.cdR=C.R()+rnd(0,1.5);b.skillCD=1.1;brAct(b,w?'snare':h?'pull':v?'seed':rk?'railrush':'cleave',f)}
         else if(E){b.cdE=C.E()+rnd(0,1.5);b.skillCD=1.1;brAct(b,w?'snipe':h?'rally':v?'briar':rk?'tripwire':'whirl',f)}

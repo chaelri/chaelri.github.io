@@ -9,6 +9,8 @@
    Ultimate: inferno rush. The crescent rush (three fast cuts and a spin) with fire slash trails and a burst of fire slashes at the end. No camera moves.
    Story mode has no level-ups, no xp and no dash (every hero rolls). The lab posts messages from the tlw page: {kael:'cast',what:'E'|'R'|'ult'}. */
 const _qk=new URLSearchParams(location.search),LAB=_qk.has('lab');let KAEL=_qk.has('kael');
+/* Shard Whirl in the Royale is his way in: speed while spinning (x running speed), how much less he is hurt, and from how far a rival starts it */
+const KL_CFG={whirlSpd:1.1,whirlCut:.25,whirlAt:3.8};
 const KAEL_SKILLS=['whirl','cleave'];
 function kaelMode(on){if(typeof kClearGround==='function')kClearGround();KAEL=on||_qk.has('kael');if(!KAEL){if(KA.ult&&KA.ult.type==='F'){G.noAttack=false}KA.ult=null;if(KA.len0!==undefined){WEAP.sword.len=KA.len0;KA.len0=undefined}document.body.classList.remove('nolv');const v=document.getElementById('kvig');if(v)v.style.opacity=0}}
 const KA={us:_qk.get('ult')||'7',xv:_qk.get('x')||'1',cam:true,camOut:null,run:-1,ult:null,busy:false,fl:null,heat:0,heatT:0,cur:null,curT:-9,cracks:[],lanes:[],meteors:[],buff:null,base:null,ph:0,hp:0};
