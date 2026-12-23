@@ -168,7 +168,8 @@ let teamsNotice: TeamsNotice? = {
 let teamsListHeight: CGFloat = {
     guard let notice = teamsNotice, !notice.items.isEmpty else { return 0 }
     let sections = Set(notice.items.compactMap { $0.section?.lowercased() }).count
-    let raw = CGFloat(notice.items.count) * 56 + CGFloat(max(1, sections)) * 28 + 20
+    // Actual row height is ~50pt (40pt avatar + 10pt vertical padding); section header is ~24pt.
+    let raw = CGFloat(notice.items.count) * 50 + CGFloat(max(1, sections)) * 24 + 8
     return min(520, raw)
 }()
 func teamsInitials(_ name: String) -> String {
