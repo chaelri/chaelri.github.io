@@ -6,6 +6,8 @@ hero.g.traverse(o=>{if(o.isMesh&&o.material.isShaderMaterial)o.castShadow=true})
 // hero pick: a second chibi holding the bow stands beside the swordsman
 const hero2=buildGemChibi({palette:'cyan',joints:true});hero2.g.visible=false;scene.add(hero2.g);hero2.g.traverse(o=>{if(o.isMesh)o.castShadow=true});
 const hero3=buildGemChibi({palette:'amethyst',joints:true});hero3.g.visible=false;scene.add(hero3.g);hero3.g.traverse(o=>{if(o.isMesh)o.castShadow=true});
+const hero4=buildGemChibi({palette:'veya',joints:true});hero4.g.visible=false;scene.add(hero4.g);hero4.g.traverse(o=>{if(o.isMesh)o.castShadow=true});
+const hero5=buildGemChibi({palette:'rook',joints:true});hero5.g.visible=false;scene.add(hero5.g);hero5.g.traverse(o=>{if(o.isMesh)o.castShadow=true});
 const{arms,legs,spine,neck,flip,air,knees,elbows,hips}=hero.parts,armL=arms[0],armR=arms[1],elL=elbows[0],elR=elbows[1];
 const FLASH=hero.mats[0][0].uniforms.uFlash,HAND=-armR.userData.lowerLen-.02;
 const bladeM=gemMat('#ffc2a0','#b8401a',1.4),coreM=new THREE.MeshBasicMaterial({color:0xff7a45,transparent:true,opacity:.6,blending:THREE.AdditiveBlending,depthWrite:false});
@@ -95,9 +97,41 @@ function dressScout(h){const out=[],{neck,spine,hips,arms,legs}=h.parts;
  return out}
 const scoutGear=dressScout(hero);dressScout(hero2);
 const setScout=on=>scoutGear.forEach(o=>o.visible=on);
+/* Veya (spore alchemist) gear: layered botanical bodice, glowing chest vial, petal skirt, belt pouches, alchemist boots, plus hlVeya hat/bloom/coattails/staff */
+function dressVeya(h){const out=[],{neck,spine,hips,legs}=h.parts;
+ const JD=gemMat('#96f77b','#07764b',.95),JD2=gemMat('#2fbf84','#064859',.9),VI=gemMat('#ae86ff','#3b1c70',.9),PL=gemMat('#582b88','#1c0e38',.85),BR=gemMat('#ffdd71','#ae4615',1.15),PK=gemMat('#ff7ab8','#9c1457',1.1);
+ const kg=(par,geo,mt,p=[0,0,0],r=[0,0,0],s=[1,1,1])=>{const o=new THREE.Mesh(geo,mt);o.position.set(...p);o.rotation.set(...r);o.scale.set(...s);o.castShadow=true;par.add(o);out.push(o);return o};
+ const shard=new THREE.OctahedronGeometry(1);
+ kg(neck,gemGeo([[.34,-.02],[.45,.06],[.42,.15],[.30,.19]],10),JD2,[0,-.04,0]); /* leafy collar */
+ kg(spine,gemGeo([[.48,.38],[.59,.78],[.46,1.02],[0,1.12]],10),PL,[0,-.005,0],[0,0,0],[1.06,.88,1.06]); /* alchemist bodice */
+ kg(spine,gemGeo([[0,0],[.13,.08],[.15,.22],[.07,.32],[0,.36]],6),JD,[0,.50,.54],[.12,0,0],[1.15,1.15,.85]); /* glowing chest venom vial */
+ kg(spine,gemGeo([[0,0],[.09,.04],[.09,.1],[0,.12]],6),BR,[0,.82,.58],[.12,0,0]); /* vial cork/rim */
+ kg(spine,gemGeo([[0,0],[.43,0],[.48,.05],[.47,.12],[0,.13]],10),BR,[0,.1,0]); /* brass belt */
+ kg(spine,gemGeo([[0,0],[.11,.06],[0,.12]],4),PK,[0,.15,.48],[Math.PI/2,0,0],[1.4,.6,1.4]); /* berry belt gem */
+ for(const sd of[-1,1])kg(spine,new THREE.CylinderGeometry(.09,.11,.24,6),JD,[sd*.46,.16,.18],[0,0,-sd*.2]); /* waist spore vials */
+ for(let i=0;i<9;i++){const a=i*Math.PI*2/9;const m=kg(hips,shard,i%2?JD:VI,[Math.sin(a)*.45,.08,Math.cos(a)*.43],[-.43,a,0],[.28,.46,.17]);m.rotation.order='YXZ'} /* petal skirt */
+ for(const l of legs){const j=l.userData.lower,lo=l.userData.lowerLen;kg(j,gemGeo([[0,0],[.2,0],[.26,.05],[.25,.16],[.21,.26],[0,.26]],6),PL,[0,-lo,.04],[0,0,0],[1,1,1.25]);kg(j,gemGeo([[.27,0],[.31,.04],[.3,.12],[.26,.14]],6),JD,[0,-lo+.2,.01],[0,0,0],[1,1.1,1.1])}
+ const extra=hlVeya(h,out);out.extra=extra;
+ return out}
+/* Rook (arc engineer) gear: domed steel helm, armored chestplate, brass belt, hip tassets, heavy engineer boots, plus hlRook visor/horns/coils/gauntlets/cape */
+function dressRook(h){const out=[],{neck,spine,hips,legs}=h.parts;
+ const ST=gemMat('#5c638c','#131736',.95),ST2=gemMat('#373d60','#0b0e24',.85),BR=gemMat('#ffdd71','#ae4615',1.15),VL=gemMat('#b8ffff','#0096d6',1.3);
+ const kg=(par,geo,mt,p=[0,0,0],r=[0,0,0],s=[1,1,1])=>{const o=new THREE.Mesh(geo,mt);o.position.set(...p);o.rotation.set(...r);o.scale.set(...s);o.castShadow=true;par.add(o);out.push(o);return o};
+ kg(neck,gemGeo([[0,-.08],[.50,-.06],[.58,.18],[.60,.46],[.54,.72],[.34,.92],[0,1.0]],10),ST); /* engineer dome helm */
+ kg(neck,gemGeo([[.48,.02],[.58,.06],[.60,.14],[.56,.18]],10),BR); /* collar ring */
+ kg(spine,gemGeo([[.50,.38],[.62,.80],[.48,1.02],[0,1.12]],10),ST,[0,-.005,0],[0,0,0],[1.08,.88,1.08]); /* heavy chestplate */
+ kg(spine,gemGeo([[0,0],[.44,0],[.50,.05],[.48,.13],[0,.14]],10),BR,[0,.1,0]); /* utility belt */
+ kg(spine,gemGeo([[0,0],[.12,.06],[0,.12]],4),VL,[0,.16,.50],[Math.PI/2,0,0],[1.5,.6,1.5]); /* belt capacitor */
+ kg(hips,gemGeo([[.47,-.14],[.50,-.04],[.42,.02],[0,.04]],10),ST2); /* hip tassets */
+ for(const l of legs){const j=l.userData.lower,lo=l.userData.lowerLen;kg(j,gemGeo([[0,0],[.21,0],[.27,.06],[.26,.17],[.22,.27],[0,.27]],6),ST2,[0,-lo,.04],[0,0,0],[1,1,1.28]);kg(j,gemGeo([[.28,0],[.32,.04],[.31,.12],[.27,.14]],6),BR,[0,-lo+.2,.01],[0,0,0],[1,1.1,1.1])}
+ hlRook(h,out);
+ return out}
+const veyaGear=dressVeya(hero),rookGear=dressRook(hero);dressVeya(hero4);dressRook(hero5);
+const setVeya=on=>veyaGear.forEach(o=>o.visible=on),setRook=on=>rookGear.forEach(o=>o.visible=on);
+setVeya(false);setRook(false);
 sword.scale.setScalar(1.35); /* weapons read from the match camera too */
 const battleWarden=buildDuskWarden(hero),pickWarden=buildDuskWarden(hero3);pickWarden.show(true);
-{const ms=[];for(const h of[hero,hero2,hero3])h.g.traverse(o=>{if(o.isMesh&&o.material.isShaderMaterial)ms.push(o)});ms.forEach(o=>addHull(o,.1,OL_BLACK))} // black outline on the hero gems + gear
+{const ms=[];for(const h of[hero,hero2,hero3,hero4,hero5])h.g.traverse(o=>{if(o.isMesh&&o.material.isShaderMaterial)ms.push(o)});ms.forEach(o=>addHull(o,.1,OL_BLACK))} // black outline on the hero gems + gear
 const bow=new THREE.Group();bow.position.set(0,HAND,0);bow.scale.setScalar(1.3);elL.add(bow);
 const bowPts=[];for(let i=0;i<=12;i++){const th=-1.15+2.3*i/12;bowPts.push(new THREE.Vector3(0,-(Math.cos(th)-.75)*.32,Math.sin(th)*.62))}
 {const limb=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(bowPts),24,.045,5),gemMat('#FBBF24','#8a5a08',1));limb.castShadow=true;bow.add(limb)}
@@ -181,16 +215,28 @@ const P={x:0,z:0,vx:0,vz:0,kx:0,kz:0,face:Math.PI,hp:100,max:100,inv:0,hurtT:0,a
   roll:0,rollCD:0,rdx:0,rdz:1,burn:0,burnTick:0,chill:0,combo:0,comboT:0,heartT:0,lv:1,xp:0,need:7,charge:0,swings:0,spinT:0,novaT:0,rollMax:.95,stormT:0,stormN:0,stormAcc:0,slots:[],acd:{},dashT:0,whirlT:0,quakeT:0,dHit:new Set(),buff:null,shield:0,xT:0,mv:null};
 const U={critd:0,eagle:0,fan:0,rain:0,snipe:0,leap:0,gnova:0,dmg:0,speed:0,multi:0,pierce:0,arc:0,spin:0,hp:0,move:0,crit:0,status:0,magnet:0,roll:0,nova:0,orbit:0,bolt:0,pulse:0,meteor:0,turret:0,dashs:0,whirl:0,quake:0,xslash:0,xmark:0,triplex:0,rush:0,rising:0,blink:0,cleave:0};
 // growth: every level adds 5% attack; skills hit harder and come back sooner as you level, so late game they out-scale basic attacks
-const ATKM=()=>(1+.05*(P.lv-1))*solDamage()*(G.mode==='royale'?royalePowerMult():1),SKM=()=>1.4+.02*(P.lv-1),CDM=()=>Math.max(.3,1-.006*(P.lv-1)),KEYS='ERCXVG',SLOTS=6;
-const moveSP=()=>7.2*(1+.12*U.move)*(P.chill>0?.65:1)*(P.buff&&P.buff.type==='haste'?1.35:1)*solHaste()*(G.mode==='royale'?royaleSpeedMult():1);
+const ATKM=()=>(1+.05*(P.lv-1))*solDamage()*(typeof rookDmg==='function'?rookDmg():1)*(G.mode==='royale'?royalePowerMult():1),SKM=()=>1.4+.02*(P.lv-1),CDM=()=>Math.max(.3,1-.006*(P.lv-1)),KEYS='ERCXVG',SLOTS=6;
+const moveSP=()=>7.2*(1+.12*U.move)*(P.chill>0?.65:1)*(P.buff&&P.buff.type==='haste'?1.35:1)*solHaste()*(typeof rookSpeed==='function'?rookSpeed():1)*(G.mode==='royale'?royaleSpeedMult():1);
 const rangeOf=()=>G.mode==='royale'?royaleRange():P.weapon==='sword'?WEAP.sword.reach+.5*U.arc:WEAP.bow.range+2*U.eagle;
-function setWeapon(w,keepLook){P.weapon=w;P.atkT=-1;if(!keepLook){setKnight(w==='sword');setScout(w==='bow')}sword.visible=w==='sword';bow.visible=w==='bow';document.querySelectorAll('#weap .ib').forEach(b=>b.classList.toggle('on',b.dataset.w===w))}
+function setWeapon(w,keepLook){P.weapon=w;P.atkT=-1;if(!keepLook){setKnight(w==='sword');setScout(w==='bow');setVeya(false);setRook(false)}sword.visible=w==='sword';bow.visible=w==='bow';document.querySelectorAll('#weap .ib').forEach(b=>b.classList.toggle('on',b.dataset.w===w))}
 function setElMode(m){P.elMode=m;if(m!=='auto')applyEl(m);document.querySelectorAll('#els .ib').forEach(b=>b.classList.toggle('on',b.dataset.e===m))}
 function applyEl(el){if(P.el===el&&bladeM.userData.el===el)return;P.el=el;bladeM.userData.el=el;bladeM.uniforms.uB.value.set(EL[el].blade[0]);bladeM.uniforms.uE.value.set(EL[el].blade[1]);coreM.color.set(EL[el].c);nock.material=ARROW_M[el];
   document.querySelectorAll('#els .ib[data-e]').forEach(b=>b.querySelector('.pick')&&(b.querySelector('.pick').style.display=P.elMode==='auto'&&b.dataset.e===el?'block':'none'))}
 const NOVA_I='<path d="M12 2v5M12 17v5M2 12h5M17 12h5M5 5l3.5 3.5M15.5 15.5L19 19M5 19l3.5-3.5M15.5 8.5L19 5"/>',STORM_I='<path d="M6 3v10M12 3v14M18 3v10"/><path d="M3 10l3 3 3-3M9 14l3 3 3-3M15 10l3 3 3-3"/>';
 const PRISM_I='<path d="M12 3l6 9-6 9-6-9z"/><path d="M12 3v18M6 12h12" stroke-width="1.4"/><path d="M2 7h3M1 12h3M2 17h3M19 7h3M20 12h3M19 17h3"/>'; // swordsman ultimate icon: a prism with blink streaks
-const _setW=setWeapon;setWeapon=w=>{_setW(w);const n=$('nova');n.querySelector('svg:not(.gem)').innerHTML=w==='bow'?STORM_I:PRISM_I;n.setAttribute('aria-label',w==='bow'?'Starfall':'Prism step');n.title=w==='bow'?'starfall: arrows rain on every enemy near you':'prism step: blink through up to 5 enemies, every mark shatters'};
+const SOL_ULT_I='<path d="M12 21S4 16 4 10a4 4 0 0 1 8 0 4 4 0 0 1 8 0c0 6-8 11-8 11Zm0-12v7m-3-3h6m-3-11v2"/>';
+const VEYA_ULT_I='<path d="M18 4A9 9 0 1 0 21 16Q8 17 18 4ZM6 18Q3 11 11 10Q12 16 6 18ZM18 7V12M15.5 9.5H20.5"/>';
+const ROOK_ULT_I='<path d="M12 2L21 7V17L12 22L3 17V7ZM14 6L8 13H12L10 18L16 10H12Z"/>';
+function setNovaIcon(cls){
+  const n=$('nova');if(!n)return;
+  const svg=n.querySelector('svg:not(.gem)');
+  if(cls==='veya'){svg.innerHTML=VEYA_ULT_I;n.setAttribute('aria-label','Night garden');n.title='night garden: grow 3 blooms; venom ticks twice as fast for 6s'}
+  else if(cls==='rook'){svg.innerHTML=ROOK_ULT_I;n.setAttribute('aria-label','Overclock');n.title='overclock: sweep a rotating cage of electric beams around you for 5s'}
+  else if(cls==='support'){svg.innerHTML=SOL_ULT_I;n.setAttribute('aria-label','Healing standard');n.title='healing standard: raise a banner that heals and shields'}
+  else if(cls==='bow'){svg.innerHTML=STORM_I;n.setAttribute('aria-label','Starfall');n.title='starfall: arrows rain on every enemy near you'}
+  else{svg.innerHTML=PRISM_I;n.setAttribute('aria-label','Prism step');n.title='prism step: blink through up to 5 enemies, every mark shatters'}
+}
+const _setW=setWeapon;setWeapon=w=>{_setW(w);setNovaIcon(w)};
 setWeapon('sword');applyEl('gem');setElMode('auto');
 $('weap').addEventListener('pointerdown',e=>{const b=e.target.closest('.ib');if(b){e.preventDefault();setWeapon(b.dataset.w,true)}});
 

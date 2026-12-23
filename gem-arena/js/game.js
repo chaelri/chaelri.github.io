@@ -57,16 +57,16 @@ ringFx(px+Math.sin(fa)*.9,pz+Math.cos(fa)*.9,0xffffff,.3,2,.35,.9);
     if(!PK.shot){PK.shot=true;sfx('bow');nock2.visible=true;nock2.updateMatrixWorld(true);flyA.position.setFromMatrixPosition(nock2.matrixWorld);flyA.quaternion.setFromRotationMatrix(nock2.matrixWorld);PK.dir=new THREE.Vector3(0,-1,0).applyQuaternion(flyA.quaternion);nock2.visible=false;PK.p0=flyA.position.clone()}
     const k=u-1.6;if(!PK.hitS&&k>.4){PK.hitS=true;sfx('arrowHit')}if(k<.1)PK.hitS=false;flyA.visible=k<.45;flyA.position.copy(PK.p0).addScaledVector(PK.dir,k*28)}
   sp.needsUpdate=true}
-function startGame(){battleWarden.show(false);G.keepRocks=!!G.title; // the rocks from the hero picker stay put into the run
+function startGame(){battleWarden.show(false);setVeya(false);setRook(false);G.keepRocks=!!G.title; // the rocks from the hero picker stay put into the run
   setTimeout(()=>{if(!G.title&&G.mode!=='royale')waveBanner(1)},1300);
-  hero.g.visible=true;hero3.g.visible=false;for(const h of[hero,hero2,hero3])setHeroOutline(h,OL_BLACK);hero.setPalette(skinOf(G.cls));leaveMenus();$('xF').style.display='none';flyA.visible=false;sword.userData.r.rotation.set(Math.PI/2-.5,0,0);G.pick=false;hero2.g.visible=false;hero.g.scale.setScalar(1);{const tD=camDist(),gD=(VW()<VH()?34:24)*(1+.22*(G.eagleZ||0));G.intro0=clamp(tD/gD,.3,1)}G.intro=0;document.body.classList.add('intro');setTimeout(()=>document.body.classList.remove('intro'),2200);backSword.visible=backBow.visible=false;$('title').style.display='none';$('cls').style.display='none';G.title=false;document.body.classList.remove('titling');reset();P.face=YAW;setWeapon(G.cls);P.idleT=1;sword.visible=bow.visible=false;backSword.visible=G.cls==='sword';backBow.visible=G.cls==='bow'} // start with the weapon already on the back (no flash in hand)
+  hero.g.visible=true;hero3.g.visible=false;hero4.g.visible=false;hero5.g.visible=false;for(const h of[hero,hero2,hero3,hero4,hero5])setHeroOutline(h,OL_BLACK);hero.setPalette(skinOf(G.cls));leaveMenus();$('xF').style.display='none';flyA.visible=false;sword.userData.r.rotation.set(Math.PI/2-.5,0,0);G.pick=false;hero2.g.visible=false;hero.g.scale.setScalar(1);{const tD=camDist(),gD=(VW()<VH()?34:24)*(1+.22*(G.eagleZ||0));G.intro0=clamp(tD/gD,.3,1)}G.intro=0;document.body.classList.add('intro');setTimeout(()=>document.body.classList.remove('intro'),2200);backSword.visible=backBow.visible=false;$('title').style.display='none';$('cls').style.display='none';G.title=false;document.body.classList.remove('titling');reset();P.face=YAW;setWeapon(G.cls==='bow'?'bow':'sword');P.idleT=1;sword.visible=bow.visible=false;backSword.visible=G.cls==='sword';backBow.visible=G.cls==='bow'} // start with the weapon already on the back (no flash in hand)
 /* ================= menus: landing, lobby, character select, mode select =================
    G.title stays true on every menu screen, so the run code's G.title guards keep working.
    UI.scr names the screen (body[data-scr] mirrors it for CSS). G.mode is set when a run starts. */
 const UI={scr:null};
 const SCR_EL={landing:'title',lobby:'lobby',modes:'cls',story:'story',sres:'sres',dlg:'dlg'};
 G.cls=SV.s.sel.char;
-function skinOf(c){return c==='bow'?'cyan':c==='support'?'amethyst':c==='dummy'?'steel':'rose'}
+function skinOf(c){return c==='bow'?'cyan':c==='support'?'amethyst':c==='veya'?'veya':c==='rook'?'rook':c==='dummy'?'steel':'rose'}
 function persist(){if(!SV.ro)writeSave(STORE,SV.s,Date.now())}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)persist()});
 function runEnded(r){
@@ -83,16 +83,16 @@ function setScr(id){UI.scr=id;if(id)document.body.dataset.scr=id;else delete doc
 function pickCleanup(){
   G.pick=false;G.pk=0;G.going=null;G.goOn=null;PK.onc=null;
   if(typeof brRivals==='function')brRivals(false);
-  hero.g.visible=true;hero2.g.visible=false;hero3.g.visible=false;for(const h of[hero,hero2,hero3])setHeroOutline(h,OL_BLACK);hero.g.scale.setScalar(1);hero2.g.scale.setScalar(1);hero3.g.scale.setScalar(1);
+  hero.g.visible=true;hero2.g.visible=false;hero3.g.visible=false;hero4.g.visible=false;hero5.g.visible=false;for(const h of[hero,hero2,hero3,hero4,hero5])setHeroOutline(h,OL_BLACK);hero.g.scale.setScalar(1);hero2.g.scale.setScalar(1);hero3.g.scale.setScalar(1);hero4.g.scale.setScalar(1);hero5.g.scale.setScalar(1);
   $('xF').style.display='none';flyA.visible=false;nock2.visible=false;sword.userData.r.rotation.set(Math.PI/2-.5,0,0);
 }
-function menuHero(){G.tCls=G.cls;battleWarden.show(G.cls==='support');hero.setPalette(skinOf(G.cls));setWeapon(G.cls==='support'?'sword':G.cls);if(G.cls==='support'){setKnight(false);sword.visible=false;backSword.visible=false}hero.play('idle3')}
+function menuHero(){G.tCls=G.cls;battleWarden.show(G.cls==='support');hero.setPalette(skinOf(G.cls));setWeapon(G.cls==='bow'?'bow':'sword');setVeya(G.cls==='veya');setRook(G.cls==='rook');if(G.cls==='support'||G.cls==='veya'||G.cls==='rook'){setKnight(false);setScout(false);sword.visible=false;backSword.visible=false;bow.visible=false;backBow.visible=false}hero.play('idle3')}
 /* the state half of the old showTitle: no run, menus up, the hero idles in the arena */
 function enterMenus(){
   ENV.setMossGround(false);
-  academySet(false);if(typeof royaleSet==='function')royaleSet(false);kaelMode(false);
+  academySet(false);if(typeof royaleSet==='function')royaleSet(false);kaelMode(false);if(typeof veyaReset==='function')veyaReset();if(typeof rookReset==='function')rookReset();
   G.cls=SV.s.sel.char;reset(true);closeMe();
-  pickCleanup();hero2.play('idle2');hero3.play('idle3');TM.g.visible=TM.chev.visible=false;bubble.visible=buffRing.visible=false;
+  pickCleanup();hero2.play('idle2');hero3.play('idle3');hero4.play('idle2');hero5.play('idle3');TM.g.visible=TM.chev.visible=false;bubble.visible=buffRing.visible=false;
   G.title=true;G.mode=null;document.body.classList.add('titling');G.paused=true;
   menuHero();
 }
@@ -127,7 +127,7 @@ const SCR={
     if(G.pick&&id!=='modes')pickCleanup();
     if(id==='landing'||UI.was==='landing')resetTitleIntro();UI.was=id;
     menuArena(id==='landing'||id==='lobby'||id==='modes',id==='landing');
-    if(id==='landing'){battleWarden.show(false);hero.setPalette('rose');setWeapon('sword');setKnight(true);setScout(false)}else if(id==='lobby')menuHero();else if(id==='modes')openPick();
+    if(id==='landing'){battleWarden.show(false);setVeya(false);setRook(false);hero.setPalette('rose');setWeapon('sword');setKnight(true);setScout(false)}else if(id==='lobby')menuHero();else if(id==='modes')openPick();
     const el=$(SCR_EL[id]);el.style.display='grid';
     if(id==='modes'){royaleRenderSetup()}
     if(id==='story')renderStory();

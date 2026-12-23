@@ -15,6 +15,8 @@ export const PALS = { // [body light, body dark, limb light, limb dark]
   amethyst: ['#A78BFA', '#4c2fb0', '#c4b5fd', '#5b3bc4'],
   emerald: ['#4ADE9F', '#13704e', '#86efac', '#15803d'],
   gold: ['#FBBF24', '#8a5a08', '#fcd34d', '#9a6a0a'],
+  veya: ['#47e2a1', '#064859', '#c4ff76', '#118640'],
+  rook: ['#ffc53b', '#ae380b', '#7df8ff', '#17599c'],
 };
 export const ANIMS = ['idle', 'idle2', 'idle3', 'walk', 'run', 'jump', 'jump2', 'doublejump', 'hurt'];
 

@@ -77,3 +77,92 @@ function hlWarden(h,list,pennant){
   const flag=pennant.children[0],geo=flag.geometry;geo.computeBoundingBox();const c=geo.boundingBox.getCenter(new THREE.Vector3()),edge=new THREE.Mesh(geo,hlInk(OL_BLACK));
   edge.scale.set(1.17,1.32,1);edge.position.set(-c.x*.17,-c.y*.32,0);edge.renderOrder=3;edge.userData.clothInk=true;pennant.add(edge);pennant.scale.set(1.55,1.55,1.3);
   hlLive(torus,t=>{g.rotation.z=Math.sin(t*1.1)*.07;g.position.y=.68+Math.sin(t*2)*.02})}
+
+/* ---- veya: oversized scalloped witch-petal hat with a living nightshade bloom, glowing chest flask, twin petal coattails, botanical spore staff ---- */
+function hlVeya(h,list){
+  const{neck,spine,arms,elbows}=h.parts;
+  const jade=hlM('#a6ff78','#07764b',1.05),berry=hlM('#ff7ab8','#9c1457',1.05),violet=hlM('#ae86ff','#3b1c70',.95),plum=hlM('#582b88','#1c0e38',.85),brass=hlM('#ffdd71','#ae4615',1.15),skin=hlM('#92fba5','#0e6b46',.65),leaf=hlM('#2eb876','#094a34',.2);
+  const shard=new THREE.OctahedronGeometry(1);
+  /* wide tilted botanical witch-cap brim + pointed spire crown */
+  hlPut(list,neck,gemGeo([[.48,.52],[1.06,.48],[1.14,.56],[.86,.72],[.46,.98],[.18,1.26],[0,1.38]],10),violet,[0,.02,0],[0,0,-.13],[1,1,1],.08);
+  hlPut(list,neck,gemGeo([[.58,.54],[.68,.58],[.66,.66],[.54,.68]],10),brass,[0,.02,0],[0,0,-.13],[1,1,1],0);
+  /* fanned jade leaf fronds crowning the hat */
+  for(let i=-2;i<=2;i++)hlPut(list,neck,shard,jade,[i*.22,.98-Math.abs(i)*.06,-.12],[.15,0,-i*.48-.1],[.18,.48,.13],.065);
+  /* oversized living nightshade flower mounted on the hat brim */
+  const hatBloom=hlGroup(neck,[.52,.82,.42],[.72,.28,-.22]);
+  const petals=[];
+  for(let i=0;i<7;i++){
+    const a=i*Math.PI*2/7;
+    const m=hlPut(list,hatBloom,shard,i%2?berry:violet,[Math.sin(a)*.28,.06,Math.cos(a)*.28],[-.34,a,0],[.19,.12,.38],.065);m.rotation.order='YXZ';petals.push(m);
+  }
+  hlPut(list,hatBloom,shard,brass,[0,.18,0],[0,0,0],[.21,.22,.21],.06);
+  hlLive(petals[0],(t,dt,run)=>{hatBloom.rotation.z=-.22+Math.sin(t*3.2)*.07-run*.12;hatBloom.rotation.x=.72+Math.cos(t*2.4)*.05});
+  /* flowing twin botanical petal coattails */
+  for(const[x,sd]of[[-.24,-1],[.24,1]])hlCloth(list,spine,{at:[x,.88,-.46],w0:.34,w1:.58,len:1.06,rows:6,cols:2,mat:leaf,wave:.13,back:.22,lift:.9,side:sd,off:.14,cut:u=>.16*Math.cos(u*3.14),ink:.075});
+  /* arms: solid elbows, fists, leafy cuffs, and curved petal shoulder guards */
+  for(const a of arms){
+    const e=a.userData.lower,L=a.userData.lowerLen,s=a.userData.s;
+    hlArm(list,a,skin);
+    hlPut(list,a,gemGeo([[.34,0],[.42,.08],[.34,.22],[0,.3]],7),plum,[0,-.02,0],[0,0,s*.24],[.76,.82,.76],.075);
+    hlPut(list,a,shard,jade,[s*.26,.08,.04],[0,0,-s*.55],[.12,.26,.14],.055);
+    hlPut(list,e,gemGeo([[0,0],[.15,.02],[.21,.17],[.19,.24],[0,.24]],7),violet,[0,-L+.02,0],[0,0,0],[1,1,1],.075);
+    hlPut(list,e,gemGeo([[.18,0],[.22,.03],[.21,.07],[.17,.08]],7),brass,[0,-L+.2,0],[0,0,0],[1,1,1],0);
+  }
+  /* glowing spore-bloom staff in the right hand */
+  const wand=hlGroup(elbows[1],[0,HAND+.04,0],[.18,0,-.26]);
+  hlPut(list,wand,new THREE.CylinderGeometry(.052,.07,1.88,7),jade,[0,.44,.16],[.18,0,0],[1,1,1],.065);
+  for(const y of[-.22,.42,1.06])hlPut(list,wand,new THREE.CylinderGeometry(.095,.095,.11,7),brass,[0,y,.16+(y-.44)*.18],[.18,0,0],[1,1,1],0);
+  const tip=hlGroup(wand,[0,1.38,.34],[.55,0,0]);
+  for(let i=0;i<7;i++){
+    const a=i*Math.PI*2/7;
+    const m=hlPut(list,tip,shard,i%2?berry:jade,[Math.sin(a)*.26,.05,Math.cos(a)*.26],[-.32,a,0],[.17,.11,.34],.06);m.rotation.order='YXZ';
+  }
+  const core=hlPut(list,tip,shard,brass,[0,.15,0],[0,0,0],[.19,.21,.19],.055);
+  hlLive(core,t=>{tip.rotation.y=t*1.6});
+  return{wand,tip};
+}
+
+/* ---- rook: armored engineer visor helm, twin Tesla lightning-rod horns, glowing arc reactor + backpack dynamo coils, twin shock gauntlets, hazard cape ---- */
+function hlRook(h,list){
+  const{neck,spine,arms,elbows}=h.parts;
+  const steel=hlM('#5c638c','#131736',.95),dark=hlM('#373d60','#0b0e24',.85),brass=hlM('#ffdd71','#ae4615',1.15),volt=hlM('#b8ffff','#0096d6',1.35),skin=hlM('#7df8ff','#17599c',.7),capeM=hlM('#f2a538','#8c350a',.2);
+  const shard=new THREE.OctahedronGeometry(1),drum=new THREE.CylinderGeometry(1,1,1,8),box=new THREE.BoxGeometry(1,1,1);
+  /* twin sweeping Tesla lightning-rod antennae / crest horns on the helmet */
+  const horns=hlGroup(neck,[0,.78,-.08],[0,0,0]);
+  const hornMeshes=[];
+  for(const s of[-1,1]){
+    hornMeshes.push(hlPut(list,horns,shard,brass,[s*.54,.24,-.06],[-.22,0,-s*.42],[.17,.68,.16],.075));
+    hlPut(list,horns,shard,volt,[s*.72,.58,-.16],[-.22,0,-s*.42],[.12,.26,.12],.06);
+    hlPut(list,neck,drum,steel,[s*.60,.44,0],[0,0,Math.PI/2],[.30,.24,.30],.075);
+    hlPut(list,neck,drum,brass,[s*.68,.44,0],[0,0,Math.PI/2],[.25,.08,.25],0);
+    hlPut(list,neck,drum,volt,[s*.74,.44,0],[0,0,Math.PI/2],[.18,.08,.18],.055);
+  }
+  hlLive(hornMeshes[0],(t,dt,run)=>{horns.rotation.x=-run*.18+Math.sin(t*7)*.03});
+  /* glowing cyan visor slit across the visor housing */
+  hlPut(list,neck,box,dark,[0,.43,.46],[0,0,0],[1.14,.36,.34],.08);
+  hlPut(list,neck,box,brass,[0,.60,.52],[0,0,0],[1.06,.07,.24],0);
+  hlPut(list,neck,box,volt,[0,.44,.64],[0,0,0],[.88,.11,.06],0);
+  /* glowing diamond arc-reactor core + brass harness frame on the chest */
+  hlPut(list,spine,box,brass,[0,.70,.56],[0,0,Math.PI/4],[.34,.34,.09],.055);
+  hlPut(list,spine,box,volt,[0,.70,.60],[0,0,Math.PI/4],[.22,.22,.08],0);
+  /* twin backpack Tesla dynamo coils */
+  for(const s of[-1,1]){
+    hlPut(list,spine,drum,steel,[s*.36,.68,-.52],[0,0,0],[.21,.84,.21],.08);
+    for(const y of[.42,.68,.94])hlPut(list,spine,drum,brass,[s*.36,y,-.52],[0,0,0],[.24,.09,.24],0);
+    hlPut(list,spine,shard,volt,[s*.36,1.18,-.52],[0,0,0],[.20,.26,.20],.065);
+  }
+  hlPut(list,spine,box,brass,[0,.68,-.50],[0,0,0],[.66,.16,.22],.06);
+  /* short insulated engineer hazard cape flowing under the coils */
+  hlCloth(list,spine,{at:[0,.56,-.58],w0:.76,w1:1.18,len:.84,rows:5,cols:4,mat:capeM,wave:.11,back:.22,lift:.82,off:.18,cut:u=>-.1*Math.abs(u),ink:.075});
+  /* heavy armored pauldrons + oversized twin Tesla Shock Gauntlets */
+  for(const a of arms){
+    const e=a.userData.lower,L=a.userData.lowerLen,s=a.userData.s;
+    hlArm(list,a,skin,dark);
+    hlPut(list,a,gemGeo([[.38,0],[.44,.12],[.32,.28],[0,.34]],8),steel,[0,-.02,0],[0,0,s*.22],[.82,.86,.82],.08);
+    hlPut(list,a,gemGeo([[.40,0],[.46,.04],[.45,.08],[.40,.11]],8),brass,[0,-.02,0],[0,0,s*.22],[.82,.86,.82],0);
+    hlPut(list,e,drum,steel,[0,-L-.02,0],[0,0,0],[.32,.52,.32],.08);
+    hlPut(list,e,drum,brass,[0,-L+.18,0],[0,0,0],[.35,.10,.35],0);
+    hlPut(list,e,drum,volt,[0,-L-.02,0],[0,0,0],[.35,.11,.35],0);
+    hlPut(list,e,drum,brass,[0,-L-.22,0],[0,0,0],[.34,.10,.34],0);
+  }
+}

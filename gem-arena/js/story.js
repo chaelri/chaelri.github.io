@@ -217,18 +217,20 @@ function dlgTick(raw,t){
 $('dlg').addEventListener('click',()=>dlgNext());
 $('dlSkip').addEventListener('click',e=>{e.stopPropagation();dlgEnd()});
 /* Character select keeps the lineup in the same order as the controls. */
-const PICK_HEROES=[['bow',hero2],['sword',hero],['support',hero3]];
-const PICK_SHORTCUTS=['sword','bow','support'];
+const PICK_HEROES=[['bow',hero2],['veya',hero4],['sword',hero],['rook',hero5],['support',hero3]];
+const PICK_SHORTCUTS=['bow','veya','sword','rook','support'];
 const pickButtons=[...document.querySelectorAll('#cls .cl')];
 const pickerLine=$('cls').querySelector('.clc');
-/* the one place you choose a hero: all three stand in the arena, the match settings are one tap away */
+/* the one place you choose a hero: all five stand in the arena, the match settings are one tap away */
 function openPick(){
-  battleWarden.show(false);
+  battleWarden.show(false);setVeya(false);setRook(false);
   hero.setPalette(skinOf('sword'));
   hero2.setPalette(skinOf('bow'));
   hero3.setPalette(skinOf('support'));
+  hero4.setPalette(skinOf('veya'));
+  hero5.setPalette(skinOf('rook'));
   setWeapon('sword');setScout(false);
-  G.pick=true;G.pk=0;G.clsHot=false;G.solPreview=0;G.kaelIntro=SV.s.sel.char==='sword'?2.2:0;
+  G.pick=true;G.pk=0;G.clsHot=false;G.solPreview=0;G.veyaPreview=0;G.rookPreview=0;G.kaelIntro=SV.s.sel.char==='sword'?2.2:0;
   G.clsArm=performance.now()+450;
   markCls(SV.s.sel.char);
   $('clsTitle').focus({preventScroll:true});
@@ -238,7 +240,7 @@ $('clBack').onclick=()=>{
   SCR.go('lobby');
 };
 function markCls(c){
-  if(G.cls!==c){G.solPreview=0;G.kaelIntro=0}
+  if(G.cls!==c){G.solPreview=0;G.veyaPreview=0;G.rookPreview=0;G.kaelIntro=0}
   G.cls=c;
   for(const button of pickButtons){
     const active=button.dataset.c===c;
@@ -249,18 +251,18 @@ function markCls(c){
 }
 function pickClass(c){
   if(!G.pick)return;
-  audio();sfx('spark');G.clsHot=true;G.solPreview=0;
+  audio();sfx('spark');G.clsHot=true;G.solPreview=0;G.veyaPreview=0;G.rookPreview=0;
   markCls(c);SV.s.sel.char=c;persist();
 }
 function pickKey(e){
-  const number=['Digit1','Digit2','Digit3'].indexOf(e.code);
+  const number=['Digit1','Digit2','Digit3','Digit4','Digit5'].indexOf(e.code);
   const current=PICK_HEROES.findIndex(([c])=>c===G.cls);
   if($('brSet').classList.contains('on')){if(e.code==='Escape'||e.code==='Enter'){e.preventDefault();brRivals(false)}return}
   if(e.code==='Escape'||e.code==='Backspace')$('clBack').click();
-  else if(number>=0)pickClass(PICK_SHORTCUTS[number]);
+  else if(number>=0&&PICK_SHORTCUTS[number])pickClass(PICK_SHORTCUTS[number]);
   else if(e.code==='ArrowLeft'||e.code==='ArrowRight'){
     e.preventDefault();
-    const next=(current+(e.code==='ArrowLeft'?2:1))%3;
+    const n=PICK_HEROES.length,next=(current+(e.code==='ArrowLeft'?n-1:1))%n;
     G.clsHot=true;
     pickClass(PICK_HEROES[next][0]);
     pickButtons[next].focus({preventScroll:true});
@@ -273,25 +275,25 @@ for(const button of pickButtons){
   const c=button.dataset.c;
   button.onclick=()=>pickClass(c);
 }
-function pickDistance(){return Math.max(12.5,9*VH()/VW())}
+function pickDistance(){return Math.max(14.0,10.8*VH()/VW())}
 function tickPicker(raw,t){
   tickFx(raw);
   G.pk=Math.min(1,G.pk+raw/.45);
   G.kaelIntro=Math.max(0,G.kaelIntro-raw);
   // Layout coordinates stay in landscape even when the phone stage is rotated.
-  const width=pickerLine.offsetWidth;
+  const width=pickerLine.offsetWidth,count=PICK_HEROES.length;
   const half=pickDistance()*Math.tan(Math.PI/12)*VW()/VH();
-  const spacing=half*2*width/VW()/3;
+  const spacing=half*2*width/VW()/count*.94;
   const offset=half*2*((pickerLine.offsetLeft+width/2)/VW()-.5);
   const rx=Math.cos(YAW),rz=-Math.sin(YAW);
   for(const [index,[c,h]] of PICK_HEROES.entries()){
     const selected=G.cls===c,acting=selected&&(G.clsHot||(c==='sword'&&G.kaelIntro>0));
-    const slide=offset+(index-1)*spacing;
+    const slide=offset+(index-(count-1)/2)*spacing;
     h.g.visible=true;
-    const forward=c==='sword'?.9:0;
+    const forward=(c==='sword'?1.2:c==='veya'||c==='rook'?.85:.65);
     h.g.position.set(P.x+rx*slide+Math.sin(YAW)*forward,0,P.z+rz*slide+Math.cos(YAW)*forward);
-    h.g.scale.setScalar((.88+.12*PKE())*(selected?1.06:.96));
-    const angle=c==='bow'?(acting?-Math.PI/2:-.52):c==='support'?.52:0;
+    h.g.scale.setScalar((.84+.12*PKE())*(selected?1.08:.94));
+    const angle=c==='bow'?(acting?-Math.PI/2:-.48):c==='veya'?-.22:c==='rook'?.22:c==='support'?.48:0;
     h.g.rotation.y=angLerp(h.g.rotation.y,YAW+angle,1-Math.exp(-10*raw));
     h.update(raw);
     if(c==='support'){
@@ -304,8 +306,44 @@ function tickPicker(raw,t){
           sfx('slam');
         }
       }else pickWarden.pose(t);
-    }
-    else pickPose(h,c,acting,t);
+    }else if(c==='veya'){
+      const {arms,elbows,spine,air}=h.parts,prev=G.veyaPreview||0;
+      if(acting)G.veyaPreview=Math.min(1.3,prev+raw);
+      if(acting&&prev<1.3){
+        const k=G.veyaPreview,lift=Math.sin(Math.PI*clamp(k/1.15));
+        air.position.y=.22*lift;
+        arms[1].rotation.set(-.5-1.9*lift,0,.22+.3*lift);elbows[1].rotation.set(-.45,0,0);
+        arms[0].rotation.set(-.9*lift,0,-.45*lift);elbows[0].rotation.set(-.45,0,0);
+        spine.rotation.set(-.14*lift,Math.sin(k*5)*.2,0);
+        if(prev<.45&&k>=.45){
+          ringFx(h.g.position.x,h.g.position.z,0x92fba5,.25,2.5,.45,.88);
+          ringFx(h.g.position.x,h.g.position.z,0xff65a6,.15,1.8,.35,.8);
+          sfx('root');
+        }
+      }else{
+        air.position.y=0;
+        arms[1].rotation.set(-.45,0,.18);elbows[1].rotation.set(-.55,0,0);
+      }
+    }else if(c==='rook'){
+      const {arms,elbows,spine,hips}=h.parts,prev=G.rookPreview||0;
+      if(acting)G.rookPreview=Math.min(1.25,prev+raw);
+      if(acting&&prev<1.25){
+        const k=G.rookPreview,charge=clamp(k/.42),open=k>=.42?easeOut(clamp((k-.42)/.28)):0,fade=1-clamp((k-.9)/.35);
+        const w=charge*(1-open);
+        hips.position.y=HIPY-.14*w;
+        spine.rotation.set(.2*w-.18*open*fade,0,0);
+        arms[0].rotation.set(-1.35*w-.55*open*fade,0,.45*w-1.2*open*fade);elbows[0].rotation.set(-.85*w-.3*open*fade,0,0);
+        arms[1].rotation.set(-1.35*w-.55*open*fade,0,-.45*w+1.2*open*fade);elbows[1].rotation.set(-.85*w-.3*open*fade,0,0);
+        if(prev<.42&&k>=.42){
+          ringFx(h.g.position.x,h.g.position.z,0x94faff,.25,2.5,.4,.9);
+          ringFx(h.g.position.x,h.g.position.z,0xffcf54,.15,1.7,.3,.85);
+          sfx('spark');
+        }
+      }else{
+        arms[1].rotation.set(-.58,0,.18);elbows[1].rotation.set(-.72,0,0);
+        arms[0].rotation.set(-.68,0,-.18);elbows[0].rotation.set(-.72,0,0);
+      }
+    }else pickPose(h,c,acting,t);
   }
   bow.visible=false;
 }

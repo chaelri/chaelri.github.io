@@ -9,6 +9,7 @@ addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.key==='Meta'||e.key===
     if(!e.repeat)supportCast(e.code==='KeyR'?'aegis':'flag');
     return;
   }
+  if((veyaActive()||rookActive())&&e.code==='KeyQ'&&!e.repeat&&P.alive&&P.slots[0]){castActive(P.slots[0]);return}
   if(e.code==='Space'){tryRoll();e.preventDefault()}if(e.code==='KeyF')tryNova();{const si=['KeyE','KeyR','KeyC','KeyX','KeyV','KeyG'].indexOf(e.code);if(si>=0&&P.alive&&P.slots[si])castActive(P.slots[si])}if(e.code==='KeyM')setMute(!muted);
   if((!P.alive||G.mode==='royale'&&BR.over)&&(e.code==='Enter'||e.code==='KeyR')&&$('over').style.display==='grid')$('again').click();
   if(e.code.startsWith('Arrow'))e.preventDefault()});
@@ -49,7 +50,7 @@ function tgtMark(dt){bossOutlineTick(TM.t);const e=P.lock||(P.tgt&&(enemies.incl
     const sx=(v.x+1)/2*R.width+R.left,sy=(1-v.y)/2*R.height+R.top,d=Math.hypot(sx-es.x,sy-es.y),lim=Math.max(44,e.T.size*(e.T.boss?42:36)*(24/camera.position.distanceTo(camT)));
     if(d<lim&&d<bd){bd=d;b=e}}
   if(b){P.lock=P.lock===b?null:b;if(P.lock){sfx('swing');ringFx(b.x,b.z,0xff3b5c,.3,b.T.r*1.6+.6,.35,.7)}}else P.lock=null})}
-function step(dt,t,raw=dt){teamTick(dt,raw);if(G.demo)demoTick(dt);if(KAEL)kaelTick(dt,raw);else if(KA.lanes.length||KA.cracks.length)kaelFx(raw);if(ACAD.on)academyColl();if(G.mode==='story'||G.mode==='royale'){G.pendingLv=0;document.body.classList.add('nolv')}else if(!LAB)document.body.classList.remove('nolv');
+function step(dt,t,raw=dt){teamTick(dt,raw);if(typeof veyaTick==='function')veyaTick(dt,raw,t);if(typeof rookTick==='function')rookTick(dt,raw,t);if(G.demo)demoTick(dt);if(KAEL)kaelTick(dt,raw);else if(KA.lanes.length||KA.cracks.length)kaelFx(raw);if(ACAD.on)academyColl();if(G.mode==='story'||G.mode==='royale'){G.pendingLv=0;document.body.classList.add('nolv')}else if(!LAB)document.body.classList.remove('nolv');
   if((P.alive||MP.on)&&!G.demo)G.time+=raw;if(G.mode==='story')storyTick();
   /* waves (skipped in royale mode, which uses shrinking zone + rival heroes) */
   if(G.mode!=='royale'&&P.alive&&!G.demo&&!G.boss&&G.wl<=0&&!G.title&&!(NAV&&NAV.hold)){G.wnext=(G.wnext??.5)-raw;if(G.wnext<=0){G.wnext=null;G.mode==='story'?storyNext():startWave(G.wave+1)}}
@@ -75,7 +76,7 @@ function step(dt,t,raw=dt){teamTick(dt,raw);if(G.demo)demoTick(dt);if(KAEL)kaelT
   P.vx+=((ix*c-iz*s)*SP-P.vx)*k;P.vz+=((-ix*s-iz*c)*SP-P.vz)*k;
   P.kx*=Math.exp(-9*raw);P.kz*=Math.exp(-9*raw);
   let mx=P.vx+P.kx,mz=P.vz+P.kz;if(P.roll>0){mx=P.rdx*(P.rsp||12);mz=P.rdz*(P.rsp||12)}if(P.whirlT>0){mx*=.75;mz*=.75}if(P.dashT>0){const go=P.dashT<=.28?24:0;mx=P.ddx*go;mz=P.ddz*go}if(P.xT>0){const xa=.7-P.xT;const v2=xa<.45?6.5:0;mx=P.xdx*v2;mz=P.xdz*v2}if(P.mv&&P.mv.k==='kpoke'){if(Math.hypot(mx,mz)>.5){if(P.mv.t>.2)P.mv=null /* stick held: the thrust cancels into running once it has landed */}else{mx=P.mv.vx;mz=P.mv.vz}}else if(P.mv&&P.mv.k!=='triplex'){mx=P.mv.vx;mz=P.mv.vz}  /* triple x: you keep moving (Charlie 2026-12-02) */
-  P.lockT=Math.max(0,(P.lockT||0)-raw);if(heroLocked()){P.vx=P.vz=P.kx=P.kz=0;if(!(P.mv&&P.mv.k==='kstab'&&!(SS.end))){mx=mz=0}} /* rooted for the ultimate and for a stage's last hit */
+  P.lockT=Math.max(0,(P.lockT||0)-raw);if(heroLocked()||(typeof RK!=='undefined'&&RK.dash)){P.vx=P.vz=P.kx=P.kz=0;if(!(P.mv&&P.mv.k==='kstab'&&!(SS.end))){mx=mz=0}} /* rooted for the ultimate and for a stage's last hit */
   P.x=clamp(P.x+mx*raw,-ARENA+.6,ARENA-.6);P.z=clamp(P.z+mz*raw,-ARENA+.6,ARENA-.6);if(NAV)navClamp(P,.6);if(G.mode==='royale')royaleCollide(P,.55);
   if(P.roll<=0&&P.dashT<=0)for(const e of enemies){if(e.state==='spawn')continue;const dx=P.x-e.x,dz=P.z-e.z,d=Math.hypot(dx,dz),m=e.T.r+.5;if(d<m&&d>1e-4){P.x=e.x+dx/d*m;P.z=e.z+dz/d*m}}
   for(const r of rocks){const dx=P.x-r.x,dz=P.z-r.z,d=Math.hypot(dx,dz),m=r.T.r+.5;if(d<m&&d>1e-4){P.x=r.x+dx/d*m;P.z=r.z+dz/d*m}}
@@ -100,7 +101,7 @@ function step(dt,t,raw=dt){teamTick(dt,raw);if(G.demo)demoTick(dt);if(KAEL)kaelT
   lowHealth(dt,raw);
 
   // ---- auto target + element + attack (no pull toward the target) ----
-  const W=WEAP[P.weapon],RNG=(solActive()&&G.mode!=='royale'?2.8:rangeOf());let best=null,bd=1e9;
+  const W=WEAP[P.weapon],RNG=(solActive()&&G.mode!=='royale'?2.8:veyaActive()&&G.mode!=='royale'?VY_CFG.range:rookActive()&&G.mode!=='royale'?RK_CFG.range:rangeOf());let best=null,bd=1e9;
   for(const e of enemies){if(e.state==='spawn'||e.state==='dead')continue;if(G.mode==='royale'&&!royaleCanTarget(e))continue;const d=Math.hypot(e.x-P.x,e.z-P.z)-e.T.r;if(d<RNG&&d<bd){bd=d;best=e}}
   {let mg=null,md=1e9;for(const e of enemies){if(!e.T.mage||e.state==='spawn'||e.state==='dead')continue;if(G.mode==='royale'&&!royaleCanTarget(e))continue;const d=Math.hypot(e.x-P.x,e.z-P.z)-e.T.r;if(d<RNG&&d<md){md=d;mg=e}}if(mg)best=mg}
   {if(best)bd=Math.hypot(best.x-P.x,best.z-P.z)-best.T.r;for(const r of rocks){if(r.state==='dead')continue;const d=Math.hypot(r.x-P.x,r.z-P.z)-r.T.r;if(d<RNG&&d<bd){bd=d;best=r}}} /* gem rocks compete by distance: the nearest thing gets hit, enemy or rock */
@@ -108,7 +109,7 @@ function step(dt,t,raw=dt){teamTick(dt,raw);if(G.demo)demoTick(dt);if(KAEL)kaelT
   if(P.lock&&P.lock.state!=='spawn'&&Math.hypot(P.lock.x-P.x,P.lock.z-P.z)-P.lock.T.r<RNG)best=P.lock;
   P.tgt=best;tgtMark(dt);P.cd-=dt*solHaste()*(1+.15*U.speed)*(P.buff&&P.buff.type==='haste'?1.4:1);
   if(false)applyEl(counterOf(best.el));
-  if(P.alive&&P.hurtT<=0&&P.roll<=0&&P.stormT<=0&&P.dashT<=0&&P.whirlT<=0&&P.quakeT<=0&&!(P.xT>0)&&!P.mv&&!G.noAttack&&P.atkT<0&&P.cd<=0&&best&&!(G.mode==='royale'&&brHeldBy(BR.me))){if(solActive()){if(!SOL.action&&!heroLocked())solAction('basic',best)}else if(KAEL&&P.weapon==='sword'&&P.swings%3===2)kPoke(best);else{P.atkT=0;P.fired=false;P.atkTgt=best;P.p0=poseRead();P.bk=P.swings%3===1;if(P.weapon==='sword')sfx('swing')}}
+  if(P.alive&&P.hurtT<=0&&P.roll<=0&&P.stormT<=0&&P.dashT<=0&&P.whirlT<=0&&P.quakeT<=0&&!(P.xT>0)&&!P.mv&&!G.noAttack&&P.atkT<0&&P.cd<=0&&best&&!(G.mode==='royale'&&brHeldBy(BR.me))){if(solActive()){if(!SOL.action&&!heroLocked())solAction('basic',best)}else if(veyaActive()){if(!VY.cine&&!heroLocked()){vyBasic(best);P.cd=VY_CFG.autoCD}}else if(rookActive()){if(!RK.cine&&!RK.dash&&!heroLocked()){rkBasic(best);P.cd=RK_CFG.autoCD}}else if(KAEL&&P.weapon==='sword'&&P.swings%3===2)kPoke(best);else{P.atkT=0;P.fired=false;P.atkTgt=best;P.p0=poseRead();P.bk=P.swings%3===1;if(P.weapon==='sword')sfx('swing')}}
   if(P.atkT>=0){
     P.atkT+=dt*solHaste()*(1+.15*U.speed)*(P.buff&&P.buff.type==='haste'?1.4:1);const tg=P.atkTgt;
     if(P.weapon==='sword'){
@@ -157,7 +158,7 @@ function step(dt,t,raw=dt){teamTick(dt,raw);if(G.demo)demoTick(dt);if(KAEL)kaelT
     if(k>0&&k<1&&P.alive){const w=Math.sin(Math.PI*k),L=(o,x,z)=>{o.rotation.x+=(x-o.rotation.x)*w;o.rotation.z+=(z-o.rotation.z)*w};
       if(P.weapon==='sword'){L(armR,-2.5,.55);L(elR,-1.3,0);const sr=sword.userData.r;sr.rotation.x+=(2.8-sr.rotation.x)*w;neck.rotation.y+=.25*w}
       else{L(armL,-2.5,-.55);L(elL,-1.3,0);neck.rotation.y-=.25*w}}
-    const armedSword=P.weapon==='sword'&&TEAM.active!=='support';sword.visible=armedSword&&!sh;backSword.visible=armedSword&&sh;bow.visible=P.weapon==='bow'&&!sh;backBow.visible=P.weapon==='bow'&&sh}
+    const armedSword=P.weapon==='sword'&&TEAM.active!=='support'&&!veyaActive()&&!rookActive(),armedBow=P.weapon==='bow'&&!veyaActive()&&!rookActive();sword.visible=armedSword&&!sh;backSword.visible=armedSword&&sh;bow.visible=armedBow&&!sh;backBow.visible=armedBow&&sh}
   if(P.roll>0){P.ghostT=(P.ghostT||0)-raw;if(P.ghostT<=0){P.ghostT=.05;afterimage()}}
   {let posed=false;const run=(T,t,S)=>{poseOn(samp(T,t,S));posed=true};
     if(P.weapon==='sword'&&P.atkT>=0&&P.alive&&P.hurtT<=0&&P.roll<=0)run(P.bk?SK_T.basic2:SK_T.basic,P.atkT,P.p0);
@@ -200,7 +201,7 @@ function step(dt,t,raw=dt){teamTick(dt,raw);if(G.demo)demoTick(dt);if(KAEL)kaelT
     for(const st of[.25,.1,.04])for(const[o,k]of prm)for(const sg of[1,-1]){o[k]+=st*sg;const e1=err();if(e1<e0)e0=e1;else o[k]-=st*sg}
     P.ik=prm.map(([o,k])=>o[k]);P.ikOn=true;err();const h=GRIP.set(0,HAND+.04,0);elR.localToWorld(h);bow.worldToLocal(h);const L=h.length();if(L>1)h.multiplyScalar(1/L);
     const p=stringGeo.attributes.position;p.setXYZ(1,h.x,h.y,h.z);p.needsUpdate=true;nock.position.copy(h);nock.visible=draw>.2}else{P.ikOn=false;if(limbPos.array[1]!==limbRest[1]){limbPos.array.set(limbRest);limbPos.needsUpdate=true}}
-  solPose(dt,raw,t,moving);
+  solPose(dt,raw,t,moving);if(typeof veyaPose==='function')veyaPose(dt,raw,t,moving);if(typeof rookPose==='function')rookPose(dt,raw,t,moving);
   if(P.novaT>0){P.novaT-=dt;const nk=1-P.novaT/.45;air.position.y=.8*Math.sin(Math.PI*nk);hero.g.rotation.y=P.face+nk*Math.PI*2;arms.forEach(a=>a.rotation.z=a.userData.s*2.2*Math.sin(Math.PI*nk))}
   if(P.alive&&P.inv>0&&P.hurtT<=0&&P.roll<=0&&!(P.stormT>0)&&!(G.mode==='royale'&&brInvul(BR.me)))FLASH.value=Math.sin(t*34)>0?.35:0;
   if(!P.alive){P.deadT+=dt;flip.rotation.x=-1.45*easeOut(clamp(P.deadT*2.5));air.position.y=.4*Math.sin(Math.PI*clamp(P.deadT*2.5))}

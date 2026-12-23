@@ -47,7 +47,7 @@ for(const button of teamButtons){
 }
 const SWAP_ANIM=.55;
 /* hero switch, Charlie picked the gem shatter: the old hero bursts into shards in their colour, the new one's shards gather; black outline on every shard */
-const SWAP_COL={sword:0xf472b6,bow:0x35c9e2,support:0xa78bfa},swapGeo=new THREE.OctahedronGeometry(.2);
+const SWAP_COL={sword:0xf472b6,bow:0x35c9e2,support:0xa78bfa,veya:0x47e2a1,rook:0xffbf3c},swapGeo=new THREE.OctahedronGeometry(.2);
 let swapShards=[];
 function swapClear(){for(const s of swapShards)scene.remove(s.m);swapShards=[]}
 function swapShatter(from,to){
@@ -177,13 +177,13 @@ function teamTick(dt,raw){
     if(!TEAM.swapAnim){swapClear();hero.g.scale.setScalar(1)}
   }
   const current=TEAM.members[TEAM.active];
-  current.hp=P.hp;current.max=P.max;current.charge=P.charge;
+  if(current){current.hp=P.hp;current.max=P.max;current.charge=P.charge}
   solTick(dt,raw);
   teamRender();
 }
-function teamShield(){return TEAM.enabled?TEAM.members[TEAM.active].guard:(P.guard||0)}
+function teamShield(){return TEAM.enabled&&TEAM.members[TEAM.active]?TEAM.members[TEAM.active].guard:(P.guard||0)}
 function teamAbsorb(dmg){
-  if(!TEAM.enabled){
+  if(!TEAM.enabled||!TEAM.members[TEAM.active]){
     const used=Math.min(P.guard||0,dmg);
     if(used){P.guard-=used;renderHp();if(G.mode==='royale')brShieldHit(BR.me,P.guard)}
     return Math.max(0,Math.round(dmg-used));
@@ -195,7 +195,7 @@ function teamAbsorb(dmg){
 function teamBegin(k){
   if(G.mode==='royale'){
     TEAM.enabled=false;TEAM.pending=null;TEAM.swapCD=TEAM.swapAnim=0;
-    swapClear();hero.g.scale.setScalar(1);wrClear();clearSnares();solReset();
+    swapClear();hero.g.scale.setScalar(1);wrClear();clearSnares();solReset();if(typeof veyaReset==='function')veyaReset();if(typeof rookReset==='function')rookReset();
     royaleBegin();
     return;
   }
@@ -221,7 +221,7 @@ reset=function(quiet){
   if(quiet){
     swapClear();TEAM.enabled=false;TEAM.pending=null;P.guard=0;
     for(const m of Object.values(TEAM.members))m.guard=0;
-    solReset();if(typeof royaleSet==='function')royaleSet(false);renderHp();
+    solReset();if(typeof veyaReset==='function')veyaReset();if(typeof rookReset==='function')rookReset();if(typeof royaleSet==='function')royaleSet(false);renderHp();
   }else if(G.mode==='royale'&&!teamStarting){
     royaleBegin();
   }else if(TEAM.enabled&&!teamStarting)teamBegin(k);
@@ -229,7 +229,7 @@ reset=function(quiet){
 const teamStart=startGame;
 startGame=function(){
   const k=G.cls;
-  if(k==='support')G.cls='sword';
+  if(k==='support'||k==='veya'||k==='rook')G.cls='sword';
   teamStarting=true;
   try{teamStart.apply(this,arguments)}finally{teamStarting=false}
   if(G.mode==='royale')G.cls=k;

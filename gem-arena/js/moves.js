@@ -77,7 +77,7 @@ function renderActs(){const el=$('acts');if(!el)return;el.innerHTML=P.slots.map(
 $('acts').addEventListener('pointerdown',e=>{const b=e.target.closest('.act');if(b){e.preventDefault();castActive(b.dataset.k)}});
 // a skill pressed while another is still playing waits for it to finish instead of cancelling it
 const skBusy=()=>!!(P.mv||P.xT>0||P.whirlT>0||P.quakeT>0||P.dashT>0||P.stormT>1.2||(G.starCine&&G.starCine.t<1.25)||P.spinT>0);
-function castActive(k){if(heroLocked()||!P.alive||G.paused||P.roll>0)return;if(clsOf(k)==='support'){supportCast(k);return}if(clsOf(k)!==P.weapon)return;if((P.acd[k]||0)>0)return;if(skBusy()){P.qk=k;return}tallyStart();
+function castActive(k){if(heroLocked()||!P.alive||G.paused||P.roll>0)return;if(clsOf(k)==='support'){supportCast(k);return}if(clsOf(k)==='veya'){veyaCast(k);return}if(clsOf(k)==='rook'){rookCast(k);return}if(clsOf(k)!==P.weapon)return;if((P.acd[k]||0)>0)return;if(skBusy()){P.qk=k;return}tallyStart();
   P.acd[k]=ACD[k](U[k])*CDM();P.acdMax=P.acdMax||{};P.acdMax[k]=P.acd[k];P.atkT=-1;P.p0=poseRead();
   if(k==='dashs'){const tg=P.tgt;let dx,dz;if(tg){dx=tg.x-P.x;dz=tg.z-P.z}else{dx=Math.sin(P.face);dz=Math.cos(P.face)}const L=Math.hypot(dx,dz)||1;P.ddx=dx/L;P.ddz=dz/L;P.dashT=.35;P.inv=Math.max(P.inv,.43);P.dHit=new Set();sfx('roll');sfx('swing')}
   if(k==='whirl'){P.whirlT=1.2;P.wtick=0;P.wfx=0;P.wsnd=0;P.wa=0}
@@ -238,6 +238,6 @@ function xBurst(){const bx=P.x+P.xdx*1.8,bz=P.z+P.xdz*1.8;streakFx(bx,1.2,bz,.75
 function quakeLine(){const dx=Math.sin(P.face),dz=Math.cos(P.face),set=new Set();shake=Math.max(shake,.3);sfx('slam');ringFx(P.x+dx*1.2,P.z+dz*1.2,EL[P.el].hex,.3,2,.3,.8);
   for(let i=0;i<8;i++){const d=1.6+i*1.05,x=clamp(P.x+dx*d+rnd(-.25,.25),-ARENA+.5,ARENA-.5),z=clamp(P.z+dz*d+rnd(-.25,.25),-ARENA+.5,ARENA-.5),m=new THREE.Mesh(quakeG,ARROW_M[P.el]);
     m.position.set(x,-2,z);m.rotation.set(rnd(-.3,.3),rnd(0,6),rnd(-.3,.3));m.scale.setScalar(rnd(.7,1)*(1+.1*U.quake));m.castShadow=true;scene.add(m);fx.push({m,t:-i*.035,life:.75,kind:'qspike',x,z,set,el:P.el,up:false})}}
-function tryNova(){if(solActive())return supportCast('ult');if(!P.alive||P.charge<1||G.paused)return;if(skBusy()||P.roll>0){P.qk='ULT';return} /* mid-tumble: fire right after the roll */P.charge=0;if(P.weapon==='bow'){P.stormT=2.3;P.stormFace=P.face;P.inv=Math.max(P.inv||0,2.5);storms.push({n:0,acc:0,delay:1.1});chargeSfx(1.1);if(CINE)G.starCine={t:0};sfx('levelUp');shake=.2;return}
+function tryNova(){if(solActive())return supportCast('ult');if(veyaActive())return veyaCast('ult');if(rookActive())return rookCast('ult');if(!P.alive||P.charge<1||G.paused)return;if(skBusy()||P.roll>0){P.qk='ULT';return} /* mid-tumble: fire right after the roll */P.charge=0;if(P.weapon==='bow'){P.stormT=2.3;P.stormFace=P.face;P.inv=Math.max(P.inv||0,2.5);storms.push({n:0,acc:0,delay:1.1});chargeSfx(1.1);if(CINE)G.starCine={t:0};sfx('levelUp');shake=.2;return}
   startMove('blink');P.mv.lv=Math.min(3,1+U.nova);prismStart();sfx('levelUp')} // swordsman ultimate = prism step
 $('nova').addEventListener('pointerdown',e=>{e.preventDefault();tryNova()});

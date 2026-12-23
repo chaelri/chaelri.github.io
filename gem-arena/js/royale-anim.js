@@ -69,6 +69,21 @@ function brDraw(b,raw,moving){
     else{h.legs[0].rotation.z=-.12;h.legs[1].rotation.z=.04;h.hips.rotation.z=-.06;h.spine.rotation.z=.05;h.neck.rotation.z+=.06}}
   else if(b.warden){if(a){
     if(a.k==='sweep')b.warden.swing(a.t/a.len,a.n%2?1:-1);else if(a.k==='rally')b.warden.plant(a.t,t);else b.warden.raise(a.t/a.len)}}
+  else if(b.veya){
+    h.arms[1].rotation.set(-.42,0,.16);h.elbows[1].rotation.set(-.55,0,0);
+    if(a){
+      if(a.k==='ult'){const r=clamp(a.t/a.at),drop=a.hit?clamp((a.t-a.at)/.24):0;h.air.position.y=a.hit?Math.max(0,.58*(1-ease(drop))):easeOut(r)*.58;h.arms[1].rotation.set(-2.45*easeOut(r)+(a.hit?2.5*easeOut(drop):0),0,.4);h.arms[0].rotation.set(-1.3*easeOut(r)+(a.hit?1.2*easeOut(drop):0),0,-.65)}
+      else{const sw=Math.sin(Math.PI*clamp(a.t/a.len));h.arms[1].rotation.set(-.42-sw*1.25,0,.18+sw*.18);h.arms[0].rotation.set(-.65*sw,0,-.35);h.spine.rotation.y=-.24*sw}
+    }
+  }
+  else if(b.rook){
+    h.arms[1].rotation.set(-.58,0,.18);h.elbows[1].rotation.set(-.72,0,0);h.arms[0].rotation.set(-.72,0,-.18);h.elbows[0].rotation.set(-.72,0,0);
+    if(a){
+      if(a.k==='ult'){const ch=clamp(a.t/a.at),open=a.hit?easeOut(clamp((a.t-a.at)/.24)):0;h.spine.rotation.x=a.hit?.2-open*.45:.25*ch;h.arms[0].rotation.set(a.hit?-1.1+open*.85:-1.35*ch,0,a.hit?-1.5*open:.45*ch);h.arms[1].rotation.set(a.hit?-1.1+open*.85:-1.35*ch,0,a.hit?1.5*open:-.45*ch)}
+      else if(a.k==='railrush'){h.spine.rotation.x=.6;h.arms[1].rotation.set(-1.35,0,.25);h.arms[0].rotation.set(.7,0,-.3)}
+      else{const sw=Math.sin(Math.PI*clamp(a.t/a.len));h.arms[1].rotation.set(-.58-sw*1.05,0,.18);h.arms[0].rotation.set(-.78+sw*.55,0,-.18)}
+    }
+  }
   /* the same cross-fades as your hero */
   const st=roll?'roll':hurt?'hurt':aim?'aim':a?'atk':moving?'move':b.sword&&fight?'guard':'idle',J=b.J,X=b.X;
   if(aim){const at=a&&a.k!=='rally'?a:null,d=!at?.25:at.t<at.at?.25+.75*ease(at.t/at.at):.25*(1-seg(at.t,at.at,at.at+.15));brAim(b,d,at&&at.k==='ult'?.75*ease(clamp(at.t/.3))*(1-seg(at.t,at.at+.1,at.len)):0)}

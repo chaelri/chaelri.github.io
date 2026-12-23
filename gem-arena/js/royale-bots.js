@@ -6,8 +6,10 @@ const BR_HERO={
   sword:{name:'kael',role:'close range',hp:150,see:13,reach:2.6,speed:7.2,keep:1.7,el:'fire',ink:'#A3245C',lit:'#ff8fc0',gem:['#ffd6e7','#f9a8d4','#f472b6','#db2777','#9d174d']},
   bow:{name:'wren',role:'long range',hp:115,see:16,reach:14,speed:7,keep:9,el:'nature',ink:'#0B6072',lit:'#7fe6f5',gem:['#e6fbff','#a5ecf7','#4fd6ea','#0b8fa8','#075870']},
   support:{name:'sol',role:'heals and pulls',hp:135,see:14,reach:2.7,speed:7.1,keep:1.9,el:'gem',ink:'#5B3AA8',lit:'#cdbbff',gem:['#ede6ff','#c4b5fd','#a78bfa','#7c5cd6','#4a3386']},
+  veya:{name:'veya',role:'poison and blooms',hp:120,see:15,reach:10.5,speed:7.05,keep:6.5,el:'nature',ink:'#07764b',lit:'#92fba5',gem:['#dcffe8','#92fba5','#3bd888','#0f9a5c','#064859']},
+  rook:{name:'rook',role:'chain bolts and rails',hp:130,see:14,reach:8.5,speed:7.25,keep:4.8,el:'water',ink:'#9c4308',lit:'#ffdf75',gem:['#fff4cc','#ffd966','#ffbf3c','#d47812','#7c2d08']},
 };
-const BR_KEYS=['sword','bow','support'];
+const BR_KEYS=['sword','bow','support','veya','rook'];
 /* the training dummy: a bare steel gem, as tough as kael */
 PALS.steel=['#aab6c2','#505c68','#7f8c99','#3c4650'];BR_HERO.dummy={name:'dummy',hp:150,see:0,reach:0,speed:0,keep:0,el:'gem',ink:'#3a434d',lit:'#dfe7ef',gem:['#f4f8fb','#d5dde5','#aab5c1','#76828f','#4a545f']};
 
@@ -23,6 +25,8 @@ function brBody(cls){
   if(cls==='sword'){dressKnight(ch);brBlade=brBlade||gemMat(EL.fire.blade[0],EL.fire.blade[1],1.5);const s=out.sword=brCopy(sword,new Map([[bladeM,brBlade]]));out.tip=s.children[0];pt.elbows[1].add(s)}
   else if(cls==='bow'){dressScout(ch);const b=brCopy(bow);out.nock=new THREE.Mesh(nock.geometry,ARROW_M.nature);out.nock.visible=false;b.add(out.nock);pt.elbows[0].add(b)}
   else if(cls==='support'){out.warden=buildDuskWarden(ch);out.warden.show(true)}
+  else if(cls==='veya'){dressVeya(ch);out.veya=true}
+  else if(cls==='rook'){dressRook(ch);out.rook=true}
   if(cls==='bow'){ch.g.traverse(o=>{if(o.geometry===stringGeo)out.string=o.geometry=stringGeo.clone();else if(o.geometry===bowLimb.geometry)o.geometry=out.limbG=bowLimb.geometry.clone()});out.bow=out.nock.parent;out.armL0=pt.arms[0].position.clone();out.armR0=pt.arms[1].position.clone()}
   brOwn(out);const ms=[];ch.g.traverse(o=>{if(o.isMesh&&o.material.isShaderMaterial)ms.push(o)});ms.forEach(o=>addHull(o,.1,OL_RED));
   out.J=[...pt.legs,...pt.knees,...pt.arms,...pt.elbows,pt.spine,pt.neck,pt.hips,...(out.sword?[out.sword,out.tip]:[])];out.fuse=brFuse(out,cls+skinOf(cls),o=>o===out.nock||o.geometry===out.limbG);if(out.fuse)out.ink.setHex(BR_INK);out.X={st:'idle',from:null,t:0,d:0,shown:null};
@@ -49,12 +53,12 @@ function brSpawnBot(cls,n,x,z,name=BR_HERO[cls].name+' '+n){
   const face=Math.atan2(-x,-z),b=Object.assign(body,{isBot:true,cls,name,cfg,g,body:body.ch.g,bar,fill,shield,tag,tex,ice,rootM,flash:{value:0},type:'bouncer',el:cfg.el,T:{r:.62,size:1.25},
     x,z,vx:0,vz:0,kx:0,kz:0,face,hp:cfg.hp,max:cfg.hp,guard:0,gear:{armor:0,power:0,visor:0,boots:0},ult:0,state:'chase',t:0,
     burn:0,burnTick:0,chill:0,chillN:0,frozen:0,stun:0,root:0,natN:0,stag:0,lift:0,shakeT:0,pop:0,ghostWait:0,
-    act:null,cd:0,skillCD:rnd(1,2),cdE:rnd(1,3),cdR:rnd(3,6),rollCD:rnd(1,3),rollT:0,rally:0,swings:0,shotsN:0,hum:0,healT:0,healN:0,inv:0,kSlow:0,focus:new Map(),hurtT:0,spinY:0,shown:false},brMind());
+    act:null,cd:0,skillCD:rnd(1,2),cdE:rnd(1,3),cdR:rnd(3,6),rollCD:rnd(1,3),rollT:0,rally:0,swings:0,shotsN:0,hum:0,healT:0,healN:0,garden:0,staticN:0,staticT:0,inv:0,kSlow:0,focus:new Map(),hurtT:0,spinY:0,shown:false},brMind());
   enemies.push(b);BR.bots.push(b);return b}
 const brMind=()=>({foe:null,foeT:0,lx:0,lz:0,react:0,think:rnd(0,.2),goal:null,goalT:0,path:null,pathT:0,px:0,pz:0,side:Math.random()<.5?1:-1,sideT:0,heard:null,stuck:0,sx:0,sz:0,look:rnd(0,6),dashChk:0});
 
 /* balance, tuned on simulated matches: me = your basic hits, skills and ultimate on rivals, cap = the biggest single hit of each, duel = rivals on each other, in = rivals on you, calm = seconds of looting before rivals hunt */
-const BR_T={me:{sword:[.33,1.15,.08],bow:[.17,.175,.37],support:[.7,1.1,.7]},cap:[28,60,80],duel:.2,calm:30};
+const BR_T={me:{sword:[.33,1.15,.08],bow:[.17,.175,.37],support:[.7,1.1,.7],veya:[.36,.48,.55],rook:[.38,.48,.55]},cap:[28,60,80],duel:.2,calm:30};
 
 /* ---- telegraphs: the danger area on the floor, same red as the other monsters' warnings ---- */
 const brTeleG=new Map(),brTeleGeo=arc=>{const k=arc.toFixed(2);if(!brTeleG.has(k)){const g=new THREE.CircleGeometry(1,40,-arc,arc*2);g.rotateX(-Math.PI/2);g.rotateY(-Math.PI/2);brTeleG.set(k,g)}return brTeleG.get(k)};
@@ -116,7 +120,7 @@ function brPlan(u,dt){ // -> {mx,mz: where to run, face, foe: in the fight, far}
     u.sideT-=dt;if(u.sideT<=0){u.sideT=rnd(.7,1.7);u.side=Math.random()<.5?1:-1}
     const med=weak&&f.hp>f.max*.25?brBestLoot(u,16,o=>o.kind==='medkit'||o.kind==='armor'):null;
     if(med){out.x=med.x;out.z=med.z;if(d>5)out.face=null}
-    else if(weak&&u.cls==='bow'||d<keep-1.6&&u.cls==='bow'){out.x=u.x-Math.sin(a)*5+Math.cos(a)*u.side*3;out.z=u.z-Math.cos(a)*5-Math.sin(a)*u.side*3;if(brInWall(out.x,out.z,.7)||!safe(out.x,out.z)){out.x=u.x+Math.cos(a)*u.side*4;out.z=u.z-Math.sin(a)*u.side*4}}
+    else if((weak||d<keep-1.6)&&(u.cls==='bow'||u.cls==='veya')){out.x=u.x-Math.sin(a)*5+Math.cos(a)*u.side*3;out.z=u.z-Math.cos(a)*5-Math.sin(a)*u.side*3;if(brInWall(out.x,out.z,.7)||!safe(out.x,out.z)){out.x=u.x+Math.cos(a)*u.side*4;out.z=u.z-Math.sin(a)*u.side*4}}
     else if(d>keep+.7){out.x=f.x;out.z=f.z}
     else{out.x=u.x+Math.cos(a)*u.side*3;out.z=u.z-Math.sin(a)*u.side*3;out.slow=.55;if(brInWall(out.x,out.z,.6))u.side*=-1}
     return out}
@@ -159,10 +163,10 @@ function brMend(b,k){if(b.hitBy&&b.hitBy.isBot&&G.time-b.hitT<6)k*=Math.min(1,BR
 function brTickBot(b,dt,raw){
   if(b.net){duoBot(b,dt,raw);return} /* somebody else's phone moves this one */
   if(!tickStatuses(b,dt))return;if(b.act&&b.act.k==='ult'||b.inv>0)b.stun=b.frozen=b.root=0;const by=brPin(b,b);
-  b.cd-=dt;b.skillCD-=dt;b.cdE-=dt;b.cdR-=dt;brTickPower(b,dt);b.rollCD-=dt;b.rally=Math.max(0,b.rally-dt);b.hurtT=Math.max(0,b.hurtT-dt);b.stag=0;b.lift=0;
+  b.cd-=dt;b.skillCD-=dt;b.cdE-=dt;b.cdR-=dt;brTickPower(b,dt);b.rollCD-=dt;b.rally=Math.max(0,b.rally-dt);b.garden=Math.max(0,(b.garden||0)-dt);if(b.staticN>0){b.staticT-=dt;if(b.staticT<=0)b.staticN=0}b.hurtT=Math.max(0,b.hurtT-dt);b.stag=0;b.lift=0;
   b.flash.value=Math.max(0,b.flash.value-raw*5);brWhite(b,Math.min(.6,b.flash.value)); /* real time, so a hit stop holds the white */
   b.inv=Math.max(0,b.inv-dt);if(b.healT>0){b.healT-=dt;if((b.healN-=dt)<=0){b.healN=1;brMend(b,SOL_HEAL.tick)}}
-  const held=!!by||(b.frozen>0||b.stun>0)&&!(b.act&&b.act.k==='ult'),sp=BR_HERO[b.cls].speed*.92*BR_LOOT.boots.v[b.gear.boots]*(b.rally>0?SOL_RALLY.haste:1)*(b.chill>0?.65:1)*(!KAEL&&b.kSlow>G.time?.55:1);let vx=0,vz=0,moving=false;
+  const held=!!by||(b.frozen>0||b.stun>0)&&!(b.act&&b.act.k==='ult'),sp=BR_HERO[b.cls].speed*.92*BR_LOOT.boots.v[b.gear.boots]*(b.rally>0?SOL_RALLY.haste:1)*(b.cls==='rook'&&b.staticN>0?1+b.staticN*RK_CFG.staticSpd:1)*(b.chill>0?.65:1)*(!KAEL&&b.kSlow>G.time?.55:1);let vx=0,vz=0,moving=false;
   if(held){b.act=null;if(by)b.rollT=0}
   else if(BR.hold>0||BR.over){b.look+=dt;b.face+=Math.sin(b.look*1.3)*.3*dt}
   else{
@@ -179,11 +183,12 @@ function brTickBot(b,dt,raw){
       brMaybeDash(b,pl,f,d,dt);
       if(b.rollT<=0){
       if(f&&b.react<=0&&BR.hold<=0){ /* F when charged, then E and R whenever each is ready and in reach, basic attacks between */
-        const w=b.cls==='bow',h=b.cls==='support',C=BR_CDS[b.cls],see=brClear(b.x,b.z,f.x,f.z,.3),hero=f.isMe||f.isBot,E=b.skillCD<=0&&b.cdE<=0&&(h?hero&&d<9:d<(w?14:2.9)&&see),R=b.skillCD<=0&&b.cdR<=0&&see&&d<(w?12:h?7:6);
-        if(b.ult>=1&&hero&&(h?b.hp<b.max*.65:see&&d<(w?14:9)&&(w||brCanSeize(f))))brAct(b,'ult',f);
-        else if(R&&(!w||hero)){b.cdR=C.R()+rnd(0,1.5);b.skillCD=1.1;brAct(b,w?'snare':h?'pull':'cleave',f)}
-        else if(E){b.cdE=C.E()+rnd(0,1.5);b.skillCD=1.1;brAct(b,w?'snipe':h?'rally':'whirl',f)}
-        else if(b.cd<=0&&d<=brReach(b)&&(w||d<2.5)){b.cd=C.b/(b.rally>0?SOL_RALLY.haste:1);brAct(b,w?'shot':h?'sweep':'swing',f)}}
+        const w=b.cls==='bow',h=b.cls==='support',v=b.cls==='veya',rk=b.cls==='rook',ranged=w||v||rk,C=BR_CDS[b.cls],see=brClear(b.x,b.z,f.x,f.z,.3),hero=f.isMe||f.isBot;
+        const E=b.skillCD<=0&&b.cdE<=0&&(h?hero&&d<9:d<(w?14:v?10.5:rk?9.5:2.9)&&see),R=b.skillCD<=0&&b.cdR<=0&&see&&d<(w?12:v?11:rk?9:h?7:6);
+        if(b.ult>=1&&hero&&(h?b.hp<b.max*.65:see&&d<(w?14:v?11:rk?6.5:9)&&(w||v||rk||brCanSeize(f))))brAct(b,'ult',f);
+        else if(R&&(!w||hero)){b.cdR=C.R()+rnd(0,1.5);b.skillCD=1.1;brAct(b,w?'snare':h?'pull':v?'seed':rk?'railrush':'cleave',f)}
+        else if(E){b.cdE=C.E()+rnd(0,1.5);b.skillCD=1.1;brAct(b,w?'snipe':h?'rally':v?'briar':rk?'tripwire':'whirl',f)}
+        else if(b.cd<=0&&d<=brReach(b)&&(ranged||d<2.5)){b.cd=C.b/(b.rally>0?SOL_RALLY.haste:1);brAct(b,w?'shot':h?'sweep':v?'spit':rk?'zap':'swing',f)}}
       if(!b.act)walk(1);
       if(pl.face!==null)b.face=angLerp(b.face,pl.face,1-Math.exp(-(f?11:6.5)*dt))}}}}
   const k=1-Math.exp(-13*dt);b.vx+=(vx-b.vx)*k;b.vz+=(vz-b.vz)*k;b.kx*=Math.exp(-9*dt);b.kz*=Math.exp(-9*dt);b.x+=(b.vx+b.kx)*dt;b.z+=(b.vz+b.kz)*dt;
@@ -204,6 +209,8 @@ function brMaybeDash(b,pl,f,d,dt){
   b.dashChk=(b.dashChk||0)-dt;if(b.dashChk>0||b.net||b.rollCD>0||b.rollT>0||b.act||b.root>0||b.stun>0||brHeldBy(b))return;
   b.dashChk=.16;
   for(const v of BRK.vorts)if(v.b!==b&&Math.hypot(v.cx-b.x,v.cz-b.z)<v.r+.5){brDash(b,Math.atan2(b.x-v.cx,b.z-v.cz));return}
+  for(const bl of BRK.blooms)if(bl.b!==b&&Math.hypot(bl.x-b.x,bl.z-b.z)<bl.r+.4){brDash(b,Math.atan2(b.x-bl.x,b.z-bl.z));return}
+  for(const cg of BRK.cages)if(cg.b!==b&&Math.hypot(cg.b.x-b.x,cg.b.z-b.z)<RK_CFG.cageR+.6){brDash(b,Math.atan2(b.x-cg.b.x,b.z-cg.b.z));return}
   for(const l of BRK.lanes)if(l.b!==b&&brInLane(l.x,l.z,l.face,b)){brDash(b,l.face+b.side*Math.PI/2);return}
   for(const s of BR.shots)if(s.b!==b){const dx=b.x-s.x,dz=b.z-s.z,dist=Math.hypot(dx,dz);if(dist<6.5){const dot=(dx*s.vx+dz*s.vz)/s.sp,perp=Math.abs(dx*s.vz-dz*s.vx)/s.sp;if(dot>0&&dot<6&&perp<1.4&&Math.random()<.7){brDash(b,Math.atan2(s.vx,s.vz)+b.side*Math.PI/2);return}}}
   if(f&&b.react<=0){
