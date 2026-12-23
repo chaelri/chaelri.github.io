@@ -10,7 +10,9 @@ const hero4=buildGemChibi({palette:'veya',joints:true});hero4.g.visible=false;sc
 const hero5=buildGemChibi({palette:'rook',joints:true});hero5.g.visible=false;scene.add(hero5.g);hero5.g.traverse(o=>{if(o.isMesh)o.castShadow=true});
 const hero6=buildGemChibi({palette:'bram',joints:true});hero6.g.visible=false;scene.add(hero6.g);hero6.g.traverse(o=>{if(o.isMesh)o.castShadow=true});
 const hero7=buildGemChibi({palette:'sable',joints:true});hero7.g.visible=false;scene.add(hero7.g);hero7.g.traverse(o=>{if(o.isMesh)o.castShadow=true});
-const HEROES=[hero,hero2,hero3,hero4,hero5,hero6,hero7];
+const [hero8,hero9]=['koa','iris'].map(palette=>{
+  const h=buildGemChibi({palette,joints:true});h.g.visible=false;scene.add(h.g);h.g.traverse(o=>{if(o.isMesh)o.castShadow=true});return h});
+const HEROES=[hero,hero2,hero3,hero4,hero5,hero6,hero7,hero8,hero9];
 const{arms,legs,spine,neck,flip,air,knees,elbows,hips}=hero.parts,armL=arms[0],armR=arms[1],elL=elbows[0],elR=elbows[1];
 const FLASH=hero.mats[0][0].uniforms.uFlash,HAND=-armR.userData.lowerLen-.02;
 const bladeM=gemMat('#ffc2a0','#b8401a',1.4),coreM=new THREE.MeshBasicMaterial({color:0xff7a45,transparent:true,opacity:.6,blending:THREE.AdditiveBlending,depthWrite:false});
@@ -129,9 +131,9 @@ function dressRook(h){const out=[],{neck,spine,hips,legs}=h.parts;
  for(const l of legs){const j=l.userData.lower,lo=l.userData.lowerLen;kg(j,gemGeo([[0,0],[.21,0],[.27,.06],[.26,.17],[.22,.27],[0,.27]],6),ST2,[0,-lo,.04],[0,0,0],[1,1,1.28]);kg(j,gemGeo([[.28,0],[.32,.04],[.31,.12],[.27,.14]],6),BR,[0,-lo+.2,.01],[0,0,0],[1,1.1,1.1])}
  hlRook(h,out);
  return out}
-const veyaGear=dressVeya(hero),rookGear=dressRook(hero);dressVeya(hero4);dressRook(hero5);dressBram(hero6);dressSable(hero7);
+const veyaGear=dressVeya(hero),rookGear=dressRook(hero);dressVeya(hero4);dressRook(hero5);dressBram(hero6);dressSable(hero7);dressKI(hero8,'koa');dressKI(hero9,'iris');
 /* the outfits that only one hero wears, all on your own model; setGear shows one of them, or none */
-const GEAR={veya:veyaGear,rook:rookGear,bram:dressBram(hero),sable:dressSable(hero)},setGear=c=>{for(const k in GEAR)GEAR[k].forEach(o=>o.visible=k===c)};
+const GEAR={veya:veyaGear,rook:rookGear,bram:dressBram(hero),sable:dressSable(hero),koa:dressKI(hero,'koa'),iris:dressKI(hero,'iris')},setGear=c=>{for(const k in GEAR)GEAR[k].forEach(o=>o.visible=k===c)};
 setGear(null);
 sword.scale.setScalar(1.35); /* weapons read from the match camera too */
 const battleWarden=buildDuskWarden(hero),pickWarden=buildDuskWarden(hero3);pickWarden.show(true);

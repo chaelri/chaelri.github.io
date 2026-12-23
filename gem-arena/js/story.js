@@ -217,7 +217,7 @@ function dlgTick(raw,t){
 $('dlg').addEventListener('click',()=>dlgNext());
 $('dlSkip').addEventListener('click',e=>{e.stopPropagation();dlgEnd()});
 /* Character select keeps the lineup in the same order as the controls. */
-const PICK_HEROES=[['bram',hero6],['sword',hero],['sable',hero7],['bow',hero2],['veya',hero4],['rook',hero5],['support',hero3]];
+const PICK_HEROES=[['bram',hero6],['sword',hero],['koa',hero8],['sable',hero7],['bow',hero2],['iris',hero9],['veya',hero4],['rook',hero5],['support',hero3]];
 const PICK_SHORTCUTS=PICK_HEROES.map(q=>q[0]);
 const pickButtons=[...document.querySelectorAll('#cls .cl')];
 const pickerLine=$('cls').querySelector('.clc');
@@ -263,7 +263,7 @@ function pickClass(c){
   markCls(c);SV.s.sel.char=c;persist();
 }
 function pickKey(e){
-  const number=['Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7'].indexOf(e.code);
+  const number=['Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7','Digit8','Digit9'].indexOf(e.code);
   const current=PICK_HEROES.findIndex(([c])=>c===G.cls);
   if($('brSet').classList.contains('on')){if(e.code==='Escape'||e.code==='Enter'){e.preventDefault();brRivals(false)}return}
   if(e.code==='Escape'||e.code==='Backspace')$('clBack').click();
@@ -289,10 +289,10 @@ $('clF').innerHTML='<button type="button" data-r="all" class="on" aria-pressed="
 $('clF').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;audio();sfx('spark');pickRole(b.dataset.r===pickedRole?'all':b.dataset.r)});
 for(const b of pickButtons)b.insertAdjacentHTML('beforeend',roleGem(ROLE_OF[b.dataset.c]));
 /* what the two of them show off when you tap them: [pose, seconds, second it lands] */
-const KIT_SHOW={bram:[[{k:'maul',n:0},.6,.27],[{k:'maul',n:2},.8,.37]],sable:[[{k:'fang',n:0},.34,.1],[{k:'fang',n:1},.34,.1],[{k:'step'},.56,.2]]};
+const KIT_SHOW={koa:[[{k:'jab',n:0},.37,.14],[{k:'jab',n:1},.37,.14],[{k:'upper',n:2},.62,.26]],iris:[[{k:'salvo'},.68,.16],[{k:'kickshot'},.58,.16]],bram:[[{k:'maul',n:0},.6,.27],[{k:'maul',n:2},.8,.37]],sable:[[{k:'fang',n:0},.34,.1],[{k:'fang',n:1},.34,.1],[{k:'step'},.56,.2]]};
 function kitShow(c,h,acting,raw,t){
-  const pose=c==='bram'?bramPose:sablePose,L=KIT_SHOW[c],was=G.kitPreview||0;let s={k:'idle',clock:t};
-  if(acting){G.kitPreview=was+raw;let q=0;for(const[p,len,at]of L){if(was<q+len){s={...p,t:was-q,clock:t};if(was<q+at&&G.kitPreview>=q+at){const g=h.g.position;sfx(c==='bram'?(p.n===2?'bmSlam':'bmSwing'):p.k==='step'?'sbStab':'sbFang');if(p.n===2||p.k==='step')ringFx(g.x,g.z,c==='bram'?0x8fb6ff:0xff3b5f,.3,2.7,.45,.9)}break}q+=len}}
+  const pose=KI[c]?(h,s)=>kiPose(h,s,c):c==='bram'?bramPose:sablePose,L=KIT_SHOW[c],was=G.kitPreview||0;let s={k:'idle',clock:t};
+  if(acting){G.kitPreview=was+raw;let q=0;for(const[p,len,at]of L){if(was<q+len){s={...p,t:was-q,clock:t};if(was<q+at&&G.kitPreview>=q+at){const g=h.g.position;sfx(c==='koa'?(p.n===2?'koLift':'koJab'):c==='iris'?(p.k==='salvo'?'irPair':'irKick'):c==='bram'?(p.n===2?'bmSlam':'bmSwing'):p.k==='step'?'sbStab':'sbFang');if(p.n===2||p.k==='step'||p.k==='kickshot')ringFx(g.x,g.z,KI[c]?KI[c].color:c==='bram'?0x8fb6ff:0xff3b5f,.3,2.7,.45,.9)}break}q+=len}}
   h.parts.spine.rotation.set(0,0,0);h.parts.neck.rotation.set(0,0,0);h.parts.hips.rotation.set(0,0,0);pose(h,s)}
 for(const button of pickButtons){
   const c=button.dataset.c;
@@ -310,11 +310,12 @@ function tickPicker(raw,t){
     const selected=G.cls===c,acting=selected&&(G.clsHot||(c==='sword'&&G.kaelIntro>0));
     h.g.visible=selected;
     if(!selected)continue;
-    const slide=portrait?0:-half*.36;
+    const compact=!portrait&&VW()<=900;
+    const slide=portrait?0:-half*(compact?.44:.36);
     const forward=portrait?1.45:1.65;
-    const yOff=portrait?.72:0;
+    const yOff=portrait?1.18:0;
     h.g.position.set(P.x+rx*slide+Math.sin(YAW)*forward,yOff,P.z+rz*slide+Math.cos(YAW)*forward);
-    h.g.scale.setScalar((.88+.12*PKE())*(portrait?1.06:1.18));
+    h.g.scale.setScalar((.88+.12*PKE())*(portrait?1.06:compact?1:1.18));
     const baseAngle=c==='bow'?(acting?-Math.PI/2:0):0;
     h.g.rotation.y=angLerp(h.g.rotation.y,YAW+baseAngle+(G.clsDragYaw||0)+Math.sin(t*1.1)*.12,1-Math.exp(-10*raw));
     h.update(raw);

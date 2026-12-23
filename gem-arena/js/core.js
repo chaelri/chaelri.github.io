@@ -110,6 +110,7 @@ for(const[k,g]of Object.entries({vyHit:70,vyVenom:150,vyTick:250,vyWither:200,vy
 /* Bram and Sable: mixed from recordings the same way (tools: Ear Shot), sfx/bs-*.mp3 */
 for(const k of 'bmSwing bmHit bmSlam bmAfter bmGrit bmCharge bmBash bmGuard bmBlock bmWave bmUltCharge bmUltLeap bmUltSlam sbFang sbHit sbAmbush sbStep sbStab sbVeil sbUltRise sbUltGone sbCut sbUltBurst'.split(' '))CUE[k]=[['bs-'+k,1,.76,0,3.4,0,1]];
 for(const[k,g]of Object.entries({bmHit:80,bmBlock:110,bmGrit:400,sbHit:60,sbCut:70,bmBash:120}))CUE[k].gap=g;
+for(const k of 'irFocus irHit irKick irLoad irPair irPierce irPrism irShot koCross koHit koJab koLift koRush koSpin koSun koThird koWind'.split(' ')){CUE[k]=[['ki-'+k,1,.76,0,3.4,0,1]];CUE[k].gap=75}
 function loadCues(a){for(const id of new Set(Object.values(CUE).flat().map(l=>l[0])))fetch('sfx/'+id+'.mp3').then(r=>r.arrayBuffer()).then(x=>a.decodeAudioData(x)).then(b=>{const d=b.getChannelData(0);let i=0;while(i<d.length&&Math.abs(d[i])<.03)i++;CBUF[id]={b,skip:Math.max(0,i/b.sampleRate-.004)}}).catch(()=>{})}
 try{loadCues(new OfflineAudioContext(1,1,44100))}catch(e){}
 function playCue(n){const t0=AC.currentTime+.01;for(const[id,rate,v,at,len,hp,flat]of CUE[n]){const x=CBUF[id];if(!x)continue;const s=AC.createBufferSource(),g=AC.createGain(),t=t0+at;s.buffer=x.b;s.playbackRate.value=rate;let node=s;if(hp){const f=AC.createBiquadFilter();f.type='highpass';f.frequency.value=hp;s.connect(f);node=f}

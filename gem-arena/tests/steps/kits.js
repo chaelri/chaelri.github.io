@@ -11,3 +11,5 @@ if(cls==='bow'){for(let i=0;i<5;i++)await run('shot',8,900,[500]);await run('sni
 if(cls==='support'){for(let i=0;i<3;i++)await run('sweep',2,600,[250]);await run('rally',4,1500,[900]);await run('pull',5,1500,[450,1000]);await run('ult',4,2500,[1300])}
 if(cls==='bram'){for(let i=0;i<3;i++)await run('maul',2,900,[380]);await run('charge',6,1100,[300]);await run('bulwark',2.4,2500,[800,1950]);await run('ult',6,5400,[700,1050,1500])}
 if(cls==='sable'){for(let i=0;i<2;i++)await run('fang',2,600,[150]);await run('shadowstep',6,900,[60,300]);await run('veil',6,800,[400]);await run('fang',2,700,[150]);await run('ult',6,3000,[350,900,1700])}
+if(cls==='koa'){for(let i=0;i<3;i++)await run('jab',2,600,[140]);await run('rushfist',6,800,[320]);await run('upper',2,850,[270]);await run('ult',6,2600,[400,960,1370])}
+if(cls==='iris'){for(let i=0;i<4;i++)await run('slug',8,700,[180]);await run('salvo',8,850,[180,430]);await run('kickshot',3,800,[340]);await run('ult',10,2600,[400,960,1280])}
