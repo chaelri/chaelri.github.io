@@ -83,7 +83,11 @@ func hideMirroringAndRestore(previousApp: NSRunningApplication?) {
     if let mirrorApp = NSWorkspace.shared.runningApplications.first(where: {
         ($0.localizedName ?? "").lowercased() == "iphone mirroring"
     }) {
-        mirrorApp.hide()
+        mirrorApp.terminate()
+        usleep(400_000)
+        if !mirrorApp.isTerminated {
+            mirrorApp.forceTerminate()
+        }
     }
     if let prev = previousApp, prev.processIdentifier != ProcessInfo.processInfo.processIdentifier {
         prev.activate(options: [])
