@@ -1374,7 +1374,7 @@ func history(_ path: String) -> [Message] {
     var pendingTurn: (id: String, ms: Double, stamp: String)? = nil
     func flushTurn() { if let p = pendingTurn { pendingTurn = nil; add(p.id, .done, turnLine(p.id, p.ms, p.stamp)) } }
     func add(_ id: String, _ kind: Message.Kind, _ raw: String, _ images: [String] = []) {
-        let text = unpasted(raw).trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = typedOpus(unpasted(raw).trimmingCharacters(in: .whitespacesAndNewlines))
         if text.isEmpty { return }
         // A background job that ended: the terminal's green (or red) dot line.
         if text.hasPrefix("<task-notification>") {
@@ -1416,8 +1416,13 @@ func history(_ path: String) -> [Message] {
             continue
         }
         guard let row = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
-              let type = row["type"] as? String, let uuid = row["uuid"] as? String,
-              row["isMeta"] as? Bool != true, row["isSidechain"] as? Bool != true, row["isCompactSummary"] as? Bool != true else { continue }
+              let type = row["type"] as? String, let uuid = row["uuid"] as? String else { continue }
+        // Pictures sent with /opus are logged on the hidden row that follows it.
+        if type == "user", row["isMeta"] as? Bool == true, let said = out.last, said.kind == .me, said.id == row["parentUuid"] as? String,
+           hasOpusPrefix(said.text), let blocks = (row["message"] as? [String: Any])?["content"] as? [[String: Any]] {
+            out[out.count - 1] = Message(id: said.id, kind: .me, text: said.text, images: saved(blocks, said.id))
+        }
+        guard row["isMeta"] as? Bool != true, row["isSidechain"] as? Bool != true, row["isCompactSummary"] as? Bool != true else { continue }
         if type == "attachment", let extra = row["attachment"] as? [String: Any], extra["type"] as? String == "queued_command" {
             // Typed while Claude was working; with a pasted image the prompt is a list of blocks.
             let blocks = extra["prompt"] as? [[String: Any]] ?? []
@@ -1714,6 +1719,31 @@ struct NeonPill: View {
     }
 }
 
+// "/opus" at the start of a Claude message runs that single turn on Opus 5.6 (high). Claude Code does the switch itself
+// (.claude/commands/opus.md); the island only shows it.
+let opusGradient = LinearGradient(stops: [
+    .init(color: Color(red: 0.706, green: 0.325, blue: 0.035), location: 0),
+    .init(color: Color(red: 0.624, green: 0.071, blue: 0.224), location: 1)], startPoint: .leading, endPoint: .trailing)
+func hasOpusPrefix(_ text: String) -> Bool { text.range(of: #"^\s*/opus\s+\S"#, options: [.regularExpression, .caseInsensitive]) != nil }
+func withoutOpusPrefix(_ message: Message) -> Message {
+    guard hasOpusPrefix(message.text), let r = message.text.range(of: #"^\s*/opus\s+"#, options: [.regularExpression, .caseInsensitive]) else { return message }
+    var out = message; out.text = String(message.text[r.upperBound...]); return out
+}
+// The transcript logs it as <command-name> tags; put back what was typed.
+func typedOpus(_ text: String) -> String {
+    guard text.contains("<command-name>/opus</command-name>"), let a = text.range(of: "<command-args>"),
+          let b = text.range(of: "</command-args>", options: .backwards), a.upperBound <= b.lowerBound else { return text }
+    return "/opus " + text[a.upperBound..<b.lowerBound]
+}
+struct OpusPill: View {
+    var body: some View {
+        Text("opus").font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(.white)
+            .padding(.horizontal, 12).frame(height: 24)
+            .background(Capsule().fill(opusGradient))
+            .accessibilityLabel("Claude Opus 5.6 high")
+    }
+}
+
 struct MessageView: View {
     let message: Message
     var accent = claudeOrange
@@ -1741,7 +1771,8 @@ struct MessageView: View {
                     HStack(alignment: .top, spacing: 8) {
                         if hasDeepPrefix(message.text) { DeepPill() }
                         else if hasNeonPrefix(message.text) { NeonPill() }
-                        Text(tagged(hasDeepPrefix(message.text) ? withoutDeepPrefix(message) : withoutNeonPrefix(message), accent: accent)).font(term(12))
+                        else if hasOpusPrefix(message.text) { OpusPill() }
+                        Text(tagged(hasDeepPrefix(message.text) ? withoutDeepPrefix(message) : withoutOpusPrefix(withoutNeonPrefix(message)), accent: accent)).font(term(12))
                     }
                         .fixedSize(horizontal: false, vertical: true)
                         .foregroundStyle(.white)
@@ -1873,7 +1904,7 @@ func firstAsk(_ file: FileHandle) -> String? {
               let content = (row["message"] as? [String: Any])?["content"] else { continue }
         let raw = content as? String
             ?? (content as? [[String: Any]])?.compactMap { $0["text"] as? String }.joined(separator: " ") ?? ""
-        let text = raw.replacingOccurrences(of: "(?s)<([a-z_-]+)[^>]*>.*?</\\1[^>]*>|\\[Image[^\\]]*\\]", with: "", options: .regularExpression)
+        let text = typedOpus(raw).replacingOccurrences(of: "(?s)<([a-z_-]+)[^>]*>.*?</\\1[^>]*>|\\[Image[^\\]]*\\]", with: "", options: .regularExpression)
             .split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
         if !text.isEmpty && !text.hasPrefix("[Request") { return String(text.prefix(60)) }
     }
@@ -3689,7 +3720,7 @@ struct TextArea: NSViewRepresentable {
         }
         func textView(_ view: NSTextView, doCommandBy command: Selector) -> Bool {
             if command == #selector(NSResponder.cancelOperation(_:)) { if area.escInterrupts { area.skip() } else { area.cancel() }; return true }
-            if command == #selector(NSResponder.insertTab(_:)), let target = slashAutocompleteTarget(view.string, includeNeon: area.model.isGeminiHeliumSession) {
+            if command == #selector(NSResponder.insertTab(_:)), let target = slashAutocompleteTarget(view.string, includeNeon: area.model.isGeminiHeliumSession, includeOpus: area.model.provider == 0) {
                 view.string = "/\(target) "
                 area.model.draft = view.string
                 fit(view)
@@ -3758,11 +3789,12 @@ struct TextArea: NSViewRepresentable {
     }
 }
 
-func slashAutocompleteTarget(_ draft: String, includeNeon: Bool = false) -> String? {
+func slashAutocompleteTarget(_ draft: String, includeNeon: Bool = false, includeOpus: Bool = false) -> String? {
     guard draft.range(of: #"^/[a-z]*$"#, options: [.regularExpression, .caseInsensitive]) != nil else { return nil }
     let q = String(draft.dropFirst()).lowercased()
     if includeNeon && (q == "n" || (q.count > 0 && "neon".hasPrefix(q))) { return "neon" }
     if q.isEmpty || "deep".hasPrefix(q) { return "deep" }
+    if includeOpus && "opus".hasPrefix(q) { return "opus" }
     if "btw".hasPrefix(q) { return "btw" }
     if includeNeon && q.isEmpty { return "neon" }
     return nil
@@ -3821,7 +3853,7 @@ struct ReplyField: View {
                 }
                 .frame(height: 40)
             }
-            if let target = slashAutocompleteTarget(model.draft, includeNeon: model.isGeminiHeliumSession) {
+            if let target = slashAutocompleteTarget(model.draft, includeNeon: model.isGeminiHeliumSession, includeOpus: model.provider == 0) {
                 let q = String(model.draft.dropFirst()).lowercased()
                 HStack(spacing: 8) {
                     if q.isEmpty || "deep".hasPrefix(q) {
@@ -3848,6 +3880,14 @@ struct ReplyField: View {
                         }
                         .buttonStyle(.plain)
                     }
+                    if model.provider == 0 && (q.isEmpty || "opus".hasPrefix(q)) {
+                        Button { model.draft = "/opus " } label: {
+                            Text("/opus").font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                                .padding(.horizontal, 12).frame(height: 24)
+                                .background(Capsule().fill(opusGradient))
+                        }
+                        .buttonStyle(.plain)
+                    }
                     Text("Tab to complete").font(.system(size: 11, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.45))
                     Spacer(minLength: 0)
                 }
@@ -3861,7 +3901,7 @@ struct ReplyField: View {
                                 .font(term(12)).foregroundStyle(.white.opacity(0.45))
                                 .padding(.leading, 11).padding(.top, 10)
                                 .allowsHitTesting(false)
-                        } else if let target = slashAutocompleteTarget(model.draft, includeNeon: model.isGeminiHeliumSession) {
+                        } else if let target = slashAutocompleteTarget(model.draft, includeNeon: model.isGeminiHeliumSession, includeOpus: model.provider == 0) {
                             let suffix = String(target.dropFirst(max(0, model.draft.count - 1)))
                             HStack(spacing: 0) {
                                 Text(model.draft).font(term(12)).foregroundStyle(.clear)

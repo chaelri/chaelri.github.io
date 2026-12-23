@@ -291,6 +291,7 @@ body.gemini{--o:#8AB4FF;background:#08080a}
 .me .read{font-weight:700;font-size:12px;color:#D97857}
 .me .deepPill{display:inline-flex;align-items:center;height:24px;padding:0 12px;margin-right:8px;border-radius:999px;background:linear-gradient(90deg,#2F6FED 0%,#0A7E60 36%,#A85F00 68%,#D03A36 100%);color:#fff;font:700 12px/1 -apple-system,system-ui,sans-serif;vertical-align:middle;white-space:nowrap}
 .me .neonPill{display:inline-flex;align-items:center;height:24px;padding:0 12px;margin-right:8px;border-radius:999px;background:linear-gradient(90deg,#5B21B6 0%,#BE185D 100%);color:#fff;font:700 12px/1 -apple-system,system-ui,sans-serif;vertical-align:middle;white-space:nowrap}
+.me .opusPill{display:inline-flex;align-items:center;height:24px;padding:0 12px;margin-right:8px;border-radius:999px;background:linear-gradient(90deg,#B45309 0%,#9F1239 100%);color:#fff;font:700 12px/1 -apple-system,system-ui,sans-serif;vertical-align:middle;white-space:nowrap}
 .me .btw{font-weight:700;color:#D97857}
 .row{display:flex;gap:8px;align-items:flex-start;font-size:12px;line-height:1.45;white-space:pre-wrap;word-break:break-word}
 .row>i{width:8px;height:8px;border-radius:50%;flex:none;margin-top:5px;background:#fff}
@@ -389,6 +390,7 @@ body.gemini{--o:#8AB4FF;background:#08080a}
 .slashChip{height:28px;padding:0 12px;border-radius:999px;font:700 12px/1 -apple-system,system-ui,sans-serif;display:inline-flex;align-items:center;flex:none}
 .slashChip.deep{background:linear-gradient(90deg,#2F6FED 0%,#0A7E60 36%,#A85F00 68%,#D03A36 100%);color:#fff}
 .slashChip.neon{background:linear-gradient(90deg,#5B21B6 0%,#BE185D 100%);color:#fff}
+.slashChip.opus{background:linear-gradient(90deg,#B45309 0%,#9F1239 100%);color:#fff}
 .slashChip.btw{background:rgba(217,120,87,.22);color:#F6A58A}
 .reply .rec{order:1;flex:1 1 100%}
 .reply .photo{order:2}
@@ -560,7 +562,7 @@ body.gemini{--o:#8AB4FF;background:#08080a}
   <button class="shellBar hide" id="shellBar"><svg id="shellIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9l3 3-3 3M13 15h4"/></svg><span id="shellText"></span><span class="shellPill hide" id="shellPill"><span class="shellPillFill" id="shellPillFill"></span></span><span class="shellPct hide" id="shellPct"></span><span class="shellEta hide" id="shellEta"></span><span class="ch">›</span><span role="button" class="shellClose hide" id="shellClose" aria-label="Dismiss">✕</span></button><div class="shellJobs hide" id="shellJobs"></div>
   <div id="tlwBox"></div>
   <div class="thumbs" id="thumbs"></div>
-  <div class="slashBar hide" id="slashBar"><button type="button" class="slashChip deep" data-cmd="/deep ">/deep</button><button type="button" class="slashChip btw" data-cmd="/btw ">/btw</button><button type="button" class="slashChip neon" data-cmd="/neon ">/neon</button></div>
+  <div class="slashBar hide" id="slashBar"><button type="button" class="slashChip deep" data-cmd="/deep ">/deep</button><button type="button" class="slashChip btw" data-cmd="/btw ">/btw</button><button type="button" class="slashChip neon" data-cmd="/neon ">/neon</button><button type="button" class="slashChip opus" data-cmd="/opus ">/opus</button></div>
   <div class="reply" id="replyBox"><button class="photo" id="photoBtn" aria-label="Add photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 9"/></svg></button><button class="deepBtn" id="deepBtn" type="button" aria-pressed="false">deep</button><input type="file" id="photo" accept="image/*" multiple hidden><div class="taWrap"><div class="taGhost" aria-hidden="true"><span class="taTyped" id="taTyped"></span><span class="taHint" id="taHint"></span></div><textarea id="text" rows="1" placeholder="Reply"></textarea></div><div class="rec" id="rec"><div class="recBar"><span class="recDot"></span><span id="recTime">0:00</span><span class="recWave" id="recWave"></span><span class="recHint">Listening</span><button class="recX" id="recX">Cancel</button></div><div class="recDraft" id="recDraft"><span id="recLive"></span><span class="recCaret"></span></div></div><button class="send" id="send" aria-label="Send">↑</button></div>
 </section>
 
@@ -777,6 +779,8 @@ function meText(s) {
   if (dm) return `<span class="deepPill">deep</span>${esc(dm[1])}`;
   const nm = t.match(/^\s*\/neon\s+(\S[\s\S]*)$/i);
   if (nm) return `<span class="neonPill">neon</span>${esc(nm[1])}`;
+  const om = t.match(/^\s*\/opus\s+(\S[\s\S]*)$/i);
+  if (om) return `<span class="opusPill">opus</span>${esc(om[1])}`;
   const m = t.match(/^(\s*)(\/btw)(?=\s|$)([\s\S]*)$/i);
   return m ? `${esc(m[1])}<span class="btw">${esc(m[2])}</span>${esc(m[3])}` : esc(t);
 }
@@ -1603,11 +1607,16 @@ function isGeminiHeliumChat() {
   const chat = box.chat?.id === chatId ? box.chat : null;
   return !(live.sonnet || /claude/i.test(chat?.model || ""));
 }
+function isClaudeChat() {
+  const live = (box.state?.chats || []).find(c => c.id === chatId);
+  return live ? chatAgent(live) === "claude" : agent === "claude";
+}
 function slashTarget(q) {
   const neon = isGeminiHeliumChat();
   if (neon && q.length > 0 && "neon".startsWith(q)) return "neon";
   if ("btw".startsWith(q) && q.startsWith("b")) return "btw";
   if ("deep".startsWith(q)) return "deep";
+  if (isClaudeChat() && "opus".startsWith(q)) return "opus";
   return "";
 }
 function syncSlash() {
@@ -1632,6 +1641,7 @@ function syncSlash() {
   bar.querySelector(".deep").style.display = "deep".startsWith(q) ? "inline-flex" : "none";
   bar.querySelector(".btw").style.display = "btw".startsWith(q) ? "inline-flex" : "none";
   bar.querySelector(".neon").style.display = neon && "neon".startsWith(q) ? "inline-flex" : "none";
+  bar.querySelector(".opus").style.display = isClaudeChat() && "opus".startsWith(q) ? "inline-flex" : "none";
   $("taTyped").textContent = ta.value;
   $("taHint").textContent = target.slice(q.length);
 }
