@@ -352,7 +352,7 @@ function veyaCast(k){
     return;
   }
   if(k==='ult'){
-    if(P.charge<1||VY.cine)return;
+    if(!(P.charge>=1)||VY.cine||VY.garden>0)return;
     P.charge=0;
     const t=vyTarget(12),face=t?Math.atan2(t.x-P.x,t.z-P.z):P.face;
     P.face=face;P.atkT=-1;
@@ -375,7 +375,6 @@ function veyaCast(k){
     VY.cine={t:0,erupted:false,face,x:P.x,z:P.z,tx,tz,sig,r1,r2,r3,spire,orbs,oldNoAttack:G.noAttack};
     G.noAttack=true;
     cinBars(true);
-    vyBanner('night garden');
     if(!vyMotion.matches)vyVig(true);
     sfx('levelUp');sfx('rumble');
   }

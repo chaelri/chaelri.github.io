@@ -318,7 +318,7 @@ function rookCast(k){
     return;
   }
   if(k==='ult'){
-    if(P.charge<1||RK.cine)return;
+    if(!(P.charge>=1)||RK.cine||RK.cages.length>0)return;
     P.charge=0;P.atkT=-1;
     P.inv=Math.max(P.inv,1.55);
     P.lockT=Math.max(P.lockT||0,RK_CFG.cineCharge+.30);
@@ -338,7 +338,6 @@ function rookCast(k){
     RK.cine={t:0,fired:false,face:P.face,pre,ring,core,markers,zapT:0,oldNoAttack:G.noAttack};
     G.noAttack=true;
     cinBars(true);
-    rkBanner('overclock');
     if(!rkMotion.matches)rkVig(true);
     sfx('rumble');sfx('spark');
   }
