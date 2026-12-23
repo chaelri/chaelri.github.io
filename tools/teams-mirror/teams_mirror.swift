@@ -477,20 +477,27 @@ if copyEnabled {
 }
 
 if notifyEnabled {
-    let preview = parsed.items.prefix(3).map { item -> String in
-        item.time.isEmpty ? item.name : "\(item.name) (\(item.time))"
-    }.joined(separator: " · ")
-    let notifMsg = preview.isEmpty ? "Teams Chat is open (copied)" : preview
-    let repliesDir = NSHomeDirectory() + "/bling/replies"
-    try? FileManager.default.createDirectory(atPath: repliesDir, withIntermediateDirectories: true)
+    let jsonPath = "\(outputDir)/latest.json"
+    let jsonItems: [[String: String]] = parsed.items.map { item in
+        ["name": item.name, "time": item.time, "preview": item.preview]
+    }
     let payload: [String: Any] = [
-        "id": "teams-mirror",
-        "title": "TEAMS MIRROR",
-        "text": notifMsg,
-        "folder": ""
+        "title": "Teams Chat",
+        "subtitle": parsed.items.isEmpty ? "No chats detected" : "Copied to clipboard",
+        "error": false,
+        "items": jsonItems
     ]
     if let jsonData = try? JSONSerialization.data(withJSONObject: payload, options: []) {
-        try? jsonData.write(to: URL(fileURLWithPath: "\(repliesDir)/teams-mirror.json"))
+        try? jsonData.write(to: URL(fileURLWithPath: jsonPath))
+        let islandBin = NSHomeDirectory() + "/Applications/Island.app/Contents/MacOS/island"
+        if FileManager.default.isExecutableFile(atPath: islandBin) {
+            let proc = Process()
+            proc.executableURL = URL(fileURLWithPath: islandBin)
+            proc.arguments = ["teams", jsonPath]
+            proc.standardOutput = FileHandle.nullDevice
+            proc.standardError = FileHandle.nullDevice
+            try? proc.run()
+        }
     }
 }
 

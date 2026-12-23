@@ -73,16 +73,26 @@ enum TeamsKey {
                             GetApplicationEventTarget(), 0, &key)
     }
     static func postIslandNotice(title: String, text: String) {
-        let dir = NSHomeDirectory() + "/bling/replies"
+        let dir = "/tmp/teams-mirror"
+        let jsonPath = "\(dir)/error.json"
         try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
         let payload: [String: Any] = [
-            "id": "teams-mirror",
             "title": title,
-            "text": text,
-            "folder": ""
+            "subtitle": text,
+            "error": true,
+            "items": []
         ]
         if let data = try? JSONSerialization.data(withJSONObject: payload, options: []) {
-            try? data.write(to: URL(fileURLWithPath: "\(dir)/teams-mirror.json"))
+            try? data.write(to: URL(fileURLWithPath: jsonPath))
+            let islandBin = NSHomeDirectory() + "/Applications/Island.app/Contents/MacOS/island"
+            if FileManager.default.isExecutableFile(atPath: islandBin) {
+                let proc = Process()
+                proc.executableURL = URL(fileURLWithPath: islandBin)
+                proc.arguments = ["teams", jsonPath]
+                proc.standardOutput = FileHandle.nullDevice
+                proc.standardError = FileHandle.nullDevice
+                try? proc.run()
+            }
         }
     }
     static func run() {
@@ -133,6 +143,31 @@ let budsName = args.count > 2 ? args[2] : "ULT WEAR"
 let compact = isPlug || mode == "unplug" || isBuds
 let isReply = mode == "reply"
 let isRefresh = mode == "refresh"
+let isTeams = mode == "teams"
+struct TeamsNoticeItem: Decodable, Identifiable {
+    let id = UUID()
+    let name: String
+    let time: String
+    let preview: String
+    enum CodingKeys: String, CodingKey { case name, time, preview }
+}
+struct TeamsNotice: Decodable {
+    let title: String
+    let subtitle: String
+    let error: Bool
+    let items: [TeamsNoticeItem]
+}
+let teamsNotice: TeamsNotice? = {
+    guard isTeams, args.count > 2,
+          let data = FileManager.default.contents(atPath: args[2]) else { return nil }
+    return try? JSONDecoder().decode(TeamsNotice.self, from: data)
+}()
+let teamsListHeight: CGFloat = {
+    guard let notice = teamsNotice, !notice.items.isEmpty else { return 0 }
+    // ~48pt per compact row + 6pt gap, capped nicely so it never leaves the screen
+    let raw = CGFloat(notice.items.count) * 52 + 12
+    return min(380, raw)
+}()
 let refreshSub = isRefresh && args.count > 2 ? args[2] : ""
 let refreshWas = isRefresh && args.count > 3 ? Double(args[3]) ?? 100 : 100
 let replyTitle = args.count > 2 ? args[2] : "CLAUDE REPLIED!"
@@ -446,7 +481,7 @@ struct ReplyRow: View {
 final class Model: ObservableObject {
     @Published var open = false
     @Published var shown = false
-    @Published var fill: CGFloat = isRefresh ? CGFloat(max(0, 100 - refreshWas)) / 100 : isPlug || mode != "unplug" ? 0 : 1
+    @Published var fill: CGFloat = isTeams ? 0 : isRefresh ? CGFloat(max(0, 100 - refreshWas)) / 100 : isPlug || mode != "unplug" ? 0 : 1
     @Published var pop = false
     @Published var pulse = false
     @Published var zoom = false
@@ -458,10 +493,11 @@ struct IslandView: View {
     let notch: CGSize
     let close: () -> Void
 
-    var accent: Color { isRefresh ? claudeOrange : isLow ? Color(red: 1.0, green: 0.42, blue: 0.36) : Color(red: 0.30, green: 0.87, blue: 0.47) }
+    var teamsAccent: Color { (teamsNotice?.error ?? false) ? Color(red: 1.0, green: 0.42, blue: 0.36) : Color(red: 98/255, green: 100/255, blue: 167/255) }
+    var accent: Color { isTeams ? teamsAccent : isRefresh ? claudeOrange : isLow ? Color(red: 1.0, green: 0.42, blue: 0.36) : Color(red: 0.30, green: 0.87, blue: 0.47) }
     var width: CGFloat { model.open ? (compact ? notch.width + (isBuds ? 300 : 240) : 400) : notch.width }   // buds: room for "Disconnected"
     var inset: CGFloat { model.floating ? 0 : notch.height }
-    var height: CGFloat { model.open ? (compact ? inset + (model.floating ? 36 : 4) : inset + (isReply ? 96 : 80)) : notch.height }
+    var height: CGFloat { model.open ? (compact ? inset + (model.floating ? 36 : 4) : inset + (isTeams ? 80 + teamsListHeight : isReply ? 96 : 80)) : notch.height }
     var radius: CGFloat { model.open ? (compact ? 16 : 32) : 10 }
 
     var body: some View {
@@ -478,6 +514,84 @@ struct IslandView: View {
                     if compact {
                         PowerRow(model: model, notch: notch)
                             .frame(height: model.floating ? 36 : notch.height + 4)
+                    } else if isTeams, let notice = teamsNotice {
+                        VStack(spacing: 0) {
+                            HStack(spacing: 16) {
+                                ZStack {
+                                    Circle().stroke(accent.opacity(0.22), lineWidth: 5)
+                                    Circle().trim(from: 0, to: model.fill)
+                                        .stroke(accent, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                                        .rotationEffect(.degrees(-90))
+                                    Image(systemName: notice.error ? "exclamationmark.triangle.fill" : "bubble.left.and.text.bubble.right.fill")
+                                        .font(.system(size: 18, weight: .bold))
+                                        .foregroundStyle(accent)
+                                        .scaleEffect(!model.pop ? 0.2 : 1)
+                                }
+                                .frame(width: 48, height: 48)
+                                .background {
+                                    if !notice.error {
+                                        Circle().stroke(accent, lineWidth: 2)
+                                            .scaleEffect(model.pulse ? 1.5 : 1)
+                                            .opacity(model.pulse ? 0 : 0.8)
+                                    }
+                                }
+
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(notice.title)
+                                        .font(.system(size: 16, weight: .semibold, design: .rounded))
+                                        .foregroundStyle(.white)
+                                    Text(notice.subtitle)
+                                        .font(.system(size: 13, weight: .medium, design: .rounded))
+                                        .foregroundStyle(.white.opacity(0.62))
+                                        .lineLimit(2)
+                                }
+                                Spacer(minLength: 8)
+                                Text(notice.error ? "!" : "\(notice.items.count)")
+                                    .font(.system(size: 26, weight: .bold, design: .rounded))
+                                    .monospacedDigit()
+                                    .foregroundStyle(accent)
+                            }
+                            .padding(.horizontal, 24)
+                            .frame(width: 400, height: 80)
+
+                            if !notice.items.isEmpty {
+                                ScrollView(.vertical, showsIndicators: false) {
+                                    VStack(spacing: 6) {
+                                        ForEach(notice.items) { item in
+                                            VStack(alignment: .leading, spacing: 2) {
+                                                HStack(spacing: 8) {
+                                                    Text(item.name)
+                                                        .font(.system(size: 13, weight: .semibold, design: .rounded))
+                                                        .foregroundStyle(.white)
+                                                        .lineLimit(1)
+                                                    Spacer(minLength: 8)
+                                                    if !item.time.isEmpty {
+                                                        Text(item.time)
+                                                            .font(.system(size: 11, weight: .medium, design: .rounded))
+                                                            .foregroundStyle(.white.opacity(0.55))
+                                                            .lineLimit(1)
+                                                    }
+                                                }
+                                                if !item.preview.isEmpty {
+                                                    Text(item.preview)
+                                                        .font(.system(size: 12, weight: .regular, design: .rounded))
+                                                        .foregroundStyle(.white.opacity(0.62))
+                                                        .lineLimit(1)
+                                                }
+                                            }
+                                            .padding(.horizontal, 12)
+                                            .padding(.vertical, 7)
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.white.opacity(0.08)))
+                                        }
+                                    }
+                                    .padding(.horizontal, 16)
+                                    .padding(.bottom, 16)
+                                }
+                                .frame(width: 400, height: teamsListHeight)
+                            }
+                        }
+                        .padding(.top, max(0, inset - 4))
                     } else if isReply {
                         ReplyRow(model: model)
                             .frame(width: 400, height: 96)
@@ -567,7 +681,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if screen.safeAreaInsets.top > 0, let l = screen.auxiliaryTopLeftArea, let r = screen.auxiliaryTopRightArea {
             notch = CGSize(width: screen.frame.width - l.width - r.width, height: screen.safeAreaInsets.top)
         }
-        let size = CGSize(width: 480, height: 180)
+        let size = CGSize(width: 480, height: isTeams ? min(620, max(180, notch.height + 92 + teamsListHeight)) : 180)
         panel = NSPanel(contentRect: NSRect(x: screen.frame.midX - size.width / 2,
                                             y: screen.frame.maxY - size.height,
                                             width: size.width, height: size.height),
@@ -607,7 +721,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         after(0.30) {
             withAnimation(.easeOut(duration: 0.3)) { self.model.shown = true }
-            withAnimation(.easeInOut(duration: isRefresh ? 1.4 : 0.9)) { self.model.fill = isRefresh ? 1 : CGFloat(percent) / 100 }
+            withAnimation(.easeInOut(duration: isRefresh || isTeams ? 1.1 : 0.9)) { self.model.fill = (isRefresh || isTeams) ? 1 : CGFloat(percent) / 100 }
         }
         after(0.45) {
             withAnimation(.spring(response: 0.4, dampingFraction: 0.45)) { self.model.pop = true }
@@ -618,11 +732,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         after(0.9) {
             withAnimation(.easeOut(duration: 1.3).repeatCount(4, autoreverses: false)) { self.model.pulse = true }
         }
-        var left = isReply ? 6.0 : compact ? 2.8 : isRefresh ? 9.0 : 7.0   // only counts down while the pointer is elsewhere
+        var left = isTeams ? 9.0 : isReply ? 6.0 : compact ? 2.8 : isRefresh ? 9.0 : 7.0   // only counts down while the pointer is elsewhere
         Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] timer in
             guard let self = self else { return }
             let mouse = NSEvent.mouseLocation, frame = self.panel.frame
-            let tall = (self.model.floating ? 0 : notch.height) + (compact ? 36 : isReply ? 96 : 80)
+            let tall = (self.model.floating ? 0 : notch.height) + (compact ? 36 : isTeams ? 80 + teamsListHeight : isReply ? 96 : 80)
             if abs(mouse.x - frame.midX) <= 200 && mouse.y >= frame.maxY - tall && mouse.y <= frame.maxY + 1 { return }
             left -= 0.25
             if left <= 0 { timer.invalidate(); self.dismiss() }
@@ -708,7 +822,7 @@ func freshenUsage() {
 enum AgyCLI {
     static let executable = ["/opt/homebrew/bin/agy", "/usr/local/bin/agy", NSHomeDirectory() + "/.local/bin/agy"]
         .first(where: FileManager.default.isExecutableFile(atPath:))
-    static let choices = [("gemini-helium-medium", "Gemini Helium · Medium"),
+    static let choices = [("gemini-4-hydrogen-medium", "Gemini Hydrogen · Medium"),
                           ("claude-sonnet-5-5-medium", "Claude Sonnet 5.5 · Medium")]
     static let preference = "islandAgyModel"
     static var model: String {
@@ -1748,7 +1862,7 @@ struct DeepPill: View {
     }
 }
 
-// "/neon" at the start of a Gemini Helium message runs that single turn on Gemini Neon (High) in the same thread.
+// "/neon" at the start of a Gemini Hydrogen message runs that single turn on Gemini Neon (High) in the same thread.
 let neonGradient = LinearGradient(stops: [
     .init(color: Color(red: 0.357, green: 0.129, blue: 0.714), location: 0),
     .init(color: Color(red: 0.745, green: 0.094, blue: 0.365), location: 1)], startPoint: .leading, endPoint: .trailing)
@@ -2502,15 +2616,17 @@ final class Coding: ObservableObject {
     @Published var geminiSelected = UserDefaults.standard.bool(forKey: "islandGeminiSelected")
     // 0 Claude, 1 Codex, 2 Gemini. The strip logo cycles it; the app sidebar picks it directly.
     var provider: Int { geminiSelected ? 2 : codexSelected ? 1 : 0 }
-    var isGeminiHeliumSession: Bool {
+    var isGeminiHydrogenSession: Bool {
         guard provider == 2 else { return false }
         if let viewId = viewing?.id, let idx = externalIndex(viewId), externalChats[idx].provider == 2 {
-            return (externalChats[idx].modelId ?? AgyCLI.model).hasPrefix("gemini-helium")
+            let mid = externalChats[idx].modelId ?? AgyCLI.model
+            return mid.hasPrefix("gemini-4-hydrogen") || mid.hasPrefix("gemini-hydrogen")
         }
         if let activeId = activeExternalId, let idx = externalIndex(activeId), externalChats[idx].provider == 2 {
-            return (externalChats[idx].modelId ?? AgyCLI.model).hasPrefix("gemini-helium")
+            let mid = externalChats[idx].modelId ?? AgyCLI.model
+            return mid.hasPrefix("gemini-4-hydrogen") || mid.hasPrefix("gemini-hydrogen")
         }
-        return AgyCLI.model.hasPrefix("gemini-helium")
+        return AgyCLI.model.hasPrefix("gemini-4-hydrogen") || AgyCLI.model.hasPrefix("gemini-hydrogen")
     }
     func syncProvider(to next: Int) {
         guard next != provider else { return }
@@ -3204,7 +3320,7 @@ struct Sidebar: View {
                     let week = g.first { $0.kind == (i == 0 ? "weekly_all" : "weekly2") }
                     let rowTint = i == 0 ? tint : claudeOrange
                     statusHeader(logo: i == 0 ? geminiLogo() : agentLogo(codex: false),
-                                 title: i == 0 ? "Gemini Helium" : "Claude Sonnet 5.5",
+                                 title: i == 0 ? "Gemini Hydrogen" : "Claude Sonnet 5.5",
                                  color: rowTint, tint: tint, sonnet: i == 1) {
                         UserDefaults.standard.set(choice.0, forKey: AgyCLI.preference)
                         model.geminiClaudeShown = i == 1
@@ -3771,7 +3887,7 @@ struct TextArea: NSViewRepresentable {
         }
         func textView(_ view: NSTextView, doCommandBy command: Selector) -> Bool {
             if command == #selector(NSResponder.cancelOperation(_:)) { if area.escInterrupts { area.skip() } else { area.cancel() }; return true }
-            if command == #selector(NSResponder.insertTab(_:)), let target = slashAutocompleteTarget(view.string, includeNeon: area.model.isGeminiHeliumSession, includeOpus: area.model.provider == 0) {
+            if command == #selector(NSResponder.insertTab(_:)), let target = slashAutocompleteTarget(view.string, includeNeon: area.model.isGeminiHydrogenSession, includeOpus: area.model.provider == 0) {
                 view.string = "/\(target) "
                 area.model.draft = view.string
                 fit(view)
@@ -3904,7 +4020,7 @@ struct ReplyField: View {
                 }
                 .frame(height: 40)
             }
-            if let target = slashAutocompleteTarget(model.draft, includeNeon: model.isGeminiHeliumSession, includeOpus: model.provider == 0) {
+            if let target = slashAutocompleteTarget(model.draft, includeNeon: model.isGeminiHydrogenSession, includeOpus: model.provider == 0) {
                 let q = String(model.draft.dropFirst()).lowercased()
                 HStack(spacing: 8) {
                     if q.isEmpty || "deep".hasPrefix(q) {
@@ -3923,7 +4039,7 @@ struct ReplyField: View {
                         }
                         .buttonStyle(.plain)
                     }
-                    if model.isGeminiHeliumSession && (q.isEmpty || "neon".hasPrefix(q)) {
+                    if model.isGeminiHydrogenSession && (q.isEmpty || "neon".hasPrefix(q)) {
                         Button { model.draft = "/neon " } label: {
                             Text("/neon").font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(.white)
                                 .padding(.horizontal, 12).frame(height: 24)
@@ -3952,7 +4068,7 @@ struct ReplyField: View {
                                 .font(term(12)).foregroundStyle(.white.opacity(0.45))
                                 .padding(.leading, 11).padding(.top, 10)
                                 .allowsHitTesting(false)
-                        } else if let target = slashAutocompleteTarget(model.draft, includeNeon: model.isGeminiHeliumSession, includeOpus: model.provider == 0) {
+                        } else if let target = slashAutocompleteTarget(model.draft, includeNeon: model.isGeminiHydrogenSession, includeOpus: model.provider == 0) {
                             let suffix = String(target.dropFirst(max(0, model.draft.count - 1)))
                             HStack(spacing: 0) {
                                 Text(model.draft).font(term(12)).foregroundStyle(.clear)
@@ -5223,11 +5339,11 @@ struct CodingView: View {
                 model.selectProvider(1)
                 newChat()
             }
-            drawerCard(title: "Gemini Helium", logo: geminiLogo(), tint: AgyCLI.tint,
+            drawerCard(title: "Gemini Hydrogen", logo: geminiLogo(), tint: AgyCLI.tint,
                        five: gem.first { $0.kind == "session" },
                        week: gem.first { $0.kind == "weekly_all" }) {
                 model.shut = true
-                UserDefaults.standard.set("gemini-helium-medium", forKey: AgyCLI.preference)
+                UserDefaults.standard.set("gemini-4-hydrogen-medium", forKey: AgyCLI.preference)
                 model.geminiClaudeShown = false
                 model.selectProvider(2)
                 newChat()
@@ -6290,7 +6406,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let waitingPicker = tlw != nil && tlw?.keep == false
             let gemini = ext.provider == 2
             let isSonnet = gemini && (ext.modelId?.hasPrefix("claude") == true)
-            let who = gemini ? (isSonnet ? "Claude Sonnet" : "Gemini Helium") : "Codex"
+            let who = gemini ? (isSonnet ? "Claude Sonnet" : "Gemini Hydrogen") : "Codex"
             let busy = model.externalStarted[s.id] != nil && (gemini || !waitingPicker)
             let jobs = model.externalShells[s.id] ?? []
             return ["id": s.id, "name": codexName(ext), "state": busy ? "working" : waitingPicker ? "waiting" : "idle",
@@ -6525,7 +6641,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         let session = Viewing(id: id, name: pick.title, folder: pick.folder, pids: [], transcript: pick.preview, codex: true)
         let msgs = p == 2 ? geminiHistory(pick.preview) : codexHistory(pick.preview)
-        let modelId = p == 2 ? (pick.sonnet ? "claude-sonnet-5-5-medium" : "gemini-helium-medium") : nil
+        let modelId = p == 2 ? (pick.sonnet ? "claude-sonnet-5-5-medium" : "gemini-4-hydrogen-medium") : nil
         model.externalChats.append(Coding.ExternalChat(provider: p, chat: session, messages: msgs, queue: [], thread: id, modelId: modelId))
         model.activeExternalId = session.id
         model.saveCodex()
@@ -6662,7 +6778,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         let baseModel = model.externalChats[idx].modelId ?? AgyCLI.model
         if model.externalChats[idx].modelId == nil { model.externalChats[idx].modelId = baseModel; model.saveCodex() }
-        let useNeon = baseModel.hasPrefix("gemini-helium") && hasNeonPrefix(combinedText)
+        let useNeon = (baseModel.hasPrefix("gemini-4-hydrogen") || baseModel.hasPrefix("gemini-hydrogen")) && hasNeonPrefix(combinedText)
         let chosenModel = useNeon ? "gemini-4-neon-high" : baseModel
         var arguments = ["--model", chosenModel, "--dangerously-skip-permissions", "--output-format", "stream-json"]
         if let thread = model.externalChats[idx].thread { arguments += ["--conversation", thread] }
