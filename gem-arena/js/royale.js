@@ -345,7 +345,7 @@ function brBuildFog() {
   });
   const veilMesh = new THREE.Mesh(veilGeo, veilMat);
   veilMesh.rotation.x = -Math.PI / 2;
-  veilMesh.position.y = 0.14;
+  veilMesh.position.y = 0.46;
   veilMesh.renderOrder = 19;
   g.add(veilMesh);
 
@@ -362,7 +362,7 @@ function brUpdateFog() {
   if (!BR.on || !BR.fogGroup) return;
   const prof = brVisProfile();
   const pos = BR.visMesh.geometry.attributes.position.array;
-  const ox = P.x, oz = P.z, y = 0.13;
+  const ox = P.x, oz = P.z, y = 0.45;
   pos[0] = ox; pos[1] = y; pos[2] = oz;
   for (let i = 0; i <= BR_RAYS; i++) {
     const a = P.face - Math.PI + (i / BR_RAYS) * Math.PI * 2;
@@ -386,13 +386,13 @@ function brUpdateFog() {
   const h = BR_HERO[G.cls] || BR_HERO.sword;
   const atkR = Math.min(prof.range, h.atkRange * brRangeMult());
   const atkArc = Math.min(prof.arc * 0.92, G.cls === 'bow' ? 0.36 : 0.92);
-  atkPos[0] = ox; atkPos[1] = 0.15; atkPos[2] = oz;
+  atkPos[0] = ox; atkPos[1] = 0.47; atkPos[2] = oz;
   for (let i = 0; i <= 36; i++) {
     const a = P.face - atkArc + (i / 36) * atkArc * 2;
     const d = brRayDist(ox, oz, Math.sin(a), Math.cos(a), atkR);
     const idx = (i + 1) * 3;
     atkPos[idx] = ox + Math.sin(a) * d;
-    atkPos[idx + 1] = 0.15;
+    atkPos[idx + 1] = 0.47;
     atkPos[idx + 2] = oz + Math.cos(a) * d;
   }
   BR.atkMesh.geometry.attributes.position.needsUpdate = true;
@@ -519,7 +519,7 @@ function brEmitRipple(x, z, combat = false, maxR = 4.5, col = null) {
   });
   const mesh = new THREE.Mesh(brRipGeo, mat);
   mesh.rotation.x = -Math.PI / 2;
-  mesh.position.set(x, 0.24, z);
+  mesh.position.set(x, 0.50, z);
   mesh.renderOrder = 24;
   scene.add(mesh);
   BR.ripples.push({ x, z, r0: 0.35, r1: maxR, t: 0, life: combat ? 0.85 : 0.65, mesh, mat, combat, col: color });
