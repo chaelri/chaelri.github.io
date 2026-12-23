@@ -160,7 +160,7 @@ function brEnd(won){
   setTimeout(()=>{if(!BR.on||G.runId!==run)return;const h=BR_HERO[G.cls];
     const nth=['1st','2nd','3rd'][BR.place-1]||BR.place+'th',why=won?`${h.name} takes the crown`:BR.lastBy?`beaten by ${BR.lastBy.isPest?'a monster':BR.lastBy.isGuardian?'a guardian':BR.lastBy.name}`:'the zone took you';
     $('over').classList.toggle('won',won);
-    $('over').querySelector('h2').innerHTML=`<span class="brCrest"><i></i><span>${nth} of ${BR.total}</span><i></i></span>`+(won?'<b>victory</b>':'<span>you <b>fell</b></span>');
+    $('over').querySelector('h2').innerHTML=`<span class="brCrest"><i></i><span>${nth} of ${BR.total}</span><i></i></span>`+(won?'<b>victory</b>':'<b>defeat</b>');
     /* one big line (the headline above), one line that says why, one small line of numbers */
     $('overT').innerHTML=`<p class="brSub">${why}</p><p class="brMeta">${BR.kills} ${BR.kills===1?'kill':'kills'} · ${fmt(G.time)}${gain?` · <span class="osh">${shardsHTML(gain)} shards</span>`:''}</p>`;
     if(MP.on)duoResults(won,gain);finClear();$('over').style.display='grid'},won?2900:2100)}
@@ -219,7 +219,7 @@ function brClean(){
   Object.assign(BR,{shots:[],teles:[],loot:[],pops:[],bots:[],feed:[]});$('brFeed').innerHTML='';$('brWarn').classList.remove('on')}
 function royaleSet(on){ // off: put the arena back exactly as the menus and the other modes expect it
   if(on||!BR.on)return;BR.on=false;duoOff();brClean();brMapShow(false);document.body.classList.remove('royale');ARENA=ARENA0;P.inv=0;G.noAttack=false;
-  const l=$('stats').querySelectorAll('small');l[0].textContent='wave';l[2].textContent='time';$('stats').classList.remove('brHot');$('over').classList.remove('won');$('over').querySelector('h2').innerHTML='you <b>fell</b>'}
+  const l=$('stats').querySelectorAll('small');l[0].textContent='wave';l[2].textContent='time';$('stats').classList.remove('brHot');$('over').classList.remove('won');$('over').querySelector('h2').innerHTML='<b>defeat</b>'}
 function royaleBegin(){
   brClean();document.body.classList.add('royale');ARENA=BR_ARENA;brMapShow(true);
   for(const e of enemies)scene.remove(e.g);enemies.length=0;for(const r of rocks)scene.remove(r.g);rocks.length=0;
