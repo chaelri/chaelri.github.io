@@ -58,7 +58,7 @@ function brSpawnBot(cls,n,x,z,name=BR_HERO[cls].name+' '+n){
 const brMind=()=>({foe:null,foeT:0,lx:0,lz:0,react:0,think:rnd(0,.2),goal:null,goalT:0,path:null,pathT:0,px:0,pz:0,side:Math.random()<.5?1:-1,sideT:0,heard:null,stuck:0,sx:0,sz:0,look:rnd(0,6),dashChk:0});
 
 /* balance, tuned on simulated matches: me = your basic hits, skills and ultimate on rivals, cap = the biggest single hit of each, duel = rivals on each other, in = rivals on you, calm = seconds of looting before rivals hunt */
-const BR_T={me:{sword:[.33,1.15,.08],bow:[.17,.175,.37],support:[.7,1.1,.7],veya:[.36,.48,.55],rook:[.38,.48,.55]},cap:[28,60,80],duel:.2,calm:30};
+const BR_T={me:{sword:[.33,1.15,.08],bow:[.17,.175,.37],support:[.7,1.1,.7],veya:[.32,.44,.48],rook:[.34,.44,.48]},cap:[28,60,80],duel:.2,calm:30};
 
 /* ---- telegraphs: the danger area on the floor, same red as the other monsters' warnings ---- */
 const brTeleG=new Map(),brTeleGeo=arc=>{const k=arc.toFixed(2);if(!brTeleG.has(k)){const g=new THREE.CircleGeometry(1,40,-arc,arc*2);g.rotateX(-Math.PI/2);g.rotateY(-Math.PI/2);brTeleG.set(k,g)}return brTeleG.get(k)};

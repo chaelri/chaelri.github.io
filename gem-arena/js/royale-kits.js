@@ -5,10 +5,10 @@
      Kael  E whirl 1.2 s     R cleave + magma lane        F inferno rush: one target, eight passes, one thrust
      Wren  E piercing shot   R thorn vine, roots 2.4 s    F deadeye: 1.75 s draw, one huge arrow
      Sol   E rally flag 9 s  R vortex: pull, stun, mark   F healing standard */
-const BR_DMG={sword:{basic:[13,13,21],whirl:7,rock:12,lane:2,pass:5,stab:28.6},bow:{basic:5,crit:12,snipe:50,snare:26,ult:80},support:{basic:11,pull:41},veya:{basic:9,bloom:6,venom:4,seed:22,ultBloom:9},rook:{basic:9,chain:6,wire:7,rail:24,cage:9}};
-const BR_CDS={sword:{b:.6,E:()=>ACD.whirl(1),R:()=>ACD.cleave(1)},bow:{b:.8,E:()=>ACD.snipe(1),R:()=>ACD.snare()},support:{b:.6,E:()=>SOL_RALLY.duration,R:()=>SOL_AEGIS.cd},veya:{b:.62,E:()=>VY_CFG.briarCD,R:()=>VY_CFG.seedCD},rook:{b:.52,E:()=>RK_CFG.tripCD,R:()=>RK_CFG.railCD}};
+const BR_DMG={sword:{basic:[13,13,21],whirl:7,rock:12,lane:2,pass:5,stab:28.6},bow:{basic:5,crit:12,snipe:50,snare:26,ult:80},support:{basic:11,pull:41},veya:{basic:5,bloom:3.5,venom:2.2,seed:12,ultBloom:5.5},rook:{basic:5.5,chain:3.5,wire:4,rail:14,cage:5.5}};
+const BR_CDS={sword:{b:.6,E:()=>ACD.whirl(1),R:()=>ACD.cleave(1)},bow:{b:.8,E:()=>ACD.snipe(1),R:()=>ACD.snare()},support:{b:.6,E:()=>SOL_RALLY.duration,R:()=>SOL_AEGIS.cd},veya:{b:.68,E:()=>VY_CFG.briarCD,R:()=>VY_CFG.seedCD},rook:{b:.60,E:()=>RK_CFG.tripCD,R:()=>RK_CFG.railCD}};
 /* [seconds, when it lands] */
-const BR_ACT={swing:[.4,.17],whirl:[1.2,0],cleave:[.95,0],shot:[.62,.4],snipe:[.55,.25],snare:[.45,.05],sweep:[.46,.19],pull:[.68,.28],rally:[1.08,.52],spit:[.42,.16],briar:[.48,.22],seed:[.48,.22],zap:[.36,.14],tripwire:[.44,.18],railrush:[.36,.06],ultsword:[99,0],ultbow:[2.5,1.75],ultsupport:[1.65,1.04],ultveya:[1.45,.72],ultrook:[1.35,.68]};
+const BR_ACT={swing:[.4,.17],whirl:[1.2,0],cleave:[.95,0],shot:[.62,.4],snipe:[.55,.25],snare:[.45,.05],sweep:[.46,.19],pull:[.68,.28],rally:[1.08,.52],spit:[.44,.16],briar:[.48,.22],seed:[.48,.22],zap:[.40,.14],tripwire:[.44,.18],railrush:[.36,.06],ultsword:[99,0],ultbow:[2.5,1.75],ultsupport:[1.65,1.04],ultveya:[1.85,.82],ultrook:[1.75,.76]};
 const BRK={vines:[],vorts:[],marks:[],flags:[],lanes:[],blooms:[],spits:[],wires:[],cages:[],venoms:[]};
 const brDmg=(b,n)=>n*BR_LOOT.power.v[b.gear.power]*(b.rally>0?SOL_RALLY.damage:1)*(b.cls==='rook'&&b.staticN>0?1+b.staticN*RK_CFG.staticDmg:1);
 
@@ -45,8 +45,8 @@ function brActTick(b,dt){
     const d=a.dash,u=clamp((a.t-a.at)/.24);
     if(a.t>=a.at){
       if(!b.net){b.x=d.a.x+(d.b.x-d.a.x)*u;b.z=d.a.z+(d.b.z-d.a.z)*u}
-      for(const f of brPrey(b)){if(d.hit.has(f)||Math.hypot(f.x-b.x,f.z-b.z)>1.4+(f.isMe?.35:f.T.r))continue;d.hit.add(f);brStrike(b,f,brDmg(b,D.rail),d.a.x,d.a.z,'water');if(b.shown)rkZap(b,f,true);b.staticN=Math.min(RK_CFG.staticMax,(b.staticN||0)+1);b.staticT=RK_CFG.staticDur}
-      if(!a.hit&&u>=1){a.hit=true;brAddWire(b,d.a,d.b,3.0);if(b.shown)sfx('spark')}
+      for(const f of brPrey(b)){if(d.hit.has(f)||Math.hypot(f.x-b.x,f.z-b.z)>1.4+(f.isMe?.35:f.T.r))continue;d.hit.add(f);const combo=f.brCond&&f.brCond.by===b&&f.brCond.until>G.time;brStrike(b,f,brDmg(b,D.rail*(combo?2.0:1)),d.a.x,d.a.z,'water');if(b.shown)rkZap(b,f,combo);if(combo){f.brCond=null;if(brUp(f)&&!b.isPeer)brStunned(f,.65);if(brNear(f.x,f.z)){rkSkyBolt(f.x,f.z,true);sfx('slam')}b.staticN=Math.min(RK_CFG.staticMax,(b.staticN||0)+2)}else{f.brCond={by:b,until:G.time+RK_CFG.condDur};b.staticN=Math.min(RK_CFG.staticMax,(b.staticN||0)+1)}b.staticT=RK_CFG.staticDur}
+      if(!a.hit&&u>=1){a.hit=true;brAddWire(b,d.a,d.b,2.4);if(b.shown)sfx('spark')}
     }
   }
   else if(a.k==='ult'&&b.sword){brRush(b,a,dt);return}
@@ -59,14 +59,14 @@ function brActTick(b,dt){
     else if(a.k==='pull')brVortex(b);
     else if(a.k==='rally'){b.rally=SOL_RALLY.duration;brFlag(solGround.flag,b,.55,SOL_RALLY.duration);if(b.shown){solPulse(b.x,b.z,SOL_RALLY.color);ringFx(b.x,b.z,SOL_RALLY.color,.22,2.5,.55,.84);sfx('slam')}}
     else if(a.k==='spit'){brSpit(b,a.f)}
-    else if(a.k==='briar'){brAddBloom(b,a.f.x,a.f.z,3.5,4.5,false);if(b.shown)sfx('root')}
+    else if(a.k==='briar'){brAddBloom(b,a.f.x,a.f.z,3.0,4.2,false);if(b.shown)sfx('root')}
     else if(a.k==='seed'){brSeedBurst(b,a.f)}
     else if(a.k==='zap'){brZapChain(b,a.f)}
-    else if(a.k==='tripwire'){const dx=Math.sin(a.face),dz=Math.cos(a.face);brAddWire(b,{x:clamp(a.f.x-4.2*dz,-BR_ARENA+1,BR_ARENA-1),z:clamp(a.f.z+4.2*dx,-BR_ARENA+1,BR_ARENA-1)},{x:clamp(a.f.x+4.2*dz,-BR_ARENA+1,BR_ARENA-1),z:clamp(a.f.z-4.2*dx,-BR_ARENA+1,BR_ARENA-1)},4.2);if(b.shown)sfx('spark')}
+    else if(a.k==='tripwire'){const dx=Math.sin(a.face),dz=Math.cos(a.face);brAddWire(b,{x:clamp(a.f.x-4.0*dz,-BR_ARENA+1,BR_ARENA-1),z:clamp(a.f.z+4.0*dx,-BR_ARENA+1,BR_ARENA-1)},{x:clamp(a.f.x+4.0*dz,-BR_ARENA+1,BR_ARENA-1),z:clamp(a.f.z-4.0*dx,-BR_ARENA+1,BR_ARENA-1)},4.0);if(b.shown)sfx('spark')}
     else if(a.k==='ult'){
       if(b.cls==='support'){brMend(b,SOL_HEAL.initial);b.guard=Math.max(b.guard,Math.round(b.max*SOL_HEAL.shield));b.healT=SOL_HEAL.duration;b.healN=1;brFlag(solSky.flag,b,2.75,SOL_HEAL.duration);if(b.shown){ringFx(b.x,b.z,SOL_HEAL.color,.28,2.5,.6,.82);sfx('heal')}}
-      else if(b.cls==='veya'){b.garden=VY_CFG.gardenDur;const cx=(b.x+a.f.x)/2,cz=(b.z+a.f.z)/2;for(let j=0;j<3;j++){const ang=a.face+j*Math.PI*2/3;brAddBloom(b,cx+3.1*Math.sin(ang),cz+3.1*Math.cos(ang),4.0,VY_CFG.gardenDur,true)}if(b.shown){ringFx(b.x,b.z,0x92fba5,.4,6,.55,.9);shake=Math.max(shake,.3);sfx('slam')}}
-      else if(b.cls==='rook'){b.staticN=RK_CFG.staticMax;b.staticT=RK_CFG.staticDur;const g=rkCageGroup();g.position.set(b.x,0,b.z);BRK.cages.push({b,g,t:0,dur:RK_CFG.cageDur,tick:0});if(b.shown){ringFx(b.x,b.z,0x94faff,.4,RK_CFG.cageR,.4,.9);shake=Math.max(shake,.32);sfx('nova')}}
+      else if(b.cls==='veya'){b.garden=VY_CFG.gardenDur;const cx=(b.x+a.f.x)/2,cz=(b.z+a.f.z)/2;for(let j=0;j<3;j++){const ang=a.face+j*Math.PI*2/3,bx=clamp(cx+3.4*Math.sin(ang),-BR_ARENA+1.6,BR_ARENA-1.6),bz=clamp(cz+3.4*Math.cos(ang),-BR_ARENA+1.6,BR_ARENA-1.6);if(brNear(b.x,b.z))vyVineLance(b.x,b.z,bx,bz,()=>brAddBloom(b,bx,bz,3.5,VY_CFG.gardenDur,true));else brAddBloom(b,bx,bz,3.5,VY_CFG.gardenDur,true)}if(b.shown){ringFx(b.x,b.z,0x92fba5,.4,7,.55,.92);shake=Math.max(shake,.36);sfx('slam');sfx('nova')}}
+      else if(b.cls==='rook'){b.staticN=RK_CFG.staticMax;b.staticT=RK_CFG.staticDur;const g=rkCageGroup();g.position.set(b.x,0,b.z);BRK.cages.push({b,g,t:0,dur:RK_CFG.cageDur,tick:.24});if(b.shown){ringFx(b.x,b.z,0x94faff,.4,RK_CFG.cageR*1.2,.45,.92);shake=Math.max(shake,.36);sfx('slam');sfx('nova')}}
       else{brShoot(b,{ang:a.face,speed:40,size:4.6,dmg:brDmg(b,D.ult),far:40,pierce:true,glow:true});if(b.shown){ringFx(b.x,b.z,0xffdb7b,.4,3,.4,.9);shake=Math.max(shake,.35);sfx('slam')}}}
     brNoise(b,b.x,b.z,16)}
   else if(a.k==='ult'&&b.cls==='bow'){b.face=a.face;if(b.shown&&!a.hit&&Math.random()<.5)trail(b.x+sn*.8+rnd(-.5,.5),1.1+rnd(-.4,.4),b.z+cs*.8+rnd(-.5,.5),'gold',.4,.8)}
@@ -127,42 +127,42 @@ function brTickKits(dt){
   }
   BRK.spits=BRK.spits.filter(s=>!s.dead);
   for(const bl of BRK.blooms){
-    bl.t+=dt;const sc=Math.max(.001,Math.min(1,bl.t*5,(bl.dur-bl.t)*4));bl.g.scale.setScalar(sc);bl.bud.rotation.y=bl.t*1.8;bl.bud.position.y=.24+.14*Math.sin(bl.t*5);bl.g.visible=brNear(bl.x,bl.z);
-    bl.tick-=dt;if(bl.tick<=0&&bl.t<bl.dur-.1){bl.tick+=.65;if(bl.g.visible)ringFx(bl.x,bl.z,0x92fba5,.3,bl.r,.5,.7);
-      brArea(bl.b,bl.x,bl.z,bl.r,brDmg(bl.b,bl.ult?BR_DMG.veya.ultBloom:BR_DMG.veya.bloom),{el:'nature',then:f=>{brVenomOn(bl.b,f,1);if(!bl.rooted.has(f)&&bl.t<.85){bl.rooted.add(f);brStunned(f,1.4)}}})}
+    bl.t+=dt;const ok=clamp(bl.t/.28),sp=ok<1?1+2.2*Math.pow(ok-1,3)+1.2*Math.pow(ok-1,2):1,sc=Math.max(.001,Math.min(sp,(bl.dur-bl.t)*4));bl.g.scale.setScalar(sc);bl.bud.rotation.y=bl.t*(bl.ult?2.3:1.7);bl.bud.position.y=.24+.14*Math.sin(bl.t*5);if(bl.rm2)bl.rm2.rotation.z=-bl.t*1.6;bl.g.visible=brNear(bl.x,bl.z);
+    bl.tick-=dt;if(bl.tick<=0&&bl.t<bl.dur-.1){bl.tick+=.75;if(bl.g.visible)ringFx(bl.x,bl.z,bl.ult?0xff7ac0:0x92fba5,.3,bl.r,.5,.7);
+      brArea(bl.b,bl.x,bl.z,bl.r,brDmg(bl.b,bl.ult?BR_DMG.veya.ultBloom:BR_DMG.veya.bloom),{el:'nature',then:f=>{brVenomOn(bl.b,f,1);if(!bl.rooted.has(f)&&bl.t<.85){bl.rooted.add(f);brStunned(f,1.1)}}})}
     if(bl.t>=bl.dur){vyDispose(bl.g);bl.dead=1}
   }
   BRK.blooms=BRK.blooms.filter(bl=>!bl.dead);
   for(const v of BRK.venoms){
     if(!brUp(v.f)){v.dead=1;continue}
     v.left-=dt;v.tick-=dt*(v.b.garden>0?2:1);
-    if(v.tick<=0){v.tick+=.55;brStrike(v.b,v.f,brDmg(v.b,BR_DMG.veya.venom*v.n),v.f.x,v.f.z,'nature');if(brNear(v.f.x,v.f.z))trail(v.f.x,1.1,v.f.z,'nature',.3,1.3);
-      if(v.n>=3&&brUp(v.b)&&v.b.hp<v.b.max)brMend(v.b,.02)}
+    if(v.tick<=0){v.tick+=.65;brStrike(v.b,v.f,brDmg(v.b,BR_DMG.veya.venom*v.n),v.f.x,v.f.z,'nature');if(brNear(v.f.x,v.f.z))trail(v.f.x,1.1,v.f.z,'nature',.3,1.2);
+      if(v.n>=3&&brUp(v.b)&&v.b.hp<v.b.max)brMend(v.b,.015)}
     if(v.left<=0)v.dead=1;
   }
   BRK.venoms=BRK.venoms.filter(v=>!v.dead);
   /* Rook rival/peer tripwires & rotating Overclock cages */
   for(const w of BRK.wires){
     w.t+=dt;w.g.scale.y=Math.max(.001,Math.min(1,w.t*8,(w.dur-w.t)*6));w.g.visible=brNear((w.p1.x+w.p2.x)/2,(w.p1.z+w.p2.z)/2);
-    w.tick-=dt;if(w.tick<=0&&w.t<w.dur-.1){w.tick+=.34;const dx=w.p2.x-w.p1.x,dz=w.p2.z-w.p1.z,len=dx*dx+dz*dz||1;
+    w.tick-=dt;if(w.tick<=0&&w.t<w.dur-.1){w.tick+=.48;const dx=w.p2.x-w.p1.x,dz=w.p2.z-w.p1.z,len=dx*dx+dz*dz||1;
       for(const f of brPrey(w.own)){const u=clamp(((f.x-w.p1.x)*dx+(f.z-w.p1.z)*dz)/len),px=w.p1.x+dx*u,pz=w.p1.z+dz*u;
-        if(Math.hypot(f.x-px,f.z-pz)<1+(f.isMe?.35:f.T.r)&&brClear(px,pz,f.x,f.z)){brStrike(w.own,f,brDmg(w.own,BR_DMG.rook.wire),px,pz,'water');if(brUp(f)&&!w.own.isPeer)brStunned(f,.4);if(w.g.visible)rkZap({x:px,z:pz},f)}}}
+        if(Math.hypot(f.x-px,f.z-pz)<1+(f.isMe?.35:f.T.r)&&brClear(px,pz,f.x,f.z)){f.brCond={by:w.own,until:G.time+RK_CFG.condDur};brStrike(w.own,f,brDmg(w.own,BR_DMG.rook.wire),px,pz,'water');if(brUp(f)&&!w.own.isPeer)brStunned(f,.35);if(w.g.visible)rkZap({x:px,z:pz},f)}}}
     if(w.t>=w.dur){rkDispose(w.g);w.dead=1}
   }
   BRK.wires=BRK.wires.filter(w=>!w.dead);
   for(const c of BRK.cages){
     c.t+=dt;if(!brUp(c.b)){rkDispose(c.g);c.dead=1;continue}
-    const r=Math.max(.01,Math.min(1,c.t*3,(c.dur-c.t)*3)*RK_CFG.cageR);c.g.position.set(c.b.x,0,c.b.z);c.g.rotation.y=c.t*2.1;c.g.scale.set(r,1,r);c.g.visible=brNear(c.b.x,c.b.z);
-    c.tick-=dt;if(c.tick<=0&&c.t<c.dur-.1){c.tick+=.2;
-      brArea(c.b,c.b.x,c.b.z,r,brDmg(c.b,BR_DMG.rook.cage),{el:'water',then:f=>{if(c.g.visible&&Math.random()<.28)rkZap(c.b,f,true)}})}
+    const vis=brNear(c.b.x,c.b.z),r=rkAnimateCage(c.g,c.t,c.dur,c.b.x,c.b.z,RK_CFG.cageR,vis);c.g.visible=vis;
+    c.tick-=dt;if(c.tick<=0&&c.t>=.24&&c.t<c.dur-.1){c.tick+=.34;
+      brArea(c.b,c.b.x,c.b.z,r,brDmg(c.b,BR_DMG.rook.cage),{el:'water',then:f=>{const od=f.brCond&&f.brCond.by===c.b&&f.brCond.until>G.time;if(od){brStrike(c.b,f,brDmg(c.b,BR_DMG.rook.cage*.55),c.b.x,c.b.z,'water');if(vis)rkSkyBolt(f.x,f.z,true)}else if(vis&&Math.random()<.28)rkZap(c.b,f,true)}})}
     if(c.t>=c.dur){rkDispose(c.g);c.dead=1}
   }
   BRK.cages=BRK.cages.filter(c=>!c.dead)}
-function brVenomOn(b,f,n=1){const q=BRK.venoms.find(v=>v.b===b&&v.f===f);if(q){q.left=4;q.n=Math.min(3,q.n+n)}else BRK.venoms.push({b,f,n:Math.min(3,n),left:4,tick:.55})}
+function brVenomOn(b,f,n=1){const q=BRK.venoms.find(v=>v.b===b&&v.f===f);if(q){q.left=4;q.n=Math.min(3,q.n+n)}else BRK.venoms.push({b,f,n:Math.min(3,n),left:4,tick:.65})}
 function brSpit(b,f){const A=vyAssets(),g=new THREE.Group();g.position.set(b.x,1.3,b.z);vyPart(g,A.shard,A.jade,0,0,0,.22,.40,.22,0,.04);vyPart(g,A.shard,A.berry,0,.2,0,.13,.18,.13,0,.03);scene.add(g);BRK.spits.push({b,f,g,sx:b.x,sz:b.z,tx:f.x,tz:f.z,t:0});if(b.shown)sfx('bow')}
-function brAddBloom(b,x,z,r,dur,ult){const cx=clamp(x,-BR_ARENA+1.4,BR_ARENA-1.4),cz=clamp(z,-BR_ARENA+1.4,BR_ARENA-1.4),bl=vyBloomGroup(cx,cz,r);BRK.blooms.push({...bl,b,x:cx,z:cz,r,t:0,dur,tick:0,ult,rooted:new Set()});if(brNear(cx,cz))ringFx(cx,cz,0x92fba5,.25,r,.45,.85)}
-function brSeedBurst(b,f){const ms=BRK.venoms.filter(v=>v.b===b&&brUp(v.f));if(ms.length){for(const v of ms){if(brNear(v.f.x,v.f.z))ringFx(v.f.x,v.f.z,0xff65a6,.15,3.2,.45,.9);brArea(b,v.f.x,v.f.z,3.2,brDmg(b,BR_DMG.veya.seed+5*v.n),{el:'nature',then:q=>brVenomOn(b,q,2)})}}else{if(brNear(f.x,f.z))ringFx(f.x,f.z,0xff65a6,.15,3,.45,.85);brArea(b,f.x,f.z,3,brDmg(b,BR_DMG.veya.seed),{el:'nature',then:q=>brVenomOn(b,q,2)})}if(b.shown)sfx('nova')}
-function brZapChain(b,f){const surge=(b.staticN||0)>=RK_CFG.staticMax;if(surge){b.staticN=0;b.staticT=0}const seen=new Set();let from=b,cur=f;while(cur&&seen.size<3){seen.add(cur);if(b.shown)rkZap(from,cur,surge);brStrike(b,cur,brDmg(b,(seen.size===1?BR_DMG.rook.basic:BR_DMG.rook.chain)*(surge?1.6:1)),from.x,from.z,'water');if(surge&&brUp(cur)&&!b.isPeer)brStunned(cur,.45);from=cur;cur=brPrey(b).filter(o=>!seen.has(o)&&Math.hypot(o.x-from.x,o.z-from.z)<RK_CFG.chainR).sort((u,v)=>Math.hypot(u.x-from.x,u.z-from.z)-Math.hypot(v.x-from.x,v.z-from.z))[0]||null}if(surge){if(b.shown){ringFx(f.x,f.z,0xffcf54,.25,2.4,.35,.9);sfx('nova')}}else{b.staticN=Math.min(RK_CFG.staticMax,(b.staticN||0)+1);b.staticT=RK_CFG.staticDur;if(b.shown)sfx('spark')}}
+function brAddBloom(b,x,z,r,dur,ult){const cx=clamp(x,-BR_ARENA+1.4,BR_ARENA-1.4),cz=clamp(z,-BR_ARENA+1.4,BR_ARENA-1.4),bl=vyBloomGroup(cx,cz,r,ult);BRK.blooms.push({...bl,b,x:cx,z:cz,r,t:0,dur,tick:0,ult,rooted:new Set()});if(brNear(cx,cz)){if(ult)vyPillarBurst(cx,cz,r);else ringFx(cx,cz,0x92fba5,.25,r,.45,.85)}}
+function brSeedBurst(b,f){const ms=BRK.venoms.filter(v=>v.b===b&&brUp(v.f));if(ms.length){for(const v of ms){const inB=BRK.blooms.some(bl=>bl.b===b&&Math.hypot(v.f.x-bl.x,v.f.z-bl.z)<bl.r+1);const d=(BR_DMG.veya.seed+7*v.n)*(inB?1.75:1);if(brNear(v.f.x,v.f.z))ringFx(v.f.x,v.f.z,0xff65a6,.15,3.2,.45,.92);brArea(b,v.f.x,v.f.z,3.2,brDmg(b,d),{el:'nature',then:q=>brVenomOn(b,q,1)})}}else{if(brNear(f.x,f.z))ringFx(f.x,f.z,0xff65a6,.15,2.6,.4,.8);brArea(b,f.x,f.z,2.6,brDmg(b,BR_DMG.veya.seed*.8),{el:'nature',then:q=>brVenomOn(b,q,1)})}if(b.shown)sfx('nova')}
+function brZapChain(b,f){const surge=(b.staticN||0)>=RK_CFG.staticMax;if(surge){b.staticN=0;b.staticT=0}const seen=new Set();let from=b,cur=f;while(cur&&seen.size<3){seen.add(cur);if(b.shown)rkZap(from,cur,surge);brStrike(b,cur,brDmg(b,(seen.size===1?BR_DMG.rook.basic:BR_DMG.rook.chain)*(surge?1.5:1)),from.x,from.z,'water');if(surge&&brUp(cur)&&!b.isPeer)brStunned(cur,.38);from=cur;cur=brPrey(b).filter(o=>!seen.has(o)&&Math.hypot(o.x-from.x,o.z-from.z)<RK_CFG.chainR).sort((u,v)=>Math.hypot(u.x-from.x,u.z-from.z)-Math.hypot(v.x-from.x,v.z-from.z))[0]||null}if(surge){if(b.shown){ringFx(f.x,f.z,0xffcf54,.25,2.4,.35,.9);sfx('nova')}}else{b.staticN=Math.min(RK_CFG.staticMax,(b.staticN||0)+1);b.staticT=RK_CFG.staticDur;if(b.shown)sfx('spark')}}
 function brAddWire(own,p1,p2,dur){const g=rkWireGroup(p1,p2);BRK.wires.push({own,g,p1,p2,t:0,dur,tick:0})}
 function brMarkOn(b,f){const k=f.brMark={by:b,until:G.time+SOL_AEGIS.markDur},mesh=new THREE.Mesh(solMarkGeo,new THREE.MeshBasicMaterial({color:SOL_AEGIS.gold,toneMapped:false}));addHull(mesh,.09,OL_BLACK,1,true);scene.add(mesh);BRK.marks.push({f,k,mesh})}
 const brMagmaDrop=l=>{l.rocks.forEach(r=>{r.traverse(o=>{if(o!==r&&o.geometry&&!HG.has(r.geometry))o.geometry.dispose()});scene.remove(r)});l.mat.dispose()};
