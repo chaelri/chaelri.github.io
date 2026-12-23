@@ -66,7 +66,11 @@ function swapTick(t){ /* t = seconds since the switch */
   hero.g.scale.setScalar(Math.max(.01,back));
   if(t>=.34){hero.g.scale.setScalar(1);swapClear()}
 }
+let teamKey='';
 function teamRender(){
+  /* runs every frame: touch the page only when something on it changed */
+  const key=[TEAM.enabled,G.title,G.demo,TEAM.active,solLocked(),SOL.rally>0,SOL.aegisCD>0,SOL.heal>0,P.charge<1,...Object.values(TEAM.members).flatMap(m=>[m.hp,m.max,m.guard])].join();
+  if(key===teamKey)return;teamKey=key;
   teamEl.style.display=!TEAM.enabled||G.title||G.demo?'none':'flex';
   skillEl.style.display='none';
   $('nova').style.display='';

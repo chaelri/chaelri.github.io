@@ -30,7 +30,7 @@ function brFuse(out,key,keep=()=>false){
   mesh.customDepthMaterial=new THREE.ShaderMaterial({uniforms:{uM},vertexShader:FUSE_POS,fragmentShader:'#include <packing>\nvoid main(){gl_FragColor=packDepthToRGBA(gl_FragCoord.z);}',side:THREE.DoubleSide});
   const holder=new THREE.Group();holder.add(mesh);
   if(G.hull){const h=new THREE.Mesh(G.hull,new THREE.ShaderMaterial({uniforms:{uM,uC:{value:out.ink=new THREE.Color(0x0a0a12)}},vertexShader:FUSE_POS,fragmentShader:'uniform vec3 uC;void main(){gl_FragColor=vec4(uC,1.);}',side:THREE.BackSide,depthWrite:false,stencilWrite:true,stencilRef:1,stencilFunc:THREE.NotEqualStencilFunc}));h.renderOrder=3;holder.add(h)}
-  for(const o of parts){o.layers.disableAll();if(o.userData.hull)o.userData.hull.layers.disableAll();o.castShadow=false}
+  for(const o of parts){o.layers.disableAll();if(o.userData.hull){const h=o.userData.hull;h.layers.disableAll();h.matrixAutoUpdate=h.matrixWorldAutoUpdate=false}/* never drawn again: no need to place ~70 outlines per rival every frame */o.castShadow=false}
   const zero=new THREE.Matrix4().makeScale(0,0,0);
   const sync=()=>{for(let i=0;i<bones.length;i++)uM.value[i].copy(shownIn(bones[i])?bones[i].matrixWorld:zero)};
   return{mesh,holder,geo:G.body,uM,sync,parts}}

@@ -75,7 +75,7 @@ function starCamEnd(){FLASH.value=0;cinBars(0);if(camera.fov!==30){camera.fov=30
 let wrenCameraActive=false;
 const MENU_CAM=new URLSearchParams(location.search).get('menuCam')||'A';
 function camStep(dt){
-  document.body.classList.toggle('moss-reveal',!!(G.bossIntro?.lair&&!G.title&&P.alive));
+  {const on=!!(G.bossIntro?.lair&&!G.title&&P.alive);if(on!==camStep.moss){camStep.moss=on;document.body.classList.toggle('moss-reveal',on)}}
   if(CTS.on){cutCam(dt);return}
   if(foeCam(dt))return;
   /* lobby and mode select: the hero stands left of centre, the menu sits on the right */

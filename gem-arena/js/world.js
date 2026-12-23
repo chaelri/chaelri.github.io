@@ -8,12 +8,26 @@ document.getElementById('stage').prepend(renderer.domElement);
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x0b1220);scene.fog=new THREE.Fog(0x0b1220,55,110);
 const camera=new THREE.PerspectiveCamera(30,VW()/VH(),1,300);
 // soft glow on gem highlights, slashes and blasts
-const composer=new EffectComposer(renderer,new THREE.WebGLRenderTarget(VW(),VH(),{type:THREE.HalfFloatType,stencilBuffer:true,samples:APP?2:4})); /* MSAA on desktop (bloom target skipped it = jaggies) */ // stencil: boss outline
+const composer=new EffectComposer(renderer,new THREE.WebGLRenderTarget(VW(),VH(),{type:THREE.HalfFloatType,stencilBuffer:true,resolveDepthBuffer:false,resolveStencilBuffer:false,samples:APP?2:4})); /* MSAA on desktop (bloom target skipped it = jaggies) */ // stencil: boss outline
+/* Compiled shaders stay for good. three.js drops a program when the last material using it is disposed, so every slash, ring and spark that faded out
+   threw its shader away and the next hit compiled it again: a 40-110 ms freeze, about twice a second for the whole match.
+   The first material of each shader source is never disposed (that keeps the source's id), and every program gets one extra user. */
+{const kept=new Set(),d0=THREE.Material.prototype.dispose;let list=null,n=0;
+ THREE.Material.prototype.dispose=function(){if(this.isShaderMaterial){const k=this.vertexShader+'|'+this.fragmentShader;if(!kept.has(k)){kept.add(k);return}}d0.call(this)};
+ const r0=renderer.render;renderer.render=function(sc,cam){r0.call(renderer,sc,cam);const l=renderer.info.programs;if(l!==list){list=l;n=0}for(;n<l.length;n++)l[n].usedTimes++}}
 composer.addPass(new RenderPass(scene,camera));composer.setPixelRatio(PR); /* a custom target stays at 1x until told: that was the blur */
 const bloom=new UnrealBloomPass(new THREE.Vector2(VW(),VH()),.22,.4,.9);{const bs=bloom.setSize.bind(bloom);bloom.setSize=(w,h)=>bs(Math.round(w/2),Math.round(h/2))} /* half-res bloom: same glow, a quarter of the cost */bloom.enabled=!APP;composer.addPass(bloom);
+/* Phone GPUs draw in tiles, and every trip of the smoothed (4x) buffer to memory and back costs more than the drawing itself. Same picture, fewer trips:
+   the scene always goes into one buffer, its depth and stencil are thrown away instead of copied out, and the glow is added by the last pass instead of being blended into the 4x buffer. */
+const SCENE_RT=composer.renderTarget2,GLOW={tGlow:{value:null},uGlow:{value:0}};composer.renderTarget1.samples=0;composer.renderTarget1.depthBuffer=composer.renderTarget1.stencilBuffer=false;
+{const cr=composer.render;composer.render=function(d){composer.readBuffer=SCENE_RT;composer.writeBuffer=composer.renderTarget1;GLOW.uGlow.value=0;cr.call(composer,d)};
+ const gl=renderer.getContext(),blit=gl.blitFramebuffer;gl.blitFramebuffer=function(a,b,c,d,e,f,g,h,mask,fl){if(mask===gl.COLOR_BUFFER_BIT)gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER,[gl.DEPTH_STENCIL_ATTACHMENT]);blit.call(gl,a,b,c,d,e,f,g,h,mask,fl)};
+ const br=bloom.render,q=bloom.fsQuad,qr=q.render;let late=false;q.render=function(r){if(late&&q.material===bloom.blendMaterial){GLOW.tGlow.value=bloom.renderTargetsHorizontal[0].texture;GLOW.uGlow.value=1;return}qr.call(q,r)};
+ bloom.render=function(...a){late=!composer.passes.some(p=>p.enabled&&p!==bloom&&!(p instanceof RenderPass)&&!(p instanceof OutputPass));br.apply(bloom,a)}} /* a cutscene's lens blur has to see the glow, so it is blended in as before then */
 /* the last pass also grades the picture: warm lights, cool shade, a soft dark edge. uGr 0 = off */
-const GRADE={uGr:{value:0}};{const o=new OutputPass();Object.assign(o.material.uniforms,GRADE);let f=o.material.fragmentShader;const i=f.lastIndexOf('}');
-  o.material.fragmentShader=f.slice(0,i).replace('void main','uniform float uGr;\nvoid main')+`if(uGr>0.){vec3 c=clamp(gl_FragColor.rgb,0.,1.);float l=dot(c,vec3(.3,.59,.11));
+const GRADE={uGr:{value:0}};{const o=new OutputPass();o.needsSwap=false;Object.assign(o.material.uniforms,GRADE,GLOW);let f=o.material.fragmentShader;const i=f.lastIndexOf('}');
+  const tex='gl_FragColor = texture2D( tDiffuse, vUv );';if(!f.includes(tex))console.warn('glow: OutputPass changed');
+  o.material.fragmentShader=f.slice(0,i).replace('void main','uniform float uGr,uGlow;uniform sampler2D tGlow;\nvoid main').replace(tex,tex+'if(uGlow>0.){vec4 gw=texture2D(tGlow,vUv);gl_FragColor.rgb+=gw.rgb*gw.a;}')+`if(uGr>0.){vec3 c=clamp(gl_FragColor.rgb,0.,1.);float l=dot(c,vec3(.3,.59,.11));
     c=mix(c,c*c*(3.-2.*c),.3*uGr);c+=uGr*mix(vec3(-.012,.0,.035),vec3(.025,.012,-.012),smoothstep(.12,.7,l));
     vec2 q=(vUv-.5)*vec2(1.,.85);c*=1.-uGr*.24*smoothstep(.34,.76,length(q));gl_FragColor=vec4(c,1.);}}`;composer.addPass(o)}
 const hemi=new THREE.HemisphereLight(0xaab8ff,0x0b1220,1.3);scene.add(hemi);
