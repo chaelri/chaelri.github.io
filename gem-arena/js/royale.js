@@ -191,7 +191,7 @@ function royaleBegin(){
   brFillMap();const l=$('stats').querySelectorAll('small');l[0].textContent='alive';brGearHud();brAutoBtn();royaleHud();brFrame(BR.storm,[])}
 function royaleTick(dt,raw){
   if(!BR.on||G.title)return;
-  if(BR.hold>0){BR.hold-=raw;const c=Math.ceil(BR.hold);if(c!==BR.count){BR.count=c;if(c>0&&c<=3){toast(String(c));sfx('spark')}else if(c<=0){toast('last one <b>standing</b>');sfx('wave')}}}
+  if(BR.hold>0){BR.hold-=raw;const c=Math.ceil(BR.hold);if(c!==BR.count){BR.count=c;if(c>0&&c<=3){toast(`<span class="brCd">${c}</span>`);sfx('spark')}else if(c<=0){toast('last one <b>standing</b>');sfx('wave')}}}
   if(BR.hold>0||BR.over)G.noAttack=true;else if(!BR.live){BR.live=true;G.noAttack=false} /* after that the ultimates own this flag */
   BR.rootT=Math.max(0,BR.rootT-dt);
   /* swinging, shooting or casting gives you away, like it does for them */

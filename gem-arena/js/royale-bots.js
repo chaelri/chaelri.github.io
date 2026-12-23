@@ -45,12 +45,12 @@ function brSpawnBot(cls,n,x,z){
   const face=Math.atan2(-x,-z),b=Object.assign(body,{isBot:true,cls,name:cfg.name+' '+n,cfg,g,body:body.ch.g,bar,fill,shield,tex,ice,rootM,flash:{value:0},type:'bouncer',el:cfg.el,T:{r:.62,size:1.25},
     x,z,vx:0,vz:0,kx:0,kz:0,face,hp:cfg.hp,max:cfg.hp,guard:0,gear:{armor:0,power:0,visor:0,boots:0},ult:0,state:'chase',t:0,
     burn:0,burnTick:0,chill:0,chillN:0,frozen:0,stun:0,root:0,natN:0,stag:0,lift:0,shakeT:0,pop:0,ghostWait:0,
-    act:null,cd:0,skillCD:rnd(3,6),rollCD:rnd(1,3),rollT:0,rally:0,swings:0,hurtT:0,spinY:0,shown:false},brMind());
+    act:null,cd:0,skillCD:rnd(1,2),cdE:rnd(1,3),cdR:rnd(3,6),rollCD:rnd(1,3),rollT:0,rally:0,swings:0,hurtT:0,spinY:0,shown:false},brMind());
   enemies.push(b);BR.bots.push(b);return b}
 const brMind=()=>({foe:null,foeT:0,lx:0,lz:0,react:0,think:rnd(0,.2),goal:null,goalT:0,path:null,pathT:0,px:0,pz:0,side:Math.random()<.5?1:-1,sideT:0,heard:null,stuck:0,sx:0,sz:0,look:rnd(0,6)});
 
 /* balance, tuned on simulated matches: me = your basic hits, skills and ultimate on rivals, cap = the biggest single hit of each, duel = rivals on each other, in = rivals on you, calm = seconds of looting before rivals hunt */
-const BR_T={me:{sword:[.25,.6,.13],bow:[.18,.22,.45],support:[.58,1,.7]},cap:[26,60,90],duel:.24,in:1.05,calm:28};
+const BR_T={me:{sword:[.25,.6,.13],bow:[.18,.22,.45],support:[.58,1,.7]},cap:[26,60,90],duel:.24,in:1.15,calm:28};
 
 /* ---- telegraphs: the danger area on the floor, same red as the other monsters' warnings ---- */
 const brTeleG=new Map(),brTeleGeo=arc=>{const k=arc.toFixed(2);if(!brTeleG.has(k)){const g=new THREE.CircleGeometry(1,40,-arc,arc*2);g.rotateX(-Math.PI/2);g.rotateY(-Math.PI/2);brTeleG.set(k,g)}return brTeleG.get(k)};
@@ -137,11 +137,13 @@ function brSteer(u,x,z,dt){
   return Math.atan2(u.path[0][0]-u.x,u.path[0][1]-u.z)}
 
 /* ---- rival attacks: [seconds, when it lands] ---- */
-const BR_ACT={swing:[.46,.18],whirl:[1.2,.12],cleave:[.78,.5],shot:[.62,.36],snare:[.8,.6],sweep:[.52,.24],pull:[.95,.5],rally:[.7,.4],ult:[1.15,.8]};
+const BR_ACT={swing:[.46,.18],whirl:[1.2,.12],cleave:[.78,.5],shot:[.62,.36],snipe:[.95,.62],snare:[.8,.6],sweep:[.52,.24],pull:[.95,.5],rally:[.7,.4],ult:[1.15,.8]};
+const BR_SKILL={whirl:'whirl',cleave:'cleave',snipe:'piercing shot',snare:'snare',rally:'rally flag',pull:'vortex',ultsword:'gem nova',ultbow:'arrow storm',ultsupport:'healing standard'};
 const brDmg=(b,n)=>Math.round(n*BR_LOOT.power.v[b.gear.power]*(b.rally>0?1.2:1)); /* shared by every rival attack */
 function brAct(b,k,f){
-  const face=Math.atan2(f.x-b.x,f.z-b.z),[len,at]=BR_ACT[k];brOpen(b,len+.5);b.act={k,t:0,len,at,f,face,hit:false,tx:f.x,tz:f.z,tick:0};b.face=face;
+  const face=Math.atan2(f.x-b.x,f.z-b.z),[len,at]=BR_ACT[k];brOpen(b,len+.5);if(b.shown&&k!=='swing'&&k!=='sweep'&&k!=='shot')popNum(b.x,3.4,b.z,BR_SKILL[k==='ult'?'ult'+b.cls:k],'dot',b.cfg.lit);b.act={k,t:0,len,at,f,face,hit:false,tx:f.x,tz:f.z,tick:0};b.face=face;
   if(k==='cleave')brTele(b.x+Math.sin(face)*.3,b.z+Math.cos(face)*.3,face,.62,4.6,at);
+  else if(k==='snipe'){brTele(b.x,b.z,face,.05,brReach(b)+2,at,0x5fe08f)}
   else if(k==='snare'){b.act.tx+=(f.vx||0)*.3;b.act.tz+=(f.vz||0)*.3;brTele(b.act.tx,b.act.tz,0,Math.PI,1.7,at,0x5fe08f)}
   else if(k==='pull'){b.act.tx=b.x+Math.sin(face)*2.2;b.act.tz=b.z+Math.cos(face)*2.2;brTele(b.act.tx,b.act.tz,0,Math.PI,4.8,at,0xb48cff)}
   else if(k==='ult'){b.ult=0;const far=b.cls==='bow';b.act.tx=far?f.x:b.x;b.act.tz=far?f.z:b.z;b.act.r=far?3.8:5;if(b.cls!=='support')brTele(b.act.tx,b.act.tz,0,Math.PI,b.act.r,at);if(b.shown)sfx('sigRed')}
@@ -150,7 +152,7 @@ function brAct(b,k,f){
 function brArea(b,x,z,r,dmg,{face=null,arc=0,el=b.el,then}={}){
   for(const f of [...brFoes(b),...enemies.filter(e=>e.isGuardian&&e.state!=='dead')]){const dx=f.x-x,dz=f.z-z,d=Math.hypot(dx,dz);
     if(d>r+(f.isMe?.35:f.T.r*.6)||face!==null&&d>.9&&angDiff(face,Math.atan2(dx,dz))>arc||!brClear(x,z,f.x,f.z))continue;brStrike(b,f,dmg,x,z,el);if(then&&brUp(f))then(f)}}
-function brStrike(b,f,dmg,x,z,el){b.ult=Math.min(1,b.ult+dmg/260);if(f.isMe)brHurtMe(Math.round(dmg*BR_T.in),b,x,z,el);else brHurt(f,dmg,b)}
+function brStrike(b,f,dmg,x,z,el){b.ult=Math.min(1,b.ult+dmg/220);if(f.isMe)brHurtMe(Math.round(dmg*BR_T.in),b,x,z,el);else brHurt(f,dmg,b)}
 function brActTick(b,dt){
   const a=b.act;a.t+=dt;const p=a.t/a.len,sn=Math.sin(b.face),cs=Math.cos(b.face);
   if(a.k==='whirl'){a.tick-=dt;if(a.t>a.at&&a.tick<=0&&a.t<1.1){a.tick=.24;brArea(b,b.x,b.z,2.7,brDmg(b,7));if(b.shown){ringFx(b.x,b.z,EL.fire.hex,1.2,2.9,.22,.55);if(Math.random()<.5)sfx('swing')}}}
@@ -159,6 +161,7 @@ function brActTick(b,dt){
     else if(a.k==='sweep'){brArea(b,b.x,b.z,2.8,brDmg(b,13),{face:b.face,arc:1.25});brSlash(b,b.swings%2?-1:1,0x9a78dd);if(++b.swings%3===0)brMend(b,.05)}
     else if(a.k==='cleave'){brArea(b,b.x,b.z,4.8,brDmg(b,30),{face:a.face,arc:.68});if(b.shown){for(let i=1;i<4;i++)ringFx(b.x+sn*i*1.3,b.z+cs*i*1.3,EL.fire.hex,.3,1.5,.3,.8);sfx('slam');shake=Math.max(shake,.12)}}
     else if(a.k==='shot')brShoot(b,a.f);
+    else if(a.k==='snipe')brShoot(b,a.f,a.face);
     else if(a.k==='snare'){brArea(b,a.tx,a.tz,1.7,brDmg(b,14),{el:'nature',then:f=>{if(f.isMe){BR.rootT=1.1;popNum(P.x,2.9,P.z,'rooted','dot','#5fe08f')}else f.root=1.2}});if(brNear(a.tx,a.tz,1.7)){ringFx(a.tx,a.tz,0x5fe08f,.3,1.9,.45,.9);sfx('root')}}
     else if(a.k==='pull'){brArea(b,a.tx,a.tz,4.8,brDmg(b,16),{el:'gem',then:f=>{const o=f.isMe?P:f,dx=a.tx-f.x,dz=a.tz-f.z;o.kx+=dx*3.2;o.kz+=dz*3.2}});if(b.shown){ringFx(a.tx,a.tz,0xd8b4fe,4.8,.4,.45,.9);sfx('slam')}}
     else if(a.k==='rally'){b.rally=6;if(b.hp<b.max*.6)brMend(b,.22);if(b.shown){solPulse(b.x,b.z,SOL_RALLY.color);ringFx(b.x,b.z,SOL_RALLY.color,.4,3,.5,.8);sfx('levelUp')}}
@@ -174,21 +177,21 @@ function brSlash(b,dir,color){if(!b.shown)return;const m=new THREE.Mesh(brTeleGe
   m.position.set(b.x,1,b.z);m.rotation.set(0,b.face+Math.PI,dir*.18);m.scale.setScalar(2.5);scene.add(m);fx.push({m,mat:m.material,t:0,life:.2,kind:'fade',s0:2.1,s1:2.9,o:.55})}
 
 /* arrows */
-function brShoot(b,f){
-  const d=Math.hypot(f.x-b.x,f.z-b.z),lead=d/24*.7,aim=Math.atan2(f.x+(f.vx||0)*lead-b.x,f.z+(f.vz||0)*lead-b.z)+rnd(-.05,.05),m=new THREE.Mesh(arrowG,ARROW_M.nature);
-  b.face=aim;m.rotation.y=aim;m.scale.setScalar(1.15);scene.add(m);BR.shots.push({b,m,x:b.x+Math.sin(aim)*.9,z:b.z+Math.cos(aim)*.9,vx:Math.sin(aim)*24,vz:Math.cos(aim)*24,left:brReach(b)+2,dmg:brDmg(b,17)});if(b.shown)sfx('bow')}
+function brShoot(b,f,lock){ // lock = the piercing shot: aimed where the warning line was, goes through everyone
+  const d=Math.hypot(f.x-b.x,f.z-b.z),lead=d/24*.7,aim=lock??Math.atan2(f.x+(f.vx||0)*lead-b.x,f.z+(f.vz||0)*lead-b.z)+rnd(-.05,.05),m=new THREE.Mesh(arrowG,ARROW_M.nature);
+  b.face=aim;m.rotation.y=aim;m.scale.setScalar(lock!==undefined?2:1.15);scene.add(m);BR.shots.push({b,m,x:b.x+Math.sin(aim)*.9,z:b.z+Math.cos(aim)*.9,vx:Math.sin(aim)*24,vz:Math.cos(aim)*24,left:brReach(b)+2,dmg:brDmg(b,lock!==undefined?32:17),hit:lock!==undefined?new Set():null});if(b.shown)sfx('bow')}
 function brTickShots(dt){
   for(const s of BR.shots){const ox=s.x,oz=s.z,step=24*dt;s.x+=s.vx*dt;s.z+=s.vz*dt;s.left-=step;s.m.position.set(s.x,1.05,s.z);s.m.visible=brNear(s.x,s.z,.3);
     let gone=s.left<=0;const k=brHit(ox,oz,s.x,s.z);if(k<1||brInWall(s.x,s.z,0)){gone=true;if(s.m.visible)ringFx(s.x,s.z,EL.nature.hex,.15,.8,.2,.7)}
     else for(const f of [...brFoes(s.b),...enemies.filter(e=>e.isGuardian&&e.state!=='dead')]){const u=clamp(((f.x-ox)*s.vx+(f.z-oz)*s.vz)*dt/(step*step)),cx=ox+(s.x-ox)*u,cz=oz+(s.z-oz)*u;
-      if(Math.hypot(f.x-cx,f.z-cz)>(f.isMe?.62:f.T.r+.12)||f.isMe&&P.roll>0||f.rollT>0)continue;brStrike(s.b,f,s.dmg,ox,oz,'nature');gone=true;if(s.m.visible){ringFx(s.x,s.z,EL.nature.hex,.2,1,.22,.8);sfx('arrowHit')}break}
+      if(s.hit&&s.hit.has(f)||Math.hypot(f.x-cx,f.z-cz)>(f.isMe?.62:f.T.r+.12)||f.isMe&&P.roll>0||f.rollT>0)continue;brStrike(s.b,f,s.dmg,ox,oz,'nature');if(s.hit)s.hit.add(f);else gone=true;if(s.m.visible){ringFx(s.x,s.z,EL.nature.hex,.2,1,.22,.8);sfx('arrowHit')}if(!s.hit)break}
     if(gone){scene.remove(s.m);s.dead=1}else if(s.m.visible&&Math.random()<.6)trail(s.x,1.05,s.z,'nature')}
   BR.shots=BR.shots.filter(s=>!s.dead)}
 
 /* ---- one rival, one frame ---- */
 function brTickBot(b,dt,raw){
   if(!tickStatuses(b,dt))return;
-  b.cd-=dt;b.skillCD-=dt;b.rollCD-=dt;b.rally=Math.max(0,b.rally-dt);b.hurtT=Math.max(0,b.hurtT-dt);b.stag=0;b.lift=0;
+  b.cd-=dt;b.skillCD-=dt;b.cdE-=dt;b.cdR-=dt;if(BR.hold<=0)b.ult=Math.min(1,b.ult+dt/34);b.rollCD-=dt;b.rally=Math.max(0,b.rally-dt);b.hurtT=Math.max(0,b.hurtT-dt);b.stag=0;b.lift=0;
   b.flash.value=Math.max(0,b.flash.value-dt*6);for(const[m]of b.ch.mats)if(m.uniforms.uFlash)m.uniforms.uFlash.value=b.flash.value*.8;
   const held=b.frozen>0||b.stun>0,sp=BR_HERO[b.cls].speed*.92*BR_LOOT.boots.v[b.gear.boots]*(b.rally>0?1.18:1)*(b.chill>0?.65:1);let vx=0,vz=0,moving=false;
   if(held){b.act=null}
@@ -198,10 +201,12 @@ function brTickBot(b,dt,raw){
     if(b.rollT>0){b.rollT-=dt;vx=Math.sin(b.rollA)*13;vz=Math.cos(b.rollA)*13}
     else if(b.act){brActTick(b,dt);if(b.act&&b.act.k==='whirl'&&f){const a=Math.atan2(f.x-b.x,f.z-b.z);vx=Math.sin(a)*sp*.7;vz=Math.cos(a)*sp*.7}else if(b.act&&b.act.k==='shot'&&f)b.face=angLerp(b.face,Math.atan2(f.x-b.x,f.z-b.z),1-Math.exp(-12*dt))}
     else{
-      if(f&&b.react<=0&&BR.hold<=0){
-        if(b.ult>=1&&d<(b.cls==='bow'?11:4)&&(b.cls!=='support'||b.hp<b.max*.55)){brAct(b,'ult',f)}
-        else if(b.skillCD<=0&&(b.cls==='bow'?d<11:b.cls==='support'?d<6.5:d<3.8)){b.skillCD=rnd(6,8.5);brAct(b,b.cls==='bow'?'snare':b.cls==='support'?(b.hp<b.max*.5||Math.random()<.4?'rally':'pull'):Math.random()<.5?'whirl':'cleave',f)}
-        else if(b.cd<=0&&d<=brReach(b)&&(b.cls==='bow'||d<2.5)){b.cd=b.cls==='bow'?1.05:.72;brAct(b,b.cls==='bow'?'shot':b.cls==='support'?'sweep':'swing',f)}}
+      if(f&&b.react<=0&&BR.hold<=0){ /* F when charged, then E and R whenever each is ready and in reach, basic attacks between */
+        const w=b.cls==='bow',h=b.cls==='support',E=b.skillCD<=0&&b.cdE<=0&&d<(w?13:h?9:3.2),R=b.skillCD<=0&&b.cdR<=0&&d<(w?11:h?6.5:4.6);
+        if(b.ult>=1&&d<(w?12:h?7:4.5)&&(!h||b.hp<b.max*.75)){brAct(b,'ult',f)}
+        else if(E){b.cdE=rnd(7,9);b.skillCD=1.4;brAct(b,w?'snipe':h?'rally':'whirl',f)}
+        else if(R){b.cdR=rnd(9,11);b.skillCD=1.4;brAct(b,w?'snare':h?'pull':'cleave',f)}
+        else if(b.cd<=0&&d<=brReach(b)&&(w||d<2.5)){b.cd=w?1.05:.72;brAct(b,w?'shot':h?'sweep':'swing',f)}}
       if(pl.go&&!(b.root>0)&&!(b.act&&b.act.k!=='shot')){const a=brSteer(b,pl.x,pl.z,dt);if(a!==null){const k=pl.slow||1;vx=Math.sin(a)*sp*k;vz=Math.cos(a)*sp*k;moving=true;if(pl.face===null)pl.face=a+Math.sin((b.look+=dt)*1.7)*.22}}
       if(pl.face!==null)b.face=angLerp(b.face,pl.face,1-Math.exp(-(f?11:6.5)*dt))}}
   const k=1-Math.exp(-13*dt);b.vx+=(vx-b.vx)*k;b.vz+=(vz-b.vz)*k;b.kx*=Math.exp(-9*dt);b.kz*=Math.exp(-9*dt);b.x+=(b.vx+b.kx)*dt;b.z+=(b.vz+b.kz)*dt;

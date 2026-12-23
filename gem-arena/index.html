@@ -799,6 +799,8 @@ body[data-scr=dlg] #snd{display:none} /* skip sits where the sound button is */
 /* bright map: same soft shadow as the title, never an outline */
 body.royale:not(.titling) :is(#stats b,#stats small,#hpTop b,#hpMax,#brFeed,#brWarn,#brKo,#toast,#combo,.act kbd,#hud kbd){text-shadow:0 1px 2px rgba(30,20,12,.55),0 2px 12px rgba(30,20,12,.6)!important}
 body.royale:not(.titling) :is(#stats small,#hpTop,#hpMax){opacity:1!important}
+#toast .brCd{font-size:160px;line-height:1;text-shadow:0 2px 6px rgba(30,20,12,.3)!important}
+@container stage (max-height:540px){#toast .brCd{font-size:99px}}
 #brEdit{display:none}body.royale #brEdit{display:block}
 #over sup{font:600 24px/1 Fredoka,sans-serif;vertical-align:baseline;opacity:.75}
 
@@ -894,8 +896,8 @@ body.nolv #lvB,body.nolv #lvT,body.nolv #xpT,body.nolv #xpBar{display:none!impor
 <script defer src="./js/wren.js?v=7"></script>
 <script defer src="./js/team.js?v=19"></script>
 <script defer src="./js/royale-map.js?v=4"></script>
-<script defer src="./js/royale-bots.js?v=3"></script>
-<script defer src="./js/royale.js?v=5"></script>
+<script defer src="./js/royale-bots.js?v=4"></script>
+<script defer src="./js/royale.js?v=6"></script>
 <script defer src="./js/cards.js?v=1"></script>
 <script defer src="./js/app.js?v=20"></script>
 <style>/* HUD bars = the enemy head-bar look (Charlie 2026-12-02): square, thick dark outline, flat fill on a dark maroon track */
