@@ -257,7 +257,7 @@ function royaleHit(e,dmg,o){ // your damage against heroes: same length of fight
   if(e.isGuardian||e.isPest){e.angry=BR.me;const n=Math.max(1,Math.round(dmg*.8));brChargeHit(BR.me,e,Math.min(n,24));return n}
   if(!e.isBot)return dmg;if(e.rollT>0||brBlocked(e))return 0;const k=o.kind==='nova'||KA.ult?2:o.basic?0:ultOn()?2:1;
   let n=Math.max(1,Math.round(Math.min(dmg*BR_T.me[G.cls][k],BR_T.cap[k])));e.hitBy=BR.me;e.hitT=G.time;e.hurtT=.12;brOpen(e,.8);brDodge(e,P);if(k<2)brChargeHit(BR.me,e,n);
-  const g=Math.min(e.guard,n);e.guard-=g;if(g)brShieldHit(e,e.guard);if(g&&g===n){popNum(e.x,3,e.z,'shield','dot','#6fd8ff');e.flash.value=.7;sfx('freeze');return 0}brImpact(e,k>0&&n>=14||n>=26,o.x,o.z,BR.me);return n-g}
+  const g=Math.min(e.guard,n);e.guard-=g;if(g)brShieldHit(e,e.guard);const left=Math.max(0,Math.round(n-g));if(!left){popNum(e.x,3,e.z,'shield','dot','#6fd8ff');e.flash.value=.7;sfx('freeze');return 0}brImpact(e,k>0&&n>=14||n>=26,o.x,o.z,BR.me);return left}
 
 /* ---- setup screen ---- */
 const BR_PRESET={duel:()=>{const r={sword:0,bow:0,support:0};r[G.cls==='sword'?'bow':'sword']=1;return r},even:()=>({sword:3,bow:3,support:3}),full:()=>({sword:5,bow:5,support:5})};

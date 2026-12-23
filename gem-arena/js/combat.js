@@ -48,10 +48,11 @@ function ember(x,y,z){const m=bp(emberG,emberM);m.position.set(x,y,z);fx.push({m
 // damage numbers: pop with overshoot, arc out and fall, fade
 const numsEl=$('nums'),v3=new THREE.Vector3();
 // a number that stays put and counts up (whirl damage-over-time, skill totals); re-pops each update
-function holdNum(n,x,y,z,txt,cls,tag,life=.9){if(!n||n.dead||!nums.includes(n)){popNum(x,y,z,txt,cls,null,tag);n=nums[nums.length-1];if(!n)return null;n.stick=true;n.vx=n.vy=0;n.ox=0;n.oy=-24}
+const cleanNumTxt=txt=>{if(typeof txt==='number')return String(Math.round(txt));const s=String(txt),m=s.match(/^([+-]?)(\d+\.\d+)$/);if(!m)return s;const v=Math.round(Number(s));return(m[1]==='+'&&v>0?'+':'')+v};
+function holdNum(n,x,y,z,txt,cls,tag,life=.9){txt=cleanNumTxt(txt);if(!n||n.dead||!nums.includes(n)){popNum(x,y,z,txt,cls,null,tag);n=nums[nums.length-1];if(!n)return null;n.stick=true;n.vx=n.vy=0;n.ox=0;n.oy=-24}
   else{n.el.innerHTML=(tag?`<small>${tag}</small>`:'')+txt;n.t=.0}n.x=x;n.y=y;n.z=z;n.life=life;return n}
-function popNum(x,y,z,txt,cls,color,tag){if(G.mode==='royale'){if(cls!=='say'&&!/^[+-]?\d/.test(String(txt)))return;tag=null} /* royale: numbers only, no words floating over a fight, except the few that answer a button or a hit */
-  if(!tag&&!color&&(cls===''||cls==='resist')&&/^\d+$/.test(String(txt))){const v=+txt; // merge: a hit near a fresh number of the same kind adds into it instead of a new label
+function popNum(x,y,z,txt,cls,color,tag){txt=cleanNumTxt(txt);if(G.mode==='royale'){if(cls!=='say'&&!/^[+-]?\d/.test(txt))return;tag=null} /* royale: numbers only, no words floating over a fight, except the few that answer a button or a hit */
+  if(!tag&&!color&&(cls===''||cls==='resist')&&/^\d+$/.test(txt)){const v=+txt; // merge: a hit near a fresh number of the same kind adds into it instead of a new label
     for(const n of nums)if(n.v!=null&&n.cls===cls&&!n.stick&&!n.keep&&n.t<.3&&Math.abs(n.x-x)<1&&Math.abs(n.z-z)<1){n.v+=v;n.el.textContent=n.v;n.t=Math.min(n.t,.08);n.vy=Math.min(n.vy,-160);return}}
   if(nums.length>(MOB?24:36)){if(cls==='dot'||cls==='resist'||cls==='')return;const i=nums.findIndex(n=>!n.keep);if(i>=0){const o=nums.splice(i,1)[0];o.el.remove()}}const el=document.createElement('div');el.className='num '+cls;if(color)el.style.color=color;el.innerHTML=(tag?`<small>${tag}</small>`:'')+txt;numsEl.appendChild(el);
   if(cls==='crit')for(let i=0;i<3;i++){const st=document.createElement('i');st.className='st';st.style.left=(i*26-10)+'%';st.style.top=(i%2?-14:-4)+'px';el.appendChild(st);st.animate([{transform:'scale(0) rotate(0)'},{transform:'scale(1.2) rotate(90deg)',offset:.3},{transform:'scale(0) rotate(180deg)'}],{duration:700,delay:i*60,fill:'both'})}
@@ -220,7 +221,7 @@ function renderHp(){
 }
 function hurtPlayer(dmg,fx_,fz,el,noStatus){
   const br=G.mode==='royale';if(P.inv>0||!P.alive||br&&(BR.over||BR.fin||BR.hold>0))return;if(P.shield>0){P.shield--;P.inv=.5;SHU.uF.value=1;ringFx(P.x,P.z,0xffffff,.5,2,.3,.9);popNum(P.x,2.6,P.z,'blocked','dot','#e6edf7');sfx('freeze');return}
-  dmg=teamAbsorb(dmg);
+  dmg=Math.round(teamAbsorb(dmg));
   if(dmg<=0){P.inv=br?.08:.32;sfx('freeze');return}
   P.hp=Math.max(0,P.hp-dmg);kaelCry();P.inv=br?.12:.9;P.hurtT=br?.08:.42;const busy=br&&P.atkT>=0;if(!br)P.atkT=-1;hpGhostWait=.4; /* royale: rivals trade blows, so a hit does not stop your swing or make you untouchable */
   const dx=P.x-fx_,dz=P.z-fz,L=Math.hypot(dx,dz)||1,kb=(el==='nature'?12:9)*(br?.35:1);P.kx=dx/L*kb;P.kz=dz/L*kb;shake=br?.2:.35;hs(br?.03:.06);if(!busy)hero.play('hurt');
@@ -237,7 +238,7 @@ function hurtPlayer(dmg,fx_,fz,el,noStatus){
     const big=[st[0],st[1],st[4]],sk=ups.filter(([k])=>UPS[k][3]),stt=ups.filter(([k])=>!UPS[k][3]),gm=([k,v],c)=>`<div class="og ${c}" title="${UPS[k][0]}">${GEM_SVG}<svg viewBox="0 0 24 24">${ACI[k]||SKI[k]||STAT_I[k]||STAT_I._}</svg>${v>1?`<i>×${v}</i>`:''}</div>`;
     $('overT').innerHTML=`<p class="ob">${nb?'new best!':`best: wave ${best.wave} · ${best.kills} kills`}</p><div class="os">${big.map(([l,v])=>`<div><b>${v}</b><small>${l}</small></div>`).join('')}</div><div class="osub"><span>level <b>${P.lv}</b></span><span>best combo <b>×${G.best}</b></span><span><b>${st[5][1]}</b> damage</span>${gain?`<span class="osh">${shardsHTML(gain)} shards</span>`:''}</div>${ups.length?`<div class="ou">${sk.map(u=>gm(u,'sk')).join('')}${stt.map(u=>gm(u,'up')).join('')}</div>`:''}`;$('over').style.display='grid'},1100)}
 }
-function healPlayer(n,quiet){if(!P.alive||P.hp>=P.max)return;P.hp=Math.min(P.max,P.hp+n);hpGhost=Math.min(hpGhost,P.hp);renderHp();
+function healPlayer(n,quiet){n=Math.round(n);if(!P.alive||n<=0||P.hp>=P.max)return;P.hp=Math.min(P.max,P.hp+n);hpGhost=Math.min(hpGhost,P.hp);renderHp();
   if(!quiet){popNum(P.x,2.6,P.z,'+'+n,'heal');sfx('heal');$('hpFill').animate([{filter:'brightness(2) saturate(.3)'},{filter:'none'}],{duration:400})}}
 function setStatusChips(){const s=[];if(P.burn>0)s.push(`<span style="background:${EL.fire.c};color:#121829">burn</span>`);if(P.chill>0)s.push(`<span style="background:${EL.water.c};color:#121829">slow</span>`);if(P.buff)s.push(`<span style="background:${BUFFS[P.buff.type][1]};color:#121829">${P.buff.type} ${Math.ceil(P.buff.t)}s</span>`);if(P.shield>0)s.push(`<span style="background:#e6edf7;color:#121829">shield ×${P.shield}</span>`);const h=s.join('');if($('pst').innerHTML!==h)$('pst').innerHTML=h}
 

@@ -185,7 +185,7 @@ function brTickBot(b,dt,raw){
 function brDodge(b,from){if(b.rollCD>0||b.act||b.root>0||b.stun>0||Math.random()>.3||brHeldBy(b))return;b.rollCD=rnd(4,6.5);b.rollT=.32;b.p0=brRead(b);b.rollA=Math.atan2(from.x-b.x,from.z-b.z)+b.side*Math.PI/2;if(b.shown)sfx('roll')}
 function brHurt(e,dmg,src){
   if(e.state==='dead')return;let n=e.isBot&&src&&src.isBot?Math.max(1,Math.round(dmg*BR_T.duel)):dmg;
-  if(e.isBot){if(e.rollT>0||brBlocked(e,!src))return;const g=Math.min(e.guard,n);e.guard-=g;n-=g;if(g)brShieldHit(e,e.guard);e.hitBy=src;e.hitT=G.time;brOpen(e,.8);brDodge(e,src||e)}else if(e.isGuardian||e.isPest)e.angry=src;
+  if(e.isBot){if(e.rollT>0||brBlocked(e,!src))return;const g=Math.min(e.guard,n);e.guard-=g;n=Math.max(0,Math.round(n-g));if(g)brShieldHit(e,e.guard);e.hitBy=src;e.hitT=G.time;brOpen(e,.8);brDodge(e,src||e)}else if(e.isGuardian||e.isPest)e.angry=src;
   e.hp-=n;e.flash.value=1;e.hurtT=.12;e.by=src;
   if(brNear(e.x,e.z,.3))popNum(e.x,e.isBot?2.9:e.T.size*1.3+.7,e.z,n||'shield',n?'':'dot',n?null:'#6fd8ff');
   if(e.hp<=0)brFell(e,src)}

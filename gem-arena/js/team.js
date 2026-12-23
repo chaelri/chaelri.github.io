@@ -182,11 +182,11 @@ function teamAbsorb(dmg){
   if(!TEAM.enabled){
     const used=Math.min(P.guard||0,dmg);
     if(used){P.guard-=used;renderHp();if(G.mode==='royale')brShieldHit(BR.me,P.guard)}
-    return dmg-used;
+    return Math.max(0,Math.round(dmg-used));
   }
   const member=TEAM.members[TEAM.active],used=Math.min(teamShield(),dmg);
   if(used){member.guard-=used;renderHp()}
-  return dmg-used;
+  return Math.max(0,Math.round(dmg-used));
 }
 function teamBegin(k){
   if(G.mode==='royale'){
