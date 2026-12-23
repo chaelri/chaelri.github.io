@@ -168,9 +168,9 @@ let teamsNotice: TeamsNotice? = {
 let teamsListHeight: CGFloat = {
     guard let notice = teamsNotice, !notice.items.isEmpty else { return 0 }
     let sections = Set(notice.items.compactMap { $0.section?.lowercased() }).count
-    // Actual row height is ~50pt (40pt avatar + 10pt vertical padding); section header is ~24pt.
-    let raw = CGFloat(notice.items.count) * 50 + CGFloat(max(1, sections)) * 24 + 8
-    return min(520, raw)
+    // Balanced bottom breathing room under the last row.
+    let raw = CGFloat(notice.items.count) * 52 + CGFloat(max(1, sections)) * 24 + 26
+    return min(540, raw)
 }()
 func teamsInitials(_ name: String) -> String {
     let parts = name
@@ -570,10 +570,12 @@ struct IslandView: View {
                                         .lineLimit(2)
                                 }
                                 Spacer(minLength: 8)
-                                Text(notice.error ? "!" : "\(notice.items.count)")
-                                    .font(.system(size: 26, weight: .bold, design: .rounded))
-                                    .monospacedDigit()
-                                    .foregroundStyle(accent)
+                                if notice.error {
+                                    Text("!")
+                                        .font(.system(size: 26, weight: .bold, design: .rounded))
+                                        .monospacedDigit()
+                                        .foregroundStyle(accent)
+                                }
                             }
                             .padding(.horizontal, 24)
                             .frame(width: 400, height: 80)
@@ -768,7 +770,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         place(false)
         Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { _ in place(true) }
         panel.orderFrontRegardless()
-        sound?.play()
+        if isTeams {
+            let candidates = [
+                NSHomeDirectory() + "/bling/teams-notif.mp3",
+                NSHomeDirectory() + "/bling/teams-notif.wav",
+                NSHomeDirectory() + "/bling/teams-notif.m4a",
+                NSHomeDirectory() + "/bling/teams-notif.aiff",
+                "/System/Library/Sounds/Glass.aiff"
+            ]
+            if let path = candidates.first(where: { FileManager.default.fileExists(atPath: $0) }),
+               let teamsSound = NSSound(contentsOfFile: path, byReference: true) {
+                teamsSound.volume = 0.7
+                teamsSound.play()
+            }
+        } else {
+            sound?.play()
+        }
 
         after(0.15) {
             withAnimation(.spring(response: 0.45, dampingFraction: 0.68)) { self.model.open = true }
