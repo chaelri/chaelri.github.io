@@ -166,7 +166,7 @@ html{-webkit-text-size-adjust:100%}
 .plus{width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.12);display:grid;place-items:center;color:#fff;flex:none}
 .plus svg{width:14px;height:14px;display:block;color:#fff}
 .plus:disabled{opacity:.4}
-.wr{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--t2)}.wr em{font-style:normal;width:32px}.wr .bar{display:block;flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,.14);overflow:hidden}.wr .bar i{display:block;height:100%;border-radius:2px}.wr b{color:#fff;width:32px;text-align:right}.wr u{text-decoration:none;width:56px;text-align:right}
+.wr{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--t2)}.wr em{font-style:normal;width:32px}.wr .bar{display:block;position:relative;flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,.14)}.wr .bar s{position:absolute;top:-3px;width:2px;height:10px;margin-left:-1px;border-radius:1px;background:#fff}.wr .bar i{display:block;height:100%;border-radius:2px}.wr b{color:#fff;width:32px;text-align:right}.wr u{text-decoration:none;width:56px;text-align:right}
 /* Claude and Codex are two separate homes; the switch wipes the screen into the other one */
 body.codex{--o:#7DB5FF;background:#08080a}
 body.gemini{--o:#8AB4FF;background:#08080a}
@@ -1249,7 +1249,8 @@ function stats() {
     const left = Math.floor(l.resets / 1000 - Date.now() / 1000), p = left <= 0 && l.resets ? 0 : Math.round(l.percent);
     const d = Math.floor(left / 86400), hr = Math.floor(left % 86400 / 3600), m = Math.floor(left % 3600 / 60);
     const when = !l.resets || left <= 0 ? (i ? "7d" : "5h") : d > 0 ? `${d}d ${hr}h` : hr > 0 ? `${hr}h ${m}m` : `${m}m`;
-    return `<div class="wr"><em>${name}</em><span class="bar"><i style="width:${Math.max(p, 3)}%;background:${color(p, base)}"></i></span><b>${p}%</b><u>${when}</u></div>`;
+    const timeLeft = !l.resets || left <= 0 ? 1 : Math.min(1, left / (i ? 604800 : 18000));
+    return `<div class="wr"><em>${name}</em><span class="bar"><i style="width:${Math.max(p, 3)}%;background:${color(p, base)}"></i><s style="left:${timeLeft * 100}%"></s></span><b>${p}%</b><u>${when}</u></div>`;
   };
   const card = (svg, title, rows, model) => `<div class="mcard"><div class="mh">${svg}<span>${esc(title)}</span><button class="plus" data-new="${model}" aria-label="New chat with ${esc(title)}"${stale ? " disabled" : ""}><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg></button></div>${rows}</div>`;
   const gl = k => (st.geminiLimits || []).find(l => l.kind === k);

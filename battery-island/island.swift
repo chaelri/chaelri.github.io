@@ -3132,7 +3132,7 @@ struct Sidebar: View {
         let color: Color = (p ?? 0) >= 90 ? Color(red: 1, green: 0.42, blue: 0.36) : (p ?? 0) >= 70 ? Color(red: 1, green: 0.76, blue: 0.28) : tint
         return HStack(spacing: 8) {
             Text(name).frame(width: 40, alignment: .leading).foregroundStyle(.white.opacity(0.6))
-            Bar(fraction: (p ?? 0) / 100, color: color, width: 64)
+            PaceBar(name: name, limit: limit, now: model.now, color: color)
             Text(p.map { "\(Int($0.rounded()))%" } ?? "--").monospacedDigit().frame(width: 36, alignment: .trailing).foregroundStyle(.white)
             Text(reset).monospacedDigit().foregroundStyle(.white.opacity(0.6)).lineLimit(1)
             Spacer(minLength: 0)
@@ -4607,6 +4607,21 @@ func agentLogo(codex: Bool) -> NSImage {
     return NSImage(data: Data(svg.utf8)) ?? NSImage()
 }
 
+// A usage bar with a white tick at the share of the window still left (remaining / 5h or 7d).
+struct PaceBar: View {
+    let name: String, limit: Limit?, now: Date, color: Color
+    var body: some View {
+        let length: Double = name == "5h" ? 18_000 : 604_800
+        let reset = limit?.resetsAt.map { $0 / 1000 - now.timeIntervalSince1970 } ?? 0
+        let left = reset > 0 ? min(1, reset / length) : 1   // not started or already reset: a full window
+        let used = reset <= 0 && limit?.resetsAt != nil ? 0 : (limit?.percent ?? 0) / 100
+        Bar(fraction: used, color: color, width: 64)
+            .overlay(alignment: .leading) {
+                if limit != nil { Capsule().fill(.white).frame(width: 2, height: 10).offset(x: 62 * left) }
+            }
+    }
+}
+
 struct Bar: View {
     let fraction: Double
     let color: Color
@@ -5102,7 +5117,7 @@ struct CodingView: View {
         let barColor = color(p ?? 0) == providerTint ? tint : color(p ?? 0)
         return HStack(spacing: 8) {
             Text(name).frame(width: 36, alignment: .leading).foregroundStyle(.white.opacity(0.6))
-            Bar(fraction: (p ?? 0) / 100, color: barColor, width: 64)
+            PaceBar(name: name, limit: limit, now: model.now, color: barColor)
             Spacer(minLength: 0)
             Text(p.map { "\(Int($0.rounded()))%" } ?? "--").monospacedDigit().foregroundStyle(.white)
             Text(when).monospacedDigit().foregroundStyle(.white.opacity(0.6)).frame(width: 48, alignment: .trailing)
