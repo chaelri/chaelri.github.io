@@ -221,6 +221,7 @@ ENV.mossFoliage=(group,[start,turn,room])=>{
 hedgeRing(o,world,ARENA+.9,0);ENV.h1=world.children.length;MM_HEDGE=(grp,R,y,sc)=>{const sd=seed;hedgeRing(o,grp,R,y,0,sc);seed=sd};
 forest(o,world,(x,z)=>{const d=Math.max(Math.abs(x),Math.abs(z));return APP?d>ARENA+3&&d<ARENA+23&&rand()<(d<ARENA+9?.45:1):d>24&&d<62&&rand()<(d<30?.45:1)},APP?200:PHONE?70:110);ENV.f1=world.children.length;
 if(APP)tileInstances(world,18); /* big map: cut grass, flowers, hedges and trees into tiles so off-screen ones are not drawn */
+ENV.kit={blobCluster,treeGeo,foliageMat,hedgeMat,rand,seeded(n,f){const s=seed;seed=n;try{return f()}finally{seed=s}}}; /* the royale courtyard grows the same plants */
 }
 
 // ================= elements =================

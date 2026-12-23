@@ -551,7 +551,7 @@ body:not(.ready) #title #play{visibility:hidden}
 
 /* results: play again stays the one solid button, lobby is the outline one */
 #over .orow{display:flex;flex-wrap:wrap;justify-content:center;gap:16px}
-#over #toLobby{background:none;color:#FFF8EC;border:2px solid rgba(255,248,236,.8);box-shadow:none;text-shadow:0 2px 8px rgba(30,20,12,.6)}
+#over :is(#toLobby,#brEdit){background:none;color:#FFF8EC;border:2px solid rgba(255,248,236,.8);box-shadow:none;text-shadow:0 2px 8px rgba(30,20,12,.6)}
 /* narrow stage: mode cards centred over the hero */
 @container stage (max-width:799px){
   #modes{place-items:center;background:radial-gradient(ellipse 80% 70% at 50% 50%,rgba(30,20,12,.62),rgba(30,20,12,.35))}
@@ -697,14 +697,12 @@ body[data-scr=dlg] #snd{display:none} /* skip sits where the sound button is */
 <button id="stB" class="panel" aria-label="Stats" title="stats (tab)"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-7"/></svg></button>
 <button id="pz" class="panel" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg></button>
 <button id="snd" class="panel" aria-label="Sound"><svg viewBox="0 0 24 24" id="sndI"></svg></button>
-<button id="brBotBtn" type="button" aria-label="Toggle bot auto-pilot" title="Toggle bot auto-pilot (B)">bot: off</button>
-<canvas id="brMap" width="128" height="128" aria-label="Arena radar"></canvas>
-<div id="brFeed" aria-live="polite"></div>
-<div id="brGear" aria-label="Equipped upgrades"></div>
+<button id="brAuto" class="panel" aria-label="Auto play" title="auto play (b)"><svg viewBox="0 0 24 24"><path d="M7 9h10a3 3 0 0 1 3 3v4a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-4a3 3 0 0 1 3-3zM12 9V5M9 13.5v1.5M15 13.5v1.5"/><circle cx="12" cy="4" r="1"/></svg></button>
+<canvas id="brMap" role="img" aria-label="map"></canvas><div id="brFeed" aria-live="polite"></div><div id="brWarn">get back in the <b>zone</b></div><div id="brKo"></div>
 <div id="combo"></div><div id="xF"><i></i><i></i></div><svg width="0" height="0" style="position:absolute"><clipPath id="gemClip"><polygon points="17.9,2.2 40.1,2.2 55.8,17.9 55.8,40.1 40.1,55.8 17.9,55.8 2.2,40.1 2.2,17.9"/></clipPath></svg>
 <div id="hud" class="panel">
   <div id="lvB" title="level · ring = xp to next level"><small>lv</small><b id="lvN">1</b></div>
-  <div id="hp"><div id="hpTop"><b id="lvT">lv 1</b><span id="xpT">0 / 7 xp</span><span style="flex:1"></span><b id="hpT">100</b><span id="hpMax">/ 100</span><span id="pst"></span></div><div id="hpBar"><i id="hpGhost"></i><i id="hpFill"></i><i id="hpShield"></i></div><div id="xpBar"><i id="xpFill"></i></div></div>
+  <div id="hp"><div id="hpTop"><b id="lvT">lv 1</b><span id="brGear"></span><span id="xpT">0 / 7 xp</span><span style="flex:1"></span><b id="hpT">100</b><span id="hpMax">/ 100</span><span id="pst"></span></div><div id="hpBar"><i id="hpGhost"></i><i id="hpFill"></i><i id="hpShield"></i></div><div id="xpBar"><i id="xpFill"></i></div></div>
   <div class="grp" id="weap"><kbd>Q</kbd>
     <button class="ib on" data-w="sword" aria-label="Sword, close range"><svg viewBox="0 0 24 24"><path d="M19 3l-9 9M19 3h-4M19 3v4M8 10l6 6M6 18l3-3M4 20l2-2"/></svg></button>
     <button class="ib" data-w="bow" aria-label="Bow, long range"><svg viewBox="0 0 24 24"><path d="M5 3c9 2 16 9 16 18"/><path d="M5 3l16 18"/><path d="M14 13l-9 0M5 13l3-3M5 13l3 3"/></svg></button>
@@ -724,7 +722,11 @@ body[data-scr=dlg] #snd{display:none} /* skip sits where the sound button is */
 <div class="clk"><button class="cl" data-c="support"><kbd>3</kbd><b>sol</b><span>rally flag, vortex banner pull + mark, and a healing standard.</span></button></div>
 </div><button class="back" id="clBack">back</button></div></div>
 <div id="lobby" class="overlay"><div class="lbC"><button class="gb pri" id="lbPlay">play</button><button class="gb" id="lbChar">heroes</button><button class="gb" id="lbSet">settings</button></div></div>
-<div id="modes" class="overlay"><div class="mdW brW"><h2>solo <b>royale</b></h2><div id="brSetup"></div></div></div>
+<div id="modes" class="overlay"><div class="mdW brW"><h2>solo <b>royale</b></h2><p id="brBest"></p>
+<div class="brC"><h3>your hero</h3><div class="brR"><button class="brH" data-hero="sword"><i></i><b>kael</b></button><button class="brH" data-hero="bow"><i></i><b>wren</b></button><button class="brH" data-hero="support"><i></i><b>sol</b></button></div>
+<div class="brHd"><h3 id="brCount">9 rivals</h3><div class="brP"><button data-pre="duel">duel</button><button data-pre="even">nine</button><button data-pre="full">full house</button></div></div><div class="brR"><div class="brSt"><button data-adj="sword:-1" aria-label="one less kael"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button><span><b id="brN-sword">3</b>kael</span><button data-adj="sword:1" aria-label="one more kael"><svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg></button></div><div class="brSt"><button data-adj="bow:-1" aria-label="one less wren"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button><span><b id="brN-bow">3</b>wren</span><button data-adj="bow:1" aria-label="one more wren"><svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg></button></div><div class="brSt"><button data-adj="support:-1" aria-label="one less sol"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button><span><b id="brN-support">3</b>sol</span><button data-adj="support:1" aria-label="one more sol"><svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg></button></div></div>
+<div class="brT"><button id="brTGuard" role="switch"><span>guardians</span><i></i></button><button id="brTAuto" role="switch"><span>auto play</span><i></i></button></div></div>
+<div class="brF"><button class="back" id="brBack">back</button><button class="gb pri" id="brGo">drop in</button></div></div></div>
 <div id="story" class="overlay"><div class="smW"><h2 id="smH"></h2><div class="smR" id="smR"></div><div class="smD" id="smD"></div><button class="back" id="smBack">back</button></div></div>
 <div id="sres" class="overlay"><div class="srW"><h2 id="srH"></h2><p class="srN" id="srN"></p><div class="srS" id="srS"></div><div class="srT" id="srT"></div><div class="srG" id="srG"></div><div class="srBt"><button class="gb pri" id="srA">next stage</button><button class="gb" id="srB">retry</button><button class="back" id="srL">lobby</button></div></div></div>
 <div id="dlg" class="overlay"><button class="back" id="dlSkip">skip</button><div class="dlC"><b id="dlN"></b><p id="dlT"></p><i class="dlA"></i></div></div>
@@ -734,7 +736,7 @@ body[data-scr=dlg] #snd{display:none} /* skip sits where the sound button is */
 <div id="settings" class="overlay"><div class="card"><h2>settings</h2><section><h3>hp bars</h3><div class="row" id="stHp"></div></section><section><h3>frame rate</h3><div class="row" id="stFps"></div></section><section><h3>prism step camera</h3><div class="row" id="stCam"></div></section><section id="stRotS"><h3>flip screen</h3><div class="row" id="stRot"></div></section><section><h3>sounds</h3><div id="stSnd"></div></section><button class="solid" id="stDone">done</button></div></div>
 <div id="boss" class="panel"><div class="bn"><b id="bossN">Gem Titan</b><span id="bossE"></span></div><div id="bossBar"><i id="bossGhost"></i><i id="bossFill"></i></div></div>
 <div id="lvl"><div class="wrapL"><h2 id="lvH">level <b>2</b></h2><div id="cards"></div></div></div>
-<div id="over"><div class="card"><h2>you <b>fell</b></h2><div id="overT"></div><div class="orow"><button id="again">play again</button><button id="toLobby">lobby</button></div></div></div>
+<div id="over"><div class="card"><h2>you <b>fell</b></h2><div id="overT"></div><div class="orow"><button id="again">play again</button><button id="brEdit">rivals</button><button id="toLobby">lobby</button></div></div></div>
 <div id="joy" class="panel"><span></span></div><div id="joyHint"></div><div id="salProbe"></div>
 </div>
 
@@ -747,63 +749,92 @@ body[data-scr=dlg] #snd{display:none} /* skip sits where the sound button is */
 #stage #teamSwitch .tm{order:2;justify-content:center}
 #stage #teamSwitch .tm b{display:block!important;font:700 12px/14px Fredoka,sans-serif;color:#FFF8EC;text-shadow:0 1px 0 #1c1315,0 0 6px #1c1315}
 #stage #teamSwitch button.on .tm b{color:#F5C76B}
-/* Solo Battle Royale setup & HUD */
-body.royale #teamSwitch,body.royale #weap,body.royale #stats .wb,body.royale #wvL,body.royale #edges{display:none!important}
-#modes .brW{width:min(820px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;padding:24px;border-radius:21px;background:rgba(19,16,29,.94);color:#F7EFE6;display:flex;flex-direction:column;gap:16px;text-align:left;align-items:stretch}
-#modes .brW h2{margin:0;font:700 32px/1 Fredoka,sans-serif;color:#F7EFE6;text-align:center}
-#modes .brW h2 b{color:#F5C76B}
-#brSetup{display:flex;flex-direction:column;gap:16px;font-family:Fredoka,"Avenir Next",system-ui,sans-serif}
-.br-cols{display:grid;grid-template-columns:1fr 1.15fr;gap:16px;align-items:stretch}
-.br-pane{display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:16px;background:#1B162C}
-.br-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
-.br-head b{font-size:16px;color:#F7EFE6}
-.br-head span{font-size:13px;color:#C8BFE0}
-.br-heroes{display:flex;flex-direction:column;gap:8px}
-.br-hbtn{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;border:0;background:#261F3D;color:#F7EFE6;text-align:left;cursor:pointer;font-family:inherit}
-.br-hbtn span{display:flex;flex-direction:column;gap:2px}
-.br-hbtn b{font-size:17px;color:var(--hc)}
-.br-hbtn em{font-style:normal;font-size:12px;font-weight:700;color:#F5C76B}
-.br-hbtn small{font-size:12px;line-height:1.3;color:#C8BFE0}
-.br-hbtn.on{background:#342A54;box-shadow:0 0 0 3px var(--hc)}
-.br-dot{width:12px;height:12px;border-radius:50%;background:var(--hc);flex:none}
-.br-presets{display:flex;flex-wrap:wrap;gap:6px}
-.br-presets button{height:32px;padding:0 12px;border-radius:999px;border:0;background:#261F3D;color:#F7EFE6;font:600 13px/1 inherit;cursor:pointer}
-.br-presets button:hover{background:#342A54}
-.br-roster{display:flex;flex-direction:column;gap:8px}
-.br-rrow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;border-radius:14px;background:#261F3D}
-.br-rname{display:flex;align-items:center;gap:10px}
-.br-rname b{font-size:16px;color:var(--hc)}
-.br-rname small{font-size:12px;color:#C8BFE0}
-.br-cnt{display:flex;align-items:center;gap:10px}
-.br-cnt button{width:34px;height:34px;border-radius:999px;border:0;background:#342A54;color:#F7EFE6;font:700 18px/1 inherit;cursor:pointer;display:grid;place-items:center}
-.br-cnt strong{min-width:20px;text-align:center;font:700 16px/1 inherit;color:#F7EFE6}
-.br-togs{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}
-.br-tog{height:38px;padding:0 14px;border-radius:999px;border:0;background:#261F3D;color:#C8BFE0;font:700 13px/1 inherit;cursor:pointer}
-.br-tog.on{background:#F5C76B;color:#1C140C}
-.br-foot{display:flex;align-items:center;justify-content:center;gap:12px}
-#brDrop{min-width:180px}
-#brBotBtn{display:none;position:absolute;top:calc(var(--sa-t,0px) + 14px);right:calc(var(--sa-r,0px) + 148px);z-index:22;height:38px;padding:0 14px;border-radius:999px;border:0;background:rgba(28,19,21,.78);color:#F7EFE6;font:700 13px/1 Fredoka,sans-serif;align-items:center;cursor:pointer}
-#brBotBtn.on{background:#F5C76B;color:#1C140C}
-#brMap{display:none;position:absolute!important;inset:auto!important;top:calc(var(--sa-t,0px) + 64px)!important;right:calc(var(--sa-r,0px) + 16px)!important;z-index:20;width:116px!important;height:116px!important;border-radius:16px;background:rgba(18,15,28,.86);pointer-events:none;box-shadow:0 6px 20px rgba(0,0,0,.4)}
-#brFeed{position:absolute;top:calc(var(--sa-t,0px) + 188px);right:calc(var(--sa-r,0px) + 16px);z-index:20;display:flex;flex-direction:column;align-items:flex-end;gap:6px;pointer-events:none}
-#brFeed div{padding:6px 12px;border-radius:999px;background:rgba(18,15,28,.82);color:#F7EFE6;font:600 12px/1.2 Fredoka,sans-serif;white-space:nowrap}
-#brFeed div.mine{background:rgba(179,36,63,.92);color:#fff}
-#brGear{display:none;position:absolute;bottom:calc(var(--sa-b,0px) + 88px);left:calc(var(--sa-l,0px) + 16px);z-index:20;gap:8px;pointer-events:none}
-.bg-slot{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;background:rgba(18,15,28,.82);color:#F7EFE6;font:700 12px/1 Fredoka,sans-serif}
-.bg-slot i{width:10px;height:10px;border-radius:50%;background:var(--gc);display:block}
-@media(max-width:760px),(max-height:500px){
-  #modes .brW{padding:16px;gap:12px}
-  #modes .brW h2{font-size:24px}
-  .br-pane{padding:12px;gap:8px}
-  .br-hbtn{padding:8px 10px}
-  .br-hbtn small{display:none}
-  .br-rrow{padding:8px 10px}
-  #brMap{width:88px!important;height:88px!important;top:calc(var(--sa-t,0px) + 56px)!important}
-  #brFeed{top:calc(var(--sa-t,0px) + 150px)}
-  #brBotBtn{right:calc(var(--sa-r,0px) + 118px);height:34px;padding:0 12px}
-  #brGear{bottom:calc(var(--sa-b,0px) + 74px)}
+/* ===== solo royale: setup screen and match HUD, same cream cards, gold gems and serif headings as the rest of the game ===== */
+#modes .brW{gap:16px}
+#modes #brBest{margin:-8px 0 0;font:500 15px/1.3 Fredoka,sans-serif;color:#FFF8EC;text-shadow:0 2px 8px rgba(30,20,12,.7)}
+.brC{width:488px;box-sizing:border-box;padding:24px;border-radius:55px;corner-shape:squircle;background:#F6F0E1;color:#4A3828;display:flex;flex-direction:column;gap:16px;font-family:Fredoka,sans-serif}
+.brC h3{margin:0;font:400 italic 24px/1.1 'Editors Note',serif;text-align:left}
+.brC button{border:0;cursor:pointer;font-family:inherit;color:inherit;-webkit-tap-highlight-color:transparent}
+.brC button:focus-visible{outline:3px solid #9A5B0C;outline-offset:2px}
+.brR{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.brH{display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 8px;border-radius:34px;corner-shape:squircle;background:#E9DFC9;transition:background .15s,translate .15s}
+.brH b{font:600 24px/1 Fredoka,sans-serif}
+.brH:hover{translate:0 -4px}
+.brH.on{background:#f5c76b;color:#1c1315}
+.brg{position:relative;display:block;width:56px;height:56px}
+.brg .gem{position:absolute;inset:0;width:100%;height:100%;stroke:none}
+.brg svg:not(.gem){position:absolute;inset:24%;width:52%;height:52%;fill:none;stroke:#1c1315;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.brH .brg{animation:none}
+.brHd{display:flex;align-items:center;justify-content:space-between;margin-top:8px}
+.brP{display:flex;gap:8px}
+.brP button{height:36px;padding:0 16px;border-radius:21px;corner-shape:squircle;background:#E9DFC9;font:600 15px/1 Fredoka,sans-serif}
+.brP button.on{background:#4A3828;color:#F6F0E1}
+.brSt{display:flex;align-items:center;justify-content:space-between;padding:4px;border-radius:26px;corner-shape:squircle;background:#E9DFC9}
+.brSt span{display:flex;flex-direction:column;align-items:center;font:500 12px/1.2 Fredoka,sans-serif}
+.brSt b{font:600 24px/1 Fredoka,sans-serif;font-variant-numeric:tabular-nums}
+.brSt button{width:44px;height:48px;padding:0;border-radius:21px;background:none;display:grid;place-items:center}
+.brSt button:hover{background:#F6F0E1}
+.brSt button:disabled{opacity:.3;cursor:default;background:none}
+.brSt svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round}
+.brT{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.brT button{display:flex;align-items:center;justify-content:space-between;height:48px;padding:0 16px;border-radius:26px;corner-shape:squircle;background:#E9DFC9;font:600 15px/1 Fredoka,sans-serif}
+.brT i{position:relative;width:40px;height:24px;border-radius:12px;background:#A08C74;transition:background .15s}
+.brT i::after{content:"";position:absolute;left:4px;top:4px;width:16px;height:16px;border-radius:8px;background:#F6F0E1;transition:translate .15s}
+.brT .on i{background:#b3123a}.brT .on i::after{translate:16px 0}
+.brF{display:flex;align-items:center;gap:16px}
+.brF .gb.pri{min-width:224px}
+@media (pointer:coarse){.brP button{height:44px}}
+@container stage (max-width:799px){.brC{width:min(488px,calc(100cqw - 32px));padding:16px;border-radius:42px}}
+@container stage (max-height:540px){
+  #modes .brW{gap:8px;padding:8px 0}
+  #modes #brBest{display:none}
+  #modes .brW h2{align-self:flex-start;margin-left:16px}
+  .brC{width:432px;padding:16px;gap:8px;border-radius:42px}
+  .brC>h3{display:none}
+  .brH{flex-direction:row;justify-content:center;padding:4px;gap:8px;border-radius:26px;height:56px}.brH .brg{width:40px;height:40px}.brH b{font-size:20px}
+  .brHd{margin-top:0}.brP button{height:44px}
+  .brSt button{width:44px;height:44px}.brT button{height:44px}
+  .brF .gb.pri{height:48px}
 }
-@media(max-width:560px){.br-cols{grid-template-columns:1fr}}
+/* a bright map: every number and label carries its own ink edge, so it reads on cream stone too */
+body.royale:not(.titling) :is(#stats b,#stats small,#hpTop b,#hpMax,#brFeed,#brWarn,#brKo,#toast,#combo,.act kbd,#hud kbd){-webkit-text-stroke:4px #1c1315;paint-order:stroke fill;text-shadow:none!important}
+body.royale:not(.titling) :is(#stats small,#hpTop,#hpMax){opacity:1!important}
+body.royale:not(.titling) :is(#toast,#brWarn){-webkit-text-stroke-width:6px}
+body.royale:not(.titling) :is(#pz,#snd,#brAuto){filter:drop-shadow(0 0 1px #1c1315) drop-shadow(0 0 1px #1c1315) drop-shadow(0 1px 2px #1c1315)!important}
+#brEdit{display:none}body.royale #brEdit{display:block}
+#over sup{font:600 24px/1 Fredoka,sans-serif;vertical-align:baseline;opacity:.75}
+
+/* match: words and shapes sit straight on the scene, like the rest of the HUD */
+#brAuto,#brMap,#brGear,#brFeed,#brWarn,#brKo{display:none}
+body.royale:not(.titling) :is(#brMap,#brWarn,#brKo){display:block}
+body.royale:not(.titling) #brAuto{display:grid}
+body.royale:not(.titling) :is(#brGear,#brFeed){display:flex}
+body.royale :is(#stB,#teamSwitch,#weap,#stats .wb,#wvL,#edges,#skills,#lvB,#xpBar,#lvT,#xpT){display:none!important}
+#brAuto{top:16px;right:112px;width:40px;height:40px;padding:0;border:0;place-items:center;cursor:pointer;z-index:30;background:none!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;color:#FFF8EC;filter:drop-shadow(0 2px 4px rgba(40,30,10,.75));transition:transform .15s}
+#brAuto:hover{transform:scale(1.12)}
+#brAuto svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#brAuto.on{color:#f5c76b}
+#brMap{position:absolute!important;inset:calc(var(--sa-t,0px) + 64px) calc(var(--sa-r,0px) + 16px) auto auto!important;width:152px!important;height:152px!important;z-index:20;pointer-events:none;filter:drop-shadow(0 2px 6px rgba(30,20,12,.5))}
+#brFeed{position:absolute;top:calc(var(--sa-t,0px) + 224px);right:calc(var(--sa-r,0px) + 16px);z-index:20;flex-direction:column;align-items:flex-end;gap:4px;pointer-events:none;font:500 15px/1.3 Fredoka,sans-serif;color:#FFF8EC;text-shadow:0 1px 0 #1c1315,0 0 6px #1c1315,0 0 2px #1c1315}
+#brFeed i{font-style:normal;opacity:.9}#brFeed b{font-weight:600}
+#brGear{gap:4px;align-self:flex-end;margin-bottom:4px}body.royale #hpTop{align-items:flex-end}
+.brs .brg{width:32px;height:32px;filter:drop-shadow(0 2px 2px rgba(30,20,12,.5))}
+.brs.no{opacity:.55}
+.brs{display:block}
+#brWarn,#brKo{position:absolute;left:50%;transform:translateX(-50%);z-index:26;white-space:nowrap;pointer-events:none;opacity:0;color:#FFF8EC;text-shadow:0 1px 0 #1c1315,0 0 8px rgba(28,19,21,.9)}
+#brWarn{top:calc(var(--sa-t,0px) + 96px);font:400 italic 38px/1 'Editors Note',serif;transition:opacity .2s}
+#brWarn b{font-weight:400;color:#ff8fa3}#brWarn.on{opacity:1;animation:brPulse .7s ease-in-out infinite alternate}
+@keyframes brPulse{to{scale:1.06}}
+#brKo{bottom:calc(var(--sa-b,0px) + 136px);font:600 24px/1 Fredoka,sans-serif}
+#stats.brHot div:nth-child(3) :is(b,small){color:#ff8fa3!important}
+body.royale:has(#over[style*="grid"]) :is(#brMap,#brFeed,#brGear,#brWarn,#brKo,#brAuto){display:none!important}
+@container stage (max-height:540px){
+  #brMap{inset:calc(var(--sa-t,0px) + 48px) calc(var(--sa-r,0px) + 12px) auto auto!important;width:112px!important;height:112px!important}
+  #brFeed{top:calc(var(--sa-t,0px) + 8px);right:auto;left:calc(var(--sa-l,0px) + 12px);align-items:flex-start;font-size:12px;top:calc(var(--sa-t,0px) + 64px)}
+  #brAuto{top:8px;right:calc(116px + var(--sa-r))}
+  #brWarn{top:calc(var(--sa-t,0px) + 72px);font-size:24px}#brKo{bottom:calc(var(--sa-b,0px) + 104px);font-size:20px}
+}
+@container stage (orientation:portrait){#brAuto{right:108px;top:8px}#brMap{inset:calc(var(--sa-t,0px) + 136px) 12px auto auto!important;width:112px!important;height:112px!important}#brFeed{top:calc(var(--sa-t,0px) + 144px);right:auto;left:20px;align-items:flex-start;font-size:12px}#brWarn{top:calc(var(--sa-t,0px) + 152px);font-size:24px}#brKo{bottom:calc(var(--sa-b,0px) + 240px)}}
 #stage #teamSwitch i,#stage #teamSwitch em{display:none!important}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
@@ -822,15 +853,15 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 Object.assign(window,{THREE,buildGemChibi,tickGems,gemGeo,gemMat,gemInstMat,DIM,PALS,loadSave,writeSave,survivalShards,storyReward,recordStage,grant,unlocked,CHAPTER,STAGES,CAST,STORY_DLG,EffectComposer,RenderPass,UnrealBloomPass,OutputPass,BokehPass,mergeGeometries});
 </script>
 <script defer src="./js/core.js?v=14"></script>
-<script defer src="./js/world.js?v=12"></script>
+<script defer src="./js/world.js?v=13"></script>
 <script defer src="./js/warden.js?v=3"></script>
-<script defer src="./js/hero.js?v=8"></script>
-<script defer src="./js/enemies.js?v=17"></script>
-<script defer src="./js/combat.js?v=29"></script>
+<script defer src="./js/hero.js?v=9"></script>
+<script defer src="./js/enemies.js?v=18"></script>
+<script defer src="./js/combat.js?v=30"></script>
 <script defer src="./js/moves.js?v=4"></script>
-<script defer src="./js/skills.js?v=17"></script>
-<script defer src="./js/game.js?v=19"></script>
-<script defer src="./js/story.js?v=37"></script>
+<script defer src="./js/skills.js?v=18"></script>
+<script defer src="./js/game.js?v=20"></script>
+<script defer src="./js/story.js?v=38"></script>
 <script defer src="./js/cutscene.js?v=10"></script>
 <script defer src="./story/scenes.js?v=5"></script>
 <script defer src="./voice/lines.js?v=4"></script>
@@ -847,8 +878,8 @@ body.cut #dlg .dlA{display:none}
 body.nolv #lvB,body.nolv #lvT,body.nolv #xpT,body.nolv #xpBar{display:none!important} /* story: no level-ups, so no level or xp readouts */
 @media(max-width:600px){body.cut #dlg .dlC{padding:24px 32px;border-radius:38px}body.cut #dlN{font-size:24px}body.cut #dlT{font-size:16px}}</style>
 
-<script defer src="./js/update.js?v=42"></script>
-<script defer src="./js/camera.js?v=13"></script>
+<script defer src="./js/update.js?v=43"></script>
+<script defer src="./js/camera.js?v=14"></script>
 <script defer src="./js/xray.js?v=3"></script>
 <script defer src="./js/finisher.js?v=6"></script>
 <script defer src="./js/zoo.js?v=1"></script>
@@ -857,10 +888,12 @@ body.nolv #lvB,body.nolv #lvT,body.nolv #xpT,body.nolv #xpBar{display:none!impor
 <script defer src="./js/bosslab.js?v=1"></script>
 <script defer src="./js/title.js?v=2"></script>
 <script defer src="./js/sol.js?v=7"></script>
-<script defer src="./js/main.js?v=14"></script>
+<script defer src="./js/main.js?v=15"></script>
 <script defer src="./js/wren.js?v=7"></script>
-<script defer src="./js/team.js?v=18"></script>
-<script defer src="./js/royale.js?v=2"></script>
+<script defer src="./js/team.js?v=19"></script>
+<script defer src="./js/royale-map.js?v=3"></script>
+<script defer src="./js/royale-bots.js?v=2"></script>
+<script defer src="./js/royale.js?v=4"></script>
 <script defer src="./js/cards.js?v=1"></script>
 <script defer src="./js/app.js?v=20"></script>
 <style>/* HUD bars = the enemy head-bar look (Charlie 2026-12-02): square, thick dark outline, flat fill on a dark maroon track */

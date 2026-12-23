@@ -192,7 +192,7 @@ function teamBegin(k){
   if(G.mode==='royale'){
     TEAM.enabled=false;TEAM.pending=null;TEAM.swapCD=TEAM.swapAnim=0;
     swapClear();hero.g.scale.setScalar(1);wrClear();clearSnares();solReset();
-    if(typeof royaleBegin==='function')royaleBegin();
+    royaleBegin();
     return;
   }
   TEAM.enabled=G.mode==='story'||G.mode==='survival';
@@ -219,7 +219,7 @@ reset=function(quiet){
     for(const m of Object.values(TEAM.members))m.guard=0;
     solReset();if(typeof royaleSet==='function')royaleSet(false);renderHp();
   }else if(G.mode==='royale'&&!teamStarting){
-    if(typeof royaleBegin==='function')royaleBegin();
+    royaleBegin();
   }else if(TEAM.enabled&&!teamStarting)teamBegin(k);
 };
 const teamStart=startGame;

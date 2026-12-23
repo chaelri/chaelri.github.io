@@ -175,9 +175,9 @@ const P={x:0,z:0,vx:0,vz:0,kx:0,kz:0,face:Math.PI,hp:100,max:100,inv:0,hurtT:0,a
   roll:0,rollCD:0,rdx:0,rdz:1,burn:0,burnTick:0,chill:0,combo:0,comboT:0,heartT:0,lv:1,xp:0,need:7,charge:0,swings:0,spinT:0,novaT:0,rollMax:.95,stormT:0,stormN:0,stormAcc:0,slots:[],acd:{},dashT:0,whirlT:0,quakeT:0,dHit:new Set(),buff:null,shield:0,xT:0,mv:null};
 const U={critd:0,eagle:0,fan:0,rain:0,snipe:0,leap:0,gnova:0,dmg:0,speed:0,multi:0,pierce:0,arc:0,spin:0,hp:0,move:0,crit:0,status:0,magnet:0,roll:0,nova:0,orbit:0,bolt:0,pulse:0,meteor:0,turret:0,dashs:0,whirl:0,quake:0,xslash:0,xmark:0,triplex:0,rush:0,rising:0,blink:0,cleave:0};
 // growth: every level adds 5% attack; skills hit harder and come back sooner as you level, so late game they out-scale basic attacks
-const ATKM=()=>(1+.05*(P.lv-1))*solDamage()*(typeof royalePowerMult==='function'?royalePowerMult():1),SKM=()=>1.4+.02*(P.lv-1),CDM=()=>Math.max(.3,1-.006*(P.lv-1)),KEYS='ERCXVG',SLOTS=6;
-const moveSP=()=>7.2*(1+.12*U.move)*(P.chill>0?.65:1)*(P.buff&&P.buff.type==='haste'?1.35:1)*solHaste()*(typeof royaleSpeedMult==='function'?royaleSpeedMult():1);
-const rangeOf=()=>(P.weapon==='sword'?WEAP.sword.reach+.5*U.arc:WEAP.bow.range+2*U.eagle)*(typeof royaleRangeBonus==='function'?royaleRangeBonus():1);
+const ATKM=()=>(1+.05*(P.lv-1))*solDamage()*(G.mode==='royale'?royalePowerMult():1),SKM=()=>1.4+.02*(P.lv-1),CDM=()=>Math.max(.3,1-.006*(P.lv-1)),KEYS='ERCXVG',SLOTS=6;
+const moveSP=()=>7.2*(1+.12*U.move)*(P.chill>0?.65:1)*(P.buff&&P.buff.type==='haste'?1.35:1)*solHaste()*(G.mode==='royale'?royaleSpeedMult():1);
+const rangeOf=()=>G.mode==='royale'?royaleRange():P.weapon==='sword'?WEAP.sword.reach+.5*U.arc:WEAP.bow.range+2*U.eagle;
 function setWeapon(w,keepLook){P.weapon=w;P.atkT=-1;if(!keepLook){setKnight(w==='sword');setScout(w==='bow')}sword.visible=w==='sword';bow.visible=w==='bow';document.querySelectorAll('#weap .ib').forEach(b=>b.classList.toggle('on',b.dataset.w===w))}
 function setElMode(m){P.elMode=m;if(m!=='auto')applyEl(m);document.querySelectorAll('#els .ib').forEach(b=>b.classList.toggle('on',b.dataset.e===m))}
 function applyEl(el){if(P.el===el&&bladeM.userData.el===el)return;P.el=el;bladeM.userData.el=el;bladeM.uniforms.uB.value.set(EL[el].blade[0]);bladeM.uniforms.uE.value.set(EL[el].blade[1]);coreM.color.set(EL[el].c);nock.material=ARROW_M[el];

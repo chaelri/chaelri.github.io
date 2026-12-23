@@ -144,7 +144,7 @@ const SCR={
     if(id==='landing'||titleEnemySet.length)titleEnemies(id==='landing');
     if(id==='landing'){battleWarden.show(false);hero.setPalette('rose');setWeapon('sword');setKnight(true);setScout(false)}else if(id==='lobby'||id==='modes')menuHero();
     const el=$(SCR_EL[id]);el.style.display='grid';
-    if(id==='modes'){if(typeof royaleBindSetup==='function'){royaleBindSetup();royaleRenderSetup()}}
+    if(id==='modes'){royaleRenderSetup()}
     if(id==='story')renderStory();
     renderWallet();
     if(id==='lobby'||id==='modes'||id==='story'||id==='sres')riseIn(el);
@@ -156,7 +156,7 @@ const SCR={
     if(go)e.preventDefault();
     if(UI.scr==='landing'){if(go)landingTap();return}
     if(UI.scr==='lobby'){if(go)$('lbPlay').click();else if(k==='KeyC')showClass();return}
-    if(UI.scr==='modes'){if(go&&typeof startRoyale==='function')startRoyale();else if(k==='Escape'||k==='Backspace')SCR.go('lobby');return}
+    if(UI.scr==='modes'){if(go)startRoyale();else if(k==='Escape'||k==='Backspace')SCR.go('lobby');return}
     if(UI.scr==='dlg'){if(go)dlgNext();else if(k==='Escape')dlgEnd();return}
     if(UI.scr==='story'){
       if(go)$('smPlay').click();
@@ -183,7 +183,7 @@ $('lbSet').onclick=()=>{audio();openSettings()};
 $('toLobby').onclick=()=>toLobby();
 /* mode select: survival = the endless arena, story = locked until chapter 1 ships */
 document.querySelectorAll('#modes .mg').forEach(m=>{m.innerHTML=GEM_SVG});
-function renderModes(){if(typeof royaleRenderSetup==='function')royaleRenderSetup()}
+function renderModes(){if(typeof royaleRenderSetup==='function')royaleRenderSetup()} /* the wallet can draw before royale.js has loaded */
 function startSurvival(){academySet(false);if(typeof royaleSet==='function')royaleSet(false);kaelMode(false);audio();G.mode='survival';persist();startGame()}
 if($('mdSurv'))$('mdSurv').onclick=startSurvival;
 if($('mdBack'))$('mdBack').onclick=()=>SCR.go('lobby');

@@ -190,10 +190,10 @@ function killEnemy(e,quiet){ // quiet: cleared by the boss arrival - shatters, n
   if(!quiet&&!e.finHeld&&G.mode==='story'&&storyFinal(e)){storyHold(e);return} // the stage's last hit: freeze on it, zoom in, then let it shatter where you can see it
   e.state='dead';scene.remove(e.g);if(e.tele){scene.remove(e.tele.g);e.tele=null}if(e.slamRing){scene.remove(e.slamRing);e.slamRing=null}if(e.line){scene.remove(e.line);e.line=null}
   enemies=enemies.filter(o=>o!==e);if(!quiet)G.kills++;if(!quiet&&e.wv===G.wave)G.wl=Math.max(0,G.wl-1);sfx('shatter');if(!quiet&&G.mode==='story')storyKill(e);
-  if(G.mode==='royale'&&typeof royaleOnKill==='function')royaleOnKill(e,quiet);
+  if(G.mode==='royale')royaleOnKill(e,quiet);
   if(e===G.boss){G.boss=null;G.slowmo=Math.max(G.slowmo||0,2);G.bossCine={x:e.x,z:e.z,t:0};$('flash').animate([{opacity:.75},{opacity:0}],{duration:700});$('boss').style.display='none';toast('titan <b>shattered</b>');setTimeout(()=>healPlayer(30),300)}
   if(!quiet&&G.mode!=='royale')gainXp(Math.max(1,Math.round(({shard:1,bouncer:2,spitter:2,golem:5,titan:25,ram:3,mage:3,caster:4}[e.type]||1)*(e.elite?3:1)*(e.golden?3:1)*(e.mini?.5:1))));
-  const cols=ECOL[e.el][e.type];
+  const cols=e.isBot?[e.cfg.gem[1],e.cfg.gem[4]]:ECOL[e.el][e.type];
   {const sz=e.T.size,b=new THREE.Mesh(burstG,burstMat(e.el));b.position.set(e.x,.55*sz+.3,e.z);scene.add(b);fx.push({m:b,mat:b.material,t:0,life:.22,kind:'burst',r0:.35*sz,r1:1.6*sz+.6});
     ringFx(e.x,e.z,EL[e.el].hex,.3,3*sz,.45,.7);if(!e.T.boss)hs(.06);for(let j=0;j<6;j++)trail(e.x+rnd(-.4,.4)*sz,rnd(.4,1.4)*sz,e.z+rnd(-.4,.4)*sz,e.el,.5,1.4)}
   for(let i=0,n=shards.length>160?5:12;i<n;i++){const m=bp(shardG,shardMat(cols));const a=Math.random()*Math.PI*2,s=rnd(3,8);
