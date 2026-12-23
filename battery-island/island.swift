@@ -43,7 +43,7 @@ enum ReturnKey {
             var id = EventHotKeyID()
             GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
                               nil, MemoryLayout<EventHotKeyID>.size, nil, &id)
-            if id.id == FullKey.id { FullKey.action() } else if id.id == TeamsKey.id { TeamsKey.action() } else { ReturnKey.action() }
+            if id.id == FullKey.id { FullKey.action() } else { ReturnKey.action() }
             return noErr
         }, 1, &spec, nil, nil)
     }
@@ -58,67 +58,6 @@ enum FullKey {
         ReturnKey.install()
         RegisterEventHotKey(UInt32(kVK_ANSI_C), UInt32(cmdKey | optionKey), EventHotKeyID(signature: 0x49534C44, id: id),
                             GetApplicationEventTarget(), 0, &key)
-    }
-}
-
-// Option-Command-T from any app (or the notch icon): open Teams Chat in iPhone Mirroring, copy summary, show banner.
-enum TeamsKey {
-    static let id: UInt32 = 10
-    static var action: () -> Void = {}
-    static var key: EventHotKeyRef?
-    static var busy = false
-    static func register() {
-        ReturnKey.install()
-        RegisterEventHotKey(UInt32(kVK_ANSI_T), UInt32(cmdKey | optionKey), EventHotKeyID(signature: 0x49534C44, id: id),
-                            GetApplicationEventTarget(), 0, &key)
-    }
-    static func postIslandNotice(title: String, text: String) {
-        let dir = "/tmp/teams-mirror"
-        let jsonPath = "\(dir)/error.json"
-        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
-        let payload: [String: Any] = [
-            "title": title,
-            "subtitle": text,
-            "error": true,
-            "items": []
-        ]
-        if let data = try? JSONSerialization.data(withJSONObject: payload, options: []) {
-            try? data.write(to: URL(fileURLWithPath: jsonPath))
-            let islandBin = NSHomeDirectory() + "/Applications/Island.app/Contents/MacOS/island"
-            if FileManager.default.isExecutableFile(atPath: islandBin) {
-                let proc = Process()
-                proc.executableURL = URL(fileURLWithPath: islandBin)
-                proc.arguments = ["teams", jsonPath]
-                proc.standardOutput = FileHandle.nullDevice
-                proc.standardError = FileHandle.nullDevice
-                try? proc.run()
-            }
-        }
-    }
-    static func run() {
-        if busy { return }
-        busy = true
-        DispatchQueue.global(qos: .userInitiated).async {
-            defer { DispatchQueue.main.async { busy = false } }
-            let proc = Process()
-            proc.executableURL = URL(fileURLWithPath: "/bin/zsh")
-            proc.arguments = ["-c", "/Users/charliecayno/chaelri.github.io/tools/teams-mirror/run.sh"]
-            let pipe = Pipe()
-            proc.standardError = pipe
-            proc.standardOutput = Pipe()
-            do {
-                try proc.run()
-                proc.waitUntilExit()
-                if proc.terminationStatus != 0 {
-                    let data = pipe.fileHandleForReading.readDataToEndOfFile()
-                    let err = String(data: data, encoding: .utf8)?
-                        .trimmingCharacters(in: .whitespacesAndNewlines) ?? "Failed"
-                    postIslandNotice(title: "TEAMS ERROR", text: String(err.prefix(180)))
-                }
-            } catch {
-                postIslandNotice(title: "TEAMS ERROR", text: "Could not launch teams-mirror")
-            }
-        }
     }
 }
 
@@ -143,55 +82,6 @@ let budsName = args.count > 2 ? args[2] : "ULT WEAR"
 let compact = isPlug || mode == "unplug" || isBuds
 let isReply = mode == "reply"
 let isRefresh = mode == "refresh"
-let isTeams = mode == "teams"
-struct TeamsNoticeItem: Decodable, Identifiable {
-    let id = UUID()
-    let section: String?
-    let name: String
-    let time: String
-    let preview: String
-    let isRecent: Bool?
-    let avatarPath: String?
-    enum CodingKeys: String, CodingKey { case section, name, time, preview, isRecent, avatarPath }
-}
-struct TeamsNotice: Decodable {
-    let title: String
-    let subtitle: String
-    let error: Bool
-    let items: [TeamsNoticeItem]
-}
-let teamsNotice: TeamsNotice? = {
-    guard isTeams, args.count > 2,
-          let data = FileManager.default.contents(atPath: args[2]) else { return nil }
-    return try? JSONDecoder().decode(TeamsNotice.self, from: data)
-}()
-let teamsListHeight: CGFloat = {
-    guard let notice = teamsNotice, !notice.items.isEmpty else { return 0 }
-    let sections = Set(notice.items.compactMap { $0.section?.lowercased() }).count
-    // Balanced bottom breathing room under the last row.
-    let raw = CGFloat(notice.items.count) * 52 + CGFloat(max(1, sections)) * 24 + 26
-    return min(540, raw)
-}()
-func teamsInitials(_ name: String) -> String {
-    let parts = name
-        .replacingOccurrences(of: "(You)", with: "")
-        .split(whereSeparator: { $0 == " " || $0 == "-" })
-        .prefix(2)
-    let letters = parts.compactMap { $0.first }.map { String($0).uppercased() }.joined()
-    return letters.isEmpty ? "T" : letters
-}
-func teamsAvatarColor(_ name: String) -> Color {
-    let palette: [Color] = [
-        Color(red: 0.23, green: 0.29, blue: 0.42),
-        Color(red: 0.38, green: 0.39, blue: 0.65),
-        Color(red: 0.48, green: 0.29, blue: 0.36),
-        Color(red: 0.18, green: 0.35, blue: 0.34),
-        Color(red: 0.29, green: 0.33, blue: 0.39),
-        Color(red: 0.31, green: 0.27, blue: 0.41)
-    ]
-    let hash = name.unicodeScalars.reduce(0) { ($0 &* 31) &+ Int($1.value) }
-    return palette[abs(hash) % palette.count]
-}
 let refreshSub = isRefresh && args.count > 2 ? args[2] : ""
 let refreshWas = isRefresh && args.count > 3 ? Double(args[3]) ?? 100 : 100
 let replyTitle = args.count > 2 ? args[2] : "CLAUDE REPLIED!"
@@ -505,7 +395,7 @@ struct ReplyRow: View {
 final class Model: ObservableObject {
     @Published var open = false
     @Published var shown = false
-    @Published var fill: CGFloat = isTeams ? 0 : isRefresh ? CGFloat(max(0, 100 - refreshWas)) / 100 : isPlug || mode != "unplug" ? 0 : 1
+    @Published var fill: CGFloat = isRefresh ? CGFloat(max(0, 100 - refreshWas)) / 100 : isPlug || mode != "unplug" ? 0 : 1
     @Published var pop = false
     @Published var pulse = false
     @Published var zoom = false
@@ -517,11 +407,10 @@ struct IslandView: View {
     let notch: CGSize
     let close: () -> Void
 
-    var teamsAccent: Color { (teamsNotice?.error ?? false) ? Color(red: 1.0, green: 0.42, blue: 0.36) : Color(red: 98/255, green: 100/255, blue: 167/255) }
-    var accent: Color { isTeams ? teamsAccent : isRefresh ? claudeOrange : isLow ? Color(red: 1.0, green: 0.42, blue: 0.36) : Color(red: 0.30, green: 0.87, blue: 0.47) }
+    var accent: Color { isRefresh ? claudeOrange : isLow ? Color(red: 1.0, green: 0.42, blue: 0.36) : Color(red: 0.30, green: 0.87, blue: 0.47) }
     var width: CGFloat { model.open ? (compact ? notch.width + (isBuds ? 300 : 240) : 400) : notch.width }   // buds: room for "Disconnected"
     var inset: CGFloat { model.floating ? 0 : notch.height }
-    var height: CGFloat { model.open ? (compact ? inset + (model.floating ? 36 : 4) : inset + (isTeams ? 80 + teamsListHeight : isReply ? 96 : 80)) : notch.height }
+    var height: CGFloat { model.open ? (compact ? inset + (model.floating ? 36 : 4) : inset + (isReply ? 96 : 80)) : notch.height }
     var radius: CGFloat { model.open ? (compact ? 16 : 32) : 10 }
 
     var body: some View {
@@ -538,116 +427,6 @@ struct IslandView: View {
                     if compact {
                         PowerRow(model: model, notch: notch)
                             .frame(height: model.floating ? 36 : notch.height + 4)
-                    } else if isTeams, let notice = teamsNotice {
-                        VStack(spacing: 0) {
-                            HStack(spacing: 16) {
-                                ZStack {
-                                    Circle().stroke(accent.opacity(0.22), lineWidth: 5)
-                                    Circle().trim(from: 0, to: model.fill)
-                                        .stroke(accent, style: StrokeStyle(lineWidth: 5, lineCap: .round))
-                                        .rotationEffect(.degrees(-90))
-                                    Image(systemName: notice.error ? "exclamationmark.triangle.fill" : "bubble.left.and.text.bubble.right.fill")
-                                        .font(.system(size: 18, weight: .bold))
-                                        .foregroundStyle(accent)
-                                        .scaleEffect(!model.pop ? 0.2 : 1)
-                                }
-                                .frame(width: 48, height: 48)
-                                .background {
-                                    if !notice.error {
-                                        Circle().stroke(accent, lineWidth: 2)
-                                            .scaleEffect(model.pulse ? 1.5 : 1)
-                                            .opacity(model.pulse ? 0 : 0.8)
-                                    }
-                                }
-
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(notice.title)
-                                        .font(.system(size: 16, weight: .semibold, design: .rounded))
-                                        .foregroundStyle(.white)
-                                    Text(notice.subtitle)
-                                        .font(.system(size: 13, weight: .medium, design: .rounded))
-                                        .foregroundStyle(.white.opacity(0.62))
-                                        .lineLimit(2)
-                                }
-                                Spacer(minLength: 8)
-                                if notice.error {
-                                    Text("!")
-                                        .font(.system(size: 26, weight: .bold, design: .rounded))
-                                        .monospacedDigit()
-                                        .foregroundStyle(accent)
-                                }
-                            }
-                            .padding(.horizontal, 24)
-                            .frame(width: 400, height: 80)
-
-                            if !notice.items.isEmpty {
-                                ScrollView(.vertical, showsIndicators: false) {
-                                    VStack(alignment: .leading, spacing: 0) {
-                                        ForEach(Array(notice.items.enumerated()), id: \.element.id) { idx, item in
-                                            let sec = item.section ?? "Chats"
-                                            let prevSec = idx > 0 ? (notice.items[idx - 1].section ?? "Chats") : ""
-                                            if idx == 0 || sec.lowercased() != prevSec.lowercased() {
-                                                Text(sec)
-                                                    .font(.system(size: 12, weight: .semibold, design: .rounded))
-                                                    .foregroundStyle(.white.opacity(0.68))
-                                                    .padding(.top, idx == 0 ? 4 : 12)
-                                                    .padding(.bottom, 6)
-                                                    .padding(.leading, 4)
-                                            }
-                                            HStack(spacing: 12) {
-                                                ZStack {
-                                                    if let p = item.avatarPath, !p.isEmpty, let pic = NSImage(contentsOfFile: p) {
-                                                        Image(nsImage: pic)
-                                                            .resizable()
-                                                            .scaledToFill()
-                                                            .frame(width: 40, height: 40)
-                                                            .clipShape(Circle())
-                                                    } else {
-                                                        Circle()
-                                                            .fill(teamsAvatarColor(item.name))
-                                                            .frame(width: 40, height: 40)
-                                                            .overlay(
-                                                                Text(teamsInitials(item.name))
-                                                                    .font(.system(size: 13, weight: .bold, design: .rounded))
-                                                                    .foregroundStyle(.white)
-                                                            )
-                                                    }
-                                                }
-                                                .frame(width: 40, height: 40)
-
-                                                VStack(alignment: .leading, spacing: 2) {
-                                                    HStack(spacing: 8) {
-                                                        Text(item.name)
-                                                            .font(.system(size: 13, weight: .semibold, design: .rounded))
-                                                            .foregroundStyle(.white)
-                                                            .lineLimit(1)
-                                                        Spacer(minLength: 8)
-                                                        if !item.time.isEmpty {
-                                                            Text(item.time)
-                                                                .font(.system(size: 12, weight: .regular, design: .rounded))
-                                                                .foregroundStyle(.white.opacity(0.55))
-                                                                .lineLimit(1)
-                                                        }
-                                                    }
-                                                    if !item.preview.isEmpty {
-                                                        Text(item.preview)
-                                                            .font(.system(size: 12, weight: .regular, design: .rounded))
-                                                            .foregroundStyle(.white.opacity(0.60))
-                                                            .lineLimit(1)
-                                                    }
-                                                }
-                                            }
-                                            .padding(.vertical, 6)
-                                            .padding(.horizontal, 4)
-                                        }
-                                    }
-                                    .padding(.horizontal, 16)
-                                    .padding(.bottom, 16)
-                                }
-                                .frame(width: 400, height: teamsListHeight)
-                            }
-                        }
-                        .padding(.top, max(0, inset - 4))
                     } else if isReply {
                         ReplyRow(model: model)
                             .frame(width: 400, height: 96)
@@ -737,7 +516,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if screen.safeAreaInsets.top > 0, let l = screen.auxiliaryTopLeftArea, let r = screen.auxiliaryTopRightArea {
             notch = CGSize(width: screen.frame.width - l.width - r.width, height: screen.safeAreaInsets.top)
         }
-        let size = CGSize(width: 480, height: isTeams ? min(700, max(180, notch.height + 92 + teamsListHeight)) : 180)
+        let size = CGSize(width: 480, height: 180)
         panel = NSPanel(contentRect: NSRect(x: screen.frame.midX - size.width / 2,
                                             y: screen.frame.maxY - size.height,
                                             width: size.width, height: size.height),
@@ -770,29 +549,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         place(false)
         Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { _ in place(true) }
         panel.orderFrontRegardless()
-        if isTeams {
-            let candidates = [
-                NSHomeDirectory() + "/bling/teams-notif.mp3",
-                NSHomeDirectory() + "/bling/teams-notif.wav",
-                NSHomeDirectory() + "/bling/teams-notif.m4a",
-                NSHomeDirectory() + "/bling/teams-notif.aiff",
-                "/System/Library/Sounds/Glass.aiff"
-            ]
-            if let path = candidates.first(where: { FileManager.default.fileExists(atPath: $0) }),
-               let teamsSound = NSSound(contentsOfFile: path, byReference: true) {
-                teamsSound.volume = 0.7
-                teamsSound.play()
-            }
-        } else {
-            sound?.play()
-        }
+        sound?.play()
 
         after(0.15) {
             withAnimation(.spring(response: 0.45, dampingFraction: 0.68)) { self.model.open = true }
         }
         after(0.30) {
             withAnimation(.easeOut(duration: 0.3)) { self.model.shown = true }
-            withAnimation(.easeInOut(duration: isRefresh || isTeams ? 1.1 : 0.9)) { self.model.fill = (isRefresh || isTeams) ? 1 : CGFloat(percent) / 100 }
+            withAnimation(.easeInOut(duration: isRefresh ? 1.4 : 0.9)) { self.model.fill = isRefresh ? 1 : CGFloat(percent) / 100 }
         }
         after(0.45) {
             withAnimation(.spring(response: 0.4, dampingFraction: 0.45)) { self.model.pop = true }
@@ -803,11 +567,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         after(0.9) {
             withAnimation(.easeOut(duration: 1.3).repeatCount(4, autoreverses: false)) { self.model.pulse = true }
         }
-        var left = isTeams ? 9.0 : isReply ? 6.0 : compact ? 2.8 : isRefresh ? 9.0 : 7.0   // only counts down while the pointer is elsewhere
+        var left = isReply ? 6.0 : compact ? 2.8 : isRefresh ? 9.0 : 7.0   // only counts down while the pointer is elsewhere
         Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] timer in
             guard let self = self else { return }
             let mouse = NSEvent.mouseLocation, frame = self.panel.frame
-            let tall = (self.model.floating ? 0 : notch.height) + (compact ? 36 : isTeams ? 80 + teamsListHeight : isReply ? 96 : 80)
+            let tall = (self.model.floating ? 0 : notch.height) + (compact ? 36 : isReply ? 96 : 80)
             if abs(mouse.x - frame.midX) <= 200 && mouse.y >= frame.maxY - tall && mouse.y <= frame.maxY + 1 { return }
             left -= 0.25
             if left <= 0 { timer.invalidate(); self.dismiss() }
@@ -3432,17 +3196,6 @@ struct Sidebar: View {
             HStack(spacing: 8) {
                 Text("Chats").font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(.white)
                 Spacer(minLength: 0)
-                Button { TeamsKey.run() } label: {
-                    Image(systemName: "bubble.left.and.text.bubble.right.fill")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(.white)
-                        .frame(width: 24, height: 24)
-                        .background(Circle().fill(Color(red: 98/255, green: 100/255, blue: 167/255)))
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .help("Teams Mirror (⌥⌘T)")
-                .accessibilityLabel("Teams Mirror")
                 Button { model.showBatLog = true } label: {
                     ZStack(alignment: .bottomTrailing) {
                         Image(systemName: "battery.75percent").font(.system(size: 14, weight: .bold))
@@ -5694,8 +5447,6 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         FullKey.action = { [weak self] in self?.toggleFullKey() }
         FullKey.register()
-        TeamsKey.action = { TeamsKey.run() }
-        TeamsKey.register()
         startRemote()
         Headless.shared.onAsk = { [weak self] ask in
             guard let self = self else { return }
@@ -7382,7 +7133,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if model.replies.count > 3, let i = model.replies.firstIndex(where: { $0.id != model.composing }) { model.replies.remove(at: i) }
             if reply.title.hasPrefix("MEETING") {
                 playReplySound(title: reply.title)
-            } else if !(reply.title.hasPrefix("CODEX") || reply.title.hasPrefix("GEMINI") || reply.title.hasPrefix("TEAMS")) {
+            } else if !(reply.title.hasPrefix("CODEX") || reply.title.hasPrefix("GEMINI")) {
                 readLive()
                 refreshHistory()
                 playReplySound(title: reply.title)
