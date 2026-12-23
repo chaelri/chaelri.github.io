@@ -314,7 +314,9 @@ manifest.webmanifest  name, short_name, start_url ./
     "screen changes are real animations (curved curtain + loader + rise), driven by the web animations api, not gated on reduce-motion; buttons show progress",
     "verified in Claude in Chrome before delivering (every web design job): JS spacing audit, real screenshots of each section, 390px mobile check; fix, re-check, then report",
     "judge it before showing it: does anything look awkward? weird? is it good from a UI/UX perspective? does it satisfy the brief checklist? fix fails, re-render, and report per take what passes, what was fixed, what is still weak",
-    "tlw options match the real thing: copy/load real CSS, fonts, icons, portraits, surrounding controls and proportions from the live app/game — never simplified placeholders or vibe mockups"
+    "tlw options match the real thing: copy/load real CSS, fonts, icons, portraits, surrounding controls and proportions from the live app/game — never simplified placeholders or vibe mockups",
+    "procedural illustration craft: use shared HiDPI Canvas/SVG primitives (triangulated facets, directional-light faceted stones, cylindrical shading strips, soft cast shadows, real codebase landmarks, unobstructed copy space) with zero heavy black inner strokes; reuse the 3D painter's-algorithm lathe engine on 3D/faceted subjects",
+    "tlw variety, framing and CSS hygiene: true structural variety across A/B/C; equalize heights on an outer borderless showcase stage (never stretch the inner card or add 1px outer borders); zero eyebrow tags or 2-line Pick buttons; compact ~300-500 line data-driven code; strict class-scoped SVG/button selectors; native 430px fit + orientation switcher + themed tlwPanel; cap confidence at 6/10 if unviewed"
   ],
 
   extend: [

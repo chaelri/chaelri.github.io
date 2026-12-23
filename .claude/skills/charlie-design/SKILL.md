@@ -239,13 +239,30 @@ The playable character for 3D pages/games. Reference implementation: `.claude/sk
 
 **What Charlie rejected on the way:** floating shards orbiting the head; a gem heart in the middle of the body; the bean/pear body with separate feet and mitten hands (head merged into body, thin arms, blobby); auto-spinning previews (show a fixed 3/4 view, drag to turn).
 
-## 20. TLW options: as accurate as possible to the real thing (Charlie, 2026-12-23)
+## 20. TLW options: real-thing accuracy & craft rules (Charlie, 2026-12-23)
 
 When building a `tlw` (temporary local website) to compare UI or game options, **recreate the real thing as accurately as possible** — never a loose wireframe, simplified placeholder, or "vibe" stand-in.
 
 - **Use the real assets, CSS, and markup from the live app/game:** copy or load the actual fonts, exact CSS classes, colors, radii, icons, hero portraits/renders, and surrounding controls (e.g., for Gem Arena `#brSet`, use the real hero icons/portraits, real squircle `.brC` styling, real buttons/toggles, and real game backdrop — never placeholder circles or rough stand-in faces).
-- **Match exact proportions and orientation:** keep the real component's exact width, spacing, density, and orientation (landscape 932x430 for landscape games/desktop apps, portrait 430px for phone UIs).
-- **Drop-in ready:** every option should look indistinguishable from the real shipped app so the winning option's code can drop straight into the codebase without a redesign pass.
+- **True structural & metaphorical variety across options:** each option (A, B, C) must explore a genuinely distinct interaction and visual metaphor (e.g. expanding picture-book accordion, spinning 3D diorama object, top-down tactical field chart) — never 3 minor skin/layout tweaks of the same rectangle.
+- **Outer showcase stage, compact inner card:** equalize row heights on an outer borderless showcase stage (`display:grid; place-items:center`), NEVER by stretching the inner component card (which leaves dead empty space inside short cards like `Before`) and NEVER wrap options in `1px` outer card borders.
+- **Zero AI-slop micro-chrome:** no uppercase eyebrow/category tags (`BEFORE`, `3-UP SVG SCENES`), no filler footnotes beside Pick buttons, and always enforce `white-space: nowrap` on Pick buttons so labels never wrap onto two lines on mobile.
+- **Compact data-driven code (~300–500 lines):** generate repeated options and artwork from compact data + reusable JS render helpers instead of pasting 1,500+ lines of raw hand-coded SVG/CSS bloat.
+- **Strict CSS selector scoping:** never write bare descendant selectors like `.art-box svg { width:100%; height:100% }` (which blow up nested badge/checkmark SVGs over the artwork) or broad resets like `.card button { color:inherit; background:none }` that override child button classes (like `done`); scope artwork (`svg.art`) and badges (sibling `.tick`) by explicit class.
+- **Native 430px fit + orientation switcher + themed `tlwPanel`:** the default view must fit 430px phones natively with zero horizontal clipping; for landscape apps/games add a desktop / 430px portrait / 932×430 landscape preview switcher; always set `--card`, `--bg`, `--ink`, `--muted`, `--line` on `:root` so `tlw.js`'s answer panel matches the page palette.
+- **Real verification & honest confidence:** verify rendered screenshots across desktop, 430px portrait, and 932×430 landscape (for landscape apps/games). If renders were not inspected by eye in a browser, cap `window.TLW_CONFIDENCE.score` at `6/10`.
+
+## 21. Procedural illustration & game art craft (Charlie, 2026-12-23)
+
+When a UI, card, or game TLW needs custom illustrations, icons, or miniature worlds, make them look like cohesive storybook/game art — never code-drawn clipart.
+
+- **Build a tiny shared procedural art engine (~25–50 lines of HiDPI 2x Canvas 2D, or clean layered flat-shaded SVG planes):**
+  - `facets()` — triangulated low-poly meshes for skies, meadows, water, and card backgrounds with subtle seeded per-triangle value jitter (`5–10%`) instead of flat single-stop CSS gradients.
+  - `stone()` — cut-gem crown-and-table polygons shaded from ONE consistent directional light vector (e.g. upper-left `[-0.48, 0.72, 0.5]`) with a subtle specular highlight facet; reuse across foliage/bushes, tree canopies, suns, moons, lanterns, and badges so every object shares one cohesive material language.
+  - `strips()` — 5-band cylindrical shading strips for towers, walls, trunks, and waterfalls to give instant 3D volume.
+  - **Zero heavy black inner outlines on small scenes:** never trace tiny trees, roofs, hills, or clouds with `1.5–2.5px` dark strokes inside thumbnails. Use layered atmospheric color planes and value contrast; reserve dark ink outlines only for focal emblems or outer card frames.
+- **Reuse the 3D painter's-algorithm lathe engine on 3D/faceted subjects:** whenever the subject is 3D or faceted (Gem Arena, jars, collectibles), build at least one option with real rotating/tilting 3D painter's-algorithm `lathe()` geometry (Section 17) rather than repeating flat 2D card layouts.
+- **Grounded depth, real codebase details & unobstructed copy space:** pull real coordinates, landmarks, and visual motifs straight from the live codebase; ground buildings, clumps, and cards with soft directional cast shadows; add 1–2 charming storytelling micro-details (e.g. eyes peeking out of a bush, moon reflected in a pond, shadowed torn-paper split seam); and compose artwork with built-in copy space (open sky or dedicated band) so text never covers the focal subject.
 
 ## 14. Reusable pieces (copy these, Charlie likes them)
 
@@ -295,4 +312,4 @@ Always use the Web Animations API (ignores the OS reduce-motion that is ON on Ch
     - **Is it good from a UI/UX perspective?** (one-second read of what it is, clear hierarchy, every detail findable, readable at thumbnail and phone size)
     - **Does it satisfy the brief?** Write a checklist from the brief and any reference (e.g. "obviously Christmas at thumbnail size", faith context, ties to the requester's sample) before building; score each item per take.
     Fix every fail and re-render before delivering. Never hand over with just "there it is": the reply states, per take, what passes, what was fixed, and anything still weak.
-13. **TLW options match the real thing (Charlie, 2026-12-23).** Every `tlw` option is built as accurately as possible to the real live app/game — real CSS, fonts, icons, portraits/assets, surrounding controls, and proportions — never simplified stand-ins or vibe mockups.
+13. **TLW options match the real thing + Opus craft bar (Charlie, 2026-12-23).** Real app CSS/fonts/assets/proportions; true structural variety across A/B/C (including 3D painter's-algorithm `lathe()` on 3D/faceted subjects); shared procedural art primitives (`facets`, directional-light `stone`, cylindrical `strips`) with zero heavy black inner strokes, soft cast shadows, real codebase details, and unobstructed copy space; borderless outer showcase stage keeping inner cards compact; zero eyebrow tags or 2-line Pick buttons; compact ~300–500 line code with strict class-scoped SVG/button selectors; native 430px fit + orientation switcher + themed `tlwPanel`; cap `TLW_CONFIDENCE.score` at 6/10 if not visually verified in screenshots.
