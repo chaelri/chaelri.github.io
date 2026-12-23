@@ -2764,6 +2764,15 @@ function boot() {
         syncSet();
       }
     }
+    // One-time migration: log Charlie's ₱62,501.54 BPI prepaid credit (overpayment from ₱80k MacBook Pro advance).
+    if (val && !appData.bpiCreditDec2026) {
+      appData.bpiCreditDec2026 = true;
+      const bpi = (appData.accounts || []).find((a) => a.id === "acc2" || (a.owner === "charlie" && /bpi/i.test(a.name || "")));
+      if (bpi) {
+        bpi.amount = 62501.54;
+        syncSet();
+      }
+    }
     if (reconcileAutoPaid()) syncSet();
     if (firstLoad) {
       firstLoad = false;
