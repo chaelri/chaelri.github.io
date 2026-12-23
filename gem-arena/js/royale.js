@@ -4,18 +4,18 @@
    royale-map.js = courtyard, bushes, zone look, walls, paths · royale-bots.js = rivals · this file = loot, zone, rules, HUD, setup screen.
    The rest of the game talks to it through the royale*() functions at the bottom. */
 const BR_LOOT={
-  armor:{name:'shield',v:[0,40,70,110],perk:'grows back',i:'<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/>'},
-  power:{name:'damage',v:[1,1.2,1.4,1.65],perk:'knockouts heal you',i:'<path d="M19 3l-9 9M19 3h-4M19 3v4M8 10l6 6M6 18l3-3M4 20l2-2"/>'},
-  visor:{name:'sight',v:[2.4,3.8,5.2,7],perk:'rivals nearby show on the map',i:'<path d="M2.5 12c4-7 15-7 19 0-4 7-15 7-19 0z"/><path d="M12 9.2a2.8 2.8 0 1 0 .01 0z"/>'},
-  boots:{name:'speed',v:[1,1.1,1.2,1.32],perk:'roll twice as often',i:'<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>'},
-  medkit:{name:'heal',i:'<path d="M12 5v14M5 12h14"/>'},
-  ult:{name:'ultimate',i:'<path d="M12 3l6 9-6 9-6-9z"/><path d="M6 12h12"/>'},
+  armor:{name:'shield',v:[0,40,70,110],perk:'grows back'},
+  power:{name:'damage',v:[1,1.2,1.4,1.65],perk:'knockouts heal you'},
+  visor:{name:'sight',v:[2.4,3.8,5.2,7],perk:'rivals nearby show on the map'},
+  boots:{name:'speed',v:[1,1.1,1.2,1.32],perk:'roll twice as often'},
+  medkit:{name:'heal'},
+  ult:{name:'ultimate'},
 };
 const BR_GEAR=['armor','power','visor','boots'];
 /* each pickup introduces itself: what it just did, in plain words */
 const brFx=(k,t)=>k==='armor'?'blocks the next '+BR_LOOT.armor.v[t]+' damage':k==='power'?'you hit '+Math.round((BR_LOOT.power.v[t]-1)*100)+'% harder':k==='visor'?'see farther, even into bushes':k==='boots'?'you run '+Math.round((BR_LOOT.boots.v[t]-1)*100)+'% faster':k==='medkit'?'health back':'ultimate charged 40%';
 function brPick(k,t,say){const el=$('brPick'),lv=BR_GEAR.includes(k);
-  el.innerHTML=`${brGem(brCols(k,t),BR_LOOT[k].i)}<span><b>${BR_LOOT[k].name}${lv?' '+'I'.repeat(t):''}</b>${say||brFx(k,t)}${lv&&t===3?', '+BR_LOOT[k].perk:''}</span>`;
+  el.innerHTML=`${brItem(k,t)}<span><b>${BR_LOOT[k].name}${lv?' '+'I'.repeat(t):''}</b>${say||brFx(k,t)}${lv&&t===3?', '+BR_LOOT[k].perk:''}</span>`;
   el.getAnimations().forEach(a=>a.cancel());el.animate([{opacity:0,translate:'0 8px'},{opacity:1,translate:'0 0',offset:.08},{opacity:1,translate:'0 0',offset:.85},{opacity:0,translate:'0 0'}],{duration:2200})}
 /* gem facet colours, light to dark: the same five steps the skill buttons use */
 const BR_TIER=[['#f4ead6','#d8c9ab','#a8967a','#7d6b54','#51432f'],['#d9ffe9','#9af0c2','#4fd08f','#1f9a5e','#0f5c38'],['#dff3ff','#a3dcff','#4fb8f5','#1d7ec2','#0d4a7a'],['#f3e2ff','#d7b0ff','#b07af2','#7f3fd0','#4c1f8a']];
@@ -35,27 +35,22 @@ function brMakeMe(){
 const brNear=(x,z)=>Math.hypot(x-P.x,z-P.z)<24;
 
 
-/* ---- loot: one cut gem with its icon set in the face, like the gear gems on the HUD; the colour is the tier ---- */
-const brGemTex={},brShadeG=new THREE.CircleGeometry(.34,20),brShadeM=new THREE.MeshBasicMaterial({color:0x1c1315,transparent:true,opacity:.34,depthWrite:false});
-const brRingG=new THREE.RingGeometry(.42,.56,28); /* the gold ring that says "walk over me" */
-function brLootTex(kind,c){const key=kind+c[2];if(brGemTex[key])return brGemTex[key];
-  const cv=document.createElement('canvas');cv.width=cv.height=128;const x=cv.getContext('2d');x.scale(128/60,128/60);x.translate(1,1);x.lineCap=x.lineJoin='round';
-  const O=[[17.9,2.2],[40.1,2.2],[55.8,17.9],[55.8,40.1],[40.1,55.8],[17.9,55.8],[2.2,40.1],[2.2,17.9]],I=O.map(([p,q])=>[29+(p-29)*.66,29+(q-29)*.66]);
-  const poly=(pts,fill)=>{x.beginPath();pts.forEach((p,i)=>i?x.lineTo(...p):x.moveTo(...p));x.closePath();x.fillStyle=fill;x.fill()};
-  [1,2,3,4,3,2,1,0].forEach((k,i)=>poly([O[i],O[(i+1)%8],I[(i+1)%8],I[i]],c[k]));poly(I,c[2]);
-  x.beginPath();O.forEach((p,i)=>i?x.lineTo(...p):x.moveTo(...p));x.closePath();x.lineWidth=2.6;x.strokeStyle='#1c1315';x.stroke();
-  x.translate(15.8,15.8);x.scale(1.1,1.1);
-  for(const[w,col]of[[5,'#1c1315'],[2.4,'#FFF8EC']]){x.lineWidth=w;x.strokeStyle=col;for(const m of BR_LOOT[kind].i.matchAll(/d="([^"]+)"/g))x.stroke(new Path2D(m[1]))}
-  const t=new THREE.CanvasTexture(cv);t.generateMipmaps=false;t.minFilter=THREE.LinearFilter;return brGemTex[key]=t}
+/* ---- loot: the icon itself (js/royale-icons.js) over a disc in the tier colour, inside a ring that says "walk over me" ---- */
+const brGemTex={},brDiscG=new THREE.CircleGeometry(.5,32),brDiscM={},brRingG=new THREE.RingGeometry(.42,.56,28);
+const brTex=cv=>{const t=new THREE.CanvasTexture(cv);t.generateMipmaps=false;t.minFilter=THREE.LinearFilter;return t},brCanvas=()=>Object.assign(document.createElement('canvas'),{width:128,height:128});
+const brLootTex=(kind,c)=>brGemTex[kind+c[2]]||=brTex(brIco(brCanvas(),kind,c));
+function brDisc(c){return brDiscM[c[2]]||=(()=>{const cv=brCanvas(),x=cv.getContext('2d');
+  for(const[r,f]of[[64,'#1c1315'],[59.5,c[1]],[49,c[2]],[26,c[3]]]){x.beginPath();x.arc(64,64,r,0,7);x.fillStyle=f;x.fill()}
+  return new THREE.MeshBasicMaterial({map:brTex(cv),transparent:true,alphaTest:.3,depthWrite:false,toneMapped:false})})()}
 const brCols=(kind,tier)=>kind==='medkit'?BR_HEAL:kind==='ult'?BR_GOLD:BR_TIER[tier];
 function brDrop(kind,tier,x,z,pop=false,id=0){
   if(MP.on&&!MP.host&&!id)return; /* the other phone puts things on the ground */
   if(brInWall(x,z,.6)){const s=brSpot(x,z,2,.7);x=s.x;z=s.z}
-  const g=new THREE.Group(),gem=new THREE.Mesh(brPlaneG,new THREE.MeshBasicMaterial({map:brLootTex(kind,brCols(kind,tier)),transparent:true,alphaTest:.5,toneMapped:false}));
-  gem.scale.setScalar(kind==='medkit'||kind==='ult'?.92:.86+.1*tier);
-  const shade=new THREE.Mesh(brShadeG,brShadeM);shade.rotation.x=-Math.PI/2;shade.position.y=.06;
-  const ring=new THREE.Mesh(brRingG,new THREE.MeshBasicMaterial({color:0xffd978,transparent:true,depthWrite:false,toneMapped:false}));ring.rotation.x=-Math.PI/2;ring.position.y=.08;
-  g.add(shade,ring,gem);g.position.set(x,0,z);scene.add(g);const o={kind,tier,x,z,g,gem,ring,s:gem.scale.x,t:pop?0:rnd(1,6),id};BR.loot.push(o);if(MP.on&&MP.host)duoLoot(o)}
+  const c=brCols(kind,tier),base=.9+.08*tier,g=new THREE.Group(),gem=new THREE.Mesh(brPlaneG,new THREE.MeshBasicMaterial({map:brLootTex(kind,c),transparent:true,alphaTest:.02,depthWrite:false,toneMapped:false}));
+  gem.scale.setScalar(base*1.75);gem.renderOrder=3;
+  const disc=new THREE.Mesh(brDiscG,brDisc(c));disc.rotation.x=-Math.PI/2;disc.scale.setScalar(base*1.5);disc.position.y=.07;
+  const ring=new THREE.Mesh(brRingG,new THREE.MeshBasicMaterial({color:c[2],transparent:true,depthWrite:false,toneMapped:false}));ring.rotation.x=-Math.PI/2;ring.position.y=.09;
+  g.add(disc,ring,gem);g.position.set(x,0,z);scene.add(g);const o={kind,tier,x,z,g,gem,ring,s:gem.scale.x,t:pop?0:rnd(1,6),id};BR.loot.push(o);if(MP.on&&MP.host)duoLoot(o)}
 function brTake(o){scene.remove(o.g);o.gem.material.dispose();o.ring.material.dispose();o.gone=true}
 function brPop(o){const m=new THREE.Mesh(brPlaneG,o.gem.material.clone());m.material.alphaTest=.01;m.position.set(o.x,o.gem.position.y,o.z);m.scale.setScalar(o.s);m.quaternion.copy(camera.quaternion);scene.add(m);BR.pops.push({m,s:o.s,t:0})} /* grabbed: the gem leaps up and fades */
 function brTickPops(dt){BR.pops=BR.pops.filter(p=>{p.t+=dt;const k=Math.min(1,p.t/.42);p.m.position.y=.6+k*1.9;p.m.scale.setScalar(p.s*(1+.8*Math.sin(k*Math.PI)));p.m.material.opacity=1-k;if(k<1)return true;scene.remove(p.m);p.m.material.dispose();return false})}
@@ -72,7 +67,7 @@ function brGive(u,o){ // -> picked up?
 function brTickLoot(dt){
   brTickPops(dt);
   for(const o of BR.loot){o.t+=dt;const inP=clamp(o.t/.35),h=Math.abs(Math.sin(o.t*4)),sq=h<.25?1-h/.25:0,k=o.t*1.1%1; /* hop, squash on landing, pulsing ring */
-    o.gem.position.y=.55+h*.42+(1-inP)*1.2;o.gem.scale.set(o.s*(1+.16*sq),o.s*(1-.18*sq),o.s);o.gem.quaternion.copy(camera.quaternion);o.ring.scale.setScalar(.8+k*.9);o.ring.material.opacity=.95*(1-k);
+    o.gem.position.y=.8+h*.25+(1-inP)*1.2;o.gem.scale.set(o.s*(1+.1*sq),o.s*(1-.12*sq),o.s);o.gem.quaternion.copy(camera.quaternion);o.gem.rotateZ(Math.sin(o.t*4)*.08);o.ring.scale.setScalar(.8+k*.9);o.ring.material.opacity=.95*(1-k);
     if(o.t<.35)continue;
     for(const u of P.alive&&!BR.over?[BR.me,...BR.bots]:BR.bots){if(u.net||Math.hypot(u.x-o.x,u.z-o.z)>1.25||!brGive(u,o))continue;if(u.isMe){BR.looted++;ringFx(o.x,o.z,new THREE.Color(brCols(o.kind,o.tier)[2]).getHex(),.3,1.9,.35,.9)}if(MP.on)duoTook(o,u);brPop(o);brTake(o);break}}
   BR.loot=BR.loot.filter(o=>!o.gone)}
@@ -202,7 +197,8 @@ const BR_FACE={};
   renderer.setRenderTarget(null);renderer.setClearColor(bg,ba);rt.dispose()}
 const brHead=k=>`<span class="brg hd" style="background:${BR_HERO[k].gem[0]}"><img alt="" src="${BR_FACE[k]}"></span>`;
 const brGem=(c,icon,cls='')=>`<span class="brg ${cls}" style="--c1:${c[0]};--c2:${c[1]};--c3:${c[2]};--c4:${c[3]};--c5:${c[4]}">${GEM_SVG}<svg viewBox="0 0 24 24"><g class="o">${icon}</g><g>${icon}</g></svg></span>`;
-function brGearHud(pop){const el=$('brGear');el.innerHTML=BR_GEAR.filter(k=>BR.gear[k]).map(k=>{const t=BR.gear[k];return`<span title="${BR_LOOT[k].name} ${t} of 3" class="brs" data-k="${k}">${brGem(BR_TIER[t],BR_LOOT[k].i)}</span>`}).join(''); /* only what you carry */
+const brItemUrl={},brItem=(k,t)=>`<span class="brg"><img alt="" src="${brItemUrl[k+t]||=brLootTex(k,brCols(k,t)).image.toDataURL()}"></span>`;
+function brGearHud(pop){const el=$('brGear');el.innerHTML=BR_GEAR.filter(k=>BR.gear[k]).map(k=>{const t=BR.gear[k];return`<span title="${BR_LOOT[k].name} ${t} of 3" class="brs" data-k="${k}">${brItem(k,t)}</span>`}).join(''); /* only what you carry */
   if(pop){const n=el.querySelector(`[data-k=${pop}]`);n&&n.animate([{transform:'scale(1.7)'},{transform:'scale(1)'}],{duration:380,easing:'cubic-bezier(.2,.8,.2,1.4)'})}}
 function brAutoBtn(){const b=$('brAuto');b.classList.toggle('on',BR.auto);b.setAttribute('aria-pressed',BR.auto)}
 function brMapDraw(){
