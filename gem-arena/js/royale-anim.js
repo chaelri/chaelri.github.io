@@ -79,7 +79,7 @@ function brDraw(b,raw,moving){
   /* hit reaction: squash springs back, a short shake across the screen */
   b.shakeT=Math.max(0,b.shakeT-raw);const s=Math.sin(b.shakeT*85)*.12*b.shakeT/.22;b.ch.g.position.set(s*Math.cos(YAW),0,-s*Math.sin(YAW));b.ch.g.scale.lerp(BR_ONE,1-Math.exp(-11*raw));
   b.ch.g.rotation.y=(roll?b.rollA:b.face)+b.spinY;
-  const q=clamp(b.hp/b.max),g=clamp(b.guard/b.max,0,.7);b.bar.quaternion.copy(camera.quaternion);b.bar.visible=!(KA.ult||G.starCine||BR.fin);b.tag.visible=Math.hypot(b.x-P.x,b.z-P.z)<9;b.fill.scale.x=Math.max(.001,1.68*q);b.fill.position.x=-.84*(1-q);
+  const q=clamp(b.hp/b.max),g=clamp(b.guard/b.max,0,.7);b.bar.quaternion.copy(camera.quaternion);b.bar.visible=!(KA.ult||G.starCine||BR.fin||DUEL.on&&DUEL.foe===b);b.tag.visible=Math.hypot(b.x-P.x,b.z-P.z)<9;b.fill.scale.x=Math.max(.001,1.68*q);b.fill.position.x=-.84*(1-q);
   b.shield.visible=g>.01;b.shield.scale.x=1.68*g;const l=Math.min(q,1-g);b.shield.position.x=-.84+1.68*(l+g/2)}
 const BR_READY={...GUARD,sx:.06,hd:.06,k0:.25,k1:.25,l0:-.12,l1:.12,bx:-.35,bz:-.3,fx:-.6};
 

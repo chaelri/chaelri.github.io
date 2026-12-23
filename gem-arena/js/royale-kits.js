@@ -17,7 +17,7 @@ function brAct(b,k,f){
   const a=b.act={k,t:0,len,at,f,face,hit:false,tick:0,n:b.cls==='sword'?b.swings%3:b.swings%2,p0:brRead(b),wa:0,wfx:0};b.face=face;
   if(k==='cleave'){brTeleLane(b.x,b.z,face,11,.34);BRK.lanes.push({...kMagma(b.x,b.z,face),b,x:b.x,z:b.z,face,t:0,tk:0,life:4})}
   else if(k==='snipe')brTeleLane(b.x,b.z,face,16,at,.32);
-  else if(k==='ult'){b.ult=0;if(b.sword)Object.assign(a,{phase:'flurry',hits:0,acc:0,lx:f.x,lz:f.z,cw:0,segs:[],pt:0});if(b.cls==='bow'){b.inv=2.8;brTeleLane(b.x,b.z,face,26,at,.6)}if(b.cls==='support')b.inv=1.65;if(b.shown)sfx('levelUp')}
+  else if(k==='ult'){b.ult=0;if(b.sword)Object.assign(a,{phase:'flurry',hits:0,acc:0,lx:f.x,lz:f.z,cw:0,segs:[],pt:0}),brSeize(f);if(b.cls==='bow'){b.inv=2.8;brTeleLane(b.x,b.z,face,26,at,.6)}if(b.cls==='support')b.inv=1.65;if(b.shown)sfx('levelUp')}
   if(b.shown&&'swing sweep whirl cleave'.includes(k))sfx('swing')}
 
 /* everyone in an area takes the hit (walls stop it) */
@@ -64,11 +64,11 @@ function brRush(b,a,dt){
     const s=a.pass;if(s){s.t+=dt;const k=Math.min(1,s.t/KDASH),e=ease(k),yaw=Math.atan2(s.x1-s.x0,s.z1-s.z0);b.x=s.x0+(s.x1-s.x0)*e;b.z=s.z0+(s.z1-s.z0)*e;b.face=yaw;
       if(!s.cut&&k>=.5){s.cut=true;const alt=a.hits%2===0;a.pose=alt?SK_T.basic2:SK_T.basic;a.pt=0;a.p0=brRead(b);
         if(b.shown){const p=new THREE.Vector3(s.x0,1.15,s.z0),q=new THREE.Vector3(s.x1,1.15,s.z1);brSlash(b,alt?-.45:.45,alt?1:-1);stabLine(p,q,.05,.5);kStreak(a.lx,a.lz,yaw,6,.4,.4,1.15,alt?0xffd9a0:0xff7a45);a.segs.push([p,q]);sfx('swing')}
-        if(brUp(f)&&Math.hypot(f.x-b.x,f.z-b.z)<3.4)brStrike(b,f,brDmg(b,D.pass),s.x0,s.z0,'fire',true)}
+        if(brUp(f)&&Math.hypot(f.x-b.x,f.z-b.z)<3.4){if(f.isMe)P.inv=0;brStrike(b,f,brDmg(b,D.pass),s.x0,s.z0,'fire',true)}}
       if(k>=1)a.pass=null}}
   else if(a.phase==='cross'){a.cw+=dt;const near=chase();if(a.acc<=0&&(near||a.cw>.9)){a.phase='stab';a.pose=SK_T.dash;a.pt=0;a.p0=brRead(b)}}
   else{if(a.pt<.2){b.x+=Math.sin(b.face)*9*dt;b.z+=Math.cos(b.face)*9*dt}
-    if(!a.struck&&a.pt>=.14){a.struck=true;b.inv=1.2;const hit=brUp(f)&&Math.hypot(f.x-b.x,f.z-b.z)<3.6;if(b.shown){kStreak(b.x+Math.sin(b.face)*1.6,b.z+Math.cos(b.face)*1.6,b.face,4.2,.9,.3,1.15);shake=Math.max(shake,.35);sfx('slam')}if(hit){brStrike(b,f,brDmg(b,D.stab),b.x,b.z,'fire');if(brUp(f))brStunned(f,1)}}
+    if(!a.struck&&a.pt>=.14){a.struck=true;b.inv=1.2;const hit=brUp(f)&&Math.hypot(f.x-b.x,f.z-b.z)<3.6;if(b.shown){kStreak(b.x+Math.sin(b.face)*1.6,b.z+Math.cos(b.face)*1.6,b.face,4.2,.9,.3,1.15);shake=Math.max(shake,.35);sfx('slam')}if(hit){if(f.isMe)P.inv=0;brStrike(b,f,brDmg(b,D.stab),b.x,b.z,'fire');if(brUp(f))brStunned(f,1)}}
     if(a.pt>1.05)b.act=null}
   brOpen(b,.6)}
 

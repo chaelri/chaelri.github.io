@@ -164,7 +164,7 @@ function brEnd(won){
 function royaleAuto(dt){
   if(!BR.on||!BR.auto||!P.alive||BR.over||BR.hold>0)return null;
   const u=BR.me,pl=brPlan(u,dt),f=pl.foe;
-  if(f){const d=Math.hypot(f.x-P.x,f.z-P.z),far=G.cls==='bow';if(P.charge>=1&&d<(far?13:7)&&(G.cls!=='support'||P.hp<P.max*.6))tryNova();
+  if(f){const d=Math.hypot(f.x-P.x,f.z-P.z),far=G.cls==='bow';if(P.charge>=1&&d<(far?13:7)&&(G.cls!=='sword'||brCanSeize(f))&&(G.cls!=='support'||P.hp<P.max*.6))tryNova();
     else if(G.cls==='support'){if(SOL.rally<=0&&d<8)supportCast('flag');else if(SOL.aegisCD<=0&&d<6.5)supportCast('aegis')}
     else for(const k of P.slots)if(!(P.acd[k]>0)&&d<(far?12:3.6)){castActive(k);break}
     if(P.rollCD<=0&&u.hitBy&&G.time-u.hitT<.2&&Math.random()<.1)tryRoll()}
@@ -209,7 +209,7 @@ function royaleHud(){ // called by the main loop four times a second, instead of
 
 /* ---- match start, stop, frame ---- */
 function brClean(){
-  brKitsClean();brEarsClean();document.body.classList.remove('brFin');if(BR.fin){BR.fin=null;finClear()}
+  brKitsClean();brEarsClean();brDuelClear();document.body.classList.remove('brFin');if(BR.fin){BR.fin=null;finClear()}
   for(const o of BR.shots)scene.remove(o.m);for(const q of BR.teles)scene.remove(q.base,q.grow);for(const o of BR.loot)scene.remove(o.g);for(const p of BR.pops)scene.remove(p.m);for(const b of BR.bots){scene.remove(b.g);b.tex.dispose()}
   Object.assign(BR,{shots:[],teles:[],loot:[],pops:[],bots:[],feed:[]});$('brFeed').innerHTML='';$('brWarn').classList.remove('on')}
 function royaleSet(on){ // off: put the arena back exactly as the menus and the other modes expect it
@@ -240,7 +240,7 @@ function royaleTick(dt,raw){
   if(BR.over){BR.endT+=raw;if(BR.won){const k=Math.abs(Math.sin(BR.endT*5));air.position.y=k*.7;arms.forEach(a=>a.rotation.set(-2.7,0,a.userData.s*.35));if(Math.random()<raw*22)trail(P.x+rnd(-2,2),rnd(.4,3.4),P.z+rnd(-2,2),'gold',.8,2);if((BR.ringT=(BR.ringT||0)-raw)<=0){BR.ringT=.6;ringFx(P.x,P.z,0xf5c76b,.4,4,.6,.9)}}}
   for(const b of [...BR.bots])if(b.state!=='dead')brTickBot(b,dt,raw);
   for(const e of enemies)if((e.isGuardian||e.isPest)&&!e.isBox&&e.angry&&e.angry.isMe)brWallPush(e,e.T.r)
-  brTickRooms(dt,raw);brTickShots(dt);brTickTeles(dt);brTickKits(dt);brTickLoot(dt);brEars(dt);if(BR.hold<=0&&!BR.won)brTickZone(dt);
+  brTickRooms(dt,raw);brTickShots(dt);brTickTeles(dt);brTickKits(dt);brTickLoot(dt);brEars(dt);brDuelTick(raw);if(BR.hold<=0&&!BR.won)brTickZone(dt);
   const zoom=BR.won?.62:BRL.cur?.8:1;BR.zoom+=(zoom-BR.zoom)*(1-Math.exp(-2.2*raw));
   const lead=BR.over?0:.3,k=1-Math.exp(-2.2*raw);BR.look.x+=(P.vx*lead-BR.look.x)*k;BR.look.z+=(P.vz*lead-BR.look.z)*k;
   let f=false;for(const q of BR.feed){q.t-=raw;if(q.t<=0)f=true}if(f){BR.feed=BR.feed.filter(q=>q.t>0);brFeedDraw()}
@@ -251,7 +251,7 @@ const royaleCollide=(o,r)=>brWallPush(o,r),royalePointInWall=(x,z,p)=>brInWall(x
 /* who your hero goes for by itself. While you are hidden it holds back until they are close, so you can ambush; a skill opens the fight */
 royaleCanTarget=e=>{if(e.isBox&&enemies.some(q=>q!==e&&!q.isBox&&q.g.visible&&(q.isBot||q.angry)&&Math.hypot(q.x-P.x,q.z-P.z)<royaleRange()+2.5))return false;/* a fight comes before a box */if(e.isBot&&!e.g.visible||!brClear(P.x,P.z,e.x,e.z))return false;const me=BR.me;return brBushAt(P.x,P.z)<0||G.time<(me.openT||0)||Math.hypot(e.x-P.x,e.z-P.z)<(G.cls==='bow'?7:4)};
 const royalePowerMult=()=>BR.on?BR_LOOT.power.v[BR.gear.power]:1,royaleSpeedMult=()=>BR.on?(BR.hold>0||BR.rootT>0||BR.over?0:BR_LOOT.boots.v[BR.gear.boots]*(BR.me.kSlow>G.time?.55:1)):1;
-{const n=tryNova;tryNova=function(){if(BR.on&&(BR.hold>0||BR.over))return;return n.apply(this,arguments)}}
+{const n=tryNova;tryNova=function(){if(BR.on&&(BR.hold>0||BR.over||brHeldBy(BR.me)))return;return n.apply(this,arguments)}}
 const royaleRange=()=>BR.me?brReach(BR.me):3,royaleZoom=()=>(VW()<VH()?1.05:1.36)*BR.zoom;
 function royaleHit(e,dmg,o){ // your damage against heroes: same length of fight as theirs against you. 0 = a wall was in the way
   if(o.kind!=='nova'&&!KA.ult&&!brClear(P.x,P.z,e.x,e.z)&&!brClear(o.x,o.z,e.x,e.z))return 0;
