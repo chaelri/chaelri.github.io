@@ -130,10 +130,10 @@ G.eagleZ=(G.eagleZ||0)+(U.eagle-(G.eagleZ||0))*(1-Math.exp(-2*dt)); // eagle eye
     const look=p.clone().addScaledVector(side,mode?2.3:2.1);look.y=1.3;
     camera.lookAt(look);camera.fov=mode?38:35;camera.updateProjectionMatrix();
   }
-  /* Wren's chosen draw-and-release camera, only while her Hunter ultimate is active. */
-  if(typeof WS!=='undefined'&&WS.cine){const u=WS.cine,t=u.t,blend=Math.min(1,t/.35,Math.max(0,(2.5-t)/.4)),f=new THREE.Vector3(Math.sin(u.face),0,Math.cos(u.face)),side=new THREE.Vector3(Math.cos(u.face),0,-Math.sin(u.face)),base=new THREE.Vector3(P.x,0,P.z);let cp,cl,fov;
-    if(t<1.75){cp=base.clone().addScaledVector(side,-4.6).addScaledVector(f,1.2);cp.y=1.65;cl=base.clone().addScaledVector(f,.1);cl.y=1.38;fov=40}else{const p=Math.min(1,(t-1.75)/.5);cp=base.clone().addScaledVector(side,-3.2).addScaledVector(f,-4+3*p);cp.y=2;cl=base.clone().addScaledVector(f,4+6*p);cl.y=1;fov=45}
-    camera.position.lerp(cp,blend);LK.lerp(cl,blend);camera.lookAt(LK);camera.fov=30+(fov-30)*blend;camera.updateProjectionMatrix();wrenCameraActive=true
+  /* Wren's Hawkeye Snap camera: keeps arena orientation steady (no spin/cut), crisp FOV push-in during draw, frames downrange on release. */
+  if(typeof WS!=='undefined'&&WS.cine){const u=WS.cine,t=u.t,dur=u.drawDur||.85,tot=u.totalDur||1.55,w=Math.min(ease(Math.min(1,t/.28)),t>tot-.36?1-ease(Math.min(1,(t-(tot-.36))/.36)):1),f=new THREE.Vector3(Math.sin(u.face),0,Math.cos(u.face)),dN=camDist(),pitch=PITCH-.05*w,D=dN*(1-.14*w),fov=u.fired?30:30-6*Math.min(1,t/dur)*w;
+    const cp=new THREE.Vector3(P.x+Math.sin(YAW)*Math.cos(pitch)*D,Math.sin(pitch)*D+.4*w,P.z+Math.cos(YAW)*Math.cos(pitch)*D),cl=new THREE.Vector3(P.x,1.05,P.z).addScaledVector(f,2.5*w);
+    camera.position.lerp(cp,w);LK.lerp(cl,w);camera.lookAt(LK);const nf=30+(fov-30)*w;if(Math.abs(camera.fov-nf)>.05){camera.fov=nf;camera.updateProjectionMatrix()}wrenCameraActive=true
   }else if(wrenCameraActive){camera.fov=30;camera.updateProjectionMatrix();wrenCameraActive=false}
   solCamera(LK);
   sun.target.position.copy(camT);if(typeof SUN_OFF!=='undefined'){sun.position.copy(camT).add(SUN_OFF);brLightFrame(dt)}else sun.position.set(camT.x+16,12,camT.z-4);
