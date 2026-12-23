@@ -155,7 +155,7 @@ function brEnd(won){
   const gain=earned?grant(SV.s,earned,'royale',G.runId,Date.now()):0;persist();renderWallet();const run=G.runId;
   setTimeout(()=>{if(!BR.on||G.runId!==run)return;const h=BR_HERO[G.cls];
     $('over').classList.toggle('won',won);
-    $('over').querySelector('h2').innerHTML=won?'<b>victory</b>':'you <b>fell</b>';
+    $('over').querySelector('h2').innerHTML=won?`<span class="brCrest"><i></i><span>1st of ${BR.total}</span><i></i></span><b>victory</b>`:'you <b>fell</b>';
     /* one big line (the headline above), one line that says why, one small line of numbers */
     const nth=['1st','2nd','3rd'][BR.place-1]||BR.place+'th',why=won?`${h.name} takes the crown`:BR.lastBy?`beaten by ${BR.lastBy.isPest?'a monster':BR.lastBy.isGuardian?'a guardian':BR.lastBy.name}`:'the zone took you';
     $('overT').innerHTML=`<p class="brSub">${won?why:`${nth} of ${BR.total} · ${why}`}</p><p class="brMeta">${BR.kills} ${BR.kills===1?'kill':'kills'} · ${fmt(G.time)}${gain?` · <span class="osh">${shardsHTML(gain)} shards</span>`:''}</p>`;
