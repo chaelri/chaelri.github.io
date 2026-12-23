@@ -56,7 +56,7 @@ function duoBot(b,dt,raw){
   const s=duoAt(b,b.isPeer?'p':'w');
   if(s){const vx=(s[1]-b.x)/Math.max(raw,.004),vz=(s[2]-b.z)/Math.max(raw,.004),k=1-Math.exp(-18*raw);if(Math.hypot(vx,vz)<60){b.vx+=(vx-b.vx)*k;b.vz+=(vz-b.vz)*k}b.x=s[1];b.z=s[2];b.face=s[3]}
   b.inv=b.fl&2?.2:0;b.foe=b.fl&4?DUO:null;if(b.fl&1)b.openT=Math.max(b.openT||0,G.time+.15);
-  brTickPower(b,dt);duoHp(b);b.g.position.set(b.x,0,b.z);brShow(b,raw,Math.hypot(b.vx,b.vz)>1)}
+  brTickPower(b,dt);duoHp(b);b.g.position.set(b.x,b.hopY||0,b.z);brShow(b,raw,Math.hypot(b.vx,b.vz)>1)}
 function duoMob(e,dt){
   duoStatus(e);if(e.isBox){duoHp(e);brTickBox(e,dt);duoKeep(e);return true}
   tickStatuses(e,dt);if(e.fl&8)e.root=Math.max(e.root,.15);if(e.fl&16)e.stun=Math.max(e.stun||0,.15);duoKeep(e);duoHp(e);
@@ -149,6 +149,8 @@ const DUO_ON={
   t([id,by]){const o=BR.loot.find(q=>q.id===id);if(!o)return;const u=MP.host?MP.peer:duoEnt(by);if(u&&!u.isMe)brPowerUp(u,o.kind,o.tier);brPop(o);brTake(o);BR.loot=BR.loot.filter(q=>q!==o)},
   m([id,def]){duoMake(id,def)},
   c([i,a,b,k]){const p=BRL.pieces[i],t=brTile(a,b);if(!p)return;if(BRL.next){const q=BRL.next;q.p.i=q.i;q.p.j=q.j;q.p.w.x=q.x;q.p.w.z=q.z;q.p.g.position.set(q.x,.1,q.z)}BRL.next={p,i:a,j:b,x0:p.w.x,z0:p.w.z,x:t.x,z:t.z,t:-.9,len:.28+.12*k};if(brNear(BR_BOARD.x,BR_BOARD.z))brTele(t.x,t.z,0,Math.PI,1.35,.9+BRL.next.len,0xf5c76b)},
+  v([id,i]){const e=DUO.ents.get(id);if(e&&e.state!=='dead'&&BR_MAP.id==='forest')fwHop(e,i,true)},
+  g(){if(BR_MAP.id==='forest')fwRoar()},
   y([x,z,r,life]){if(brNear(x,z))brTele(x,z,0,Math.PI,r,life)},
   z([id,ang,speed]){const e=DUO.ents.get(id);if(e&&e.state!=='dead')spit(e,ang,speed)},
   Z(s){const shut=s.closing&&!BR.storm.closing;Object.assign(BR.storm,s);if(shut)brZoneCall()}};

@@ -144,6 +144,7 @@ function brBestLoot(u,max,ok){let b=null,bd=max;const s=BR.storm;
 
 /* goal -> a direction that goes round walls */
 function brSteer(u,x,z,dt){
+  const by=fwShort(u,x,z);if(by){x=by.x;z=by.z}
   const d=Math.hypot(x-u.x,z-u.z);if(d<.3)return null;
   u.pathT-=dt;u.sideStep=Math.max(0,(u.sideStep||0)-dt);
   if(Math.hypot(u.x-u.sx,u.z-u.sz)<.35)u.stuck+=dt;else{u.stuck=0;u.sx=u.x;u.sz=u.z}
@@ -193,7 +194,7 @@ function brTickBot(b,dt,raw){
       if(pl.face!==null)b.face=angLerp(b.face,pl.face,1-Math.exp(-(f?11:6.5)*dt))}}}}
   const k=1-Math.exp(-13*dt);b.vx+=(vx-b.vx)*k;b.vz+=(vz-b.vz)*k;b.kx*=Math.exp(-9*dt);b.kz*=Math.exp(-9*dt);b.x+=(b.vx+b.kx)*dt;b.z+=(b.vz+b.kz)*dt;
   for(const o of BR.bots){if(o===b)continue;const dx=b.x-o.x,dz=b.z-o.z,d=Math.hypot(dx,dz);if(d<1.2&&d>1e-3){b.x+=dx/d*(1.2-d)*.5;b.z+=dz/d*(1.2-d)*.5}}
-  brWallPush(b,b.T.r);if(by)brPin(b,b); /* not even the orrery's turning arm moves them */b.g.position.set(b.x,0,b.z);
+  brWallPush(b,b.T.r);if(by)brPin(b,b); /* not even the orrery's turning arm moves them */b.g.position.set(b.x,b.hopY||0,b.z);
   brRegen(b,dt);brShow(b,raw,moving)}
 function brShow(b,raw,moving){
   const hid=P.alive&&!BR.over&&brHid(BR.me,b);b.g.visible=!hid;b.shown=!hid&&brNear(b.x,b.z);if(hid)return; /* shown = in view and close enough to hear */

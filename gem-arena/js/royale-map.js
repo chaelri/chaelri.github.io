@@ -71,7 +71,7 @@ function brPatch(mat,kind){
         vec4 mq=texture2D(uBrM,(brW.xz+${BR_MASK}.)/${BR_MASK*2}.);vec2 g=brW.xz*.62,cell=floor(g*vec2(1.,1.)),fr=fract(g);
         float h1=fract(sin(dot(cell,vec2(12.9,78.2)))*43758.5),h2=fract(h1*37.3),peb=1.-smoothstep(.13+.10*h1,.16+.10*h1,distance(fr*vec2(1.,1.15),vec2(.3+.4*h1,.3+.4*h2)));
         float mk=smoothstep(.42,.5,mq.r+(sin(brW.x*2.7+sin(brW.z*1.9))+sin(brW.z*3.1))*.035);
-        diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.43,.36,.35),vec3(.53,.46,.43),peb*step(.35,h2)),mk);
+        diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.66,.55,.43),vec3(.76,.66,.52),peb*step(.35,h2)),mk);
         diffuseColor.rgb*=mix(vec3(1.),vec3(.42,.5,.62),mq.b*.85);
         float dr=(.5-texture2D(uBrF,(brW.xz+42.)/84.).r)*8.+.04*sin(brW.x*5.+brW.z*3.);diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.40,.34,.35),vec3(.17,.19,.27),smoothstep(.02,.5,dr)),smoothstep(-.14,-.10,dr));
         diffuseColor.rgb*=1.-.6*smoothstep(-.20,-.16,dr)*(1.-smoothstep(-.12,-.08,dr));
@@ -206,6 +206,7 @@ function brMapShow(on,id='court'){
 
 /* ---- geometry queries ---- */
 function brWallPush(o,r){
+  if(o.hop)return; /* up in the air */
   const lim=BR_ARENA-r;o.x=clamp(o.x,-lim,lim);o.z=clamp(o.z,-lim,lim);
   /* everything is met as what it looks like, a round hero against a round, slanted or straight thing, so you slide past edges. Twice: the second pass settles a corner between two */
   for(let n=0,hit=true;n<2&&hit;n++){hit=false;
