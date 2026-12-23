@@ -25,7 +25,7 @@ const sword=new THREE.Group();sword.position.set(0,HAND,0);elR.add(sword);
 const backSword=sword.userData.r.clone();backSword.scale.setScalar(.85);backSword.position.set(.32,1.12,-.48);backSword.rotation.set(-.25,0,Math.PI+.65);backSword.visible=false;spine.add(backSword);
 // outlines (Charlie, 2026-12-02): every enemy gets the boss's red outline (instanced back-face shell), the hero and gem rocks get a black one (per-mesh back-face hull)
 /* tlw pick B (bold silhouette): shells draw only outside every figure (stencil), so inner parts stay clean */const silM=c=>new THREE.MeshBasicMaterial({color:c,side:THREE.BackSide,depthWrite:false,stencilWrite:true,stencilRef:1,stencilFunc:THREE.NotEqualStencilFunc}),OL_RED=silM(0xff1f48),OL_BLACK=silM(0x0a0a12),OL_GOLD=silM(0xf5c76b),OL_W_E=.08,stampM=mt=>Object.assign(mt,{stencilWrite:true,stencilRef:1,stencilZPass:THREE.ReplaceStencilOp}),OLT1=new THREE.Matrix4(),OLS=new THREE.Matrix4(),OLT2=new THREE.Matrix4(),OLM=new THREE.Matrix4();
-const setHeroOutline=(h,mt)=>h.g.traverse(o=>{if(o.isMesh&&(o.material===OL_BLACK||o.material===OL_GOLD))o.material=mt});
+const setHeroOutline=(h,mt)=>h.g.traverse(o=>{if(o.userData.hull)o.userData.hull.material=mt});
 const HG=new Map(); // outline shell geometry: gemGeo triangles are not wound consistently, so re-wind every triangle outward (else half of them show through the gem)
 function hullGeo(g){let h=HG.get(g);if(h)return h;const src=g.index?g.toNonIndexed():g,p=src.attributes.position.array.slice();g.computeBoundingBox();const c=g.boundingBox.getCenter(new THREE.Vector3());
   for(let i=0;i+8<p.length;i+=9){const ax=p[i],ay=p[i+1],az=p[i+2],bx=p[i+3],by=p[i+4],bz=p[i+5],cx=p[i+6],cy=p[i+7],cz=p[i+8],ux=bx-ax,uy=by-ay,uz=bz-az,vx=cx-ax,vy=cy-ay,vz=cz-az,
