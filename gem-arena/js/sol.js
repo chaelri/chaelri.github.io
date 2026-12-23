@@ -242,6 +242,8 @@ function solVortexTick(dt){
         e.x=clamp(e.x+dx/d*pull,-ARENA+1,ARENA-1);
         e.z=clamp(e.z+dz/d*pull,-ARENA+1,ARENA-1);
         e.g.position.set(e.x,e.g.position.y,e.z);
+        const vis=G.mode!=='royale'||(!brInvul(e)&&brNear(e.x,e.z)&&e.g.visible);
+        if(vis&&G.time-(e.pullPopT??-9)>.8){e.pullPopT=G.time;popNum(e.x,KA.ult?1.8:(G.mode==='royale'?3.15:Math.max(3.15,(e.T.size||1)*1.3+1.4)),e.z,'pulled','say')}
       }
     }
     if(!v.marked&&v.t>=v.dur*.55){

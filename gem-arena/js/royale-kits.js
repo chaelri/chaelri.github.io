@@ -83,7 +83,8 @@ function brTickKits(dt){
     else if(r==='done'){v.dead=1;wrVineDrop(v)}}
   BRK.vines=BRK.vines.filter(v=>!v.dead);
   for(const v of BRK.vorts){solWellSpin(v,dt);
-    for(const f of brFoes(v.b)){const dx=v.cx-f.x,dz=v.cz-f.z,d=Math.hypot(dx,dz);if(d>=v.r||d<=.75||brInvul(f)||f.isMe&&P.roll>0||!brClear(v.cx,v.cz,f.x,f.z))continue;const o=f.isMe?P:f,s=Math.min(d-.7,13.5*dt);o.x+=dx/d*s;o.z+=dz/d*s}
+    for(const f of brFoes(v.b)){const dx=v.cx-f.x,dz=v.cz-f.z,d=Math.hypot(dx,dz);if(d>=v.r||d<=.75||brInvul(f)||f.isMe&&P.roll>0||!brClear(v.cx,v.cz,f.x,f.z))continue;const o=f.isMe?P:f,s=Math.min(d-.7,13.5*dt);o.x+=dx/d*s;o.z+=dz/d*s;
+      if(brNear(o.x,o.z)&&(f.isMe||f.g.visible)&&G.time-(o.pullPopT??-9)>.8){o.pullPopT=G.time;popNum(o.x,KA.ult?1.8:3.15,o.z,'pulled','say')}}
     if(!v.marked&&v.t>=v.dur*.55){v.marked=true;brArea(v.b,v.cx,v.cz,v.r,brDmg(v.b,BR_DMG.support.pull),{el:'gem',then:f=>{if(!(f.isBot||f.isMe)||f.isMe&&P.roll>0)return;brStunned(f,SOL_AEGIS.stun);brMarkOn(v.b,f)}})}
     if(v.t>=v.dur){solDispose(v.group);v.dead=1}}
   BRK.vorts=BRK.vorts.filter(v=>!v.dead);
