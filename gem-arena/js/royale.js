@@ -4,18 +4,18 @@
    royale-map.js = courtyard, bushes, zone look, walls, paths · royale-bots.js = rivals · this file = loot, zone, rules, HUD, setup screen.
    The rest of the game talks to it through the royale*() functions at the bottom. */
 const BR_LOOT={
-  armor:{name:'shield',v:[0,30,50,75],i:'<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/>'},
-  power:{name:'damage',v:[1,1.14,1.28,1.45],i:'<path d="M19 3l-9 9M19 3h-4M19 3v4M8 10l6 6M6 18l3-3M4 20l2-2"/>'},
-  visor:{name:'sight',v:[2.4,3.4,4.6,6],i:'<path d="M2.5 12c4-7 15-7 19 0-4 7-15 7-19 0z"/><path d="M12 9.2a2.8 2.8 0 1 0 .01 0z"/>'},
-  boots:{name:'speed',v:[1,1.07,1.14,1.22],i:'<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>'},
+  armor:{name:'shield',v:[0,40,70,110],perk:'grows back',i:'<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/>'},
+  power:{name:'damage',v:[1,1.2,1.4,1.65],perk:'knockouts heal you',i:'<path d="M19 3l-9 9M19 3h-4M19 3v4M8 10l6 6M6 18l3-3M4 20l2-2"/>'},
+  visor:{name:'sight',v:[2.4,3.8,5.2,7],perk:'rivals nearby show on the map',i:'<path d="M2.5 12c4-7 15-7 19 0-4 7-15 7-19 0z"/><path d="M12 9.2a2.8 2.8 0 1 0 .01 0z"/>'},
+  boots:{name:'speed',v:[1,1.1,1.2,1.32],perk:'roll twice as often',i:'<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>'},
   medkit:{name:'heal',i:'<path d="M12 5v14M5 12h14"/>'},
   ult:{name:'ultimate',i:'<path d="M12 3l6 9-6 9-6-9z"/><path d="M6 12h12"/>'},
 };
 const BR_GEAR=['armor','power','visor','boots'];
 /* each pickup introduces itself: what it just did, in plain words */
-const brFx=(k,t)=>k==='armor'?'blocks the next '+BR_LOOT.armor.v[t]+' damage':k==='power'?'you hit '+Math.round((BR_LOOT.power.v[t]-1)*100)+'% harder':k==='visor'?'see into bushes from farther':k==='boots'?'you run '+Math.round((BR_LOOT.boots.v[t]-1)*100)+'% faster':k==='medkit'?'health back':'ultimate charged 40%';
+const brFx=(k,t)=>k==='armor'?'blocks the next '+BR_LOOT.armor.v[t]+' damage':k==='power'?'you hit '+Math.round((BR_LOOT.power.v[t]-1)*100)+'% harder':k==='visor'?'see farther, even into bushes':k==='boots'?'you run '+Math.round((BR_LOOT.boots.v[t]-1)*100)+'% faster':k==='medkit'?'health back':'ultimate charged 40%';
 function brPick(k,t,say){const el=$('brPick'),lv=BR_GEAR.includes(k);
-  el.innerHTML=`${brGem(brCols(k,t),BR_LOOT[k].i)}<span><b>${BR_LOOT[k].name}${lv?' '+'I'.repeat(t):''}</b>${say||brFx(k,t)}</span>`;
+  el.innerHTML=`${brGem(brCols(k,t),BR_LOOT[k].i)}<span><b>${BR_LOOT[k].name}${lv?' '+'I'.repeat(t):''}</b>${say||brFx(k,t)}${lv&&t===3?', '+BR_LOOT[k].perk:''}</span>`;
   el.getAnimations().forEach(a=>a.cancel());el.animate([{opacity:0,translate:'0 8px'},{opacity:1,translate:'0 0',offset:.08},{opacity:1,translate:'0 0',offset:.85},{opacity:0,translate:'0 0'}],{duration:2200})}
 /* gem facet colours, light to dark: the same five steps the skill buttons use */
 const BR_TIER=[['#f4ead6','#d8c9ab','#a8967a','#7d6b54','#51432f'],['#d9ffe9','#9af0c2','#4fd08f','#1f9a5e','#0f5c38'],['#dff3ff','#a3dcff','#4fb8f5','#1d7ec2','#0d4a7a'],['#f3e2ff','#d7b0ff','#b07af2','#7f3fd0','#4c1f8a']];
@@ -60,13 +60,13 @@ function brPop(o){const m=new THREE.Mesh(brPlaneG,o.gem.material.clone());m.mate
 function brTickPops(dt){BR.pops=BR.pops.filter(p=>{p.t+=dt;const k=Math.min(1,p.t/.42);p.m.position.y=.6+k*1.9;p.m.scale.setScalar(p.s*(1+.8*Math.sin(k*Math.PI)));p.m.material.opacity=1-k;if(k<1)return true;scene.remove(p.m);p.m.material.dispose();return false})}
 function brGive(u,o){ // -> picked up?
   const k=o.kind,t=o.tier,me=u.isMe;
-  if(k==='medkit'){if(u.hp>=u.max&&!me)return false;/* you can take it at full health, so no hurt rival gets it */const n=Math.min(Math.round(u.max*.4),Math.ceil(u.max-u.hp));if(me){if(n>0){healPlayer(n);brPick(k,t)}else sfx('spark')}else{u.hp+=n;if(u.shown)popNum(u.x,3,u.z,'+'+n,'heal')}return true}
-  if(k==='ult'){if(me&&P.charge>=1){sfx('spark');return true}if(u.ult>=1)return false;if(me){P.charge=Math.min(1,P.charge+.4);brPick(k,t);sfx('levelUp')}else u.ult=Math.min(1,u.ult+.4);return true}
+  if(k==='medkit'){if(u.hp>=u.max&&!me)return false;brPowerUp(u,k,1);/* you can take it at full health, so no hurt rival gets it */const n=Math.min(Math.round(u.max*.5),Math.ceil(u.max-u.hp));if(me){if(n>0){healPlayer(n);brPick(k,t)}else sfx('spark')}else{u.hp+=n;if(u.shown)popNum(u.x,3,u.z,'+'+n,'heal')}return true}
+  if(k==='ult'){if(me&&P.charge>=1){sfx('spark');return true}if(u.ult>=1)return false;brPowerUp(u,k,1);if(me){P.charge=Math.min(1,P.charge+.4);brPick(k,t);sfx('levelUp')}else u.ult=Math.min(1,u.ult+.4);return true}
   /* gear you have already outgrown: you still take it, so walking over a gem always does something, but nobody needs to read about it */
   if(me&&(k==='armor'?t<=u.gear.armor&&P.guard>=BR_LOOT.armor.v[t]:t<=u.gear[k])){sfx('spark');return true}
   if(k==='armor'){const v=BR_LOOT.armor.v[t];if(t<u.gear.armor&&u.guard>=v||t===u.gear.armor&&u.guard>=v)return false;u.gear.armor=Math.max(u.gear.armor,t);if(me){P.guard=Math.max(P.guard||0,v);renderHp()}else u.guard=Math.max(u.guard,v)}
   else{if(t<=u.gear[k])return false;u.gear[k]=t}
-  if(me){brPick(k,t);sfx(k==='armor'?'freeze':'levelUp');brGearHud(k)}
+  brPowerUp(u,k,t);if(me){brPick(k,t);sfx('pw_'+k);brGearHud(k)}
   return true}
 function brTickLoot(dt){
   brTickPops(dt);
@@ -122,8 +122,7 @@ function royaleOnKill(e,quiet){
   if(e.isGuardian){const n=e.tier===3?3:1,ks=[...BR_GEAR].sort(()=>Math.random()-.5);for(let i=0;i<n;i++){const a=i/n*Math.PI*2;brDrop(ks[i],e.tier,e.x+Math.cos(a)*1.4,e.z+Math.sin(a)*1.4,true)}brDrop('medkit',1,e.x,e.z,true);return}
   if(!e.isBot)return;
   BR.bots=BR.bots.filter(b=>b!==e);e.tex.dispose();for(const k of['back','fill','shield'])e[k]&&e[k].material.dispose();
-  if(by&&by.isBot)by.ult=Math.min(1,by.ult+.3);
-  if(mine){BR.kills++;P.charge=Math.min(1,P.charge+.1);brKo(e)}
+  brKnockout(by);if(mine){BR.kills++;brKo(e)}
   brFeed(by,e);
   const best=[...BR_GEAR].sort((a,b)=>e.gear[b]-e.gear[a]).filter(k=>e.gear[k]).slice(0,2);best.forEach((k,i)=>brDrop(k,e.gear[k],e.x+(i?-1:1),e.z,true));brDrop('medkit',1,e.x,e.z+1,true);
   const left=BR.bots.length;
@@ -199,7 +198,7 @@ function brMapDraw(){
   c.fillStyle='rgba(255,60,100,.34)';c.beginPath();c.rect(-R,-R,R*2,R*2);c.arc(s.x,s.z,Math.max(.01,s.r),0,Math.PI*2,true);c.fill();c.strokeStyle='#ff6b8a';c.lineWidth=1.3;c.beginPath();c.arc(s.x,s.z,Math.max(.01,s.r),0,Math.PI*2);c.stroke();
   if(s.nr>.5){c.strokeStyle='#f5c76b';c.lineWidth=1;c.setLineDash([3,2.4]);c.beginPath();c.arc(s.nx,s.nz,s.nr,0,Math.PI*2);c.stroke();c.setLineDash([])}
   c.lineWidth=.8;c.strokeStyle='#1c1315';c.fillStyle='#fff3cf';for(const e of enemies)if(e.isBox){c.beginPath();c.roundRect(e.x-1.7,e.z-1.3,3.4,2.6,.6);c.fill();c.stroke()}
-  c.lineWidth=.9;for(const b of BR.bots)if(b.shown){c.fillStyle='#ff304d';c.beginPath();c.arc(b.x,b.z,2.3,0,Math.PI*2);c.fill();c.stroke()}
+  c.lineWidth=.9;for(const b of BR.bots)if(b.shown||BR.gear.visor===3&&Math.hypot(b.x-P.x,b.z-P.z)<BR_PERK.sense){c.fillStyle=b.shown?'#ff304d':'#d9a8ff';c.beginPath();c.arc(b.x,b.z,2.3,0,Math.PI*2);c.fill();c.stroke()}
   c.restore();c.fillStyle='#f5c76b';c.strokeStyle='#1c1315';c.lineWidth=1.1;c.beginPath();c.arc(P.x,P.z,2.7,0,Math.PI*2);c.fill();c.stroke();void u}
 let brHudKey='';
 function royaleHud(){ // called by the main loop four times a second, instead of the wave counters
@@ -236,12 +235,12 @@ function royaleTick(dt,raw){
   if(BR.hold>0||BR.over)G.noAttack=true;else if(!BR.live){BR.live=true;G.noAttack=false} /* after that the ultimates own this flag */
   BR.rootT=Math.max(0,BR.rootT-dt);
   /* swinging, shooting or casting gives you away, like it does for them */
-  if(P.atkT>=0||SOL.action||P.mv||P.whirlT>0||P.quakeT>0||P.dashT>0||P.xT>0||P.stormT>0||P.novaT>0||KA.ult)brOpen(BR.me,.7);if(P.alive)brRegen(BR.me,dt);
+  if(P.atkT>=0||SOL.action||P.mv||P.whirlT>0||P.quakeT>0||P.dashT>0||P.xT>0||P.stormT>0||P.novaT>0||KA.ult)brOpen(BR.me,.7);if(P.alive){brRegen(BR.me,dt);brTickPower(BR.me,dt)}
   if(BR.over){BR.endT+=raw;if(BR.won){const k=Math.abs(Math.sin(BR.endT*5));air.position.y=k*.7;arms.forEach(a=>a.rotation.set(-2.7,0,a.userData.s*.35));if(Math.random()<raw*22)trail(P.x+rnd(-2,2),rnd(.4,3.4),P.z+rnd(-2,2),'gold',.8,2);if((BR.ringT=(BR.ringT||0)-raw)<=0){BR.ringT=.6;ringFx(P.x,P.z,0xf5c76b,.4,4,.6,.9)}}}
   for(const b of [...BR.bots])if(b.state!=='dead')brTickBot(b,dt,raw);
   for(const e of enemies)if((e.isGuardian||e.isPest)&&!e.isBox&&e.angry&&e.angry.isMe)brWallPush(e,e.T.r)
   brTickRooms(dt,raw);brTickShots(dt);brTickTeles(dt);brTickKits(dt);brTickLoot(dt);brEars(dt);brDuelTick(raw);brCloaks(raw);if(BR.hold<=0&&!BR.won)brTickZone(dt);
-  const zoom=BR.won?.62:BRL.cur?.8:1;BR.zoom+=(zoom-BR.zoom)*(1-Math.exp(-2.2*raw));
+  const zoom=BR.won?.62:(BRL.cur?.8:1)*BR_PERK.zoom[BR.gear.visor];BR.zoom+=(zoom-BR.zoom)*(1-Math.exp(-2.2*raw));
   const lead=BR.over?0:.3,k=1-Math.exp(-2.2*raw);BR.look.x+=(P.vx*lead-BR.look.x)*k;BR.look.z+=(P.vz*lead-BR.look.z)*k;
   let f=false;for(const q of BR.feed){q.t-=raw;if(q.t<=0)f=true}if(f){BR.feed=BR.feed.filter(q=>q.t>0);brFeedDraw()}
   brFrame(BR.storm,[BR.me,...BR.bots.filter(b=>b.g.visible)].filter(u=>brBushAt(u.x,u.z)>=0));BR.mapT-=raw;if(BR.mapT<=0){BR.mapT=.066;brMapDraw()}}
@@ -255,10 +254,10 @@ const royalePowerMult=()=>BR.on?BR_LOOT.power.v[BR.gear.power]:1,royaleSpeedMult
 const royaleRange=()=>BR.me?brReach(BR.me):3,royaleZoom=()=>(VW()<VH()?1.05:1.36)*BR.zoom;
 function royaleHit(e,dmg,o){ // your damage against heroes: same length of fight as theirs against you. 0 = a wall was in the way
   if(o.kind!=='nova'&&!KA.ult&&!brClear(P.x,P.z,e.x,e.z)&&!brClear(o.x,o.z,e.x,e.z))return 0;
-  if(e.isGuardian||e.isPest){e.angry=BR.me;return Math.max(1,Math.round(dmg*.8))}
+  if(e.isGuardian||e.isPest){e.angry=BR.me;const n=Math.max(1,Math.round(dmg*.8));brChargeHit(BR.me,e,Math.min(n,24));return n}
   if(!e.isBot)return dmg;if(e.rollT>0||brBlocked(e))return 0;const k=o.kind==='nova'||KA.ult?2:o.basic?0:ultOn()?2:1;
-  let n=Math.max(1,Math.round(Math.min(dmg*BR_T.me[G.cls][k],BR_T.cap[k])));e.hitBy=BR.me;e.hitT=G.time;e.hurtT=.12;brOpen(e,.8);brDodge(e,P);
-  const g=Math.min(e.guard,n);e.guard-=g;if(g&&g===n){popNum(e.x,3,e.z,'shield','dot','#6fd8ff');e.flash.value=.7;sfx('freeze');return 0}brImpact(e,k>0&&n>=14||n>=26,o.x,o.z);return n-g}
+  let n=Math.max(1,Math.round(Math.min(dmg*BR_T.me[G.cls][k],BR_T.cap[k])));e.hitBy=BR.me;e.hitT=G.time;e.hurtT=.12;brOpen(e,.8);brDodge(e,P);if(k<2)brChargeHit(BR.me,e,n);
+  const g=Math.min(e.guard,n);e.guard-=g;if(g)brShieldHit(e,e.guard);if(g&&g===n){popNum(e.x,3,e.z,'shield','dot','#6fd8ff');e.flash.value=.7;sfx('freeze');return 0}brImpact(e,k>0&&n>=14||n>=26,o.x,o.z,BR.me);return n-g}
 
 /* ---- setup screen ---- */
 const BR_PRESET={duel:()=>{const r={sword:0,bow:0,support:0};r[G.cls==='sword'?'bow':'sword']=1;return r},even:()=>({sword:3,bow:3,support:3}),full:()=>({sword:5,bow:5,support:5})};

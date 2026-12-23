@@ -194,7 +194,7 @@ function brGateCross(u,isMe){
   for(const s of[-1,1]){const g=s*BR_GATE.x;if((x0-g)*(u.x-g)>0||Math.abs(x0-u.x)>4)continue;
     const dir=u.x>x0?1:-1,to=-g+dir*1.5,z=clamp(u.z,-1.2,1.2);if(isMe||brNear(g,0,0))ringFx(g,0,0x8ff0f5,.5,3,.45,.9);
     u.x=u.gateX=to;u.z=z;u.gateT=G.time+1;if(isMe||brNear(-g,0))ringFx(to,z,0x8ff0f5,3,.4,.45,.9);
-    if(isMe){camT.set(to,0,z);BR.look.x=BR.look.z=0;P.tgt=P.lock=null;$('flash').animate([{opacity:.55},{opacity:0}],{duration:380});sfx('spawn');brPlace('moon gate')}else{u.path=null;u.goal=null;u.foe=null}
+    if(isMe){camT.set(to,0,z);BR.look.x=BR.look.z=0;P.tgt=P.lock=null;$('flash').animate([{opacity:.55},{opacity:0}],{duration:380});sfx('spawn');brPlace('moon gate')}else{u.path=null;u.goal=null;u.goalT=0;u.why='';u.foe=null}
     return}}
 
 /* ---- every frame ---- */

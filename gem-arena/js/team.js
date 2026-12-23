@@ -181,7 +181,7 @@ function teamShield(){return TEAM.enabled?TEAM.members[TEAM.active].guard:(P.gua
 function teamAbsorb(dmg){
   if(!TEAM.enabled){
     const used=Math.min(P.guard||0,dmg);
-    if(used){P.guard-=used;renderHp()}
+    if(used){P.guard-=used;renderHp();if(G.mode==='royale')brShieldHit(BR.me,P.guard)}
     return dmg-used;
   }
   const member=TEAM.members[TEAM.active],used=Math.min(teamShield(),dmg);

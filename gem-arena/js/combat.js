@@ -3,7 +3,7 @@
 let hitStop=0,hsCD=0;const hs=x=>{if(hsCD>0||x<=0)return;hitStop=Math.max(hitStop,x);hsCD=x+.4};
 // ultimate meter: ~29 basic hits, or fewer with skills mixed in. Passive auto-effects and the ultimate's own hits give nothing.
 let ugAt=0,ugSkill=0;
-function ultGain(o){if(!P.alive||P.charge>=1||AUTO_HIT||o.kind==='nova'||ultOn())return;let g=o.basic?.035:.025;
+function ultGain(o){if(G.mode==='royale'||!P.alive||P.charge>=1||AUTO_HIT||o.kind==='nova'||ultOn())return;let g=o.basic?.035:.025;
   if(!o.basic){if(G.time-ugAt>1||G.time<ugAt){ugAt=G.time;ugSkill=0}g=Math.min(g,.15-ugSkill);ugSkill+=g} /* a multi-hit skill on a crowd gives at most 15% a second */
   if(g>0)P.charge=Math.min(1,P.charge+g*(1+.4*U.nova))}
 /* hit reactions: light monsters flinch and lose whatever they were doing; sturdy ones (golem, ram, titan, any elite) shrug hits off */
@@ -208,13 +208,13 @@ function showCombo(){const c=$('combo');if(P.combo<3||G.mode==='royale'){c.style
 // player HP bar: fill drops at once, a white chunk shows what was lost and drains after a beat, the bar shakes
 let hpGhost=100,hpGhostWait=0;
 function renderHp(){
-  const fill=P.hp/P.max*100; // the full bar is max hp, always
-  const guard=typeof TEAM==='undefined'?0:teamShield(),sw=Math.min(100,guard/P.max*100);
+  const guard=typeof TEAM==='undefined'?0:teamShield(),full=G.mode==='royale'?Math.max(P.max,P.hp+guard):P.max; // the full bar is max hp; in royale a big shield makes room for itself, so your health never hides under it
+  const fill=P.hp/full*100,sw=Math.min(100,guard/full*100);
   $('hpFill').style.width=fill+'%';
   /* sol's shield is extra health on top: it fills the missing part first, and whatever does not fit folds back over the red from the right end */
   $('hpShield').style.left=Math.min(fill,100-sw)+'%';$('hpShield').style.width=sw+'%';$('hpShield').style.display=sw>0?'':'none';
   $('hpBar').style.setProperty('--hpn',Math.max(3,Math.round(P.max/20)));
-  $('hpGhost').style.width=Math.max(fill,hpGhost/P.max*100)+'%';
+  $('hpGhost').style.width=Math.max(fill,hpGhost/full*100)+'%';
   $('hpT').textContent=Math.ceil(P.hp)+(guard>=1?' +'+Math.ceil(guard):'');$('hpMax').textContent='/ '+P.max;
   $('hpFill').classList.toggle('low',P.hp<P.max*.3);
 }

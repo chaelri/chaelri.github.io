@@ -46,7 +46,7 @@ function brSpawnBot(cls,n,x,z){
 const brMind=()=>({foe:null,foeT:0,lx:0,lz:0,react:0,think:rnd(0,.2),goal:null,goalT:0,path:null,pathT:0,px:0,pz:0,side:Math.random()<.5?1:-1,sideT:0,heard:null,stuck:0,sx:0,sz:0,look:rnd(0,6)});
 
 /* balance, tuned on simulated matches: me = your basic hits, skills and ultimate on rivals, cap = the biggest single hit of each, duel = rivals on each other, in = rivals on you, calm = seconds of looting before rivals hunt */
-const BR_T={me:{sword:[.38,1.15,.104],bow:[.17,.21,.42],support:[.64,1.1,.7]},cap:[26,60,90],duel:.2,calm:30};
+const BR_T={me:{sword:[.33,1.15,.08],bow:[.17,.175,.37],support:[.7,1.1,.7]},cap:[28,60,80],duel:.2,calm:30};
 
 /* ---- telegraphs: the danger area on the floor, same red as the other monsters' warnings ---- */
 const brTeleG=new Map(),brTeleGeo=arc=>{const k=arc.toFixed(2);if(!brTeleG.has(k)){const g=new THREE.CircleGeometry(1,40,-arc,arc*2);g.rotateX(-Math.PI/2);g.rotateY(-Math.PI/2);brTeleG.set(k,g)}return brTeleG.get(k)};
@@ -71,7 +71,7 @@ const brSpotR=u=>BR_LOOT.visor.v[u.gear?u.gear.visor:0],brOpen=(u,t)=>{u.openT=M
 const brHid=(v,u)=>{if(!u.cls)return false;const d=Math.hypot(u.x-v.x,u.z-v.z),open=G.time<(u.openT||0);
   if(brWalled(v,u)&&(!brClear(v.x,v.z,u.x,u.z)||d>5&&!open))return true; /* a roof between you: only through a doorway */
   return !open&&brBushAt(u.x,u.z)>=0&&d>brSpotR(v)};
-const brSees=(u,f)=>Math.hypot(f.x-u.x,f.z-u.z)<BR_HERO[u.cls].see&&!brHid(u,f)&&brClear(u.x,u.z,f.x,f.z);
+const brSees=(u,f)=>Math.hypot(f.x-u.x,f.z-u.z)<BR_HERO[u.cls].see*BR_PERK.zoom[u.gear.visor]&&!brHid(u,f)&&brClear(u.x,u.z,f.x,f.z);
 const brUp=e=>e&&(e.isMe?P.alive:e.state!=='dead'&&e.hp>0);
 const brReach=u=>BR_HERO[u.cls].reach;
 function brFoes(u){const l=BR.bots.filter(b=>b!==u&&b.state!=='dead');if(!u.isMe&&P.alive&&!BR.over)l.push(BR.me);return l}
@@ -144,12 +144,13 @@ function brSteer(u,x,z,dt){
 
 /* out of a fight for four seconds: wounds close slowly, which is what the bushes are for */
 function brRegen(u,dt){if(u.hp>=u.max||u.hp<=0||G.time-(u.hitT||0)<4||G.time<(u.openT||0)+3||BR.over)return;const n=u.max*.045*dt;if(u.isMe){P.hp=Math.min(P.max,P.hp+n);renderHp()}else u.hp=Math.min(u.max,u.hp+n)}
-function brMend(b,k){b.hp=Math.min(b.max,b.hp+Math.round(b.max*k));if(b.shown){popNum(b.x,3,b.z,'+'+Math.round(b.max*k),'heal');solPulse(b.x,b.z,SOL_HEAL.color)}}
+/* rivals hurt each other at BR_T.duel strength, so healing mid-fight between them shrinks the same way; against you both are full */
+function brMend(b,k){if(b.hitBy&&b.hitBy.isBot&&G.time-b.hitT<6)k*=Math.min(1,BR_T.duel*1.8);b.hp=Math.min(b.max,b.hp+Math.round(b.max*k));if(b.shown){popNum(b.x,3,b.z,'+'+Math.round(b.max*k),'heal');solPulse(b.x,b.z,SOL_HEAL.color)}}
 
 /* ---- one rival, one frame ---- */
 function brTickBot(b,dt,raw){
   if(!tickStatuses(b,dt))return;if(b.act&&b.act.k==='ult'||b.inv>0)b.stun=b.frozen=b.root=0;const by=brPin(b,b);
-  b.cd-=dt;b.skillCD-=dt;b.cdE-=dt;b.cdR-=dt;if(BR.hold<=0)b.ult=Math.min(1,b.ult+dt/34);b.rollCD-=dt;b.rally=Math.max(0,b.rally-dt);b.hurtT=Math.max(0,b.hurtT-dt);b.stag=0;b.lift=0;
+  b.cd-=dt;b.skillCD-=dt;b.cdE-=dt;b.cdR-=dt;brTickPower(b,dt);b.rollCD-=dt;b.rally=Math.max(0,b.rally-dt);b.hurtT=Math.max(0,b.hurtT-dt);b.stag=0;b.lift=0;
   b.flash.value=Math.max(0,b.flash.value-raw*5);brWhite(b,Math.min(.6,b.flash.value)); /* real time, so a hit stop holds the white */
   b.inv=Math.max(0,b.inv-dt);if(b.healT>0){b.healT-=dt;if((b.healN-=dt)<=0){b.healN=1;brMend(b,SOL_HEAL.tick)}}
   const held=!!by||(b.frozen>0||b.stun>0)&&!(b.act&&b.act.k==='ult'),sp=BR_HERO[b.cls].speed*.92*BR_LOOT.boots.v[b.gear.boots]*(b.rally>0?SOL_RALLY.haste:1)*(b.chill>0?.65:1)*(!KAEL&&b.kSlow>G.time?.55:1);let vx=0,vz=0,moving=false;
@@ -184,7 +185,7 @@ function brTickBot(b,dt,raw){
 function brDodge(b,from){if(b.rollCD>0||b.act||b.root>0||b.stun>0||Math.random()>.3||brHeldBy(b))return;b.rollCD=rnd(4,6.5);b.rollT=.32;b.p0=brRead(b);b.rollA=Math.atan2(from.x-b.x,from.z-b.z)+b.side*Math.PI/2;if(b.shown)sfx('roll')}
 function brHurt(e,dmg,src){
   if(e.state==='dead')return;let n=e.isBot&&src&&src.isBot?Math.max(1,Math.round(dmg*BR_T.duel)):dmg;
-  if(e.isBot){if(e.rollT>0||brBlocked(e,!src))return;const g=Math.min(e.guard,n);e.guard-=g;n-=g;e.hitBy=src;e.hitT=G.time;brOpen(e,.8);brDodge(e,src||e)}else if(e.isGuardian||e.isPest)e.angry=src;
+  if(e.isBot){if(e.rollT>0||brBlocked(e,!src))return;const g=Math.min(e.guard,n);e.guard-=g;n-=g;if(g)brShieldHit(e,e.guard);e.hitBy=src;e.hitT=G.time;brOpen(e,.8);brDodge(e,src||e)}else if(e.isGuardian||e.isPest)e.angry=src;
   e.hp-=n;e.flash.value=1;e.hurtT=.12;e.by=src;
   if(brNear(e.x,e.z,.3))popNum(e.x,e.isBot?2.9:e.T.size*1.3+.7,e.z,n||'shield',n?'':'dot',n?null:'#6fd8ff');
   if(e.hp<=0)brFell(e,src)}

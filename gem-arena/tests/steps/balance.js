@@ -1,6 +1,6 @@
 // Rivals only, 3 of each hero, no player: who wins, who gets the most kills, how many ultimates each hero fires a minute.
-//   node tests/play.mjs tests/steps/balance.js --url '?mute&dev' --n 8
-const N=+(process.argv[process.argv.indexOf('--n')+1])||6;await evalJS(`BR.roster={sword:3,bow:3,support:3};0`);await start('sword','BR.auto=false');
+//   node tests/play.mjs tests/steps/balance.js --url '?mute&dev' --n 8 [--duel 1]   (1 = full damage, like real players)
+const N=+(process.argv[process.argv.indexOf('--n')+1])||6,D=process.argv.indexOf('--duel');if(D>0)await evalJS(`BR_T.duel=${+process.argv[D+1]};0`);await evalJS(`BR.roster={sword:3,bow:3,support:3};0`);await start('sword','BR.auto=false');
 await evalJS(`{window.RAF=1;window.S={win:{},kills:{},ult:{},life:{},place:{},dmg:{},t:0,n:0,games:0};const add=(o,k,v)=>o[k]=(o[k]||0)+v;
  brFoes=u=>BR.bots.filter(b=>b!==u&&b.state!=='dead');const K=royaleOnKill;royaleOnKill=function(e,q){if(e.isBot){add(S.place,e.cls,BR.bots.length);if(e.by&&e.by.isBot)add(S.kills,e.by.cls,1)}return K.apply(this,arguments)};brFell=(f=>function(e,s){if(e.isBot)e.by=s;return f.apply(this,arguments)})(brFell);
  const A=brAct;brAct=function(b,k){if(k==='ult')add(S.ult,b.cls,1);return A.apply(this,arguments)};const H=brHurt;brHurt=function(e,d,s){const h=e.hp+(e.guard||0);H.apply(this,arguments);if(s&&s.isBot&&e.isBot)add(S.dmg,s.cls,Math.max(0,h-Math.max(0,e.hp)-(e.guard||0)))};window.addS=add}0`);

@@ -24,7 +24,7 @@ function brPin(u,o){
 const DUEL={foe:null,t:0,held:false,me:{},it:{}};
 function brDuelSide(s,el,name,face,hp,max,guard,raw){
   if(s.el!==el||s.name!==name){s.el=el;s.name=name;s.lag=hp/max;s.wait=0;s.key='';el.innerHTML=`${brHead(face)}<div><p><b>${name}</b><em></em></p><div class="b"><i class="g"></i><i class="f"></i><i class="s"></i></div></div>`;[s.g,s.f,s.s]=el.querySelectorAll('.b i');s.n=el.querySelector('em')}
-  const q=clamp(hp/max),w=clamp(guard/max);if(q<s.q)s.wait=.35;s.q=q; /* the white part shows what the last hits took */
+  if(hp+guard>max)max=hp+guard;const q=clamp(hp/max),w=clamp(guard/max);if(q<s.q)s.wait=.35;s.q=q; /* the white part shows what the last hits took */
   if((s.wait-=raw)<=0)s.lag+=(q-s.lag)*(1-Math.exp(-7*raw));s.lag=Math.max(s.lag,q);
   const key=[Math.ceil(hp),Math.ceil(guard),s.lag.toFixed(3)].join();if(key===s.key)return;s.key=key;
   s.f.style.width=q*100+'%';s.g.style.width=s.lag*100+'%';s.s.style.width=w*100+'%';s.s.style.setProperty('--at',Math.min(q,1-w)*100+'%');

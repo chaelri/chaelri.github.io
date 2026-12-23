@@ -14,7 +14,7 @@ for(const how of['run','roll','skill']){
   await evalJS(`{K.x=P.x+3;K.z=P.z+2;brAct(K,'ult',BR.me);window.A={x:P.x,z:P.z,max:0,ult:0,hp:P.hp,t:0};window.I=setInterval(()=>{if(!K.act){A.t=A.t||performance.now();clearInterval(I);return}if(!K.act.struck)A.max=Math.max(A.max,Math.hypot(P.x-A.x,P.z-A.z));tryNova();tryRoll();if(G.cls==='support')supportCast('aegis');else castActive(P.slots[1]);if(brUlting(BR.me)||P.roll>0||P.mv||SOL.action||P.atkT>=0)A.ult++},16)}0`);
   await wait(900);const m=await J(`{on:document.body.classList.contains('brDuel'),held:document.body.classList.contains('brHeld'),op:getComputedStyle($('brDuel')).opacity,n:[...document.querySelectorAll('#brDuel em')].map(e=>e.textContent)}`);
   await wait(3400);const a=await J('({...A,charge:P.charge,live:!K.act})');
-  ok('held while '+how,a.max<.05&&!a.ult&&a.live&&a.took===122,JSON.stringify({moved:+a.max.toFixed(3),did:a.ult,took:a.took}));ok('bars',m.on&&m.held&&+m.op>.9&&m.n.length===2,m.n.join(' v '));
+  ok('held while '+how,a.max<.05&&!a.ult&&a.live&&a.took===94,JSON.stringify({moved:+a.max.toFixed(3),did:a.ult,took:a.took}));ok('bars',m.on&&m.held&&+m.op>.9&&m.n.length===2,m.n.join(' v '));
   await evalJS('key(\'KeyD\',0);0');await wait(900);ok('let go',(await J(`!brHeldBy(BR.me)&&!document.body.classList.contains('brHeld')`)))}
 /* a rival already in yours, or dying mid way */
 await evalJS(`{set();brAct(K,'ult',BR.me)}0`);await wait(500);await evalJS(`{K.hp=0;killEnemy(K,true);0}`);await wait(120);ok('caster dies: you are free',await J('!brHeldBy(BR.me)&&!heroLocked()'));

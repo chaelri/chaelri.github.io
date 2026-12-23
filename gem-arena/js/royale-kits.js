@@ -5,7 +5,7 @@
      Kael  E whirl 1.2 s     R cleave + magma lane        F inferno rush: one target, eight passes, one thrust
      Wren  E piercing shot   R thorn vine, roots 2.4 s    F deadeye: 1.75 s draw, one huge arrow
      Sol   E rally flag 9 s  R vortex: pull, stun, mark   F healing standard */
-const BR_DMG={sword:{basic:[12,12,20],whirl:7,rock:11,lane:2,pass:8.8,stab:49.6},bow:{basic:5,crit:12,snipe:60,snare:28,ult:90},support:{basic:10,pull:41}};
+const BR_DMG={sword:{basic:[13,13,21],whirl:7,rock:11,lane:2,pass:6.8,stab:38.2},bow:{basic:5,crit:12,snipe:50,snare:26,ult:80},support:{basic:11,pull:41}};
 const BR_CDS={sword:{b:.6,E:()=>ACD.whirl(1),R:()=>ACD.cleave(1)},bow:{b:.8,E:()=>ACD.snipe(1),R:()=>ACD.snare()},support:{b:.6,E:()=>SOL_RALLY.duration,R:()=>SOL_AEGIS.cd}};
 /* [seconds, when it lands] */
 const BR_ACT={swing:[.4,.17],whirl:[1.2,0],cleave:[.95,0],shot:[.62,.4],snipe:[.55,.25],snare:[.45,.05],sweep:[.46,.19],pull:[.68,.28],rally:[1.08,.52],ultsword:[99,0],ultbow:[2.5,1.75],ultsupport:[1.65,1.04]};
@@ -30,7 +30,7 @@ function brStrike(b,f,dmg,x,z,el,hold){
   if(brBlocked(f))return;
   if(f.brMark&&f.brMark.by===b&&f.brMark.until>G.time)dmg*=SOL_AEGIS.vuln;
   if(hold)dmg=Math.min(dmg,f.hp-1);dmg=Math.round(dmg);if(dmg<1)return;
-  b.ult=Math.min(1,b.ult+dmg/300);if(f.isMe)brHurtMe(dmg,b,x,z,el);else brHurt(f,dmg,b)}
+  brChargeHit(b,f,dmg);if(f.isMe)brHurtMe(dmg,b,x,z,el);else brHurt(f,dmg,b)}
 const brStunned=(f,s)=>{if(f.isMe){if(P.inv<=.13&&!(P.roll>0))BR.rootT=Math.max(BR.rootT,s)}else f.stun=Math.max(f.stun||0,s)};
 
 function brActTick(b,dt){
