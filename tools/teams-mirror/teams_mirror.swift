@@ -69,10 +69,33 @@ func runAppleScript(_ script: String) -> (status: Int32, output: String) {
 }
 
 func activateMirroring() {
-    _ = runAppleScript(#"tell application "iPhone Mirroring" to activate"#)
+    _ = runShell(#"/usr/bin/open -a "iPhone Mirroring""#)
 }
 
 func getWindowBounds() -> WindowBounds? {
+    // Primary: CoreGraphics window list (no System Events / Automation permission required)
+    if let info = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] {
+        var candidates: [WindowBounds] = []
+        for w in info {
+            let owner = w[kCGWindowOwnerName as String] as? String ?? ""
+            let layer = w[kCGWindowLayer as String] as? Int ?? -1
+            guard layer == 0, owner.lowercased() == "iphone mirroring",
+                  let dict = w[kCGWindowBounds as String] as? [String: Any],
+                  let x = dict["X"] as? CGFloat,
+                  let y = dict["Y"] as? CGFloat,
+                  let width = dict["Width"] as? CGFloat,
+                  let height = dict["Height"] as? CGFloat,
+                  width >= 200, height >= 300 else {
+                continue
+            }
+            candidates.append(WindowBounds(x: x, y: y, w: width, h: height))
+        }
+        if let biggest = candidates.max(by: { $0.w * $0.h < $1.w * $1.h }) {
+            return biggest
+        }
+    }
+
+    // Fallback: AppleScript System Events
     let script = #"tell application "System Events" to tell process "iPhone Mirroring" to get {position, size} of window 1"#
     let res = runAppleScript(script)
     guard res.status == 0 else { return nil }
@@ -375,7 +398,7 @@ if let idx = args.firstIndex(of: "--dry-run-image"), idx + 1 < args.count {
 activateMirroring()
 
 var bounds: WindowBounds? = nil
-for _ in 0..<10 {
+for _ in 0..<15 {
     usleep(400_000)
     if let b = getWindowBounds() {
         bounds = b
