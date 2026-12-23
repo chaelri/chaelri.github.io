@@ -105,7 +105,7 @@ function brStructures({near,outN,mats}){
     for(const[x,z,m]of[[-4.1,-2.3,'pink'],[4.1,-2.3,'aqua'],[-2.6,3.1,'aqua'],[2.8,3.1,'vio']]){clump(m,x,z,.85);wall(r.x+x,r.z+z,1.5,1.1)}
     roof(r,()=>{add('rock',I(8.1,2),0,1.5,0,0,.3,0,[1,.42,1]);crys('vio',1.1,3.2,.3,.4,.06,.08,4);crys('pink',.85,2.5,-1.7,.9,-.42,.25,3.9);crys('aqua',.8,2.4,1.9,1.1,.45,.25,3.8);crys('pink',.6,1.8,1,-1.6,.25,-.4,4);crys('aqua',.55,1.6,-1,-1.5,-.3,-.4,4);
       crys('vio',.6,1.8,-4.4,2.6,-.7,.45,2.8);crys('aqua',.5,1.5,3.6,3.9,.55,.65,2.7);crys('pink',.5,1.5,5.3,-.6,.85,0,2.7)})});
-    for(const[x,z,m,s]of[[-11.8,-25,'vio',1.15],[12,-31.4,'pink',1.1],[-9.8,-33.4,'aqua',.9]]){clump(m,x,z,s);wall(x,z,1.7*s,1.3*s)}}
+    for(const[x,z,m,s]of[[-11.8,-28.8,'vio',1.15],[12,-31.4,'pink',1.1],[-9.8,-33.4,'aqua',.9]]){clump(m,x,z,s);wall(x,z,1.7*s,1.3*s)}}
 
   /* ---- north east: the fallen giant. His chest is a hall, and the heart still beats in it ---- */
   {const r=RM.giant;at(r.x,0,r.z,0,0,0,()=>{
