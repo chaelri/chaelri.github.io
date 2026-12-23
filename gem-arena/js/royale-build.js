@@ -24,6 +24,7 @@ function brStructures({near,outN,mats}){
   Object.assign(mats,{vio:gemMat('#b99bf2','#5b3aa8',1),pink:gemMat('#ff9cc4','#c02a72',1),aqua:gemMat('#8ff0f5','#1a8aa6',1),brass:gemMat('#f3c765','#9a6716',.9),wood:gemMat('#a9774a','#5f3c22',.15),woodL:gemMat('#c99a62','#80552f',.15),
     page:gemMat('#fff4dc','#d8c39a',.1),red:gemMat('#d9566b','#8a2338',.3),blue:gemMat('#5f8fd0','#2b4a86',.3),leafy:gemMat('#6fae5b','#2f6135',.2),night:gemMat('#5a4a63','#2c2233',.4),rock:gemMat('#8f7fa6','#44375a',.35),
     cloth:gemMat('#79d3c3','#2f8377',.25),clothR:gemMat('#fff1dc','#d9bf97',.2),rug:gemMat('#b8475c','#7a2036',.05),glow:gemMat('#6b5590','#3d2c60',.5),arrow:gemMat('#ffe9a8','#e0b050',0),mouth:gemMat('#33222f','#1a1118',0),lit:gemMat('#ffb65c','#d07a2c',0),litV:gemMat('#c79bff','#7a48c8',0)});
+  for(const m of Object.values(mats))m.uniforms.uSpec.value=0; /* buildings are matte: the gem twinkle and white glints read as glowing, keep them for heroes and loot */
   const M4=(x,y,z,rx=0,ry=0,rz=0,s=1)=>new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),new THREE.Quaternion().setFromEuler(new THREE.Euler(rx,ry,rz,'YXZ')),Array.isArray(s)?new THREE.Vector3(...s):new THREE.Vector3(s,s,s));
   let P0=new THREE.Matrix4(),fill=near,out=outN;
   const at=(x,y,z,rx,ry,rz,fn)=>{const o=P0;P0=o.clone().multiply(M4(x,y,z,rx,ry,rz));fn();P0=o};

@@ -23,7 +23,7 @@ const BR_HEAL=['#ffe0ea','#ffb0c6','#f76d93','#cf2f5f','#861638'],BR_GOLD=['#fff
 /* wait, then shrink to r. Each circle lands somewhere inside the last one. */
 const BR_PHASES=[{wait:24,shrink:20,r:29,dmg:3},{wait:16,shrink:16,r:17,dmg:5},{wait:12,shrink:13,r:8,dmg:8},{wait:8,shrink:11,r:3.5,dmg:12},{wait:6,shrink:9,r:.01,dmg:18}];
 
-const BR={on:false,over:false,hold:0,auto:false,guards:true,roster:{sword:3,bow:3,support:3},bots:[],loot:[],shots:[],teles:[],feed:[],gear:{armor:0,power:0,visor:0,boots:0},
+const BR={on:false,over:false,hold:0,auto:false,guards:true,roster:{sword:3,bow:3,support:3},bots:[],loot:[],pops:[],shots:[],teles:[],feed:[],gear:{armor:0,power:0,visor:0,boots:0},
   me:null,total:0,kills:0,looted:0,lastBy:null,rootT:0,zoom:1,look:{x:0,z:0},storm:{x:0,z:0,r:BR_START_R,nx:0,nz:0,nr:29,phase:0,t:24,closing:false,tick:0},mapT:0,won:false,endT:0};
 let brSave={games:0,wins:0,best:0,kills:0};
 try{const s=JSON.parse(localStorage.getItem('gemArenaRoyale')||'{}');Object.assign(brSave,s.stats);if(s.roster)for(const k of BR_KEYS)BR.roster[k]=clamp(s.roster[k]|0,0,8);if('guards'in s)BR.guards=!!s.guards}catch(e){}
@@ -37,6 +37,7 @@ const brNear=(x,z)=>Math.hypot(x-P.x,z-P.z)<24;
 
 /* ---- loot: one cut gem with its icon set in the face, like the gear gems on the HUD; the colour is the tier ---- */
 const brGemTex={},brShadeG=new THREE.CircleGeometry(.34,20),brShadeM=new THREE.MeshBasicMaterial({color:0x1c1315,transparent:true,opacity:.34,depthWrite:false});
+const brRingG=new THREE.RingGeometry(.42,.56,28); /* the gold ring that says "walk over me" */
 function brLootTex(kind,c){const key=kind+c[2];if(brGemTex[key])return brGemTex[key];
   const cv=document.createElement('canvas');cv.width=cv.height=128;const x=cv.getContext('2d');x.scale(128/60,128/60);x.translate(1,1);x.lineCap=x.lineJoin='round';
   const O=[[17.9,2.2],[40.1,2.2],[55.8,17.9],[55.8,40.1],[40.1,55.8],[17.9,55.8],[2.2,40.1],[2.2,17.9]],I=O.map(([p,q])=>[29+(p-29)*.66,29+(q-29)*.66]);
@@ -52,8 +53,11 @@ function brDrop(kind,tier,x,z,pop=false){
   const g=new THREE.Group(),gem=new THREE.Mesh(brPlaneG,new THREE.MeshBasicMaterial({map:brLootTex(kind,brCols(kind,tier)),transparent:true,alphaTest:.5,toneMapped:false}));
   gem.scale.setScalar(kind==='medkit'||kind==='ult'?.92:.86+.1*tier);
   const shade=new THREE.Mesh(brShadeG,brShadeM);shade.rotation.x=-Math.PI/2;shade.position.y=.06;
-  g.add(shade,gem);g.position.set(x,0,z);scene.add(g);BR.loot.push({kind,tier,x,z,g,gem,t:pop?0:rnd(1,6)})}
-function brTake(o){scene.remove(o.g);o.gem.material.dispose();o.gone=true}
+  const ring=new THREE.Mesh(brRingG,new THREE.MeshBasicMaterial({color:0xffd978,transparent:true,depthWrite:false,toneMapped:false}));ring.rotation.x=-Math.PI/2;ring.position.y=.08;
+  g.add(shade,ring,gem);g.position.set(x,0,z);scene.add(g);BR.loot.push({kind,tier,x,z,g,gem,ring,s:gem.scale.x,t:pop?0:rnd(1,6)})}
+function brTake(o){scene.remove(o.g);o.gem.material.dispose();o.ring.material.dispose();o.gone=true}
+function brPop(o){const m=new THREE.Mesh(brPlaneG,o.gem.material.clone());m.material.alphaTest=.01;m.position.set(o.x,o.gem.position.y,o.z);m.scale.setScalar(o.s);m.quaternion.copy(camera.quaternion);scene.add(m);BR.pops.push({m,s:o.s,t:0})} /* grabbed: the gem leaps up and fades */
+function brTickPops(dt){BR.pops=BR.pops.filter(p=>{p.t+=dt;const k=Math.min(1,p.t/.42);p.m.position.y=.6+k*1.9;p.m.scale.setScalar(p.s*(1+.8*Math.sin(k*Math.PI)));p.m.material.opacity=1-k;if(k<1)return true;scene.remove(p.m);p.m.material.dispose();return false})}
 function brGive(u,o){ // -> picked up?
   const k=o.kind,t=o.tier,me=u.isMe;
   if(k==='medkit'){if(u.hp>=u.max&&!me)return false;/* you can take it at full health, so no hurt rival gets it */const n=Math.min(Math.round(u.max*.4),Math.ceil(u.max-u.hp));if(me){if(n>0)healPlayer(n);brPick(k,t,n>0?'':'taken, no rival can use it')}else{u.hp+=n;if(u.shown)popNum(u.x,3,u.z,'+'+n,'heal')}return true}
@@ -65,9 +69,11 @@ function brGive(u,o){ // -> picked up?
   if(me){brPick(k,t);sfx(k==='armor'?'freeze':'levelUp');brGearHud(k)}
   return true}
 function brTickLoot(dt){
-  for(const o of BR.loot){o.t+=dt;const inP=clamp(o.t/.35);o.gem.position.y=.56+Math.sin(o.t*2.4)*.05+(1-inP)*1.2;o.gem.quaternion.copy(camera.quaternion);
+  brTickPops(dt);
+  for(const o of BR.loot){o.t+=dt;const inP=clamp(o.t/.35),h=Math.abs(Math.sin(o.t*4)),sq=h<.25?1-h/.25:0,k=o.t*1.1%1; /* hop, squash on landing, pulsing ring */
+    o.gem.position.y=.55+h*.42+(1-inP)*1.2;o.gem.scale.set(o.s*(1+.16*sq),o.s*(1-.18*sq),o.s);o.gem.quaternion.copy(camera.quaternion);o.ring.scale.setScalar(.8+k*.9);o.ring.material.opacity=.95*(1-k);
     if(o.t<.35)continue;
-    for(const u of P.alive&&!BR.over?[BR.me,...BR.bots]:BR.bots){if(Math.hypot(u.x-o.x,u.z-o.z)>1.25||!brGive(u,o))continue;if(u.isMe){BR.looted++;ringFx(o.x,o.z,new THREE.Color(brCols(o.kind,o.tier)[2]).getHex(),.3,1.9,.35,.9)}brTake(o);break}}
+    for(const u of P.alive&&!BR.over?[BR.me,...BR.bots]:BR.bots){if(Math.hypot(u.x-o.x,u.z-o.z)>1.25||!brGive(u,o))continue;if(u.isMe){BR.looted++;ringFx(o.x,o.z,new THREE.Color(brCols(o.kind,o.tier)[2]).getHex(),.3,1.9,.35,.9)}brPop(o);brTake(o);break}}
   BR.loot=BR.loot.filter(o=>!o.gone)}
 function brFillMap(){
   const at=(x,z,k,t)=>brDrop(k,t,x,z);
@@ -213,8 +219,8 @@ function royaleHud(){ // called by the main loop four times a second, instead of
 /* ---- match start, stop, frame ---- */
 function brClean(){
   brAnimClean();document.body.classList.remove('brFin');if(BR.fin){BR.fin=null;finClear()}
-  for(const o of BR.shots)scene.remove(o.m);for(const q of BR.teles)scene.remove(q.base,q.grow);for(const o of BR.loot)scene.remove(o.g);for(const b of BR.bots){scene.remove(b.g);b.tex.dispose()}
-  Object.assign(BR,{shots:[],teles:[],loot:[],bots:[],feed:[]});$('brFeed').innerHTML='';$('brWarn').classList.remove('on')}
+  for(const o of BR.shots)scene.remove(o.m);for(const q of BR.teles)scene.remove(q.base,q.grow);for(const o of BR.loot)scene.remove(o.g);for(const p of BR.pops)scene.remove(p.m);for(const b of BR.bots){scene.remove(b.g);b.tex.dispose()}
+  Object.assign(BR,{shots:[],teles:[],loot:[],pops:[],bots:[],feed:[]});$('brFeed').innerHTML='';$('brWarn').classList.remove('on')}
 function royaleSet(on){ // off: put the arena back exactly as the menus and the other modes expect it
   if(on||!BR.on)return;BR.on=false;brClean();brMapShow(false);document.body.classList.remove('royale');ARENA=ARENA0;P.inv=0;G.noAttack=false;
   const l=$('stats').querySelectorAll('small');l[0].textContent='wave';l[2].textContent='time';$('stats').classList.remove('brHot');$('over').querySelector('h2').innerHTML='you <b>fell</b>'}
