@@ -234,7 +234,7 @@ function snareTick(dt) {
     if (WREN === 'B' && P.weapon === 'bow') {
       if (WS.cine || !P.alive || P.charge < 1 || G.paused) return;
       if (skBusy() || P.roll > 0) { P.qk = 'ULT'; return; }
-      P.charge=0;tallyStart(1);P.inv=Math.max(P.inv,2.0);P.lockT=Math.max(P.lockT||0,.95);P.atkT=-1;
+      P.charge=0;P.inv=Math.max(P.inv,2.0);P.lockT=Math.max(P.lockT||0,.95);P.atkT=-1;
       const face=P.aimPt?Math.atan2(P.aimPt.x-P.x,P.aimPt.z-P.z):(P.lock&&P.lock.state!=='dead'&&P.lock.state!=='spawn')?Math.atan2(P.lock.x-P.x,P.lock.z-P.z):(P.tgt&&P.tgt.state!=='dead'&&P.tgt.state!=='spawn')?Math.atan2(P.tgt.x-P.x,P.tgt.z-P.z):P.face;
       P.face=face;
       const charge=new THREE.Group(),orb=new THREE.Mesh(new THREE.IcosahedronGeometry(.18,1),new THREE.MeshBasicMaterial({color:0xffe59b}));const halo=new THREE.Mesh(new THREE.TorusGeometry(.32,.03,6,32),new THREE.MeshBasicMaterial({color:0xffca4d}));charge.add(orb,halo);charge.visible=false;scene.add(charge);

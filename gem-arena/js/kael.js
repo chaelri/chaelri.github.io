@@ -191,9 +191,9 @@ const KU={
     if(P.tgt&&P.tgt.isRock){popNum(P.x,3,P.z,'no target','dot','#ffffff');return}
     let t0=P.tgt&&kAlive(P.tgt)&&Math.hypot(P.tgt.x-P.x,P.tgt.z-P.z)-kRad(P.tgt)<9?P.tgt:kPick();if(G.mode==='royale'&&!(t0&&t0.isBot))t0=brHeroNear(9)||t0;if(!t0){popNum(P.x,3,P.z,'no target','dot','#ffffff');return}
     if(G.mode==='royale'&&!brCanSeize(t0)){popNum(P.x,3,P.z,'wait','say');return} /* they are in an ultimate already: yours is kept */
-    P.charge=0;tallyStart(1);sfx('levelUp');sfx('kUlt');KA.len0=WEAP.sword.len;WEAP.sword.len=.1;G.noAttack=true;P.atkT=-1;
+    P.charge=0;sfx('levelUp');sfx('kUlt');KA.len0=WEAP.sword.len;WEAP.sword.len=.1;G.noAttack=true;P.atkT=-1;
     KA.ult={t:0,type:'F',ev:[],hit:0,tg:t0,lx:t0?t0.x:P.x+Math.sin(P.face)*2.5,lz:t0?t0.z:P.z+Math.cos(P.face)*2.5,acc:0,phase:'flurry',cw:0};KA.cur='ult';KA.curT=G.time;if(G.mode==='royale')brSeize(t0);else if(t0)popNum(t0.x,1.8,t0.z,'trapped','say');return}
-  const d=KU[KA.us]||KU['1'];P.charge=0;tallyStart(1);sfx('levelUp');sfx('kUlt');startMove(d.body);P.mv.lv=3;P.inv=Math.max(P.inv,.6);
+  const d=KU[KA.us]||KU['1'];P.charge=0;sfx('levelUp');sfx('kUlt');startMove(d.body);P.mv.lv=3;P.inv=Math.max(P.inv,.6);
   KA.ult={t:0,type:KA.us,ev:d.ev.map(e=>({t:e[0],f:e[1],d:false}))};KA.cur='ult';KA.curT=G.time}}
 {const _c2=castActive;castActive=function(k){if(KA.ult&&KA.ult.ph==='wind')return;return _c2.apply(this,arguments)}}
 /* each cut is the game's own rush slash (it already follows his body, fire coloured); we only add the impact: a hit stop, a shake and a sound */
@@ -251,12 +251,3 @@ if(LAB){
     if(d.kael==='x-set'){KA.xv=String(d.v)}
     if(d.kael==='x-test'){KA.xv=String(d.v);const t=kPick()||{x:P.x+Math.sin(P.face)*2.5,z:P.z+Math.cos(P.face)*2.5};P.face=Math.atan2(t.x-P.x,t.z-P.z);kXFx(t.x,t.z,KA.xv)}
     if(d.kael==='cast'){if(d.what==='E')castActive(P.slots[0]);else if(d.what==='R')castActive(P.slots[1]);else if(d.what==='ult'){P.charge=1;tryNova()}}})}
-
-/* the ultimate's total, called out once it is over: a big gold figure that counts up */
-function kUltTotal(n){if(!(n>0))return;let d=$('kTot');if(d)d.remove();d=document.createElement('div');d.id='kTot';
-  d.style.cssText="position:fixed;left:0;right:0;top:22%;z-index:46;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:8px;color:#FFF8EC;text-shadow:0 2px 8px rgba(40,30,10,.8),0 4px 18px rgba(40,30,10,.6)";
-  d.innerHTML="<b style=\"font:italic 400 clamp(61px,11vw,99px)/1 'Editors Note',serif;letter-spacing:-.03em;padding-right:.03em;color:#f5c76b\">0</b><span style=\"font:600 24px/1 Fredoka,sans-serif;letter-spacing:-.01em\">total damage</span>";$('stage').appendChild(d);
-  const b=d.firstChild,t0=performance.now();(function up(){const k=Math.min(1,(performance.now()-t0)/700);b.textContent=Math.round(n*(1-Math.pow(1-k,3))).toLocaleString('en-US');if(k<1)requestAnimationFrame(up)})();
-  d.animate([{scale:1.6,opacity:0},{scale:1,opacity:1,offset:.12},{scale:1,opacity:1,offset:.82},{scale:.96,opacity:0,translate:'0 -24px'}],{duration:2600,easing:'ease-out',fill:'forwards'}).onfinish=()=>d.remove();sfx('levelUp')}
-{let was=null;
-  setInterval(()=>{if(KA.ult&&KA.ult.type==='F')was=G.runId;else if(was!==null){if(was===G.runId&&!G.title){kUltTotal(P.tally);P.tallyOn=false}was=null}},60)}
