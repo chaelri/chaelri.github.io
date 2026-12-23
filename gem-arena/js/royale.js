@@ -119,27 +119,28 @@ const brFeedDraw=()=>{$('brFeed').innerHTML=BR.feed.map(f=>{const u=f.u,c=u.isMe
 function royaleOnKill(e,quiet){
   if(!BR.on)return;const mine=!quiet,by=mine?BR.me:e.by;
   if(e.isPest){brSpill(e);return}
-  if(e.isGuardian){const n=e.tier===3?3:1,ks=[...BR_GEAR].sort(()=>Math.random()-.5);for(let i=0;i<n;i++){const a=i/n*Math.PI*2;brDrop(ks[i],e.tier,e.x+Math.cos(a)*1.4,e.z+Math.sin(a)*1.4,true)}brDrop('medkit',1,e.x,e.z,true);return}
+  if(e.isGuardian){const n=e.tier===3?3:1,ks=[...BR_GEAR].sort(()=>Math.random()-.5);for(let i=0;i<n;i++){const a=i/n*Math.PI*2;brDrop(ks[i],Math.min(e.tier,2),e.x+Math.cos(a)*1.4,e.z+Math.sin(a)*1.4,true)}brDrop('medkit',1,e.x,e.z,true);return}
   if(!e.isBot)return;
   BR.bots=BR.bots.filter(b=>b!==e);e.tex.dispose();for(const k of['back','fill','shield'])e[k]&&e[k].material.dispose();
   brKnockout(by);if(mine){BR.kills++;brKo(e)}
   brFeed(by,e);
   const best=[...BR_GEAR].sort((a,b)=>e.gear[b]-e.gear[a]).filter(k=>e.gear[k]).slice(0,2);best.forEach((k,i)=>brDrop(k,e.gear[k],e.x+(i?-1:1),e.z,true));brDrop('medkit',1,e.x,e.z+1,true);
   const left=BR.bots.length;
-  if(!left&&P.alive&&!BR.over)brWin();else if(P.alive&&!BR.over&&(left===2||left===1)&&BR.total>3)toast(left===1?'one rival <b>left</b>':'final <b>three</b>')}
-/* knockout ribbon banner, top of the screen: your gem vs the rival's, knockout count, and shard pips */
+  if(!left&&P.alive&&!BR.over)brWin()}
+/* minimal floating knockout pair, top of the screen: your gem vs the rival's, "you beat ..." and shard pips */
 const brShard=`<svg viewBox="0 0 28 44"><path d="M14 0L26 16L14 44L2 16Z" fill="#1c1315" stroke="#1c1315" stroke-width="4" stroke-linejoin="round"/><path d="M14 0L2 16L14 18Z" fill="#fff3cf"/><path d="M14 0L26 16L14 18Z" fill="#f5c76b"/><path d="M2 16L14 18L14 44Z" fill="#e0a63e"/><path d="M26 16L14 18L14 44Z" fill="#a8701c"/></svg>`;
 const brCrossed=`<svg class="vs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 19L19 5M15 5h4v4M5 5l14 14M5 9V5h4"/></svg>`;
 function brKo(e){
   const el=$('brKo'),n=BR.kills,pips=[...Array(Math.min(n,5))].map(()=>brShard).join('');
   clearTimeout(brKo.t);el.getAnimations({subtree:true}).forEach(a=>a.cancel());
   el.classList.toggle('last',!BR.bots.length); /* the winning blow: it stays up over the close-up */
-  el.innerHTML=`<div class="ban"><div class="gemPair"><span>${brHead(G.cls)}</span>${brCrossed}<span class="foe">${brHead(e.cls)}</span></div><div class="mid"><em><span class="n">${n}</span> knockout${n>1?'s':''}</em><span class="who">you beat ${brWho(e)}</span></div><div class="pips">${pips}</div></div>`;
+  el.innerHTML=`<div class="wrap"><div class="pair"><span>${brHead(G.cls)}</span>${brCrossed}<span class="foe">${brHead(e.cls)}</span></div><div class="sub"><span class="who">you beat ${brWho(e)}</span><span class="pips">${pips}</span></div></div>`;
   document.body.classList.add('brKoOn');brKo.t=setTimeout(()=>{document.body.classList.remove('brKoOn');el.innerHTML=''},2600);
   const q=x=>el.querySelector(x),an=(t,kf,o)=>t&&t.animate(kf,{fill:'both',...o}),out='cubic-bezier(.16,1,.3,1)';
   el.style.top='';{const r=el.getBoundingClientRect();let y=0;for(const id of['stats','brDuel']){const s=$(id),b=s.getBoundingClientRect();if(b.height&&getComputedStyle(s).opacity>.1&&b.right>r.left-8&&b.left<r.right+8&&b.bottom>r.top)y=Math.max(y,b.bottom)}if(y)el.style.top=y+8+'px'} /* never over the counters or the close-up bars */
-  an(q('.ban'),[{transform:'scaleX(.25)',opacity:0},{transform:'scaleX(1.03)',opacity:1,offset:.65},{transform:'scaleX(1)',opacity:1}],{duration:280,easing:out});
-  an(q('.foe'),[{transform:'scale(1.3)'},{transform:'scale(.9) rotate(10deg)'}],{duration:320,delay:140,easing:out});
+  an(q('.pair'),[{transform:'translateY(-14px) scale(.9)',opacity:0},{transform:'none',opacity:1}],{duration:260,easing:out});
+  an(q('.foe'),[{transform:'scale(1.22)'},{transform:'scale(.92) rotate(10deg)'}],{duration:300,delay:120,easing:out});
+  an(q('.sub'),[{transform:'translateY(6px)',opacity:0},{transform:'none',opacity:1}],{duration:220,delay:100,easing:out});
   el.animate([{opacity:1,translate:'0 0'},{opacity:1,translate:'0 0',offset:.88},{opacity:0,translate:'0 -10px'}],{duration:2600,fill:'both'});
   const run=G.runId;sfx('sigGold');setTimeout(()=>{if(G.runId===run)sfx('spark')},320);
   ringFx(e.x,e.z,0xf5c76b,.4,3.6,.6,.95);ringFx(e.x,e.z,0xffffff,.3,2.2,.4,.8);for(let i=0;i<12;i++)trail(e.x+rnd(-1,1),rnd(.4,2.6),e.z+rnd(-1,1),'gold',.8,1.8)}
@@ -153,7 +154,7 @@ function brEnd(won){
   if(!BR.usedAuto){brSave.games++;brSave.kills+=BR.kills;if(won)brSave.wins++;brSave.best=brSave.best?Math.min(brSave.best,BR.place):BR.place;brStore()}
   const gain=earned?grant(SV.s,earned,'royale',G.runId,Date.now()):0;persist();renderWallet();const run=G.runId;
   setTimeout(()=>{if(!BR.on||G.runId!==run)return;const h=BR_HERO[G.cls];
-    $('over').querySelector('h2').innerHTML=won?'last hero <b>standing</b>':'you <b>fell</b>';
+    $('over').querySelector('h2').innerHTML=won?'<b>victory</b>':'you <b>fell</b>';
     /* one big line (the headline above), one line that says why, one small line of numbers */
     const nth=['1st','2nd','3rd'][BR.place-1]||BR.place+'th',why=won?`${h.name} takes the crown`:BR.lastBy?`beaten by ${BR.lastBy.isPest?'a monster':BR.lastBy.isGuardian?'a guardian':BR.lastBy.name}`:'the zone took you';
     $('overT').innerHTML=`<p class="brSub">${won?why:`${nth} of ${BR.total} · ${why}`}</p><p class="brMeta">${BR.kills} ${BR.kills===1?'kill':'kills'} · ${fmt(G.time)}${gain?` · <span class="osh">${shardsHTML(gain)} shards</span>`:''}</p>`;
@@ -197,7 +198,7 @@ function brMapDraw(){
   c.fillStyle='rgba(246,240,225,.45)';for(const w of BR_WALLS)c.fillRect(w.x-w.hw,w.z-w.hd,w.hw*2,w.hd*2);c.fillStyle='#9fc24a';for(const w of BR_BUSH){c.beginPath();c.roundRect(w.x-w.hw,w.z-w.hd,w.hw*2,w.hd*2,1.4);c.fill()}
   c.fillStyle='rgba(255,60,100,.34)';c.beginPath();c.rect(-R,-R,R*2,R*2);c.arc(s.x,s.z,Math.max(.01,s.r),0,Math.PI*2,true);c.fill();c.strokeStyle='#ff6b8a';c.lineWidth=1.3;c.beginPath();c.arc(s.x,s.z,Math.max(.01,s.r),0,Math.PI*2);c.stroke();
   if(s.nr>.5){c.strokeStyle='#f5c76b';c.lineWidth=1;c.setLineDash([3,2.4]);c.beginPath();c.arc(s.nx,s.nz,s.nr,0,Math.PI*2);c.stroke();c.setLineDash([])}
-  c.lineWidth=.8;c.strokeStyle='#1c1315';c.fillStyle='#fff3cf';for(const e of enemies)if(e.isBox){c.beginPath();c.roundRect(e.x-1.7,e.z-1.3,3.4,2.6,.6);c.fill();c.stroke()}
+  for(const e of enemies)if(e.isBox){const p3=e.tier===3;c.lineWidth=p3?1:.8;c.strokeStyle=p3?'#ffe278':'#1c1315';c.fillStyle=p3?'#c47bff':'#fff3cf';c.beginPath();c.roundRect(e.x-(p3?2.2:1.7),e.z-(p3?1.7:1.3),p3?4.4:3.4,p3?3.4:2.6,.7);c.fill();c.stroke()}
   c.lineWidth=.9;for(const b of BR.bots)if(b.shown||BR.gear.visor===3&&Math.hypot(b.x-P.x,b.z-P.z)<BR_PERK.sense){c.fillStyle=b.shown?'#ff304d':'#d9a8ff';c.beginPath();c.arc(b.x,b.z,2.3,0,Math.PI*2);c.fill();c.stroke()}
   c.restore();c.fillStyle='#f5c76b';c.strokeStyle='#1c1315';c.lineWidth=1.1;c.beginPath();c.arc(P.x,P.z,2.7,0,Math.PI*2);c.fill();c.stroke();void u}
 let brHudKey='';
