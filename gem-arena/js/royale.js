@@ -300,49 +300,56 @@ function royaleRenderSetup(){
   const mr=$('brMapRow');if(mr)for(const b of mr.children){const on=b.dataset.map===BR.pick;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}
   if(UI.scr==='modes'&&!BR.on)brMapThumbsInit();
   $('brBest').textContent=brSave.games?`${brSave.wins} ${brSave.wins===1?'win':'wins'} in ${brSave.games} · best place ${brSave.best}`:'loot, hide, be the last one standing'}
-/* real 3D orbiting map previews rendered directly from BR_MAPS.court & BR_MAPS.forest */
-const BR_THUMBS={ready:false,busy:false,raf:0,court:[],forest:[]};
+/* crisp close-up 3D map previews rendered directly from BR_MAPS.court & BR_MAPS.forest */
+const BR_THUMBS={ready:false,busy:false,raf:0,court:null,forest:null};
 function brMapThumbsInit(){
   if(BR_THUMBS.ready){if(!BR_THUMBS.raf)brMapThumbsTick();return}
   if(BR_THUMBS.busy||typeof brMapShow!=='function'||typeof THREE==='undefined'||typeof renderer==='undefined')return;
   const mr=$('brMapRow');if(!mr)return;BR_THUMBS.busy=true;
-  const W=220,H=128,N=16,rt=new THREE.WebGLRenderTarget(W,H,{samples:2}),cam=new THREE.PerspectiveCamera(38,W/H,1,280),buf=new Uint8Array(W*H*4);
-  const prevMap=BR_MAP.id,vis=a=>(a||[]).map(o=>{const v=o.g.visible;o.g.visible=false;return[o,v]});
-  const hid=[...vis(window.titleChests),...vis(window.titleMonsters)];
-  const pVis=P&&P.g?P.g.visible:false;if(P&&P.g)P.g.visible=false;
-  const cap=(id,r,y,tx,ty,tz)=>{
+  const W=360,H=210,rt=new THREE.WebGLRenderTarget(W,H,{samples:4}),cam=new THREE.PerspectiveCamera(34,W/H,1,240),buf=new Uint8Array(W*H*4);
+  const snap=(id,a,r,y,tx,ty,tz)=>{
+    const prevMap=BR_MAP.id,vis=arr=>(arr||[]).map(o=>{const v=o.g.visible;o.g.visible=false;return[o,v]});
+    const hid=[...vis(window.titleChests),...vis(window.titleMonsters)],pVis=P&&P.g?P.g.visible:false;
+    if(P&&P.g)P.g.visible=false;
     brMapShow(true,id);const cVis=BRM.curtain?BRM.curtain.visible:false;if(BRM.curtain)BRM.curtain.visible=false;
-    const out=[];
-    for(let i=0;i<N;i++){
-      const a=.15+.85*(i/(N-1));cam.position.set(Math.sin(a)*r,y,Math.cos(a)*r);cam.lookAt(tx,ty,tz);
-      renderer.setRenderTarget(rt);renderer.clear();renderer.render(scene,cam);renderer.readRenderTargetPixels(rt,0,0,W,H,buf);
-      const cv=document.createElement('canvas');cv.width=W;cv.height=H;const cx=cv.getContext('2d'),im=cx.createImageData(W,H);
-      for(let row=0;row<H;row++)im.data.set(buf.subarray((H-1-row)*W*4,(H-row)*W*4),row*W*4);
-      cx.putImageData(im,0,0);out.push(cv)}
-    if(BRM.curtain)BRM.curtain.visible=cVis;return out};
-  try{
-    BR_THUMBS.forest=cap('forest',30,15,-4,2,-6);
-    BR_THUMBS.court=cap('court',34,19,0,1,0);
-    BR_THUMBS.ready=true;
-  }finally{
+    cam.position.set(Math.sin(a)*r,y,Math.cos(a)*r);cam.lookAt(tx,ty,tz);
+    renderer.setRenderTarget(rt);renderer.clear();renderer.render(scene,cam);renderer.readRenderTargetPixels(rt,0,0,W,H,buf);
+    const cv=document.createElement('canvas');cv.width=W;cv.height=H;const cx=cv.getContext('2d'),im=cx.createImageData(W,H);
+    for(let row=0;row<H;row++)im.data.set(buf.subarray((H-1-row)*W*4,(H-row)*W*4),row*W*4);
+    cx.putImageData(im,0,0);
+    if(BRM.curtain)BRM.curtain.visible=cVis;
     renderer.setRenderTarget(null);brMapShow(true,prevMap);
     for(const[o,v]of hid)o.g.visible=v;
-    if(P&&P.g)P.g.visible=pVis;rt.dispose();BR_THUMBS.busy=false;
-  }
+    if(P&&P.g)P.g.visible=pVis;
+    return cv};
+  try{
+    BR_THUMBS.court=snap('court',.52,16,8.5,0,1.4,-2);
+  }catch(e){BR_THUMBS.busy=false;rt.dispose();return}
   brMapThumbsTick();
+  setTimeout(()=>{
+    try{BR_THUMBS.forest=snap('forest',.55,15.5,8.2,0,1.6,-2);BR_THUMBS.ready=true}
+    finally{rt.dispose();BR_THUMBS.busy=false}
+  },80);
 }
 function brMapThumbsTick(){
   if(BR_THUMBS.raf)cancelAnimationFrame(BR_THUMBS.raf);
-  const mr=$('brMapRow');if(!mr||!BR_THUMBS.ready)return;
+  const mr=$('brMapRow');if(!mr||(!BR_THUMBS.court&&!BR_THUMBS.forest))return;
   const cvs={};mr.querySelectorAll('[data-map]').forEach(b=>cvs[b.dataset.map]=b.querySelector('canvas'));
-  const N=BR_THUMBS.court.length,W=220,H=128;let t0=performance.now();
+  const W=360,H=210,CW=220,CH=128;let t0=performance.now();
+  const draw=(cv,src,u,sx0=0,sw=CW,dx0=0,dw=CW)=>{
+    const c=cv.getContext('2d'),SW=W*0.86,SH=H*0.86,pan=(W-SW)*u;
+    c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';
+    c.drawImage(src,pan+(sx0/CW)*SW,(H-SH)*0.5,(sw/CW)*SW,SH,dx0,0,dw,CH)};
   const loop=now=>{
     if(UI.scr!=='modes'||BR.on){BR_THUMBS.raf=0;return}
-    const p=((now-t0)*.00028)%2,u=p<=1?p:2-p,idx=Math.min(N-1,Math.floor(u*(N-1)));
-    const fc=BR_THUMBS.court[idx],ff=BR_THUMBS.forest[idx];
-    if(fc&&cvs.court)cvs.court.getContext('2d').drawImage(fc,0,0);
-    if(ff&&cvs.forest)cvs.forest.getContext('2d').drawImage(ff,0,0);
-    if(fc&&ff&&cvs.mix){const c=cvs.mix.getContext('2d');c.drawImage(fc,0,0,W/2,H,0,0,W/2,H);c.drawImage(ff,W/2,0,W/2,H,W/2,0,W/2,H);c.fillStyle='#F6F0E1';c.fillRect(W/2-1.5,0,3,H)}
+    const u=(Math.sin((now-t0)*.00065)+1)*.5;
+    const fc=BR_THUMBS.court,ff=BR_THUMBS.forest;
+    if(fc&&cvs.court)draw(cvs.court,fc,u);
+    if(ff&&cvs.forest)draw(cvs.forest,ff,u);
+    if(fc&&ff&&cvs.mix){
+      draw(cvs.mix,fc,u,0,CW/2,0,CW/2);
+      draw(cvs.mix,ff,u,CW/2,CW/2,CW/2,CW/2);
+      const c=cvs.mix.getContext('2d');c.fillStyle='#F6F0E1';c.fillRect(CW/2-1.5,0,3,CH)}
     BR_THUMBS.raf=requestAnimationFrame(loop);
   };
   BR_THUMBS.raf=requestAnimationFrame(loop);
