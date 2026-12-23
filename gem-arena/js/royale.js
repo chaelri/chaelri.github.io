@@ -57,7 +57,9 @@ function brTake(o){scene.remove(o.g);o.gem.material.dispose();o.gone=true}
 function brGive(u,o){ // -> picked up?
   const k=o.kind,t=o.tier,me=u.isMe;
   if(k==='medkit'){if(u.hp>=u.max&&!me)return false;/* you can take it at full health, so no hurt rival gets it */const n=Math.min(Math.round(u.max*.4),Math.ceil(u.max-u.hp));if(me){if(n>0)healPlayer(n);brPick(k,t,n>0?'':'taken, no rival can use it')}else{u.hp+=n;if(u.shown)popNum(u.x,3,u.z,'+'+n,'heal')}return true}
-  if(k==='ult'){if(u.ult>=1)return false;if(me){P.charge=Math.min(1,P.charge+.4);brPick(k,t);sfx('levelUp')}else u.ult=Math.min(1,u.ult+.4);return true}
+  if(k==='ult'){if(me&&P.charge>=1){brPick(k,t,'taken, no rival can use it');sfx('spark');return true}if(u.ult>=1)return false;if(me){P.charge=Math.min(1,P.charge+.4);brPick(k,t);sfx('levelUp')}else u.ult=Math.min(1,u.ult+.4);return true}
+  /* gear you have already outgrown: you still take it, so walking over a gem always does something */
+  if(me&&(k==='armor'?t<=u.gear.armor&&P.guard>=BR_LOOT.armor.v[t]:t<=u.gear[k])){brPick(k,t,t<u.gear[k]?'you already have better':'you already have this one');sfx('spark');return true}
   if(k==='armor'){const v=BR_LOOT.armor.v[t];if(t<u.gear.armor&&u.guard>=v||t===u.gear.armor&&u.guard>=v)return false;u.gear.armor=Math.max(u.gear.armor,t);if(me){P.guard=Math.max(P.guard||0,v);renderHp()}else u.guard=Math.max(u.guard,v)}
   else{if(t<=u.gear[k])return false;u.gear[k]=t}
   if(me){brPick(k,t);sfx(k==='armor'?'freeze':'levelUp');brGearHud(k)}

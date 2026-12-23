@@ -48,9 +48,11 @@ function brGhost(b){const c=b.ch.g.clone(true),mt=new THREE.MeshBasicMaterial({c
   c.position.set(b.x,0,b.z);c.traverse(o=>{if(o.isMesh){if(!o.material.isShaderMaterial)o.visible=false;else{o.material=mt;o.castShadow=false}}if(o.isLine)o.visible=false});scene.add(c);fx.push({m:c,mat:mt,t:0,life:.4,kind:'ghost'})}
 /* the magma rocks of the cleave and the ultimate, for show: the damage is the rival's own */
 let brMagmas=[];
-function brMagma(b,ring){if(!b.shown)return;const l=ring?kMagmaRing(b.x,b.z):kMagma(b.x,b.z,b.face),far=ring?5.2:5;l.rocks=l.rocks.filter(r=>{r.userData.ap=Math.max(0,r.userData.ap-(ring?.12:.3));if(Math.hypot(r.position.x-b.x,r.position.z-b.z)<far)return true;scene.remove(r);return false});brMagmas.push({...l,t:0,life:1.5})}
+function brMagma(b,ring,face){
+  if(!ring){const l=kMagma(b.x,b.z,face);l.rocks.forEach(r=>r.userData.ap=Math.max(0,r.userData.ap-.3));brMagmas.push({...l,t:0,life:4,tk:.4,b,x:b.x,z:b.z,face});return} /* the cleave: the full trail, which stays and burns like yours */
+  if(!b.shown)return;const l=kMagmaRing(b.x,b.z);l.rocks=l.rocks.filter(r=>{r.userData.ap=Math.max(0,r.userData.ap-.12);if(Math.hypot(r.position.x-b.x,r.position.z-b.z)<5.2)return true;scene.remove(r);return false});brMagmas.push({...l,t:0,life:1.5})}
 const brMagmaDrop=l=>{l.rocks.forEach(r=>{r.traverse(o=>{if(o!==r&&o.geometry)o.geometry.dispose()});scene.remove(r)});l.mat.dispose()};
-function brTickMagma(dt){for(const l of brMagmas){l.t+=dt;const fade=clamp((l.life-l.t)/.4);for(const r of l.rocks){const u=r.userData,k=clamp((l.t-u.ap)/.18),f=(k<=0?0:1+2.70158*Math.pow(k-1,3)+1.70158*Math.pow(k-1,2))*fade;r.scale.set(u.s[0]*f,u.s[1]*f,u.s[2]*f)}if(l.t>=l.life){brMagmaDrop(l);l.dead=1}}if(brMagmas.some(l=>l.dead))brMagmas=brMagmas.filter(l=>!l.dead)}
+function brTickMagma(dt){for(const l of brMagmas){l.t+=dt;if(l.tk!==undefined&&!BR.over&&(l.tk-=dt)<=0){l.tk=.5;brLaneHit(l.b,l.x,l.z,l.face,brDmg(l.b,3))}const fade=clamp((l.life-l.t)/.4);for(const r of l.rocks){const u=r.userData,k=clamp((l.t-u.ap)/.18),f=(k<=0?0:1+2.70158*Math.pow(k-1,3)+1.70158*Math.pow(k-1,2))*fade;r.scale.set(u.s[0]*f,u.s[1]*f,u.s[2]*f)}if(l.t>=l.life){brMagmaDrop(l);l.dead=1}}if(brMagmas.some(l=>l.dead))brMagmas=brMagmas.filter(l=>!l.dead)}
 function brAnimClean(){brMagmas.forEach(brMagmaDrop);brMagmas=[]}
 
 /* ---- one rival, one frame ---- */

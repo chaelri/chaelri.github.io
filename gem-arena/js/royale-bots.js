@@ -53,8 +53,16 @@ const brTeleG=new Map(),brTeleGeo=arc=>{const k=arc.toFixed(2);if(!brTeleG.has(k
 function brTele(x,z,face,arc,r,life,color=0xff304d){
   const mk=o=>{const m=new THREE.Mesh(brTeleGeo(arc),new THREE.MeshBasicMaterial({color,transparent:true,opacity:o,depthWrite:false,side:THREE.DoubleSide,toneMapped:false}));m.rotation.y=face+Math.PI;m.position.set(x,.09,z);m.renderOrder=4;scene.add(m);return m};
   const base=mk(.22),grow=mk(.38);base.scale.setScalar(r);BR.teles.push({base,grow,r,t:0,life,x,z})}
+/* a straight strip from the caster: the cleave's warning */
+const brLaneG=(()=>{const g=new THREE.PlaneGeometry(3.4,1);g.rotateX(-Math.PI/2);g.translate(0,0,.5);return g})();
+function brTeleLane(x,z,face,len,life){
+  const mk=o=>{const m=new THREE.Mesh(brLaneG,new THREE.MeshBasicMaterial({color:0xff304d,transparent:true,opacity:o,depthWrite:false,side:THREE.DoubleSide,toneMapped:false}));m.rotation.y=face;m.position.set(x,.09,z);m.renderOrder=4;scene.add(m);return m};
+  const base=mk(.22),grow=mk(.38);base.scale.z=len;BR.teles.push({base,grow,r:len,lane:true,t:0,life,x:x+Math.sin(face)*len/2,z:z+Math.cos(face)*len/2})}
+/* along the strip in front of (x,z): the same ground your own moon cleave burns */
+const brInLane=(x,z,face,f)=>{const dx=f.x-x,dz=f.z-z,al=dx*Math.sin(face)+dz*Math.cos(face);return al>-.5&&al<11&&Math.abs(dx*Math.cos(face)-dz*Math.sin(face))<1.7+(f.isMe?0:f.T.r*.6)};
+function brLaneHit(b,x,z,face,dmg){for(const f of [...brFoes(b),...enemies.filter(e=>e.isGuardian&&e.state!=='dead')])if(brInLane(x,z,face,f)&&brClear(x,z,f.x,f.z))brStrike(b,f,dmg,x,z,b.el)}
 function brTickTeles(dt){
-  for(const q of BR.teles){q.t+=dt;const k=clamp(q.t/q.life);q.grow.scale.setScalar(Math.max(.01,q.r*k));q.base.visible=q.grow.visible=brNear(q.x,q.z,q.r);
+  for(const q of BR.teles){q.t+=dt;const k=clamp(q.t/q.life);if(q.lane)q.grow.scale.z=Math.max(.01,q.r*k);else q.grow.scale.setScalar(Math.max(.01,q.r*k));q.base.visible=q.grow.visible=brNear(q.x,q.z,q.r);
     if(q.t>=q.life){scene.remove(q.base,q.grow);q.base.material.dispose();q.grow.material.dispose();q.dead=1}}
   BR.teles=BR.teles.filter(q=>!q.dead)}
 
@@ -140,7 +148,7 @@ const BR_SKILL={whirl:'whirl',cleave:'cleave',snipe:'piercing shot',snare:'snare
 const brDmg=(b,n)=>Math.round(n*BR_LOOT.power.v[b.gear.power]*(b.rally>0?1.2:1)); /* shared by every rival attack */
 function brAct(b,k,f){
   const face=Math.atan2(f.x-b.x,f.z-b.z),[len,at]=BR_ACT[k];brOpen(b,len+.5);if(b.shown&&k!=='swing'&&k!=='sweep'&&k!=='shot')popNum(b.x,3.4,b.z,BR_SKILL[k==='ult'?'ult'+b.cls:k],'dot',b.cfg.lit);b.act={k,t:0,len,at,f,face,hit:false,tx:f.x,tz:f.z,tick:0,n:b.cls==='sword'?b.swings%3:b.swings%2,p0:brRead(b),wa:0,wfx:0};b.face=face;
-  if(k==='cleave')brTele(b.x+Math.sin(face)*.3,b.z+Math.cos(face)*.3,face,.62,4.6,at);
+  if(k==='cleave')brTeleLane(b.x,b.z,face,11,at);
   else if(k==='snipe'){brTele(b.x,b.z,face,.05,brReach(b)+2,at,0x5fe08f)}
   else if(k==='snare'){b.act.tx+=(f.vx||0)*.3;b.act.tz+=(f.vz||0)*.3;brTele(b.act.tx,b.act.tz,0,Math.PI,1.7,at,0x5fe08f)}
   else if(k==='pull'){b.act.tx=b.x+Math.sin(face)*2.2;b.act.tz=b.z+Math.cos(face)*2.2;brTele(b.act.tx,b.act.tz,0,Math.PI,4.8,at,0xb48cff)}
@@ -157,7 +165,7 @@ function brActTick(b,dt){
   else if(!a.hit&&a.t>=a.at){a.hit=true;
     if(a.k==='swing'){brArea(b,b.x,b.z,2.7,brDmg(b,17),{face:b.face,arc:1.1});if(a.n===2){if(b.shown){kStreak(b.x+sn*1.4,b.z+cs*1.4,b.face,3.2,.7,.25,1.15);sfx('slam')}}else brSlash(b,a.n?-.35:.35,a.n?1:-1);b.swings++}
     else if(a.k==='sweep'){brArea(b,b.x,b.z,2.8,brDmg(b,13),{face:b.face,arc:1.25});brRibbon(b,a.n%2?1:-1);if(++b.swings%3===0)brMend(b,.05)}
-    else if(a.k==='cleave'){brArea(b,b.x,b.z,4.8,brDmg(b,30),{face:a.face,arc:.68});if(b.shown){brMagma(b);brSlash(b,Math.PI/2,-1);sfx('slam');shake=Math.max(shake,.15)}}
+    else if(a.k==='cleave'){brLaneHit(b,b.x,b.z,a.face,brDmg(b,30));brMagma(b,false,a.face);if(b.shown){brSlash(b,Math.PI/2,-1);sfx('slam');shake=Math.max(shake,.15)}}
     else if(a.k==='shot')brShoot(b,a.f);
     else if(a.k==='snipe')brShoot(b,a.f,a.face);
     else if(a.k==='snare'){brArea(b,a.tx,a.tz,1.7,brDmg(b,14),{el:'nature',then:f=>{if(f.isMe){BR.rootT=1.1;popNum(P.x,2.9,P.z,'rooted','dot','#5fe08f')}else f.root=1.2}});if(brNear(a.tx,a.tz,1.7)){ringFx(a.tx,a.tz,0x5fe08f,.3,1.9,.45,.9);sfx('root')}}
