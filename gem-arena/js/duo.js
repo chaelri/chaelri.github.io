@@ -41,12 +41,17 @@ function duoHp(e){let h=e.hpNet,g=e.gNet;const now=netNow();if(e.pend.length)e.p
 function duoRead(e,hp,guard,fl,ack){
   const was=duoTotal(e);e.hpNet=hp;e.gNet=guard;e.fl=fl;e.pend=e.pend.filter(p=>p.q>ack);const lost=Math.round(was-duoTotal(e));
   if(lost>0&&e.state!=='dead'){e.flash.value=Math.max(e.flash.value,.8);e.shakeT=.2;if(e.g.visible&&brNear(e.x,e.z,.3))popNum(e.x,e.isBot?2.9:e.T.size*1.3+.7,e.z,lost,'')}}
-/* a stun, a root or a burn my hero just put on somebody who lives over there */
-function duoStatus(e){const k=e.ks;let d=false;for(const q of['burn','stun','root','frozen'])if((e[q]||0)>(k[q]||0)+.06)d=true;if(d)netSend({s:[e.id,e.burn||0,e.stun||0,e.root||0,e.frozen||0]})}
-const duoKeep=e=>{for(const q of['burn','stun','root','frozen'])e.ks[q]=e[q]||0};
+/* a stun, a root, a burn, venom, conductive, or shock my hero just put on somebody who lives over there */
+function duoStatus(e){const k=e.ks;let d=false;for(const q of['burn','stun','root','frozen'])if((e[q]||0)>(k[q]||0)+.06)d=true;
+  const vN=typeof VY!=='undefined'&&VY.poisons.get(e)?VY.poisons.get(e).n:0;
+  const cd=typeof rkIsCond==='function'&&rkIsCond(e)?Math.max(0,(e.rkCond||0)-G.time):0;
+  const sh=e.rkShock||0;
+  if(vN>(k.venomN||0)||cd>(k.cond||0)+.2||sh>(k.shock||0)+.08)d=true;
+  if(d)netSend({s:[e.id,e.burn||0,e.stun||0,e.root||0,e.frozen||0,vN,cd,sh]})}
+const duoKeep=e=>{for(const q of['burn','stun','root','frozen'])e.ks[q]=e[q]||0;e.ks.venomN=typeof VY!=='undefined'&&VY.poisons.get(e)?VY.poisons.get(e).n:0;e.ks.cond=typeof rkIsCond==='function'&&rkIsCond(e)?Math.max(0,(e.rkCond||0)-G.time):0;e.ks.shock=e.rkShock||0};
 function duoBot(b,dt,raw){
   duoStatus(b);tickStatuses(b,dt);if(b.fl&8)b.root=Math.max(b.root,.15);if(b.fl&16)b.stun=Math.max(b.stun,.15);duoKeep(b);
-  b.flash.value=Math.max(0,b.flash.value-raw*5);brWhite(b,Math.min(.6,b.flash.value));b.hurtT=Math.max(0,b.hurtT-dt);b.rally=Math.max(0,b.rally-dt);b.rollT=Math.max(0,b.rollT-dt);
+  b.flash.value=Math.max(0,b.flash.value-raw*5);if(b.tintT>0)b.tintT=Math.max(0,b.tintT-raw);brWhite(b,Math.min(.6,b.flash.value));b.hurtT=Math.max(0,b.hurtT-dt);b.rally=Math.max(0,b.rally-dt);b.rollT=Math.max(0,b.rollT-dt);
   if(b.act){brActTick(b,dt);const a=b.act;if(a&&a.k==='ult'){a.off=b.fl&32||a.t<.5?0:(a.off||0)+dt;if(a.off>.35)b.act=null}}
   const s=duoAt(b,b.isPeer?'p':'w');
   if(s){const vx=(s[1]-b.x)/Math.max(raw,.004),vz=(s[2]-b.z)/Math.max(raw,.004),k=1-Math.exp(-18*raw);if(Math.hypot(vx,vz)<60){b.vx+=(vx-b.vx)*k;b.vz+=(vz-b.vz)*k}b.x=s[1];b.z=s[2];b.face=s[3]}
@@ -132,9 +137,9 @@ const DUO_ON={
     else if(!e.isBox)e.angry=by;
     const dx=e.x-x,dz=e.z-z,L=Math.hypot(dx,dz)||1,k=kb/10/e.T.size;if(!e.isBox){e.kx+=dx/L*k;e.kz+=dz/L*k}
     e.hp-=n;e.flash.value=1;e.shakeT=.22;e.by=by;if(n&&brNear(e.x,e.z)&&e.g.visible)popNum(e.x,e.isBot?2.9:e.T.size*1.3+.7,e.z,n,'');if(e.hp<=0)brFell(e,by)},
-  s([id,burn,stun,root,frozen]){
-    if(id===DUO.my){if(!P.alive||duoSafe())return;BR.rootT=Math.max(BR.rootT,Math.min(3,Math.max(stun,root,frozen)));if(root>2){wrRoot({g:hero.g,x:P.x,z:P.z,T:{r:.55,size:1.2}});sfx('root')}return}
-    const e=DUO.ents.get(id);if(!e||e.net||e.state==='dead'||e.isBot&&(e.rollT>0||brInvul(e)))return;e.burn=Math.max(e.burn||0,burn);e.stun=Math.max(e.stun||0,stun);e.frozen=Math.max(e.frozen||0,frozen);if(root>2)wrRoot(e);else e.root=Math.max(e.root||0,root)},
+  s([id,burn,stun,root,frozen,vN=0,cond=0,shock=0]){
+    if(id===DUO.my){if(!P.alive||duoSafe())return;BR.rootT=Math.max(BR.rootT,Math.min(3,Math.max(stun,root,frozen)));if(root>2){wrRoot({g:hero.g,x:P.x,z:P.z,T:{r:.55,size:1.2}});sfx('root')}if(vN>0&&typeof vySelfVenom==='function')vySelfVenom(Math.max(1,vN-(P.venom>0?(P.venomN||0):0)));if(cond>0&&typeof rkSelfCond==='function')rkSelfCond(cond);if(shock>0&&typeof rkSelfShock==='function')rkSelfShock(shock,shock>.9);return}
+    const e=DUO.ents.get(id);if(!e||e.net||e.state==='dead'||e.isBot&&(e.rollT>0||brInvul(e)))return;e.burn=Math.max(e.burn||0,burn);e.stun=Math.max(e.stun||0,stun);e.frozen=Math.max(e.frozen||0,frozen);if(root>2)wrRoot(e);else e.root=Math.max(e.root||0,root);if(vN>0&&typeof vyVenom==='function')vyVenom(e,vN);if(cond>0&&typeof rkMarkCond==='function')rkMarkCond(e,cond);if(shock>0&&typeof rkShock==='function')rkShock(e,shock,shock>.9)},
   u([n,x,z,id]){const e=duoEnt(id);if(!P.alive||duoSafe())return;brHurtMe(n,e,x/100,z/100,e&&e.el)},
   d([id]){ // their hero fell
     const e=MP.peer;if(!e||e.state==='dead')return;if(!DUO.first)DUO.first='it';else if(DUO.first==='me'&&DUO.set.mode==='duel')DUO.draw=true;

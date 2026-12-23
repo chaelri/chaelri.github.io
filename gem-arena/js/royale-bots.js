@@ -155,16 +155,16 @@ function brSteer(u,x,z,dt){
   return Math.atan2(u.path[0][0]-u.x,u.path[0][1]-u.z)}
 
 /* out of a fight for four seconds: wounds close slowly, which is what the bushes are for */
-function brRegen(u,dt){if(u.hp>=u.max||u.hp<=0||G.time-(u.hitT||0)<4||G.time<(u.openT||0)+3||BR.over)return;const n=u.max*.045*dt;if(u.isMe){P.hp=Math.min(P.max,P.hp+n);renderHp()}else u.hp=Math.min(u.max,u.hp+n)}
+function brRegen(u,dt){if(u.hp>=u.max||u.hp<=0||G.time-(u.hitT||0)<4||G.time<(u.openT||0)+3||BR.over)return;const n=u.max*.045*dt*(typeof vyHealMult==='function'?vyHealMult(u):1);if(u.isMe){P.hp=Math.min(P.max,P.hp+n);renderHp()}else u.hp=Math.min(u.max,u.hp+n)}
 /* rivals hurt each other at BR_T.duel strength, so healing mid-fight between them shrinks the same way; against you both are full */
-function brMend(b,k){if(b.hitBy&&b.hitBy.isBot&&G.time-b.hitT<6)k*=Math.min(1,BR_T.duel*1.8);b.hp=Math.min(b.max,b.hp+Math.round(b.max*k));if(b.shown){popNum(b.x,3,b.z,'+'+Math.round(b.max*k),'heal');solPulse(b.x,b.z,SOL_HEAL.color)}}
+function brMend(b,k){if(b.hitBy&&b.hitBy.isBot&&G.time-b.hitT<6)k*=Math.min(1,BR_T.duel*1.8);if(typeof vyHealMult==='function')k*=vyHealMult(b);b.hp=Math.min(b.max,b.hp+Math.round(b.max*k));if(b.shown){popNum(b.x,3,b.z,'+'+Math.round(b.max*k),'heal');solPulse(b.x,b.z,SOL_HEAL.color)}}
 
 /* ---- one rival, one frame ---- */
 function brTickBot(b,dt,raw){
   if(b.net){duoBot(b,dt,raw);return} /* somebody else's phone moves this one */
   if(!tickStatuses(b,dt))return;if(b.act&&b.act.k==='ult'||b.inv>0)b.stun=b.frozen=b.root=0;const by=brPin(b,b);
   b.cd-=dt;b.skillCD-=dt;b.cdE-=dt;b.cdR-=dt;brTickPower(b,dt);b.rollCD-=dt;b.rally=Math.max(0,b.rally-dt);b.garden=Math.max(0,(b.garden||0)-dt);if(b.staticN>0){b.staticT-=dt;if(b.staticT<=0)b.staticN=0}b.hurtT=Math.max(0,b.hurtT-dt);b.stag=0;b.lift=0;
-  b.flash.value=Math.max(0,b.flash.value-raw*5);brWhite(b,Math.min(.6,b.flash.value)); /* real time, so a hit stop holds the white */
+  b.flash.value=Math.max(0,b.flash.value-raw*5);if(b.tintT>0)b.tintT=Math.max(0,b.tintT-raw);brWhite(b,Math.min(.6,b.flash.value)); /* real time, so a hit stop holds the white */
   b.inv=Math.max(0,b.inv-dt);if(b.healT>0){b.healT-=dt;if((b.healN-=dt)<=0){b.healN=1;brMend(b,SOL_HEAL.tick)}}
   const held=!!by||(b.frozen>0||b.stun>0)&&!(b.act&&b.act.k==='ult'),sp=BR_HERO[b.cls].speed*.92*BR_LOOT.boots.v[b.gear.boots]*(b.rally>0?SOL_RALLY.haste:1)*(b.cls==='rook'&&b.staticN>0?1+b.staticN*RK_CFG.staticSpd:1)*(b.chill>0?.65:1)*(!KAEL&&b.kSlow>G.time?.55:1);let vx=0,vz=0,moving=false;
   if(held){b.act=null;if(by)b.rollT=0}

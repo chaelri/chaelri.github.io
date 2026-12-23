@@ -93,7 +93,7 @@ function vicCam(LK){
   const goal=new THREE.Vector3(P.x+Math.cos(ang)*side,c.ly-(wide?0:slide*r*.2),P.z-Math.sin(ang)*side),look=C.look.clone().lerp(goal,smooth(t/1.5));
   camera.position.set(P.x+Math.sin(ang)*r,Math.max(.55,h),P.z+Math.cos(ang)*r);LK.copy(look);camera.lookAt(LK);if(Math.abs(camera.fov-fov)>.005){camera.fov=fov;camera.updateProjectionMatrix()}}
 /* nothing from the fight stays on him: burns, chill and hit flashes tint his gem parts, and they froze there once the pose took over his animation */
-function vicClean(){P.burn=P.chill=P.hurtT=0;P.root=0;for(const[m]of hero.mats||[])if(m.uniforms.uFlash)m.uniforms.uFlash.value=0}
+function vicClean(){P.burn=P.chill=P.hurtT=0;P.root=0;if(typeof vyClearSelf==='function')vyClearSelf();if(typeof rkClearSelf==='function')rkClearSelf();for(const[m]of hero.mats||[])if(m.uniforms.uFlash)m.uniforms.uFlash.value=0}
 {const _st=statusFx;statusFx=function(){const r=_st.apply(this,arguments);if(VIC.on)vicClean();return r}} // runs after every other tint in the frame, just before the next one is drawn
 {const _wc=winCam;winCam=function(LK){if(VIC.on){vicCam(LK);return}_wc(LK)}}
 /* anything that starts or leaves a run takes the victory shot down first */

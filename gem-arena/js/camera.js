@@ -5,8 +5,16 @@ const cine={c:0,yaw:YAW};
 function setHp(i){HPS=i;document.body.classList.remove('hpS1','hpS2','hpS3','hpS4','hpS5','hpS6','hpS7');if(i)document.body.classList.add('hpS'+i);try{localStorage.setItem('gemArenaHp',HP_STYLES[i])}catch(e){}}setHp(HPS);
 function setCine(on){CINE=on;try{localStorage.setItem('gemArenaCine',on?'1':'0')}catch(e){}}
 setCine(CINE);
-const FC_HURT=new THREE.Color('#ff526b'),FC_BURN=new THREE.Color('#ff6a00'),FC_HEAT=new THREE.Color('#ff9a2e');
-function burnTint(t){if(APOSE.sil&&G.starCine)return;const on=P.burn>0&&P.alive&&!G.title,ms=hero.mats;if(!ms||!ms.length)return;const fl=ms[0][0].uniforms.uFlash;for(const[m]of ms)m.uniforms.uFC.value.copy(on&&fl.value<.75?FC_BURN:FC_HURT);if(on)fl.value=Math.max(fl.value,.5+.2*Math.sin(t*14))} // burning: hero glows orange
+const FC_HURT=new THREE.Color('#ff526b'),FC_BURN=new THREE.Color('#ff6a00'),FC_HEAT=new THREE.Color('#ff9a2e'),FC_VENOM=new THREE.Color('#38f29c'),FC_WITHER=new THREE.Color('#ff55b8'),FC_SHOCK=new THREE.Color('#8ef7ff'),FC_SHOCK_G=new THREE.Color('#ffdf6b');
+function burnTint(t){if(APOSE.sil&&G.starCine)return;const live=P.alive&&!G.title,ms=hero.mats;if(!ms||!ms.length)return;const fl=ms[0][0].uniforms.uFlash;
+  const sh=live&&P.shock>0,bn=live&&P.burn>0,vn=live&&P.venom>0,wi=vn&&(P.venomN||0)>=3;
+  const col=sh?(P.shockGold?FC_SHOCK_G:FC_SHOCK):bn?FC_BURN:wi?FC_WITHER:vn?FC_VENOM:FC_HURT;
+  const use=(sh||bn||vn)&&fl.value<.78;
+  for(const[m]of ms)m.uniforms.uFC.value.copy(use?col:FC_HURT);
+  if(sh)fl.value=Math.max(fl.value,.42+.46*Math.abs(Math.sin(t*42)));
+  else if(bn)fl.value=Math.max(fl.value,.5+.2*Math.sin(t*14));
+  else if(vn)fl.value=Math.max(fl.value,(wi?.44:.34)+.20*Math.sin(t*(wi?11:7)));
+} // status body tints: electric cyan-white strobe (shock), orange glow (burn), emerald/magenta pulse (venom/withered)
 // burn / chill visuals on the hero (?st=A..D while Charlie picks; A = current)
 const ST=new URLSearchParams(location.search).get('st')||'A',FC_CHILL=new THREE.Color('#7fd8ff');
 const SF={flames:null,col:null,ice:null,shell:null,frost:null};
@@ -124,6 +132,7 @@ G.eagleZ=(G.eagleZ||0)+(U.eagle-(G.eagleZ||0))*(1-Math.exp(-2*dt)); // eagle eye
     camera.position.lerp(cp,w);LK.lerp(cl,w);camera.lookAt(LK);const nf=30+(fov-30)*w;if(Math.abs(camera.fov-nf)>.05){camera.fov=nf;camera.updateProjectionMatrix()}wrenCameraActive=true
   }else if(wrenCameraActive){camera.fov=30;camera.updateProjectionMatrix();wrenCameraActive=false}
   solCamera(LK);if(typeof veyaCam==='function')veyaCam(LK,dt);if(typeof rookCam==='function')rookCam(LK,dt);
+  if(typeof brIntroCam==='function'&&brIntroCam(dt))return;
   sun.target.position.copy(camT);if(typeof SUN_OFF!=='undefined'){sun.position.copy(camT).add(SUN_OFF);brLightFrame(dt)}else sun.position.set(camT.x+16,12,camT.z-4);
 }
 

@@ -134,7 +134,11 @@ function step(dt,t,raw=dt){teamTick(dt,raw);if(typeof veyaTick==='function')veya
   // ---- hero animation ----
   const loco=!P.alive||P.hurtT>0?'hurt':moving||P.roll>0?'run':'idle';if(hero.current!==loco)hero.play(loco);
   sword.rotation.set(0,0,0);legs.forEach(l=>{l.rotation.y=0;l.rotation.z=0});hips.rotation.set(0,0,0);hips.position.y=HIPY;spine.rotation.set(0,0,0);neck.rotation.set(0,0,0);air.position.y=0;knees.forEach(k=>k.rotation.x=0);elbows.forEach(k=>k.rotation.set(-.12,0,0));arms.forEach(a=>a.rotation.set(0,0,a.userData.s*.1));
-  sword.userData.r.rotation.set(Math.PI/2-.5,0,0);hero.update(raw);hero.g.position.set(P.x,0,P.z);if(P.stormT>1.2||(G.starCine&&G.starCine.t<1.25))P.face=P.stormFace;hero.g.rotation.y=P.face; // starfall: facing locked
+  sword.userData.r.rotation.set(Math.PI/2-.5,0,0);hero.update(raw);
+  const shJ=P.alive&&P.shock>0?Math.sin(t*95)*.095:0;
+  hero.g.position.set(P.x+shJ*Math.cos(YAW),0,P.z-shJ*Math.sin(YAW));
+  if(shJ){spine.rotation.z+=Math.sin(t*115)*.14;arms[0].rotation.z-=.25;arms[1].rotation.z+=.25}
+  if(P.stormT>1.2||(G.starCine&&G.starCine.t<1.25))P.face=P.stormFace;hero.g.rotation.y=P.face; // starfall: facing locked
   if(P.roll>0&&P.weapon!=='sword'){const rk=1-P.roll/.34;flip.rotation.x=Math.PI*2*ease(rk);air.position.y=.35*Math.sin(Math.PI*rk);legs.forEach(l=>l.rotation.x=-1.2);arms.forEach(a=>a.rotation.x=-1);knees.forEach(k=>k.rotation.x=1.6);elbows.forEach(k=>k.rotation.x=-1.2)}
   else if(P.alive&&P.hurtT<=0){
     if(P.weapon==='sword'){

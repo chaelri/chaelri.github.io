@@ -132,6 +132,9 @@ body.hpS3 #hpFill,body.hpS4 #hpFill,body.hpS5 #hpFill,body.hpS7 #hpFill{backgrou
 .rb.ready::before{background:#FFFBF2}
 #burnV{position:fixed;inset:0;pointer-events:none;display:none;opacity:.35;background:radial-gradient(ellipse at center,transparent 45%,rgba(255,122,69,.55));z-index:5}
 #frostV{position:fixed;inset:0;pointer-events:none;display:none;z-index:5;background:radial-gradient(ellipse at center,transparent 50%,rgba(190,235,255,.55) 85%,rgba(235,250,255,.85));box-shadow:inset 0 0 60px rgba(200,240,255,.9)}
+#venomV{position:fixed;inset:0;pointer-events:none;display:none;opacity:.45;z-index:5;background:radial-gradient(ellipse at center,transparent 46%,rgba(34,218,120,.46) 84%,rgba(128,28,158,.72));box-shadow:inset 0 0 64px rgba(56,242,148,.68)}
+#venomV.wither{background:radial-gradient(ellipse at center,transparent 42%,rgba(218,54,162,.52) 82%,rgba(46,214,126,.78));box-shadow:inset 0 0 78px rgba(255,96,184,.78)}
+#shockV{position:fixed;inset:0;pointer-events:none;display:none;opacity:.55;z-index:5;background:radial-gradient(ellipse at center,transparent 44%,rgba(96,238,255,.52) 84%,rgba(255,222,102,.74));box-shadow:inset 0 0 72px rgba(148,250,255,.92)}
 #vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 50%,rgba(240,80,107,.6));opacity:0}
 #nums{position:fixed;inset:0;pointer-events:none;overflow:hidden}
 .num{position:absolute;left:0;top:0;will-change:transform,opacity;contain:layout style;font:400 italic 30px/1 'Editors Note',serif;color:#fff;text-shadow:0 4px 16px rgba(0,0,0,.6),0 1px 2px rgba(0,0,0,.4);white-space:nowrap;text-align:center;padding:0 .1em}
@@ -668,7 +671,7 @@ body[data-scr=dlg] #snd{display:none} /* skip sits where the sound button is */
 <body class="hudB bar2 barG titling">
 <div id="stage">
 <div id="nums"></div><div id="edges"><div id="bossMk"><i class="pt"></i><i class="bl"><canvas id="bmC" width="128" height="128"></canvas></i><svg class="cr" viewBox="0 0 26 20"><path d="M3 15l2.6-9 5 5.5L13 3l2.4 8.5 5-5.5 2.6 9z" fill="#FBBF24" stroke="#8a5a08" stroke-width="1.4" stroke-linejoin="round"/><rect x="3" y="15" width="20" height="3.2" rx="1" fill="#e9a91c" stroke="#8a5a08" stroke-width="1.2"/></svg></div></div>
-<div id="vig"></div><div id="burnV"></div><div id="frostV"></div><script>window.burnV=document.getElementById("burnV")</script>
+<div id="vig"></div><div id="burnV"></div><div id="frostV"></div><div id="venomV"></div><div id="shockV"></div><script>window.burnV=document.getElementById("burnV");window.venomV=document.getElementById("venomV");window.shockV=document.getElementById("shockV")</script>
 <div id="stats" class="panel"><div><b id="waveT">1</b><small>wave</small><span class="wb"><i id="wbF"></i></span><em id="wvL"></em></div><div><b id="killT">0</b><small>kills</small></div><div><b id="timeT">0:00</b><small>time</small></div></div>
 <button id="stB" class="panel" aria-label="Stats" title="stats (tab)"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-7"/></svg></button>
 <button id="pz" class="panel" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg></button>
@@ -956,13 +959,13 @@ Object.assign(window,{THREE,GEM_LIGHT,buildGemChibi,tickGems,gemGeo,gemMat,gemIn
 <script defer src="./js/world.js?v=16"></script>
 <script defer src="./js/herolooks.js?v=3"></script>
 <script defer src="./js/warden.js?v=5"></script>
-<script defer src="./js/hero.js?v=12"></script>
+<script defer src="./js/hero.js?v=13"></script>
 <script defer src="./js/enemies.js?v=22"></script>
-<script defer src="./js/combat.js?v=37"></script>
+<script defer src="./js/combat.js?v=38"></script>
 <script defer src="./js/moves.js?v=6"></script>
 <script defer src="./js/skills.js?v=23"></script>
-<script defer src="./js/game.js?v=26"></script>
-<script defer src="./js/story.js?v=41"></script>
+<script defer src="./js/game.js?v=27"></script>
+<script defer src="./js/story.js?v=42"></script>
 <script defer src="./js/cutscene.js?v=10"></script>
 <script defer src="./story/scenes.js?v=5"></script>
 <script defer src="./voice/lines.js?v=4"></script>
@@ -979,35 +982,35 @@ body.cut #dlg .dlA{display:none}
 body.nolv #lvB,body.nolv #lvT,body.nolv #xpT,body.nolv #xpBar{display:none!important} /* story: no level-ups, so no level or xp readouts */
 @media(max-width:600px){body.cut #dlg .dlC{padding:24px 32px;border-radius:38px}body.cut #dlN{font-size:24px}body.cut #dlT{font-size:16px}}</style>
 
-<script defer src="./js/update.js?v=51"></script>
+<script defer src="./js/update.js?v=52"></script>
 <script defer src="./js/royale-light.js?v=1"></script>
-<script defer src="./js/camera.js?v=18"></script>
+<script defer src="./js/camera.js?v=20"></script>
 <script defer src="./js/xray.js?v=3"></script>
 <script defer src="./js/finisher.js?v=6"></script>
 <script defer src="./js/zoo.js?v=1"></script>
 <script defer src="./js/balert.js?v=3"></script>
-<script defer src="./js/victory.js?v=12"></script>
+<script defer src="./js/victory.js?v=13"></script>
 <script defer src="./js/bosslab.js?v=1"></script>
 <script defer src="./js/title.js?v=4"></script>
 <script defer src="./js/sol.js?v=10"></script>
-<script defer src="./js/veya.js?v=3"></script>
-<script defer src="./js/rook.js?v=3"></script>
+<script defer src="./js/veya.js?v=4"></script>
+<script defer src="./js/rook.js?v=4"></script>
 <script defer src="./js/main.js?v=18"></script>
 <script defer src="./js/wren.js?v=12"></script>
 <script defer src="./js/team.js?v=25"></script>
 <script defer src="./js/royale-map.js?v=9"></script>
 <script defer src="./js/royale-build.js?v=7"></script>
 <script defer src="./js/royale-fuse.js?v=3"></script>
-<script defer src="./js/royale-bots.js?v=21"></script>
-<script defer src="./js/royale-kits.js?v=8"></script>
+<script defer src="./js/royale-bots.js?v=23"></script>
+<script defer src="./js/royale-kits.js?v=10"></script>
 <script defer src="./js/royale-loot.js?v=4"></script>
 <script defer src="./js/royale-duel.js?v=5"></script>
 <script defer src="./js/royale-cloak.js?v=2"></script>
-<script defer src="./js/royale-anim.js?v=8"></script>
+<script defer src="./js/royale-anim.js?v=9"></script>
 <script defer src="./js/royale-power.js?v=2"></script>
 <script defer src="./js/royale-icons.js?v=1"></script>
-<script defer src="./js/royale.js?v=35"></script>
-<script defer src="./js/duo.js?v=3"></script>
+<script defer src="./js/royale.js?v=37"></script>
+<script defer src="./js/duo.js?v=5"></script>
 <script defer src="./js/practice.js?v=4"></script>
 <script defer src="./js/royale-warm.js?v=1"></script>
 <script defer src="./js/cards.js?v=1"></script>

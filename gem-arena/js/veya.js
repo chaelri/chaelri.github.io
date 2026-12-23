@@ -29,7 +29,7 @@ CLS_ONLY.seed='veya';
 
 const VY={
   pose:0,garden:0,cine:null,camOut:null,
-  fx:[],blooms:[],poisons:new Map(),
+  fx:[],blooms:[],poisons:new Map(),botRigs:new Map(),selfRig:null,
   vig:null,
 };
 const vyMotion=matchMedia('(prefers-reduced-motion: reduce)');
@@ -57,6 +57,9 @@ function vyAssets(){
     beamM:new THREE.MeshBasicMaterial({color:0x38f29c,transparent:true,opacity:.36,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}),
     beamPinkM:new THREE.MeshBasicMaterial({color:0xff4da6,transparent:true,opacity:.42,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}),
     markM:new THREE.MeshBasicMaterial({color:0x92fba5,toneMapped:false}),
+    witherM:new THREE.MeshBasicMaterial({color:0xff65a6,toneMapped:false}),
+    miasmaM:new THREE.MeshBasicMaterial({color:0x2ee88a,transparent:true,opacity:.62,depthWrite:false,side:THREE.DoubleSide,toneMapped:false}),
+    miasmaFillM:new THREE.MeshBasicMaterial({color:0x145238,transparent:true,opacity:.32,depthWrite:false,side:THREE.DoubleSide}),
   };
   return VY_G;
 }
@@ -165,7 +168,7 @@ function vyDispose(g){
   g.traverse?.(o=>{
     if(!o.isMesh)return;
     if(A&&o.geometry&&o.geometry!==A.shard&&o.geometry!==A.disc&&o.geometry!==A.rim&&o.geometry!==A.ring2&&o.geometry!==A.pillar&&!HG.has(o.geometry))o.geometry.dispose?.();
-    if(o.material&&o.material!==OL_BLACK&&o.material!==OL_RED&&(!A||(o.material!==A.jade&&o.material!==A.berry&&o.material!==A.violet&&o.material!==A.brass&&o.material!==A.mintM&&o.material!==A.poolM&&o.material!==A.ultPoolM&&o.material!==A.pinkM&&o.material!==A.beamM&&o.material!==A.beamPinkM&&o.material!==A.markM)))o.material.dispose?.();
+    if(o.material&&o.material!==OL_BLACK&&o.material!==OL_RED&&(!A||(o.material!==A.jade&&o.material!==A.berry&&o.material!==A.violet&&o.material!==A.brass&&o.material!==A.mintM&&o.material!==A.poolM&&o.material!==A.ultPoolM&&o.material!==A.pinkM&&o.material!==A.beamM&&o.material!==A.beamPinkM&&o.material!==A.markM&&o.material!==A.witherM&&o.material!==A.miasmaM&&o.material!==A.miasmaFillM)))o.material.dispose?.();
   });
 }
 
@@ -193,35 +196,147 @@ function vyLive(e){return e&&!e.isRock&&e.state!=='spawn'&&e.state!=='dead'&&e.h
 function vyNear(p,r){return enemies.filter(e=>vyLive(e)&&Math.hypot(e.x-p.x,e.z-p.z)<=r+(e.T?e.T.r:.6))}
 function vyInBloom(e){return VY.blooms.some(b=>Math.hypot(e.x-b.x,e.z-b.z)<=b.r+(e.T?e.T.r:.6))}
 
-/* ---- Venom status & Bloom Siphon passive ---- */
+/* ---- Venom (1-2 stacks) & Withered (3 stacks: +15% dmg taken, -25% healing, 18% slow) ---- */
+function vyStatusRig(parent,h,rad){
+  const A=vyAssets(),g=new THREE.Group();
+  const fill=vyPart(g,A.disc,A.miasmaFillM.clone(),0,.06,0,rad*1.55,rad*1.55,1);fill.rotation.x=-Math.PI/2;
+  const ring=vyPart(g,A.ring2,A.miasmaM.clone(),0,.10,0,rad*2.25,rad*2.25,1);ring.rotation.x=-Math.PI/2;
+  const orbit=new THREE.Group();orbit.position.y=h*.62;g.add(orbit);
+  const orbs=[];
+  for(let i=0;i<3;i++){
+    const m=vyPart(orbit,A.shard,A.jade,0,0,0,.25,.44,.25,0,.06);
+    m.visible=false;orbs.push(m);
+  }
+  const crown=new THREE.Group();crown.position.y=h+1.15;crown.visible=false;g.add(crown);
+  const halo=vyPart(crown,A.rim,A.pinkM.clone(),0,0,0,rad*.98,rad*.98,1);halo.rotation.x=-Math.PI/2;
+  for(let i=0;i<4;i++){
+    const a=i*Math.PI/2;
+    vyPart(crown,A.shard,i%2?A.jade:A.berry,Math.sin(a)*rad*.96,.06,Math.cos(a)*rad*.96,.16,.28,.16,0,.045);
+  }
+  const mark=new THREE.Group();mark.position.y=h+1.65;g.add(mark);
+  const dots=[];
+  for(let i=0;i<3;i++){
+    const s=vyPart(mark,A.shard,A.markM,0,0,0,.19,.30,.19,0,.055);
+    s.visible=false;dots.push(s);
+  }
+  parent.add(g);
+  return{g,parent,fill,ring,orbit,orbs,crown,halo,mark,dots,h,rad,spT:0};
+}
+
+function vyAnimRig(rig,n,t,dt,wx,wz){
+  const A=vyAssets(),wither=n>=VY_CFG.venomMax;
+  rig.ring.rotation.z=t*(wither?3.4:1.7);
+  const pulse=1+.12*Math.sin(t*(wither?9:5));
+  rig.ring.scale.set(rig.rad*2.25*pulse,rig.rad*2.25*pulse,1);
+  rig.ring.material.color.setHex(wither?0xff65a6:0x38f29c);
+  rig.ring.material.opacity=wither?.86:.68;
+  rig.fill.material.color.setHex(wither?0x6e1a72:0x146440);
+  rig.fill.material.opacity=wither?.44:.34;
+  rig.orbit.rotation.y=t*(wither?4.8:2.8);
+  const orad=rig.rad*(wither?1.42:1.25);
+  for(let i=0;i<3;i++){
+    const m=rig.orbs[i],show=i<n;
+    m.visible=show;
+    if(show){
+      const a=i*Math.PI*2/Math.max(1,n);
+      m.position.set(Math.sin(a)*orad,Math.sin(t*6+i*2.1)*.24,Math.cos(a)*orad);
+      m.rotation.set(t*3.5,a,t*2.4);
+      m.material=wither?(i%2?A.berry:A.jade):A.jade;
+    }
+  }
+  rig.crown.visible=wither;
+  if(wither){rig.crown.rotation.y=-t*3.2;rig.crown.position.y=rig.h+1.15+.10*Math.sin(t*7)}
+  rig.mark.rotation.y=YAW;
+  for(let i=0;i<3;i++){
+    const d=rig.dots[i],show=i<n;
+    d.visible=show;
+    if(show){
+      d.position.set((i-(n-1)/2)*.34,Math.sin(t*6+i)*.06,0);
+      d.material=wither?A.witherM:A.markM;
+    }
+  }
+  rig.spT-=dt;
+  if(rig.spT<=0){
+    rig.spT=wither?.08:.16;
+    const ox=wx+rnd(-rig.rad*1.1,rig.rad*1.1),oz=wz+rnd(-rig.rad*1.1,rig.rad*1.1);
+    trail(ox,rnd(.35,rig.h+.5),oz,'nature',.52,wither?1.75:1.35);
+  }
+}
+
+function vyDropRig(rig){
+  if(!rig)return;
+  if(rig.parent)rig.parent.remove(rig.g);
+  vyDispose(rig.g);
+}
+
+function vyVenomCount(e){
+  if(!e)return 0;
+  if(e.isMe||e===P)return P.venom>0?(P.venomN||0):0;
+  let n=VY.poisons.get(e)?.n||0;
+  if(typeof BRK!=='undefined'&&BRK.venoms){
+    for(const v of BRK.venoms)if(v.f===e&&v.n>n)n=v.n;
+  }
+  return n;
+}
+function vyVulnMult(e){return vyVenomCount(e)>=VY_CFG.venomMax?1.15:1}
+function vyHealMult(u){return vyVenomCount(u)>=VY_CFG.venomMax?.75:1}
+
+function vySelfVenom(n=1,dur=VY_CFG.venomDur){
+  if(!P.alive||G.title)return;
+  const prev=P.venom>0?(P.venomN||0):0;
+  P.venom=Math.max(P.venom||0,dur);
+  P.venomN=Math.min(VY_CFG.venomMax,prev+n);
+  if(!VY.selfRig&&hero&&hero.g)VY.selfRig=vyStatusRig(hero.g,1.55,.78);
+  if(P.venomN>=VY_CFG.venomMax&&prev<VY_CFG.venomMax){
+    popNum(P.x,3.15,P.z,'withered!','say','#ff85c0');
+    ringFx(P.x,P.z,0xff65a6,.28,2.1,.38,.92);
+    ringFx(P.x,P.z,0x92fba5,.20,1.5,.32,.8);
+    sfx('root');
+  }else if(prev===0){
+    popNum(P.x,2.9,P.z,'poisoned','say','#92fba5');
+    ringFx(P.x,P.z,0x38f29c,.25,1.5,.32,.78);
+  }
+  vySelfVenomPulse();
+}
+
+function vySelfVenomPulse(){
+  const el=window.venomV;if(!el||!P.alive)return;
+  const wither=(P.venomN||0)>=VY_CFG.venomMax;
+  el.classList.toggle('wither',wither);
+  el.animate([{opacity:wither?.92:.78},{opacity:wither?.52:.36}],{duration:420,easing:'ease-out',fill:'forwards'});
+  ringFx(P.x,P.z,wither?0xff65a6:0x38f29c,.3,1.25,.32,.65);
+  for(let i=0;i<(wither?5:3);i++)trail(P.x+rnd(-.5,.5),rnd(.4,1.8),P.z+rnd(-.5,.5),'nature',.45,wither?1.55:1.2);
+}
+
+function vyClearSelf(){
+  P.venom=0;P.venomN=0;
+  if(VY.selfRig){vyDropRig(VY.selfRig);VY.selfRig=null}
+  if(window.venomV){window.venomV.style.display='none';window.venomV.classList.remove('wither')}
+}
+
 function vyVenom(e,n=1,ult=false){
   if(!vyLive(e))return;
-  const A=vyAssets();
   let p=VY.poisons.get(e);
   if(!p){
-    const mark=new THREE.Group();
-    e.g.add(mark);
-    mark.position.y=(e.T?e.T.size:1.2)*1.2+1.15;
-    for(let i=-1;i<=1;i++){
-      const s=vyPart(mark,A.shard,A.markM,i*.24,0,0,.12,.19,.12,0,.04);
-      s.visible=false;
-    }
-    p={n:0,left:VY_CFG.venomDur,tick:VY_CFG.venomTick,mark,ult:false};
+    const h=(e.T?e.T.size:1.2)*1.2,rad=Math.max(.7,e.T?e.T.r*1.15:.78);
+    const rig=vyStatusRig(e.g,h,rad);
+    p={n:0,left:VY_CFG.venomDur,tick:VY_CFG.venomTick,rig,ult:false};
     VY.poisons.set(e,p);
   }
+  const prev=p.n;
   p.left=VY_CFG.venomDur;
   p.n=Math.min(VY_CFG.venomMax,p.n+n);
   if(ult)p.ult=true;
-  p.mark.children.forEach((m,i)=>{
-    m.visible=i<p.n;
-    m.position.x=(i-(p.n-1)/2)*.24;
-  });
+  if(p.n>=VY_CFG.venomMax&&prev<VY_CFG.venomMax){
+    popNum(e.x,(e.T?e.T.size:1.2)*1.2+1.6,e.z,'withered!','say','#ff85c0');
+    ringFx(e.x,e.z,0xff65a6,.25,1.8,.36,.9);
+  }
 }
 
 function vyClearVenom(e){
   const p=VY.poisons.get(e);
   if(!p)return;
-  e.g&&e.g.remove(p.mark);
+  vyDropRig(p.rig);
   VY.poisons.delete(e);
 }
 
@@ -331,7 +446,7 @@ function veyaCast(k){
       }
       if(crushed.size){
         const first=[...crushed][0];
-        popNum(first.x,3.2,first.z,gBonus?'garden crush!':'bloom crush!','dot','#ff85c0');
+        popNum(first.x,3.2,first.z,gBonus?'garden crush!':'bloom crush!','say','#ff85c0');
         hs(.07);shake=Math.max(shake,.36);sfx('slam');sfx('nova');
       }else{
         popNum(P.x,2.9,P.z,'seed burst!','dot','#ff9cc9');
@@ -419,10 +534,12 @@ function veyaReset(){
   for(const f of VY.fx)vyDispose(f.g);VY.fx=[];
   for(const b of VY.blooms)vyDispose(b.g);VY.blooms=[];
   for(const e of [...VY.poisons.keys()])vyClearVenom(e);
+  for(const [e,r] of VY.botRigs.entries())vyDropRig(r);VY.botRigs.clear();
+  vyClearSelf();
 }
 
 function veyaTick(dt,raw,t){
-  if(G.title){if(VY.cine||VY.blooms.length||VY.fx.length||VY.poisons.size)veyaReset();return}
+  if(G.title){if(VY.cine||VY.blooms.length||VY.fx.length||VY.poisons.size||VY.botRigs.size||VY.selfRig||P.venom>0)veyaReset();return}
   VY.garden=Math.max(0,VY.garden-dt);
   VY.pose=Math.max(0,VY.pose-raw);
 
@@ -467,21 +584,56 @@ function veyaTick(dt,raw,t){
     if(!vyLive(e)||!enemies.includes(e)){vyClearVenom(e);continue}
     p.left-=dt;
     p.tick-=dt*(VY.garden>0?2:1);
-    p.mark.rotation.y=YAW;
-    /* passive 12% slow on venomed foes */
-    if(e.vyPx!==undefined){e.x-=(e.x-e.vyPx)*(1-VY_CFG.venomSlow);e.z-=(e.z-e.vyPz)*(1-VY_CFG.venomSlow)}
+    vyAnimRig(p.rig,p.n,t,dt,e.x,e.z);
+    /* passive slow: 12% on Venom, 18% on 3-stack Withered */
+    const sl=p.n>=VY_CFG.venomMax?.82:VY_CFG.venomSlow;
+    if(e.vyPx!==undefined){e.x-=(e.x-e.vyPx)*(1-sl);e.z-=(e.z-e.vyPz)*(1-sl)}
     e.vyPx=e.x;e.vyPz=e.z;
     if(p.tick<=0){
       p.tick+=VY_CFG.venomTick;
       hitEnemy(e,p.n*3.5,{x:e.x,z:e.z,kb:0,el:'nature',kind:'skill',ult:p.ult&&VY.garden>0,acc:1});
-      trail(e.x,1.1,e.z,'nature',.32,1.3);
+      e.shakeT=Math.max(e.shakeT||0,.11);
+      if(e.isBot&&typeof brTint==='function')brTint(e,p.n>=VY_CFG.venomMax?0xff65a6:0x38f29c,.5);
+      trail(e.x,1.1,e.z,'nature',.38,p.n>=VY_CFG.venomMax?1.6:1.3);
+      if(p.n>=VY_CFG.venomMax)ringFx(e.x,e.z,0xff65a6,.22,1.25,.28,.65);
       if(p.n>=VY_CFG.venomMax&&P.alive&&P.hp<P.max&&veyaActive()){
-        const heal=Math.max(1,Math.round(P.max*VY_CFG.siphonShare));
+        const heal=Math.max(1,Math.round(P.max*VY_CFG.siphonShare*vyHealMult(P)));
         P.hp=Math.min(P.max,P.hp+heal);renderHp();
         if(G.time-(VY.siphPop||-9)>1.4){VY.siphPop=G.time;popNum(P.x,2.6,P.z,'+'+heal,'heal');ringFx(P.x,P.z,0x92fba5,.25,1.4,.28,.6)}
       }
     }
     if(p.left<=0){e.vyPx=undefined;vyClearVenom(e)}
+  }
+
+  /* tick rival-to-rival venom visuals so bot fights show matching orbiting crystals & miasma */
+  if(typeof BRK!=='undefined'&&BRK.venoms){
+    const seen=new Map();
+    for(const v of BRK.venoms){
+      if(!v.f||v.f.isMe||v.f.state==='dead'||VY.poisons.has(v.f))continue;
+      seen.set(v.f,Math.max(seen.get(v.f)||0,v.n));
+    }
+    for(const [e,n] of seen.entries()){
+      let r=VY.botRigs.get(e);
+      if(!r&&e.g){const h=(e.T?e.T.size:1.2)*1.2,rad=Math.max(.7,e.T?e.T.r*1.15:.78);r=vyStatusRig(e.g,h,rad);VY.botRigs.set(e,r)}
+      if(r){r.g.visible=!!e.g.visible;if(r.g.visible)vyAnimRig(r,n,t,dt,e.x,e.z)}
+    }
+    for(const [e,r] of [...VY.botRigs.entries()]){
+      if(!seen.has(e)||!e.g||e.state==='dead'){vyDropRig(r);VY.botRigs.delete(e)}
+    }
+  }
+
+  /* tick player self-venom visuals & vignette when poisoned by a rival/peer Veya */
+  if(P.venom>0&&P.alive){
+    P.venom=Math.max(0,P.venom-raw);
+    if(!VY.selfRig&&hero&&hero.g)VY.selfRig=vyStatusRig(hero.g,1.55,.78);
+    if(VY.selfRig){VY.selfRig.g.visible=true;vyAnimRig(VY.selfRig,P.venomN||1,t,raw,P.x,P.z)}
+    if(window.venomV){
+      window.venomV.style.display='block';
+      window.venomV.classList.toggle('wither',(P.venomN||0)>=VY_CFG.venomMax);
+    }
+    if(P.venom<=0)vyClearSelf();
+  }else if(VY.selfRig||(window.venomV&&window.venomV.style.display!=='none')){
+    vyClearSelf();
   }
 
   /* tick Night Garden 3-beat cinematic */
