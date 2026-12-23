@@ -5,7 +5,7 @@
    Hero, sparring partner and the resets are buttons behind the "controls" toggle.
    The dummy never falls: every fight with it is a timed test, and the results are kept per hero and damage buff (the results sheet).
    Places are given as (u, v): u = to the right on screen, v = up the screen. Everything below is inert unless PRAC.on. */
-const PRAC={on:false,kept:null,save:null,g:null,buffs:[],look:'white',dummy:null,bot:null,botCls:'bow',awake:false,win:10,test:null,combo:null,spar:null,log:[],sheet:false};
+const PRAC={on:false,kept:null,save:null,g:null,buffs:[],look:'graphite',dummy:null,bot:null,botCls:'bow',awake:false,win:10,test:null,combo:null,spar:null,log:[],sheet:false};
 const PRR={U:21,V:12.4,dummy:[-13,.4],ring:[14,.4],zone:8,sparR:7,spawn:[5.8,.7],grow:4};
 /* the floor, edge to edge, and the ink drawn on it */
 const PR_LOOK={white:['#e9ebee','#2b333d'],graphite:['#2a2e35','#dfe5ec'],grid:['#dde1e6','#2b333d'],cream:['#efe8da','#4a3828']};
