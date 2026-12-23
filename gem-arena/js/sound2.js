@@ -3,10 +3,11 @@
    Music: title.mp3 on the menus and story talk, arena.mp3 while you fight; it dips under ultimates and finishers.
    Voices (Charlie's picks 2026-12-23): Wren and Sol grunt on a skill and cry when hit, yours and nearby rivals'. Kael keeps his own.
    heavy = the thud on a big hit. */
-Object.assign(CUE,{vWren:[['mixkit-968',1,.85,0,1.25,0]],vWrenHurt:[['mixkit-2206',1,.8,0,1.4,0]],vSol:[['mixkit-2170',1.04,.85,0,1.05,0]],vSolHurt:[['mixkit-2202',1,.75,0,1,0]],heavy:[['mixkit-2155',1,.7,0,1.1,0]]});
+const WREN_SKILL=[1,2,3,4,5].map(i=>{CUE['vWren'+i]=[['wren-grunt'+i,1,.85,0,.9,0]];return'vWren'+i});
+Object.assign(CUE,{vWrenHurt:[['wren-grunt6',1,.8,0,.45,0]],vSol:[['mixkit-2170',1.04,.85,0,1.05,0]],vSolHurt:[['mixkit-2202',1,.75,0,1,0]],heavy:[['mixkit-2155',1,.7,0,1.1,0]]});
 if(AC)loadCues(AC);else{try{loadCues(new OfflineAudioContext(1,1,44100))}catch(e){}}
-const VOX={sword:['kVoiceE','kHurtA'],bow:['vWren','vWrenHurt'],support:['vSol','vSolHurt']},voxAt=new Map();
-function vox(who,cls,hurt){const k=who+(hurt?'h':'s'),now=performance.now(),wait=hurt?1100:500;if(now-(voxAt.get(k)||0)<wait)return;voxAt.set(k,now);sfx(VOX[cls][hurt?1:0])}
+const VOX={sword:['kVoiceE','kHurtA'],bow:[WREN_SKILL,'vWrenHurt'],support:['vSol','vSolHurt']},voxAt=new Map();
+function vox(who,cls,hurt){const k=who+(hurt?'h':'s'),now=performance.now(),wait=hurt?1100:500;if(now-(voxAt.get(k)||0)<wait)return;voxAt.set(k,now);const v=VOX[cls][hurt?1:0];sfx(Array.isArray(v)?v[Math.floor(Math.random()*v.length)]:v)}
 const myCls=()=>solActive()?'support':P.weapon==='bow'?'bow':'sword';
 let heavyAt=0;const heavy=()=>{const now=performance.now();if(now-heavyAt<350)return;heavyAt=now;sfx('heavy')};
 /* you */
