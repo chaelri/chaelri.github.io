@@ -29,11 +29,11 @@ function mossTitanReveal(e,intro){
   e.t=t>=.8?.7:0;
 }
 
-// element death effects: fire explodes after a warning, water leaves a slowing puddle, nature splits in two
+// element death effects: nothing explodes any more (Charlie 2026-12-23), water leaves a slowing puddle, nature splits in two
 let hazards=[],storms=[];const iceG=gemGeo([[0,0],[.14,.05],[.16,.3],[.08,.55],[0,.72]],5);
 function deathFx(e){if(e.T.boss)return;const sz=e.T.size;
-  if(e.el==='fire'){const r=1.9*sz+.4;hazards.push({kind:'bomb',x:e.x,z:e.z,t:0,r,dmg:Math.round(10*e.dm)});ringFx(e.x,e.z,0xff7a45,.3,r,.6,.8)}
-  else if(e.el==='water'){const r=1.9*sz,g=new THREE.Group();g.position.set(e.x,0,e.z);
+  if(G.mode==='royale')return; /* a broken box or monster only gives its loot */
+  if(e.el==='water'){const r=1.9*sz,g=new THREE.Group();g.position.set(e.x,0,e.z);
     const disc=new THREE.Mesh(new THREE.CircleGeometry(r,40),new THREE.MeshBasicMaterial({color:0x4cc3ff,transparent:true,opacity:.16,depthWrite:false}));disc.rotation.x=-Math.PI/2;disc.position.y=.04;g.add(disc);
     const edge=new THREE.Mesh(new THREE.RingGeometry(r*.92,r,48),new THREE.MeshBasicMaterial({color:0xbfe9ff,transparent:true,opacity:.6,blending:THREE.AdditiveBlending,depthWrite:false}));edge.rotation.x=-Math.PI/2;edge.position.y=.05;g.add(edge);
     const ice=[];for(let i=0;i<10;i++){const a=rnd(0,6.28),d=Math.sqrt(Math.random())*r*.85,m=new THREE.Mesh(iceG,ARROW_M.water);m.position.set(Math.sin(a)*d,-.8,Math.cos(a)*d);m.rotation.set(rnd(-.4,.4),rnd(0,6),rnd(-.4,.4));m.userData.s=rnd(.6,1.15);m.scale.setScalar(m.userData.s);m.castShadow=true;g.add(m);addHull(m,.07,OL_BLACK);ice.push(m)}

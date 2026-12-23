@@ -125,7 +125,7 @@ function brBuildMap(){
   const cone=(m,r,h,x,y,z,seg=10,ry=0)=>put(m,new THREE.ConeGeometry(r,h,seg),new THREE.ConeGeometry(r+W*1.5,h+W*2.4,seg),x,y+h/2,z,ry);
   const gemf=(m,r,x,y,z)=>put(m,new THREE.OctahedronGeometry(r),new THREE.OctahedronGeometry(r+W*.8),x,y,z);
 
-  brStructures({near,outN,mats});BRU.uBrM.value=brMask();
+  brStructures({near,outN,mats});brFillGaps();BRU.uBrM.value=brMask();
   /* lantern posts along the roads: colour, nothing to bump into */
   for(const[x,z]of[[-3,-13],[3,-17],[-3,12.6],[3.4,17],[-13,3],[13,-3],[-22,-3],[22,3],[-33.6,-20],[33.6,20],[-20,33.6],[20,-33.8]]){cyl('dark',.14,2.3,x,0,z,6);cone('gold',.34,.8,x,2.3,z,6)}
 
@@ -194,6 +194,13 @@ function brWallPush(o,r){
       else{hit=true;if(ox<oz)o.x+=(dx<0?-1:1)*ox;else o.z+=(dz<0?-1:1)*oz}}
     for(const w of BR_SEGS){const vx=w.bx-w.ax,vz=w.bz-w.az,u=clamp(((o.x-w.ax)*vx+(o.z-w.az)*vz)/(vx*vx+vz*vz)),dx=o.x-w.ax-vx*u,dz=o.z-w.az-vz*u,d=Math.hypot(dx,dz)||1e-6,p=w.t+r-d;if(p>0){o.x+=dx/d*p;o.z+=dz/d*p;hit=true}}}
 }
+/* a gap a hero only just fits into is a trap, not a path: bridge it, so you slide past the pair instead of getting wedged between them */
+function brFillGaps(max=1.8){
+  const S=BR_WALLS.filter(w=>!w.sight&&!w.dyn&&!w.piece).map(w=>w.round?{r:w.round,on:()=>[w.x,w.z],x:w.x,z:w.z}:{r:0,on:(x,z)=>[clamp(x,w.x-w.hw,w.x+w.hw),clamp(z,w.z-w.hd,w.z+w.hd)],x:w.x,z:w.z})
+    .concat(BR_SEGS.map(s=>({r:s.t,x:(s.ax+s.bx)/2,z:(s.az+s.bz)/2,on:(x,z)=>{const vx=s.bx-s.ax,vz=s.bz-s.az,u=clamp(((x-s.ax)*vx+(z-s.az)*vz)/(vx*vx+vz*vz));return[s.ax+vx*u,s.az+vz*u]}})));
+  const add=[];for(let i=0;i<S.length;i++)for(let j=0;j<i;j++){const a=S[i],b=S[j];let p=[a.x,a.z],q;for(let n=0;n<12;n++){q=b.on(...p);p=a.on(...q)}
+    const dx=q[0]-p[0],dz=q[1]-p[1],d=Math.hypot(dx,dz),gap=d-a.r-b.r;if(gap<.02||gap>max)continue;const ux=dx/d,uz=dz/d,ia=a.r-.45,ib=b.r-.45;add.push({ax:p[0]+ux*ia,az:p[1]+uz*ia,bx:q[0]-ux*ib,bz:q[1]-uz*ib,t:.45,gap})}
+  BR_SEGS.push(...add)}
 function brInWall(x,z,pad=0,still=false){ // still: ignore the planets, they will be gone in a moment
   if(Math.abs(x)>BR_ARENA-pad||Math.abs(z)>BR_ARENA-pad)return true;
   for(const w of BR_WALLS)if(!(still&&w.dyn)&&Math.abs(x-w.x)<w.hw+pad&&Math.abs(z-w.z)<w.hd+pad)return true;
@@ -215,8 +222,9 @@ const brClear=(ax,az,bx,bz,pad=0)=>brHit(ax,az,bx,bz,pad)>=.999;
 /* ---- paths: A* on a 1 m grid, then straightened ---- */
 const BRP={N:BR_ARENA*2,block:null,g:null,from:null,seen:null,run:0};
 const brCell=v=>clamp(Math.floor(v+BR_ARENA),0,BRP.N-1),brMid=c=>c-BR_ARENA+.5;
+const brSegD=(s,x,z)=>{const vx=s.bx-s.ax,vz=s.bz-s.az,u=clamp(((x-s.ax)*vx+(z-s.az)*vz)/(vx*vx+vz*vz||1));return Math.hypot(x-s.ax-vx*u,z-s.az-vz*u)};
 function brGrid(){if(BRP.block)return;const N=BRP.N;BRP.block=new Uint8Array(N*N);if(!BRP.g){BRP.g=new Float32Array(N*N);BRP.from=new Int32Array(N*N);BRP.seen=new Int32Array(N*N)}
-  for(let j=0;j<N;j++)for(let i=0;i<N;i++)BRP.block[j*N+i]=brInWall(brMid(i),brMid(j),.7,true)?1:0}
+  for(let j=0;j<N;j++)for(let i=0;i<N;i++){const x=brMid(i),z=brMid(j);BRP.block[j*N+i]=brInWall(x,z,.7,true)||BR_SEGS.some(s=>s.gap&&brSegD(s,x,z)<s.t+.6)?1:0}}
 function brFree(c,px,pz){const N=BRP.N;if(!BRP.block[c])return c;let any=-1; /* the nearest open cell on this side of the wall */const x=c%N,y=(c/N)|0;
   for(let r=1;r<6;r++)for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++){if(Math.max(Math.abs(i),Math.abs(j))!==r)continue;const a=x+i,b=y+j;if(a>=0&&b>=0&&a<N&&b<N&&!BRP.block[b*N+a]){if(brClear(px,pz,brMid(a),brMid(b),.2))return b*N+a;if(any<0)any=b*N+a}}
   return any<0?c:any}
