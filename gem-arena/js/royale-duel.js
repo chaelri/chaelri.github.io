@@ -11,6 +11,8 @@ const brCanSeize=f=>!f||!f.isBot&&!f.isMe||!brUlting(f)&&!brHeldBy(f);
 function brHeroNear(r){let o=null;for(const b of BR.bots){const d=Math.hypot(b.x-P.x,b.z-P.z);if(kAlive(b)&&d-kRad(b)<r&&royaleCanTarget(b)){r=d-kRad(b);o=b}}return o}
 /* the moment it starts: whatever they were doing stops, a roll or a waiting F included */
 function brSeize(u){
+  if(u){const x=u.isMe?P.x:u.x,z=u.isMe?P.z:u.z,ref=u.isMe?P:u;
+    if(brNear(x,z)&&(u.isMe||u.g&&u.g.visible)&&G.time-(ref.trapPopT??-9)>.6){ref.trapPopT=G.time;popNum(x,KA.ult?1.8:3.15,z,'trapped','say')}}
   if(!u.isMe){if(u.isBot)Object.assign(u,{act:null,rollT:0,inv:0,vx:0,vz:0,kx:0,kz:0,pin:null});return}
   P.qk=null;P.mv=null;P.atkT=-1;P.roll=P.dashT=P.xT=P.whirlT=P.quakeT=P.spinT=P.inv=0;P.vx=P.vz=P.kx=P.kz=0;u.pin=null;
   if(SOL.action){SOL.action=null;battleWarden.pole.visible=true;solEndCamera()}}

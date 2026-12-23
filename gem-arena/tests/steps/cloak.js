@@ -9,12 +9,12 @@ const J=async s=>JSON.parse(await evalJS(`JSON.stringify(${s})`));
 for(const c of['sword','bow','support']){
   await evalJS(`{set();window.B=by('${c}');const o=BR.bots.find(b=>b!==B);window.O=o;Object.assign(B,{x:-11,z:13,stun:0});Object.assign(o,{x:-8,z:16});brAct(B,'ult',${c==='sword'?'O':'BR.me'})}0`);await wait(700);
   const a=await J(`(()=>{const u=O.ult,d=hit(B);brStrike(O,B,30,O.x,O.z,'fire');B.root=0;brStunned(B,1);return{d,hp:B.hp,ch:O.ult-u,cloak:!!B.cloak&&B.cloak.g.visible&&B.cloak.u.uA.value>.8,gold:B.fill.material.color.getHex()===0xf5c14e,say:SAY.join()}})()`);
-  ok('rival '+c+' in F',!a.d&&a.hp===1e4&&!a.ch&&a.cloak&&a.gold&&a.say==='invulnerable',JSON.stringify(a));
+  ok('rival '+c+' in F',!a.d&&a.hp===1e4&&!a.ch&&a.cloak&&a.gold&&a.say.includes('invulnerable'),JSON.stringify(a));
   for(let i=0;i<24;i++){if(await J('!B.act&&!(B.inv>0)'))break;await wait(200)}await wait(450);await evalJS('B.stun=9;B.rollT=0;0');
   const z=await J(`({d:hit(B),cloak:B.cloak.g.visible,gold:B.fill.material.color.getHex()===0xf5c14e})`);ok('rival '+c+' after',z.d>0&&!z.cloak&&!z.gold,JSON.stringify(z))}
 await evalJS(`{set();window.B=by('sword');Object.assign(B,{x:-11,z:13,stun:9});P.tgt=B;P.charge=1;tryNova()}0`);await wait(700);
 let m=await J(`(()=>{const h=P.hp;for(let i=0;i<5;i++)brStrike(by('bow'),BR.me,20,-5,12,'nature');brStunned(BR.me,2);return{lost:h-P.hp,root:BR.rootT,cloak:BR.me.cloak.g.visible,gold:document.body.classList.contains('brGold'),say:SAY.join()}})()`);
-ok('you in F',!m.lost&&!m.root&&m.cloak&&m.gold&&m.say==='invulnerable',JSON.stringify(m));
+ok('you in F',!m.lost&&!m.root&&m.cloak&&m.gold&&m.say.includes('invulnerable'),JSON.stringify(m));
 for(let i=0;i<30;i++){if(await J('!brInvul(BR.me)'))break;await wait(200)}await wait(450);
 m=await J(`(()=>{P.inv=0;P.guard=0;if(TEAM.members[TEAM.active])TEAM.members[TEAM.active].guard=0;const h=P.hp;brStrike(by('bow'),BR.me,20,-5,12,'nature');return{lost:h-P.hp,cloak:BR.me.cloak.g.visible,gold:document.body.classList.contains('brGold')}})()`);ok('you after',m.lost>0&&!m.cloak&&!m.gold,JSON.stringify(m));
 await evalJS('set();tryRoll();0');await wait(120);ok('a roll has no cloak',await J('P.roll>0&&!brInvul(BR.me)&&!BR.me.cloak.g.visible'));

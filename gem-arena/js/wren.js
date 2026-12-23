@@ -26,7 +26,9 @@ function wrRoot(e){
   const branch=wrOutlined(wrSegGeo,wrWood,.05);branch.position.copy(base).add(tip).multiplyScalar(.5);branch.scale.set(1,dir.length(),1);branch.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());group.add(branch);
   const thorn=wrOutlined(wrThornGeo,j%2?wrLeaf:wrWood,.04);thorn.position.copy(tip);thorn.quaternion.copy(branch.quaternion);thorn.scale.setScalar(1.14);group.add(thorn);
  }
- group.scale.y=.01;e.g.add(group);WS.roots.push({target:e,group,t:0,life:2.4});e.root=Math.max(e.root||0,2.4);ringFx(e.x,e.z,0x7cac65,.3,r*1.8,.35,.6)
+ group.scale.y=.01;e.g.add(group);WS.roots.push({target:e,group,t:0,life:2.4});e.root=Math.max(e.root||0,2.4);ringFx(e.x,e.z,0x7cac65,.3,r*1.8,.35,.6);
+ const isMe=e.g===hero.g,ref=isMe?P:e,vis=G.mode!=='royale'||(brNear(e.x,e.z)&&(isMe||e.g.visible));
+ if(vis&&G.time-(ref.rootPopT??-9)>.6){ref.rootPopT=G.time;popNum(e.x,KA.ult?1.8:(G.mode==='royale'?3.15:Math.max(3.15,h*1.3+1.4)),e.z,'rooted','say')}
 }
 /* ---- only kit B has a skill the game does not ship yet: the thorn snare ---- */
 UPS.snare = ['binding root', 'send a thorny vine that damages and roots an enemy', 3, 1, 2, 1];
