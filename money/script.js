@@ -2789,6 +2789,19 @@ function boot() {
       appData.overrides["2027-03"]["medical-bills-2027"] = 8180.29;
       syncSet();
     }
+    // One-time migration: consolidate Karla's 5 SPS/Bunso items into "Karla's parents contrib" (₱11k/mo, no end) starting Jan 2027.
+    if (val && !appData.karlaParentsContrib2027) {
+      appData.karlaParentsContrib2027 = true;
+      const kList = appData.items.karla.expenses;
+      const oldIds = new Set(["jnztjbslh", "y2aah8ex4", "ph46v086q", "1oyly7q1j", "wzuh21kje"]);
+      for (const it of kList) {
+        if (oldIds.has(it.id)) it.end = "2026-12";
+      }
+      if (!kList.some((x) => x.id === "karla-parents-contrib")) {
+        kList.push({ id: "karla-parents-contrib", name: "Karla's parents contrib", amount: 11000, recurring: true, start: "2027-01", end: null, every: null, dueDay: null });
+      }
+      syncSet();
+    }
     if (reconcileAutoPaid()) syncSet();
     if (firstLoad) {
       firstLoad = false;
