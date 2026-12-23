@@ -67,7 +67,7 @@ function brGive(u,o){ // -> picked up?
   if(me&&(k==='armor'?t<=u.gear.armor&&P.guard>=BR_LOOT.armor.v[t]:t<=u.gear[k])){sfx('spark');return true}
   if(k==='armor'){const v=BR_LOOT.armor.v[t];if(t<u.gear.armor&&u.guard>=v||t===u.gear.armor&&u.guard>=v)return false;u.gear.armor=Math.max(u.gear.armor,t);if(me){P.guard=Math.max(P.guard||0,v);renderHp()}else u.guard=Math.max(u.guard,v)}
   else{if(t<=u.gear[k])return false;u.gear[k]=t}
-  brPowerUp(u,k,t);if(me){brPick(k,t);sfx('pw_'+k);brGearHud(k)}
+  brPowerUp(u,k,t);if(me){brPick(k,t);sfx('pw_'+k);brGearHud(k)}else if(u.isBot)brTagSync(u);
   return true}
 function brTickLoot(dt){
   brTickPops(dt);
