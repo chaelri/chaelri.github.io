@@ -15,7 +15,7 @@ try{duoName=localStorage.getItem('gemArenaMe');const s=JSON.parse(localStorage.g
 if(new URLSearchParams(location.search).get('me'))duoName=new URLSearchParams(location.search).get('me');if(!DUO_NAMES.includes(duoName))duoName=null;
 const duoIt=()=>DUO_NAMES.find(n=>n!==duoName),R2=v=>Math.round(v*100);
 const duoEnt=id=>!id?null:id===DUO.my?BR.me:DUO.ents.get(id)||null,duoId=u=>!u?0:u.isMe?DUO.my:u.id||0;
-const duoGear=g=>g.armor|g.power<<2|g.visor<<4|g.boots<<6,duoGearOff=(n,g)=>{g.armor=n&3;g.power=n>>2&3;g.visor=n>>4&3;g.boots=n>>6&3};
+const duoGear=g=>g.armor|g.power<<2|g.visor<<4|g.boots<<6,duoGearOff=(n,g)=>{g.armor=n&3;g.power=n>>2&3;g.visor=n>>4&3;g.boots=n>>6&3},duoGearSync=(e,n)=>{if(duoGear(e.gear)!==n){duoGearOff(n,e.gear);brTagSync(e)}};
 
 /* ---- one clock for both phones: play the other side a few hundredths late, so its movement is smooth whatever the line does ---- */
 function duoClock(kind,t){
@@ -100,9 +100,9 @@ function duoSay(){
 /* ---- what the other phone tells mine ---- */
 NET.onFast=o=>{
   if(!MP.on||!DUO.live)return;
-  if(o.p&&MP.peer){const[t,x,z,f,hp,g,gear,fl,ack]=o.p,e=MP.peer;if(!DUO.ck||t>DUO.ck.lt.p){duoClock('p',t);duoPush(e,t,x,z,f);duoGearOff(gear,e.gear);duoRead(e,hp,g,fl,ack)}}
+  if(o.p&&MP.peer){const[t,x,z,f,hp,g,gear,fl,ack]=o.p,e=MP.peer;if(!DUO.ck||t>DUO.ck.lt.p){duoClock('p',t);duoPush(e,t,x,z,f);duoGearSync(e,gear);duoRead(e,hp,g,fl,ack)}}
   if(o.w&&!MP.host){const[t,ack,b,m]=o.w;if(DUO.ck&&t<=DUO.ck.lt.w)return;duoClock('w',t);
-    for(const[id,x,z,f,hp,g,gear,fl]of b){const e=DUO.ents.get(id);if(e){duoPush(e,t,x,z,f);duoGearOff(gear,e.gear);duoRead(e,hp,g,fl,ack)}}
+    for(const[id,x,z,f,hp,g,gear,fl]of b){const e=DUO.ents.get(id);if(e){duoPush(e,t,x,z,f);duoGearSync(e,gear);duoRead(e,hp,g,fl,ack)}}
     for(const[id,x,z,f,y,hp,fl]of m){const e=DUO.ents.get(id);if(e){duoPush(e,t,x,z,f,y);duoRead(e,hp,0,fl,ack)}}}};
 const duoSafe=()=>brBlocked(BR.me)||P.roll>0||P.inv>.13; /* rolling, or in an ultimate */
 const DUO_ON={
