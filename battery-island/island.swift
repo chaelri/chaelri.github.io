@@ -1719,6 +1719,24 @@ struct NeonPill: View {
     }
 }
 
+// "/astra" runs one Codex turn on Astra while keeping the current thread.
+let astraGradient = LinearGradient(stops: [
+    .init(color: Color(red: 0.16, green: 0.34, blue: 0.68), location: 0),
+    .init(color: Color(red: 0.39, green: 0.20, blue: 0.65), location: 1)], startPoint: .leading, endPoint: .trailing)
+func hasAstraPrefix(_ text: String) -> Bool { text.range(of: #"^\s*/astra\s+\S"#, options: [.regularExpression, .caseInsensitive]) != nil }
+func withoutAstraPrefix(_ message: Message) -> Message {
+    guard hasAstraPrefix(message.text), let r = message.text.range(of: #"^\s*/astra\s+"#, options: [.regularExpression, .caseInsensitive]) else { return message }
+    var out = message; out.text = String(message.text[r.upperBound...]); return out
+}
+struct AstraPill: View {
+    var body: some View {
+        Text("astra").font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(.white)
+            .padding(.horizontal, 12).frame(height: 24)
+            .background(Capsule().fill(astraGradient))
+            .accessibilityLabel("GPT-6.3 Astra")
+    }
+}
+
 // "/opus" at the start of a Claude message runs that single turn on Opus 5.6 (high). Claude Code does the switch itself
 // (.claude/commands/opus.md); the island only shows it.
 let opusGradient = LinearGradient(stops: [
@@ -1772,7 +1790,8 @@ struct MessageView: View {
                         if hasDeepPrefix(message.text) { DeepPill() }
                         else if hasNeonPrefix(message.text) { NeonPill() }
                         else if hasOpusPrefix(message.text) { OpusPill() }
-                        Text(tagged(hasDeepPrefix(message.text) ? withoutDeepPrefix(message) : withoutOpusPrefix(withoutNeonPrefix(message)), accent: accent)).font(term(12))
+                        else if hasAstraPrefix(message.text) { AstraPill() }
+                        Text(tagged(hasDeepPrefix(message.text) ? withoutDeepPrefix(message) : withoutAstraPrefix(withoutOpusPrefix(withoutNeonPrefix(message))), accent: accent)).font(term(12))
                     }
                         .fixedSize(horizontal: false, vertical: true)
                         .foregroundStyle(.white)
@@ -3722,7 +3741,7 @@ struct TextArea: NSViewRepresentable {
         }
         func textView(_ view: NSTextView, doCommandBy command: Selector) -> Bool {
             if command == #selector(NSResponder.cancelOperation(_:)) { if area.escInterrupts { area.skip() } else { area.cancel() }; return true }
-            if command == #selector(NSResponder.insertTab(_:)), let target = slashAutocompleteTarget(view.string, includeNeon: area.model.isGeminiHydrogenSession, includeOpus: area.model.provider == 0) {
+            if command == #selector(NSResponder.insertTab(_:)), let target = slashAutocompleteTarget(view.string, includeNeon: area.model.isGeminiHydrogenSession, includeOpus: area.model.provider == 0, includeAstra: area.model.provider == 1) {
                 view.string = "/\(target) "
                 area.model.draft = view.string
                 fit(view)
@@ -3791,12 +3810,13 @@ struct TextArea: NSViewRepresentable {
     }
 }
 
-func slashAutocompleteTarget(_ draft: String, includeNeon: Bool = false, includeOpus: Bool = false) -> String? {
+func slashAutocompleteTarget(_ draft: String, includeNeon: Bool = false, includeOpus: Bool = false, includeAstra: Bool = false) -> String? {
     guard draft.range(of: #"^/[a-z]*$"#, options: [.regularExpression, .caseInsensitive]) != nil else { return nil }
     let q = String(draft.dropFirst()).lowercased()
     if includeNeon && (q == "n" || (q.count > 0 && "neon".hasPrefix(q))) { return "neon" }
     if q.isEmpty || "deep".hasPrefix(q) { return "deep" }
     if includeOpus && "opus".hasPrefix(q) { return "opus" }
+    if includeAstra && !q.isEmpty && "astra".hasPrefix(q) { return "astra" }
     if "btw".hasPrefix(q) { return "btw" }
     if includeNeon && q.isEmpty { return "neon" }
     return nil
@@ -3855,7 +3875,7 @@ struct ReplyField: View {
                 }
                 .frame(height: 40)
             }
-            if let target = slashAutocompleteTarget(model.draft, includeNeon: model.isGeminiHydrogenSession, includeOpus: model.provider == 0) {
+            if let target = slashAutocompleteTarget(model.draft, includeNeon: model.isGeminiHydrogenSession, includeOpus: model.provider == 0, includeAstra: model.provider == 1) {
                 let q = String(model.draft.dropFirst()).lowercased()
                 HStack(spacing: 8) {
                     if q.isEmpty || "deep".hasPrefix(q) {
@@ -3890,6 +3910,14 @@ struct ReplyField: View {
                         }
                         .buttonStyle(.plain)
                     }
+                    if model.provider == 1 && (q.isEmpty || "astra".hasPrefix(q)) {
+                        Button { model.draft = "/astra " } label: {
+                            Text("/astra").font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                                .padding(.horizontal, 12).frame(height: 24)
+                                .background(Capsule().fill(astraGradient))
+                        }
+                        .buttonStyle(.plain)
+                    }
                     Text("Tab to complete").font(.system(size: 11, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.45))
                     Spacer(minLength: 0)
                 }
@@ -3903,7 +3931,7 @@ struct ReplyField: View {
                                 .font(term(12)).foregroundStyle(.white.opacity(0.45))
                                 .padding(.leading, 11).padding(.top, 10)
                                 .allowsHitTesting(false)
-                        } else if let target = slashAutocompleteTarget(model.draft, includeNeon: model.isGeminiHydrogenSession, includeOpus: model.provider == 0) {
+                        } else if let target = slashAutocompleteTarget(model.draft, includeNeon: model.isGeminiHydrogenSession, includeOpus: model.provider == 0, includeAstra: model.provider == 1) {
                             let suffix = String(target.dropFirst(max(0, model.draft.count - 1)))
                             HStack(spacing: 0) {
                                 Text(model.draft).font(term(12)).foregroundStyle(.clear)
@@ -6520,7 +6548,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let chatProvider = model.externalChats[idx].provider
         if chatProvider == 2 { startNextGeminiTurn(session: session, batch: batch, combinedText: combinedText, combinedImages: combinedImages); return }
         let serviceTier = model.codexFast ? "fast" : "default"
-        var arguments = ["-c", "model=\"\(CodexCLI.model)\"", "-c", "model_reasoning_effort=\"medium\"", "-c", "service_tier=\"\(serviceTier)\"", "exec"]
+        let turnModel = batch.contains { hasAstraPrefix($0.text) } ? "gpt-6.3-astra" : CodexCLI.model
+        var arguments = ["-c", "model=\"\(turnModel)\"", "-c", "model_reasoning_effort=\"medium\"", "-c", "service_tier=\"\(serviceTier)\"", "exec"]
         if model.externalChats[idx].thread != nil { arguments.append("resume") }
         arguments.append("--dangerously-bypass-approvals-and-sandbox")
         arguments.append("--json")
