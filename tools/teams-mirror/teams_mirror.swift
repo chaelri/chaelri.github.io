@@ -184,6 +184,48 @@ func clickInWindow(bounds: WindowBounds, normX: CGFloat, normY: CGFloat) {
     }
 }
 
+func swipeUpInWindow(bounds: WindowBounds, normX: CGFloat, fromY: CGFloat, toY: CGFloat) {
+    let start = CGPoint(x: bounds.x + normX * bounds.w, y: bounds.y + fromY * bounds.h)
+    let end = CGPoint(x: bounds.x + normX * bounds.w, y: bounds.y + toY * bounds.h)
+    let source = CGEventSource(stateID: .hidSystemState)
+    if let move = CGEvent(mouseEventSource: source, mouseType: .mouseMoved, mouseCursorPosition: start, mouseButton: .left) {
+        move.post(tap: .cghidEventTap)
+    }
+    usleep(60_000)
+    if let down = CGEvent(mouseEventSource: source, mouseType: .leftMouseDown, mouseCursorPosition: start, mouseButton: .left) {
+        down.post(tap: .cghidEventTap)
+    }
+    let steps = 14
+    for s in 1...steps {
+        let t = CGFloat(s) / CGFloat(steps)
+        let pt = CGPoint(x: start.x, y: start.y + (end.y - start.y) * t)
+        if let drag = CGEvent(mouseEventSource: source, mouseType: .leftMouseDragged, mouseCursorPosition: pt, mouseButton: .left) {
+            drag.post(tap: .cghidEventTap)
+        }
+        usleep(14_000)
+    }
+    if let up = CGEvent(mouseEventSource: source, mouseType: .leftMouseUp, mouseCursorPosition: end, mouseButton: .left) {
+        up.post(tap: .cghidEventTap)
+    }
+}
+
+func closeTeamsViaAppSwitcher(bounds: WindowBounds) {
+    let script = """
+    tell application "iPhone Mirroring" to activate
+    delay 0.25
+    tell application "System Events"
+        tell process "iPhone Mirroring"
+            click menu item "App Switcher" of menu "View" of menu bar 1
+        end tell
+    end tell
+    """
+    _ = runAppleScript(script)
+    usleep(850_000)
+    // Swipe up on the center (current) Teams card to force-close it
+    swipeUpInWindow(bounds: bounds, normX: 0.50, fromY: 0.58, toY: 0.10)
+    usleep(450_000)
+}
+
 func openTeamsViaSpotlight() {
     let script = """
     tell application "iPhone Mirroring" to activate
@@ -519,6 +561,11 @@ if isInTeams(lines) {
     } else {
         note = "Attempted to open Teams via Spotlight; check the screen capture at \(latestImagePath)."
     }
+}
+
+// Close Teams via the iPhone App Switcher so the next run opens it fresh.
+if isInTeams(lines) {
+    closeTeamsViaAppSwitcher(bounds: winBounds)
 }
 
 // Immediately hide iPhone Mirroring and return focus to whatever app was in front.
