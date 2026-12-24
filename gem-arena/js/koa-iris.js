@@ -178,7 +178,7 @@ for(const [cls,C] of Object.entries(KI)){
       const a=S.cine||S.act;if(cls==='iris')kiPipTick(S.swings%C.cycle,P.alive&&!S.cine,t);
       if(!a){under(false);return}
       if(!P.alive||P.roll>0){if(a.k==='dive')kitCD('dive',ACD.dive()*CDM());endCine();S.act=S.dash=null;under(false);return}
-      a.t+=S.cine?raw:dt;if(S.cine)P.inv=Math.max(P.inv,.26);
+      a.t+=S.cine?raw:dt;if(S.cine&&G.mode!=='royale')P.inv=Math.max(P.inv,.26);
       kiAdvance(P,a,cls,S.cine?raw:dt);
       if((S.cine||S.act)===a&&a.t>=a.len){endCine();S.dash=S.act=null}
       under(!!C.gone&&C.gone(S.cine||S.act))

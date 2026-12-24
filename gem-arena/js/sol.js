@@ -113,7 +113,7 @@ function solAction(kind,target){
   P.atkT=-1;
   if(kind==='ult'){
     P.charge=0;
-    P.inv=Math.max(P.inv,SOL_MOVES.ult.length);
+    if(G.mode!=='royale')P.inv=Math.max(P.inv,SOL_MOVES.ult.length);
     SOL.cine={time:0,face,x:P.x,z:P.z,allies:[]};
   }else if(kind==='aegis'){const cd=SOL_AEGIS.cd*CDM();SOL.aegisCD=cd;P.acd.aegis=cd;P.acdMax=P.acdMax||{};P.acdMax.aegis=cd}
   sfx(kind==='ult'?'levelUp':'swing');

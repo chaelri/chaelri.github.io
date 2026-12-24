@@ -18,7 +18,7 @@ function brAct(b,k,f){
   const a=b.act={k,t:0,len,at,f,face,hit:false,tick:0,n:b.cls==='sword'||b.cls==='bram'?b.swings%3:b.swings%2,p0:brRead(b),wa:0,wfx:0};b.face=face;const M=BOT_MOVES[k==='ult'?'ult'+b.cls:k];if(M){if(k==='ult')b.ult=0;if(M.start)M.start(b,a,f);return}
   if(k==='cleave'){brTeleLane(b.x,b.z,face,11,.34);BRK.lanes.push({...kMagma(b.x,b.z,face),b,x:b.x,z:b.z,face,t:0,tk:0,life:4})}
   else if(k==='snipe')brTeleLane(b.x,b.z,face,16,at,.32);
-  else if(k==='ult'){b.ult=0;if(b.sword)Object.assign(a,{phase:'flurry',hits:0,acc:0,lx:f.x,lz:f.z,cw:0,segs:[],pt:0}),f.isMe&&brUlting(f)||brSeize(f);if(b.cls==='bow'){b.inv=2.8;brTeleLane(b.x,b.z,face,26,at,.6)}if(b.cls==='support')b.inv=1.65;if(b.cls==='veya'){b.inv=1.35;brTele(f.x,f.z,0,Math.PI,4.5,at,0x92fba5)}if(b.cls==='rook'){b.inv=1.25;brTele(b.x,b.z,0,Math.PI,RK_CFG.cageR,at,0x94faff)}if(b.shown)sfx('levelUp')}
+  else if(k==='ult'){b.ult=0;if(b.sword)Object.assign(a,{phase:'flurry',hits:0,acc:0,lx:f.x,lz:f.z,cw:0,segs:[],pt:0}),f.isMe&&brUlting(f)||brSeize(f);if(b.cls==='bow'){brTeleLane(b.x,b.z,face,26,at,.6)}if(b.cls==='veya'){brTele(f.x,f.z,0,Math.PI,4.5,at,0x92fba5)}if(b.cls==='rook'){brTele(b.x,b.z,0,Math.PI,RK_CFG.cageR,at,0x94faff)}if(b.shown)sfx('levelUp')}
   else if(k==='briar'){brTele(f.x,f.z,0,Math.PI,3.5,at,0x92fba5)}
   else if(k==='railrush'){const d=Math.min(8.5,Math.hypot(f.x-b.x,f.z-b.z)+2.8);let ex=b.x,ez=b.z;for(let s=1;s<=14;s++){const nx=clamp(b.x+Math.sin(face)*d*s/14,-BR_ARENA+1,BR_ARENA-1),nz=clamp(b.z+Math.cos(face)*d*s/14,-BR_ARENA+1,BR_ARENA-1);if(brBad(nx,nz,.55))break;ex=nx;ez=nz}a.dash={a:{x:b.x,z:b.z},b:{x:ex,z:ez},hit:new Set()};b.inv=.36;brTeleLane(b.x,b.z,face,Math.hypot(ex-b.x,ez-b.z),.24,.55)}
   if(b.shown&&'swing sweep whirl cleave'.includes(k))sfx('swing')}
@@ -76,7 +76,7 @@ function brActTick(b,dt){
 
 /* Kael's F, step for step the one in kael.js (kPass, kPassTick, kFlare, kStab) */
 function brRush(b,a,dt){
-  const f=a.f,D=BR_DMG.sword;b.inv=Math.max(b.inv||0,.3);if(brUp(f)){a.lx=f.x;a.lz=f.z}a.pt+=dt;a.acc-=dt;
+  const f=a.f,D=BR_DMG.sword;if(brUp(f)){a.lx=f.x;a.lz=f.z}a.pt+=dt;a.acc-=dt;
   const chase=()=>{const dx=a.lx-b.x,dz=a.lz-b.z,d=Math.hypot(dx,dz)||1;b.face=Math.atan2(dx,dz);if(d>1.6){const s=Math.min(26*dt,d-1.6);b.x+=dx/d*s;b.z+=dz/d*s}return d<=2.3};
   const pass=()=>{const i=a.hits++;if(a.base===undefined)a.base=Math.atan2(b.x-a.lx,b.z-a.lz);const q=a.base+(i%2?0:Math.PI)+KFAN[i%KFAN.length],lim=BR_ARENA-.7;a.acc=KGAP;
     a.pass={t:0,x0:b.x,z0:b.z,x1:clamp(a.lx+Math.sin(q)*2.1,-lim,lim),z1:clamp(a.lz+Math.cos(q)*2.1,-lim,lim),cut:false};if(b.shown){brGhost(b);sfx('roll')}};
@@ -90,7 +90,7 @@ function brRush(b,a,dt){
       if(k>=1)a.pass=null}}
   else if(a.phase==='cross'){a.cw+=dt;const near=chase();if(a.acc<=0&&(near||a.cw>.9)){a.phase='stab';a.pose=SK_T.dash;a.pt=0;a.p0=brRead(b)}}
   else{if(a.pt<.2){b.x+=Math.sin(b.face)*9*dt;b.z+=Math.cos(b.face)*9*dt}
-    if(!a.struck&&a.pt>=.14){a.struck=true;b.inv=1.2;const hit=brUp(f)&&Math.hypot(f.x-b.x,f.z-b.z)<3.6;if(b.shown){kStreak(b.x+Math.sin(b.face)*1.6,b.z+Math.cos(b.face)*1.6,b.face,4.2,.9,.3,1.15);shake=Math.max(shake,.35);sfx('slam')}if(hit){if(f.isMe)P.inv=0;brStrike(b,f,brDmg(b,D.stab),b.x,b.z,'fire');if(brUp(f))brStunned(f,1)}}
+    if(!a.struck&&a.pt>=.14){a.struck=true;const hit=brUp(f)&&Math.hypot(f.x-b.x,f.z-b.z)<3.6;if(b.shown){kStreak(b.x+Math.sin(b.face)*1.6,b.z+Math.cos(b.face)*1.6,b.face,4.2,.9,.3,1.15);shake=Math.max(shake,.35);sfx('slam')}if(hit){if(f.isMe)P.inv=0;brStrike(b,f,brDmg(b,D.stab),b.x,b.z,'fire');if(brUp(f))brStunned(f,1)}}
     if(a.pt>1.05)b.act=null}
   brOpen(b,.6)}
 

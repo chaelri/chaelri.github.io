@@ -234,7 +234,7 @@ function snareTick(dt) {
     if (WREN === 'B' && P.weapon === 'bow') {
       if (WS.cine || !P.alive || P.charge < 1 || G.paused) return;
       if (skBusy() || P.roll > 0) { P.qk = 'ULT'; return; }
-      P.charge=0;P.inv=Math.max(P.inv,2.0);P.lockT=Math.max(P.lockT||0,.95);P.atkT=-1;
+      P.charge=0;if(G.mode!=='royale')P.inv=Math.max(P.inv,2.0);P.lockT=Math.max(P.lockT||0,.95);P.atkT=-1;
       const face=P.aimPt?Math.atan2(P.aimPt.x-P.x,P.aimPt.z-P.z):(P.lock&&P.lock.state!=='dead'&&P.lock.state!=='spawn')?Math.atan2(P.lock.x-P.x,P.lock.z-P.z):(P.tgt&&P.tgt.state!=='dead'&&P.tgt.state!=='spawn')?Math.atan2(P.tgt.x-P.x,P.tgt.z-P.z):P.face;
       P.face=face;
       const charge=new THREE.Group(),orb=new THREE.Mesh(new THREE.IcosahedronGeometry(.18,1),new THREE.MeshBasicMaterial({color:0xffe59b}));const halo=new THREE.Mesh(new THREE.TorusGeometry(.32,.03,6,32),new THREE.MeshBasicMaterial({color:0xffca4d}));charge.add(orb,halo);charge.visible=false;scene.add(charge);
@@ -270,7 +270,7 @@ function snareTick(dt) {
       for(let i=WS.roots.length-1;i>=0;i--){const q=WS.roots[i];q.t+=dt;q.group.scale.y=Math.min(1,q.t/.24);if(q.t>q.life-.35)q.group.scale.setScalar(Math.max(0,(q.life-q.t)/.35));if(q.t>=q.life||q.target.state==='dead'){q.target.g.remove(q.group);WS.roots.splice(i,1)}}
       if(WS.bind)wrBindTick(dt);
       if(WREN === 'B' && WS.cine){
-        const c=WS.cine;c.t+=dt;P.inv=Math.max(P.inv,.25);P.atkT=-1;const ch=Math.min(1,c.t/c.drawDur),release=c.t>=c.drawDur;
+        const c=WS.cine;c.t+=dt;if(G.mode!=='royale')P.inv=Math.max(P.inv,.25);P.atkT=-1;const ch=Math.min(1,c.t/c.drawDur),release=c.t>=c.drawDur;
         armL.rotation.set(-1.5,0,0);elL.rotation.set(0,0,0);armR.rotation.set(-1.25-.22*ch,0,-.2-.22*ch);elR.rotation.z=-(.35+1.85*ch);spine.rotation.y=.38*ch;setString(release?0:ch);
         hero.g.updateMatrixWorld(true);nock.getWorldPosition(c.charge.position);c.charge.visible=!release;c.orb.scale.setScalar(.55+ch*1.45);c.halo.rotation.set(Math.PI/2,c.t*5,c.t*6);c.halo.scale.setScalar(.55+ch*1.05);
         if(c.tele){c.tele.visible=!release;if(!release&&c.tele.userData.l1){const off=1.1*(1-ease(ch));c.tele.userData.l1.position.x=-off;c.tele.userData.l2.position.x=off;c.tele.userData.tMat.opacity=.25+.55*ch}}

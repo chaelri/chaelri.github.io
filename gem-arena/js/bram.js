@@ -71,7 +71,7 @@ function bramCast(k){
     P.face=face;kitCD(k,ACD.charge()*CDM());P.atkT=-1;BM.act={k:'charge',t:0,len:.54};BM.dash={a:{x:P.x,z:P.z},b,t:0,dur:Math.max(.16,.05*Math.hypot(b.x-P.x,b.z-P.z)),hit:new Set(),dust:0,face};sfx('bmCharge');ringFx(P.x,P.z,0x8fb6ff,.4,2,.3,.8);return}
   if(k==='bulwark'){if(P.acd.bulwark>0)return;kitCD(k,ACD.bulwark()*CDM());P.atkT=-1;BM.stored=0;BM.act={k:'bulwark',t:0,len:BM_CFG.wall+.4,hit:false};const u={isMe:true,get x(){return P.x},get z(){return P.z},domeHit:0};BM.dome=bmDome(u,BM_CFG.wall);BM.dome.u=u;sfx('bmGuard');shake=Math.max(shake,.16);return}
   if(k==='ult'){if(!(P.charge>=1))return;KRAW=true;P.charge=0;P.atkT=-1;BM.act=null;const t=kTarget(BM_CFG.leap+1),face=t?Math.atan2(t.x-P.x,t.z-P.z):P.face,d=t?Math.min(BM_CFG.leap,Math.max(0,Math.hypot(t.x-P.x,t.z-P.z)-1.3)):2.5,b=kitWallEnd(P.x,P.z,face,d);P.face=face;
-    P.inv=Math.max(P.inv,BM_ULT.slam+.4);P.lockT=Math.max(P.lockT||0,BM_ULT.slam+.55);
+    if(G.mode!=='royale')P.inv=Math.max(P.inv,BM_ULT.slam+.4);P.lockT=Math.max(P.lockT||0,BM_ULT.slam+.55);
     const A=k2(),pre=new THREE.Group();pre.position.set(b.x,0,b.z);const r=kFloor(pre,A.ring,A.mk(0x9fc0ff,.9),.08,1),x=kFloor(pre,A.hex,A.mk(0xffd76e,.8),.09,1);kfx(pre,BM_ULT.slam,q=>{const u=clamp(q/BM_ULT.slam);r.scale.setScalar(BM_CFG.fieldR*(1.5-.5*easeOut(u)));x.scale.setScalar(BM_CFG.fieldR*.9*easeOut(u));x.rotation.z=q*3});
     kitCineOn(BM,{a:{x:P.x,z:P.z},b,face,hit:false,dust:0},'10,24,74');bmMountain({get x(){return P.x},get z(){return P.z}});sfx('bmUltCharge');KRAW=false}}
 function bmFall(c){
@@ -93,7 +93,7 @@ function bramTick(dt,raw,t){
     if(a.t>=a.len)BM.act=null}}
   for(const f of BM.fields){f.t+=dt;const on=f.t<BM_CFG.fieldDur;if(on)for(const e of kNear(f,BM_CFG.fieldR))e.kSlow=G.time+.25;if((f.tick-=dt)<=0&&on){f.tick=.7;for(const e of kNear(f,BM_CFG.fieldR))bmHit(e,BM_CFG.dmg.field,0,{x:f.x,z:f.z,ult:true})}}
   if(BM.fields.length)BM.fields=BM.fields.filter(f=>f.t<BM_CFG.fieldDur);
-  const c=BM.cine;if(c){if(!P.alive){kitCineOff(BM);return}c.t+=raw;P.inv=Math.max(P.inv,.3);P.atkT=-1;P.face=c.face;const U=BM_ULT,u=ease(clamp((c.t-U.crouch)/(U.slam-U.crouch)));P.x=h2Mix(c.a.x,c.b.x,u);P.z=h2Mix(c.a.z,c.b.z,u);
+  const c=BM.cine;if(c){if(!P.alive){kitCineOff(BM);return}c.t+=raw;if(G.mode!=='royale')P.inv=Math.max(P.inv,.3);P.atkT=-1;P.face=c.face;const U=BM_ULT,u=ease(clamp((c.t-U.crouch)/(U.slam-U.crouch)));P.x=h2Mix(c.a.x,c.b.x,u);P.z=h2Mix(c.a.z,c.b.z,u);
     if(c.t<U.crouch&&(c.dust-=raw)<=0){c.dust=.07;const q=rnd(0,6.28),r=rnd(1.1,2.4);iceShard(P.x+Math.sin(q)*r,.1,P.z+Math.cos(q)*r,['#9fc0ff','#1838b0'],rnd(.7,1.4),0,rnd(4,7),0,.6);shake=Math.max(shake,.1)}
     if(!c.up&&c.t>=U.crouch){c.up=true;bmSlamFx(P.x,P.z,false);sfx('bmUltLeap')}if(!c.hit&&c.t>=U.slam)bmFall(c);if(c.t>=U.total)kitCineOff(BM)}}
 function bramPoseMe(dt,raw,t,moving){

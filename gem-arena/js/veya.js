@@ -476,7 +476,7 @@ function veyaCast(k){
     P.charge=0;
     const t=vyTarget(12),face=t?Math.atan2(t.x-P.x,t.z-P.z):P.face;
     P.face=face;P.atkT=-1;
-    P.inv=Math.max(P.inv,1.65);
+    if(G.mode!=='royale')P.inv=Math.max(P.inv,1.65);
     P.lockT=Math.max(P.lockT||0,VY_CFG.cineRise+.32);
     const tx=t?(P.x+t.x)/2:P.x+Math.sin(face)*4.4,tz=t?(P.z+t.z)/2:P.z+Math.cos(face)*4.4;
     /* cinematic moonlit circle + counter-rotating sigils + 12 spiraling crystals + gathering spire beam */
@@ -646,7 +646,7 @@ function veyaTick(dt,raw,t){
   if(VY.cine){
     const c=VY.cine;
     if(!P.alive){vyEndCine();return}
-    c.t+=raw;P.inv=Math.max(P.inv,.3);P.atkT=-1;
+    c.t+=raw;if(G.mode!=='royale')P.inv=Math.max(P.inv,.3);P.atkT=-1;
     const rise=clamp(c.t/VY_CFG.cineRise);
     c.sig.position.set(P.x,.08,P.z);
     c.r1.rotation.z=c.t*2.8;c.r2.rotation.z=-c.t*3.8;c.r3.rotation.z=c.t*5.0;

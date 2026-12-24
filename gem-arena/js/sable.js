@@ -73,9 +73,9 @@ function sableCast(k){
   if(k==='veil'){if(P.acd.veil>0)return;kitCD(k,ACD.veil()*CDM());P.atkT=-1;SB.act={k:'veil',t:0,len:.32};SB.veil=SB_CFG.veil;if(G.mode==='royale'&&BR.me)BR.me.openT=0;sbPuff(P.x,P.z,12,1.1);ringFx(P.x,P.z,0x9a6bff,.4,2.4,.36,.85);sfx('sbVeil');return}
   if(k==='ult'){if(!(P.charge>=1))return;KRAW=true;P.charge=0;P.atkT=-1;SB.act=null;SB.veil=0;sbGhost(false);
     const t=kTarget(SB_CFG.moonReach+1),face=t?Math.atan2(t.x-P.x,t.z-P.z):P.face,d=t?Math.min(SB_CFG.moonReach,Math.hypot(t.x-P.x,t.z-P.z)):3.6,b=kitWallEnd(P.x,P.z,face,d);P.face=face;
-    P.inv=Math.max(P.inv,SB_ULT.burst+.4);P.lockT=Math.max(P.lockT||0,SB_ULT.burst+.45);kitCineOn(SB,{a:{x:P.x,z:P.z},b,face,n:0},'22,4,34');sbMoonBehind({x:P.x,z:P.z},SB_ULT.cross+.06);sfx('sbUltRise');KRAW=false}}
+    if(G.mode!=='royale')P.inv=Math.max(P.inv,SB_ULT.burst+.4);P.lockT=Math.max(P.lockT||0,SB_ULT.burst+.45);kitCineOn(SB,{a:{x:P.x,z:P.z},b,face,n:0},'22,4,34');sbMoonBehind({x:P.x,z:P.z},SB_ULT.cross+.06);sfx('sbUltRise');KRAW=false}}
 function sableUlt(c,raw){
-  const U=SB_ULT,D=SB_CFG.dmg;P.inv=Math.max(P.inv,.3);P.atkT=-1;P.face=c.face;P.vx=P.vz=0;
+  const U=SB_ULT,D=SB_CFG.dmg;if(G.mode!=='royale')P.inv=Math.max(P.inv,.3);P.atkT=-1;P.face=c.face;P.vx=P.vz=0;
   if(!c.gone&&c.t>=U.cross){c.gone=true;sbPuff(P.x,P.z,14,1.2);sbLine(c.a,c.b);sbMoonGround(c.b.x,c.b.z,U.burst-U.cross+.04);P.x=c.b.x;P.z=c.b.z;sfx('sbUltGone')}
   if(c.gone&&c.t<U.burst)for(const e of kNear(c.b,SB_CFG.moonR))e.kSlow=G.time+.2;
   while(c.n<U.cuts&&c.t>=U.cut+c.n*U.gap){sbCutFx(c.b.x,c.b.z,c.n);sfx('sbCut');shake=Math.max(shake,.16);for(const e of kNear(c.b,SB_CFG.moonR-.3))sbHit(e,D.cut,0,{ult:true,noBack:true,x:c.b.x,z:c.b.z});c.n++}

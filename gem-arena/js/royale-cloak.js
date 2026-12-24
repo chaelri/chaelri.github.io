@@ -1,10 +1,6 @@
-/* ---- untouchable: a hero in the middle of an ultimate wears a cut-gem cloak, their health bar turns gold, and a hit on them says so.
-   One check for you and the rivals: no damage, no snare, no mark, no charge for the attacker ---- */
-const brInvul=u=>!BR.over&&!BR.fin&&(u.isMe?P.alive&&P.inv>0&&(brUlting(u)||!!u.wasUlt):!!u.isBot&&u.state!=='dead'&&u.inv>0);
-function brBlocked(u,quiet){
-  if(!brInvul(u))return false;
-  if(!quiet&&G.time-(u.invT??-9)>.6&&brNear(u.x,u.z)&&(u.isMe||u.g.visible)){u.invT=G.time;if(u.cloak)u.cloak.u.uF.value=1;popNum(u.x,KA.ult?1.8:3.15,u.z,'invulnerable','say');sfx('freeze')}
-  return true}
+/* ---- ult invulnerability removed: ulting heroes take full damage and CC; only non-ult i-frames (e.g. respawn, dive, dash) use inv ---- */
+const brInvul=u=>!BR.over&&!BR.fin&&!!u.isBot&&u.state!=='dead'&&u.inv>0;
+function brBlocked(u,quiet){return brInvul(u)}
 /* eight sides, each ring turned half a step from the last, so it catches the light like the gems do */
 const brCloakG=(()=>{const R=[[.05,2.95],[.66,2.62],[1.02,1.75],[.98,.95],[1.26,.06]],N=8,V=[],at=(i,j)=>{const a=(j+(i%2)*.5)/N*Math.PI*2;return[Math.cos(a)*R[i][0],R[i][1],Math.sin(a)*R[i][0]]};
   for(let i=0;i<R.length-1;i++)for(let j=0;j<N;j++){const o=i%2,a=at(i,j),b=at(i,j+1),c=at(i+1,j),d=at(i+1,j+1);V.push(...(o?[a,b,d,a,d,c]:[a,b,c,b,d,c]).flat())}
@@ -21,10 +17,9 @@ function brCloakTick(c,on,raw){ // in: it closes round them. out: it opens and f
   const s=(on?1.35-.35*u.uA.value:1.3-.3*u.uA.value)+u.uF.value*.07;c.g.scale.set(s,1+(s-1)*.4,s);c.g.rotation.y+=raw*.9;u.uK.value=kitCine()?.14:KA.ult||G.starCine?.45:1;c.e.material.opacity=(.95*Math.sqrt(u.uK.value))*u.uA.value} /* thinner in a close-up, so the fight stays readable */
 let brMyCloak=null;
 function brCloaks(raw){
-  const me=BR.me;if(P.inv<=0||BR.over)me.wasUlt=false;else if(brUlting(me))me.wasUlt=true; /* the seconds left on it after the last hit still count */
+  const me=BR.me;me.wasUlt=false;
   if(!brMyCloak){brMyCloak=brCloakMake();hero.g.add(brMyCloak.g)}me.cloak=brMyCloak;
-  const on=brInvul(me);brCloakTick(me.cloak,on,raw);if(on!==me.gold){me.gold=on;document.body.classList.toggle('brGold',on)}
-  for(const b of BR.bots){const i=brInvul(b);if(!b.cloak){if(!i)continue;b.cloak=brCloakMake();b.g.add(b.cloak.g)}
-    brCloakTick(b.cloak,i,raw);if(i!==b.gold){b.gold=i;b.fill.material.color.setHex(i?0xf5c14e:b.ally?0x35c88a:0xf0506b)}}
-  if(DUEL.on)$('brDuel').children[1].classList.toggle('gold',brInvul(DUEL.foe))}
+  brCloakTick(me.cloak,false,raw);if(me.gold){me.gold=false;document.body.classList.remove('brGold')}
+  for(const b of BR.bots){if(b.cloak)brCloakTick(b.cloak,false,raw);if(b.gold){b.gold=false;b.fill.material.color.setHex(b.ally?0x35c88a:0xf0506b)}}
+  if(DUEL.on)$('brDuel').children[1].classList.remove('gold')}
 function brCloaksClear(){document.body.classList.remove('brGold');if(brMyCloak){brMyCloak.g.visible=false;brMyCloak.u.uA.value=0}}

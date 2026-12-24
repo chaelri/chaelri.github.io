@@ -172,7 +172,7 @@ function kPokeTick(m){const e=m.foe,live=e&&e.state!=='dead'&&e.state!=='spawn';
     hs(.035);shake=Math.max(shake,.25);sfx('slam')})}
 function kStab(u){const e=u.tg;u.struck=true;if(e)e.ultHeld=false;const dx=u.lx-P.x,dz=u.lz-P.z,d=Math.hypot(dx,dz)||1;P.face=Math.atan2(dx,dz);
   if(kAlive(e)){stabFx(e,P.x,P.z,dx/d,dz/d);hitEnemy(e,255,{x:P.x,z:P.z,kb:6,el:'fire',bonus:1,kind:'sword'});e.stun=Math.max(e.stun||0,1)}else kStreak(P.x+dx/2,P.z+dz/2,P.face,d+1.5,.9,.3,1.15);
-  hs(.24);shake=Math.max(shake,.7);sfx('slam');sfx('swing');kFlash(.22);G.slowmo=.35;P.lockT=P.poseT=1.35;P.inv=Math.max(P.inv,1.6); /* he stays on that last hit, planted and extended, before control comes back */setTimeout(()=>kVig(false),450)} // impact: a hard freeze, a flash, then a slow tail
+  hs(.24);shake=Math.max(shake,.7);sfx('slam');sfx('swing');kFlash(.22);G.slowmo=.35;P.lockT=P.poseT=1.35;if(G.mode!=='royale')P.inv=Math.max(P.inv,1.6); /* he stays on that last hit, planted and extended, before control comes back */setTimeout(()=>kVig(false),450)} // impact: a hard freeze, a flash, then a slow tail
 function kStartStab(u){if(kAlive(u.tg))P.tgt=u.tg;startMove('kstab');P.mv.lv=3;P.face=Math.atan2(u.lx-P.x,u.lz-P.z);G.slowmo=.5;kVig(true);u.stab=true} // the focus: everything slows and the edges close in while he lunges
 function kEndFlurry(){kVig(false);if(KA.cam&&KA.ult&&KA.ult.cp)KA.camOut={cp:KA.ult.cp.clone(),cl:KA.ult.cl.clone(),cf:KA.ult.cf,t:0};G.noAttack=false;if(KA.len0!==undefined){WEAP.sword.len=KA.len0;KA.len0=undefined}KA.ult=null}
 const KU={
@@ -195,7 +195,7 @@ const KU={
     if(G.mode==='royale'&&!brCanSeize(t0)){popNum(P.x,3,P.z,'wait','say');return} /* they are in an ultimate already: yours is kept */
     P.charge=0;sfx('levelUp');sfx('kUlt');KA.len0=WEAP.sword.len;WEAP.sword.len=.1;G.noAttack=true;P.atkT=-1;
     KA.ult={t:0,type:'F',ev:[],hit:0,tg:t0,lx:t0?t0.x:P.x+Math.sin(P.face)*2.5,lz:t0?t0.z:P.z+Math.cos(P.face)*2.5,acc:0,phase:'flurry',cw:0};KA.cur='ult';KA.curT=G.time;if(G.mode==='royale')brSeize(t0);else if(t0)popNum(t0.x,1.8,t0.z,'trapped','say');return}
-  const d=KU[KA.us]||KU['1'];P.charge=0;sfx('levelUp');sfx('kUlt');startMove(d.body);P.mv.lv=3;P.inv=Math.max(P.inv,.6);
+  const d=KU[KA.us]||KU['1'];P.charge=0;sfx('levelUp');sfx('kUlt');startMove(d.body);P.mv.lv=3;if(G.mode!=='royale')P.inv=Math.max(P.inv,.6);
   KA.ult={t:0,type:KA.us,ev:d.ev.map(e=>({t:e[0],f:e[1],d:false}))};KA.cur='ult';KA.curT=G.time}}
 {const _c2=castActive;castActive=function(k){if(KA.ult&&KA.ult.ph==='wind')return;return _c2.apply(this,arguments)}}
 /* each cut is the game's own rush slash (it already follows his body, fire coloured); we only add the impact: a hit stop, a shake and a sound */
@@ -214,7 +214,7 @@ function kaelTick(dt,raw){
   // slow: an enemy in the fire lane keeps only part of the ground it would cover this step
   for(const e of enemies){if(!kAlive(e)){e.kpx=undefined;continue}
     if(e.kSlow>G.time&&e.kpx!==undefined){e.x-=(e.x-e.kpx)*.45;e.z-=(e.z-e.kpz)*.45}e.kpx=e.x;e.kpz=e.z}
-  if(KA.ult){const u=KA.ult;u.t+=(raw||dt);for(const e of u.ev)if(!e.d&&u.t>=e.t){e.d=true;e.f()}if(u.type==='F'){u.acc-=dt;P.inv=Math.max(P.inv,.3); // invulnerable for the whole ultimate
+  if(KA.ult){const u=KA.ult;u.t+=(raw||dt);for(const e of u.ev)if(!e.d&&u.t>=e.t){e.d=true;e.f()}if(u.type==='F'){u.acc-=dt;if(G.mode!=='royale')P.inv=Math.max(P.inv,.3); // invulnerable outside royale
       if(u.tg&&!u.struck)u.tg.ultHeld=true;
       if(kAlive(u.tg)){u.lx=u.tg.x;u.lz=u.tg.z;if(u.phase==='flurry'&&u.tg.hp<1)u.tg.hp=1}
       if(u.phase==='flurry'){

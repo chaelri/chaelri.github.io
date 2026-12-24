@@ -473,7 +473,7 @@ function rookCast(k){
   if(k==='ult'){
     if(!(P.charge>=1)||RK.cine||RK.cages.length>0)return;
     P.charge=0;P.atkT=-1;
-    P.inv=Math.max(P.inv,1.55);
+    if(G.mode!=='royale')P.inv=Math.max(P.inv,1.55);
     P.lockT=Math.max(P.lockT||0,RK_CFG.cineCharge+.30);
     /* cinematic hex targeting markers + glowing chest core + swirling electric ring */
     const A=rkAssets(),pre=new THREE.Group();
@@ -673,7 +673,7 @@ function rookTick(dt,raw,t){
   if(RK.cine){
     const c=RK.cine;
     if(!P.alive){rkEndCine();return}
-    c.t+=raw;P.inv=Math.max(P.inv,.3);P.atkT=-1;
+    c.t+=raw;if(G.mode!=='royale')P.inv=Math.max(P.inv,.3);P.atkT=-1;
     const ch=clamp(c.t/RK_CFG.cineCharge);
     if(c.pre){
       c.pre.position.set(P.x,0,P.z);
