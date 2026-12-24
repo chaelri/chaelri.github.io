@@ -926,6 +926,36 @@ body[data-scr=dlg] #snd{display:none} /* skip sits where the sound button is */
   #cls #brTeams{grid-area:auto;justify-self:start}#cls #brMapRow{grid-area:auto;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 12px}#cls #brMapF{grid-area:auto}
   #cls .brF .gb.pri{flex:1}
 }
+/* hero step: the roster is a strip of portrait tiles along the bottom, the way in sits above it */
+#cls[data-step="hero"]{--tile:72px}
+#cls[data-step="hero"] .cl-panel{left:var(--l);right:var(--r);top:auto;width:auto;pointer-events:none;flex-direction:column;align-items:center;justify-content:flex-end;gap:16px}
+#cls[data-step="hero"] :is(.clc,.clc.few){width:auto;margin:0;display:flex;flex-wrap:nowrap;justify-content:center;gap:8px;pointer-events:auto}
+#cls[data-step="hero"] :is(.clc,.clc.few) .cl:not([hidden]){flex:none;width:var(--tile);height:var(--tile);min-width:0;gap:0;border-radius:8px;background:var(--glass);opacity:1;overflow:hidden}
+#cls[data-step="hero"] .clc .cl:not([hidden]):is(:hover,.on){transform:translateY(-4px)}
+#cls[data-step="hero"] .clc .cl.on:not([hidden]){background:#f5c76b}
+#cls[data-step="hero"] .clc .cl i{display:block;width:100%;height:100%}
+#cls[data-step="hero"] .clc .cl .brg{width:100%;height:100%}
+#cls[data-step="hero"] .clc .cl .brg img{object-position:50% 100%}
+#cls[data-step="hero"] .clc .cl.on .brg img{filter:none}
+#cls[data-step="hero"] .clc .cl b{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#cls[data-step="hero"] #clHeroF{order:-1;width:auto;pointer-events:auto}
+#cls[data-step="hero"] #clNext{width:232px}
+#cls[data-step="hero"] .cl-spot{bottom:calc(var(--b) + var(--tile) + 16px)}
+@container stage (max-height:540px){
+  #cls[data-step="hero"]{--tile:56px}
+  #cls[data-step="hero"] .cl-panel{flex-direction:row;align-items:center;justify-content:center;gap:16px;width:auto}
+  #cls[data-step="hero"] :is(.clc,.clc.few){gap:8px}
+  #cls[data-step="hero"] #clHeroF{order:0}
+  #cls[data-step="hero"] #clNext{width:auto}
+}
+@container stage (orientation:portrait), (max-width:600px){
+  #cls[data-step="hero"]{--tile:min(64px,calc((100cqw - 64px)/5))}
+  #cls[data-step="hero"] .cl-panel{flex-direction:column;align-items:stretch;gap:16px}
+  #cls[data-step="hero"] :is(.clc,.clc.few){flex-wrap:wrap;width:calc(var(--tile)*5 + 32px);align-self:center}
+  #cls[data-step="hero"] #clHeroF{order:0}
+  #cls[data-step="hero"] #clNext{width:100%}
+  #cls[data-step="hero"] .cl-spot{bottom:auto}
+}
 /* bright map: same soft shadow as the title, never an outline */
 body.royale:not(.titling) :is(#stats b,#stats small,#hpTop b,#hpMax,#brWarn,#brKo,#toast,#combo,.act kbd,#hud kbd){text-shadow:0 1px 2px rgba(30,20,12,.55),0 2px 12px rgba(30,20,12,.6)!important}
 body.royale:not(.titling) :is(#stats small,#hpTop,#hpMax){opacity:1!important}
