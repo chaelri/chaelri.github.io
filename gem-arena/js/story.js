@@ -326,10 +326,8 @@ function tickPicker(raw,t){
     const selected=!mapStep&&G.cls===c,acting=selected&&(G.clsHot||(c==='sword'&&G.kaelIntro>0));
     h.g.visible=selected;
     if(!selected)continue;
-    const compact=!portrait&&VW()<=900;
-    const slide=portrait?0:-half*(compact?.16:.14);
     const forward=1.65;
-    const px=P.x+rx*slide+Math.sin(YAW)*forward,pz=P.z+rz*slide+Math.cos(YAW)*forward;
+    const px=P.x+Math.sin(YAW)*forward,pz=P.z+Math.cos(YAW)*forward; /* dead centre, over the roster */
     h.g.position.set(px,.44,pz);stadTick(raw,t,px,pz);
     h.g.scale.setScalar((.88+.12*PKE())*(1-.14*Math.pow(clamp(STAD.hop*4-3),2))*1.06);
     const baseAngle=c==='bow'?(acting?-Math.PI/2:0):0;
