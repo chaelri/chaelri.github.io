@@ -312,22 +312,25 @@ const BR_MAP_INFO={
 /* the map viewer: the place itself, in 3D, turning slowly. Switching maps transitions straight into the live rotating 3D view with no still image.
    "random" cycles through the live maps one by one on a loop. */
 const MV={id:null,order:['mix','court','forest','bay','sands','fair'],mixIdx:0};
-const MV_MIX_MS=3500;
+const MV_MIX_MS=2200;
 const brMapPic=(id,l)=>`./assets/maps/${id}${l?'-l.webp?v=1':'.webp?v=2'}`;
 function mvAir(id){const v=$('mapView');if(!v)return;v.textContent='';const air=brAir(id,14);if(air)v.append(air)}
-function mvAnim(dir,first){const c=renderer.domElement;for(const a of c.getAnimations())a.cancel();c.animate(first?[{opacity:0,transform:'scale(1.03)'},{opacity:1,transform:'none'}]:[{opacity:.35,transform:`translateX(${2.2*dir}%) scale(1.05)`},{opacity:1,transform:'none'}],{duration:first?260:280,easing:'cubic-bezier(.2,.8,.2,1)'})}
+function mvAnim(dir,first,seamless){const c=renderer.domElement;for(const a of c.getAnimations())a.cancel();c.animate(seamless?[{opacity:.55},{opacity:1}]:first?[{opacity:0,transform:'scale(1.03)'},{opacity:1,transform:'none'}]:[{opacity:.35,transform:`translateX(${2.2*dir}%) scale(1.05)`},{opacity:1,transform:'none'}],{duration:seamless?220:first?260:280,easing:'cubic-bezier(.2,.8,.2,1)'})}
+function mvWarmMix(){
+  const maps=MV.order.slice(1),cur=MVL.id;
+  maps.forEach((k,i)=>{if(BR_MAPS[k]&&!BR_MAPS[k].g)setTimeout(()=>{if(!G.pick||$('cls').dataset.step!=='map'||MV.id!=='mix'||BR_MAPS[k].g)return;const active=MVL.id;brMapUse(k);brMapUse(active||cur);if(BRM.g)BRM.g.visible=true},350*(i+1))})}
 function mvMixNext(){
   clearTimeout(MVL.mixTimer);
   if(!G.pick||$('cls').dataset.step!=='map'||MV.id!=='mix')return;
   const maps=MV.order.slice(1);MV.mixIdx=(MV.mixIdx+1)%maps.length;
-  const next=maps[MV.mixIdx];mvLive(next);mvAir(next);mvAnim(1,false);
+  const next=maps[MV.mixIdx];mvLive(next,true);mvAir(next);mvAnim(1,false,true);
   MVL.mixTimer=setTimeout(mvMixNext,MV_MIX_MS)}
 function brMapView(id,dir){
   if(MV.id===id)return;const first=!MV.id;MV.id=id;
   clearTimeout(MVL.timer);clearTimeout(MVL.mixTimer);
   if(id==='mix'){
     const maps=MV.order.slice(1);MV.mixIdx=0;const show=maps[MV.mixIdx];
-    mvLive(show);mvAir(show);mvAnim(dir,first);
+    mvLive(show);mvAir(show);mvAnim(dir,first);mvWarmMix();
     MVL.mixTimer=setTimeout(mvMixNext,MV_MIX_MS);
   }else{mvLive(id);mvAir(id);mvAnim(dir,first)}
   if(!first)$('mapSay').animate([{opacity:0,transform:`translateX(${28*dir}px)`},{opacity:1,transform:'none'}],{duration:360,delay:80,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'})}
@@ -341,7 +344,7 @@ function mvRound(on){
   const g=on&&BRM.g;if(!g)return;let r=g.userData.round;
   if(!r){r=new THREE.Group();r.rotation.y=Math.PI;for(const o of g.children.filter(o=>o.userData.backdrop)){const c=o.clone();if(c.isMesh){c.material=o.material.clone();c.material.color.multiplyScalar(.8)}r.add(c)} /* a shade darker: over there no mountains stand on them, and a pale one melts into the sky */g.add(r);g.userData.round=r}
   r.visible=true}
-function mvLive(id){
+function mvLive(id,keepAngle){
   if(!G.pick||$('cls').dataset.step!=='map'||(MV.id!==id&&MV.id!=='mix')||!MV_CAM[id])return;
   pickArena(false);
   if(!MVL.on){MVL.on=true;MVL.box=sun.shadow.camera.right}
@@ -349,7 +352,7 @@ function mvLive(id){
   const keep=new Set([BRM.g,camera,sun.target,...Object.values(ENV)]);MVL.hid=scene.children.filter(o=>o.visible&&!o.isLight&&!keep.has(o));for(const o of MVL.hid)o.visible=false;
   mvRound(true);BRM.curtain.visible=false;BRU.uBrH.value.z=0;BRU.uBrS.value.z=999;BRU.uBrN.value.z=0;for(const v of BRU.uBrB.value)v.set(0,0,0);for(const r of BR_ROOMS){r.fade.value=0;if(r.roof)r.roof.visible=true}
   const c=sun.shadow.camera;c.left=c.bottom=-34;c.right=c.top=34;c.far=160;c.updateProjectionMatrix();renderer.shadowMap.autoUpdate=true;renderer.shadowMap.needsUpdate=true;
-  MVL.id=id;MVL.a=MV_CAM[id][0];G.still=false}
+  MVL.id=id;if(!keepAngle)MVL.a=MV_CAM[id][0];G.still=false}
 /* leaving the viewer: everything the way it was */
 function mvOff(){
   clearTimeout(MVL.timer);clearTimeout(MVL.mixTimer);MV.id=null;if($('mapView'))$('mapView').textContent='';G.still=false;
