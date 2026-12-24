@@ -70,13 +70,19 @@ const poster=(id,art,css)=>`<section class="p" id="${id}"><svg viewBox="0 0 1080
 const drift='M-60 734H168a29 29 0 0 0 4 -58a44 44 0 0 0 -74 -30a64 64 0 0 0 -118 -8H-60Z';
 // cut-paper stars, shadowed like every other sheet
 const spark=(x,y,r)=>{const q=r*.2;return S(`<path d="M${x} ${y-r}Q${x+q} ${y-q} ${x+r*.72} ${y}Q${x+q} ${y+q} ${x} ${y+r}Q${x-q} ${y+q} ${x-r*.72} ${y}Q${x-q} ${y-q} ${x} ${y-r}Z" fill="${C.light}"/>`,'ss')};
-const five=(x,y,r,t)=>{let p='';for(let i=0;i<10;i++){const a=(i*36+t)*Math.PI/180,d=i%2?r*.47:r;p+=(i?'L':'M')+(x+d*Math.sin(a)).toFixed(1)+' '+(y-d*Math.cos(a)).toFixed(1)}return S(`<path d="${p}Z" fill="${C.light}" stroke="${C.light}" stroke-width="3" stroke-linejoin="round"/>`,'ss')};
+const five=(x,y,r,t,f=C.light)=>{let p='';for(let i=0;i<10;i++){const a=(i*36+t)*Math.PI/180,d=i%2?r*.47:r;p+=(i?'L':'M')+(x+d*Math.sin(a)).toFixed(1)+' '+(y-d*Math.cos(a)).toFixed(1)}return S(`<path d="${p}Z" fill="${f}" stroke="${f}" stroke-width="3" stroke-linejoin="round"/>`,'ss')};
+const thread=(x,y)=>`<path d="M${x} -10V${y}" stroke="${C.light}" stroke-opacity=".55" stroke-width="2.5"/>`;
+const bauble=(x,y,r)=>thread(x,y-r)+S(`<rect x="${x-7}" y="${y-r-8}" width="14" height="12" rx="3" fill="${C.light}"/>`,'ss')+S(`<circle cx="${x}" cy="${y}" r="${r}" fill="${RED.r}"/>`,'ss');
+const redSet=v=>{const top=hang(224,106,17)+hang(856,106,17),low=hang(112,262,24)+hang(968,262,24);
+ return v==='1'?top+thread(112,240)+five(112,262,28,0,RED.r)+thread(968,240)+five(968,262,28,0,RED.r)
+ :v==='2'?top+bauble(112,270,27)+bauble(968,270,27)
+ :v==='3'?top+low+bauble(44,424,18)+bauble(1036,424,18):top+low};
 const hang=(x,y,r)=>`<path d="M${x} -10V${y-r+4}" stroke="${C.light}" stroke-opacity=".55" stroke-width="2.5"/>`+five(x,y,r,0);
 const hs=(x,y,r)=>`<path d="M${x} -10V${y-r+4}" stroke="${C.light}" stroke-opacity=".55" stroke-width="2.5"/>`+spark(x,y,r);
 const starSet=v=>v==='d'?[[62,398,14],[134,262,26],[296,118,16],[784,118,16],[946,262,26],[1018,398,14]].map(p=>hang(...p)).join('')
  :v==='e'?hang(134,262,26)+hs(62,400,19)+hs(276,112,21)+hs(946,262,32)+hang(1018,400,13)+hang(804,112,16)
  :v==='f'?hang(68,372,13)+hang(146,250,27)+hang(304,104,15)+hang(788,142,22)+hang(936,304,17)+hang(1020,178,13)
- :v==='b'?hang(112,262,24)+hang(224,106,17)+hang(856,106,17)+hang(968,262,24)
+ :v==='b'?redSet(new URLSearchParams(location.search).get('red'))
  :v==='c'?five(128,226,24,-12)+five(206,150,11,10)+five(948,166,17,14)+five(1030,430,12,-8)+five(76,508,11,8)
  :spark(122,232,34)+spark(176,170,15)+spark(948,150,22)+spark(1020,420,26)+spark(1026,506,12)+spark(84,520,17);
 const c=(k)=>{let s='';const lv=3;
