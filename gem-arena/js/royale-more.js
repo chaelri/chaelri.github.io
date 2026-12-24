@@ -151,12 +151,12 @@ function fwWild(kit,mats){
   FX.jars=FW_JARS.map(([x,z])=>{at(x,0,z,0,x,0,()=>{add('barkD',C(1.02,.88,.62,9),0,.31,0);add('woodL',C(.8,.8,.06,9),0,.65,0,0,0,0,1,false);for(let i=0;i<4;i++)add('barkD',B(.34,.26,.7),Math.sin(i*1.6)*1,.1,Math.cos(i*1.6)*1,.2,i*1.6,0);ring('jarB',.74,.09,0,.75,0,PI/2,0,0,12);ring('gold',.55,.08,0,2.12,0,PI/2,0,0,12);ring('clothR',.62,.06,0,2,0,PI/2,0,0,12)});wall(x,z,1.7,1.7,{round:.9});flat(x,z,1,1);
     const lid=loose(()=>{add('woodL',C(.5,.6,.3,10),0,.12,0);add('wood',C(.2,.26,.2,7),0,.36,0)}),g=new THREE.Mesh(shape,glass);g.position.set(x,.68,z);g.renderOrder=3;BRM.parts.push(g);lid.position.set(x,2.16,z);lid.rotation.order='YXZ';return{x,z,cd:0,t:9,fill:1,lid,g}});
   const n=FX.jars.length*12+90,im=(geo,mat)=>{const m=new THREE.InstancedMesh(geo,mat,n);m.frustumCulled=false;m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);m.count=0;BRM.parts.push(m);return m};
-  FX.halo=im(new THREE.IcosahedronGeometry(.3,1),bwGlow(0xd6ff5c,.34));FX.fly=im(new THREE.OctahedronGeometry(.15),new THREE.MeshBasicMaterial({color:0xfffbc0,toneMapped:false}));FX.fly.instanceMatrix=FX.halo.instanceMatrix;FX.fly.renderOrder=5;FX.halo.renderOrder=4}
+  FX.halo=im(new THREE.IcosahedronGeometry(.3,1),bwGlow(0xffe45e,.34));FX.fly=im(new THREE.OctahedronGeometry(.15),new THREE.MeshBasicMaterial({color:0xfff280,toneMapped:false}));FX.fly.instanceMatrix=FX.halo.instanceMatrix;FX.fly.renderOrder=5;FX.halo.renderOrder=4}
 
 /* ---- the jar: whoever stands by it lets them out ---- */
 function fwOpen(i,u,ids){
-  const j=FX.jars[i];if(!j)return;Object.assign(j,{cd:20,t:0,fill:0});if(brNear(j.x,j.z)){sfx('magic');sfx('hop');ringFx(j.x,j.z,0xd6ff5c,.6,3,.5,.9)}
-  for(const[n,id]of ids.entries()){const e=bwGet(id);if(!e)continue;FX.go=FX.go.filter(q=>q.e!==e);FX.go.push({e,t:-.12*n,x:j.x,z:j.z,s:n*1.7});if(e===P){sfx('spark');popNum(P.x,3,P.z,'spotted!','say','#e4ff8a')}}}
+  const j=FX.jars[i];if(!j)return;Object.assign(j,{cd:20,t:0,fill:0});if(brNear(j.x,j.z)){sfx('magic');sfx('hop');ringFx(j.x,j.z,0xffe45e,.6,3,.5,.9);if(u===P&&ids.length)popNum(j.x,3.1,j.z,'foes revealed!','say','#ffe45e')}
+  for(const[n,id]of ids.entries()){const e=bwGet(id);if(!e)continue;FX.go=FX.go.filter(q=>q.e!==e);FX.go.push({e,t:-.12*n,x:j.x,z:j.z,s:n*1.7});if(e===P){sfx('spark');popNum(P.x,3,P.z,'spotted!','say','#ffe45e')}}}
 function fwJars(dt){
   const m=FX.halo;let n=0;const put=(x,y,z,s)=>{if(n<m.instanceMatrix.count)bwPut(m,n++,x,y,z,0,G.time*3+n,0,s)},t=G.time;
   for(const[i,j]of FX.jars.entries()){j.cd=Math.max(0,j.cd-dt);j.t+=dt;j.fill=j.cd>3?0:clamp((3-j.cd)/2.6);
@@ -175,10 +175,10 @@ function fwJars(dt){
 
 function fwWildTick(dt){BR_MAP.danger=[];rides(FW_STAG,dt);fwJars(dt)}
 function fwWildReset(){FX.stags.forEach(rideHome);FX.go.length=0;for(const j of FX.jars)Object.assign(j,{cd:0,t:9,fill:1})}
-const fwToys=()=>FX.list||(FX.list=[...FX.stags.map(s=>({x:s.hx,z:s.hz,y:4.2,name:'wild stag: hop on',get on(){return!s.u&&!(s.wait>0)}})),...FX.jars.map(j=>({x:j.x,z:j.z,y:3,name:'firefly jar',get on(){return!(j.cd>0)}})),...FW.pads.map(p=>({x:p.x,z:p.z,y:2.3,name:'bounce mushroom',on:true}))]);
+const fwToys=()=>FX.list||(FX.list=[...FX.stags.map(s=>({x:s.hx,z:s.hz,y:4.2,name:'wild stag: hop on',get on(){return!s.u&&!(s.wait>0)}})),...FX.jars.map(j=>({x:j.x,z:j.z,y:3,name:'firefly jar: reveals foes',get on(){return!(j.cd>0)}})),...FW.pads.map(p=>({x:p.x,z:p.z,y:2.3,name:'bounce mushroom',on:true}))]);
 function fwMark(c){
   for(const s of FX.stags)if(!s.u&&!(s.wait>0)){c.beginPath();c.moveTo(s.hx-3,s.hz-3);c.lineTo(s.hx+2.6,s.hz-.6);c.lineTo(s.hx-.6,s.hz+2.6);c.closePath();mrOut(c,'#ffb56b')}
-  for(const j of FX.jars)if(!(j.cd>0)){c.beginPath();c.arc(j.x,j.z,2.1,0,7);mrOut(c,'#d6ff5c')}
+  for(const j of FX.jars)if(!(j.cd>0)){c.beginPath();c.arc(j.x,j.z,2.1,0,7);mrOut(c,'#ffe45e')}
   for(const q of FX.go)if(q.t>1&&q.e!==P){c.beginPath();c.arc(q.e.x,q.e.z,2.3+.5*Math.sin(G.time*8),0,7);mrOut(c,'#ff6a5c')}}
 function fwHear(m){if(bwHear(FX,m))return;const[k,...a]=m;if(k==='r')rideOn(FW_STAG,a[0],bwGet(a[1]),a[2]);if(k==='q')rideOff(FW_STAG,a[0],false);if(k==='y')fwOpen(a[0],bwGet(a[1]),a[2])}
 function fwWant(u,x,z){const s=rideWant(FW_STAG,u,x,z);if(s)return s;return u.foe?null:mrNear(u,FX.jars,9)}
