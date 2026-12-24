@@ -115,22 +115,22 @@ function crShort(u,x,z){
 /* ================= the hollow wood ================= */
 const FW_STAGS=[[-22,16,2.5],[10,-28,-.6],[21,25,-1.7]],FW_JARS=[[-20,-6.5],[25,-12],[-2,31]],FW_LIT=7.5;
 const FX={stags:[],jars:[],go:[],list:null,fly:null,halo:null};
-const FW_STAG={l:FX.stags,say:'r',bye:'q',T:5,v0:5,max:13.5,acc:15,turn:3.7,seat:.98,
+const FW_STAG={l:FX.stags,say:'r',bye:'q',ctrl:true,T:30,v0:4,max:14.5,acc:28,turn:7.5,seat:.98,
   on(s,u){sfx('hop');sfx('trot');bwBurst(u.x,.3,u.z,7,.36,0xc9b489,2.8,1.2,.6)},
   off(s){sfx('whump');bwBurst(s.x,.9,s.z,12,.55,0xbfe3b0,3.8,2,.8)},
-  /* antlers: up and over */
-  hit(e,s,o){if(!bwHit(e,18,s.x-Math.sin(s.a),s.z-Math.cos(s.a),0,o))return false;if(e===P?P.alive:e.state!=='dead')bwToss(e,s.a+(toyTurn(s.a,Math.atan2(e.x-s.x,e.z-s.z))>0?.45:-.45),5.5,2.4,.7);return true},
+  /* antlers: 50 impact damage, up and over */
+  hit(e,s,o){if(!bwHit(e,50,s.x-Math.sin(s.a),s.z-Math.cos(s.a),0,o))return false;if(brNear(e.x,e.z)){bwBurst(e.x,1.1,e.z,10,.5,0xffd36a,4.2,2,.7);ringFx(e.x,e.z,0xffb85c,.6,2.8,.4,.8)}if(e===P?P.alive:e.state!=='dead')bwToss(e,s.a+(toyTurn(s.a,Math.atan2(e.x-s.x,e.z-s.z))>0?.45:-.45),5.5,2.4,.7);return true},
   /* water ahead and a bank behind it: jump */
   look(s,u,dt){
     if(s.leap>0){s.leap-=dt;return}const S=Math.sin(s.a),C=Math.cos(s.a);if(fwDeep(u.x+S*1.3,u.z+C*1.3)>.45)return;
     for(let q=2;q<10.5;q+=.4){const X=u.x+S*q,Z=u.z+C*q;if(brInWall(X,Z,.7)||Math.max(Math.abs(X),Math.abs(Z))>37.5)return;if(fwDeep(X,Z)>.9){s.v=Math.max(s.v,10);s.leap=q/s.v;return}}},
   step(s,u,dt,near){
-    const over=fwDeep(u.x,u.z)<.35||fwDeep(u.x+Math.sin(s.a)*1.5,u.z+Math.cos(s.a)*1.5)<.35;s.up=mrStep(s.up||0,over&&s.v>6?1:0,dt*8);const p0=s.ph||0;s.ph=p0+dt*(s.v*.9+2);
-    if(near&&s.up<.3&&Math.floor(p0/Math.PI)!==Math.floor(s.ph/Math.PI)){sfx('trot');for(let i=0;i<2;i++)bwPuff(s.x-Math.sin(s.a)*.9+rnd(-.4,.4),.2,s.z-Math.cos(s.a)*.9+rnd(-.4,.4),rnd(.24,.4),0xc9b489,-Math.sin(s.a)*2,1.1,-Math.cos(s.a)*2,.55)}
-    return .24*Math.abs(Math.sin(s.ph))*(1-s.up)+s.up*1.55},
+    const over=fwDeep(u.x,u.z)<.35||fwDeep(u.x+Math.sin(s.a)*1.5,u.z+Math.cos(s.a)*1.5)<.35;s.up=mrStep(s.up||0,over&&s.v>6?1:0,dt*8);const p0=s.ph||0;s.ph=p0+dt*(s.v*.9+(s.v>.8?2:0));
+    if(near&&s.v>1.5&&s.up<.3&&Math.floor(p0/Math.PI)!==Math.floor(s.ph/Math.PI)){sfx('trot');for(let i=0;i<2;i++)bwPuff(s.x-Math.sin(s.a)*.9+rnd(-.4,.4),.2,s.z-Math.cos(s.a)*.9+rnd(-.4,.4),rnd(.24,.4),0xc9b489,-Math.sin(s.a)*2,1.1,-Math.cos(s.a)*2,.55)}
+    return Math.min(1,s.v/5)*.24*Math.abs(Math.sin(s.ph))*(1-s.up)+s.up*1.55},
   /* legs, neck and body, standing or running */
   idle(s,dt){
-    const run=s.u?1:0,t=G.time+s.hx,up=run*(s.up||0),ph=s.ph||0;s.run=mrStep(s.run||0,run,dt*10);const r=s.run,g=.9*clamp(Math.sin(t*.42)*3-1.2)*(1-r),nib=g*.07*Math.sin(t*7);
+    const run=s.u&&s.v>.8?1:0,t=G.time+s.hx,up=run*(s.up||0),ph=s.ph||0;s.run=mrStep(s.run||0,run,dt*10);const r=s.run,g=.9*clamp(Math.sin(t*.42)*3-1.2)*(1-r),nib=g*.07*Math.sin(t*7);
     s.neck.rotation.x=g*1.5+nib+r*(.16+.12*Math.sin(ph*1+.7))+up*.12;s.neck.rotation.y=(1-r)*(1-g)*.28*Math.sin(t*.9);
     s.legF.rotation.x=r*(1-up)*.85*Math.sin(ph)-up*1.05;s.legB.rotation.x=r*(1-up)*.85*Math.sin(ph+2.5)+up*.95;s.pitch=r*(1-up)*.08*Math.sin(ph+.8)-up*.1}};
 
