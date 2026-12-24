@@ -928,9 +928,10 @@ body[data-scr=dlg] #snd{display:none} /* skip sits where the sound button is */
 }
 /* hero step: the roster is a strip of portrait tiles along the bottom, the way in sits above it */
 #cls[data-step="hero"]{--tile:72px}
+#cls[data-step="hero"] .map-blur::after{content:"";position:absolute;left:0;right:0;bottom:0;height:48%;background:linear-gradient(0deg,rgba(0,0,0,.88),rgba(0,0,0,.64) 32%,rgba(0,0,0,.24) 68%,rgba(0,0,0,0))}
 #cls[data-step="hero"] .cl-panel{left:var(--l);right:var(--r);top:auto;width:auto;pointer-events:none;flex-direction:column;align-items:center;justify-content:flex-end;gap:16px}
 #cls[data-step="hero"] :is(.clc,.clc.few){width:auto;margin:0;display:flex;flex-wrap:nowrap;justify-content:center;gap:8px;pointer-events:auto}
-#cls[data-step="hero"] :is(.clc,.clc.few) .cl:not([hidden]){flex:none;width:var(--tile);height:var(--tile);min-width:0;gap:0;border-radius:8px;background:var(--glass);opacity:1;overflow:hidden}
+#cls[data-step="hero"] :is(.clc,.clc.few) .cl:not([hidden]){flex:none;width:var(--tile);height:var(--tile);min-width:0;gap:0;border-radius:8px;background:rgba(255,248,236,.14);opacity:1;overflow:hidden}
 #cls[data-step="hero"] .clc .cl:not([hidden]):is(:hover,.on){transform:translateY(-4px)}
 #cls[data-step="hero"] .clc .cl.on:not([hidden]){background:#f5c76b}
 #cls[data-step="hero"] .clc .cl i{display:block;width:100%;height:100%}
@@ -940,6 +941,7 @@ body[data-scr=dlg] #snd{display:none} /* skip sits where the sound button is */
 #cls[data-step="hero"] .clc .cl b{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #cls[data-step="hero"] #clHeroF{order:-1;width:auto;pointer-events:auto}
 #cls[data-step="hero"] #clNext{width:232px}
+#cls[data-step="hero"] #prGo{background:rgba(255,248,236,.14)}
 #cls[data-step="hero"] .cl-spot{bottom:calc(var(--b) + var(--tile) + 16px)}
 @container stage (max-height:540px){
   #cls[data-step="hero"]{--tile:56px}
