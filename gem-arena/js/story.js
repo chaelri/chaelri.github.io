@@ -221,39 +221,18 @@ const PICK_HEROES=[['bram',hero6],['sword',hero],['koa',hero8],['sable',hero7],[
 const PICK_SHORTCUTS=PICK_HEROES.map(q=>q[0]);
 const pickButtons=[...document.querySelectorAll('#cls .cl')];
 const pickerLine=$('cls').querySelector('.clc');
-/* the one place you choose a hero: all five stand in the arena, the match settings are one tap away */
-let pickDais=null;
-function ensurePickDais(){
-  if(pickDais)return pickDais;
-  const g=new THREE.Group(),st=new THREE.MeshStandardMaterial({color:0x6e594c,roughness:.75,flatShading:true}),
-    cr=new THREE.MeshStandardMaterial({color:0xe9dfc9,roughness:.7,flatShading:true}),
-    gd=new THREE.MeshStandardMaterial({color:0xf5c76b,roughness:.45,metalness:.2,emissive:0xf5c76b,emissiveIntensity:.14,flatShading:true}),
-    gm=new THREE.MeshStandardMaterial({color:0x7be0f5,roughness:.35,emissive:0x5fd8f5,emissiveIntensity:.45,flatShading:true});
-  const base=new THREE.Mesh(new THREE.CylinderGeometry(2.6,2.95,.34,8),st);base.position.y=-.18;
-  const top=new THREE.Mesh(new THREE.CylinderGeometry(1.95,2.1,.16,8),cr);top.position.y=.04;
-  const rim=new THREE.Mesh(new THREE.RingGeometry(1.55,1.8,8),new THREE.MeshBasicMaterial({color:0xf5c76b,side:THREE.DoubleSide}));
-  rim.rotation.x=-Math.PI/2;rim.position.y=.13;
-  g.add(base,top,rim);
-  g.userData.gems=[];
-  for(const[x,z]of[[-2.5,-1.5],[2.5,-1.5],[-2.8,1.1],[2.8,1.1]]){
-    const col=new THREE.Mesh(new THREE.CylinderGeometry(.22,.32,1.6,6),st);col.position.set(x,.6,z);
-    const cap=new THREE.Mesh(new THREE.CylinderGeometry(.28,.28,.12,6),gd);cap.position.set(x,1.45,z);
-    const dia=new THREE.Mesh(new THREE.OctahedronGeometry(.26,0),gm);dia.position.set(x,1.95,z);
-    g.add(col,cap,dia);g.userData.gems.push(dia);
-  }
-  scene.add(g);pickDais=g;return g;
-}
+/* the one place you choose a hero: they stand in a stadium of their own (js/stadium.js), then the map viewer (js/royale.js) */
 function setPickStep(step){
   $('cls').dataset.step=step;
   $('clsTitle').innerHTML=step==='map'?'choose your <b>map</b>':'choose your <b>hero</b>';
-  if(pickDais)pickDais.visible=step==='hero'&&!!G.pick;
+  G.still=step==='map'; /* the map viewer covers everything: nothing behind it needs drawing */
 }
 function openPick(){
   battleWarden.show(false);setGear(null);
   for(const[c,h]of PICK_HEROES)h.setPalette(skinOf(c));
   setWeapon('sword');setScout(false);
   G.pick=true;G.pk=0;G.clsHot=false;G.clsDragYaw=0;G.solPreview=0;G.veyaPreview=0;G.rookPreview=0;G.kitPreview=0;G.kaelIntro=SV.s.sel.char==='sword'?2.2:0;
-  G.clsArm=performance.now()+450;
+  G.clsArm=performance.now()+450;pickArena(true);
   setPickStep('hero');
   pickRole('all');markCls(SV.s.sel.char);
   $('clsTitle').focus({preventScroll:true});
@@ -269,6 +248,7 @@ $('clBack').onclick=()=>{
 };
 function markCls(c){
   if(G.cls!==c){G.solPreview=0;G.veyaPreview=0;G.rookPreview=0;G.kitPreview=0;G.kaelIntro=0;G.clsDragYaw=0}
+  if(G.cls!==c)stadHero(c);
   G.cls=c;
   for(const button of pickButtons){
     const active=button.dataset.c===c;
@@ -281,13 +261,13 @@ function markCls(c){
       $('clBlurb').textContent=button.dataset.blurb||'';
     }
   }
-  for(const[code,h]of PICK_HEROES)setHeroOutline(h,code===c?OL_GOLD:OL_BLACK);
+  for(const[code,h]of PICK_HEROES)setHeroOutline(h,OL_BLACK);
 }
-{let drag=false,lx=0;
-  $('cls').addEventListener('pointerdown',e=>{if(e.target.closest('.cl-panel,.back'))return;drag=true;lx=e.clientX;$('cls').setPointerCapture(e.pointerId)});
-  $('cls').addEventListener('pointermove',e=>{if(!drag)return;G.clsDragYaw=(G.clsDragYaw||0)+(e.clientX-lx)*.012;lx=e.clientX});
-  const end=()=>{drag=false};
-  $('cls').addEventListener('pointerup',end);$('cls').addEventListener('pointercancel',end);
+{let drag=false,lx=0,x0=0;const onMap=()=>$('cls').dataset.step==='map'; /* turn the hero, or swipe the map viewer. Stage coordinates: a phone held upright shows the game sideways */
+  $('cls').addEventListener('pointerdown',e=>{if(e.target.closest('button,#clF,.sqRow,.clc,#duoF')||!G.pick)return;drag=true;lx=x0=toStage(e).x;$('cls').setPointerCapture(e.pointerId)});
+  $('cls').addEventListener('pointermove',e=>{if(!drag)return;const x=toStage(e).x;if(!onMap())G.clsDragYaw=(G.clsDragYaw||0)+(x-lx)*.012;lx=x});
+  const end=()=>{if(drag&&onMap()&&Math.abs(lx-x0)>44)brMapStep(lx<x0?1:-1);drag=false};
+  $('cls').addEventListener('pointerup',end);$('cls').addEventListener('pointercancel',()=>{drag=false});
 }
 function pickClass(c){
   if(!G.pick)return;
@@ -306,7 +286,8 @@ function pickKey(e){
     G.clsHot=true;
     pickClass(PICK_HEROES[next][0]);
     pickButtons[next].focus({preventScroll:true});
-  }else if((e.code==='Enter'||e.code==='Space')&&!e.target.closest?.('button')){
+  }else if(step==='map'&&(e.code==='ArrowLeft'||e.code==='ArrowRight')){e.preventDefault();brMapStep(e.code==='ArrowLeft'?-1:1)}
+  else if((e.code==='Enter'||e.code==='Space')&&!e.target.closest?.('button')){
     e.preventDefault();
     if(step==='hero')$('clNext').click();
     else if(MP.room)$('duoGo').click();
@@ -331,7 +312,7 @@ for(const button of pickButtons){
   const c=button.dataset.c;
   button.onclick=()=>pickClass(c);
 }
-function pickDistance(){return Math.max(12.8,10.2*VH()/VW())}
+function pickDistance(){return Math.max(13,10.2*VH()/VW())}
 function tickPicker(raw,t){
   tickFx(raw);
   G.pk=Math.min(1,G.pk+raw/.45);
@@ -340,20 +321,17 @@ function tickPicker(raw,t){
   const half=pickDistance()*Math.tan(Math.PI/12)*VW()/VH();
   const rx=Math.cos(YAW),rz=-Math.sin(YAW);
   const mapStep=$('cls').dataset.step==='map';
-  const dais=ensurePickDais();dais.visible=!mapStep;
+  if(mapStep)return;
   for(const [index,[c,h]] of PICK_HEROES.entries()){
     const selected=!mapStep&&G.cls===c,acting=selected&&(G.clsHot||(c==='sword'&&G.kaelIntro>0));
     h.g.visible=selected;
     if(!selected)continue;
     const compact=!portrait&&VW()<=900;
     const slide=portrait?0:-half*(compact?.16:.14);
-    const forward=portrait?1.45:1.65;
-    const yOff=portrait?1.18:0;
+    const forward=1.65;
     const px=P.x+rx*slide+Math.sin(YAW)*forward,pz=P.z+rz*slide+Math.cos(YAW)*forward;
-    h.g.position.set(px,yOff+.12,pz);
-    dais.position.set(px,yOff,pz);dais.rotation.y=YAW;
-    for(const dg of dais.userData.gems){dg.position.y=1.95+Math.sin(t*2)*0.12;dg.rotation.y=t*0.9}
-    h.g.scale.setScalar((.88+.12*PKE())*(portrait?1.06:compact?1:1.18));
+    h.g.position.set(px,.44,pz);stadTick(raw,t,px,pz);
+    h.g.scale.setScalar((.88+.12*PKE())*(1-.14*Math.pow(clamp(STAD.hop*4-3),2))*1.06);
     const baseAngle=c==='bow'?(acting?-Math.PI/2:0):0;
     h.g.rotation.y=angLerp(h.g.rotation.y,YAW+baseAngle+(G.clsDragYaw||0)+Math.sin(t*1.1)*.12,1-Math.exp(-10*raw));
     h.update(raw);

@@ -4,12 +4,12 @@
 //   - App shell (index.html, gem-chibi.js, manifest, icons): network first, no-store,
 //     but give up after NET_TIMEOUT_MS and serve the cached copy.
 //   - three.js + addons (jsdelivr) and Google Fonts: cache first, refreshed in the background.
-//   - Sound effects: cache first, never revalidated (bump SFX_CACHE if they change).
+//   - Sound effects and map pictures: cache first, never revalidated (bump SFX_CACHE, or the picture's ?v=, if they change).
 
 // One fixed shell cache. (A Date.now() name made a new cache every time the browser restarted the worker,
 // and caches.match() then served the OLDEST copy on a slow network - a stale, crashing build.)
 // Bump SW_VERSION on any change to this file; network-first keeps the shell itself fresh.
-const SW_VERSION = 94;
+const SW_VERSION = 95;
 const SHELL_CACHE = "gem-arena-shell";
 const CDN_CACHE = "gem-arena-cdn-v1";
 const SFX_CACHE = "gem-arena-sfx-v1";
@@ -57,8 +57,9 @@ const CORE_ASSETS = [
   "./js/combat.js?v=40",
   "./js/moves.js?v=7",
   "./js/skills.js?v=24",
-  "./js/game.js?v=28",
-  "./js/story.js?v=45",
+  "./js/game.js?v=29",
+  "./js/stadium.js?v=1",
+  "./js/story.js?v=46",
   "./js/update.js?v=57",
   "./js/team.js?v=28",
   "./js/royale-map.js?v=14",
@@ -82,7 +83,7 @@ const CORE_ASSETS = [
   "./js/royale-anim.js?v=13",
   "./js/royale-power.js?v=4",
   "./js/royale-icons.js?v=1",
-  "./js/royale.js?v=46",
+  "./js/royale.js?v=47",
   "./js/royale-warm.js?v=2",
   "./js/practice.js?v=5",
   "./js/cards.js?v=1",
@@ -90,16 +91,17 @@ const CORE_ASSETS = [
   "./js/route.js?v=28",
   "./js/academy.js?v=7",
   "./js/cutscene.js?v=10",
-  "./js/camera.js?v=21",
-  "./js/title.js?v=4",
+  "./js/camera.js?v=22",
+  "./js/title.js?v=5",
   "./js/sol.js?v=10",
   "./js/veya.js?v=6",
   "./js/rook.js?v=6",
-  "./js/main.js?v=21",
+  "./js/main.js?v=22",
   "./js/kael.js?v=70",
   "./js/wren.js?v=12",
   "./js/sound2.js?v=3",
   "./manifest.json",
+  "../devo/assets/EditorsNote-Italic.ttf", /* the title face */
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./icons/icon-maskable-512.png",
@@ -161,7 +163,7 @@ self.addEventListener("fetch", (event) => {
     if (CDN_HOSTS.has(url.hostname)) event.respondWith(cacheFirst(req, CDN_CACHE, true));
     return;
   }
-  if (url.pathname.includes("/sfx/") || url.pathname.includes("/music/")) { event.respondWith(cacheFirst(req, SFX_CACHE, false)); return; }
+  if (url.pathname.includes("/sfx/") || url.pathname.includes("/music/") || url.pathname.includes("/assets/maps/")) { event.respondWith(cacheFirst(req, SFX_CACHE, false)); return; }
 
   if (req.mode === "navigate") {
     event.respondWith(networkWithTimeout(event, req, "./index.html")

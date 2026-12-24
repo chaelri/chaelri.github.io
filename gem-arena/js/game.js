@@ -82,7 +82,7 @@ function setScr(id){UI.scr=id;if(id)document.body.dataset.scr=id;else delete doc
 /* the pick scene leaves both chibis posed: put the menu hero back */
 function pickCleanup(){
   G.pick=false;G.pk=0;G.going=null;G.goOn=null;PK.onc=null;
-  if(typeof pickDais!=='undefined'&&pickDais)pickDais.visible=false;
+  pickArena(false);
   for(const h of HEROES){h.g.visible=h===hero;setHeroOutline(h,OL_BLACK);h.g.scale.setScalar(1)}
   $('xF').style.display='none';flyA.visible=false;nock2.visible=false;sword.userData.r.rotation.set(Math.PI/2-.5,0,0);
 }

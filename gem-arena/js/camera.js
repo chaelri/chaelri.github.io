@@ -110,8 +110,8 @@ G.eagleZ=(G.eagleZ||0)+(U.eagle-(G.eagleZ||0))*(1-Math.exp(-2*dt)); // eagle eye
   if(!(G.title&&['landing','lobby'].includes(UI.scr))&&[35,36,38,44].includes(camera.fov)){camera.fov=30;camera.updateProjectionMatrix()}
   if(G.title&&G.pick){
     const distance=pickDistance();
-    camera.position.set(P.x+Math.sin(YAW)*distance,3.2,P.z+Math.cos(YAW)*distance);
-    camera.lookAt(P.x,1.06,P.z);
+    const up=VH()>VW();camera.position.set(P.x+Math.sin(YAW)*distance,up?4.2:2.5,P.z+Math.cos(YAW)*distance);
+    camera.lookAt(P.x,up?-.2:1.72,P.z);
     if(camera.fov!==30){camera.fov=30;camera.updateProjectionMatrix()}
   }
   if(G.title&&UI.scr==='landing')titleCamera();

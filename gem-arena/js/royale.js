@@ -309,21 +309,30 @@ const BR_MAP_INFO={
   sands:{name:'sleeping sands',desc:'sunlit desert ruins, shifting gusts, and hidden oasis loot.'},
   fair:{name:'crooked fair',desc:'carnival tents, bounce pads, and tight flanking alleys.'}
 };
-function brMapPrevDraw(){
-  const cv=$('mapPrev');if(!cv)return;const ctx=cv.getContext('2d'),W=cv.width,H=cv.height,ids=Object.keys(BR_MAPS);
-  const paint=(m,x,w)=>{const k=Math.max(w/m.naturalWidth,H/m.naturalHeight),sw=w/k,sh=H/k;ctx.drawImage(m,(m.naturalWidth-sw)/2,(m.naturalHeight-sh)*.42,sw,sh,x,0,w,H)};
-  if(BR.pick==='mix'){ids.forEach((id,i)=>{const m=BR_THUMBS.im[id];if(m&&m.complete&&m.naturalWidth){paint(m,i*(W/ids.length),W/ids.length);if(i){ctx.fillStyle='#1c1315';ctx.fillRect(i*(W/ids.length)-1,0,2,H)}}})}
-  else{const m=BR_THUMBS.im[BR.pick];if(m&&m.complete&&m.naturalWidth)paint(m,0,W)}
-}
+/* the map viewer: one big picture of the place, edge to edge. The next one slides in over it from the side you are heading to; "random" shows a cut of all five */
+const MV={id:null,order:['mix','court','forest','bay','sands','fair']};
+const brMapPic=(id,l)=>`./assets/maps/${id}${l?'-l.webp?v=1':'.webp?v=2'}`;
+/* the small picture is already here: it stands in until the sharp one has been decoded */
+function mvPic(id){const i=new Image();i.alt='';i.draggable=false;i.src=brMapPic(id);const b=new Image();b.src=brMapPic(id,1);b.decode().then(()=>{i.src=b.src}).catch(()=>{});return i}
+function brMapView(id,dir){
+  const v=$('mapView');if(MV.id===id)return;const first=!MV.id;MV.id=id;
+  const l=document.createElement('div');l.className='mvL'+(id==='mix'?' mix':'');
+  if(id==='mix')Object.keys(BR_MAPS).forEach((k,i)=>{const s=document.createElement('span');s.style.setProperty('--i',i);s.append(mvPic(k));l.append(s)});else l.append(mvPic(id));
+  const air=brAir(id,14);if(air)l.append(air);
+  const old=[...v.children];v.append(l);if(first||!old.length)return;
+  const o={duration:460,easing:'cubic-bezier(.3,.9,.25,1)',fill:'both'};
+  for(const q of old)q.animate([{transform:'none'},{transform:`translateX(${-28*dir}%)`}],o);
+  l.animate([{transform:`translateX(${100*dir}%)`},{transform:'none'}],o).finished.then(a=>{a.cancel();for(const q of old)q.remove()}).catch(()=>{});
+  $('mapSay').animate([{opacity:0,transform:`translateX(${28*dir}px)`},{opacity:1,transform:'none'}],{duration:360,delay:80,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'})}
+function brMapStep(d){const L=MV.order,i=L.indexOf(BR.pick);$('brMapRow').querySelector(`[data-map="${L[(i+d+L.length)%L.length]}"]`).click()}
 function royaleRenderSetup(){
   if(!BR_KEYS.includes(G.cls))G.cls='sword';
   if(!BR_TYPES.includes(BR.type))BR.type='solo';
   $('brCount').textContent=BR.type;$('brRiv').setAttribute('aria-label',`match mode: ${BR.type}`);
   const mr=$('brMapRow');if(mr)for(const b of mr.children){const on=b.dataset.map===BR.pick;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}
   const info=BR_MAP_INFO[BR.pick]||BR_MAP_INFO.mix;
-  if($('mapName'))$('mapName').textContent=info.name;
-  if($('mapDesc'))$('mapDesc').textContent=info.desc;
-  brMapPrevDraw();
+  $('mapName').textContent=info.name;$('mapDesc').textContent=info.desc;
+  {const n=MV.order.length,a=MV.order.indexOf(MV.id),b=MV.order.indexOf(BR.pick),k=(b-a+n)%n;if(UI.scr==='modes'&&b>=0)brMapView(BR.pick,k<=n/2?1:-1)}
   if(UI.scr==='modes'&&!BR.on)brMapThumbsInit()}
 /* a map tile is one still picture of the place (taken by tests/steps/tiles.js) and a little of its own weather drifting over it: snow, sand, leaves, paper.
    Nothing turns and nothing fades. The random tile shows a slice of each */
@@ -331,8 +340,10 @@ const BR_THUMBS={im:{},air:{court:['#ffc2d4','#e8f3b0'],forest:['#ffb347','#e88a
 function brMapThumbsInit(){
   const mr=$('brMapRow'),T=BR_THUMBS;if(!mr||T.on)return;T.on=true;const ids=Object.keys(BR_MAPS),tiles=[...mr.querySelectorAll('[data-map]')].map(b=>[b.dataset.map,b.querySelector('.scene')]);
   const paint=(m,c,x,w)=>{const H=c.canvas.height,k=Math.max(w/m.naturalWidth,H/m.naturalHeight),sw=w/k,sh=H/k;c.drawImage(m,(m.naturalWidth-sw)/2,(m.naturalHeight-sh)*.42,sw,sh,x,0,w,H)};
-  for(const[i,id]of ids.entries()){const m=T.im[id]=new Image();m.onload=()=>{for(const[k,s]of tiles){const c=s.querySelector('canvas').getContext('2d'),W=c.canvas.width,w=W/ids.length;if(k===id)paint(m,c,0,W);else if(k==='mix'){paint(m,c,i*w,w);if(i){c.fillStyle='#F6F0E1';c.fillRect(i*w-2,0,4,c.canvas.height)}}};brMapPrevDraw()};m.src=`./assets/maps/${id}.webp?v=2`}
-  for(const[id,s]of tiles){const l=T.air[id];if(!l)continue;const a=document.createElement('span');a.className='air '+id;a.setAttribute('aria-hidden','true');for(let i=0;i<6;i++){const e=document.createElement('i'),t=7+(i*2.3)%4;e.style.cssText=`--y:${8+i*37%78}%;--t:${t}s;--w:${-(i*3.1%t)}s;--c:${l[i%l.length]};--s:${(.8+i%3*.25).toFixed(2)}`;a.append(e)}s.append(a)}}
+  for(const[i,id]of ids.entries()){const m=T.im[id]=new Image();m.onload=()=>{for(const[k,s]of tiles){const c=s.querySelector('canvas').getContext('2d'),W=c.canvas.width,w=W/ids.length;if(k===id)paint(m,c,0,W);else if(k==='mix'){paint(m,c,i*w,w);if(i){c.fillStyle='#F6F0E1';c.fillRect(i*w-2,0,4,c.canvas.height)}}}};m.src=brMapPic(id);new Image().src=brMapPic(id,1)}
+  for(const[id,s]of tiles){const a=brAir(id,6);if(a)s.append(a)}}
+/* the place's own weather, drifting across a picture of it */
+function brAir(id,n){const l=BR_THUMBS.air[id];if(!l)return null;const a=document.createElement('span');a.className='air '+id;a.setAttribute('aria-hidden','true');for(let i=0;i<n;i++){const e=document.createElement('i'),t=7+(i*2.3)%4;e.style.cssText=`--y:${8+i*37%78}%;--t:${t}s;--w:${-(i*3.1%t)}s;--c:${l[i%l.length]};--s:${(.8+i%3*.25).toFixed(2)}`;a.append(e)}return a}
 function startRoyale(){if(washBusy||!G.title)return;audio();landscapeLock();screenWash(()=>{G.mode='royale';SV.s.sel.char=G.cls;persist();startGame()})}
 {
   document.querySelectorAll('[data-face]').forEach(i=>{i.innerHTML=brHead(i.dataset.face)});

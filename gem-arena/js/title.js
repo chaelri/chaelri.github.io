@@ -291,6 +291,7 @@ function resetTitleIntro(){
 
 /* menus happen in the arena. Off again before any mode starts, so each one sets up its own ground */
 function menuArena(on,chest){
+  if(typeof pickArena==='function')pickArena(false); /* out of the hero's stadium before the lights change */
   if(typeof brMapShow!=='function')return;
   if(on&&!BR.on){for(const r of rocks)scene.remove(r.g);rocks.length=0;brMapShow(true);brRoomsReset();BRL.arms.rotation.y=.35;brFrame({x:0,z:0,r:999,nx:0,nz:0,nr:0},[]);P.x=MENU_SPOT.x;P.z=MENU_SPOT.z;camT.set(P.x,0,P.z);for(const {lamp} of TITLE_CHESTS)if(!BR_LAMPS.includes(lamp))BR_LAMPS.push(lamp)}
   else if(!on&&!BR.on)brMapShow(false);
