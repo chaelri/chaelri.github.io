@@ -6,6 +6,40 @@
 const STAD={g:null,on:false,save:null,crowd:null,people:[],acc:[],col:null,want:null,hop:0,gems:[],beam:null};
 const STAD_COL={sword:0xf5508a,bow:0x2fc4e0,support:0xa07cff,veya:0x3fdc97,rook:0xffb02e,bram:0x5b8cff,sable:0x8c6cf0,koa:0x3aa2dc,iris:0x4fe6c4};
 const stadC=v=>new THREE.Color().setHex(v,THREE.LinearSRGBColorSpace);
+/* the crowd: little gem chibis in the heroes' own colours, cut and lit like the heroes (the same gem shader), eyes on you. Three kinds: cheering with a crest, waving with horns, standing in a hat */
+function stadChibi(kind){
+  const body=[],eyes=[],hull=[];let id=0;
+  const bare=q=>{const n=q.index?q.toNonIndexed():q.clone();n.deleteAttribute('uv');n.deleteAttribute('normal');n.deleteAttribute('fid');return n};
+  const fid=q=>{const n=q.attributes.position.count,a=new Float32Array(n);for(let i=0;i<n;i++)a[i]=(id+Math.floor(i/3))%40;id+=n/3;q.setAttribute('fid',new THREE.BufferAttribute(a,1));return q};
+  const part=(l,q,x,y,z,sx=1,sy=sx,sz=sx,rz=0,line=true)=>{q=bare(q);const M=new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),rz),new THREE.Vector3(sx,sy,sz));
+    q.applyMatrix4(M);
+    if(line){const c=q.clone();c.computeBoundingBox();const b=c.boundingBox,m=b.getCenter(new THREE.Vector3()),s=b.getSize(new THREE.Vector3());c.translate(-m.x,-m.y,-m.z);c.scale(1+.09/(s.x||1),1+.09/(s.y||1),1+.09/(s.z||1));c.translate(m.x,m.y,m.z);
+      /* the lathes are not wound one way: face every triangle outward, or the outline shows through */
+      const p=c.attributes.position.array;for(let i=0;i<p.length;i+=9){const ux=p[i+3]-p[i],uy=p[i+4]-p[i+1],uz=p[i+5]-p[i+2],vx=p[i+6]-p[i],vy=p[i+7]-p[i+1],vz=p[i+8]-p[i+2];
+        if((uy*vz-uz*vy)*(p[i]-m.x)+(uz*vx-ux*vz)*(p[i+1]-m.y)+(ux*vy-uy*vx)*(p[i+2]-m.z)<0)for(let k=0;k<3;k++){const t=p[i+3+k];p[i+3+k]=p[i+6+k];p[i+6+k]=t}}
+      hull.push(c)}
+    l.push(fid(q))};
+  const limb=()=>gemGeo([[0,0],[.12,.1],[.15,.55],[.1,.8],[0,.88]],6);
+  part(body,gemGeo([[0,0],[.24,.04],[.34,.24],[.4,.5],[.3,.64],[0,.7]],8),0,.28,0);
+  part(body,gemGeo([[0,0],[.2,.05],[.33,.26],[.3,.48],[.16,.6],[0,.64]],8),0,.98,0,1.2);
+  for(const q of[-1,1]){part(body,limb(),q*.15,.34,0,1.15,-.4,1.15);
+    const up=kind===0||(kind===1&&q>0);part(body,limb(),q*.36,.84,0,1,up?.55:-.55,1,up?-q*.6:q*.4);
+    part(eyes,new THREE.OctahedronGeometry(.08),q*.13,1.31,.38,1,1.35,.7,0,false)}
+  if(kind===0)part(body,new THREE.OctahedronGeometry(.16),0,1.82,0,.8,1.4,.8);
+  else if(kind===1)for(const q of[-1,1])part(body,new THREE.ConeGeometry(.12,.42,5),q*.27,1.74,0,1,1,1,-q*.4);
+  else{part(body,new THREE.CylinderGeometry(.44,.5,.07,8),0,1.62,0);part(body,new THREE.ConeGeometry(.3,.5,6),0,1.88,0)}
+  return{body:mergeGeometries(body,false),eyes:mergeGeometries(eyes,false),hull:mergeGeometries(hull,false)}}
+function stadCrowd(g,rnd1){
+  const pals=Object.keys(STAD_COL).map(k=>PALS[skinOf(k)]).filter(Boolean),kinds=[[],[],[]];
+  for(const p of STAD.people){p.pal=pals[Math.floor(rnd1()*pals.length)];kinds[Math.floor(rnd1()*3)].push(p)}
+  const gm=gemInstMat(.45),ink=new THREE.MeshBasicMaterial({color:stadC(0x1d1230),side:THREE.BackSide});
+  STAD.crowd=kinds.map((list,k)=>{const n=list.length,q=stadChibi(k);
+    const colours=(geo,f)=>{const B=new Float32Array(n*3),E=new Float32Array(n*3);list.forEach((p,i)=>{const[b,e]=f(p),dim=.92-(p.y-1.5)*.08;new THREE.Color(b).multiplyScalar(dim).toArray(B,i*3);new THREE.Color(e).multiplyScalar(dim).toArray(E,i*3)});
+      geo.setAttribute('iB',new THREE.InstancedBufferAttribute(B,3));geo.setAttribute('iE',new THREE.InstancedBufferAttribute(E,3));geo.setAttribute('iF',new THREE.InstancedBufferAttribute(new Float32Array(n),1))};
+    colours(q.body,p=>[p.pal[0],p.pal[1]]);colours(q.eyes,()=>['#33305c','#0b0a18']);
+    const b=new THREE.InstancedMesh(q.body,gm,n),others=[new THREE.InstancedMesh(q.eyes,gm,n),new THREE.InstancedMesh(q.hull,ink,n)];
+    for(const o of others)o.instanceMatrix=b.instanceMatrix;for(const o of[b,...others]){o.frustumCulled=false;g.add(o)}return{mesh:b,list}})}
+
 function stadBuild(){
   const g=STAD.g=new THREE.Group(),PI=Math.PI,OL=.05,fill=[],ink=[],accent=[],glow=[];let sd=41;const rnd1=()=>(sd=sd*16807%2147483647)/2147483647;
   const M=(x,y,z,rx=0,ry=0,rz=0)=>new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),new THREE.Quaternion().setFromEuler(new THREE.Euler(rx,ry,rz,'YXZ')),new THREE.Vector3(1,1,1));
@@ -38,7 +72,7 @@ function stadBuild(){
     if(i%2===0){const bw=1.05,s=new THREE.Shape();s.moveTo(-bw/2,.62);s.lineTo(bw/2,.62);s.lineTo(bw/2,-.36);s.lineTo(0,-.66);s.lineTo(-bw/2,-.36);add(new THREE.ExtrudeGeometry(s,{depth:.05,bevelEnabled:false}),'acc',on(a,R-.05,.86));add(O(.2),0xf6e3b4,on(a,R-.09,.96),false,0)}
     for(let t=0;t<5;t++){const r=R+1.5+t*1.35,h=1.5+t*.78;add(B(len(r+.6),h,1.35),[0x574873,0x4e416a,0x463a61,0x3e3458,0x372e50][t],on(a,r,h/2),false,.1);
       add(B(len(r-.6),.09,.12),0x8b78a6,on(a,r-.66,h+.02),false,0);
-      const seats=Math.max(2,Math.round(len(r)/.92));for(let s=0;s<seats;s++){if(rnd1()<.14)continue;const off=(s+.5)/seats-.5;STAD.people.push({a:a+off*w,r:r+rnd1()*.2,y:h,s:.78+rnd1()*.3,p:rnd1()*6.28,k:.7+rnd1()*.6})}}
+      const seats=Math.max(2,Math.round(len(r)/1.2));for(let s=0;s<seats;s++){if(rnd1()<.14)continue;const off=(s+.5)/seats-.5;STAD.people.push({a:a+off*w,r:r+rnd1()*.2,y:h,s:.62+rnd1()*.14,p:rnd1()*6.28,k:.7+rnd1()*.6})}}
     /* the back rail, with a pennant on every other post */
     const rr=R+8.35;add(B(len(rr),.5,.3),0x6f5d86,on(a,rr,5));if(i%2){add(C(.06,.06,2,5),0xeabf66,on(a,rr,6),true,0);const s=new THREE.Shape();s.moveTo(0,.4);s.lineTo(1.15,.05);s.lineTo(0,-.3);add(new THREE.ExtrudeGeometry(s,{depth:.04,bevelEnabled:false}),i%4===1?'acc':0xf6e3b4,on(a,rr,6.55))}}
 
@@ -74,10 +108,7 @@ function stadBuild(){
     vertexShader:'varying vec3 v;void main(){v=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader:'uniform vec3 a,b,c;varying vec3 v;void main(){float t=clamp(v.y*2.6,0.,1.);gl_FragColor=vec4(t<.4?mix(b,c,t/.4):mix(c,a,(t-.4)/.6),1.);}'});
     const s=new THREE.Mesh(new THREE.SphereGeometry(260,24,16),m);s.renderOrder=-1;s.frustumCulled=false;g.add(s)}
-  /* the crowd: a body gem and a head gem each, in everyone's colours */
-  {const b=raw(new THREE.OctahedronGeometry(.3,0));b.scale(1,1.1,.85);b.translate(0,.3,0);const h=raw(new THREE.IcosahedronGeometry(.2,0));h.translate(0,.74,0);
-    const c=STAD.crowd=new THREE.InstancedMesh(mergeGeometries([b,h],false),new THREE.MeshLambertMaterial({flatShading:true}),STAD.people.length),cs=Object.values(STAD_COL).concat([0xf6e3b4,0xe9789a]);c.frustumCulled=false;
-    STAD.people.forEach((p,i)=>c.setColorAt(i,stadC(cs[Math.floor(rnd1()*cs.length)]).multiplyScalar(.95)));g.add(c)}
+  stadCrowd(g,rnd1);
   STAD.acc=[am,gm,STAD.beam.material];STAD.col=stadC(STAD_COL.sword);STAD.want=STAD.col.clone();g.rotation.y=YAW;g.visible=false;scene.add(g)}
 
 /* in: the rest of the world steps out. out: it is exactly as it was */
@@ -97,5 +128,5 @@ function stadTick(raw,t,x,z){
   const g=STAD.g;if(!STAD.on)return;g.position.set(x,0,z);STAD.hop=Math.max(0,STAD.hop-raw/1.5);
   STAD.col.lerp(STAD.want,1-Math.exp(-7*raw));for(const m of STAD.acc)m.color.copy(STAD.col);STAD.beam.material.opacity=.13+.2*STAD.hop*STAD.hop;
   STAD.gems.forEach((e,i)=>{e.position.y=2.2+Math.sin(t*1.8+i*2)*.1;e.rotation.y=t*.8+i});
-  const c=STAD.crowd,h=STAD.hop;STAD.people.forEach((p,i)=>{const j=Math.abs(Math.sin(t*(2+p.k)+p.p))*.05+Math.abs(Math.sin(t*9*p.k+p.p))*.42*h;
-    stadP.set(Math.sin(p.a)*p.r,p.y+j,-Math.cos(p.a)*p.r);stadQ.setFromAxisAngle(stadUp,-p.a+Math.sin(t*.9+p.p)*.3);stadS.setScalar(p.s);c.setMatrixAt(i,stadM.compose(stadP,stadQ,stadS))});c.instanceMatrix.needsUpdate=true}
+  const h=STAD.hop;for(const{mesh,list}of STAD.crowd){list.forEach((p,i)=>{const j=Math.abs(Math.sin(t*(2+p.k)+p.p))*.07+Math.abs(Math.sin(t*9*p.k+p.p))*.42*h;
+    stadP.set(Math.sin(p.a)*p.r,p.y+j,-Math.cos(p.a)*p.r);stadQ.setFromAxisAngle(stadUp,-p.a+Math.sin(t*.9+p.p)*.3);stadS.setScalar(p.s);mesh.setMatrixAt(i,stadM.compose(stadP,stadQ,stadS))});mesh.instanceMatrix.needsUpdate=true}}

@@ -108,6 +108,7 @@ G.eagleZ=(G.eagleZ||0)+(U.eagle-(G.eagleZ||0))*(1-Math.exp(-2*dt)); // eagle eye
   const D=camDist()*(1-(biOn?(bi.lair?.36:.12):.4)*c),sq=G.mode==='royale'?.5:1,sx2=rnd(-.5,.5)*shake*sq,sy2=rnd(-.5,.5)*shake*sq;
   camera.position.set(camT.x+Math.sin(yaw)*Math.cos(pitch)*D+sx2,Math.sin(pitch)*D+sy2,camT.z+Math.cos(yaw)*Math.cos(pitch)*D);const LK=new THREE.Vector3(camT.x,(G.look?.9:G.title?.4+.6*PKE()-(shortStage()?.7*PKE():0):.8+.2*(1-ease(clamp(G.intro))))+(biOn?1.6:.4)*c,camT.z);starCam(LK,dt);kaelCam(LK,dt);winCam(LK);cutBlend(LK,dt);
   if(!(G.title&&['landing','lobby'].includes(UI.scr))&&[35,36,38,44].includes(camera.fov)){camera.fov=30;camera.updateProjectionMatrix()}
+  if(G.title&&G.pick&&typeof MVL!=='undefined'&&MVL.on){mvCam(dt);return}
   if(G.title&&G.pick){
     const distance=pickDistance();
     const up=VH()>VW();camera.position.set(P.x+Math.sin(YAW)*distance,up?4.2:2.5,P.z+Math.cos(YAW)*distance);

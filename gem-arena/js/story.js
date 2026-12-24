@@ -225,7 +225,8 @@ const pickerLine=$('cls').querySelector('.clc');
 function setPickStep(step){
   $('cls').dataset.step=step;
   $('clsTitle').innerHTML=step==='map'?'choose your <b>map</b>':'choose your <b>hero</b>';
-  G.still=step==='map'; /* the map viewer covers everything: nothing behind it needs drawing */
+  if(step==='map')G.still=true; /* the viewer's picture covers everything until the live map is up (mvLive) */
+  else if(G.pick){mvOff();pickArena(true)}
 }
 function openPick(){
   battleWarden.show(false);setGear(null);
@@ -263,10 +264,10 @@ function markCls(c){
   }
   for(const[code,h]of PICK_HEROES)setHeroOutline(h,OL_BLACK);
 }
-{let drag=false,lx=0,x0=0;const onMap=()=>$('cls').dataset.step==='map'; /* turn the hero, or swipe the map viewer. Stage coordinates: a phone held upright shows the game sideways */
-  $('cls').addEventListener('pointerdown',e=>{if(e.target.closest('button,#clF,.sqRow,.clc,#duoF')||!G.pick)return;drag=true;lx=x0=toStage(e).x;$('cls').setPointerCapture(e.pointerId)});
-  $('cls').addEventListener('pointermove',e=>{if(!drag)return;const x=toStage(e).x;if(!onMap())G.clsDragYaw=(G.clsDragYaw||0)+(x-lx)*.012;lx=x});
-  const end=()=>{if(drag&&onMap()&&Math.abs(lx-x0)>44)brMapStep(lx<x0?1:-1);drag=false};
+{let drag=false,lx=0;const onMap=()=>$('cls').dataset.step==='map'; /* turn the hero, or turn the map. Stage coordinates: a phone held upright shows the game sideways */
+  $('cls').addEventListener('pointerdown',e=>{if(e.target.closest('button,#clF,.sqRow,.clc,#duoF')||!G.pick)return;drag=true;lx=toStage(e).x;$('cls').setPointerCapture(e.pointerId)});
+  $('cls').addEventListener('pointermove',e=>{if(!drag)return;const x=toStage(e).x;if(onMap())MVL.a-=(x-lx)*.006;else G.clsDragYaw=(G.clsDragYaw||0)+(x-lx)*.012;lx=x});
+  const end=()=>{drag=false};
   $('cls').addEventListener('pointerup',end);$('cls').addEventListener('pointercancel',()=>{drag=false});
 }
 function pickClass(c){

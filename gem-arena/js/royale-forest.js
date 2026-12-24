@@ -288,12 +288,12 @@ function fwBuild(){
   /* it all stands on a hill: far below in front, forest up on the cliffs behind */
   {const low=new THREE.Mesh(new THREE.PlaneGeometry(420,420).rotateX(-PI/2).translate(60,-15,60),new THREE.MeshLambertMaterial({color:H(0x2b4a48)}));g.add(low);
     const top=new THREE.Shape();top.moveTo(-160,160);top.lineTo(-R-2.4,160);top.lineTo(-R-2.4,-(-R-2.4));top.lineTo(160,R+2.4);top.lineTo(160,170);top.lineTo(-160,170);
-    for(const[w,d,x,z]of[[300,120,40,-R-62.4],[120,300,-R-62.4,20]]){const m=new THREE.Mesh(new THREE.BoxGeometry(w,18,d),new THREE.MeshLambertMaterial({color:H(0x35594c)}));m.position.set(x,-4.9,z);g.add(m)}
+    for(const[w,d,x,z]of[[300,120,40,-R-62.4],[120,300,-R-62.4,20]]){const m=new THREE.Mesh(new THREE.BoxGeometry(w,18,d),new THREE.MeshLambertMaterial({color:H(0x35594c)}));m.position.set(x,-4.9,z);m.userData.backdrop=1;g.add(m)}
     for(const[x,z,ry]of[[0,R+.6,0],[R+.6,0,PI/2]]){const m=new THREE.Mesh(new THREE.BoxGeometry(84,16,1.6),new THREE.MeshLambertMaterial({color:H(0x3a4656)}));m.position.set(x,-8.5,z);m.rotation.y=ry;g.add(m)}}
 
   /* ---- everything that grows ---- */
   const Kt=ENV.kit,q=new THREE.Quaternion(),one=(grp,geo,mat,list,sh)=>{if(!list.length)return;const m=new THREE.InstancedMesh(geo,mat,list.length);m.castShadow=m.receiveShadow=sh;list.forEach((t,i)=>m.setMatrixAt(i,t));grp.add(m)};
-  const plants=new THREE.Group(),woods=new THREE.Group(),turf=new THREE.Group(),bush=[[],[],[]],pines=[[],[]],TR=(x,y,z,a,sx,sy=sx)=>new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),q.setFromAxisAngle(Y,a).clone(),new THREE.Vector3(sx,sy,sx));
+  const plants=new THREE.Group(),woods=new THREE.Group(),turf=new THREE.Group(),bush=[[],[],[]],pines=[[],[]],TR=(x,y,z,a,sx,sy=sx)=>new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),q.setFromAxisAngle(Y,a).clone(),new THREE.Vector3(sx,sy,sx));woods.userData.backdrop=1;
   const bushes=[0,1,2].map(i=>Kt.seeded(60+i,()=>Kt.blobCluster({n:40,rx:1,ry:.95,rz:1,leaf:.42,top:['#6fae8b','#62a487','#7db486'][i],bot:'#22504c'})));
   let n=0;for(const b of BR_BUSH){const nx=Math.round(b.hw*2/1.2),nz=Math.round(b.hd*2/1.2);for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){const s=.98+.14*Math.sin(n*2.4);bush[n%3].push(TR(b.x+((i+.5)/nx*2-1)*b.hw+.14*Math.sin(n*5.1),.62,b.z+((j+.5)/nz*2-1)*b.hd+.14*Math.sin(n*3.7),n*1.7,s*.95,s*1.15));n++}}
   bushes.forEach((b,i)=>one(plants,b,brPatch(Kt.hedgeMat(),'bush'),bush[i],true));Kt.tileInstances(plants,14);

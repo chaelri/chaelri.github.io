@@ -60,7 +60,7 @@ function brWorld(d){
     geo.setAttribute('color',new THREE.Float32BufferAttribute(cl,3));const mt=new THREE.MeshLambertMaterial({vertexColors:true});mt.userData.land={id:d.id,glsl:d.land};const m=new THREE.Mesh(geo,brPatch(mt,'land'));m.receiveShadow=true;g.add(m)}
   /* it stands on a hill, like the wood: low ground in front, high ground behind, so nothing covers the lens */
   {const low=new THREE.Mesh(new THREE.PlaneGeometry(420,420).rotateX(-PI/2).translate(60,-15,60),new THREE.MeshLambertMaterial({color:bwHex(d.hill[0])}));g.add(low);
-    for(const[w,q,x,z]of[[300,120,40,-R-62.4],[120,300,-R-62.4,20]]){const m=new THREE.Mesh(new THREE.BoxGeometry(w,18,q),new THREE.MeshLambertMaterial({color:bwHex(d.hill[1])}));m.position.set(x,-9+(d.shelf??4),z);g.add(m)}
+    for(const[w,q,x,z]of[[300,120,40,-R-62.4],[120,300,-R-62.4,20]]){const m=new THREE.Mesh(new THREE.BoxGeometry(w,18,q),new THREE.MeshLambertMaterial({color:bwHex(d.hill[1])}));m.position.set(x,-9+(d.shelf??4),z);m.userData.backdrop=1;g.add(m)}
     for(const[x,z,ry]of[[0,R+.6,0],[R+.6,0,PI/2]]){const m=new THREE.Mesh(new THREE.BoxGeometry(84,16,1.6),new THREE.MeshLambertMaterial({color:bwHex(d.hill[2])}));m.position.set(x,-8.5,z);m.rotation.y=ry;g.add(m)}}
 
   /* ---- what grows ---- */
@@ -68,7 +68,7 @@ function brWorld(d){
   const TR=(x,y,z,a,sx,sy=sx)=>new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),q.setFromAxisAngle(Y,a).clone(),new THREE.Vector3(sx,sy,sx)),plants=new THREE.Group(),bush=[[],[],[]];let n=0;
   for(const b of BR_BUSH){const nx=Math.round(b.hw*2/1.2),nz=Math.round(b.hd*2/1.2);for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){const s=.98+.14*Math.sin(n*2.4);bush[n%3].push(TR(b.x+((i+.5)/nx*2-1)*b.hw+.14*Math.sin(n*5.1),.62,b.z+((j+.5)/nz*2-1)*b.hd+.14*Math.sin(n*3.7),n*1.7,s*.95,s*1.15));n++}}
   [0,1,2].forEach(i=>one(plants,Kt.seeded(60+i,()=>Kt.blobCluster({n:40,rx:1,ry:.95,rz:1,leaf:.42,top:d.leaf[0][i],bot:d.leaf[1]})),brPatch(Kt.hedgeMat(),'bush'),bush[i],true));Kt.tileInstances(plants,14);g.add(plants);
-  if(d.pine){const woods=new THREE.Group(),l=[[],[]];Kt.seeded(17,()=>{const rand=Kt.rand,top=R+4.4;let k=0;for(let i=0;i<1200&&k<(PHONE.matches?80:130);i++){const x=(rand()-.5)*170-10,z=(rand()-.5)*170-10,hi=x<-top||z<-top,out=x>R+5||z>R+5;if(!hi&&!out||x>70||z>70||hi&&(x>R||z>R)||d.clear&&d.clear(x,z))continue;const s=(hi?.95:1.1)+rand()*.6;l[k++%2].push(TR(x,hi?(d.shelf??4)-.4:-14.6,z,rand()*6,s,s*(.95+rand()*.3)))}});
+  if(d.pine){const woods=new THREE.Group(),l=[[],[]];woods.userData.backdrop=1;Kt.seeded(17,()=>{const rand=Kt.rand,top=R+4.4;let k=0;for(let i=0;i<1200&&k<(PHONE.matches?80:130);i++){const x=(rand()-.5)*170-10,z=(rand()-.5)*170-10,hi=x<-top||z<-top,out=x>R+5||z>R+5;if(!hi&&!out||x>70||z>70||hi&&(x>R||z>R)||d.clear&&d.clear(x,z))continue;const s=(hi?.95:1.1)+rand()*.6;l[k++%2].push(TR(x,hi?(d.shelf??4)-.4:-14.6,z,rand()*6,s,s*(.95+rand()*.3)))}});
     const pm=brPatch(Kt.foliageMat(),'far');d.pine.forEach((c,i)=>one(woods,bwPine(...c),pm,l[i],false));Kt.tileInstances(woods,24);g.add(woods)}
   if(d.turf){brPatch(ENV.world.children[1].material,'grass');const turf=new THREE.Group(),[cA,cB,cC]=d.turf.map(bwHex);brTurf(turf,Kt.grass,(c,x,z)=>{const n1=clamp(.5+.3*Math.sin(x*.21+Math.sin(z*.13)*2)+.3*Math.sin(z*.26-x*.08)),l=.86+(c.g-.6)*.5;c.copy(cA).lerp(cB,n1).lerp(cC,clamp(Math.sin(x*.17-z*.11)*.6)).multiplyScalar(clamp(l,.75,1.1))},41);Kt.tileInstances(turf,12);g.add(turf)}
   d.live&&d.live(T);g.visible=false;scene.add(g);BRM.g=g}

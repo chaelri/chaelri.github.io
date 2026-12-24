@@ -309,7 +309,8 @@ const BR_MAP_INFO={
   sands:{name:'sleeping sands',desc:'sunlit desert ruins, shifting gusts, and hidden oasis loot.'},
   fair:{name:'crooked fair',desc:'carnival tents, bounce pads, and tight flanking alleys.'}
 };
-/* the map viewer: one big picture of the place, edge to edge. The next one slides in over it from the side you are heading to; "random" shows a cut of all five */
+/* the map viewer: the place itself, in 3D, turning slowly. Its picture slides in from the side you are heading to and covers the moment the map is built,
+   then fades onto the live view, which starts from the same camera. "random" stays a picture: a cut of all five */
 const MV={id:null,order:['mix','court','forest','bay','sands','fair']};
 const brMapPic=(id,l)=>`./assets/maps/${id}${l?'-l.webp?v=1':'.webp?v=2'}`;
 /* the small picture is already here: it stands in until the sharp one has been decoded */
@@ -319,11 +320,42 @@ function brMapView(id,dir){
   const l=document.createElement('div');l.className='mvL'+(id==='mix'?' mix':'');
   if(id==='mix')Object.keys(BR_MAPS).forEach((k,i)=>{const s=document.createElement('span');s.style.setProperty('--i',i);s.append(mvPic(k));l.append(s)});else l.append(mvPic(id));
   const air=brAir(id,14);if(air)l.append(air);
-  const old=[...v.children];v.append(l);if(first||!old.length)return;
+  const old=[...v.children];v.append(l);clearTimeout(MVL.timer);
+  const live=()=>{if(id==='mix'){G.still=true;return}MVL.timer=setTimeout(()=>mvLive(id),60)};
+  if(first||!old.length){MVL.timer=setTimeout(()=>mvLive(id),260);if(id==='mix')G.still=true;return}
   const o={duration:460,easing:'cubic-bezier(.3,.9,.25,1)',fill:'both'};
   for(const q of old)q.animate([{transform:'none'},{transform:`translateX(${-28*dir}%)`}],o);
-  l.animate([{transform:`translateX(${100*dir}%)`},{transform:'none'}],o).finished.then(a=>{a.cancel();for(const q of old)q.remove()}).catch(()=>{});
+  l.animate([{transform:`translateX(${100*dir}%)`},{transform:'none'}],o).finished.then(a=>{a.cancel();for(const q of old)q.remove();if(MV.id===id)live()}).catch(()=>{});
   $('mapSay').animate([{opacity:0,transform:`translateX(${28*dir}px)`},{opacity:1,transform:'none'}],{duration:360,delay:80,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'})}
+/* angle, how far, how high, what height it looks at: tests/steps/tiles.js takes the pictures from these, a little lower */
+const MV_CAM={court:[.5,20,7.6,2.7],forest:[.5,24,9.5,3.6],bay:[.62,27,9.5,4.4],sands:[.62,30,10.5,5],fair:[.04,24.5,8.2,4.2]};
+const MVL={on:false,id:null,a:0,hid:[],box:22,timer:0};
+/* a match only ever looks at the map from one corner, so the cliffs and their woods stand on two sides. Turning all the way round needs the other two: a
+   half-turned copy, only ever shown in here */
+function mvRound(on){
+  for(const k in BR_MAPS){const g=BR_MAPS[k].g;if(g&&g.userData.round)g.userData.round.visible=false}
+  const g=on&&BRM.g;if(!g)return;let r=g.userData.round;
+  if(!r){r=new THREE.Group();r.rotation.y=Math.PI;for(const o of g.children.filter(o=>o.userData.backdrop)){const c=o.clone();if(c.isMesh){c.material=o.material.clone();c.material.color.multiplyScalar(.8)}r.add(c)} /* a shade darker: over there no mountains stand on them, and a pale one melts into the sky */g.add(r);g.userData.round=r}
+  r.visible=true}
+function mvLive(id){
+  if(!G.pick||$('cls').dataset.step!=='map'||MV.id!==id||!MV_CAM[id])return;
+  pickArena(false);
+  if(!MVL.on){MVL.on=true;MVL.box=sun.shadow.camera.right}
+  for(const o of MVL.hid)o.visible=true;brMapShow(true,id);
+  const keep=new Set([BRM.g,camera,sun.target,...Object.values(ENV)]);MVL.hid=scene.children.filter(o=>o.visible&&!o.isLight&&!keep.has(o));for(const o of MVL.hid)o.visible=false;
+  mvRound(true);BRM.curtain.visible=false;BRU.uBrH.value.z=0;BRU.uBrS.value.z=999;BRU.uBrN.value.z=0;for(const v of BRU.uBrB.value)v.set(0,0,0);for(const r of BR_ROOMS){r.fade.value=0;if(r.roof)r.roof.visible=true}
+  const c=sun.shadow.camera;c.left=c.bottom=-34;c.right=c.top=34;c.far=160;c.updateProjectionMatrix();renderer.shadowMap.autoUpdate=true;renderer.shadowMap.needsUpdate=true;
+  MVL.id=id;MVL.a=MV_CAM[id][0];G.still=false;
+  const l=$('mapView').lastElementChild;requestAnimationFrame(()=>requestAnimationFrame(()=>{if(MV.id===id)for(const q of l.querySelectorAll('img'))q.animate([{opacity:1},{opacity:0}],{duration:500,fill:'forwards'})}))}
+/* leaving the viewer: everything the way it was */
+function mvOff(){
+  clearTimeout(MVL.timer);MV.id=null;if($('mapView'))$('mapView').textContent='';G.still=false;
+  if(!MVL.on)return;MVL.on=false;mvRound(false);for(const o of MVL.hid)o.visible=true;MVL.hid=[];if(BRM.curtain)BRM.curtain.visible=true;
+  const c=sun.shadow.camera;c.left=c.bottom=-MVL.box;c.right=c.top=MVL.box;c.updateProjectionMatrix();camera.fov=30;camera.far=300;camera.updateProjectionMatrix();brMapShow(true)}
+function mvCam(dt){
+  const[,d,y,l]=MV_CAM[MVL.id],a=MVL.a+=dt*.11,fov=2*Math.atan(Math.tan(24*Math.PI/180)*Math.min(1,16/9/(VW()/VH())))*180/Math.PI;
+  camT.set(0,0,0);camera.position.set(Math.sin(a)*d,y,Math.cos(a)*d);camera.lookAt(0,l-2.4,0);if(Math.abs(camera.fov-fov)>.01||camera.far!==700){camera.fov=fov;camera.far=700;camera.updateProjectionMatrix()}
+  sun.target.position.set(0,0,0);sun.position.copy(SUN_OFF);BRU.uBrT.value=performance.now()/1000}
 function brMapStep(d){const L=MV.order,i=L.indexOf(BR.pick);$('brMapRow').querySelector(`[data-map="${L[(i+d+L.length)%L.length]}"]`).click()}
 function royaleRenderSetup(){
   if(!BR_KEYS.includes(G.cls))G.cls='sword';
@@ -332,7 +364,7 @@ function royaleRenderSetup(){
   const mr=$('brMapRow');if(mr)for(const b of mr.children){const on=b.dataset.map===BR.pick;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}
   const info=BR_MAP_INFO[BR.pick]||BR_MAP_INFO.mix;
   $('mapName').textContent=info.name;$('mapDesc').textContent=info.desc;
-  {const n=MV.order.length,a=MV.order.indexOf(MV.id),b=MV.order.indexOf(BR.pick),k=(b-a+n)%n;if(UI.scr==='modes'&&b>=0)brMapView(BR.pick,k<=n/2?1:-1)}
+  {const n=MV.order.length,a=MV.order.indexOf(MV.id),b=MV.order.indexOf(BR.pick),k=(b-a+n)%n;if(UI.scr==='modes'&&$('cls').dataset.step==='map'&&b>=0)brMapView(BR.pick,k<=n/2?1:-1)}
   if(UI.scr==='modes'&&!BR.on)brMapThumbsInit()}
 /* a map tile is one still picture of the place (taken by tests/steps/tiles.js) and a little of its own weather drifting over it: snow, sand, leaves, paper.
    Nothing turns and nothing fades. The random tile shows a slice of each */
