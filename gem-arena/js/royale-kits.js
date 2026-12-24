@@ -82,7 +82,7 @@ function brRush(b,a,dt){
     a.pass={t:0,x0:b.x,z0:b.z,x1:clamp(a.lx+Math.sin(q)*2.1,-lim,lim),z1:clamp(a.lz+Math.cos(q)*2.1,-lim,lim),cut:false};if(b.shown){brGhost(b);sfx('roll')}};
   if(a.phase==='flurry'){
     if(!a.hits){if((chase()||a.t>1.6)&&a.acc<=0)pass()}
-    else if(!a.pass&&a.acc<=0){if(a.hits<KPASS)pass();else{a.phase='cross';a.acc=.34;if(b.shown){a.segs.forEach(([p,q],i)=>stabLine(p,q,.14,.4,i*.018));ringFx(a.lx,a.lz,0xffa23c,.4,4,.5,.55);shake=Math.max(shake,.3);sfx('nova')}}}
+    else if(!a.pass&&a.acc<=0){if(a.hits<KPASS&&brUp(f)&&f.hp>1)pass();else{a.phase='cross';a.acc=.34;if(b.shown){a.segs.forEach(([p,q],i)=>stabLine(p,q,.14,.4,i*.018));ringFx(a.lx,a.lz,0xffa23c,.4,4,.5,.55);shake=Math.max(shake,.3);sfx('nova')}}}
     const s=a.pass;if(s){s.t+=dt;const k=Math.min(1,s.t/KDASH),e=ease(k),yaw=Math.atan2(s.x1-s.x0,s.z1-s.z0);b.x=s.x0+(s.x1-s.x0)*e;b.z=s.z0+(s.z1-s.z0)*e;b.face=yaw;
       if(!s.cut&&k>=.5){s.cut=true;const alt=a.hits%2===0;a.pose=alt?SK_T.basic2:SK_T.basic;a.pt=0;a.p0=brRead(b);
         if(b.shown){const p=new THREE.Vector3(s.x0,1.15,s.z0),q=new THREE.Vector3(s.x1,1.15,s.z1);brSlash(b,alt?-.45:.45,alt?1:-1);stabLine(p,q,.05,.5);kStreak(a.lx,a.lz,yaw,6,.4,.4,1.15,alt?0xffd9a0:0xff7a45);a.segs.push([p,q]);sfx('swing')}

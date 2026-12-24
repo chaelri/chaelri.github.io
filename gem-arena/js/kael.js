@@ -219,7 +219,7 @@ function kaelTick(dt,raw){
       if(kAlive(u.tg)){u.lx=u.tg.x;u.lz=u.tg.z;if(u.phase==='flurry'&&u.tg.hp<1)u.tg.hp=1}
       if(u.phase==='flurry'){
         if(!u.hit){if(kChase(u.lx,u.lz,dt,kRad(u.tg))&&u.acc<=0){u.acc=KGAP;kPass(u)}} // run in, then the passes
-        else if(!u.pass&&u.acc<=0){if(u.hit<KPASS){u.acc=KGAP;kPass(u)}else{u.phase='cross';u.acc=.34;kFlare(u)}}
+        else if(!u.pass&&u.acc<=0){if(u.hit<KPASS&&kAlive(u.tg)&&u.tg.hp>1){u.acc=KGAP;kPass(u)}else{u.phase='cross';u.acc=.34;kFlare(u)}}
         kPassTick(u,dt)}
       else if(u.phase==='cross'&&!u.done){u.cw+=dt;const near=kChase(u.lx,u.lz,dt,kRad(u.tg));if(u.acc<=0&&(near||u.cw>.9)){u.done=true;kStartStab(u);setTimeout(kEndFlurry,1150)}}}
     else if(!P.mv&&u.t>.4)KA.ult=null}
