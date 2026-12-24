@@ -25,7 +25,7 @@ const BRI={len:8,view:2.1,glide:3.8,last:0,on:false,skip:false,peerSkip:false,cu
 #brIn small b{color:#f5c76b;font-weight:600}
 @container stage (max-height:540px){#brIn h2{font-size:61px}#brIn p{font-size:16px;margin-top:4px}#brIn div{bottom:calc(var(--sa-b,0px) + 10%)}}
 @container stage (max-width:600px){#brIn h2{font-size:48px;white-space:normal}#brIn p{font-size:16px}}
-body.brIntro :is(#stats,#brMap,#brFeed,#brWarn,#hud,#acts,#roll,#nova,#combo,#brKo,#brPick,#brPlace,#brAuto,#brGear,#brDuel,#brEar,#pz,#snd,#teamSwitch,#joy,#joyHint,#skills,#nums){visibility:hidden!important}`;document.head.append(st);
+body:is(.brIntro,.brBars) :is(#stats,#brMap,#brFeed,#brWarn,#hud,#acts,#roll,#nova,#combo,#brKo,#brPick,#brPlace,#brAuto,#brGear,#brDuel,#brEar,#pz,#snd,#teamSwitch,#joy,#joyHint,#skills,#nums){visibility:hidden!important}`;document.head.append(st);
   const el=BRI.el=document.createElement('div');el.id='brIn';el.innerHTML='<i></i><div><h2></h2><p></p></div><small>tap to skip</small>';$('brPlace').after(el);
   const whisper=()=>{const s=el.children[2],me=(typeof duoName==='string'&&duoName)||'you',it=(typeof duoIt==='function'&&duoIt())||'peer';
     if(!MP.on){s.textContent='tap to skip';return}
