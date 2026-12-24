@@ -171,6 +171,7 @@ function brStructures({near,outN,mats}){
     const dom=(a,b)=>{add('page',B(.5,2.5,1.7),0,1.25,0);add('dark',B(.54,.08,1.4),0,1.25,0,0,0,0,1,false);pip(a,1.87);pip(b,.63)};
     for(const[x,z,ry,nums]of[[12.8,19.4,PI/2,[[1,4],[3,5],[2,6],[0,3]]],[18.8,13.2,0,[[6,1],[5,2],[4,4],[3,6]]]]){at(x,0,z,0,ry,0,()=>{for(let i=0;i<3;i++)at((i-1)*1.35,0,0,0,0,[-.02,-.16,-.42][i],()=>dom(...nums[i]));at(2.15,.25,0,0,.12,-PI/2,()=>dom(...nums[3]))});ry?wall(x,z,1.8,4.2):wall(x,z,4.2,1.8);ry?flat(x,z-3.4,1,1.4):flat(x+3.4,z,1.4,1)}}
 
+  crBuild({at,add,B,C,K,O,I,ring,wall,flat,loose,PI},mats);
   done();
   /* moon gate surfaces */
   const dm=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms:{uBrT:BRU.uBrT},vertexShader:'varying vec2 v;void main(){v=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -212,7 +213,7 @@ function brTickCourt(dt){
   BRL.arms.rotation.y+=.3*dt;const a=BRL.arms.rotation.y;for(const p of BRL.planets){p.w.x=Math.cos(p.o-a)*p.r;p.w.z=Math.sin(p.o-a)*p.r}
   for(const[g,x,y,z]of BRL.spin){g.rotation.x+=x*dt;g.rotation.y+=y*dt;g.rotation.z+=z*dt}
   {const t=G.time*1.15%1,b=Math.exp(-t*7)+.6*Math.exp(-Math.abs(t-.28)*14);BRL.heart.scale.setScalar(1+.14*b);BRL.heart.rotation.y+=dt*.4}
-  if(BR.hold<=0){brChess(dt);if(P.alive&&!BR.over)brGateCross(P,true);for(const b of BR.bots)if(b.state!=='dead'&&!b.net)brGateCross(b,false)}}
+  if(BR.on)crTick(dt);if(BR.hold<=0){brChess(dt);if(P.alive&&!BR.over)brGateCross(P,true);for(const b of BR.bots)if(b.state!=='dead'&&!b.net)brGateCross(b,false)}}
 function brTickRooms(dt,raw){
   BR_MAP.tick(dt,raw);toyTick(dt);
   if(BR.hold<=0){

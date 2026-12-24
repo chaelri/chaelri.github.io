@@ -37,7 +37,7 @@ const BY_LAND=`
     c=mix(c,ic,smoothstep(.10,.0,lk));c*=1.-.24*smoothstep(.55,.12,lk)*smoothstep(-.02,.10,lk);}`;
 
 function byBuild(){
-  BY.balls=BY_BALLS.map(([x,z])=>({hx:x,hz:z,x,z,g:null,on:false,t:0,wait:0,s:1}));BY.sleds=BY_SLEDS.map(([x,z,a])=>({hx:x,hz:z,ha:a,x,z,a,g:null,u:null,t:0,wait:0,s:1,lean:0}));
+  BY.balls=BY_BALLS.map(([x,z])=>({hx:x,hz:z,x,z,g:null,on:false,t:0,wait:0,s:1}));BY.sleds=BY_SLED.l=BY_SLEDS.map(rideNew);
   brWorld({id:'bay',seed:313,rooms:BY_ROOMS,bush:BY_BUSH,paths:BY_PATHS,land:BY_LAND,soil:[0xf4f8fd,0xdde7f3,0xffffff],hill:[0x5d8fae,0xd6e2ee,0x86a6c2],shelf:3,ink:0x3a4358,lamp:[1,.7,.34],pic:'rgba(150,170,200,.62)',
     leaf:[['#a9dccb','#93cfc0','#c4e8da'],'#1f6a68'],pine:[[0x5f9a92,0x24545c,0xe6eef6],[0x528a88,0x1f4a55,0xf1f5fa]],clear:(x,z)=>x<-R_BY&&z>-24&&z<20||z<-R_BY&&x>-24&&x<16,
     draw:(c,a,s)=>{c.save();c.beginPath();c.arc(a(0),a(0),15.2*s,0,7);c.arc(a(0),a(0),6.5*s,0,7,true);c.fillStyle='#8fd3ea';c.fill();c.restore();c.fillStyle='#d8e4f2';c.fillRect(a(-15.4),a(-2.3),30.8*s,4.6*s);c.fillRect(a(-2.3),a(-15.4),4.6*s,30.8*s);c.fillStyle='#e0574f';for(const[x,z]of BY_SLEDS){c.beginPath();c.arc(a(x),a(z),1.5*s,0,7);c.fill()}},
@@ -169,34 +169,18 @@ function byBalls(dt){
     b.g.visible=b.s>.02;b.g.scale.setScalar(Math.max(.01,b.s));b.g.position.set(b.x,1.05*b.s,b.z)}
   BR_MAP.danger=BY.balls.filter(b=>b.on).map(b=>({x:b.x+Math.sin(b.a)*3,z:b.z+Math.cos(b.a)*3,r:2.4}))}
 /* ---- a toboggan: step on and it goes. You lean, it turns; it stops at a wall, when you roll off, or after two and a half seconds ---- */
-const BY_RIDE=2.6;
-function bySled(i,u,a){const s=BY.sleds[i];if(!s||s.u||!u)return;Object.assign(s,{u,t:0,a,v:5,x:u.x,z:u.z,s:1,wait:0,hit:new Set([u])});u.ride=s;u.hopY=.5;if(brNear(u.x,u.z)){sfx('hop');sfx('roll');bwBurst(u.x,.3,u.z,7,.4,0xf4f9ff,3,1.4,.6)}}
-function byOff(i,say){const s=BY.sleds[i],u=s.u;if(!u)return;if(say)bwSay('q',i);u.ride=null;u.hopY=0;u.hopT=G.time+1;s.u=null;s.wait=9;if(brNear(s.x,s.z)){sfx('whump');bwBurst(s.x,.5,s.z,12,.6,0xf4f9ff,4.4,2.4,.8)}}
-function bySleds(dt){
-  for(const[i,s]of BY.sleds.entries()){let y=0,tilt=0;
-    if(s.wait>0){s.wait-=dt;s.s=s.wait>.5?Math.max(0,s.s-dt*3.5):1-s.wait/.5;if(s.s<=0||s.wait<=.5){s.x=s.hx;s.z=s.hz;s.a=s.ha;s.lean=0}if(s.wait<=0)s.s=1}
-    else if(!s.u){if(bwLive())for(const u of bwAll()){if(u.net||u.hop||u.ride||u.pose||G.time<(u.hopT||0)||bwBusy(u)||Math.hypot(u.x-s.x,u.z-s.z)>1.25)continue;const a=Math.hypot(u.vx,u.vz)>1.5?Math.atan2(u.vx,u.vz):s.ha,b=toyClear(u.x,u.z,a,4)?a:s.ha;bySled(i,u,b);bwSay('r',i,bwId(u),+b.toFixed(2));break}}
-    else{const u=s.u,up=u===P?P.alive:u.state!=='dead';s.t+=dt;s.v=Math.min(16,s.v+dt*22);
-      if(!up||u.ride!==s||BR.over)byOff(i,!u.net);
-      else if(!u.net){
-        /* where the rider wants to go: your stick, or the one a rival is after. Rivals look ahead for walls */
-        let w=s.a;if(u===P){if(Math.hypot(P.wx||0,P.wz||0)>.2)w=Math.atan2(P.wx,P.wz)}else{const f=u.foe&&u.foe.cls||u.foe&&u.foe.isMe?u.foe:null;if(f)w=Math.atan2(f.x-u.x,f.z-u.z);for(const o of[0,.45,-.45,.9,-.9,1.4,-1.4])if(toyClear(u.x,u.z,w+o,5)){w+=o;break}}
-        const d=toyTurn(s.a,w),st=clamp(d,-3*dt,3*dt);s.a+=st;s.lean+=(clamp(d,-1,1)*.3-s.lean)*Math.min(1,dt*7);u.vx=Math.sin(s.a)*s.v;u.vz=Math.cos(s.a)*s.v;u.kx=u.kz=0;if(u!==P)u.rollT=0;
-        const X=u.x+Math.sin(s.a)*1.1,Z=u.z+Math.cos(s.a)*1.1,wall=s.t>.12&&(brInWall(X,Z,.3)||Math.max(Math.abs(X),Math.abs(Z))>38.6);
-        if(wall&&u===P)shake=Math.max(shake,.14);if(wall||s.t>BY_RIDE||u===P&&P.roll>0||bwBusy(u))byOff(i,true)}
-      else{const v=Math.hypot(u.vx,u.vz);if(v>3){const d=toyTurn(s.a,Math.atan2(u.vx,u.vz));s.a+=d*Math.min(1,dt*9);s.lean+=(clamp(d*3,-1,1)*.3-s.lean)*Math.min(1,dt*7)}if(s.t>BY_RIDE+1)byOff(i,false)}
-      if(s.u){s.x=u.x;s.z=u.z;y=.08+.07*Math.abs(Math.sin(s.t*17));tilt=-s.lean;u.hopY=.5+y;const near=brNear(s.x,s.z);
-        if(near&&Math.random()<dt*46)bwPuff(s.x-Math.sin(s.a)*1.3+rnd(-.7,.7),.25,s.z-Math.cos(s.a)*1.3+rnd(-.7,.7),rnd(.3,.58),0xf4f9ff,-Math.sin(s.a)*2,1.5,-Math.cos(s.a)*2,.7);
-        const o=u===P?BR.me:u;for(const e of bwAll()){if(s.hit.has(e)||e.hop||e.ride||Math.hypot(e.x-s.x-Math.sin(s.a)*.6,e.z-s.z-Math.cos(s.a)*.6)>1.7)continue;s.hit.add(e);if(brMate(o,e===P?BR.me:e))continue;if(bwHit(e,18,s.x-Math.sin(s.a),s.z-Math.cos(s.a),15,o)){bwSnowed(e,2.6);if(brNear(e.x,e.z)){sfx('slam');if(e===P||u===P)shake=Math.max(shake,.16)}}}
-        BR_MAP.danger.push({x:s.x+Math.sin(s.a)*3.4,z:s.z+Math.cos(s.a)*3.4,r:2.2})}}
-    s.g.visible=s.s>.02;s.g.scale.setScalar(Math.max(.01,s.s));s.g.position.set(s.x,y,s.z);s.g.rotation.set(0,s.a,tilt,'YXZ')}}
+const BY_SLED={l:BY.sleds,say:'r',bye:'q',T:2.6,v0:5,max:16,acc:22,turn:3,seat:.5,
+  on(s,u){sfx('hop');sfx('roll');bwBurst(u.x,.3,u.z,7,.4,0xf4f9ff,3,1.4,.6)},
+  off(s){sfx('whump');bwBurst(s.x,.5,s.z,12,.6,0xf4f9ff,4.4,2.4,.8)},
+  hit(e,s,o){if(!bwHit(e,18,s.x-Math.sin(s.a),s.z-Math.cos(s.a),15,o))return false;bwSnowed(e,2.6);return true},
+  step(s,u,dt,near){if(near&&Math.random()<dt*46)bwPuff(s.x-Math.sin(s.a)*1.3+rnd(-.7,.7),.25,s.z-Math.cos(s.a)*1.3+rnd(-.7,.7),rnd(.3,.58),0xf4f9ff,-Math.sin(s.a)*2,1.5,-Math.cos(s.a)*2,.7);return .08+.07*Math.abs(Math.sin(s.t*17))}};
 /* the light finds you: rivals see you for a moment, even in a bush */
 function byBeam(dt){
   BY.beam=(.6+BY.t*.4)%(Math.PI*2);BY.beamM.rotation.y=-BY.beam;if(!bwLive())return;
   for(const u of bwAll()){const r=Math.hypot(u.x,u.z);if(r<7||r>33||angDiff(Math.atan2(u.z,u.x),BY.beam)>.13)continue;const m=brRoomAt(u.x,u.z);if(m&&!m.open)continue;const k=6.6/r;if(!brClear(u.x*k,u.z*k,u.x,u.z))continue;
     const q=u===P?BR.me:u,hid=brBushAt(u.x,u.z)>=0;if(hid&&!(u.litT>G.time)&&brNear(u.x,u.z)){ringFx(u.x,u.z,0xffd36a,.6,2.8,.5,.9);if(u===P)sfx('spark')}brOpen(q,1.6);u.litT=G.time+1.6}}
 function byTick(dt){
-  const t=bwClock(BY,dt);byBeam(dt);byBalls(dt);bySleds(dt);brJumps(dt);
+  const t=bwClock(BY,dt);byBeam(dt);byBalls(dt);rides(BY_SLED,dt);brJumps(dt);
   BY.flag.rotation.y=-.5+.22*Math.sin(t*1.6);BY.flag.scale.z=1+.5*Math.sin(t*3);
   BY.fire.forEach((m,i)=>{bwPut(m,0,-24.5,.25,-24.5,0,t*(1.5+i),0,[1+.1*Math.sin(t*9+i),1+.18*Math.sin(t*(11+i*3)),1]);m.instanceMatrix.needsUpdate=true});
   const puffs=(m,n,x,y,z,sx,h,s)=>{for(let i=0;i<n;i++){const k=(t*.22+i/n)%1,a=i*2.4;bwPut(m,i,x(i)+Math.cos(a)*sx+k*.8,y(i)+k*h,z(i)+Math.sin(a)*sx,a,t*.3,0,s*Math.sin(Math.PI*Math.min(1,k*1.15+.02)))}m.instanceMatrix.needsUpdate=true};
@@ -206,9 +190,9 @@ const RMF=id=>{const r=BR_ROOMS.find(q=>q.id===id);return r?r.fade.value:0};
 BR_MAPS.bay={id:'bay',name:'the frozen bay',at:'where the ships stopped',ground:true,build:byBuild,tick:byTick,garden:{x:-29,z:-8.6},pests:['penguin','snowman','penguin'],lists:null,g:null,mask:null,water:null,pads:null,danger:null,
   grip:u=>byIce(u.x,u.z)?.11:1,
   toys(){return BY.signs||(BY.signs=BY.sleds.map(s=>({x:s.hx,z:s.hz,y:1.9,name:'toboggan',get on(){return!s.u&&!(s.wait>0)}})))},
-  reset(){bwReset();BY.t=0;for(const b of BY.balls)Object.assign(b,{on:false,wait:0,s:1,x:b.hx,z:b.hz,own:null});for(const s of BY.sleds)Object.assign(s,{u:null,wait:0,s:1,x:s.hx,z:s.hz,a:s.ha,lean:0});BY.signs=null},
+  reset(){bwReset();BY.t=0;for(const b of BY.balls)Object.assign(b,{on:false,wait:0,s:1,x:b.hx,z:b.hz,own:null});BY.sleds.forEach(rideHome);BY.signs=null},
   /* a rival with a snowball between you and it knows what to do */
   short(u,x,z){const f=u.foe;
-    if(!u.ride&&G.time>(u.hopT||0)+3){const D=Math.hypot(x-u.x,z-u.z),far=f&&f.cls?Math.hypot(f.x-u.x,f.z-u.z):0;if(!f&&D>13||far>5&&far<15){const s=BY.sleds.find(s=>!s.u&&!(s.wait>0)&&Math.hypot(s.x-u.x,s.z-u.z)<(f?5:9)&&brWalk(u.x,u.z,s.x,s.z,.5));if(s)return s}}
+    const s=rideWant(BY_SLED,u,x,z);if(s)return s;
     if(!f||f.isBox||!f.cls||G.time-u.foeT>.5||u.hp<u.max*.3)return null;const a=Math.atan2(f.x-u.x,f.z-u.z);return BY.balls.find(b=>{if(b.on||b.wait>0)return false;const d=Math.hypot(b.x-u.x,b.z-u.z);return d<5&&angDiff(Math.atan2(b.x-u.x,b.z-u.z),a)<.4&&Math.hypot(f.x-b.x,f.z-b.z)<13&&brWalk(u.x,u.z,b.x,b.z,.3)})||null},
-  hear(m){if(bwHear(BY,m))return;const[k,...a]=m;if(k==='b')byRoll(a[0],a[1],a[2],a[3],bwGet(a[4]));if(k==='r')bySled(a[0],bwGet(a[1]),a[2]);if(k==='q')byOff(a[0],false)}};
+  hear(m){if(bwHear(BY,m))return;const[k,...a]=m;if(k==='b')byRoll(a[0],a[1],a[2],a[3],bwGet(a[4]));if(k==='r')rideOn(BY_SLED,a[0],bwGet(a[1]),a[2]);if(k==='q')rideOff(BY_SLED,a[0],false)}};

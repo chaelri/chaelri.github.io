@@ -1,8 +1,9 @@
 'use strict';
 /* ================= royale: things a map can do to you, and things you can use =================
-   Shared by the bay, the sands and the fair.
+   Shared by every map.
    - snowed under: somebody hit by snow wears it for a few seconds, walks slower and cannot see (white on your own screen, no aim for a rival)
    - a pose: a hero held or thrown as a whole, down a cannon or through the air
+   - a ride (toboggan, stag): step on and it goes, you lean, it turns, and whoever is in the way is knocked aside
    - puffs: small round clouds of smoke, snow and sand, one mesh for all of them
    - one sign for everything you can use: a gold arrow bouncing over it, gone while it recharges, and its name the first time you walk up to it */
 Object.assign(SND,{bell:[[['impactBell_heavy',.75,1.2],['bong',.4,1.05]]],boom:[[['explosionCrunch',.7,.85],['lowFrequency_explosion',.45,1.2]]],whump:[[['impactSoft_heavy',.7,.75],['cloth',.5,.7]]],hop:[[['cloth',.6,1.3],['impactWood_light',.35,.9]]],magic:[[['maximize',.5,.85],['forceField',.4,1.1]]],gulp:[[['slime',.6,.7],['cloth',.4,.6]]]});
@@ -82,3 +83,30 @@ function toyTick(dt){
 /* the next free angle for something steered: turn towards want, but not into a wall */
 const toyClear=(x,z,a,d)=>{for(let q=1;q<=d;q+=.8)if(brInWall(x+Math.sin(a)*q,z+Math.cos(a)*q,.5))return false;return Math.max(Math.abs(x+Math.sin(a)*d),Math.abs(z+Math.cos(a)*d))<37.5};
 const toyTurn=(a,b)=>((b-a+Math.PI)%6.2832+6.2832)%6.2832-Math.PI;
+
+/* ---- a ride. R.l = where they stand {hx, hz, ha}, R says what kind it is: T seconds, v0 -> max speed (acc), turn, seat height, on(s, u), off(s), hit(e, s, o, u), step(s, u, dt, near) -> how high it bounces.
+   say/bye = the letters it uses to tell the other phone ---- */
+const rideNew=([x,z,a])=>({hx:x,hz:z,ha:a,x,z,a,g:null,u:null,t:0,wait:0,s:1,lean:0,v:0});
+const rideHome=s=>Object.assign(s,{u:null,wait:0,s:1,x:s.hx,z:s.hz,a:s.ha,lean:0,leap:0,up:0});
+function rideOn(R,i,u,a){const s=R.l[i];if(!s||s.u||!u)return;Object.assign(s,{u,t:0,a,v:R.v0,x:u.x,z:u.z,s:1,wait:0,leap:0,up:0,hit:new Set([u])});u.ride=s;u.hopY=R.seat;if(brNear(u.x,u.z))R.on(s,u)}
+function rideOff(R,i,say){const s=R.l[i],u=s.u;if(!u)return;if(say)bwSay(R.bye,i);u.ride=null;u.hopY=0;u.hopT=G.time+1;s.u=null;s.wait=9;if(brNear(s.x,s.z))R.off(s)}
+function rides(R,dt){
+  for(const[i,s]of R.l.entries()){let y=0,tilt=0;
+    if(s.wait>0){s.wait-=dt;s.s=s.wait>.5?Math.max(0,s.s-dt*3.5):1-s.wait/.5;if(s.s<=0||s.wait<=.5){s.x=s.hx;s.z=s.hz;s.a=s.ha;s.lean=0}if(s.wait<=0)s.s=1}
+    else if(!s.u){if(bwLive())for(const u of bwAll()){if(u.net||u.hop||u.ride||u.pose||G.time<(u.hopT||0)||bwBusy(u)||Math.hypot(u.x-s.x,u.z-s.z)>1.25)continue;const a=Math.hypot(u.vx,u.vz)>1.5?Math.atan2(u.vx,u.vz):s.ha,b=toyClear(u.x,u.z,a,4)?a:s.ha;rideOn(R,i,u,b);bwSay(R.say,i,bwId(u),+b.toFixed(2));break}}
+    else{const u=s.u,up=u===P?P.alive:u.state!=='dead';s.t+=dt;s.v=Math.min(R.max,s.v+dt*R.acc);
+      if(!up||u.ride!==s||BR.over)rideOff(R,i,!u.net);
+      else if(!u.net){
+        /* where the rider wants to go: your stick, or the one a rival is after. Rivals look ahead for walls */
+        let w=s.a;if(u===P){if(Math.hypot(P.wx||0,P.wz||0)>.2)w=Math.atan2(P.wx,P.wz)}else{const f=u.foe&&u.foe.cls||u.foe&&u.foe.isMe?u.foe:null;if(f)w=Math.atan2(f.x-u.x,f.z-u.z);for(const o of[0,.45,-.45,.9,-.9,1.4,-1.4])if(toyClear(u.x,u.z,w+o,5)){w+=o;break}}
+        if(s.leap>0)w=s.a;const d=toyTurn(s.a,w),st=clamp(d,-R.turn*dt,R.turn*dt);s.a+=st;s.lean+=(clamp(d,-1,1)*.3-s.lean)*Math.min(1,dt*7);u.vx=Math.sin(s.a)*s.v;u.vz=Math.cos(s.a)*s.v;u.kx=u.kz=0;if(u!==P)u.rollT=0;if(R.look)R.look(s,u,dt);
+        const X=u.x+Math.sin(s.a)*1.1,Z=u.z+Math.cos(s.a)*1.1,wall=s.t>.12&&(brInWall(X,Z,.3)||Math.max(Math.abs(X),Math.abs(Z))>38.6);
+        if(wall&&u===P)shake=Math.max(shake,.14);if(!(s.leap>0)&&(wall||s.t>R.T||u===P&&P.roll>0||bwBusy(u)))rideOff(R,i,true)}
+      else{const v=Math.hypot(u.vx,u.vz);if(v>3){const d=toyTurn(s.a,Math.atan2(u.vx,u.vz));s.a+=d*Math.min(1,dt*9);s.lean+=(clamp(d*3,-1,1)*.3-s.lean)*Math.min(1,dt*7)}if(s.t>R.T+1.6)rideOff(R,i,false)}
+      if(s.u){s.x=u.x;s.z=u.z;tilt=-s.lean;y=R.step(s,u,dt,brNear(s.x,s.z));u.hopY=R.seat+y;
+        const o=u===P?BR.me:u;for(const e of bwAll()){if(s.hit.has(e)||e.hop||e.ride||Math.hypot(e.x-s.x-Math.sin(s.a)*.6,e.z-s.z-Math.cos(s.a)*.6)>1.7)continue;s.hit.add(e);if(brMate(o,e===P?BR.me:e))continue;if(R.hit(e,s,o)&&brNear(e.x,e.z)){sfx('slam');if(e===P||u===P)shake=Math.max(shake,.16)}}
+        BR_MAP.danger.push({x:s.x+Math.sin(s.a)*3.4,z:s.z+Math.cos(s.a)*3.4,r:2.2})}}
+    if(R.idle)R.idle(s,dt);s.g.visible=s.s>.02;s.g.scale.setScalar(Math.max(.01,s.s));s.g.position.set(s.x,y,s.z);s.g.rotation.set(s.pitch||0,s.a,tilt,'YXZ')}}
+/* a rival takes one to cross the map, or to run somebody down */
+function rideWant(R,u,x,z){if(u.ride||G.time<(u.hopT||0)+3)return null;const f=u.foe,D=Math.hypot(x-u.x,z-u.z),far=f&&(f.cls||f.isMe)?Math.hypot(f.x-u.x,f.z-u.z):0;
+  return!f&&D>13||far>5&&far<15?R.l.find(s=>!s.u&&!(s.wait>0)&&Math.hypot(s.x-u.x,s.z-u.z)<(f?5:9)&&brWalk(u.x,u.z,s.x,s.z,.5))||null:null}

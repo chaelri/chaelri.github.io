@@ -280,7 +280,7 @@ function royaleTick(dt,raw){
   brTickRooms(dt,raw);foeRigs(dt);brTickShots(dt);brTickTeles(dt);brTickKits(dt);brTickLoot(dt);brEars(dt);brDuelTick(raw);brCloaks(raw);if(BR.hold<=0&&!BR.won)brTickZone(dt);
   const zoom=BR.won?.62:(BRL.cur?.8:1)*BR_PERK.zoom[BR.gear.visor];BR.zoom+=(zoom-BR.zoom)*(1-Math.exp(-2.2*raw));
   const lead=BR.over?0:.3,k=1-Math.exp(-(P.pose?6:2.2)*raw);let lx=P.vx*lead,lz=P.vz*lead;
-  if(P.pose&&P.hop){const h=P.hop,q=h.t>0?.17/h.len:0,y=(P.hopY||0)*(h.t>0?.72:.3);lx=(h.x-h.x0)*q-Math.sin(YAW)*y;lz=(h.z-h.z0)*q-Math.cos(YAW)*y} /* thrown through the air: keep up, and look up */
+  if(P.pose&&P.hop){const h=P.hop,q=h.t>0?.17/h.len:0,y=(P.hopY||0)*(h.t>0?.72:.3);lx=(h.x-h.x0)*q-Math.sin(YAW)*y;lz=(h.z-h.z0)*q-Math.cos(YAW)*y}else if(P.hop&&P.hop.eye){const b=P.hop.eye,y=(P.hopY||0)*.72;lx=Math.sin(b.a)*b.v*.3-Math.sin(YAW)*y;lz=Math.cos(b.a)*b.v*.3-Math.cos(YAW)*y} /* thrown through the air: keep up, and look up */
   BR.look.x+=(lx-BR.look.x)*k;BR.look.z+=(lz-BR.look.z)*k;
   let f=false;for(const q of BR.feed){q.t-=raw;if(q.t<=0)f=true}if(f){BR.feed=BR.feed.filter(q=>q.t>0);brFeedDraw()}
   sqTick(dt,raw);if(MP.on)duoTick(raw);brFrame(BR.storm,[BR.me,...BR.bots.filter(b=>b.g.visible)].filter(u=>brBushAt(u.x,u.z)>=0));BR.mapT-=raw;if(BR.mapT<=0){BR.mapT=.066;brMapDraw()}}

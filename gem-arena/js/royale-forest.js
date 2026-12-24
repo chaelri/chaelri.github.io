@@ -255,7 +255,7 @@ function fwBuild(){
   into({fill:far,out:outF},()=>{for(const ax of[true,false])cliff(ax,(x,z,i)=>{const h=3.6+1.5*Math.abs(Math.sin(i*1.7)),gap=ax&&Math.abs(x+8)<2.4;add(i%2?'rock':'rockD',I(2,0),x,gap?1.6:h*.42,z,i,i*1.4,0,[.95,gap?1.5:h*.42,.95]);add(i%3?'rockD':'rock',I(2.3,0),x-(ax?1.2:2.2),gap?2:h*.62,z-(ax?2.2:1.2),i,i,0,[1,h*.42,1]);if(!gap&&i%2)add('mossD',I(1.75,1),x-(ax?0:1.2),h*1.16,z-(ax?1.2:0),0,i,0,[1.1,.4,1.1])})});
   for(let t=-R,i=0;t<=R+.1;t+=1.95,i++){for(const[x,z]of[[t,R],[R,t]]){if(z===R&&Math.abs(x-13)<2.9)continue;add(i%2?'rock':'rockD',I(1.05,0),x,.05,z,i,i*2,0,[1.05,.75+.25*(i%3),1]);if(i%3===0)add('moss',I(.75,1),x,.74,z,0,i,0,[1.1,.4,1])}}
 
-  done();brFillGaps();
+  fwWild(kit,mats);done();brFillGaps();
 
   /* ---- paths, where grass may not grow, and the shade under things ---- */
   {const N=840,cv=document.createElement('canvas');cv.width=cv.height=N;const c=cv.getContext('2d'),S=N/(BR_MASK*2),a=v=>(v+BR_MASK)*S;c.fillStyle='#000';c.fillRect(0,0,N,N);c.lineCap=c.lineJoin='round';c.strokeStyle='#f00';
@@ -358,7 +358,7 @@ function fwPot(dt){
   if(!MP.on||MP.host){const s=brSpot(x,z,3,.8),k=brBag();brDrop(k,brRoll(k,.75),s.x,s.z,true)}}
 /* rivals use the mushrooms too when that is the shorter way */
 function fwShort(u,x,z){
-  if(BR_MAP.id!=='forest'||!FW.pads||u.hop)return null;const D=Math.hypot(x-u.x,z-u.z);if(D<7||brWalk(u.x,u.z,x,z,.6))return null;
+  if(BR_MAP.id!=='forest'||!FW.pads||u.hop)return null;const wild=fwWant(u,x,z);if(wild)return wild;const D=Math.hypot(x-u.x,z-u.z);if(D<7||brWalk(u.x,u.z,x,z,.6))return null;
   for(const p of FW.pads){const d=Math.hypot(p.x-u.x,p.z-u.z);if(d<9&&d+Math.hypot(p.to[0][0]-x,p.to[0][1]-z)<D+1&&brWalk(u.x,u.z,p.x,p.z,.6))return p}return null}
 
 const fwM=new THREE.Matrix4(),fwQ=new THREE.Quaternion(),fwE=new THREE.Euler(0,0,0,'YXZ'),fwP=new THREE.Vector3(),fwS=new THREE.Vector3();
@@ -372,5 +372,5 @@ function fwTick(dt){
       fwE.set(f.t<0?.9*Math.max(0,Math.sin(t*2.1+b.p*5)-.5):-.35,f.t<0?b.a:a,0);fwM.compose(fwP.set(b.x+Math.sin(a)*d,.06+hop+up*2.7+up*up*.5,b.z+Math.cos(a)*d),fwQ.setFromEuler(fwE),fwS.setScalar(gone*1.45));FW.crowB.setMatrixAt(n,fwM);fwS.set(1,Math.sin(t*19+b.p*4)*1.3,1).multiplyScalar(f.t<0?0:gone*1.45);fwM.compose(fwP,fwQ,fwS);FW.crowM.setMatrixAt(n++,fwM)}}
   FW.crowB.instanceMatrix.needsUpdate=true;
   FW.crowM.instanceMatrix.needsUpdate=true;
-  if(BR.on){fwHops(dt);fwSkull(dt);fwPot(dt)}}
-BR_MAPS.forest={id:'forest',name:'the hollow wood',at:'past the north wall',ground:true,build:()=>fwBuild(),tick:dt=>fwTick(dt),reset(){FW.skT=-1;FW.skCd=2;FW.potCd=0;FW.potK=0;bwReset();for(const f of FW.crows){f.t=-1;f.wait=0}},throw:(u,i,k,net)=>fwHop(u,i,net),garden:{x:FW_POND[0],z:FW_POND[1]},pests:['wolf','bones','shroom'],lists:null,g:null,mask:null,water:null};
+  if(BR.on){fwWildTick(dt);fwHops(dt);fwSkull(dt);fwPot(dt)}}
+BR_MAPS.forest={id:'forest',name:'the hollow wood',at:'past the north wall',ground:true,build:()=>fwBuild(),tick:dt=>fwTick(dt),reset(){FW.skT=-1;FW.skCd=2;FW.potCd=0;FW.potK=0;bwReset();fwWildReset();for(const f of FW.crows){f.t=-1;f.wait=0}},throw:(u,i,k,net)=>fwHop(u,i,net),toys:()=>fwToys(),mark:c=>fwMark(c),hear:m=>fwHear(m),danger:null,garden:{x:FW_POND[0],z:FW_POND[1]},pests:['wolf','bones','shroom'],lists:null,g:null,mask:null,water:null};

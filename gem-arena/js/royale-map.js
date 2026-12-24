@@ -127,7 +127,7 @@ function brTurf(grp,src,tint=null,lim=99){
 const BR_LINE=0x54443f; /* buildings get a thin soft line; the bold black one belongs to heroes */
 const BRM={g:null,curtain:null,parts:[]};
 /* ---- more than one place to fight. The lists above always hold the place you are in: brMapUse() puts one away and lays the other out ---- */
-const BR_MAPS={court:{id:'court',name:'the star court',at:'facet academy',build:()=>brBuildCourt(),tick:dt=>brTickCourt(dt),reset:()=>brPiecesReset(),garden:{x:-24,z:23},pests:['shard','spitter','shard'],lists:null,g:null,mask:null,water:null}};
+const BR_MAPS={court:{id:'court',name:'the star court',at:'facet academy',build:()=>brBuildCourt(),tick:dt=>brTickCourt(dt),reset(){brPiecesReset();crReset()},toys:()=>crToys(),mark:c=>crMark(c),hear:m=>crHear(m),short:(u,x,z)=>crShort(u,x,z),danger:null,garden:{x:-24,z:23},pests:['shard','spitter','shard'],lists:null,g:null,mask:null,water:null}};
 let BR_MAP=BR_MAPS.court;
 const brLists=()=>[BR_WALLS,BR_SEGS,BR_BUSH,BR_ROOMS,BR_LAMPS,BRL.flats];
 function brMapUse(id){
@@ -219,7 +219,7 @@ function brWallPush(o,r){
       if(ox<r&&oz<r){const ex=r-ox,ez=r-oz,d=Math.hypot(ex,ez)||1e-6,p=r-d;if(p>0){o.x+=Math.sign(dx)*ex/d*p;o.z+=Math.sign(dz)*ez/d*p;hit=true}} /* past its corner */
       else{hit=true;if(ox<oz)o.x+=(dx<0?-1:1)*ox;else o.z+=(dz<0?-1:1)*oz}}
     for(const w of BR_SEGS){const vx=w.bx-w.ax,vz=w.bz-w.az,u=clamp(((o.x-w.ax)*vx+(o.z-w.az)*vz)/(vx*vx+vz*vz)),dx=o.x-w.ax-vx*u,dz=o.z-w.az-vz*u,d=Math.hypot(dx,dz)||1e-6,p=w.t+r-d;if(p>0){o.x+=dx/d*p;o.z+=dz/d*p;hit=true}}
-    if(BR_MAP.water&&BR_MAP.water.push(o))hit=true}
+    if(BR_MAP.water&&!(o.ride&&o.ride.leap>0)&&BR_MAP.water.push(o))hit=true}
 }
 /* deep water: it stops your feet, not your eyes and not your arrows. How far a point is from it, below 0 = in it */
 const brDeep=(x,z)=>BR_MAP.water?BR_MAP.water.deep(x,z):99;
@@ -291,5 +291,5 @@ function brFrame(storm,inBush){
   const c=BRM.curtain;c.position.set(storm.x,0,storm.z);c.scale.set(Math.max(.1,storm.r),4.2,Math.max(.1,storm.r));c.material.uniforms.uR.value=storm.r;
   /* cut a small window through walls that stand between the camera and the hero */
   renderer.getDrawingBufferSize(brV2);camera.updateMatrixWorld();brV.set(P.x,1.1,P.z);const depth=-brV.clone().applyMatrix4(camera.matrixWorldInverse).z;brV.project(camera);
-  BRU.uBrH.value.set((brV.x*.5+.5)*brV2.x,(brV.y*.5+.5)*brV2.y,P.pose&&P.hop&&P.hop.t<0?0:brV2.y*.075,depth-.9); /* nothing goes see-through while you sit in a cannon: you are inside it */
+  BRU.uBrH.value.set((brV.x*.5+.5)*brV2.x,(brV.y*.5+.5)*brV2.y,P.hop&&(P.hop.eye||P.pose&&P.hop.t<0)?0:brV2.y*.075,depth-.9); /* nothing goes see-through while you sit in a cannon: you are inside it. Nor the wings of a book you fly on */
 }
