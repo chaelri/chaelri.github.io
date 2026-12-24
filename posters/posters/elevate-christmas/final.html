@@ -122,4 +122,20 @@ const q=new URLSearchParams(location.search),still=q.get('still');
 if(q.has('notext'))document.body.classList.add('notext');
 document.body.insertAdjacentHTML('beforeend',[['1',()=>c(1)],['2',()=>c(2)]].filter(([k])=>!still||k===still).map(([k,f])=>f()).join(''));
 if(still)document.querySelector('.p').style.margin=0;
+// ?font=… tries another title face; each line is sized to fit the same title area
+const FONTS={lobster:['Lobster','400'],pacifico:['Pacifico','400'],playball:['Playball','400'],berkshire:['Berkshire+Swash','400'],
+ playfair:['Playfair+Display:ital,wght@1,900','italic 900'],script:['Great+Vibes','400','Cinzel:wght@700'],chewy:['Chewy','400']};
+const F_=FONTS[q.get('font')];
+if(F_){const l=document.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family='+F_[0]+(F_[2]?'&family='+F_[2]:'')+'&display=block';
+ l.onload=async()=>{const fam=F_[0].split(':')[0].replace(/\+/g,' '),[st,w]=F_[1].startsWith('italic')?F_[1].split(' '):['normal',F_[1]];
+  const h=document.querySelector('.p h1'),lock=q.get('font')==='script';
+  const L=lock?[['MERRY','Cinzel',700,'normal',110,640],['Christmas!',fam,400,'normal',230,900]]:[['Merry',fam,w,st,190,850],['Christmas!',fam,w,st,190,850]];
+  await Promise.all(L.map(([t,f,w,s])=>document.fonts.load(`${s} ${w} 100px "${f}"`,t)));
+  h.innerHTML=L.map(([t,f,w,s])=>`<span style="display:inline-block;white-space:nowrap;font-family:'${f}';font-weight:${w};font-style:${s};padding:0 .06em">${t}</span>`).join('<br>');
+  const sp=[...h.querySelectorAll('span')];
+  sp.forEach((e,i)=>{e.style.fontSize='100px';e.style.fontSize=Math.min(L[i][4],100*L[i][5]/e.offsetWidth)+'px';e.style.lineHeight=lock?'1':'.98'});
+  if(!lock){const z=Math.min(...sp.map(e=>parseFloat(e.style.fontSize)));sp.forEach(e=>e.style.fontSize=z+'px')}
+  h.style.fontSize='0';h.style.lineHeight='0';h.style.letterSpacing='0';
+  h.style.top=(352-h.offsetHeight/2)+'px';};
+ document.head.append(l)}
 </script></body></html>
