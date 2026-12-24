@@ -125,7 +125,7 @@ if(still)document.querySelector('.p').style.margin=0;
 // ?font=… tries another title face; each line is sized to fit the same title area
 const FONTS={lobster:['Lobster','400'],pacifico:['Pacifico','400'],playball:['Playball','400'],berkshire:['Berkshire+Swash','400'],
  playfair:['Playfair+Display:ital,wght@1,900','italic 900'],script:['Great+Vibes','400','Cinzel:wght@700'],chewy:['Chewy','400']};
-const F_=FONTS[q.get('font')];
+const F_=FONTS[q.get('font')||'pacifico'];
 if(F_){const l=document.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family='+F_[0]+(F_[2]?'&family='+F_[2]:'')+'&display=block';
  l.onload=async()=>{const fam=F_[0].split(':')[0].replace(/\+/g,' '),[st,w]=F_[1].startsWith('italic')?F_[1].split(' '):['normal',F_[1]];
   const h=document.querySelector('.p h1'),lock=q.get('font')==='script';
