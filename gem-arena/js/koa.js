@@ -9,7 +9,7 @@
 const KO={sink:.15,swim:2.3,speed:13.4,turn:8,breachR:2.7,stun:.5,ride:8.2,soak:4.5,bite:.022,wave:4.9,ultR:4.3,ultReach:8.6,
   under:.5,lock:.8,leap:1.1,fall:2.02};
 const KOA_KIT={basic:'jab',range:2.7,cycle:3,cd:.5,slots:['dive','surf'],aim:{dive:11,surf:7.5},reach:KO.ultReach+.6,vig:'4,44,58',
-  dmg:{jab:10,third:17,breach:20,surf:15,wipe:14,ult:46,fall:12},color:0x7fe3ee};
+  dmg:{jab:10,third:17,breach:20,surf:20,wipe:19,ult:46,fall:12},color:0x7fe3ee};
 const KOA_TIME={jab:[.37,.14],dive:[2.7,9],breach:[.56,.07],surf:[1,.16],ultkoa:[2.6,1.3]};
 const KOA_UPS=[
   ['koa','dive','shark dive','swim underground, untouchable; come up under a foe and stun them for 0.5s. press again to surface early',10,'M2 17.5C5 15.6 7.2 19.4 10.2 17.5 13.2 15.6 15.4 19.4 18.4 17.5 19.8 16.6 21 16.8 22 17.4M5.6 13.6C7.6 7.8 11.4 4.2 17 3 15 6.6 15.2 10.4 17.4 13.6Z'],
@@ -157,6 +157,31 @@ function koSoak(u,e){
   const A=k2(),M=koM(),g=new THREE.Group();for(let i=0;i<5;i++)kPart(g,A.shard,i%2?M.foam:M.sea,[0,0,0],[0,0,0],[.09,.17,.09],.04);e.soakOn=true;
   koLive(g,t=>{const left=e.soak?e.soak.until-G.time:0,up=e.isMe?P.alive:e.state!=='dead'&&e.hp>0;if(left<=0||!up){e.soakOn=false;return true}
     g.visible=e.isMe||e.g.visible;g.position.set(e.x,0,e.z);const s=clamp(left/.4)*clamp(t/.15+.2);g.children.forEach((m,i)=>{const q=(t*.85+i*.2)%1,b=i*1.257+t*.7;m.position.set(Math.sin(b)*.78,2.3-2.1*q*q,Math.cos(b)*.78);m.scale.set(.09*s,.19*s*(1+q*.5),.09*s)})})}
+/* floating stun bubble when hit by Shark Dive breach */
+function koBubble(e,dur=KO.stun){
+  if(e.isBox||e.isRock)return;
+  const A=k2(),g=new THREE.Group(),shell=kPart(g,A.dome,A.mkFlat(0x7fe3ee,.28),[0,1.25,0],[0,0,0],[1.05,1.05,1.05]),
+    rim=kPart(g,A.dome,A.mk(0xffffff,.38),[0,1.25,0],[0,0,0],[1.1,1.1,1.1]),
+    halo=kFloor(g,A.ring,A.mk(0xa9ecf3,.75),.08,1.15);
+  const minis=[0,1,2].map(i=>kPart(g,A.dome,A.mk(i%2?0xffffff:0x7fe3ee,.65),[0,2.2,0],[0,0,0],[.16,.16,.16]));
+  let popped=false;
+  koLive(g,t=>{const up=e.isMe?P.alive:e.state!=='dead'&&e.hp>0;
+    if(t>=dur||!up){if(!popped){popped=true;ringFx(e.x,e.z,0xa9ecf3,.22,1.4,.24,.85);koDrops(e.x,e.z,4,2.8,3.8)}return true}
+    g.visible=e.isMe||e.g.visible;const pop=easeOut(clamp(t/.1)),fade=clamp((dur-t)/.12),bob=Math.sin(t*9)*.09;
+    g.position.set(e.x,0,e.z);shell.position.y=1.25+bob;rim.position.y=1.25+bob;
+    shell.scale.setScalar(1.05*pop*(1+.06*Math.sin(t*14)));rim.scale.setScalar(1.1*pop*(1+.06*Math.sin(t*14)));
+    shell.rotation.y=t*1.8;rim.rotation.y=-t*1.4;shell.material.opacity=.28*fade;rim.material.opacity=.38*fade;
+    halo.scale.setScalar(1.15*pop);halo.material.opacity=.75*fade;
+    minis.forEach((m,i)=>{const a=t*4.2+i*2.094,q=(t*1.4+i*.33)%1;m.position.set(Math.sin(a)*.65,1.95+q*.9,Math.cos(a)*.65);m.scale.setScalar((.18-.06*q)*pop*fade)})})}
+/* swirling water wrap on enemies hit/dragged by Riptide */
+function koRideFx(e,a,cur){
+  if(e.isBox||e.isRock)return;
+  const A=k2(),g=new THREE.Group(),r1=kFloor(g,A.ring,A.mk(0x9ff3fa,.9),.09,1.25),r2=kFloor(g,A.ring,A.mk(0xffffff,.75),.12,.9),
+    jets=[0,1,2,3].map(i=>kPart(g,A.shard,A.mk(i%2?0x7fe3ee:0xffffff,.85),[0,.8,0],[.35,0,0],[.1,.45,.1]));
+  koLive(g,t=>{const up=e.isMe?P.alive:e.state!=='dead'&&e.hp>0;if(cur()!==a||a.done||!up||t>.85)return true;
+    g.visible=e.isMe||e.g.visible;g.position.set(e.x,0,e.z);
+    r1.scale.setScalar(1.15+.2*Math.sin(t*22));r2.scale.setScalar(.85+.18*Math.cos(t*22));
+    jets.forEach((m,i)=>{const an=t*10+i*1.571;m.position.set(Math.sin(an)*.78,.65+.35*Math.sin(t*14+i),Math.cos(an)*.78);m.rotation.y=an})})}
 
 /* ---- the big one: twelve units of cut stone, nose along +y ---- */
 function koMeg(){
@@ -240,15 +265,15 @@ function koAdvance(u,a,dt){
     a.face=angLerp(a.face,want,1-Math.exp(-KO.turn*dt));u.face=a.face;const v=KO.speed*clamp((t-KO.sink*.6)/.12);koStep(u,Math.sin(a.face)*v*dt,Math.cos(a.face)*v*dt);
     if(t>KO.sink+.06){const e=koPrey(u,u.x,u.z,1.05).find(e=>e===a.f||e.isBot||e.isMe||G.mode!=='royale');if(e||t>=KO.swim||a.out&&t>.3)koSurface(u,a,e)}return}
   if(k==='breach'){
-    if(!a.fired&&t>=a.at){a.fired=true;const l=koPrey(u,a.x,a.z,KO.breachR);for(const e of l){koHit(u,e,D.breach,{kb:5,stun:KO.stun});koSoak(u,e)}if(vis){koDrops(a.x,a.z,14,6,10);shake=Math.max(shake,me?.36:.18);if(l.length){sfx('koHit');if(me)hs(.07)}}}return}
+    if(!a.fired&&t>=a.at){a.fired=true;const l=koPrey(u,a.x,a.z,KO.breachR);for(const e of l){koHit(u,e,D.breach,{kb:5,stun:KO.stun});koSoak(u,e);if(vis)koBubble(e,KO.stun)}if(vis){koDrops(a.x,a.z,14,6,10);shake=Math.max(shake,me?.36:.18);if(l.length){sfx('koHit');if(me)hs(.07)}}}return}
   if(k==='surf'){
     const q=clamp((t-a.at)/a.dur);if(t<a.at||a.done)return;const s=Math.sin(a.face),c=Math.cos(a.face);
     if(!u.net){u.x=h2Mix(a.from.x,a.to.x,q);u.z=h2Mix(a.from.z,a.to.z,q);if(G.mode==='royale')royaleCollide(u,.55)}
-    for(const e of koPrey(u,u.x+s*.8,u.z+c*.8,1.55)){if(a.took.has(e))continue;a.took.add(e);koHit(u,e,D.surf,{kb:0,stun:.4});koSoak(u,e);if(vis){sfx('koHit');koSplash(e.x,e.z,1,.9,6,.35);if(me)hs(.05)}
+    for(const e of koPrey(u,u.x+s*.8,u.z+c*.8,1.55)){if(a.took.has(e))continue;a.took.add(e);koHit(u,e,D.surf,{kb:0,stun:.4});koSoak(u,e);if(vis){sfx('koHit');koSplash(e.x,e.z,1.2,1.1,7,.38);ringFx(e.x,e.z,0x7fe3ee,.3,1.6,.28,.9);koDrops(e.x,e.z,6,4,6);koRideFx(e,a,()=>koCur(u));if(me)hs(.05)}
       if(!e.net&&!u.isPeer&&!e.isBox&&!e.isGuardian&&!e.T?.boss&&!(e.inv>0))a.ride.push({o:e.isMe?P:e,e,lat:clamp((e.x-u.x)*c-(e.z-u.z)*s,-1,1)})}
     for(const r of a.ride){if(!(r.e.isMe?P.alive:brUp(r.e)))continue;r.o.x=u.x+s*1.35+c*r.lat;r.o.z=u.z+c*1.35-s*r.lat;if(G.mode==='royale')royaleCollide(r.o,.55);if(r.o.vx!=null)r.o.vx=r.o.vz=0}
     if(q>=1){a.done=true;if(me)KIT.koa.S.dash=null;const x=u.x+s*1.2,z=u.z+c*1.2,hit=a.wall?koPrey(u,x,z,2).filter(e=>a.took.has(e)):[];
-      for(const e of hit)koHit(u,e,D.wipe,{kb:0,stun:.8});
+      for(const e of hit){koHit(u,e,D.wipe,{kb:0,stun:.8});if(vis){ringFx(e.x,e.z,0xffffff,.4,2.1,.34,.95);koDrops(e.x,e.z,8,5,7)}}
       if(vis){koSplash(x,z,hit.length?2.6:1.9,hit.length?2.4:1.3,hit.length?12:8,.6);koDrops(x,z,hit.length?18:8,6,9);if(hit.length){popNum(x,3.2,z,'wipeout!','say','#9ff3fa');sfx('koWipe');shake=Math.max(shake,me?.5:.25);if(me)hs(.09)}}}return}
   /* megalodon */
   if(t<KO.lock)koTrack(u,a,1-Math.exp(-11*dt));
