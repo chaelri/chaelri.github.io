@@ -194,7 +194,7 @@ function snLamp(dt){
   G0.visible=lit&&L.t<3.05;if(G0.visible){const g=L.t,up=g<.5?1-Math.pow(1-g/.5,3)*1:g>2.6?Math.max(.02,1-(g-2.6)/.4):1,pop=1+.16*Math.sin(clamp(g/.7)*Math.PI),punch=g>.8&&g<1.2?Math.sin((g-.8)/.4*Math.PI):0;G0.scale.set(up*(pop+punch*.16),up*(pop-punch*.12),up*(pop+punch*.16));G0.position.set(q[0],1.25+.14*Math.sin(t*3)-punch*.3,q[1]);G0.rotation.set(punch*.22,Math.PI/4+(1-up)*5,.05*Math.sin(t*2.3),'YXZ');if(near&&Math.random()<dt*22)bwPuff(q[0]+rnd(-.6,.6),rnd(1.4,2.6),q[1]+rnd(-.6,.6),rnd(.25,.5),0x9fe6ee,rnd(-1,1),1.2,rnd(-1,1),.7)}}
 /* ---- a sinkhole: round and down, then out of the next one ---- */
 function snSink(u,i,net){
-  const[ax,az]=SN_PITS[i],[bx,bz]=SN_PITS[(i+1)%3],[x,z]=BR_MAP.pads[i+4].to[0],x0=u.x,z0=u.z,yaw=u.face;let over=false;if(brNear(ax,az))sfx('gulp');
+  const[ax,az]=SN_PITS[i],[bx,bz]=SN_PITS[(i+1)%3],[x,z]=BR_MAP.pads[i].to[0],x0=u.x,z0=u.z,yaw=u.face;let over=false;if(brNear(ax,az))sfx('gulp');
   brJump(u,{x,z,len:1.55,h:3,net,rest:1.2,dust:0xf3dcae,s:k=>k<.5?0:(k-.5)*2,y:k=>{if(k<.42)return-3.6*(k/.42)*(k/.42);if(k<.5)return-3.6;const q=(k-.5)*2;return-3.6*(1-q)*(1-q)+4*2.6*q*(1-q)},
     fly(u,k){const h=u.hop;if(k<.46){const q=Math.min(1,k*4);h.x0=x0+(ax-x0)*q;h.z0=z0+(az-z0)*q;if(brNear(ax,az)&&Math.random()<.4){const a=k*30;bwPuff(ax+Math.cos(a)*1.7,.2,az+Math.sin(a)*1.7,rnd(.25,.45),0xf3d3a0,-Math.cos(a)*2,.8,-Math.sin(a)*2,.5)}}
       if(k>=.46&&!over){over=true;h.x0=bx;h.z0=bz;if(!net){u.x=bx;u.z=bz}if(u===P){camT.set(bx,0,bz);BR.look.x=BR.look.z=0;$('flash').animate([{opacity:.5},{opacity:0}],{duration:360})}if(brNear(bx,bz)){sfx('whump');bwBurst(bx,.3,bz,14,.6,0xf3d3a0,3.4,4.4,.9)}}
