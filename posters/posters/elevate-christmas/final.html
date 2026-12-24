@@ -73,7 +73,13 @@ const spark=(x,y,r)=>{const q=r*.2;return S(`<path d="M${x} ${y-r}Q${x+q} ${y-q}
 const five=(x,y,r,t,f=C.light)=>{let p='';for(let i=0;i<10;i++){const a=(i*36+t)*Math.PI/180,d=i%2?r*.47:r;p+=(i?'L':'M')+(x+d*Math.sin(a)).toFixed(1)+' '+(y-d*Math.cos(a)).toFixed(1)}return S(`<path d="${p}Z" fill="${f}" stroke="${f}" stroke-width="3" stroke-linejoin="round"/>`,'ss')};
 const thread=(x,y)=>`<path d="M${x} -10V${y}" stroke="${C.light}" stroke-opacity=".55" stroke-width="2.5"/>`;
 const bauble=(x,y,r)=>thread(x,y-r)+S(`<rect x="${x-7}" y="${y-r-8}" width="14" height="12" rx="3" fill="${C.light}"/>`,'ss')+S(`<circle cx="${x}" cy="${y}" r="${r}" fill="${RED.r}"/>`,'ss');
-const redSet=v=>{const top=hang(224,106,17)+hang(856,106,17),low=hang(112,262,24)+hang(968,262,24);
+// red in the scenery: a scalloped paper edge, or holly in the top corners
+const scallop=()=>{let d='M0 -20H1080V26';for(let x=1080;x>0;x-=72)d+=`A40 40 0 0 1 ${x-72} 26`;return S(P(d+'H0Z',RED.deep))};
+const leaf=(a,l)=>`<g transform="rotate(${a})">${S(P(`M0 0Q${l*.18} ${-l*.08} ${l*.22} ${-l*.27}Q${l*.34} ${-l*.13} ${l*.5} ${-l*.26}Q${l*.6} ${-l*.11} ${l*.77} ${-l*.18}Q${l*.82} ${-l*.04} ${l} 0Q${l*.82} ${l*.04} ${l*.77} ${l*.18}Q${l*.6} ${l*.11} ${l*.5} ${l*.26}Q${l*.34} ${l*.13} ${l*.22} ${l*.27}Q${l*.18} ${l*.08} 0 0Z`,C.n3),'ss')}</g>`;
+const holly=()=>`<g transform="translate(14 14)">${leaf(4,150)}${leaf(86,150)}${leaf(46,112)}${[[22,30,17],[52,22,14],[36,58,15]].map(([x,y,r])=>S(`<circle cx="${x}" cy="${y}" r="${r}" fill="${RED.r}"/>`,'ss')).join('')}</g>`;
+const redSet=v=>{
+ if(v==='a')return hang(112,262,24)+hang(224,106,17)+hang(856,106,17)+hang(968,262,24)+holly()+`<g transform="translate(1080 0) scale(-1 1)">${holly()}</g>`;
+ if(v==='b')return hang(112,262,24)+hang(224,106,17)+hang(856,106,17)+hang(968,262,24)+scallop();const top=hang(224,106,17)+hang(856,106,17),low=hang(112,262,24)+hang(968,262,24);
  return v==='1'?top+thread(112,240)+five(112,262,28,0,RED.r)+thread(968,240)+five(968,262,28,0,RED.r)
  :v==='2'?top+bauble(112,270,27)+bauble(968,270,27)
  :v==='3'?top+low+bauble(44,424,18)+bauble(1036,424,18):top+low};
@@ -90,7 +96,7 @@ const c=(k)=>{let s='';const lv=3;
  if(k===1)s+=S(P(cloud(-24,-14,236,96,10,.35),'#0C382D'))+S(P(cloud(1104,-14,236,96,10,.1),'#0C382D'))
   +dots([[84,196,11],[996,190,13],[66,566,9],[1012,604,9],[318,90,2.6],[768,86,2.6],[172,520,2.6],[918,532,2.6],[136,700,2.4],[946,716,2.4]]);
  // 2: clouds drift low on both sides, the sky above stays open for the stars
- if(k===2)s+=S(P(drift,'#0C382D'))+`<g transform="translate(1080 -84) scale(-1 1)">${S(P(drift,'#0C382D'))}</g>`
+ if(k===2)s+=S(P(drift,new URLSearchParams(location.search).get('red')==='c'?RED.deep:'#0C382D'))+`<g transform="translate(1080 -84) scale(-1 1)">${S(P(drift,new URLSearchParams(location.search).get('red')==='c'?RED.deep:'#0C382D'))}</g>`
   +starSet(new URLSearchParams(location.search).get('star')||'b');
  const ring=(r,c)=>S(`<circle cx="540" cy="858" r="${r}" fill="${c}"/>`);
  s+=ring(318,C.n1)+ring(262,C.n2)+G(f=>`<circle cx="540" cy="858" r="204" fill="${f}"/>`,C.light,'#E3B45E','sh');
