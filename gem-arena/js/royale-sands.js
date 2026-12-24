@@ -142,9 +142,14 @@ function snLive({g,rr}){
   SN.pits=SN_PITS.map(([x,z])=>{const m=new THREE.Mesh(new THREE.CircleGeometry(2.7,36).rotateX(-Math.PI/2),SN.pitM);m.position.set(x,.07,z);m.renderOrder=2;g.add(m);return m});
   /* the ring that fills while you rub, and the circle you have to stay in */
   const rg=(r0,r1,c,o)=>{const m=new THREE.Mesh(new THREE.RingGeometry(r0,r1,60).rotateX(-Math.PI/2),bwGlow(c,o));m.renderOrder=3;g.add(m);return m};SN.ringB=rg(2.02,2.3,0xffe9b0,.42);SN.ringF=rg(1.98,2.36,0xffc23c,1);
-  const dv=new THREE.Mesh(new THREE.CylinderGeometry(2.1,.3,5.4,22,10,true).translate(0,2.7,0),new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms:{t:{value:0}},
-    vertexShader:'uniform float t;varying vec2 v;void main(){vec3 p=position;float h=p.y/5.4;v=vec2(atan(p.z,p.x),h);p.xz+=vec2(sin(t*3.+h*4.),cos(t*2.6+h*4.))*.38*h;p.xz*=1.+.06*sin(v.x*3.+t*8.);gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}',
-    fragmentShader:'uniform float t;varying vec2 v;void main(){float s=sin(v.x*2.+v.y*17.-t*13.),q=sin(v.x*3.-v.y*8.-t*9.);float a=.30+.34*smoothstep(-.1,.5,s)+.12*q;a*=smoothstep(0.,.08,v.y)*(1.-smoothstep(.72,1.,v.y));gl_FragColor=vec4(mix(vec3(.86,.64,.36),vec3(1.,.90,.68),smoothstep(-.2,.7,s)),a);}'}));dv.frustumCulled=false;dv.renderOrder=4;g.add(dv);SN.devil=dv;
+  const dv=new THREE.Group(),dCore=new THREE.Mesh(new THREE.CylinderGeometry(1.3,.25,5.2,20,10,true).translate(0,2.6,0),new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms:{t:{value:0}},
+    vertexShader:'uniform float t;varying vec2 vUv;void main(){vUv=uv;vec3 p=position;float h=uv.y;p.xz+=vec2(sin(t*3.+h*4.),cos(t*2.6+h*4.))*.3*h;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}',
+    fragmentShader:'uniform float t;varying vec2 vUv;void main(){float a=vUv.x*6.2831853,h=vUv.y;float s=sin(a*2.+h*12.-t*12.);float edge=smoothstep(0.,.1,h)*(1.-smoothstep(.7,1.,h));gl_FragColor=vec4(vec3(.96,.82,.52),(.22+.18*smoothstep(-.2,.6,s))*edge);}'})),dRib=new THREE.Group(),dPuf=new THREE.Group();
+  const rM1=new THREE.MeshBasicMaterial({color:0xfff1c9,transparent:true,opacity:.78,side:THREE.DoubleSide,depthWrite:false,toneMapped:false}),rM2=new THREE.MeshBasicMaterial({color:0xe8aa5a,transparent:true,opacity:.65,side:THREE.DoubleSide,depthWrite:false,toneMapped:false});
+  for(let k=0;k<4;k++){const pts=[];for(let i=0;i<=28;i++){const h=i/28,r=.35+h*1.95,a=h*Math.PI*3.6+k*(Math.PI/2);pts.push(new THREE.Vector3(Math.cos(a)*r,.2+h*5.2,Math.sin(a)*r))}dRib.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),32,.085,5,false),k%2?rM2:rM1))}
+  const pG=new THREE.IcosahedronGeometry(.45,0),pM=new THREE.MeshLambertMaterial({color:0xf2d199,transparent:true,opacity:.85});
+  for(let i=0;i<10;i++){const m=new THREE.Mesh(pG,pM);m.userData={a:i/10*6.283,s:.7+.35*(i%3)};dPuf.add(m)}
+  dv.add(dCore,dRib,dPuf);dv.frustumCulled=false;dv.renderOrder=4;g.add(dv);SN.devil=dv;SN.devilM=dCore.material;SN.devilR=dRib;SN.devilP=dPuf;
   const N=56,p=new Float32Array(N*3),l=[];for(let i=0;i<N;i++)l.push([rr(-20,20),rr(.2,3),rr(-20,20),rr(0,6)]);const fg=new THREE.BufferGeometry();fg.setAttribute('position',new THREE.BufferAttribute(p,3));const s=new THREE.Points(fg,new THREE.PointsMaterial({map:SMOKE_T,color:0xffe9b8,size:.26,transparent:true,opacity:.75,depthWrite:false,toneMapped:false}));s.frustumCulled=false;g.add(s);SN.dust=[fg,l]}
 
 /* ---- the worm ---- */
@@ -194,8 +199,22 @@ function snSink(u,i,net){
     fly(u,k){const h=u.hop;if(k<.46){const q=Math.min(1,k*4);h.x0=x0+(ax-x0)*q;h.z0=z0+(az-z0)*q;if(brNear(ax,az)&&Math.random()<.4){const a=k*30;bwPuff(ax+Math.cos(a)*1.7,.2,az+Math.sin(a)*1.7,rnd(.25,.45),0xf3d3a0,-Math.cos(a)*2,.8,-Math.sin(a)*2,.5)}}
       if(k>=.46&&!over){over=true;h.x0=bx;h.z0=bz;if(!net){u.x=bx;u.z=bz}if(u===P){camT.set(bx,0,bz);BR.look.x=BR.look.z=0;$('flash').animate([{opacity:.5},{opacity:0}],{duration:360})}if(brNear(bx,bz)){sfx('whump');bwBurst(bx,.3,bz,14,.6,0xf3d3a0,3.4,4.4,.9)}}
       u.pose=Object.assign(u.pose||{},{x:u.x,y:1.05+u.hopY,z:u.z,pitch:0,yaw:yaw+(k<.5?k*25.13:0),s:1,arms:k<.5?-2.8:-1.2})}})}
-/* ---- the whirlwind: the same slow loop all day ---- */
+/* ---- the whirlwind: wind ribbons + swept-up spin ---- */
 const snDevil=t=>{const a=t*.2,r=16+3.2*Math.sin(t*.31);return[Math.cos(a)*r,Math.sin(a)*r]};
+function snSweep(u,dx,dz,tx,tz,net=false){
+  if(!u||u.hop||(!net&&u.net))return;
+  if(tx==null){const a=Math.random()*6.283,d=9.5;tx=u.x+Math.sin(a)*d;tz=u.z+Math.cos(a)*d;for(let i=0;i<24;i++){const b=a+(i%2?1:-1)*Math.ceil(i/2)*.26,q=d*(1-.02*i),cx=dx+Math.sin(b)*q,cz=dz+Math.cos(b)*q;if(Math.max(Math.abs(cx),Math.abs(cz))<37&&!brBad(cx,cz,.7)){tx=cx;tz=cz;break}}}
+  if(!net)bwSay('w',bwId(u),+dx.toFixed(1),+dz.toFixed(1),+tx.toFixed(1),+tz.toFixed(1));
+  const yaw0=u.face||0;
+  brJump(u,{x:tx,z:tz,len:1.35,h:5.2,net,rest:.8,dust:0xf3dcae,
+    s:k=>k<.48?0:(k-.48)/.52,
+    y:k=>k<.48?Math.sin(k/.48*Math.PI*.5)*4.4:4.4*(1-((k-.48)/.52)*((k-.48)/.52)),
+    fly(u,k){const h=u.hop;
+      if(k<.48){const p=k/.48,ang=p*Math.PI*5.2,rad=1.35*(1-p*.65),cx=SN.devil.position.x,cz=SN.devil.position.z;h.x0=cx+Math.cos(ang)*rad;h.z0=cz+Math.sin(ang)*rad;if(!net){u.x=h.x0;u.z=h.z0}if(brNear(u.x,u.z)&&Math.random()<.55)trail(u.x+rnd(-.4,.4),1+u.hopY,u.z+rnd(-.4,.4),'gold',.45,.9)}
+      else{h.x0=SN.devil.position.x;h.z0=SN.devil.position.z}
+      const spin=k<.48?k*32:.48*32+(k-.48)*14,tilt=k<.48?.48:Math.max(0,.48*(1-(k-.48)/.52));
+      u.pose=Object.assign(u.pose||{},{x:u.x,y:1.05+u.hopY,z:u.z,pitch:tilt,yaw:yaw0+spin,s:1,arms:k<.48?-2.9:-1.6})}});
+  if(brNear(u.x,u.z)){sfx('nova');ringFx(dx,dz,0xffe2a8,.6,3,.4,.8)}}
 const SN_RUG={l:SN.rugs,say:'r',bye:'q',ctrl:true,T:6,v0:5,max:15,acc:30,turn:7.5,seat:.18,
   on(s,u){sfx('nova');ringFx(u.x,u.z,0xffd875,.5,2.4,.4,.85);bwBurst(u.x,.6,u.z,8,.38,0xffd875,3,1.4,.6)},
   off(s){sfx('whump');bwBurst(s.x,.8,s.z,10,.48,0xffd875,3.5,1.8,.7)},
@@ -204,8 +223,10 @@ const SN_RUG={l:SN.rugs,say:'r',bye:'q',ctrl:true,T:6,v0:5,max:15,acc:30,turn:7.
   idle(s){if(s.u)return;s.pitch=.04*Math.sin(G.time*2.3+s.hx);return .62+.1*Math.sin(G.time*2+s.hx)}};
 function snTick(dt){
   const t=bwClock(SN,dt);BR_MAP.danger=[];brPads();brJumps(dt);rides(SN_RUG,dt);snWorm(dt);snLamp(dt);SN.pitM.uniforms.t.value=t;for(const p of BR_MAP.pads)if(p.cd>0)p.cd-=dt;
-  const[dx,dz]=snDevil(t);if(bwLive())for(const u of bwAll())if(!u.net&&!u.hop&&G.time>(u.hopT||0)+1.2&&Math.hypot(u.x-dx,u.z-dz)<1.6&&!bwRolls(u)&&!bwBusy(u)){if(bwToss(u,Math.random()*6.283,9.5,5.5,1.15)&&brNear(u.x,u.z)){sfx('nova');ringFx(dx,dz,0xffe2a8,.6,3,.4,.8)}}
-  SN.devil.position.set(dx,.05,dz);SN.devil.material.uniforms.t.value=t;if(brNear(dx,dz)&&Math.random()<dt*9)trail(dx+rnd(-1,1),.2,dz+rnd(-1,1),'gold',.4,1);
+  const[dx,dz]=snDevil(t);if(bwLive())for(const u of bwAll())if(!u.net&&!u.hop&&G.time>(u.hopT||0)+1.2&&Math.hypot(u.x-dx,u.z-dz)<1.85&&!bwRolls(u)&&!bwBusy(u))snSweep(u,dx,dz);
+  SN.devil.position.set(dx,.05,dz);SN.devilM.uniforms.t.value=t;SN.devilR.rotation.y=t*5.4;SN.devilR.position.set(Math.sin(t*3)*.18,0,Math.cos(t*2.6)*.18);
+  for(const m of SN.devilP.children){const d=m.userData,a=d.a+t*4.2,r=1.1+.45*Math.sin(t*3+d.a);m.position.set(Math.cos(a)*r,.32+.12*Math.sin(t*6+d.a),Math.sin(a)*r);m.rotation.set(t*2,a,t);m.scale.setScalar(d.s*(.85+.2*Math.sin(t*5+d.a)))}
+  if(brNear(dx,dz)&&Math.random()<dt*9)trail(dx+rnd(-1,1),.2,dz+rnd(-1,1),'gold',.4,1);
   SN.gem.rotation.y=t*.8;SN.gem.position.y=1.95+.14*Math.sin(t*1.7);SN.astro.rotation.y=t*.5;SN.astro.rotation.x=.25*Math.sin(t*.6);
   const[fg,l]=SN.dust,p=fg.attributes.position;for(let i=0;i<l.length;i++){const q=l[i];p.setXYZ(i,camT.x+((q[0]+t*2.6-camT.x)%40+60)%40-20,q[1]+.4*Math.sin(t+q[3]),camT.z+((q[2]+t*.7+Math.sin(t*.8+q[3])-camT.z)%40+60)%40-20)}p.needsUpdate=true}
 BR_MAPS.sands={id:'sands',name:'the sleeping sands',at:'walk softly',ground:true,build:snBuild,tick:snTick,garden:{x:24,z:24},pests:['scarab','cactus','mummy'],lists:null,g:null,mask:null,water:null,danger:null,
@@ -217,4 +238,4 @@ BR_MAPS.sands={id:'sands',name:'the sleeping sands',at:'walk softly',ground:true
   short(u,x,z){const L=SN.lamp;if(u.foe||u.hop||L.wait>0||L.t>=0||L.who&&L.who!==u&&L.rub>.2)return rideWant(SN_RUG,u,x,z);const[a,b]=SN_LAMPS[L.at],d=Math.hypot(a-u.x,b-u.z);return d<15&&(d<1.6||brWalk(u.x,u.z,a,b,.5))?{x:a+Math.sin(bwId(u).length)*.6,z:b+.9}:rideWant(SN_RUG,u,x,z)},
   throw(u,i,k,net){const p=BR_MAP.pads[i];p.cd=1.4;snSink(u,i,net)},
   reset(){bwReset();SN.t=0;SN.signs=null;Object.assign(SN.lamp,{at:0,rub:0,who:null,wait:6,t:-1,u:null});Object.assign(SN.worm,{st:0,t:0,gap:7,u:null});SN.rugs.forEach(rideHome)},
-  hear(m){if(bwHear(SN,m))return;const[k,...a]=m;if(k==='r')rideOn(SN_RUG,a[0],bwGet(a[1]),a[2]);if(k==='q')rideOff(SN_RUG,a[0],false);if(k==='h'||k==='n'||k==='m')snDo(k,...a);if(k==='l')snFree(a[0],a[1])}};
+  hear(m){if(bwHear(SN,m))return;const[k,...a]=m;if(k==='r')rideOn(SN_RUG,a[0],bwGet(a[1]),a[2]);if(k==='q')rideOff(SN_RUG,a[0],false);if(k==='w'){const u=bwGet(a[0]);if(u&&u!==P)snSweep(u,a[1],a[2],a[3],a[4],true)}if(k==='h'||k==='n'||k==='m')snDo(k,...a);if(k==='l')snFree(a[0],a[1])}};
