@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>gulo</title>
+<meta name="theme-color" content="#FFD60A">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23FFD60A'/%3E%3Ctext x='16' y='23' font-family='Arial' font-weight='900' font-size='22' text-anchor='middle' fill='%2317150A'%3EG%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#FFD60A;--ink:#17150A;--shape:#F2BE00;--s1:1.618rem;--s2:2.618rem;--s3:4.236rem;--s4:11.09rem}
+*{box-sizing:border-box;margin:0}
+/* the big screen is read from a couch, so its rem grows with the screen */
+html.tv{font-size:clamp(14px,min(1.3vw,2.3vh),44px)}
+html,body{height:100%;overflow:hidden;background:var(--paper);color:var(--ink)}
+/* a right answer turns the whole screen over */
+html.hit,html.hit body{background:var(--ink);color:var(--paper)}
+body{font:500 1rem/1.4 Archivo,system-ui,sans-serif;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+#app{height:100vh;height:100dvh;display:flex;flex-direction:column}
+b,strong,h1{font-weight:800}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid currentColor;outline-offset:4px}
+.link{text-decoration:underline;text-underline-offset:.25em;min-height:44px}
+.num{font-variant-numeric:tabular-nums}
+.word{position:relative;flex:1;min-height:0;width:100%;font-weight:800;line-height:1}
+.word span{position:absolute;left:50%;top:50%;white-space:pre;transition:transform .55s cubic-bezier(.3,1.25,.5,1);animation:pop .3s cubic-bezier(.2,.8,.3,1) backwards}
+.word.still span{transition:none}
+@keyframes pop{from{opacity:0;scale:.6}}
+@keyframes rise{from{opacity:0;translate:0 16px}}
+.rise{animation:rise .5s cubic-bezier(.2,.8,.3,1) backwards}
+
+/* big screen */
+.tv #app{padding:3rem 4rem}
+.tv header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;font-size:var(--s2);line-height:1}
+.tv header>:last-child{text-align:right}
+.tv #sec{font-size:var(--s3);font-weight:800;min-width:2ch;text-align:center}
+.tv #sec.low{animation:beat 1s infinite}
+@keyframes beat{0%{scale:1.3}40%{scale:1}}
+.tv header+.word{margin-top:1.5rem}
+.tv #cap{height:var(--s3);font-size:var(--s2);line-height:var(--s3);text-align:center}
+#bar{position:fixed;left:0;right:0;bottom:0;height:1.5rem;background:currentColor;transform-origin:left}
+.tv .lobby{flex:1;min-height:0;display:grid;grid-template-columns:1.618fr 1fr;gap:4rem;align-items:center}
+.tv .lobby.ready{grid-template-columns:1fr}
+.tv .lobby .word{height:min(24rem,50vh)}
+.tv .scan{display:grid;justify-items:center;gap:1.5rem;font-size:var(--s1);text-align:center}
+.tv .scan svg{width:16rem;height:16rem}
+.tv .ready .scan{font-size:var(--s2)}
+.tv footer{display:flex;justify-content:space-between}
+.tv .result{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1.618fr;gap:4rem;align-items:center}
+.big{font-size:var(--s4);font-weight:800;line-height:.8}
+.tv .result .big+p{font-size:var(--s2);margin-top:2rem;line-height:1.1}
+.tv .lists{display:grid;grid-template-columns:1fr 1fr;gap:3rem;font-size:var(--s1);text-transform:capitalize}
+.tv .lists b{display:block;margin-bottom:1rem;text-transform:none}
+
+/* phone */
+.phone #app{padding:calc(env(safe-area-inset-top) + 16px) calc(env(safe-area-inset-right) + 24px) calc(env(safe-area-inset-bottom) + 16px) calc(env(safe-area-inset-left) + 24px)}
+.phone header{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:44px}
+.phone h1{font-size:var(--s2);line-height:1}
+.phone .cats{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;margin:16px 0}
+.phone .cats button{flex:1 0 44px;text-align:left;font-size:var(--s1);font-weight:800;line-height:1}
+.phone .cats button:active{opacity:.5}
+.solid,.soft{border-radius:21px;font-weight:800;font-size:var(--s1);line-height:1;min-height:64px;width:100%}
+.solid{background:var(--ink);color:var(--paper)}
+.soft{background:var(--shape)}
+.solid:active,.soft:active{scale:.97}
+.phone header.score{font-size:var(--s1);font-weight:800}
+.phone #sec{font-size:var(--s2);line-height:1}
+.phone #cap{text-align:center;height:32px;font-size:var(--s1);line-height:32px}
+.phone .pad{display:grid;grid-template-columns:1fr 1.618fr;gap:16px;height:34vh;height:34dvh;margin:24px 0 8px}
+.phone .pad button{font-size:var(--s2);height:100%}
+.phone .pad button:disabled{opacity:.25}
+.phone .end{align-self:center;padding:0 16px}
+.phone .result{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:24px;font-size:var(--s1);text-align:center;line-height:1.2}
+.phone .stack{display:grid;gap:16px}
+@media(orientation:landscape) and (max-height:500px){
+  .phone .pad{margin:8px 0 0;height:36dvh}
+  .phone .cats{display:grid;grid-template-columns:repeat(3,1fr);margin:8px 0}
+  .phone .stack{grid-template-columns:1fr 1.618fr}.phone .stack .solid{order:2}
+  .phone .result{gap:8px}.phone .big{font-size:var(--s3)}
+}
+@media(max-width:400px){.phone .pad button{font-size:var(--s1)}}
+#off{position:fixed;left:0;right:0;top:env(safe-area-inset-top);text-align:center;font-weight:800;pointer-events:none}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<div id="off" role="status"></div>
+<script type="module">
+import {WORDS,MIX} from './words.js';
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
+import * as F from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js';
+
+/* One small record in the database is the whole game. The phone changes it, both screens draw it.
+   s = {id, cat, words:[{w,c}], marks:'101', showAt, endAt}
+   marks: one letter per word already answered, 1 = got it, 0 = passed. The next word is words[marks.length], hidden until showAt.
+   Times are server times, so both screens agree. The clock stands still while an answer is on show (endAt moves by the same amount). */
+const ROUND=60000,COUNT=3000,SHOW=2200,LAST=2600,STALE=20*60000;
+const q=new URLSearchParams(location.search),room=(q.get('room')||'home').replace(/[^\w-]/g,'');
+const phone=q.has('phone')||!q.has('tv')&&matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<600;
+const root=document.documentElement,app=document.getElementById('app'),$=s=>app.querySelector(s);
+root.classList.add(phone?'phone':'tv');
+
+const db=F.getDatabase(initializeApp({databaseURL:'https://chaelri-hub-2612-default-rtdb.asia-southeast1.firebasedatabase.app'}));
+const ref=p=>F.ref(db,`gulo/${room}/${p}`);
+let S=null,skew=0,mate=false,up=false,loaded=false;
+const now=()=>Date.now()+skew;
+
+/* ---- letters that can stand jumbled or in order ---- */
+const pen=document.createElement('canvas').getContext('2d'),wide={};
+const w1=c=>wide[c]??=(pen.font='800 100px Archivo',pen.measureText(c).width/100);
+function rng(str){let h=2166136261;for(const c of str)h=Math.imul(h^c.charCodeAt(0),16777619);return()=>{h=Math.imul(h^h>>>15,2246822507);h=Math.imul(h^h>>>13,3266489909);return((h^=h>>>16)>>>0)/4294967296}}
+function mix(a,r){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function jumble(ids,ch,r){ /* of 40 shuffles, the one with the fewest letters still in their place */
+  let best=ids,low=1e9;for(let n=0;n<40&&low;n++){const t=mix(ids,r),same=t.filter((id,k)=>ch[id]===ch[ids[k]]).length;if(same<low){low=same;best=t}}return best}
+function Word(host){
+  let key='',solved=null,ch=[],els=[],inOrder=[],mixed=[];
+  const run=(rows,gap)=>{const at={};let max=0;rows.forEach((row,r)=>{let x=0;row.forEach((ids,k)=>{if(k)x+=.35;ids.forEach(id=>{at[id]=[x,r];x+=w1(ch[id])+gap})});x-=gap;max=Math.max(max,x);for(const ids of row)for(const id of ids)at[id][0]-=x/2});return{at,max}};
+  const place=()=>{
+    if(!key)return;const W=host.clientWidth,H=host.clientHeight;let fit=null;
+    for(const cut of[a=>[a],a=>a.map(x=>[x])]){const a=run(cut(mixed),.12),b=run(cut(inOrder),0),n=cut(mixed).length,size=Math.min(W/Math.max(a.max,b.max),H/(n*.95),H*.62);if(!fit||size>fit.size*1.05)fit={a,b,n,size}}
+    host.style.fontSize=fit.size+'px';const at=(solved?fit.b:fit.a).at;
+    els.forEach((e,i)=>{const[x,r]=at[i];e.style.transform=`translate(${x}em,calc(-50% + ${(r-(fit.n-1)/2)*.95}em))`})};
+  return{place,set(text,seed,done){
+    const k=text+seed;if(k===key&&done===solved)return;
+    const fresh=k!==key;solved=done;
+    if(fresh){key=k;const r=rng(k);ch=[];inOrder=text.split(' ').map(t=>[...t].map(c=>ch.push(c)-1));mixed=inOrder.map(ids=>jumble(ids,ch,r));
+      host.replaceChildren(...els=ch.map((c,i)=>{const e=document.createElement('span');e.textContent=c;e.style.animationDelay=mixed.flat().indexOf(i)*25+'ms';return e}));host.classList.add('still')}
+    place();if(fresh){host.offsetWidth;host.classList.remove('still')}
+  }}}
+
+/* ---- where the round is right now ---- */
+function view(){
+  const s=S,t=now();if(!s||t-s.endAt>STALE)return{p:'lobby'};
+  const i=s.marks.length,left=Math.max(0,s.endAt-Math.max(t,s.showAt)),v={s,i,left,got:[...s.marks].filter(m=>m==='1').length};
+  if(t<s.showAt&&!i)return{...v,p:'count',n:Math.ceil((s.showAt-t)/1000)};
+  if(t<s.showAt)return{...v,p:'shown',i:i-1,ok:s.marks[i-1]==='1'};
+  if(i<s.words.length&&t<s.endAt)return{...v,p:'play'};
+  if(i<s.words.length&&t<s.endAt+LAST)return{...v,p:'time'};
+  return{...v,p:'result'}}
+
+/* ---- sound, big screen only ---- */
+const snd=Object.fromEntries(phone?[]:['hit','pass','tick','time'].map(n=>[n,Object.assign(new Audio(`sfx/${n}.mp3`),{preload:'auto'})]));
+const play=n=>{const a=snd[n];if(a){a.currentTime=0;a.play().catch(()=>{})}};
+let awake=null;
+const stay=async()=>{if(!awake||awake.released)try{awake=await navigator.wakeLock.request('screen')}catch(e){}};
+addEventListener('pointerdown',stay);document.addEventListener('visibilitychange',()=>document.hidden||stay());stay();
+
+/* ---- drawing ---- */
+let shell='',last='',word=null,beep=0;
+const QR=`<svg viewBox="0 0 29 29" shape-rendering="crispEdges" role="img" aria-label="QR code for chaelri.github.io/gulo"><path stroke="currentColor" d="M0 0.5h7m1 0h1m1 0h9m1 0h1m1 0h7M0 1.5h1m5 0h1m2 0h1m2 0h2m3 0h1m1 0h2m1 0h1m5 0h1M0 2.5h1m1 0h3m1 0h1m2 0h1m1 0h2m1 0h1m2 0h1m1 0h1m2 0h1m1 0h3m1 0h1M0 3.5h1m1 0h3m1 0h1m1 0h2m1 0h2m3 0h1m1 0h1m3 0h1m1 0h3m1 0h1M0 4.5h1m1 0h3m1 0h1m1 0h1m1 0h2m2 0h5m3 0h1m1 0h3m1 0h1M0 5.5h1m5 0h1m1 0h1m2 0h1m4 0h1m1 0h2m2 0h1m5 0h1M0 6.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M8 7.5h1m2 0h3m3 0h2m1 0h1M0 8.5h1m3 0h1m1 0h3m3 0h2m1 0h1m1 0h1m1 0h1m1 0h5m2 0h1M2 9.5h1m1 0h1m3 0h1m1 0h1m2 0h6m3 0h7M3 10.5h4m4 0h1m3 0h2m1 0h1m9 0h1M0 11.5h1m4 0h1m4 0h1m3 0h5m2 0h2m2 0h1m1 0h2M1 12.5h1m1 0h8m1 0h4m1 0h2m1 0h2m5 0h1M1 13.5h1m2 0h1m6 0h2m2 0h4m2 0h8M2 14.5h2m2 0h1m4 0h6m1 0h1m2 0h2m2 0h2m1 0h1M0 15.5h5m2 0h1m1 0h3m1 0h1m1 0h4m1 0h2m1 0h1m3 0h2M1 16.5h4m1 0h2m1 0h3m1 0h1m2 0h2m1 0h1m1 0h1m5 0h1M0 17.5h2m1 0h1m4 0h1m2 0h6m1 0h1m3 0h4m1 0h2M2 18.5h1m1 0h1m1 0h3m1 0h1m1 0h1m2 0h1m2 0h1m1 0h2m1 0h1m2 0h1m1 0h1M3 19.5h1m4 0h3m3 0h1m2 0h2m3 0h3m2 0h2M0 20.5h2m1 0h2m1 0h1m4 0h7m2 0h6m2 0h1M8 21.5h1m1 0h3m2 0h1m3 0h2m3 0h1m3 0h1M0 22.5h7m1 0h1m4 0h3m1 0h4m1 0h1m1 0h3m1 0h1M0 23.5h1m5 0h1m4 0h3m3 0h4m3 0h1m3 0h1M0 24.5h1m1 0h3m1 0h1m1 0h1m1 0h1m2 0h1m1 0h1m1 0h1m1 0h7m1 0h1M0 25.5h1m1 0h3m1 0h1m2 0h1m1 0h5m1 0h2m9 0h1M0 26.5h1m1 0h3m1 0h1m2 0h1m1 0h1m1 0h1m1 0h1m1 0h3m1 0h1m3 0h4M0 27.5h1m5 0h1m3 0h2m1 0h1m3 0h1m2 0h1m3 0h2m1 0h2M0 28.5h7m1 0h1m1 0h1m1 0h4m1 0h1m2 0h1m1 0h1m1 0h2m1 0h1"/></svg>`;
+const list=(name,a)=>a.length?`<div><b>${name}</b>${a.slice(0,11).map(x=>`<p>${x.w.toLowerCase()}</p>`).join('')}${a.length>11?`<p>+${a.length-11}</p>`:''}</div>`:'';
+const CAP={play:()=>'',count:()=>'',shown:v=>v.ok?'correct':'passed',time:()=>'time’s up'};
+function mount(name,html){if(shell===name)return false;shell=name;app.innerHTML=html;const h=$('.word');word=h?Word(h):null;return true}
+
+function drawTv(v){
+  if(v.p==='lobby'){
+    mount('lobby'+mate,mate
+      ?`<div class="lobby ready"><div style="display:grid;gap:1rem"><div class="word"></div><p class="scan rise">pick a category on your phone</p></div></div><footer><button class="link" data-do="full">full screen</button></footer>`
+      :`<div class="lobby"><div class="word"></div><div class="scan rise">${QR}<p>scan to use your phone<br>as the controller</p></div></div><footer><button class="link" data-do="full">full screen</button><button class="link" data-do="phone">use this as the controller</button></footer>`);
+    word.set('gulo','',Math.floor(Date.now()/2400)%2===0);return}
+  if(v.p==='result'){
+    const w=v.s.words,m=v.s.marks,miss=w.slice(0,m.length+(m.length<w.length?1:0)).filter((x,i)=>m[i]!=='1');
+    mount('result'+v.s.id,`<div class="result"><div class="rise"><p class="big num">${v.got}</p><p>correct in<br>${v.s.cat}</p></div><div class="lists rise" style="animation-delay:.12s">${list('correct',w.filter((x,i)=>m[i]==='1'))}${list('missed',miss)}</div></div>`);return}
+  mount('round',`<header><span id="cat"></span><b id="sec" class="num"></b><span id="score" class="num"></span></header><div class="word"></div><p id="cap"></p><i id="bar"></i>`);
+  const x=v.s.words[v.i];
+  $('#cat').textContent=v.p==='count'?v.s.cat:x.c;$('#score').textContent=v.got+' correct';$('#cap').textContent=CAP[v.p](v);
+  if(v.p==='count')word.set(String(v.n),v.s.id,true);else word.set(x.w,v.s.id,v.p!=='play')}
+
+function drawPhone(v){
+  if(v.p==='lobby'){
+    if(mount('lobby',`<header><h1>gulo</h1><span id="mate"></span></header><nav class="cats">${Object.keys(WORDS).map(c=>`<button data-cat="${c}">${c}</button>`).join('')}</nav><button class="solid" data-cat="${MIX}">${MIX}</button>`)||1)
+      $('#mate').innerHTML=mate?'big screen ready':'<button class="link" data-do="tv">use as big screen</button>';
+    return}
+  if(v.p==='result'){
+    mount('result'+v.s.id,`<div class="result rise"><p class="big num">${v.got}</p><p>correct in<br>${v.s.cat}</p></div><div class="stack"><button class="solid" data-cat="${v.s.cat}">Play again</button><button class="soft" data-do="lobby">Categories</button></div>`);return}
+  mount('round',`<header class="score"><span id="score" class="num"></span><b id="sec" class="num"></b></header><div class="word"></div><p id="cap"></p><div class="pad"><button class="soft" data-mark="0">Pass</button><button class="solid" data-mark="1">Check</button></div><button class="link end" data-do="end">end round</button>`);
+  const x=v.s.words[v.i];
+  $('#score').textContent=v.got+' correct';$('#cap').textContent=CAP[v.p](v)||x.c;
+  if(v.p==='count')word.set(String(v.n),v.s.id,true);else word.set(x.w,v.s.id,true);
+  for(const b of app.querySelectorAll('[data-mark]'))b.disabled=v.p!=='play'}
+
+function tick(){
+  if(!loaded)return;
+  const v=view(),key=[v.p,v.s?.id,v.i,v.n,mate,v.p==='lobby'&&!phone?Math.floor(Date.now()/2400):0].join();
+  if(key!==last){
+    const was=last;last=key;(phone?drawPhone:drawTv)(v);
+    if(!phone){root.classList.toggle('hit',v.p==='shown'&&v.ok);if(was){if(v.p==='shown')play(v.ok?'hit':'pass');if(v.p==='time')play('time');if(v.p==='count')play('tick')}}}
+  const sec=$('#sec');if(!sec)return;
+  const n=Math.ceil(v.left/1000);if(sec.textContent!==String(n))sec.textContent=n;
+  if(!phone){sec.classList.toggle('low',v.p==='play'&&n<=10);$('#bar').style.transform=`scaleX(${v.left/ROUND})`;
+    if(v.p==='play'&&n<=5&&n!==beep)play('tick');beep=n}}
+
+/* ---- the phone's moves ---- */
+function deck(cat){ /* words nobody has seen yet come first, across rounds */
+  let used=[];try{used=JSON.parse(localStorage.guloUsed||'[]')}catch(e){}
+  const all=(cat===MIX?Object.keys(WORDS):[cat]).flatMap(c=>WORDS[c].map(w=>({w,c}))).filter((x,i,a)=>a.findIndex(y=>y.w===x.w)===i);
+  let fresh=all.filter(x=>!used.includes(x.w));
+  if(fresh.length<15){const mine=new Set(all.map(x=>x.w));localStorage.guloUsed=JSON.stringify(used.filter(w=>!mine.has(w)))}
+  const old=all.filter(x=>!fresh.includes(x));
+  return[...mix(fresh,Math.random),...mix(old,Math.random)].slice(0,60)}
+function seen(w){let u=[];try{u=JSON.parse(localStorage.guloUsed||'[]')}catch(e){}if(!u.includes(w))localStorage.guloUsed=JSON.stringify([...u,w])}
+function start(cat){const t=now()+COUNT;F.set(ref('s'),{id:Math.random().toString(36).slice(2,9),cat,words:deck(cat),marks:'',showAt:t,endAt:t+ROUND})}
+function mark(m){
+  const v=view();if(v.p!=='play')return;seen(v.s.words[v.i].w);const t=now();
+  F.runTransaction(ref('s'),s=>{if(!s)return s;if(s.id!==v.s.id||s.marks.length!==v.i)return;return{...s,marks:s.marks+m,showAt:t+SHOW,endAt:s.endAt+SHOW}})}
+function end(){const v=view();if(!v.s)return;if(v.p==='play')seen(v.s.words[v.i].w);const t=now();F.update(ref('s'),{showAt:Math.min(v.s.showAt,t),endAt:t})}
+app.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.cat)start(d.cat);
+  else if(d.mark)mark(d.mark);
+  else if(d.do==='end')end();
+  else if(d.do==='lobby')F.remove(ref('s'));
+  else if(d.do==='full')document.fullscreenElement?document.exitFullscreen():root.requestFullscreen?.();
+  else if(d.do)location.search=(q.has('room')?`room=${room}&`:'')+d.do;
+  tick()});
+
+/* ---- the link ---- */
+const me=phone?'phone':'tv',it=phone?'tv':'phone',sid=Math.random().toString(36).slice(2,10);
+F.onValue(F.ref(db,'.info/serverTimeOffset'),s=>skew=s.val()||0);
+F.onValue(F.ref(db,'.info/connected'),s=>{up=!!s.val();if(up){const seat=ref(`seat/${me}/${sid}`);F.onDisconnect(seat).remove();F.set(seat,true)}});
+addEventListener('pagehide',()=>F.remove(ref(`seat/${me}/${sid}`)));
+addEventListener('pageshow',e=>{if(e.persisted&&up)F.set(ref(`seat/${me}/${sid}`),true)});
+F.onValue(ref('seat/'+it),s=>{mate=s.exists();tick()});
+setInterval(()=>document.getElementById('off').textContent=up?'':performance.now()>4000?'connecting':'',500);
+await Promise.race([document.fonts.load('800 100px Archivo','GULO'),new Promise(r=>setTimeout(r,3000))]);
+F.onValue(ref('s'),s=>{S=s.val();loaded=true;tick()});
+setInterval(tick,50);addEventListener('resize',()=>word&&word.place());
+</script>
+</body>
+</html>
