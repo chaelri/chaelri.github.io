@@ -3,17 +3,17 @@
    Basic   : Fang: two moon daggers, quick and short.
    Passive : Backstab: 40% more from behind.
    E       : Shadowstep: blinks behind the target and cuts, and they stand dazed for a moment. Harder on someone who is already low; a knockout gives it straight back.
-   R       : Veil: 2.6 s nobody sees her, and she runs. The first hit out of it is an Ambush.
+   R       : Veil: 3.9 s nobody sees her, and she runs. The first hit out of it is an Ambush.
    F (Ult) : Eclipse: she vanishes, a black moon opens on the ground, seven cuts cross it, then she lands and the moon splits. Walk out of it to live. */
-const SB_CFG={stepCD:7.5,veilCD:11,autoCD:.4,range:2.45,reach:8.5,behind:.4,ambush:2.1,low:.35,lowMul:1.5,daze:.7,flee:.3,veil:2.6,veilSpd:1.25,moonR:5.2,moonReach:7.5,speed:1.05,
+const SB_CFG={stepCD:7.5,veilCD:11,autoCD:.4,range:2.45,reach:8.5,behind:.4,ambush:2.1,low:.35,lowMul:1.5,daze:.7,flee:.3,veil:3.9,veilSpd:1.25,moonR:5.2,moonReach:7.5,speed:1.05,
   dmg:{fang:10,step:23,cut:5,burst:32}};
 UPS.shadowstep=['shadowstep','blink behind your target, cut and daze; a knockout brings it straight back',1,1,3,1];
-UPS.veil=['veil','unseen for 2.6s and faster; your first hit out of it is an ambush',1,1,3,1];
+UPS.veil=['veil','unseen for 3.9s and faster; your first hit out of it is an ambush',1,1,3,1];
 ACI.shadowstep='<path d="M20.6 3.4 19.4 9.4 12.2 16.6 9.4 13.8 16.6 6.6Z"/><path d="M8.2 12.6 13.4 17.8M10 16 6.4 19.6"/><path d="M3 5.4H10M3 9.4H7.6M3 13.4H5.4"/>';
 ACI.veil='<path d="M12 3C7.4 3 5 6.8 5 11.4V20.6L8.4 18.4 12 21 15.6 18.4 19 20.6V11.4C19 6.8 16.6 3 12 3Z"/><path d="M8.4 10.6 11 12M15.6 10.6 13 12"/>';
 const SABLE_ULT_I='<path d="M12 3A9 9 0 1 0 12 21 9 9 0 0 0 12 3ZM14.8 5.6A7.4 7.4 0 0 0 14.8 18.4"/><path d="M3 20.4 20.6 3.2"/>';
 ACD.shadowstep=()=>SB_CFG.stepCD;ACD.veil=()=>SB_CFG.veilCD;CLS_ONLY.shadowstep=CLS_ONLY.veil='sable';
-const SB={act:null,dash:null,cine:null,camOut:null,swings:0,veil:0,ghosted:false,wisp:0};
+const SB={act:null,dash:null,cine:null,camOut:null,swings:0,veil:0,ghosted:false,stepOutline:false,wisp:0};
 const sbActive=()=>!G.title&&G.cls==='sable'&&!TEAM.enabled&&!G.demo;
 /* standing behind them: they look away from where you are */
 const sbBehind=(e,x,z)=>!!(e.isBot||e.T)&&angDiff(e.face||0,Math.atan2(x-e.x,z-e.z))>1.95;
@@ -51,10 +51,25 @@ function sbBurstFx(x,z){
   for(let i=0;i<20;i++){const a=rnd(0,6.28),s=rnd(5,12);iceShard(x+Math.sin(a),rnd(.3,1.6),z+Math.cos(a),i%3?['#5b4d80','#0c0715']:['#ff5d78','#8d0f2c'],rnd(.9,2),Math.sin(a)*s,rnd(3,9),Math.cos(a)*s,rnd(.5,.9))}}
 
 /* see-through while the veil is up: every stone of the model wears one dark glass, the black outline goes */
-let sbGlass=null;
+let sbGlass=null,sbRedM=null;
 function sbGhost(on){if(SB.ghosted===on)return;SB.ghosted=on;if(!sbGlass)sbGlass=new THREE.MeshBasicMaterial({color:0x8a6bd6,transparent:true,opacity:.34,depthWrite:false,toneMapped:false});
   hero.g.traverse(o=>{if(!o.isMesh||o.renderOrder>3)return;if(on){if(o.userData.sbM)return;o.userData.sbM=o.material;if(o.parent&&o.parent.userData.hull===o||o.userData.clothInk){o.userData.sbV=o.visible;o.visible=false}else o.material=sbGlass}
     else if(o.userData.sbM){o.material=o.userData.sbM;if('sbV'in o.userData){o.visible=o.userData.sbV;delete o.userData.sbV}delete o.userData.sbM}})}
+function sbStepOutline(on){
+  if(SB.stepOutline===on)return;SB.stepOutline=on;
+  if(!sbRedM){sbRedM=silM(0xff1f48);sbRedM.toneMapped=false}
+  setHeroOutline(hero,on?sbRedM:OL_BLACK);
+  if(SB.ghosted&&on)hero.g.traverse(o=>{if(o.userData.hull&&o.userData.hull.userData.sbM)o.userData.hull.userData.sbM=sbRedM;else if(o.userData.clothInk&&o.userData.sbM)o.userData.sbM=hlInk(sbRedM)});
+}
+function sbStepMark(e,life=.48){
+  if(!e)return;const A=k2(),r=(e.T?e.T.r:.55)+.45,g=new THREE.Group();
+  const ring=kFloor(g,A.ring,A.mk(0xff1f48,1),.07,r),hex=kFloor(g,A.hex,A.mk(0xff5a78,.95),.08,r*.92);
+  const blades=[0,1,2,3].map(i=>{const q=new THREE.Group();q.rotation.y=i*Math.PI/2+Math.PI/4;const m=kPart(q,A.shard,A.mk(0xff1f48,1),[0,1.05,r*.95],[.22,0,0],[.08,.9,.08]);g.add(q);return{q,m}});
+  kfx(g,life,t=>{const q=clamp(t/life),lock=easeOut(clamp(t/.18)),snap=t>=.18?1+.22*Math.sin(clamp((t-.18)/.14)*Math.PI):1,out=clamp((life-t)/.12);
+    g.position.set(e.x,0,e.z);ring.scale.setScalar(r*(1.35-.35*lock)*snap);ring.material.opacity=out;
+    hex.scale.setScalar(r*.92*(1.25-.25*lock)*snap);hex.rotation.z=-t*5;hex.material.opacity=.95*out;
+    blades.forEach((b,i)=>{const d=r*(1.45-.5*lock)+(t>=.18?easeOut(clamp((t-.18)/.22))*.35:0);b.m.position.z=d;b.m.scale.set(.08*snap,.9*(1+.25*snap),.08*snap);b.m.material.opacity=out;b.q.rotation.y=i*Math.PI/2+Math.PI/4+t*1.6})});
+}
 
 /* ---- you ---- */
 const sbHit=(e,n,kb,o={})=>{const back=!o.noBack&&(o.back||sbBehind(e,P.x,P.z));hitEnemy(e,n*(back?1+SB_CFG.behind:1),{x:P.x,z:P.z,kb,el:'gem',kind:'skill',...o});if(back)kStreak(e.x,e.z,P.face+Math.PI/2,2,.4,.22,1.2,SB_RED);return back};
@@ -69,7 +84,7 @@ function sbSpot(t,from=P){ // behind them if there is room, else beside them, el
 function sableCast(k){
   if(!sbActive()||kitHeld()||SB.cine)return;if(SB.act&&SB.act.k!=='fang')return;
   if(k==='shadowstep'){if(P.acd.shadowstep>0)return;const t=kTarget(SB_CFG.reach),a={x:P.x,z:P.z},b=t?sbSpot(t):kitWallEnd(P.x,P.z,P.face,6);kitCD(k,ACD.shadowstep()*CDM());P.atkT=-1;
-    sbPuff(a.x,a.z);sbLine(a,b);P.x=b.x;P.z=b.z;P.vx=P.vz=P.kx=P.kz=0;if(t)P.face=Math.atan2(t.x-b.x,t.z-b.z);P.inv=Math.max(P.inv,.2);SB.act={k:'step',t:0,len:.5,at:.2,f:t,hit:false,hide:.1};sbPuff(b.x,b.z,6,.8);sfx('sbStep');return}
+    sbPuff(a.x,a.z);sbLine(a,b);P.x=b.x;P.z=b.z;P.vx=P.vz=P.kx=P.kz=0;if(t){P.face=Math.atan2(t.x-b.x,t.z-b.z);sbStepMark(t,.48)}P.inv=Math.max(P.inv,.2);SB.act={k:'step',t:0,len:.5,at:.2,f:t,hit:false,hide:.1};sbPuff(b.x,b.z,6,.8);sfx('sbStep');return}
   if(k==='veil'){if(P.acd.veil>0)return;kitCD(k,ACD.veil()*CDM());P.atkT=-1;SB.act={k:'veil',t:0,len:.32};SB.veil=SB_CFG.veil;if(G.mode==='royale'&&BR.me)BR.me.openT=0;sbPuff(P.x,P.z,12,1.1);ringFx(P.x,P.z,0x9a6bff,.4,2.4,.36,.85);sfx('sbVeil');return}
   if(k==='ult'){if(!(P.charge>=1))return;KRAW=true;P.charge=0;P.atkT=-1;SB.act=null;SB.veil=0;sbGhost(false);
     const t=kTarget(SB_CFG.moonReach+1),face=t?Math.atan2(t.x-P.x,t.z-P.z):P.face,d=t?Math.min(SB_CFG.moonReach,Math.hypot(t.x-P.x,t.z-P.z)):3.6,b=kitWallEnd(P.x,P.z,face,d);P.face=face;
@@ -91,6 +106,7 @@ function sableTick(dt,raw,t){
     if(a.k==='step'&&!a.hit){if(a.f&&rkLive(a.f))P.face=Math.atan2(a.f.x-P.x,a.f.z-P.z);if(a.t>=a.at){a.hit=true;const amb=sbOpen();sbFangFx(P.x,P.z,P.face,0,true);sbFangFx(P.x,P.z,P.face,1,true);const e=a.f&&rkLive(a.f)&&Math.hypot(a.f.x-P.x,a.f.z-P.z)<3.4+(a.f.T?a.f.T.r:0)?a.f:kNear(P,2.6)[0];
       if(e){const low=e.hp<(e.max||e.hp)*SB_CFG.low;sbHit(e,SB_CFG.dmg.step*(low?SB_CFG.lowMul:1)*(amb?1.35:1),3);if(rkLive(e)&&!(G.mode==='royale'&&brInvul(e)))e.stun=Math.max(e.stun||0,SB_CFG.daze);sfx('sbStab');shake=Math.max(shake,.24);hs(.06);if(!(e.hp>0)&&!e.net||e.state==='dead'){P.acd.shadowstep=Math.min(P.acd.shadowstep,.8);popNum(P.x,3,P.z,'again!','say','#ff6a86')}}}}
     if(a.t>=a.len)SB.act=null}}
+  sbStepOutline(!!(SB.act&&SB.act.k==='step'&&SB.act.f&&P.alive&&!(P.roll>0)));
   const c=SB.cine;if(c){if(!P.alive){kitCineOff(SB);hero.g.visible=true;return}c.t+=raw;sableUlt(c,raw)}
   if(!hero.g.visible&&!sbGone())hero.g.visible=true;else if(sbGone())hero.g.visible=false}
 function sablePoseMe(dt,raw,t,moving){
@@ -104,4 +120,4 @@ function sableShot(c){const U=SB_ULT,t=c.t,f=c.sa??=kSide(c.face);
 KIT.sable={S:SB,active:sbActive,cast:sableCast,tick:sableTick,pose:sablePoseMe,cam:(LK,dt)=>kitCam(SB,LK,dt,sableShot),basic:sbBasic,cd:()=>SB_CFG.autoCD,range:()=>SB_CFG.range,
   slow:()=>SB.cine&&SB.cine.t<SB_ULT.burst&&!rkMotion.matches?.3:1,speed:()=>SB_CFG.speed*(SB.veil>0?SB_CFG.veilSpd:1),el:'gem',slots:['shadowstep','veil'],
   ult:{i:SABLE_ULT_I,name:'Eclipse',title:'eclipse: vanish, cut everyone on the black moon seven times, then split it'},
-  reset(){if(SB.cine)kitCineOff(SB);sbGhost(false);if(sbGone())hero.g.visible=true;Object.assign(SB,{act:null,dash:null,camOut:null,swings:0,veil:0,wisp:0})}};
+  reset(){if(SB.cine)kitCineOff(SB);sbStepOutline(false);sbGhost(false);if(sbGone())hero.g.visible=true;Object.assign(SB,{act:null,dash:null,camOut:null,swings:0,veil:0,wisp:0})}};

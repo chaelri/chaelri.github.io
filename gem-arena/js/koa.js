@@ -6,11 +6,11 @@
    R       : Riptide: rides a wave and takes everyone in front of it along. If the ride ends on a wall, it breaks on top of them.
    F (Ult) : Megalodon: the ground turns to water, something circles under it, and then it jumps.
    One set of rules for you, the rivals and the other phone: u is P (you) or a rival. Only the owner of a hit deals damage; js/koa-iris.js runs the clock. */
-const KO={sink:.15,swim:1.15,speed:13.4,turn:8,breachR:2.7,stun:.5,ride:8.2,soak:4.5,bite:.022,wave:4.9,ultR:4.3,ultReach:8.6,
+const KO={sink:.15,swim:2.3,speed:13.4,turn:8,breachR:2.7,stun:.5,ride:8.2,soak:4.5,bite:.022,wave:4.9,ultR:4.3,ultReach:8.6,
   under:.5,lock:.8,leap:1.1,fall:2.02};
 const KOA_KIT={basic:'jab',range:2.7,cycle:3,cd:.5,slots:['dive','surf'],aim:{dive:11,surf:7.5},reach:KO.ultReach+.6,vig:'4,44,58',
-  dmg:{jab:9,third:15,breach:17,surf:13,wipe:12,ult:40,fall:10},color:0x7fe3ee};
-const KOA_TIME={jab:[.37,.14],dive:[1.5,9],breach:[.56,.07],surf:[1,.16],ultkoa:[2.6,1.3]};
+  dmg:{jab:10,third:17,breach:20,surf:15,wipe:14,ult:46,fall:12},color:0x7fe3ee};
+const KOA_TIME={jab:[.37,.14],dive:[2.7,9],breach:[.56,.07],surf:[1,.16],ultkoa:[2.6,1.3]};
 const KOA_UPS=[
   ['koa','dive','shark dive','swim underground, untouchable; come up under a foe and stun them for 0.5s. press again to surface early',10,'M2 17.5C5 15.6 7.2 19.4 10.2 17.5 13.2 15.6 15.4 19.4 18.4 17.5 19.8 16.6 21 16.8 22 17.4M5.6 13.6C7.6 7.8 11.4 4.2 17 3 15 6.6 15.2 10.4 17.4 13.6Z'],
   ['koa','surf','riptide','ride a wave and drag foes along; slam them into a wall to stun for 0.8s',9,'M2 20H22M2.6 16.4C3.6 8.4 8.4 3.6 14.6 3.8 19.4 4 21.8 7.4 21.2 11 20.2 8.8 17.6 8 15.6 9.4 13.2 11.2 13.8 14.8 17 16.4Z']];
