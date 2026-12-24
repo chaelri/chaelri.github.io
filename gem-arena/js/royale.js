@@ -288,7 +288,7 @@ function royaleTick(dt,raw){
 /* ---- hooks used by the shared game code ---- */
 const royaleCollide=(o,r)=>brWallPush(o,r),royalePointInWall=(x,z,p)=>brInWall(x,z,p),
 /* who your hero goes for by itself. While you are hidden it holds back until they are close, so you can ambush; a skill opens the fight */
-royaleCanTarget=e=>{if(e.ally||BR.can&&!BR.can(e))return false;if(e.isBox&&enemies.some(q=>q!==e&&!q.isBox&&q.g.visible&&(q.isBot||q.angry)&&Math.hypot(q.x-P.x,q.z-P.z)<royaleRange()+2.5))return false;/* a fight comes before a box */if(e.isBot&&!e.g.visible||!brClear(P.x,P.z,e.x,e.z))return false;const me=BR.me;return brBushAt(P.x,P.z)<0||G.time<(me.openT||0)||Math.hypot(e.x-P.x,e.z-P.z)<(ROLE_OF[G.cls]==='marksman'?7:4)};
+royaleCanTarget=e=>{if(e.ally||BR.can&&!BR.can(e))return false;if(e.isBox&&enemies.some(q=>q!==e&&q.isBot&&!q.ally&&q.state!=='dead'&&q.g.visible&&!(BR.can&&!BR.can(q))&&brClear(P.x,P.z,q.x,q.z)&&Math.hypot(q.x-P.x,q.z-P.z)-q.T.r<royaleRange()))return false;/* a hero fight comes before a box, monsters compete by distance */if(e.isBot&&!e.g.visible||!brClear(P.x,P.z,e.x,e.z))return false;const me=BR.me;return brBushAt(P.x,P.z)<0||G.time<(me.openT||0)||Math.hypot(e.x-P.x,e.z-P.z)<(ROLE_OF[G.cls]==='marksman'?7:4)};
 const royalePowerMult=()=>BR.on?BR_LOOT.power.v[BR.gear.power]:1,royaleSpeedMult=()=>BR.on?(BR.hold>0||BR.rootT>0||BR.over?0:BR_LOOT.boots.v[BR.gear.boots]*(BR.me.kSlow>G.time?.55:1)*brWade(P)):1;
 {const n=tryNova;tryNova=function(){if(BR.on&&(BR.hold>0||BR.over||brHeldBy(BR.me)))return;return n.apply(this,arguments)}}
 const royaleRange=()=>BR.me?brReach(BR.me):3,royaleZoom=()=>(VW()<VH()?1.05:1.36)*BR.zoom;
