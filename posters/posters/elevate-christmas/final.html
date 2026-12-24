@@ -47,7 +47,7 @@ const stable=(x,y,z,o)=>{const hex=(a,b,r,f)=>poly([0,1,2,3,4,5].map(i=>`${F(a+M
  const beams=f=>`<path d="M-62 -74h8V0h-8ZM54 -74h8V0h-8Z" fill="${f}"/><path d="M-88 -55L0 -120L88 -55" fill="none" stroke="${f}" stroke-width="11"/>`;
  const man=f=>poly('-24,0 -18,-14 18,-14 24,0',f);
  const fig=f=>hex(-38,-36,6.5,f)+poly('-52,0 -48,-26 -38,-30 -28,-26 -22,0',f)+hex(39,-54,6.5,f)+poly('30,0 32,-46 46,-46 49,0',f);
- return `<g transform="translate(${x} ${y}) scale(${z})">${G(wall,o.wall,o.wall2,'ss')}${G(inner,o.b2,o.beam2)}${S(fig(o.fig),'s0')}<g transform="translate(4.5 -25.5) scale(.5)">${S(`<path d="M-32 22L-42 47M32 22L42 47" stroke="#8A4F1C" stroke-width="8" stroke-linecap="round"/><path d="M-44 -2H44L32 28H-32Z" fill="#A9662A"/>`,'s0')}${S(`<ellipse cx="4" cy="-8" rx="28" ry="14" transform="rotate(-14 4 -8)" fill="${o.fig}"/><circle cx="-20" cy="-16" r="12" fill="${o.fig}" stroke="${o.wall}" stroke-width="3.5"/>`,'s0')}</g>${G(beams,o.beam,o.beam2)}</g>`};
+ return `<g transform="translate(${x} ${y}) scale(${z})">${G(wall,o.wall,o.wall2,'ss')}${G(inner,o.b2,o.beam2)}${S(fig(o.fig),'s0')}<g transform="translate(4.5 -25.5) scale(.5)">${S(`<path d="M-32 22L-42 47M32 22L42 47" stroke="#8A4F1C" stroke-width="8" stroke-linecap="round"/><path d="M-44 -2H44L32 28H-32Z" fill="#A9662A"/>`,'s0')}${S(`<path d="M-24 -8L-15 -19L4 -23L23 -19L32 -10L24 1L5 6L-14 2Z" transform="rotate(-14 4 -8)" fill="${o.fig}"/><path d="M-34 -16L-27.5 -27.3H-14.5L-8 -16L-14.5 -4.7H-27.5Z" fill="${o.fig}" stroke="${o.wall}" stroke-width="3.5"/>`,'s0')}</g>${G(beams,o.beam,o.beam2)}</g>`};
 const DARK={beam:'#4A1714',beam2:C.ox,b2:'#5d1f1a',wall:C.light,wall2:'#d9b163',fig:C.ox,man:C.amber,man2:'#9c6826'};
 // stable, Mary, Joseph and Baby Jesus: same shapes as the Merry Christmas looper (floor at y=98)
 const RED={r:'#B51C24',rd:'#7A1218',deep:'#8E151C'};
@@ -67,7 +67,7 @@ const poster=(id,art,css)=>`<section class="p" id="${id}"><svg viewBox="0 0 1080
 <svg class="ink" viewBox="0 0 1080 1350"><filter id="ik" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".42" numOctaves="4" seed="21"/><feColorMatrix type="matrix" values="0 0 0 0 .02  0 0 0 0 .07  0 0 0 0 .06  22 0 0 0 -14"/></filter><rect width="1080" height="1350" filter="url(#ik)"/></svg></section>`;
 
 /* C: one gold circle, one stable */
-const drift='M-60 734H168a29 29 0 0 0 4 -58a44 44 0 0 0 -74 -30a64 64 0 0 0 -118 -8H-60Z';
+const drift=['4','5'].includes(new URLSearchParams(location.search).get('fx'))?'':'M-60 734H168a29 29 0 0 0 4 -58a44 44 0 0 0 -74 -30a64 64 0 0 0 -118 -8H-60Z';
 // cut-paper stars, shadowed like every other sheet
 const spark=(x,y,r)=>{const q=r*.2;return S(`<path d="M${x} ${y-r}Q${x+q} ${y-q} ${x+r*.72} ${y}Q${x+q} ${y+q} ${x} ${y+r}Q${x-q} ${y+q} ${x-r*.72} ${y}Q${x-q} ${y-q} ${x} ${y-r}Z" fill="${C.light}"/>`,'ss')};
 const five=(x,y,r,t,f=C.light)=>{let p='';for(let i=0;i<10;i++){const a=(i*36+t)*Math.PI/180,d=i%2?r*.47:r;p+=(i?'L':'M')+(x+d*Math.sin(a)).toFixed(1)+' '+(y-d*Math.cos(a)).toFixed(1)}return S(`<path d="${p}Z" fill="${f}" stroke="${f}" stroke-width="3" stroke-linejoin="round"/>`,'ss')};
@@ -102,6 +102,9 @@ const c=(k)=>{let s='';const lv=3;
  // bold red sweep under the title, rising left to right
  const fx=new URLSearchParams(location.search).get('fx');
  const sheet=(d,f)=>S(P(d,f));
+ // 4: three layered waves, thicker on the left. 5: the same flow in straight cuts
+ if(fx==='4')s+=sheet('M-30 640C200 612 340 512 570 526C810 540 930 492 1110 436V548C900 612 790 670 560 654C330 638 200 764 -30 800Z',RED.deep)+sheet('M-30 672C200 648 340 548 570 562C810 576 930 528 1110 478V544C900 602 790 650 560 634C330 618 200 734 -30 768Z',RED.r)+sheet('M-30 764C200 730 330 614 560 630C790 646 900 598 1110 540V554C900 614 790 668 560 652C330 636 200 756 -30 792Z',C.light);
+ if(fx==='5')s+=sheet('M-30 648L150 618L360 530L590 524L780 540L940 506L1110 438V548L920 612L760 660L560 650L370 660L170 756L-30 800Z',RED.deep)+sheet('M-30 682L160 654L370 564L590 558L780 574L950 538L1110 480V542L920 598L760 640L560 630L370 640L180 724L-30 766Z',RED.r)+sheet('M-30 762L180 720L370 636L560 626L760 636L920 594L1110 538V554L920 612L760 654L560 644L370 654L180 742L-30 792Z',C.light);
  // 3: two layered waves that pass behind the glow
  if(fx==='3')s+=sheet('M-30 668C190 640 330 540 560 552C800 564 900 520 1110 468V566C900 624 790 668 560 650C330 634 200 752 -30 786Z',RED.deep)+sheet('M-30 690C190 668 340 566 560 578C800 592 910 546 1110 500V536C900 590 800 640 560 624C330 608 200 724 -30 754Z',RED.r);
  s+=ring(318,C.n1)+ring(262,C.n2)+G(f=>`<circle cx="540" cy="858" r="204" fill="${f}"/>`,C.light,'#E3B45E','sh');
