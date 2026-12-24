@@ -106,9 +106,9 @@ function rides(R,dt){
         if(!(s.leap>0)&&(wall&&!R.ctrl||s.t>R.T||u===P&&P.roll>0||bwBusy(u)))rideOff(R,i,true)}
       else{const v=Math.hypot(u.vx,u.vz);if(v>3){const d=toyTurn(s.a,Math.atan2(u.vx,u.vz));s.a+=d*Math.min(1,dt*9);s.lean+=(clamp(d*3,-1,1)*.3-s.lean)*Math.min(1,dt*7)}if(s.t>R.T+1.6)rideOff(R,i,false)}
       if(s.u){s.x=u.x;s.z=u.z;tilt=-s.lean;y=R.step(s,u,dt,brNear(s.x,s.z));u.hopY=R.seat+y;
-        const o=u===P?BR.me:u;if(!R.ctrl||s.v>=4.5)for(const e of bwAll()){if(e===u||(s.hit.get(e)||0)>G.time||e.hop||e.ride||Math.hypot(e.x-s.x-Math.sin(s.a)*.6,e.z-s.z-Math.cos(s.a)*.6)>1.7)continue;s.hit.set(e,G.time+(R.ctrl?1:99));if(brMate(o,e===P?BR.me:e))continue;if(R.hit(e,s,o)&&brNear(e.x,e.z)){sfx('slam');if(e===P||u===P)shake=Math.max(shake,.22)}}
+        const o=u===P?BR.me:u;if(R.hit&&(!R.ctrl||s.v>=4.5))for(const e of bwAll()){if(e===u||(s.hit.get(e)||0)>G.time||e.hop||e.ride||Math.hypot(e.x-s.x-Math.sin(s.a)*.6,e.z-s.z-Math.cos(s.a)*.6)>1.7)continue;s.hit.set(e,G.time+(R.ctrl?1:99));if(brMate(o,e===P?BR.me:e))continue;if(R.hit(e,s,o)&&brNear(e.x,e.z)){sfx('slam');if(e===P||u===P)shake=Math.max(shake,.22)}}
         BR_MAP.danger.push({x:s.x+Math.sin(s.a)*3.4,z:s.z+Math.cos(s.a)*3.4,r:2.2})}}
-    if(R.idle)R.idle(s,dt);s.g.visible=s.s>.02;s.g.scale.setScalar(Math.max(.01,s.s));s.g.position.set(s.x,y,s.z);s.g.rotation.set(s.pitch||0,s.a,tilt,'YXZ')}}
+    if(R.idle){const iy=R.idle(s,dt);if(!s.u&&typeof iy==='number')y=iy}s.g.visible=s.s>.02;s.g.scale.setScalar(Math.max(.01,s.s));s.g.position.set(s.x,y,s.z);s.g.rotation.set(s.pitch||0,s.a,tilt,'YXZ')}}
 /* a rival takes one to cross the map, or to run somebody down */
 function rideWant(R,u,x,z){if(u.ride||G.time<(u.hopT||0)+3)return null;const f=u.foe,D=Math.hypot(x-u.x,z-u.z),far=f&&(f.cls||f.isMe)?Math.hypot(f.x-u.x,f.z-u.z):0;
   return!f&&D>13||far>5&&far<15?R.l.find(s=>!s.u&&!(s.wait>0)&&Math.hypot(s.x-u.x,s.z-u.z)<(f?5:9)&&brWalk(u.x,u.z,s.x,s.z,.5))||null:null}

@@ -104,7 +104,8 @@ function snThings(T){
 
   /* ---- the docks of the carpets ---- */
   for(const[i,[x,z,k]]of SN_DOCKS.entries()){const m=k?'teal':'rose',c=k?'blueD':'red';add('pale',C(2,1.8,.22,8),x,.1,z,0,PI/8);add(m,C(1.5,1.5,.05,8),x,.23,z,0,PI/8,0,1,false);for(const q of[0,1,2,3]){const a=PI/4+q*PI/2;add('gold',C(.13,.1,1.5,6),x+Math.cos(a)*1.9,.75,z+Math.sin(a)*1.9);add(m,O(.26),x+Math.cos(a)*1.9,1.7,z+Math.sin(a)*1.9,0,0,0,[1,1.3,1],false)}BR_LAMPS.push({x,z,c:k?[.4,.95,.9]:[1,.55,.6],r:3.4,k:.5});
-    const o=SN_DOCKS[i^1];SN.rugs.push({t:-1,x,z,a:Math.atan2(o[0]-x,o[1]-z),k:1,m:loose(()=>{for(let j=0;j<7;j++)add(j===0||j===6?'gold':j%2?c:m,B(1.7,.12,.38),0,.07*Math.sin(j*1.3),(j-3)*.38,.16*Math.cos(j*1.3));add('gold',O(.4),0,.1,0,0,0,0,[1,.14,1.2],false);for(const e of[-1,1])for(let j=-2;j<3;j++)add('cream',B(.12,.07,.3),j*.36,0,e*1.42,0,0,0,1,false)})})}
+    const o=SN_DOCKS[i^1],s=rideNew([x,z,Math.atan2(o[0]-x,o[1]-z)]);s.g=loose(()=>{for(let j=0;j<7;j++)add(j===0||j===6?'gold':j%2?c:m,B(1.7,.12,.38),0,.07*Math.sin(j*1.3),(j-3)*.38,.16*Math.cos(j*1.3));add('gold',O(.4),0,.1,0,0,0,0,[1,.14,1.2],false);for(const e of[-1,1])for(let j=-2;j<3;j++)add('cream',B(.12,.07,.3),j*.36,0,e*1.42,0,0,0,1,false)});s.g.rotation.order='YXZ';SN.rugs.push(s)}
+  SN_RUG.l=SN.rugs;
 
   /* ---- between the places ---- */
   for(const[x,z,s]of[[-8.6,-14,.9],[17.4,-15.4,.85],[-17.4,13.4,.9],[-31.6,-31.4,1],[31.6,-31.6,.95],[12,17.4,.85]])palm(x,z,s);
@@ -195,22 +196,25 @@ function snSink(u,i,net){
       u.pose=Object.assign(u.pose||{},{x:u.x,y:1.05+u.hopY,z:u.z,pitch:0,yaw:yaw+(k<.5?k*25.13:0),s:1,arms:k<.5?-2.8:-1.2})}})}
 /* ---- the whirlwind: the same slow loop all day ---- */
 const snDevil=t=>{const a=t*.2,r=16+3.2*Math.sin(t*.31);return[Math.cos(a)*r,Math.sin(a)*r]};
+const SN_RUG={l:SN.rugs,say:'r',bye:'q',ctrl:true,T:6,v0:5,max:15,acc:30,turn:7.5,seat:.18,
+  on(s,u){sfx('nova');ringFx(u.x,u.z,0xffd875,.5,2.4,.4,.85);bwBurst(u.x,.6,u.z,8,.38,0xffd875,3,1.4,.6)},
+  off(s){sfx('whump');bwBurst(s.x,.8,s.z,10,.48,0xffd875,3.5,1.8,.7)},
+  hit:null,
+  step(s,u,dt,near){if(near&&Math.random()<dt*24)trail(u.x+rnd(-.6,.6),.4+(u.hopY||0),u.z+rnd(-.6,.6),'gold',.45,.9);s.pitch=.05*Math.sin(G.time*7);return 1.15+.14*Math.sin(G.time*5)},
+  idle(s){if(s.u)return;s.pitch=.04*Math.sin(G.time*2.3+s.hx);return .62+.1*Math.sin(G.time*2+s.hx)}};
 function snTick(dt){
-  const t=bwClock(SN,dt);brPads();brJumps(dt);snWorm(dt);snLamp(dt);SN.pitM.uniforms.t.value=t;for(let i=4;i<7;i++){const p=BR_MAP.pads[i];if(p.cd>0)p.cd-=dt}
+  const t=bwClock(SN,dt);BR_MAP.danger=[];brPads();brJumps(dt);rides(SN_RUG,dt);snWorm(dt);snLamp(dt);SN.pitM.uniforms.t.value=t;for(const p of BR_MAP.pads)if(p.cd>0)p.cd-=dt;
   const[dx,dz]=snDevil(t);if(bwLive())for(const u of bwAll())if(!u.net&&!u.hop&&G.time>(u.hopT||0)+1.2&&Math.hypot(u.x-dx,u.z-dz)<1.6&&!bwRolls(u)&&!bwBusy(u)){if(bwToss(u,Math.random()*6.283,9.5,5.5,1.15)&&brNear(u.x,u.z)){sfx('nova');ringFx(dx,dz,0xffe2a8,.6,3,.4,.8)}}
   SN.devil.position.set(dx,.05,dz);SN.devil.material.uniforms.t.value=t;if(brNear(dx,dz)&&Math.random()<dt*9)trail(dx+rnd(-1,1),.2,dz+rnd(-1,1),'gold',.4,1);
   SN.gem.rotation.y=t*.8;SN.gem.position.y=1.95+.14*Math.sin(t*1.7);SN.astro.rotation.y=t*.5;SN.astro.rotation.x=.25*Math.sin(t*.6);
-  for(const[i,r]of SN.rugs.entries()){const p=BR_MAP.pads[i];if(r.t>=0){r.t+=dt;const u=r.u;if(!u||!u.hop||r.t>r.len+.3){r.t=-1;r.k=0;continue}r.m.position.set(u.x,.55+(u.hopY||0)-.5,u.z);r.m.rotation.set(.05*Math.sin(t*7),r.a,.06*Math.sin(t*5));r.m.scale.setScalar(1.12);if(brNear(u.x,u.z)&&Math.random()<dt*24)trail(u.x+rnd(-.6,.6),.4+u.hopY,u.z+rnd(-.6,.6),'gold',.45,.9)}
-    else{if(p.cd>0)p.cd-=dt;else r.k=Math.min(1,r.k+dt*3);r.m.scale.setScalar(Math.max(.01,r.k));r.m.position.set(r.x,.62+.1*Math.sin(t*2+i),r.z);r.m.rotation.set(.04*Math.sin(t*2.3+i),r.a,.05*Math.sin(t*1.9+i))}}
   const[fg,l]=SN.dust,p=fg.attributes.position;for(let i=0;i<l.length;i++){const q=l[i];p.setXYZ(i,camT.x+((q[0]+t*2.6-camT.x)%40+60)%40-20,q[1]+.4*Math.sin(t+q[3]),camT.z+((q[2]+t*.7+Math.sin(t*.8+q[3])-camT.z)%40+60)%40-20)}p.needsUpdate=true}
 BR_MAPS.sands={id:'sands',name:'the sleeping sands',at:'walk softly',ground:true,build:snBuild,tick:snTick,garden:{x:24,z:24},pests:['scarab','cactus','mummy'],lists:null,g:null,mask:null,water:null,danger:null,
-  pads:[...SN_DOCKS.map(([x,z],i)=>{const o=SN_DOCKS[i^1],a=Math.atan2(x-o[0],z-o[1]);return{x,z,r:1.25,to:[[o[0]+Math.sin(a)*3.4,o[1]+Math.cos(a)*3.4]],at:0,cd:0}}),
-    ...SN_PITS.map(([x,z],i)=>{const[a,b]=SN_PITS[(i+1)%3],L=Math.hypot(a,b);return{x,z,r:1.5,to:[[a-a/L*3.6,b-b/L*3.6]],at:0,cd:0}})],
-  toys(){return SN.signs||(SN.signs=[...BR_MAP.pads.map((p,i)=>({x:p.x,z:p.z,y:i<4?2.5:1.5,name:i<4?'flying carpet':'sinkhole',get on(){return!(p.cd>0)}})),...SN_LAMPS.map(([x,z],i)=>({x,z,y:2.9,name:'magic lamp: stay to rub it',get on(){const L=SN.lamp;return L.at===i&&!(L.wait>0)&&L.t<0}}))])},
+  pads:[...SN_PITS.map(([x,z],i)=>{const[a,b]=SN_PITS[(i+1)%3],L=Math.hypot(a,b);return{x,z,r:1.5,to:[[a-a/L*3.6,b-b/L*3.6]],at:0,cd:0}})],
+  toys(){return SN.signs||(SN.signs=[...SN.rugs.map(s=>({x:s.hx,z:s.hz,y:2.5,name:'flying carpet',get on(){return!s.u&&!(s.wait>0)}})),...BR_MAP.pads.map(p=>({x:p.x,z:p.z,y:1.5,name:'sinkhole',get on(){return!(p.cd>0)}})),...SN_LAMPS.map(([x,z],i)=>({x,z,y:2.9,name:'magic lamp: stay to rub it',get on(){const L=SN.lamp;return L.at===i&&!(L.wait>0)&&L.t<0}}))])},
   /* the lamp on the little map */
   mark(c){const L=SN.lamp;if(L.wait>0||L.t>=0)return;const[x,z]=SN_LAMPS[L.at],r=3+.5*Math.sin(G.time*5);c.fillStyle='#ffd66b';c.strokeStyle='#1c1315';c.lineWidth=1;c.beginPath();c.moveTo(x-r,z-r);c.lineTo(x+r,z-r);c.lineTo(x+r,z+r);c.lineTo(x-r,z+r);c.closePath();c.fill();c.stroke()},
   /* a rival with nobody after it goes for the lamp when it is close, and stays until it is done */
-  short(u,x,z){const L=SN.lamp;if(u.foe||u.hop||L.wait>0||L.t>=0||L.who&&L.who!==u&&L.rub>.2)return null;const[a,b]=SN_LAMPS[L.at],d=Math.hypot(a-u.x,b-u.z);return d<15&&(d<1.6||brWalk(u.x,u.z,a,b,.5))?{x:a+Math.sin(bwId(u).length)*.6,z:b+.9}:null},
-  throw(u,i,k,net){const p=BR_MAP.pads[i];if(i>3){p.cd=1.4;snSink(u,i-4,net);return}const[x,z]=p.to[0],r=SN.rugs[i],len=Math.hypot(x-p.x,z-p.z)/14;p.cd=len+3;Object.assign(r,{t:0,u,len:len+.25});brJump(u,{x,z,len,h:1.5,wait:.18,glide:true,net,rest:1});if(brNear(p.x,p.z)){sfx('nova');ringFx(p.x,p.z,i>1?0x6fe0d2:0xff9fb0,.5,2.6,.45,.9)}},
-  reset(){bwReset();SN.t=0;SN.signs=null;Object.assign(SN.lamp,{at:0,rub:0,who:null,wait:6,t:-1,u:null});Object.assign(SN.worm,{st:0,t:0,gap:7,u:null});for(const r of SN.rugs){r.t=-1;r.k=1}},
-  hear(m){if(bwHear(SN,m))return;const[k,...a]=m;if(k==='h'||k==='n'||k==='m')snDo(k,...a);if(k==='l')snFree(a[0],a[1])}};
+  short(u,x,z){const L=SN.lamp;if(u.foe||u.hop||L.wait>0||L.t>=0||L.who&&L.who!==u&&L.rub>.2)return rideWant(SN_RUG,u,x,z);const[a,b]=SN_LAMPS[L.at],d=Math.hypot(a-u.x,b-u.z);return d<15&&(d<1.6||brWalk(u.x,u.z,a,b,.5))?{x:a+Math.sin(bwId(u).length)*.6,z:b+.9}:rideWant(SN_RUG,u,x,z)},
+  throw(u,i,k,net){const p=BR_MAP.pads[i];p.cd=1.4;snSink(u,i,net)},
+  reset(){bwReset();SN.t=0;SN.signs=null;Object.assign(SN.lamp,{at:0,rub:0,who:null,wait:6,t:-1,u:null});Object.assign(SN.worm,{st:0,t:0,gap:7,u:null});SN.rugs.forEach(rideHome)},
+  hear(m){if(bwHear(SN,m))return;const[k,...a]=m;if(k==='r')rideOn(SN_RUG,a[0],bwGet(a[1]),a[2]);if(k==='q')rideOff(SN_RUG,a[0],false);if(k==='h'||k==='n'||k==='m')snDo(k,...a);if(k==='l')snFree(a[0],a[1])}};
