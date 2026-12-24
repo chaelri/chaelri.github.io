@@ -1,0 +1,9 @@
+// How a duos or trios match goes when auto play drives your hero: how often your team wins, how long it lasts, how much is revived.
+//   node tests/play.mjs tests/steps/squad-sim.js --url '?mute&dev' --type trios --n 8 [--teams 3] [--js "SQ_CFG.duel=.4"]
+const arg=(k,d)=>{const i=process.argv.indexOf('--'+k);return i<0?d:process.argv[i+1]},N=+arg('n',6);await evalJS(`BR.type='${arg('type','duos')}';BR.teams=${arg('teams',3)};${arg('js','')};0`);
+await evalJS(`window.R={g:0,win:0,len:0,mine:0,theirs:0,kills:0,ms:[],place:[],long:0};{const r=sqRevive;sqRevive=function(id){const f=SQ.fallen.find(q=>q.id===id),t=performance.now();r.apply(this,arguments);R.ms.push(+(performance.now()-t).toFixed(1));if(f)f.sq?R.theirs++:R.mine++}}0`);
+const H=['sword','bow','bram','iris','koa','veya','support','rook','sable'];
+for(let g=0;g<N;g++){if(g){await evalJS('toLobby();0');await wait(300)}await start(H[(g+ +arg('from',0))%9],'BR.auto=true');await evalJS('BR.hold=0;window.TT=0;0');
+ for(let i=0;i<60;i++)if(await evalJS(`(()=>{const a=performance.now();while(performance.now()-a<500&&!BR.over&&!BR.fin&&TT<260){G.paused=false;step(1/30,TT,1/30);TT+=1/30;if(SQ.downAt)SQ.downAt-=33}return BR.over||!!BR.fin||TT>=260})()`))break;
+ for(let i=0;i<40&&!(await evalJS('BR.over||TT>=260'));i++)await wait(100);await evalJS(`{R.g++;R.win+=BR.won?1:0;R.len+=TT;R.kills+=BR.kills;R.place.push(BR.over?BR.place:-1);if(TT>=260)R.long++}0`)}
+const r=JSON.parse(await evalJS('JSON.stringify(R)'));console.log(arg('type','duos'),`${r.win}/${r.g} won, ${Math.round(r.len/r.g)} s, revives per match: yours ${(r.mine/r.g).toFixed(1)}, rivals ${(r.theirs/r.g).toFixed(1)}, kills ${(r.kills/r.g).toFixed(1)}, places ${r.place}, never ended ${r.long}, a revive costs ${Math.max(0,...r.ms)} ms at most`);if(errors.length)console.log('ERRORS',errors.slice(0,3));

@@ -47,7 +47,7 @@ function brTag(text,color,gear){
     c.textAlign='left';c.strokeText(text,x,50);c.fillText(text,x,50);x+=nw+ng;
     c.shadowBlur=6;list.forEach(([k,t])=>{c.drawImage(brLootTex(k,BR_TIER[t]).image,x,50-gs/2,gs,gs);x+=gs+gg})}
   const t=new THREE.CanvasTexture(cv);t.generateMipmaps=false;t.minFilter=THREE.LinearFilter;return t}
-function brTagSync(b){if(!b||!b.tag)return;const tex=brTag(b.name,'#ffffff',b.gear);b.tag.material.map=tex;b.tag.material.needsUpdate=true;if(b.tex)b.tex.dispose();b.tex=tex}
+function brTagSync(b){if(!b||!b.tag)return;const tex=brTag(b.name,b.tagC||'#ffffff',b.gear);b.tag.material.map=tex;b.tag.material.needsUpdate=true;if(b.tex)b.tex.dispose();b.tex=tex}
 const brPlaneG=new THREE.PlaneGeometry(1,1),brFlat=(color,z,order)=>{const m=new THREE.Mesh(brPlaneG,new THREE.MeshBasicMaterial({color,depthTest:false,transparent:true,depthWrite:false,toneMapped:false}));m.position.z=z;m.renderOrder=order;return m};
 function brSpawnBot(cls,n,x,z,name=BR_HERO[cls].name+' '+n){
   const cfg=BR_HERO[cls],g=new THREE.Group(),body=brBody(cls),bar=new THREE.Group(),tex=brTag(name,'#ffffff');
@@ -93,18 +93,20 @@ const brHid=(v,u)=>{if(!u.cls||u.ally&&v.isMe)return false;const d=Math.hypot(u.
   return !open&&brBushAt(u.x,u.z)>=0&&d>brSpotR(v)};
 const brSees=(u,f)=>Math.hypot(f.x-u.x,f.z-u.z)<BR_HERO[u.cls].see*BR_PERK.zoom[u.gear.visor]&&!brHid(u,f)&&brClear(u.x,u.z,f.x,f.z);
 const brUp=e=>e&&(e.isMe?P.alive:e.state!=='dead'&&e.hp>0);
+const brMate=(a,b)=>a===b||!!a&&!!b&&a.sq!==undefined&&a.sq===b.sq; /* same team (js/squad.js) */
 const brReach=u=>BR_HERO[u.cls].reach;
-function brFoes(u){const l=BR.bots.filter(b=>b!==u&&b.state!=='dead'&&!(u.isMe&&b.ally));if(!u.isMe&&!u.ally&&P.alive&&!BR.over)l.push(BR.me);return l}
+function brFoes(u){const l=BR.bots.filter(b=>b!==u&&b.state!=='dead'&&!(u.isMe&&b.ally)&&!brMate(u,b));if(!u.isMe&&!u.ally&&P.alive&&!BR.over)l.push(BR.me);return l}
 function brSense(u){
   let best=null,score=1e9;
   const calm=G.time<BR_T.calm; /* the opening is for looting: only fight someone who is right there or who hit you */
-  const mob=f=>(f.isMe||f.isPeer)&&f!==u.foe&&f!==u.hitBy&&!u.isMe&&BR.bots.filter(b=>b!==u&&b.foe===f&&b.state!=='dead').length>=(BR.storm.phase?2:1); /* nobody joins a pile on you: one at a time early, two later */
+  const mob=f=>(f.isMe||f.isPeer)&&f!==u.foe&&f!==u.hitBy&&!u.isMe&&BR.bots.filter(b=>b!==u&&b.foe===f&&b.state!=='dead').length>=(SQ.on?Math.min(SQ.size,BR.storm.phase?3:2):BR.storm.phase?2:1); /* nobody joins a pile on you: one at a time early, two later */
   for(const f of brFoes(u)){if(mob(f))continue;if(calm&&f!==u.hitBy&&f!==u.foe&&Math.hypot(f.x-u.x,f.z-u.z)>4||!brSees(u,f))continue;const s=Math.hypot(f.x-u.x,f.z-u.z)-(f===u.foe?3:0)-(f===u.hitBy?2.5:0)+f.hp/f.max*3;if(s<score){score=s;best=f}}
   for(const e of enemies){if(!(e.isGuardian||e.isPest)||e.state==='dead'||!brSees(u,e))continue;const s=Math.hypot(e.x-u.x,e.z-u.z)+(e.isBox?(u.isMe||BR.storm.phase<3?5:20)-(e.tier===3?3:0):u.hp>u.max*(e.isPest?.45:.65)?e.isPest?4:7:20);if(s<score&&s<18){score=s;best=e}}
   if(best){if(best!==u.foe)u.react=u.isMe?.05:rnd(.28,.55);u.foe=best;u.foeT=G.time;u.lx=best.x;u.lz=best.z}
-  else if(u.foe&&(!brUp(u.foe)||G.time-u.foeT>3.2))u.foe=null}
+  else if(u.foe&&(!brUp(u.foe)||G.time-u.foeT>3.2))u.foe=null;
+  sqShare(u)}
 /* a fight makes noise: rivals nearby may come looking */
-function brNoise(src,x,z,r){for(const b of BR.bots)if(b!==src&&!b.foe&&Math.hypot(b.x-x,b.z-z)<r&&(BR.bots.length<4||b.gear.power+b.gear.armor>1&&b.hp>b.max*.7)&&Math.random()<.14)b.heard={x:x+rnd(-2,2),z:z+rnd(-2,2),t:G.time}}
+function brNoise(src,x,z,r){for(const b of BR.bots)if(!brMate(b,src)&&!b.foe&&Math.hypot(b.x-x,b.z-z)<r&&(BR.bots.length<4||b.gear.power+b.gear.armor>1&&b.hp>b.max*.7)&&Math.random()<.14)b.heard={x:x+rnd(-2,2),z:z+rnd(-2,2),t:G.time}}
 
 /* ---- decisions ---- */
 function brWants(u,o){
@@ -120,6 +122,7 @@ function brPlan(u,dt){ // -> {mx,mz: where to run, face, foe: in the fight, far}
   if(leave){ // the zone first, always
     if(u.why!=='zone'||u.goalT<=0||!u.goal){const r=Math.max(.5,s.nr*.6);u.goal=brSpot(s.nx,s.nz,r,.9);u.goalT=4;u.why='zone'}
     Object.assign(out,{x:u.goal.x,z:u.goal.z,go:true});if(seen&&d<brReach(u)){out.foe=f;out.face=Math.atan2(f.x-u.x,f.z-u.z)}return out}
+  {const q=sqPlan(u,out,f,d,seen);if(q)return q}
   if(u.why==='hide'&&u.hideT>0&&!u.isMe){ // lying in wait: let them walk up to the bush
     if(!(u.hitBy&&G.time-u.hitT<.6)&&(!f||!seen||d>((u.cls==='bow'||u.cls==='iris')?8:4.5))&&brBushAt(u.x,u.z)>=0){u.hideT-=dt;if(f&&seen)out.face=Math.atan2(f.x-u.x,f.z-u.z);return out}
     u.hideT=0}
@@ -139,16 +142,17 @@ function brPlan(u,dt){ // -> {mx,mz: where to run, face, foe: in the fight, far}
   if(u.heard&&G.time-u.heard.t<6&&!weak&&safe(u.heard.x,u.heard.z)){if(Math.hypot(u.heard.x-u.x,u.heard.z-u.z)<2)u.heard=null;else{u.why='noise';return Object.assign(out,{x:u.heard.x,z:u.heard.z,go:true})}}
   if(u.why==='tohide'){if(brBushAt(u.x,u.z)>=0&&Math.hypot(u.goal.x-u.x,u.goal.z-u.z)<.9){u.why='hide';u.hideT=u.hp<u.max*.7?rnd(5,9):rnd(2.5,6);return out}
     if(u.goalT>0)return Object.assign(out,{x:u.goal.x,z:u.goal.z,go:true})}
-  if(!u.isMe&&u.why!=='roam'&&(u.hp<u.max*.6||Math.random()<.4)){ // nothing to loot: get into a bush, heal, wait for someone
+  if(!u.isMe&&!sqStroll(u)&&u.why!=='roam'&&(u.hp<u.max*.6||Math.random()<.4)){ // nothing to loot: get into a bush, heal, wait for someone
     const l=BR_BUSH.filter(q=>Math.hypot(q.x-s.nx,q.z-s.nz)<s.nr+(s.closing?-1:2)&&safe(q.x,q.z)&&Math.hypot(q.x-u.x,q.z-u.z)<24);
     if(l.length){const q=l[Math.floor(Math.random()*l.length)];u.goal={x:q.x+rnd(-.6,.6)*q.hw,z:q.z+rnd(-.6,.6)*q.hd};u.goalT=9;u.why='tohide';return Object.assign(out,{x:u.goal.x,z:u.goal.z,go:true})}}
   if(!u.goal||u.why!=='roam'||u.goalT<=0||Math.hypot(u.goal.x-u.x,u.goal.z-u.z)<1.6){
     u.why='roam';u.goalT=rnd(5,8);const few=brFoes(u);
     /* few fighters left: drift toward somebody so the match always ends in a fight */
-    if(few.length&&(few.length<=3||Math.random()<.3)){const q=few[Math.floor(Math.random()*few.length)];u.goal=brSpot(q.x,q.z,7)}else u.goal=brSpot(s.nx,s.nz,Math.max(2,Math.min(26,s.nr*.95)))}
+    if(few.length&&(few.length<=3||Math.random()<.3)){const q=few[Math.floor(Math.random()*few.length)];u.goal=brSpot(q.x,q.z,7)}else u.goal=brSpot(s.nx,s.nz,Math.max(2,Math.min(26,s.nr*.95)));
+    const st=sqStroll(u);if(st){u.goal=st;u.goalT=rnd(1.2,2.4)}}
   return Object.assign(out,{x:u.goal.x,z:u.goal.z,go:true})}
 function brBestLoot(u,max,ok){let b=null,bd=max;const s=BR.storm;
-  for(const o of BR.loot){if(ok&&!ok(o)||!brWants(u,o)||Math.hypot(o.x-s.x,o.z-s.z)>s.r-2)continue;const d=Math.hypot(o.x-u.x,o.z-u.z)-(o.tier-1)*3;if(d<bd){bd=d;b=o}}return b}
+  for(const o of BR.loot){if(ok&&!ok(o)||!brWants(u,o)||sqYours(u,o)||Math.hypot(o.x-s.x,o.z-s.z)>s.r-2)continue;const d=Math.hypot(o.x-u.x,o.z-u.z)-(o.tier-1)*3;if(d<bd){bd=d;b=o}}return b}
 
 /* goal -> a direction that goes round walls */
 function brSteer(u,x,z,dt){
@@ -218,12 +222,12 @@ function brDash(b,ang,cd){
 function brMaybeDash(b,pl,f,d,dt){
   b.dashChk=(b.dashChk||0)-dt;if(b.dashChk>0||b.net||b.rollCD>0||b.rollT>0||b.act||b.root>0||b.stun>0||brHeldBy(b))return;
   b.dashChk=.16;
-  for(const v of BRK.vorts)if(v.b!==b&&Math.hypot(v.cx-b.x,v.cz-b.z)<v.r+.5){brDash(b,Math.atan2(b.x-v.cx,b.z-v.cz));return}
-  for(const bl of BRK.blooms)if(bl.b!==b&&Math.hypot(bl.x-b.x,bl.z-b.z)<bl.r+.4){brDash(b,Math.atan2(b.x-bl.x,b.z-bl.z));return}
-  for(const cg of BRK.cages)if(cg.b!==b&&Math.hypot(cg.b.x-b.x,cg.b.z-b.z)<RK_CFG.cageR+.6){brDash(b,Math.atan2(b.x-cg.b.x,b.z-cg.b.z));return}
-  for(const q of BRK.fields)if(q.b!==b&&Math.hypot(q.x-b.x,q.z-b.z)<BM_CFG.fieldR+.3){brDash(b,Math.atan2(b.x-q.x,b.z-q.z));return}
-  for(const l of BRK.lanes)if(l.b!==b&&brInLane(l.x,l.z,l.face,b)){brDash(b,l.face+b.side*Math.PI/2);return}
-  for(const s of BR.shots)if(s.b!==b){const dx=b.x-s.x,dz=b.z-s.z,dist=Math.hypot(dx,dz);if(dist<6.5){const dot=(dx*s.vx+dz*s.vz)/s.sp,perp=Math.abs(dx*s.vz-dz*s.vx)/s.sp;if(dot>0&&dot<6&&perp<1.4&&Math.random()<.7){brDash(b,Math.atan2(s.vx,s.vz)+b.side*Math.PI/2);return}}}
+  for(const v of BRK.vorts)if(!brMate(v.b,b)&&Math.hypot(v.cx-b.x,v.cz-b.z)<v.r+.5){brDash(b,Math.atan2(b.x-v.cx,b.z-v.cz));return}
+  for(const bl of BRK.blooms)if(!brMate(bl.b,b)&&Math.hypot(bl.x-b.x,bl.z-b.z)<bl.r+.4){brDash(b,Math.atan2(b.x-bl.x,b.z-bl.z));return}
+  for(const cg of BRK.cages)if(!brMate(cg.b,b)&&Math.hypot(cg.b.x-b.x,cg.b.z-b.z)<RK_CFG.cageR+.6){brDash(b,Math.atan2(b.x-cg.b.x,b.z-cg.b.z));return}
+  for(const q of BRK.fields)if(!brMate(q.b,b)&&Math.hypot(q.x-b.x,q.z-b.z)<BM_CFG.fieldR+.3){brDash(b,Math.atan2(b.x-q.x,b.z-q.z));return}
+  for(const l of BRK.lanes)if(!brMate(l.b,b)&&brInLane(l.x,l.z,l.face,b)){brDash(b,l.face+b.side*Math.PI/2);return}
+  for(const s of BR.shots)if(!brMate(s.b,b)){const dx=b.x-s.x,dz=b.z-s.z,dist=Math.hypot(dx,dz);if(dist<6.5){const dot=(dx*s.vx+dz*s.vz)/s.sp,perp=Math.abs(dx*s.vz-dz*s.vx)/s.sp;if(dot>0&&dot<6&&perp<1.4&&Math.random()<.7){brDash(b,Math.atan2(s.vx,s.vz)+b.side*Math.PI/2);return}}}
   if(f&&b.react<=0){
     const atk=f.isMe?(P.atkT>=0||P.mv||P.dashT>0||P.whirlT>0||P.quakeT>0||P.xT>0||P.stormT>0||P.novaT>0||SOL.action||kitBusy()):f.isBot&&f.act&&(f.act.k==='cleave'||f.act.k==='snipe'||f.act.k==='ult'||f.act.k==='whirl'||f.act.k==='pull'||f.act.k==='swing'||f.act.k==='sweep'||f.act.k==='maul'||f.act.k==='charge');
     const fa=f.isMe?P.face:f.face,far=(f.isMe?P.weapon==='bow':f.cls==='bow')?13:5.2;
@@ -236,7 +240,7 @@ function brMaybeDash(b,pl,f,d,dt){
       if(b.cls!=='bow'&&b.why==='fight'&&d>brReach(b)+1.6&&d<9.5&&Math.random()<.45){brDash(b,Math.atan2(f.x-b.x,f.z-b.z));return}}}}
 function brDodge(b,from){if(Math.random()<.5)brDash(b,Math.atan2(from.x-b.x,from.z-b.z)+b.side*Math.PI/2)}
 function brHurt(e,dmg,src){
-  if(e.state==='dead')return;if(e.net){duoHurt(e,dmg,src);return}let n=e.isBot&&src&&src.isBot?Math.max(1,Math.round(dmg*BR_T.duel)):dmg;if(e.isBot&&!(e.rollT>0))n=brTough(e,n);
+  if(e.state==='dead')return;if(e.net){duoHurt(e,dmg,src);return}let n=e.isBot&&src&&src.isBot?Math.max(1,Math.round(dmg*(SQ.on&&(e.ally||src.ally)?Math.max(SQ_CFG.duel,BR_T.duel):BR_T.duel))):dmg;if(e.isBot&&!(e.rollT>0))n=brTough(e,n);
   if(e.isBot){if(e.rollT>0||brBlocked(e,!src))return;const g=Math.min(e.guard,n);e.guard-=g;n=Math.max(0,Math.round(n-g));if(g)brShieldHit(e,e.guard);e.hitBy=src;e.hitT=G.time;brOpen(e,.8);brDodge(e,src||e)}else if(e.isGuardian||e.isPest)e.angry=src;
   e.hp-=n;e.flash.value=1;e.hurtT=.12;e.by=src;
   if(brNear(e.x,e.z,.3))popNum(e.x,e.isBot?2.9:e.T.size*1.3+.7,e.z,n||'shield',n?'':'dot',n?null:'#6fd8ff');

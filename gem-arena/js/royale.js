@@ -23,11 +23,11 @@ const BR_HEAL=['#ffe0ea','#ffb0c6','#f76d93','#cf2f5f','#861638'],BR_GOLD=['#fff
 /* wait, then shrink to r. Each circle lands somewhere inside the last one. */
 const BR_PHASES=[{wait:24,shrink:20,r:29,dmg:3},{wait:16,shrink:16,r:17,dmg:5},{wait:12,shrink:13,r:8,dmg:8},{wait:8,shrink:11,r:3.5,dmg:12},{wait:6,shrink:9,r:.01,dmg:18}];
 
-const BR={pick:'mix',on:false,over:false,hold:0,auto:false,guards:true,roster:{sword:1,bow:1,support:1,veya:1,rook:1,bram:1,sable:1,koa:1,iris:1},bots:[],loot:[],pops:[],shots:[],teles:[],feed:[],gear:{armor:0,power:0,visor:0,boots:0},
+const BR={type:'solo',teams:3,pick:'mix',on:false,over:false,hold:0,auto:false,guards:true,roster:{sword:1,bow:1,support:1,veya:1,rook:1,bram:1,sable:1,koa:1,iris:1},bots:[],loot:[],pops:[],shots:[],teles:[],feed:[],gear:{armor:0,power:0,visor:0,boots:0},
   me:null,total:0,kills:0,looted:0,lastBy:null,rootT:0,zoom:1,look:{x:0,z:0},storm:{x:0,z:0,r:BR_START_R,nx:0,nz:0,nr:29,phase:0,t:24,closing:false,tick:0},mapT:0,won:false,endT:0};
 let brSave={games:0,wins:0,best:0,kills:0};
-try{const s=JSON.parse(localStorage.getItem('gemArenaRoyale')||'{}');Object.assign(brSave,s.stats);if(s.roster)for(const k of BR_KEYS)BR.roster[k]=clamp(s.roster[k]|0,0,8);if('guards'in s)BR.guards=!!s.guards;if(s.map==='mix'||BR_MAPS[s.map])BR.pick=s.map}catch(e){}
-const brStore=()=>{if(MP.room){duoSet();return}try{localStorage.setItem('gemArenaRoyale',JSON.stringify({stats:brSave,roster:BR.roster,guards:BR.guards,map:BR.pick}))}catch(e){}};
+try{const s=JSON.parse(localStorage.getItem('gemArenaRoyale')||'{}');Object.assign(brSave,s.stats);if(s.roster)for(const k of BR_KEYS)BR.roster[k]=clamp(s.roster[k]|0,0,8);if('guards'in s)BR.guards=!!s.guards;if(s.map==='mix'||BR_MAPS[s.map])BR.pick=s.map;if(['duos','trios'].includes(s.type))BR.type=s.type;if(s.teams)BR.teams=clamp(s.teams|0,1,4)}catch(e){}
+const brStore=()=>{if(MP.room){duoSet();return}try{localStorage.setItem('gemArenaRoyale',JSON.stringify({stats:brSave,roster:BR.roster,guards:BR.guards,map:BR.pick,type:BR.type,teams:BR.teams}))}catch(e){}};
 
 function brMakeMe(){
   return Object.assign({isMe:true,cls:G.cls,gear:BR.gear,name:'you',get x(){return P.x},get z(){return P.z},get vx(){return P.vx},get vz(){return P.vz},get face(){return P.face},get hp(){return P.hp},get max(){return P.max},get guard(){return P.guard||0},get ult(){return P.charge},set ult(v){}},brMind())}
@@ -123,6 +123,7 @@ function royaleOnKill(e,quiet){
   BR.bots=BR.bots.filter(b=>b!==e);e.tex.dispose();for(const k of['back','fill','shield'])e[k]&&e[k].material.dispose();
   brKnockout(by);if(mine){BR.kills++;brKo(e)}
   brFeed(by,e);
+  if(SQ.on){sqFell(e);sqCheck();return}
   const best=[...BR_GEAR].sort((a,b)=>e.gear[b]-e.gear[a]).filter(k=>e.gear[k]).slice(0,2);best.forEach((k,i)=>brDrop(k,e.gear[k],e.x+(i?-1:1),e.z,true));brDrop('medkit',1,e.x,e.z+1,true);
   if(!brLeft().length&&P.alive&&!BR.over)brWin();else if(MP.on)duoOver()}
 /* who still stands against you */
@@ -143,7 +144,7 @@ function brKo(e){
   const n=BR.koLog.length,tier=BR_KO_TIERS[Math.min(n-1,BR_KO_TIERS.length-1)];
   const label=tier.a?`${tier.a} <b>${tier.b}</b>`:tier.b;
   clearTimeout(brKo.t);el.getAnimations({subtree:true}).forEach(a=>a.cancel());
-  el.classList.toggle('last',!BR.bots.length); /* the winning blow: it stays up over the close-up */
+  el.classList.toggle('last',!brLeft().length); /* the winning blow: it stays up over the close-up */
   el.style.setProperty('--tier',tier.col);
   el.innerHTML=`<div class="wrap"><div class="crestRow"><i class="wing"></i>${brEmblem(tier.col,tier.col2,n)}<span class="hTitle">${label}${n>1?` <b>×${n}</b>`:''}</span><i class="wing r"></i></div><div class="log">${BR.koLog.map((v,i)=>`<div class="rib${i?' old':' fresh'}"><span>${brHead(G.cls)}</span>${brSwords}<span class="foe">${brHead(v.cls)}</span><span>you beat ${i?v.whoHtml:`<b>${v.name}</b>`}</span></div>`).join('')}</div></div>`;
   document.body.classList.add('brKoOn');
@@ -157,18 +158,18 @@ function brKo(e){
   const run=G.runId;sfx('sigGold');if(n>=2)setTimeout(()=>{if(G.runId===run)sfx('spark')},160);if(n>=3)setTimeout(()=>{if(G.runId===run)sfx('spark')},320);
   ringFx(e.x,e.z,0xf5c76b,.4,3.6,.6,.95);ringFx(e.x,e.z,0xffffff,.3,2.2,.4,.8);for(let i=0;i<12;i++)trail(e.x+rnd(-1,1),rnd(.4,2.6),e.z+rnd(-1,1),'gold',.8,1.8)}
 function brLose(){ // your last moment gets the finisher too, then your gem breaks
-  if(BR.over||BR.fin||MP.on&&duoFell())return;BR.place=BR.bots.length+1;P.tgt=null;KA.ult=null;const c=BR_HERO[G.cls].gem;
-  brFinish({x:P.x,z:P.z,T:{r:.6,size:1.25}},BR.lastBy,()=>{brFeed(BR.lastBy,BR.me);P.alive=false;P.deadT=0;sfx('die');sfx('shatter');for(let i=0;i<14;i++){const a=rnd(0,6.28),s=rnd(3,8);iceShard(P.x,rnd(.6,1.6),P.z,[c[1],c[4]],rnd(1,1.9),Math.cos(a)*s,rnd(3,7),Math.sin(a)*s,rnd(.9,1.4))}brEnd(false)})}
+  if(BR.over||BR.fin||SQ.on&&sqMeDown()||MP.on&&!SQ.on&&duoFell())return;BR.place=BR.bots.length+1;P.tgt=null;KA.ult=null;const c=BR_HERO[G.cls].gem;
+  brFinish({x:P.x,z:P.z,T:{r:.6,size:1.25}},BR.lastBy,()=>{brFeed(BR.lastBy,BR.me);P.alive=false;P.deadT=0;sfx('die');sfx('shatter');for(let i=0;i<14;i++){const a=rnd(0,6.28),s=rnd(3,8);iceShard(P.x,rnd(.6,1.6),P.z,[c[1],c[4]],rnd(1,1.9),Math.cos(a)*s,rnd(3,7),Math.sin(a)*s,rnd(.9,1.4))}if(SQ.on)BR.place=1+SQ.s.filter((s,i)=>i&&!s.out).length;brEnd(false)})}
 function brWin(){BR.place=1;P.inv=0;P.hp=Math.max(1,P.hp);G.slowmo=Math.max(G.slowmo||0,1);brEnd(true)}
 function brEnd(won){
   BR.over=true;BR.won=won;BR.endT=0;
-  const earned=BR.auto||BR.usedAuto?0:Math.round((won?4*BR.total:Math.max(0,BR.total-BR.place)*1.5)+BR.kills*4);
+  const earned=BR.auto||BR.usedAuto?0:Math.round((won?4*BR.total:Math.max(0,BR.total-BR.place)*1.5)*(SQ.on?SQ.size:1)+BR.kills*4);
   if(!MP.on&&!BR.usedAuto){brSave.games++;brSave.kills+=BR.kills;if(won)brSave.wins++;brSave.best=brSave.best?Math.min(brSave.best,BR.place):BR.place;brStore()}
   const gain=earned?grant(SV.s,earned,'royale',G.runId,Date.now()):0;persist();renderWallet();const run=G.runId;
   setTimeout(()=>{if(!BR.on||G.runId!==run)return;const h=BR_HERO[G.cls];
-    const nth=['1st','2nd','3rd'][BR.place-1]||BR.place+'th',why=won?`${h.name} takes the crown`:BR.lastBy?`beaten by ${BR.lastBy.isPest?'a monster':BR.lastBy.isGuardian?'a guardian':BR.lastBy.name}`:'the zone took you';
+    const nth=['1st','2nd','3rd'][BR.place-1]||BR.place+'th',why=won?SQ.on?'your team is the last one standing':`${h.name} takes the crown`:SQ.on?'your whole team fell':BR.lastBy?`beaten by ${BR.lastBy.isPest?'a monster':BR.lastBy.isGuardian?'a guardian':BR.lastBy.name}`:'the zone took you';
     $('over').classList.toggle('won',won);
-    $('over').querySelector('h2').innerHTML=`<span class="brCrest"><i></i><span>${nth} of ${BR.total}</span><i></i></span>`+(won?'<b>victory</b>':'<b>defeat</b>');
+    $('over').querySelector('h2').innerHTML=`<span class="brCrest"><i></i><span>${nth} of ${BR.total}${SQ.on?' teams':''}</span><i></i></span>`+(won?'<b>victory</b>':'<b>defeat</b>');
     /* one big line (the headline above), one line that says why, one small line of numbers */
     $('overT').innerHTML=`<p class="brSub">${why}</p><p class="brMeta">${BR.kills} ${BR.kills===1?'kill':'kills'} · ${fmt(G.time)}${gain?` · <span class="osh">${shardsHTML(gain)} shards</span>`:''}</p>`;
     if(MP.on)duoResults(won,gain);finClear();$('over').style.display='grid'},won?2900:2100)}
@@ -220,16 +221,17 @@ function brMapDraw(){
   if(s.nr>.5){c.strokeStyle='#f5c76b';c.lineWidth=1;c.setLineDash([3,2.4]);c.beginPath();c.arc(s.nx,s.nz,s.nr,0,Math.PI*2);c.stroke();c.setLineDash([])}
   for(const e of enemies)if(e.isBox){const p3=e.tier===3;c.lineWidth=p3?1:.8;c.strokeStyle=p3?'#ffe278':'#1c1315';c.fillStyle=p3?'#c47bff':'#fff3cf';c.beginPath();c.roundRect(e.x-(p3?2.2:1.7),e.z-(p3?1.7:1.3),p3?4.4:3.4,p3?3.4:2.6,.7);c.fill();c.stroke()}
   c.lineWidth=.9;for(const b of BR.bots)if(b.ally){c.fillStyle='#5fe3d0';c.beginPath();c.arc(b.x,b.z,2.7,0,Math.PI*2);c.fill();c.stroke()}else if(b.shown||BR.gear.visor===3&&Math.hypot(b.x-P.x,b.z-P.z)<BR_PERK.sense){c.fillStyle=b.shown?'#ff304d':'#d9a8ff';c.beginPath();c.arc(b.x,b.z,2.3,0,Math.PI*2);c.fill();c.stroke()}
+  for(const f of SQ.fallen)if(f.sq===0){c.fillStyle='#e4fffa';c.beginPath();c.moveTo(f.x,f.z-3.6);c.lineTo(f.x+3.6,f.z);c.lineTo(f.x,f.z+3.6);c.lineTo(f.x-3.6,f.z);c.closePath();c.fill();c.stroke()}
   c.restore();c.fillStyle='#f5c76b';c.strokeStyle='#1c1315';c.lineWidth=1.1;c.beginPath();c.arc(P.x,P.z,2.7,0,Math.PI*2);c.fill();c.stroke();void u}
 let brHudKey='';
 function royaleHud(){ // called by the main loop four times a second, instead of the wave counters
   const s=BR.storm,put=(id,v)=>{const el=$(id);if(el.textContent!==v){el.textContent=v;if(id!=='timeT')el.animate([{transform:'scale(1.35)'},{transform:'scale(1)'}],{duration:260,easing:'cubic-bezier(.2,.8,.2,1.4)'})}};
-  put('waveT',String(BR.bots.length+(P.alive?1:0)));put('killT',String(BR.kills));put('timeT',s.nr<.1&&!s.closing&&s.t<=0?'closed':fmt(Math.max(0,Math.ceil(s.t))));
+  put('waveT',String(SQ.on?SQ.s.filter(q=>!q.out).length:BR.bots.length+(P.alive?1:0)));put('killT',String(BR.kills));put('timeT',s.nr<.1&&!s.closing&&s.t<=0?'closed':fmt(Math.max(0,Math.ceil(s.t))));
   const key=(s.closing?1:0)+'|'+(BR.outside?1:0);if(key!==brHudKey){brHudKey=key;$('stats').querySelector('div:nth-child(3) small').textContent=s.closing?'closing':'zone';$('stats').classList.toggle('brHot',s.closing);$('brWarn').classList.toggle('on',!!BR.outside&&!BR.over)}}
 
 /* ---- match start, stop, frame ---- */
 function brClean(){
-  brKitsClean();brEarsClean();brDuelClear();brCloaksClear();document.body.classList.remove('brFin');if(BR.fin){BR.fin=null;finClear()}
+  sqClean();brKitsClean();brEarsClean();brDuelClear();brCloaksClear();document.body.classList.remove('brFin');if(BR.fin){BR.fin=null;finClear()}
   for(const o of BR.shots)scene.remove(o.m);for(const q of BR.teles)scene.remove(q.base,q.grow);for(const o of BR.loot)scene.remove(o.g);for(const p of BR.pops)scene.remove(p.m);for(const b of BR.bots){scene.remove(b.g);b.tex.dispose()}
   for(const f of fx){if(f.kind==='kcollapse'){scene.remove(f.m);scene.remove(f.ring);f.ringMat.dispose();f.dead=1}else if(f.kind==='kslash'){scene.remove(f.m);f.mat.dispose();f.dead=1}}fx=fx.filter(f=>!f.dead);
   Object.assign(BR,{shots:[],teles:[],loot:[],pops:[],bots:[],feed:[],koLog:[]});clearTimeout(brKo.t);$('brKo').innerHTML='';document.body.classList.remove('brKoOn');$('brFeed').innerHTML='';$('brWarn').classList.remove('on')}
@@ -259,11 +261,11 @@ function royaleBegin(){
   BR.storm={x:0,z:0,r:BR_START_R,nx:0,nz:0,nr:29,phase:0,t:BR_PHASES[0].wait,closing:false,tick:.5};brNextZone();brRoomsReset();
   /* your hero, alone */
   brEquip(BR_KEYS.includes(G.cls)?G.cls:'sword');
-  if(MP.on)duoSpawn();else{
+  sqReset();if(MP.on)duoSpawn();else if(SQ.on){const at=sqPlaces();P.x=at[0].x;P.z=at[0].z;P.face=Math.atan2(-P.x,-P.z);camT.set(P.x,0,P.z);sqSpawn([G.cls],at);brFillMap()}else{
   /* spawns: evenly round the outer path, shuffled */
   const list=BR_KEYS.flatMap(k=>Array(BR.roster[k]).fill(k));if(!list.length)list.push('sword');const n=list.length+1,off=rnd(0,Math.PI*2),slots=[...Array(n)].map((_,i)=>{const a=off+i/n*Math.PI*2,q=35.6/Math.max(Math.abs(Math.cos(a)),Math.abs(Math.sin(a)));return brStart(Math.cos(a)*q,Math.sin(a)*q)}).sort(()=>Math.random()-.5);
   P.x=slots[0].x;P.z=slots[0].z;P.face=Math.atan2(-P.x,-P.z);camT.set(P.x,0,P.z);const num=Object.fromEntries(BR_KEYS.map(k=>[k,0]));list.forEach((k,i)=>brSpawnBot(k,++num[k],slots[i+1].x,slots[i+1].z));BR.total=n;
-  brFillMap()}const l=$('stats').querySelectorAll('small');l[0].textContent='alive';brGearHud();brAutoBtn();royaleHud();brFrame(BR.storm,[])}
+  brFillMap()}const l=$('stats').querySelectorAll('small');l[0].textContent=SQ.on?'teams':'alive';brGearHud();brAutoBtn();royaleHud();brFrame(BR.storm,[])}
 function royaleTick(dt,raw){
   if(!BR.on||G.title)return;if(MP.on)dt=raw; /* two players: a hit stop is yours alone, the world never waits */
   if(BR.hold>0){BR.hold-=raw;const c=Math.ceil(BR.hold);if(c!==BR.count){BR.count=c;if(c>0&&c<=3){toast(`<span class="brCd">${c}</span>`);sfx('spark')}else if(c<=0){toast('<span class="brCd go">shatter!</span>');sfx('wave')}}}
@@ -278,12 +280,12 @@ function royaleTick(dt,raw){
   const zoom=BR.won?.62:(BRL.cur?.8:1)*BR_PERK.zoom[BR.gear.visor];BR.zoom+=(zoom-BR.zoom)*(1-Math.exp(-2.2*raw));
   const lead=BR.over?0:.3,k=1-Math.exp(-2.2*raw);BR.look.x+=(P.vx*lead-BR.look.x)*k;BR.look.z+=(P.vz*lead-BR.look.z)*k;
   let f=false;for(const q of BR.feed){q.t-=raw;if(q.t<=0)f=true}if(f){BR.feed=BR.feed.filter(q=>q.t>0);brFeedDraw()}
-  if(MP.on)duoTick(raw);brFrame(BR.storm,[BR.me,...BR.bots.filter(b=>b.g.visible)].filter(u=>brBushAt(u.x,u.z)>=0));BR.mapT-=raw;if(BR.mapT<=0){BR.mapT=.066;brMapDraw()}}
+  sqTick(dt,raw);if(MP.on)duoTick(raw);brFrame(BR.storm,[BR.me,...BR.bots.filter(b=>b.g.visible)].filter(u=>brBushAt(u.x,u.z)>=0));BR.mapT-=raw;if(BR.mapT<=0){BR.mapT=.066;brMapDraw()}}
 
 /* ---- hooks used by the shared game code ---- */
 const royaleCollide=(o,r)=>brWallPush(o,r),royalePointInWall=(x,z,p)=>brInWall(x,z,p),
 /* who your hero goes for by itself. While you are hidden it holds back until they are close, so you can ambush; a skill opens the fight */
-royaleCanTarget=e=>{if(BR.can&&!BR.can(e))return false;if(e.isBox&&enemies.some(q=>q!==e&&!q.isBox&&q.g.visible&&(q.isBot||q.angry)&&Math.hypot(q.x-P.x,q.z-P.z)<royaleRange()+2.5))return false;/* a fight comes before a box */if(e.isBot&&!e.g.visible||!brClear(P.x,P.z,e.x,e.z))return false;const me=BR.me;return brBushAt(P.x,P.z)<0||G.time<(me.openT||0)||Math.hypot(e.x-P.x,e.z-P.z)<(ROLE_OF[G.cls]==='marksman'?7:4)};
+royaleCanTarget=e=>{if(e.ally||BR.can&&!BR.can(e))return false;if(e.isBox&&enemies.some(q=>q!==e&&!q.isBox&&q.g.visible&&(q.isBot||q.angry)&&Math.hypot(q.x-P.x,q.z-P.z)<royaleRange()+2.5))return false;/* a fight comes before a box */if(e.isBot&&!e.g.visible||!brClear(P.x,P.z,e.x,e.z))return false;const me=BR.me;return brBushAt(P.x,P.z)<0||G.time<(me.openT||0)||Math.hypot(e.x-P.x,e.z-P.z)<(ROLE_OF[G.cls]==='marksman'?7:4)};
 const royalePowerMult=()=>BR.on?BR_LOOT.power.v[BR.gear.power]:1,royaleSpeedMult=()=>BR.on?(BR.hold>0||BR.rootT>0||BR.over?0:BR_LOOT.boots.v[BR.gear.boots]*(BR.me.kSlow>G.time?.55:1)*brWade(P)):1;
 {const n=tryNova;tryNova=function(){if(BR.on&&(BR.hold>0||BR.over||brHeldBy(BR.me)))return;return n.apply(this,arguments)}}
 const royaleRange=()=>BR.me?brReach(BR.me):3,royaleZoom=()=>(VW()<VH()?1.05:1.36)*BR.zoom;
