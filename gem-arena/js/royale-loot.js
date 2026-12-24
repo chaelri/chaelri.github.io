@@ -2,7 +2,7 @@
 /* ================= royale: what is on the ground, and who is near =================
    Every match lays the map out again: gems, boxes to break open, little monsters that carry something.
    Then the ears: rivals you cannot see still make footsteps, and a small arrow round your hero says which way. */
-const BR_PEST={types:['shard','spitter','shard'],hp:{shard:42,spitter:36,wolf:40,bones:46,shroom:36},see:5.2,leash:8};
+const BR_PEST={types:['shard','spitter','shard'],hp:{shard:42,spitter:36,wolf:40,bones:46,shroom:36,penguin:42,snowman:38,scarab:38,cactus:36,mummy:48,soldier:44,mouse:34,jack:38},see:5.2,leash:8};
 
 /* ---- the box: a small chest with a cut gem for a lock, plus a crowned purple tier-3 jackpot chest ---- */
 const brBoxG=(()=>{

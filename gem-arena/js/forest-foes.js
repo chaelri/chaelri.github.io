@@ -9,6 +9,7 @@ Object.assign(TYPES,{
   shroom:{hp:50,speed:2,dmg:9,r:.62,size:1.1,N:8,reach:10,wind:.65,eye:.9,ranged:true,top:1.75},
   stag:{hp:95,speed:2.9,dmg:14,r:.9,size:1.4,N:7,reach:2.2,wind:.6,eye:1,top:3.1},
   treant:{hp:180,speed:1.5,dmg:20,r:1.1,size:1.5,N:8,reach:2.8,wind:.9,eye:1,slam:true,top:3.6}});
+const FOE_KIT={}; /* the shapes these bodies are cut from, for the creatures of the other maps (js/map-foes.js) */
 {const PI=Math.PI,base={wolf:['#8b93ab','#2f3448'],bones:['#f5ead0','#9c8868'],shroom:['#f1e4cb','#a08a6c'],stag:['#8d7466','#33272b'],treant:['#8b7362','#35292a']};
   for(const el of ELS)for(const k in base)ECOL[el][k]=[...base[k]];
   /* several shapes, one part: every triangle keeps its own facet */
@@ -19,6 +20,7 @@ Object.assign(TYPES,{
   const stick=(ax,ay,az,bx,by,bz,r0,r1,n=5)=>{const v=new THREE.Vector3(bx-ax,by-ay,bz-az),h=v.length();return new THREE.CylinderGeometry(r1,r0,h,n).translate(0,h/2,0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),v.normalize())).translate(ax,ay,az)};
   const leg=(len,r0,r1,foot=.1)=>join(stick(0,.04,0,0,-len*.5,.05,r0,r1),stick(0,-len*.48,.05,0,-len+.04,-.02,r1,r1*.75),box(foot*1.3,.08,foot*2,0,-len+.04,.04));
   const lay=g=>g.rotateX(PI/2); /* a lathe laid down, nose forward */
+  Object.assign(FOE_KIT,{join,L,box,oct,stick,leg,lay});
   const G_={
     wolf:{body:lay(L([[0,-.66],[.19,-.58],[.22,-.2],[.3,.24],[.25,.52],[0,.66]],6)).translate(0,.74,0),
       head:join(lay(L([[0,-.2],[.2,-.12],[.21,.1],[.12,.24],[0,.28]],6)),box(.17,.15,.34,0,-.04,.36),box(.13,.06,.26,0,-.15,.32),stick(-.12,.12,-.04,-.17,.38,-.1,.09,.01,4),stick(.12,.12,-.04,.17,.38,-.1,.09,.01,4)),
@@ -46,6 +48,7 @@ Object.assign(TYPES,{
   for(const k in G_)tGeo[k]=G_[k].body;
   const C2=(a,b)=>({cB:new THREE.Color(a),cE:new THREE.Color(b)}),bone=C2('#f5ead0','#9c8868'),dark=C2('#2a2230','#14101a'),steel=C2('#d3dce8','#59657d'),pale=C2('#efe6cf','#b7a688'),fur=C2(...base.wolf),hide=C2(...base.stag),bark=C2(...base.treant);
   const acc={fire:C2('#ff9a52','#b03a14'),water:C2('#6fd2ff','#1d62a8'),nature:C2('#8ff08a','#2a8a4a')};
+  Object.assign(FOE_KIT,{C2,acc});
   const _dec=decorate;decorate=function(type,body,T,cols){
     const g=G_[type];if(!g)return _dec.apply(this,arguments);
     const el=ELS.find(k=>ECOL[k][type]===cols)||'nature',A=acc[el],s=T.size,rig={type,legs:[],ph:Math.random()*6,v:0};
@@ -66,4 +69,5 @@ function foeRigs(dt){
     else if(r.type==='bones'){for(const h of r.head){h.rotation.y=.14*Math.sin(t*1.3);h.rotation.z=.07*Math.sin(t*1.9)}r.armL.rotation.x=-Math.sin(r.ph)*amp*.8-.1;for(const a of r.armR)a.rotation.x=Math.sin(r.ph)*amp*.4-.25-2.1*r.w*(1-r.g)+.5*r.g}
     else if(r.type==='shroom'){const q=1+.05*Math.sin(t*2.4)+.16*Math.abs(Math.sin(r.ph))*amp-.3*r.w;for(const c of r.cap){c.scale.set(s*(2-q)*.5+s*.5,s*q,s*(2-q)*.5+s*.5);c.position.y=c.y0*(1-.12*r.w)}}
     else if(r.type==='stag')for(const h of r.head){h.rotation.x=.05*Math.sin(t*1.2)+.85*Math.max(r.w,r.g);h.rotation.y=.18*Math.sin(t*.7)*(1-r.w);h.position.y=h.y0-.42*s*Math.max(r.w,r.g);h.position.z=h.z0+.22*s*Math.max(r.w,r.g)}
-    else if(r.type==='treant'&&!(e.angry&&e.angry.isMe))r.arms.forEach((a,i)=>{const l=r.w;a.rotation.x=(i?-1:1)*Math.sin(r.ph)*amp*.7-1.7*l;a.position.y=(.3+.6*l)*s})}}
+    else if(r.type==='treant'&&!(e.angry&&e.angry.isMe))r.arms.forEach((a,i)=>{const l=r.w;a.rotation.x=(i?-1:1)*Math.sin(r.ph)*amp*.7-1.7*l;a.position.y=(.3+.6*l)*s});
+    else if(r.step)r.step(r,e,{s,t,amp})}}

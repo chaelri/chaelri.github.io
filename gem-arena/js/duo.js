@@ -152,7 +152,8 @@ const DUO_ON={
   t([id,by]){const o=BR.loot.find(q=>q.id===id);if(!o)return;const u=MP.host?MP.peer:duoEnt(by);if(u&&!u.isMe)brPowerUp(u,o.kind,o.tier);brPop(o);brTake(o);BR.loot=BR.loot.filter(q=>q!==o)},
   m([id,def]){duoMake(id,def)},
   c([i,a,b,k]){const p=BRL.pieces[i],t=brTile(a,b);if(!p)return;if(BRL.next){const q=BRL.next;q.p.i=q.i;q.p.j=q.j;q.p.w.x=q.x;q.p.w.z=q.z;q.p.g.position.set(q.x,.1,q.z)}BRL.next={p,i:a,j:b,x0:p.w.x,z0:p.w.z,x:t.x,z:t.z,t:-.9,len:.28+.12*k};if(brNear(BR_BOARD.x,BR_BOARD.z))brTele(t.x,t.z,0,Math.PI,1.35,.9+BRL.next.len,0xf5c76b)},
-  v([id,i]){const e=DUO.ents.get(id);if(e&&e.state!=='dead'&&BR_MAP.id==='forest')fwHop(e,i,true)},
+  v([id,i,k=0]){const e=DUO.ents.get(id);if(e&&e.state!=='dead'&&BR_MAP.throw&&BR_MAP.pads[i])BR_MAP.throw(e,i,k,true)},
+  M(a){if(BR_MAP.hear)BR_MAP.hear(a)}, /* something happened on the map (js/royale-world.js bwSay) */
   g(){if(BR_MAP.id==='forest')fwRoar()},
   y([x,z,r,life]){if(brNear(x,z))brTele(x,z,0,Math.PI,r,life)},
   z([id,ang,speed]){const e=DUO.ents.get(id);if(e&&e.state!=='dead')spit(e,ang,speed)},

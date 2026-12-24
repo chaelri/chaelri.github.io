@@ -7,7 +7,10 @@ const BRI={len:8,view:2.1,glide:3.8,last:0,on:false,skip:false,peerSkip:false,cu
   /* from -> to: where the camera is, and what it looks at */
   shots:{
     court:[{p:[[9,3.4,15],[4.5,4.6,17.5]],l:[[-1.5,2.6,0],[0,3,0]]},{p:[[-9.5,5,-8.5],[-7,6.4,-10.5]],l:[[-24,1.6,-24.5],[-20,2,-27]]}],
-    forest:[{p:[[-2.2,3,-11.2],[-4.2,4.1,-12.8]],l:[[-9.6,4.5,-27],[-8.8,3.7,-27]]},{p:[[12.4,3.6,17.6],[7.6,5.4,18.8]],l:[[0,3.6,0],[0,3,0]]}]},
+    forest:[{p:[[-2.2,3,-11.2],[-4.2,4.1,-12.8]],l:[[-9.6,4.5,-27],[-8.8,3.7,-27]]},{p:[[12.4,3.6,17.6],[7.6,5.4,18.8]],l:[[0,3.6,0],[0,3,0]]}],
+    bay:[{p:[[11,3.2,13.5],[7.5,4.6,15.5]],l:[[-1,5,-4],[-1,5.6,-6]]},{p:[[10.5,5.4,-9.5],[7.5,7,-11]],l:[[24,2,-24],[22,2.4,-25]]}],
+    sands:[{p:[[3,3,23],[6.5,5,24.5]],l:[[0,4.8,0],[0,5,0]]},{p:[[.5,3.6,-26.5],[-1.5,5.4,-20.5]],l:[[-20,4.6,-23],[-20,5,-23]]}],
+    fair:[{p:[[9.5,3,18],[12.5,4.8,16.5]],l:[[1,4.4,-2],[2,5,-4]]},{p:[[12.5,4.2,-8.5],[15,6.6,-5]],l:[[3,6,-26],[4,6,-28]]}]},
   a:new THREE.Vector3(),b:new THREE.Vector3(),q:new THREE.Quaternion(),c:new THREE.Vector3(),cq:new THREE.Quaternion(),t:new THREE.Vector3()};
 {const st=document.createElement('style');st.textContent=`
 #brIn{position:fixed;inset:0;z-index:47;display:none;pointer-events:none;color:#FFF8EC;text-align:center}

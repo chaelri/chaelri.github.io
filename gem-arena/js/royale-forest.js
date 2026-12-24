@@ -87,7 +87,7 @@ function fwBuild(){
   const PI=Math.PI,Y=new THREE.Vector3(0,1,0),H=v=>new THREE.Color().setHex(v,THREE.LinearSRGBColorSpace);
   BR_ROOMS.push(...FW_ROOMS.map(r=>Object.assign(r,{fade:{value:0},roof:null,doors:[]})));
   BR_BUSH.push(...FW_BUSH.map(([x,z,w,d])=>({x,z,hw:w/2,hd:d/2})));
-  const pic=fwField();BR_MAP.water={deep:fwDeep,push:fwPush,pic};
+  const pic=fwField();BR_MAP.water={deep:fwDeep,push:fwPush};BR_MAP.pic=pic;
   let sd=71;const rnd1=()=>(sd=(sd*16807)%2147483647)/2147483647,rr=(a,b)=>a+(b-a)*rnd1();
 
   const mats={bark:gemMat('#8d7463','#40322f',.1),barkD:gemMat('#6a564c','#2b2224',.1),wood:gemMat('#a98058','#583b29',.1),woodL:gemMat('#c9a271','#7a573a',.1),pale:gemMat('#ab9f98','#554b51',.1),
@@ -247,7 +247,7 @@ function fwBuild(){
   /* ---- bounce mushrooms: the only coral ones in the wood, low, wide, on a pale ring of stones ---- */
   FW.pads=FW_PADS.map(([x,z,tx,tz])=>{const dir=Math.atan2(tx-x,tz-z);at(x,0,z,0,dir,0,()=>{for(let i=0;i<10;i++)add('trim',I(.24,0),Math.cos(i*.628)*1.75,.06,Math.sin(i*.628)*1.75,i,i,0,[1,.6,1]);for(const q of[-1,1])add('arrow',B(1,.05,.32),q*.34,.07,2.25,0,q*.72,0,1,false)});
     const g=loose(()=>{add('bone',C(.62,.5,.5,8),0,.25,0);add('cap',new THREE.SphereGeometry(1.35,12,5,0,PI*2,0,PI/2),0,.38,0,0,0,0,[1,.42,1]);add('dot',C(1.2,1.2,.08,12),0,.37,0,0,0,0,1,false);add('dot',C(.4,.44,.1,8),0,.93,0,0,0,0,1,false);for(let i=0;i<5;i++){const a=i*1.257+.3;add('dot',I(.2,0),Math.cos(a)*.86,.78,Math.sin(a)*.86,0,0,0,[1,.5,1],false)}});g.position.set(x,0,z);
-    flat(x,z,1.7,1.7);BR_LAMPS.push({x,z,c:[1,.5,.42],r:4,k:.6});return{x,z,to:[tx,tz],g,sq:0}});
+    flat(x,z,1.7,1.7);BR_LAMPS.push({x,z,c:[1,.5,.42],r:4,k:.6});return{x,z,r:1.15,to:[[tx,tz]],g,sq:0}});BR_MAP.pads=FW.pads;
 
   /* ---- the edge: tall cliffs behind (north and west), and a low rim with nothing past it in front ---- */
   const R=BR_ARENA+.9,cliff=(alongX,put)=>{for(let t=-R-1,i=0;t<R+2;t+=2.9,i++)put(alongX?t:-R-.9,alongX?-R-.9:t,i)};
@@ -330,16 +330,11 @@ function fwBuild(){
 /* ---- what you can play with ---- */
 /* bounce mushroom: up and over, to a fixed spot on the other side. Whoever owns the hero moves it; the other phone only draws the height */
 function fwHop(u,i,net){
-  const p=FW.pads[i];if(!p)return;p.sq=1;const d=Math.hypot(p.to[0]-u.x,p.to[1]-u.z);u.hop={x0:u.x,z0:u.z,x:p.to[0],z:p.to[1],t:0,len:.42+d*.036,h:2.6+d*.2,net};
-  if(brNear(p.x,p.z)){ringFx(p.x,p.z,0xff9a84,.6,2.6,.4,.9);sfx('roll');sfx('spit')}if(!net){u.roll=u.rollT=0;if(MP.on)netSend({v:[u===P?DUO.my:u.id,i]})}}
+  const p=FW.pads[i];if(!p)return;p.sq=1;const[x,z]=p.to[0],d=Math.hypot(x-u.x,z-u.z);brJump(u,{x,z,len:.42+d*.036,h:2.6+d*.2,net,rest:.5});
+  if(brNear(p.x,p.z)){ringFx(p.x,p.z,0xff9a84,.6,2.6,.4,.9);sfx('roll');sfx('spit')}}
 function fwHops(dt){
   for(const p of FW.pads){p.sq*=Math.exp(-3.4*dt);const w=p.sq*Math.cos(p.sq*16);p.g.scale.set(1+.22*w,Math.max(.25,1-.6*w+.03*Math.sin(FW.t*2.4+p.x)),1+.22*w)}
-  for(const u of[P,...BR.bots]){const me=u===P,up=me?P.alive:u.state!=='dead',h=u.hop;
-    if(h){h.t+=dt;const k=clamp(h.t/h.len);u.hopY=up?4*h.h*k*(1-k):0;if(!h.net&&up){u.x=h.x0+(h.x-h.x0)*k;u.z=h.z0+(h.z-h.z0)*k;u.vx=u.vz=u.kx=u.kz=0}
-      if(k>=1||!up){u.hop=null;u.hopY=0;u.hopT=G.time+.5;if(up&&brNear(u.x,u.z)){ringFx(u.x,u.z,0xd9c49a,.4,1.9,.35,.7);for(let i=0;i<5;i++)trail(u.x+rnd(-.7,.7),.3,u.z+rnd(-.7,.7),'nature',.4,1.2);if(me||u.shown)sfx('slam')}if(!me){u.path=null;u.pathT=0}}
-      continue}
-    if(!up||u.net||BR.hold>0||BR.over||G.time<(u.hopT||0)||brUlting(me?BR.me:u)||(me?BR.rootT>0:u.root>0||u.stun>0||u.frozen>0||brHeldBy(u)))continue;
-    const i=FW.pads.findIndex(p=>Math.hypot(p.x-u.x,p.z-u.z)<1.15);if(i>=0)fwHop(u,i)}}
+  brJumps(dt);brPads()}
 /* the dragon: cross in front of its mouth and it wakes. Eyes first, then a second later the fire. It never looks who it burns */
 const fwIn=u=>{const S=FW_SKULL,dx=u.x-S.x,dz=u.z-S.z,f=dx*Math.sin(S.a)+dz*Math.cos(S.a),q=dx*Math.cos(S.a)-dz*Math.sin(S.a);return f>-.3&&f<S.len&&Math.abs(q)<S.w};
 function fwRoar(){const S=FW_SKULL;FW.skT=0;FW.skHit=new Set();if(brNear(S.x,S.z)){brTeleLane(S.x,S.z,S.a,S.len,.95);sfx('rumble')}}
@@ -363,7 +358,7 @@ function fwPot(dt){
 /* rivals use the mushrooms too when that is the shorter way */
 function fwShort(u,x,z){
   if(BR_MAP.id!=='forest'||!FW.pads||u.hop)return null;const D=Math.hypot(x-u.x,z-u.z);if(D<7||brWalk(u.x,u.z,x,z,.6))return null;
-  for(const p of FW.pads){const d=Math.hypot(p.x-u.x,p.z-u.z);if(d<9&&d+Math.hypot(p.to[0]-x,p.to[1]-z)<D+1&&brWalk(u.x,u.z,p.x,p.z,.6))return p}return null}
+  for(const p of FW.pads){const d=Math.hypot(p.x-u.x,p.z-u.z);if(d<9&&d+Math.hypot(p.to[0][0]-x,p.to[0][1]-z)<D+1&&brWalk(u.x,u.z,p.x,p.z,.6))return p}return null}
 
 const fwM=new THREE.Matrix4(),fwQ=new THREE.Quaternion(),fwE=new THREE.Euler(0,0,0,'YXZ'),fwP=new THREE.Vector3(),fwS=new THREE.Vector3();
 function fwTick(dt){
@@ -377,4 +372,4 @@ function fwTick(dt){
   FW.crowB.instanceMatrix.needsUpdate=true;
   FW.crowM.instanceMatrix.needsUpdate=true;
   if(BR.on){fwHops(dt);fwSkull(dt);fwPot(dt)}}
-BR_MAPS.forest={id:'forest',name:'the hollow wood',at:'past the north wall',ground:true,build:()=>fwBuild(),tick:dt=>fwTick(dt),reset(){FW.skT=-1;FW.skCd=2;FW.potCd=0;FW.potK=0;for(const u of[P,...BR.bots]){u.hop=null;u.hopY=u.hopT=0}for(const f of FW.crows){f.t=-1;f.wait=0}},garden:{x:FW_POND[0],z:FW_POND[1]},pests:['wolf','bones','shroom'],lists:null,g:null,mask:null,water:null};
+BR_MAPS.forest={id:'forest',name:'the hollow wood',at:'past the north wall',ground:true,build:()=>fwBuild(),tick:dt=>fwTick(dt),reset(){FW.skT=-1;FW.skCd=2;FW.potCd=0;FW.potK=0;bwReset();for(const f of FW.crows){f.t=-1;f.wait=0}},throw:(u,i,k,net)=>fwHop(u,i,net),garden:{x:FW_POND[0],z:FW_POND[1]},pests:['wolf','bones','shroom'],lists:null,g:null,mask:null,water:null};

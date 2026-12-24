@@ -21,13 +21,18 @@ function brLightSet(on){
   GRADE.uGr.value=on?1:0;renderer.shadowMap.autoUpdate=true}
 
 /* each place has its own hour of the day: the court at golden hour, the wood under a big moon (bright enough to read every hero) */
-const BR_MOODS={court:{hs:0xaebfe8,hg:0x8f8a6a,hi:1.95,s:0xffdfae,si:2.75},forest:{hs:0xa9c4f2,hg:0x5d7f86,hi:2.05,s:0xdbe8ff,si:2.35,sky:['#1a2748','#6f9aa8'],fog:'#3b5b6c',near:62,far:190}};
+const BR_MOODS={court:{hs:0xaebfe8,hg:0x8f8a6a,hi:1.95,s:0xffdfae,si:2.75},forest:{hs:0xa9c4f2,hg:0x5d7f86,hi:2.05,s:0xdbe8ff,si:2.35,sky:['#1a2748','#6f9aa8'],fog:'#3b5b6c',near:62,far:190},
+  bay:{hs:0xd2e2ff,hg:0xb4c4da,hi:2.15,s:0xffe8d0,si:2.5,sky:['#7fb0dc','#f2dcd2'],fog:'#c6d6e4',near:78,far:240},
+  sands:{hs:0xfbead0,hg:0xc79c6c,hi:1.95,s:0xffeac6,si:2.75,sky:['#5aa6cf','#f3dcb0'],fog:'#e6cda2',near:80,far:250},
+  fair:{hs:0xc0b0ee,hg:0x7f6a92,hi:2.05,s:0xffd2b4,si:2.25,sky:['#46337c','#f0a090'],fog:'#8b6c9e',near:74,far:230}};
 let brMoodOld=null;
 function brMood(id,on){
   const c=v=>new THREE.Color().setHex(v,THREE.LinearSRGBColorSpace),h=v=>c(parseInt(v.slice(1),16)),m=BR_MOODS[id],u=ENV.sky.material.uniforms;
   if(on){hemi.color.copy(c(m.hs));hemi.groundColor.copy(c(m.hg));hemi.intensity=m.hi;sun.color.copy(c(m.s));sun.intensity=m.si}
+  if(m.sky&&brMoodOld)brMoodBack();
   if(m.sky&&!brMoodOld){brMoodOld={bg:scene.background,fog:scene.fog,a:u.a.value.clone(),b:u.b.value.clone()};u.a.value.copy(h(m.sky[0]));u.b.value.copy(h(m.sky[1]));scene.background=h(m.fog);scene.fog=new THREE.Fog(h(m.fog),m.near,m.far)}
-  else if(!m.sky&&brMoodOld){const o=brMoodOld;brMoodOld=null;scene.background=o.bg;scene.fog=o.fog;u.a.value.copy(o.a);u.b.value.copy(o.b)}}
+  else if(!m.sky&&brMoodOld)brMoodBack()}
+function brMoodBack(){const o=brMoodOld,u=ENV.sky.material.uniforms;brMoodOld=null;scene.background=o.bg;scene.fog=o.fog;u.a.value.copy(o.a);u.b.value.copy(o.b)}
 
 /* the shadow box follows the camera in whole texels, so shadow edges do not crawl */
 const brLR=new THREE.Vector3(),brLU=new THREE.Vector3(),brLT=new THREE.Vector3(),brMI=new THREE.Matrix4();

@@ -39,7 +39,7 @@ vec3 brShade(vec3 c,float ground){
 function brPatch(mat,kind){
   if(mat.userData.br)return mat;mat.userData.br=true;
   const prev=mat.onBeforeCompile,gem=mat.isShaderMaterial,lit=gem&&(kind==='wall'||kind==='roof');if(lit){mat.uniforms={...mat.uniforms,...THREE.UniformsUtils.clone(THREE.UniformsLib.lights)};mat.lights=true}
-  if(kind==='wall'||kind==='roof'||kind==='bush')mat.alphaToCoverage=true;const key='br-'+kind+(gem?'-g':'')+(lit?'l':'')+mat.type+prev.toString().length;
+  if(kind==='wall'||kind==='roof'||kind==='bush')mat.alphaToCoverage=true;const key='br-'+kind+(kind==='land'?mat.userData.land.id:'')+(gem?'-g':'')+(lit?'l':'')+mat.type+prev.toString().length;
   mat.onBeforeCompile=(s,r)=>{
     prev.call(mat,s,r);Object.assign(s.uniforms,BRU);
     const end=(src,add)=>{const i=src.lastIndexOf('}');return src.slice(0,i)+add+'}'};
@@ -77,11 +77,15 @@ function brPatch(mat,kind){
         diffuseColor.rgb*=1.-.6*smoothstep(-.20,-.16,dr)*(1.-smoothstep(-.12,-.08,dr));
       }`);
     if(kind==='soil')f='uniform sampler2D uBrF;\n'+f;
+    if(kind==='land')f=BW_GLSL+f.replace('#include <color_fragment>',`#include <color_fragment>
+      {vec2 p=brW.xz;vec4 mq=texture2D(uBrM,(p+${BR_MASK}.)/${BR_MASK*2}.);vec3 c=diffuseColor.rgb;float n=ln(p*.35),n2=ln(p*1.7);
+      ${mat.userData.land.glsl}
+      c*=mix(vec3(1.),vec3(.52,.56,.68),mq.b*.85);diffuseColor.rgb=c;}`); /* js/royale-world.js: each map paints its own ground */
     if(kind==='roof'){s.uniforms.uRoof=mat.userData.room.fade;f='uniform float uRoof;\n'+f}
     if(kind==='wall'||kind==='bush'||kind==='roof')f=f.replace(/void\s+main\s*\(\s*(void)?\s*\)\s*\{/,m=>m+(kind==='bush'?`
       float bf=0.;for(int i=0;i<${BR_FADE};i++)if(uBrB[i].z>0.)bf=max(bf,1.-smoothstep(uBrB[i].z*.5,uBrB[i].z,distance(brW.xz,uBrB[i].xy)));brA=1.-bf*.78;`:kind==='roof'?'if(uRoof>.98)discard;brA=1.-uRoof;':'')+
       'if(uBrH.z>0.&&1./gl_FragCoord.w<uBrH.w&&distance(gl_FragCoord.xy,uBrH.xy)<uBrH.z)brA=min(brA,mix(.22,1.,smoothstep(.72,1.,distance(gl_FragCoord.xy,uBrH.xy)/uBrH.z)));');
-    s.fragmentShader=end(f,`gl_FragColor.rgb=brShade(gl_FragColor.rgb,${kind==='floor'||kind==='grass'||kind==='soil'?'1.':'0.'});gl_FragColor.a=brA<1.?clamp(brA+(brDither(gl_FragCoord.xy)-.5)*.22,0.,1.):1.;`);
+    s.fragmentShader=end(f,`gl_FragColor.rgb=brShade(gl_FragColor.rgb,${kind==='floor'||kind==='grass'||kind==='soil'||kind==='land'?'1.':'0.'});gl_FragColor.a=brA<1.?clamp(brA+(brDither(gl_FragCoord.xy)-.5)*.22,0.,1.):1.;`);
   };
   mat.customProgramCacheKey=()=>key;mat.needsUpdate=true;return mat;
 }
@@ -130,7 +134,7 @@ function brMapUse(id){
   const M=BR_MAPS[id]||BR_MAPS.court;
   if(M!==BR_MAP){BR_MAP.lists=brLists().map(a=>a.splice(0));if(BR_MAP.g)BR_MAP.g.visible=false;BR_MAP=M;if(M.lists)brLists().forEach((a,i)=>a.push(...M.lists[i]));BRP.block=null;BRL.room=BRL.cur=null;BRL.k=0}
   if(!M.g){BRM.parts=[];M.build();M.g=BRM.g;M.mask=BRU.uBrM.value}
-  BRM.g=M.g;BRU.uBrM.value=M.mask;if(BRM.curtain&&BRM.curtain.parent!==M.g)M.g.add(BRM.curtain)}
+  BRM.g=M.g;BRU.uBrM.value=M.mask;if(BRM.curtain&&BRM.curtain.parent!==M.g)M.g.add(BRM.curtain);bwKeep(M.id)}
 function brBuildCourt(){
   brPatch(ENV.world.children[0].material,'floor');brPatch(ENV.world.children[1].material,'grass');
 
