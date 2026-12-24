@@ -222,16 +222,26 @@ const PICK_SHORTCUTS=PICK_HEROES.map(q=>q[0]);
 const pickButtons=[...document.querySelectorAll('#cls .cl')];
 const pickerLine=$('cls').querySelector('.clc');
 /* the one place you choose a hero: all five stand in the arena, the match settings are one tap away */
+function setPickStep(step){
+  $('cls').dataset.step=step;
+  $('clsTitle').innerHTML=step==='map'?'choose your <b>map</b>':'choose your <b>hero</b>';
+}
 function openPick(){
   battleWarden.show(false);setGear(null);
   for(const[c,h]of PICK_HEROES)h.setPalette(skinOf(c));
   setWeapon('sword');setScout(false);
   G.pick=true;G.pk=0;G.clsHot=false;G.clsDragYaw=0;G.solPreview=0;G.veyaPreview=0;G.rookPreview=0;G.kitPreview=0;G.kaelIntro=SV.s.sel.char==='sword'?2.2:0;
   G.clsArm=performance.now()+450;
+  setPickStep('hero');
   pickRole('all');markCls(SV.s.sel.char);
   $('clsTitle').focus({preventScroll:true});
 }
+$('clNext').onclick=()=>{
+  audio();sfx('spark');setPickStep('map');
+  if(typeof royaleRenderSetup==='function')royaleRenderSetup();
+};
 $('clBack').onclick=()=>{
+  if($('cls').dataset.step==='map'){audio();sfx('spark');setPickStep('hero');return}
   G.cls=SV.s.sel.char;
   SCR.go('lobby');
 };
@@ -265,17 +275,20 @@ function pickClass(c){
 function pickKey(e){
   const number=['Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7','Digit8','Digit9'].indexOf(e.code);
   const current=PICK_HEROES.findIndex(([c])=>c===G.cls);
+  const step=$('cls').dataset.step||'hero';
   if(e.code==='Escape'||e.code==='Backspace')$('clBack').click();
-  else if(number>=0&&PICK_SHORTCUTS[number]){pickRole('all');pickClass(PICK_SHORTCUTS[number])}
-  else if(e.code==='ArrowLeft'||e.code==='ArrowRight'){
+  else if(step==='hero'&&number>=0&&PICK_SHORTCUTS[number]){pickRole('all');pickClass(PICK_SHORTCUTS[number])}
+  else if(step==='hero'&&(e.code==='ArrowLeft'||e.code==='ArrowRight')){
     e.preventDefault();
-    const n=PICK_HEROES.length,step=e.code==='ArrowLeft'?n-1:1;let next=(current+step)%n;while(pickButtons[next].hidden)next=(next+step)%n;
+    const n=PICK_HEROES.length,stepDir=e.code==='ArrowLeft'?n-1:1;let next=(current+stepDir)%n;while(pickButtons[next].hidden)next=(next+stepDir)%n;
     G.clsHot=true;
     pickClass(PICK_HEROES[next][0]);
     pickButtons[next].focus({preventScroll:true});
   }else if((e.code==='Enter'||e.code==='Space')&&!e.target.closest?.('button')){
     e.preventDefault();
-    startRoyale();
+    if(step==='hero')$('clNext').click();
+    else if(MP.room)$('duoGo').click();
+    else startRoyale();
   }
 }
 /* the role filter: one gem per role. Tapping the one that is on, or "all", brings everybody back */
