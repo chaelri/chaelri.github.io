@@ -16,7 +16,7 @@ const ROLES={
   controller:{name:'controller',c:['#fff1cc','#ffd873','#f3a92f','#b96a0b','#6b3506'],i:'<path d="M12 2.6 14 9.2 20.2 6.6 16 12 20.2 17.4 14 14.8 12 21.4 10 14.8 3.8 17.4 8 12 3.8 6.6 10 9.2Z"/>'},
   support:{name:'support',c:['#efe6ff','#cdb6ff','#9a78ef','#6240bd','#372076'],i:'<path d="M12 21C6.4 16.8 3.6 13.6 3.6 9.8A4.4 4.4 0 0 1 12 7.8 4.4 4.4 0 0 1 20.4 9.8C20.4 13.6 17.6 16.8 12 21Z"/><path class="cut" d="M12 9.8V16M8.9 12.9H15.1"/>'},
 };
-const ROLE_OF={sword:'fighter',bow:'marksman',support:'support',veya:'controller',rook:'controller',bram:'tank',sable:'assassin',koa:'fighter',iris:'marksman',kiln:'tank'};
+const ROLE_OF={sword:'fighter',bow:'marksman',support:'support',veya:'controller',rook:'controller',bram:'tank',sable:'assassin',koa:'fighter',iris:'marksman',kiln:'tank',vex:'assassin',lumi:'support'};
 /* a cut gem in the role's colour with its sign on top: lit from the upper left like every other gem here */
 const roleGem=r=>{const{c,i}=ROLES[r];return`<svg class="rgem" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 1 36.5 10.5V29.5L20 39 3.5 29.5V10.5Z" fill="#1c1315"/><path d="M20 3.4 34.4 11.7 20 20Z" fill="${c[2]}"/><path d="M5.6 11.7 20 3.4V20Z" fill="${c[1]}"/><path d="M5.6 11.7 20 20 5.6 28.3Z" fill="${c[2]}"/><path d="M34.4 11.7V28.3L20 20Z" fill="${c[3]}"/><path d="M5.6 28.3 20 20V36.6Z" fill="${c[3]}"/><path d="M20 20 34.4 28.3 20 36.6Z" fill="${c[4]}"/><path d="M20 6.6 31.6 13.3V26.7L20 33.4 8.4 26.7V13.3Z" fill="${c[3]}"/><path d="M6.8 12.1 15.6 7 12.4 11.2 7 14.4Z" fill="#fff" opacity=".7"/><g transform="translate(8 8)" fill="#fff">${i}</g></svg>`};
 

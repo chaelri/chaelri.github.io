@@ -9,7 +9,7 @@
    js/net.js carries the messages. */
 const DUO_NAMES=['charlie','karla'],DUO_MODES={duel:'1 v 1',ffa:'free for all',team:'team up',duos:'duos',trios:'trios'};
 const DUO={my:1,its:2,nid:10,ents:new Map(),q:[],their:{},ready:false,score:[0,0],T:{},ck:null,fast:0,world:0,init:null,rev:0,
-  set:{mode:'duel',roster:{sword:1,bow:1,support:1,veya:1,rook:1,bram:1,sable:1,koa:1,iris:1,kiln:1},guards:true,map:'mix',teams:3}};
+  set:{mode:'duel',roster:{sword:1,bow:1,support:1,veya:1,rook:1,bram:1,sable:1,koa:1,iris:1,kiln:1,vex:1,lumi:1},guards:true,map:'mix',teams:3}};
 let duoName=null;
 try{duoName=localStorage.getItem('gemArenaMe');const s=JSON.parse(localStorage.getItem('gemArenaDuo')||'null');if(s&&DUO_MODES[s.mode])for(const k in DUO.set)if(k in s)DUO.set[k]=s[k];for(const k of BR_KEYS)if(!(k in DUO.set.roster))DUO.set.roster[k]=0}catch(e){}
 if(new URLSearchParams(location.search).get('me'))duoName=new URLSearchParams(location.search).get('me');if(!DUO_NAMES.includes(duoName))duoName=null;
@@ -167,7 +167,7 @@ function duoPlay([id,k,fid,face,n]){
   const b=DUO.ents.get(id);if(!b||!b.net||b.state==='dead')return;face/=100;
   if(k==='roll'){b.rollT=.32;b.p0=brRead(b);b.rollA=face;if(b.act&&b.act.k!=='ult')b.act=null;if(b.shown)sfx('roll');return}
   let f=duoEnt(fid);if(f&&!brUp(f))f=null;if(k==='ult'&&b.sword&&!f)return;
-  if(!f)f={x:b.x+Math.sin(face)*6,z:b.z+Math.cos(face)*6};if(k==='swing'||k==='sweep'||k==='maul'||k==='fang'||k==='jab'||k==='slug'||k==='piston')b.swings=n;brAct(b,k,f)}
+  if(!f)f={x:b.x+Math.sin(face)*6,z:b.z+Math.cos(face)*6};if(k==='swing'||k==='sweep'||k==='maul'||k==='fang'||k==='jab'||k==='slug'||k==='piston'||k==='talon'||k==='mote')b.swings=n;brAct(b,k,f)}
 
 /* ---- a match ---- */
 function duoPeer(cls,x,z){

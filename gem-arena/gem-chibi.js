@@ -18,6 +18,8 @@ export const PALS = { // [body light, body dark, limb light, limb dark]
   veya: ['#47e2a1', '#064859', '#c4ff76', '#118640'],
   rook: ['#ffc53b', '#ae380b', '#7df8ff', '#17599c'],
   koa: ['#5fa9c6','#103a5a','#2f6f94','#0a2138'],
+  vex: ['#ff4268','#261632','#ffe398','#8c1437'],
+  lumi: ['#88ffcd','#124542','#fff0ad','#11766b'],
   kiln: ['#cb5133','#322337','#ffb438','#8e291e'],
   iris: ['#64f5d0','#124553','#b9fff0','#19796f'],
   bram: ['#5b8cff', '#1b2f8f', '#9fb8ff', '#2a3f9e'],

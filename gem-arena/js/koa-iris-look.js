@@ -1,6 +1,7 @@
 'use strict';
 /* Iris: a flight cap, a single targeting lens and a shoulder rifle with a split crystal barrel. Koa is in js/koa.js. */
 function dressKI(h,cls){
+  if(cls==='vex'||cls==='lumi')return dressWing(h,cls);
   if(cls==='kiln')return dressKiln(h);
   if(cls==='koa')return dressKoa(h);
   const list=[],g=h2Geo(),{neck,spine,hips,arms,legs,elbows}=h.parts;
@@ -43,6 +44,7 @@ function dressKI(h,cls){
   kiPose(h,{k:'idle'},cls);return list
 }
 function kiPose(h,s,cls){
+  if(cls==='vex'||cls==='lumi')return wingPose(h,s,cls);
   if(cls==='kiln')return kilnPose(h,s);
   if(cls==='koa'){koPose(h,s);return}
   const {arms:A,elbows:E,spine,neck,hips,air,knees,legs,irisGun}=h.parts,t=s.t||0,k=s.k,ult=k==='ult',idle=k==='idle',clock=s.clock||0;
