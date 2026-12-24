@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Elevate East Ortigas: Merry Christmas, the sky</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caprasimo&family=DM+Sans:wght@500;700&display=block">
+<style>
+*{box-sizing:border-box;margin:0}body{background:#111}
+/* ?still=1|2|3 shows one poster at 1080x1350 */
+.p{position:relative;width:1080px;height:1350px;overflow:hidden;margin:0 auto 40px;background:#052019}
+.p>*{position:absolute;left:0;top:0;width:1080px;height:1350px}
+.p .logo{width:232px;height:auto}
+.p h1{height:auto;font:400 166px/.93 Caprasimo;letter-spacing:-.015em;color:#FBF0D9;white-space:nowrap;filter:drop-shadow(0 6px 6px rgba(0,10,8,.55))}
+.p .v{height:auto;font:500 32px/1.4 'DM Sans';color:#FBF0D9;white-space:nowrap}
+.p .v b{display:block;font:700 23px/1 'DM Sans';letter-spacing:.16em;color:#F3C969;margin-top:20px}
+.mid{text-align:center}
+/* texture laid over the whole poster, type included */
+.crumple{mix-blend-mode:multiply;opacity:.7}.crease{mix-blend-mode:soft-light;opacity:.3}
+.grain{mix-blend-mode:soft-light;opacity:.5}.specks{opacity:.2}.ink{opacity:.36}
+.crumple,.crease,.grain{z-index:3}.p .logo,.p .v{z-index:2}
+.specks,.ink{-webkit-mask:radial-gradient(circle at 540px 1004px,transparent 46px,#000 74px)}
+.notext h1,.notext .v,.notext .logo{visibility:hidden}
+</style></head><body><script>
+const F=v=>(+v).toFixed(1),rad=a=>a*Math.PI/180;
+const C={sky:'#052019',n1:'#0E3B30',n2:'#155040',n3:'#1F664F',hill:'#0B3328',front:'#041915',wine:'#6E221C',ox:'#35100F',amber:'#E0993F',gold:'#EDBB5C',light:'#F7D98F',cream:'#FBF0D9',brown:'#7A5423'};
+const DEFS=`<defs>
+<filter id="sh" color-interpolation-filters="sRGB" x="-15%" y="-25%" width="130%" height="160%"><feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#020c0a" flood-opacity=".62"/></filter>
+<filter id="ss" color-interpolation-filters="sRGB" x="-40%" y="-40%" width="180%" height="190%"><feDropShadow dx="0" dy="5" stdDeviation="4" flood-color="#020c0a" flood-opacity=".6"/></filter>
+<filter id="grit" color-interpolation-filters="sRGB" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".07" numOctaves="2" seed="6" result="w"/><feDisplacementMap in="SourceGraphic" in2="w" scale="2" result="d"/><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="12" result="n"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  7 0 0 0 -2.15" result="m"/><feComposite in="d" in2="m" operator="in"/></filter><radialGradient id="warm" gradientUnits="userSpaceOnUse" cx="0" cy="26" r="118"><stop offset="0" stop-color="#FFE3A0" stop-opacity=".9"/><stop offset=".5" stop-color="#E9AE4C" stop-opacity=".45"/><stop offset="1" stop-color="#7A481C" stop-opacity="0"/></radialGradient></defs>`;
+// a cut sheet: soft shadow like the clouds in the first version
+const P=(d,f)=>`<path d="${d}" fill="${f}"/>`;
+const S=(x,k='sh')=>`<g filter="url(#${k})">${x}</g>`;
+// gritty print: clean darker shape below (carries the shadow), speckled colour on top
+const G=(shape,col,base,k='ss')=>S(shape(base),k)+`<g filter="url(#grit)">${shape(col)}</g>`;
+const poly=(pts,f)=>`<polygon points="${pts}" fill="${f}"/>`;
+const cloud=(cx,cy,rx,ry,n,sd)=>{const p=[];for(let i=0;i<=n;i++){const a=i/n*2*Math.PI+sd;p.push([cx+rx*Math.cos(a),cy+ry*Math.sin(a)])}let d='M'+p[0].map(F).join(' ');for(let i=1;i<=n;i++){const r=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1])*(.53+.05*Math.sin(i*2.7+sd));d+=`A${F(r)} ${F(r)} 0 0 1 ${F(p[i][0])} ${F(p[i][1])}`}return d+'Z'};
+// a bank of cloud with hand-set bumps: [x, radius] along a base line
+const bank=(y,b)=>{let d=`M${b[0][0]-b[0][1]} ${y+400}V${y}`;b.forEach(([x,r,u=0],i)=>{const e=i<b.length-1?(x+r+b[i+1][0]-b[i+1][1])/2:x+r;d+=`A${r} ${r} 0 0 1 ${F(e)} ${y+(i<b.length-1?u:0)}`});return d+`V${y+400}Z`};
+// slim star from the Main Event poster
+const star=(x,y,R,a=C.light,b='#A9752F')=>{const sp=(q,l,w,f)=>{const t=rad(q),s=Math.sin(t),c=Math.cos(t);return poly(`${F(s*l)},${F(-c*l)} ${F(c*w)},${F(s*w)} 0,0 ${F(-c*w)},${F(-s*w)}`,f)};
+ const long=f=>[0,90,180,270].map(q=>sp(q,q===180?R*1.35:q===0?R:R*.76,R*.06,f)).join('')+poly(`0,${-R*.07} ${R*.07},0 0,${R*.07} ${-R*.07},0`,f);
+ const diag=f=>[45,135,225,315].map(q=>sp(q,R*.5,R*.045,f)).join('');
+ return `<g transform="translate(${x} ${y})">${G(diag,b,'#6d4a1c')}${G(long,a,'#b98b45')}</g>`};
+const dots=a=>a.map(([x,y,r])=>r>4?`<path d="M${x} ${y-r}L${x+r*.2} ${y-r*.2}L${x+r} ${y}L${x+r*.2} ${y+r*.2}L${x} ${y+r}L${x-r*.2} ${y+r*.2}L${x-r} ${y}L${x-r*.2} ${y-r*.2}Z" fill="${C.light}"/>`:`<circle cx="${x}" cy="${y}" r="${r}" fill="${C.cream}" opacity=".8"/>`).join('');
+// stable, Mary, Joseph and Baby Jesus: same shapes as the Merry Christmas looper (floor at y=98)
+const RED={r:'#B51C24',rd:'#7A1218',deep:'#8E151C'};
+const holy=(x,y,z)=>{const beams=f=>`<path d="M-168 -70h24V98h-24ZM144 -70h24V98h-24Z" fill="${f}"/>`+poly('-240,-38 0,-206 240,-38 214,-12 0,-162 -214,-12',f),
+ inner=f=>poly('-188,-44 0,-172 188,-44 174,-26 0,-148 -174,-26',f),wall=f=>`<rect x="-152" y="-88" width="304" height="186" fill="${f}"/>`,
+ fig=f=>`<path d="M-140 98L-126 22L-98 8L-70 22L-58 98ZM70 98L78 -10H118L126 98Z" fill="${f}"/><circle cx="-98" cy="-6" r="15" fill="${f}"/><circle cx="98" cy="-26" r="15" fill="${f}"/>`,
+ crib=f=>`<path d="M-32 22L-42 48M32 22L42 48" stroke="${f}" stroke-width="8" stroke-linecap="round"/><path d="M-44 -2H44L32 28H-32Z" fill="${f}"/>`;
+ return `<g transform="translate(${x} ${y-98*z}) scale(${z})">${G(wall,'#7A481C','#57310f')}<rect x="-152" y="-88" width="304" height="186" fill="url(#warm)"/>${fig('#210809')}
+ <g transform="translate(2 37) scale(1.2)">${S(crib(C.gold),'ss')}${S(`<ellipse cx="4" cy="-7" rx="27" ry="13" transform="rotate(-14 4 -7)" fill="#FFFDF6"/><circle cx="-19" cy="-15" r="11.5" fill="#DDA276"/>`)}</g>${G(inner,RED.rd,'#4d0a0e')}${G(beams,RED.r,RED.rd)}</g>`};
+const hill=(d,f)=>S(P(d,f));
+const V='For today in the city of David<br>there has been born for you a Savior,<br>who is Christ the Lord.';
+const poster=(id,art,css)=>`<section class="p" id="${id}"><svg viewBox="0 0 1080 1350">${DEFS}<filter id="s0" color-interpolation-filters="sRGB"><feOffset/></filter><rect width="1080" height="1350" fill="${C.sky}"/>${art}</svg>
+<img class="logo" src="logo-white.png" alt="Elevate East Ortigas" style="${css.logo}"><h1 class="t ${css.k}" style="${css.h}">Merry<br>Christmas!</h1><p class="v t ${css.k}" style="${css.v}">${V}<b>LUKE 2:11 NASB</b></p>
+<img class="crumple" src="photos/crumple.jpg" alt=""><img class="crease" src="photos/crumple.jpg" alt="" style="transform:scale(-1,1)">
+<svg class="grain" viewBox="0 0 1080 1350"><filter id="gn" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="3" seed="3"/><feColorMatrix type="saturate" values="0"/></filter><rect width="1080" height="1350" filter="url(#gn)"/></svg>
+<svg class="specks" viewBox="0 0 1080 1350"><filter id="sp" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".5" numOctaves="3" seed="5"/><feColorMatrix type="matrix" values="0 0 0 0 .98  0 0 0 0 .93  0 0 0 0 .82  26 0 0 0 -18.9"/></filter><rect width="1080" height="1350" filter="url(#sp)"/></svg>
+<svg class="ink" viewBox="0 0 1080 1350"><filter id="ik" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".42" numOctaves="4" seed="21"/><feColorMatrix type="matrix" values="0 0 0 0 .02  0 0 0 0 .07  0 0 0 0 .06  22 0 0 0 -14"/></filter><rect width="1080" height="1350" filter="url(#ik)"/></svg></section>`;
+
+/* C: one gold circle, one stable */
+const c=(k)=>{let s='';const lv=3;
+ const ringAt=(r,c)=>S(`<circle cx="540" cy="858" r="${r}" fill="${c}"/>`);
+ // 1: the light ripples out through the night, darker sheet by sheet. Edges miss the logo
+ if(k===1)s+=ringAt(872,'#06241D')+ringAt(702,'#082B22')+ringAt(560,'#0A3228')+ringAt(434,'#0B3A2E');
+ // 2: night clouds hold the corners, nothing behind the words
+ if(k===2)s+=S(P(cloud(-30,30,330,118,13,.2),'#0A3027'))+S(P(cloud(-50,-6,236,84,11,.5),'#0E3D31'))+S(P(cloud(1110,30,330,118,13,.44),'#0A3027'))+S(P(cloud(1130,-6,236,84,11,.1),'#0E3D31'))+S(P(cloud(-20,800,250,190,13,.3),'#0A3027'))+S(P(cloud(1100,800,250,190,13,.05),'#0A3027'));
+ // 3: nothing but the one star, added over the ring below
+ const ring=(r,c)=>S(`<circle cx="540" cy="858" r="${r}" fill="${c}"/>`);
+ s+=ring(318,k===1?'#0F4636':C.n1)+ring(262,lv>1?RED.r:C.n2)+G(f=>`<circle cx="540" cy="858" r="204" fill="${f}"/>`,C.light,'#E3B45E','sh');
+ s+=S(P(bank(938,[[-20,90],[100,78,-16],[222,84,-4],[338,58,0],[440,60]]),C.n3))+S(P(bank(944,[[640,60,-22],[744,56],[852,86,-14],[978,78,-2],[1090,90]]),C.n3));
+ s+=S(P(bank(1000,[[-10,80],[110,70,-8],[216,60,6],[318,58,4],[420,60,0]]),C.n2))+S(P(bank(1004,[[664,58],[768,60,2],[876,68,-6],[984,70,0],[1090,80]]),C.n2));
+ s+=hill('M-30 1072Q270 1030 540 1036T1110 1056V1400H-30Z',lv>2?RED.deep:C.front)+holy(540,1046,.86);
+ if(k===3)s+=star(540,574,62,C.cream,'#E0B25A');
+ return poster(k,s,{k:'mid',logo:'left:424px;top:72px',h:'top:192px',v:'top:1116px'})};
+
+const q=new URLSearchParams(location.search),still=q.get('still');
+if(q.has('notext'))document.body.classList.add('notext');
+document.body.insertAdjacentHTML('beforeend',[['1',()=>c(1)],['2',()=>c(2)],['3',()=>c(3)]].filter(([k])=>!still||k===still).map(([k,f])=>f()).join(''));
+if(still)document.querySelector('.p').style.margin=0;
+</script></body></html>
