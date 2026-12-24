@@ -1,128 +1,157 @@
 'use strict';
 /* Both sides use the same action clock, collision tests, power and effects.
-   Only the owner applies damage. The remote copy follows its network position. */
+   Only the owner applies damage. The remote copy follows its network position.
+   Koa brings his own moves (js/koa.js); what is left here is Iris and the clock they share. */
 const KI={
-  koa:{basic:'jab',range:2.65,cycle:3,cd:.52,slots:['rushfist','upper'],reach:7.6,
-    dmg:{jab:9,third:16,rushfist:18,upper:20,ult:44},color:0xff8036},
-  iris:{basic:'slug',range:12,cycle:4,cd:.75,slots:['salvo','kickshot'],reach:16,
+  koa:KOA_KIT,
+  iris:{basic:'slug',range:12,cycle:4,cd:.75,slots:['salvo','kickshot'],aim:{salvo:13,kickshot:13},reach:16,vig:'4,54,61',
     dmg:{slug:14,third:22,salvo:12,kickshot:13,ult:48},color:0x64f5d0}
 };
-const KI_TIME={jab:[.37,.14],rushfist:[.52,.31],upper:[.62,.26],slug:[.46,.16],salvo:[.66,.16],kickshot:[.58,.16],ultkoa:[2.08,1.32],ultiris:[2.12,1.24]};
-for(const [cls,k,name,info,cd,icon] of [
-  ['koa','rushfist','blazing cross','rush up to 6 steps and punch through the front line',7.5,'M2 9h6M1 13h5m-2 4h4M9 15l1-7 3-2 2 2 2-1 3 2 1 5-4 5h-5zM13 6l-1 5m5-4-1 4'],
-  ['koa','upper','rising hook','launch nearby foes with a fiery hook and stun for 0.55s',8.5,'M4 19Q15 21 15 10H10L17 3l5 7h-4Q18 22 4 19ZM4 14l4-4m-5 0 4-4'],
+const KI_TIME={...KOA_TIME,slug:[.46,.16],salvo:[.66,.16],kickshot:[.58,.16],ultiris:[2.12,1.24]};
+for(const [cls,k,name,info,cd,icon] of [...KOA_UPS,
   ['iris','salvo','double tap','fire two quick rounds, tracking your target between shots',7,'M3 13l9-9 5-1-1 5-9 9zM9 17l9-9 4-1-1 5-9 9zM6 10l4 4m2 0 4 4'],
   ['iris','kickshot','kickback','blast a piercing round and recoil 4 steps away',10,'M3 12l6-6v4h5v4H9v4zM15 5l6 7-6 7']
 ]){
   UPS[k]=[name,info,1,1,3,1];ACI[k]='<path d="'+icon+'"/>';ACD[k]=()=>cd;CLS_ONLY[k]=cls
 }
-const KI_ULT={
-  koa:{name:'Solar Cyclone',title:'solar cyclone: spin into a group and detonate a sunburst. every third basic hit restores health',
-    i:'<circle cx="12" cy="12" r="5"/><path d="M12 1l3 5m5-2-1 6m4 2-5 3m2 5-6-1m-2 4-3-5m-5 2 1-6m-4-2 5-3M4 4l6 1"/>'},
+const KI_ULT={koa:KOA_ULT,
   iris:{name:'Prism Break',title:'prism break: line up a wide piercing beam. every fourth basic round pierces and hits harder',
     i:'<path d="M2 8l6-6 8 3 4 8-7 7-8-4zM2 8l9 3-3-9m3 9 9 2m-9-2 2 9m-2-9 11 11"/>'}
 };
-function kiBeam(u,face,len,width,life,guide=false){
-  const A=k2(),g=new THREE.Group();g.rotation.y=face;g.position.set(u.x,guide?.08:1.4,u.z);
-  const rays=[1,.33].map((v,i)=>kPart(g,h2Geo().box,i?A.mk(0xffffff,.95):A.mkFlat(0x28deb7,.56),[0,0,len/2],[0,0,0],[width*v,guide?.025:width*v,len]));
-  kfx(g,life,t=>{const q=clamp(t/life);g.scale.x=g.scale.y=guide?.5+.5*q:Math.max(.001,(1-q)**2);if(guide)rays[1].material.opacity=.45+.4*Math.sin(t*25)})
-}
-function kiCharge(u,a,iris){
-  const g=new THREE.Group(),A=k2(),color=iris?0x64f5d0:0xff8036;
-  for(let i=0;i<3;i++){
-    const r=kPart(g,i===1?A.hex:A.ring,A.mk(color,.8),[0,0,iris?i*.58:0],[0,0,0],[1,1,1]);
-    for(let j=0;j<4;j++){const b=j*Math.PI/2;kPart(r,A.shard,iris?A.silver:A.gold,[Math.sin(b),Math.cos(b),0],[0,0,-b],[.065,.25,.08])}
-  }
-  kfx(g,a.at,t=>{const q=t/a.at;g.position.set(u.x,iris?1.5:1.7,u.z);g.rotation.y=a.face;
-    g.children.forEach((r,i)=>{r.rotation.z=(i===1?-1:1)*t*(2+i);r.rotation.x=iris?0:i*1.05+t*4;
-      r.position.z=iris?1.9+i*.64:-.65;r.scale.setScalar((iris?2.1-1.48*q:1+1.3*q)*(1-i*.17)*easeOut(clamp(t/.26)))})})
-}
-function kiImpact(u,face,big,up){
-  const A=k2(),g=new THREE.Group();g.position.set(u.x,0,u.z);g.rotation.y=face;
-  const count=big?16:6,R=big?4.4:up?3:1.6;
-  for(let i=0;i<count;i++){const a=big?i*Math.PI/8:(i-2.5)*.32;
-    const m=kPart(g,A.shard,i%2?A.gold:A.red,[0,0,0],[up?.32:Math.PI/2,a,0],[.14,big?1.25:.62,.14]);m.rotation.order='YXZ'}
-  kfx(g,big?.56:.29,t=>{const q=clamp(t/(big?.56:.29)),r=R*easeOut(q);g.children.forEach(m=>{
-    const a=m.rotation.y;m.position.set(Math.sin(a)*r,.75+(up?3*q:Math.sin(q*Math.PI)),Math.cos(a)*r);m.scale.x=m.scale.z=.19*(1-q)})});
-  ringFx(u.x,u.z,0xffaa43,.3,R,.34,.9);if(big)ringFx(u.x,u.z,0xfff7b3,.3,5.3,.53,.85)
-}
 const kiAngle=(u,f)=>Math.atan2(f.x-u.x,f.z-u.z);
+/* a camera angle with nothing standing in it: the first of these offsets from the hero's facing that is clear, nearest to where the camera already is */
+function kiClear(face,x,z,offs,D){
+  let best=face+offs[0],cost=1e9;
+  for(const o of offs){const w=face+o,s=Math.sin(w),c=Math.cos(w);let q=Math.abs(Math.atan2(Math.sin(w-YAW),Math.cos(w-YAW)))*.22;
+    if(G.mode==='royale')for(let i=1;i<=8;i++){const px=x+s*D*i/8,pz=z+c*D*i/8,m=.5+i*.1;if(brInWall(px,pz,.5))q+=1.2;if(BR_BUSH.some(b=>Math.abs(px-b.x)<b.hw+m&&Math.abs(pz-b.z)<b.hd+m))q+=1}
+    if(q<cost){cost=q;best=w}}
+  return Math.atan2(Math.sin(best-YAW),Math.cos(best-YAW))}
+
+/* ================= Iris: what her shots look like ================= */
+let KIM=null;
+const kiM=()=>KIM||(KIM={mint:gemMat('#8ffbe0','#0a8a78',1.4),ice:gemMat('#f4ffff','#8fc6dc',1.2),bolt:new THREE.CylinderGeometry(.55,1,1,5,1).rotateX(Math.PI/2).translate(0,0,-.5),tip:new THREE.ConeGeometry(1,1,5).rotateX(Math.PI/2).translate(0,0,.5),prism:new THREE.CylinderGeometry(1,1,1,3,1).toNonIndexed().rotateX(Math.PI/2).rotateY(Math.PI/2),glass:gemMat('#d3f6ff','#4b86b8',.45),
+  hues:[['#ff8fb4','#d92a6b'],['#ffb877','#e06a14'],['#ffe98f','#d99a10'],['#8ff5cb','#12a478'],['#86d6ff','#1c7fd0'],['#c6aeff','#6a3fd8']].map(([a,b])=>gemMat(a,b,.35))});
+const kiMuzzle=(u,face,d=1.75)=>{const s=Math.sin(face),c=Math.cos(face);return{x:u.x+s*d-c*.28,z:u.z+c*d+s*.28,y:1.32}};
+/* flash at the barrel: a star of cut light, and glass thrown sideways */
+function kiFlash(m,face,size){
+  const A=k2(),M=kiM(),g=new THREE.Group();g.position.set(m.x,m.y,m.z);g.rotation.y=face;const n=size>1.2?7:5;
+  for(let i=0;i<n;i++){const a=i/n*6.283,q=new THREE.Group();q.rotation.z=a;g.add(q);kPart(q,A.shard,A.mk(i%2?0xffffff:0x8dffe6,.95),[0,.34*size,.1],[.5,0,0],[.09*size,.42*size,.09*size])}
+  kPart(g,M.tip,A.mk(0xd8fff6,.9),[0,0,0],[0,0,0],[.26*size,.26*size,1.25*size]);
+  kfx(g,.13,t=>{const q=t/.13;g.scale.setScalar(.55+.75*easeOut(q));g.children.forEach(c=>c.traverse(o=>{if(o.isMesh)o.material.opacity=.95*(1-q*q)}))});
+  const s=Math.sin(face),c=Math.cos(face);for(let i=0;i<(size>1.2?5:2);i++)iceShard(m.x,m.y,m.z,['#baffee','#0a8a78'],rnd(.5,.9),c*rnd(2,4)*(i%2?-1:1)-s*rnd(0,2),rnd(2,4),-s*rnd(2,4)*(i%2?-1:1)-c*rnd(0,2),.4)}
+/* the round itself: a cut bolt with a tail, gone when it reaches what it hit */
+function kiBolt(m,face,len,big,hit){
+  const A=k2(),M=kiM(),g=new THREE.Group(),w=big?.2:.12,life=Math.max(.05,len/(big?95:80));g.rotation.y=face;
+  kPart(g,M.tip,big?M.ice:M.mint,[0,0,0],[0,0,0],[w,w,w*4],.045);kPart(g,M.bolt,big?M.ice:M.mint,[0,0,0],[0,Math.PI,0],[w,w,w*2.4],.045);
+  const tail=kPart(g,M.tip,A.mk(big?0xd8fff6:0x64f5d0,.75),[0,0,0],[0,Math.PI,0],[w*1.5,w*1.5,1]),halo=big?kPart(g,A.hex,A.mk(0x9affed,.9),[0,0,0],[0,0,0],[.5,.5,1]):null;let done=false;
+  kfx(g,life+.16,t=>{const q=Math.min(1,t/life),d=len*q;g.position.set(m.x+Math.sin(face)*d,m.y,m.z+Math.cos(face)*d);const fade=clamp((t-life)/.16);tail.scale.z=Math.min(d,big?6.5:4.2)*(1-fade)+.01;tail.material.opacity=.75*(1-fade);if(halo){halo.rotation.z=t*22;halo.scale.setScalar(.5+.5*q);halo.material.opacity=.9*(1-q)}
+    if(q>=1&&!done){done=true;g.children[0].visible=g.children[1].visible=false;if(hit)kiShatter(g.position.x,g.position.z,big)}})}
+function kiShatter(x,z,big){
+  ringFx(x,z,0x64f5d0,.2,big?1.9:1.1,.26,.85);const n=big?9:5;for(let i=0;i<n;i++){const a=i/n*6.283+rnd(-.3,.3),v=rnd(2.5,big?6.5:4.5);iceShard(x,1.2+rnd(-.3,.3),z,i%2?['#f4ffff','#5fb7c8']:['#8ffbe0','#0a8a78'],rnd(.6,big?1.4:1),Math.sin(a)*v,rnd(1.5,5),Math.cos(a)*v,rnd(.3,.5))}}
+/* kickback: the ground under her gets the other half of the shot */
+function kiSkid(u,face){
+  const s=Math.sin(face),c=Math.cos(face);ringFx(u.x,u.z,0xffffff,.4,2.3,.3,.9);ringFx(u.x,u.z,0x64f5d0,.4,3.1,.42,.8);
+  for(let i=0;i<9;i++){const w=rnd(-2.2,2.2),v=rnd(3,8);iceShard(u.x+s*.6,.25,u.z+c*.6,i%3?['#d9cfb8','#7d6a4e']:['#baffee','#0a8a78'],rnd(.6,1.2),s*v+c*w,rnd(2,5),c*v-s*w,rnd(.35,.6))}}
+/* lenses line up in front of the barrel while a prism grows past them */
+function kiCharge(u,a){
+  const g=new THREE.Group(),A=k2(),M=kiM(),lens=[];
+  for(let i=0;i<3;i++){const r=kPart(g,i===1?A.hex:A.ring,A.mk(i===1?0xffffff:0x64f5d0,.85),[0,0,0]);lens.push(r);for(let j=0;j<4;j++){const b=j*Math.PI/2;kPart(r,A.shard,A.silver,[Math.sin(b),Math.cos(b),0],[0,0,-b],[.065,.25,.08])}}
+  const pr=kPart(g,M.prism,M.glass,[0,0,3.5],[0,0,0],[1.5,1,1],.08),halo=kPart(g,A.ring,A.mk(0x9affed,.7),[0,0,3.5]);
+  kfx(g,a.at+.5,t=>{const q=clamp(t/a.at),out=ease(clamp((t-a.at-.18)/.3));g.position.set(u.x,1.42,u.z);g.rotation.y=a.face;
+    lens.forEach((r,i)=>{r.rotation.z=(i===1?-1:1)*t*(2+i);r.position.z=1.7+i*.55;r.scale.setScalar(Math.max(.001,(1.9-1.35*easeOut(q))*(1-i*.16)*easeOut(clamp(t/.26))*(1-out)))});
+    const k=easeOut(clamp((t-.3)/.4))*(1-out);pr.rotation.x=Math.PI-6.283*(1-easeOut(clamp((t-.3)/.75)))+.05*Math.sin(t*7);pr.position.y=.06*Math.sin(t*9);pr.scale.set(1.7*k+.001,1.05*k+.001,1.05*k+.001);halo.scale.setScalar(Math.max(.001,1.7*k*(1.1-.1*Math.sin(t*20))));halo.rotation.z=-t*3;halo.material.opacity=.6*k})}
+/* one white line in, six colours out. half: how wide the lane is that hurts */
+function kiPrism(u,face,len,half,life){
+  const A=k2(),M=kiM(),g=new THREE.Group();g.rotation.y=face;g.position.set(u.x,1.42,u.z);const L=Math.max(1,len-3.5);
+  const core=kPart(g,h2Geo().box,A.mkFlat(0xf2fffb,.95),[0,0,2.4],[0,0,0],[.2,.2,2.6]),rays=M.hues.map((h,i)=>{const x=(i-2.5)/2.5,q=new THREE.Group();q.position.set(0,0,3.5);g.add(q);const m=kPart(q,h2Geo().box,h,[0,0,L/2],[0,0,.785],[.3,.3,L],.05),e=kPart(q,M.tip,h,[0,0,L+.4],[0,0,0],[.27,.27,1.1],.05);void m;void e;return{q,x}}),
+    glow=kPart(g,h2Geo().box,A.mkFlat(0x9affed,.22),[0,-1.33,3.5+L/2],[0,0,0],[half*2,.03,L]);let drop=0;
+  kfx(g,life,t=>{const q=clamp(t/life),on=easeOut(clamp(t/.07)),off=1-ease(clamp((q-.55)/.45));core.scale.x=core.scale.y=.2*off*(1+.25*Math.sin(t*70));
+    for(const[i,r]of rays.entries()){r.q.rotation.y=Math.atan2(r.x*half*.86,Math.min(L,4.5))*(1-clamp(t/.12))+Math.atan2(r.x*half*.86,L)*clamp(t/.12);r.q.position.x=r.x*half*.3*on;r.q.position.y=((i-2.5)*.17+.07*Math.sin(t*26+i*1.4))*on;r.q.scale.set(off*(1+.3*Math.sin(t*46+i*2)),off,on)}
+    glow.scale.x=half*2*off;glow.material.opacity=.22*off;
+    if(t-drop>.03&&q<.7){drop=t;const d=rnd(3.5,len),w=rnd(-half,half),s=Math.sin(face),c=Math.cos(face),h=['#ff6f9c','#ffe27a','#7df5c4','#6fd3ff','#b79bff'][Math.floor(rnd(0,5))];iceShard(u.x+s*d+c*w,rnd(.4,1.9),u.z+c*d-s*w,['#ffffff',h],rnd(.7,1.5),c*w*1.5,rnd(2,6),-s*w*1.5,rnd(.4,.8))}})}
+/* where it is about to go */
+function kiGuide(u,face,len,half,life){
+  const A=k2(),g=new THREE.Group();g.rotation.y=face;g.position.set(u.x,.08,u.z);const m=kPart(g,h2Geo().box,A.mkFlat(0x28deb7,.4),[0,0,len/2],[0,0,0],[half*2,.02,len]),e=[-1,1].map(s=>kPart(g,h2Geo().box,A.mk(0xffffff,.8),[s*half,.01,len/2],[0,0,0],[.06,.03,len]));
+  kfx(g,life,t=>{const q=clamp(t/life);m.material.opacity=.28+.2*Math.sin(t*25);e.forEach((o,i)=>o.position.x=(i?1:-1)*half*(1.5-.5*easeOut(q)))})}
+
+/* ================= the rules ================= */
 function kiStart(u,a,cls){
-  const me=u===P,iris=cls==='iris',C=KI[cls],k=a.k,ult=k==='ult',visible=me||u.shown;
-  a.from={x:u.x,z:u.z};a.n=(me?KIT[cls].S.swings:u.swings)%C.cycle;
-  if(k==='rushfist'||k==='kickshot'||ult&&!iris){
-    const d=a.f?Math.hypot(a.f.x-u.x,a.f.z-u.z):6,back=iris?Math.PI:0,len=iris?4:Math.min(ult?7:6,Math.max(0,d-1.1));
-    a.to=me?kitWallEnd(u.x,u.z,a.face+back,len,32):brPath2(u,a.face+back,len,32);
-    if(me&&!ult)KIT[cls].S.dash=a
-  }
-  if(ult){
-    u.inv=Math.max(u.inv||0,a.at+.32);
-    if(visible){kiCharge(u,a,iris);sfx(iris?'irLoad':'koWind')}
-    if(!me&&!iris)brTele(a.to.x,a.to.z,0,Math.PI,4.4,a.at)
-  }else if(visible&&k==='jab')sfx('koJab');
-  else if(visible&&k==='rushfist')sfx('koRush');
-  if(!me&&k==='upper')brTele(u.x,u.z,0,Math.PI,3,a.at)
+  const me=u===P,C=KI[cls],k=a.k,ult=k==='ult',visible=me||u.shown;
+  a.n=(me?KIT[cls].S.swings:u.swings)%C.cycle;
+  if(C.start){C.start(u,a);return}
+  a.from={x:u.x,z:u.z};
+  if(k==='kickshot'){a.to=me?kitWallEnd(u.x,u.z,a.face+Math.PI,4,32):brPath2(u,a.face+Math.PI,4,32);if(me)KIT[cls].S.dash=a}
+  if(ult){u.inv=Math.max(u.inv||0,a.at+.32);if(visible){kiCharge(u,a);sfx('irLoad')}}
 }
 function kiLane(u,face,range){
   return G.mode==='royale'?range*brHit(u.x,u.z,u.x+Math.sin(face)*range,u.z+Math.cos(face)*range):range
 }
 function kiFire(u,a,cls){
-  const me=u===P,iris=cls==='iris',C=KI[cls],k=a.k,basic=k===C.basic,ult=k==='ult',strong=basic&&a.n===C.cycle-1;
-  const D=C.dmg[strong?'third':k],visible=me||u.shown,up=k==='upper',pierce=strong||ult||k==='kickshot';
-  const range=iris?kiLane(u,a.face,ult?16:k==='salvo'?13:12):ult?4.4:up?3:k==='rushfist'?3.1:C.range;
-  const sin=Math.sin(a.face),cos=Math.cos(a.face),width=ult?1.35:strong?.54:.32;
+  const me=u===P,C=KI[cls],k=a.k,basic=k===C.basic,ult=k==='ult',strong=basic&&a.n===C.cycle-1;
+  const D=C.dmg[strong?'third':k],visible=me||u.shown,pierce=strong||ult||k==='kickshot';
+  const range=kiLane(u,a.face,ult?16:k==='salvo'?13:12),sin=Math.sin(a.face),cos=Math.cos(a.face),width=ult?1.35:strong?.54:.32;
   if(basic){if(me)KIT[cls].S.swings++;else u.swings++}
+  const rock=a.f?.isRock&&basic&&rocks.includes(a.f)&&Math.hypot(a.f.x-u.x,a.f.z-u.z)<=range+1?a.f:null,hits=[];
+  if(!a.f?.isRock||!basic){
+    const foes=me?kNear(u,range).filter(e=>G.mode!=='royale'||!BR.can||BR.can(e)):brPrey(u);
+    for(const e of foes){
+      const x=e.x-u.x,z=e.z-u.z,r=e.isMe?.35:(e.T?.r||.5)*.7,d=Math.hypot(x,z),along=x*sin+z*cos;
+      if(d>range+r||G.mode==='royale'&&(!brClear(u.x,u.z,e.x,e.z)||brBlocked(e,true)||e.rollT>0||e.isMe&&P.roll>0))continue;
+      if(along<0||Math.abs(x*cos-z*sin)>width+r)continue;
+      hits.push({e,d})
+    }
+    hits.sort((a,b)=>a.d-b.d);if(!pierce)hits.length=Math.min(1,hits.length)
+  }
   if(visible){
-    if(iris){kiBeam(u,a.face,range,ult?2.7:pierce?.36:.16,ult?.62:.19);
-      sfx(ult?'irPrism':strong?'irPierce':k==='salvo'?'irPair':k==='kickshot'?'irKick':'irShot')}
-    else{kiImpact(u,a.face,ult,up);if(!basic||strong)sfx(ult?'koSun':strong?'koThird':up?'koLift':'koCross')}
-    if(ult){shake=Math.max(shake,me?.69:.32);if(me){kitFlash(iris?'#dcfff8':'#fff2be',.27,240);hs(.085);popNum(u.x,3.5,u.z,KI_ULT[cls].name,'say',iris?'#9affed':'#ffcf64')}}
+    const m=kiMuzzle(u,a.face),stop=pierce||!hits.length?rock?Math.hypot(rock.x-u.x,rock.z-u.z):range:hits[0].d;
+    if(ult)kiPrism(u,a.face,range,1.35,.72);
+    else{kiFlash(m,a.face,pierce?1.5:1);kiBolt(m,a.face,Math.max(.4,stop-1.75),pierce,!pierce||range<11.9)}
+    if(pierce)for(const h of hits)kiShatter(h.e.x,h.e.z,true);
+    if(k==='kickshot')kiSkid(u,a.face);
+    sfx(ult?'irPrism':strong?'irPierce':k==='salvo'?'irPair':k==='kickshot'?'irKick':'irShot');
+    shake=Math.max(shake,me?ult?.69:k==='kickshot'?.24:strong?.14:.05:ult?.32:0);
+    if(ult&&me){kitFlash('#dcfff8',.27,240);hs(.085);popNum(u.x,3.5,u.z,'prism break!','say','#9affed')}
   }
-  if(a.f?.isRock&&basic){if(rocks.includes(a.f)&&Math.hypot(a.f.x-u.x,a.f.z-u.z)<=range+1)hitRock(a.f,D*2);return}
-  const foes=me?kNear(u,range).filter(e=>G.mode!=='royale'||!BR.can||BR.can(e)):brPrey(u),hits=[];
-  for(const e of foes){
-    const x=e.x-u.x,z=e.z-u.z,r=e.isMe?.35:(e.T?.r||.5)*.7,d=Math.hypot(x,z),along=x*sin+z*cos;
-    if(d>range+r||G.mode==='royale'&&(!brClear(u.x,u.z,e.x,e.z)||brBlocked(e,true)||e.rollT>0||e.isMe&&P.roll>0))continue;
-    if(iris?(along<0||Math.abs(x*cos-z*sin)>width+r):!up&&!ult&&d>1&&angDiff(a.face,kiAngle(u,e))>1.05)continue;
-    hits.push({e,d})
-  }
-  hits.sort((a,b)=>a.d-b.d);
+  if(rock){hitRock(rock,D*2);return}
   for(const {e} of hits){
-    if(me)bmHit(e,D,ult?7:up?5:2,{basic,ult,stun:up?.55:0});
-    else{brStrike(u,e,brDmg(u,D),u.x,u.z,u.el);if(up&&!u.isPeer&&(e.isMe||e.isBot))brStunned(e,.55)}
-    if(visible&&iris)ringFx(e.x,e.z,0x64f5d0,.2,ult?2.4:.9,.24,.85);
-    if(iris&&!pierce)break
+    if(me)bmHit(e,D,ult?7:2,{basic,ult});
+    else brStrike(u,e,brDmg(u,D),u.x,u.z,u.el)
   }
-  if(hits.length){
-    if(visible&&!ult)sfx(iris?'irHit':'koHit');
-    if(strong&&!iris&&hits.some(h=>!h.e.isBox)){if(me)healPlayer(Math.round(P.max*.035));else if(!u.net)brMend(u,.035)}
-  }
+  if(hits.length&&visible&&!ult)sfx('irHit')
 }
-function kiAdvance(u,a,cls){
-  const t=a.t,me=u===P,iris=cls==='iris',ult=a.k==='ult',f=a.f;
-  if(iris&&t<(ult?.78:a.k==='salvo'?.4:a.at)&&f&&!f.isRock&&(me?rkLive(f)&& (G.mode!=='royale'||royaleCanTarget(f)):brUp(f))&&(!ult||!a.locked))a.face=kiAngle(u,f);
+function kiAdvance(u,a,cls,dt=0){
+  const C=KI[cls];if(C.advance){C.advance(u,a,dt);return}
+  const t=a.t,me=u===P,ult=a.k==='ult',f=a.f;
+  if(t<(ult?.78:a.k==='salvo'?.4:a.at)&&f&&!f.isRock&&(me?rkLive(f)&& (G.mode!=='royale'||royaleCanTarget(f)):brUp(f))&&(!ult||!a.locked))a.face=kiAngle(u,f);
   u.face=a.face;
-  if(ult&&!a.locked&&t>=(iris?.78:.54)){
+  if(ult&&!a.locked&&t>=.78){
     a.locked=true;
-    if(me||u.shown){sfx(iris?'irFocus':'koSpin');if(iris)kiBeam(u,a.face,kiLane(u,a.face,16),2.7,Math.max(.03,a.at-t+.03),true)}
-    if(!me&&iris)brTeleLane(u.x,u.z,a.face,kiLane(u,a.face,16),.46,1.35)
+    if(me||u.shown){sfx('irFocus');kiGuide(u,a.face,kiLane(u,a.face,16),1.35,Math.max(.03,a.at-t+.03))}
+    if(!me)brTeleLane(u.x,u.z,a.face,kiLane(u,a.face,16),.46,.8)
   }
-  if(a.to&&!u.net){
-    const q=clamp((t-(ult?.54:iris?.16:0))/(ult?.78:iris?.29:.31)),v=iris?easeOut(q):ease(q);
-    if(!a.arrived){u.x=h2Mix(a.from.x,a.to.x,v);u.z=h2Mix(a.from.z,a.to.z,v);if(G.mode==='royale')royaleCollide(u,.55);a.arrived=q>=1}
-    if(ult&&q>0&&q<1&&(me||u.shown)&&t>=(a.spin||0)){a.spin=t+.115;slashFx(false,.15,1.55,1,{ang:a.face+q*12,x:u.x,z:u.z,y:1.25,mat:k2().gold,hex:0xff8024,el:'gem',life:.28})}
+  if(a.to&&!u.net&&!a.arrived){
+    const q=clamp((t-.16)/.29),v=easeOut(q);
+    u.x=h2Mix(a.from.x,a.to.x,v);u.z=h2Mix(a.from.z,a.to.z,v);if(G.mode==='royale')royaleCollide(u,.55);a.arrived=q>=1
   }
   if(!a.fired&&t>=a.at){a.fired=true;kiFire(u,a,cls)}
   if(a.k==='salvo'&&!a.second&&t>=.4){a.second=true;kiFire(u,a,cls)}
 }
+/* her ultimate: the face behind the lenses, then square on to the whole beam */
 function kiShot(c){
-  const iris=G.cls==='iris',t=c.t,q=clamp((t-c.at)/.76);
-  if(t<.62)return{x:P.x,z:P.z,a:c.side??=kSide(c.face),d:10-4*t,h:1.25,y:1.65,fov:29,k:14};
-  if(iris){const d=t<c.at?2:5+q*2;return{x:P.x+Math.sin(c.face)*d,z:P.z+Math.cos(c.face)*d,a:c.face-YAW+Math.PI-.42-q*.42,d:9+q*6,h:3.7+q*7,y:1.3,fov:36,k:12}}
-  return{x:P.x,z:P.z,a:(c.side??=kSide(c.face))+Math.min(t-.62,.7)*1.4,d:10+q*5,h:t<c.at?5.6:10+q*3,y:t<c.at?2:1,fov:36,k:13}
+  const t=c.t,q=clamp((t-c.at)/.76),s=Math.sin(c.face),o=Math.cos(c.face);
+  if(t<.62)return{x:P.x+s*.6,z:P.z+o*.6,a:c.side??=kSide(c.face),d:10-4*t,h:1.35,y:1.6,fov:29,k:14};
+  if(t<c.at-.06)return{x:P.x+s*2.2,z:P.z+o*2.2,a:c.sb??=kiClear(c.face,P.x+s*2.2,P.z+o*2.2,[1.35,-1.35,1.1,-1.1,1.6,-1.6],9),d:9,h:2.6,y:1.4,fov:32,k:12};
+  return{x:P.x+s*6.4,z:P.z+o*6.4,a:(c.sc??=kiClear(c.face,P.x+s*6.4,P.z+o*6.4,[1.3,-1.3,1.0,-1.0,1.7,-1.7],15))*(1-.25*q),d:16+q*1.5,h:6.4+q*3,y:.9,fov:36,k:15}
 }
+/* four stones round the barrel: how close the piercing round is */
+let kiPips=null;
+function kiPipTick(n,on,t){
+  if(!kiPips){if(!on)return;const g=kiPips=new THREE.Group(),A=k2();for(let i=0;i<4;i++)kPart(g,A.shard,kiM().ice,[0,0,0],[0,0,0],[.07,.07,.15],.04);hero.parts.irisGun.add(g)}
+  kiPips.visible=on;if(!on)return;const full=n===3;
+  kiPips.children.forEach((m,i)=>{m.visible=i<=n;const a=i*1.571+t*(full?7:1.6),r=full?.36:.31;m.position.set(Math.sin(a)*r,.13+Math.cos(a)*r,1.24);const k=full?1.35+.15*Math.sin(t*16):1;m.scale.set(.07*k,.07*k,.15*k);m.material=full?k2().gold:kiM().ice})}
 for(const [cls,C] of Object.entries(KI)){
-  const S={act:null,cine:null,dash:null,camOut:null,swings:0},active=()=>!G.title&&G.cls===cls&&!TEAM.enabled&&!G.demo;
+  const S={act:null,cine:null,dash:null,camOut:null,swings:0,hid:false},active=()=>!G.title&&G.cls===cls&&!TEAM.enabled&&!G.demo;
+  const under=v=>{if(v===S.hid)return;S.hid=v;hero.g.visible=!v}; /* Koa is under the ground */
   function endCine(){
     if(!S.cine)return;
     if(S.cine.near!=null){camera.near=S.cine.near;camera.updateProjectionMatrix()}
@@ -131,34 +160,37 @@ for(const [cls,C] of Object.entries(KI)){
   function begin(k,f){
     const [len,at]=KI_TIME[k==='ult'?'ult'+cls:k],a={k,f,t:0,len,at,face:f?kiAngle(P,f):P.face};
     P.face=a.face;P.atkT=-1;
-    if(k==='ult'){P.charge=0;P.lockT=len;S.act=null;kitCineOn(S,a,cls==='iris'?'4,54,61':'86,18,5');KRAW=true}
+    if(k==='ult'){P.charge=0;P.lockT=len;S.act=null;kitCineOn(S,a,C.vig);KRAW=true}
     else S.act=a;
     kiStart(P,a,cls);KRAW=false;return true
   }
-  KIT[cls]={S,active,slots:C.slots,el:'gem',ult:KI_ULT[cls],range:()=>C.range,cd:()=>C.cd,
+  KIT[cls]={S,active,begin,slots:C.slots,el:'gem',ult:KI_ULT[cls],range:()=>C.range,cd:()=>C.cd,
     speed:()=>cls==='iris'?.97:1,slow:()=>S.cine&&S.cine.t<S.cine.at&&!rkMotion.matches?.38:1,
     basic:f=>!!f&&!S.act&&!S.cine&&begin(C.basic,f),
     cast(k){
+      if(active()&&S.dash&&S.dash.k===k&&k==='dive'){S.dash.out=true;return} /* E again: come up now */
       if(!active()||kitHeld()||S.cine||S.dash||S.act&&S.act.k!==C.basic)return;
       if(k==='ult'){if(!(P.charge>=1))return}
-      else{if(!C.slots.includes(k)||P.acd[k]>0)return;kitCD(k,ACD[k]()*CDM())}
-      begin(k,kTarget(k==='ult'?C.reach:k==='rushfist'?8:k==='upper'?3:13))
+      else{if(!C.slots.includes(k)||P.acd[k]>0)return;if(k!=='dive')kitCD(k,ACD[k]()*CDM())} /* the dive starts its cooldown when he comes up */
+      begin(k,kTarget(k==='ult'?C.reach:C.aim[k]))
     },
-    tick(dt,raw){
-      const a=S.cine||S.act;if(!a)return;
-      if(!P.alive||P.roll>0){endCine();S.act=S.dash=null;return}
+    tick(dt,raw,t){
+      const a=S.cine||S.act;if(cls==='iris')kiPipTick(S.swings%C.cycle,P.alive&&!S.cine,t);
+      if(!a){under(false);return}
+      if(!P.alive||P.roll>0){if(a.k==='dive')kitCD('dive',ACD.dive()*CDM());endCine();S.act=S.dash=null;under(false);return}
       a.t+=S.cine?raw:dt;if(S.cine)P.inv=Math.max(P.inv,.26);
-      kiAdvance(P,a,cls);
-      if(a.t>=a.len){endCine();S.dash=S.act=null}
+      kiAdvance(P,a,cls,S.cine?raw:dt);
+      if((S.cine||S.act)===a&&a.t>=a.len){endCine();S.dash=S.act=null}
+      under(!!C.gone&&C.gone(S.cine||S.act))
     },
     pose(dt,raw,clock,moving){
       if(VIC.on||!P.alive||P.roll>0)return;
-      const a=S.cine||S.act;if(a){spineZero();hero.g.rotation.y=a.face}
+      const a=S.cine||S.act;if(a){spineZero();hero.g.rotation.y=a.face;a.clock=clock}
       kiPose(hero,a||{k:'idle',clock,moving},cls);
-      kitBlend(cls+(a?a.k+a.n:'idle'+moving),cls==='iris'?[hero.parts.irisGun]:[],raw)
+      kitBlend(cls+(a?a.k+a.n:'idle'+moving),cls==='iris'?[hero.parts.irisGun]:[hero.parts.koTail],raw)
     },
     cam(LK,dt){
-      kitCam(S,LK,dt,kiShot);
+      kitCam(S,LK,dt,C.shot||kiShot);
       const c=S.cine;if(!c||!c.cp)return;
       /* Keep foreground scenery out of the opening portrait, then reveal the arena. */
       c.near??=camera.near;
@@ -167,6 +199,6 @@ for(const [cls,C] of Object.entries(KI)){
       const near=h2Mix(c.near,Math.max(c.near,d-2.2),w);
       if(camera.near!==near){camera.near=near;camera.updateProjectionMatrix()}
     },
-    reset(){endCine();S.act=S.cine=S.dash=S.camOut=null;S.swings=0}
+    reset(){endCine();under(false);if(cls==='iris')kiPipTick(0,false,0);S.act=S.cine=S.dash=S.camOut=null;S.swings=0}
   }
 }

@@ -4,15 +4,22 @@ for(const [cls,C] of Object.entries(KI)){
   BR_DMG[cls]=C.dmg;
   const [E,R]=C.slots;
   BR_CDS[cls]={b:C.cd,E:ACD[E],R:ACD[R]};
-  for(const k of [C.basic,E,R,'ult'+cls])BOT_MOVES[k]={
-    start:(b,a)=>kiStart(b,a,cls),tick:(b,a)=>kiAdvance(b,a,cls)
+  for(const k of [C.basic,E,R,'ult'+cls,...(cls==='koa'?['breach']:[])])BOT_MOVES[k]={
+    start:(b,a)=>kiStart(b,a,cls),tick:(b,a,dt)=>kiAdvance(b,a,cls,dt)
   };
-  BOT_AI[cls]=(b,f,d,see,hero)=>{
-    if(!see)return;
-    const ready=hero&&b.skillCD<=0,iris=cls==='iris';
-    if(b.ult>=1&&hero&&d<C.reach-.6)brAct(b,'ult',f);
-    else if(ready&&b.cdR<=0&&d<(iris?4.4:2.85)){b.cdR=ACD[R]();b.skillCD=.95;brAct(b,R,f)}
-    else if(ready&&b.cdE<=0&&(iris?d<12:d>2.6&&d<7.6)){b.cdE=ACD[E]();b.skillCD=.95;brAct(b,E,f)}
-    else if(b.cd<=0&&d<C.range){b.cd=C.cd;brAct(b,C.basic,f)}
-  }
 }
+BOT_AI.iris=(b,f,d,see,hero)=>{
+  if(!see)return;const C=KI.iris,ready=hero&&b.skillCD<=0;
+  if(b.ult>=1&&hero&&d<C.reach-.6)brAct(b,'ult',f);
+  else if(ready&&b.cdR<=0&&d<4.4){b.cdR=ACD.kickshot();b.skillCD=.95;brAct(b,'kickshot',f)}
+  else if(ready&&b.cdE<=0&&d<12){b.cdE=ACD.salvo();b.skillCD=.95;brAct(b,'salvo',f)}
+  else if(b.cd<=0&&d<C.range){b.cd=C.cd;brAct(b,'slug',f)}
+};
+/* Koa swims in from range, or away from trouble he is losing; the wave is for whoever is already in front of him */
+BOT_AI.koa=(b,f,d,see,hero)=>{
+  const C=KI.koa,ready=hero&&b.skillCD<=0;
+  if(b.ult>=1&&hero&&see&&d<KO.ultReach)brAct(b,'ult',f);
+  else if(ready&&b.cdE<=0&&(see&&d>3.2&&d<11||d<11&&b.hp<b.max*.4&&b.hitBy&&G.time-b.hitT<.8)){b.cdE=ACD.dive()+rnd(0,1.2);b.skillCD=1.5;brAct(b,'dive',f)}
+  else if(ready&&see&&b.cdR<=0&&d<5){b.cdR=ACD.surf()+rnd(0,1.2);b.skillCD=1;brAct(b,'surf',f)}
+  else if(see&&b.cd<=0&&d<C.range){b.cd=C.cd;brAct(b,'jab',f)}
+};

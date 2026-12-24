@@ -85,7 +85,7 @@ function brDraw(b,raw,moving){
       else{const sw=Math.sin(Math.PI*clamp(a.t/a.len));h.arms[1].rotation.set(-.58-sw*1.05,0,.18);h.arms[0].rotation.set(-.78+sw*.55,0,-.18)}
     }
   }
-  else if(b.ki||b.bram||b.sable){const s=a?{k:a.k==='shadowstep'?'step':a.k,t:a.t,n:a.n,clock:t}:{k:'idle',moving,clock:t};if(a)h.neck.rotation.set(0,0,0),h.hips.rotation.set(0,0,0),h.spine.rotation.set(0,0,0);if(b.ki)kiPose(b.ch,s,b.cls);else (b.bram?bramPose:sablePose)(b.ch,s)}
+  else if(b.ki||b.bram||b.sable){const s=a?{k:a.k==='shadowstep'?'step':a.k,t:a.t,n:a.n,end:a.end,clock:t}:{k:'idle',moving,clock:t};if(a)h.neck.rotation.set(0,0,0),h.hips.rotation.set(0,0,0),h.spine.rotation.set(0,0,0);if(b.ki)kiPose(b.ch,s,b.cls);else (b.bram?bramPose:sablePose)(b.ch,s)}
   /* the same cross-fades as your hero */
   const st=roll?'roll':hurt?'hurt':aim?'aim':a?'atk':moving?'move':b.sword&&fight?'guard':'idle',J=b.J,X=b.X;
   if(aim){const at=a&&a.k!=='rally'?a:null,d=!at?.25:at.t<at.at?.25+.75*ease(at.t/at.at):.25*(1-seg(at.t,at.at,at.at+.15));brAim(b,d,at&&at.k==='ult'?.75*ease(clamp(at.t/.3))*(1-seg(at.t,at.at+.1,at.len)):0)}

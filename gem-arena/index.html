@@ -699,7 +699,7 @@ body[data-scr=dlg] #snd{display:none} /* skip sits where the sound button is */
 <div id="cls" class="overlay"><div class="clw"><h2 id="clsTitle" tabindex="-1">choose your <b>hero</b></h2><div class="cl-stage"><div class="cl-panel"><div class="cl-head"><i id="clGem"></i><h3 id="clName">kael</h3><span id="clRole"></span></div><p id="clBlurb">fast blade, burning ground.</p><div id="clF" role="group" aria-label="filter by role"></div><div class="clc" role="listbox" aria-label="Heroes">
 <button class="cl" data-c="bram" data-role="close range" data-blurb="stands in front, gives it back."><i data-face="bram"></i><b>bram</b></button>
 <button class="cl" data-c="sword" data-role="close range" data-blurb="fast blade, burning ground."><i data-face="sword"></i><b>kael</b></button>
-<button class="cl" data-c="koa" data-role="close range" data-blurb="every third punch heals."><i data-face="koa"></i><b>koa</b></button>
+<button class="cl" data-c="koa" data-role="close range" data-blurb="swims under you, then bites."><i data-face="koa"></i><b>koa</b></button>
 <button class="cl" data-c="sable" data-role="close range" data-blurb="strikes from behind, then gone."><i data-face="sable"></i><b>sable</b></button>
 <button class="cl" data-c="bow" data-role="long range" data-blurb="arrows, roots, one huge shot."><i data-face="bow"></i><b>wren</b></button>
 <button class="cl" data-c="iris" data-role="long range" data-blurb="every fourth shot pierces."><i data-face="iris"></i><b>iris</b></button>
@@ -806,15 +806,17 @@ body[data-scr=dlg] #snd{display:none} /* skip sits where the sound button is */
 #cls #clF button span{display:none}#cls #clF button.on span,#cls #clF button[data-r=all] span{display:block}
 #cls #clF button.on{flex:0 0 auto;padding:0 12px 0 8px;background:#4A3828;color:#FFF8EC}#cls #clF button.on[data-r=all]{padding:0 16px}
 #cls #clF button:not(.on):hover{background:#E9DFC9}#cls #clF button:hover .rgem{transform:scale(1.1)}#cls #clF button:focus-visible{outline:3px solid #4A3828;outline-offset:2px}
-#cls .clc{flex:none;width:100%;max-width:none;margin:0;display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:6px}
+/* the heroes: two rows, five over four. --f face, --p padding, --g gap. A role filter leaves one or two of them: those fill the same space, so nothing under it moves */
+#cls .clc{--f:52px;--p:8px;--g:8px;--n:15px;flex:none;width:100%;max-width:none;margin:0;display:flex;flex-wrap:wrap;justify-content:center;gap:var(--g);height:calc(2*var(--th) + var(--g));--th:calc(var(--f) + var(--n) + 2*var(--p) + 8px)}
 #cls .cl[hidden]{display:none}
-#cls .cl .rgem{position:absolute;left:50%;top:36px;width:22px;height:22px;margin-left:3px}
-#cls .cl:not([hidden]){position:relative;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:8px 2px;border-radius:18px;corner-shape:squircle;background:#E9DFC9;color:#4A3828;opacity:1;transition:transform .12s ease,background .12s ease}
+#cls .cl .rgem{position:absolute;width:22px;height:22px;margin:0;left:calc(50% + var(--f)/2 - 14px);top:calc(var(--p) + var(--f) - 15px)}
+#cls .cl:not([hidden]){position:relative;box-sizing:border-box;flex:0 0 calc((100% - 4*var(--g))/5 - .1px);height:var(--th);min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:var(--p) 2px;border-radius:18px;corner-shape:squircle;background:#E9DFC9;color:#4A3828;opacity:1;transition:transform .12s ease,background .12s ease}
 #cls .cl:hover{transform:translateY(-2px)}
 #cls .cl.on{background:#f5c76b;color:#1C1315}
-#cls .cl .brg{width:46px;height:46px;border-radius:14px;box-shadow:0 0 0 2px rgba(74,56,40,.14)}
+#cls .cl .brg{flex:none;width:var(--f);height:var(--f);aspect-ratio:1;border-radius:14px;box-shadow:none}
 #cls .cl.on .brg{box-shadow:0 0 0 2px #1C1315}
-#cls .cl b{display:block;font:600 13px/1.1 Fredoka,sans-serif;color:inherit;text-shadow:none}
+#cls .cl b{display:block;font:600 var(--n)/1 Fredoka,sans-serif;color:inherit;text-shadow:none}
+#cls .clc.few{--g:12px;flex-wrap:nowrap}#cls .clc.few .cl:not([hidden]){flex:0 1 168px;height:100%;gap:12px;--f:88px;--p:16px}#cls .clc.few .cl .brg{border-radius:18px}#cls .clc.few .cl .rgem{width:30px;height:30px;left:calc(50% + 28px);top:calc(50% + 10px)}
 #cls .cl.on b{color:#1C1315}
 #cls .brMapRow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;min-width:0}
 #cls .mtile{min-width:0;border:0;cursor:pointer;font-family:inherit;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px;border-radius:18px;corner-shape:squircle;background:#E9DFC9;color:#4A3828;transition:transform .12s ease,background .12s ease}
@@ -839,8 +841,7 @@ body[data-scr=dlg] #snd{display:none} /* skip sits where the sound button is */
   #cls .cl-stage{align-items:flex-end;justify-content:center}
   #cls .cl-panel{width:100%;padding:16px;border-radius:26px;gap:10px}
   #cls #clName{font-size:30px}
-  #cls .clc{gap:4px}
-  #cls .cl .brg{width:38px;height:38px}#cls .cl .rgem{top:28px}
+  #cls .clc{--f:46px;--p:7px;--g:6px}#cls .clc.few .cl:not([hidden]){--f:76px}#cls .clc.few .cl .rgem{left:calc(50% + 20px);top:calc(50% + 6px)}
   #cls #clGem{width:40px;height:40px}#cls #clF{gap:2px}#cls #clF .rgem{width:30px;height:30px}
   #cls .mtile .scene{height:48px}
   #cls .brF .gb,#cls .brF .gb.pri{height:44px;min-width:84px;font-size:14px}
@@ -850,16 +851,17 @@ body[data-scr=dlg] #snd{display:none} /* skip sits where the sound button is */
   #cls .cl-panel{padding:14px 16px;gap:8px;border-radius:24px}
   #cls #clName{font-size:28px}
   #cls .cl-stage{position:absolute;inset:calc(var(--sa-t,0px) + 12px) calc(var(--sa-r,0px) + 24px) calc(var(--sa-b,0px) + 12px) auto;width:min(460px,55cqw);padding:0;align-items:flex-end}#cls .cl-panel{width:100%}
-  #cls .cl .brg{width:36px;height:36px}#cls .cl:not([hidden]){gap:6px;padding:6px 2px}#cls .cl .rgem{top:24px}#cls #clGem{width:36px;height:36px}
+  /* a phone on its side has no height to spare: the face sits beside the name */
+  #cls .clc,#cls .clc.few{--f:32px;--p:6px;--g:6px;--n:14px;--th:44px}#cls .cl:not([hidden]){flex-direction:row;justify-content:flex-start;gap:6px;padding:0 4px 0 var(--p);border-radius:14px}#cls .cl .brg{border-radius:10px}#cls .cl .rgem{width:17px;height:17px;left:calc(var(--p) + var(--f) - 12px);top:26px}#cls #clGem{width:36px;height:36px}
+  #cls .clc.few .cl:not([hidden]){--f:64px;--p:14px;gap:14px;--n:19px;flex-basis:190px;border-radius:18px}#cls .clc.few .cl .rgem{width:26px;height:26px;left:62px;top:calc(50% + 12px)}
   #cls .mtile{padding:6px;gap:4px}
   #cls .mtile .scene{height:44px}
   #cls .brF .gb,#cls .brF .gb.pri{height:44px}
 }
-#cls .cl .brg{width:36px;height:36px;aspect-ratio:1}
-#cls .cl .rgem{top:26px;width:18px;height:18px;margin-left:0}
-#cls .clc{gap:4px}
+@container stage (max-width:400px){
+  #cls h2#clsTitle{font-size:28px}#cls .clc{--f:40px}#cls #clF .rgem{width:27px;height:27px}#cls #clF button{padding:0 2px}#cls #clF button.on{padding:0 12px}#cls #clF button.on .rgem{display:none}
+}
 @container stage (orientation:landscape) and (max-width:900px){#cls #brMini{display:none}#cls .brF{flex-wrap:nowrap}#cls .brF .gb,#cls .brF .gb.pri{padding:0 8px}}
-@container stage (orientation:portrait){#cls .clc{grid-template-columns:repeat(5,minmax(0,1fr))}}
 @container stage (orientation:landscape) and (max-height:420px){
   #cls h2{font-size:24px;padding-left:48px}
   #brSet .brC{padding:8px 16px;gap:4px;border-radius:24px}
@@ -1016,6 +1018,7 @@ body.royale.squads:not(.titling) #sqHud{display:flex}:is(body.brIntro,body.brFin
 @container stage (orientation:portrait){#sqHud{top:calc(var(--sa-t,0px) + 144px)}body.squads #brFeed{top:calc(var(--sa-t,0px) + 144px + var(--sqh,72px) + 12px)}}
 body.duoDead:not(.titling) #duoMsg b{color:#f5c76b;font-weight:400}
 #duoF,#duoMode,#duoSwap,#duoMsg{display:none}
+@container stage (max-width:400px){#cls .brF{padding-left:0;padding-right:0;flex-wrap:nowrap}#cls .brF .gb,#cls .brF .gb.pri{min-width:0;padding:0 8px}}
 body.duo #cls .brF:not(#duoF),body.duo #brMapRow,body.duo .brHd .brP [data-pre=duel],body.duo #brTAuto,body.duo #brAuto,body.duo #restart{display:none!important}
 body.duo #duoF{display:grid;grid-template-columns:1fr auto 1fr;width:100%;max-width:800px;box-sizing:border-box}
 #duoF #duoGo{justify-self:start;min-width:192px}
@@ -1047,7 +1050,7 @@ body.royale #overT .duoS b{font:600 38px/1 Fredoka,sans-serif;font-variant-numer
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
 import * as THREE from 'three';
-import { buildGemChibi, tickGems, gemGeo, gemMat, gemInstMat, GEM_LIGHT, DIM, PALS } from './gem-chibi.js?v=bloom6';
+import { buildGemChibi, tickGems, gemGeo, gemMat, gemInstMat, GEM_LIGHT, DIM, PALS } from './gem-chibi.js?v=bloom7';
 import { loadSave, writeSave } from './meta/save.js?v=4';
 import { survivalShards, storyReward, recordStage, grant, unlocked } from './meta/economy.js?v=1';
 import { CHAPTER, STAGES, CAST, DLG as STORY_DLG } from './story/ch1.js?v=6';
@@ -1059,12 +1062,13 @@ import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 Object.assign(window,{THREE,GEM_LIGHT,buildGemChibi,tickGems,gemGeo,gemMat,gemInstMat,DIM,PALS,loadSave,writeSave,survivalShards,storyReward,recordStage,grant,unlocked,CHAPTER,STAGES,CAST,STORY_DLG,EffectComposer,RenderPass,UnrealBloomPass,OutputPass,BokehPass,mergeGeometries});
 </script>
-<script defer src="./js/core.js?v=19"></script>
+<script defer src="./js/core.js?v=20"></script>
 <script defer src="./js/net.js?v=7"></script>
 <script defer src="./js/world.js?v=16"></script>
 <script defer src="./js/herolooks.js?v=3"></script>
 <script defer src="./js/heroes2.js?v=2"></script>
-<script defer src="./js/koa-iris-look.js?v=1"></script>
+<script defer src="./js/koa.js?v=1"></script>
+<script defer src="./js/koa-iris-look.js?v=2"></script>
 <script defer src="./js/warden.js?v=5"></script>
 <script defer src="./js/hero.js?v=15"></script>
 <script defer src="./js/enemies.js?v=23"></script>
@@ -1073,7 +1077,7 @@ Object.assign(window,{THREE,GEM_LIGHT,buildGemChibi,tickGems,gemGeo,gemMat,gemIn
 <script defer src="./js/moves.js?v=7"></script>
 <script defer src="./js/skills.js?v=23"></script>
 <script defer src="./js/game.js?v=28"></script>
-<script defer src="./js/story.js?v=44"></script>
+<script defer src="./js/story.js?v=45"></script>
 <script defer src="./js/cutscene.js?v=10"></script>
 <script defer src="./story/scenes.js?v=5"></script>
 <script defer src="./voice/lines.js?v=4"></script>
@@ -1106,25 +1110,25 @@ body.nolv #lvB,body.nolv #lvT,body.nolv #xpT,body.nolv #xpBar{display:none!impor
 <script defer src="./js/kits.js?v=2"></script>
 <script defer src="./js/bram.js?v=1"></script>
 <script defer src="./js/sable.js?v=1"></script>
-<script defer src="./js/koa-iris.js?v=1"></script>
+<script defer src="./js/koa-iris.js?v=2"></script>
 <script defer src="./js/main.js?v=20"></script>
 <script defer src="./js/wren.js?v=12"></script>
-<script defer src="./js/team.js?v=27"></script>
+<script defer src="./js/team.js?v=28"></script>
 <script defer src="./js/royale-map.js?v=11"></script>
 <script defer src="./js/royale-build.js?v=8"></script>
 <script defer src="./js/royale-forest.js?v=3"></script>
 <script defer src="./js/royale-fuse.js?v=3"></script>
-<script defer src="./js/royale-bots.js?v=30"></script>
+<script defer src="./js/royale-bots.js?v=31"></script>
 <script defer src="./js/royale-kits.js?v=14"></script>
 <script defer src="./js/royale-kits2.js?v=2"></script>
-<script defer src="./js/royale-koa-iris.js?v=1"></script>
+<script defer src="./js/royale-koa-iris.js?v=2"></script>
 <script defer src="./js/royale-loot.js?v=6"></script>
 <script defer src="./js/royale-duel.js?v=6"></script>
 <script defer src="./js/royale-cloak.js?v=3"></script>
-<script defer src="./js/royale-anim.js?v=11"></script>
+<script defer src="./js/royale-anim.js?v=12"></script>
 <script defer src="./js/royale-power.js?v=4"></script>
 <script defer src="./js/royale-icons.js?v=1"></script>
-<script defer src="./js/royale.js?v=42"></script>
+<script defer src="./js/royale.js?v=43"></script>
 <script defer src="./js/royale-intro.js?v=1"></script>
 <script defer src="./js/duo.js?v=10"></script>
 <script defer src="./js/squad.js?v=1"></script>

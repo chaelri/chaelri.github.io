@@ -47,7 +47,7 @@ for(const button of teamButtons){
 }
 const SWAP_ANIM=.55;
 /* hero switch, Charlie picked the gem shatter: the old hero bursts into shards in their colour, the new one's shards gather; black outline on every shard */
-const SWAP_COL={sword:0xf472b6,bow:0x35c9e2,support:0xa78bfa,veya:0x47e2a1,rook:0xffbf3c,bram:0x5b8cff,sable:0xff3b5f,koa:0xff7040,iris:0x64f5d0},swapGeo=new THREE.OctahedronGeometry(.2);
+const SWAP_COL={sword:0xf472b6,bow:0x35c9e2,support:0xa78bfa,veya:0x47e2a1,rook:0xffbf3c,bram:0x5b8cff,sable:0xff3b5f,koa:0x5fa9c6,iris:0x64f5d0},swapGeo=new THREE.OctahedronGeometry(.2);
 let swapShards=[];
 function swapClear(){for(const s of swapShards)scene.remove(s.m);swapShards=[]}
 function swapShatter(from,to){
