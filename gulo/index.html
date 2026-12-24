@@ -28,7 +28,7 @@ button:focus-visible{outline:3px solid currentColor;outline-offset:4px}
 .link{text-decoration:underline;text-underline-offset:.25em;min-height:44px}
 .num{font-variant-numeric:tabular-nums}
 .word{position:relative;flex:1;min-height:0;width:100%;font-weight:800;line-height:1}
-.word span{position:absolute;left:50%;top:50%;white-space:pre;transition:transform .55s cubic-bezier(.3,1.25,.5,1);animation:pop .3s cubic-bezier(.2,.8,.3,1) backwards}
+.word span{position:absolute;left:50%;top:50%;white-space:pre;transition:transform .45s cubic-bezier(.3,1.25,.5,1);animation:pop .3s cubic-bezier(.2,.8,.3,1) backwards}
 .word.still span{transition:none}
 @keyframes pop{from{opacity:0;scale:.6}}
 @keyframes rise{from{opacity:0;translate:0 16px}}
@@ -70,15 +70,18 @@ button:focus-visible{outline:3px solid currentColor;outline-offset:4px}
 .solid:active,.soft:active{scale:.97}
 .phone header.score{font-size:var(--s1);font-weight:800}
 .phone #sec{font-size:var(--s2);line-height:1}
+.phone .mix{flex:none;margin-top:16px}
+.phone .mix:disabled{opacity:.25}
 .phone #cap{text-align:center;height:32px;font-size:var(--s1);line-height:32px}
-.phone .pad{display:grid;grid-template-columns:1fr 1.618fr;gap:16px;height:34vh;height:34dvh;margin:24px 0 8px}
+.phone .pad{display:grid;grid-template-columns:1fr 1.618fr;gap:16px;height:28vh;height:28dvh;margin:16px 0 8px}
 .phone .pad button{font-size:var(--s2);height:100%}
 .phone .pad button:disabled{opacity:.25}
 .phone .end{align-self:center;padding:0 16px}
 .phone .result{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:24px;font-size:var(--s1);text-align:center;line-height:1.2}
 .phone .stack{display:grid;gap:16px}
 @media(orientation:landscape) and (max-height:500px){
-  .phone .pad{margin:8px 0 0;height:36dvh}
+  .phone .pad{margin:8px 0 0;height:30dvh}
+  .phone .mix{margin-top:8px;min-height:48px}
   .phone .cats{display:grid;grid-template-columns:repeat(3,1fr);margin:8px 0}
   .phone .stack{grid-template-columns:1fr 1.618fr}.phone .stack .solid{order:2}
   .phone .result{gap:8px}.phone .big{font-size:var(--s3)}
@@ -96,10 +99,11 @@ import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-
 import * as F from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js';
 
 /* One small record in the database is the whole game. The phone changes it, both screens draw it.
-   s = {id, cat, words:[{w,c}], marks:'101', showAt, endAt}
+   s = {id, cat, words:[{w,c}], marks:'101', r, showAt, endAt}
+   r: how many times the current word was jumbled again.
    marks: one letter per word already answered, 1 = got it, 0 = passed. The next word is words[marks.length], hidden until showAt.
    Times are server times, so both screens agree. The clock stands still while an answer is on show (endAt moves by the same amount). */
-const ROUND=60000,COUNT=3000,SHOW=2200,LAST=2600,STALE=20*60000;
+const ROUND=60000,COUNT=3000,SHOW=1000,LAST=2600,STALE=20*60000;
 const q=new URLSearchParams(location.search),room=(q.get('room')||'home').replace(/[^\w-]/g,'');
 const phone=q.has('phone')||!q.has('tv')&&matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<600;
 const root=document.documentElement,app=document.getElementById('app'),$=s=>app.querySelector(s);
@@ -115,21 +119,24 @@ const pen=document.createElement('canvas').getContext('2d'),wide={};
 const w1=c=>wide[c]??=(pen.font='800 100px Archivo',pen.measureText(c).width/100);
 function rng(str){let h=2166136261;for(const c of str)h=Math.imul(h^c.charCodeAt(0),16777619);return()=>{h=Math.imul(h^h>>>15,2246822507);h=Math.imul(h^h>>>13,3266489909);return((h^=h>>>16)>>>0)/4294967296}}
 function mix(a,r){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
-function jumble(ids,ch,r){ /* of 40 shuffles, the one with the fewest letters still in their place */
-  let best=ids,low=1e9;for(let n=0;n<40&&low;n++){const t=mix(ids,r),same=t.filter((id,k)=>ch[id]===ch[ids[k]]).length;if(same<low){low=same;best=t}}return best}
+function jumble(ids,ch,r,prev){ /* of 40 shuffles, the one with the fewest letters still in their place. Never the answer, never what is showing now */
+  const say=a=>a.map(id=>ch[id]).join(''),ban=[say(ids),prev&&say(prev)];
+  let best=prev||ids,low=1e9;for(let n=0;n<40&&low;n++){const t=mix(ids,r);if(ban.includes(say(t)))continue;const same=t.filter((id,k)=>ch[id]===ch[ids[k]]).length;if(same<low){low=same;best=t}}return best}
 function Word(host){
-  let key='',solved=null,ch=[],els=[],inOrder=[],mixed=[];
+  let key='',solved=null,turn=0,r=null,ch=[],els=[],inOrder=[],mixed=[];
   const run=(rows,gap)=>{const at={};let max=0;rows.forEach((row,r)=>{let x=0;row.forEach((ids,k)=>{if(k)x+=.35;ids.forEach(id=>{at[id]=[x,r];x+=w1(ch[id])+gap})});x-=gap;max=Math.max(max,x);for(const ids of row)for(const id of ids)at[id][0]-=x/2});return{at,max}};
   const place=()=>{
     if(!key)return;const W=host.clientWidth,H=host.clientHeight;let fit=null;
     for(const cut of[a=>[a],a=>a.map(x=>[x])]){const a=run(cut(mixed),.12),b=run(cut(inOrder),0),n=cut(mixed).length,size=Math.min(W/Math.max(a.max,b.max),H/(n*.95),H*.62);if(!fit||size>fit.size*1.05)fit={a,b,n,size}}
     host.style.fontSize=fit.size+'px';const at=(solved?fit.b:fit.a).at;
     els.forEach((e,i)=>{const[x,r]=at[i];e.style.transform=`translate(${x}em,calc(-50% + ${(r-(fit.n-1)/2)*.95}em))`})};
-  return{place,set(text,seed,done){
-    const k=text+seed;if(k===key&&done===solved)return;
+  return{place,set(text,seed,done,again=0){
+    const k=text+seed;if(k===key&&done===solved&&again===turn)return;
     const fresh=k!==key;solved=done;
-    if(fresh){key=k;const r=rng(k);ch=[];inOrder=text.split(' ').map(t=>[...t].map(c=>ch.push(c)-1));mixed=inOrder.map(ids=>jumble(ids,ch,r));
+    if(fresh){key=k;turn=0;r=rng(k);ch=[];inOrder=text.split(' ').map(t=>[...t].map(c=>ch.push(c)-1));mixed=inOrder.map(ids=>jumble(ids,ch,r));
+      for(;turn<again;turn++)mixed=inOrder.map((ids,w)=>jumble(ids,ch,r,mixed[w]));
       host.replaceChildren(...els=ch.map((c,i)=>{const e=document.createElement('span');e.textContent=c;e.style.animationDelay=mixed.flat().indexOf(i)*25+'ms';return e}));host.classList.add('still')}
+    for(;turn<again;turn++)mixed=inOrder.map((ids,w)=>jumble(ids,ch,r,mixed[w]));
     place();if(fresh){host.offsetWidth;host.classList.remove('still')}
   }}}
 
@@ -169,7 +176,7 @@ function drawTv(v){
   mount('round',`<header><span id="cat"></span><b id="sec" class="num"></b><span id="score" class="num"></span></header><div class="word"></div><p id="cap"></p><i id="bar"></i>`);
   const x=v.s.words[v.i];
   $('#cat').textContent=v.p==='count'?v.s.cat:x.c;$('#score').textContent=v.got+' correct';$('#cap').textContent=CAP[v.p](v);
-  if(v.p==='count')word.set(String(v.n),v.s.id,true);else word.set(x.w,v.s.id,v.p!=='play')}
+  if(v.p==='count')word.set(String(v.n),v.s.id,true);else word.set(x.w,v.s.id,v.p!=='play',v.p==='play'?v.s.r||0:0)}
 
 function drawPhone(v){
   if(v.p==='lobby'){
@@ -178,15 +185,15 @@ function drawPhone(v){
     return}
   if(v.p==='result'){
     mount('result'+v.s.id,`<div class="result rise"><p class="big num">${v.got}</p><p>correct in<br>${v.s.cat}</p></div><div class="stack"><button class="solid" data-cat="${v.s.cat}">Play again</button><button class="soft" data-do="lobby">Categories</button></div>`);return}
-  mount('round',`<header class="score"><span id="score" class="num"></span><b id="sec" class="num"></b></header><div class="word"></div><p id="cap"></p><div class="pad"><button class="soft" data-mark="0">Pass</button><button class="solid" data-mark="1">Check</button></div><button class="link end" data-do="end">end round</button>`);
+  mount('round',`<header class="score"><span id="score" class="num"></span><b id="sec" class="num"></b></header><div class="word"></div><p id="cap"></p><button class="soft mix" data-do="jumble">Jumble</button><div class="pad"><button class="soft" data-mark="0">Pass</button><button class="solid" data-mark="1">Check</button></div><button class="link end" data-do="end">end round</button>`);
   const x=v.s.words[v.i];
   $('#score').textContent=v.got+' correct';$('#cap').textContent=CAP[v.p](v)||x.c;
   if(v.p==='count')word.set(String(v.n),v.s.id,true);else word.set(x.w,v.s.id,true);
-  for(const b of app.querySelectorAll('[data-mark]'))b.disabled=v.p!=='play'}
+  for(const b of app.querySelectorAll('[data-mark],.mix'))b.disabled=v.p!=='play'}
 
 function tick(){
   if(!loaded)return;
-  const v=view(),key=[v.p,v.s?.id,v.i,v.n,mate,v.p==='lobby'&&!phone?Math.floor(Date.now()/2400):0].join();
+  const v=view(),key=[v.p,v.s?.id,v.i,v.n,v.s?.r,mate,v.p==='lobby'&&!phone?Math.floor(Date.now()/2400):0].join();
   if(key!==last){
     const was=last;last=key;(phone?drawPhone:drawTv)(v);
     if(!phone){root.classList.toggle('hit',v.p==='shown'&&v.ok);if(was){if(v.p==='shown')play(v.ok?'hit':'pass');if(v.p==='time')play('time');if(v.p==='count')play('tick')}}}
@@ -204,16 +211,20 @@ function deck(cat){ /* words nobody has seen yet come first, across rounds */
   const old=all.filter(x=>!fresh.includes(x));
   return[...mix(fresh,Math.random),...mix(old,Math.random)].slice(0,60)}
 function seen(w){let u=[];try{u=JSON.parse(localStorage.guloUsed||'[]')}catch(e){}if(!u.includes(w))localStorage.guloUsed=JSON.stringify([...u,w])}
-function start(cat){const t=now()+COUNT;F.set(ref('s'),{id:Math.random().toString(36).slice(2,9),cat,words:deck(cat),marks:'',showAt:t,endAt:t+ROUND})}
+function start(cat){const t=now()+COUNT;F.set(ref('s'),{id:Math.random().toString(36).slice(2,9),cat,words:deck(cat),marks:'',r:0,showAt:t,endAt:t+ROUND})}
 function mark(m){
   const v=view();if(v.p!=='play')return;seen(v.s.words[v.i].w);const t=now();
-  F.runTransaction(ref('s'),s=>{if(!s)return s;if(s.id!==v.s.id||s.marks.length!==v.i)return;return{...s,marks:s.marks+m,showAt:t+SHOW,endAt:s.endAt+SHOW}})}
+  F.runTransaction(ref('s'),s=>{if(!s)return s;if(s.id!==v.s.id||s.marks.length!==v.i)return;return{...s,marks:s.marks+m,r:0,showAt:t+SHOW,endAt:s.endAt+SHOW}})}
+function again(){
+  const v=view();if(v.p!=='play')return;
+  F.runTransaction(ref('s'),s=>{if(!s)return s;if(s.id!==v.s.id||s.marks.length!==v.i)return;return{...s,r:(s.r||0)+1}})}
 function end(){const v=view();if(!v.s)return;if(v.p==='play')seen(v.s.words[v.i].w);const t=now();F.update(ref('s'),{showAt:Math.min(v.s.showAt,t),endAt:t})}
 app.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.cat)start(d.cat);
   else if(d.mark)mark(d.mark);
   else if(d.do==='end')end();
+  else if(d.do==='jumble')again();
   else if(d.do==='lobby')F.remove(ref('s'));
   else if(d.do==='full')document.fullscreenElement?document.exitFullscreen():root.requestFullscreen?.();
   else if(d.do)location.search=(q.has('room')?`room=${room}&`:'')+d.do;
