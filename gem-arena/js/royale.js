@@ -309,27 +309,31 @@ const BR_MAP_INFO={
   sands:{name:'sleeping sands',desc:'sunlit desert ruins, shifting gusts, and hidden oasis loot.'},
   fair:{name:'crooked fair',desc:'carnival tents, bounce pads, and tight flanking alleys.'}
 };
-/* the map viewer: the place itself, in 3D, turning slowly. Its picture slides in from the side you are heading to and covers the moment the map is built,
-   then fades onto the live view, which starts from the same camera. "random" stays a picture: a cut of all five */
-const MV={id:null,order:['mix','court','forest','bay','sands','fair']};
+/* the map viewer: the place itself, in 3D, turning slowly. Switching maps transitions straight into the live rotating 3D view with no still image.
+   "random" cycles through the live maps one by one on a loop. */
+const MV={id:null,order:['mix','court','forest','bay','sands','fair'],mixIdx:0};
+const MV_MIX_MS=3500;
 const brMapPic=(id,l)=>`./assets/maps/${id}${l?'-l.webp?v=1':'.webp?v=2'}`;
-/* the small picture is already here: it stands in until the sharp one has been decoded */
-function mvPic(id){const i=new Image();i.alt='';i.draggable=false;i.src=brMapPic(id);const b=new Image();b.src=brMapPic(id,1);b.decode().then(()=>{i.src=b.src}).catch(()=>{});return i}
+function mvAir(id){const v=$('mapView');if(!v)return;v.textContent='';const air=brAir(id,14);if(air)v.append(air)}
+function mvAnim(dir,first){const c=renderer.domElement;for(const a of c.getAnimations())a.cancel();c.animate(first?[{opacity:0,transform:'scale(1.03)'},{opacity:1,transform:'none'}]:[{opacity:.35,transform:`translateX(${2.2*dir}%) scale(1.05)`},{opacity:1,transform:'none'}],{duration:first?260:280,easing:'cubic-bezier(.2,.8,.2,1)'})}
+function mvMixNext(){
+  clearTimeout(MVL.mixTimer);
+  if(!G.pick||$('cls').dataset.step!=='map'||MV.id!=='mix')return;
+  const maps=MV.order.slice(1);MV.mixIdx=(MV.mixIdx+1)%maps.length;
+  const next=maps[MV.mixIdx];mvLive(next);mvAir(next);mvAnim(1,false);
+  MVL.mixTimer=setTimeout(mvMixNext,MV_MIX_MS)}
 function brMapView(id,dir){
-  const v=$('mapView');if(MV.id===id)return;const first=!MV.id;MV.id=id;
-  const l=document.createElement('div');l.className='mvL'+(id==='mix'?' mix':'');
-  if(id==='mix')Object.keys(BR_MAPS).forEach((k,i)=>{const s=document.createElement('span');s.style.setProperty('--i',i);s.append(mvPic(k));l.append(s)});else l.append(mvPic(id));
-  const air=brAir(id,14);if(air)l.append(air);
-  const old=[...v.children];v.append(l);clearTimeout(MVL.timer);
-  const live=()=>{if(id==='mix'){G.still=true;return}MVL.timer=setTimeout(()=>mvLive(id),60)};
-  if(first||!old.length){MVL.timer=setTimeout(()=>mvLive(id),260);if(id==='mix')G.still=true;return}
-  const o={duration:460,easing:'cubic-bezier(.3,.9,.25,1)',fill:'both'};
-  for(const q of old)q.animate([{transform:'none'},{transform:`translateX(${-28*dir}%)`}],o);
-  l.animate([{transform:`translateX(${100*dir}%)`},{transform:'none'}],o).finished.then(a=>{a.cancel();for(const q of old)q.remove();if(MV.id===id)live()}).catch(()=>{});
-  $('mapSay').animate([{opacity:0,transform:`translateX(${28*dir}px)`},{opacity:1,transform:'none'}],{duration:360,delay:80,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'})}
+  if(MV.id===id)return;const first=!MV.id;MV.id=id;
+  clearTimeout(MVL.timer);clearTimeout(MVL.mixTimer);
+  if(id==='mix'){
+    const maps=MV.order.slice(1);MV.mixIdx=0;const show=maps[MV.mixIdx];
+    mvLive(show);mvAir(show);mvAnim(dir,first);
+    MVL.mixTimer=setTimeout(mvMixNext,MV_MIX_MS);
+  }else{mvLive(id);mvAir(id);mvAnim(dir,first)}
+  if(!first)$('mapSay').animate([{opacity:0,transform:`translateX(${28*dir}px)`},{opacity:1,transform:'none'}],{duration:360,delay:80,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'})}
 /* angle, how far, how high, what height it looks at: tests/steps/tiles.js takes the pictures from these, a little lower */
 const MV_CAM={court:[.5,20,7.6,2.7],forest:[.5,24,9.5,3.6],bay:[.62,27,9.5,4.4],sands:[.62,30,10.5,5],fair:[.04,24.5,8.2,4.2]};
-const MVL={on:false,id:null,a:0,hid:[],box:22,timer:0};
+const MVL={on:false,id:null,a:0,hid:[],box:22,timer:0,mixTimer:0};
 /* a match only ever looks at the map from one corner, so the cliffs and their woods stand on two sides. Turning all the way round needs the other two: a
    half-turned copy, only ever shown in here */
 function mvRound(on){
@@ -338,18 +342,18 @@ function mvRound(on){
   if(!r){r=new THREE.Group();r.rotation.y=Math.PI;for(const o of g.children.filter(o=>o.userData.backdrop)){const c=o.clone();if(c.isMesh){c.material=o.material.clone();c.material.color.multiplyScalar(.8)}r.add(c)} /* a shade darker: over there no mountains stand on them, and a pale one melts into the sky */g.add(r);g.userData.round=r}
   r.visible=true}
 function mvLive(id){
-  if(!G.pick||$('cls').dataset.step!=='map'||MV.id!==id||!MV_CAM[id])return;
+  if(!G.pick||$('cls').dataset.step!=='map'||(MV.id!==id&&MV.id!=='mix')||!MV_CAM[id])return;
   pickArena(false);
   if(!MVL.on){MVL.on=true;MVL.box=sun.shadow.camera.right}
   for(const o of MVL.hid)o.visible=true;brMapShow(true,id);
   const keep=new Set([BRM.g,camera,sun.target,...Object.values(ENV)]);MVL.hid=scene.children.filter(o=>o.visible&&!o.isLight&&!keep.has(o));for(const o of MVL.hid)o.visible=false;
   mvRound(true);BRM.curtain.visible=false;BRU.uBrH.value.z=0;BRU.uBrS.value.z=999;BRU.uBrN.value.z=0;for(const v of BRU.uBrB.value)v.set(0,0,0);for(const r of BR_ROOMS){r.fade.value=0;if(r.roof)r.roof.visible=true}
   const c=sun.shadow.camera;c.left=c.bottom=-34;c.right=c.top=34;c.far=160;c.updateProjectionMatrix();renderer.shadowMap.autoUpdate=true;renderer.shadowMap.needsUpdate=true;
-  MVL.id=id;MVL.a=MV_CAM[id][0];G.still=false;
-  const l=$('mapView').lastElementChild;requestAnimationFrame(()=>requestAnimationFrame(()=>{if(MV.id===id)for(const q of l.querySelectorAll('img'))q.animate([{opacity:1},{opacity:0}],{duration:500,fill:'forwards'})}))}
+  MVL.id=id;MVL.a=MV_CAM[id][0];G.still=false}
 /* leaving the viewer: everything the way it was */
 function mvOff(){
-  clearTimeout(MVL.timer);MV.id=null;if($('mapView'))$('mapView').textContent='';G.still=false;
+  clearTimeout(MVL.timer);clearTimeout(MVL.mixTimer);MV.id=null;if($('mapView'))$('mapView').textContent='';G.still=false;
+  if(typeof renderer!=='undefined'&&renderer.domElement)for(const a of renderer.domElement.getAnimations())a.cancel();
   if(!MVL.on)return;MVL.on=false;mvRound(false);for(const o of MVL.hid)o.visible=true;MVL.hid=[];if(BRM.curtain)BRM.curtain.visible=true;
   const c=sun.shadow.camera;c.left=c.bottom=-MVL.box;c.right=c.top=MVL.box;c.updateProjectionMatrix();camera.fov=30;camera.far=300;camera.updateProjectionMatrix();brMapShow(true)}
 function mvCam(dt){

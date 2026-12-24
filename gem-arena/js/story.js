@@ -225,8 +225,7 @@ const pickerLine=$('cls').querySelector('.clc');
 function setPickStep(step){
   $('cls').dataset.step=step;
   $('clsTitle').innerHTML=step==='map'?'choose your <b>map</b>':'choose your <b>hero</b>';
-  if(step==='map')G.still=true; /* the viewer's picture covers everything until the live map is up (mvLive) */
-  else if(G.pick){mvOff();pickArena(true)}
+  if(step!=='map'&&G.pick){mvOff();pickArena(true)}
 }
 function openPick(){
   battleWarden.show(false);setGear(null);
