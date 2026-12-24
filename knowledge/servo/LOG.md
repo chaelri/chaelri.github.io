@@ -14,6 +14,10 @@ Chronological notes for ongoing work in `servo/`. **Newest first.** Append-only 
 
 ---
 
+## 2026-12-24 — Servo moved to Chaelri Hub RTDB
+
+The deployed `/servo-poweron` was already writing to `chaelri-hub-2612` while the board and heartbeat still used `test-database-55379`, so scheduled clicks sat unread. Moved the WoL firmware, PC heartbeat (reinstalled as admin), phone page and repo copy of `gemini-proxy` to Chaelri Hub. Tested with `press`. `servo-sweep.ino` (unused) and `servokarla` still use the old database.
+
 ## 2026-12-08 — Missed wakes were an RTDB `423 Locked`, not WoL
 
 Both scheduled runs (5:55 and 3:55) got HTTP 500: `/servo-poweron` received `423` from RTDB on read and write, so no `click` was sent. By 22:35 the database answered again and the board handled a `press`. Why it was locked is unknown (no audit log entry). If a wake is missed, check the `autoclicker-weekday-click` job status (project `gen-lang-client-0614956024`) before touching WoL. Don't "Force run" it while the PC is on: a stale heartbeat makes it shut the PC down.
