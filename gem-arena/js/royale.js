@@ -297,16 +297,13 @@ function royaleHit(e,dmg,o){ // your damage against heroes: same length of fight
   const g=Math.min(e.guard,n);e.guard-=g;if(g)brShieldHit(e,e.guard);const left=Math.max(0,Math.round(n-g));if(!left){popNum(e.x,3,e.z,'shield','dot','#6fd8ff');e.flash.value=.7;sfx('freeze');return 0}brImpact(e,k>0&&n>=14||n>=26,o.x,o.z,BR.me);return left}
 
 /* ---- setup screen ---- */
-const BR_PRESET={duel:()=>{const r=Object.fromEntries(BR_KEYS.map(k=>[k,0]));r[G.cls==='sword'?'bow':'sword']=1;return r},even:()=>({sword:1,bow:1,support:1,veya:1,rook:1,bram:1,sable:1,koa:1,iris:1}),full:()=>({sword:2,bow:2,support:1,veya:1,rook:1,bram:2,sable:2,koa:2,iris:2})};
+const BR_TYPES=['duos','trios','solo'];
 function royaleRenderSetup(){
-  const r=BR.roster,n=BR_KEYS.reduce((s,k)=>s+(r[k]|0),0);if(!BR_KEYS.includes(G.cls))G.cls='sword';
-  for(const k of BR_KEYS){r[k]=clamp(r[k]|0,0,8);$('brN-'+k).textContent=r[k];document.querySelector(`[data-adj="${k}:-1"]`).disabled=!r[k]||n<=1;document.querySelector(`[data-adj="${k}:1"]`).disabled=r[k]>=8||n>=15}
-  $('brCount').textContent=$('brCount2').textContent=n===1?'one rival':n+' rivals';$('brMini').innerHTML=BR_KEYS.filter(k=>r[k]).slice(0,4).map(brHead).join('');for(const k in BR_PRESET){const p=BR_PRESET[k]();document.querySelector(`[data-pre=${k}]`).classList.toggle('on',BR_KEYS.every(q=>p[q]===r[q]))}
-  for(const[id,on]of[['brTAuto',BR.auto],['brTGuard',BR.guards]]){$(id).classList.toggle('on',on);$(id).setAttribute('aria-checked',on)}
-  for(const b of $('brMapP').children){const on=b.dataset.map===BR.pick;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}
+  if(!BR_KEYS.includes(G.cls))G.cls='sword';
+  if(!BR_TYPES.includes(BR.type))BR.type='solo';
+  $('brCount').textContent=BR.type;$('brRiv').setAttribute('aria-label',`match mode: ${BR.type}`);
   const mr=$('brMapRow');if(mr)for(const b of mr.children){const on=b.dataset.map===BR.pick;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}
-  if(UI.scr==='modes'&&!BR.on)brMapThumbsInit();
-  $('brBest').textContent=brSave.games?`${brSave.wins} ${brSave.wins===1?'win':'wins'} in ${brSave.games} · best place ${brSave.best}`:'loot, hide, be the last one standing'}
+  if(UI.scr==='modes'&&!BR.on)brMapThumbsInit()}
 /* seamless 360° 3D map previews rendered lazily from BR_MAPS.court & BR_MAPS.forest */
 const BR_THUMBS={N:24,court:[],forest:[],raf:0,timer:0,rt:null,cam:null,buf:null};
 function brMapThumbsInit(){
@@ -378,20 +375,12 @@ function brMapThumbsTick(){
   };
   BR_THUMBS.raf=requestAnimationFrame(loop);
 }
-/* who is in the match: a card over the hero screen */
-function brRivals(on){const el=$('brSet');if(el.classList.contains('on')===on)return;el.classList.toggle('on',on);if(on){el.querySelector('.brC').animate([{opacity:0,translate:'0 16px'},{opacity:1,translate:'0 0'}],{duration:260,easing:'cubic-bezier(.2,.8,.2,1)'});$('brDone').focus({preventScroll:true})}else $('brRiv').focus({preventScroll:true})}
 function startRoyale(){if(washBusy||!G.title)return;audio();landscapeLock();screenWash(()=>{G.mode='royale';SV.s.sel.char=G.cls;persist();startGame()})}
 {
   document.querySelectorAll('[data-face]').forEach(i=>{i.innerHTML=brHead(i.dataset.face)});
-  $('brGo').onclick=startRoyale;$('brRiv').onclick=()=>{audio();brRivals(true)};$('brSet').addEventListener('pointerdown',e=>{if(e.target===$('brSet'))brRivals(false)});
+  $('brGo').onclick=startRoyale;
+  $('brRiv').onclick=()=>{audio();BR.type=BR_TYPES[(BR_TYPES.indexOf(BR.type)+1)%BR_TYPES.length];brStore();royaleRenderSetup()};
   $('brMapRow').addEventListener('click',ev=>{const b=ev.target.closest('[data-map]');if(!b)return;audio();BR.pick=b.dataset.map;brStore();royaleRenderSetup()});
-  $('brSet').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;audio();const d=b.dataset;
-    if(d.pre)BR.roster=BR_PRESET[d.pre]();
-    else if(d.adj){const[k,v]=d.adj.split(':');BR.roster[k]=clamp(BR.roster[k]+ +v,0,8)}
-    else if(d.map)BR.pick=d.map;
-    else if(b.id==='brTAuto')BR.auto=!BR.auto;else if(b.id==='brTGuard')BR.guards=!BR.guards;
-    else if(b.id==='brDone'){brRivals(false);return}
-    brStore();royaleRenderSetup()});
   $('brAuto').addEventListener('click',()=>{brSetAuto(!BR.auto);$('brAuto').blur()});
   $('brEdit').onclick=()=>{enterMenus();SCR.go('modes')};
 }

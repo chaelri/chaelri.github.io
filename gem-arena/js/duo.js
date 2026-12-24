@@ -244,7 +244,7 @@ function duoStart(){ // both ready: the host builds the match and sends it over
   if(!MP.host||!DUO.ready||!DUO.their.ready||DUO.their.v!==NET.V||MP.on&&!BR.over||DUO.going)return;
   DUO.ready=DUO.their.ready=false;duoBegin()}
 function duoBegin(){
-  DUO.going=true;DUO.why=null;brRivals(false);landscapeLock();
+  DUO.going=true;DUO.why=null;landscapeLock();
   const go=()=>{if(washBusy){setTimeout(go,60);return}screenWash(()=>{DUO.going=false;if(!NET.peerSid){duoDraw();return}
     if(!MP.host){Object.assign(DUO.set,DUO.init.set);BR.roster={...DUO.set.roster};BR.guards=DUO.set.guards;BR.pick=DUO.set.map||'mix';BR.teams=DUO.set.teams||3}
     G.mode='royale';SV.s.sel.char=G.cls;persist();MP.on=true;MP.mode=DUO.set.mode;if(G.title)startGame();else reset()})};go()}
@@ -269,18 +269,15 @@ function duoDraw(){
   $('duoMs').textContent=here&&NET.rtt&&!DUO.why?Math.max(1,Math.round(NET.rtt))+' ms':'';
   $('duoM').textContent=duel?DUO_MODES.duel:SQ_CFG.size[m.mode]?sqShort(m.mode):`${DUO_MODES[m.mode]}, ${n} ${n===1?'bot':'bots'}`;
   const wait=DUO.ready?`waiting for ${it}`:'ready';$('duoGo').textContent=wait;$('duoGo').disabled=!here||s.v!==NET.V;$('duoGo').classList.toggle('wait',DUO.ready);
-  for(const b of $('duoMode').children){const on=b.dataset.mode===m.mode;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}
-  $('brSet').classList.toggle('duel',duel);$('brCount2').textContent=SQ_CFG.size[m.mode]?sqWord():duel?'just the two of you':n===1?'one bot':n+' bots';$('brBest').innerHTML=`you are <b>${duoName}</b>`;
   $('again').textContent=MP.on&&BR.over?DUO.ready?`waiting for ${it}`:!here?`${it} left`:s.ready?`${it} is ready, play`:'play again':'play again'}
 setInterval(()=>{if(MP.room&&(G.title||BR.over))duoDraw()},1000);
 {
   const go=SCR.go;SCR.go=function(id){if(id==='lobby'||id==='landing'){duoLeave();$('again').textContent='play again'}return go.apply(this,arguments)};
   const pick=pickClass;pickClass=function(c){const was=G.cls;pick.apply(this,arguments);if(MP.room&&G.cls!==was){DUO.ready=false;duoTell();duoDraw()}};
   const setup=royaleRenderSetup;royaleRenderSetup=function(){setup.apply(this,arguments);if(MP.room)duoDraw()};
-  $('lbDuo').onclick=duoEnter;$('duoGo').onclick=duoReady;$('duoM').onclick=()=>{audio();brRivals(true)};
+  const DUO_ORDER=['duel','ffa','team','duos','trios'];
+  $('lbDuo').onclick=duoEnter;$('duoGo').onclick=duoReady;$('duoM').onclick=()=>{audio();DUO.set.mode=DUO_ORDER[(DUO_ORDER.indexOf(DUO.set.mode)+1)%DUO_ORDER.length];duoSet();royaleRenderSetup()};
   $('again').onclick=()=>MP.room?duoReady():reset();
-  $('duoMode').addEventListener('click',e=>{const b=e.target.closest('button');if(b)DUO.set.mode=b.dataset.mode}); /* the card's own handler stores it and sends it */
-  $('duoSwap').addEventListener('click',e=>{e.stopPropagation();audio();brRivals(false);duoWho(true)});
   $('duoWho').addEventListener('click',e=>{const b=e.target.closest('button');if(!b){if(e.target===$('duoWho'))duoWho(false);return}
     duoName=b.dataset.me;try{localStorage.setItem('gemArenaMe',duoName)}catch(err){}duoWho(false);DUO.score=[0,0];duoEnter()});
   $('duoOut').onclick=()=>{audio();toLobby()};

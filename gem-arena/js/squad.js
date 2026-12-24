@@ -139,18 +139,14 @@ function sqHud(){
     if($('duoMsg').innerHTML!==msg)$('duoMsg').innerHTML=msg}}
 
 /* ---- the setup card ---- */
-const sqWord=()=>{const n=sqTeams();return`${n} rival ${n===1?'team':'teams'}`};
 const sqShort=t=>`${t} vs ${sqTeams()} ${sqTeams()===1?'team':'teams'}`;
 function sqSetup(){
-  const t=sqType(),size=SQ_CFG.size[t]||0,on=!!size;$('brSet').classList.toggle('sq',on);
-  for(const b of $('brType').children){const y=b.dataset.type===t;b.classList.toggle('on',y);b.setAttribute('aria-pressed',y)}
+  const t=sqType(),size=SQ_CFG.size[t]||0,on=!!size;
+  $('brTeams').hidden=!on;
   for(const b of $('brTeams').querySelectorAll('button')){const y=+b.dataset.teams===sqTeams();b.classList.toggle('on',y);b.setAttribute('aria-pressed',y)}
-  if(!on)return;const left=SQ_CFG.left[size];$('sqRule').textContent=`Teams of ${size}. Stand by a fallen teammate's gem for ${SQ_CFG.time} seconds to bring them back: ${left} revives a team, ${SQ_CFG.cd} seconds apart.`;
-  $('brCount2').textContent=sqWord();if(!MP.room){$('brCount').textContent=sqShort(t);$('brMini').innerHTML=''}}
+  if(!MP.room){$('brCount').textContent=t}}
 {
   const setup=royaleRenderSetup;royaleRenderSetup=function(){setup.apply(this,arguments);sqSetup()};
-  /* the card's own handler (royale.js) stores and redraws after these */
-  $('brType').addEventListener('click',e=>{const b=e.target.closest('button');if(b)BR.type=b.dataset.type});
-  $('brTeams').addEventListener('click',e=>{const b=e.target.closest('button');if(b)BR.teams=+b.dataset.teams});
+  $('brTeams').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;audio();BR.teams=+b.dataset.teams;brStore();royaleRenderSetup()});
   Object.assign(DUO_ON,{R([id,x,z]){sqRevive(id,x,z)},W([i]){sqOut(i)}});
   if(UI.scr==='modes')royaleRenderSetup()}

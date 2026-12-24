@@ -265,7 +265,6 @@ function pickClass(c){
 function pickKey(e){
   const number=['Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7','Digit8','Digit9'].indexOf(e.code);
   const current=PICK_HEROES.findIndex(([c])=>c===G.cls);
-  if($('brSet').classList.contains('on')){if(e.code==='Escape'||e.code==='Enter'){e.preventDefault();brRivals(false)}return}
   if(e.code==='Escape'||e.code==='Backspace')$('clBack').click();
   else if(number>=0&&PICK_SHORTCUTS[number]){pickRole('all');pickClass(PICK_SHORTCUTS[number])}
   else if(e.code==='ArrowLeft'||e.code==='ArrowRight'){
