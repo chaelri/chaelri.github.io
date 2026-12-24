@@ -91,7 +91,7 @@ const brHid=(v,u)=>{if(!u.cls||u.ally&&v.isMe)return false;const d=Math.hypot(u.
   if(brVeiled(u)&&d>2.4)return true; /* Sable's veil: only somebody right beside her sees her */
   if(brWalled(v,u)&&(!brClear(v.x,v.z,u.x,u.z)||d>5&&!open))return true; /* a roof between you: only through a doorway */
   return !open&&brBushAt(u.x,u.z)>=0&&d>brSpotR(v)};
-const brSees=(u,f)=>Math.hypot(f.x-u.x,f.z-u.z)<BR_HERO[u.cls].see*BR_PERK.zoom[u.gear.visor]&&!brHid(u,f)&&brClear(u.x,u.z,f.x,f.z);
+const brSees=(u,f)=>!(u.snow>1.4)&&Math.hypot(f.x-u.x,f.z-u.z)<BR_HERO[u.cls].see*BR_PERK.zoom[u.gear.visor]&&!brHid(u,f)&&brClear(u.x,u.z,f.x,f.z);
 const brUp=e=>e&&(e.isMe?P.alive:e.state!=='dead'&&e.hp>0);
 const brMate=(a,b)=>a===b||!!a&&!!b&&a.sq!==undefined&&a.sq===b.sq; /* same team (js/squad.js) */
 const brReach=u=>BR_HERO[u.cls].reach;
@@ -179,7 +179,7 @@ function brTickBot(b,dt,raw){
   b.cd-=dt;b.skillCD-=dt;b.cdE-=dt;b.cdR-=dt;brTickPower(b,dt);b.rollCD-=dt;b.rally=Math.max(0,b.rally-dt);b.garden=Math.max(0,(b.garden||0)-dt);if(b.staticN>0){b.staticT-=dt;if(b.staticT<=0)b.staticN=0}b.hurtT=Math.max(0,b.hurtT-dt);b.stag=0;b.lift=0;
   b.flash.value=Math.max(0,b.flash.value-raw*5);if(b.tintT>0)b.tintT=Math.max(0,b.tintT-raw);brWhite(b,Math.min(.6,b.flash.value)); /* real time, so a hit stop holds the white */
   b.inv=Math.max(0,b.inv-dt);if(b.healT>0){b.healT-=dt;if((b.healN-=dt)<=0){b.healN=1;brMend(b,SOL_HEAL.tick)}}
-  const held=!!by||(b.frozen>0||b.stun>0)&&!(b.act&&b.act.k==='ult'),sp=BR_HERO[b.cls].speed*.92*BR_LOOT.boots.v[b.gear.boots]*(b.rally>0?SOL_RALLY.haste:1)*(b.cls==='rook'&&b.staticN>0?1+b.staticN*RK_CFG.staticSpd:1)*(b.veil>0?SB_CFG.veilSpd:1)*(b.act&&b.act.k==='bulwark'?.62:1)*(b.chill>0?.65:1)*(!KAEL&&b.kSlow>G.time?.55:1)*brWade(b);let vx=0,vz=0,moving=false;
+  const held=!!by||!!b.pose||(b.frozen>0||b.stun>0)&&!(b.act&&b.act.k==='ult'),sp=BR_HERO[b.cls].speed*.92*BR_LOOT.boots.v[b.gear.boots]*(b.rally>0?SOL_RALLY.haste:1)*(b.cls==='rook'&&b.staticN>0?1+b.staticN*RK_CFG.staticSpd:1)*(b.veil>0?SB_CFG.veilSpd:1)*(b.act&&b.act.k==='bulwark'?.62:1)*(b.chill>0?.65:1)*(!KAEL&&b.kSlow>G.time?.55:1)*brWade(b);let vx=0,vz=0,moving=false;
   if(held){b.act=null;if(by)b.rollT=0}
   else if(BR.hold>0||BR.over){b.look+=dt;b.face+=Math.sin(b.look*1.3)*.3*dt}
   else{
@@ -211,7 +211,7 @@ function brTickBot(b,dt,raw){
   brRegen(b,dt);brShow(b,raw,moving)}
 function brShow(b,raw,moving){
   const hid=P.alive&&!BR.over&&brHid(BR.me,b);b.g.visible=!hid;b.shown=!hid&&brNear(b.x,b.z);if(hid)return; /* shown = in view and close enough to hear */
-  if(Math.hypot(b.x-P.x,b.z-P.z)<32){brDraw(b,raw,moving);if(b.fuse){b.g.updateMatrixWorld(true);b.fuse.sync()}if(b.sable&&brSbGone(b)||b.cls==='koa'&&koGone(b.act))b.g.visible=false}else b.g.visible=false}
+  if(Math.hypot(b.x-P.x,b.z-P.z)<32){brDraw(b,raw,moving);bwPose(b,b.ch.g,b.g.position.x,b.g.position.y,b.g.position.z);if(b.fuse){b.g.updateMatrixWorld(true);b.fuse.sync()}if(b.sable&&brSbGone(b)||b.cls==='koa'&&koGone(b.act))b.g.visible=false}else b.g.visible=false}
 /* ---- damage between rivals (yours goes through hitEnemy) ---- */
 function brDash(b,ang,cd){
   if(b.net||b.rollCD>0||b.rollT>0||b.act||b.root>0||b.stun>0||brHeldBy(b))return false;

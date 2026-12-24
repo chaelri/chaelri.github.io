@@ -2,8 +2,9 @@
 /* ================= royale: the sleeping sands =================
    A desert town at noon, and something asleep under it. The shape to remember is a grid: four stone avenues from the pyramid, a straight lane to every door.
    The rule to remember: stone is safe, sand is not. A worm hears feet on open sand, comes running under it and bursts out where you were going.
-   Also here: carpets that fly between the far corners, and a whirlwind that walks round the pyramid and throws whoever it meets. */
-const SN={t:0,worm:{st:0,t:0,gap:7,x:0,z:0,a:0,u:null},body:[],head:null,mound:null,rugs:[],devil:null,dust:null};
+   Also here: carpets that fly between the far corners, a whirlwind that walks round the pyramid and throws whoever it meets, three sinkholes that swallow
+   you and spit you out of the next one, and a golden lamp: stay by it long enough to rub it and the one inside clears the ground round you and pays you. */
+const SN={t:0,worm:{st:0,t:0,gap:7,x:0,z:0,a:0,u:null},body:[],head:null,mound:null,rugs:[],devil:null,dust:null,pits:[],lamp:{at:0,rub:0,who:null,wait:0,t:-1,u:null}};
 const SN_ROOMS=[
   {id:'pyramid',name:'the step pyramid',x:0,z:0,hw:6.4,hd:6.4,tint:[1.2,1.04,.76],loot:[[-4.7,-4.7],[4.7,4.7],[4.7,-4.7]],guard:['colossus',0,3.6,'fire']},
   {id:'sphinx',name:'the sleeping sphinx',x:-23,z:-23,hw:7,hd:4.6,tint:[1.18,1.04,.82],loot:[[-5.6,-3.2],[5,3],[1.4,-3.3]],guard:['jackal',2,-.2,'fire']},
@@ -17,6 +18,10 @@ const SN_PATHS=[[4.6,[0,-7],[0,-39]],[4.6,[0,7],[0,39]],[4.6,[-7,0],[-39,0]],[4.
   [3.6,[-15.6,23],[0,23]],[3.6,[-23.5,17.6],[-23.5,0]],[3.4,[-23.5,28.4],[-23.5,35]],[3.6,[16.4,24],[0,24]],[3.6,[24,16.4],[24,0]],[3.4,[31.4,24],[35,24]],[3.4,[24,31.4],[24,35]]];
 /* carpets: from the first dock to a clear spot by the other, and back */
 const SN_DOCKS=[[-31,9,0],[10,-30.6,0],[31,-9,1],[-10,30.6,1]];
+/* sinkholes: in at one, out of the next, and round again */
+const SN_PITS=[[-20.6,-8],[8.8,20],[15.6,-5.6]];
+/* where the lamp turns up, one after the other, and how long it takes to rub */
+const SN_LAMPS=[[-6,-19.4],[14.8,5.6],[-18.8,6],[-4.6,16.6]],SN_RUB=1.5,SN_BLOW=8;
 /* wind ripples on the sand, big cut stones on the roads with sand blown over their edges, a ring of blue tiles round the pyramid */
 const SN_LAND=`
   float w1=ln(p*.13)*5.,rp=sin((p.x*.55+p.y*.95)*2.5+w1+ln(p*.6)*1.7);c*=mix(.95,1.035,smoothstep(-.35,.75,rp));c=mix(c,c*vec3(1.06,1.0,.88),smoothstep(.45,.7,ln(p*.09+3.)));
@@ -31,7 +36,7 @@ function snBuild(){
   SN.body=[];SN.rugs=[];
   brWorld({id:'sands',seed:515,rooms:SN_ROOMS,bush:SN_BUSH,paths:SN_PATHS,plaza:[[0,0,10.4]],land:SN_LAND,soil:[0xf8d290,0xeab974,0xfde3ae],hill:[0xdcb680,0xf0c884,0xd8a468],shelf:3,ink:0x5a4038,pic:'rgba(240,214,164,.8)',
     leaf:[['#a9c860','#8fb954','#c6d470'],'#3f6b41'],clear:()=>false,
-    draw:(c,a,s)=>{c.fillStyle='#3aa7a8';c.beginPath();c.arc(a(24),a(24),3.6*s,0,7);c.fill();c.setLineDash([1.6*s,1.6*s]);c.lineWidth=.7*s;for(const[i,j,k]of[[0,1,'#e8788a'],[2,3,'#5fd0c4']]){c.strokeStyle=k;c.beginPath();c.moveTo(a(SN_DOCKS[i][0]),a(SN_DOCKS[i][1]));c.lineTo(a(SN_DOCKS[j][0]),a(SN_DOCKS[j][1]));c.stroke()}c.setLineDash([])},
+    draw:(c,a,s)=>{c.fillStyle='#3aa7a8';c.beginPath();c.arc(a(24),a(24),3.6*s,0,7);c.fill();c.setLineDash([1.6*s,1.6*s]);c.lineWidth=.7*s;for(const[i,j,k]of[[0,1,'#e8788a'],[2,3,'#5fd0c4']]){c.strokeStyle=k;c.beginPath();c.moveTo(a(SN_DOCKS[i][0]),a(SN_DOCKS[i][1]));c.lineTo(a(SN_DOCKS[j][0]),a(SN_DOCKS[j][1]));c.stroke()}c.setLineDash([]);c.strokeStyle='#8a5a34';c.lineWidth=.9*s;for(const[x,z]of SN_PITS)for(const r of[2.1,1]){c.beginPath();c.arc(a(x),a(z),r*s,0,7);c.stroke()}},
     mats:{stone:['#eccb94','#a5744a'],stoneD:['#dcb47a','#8d5d3c'],pale:['#f8e6c2','#c19a70'],clay:['#d98f62','#8a4a35'],clayD:['#c2764e','#733a2c'],blue:['#3fb4c4','#17607f'],blueD:['#2b93ae','#114b68'],teal:['#5fd0c4','#1f7f80'],gold:['#ffd66b','#c08420'],lit:['#ffc766','#dc8a30'],slab:['#f0a858','#a8602a'],mouth:['#3a2830','#1c1218'],dark:['#6b4c40','#33221f'],
       wood:['#a8754c','#5a3826'],woodL:['#d2a26c','#855a36'],red:['#e0625a','#8a2c38'],cream:['#fff0d2','#cba882'],ochre:['#f2b24a','#a8682a'],rose:['#f09aa0','#a84a60'],leaf:['#7fb552','#33663a'],leafD:['#649f4a','#285838'],trunk:['#b08458','#63412c'],bone:['#fbf1da','#bfa585'],water:['#5fd3d6','#2a93a8'],waterL:['#a8f0e6','#58bfc4'],sand:['#f3c67e','#c98a4a'],sandD:['#d99e5a','#a8693a'],worm:['#e08a6a','#8a3a3c'],wormD:['#c46a56','#6e2c34'],maw:['#7a2036','#3a0e1e'],rock:['#c98a5c','#7a4632'],trim:['#f4d9a4','#b98a56'],arrow:['#ffe9a8','#e0b050']},
     build:snThings,live:snLive})}
@@ -104,9 +109,9 @@ function snThings(T){
   /* ---- between the places ---- */
   for(const[x,z,s]of[[-8.6,-14,.9],[17.4,-15.4,.85],[-17.4,13.4,.9],[-31.6,-31.4,1],[31.6,-31.6,.95],[12,17.4,.85]])palm(x,z,s);
   for(const[x,z]of[[-11.6,-29.4],[17,-30],[-17,30.6]]){add('stoneD',B(2,.6,2),x,.3,z);add('stone',new THREE.CylinderGeometry(.5,.85,6,4).rotateY(PI/4),x,3.6,z);add('gold',K(.72,1,4),x,7.1,z,0,PI/4);for(const y of[2,3.2,4.4])add('blue',B(.95-.05*y,.3,1.4-.07*y),x,y,z,0,0,0,1,false);wall(x,z,1.9,1.9)}
-  for(const[x,z,h,c]of[[-17.6,-12.6,1.6,0],[19.4,-9.4,2.4,1],[18.6,8,1.4,0],[-18.6,15.2,2.2,1]])column(x,z,h,true,!!c);
+  for(const[x,z,h,c]of[[-17.6,-12.6,1.6,0],[-18.6,15.2,2.2,1]])column(x,z,h,true,!!c);
   for(const[x,z,r]of[[31.4,16.6,.8],[8.6,-19.2,.95],[-30.6,30.6,1.1],[30.8,-4.8,.9]])boulder(x,z,r,'sand');
-  for(const[x,z]of[[-9.4,14.4],[18.4,-12]]){pot(x,z,1.15);pot(x+1.1,z+.3,.8,'blue');wall(x+.5,z+.15,2.2,1.3)}
+  for(const[x,z]of[[18.4,-12]]){pot(x,z,1.15);pot(x+1.1,z+.3,.8,'blue');wall(x+.5,z+.15,2.2,1.3)}
   /* what the worm left of something bigger: ribs you can walk between */
   at(10.6,0,-9.6-1.6,0,.6,0,()=>{for(let i=0;i<4;i++)for(const q of[-1,1]){const s=1-.13*Math.abs(i-1.2);add('bone',C(.26*s,.2*s,1.9*s,6),q*1.75*s,.85*s,(i-1.5)*1.35,0,0,q*.2);add('bone',C(.2*s,.1*s,1.5*s,6),q*1.35*s,2.25*s,(i-1.5)*1.35,0,0,q*.85)}for(let i=0;i<5;i++)add('bone',I(.34,0),0,.16,(i-2)*1.2,i,i,0)});
 
@@ -118,12 +123,24 @@ function snThings(T){
     for(const[x,z,h]of[[-47,-50,13],[-40,-54,10],[-53,-43,9],[2,-52,8],[-52,4,9]]){add('clay',B(5,h,5),x,h/2-1,z);add('blue',new THREE.SphereGeometry(2.5,12,6,0,PI*2,0,PI/2),x,h-1,z,0,0,0,[1,1.15,1]);add('gold',K(.3,1.6,6),x,h+2.5,z)}});
   for(let t=-R,i=0;t<=R+.1;t+=2.3,i++)for(const[x,z]of[[t,R],[R,t]])add(i%3?'stoneD':'stone',B(2.1,.55+.35*(i%3),1.5),x,.22+.17*(i%3),z,0,z===R?0:PI/2,rr(-.04,.04));
 
+  /* ---- the lamp on its cushion, and who lives in it: smoke below, folded arms, a turban with a jewel ---- */
+  SN.lampM=loose(()=>{add('blueD',B(1.7,.26,1.7),0,.15,0);add('red',B(1.45,.3,1.45),0,.4,0);for(const x of[-1,1])for(const z of[-1,1])add('gold',O(.16),x*.74,.4,z*.74,0,0,0,1,false);
+    add('gold',C(.34,.2,.22,10),0,.66,0);add('gold',I(.58,1),0,1.05,0,0,0,0,[1.15,.62,.9]);add('gold',C(.2,.1,.85,7),.82,1.2,0,0,0,-1.05);add('gold',C(.17,.2,.16,7),1.2,1.42,0,0,0,-.3);ring('gold',.33,.09,-.72,1.12,0,0,0,0,12);add('gold',K(.4,.3,8),0,1.5,0);add('teal',O(.15),0,1.75,0,0,0,0,1,false)});
+  SN.genie=loose(()=>{add('blue',K(1.02,3,10),0,1.5,0,PI);add('blue',C(1.02,1.3,.7,10),0,3.3,0);add('gold',C(1.08,1.02,.22,10),0,2.98,0);add('blue',C(1.36,1.5,1.1,9),0,4.1,0,0,0,0,[1,1,.72]);add('red',B(1.1,.95,.2),0,4.05,.98,0,0,0,1,false);
+    for(const q of[-1,1]){add('blue',I(.62,1),q*1.55,4.4,0);add('blue',C(.4,.34,1.3,7),q*1.35,3.85,.75,-.9,0,q*.55);add('gold',C(.42,.42,.26,8),q*.92,3.62,1.18,-1.2,0,q*1)}add('blue',C(.32,.32,1.9,7),0,3.62,1.32,0,0,PI/2);
+    add('blue',I(.86,1),0,5.45,.1);add('dark',K(.34,.95,5),0,4.75,.72,PI-.35);add('cream',C(1.02,.9,.36,10),0,6.02,0,-.1);add('rose',C(1,1.06,.32,10),0,6.34,-.03,.12);add('cream',C(.72,.98,.34,10),0,6.64,-.05,-.06);add('rose',K(.7,.5,10),0,7,-.05);add('gold',C(.3,.3,.12,8),0,6.3,1.02,PI/2);add('teal',O(.2),0,6.3,1.1);for(const q of[-1,1])ring('gold',.2,.06,q*.9,5.1,.1,0,0,0,10)});
   /* ---- the worm: a head that is all mouth, and rings behind it ---- */
   SN.head=loose(()=>{add('worm',C(1.25,1.05,1.3,10),0,-.3,0);add('wormD',C(1.36,1.36,.4,10),0,.35,0);add('maw',C(1.15,1.15,.1,10),0,.58,0,0,0,0,1,false);for(let i=0;i<5;i++)at(0,.5,0,0,i*PI*.4,0,()=>{add(i%2?'worm':'wormD',K(.72,2.1,4),0,.72,1.28,.62,PI/4,0,[1,1,.5]);add('maw',K(.5,1.6,4),0,.72,1.1,.62,PI/4,0,[1,1,.4],false)});for(let i=0;i<10;i++){const a=i*.628;add('bone',K(.14,.55,4),Math.cos(a)*.82,.82,Math.sin(a)*.82,0,0,0,1,false)}});
   for(let i=0;i<11;i++)SN.body.push(loose(()=>{const s=1.14-.055*i;add(i%2?'cream':'worm',C(s,s*.94,.72,10),0,0,0);if(i<10)add('wormD',C(s*1.05,s*1.05,.18,10),0,.3,0,0,0,0,1,false);else add('wormD',K(s*.9,1.6,8),0,-.9,0,PI)}));
   SN.mound=loose(()=>{add('sand',I(1.3,1),0,.05,0,0,0,0,[1,.62,1.25]);add('sandD',I(.85,1),.2,.02,-1.6,0,1,0,[1,.55,1.2]);add('sand',I(.55,1),-.15,0,-2.8,0,2,0,[1,.5,1.2]);for(const[a,b]of[[.8,.7],[-.7,.9],[.1,1.4]])add('sandD',I(.26,0),a,.42,b,a,b,0)})}
 
 function snLive({g,rr}){
+  /* sinkholes: sand going round and down */
+  SN.pitM=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{t:{value:0}},vertexShader:'varying vec2 v;void main(){v=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:'uniform float t;varying vec2 v;void main(){float r=length(v)/2.7,a=atan(v.y,v.x),s=sin(a*3.+9./(r+.22)+t*5.),q=sin(a*5.-7./(r+.3)-t*3.4);vec3 c=mix(vec3(.90,.66,.38),vec3(.99,.84,.56),smoothstep(-.35,.5,s));c=mix(c,c*vec3(.80,.70,.62),smoothstep(.2,.9,q)*.5);c=mix(vec3(.24,.12,.08),c,smoothstep(.10,.52,r));c*=1.+.12*smoothstep(.78,.92,r);gl_FragColor=vec4(c,1.-smoothstep(.86+.05*sin(a*7.+t),1.,r));}'});
+  SN.pits=SN_PITS.map(([x,z])=>{const m=new THREE.Mesh(new THREE.CircleGeometry(2.7,36).rotateX(-Math.PI/2),SN.pitM);m.position.set(x,.07,z);m.renderOrder=2;g.add(m);return m});
+  /* the ring that fills while you rub, and the circle you have to stay in */
+  const rg=(r0,r1,c,o)=>{const m=new THREE.Mesh(new THREE.RingGeometry(r0,r1,60).rotateX(-Math.PI/2),bwGlow(c,o));m.renderOrder=3;g.add(m);return m};SN.ringB=rg(2.02,2.3,0xffe9b0,.42);SN.ringF=rg(1.98,2.36,0xffc23c,1);
   const dv=new THREE.Mesh(new THREE.CylinderGeometry(2.1,.3,5.4,22,10,true).translate(0,2.7,0),new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms:{t:{value:0}},
     vertexShader:'uniform float t;varying vec2 v;void main(){vec3 p=position;float h=p.y/5.4;v=vec2(atan(p.z,p.x),h);p.xz+=vec2(sin(t*3.+h*4.),cos(t*2.6+h*4.))*.38*h;p.xz*=1.+.06*sin(v.x*3.+t*8.);gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}',
     fragmentShader:'uniform float t;varying vec2 v;void main(){float s=sin(v.x*2.+v.y*17.-t*13.),q=sin(v.x*3.-v.y*8.-t*9.);float a=.30+.34*smoothstep(-.1,.5,s)+.12*q;a*=smoothstep(0.,.08,v.y)*(1.-smoothstep(.72,1.,v.y));gl_FragColor=vec4(mix(vec3(.86,.64,.36),vec3(1.,.90,.68),smoothstep(-.2,.7,s)),a);}'}));dv.frustumCulled=false;dv.renderOrder=4;g.add(dv);SN.devil=dv;
@@ -131,14 +148,14 @@ function snLive({g,rr}){
 
 /* ---- the worm ---- */
 function snDo(k,...a){const w=SN.worm;w.t=0;
-  if(k==='h'){Object.assign(w,{st:1,n:0,off:0,u:bwGet(a[0]),x:a[1],z:a[2]});if(brNear(w.x,w.z))sfx('rumble')}
+  if(k==='h'){Object.assign(w,{st:1,n:0,off:0,u:bwGet(a[0]),x:a[1],z:a[2]});if(brNear(w.x,w.z))sfx('rumble');if(w.u===P&&P.alive){popNum(P.x,3,P.z,'run to stone!','say','#ffd27a');shake=Math.max(shake,.1)}}
   if(k==='n'){w.st=0;w.gap=rnd(4,6)}
   if(k==='m'){Object.assign(w,{st:2,x:a[0],z:a[1],a:a[2]});brTele(w.x,w.z,0,Math.PI*2,2.7,.95,0xff5a3c);if(brNear(w.x,w.z)){sfx('rumble');shake=Math.max(shake,.12)}}}
 function snTell(...a){snDo(...a);bwSay(...a)}
 function snWorm(dt){
   const w=SN.worm,boss=bwBoss()&&bwLive();w.t+=dt;BR_MAP.danger=w.st===2?[{x:w.x,z:w.z,r:2.7}]:null;
   if(w.st===0&&boss&&w.t>w.gap){const c=bwAll().filter(u=>!u.hop&&snSand(u.x,u.z)&&(u.net||Math.hypot(u.vx,u.vz)>2));if(!c.length)w.t=w.gap-.5;
-    else{const u=c[Math.random()*c.length|0];let x=u.x,z=u.z,b=Math.random()*6.283;for(let i=0;i<8;i++,b+=.785){x=u.x+Math.sin(b)*8.5;z=u.z+Math.cos(b)*8.5;if(snSand(x,z))break}snTell('h',bwId(u),+clamp(x,-37,37).toFixed(1),+clamp(z,-37,37).toFixed(1))}}
+    else{const me=c.filter(u=>u===P||u.isPeer),u=me.length&&Math.random()<.5?me[Math.random()*me.length|0]:c[Math.random()*c.length|0];let x=u.x,z=u.z,b=Math.random()*6.283;for(let i=0;i<8;i++,b+=.785){x=u.x+Math.sin(b)*8.5;z=u.z+Math.cos(b)*8.5;if(snSand(x,z))break}snTell('h',bwId(u),+clamp(x,-37,37).toFixed(1),+clamp(z,-37,37).toFixed(1))}}
   if(w.st===1){const on=u=>u&&(u===P?P.alive:u.state!=='dead')&&!u.hop&&snSand(u.x,u.z);let u=w.u;
     if(on(u))w.off=0;else if(boss&&(w.off=(w.off||0)+dt)>.6){/* you got away onto stone: it turns to whoever else is walking about, or goes back to sleep */
       let q=null,bd=15;for(const o of bwAll()){const d=Math.hypot(o.x-w.x,o.z-w.z);if(d<bd&&on(o)){q=o;bd=d}}w.off=0;if(q&&w.n<3){const n=w.n+1;snTell('h',bwId(q),+w.x.toFixed(1),+w.z.toFixed(1));w.n=n;u=q}else{snTell('n');u=null}}
@@ -151,10 +168,35 @@ function snWorm(dt){
   const m=SN.mound,run=w.st===1||w.st===2;m.visible=run;if(run){const j=w.st===2?Math.min(1,w.t/.95):0;m.position.set(w.x+Math.sin(G.time*40)*.05*(1+j*2),-.1+.08*Math.sin(G.time*13),w.z);m.rotation.set(0,w.a,0);m.scale.setScalar(w.st===1?Math.min(1,w.t*3):1+.35*j)}
   const up=w.st===3,k=w.t/1.9*1.95,put=(o,s)=>{o.visible=up&&s>-.04&&s<1.04;if(!o.visible)return;const D=6.2,H=5.6,x=s*D-.6,y=H*4*s*(1-s)*(.62+.38*(1-s))-1,dy=(s2=>H*4*s2*(1-s2)*(.62+.38*(1-s2))-1)(s+.02)-y,t=Math.atan2(.02*D,dy);o.position.set(w.x+Math.sin(w.a)*x,y,w.z+Math.cos(w.a)*x);o.rotation.set(t,w.a,0,'YXZ')};
   put(SN.head,k);SN.body.forEach((o,i)=>put(o,k-.075*(i+1)))}
+/* ---- the lamp: one of four places. Whoever stays in its circle for a second and a half has rubbed it ---- */
+function snFree(id,at){const L=SN.lamp,u=bwGet(id);if(L.t>=0||L.wait>0||at!==L.at)return;Object.assign(L,{t:0,u,rub:0,hit:false,paid:false});const[x,z]=SN_LAMPS[at];if(brNear(x,z)){sfx('magic');sfx('rumble');bwBurst(x,1.4,z,12,.6,0x8fe0ea,2.4,3,1)}brTele(x,z,0,Math.PI*2,SN_BLOW,.95,0x49c6d6)}
+function snLamp(dt){
+  const L=SN.lamp,[x,z]=SN_LAMPS[L.at],near=brNear(x,z),t=G.time;let who=null;
+  if(L.wait>0){L.wait-=dt;if(L.wait<=0&&near){ringFx(x,z,0xffd66b,.5,2.6,.5,.9);sfx('spark')}}
+  else if(L.t<0){/* each phone counts for the heroes it moves */
+    if(bwLive())for(const u of bwAll())if(!u.hop&&!bwBusy(u)&&Math.hypot(u.x-x,u.z-z)<2.1&&(!who||u===L.who))who=u;
+    if(who){if(who!==L.who){L.who=who;L.rub=0}L.rub+=dt;if(near&&Math.random()<dt*16)trail(x+rnd(-.5,.5),rnd(1,1.9),z+rnd(-.5,.5),'gold',.6,1.5);if(L.rub>SN_RUB&&!who.net){const at=L.at,id=bwId(who);snFree(id,at);bwSay('l',id,at)}else if(L.rub>SN_RUB+1.2)L.rub=0}
+    else L.rub=Math.max(0,L.rub-dt*2.4)}
+  else{L.t+=dt;const u=L.u,o=u===P?BR.me:u;
+    if(L.t>.95&&!L.hit){L.hit=true;if(near){sfx('nova');sfx('slam');shake=Math.max(shake,.24);ringFx(x,z,0x8ff0f5,1,SN_BLOW,.45,1);ringFx(x,z,0xffe2a0,.6,SN_BLOW*.75,.6,.8);bwBurst(x,.5,z,18,.7,0xf3dcae,8,1.6,.9)}
+      for(const e of bwAll()){if(e===u||e.hop||Math.hypot(e.x-x,e.z-z)>SN_BLOW||u&&brMate(o,e===P?BR.me:e))continue;if(bwHit(e,20,x,z,0,o)&&(e===P?P.alive:e.state!=='dead'))bwToss(e,Math.atan2(e.x-x,e.z-z),6,3,.7)}}
+    if(L.t>1.25&&!L.paid){L.paid=true;if(near)sfx('chest');if(bwBoss())for(let i=0;i<3;i++){const a=.8+i*2.1,k=brBag();brDrop(k,brRoll(k,1,.3),x+Math.cos(a)*2.6,z+Math.sin(a)*2.6,true)}}
+    if(L.t>3.1){Object.assign(L,{t:-1,u:null,who:null,at:(L.at+1)%4,wait:14})}}
+  /* how it looks */
+  const m=SN.lampM,G0=SN.genie,on=!(L.wait>0),k=clamp(L.rub/SN_RUB),q=SN_LAMPS[L.at],lit=L.t>=0;m.visible=on&&!(lit&&L.t>2.75);m.position.set(q[0],0,q[1]);m.rotation.set(0,Math.PI*-.2+(k>0?.05*Math.sin(t*46)*k:0),k>0?.05*Math.sin(t*39)*k:0);
+  SN.ringB.visible=on&&!lit;SN.ringF.visible=SN.ringB.visible&&k>.01;SN.ringB.position.set(q[0],.09,q[1]);SN.ringF.position.set(q[0],.1,q[1]);SN.ringF.geometry.setDrawRange(0,Math.floor(k*60)*6);
+  G0.visible=lit&&L.t<3.05;if(G0.visible){const g=L.t,up=g<.5?1-Math.pow(1-g/.5,3)*1:g>2.6?Math.max(.02,1-(g-2.6)/.4):1,pop=1+.16*Math.sin(clamp(g/.7)*Math.PI),punch=g>.8&&g<1.2?Math.sin((g-.8)/.4*Math.PI):0;G0.scale.set(up*(pop+punch*.16),up*(pop-punch*.12),up*(pop+punch*.16));G0.position.set(q[0],1.25+.14*Math.sin(t*3)-punch*.3,q[1]);G0.rotation.set(punch*.22,Math.PI/4+(1-up)*5,.05*Math.sin(t*2.3),'YXZ');if(near&&Math.random()<dt*22)bwPuff(q[0]+rnd(-.6,.6),rnd(1.4,2.6),q[1]+rnd(-.6,.6),rnd(.25,.5),0x9fe6ee,rnd(-1,1),1.2,rnd(-1,1),.7)}}
+/* ---- a sinkhole: round and down, then out of the next one ---- */
+function snSink(u,i,net){
+  const[ax,az]=SN_PITS[i],[bx,bz]=SN_PITS[(i+1)%3],[x,z]=BR_MAP.pads[i+4].to[0],x0=u.x,z0=u.z,yaw=u.face;let over=false;if(brNear(ax,az))sfx('gulp');
+  brJump(u,{x,z,len:1.55,h:3,net,rest:1.2,dust:0xf3dcae,s:k=>k<.5?0:(k-.5)*2,y:k=>{if(k<.42)return-3.6*(k/.42)*(k/.42);if(k<.5)return-3.6;const q=(k-.5)*2;return-3.6*(1-q)*(1-q)+4*2.6*q*(1-q)},
+    fly(u,k){const h=u.hop;if(k<.46){const q=Math.min(1,k*4);h.x0=x0+(ax-x0)*q;h.z0=z0+(az-z0)*q;if(brNear(ax,az)&&Math.random()<.4){const a=k*30;bwPuff(ax+Math.cos(a)*1.7,.2,az+Math.sin(a)*1.7,rnd(.25,.45),0xf3d3a0,-Math.cos(a)*2,.8,-Math.sin(a)*2,.5)}}
+      if(k>=.46&&!over){over=true;h.x0=bx;h.z0=bz;if(!net){u.x=bx;u.z=bz}if(u===P){camT.set(bx,0,bz);BR.look.x=BR.look.z=0;$('flash').animate([{opacity:.5},{opacity:0}],{duration:360})}if(brNear(bx,bz)){sfx('whump');bwBurst(bx,.3,bz,14,.6,0xf3d3a0,3.4,4.4,.9)}}
+      u.pose=Object.assign(u.pose||{},{x:u.x,y:1.05+u.hopY,z:u.z,pitch:0,yaw:yaw+(k<.5?k*25.13:0),s:1,arms:k<.5?-2.8:-1.2})}})}
 /* ---- the whirlwind: the same slow loop all day ---- */
 const snDevil=t=>{const a=t*.2,r=16+3.2*Math.sin(t*.31);return[Math.cos(a)*r,Math.sin(a)*r]};
 function snTick(dt){
-  const t=bwClock(SN,dt);brPads();brJumps(dt);snWorm(dt);
+  const t=bwClock(SN,dt);brPads();brJumps(dt);snWorm(dt);snLamp(dt);SN.pitM.uniforms.t.value=t;for(let i=4;i<7;i++){const p=BR_MAP.pads[i];if(p.cd>0)p.cd-=dt}
   const[dx,dz]=snDevil(t);if(bwLive())for(const u of bwAll())if(!u.net&&!u.hop&&G.time>(u.hopT||0)+1.2&&Math.hypot(u.x-dx,u.z-dz)<1.6&&!bwRolls(u)&&!bwBusy(u)){if(bwToss(u,Math.random()*6.283,9.5,5.5,1.15)&&brNear(u.x,u.z)){sfx('nova');ringFx(dx,dz,0xffe2a8,.6,3,.4,.8)}}
   SN.devil.position.set(dx,.05,dz);SN.devil.material.uniforms.t.value=t;if(brNear(dx,dz)&&Math.random()<dt*9)trail(dx+rnd(-1,1),.2,dz+rnd(-1,1),'gold',.4,1);
   SN.gem.rotation.y=t*.8;SN.gem.position.y=1.95+.14*Math.sin(t*1.7);SN.astro.rotation.y=t*.5;SN.astro.rotation.x=.25*Math.sin(t*.6);
@@ -162,7 +204,13 @@ function snTick(dt){
     else{if(p.cd>0)p.cd-=dt;else r.k=Math.min(1,r.k+dt*3);r.m.scale.setScalar(Math.max(.01,r.k));r.m.position.set(r.x,.62+.1*Math.sin(t*2+i),r.z);r.m.rotation.set(.04*Math.sin(t*2.3+i),r.a,.05*Math.sin(t*1.9+i))}}
   const[fg,l]=SN.dust,p=fg.attributes.position;for(let i=0;i<l.length;i++){const q=l[i];p.setXYZ(i,camT.x+((q[0]+t*2.6-camT.x)%40+60)%40-20,q[1]+.4*Math.sin(t+q[3]),camT.z+((q[2]+t*.7+Math.sin(t*.8+q[3])-camT.z)%40+60)%40-20)}p.needsUpdate=true}
 BR_MAPS.sands={id:'sands',name:'the sleeping sands',at:'walk softly',ground:true,build:snBuild,tick:snTick,garden:{x:24,z:24},pests:['scarab','cactus','mummy'],lists:null,g:null,mask:null,water:null,danger:null,
-  pads:SN_DOCKS.map(([x,z],i)=>{const o=SN_DOCKS[i^1],a=Math.atan2(x-o[0],z-o[1]);return{x,z,r:1.25,to:[[o[0]+Math.sin(a)*3.4,o[1]+Math.cos(a)*3.4]],at:0,cd:0}}),
-  throw(u,i,k,net){const p=BR_MAP.pads[i],[x,z]=p.to[0],r=SN.rugs[i],len=Math.hypot(x-p.x,z-p.z)/14;p.cd=len+3;Object.assign(r,{t:0,u,len:len+.25});brJump(u,{x,z,len,h:1.5,wait:.18,glide:true,net,rest:1});if(brNear(p.x,p.z)){sfx('nova');ringFx(p.x,p.z,i>1?0x6fe0d2:0xff9fb0,.5,2.6,.45,.9)}},
-  reset(){bwReset();SN.t=0;Object.assign(SN.worm,{st:0,t:0,gap:7,u:null});for(const r of SN.rugs){r.t=-1;r.k=1}},
-  hear(m){if(bwHear(SN,m))return;const[k,...a]=m;if(k==='h'||k==='n'||k==='m')snDo(k,...a)}};
+  pads:[...SN_DOCKS.map(([x,z],i)=>{const o=SN_DOCKS[i^1],a=Math.atan2(x-o[0],z-o[1]);return{x,z,r:1.25,to:[[o[0]+Math.sin(a)*3.4,o[1]+Math.cos(a)*3.4]],at:0,cd:0}}),
+    ...SN_PITS.map(([x,z],i)=>{const[a,b]=SN_PITS[(i+1)%3],L=Math.hypot(a,b);return{x,z,r:1.5,to:[[a-a/L*3.6,b-b/L*3.6]],at:0,cd:0}})],
+  toys(){return SN.signs||(SN.signs=[...BR_MAP.pads.map((p,i)=>({x:p.x,z:p.z,y:i<4?2.5:1.5,name:i<4?'flying carpet':'sinkhole',get on(){return!(p.cd>0)}})),...SN_LAMPS.map(([x,z],i)=>({x,z,y:2.9,name:'magic lamp: stay to rub it',get on(){const L=SN.lamp;return L.at===i&&!(L.wait>0)&&L.t<0}}))])},
+  /* the lamp on the little map */
+  mark(c){const L=SN.lamp;if(L.wait>0||L.t>=0)return;const[x,z]=SN_LAMPS[L.at],r=3+.5*Math.sin(G.time*5);c.fillStyle='#ffd66b';c.strokeStyle='#1c1315';c.lineWidth=1;c.beginPath();c.moveTo(x-r,z-r);c.lineTo(x+r,z-r);c.lineTo(x+r,z+r);c.lineTo(x-r,z+r);c.closePath();c.fill();c.stroke()},
+  /* a rival with nobody after it goes for the lamp when it is close, and stays until it is done */
+  short(u,x,z){const L=SN.lamp;if(u.foe||u.hop||L.wait>0||L.t>=0||L.who&&L.who!==u&&L.rub>.2)return null;const[a,b]=SN_LAMPS[L.at],d=Math.hypot(a-u.x,b-u.z);return d<15&&(d<1.6||brWalk(u.x,u.z,a,b,.5))?{x:a+Math.sin(bwId(u).length)*.6,z:b+.9}:null},
+  throw(u,i,k,net){const p=BR_MAP.pads[i];if(i>3){p.cd=1.4;snSink(u,i-4,net);return}const[x,z]=p.to[0],r=SN.rugs[i],len=Math.hypot(x-p.x,z-p.z)/14;p.cd=len+3;Object.assign(r,{t:0,u,len:len+.25});brJump(u,{x,z,len,h:1.5,wait:.18,glide:true,net,rest:1});if(brNear(p.x,p.z)){sfx('nova');ringFx(p.x,p.z,i>1?0x6fe0d2:0xff9fb0,.5,2.6,.45,.9)}},
+  reset(){bwReset();SN.t=0;SN.signs=null;Object.assign(SN.lamp,{at:0,rub:0,who:null,wait:6,t:-1,u:null});Object.assign(SN.worm,{st:0,t:0,gap:7,u:null});for(const r of SN.rugs){r.t=-1;r.k=1}},
+  hear(m){if(bwHear(SN,m))return;const[k,...a]=m;if(k==='h'||k==='n'||k==='m')snDo(k,...a);if(k==='l')snFree(a[0],a[1])}};

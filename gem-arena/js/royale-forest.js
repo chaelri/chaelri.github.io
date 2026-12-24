@@ -60,6 +60,7 @@ const fwDeep=(x,z)=>fwAt(FW.deep,x,z);
 function fwPush(o){const d=fwDeep(o.x,o.z);if(d>=.3)return false;const e=.3,gx=fwDeep(o.x+e,o.z)-fwDeep(o.x-e,o.z),gz=fwDeep(o.x,o.z+e)-fwDeep(o.x,o.z-e),L=Math.hypot(gx,gz);if(L<1e-4){o.x+=.2;return true}o.x+=gx/L*(.3-d);o.z+=gz/L*(.3-d);return true}
 /* shallow water: a little slower, and it shows where you walk */
 function brWade(u){
+  if(u.snow>0)return .62; /* under a pile of snow (js/royale-toys.js) */
   if(BR_MAP.id!=='forest'||fwAt(FW.shal,u.x,u.z)>-.1)return 1;
   const m=Math.hypot(u.x-(u.wdX??u.x),u.z-(u.wdZ??u.z));if(m>.9||u.wdX===undefined){u.wdX=u.x;u.wdZ=u.z;if(m>.9&&m<4&&BR.on&&Math.hypot(u.x-P.x,u.z-P.z)<16){const r=ringFx(u.x,u.z,0xffffff,.25,1.15,.6,.5);r.position.y=.08}}return .8}
 

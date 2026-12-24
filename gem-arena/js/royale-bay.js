@@ -2,9 +2,11 @@
 /* ================= royale: the frozen bay =================
    A harbour that froze over one winter morning. The shape to remember is a circle: the lake, a road round it, and every building's door facing it.
    Four packed-snow causeways run straight over the ice to the lighthouse in the middle. What you play with here: the ice itself (your feet keep going),
-   snowballs taller than you (walk into one and it rolls off that way), and the lighthouse beam, which gives away anybody it touches, bushes included. */
-const BY={t:0,beam:0,balls:[],beamM:null,steam:null,smoke:null,snow:null};
+   snowballs taller than you (walk into one and it rolls off that way, and whoever it hits is snowed under), three toboggans that go wherever you lean and
+   plough through people, and the lighthouse beam, which gives away anybody it touches, bushes included. */
+const BY={t:0,beam:0,balls:[],sleds:[],beamM:null,steam:null,smoke:null,snow:null};
 const BY_BALLS=[[-5.4,-25.5],[8.6,-29.4],[20.2,5.6],[6.6,28.8],[-6.6,22],[-21.6,5.4],[9.2,-9.4],[-9.2,9.4]];
+const BY_SLEDS=[[-6.4,27.4,2.5],[29,8.6,-2.2],[-7.4,-21.6,.5]]; /* x, z, the way it points */
 const byIce=(x,z)=>{const r=Math.hypot(x,z);return r>6.7&&r<15&&Math.min(Math.abs(x),Math.abs(z))>2.5};
 const BY_ROOMS=[
   {id:'light',name:'the lighthouse',x:0,z:0,hw:4.8,hd:4.8,round:true,tint:[1.16,1.05,.88],loot:[[-2.7,-1.6],[2.7,1.6],[1.6,-2.7]],guard:['walrus',-1.8,2,'fire']},
@@ -35,10 +37,10 @@ const BY_LAND=`
     c=mix(c,ic,smoothstep(.10,.0,lk));c*=1.-.24*smoothstep(.55,.12,lk)*smoothstep(-.02,.10,lk);}`;
 
 function byBuild(){
-  BY.balls=BY_BALLS.map(([x,z])=>({hx:x,hz:z,x,z,g:null,on:false,t:0,wait:0,s:1}));
+  BY.balls=BY_BALLS.map(([x,z])=>({hx:x,hz:z,x,z,g:null,on:false,t:0,wait:0,s:1}));BY.sleds=BY_SLEDS.map(([x,z,a])=>({hx:x,hz:z,ha:a,x,z,a,g:null,u:null,t:0,wait:0,s:1,lean:0}));
   brWorld({id:'bay',seed:313,rooms:BY_ROOMS,bush:BY_BUSH,paths:BY_PATHS,land:BY_LAND,soil:[0xf4f8fd,0xdde7f3,0xffffff],hill:[0x5d8fae,0xd6e2ee,0x86a6c2],shelf:3,ink:0x3a4358,lamp:[1,.7,.34],pic:'rgba(150,170,200,.62)',
     leaf:[['#a9dccb','#93cfc0','#c4e8da'],'#1f6a68'],pine:[[0x5f9a92,0x24545c,0xe6eef6],[0x528a88,0x1f4a55,0xf1f5fa]],clear:(x,z)=>x<-R_BY&&z>-24&&z<20||z<-R_BY&&x>-24&&x<16,
-    draw:(c,a,s)=>{c.save();c.beginPath();c.arc(a(0),a(0),15.2*s,0,7);c.arc(a(0),a(0),6.5*s,0,7,true);c.fillStyle='#8fd3ea';c.fill();c.restore();c.fillStyle='#d8e4f2';c.fillRect(a(-15.4),a(-2.3),30.8*s,4.6*s);c.fillRect(a(-2.3),a(-15.4),4.6*s,30.8*s)},
+    draw:(c,a,s)=>{c.save();c.beginPath();c.arc(a(0),a(0),15.2*s,0,7);c.arc(a(0),a(0),6.5*s,0,7,true);c.fillStyle='#8fd3ea';c.fill();c.restore();c.fillStyle='#d8e4f2';c.fillRect(a(-15.4),a(-2.3),30.8*s,4.6*s);c.fillRect(a(-2.3),a(-15.4),4.6*s,30.8*s);c.fillStyle='#e0574f';for(const[x,z]of BY_SLEDS){c.beginPath();c.arc(a(x),a(z),1.5*s,0,7);c.fill()}},
     mats:{snow:['#f1f5fb','#9cb2d2'],snowD:['#d5e1f0','#7d95ba'],ice:['#b4e6f3','#4a98bf'],iceD:['#86cbe4','#33749f'],wood:['#a97c5c','#59392b'],woodL:['#d0a57c','#80593d'],red:['#d85f54','#7a2830'],redD:['#b84a48','#5f1f2b'],white:['#f4ede0','#aaa2ae'],
       stone:['#aab5c6','#55617b'],rock:['#8896b0','#3c4966'],rockD:['#6d7c98','#2d3852'],dark:['#565a70','#262a3a'],gold:['#fbd36f','#b9801e'],lit:['#ffc06a','#d8812e'],slab:['#f2a552','#a85a20'],mouth:['#2b2a3c','#141522'],arrow:['#ffe9a8','#e0b050'],teal:['#62c8bf','#22747d'],navy:['#4d6796','#22304f'],
       fish:['#ff9d7c','#b5483f'],fur:['#c9a184','#6e4a3c'],pine:['#4f8f84','#1c4a50'],pineD:['#3f7a75','#173f48'],rope:['#d9c29a','#8a6c4a'],ember:['#ff8a4a','#c8401e'],cloth:['#e8d9bd','#9c8468'],trim:['#c8d2e0','#6a7893']},
@@ -121,14 +123,15 @@ function byThings(T){
   /* ---- west: the hot spring, where a heal gem grows back. East: the drying racks ---- */
   for(let i=0;i<11;i++){const a=i*.571,x=-29+Math.cos(a)*4.1,z=-8.6+Math.sin(a)*4.1;if(i===2||i===3)continue;add(i%2?'rock':'rockD',I(.8+.2*(i%3),0),x,.25,z,i,i*2,0,[1,.85,1]);cap(x,.78+.12*(i%3),z,.62,.34);wall(x,z,1.3,1.3,{round:.72})}
   add('teal',C(3.7,3.7,.06,24),-29,.05,-8.6,0,0,0,1,false);add('ice',C(2.9,2.9,.06,24),-29,.065,-8.6,0,0,0,1,false);add('snow',C(1.1,1,.18,9),-29,.1,-8.6);lampAt(-29,-8.6,[.4,.95,.9],7,.5);
-  for(const[x,z,a]of[[29.6,-8,.1],[29.4,9.6,-.15]]){at(x,0,z,0,a,0,()=>{for(const q of[-1,1])for(const s of[-1,1])add('wood',C(.13,.1,3,5),q*2,1.4,s*.5,-s*.34);add('wood',C(.1,.1,4.8,5),0,2.72,0,0,0,PI/2);for(let i=0;i<5;i++){add('rope',B(.04,.5,.04),(i-2)*.85,2.45,0,0,0,0,1,false);fishy((i-2)*.85,1.8,0,.95,.2*i,PI/2,0,i%2?'fish':'teal')}cap(-1.2,2.86,0,.4,.3);cap(.9,2.86,0,.5,.3)});wall(x,z,4.6,1.2)}
+  for(const[x,z,a]of[[29.6,-8,.1]]){at(x,0,z,0,a,0,()=>{for(const q of[-1,1])for(const s of[-1,1])add('wood',C(.13,.1,3,5),q*2,1.4,s*.5,-s*.34);add('wood',C(.1,.1,4.8,5),0,2.72,0,0,0,PI/2);for(let i=0;i<5;i++){add('rope',B(.04,.5,.04),(i-2)*.85,2.45,0,0,0,0,1,false);fishy((i-2)*.85,1.8,0,.95,.2*i,PI/2,0,i%2?'fish':'teal')}cap(-1.2,2.86,0,.4,.3);cap(.9,2.86,0,.5,.3)});wall(x,z,4.6,1.2)}
 
   /* ---- between the places ---- */
   for(const[x,z,s]of[[-10.4,-28.6,1.15],[13.4,-31.8,1.1],[31.8,-3.6,.9],[29.8,32,1],[-16,32.4,1.1],[-31.6,8.2,1.05],[-30.8,-15.6,1],[12.2,19.6,.95]])tree(x,z,s);
   for(const[x,z,s]of[[-17.6,-29.6,1],[-19,-3.8,.85],[8,-19.6,.85],[19.6,-6.2,.95],[7.4,33,.9],[-19.4,15,.8]])shard(x,z,s);
   for(const[x,z,r]of[[28.6,-32.4,1.1],[19,31.6,1],[-31.6,32,1]])boulder(x,z,r,'snow');
-  /* the sled nobody came back for */
-  at(-4.8,0,29.6,0,.5,0,()=>{add('woodL',B(1.5,.16,3),0,.55,0);for(const q of[-1,1]){add('red',B(.12,.14,3.4),q*.6,.12,.1);for(const s of[-1,1])add('wood',B(.1,.4,.1),q*.6,.34,s)}add('cloth',B(1.2,.6,1.4),0,.92,-.5);add('rope',B(1.26,.1,.14),0,1.2,-.5,0,0,0,1,false);cap(0,1.24,-.6,.5,.3)});wall(-4.8,29.6,2.2,3);
+  /* the toboggans: curled wood, red runners, a rope to hold */
+  for(const q of BY.sleds){q.g=loose(()=>{for(let i=0;i<4;i++)add(i%2?'wood':'woodL',B(.36,.14,2.7),(i-1.5)*.38,.42,-.1);for(let i=0;i<4;i++){add(i%2?'wood':'woodL',B(.36,.14,.7),(i-1.5)*.38,.6,1.46,-.62);add(i%2?'wood':'woodL',B(.36,.14,.5),(i-1.5)*.38,.98,1.7,-1.45)}
+      for(const x of[-1,1]){add('red',B(.14,.16,3),x*.66,.13,-.05);add('red',B(.14,.16,.9),x*.66,.34,1.72,-.6);for(const z of[-.9,.6])add('dark',B(.1,.3,.1),x*.66,.28,z,0,0,0,1,false)}add('red',B(1.5,.1,.3),0,.52,-.9,0,0,0,1,false);add('red',B(1.5,.1,.3),0,.52,.5,0,0,0,1,false);ring('rope',.62,.05,0,.86,1.2,-.9,0,0,10,PI)});q.g.position.set(q.x,0,q.z);q.g.rotation.y=q.a}
 
   /* ---- the edge: ice cliffs behind with a ship stuck in them, a low rim of floes in front ---- */
   const R=R_BY;far(()=>{for(const ax of[true,false])for(let t=-R-1,i=0;t<R+2;t+=3.1,i++){const x=ax?t:-R-1,z=ax?-R-1:t,h=2.6+1.7*Math.abs(Math.sin(i*1.7)),hull=ax&&Math.abs(x+4)<7;if(hull&&h>2.4)add('iceD',I(1.6,0),x,.5,z,i,i,0);else{add(i%2?'ice':'iceD',I(1.9,0),x,h*.4,z,i*.3,i*1.4,.2,[.95,h*.5,.95]);add(i%3?'iceD':'rock',I(2.2,0),x-(ax?1.2:2.2),h*.6,z-(ax?2.2:1.2),i,i,0,[1,h*.46,1]);if(i%2)add('snow',I(1.8,1),x-(ax?0:1),h*1.12,z-(ax?1:0),0,i,0,[1.1,.36,1.1])}}
@@ -160,18 +163,40 @@ function byBalls(dt){
     else if(!b.on){if(bwLive())for(const u of bwAll()){if(u.net||u.hop)continue;const dx=b.x-u.x,dz=b.z-u.z,d=Math.hypot(dx,dz);if(d>1.75)continue;const v=u===P&&P.roll>0?[P.rdx*9,P.rdz*9]:[u.vx,u.vz],sp=Math.hypot(...v);if(sp<1.4||(v[0]*dx+v[1]*dz)/sp/(d||1)<.3)continue;
         const a=Math.atan2(v[0]/sp+dx/(d||1)*.5,v[1]/sp+dz/(d||1)*.5);byRoll(i,b.x,b.z,a,u);bwSay('b',i,b.x,b.z,a,bwId(u));break}}
     else{b.t+=dt;const sp=Math.min(15,5+b.t*22),st=sp*dt;b.x+=Math.sin(b.a)*st;b.z+=Math.cos(b.a)*st;b.s=Math.min(1.3,1+b.t*.25);const R=1.12*b.s,near=brNear(b.x,b.z);
-      b.spin=(b.spin||0)+st/R;b.g.rotation.set(b.spin,b.a,0,'YXZ');if(near&&Math.random()<dt*26)trail(b.x+rnd(-.6,.6),.2,b.z+rnd(-.6,.6),'gem',.4,1.1);
-      for(const u of bwAll()){if(b.hit.has(u)||u.hop||Math.hypot(u.x-b.x,u.z-b.z)>R+.55)continue;b.hit.add(u);const own=b.own,o=own===P?BR.me:own;if(own&&brMate(o,u===P?BR.me:u)||own===P&&u.ally||u===P&&own&&own.ally)continue;if(bwHit(u,28,b.x-Math.sin(b.a),b.z-Math.cos(b.a),14,o)&&brNear(u.x,u.z)){sfx('slam');if(u===P||own===P)shake=Math.max(shake,.16)}}
-      if(b.t>1.9||brInWall(b.x+Math.sin(b.a)*.7,b.z+Math.cos(b.a)*.7,.25)){b.on=false;if(near){sfx('shatter');brGlow(b.x,b.z,0xcfe6ff,4,.4,.6);for(let k=0;k<12;k++){const a=k/12*6.283;iceShard(b.x,.9,b.z,['#ffffff','#9cb8dc'],rnd(1,1.7),Math.cos(a)*rnd(2,5),rnd(2.4,5),Math.sin(a)*rnd(2,5),.7)}}b.x=b.hx;b.z=b.hz;b.wait=9;b.s=0;b.g.rotation.set(0,i,0)}}
+      b.spin=(b.spin||0)+st/R;b.g.rotation.set(b.spin,b.a,0,'YXZ');if(near&&Math.random()<dt*22)bwPuff(b.x-Math.sin(b.a)*.8+rnd(-.5,.5),.25,b.z-Math.cos(b.a)*.8+rnd(-.5,.5),rnd(.28,.5),0xf4f9ff,0,.9,0,.6);
+      for(const u of bwAll()){if(b.hit.has(u)||u.hop||Math.hypot(u.x-b.x,u.z-b.z)>R+.55)continue;b.hit.add(u);const own=b.own,o=own===P?BR.me:own;if(own&&brMate(o,u===P?BR.me:u)||own===P&&u.ally||u===P&&own&&own.ally)continue;if(bwHit(u,28,b.x-Math.sin(b.a),b.z-Math.cos(b.a),14,o)){bwSnowed(u);if(brNear(u.x,u.z)){sfx('slam');if(u===P||own===P)shake=Math.max(shake,.16)}}}
+      if(b.t>1.9||brInWall(b.x+Math.sin(b.a)*.7,b.z+Math.cos(b.a)*.7,.25)){b.on=false;if(near){sfx('shatter');brGlow(b.x,b.z,0xcfe6ff,4,.4,.6);for(let k=0;k<12;k++){const a=k/12*6.283;iceShard(b.x,.9,b.z,['#ffffff','#9cb8dc'],rnd(1,1.7),Math.cos(a)*rnd(2,5),rnd(2.4,5),Math.sin(a)*rnd(2,5),.7)}bwBurst(b.x,.8,b.z,10,.62,0xf4f9ff,4,2,.8)}b.x=b.hx;b.z=b.hz;b.wait=9;b.s=0;b.g.rotation.set(0,i,0)}}
     b.g.visible=b.s>.02;b.g.scale.setScalar(Math.max(.01,b.s));b.g.position.set(b.x,1.05*b.s,b.z)}
   BR_MAP.danger=BY.balls.filter(b=>b.on).map(b=>({x:b.x+Math.sin(b.a)*3,z:b.z+Math.cos(b.a)*3,r:2.4}))}
+/* ---- a toboggan: step on and it goes. You lean, it turns; it stops at a wall, when you roll off, or after two and a half seconds ---- */
+const BY_RIDE=2.6;
+function bySled(i,u,a){const s=BY.sleds[i];if(!s||s.u||!u)return;Object.assign(s,{u,t:0,a,v:5,x:u.x,z:u.z,s:1,wait:0,hit:new Set([u])});u.ride=s;u.hopY=.5;if(brNear(u.x,u.z)){sfx('hop');sfx('roll');bwBurst(u.x,.3,u.z,7,.4,0xf4f9ff,3,1.4,.6)}}
+function byOff(i,say){const s=BY.sleds[i],u=s.u;if(!u)return;if(say)bwSay('q',i);u.ride=null;u.hopY=0;u.hopT=G.time+1;s.u=null;s.wait=9;if(brNear(s.x,s.z)){sfx('whump');bwBurst(s.x,.5,s.z,12,.6,0xf4f9ff,4.4,2.4,.8)}}
+function bySleds(dt){
+  for(const[i,s]of BY.sleds.entries()){let y=0,tilt=0;
+    if(s.wait>0){s.wait-=dt;s.s=s.wait>.5?Math.max(0,s.s-dt*3.5):1-s.wait/.5;if(s.s<=0||s.wait<=.5){s.x=s.hx;s.z=s.hz;s.a=s.ha;s.lean=0}if(s.wait<=0)s.s=1}
+    else if(!s.u){if(bwLive())for(const u of bwAll()){if(u.net||u.hop||u.ride||u.pose||G.time<(u.hopT||0)||bwBusy(u)||Math.hypot(u.x-s.x,u.z-s.z)>1.25)continue;const a=Math.hypot(u.vx,u.vz)>1.5?Math.atan2(u.vx,u.vz):s.ha,b=toyClear(u.x,u.z,a,4)?a:s.ha;bySled(i,u,b);bwSay('r',i,bwId(u),+b.toFixed(2));break}}
+    else{const u=s.u,up=u===P?P.alive:u.state!=='dead';s.t+=dt;s.v=Math.min(16,s.v+dt*22);
+      if(!up||u.ride!==s||BR.over)byOff(i,!u.net);
+      else if(!u.net){
+        /* where the rider wants to go: your stick, or the one a rival is after. Rivals look ahead for walls */
+        let w=s.a;if(u===P){if(Math.hypot(P.wx||0,P.wz||0)>.2)w=Math.atan2(P.wx,P.wz)}else{const f=u.foe&&u.foe.cls||u.foe&&u.foe.isMe?u.foe:null;if(f)w=Math.atan2(f.x-u.x,f.z-u.z);for(const o of[0,.45,-.45,.9,-.9,1.4,-1.4])if(toyClear(u.x,u.z,w+o,5)){w+=o;break}}
+        const d=toyTurn(s.a,w),st=clamp(d,-3*dt,3*dt);s.a+=st;s.lean+=(clamp(d,-1,1)*.3-s.lean)*Math.min(1,dt*7);u.vx=Math.sin(s.a)*s.v;u.vz=Math.cos(s.a)*s.v;u.kx=u.kz=0;if(u!==P)u.rollT=0;
+        const X=u.x+Math.sin(s.a)*1.1,Z=u.z+Math.cos(s.a)*1.1,wall=s.t>.12&&(brInWall(X,Z,.3)||Math.max(Math.abs(X),Math.abs(Z))>38.6);
+        if(wall&&u===P)shake=Math.max(shake,.14);if(wall||s.t>BY_RIDE||u===P&&P.roll>0||bwBusy(u))byOff(i,true)}
+      else{const v=Math.hypot(u.vx,u.vz);if(v>3){const d=toyTurn(s.a,Math.atan2(u.vx,u.vz));s.a+=d*Math.min(1,dt*9);s.lean+=(clamp(d*3,-1,1)*.3-s.lean)*Math.min(1,dt*7)}if(s.t>BY_RIDE+1)byOff(i,false)}
+      if(s.u){s.x=u.x;s.z=u.z;y=.08+.07*Math.abs(Math.sin(s.t*17));tilt=-s.lean;u.hopY=.5+y;const near=brNear(s.x,s.z);
+        if(near&&Math.random()<dt*46)bwPuff(s.x-Math.sin(s.a)*1.3+rnd(-.7,.7),.25,s.z-Math.cos(s.a)*1.3+rnd(-.7,.7),rnd(.3,.58),0xf4f9ff,-Math.sin(s.a)*2,1.5,-Math.cos(s.a)*2,.7);
+        const o=u===P?BR.me:u;for(const e of bwAll()){if(s.hit.has(e)||e.hop||e.ride||Math.hypot(e.x-s.x-Math.sin(s.a)*.6,e.z-s.z-Math.cos(s.a)*.6)>1.7)continue;s.hit.add(e);if(brMate(o,e===P?BR.me:e))continue;if(bwHit(e,18,s.x-Math.sin(s.a),s.z-Math.cos(s.a),15,o)){bwSnowed(e,2.6);if(brNear(e.x,e.z)){sfx('slam');if(e===P||u===P)shake=Math.max(shake,.16)}}}
+        BR_MAP.danger.push({x:s.x+Math.sin(s.a)*3.4,z:s.z+Math.cos(s.a)*3.4,r:2.2})}}
+    s.g.visible=s.s>.02;s.g.scale.setScalar(Math.max(.01,s.s));s.g.position.set(s.x,y,s.z);s.g.rotation.set(0,s.a,tilt,'YXZ')}}
 /* the light finds you: rivals see you for a moment, even in a bush */
 function byBeam(dt){
   BY.beam=(.6+BY.t*.4)%(Math.PI*2);BY.beamM.rotation.y=-BY.beam;if(!bwLive())return;
   for(const u of bwAll()){const r=Math.hypot(u.x,u.z);if(r<7||r>33||angDiff(Math.atan2(u.z,u.x),BY.beam)>.13)continue;const m=brRoomAt(u.x,u.z);if(m&&!m.open)continue;const k=6.6/r;if(!brClear(u.x*k,u.z*k,u.x,u.z))continue;
     const q=u===P?BR.me:u,hid=brBushAt(u.x,u.z)>=0;if(hid&&!(u.litT>G.time)&&brNear(u.x,u.z)){ringFx(u.x,u.z,0xffd36a,.6,2.8,.5,.9);if(u===P)sfx('spark')}brOpen(q,1.6);u.litT=G.time+1.6}}
 function byTick(dt){
-  const t=bwClock(BY,dt);byBeam(dt);byBalls(dt);brJumps(dt);
+  const t=bwClock(BY,dt);byBeam(dt);byBalls(dt);bySleds(dt);brJumps(dt);
   BY.flag.rotation.y=-.5+.22*Math.sin(t*1.6);BY.flag.scale.z=1+.5*Math.sin(t*3);
   BY.fire.forEach((m,i)=>{bwPut(m,0,-24.5,.25,-24.5,0,t*(1.5+i),0,[1+.1*Math.sin(t*9+i),1+.18*Math.sin(t*(11+i*3)),1]);m.instanceMatrix.needsUpdate=true});
   const puffs=(m,n,x,y,z,sx,h,s)=>{for(let i=0;i<n;i++){const k=(t*.22+i/n)%1,a=i*2.4;bwPut(m,i,x(i)+Math.cos(a)*sx+k*.8,y(i)+k*h,z(i)+Math.sin(a)*sx,a,t*.3,0,s*Math.sin(Math.PI*Math.min(1,k*1.15+.02)))}m.instanceMatrix.needsUpdate=true};
@@ -180,7 +205,10 @@ function byTick(dt){
 const RMF=id=>{const r=BR_ROOMS.find(q=>q.id===id);return r?r.fade.value:0};
 BR_MAPS.bay={id:'bay',name:'the frozen bay',at:'where the ships stopped',ground:true,build:byBuild,tick:byTick,garden:{x:-29,z:-8.6},pests:['penguin','snowman','penguin'],lists:null,g:null,mask:null,water:null,pads:null,danger:null,
   grip:u=>byIce(u.x,u.z)?.11:1,
-  reset(){bwReset();BY.t=0;for(const b of BY.balls)Object.assign(b,{on:false,wait:0,s:1,x:b.hx,z:b.hz,own:null})},
+  toys(){return BY.signs||(BY.signs=BY.sleds.map(s=>({x:s.hx,z:s.hz,y:1.9,name:'toboggan',get on(){return!s.u&&!(s.wait>0)}})))},
+  reset(){bwReset();BY.t=0;for(const b of BY.balls)Object.assign(b,{on:false,wait:0,s:1,x:b.hx,z:b.hz,own:null});for(const s of BY.sleds)Object.assign(s,{u:null,wait:0,s:1,x:s.hx,z:s.hz,a:s.ha,lean:0});BY.signs=null},
   /* a rival with a snowball between you and it knows what to do */
-  short(u,x,z){const f=u.foe;if(!f||f.isBox||!f.cls||G.time-u.foeT>.5||u.hp<u.max*.3)return null;const a=Math.atan2(f.x-u.x,f.z-u.z);return BY.balls.find(b=>{if(b.on||b.wait>0)return false;const d=Math.hypot(b.x-u.x,b.z-u.z);return d<5&&angDiff(Math.atan2(b.x-u.x,b.z-u.z),a)<.4&&Math.hypot(f.x-b.x,f.z-b.z)<13&&brWalk(u.x,u.z,b.x,b.z,.3)})||null},
-  hear(m){if(bwHear(BY,m))return;const[k,...a]=m;if(k==='b')byRoll(a[0],a[1],a[2],a[3],bwGet(a[4]))}};
+  short(u,x,z){const f=u.foe;
+    if(!u.ride&&G.time>(u.hopT||0)+3){const D=Math.hypot(x-u.x,z-u.z),far=f&&f.cls?Math.hypot(f.x-u.x,f.z-u.z):0;if(!f&&D>13||far>5&&far<15){const s=BY.sleds.find(s=>!s.u&&!(s.wait>0)&&Math.hypot(s.x-u.x,s.z-u.z)<(f?5:9)&&brWalk(u.x,u.z,s.x,s.z,.5));if(s)return s}}
+    if(!f||f.isBox||!f.cls||G.time-u.foeT>.5||u.hp<u.max*.3)return null;const a=Math.atan2(f.x-u.x,f.z-u.z);return BY.balls.find(b=>{if(b.on||b.wait>0)return false;const d=Math.hypot(b.x-u.x,b.z-u.z);return d<5&&angDiff(Math.atan2(b.x-u.x,b.z-u.z),a)<.4&&Math.hypot(f.x-b.x,f.z-b.z)<13&&brWalk(u.x,u.z,b.x,b.z,.3)})||null},
+  hear(m){if(bwHear(BY,m))return;const[k,...a]=m;if(k==='b')byRoll(a[0],a[1],a[2],a[3],bwGet(a[4]));if(k==='r')bySled(a[0],bwGet(a[1]),a[2]);if(k==='q')byOff(a[0],false)}};

@@ -72,7 +72,7 @@ function step(dt,t,raw=dt){teamTick(dt,raw);if(typeof veyaTick==='function')veya
   if(P.alive&&!(P.stormT>1.2||(G.starCine&&G.starCine.t<1.25))){ix=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)+joy.x;iz=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0)+joy.y}
   if(G.mode==='royale'&&Math.hypot(ix,iz)<.05){const bi=royaleAuto(dt);if(bi){ix=bi.ix;iz=bi.iz}}
   const il=Math.hypot(ix,iz);if(il>1){ix/=il;iz/=il}
-  const s=Math.sin(YAW),c=Math.cos(YAW),SP=moveSP(),k=1-Math.exp(-14*raw*(G.mode==='royale'?royaleGrip(P):1));
+  const s=Math.sin(YAW),c=Math.cos(YAW),SP=moveSP(),k=1-Math.exp(-14*raw*(G.mode==='royale'?royaleGrip(P):1));P.wx=ix*c-iz*s;P.wz=-ix*s-iz*c;
   P.vx+=((ix*c-iz*s)*SP-P.vx)*k;P.vz+=((-ix*s-iz*c)*SP-P.vz)*k;
   P.kx*=Math.exp(-9*raw);P.kz*=Math.exp(-9*raw);
   let mx=P.vx+P.kx,mz=P.vz+P.kz;if(P.roll>0){mx=P.rdx*(P.rsp||12);mz=P.rdz*(P.rsp||12)}if(P.whirlT>0){const w=G.mode==='royale'?KL_CFG.whirlSpd:.75;mx*=w;mz*=w}if(P.dashT>0){const go=P.dashT<=.28?24:0;mx=P.ddx*go;mz=P.ddz*go}if(P.xT>0){const xa=.7-P.xT;const v2=xa<.45?6.5:0;mx=P.xdx*v2;mz=P.xdz*v2}if(P.mv&&P.mv.k==='kpoke'){if(Math.hypot(mx,mz)>.5){if(P.mv.t>.2)P.mv=null /* stick held: the thrust cancels into running once it has landed */}else{mx=P.mv.vx;mz=P.mv.vz}}else if(P.mv&&P.mv.k!=='triplex'){mx=P.mv.vx;mz=P.mv.vz}  /* triple x: you keep moving (Charlie 2026-12-02) */
@@ -109,7 +109,7 @@ function step(dt,t,raw=dt){teamTick(dt,raw);if(typeof veyaTick==='function')veya
   if(P.lock&&P.lock.state!=='spawn'&&Math.hypot(P.lock.x-P.x,P.lock.z-P.z)-P.lock.T.r<RNG)best=P.lock;
   P.tgt=best;tgtMark(dt);P.cd-=dt*solHaste()*(1+.15*U.speed)*(P.buff&&P.buff.type==='haste'?1.4:1);
   if(false)applyEl(counterOf(best.el));
-  if(P.alive&&P.hurtT<=0&&P.roll<=0&&P.stormT<=0&&P.dashT<=0&&P.whirlT<=0&&P.quakeT<=0&&!(P.xT>0)&&!P.mv&&!G.noAttack&&P.atkT<0&&P.cd<=0&&best&&!(G.mode==='royale'&&brHeldBy(BR.me))){if(solActive()){if(!SOL.action&&!heroLocked())solAction('basic',best)}else if(veyaActive()){if(!VY.cine&&!heroLocked()){vyBasic(best);P.cd=VY_CFG.autoCD}}else if(rookActive()){if(!RK.cine&&!RK.dash&&!heroLocked()){rkBasic(best);P.cd=RK_CFG.autoCD}}else if(kitOn()){if(!heroLocked()&&kitOn().basic(best))P.cd=kitOn().cd()}else if(KAEL&&P.weapon==='sword'&&P.swings%3===2)kPoke(best);else{P.atkT=0;P.fired=false;P.atkTgt=best;P.p0=poseRead();P.bk=P.swings%3===1;if(P.weapon==='sword')sfx('swing')}}
+  if(P.alive&&P.hurtT<=0&&P.roll<=0&&P.stormT<=0&&P.dashT<=0&&P.whirlT<=0&&P.quakeT<=0&&!(P.xT>0)&&!P.mv&&!G.noAttack&&!P.pose&&P.atkT<0&&P.cd<=0&&best&&!(G.mode==='royale'&&brHeldBy(BR.me))){if(solActive()){if(!SOL.action&&!heroLocked())solAction('basic',best)}else if(veyaActive()){if(!VY.cine&&!heroLocked()){vyBasic(best);P.cd=VY_CFG.autoCD}}else if(rookActive()){if(!RK.cine&&!RK.dash&&!heroLocked()){rkBasic(best);P.cd=RK_CFG.autoCD}}else if(kitOn()){if(!heroLocked()&&kitOn().basic(best))P.cd=kitOn().cd()}else if(KAEL&&P.weapon==='sword'&&P.swings%3===2)kPoke(best);else{P.atkT=0;P.fired=false;P.atkTgt=best;P.p0=poseRead();P.bk=P.swings%3===1;if(P.weapon==='sword')sfx('swing')}}
   if(P.atkT>=0){
     P.atkT+=dt*solHaste()*(1+.15*U.speed)*(P.buff&&P.buff.type==='haste'?1.4:1);const tg=P.atkTgt;
     if(P.weapon==='sword'){
@@ -138,7 +138,7 @@ function step(dt,t,raw=dt){teamTick(dt,raw);if(typeof veyaTick==='function')veya
   const shJ=P.alive&&P.shock>0?Math.sin(t*95)*.095:0;
   hero.g.position.set(P.x+shJ*Math.cos(YAW),P.hopY||0,P.z-shJ*Math.sin(YAW));
   if(shJ){spine.rotation.z+=Math.sin(t*115)*.14;arms[0].rotation.z-=.25;arms[1].rotation.z+=.25}
-  if(P.stormT>1.2||(G.starCine&&G.starCine.t<1.25))P.face=P.stormFace;hero.g.rotation.y=P.face; // starfall: facing locked
+  if(P.stormT>1.2||(G.starCine&&G.starCine.t<1.25))P.face=P.stormFace;hero.g.rotation.y=P.face;bwPose(P,hero.g); // starfall: facing locked
   if(P.roll>0&&P.weapon!=='sword'){const rk=1-P.roll/.34;flip.rotation.x=Math.PI*2*ease(rk);air.position.y=.35*Math.sin(Math.PI*rk);legs.forEach(l=>l.rotation.x=-1.2);arms.forEach(a=>a.rotation.x=-1);knees.forEach(k=>k.rotation.x=1.6);elbows.forEach(k=>k.rotation.x=-1.2)}
   else if(P.alive&&P.hurtT<=0){
     if(P.weapon==='sword'){
@@ -340,7 +340,7 @@ function step(dt,t,raw=dt){teamTick(dt,raw);if(typeof veyaTick==='function')veya
   for(const p of [...eproj]){p.t+=dt;p.x+=p.vx*dt;p.z+=p.vz*dt;p.m.position.set(p.x,p.y,p.z);p.m.rotation.x+=dt*8;p.m.rotation.y+=dt*6;
     let gone=p.t>4||Math.abs(p.x)>ARENA+1||Math.abs(p.z)>ARENA+1||(G.mode==='royale'&&royalePointInWall(p.x,p.z,.12));
     if(!gone)for(const r of rocks)if(Math.hypot(p.x-r.x,p.z-r.z)<r.T.r){gone=true;ringFx(p.x,p.z,0xd8cbff,.2,.8,.2,.6);r.shakeT=.12;break}
-    if(!gone&&P.alive&&P.roll<=0&&Math.hypot(P.x-p.x,P.z-p.z)<.75){hurtPlayer(p.dmg,p.x-p.vx*.1,p.z-p.vz*.1,p.el);gone=true;ringFx(p.x,p.z,EL[p.el].hex,.2,1,.2,.8)}
+    if(!gone&&P.alive&&P.roll<=0&&Math.hypot(P.x-p.x,P.z-p.z)<.75){hurtPlayer(p.dmg,p.x-p.vx*.1,p.z-p.vz*.1,p.el);if(p.snow&&G.mode==='royale')bwSnowed(P,1.9);gone=true;ringFx(p.x,p.z,EL[p.el].hex,.2,1,.2,.8)}
     if(gone){scene.remove(p.m);eproj=eproj.filter(o=>o!==p)}}
   if(G.boss)drawBossBar(G.boss);
   // ---- rocks ----

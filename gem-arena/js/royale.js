@@ -222,6 +222,7 @@ function brMapDraw(){
   for(const e of enemies)if(e.isBox){const p3=e.tier===3;c.lineWidth=p3?1:.8;c.strokeStyle=p3?'#ffe278':'#1c1315';c.fillStyle=p3?'#c47bff':'#fff3cf';c.beginPath();c.roundRect(e.x-(p3?2.2:1.7),e.z-(p3?1.7:1.3),p3?4.4:3.4,p3?3.4:2.6,.7);c.fill();c.stroke()}
   c.lineWidth=.9;for(const b of BR.bots)if(b.ally){c.fillStyle='#5fe3d0';c.beginPath();c.arc(b.x,b.z,2.7,0,Math.PI*2);c.fill();c.stroke()}else if(b.shown||b.litT>G.time||BR.gear.visor===3&&Math.hypot(b.x-P.x,b.z-P.z)<BR_PERK.sense){c.fillStyle=b.shown?'#ff304d':'#d9a8ff';c.beginPath();c.arc(b.x,b.z,2.3,0,Math.PI*2);c.fill();c.stroke()}
   for(const f of SQ.fallen)if(f.sq===0){c.fillStyle='#e4fffa';c.beginPath();c.moveTo(f.x,f.z-3.6);c.lineTo(f.x+3.6,f.z);c.lineTo(f.x,f.z+3.6);c.lineTo(f.x-3.6,f.z);c.closePath();c.fill();c.stroke()}
+  if(BR_MAP.mark)BR_MAP.mark(c);
   c.restore();c.fillStyle='#f5c76b';c.strokeStyle='#1c1315';c.lineWidth=1.1;c.beginPath();c.arc(P.x,P.z,2.7,0,Math.PI*2);c.fill();c.stroke();void u}
 let brHudKey='';
 function royaleHud(){ // called by the main loop four times a second, instead of the wave counters
@@ -278,7 +279,9 @@ function royaleTick(dt,raw){
   for(const e of enemies)if((e.isGuardian||e.isPest)&&!e.isBox&&e.angry&&e.angry.isMe)brWallPush(e,e.T.r)
   brTickRooms(dt,raw);foeRigs(dt);brTickShots(dt);brTickTeles(dt);brTickKits(dt);brTickLoot(dt);brEars(dt);brDuelTick(raw);brCloaks(raw);if(BR.hold<=0&&!BR.won)brTickZone(dt);
   const zoom=BR.won?.62:(BRL.cur?.8:1)*BR_PERK.zoom[BR.gear.visor];BR.zoom+=(zoom-BR.zoom)*(1-Math.exp(-2.2*raw));
-  const lead=BR.over?0:.3,k=1-Math.exp(-2.2*raw);BR.look.x+=(P.vx*lead-BR.look.x)*k;BR.look.z+=(P.vz*lead-BR.look.z)*k;
+  const lead=BR.over?0:.3,k=1-Math.exp(-(P.pose?6:2.2)*raw);let lx=P.vx*lead,lz=P.vz*lead;
+  if(P.pose&&P.hop){const h=P.hop,q=h.t>0?.17/h.len:0,y=(P.hopY||0)*(h.t>0?.72:.3);lx=(h.x-h.x0)*q-Math.sin(YAW)*y;lz=(h.z-h.z0)*q-Math.cos(YAW)*y} /* thrown through the air: keep up, and look up */
+  BR.look.x+=(lx-BR.look.x)*k;BR.look.z+=(lz-BR.look.z)*k;
   let f=false;for(const q of BR.feed){q.t-=raw;if(q.t<=0)f=true}if(f){BR.feed=BR.feed.filter(q=>q.t>0);brFeedDraw()}
   sqTick(dt,raw);if(MP.on)duoTick(raw);brFrame(BR.storm,[BR.me,...BR.bots.filter(b=>b.g.visible)].filter(u=>brBushAt(u.x,u.z)>=0));BR.mapT-=raw;if(BR.mapT<=0){BR.mapT=.066;brMapDraw()}}
 
@@ -304,16 +307,14 @@ function royaleRenderSetup(){
   $('brCount').textContent=BR.type;$('brRiv').setAttribute('aria-label',`match mode: ${BR.type}`);
   const mr=$('brMapRow');if(mr)for(const b of mr.children){const on=b.dataset.map===BR.pick;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}
   if(UI.scr==='modes'&&!BR.on)brMapThumbsInit()}
-/* the map tiles turn slowly round each place. 24 pictures a map, taken once by tests/steps/tiles.js, so opening this screen builds nothing on a phone */
-const BR_THUMBS={N:24,W:240,H:140,raf:0,im:{}};
+/* a map tile is one still picture of the place (taken by tests/steps/tiles.js) and a little of its own weather drifting over it: snow, sand, leaves, paper.
+   Nothing turns and nothing fades. The random tile shows a slice of each */
+const BR_THUMBS={im:{},air:{court:['#ffc2d4','#e8f3b0'],forest:['#ffb347','#e88a2e'],bay:['#ffffff','#ffffff'],sands:['#fff0c4','#ffe2a0'],fair:['#ffd66f','#7fe0d6','#ff9fb8']}};
 function brMapThumbsInit(){
-  const mr=$('brMapRow');if(!mr||BR_THUMBS.raf)return;
-  for(const id in BR_MAPS)if(!BR_THUMBS.im[id]){const m=BR_THUMBS.im[id]=new Image();m.src=`./assets/maps/${id}.webp?v=1`}
-  const T=BR_THUMBS,{N,W,H}=T,ids=Object.keys(BR_MAPS),cvs=[...mr.querySelectorAll('[data-map]')].map(b=>[b.dataset.map,b.querySelector('canvas').getContext('2d')]),t0=performance.now();
-  const draw=(c,id,p,x,w)=>{const m=T.im[id],CW=c.canvas.width,CH=c.canvas.height;if(!m||!m.complete||!m.naturalWidth)return;const f=p*N,i=Math.floor(f)%N,a=f-Math.floor(f),sx=(W-w/CW*W)/2,sw=w/CW*W;c.drawImage(m,i*W+sx,0,sw,H,x,0,w,CH);if(a>.01){c.globalAlpha=a;c.drawImage(m,(i+1)%N*W+sx,0,sw,H,x,0,w,CH);c.globalAlpha=1}};
-  const loop=now=>{if(UI.scr!=='modes'||BR.on){T.raf=0;return}T.raf=requestAnimationFrame(loop);const p=(now-t0)*.00005%1;
-    for(const[id,c]of cvs){if(id!=='mix'){draw(c,id,p,0,c.canvas.width);continue}const w=c.canvas.width/ids.length;ids.forEach((k,i)=>{draw(c,k,p,i*w,w);if(i){c.fillStyle='#F6F0E1';c.fillRect(i*w-1.5,0,3,c.canvas.height)}})}};
-  T.raf=requestAnimationFrame(loop)}
+  const mr=$('brMapRow'),T=BR_THUMBS;if(!mr||T.on)return;T.on=true;const ids=Object.keys(BR_MAPS),tiles=[...mr.querySelectorAll('[data-map]')].map(b=>[b.dataset.map,b.querySelector('.scene')]);
+  const paint=(m,c,x,w)=>{const H=c.canvas.height,k=Math.max(w/m.naturalWidth,H/m.naturalHeight),sw=w/k,sh=H/k;c.drawImage(m,(m.naturalWidth-sw)/2,(m.naturalHeight-sh)*.42,sw,sh,x,0,w,H)};
+  for(const[i,id]of ids.entries()){const m=T.im[id]=new Image();m.onload=()=>{for(const[k,s]of tiles){const c=s.querySelector('canvas').getContext('2d'),W=c.canvas.width,w=W/ids.length;if(k===id)paint(m,c,0,W);else if(k==='mix'){paint(m,c,i*w,w);if(i){c.fillStyle='#F6F0E1';c.fillRect(i*w-2,0,4,c.canvas.height)}}}};m.src=`./assets/maps/${id}.webp?v=2`}
+  for(const[id,s]of tiles){const l=T.air[id];if(!l)continue;const a=document.createElement('span');a.className='air '+id;a.setAttribute('aria-hidden','true');for(let i=0;i<6;i++){const e=document.createElement('i'),t=7+(i*2.3)%4;e.style.cssText=`--y:${8+i*37%78}%;--t:${t}s;--w:${-(i*3.1%t)}s;--c:${l[i%l.length]};--s:${(.8+i%3*.25).toFixed(2)}`;a.append(e)}s.append(a)}}
 function startRoyale(){if(washBusy||!G.title)return;audio();landscapeLock();screenWash(()=>{G.mode='royale';SV.s.sel.char=G.cls;persist();startGame()})}
 {
   document.querySelectorAll('[data-face]').forEach(i=>{i.innerHTML=brHead(i.dataset.face)});

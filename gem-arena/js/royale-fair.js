@@ -1,9 +1,10 @@
 'use strict';
 /* ================= royale: the crooked fair =================
    A travelling fair at dusk that opened one evening and never closed. The shape to remember is a wheel: eight straight roads from the carousel, four of them
-   into a building, four of them out to the corners. What you play with: the carousel floor turns and takes you along, loot and all; four cannons shoot you
-   across the fair onto a bullseye (and onto whoever stands there); bumper cars guard the heal gem in their rink. */
-const FR={t:0,floor:null,horses:[],cars:[],guns:[],marks:[],puppets:[],wheel:null,gems:null,say:0};
+   into a building, four of them out to the corners. What you play with: the carousel floor turns and takes you along, loot and all; four cannons: you climb
+   into the barrel, the fuse burns down, and you are shot across the fair onto a bullseye (and onto whoever stands there); two strength testers: step on the
+   plate, the bell rings and everybody round it is knocked off their feet; bumper cars guard the heal gem in their rink. */
+const FR={t:0,floor:null,horses:[],cars:[],bells:[],guns:[],marks:[],puppets:[],wheel:null,gems:null,say:0};
 const FR_ROOMS=[
   {id:'carousel',name:'the carousel',x:0,z:0,hw:7.4,hd:7.4,round:true,open:true,tint:[1.14,1.02,.96],loot:[[-3.1,-1.2],[3.1,1.2]],guard:null},
   {id:'bigtop',name:'the big top',x:0,z:-26,hw:7.4,hd:7.4,round:true,tint:[1.2,1.02,.86],loot:[[-2.4,-5],[2.4,-5],[-5.2,.2]],guard:['bear',0,-1.2,'fire']},
@@ -17,6 +18,8 @@ const FR_PATHS=[[4.6,[-35.5,-35.5],[35.5,35.5]],[4.6,[35.5,-35.5],[-35.5,35.5]],
   [3.4,[-8.2,-26],[-26,-26]],[3.4,[8.2,-26],[26,-26]],[3.4,[26,-7],[26,-26]],[3.4,[26,7],[26,26]],[3.4,[8.4,26],[26,26]],[3.4,[-8.4,26],[-26,26]],[3.4,[-26,-7.4],[-26,-26]],[3.4,[-26,7.4],[-26,26]]];
 /* each cannon has two bullseyes and swings from one to the other every eight seconds */
 const FR_MARKS=[[6.6,-16.2],[16.2,6.6],[-6.6,16.2],[-16.2,-6.6]],FR_GUNS=[[-31.4,-13.4,0,2],[13.4,-31.4,1,3],[31.4,13.4,2,0],[-13.4,31.4,3,1]];
+/* the strength testers: where the tower stands; the plate is in front of it */
+const FR_BELLS=[[-19.4,8.6],[20.2,-9.6]],FR_RING=8.5;
 /* evening grass, roads of cream and rose diamonds, a big sun of coloured wedges round the carousel */
 const FR_LAND=`
   float mk=smoothstep(.40,.52,mq.r+(n2-.5)*.14);
@@ -29,10 +32,10 @@ const FR_LAND=`
   c=mix(c,st,mk);c*=1.-.20*smoothstep(.26,.42,mq.r)*(1.-mk);`;
 
 function frBuild(){
-  Object.assign(FR,{horses:[],cars:[],guns:[],marks:[],puppets:[]});
+  Object.assign(FR,{horses:[],cars:[],guns:[],marks:[],puppets:[],bells:[]});
   brWorld({id:'fair',seed:707,rooms:FR_ROOMS,bush:FR_BUSH,paths:FR_PATHS,plaza:[[0,0,11.6]],land:FR_LAND,soil:[0x86cf9e,0x62b592,0xa6dc9e],hill:[0x7398a8,0x7cc09a,0x6c93ac],shelf:3,ink:0x3f3350,lamp:[1,.74,.42],lampK:.75,pic:'rgba(244,206,186,.75)',
     leaf:[['#6fcf8c','#55bb86','#98dc8c'],'#216058'],pine:[[0x4f8f8c,0x274f66],[0x5a7fa0,0x33466e]],clear:(x,z)=>{const d=Math.max(-x,-z);return d>47.5&&d<72},
-    draw:(c,a,s)=>{c.fillStyle='#ffd36a';for(const[x,z]of FR_GUNS){c.beginPath();c.arc(a(x),a(z),1.5*s,0,7);c.fill()}c.strokeStyle='#ff7a86';c.lineWidth=.8*s;for(const[x,z]of FR_MARKS){c.beginPath();c.arc(a(x),a(z),1.5*s,0,7);c.stroke()}},
+    draw:(c,a,s)=>{c.fillStyle='#ffd36a';for(const[x,z]of FR_GUNS){c.beginPath();c.arc(a(x),a(z),1.5*s,0,7);c.fill()}c.strokeStyle='#ff7a86';c.lineWidth=.8*s;for(const[x,z]of FR_MARKS){c.beginPath();c.arc(a(x),a(z),1.5*s,0,7);c.stroke()}c.fillStyle='#b48cff';for(const[x,z]of FR_BELLS){c.beginPath();c.arc(a(x+1.1),a(z+1.1),1.6*s,0,7);c.fill()}},
     mats:{red:['#e8606a','#94283f'],redD:['#c84656','#701f35'],cream:['#fff1da','#cfae98'],creamD:['#f0d9bd','#b48e80'],teal:['#5cc8c0','#23717f'],tealD:['#3fa5a6','#1b5a6a'],violet:['#a98ae0','#583c94'],violetD:['#8566c2','#432c78'],gold:['#ffd66f','#c4822a'],lit:['#ffcf70','#e8942e'],bulb:['#fff0b0','#ffc45a'],slab:['#f0a45e','#a85a38'],mouth:['#2f2140','#170f24'],arrow:['#ffe9a8','#e0b050'],dark:['#5b4a6c','#2a2038'],
       stone:['#cbb8c6','#7d6884'],trim:['#f2dcc4','#b3907f'],rock:['#8f86a6','#4a4266'],wood:['#a8745c','#5c3844'],woodL:['#d6a47c','#8a5a4c'],pink:['#ffa8c0','#c25c86'],pinkL:['#ffcbd8','#df8aa6'],mint:['#b4ecd2','#5fae9c'],blue:['#6f9fe8','#34508f'],leaf:['#6fb389','#2f665c'],plank:['#e6bd95','#a0705c'],plankD:['#d3a37d','#8b5d4f'],steel:['#aeb8d2','#5d6688']},
     build:frThings,live:frLive})}
@@ -105,13 +108,22 @@ function frThings(T){
   /* ---- the cannons and their bullseyes ---- */
   for(const[x,z]of FR_MARKS){for(const[r,m,y]of[[2.3,'red',.05],[1.75,'cream',.065],[1.2,'red',.08],[.6,'gold',.095]])add(m,C(r,r,.05,26),x,y,z,0,0,0,1,false)}
   for(const[i,[x,z]]of FR_GUNS.entries()){const o=Math.hypot(x,z),bx=x+x/o*1.9,bz=z+z/o*1.9;add('gold',C(1.35,1.35,.1,20),x,.05,z,0,0,0,1,false);add('red',C(1.1,1.1,.1,20),x,.08,z,0,0,0,1,false);add('cream',C(.55,.55,.1,20),x,.11,z,0,0,0,1,false);BR_LAMPS.push({x,z,c:[1,.72,.4],r:3.4,k:.55});
-    const c=loose(()=>{for(const q of[-1,1]){add('red',C(.85,.85,.24,14),q*.95,.8,0,0,0,PI/2);add('gold',C(.3,.3,.32,10),q*.95,.8,0,0,0,PI/2,1,false)}add('violet',B(1.5,.7,1.7),0,.65,-.1)}),b=loose(()=>{add('violet',new THREE.SphereGeometry(.92,10,7),0,-.1,0);add('violet',C(.88,.72,2.3,12),0,1.05,0);add('gold',C(.92,.92,.24,12),0,.45,0);add('gold',C(.9,.9,.32,12),0,2.2,0);add('mouth',C(.58,.58,.1,12),0,2.37,0,0,0,0,1,false);star(0,1.3,.8,.55)});c.position.set(bx,0,bz);b.position.set(bx,1.35,bz);wall(bx,bz,2.1,2.1,{round:1.1});FR.guns.push({c,b,x:bx,z:bz,a:0,k:0})}
+    const c=loose(()=>{for(const q of[-1,1]){add('red',C(.85,.85,.24,14),q*.95,.8,0,0,0,PI/2);add('gold',C(.3,.3,.32,10),q*.95,.8,0,0,0,PI/2,1,false)}add('violet',B(1.5,.7,1.7),0,.65,-.1)}),b=loose(()=>{add('violet',new THREE.SphereGeometry(.92,10,7),0,-.1,0);add('violet',C(.88,.72,2.3,12),0,1.05,0);add('gold',C(.92,.92,.24,12),0,.45,0);ring('gold',.8,.17,0,2.26,0,PI/2,0,0,14);add('mouth',C(.7,.7,.1,12),0,2.16,0,0,0,0,1,false);add('wood',C(.05,.05,.5,5),0,-.75,-.75,-.9);star(0,1.3,.8,.55)});c.position.set(bx,0,bz);b.position.set(bx,1.35,bz);wall(bx,bz,2.1,2.1,{round:1.1});FR.guns.push({c,b,x:bx,z:bz,a:0,k:0})}
+
+  /* ---- the strength testers: a painted tower with a bell on top, a plate, a mallet ---- */
+  for(const[x,z]of FR_BELLS)at(x,0,z,0,PI/4,0,()=>{add('dark',B(2.1,.3,1.5),0,.15,0);add('violet',B(1.7,.5,1.1),0,.5,0);add('cream',B(1.15,4.2,.34),0,2.75,0);for(const q of[-1,1])add('violetD',B(.2,4.4,.46),q*.62,2.8,0);
+    for(let i=0;i<7;i++)add(['teal','teal','gold','gold','pink','red','red'][i],B(.74,.42,.08),0,1.1+i*.52,.2,0,0,0,1,false);add('dark',B(.12,3.9,.1),0,2.75,.26,0,0,0,1,false);
+    add('red',B(1.9,.3,.6),0,4.95,0);for(const q of[-1,1])add('red',B(.24,1.3,.24),q*.8,5.6,0);add('red',B(1.9,.24,.3),0,6.25,0);star(0,6.75,.05,.6);
+    add('gold',C(1.15,1.15,.12,18),0,.06,2,0,0,0,1,false);add('red',C(.92,.92,.12,18),0,.09,2,0,0,0,1,false);add('cream',C(.6,.6,.12,18),0,.12,2,0,0,0,1,false)});
+  for(const[x,z]of FR_BELLS){wall(x,z,1.9,1.9,{round:1.02});const s=Math.SQRT1_2,b={x,z,px:x+2*s,pz:z+2*s,t:-1,cd:0,k:0};
+    b.puck=loose(()=>{add('gold',B(.62,.24,.3),0,0,0);add('red',B(.2,.3,.34),0,0,0,0,0,0,1,false)});b.bell=loose(()=>{add('gold',new THREE.SphereGeometry(.52,10,6,0,PI*2,0,PI/2),0,-.3,0,0,0,0,[1,1.25,1]);add('gold',C(.64,.64,.14,12),0,-.32,0);add('dark',O(.15),0,-.46,0,0,0,0,1,false)});
+    b.ham=loose(()=>{add('wood',C(.09,.09,2.1,6),0,1.05,0);add('red',C(.42,.42,1.05,10),0,2.1,0,PI/2);for(const q of[-1,1])add('gold',C(.46,.46,.16,10),0,2.1,q*.46,PI/2,0,0,1,false)});BR_LAMPS.push({x:b.px,z:b.pz,c:[1,.72,.4],r:3.4,k:.5});FR.bells.push(b)}
 
   /* ---- between the places: a few small things, and strings of light round the carousel ---- */
   {const P0=[];for(let i=0;i<8;i++){const a=(i+.5)*PI/4,x=Math.cos(a)*12.9,z=Math.sin(a)*12.9;P0.push([x,z]);add('dark',C(.24,.24,.4,7),x,.2,z);for(let k=0;k<5;k++)add(k%2?'cream':'red',C(.15,.15,.95,7),x,.65+k*.95,z,0,0,0,1,false);add('gold',O(.38),x,5.35,z,0,0,0,[1,1.3,1]);wall(x,z,.6,.6,{round:.34})}
     P0.forEach(([x,z],i)=>{const[u,v]=P0[(i+1)%8];bulbs(8,k=>[x+(u-x)*k,5-1.15*4*k*(1-k)*.8,z+(v-z)*k])})}
-  for(const[x,z,a,m,k]of[[-19.6,-30.8,.2,'teal','cream'],[30.6,-12.2,-1.3,'red','cream'],[19.6,30.8,.1,'violet','cream'],[-30.8,11,1.5,'pink','cream']]){at(x,0,z,0,a,0,()=>{add('woodL',B(2.6,1,1.4),0,.5,0);add('gold',B(2.7,.14,1.5),0,1.05,0,0,0,0,1,false);for(const q of[-1,1])add('wood',C(.09,.09,2.6,5),q*1.2,1.4,-.55);for(let i=0;i<6;i++)add(i%2?k:m,B(.5,.12,1.9),(i-2.5)*.5,2.75,.05,.24)});wall(x,z,Math.abs(Math.sin(a))>.7?1.5:2.7,Math.abs(Math.sin(a))>.7?2.7:1.5)}
-  crate(-9.6,-20.6,1.3,.2,'teal');crate(20.4,-9.8,1.3,.1,'pink');crate(9.8,20.4,1.3,-.2,'violet');crate(-19.4,9.4,1.25,.15,'red');
+  for(const[x,z,a,m,k]of[[-19.6,-30.8,.2,'teal','cream'],[19.6,30.8,.1,'violet','cream']]){at(x,0,z,0,a,0,()=>{add('woodL',B(2.6,1,1.4),0,.5,0);add('gold',B(2.7,.14,1.5),0,1.05,0,0,0,0,1,false);for(const q of[-1,1])add('wood',C(.09,.09,2.6,5),q*1.2,1.4,-.55);for(let i=0;i<6;i++)add(i%2?k:m,B(.5,.12,1.9),(i-2.5)*.5,2.75,.05,.24)});wall(x,z,Math.abs(Math.sin(a))>.7?1.5:2.7,Math.abs(Math.sin(a))>.7?2.7:1.5)}
+  crate(-9.6,-20.6,1.3,.2,'teal');crate(9.8,20.4,1.3,-.2,'violet');
   for(const[x,z,m]of[[17.4,-29.6,'pink'],[-29.6,-17,'mint'],[29.8,17.8,'red']]){add('rock',C(.5,.4,.4,8),x,.2,z);for(let i=0;i<5;i++){const b=i*1.256;add('trim',B(.03,1.9,.03),x+Math.cos(b)*.3,1.3,z+Math.sin(b)*.3,Math.sin(b)*.25,0,-Math.cos(b)*.25,1,false);add([m,'gold','teal'][i%3],I(.46,1),x+Math.cos(b)*.62,2.55+.3*(i%2),z+Math.sin(b)*.62,0,0,0,[1,1.2,1])}wall(x,z,.9,.9,{round:.5})}
 
   /* ---- the edge: striped boards and a gate behind, a low fence in front, the big rides far away ---- */
@@ -141,20 +153,51 @@ function frCars(dt){
       for(const u of bwAll()){if(u.net||u.hop||(u.bumpT||0)>G.time)continue;const d=Math.hypot(u.x-c.x,u.z-c.z);if(d>1.75)continue;u.bumpT=G.time+1.1;if(bwHit(u,7,c.x,c.z,15)&&brNear(c.x,c.z)){sfx('slam');ringFx(u.x,u.z,0xffe08a,.4,2,.3,.8);if(u===P)shake=Math.max(shake,.16)}c.a=Math.atan2(c.x-u.x,c.z-u.z)}}
     BR_MAP.danger[FR.cars.indexOf(c)]={x:c.x+Math.sin(c.a)*1.6,z:c.z+Math.cos(c.a)*1.6,r:1.4};c.w.x=c.x;c.w.z=c.z;const q=((c.a-c.ry+Math.PI)%6.2832+6.2832)%6.2832-Math.PI;c.ry+=q*Math.min(1,dt*9);{const p=c.m.position,k=Math.hypot(p.x-c.x,p.z-c.z)>4?1:Math.min(1,dt*16);p.set(p.x+(c.x-p.x)*k,.05,p.z+(c.z-p.z)*k)}c.m.rotation.set(0,c.ry,-.12*clamp(q,-1,1))}
   for(let i=0;i<4;i++)for(let j=i+1;j<4;j++){const a=FR.cars[i],b=FR.cars[j],dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz);if(d<2.05&&d>.01){const k=(2.05-d)/2/d;a.x-=dx*k;a.z-=dz*k;b.x+=dx*k;b.z+=dz*k;if(Math.sin(a.a)*dx+Math.cos(a.a)*dz>0||Math.sin(b.a)*dx+Math.cos(b.a)*dz<0){a.a=Math.atan2(-dx,-dz);b.a=Math.atan2(dx,dz)}}}}
+/* ---- a strength tester: the mallet comes down, the puck runs up, the bell rings, and the ground jumps under everybody but you ---- */
+function frRing(i,u){const b=FR.bells[i];if(!b||b.t>=0)return;Object.assign(b,{t:0,u,cd:11,rang:false,hit:false});if(brNear(b.x,b.z)){sfx('hop');brTele(b.x,b.z,0,Math.PI*2,FR_RING,.86,0xffc04a)}}
+function frBells(dt){
+  for(const[i,b]of FR.bells.entries()){
+    if(b.t<0){b.cd=Math.max(0,b.cd-dt);if(!(b.cd>0)&&bwLive())for(const u of bwAll()){if(u.net||u.hop||u.pose||bwBusy(u)||Math.hypot(u.x-b.px,u.z-b.pz)>1.15)continue;frRing(i,u);bwSay('g',i,bwId(u));break}}
+    else{b.t+=dt;const near=brNear(b.x,b.z);if(b.t>.3&&!b.hit){b.hit=true;if(near){sfx('heavy');shake=Math.max(shake,.1);ringFx(b.px,b.pz,0xffe08a,.4,1.9,.3,.9);bwBurst(b.px,.2,b.pz,6,.3,0xf6dcc0,2.4,1,.5)}}
+      if(b.t>.86&&!b.rang){b.rang=true;const u=b.u,o=u===P?BR.me:u;if(near){sfx('bell');sfx('slam');shake=Math.max(shake,.24);ringFx(b.x,b.z,0xffd36a,1,FR_RING,.42,1);ringFx(b.x,b.z,0xfff2c8,.6,FR_RING*.8,.55,.8);const cs=[0xffd66f,0x5cc8c0,0xe8606a,0xa98ae0,0xffa8c0];for(let k=0;k<20;k++){const a=k*.314;bwPuff(b.x+Math.cos(a)*.4,6,b.z+Math.sin(a)*.4,rnd(.16,.3),cs[k%5],Math.cos(a)*rnd(3,8),rnd(-3,1.5),Math.sin(a)*rnd(3,8),1.1)}}
+        for(const e of bwAll()){if(e===u||e.hop||e.ride||Math.hypot(e.x-b.x,e.z-b.z)>FR_RING||u&&brMate(o,e===P?BR.me:e))continue;if(bwHit(e,18,b.x,b.z,0,o)&&(e===P?P.alive:e.state!=='dead'))bwToss(e,Math.atan2(e.x-b.x,e.z-b.z),3.4,2.6,.6)}}
+      if(b.t>2.2){b.t=-1}}
+    /* how it looks: the mallet swings, the puck flies up its rail and sinks back while the tester gets its breath */
+    const t=b.t,s=Math.SQRT1_2,sw=t<0?0:t<.16?-.5*ease(t/.16):t<.3?-.5+2.1*Math.pow((t-.16)/.14,2):t<.9?1.6:1.6*(1-ease(clamp((t-.9)/.6))),up=t<.3?0:t<.86?1-Math.pow(1-(t-.3)/.56,2):t<1?1:1;b.k+=((t>=0?up:0)-b.k)*Math.min(1,dt*(t>=0?40:1.4));
+    b.puck.position.set(b.x+.3*s,1+3.55*b.k,b.z+.3*s);b.puck.rotation.y=Math.PI/4;b.bell.position.set(b.x,6.1,b.z);b.bell.rotation.set(0,Math.PI/4,b.rang&&t>=0?.55*Math.sin((t-.86)*24)*Math.exp(-(t-.86)*2.4):0,'YXZ');
+    b.ham.position.set(b.px+1.5*s,.12,b.pz-1.5*s);b.ham.rotation.set(0,Math.PI/4,.12+sw*.92,'YXZ')}}
+/* ---- the cannon: you jump up, turn over, drop in feet first, sit there with your head out while the fuse burns, get pulled down, and go ---- */
+const FR_TILT=.88,FR_LOAD=1.25;
+function frLoad(u,q,e){
+  const s=Math.sin(FR_TILT),c=Math.cos(FR_TILT),on=d=>[q.x+Math.sin(q.a)*s*d,1.35+c*d,q.z+Math.cos(q.a)*s*d],p=u.pose=u.pose||{yaw:q.a,fx:u.x,fz:u.z,fa:u.face};let d=1.86;p.arms=-.25;p.legs=0;p.yaw=q.a;p.pitch=FR_TILT;p.s=.74;
+  if(e<.42){const k=e/.42,[x,y,z]=on(3.7);p.x=p.fx+(x-p.fx)*k;p.z=p.fz+(z-p.fz)*k;p.y=1.05+(y-1.05)*k+4*1.5*k*(1-k);p.pitch=FR_TILT-6.283*(1-ease(k));p.yaw=p.fa+toyTurn(p.fa,q.a)*Math.min(1,k*2);p.s=1-.26*k;p.arms=-2.6;p.legs=.7*(1-k);u.hopY=Math.max(0,p.y-1);return}
+  if(e<.6){const k=(e-.42)/.18;d=3.7-1.84*k*k;p.arms=-2.6*(1-k)-.25}
+  else if(e<1.08){if(!q.in){q.in=true;if(brNear(q.x,q.z)){sfx('whump');q.j=1}}d=1.86+.05*Math.sin(e*26)}
+  else{const k=(e-1.08)/.17;d=1.86-.95*k*k;q.k=Math.max(q.k,.56+.4*k)}
+  [p.x,p.y,p.z]=on(d);u.hopY=p.y-1;
+  /* the fuse */
+  if(e>.5&&brNear(q.x,q.z)&&Math.random()<.7){const b=on(-1.05-.35*(1-clamp((e-.5)/.6)));trail(b[0]+rnd(-.12,.12),b[1]+rnd(0,.25),b[2]+rnd(-.12,.12),'fire',.32,1.5);if(Math.random()<.3)bwPuff(b[0],b[1]+.2,b[2],.2,0xe9dfd2,0,1.4,0,.5)}}
 function frTick(dt){
   const t=bwClock(FR,dt);frTurn(dt);frCars(dt);
-  const at=Math.floor(t/8)%2;for(const[i,p]of BR_MAP.pads.entries()){p.at=at;if(p.cd>0)p.cd-=dt;const q=FR.guns[i],[x,z]=p.to[at],a=Math.atan2(x-q.x,z-q.z),d=((a-q.a+Math.PI)%6.2832+6.2832)%6.2832-Math.PI;if(!(p.cd>1.4))q.a+=d*Math.min(1,dt*3);q.k=Math.max(0,q.k-dt*2.2);const s=q.k>.55?1+.12*Math.sin(t*60)*q.k:1+.25*q.k;q.c.rotation.y=q.a;q.b.rotation.set(.62+.05*Math.sin(t*1.4+i),q.a,0,'YXZ');q.b.scale.set(s,1-.24*q.k,s)}
+  const at=Math.floor(t/8)%2;for(const[i,p]of BR_MAP.pads.entries()){p.at=at;if(p.cd>0)p.cd-=dt;const q=FR.guns[i],[x,z]=p.to[at],a=Math.atan2(x-q.x,z-q.z),d=((a-q.a+Math.PI)%6.2832+6.2832)%6.2832-Math.PI;if(!(p.cd>1.8))q.a+=d*Math.min(1,dt*3);q.k=Math.max(0,q.k-dt*2.2);q.j=Math.max(0,(q.j||0)-dt*3.4);const lit=p.cd>2.05,s=(lit?1+.018*Math.sin(t*70):1+.3*q.k)+.1*q.j*Math.sin(q.j*14);q.c.rotation.y=q.a;q.b.rotation.set(FR_TILT+(lit?0:.03*Math.sin(t*1.4+i)),q.a,0,'YXZ');q.b.scale.set(s,1-.26*q.k,s);const r=lit?0:.5*q.k;q.b.position.set(q.x-Math.sin(q.a)*r,1.35,q.z-Math.cos(q.a)*r);q.c.position.set(q.x-Math.sin(q.a)*r*.8,0,q.z-Math.cos(q.a)*r*.8)}
+  frBells(dt);
   brPads();brJumps(dt);
   FR.wheel.rotation.z=t*.11;const pv=RMF('theatre')>.25;FR.puppets.forEach((g,i)=>{g.visible=pv;g.position.y=.56+.16*Math.abs(Math.sin(t*2.4+i*1.1));g.rotation.set(0,.5*Math.sin(t*1.2+i*2)+Math.PI,.12*Math.sin(t*2.4+i*1.1))});
   const[fg,l]=FR.gems,p=fg.attributes.position;for(let i=0;i<l.length;i++){const q=l[i],y=7-(t*.5+q[1])%7;p.setXYZ(i,camT.x+((q[0]+Math.sin(t*.7+q[3])-camT.x)%40+60)%40-20,y,camT.z+((q[2]+Math.cos(t*.6+q[3])-camT.z)%40+60)%40-20)}p.needsUpdate=true}
 BR_MAPS.fair={id:'fair',name:'the crooked fair',at:'open late',ground:true,build:frBuild,tick:frTick,garden:{x:26,z:0},pests:['soldier','mouse','jack'],lists:null,g:null,mask:null,water:null,danger:[],
   pads:FR_GUNS.map(([x,z,a,b])=>({x,z,r:1.15,to:[FR_MARKS[a],FR_MARKS[b]],at:0,cd:0})),
   /* up the barrel, bang, and down on the bullseye: whoever stands on it gets hurt, unless it is you */
-  throw(u,i,k,net){const p=BR_MAP.pads[i],[x,z]=p.to[k],q=FR.guns[i],len=Math.hypot(x-p.x,z-p.z)/26;p.cd=2.6;q.k=1;const near=brNear(p.x,p.z);if(near)sfx('rumble');
-    brJump(u,{x,z,len,h:8.5,wait:.45,net,rest:.8,go(){sfx(near?'slam':'roll');if(near){ringFx(q.x,q.z,0xffd27a,.6,3,.4,.9);for(let j=0;j<8;j++)trail(q.x+Math.sin(q.a)*2+rnd(-.5,.5),2.6+rnd(0,.8),q.z+Math.cos(q.a)*2+rnd(-.5,.5),'gold',.6,2)}brTele(x,z,0,Math.PI*2,2.4,len,0xffb04a)},
-      fly(){if(Math.random()<.6&&(u===P||u.shown))trail(u.x+rnd(-.3,.3),1+u.hopY,u.z+rnd(-.3,.3),'gold',.4,1.1)},
-      land(){const o=u===P?BR.me:u;if(brNear(x,z)){ringFx(x,z,0xffb04a,.6,3.4,.45,.95);shake=Math.max(shake,.2)}for(const e of bwAll()){if(e===u||e.hop||Math.hypot(e.x-x,e.z-z)>2.5||brMate(o,e===P?BR.me:e))continue;bwHit(e,22,x,z,11,o)}}})},
+  throw(u,i,k,net){const p=BR_MAP.pads[i],[x,z]=p.to[k],q=FR.guns[i],len=Math.hypot(x-p.x,z-p.z)/26,sn=Math.sin(FR_TILT)*2.3,y0=1.35+Math.cos(FR_TILT)*2.3-1.05;p.cd=FR_LOAD+2;q.a=Math.atan2(x-q.x,z-q.z);q.in=false;if(brNear(p.x,p.z))sfx('hop');
+    const mx=q.x+Math.sin(q.a)*sn,mz=q.z+Math.cos(q.a)*sn;
+    brJump(u,{x,z,len,h:7.6,y0,wait:FR_LOAD,net,rest:.8,load:(u,e)=>frLoad(u,q,e),
+      go(){const near=brNear(q.x,q.z);u.hop.x0=mx;u.hop.z0=mz;q.k=1;sfx(near?'boom':'roll');if(near){shake=Math.max(shake,.26);brGlow(mx,mz,0xffc46a,6,.35,1);ringFx(q.x,q.z,0xffd27a,.6,3.4,.4,.9);const sx=Math.sin(q.a)*Math.sin(FR_TILT),sz=Math.cos(q.a)*Math.sin(FR_TILT),cy=Math.cos(FR_TILT);
+          for(let j=0;j<16;j++){const v=rnd(2,11);bwPuff(mx,y0+1.05,mz,rnd(.45,.95),j%4?0xf2e6da:0xffc27a,sx*v+rnd(-2,2),cy*v+rnd(-1,1.4),sz*v+rnd(-2,2),rnd(.6,1.15))}for(let j=0;j<12;j++)trail(mx+rnd(-.5,.5),y0+1+rnd(-.4,.6),mz+rnd(-.5,.5),j%2?'gold':'fire',.5,2.2)}brTele(x,z,0,Math.PI*2,2.4,len,0xffb04a)},
+      /* head first, flat as an arrow, then one somersault to land on your feet */
+      fly(u,k){const p=u.pose=u.pose||{};p.yaw=q.a;p.x=u.x;p.y=1.05+u.hopY;p.z=u.z;p.s=.74+.26*clamp(k*9);p.pitch=k<.52?FR_TILT+(1.72-FR_TILT)*k/.52:1.72+(6.283-1.72)*ease(clamp((k-.52)/.44));const f=k<.52?1:1-clamp((k-.52)/.2);p.arms=-2.95*f-.3;p.legs=.25*Math.sin(G.time*22)*f+.9*(k>.6&&k<.92?1:0);
+        if(u===P||u.shown){if(Math.random()<.75)bwPuff(u.x-Math.sin(q.a)*.8+rnd(-.2,.2),p.y+rnd(-.2,.2),u.z-Math.cos(q.a)*.8+rnd(-.2,.2),rnd(.2,.42)*(1.2-k),0xf2e6da,0,.2,0,.7);if(Math.random()<.4)trail(u.x+rnd(-.3,.3),p.y,u.z+rnd(-.3,.3),'gold',.4,1.1)}},
+      land(){const o=u===P?BR.me:u;if(brNear(x,z)){bwBurst(x,.3,z,10,.5,0xf2e6da,4,1.6,.7);ringFx(x,z,0xffb04a,.6,3.4,.45,.95);shake=Math.max(shake,.2)}for(const e of bwAll()){if(e===u||e.hop||Math.hypot(e.x-x,e.z-z)>2.5||brMate(o,e===P?BR.me:e))continue;bwHit(e,22,x,z,11,o)}}})},
   /* rivals like a cannon too: a detour is fine as long as the bang brings them nearer, and a foe by the bullseye is a reason in itself */
-  short(u,x,z){const D=Math.hypot(x-u.x,z-u.z),f=u.foe&&u.foe.cls?u.foe:null;for(const p of BR_MAP.pads){if(p.cd>0)continue;const d=Math.hypot(p.x-u.x,p.z-u.z);if(d>13)continue;const t=p.to[p.at];if((!u.foe&&D>10&&Math.hypot(t[0]-x,t[1]-z)<D-3||f&&d<7&&Math.hypot(t[0]-f.x,t[1]-f.z)<4)&&brWalk(u.x,u.z,p.x,p.z,.6))return p}return null},
-  reset(){bwReset();FR.t=0;for(const c of FR.cars)Object.assign(c,{x:c.hx,z:c.hz,a:c.ha,ry:c.ha})},
-  hear(m){if(bwHear(FR,m))return;const[k,...a]=m;if(k==='c')FR.cars.forEach((c,i)=>Object.assign(c,{x:a[0][i*3],z:a[0][i*3+1],a:a[0][i*3+2]}))}};
+  toys(){return FR.signs||(FR.signs=[...BR_MAP.pads.map(p=>({x:p.x,z:p.z,y:2.5,name:'cannon',get on(){return!(p.cd>0)}})),...FR.bells.map(b=>({x:b.px,z:b.pz,y:2.3,name:'strength tester',get on(){return b.t<0&&!(b.cd>0)}}))])},
+  short(u,x,z){const D=Math.hypot(x-u.x,z-u.z),f=u.foe&&u.foe.cls?u.foe:null;if(f){const b=FR.bells.find(b=>b.t<0&&!(b.cd>0)&&Math.hypot(b.px-u.x,b.pz-u.z)<6&&Math.hypot(b.x-f.x,b.z-f.z)<FR_RING-1&&brWalk(u.x,u.z,b.px,b.pz,.4));if(b)return{x:b.px,z:b.pz}}for(const p of BR_MAP.pads){if(p.cd>0)continue;const d=Math.hypot(p.x-u.x,p.z-u.z);if(d>13)continue;const t=p.to[p.at];if((!u.foe&&D>10&&Math.hypot(t[0]-x,t[1]-z)<D-3||f&&d<7&&Math.hypot(t[0]-f.x,t[1]-f.z)<4)&&brWalk(u.x,u.z,p.x,p.z,.6))return p}return null},
+  reset(){bwReset();FR.t=0;FR.signs=null;for(const b of FR.bells)Object.assign(b,{t:-1,cd:0,k:0,u:null});for(const c of FR.cars)Object.assign(c,{x:c.hx,z:c.hz,a:c.ha,ry:c.ha})},
+  hear(m){if(bwHear(FR,m))return;const[k,...a]=m;if(k==='g')frRing(a[0],bwGet(a[1]));if(k==='c')FR.cars.forEach((c,i)=>Object.assign(c,{x:a[0][i*3],z:a[0][i*3+1],a:a[0][i*3+2]}))}};

@@ -207,14 +207,14 @@ function brGateCross(u,isMe){
 
 /* ---- every frame ---- */
 function brPlace(name){const el=$('brPlace');el.textContent=name;el.getAnimations().forEach(a=>a.cancel());el.animate([{opacity:0,letterSpacing:'.12em'},{opacity:1,letterSpacing:'0em',offset:.15},{opacity:1,letterSpacing:'0em',offset:.7},{opacity:0,letterSpacing:'0em'}],{duration:2000,easing:'ease-out'})}
-function brRoomsReset(){BRL.room=null;BRL.k=0;BRL.garden=0;for(const r of BR_ROOMS){r.fade.value=0;r.seen=false;if(r.roof){r.roof.visible=true;r.roof.children.forEach(m=>m.castShadow=true)}}BRU.uBrJ.value.w=0;P.gateX=undefined;P.gateT=0;BR_MAP.reset()}
+function brRoomsReset(){BRL.room=null;BRL.k=0;BRL.garden=0;for(const r of BR_ROOMS){r.fade.value=0;r.seen=false;if(r.roof){r.roof.visible=true;r.roof.children.forEach(m=>m.castShadow=true)}}BRU.uBrJ.value.w=0;P.gateX=undefined;P.gateT=0;toyReset();BR_MAP.reset()}
 function brTickCourt(dt){
   BRL.arms.rotation.y+=.3*dt;const a=BRL.arms.rotation.y;for(const p of BRL.planets){p.w.x=Math.cos(p.o-a)*p.r;p.w.z=Math.sin(p.o-a)*p.r}
   for(const[g,x,y,z]of BRL.spin){g.rotation.x+=x*dt;g.rotation.y+=y*dt;g.rotation.z+=z*dt}
   {const t=G.time*1.15%1,b=Math.exp(-t*7)+.6*Math.exp(-Math.abs(t-.28)*14);BRL.heart.scale.setScalar(1+.14*b);BRL.heart.rotation.y+=dt*.4}
   if(BR.hold<=0){brChess(dt);if(P.alive&&!BR.over)brGateCross(P,true);for(const b of BR.bots)if(b.state!=='dead'&&!b.net)brGateCross(b,false)}}
 function brTickRooms(dt,raw){
-  BR_MAP.tick(dt,raw);
+  BR_MAP.tick(dt,raw);toyTick(dt);
   if(BR.hold<=0){
     /* the glass house and the moon pond grow a heal gem again a while after the last one was taken */
     const{x,z}=BR_MAP.garden;if(MP.on&&!MP.host);else if(BR.loot.some(o=>o.garden))BRL.garden=18;else if((BRL.garden-=dt)<=0){brDrop('medkit',1,x,z,true);BR.loot[BR.loot.length-1].garden=true;if(brNear(x,z))ringFx(x,z,0x7fe08a,.3,1.8,.5,.9)}}

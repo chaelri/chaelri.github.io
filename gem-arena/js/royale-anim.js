@@ -10,7 +10,7 @@ function brOwn(out){
   out.ch.g.traverse(o=>{if(!o.isMesh)return;if(o.userData.clothInk){o.material=hlInk(OL_RED);return}const m=o.material;if(m===OL_BLACK){o.material=OL_RED;return}if(!m.isShaderMaterial&&!m.isMeshStandardMaterial)return;
     if(!seen.has(m)){const c=m.clone();if(m.isShaderMaterial)c.uniforms={...m.uniforms,uFlash:flash,uFC:fc};else hot.push([c,c.emissive.clone(),c.emissiveIntensity]);seen.set(m,c)}
     o.material=seen.get(m)})}
-function brWhite(b,v){if(!b.white)return;if(b.tintT>0&&v<b.tintV){v=b.tintV}else if(!(b.tintT>0)&&b.fc)b.fc.value.setRGB(1,1,1);if(b.white.value===v&&!(b.tintT>0))return;b.white.value=v;const col=b.fc?b.fc.value:BR_WHITE.value;for(const[m,e,i]of b.hot){m.emissive.copy(e).lerp(col,v);m.emissiveIntensity=i+(1-i)*v}}
+function brWhite(b,v){if(!b.white)return;if(b.snow>0)v=Math.max(v,.5*Math.min(1,b.snow));if(b.tintT>0&&v<b.tintV){v=b.tintV}else if(!(b.tintT>0)&&b.fc)b.fc.value.setRGB(1,1,1);if(b.white.value===v&&!(b.tintT>0))return;b.white.value=v;const col=b.fc?b.fc.value:BR_WHITE.value;for(const[m,e,i]of b.hot){m.emissive.copy(e).lerp(col,v);m.emissiveIntensity=i+(1-i)*v}}
 function brTint(b,hex,v=.55,dur=.22){if(!b||!b.fc)return;b.fc.value.setHex(hex);b.tintV=v;b.tintT=Math.max(b.tintT||0,dur);brWhite(b,v)}
 
 /* your hit lands on a rival */

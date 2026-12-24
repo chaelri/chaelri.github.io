@@ -291,5 +291,5 @@ function brFrame(storm,inBush){
   const c=BRM.curtain;c.position.set(storm.x,0,storm.z);c.scale.set(Math.max(.1,storm.r),4.2,Math.max(.1,storm.r));c.material.uniforms.uR.value=storm.r;
   /* cut a small window through walls that stand between the camera and the hero */
   renderer.getDrawingBufferSize(brV2);camera.updateMatrixWorld();brV.set(P.x,1.1,P.z);const depth=-brV.clone().applyMatrix4(camera.matrixWorldInverse).z;brV.project(camera);
-  BRU.uBrH.value.set((brV.x*.5+.5)*brV2.x,(brV.y*.5+.5)*brV2.y,brV2.y*.075,depth-.9);
+  BRU.uBrH.value.set((brV.x*.5+.5)*brV2.x,(brV.y*.5+.5)*brV2.y,P.pose&&P.hop&&P.hop.t<0?0:brV2.y*.075,depth-.9); /* nothing goes see-through while you sit in a cannon: you are inside it */
 }

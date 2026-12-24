@@ -91,26 +91,27 @@ const bwGet=id=>id===DUO.my?P:DUO.ents.get(id)||BR.bots.find(b=>b.sid===id)||nul
 function bwClock(S,dt){S.t+=dt;if(MP.on&&MP.host&&(S.said=(S.said||0)-dt)<0){S.said=4;bwSay('t',+S.t.toFixed(2))}return S.t}
 /* throw a hero through the air to a clear spot about that far that way */
 function bwToss(u,a,d,h=3,len=.75){
-  if(u.net||u.hop)return;for(let i=0;i<28;i++){const b=a+(i%2?1:-1)*Math.ceil(i/2)*.24,q=d*(1-.02*i),x=u.x+Math.sin(b)*q,z=u.z+Math.cos(b)*q;if(Math.max(Math.abs(x),Math.abs(z))>37.4||brBad(x,z,.7))continue;
+  if(u.net||u.hop||u.ride)return;for(let i=0;i<28;i++){const b=a+(i%2?1:-1)*Math.ceil(i/2)*.24,q=d*(1-.02*i),x=u.x+Math.sin(b)*q,z=u.z+Math.cos(b)*q;if(Math.max(Math.abs(x),Math.abs(z))>37.4||brBad(x,z,.7))continue;
     brJump(u,{x,z,len,h});bwSay('j',bwId(u),+x.toFixed(2),+z.toFixed(2),len,h);return true}}
 /* the messages every map understands */
 function bwHear(S,[k,...a]){
   if(k==='t'){if(Math.abs(S.t-a[0])>.15)S.t=a[0];return true}
+  if(k==='s'){const u=bwGet(a[0]);if(u&&u!==P)bwSnowed(u,a[1],true);return true}
   if(k==='j'){const u=bwGet(a[0]);if(u&&u!==P)brJump(u,{x:a[1],z:a[2],len:a[3],h:a[4],net:true});return true}}
 
 /* ---- jumps ---- */
-/* o: x, z where you land, len seconds in the air, h how high, wait before it goes, glide = stay level (a carpet), pad = which one threw you, net = the other phone moves this hero */
+/* o: x, z where you land, len seconds in the air, h how high, wait before it goes (load(u, seconds) runs through it), y0 how high it starts, glide = stay level (a carpet), pad = which one threw you, net = the other phone moves this hero */
 function brJump(u,o){u.hop={x0:u.x,z0:u.z,t:-(o.wait||0),...o};if(!o.net&&u===P)P.roll=0;if(!o.net&&u!==P)u.rollT=0}
 function brJumps(dt){
-  for(const u of[P,...BR.bots]){const h=u.hop;if(!h)continue;const me=u===P,up=me?P.alive:u.state!=='dead',t0=h.t;h.t+=dt;const k=clamp(h.t/h.len),s=h.glide?k*k*(3-2*k)*.35+k*.65:k;
-    u.hopY=!up?0:h.glide?h.h*Math.min(1,k*7,(1-k)*7)+.12*Math.sin(G.time*5):4*h.h*k*(1-k);
+  for(const u of[P,...BR.bots]){const h=u.hop;if(!h)continue;const me=u===P,up=me?P.alive:u.state!=='dead',t0=h.t;h.t+=dt;const k=clamp(h.t/h.len),s=h.s?h.s(k):h.glide?k*k*(3-2*k)*.35+k*.65:k;
+    u.hopY=!up?0:h.y?h.y(k):h.glide?h.h*Math.min(1,k*7,(1-k)*7)+.12*Math.sin(G.time*5):(h.y0||0)*(1-k)+4*h.h*k*(1-k);
     if(!h.net&&up){u.x=h.x0+(h.x-h.x0)*s;u.z=h.z0+(h.z-h.z0)*s;u.vx=u.vz=u.kx=u.kz=0}
-    if(t0<=0&&h.t>0&&h.go)h.go(u);if(h.t>0&&h.fly)h.fly(u,k);
-    if(k<1&&up)continue;u.hop=null;u.hopY=0;u.hopT=G.time+(h.rest||.6);
+    if(h.t<=0&&h.load&&up)h.load(u,h.t+h.wait);if(t0<=0&&h.t>0&&h.go)h.go(u);if(h.t>0&&h.fly&&up)h.fly(u,k);
+    if(k<1&&up)continue;u.hop=u.pose=null;u.hopY=0;u.hopT=G.time+(h.rest||.6);
     if(up&&brNear(u.x,u.z)){ringFx(u.x,u.z,h.dust||0xd9c49a,.4,1.9,.35,.7);for(let i=0;i<5;i++)trail(u.x+rnd(-.7,.7),.3,u.z+rnd(-.7,.7),'gold',.4,1.2);if(me||u.shown)sfx('slam')}if(up&&h.land)h.land(u);if(!me){u.path=null;u.pathT=0}}}
 /* the map's pads {x, z, r, to:[[x,z],...], at: which of them now}: step on one and BR_MAP.throw(u, i, k, net) sends you off */
 function brPads(){
-  if(!bwLive())return;for(const u of bwAll()){if(u.net||u.hop||G.time<(u.hopT||0)||bwBusy(u))continue;
+  if(!bwLive())return;for(const u of bwAll()){if(u.net||u.hop||u.ride||G.time<(u.hopT||0)||bwBusy(u))continue;
     const i=BR_MAP.pads.findIndex(p=>!(p.cd>0)&&Math.hypot(p.x-u.x,p.z-u.z)<p.r);if(i<0)continue;const k=BR_MAP.pads[i].at||0;BR_MAP.throw(u,i,k,false);if(MP.on)netSend({v:[bwId(u),i,k]})}}
 /* rivals take one when it is the shorter way */
 function brShort(u,x,z){
@@ -119,8 +120,8 @@ function brShort(u,x,z){
 /* places a rival should get out of right now: {x, z, r} */
 const brDanger=u=>BR_MAP.danger?BR_MAP.danger.find(q=>Math.hypot(q.x-u.x,q.z-u.z)<q.r+.4):null;
 /* how well your feet hold: 1 is ground, less is ice */
-const royaleGrip=u=>BR.on&&BR_MAP.grip&&!u.hop?BR_MAP.grip(u):1;
-const bwReset=()=>{for(const u of[P,...BR.bots]){u.hop=null;u.hopY=u.hopT=0}for(const p of BR_MAP.pads||[]){p.cd=0;p.at=0}};
+const royaleGrip=u=>u.ride?0:BR.on&&BR_MAP.grip&&!u.hop?BR_MAP.grip(u):1;
+const bwReset=()=>{toyReset();for(const u of[P,...BR.bots]){u.hop=null;u.hopY=u.hopT=0}for(const p of BR_MAP.pads||[]){p.cd=0;p.at=0}};
 
 /* ---- phones: two places are kept, the one you left longest ago is taken down again (built anew the next time, behind the wash) ---- */
 const bwKept=[];

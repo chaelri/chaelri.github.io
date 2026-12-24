@@ -240,7 +240,7 @@ function hurtPlayer(dmg,fx_,fz,el,noStatus){
 }
 function healPlayer(n,quiet){if(typeof vyHealMult==='function')n*=vyHealMult(P);n=Math.round(n);if(!P.alive||n<=0||P.hp>=P.max)return;P.hp=Math.min(P.max,P.hp+n);hpGhost=Math.min(hpGhost,P.hp);renderHp();
   if(!quiet){popNum(P.x,2.6,P.z,'+'+n,'heal');sfx('heal');$('hpFill').animate([{filter:'brightness(2) saturate(.3)'},{filter:'none'}],{duration:400})}}
-function setStatusChips(){const s=[];if(P.burn>0)s.push(`<span style="background:${EL.fire.c};color:#121829">burn</span>`);if(P.chill>0)s.push(`<span style="background:${EL.water.c};color:#121829">slow</span>`);if(P.venom>0)s.push((P.venomN||0)>=3?`<span style="background:#ff70b8;color:#121829">withered</span>`:`<span style="background:#7ef79c;color:#121829">venom ×${P.venomN||1}</span>`);if(P.shock>0)s.push(`<span style="background:#8cf6ff;color:#121829">shocked</span>`);if(P.cond>0)s.push(`<span style="background:#ffdf6b;color:#121829">conductive</span>`);if(P.buff)s.push(`<span style="background:${BUFFS[P.buff.type][1]};color:#121829">${P.buff.type} ${Math.ceil(P.buff.t)}s</span>`);if(P.shield>0)s.push(`<span style="background:#e6edf7;color:#121829">shield ×${P.shield}</span>`);const h=s.join('');if($('pst').innerHTML!==h)$('pst').innerHTML=h}
+function setStatusChips(){const s=[];if(P.snow>0)s.push('<span style="background:#eaf5ff;color:#121829">snowed in</span>');if(P.burn>0)s.push(`<span style="background:${EL.fire.c};color:#121829">burn</span>`);if(P.chill>0)s.push(`<span style="background:${EL.water.c};color:#121829">slow</span>`);if(P.venom>0)s.push((P.venomN||0)>=3?`<span style="background:#ff70b8;color:#121829">withered</span>`:`<span style="background:#7ef79c;color:#121829">venom ×${P.venomN||1}</span>`);if(P.shock>0)s.push(`<span style="background:#8cf6ff;color:#121829">shocked</span>`);if(P.cond>0)s.push(`<span style="background:#ffdf6b;color:#121829">conductive</span>`);if(P.buff)s.push(`<span style="background:${BUFFS[P.buff.type][1]};color:#121829">${P.buff.type} ${Math.ceil(P.buff.t)}s</span>`);if(P.shield>0)s.push(`<span style="background:#e6edf7;color:#121829">shield ×${P.shield}</span>`);const h=s.join('');if($('pst').innerHTML!==h)$('pst').innerHTML=h}
 
 // heal drops
 const dropG=gemGeo([[0,0],[.18,.1],[.22,.22],[.14,.34],[0,.38]],6),dropM=gemMat('#ff8fc0','#a3245c',2.2); /* heal drops: brighter glints so they bloom */
@@ -251,8 +251,8 @@ function spawnDrop(x,z){const m=new THREE.Mesh(dropG,dropM);addHull(m,.08,OL_BLA
 
 // enemy projectiles (spitters, titan bullet ring): roll through them or step aside
 let eproj=[],falls=[];const projG=gemGeo([[0,0],[.16,.1],[.2,.25],[.12,.4],[0,.48]],5);
-function spit(e,ang,speed=7.5){if(MP.on&&e.id&&!e.net)netSend({z:[e.id,ang,speed]});speed*=.66; /* gems you can actually see coming */const c=ECOL[e.el].spitter,m=new THREE.Mesh(projG,gemMat(c[0],c[1],1.2));m.scale.setScalar(e.T.boss?1.8:1.35);const y=e.T.boss?1.6:1.1;
-  m.position.set(e.x,y,e.z);addHull(m,.14,OL_RED);scene.add(m);eproj.push({m,x:e.x+Math.sin(ang)*e.T.r,z:e.z+Math.cos(ang)*e.T.r,vx:Math.sin(ang)*speed,vz:Math.cos(ang)*speed,t:0,dmg:Math.round((e.T.boss?14:e.T.dmg)*e.dm),el:e.el,y});sfx('spit')}
+function spit(e,ang,speed=7.5){if(MP.on&&e.id&&!e.net)netSend({z:[e.id,ang,speed]});speed*=.66; /* gems you can actually see coming */const c=ECOL[e.el].spitter,snow=e.type==='snowman',m=snow?new THREE.Mesh(new THREE.IcosahedronGeometry(.24,1),gemMat('#ffffff','#a9c4e8',.4)):new THREE.Mesh(projG,gemMat(c[0],c[1],1.2));m.scale.setScalar(e.T.boss?1.8:1.35);const y=e.T.boss?1.6:1.1;
+  m.position.set(e.x,y,e.z);addHull(m,.14,OL_RED);scene.add(m);eproj.push({m,x:e.x+Math.sin(ang)*e.T.r,z:e.z+Math.cos(ang)*e.T.r,vx:Math.sin(ang)*speed,vz:Math.cos(ang)*speed,t:0,dmg:Math.round((e.T.boss?14:e.T.dmg)*e.dm),el:e.el,y,snow});sfx('spit')}
 
 /* ---- heavy attacks: sizes, the titan's cries, and impacts you can feel ---- */
 const slamR=T=>T.boss?6.4:4.3,RAIN_R=2.5;
