@@ -237,12 +237,13 @@ function vexShot(c){
 /* ================= Lumi: how she looks ================= */
 function dressLumi(h){
   const list=[],g=h2Geo(),V=vlGeo(),{neck,spine,hips,arms,legs,elbows}=h.parts;h.hip0=hips.position.y;
-  const mint=hlM('#8dffd2','#0d7a68',1.2),teal=hlM('#2fa892','#083f41',1),cream=hlM('#fffdf2','#b4c9c0',.75),fluff=hlM('#ffffff','#cfd9cf',.35),gold=hlM('#ffeaa6','#b87f2c',1.1),night=hlM('#1f4650','#04161c',1.5),blush=hlM('#ffc6cf','#e07f98',.5),glow=hlM('#fffbd6','#ffd66a',.8);
+  const mint=hlM('#8dffd2','#0d7a68',1.2),teal=hlM('#2fa892','#083f41',1),cream=hlM('#fffdf2','#b4c9c0',.75),fluff=hlM('#ffffff','#cfd9cf',.35),gold=hlM('#ffeaa6','#b87f2c',1.1),night=hlM('#1f4650','#04161c',1.5),glow=hlM('#fffbd6','#ffd66a',.8);
   const put=(p,geo,m,pos,scale,rot,k=.055)=>hlPut(list,p,geo,m,pos,rot,scale,k);
   const ORB=gemGeo([[0,-1],[.62,-.78],[1,0],[.62,.78],[0,1]],10);
-  /* face: soft hood, two big dark moth eyes with a light in each, blush */
+  /* face: soft hood, a dark face with two lit eyes, like the rest of the cast */
   put(neck,gemGeo([[0,-.08],[.46,-.03],[.61,.24],[.6,.56],[.42,.86],[0,.97]],10),cream,[0,0,0],[1,1,1.02],[0,0,0],.07);
-  for(const s of[-1,1]){put(neck,ORB,night,[s*.25,.39,.49],[.165,.215,.12],[0,s*.42,s*.1],.035);put(neck,ORB,glow,[s*.22,.47,.6],[.055,.062,.035],[0,s*.4,0],0);put(neck,ORB,mint,[s*.31,.3,.565],[.05,.036,.035],[0,s*.4,0],0);put(neck,ORB,blush,[s*.42,.18,.42],[.09,.045,.04],[0,s*.7,0],0);
+  put(neck,g.box,night,[0,.4,.52],[.82,.4,.2],[0,0,0],0);
+  for(const s of[-1,1]){put(neck,g.shard,glow,[s*.2,.42,.64],[.17,.062,.05],[0,0,s*.34],0);
     /* antennae: a curved stem with combs on both sides */
     const an=hlGroup(neck,[s*.24,.84,.14],[.35,0,-s*.42]);h.parts['lumiAnt'+(s>0?1:0)]=an;put(an,g.drum,teal,[0,.25,0],[.036,.54,.036],[0,0,0],.035);put(an,g.drum,teal,[s*.09,.66,-.02],[.03,.36,.03],[0,0,-s*.5],.03);put(an,g.shard,glow,[s*.2,.88,-.03],[.1,.13,.1],[0,0,0],.04);
     for(let j=0;j<4;j++)for(const d of[-1,1])put(an,V.quill,mint,[s*Math.max(0,j-1.5)*.05,.2+j*.15,0],[.3,.33-.05*j,.8],[0,0,-d*(.95-.1*j)],.026)}

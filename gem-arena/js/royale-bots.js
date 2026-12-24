@@ -12,7 +12,7 @@ const BR_HERO={
   koa:{name:'koa',role:'fighter',hp:148,see:13,reach:2.7,speed:7.35,keep:1.55,el:'gem',ink:'#1c4a5e',lit:'#a9ecf3',gem:['#f4fdff','#bfe6ee','#6fb4cf','#2f7698','#103a5a']},
   vex:{name:'vex',role:'assassin',hp:156,see:14,reach:2.8,speed:7.7,keep:1.55,el:'gem',ink:'#761337',lit:'#ff9d9f',gem:['#fff0cc','#ff9d9f','#ff4268','#b7134a','#421732']},
   lumi:{name:'lumi',role:'support',hp:134,see:14,reach:8.5,speed:7,keep:6.4,el:'gem',ink:'#125450',lit:'#abffdc',gem:['#fffbe5','#c9ffdb','#88ffcd','#229888','#135452']},
-  kiln:{name:'kiln',role:'tank',hp:168,see:13,reach:3,speed:6.8,keep:1.7,el:'gem',ink:'#752a20',lit:'#ffda84',gem:['#fff1ac','#ffb438','#f27a30','#cb5133','#622231']},
+  kiln:{name:'kiln',role:'tank',hp:190,see:13,reach:3,speed:6.8,keep:1.7,el:'gem',ink:'#752a20',lit:'#ffda84',gem:['#fff1ac','#ffb438','#f27a30','#cb5133','#622231']},
   iris:{name:'iris',role:'marksman',hp:118,see:15,reach:12,speed:7,keep:8.5,el:'gem',ink:'#124553',lit:'#90ffe2',gem:['#e3fffa','#abffe5','#64f5d0','#108a85','#124553']},
   sable:{name:'sable',role:'assassin',hp:130,see:14,reach:2.5,speed:7.55,keep:1.5,el:'gem',ink:'#4a2a5e',lit:'#ff8aa0',gem:['#f0ecf7','#c9c0dc','#8a7fa8','#453a5e','#1c1529']},
 };
@@ -68,7 +68,7 @@ function brSpawnBot(cls,n,x,z,name=BR_HERO[cls].name+' '+n){
 const brMind=()=>({foe:null,foeT:0,lx:0,lz:0,react:0,think:rnd(0,.2),goal:null,goalT:0,path:null,pathT:0,px:0,pz:0,side:Math.random()<.5?1:-1,sideT:0,heard:null,stuck:0,sx:0,sz:0,look:rnd(0,6),dashChk:0});
 
 /* balance, tuned on simulated matches: me = your basic hits, skills and ultimate on rivals, cap = the biggest single hit of each, duel = rivals on each other, in = rivals on you, calm = seconds of looting before rivals hunt */
-const BR_T={me:{sword:[.33,1.15,.08],bow:[.17,.175,.37],support:[.7,1.1,.7],veya:[.32,.44,.48],rook:[.34,.44,.48],bram:[1,.7,.7],sable:[1,.7,.7],koa:[1,.7,.7],iris:[1,.7,.7],kiln:[1,.7,.7],vex:[1,.7,.7],lumi:[1,.7,.7]},cap:[28,60,80],duel:.2,calm:30};
+const BR_T={me:{sword:[.33,1.15,.08],bow:[.17,.175,.37],support:[.7,1.1,.7],veya:[.32,.44,.48],rook:[.34,.44,.48],bram:[1,.7,.7],sable:[1,.7,.7],koa:[1,.7,.7],iris:[1,.7,.7],kiln:[1.25,.9,.9],vex:[1,.7,.7],lumi:[1,.7,.7]},cap:[28,60,80],duel:.2,calm:30};
 
 /* ---- telegraphs: the danger area on the floor, same red as the other monsters' warnings ---- */
 const brTeleG=new Map(),brTeleGeo=arc=>{const k=arc.toFixed(2);if(!brTeleG.has(k)){const g=new THREE.CircleGeometry(1,40,-arc,arc*2);g.rotateX(-Math.PI/2);g.rotateY(-Math.PI/2);brTeleG.set(k,g)}return brTeleG.get(k)};
