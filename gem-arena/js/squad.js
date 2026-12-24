@@ -11,7 +11,7 @@ const SQ={on:false,size:0,n:0,s:[],fallen:[],end:null,downAt:0,hud:''};
 const sqType=()=>MP.room||MP.on?DUO.set.mode:BR.type,sqTeams=()=>clamp(BR.teams|0||3,1,4);
 
 /* ---- who is in a team ---- */
-const SQ_FRONT=['sword','bram','koa','sable'],SQ_BACK=['bow','iris','veya','rook','support'];
+const SQ_FRONT=['sword','bram','kiln','koa','sable'],SQ_BACK=['bow','iris','veya','rook','support'];
 let sqUsed={};
 /* one up close and one behind first, then anybody, never the same hero twice; heroes seen least in this match come first */
 function sqFill(have,size){

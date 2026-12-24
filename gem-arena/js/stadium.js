@@ -4,7 +4,7 @@
    everything else in the scene steps out, and comes back exactly as it was (pickArena(false)). It wears the colour of whoever is standing in it.
    Local frame: the dais is the origin, +z looks at the camera. A few merged meshes: far lighter than the courtyard it replaces. */
 const STAD={g:null,on:false,save:null,acc:[],col:null,want:null,hop:0,gems:[],beam:null};
-const STAD_COL={sword:0xf5508a,bow:0x2fc4e0,support:0xa07cff,veya:0x3fdc97,rook:0xffb02e,bram:0x5b8cff,sable:0x8c6cf0,koa:0x3aa2dc,iris:0x4fe6c4};
+const STAD_COL={sword:0xf5508a,bow:0x2fc4e0,support:0xa07cff,veya:0x3fdc97,rook:0xffb02e,bram:0x5b8cff,sable:0x8c6cf0,koa:0x3aa2dc,kiln:0xff8533,iris:0x4fe6c4};
 const stadC=v=>new THREE.Color().setHex(v,THREE.LinearSRGBColorSpace);
 function stadBuild(){
   const g=STAD.g=new THREE.Group(),PI=Math.PI,OL=.05,fill=[],ink=[],accent=[],glow=[];let sd=41;const rnd1=()=>(sd=sd*16807%2147483647)/2147483647;

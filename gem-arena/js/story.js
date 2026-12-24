@@ -217,8 +217,8 @@ function dlgTick(raw,t){
 $('dlg').addEventListener('click',()=>dlgNext());
 $('dlSkip').addEventListener('click',e=>{e.stopPropagation();dlgEnd()});
 /* Character select keeps the lineup in the same order as the controls. */
-const PICK_HEROES=[['bram',hero6],['sword',hero],['koa',hero8],['sable',hero7],['bow',hero2],['iris',hero9],['veya',hero4],['rook',hero5],['support',hero3]];
-const PICK_SHORTCUTS=PICK_HEROES.map(q=>q[0]);
+const PICK_HEROES=[['bram',hero6],['kiln',hero10],['sword',hero],['koa',hero8],['sable',hero7],['bow',hero2],['iris',hero9],['veya',hero4],['rook',hero5],['support',hero3]];
+const PICK_SHORTCUTS=PICK_HEROES.map(q=>q[0]).filter(k=>k!=='kiln').concat('kiln');
 const pickButtons=[...document.querySelectorAll('#cls .cl')];
 const pickerLine=$('cls').querySelector('.clc');
 /* the one place you choose a hero: they stand in a stadium of their own (js/stadium.js), then the map viewer (js/royale.js) */
@@ -275,7 +275,7 @@ function pickClass(c){
   markCls(c);SV.s.sel.char=c;persist();
 }
 function pickKey(e){
-  const number=['Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7','Digit8','Digit9'].indexOf(e.code);
+  const number=['Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7','Digit8','Digit9','Digit0'].indexOf(e.code);
   const current=PICK_HEROES.findIndex(([c])=>c===G.cls);
   const step=$('cls').dataset.step||'hero';
   if(e.code==='Escape'||e.code==='Backspace')$('clBack').click();
@@ -303,10 +303,10 @@ function pickRole(r){
 $('clF').innerHTML='<button type="button" data-r="all" class="on" aria-pressed="true"><span>all</span></button>'+Object.keys(ROLES).map(r=>`<button type="button" data-r="${r}" aria-pressed="false" aria-label="${ROLES[r].name}" title="${ROLES[r].name}">${roleGem(r)}<span>${ROLES[r].name}</span></button>`).join('');
 $('clF').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;audio();sfx('spark');pickRole(b.dataset.r===pickedRole?'all':b.dataset.r)});
 /* what the two of them show off when you tap them: [pose, seconds, second it lands] */
-const KIT_SHOW={koa:[[{k:'jab',n:0},.37,.14],[{k:'jab',n:1},.37,.14],[{k:'jab',n:2},.46,.16],[{k:'breach',low:1},.62,.07]],iris:[[{k:'salvo'},.68,.16],[{k:'kickshot'},.58,.16]],bram:[[{k:'maul',n:0},.6,.27],[{k:'maul',n:2},.8,.37]],sable:[[{k:'fang',n:0},.34,.1],[{k:'fang',n:1},.34,.1],[{k:'step'},.56,.2]]};
+const KIT_SHOW={kiln:[[{k:'draft'},.68,.32],[{k:'temper'},.62,.26],[{k:'piston',n:2},.54,.22]],koa:[[{k:'jab',n:0},.37,.14],[{k:'jab',n:1},.37,.14],[{k:'jab',n:2},.46,.16],[{k:'breach',low:1},.62,.07]],iris:[[{k:'salvo'},.68,.16],[{k:'kickshot'},.58,.16]],bram:[[{k:'maul',n:0},.6,.27],[{k:'maul',n:2},.8,.37]],sable:[[{k:'fang',n:0},.34,.1],[{k:'fang',n:1},.34,.1],[{k:'step'},.56,.2]]};
 function kitShow(c,h,acting,raw,t){
   const pose=KI[c]?(h,s)=>kiPose(h,s,c):c==='bram'?bramPose:sablePose,L=KIT_SHOW[c],was=G.kitPreview||0;let s={k:'idle',clock:t};
-  if(acting){G.kitPreview=was+raw;let q=0;for(const[p,len,at]of L){if(was<q+len){s={...p,t:was-q,clock:t};if(was<q+at&&G.kitPreview>=q+at){const g=h.g.position;sfx(c==='koa'?(p.k==='breach'?'koBreach':p.n===2?'koBreak':'koJab'):c==='iris'?(p.k==='salvo'?'irPair':'irKick'):c==='bram'?(p.n===2?'bmSlam':'bmSwing'):p.k==='step'?'sbStab':'sbFang');if(c==='koa'&&p.k==='breach')koSplash(g.x,g.z,1.5,1.7,9,.55);if(p.n===2||p.k==='step'||p.k==='kickshot'||p.k==='breach')ringFx(g.x,g.z,KI[c]?KI[c].color:c==='bram'?0x8fb6ff:0xff3b5f,.3,2.7,.45,.9)}break}q+=len}}
+  if(acting){G.kitPreview=was+raw;let q=0;for(const[p,len,at]of L){if(was<q+len){s={...p,t:was-q,clock:t};if(was<q+at&&G.kitPreview>=q+at){const g=h.g.position;sfx(c==='kiln'?(p.n===2?'bmSlam':'bmSwing'):c==='koa'?(p.k==='breach'?'koBreach':p.n===2?'koBreak':'koJab'):c==='iris'?(p.k==='salvo'?'irPair':'irKick'):c==='bram'?(p.n===2?'bmSlam':'bmSwing'):p.k==='step'?'sbStab':'sbFang');if(c==='koa'&&p.k==='breach')koSplash(g.x,g.z,1.5,1.7,9,.55);if(p.n===2||p.k==='step'||p.k==='kickshot'||p.k==='breach')ringFx(g.x,g.z,KI[c]?KI[c].color:c==='bram'?0x8fb6ff:0xff3b5f,.3,2.7,.45,.9)}break}q+=len}}
   h.parts.spine.rotation.set(0,0,0);h.parts.neck.rotation.set(0,0,0);h.parts.hips.rotation.set(0,0,0);pose(h,s)}
 for(const button of pickButtons){
   const c=button.dataset.c;

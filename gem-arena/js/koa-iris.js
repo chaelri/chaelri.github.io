@@ -3,18 +3,18 @@
    Only the owner applies damage. The remote copy follows its network position.
    Koa brings his own moves (js/koa.js); what is left here is Iris and the clock they share. */
 const KI={
-  koa:KOA_KIT,
+  kiln:KILN_KIT,koa:KOA_KIT,
   iris:{basic:'slug',range:12,cycle:4,cd:.75,slots:['salvo','kickshot'],aim:{salvo:13,kickshot:13},reach:16,vig:'4,54,61',
     dmg:{slug:14,third:22,salvo:12,kickshot:13,ult:48},color:0x64f5d0}
 };
-const KI_TIME={...KOA_TIME,slug:[.46,.16],salvo:[.66,.16],kickshot:[.58,.16],ultiris:[2.12,1.24]};
-for(const [cls,k,name,info,cd,icon] of [...KOA_UPS,
+const KI_TIME={...KILN_TIME,...KOA_TIME,slug:[.46,.16],salvo:[.66,.16],kickshot:[.58,.16],ultiris:[2.12,1.24]};
+for(const [cls,k,name,info,cd,icon] of [...KILN_UPS,...KOA_UPS,
   ['iris','salvo','double tap','fire two quick rounds, tracking your target between shots',7,'M3 13l9-9 5-1-1 5-9 9zM9 17l9-9 4-1-1 5-9 9zM6 10l4 4m2 0 4 4'],
   ['iris','kickshot','kickback','blast a piercing round and recoil 4 steps away',10,'M3 12l6-6v4h5v4H9v4zM15 5l6 7-6 7']
 ]){
   UPS[k]=[name,info,1,1,3,1];ACI[k]='<path d="'+icon+'"/>';ACD[k]=()=>cd;CLS_ONLY[k]=cls
 }
-const KI_ULT={koa:KOA_ULT,
+const KI_ULT={kiln:KILN_ULT,koa:KOA_ULT,
   iris:{name:'Prism Break',title:'prism break: line up a wide piercing beam. every fourth basic round pierces and hits harder',
     i:'<path d="M2 8l6-6 8 3 4 8-7 7-8-4zM2 8l9 3-3-9m3 9 9 2m-9-2 2 9m-2-9 11 11"/>'}
 };
@@ -187,7 +187,7 @@ for(const [cls,C] of Object.entries(KI)){
       if(VIC.on||!P.alive||P.roll>0)return;
       const a=S.cine||S.act;if(a){spineZero();hero.g.rotation.y=a.face;a.clock=clock}
       kiPose(hero,a||{k:'idle',clock,moving},cls);
-      kitBlend(cls+(a?a.k+a.n:'idle'+moving),cls==='iris'?[hero.parts.irisGun]:[hero.parts.koTail],raw)
+      kitBlend(cls+(a?a.k+a.n:'idle'+moving),cls==='iris'?[hero.parts.irisGun]:cls==='kiln'?[hero.parts.kilnCore]:[hero.parts.koTail],raw)
     },
     cam(LK,dt){
       kitCam(S,LK,dt,C.shot||kiShot);
