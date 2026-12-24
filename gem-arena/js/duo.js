@@ -128,6 +128,7 @@ const DUO_ON={
   I(m){DUO.init=m;DUO.ready=false;DUO.their.ready=false;duoBegin()},
   U(){if(MP.on){DUO.live=true;netSend({O:1});BR.hold=BRI.len}},
   O(){if(MP.on)BR.hold=BRI.len},
+  K(){if(typeof briPeerSkip==='function')briPeerSkip()},
   b(){DUO.their={};const mid=MP.on&&!BR.over;netDrop();if(mid)duoQuit('left the match');else duoDraw()},
   a(m){DUO.q.push(m)},
   h([id,n,x,z,hold,kb]){ // my side was hit by their hero
