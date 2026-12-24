@@ -36,7 +36,7 @@ const TOY_SNOW=3.4,TOY_BITS=[[0,2.84,.02,.66,.5],[.52,2.66,.24,.42,.7],[-.5,2.62
 function bwSnowed(u,secs=TOY_SNOW,net=false){
   if(!u||!net&&u.net)return;const fresh=!(u.snow>.3);u.snow=u.snow0=Math.max(u.snow>0?u.snow:0,secs);if(fresh||!u.snowAt)u.snowAt=G.time;u.snowN=(u.snowN||0)+1;TOY.snowed.add(u);if(!net)bwSay('s',bwId(u),secs);
   if(!brNear(u.x,u.z))return;sfx('whump');bwBurst(u.x,1.3,u.z,9,.46,0xf4f9ff,3.4,2.2,.75);
-  if(u===P){veilOn(secs);popNum(P.x,3,P.z,'snowed in!','say','#dff1ff')}else{u.foe=null;u.react=Math.max(u.react||0,secs*.42)}}
+  if(u===P){veilOn(secs);popNum(P.x,3,P.z,'snowed in!','say','#dff1ff')}else{u.foe=null;u.react=Math.max(u.react||0,secs*.42);if(typeof brWhite==='function')brWhite(u,.5)}}
 function toySnow(dt){
   let n=0;const m=TOY.sn;
   for(const u of TOY.snowed){
@@ -45,7 +45,7 @@ function toySnow(dt){
     if(u!==P&&!u.shown||u===P&&!hero.g.visible||u.pose)continue;
     const c=Math.cos(u.face),s=Math.sin(u.face),y0=u.hopY||0,age=G.time-u.snowAt,wob=Math.hypot(u.vx,u.vz)>1?Math.sin(G.time*13)*.05:Math.sin(G.time*22)*.018;
     for(const[i,[x,y,z,r,f]]of TOY_BITS.entries()){if(n>=126)break;
-      const off=u.snow0*(.56-.036*i)*(i>9?.55:1),q=off-u.snow,k=clamp(age*5-i*.12),pop=k<1?k*(1+.7*Math.sin(k*Math.PI)):1;let X=x*(1+.02*i%3),Y=y+(i<5?.14:0)+(i<10?wob:0),Z=z,S=r*pop;
+      const off=u.snow0*(.56-.036*i)*(i>9?.55:1),q=off-u.snow,k=clamp(.4+age*10-i*.012),pop=k<1?k*(1+.7*Math.sin(k*Math.PI)):1;let X=x*(1+.02*i%3),Y=y+(i<5?.14:0)+(i<10?wob:0),Z=z,S=r*pop;
       if(q>0){const o=Math.hypot(x,z)||.3;X+=x/o*q*1.7;Z+=z/o*q*1.7;Y=Math.max(.08,Y+q*1.1-q*q*8.5);S*=Math.max(0,1-q*1.5)}if(S<.02)continue;
       bwPut(m,n++,u.x+X*c+Z*s,y0+Y,u.z-X*s+Z*c,i,i*2+u.face,q>0?q*5:0,[S,S*f,S])}}
   m.count=n;TOY.so.count=n;m.visible=TOY.so.visible=n>0;m.instanceMatrix.needsUpdate=true}
