@@ -143,6 +143,8 @@ function kiShot(c){
   if(t<c.at-.06)return{x:P.x+s*2.2,z:P.z+o*2.2,a:c.sb??=kiClear(c.face,P.x+s*2.2,P.z+o*2.2,[1.35,-1.35,1.1,-1.1,1.6,-1.6],9),d:9,h:2.6,y:1.4,fov:32,k:12};
   return{x:P.x+s*6.4,z:P.z+o*6.4,a:(c.sc??=kiClear(c.face,P.x+s*6.4,P.z+o*6.4,[1.3,-1.3,1.0,-1.0,1.7,-1.7],15))*(1-.25*q),d:16+q*1.5,h:6.4+q*3,y:.9,fov:36,k:15}
 }
+/* the button that can be pressed again beats until it is */
+function kitAgain(C,on){for(const b of $('acts').children){const k=b.dataset.k,v=!!(on&&C.slots.includes(k)&&C.again(P,k)==='recall'||on&&C.slots.includes(k)&&C.again(P,k)==='flit');if(b.__again!==v){b.__again=v;b.classList.toggle('again',v)}}}
 /* four stones round the barrel: how close the piercing round is */
 let kiPips=null;
 function kiPipTick(n,on,t){
@@ -164,18 +166,21 @@ for(const [cls,C] of Object.entries(KI)){
     else S.act=a;
     kiStart(P,a,cls);KRAW=false;return true
   }
-  KIT[cls]={S,active,begin,slots:C.slots,el:'gem',ult:KI_ULT[cls],range:()=>C.range,cd:()=>C.cd,
-    speed:()=>cls==='iris'?.97:cls==='vex'?1.05:1,slow:()=>S.cine&&S.cine.t<S.cine.at&&!rkMotion.matches?.38:1,
+  KIT[cls]={S,active,begin,slots:C.slots,el:'gem',ult:KI_ULT[cls],range:()=>C.far?C.far():C.range,cd:()=>C.cd,
+    speed:()=>C.speed?C.speed():cls==='iris'?.97:1,take:C.take,slow:()=>S.cine&&S.cine.t<S.cine.at&&!rkMotion.matches?.38:1,
     basic:f=>!!f&&!S.act&&!S.cine&&begin(C.basic,f),
     cast(k){
       if(active()&&S.dash&&S.dash.k===k&&k==='dive'){S.dash.out=true;return} /* E again: come up now */
       if(!active()||kitHeld()||S.cine||S.dash||S.act&&S.act.k!==C.basic)return;
       if(k==='ult'){if(!(P.charge>=1))return}
-      else{if(!C.slots.includes(k)||P.acd[k]>0)return;if(k!=='dive')kitCD(k,ACD[k]()*CDM())} /* the dive starts its cooldown when he comes up */
-      begin(k,kTarget(k==='ult'?C.reach:C.aim[k]))
+      else{
+        if(!C.slots.includes(k))return;const two=C.again&&C.again(P,k); /* the same button again: feathers home, the lantern bursts */
+        if(two){if(two!=='wait')begin(two,kTarget(C.aim[k]));return}
+        if(P.acd[k]>0)return;if(k!=='dive'&&!C.hold?.includes(k))kitCD(k,ACD[k]()*CDM())} /* the dive starts its cooldown when he comes up; feathers and the lantern when they are used up */
+      begin(k,C.pick&&C.pick(k)||kTarget(k==='ult'?C.reach:C.aim[k]))
     },
     tick(dt,raw,t){
-      const a=S.cine||S.act;if(cls==='iris')kiPipTick(S.swings%C.cycle,P.alive&&!S.cine,t);
+      const a=S.cine||S.act;if(cls==='iris')kiPipTick(S.swings%C.cycle,P.alive&&!S.cine,t);if(C.again)kitAgain(C,P.alive&&!S.cine);
       if(!a){under(false);return}
       if(!P.alive||P.roll>0){if(a.k==='dive')kitCD('dive',ACD.dive()*CDM());endCine();S.act=S.dash=null;under(false);return}
       a.t+=S.cine?raw:dt;if(S.cine&&G.mode!=='royale')P.inv=Math.max(P.inv,.26);
@@ -187,7 +192,7 @@ for(const [cls,C] of Object.entries(KI)){
       if(VIC.on||!P.alive||P.roll>0)return;
       const a=S.cine||S.act;if(a){spineZero();hero.g.rotation.y=a.face;a.clock=clock}
       kiPose(hero,a||{k:'idle',clock,moving},cls);
-      kitBlend(cls+(a?a.k+a.n:'idle'+moving),cls==='iris'?[hero.parts.irisGun]:cls==='kiln'?[hero.parts.kilnCore]:[hero.parts[cls+'Wings']||hero.parts.koTail],raw)
+      kitBlend(cls+(a?a.k+a.n:'idle'+moving),cls==='iris'?[hero.parts.irisGun]:cls==='kiln'?[hero.parts.kilnFlame]:cls==='koa'?[hero.parts.koTail]:hero.parts[cls+'Wings'].children,raw)
     },
     cam(LK,dt){
       kitCam(S,LK,dt,C.shot||kiShot);
@@ -199,6 +204,6 @@ for(const [cls,C] of Object.entries(KI)){
       const near=h2Mix(c.near,Math.max(c.near,d-2.2),w);
       if(camera.near!==near){camera.near=near;camera.updateProjectionMatrix()}
     },
-    reset(){endCine();under(false);if(cls==='iris')kiPipTick(0,false,0);S.act=S.cine=S.dash=S.camOut=null;S.swings=0}
+    reset(){endCine();under(false);if(cls==='iris')kiPipTick(0,false,0);if(C.reset)C.reset();S.act=S.cine=S.dash=S.camOut=null;S.swings=0}
   }
 }

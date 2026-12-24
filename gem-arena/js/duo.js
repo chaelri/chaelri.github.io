@@ -135,7 +135,7 @@ const DUO_ON={
     const by=MP.peer;x/=100;z/=100;
     if(id===DUO.my){if(!P.alive||BR.over||BR.fin||duoSafe())return;P.inv=0;if(hold)n=Math.min(n,Math.ceil(P.hp+(P.guard||0))-1);if(n>0){
         brHurtMe(n,by,x,z,by.el);
-        if(by.cls==='kiln'&&kb<0)brShove(BR.me,Math.atan2(x-P.x,z-P.z),Math.min(42,-kb/10))
+        if(by.cls==='kiln'&&Math.abs(kb)>=85&&P.alive)brShove(BR.me,Math.atan2(P.x-x,P.z-z)+(kb<0?Math.PI:0),Math.min(80,Math.abs(kb)/10)) /* his chain hauls you in, his throw sends you off */
       }return}
     const e=DUO.ents.get(id);if(!e||e.net||e.state==='dead'||e.finHeld)return;
     if(e.isBot){if(e.rollT>0||brBlocked(e,true))return;n=brTough(e,n);if(hold)n=Math.min(n,Math.ceil(e.hp+e.guard)-1);if(n<=0)return;

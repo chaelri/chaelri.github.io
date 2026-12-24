@@ -9,7 +9,7 @@ BRK.fields=[];
 const brFaceOf=f=>f.isMe?P.face:f.face||0,brBehind=(b,f)=>!!(f.isMe||f.isBot)&&angDiff(brFaceOf(f),Math.atan2(b.x-f.x,b.z-f.z))>1.95;
 const brVeiled=u=>u.isMe?G.cls==='sable'&&SB.veil>0:u.veil>0;
 /* a tank takes less: the more he has been hit lately, and much less behind the shield */
-function brTough(e,n){if(e.cls==='sword'&&e.act&&e.act.k==='whirl'&&n>=1)return Math.max(1,Math.round(n*(1-KL_CFG.whirlCut)));if(e.cls!=='bram'||n<1)return n;const a=e.act;let c=1-(e.grit||0)*BM_CFG.gritCut;
+function brTough(e,n){if(e.cls==='sword'&&e.act&&e.act.k==='whirl'&&n>=1)return Math.max(1,Math.round(n*(1-KL_CFG.whirlCut)));if(e.cls==='kiln')return kilnTough(e,n);if(e.cls!=='bram'||n<1)return n;const a=e.act;let c=1-(e.grit||0)*BM_CFG.gritCut;
   if(a&&a.k==='bulwark'&&a.t<BM_CFG.wall){e.stored=(e.stored||0)+n*BM_CFG.wallCut;c*=1-BM_CFG.wallCut;e.domeHit=G.time+.12;if(e.shown)sfx('bmBlock')}else if(a&&a.k==='charge')c*=1-BM_CFG.chargeCut;
   e.grit=Math.min(BM_CFG.gritMax,(e.grit||0)+1);e.gritT=BM_CFG.gritDur;return Math.max(1,Math.round(n*c))}
 const brShove=(f,a,v)=>{if(!brUp(f)||f.net)return;const o=f.isMe?P:f;o.kx=Math.sin(a)*v;o.kz=Math.cos(a)*v};

@@ -10,9 +10,9 @@ const BR_HERO={
   rook:{name:'rook',role:'chain bolts and rails',hp:130,see:14,reach:8.5,speed:7.25,keep:4.8,el:'water',ink:'#9c4308',lit:'#ffdf75',gem:['#fff4cc','#ffd966','#ffbf3c','#d47812','#7c2d08']},
   bram:{name:'bram',role:'tank',hp:185,see:13,reach:3.0,speed:6.9,keep:1.8,el:'gem',ink:'#27479f',lit:'#9fc0ff',gem:['#e3ebff','#adc2ff','#6f93ff','#3357d6','#182c80']},
   koa:{name:'koa',role:'fighter',hp:148,see:13,reach:2.7,speed:7.35,keep:1.55,el:'gem',ink:'#1c4a5e',lit:'#a9ecf3',gem:['#f4fdff','#bfe6ee','#6fb4cf','#2f7698','#103a5a']},
-  vex:{name:'vex',role:'assassin',hp:140,see:14,reach:2.8,speed:7.7,keep:1.55,el:'gem',ink:'#761337',lit:'#ff9d9f',gem:['#fff0cc','#ff9d9f','#ff4268','#b7134a','#421732']},
+  vex:{name:'vex',role:'assassin',hp:156,see:14,reach:2.8,speed:7.7,keep:1.55,el:'gem',ink:'#761337',lit:'#ff9d9f',gem:['#fff0cc','#ff9d9f','#ff4268','#b7134a','#421732']},
   lumi:{name:'lumi',role:'support',hp:134,see:14,reach:8.5,speed:7,keep:6.4,el:'gem',ink:'#125450',lit:'#abffdc',gem:['#fffbe5','#c9ffdb','#88ffcd','#229888','#135452']},
-  kiln:{name:'kiln',role:'tank',hp:180,see:13,reach:3,speed:6.8,keep:1.7,el:'gem',ink:'#752a20',lit:'#ffda84',gem:['#fff1ac','#ffb438','#f27a30','#cb5133','#622231']},
+  kiln:{name:'kiln',role:'tank',hp:168,see:13,reach:3,speed:6.8,keep:1.7,el:'gem',ink:'#752a20',lit:'#ffda84',gem:['#fff1ac','#ffb438','#f27a30','#cb5133','#622231']},
   iris:{name:'iris',role:'marksman',hp:118,see:15,reach:12,speed:7,keep:8.5,el:'gem',ink:'#124553',lit:'#90ffe2',gem:['#e3fffa','#abffe5','#64f5d0','#108a85','#124553']},
   sable:{name:'sable',role:'assassin',hp:130,see:14,reach:2.5,speed:7.55,keep:1.5,el:'gem',ink:'#4a2a5e',lit:'#ff8aa0',gem:['#f0ecf7','#c9c0dc','#8a7fa8','#453a5e','#1c1529']},
 };
@@ -34,7 +34,7 @@ function brBody(cls){
   else if(cls==='support'){out.warden=buildDuskWarden(ch);out.warden.show(true)}
   else if(cls==='veya'){dressVeya(ch);out.veya=true}
   else if(cls==='rook'){dressRook(ch);out.rook=true}
-  else if(KI[cls]){dressKI(ch,cls);out.ki=true;out.extra=[pt.irisGun||pt.koTail||pt.kilnCore||pt.vexWings||pt.lumiWings]}
+  else if(KI[cls]){dressKI(ch,cls);out.ki=true;out.extra=[pt.irisGun||pt.koTail||pt.kilnFlame,...(pt[cls+'Wings']||{children:[]}).children].filter(Boolean)}
   else if(cls==='bram'){dressBram(ch);out.bram=true;out.extra=[pt.maul,pt.shield]}
   else if(cls==='sable'){dressSable(ch);out.sable=true;out.extra=pt.daggers}
   if(cls==='bow'){ch.g.traverse(o=>{if(o.geometry===stringGeo)out.string=o.geometry=stringGeo.clone();else if(o.geometry===bowLimb.geometry)o.geometry=out.limbG=bowLimb.geometry.clone()});out.bow=out.nock.parent;out.armL0=pt.arms[0].position.clone();out.armR0=pt.arms[1].position.clone()}
@@ -56,7 +56,7 @@ function brSpawnBot(cls,n,x,z,name=BR_HERO[cls].name+' '+n){
   const cfg=BR_HERO[cls],g=new THREE.Group(),body=brBody(cls),bar=new THREE.Group(),tex=brTag(name,'#ffffff');
   g.position.set(x,0,z);g.add(body.ch.g);if(body.fuse)g.add(body.fuse.holder);
   const back=brFlat(0x1c1315,0,8),fill=brFlat(0xf0506b,.002,9),shield=brFlat(0x6fd8ff,.003,10),tag=new THREE.Mesh(brPlaneG,new THREE.MeshBasicMaterial({map:tex,transparent:true,depthTest:false,depthWrite:false,toneMapped:false}));
-  back.scale.set(1.84,.32,1);fill.scale.set(1.68,.16,1);shield.scale.set(.01,.16,1);tag.scale.set(5.6,.84,1);tag.position.y=.56;tag.renderOrder=10;bar.add(back,fill,shield,tag);bar.position.y=3.35;g.add(bar);
+  back.scale.set(1.84,.32,1);fill.scale.set(1.68,.16,1);shield.scale.set(.01,.16,1);tag.scale.set(5.6,.84,1);tag.position.y=.56;tag.renderOrder=10;bar.add(back,fill,shield,tag);bar.position.y=cls==='kiln'?4:3.35;g.add(bar);
   const ice=new THREE.Mesh(tGeo.golem,new THREE.MeshBasicMaterial({color:0xcfefff,transparent:true,opacity:0,depthWrite:false}));ice.scale.set(1.5,2.2,1.5);ice.visible=false;g.add(ice);
   const rootM=new THREE.Mesh(ringG,new THREE.MeshBasicMaterial({color:0x5fe08f,transparent:true,opacity:0,depthWrite:false}));rootM.rotation.x=-Math.PI/2;rootM.position.y=.06;rootM.scale.setScalar(1.1);rootM.visible=false;g.add(rootM);
   scene.add(g);
@@ -191,7 +191,7 @@ function brTickBot(b,dt,raw){
     else{
       const walk=k0=>{if(!pl.go||b.root>0)return;const a=brSteer(b,pl.x,pl.z,dt);if(a===null)return;const k=(pl.slow||1)*k0;vx=Math.sin(a)*sp*k;vz=Math.cos(a)*sp*k;moving=true;if(pl.face===null)pl.face=a+Math.sin((b.look+=dt)*1.7)*.22};
       if(b.act){brActTick(b,dt);const c=b.act;
-        if(!c||c.k==='ult'||c.k==='cleave'||c.k==='dive'||c.k==='breach'||c.k==='surf'||c.k==='kickshot'||c.k==='stoop'||c.k==='charge'||c.k==='shadowstep');
+        if(!c||c.k==='ult'||c.k==='cleave'||c.k==='dive'||c.k==='breach'||c.k==='surf'||c.k==='kickshot'||c.k==='stoop'||c.k==='hook'||c.k==='toss'||c.k==='flit'||c.k==='charge'||c.k==='shadowstep');
         else if(c.k==='whirl'){if(f&&!(b.root>0)){const a=Math.atan2(f.x-b.x,f.z-b.z);vx=Math.sin(a)*sp*KL_CFG.whirlSpd;vz=Math.cos(a)*sp*KL_CFG.whirlSpd}}
         else if(c.k==='swing'&&c.n===2&&c.t>.03&&c.t<.17&&f&&d>1.1){vx=Math.sin(b.face)*10;vz=Math.cos(b.face)*10} /* the thrust steps in */
         else{walk(.85);if(f&&c.k!=='snipe')b.face=angLerp(b.face,Math.atan2(f.x-b.x,f.z-b.z),1-Math.exp(-12*dt))}}
@@ -214,7 +214,7 @@ function brTickBot(b,dt,raw){
   brRegen(b,dt);brShow(b,raw,moving)}
 function brShow(b,raw,moving){
   const hid=P.alive&&!BR.over&&brHid(BR.me,b);b.g.visible=!hid;b.shown=!hid&&brNear(b.x,b.z);if(hid)return; /* shown = in view and close enough to hear */
-  if(Math.hypot(b.x-P.x,b.z-P.z)<32){brDraw(b,raw,moving);bwPose(b,b.ch.g,b.g.position.x,b.g.position.y,b.g.position.z);if(b.fuse){b.g.updateMatrixWorld(true);b.fuse.sync()}if(b.sable&&brSbGone(b)||b.cls==='koa'&&koGone(b.act))b.g.visible=false}else b.g.visible=false}
+  if(Math.hypot(b.x-P.x,b.z-P.z)<32){brDraw(b,raw,moving);bwPose(b,b.ch.g,b.g.position.x,b.g.position.y,b.g.position.z);if(b.fuse){b.g.updateMatrixWorld(true);b.fuse.sync()}if(b.sable&&brSbGone(b)||KI[b.cls]?.gone&&KI[b.cls].gone(b.act))b.g.visible=false}else b.g.visible=false}
 /* ---- damage between rivals (yours goes through hitEnemy) ---- */
 function brDash(b,ang,cd){
   if(b.net||b.rollCD>0||b.rollT>0||b.act||b.root>0||b.stun>0||brHeldBy(b))return false;

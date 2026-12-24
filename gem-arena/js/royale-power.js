@@ -4,7 +4,7 @@
    Power-ups: tier I to III get steeply stronger, and tier III adds a perk:
      shield  grows back when nobody hits you     damage  a knockout heals you
      speed   the roll recharges twice as fast    sight   nearby rivals show on the map */
-const BR_NEED={sword:440,bow:400,support:300,veya:560,rook:540,bram:300,sable:440,koa:410,iris:430,kiln:370,vex:415,lumi:345},BR_PASSIVE=75,BR_KO_CHARGE=.1;
+const BR_NEED={sword:440,bow:400,support:300,veya:560,rook:540,bram:300,sable:440,koa:410,iris:430,kiln:370,vex:480,lumi:345},BR_PASSIVE=75,BR_KO_CHARGE=.1;
 const BR_PERK={calm:5,regrow:.12,heal:.3,sense:22,zoom:[1,1.05,1.1,1.16]};
 function brCharge(u,n){if(!u||BR.over||!Number.isFinite(n))return;
   if(u.isMe){if((G.cls==='veya'&&VY.garden>0)||(G.cls==='rook'&&RK.cages.length>0)||BM.fields.length>0)return;if(P.alive&&P.charge<1)P.charge=Math.min(1,P.charge+n)}

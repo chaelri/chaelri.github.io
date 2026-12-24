@@ -183,9 +183,9 @@ function royaleAuto(dt){
     else if(G.cls==='veya'){if(!(P.acd.briar>0)&&d<10.5)veyaCast('briar');else if(!(P.acd.seed>0)&&d<11)veyaCast('seed')}
     else if(G.cls==='rook'){if(!(P.acd.tripwire>0)&&d<9.5)rookCast('tripwire');else if(!(P.acd.railrush>0)&&d<9)rookCast('railrush')}
     else if(G.cls==='koa'){if(kitDash());else if(d>3.2&&d<11&&!(P.acd.dive>0))castActive('dive');else if(d<5&&!(P.acd.surf>0))castActive('surf')}
-    else if(G.cls==='vex'){if(d<10&&!(P.acd.quill>0))castActive('quill');else if(d<8&&!(P.acd.stoop>0))castActive('stoop')}
-    else if(G.cls==='lumi'){if(!(P.acd.chime>0)&&lumiFriends(P,8).some(b=>b.hp<b.max*.83))castActive('chime');else if(d<5&&!(P.acd.gust>0))castActive('gust')}
-    else if(G.cls==='kiln'){if(d>2.8&&d<8&&!(P.acd.draft>0))castActive('draft');else if(d<4&&!(P.acd.temper>0))castActive('temper')}
+    else if(G.cls==='vex'){const again=vexAgain(P,'quills');if(again==='recall')castActive('quills');else if(d<8&&!(P.acd.stoop>0)&&(vexPrey(P,f)||P.acd.quills>0))castActive('stoop');else if(!again&&d<8&&!(P.acd.quills>0))castActive('quills')}
+    else if(G.cls==='lumi'){const L=KIT.lumi.S.lamp,at=L?Math.hypot(f.x-L.x,f.z-L.z):99;if(L&&L.up&&at<3.3&&(lumiWrapped(P,f)||P.acd.cocoon>1))castActive('lantern');else if(d<8&&!(P.acd.cocoon>0)&&(at<3.3||P.acd.lantern>0))castActive('cocoon');else if(!L&&d<8&&!(P.acd.lantern>0))castActive('lantern')}
+    else if(G.cls==='kiln'){if(d>3.2&&d<9.5&&!(P.acd.hook>0))castActive('hook');else if(d<3&&!(P.acd.toss>0))castActive('toss')}
     else if(G.cls==='iris'){if(d<4.4&&!(P.acd.kickshot>0))castActive('kickshot');else if(d<12&&!(P.acd.salvo>0))castActive('salvo')}
     else if(G.cls==='bram'){if(!(P.acd.charge>0)&&d>2.6&&d<8)bramCast('charge');else if(!(P.acd.bulwark>0)&&d<4.5&&G.time-(u.hitT||-9)<1)bramCast('bulwark')}
     else if(G.cls==='sable'){if(!(P.acd.veil>0)&&d>3.5&&d<12)sableCast('veil');else if(!(P.acd.shadowstep>0)&&d<8.2)sableCast('shadowstep')}

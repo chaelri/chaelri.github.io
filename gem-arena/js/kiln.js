@@ -1,105 +1,265 @@
 'use strict';
-/* Kiln, a walking foundry. Player, rival and remote replay share the same clock. */
-const KILN_TIME={piston:[.54,.22],draft:[.68,.32],temper:[.62,.26],ultkiln:[2.12,1.12]};
+/* ================= Kiln: the Walking Foundry (tank) =================
+   The tall one: longer legs and arms than anybody else, a furnace for a chest, fists like anvils.
+   Basic   : Hammerfall: hook, hook, then both fists down. The slam leaves a pool of lava.
+   Passive : Home Fire: his own lava burns everyone else and builds his shield while he stands in it.
+   E       : Chain Hook: a chain down a line. The first one it catches is reeled in; dragged through lava, they are scorched.
+   R       : Forge Throw: picks up whoever is in front of him and throws them where you steer. They land in lava; a wall behind them hurts more.
+             Nobody in reach: he tears a slab out of the ground and throws that.
+   F (Ult) : Meltdown: the furnace blows and he grows. For 8 s every punch is a slam, he takes a third less, and E and R are ready again.
+   The loop: hook them in, slam, throw them into the wall, hook them back through the fire.
+   One set of rules for you, the rivals and the other phone (u is P or a rival); js/koa-iris.js runs the clock. */
+const KN={lift:.92,arm:1.1,poolR:2.15,poolDur:4.6,poolTick:.7,cap:24,feed:4,hook:10.5,hookV:36,reelV:27,near:1.75,grab:3.2,lob:4.4,far:7.4,crash:2.8,hoist:.3,fly:.44,big:8,bigCut:.35,blast:5.6};
+const KILN_TIME={piston:[.56,.2],hook:[1.4,.24],toss:[.98,.17],ultkiln:[2.05,1.12]};
 const KILN_UPS=[
-  ['kiln','draft','backdraft','pull foes in a wide cone toward you and briefly stun them',8,'M3 4l9 5 9-5M3 10l9 5 9-5M12 15v7m-4-4 4 4 4-4'],
-  ['kiln','temper','temper','raise your shield to 24 and prime your next punch for a blast',11,'M12 2l9 4v6q-1 6-9 10Q4 18 3 12V6zM12 7v10M7 12h10']
+  ['kiln','hook','chain hook','throw a chain and reel in the first foe it catches. dragging them through your lava scorches them',8,'M3.4 5.2a2.6 2.6 0 1 1 3.8 3.4L8.4 10l1.7-1.6 1.7 1.8-1.7 1.6 1.6 1.7a5.4 5.4 0 0 1 7.6-1.9l1.9-1 .2 5.6-5-2.4 1.2-.7a3 3 0 0 0-3.8 4.5 3 3 0 0 0 4.4.4l1.7 1.9a5.6 5.6 0 0 1-8.3-7.1L4.9 7.7a2.6 2.6 0 0 1-1.5-2.5Z'],
+  ['kiln','toss','forge throw','grab the foe in front of you and throw them where you steer, into lava. hitting a wall hurts more',9,'M9.2 2.4h5.6l2 3-2 3H9.2l-2-3ZM4 9.4l2.6-1.2 2.6 3.4h5.6l2.6-3.4L20 9.4l-3.2 5V21h-3.4v-4h-2.8v4H7.2v-6.6Z']
 ];
-const KILN_ULT={name:'Meltdown',title:'meltdown: detonate the furnace around you and knock foes away. every third punch blasts all around you',
+const KILN_ULT={name:'Meltdown',title:'meltdown: the furnace blows and you grow for 8 seconds. every punch is a slam, you take a third less damage, and both skills are ready again',
   i:'<path d="M12 2Q13 8 7 12L5 8Q0 19 12 22Q24 20 19 9L16 12Z M12 13L9 18L12 21L15 18Z"/>'};
-const KILN_KIT={basic:'piston',range:3,cycle:3,cd:.78,slots:['draft','temper'],aim:{draft:8,temper:3},reach:5.6,vig:'69,20,8',
-  dmg:{piston:12,third:24,draft:18,ult:47},color:0xffb438,start:kilnStart,advance:kilnAdvance,shot:kilnShot};
+const KILN_KIT={basic:'piston',range:3.2,cycle:3,cd:.74,slots:['hook','toss'],aim:{hook:KN.hook,toss:8.5},reach:5.6,vig:'69,20,8',
+  dmg:{piston:9,third:15,pool:3,hook:10,scorch:13,grab:4,crash:19,wall:14,ult:30},color:0xffb438,start:kilnStart,advance:kilnAdvance,shot:kilnShot,take:kilnTake,reset:kilnReset,speed:()=>kilnBig(P)?1.06:1,far:()=>kilnBig(P)?4.7:3.2};
+/* mixed from the recorded samples the game already ships */
+Object.assign(SND,{
+  knSwing:[[['cloth',.7,.7],['impactSoft_medium',.4,.7]]],
+  knHit:[[['impactPlate_heavy',.5,.8],['impactPunch_heavy',.5,.8]]],
+  knSlam:[[['impactPlate_heavy',.6,.55],['explosionCrunch',.4,.75],['slime',.35,.6,0,.05]]],
+  knHook:[[['drawKnife',.6,.6],['impactPlate_light',.5,1.5,0,.05],['impactPlate_light',.45,1.7,0,.12]]],
+  knCatch:[[['impactPlate_heavy',.6,1.15],['impactPlate_light',.5,.9,0,.06]]],
+  knGrab:[[['impactPunch_heavy',.6,.7],['impactPlate_light',.4,.7]]],
+  knThrow:[[['cloth',.9,.6],['thrusterFire',.4,1.3,.4]]],
+  knCrash:[[['impactMining',.8,.65],['explosionCrunch',.55,.7],['lowFrequency_explosion',.45,1,.9]]],
+  knSizzle:[[['slime',.5,.7],['thrusterFire',.25,1.8,.3]]],
+  knCharge:[[['spaceEngineLow',.6,.8,1.1],['impactPlate_heavy',.35,.5]]],
+  knBlow:[[['lowFrequency_explosion',.9,.9,1.4],['explosionCrunch',.8,.55],['impactPlate_heavy',.5,.45]]]});
+const knS=u=>u===P?KIT.kiln.S:u,kilnBig=u=>(knS(u).titan||0)>G.time,knBody=u=>u===P?hero:u.ch;
+const KN_POOLS=[],knIn=(u,x,z)=>KN_POOLS.some(q=>!q.dead&&q.u===u&&Math.hypot(q.x-x,q.z-z)<q.r+.35);
+
+/* ================= his body ================= */
+/* long legs and arms: the same joints, moved apart. on=false puts your shared model back to everybody's size */
+function kilnStature(h,on){
+  const p=h.parts,inner=p.hips.parent,R=h.knRest||(h.knRest={y:inner.position.y,k:-p.elbows[0].position.y,g:-p.knees[0].position.y,x:p.arms.map(a=>a.position.x),ak:p.arms.map(a=>[a.children[0].scale.clone(),a.userData.lower.children[0].scale.clone()]),lk:p.legs.map(a=>[a.children[0].scale.clone(),a.userData.lower.children[0].scale.clone()])});
+  const leg=on?1+KN.lift/DIM.LEG:1,arm=on?KN.arm:1,set=(l,k,i,s,w)=>{const[a,b]=k[i];l.children[0].scale.set(a.x*w,a.y*s,a.z*w);l.userData.lower.children[0].scale.set(b.x*w,b.y*s,b.z*w)};
+  p.legs.forEach((l,i)=>{set(l,R.lk,i,leg,on?1.02:1);p.knees[i].position.y=-R.g*leg});p.arms.forEach((a,i)=>{set(a,R.ak,i,arm,on?1.1:1);p.elbows[i].position.y=-R.k*arm;a.position.x=R.x[i]+(on?(i?.17:-.17):0)});
+  p.neck.scale.setScalar(on?.84:1);h.kn=on;h.knLeg=leg;knSize(h,0)}
+/* k 0..1: how much of the giant he is; his feet stay on the ground */
+function knSize(h,k){const inner=h.parts.hips.parent,s=1+.38*k;inner.scale.setScalar(s);inner.position.y=h.knRest.y+(h.kn?KN.lift*s:0)}
 
 function dressKiln(h){
-  const list=[],g=h2Geo(),{neck,spine,hips,arms,elbows}=h.parts;
-  h.hip0=hips.position.y;
-  const iron=hlM('#554359','#190f21',.85),copper=hlM('#ff8250','#8e291e',1.1),
-    brass=hlM('#ffdf86','#b85513',1.2),fire=hlM('#fff5bf','#ff7408',1.6);
-  const put=(p,geo,m,pos,scale,rot,ink=.06)=>hlPut(list,p,geo,m,pos,rot,scale,ink);
-  put(neck,gemGeo([[0,-.09],[.53,-.05],[.67,.18],[.67,.62],[.43,.89],[0,.94]],10),iron);
-  put(neck,g.drum,copper,[0,.69,0],[.69,.16,.69]);
-  put(neck,g.box,fire,[0,.41,.62],[1,.19,.1]);
-  for(const x of [-.32,0,.32])put(neck,g.box,iron,[x,.41,.69],[.08,.29,.07]);
-  put(neck,g.shard,brass,[0,.72,.7],[.17,.23,.08]);
-  put(spine,g.drum,copper,[0,.21,0],[.57,.57,.47]);
-  const core=h.parts.kilnCore=hlGroup(spine,[0,.24,.47]);
-  put(core,g.drum,brass,[0,0,0],[.29,.13,.29],[Math.PI/2,0,0]);
-  put(core,g.shard,fire,[0,0,.1],[.21,.21,.13]);
-  for(const [i,s] of [-1,1].entries()){
-    const stack=hlGroup(spine,[s*.53,.48,-.34],[0,0,-s*.36]);
-    put(stack,g.drum,iron,[0,.47,0],[.2,1.1,.2]);
-    put(stack,g.drum,brass,[0,1,0],[.25,.15,.25]);
-    put(stack,g.drum,fire,[0,1.09,0],[.18,.04,.18]);
-    put(arms[i],g.drum,copper,[s*.09,-.05,0],[.39,.34,.39]);
-    put(elbows[i],g.drum,iron,[0,-.26,0],[.34,.65,.34]);
-    for(const y of [-.06,-.48])put(elbows[i],g.drum,brass,[0,y,0],[.36,.1,.36]);
-    put(elbows[i],g.drum,fire,[0,-.6,0],[.23,.07,.23]);
-  }
+  const list=[],g=h2Geo(),{neck,spine,hips,arms,legs,elbows,knees}=h.parts;
+  h.hip0=hips.position.y;kilnStature(h,true);
+  const iron=hlM('#6d5a72','#1d1226',.85),dark=hlM('#33253a','#0d0713',.6),copper=hlM('#ff8650','#8e291e',1.1),brass=hlM('#ffdf86','#b85513',1.2),fire=hlM('#fff3b0','#ff6a08',1.5),ember=hlM('#ffb14a','#e8420c',1.3);
+  const put=(p,geo,m,pos,scale,rot,ink=.06)=>hlPut(list,p,geo,m,pos,rot,scale,ink),spike=hlGeo().spike;
+  /* helm: a tall smith's mask with one lit slit, a jaw guard, and swept horns that vent */
+  put(neck,gemGeo([[0,-.06],[.42,-.02],[.55,.2],[.56,.56],[.4,.86],[0,.98]],9),iron,[0,0,0],[1,1,1.02],[0,0,0],.075);
+  put(neck,g.box,dark,[0,.42,.46],[.82,.26,.24],[0,0,0],0);
+  for(const s of[-1,1]){put(neck,g.box,fire,[s*.19,.43,.585],[.25,.09,.05],[0,0,s*.24],0);
+    put(neck,g.block,copper,[s*.27,.13,.43],[.62,.4,.4],[.2,s*.45,-s*.16],.05);
+    put(neck,spike,brass,[s*.46,.6,-.04],[.27,.5,.27],[-.25,0,-s*1.12],.055);put(neck,spike,ember,[s*.82,.76,-.16],[.2,.52,.2],[-.3,0,-s*.24],.05)}
+  put(neck,g.kite,brass,[0,.72,.5],[.26,.3,.16],[-.3,0,0],.05);
+  /* fire where a plume would be; it burns higher when he is the giant */
+  const flame=h.parts.kilnFlame=hlGroup(neck,[0,.84,-.06]);
+  [[0,0,.52,-.1,.2],[-.13,-.05,.38,-.32,.15],[.13,-.05,.4,-.3,.15],[0,-.22,.44,-.62,.16]].forEach(([x,z,l,r,w],i)=>put(flame,spike,i%2?ember:fire,[x,0,z],[w,l,w],[r,0,-x*1.6],.045));
+  /* chest: heavy on top, narrow at the waist, with the furnace door in the middle */
+  put(spine,gemGeo([[.34,.3],[.62,.58],[.72,.84],[.56,1.04],[0,1.1]],9),iron,[0,0,-.02],[1.14,1,.98],[0,0,0],.085);
+  put(spine,gemGeo([[.44,0],[.52,.08],[.5,.17],[.4,.2]],9),brass,[0,.95,-.02],[1.02,.8,1],[0,0,0],.05);
+  const core=h.parts.kilnCore=hlGroup(spine,[0,.68,.55]);
+  put(core,g.drum,brass,[0,0,0],[.31,.15,.31],[Math.PI/2,0,0],.055);put(core,g.drum,fire,[0,0,.05],[.23,.14,.23],[Math.PI/2,0,0],0);
+  for(const x of[-.11,.11])put(core,g.box,dark,[x,0,.14],[.05,.44,.05],[0,0,0],0);
+  for(const s of[-1,1]){put(spine,g.block,copper,[s*.44,.72,.38],[.42,.56,.3],[0,s*.62,s*.14],.05);put(spine,g.shard,ember,[s*.3,.3,.44],[.045,.15,.04],[0,0,s*.4],0);
+    /* two stacks up his back, lit inside */
+    put(spine,g.drum,dark,[s*.36,1.02,-.5],[.16,.72,.16],[-.3,0,-s*.2],.055);put(spine,g.drum,brass,[s*.43,1.36,-.61],[.21,.12,.21],[-.3,0,-s*.2],.05);put(spine,g.drum,fire,[s*.44,1.42,-.63],[.14,.06,.14],[-.3,0,-s*.2],0)}
+  /* hips: a wide belt and a split iron apron */
+  put(hips,g.drum,brass,[0,.12,0],[.5,.15,.47],[0,Math.PI/8,0],.055);put(hips,g.shard,fire,[0,.12,.48],[.13,.13,.08],[0,0,0],.04);
+  put(hips,g.kite,copper,[0,-.2,.38],[.42,.42,.2],[-.14,0,0],.055);for(const s of[-1,1])put(hips,g.block,iron,[s*.44,-.08,.04],[.3,.44,.58],[0,0,s*.3],.055);
+  for(const[i,a]of arms.entries()){const s=i?1:-1,e=elbows[i];
+    /* shoulders you could stand on */
+    put(a,gemGeo([[.5,-.12],[.58,.02],[.5,.24],[.26,.42],[0,.46]],8),iron,[s*.04,-.03,0],[.84,.9,.9],[0,0,-s*.24],.08);
+    put(a,gemGeo([[.5,0],[.56,.05],[.5,.11]],8),brass,[s*.03,-.15,0],[.9,1,.95],[0,0,-s*.24],.045);
+    put(a,spike,ember,[s*.2,.28,0],[.24,.42,.24],[0,0,-s*.5],.05);
+    /* forearms widen into the fist: iron, a brass cuff, four lit knuckles */
+    const y=-.33;put(e,gemGeo([[.17,0],[.27,-.1],[.3,-.27],[.25,-.35]].reverse(),8),copper,[0,.05,0],[1,1,1],[0,0,0],.065);
+    put(e,g.drum,brass,[0,y+.02,0],[.3,.09,.3],[0,Math.PI/8,0],.05);
+    put(e,g.block,iron,[0,y-.21,.03],[.86,.44,.92],[0,Math.PI/6,0],.08);
+    for(let j=0;j<4;j++)put(e,g.shard,fire,[(j-1.5)*.145,y-.41,.1],[.075,.08,.115],[0,0,0],.035);
+    put(e,g.block,iron,[-s*.27,y-.17,.18],[.26,.28,.32],[.3,0,s*.4],.05)}
+  for(const[i,l]of legs.entries()){const s=i?1:-1,j=knees[i],lo=l.userData.lowerLen*h.knLeg;
+    put(l,gemGeo([[.18,-.72],[.23,-.5],[.27,-.16],[.19,0]],7),dark,[0,0,0],[1,1,1.05],[0,0,0],.055);
+    put(j,gemGeo([[.19,.04],[.26,-.12],[.2,-.42],[.27,-.66]].reverse(),7),iron,[0,.02,.01],[1,1,1.08],[0,0,0],.06);
+    put(j,g.kite,brass,[0,.06,.22],[.2,.2,.15],[-.1,0,0],.045);put(j,g.shard,ember,[0,-.28,.25],[.045,.2,.04],[0,0,0],0);
+    put(j,gemGeo([[0,0],[.3,0],[.35,.07],[.28,.2],[0,.24]],7),copper,[s*.02,-lo,.1],[1,1,1.42],[0,0,0],.065);
+    for(const x of[-.14,.14])put(j,g.shard,ember,[x+s*.02,-lo+.08,.55],[.08,.08,.1],[0,0,0],.03)}
   kilnPose(h,{k:'idle'});return list
 }
+
+/* ---- how he stands and moves. t = seconds into the move ---- */
 function kilnPose(h,s){
-  const {arms,elbows,spine,neck,air,kilnCore}=h.parts,t=s.t||0,k=s.k,ult=k==='ult',slam=ult||k==='piston'&&s.n===2;
-  const at=KILN_TIME[ult?'ultkiln':k]?.[1]||1,w=ease(clamp(t/at)),hit=easeOut(clamp((t-at+.09)/.09))*(1-ease(clamp((t-at)/.3))),lift=w*(1-hit)*(t<at?1:0);
-  const side=s.n===1?-1:1,breath=Math.sin((s.clock||0)*3);
-  air.position.y=ult?.85*Math.sin(Math.PI*w):0;
-  spine.rotation.set(.08+.42*hit-.26*lift,slam?0:side*(.38*lift-.46*hit),0);
-  neck.rotation.set(-.08-.22*hit,-spine.rotation.y*.6,0);
-  kilnCore.rotation.z=(s.clock||0)*(ult?7:1.4);
-  kilnCore.scale.setScalar(1+.06*breath+.38*lift);
-  for(const [i,d] of [-1,1].entries()){
-    const punch=k==='piston'&&!slam&&side===d,open=k==='draft'?lift:k==='temper'?hit:0;
-    arms[i].rotation.set(-.35+.04*breath-(slam?2.5*lift+.72*hit:punch?1.22*hit:open),0,d*(.36+.75*open+.34*lift));
-    elbows[i].rotation.set(-.9+(punch?.83*hit:slam?.61*lift:0),0,0)
-  }
+  const{arms:A,elbows:E,spine,neck,hips,legs,knees,air,kilnCore,kilnFlame}=h.parts,t=s.t||0,k=s.k,c=s.clock||0,big=h.big||0,ult=k==='ult';
+  const seg=(a,b)=>clamp((t-a)/(b-a)),mix=h2Mix,arm=(i,x,z,e)=>{A[i].rotation.set(x,0,(i?1:-1)*z);E[i].rotation.set(e,0,0)};
+  const low=(v,w=.16)=>{hips.position.y=h.hip0-.2*v;legs[0].rotation.set(-.62*v,0,-w*v);legs[1].rotation.set(.12*v,0,w*v);knees[0].rotation.x=.95*v;knees[1].rotation.x=.62*v};
+  knSize(h,big);air.position.y=0;kilnCore.rotation.z=c*(ult||big?3.4:.8);kilnCore.scale.setScalar(1+.05*Math.sin(c*4)+.22*big);
+  kilnFlame.rotation.set(.09*Math.sin(c*9)-(s.moving?.4:0),0,.08*Math.sin(c*7.3));kilnFlame.scale.set(1+.35*big,1+.14*Math.sin(c*13)+.75*big,1+.35*big);
+  if(k==='idle'){
+    if(s.moving){spine.rotation.x=.2;neck.rotation.x=-.14;A.forEach((a,i)=>{a.rotation.z=(i?1:-1)*.3;E[i].rotation.x=-.75});return}
+    const b=Math.sin(c*2.4);low(.16,.7);hips.position.y+=.02*b;spine.rotation.set(.1+.02*b,0,0);neck.rotation.set(-.08,0,0);arm(0,-.22+.03*b,.34,-.62);arm(1,-.22-.03*b,.34,-.62);return}
+  if(k==='piston'&&s.n===2){ /* both fists up over the horns, then through the floor */
+    const w=easeOut(seg(0,.15)),d=seg(.13,.2)**2,r=ease(seg(.34,.56)),b=1-r;low(mix(.5,mix(.1,1.5,d),b),.3);air.position.y=.42*Math.sin(Math.PI*seg(.03,.2));
+    for(const i of[0,1])arm(i,mix(-.22,mix(-2.95*w,-.62,d),b),mix(.34,mix(.1,.02,d),b),mix(-.62,mix(-.85*w,-.12,d),b));
+    spine.rotation.x=mix(.1,mix(-.34*w,.78,d),b);neck.rotation.x=-spine.rotation.x*.6;return}
+  if(k==='piston'){ /* a wide hook with the whole back in it */
+    const i=s.n===1?0:1,q=i?1:-1,w=easeOut(seg(0,.12)),d=ease(seg(.11,.2)),r=ease(seg(.3,.54)),b=1-r;low(.75,.26);
+    spine.rotation.set(.22,q*mix(-.75*w,.85,d)*b*-1,0);hips.rotation.y=-q*mix(-.25*w,.35,d)*b;neck.rotation.set(-.1,q*mix(-.45*w,.5,d)*b,0);
+    arm(i,mix(-.22,mix(-.7,-1.5,d),b),mix(.34,mix(1.35*w,-.3,d),b),mix(-.62,mix(-1.3,-.35,d),b));arm(1-i,-.7,.36,-1.35);return}
+  if(k==='hook'){ /* he throws it like an anchor, then hauls */
+    const w=easeOut(seg(0,.16)),d=ease(seg(.15,.25)),pull=s.reel?.5+.5*Math.sin(c*26):0;low(.9,.3);
+    spine.rotation.set(mix(-.12*w,.34,d)-(s.reel?.62:0),mix(.8*w,-.5,d)*(s.reel?.3:1),0);neck.rotation.set(s.reel?.2:-.18,-spine.rotation.y*.7,0);
+    arm(1,mix(-2.6*w,-1.5,d)+.3*pull,mix(.5,-.08,d),s.reel?-1.1-.5*pull:mix(-.9,-.05,d));arm(0,s.reel?-1.35:-.4,s.reel?-.1:.7,s.reel?-1.2+.5*pull:-.8);return}
+  if(k==='toss'){ /* down for them, up over his head, gone */
+    const g=ease(seg(0,.15)),u=ease(seg(.17,.17+KN.hoist)),f=ease(seg(.5,.6)),r=ease(seg(.74,.98)),b=1-r;low(mix(.5,mix(1.35,mix(.35,1,f),u),b)*(g*.7+.3),.32);
+    for(const i of[0,1])arm(i,mix(-.22,mix(mix(-1.15*g,-3.02,u),-.95,f),b),mix(.34,mix(.1,.24,u)*(1-.5*f),b),mix(-.62,mix(-.25,-.14,u),b));
+    spine.rotation.x=mix(.1,mix(mix(.72*g,-.24,u),.7,f),b);neck.rotation.x=-spine.rotation.x*.55;return}
+  if(ult){ /* folds over the furnace, shakes, then opens */
+    const w=easeOut(seg(0,.4)),sh=t<1.12?Math.sin(c*70)*.03*seg(.25,1.1):0,o=easeOut(seg(1.08,1.24)),r=ease(seg(1.75,2.05)),b=1-r;low(mix(.5,mix(1.6*w,1.05,o),b),.34);air.position.y=.9*Math.sin(Math.PI*seg(1.05,1.42));
+    spine.rotation.set(mix(.1,mix(.85*w,-.42,o),b)+sh,sh,0);neck.rotation.x=mix(-.08,mix(.4*w,-.4,o),b);
+    for(const i of[0,1])arm(i,mix(-.22,mix(-1.15*w,-.7,o),b),mix(.34,mix(-.42*w,1.75,o),b),mix(-.62,mix(-1.7,-.75,o),b));kilnCore.scale.multiplyScalar(1+.55*w*b)}
 }
+
+/* ================= fire and iron ================= */
+let KNM=null;
+const knM=()=>KNM||(KNM={lava:gemMat('#ffe07a','#ff5a0a',.7),crust:gemMat('#6a4a55','#1a0d17',.7),iron:gemMat('#8d7a92','#241629',1),copper:gemMat('#ff8650','#8e291e',1),brass:gemMat('#ffdf86','#b85513',1.1)});
+const knSpit=(x,z,n,v,up)=>{for(let i=0;i<n;i++){const a=rnd(0,6.28),s=rnd(.4,1)*v;iceShard(x+Math.sin(a)*.4,rnd(.15,.6),z+Math.cos(a)*.4,i%3?['#ffd36a','#f04e08']:['#6a4a55','#1a0d17'],rnd(.6,1.5),Math.sin(a)*s,rnd(.5,1)*up,Math.cos(a)*s,rnd(.4,.75))}};
+/* slabs of floor thrown up around a hit, lit from below */
+function knRocks(x,z,r,n,h,life=.6){
+  const A=k2(),M=knM(),g=new THREE.Group();g.position.set(x,0,z);
+  for(let i=0;i<n;i++){const a=i/n*6.283+rnd(-.12,.12),k=h*rnd(.7,1.2);kPart(g,A.spire,i%3?M.crust:M.lava,[Math.sin(a)*r,0,Math.cos(a)*r],[.42*Math.cos(a),i,-.42*Math.sin(a)],[k*.44,k,k*.44],.06)}
+  kfx(g,life,t=>{const up=easeOut(clamp(t/.1)),dn=ease(clamp((life-t)/.24)),q=.86+.2*easeOut(t/life);g.scale.set(q,Math.max(.001,up*dn),q)})}
+function knSlamFx(u,x,z,big){
+  ringFx(x,z,0xfff0b8,.35,big?4.6:3.1,.3,.95);ringFx(x,z,0xff6a1c,.35,big?5.8:3.9,.46,.9);knRocks(x,z,big?2.2:1.35,big?10:7,big?1.7:1);knSpit(x,z,big?14:8,big?8:5.5,big?9:7);
+  shake=Math.max(shake,u===P?big?.42:.26:big?.2:.12)}
+/* a pool of lava. It burns the other side and feeds his shield; the fight is meant to move into it */
+function kilnPool(u,x,z,r=KN.poolR,life=KN.poolDur){
+  const mine=KN_POOLS.filter(q=>!q.dead&&q.u===u);if(mine.length>4)mine[0].end=true;
+  const A=k2(),M=knM(),g=new THREE.Group(),q={u,x,z,r,t:0,tick:.35,dead:false,end:false},own=u===P||u.ally;KN_POOLS.push(q);g.position.set(x,.13,z);
+  const crust=kFloor(g,A.disc,A.mkFlat(0x2a0f12,.85),.045,r),hot=kFloor(g,A.disc,A.mkFlat(0xff5a0c,.95),.055,r*.9),mid=kFloor(g,A.disc,A.mkFlat(0xffb02e,.95),.062,r*.6),rim=kFloor(g,A.ring,A.mk(own?0xffe39a:0xff3b4e,.9),.075,r);
+  const plates=[...Array(7)].map((_,i)=>{const a=i*.9+rnd(-.2,.2),d=r*rnd(.3,.8);return kPart(g,A.shard,M.crust,[Math.sin(a)*d,.07,Math.cos(a)*d],[0,i,0],[r*rnd(.13,.24),.05,r*rnd(.1,.18)])}),
+    pops=[0,1,2].map(i=>kPart(g,A.shard,M.lava,[0,0,0],[0,i,0],[.16,.16,.16],.04));
+  let off=0;
+  koLive(g,(t,dt)=>{q.t=t;const up=u===P?P.alive:brUp(u);if(!off&&(t>life||q.end||!up)){off=t;q.dead=true;const i=KN_POOLS.indexOf(q);if(i>=0)KN_POOLS.splice(i,1)}
+    const o=off?1-clamp((t-off)/.35):1,k=easeOut(clamp(t/.16))*(off?.6+.4*o:1),b=1+.03*Math.sin(t*5);if(off&&o<=0)return true;
+    crust.scale.setScalar(r*1.06*k);hot.scale.setScalar(r*.92*k*b);mid.scale.setScalar(r*(.58+.05*Math.sin(t*3.1))*k);rim.scale.setScalar(r*k*(1.02+.02*Math.sin(t*6)));crust.material.opacity=.85*o;hot.material.opacity=.95*o;mid.material.opacity=.9*o;rim.material.opacity=(own?.55:.9)*o;
+    plates.forEach((m,i)=>{m.position.y=.07+.03*Math.sin(t*2.4+i);m.scale.y=.05*o});
+    pops.forEach((m,i)=>{const w=(t*.8+i*.37)%1,a=i*2.1+Math.floor(t*.8+i*.37)*2.4,d=r*(.25+.17*i);m.position.set(Math.sin(a)*d,1.1*Math.sin(Math.PI*w)-.1,Math.cos(a)*d);m.scale.setScalar(.16*(1-w*.6)*o)});
+    if(off)return false;
+    if((q.tick-=dt)<=0){q.tick=KN.poolTick;for(const e of koPrey(u,x,z,r-.25)){koHit(u,e,KILN_KIT.dmg.pool,{kb:0});if(!e.isMe)e.kSlow=G.time+.4}
+      if(!u.net&&Math.hypot(u.x-x,u.z-z)<r+.35&&(u.guard||0)<KN.cap){u.guard=Math.min(KN.cap,(u.guard||0)+KN.feed);if(u===P)renderHp();if(koVis(u))ringFx(u.x,u.z,0xffdf86,1.4,.5,.3,.8)}}
+    return false});
+  if(koVis(u)||brNear(x,z))sfx('knSizzle')}
+/* links and a hook between his fist and a.hd steps down the line */
+function knChain(u,a,cur){
+  const A=k2(),M=knM(),g=new THREE.Group(),L=[...Array(18)].map((_,i)=>kPart(g,h2Geo().box,i%2?M.brass:M.iron,[0,0,0],[0,0,0],[.3,.13,.34],.05)),hk=new THREE.Group();g.add(hk);
+  kPart(hk,h2Geo().block,M.iron,[0,0,.05],[Math.PI/2,0,0],[.6,.6,.5],.07);for(let i=0;i<3;i++){const w=i*2.094+Math.PI/2;kPart(hk,hlGeo().spike,i?M.copper:M.brass,[Math.cos(w)*.2,Math.sin(w)*.2,.18],[Math.PI/2+Math.sin(w)*.5,0,Math.cos(w)*.6],[.24,.62,.24],.055)}
+  koLive(g,()=>{if(cur()!==a)return true;const d=a.hd||0;g.visible=a.t>=a.at-.02&&d>.2&&(u===P||!u.g||u.g.visible);const s=Math.sin(a.face),c=Math.cos(a.face),y=(kilnBig(u)?1.9:1.5)-(a.c?.25:0);
+    g.position.set(u.x+s*.7+c*.35,y,u.z+c*.7-s*.35);g.rotation.y=a.face;const len=Math.max(.3,d-.7),n=Math.min(L.length,Math.ceil(len/.6));
+    L.forEach((m,i)=>{m.visible=i<n;if(i>=n)return;const q=(i+.5)/n;m.position.set((a.c?.03:.12)*Math.sin(q*9+a.t*30)*(1-q),-.25*Math.sin(Math.PI*q)*(a.c?.2:1),len*q);m.rotation.z=i%2?Math.PI/2:0;m.scale.z=Math.min(.42,len/n*.72)});
+    hk.position.set(0,0,len+.1);hk.rotation.z=a.c?0:a.t*16})}
+/* a foe over his head, or a piece of the floor: up, across, down */
+function knFling(u,a,e){
+  const own=e&&!e.net&&!u.net,o=e?e.isMe?P:e:null,A=k2(),M=knM(),g=new THREE.Group(),from=o?{x:o.x,z:o.z}:{x:u.x+Math.sin(a.face)*1.6,z:u.z+Math.cos(a.face)*1.6},D=KILN_KIT.dmg,vis=()=>koVis(u)||brNear(u.x,u.z);let sent=false,done=false,last=0,tele=false;
+  if(!e){for(let i=0;i<5;i++){const w=i*1.257;kPart(g,A.spire,i%2?M.crust:M.lava,[Math.sin(w)*.34,-.3,Math.cos(w)*.34],[Math.cos(w)*.5,i,-Math.sin(w)*.5],[.75,1.05,.75],.08)}kPart(g,A.shard,M.crust,[0,.1,0],[0,.4,0],[.85,.6,.85],.09)}
+  if(o&&own){o.kx=o.kz=0;e.act=e.isMe?e.act:null}
+  kfx(g,KN.hoist+KN.fly+.03,t=>{
+    if(done)return;const live=!e||(e.isMe?P.alive:brUp(e)),up=u===P?P.alive:brUp(u),top=kilnBig(u)?4.1:3.1;
+    if(own&&(!live||brUlting(e)||!up&&t<KN.hoist)){o.hopY=0;done=true;g.visible=false;return}
+    let x,y,z;
+    if(t<KN.hoist){const q=ease(clamp(t/(KN.hoist*.7)));x=h2Mix(from.x,u.x,q);z=h2Mix(from.z,u.z,q);y=(e?0:-.5)+(top+(e?0:.6))*q}
+    else{if(!a.to)knAim(u,a,e);const q=clamp((t-KN.hoist)/KN.fly);x=h2Mix(a.o.x,a.to.x,q);z=h2Mix(a.o.z,a.to.z,q);y=top*(1-q)+4*1.25*q*(1-q);
+      if(!sent){sent=true;if(vis())sfx('knThrow');if(e&&e.net&&!u.net)koHit(u,e,D.grab,{kb:9*Math.hypot(a.to.x-e.x,a.to.z-e.z),x:e.x-Math.sin(a.dir)*2,z:e.z-Math.cos(a.dir)*2})}
+      if(!tele&&u!==P){tele=true;brTele(a.to.x,a.to.z,0,Math.PI,KN.crash,KN.fly,0xff7a2c)}
+      if(vis()&&t-last>.03){last=t;trail(x+rnd(-.3,.3),y+.9,z+rnd(-.3,.3),'gem',.35,2)}
+      if(q>=1){done=true;g.visible=false;if(own)o.hopY=0;knCrash(u,a,e);return}}
+    g.position.set(x,y+(e?0:.5),z);g.rotation.set(t*7,t*3,0);
+    if(own){o.x=x;o.z=z;o.hopY=Math.max(0,y);if(o.vx!=null)o.vx=o.vz=0;o.kx=o.kz=0;if(e.isMe)BR.rootT=Math.max(BR.rootT,.12);else e.stun=Math.max(e.stun||0,.12)}},{raw:false})}
+/* where it goes: your stick, or straight ahead. A wall on the way stops it, and that is the point */
+function knAim(u,a,e){
+  const st=u===P?koStick():null,f=a.f,aim=!e&&f&&!f.isRock&&(f.isMe||f.isBot||f.hp>0)?f:null;a.dir=st!=null&&e?st:aim?kiAngle(u,aim):a.face;a.face=a.dir;
+  const want=e?st!=null?KN.far:u===P?KN.lob:5.6:aim?Math.min(8.4,Math.hypot(aim.x-u.x,aim.z-u.z)):5.4,to=u===P?kitWallEnd(u.x,u.z,a.dir,want,40):brPath2(u,a.dir,want,40);
+  a.o={x:u.x,z:u.z};a.to=to;a.wall=!!e&&Math.hypot(to.x-u.x,to.z-u.z)<want-.45}
+function knCrash(u,a,e){
+  const D=KILN_KIT.dmg,{x,z}=a.to,near=koVis(u)||brNear(x,z);
+  if(near){knSlamFx(u,x,z,!!a.wall);sfx('knCrash');if(u===P)hs(a.wall?.1:.06)}
+  if(e&&(e.isMe?P.alive:brUp(e))){koHit(u,e,D.crash+(a.wall?D.wall:0),{kb:0,stun:a.wall?.9:.45});if(near&&a.wall){popNum(x,3.2,z,'wall slam!','say','#ffcf6b');ringFx(x,z,0xffffff,.5,3.6,.36,1)}}
+  for(const o of koPrey(u,x,z,KN.crash))if(o!==e)koHit(u,o,D.crash*(e?.7:.75),{kb:5,stun:.35});
+  kilnPool(u,x,z)}
+/* the giant: size, embers, and the ground he heats */
+function kilnGrow(u){
+  const S=knS(u),h=knBody(u),g=new THREE.Group(),A=k2(),r=kFloor(g,A.hex,A.mk(0xffb438,.7),.08,2.1),r2=kFloor(g,A.ring,A.mk(0xff6a1c,.7),.07,2.4);S.titan=G.time+KN.big;let k=0,s=0;S.knGen=(S.knGen||0)+1;const gen=S.knGen;
+  koLive(g,(t,dt)=>{if(S.knGen!==gen)return true;const on=kilnBig(u)&&(u===P?P.alive:brUp(u)),left=S.titan-G.time;k=clamp(k+(on?dt/.32:-dt/.3));h.big=k<1&&on?clamp(1+.18*Math.sin(k*Math.PI)-(1-k)):k;if(!on&&k<=0){h.big=0;return true}
+    g.visible=u===P||!u.g||u.g.visible;g.position.set(u.x,0,u.z);r.rotation.z=t*.9;r.scale.setScalar(2.1*k);r2.scale.setScalar(k*(2.3+.15*Math.sin(t*6)));r.material.opacity=left<1.5?.7*(.5+.5*Math.sin(t*18)):.7;
+    if(g.visible&&(s-=dt)<=0){s=.06;ember(u.x+rnd(-.8,.8),rnd(.6,3.4),u.z+rnd(-.8,.8));if(Math.random()<.3)knSpit(u.x,u.z,1,2,5)}})}
+
+/* ================= the rules ================= */
+function kilnTake(n){return kilnBig(P)?n*(1-KN.bigCut):KIT.kiln.S.cine?n*.5:n}
+const kilnTough=(e,n)=>n<1?n:Math.max(1,Math.round(n*(kilnBig(e)?1-KN.bigCut:e.act&&e.act.k==='ult'?.5:1)));
+function kilnReset(){KN_POOLS.length=0;const S=KIT.kiln.S;S.titan=0;if(hero.big||hero.kn){hero.big=0;if(hero.kn)knSize(hero,0)}}
 function kilnStart(u,a){
-  const ult=a.k==='ult';
-  if(ult){u.inv=Math.max(u.inv||0,a.at+.2);if(u!==P)brTele(u.x,u.z,0,Math.PI,5.6,a.at,0xff8533)}
-  if(!koVis(u))return;
-  if(ult||a.k==='draft')ringFx(u.x,u.z,0xffb438,ult?5.6:8,.5,a.at,.88);
-  if(ult)sfx('levelUp')
+  const k=a.k,vis=koVis(u),me=u===P;
+  if(k==='piston'){if(kilnBig(u))a.n=2;if(a.n===2)a.len=.6;if(vis)sfx('knSwing');return}
+  if(k==='hook'){a.hd=0;if(me)KIT.kiln.S.dash=a;else brTeleLane(u.x,u.z,a.face,kiLane(u,a.face,KN.hook),a.at+.1,.5);if(vis)sfx('knHook');knChain(u,a,()=>me?KIT.kiln.S.act:u.act);return}
+  if(k==='toss'){if(me)KIT.kiln.S.dash=a;return}
+  if(!me)brTele(u.x,u.z,0,Math.PI,KN.blast,a.at,0xff8533);
+  if(G.mode!=='royale')u.inv=Math.max(u.inv||0,a.at+.3);
+  if(!vis)return;sfx('knCharge');
+  /* the floor cracks toward him and lights up */
+  const A=k2(),M=knM(),g=new THREE.Group(),glow=kFloor(g,A.disc,A.mkFlat(0xff5a0c,.5),.05,.1),edge=kFloor(g,A.ring,A.mk(0xffd36a,.95),.07,KN.blast);g.position.set(u.x,0,u.z);
+  const veins=[...Array(9)].map((_,i)=>{const w=i*.698+rnd(-.15,.15),q=new THREE.Group();q.rotation.y=w;g.add(q);let z=.7,x=0;return[0,1,2,3].map(j=>{const l=rnd(.8,1.25),nx=x+rnd(-.35,.35),m=kPart(q,h2Geo().box,A.mkFlat(j%2?0xffb02e:0xff7a1c,.95),[(x+nx)/2,.075,z+l/2],[0,Math.atan2(nx-x,l),0],[.2-.03*j,.02,l*1.08]);z+=l;x=nx;return m})}),
+    stones=[...Array(10)].map((_,i)=>{const w=i*.628;return kPart(g,A.shard,i%3?M.crust:M.lava,[Math.sin(w)*2.4,0,Math.cos(w)*2.4],[i,i,0],[.2,.26,.2],.05)});
+  kfx(g,a.at+.45,t=>{const q=clamp(t/a.at),o=1-clamp((t-a.at)/.45);glow.scale.setScalar(.2+KN.blast*.95*easeOut(q));glow.material.opacity=(.2+.4*q)*o;edge.material.opacity=.95*o;edge.scale.setScalar(KN.blast*(1+.02*Math.sin(t*30)));
+    veins.forEach(v=>v.forEach((m,j)=>{m.visible=q>j*.2;m.material.opacity=o*(.75+.25*Math.sin(t*24+j))}));stones.forEach((m,i)=>{const w=i*.628+t*1.6,r=2.6-1.2*q;m.position.set(Math.sin(w)*r,.2+2.4*q*(.6+.4*Math.sin(i*2.1)),Math.cos(w)*r);m.visible=t<a.at})})
 }
-function kilnBurst(u,r,ult){
-  const A=k2(),g=new THREE.Group();g.position.set(u.x,0,u.z);
-  ringFx(u.x,u.z,0xff8533,.35,r,.38,1);ringFx(u.x,u.z,0xffefac,.25,r*.82,.28,.9);
-  for(let i=0;i<12;i++){
-    const a=i*Math.PI/6;
-    kPart(g,A.spire,i%2?A.gold:A.mk(0xff6524,.92),[Math.sin(a)*r*.78,0,Math.cos(a)*r*.78],[.36*Math.cos(a),0,-.36*Math.sin(a)],[.38,ult?3.6:1.25,.38],.05)
-  }
-  kfx(g,.56,t=>{const q=clamp(t/.56),w=.38+.62*easeOut(q);g.scale.set(w,Math.max(.001,Math.sin(q*Math.PI)),w)})
+function kilnAdvance(u,a,dt=0){
+  const me=u===P,S=knS(u),vis=koVis(u),k=a.k,t=a.t,D=KILN_KIT.dmg,f=a.f,live=f&&(f.isRock?f.state!=='dead':me?rkLive(f):f.isMe||f.isBot||f.hp!=null?brUp(f):false);
+  if(k==='piston'){
+    if(t<a.at&&live)a.face=kiAngle(u,f);u.face=a.face;if(a.fired||t<a.at)return;a.fired=true;S.swings++;
+    const slam=a.n===2,big=kilnBig(u),s=Math.sin(a.face),c=Math.cos(a.face),x=u.x+s*(slam?1.7:0),z=u.z+c*(slam?1.7:0),r=slam?big?3.7:2.7:KILN_KIT.range;
+    if(vis){if(slam){knSlamFx(u,x,z,big);sfx('knSlam')}else slashFx(false,a.n?.14:-.14,1.2,a.n?-1:1,{ang:a.face,x:u.x,z:u.z,y:1.25,mat:knM().lava,hex:0xff8a3c,el:'gem',life:.27,rev:.07})}
+    if(f&&f.isRock){if(me&&rocks.includes(f)&&Math.hypot(f.x-u.x,f.z-u.z)<r+2)hitRock(f,D[slam?'third':'piston']*2);return}
+    let n=0;for(const e of koPrey(u,x,z,r)){if(!slam&&Math.hypot(e.x-u.x,e.z-u.z)>.9&&angDiff(a.face,kiAngle(u,e))>1.2)continue;n++;koHit(u,e,D[slam?'third':'piston'],{basic:true,kb:slam?big?6:3:3})}
+    if(n&&vis){sfx('knHit');if(me)hs(slam?.06:.03)}
+    if(slam&&(n||live))kilnPool(u,x,z);return}
+  if(k==='hook'){
+    if(t<a.at-.05&&live)a.face=kiAngle(u,f);u.face=a.face;if(t<a.at||a.done)return;const s=Math.sin(a.face),c=Math.cos(a.face);a.far??=kiLane(u,a.face,KN.hook);
+    if(a.c){ /* hauling */
+      const e=a.c,o=e.isMe?P:e,up=e.isMe?P.alive:brUp(e);a.reel=true;a.hd=Math.max(KN.near,a.hd-KN.reelV*dt);
+      if(up&&!e.net&&!u.net&&!brUlting(e)){o.x=u.x+s*a.hd;o.z=u.z+c*a.hd;if(o.vx!=null)o.vx=o.vz=0;o.kx=o.kz=0;if(G.mode==='royale')royaleCollide(o,.55)}
+      const hx=u.x+s*a.hd,hz=u.z+c*a.hd;if(up&&!a.scorch&&knIn(u,hx,hz)){a.scorch=true;koHit(u,e,D.scorch,{kb:0});if(vis){sfx('knSizzle');knSpit(hx,hz,12,6,8);ringFx(hx,hz,0xff6a1c,.4,2.6,.34,.95);popNum(hx,3.1,hz,'scorched!','say','#ffb04a')}}
+      if(a.hd<=KN.near||!up){a.done=true;a.len=t+.1;if(me){S.dash=null;P.cd=Math.min(P.cd,.02);S.swings=2}else{u.cd=0;u.swings=2} /* he lands right under the hammer */
+        if(vis)ringFx(hx,hz,0xffdf86,.4,1.8,.26,.9)}
+      return}
+    if(a.back){a.hd-=KN.hookV*1.5*dt;if(a.hd<=.4){a.done=true;a.len=t+.05;if(me)S.dash=null}return}
+    a.hd=Math.min(a.far,a.hd+KN.hookV*dt);
+    const e=koPrey(u,u.x,u.z,KN.hook+.4).filter(e=>!e.isBox||e===f).map(e=>({e,al:(e.x-u.x)*s+(e.z-u.z)*c,pe:Math.abs((e.x-u.x)*c-(e.z-u.z)*s),h:e.isMe||e.isBot?0:1})).filter(q=>q.al>-.2&&q.al<a.hd+.5&&q.pe<.8+(q.e.isMe?.3:(q.e.T?.r||.5)*.5)).sort((p,q)=>p.al-q.al)[0];
+    if(e){const o=e.e,held=!o.isBox&&!o.isGuardian&&!o.T?.boss;a.hd=Math.max(KN.near,e.al);
+      koHit(u,o,D.hook,{stun:held?.45:0,kb:held&&o.net?-9*Math.max(0,a.hd-KN.near):0});if(vis){sfx('knCatch');ringFx(o.x,o.z,0xffdf86,.3,2,.3,1);if(me){hs(.07);shake=Math.max(shake,.22)}}
+      if(held&&(o.isMe?P.alive:brUp(o)))a.c=o;else a.back=true}
+    else if(a.hd>=a.far){a.back=true;if(vis&&a.far<KN.hook-.3){ringFx(u.x+s*a.far,u.z+c*a.far,0xffdf86,.2,1.2,.24,.9);sfx('knHit')}}
+    return}
+  if(k==='toss'){
+    if(t<a.at&&live)a.face=kiAngle(u,f);if(a.dir!=null)a.face=angLerp(a.face,a.dir,1-Math.exp(-18*dt));u.face=a.face;
+    if(!a.fired&&t>=a.at){a.fired=true;const e=koPrey(u,u.x,u.z,KN.grab).filter(e=>(e.isMe?!P.hop&&!BR.me.ride&&!P.ride:e.isBot&&!e.hop&&!e.ride)&&!brUlting(e)&&!brHeldBy(e)&&(Math.hypot(e.x-u.x,e.z-u.z)<1.6||angDiff(a.face,kiAngle(u,e))<1.45)).sort((p,q)=>(p===f?-9:0)-(q===f?-9:0)+Math.hypot(p.x-u.x,p.z-u.z)-Math.hypot(q.x-u.x,q.z-u.z))[0]||null;
+      a.grab=e;if(vis){sfx('knGrab');if(!e){knRocks(u.x+Math.sin(a.face)*1.6,u.z+Math.cos(a.face)*1.6,.8,5,.7,.45);knSpit(u.x+Math.sin(a.face)*1.6,u.z+Math.cos(a.face)*1.6,6,4,6)}else if(me)hs(.05)}
+      if(e)koHit(u,e,D.grab,{kb:0,stun:KN.hoist+KN.fly+.15});knFling(u,a,e&&(e.isMe?P.alive:brUp(e))?e:null)}
+    if(t>.62&&me&&S.dash===a)S.dash=null;return}
+  /* meltdown */
+  u.face=a.face;if(a.fired||t<a.at)return;a.fired=true;S.swings=2;kilnGrow(u);
+  if(!u.net){u.guard=Math.max(u.guard||0,KN.cap);if(me){P.acd.hook=P.acd.toss=0;renderHp()}else u.cdE=u.cdR=0}
+  if(vis){knRocks(u.x,u.z,1.9,9,2.3,.8);knRocks(u.x,u.z,3.9,14,1.7,.7);knSpit(u.x,u.z,26,11,13);for(const[r,c]of[[KN.blast*1.1,0xffffff],[KN.blast*1.35,0xff6a1c]])ringFx(u.x,u.z,c,.6,r,.46,1);sfx('knBlow');shake=Math.max(shake,me?.85:.35);
+    const A=k2(),g=new THREE.Group(),b=kPart(g,A.beam,A.mk(0xff7a1c,.3),[0,5,0],[0,0,0],[1.6,11,1.6]);g.position.set(u.x,0,u.z);kfx(g,.5,t=>{const q=t/.5;b.scale.x=b.scale.z=1.6*(1+.9*q);b.material.opacity=.3*(1-q)});
+    if(me){kitFlash('#ffd9a0',.34,300);hs(.11);popNum(u.x,4.8,u.z,'meltdown!','say','#ffcf6b')}}
+  for(const e of koPrey(u,u.x,u.z,KN.blast))koHit(u,e,D.ult,{ult:true,kb:9,stun:.7});
+  kilnPool(u,u.x,u.z,3.2,6)
 }
-function kilnAdvance(u,a){
-  if(a.fired||a.t<a.at)return;
-  a.fired=true;
-  const me=u===P,state=me?KIT.kiln.S:u,vis=koVis(u),k=a.k,D=KILN_KIT.dmg;
-  if(k==='temper'){
-    state.swings=2;
-    if(!u.net){u.guard=Math.max(u.guard||0,24);if(me)renderHp()}
-    if(vis){ringFx(u.x,u.z,0xffda74,2.2,.45,.42,1);sfx('bmSwing')}
-    return
-  }
-  const basic=k==='piston',blast=basic&&a.n===2,ult=k==='ult',pull=k==='draft',r=ult?5.6:pull?8:blast?3.8:3;
-  if(basic)state.swings++;
-  if(vis){
-    if(blast||ult)kilnBurst(u,r,ult);
-    else ringFx(u.x+Math.sin(a.face)*1.5,u.z+Math.cos(a.face)*1.5,0xffb438,.2,pull?2.3:1,.24,.9);
-    sfx(ult||blast?'bmSlam':'bmSwing');
-    if(me&&ult){kitFlash('#ffcc77',.28,240);shake=Math.max(shake,.7);hs(.08)}
-  }
-  const damage=blast?D.third:D[k];
-  if(basic&&a.f?.isRock){if(me&&rocks.includes(a.f)&&Math.hypot(a.f.x-u.x,a.f.z-u.z)<r+1)hitRock(a.f,damage*2);return}
-  for(const e of koPrey(u,u.x,u.z,r)){
-    const face=kiAngle(u,e),d=Math.hypot(e.x-u.x,e.z-u.z);
-    if(!ult&&!blast&&d>.9&&angDiff(face,a.face)>(pull?.86:1.16))continue;
-    const tug=clamp((d-1.5)*8,0,42);
-    koHit(u,e,damage,{basic,ult,kb:ult?13:pull?(e.net?-tug:0):2,stun:pull?.45:ult?.65:0});
-    if(pull&&d>1.5&&!u.isPeer&&!e.net){
-      const body=e.isMe?P:e;
-      body.kx=-Math.sin(face)*tug;body.kz=-Math.cos(face)*tug
-    }
-  }
-}
+/* his face over the furnace, then from below as he opens up and grows */
 function kilnShot(c){
-  const q=ease(clamp((c.t-.8)/.54));
-  return{x:P.x,z:P.z,a:c.side??=kSide(c.face),d:8+9*q,h:1.6+10*q,y:1.5-q,fov:34+9*q,k:14}
+  if(c.t<c.at-.12)return{x:P.x,z:P.z,a:c.side??=kSide(c.face,P.x,P.z,11.5),d:10.4-3*c.t,h:1.3,y:2,fov:30,k:14};
+  const q=ease(clamp((c.t-c.at)/.7));return{x:P.x,z:P.z,a:c.sb??=kSide(c.face,P.x,P.z,14),d:15+2*q,h:1.6+6.5*q*q,y:3-1.4*q,fov:38,k:15}
 }
