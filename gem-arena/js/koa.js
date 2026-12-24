@@ -6,11 +6,11 @@
    R       : Riptide: rides a wave and takes everyone in front of it along. If the ride ends on a wall, it breaks on top of them.
    F (Ult) : Megalodon: the ground turns to water, something circles under it, and then it jumps.
    One set of rules for you, the rivals and the other phone: u is P (you) or a rival. Only the owner of a hit deals damage; js/koa-iris.js runs the clock. */
-const KO={sink:.15,swim:2.3,speed:13.4,turn:8,breachR:2.7,stun:.5,ride:8.2,soak:4.5,bite:.022,wave:4.9,ultR:4.3,ultReach:8.6,
-  under:.5,lock:.8,leap:1.1,fall:2.02};
+const KO={sink:.15,swim:2.3,speed:13.4,turn:8,breachR:2.7,stun:.5,ride:8.2,soak:4.5,bite:.022,wave:4.9,ultR:3.85,ultReach:8.6,
+  under:.5,lock:.52,leap:1.35,fall:2.32};
 const KOA_KIT={basic:'jab',range:2.7,cycle:3,cd:.5,slots:['dive','surf'],aim:{dive:11,surf:7.5},reach:KO.ultReach+.6,vig:'4,44,58',
   dmg:{jab:10,third:17,breach:20,surf:20,wipe:19,ult:46,fall:12},color:0x7fe3ee};
-const KOA_TIME={jab:[.37,.14],dive:[2.7,9],breach:[.56,.07],surf:[1,.16],ultkoa:[2.6,1.3]};
+const KOA_TIME={jab:[.37,.14],dive:[2.7,9],breach:[.56,.07],surf:[1,.16],ultkoa:[2.75,1.52]};
 const KOA_UPS=[
   ['koa','dive','shark dive','swim underground, untouchable; come up under a foe and stun them for 0.5s. press again to surface early',10,'M2 17.5C5 15.6 7.2 19.4 10.2 17.5 13.2 15.6 15.4 19.4 18.4 17.5 19.8 16.6 21 16.8 22 17.4M5.6 13.6C7.6 7.8 11.4 4.2 17 3 15 6.6 15.2 10.4 17.4 13.6Z'],
   ['koa','surf','riptide','ride a wave and drag foes along; slam them into a wall to stun for 0.8s',9,'M2 20H22M2.6 16.4C3.6 8.4 8.4 3.6 14.6 3.8 19.4 4 21.8 7.4 21.2 11 20.2 8.8 17.6 8 15.6 9.4 13.2 11.2 13.8 14.8 17 16.4Z']];
@@ -199,17 +199,21 @@ function koMeg(){
   g.userData.jaw=o=>{top.rotation.x=-.78*o;bot.rotation.x=.86*o};g.userData.jaw(1);return g}
 /* the water over the target, the shadow under it, the jump. a.to moves with the target until it locks */
 function koHunt(u,a,cur){
-  const A=k2(),M=koM(),G2=koGeo(),me=u===P,R=KO.ultR,g=new THREE.Group(),pool=kFloor(g,A.disc,A.mkFlat(0x10506e,.62),.05,R),rim=kFloor(g,A.ring,A.mk(me?0xc8fbff:0xff4a5e,.95),.075,R),in1=kFloor(g,A.ring,A.mk(0x7fe3ee,.5),.07,1),in2=kFloor(g,A.ring,A.mk(0x7fe3ee,.5),.07,1),
-    orb=new THREE.Group(),sh=kPart(orb,G2.flat,A.mkFlat(0x04161f,.72),[0,.065,0],[0,0,0],[1.5,1,1.5]),fin=kPart(orb,G2.fin,M.hide,[0,-.05,0],[0,0,0],[2.6,1.7,1.9],.1);g.add(orb);
+  const A=k2(),M=koM(),G2=koGeo(),me=u===P,R=KO.ultR,g=new THREE.Group(),pool=kFloor(g,A.disc,A.mkFlat(0x10506e,.64),.05,R),rim=kFloor(g,A.ring,A.mk(me?0xc8fbff:0xff4a5e,.95),.075,R),snap=kFloor(g,A.ring,A.mk(0xff4a5e,.9),.085,1),in1=kFloor(g,A.ring,A.mk(0x7fe3ee,.5),.07,1),in2=kFloor(g,A.ring,A.mk(0x7fe3ee,.5),.07,1),
+    orb=new THREE.Group(),sh=kPart(orb,G2.flat,A.mkFlat(0x04161f,.75),[0,.065,0],[0,0,0],[1.5,1,1.5]),fin=kPart(orb,G2.fin,M.hide,[0,-.05,0],[0,0,0],[2.6,1.7,1.9],.1);g.add(orb);
   const meg=koMeg();meg.visible=false;g.add(meg);let drop=0;
-  koLive(g,()=>{const t=a.t,k=easeOut(clamp((t-.28)/.3)),out=ease(clamp((t-KO.fall-.1)/.5));if(cur()!==a)return true;
-    g.position.set(a.to.x,0,a.to.z);pool.scale.setScalar(Math.max(.001,R*k*(1-out)));rim.scale.setScalar(Math.max(.001,R*k*(1-out*.3)));rim.material.opacity=.95*(1-out);for(const[i,m]of[in1,in2].entries()){const q=(t*1.1+i*.5)%1;m.scale.setScalar(Math.max(.001,R*q*k));m.material.opacity=.55*(1-q)*(1-out)}
+  koLive(g,()=>{const t=a.t,k=easeOut(clamp((t-.22)/.26)),out=ease(clamp((t-KO.fall-.1)/.45));if(cur()!==a)return true;
+    g.position.set(a.to.x,0,a.to.z);pool.scale.setScalar(Math.max(.001,R*k*(1-out)));rim.scale.setScalar(Math.max(.001,R*k*(1-out*.3)));rim.material.opacity=.95*(1-out);
+    if(t>=KO.lock&&t<a.at){const w=clamp((t-KO.lock)/(a.at-KO.lock));snap.visible=true;snap.scale.setScalar(Math.max(.1,R*(1-w*.88)));snap.material.opacity=.45+.55*w}else snap.visible=false;
+    for(const[i,m]of[in1,in2].entries()){const q=(t*1.1+i*.5)%1;m.scale.setScalar(Math.max(.001,R*q*k));m.material.opacity=.55*(1-q)*(1-out)}
     /* it circles, tighter and tighter, then goes under */
-    const s=clamp((t-.42)/(KO.leap-.42)),an=a.face+2.2+s*7.4,r=R*.66*(1-s*s);orb.visible=t>.42&&t<KO.leap+.04;orb.position.set(Math.sin(an)*r,0,Math.cos(an)*r);orb.rotation.y=an+Math.PI/2+s*.5;fin.position.y=-.05-1.5*ease(clamp((s-.74)/.26));sh.scale.setScalar(1.5*(1+.5*ease(clamp((s-.7)/.3))));fin.rotation.z=.1*Math.sin(t*18);
+    const s=clamp((t-.34)/(KO.leap-.34)),an=a.face+2.2+s*7.8,r=R*.66*(1-s*s);orb.visible=t>.34&&t<KO.leap+.04;orb.position.set(Math.sin(an)*r,0,Math.cos(an)*r);orb.rotation.y=an+Math.PI/2+s*.5;fin.position.y=-.05-1.5*ease(clamp((s-.74)/.26));sh.scale.setScalar(1.5*(1+.5*ease(clamp((s-.7)/.3))));fin.rotation.z=.1*Math.sin(t*18);
     if(orb.visible&&t-drop>.05){drop=t;koDrops(a.to.x+orb.position.x,a.to.z+orb.position.z,1,2,3)}
-    /* the jump: straight up through them, over, and nose first back in */
-    const j=clamp((t-KO.leap)/(KO.fall-KO.leap));meg.visible=t>=KO.leap&&t<KO.fall+.06;if(meg.visible){const o=j<.24?1:Math.max(.05,1-(t-a.at)/.07),fw=2.9*ease(clamp((j-.2)/.8))-.6;
-      meg.position.set(Math.sin(a.face)*fw,-5.6+10.4*Math.sin(Math.PI*Math.min(1,.06+j*.98))**.8,Math.cos(a.face)*fw);meg.rotation.set(0,a.face,0,'YXZ');meg.rotation.x=h2Mix(-.1,2.85,ease(clamp((j-.18)/.78)));meg.rotation.z=.16*Math.sin(j*9);meg.userData.jaw(o);meg.scale.setScalar(1.22)}})}
+    /* rise with jaws wide open at target; at a.at clamp shut -> abyss drag on kill, side lunge if they live */
+    meg.visible=t>=KO.leap&&t<KO.fall+.06;if(meg.visible){const rise=easeOut(clamp((t-KO.leap)/(a.at-KO.leap))),dive=ease(clamp((t-a.at-.06)/(KO.fall-a.at-.06))),open=t<a.at?1:Math.max(.02,1-(t-a.at)/.08),killed=!!a.killed;
+      if(killed){const y=-2.6+3.3*rise-5.2*dive;meg.position.set(0,y,0);meg.rotation.set(0,a.face+dive*.7,0,'YXZ');meg.rotation.x=0;meg.rotation.z=.2*Math.sin((t-a.at)*28);meg.scale.setScalar(1.34)}
+      else{const fw=t<a.at?-1.1*(1-rise):2.9*dive,y=-2.3+3.1*rise-3.7*dive;meg.position.set(Math.sin(a.face)*fw,y,Math.cos(a.face)*fw);meg.rotation.set(0,a.face,0,'YXZ');meg.rotation.x=h2Mix(.42,2.45,dive);meg.rotation.z=.12*Math.sin(dive*8);meg.scale.setScalar(1.28)}
+      meg.userData.jaw(open)}})}
 
 /* ================= the rules ================= */
 const koVis=u=>u===P||u.shown,koCur=u=>u===P?KIT.koa.S.cine||KIT.koa.S.act:u.act;
@@ -282,8 +286,11 @@ function koAdvance(u,a,dt){
   if(!u.net&&t>KO.under&&t<KO.fall){const q=ease(clamp((t-KO.under)/(KO.fall-.2-KO.under)));u.x=h2Mix(a.from.x,a.to.x,q);u.z=h2Mix(a.from.z,a.to.z,q)}
   const{x,z}=a.to,near=me||brNear(x,z);
   if(!a.up&&t>=KO.leap){a.up=true;if(near){sfx('koMega');koSplash(x,z,3.1,2.1,12,.8,false);koDrops(x,z,20,8,15);shake=Math.max(shake,me?.5:.25)}}
-  if(!a.fired&&t>=a.at){a.fired=true;for(const e of koPrey(u,x,z,KO.ultR)){koHit(u,e,D.ult,{kb:3,stun:.75,ult:true});koSoak(u,e)}
-    if(near){ringFx(x,z,0xffffff,.6,KO.ultR*1.2,.4,1);ringFx(x,z,0x4fc4d8,.5,KO.ultR*1.6,.6,.9);shake=Math.max(shake,me?.8:.38);if(me){kitFlash('#e2fbff',.3,260);hs(.1);popNum(x,4.2,z,'megalodon!','say','#9ff3fa')}}}
+  if(!a.fired&&t>=a.at){a.fired=true;let killed=false;for(const e of koPrey(u,x,z,KO.ultR)){koHit(u,e,D.ult,{kb:3,stun:.75,ult:true});koSoak(u,e);if(e.isMe?!P.alive:(e.hp<=0||e.state==='dead'))killed=true}
+    a.killed=killed;
+    if(near){ringFx(x,z,killed?0xff3b5f:0xffffff,.65,KO.ultR*1.2,.4,1);ringFx(x,z,killed?0xff8f86:0x4fc4d8,.55,KO.ultR*1.6,.6,.9);shake=Math.max(shake,me?(killed?1:.8):.38);
+      if(killed){for(let i=0;i<18;i++){const an=rnd(0,6.28),sp=rnd(4,11);iceShard(x+Math.sin(an)*.5,rnd(.5,1.8),z+Math.cos(an)*.5,['#ff4d6d','#9b1b3c'],rnd(.9,1.7),Math.sin(an)*sp,rnd(4,11),Math.cos(an)*sp,rnd(.45,.8))}if(me){kitFlash('#ff3b5f',.34,320);hs(.14);popNum(x,4.4,z,'devoured!','say','#ff8f86')}}
+      else if(me){kitFlash('#e2fbff',.3,260);hs(.1);popNum(x,4.2,z,'megalodon!','say','#9ff3fa')}}}
   if(!a.down&&t>=KO.fall){a.down=true;for(const e of koPrey(u,x,z,KO.ultR+.4))koHit(u,e,D.fall,{kb:7,ult:true});if(near){sfx('koFall');koSplash(x,z,3.9,1.9,14,.8,false);koPuddle(x,z,KO.ultR*1.1,1.5,.6);koDrops(x,z,24,10,12);shake=Math.max(shake,me?.7:.3);if(me)hs(.06)}}}
 /* up he comes: a new move, so the other phone sees it too */
 function koSurface(u,a,e){
