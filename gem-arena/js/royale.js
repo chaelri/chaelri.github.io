@@ -301,11 +301,29 @@ function royaleHit(e,dmg,o){ // your damage against heroes: same length of fight
 
 /* ---- setup screen ---- */
 const BR_TYPES=['duos','trios','solo'];
+const BR_MAP_INFO={
+  mix:{name:'random map',desc:'shuffles a fresh arena every match so you never play the same one twice.'},
+  court:{name:'star court',desc:'bright academy courtyard with jump pads, stone arches, and open center lanes.'},
+  forest:{name:'hollow wood',desc:'deep forest clearings, thick ambush bushes, and a roaming guardian.'},
+  bay:{name:'frozen bay',desc:'slick ice sheets, snowdrifts, and narrow bridge crossings.'},
+  sands:{name:'sleeping sands',desc:'sunlit desert ruins, shifting gusts, and hidden oasis loot.'},
+  fair:{name:'crooked fair',desc:'carnival tents, bounce pads, and tight flanking alleys.'}
+};
+function brMapPrevDraw(){
+  const cv=$('mapPrev');if(!cv)return;const ctx=cv.getContext('2d'),W=cv.width,H=cv.height,ids=Object.keys(BR_MAPS);
+  const paint=(m,x,w)=>{const k=Math.max(w/m.naturalWidth,H/m.naturalHeight),sw=w/k,sh=H/k;ctx.drawImage(m,(m.naturalWidth-sw)/2,(m.naturalHeight-sh)*.42,sw,sh,x,0,w,H)};
+  if(BR.pick==='mix'){ids.forEach((id,i)=>{const m=BR_THUMBS.im[id];if(m&&m.complete&&m.naturalWidth){paint(m,i*(W/ids.length),W/ids.length);if(i){ctx.fillStyle='#1c1315';ctx.fillRect(i*(W/ids.length)-1,0,2,H)}}})}
+  else{const m=BR_THUMBS.im[BR.pick];if(m&&m.complete&&m.naturalWidth)paint(m,0,W)}
+}
 function royaleRenderSetup(){
   if(!BR_KEYS.includes(G.cls))G.cls='sword';
   if(!BR_TYPES.includes(BR.type))BR.type='solo';
   $('brCount').textContent=BR.type;$('brRiv').setAttribute('aria-label',`match mode: ${BR.type}`);
   const mr=$('brMapRow');if(mr)for(const b of mr.children){const on=b.dataset.map===BR.pick;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}
+  const info=BR_MAP_INFO[BR.pick]||BR_MAP_INFO.mix;
+  if($('mapName'))$('mapName').textContent=info.name;
+  if($('mapDesc'))$('mapDesc').textContent=info.desc;
+  brMapPrevDraw();
   if(UI.scr==='modes'&&!BR.on)brMapThumbsInit()}
 /* a map tile is one still picture of the place (taken by tests/steps/tiles.js) and a little of its own weather drifting over it: snow, sand, leaves, paper.
    Nothing turns and nothing fades. The random tile shows a slice of each */
@@ -313,7 +331,7 @@ const BR_THUMBS={im:{},air:{court:['#ffc2d4','#e8f3b0'],forest:['#ffb347','#e88a
 function brMapThumbsInit(){
   const mr=$('brMapRow'),T=BR_THUMBS;if(!mr||T.on)return;T.on=true;const ids=Object.keys(BR_MAPS),tiles=[...mr.querySelectorAll('[data-map]')].map(b=>[b.dataset.map,b.querySelector('.scene')]);
   const paint=(m,c,x,w)=>{const H=c.canvas.height,k=Math.max(w/m.naturalWidth,H/m.naturalHeight),sw=w/k,sh=H/k;c.drawImage(m,(m.naturalWidth-sw)/2,(m.naturalHeight-sh)*.42,sw,sh,x,0,w,H)};
-  for(const[i,id]of ids.entries()){const m=T.im[id]=new Image();m.onload=()=>{for(const[k,s]of tiles){const c=s.querySelector('canvas').getContext('2d'),W=c.canvas.width,w=W/ids.length;if(k===id)paint(m,c,0,W);else if(k==='mix'){paint(m,c,i*w,w);if(i){c.fillStyle='#F6F0E1';c.fillRect(i*w-2,0,4,c.canvas.height)}}}};m.src=`./assets/maps/${id}.webp?v=2`}
+  for(const[i,id]of ids.entries()){const m=T.im[id]=new Image();m.onload=()=>{for(const[k,s]of tiles){const c=s.querySelector('canvas').getContext('2d'),W=c.canvas.width,w=W/ids.length;if(k===id)paint(m,c,0,W);else if(k==='mix'){paint(m,c,i*w,w);if(i){c.fillStyle='#F6F0E1';c.fillRect(i*w-2,0,4,c.canvas.height)}}};brMapPrevDraw()};m.src=`./assets/maps/${id}.webp?v=2`}
   for(const[id,s]of tiles){const l=T.air[id];if(!l)continue;const a=document.createElement('span');a.className='air '+id;a.setAttribute('aria-hidden','true');for(let i=0;i<6;i++){const e=document.createElement('i'),t=7+(i*2.3)%4;e.style.cssText=`--y:${8+i*37%78}%;--t:${t}s;--w:${-(i*3.1%t)}s;--c:${l[i%l.length]};--s:${(.8+i%3*.25).toFixed(2)}`;a.append(e)}s.append(a)}}
 function startRoyale(){if(washBusy||!G.title)return;audio();landscapeLock();screenWash(()=>{G.mode='royale';SV.s.sel.char=G.cls;persist();startGame()})}
 {

@@ -222,9 +222,31 @@ const PICK_SHORTCUTS=PICK_HEROES.map(q=>q[0]);
 const pickButtons=[...document.querySelectorAll('#cls .cl')];
 const pickerLine=$('cls').querySelector('.clc');
 /* the one place you choose a hero: all five stand in the arena, the match settings are one tap away */
+let pickDais=null;
+function ensurePickDais(){
+  if(pickDais)return pickDais;
+  const g=new THREE.Group(),st=new THREE.MeshStandardMaterial({color:0x6e594c,roughness:.75,flatShading:true}),
+    cr=new THREE.MeshStandardMaterial({color:0xe9dfc9,roughness:.7,flatShading:true}),
+    gd=new THREE.MeshStandardMaterial({color:0xf5c76b,roughness:.45,metalness:.2,emissive:0xf5c76b,emissiveIntensity:.14,flatShading:true}),
+    gm=new THREE.MeshStandardMaterial({color:0x7be0f5,roughness:.35,emissive:0x5fd8f5,emissiveIntensity:.45,flatShading:true});
+  const base=new THREE.Mesh(new THREE.CylinderGeometry(2.6,2.95,.34,8),st);base.position.y=-.18;
+  const top=new THREE.Mesh(new THREE.CylinderGeometry(1.95,2.1,.16,8),cr);top.position.y=.04;
+  const rim=new THREE.Mesh(new THREE.RingGeometry(1.55,1.8,8),new THREE.MeshBasicMaterial({color:0xf5c76b,side:THREE.DoubleSide}));
+  rim.rotation.x=-Math.PI/2;rim.position.y=.13;
+  g.add(base,top,rim);
+  g.userData.gems=[];
+  for(const[x,z]of[[-2.5,-1.5],[2.5,-1.5],[-2.8,1.1],[2.8,1.1]]){
+    const col=new THREE.Mesh(new THREE.CylinderGeometry(.22,.32,1.6,6),st);col.position.set(x,.6,z);
+    const cap=new THREE.Mesh(new THREE.CylinderGeometry(.28,.28,.12,6),gd);cap.position.set(x,1.45,z);
+    const dia=new THREE.Mesh(new THREE.OctahedronGeometry(.26,0),gm);dia.position.set(x,1.95,z);
+    g.add(col,cap,dia);g.userData.gems.push(dia);
+  }
+  scene.add(g);pickDais=g;return g;
+}
 function setPickStep(step){
   $('cls').dataset.step=step;
   $('clsTitle').innerHTML=step==='map'?'choose your <b>map</b>':'choose your <b>hero</b>';
+  if(pickDais)pickDais.visible=step==='hero'&&!!G.pick;
 }
 function openPick(){
   battleWarden.show(false);setGear(null);
@@ -255,7 +277,7 @@ function markCls(c){
     if(active){
       $('clName').textContent=button.querySelector('b')?.textContent||c;
       const r=ROLE_OF[c];if($('clGem').dataset.r!==r){$('clGem').dataset.r=r;$('clGem').innerHTML=roleGem(r);$('clGem').firstChild.animate([{transform:'scale(.5) rotate(-60deg)',opacity:0},{transform:'none',opacity:1}],{duration:340,easing:'cubic-bezier(.2,.9,.3,1.3)'})}
-      $('clRole').innerHTML=`<b>${ROLES[r].name}</b>, ${button.dataset.role||''}`;
+      $('clRole').innerHTML=`${ROLES[r].name} · ${button.dataset.role||''}`;
       $('clBlurb').textContent=button.dataset.blurb||'';
     }
   }
@@ -299,7 +321,6 @@ function pickRole(r){
   if(r!=='all'&&ROLE_OF[G.cls]!==r){const b=pickButtons.find(q=>!q.hidden);if(b)pickClass(b.dataset.c)}}
 $('clF').innerHTML='<button type="button" data-r="all" class="on" aria-pressed="true"><span>all</span></button>'+Object.keys(ROLES).map(r=>`<button type="button" data-r="${r}" aria-pressed="false" aria-label="${ROLES[r].name}" title="${ROLES[r].name}">${roleGem(r)}<span>${ROLES[r].name}</span></button>`).join('');
 $('clF').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;audio();sfx('spark');pickRole(b.dataset.r===pickedRole?'all':b.dataset.r)});
-for(const b of pickButtons)b.insertAdjacentHTML('beforeend',roleGem(ROLE_OF[b.dataset.c]));
 /* what the two of them show off when you tap them: [pose, seconds, second it lands] */
 const KIT_SHOW={koa:[[{k:'jab',n:0},.37,.14],[{k:'jab',n:1},.37,.14],[{k:'jab',n:2},.46,.16],[{k:'breach',low:1},.62,.07]],iris:[[{k:'salvo'},.68,.16],[{k:'kickshot'},.58,.16]],bram:[[{k:'maul',n:0},.6,.27],[{k:'maul',n:2},.8,.37]],sable:[[{k:'fang',n:0},.34,.1],[{k:'fang',n:1},.34,.1],[{k:'step'},.56,.2]]};
 function kitShow(c,h,acting,raw,t){
@@ -318,15 +339,20 @@ function tickPicker(raw,t){
   const portrait=VH()>VW();
   const half=pickDistance()*Math.tan(Math.PI/12)*VW()/VH();
   const rx=Math.cos(YAW),rz=-Math.sin(YAW);
+  const mapStep=$('cls').dataset.step==='map';
+  const dais=ensurePickDais();dais.visible=!mapStep;
   for(const [index,[c,h]] of PICK_HEROES.entries()){
-    const selected=G.cls===c,acting=selected&&(G.clsHot||(c==='sword'&&G.kaelIntro>0));
+    const selected=!mapStep&&G.cls===c,acting=selected&&(G.clsHot||(c==='sword'&&G.kaelIntro>0));
     h.g.visible=selected;
     if(!selected)continue;
     const compact=!portrait&&VW()<=900;
-    const slide=portrait?0:-half*(compact?.44:.36);
+    const slide=portrait?0:-half*(compact?.16:.14);
     const forward=portrait?1.45:1.65;
     const yOff=portrait?1.18:0;
-    h.g.position.set(P.x+rx*slide+Math.sin(YAW)*forward,yOff,P.z+rz*slide+Math.cos(YAW)*forward);
+    const px=P.x+rx*slide+Math.sin(YAW)*forward,pz=P.z+rz*slide+Math.cos(YAW)*forward;
+    h.g.position.set(px,yOff+.12,pz);
+    dais.position.set(px,yOff,pz);dais.rotation.y=YAW;
+    for(const dg of dais.userData.gems){dg.position.y=1.95+Math.sin(t*2)*0.12;dg.rotation.y=t*0.9}
     h.g.scale.setScalar((.88+.12*PKE())*(portrait?1.06:compact?1:1.18));
     const baseAngle=c==='bow'?(acting?-Math.PI/2:0):0;
     h.g.rotation.y=angLerp(h.g.rotation.y,YAW+baseAngle+(G.clsDragYaw||0)+Math.sin(t*1.1)*.12,1-Math.exp(-10*raw));
