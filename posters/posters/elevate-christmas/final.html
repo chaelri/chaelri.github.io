@@ -72,7 +72,7 @@ const drift='M-60 734H168a29 29 0 0 0 4 -58a44 44 0 0 0 -74 -30a64 64 0 0 0 -118
 const spark=(x,y,r)=>{const q=r*.2;return S(`<path d="M${x} ${y-r}Q${x+q} ${y-q} ${x+r*.72} ${y}Q${x+q} ${y+q} ${x} ${y+r}Q${x-q} ${y+q} ${x-r*.72} ${y}Q${x-q} ${y-q} ${x} ${y-r}Z" fill="${C.light}"/>`,'ss')};
 const five=(x,y,r,t)=>{let p='';for(let i=0;i<10;i++){const a=(i*36+t)*Math.PI/180,d=i%2?r*.47:r;p+=(i?'L':'M')+(x+d*Math.sin(a)).toFixed(1)+' '+(y-d*Math.cos(a)).toFixed(1)}return S(`<path d="${p}Z" fill="${C.light}" stroke="${C.light}" stroke-width="3" stroke-linejoin="round"/>`,'ss')};
 const hang=(x,y,r)=>`<path d="M${x} -10V${y-r+4}" stroke="${C.light}" stroke-opacity=".55" stroke-width="2.5"/>`+five(x,y,r,0);
-const starSet=v=>v==='b'?hang(112,250,24)+hang(214,128,15)+hang(968,318,22)+hang(874,148,17)
+const starSet=v=>v==='b'?hang(112,262,24)+hang(224,106,17)+hang(856,106,17)+hang(968,262,24)
  :v==='c'?five(128,226,24,-12)+five(206,150,11,10)+five(948,166,17,14)+five(1030,430,12,-8)+five(76,508,11,8)
  :spark(122,232,34)+spark(176,170,15)+spark(948,150,22)+spark(1020,420,26)+spark(1026,506,12)+spark(84,520,17);
 const c=(k)=>{let s='';const lv=3;
