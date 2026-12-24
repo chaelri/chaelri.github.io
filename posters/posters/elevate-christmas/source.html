@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Elevate East Ortigas: Merry Christmas</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@500;700&family=Caprasimo&family=DM+Sans:wght@500;700&family=Kaushan+Script&family=Montserrat:wght@500;700&display=block">
+<style>
+*{box-sizing:border-box;margin:0}body{background:#1b1b1b}
+/* ?still=a|b|c shows one poster at 1080x1350 */
+.p{position:relative;width:1080px;height:1350px;overflow:hidden;margin:0 auto 40px}
+.p>*{position:absolute}.fill{inset:0;width:100%;height:100%}
+.p .t{white-space:nowrap}
+.notext .t,.notext .logo{visibility:hidden}
+
+/* A: follow the star */
+#a{background:#02101f}
+#a .bg,#a .stars{transform:scaleX(-1)}
+#a .stars{mix-blend-mode:screen;opacity:.75;-webkit-mask:linear-gradient(#000 45%,transparent 68%)}
+#a .shade{background:linear-gradient(180deg,rgba(1,8,22,.35),transparent 40%),linear-gradient(0deg,rgba(6,3,4,.9) 4%,rgba(6,3,4,.62) 17%,transparent 27%)}
+#a .star{left:0;top:0;mix-blend-mode:screen}
+#a .logo{width:232px;left:80px;top:80px}
+#a h1{font:400 228px/1 'Kaushan Script';color:#fff;left:0;top:0;letter-spacing:-.01em}
+#a h1 span{position:absolute}
+#a h1 .m{left:78px;top:300px}#a h1 .c{left:64px;top:520px}
+#a .v{left:80px;top:1142px;font:500 34px/1.4 Montserrat;color:#fff}
+#a .v b{display:block;font:700 23px/1 Montserrat;letter-spacing:.16em;color:#FFD27A;margin-top:22px}
+#a .cam{height:auto;transform:scaleX(-1) rotate(var(--r,0deg))}
+
+/* B: Bethlehem in paper */
+#b{background:#0F3D34}
+#b svg{left:0;top:0}
+#b .tex{mix-blend-mode:multiply;opacity:.42}
+#b .logo{width:232px;left:424px;top:72px}
+#b h1{font:400 172px/.92 Caprasimo;color:#FBF0D9;left:0;width:1080px;top:196px;text-align:center;letter-spacing:-.015em;filter:drop-shadow(0 5px 4px rgba(0,16,12,.45))}
+#b .v{left:0;width:1080px;text-align:center;top:1138px;font:500 34px/1.4 'DM Sans';color:#FBF0D9}
+#b .v b{display:block;font:700 23px/1 'DM Sans';letter-spacing:.16em;color:#F3C969;margin-top:20px}
+
+/* C: indescribable gift */
+#c{background:#F6ECD8}
+#c .tex{mix-blend-mode:multiply;opacity:.5}
+#c svg{left:0;top:0}
+#c .logo{width:232px;left:424px;top:72px}
+#c h1{left:0;top:0;width:1080px;color:#C4121C;font-family:Anton;font-weight:400}
+#c h1 span{position:absolute;left:80px;line-height:1;transform-origin:0 0}
+#c .gift{width:520px;left:480px;top:744px}#c .cast{mix-blend-mode:multiply}
+#c .v{left:80px;top:1004px;font:700 44px/1.3 Archivo;color:#173C30}
+#c .v b{display:block;font:700 23px/1 Archivo;letter-spacing:.12em;color:#A80E17;margin-top:24px}
+</style></head><body>
+
+<section class="p" id="a">
+  <img class="fill bg" src="photos/desert.jpg" alt=""><img class="fill stars" src="photos/stars.jpg" alt=""><div class="fill shade"></div>
+  <svg class="star fill" viewBox="0 0 1080 1350"><defs>
+    <radialGradient id="g1"><stop offset="0" stop-color="#fff"/><stop offset=".12" stop-color="#FFE7B0" stop-opacity=".85"/><stop offset=".4" stop-color="#8FB6D8" stop-opacity=".22"/><stop offset="1" stop-color="#3a6ea0" stop-opacity="0"/></radialGradient>
+    <radialGradient id="g3"><stop offset="0" stop-color="#fff"/><stop offset=".3" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#FFE7B0" stop-opacity="0"/></radialGradient><radialGradient id="g2"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#FFF3D2" stop-opacity=".9"/><stop offset="1" stop-color="#FFD27A" stop-opacity="0"/></radialGradient></defs>
+    <g transform="translate(850 330)">
+      <circle r="230" fill="url(#g1)"/>
+      <g fill="url(#g2)"><path d="M0-250Q2.5-5 0 0Q-2.5-5 0-250ZM0 250Q3 6 0 0Q-3 6 0 250Z"/><path d="M-5 0Q-2-60 0-200Q2-60 5 0Q2 80 0 270Q-2 80-5 0Z"/><path d="M0-4.5Q60-2 190 0Q60 2 0 4.5Q-60 2-190 0Q-60-2 0-4.5Z"/></g>
+      <g fill="#fff" opacity=".55"><path d="M0-3Q30-1.5 84 0Q30 1.5 0 3Q-30 1.5-84 0Q-30-1.5 0-3Z" transform="rotate(45)"/><path d="M0-3Q30-1.5 84 0Q30 1.5 0 3Q-30 1.5-84 0Q-30-1.5 0-3Z" transform="rotate(-45)"/></g>
+      <path transform="scale(.82)" d="M0-130Q1.5-1.5 84 0Q1.5 1.5 0 150Q-1.5 1.5-84 0Q-1.5-1.5 0-130Z" fill="#fff"/><circle r="40" fill="url(#g3)"/></g></svg>
+  <img class="cam" src="cut/camel-1.png" alt="" style="width:128px;left:560px;top:902px;--r:-4deg">
+  <img class="cam" src="cut/camel-2.png" alt="" style="width:126px;left:386px;top:927px;--r:-4deg">
+  <img class="cam" src="cut/camel-1.png" alt="" style="width:118px;left:226px;top:950px;--r:-4deg">
+  <img class="logo" src="logo-white.png" alt="Elevate East Ortigas">
+  <h1 class="t"><span class="m">Merry</span><span class="c">Christmas</span></h1>
+  <p class="v t">When they saw the star, they rejoiced<br>exceedingly with great joy.<b>MATTHEW 2:10</b></p>
+</section>
+
+<section class="p" id="b"><svg class="fill" viewBox="0 0 1080 1350" id="paper"></svg>
+  <img class="fill tex" src="photos/crumple.jpg" alt="">
+  <img class="logo" src="logo-white.png" alt="Elevate East Ortigas">
+  <h1 class="t">Merry<br>Christmas</h1>
+  <p class="v t">There has been born for you a Savior,<br>who is Christ the Lord.<b>LUKE 2:11</b></p>
+</section>
+
+<section class="p" id="c"><svg class="fill" viewBox="0 0 1080 1350" id="burst"></svg>
+  <img class="fill tex" src="photos/crumple.jpg" alt="">
+  <img class="logo" src="logo-black.png" alt="Elevate East Ortigas">
+  <h1 class="t"><span data-w="920" data-y="188">MERRY</span><span data-w="920" data-y="0">CHRISTMAS</span></h1>
+  <img class="gift" src="cut/gift.png" alt="">
+  <p class="v t">Thanks be<br>to God for His<br>indescribable gift!<b>2 CORINTHIANS 9:15</b></p>
+</section>
+
+<script>
+const q=new URLSearchParams(location.search),still=q.get('still');
+if(still){document.querySelectorAll('.p').forEach(p=>p.id===still?p.style.margin=0:p.remove())}
+if(q.has('notext'))document.body.classList.add('notext');
+
+/* B: every shape is a sheet of paper with its own cast shadow */
+const P=document.getElementById('paper');
+if(P){
+ let s='<defs><filter id="sh" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="9" stdDeviation="9" flood-color="#04130f" flood-opacity=".55"/></filter><filter id="ss" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="4" stdDeviation="3.5" flood-color="#2a0c06" flood-opacity=".5"/></filter></defs>';
+ // scalloped cloud ring: bumps along an ellipse
+ const cloud=(rx,ry,n,sd,cy=800)=>{let d='';const p=[];for(let i=0;i<=n;i++){const a=i/n*2*Math.PI+sd;p.push([540+rx*Math.cos(a),cy+ry*Math.sin(a)])}
+   d='M'+p[0].map(v=>v.toFixed(1)).join(' ');for(let i=1;i<=n;i++){const r=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1])*(.53+.05*Math.sin(i*2.7+sd));d+=`A${r.toFixed(1)} ${r.toFixed(1)} 0 0 1 ${p[i][0].toFixed(1)} ${p[i][1].toFixed(1)}`}return d+'Z'};
+ const f='M-60-60H1140V1410H-60Z';
+ const el=(d,c,fl='ss',x='')=>`<path d="${d}" fill="${c}" fill-rule="evenodd" filter="url(#${fl})" ${x}/>`;
+ const star=(R,r,n,x,y,rot=-90)=>{let d='';for(let i=0;i<n*2;i++){const a=(rot+i*180/n)*Math.PI/180,q=i%2?r:R;d+=(i?'L':'M')+(x+q*Math.cos(a)).toFixed(1)+' '+(y+q*Math.sin(a)).toFixed(1)}return d+'Z'};
+ // night sky, small paper stars, cloud rings opening onto the light
+ s+='<rect width="1080" height="1350" fill="#0F3D34"/>';
+ [[112,250,17],[948,214,13],[1008,330,17],[884,92,9],[250,140,9],[62,520,12],[1022,560,11]].forEach(([x,y,R],i)=>s+=el(star(R,R*.4,i%2?5:4,x,y),i%3?'#F3C969':'#FBF0D9'));
+ s+=el(cloud(640,268,22,.1),'#1B5A47','sh')+el(cloud(540,226,19,.32),'#2C7D5B','sh')+el(cloud(440,186,16,.12),'#E5A247','sh')+el(cloud(346,148,13,.3),'#F9DC94','sh')+`<clipPath id="cl"><path d="${cloud(346,148,13,.3)}"/></clipPath>`;
+ let rays='';for(let i=0;i<18;i++){const a=i*20*Math.PI/180,b=a+.13;rays+=`M540 735L${540+700*Math.cos(a)} ${735+700*Math.sin(a)}L${540+700*Math.cos(b)} ${735+700*Math.sin(b)}Z`}
+ s+=`<path d="${rays}" fill="#F3C566" clip-path="url(#cl)"/>`;
+ // star of Bethlehem
+ s+=el(star(100,30,8,540,735),'#FBF0D9')+el(star(58,20,8,540,735,-67.5),'#E9A03C');
+ // far hills, town, near hills
+ s+=el('M-30 905Q170 838 400 902T760 890T1110 872V1380H-30Z','#E8943F');
+ const win=(x,y,w=11,h=20)=>`M${x} ${y+h}V${y+w/2}a${w/2} ${w/2} 0 0 1 ${w} 0V${y+h}Z`;
+ const house=(x,y,w,h,c,dome)=>{let d=dome?`M${x} ${y}h${w*.14}a${w*.36} ${w*.4} 0 0 1 ${w*.72} 0h${w*.14}v${h}h-${w}Z`:`M${x-4} ${y}h${w+8}v9h-4v${h}h-${w}v-${h}h-4Z`;let o='';for(let i=x+14;i<x+w-16;i+=26)o+=win(i,y+24);return el(d,c)+`<path d="${o}" fill="#FBE3A4"/>`};
+ s+=house(24,884,96,90,'#B5432B')+house(108,850,62,120,'#C9552F',1)+house(900,850,62,170,'#C9552F',1)+house(958,872,92,140,'#B5432B')+house(196,868,70,90,'#C9552F')+house(256,838,62,120,'#B5432B',1)+house(312,880,84,80,'#C9552F')+house(690,876,76,130,'#C9552F')+house(758,836,66,170,'#B5432B',1)+house(816,866,78,140,'#C9552F');
+ s+=el('M-30 1000Q240 905 470 968T1110 962V1380H-30Z','#8E2B22');
+ // stable with the manger
+ s+=el('M420 1130V950L540 880L660 950V1130Z','#5A1A18')+'<path d="M444 1130V962L540 908L636 962V1130Z" fill="#FBD983"/>'+el('M396 958L540 868L684 958L672 976L540 894L408 976Z','#3E1212');
+ s+='<path d="M497 1014L540 1044L583 1014L577 1040L562 1044L584 1072H572L540 1050L508 1072H496L518 1044L503 1040Z" fill="#5A1A18"/>'+
+    '<path d="M494 1016Q505 1000 520 1005Q540 992 560 1005Q576 1000 586 1016Q540 1032 494 1016Z" fill="#E8943F"/>'+
+    '<path d="M508 1010Q514 992 536 996L566 1004Q574 1010 564 1015Q534 1022 508 1010Z" fill="#fffaf0"/><circle cx="517" cy="1002" r="9.5" fill="#C98256"/>';
+ // front hills + palms
+ const palm=(x,y,h,k)=>{let t=el(`M${x-6} ${y}Q${x+k*10} ${y-h*.5} ${x+k*22} ${y-h}L${x+k*22+7} ${y-h}Q${x+k*10+10} ${y-h*.5} ${x+9} ${y}Z`,'#0B2C26');
+   const cx=x+k*22+3,cy=y-h;[-168,-140,-108,-72,-40,-12].forEach(a=>{const r=a*Math.PI/180,L=68,ex=cx+L*Math.cos(r),ey=cy+L*Math.sin(r)*.7+22,mx=cx+L*.55*Math.cos(r),my=cy+L*.75*Math.sin(r)-12;t+=el(`M${cx} ${cy}Q${mx} ${my} ${ex} ${ey}Q${mx} ${my+20} ${cx} ${cy+5}Z`,'#14503F')});return t};
+ s+=palm(208,1090,206,1)+palm(864,1120,254,-1);
+ s+=el('M-30 1092Q260 1022 540 1076T1110 1062V1380H-30Z','#0B2C26');
+ P.innerHTML=s}
+
+/* C: halftone burst behind the gift, type fitted to one measure */
+const B=document.getElementById('burst');
+if(B){let d='';const cx=780,cy=1010;for(let y=560,r=0;y<1380;y+=22,r++)for(let x=(r%2)*11;x<1100;x+=22){const t=1-Math.hypot(x-cx,y-cy)/560;const c1=v=>Math.min(1,Math.max(0,v)),u=c1((x-478)/190)*c1((y-722)/170);if(t*u>.09)d+=`<circle cx="${x}" cy="${y}" r="${(t*u*15).toFixed(1)}"/>`}
+ B.innerHTML='<g fill="#1F6B4F">'+d+'</g><filter id="gs" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="9"/></filter><path d="M500 1150L672 1280L1000 1196L1012 1222L684 1312L490 1180Z" fill="#0b3527" opacity=".6" filter="url(#gs)"/>'}
+document.fonts.load('100px Anton').then(()=>document.fonts.ready).then(()=>{let y=184;
+ document.querySelectorAll('#c h1 span').forEach(e=>{e.style.fontSize='100px';const c=document.createElement('canvas').getContext('2d');c.font='100px Anton';const m=c.measureText(e.textContent);
+  const k=920/(m.actualBoundingBoxRight+m.actualBoundingBoxLeft),z=100*k;const asc=m.actualBoundingBoxAscent*k;
+  e.style.fontSize=z+'px';const base=(m.fontBoundingBoxAscent-m.fontBoundingBoxDescent+100)/2*k; // baseline inside a line-height:1 box
+  e.style.left=80+m.actualBoundingBoxLeft*k+'px';e.style.top=y+asc-base+'px';y+=asc+32})
+ document.body.dataset.ready=1})
+</script></body></html>
