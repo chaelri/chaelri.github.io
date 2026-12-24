@@ -263,8 +263,8 @@ function royaleBegin(){
   /* your hero, alone */
   brEquip(BR_KEYS.includes(G.cls)?G.cls:'sword');
   sqReset();if(MP.on)duoSpawn();else if(SQ.on){const at=sqPlaces();P.x=at[0].x;P.z=at[0].z;P.face=Math.atan2(-P.x,-P.z);camT.set(P.x,0,P.z);sqSpawn([G.cls],at);brFillMap()}else{
-  /* spawns: evenly round the outer path, shuffled */
-  const list=BR_KEYS.flatMap(k=>Array(BR.roster[k]).fill(k));if(!list.length)list.push('sword');const n=list.length+1,off=rnd(0,Math.PI*2),slots=[...Array(n)].map((_,i)=>{const a=off+i/n*Math.PI*2,q=35.6/Math.max(Math.abs(Math.cos(a)),Math.abs(Math.sin(a)));return brStart(Math.cos(a)*q,Math.sin(a)*q)}).sort(()=>Math.random()-.5);
+  /* spawns: evenly spread so nobody starts right beside a rival */
+  const list=BR_KEYS.flatMap(k=>Array(BR.roster[k]).fill(k));if(!list.length)list.push('sword');const n=list.length+1,slots=brSpawns(n,37.5);
   P.x=slots[0].x;P.z=slots[0].z;P.face=Math.atan2(-P.x,-P.z);camT.set(P.x,0,P.z);const num=Object.fromEntries(BR_KEYS.map(k=>[k,0]));list.forEach((k,i)=>brSpawnBot(k,++num[k],slots[i+1].x,slots[i+1].z));BR.total=n;
   brFillMap()}const l=$('stats').querySelectorAll('small');l[0].textContent=SQ.on?'teams':'alive';brGearHud();brAutoBtn();royaleHud();brFrame(BR.storm,[])}
 function royaleTick(dt,raw){

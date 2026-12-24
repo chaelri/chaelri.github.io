@@ -25,8 +25,8 @@ function sqReset(){
 /* a teammate: teal, green health, and out of the enemy list so nothing of yours can aim at them */
 function brAlly(b){b.ally=true;enemies=enemies.filter(e=>e!==b);if(b.fuse)b.ink.setHex(0x0d8f80);b.fill.material.color.setHex(0x35c88a);return b}
 function sqBot(cls,sq,x,z,name){const b=brSpawnBot(cls,0,x,z,name||BR_HERO[cls].name+(sq?' '+sq:''));b.sq=sq;b.tagC=SQ_COL[sq];if(!sq)brAlly(b);brTagSync(b);return b}
-/* one place on the outer path for each team */
-function sqPlaces(){const off=rnd(0,Math.PI*2);return[...Array(SQ.n)].map((_,i)=>{const a=off+i/SQ.n*Math.PI*2,q=34/Math.max(Math.abs(Math.cos(a)),Math.abs(Math.sin(a)));return brStart(Math.cos(a)*q,Math.sin(a)*q)})}
+/* one well-spaced place on the outer band for each team */
+function sqPlaces(){return brSpawns(SQ.n,34)}
 /* everybody but the heroes of real people. mates = the heroes your team already has */
 function sqSpawn(mates,at){
   const own=sqFill(mates,SQ.size).slice(mates.length),near=p=>brSpot(p.x,p.z,3.2,.9),list=[];

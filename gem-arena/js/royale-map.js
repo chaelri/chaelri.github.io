@@ -281,6 +281,66 @@ function brPath(ax,az,bx,bz){
 function brSpot(cx,cz,r,pad=1.2){for(let i=0;i<24;i++){const a=rnd(0,Math.PI*2),d=r*Math.sqrt(Math.random()),x=cx+Math.cos(a)*d,z=cz+Math.sin(a)*d;if(!brBad(x,z,pad))return{x,z}}const o={x:clamp(cx,-36,36),z:clamp(cz,-36,36)};if(BR_MAP.water)for(let i=0;i<6;i++)brWallPush(o,pad);return o}
 /* where a hero starts: out in the open, never inside a building or a bush */
 function brStart(cx,cz){for(let r=1.5;r<17;r+=1.5)for(let i=0;i<8;i++){const p=brSpot(cx,cz,r,.9);if(!brBad(p.x,p.z,.9)&&!brRoomAt(p.x,p.z)&&brBushAt(p.x,p.z)<0)return p}return brSpot(cx,cz,3,.9)}
+/* open ground for spawning: clear of walls, deep water, buildings, bushes, bridged gaps, and pads/cannons */
+function brOpenStart(x,z){
+  if(brBad(x,z,.95)||brRoomAt(x,z)||brBushAt(x,z)>=0)return false;
+  if(BRP.block&&BRP.block[brCell(z)*BRP.N+brCell(x)])return false;
+  if(BR_MAP.pads&&BR_MAP.pads.some(p=>Math.hypot(x-p.x,z-p.z)<(p.r||1.5)+1.6))return false;
+  return true;
+}
+/* walk a square perimeter of half-size e by normalized arc-length u in [0,1) */
+function brRimPt(u,e){
+  const t=((u%1)+1)%1*4,s=Math.floor(t),f=(t-s)*2-1;
+  return s===0?{x:f*e,z:-e}:s===1?{x:e,z:f*e}:s===2?{x:-f*e,z:e}:{x:-e,z:-f*e};
+}
+/* spread n spawns so nobody starts on top of a rival:
+   n <= 10 stay around the outer band (classic royale rim); n > 10 use the whole map so 15+ alive stay off-screen */
+function brSpawns(n,edge=37.5){
+  brGrid();
+  const band=n<=10?Math.max(24,edge-10):0,step=2,cand=[];
+  const fill=minEdge=>{for(let z=-edge;z<=edge;z+=step)for(let x=-edge;x<=edge;x+=step){
+    const px=clamp(x+rnd(-.55,.55),-edge,edge),pz=clamp(z+rnd(-.55,.55),-edge,edge);
+    if(minEdge&&Math.max(Math.abs(px),Math.abs(pz))<minEdge)continue;
+    if(brOpenStart(px,pz))cand.push({x:px,z:pz})}};
+  fill(band);if(cand.length<n*4&&band)fill(0);
+  if(!cand.length)return[...Array(n)].map((_,i)=>{const q=brRimPt(i/n,edge);return brStart(q.x,q.z)});
+  const out=[],dist2=(a,b)=>(a.x-b.x)**2+(a.z-b.z)**2;
+  if(n<=10){
+    const off=Math.random();
+    for(let i=0;i<n;i++){
+      const q=brRimPt(off+i/n,edge);let best=cand[0],bd=Infinity;
+      for(const c of cand){const d=dist2(c,q);if(d<bd){bd=d;best=c}}
+      out.push(best);
+    }
+  }else{
+    const rim=cand.filter(p=>Math.max(Math.abs(p.x),Math.abs(p.z))>=edge-6);
+    const first=(rim.length?rim:cand)[Math.floor(Math.random()*(rim.length||cand.length))];
+    out.push(first);
+    const minD=new Float32Array(cand.length);
+    for(let i=0;i<cand.length;i++)minD[i]=Math.hypot(cand[i].x-first.x,cand[i].z-first.z);
+    while(out.length<n){
+      let best=-1,bs=-1;
+      for(let i=0;i<cand.length;i++){const s=minD[i]+Math.random()*.8;if(s>bs){bs=s;best=i}}
+      if(best<0||minD[best]<1e-3){out.push(brStart(rnd(-edge,edge),rnd(-edge,edge)));continue}
+      const p=cand[best];out.push(p);
+      for(let i=0;i<cand.length;i++){const d=Math.hypot(cand[i].x-p.x,cand[i].z-p.z);if(d<minD[i])minD[i]=d}
+    }
+  }
+  /* coordinate-descent relaxation: slide each spawn to the candidate farthest from all other spawns */
+  for(let pass=0;pass<5;pass++){
+    const order=[...Array(n).keys()].sort(()=>Math.random()-.5);
+    for(const k of order){
+      let cur=Infinity;for(let j=0;j<n;j++)if(j!==k){const d=dist2(out[k],out[j]);if(d<cur)cur=d}
+      let best=out[k],bd=cur;
+      for(const c of cand){
+        let d=Infinity;for(let j=0;j<n;j++)if(j!==k){const q=dist2(c,out[j]);if(q<d){d=q;if(d<=bd)break}}
+        if(d>bd){bd=d;best=c}
+      }
+      out[k]=best;
+    }
+  }
+  return out.sort(()=>Math.random()-.5);
+}
 
 /* ---- per frame: the zone, and the leaves around heroes you can see ---- */
 const brV=new THREE.Vector3(),brV2=new THREE.Vector2();

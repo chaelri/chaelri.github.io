@@ -179,8 +179,8 @@ function duoSpawn(){ // called by royaleBegin in place of the solo spawns
     const at=sqPlaces(),p=brSpot(at[0].x,at[0].z,2.8,.9),cls=BR_KEYS.includes(their)?their:'sword';P.x=at[0].x;P.z=at[0].z;duoPeer(cls,p.x,p.z);
     for(const b of sqSpawn([G.cls,cls],at)){b.id=++DUO.nid;DUO.ents.set(b.id,b)}duoSpawnSend(p)}
   else if(MP.host){
-    const list=duel?[]:BR_KEYS.flatMap(k=>Array(BR.roster[k]).fill(k)),team=mode==='team',n=list.length+(team?1:2),off=rnd(0,Math.PI*2),q0=35.6;
-    const slots=[...Array(n)].map((_,i)=>{const a=off+i/n*Math.PI*2,q=q0/Math.max(Math.abs(Math.cos(a)),Math.abs(Math.sin(a)));return brStart(Math.cos(a)*q,Math.sin(a)*q)}).sort(()=>Math.random()-.5);
+    const list=duel?[]:BR_KEYS.flatMap(k=>Array(BR.roster[k]).fill(k)),team=mode==='team',n=list.length+(team?1:2);
+    const slots=brSpawns(n,37.5);
     const me=slots.shift(),it=team?brSpot(me.x,me.z,2.8,.9):slots.shift(),num=Object.fromEntries(BR_KEYS.map(k=>[k,0]));
     P.x=me.x;P.z=me.z;duoPeer(BR_KEYS.includes(their)?their:'sword',it.x,it.z);
     list.forEach((k,i)=>{const b=brSpawnBot(k,++num[k],slots[i].x,slots[i].z);b.id=++DUO.nid;DUO.ents.set(b.id,b)});BR.total=list.length+2;
