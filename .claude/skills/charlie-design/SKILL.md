@@ -276,6 +276,21 @@ When a UI, card, or game TLW needs custom illustrations, SVGs, icons, or miniatu
 - **Custom SVG icons, badges & portraits (zero-black-outline Opus standard):**
   - Never ship flat single-stroke circles, hollow-donut placeholders, or **black-outlined pawn/stick silhouettes**. Build portraits, avatars, badges, gem seals, and checkmark ticks from **zero-stroke multi-facet SVG polygons** (crown facets `c1..c5` + bright inner table + diagonal specular glint triangle; for gem-chibi faces add two dark oval eyes with tiny white catchlight dots, zero outer black stroke) with subtle playful motion (e.g. outer gem rotating `36deg` on select while the inner glyph stays level).
 
+## 22. Iterating a design with Charlie (2026-12-24, Elevate Christmas poster)
+
+General, for any design:
+1. **"Revamp" means refine.** Keep what he already likes, change one thing at a time, show the previous as "Before". If a new take loses it, go back.
+2. **Decorations look placed, never sprinkled.** Tiny flat dots read as dust. Give them a real shape, the piece's own texture and shadow, and a reason to be there (hanging stars).
+3. **Balance by alignment.** Mirror the two sides and level them with something real (logo, a title line). Add variation only subtly.
+4. **Text gets optical space.** Check the edges and the last character: a technically clear "!" still felt crowded.
+5. **Font round last.** Once the layout is approved, offer 6-8 title fonts including cursive, with the current one as reference.
+
+"Elevate / paper-cut" style only (do not force onto other designs):
+- Figures and objects are faceted (hexagon heads, straight cuts), not circles or ellipses. Big shapes like a glow or waves can stay round and smooth.
+- One silhouette colour per group (Mary, Joseph and the baby match).
+- Carry the accent colour once, boldly (red waves answering the red ground), not as small ornaments.
+- Caption: one short line about the message, the greeting, one sparkle emoji, one hashtag: "A Savior has been born for us. Merry Christmas, Elevate East Ortigas! ✨ #ElevateEastOrtigas".
+
 ## 14. Reusable pieces (copy these, Charlie likes them)
 
 **Loading-screen curtain (screen change).** Reference implementation: `gif-maker/index.html` (search `#curtain` and `async function go`).

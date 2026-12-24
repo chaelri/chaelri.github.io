@@ -12,7 +12,7 @@ window.SYSTEM = {
   meta: {
     name: "charlie's design system",
     source: "Graphic Design Workshop (58 slides, made by hand, no AI) - Canva DAFyH2pH9bo",
-    updated: "2026-11-28",
+    updated: "2026-12-24",
     skill: ".claude/skills/charlie-design/SKILL.md"
   },
 
@@ -316,7 +316,9 @@ manifest.webmanifest  name, short_name, start_url ./
     "judge it before showing it: does anything look awkward? weird? is it good from a UI/UX perspective? does it satisfy the brief checklist? fix fails, re-render, and report per take what passes, what was fixed, what is still weak",
     "tlw options match the real thing: copy/load real CSS, fonts, icons, portraits, surrounding controls and proportions from the live app/game — never simplified placeholders or vibe mockups",
     "procedural illustration, SVG and 3D craft: fine 14x5 faceted skies (4-7% jitter), 5-lobe foreground corner foliage, arched architectural openings and flagstones, zero-black-outline multi-facet SVG portraits/badges with catchlights (no stroked pawns), soft cast shadows, real codebase landmarks, unobstructed copy space; project multi-object 3D lathe worlds large (~80% tile fill) on open card surfaces",
-    "tlw editorial branding, variety and hygiene: gallery-contrast backdrop + 61px/38px italic hierarchy + solid primary Pick pills (never outlines, never 2-line wrap); warm gold/primary active tile highlights on light cards (never black strips); never ellipsis-truncate short card titles in narrow slices (stack 2 words cleanly); true structural variety across A/B/C; equalize heights on an outer borderless stage; compact ~350-600 line data-driven code; container-qualified child button rules (.brC .brDone) and class-scoped SVGs; min-width:0 + @container (max-width:480px) compact pass so 430px never clips + all 3 viewport modes for landscape games (desktop, 430px upright, 932x430 sideways) + themed tlwPanel; cap confidence at 6/10 if unviewed"
+    "tlw editorial branding, variety and hygiene: gallery-contrast backdrop + 61px/38px italic hierarchy + solid primary Pick pills (never outlines, never 2-line wrap); warm gold/primary active tile highlights on light cards (never black strips); never ellipsis-truncate short card titles in narrow slices (stack 2 words cleanly); true structural variety across A/B/C; equalize heights on an outer borderless stage; compact ~350-600 line data-driven code; container-qualified child button rules (.brC .brDone) and class-scoped SVGs; min-width:0 + @container (max-width:480px) compact pass so 430px never clips + all 3 viewport modes for landscape games (desktop, 430px upright, 932x430 sideways) + themed tlwPanel; cap confidence at 6/10 if unviewed",
+    "iterating: revamp means refine (keep what he likes, one change at a time, show Before); decorations look placed with shape, shadow and purpose, never sprinkled dots; balance by mirroring and aligning to the logo or title; optical space around text including the last character; font round (6-8 faces incl. cursive, current as reference) after the layout is approved",
+    "Elevate / paper-cut style only: faceted figures (no circle heads), one silhouette colour per group, one bold accent sweep instead of small ornaments, one-line caption + greeting + one hashtag"
   ],
 
   extend: [
