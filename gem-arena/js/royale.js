@@ -215,12 +215,12 @@ function brMapDraw(){
   /* turned to match the camera, so up on the map is up on the screen */
   c.translate(S,S);c.rotate(YAW);c.scale(k*.74,k*.74);const R=BR_ARENA+.8;
   c.fillStyle='rgba(28,19,21,.62)';c.fillRect(-R,-R,R*2,R*2);c.save();c.beginPath();c.rect(-R,-R,R*2,R*2);c.clip();
-  c.fillStyle='rgba(245,199,107,.3)';for(const r of BR_ROOMS){c.beginPath();r.round?c.arc(r.x,r.z,r.hw,0,Math.PI*2):c.rect(r.x-r.hw,r.z-r.hd,r.hw*2,r.hd*2);c.fill()}if(BR_MAP.water)c.drawImage(BR_MAP.water.pic,-BR_MASK,-BR_MASK,BR_MASK*2,BR_MASK*2);else{c.fillStyle='#8ff0f5';for(const q of[-1,1])c.fillRect(q*BR_GATE.x-1,-2.4,2,4.8)}
+  c.fillStyle='rgba(245,199,107,.3)';for(const r of BR_ROOMS){c.beginPath();r.round?c.arc(r.x,r.z,r.hw,0,Math.PI*2):c.rect(r.x-r.hw,r.z-r.hd,r.hw*2,r.hd*2);c.fill()}if(BR_MAP.pic)c.drawImage(BR_MAP.pic,-BR_MASK,-BR_MASK,BR_MASK*2,BR_MASK*2);else{c.fillStyle='#8ff0f5';for(const q of[-1,1])c.fillRect(q*BR_GATE.x-1,-2.4,2,4.8)}
   c.fillStyle='rgba(246,240,225,.45)';for(const w of BR_WALLS)c.fillRect(w.x-w.hw,w.z-w.hd,w.hw*2,w.hd*2);c.fillStyle='#9fc24a';for(const w of BR_BUSH){c.beginPath();c.roundRect(w.x-w.hw,w.z-w.hd,w.hw*2,w.hd*2,1.4);c.fill()}
   c.fillStyle='rgba(255,60,100,.34)';c.beginPath();c.rect(-R,-R,R*2,R*2);c.arc(s.x,s.z,Math.max(.01,s.r),0,Math.PI*2,true);c.fill();c.strokeStyle='#ff6b8a';c.lineWidth=1.3;c.beginPath();c.arc(s.x,s.z,Math.max(.01,s.r),0,Math.PI*2);c.stroke();
   if(s.nr>.5){c.strokeStyle='#f5c76b';c.lineWidth=1;c.setLineDash([3,2.4]);c.beginPath();c.arc(s.nx,s.nz,s.nr,0,Math.PI*2);c.stroke();c.setLineDash([])}
   for(const e of enemies)if(e.isBox){const p3=e.tier===3;c.lineWidth=p3?1:.8;c.strokeStyle=p3?'#ffe278':'#1c1315';c.fillStyle=p3?'#c47bff':'#fff3cf';c.beginPath();c.roundRect(e.x-(p3?2.2:1.7),e.z-(p3?1.7:1.3),p3?4.4:3.4,p3?3.4:2.6,.7);c.fill();c.stroke()}
-  c.lineWidth=.9;for(const b of BR.bots)if(b.ally){c.fillStyle='#5fe3d0';c.beginPath();c.arc(b.x,b.z,2.7,0,Math.PI*2);c.fill();c.stroke()}else if(b.shown||BR.gear.visor===3&&Math.hypot(b.x-P.x,b.z-P.z)<BR_PERK.sense){c.fillStyle=b.shown?'#ff304d':'#d9a8ff';c.beginPath();c.arc(b.x,b.z,2.3,0,Math.PI*2);c.fill();c.stroke()}
+  c.lineWidth=.9;for(const b of BR.bots)if(b.ally){c.fillStyle='#5fe3d0';c.beginPath();c.arc(b.x,b.z,2.7,0,Math.PI*2);c.fill();c.stroke()}else if(b.shown||b.litT>G.time||BR.gear.visor===3&&Math.hypot(b.x-P.x,b.z-P.z)<BR_PERK.sense){c.fillStyle=b.shown?'#ff304d':'#d9a8ff';c.beginPath();c.arc(b.x,b.z,2.3,0,Math.PI*2);c.fill();c.stroke()}
   for(const f of SQ.fallen)if(f.sq===0){c.fillStyle='#e4fffa';c.beginPath();c.moveTo(f.x,f.z-3.6);c.lineTo(f.x+3.6,f.z);c.lineTo(f.x,f.z+3.6);c.lineTo(f.x-3.6,f.z);c.closePath();c.fill();c.stroke()}
   c.restore();c.fillStyle='#f5c76b';c.strokeStyle='#1c1315';c.lineWidth=1.1;c.beginPath();c.arc(P.x,P.z,2.7,0,Math.PI*2);c.fill();c.stroke();void u}
 let brHudKey='';
@@ -268,7 +268,7 @@ function royaleBegin(){
   brFillMap()}const l=$('stats').querySelectorAll('small');l[0].textContent=SQ.on?'teams':'alive';brGearHud();brAutoBtn();royaleHud();brFrame(BR.storm,[])}
 function royaleTick(dt,raw){
   if(!BR.on||G.title)return;if(MP.on)dt=raw; /* two players: a hit stop is yours alone, the world never waits */
-  if(BR.hold>0){BR.hold-=raw;const c=Math.ceil(BR.hold);if(c!==BR.count){BR.count=c;if(c>0&&c<=3){toast(`<span class="brCd">${c}</span>`);sfx('spark')}else if(c<=0){toast('<span class="brCd go">shatter!</span>');sfx('wave')}}}
+  if(BR.hold>0){BR.hold-=raw;const c=Math.ceil(BR.hold);document.body.classList.toggle('brBars',BR.hold>0&&BR.hold<=3.1&&!BR.over);if(c!==BR.count){BR.count=c;if(c>0&&c<=3){toast(`<span class="brCd">${c}</span>`);sfx('spark')}else if(c<=0){document.body.classList.remove('brBars');toast('<span class="brCd go">shatter!</span>');sfx('wave')}}}else document.body.classList.remove('brBars')
   if(BR.hold>0||BR.over)G.noAttack=true;else if(!BR.live){BR.live=true;G.noAttack=false} /* after that the ultimates own this flag */
   BR.rootT=Math.max(0,BR.rootT-dt);
   /* swinging, shooting or casting gives you away, like it does for them */
@@ -304,77 +304,16 @@ function royaleRenderSetup(){
   $('brCount').textContent=BR.type;$('brRiv').setAttribute('aria-label',`match mode: ${BR.type}`);
   const mr=$('brMapRow');if(mr)for(const b of mr.children){const on=b.dataset.map===BR.pick;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}
   if(UI.scr==='modes'&&!BR.on)brMapThumbsInit()}
-/* seamless 360° 3D map previews rendered lazily from BR_MAPS.court & BR_MAPS.forest */
-const BR_THUMBS={N:24,court:[],forest:[],raf:0,timer:0,rt:null,cam:null,buf:null};
+/* the map tiles turn slowly round each place. 24 pictures a map, taken once by tests/steps/tiles.js, so opening this screen builds nothing on a phone */
+const BR_THUMBS={N:24,W:240,H:140,raf:0,im:{}};
 function brMapThumbsInit(){
-  if(BR_THUMBS.raf)return;
-  if(typeof brMapShow!=='function'||typeof THREE==='undefined'||typeof renderer==='undefined')return;
-  const mr=$('brMapRow');if(!mr)return;
-  const W=240,H=140,N=BR_THUMBS.N;
-  if(!BR_THUMBS.rt&&BR_THUMBS.court.length<N){
-    BR_THUMBS.rt=new THREE.WebGLRenderTarget(W,H,{samples:2});
-    BR_THUMBS.cam=new THREE.PerspectiveCamera(36,W/H,1,240);
-    BR_THUMBS.buf=new Uint8Array(W*H*4);
-  }
-  const snap=(id,a,r,y,tx,ty,tz)=>{
-    const prevMap=BR_MAP.id,vis=arr=>(arr||[]).map(o=>{const v=o.g.visible;o.g.visible=false;return[o,v]});
-    const hid=[...vis(window.titleChests),...vis(window.titleMonsters)],pVis=P&&P.g?P.g.visible:false;
-    if(P&&P.g)P.g.visible=false;
-    brMapShow(true,id);const cVis=BRM.curtain?BRM.curtain.visible:false;if(BRM.curtain)BRM.curtain.visible=false;
-    BR_THUMBS.cam.position.set(Math.sin(a)*r,y,Math.cos(a)*r);BR_THUMBS.cam.lookAt(tx,ty,tz);
-    renderer.setRenderTarget(BR_THUMBS.rt);renderer.clear();renderer.render(scene,BR_THUMBS.cam);
-    renderer.readRenderTargetPixels(BR_THUMBS.rt,0,0,W,H,BR_THUMBS.buf);
-    const cv=document.createElement('canvas');cv.width=W;cv.height=H;const cx=cv.getContext('2d'),im=cx.createImageData(W,H);
-    for(let row=0;row<H;row++)im.data.set(BR_THUMBS.buf.subarray((H-1-row)*W*4,(H-row)*W*4),row*W*4);
-    cx.putImageData(im,0,0);
-    if(BRM.curtain)BRM.curtain.visible=cVis;
-    renderer.setRenderTarget(null);brMapShow(true,prevMap);
-    for(const[o,v]of hid)o.g.visible=v;
-    if(P&&P.g)P.g.visible=pVis;
-    return cv};
-  const step=()=>{
-    if(UI.scr!=='modes'||BR.on){BR_THUMBS.timer=0;return}
-    const i=BR_THUMBS.court.length;
-    if(i>=N){BR_THUMBS.timer=0;if(BR_THUMBS.rt){BR_THUMBS.rt.dispose();BR_THUMBS.rt=null;BR_THUMBS.buf=null}return}
-    const a=.45+(i/N)*Math.PI*2;
-    BR_THUMBS.court.push(snap('court',a,21,11.5,0,1.4,0));
-    BR_THUMBS.forest.push(snap('forest',a,22,11.5,0,1.6,0));
-    BR_THUMBS.timer=setTimeout(step,45);
-  };
-  if(BR_THUMBS.court.length===0){
-    const a=.45;
-    BR_THUMBS.court.push(snap('court',a,21,11.5,0,1.4,0));
-    BR_THUMBS.forest.push(snap('forest',a,22,11.5,0,1.6,0));
-  }
-  if(BR_THUMBS.court.length<N&&!BR_THUMBS.timer)BR_THUMBS.timer=setTimeout(step,60);
-  brMapThumbsTick();
-}
-function brMapThumbsTick(){
-  if(BR_THUMBS.raf)cancelAnimationFrame(BR_THUMBS.raf);
-  const mr=$('brMapRow');if(!mr)return;
-  const cvs={};mr.querySelectorAll('[data-map]').forEach(b=>cvs[b.dataset.map]=b.querySelector('canvas'));
-  const W=240,H=140,CW=220,CH=128;let t0=performance.now();
-  const blend=(cv,arr,p,sx0=0,sw=CW,dx0=0,dw=CW)=>{
-    const n=arr.length;if(!n)return;
-    const c=cv.getContext('2d');c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';
-    if(n<BR_THUMBS.N){c.globalAlpha=1;c.drawImage(arr[0],(sx0/CW)*W,0,(sw/CW)*W,H,dx0,0,dw,CH);return}
-    const f=p*n,i0=Math.floor(f)%n,i1=(i0+1)%n,a=f-Math.floor(f);
-    c.globalAlpha=1;c.drawImage(arr[i0],(sx0/CW)*W,0,(sw/CW)*W,H,dx0,0,dw,CH);
-    if(a>.01){c.globalAlpha=a;c.drawImage(arr[i1],(sx0/CW)*W,0,(sw/CW)*W,H,dx0,0,dw,CH);c.globalAlpha=1}
-  };
-  const loop=now=>{
-    if(UI.scr!=='modes'||BR.on){BR_THUMBS.raf=0;return}
-    const p=((now-t0)*.00009)%1;
-    blend(cvs.court,BR_THUMBS.court,p);
-    blend(cvs.forest,BR_THUMBS.forest,p);
-    if(cvs.mix){
-      blend(cvs.mix,BR_THUMBS.court,p,0,CW/2,0,CW/2);
-      blend(cvs.mix,BR_THUMBS.forest,p,CW/2,CW/2,CW/2,CW/2);
-      const c=cvs.mix.getContext('2d');c.globalAlpha=1;c.fillStyle='#F6F0E1';c.fillRect(CW/2-1.5,0,3,CH)}
-    BR_THUMBS.raf=requestAnimationFrame(loop);
-  };
-  BR_THUMBS.raf=requestAnimationFrame(loop);
-}
+  const mr=$('brMapRow');if(!mr||BR_THUMBS.raf)return;
+  for(const id in BR_MAPS)if(!BR_THUMBS.im[id]){const m=BR_THUMBS.im[id]=new Image();m.src=`./assets/maps/${id}.webp?v=1`}
+  const T=BR_THUMBS,{N,W,H}=T,ids=Object.keys(BR_MAPS),cvs=[...mr.querySelectorAll('[data-map]')].map(b=>[b.dataset.map,b.querySelector('canvas').getContext('2d')]),t0=performance.now();
+  const draw=(c,id,p,x,w)=>{const m=T.im[id],CW=c.canvas.width,CH=c.canvas.height;if(!m||!m.complete||!m.naturalWidth)return;const f=p*N,i=Math.floor(f)%N,a=f-Math.floor(f),sx=(W-w/CW*W)/2,sw=w/CW*W;c.drawImage(m,i*W+sx,0,sw,H,x,0,w,CH);if(a>.01){c.globalAlpha=a;c.drawImage(m,(i+1)%N*W+sx,0,sw,H,x,0,w,CH);c.globalAlpha=1}};
+  const loop=now=>{if(UI.scr!=='modes'||BR.on){T.raf=0;return}T.raf=requestAnimationFrame(loop);const p=(now-t0)*.00005%1;
+    for(const[id,c]of cvs){if(id!=='mix'){draw(c,id,p,0,c.canvas.width);continue}const w=c.canvas.width/ids.length;ids.forEach((k,i)=>{draw(c,k,p,i*w,w);if(i){c.fillStyle='#F6F0E1';c.fillRect(i*w-1.5,0,3,c.canvas.height)}})}};
+  T.raf=requestAnimationFrame(loop)}
 function startRoyale(){if(washBusy||!G.title)return;audio();landscapeLock();screenWash(()=>{G.mode='royale';SV.s.sel.char=G.cls;persist();startGame()})}
 {
   document.querySelectorAll('[data-face]').forEach(i=>{i.innerHTML=brHead(i.dataset.face)});
