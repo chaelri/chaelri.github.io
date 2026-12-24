@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Elevate East Ortigas: Merry Christmas in paper</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caprasimo&family=DM+Sans:wght@500;700&display=block">
+<style>
+*{box-sizing:border-box;margin:0}body{background:#1b1b1b}
+/* ?still=1|2|3 shows one poster at 1080x1350 */
+.p{position:relative;width:1080px;height:1350px;overflow:hidden;margin:0 auto 40px;background:#0F3D34}
+.p>*{position:absolute;left:0;top:0;width:1080px;height:1350px}
+.p .tex{mix-blend-mode:multiply;opacity:.4}
+.p .grain{mix-blend-mode:soft-light;opacity:.5}
+.p .logo{width:232px;height:auto;left:424px}
+.p .v{height:auto;text-align:center;font:500 34px/1.4 'DM Sans';color:#FBF0D9;white-space:nowrap}
+.p .v b{display:block;font:700 23px/1 'DM Sans';letter-spacing:.16em;color:#F3C969;margin-top:20px}
+.title{font-family:Caprasimo;letter-spacing:-.015em;text-anchor:middle}
+.notext .v,.notext .logo,.notext .title{visibility:hidden}
+</style></head><body>
+<script>
+/* ---------- paper kit: every shape is a sheet with a cut edge and its own cast shadow ---------- */
+const C={night:'#0F3D34',deep:'#0B2C26',g1:'#14483B',g2:'#1B5A47',g3:'#2C7D5B',g4:'#4C9A70',amber:'#E5A247',gold:'#F3C566',light:'#F9DC94',cream:'#FBF0D9',rust:'#C9552F',brick:'#B5432B',wine:'#8E2B22',dark:'#5A1A18',ox:'#3E1212'};
+const filt=(id,dy,bl,a,m)=>`<filter id="${id}" x="-${m}%" y="-${m}%" width="${100+2*m}%" height="${100+2*m}%" color-interpolation-filters="sRGB">
+<feGaussianBlur in="SourceAlpha" stdDeviation="${bl}"/><feOffset dx="${dy*.35}" dy="${dy}" result="a"/><feFlood flood-color="#04100d" flood-opacity="${a}"/><feComposite in2="a" operator="in" result="s1"/>
+<feGaussianBlur in="SourceAlpha" stdDeviation="1.4"/><feOffset dx=".8" dy="2.2" result="b"/><feFlood flood-color="#04100d" flood-opacity=".42"/><feComposite in2="b" operator="in" result="s2"/>
+<feOffset in="SourceAlpha" dx=".9" dy="1.7" result="o"/><feComposite in="SourceAlpha" in2="o" operator="out" result="e"/><feFlood flood-color="#fff" flood-opacity=".42"/><feComposite in2="e" operator="in" result="rim"/>
+<feOffset in="SourceAlpha" dx="-.8" dy="-1.5" result="q"/><feComposite in="SourceAlpha" in2="q" operator="out" result="f"/><feFlood flood-color="#000" flood-opacity=".2"/><feComposite in2="f" operator="in" result="low"/>
+<feMerge><feMergeNode in="s1"/><feMergeNode in="s2"/><feMergeNode in="SourceGraphic"/><feMergeNode in="rim"/><feMergeNode in="low"/></feMerge></filter>`;
+const DEFS=`<defs>${filt('s1',4,3,.42,40)}${filt('s2',9,8,.5,30)}${filt('s3',16,16,.6,12)}
+<filter id="gr" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".75" numOctaves="3" seed="4"/><feDiffuseLighting surfaceScale="1.1" lighting-color="#fff"><feDistantLight azimuth="235" elevation="26"/></feDiffuseLighting></filter></defs>`;
+const S=(x,n=1,tf='')=>`<g filter="url(#s${n})"${tf?` transform="${tf}"`:''}>${x}</g>`;
+const T=(x,tf)=>`<g transform="${tf}">${x}</g>`;
+const P=(d,f,x='')=>`<path d="${d}" fill="${f}" fill-rule="evenodd" ${x}/>`;
+const rad=a=>a*Math.PI/180,F=v=>(+v).toFixed(1);
+const star=(R,r,n,x,y,rot=-90)=>{let d='';for(let i=0;i<n*2;i++){const a=rad(rot+i*180/n),q=i%2?r:R;d+=(i?'L':'M')+F(x+q*Math.cos(a))+' '+F(y+q*Math.sin(a))}return d+'Z'};
+const rays=(x,y,n,w,R)=>{let d='';for(let i=0;i<n;i++){const a=i*2*Math.PI/n,b=a+w;d+=`M${x} ${y}L${F(x+R*Math.cos(a))} ${F(y+R*Math.sin(a))}L${F(x+R*Math.cos(b))} ${F(y+R*Math.sin(b))}Z`}return d};
+// folded star: each point is two facets, one in light and one in shade
+const folded=(x,y,pts,r,a,b)=>{let s='';const n=pts.length;pts.forEach((R,i)=>{const t=rad(-90+i*360/n),h=Math.PI/n,tip=[x+R*Math.cos(t),y+R*Math.sin(t)];[[-h,a],[h,b]].forEach(([o,c])=>{s+=P(`M${x} ${y}L${F(tip[0])} ${F(tip[1])}L${F(x+r*Math.cos(t+o))} ${F(y+r*Math.sin(t+o))}Z`,c,`stroke="${c}" stroke-width=".7"`)})});return s};
+// botany
+const leaf=(l,w,a,b)=>P(`M0 0C${-w} ${-l*.28} ${-w*.8} ${-l*.74} 0 ${-l}Z`,a,`stroke="${a}" stroke-width=".6"`)+P(`M0 0C${w} ${-l*.28} ${w*.8} ${-l*.74} 0 ${-l}Z`,b);
+const sprig=(len,n,l,w,a,b,k=.2)=>{let s=`<path d="M0 0Q${len*k} ${-len*.5} ${len*k*.4} ${-len}" stroke="${b}" stroke-width="5" fill="none" stroke-linecap="round"/>`;for(let i=0;i<n;i++){const t=(i+.6)/n,x=2*(1-t)*t*len*k+t*t*len*k*.4,y=-(2*(1-t)*t*len*.5+t*t*len),z=1-.42*t;[-1,1].forEach(q=>s+=T(leaf(l*z,w*z,a,b),`translate(${F(x)} ${F(y)}) rotate(${q*(58-14*t)})`))}return s+T(leaf(l*.62,w*.6,a,b),`translate(${F(len*k*.4)} ${F(-len+4)})`)};
+const pine=(len,c,k=.12)=>{let d='';const n=Math.round(len/9);for(let i=0;i<n;i++){const t=i/n,x=2*(1-t)*t*len*k,y=-len*t,L=(1-t*.7)*len*.3+8;[-1,1].forEach(q=>{const a=rad(-90+q*(50-t*22));d+=`M${F(x-2)} ${F(y)}L${F(x+L*Math.cos(a))} ${F(y+L*Math.sin(a))}L${F(x+2)} ${F(y-5)}Z`})}return P(d,c)+`<path d="M0 0Q${len*k} ${-len*.5} 0 ${-len-10}" stroke="${c}" stroke-width="5" fill="none"/>`};
+const holly=(l,w,a,b)=>{const side=q=>{const p=[[0,0],[q*w*.9,-l*.16],[q*w,-l*.45],[q*w*.8,-l*.74],[0,-l]];let d='M0 0';for(let i=1;i<p.length;i++){const m=[(p[i][0]+p[i-1][0])/2-q*w*.3,(p[i][1]+p[i-1][1])/2];d+=`Q${F(m[0])} ${F(m[1])} ${F(p[i][0])} ${F(p[i][1])}`}return d+'Z'};return P(side(-1),a,`stroke="${a}" stroke-width=".6"`)+P(side(1),b)};
+const berries=(p,r=11)=>p.map(([x,y])=>S(`<circle cx="${x}" cy="${y}" r="${r}" fill="${C.rust}"/><circle cx="${x-r*.3}" cy="${y-r*.35}" r="${r*.24}" fill="#F0A57F"/>`)).join('');
+const poin=(R,x,y,rot=0)=>{const ring=(n,l,w,o,a,b)=>{let s='';for(let i=0;i<n;i++)s+=S(leaf(l,w,a,b),1,`rotate(${o+i*360/n})`);return s};
+ return T(ring(6,R*1.02,R*.36,30,C.g3,C.g2)+ring(6,R,R*.4,0,C.wine,'#74201b')+ring(6,R*.72,R*.32,30,C.rust,C.brick)+ring(5,R*.42,R*.2,10,'#DB6C42',C.rust)+S([[0,0],[13,4],[-12,6],[3,-13],[-5,14],[10,-9]].map(([u,v])=>`<circle cx="${u*R/110}" cy="${v*R/110}" r="${R*.062}" fill="${C.gold}"/>`).join('')),`translate(${x} ${y}) rotate(${rot})`)};
+const frond=(len,bend,a,b)=>{let u='',v='';const n=17,X=t=>len*t,Y=t=>-len*.32*Math.sin(t*Math.PI*.62)+bend*t*t;for(let i=1;i<=n;i++){const t=i/n,x=X(t),y=Y(t),L=len*.34*Math.sin(Math.PI*(.12+.86*t))+7,g=Math.atan2(Y(t+.01)-Y(t-.01),len*.02);[-1,1].forEach(q=>{const w=g+q*rad(56-20*t),e=`M${F(x-6*Math.cos(g))} ${F(y-6*Math.sin(g))}L${F(x+L*Math.cos(w))} ${F(y+L*Math.sin(w))}L${F(x+6*Math.cos(g))} ${F(y+6*Math.sin(g))}Z`;q<0?u+=e:v+=e})}let m='M0 0';for(let i=1;i<=20;i++)m+=`L${F(X(i/20))} ${F(Y(i/20))}`;return P(u,a)+P(v,b)+`<path d="${m}" stroke="${b}" stroke-width="${len*.03}" fill="none"/>`};
+const palm=(x,y,h,z,lean=0,a=C.g3,b=C.g2,tr=C.dark)=>{let s='',k=lean;let d=`M${-9*z} 0Q${k*.3-6*z} ${-h*.5} ${k-4*z} ${-h}H${k+5*z}Q${k*.3+9*z} ${-h*.5} ${12*z} 0Z`,n='';for(let i=1;i<h/(17*z);i++){const t=i*17*z/h,cx=2*(1-t)*t*k*.3+t*t*k;n+=`M${F(cx-6*z)} ${F(-h*t)}q${7*z} ${5*z} ${14*z} 0`}
+ s+=S(P(d,tr)+`<path d="${n}" stroke="${C.ox}" stroke-width="${1.6*z}" fill="none" opacity=".7"/>`);
+ [[176,50],[-150,44],[4,50],[-30,44],[-118,20],[-62,20],[-90,8]].forEach(([r,bd],i)=>{const fl=Math.abs(r)>90?1:0;s+=S(T(frond(74*z,(bd)*z*.7,i%2?a:b,i%2?b:C.g1),`translate(${k} ${-h}) ${fl?'scale(-1 1)':''} rotate(${fl?-(180-Math.abs(r))*(r<0?1:-1):r})`))});return T(s,`translate(${x} ${y})`)};
+// buildings
+const win=(x,y,w,h,c=C.light)=>P(`M${x} ${y+h}V${y+w/2}a${w/2} ${w/2} 0 0 1 ${w} 0V${y+h}Z`,c);
+const house=(x,y,w,h,c,o={})=>{const sd=c===C.rust?C.brick:c===C.brick?'#97351F':c===C.amber?'#CF8A36':'#74201b';let b='';
+ if(o.dome)b+=P(`M${x+w*.12} ${y}a${w*.38} ${w*.44} 0 0 1 ${w*.76} 0Z`,c)+P(`M${x+w*.5} ${y-w*.44}a${w*.38} ${w*.44} 0 0 1 ${w*.38} ${w*.44}H${x+w*.6}Q${x+w*.62} ${y-w*.26} ${x+w*.5} ${y-w*.44}Z`,sd);
+ b+=P(`M${x} ${y}h${w}v${h}h${-w}Z`,c)+P(`M${x+w*.78} ${y}h${w*.22}v${h}h${-w*.22}Z`,sd);
+ if(o.crown){for(let i=0;i<5;i++)b+=P(`M${x+i*w/4.6} ${y-9}h${w/9}v10h${-w/9}Z`,c)}
+ b+=P(`M${x-4} ${y-1}h${w+8}v8h${-w-8}Z`,sd);
+ let k='';const n=Math.max(1,Math.floor((w*.74-8)/24)),g=(w*.76-n*11)/(n+1);for(let r=0;r<(o.rows||1);r++)for(let i=0;i<n;i++)k+=win(x+g+i*(11+g),y+22+r*38,11,19,(r+i)%3===2&&o.dim?C.dark:C.light);
+ if(o.door)k+=win(x+w*.28,y+h-(o.door),w*.24,o.door,C.dark);return S(b+k)};
+const cloud=(cx,cy,rx,ry,n,sd)=>{const p=[];for(let i=0;i<=n;i++){const a=i/n*2*Math.PI+sd;p.push([cx+rx*Math.cos(a),cy+ry*Math.sin(a)])}let d='M'+p[0].map(F).join(' ');for(let i=1;i<=n;i++){const r=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1])*(.53+.05*Math.sin(i*2.7+sd));d+=`A${F(r)} ${F(r)} 0 0 1 ${F(p[i][0])} ${F(p[i][1])}`}return d+'Z'};
+// stable, drawn around (0,0) = middle of the floor
+const stable=()=>{let s=S(P('M-132 0V-128L0 -208L132 -128V0Z',C.dark),2)+P('M-104 0V-118L0 -180L104 -118V0Z',C.light)+P(rays(0,-150,14,.16,230),C.gold,'clip-path="url(#stb)"');
+ s+=S(P('M-104 0V-118L-88 -128V0ZM104 0V-118L88 -128V0Z',C.wine));
+ s+=S(P('M-104 0Q-60 -20 0 -14T104 0Z',C.amber));let h='';for(let i=0;i<22;i++){const x=-92+i*8.7;h+=`M${F(x)} -2l${F(-7+i%5*3.4)} ${-15-i%4*4}l5 1Z`}s+=P(h,'#D0883A');
+ s+=S(P('M-52 -58L0 -26L52 -58L45 -32L27 -28L50 0H36L0 -19L-36 0H-50L-27 -28L-45 -32Z',C.dark));let y='';for(let i=0;i<15;i++){const x=-48+i*6.9;y+=`M${F(x)} -52l${F(-6+i%5*3)} ${-15-i%3*5}l6 1l4 14Z`}s+=S(P(y+'M-56 -56Q0 -38 56 -56L48 -44Q0 -34 -48 -44Z',C.amber));
+ s+=S(P('M-36 -66Q-28 -88 0 -82L34 -72Q44 -64 32 -58Q-8 -48 -36 -66Z','#FFFAF0')+P('M-10 -83Q-2 -68 -8 -56L-1 -55Q6 -70 -2 -83Z','#E9DCC2')+P('M12 -79Q18 -68 12 -56L18 -56Q26 -68 19 -77Z','#E9DCC2')+`<circle cx="-27" cy="-71" r="12" fill="#C98256"/>`);
+ s+=S(P('M-164 -112L0 -216L164 -112L152 -90L0 -186L-152 -90Z',C.ox),2);let pl='';for(let i=1;i<9;i++){const x=i*18;pl+=`M${-x} ${F(-216+x*.634)}l3 25M${x} ${F(-216+x*.634)}l-3 25`}
+ return s+`<path d="${pl}" stroke="${C.wine}" stroke-width="2.4"/>`};
+const sheep=(x,y,z,fl=1)=>T(S(P('M-24 0V-26H-18V0ZM-10 0V-24H-4V0ZM12 0V-24H18V0ZM24 0V-26H30V0Z',C.ox))+S(P(cloud(2,-40,31,19,11,.3),C.cream))+S(P('M-34 -56Q-52 -56 -54 -40Q-50 -30 -40 -34Q-30 -40 -28 -52Z',C.ox)+P('M-34 -56Q-26 -62 -22 -54Q-28 -48 -34 -56Z',C.ox)),`translate(${x} ${y}) scale(${z*fl} ${z})`);
+const camel=(n,x,y,w,c,bl)=>T(`<g filter="url(#s2)"><g filter="url(#t${c.slice(1)})"><image href="cut/camel-${n}.png" width="${w}" height="${w*(n===1?.9686:.979)}"/></g></g>`+(bl?S(bl):''),`translate(${x+w} ${y-w*.97}) scale(-1 1)`);
+const tint=c=>`<filter id="t${c.slice(1)}" color-interpolation-filters="sRGB"><feFlood flood-color="${c}"/><feComposite in2="SourceAlpha" operator="in"/></filter>`;
+const stars=(a)=>a.map(([x,y,R,n=4],i)=>S(P(star(R,R*.38,n,x,y),i%3?C.gold:C.cream))).join('');
+const title=(rows,o={})=>{const t=(ex)=>rows.map(([w,x,y,z])=>`<text class="title" x="${x}" y="${y}" font-size="${z}" ${ex}>${w}</text>`).join('');return (o.back?S(t(`fill="${o.back}" stroke="${o.back}" stroke-width="${o.bw||24}" stroke-linejoin="round"`),2):'')+S(t(`fill="${o.fill||C.cream}"`),o.back?1:2)};
+const svg=s=>`<svg viewBox="0 0 1080 1350">${DEFS}${tint(C.deep)}${tint(C.dark)}<clipPath id="stb"><path d="M-104 0V-118L0 -180L104 -118V0Z"/></clipPath>${s}</svg>`;
+const poster=(id,art,v,ref,vy,ly,logo='white')=>`<section class="p" id="p${id}">${svg(art)}<img class="tex" src="photos/crumple.jpg" alt=""><svg class="grain" viewBox="0 0 1080 1350"><rect width="1080" height="1350" filter="url(#gr)"/></svg><img class="logo" style="top:${ly}px" src="logo-${logo}.png" alt="Elevate East Ortigas"><p class="v" style="top:${vy}px">${v}<b>${ref}</b></p></section>`;
+const V='There has been born for you a Savior,<br>who is Christ the Lord.',SHEET='M-80-80H1160V1430H-80Z';
+
+/* ---------- 1. through the arch ---------- */
+const one=()=>{let s=`<rect width="1080" height="1350" fill="${C.light}"/>`+P(rays(540,712,28,.105,1000),'#F6CE7E');
+ s+=S(P(cloud(540,1010,560,215,17,.2),C.gold),2)+S(P(cloud(540,1040,520,170,15,.42),C.amber),2);
+ s+=S(folded(540,694,[84,40,62,40,104,40,62,40],19,'#FFFBF0','#E7B65C'),2);
+ s+=house(118,866,82,190,C.brick,{rows:2})+house(186,816,70,240,C.rust,{dome:1,rows:3})+house(250,880,88,170,C.wine,{crown:1,rows:2})+house(330,850,58,200,C.brick,{rows:2});
+ s+=house(690,850,60,200,C.brick,{rows:2})+house(744,884,86,170,C.rust,{crown:1,rows:2})+house(824,820,70,240,C.wine,{dome:1,rows:3})+house(888,868,80,190,C.brick,{rows:2});
+ s+=S(P('M-30 1000Q250 930 540 990T1110 985V1400H-30Z',C.wine),2)+palm(300,1010,150,.95,-14)+palm(778,1012,160,1,16);
+ s+=T(stable(),'translate(540 1060) scale(1.06)');
+ const arch=(m,t,ry)=>`M${m} 1400V${t+ry}A${540-m} ${ry} 0 0 1 ${1080-m} ${t+ry}V1400Z`;
+ s+=S(P(SHEET+arch(92,222,250),C.amber),3)+S(P(SHEET+arch(66,196,258),C.g3),3)+S(P(SHEET+arch(38,168,266),C.night),3);
+ // corner greenery
+ const cor=(q)=>T(S(pine(270,C.g2),2,'translate(-10 26) rotate(118)')+S(pine(230,C.g1),1,'translate(30 -20) rotate(150)')+S(sprig(250,6,58,17,C.g4,C.g3),2,'translate(-6 -10) rotate(136)')+S(sprig(190,5,46,14,C.gold,C.amber),2,'translate(-14 96) rotate(150)')+S(holly(92,34,C.g3,C.g2),1,'translate(66 62) rotate(120)')+S(holly(86,32,C.g3,C.g2),1,'translate(60 60) rotate(196)')+berries([[62,54],[80,70],[56,76]]),q>0?'translate(0 0)':'translate(1080 0) scale(-1 1)');
+ s+=cor(1)+cor(-1);
+ s+=S(P('M-30 1108Q250 1030 540 1068T1110 1100V1400H-30Z',C.deep),3);
+ const bot=q=>T(S(pine(300,C.g2),2,'translate(40 1130) rotate(8)')+S(sprig(300,7,66,19,C.g4,C.g3),2,'translate(60 1120) rotate(-6)')+S(sprig(240,6,56,16,C.gold,C.amber,-.2),2,'translate(110 1130) rotate(34)')+S(pine(200,C.g3),2,'translate(110 1080) rotate(66)')+S(sprig(210,5,56,17,C.g4,C.g3),2,'translate(60 1180) rotate(158)')+S(pine(170,C.g2),2,'translate(70 1160) rotate(150)')+S(holly(100,36,C.g3,C.g2),1,'translate(120 1130) rotate(112)')+poin(112,74,1112,12)+poin(64,176,1040,-8)+berries([[150,1138],[168,1152],[146,1162]],12),q>0?'translate(-12 0)':'translate(1092 0) scale(-1 1)');
+ s+=bot(1)+bot(-1);
+ s+=title([['Merry',540,424,166],['Christmas',540,580,166]],{fill:C.wine});
+ return poster(1,s,V,'LUKE 2:11',1154,62)};
+
+/* ---------- 2. the great star ---------- */
+const two=()=>{const x=540,y=430;let s=`<rect width="1080" height="1350" fill="${C.night}"/>`;
+ [[1120,.72,16,C.g1,0],[860,.7,16,C.g2,11.25],[630,.72,16,'#236A50',11.25],[292,.74,16,C.g3,11.25],[262,.7,16,C.amber,0],[212,.72,16,C.light,11.25]].forEach(([R,k,n,c,r])=>s+=S(P(star(R,R*k,n,x,y,-90+r),c),3));
+ s+=S(folded(x,y,[176,176,176,176,176,176,176,176].map((v,i)=>i%2?v*.72:v*.01+108),54,C.gold,'#D98F35'),1,`rotate(22.5 ${x} ${y})`);
+ s+=S(folded(x,y,[196,92,154,92,226,92,154,92],41,'#FFFBF0','#EBC98A'),2);
+ const sky=s;s='';s+=S(P(cloud(540,1190,720,190,24,.1),C.amber),2);
+ const h=(a)=>a.map(v=>house(...v)).join('');
+ s+=h([[-20,1000,84,220,C.brick,{rows:3}],[56,960,72,260,C.rust,{dome:1,rows:3}],[122,1018,92,200,C.wine,{crown:1,rows:2}],[206,984,66,230,C.brick,{dome:1,rows:3}],[266,1030,88,200,C.rust,{rows:2}],[346,1000,54,220,C.wine,{rows:2}]]);
+ s+=h([[684,1002,56,220,C.wine,{rows:2}],[734,1032,86,200,C.brick,{rows:2}],[812,980,68,240,C.rust,{dome:1,rows:3}],[874,1020,90,200,C.brick,{crown:1,rows:2}],[956,962,70,260,C.wine,{dome:1,rows:3}],[1020,1004,84,220,C.rust,{rows:3}]]);
+ s+=S(P('M-30 1142Q250 1082 540 1130T1110 1128V1400H-30Z',C.wine),2);
+ s+=T(stable(),'translate(540 1166) scale(.98)');
+ s+=palm(240,1160,150,1,-18)+palm(842,1160,156,1,18)+palm(60,1190,190,1.25,20)+palm(1024,1190,184,1.25,-20);
+ s+=S(P('M-30 1180Q240 1130 540 1160T1110 1172V1400H-30Z',C.deep),3)+sheep(330,1160,.8,-1)+sheep(394,1164,.62,-1)+sheep(752,1168,.76);
+ s=sky+T(s,'translate(0 -40)')+title([['Merry',540,732,170],['Christmas',540,882,170]],{back:C.wine,bw:30});
+ return poster(2,s,V,'LUKE 2:11',1158,60)};
+
+/* ---------- 3. the road to Bethlehem ---------- */
+const three=()=>{let s=`<rect width="1080" height="1350" fill="${C.night}"/>`;const x=540,y=640;
+ s+=stars([[96,196,17],[214,96,10],[986,170,15],[868,88,9,5],[52,396,11,5],[1034,330,15],[176,330,8],[930,300,8]]);
+ [[430,C.g1],[350,C.g2],[272,C.g3],[200,C.amber],[142,C.light]].forEach(([r,c],i)=>s+=S(P(cloud(x,y+48,r*1.12,[272,236,200,164,130][i],[26,22,18,15,12][i],i*.3),c),3));
+ s+=S(folded(x,596,[74,34,54,34,92,34,54,34],16,'#FFFBF0','#E7B65C'),2);
+ s+=S(P('M-30 800Q190 700 400 752Q540 716 690 752Q900 700 1110 790V1400H-30Z',C.amber),2);
+ const h=(a)=>a.map(v=>house(...v)).join('');
+ s+=h([[70,716,62,150,C.brick,{rows:2}],[126,676,56,190,C.rust,{dome:1,rows:2}],[178,706,72,160,C.wine,{crown:1,rows:2}],[244,686,52,180,C.brick,{dome:1,rows:2}],[290,722,62,150,C.rust,{rows:2}]]);
+ s+=h([[726,722,62,150,C.rust,{rows:2}],[782,684,54,180,C.wine,{dome:1,rows:2}],[832,708,72,160,C.brick,{crown:1,rows:2}],[898,674,56,190,C.rust,{dome:1,rows:2}],[948,714,66,150,C.wine,{rows:2}]]);
+ s+=S(P('M-30 880Q180 800 400 806Q540 756 690 804Q900 800 1110 870V1400H-30Z',C.rust),2);
+ s+=h([[18,812,84,150,C.wine,{rows:2}],[96,780,66,180,C.amber,{dome:1,rows:2}],[156,824,84,140,C.brick,{crown:1,rows:1}]])+h([[846,824,84,140,C.brick,{crown:1,rows:1}],[922,782,66,180,C.amber,{dome:1,rows:2}],[982,814,84,150,C.wine,{rows:2}]]);
+ s+=palm(282,860,96,.72,-10)+palm(804,860,100,.72,10);
+ s+=T(stable(),'translate(540 806) scale(.72)');
+ s+=S(P('M-30 962Q200 880 420 872Q520 822 660 868Q880 884 1110 950V1400H-30Z',C.wine),2);
+ // the road
+ s+=S(P('M516 808Q600 846 566 884Q500 934 410 968Q330 1010 470 1062Q600 1106 560 1200L800 1200Q800 1090 640 1036Q520 1000 580 960Q680 912 672 872Q650 826 562 806Z',C.light),2);
+ s+=S(P('M-30 1064Q170 984 350 1012Q470 1040 500 1090Q420 1160 -30 1200Z','#74201b'),2)+S(P('M1110 1040Q900 960 720 1000Q650 1020 700 1060Q800 1110 1110 1180Z','#74201b'),2);
+ s+=camel(1,322,1016,92,C.deep)+camel(2,196,1024,112,C.deep)+camel(1,48,1050,132,C.deep);
+ s+=sheep(776,1012,.9)+sheep(868,1010,1.05,-1)+sheep(836,1064,.8)+sheep(944,1034,.8);
+ s+=S(P('M-30 1146Q240 1064 540 1118T1110 1112V1400H-30Z',C.deep),3);
+ s+=T(S(sprig(150,5,50,15,C.g3,C.g2),2,'translate(14 1240) rotate(6)')+S(pine(170,C.g2),2,'translate(60 1262) rotate(28)')+S(sprig(170,5,50,15,C.gold,C.amber),2,'translate(40 1290) rotate(40)')+poin(76,46,1262,10),'')+T(S(sprig(150,5,50,15,C.g3,C.g2),2,'translate(14 1240) rotate(6)')+S(pine(170,C.g2),2,'translate(60 1262) rotate(28)')+S(sprig(170,5,50,15,C.gold,C.amber),2,'translate(40 1290) rotate(40)')+poin(76,46,1262,10),'translate(1080 0) scale(-1 1)');
+ s+=title([['Merry',540,320,180],['Christmas',540,474,180]],{});
+ return poster(3,s,V,'LUKE 2:11',1158,64)};
+
+const q=new URLSearchParams(location.search),still=q.get('still');
+if(q.has('notext'))document.body.classList.add('notext');
+document.body.insertAdjacentHTML('beforeend',[['1',one],['2',two],['3',three]].filter(([k])=>!still||k===still).map(([k,f])=>f()).join(''));
+if(still)document.querySelector('.p').style.margin=0;
+</script></body></html>
