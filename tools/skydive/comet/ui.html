@@ -8,14 +8,13 @@ body.rest #c{transform:translate(-8px,92px)}body.off #c{opacity:.55}
 .who{font:700 12px/1 ui-rounded,system-ui;color:rgba(255,255,255,.66);margin-bottom:6px}.stop .who{color:#FFD2CC}
 .who:empty,.txt:empty{display:none}
 .txt{max-height:210px;overflow-y:auto;overflow-wrap:anywhere;-webkit-user-select:text}.txt::-webkit-scrollbar{width:0}
-#w{display:none;position:static;width:170px;height:48px;transform:none;transition:none}.wave #w{display:block}.wave .txt{display:none}
-.row{display:none;gap:8px;align-items:flex-end}.typing .row{display:flex}.typing{width:392px}
+#w{display:none;position:static;width:170px;height:48px;transform:none;transition:none}.wave #w{display:block}.row{display:none;gap:8px;align-items:flex-end}.typing .row{display:flex}.typing{width:392px}
 .txt:not(:empty)~.row{margin-top:14px}
 textarea{flex:1;min-width:0;height:40px;max-height:130px;resize:none;border:0;outline:0;border-radius:20px;background:rgba(255,255,255,.12);color:#fff;font:400 14px/1.5 Menlo,monospace;padding:9.5px 16px;-webkit-user-select:text}
 textarea::placeholder{color:rgba(255,255,255,.6)}textarea::-webkit-scrollbar{width:0}
 button{border:0;border-radius:999px;font:700 13px/1 ui-rounded,system-ui;height:40px;padding:0 18px;cursor:pointer;white-space:nowrap}
 #brain{background:rgba(255,255,255,.12);color:#fff}#stop{display:none;margin-top:14px;height:36px;background:#FF6B5E;color:#2A0703}
-.busy #stop{display:block}
+.busy #stop{display:block}.txt:empty+.row+#stop{margin-top:8px}.typing .txt:empty+.row+#stop{margin-top:14px}
 </style>
 <body class="rest"><canvas id="c" width="320" height="320"></canvas>
 <div class="b" id="b"><div class="who" id="who"></div><canvas id="w" width="340" height="96"></canvas><div class="txt" id="txt"></div>
@@ -23,30 +22,41 @@ button{border:0;border-radius:999px;font:700 13px/1 ui-rounded,system-ui;height:
 <script>
 const post=o=>window.webkit?.messageHandlers.comet.postMessage(o),$=i=>document.getElementById(i),B=$('b'),T=$('t'),TAU=Math.PI*2;
 const AGY=['#4285F4','#EA4335','#FBBC04','#34A853'],rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t),css=(c,a=1)=>`rgba(${c.map(v=>Math.round(v)).join()},${a})`,GREY=[112,120,146],lerp=(a,b,t)=>a+(b-a)*t;
-const s={st:'rest',listen:0,think:0,say:0,stop:0,level:0,mic:0,lx:0,ly:0,tx:0,ty:0};
+const s={st:'rest',listen:0,think:0,work:0,say:0,stop:0,level:0,mic:0,lx:0,ly:0,tx:0,ty:0};
 function hill(g,t){
-  const br=Math.sin(t*2)*.02,lv=s.level;g.translate(0,46);g.rotate(Math.sin(t*1.1)*.03+s.think*Math.sin(t*3)*.07);g.scale(1+br+lv*.07+s.stop*.12,1-br+lv*.12-s.stop*.2);
-  const h=i=>-6+Math.sin(t*(3+lv*2)+i*1.9)*(3+lv*7)*(1-s.stop*.7);
+  const T=s.think,K=s.work,br=Math.sin(t*2)*.02,lv=s.level,hop=Math.abs(Math.sin(t*5))*K;
+  // thoughts: they bud on the head, swell as they drift up and pop
+  if(T>.05)for(let i=0;i<3;i++){const u=(t*.42+i/3)%1,up=1-Math.pow(1-u,2),R=(2.5+7*u)*T*(u>.9?(1-u)*10:1),x=14+up*46+Math.sin(t*2+i*2)*2,y=-50-up*20-Math.sin(u*Math.PI)*5;
+    g.beginPath();g.arc(x,y,Math.max(0,R),0,TAU);g.fillStyle=css(rgb(AGY[(Math.floor(t*.42+i/3)+i)%4]),Math.min(1,u*6));g.fill()}
+  g.translate(0,46-hop*5);g.rotate(Math.sin(t*1.1)*.03+T*(-.1+Math.sin(t*1.5)*.045)+K*Math.sin(t*5)*.03);
+  g.scale(1+br+lv*.07+s.stop*.12-T*.02+K*(.03-hop*.05),1-br+lv*.12-s.stop*.2+T*.03-K*(.04-hop*.07));
+  const h=i=>-6+Math.sin(t*(3+lv*2+K*4)+i*1.9)*(3+lv*7+K*2)*(1-s.stop*.7);
   g.beginPath();g.moveTo(-50,h(0));g.bezierCurveTo(-52,-34,-34,-98,0,-98);g.bezierCurveTo(34,-98,52,-34,50,h(4));for(let i=3;i>=0;i--){const x=-50+i*25;g.quadraticCurveTo(x+12.5,h(i)+17,x,h(i))}g.closePath();
   g.save();g.clip();const G=(x,y,r,c,a=1)=>{const k=mix(rgb(c),GREY,s.stop*.8),q=g.createRadialGradient(x,y,0,x,y,r);q.addColorStop(0,css(k,a));q.addColorStop(.45,css(k,a*.85));q.addColorStop(1,css(k,0));g.fillStyle=q;g.fillRect(-70,-110,140,140)};
   g.fillStyle=css(mix(rgb(AGY[0]),GREY,s.stop*.8));g.fillRect(-70,-110,140,140);const o=Math.sin(t*.9)*8;
-  G(-44,-30+o,62,AGY[3]);G(10+o,-104,56,AGY[1]);G(-30,-82-o*.5,42,AGY[2]);G(48,-52,50,'#5B6CF0');G(0,0,60,AGY[0]);
+  // while it thinks the colours turn over inside it
+  const turn=(x,y,k)=>{const a=t*1.7+k*TAU/4;return[lerp(x,Math.cos(a)*38,T*.8),lerp(y,-52+Math.sin(a)*42,T*.8)]};
+  G(...turn(-44,-30+o,2),62,AGY[3]);G(...turn(10+o,-104,3),56,AGY[1]);G(...turn(-30,-82-o*.5,2.9),42,AGY[2]);G(...turn(48,-52,0),50,'#5B6CF0');G(0,0,60,AGY[0]);
   g.fillStyle='rgba(255,255,255,.26)';g.beginPath();g.ellipse(-17,-80,13,6,-.7,0,TAU);g.fill();g.restore();
-  const blink=(t%4.2)<.12?.1:1,lx=lerp(lerp(s.lx*7,Math.sin(t*2.4)*6,s.think),0,s.stop),ly=lerp(lerp(s.ly*5,-6,s.think),2,s.stop),eh=lerp(lerp(9,11,s.listen),1.8,s.stop)*blink;
-  for(const e of[-1,1]){g.fillStyle='#0E1530';g.beginPath();g.ellipse(e*15+lx,-50+ly,6.2,eh,0,0,TAU);g.fill();if(eh>4){g.fillStyle='#fff';g.beginPath();g.arc(e*15+lx-1.8,-54+ly,2.2,0,TAU);g.fill()}}
+  // it looks up to one side, then the other, one eye narrowed
+  const side=Math.tanh(Math.sin(t*.95)*5),blink=(t%4.2)<.12?.1:1,lx=lerp(lerp(s.lx*7,4+side*4,T),0,s.stop),ly=lerp(lerp(s.ly*5,-7.5,T),2,s.stop),eh=lerp(lerp(9,11,s.listen),1.8,s.stop)*blink;
+  for(const e of[-1,1]){const H=eh*(1-T*(e*side<0?.42:.05)),X=e*15+lx;g.fillStyle='#0E1530';g.beginPath();g.ellipse(X,-50+ly,6.2,H,0,0,TAU);g.fill();if(H>4){g.fillStyle='#fff';g.beginPath();g.arc(X-1.8+T*2.6,-50+ly-H*.45,2.2,0,TAU);g.fill()}}
   const mo=s.say*lv*9;if(mo>.6){g.fillStyle='#0E1530';g.beginPath();g.ellipse(lx*.7,-31+ly,5.5,mo*.7+1,0,0,TAU);g.fill()}
+  if(T>.05){ // a small crooked mouth and a hand tapping the chin
+    g.globalAlpha=T;g.strokeStyle='#0E1530';g.lineWidth=2.6;g.lineCap='round';g.beginPath();g.moveTo(lx-5,-33);g.quadraticCurveTo(lx,-35.5+side,lx+5,-34.5);g.stroke();
+    const tap=Math.max(0,Math.sin(t*5.2))*2.5*(Math.sin(t*1.3)>-.2?1:0),hx=12+lx*.6,hy=-20+(1-T)*16-tap;
+    const paw=(c,r,d)=>{const q=g.createLinearGradient(hx,hy,34,-4);q.addColorStop(0,css(rgb(c),1));q.addColorStop(.3,css(rgb(c),.85));q.addColorStop(1,css(rgb(c),0));g.fillStyle=q;g.beginPath();g.arc(hx,hy+d,r,Math.PI*.75,Math.PI*1.85);g.quadraticCurveTo(hx+20,hy+2,36,-6);g.lineTo(22,-5);g.quadraticCurveTo(hx+2,hy+r+6,hx+Math.cos(Math.PI*.75)*r,hy+d+Math.sin(Math.PI*.75)*r);g.closePath();g.fill()};
+    g.globalAlpha=T*.3;paw('#0E1530',10.5,1);g.globalAlpha=T;paw('#8DB2FF',9,0);g.globalAlpha=1}
 }
-// Four strands in Comet's colours: they swell with Charlie's voice, and turn into a slow travelling ripple while it thinks.
-let wv='',amp=0,calm=0;const W=$('w').getContext('2d');
+// Listening: four strands that swell with Charlie's voice.
+let wv='',amp=0;const W=$('w').getContext('2d');
 function strands(t,dt){
-  const e=1-Math.exp(-dt*16);amp=lerp(amp,wv=='listen'?.3+Math.min(1,s.mic*1.6)*.7:.62,e);calm=lerp(calm,wv=='think'?1:0,1-Math.exp(-dt*5));
-  W.setTransform(2,0,0,2,0,0);W.clearRect(0,0,170,48);W.lineCap=W.lineJoin='round';W.lineWidth=3;
-  AGY.forEach((c,i)=>{W.beginPath();const ph=i*TAU/4;for(let x=3;x<=167;x+=2){const u=x/170,edge=Math.pow(Math.sin(u*Math.PI),.9),p=(t*.7)%1.7-.35,hump=Math.exp(-Math.pow((u-p)/.24,2));
-      const talk=Math.sin(u*TAU*1.6-t*5+ph)*(.72+.28*Math.sin(t*(3+i)+i*2)),think=Math.sin(u*TAU*1.5-t*3.2+ph)*(.16+.84*hump);W.lineTo(x,24+lerp(talk,think,calm)*edge*amp*21)}
-    W.strokeStyle=c;W.stroke()})}
+  W.setTransform(2,0,0,2,0,0);W.clearRect(0,0,170,48);W.lineCap=W.lineJoin='round';amp=lerp(amp,.3+Math.min(1,s.mic*1.6)*.7,1-Math.exp(-dt*16));W.lineWidth=3;
+  AGY.forEach((c,i)=>{W.beginPath();const ph=i*TAU/4;for(let x=3;x<=167;x+=2){const u=x/170;W.lineTo(x,24+Math.sin(u*TAU*1.6-t*5+ph)*(.72+.28*Math.sin(t*(3+i)+i*2))*Math.pow(Math.sin(u*Math.PI),.9)*amp*21)}W.strokeStyle=c;W.stroke()})
+}
 const g=$('c').getContext('2d');let pt=0,last=0;
 function draw(now){requestAnimationFrame(draw);const calm=s.st=='rest';if(now-last<(calm?66:15))return;last=now; // resting costs almost nothing
-  const t=now/1000,dt=Math.min(.1,t-pt);pt=t;const e=1-Math.exp(-dt*11);for(const k of['listen','think','say','stop'])s[k]=lerp(s[k],s.st==k||(k=='think'&&s.st=='work')?1:0,e);
+  const t=now/1000,dt=Math.min(.1,t-pt);pt=t;const e=1-Math.exp(-dt*11);for(const k of['listen','think','work','say','stop'])s[k]=lerp(s[k],s.st==k?1:0,e);
   s.lx=lerp(s.lx,s.tx,e);s.ly=lerp(s.ly,s.ty,e);s.level=lerp(s.level,s.st=='listen'?s.mic:s.st=='say'?Math.max(0,Math.sin(t*9)*.4+Math.sin(t*23)*.3+.2):0,1-Math.exp(-dt*20));
   g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,320,320);g.setTransform(1.6,0,0,1.6,160,160);hill(g,t);if(wv)strands(t,dt)}
 requestAnimationFrame(draw);
@@ -54,9 +64,11 @@ const rects=()=>{const r=[];if(B.classList.contains('on')){const q=B.getBounding
 new MutationObserver(rects).observe(B,{attributes:true,attributeFilter:['class']});
 new ResizeObserver(rects).observe(B);
 const state=(st,busy)=>{s.st=st;document.body.classList.toggle('rest',st=='rest');B.classList.toggle('busy',!!busy);B.classList.toggle('stop',st=='stop')};
-const cap=(who,text)=>{$('who').textContent=who;$('txt').textContent=text;wv='';B.classList.remove('wave');$('txt').scrollTop=1e6;show()};
+const cap=(who,text)=>{$('who').textContent=who;$('txt').textContent=text;wv='';peek=false;B.classList.remove('wave');$('txt').scrollTop=1e6;show()};
 const wave=(m,who)=>{cap(who,'');wv=m;B.classList.add('wave');show()};
-const show=()=>{B.classList.toggle('on',!!wv||!!$('txt').textContent||B.classList.contains('typing'));setTimeout(rects,0);setTimeout(rects,220)};
+// thinking is Comet's own act: the bubble only comes when Charlie points at it, for Stop
+let peek=false;const think=who=>{cap(who,'')},fold=f=>{peek=!f;B.classList.toggle('on',!f||B.classList.contains('typing'));rects()};
+const show=()=>{B.classList.toggle('on',!!wv||peek||!!$('txt').textContent||B.classList.contains('typing'));setTimeout(rects,0);setTimeout(rects,220)};
 const typing=on=>{B.classList.toggle('typing',on);if(on)T.focus();else{T.value='';T.style.height='40px';T.blur()}show()};
 const look=(x,y)=>{s.tx=x;s.ty=y},mic=v=>s.mic=v,brain=n=>$('brain').textContent=n;
 T.oninput=()=>{T.style.height='40px';T.style.height=Math.min(130,T.scrollHeight)+'px'};

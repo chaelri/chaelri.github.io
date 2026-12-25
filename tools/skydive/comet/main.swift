@@ -18,7 +18,7 @@ func note(_ s: String) {
 // How sure we are that a request was meant for Comet.
 enum Why { case asked, named, followUp }
 // Things Comet does itself, without asking an agent.
-enum Local: Equatable { case new, stay, leave, stop, type, aloud(Bool), pause, use(claude: Bool, rest: String), ask(String) }
+enum Local: Equatable { case restart, new, stay, leave, stop, type, aloud(Bool), pause, use(claude: Bool, rest: String), ask(String) }
 func route(_ raw: String) -> Local {
     let t = raw.trimmingCharacters(in: CharacterSet(charactersIn: " ,.!?")).replacingOccurrences(of: "^(thanks|thank you|salamat|okay|ok|sige|please|hey), ", with: "$1 ", options: [.regularExpression, .caseInsensitive]), n = t.split(separator: " ").count
     func m(_ p: String) -> Range<String.Index>? { t.range(of: p, options: [.regularExpression, .caseInsensitive]) }
@@ -29,6 +29,7 @@ func route(_ raw: String) -> Local {
     if m("^(please |can you |just )*(stay( here)?( with me)?|dito ka lang|stay ka( lang)?( dito)?|samahan mo( muna)? ako|keep listening|(wag|huwag) kang aalis)( muna| lang| na| po| please| for now| here| with me)*$") != nil { return .stay }
     if m("^(okay |ok |sige |thanks |thank you |salamat )*(that'?s (all|it)|you can (go|rest|leave)|go (away|rest|to sleep)|bye|goodbye|good night|pahinga ka( na)?|tapos na tayo|(don'?t|no need to) stay)( na| now| muna| for now| then| thanks| thank you| salamat| comet)*$") != nil { return .leave }
     if m("^(let'?s )?(start |open )?(a )?(new|fresh) (chat|conversation|topic)( na| tayo| please)*$|^(bagong|new) (usapan|chat)( na| tayo)*$|^forget (that|this) (chat|conversation)$") != nil { return .new }
+    if m("^(please |ok |okay )*(restart|reboot|i-?restart mo)( yourself| comet| ka| ang sarili mo| mo sarili mo)?( na| now| please)*$") != nil { return .restart }
     if n <= 8 {
         if m(#"\btype\b.*\b(ko|ako|lang|muna)\b"#) != nil || m(#"^(i'?ll|let me|i will|i want to|i'd rather|magta-?type|mag-?type)( just)?( type| ako)?( it| for now| instead| muna| lang| na)*$"#) != nil && m("type") != nil { return .type }
         if m(#"\b(captions? only|stop (talking|reading|speaking)|(don'?t|wag|huwag).*(read|talk|speak|basahin|magsalita))"#) != nil { return .aloud(false) }
@@ -41,6 +42,21 @@ func route(_ raw: String) -> Local {
 final class Panel: NSPanel {
     var typing = false
     override var canBecomeKey: Bool { typing }
+    @objc func undo(_ sender: Any?) { undoManager?.undo() }
+    @objc func redo(_ sender: Any?) { undoManager?.redo() }
+    override func performKeyEquivalent(with e: NSEvent) -> Bool {
+        let m = e.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        if m == .command, let k = e.charactersIgnoringModifiers?.lowercased(),
+           let a = ["x": #selector(NSText.cut(_:)), "c": #selector(NSText.copy(_:)), "v": #selector(NSText.paste(_:)), "a": #selector(NSText.selectAll(_:)), "z": #selector(undo(_:))][k] {
+            if let r = firstResponder, r.tryToPerform(a, with: self) { return true }
+            return NSApp.sendAction(a, to: nil, from: self)
+        }
+        if m == [.command, .shift], e.charactersIgnoringModifiers?.lowercased() == "z" {
+            if let r = firstResponder, r.tryToPerform(#selector(redo(_:)), with: self) { return true }
+            return NSApp.sendAction(#selector(redo(_:)), to: nil, from: self)
+        }
+        return super.performKeyEquivalent(with: e)
+    }
 }
 final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, NSMenuDelegate {
     let panel: Panel, web: WKWebView, ear = Ear(), voice = AVSpeechSynthesizer(), size = NSSize(width: 560, height: 420)
@@ -49,7 +65,8 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     let gemini = Brain(claude: false), claude = Brain(claude: true)
     var useClaude = false, usedAt = Date()
     var brain: Brain { useClaude ? claude : gemini }
-    var state = "rest", rects: [CGRect] = [], typing = false, byHover = false, keep = false, waiting: [(q: String, why: Why)] = [], recent: [(who: Bool, q: String, a: String)] = [], quietSince = Date(), folded = false, staying = false, expectUntil = Date.distantPast, robot = false
+    var state = "rest", rects: [CGRect] = [], typing = false, byHover = false, keep = false, waiting: [(q: String, why: Why)] = [], recent: [(who: Bool, q: String, a: String)] = [], quietSince = Date(), folded = false, bare = false, staying = false, expectUntil = Date.distantPast, robot = false
+    var click: DispatchWorkItem?, restarting = false
     var hideAt: Date?, inCorner: Date?, awayAt: Date?, seenStop = Date(), lastStep = "", tick: Timer?, key: EventHotKeyRef?, ready = false, looked = NSPoint.zero
     var busy: Bool { gemini.busy || claude.busy }
     var paused: Bool { get { prefs.bool(forKey: "paused") } set { prefs.set(newValue, forKey: "paused") } }
@@ -98,7 +115,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
 
     // MARK: looks
     func show(_ s: String) { state = s; js("state('\(s)',\(busy))") }
-    func caption(_ who: String, _ t: String) { hideAt = nil; quietSince = Date(); folded = false; js("cap(\(lit(who)),\(lit(t)))") }
+    func caption(_ who: String, _ t: String) { hideAt = nil; quietSince = Date(); folded = false; bare = false; js("cap(\(lit(who)),\(lit(t)))") }
     // Staying: always up. Its name works anywhere in a sentence; right after an answer he can go on without it.
     func hold() { if staying, !paused, !busy, !typing, !voice.isSpeaking { ear.open(12) } }
     func heard(_ c: Call, _ t: String) {
@@ -114,7 +131,10 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             if asked { take(t) } else if case .ask = route(t) { t.split(separator: " ").count < 2 ? rest() : take(t, .followUp) } else { take(t) }
         }
     }
-    func wave(_ m: String, _ who: String = "") { caption(who, ""); js("wave('\(m)',\(lit(who)))") }
+    func wave(_ m: String, _ who: String = "") {
+        caption(who, "")
+        if m == "think" { bare = true; folded = true } else { js("wave('\(m)',\(lit(who)))") }
+    }
     func rest() {
         hideAt = nil; caption("", "")
         if staying, !keep, !typing { return show("stay") }
@@ -157,6 +177,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             guard !paused else { return finish("I'm paused. Right-click me and turn listening back on first.") }
             staying = true; keep = false; finish("I'm here. Say my name anywhere in what you say, and I'll know it's for me.")
         case .leave: let was = staying; staying = false; ear.cancel(); toast(was ? "Okay. Call me when you need me." : "Okay.")
+        case .restart: restart()
         case .new: startNew(); finish("New chat.")
         case .type: keep = true; busy ? show("think") : rest(); openType(hover: false)
         case .aloud(let on): aloud = on; finish(on ? "Okay, I'll read my answers out loud." : "Okay, captions only.")
@@ -186,10 +207,20 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
                 self.recent = (self.recent + [(b.claude, q, a ?? "(did not finish)")]).suffix(12)
                 if !self.waiting.isEmpty { DispatchQueue.main.asyncAfter(deadline: .now() + (err == nil ? 2.5 : 1)) { self.next() } }
             }
-            show("think"); why == .asked ? wave("think", b.name) : caption("", "")
+            show("think"); wave("think", b.name)
         }
     }
     func startNew() { gemini.fresh(); claude.fresh(); recent = []; gemini.warm() }
+    // The agent lives inside Comet, so a restart waits for its answer; the chat carries on after.
+    func restart() {
+        guard !busy else { restarting = true; return }
+        note("restarting")
+        show("say"); caption("", "Be right back.")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
+            self.gemini.stop(); self.claude.stop()
+            let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/launchctl"); p.arguments = ["kickstart", "-k", "gui/\(getuid())/com.charlie.comet"]; try? p.run()
+        }
+    }
     func next() { guard !busy, !waiting.isEmpty else { return }; let w = waiting.removeFirst(); take(w.q, w.why) }
     func plain(_ s: String) -> String { s.replacingOccurrences(of: #"[*`#]+"#, with: "", options: .regularExpression).trimmingCharacters(in: .whitespacesAndNewlines) }
     func finish(_ t: String, who: String = "") {
@@ -247,17 +278,17 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         if let h = hideAt, now > h, !over { rest() }
         // a long job: fold the bubble away after a while, point at the hill to see it again
         if busy, !typing, state == "think" || state == "work" {
-            let want = now.timeIntervalSince(quietSince) > 8 && !over
-            if want != folded { folded = want; js("B.classList.toggle('on',\(!want));setTimeout(rects,0)"); if !want { quietSince = now } }
+            let want = (bare || now.timeIntervalSince(quietSince) > 8) && !over
+            if want != folded { folded = want; js("fold(\(want))"); if !want, !bare { quietSince = now } }
         }
         if glass.key != panel.isKeyWindow { glass.key = panel.isKeyWindow }
-        if busy { step() }
+        if busy { step() } else if restarting { restarting = false; DispatchQueue.main.asyncAfter(deadline: .now() + 3) { self.restart() } }
         if let d = (try? FileManager.default.attributesOfItem(atPath: bling + "/skydive-stopped"))?[.modificationDate] as? Date, d > seenStop { seenStop = d; if busy { stop() } }
     }
     func step() {
         guard state == "think" || state == "work", let d = FileManager.default.contents(atPath: bling + "/skydive.json"), let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
               let s = j["step"] as? String, let at = j["at"] as? Double, Date().timeIntervalSince1970 - at < 6, s != lastStep else { return }
-        lastStep = s; if state != "work" { show("work") }; caption(brain.name, s)
+        lastStep = s; if state != "work" { show("work") }; caption(brain.name, s); bare = false
     }
 
     // MARK: input
@@ -265,7 +296,18 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         let p = e.locationInWindow
         guard e.window === panel, p.x < 122, p.y < 110 else { return e }
         if e.type == .rightMouseDown { NSMenu.popUpContextMenu(menu(), with: e, for: web); return nil }
-        if typing { closeType() } else if paused { openType(hover: false) } else if !busy { ear.open(8); woke() }
+        click?.cancel(); click = nil
+        if e.clickCount >= 2 {
+            // twice: just typing for now. Twice again puts it away.
+            if keep { keep = false; closeType() } else { keep = true; openType(hover: false) }
+            return nil
+        }
+        // once: talk. Wait a moment, it may be the first of two.
+        let w = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            if self.typing { self.keep = false; self.closeType() } else if self.paused { self.openType(hover: false) } else if !self.busy { self.ear.open(8); self.woke() }
+        }
+        click = w; DispatchQueue.main.asyncAfter(deadline: .now() + min(0.35, NSEvent.doubleClickInterval), execute: w)
         return nil
     }
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
@@ -314,6 +356,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     }
     func remote(_ d: [String: String]) {
         if let t = d["ask"] { take(t) }
+        if d["restart"] != nil { restart() }
         if d["type"] != nil { openType(hover: false) }
         if let f = d["hear"], let c0 = try? AVAudioFile(forReading: URL(fileURLWithPath: f)), let c = Mic.converter(c0.processingFormat), let b = AVAudioPCMBuffer(pcmFormat: c0.processingFormat, frameCapacity: AVAudioFrameCount(c0.length)) {
             // a recording instead of the mic, at real speed, to test the whole way
@@ -367,6 +410,7 @@ case "hear": hear(Array(args.dropFirst()))
 case "route": for a in args.dropFirst() { print("\(a) -> \(route(a))") }
 case "name": for a in args.dropFirst() { print("\(Name.call(a))".padding(toLength: 62, withPad: " ", startingAt: 0), "|", route(Name.sentence(a)), "|", a) }
 case "voices": for v in App.men { print(v.name, v.language, v.quality.rawValue) }
+case "restart": center.postNotificationName(channel, object: nil, userInfo: ["restart": "1"], deliverImmediately: true); print("Comet restarts itself once you have answered. Do not kill it.")
 case "off": center.postNotificationName(channel, object: nil, userInfo: ["quit": "1"], deliverImmediately: true)
 case "send": // send ask="..." | type=1 | snap=/tmp/a.png
     var d: [String: String] = [:]
@@ -376,6 +420,25 @@ default:
     if running() != nil { print("Comet is already here"); exit(0) }
     signal(SIGPIPE, SIG_IGN)
     let a = NSApplication.shared; a.setActivationPolicy(.accessory)
+    setupEditMenu(for: a)
     try? "\(getpid())".write(toFile: pidFile, atomically: true, encoding: .utf8)
     app = App(); a.run()
+}
+
+private func setupEditMenu(for app: NSApplication) {
+    let mainMenu = NSMenu()
+    mainMenu.addItem(NSMenuItem())
+    let editItem = NSMenuItem()
+    let editMenu = NSMenu(title: "Edit")
+    editMenu.addItem(withTitle: "Undo", action: #selector(Panel.undo(_:)), keyEquivalent: "z")
+    let redo = editMenu.addItem(withTitle: "Redo", action: #selector(Panel.redo(_:)), keyEquivalent: "z")
+    redo.keyEquivalentModifierMask = [.command, .shift]
+    editMenu.addItem(.separator())
+    editMenu.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+    editMenu.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+    editMenu.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+    editMenu.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+    editItem.submenu = editMenu
+    mainMenu.addItem(editItem)
+    app.mainMenu = mainMenu
 }

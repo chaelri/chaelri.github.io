@@ -1,4 +1,5 @@
 // The two agents. Each stays open between requests, which is what makes Comet quick.
+import CryptoKit
 import Foundation
 
 let repo = NSHomeDirectory() + "/chaelri.github.io", sky = repo + "/tools/skydive/skydive"
@@ -30,8 +31,10 @@ final class Brain {
     private var done: ((String?, String?) -> Void)?, hard = false, tries = 0
     var onRetry: () -> Void = {}
     private var thread: String? { didSet { if thread != oldValue { prefs.set(thread, forKey: name) } } }
+    private var briefKey: String { "\(name)Brief" }
+    private func digest(_ s: String) -> String { SHA256.hash(data: Data(s.utf8)).map { String(format: "%02x", $0) }.joined() }
     init(claude: Bool) { self.claude = claude; thread = prefs.string(forKey: claude ? "Claude" : "Gemini"); briefed = thread != nil }
-    func fresh() { stop(); thread = nil; briefed = false }
+    func fresh() { stop(); thread = nil; briefed = false; prefs.removeObject(forKey: briefKey) }
     var busy: Bool { done != nil }
 
     func warm() {
@@ -69,8 +72,11 @@ final class Brain {
         said = ""
         warm()
         guard p != nil else { return }
-        let q = briefed || claude ? text : brief + "\n\nCharlie: " + text
+        let b = claude ? "" : brief, h = claude ? "" : digest(b)
+        let stale = !claude && prefs.string(forKey: briefKey) != h
+        let q = (briefed && !stale) || claude ? text : b + "\n\nCharlie: " + text
         briefed = true
+        if stale { prefs.set(h, forKey: briefKey) }
         let content: [[String: Any]] = [["type": "text", "text": q]]
         let m: [String: Any] = claude ? ["type": "user", "message": ["role": "user", "content": content]] : ["event": "user", "message": ["content": content]]
         guard var d = try? JSONSerialization.data(withJSONObject: m) else { return }
