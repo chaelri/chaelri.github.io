@@ -60,6 +60,12 @@ final class Bar: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     var level: Int { battery()[kIOPSCurrentCapacityKey] as? Int ?? 0 }
     var plugged: Bool { battery()[kIOPSPowerSourceStateKey] as? String == kIOPSACPowerValue }
+    var chargeLimit: Int {
+        guard let text = try? String(contentsOfFile: "/etc/battcap.conf", encoding: .utf8),
+              let line = text.split(separator: "\n").first(where: { $0.hasPrefix("limit=") }),
+              let val = Int(line.dropFirst(6)) else { return 100 }
+        return val
+    }
 
     func draw() {
         item.button?.title = "\(level)% "
@@ -68,8 +74,10 @@ final class Bar: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         let info = battery()
+        let limit = chargeLimit
         let minutes = info[plugged ? kIOPSTimeToFullChargeKey : kIOPSTimeToEmptyKey] as? Int ?? -1
         let time = minutes > 0 ? "\(minutes / 60)h \(minutes % 60)m \(plugged ? "until full" : "left")"
+            : plugged && limit < 100 && level >= limit ? "Charging paused (\(limit)% limit)"
             : plugged && level >= 100 ? "Fully charged" : plugged && minutes == 0 ? "Not charging" : "Calculating…"
         menu.removeAllItems()
         menu.addItem(withTitle: plugged ? "Power Adapter" : "On Battery", action: nil, keyEquivalent: "")
@@ -78,8 +86,19 @@ final class Bar: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let lpmItem = menu.addItem(withTitle: "Low Power Mode", action: #selector(toggleLowPower), keyEquivalent: "")
         lpmItem.target = self
         lpmItem.state = ProcessInfo.processInfo.isLowPowerModeEnabled ? .on : .off
+        let capItem = menu.addItem(withTitle: "Limit Charge to 80%", action: #selector(toggleChargeLimit), keyEquivalent: "")
+        capItem.target = self
+        capItem.state = limit < 100 ? .on : .off
         menu.addItem(.separator())
         menu.addItem(withTitle: "Battery Settings…", action: #selector(settings), keyEquivalent: "").target = self
+    }
+
+    @objc func toggleChargeLimit() {
+        let arg = chargeLimit < 100 ? "off" : "limit 80"
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: "/usr/bin/sudo")
+        task.arguments = ["-n", "/usr/local/bin/battcap"] + arg.split(separator: " ").map(String.init)
+        try? task.run()
     }
 
     @objc func toggleLowPower() {
