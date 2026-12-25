@@ -61,12 +61,23 @@ enum FullKey {
     }
 }
 
+func batteryChargeLimit() -> Int {
+    guard let text = try? String(contentsOfFile: "/etc/battcap.conf", encoding: .utf8),
+          let line = text.split(separator: "\n").first(where: { $0.hasPrefix("limit=") }),
+          let val = Int(line.dropFirst(6)) else { return 100 }
+    return val
+}
+
 func batteryPercent() -> Int {
     let blob = IOPSCopyPowerSourcesInfo().takeRetainedValue()
     let list = IOPSCopyPowerSourcesList(blob).takeRetainedValue() as [CFTypeRef]
     for source in list {
         if let info = IOPSGetPowerSourceDescription(blob, source)?.takeUnretainedValue() as? [String: Any],
-           let level = info[kIOPSCurrentCapacityKey] as? Int { return level }
+           let level = info[kIOPSCurrentCapacityKey] as? Int {
+            let lim = batteryChargeLimit()
+            guard lim > 0 && lim < 100 else { return level }
+            return min(100, Int(round(Double(level) * 100.0 / Double(lim))))
+        }
     }
     return 0
 }
