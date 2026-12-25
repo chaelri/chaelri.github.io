@@ -9,7 +9,7 @@ POST /submit  -> writes <folder>/answer.json, prints ANSWER, then EXITS
                  (Claude must start this with run_in_background so the exit
                  notifies it; --keep stays up after a submit)
 """
-import atexit, json, os, secrets, socket, sys, threading, time
+import atexit, json, os, re, secrets, shutil, socket, sys, threading, time
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from functools import partial
 
@@ -49,7 +49,23 @@ def bind_free_server(start_port):
     return srv, srv.server_address[1]
 
 
+def stop_tunnel():
+    global TUNNEL_PROC
+    proc, TUNNEL_PROC = TUNNEL_PROC, None
+    if not proc:
+        return
+    try:
+        proc.terminate()
+        proc.wait(timeout=2)
+    except Exception:
+        try:
+            proc.kill()
+        except Exception:
+            pass
+
+
 def cleanup_live():
+    stop_tunnel()
     try:
         if os.path.exists(LIVE_ITEM):
             os.remove(LIVE_ITEM)
@@ -76,14 +92,15 @@ class H(SimpleHTTPRequestHandler):
         pass
 
     def allowed(self):
-        if self.client_address[0] in ("127.0.0.1", "::1", "::ffff:127.0.0.1"):
+        proxied = bool(self.headers.get("Cf-Connecting-Ip") or self.headers.get("X-Forwarded-For"))
+        if not proxied and self.client_address[0] in ("127.0.0.1", "::1", "::ffff:127.0.0.1"):
             return True
         if f"tlw={KEY}" in (self.headers.get("Cookie") or ""):
             return True
         return f"k={KEY}" in self.path
 
     def end_headers(self):
-        self.send_header("Set-Cookie", f"tlw={KEY}; Path=/; SameSite=Strict")
+        self.send_header("Set-Cookie", f"tlw={KEY}; Path=/; SameSite=Lax")
         super().end_headers()
 
     def do_GET(self):
@@ -158,49 +175,93 @@ class H(SimpleHTTPRequestHandler):
 
 
 KEEP = "--keep" in sys.argv
+NO_TUNNEL = "--no-tunnel" in sys.argv
+TUNNEL_PROC = None
 CONV, OWNERS, AGENT = None, [], (os.environ.get("TLW_AGENT") or "").strip()
 SRV, PORT = bind_free_server(PORT)
 IP = lan_ip()
-if IP:
-    # The island shows this link on the phone remote while the page is up.
+
+# Ancestor pids, so the island shows the bar only in the chat that started this page.
+# Stop at the chat's own claude/codex process: higher ones (VS Code, Terminal) are shared by every chat.
+owners, pid, conv = [], os.getppid(), os.environ.get("TLW_CONV")
+AGENT_NAMES = {"claude": "Claude", "codex": "Codex", "agy": "Gemini", "antigravity": "Gemini"}
+while pid > 1 and len(owners) < 12:
+    owners.append(pid)
+    try: ppid, cmd = subprocess.run(["ps", "-o", "ppid=,command=", "-p", str(pid)], capture_output=True, text=True).stdout.strip().split(None, 1)
+    except Exception: break
+    if not conv:
+        cm = re.search(r"--conversation\s+([A-Za-z0-9-]+)", cmd)
+        if cm: conv = cm.group(1)
+    base_cmd = os.path.basename(cmd.split()[0]).lower()
+    if base_cmd in AGENT_NAMES:
+        if not AGENT: AGENT = AGENT_NAMES[base_cmd]
+        break
+    pid = int(ppid)
+else:
+    owners = []
+
+# The island names the page by its <title> (falls back to the folder name).
+title = os.path.basename(ROOT).replace("-", " ").capitalize()
+try:
+    import html as _h
+    m = re.search(r"<title[^>]*>(.*?)</title>", open(os.path.join(ROOT, "index.html"), encoding="utf-8", errors="ignore").read(), re.S | re.I)
+    if m and m.group(1).strip(): title = " ".join(_h.unescape(m.group(1)).split())
+except Exception: pass
+
+CONV, OWNERS = conv, owners
+payload = {"url": f"http://{IP}:{PORT}/?k={KEY}" if IP else "", "pid": os.getpid(), "name": os.path.basename(ROOT), "title": title, "owners": owners, "keep": KEEP, "at": int(time.time())}
+if conv: payload["conv"] = conv
+
+
+def write_live(data):
+    if not data.get("url"):
+        return
     os.makedirs(os.path.dirname(LIVE), exist_ok=True)
-    # Ancestor pids, so the island shows the bar only in the chat that started this page.
-    # Stop at the chat's own claude/codex process: higher ones (VS Code, Terminal) are shared by every chat.
-    owners, pid, conv = [], os.getppid(), os.environ.get("TLW_CONV")
-    AGENT_NAMES = {"claude": "Claude", "codex": "Codex", "agy": "Gemini", "antigravity": "Gemini"}
-    while pid > 1 and len(owners) < 12:
-        owners.append(pid)
-        try: ppid, cmd = subprocess.run(["ps", "-o", "ppid=,command=", "-p", str(pid)], capture_output=True, text=True).stdout.strip().split(None, 1)
-        except Exception: break
-        if not conv:
-            import re as _cre
-            cm = _cre.search(r"--conversation\s+([A-Za-z0-9-]+)", cmd)
-            if cm: conv = cm.group(1)
-        base_cmd = os.path.basename(cmd.split()[0]).lower()
-        if base_cmd in AGENT_NAMES:
-            if not AGENT: AGENT = AGENT_NAMES[base_cmd]
-            break
-        pid = int(ppid)
-    else:
-        owners = []
-    # The island names the page by its <title> (falls back to the folder name).
-    title = os.path.basename(ROOT).replace("-", " ").capitalize()
-    try:
-        import html as _h, re as _re
-        m = _re.search(r"<title[^>]*>(.*?)</title>", open(os.path.join(ROOT, "index.html"), encoding="utf-8", errors="ignore").read(), _re.S | _re.I)
-        if m and m.group(1).strip(): title = " ".join(_h.unescape(m.group(1)).split())
-    except Exception: pass
-    payload = {"url": f"http://{IP}:{PORT}/?k={KEY}", "pid": os.getpid(), "name": os.path.basename(ROOT), "title": title, "owners": owners, "keep": KEEP, "at": int(time.time())}
-    if conv: payload["conv"] = conv
-    CONV, OWNERS = conv, owners
     os.makedirs(LIVE_DIR, exist_ok=True)
     with open(LIVE_ITEM, "w") as f:
-        json.dump(payload, f)
+        json.dump(data, f)
     with open(LIVE, "w") as f:
-        json.dump(payload, f)
-    atexit.register(cleanup_live)
+        json.dump(data, f)
+
+
+def start_tunnel(port, base_payload):
+    global TUNNEL_PROC
+    cf_bin = shutil.which("cloudflared") or ("/opt/homebrew/bin/cloudflared" if os.path.exists("/opt/homebrew/bin/cloudflared") else None)
+    if not cf_bin:
+        return
+    try:
+        proc = subprocess.Popen(
+            [cf_bin, "tunnel", "--url", f"http://127.0.0.1:{port}", "--no-autoupdate"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+        )
+        TUNNEL_PROC = proc
+        found = False
+        for line in proc.stdout:
+            if not found:
+                m = re.search(r"https://[a-zA-Z0-9-]+\.trycloudflare\.com", line)
+                if m:
+                    found = True
+                    time.sleep(3)
+                    tunnel_url = f"{m.group(0)}/?k={KEY}"
+                    base_payload["url"] = tunnel_url
+                    write_live(base_payload)
+                    print(f"tunnel: {tunnel_url}", flush=True)
+        proc.wait()
+    except Exception:
+        pass
+
+
+write_live(payload)
+atexit.register(cleanup_live)
+if IP:
     print(f"phone: http://{IP}:{PORT}/?k={KEY}", flush=True)
+if not NO_TUNNEL:
+    threading.Thread(target=start_tunnel, args=(PORT, payload), daemon=True).start()
+
 try:
     SRV.serve_forever()
 finally:
+    stop_tunnel()
     SRV.server_close()
