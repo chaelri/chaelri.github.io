@@ -1,4 +1,4 @@
-// What Charlie sees while Skydive is in control: a thin agy border, the agy arrow with an afterimage, a round click pulse.
+// What Charlie sees while Skydive is in control: a thin agy border, the agy arrow with an afterimage, a spark on each click.
 // Same look as chrome-mcp/extension (option B). Click-through, one process, leaves by itself.
 import AppKit
 import QuartzCore
@@ -171,11 +171,20 @@ final class Overlay: NSObject {
     func pulse(_ p: CGPoint) {
         for s in stages {
             s.arrow.position = CGPoint(x: p.x - s.origin.x, y: p.y - s.origin.y)
-            for i in 0..<2 {
-                let r = CAShapeLayer(); r.bounds = CGRect(x: 0, y: 0, width: 32, height: 32); r.path = CGPath(ellipseIn: r.bounds, transform: nil)
-                r.fillColor = nil; r.strokeColor = hex(agy[i]); r.lineWidth = 2; r.opacity = 0
-                r.position = s.arrow.position; s.root.insertSublayer(r, below: s.arrow)
-                run(r, 0.26, [("opacity", 0.95, 0), ("transform.scale", 0.35, 2.4)], delay: Double(i) * 0.04)
+            // spark: six short dashes fly out from the tip, none where the arrow's body is
+            for (i, deg) in [150.0, 190, 230, 270, 310, 350].enumerated() {
+                let l = CALayer(); l.bounds = CGRect(x: 0, y: 0, width: 11, height: 3.5); l.cornerRadius = 1.75; l.backgroundColor = hex(agy[i % 4])
+                l.anchorPoint = CGPoint(x: 0, y: 0.5); l.opacity = 0; l.position = s.arrow.position
+                s.root.insertSublayer(l, below: s.arrow)
+                let t = -deg * .pi / 180   // layer y points up
+                func at(_ r: Double, _ k: Double) -> CATransform3D {
+                    CATransform3DScale(CATransform3DConcat(CATransform3DMakeRotation(t, 0, 0, 1), CATransform3DMakeTranslation(r * cos(t), r * sin(t), 0)), k, 1, 1)
+                }
+                let m = CAKeyframeAnimation(keyPath: "transform"); m.values = [at(6, 0.3), at(12, 1), at(22, 0.05)].map { NSValue(caTransform3D: $0) }; m.keyTimes = [0, 0.45, 1]
+                let o = CAKeyframeAnimation(keyPath: "opacity"); o.values = [1, 1, 1]
+                let g = CAAnimationGroup(); g.animations = [m, o]; g.duration = 0.2; g.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                l.add(g, forKey: nil)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) { l.removeFromSuperlayer() }
             }
             let a = CAKeyframeAnimation(keyPath: "transform.scale"); a.values = [1, 0.8, 1]; a.duration = 0.12; s.arrow.add(a, forKey: "press")
         }
