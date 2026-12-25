@@ -190,7 +190,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         // the very corner, held for a moment
         if !robot, !typing, state != "listen", x >= -1, y >= -1, x < 70, y < 40 {
             if inCorner == nil { inCorner = now } else if now.timeIntervalSince(inCorner!) > 0.18, awayAt == nil { openType(hover: true) }
-        } else { inCorner = nil; if x > 160 || y > 140 { awayAt = nil } }
+        } else { inCorner = nil; if !typing, x > 160 || y > 140 { awayAt = nil } }
         if typing, byHover, !busy, hideAt == nil {
             if x > f.width + 20 || y > 260 {
                 if awayAt == nil { awayAt = now } else if now.timeIntervalSince(awayAt!) > 0.7 { awayAt = now.addingTimeInterval(60); web.evaluateJavaScript("T.value.length") { v, _ in if (v as? Int ?? 0) == 0 { self.closeType() } else { self.byHover = false } } }
