@@ -19,6 +19,11 @@ no "2 matches" click Twin
 no "covered by" click "Hidden one"
 no "not found" click "No such button" --wait 0.3
 no "never opened" pickfile /etc/hosts
+no "assert failed" assert "Twi" --wait 0.3
+no "page is" url "other-page" --wait 0.3
+case "$(sky read)" in *"button: "*Twin*) echo "read ok";; *) bad=1; echo "FAIL read";; esac
+open -a "$HOME/Applications/Island.app"; sleep 0.8
+sky shot /tmp/sky-test.png | grep -q "1px = 1pt" && echo "shot from Island ok" || { bad=1; echo "FAIL shot"; }
 sky click Twin --nth 1 >/dev/null; no "no text box" type x
 osascript -e 'tell application "Google Chrome" to close (every window whose title contains "Skydive test")'
 [ $bad = 0 ] && echo "ALL PASS"; exit $bad

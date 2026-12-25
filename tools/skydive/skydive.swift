@@ -113,10 +113,16 @@ func wakeWebTree(_ ax: AXUIElement) {
         AXUIElementSetAttributeValue(ax, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
     }
 }
-func search(_ text: String, role: String?) throws -> [Hit] {
+// Another Space hides the window from Accessibility (Island popping up does this), so come back to it once.
+func reachWindow() throws -> AXUIElement {
     let (_, ax) = try targetApp()
     wakeWebTree(ax)
-    let w = try targetWindow(ax)
+    if let w = try? targetWindow(ax) { return w }
+    try front()
+    return try targetWindow(ax)
+}
+func search(_ text: String, role: String?) throws -> [Hit] {
+    let w = try reachWindow()
     let q = text.lowercased()
     var hits: [Hit] = []
     walk(w) { e, r, labels in
@@ -135,6 +141,34 @@ func search(_ text: String, role: String?) throws -> [Hit] {
 }
 func show(_ h: Hit) -> String {
     "\(h.role) \"\(h.label.prefix(60))\" center=\(Int(h.rect.midX)),\(Int(h.rect.midY)) rect=\(Int(h.rect.minX)),\(Int(h.rect.minY)) \(Int(h.rect.width))x\(Int(h.rect.height))"
+}
+func pageURL() throws -> String {
+    var u = ""
+    walk(try reachWindow()) { e, r, _ in
+        if r == "AXWebArea", let v = attr(e, "AXURL") as? URL { u = v.absoluteString; return false }
+        return true
+    }
+    return u
+}
+// The visible page as short text, grouped by role: a fraction of the tokens of a screenshot.
+func readPage(text: Bool, max: Int) throws -> String {
+    let w = try reachWindow()
+    let win = frame(w) ?? .infinite
+    var root = w, url = ""
+    walk(w) { e, r, _ in if r == "AXWebArea" { root = e; url = (attr(e, "AXURL") as? URL)?.absoluteString ?? ""; return false }; return true }
+    var order: [String] = [], groups: [String: [String]] = [:]
+    walk(root) { e, r, labels in
+        guard actionable.contains(r) || r == "AXHeading" || (text && r == "AXStaticText") else { return true }
+        guard let l = labels.first(where: { !$0.trimmingCharacters(in: .whitespaces).isEmpty }), let f = frame(e), r == "AXHeading" || (f.width > 1 && f.height > 1), win.intersects(f) else { return true }
+        let t = String(l.replacingOccurrences(of: "\n", with: " ").prefix(60)), k = String(r.dropFirst(2)).lowercased()
+        if groups[k] == nil { order.append(k); groups[k] = [] }
+        if !groups[k]!.contains(t) { groups[k]!.append(t) }
+        return true
+    }
+    order = order.filter { !["link", "statictext"].contains($0) } + order.filter { ["link", "statictext"].contains($0) } // long lists last, so a cut loses the least
+    let out = (url.isEmpty ? [] : ["url: \(url)"]) + order.map { "\($0): " + groups[$0]!.joined(separator: " | ") }
+    let all = out.joined(separator: "\n")
+    return all.count > max ? all.prefix(max) + "\n... cut at \(max) characters" : all
 }
 func one(_ text: String, role: String?, nth: Int?, wait: Double) throws -> Hit {
     let hits = try poll(wait) { () -> [Hit]? in let h = try search(text, role: role); return h.isEmpty ? nil : h } ?? []
@@ -190,7 +224,8 @@ func settle(_ h: Hit) throws -> CGRect {
         AXUIElementPerformAction(h.e, "AXScrollToVisible" as CFString); usleep(250000)
         r = frame(h.e) ?? r
     }
-    for _ in 0..<20 { usleep(30000); let n = frame(h.e) ?? r; if n == r { break }; r = n } // wait out animations
+    var still = 0 // wait out animations; Chrome reports positions in bursts, so one equal sample proves nothing
+    for _ in 0..<40 where still < 3 { usleep(40000); let n = frame(h.e) ?? r; still = n == r ? still + 1 : 0; r = n }
     guard visible(r), r.width > 1, r.height > 1 else { throw Fail(msg: "off screen: \(show(h))") }
     return r
 }
@@ -267,6 +302,15 @@ func pickFile(_ path: String) throws {
 
 // MARK: screenshot of one window, even when something covers it
 func shot(_ out: String, grid: Bool) throws {
+    do { try shotOnce(out, grid: grid) } catch is Fail {
+        // window on another Space or still sliding: bring it back, then try again
+        try front()
+        var last: Error?
+        for _ in 0..<4 { usleep(250000); do { try shotOnce(out, grid: grid); return } catch { last = error } }
+        throw last!
+    }
+}
+func shotOnce(_ out: String, grid: Bool) throws {
     let (a, ax) = try targetApp()
     var f = frame(try targetWindow(ax)) ?? .zero
     let list = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
@@ -277,7 +321,7 @@ func shot(_ out: String, grid: Bool) throws {
     }), let id = w[kCGWindowNumber as String] as? Int else { throw Fail(msg: "window not found for capture") }
     let scale = NSScreen.screens.first(where: { $0.frame.width >= f.width })?.backingScaleFactor ?? 2
     func capture(_ extra: [String]) throws -> (NSImage, CGSize) {
-        let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture"); p.arguments = ["-x", "-o"] + extra + ["-l\(id)", out]
+        let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture"); p.arguments = ["-x", "-o"] + extra + ["-l\(id)", out]; p.standardError = FileHandle.nullDevice
         try p.run(); p.waitUntilExit()
         guard p.terminationStatus == 0, let d = try? Data(contentsOf: URL(fileURLWithPath: out)), let rep = NSBitmapImageRep(data: d), let img = NSImage(data: d) else { throw Fail(msg: "screencapture failed") }
         return (img, CGSize(width: Double(rep.pixelsWide) / scale, height: Double(rep.pixelsHigh) / scale))
@@ -310,7 +354,7 @@ func shot(_ out: String, grid: Bool) throws {
 
 // MARK: commands
 func run(_ raw: [String]) throws {
-    var a: [String] = [], role: String?, nth: Int?, wait = 3.0, grid = false, i = 0
+    var a: [String] = [], role: String?, nth: Int?, wait = 3.0, grid = false, text = false, i = 0
     func val() throws -> String { i += 1; guard i < raw.count else { throw Fail(msg: "missing value for \(raw[i - 1])") }; return raw[i] }
     while i < raw.count {
         switch raw[i] {
@@ -320,6 +364,7 @@ func run(_ raw: [String]) throws {
         case "--nth": nth = Int(try val())
         case "--wait": wait = Double(try val()) ?? wait
         case "--grid": grid = true
+        case "--text": text = true
         default: a.append(raw[i])
         }
         i += 1
@@ -334,12 +379,35 @@ func run(_ raw: [String]) throws {
         h.prefix(30).enumerated().forEach { print("\($0 + 1). \(show($1))") }
     case "click", "hover":
         try front()
-        let h = try one(try arg(1), role: role, nth: nth, wait: wait)
-        let r = try settle(h)
-        try clickAt(CGPoint(x: r.midX, y: r.midY), expect: h.e, hoverOnly: c == "hover")
+        // lists re-sort while loading: a refused click sent nothing, so look the label up again and retry
+        var h = try one(try arg(1), role: role, nth: nth, wait: wait)
+        for left in (0..<5).reversed() {
+            do {
+                let r = try settle(h)
+                try clickAt(CGPoint(x: r.midX, y: r.midY), expect: h.e, hoverOnly: c == "hover")
+                break
+            } catch let f as Fail {
+                if left == 0 { throw f }
+                usleep(200000)
+                h = try one(try arg(1), role: role, nth: nth, wait: wait)
+            }
+        }
         print("\(c) \(show(h))")
     case "clickxy": try clickAt(CGPoint(x: try num(1), y: try num(2)), expect: nil); print("clicked \(a[1]),\(a[2])")
     case "wait": print("found \(show(try one(try arg(1), role: role, nth: nth ?? 1, wait: wait)))")
+    case "assert":
+        // exact label only: a partial match can sit in a sidebar or account menu on every page
+        let t = try arg(1), q = t.lowercased()
+        guard try poll(wait, { try search(t, role: role).contains { $0.exact && $0.label.lowercased() == q } ? true : nil }) != nil else {
+            throw Fail(msg: "assert failed, nothing is labelled exactly \"\(t)\"")
+        }
+        print("assert ok \"\(t)\"")
+    case "url":
+        guard a.count > 1 else { print(try pageURL()); return }
+        guard try poll(wait, { try pageURL().contains(a[1]) ? true : nil }) != nil else { throw Fail(msg: "page is \(try pageURL()), not \"\(a[1])\"") }
+        print("url ok \"\(a[1])\"")
+    case "sleep": usleep(UInt32(min(try num(1), 30) * 1_000_000))
+    case "read": print(try readPage(text: text, max: 4000))
     case "gone":
         let t = try arg(1)
         guard try poll(wait, { try search(t, role: role).isEmpty ? true : nil }) != nil else { throw Fail(msg: "still there: \"\(t)\"") }
@@ -363,19 +431,33 @@ func split(_ line: String) -> [String] {
     if any || !cur.isEmpty { out.append(cur) }
     return out
 }
-var step = ""
+var step = "", inRun = false
 do {
     guard AXIsProcessTrusted() else { throw Fail(msg: "no Accessibility permission for this terminal") }
     let args = Array(CommandLine.arguments.dropFirst())
-    if args.isEmpty { print("commands: find click hover clickxy wait gone type key pickfile front shot run   (see README.md)"); exit(0) }
+    if args.isEmpty { print("commands: read assert url find click hover clickxy wait gone type key pickfile front shot sleep run   (see README.md)"); exit(0) }
     if args[0] == "run" {
+        inRun = true
+        setvbuf(stdout, nil, _IOLBF, 0)
         while let l = readLine() {
             let line = l.trimmingCharacters(in: .whitespaces)
             if line.isEmpty || line.hasPrefix("#") { continue }
             step = " at step: \(line)"
-            let s = Date(); try run(split(line)); print(String(format: "   %.2fs", Date().timeIntervalSince(s)))
+            let s = Date(), parts = split(line), quiet = !["read", "find", "url", "shot"].contains { parts.contains($0) }
+            // steps that return data print it; the rest only need their time
+            let keep = dup(1)
+            if quiet { fflush(stdout); let null = open("/dev/null", O_WRONLY); dup2(null, 1); close(null) }
+            defer { close(keep) }
+            do { try run(parts) } catch { fflush(stdout); dup2(keep, 1); throw error }
+            fflush(stdout); dup2(keep, 1)
+            print(String(format: "ok %.2fs ", Date().timeIntervalSince(s)) + line.prefix(70))
         }
         print(String(format: "all steps passed in %.2fs", Date().timeIntervalSince(t0)))
     } else { try run(args) }
-} catch let f as Fail { fflush(stdout); FileHandle.standardError.write("STOPPED\(step)\n\(f.msg)\n".data(using: .utf8)!); exit(1) }
-catch { FileHandle.standardError.write("STOPPED\(step)\n\(error)\n".data(using: .utf8)!); exit(1) }
+} catch {
+    fflush(stdout)
+    var m = "STOPPED\(step)\n\((error as? Fail)?.msg ?? "\(error)")\n"
+    // say what is on screen, so the next move needs no screenshot
+    if inRun, let page = try? readPage(text: false, max: 1500) { m += "--- on screen now\n\(page)\n" }
+    FileHandle.standardError.write(m.data(using: .utf8)!); exit(1)
+}
