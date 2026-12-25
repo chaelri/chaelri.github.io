@@ -233,6 +233,7 @@ function koStart(u,a){
   if(k==='jab'){if(a.n===2){a.len=.46;a.at=.16}if(vis)sfx('koJab');return}
   if(k==='dive'){if(me)KIT.koa.S.dash=a;if(vis){sfx('koDive');koSplash(u.x+Math.sin(a.face)*.5,u.z+Math.cos(a.face)*.5,1.3,.9,7,.42)}koFin(u,a,()=>koCur(u));return}
   if(k==='breach'){a.x=u.x;a.z=u.z;if(vis){koSplash(u.x,u.z,2,2.1,10,.6);koPuddle(u.x,u.z,KO.breachR,.9);sfx('koBreach')}return}
+  if(k==='surf'&&skv(u,'koa')){vrWave(u,a);return}
   if(k==='surf'){
     const far=KO.ride+1.4,e=me?kitWallEnd(u.x,u.z,a.face,far,40):brPath2(u,a.face,far,40),free=Math.hypot(e.x-u.x,e.z-u.z),d=clamp(free-1.4,0,KO.ride),to={x:u.x+Math.sin(a.face)*d,z:u.z+Math.cos(a.face)*d}; /* room for whoever is in front of him: they stop at the wall, not behind it */
     Object.assign(a,{from:{x:u.x,z:u.z},to,wall:free<far-.4,dur:Math.max(.16,d*.058),took:new Set(),ride:[]});a.end=a.at+a.dur;a.len=a.end+.24;

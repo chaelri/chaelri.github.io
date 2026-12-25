@@ -119,6 +119,7 @@ function wrenInit() {
     if (WREN === 'B' && k === 'snare') {
       if (WS.cine || heroLocked() || !P.alive || G.paused || P.roll > 0) return;
       if ((P.acd.snare || 0) > 0) return;
+      if (skv(P, 'bow')) { P.acd.snare = ACD.snare() * CDM(); P.acdMax = P.acdMax || {}; P.acdMax.snare = P.acd.snare; vrTrap(P, P.x, P.z); sfx('root'); if (MP.on) netSend({ vt: [R2(P.x), R2(P.z)] }); return; }
       let tg=null,distance=Infinity;
       for(const enemy of enemies){
         if(enemy.state==='dead'||enemy.state==='spawn')continue;
@@ -212,6 +213,8 @@ function clearSnares() {
 function snareTick(dt) {
   for (let i = WS.snares.length - 1; i >= 0; i--) {
     const s = WS.snares[i]; s.t += dt;
+    if (s.trap && !vrTrapTick(s)) { s.ring.material.opacity = .3 + .15 * Math.sin(s.t * 4); continue; }
+    if (s.trap) { scene.remove(s.g); s.ring.material.dispose(); WS.snares.splice(i, 1); continue; }
     s.ring.material.opacity = .32 + .22 * Math.sin(s.t * 6);
     for (const e of enemies) {
       if (!e || e.state === 'dead' || e.state === 'spawn' || e.wrenSnare === s.id) continue;

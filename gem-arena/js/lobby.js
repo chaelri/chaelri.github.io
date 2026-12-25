@@ -23,13 +23,14 @@ const SHOP={
     {id:'bloom',name:'bloom',cost:200,c:['#ffeaf3','#ffbcd7','#ff7fb0','#d13f78','#7c1a42']},
     {id:'frostbite',name:'frostbite',cost:200,c:['#ffffff','#dff4ff','#8fd6ff','#3a9ad4','#17557d']},
     {id:'coronation',name:'coronation',cost:400,c:['#fff6d6','#ffe08a','#f5c14e','#c98a1e','#7a4d06']}]}};
-const shopItem=(kind,id)=>SHOP[kind].list.find(i=>i.id===id),shopKey=(kind,id)=>kind==='look'?`look:${G.cls}:${id}`:`${kind}:${id}`;
+const shopItem=(kind,id)=>[...SHOP[kind].list,...SHOP[kind].mas||[]].find(i=>i.id===id),shopKey=(kind,id)=>kind==='look'?`look:${G.cls}:${id}`:`${kind}:${id}`;
 const shopWorn=(kind,c=G.cls)=>kind==='look'?SV.s.eq.look[c]||'':SV.s.eq[kind]||'';
 
 /* ---- a look: the coloured gems of a hero turn to one hue and keep their light and shade ---- */
 const LOOK_BASE=new WeakMap(),LOOK_H={};
 function lookTint(col,it){
   const h=col.getHSL(LOOK_H),hue=h.h*360,grey=h.s<.16||h.l>.93||h.l<.07,trim=hue>32&&hue<56;
+  if(it.duo)return col.setHSL(it.duo[h.l>.46?0:1]/360,.82,clamp(h.l,.12,.86));
   if(it.all)return col.setHSL(it.hue/360,grey?.5:.82,clamp(h.l*.92,.06,.9));
   if(trim&&!grey)return col;
   if(it.hue<0)return col.setHSL(.72,.14,grey?h.l*.34:h.l*.42);
@@ -82,7 +83,7 @@ function lobbyTick(raw,t){
   if(tr&&Math.random()<raw*26){const a=t*2.6;trailFx(tr,P.x+Math.cos(a)*1.15,P.z+Math.sin(a)*1.15)}
   if(LB.view==='shop'&&LB.tab==='ko'&&LB.sel&&(LB.koT-=raw)<=0){LB.koT=2;koFx(LB.sel,P.x+fx*1.1,P.z+fz*1.1);sfx('shatter')}
   {const k=1-Math.exp(-5*raw),tri=team.length>1?1:0;LB.mid+=(tri-LB.mid)*k;LB.far+=(tri-LB.far)*k}
-  LB.side+=((LB.view==='shop'?1:0)-LB.side)*(1-Math.exp(-7*raw));if(LB.q)quTick(raw)}
+  LB.side+=((LB.view==='home'?0:1)-LB.side)*(1-Math.exp(-7*raw));if(LB.q)quTick(raw)}
 /* straight on, a little below eye level. In the shop the camera steps aside so you stand on the left */
 function lobbyCam(){
   const wide=VW()/VH(),d=9.2+1.5*LB.far,fov=wide<1.35?Math.min(58,2*Math.atan(Math.tan(17.5*Math.PI/180)*1.35/wide)*180/Math.PI):35,half=d*Math.tan(fov*Math.PI/360)*wide,off=(LB.side*.56+LB.mid*.17*clamp((wide-1.2)/.6))*half; /* a trio stands left of the middle, clear of the play button */
@@ -98,10 +99,10 @@ const LB_I={shop:lbIco('<path d="M4 9h16l-1.2 10.2a1 1 0 0 1-1 .8H6.2a1 1 0 0 1-
 const lbGems=(c,kind)=>`<span class="sg ${kind}" style="--c1:${c[0]};--c2:${c[1]};--c3:${c[2]};--c4:${c[3]};--c5:${c[4]}">${GEM_SVG.repeat(kind==='look'?1:kind==='trail'?4:6)}</span>`;
 $('lobby').innerHTML=`
 <div id="lbMates"></div>
-<div id="lbMe"><span id="lbFace"></span><p><b id="lbName"></b><span id="lbStat"></span></p></div>
+<button id="lbMe" type="button"><span id="lbFace"></span><span class="n"><b id="lbName"></b><span id="lbStat"></span></span><span class="k"><span>rank</span><b id="lbRank"></b></span></button>
 <button class="lbB" id="lbBack" type="button">back</button>
 <div id="lbTop"><button class="lbB" id="lbShop" type="button">${LB_I.shop}<span>shop</span></button><button class="lbB ic" id="lbSet" type="button" aria-label="settings">${LB_I.set}</button></div>
-<div id="lbHero"><div class="r"><i id="lbGem"></i><span id="lbRole"></span></div><h2 id="lbWho"></h2><button class="lbB" id="lbPick" type="button">choose hero</button></div>
+<div id="lbHero"><div class="r"><i id="lbGem"></i><span id="lbRole"></span></div><h2 id="lbWho"></h2><div class="hb"><button class="lbB" id="lbPick" type="button">choose hero</button><button class="lbB" id="lbMasB" type="button"><i><b id="lbMasN"></b></i>mastery</button></div></div>
 <div id="lbGo"><p id="lbSay"></p><div class="seg" id="lbMode" role="group" aria-label="match type">${['solo','duos','trios','custom'].map(m=>`<button type="button" data-q="${m}">${m}</button>`).join('')}</div><button id="lbPlay" type="button">play</button></div>
 <div id="lbQ" aria-live="polite"><div class="qh"><b id="qT"></b><span id="qC"></span></div><div id="qF"></div><button class="lbB" id="qX" type="button">cancel</button></div>
 <div id="lbStore"><div class="seg" id="stTab" role="group" aria-label="shop section">${Object.keys(SHOP).map(k=>`<button type="button" data-k="${k}">${SHOP[k].name}</button>`).join('')}</div><div id="stGrid"></div><div id="stBuy"><p><b id="stN"></b><span id="stD"></span></p><button type="button" id="stGo"></button></div></div>
@@ -113,7 +114,7 @@ function lbTags(){
   for(let i=0;i<n;i++){const b=document.createElement('button');b.type='button';b.className='lbB';b.innerHTML=`${BR_HERO[BR.mates[i]].name}${LB_I.swap}`;b.setAttribute('aria-label',`swap ${BR_HERO[BR.mates[i]].name} for another hero`);b.onclick=()=>{if(!LB.q)lbSwap(i)};box.append(b);LB.mates.push(b)}}
 const lbNum=(n,w)=>`${n} ${n===1?w:w+'s'}`;
 function lbDraw(){
-  $('lbFace').innerHTML=brHead(G.cls);$('lbName').textContent=duoName||'player';$('lbStat').textContent=brSave.games?`${lbNum(brSave.wins,'win')} · ${lbNum(brSave.kills,'knockout')}`:'no matches yet';
+  $('lbFace').innerHTML=brHead(G.cls);$('lbName').textContent=duoName||'player';
   const r=ROLE_OF[G.cls];$('lbGem').innerHTML=roleGem(r);$('lbRole').textContent=ROLES[r].name;$('lbWho').textContent=BR_HERO[G.cls].name;
   for(const b of $('lbMode').children){const on=b.dataset.q===BR.queue;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}
   const s=BR_STD[BR.queue];$('lbSay').textContent=!s?'your map, your rivals':s.teams?`${s.teams+1} teams of ${s.size}, random map`:`${s.foes+1} heroes, random map`;renderWallet()}
@@ -141,7 +142,7 @@ function stDraw(){
   const k=LB.tab,worn=shopWorn(k),it=shopItem(k,LB.sel),have=!it||SV.s.own[shopKey(k,it.id)],n=SV.s.wallet.shards;
   for(const b of $('stTab').children){const on=b.dataset.k===k;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}
   const g=BR_HERO[G.cls].gem,none={id:'',name:k==='look'?'original':'none',c:k==='look'?g:['#f4ead6','#d8c9ab','#a8967a','#7d6b54','#51432f']};
-  $('stGrid').innerHTML=[none,...SHOP[k].list].map(i=>{const own=!i.id||SV.s.own[shopKey(k,i.id)];return`<button type="button" data-id="${i.id}" class="${i.id===LB.sel?'on':''}" aria-pressed="${i.id===LB.sel}">${lbGems(i.c,k)}<b>${i.name}</b><span>${i.id===worn?'wearing':own?'yours':`<i class="wg">${GEM_SVG}</i>${i.cost}`}</span></button>`}).join('');
+  $('stGrid').innerHTML=[none,...SHOP[k].list,...(SHOP[k].mas||[]).filter(i=>SV.s.own[shopKey(k,i.id)])].map(i=>{const own=!i.id||SV.s.own[shopKey(k,i.id)];return`<button type="button" data-id="${i.id}" class="${i.id===LB.sel?'on':''}" aria-pressed="${i.id===LB.sel}">${lbGems(i.c,k)}<b>${i.name}</b><span>${i.id===worn?'wearing':own?'yours':`<i class="wg">${GEM_SVG}</i>${i.cost}`}</span></button>`}).join('');
   $('stN').textContent=it?it.name:none.name;
   $('stD').textContent=k==='look'?`for ${BR_HERO[G.cls].name}`:k==='trail'?'behind your feet when you run':'when you knock somebody out';
   const b=$('stGo'),on=LB.sel===worn,poor=!have&&n<it.cost;b.disabled=on||poor;b.innerHTML=on?'wearing':have?'wear':poor?`${it.cost-n} more shards`:`unlock <i class="wg">${GEM_SVG}</i>${it.cost}`}
@@ -170,7 +171,7 @@ function shOpen(on){$('lbSheet').classList.toggle('on',on);if(on){shDraw();$('sh
     if(UI.scr!=='lobby'||G.look)return key.apply(this,arguments);
     const back=e.code==='Escape'||e.code==='Backspace',go=e.code==='Enter'||e.code==='Space';
     if($('lbSheet').classList.contains('on')){if(back)shOpen(false);return}
-    if(back){if(LB.q)$('qX').click();else if(LB.view==='shop')$('lbBack').click();return}
+    if(back){if(LB.q)$('qX').click();else if(LB.view!=='home')$('lbBack').click();return}
     if(go&&!e.target.closest?.('button')){e.preventDefault();if(LB.view==='home'&&!LB.q)$('lbPlay').click()}
     const d=e.code==='ArrowLeft'?-1:e.code==='ArrowRight'?1:0;if(d&&LB.view==='home'&&!LB.q){const L=['solo','duos','trios','custom'];lbMode(L[(L.indexOf(BR.queue)+d+4)%4])}};
   $('lbPlay').onclick=()=>{if(LB.q)return;if(BR.queue!=='custom'){quStart();return}audio();screenWash(()=>{SCR.go('modes');setPickStep('map');royaleRenderSetup()})};

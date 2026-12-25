@@ -131,6 +131,7 @@ const DUO_ON={
   K(){if(typeof briPeerSkip==='function')briPeerSkip()},
   b(){DUO.their={};const mid=MP.on&&!BR.over;netDrop();if(mid)duoQuit('left the match');else duoDraw()},
   a(m){DUO.q.push(m)},
+  vt(m){if(!MP.on||!MP.peer)return;if(m)vrTrap(MP.peer,m[0]/100,m[1]/100);else{const s=WS.snares.find(s=>s.trap===MP.peer);if(s)s.t=99}},
   h([id,n,x,z,hold,kb]){ // my side was hit by their hero
     const by=MP.peer;x/=100;z/=100;
     if(id===DUO.my){if(!P.alive||BR.over||BR.fin||duoSafe())return;P.inv=0;if(hold)n=Math.min(n,Math.ceil(P.hp+(P.guard||0))-1);if(n>0){
@@ -171,7 +172,7 @@ function duoPlay([id,k,fid,face,n]){
 
 /* ---- a match ---- */
 function duoPeer(cls,x,z){
-  const b=brSpawnBot(cls,0,x,z,duoIt());b.isPeer=true;duoNet(b,DUO.its);MP.peer=b;
+  const b=brSpawnBot(cls,0,x,z,duoIt());b.isPeer=true;b.vr=!!(DUO.their.vr&&DUO.their.c===cls);duoNet(b,DUO.its);MP.peer=b;
   if(DUO.set.mode==='team'||SQ.on)brAlly(b);if(SQ.on){b.sq=0;b.tagC=SQ_COL[0];brTagSync(b)}
   return b}
 function duoMake(id,def){const e=def[0]==='box'?brBox(def[1],def[2],def[3]):brFoe(...def);duoNet(e,id);return e}
@@ -237,7 +238,7 @@ function duoWatch(){
 setInterval(()=>{if(MP.on||DUO.wait)duoWatch()},150);
 
 /* ---- before the match: names, heroes, match type, ready ---- */
-function duoTell(){if(MP.room)netSend({L:{c:G.cls,ready:DUO.ready,v:NET.V,over:MP.on}})}
+function duoTell(){if(MP.room)netSend({L:{c:G.cls,vr:varWants(G.cls)?1:0,ready:DUO.ready,v:NET.V,over:MP.on}})}
 function duoSet(){DUO.rev++;Object.assign(DUO.set,{roster:{...BR.roster},guards:BR.guards,map:BR.pick,teams:BR.teams});DUO.ready=false;duoStoreSet();netSend({S:{rev:DUO.rev,set:DUO.set}});duoTell()}
 const duoStoreSet=()=>{try{localStorage.setItem('gemArenaDuo',JSON.stringify(DUO.set))}catch(e){}};
 function duoSetIn(){BR.roster={...DUO.set.roster};BR.guards=DUO.set.guards;BR.pick=DUO.set.map||'mix';BR.teams=DUO.set.teams||3;duoStoreSet();royaleRenderSetup()}

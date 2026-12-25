@@ -61,7 +61,7 @@ function brActTick(b,dt){
     else if(a.k==='pull')brVortex(b);
     else if(a.k==='rally'){b.rally=SOL_RALLY.duration;brFlag(solGround.flag,b,.55,SOL_RALLY.duration);if(b.shown){solPulse(b.x,b.z,SOL_RALLY.color);ringFx(b.x,b.z,SOL_RALLY.color,.22,2.5,.55,.84);sfx('slam')}}
     else if(a.k==='spit'){brSpit(b,a.f)}
-    else if(a.k==='briar'){brAddBloom(b,a.f.x,a.f.z,3.0,4.2,false);if(b.shown)sfx('root')}
+    else if(a.k==='briar'){skv(b,'veya')?brAddBloom(b,a.f.x,a.f.z,4.3,6.2,false):brAddBloom(b,a.f.x,a.f.z,3.0,4.2,false);if(b.shown)sfx('root')}
     else if(a.k==='seed'){brSeedBurst(b,a.f)}
     else if(a.k==='zap'){brZapChain(b,a.f)}
     else if(a.k==='tripwire'){const dx=Math.sin(a.face),dz=Math.cos(a.face);brAddWire(b,{x:clamp(a.f.x-4.0*dz,-BR_ARENA+1,BR_ARENA-1),z:clamp(a.f.z+4.0*dx,-BR_ARENA+1,BR_ARENA-1)},{x:clamp(a.f.x+4.0*dz,-BR_ARENA+1,BR_ARENA-1),z:clamp(a.f.z-4.0*dx,-BR_ARENA+1,BR_ARENA-1)},4.0);if(b.shown)sfx('spark')}

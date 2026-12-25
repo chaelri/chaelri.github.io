@@ -10,7 +10,7 @@ const BR_HERO={
   rook:{name:'rook',role:'chain bolts and rails',hp:136,see:14,reach:8.5,speed:7.25,keep:4.8,el:'water',ink:'#9c4308',lit:'#ffdf75',gem:['#fff4cc','#ffd966','#ffbf3c','#d47812','#7c2d08']},
   bram:{name:'bram',role:'tank',hp:176,see:13,reach:3.0,speed:6.9,keep:1.8,el:'gem',ink:'#27479f',lit:'#9fc0ff',gem:['#e3ebff','#adc2ff','#6f93ff','#3357d6','#182c80']},
   koa:{name:'koa',role:'fighter',hp:142,see:13,reach:2.7,speed:7.35,keep:1.55,el:'gem',ink:'#1c4a5e',lit:'#a9ecf3',gem:['#f4fdff','#bfe6ee','#6fb4cf','#2f7698','#103a5a']},
-  vex:{name:'vex',role:'assassin',hp:156,see:14,reach:2.8,speed:7.7,keep:1.55,el:'gem',ink:'#761337',lit:'#ff9d9f',gem:['#fff0cc','#ff9d9f','#ff4268','#b7134a','#421732']},
+  vex:{name:'saker',role:'assassin',hp:156,see:14,reach:2.8,speed:7.7,keep:1.55,el:'gem',ink:'#761337',lit:'#ff9d9f',gem:['#fff0cc','#ff9d9f','#ff4268','#b7134a','#421732']},
   lumi:{name:'lumi',role:'support',hp:134,see:14,reach:8.5,speed:7,keep:6.4,el:'gem',ink:'#125450',lit:'#abffdc',gem:['#fffbe5','#c9ffdb','#88ffcd','#229888','#135452']},
   kiln:{name:'kiln',role:'tank',hp:178,see:13,reach:3,speed:6.8,keep:1.7,el:'gem',ink:'#752a20',lit:'#ffda84',gem:['#fff1ac','#ffb438','#f27a30','#cb5133','#622231']},
   iris:{name:'iris',role:'marksman',hp:122,see:15,reach:12,speed:7.15,keep:8.5,el:'gem',ink:'#124553',lit:'#90ffe2',gem:['#e3fffa','#abffe5','#64f5d0','#108a85','#124553']},
@@ -105,7 +105,7 @@ function brSense(u){
   const mob=f=>(f.isMe||f.isPeer)&&f!==u.foe&&f!==u.hitBy&&!u.isMe&&BR.bots.filter(b=>b!==u&&b.foe===f&&b.state!=='dead').length>=(SQ.on?Math.min(SQ.size,BR.storm.phase?3:2):BR.storm.phase?2:1); /* nobody joins a pile on you: one at a time early, two later */
   for(const f of brFoes(u)){if(mob(f))continue;if(calm&&f!==u.hitBy&&f!==u.foe&&Math.hypot(f.x-u.x,f.z-u.z)>4||!brSees(u,f))continue;const s=Math.hypot(f.x-u.x,f.z-u.z)-(f===u.foe?3:0)-(f===u.hitBy?2.5:0)+f.hp/f.max*3;if(s<score){score=s;best=f}}
   for(const e of enemies){if(!(e.isGuardian||e.isPest)||e.state==='dead'||!brSees(u,e))continue;const s=Math.hypot(e.x-u.x,e.z-u.z)+(e.isBox?(u.isMe||BR.storm.phase<3?5:20)-(e.tier===3?3:0):u.hp>u.max*(e.isPest?.45:.65)?e.isPest?4:7:20);if(s<score&&s<18){score=s;best=e}}
-  if(best){if(best!==u.foe)u.react=u.isMe?.05:rnd(.28,.55);u.foe=best;u.foeT=G.time;u.lx=best.x;u.lz=best.z}
+  if(best){if(best!==u.foe)u.react=u.isMe?.05:rnd(.28,.55)*brSharp();u.foe=best;u.foeT=G.time;u.lx=best.x;u.lz=best.z}
   else if(u.foe&&(!brUp(u.foe)||G.time-u.foeT>3.2))u.foe=null;
   sqShare(u)}
 /* a fight makes noise: rivals nearby may come looking */
@@ -241,7 +241,7 @@ function brMaybeDash(b,pl,f,d,dt){
       if(b.hp<b.max*.34&&Math.random()<.5){brDash(b,Math.atan2(pl.x-b.x,pl.z-b.z));return}
       if(b.cls==='bow'&&d<4.2&&Math.random()<.65){brDash(b,Math.atan2(b.x-f.x,b.z-f.z));return}
       if(b.cls!=='bow'&&b.why==='fight'&&d>brReach(b)+1.6&&d<9.5&&Math.random()<.45){brDash(b,Math.atan2(f.x-b.x,f.z-b.z));return}}}}
-function brDodge(b,from){if(Math.random()<.5)brDash(b,Math.atan2(from.x-b.x,from.z-b.z)+b.side*Math.PI/2)}
+function brDodge(b,from){if(Math.random()<.5*(2-brSharp()))brDash(b,Math.atan2(from.x-b.x,from.z-b.z)+b.side*Math.PI/2)}
 function brHurt(e,dmg,src){
   if(e.state==='dead')return;if(e.net){duoHurt(e,dmg,src);return}let n=e.isBot&&src&&src.isBot?Math.max(1,Math.round(dmg*(SQ.on&&(e.ally||src.ally)?Math.max(SQ_CFG.duel,BR_T.duel):BR_T.duel))):dmg;if(e.isBot&&!(e.rollT>0))n=brTough(e,n);
   if(e.isBot){if(e.rollT>0||brBlocked(e,!src))return;const g=Math.min(e.guard,n);e.guard-=g;n=Math.max(0,Math.round(n-g));if(g)brShieldHit(e,e.guard);e.hitBy=src;e.hitT=G.time;brOpen(e,.8);brDodge(e,src||e)}else if(e.isGuardian||e.isPest)e.angry=src;

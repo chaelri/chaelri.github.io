@@ -16,7 +16,7 @@ const BRAM_ULT_I='<path d="M12 2.4 15.6 8.6 18 6.8 22 17.6H2L6 6.8 8.4 8.6Z"/><p
 ACD.charge=()=>BM_CFG.chargeCD;ACD.bulwark=()=>BM_CFG.wallCD;CLS_ONLY.charge=CLS_ONLY.bulwark='bram';
 const BM={act:null,dash:null,cine:null,camOut:null,swings:0,grit:0,gritT:0,stored:0,fields:[],rig:null};
 const bmActive=()=>!G.title&&G.cls==='bram'&&!TEAM.enabled&&!G.demo;
-const bmWalled=a=>!!a&&a.k==='bulwark'&&a.t<BM_CFG.wall;
+const bmWalled=a=>!!a&&a.k==='bulwark'&&a.t<(a.w||BM_CFG.wall);
 
 /* ---- what his moves look like, for you and for the rivals ---- */
 function bmSweepFx(x,z,face,n){slashFx(false,n?-.12:.12,1.28,n?1:-1,{ang:face,x,z,y:1.0,mat:k2().sap,hex:0x6fa0ff,el:'gem',life:.34,rev:.09})}
@@ -52,7 +52,7 @@ function bmFieldFx(x,z){ // the ring of crystal that stays
 function bmGrit(n=1){const was=BM.grit;BM.grit=Math.min(BM_CFG.gritMax,BM.grit+n);BM.gritT=BM_CFG.gritDur;if(BM.grit===BM_CFG.gritMax&&was<BM_CFG.gritMax){popNum(P.x,2.9,P.z,'aftershock ready','say','#ffd76e');ringFx(P.x,P.z,0xffd76e,.3,1.9,.32,.85);sfx('bmGrit')}}
 function bmTake(dmg){
   const a=BM.act,w=bmWalled(a);let cut=1-BM.grit*BM_CFG.gritCut;
-  if(w){BM.stored+=dmg*BM_CFG.wallCut;cut*=1-BM_CFG.wallCut;BR.me&&(BR.me.domeHit=G.time+.12);if(BM.dome)BM.dome.u.domeHit=G.time+.12;sfx('bmBlock');streakFx(P.x+Math.sin(P.face)*.9,1.2,P.z+Math.cos(P.face)*.9,rnd(-1,1),2.2,{life:.2})}
+  if(w){const c=a.w?.35:BM_CFG.wallCut;BM.stored+=dmg*c;cut*=1-c;BR.me&&(BR.me.domeHit=G.time+.12);if(BM.dome)BM.dome.u.domeHit=G.time+.12;sfx('bmBlock');streakFx(P.x+Math.sin(P.face)*.9,1.2,P.z+Math.cos(P.face)*.9,rnd(-1,1),2.2,{life:.2})}
   else if(BM.dash)cut*=1-BM_CFG.chargeCut;
   bmGrit(1);return dmg*cut}
 const bmHit=(e,n,kb,o={})=>{hitEnemy(e,n,{x:o.x??P.x,z:o.z??P.z,kb,el:'gem',kind:'skill',...o});if(o.stun&&rkLive(e)&&!(G.mode==='royale'&&brInvul(e)))e.stun=Math.max(e.stun||0,o.stun)};
@@ -69,7 +69,7 @@ function bramCast(k){
   if(!bmActive()||kitHeld()||BM.dash||BM.cine)return;if(BM.act&&BM.act.k!=='maul')return;
   if(k==='charge'){if(P.acd.charge>0)return;const t=kTarget(9.5),face=t?Math.atan2(t.x-P.x,t.z-P.z):P.face,d=t?Math.min(8.6,Math.hypot(t.x-P.x,t.z-P.z)+1.6):6.8,b=kitWallEnd(P.x,P.z,face,d);
     P.face=face;kitCD(k,ACD.charge()*CDM());P.atkT=-1;BM.act={k:'charge',t:0,len:.54};BM.dash={a:{x:P.x,z:P.z},b,t:0,dur:Math.max(.16,.05*Math.hypot(b.x-P.x,b.z-P.z)),hit:new Set(),dust:0,face};sfx('bmCharge');ringFx(P.x,P.z,0x8fb6ff,.4,2,.3,.8);return}
-  if(k==='bulwark'){if(P.acd.bulwark>0)return;kitCD(k,ACD.bulwark()*CDM());P.atkT=-1;BM.stored=0;BM.act={k:'bulwark',t:0,len:BM_CFG.wall+.4,hit:false};const u={isMe:true,get x(){return P.x},get z(){return P.z},domeHit:0};BM.dome=bmDome(u,BM_CFG.wall);BM.dome.u=u;sfx('bmGuard');shake=Math.max(shake,.16);return}
+  if(k==='bulwark'){if(P.acd.bulwark>0)return;kitCD(k,ACD.bulwark()*CDM());P.atkT=-1;BM.stored=0;const w=skv(P,'bram')?2.8:0;BM.act={k:'bulwark',t:0,len:w?w+.2:BM_CFG.wall+.4,hit:false,w};const u={isMe:true,get x(){return P.x},get z(){return P.z},domeHit:0};BM.dome=bmDome(u,w||BM_CFG.wall);BM.dome.u=u;sfx('bmGuard');shake=Math.max(shake,.16);return}
   if(k==='ult'){if(!(P.charge>=1))return;KRAW=true;P.charge=0;P.atkT=-1;BM.act=null;const t=kTarget(BM_CFG.leap+1),face=t?Math.atan2(t.x-P.x,t.z-P.z):P.face,d=t?Math.min(BM_CFG.leap,Math.max(0,Math.hypot(t.x-P.x,t.z-P.z)-1.3)):2.5,b=kitWallEnd(P.x,P.z,face,d);P.face=face;
     if(G.mode!=='royale')P.inv=Math.max(P.inv,BM_ULT.slam+.4);P.lockT=Math.max(P.lockT||0,BM_ULT.slam+.55);
     const A=k2(),pre=new THREE.Group();pre.position.set(b.x,0,b.z);const r=kFloor(pre,A.ring,A.mk(0x9fc0ff,.9),.08,1),x=kFloor(pre,A.hex,A.mk(0xffd76e,.8),.09,1);kfx(pre,BM_ULT.slam,q=>{const u=clamp(q/BM_ULT.slam);r.scale.setScalar(BM_CFG.fieldR*(1.5-.5*easeOut(u)));x.scale.setScalar(BM_CFG.fieldR*.9*easeOut(u));x.rotation.z=q*3});
@@ -89,7 +89,8 @@ function bramTick(dt,raw,t){
     if(u>=1||d.stop)BM.dash=null}
   const a=BM.act;if(a){if(P.roll>0||!P.alive){if(BM.dome&&a.k==='bulwark')BM.dome.life=BM.dome.t+.12;BM.act=null}else{a.t+=dt;
     if(a.k==='maul'&&!a.hit){if(a.f&&(a.f.isRock?a.f.state!=='dead':rkLive(a.f))&&a.t<a.at)P.face=angLerp(P.face,Math.atan2(a.f.x-P.x,a.f.z-P.z),1-Math.exp(-12*dt));if(a.t>=a.at){a.hit=true;bmMaul(a)}}
-    if(a.k==='bulwark'&&!a.hit&&a.t>=BM_CFG.wall){a.hit=true;const D=BM_CFG.dmg,back=Math.min(D.backMax,BM.stored*D.back),pow=back/D.backMax;bmWaveFx(P.x,P.z,pow);shake=Math.max(shake,.3+.4*pow);sfx('bmWave');for(const e of kNear(P,BM_CFG.waveR))bmHit(e,D.wave+back,7+5*pow,{stun:pow>.6?.5:0});if(pow>.6)popNum(P.x,3,P.z,'payback!','say','#ffd76e');BM.stored=0}
+    if(a.w&&!a.hit&&a.t>=a.w){a.hit=true;BM.stored=0;bmGrit(BM_CFG.gritMax);BM.swings=2;P.cd=Math.min(P.cd,.05)}
+    if(a.k==='bulwark'&&!a.hit&&a.t>=(a.w||BM_CFG.wall)){a.hit=true;const D=BM_CFG.dmg,back=Math.min(D.backMax,BM.stored*D.back),pow=back/D.backMax;bmWaveFx(P.x,P.z,pow);shake=Math.max(shake,.3+.4*pow);sfx('bmWave');for(const e of kNear(P,BM_CFG.waveR))bmHit(e,D.wave+back,7+5*pow,{stun:pow>.6?.5:0});if(pow>.6)popNum(P.x,3,P.z,'payback!','say','#ffd76e');BM.stored=0}
     if(a.t>=a.len)BM.act=null}}
   for(const f of BM.fields){f.t+=dt;const on=f.t<BM_CFG.fieldDur;if(on)for(const e of kNear(f,BM_CFG.fieldR))e.kSlow=G.time+.25;if((f.tick-=dt)<=0&&on){f.tick=.7;for(const e of kNear(f,BM_CFG.fieldR))bmHit(e,BM_CFG.dmg.field,0,{x:f.x,z:f.z,ult:true})}}
   if(BM.fields.length)BM.fields=BM.fields.filter(f=>f.t<BM_CFG.fieldDur);
@@ -98,13 +99,13 @@ function bramTick(dt,raw,t){
     if(!c.up&&c.t>=U.crouch){c.up=true;bmSlamFx(P.x,P.z,false);sfx('bmUltLeap')}if(!c.hit&&c.t>=U.slam)bmFall(c);if(c.t>=U.total)kitCineOff(BM)}}
 function bramPoseMe(dt,raw,t,moving){
   if(VIC.on||!P.alive||P.roll>0)return;const c=BM.cine,a=BM.act,p=hero.parts;p.shield.scale.setScalar(1);
-  const s=c?{k:'ult',t:c.t}:a?{k:a.k,t:a.t,n:a.n}:{k:'idle',moving};s.clock=t;if(a||c){spineZero()}bramPose(hero,s);if(c)hero.g.rotation.y=c.face;kitBlend(c?'ult':a?a.k+(a.n??''):'idle'+moving,[p.maul,p.shield],raw)}
+  const s=c?{k:'ult',t:c.t}:a?{k:a.k,t:a.t,n:a.n,w:a.w}:{k:'idle',moving};s.clock=t;if(a||c){spineZero()}bramPose(hero,s);if(c)hero.g.rotation.y=c.face;kitBlend(c?'ult':a?a.k+(a.n??''):'idle'+moving,[p.maul,p.shield],raw)}
 const spineZero=()=>{const p=hero.parts;p.spine.rotation.set(0,0,0);p.neck.rotation.set(0,0,0);p.hips.rotation.set(0,0,0)};
 function bramShot(c){const U=BM_ULT,t=c.t,y=hero.parts.air.position.y;
   if(t<U.crouch){const k=clamp(t/U.crouch);return{x:P.x,z:P.z,a:c.sa??=kSide(c.face),d:9.6-2*k,h:1.1,y:1.5,fov:28,k:14}}
   if(t<U.slam)return{x:P.x,z:P.z,a:c.sb??=kSide(c.face,c.b.x,c.b.z,15),d:15,h:.9+y*.12,y:2.2+y*.95,fov:38,k:15}; /* from below: him against the sky, the mountain over him */
   const k=clamp((t-U.slam)/(U.total-U.slam));return{x:P.x,z:P.z,a:.12*(1-k),d:15+2.5*k,h:9.5+2.6*k,y:.9,fov:34,k:17}}
 KIT.bram={S:BM,active:bmActive,cast:bramCast,tick:bramTick,pose:bramPoseMe,cam:(LK,dt)=>kitCam(BM,LK,dt,bramShot),basic:bmBasic,cd:()=>BM_CFG.autoCD,range:()=>BM_CFG.range,take:bmTake,
-  slow:()=>BM.cine&&BM.cine.t<BM_ULT.slam&&!rkMotion.matches?.3:1,speed:()=>BM_CFG.speed*(bmWalled(BM.act)?.62:1),el:'gem',slots:['charge','bulwark'],
+  slow:()=>BM.cine&&BM.cine.t<BM_ULT.slam&&!rkMotion.matches?.3:1,speed:()=>BM_CFG.speed*(bmWalled(BM.act)&&!BM.act.w?.62:1),el:'gem',slots:['charge','bulwark'],
   ult:{i:BRAM_ULT_I,name:'Mountainfall',title:'mountainfall: leap and bring the mountain down. stuns, slows and shields you'},
   reset(){if(BM.cine)kitCineOff(BM);if(BM.rig){BM.rig.visible=false}if(hero.parts.shield)hero.parts.shield.scale.setScalar(1);Object.assign(BM,{act:null,dash:null,camOut:null,grit:0,gritT:0,stored:0,swings:0,fields:[],dome:null})}};

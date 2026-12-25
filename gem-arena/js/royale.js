@@ -169,14 +169,14 @@ function brEnd(won){
   BR.over=true;BR.won=won;BR.endT=0;
   const earned=BR.auto||BR.usedAuto?0:Math.round((won?4*BR.total:Math.max(0,BR.total-BR.place)*1.5)*(SQ.on?SQ.size:1)+BR.kills*4);
   if(!MP.on&&!BR.usedAuto){brSave.games++;brSave.kills+=BR.kills;if(won)brSave.wins++;{const h=(brSave.hero||={})[G.cls]||={g:0,w:0,k:0};h.g++;h.k+=BR.kills;if(won)h.w++}brSave.best=brSave.best?Math.min(brSave.best,BR.place):BR.place;brStore()}
-  const gain=earned?grant(SV.s,earned,'royale',G.runId,Date.now()):0;persist();renderWallet();const run=G.runId;
+  const gain=earned?grant(SV.s,earned,'royale',G.runId,Date.now()):0;const climb=climbEnd(won);persist();renderWallet();const run=G.runId;
   setTimeout(()=>{if(!BR.on||G.runId!==run)return;const h=BR_HERO[G.cls];
     const nth=['1st','2nd','3rd'][BR.place-1]||BR.place+'th',why=won?SQ.on?'your team is the last one standing':`${h.name} takes the crown`:SQ.on?'your whole team fell':BR.lastBy?`beaten by ${BR.lastBy.isPest?'a monster':BR.lastBy.isGuardian?'a guardian':BR.lastBy.name}`:'the zone took you';
     $('over').classList.toggle('won',won);
     $('over').querySelector('h2').innerHTML=`<span class="brCrest"><i></i><span>${nth} of ${BR.total}${SQ.on?' teams':''}</span><i></i></span>`+(won?'<b>victory</b>':'<b>defeat</b>');
     /* one big line (the headline above), one line that says why, one small line of numbers */
     $('overT').innerHTML=`<p class="brSub">${why}</p><p class="brMeta">${BR.kills} ${BR.kills===1?'kill':'kills'} · ${fmt(G.time)}${gain?` · <span class="osh">${shardsHTML(gain)} shards</span>`:''}</p>`;
-    if(MP.on)duoResults(won,gain);finClear();$('over').style.display='grid'},won?2900:2100)}
+    if(MP.on)duoResults(won,gain);climbShow(climb);finClear();$('over').style.display='grid'},won?2900:2100)}
 
 /* auto: the rivals' brain drives your hero */
 function royaleAuto(dt){
@@ -190,7 +190,7 @@ function royaleAuto(dt){
     else if(G.cls==='vex'){const again=vexAgain(P,'quills');if(again==='recall')castActive('quills');else if(d<8&&!(P.acd.stoop>0)&&(vexPrey(P,f)||P.acd.quills>0))castActive('stoop');else if(!again&&d<8&&!(P.acd.quills>0))castActive('quills')}
     else if(G.cls==='lumi'){const L=KIT.lumi.S.lamp,at=L?Math.hypot(f.x-L.x,f.z-L.z):99;if(L&&L.up&&at<3.3&&(lumiWrapped(P,f)||P.acd.cocoon>1))castActive('lantern');else if(d<8&&!(P.acd.cocoon>0)&&(at<3.3||P.acd.lantern>0))castActive('cocoon');else if(!L&&d<8&&!(P.acd.lantern>0))castActive('lantern')}
     else if(G.cls==='kiln'){if(d>3.2&&d<9.5&&!(P.acd.hook>0))castActive('hook');else if(d<3&&!(P.acd.toss>0))castActive('toss')}
-    else if(G.cls==='iris'){if(d<4.4&&!(P.acd.kickshot>0))castActive('kickshot');else if(d<12&&!(P.acd.salvo>0))castActive('salvo')}
+    else if(G.cls==='iris'){if(d<4.4&&!(P.acd.kickshot>0))castActive('kickshot');else if(d<(skv(P,'iris')?6:12)&&!(P.acd.salvo>0))castActive('salvo')}
     else if(G.cls==='bram'){if(!(P.acd.charge>0)&&d>2.6&&d<8)bramCast('charge');else if(!(P.acd.bulwark>0)&&d<4.5&&G.time-(u.hitT||-9)<1)bramCast('bulwark')}
     else if(G.cls==='sable'){if(!(P.acd.veil>0)&&d>3.5&&d<12)sableCast('veil');else if(!(P.acd.shadowstep>0)&&d<8.2)sableCast('shadowstep')}
     else for(const k of P.slots)if(!(P.acd[k]>0)&&d<(far?12:3.6)){castActive(k);break}
@@ -248,7 +248,7 @@ function royaleSet(on){ // off: put the arena back exactly as the menus and the 
   const l=$('stats').querySelectorAll('small');l[0].textContent='wave';l[2].textContent='time';$('stats').classList.remove('brHot');$('over').classList.remove('won');$('over').querySelector('h2').innerHTML='<b>defeat</b>'}
 /* become this hero: outfit, weapon, skills, full health. Shared with the training room (js/practice.js) */
 function brEquip(cls){
-  const cfg=BR_HERO[cls];G.cls=cls;TEAM.active=cls;teamKael(false);wrenMode(cls==='bow');veyaReset();rookReset();kitReset();for(const k in U)U[k]=0;
+  const cfg=BR_HERO[cls];G.cls=cls;TEAM.active=cls;varEquip(cls);teamKael(false);wrenMode(cls==='bow');veyaReset();rookReset();kitReset();for(const k in U)U[k]=0;
   if(cls==='bow')wrenInit();else setWeapon('sword');
   if(cls==='sword'){teamKael(true);P.slots=KAEL_SKILLS.slice()/* teamKael only fills these the first time in a run */}
   if(cls==='support'){setKnight(false);setScout(false);sword.visible=backSword.visible=false;P.slots=['flag','aegis'];applyEl('gem')}

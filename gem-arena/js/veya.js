@@ -400,10 +400,10 @@ function vyBasic(e){
   sfx('vyCast');
 }
 
-function vySpawnBloom(x,z,r,dur,ult=false){
+function vySpawnBloom(x,z,r,dur,ult=false,spore=false){
   const cx=clamp(x,-ARENA+1.4,ARENA-1.4),cz=clamp(z,-ARENA+1.4,ARENA-1.4);
   const b=vyBloomGroup(cx,cz,r,ult);
-  VY.blooms.push({...b,x:cx,z:cz,r,t:0,dur,tick:0,ult,rooted:new Set()});
+  VY.blooms.push({...b,x:cx,z:cz,r,t:0,dur,tick:0,ult,spore,rooted:new Set()});if(spore){b.d.material.color.set(0xc9dd5a);b.rm.material.color.set(0xe6f58a)}
   if(ult)vyPillarBurst(cx,cz,r);
   else ringFx(cx,cz,0x92fba5,.25,r,.48,.85);
 }
@@ -417,7 +417,7 @@ function veyaCast(k){
     const px=t?t.x:P.x+Math.sin(face)*5.2,pz=t?t.z:P.z+Math.cos(face)*5.2;
     const cd=ACD.briar()*CDM();P.acd.briar=cd;P.acdMax=P.acdMax||{};P.acdMax.briar=cd;
     VY.pose=.44;
-    vySpawnBloom(px,pz,3.0,4.2,false);
+    if(skv(P,'veya'))vySpawnBloom(px,pz,4.3,6.2,false,true);else vySpawnBloom(px,pz,3.0,4.2,false);
     sfx('vyBriar');
     return;
   }
@@ -570,14 +570,14 @@ function veyaTick(dt,raw,t){
       b.tick+=b.ult?.72:.75;
       ringFx(b.x,b.z,b.ult?0xff7ac0:0x92fba5,.3,b.r,.52,.72);
       for(const e of vyNear(b,b.r)){
-        if(!b.rooted.has(e)&&b.t<.85){
+        if(!b.spore&&!b.rooted.has(e)&&b.t<.85){
           b.rooted.add(e);
           if(!(G.mode==='royale'&&brInvul(e))){e.root=Math.max(e.root||0,VY_CFG.hold*(b.ult?1.23:1));popNum(e.x,3.0,e.z,'rooted','say')}
         }
         vyVenom(e,1,b.ult);
         if(G.time-(e.vyBloomT||-9)>.55){
           e.vyBloomT=G.time;
-          hitEnemy(e,b.ult?5.3:4,{x:b.x,z:b.z,kb:0,el:'nature',kind:'skill',ult:b.ult,acc:1});
+          hitEnemy(e,b.ult?5.3:b.spore?3:4,{x:b.x,z:b.z,kb:0,el:'nature',kind:'skill',ult:b.ult,acc:1});
         }
       }
     }

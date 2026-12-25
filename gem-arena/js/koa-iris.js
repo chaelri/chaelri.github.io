@@ -133,7 +133,7 @@ function kiAdvance(u,a,cls,dt=0){
     const q=clamp((t-.16)/.29),v=easeOut(q);
     u.x=h2Mix(a.from.x,a.to.x,v);u.z=h2Mix(a.from.z,a.to.z,v);if(G.mode==='royale')royaleCollide(u,.55);a.arrived=q>=1
   }
-  if(!a.fired&&t>=a.at){a.fired=true;kiFire(u,a,cls)}
+  if(!a.fired&&t>=a.at){a.fired=true;if(a.k==='salvo'&&skv(u,'iris')){a.second=true;vrScatter(u,a)}else kiFire(u,a,cls)}
   if(a.k==='salvo'&&!a.second&&t>=.4){a.second=true;kiFire(u,a,cls)}
 }
 /* her ultimate: the face behind the lenses, then square on to the whole beam */

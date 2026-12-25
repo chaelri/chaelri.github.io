@@ -26,7 +26,9 @@ export function defaults(now = 0) {
     up: {},
     /* the shop: what you unlocked (id: 1), and what you have on. Looks are per hero. Nothing in here makes anybody stronger */
     own: {},
-    eq: { look: {}, trail: '', ko: '' },
+    eq: { look: {}, trail: '', ko: '', var: {} },
+    /* the climb (js/climb.js): place at the academy, points per hero, the title you wear */
+    rank: { n: 999, best: 999, got: {} }, mas: {}, title: '',
     story: { done: {}, seen: {}, cur: '1-1' },
     surv: { best: { wave: 0, kills: 0 }, runs: 0 },
     gacha: { std: { n: 0, r: 0 }, pulls: 0 },
@@ -66,6 +68,8 @@ export function repair(s, now = 0) {
     if (!isObj(d)) { delete s.story.done[id]; continue; }
     for (const k of ['m', 'stars', 'n', 't', 'k']) d[k] = int0(d[k]);
   }
+  for (const k of ['n', 'best']) s.rank[k] = Math.min(999, Math.max(1, int0(s.rank[k])));
+  for (const c of Object.keys(s.mas)) { const m = s.mas[c]; if (!isObj(m)) { delete s.mas[c]; continue; } m.p = int0(m.p); m.l = Math.min(10, Math.max(1, int0(m.l))); }
   if (typeof s.story.cur !== 'string') s.story.cur = '1-1';
   s.runId = Number(s.runId) || 0;
   return s;

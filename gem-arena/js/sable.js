@@ -84,7 +84,7 @@ function sbSpot(t,from=P){ // behind them if there is room, else beside them, el
 function sableCast(k){
   if(!sbActive()||kitHeld()||SB.cine)return;if(SB.act&&SB.act.k!=='fang')return;
   if(k==='shadowstep'){if(P.acd.shadowstep>0)return;const t=kTarget(SB_CFG.reach),a={x:P.x,z:P.z},b=t?sbSpot(t):kitWallEnd(P.x,P.z,P.face,6);kitCD(k,ACD.shadowstep()*CDM());P.atkT=-1;
-    sbPuff(a.x,a.z);sbLine(a,b);P.x=b.x;P.z=b.z;P.vx=P.vz=P.kx=P.kz=0;if(t){P.face=Math.atan2(t.x-b.x,t.z-b.z);sbStepMark(t,.48)}P.inv=Math.max(P.inv,.2);SB.act={k:'step',t:0,len:.5,at:.2,f:t,hit:false,hide:.1};sbPuff(b.x,b.z,6,.8);sfx('sbStep');return}
+    sbPuff(a.x,a.z);sbLine(a,b);P.x=b.x;P.z=b.z;P.vx=P.vz=P.kx=P.kz=0;if(t){P.face=Math.atan2(t.x-b.x,t.z-b.z);sbStepMark(t,.48)}P.inv=Math.max(P.inv,.2);SB.act={k:'step',t:0,len:.5,at:.2,f:t,hit:false,hide:.1,from:t&&skv(P,'sable')?a:null};sbPuff(b.x,b.z,6,.8);sfx('sbStep');return}
   if(k==='veil'){if(P.acd.veil>0)return;kitCD(k,ACD.veil()*CDM());P.atkT=-1;SB.act={k:'veil',t:0,len:.32};SB.veil=SB_CFG.veil;if(G.mode==='royale'&&BR.me)BR.me.openT=0;sbPuff(P.x,P.z,12,1.1);ringFx(P.x,P.z,0x9a6bff,.4,2.4,.36,.85);sfx('sbVeil');return}
   if(k==='ult'){if(!(P.charge>=1))return;KRAW=true;P.charge=0;P.atkT=-1;SB.act=null;SB.veil=0;sbGhost(false);
     const t=kTarget(SB_CFG.moonReach+1),face=t?Math.atan2(t.x-P.x,t.z-P.z):P.face,d=t?Math.min(SB_CFG.moonReach,Math.hypot(t.x-P.x,t.z-P.z)):3.6,b=kitWallEnd(P.x,P.z,face,d);P.face=face;
@@ -104,7 +104,8 @@ function sableTick(dt,raw,t){
   const a=SB.act;if(a){if(P.roll>0||!P.alive)SB.act=null;else{a.t+=dt;
     if(a.k==='fang'&&!a.hit){if(a.f&&!a.f.isRock&&rkLive(a.f))P.face=angLerp(P.face,Math.atan2(a.f.x-P.x,a.f.z-P.z),1-Math.exp(-16*dt));if(a.t>=a.at){a.hit=true;sbFang(a)}}
     if(a.k==='step'&&!a.hit){if(a.f&&rkLive(a.f))P.face=Math.atan2(a.f.x-P.x,a.f.z-P.z);if(a.t>=a.at){a.hit=true;const amb=sbOpen();sbFangFx(P.x,P.z,P.face,0,true);sbFangFx(P.x,P.z,P.face,1,true);const e=a.f&&rkLive(a.f)&&Math.hypot(a.f.x-P.x,a.f.z-P.z)<3.4+(a.f.T?a.f.T.r:0)?a.f:kNear(P,2.6)[0];
-      if(e){const low=e.hp<(e.max||e.hp)*SB_CFG.low;sbHit(e,SB_CFG.dmg.step*(low?SB_CFG.lowMul:1)*(amb?1.35:1),3);if(rkLive(e)&&!(G.mode==='royale'&&brInvul(e)))e.stun=Math.max(e.stun||0,SB_CFG.daze);sfx('sbStab');shake=Math.max(shake,.24);hs(.06);if(!(e.hp>0)&&!e.net||e.state==='dead'){P.acd.shadowstep=Math.min(P.acd.shadowstep,.8);popNum(P.x,3,P.z,'again!','say','#ff6a86')}}}}
+      if(e){const low=e.hp<(e.max||e.hp)*SB_CFG.low;sbHit(e,SB_CFG.dmg.step*(low?SB_CFG.lowMul:1)*(amb?1.35:1),3);if(rkLive(e)&&!(G.mode==='royale'&&brInvul(e)))e.stun=Math.max(e.stun||0,skv(P,'sable')?0:SB_CFG.daze);sfx('sbStab');shake=Math.max(shake,.24);hs(.06);if(!(e.hp>0)&&!e.net||e.state==='dead'){P.acd.shadowstep=Math.min(P.acd.shadowstep,.8);popNum(P.x,3,P.z,'again!','say','#ff6a86')}}}}
+    if(a.from&&a.hit&&!a.back&&a.t>=.33)vrSnap(a);
     if(a.t>=a.len)SB.act=null}}
   sbStepOutline(!!(SB.act&&SB.act.k==='step'&&SB.act.f&&P.alive&&!(P.roll>0)));
   const c=SB.cine;if(c){if(!P.alive){kitCineOff(SB);hero.g.visible=true;return}c.t+=raw;sableUlt(c,raw)}

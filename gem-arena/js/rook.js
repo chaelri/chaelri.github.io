@@ -456,7 +456,7 @@ function rookCast(k){
     const t=rkTarget(10),face=t?Math.atan2(t.x-P.x,t.z-P.z):P.face;
     P.face=face;
     const dx=Math.sin(face),dz=Math.cos(face);
-    const dist=t?Math.min(8.8,Math.hypot(t.x-P.x,t.z-P.z)+2.8):7.2;
+    const two=skv(P,'rook'),dist=(t?Math.min(8.8,Math.hypot(t.x-P.x,t.z-P.z)+2.8):7.2)*(two?.8:1);
     let ex=P.x,ez=P.z;
     const steps=16;
     for(let s=1;s<=steps;s++){
@@ -464,9 +464,9 @@ function rookCast(k){
       if(G.mode==='royale'&&royalePointInWall(nx,nz,.55))break;
       ex=nx;ez=nz;
     }
-    const cd=ACD.railrush()*CDM();P.acd.railrush=cd;P.acdMax=P.acdMax||{};P.acdMax.railrush=cd;
-    RK.dash={a:{x:P.x,z:P.z},b:{x:ex,z:ez},t:0,dur:.24,hit:new Set(),ghostT:0};
-    P.inv=Math.max(P.inv,.38);RK.pose=.38;
+    if(two&&!(RK.two>0))RK.two=2.2;else{RK.two=0;kitCD('railrush',ACD.railrush()*CDM())}
+    RK.dash={a:{x:P.x,z:P.z},b:{x:ex,z:ez},t:0,dur:.24,hit:new Set(),ghostT:0,k:two?.74:1};
+    P.inv=Math.max(P.inv,two?.28:.38);RK.pose=.38;
     sfx('rkRail');
     return;
   }
@@ -520,7 +520,7 @@ function rkDeploy(c){
 
 function rookReset(){
   if(RK.cine)rkEndCine();
-  RK.camOut=null;RK.dash=null;RK.pose=0;RK.static=0;RK.staticT=0;
+  RK.camOut=null;RK.dash=null;RK.two=0;RK.pose=0;RK.static=0;RK.staticT=0;
   for(const f of RK.fx)rkDispose(f.g);RK.fx=[];
   for(const w of RK.wires)rkDispose(w.g);RK.wires=[];
   for(const c of RK.cages)rkDispose(c.g);RK.cages=[];
@@ -533,6 +533,7 @@ function rookTick(dt,raw,t){
   RK.pose=Math.max(0,RK.pose-raw);
   if(RK.static>0){RK.staticT-=dt;if(RK.staticT<=0)RK.static=0}
 
+  if(RK.two>0&&!RK.dash&&(RK.two-=dt)<=0){RK.two=0;kitCD('railrush',ACD.railrush()*CDM())}
   /* tick Rail Rush dash (with SHORT CIRCUIT combo payoff on Conductive foes!) */
   if(RK.dash){
     const d=RK.dash;d.t+=dt;const u=clamp(d.t/d.dur);
@@ -542,7 +543,7 @@ function rookTick(dt,raw,t){
     for(const e of rkNear(P,1.5)){
       if(d.hit.has(e))continue;d.hit.add(e);
       const combo=rkIsCond(e);
-      const dmg=combo?41:19; /* Tripwire -> Rail Rush = SHORT CIRCUIT x2.1+! */
+      const dmg=(combo?41:19)*(d.k||1); /* Tripwire -> Rail Rush = SHORT CIRCUIT x2.1+! */
       hitEnemy(e,dmg,{x:d.a.x,z:d.a.z,kb:combo?6:3,el:'water',kind:'skill'});
       rkZap(P,e,combo);
       if(combo){
@@ -554,13 +555,13 @@ function rookTick(dt,raw,t){
         hs(.07);shake=Math.max(shake,.36);sfx('rkShort');
         rkGainStatic(2);
       }else{
-        rkMarkCond(e);
+        if(!(d.k<1))rkMarkCond(e);
         rkShock(e,.72,false);
         rkGainStatic(1);
       }
     }
     if(u>=1){
-      rkSpawnWire(d.a,{x:P.x,z:P.z},2.4);
+      if(!(RK.two>0))rkSpawnWire(d.a,{x:P.x,z:P.z},2.4); /* double rail: only the second one stays live */
       RK.dash=null;
     }
   }

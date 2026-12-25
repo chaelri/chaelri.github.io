@@ -506,14 +506,15 @@ body.titling #wvB,body.titling #wvL{display:none}
 #lobby button:focus-visible{outline:3px solid #FFF8EC;outline-offset:2px}
 .lbB{display:flex;align-items:center;justify-content:center;gap:8px;height:var(--h);padding:0 16px;border-radius:999px;background:var(--glass);color:#FFF8EC;font:600 15px/1 Fredoka,sans-serif;white-space:nowrap;transition:background .12s}
 .lbB:hover{background:rgba(28,19,36,.92)}.lbB svg{width:20px;height:20px;flex:none}.lbB.ic{width:var(--h);padding:0}
-#lbMe{top:var(--t);left:var(--l);display:flex;align-items:center;gap:8px;height:48px;padding:0 24px 0 4px;border-radius:999px;background:var(--glass)}
-#lbMe .brg{width:40px;height:40px}#lbMe p{display:flex;flex-direction:column;gap:4px}#lbMe b{font:600 15px/1 Fredoka,sans-serif}#lbStat{font:500 12px/1 Fredoka,sans-serif;white-space:nowrap}
+#lobby #lbMe{position:absolute;top:var(--t);left:var(--l);display:flex;align-items:center;gap:8px;height:56px;padding:0 24px 0 8px;border-radius:999px;background:var(--glass);color:#FFF8EC;text-align:left;transition:background .12s}#lobby #lbMe:hover{background:rgba(28,19,36,.92)}
+#lbMe .brg{width:40px;height:40px}#lbMe .n,#lbMe .k{display:flex;flex-direction:column;gap:4px;font:500 12px/1 Fredoka,sans-serif;white-space:nowrap}#lbMe .n b{font:600 15px/1 Fredoka,sans-serif}#lbMe .k{margin-left:16px;gap:0;align-items:flex-end}#lbMe .k b{font:700 24px/1 Fredoka,sans-serif;color:#f5c76b;font-variant-numeric:tabular-nums}
 #lbTop{top:var(--t);right:var(--r);display:flex;align-items:center;gap:8px}
 #lbTop #wal{position:static;z-index:auto;height:var(--h);background:var(--glass);color:#FFF8EC;box-shadow:none}
 #lbBack{position:absolute;top:var(--t);left:var(--l)}
 #lbHero{left:var(--l);bottom:var(--b);display:flex;flex-direction:column;align-items:flex-start;gap:8px;text-shadow:0 2px 12px rgba(20,12,30,.8)}
 #lbHero .r{display:flex;align-items:center;gap:8px;font:600 15px/1 Fredoka,sans-serif;color:#f5c76b}#lbGem{width:24px;height:24px}#lbGem .rgem{display:block;width:100%;height:100%}#lbGem .rgem path{stroke:none}#lbGem .rgem .cut{fill:none;stroke:#1c1315;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
-#lbWho{margin:0;font:italic 400 61px/.9 'Editors Note',serif;color:#FFF8EC}#lbPick{margin-top:8px}
+#lbWho{margin:0;font:italic 400 61px/.9 'Editors Note',serif;color:#FFF8EC}#lbHero .hb{display:flex;gap:8px;margin-top:8px}
+#lbMasB{padding-left:8px}#lbMasB i{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;font-style:normal;background:radial-gradient(circle,#1c1324 62%,transparent 64%),conic-gradient(#f5c76b calc(var(--v,0)*360deg),rgba(255,248,236,.24) 0)}#lbMasB b{font:700 12px/1 Fredoka,sans-serif;color:#f5c76b}
 #lbGo{right:var(--r);bottom:var(--b);display:flex;flex-direction:column;align-items:stretch;gap:8px;width:296px}
 #lbSay{font:500 15px/1.2 Fredoka,sans-serif;text-align:center;text-shadow:0 1px 8px rgba(20,12,30,.9)}
 #lobby .seg{display:flex;height:var(--h);padding:4px;box-sizing:border-box;border-radius:999px;background:var(--glass)}
@@ -530,10 +531,10 @@ body.titling #wvB,body.titling #wvL{display:none}
 #qF .brg{width:100%;height:100%}#qF .in{animation:qIn .28s cubic-bezier(.2,.9,.3,1.4)}#qF .us .brg{box-shadow:0 0 0 3px #f5c76b}@keyframes qIn{from{scale:.4;opacity:0}}
 #lbQ .lbB{background:rgba(255,248,236,.14)}#lbQ [hidden]{display:none}
 /* which parts are up */
-#lobby:not([data-view=home]) #lbGo,#lobby:not([data-view=queue]) #lbQ,#lobby:not([data-view=shop]) :is(#lbStore,#lbBack),#lobby[data-view=shop] :is(#lbMe,#lbHero,#lbShop,#lbSet,#lbMates),#lobby[data-view=queue] :is(#lbTop,#lbMates){display:none}#lobby[data-view=queue] #lbPick{visibility:hidden}
+#lobby:not([data-view=home]) #lbGo,#lobby:not([data-view=queue]) #lbQ,#lobby:not([data-view=shop]) #lbStore,#lobby:not([data-view=climb]) #lbClimb,#lobby:not([data-view=mastery]) #lbMas,#lobby:is([data-view=home],[data-view=queue]) #lbBack,#lobby:not([data-view=home],[data-view=queue]) :is(#lbMe,#lbHero,#lbShop,#lbSet,#lbMates),#lobby[data-view=queue] :is(#lbTop,#lbMates){display:none}#lobby[data-view=queue] .hb{visibility:hidden}
 body[data-scr=lobby] #snd{display:none}
 /* shop */
-#lbStore{right:var(--r);top:calc(var(--t) + 56px);bottom:var(--b);width:min(520px,56cqw);display:flex;flex-direction:column;gap:16px;justify-content:center}
+#lbStore,.lbPan{right:var(--r);top:calc(var(--t) + 56px);bottom:var(--b);width:min(520px,56cqw);display:flex;flex-direction:column;gap:16px;justify-content:center}
 #stGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 #stGrid button{display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 4px;border-radius:21px;corner-shape:squircle;background:var(--glass);color:#FFF8EC;transition:background .12s}
 #stGrid button:hover{background:rgba(28,19,36,.92)}#stGrid button.on{background:#f5c76b;color:#1C1315}
@@ -546,6 +547,29 @@ body[data-scr=lobby] #snd{display:none}
 #stBuy p{display:flex;flex-direction:column;gap:4px;min-width:0}#stN{font:600 15px/1 Fredoka,sans-serif}#stD{font:500 12px/1.2 Fredoka,sans-serif}
 #lobby #stGo{display:flex;align-items:center;gap:8px;height:48px;padding:0 24px;border-radius:999px;background:#B3123A;color:#FFF8EC;font:700 15px/1 Fredoka,sans-serif;white-space:nowrap}
 #lobby #stGo:disabled{background:rgba(255,248,236,.14);cursor:default}
+/* the climb and hero mastery (js/climb.js) */
+.lbPan [hidden]{display:none!important}.clTop{display:flex;align-items:center;gap:24px;padding:16px 24px;border-radius:34px;corner-shape:squircle;background:var(--glass)}
+.clTop>p{flex:none;font:500 15px/1 Fredoka,sans-serif}.clTop>p span{display:block;white-space:nowrap}.clTop>p b{display:block;margin-top:4px;font:700 38px/1 Fredoka,sans-serif;color:#f5c76b;font-variant-numeric:tabular-nums}
+.clNx{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}.clNx p{font:600 15px/1.2 Fredoka,sans-serif}#clRec{font:500 12px/1.2 Fredoka,sans-serif}
+.clB{height:8px;border-radius:999px;background:rgba(255,248,236,.2);overflow:hidden}.clB i{display:block;height:100%;border-radius:999px;background:#f5c76b}
+#clHome{display:flex;flex-direction:column;gap:16px}#clTrack{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#clTrack>div{display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 4px;border-radius:21px;corner-shape:squircle;background:var(--glass)}#clTrack b{font:700 24px/1 Fredoka,sans-serif;font-variant-numeric:tabular-nums}
+#clTrack span{display:flex;align-items:center;gap:4px;font:600 12px/16px Fredoka,sans-serif}#clTrack svg:not(.gem){width:16px;height:16px}#clTrack .got b,#clTrack .got span{color:#f5c76b}#clTrack .nx{background:#f5c76b;color:#1C1315}#clTrack>div:last-child{grid-column:span 2}
+.lbPan .clRule{font:500 12px/1.4 Fredoka,sans-serif;text-align:center;text-wrap:balance;text-shadow:0 1px 8px rgba(20,12,30,.9)}
+#clTitles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;min-height:0;overflow-y:auto;touch-action:pan-y;scrollbar-width:none}
+#clTitles>*{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:56px;padding:8px;box-sizing:border-box;border-radius:21px;corner-shape:squircle;background:var(--glass);color:#FFF8EC;text-align:center}#clTitles b{font:600 15px/1.1 Fredoka,sans-serif}#clTitles span{font:500 12px/1.1 Fredoka,sans-serif}
+#clTitles>div{color:#cdbfc0}#clTitles button:hover{background:rgba(28,19,36,.92)}#clTitles button.on{background:#f5c76b;color:#1C1315}
+#maVar{display:grid;grid-template-columns:1fr 1fr;gap:8px}#maVar button{display:flex;align-items:flex-start;gap:8px;padding:16px;border-radius:21px;corner-shape:squircle;background:var(--glass);color:#FFF8EC;text-align:left;transition:background .12s}
+#maVar button:not(:disabled,.on):hover{background:rgba(28,19,36,.92)}#maVar button.on{background:#f5c76b;color:#1C1315}#maVar button:disabled{cursor:default}
+#maVar button>svg{flex:none;width:32px;height:32px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#maVar button>span{display:flex;flex-direction:column;gap:4px;font:500 12px/1.35 Fredoka,sans-serif}#maVar b{font:600 15px/1.1 Fredoka,sans-serif}#maVar span>span{text-wrap:pretty}#maVar em{font-style:normal;font-weight:600}
+#maVar strong{display:flex;align-items:center;gap:4px;font:600 12px/1 Fredoka,sans-serif;color:#f5c76b}#maVar strong svg{width:14px;height:14px}
+#maTrack{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}#maTrack>*{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 4px;border-radius:21px;corner-shape:squircle;background:var(--glass);color:#FFF8EC;text-align:center}
+#maTrack b{font:600 12px/1.1 Fredoka,sans-serif;white-space:nowrap}#maTrack>*>span:last-child{font:500 12px/1 Fredoka,sans-serif}#maTrack .maI{display:grid;place-items:center;height:48px}#maTrack .maI svg:not(.gem){width:28px;height:28px}#lobby #maTrack .maI i.wg{width:28px;height:28px}
+#maTrack .got{color:#f5c76b}#maTrack button:hover:not(.on){background:rgba(28,19,36,.92)}#maTrack .on{background:#f5c76b;color:#1C1315}
+/* after a match */
+.clR{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:8px}.clR .clC{display:grid;grid-template-columns:auto auto;align-items:center;justify-content:space-between;gap:4px 16px;min-width:200px;box-sizing:border-box;padding:8px 24px;border-radius:21px;corner-shape:squircle;background:rgba(28,19,36,.72);color:#FFF8EC;font:500 15px/1.1 Fredoka,sans-serif;text-align:left}
+.clR .clC b{font:700 24px/1 Fredoka,sans-serif;color:#f5c76b;text-align:right;font-variant-numeric:tabular-nums}.clR em{font:600 12px/1 Fredoka,sans-serif;grid-column:2;text-align:right}.clR .clC:first-child em:only-of-type{grid-column:1/-1;text-align:left}.clR .clB{min-width:104px}
+.clR .clG{flex-basis:100%;margin:0;font:600 15px/1.3 Fredoka,sans-serif;color:#f5c76b;text-align:center;text-wrap:balance}
 /* settings */
 #lobby #lbSheet{inset:0;z-index:5;display:none;place-items:center;background:rgba(24,15,30,.6);cursor:default}#lobby #lbSheet.on{display:grid}
 #lbSheet .brC{width:min(488px,calc(100cqw - 32px));padding:24px;gap:16px}#shB{display:flex;flex-direction:column;gap:8px}
@@ -554,12 +578,13 @@ body[data-scr=lobby] #snd{display:none}
 @media (pointer:coarse){#lobby{--h:44px}#lbMates .lbB{height:44px}}
 @container stage (max-height:540px){
   #lobby{--t:calc(var(--sa-t,0px) + 12px);--b:calc(var(--sa-b,0px) + 16px)}#lbWho{font-size:48px}#lbGo,#lbQ{width:272px}#lobby #lbPlay{height:64px}
-  #lbStore{gap:8px;top:calc(var(--t) + 48px)}#stGrid button{gap:4px;padding:8px 4px}.sg{width:38px;height:38px}#lbSheet .brC{gap:8px;padding:16px 24px}
+  #lbStore,.lbPan{gap:8px;top:calc(var(--t) + 48px)}#clTrack{grid-template-columns:repeat(6,minmax(0,1fr))}#clTrack>div{padding:8px 4px}#clHome{gap:8px}#maTrack>*{padding:8px 4px;gap:4px}#maTrack .maI{height:38px}#maVar button{padding:8px 16px}.clTop{padding:8px 24px}.clTop>p{font-size:12px}.clTop>p b{font-size:24px}#stGrid button{gap:4px;padding:8px 4px}.sg{width:38px;height:38px}#lbSheet .brC{gap:8px;padding:16px 24px}
 }
+@container stage (min-width:900px) and (min-height:700px){#maVar button>span{font-size:15px}.lbPan .clRule{font-size:15px}#maVar strong{font-size:15px}}
 @container stage (orientation:portrait),(max-width:600px){
-  #lobby{--l:calc(var(--sa-l,0px) + 16px);--r:calc(var(--sa-r,0px) + 16px)}#lbShop span{display:none}#lbShop{width:var(--h);padding:0}#lbMe{top:calc(var(--t) + 56px)}
+  #lobby{--l:calc(var(--sa-l,0px) + 16px);--r:calc(var(--sa-r,0px) + 16px)}#lbShop span{display:none}#lbShop{width:var(--h);padding:0}#lobby #lbMe{top:calc(var(--t) + 56px)}
   #lbGo,#lbQ{left:var(--l);width:auto}#lbHero{bottom:calc(var(--b) + 192px)}
-  #lbStore{left:var(--l);width:auto;justify-content:flex-end}#lbTop #wal{padding:0 12px 0 8px}
+  #lbStore,.lbPan{left:var(--l);width:auto;justify-content:flex-end}#maVar{grid-template-columns:1fr}.lbPan{gap:8px}#maVar button{padding:8px 16px}#maTrack>*{padding:8px 4px;gap:4px}#maTrack .maI,#maTrack .sg{height:38px}#maTrack .sg{width:38px}.clTop{padding:8px 24px}#lbTop #wal{padding:0 12px 0 8px}
 }
 </style>
 <style>
@@ -780,7 +805,7 @@ body[data-scr=dlg] #snd{display:none} /* skip sits where the sound button is */
 <button class="cl" data-c="sword" data-role="close range" data-blurb="fast blade, burning ground."><i data-face="sword"></i><b>kael</b></button>
 <button class="cl" data-c="koa" data-role="close range" data-blurb="swims under you, then bites."><i data-face="koa"></i><b>koa</b></button>
 <button class="cl" data-c="sable" data-role="close range" data-blurb="strikes from behind, then gone."><i data-face="sable"></i><b>sable</b></button>
-<button class="cl" data-c="vex" data-role="close range" data-blurb="feathers out, dive through, feathers home."><i data-face="vex"></i><b>vex</b></button>
+<button class="cl" data-c="vex" data-role="close range" data-blurb="feathers out, dive through, feathers home."><i data-face="vex"></i><b>saker</b></button>
 <button class="cl" data-c="bow" data-role="long range" data-blurb="arrows, roots, one huge shot."><i data-face="bow"></i><b>wren</b></button>
 <button class="cl" data-c="iris" data-role="long range" data-blurb="every fourth shot pierces."><i data-face="iris"></i><b>iris</b></button>
 <button class="cl" data-c="veya" data-role="mid range" data-blurb="toxic blooms, venom bursts."><i data-face="veya"></i><b>veya</b></button>
@@ -799,7 +824,7 @@ body[data-scr=dlg] #snd{display:none} /* skip sits where the sound button is */
   </div>
 </div>
 <div id="lobby" class="overlay"></div>
-<button id="prT0" aria-controls="prBox" aria-expanded="false">controls</button><div id="prBox"><p>hero</p><div class="prH"><button data-prh="sword" aria-label="kael"><i data-face="sword"></i></button><button data-prh="bow" aria-label="wren"><i data-face="bow"></i></button><button data-prh="support" aria-label="sol"><i data-face="support"></i></button><button data-prh="veya" aria-label="veya"><i data-face="veya"></i></button><button data-prh="rook" aria-label="rook"><i data-face="rook"></i></button><button data-prh="bram" aria-label="bram"><i data-face="bram"></i></button><button data-prh="sable" aria-label="sable"><i data-face="sable"></i></button><button data-prh="koa" aria-label="koa"><i data-face="koa"></i></button><button data-prh="vex" aria-label="vex"><i data-face="vex"></i></button><button data-prh="lumi" aria-label="lumi"><i data-face="lumi"></i></button><button data-prh="kiln" aria-label="kiln"><i data-face="kiln"></i></button><button data-prh="iris" aria-label="iris"><i data-face="iris"></i></button></div><p>sparring partner</p><div class="prH"><button data-prs="sword" aria-label="kael"><i data-face="sword"></i></button><button data-prs="bow" aria-label="wren"><i data-face="bow"></i></button><button data-prs="support" aria-label="sol"><i data-face="support"></i></button><button data-prs="veya" aria-label="veya"><i data-face="veya"></i></button><button data-prs="rook" aria-label="rook"><i data-face="rook"></i></button><button data-prs="bram" aria-label="bram"><i data-face="bram"></i></button><button data-prs="sable" aria-label="sable"><i data-face="sable"></i></button><button data-prs="koa" aria-label="koa"><i data-face="koa"></i></button><button data-prs="iris" aria-label="iris"><i data-face="iris"></i></button></div><p>reset</p><div><button data-prdo="hp">health</button><button data-prdo="cd">cooldowns</button><button data-prdo="off">buffs off</button></div></div>
+<button id="prT0" aria-controls="prBox" aria-expanded="false">controls</button><div id="prBox"><p>hero</p><div class="prH"><button data-prh="sword" aria-label="kael"><i data-face="sword"></i></button><button data-prh="bow" aria-label="wren"><i data-face="bow"></i></button><button data-prh="support" aria-label="sol"><i data-face="support"></i></button><button data-prh="veya" aria-label="veya"><i data-face="veya"></i></button><button data-prh="rook" aria-label="rook"><i data-face="rook"></i></button><button data-prh="bram" aria-label="bram"><i data-face="bram"></i></button><button data-prh="sable" aria-label="sable"><i data-face="sable"></i></button><button data-prh="koa" aria-label="koa"><i data-face="koa"></i></button><button data-prh="vex" aria-label="saker"><i data-face="vex"></i></button><button data-prh="lumi" aria-label="lumi"><i data-face="lumi"></i></button><button data-prh="kiln" aria-label="kiln"><i data-face="kiln"></i></button><button data-prh="iris" aria-label="iris"><i data-face="iris"></i></button></div><p>sparring partner</p><div class="prH"><button data-prs="sword" aria-label="kael"><i data-face="sword"></i></button><button data-prs="bow" aria-label="wren"><i data-face="bow"></i></button><button data-prs="support" aria-label="sol"><i data-face="support"></i></button><button data-prs="veya" aria-label="veya"><i data-face="veya"></i></button><button data-prs="rook" aria-label="rook"><i data-face="rook"></i></button><button data-prs="bram" aria-label="bram"><i data-face="bram"></i></button><button data-prs="sable" aria-label="sable"><i data-face="sable"></i></button><button data-prs="koa" aria-label="koa"><i data-face="koa"></i></button><button data-prs="iris" aria-label="iris"><i data-face="iris"></i></button></div><p>reset</p><div><button data-prdo="hp">health</button><button data-prdo="cd">cooldowns</button><button data-prdo="off">buffs off</button></div></div>
 <div id="prR" role="dialog" aria-modal="true" aria-labelledby="prRh"><div class="brC"><div class="brHd"><h3 id="prRh">damage per second</h3><div class="brP"><button data-prw="5">5 s</button><button data-prw="10">10 s</button><button data-prw="20">20 s</button></div></div><table id="prTb"></table><div class="brE"><button id="prCopy">copy all</button><button id="prWipe">clear</button><button class="gb" id="prOk">done</button></div></div></div>
 <div id="duoWho" class="duoC" role="dialog" aria-modal="true" aria-labelledby="duoWhoH"><div class="brC"><h3 id="duoWhoH">who is playing on this phone?</h3><div class="duoN"><button data-me="charlie">charlie</button><button data-me="karla">karla</button></div></div></div>
 <div id="sqHud"></div><div id="duoMsg" aria-live="polite"></div><div id="duoWait" class="duoC" role="alertdialog" aria-labelledby="duoWaitT"><div><h2 id="duoWaitT"></h2><button class="gb" id="duoOut">leave match</button></div></div>
@@ -1204,7 +1229,7 @@ body.royale #overT .duoS b{font:600 38px/1 Fredoka,sans-serif;font-variant-numer
 <script type="module">
 import * as THREE from 'three';
 import { buildGemChibi, tickGems, gemGeo, gemMat, gemInstMat, GEM_LIGHT, DIM, PALS } from './gem-chibi.js?v=bloom11';
-import { loadSave, writeSave } from './meta/save.js?v=5';
+import { loadSave, writeSave } from './meta/save.js?v=6';
 import { survivalShards, storyReward, recordStage, grant, spend, unlocked } from './meta/economy.js?v=2';
 import { CHAPTER, STAGES, CAST, DLG as STORY_DLG } from './story/ch1.js?v=6';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -1216,13 +1241,14 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 Object.assign(window,{THREE,GEM_LIGHT,buildGemChibi,tickGems,gemGeo,gemMat,gemInstMat,DIM,PALS,loadSave,writeSave,survivalShards,storyReward,recordStage,grant,spend,unlocked,CHAPTER,STAGES,CAST,STORY_DLG,EffectComposer,RenderPass,UnrealBloomPass,OutputPass,BokehPass,mergeGeometries});
 </script>
 <script defer src="./js/core.js?v=20"></script>
-<script defer src="./js/net.js?v=9"></script>
+<script defer src="./js/net.js?v=10"></script>
+<script defer src="./js/variants.js?v=1"></script>
 <script defer src="./js/world.js?v=16"></script>
 <script defer src="./js/herolooks.js?v=3"></script>
-<script defer src="./js/heroes2.js?v=4"></script>
-<script defer src="./js/koa.js?v=1"></script>
-<script defer src="./js/kiln.js?v=2"></script>
-<script defer src="./js/vex-lumi.js?v=3"></script>
+<script defer src="./js/heroes2.js?v=5"></script>
+<script defer src="./js/koa.js?v=2"></script>
+<script defer src="./js/kiln.js?v=3"></script>
+<script defer src="./js/vex-lumi.js?v=4"></script>
 <script defer src="./js/koa-iris-look.js?v=4"></script>
 <script defer src="./js/warden.js?v=5"></script>
 <script defer src="./js/hero.js?v=18"></script>
@@ -1230,7 +1256,7 @@ Object.assign(window,{THREE,GEM_LIGHT,buildGemChibi,tickGems,gemGeo,gemMat,gemIn
 <script defer src="./js/forest-foes.js?v=2"></script>
 <script defer src="./js/map-foes.js?v=1"></script>
 <script defer src="./js/combat.js?v=40"></script>
-<script defer src="./js/moves.js?v=7"></script>
+<script defer src="./js/moves.js?v=8"></script>
 <script defer src="./js/skills.js?v=24"></script>
 <script defer src="./js/game.js?v=31"></script>
 <script defer src="./js/stadium.js?v=5"></script>
@@ -1251,7 +1277,7 @@ body.cut #dlg .dlA{display:none}
 body.nolv #lvB,body.nolv #lvT,body.nolv #xpT,body.nolv #xpBar{display:none!important} /* story: no level-ups, so no level or xp readouts */
 @media(max-width:600px){body.cut #dlg .dlC{padding:24px 32px;border-radius:38px}body.cut #dlN{font-size:24px}body.cut #dlT{font-size:16px}}</style>
 
-<script defer src="./js/update.js?v=58"></script>
+<script defer src="./js/update.js?v=59"></script>
 <script defer src="./js/royale-light.js?v=3"></script>
 <script defer src="./js/camera.js?v=24"></script>
 <script defer src="./js/xray.js?v=3"></script>
@@ -1261,15 +1287,15 @@ body.nolv #lvB,body.nolv #lvT,body.nolv #xpT,body.nolv #xpBar{display:none!impor
 <script defer src="./js/victory.js?v=13"></script>
 <script defer src="./js/bosslab.js?v=1"></script>
 <script defer src="./js/title.js?v=6"></script>
-<script defer src="./js/sol.js?v=10"></script>
-<script defer src="./js/veya.js?v=6"></script>
-<script defer src="./js/rook.js?v=6"></script>
-<script defer src="./js/kits.js?v=2"></script>
-<script defer src="./js/bram.js?v=1"></script>
-<script defer src="./js/sable.js?v=1"></script>
-<script defer src="./js/koa-iris.js?v=5"></script>
+<script defer src="./js/sol.js?v=11"></script>
+<script defer src="./js/veya.js?v=7"></script>
+<script defer src="./js/rook.js?v=7"></script>
+<script defer src="./js/kits.js?v=3"></script>
+<script defer src="./js/bram.js?v=2"></script>
+<script defer src="./js/sable.js?v=2"></script>
+<script defer src="./js/koa-iris.js?v=6"></script>
 <script defer src="./js/main.js?v=23"></script>
-<script defer src="./js/wren.js?v=12"></script>
+<script defer src="./js/wren.js?v=13"></script>
 <script defer src="./js/team.js?v=30"></script>
 <script defer src="./js/royale-map.js?v=14"></script>
 <script defer src="./js/royale-build.js?v=10"></script>
@@ -1281,9 +1307,9 @@ body.nolv #lvB,body.nolv #lvT,body.nolv #xpT,body.nolv #xpBar{display:none!impor
 <script defer src="./js/royale-sands.js?v=5"></script>
 <script defer src="./js/royale-fair.js?v=2"></script>
 <script defer src="./js/royale-fuse.js?v=3"></script>
-<script defer src="./js/royale-bots.js?v=37"></script>
-<script defer src="./js/royale-kits.js?v=14"></script>
-<script defer src="./js/royale-kits2.js?v=3"></script>
+<script defer src="./js/royale-bots.js?v=38"></script>
+<script defer src="./js/royale-kits.js?v=15"></script>
+<script defer src="./js/royale-kits2.js?v=4"></script>
 <script defer src="./js/royale-koa-iris.js?v=5"></script>
 <script defer src="./js/royale-loot.js?v=7"></script>
 <script defer src="./js/royale-duel.js?v=6"></script>
@@ -1291,12 +1317,14 @@ body.nolv #lvB,body.nolv #lvT,body.nolv #xpT,body.nolv #xpBar{display:none!impor
 <script defer src="./js/royale-anim.js?v=13"></script>
 <script defer src="./js/royale-power.js?v=7"></script>
 <script defer src="./js/royale-icons.js?v=1"></script>
-<script defer src="./js/royale.js?v=55"></script>
+<script defer src="./js/royale.js?v=56"></script>
 <script defer src="./js/royale-intro.js?v=2"></script>
-<script defer src="./js/duo.js?v=14"></script>
+<script defer src="./js/duo.js?v=15"></script>
 <script defer src="./js/squad.js?v=4"></script>
 <script defer src="./js/practice.js?v=5"></script>
-<script defer src="./js/lobby.js?v=1"></script>
+<script defer src="./js/lobby.js?v=2"></script>
+<script defer src="./js/climb.js?v=1"></script>
+<script defer src="./js/poses.js?v=1"></script>
 <script defer src="./js/royale-warm.js?v=2"></script>
 <script defer src="./js/cards.js?v=1"></script>
 <script defer src="./js/app.js?v=20"></script>

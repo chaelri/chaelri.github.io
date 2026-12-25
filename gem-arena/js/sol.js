@@ -21,7 +21,7 @@ solPlusShape.moveTo(-.09,-.30);solPlusShape.lineTo(.09,-.30);solPlusShape.lineTo
 solPlusShape.lineTo(.30,.09);solPlusShape.lineTo(.09,.09);solPlusShape.lineTo(.09,.30);solPlusShape.lineTo(-.09,.30);
 solPlusShape.lineTo(-.09,.09);solPlusShape.lineTo(-.30,.09);solPlusShape.lineTo(-.30,-.09);solPlusShape.lineTo(-.09,-.09);solPlusShape.closePath();
 const solPlusGeo=new THREE.ShapeGeometry(solPlusShape);
-const solOutline=new THREE.Color(0x0a0a12),solRed=new THREE.Color(0xff304d);
+const solOutline=new THREE.Color(0x0a0a12),solRed=new THREE.Color(0xff304d),solGreen=new THREE.Color(0x4fd97a);
 
 function solTintOutline(group,color){
   let material;
@@ -326,8 +326,8 @@ function solPose(dt,raw,t,moving){
     SOL.action=null;
   }
 }
-function solHaste(){return SOL.rally>0?SOL_RALLY.haste:1}
-function solDamage(){return SOL.rally>0?SOL_RALLY.damage:1}
+function solHaste(){return SOL.rally>0&&!skv(P,'support')?SOL_RALLY.haste:1}
+function solDamage(){return SOL.rally>0&&!skv(P,'support')?SOL_RALLY.damage:1}
 function solSlow(){return SOL.action?.kind==='ult'&&!solMotion.matches?.34:1}
 function solReset(){
   solRibbonClear();solVortexClear();SOL.hum=0;
@@ -344,7 +344,7 @@ function solTick(dt,raw){
   P.acd.aegis=SOL.aegisCD;P.acd.flag=SOL.rally;
   if(SOL.rally>0){
     SOL.rally=Math.max(0,SOL.rally-raw);SOL.nextPlus-=raw;
-    if(SOL.rally>0&&SOL.nextPlus<=0){SOL.nextPlus+=1.25;if(P.alive)solPulse(P.x,P.z,SOL_RALLY.color);for(const h of SOL.cine?.allies||[])solPulse(h.g.position.x,h.g.position.z,SOL_RALLY.color)}
+    if(SOL.rally>0&&SOL.nextPlus<=0){SOL.nextPlus+=1.25;if(skv(P,'support')){if(P.alive)vrMend()}else{if(P.alive)solPulse(P.x,P.z,SOL_RALLY.color);for(const h of SOL.cine?.allies||[])solPulse(h.g.position.x,h.g.position.z,SOL_RALLY.color)}}
   }
   if(SOL.heal>0){
     SOL.heal=Math.max(0,SOL.heal-raw);SOL.nextHeal-=raw;
@@ -352,7 +352,7 @@ function solTick(dt,raw){
     if(SOL.heal===0){for(const m of Object.values(TEAM.members))m.guard=0;renderHp()}
   }
   const pulse=SOL.rally>0?(solMotion.matches?.32:Math.pow(.5+.5*Math.sin(G.time*8),2)*.88):0;
-  solHeroOutline.color.copy(solOutline).lerp(solRed,pulse);
+  solHeroOutline.color.copy(solOutline).lerp(skv(P,'support')?solGreen:solRed,pulse);
   if(SOL.heal>0){solSky.flag.position.y=2.92+.11*Math.sin(G.time*3);solSky.flag.rotation.y+=dt*.5}
   if(SOL.cine){
     SOL.cine.time+=raw;

@@ -228,6 +228,7 @@ function kilnAdvance(u,a,dt=0){
     if(slam&&(n||live))kilnPool(u,x,z);return}
   if(k==='hook'){
     if(t<a.at-.05&&live)a.face=kiAngle(u,f);u.face=a.face;if(t<a.at||a.done)return;const s=Math.sin(a.face),c=Math.cos(a.face);a.far??=kiLane(u,a.face,KN.hook);
+    if((a.c||a.hold)&&skv(u,'kiln')){vrHaul(u,a,dt);return}
     if(a.c){ /* hauling */
       const e=a.c,o=e.isMe?P:e,up=e.isMe?P.alive:brUp(e);a.reel=true;a.hd=Math.max(KN.near,a.hd-KN.reelV*dt);
       if(up&&!e.net&&!u.net&&!brUlting(e)){o.x=u.x+s*a.hd;o.z=u.z+c*a.hd;if(o.vx!=null)o.vx=o.vz=0;o.kx=o.kz=0;if(G.mode==='royale')royaleCollide(o,.55)}
@@ -239,9 +240,9 @@ function kilnAdvance(u,a,dt=0){
     a.hd=Math.min(a.far,a.hd+KN.hookV*dt);
     const e=koPrey(u,u.x,u.z,KN.hook+.4).filter(e=>!e.isBox||e===f).map(e=>({e,al:(e.x-u.x)*s+(e.z-u.z)*c,pe:Math.abs((e.x-u.x)*c-(e.z-u.z)*s),h:e.isMe||e.isBot?0:1})).filter(q=>q.al>-.2&&q.al<a.hd+.5&&q.pe<.8+(q.e.isMe?.3:(q.e.T?.r||.5)*.5)).sort((p,q)=>p.al-q.al)[0];
     if(e){const o=e.e,held=!o.isBox&&!o.isGuardian&&!o.T?.boss;a.hd=Math.max(KN.near,e.al);
-      koHit(u,o,D.hook,{stun:held?.45:0,kb:held&&o.net?-9*Math.max(0,a.hd-KN.near):0});if(vis){sfx('knCatch');ringFx(o.x,o.z,0xffdf86,.3,2,.3,1);if(me){hs(.07);shake=Math.max(shake,.22)}}
-      if(held&&(o.isMe?P.alive:brUp(o)))a.c=o;else a.back=true}
-    else if(a.hd>=a.far){a.back=true;if(vis&&a.far<KN.hook-.3){ringFx(u.x+s*a.far,u.z+c*a.far,0xffdf86,.2,1.2,.24,.9);sfx('knHit')}}
+      koHit(u,o,D.hook,{stun:held?.45:0,kb:held&&o.net&&!skv(u,'kiln')?-9*Math.max(0,a.hd-KN.near):0});if(vis){sfx('knCatch');ringFx(o.x,o.z,0xffdf86,.3,2,.3,1);if(me){hs(.07);shake=Math.max(shake,.22)}}
+      if((held||skv(u,'kiln')&&!o.isBox)&&(o.isMe?P.alive:brUp(o)))a.c=o;else a.back=true}
+    else if(a.hd>=a.far){if(skv(u,'kiln')&&a.far>2&&a.far<KN.hook-.3)a.hold={x:u.x+s*a.far,z:u.z+c*a.far};else a.back=true;if(vis&&a.far<KN.hook-.3){ringFx(u.x+s*a.far,u.z+c*a.far,0xffdf86,.2,1.2,.24,.9);sfx('knHit')}}
     return}
   if(k==='toss'){
     if(t<a.at&&live)a.face=kiAngle(u,f);if(a.dir!=null)a.face=angLerp(a.face,a.dir,1-Math.exp(-18*dt));u.face=a.face;

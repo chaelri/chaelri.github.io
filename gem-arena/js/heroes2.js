@@ -133,7 +133,7 @@ function bramPose(h,s){
       spine.rotation.y=y*(1-r);hips.rotation.y=y*.3*(1-r);aR.rotation.set(h2Mix(-.3,-1.42,b),0,h2Mix(.5,q*h2Mix(1.05,-.4,d),b));eR.rotation.x=h2Mix(-.5,-.1,b);maul.rotation.set(h2Mix(.35,2.9,b),0,-.62*(1-b));spine.rotation.x=.14*b;plant(.5*b)}
     return}
   if(s.k==='charge'){const k=clamp(t/.1)*(1-clamp((t-.42)/.12));aL.rotation.set(h2Mix(-.42,-1.25,k),0,h2Mix(-.2,.32,k));eL.rotation.x=h2Mix(-.8,-.42,k);shield.rotation.set(h2Mix(1.18,1.1,k),.12*(1-k),0);aR.rotation.set(h2Mix(-.3,.8,k),0,.42);spine.rotation.x=.56*k;neck.rotation.x=-.42*k;return}
-  if(s.k==='bulwark'){const k=easeOut(clamp(t/.16)),o=ease(clamp((t-1.8)/.16)),b=k*(1-o);plant(.9*b);
+  if(s.k==='bulwark'){const k=easeOut(clamp(t/.16)),o=ease(clamp((t-(s.w||1.8))/.16)),b=k*(1-o);if(!s.w)plant(.9*b);
     aL.rotation.set(h2Mix(-.42,-1.3,b)-.5*o,0,h2Mix(-.2,.36,b)-.9*o);eL.rotation.x=h2Mix(-.8,-.28,b);shield.rotation.set(h2Mix(1.18,1.5,b),0,0);shield.scale.setScalar(1+.22*b);aR.rotation.set(-.3-.3*b-1.3*o,0,.32+.9*o);spine.rotation.x=.22*b-.24*o;neck.rotation.x=-.12*b;return}
   if(s.k==='ult'){const U=BM_ULT,cr=easeOut(clamp(t/U.crouch)),up=easeOut(clamp((t-U.crouch)/(U.apex-U.crouch))),dn=clamp((t-U.apex)/(U.slam-U.apex)),land=clamp((t-U.slam)/.08),rise=ease(clamp((t-U.slam-.62)/.4));
     if(t<U.crouch){hips.position.y=h.hip0-.26*cr;legs[0].rotation.set(-.72*cr,0,-.26*cr);legs[1].rotation.set(-.72*cr,0,.26*cr);knees[0].rotation.x=knees[1].rotation.x=1.15*cr;spine.rotation.set(.42*cr,-.3*cr,Math.sin(t*52)*.02*cr);neck.rotation.x=-.45*cr;
