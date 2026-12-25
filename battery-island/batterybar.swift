@@ -1,7 +1,14 @@
-// Menu bar battery that goes green while on the charger, like the iPhone. Replaces Apple's icon, which can't be tinted.
-import AppKit
+// Menu bar battery: skewed 80% -> 100% when capped, bolt + live watts when idle on AC, and clean NSPopover UI.
 // Build: swiftc -O batterybar.swift -o ~/Applications/batterybar (run by LaunchAgent com.charlie.batterybar)
+import AppKit
+import IOKit
 import IOKit.ps
+
+struct Telemetry {
+    var watts: Double = 0
+    var health: Int = 100
+    var cycles: Int = 0
+}
 
 func battery() -> [String: Any] {
     let blob = IOPSCopyPowerSourcesInfo().takeRetainedValue()
@@ -9,9 +16,39 @@ func battery() -> [String: Any] {
     return list.lazy.compactMap { IOPSGetPowerSourceDescription(blob, $0)?.takeUnretainedValue() as? [String: Any] }.first ?? [:]
 }
 
-func icon(_ level: Int, _ plugged: Bool) -> NSImage {
-    let image = NSImage(size: NSSize(width: 25, height: 14), flipped: false) { _ in
-        let ink = NSColor.labelColor   // follows a light or dark menu bar
+func readTelemetry(plugged: Bool) -> Telemetry {
+    var t = Telemetry()
+    let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleSmartBattery"))
+    guard service != 0 else { return t }
+    defer { IOObjectRelease(service) }
+    var propsRef: Unmanaged<CFMutableDictionary>?
+    guard IORegistryEntryCreateCFProperties(service, &propsRef, kCFAllocatorDefault, 0) == KERN_SUCCESS,
+          let props = propsRef?.takeRetainedValue() as? [String: Any] else { return t }
+
+    if let cycles = props["CycleCount"] as? Int { t.cycles = cycles }
+    if let nom = props["NominalChargeCapacity"] as? Int,
+       let des = props["DesignCapacity"] as? Int, des > 0 {
+        t.health = min(100, Int(round(Double(nom) / Double(des) * 100.0)))
+    }
+    if let pt = props["PowerTelemetryData"] as? [String: Any] {
+        if plugged, let sysIn = pt["SystemPowerIn"] as? Int, sysIn > 0 {
+            t.watts = Double(sysIn) / 1000.0
+        } else if let sysLoad = pt["SystemLoad"] as? Int, sysLoad > 0 {
+            t.watts = Double(sysLoad) / 1000.0
+        } else if let batPow = pt["BatteryPower"] as? Int {
+            t.watts = Double(abs(batPow)) / 1000.0
+        }
+    }
+    return t
+}
+
+func batteryIcon(_ level: Int, _ plugged: Bool, scale: CGFloat = 1.0) -> NSImage {
+    let w = 25 * scale, h = 14 * scale
+    let image = NSImage(size: NSSize(width: w, height: h), flipped: false) { _ in
+        let ctx = NSGraphicsContext.current?.cgContext
+        ctx?.saveGState()
+        ctx?.scaleBy(x: scale, y: scale)
+        let ink = NSColor.labelColor
         let body = NSRect(x: 0.5, y: 0.5, width: 21, height: 13)
         ink.withAlphaComponent(0.4).set()
         NSBezierPath(roundedRect: body, xRadius: 4, yRadius: 4).stroke()
@@ -21,8 +58,8 @@ func icon(_ level: Int, _ plugged: Bool) -> NSImage {
         fill.set()
         let inner = body.insetBy(dx: 2, dy: 2)
         NSBezierPath(roundedRect: inner, xRadius: 2, yRadius: 2).addClip()
-        NSRect(x: inner.minX, y: inner.minY, width: inner.width * CGFloat(level) / 100, height: inner.height).fill()
-        NSGraphicsContext.current?.cgContext.resetClip()
+        NSRect(x: inner.minX, y: inner.minY, width: inner.width * CGFloat(max(0, min(100, level))) / 100, height: inner.height).fill()
+        ctx?.resetClip()
         if plugged {
             let bolt = NSBezierPath()
             let points: [(CGFloat, CGFloat)] = [(13, 13), (7, 6), (10.5, 6), (9, 1), (15, 8), (11.5, 8)]
@@ -35,31 +72,210 @@ func icon(_ level: Int, _ plugged: Bool) -> NSImage {
             NSColor.white.set()
             bolt.fill()
         }
+        ctx?.restoreGState()
         return true
     }
     image.isTemplate = false
     return image
 }
 
-final class Bar: NSObject, NSApplicationDelegate, NSMenuDelegate {
+func boltIcon() -> NSImage {
+    let image = NSImage(size: NSSize(width: 12, height: 14), flipped: false) { _ in
+        let bolt = NSBezierPath()
+        let points: [(CGFloat, CGFloat)] = [(8.5, 13.5), (1.5, 6.2), (5.5, 6.2), (3.5, 0.5), (10.5, 7.8), (6.5, 7.8)]
+        bolt.move(to: NSPoint(x: points[0].0, y: points[0].1))
+        points.dropFirst().forEach { bolt.line(to: NSPoint(x: $0.0, y: $0.1)) }
+        bolt.close()
+        NSColor.systemGreen.set()
+        bolt.fill()
+        return true
+    }
+    image.isTemplate = false
+    return image
+}
+
+final class PopoverVC: NSViewController {
+    weak var bar: Bar?
+    let sourceLabel = NSTextField(labelWithString: "")
+    let wattsLabel = NSTextField(labelWithString: "")
+    let pctLabel = NSTextField(labelWithString: "")
+    let batView = NSImageView()
+    let barTrack = NSView()
+    let barFill = NSView()
+    var barFillWidth: NSLayoutConstraint?
+    let capSwitch = NSSwitch()
+    let lpmSwitch = NSSwitch()
+    let healthLabel = NSTextField(labelWithString: "")
+
+    override func loadView() {
+        let root = NSVisualEffectView(frame: NSRect(x: 0, y: 0, width: 280, height: 226))
+        root.material = .popover
+        root.state = .active
+        root.blendingMode = .behindWindow
+        self.view = root
+
+        sourceLabel.font = .systemFont(ofSize: 14, weight: .semibold)
+        sourceLabel.textColor = .labelColor
+
+        wattsLabel.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
+        wattsLabel.textColor = .secondaryLabelColor
+        wattsLabel.alignment = .right
+
+        pctLabel.font = .monospacedDigitSystemFont(ofSize: 36, weight: .bold)
+        pctLabel.textColor = .labelColor
+
+        batView.imageScaling = .scaleProportionallyDown
+
+        barTrack.wantsLayer = true
+        barTrack.layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(0.12).cgColor
+        barTrack.layer?.cornerRadius = 3
+
+        barFill.wantsLayer = true
+        barFill.layer?.backgroundColor = NSColor.systemGreen.cgColor
+        barFill.layer?.cornerRadius = 3
+        barTrack.addSubview(barFill)
+        barFill.translatesAutoresizingMaskIntoConstraints = false
+        let wCons = barFill.widthAnchor.constraint(equalTo: barTrack.widthAnchor, multiplier: 0.8)
+        barFillWidth = wCons
+        NSLayoutConstraint.activate([
+            barFill.leadingAnchor.constraint(equalTo: barTrack.leadingAnchor),
+            barFill.topAnchor.constraint(equalTo: barTrack.topAnchor),
+            barFill.bottomAnchor.constraint(equalTo: barTrack.bottomAnchor),
+            wCons,
+        ])
+
+        let capLbl = NSTextField(labelWithString: "Limit Charge to 80%")
+        capLbl.font = .systemFont(ofSize: 14, weight: .regular)
+        capSwitch.controlSize = .small
+        capSwitch.target = self
+        capSwitch.action = #selector(onCapToggle)
+
+        let lpmLbl = NSTextField(labelWithString: "Low Power Mode")
+        lpmLbl.font = .systemFont(ofSize: 14, weight: .regular)
+        lpmSwitch.controlSize = .small
+        lpmSwitch.target = self
+        lpmSwitch.action = #selector(onLpmToggle)
+
+        healthLabel.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
+        healthLabel.textColor = .secondaryLabelColor
+
+        let settingsBtn = NSButton(title: "Settings…", target: self, action: #selector(onSettings))
+        settingsBtn.isBordered = false
+        settingsBtn.font = .systemFont(ofSize: 12, weight: .semibold)
+        settingsBtn.contentTintColor = .labelColor
+
+        let topRow = NSStackView(views: [sourceLabel, NSView(), wattsLabel])
+        topRow.orientation = .horizontal
+
+        let heroRow = NSStackView(views: [pctLabel, NSView(), batView])
+        heroRow.orientation = .horizontal
+        heroRow.alignment = .centerY
+
+        let div1 = NSBox(); div1.boxType = .separator
+        let capRow = NSStackView(views: [capLbl, NSView(), capSwitch])
+        capRow.orientation = .horizontal
+        let lpmRow = NSStackView(views: [lpmLbl, NSView(), lpmSwitch])
+        lpmRow.orientation = .horizontal
+
+        let div2 = NSBox(); div2.boxType = .separator
+        let footRow = NSStackView(views: [healthLabel, NSView(), settingsBtn])
+        footRow.orientation = .horizontal
+
+        let stack = NSStackView(views: [topRow, heroRow, barTrack, div1, capRow, lpmRow, div2, footRow])
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 12
+        stack.setCustomSpacing(6, after: heroRow)
+        stack.setCustomSpacing(14, after: barTrack)
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        root.addSubview(stack)
+
+        NSLayoutConstraint.activate([
+            stack.topAnchor.constraint(equalTo: root.topAnchor, constant: 16),
+            stack.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 16),
+            stack.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -16),
+            stack.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -14),
+            topRow.widthAnchor.constraint(equalTo: stack.widthAnchor),
+            heroRow.widthAnchor.constraint(equalTo: stack.widthAnchor),
+            barTrack.widthAnchor.constraint(equalTo: stack.widthAnchor),
+            barTrack.heightAnchor.constraint(equalToConstant: 6),
+            div1.widthAnchor.constraint(equalTo: stack.widthAnchor),
+            capRow.widthAnchor.constraint(equalTo: stack.widthAnchor),
+            lpmRow.widthAnchor.constraint(equalTo: stack.widthAnchor),
+            div2.widthAnchor.constraint(equalTo: stack.widthAnchor),
+            footRow.widthAnchor.constraint(equalTo: stack.widthAnchor),
+        ])
+    }
+
+    func refresh() {
+        guard let bar = bar else { return }
+        let plugged = bar.plugged
+        let limit = bar.chargeLimit
+        let disp = bar.displayLevel
+        let tel = readTelemetry(plugged: plugged)
+
+        sourceLabel.stringValue = plugged ? "AC Power" : "On Battery"
+        let wStr = String(format: "%.1f W", tel.watts)
+        wattsLabel.stringValue = plugged ? "\(wStr) · Wall" : wStr
+
+        pctLabel.stringValue = "\(disp)%"
+        batView.image = batteryIcon(disp, plugged, scale: 1.35)
+
+        let fillColor: NSColor = plugged ? .systemGreen : disp <= 20 ? .systemRed
+            : ProcessInfo.processInfo.isLowPowerModeEnabled ? .systemYellow : .labelColor
+        barFill.layer?.backgroundColor = fillColor.cgColor
+
+        if let old = barFillWidth { old.isActive = false }
+        let frac = max(0.02, min(1.0, CGFloat(disp) / 100.0))
+        let next = barFill.widthAnchor.constraint(equalTo: barTrack.widthAnchor, multiplier: frac)
+        next.isActive = true
+        barFillWidth = next
+
+        capSwitch.state = limit < 100 ? .on : .off
+        lpmSwitch.state = ProcessInfo.processInfo.isLowPowerModeEnabled ? .on : .off
+        healthLabel.stringValue = "\(tel.health)% health · \(tel.cycles) cycles"
+    }
+
+    @objc func onCapToggle() {
+        bar?.setChargeLimit(capSwitch.state == .on ? 80 : 100)
+    }
+    @objc func onLpmToggle() { bar?.toggleLowPower() }
+    @objc func onSettings() { bar?.openSettings() }
+}
+
+final class Bar: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     var item: NSStatusItem!
-    let menu = NSMenu()
+    let popover = NSPopover()
+    let popVC = PopoverVC()
+    var timer: Timer?
 
     func applicationDidFinishLaunching(_ note: Notification) {
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.autosaveName = "charlieBattery"
-        item.button?.imagePosition = .imageTrailing
-        item.button?.font = .menuBarFont(ofSize: 12)
-        menu.delegate = self
-        item.menu = menu
+        item.button?.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
+        item.button?.target = self
+        item.button?.action = #selector(togglePopover)
+
+        popVC.bar = self
+        popover.contentViewController = popVC
+        popover.behavior = .transient
+        popover.delegate = self
+
         let source = IOPSNotificationCreateRunLoopSource({ _ in (NSApp.delegate as? Bar)?.draw() }, nil).takeRetainedValue()
         CFRunLoopAddSource(CFRunLoopGetMain(), source, .defaultMode)
         NotificationCenter.default.addObserver(forName: .NSProcessInfoPowerStateDidChange, object: nil, queue: .main) { [weak self] _ in self?.draw() }
+
+        timer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in
+            self?.draw()
+            if self?.popover.isShown == true { self?.popVC.refresh() }
+        }
         draw()
     }
 
-    var level: Int { battery()[kIOPSCurrentCapacityKey] as? Int ?? 0 }
+    var rawLevel: Int { battery()[kIOPSCurrentCapacityKey] as? Int ?? 0 }
     var plugged: Bool { battery()[kIOPSPowerSourceStateKey] as? String == kIOPSACPowerValue }
+    var isCharging: Bool { (battery()[kIOPSIsChargingKey] as? Bool) ?? false }
+
     var chargeLimit: Int {
         guard let text = try? String(contentsOfFile: "/etc/battcap.conf", encoding: .utf8),
               let line = text.split(separator: "\n").first(where: { $0.hasPrefix("limit=") }),
@@ -67,37 +283,50 @@ final class Bar: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return val
     }
 
+    var displayLevel: Int {
+        let raw = rawLevel
+        let lim = chargeLimit
+        guard lim > 0 && lim < 100 else { return raw }
+        return min(100, Int(round(Double(raw) * 100.0 / Double(lim))))
+    }
+
     func draw() {
-        item.button?.title = "\(level)% "
-        item.button?.image = icon(level, plugged)
-    }
-
-    func menuNeedsUpdate(_ menu: NSMenu) {
-        let info = battery()
         let limit = chargeLimit
-        let minutes = info[plugged ? kIOPSTimeToFullChargeKey : kIOPSTimeToEmptyKey] as? Int ?? -1
-        let time = minutes > 0 ? "\(minutes / 60)h \(minutes % 60)m \(plugged ? "until full" : "left")"
-            : plugged && limit < 100 && level >= limit ? "Charging paused (\(limit)% limit)"
-            : plugged && level >= 100 ? "Fully charged" : plugged && minutes == 0 ? "Not charging" : "Calculating…"
-        menu.removeAllItems()
-        menu.addItem(withTitle: plugged ? "Power Adapter" : "On Battery", action: nil, keyEquivalent: "")
-        menu.addItem(withTitle: time, action: nil, keyEquivalent: "")
-        menu.addItem(.separator())
-        let lpmItem = menu.addItem(withTitle: "Low Power Mode", action: #selector(toggleLowPower), keyEquivalent: "")
-        lpmItem.target = self
-        lpmItem.state = ProcessInfo.processInfo.isLowPowerModeEnabled ? .on : .off
-        let capItem = menu.addItem(withTitle: "Limit Charge to 80%", action: #selector(toggleChargeLimit), keyEquivalent: "")
-        capItem.target = self
-        capItem.state = limit < 100 ? .on : .off
-        menu.addItem(.separator())
-        menu.addItem(withTitle: "Battery Settings…", action: #selector(settings), keyEquivalent: "").target = self
+        let pausedOnAC = plugged && limit < 100 && !isCharging && rawLevel >= limit
+        if pausedOnAC {
+            let tel = readTelemetry(plugged: true)
+            item.button?.imagePosition = .imageLeading
+            item.button?.image = boltIcon()
+            item.button?.title = " \(Int(round(tel.watts)))W"
+        } else {
+            let disp = displayLevel
+            item.button?.imagePosition = .imageTrailing
+            item.button?.title = "\(disp)% "
+            item.button?.image = batteryIcon(disp, plugged)
+        }
+        if popover.isShown { popVC.refresh() }
     }
 
-    @objc func toggleChargeLimit() {
-        let arg = chargeLimit < 100 ? "off" : "limit 80"
+    @objc func togglePopover() {
+        if popover.isShown {
+            popover.performClose(nil)
+        } else if let btn = item.button {
+            popVC.refresh()
+            popover.show(relativeTo: btn.bounds, of: btn, preferredEdge: .minY)
+            NSApp.activate(ignoringOtherApps: true)
+        }
+    }
+
+    func setChargeLimit(_ target: Int) {
+        let args = target < 100 ? ["limit", "\(target)"] : ["off"]
         let task = Process()
         task.executableURL = URL(fileURLWithPath: "/usr/bin/sudo")
-        task.arguments = ["-n", "/usr/local/bin/battcap"] + arg.split(separator: " ").map(String.init)
+        task.arguments = ["-n", "/usr/local/bin/battcap"] + args
+        task.terminationHandler = { [weak self] _ in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                self?.draw()
+            }
+        }
         try? task.run()
     }
 
@@ -110,7 +339,8 @@ final class Bar: NSObject, NSApplicationDelegate, NSMenuDelegate {
         URLSession.shared.dataTask(with: r).resume()
     }
 
-    @objc func settings() {
+    func openSettings() {
+        popover.performClose(nil)
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Battery-Settings.extension")!)
     }
 }
