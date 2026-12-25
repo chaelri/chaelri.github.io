@@ -47,7 +47,7 @@ final class Brain {
                            "--allowedTools", "Bash(\(sky):*)", "Bash(open:*)", "Read", "WebSearch", "WebFetch", "--permission-mode", "auto"] + (thread.map { ["--resume", $0] } ?? [])
         } else {
             c.executableURL = URL(fileURLWithPath: "/opt/homebrew/bin/agy")
-            c.arguments = ["--model", hard ? "gemini-4-hydrogen-high" : "gemini-4-hydrogen-medium", "--input-format", "stream-json", "--output-format", "stream-json", "--dangerously-skip-permissions"] + (thread.map { ["--conversation", $0] } ?? []) + ["-p="]
+            c.arguments = ["--model", hard ? "gemini-4-neon-medium" : "gemini-helium-medium", "--input-format", "stream-json", "--output-format", "stream-json", "--dangerously-skip-permissions"] + (thread.map { ["--conversation", $0] } ?? []) + ["-p="]
         }
         var env = ProcessInfo.processInfo.environment
         env["PATH"] = "/opt/homebrew/bin:\(NSHomeDirectory())/.local/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
