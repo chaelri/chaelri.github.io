@@ -76,14 +76,15 @@ func arrowImage(_ colors: [Int], stroke: Bool) -> CGImage {
 }
 
 final class Overlay: NSObject {
-    let ghosts: [CGImage] = (0..<32).map { i in
-        let t = Double(i) / 8, a = agy[Int(t) % 4], b = agy[(Int(t) + 1) % 4], f = t - floor(t)
+    static let ramp: [Int] = (0..<16).map { i in
+        let t = Double(i) / 4, a = agy[Int(t) % 4], b = agy[(Int(t) + 1) % 4], f = t - floor(t)
         func mix(_ s: Int) -> Int { Int(Double(a >> s & 255) * (1 - f) + Double(b >> s & 255) * f) << s }
-        let c = mix(16) | mix(8) | mix(0)
-        return arrowImage([c, c], stroke: false)
+        return mix(16) | mix(8) | mix(0)
     }
+    let hues = ramp.map { hex($0) }, ghosts = ramp.map { arrowImage([$0, $0], stroke: false) }
+    var lastGhost = NSEvent.mouseLocation
     let stages: [Stage]
-    var owner: pid_t, acting = false, lastSeen = Date(), last = NSEvent.mouseLocation, hue = 0, hidden = false
+    var owner: pid_t, acting = false, lastSeen = Date(), last = NSEvent.mouseLocation, hue = 0, hidden = false, leaving = false
     var link: CADisplayLink?, monitor: Any?
     init(owner: pid_t) {
         self.owner = owner
@@ -109,6 +110,7 @@ final class Overlay: NSObject {
     @objc func note(_ n: Notification) {
         let p = ((n.object as? String) ?? "").split(separator: " ")
         guard p.count == 2, let who = pid_t(p[1]) else { return }
+        guard !leaving else { return }
         lastSeen = Date()
         switch p[0] {
         case "act": owner = who; set(true)
@@ -118,7 +120,9 @@ final class Overlay: NSObject {
     }
     func check() {
         if acting, kill(owner, 0) != 0 { lastSeen = Date(); set(false) }        // command was killed: give the mouse back
-        if !acting, Date().timeIntervalSince(lastSeen) > 25 { leave() }          // nothing more came
+        let idle = Date().timeIntervalSince(lastSeen)
+        if !acting, idle > 4 { for s in stages { s.border.opacity = 0 } }        // nothing more came: clean screen
+        if !acting, idle > 90 { leave() }                                        // stay warm a while so the next command shows at once
     }
     func set(_ on: Bool) {
         acting = on
@@ -126,16 +130,11 @@ final class Overlay: NSObject {
         last = NSEvent.mouseLocation
         for s in stages {
             s.arrow.opacity = on ? 1 : 0
-            s.border.opacity = on ? 1 : 0.55
-            s.border.removeAnimation(forKey: "breathe")
-            if !on { // between commands: slow breathing = still in control, thinking
-                let a = CABasicAnimation(keyPath: "opacity"); a.fromValue = 0.65; a.toValue = 0.25; a.duration = 1.3
-                a.autoreverses = true; a.repeatCount = .infinity; a.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-                s.border.add(a, forKey: "breathe")
-            }
+            s.border.opacity = on ? 1 : 0.4      // steady and faint between commands, never blinking
         }
     }
     func leave() {
+        leaving = true; acting = false
         if hidden { CGDisplayShowCursor(CGMainDisplayID()); hidden = false }
         try? FileManager.default.removeItem(atPath: fxLock)
         for s in stages { s.border.removeAllAnimations(); s.border.opacity = 0; s.arrow.opacity = 0 }
@@ -146,24 +145,28 @@ final class Overlay: NSObject {
         let p = NSEvent.mouseLocation, d = hypot(p.x - last.x, p.y - last.y)
         guard d > 0.5 else { return }
         CATransaction.begin(); CATransaction.setDisableActions(true)
-        // afterimage: arrows left along the path, further apart the faster it moves
-        let gap = max(5, d / 10), n = Int(d / gap)
-        if n > 0 {
-            for i in 0..<n {
-                let t = CGFloat(i) / CGFloat(n), q = CGPoint(x: last.x + (p.x - last.x) * t, y: last.y + (p.y - last.y) * t)
-                hue += 1
-                for s in stages { ghost(s, q, ghosts[hue / 2 % ghosts.count]) }
-            }
-            last = p
-        }
+        // afterimage: one clean streak that thins out behind the arrow, plus a few arrow ghosts along it
+        hue += 1
+        let c = hues[hue % hues.count], stamp = hypot(p.x - lastGhost.x, p.y - lastGhost.y) > 36
+        for s in stages { streak(s, last, p, c); if stamp { ghost(s, last, ghosts[hue % ghosts.count]) } }
+        if stamp { lastGhost = p }
+        last = p
         for s in stages { s.arrow.position = CGPoint(x: p.x - s.origin.x, y: p.y - s.origin.y) }
         CATransaction.commit()
+    }
+    func streak(_ s: Stage, _ a: CGPoint, _ b: CGPoint, _ c: CGColor) {
+        // starts at the arrow's body, not its tip
+        let o = CGPoint(x: 5 - s.origin.x, y: -7 - s.origin.y), l = CAShapeLayer(), p = CGMutablePath()
+        p.move(to: CGPoint(x: a.x + o.x, y: a.y + o.y)); p.addLine(to: CGPoint(x: b.x + o.x, y: b.y + o.y))
+        l.path = p; l.strokeColor = c; l.lineWidth = 7; l.lineCap = .round; l.opacity = 0
+        s.root.insertSublayer(l, below: s.arrow)
+        run(l, 0.16, [("opacity", 0.6, 0), ("lineWidth", 7, 0.5)])
     }
     func ghost(_ s: Stage, _ q: CGPoint, _ img: CGImage) {
         let g = CALayer(); g.contents = img; g.bounds = s.arrow.bounds; g.anchorPoint = tip
         g.position = CGPoint(x: q.x - s.origin.x, y: q.y - s.origin.y); g.opacity = 0
         s.root.insertSublayer(g, below: s.arrow)
-        run(g, 0.5, [("opacity", 0.3, 0), ("transform.scale", 1, 0.6)])
+        run(g, 0.16, [("opacity", 0.35, 0), ("transform.scale", 1, 0.7)])
     }
     func pulse(_ p: CGPoint) {
         for s in stages {
@@ -172,9 +175,9 @@ final class Overlay: NSObject {
                 let r = CAShapeLayer(); r.bounds = CGRect(x: 0, y: 0, width: 32, height: 32); r.path = CGPath(ellipseIn: r.bounds, transform: nil)
                 r.fillColor = nil; r.strokeColor = hex(agy[i]); r.lineWidth = 2; r.opacity = 0
                 r.position = s.arrow.position; s.root.insertSublayer(r, below: s.arrow)
-                run(r, 0.42, [("opacity", 0.95, 0), ("transform.scale", 0.35, 2.4)], delay: Double(i) * 0.07)
+                run(r, 0.26, [("opacity", 0.95, 0), ("transform.scale", 0.35, 2.4)], delay: Double(i) * 0.04)
             }
-            let a = CAKeyframeAnimation(keyPath: "transform.scale"); a.values = [1, 0.8, 1]; a.duration = 0.2; s.arrow.add(a, forKey: "press")
+            let a = CAKeyframeAnimation(keyPath: "transform.scale"); a.values = [1, 0.8, 1]; a.duration = 0.12; s.arrow.add(a, forKey: "press")
         }
     }
     func run(_ l: CALayer, _ secs: Double, _ props: [(String, Double, Double)], delay: Double = 0) {

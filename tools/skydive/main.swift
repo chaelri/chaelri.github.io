@@ -193,10 +193,10 @@ func mouse(_ t: CGEventType, _ p: CGPoint, clicks: Int64 = 1) {
 // A short eased arc instead of a jump: Charlie can follow it, and pages get real hover events.
 func glide(_ to: CGPoint, drag: Bool = false) {
     let from = CGEvent(source: nil)?.location ?? to
-    let d = hypot(to.x - from.x, to.y - from.y), secs = min(0.28, 0.12 + d / 6000), n = max(1, Int(secs * 120))
-    let bend = min(60, d * 0.08), nx = d > 0 ? -(to.y - from.y) / d : 0, ny = d > 0 ? (to.x - from.x) / d : 0
+    let d = hypot(to.x - from.x, to.y - from.y), secs = min(0.11, 0.045 + d / 14000), n = max(1, Int(secs * 120))
+    let bend = min(24, d * 0.03), nx = d > 0 ? -(to.y - from.y) / d : 0, ny = d > 0 ? (to.x - from.x) / d : 0
     for i in 1...n {
-        let t = Double(i) / Double(n), e = 1 - pow(1 - t, 3), arc = sin(e * .pi) * bend
+        let t = Double(i) / Double(n), e = 1 - pow(1 - t, 2), arc = sin(e * .pi) * bend
         let p = i == n ? to : CGPoint(x: from.x + (to.x - from.x) * e + nx * arc, y: from.y + (to.y - from.y) * e + ny * arc)
         if d > 1 || i == n { mouse(drag ? .leftMouseDragged : .mouseMoved, p) }
         usleep(UInt32(secs / Double(n) * 1_000_000))
@@ -245,7 +245,9 @@ func clickAt(_ p: CGPoint, _ kind: Press) throws {
 func reach(_ h: Hit) throws -> CGPoint {
     var r = try settle(h)
     for _ in 0..<12 {
-        glide(CGPoint(x: r.midX, y: r.midY))                 // takes at least 120ms, longer than Chrome's position updates lag
+        let s = Date()
+        glide(CGPoint(x: r.midX, y: r.midY))
+        usleep(UInt32(max(0, 0.12 - Date().timeIntervalSince(s)) * 1_000_000))   // Chrome's position updates lag up to ~100ms
         let n = frame(h.e) ?? r
         if n == r { break }
         r = n
@@ -521,7 +523,7 @@ func run(_ raw: [String]) throws {
         guard poll(2, { tabOn(t) ? true : nil }) != nil else { throw Fail(msg: "tab did not switch") }
         print("tab \(tabName(t))")
     case "windows": print(els(try targetApp().1, "AXWindows").map { str($0, "AXTitle") }.filter { !$0.isEmpty }.joined(separator: "\n"))
-    case "done": break
+    case "done": fx("done")
     case "wait": print("found \(show(try one(try arg(1), role: role, nth: nth ?? 1, wait: wait)))")
     case "assert":
         // exact label only: a partial match can sit in a sidebar or account menu on every page

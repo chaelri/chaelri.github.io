@@ -24,7 +24,7 @@ Build: `./build.sh`. Test: `test/run.sh 3` (moves the real mouse, hands off).
 | Move | `scroll down 800 [--at "label in that pane"]`, `drag "thing" "place"`, `drag "thing" by 200 0` |
 | Check | `assert "exact label"`, `url "part"`, `wait "x"`, `gone "x"`, `sleep SECS` |
 | Files | `pickfile PATH` once a file dialog is opening |
-| Finish | `done`: always the last call of a task, it hands the Mac back to Charlie |
+| Finish | `done`: last line of the final `run` (or its own call). It clears the border |
 
 Options: `--app NAME` (default Google Chrome), `--window "title part"`, `--role`, `--nth N`, `--wait SECS`, `--grid`, `--text`. In `run`, `--app` and `--window` stick for later lines.
 
@@ -38,7 +38,7 @@ No script is needed from Charlie. Work it out yourself:
 
 Get there with `open "https://..."` (or `open AppName`) instead of clicking through menus. Missing something? `scroll down`, then `read` again. Still not there: `find "word"`, then `shot` as the last resort.
 
-**What Charlie sees:** an agy-coloured border and arrow while you act, a faint breathing border while you think. It leaves on `done`, or after 25 seconds without a command. `SKYDIVE_NO_FX=1` turns it off.
+**What Charlie sees:** an agy-coloured border and arrow while you act, a faint border for up to 4 seconds after. `done` clears it at once. `SKYDIVE_NO_FX=1` turns it off.
 
 **If a command says `Charlie pressed Esc`, stop.** Do not retry or continue. Ask what to do next.
 
@@ -66,8 +66,8 @@ click "Press enter to send"
 wait "Sending" --wait 5
 gone "Sending" --wait 90
 read
+done
 END
-./skydive done
 ```
 
 A failed `run` stops there and prints what is on screen, so fix that step and carry on from it. Do not rerun steps that already passed. Use `shot` only when the text is not enough.
