@@ -337,7 +337,11 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         switch t {
         case "ready":
             ready = true; js("document.body.classList.toggle('off',\(paused))")
-            if let note = prefs.string(forKey: "restartedNote") { prefs.removeObject(forKey: "restartedNote"); toast(note, "say", secs: 10) }
+            if let note = prefs.string(forKey: "restartedNote") {
+                prefs.removeObject(forKey: "restartedNote")
+                show("say"); caption("Comet", note); hideAt = Date().addingTimeInterval(30)
+                if aloud { speak(note) }
+            }
         case "rects": rects = (b["r"] as? [[Double]] ?? []).map { CGRect(x: $0[0], y: $0[1], width: $0[2], height: $0[3]) }
         case "glass":
             func n(_ k: String) -> Double { (b[k] as? NSNumber)?.doubleValue ?? 0 }
