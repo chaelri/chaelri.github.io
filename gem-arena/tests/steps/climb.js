@@ -15,7 +15,7 @@ ok(await J(`rankStep(60,{won:false,place:8,total:8,ko:0})>60&&rankStep(99,{won:f
 /* a standard match */
 const play=async(q,js,won)=>{await J(`BR.queue='${q}';0`);await start('sword','BR.auto=false');await J(`BR.queue='${q}';${js};brEnd(${won});0`)};
 ok(await J(`SV.s.rank.n===999&&masLv('sword')===1&&!varWants('sword')`),'everybody starts last');
-await play('solo','BR.kills=3;BR.place=1',true);const r1=await J('SV.s.rank.n'),p1=await J('SV.s.mas.sword.p');ok(r1<900&&p1===70,'a win: up the ladder, mastery points',`${r1}, ${p1}`);ok(await J(`SV.s.rank.got[900]===1&&SV.s.ledger.some(l=>l.why==='rank:900')`),'rank 900 paid its shards');
+await play('solo','BR.kills=3;BR.place=1',true);const r1=await J('SV.s.rank.n'),p1=await J('SV.s.mas.sword.p');ok(r1<900&&p1===76,'a win: up the ladder, mastery points',`${r1}, ${p1}`);ok(await J(`SV.s.rank.got[900]===1&&SV.s.ledger.some(l=>l.why==='rank:900')`),'rank 900 paid its shards');
 ok(await until(`!!document.querySelector('.clR')`,40),'the results screen shows it');await wait(1700);ok(await J(`document.querySelector('.clN').textContent==='${r1}'`),'and counts to the right number',await J(`document.querySelector('.clR').innerText.replace(/\\n+/g,' | ')`));
 await J('toLobby();0');await wait(900);await play('solo','BR.kills=2;BR.place=3',false);ok(await J(`masLv('sword')===2`),'second match: mastery 2');ok(await J(`SV.s.ledger.filter(l=>l.why==='rank:900').length===1`),'nothing is paid twice');
 /* what does not count */

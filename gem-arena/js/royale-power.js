@@ -9,7 +9,7 @@ const BR_PERK={calm:5,regrow:.12,heal:.3,sense:22,zoom:[1,1.05,1.1,1.16]};
 function brCharge(u,n){if(!u||BR.over||!Number.isFinite(n))return;
   if(u.isMe){if((G.cls==='veya'&&VY.garden>0)||(G.cls==='rook'&&RK.cages.length>0)||BM.fields.length>0)return;if(P.alive&&P.charge<1)P.charge=Math.min(1,P.charge+n)}
   else if(u.isBot){if((u.cls==='veya'&&u.garden>0)||(u.cls==='rook'&&BRK.cages.some(c=>c.b===u))||BRK.fields.some(q=>q.b===u))return;u.ult=Math.min(1,u.ult+n)}}
-const brChargeHit=(u,f,dmg)=>{if(f.isBox||brUlting(u))return;brCharge(u,dmg/(BR_NEED[u.cls]||520)*(f.isMe||f.isBot?1:.5))};
+const brChargeHit=(u,f,dmg)=>{if(f.isBox||brUlting(u))return;brRiseHit(u,f,dmg);brCharge(u,dmg/(BR_NEED[u.cls]||520)*(f.isMe||f.isBot?1:.5))};
 const brKnockout=u=>{if(!u||!u.gear)return;brCharge(u,BR_KO_CHARGE);if(u.gear.power<3||u.hp<=0)return;const n=Math.min(Math.round(u.max*BR_PERK.heal),Math.ceil(u.max-u.hp));if(n<=0)return;
   if(u.isMe)healPlayer(n);else{u.hp+=n;if(u.shown)popNum(u.x,3,u.z,'+'+n,'heal')}};
 

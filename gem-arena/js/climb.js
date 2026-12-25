@@ -32,18 +32,18 @@ function testUnlock(){
   for(const[at]of RANK_GIFT)s.rank.got[at]=1;s.rank.best=1;s.wallet.shards=99999;persist();renderWallet()}
 
 /* ---- rank ---- */
-/* where a result takes you. pure, so tests can call it */
+/* where a result takes you. knockouts weigh as much as the place: hiding to second is worth less than fighting to fourth. pure, so tests can call it */
 function rankStep(n,{won,place,total,ko}){
   const q=total>1?(place-1)/(total-1):0;
-  if(!won&&q>.5&&n<=100)return Math.min(100,n+Math.max(1,Math.round(n*(.06-Math.min(.03,.008*ko)))));
-  const up=(won?.12:q<=.34?.07:q<=.5?.04:.01)+.008*Math.min(ko,8);return Math.max(1,n-Math.max(1,Math.round(n*up)))}
+  if(!won&&q>.5&&n<=100)return Math.min(100,n+Math.max(1,Math.round(n*(.06-Math.min(.05,.015*ko)))));
+  const up=(won?.08:q<=.34?.04:q<=.5?.02:.01)+.02*Math.min(ko,6);return Math.max(1,n-Math.max(1,Math.round(n*up)))}
 /* rivals wake up as you climb: standard matches only. 1 = how they have always been */
 const brSharp=()=>BR.on&&!MP.on&&brQuick()?.75+.4*Math.sqrt(SV.s.rank.n/999):1;
 
 /* the match is over: write it down once. -> what the results screen says, or null */
 function climbEnd(won){
   if(BR.auto||BR.usedAuto)return null;const cls=G.cls,m=masOf(cls),was=m.p,l0=masLv(cls),rivals=SQ.on?(BR.total-1)*SQ.size:BR.total-1;
-  const pts=Math.round((15+(won?30:0)+5*BR.kills+10*(BR.total>1?(BR.total-BR.place)/(BR.total-1):0))*Math.min(1,rivals/7));m.p+=pts;const got=masClaim(cls),r=SV.s.rank;let rank=null;
+  const pts=Math.round((10+(won?20:0)+12*BR.kills+10*(BR.total>1?(BR.total-BR.place)/(BR.total-1):0))*Math.min(1,rivals/7));m.p+=pts;const got=masClaim(cls),r=SV.s.rank;let rank=null;
   if(!MP.on&&brQuick()){const from=r.n;r.n=rankStep(from,{won,place:BR.place,total:BR.total,ko:BR.kills});r.best=Math.min(r.best,r.n);rank={from,to:r.n};
     for(const[at,n]of RANK_GIFT)if(r.n<=at&&!r.got[at]){r.got[at]=1;grant(SV.s,n,'rank:'+at,0,Date.now());got.push({k:'rank',at,n,title:RANK_TITLE[at]})}}
   persist();return{cls,rank,pts,was,now:m.p,l0,l1:masLv(cls),got}}

@@ -167,7 +167,7 @@ function brLose(){ // your last moment gets the finisher too, then your gem brea
 function brWin(){BR.place=1;P.inv=0;P.hp=Math.max(1,P.hp);G.slowmo=Math.max(G.slowmo||0,1);brEnd(true)}
 function brEnd(won){
   BR.over=true;BR.won=won;BR.endT=0;
-  const earned=BR.auto||BR.usedAuto?0:Math.round((won?4*BR.total:Math.max(0,BR.total-BR.place)*1.5)*(SQ.on?SQ.size:1)+BR.kills*4);
+  const earned=BR.auto||BR.usedAuto?0:Math.round((won?BR_PAY.win*BR.total:Math.max(0,BR.total-BR.place)*BR_PAY.place)*(SQ.on?SQ.size:1)+BR.kills*BR_PAY.ko);
   if(!MP.on&&!BR.usedAuto){brSave.games++;brSave.kills+=BR.kills;if(won)brSave.wins++;{const h=(brSave.hero||={})[G.cls]||={g:0,w:0,k:0};h.g++;h.k+=BR.kills;if(won)h.w++}brSave.best=brSave.best?Math.min(brSave.best,BR.place):BR.place;brStore()}
   const gain=earned?grant(SV.s,earned,'royale',G.runId,Date.now()):0;const climb=climbEnd(won);persist();renderWallet();const run=G.runId;
   setTimeout(()=>{if(!BR.on||G.runId!==run)return;const h=BR_HERO[G.cls];
