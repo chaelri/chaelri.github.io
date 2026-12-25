@@ -48,29 +48,46 @@ enum Whisper {
     }
 }
 
-// The name, and what was said after it. nil when it was not called.
+// Was it called, and how? The name counts anywhere in a sentence.
+enum Call: Equatable {
+    case none
+    case bare            // "Comet?"
+    case direct(String)  // "Comet, open YouTube": what came after
+    case mid(String)     // "open YouTube for me, Comet", or only talking about it: everything around the name
+}
 enum Name {
-    static func find(_ t: String, start: Bool, more: Bool) -> String? {
+    // Whisper often writes Comet as "Comment" or "Commit", which people also really say, so those need more proof
+    static let exact = "(?:comet|komet|commet)", like = "(?:comment|commit|comit)", open = "(?:^|[.!?…-]\\s*)\\W*"
+    static let about = "(?!['’]s\\b|\\s+(?:is|was|has|had|does|did|will|says|said|and|or|ay|yung)\\b)"
+    // cut: the sound starts in the middle of something. more: he may still be talking.
+    static func call(_ t: String, cut: Bool = false, more: Bool = false) -> Call {
+        var before = ""
         func after(_ p: String) -> String? {
             guard let re = try? NSRegularExpression(pattern: p, options: .caseInsensitive), let m = re.firstMatch(in: t, range: NSRange(t.startIndex..., in: t)), let r = Range(m.range, in: t) else { return nil }
-            return String(t[r.upperBound...]).trimmingCharacters(in: CharacterSet(charactersIn: " ,.:;!?-"))
+            before = String(t[..<r.lowerBound]).trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
+            return String(t[r.upperBound...]).trimmingCharacters(in: CharacterSet(charactersIn: " ,.:;!?-…"))
         }
-        let like = "(?:comet|komet|commet|comment|commit|comit)"
-        if let r = after("\\b(?:hey|hi|okay|ok|uy|oy)\\W+\(like)\\b") { return r }
-        // in the middle of other sound: only where a sentence starts, and "Comment" only when called out with a pause
-        if let r = after("(?:^|[.!?…-])\\W*(?:(?:comet|komet|commet)\\b|(?:comment|commit|comit)[,.!:])") { return r.isEmpty && more && !t.lowercased().contains("comet") ? nil : r }
-        guard start else { return nil }
-        if let r = after("^\\W*(?:comet|komet|commet)\\b") { return r }
-        // "Comment" is how it often hears Comet, but "comment down below" is a YouTuber
-        guard let r = after("^\\W*(?:comment|commit|comit)\\b(?!\\W*(?:on|down|below|section|sections|the|to|in|and|this|that|your|if|or|is|was|for|a|with|it|here|what)\\b)") else { return nil }
-        return r.isEmpty && more ? nil : r
+        // "What time is it? Comet." is one request, however Whisper puts the full stop
+        func direct(_ r: String) -> Call { !r.isEmpty ? .direct(r) : before.isEmpty || more ? .bare : .mid(t) }
+        if let r = after("\\b(?:hey|hi|uy|oy|yo)\\W+(?:\(exact)|\(like))\\b") ?? after("\\b(?:ok|okay)\\W+\(exact)\\b") { return direct(r) }
+        if let r = after("\(open)\(exact)\\b\(about)") { return direct(r) }
+        if let r = after("\(cut ? "[.!?…-]\\s*\\W*" : open)\(like)[,.!:?]"), !(r.isEmpty && more) { return direct(r) }
+        if !cut, let r = after("^\\W*\(like)\\b(?!\\W*(?:on|down|below|section|sections|the|to|in|and|this|that|your|if|or|is|was|for|a|with|it|here|what|changes|message)\\b)"), !(r.isEmpty && more) { return direct(r) }
+        if after("\\b\(exact)\\b") != nil || !more && after(",\\s*\(like)\\W*$") != nil { return .mid(t) }
+        return .none
+    }
+    // The one sentence that holds the name, without it: "okay stop na, Comet" is still just "okay stop na".
+    static func sentence(_ t: String) -> String {
+        let parts = t.replacingOccurrences(of: "([.!?…])\\s+", with: "$1\n", options: .regularExpression).components(separatedBy: "\n")
+        let one = parts.last { $0.range(of: "\\b(?:\(exact)|\(like))\\b", options: [.regularExpression, .caseInsensitive]) != nil } ?? t
+        return one.replacingOccurrences(of: "\\W*\\b(?:\(exact)|\(like))\\b\\W*", with: " ", options: [.regularExpression, .caseInsensitive]).trimmingCharacters(in: CharacterSet(charactersIn: " ,.:;!?-…"))
     }
 }
 
 final class Ear {
     let q = DispatchQueue(label: "comet.ear")
-    var onWake: () -> Void = {}, onPartial: (String) -> Void = { _ in }, onFinal: (String, Bool) -> Void = { _, _ in }, onNothing: () -> Void = {}, onSent: () -> Void = {}, onLevel: (Float) -> Void = { _ in }
-    var log: (String) -> Void = { _ in }, onAlive: (Float) -> Void = { _ in }
+    var onWake: () -> Void = {}, onPartial: (String) -> Void = { _ in }, onFinal: (Call, String) -> Void = { _, _ in }, onNothing: () -> Void = {}, onSent: () -> Void = {}, onLevel: (Float) -> Void = { _ in }
+    var log: (String) -> Void = { _ in }, trace: (String) -> Void = { _ in }, onAlive: (Float) -> Void = { _ in }
     private var alive: [Float]? = []
     func check() { q.async { self.alive = [] } }
     private var pre: [[Float]] = [], seg: [Float] = [], rest: [Float] = []
@@ -123,7 +140,8 @@ final class Ear {
                     guard me == self.id else { return }
                     self.busy = false
                     guard let t, !t.isEmpty, self.command else { return }
-                    let said = strip ? Name.find(t, start: true, more: true) ?? t : t, n = said.split(separator: " ").count
+                    _ = strip
+                    let said = t, n = said.split(separator: " ").count
                     // done when the words stop, even if the room does not
                     if n > self.words { self.words = n; self.grewAt = at }
                     else if n > 0, at - self.grewAt > self.sec * 5 / 4 { return self.finish(self.seg) }
@@ -132,22 +150,23 @@ final class Ear {
             }
             return
         }
-        if seg.count > 6 * sec { seg.removeFirst(seg.count - 3 * sec); checked = min(checked, seg.count); trimmed = true }
-        let ended = quiet > Int(0.8 * 16000)
-        // long unbroken sound is music or a video: look less often
-        if ended || (!busy && seg.count >= sec && seg.count - checked > (trimmed ? 3 * sec / 2 : 2 * sec / 3)) {
+        // keep the last breath of talk, so "..., Comet" at the end still has its request
+        if seg.count > 15 * sec { let n = seg.count - 12 * sec; seg.removeFirst(n); checked = max(0, checked - n); trimmed = true }
+        let ended = quiet > Int(0.8 * 16000), long = seg.count > 5 * sec
+        // long unbroken sound is music, a video or a conversation: look less often, and only at the newest part
+        if ended || (!busy && seg.count >= sec && seg.count - checked > (long ? 3 * sec / 2 : 2 * sec / 3)) {
             checked = seg.count; busy = true
-            let me = id, snap = seg, start = !trimmed
-            Whisper.text(snap, port: Whisper.fast) { t in self.q.async {
+            let me = id, snap = seg, was = trimmed
+            Whisper.text(long ? Array(seg.suffix(4 * sec)) : snap, port: Whisper.fast) { t in self.q.async {
                 if me == self.id { self.busy = false }
                 guard let t, !t.isEmpty, !self.command, !self.deaf else { return }
                 self.log("heard: \(t)")
-                guard let r = Name.find(t, start: start, more: !ended) else { return }
+                let c = Name.call(t, cut: long || was, more: !ended)
+                guard c != .none else { return }
                 self.command = true; self.called = true; self.deadline = self.clock + 7 * self.sec
-                self.words = r.split(separator: " ").count; self.grewAt = snap.count; self.peak = 0
+                self.words = c == .bare ? 0 : t.split(separator: " ").count; self.grewAt = me == self.id ? self.seg.count : 0; self.peak = 0
                 self.onWake()
-                if !r.isEmpty { self.onPartial(r) }
-                if ended { if r.isEmpty { self.called = false } else { self.finish(snap) } }
+                if ended { if c == .bare { self.called = false } else { self.finish(snap) } }
             } }
         }
         if ended { inSeg = false; seg = []; pre = []; loud = 0 }
@@ -156,12 +175,13 @@ final class Ear {
         let strip = called
         command = false; reset(); onSent()
         Whisper.text(s, port: Whisper.best) { t in self.q.async {
-            var r = t ?? ""
-            let after = Name.find(r, start: true, more: false), named = strip || after != nil
-            r = after ?? r
-            if !r.isEmpty { return self.onFinal(r, named) }
+            let c = Name.call(t ?? ""), kind = "\(c)".prefix { $0 != "(" }
+            self.trace("\(kind), \(t == nil ? "no answer from Whisper" : "\(t!.split(separator: " ").count) words"), \(String(format: "%.1f", Double(s.count) / 16000))s of sound")
+            let t = t ?? ""
+            // the small model heard the name but the big one wrote something else: let the agent judge it
+            if !t.isEmpty, c != .bare { return self.onFinal(c == .none && strip ? .mid(t) : c, t) }
             // only the name so far: wait for the rest
-            guard named else { return self.onNothing() }
+            guard strip || c == .bare else { return self.onNothing() }
             self.command = true; self.called = false; self.deadline = self.clock + 7 * self.sec
         } }
     }
