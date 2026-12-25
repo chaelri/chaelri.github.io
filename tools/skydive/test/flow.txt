@@ -1,0 +1,16 @@
+# full Messenger-style flow on the local page
+--window "Skydive test" front
+hover "Old video"
+click "Message actions"
+click "Unsend"
+click "Remove"
+wait "You deleted a message"
+click "Attach a file"
+pickfile "/Users/charliecayno/Desktop/Christmas-2026-Reel/Christmas-2026-Reel-Portrait-Messenger.mp4"
+wait "Attached Christmas-2026-Reel-Portrait-Messenger.mp4 18217902"
+click "Write here"
+type "Merry Christmas mahal 🎄 (test)"
+click "Send it"
+wait "Delivered: Merry Christmas mahal 🎄 (test) / Attached Christmas"
+click "Way down"
+wait "Low clicked"
