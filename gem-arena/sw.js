@@ -9,7 +9,7 @@
 // One fixed shell cache. (A Date.now() name made a new cache every time the browser restarted the worker,
 // and caches.match() then served the OLDEST copy on a slow network - a stale, crashing build.)
 // Bump SW_VERSION on any change to this file; network-first keeps the shell itself fresh.
-const SW_VERSION = 110;
+const SW_VERSION = 111;
 const SHELL_CACHE = "gem-arena-shell";
 const CDN_CACHE = "gem-arena-cdn-v1";
 const SFX_CACHE = "gem-arena-sfx-v1";
@@ -29,7 +29,7 @@ const CORE_ASSETS = [
   "./story/scenes.js?v=5",
   "./voice/lines.js?v=4",
   "./js/scenes.js?v=6",
-  "./js/core.js?v=20",
+  "./js/core.js?v=21",
   "./js/bosslab.js?v=1",
   "./js/victory.js?v=14",
   "./js/balert.js?v=5",
@@ -39,8 +39,8 @@ const CORE_ASSETS = [
   "./js/net.js?v=10",
   "./js/duo.js?v=15",
   "./js/squad.js?v=4",
-  "./js/lobby.js?v=2",
-  "./js/climb.js?v=1",
+  "./js/lobby.js?v=3",
+  "./js/climb.js?v=2",
   "./js/poses.js?v=1",
   "./js/variants.js?v=1",
   "./js/world.js?v=16",
@@ -65,7 +65,7 @@ const CORE_ASSETS = [
   "./js/skills.js?v=24",
   "./js/game.js?v=31",
   "./js/stadium.js?v=5",
-  "./js/story.js?v=53",
+  "./js/story.js?v=54",
   "./js/update.js?v=59",
   "./js/team.js?v=30",
   "./js/royale-map.js?v=14",
@@ -89,7 +89,7 @@ const CORE_ASSETS = [
   "./js/royale-anim.js?v=13",
   "./js/royale-power.js?v=7",
   "./js/royale-icons.js?v=1",
-  "./js/royale.js?v=56",
+  "./js/royale.js?v=57",
   "./js/royale-warm.js?v=2",
   "./js/practice.js?v=5",
   "./js/cards.js?v=1",

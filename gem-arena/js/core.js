@@ -2,7 +2,13 @@
 THREE.ColorManagement.enabled=false;
 const $=id=>document.getElementById(id);
 /* progress save (meta/save.js); falls back to memory when storage is blocked */
-const STORE=(()=>{try{localStorage.setItem('__ga','1');localStorage.removeItem('__ga');return localStorage}catch(e){const m=new Map();return{getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)}}})();
+const RAW_STORE=(()=>{try{localStorage.setItem('__ga','1');localStorage.removeItem('__ga');return localStorage}catch(e){const m=new Map();return{getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)}}})();
+/* test mode (settings): the game runs on its own copy of the save, everything unlocked (js/climb.js). The real one is never written */
+const TESTM=RAW_STORE.getItem('gemArenaDev')==='1';
+const STORE=TESTM?{getItem:k=>RAW_STORE.getItem('dev.'+k),setItem:(k,v)=>RAW_STORE.setItem('dev.'+k,v),removeItem:k=>RAW_STORE.removeItem('dev.'+k)}:RAW_STORE;
+function testMode(on){
+  if(on)for(const k of['gemArenaSave','gemArenaRoyale']){const v=RAW_STORE.getItem(k);RAW_STORE.removeItem('dev.'+k+'.bak');if(v===null)RAW_STORE.removeItem('dev.'+k);else RAW_STORE.setItem('dev.'+k,v)}
+  RAW_STORE.setItem('gemArenaDev',on?'1':'0');location.reload()}
 const SV=loadSave(STORE,Date.now());
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),seg=(t,a,b)=>clamp((t-a)/(b-a)),ease=k=>k*k*(3-2*k),easeOut=k=>1-(1-k)*(1-k);
 const angLerp=(a,b,t)=>{const d=((b-a+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;return a+d*t};

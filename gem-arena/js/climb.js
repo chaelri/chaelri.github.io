@@ -24,6 +24,13 @@ function climbInit(){
   if(SV.s.flags.mas)return;SV.s.flags.mas=1;
   for(const[c,h]of Object.entries(brSave.hero||{}))if(MAS_TITLE[c]){masOf(c).p+=15*h.g+30*h.w+5*h.k;masClaim(c)}persist()}
 
+/* test mode: every look, trail, knockout, title, mastery level, second skill and story stage, plus shards to spare */
+function testUnlock(){
+  if(!TESTM)return;const s=SV.s,heroes=Object.keys(MAS_TITLE);
+  for(const c of heroes){const m=masOf(c);m.p=Math.max(m.p,MAS_AT[MAS_MAX]);m.l=MAS_MAX;for(const i of[...SHOP.look.list,...SHOP.look.mas])s.own[`look:${c}:${i.id}`]=1}
+  for(const k of['trail','ko'])for(const i of SHOP[k].list)s.own[`${k}:${i.id}`]=1;
+  for(const[at]of RANK_GIFT)s.rank.got[at]=1;s.rank.best=1;s.wallet.shards=99999;persist();renderWallet()}
+
 /* ---- rank ---- */
 /* where a result takes you. pure, so tests can call it */
 function rankStep(n,{won,place,total,ko}){
@@ -74,10 +81,10 @@ function maDraw(){
 /* the standard skills in the same few words as the second versions */
 const SK_SAY={sword:'spin through them and push them off',bow:'a vine races to your target and roots them',support:'the banner makes you faster and hit harder',veya:'thorns root whoever stands in the bed',rook:'one long dash that marks whoever it hits',bram:'hold the shield, then send the damage back as a shockwave',sable:'blink behind them, cut and daze',koa:'ride the wave and drag foes along',iris:'two quick rounds that follow your target, long range',kiln:'the chain drags them to you',vex:'five feathers in a fan, then call them home',lumi:'hang a lantern that heals friends and shoots at foes'};
 function lbPlate(){
-  const m=masOf(G.cls),l=masLv(G.cls);$('lbRank').textContent=SV.s.rank.n;$('lbStat').textContent=SV.s.title||'no title yet';$('lbMe').setAttribute('aria-label',`${duoName||'player'}, rank ${SV.s.rank.n}. open the climb`);
+  const m=masOf(G.cls),l=masLv(G.cls);$('lbRank').textContent=SV.s.rank.n;$('lbStat').textContent=TESTM?'test mode':SV.s.title||'no title yet';$('lbMe').setAttribute('aria-label',`${duoName||'player'}, rank ${SV.s.rank.n}. open the climb`);
   $('lbMasN').textContent=l;$('lbMasB').style.setProperty('--v',masPart(m.p,l));$('lbMasB').setAttribute('aria-label',`${BR_HERO[G.cls].name} mastery ${l}`)}
 {
-  climbInit();
+  climbInit();testUnlock();
   const draw=lbDraw;lbDraw=function(){draw.apply(this,arguments);lbPlate()};
   const view=lbView;lbView=function(v){view.apply(this,arguments);if(v==='climb')clDraw();if(v==='mastery')maDraw();if(v==='home')lbPlate()};
   $('lbMe').onclick=()=>{if(LB.q)return;audio();sfx('spark');lbView('climb')};

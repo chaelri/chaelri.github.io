@@ -158,7 +158,8 @@ const LB_SET=[
   {name:'sound',opts:[['on',true],['off',false]],get:()=>!muted,set:v=>setMute(!v)},
   {name:'frame rate',opts:[['auto','auto'],['60','60']],get:()=>FPS_MODE==='60'?'60':'auto',set:v=>{FPS_MODE=v;FPS_CAP=v==='60'?60:0;fpsSlow=0;try{localStorage.setItem('gemArenaFpsMode',v)}catch(e){}}},
   {name:'action camera',opts:[['on',true],['off',false]],get:()=>CINE,set:v=>setCine(v)},
-  {name:'who is playing',opts:DUO_NAMES.map(n=>[n,n]),get:()=>duoName,set:v=>{duoName=v;try{localStorage.setItem('gemArenaMe',v)}catch(e){}lbDraw()}}];
+  {name:'who is playing',opts:DUO_NAMES.map(n=>[n,n]),get:()=>duoName,set:v=>{duoName=v;try{localStorage.setItem('gemArenaMe',v)}catch(e){}lbDraw()}},
+  {name:'test mode',opts:[['off',false],['unlock all',true]],get:()=>TESTM,set:v=>{if(v!==TESTM)testMode(v)}}];
 function shDraw(){$('shB').innerHTML=LB_SET.map((s,i)=>`<div class="shR"><span>${s.name}</span><div class="brP" role="group" aria-label="${s.name}">${s.opts.map(([n,v],j)=>`<button type="button" data-i="${i}" data-j="${j}" class="${s.get()===v?'on':''}" aria-pressed="${s.get()===v}">${n}</button>`).join('')}</div></div>`).join('')}
 function shOpen(on){$('lbSheet').classList.toggle('on',on);if(on){shDraw();$('shX').focus({preventScroll:true})}else $('lbSet').focus({preventScroll:true})}
 

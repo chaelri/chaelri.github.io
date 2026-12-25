@@ -6,7 +6,7 @@
    G.wave stays the difficulty tier (stage tier + wave index), so enemy scaling and rock hp work unchanged. */
 const SS={st:null,i:0,end:false,res:null,sel:0,busy:false,act:null};
 const stIdx=id=>STAGES.findIndex(s=>s.id===id);
-const isOpen=i=>i>=0&&i<STAGES.length&&unlocked(STAGES,SV.s.story.done,i);
+const isOpen=i=>i>=0&&i<STAGES.length&&(TESTM||unlocked(STAGES,SV.s.story.done,i));
 const doneOf=id=>SV.s.story.done[id];
 const curW=()=>SS.st.waves[Math.min(SS.i,SS.st.waves.length-1)];
 const escH=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
