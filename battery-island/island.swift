@@ -1701,6 +1701,22 @@ struct ClaudeText: View {
             .fixedSize(horizontal: false, vertical: true)
     }
 
+    func copyButton(_ text: String) -> some View {
+        HStack {
+            Spacer(minLength: 0)
+            Button {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(text, forType: .string)
+            } label: {
+                Label("Copy", systemImage: "doc.on.doc")
+                    .font(.system(size: 11, weight: .bold, design: .rounded))
+                    .padding(.horizontal, 12).padding(.vertical, 6)
+                    .background(Capsule().fill(.white.opacity(0.14)))
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
     var body: some View {
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(Array(pieces(text).enumerated()), id: \.offset) { _, piece in
@@ -1710,26 +1726,18 @@ struct ClaudeText: View {
                     case .quote(let text):
                         VStack(alignment: .leading, spacing: 8) {
                             prose(text).foregroundStyle(.white)
-                            HStack {
-                                Spacer(minLength: 0)
-                                Button {
-                                    NSPasteboard.general.clearContents()
-                                    NSPasteboard.general.setString(text, forType: .string)
-                                } label: {
-                                    Label("Copy", systemImage: "doc.on.doc")
-                                        .font(.system(size: 11, weight: .bold, design: .rounded))
-                                        .padding(.horizontal, 12).padding(.vertical, 6)
-                                        .background(Capsule().fill(.white.opacity(0.14)))
-                                }
-                                .buttonStyle(.plain)
-                            }
+                            copyButton(text)
                         }
                         .padding(16)
                         .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.09)))
                     case .code(let text):
-                        mono(text, 0.82).padding(8)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.white.opacity(0.08)))
+                        VStack(alignment: .leading, spacing: 8) {
+                            mono(text, 0.82)
+                            copyButton(text)
+                        }
+                        .padding(10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.white.opacity(0.08)))
                     case .table(let rows):
                         VStack(alignment: .leading, spacing: 6) {
                             ForEach(Array(rows.enumerated()), id: \.offset) { i, row in
