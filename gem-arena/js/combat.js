@@ -11,6 +11,16 @@ const STURDY={golem:1,ram:1,titan:1},FLINCH=.5;
 function flinch(e){if(e.elite||STURDY[e.type]||e.state==='spawn'||e.state==='dead'||AUTO_HIT)return;e.stag=FLINCH;
   if(e.state!=='chase'){e.state='recover';e.t=0}e.combo=0;e.quick=false;e.cd=Math.max(e.cd||0,.9);
   if(e.slamRing){scene.remove(e.slamRing);e.slamRing=null}if(e.line){scene.remove(e.line);e.line=null}if(e.tele){scene.remove(e.tele.g);e.tele=null}e.rain=null}
+function hitChunks(e,dx,dz,L,el,cr,acc){
+  const k=EL[el]?el:'gem',cols=EL[k].blade||['#fff6dc','#cf9226'],nx=dx/L,nz=dz/L,ang=Math.atan2(nx,nz),sz=e.T.size||1,hy=Math.max(.7,sz*.85);
+  const hx=e.x-nx*Math.min(.5,.35*sz),hz=e.z-nz*Math.min(.5,.35*sz),cnt=shards.length>160?1:acc?1:cr?6:3;
+  for(let i=0;i<cnt;i++){
+    const a=ang+rnd(-.7,.7),sp=rnd(4,cr?8.5:6.5),m=bp(shardG,shardMat(cols));
+    m.position.set(e.x+nx*.2,hy,e.z+nz*.2);m.scale.setScalar(rnd(.82,cr?1.32:1.08));
+    shards.push({m,vx:Math.sin(a)*sp,vz:Math.cos(a)*sp,vy:rnd(3.2,6.2),rx:rnd(-10,10),rz:rnd(-10,10),t:0,life:rnd(.38,.6)});
+  }
+  for(let i=0,n=acc?1:cr?4:2;i<n;i++)trail(hx+rnd(-.25,.25),hy+rnd(-.15,.25),hz+rnd(-.25,.25),k,.28,rnd(1,1.4));
+}
 function hitEnemy(e,base,o){ // o:{x,z,kb,el,bonus,kind}
   if(e===G.boss&&G.bossIntro?.lair)return;
   const m=mult(o.el,e.el),cr=o.crit||o.kind!=='nova'&&Math.random()<U.crit*.1,sk=o.basic?1:SKM();
@@ -20,6 +30,7 @@ function hitEnemy(e,base,o){ // o:{x,z,kb,el,bonus,kind}
   if(e===G.boss)$('bossBar').animate([{transform:'translateX(-5px)'},{transform:'translateX(5px)'},{transform:'none'}],{duration:180});e.flash.value=1;e.ghostWait=.35;e.shakeT=.25;e.pop=1;
   const dx=e.x-o.x,dz=e.z-o.z,L=Math.hypot(dx,dz)||1,k=o.kb/e.T.size*(e.frozen>0?.3:1)*(e.state==='wind'||e.state==='dash'?.12:1); /* poise: once it commits, hits do not push it off its attack */e.kx+=dx/L*k;e.kz+=dz/L*k;
   e.body.scale.set(1.18,.8,1.18);
+  hitChunks(e,dx,dz,L,o.el,cr,o.acc);
   if(o.acc){e.accD=(e.accN&&!e.accN.dead&&nums.includes(e.accN)?e.accD:0)+dmg;e.accN=holdNum(e.accN,e.x,e.T.size*1.3+.7,e.z,e.accD,'acc',null,.8)}
   else popNum(e.x,e.T.size*1.3+.7,e.z,dmg,cr?'crit':m<1?'resist':'');
   if(P.tallyOn&&!o.basic&&!AUTO_HIT){P.tally+=dmg;P.tallyN++;P.tallyLast=G.time}
