@@ -163,7 +163,7 @@ func readPage(text: Bool, max: Int, onlyNew: Bool = false) throws -> String {
     walk(root) { e, r, labels in
         guard actionable.contains(r) || r == "AXHeading" || (text && r == "AXStaticText") else { return true }
         guard let l = labels.first(where: { !$0.trimmingCharacters(in: .whitespaces).isEmpty }), let f = frame(e), r == "AXHeading" || (f.width > 1 && f.height > 1), win.intersects(f) else { return true }
-        let t = String(l.replacingOccurrences(of: "\n", with: " ").prefix(60)), k = String(r.dropFirst(2)).lowercased()
+        let t = String(l.replacingOccurrences(of: "\n", with: " ").prefix(text && r == "AXStaticText" ? 300 : 60)), k = String(r.dropFirst(2)).lowercased()
         if groups[k] == nil { order.append(k); groups[k] = [] }
         if !groups[k]!.contains(t) { groups[k]!.append(t) }
         return true

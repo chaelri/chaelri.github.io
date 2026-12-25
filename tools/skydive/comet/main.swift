@@ -1,0 +1,309 @@
+// Comet: the little agy hill in the lower left corner. Say "Hey Comet", press Option-C, or point at the corner to type.
+import AppKit
+import AVFoundation
+import Carbon.HIToolbox
+import WebKit
+
+setbuf(stdout, nil)
+let args = Array(CommandLine.arguments.dropFirst()), center = DistributedNotificationCenter.default(), channel = Notification.Name("com.charlie.comet")
+let prefs = UserDefaults(suiteName: "com.charlie.comet")!
+let bling = NSHomeDirectory() + "/bling", pidFile = bling + "/comet.pid", logFile = NSHomeDirectory() + "/Library/Logs/Comet.log"
+func note(_ s: String) {
+    // what was done, never what was overheard
+    guard let d = "\(Date().formatted(.iso8601)) \(s)\n".data(using: .utf8) else { return }
+    if let h = FileHandle(forWritingAtPath: logFile) { h.seekToEndOfFile(); h.write(d); try? h.close() } else { try? d.write(to: URL(fileURLWithPath: logFile)) }
+}
+
+// Things Comet does itself, without asking an agent.
+enum Local: Equatable { case stop, type, aloud(Bool), pause, use(claude: Bool, rest: String), ask(String) }
+func route(_ raw: String) -> Local {
+    let t = raw.trimmingCharacters(in: CharacterSet(charactersIn: " ,.!?")), n = t.split(separator: " ").count
+    func m(_ p: String) -> Range<String.Index>? { t.range(of: p, options: [.regularExpression, .caseInsensitive]) }
+    if m("^(please )?(stop|cancel|never ?mind|tama na|wag na|huwag na|itigil mo)( it| that| na| muna)?$") != nil { return .stop }
+    if let r = m(#"^(please |paki ?)?(use|switch to|gamitin mo( si| ang)?|gamit ka ng) (claude|claud|cloud|clod|gemini|jiminy)\b( now| na| muna| please)*[ ,.:]*"#) {
+        return .use(claude: t[r].range(of: "gemini|jiminy", options: [.regularExpression, .caseInsensitive]) == nil, rest: String(t[r.upperBound...]))
+    }
+    if n <= 8 {
+        if m(#"\btype\b.*\b(ko|ako|lang|muna)\b"#) != nil || m(#"^(i'?ll|let me|i will|i want to|i'd rather|magta-?type|mag-?type)( just)?( type| ako)?( it| for now| instead| muna| lang| na)*$"#) != nil && m("type") != nil { return .type }
+        if m(#"\b(captions? only|stop (talking|reading|speaking)|(don'?t|wag|huwag).*(read|talk|speak|basahin|magsalita))"#) != nil { return .aloud(false) }
+        if m(#"\b(out loud|aloud|talk to me|magsalita ka|basahin mo nang malakas)\b"#) != nil { return .aloud(true) }
+        if m(#"\b(stop|pause) listening|(wag|huwag) ka muna(ng)? makinig"#) != nil { return .pause }
+    }
+    return .ask(t)
+}
+
+final class Panel: NSPanel {
+    var typing = false
+    override var canBecomeKey: Bool { typing }
+}
+final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, NSMenuDelegate {
+    let panel: Panel, web: WKWebView, ear = Ear(), voice = AVSpeechSynthesizer(), size = NSSize(width: 560, height: 420)
+    lazy var mic = Mic(ear)
+    let gemini = Brain(claude: false), claude = Brain(claude: true)
+    var useClaude = false, usedAt = Date()
+    var brain: Brain { useClaude ? claude : gemini }
+    var state = "rest", rects: [CGRect] = [], typing = false, byHover = false, keep = false, waiting: String?, robot = false
+    var hideAt: Date?, inCorner: Date?, awayAt: Date?, seenStop = Date(), lastStep = "", tick: Timer?, key: EventHotKeyRef?, ready = false, looked = NSPoint.zero
+    var busy: Bool { gemini.busy || claude.busy }
+    var paused: Bool { get { prefs.bool(forKey: "paused") } set { prefs.set(newValue, forKey: "paused") } }
+    var aloud: Bool { get { prefs.bool(forKey: "aloud") } set { prefs.set(newValue, forKey: "aloud") } }
+
+    override init() {
+        let cfg = WKWebViewConfiguration()
+        web = WKWebView(frame: NSRect(origin: .zero, size: size), configuration: cfg)
+        panel = Panel(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        super.init()
+        cfg.userContentController.add(self, name: "comet")
+        web.setValue(false, forKey: "drawsBackground")
+        panel.isOpaque = false; panel.backgroundColor = .clear; panel.hasShadow = false; panel.level = .statusBar; panel.hidesOnDeactivate = false
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]; panel.ignoresMouseEvents = true
+        panel.contentView = web; panel.isReleasedWhenClosed = false
+        let ui = URL(fileURLWithPath: repo + "/tools/skydive/comet/ui.html")
+        web.loadFileURL(ui, allowingReadAccessTo: ui.deletingLastPathComponent())
+        place(); panel.orderFrontRegardless()
+        voice.delegate = self
+        NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in self?.place() }
+        // Skydive marks its own mouse, so its clicks pass straight through Comet
+        NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged]) { [weak self] e in self?.robot = e.cgEvent?.getIntegerValueField(.eventSourceUserData) == 0x5D1BE }
+        NSEvent.addLocalMonitorForEvents(matching: [.rightMouseDown, .leftMouseDown]) { [weak self] e in self?.press(e) ?? e }
+        ear.onWake = { [weak self] in DispatchQueue.main.async { self?.woke() } }
+        ear.onPartial = { [weak self] t in DispatchQueue.main.async { self?.caption("", t) } }
+        ear.onFinal = { [weak self] t in DispatchQueue.main.async { self?.caption("", t); self?.take(t) } }
+        ear.onNothing = { [weak self] in DispatchQueue.main.async { guard let self, self.state == "listen" else { return }; self.busy ? self.show("think") : self.rest() } }
+        ear.onAlive = { [weak self] v in DispatchQueue.main.async { note("mic level \(String(format: "%.4f", v))"); if v < 0.00001 { self?.toast("The microphone is on but silent. Check it in System Settings, Sound.", "stop", secs: 10) } } }
+        ear.onLevel = { [weak self] v in DispatchQueue.main.async { self?.js("mic(\(v))") } }
+        let t = Timer(timeInterval: 0.05, repeats: true) { [weak self] _ in self?.beat() }
+        RunLoop.main.add(t, forMode: .common); tick = t
+        hotKey()
+        center.addObserver(forName: channel, object: nil, queue: .main) { [weak self] n in self?.remote(n.userInfo as? [String: String] ?? [:]) }
+        Whisper.start()
+        if !paused { listen() }
+        gemini.warm()
+    }
+    func place() { if let s = NSScreen.screens.first { panel.setFrame(NSRect(origin: s.frame.origin, size: size), display: true) } }
+    func js(_ s: String) { web.evaluateJavaScript(s) }
+    func lit(_ s: String) -> String { String(data: try! JSONSerialization.data(withJSONObject: [s]), encoding: .utf8)! + "[0]" }
+
+    // MARK: looks
+    func show(_ s: String) { state = s; js("state('\(s)',\(busy))") }
+    func caption(_ who: String, _ t: String) { hideAt = nil; js("cap(\(lit(who)),\(lit(t)))") }
+    func rest() {
+        hideAt = nil; caption("", "")
+        if keep { show("idle"); if !typing { openType(hover: false) } } else if typing { show("idle") } else { show("rest") }
+    }
+    func toast(_ t: String, _ st: String = "say", secs: Double = 3.5) { show(st); caption("", t); hideAt = Date().addingTimeInterval(secs) }
+    func openType(hover: Bool) {
+        typing = true; byHover = hover; awayAt = nil; ear.cancel()
+        if state == "rest" || state == "listen" { show(busy ? "think" : "idle"); if !busy { caption("", "") } }
+        js("brain('\(brain.name)')"); panel.typing = true; panel.ignoresMouseEvents = false; panel.makeKey(); panel.makeFirstResponder(web); js("typing(true)")
+    }
+    func closeType() {
+        typing = false; byHover = false; js("typing(false)"); panel.typing = false
+        // hand the keyboard back to the app Charlie was in
+        if panel.isKeyWindow { panel.orderOut(nil); panel.orderFrontRegardless() }
+        if !busy, hideAt == nil, state != "listen" { rest() }
+    }
+
+    // MARK: hearing
+    func listen() {
+        AVCaptureDevice.requestAccess(for: .audio) { ok in DispatchQueue.main.async {
+            guard ok else { note("mic not allowed"); return self.toast("I can't hear you yet. Allow the microphone for Island in System Settings, Privacy.", "stop", secs: 12) }
+            do { self.ear.check(); try self.mic.start(); note("listening on \(self.mic.engine.inputNode.inputFormat(forBus: 0).sampleRate) Hz") } catch { note("mic: \(error.localizedDescription)"); self.toast("The microphone did not start.", "stop", secs: 8) }
+        } }
+    }
+    func woke() { if voice.isSpeaking { voice.stopSpeaking(at: .immediate) }; js("mic(0)"); show("listen"); caption("", "") }
+    func setPaused(_ p: Bool) {
+        paused = p; js("document.body.classList.toggle('off',\(p))")
+        if p { ear.cancel(); mic.stop(); toast("Not listening. Press Option-C or point at the corner to type.") } else { listen(); toast("Listening again.") }
+    }
+
+    // MARK: doing
+    func take(_ t: String) {
+        // Claude is for the hurry; after ten quiet minutes it is Gemini again
+        if useClaude, Date().timeIntervalSince(usedAt) > 600 { useClaude = false }
+        usedAt = Date()
+        switch route(t) {
+        case .stop: stop()
+        case .type: keep = true; busy ? show("think") : rest(); openType(hover: false)
+        case .aloud(let on): aloud = on; finish(on ? "Okay, I'll read my answers out loud." : "Okay, captions only.")
+        case .pause: setPaused(true)
+        case .use(let c, let more):
+            useClaude = c; js("brain('\(brain.name)')")
+            if more.isEmpty { finish("\(brain.name) is on.") } else { take(more) }
+        case .ask(let q):
+            guard !q.isEmpty else { return rest() }
+            if busy { waiting = q; caption("", q); return show("think") }
+            let b = brain, at = Date()
+            b.ask(q) { [weak self] a, err in
+                guard let self else { return }
+                note("\(b.name) \(err == nil ? "answered" : "failed: \(err!)") in \(String(format: "%.1f", Date().timeIntervalSince(at)))s")
+                if let err { self.show("stop"); self.caption(b.name, err.count > 160 ? "\(b.name) had a problem. Try again." : err); self.hideAt = Date().addingTimeInterval(6) }
+                else { self.finish(self.plain(a ?? "Done."), who: b.name) }
+                if let w = self.waiting { self.waiting = nil; self.take(w) }
+            }
+            show("think"); caption("", q)
+        }
+    }
+    func plain(_ s: String) -> String { s.replacingOccurrences(of: #"[*`#]+"#, with: "", options: .regularExpression).trimmingCharacters(in: .whitespacesAndNewlines) }
+    func finish(_ t: String, who: String = "") {
+        show("say"); caption(who, t)
+        hideAt = Date().addingTimeInterval(max(4, Double(t.split(separator: " ").count) * 0.38 + 2))
+        if aloud { speak(t) } else { asked(t) }
+        // the mouth stops after a moment when it is captions only
+        if !aloud { DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { if self.state == "say" { self.show("idle") } } }
+    }
+    // It asked something: hear the answer without the name.
+    func asked(_ t: String) { if t.hasSuffix("?"), !paused, !typing { ear.open(10); hideAt = Date().addingTimeInterval(11) } }
+    func stop() {
+        let was = busy || voice.isSpeaking
+        voice.stopSpeaking(at: .immediate); waiting = nil; gemini.stop(); claude.stop(); ear.cancel()
+        if let d = FileManager.default.contents(atPath: bling + "/skydive.json"), let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let p = j["pid"] as? Int, p > 1, isSkydive(pid_t(p)) { kill(pid_t(p), SIGUSR1) }
+        toast(was ? "Stopped." : "Okay.", "stop", secs: 2.5); brain.warm()
+    }
+    func isSkydive(_ p: pid_t) -> Bool { var b = [CChar](repeating: 0, count: 4096); return proc_pidpath(p, &b, 4096) > 0 && String(cString: b).hasSuffix("/skydive") }
+
+    // MARK: speaking, always a man's voice
+    static var men: [AVSpeechSynthesisVoice] {
+        AVSpeechSynthesisVoice.speechVoices().filter { $0.language.hasPrefix("en") && $0.gender == .male && !$0.voiceTraits.contains(.isNoveltyVoice) && !$0.identifier.contains("eloquence") && !["Fred", "Ralph", "Junior", "Albert"].contains($0.name) }
+            .sorted { ($0.quality.rawValue, $0.name == "Daniel" ? 1 : 0) > ($1.quality.rawValue, $1.name == "Daniel" ? 1 : 0) }
+    }
+    func speak(_ t: String) {
+        let u = AVSpeechUtterance(string: t)
+        u.voice = prefs.string(forKey: "voice").flatMap { AVSpeechSynthesisVoice(identifier: $0) } ?? App.men.first ?? AVSpeechSynthesisVoice(language: "en-GB")
+        ear.setDeaf(true); hideAt = nil; voice.speak(u)
+    }
+    func hush(_ u: AVSpeechUtterance) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { guard !self.voice.isSpeaking else { return }
+            self.ear.setDeaf(false); if self.state == "say" { self.show("idle"); self.hideAt = Date().addingTimeInterval(2.5); self.asked(u.speechString) } }
+    }
+    func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) { hush(u) }
+    func speechSynthesizer(_ s: AVSpeechSynthesizer, didCancel u: AVSpeechUtterance) { ear.setDeaf(false) }
+
+    // MARK: every 50 ms: the corner, click-through, Skydive's steps
+    func beat() {
+        let m = NSEvent.mouseLocation, f = panel.frame, x = m.x - f.minX, y = m.y - f.minY, now = Date()
+        let hill = CGRect(x: 14, y: 0, width: 108, height: state == "rest" ? 40 : 110)
+        let over = hill.contains(CGPoint(x: x, y: y)) || rects.contains { $0.insetBy(dx: -4, dy: -4).contains(CGPoint(x: x, y: f.height - y)) }
+        let pass = robot || !over
+        if panel.ignoresMouseEvents != pass { panel.ignoresMouseEvents = pass }
+        if m != looked, state != "rest" || Int(now.timeIntervalSince1970 * 20) % 4 == 0 { looked = m; js("look(\(max(-1, min(1, (x - 70) / 600))),\(max(-1, min(1, (70 - y) / 500))))") }
+        // the very corner, held for a moment
+        if !robot, !typing, state != "listen", x >= -1, y >= -1, x < 70, y < 40 {
+            if inCorner == nil { inCorner = now } else if now.timeIntervalSince(inCorner!) > 0.18, awayAt == nil { openType(hover: true) }
+        } else { inCorner = nil; if x > 160 || y > 140 { awayAt = nil } }
+        if typing, byHover, !busy, hideAt == nil {
+            if x > f.width + 20 || y > 260 {
+                if awayAt == nil { awayAt = now } else if now.timeIntervalSince(awayAt!) > 0.7 { awayAt = now.addingTimeInterval(60); web.evaluateJavaScript("T.value.length") { v, _ in if (v as? Int ?? 0) == 0 { self.closeType() } else { self.byHover = false } } }
+            } else { awayAt = nil }
+        }
+        if let h = hideAt, now > h, !over { rest() }
+        if busy { step() }
+        if let d = (try? FileManager.default.attributesOfItem(atPath: bling + "/skydive-stopped"))?[.modificationDate] as? Date, d > seenStop { seenStop = d; if busy { stop() } }
+    }
+    func step() {
+        guard state == "think" || state == "work", let d = FileManager.default.contents(atPath: bling + "/skydive.json"), let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
+              let s = j["step"] as? String, let at = j["at"] as? Double, Date().timeIntervalSince1970 - at < 6, s != lastStep else { return }
+        lastStep = s; if state != "work" { show("work") }; caption(brain.name, s)
+    }
+
+    // MARK: input
+    func press(_ e: NSEvent) -> NSEvent? {
+        let p = e.locationInWindow
+        guard e.window === panel, p.x < 122, p.y < 110 else { return e }
+        if e.type == .rightMouseDown { NSMenu.popUpContextMenu(menu(), with: e, for: web); return nil }
+        if typing { closeType() } else if paused { openType(hover: false) } else if !busy { ear.open(8); woke() }
+        return nil
+    }
+    func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
+        guard let b = m.body as? [String: Any], let t = b["t"] as? String else { return }
+        switch t {
+        case "ready": ready = true; js("document.body.classList.toggle('off',\(paused))")
+        case "rects": rects = (b["r"] as? [[Double]] ?? []).map { CGRect(x: $0[0], y: $0[1], width: $0[2], height: $0[3]) }
+        case "send": byHover = false; if !keep { closeType() }; take(b["text"] as? String ?? "")
+        case "close": keep = false; closeType()
+        case "stop": stop()
+        case "brain": useClaude.toggle(); usedAt = Date(); js("brain('\(brain.name)')"); brain.warm()
+        default: break
+        }
+    }
+    func hotKey() {
+        var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+        InstallEventHandler(GetApplicationEventTarget(), { _, _, me in
+            let a = Unmanaged<App>.fromOpaque(me!).takeUnretainedValue()
+            DispatchQueue.main.async { if a.typing { a.keep = false; a.closeType() } else { a.openType(hover: false) } }
+            return noErr
+        }, 1, &spec, Unmanaged.passUnretained(self).toOpaque(), nil)
+        let r = RegisterEventHotKey(UInt32(kVK_ANSI_C), UInt32(optionKey), EventHotKeyID(signature: 0x434F4D54, id: 1), GetApplicationEventTarget(), 0, &key)
+        if r != noErr { note("Option-C is taken (\(r))") }
+    }
+    func menu() -> NSMenu {
+        let m = NSMenu()
+        func add(_ t: String, _ on: Bool = false, to: NSMenu? = nil, _ f: @escaping () -> Void) { let i = Item(t, f); i.state = on ? .on : .off; (to ?? m).addItem(i) }
+        add("Type (Option-C)") { self.openType(hover: false) }
+        add("Read answers out loud", aloud) { self.aloud.toggle(); self.finish(self.aloud ? "I'll read my answers out loud." : "Captions only.") }
+        let v = NSMenu(), vi = NSMenuItem(title: "Voice", action: nil, keyEquivalent: ""), now = prefs.string(forKey: "voice") ?? App.men.first?.identifier
+        for x in App.men { add(x.name, x.identifier == now, to: v) { prefs.set(x.identifier, forKey: "voice"); self.show("say"); self.caption("", "Hi, this is \(x.name)."); self.speak("Hi, this is \(x.name).") } }
+        vi.submenu = v; m.addItem(vi); m.addItem(.separator())
+        add("Gemini", !useClaude) { self.useClaude = false }; add("Claude", useClaude) { self.useClaude = true; self.usedAt = Date(); self.claude.warm() }
+        m.addItem(.separator())
+        add("Pause listening", paused) { self.setPaused(!self.paused) }
+        add("Quit Comet") { quit() }
+        return m
+    }
+    func remote(_ d: [String: String]) {
+        if let t = d["ask"] { take(t) }
+        if d["type"] != nil { openType(hover: false) }
+        if d["wake"] != nil { woke() }
+        if d["caption"] != nil { caption(d["who"] ?? "", d["caption"]!) }
+        if let p = d["snap"] { web.takeSnapshot(with: nil) { i, _ in if let r = i?.tiffRepresentation, let b = NSBitmapImageRep(data: r) { try? b.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: p)) } } }
+        if d["quit"] != nil { quit() }
+    }
+}
+final class Item: NSMenuItem {
+    let run: () -> Void
+    init(_ t: String, _ f: @escaping () -> Void) { run = f; super.init(title: t, action: #selector(go), keyEquivalent: ""); target = self }
+    required init(coder: NSCoder) { fatalError() }
+    @objc func go() { run() }
+}
+func quit() -> Never { app?.gemini.stop(); app?.claude.stop(); try? FileManager.default.removeItem(atPath: pidFile); exit(0) }
+func running() -> pid_t? {
+    guard let s = try? String(contentsOfFile: pidFile, encoding: .utf8), let p = pid_t(s.trimmingCharacters(in: .whitespacesAndNewlines)) else { return nil }
+    var b = [CChar](repeating: 0, count: 4096)
+    return proc_pidpath(p, &b, 4096) > 0 && String(cString: b).hasSuffix("/comet") ? p : nil
+}
+// Plays audio files into the ear at real speed, to test hearing without a microphone.
+func hear(_ files: [String]) -> Never {
+    let ear = Ear(), t0 = Date(), left = DispatchGroup()
+    func say(_ s: String) { print(String(format: "%5.1f ", Date().timeIntervalSince(t0)) + s) }
+    ear.log = { say($0) }; ear.onWake = { say("WAKE") }; ear.onPartial = { say("  … \($0)") }; ear.onNothing = { say("nothing") }; ear.onFinal = { say("FINAL \($0) -> \(route($0))") }
+    left.enter()
+    Thread.detachNewThread {
+        for f in files {
+            guard let a = try? AVAudioFile(forReading: URL(fileURLWithPath: f)), let c = Mic.converter(a.processingFormat), let b = AVAudioPCMBuffer(pcmFormat: a.processingFormat, frameCapacity: AVAudioFrameCount(a.length)) else { say("cannot read \(f)"); continue }
+            try? a.read(into: b); say("[\((f as NSString).lastPathComponent)]")
+            let s = Mic.convert(b, c) + (0..<32000).map { _ in Float.random(in: -0.0008...0.0008) }
+            var i = 0
+            while i < s.count { ear.feed(Array(s[i..<min(i + 1600, s.count)])); i += 1600; usleep(100000) }
+        }
+        usleep(2500000); left.leave()
+    }
+    left.wait(); exit(0)
+}
+
+var app: App?
+switch args.first {
+case "hear": hear(Array(args.dropFirst()))
+case "route": for a in args.dropFirst() { print("\(a) -> \(route(a))") }
+case "voices": for v in App.men { print(v.name, v.language, v.quality.rawValue) }
+case "off": center.postNotificationName(channel, object: nil, userInfo: ["quit": "1"], deliverImmediately: true)
+case "send": // send ask="..." | type=1 | snap=/tmp/a.png
+    var d: [String: String] = [:]
+    for a in args.dropFirst() { if let i = a.firstIndex(of: "=") { d[String(a[..<i])] = String(a[a.index(after: i)...]) } }
+    center.postNotificationName(channel, object: nil, userInfo: d, deliverImmediately: true)
+default:
+    if running() != nil { print("Comet is already here"); exit(0) }
+    signal(SIGPIPE, SIG_IGN)
+    let a = NSApplication.shared; a.setActivationPolicy(.accessory)
+    try? "\(getpid())".write(toFile: pidFile, atomically: true, encoding: .utf8)
+    app = App(); a.run()
+}

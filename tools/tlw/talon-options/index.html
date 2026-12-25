@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Our voice assistant: character, name, toast</title>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#111830;--ink:#EEF2FF;--muted:#AEB9DA;--surface:#1C2547;--primary:#8AB4FF;--pink:#2F6BE0;--card:#1C2547;--bg:#111830;--line:transparent;--d:"Unbounded",system-ui,sans-serif;--f:"Figtree",system-ui,sans-serif}
+*{box-sizing:border-box;margin:0}
+body{background:var(--paper);color:var(--ink);font:400 16px/1.4 var(--f);-webkit-font-smoothing:antialiased}
+@media(min-width:1024px){html{zoom:.8}}
+.wrap{max-width:1560px;margin:0 auto;padding:64px 24px 96px}
+h1{font:600 61px/1 var(--d);letter-spacing:-.03em}h2{font:600 24px/1.1 var(--d);letter-spacing:-.02em}
+.lead{margin-top:16px;max-width:46em;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{height:40px;padding:0 20px;border:0;border-radius:999px;background:var(--surface);color:var(--ink);font:600 16px/1 var(--f);cursor:pointer;white-space:nowrap}
+.chips button.on{background:var(--ink);color:var(--paper)}
+.states{margin:32px 0}
+button:focus-visible{outline:3px solid var(--primary);outline-offset:3px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px}
+.opt{display:flex;flex-direction:column;gap:16px;min-width:0}
+.opt>p{color:var(--muted)}
+.pick{margin-top:auto;align-self:flex-start;height:48px;padding:0 32px;border:0;border-radius:999px;background:var(--primary);color:#0D1428;font:700 16px/1 var(--f);cursor:pointer;white-space:nowrap}
+.stage{position:relative;width:100%;aspect-ratio:560/520;overflow:hidden;border-radius:21px;background:#fff}
+.scene{position:absolute;left:0;top:0;width:560px;height:520px;transform-origin:0 0;color:#0f0f0f;font:400 14px/1.35 Roboto,system-ui,sans-serif}
+/* the app underneath: YouTube, light */
+.yt{position:absolute;inset:0;padding:12px 16px}
+.top{display:flex;align-items:center;gap:16px;height:40px}
+.logo{display:flex;align-items:center;gap:4px;font:700 18px/1 Roboto,system-ui;letter-spacing:-.05em}
+.logo i{width:28px;height:20px;border-radius:6px;background:#f03;display:grid;place-items:center}
+.sbox{flex:1;height:40px;border-radius:20px;background:#f2f2f2;display:flex;align-items:center;padding:0 16px;color:#606060}
+.sbox.on{box-shadow:inset 0 0 0 2px #1c62b9;background:#fff;color:#0f0f0f}
+.vids{display:grid;gap:14px;margin-top:18px}
+.v{display:flex;gap:14px}.v u{display:block;width:176px;height:99px;border-radius:12px;flex:none;position:relative;overflow:hidden}
+.v u svg{position:absolute;inset:0;width:100%;height:100%}
+.v b{display:block;font-weight:600;font-size:16px;line-height:1.3}.v small{color:#606060;font-size:12px}
+.v.on b{color:#065fd4}
+canvas.ch{position:absolute;width:200px;height:200px;pointer-events:none}
+/* captions and toasts */
+.cap{position:absolute;background:#101830;color:#fff;padding:14px 20px;font:600 18px/1.35 var(--f);opacity:0;transform:translateY(8px) scale(.98);transition:opacity .14s,transform .18s cubic-bezier(.2,1.3,.4,1);box-shadow:0 12px 32px rgba(10,16,40,.28)}
+.cap.on{opacity:1;transform:none}
+.cap .w{opacity:.0;transition:opacity .1s}.cap .w.in{opacity:1}
+.cap .who{display:block;font:600 13px/1 var(--f);color:#AFC6FF;margin-bottom:6px}
+.cap .act{display:none;gap:8px;margin-top:14px}
+.cap .act span{height:36px;padding:0 20px;border-radius:999px;display:grid;place-items:center;font:700 15px/1 var(--f)}
+.cap .no{background:#FF6B5E;color:#2A0703}.cap .yes{background:#2A3763;color:#fff}
+.cap.ask .act{display:flex}.cap.stop{background:#4A1210}.cap.stop .who{color:#FFC2BA}
+.A .cap{left:40px;right:40px;bottom:128px;text-align:center;clip-path:polygon(14px 0,calc(100% - 14px) 0,100% 14px,100% calc(100% - 14px),calc(100% - 14px) 100%,14px 100%,0 calc(100% - 14px),0 14px)}
+.A .cap .act{justify-content:center}.A .cap .act span{border-radius:0;clip-path:polygon(8px 0,calc(100% - 8px) 0,100% 8px,100% calc(100% - 8px),calc(100% - 8px) 100%,8px 100%,0 calc(100% - 8px),0 8px)}
+.B .cap{right:138px;bottom:40px;max-width:330px;border-radius:26px 26px 6px 26px}
+.C .cap{right:24px;top:196px;width:236px;border-radius:13px;transform-origin:70% 0}
+.fly{position:absolute;left:0;top:0;width:28px;height:28px;margin:-3.5px 0 0 -4.7px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35));opacity:0}
+.sp{position:absolute;left:0;top:0;width:11px;height:3.5px;margin-top:-1.75px;border-radius:2px;transform-origin:0 50%}
+.rowset{display:grid;grid-template-columns:1fr 1fr;gap:32px;margin-top:56px}
+.rowset>div{display:flex;flex-direction:column;gap:16px}.rowset p{color:var(--muted)}
+.names button{height:56px;padding:0 28px;font:600 24px/1 var(--d);letter-spacing:-.02em}
+@media(max-width:1023.98px){.wrap{padding:40px 16px 64px}h1{font-size:38px}.grid,.rowset{grid-template-columns:minmax(0,1fr);gap:48px}.chips button{height:44px}.names button{height:52px;padding:0 20px}}
+</style></head>
+<body data-multi><div class="wrap">
+<h1>say hi to <span id="nm">Talon</span></h1>
+<p class="lead">Each one plays the same talk: you call it, it captions you live, does the job, answers, then stops at a payment. Tap a state to hold it there.</p>
+<div class="chips states" id="states"></div>
+<div class="grid" id="grid"></div>
+<div class="rowset">
+<div><h2>name</h2><div class="chips names" id="names"></div><p id="why"></p></div>
+<div><h2>answers</h2><div class="chips"><button data-pick="talk out loud">Talk out loud</button><button data-pick="captions only">Captions only</button></div><p>Captions always show. This is only whether it also speaks.</p></div>
+</div></div>
+<script>
+const AGY=['#4285F4','#EA4335','#FBBC04','#34A853'],TAU=Math.PI*2;
+const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t),css=(c,a=1)=>`rgba(${c.map(v=>Math.round(Math.max(0,Math.min(255,v)))).join()},${a})`;
+const HUE=AGY.map(rgb),hue=u=>{u=((u%1)+1)%1*4;const i=Math.floor(u);return mix(HUE[i],HUE[(i+1)%4],u-i)},GREY=[112,120,146],RED=[226,72,58];
+const lerp=(a,b,t)=>a+(b-a)*t;
+function arrow(g,s,fill,stroke){g.save();g.scale(s,s);g.translate(-10.6,-11);g.beginPath();g.moveTo(4,3);g.lineTo(19,11.5);g.lineTo(11.5,13.5);g.lineTo(8.5,21);g.closePath();g.lineJoin='round';if(stroke){g.strokeStyle=stroke;g.lineWidth=3;g.stroke()}g.fillStyle=fill;g.fill();g.restore()}
+/* ---------- A. cut gem, real 3D facets ---------- */
+function gem(g,s,t){
+  const N=8,P=[[0,-50],[25,-41],[44,-13],[33,20],[0,50]],ring=P.map(([r,y],k)=>r?[...Array(N)].map((_,i)=>{const a=(i+(k%2)/2)*TAU/N;return[r*Math.cos(a),y,r*Math.sin(a),a/TAU]}):[[0,y,0,0]]);
+  const F=[];for(let i=0;i<N;i++){F.push([ring[0][0],ring[1][i],ring[1][(i+1)%N]]);
+    F.push([ring[1][i],ring[1][(i+1)%N],ring[2][(i+1)%N]]);F.push([ring[2][i],ring[2][(i+1)%N],ring[1][i]]);
+    F.push([ring[2][i],ring[2][(i+1)%N],ring[3][i]]);F.push([ring[3][i],ring[3][(i+1)%N],ring[2][(i+1)%N]]);
+    F.push([ring[4][0],ring[3][i],ring[3][(i+1)%N]])}
+  s.yaw=(s.yaw||0)+s.dt*lerp(lerp(.5,4.2,s.think),0,s.stop);const cy=Math.cos(s.yaw),sy=Math.sin(s.yaw),p=.36+.2*s.stop,cp=Math.cos(p),sp=Math.sin(p),L=[-.48,-.72,.5];
+  const out=.6+s.level*9+s.think*2,tr=([x,y,z])=>{const a=x*cy-z*sy,b=x*sy+z*cy;return[a,y*cp-b*sp,y*sp+b*cp]};
+  const faces=F.map((f,i)=>{const q=f.map(tr),u=q[1].map((v,k)=>v-q[0][k]),w=q[2].map((v,k)=>v-q[0][k]);let n=[u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]];const m=Math.hypot(...n)||1;n=n.map(v=>v/m);const c=[0,1,2].map(k=>(q[0][k]+q[1][k]+q[2][k])/3);if(n[0]*c[0]+n[1]*c[1]+n[2]*c[2]<0)n=n.map(v=>-v);
+    return{q,n,c,h:Math.floor(i/6)/N,i}}).sort((a,b)=>a.c[2]-b.c[2]);
+  g.rotate(-.22*s.stop+Math.sin(t*1.3)*.03);
+  for(const f of faces){const d=Math.max(0,f.n[0]*L[0]+f.n[1]*L[1]+f.n[2]*L[2]),back=f.n[2]<0,spk=Math.pow(d,14),tw=Math.pow(Math.max(0,Math.sin(t*2.1+f.i*1.7)),16)*.35;
+    let c=mix(mix(hue(f.h),GREY,s.stop*.85),[10,16,48],back?.5:.2-.2*d);c=mix(c,[255,255,255],Math.min(.7,d*d*.42+spk*.35+tw*(1-s.stop)));
+    g.beginPath();f.q.forEach((v,k)=>g[k?'lineTo':'moveTo'](v[0]+f.n[0]*out,v[1]+f.n[1]*out));g.closePath();g.fillStyle=css(c,1);g.fill()}
+  g.save();g.scale(1-.2*s.work,1-.2*s.work);g.globalAlpha=1-s.work;arrow(g,1.75,s.stop>.5?css(RED):'#fff','rgba(12,18,48,.55)');g.restore();
+}
+/* ---------- B. a little hill with eyes ---------- */
+function hill(g,s,t){
+  const br=Math.sin(t*2)*.02,lv=s.level,sx=1+br+lv*.07+s.stop*.12,sy=1-br+lv*.12-s.stop*.2;g.translate(0,46);g.rotate(Math.sin(t*1.1)*.03+s.think*Math.sin(t*3)*.07);g.scale(sx,sy);
+  const h=i=>-6+Math.sin(t*(3+lv*8)+i*1.9)*(3+lv*7)*(1-s.stop*.7);
+  const path=()=>{g.beginPath();g.moveTo(-50,h(0));g.bezierCurveTo(-52,-34,-34,-98,0,-98);g.bezierCurveTo(34,-98,52,-34,50,h(4));for(let i=3;i>=0;i--){const x=-50+i*25;g.quadraticCurveTo(x+12.5,h(i)+17,x,h(i))}g.closePath()};
+  path();g.save();g.clip();const G=(x,y,r,c,a=1)=>{const k=mix(rgb(c),GREY,s.stop*.8),q=g.createRadialGradient(x,y,0,x,y,r);q.addColorStop(0,css(k,a));q.addColorStop(.45,css(k,a*.85));q.addColorStop(1,css(k,0));g.fillStyle=q;g.fillRect(-70,-110,140,140)};
+  g.fillStyle=css(mix(HUE[0],GREY,s.stop*.8));g.fillRect(-70,-110,140,140);const o=Math.sin(t*.9)*8;
+  G(-44,-30+o,62,AGY[3]);G(10+o,-104,56,AGY[1]);G(-30,-82-o*.5,42,AGY[2]);G(48,-52,50,'#5B6CF0');G(0,0,60,AGY[0]);
+  g.fillStyle='rgba(255,255,255,.26)';g.beginPath();g.ellipse(-17,-80,13,6,-.7,0,TAU);g.fill();g.restore();
+  const blink=(t%4.2)<.12?0.1:1,lx=lerp(lerp(s.lx*5,Math.sin(t*2.4)*6,s.think),0,s.stop),ly=lerp(lerp(s.ly*4,-6,s.think),2,s.stop),eh=lerp(lerp(9,11,s.listen),1.8,s.stop)*blink;
+  for(const e of[-1,1]){g.fillStyle='#0E1530';g.beginPath();g.ellipse(e*15+lx,-50+ly,6.2,eh,0,0,TAU);g.fill();if(eh>4){g.fillStyle='#fff';g.beginPath();g.arc(e*15+lx-1.8,-54+ly,2.2,0,TAU);g.fill()}}
+  const mo=s.say*lv*9;g.fillStyle='#0E1530';if(mo>.6){g.beginPath();g.ellipse(lx*.7,-31+ly,5.5,mo*.7+1,0,0,TAU);g.fill()}
+}
+/* ---------- C. parachute carrying the cursor ---------- */
+function chute(g,s,t){
+  s.yaw=(s.yaw||0)+s.dt*lerp(lerp(.35,2.6,s.think),0,s.stop);const sway=Math.sin(t*1.4)*.09*(1+s.think)*(1-s.stop);g.translate(0,-6+Math.sin(t*1.7)*3);g.rotate(sway+s.stop*.3);
+  const R=(52+s.level*9)*(1-.35*s.work)*(1-.12*s.stop),H=(46+s.level*8)*(1-.35*s.work)*(1-.6*s.stop),E=12*(1-s.stop*.4),y0=-4+s.stop*14,N=12,pt=a=>[R*Math.sin(a),y0+E*Math.cos(a)];
+  const ax=0,ay=48-s.stop*4;g.lineWidth=1.6;g.strokeStyle='rgba(30,40,84,.75)';
+  for(let i=0;i<N;i+=1){const a=s.yaw+i*TAU/N,[x,y]=pt(a);if(i%2)continue;g.beginPath();g.moveTo(x,y);g.lineTo(ax,ay-10);g.stroke()}
+  const gore=(i,front)=>{const a=s.yaw+i*TAU/N,b=a+TAU/N,m=(a+b)/2;if((Math.cos(m)>0)!=front)return;const[x1,y1]=pt(a),[x2,y2]=pt(b),[mx,my]=pt(m),c0=mix(HUE[i%4],GREY,s.stop*.85),lit=.5+.5*Math.sin(-m*1+.3);
+    g.beginPath();if(front){g.moveTo(0,y0-H);g.bezierCurveTo(x1*.62,y0-H,x1,y0-H*.55,x1,y1);g.quadraticCurveTo(mx,my-7-s.level*4,x2,y2);g.bezierCurveTo(x2,y0-H*.55,x2*.62,y0-H,0,y0-H)}else{g.moveTo(x1,y1);g.quadraticCurveTo(mx,my-7,x2,y2);g.lineTo(0,y0-6)}
+    g.closePath();g.fillStyle=css(front?mix(c0,lit>.5?[255,255,255]:[10,16,50],Math.abs(lit-.5)*.55):mix(c0,[10,16,50],.62));g.fill()};
+  for(let i=0;i<N;i++)gore(i,false);for(let i=0;i<N;i++)gore(i,true);
+  g.save();g.translate(ax+2,ay+4);g.rotate(-sway*2);g.globalAlpha=1-s.work;const q=g.createLinearGradient(4,3,15,18);q.addColorStop(0,AGY[0]);q.addColorStop(.5,AGY[1]);q.addColorStop(1,AGY[2]);arrow(g,1.45,s.stop>.5?css(RED):q,'#fff');g.restore();
+}
+const OPTS=[
+ {k:'A',t:'A. The gem',d:'A cut gem in the agy colours. Its facets open when you talk and it spins while it thinks. Captions sit centred, like film subtitles.',f:gem,x:280,y:452},
+ {k:'B',t:'B. The buddy',d:'A soft little hill with eyes. It looks at what it is clicking, listens wide-eyed and moves its mouth. Captions are its speech bubble.',f:hill,x:488,y:440},
+ {k:'C',t:'C. The jumper',d:'A parachute carrying your cursor. It lets go and dives to the button, and collapses when stopped. Captions hang underneath.',f:chute,x:466,y:104}];
+const thumb=[['#24335f','#f2b66b'],['#5a2f4f','#ffd9a0'],['#1f4a4a','#e8f0c8']].map(([a,b],i)=>`<svg viewBox="0 0 176 99"><rect width="176" height="99" fill="${a}"/><circle cx="${128-i*30}" cy="34" r="15" fill="${b}"/><path d="M0 99V70l34-22 30 20 28-26 44 34 40-16v39z" fill="#000" opacity=".28"/><path d="M0 99V84l50-16 44 18 40-12 42 12v13z" fill="#000" opacity=".35"/></svg>`);
+const vids=[['Lofi Christmas, cozy beats to relax','Quiet Room','1.2M views'],['Snowy night piano','Late Keys','640K views'],['Christmas jazz by the fire','Blue Hearth','2.8M views']];
+const app=()=>`<div class="yt"><div class="top"><div class="logo"><i><svg viewBox="0 0 24 24" width="13" height="13" fill="#fff"><path d="M6 3l15 9-15 9z"/></svg></i>YouTube</div><div class="sbox">Search</div></div><div class="vids">${vids.map((v,i)=>`<div class="v"><u>${thumb[i]}</u><div><b>${v[0]}</b><small>${v[1]}<br>${v[2]}</small></div></div>`).join('')}</div></div>`;
+let NAME='Talon',mode='auto';const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const S=OPTS.map((o,n)=>{const el=document.createElement('section');el.className='opt '+o.k;
+  el.innerHTML=`<h2>${o.t}</h2><div class="stage"><div class="scene">${app()}<div class="cap"></div><canvas class="ch" width="400" height="400" style="left:${o.x-100}px;top:${o.y-100}px"></canvas><svg class="fly" viewBox="0 0 24 24"><defs><linearGradient id="q${n}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${AGY[0]}"/><stop offset=".5" stop-color="${AGY[1]}"/><stop offset="1" stop-color="${AGY[2]}"/></linearGradient></defs><path d="M4 3L19 11.5L11.5 13.5L8.5 21L4 3Z" fill="url(#q${n})" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg></div></div><p>${o.d}</p><button class="pick" data-pick="${o.k}">use ${o.k}</button>`;
+  grid.append(el);const q=c=>el.querySelector(c),st=q('.stage'),sc=q('.scene');const s={o,el,q,sc,g:q('canvas').getContext('2d'),cap:q('.cap'),fly:q('.fly'),box:q('.sbox'),v:q('.v'),st:'idle',listen:0,think:0,say:0,work:0,stop:0,level:0,lx:0,ly:0,run:0};
+  const fit=()=>sc.style.transform=`scale(${st.clientWidth/560})`;new ResizeObserver(fit).observe(st);fit();return s});
+function frame(now){const t=now/1000;for(const s of S){s.dt=Math.min(.05,t-(s.pt||t));s.pt=t;const e=1-Math.exp(-s.dt*11),is=x=>s.st==x?1:0;
+  s.listen=lerp(s.listen,is('listen'),e);s.think=lerp(s.think,is('think'),e);s.say=lerp(s.say,is('say'),e);s.work=lerp(s.work,is('work'),e);s.stop=lerp(s.stop,is('stop'),e);
+  const voice=(is('listen')||is('say'))?Math.max(0,Math.sin(t*9)*.4+Math.sin(t*23)*.3+Math.sin(t*5.3)*.35+.15):0;s.level=lerp(s.level,Math.min(1,voice),1-Math.exp(-s.dt*20));
+  const g=s.g;g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,400,400);g.setTransform(2,0,0,2,200,200);g.save();s.o.f(g,s,t);g.restore()}requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+function cap(s,cls,who,text,all){s.cap.className='cap on '+cls;s.cap.innerHTML=(who?`<span class="who">${who}</span>`:'')+text.split(' ').map(w=>`<span class="w${all?' in':''}">${w}</span>`).join(' ')+'<div class="act"><span class="no">Stop</span><span class="yes">Allow</span></div>'}
+const hush=s=>s.cap.classList.remove('on');
+async function words(s,ms,r){for(const w of s.cap.querySelectorAll('.w')){if(s.run!=r)return;w.classList.add('in');await wait(ms)}}
+async function click(s,x,y,r){const[ox,oy]=s.at||[s.o.x,s.o.y];s.at=[x,y];s.lx=(x-s.o.x)/300;s.ly=(y-s.o.y)/300;s.fly.style.opacity=1;
+  s.fly.animate([{transform:`translate(${ox}px,${oy}px)`},{transform:`translate(${x}px,${y}px)`}],{duration:130,easing:'ease-out',fill:'forwards'});await wait(190);if(s.run!=r)return;
+  [150,190,230,270,310,350].forEach((d,i)=>{const l=document.createElement('div');l.className='sp';l.style.background=AGY[i%4];s.sc.append(l);const f=(R,k)=>`translate(${x}px,${y}px) rotate(${d}deg) translateX(${R}px) scaleX(${k})`;l.animate([{transform:f(6,.3)},{transform:f(12,1),offset:.45},{transform:f(22,.05)}],{duration:200,easing:'ease-out'}).onfinish=()=>l.remove()})}
+function clean(s){s.st='idle';hush(s);s.fly.style.opacity=0;s.at=null;s.lx=s.ly=0;s.box.textContent='Search';s.box.classList.remove('on');s.v.classList.remove('on')}
+const LINES={ask:()=>['Claude','Press “Pay now” for ₱1,500?'],stop:()=>['','Stopped. Nothing was paid.'],say:()=>['Gemini','Playing Lofi Christmas now.'],listen:()=>['',`Hey ${NAME}, play lofi Christmas on YouTube`]};
+async function hear(s,text,r){s.st='listen';cap(s,'','',text);await words(s,150,r);await wait(350)}
+async function talk(s){const r=++s.run,ok=()=>s.run==r;
+  while(ok()){clean(s);await wait(1300);if(!ok())return;
+    await hear(s,LINES.listen()[1],r);if(!ok())return;s.st='think';await wait(900);if(!ok())return;hush(s);
+    s.st='work';await click(s,300,34,r);if(!ok())return;s.box.classList.add('on');s.box.textContent='';for(const c of'lofi christmas'){s.box.textContent+=c;await wait(22)}
+    await wait(260);if(!ok())return;await click(s,290,92,r);if(!ok())return;s.v.classList.add('on');await wait(350);s.fly.style.opacity=0;s.st='say';s.at=null;cap(s,'',...LINES.say());await words(s,120,r);await wait(1300);if(!ok())return;
+    hush(s);s.st='idle';await wait(900);if(!ok())return;
+    await hear(s,`Hey ${NAME}, use Claude now. Buy the concert ticket`,r);if(!ok())return;s.st='think';await wait(900);if(!ok())return;
+    s.st='idle';cap(s,'ask',...LINES.ask(),true);await wait(2600);if(!ok())return;s.st='stop';cap(s,'stop',...LINES.stop(),true);await wait(2600)}}
+function hold(s,m){s.run++;clean(s);if(m=='idle')return;s.st=m=='ask'?'idle':m;if(m=='work'){const r=s.run;(async()=>{let i=0;while(s.run==r){await click(s,...[[300,34],[290,92],[150,210]][i++%3],r);await wait(700)}})();return}
+  if(m=='think')return cap(s,'',...LINES.listen(),true);cap(s,m=='ask'||m=='stop'?m:'',...LINES[m](),true)}
+const go=m=>{mode=m;[...states.children].forEach(b=>b.classList.toggle('on',b.dataset.m==m));S.forEach(s=>m=='auto'?talk(s):hold(s,m))};
+for(const[m,l]of[['auto','Play it all'],['idle','Waiting'],['listen','Hearing you'],['think','Thinking'],['work','Clicking'],['say','Answering'],['ask','Needs your OK'],['stop','Stopped']]){const b=document.createElement('button');b.dataset.m=m;b.textContent=l;b.onclick=()=>go(m);states.append(b)}
+const NAMES={Talon:'My pick. “Talon” is Tagalog for jump, and this Mac heard it right 5 out of 5 times, in three accents.',Astro:'Heard right 3 out of 3 times. Friendly and spacey, close to antigravity.',Comet:'Heard right 3 out of 3 times. Fast, like the cursor streak.',Gravi:'Closest to Antigravity, but the Mac hears “gravy”. I can make it accept that too.'};
+const setN=n=>{NAME=n;nm.textContent=n;why.textContent=NAMES[n];go(mode)};
+for(const n in NAMES){const b=document.createElement('button');b.dataset.pick='name '+n;b.textContent=n;b.addEventListener('click',()=>setN(n));names.append(b)}
+go(location.hash.slice(1)||'auto');why.textContent=NAMES.Talon;
+window.TLW_CONFIDENCE={score:7,holds:"the talk here is scripted; the real one listens to your mic",next:"I build your pick as a real floating assistant on this Mac"};
+</script><script src="/tlw.js"></script></body></html>

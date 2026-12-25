@@ -39,6 +39,7 @@ func stopNow(_ how: String) -> Never {
     if let p = held { mouse(.leftMouseUp, p) }
     fx("done"); clearStatus()
     try? FileManager.default.removeItem(atPath: stopFile)
+    try? how.write(toFile: blingDir + "/skydive-stopped", atomically: true, encoding: .utf8)   // Comet stops its agent too
     FileHandle.standardError.write("STOPPED: Charlie \(how). Do not continue; ask what to do next.\n".data(using: .utf8)!)
     usleep(50000); _exit(130)
 }
@@ -145,12 +146,8 @@ func lock(_ e: AXUIElement, also: String = "") throws {
 // Money always needs Charlie's own click on the Mac.
 func askCharlie(_ label: String) throws {
     let safe = label.filter { !"\"\\\n".contains($0) }
-    let p = Process(), out = Pipe(); p.executableURL = URL(fileURLWithPath: "/usr/bin/osascript"); p.standardOutput = out; p.standardError = FileHandle.nullDevice
-    p.arguments = ["-e", "display dialog \"Skydive wants to press “\(safe)” in \(appName).\" with title \"Skydive: money\" buttons {\"Stop\", \"Allow\"} default button \"Stop\" with icon caution giving up after 60"]
     fx("think"); status(true, "Needs your OK: \(safe)")
-    try p.run(); p.waitUntilExit()
-    let a = String(data: out.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
-    guard a.contains("button returned:Allow"), !a.contains("gave up:true") else { throw Fail(msg: "Charlie did not allow \"\(safe)\". Nothing was pressed. Do not retry; ask.") }
+    guard askPanel(safe, appName, seconds: Double(ProcessInfo.processInfo.environment["SKYDIVE_ASK_SECS"] ?? "").map { min(60, $0) } ?? 60) else { throw Fail(msg: "Charlie did not allow \"\(safe)\". Nothing was pressed. Do not retry; ask.") }
     touchedAt = 0
     fx("act"); try front()
 }

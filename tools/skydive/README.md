@@ -96,3 +96,14 @@ A failed `run` stops there and prints what is on screen, so fix that step and ca
 - `pickfile` only sends Cmd+Shift+G after it sees the file dialog.
 - `fill` and `type` need a real text box; `type` needs a focused text box, reads the text back, and leaves the clipboard alone.
 - `clickxy` takes screen coordinates (grid labels, or picture pixel plus the printed origin). It only checks that the point belongs to the right app, so use it last.
+
+## Comet, the voice and typing side (`comet/`)
+
+The little agy hill in the lower left corner. Build `comet/build.sh`, start `nohup comet/comet &`, quit `comet/comet off`. Start it from the island or its chats so it shares Island's microphone, Accessibility and Screen Recording permissions.
+
+- **Talk:** "Hey Comet, ..." or "Comet, ...". Ends 1.2 s after Charlie goes quiet. Hears through the island's two Whisper servers (`ear.swift`), nothing leaves the Mac.
+- **Type:** Option-C, or point at the very corner. "Comet, type ko lang muna" keeps the box open until Esc.
+- **Agents** (`brain.swift`): Gemini by default, kept open between requests. "Use Claude now, ..." switches; "use Gemini" or ten quiet minutes switches back. Gemini runs with permission checks off, like in the island. Claude may only use Skydive, `open`, Read and WebSearch.
+- **Its own commands** (`route` in `main.swift`): stop, captions only, read it out loud, stop listening. Right-click the hill for settings and voices.
+- **Test:** `comet hear a.wav b.wav` plays files into the ear without a mic, `comet route "words"` shows what a sentence does, `comet send ask="..."` talks to the running one. Log (never what was overheard): `~/Library/Logs/Comet.log`.
+- Whisper hint: never put full commands such as "Comet, use Claude now" in it, or it invents them out of noise.

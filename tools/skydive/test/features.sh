@@ -1,7 +1,7 @@
 #!/bin/sh
 # Lock, money dialog, text recognition, read --new, giving way, Stop, recipes. Real mouse, about 30s, hands off.
 cd "$(dirname "$0")/.." || exit 1
-bad=0; T="${TMPDIR:-/tmp}"; swiftc -O test/nudge.swift -o "$T/sky-nudge" 2>/dev/null
+bad=0; T="${TMPDIR:-/tmp}"; swiftc -O test/nudge.swift -o "$T/sky-nudge" 2>/dev/null; swiftc -O test/fakeclick.swift -o "$T/sky-fake" 2>/dev/null
 sky(){ ./skydive --window "Skydive test" "$@" 2>&1; }
 has(){ n=$1; w=$2; shift 2; r=$("$@" 2>&1); case "$r" in *"$w"*) echo "ok   $n";; *) bad=1; echo "FAIL $n: $r" | head -4;; esac; }
 osascript -e "tell application \"Google Chrome\"
@@ -17,8 +17,8 @@ has "enter locked" LOCKED sky key enter
 has "nothing was sent" "not found" sky find "ENTER SENT"; has "still nothing" "not found" sky find "Delivered"
 has "enter allowed" "key enter" sky key enter --allow send
 has "it was sent" "ENTER SENT" sky find "ENTER SENT"
-(sleep 1.8; osascript -e 'tell application "System Events" to key code 36') &
-has "money needs a click" "did not allow" sky click "Pay now" --allow pay; wait
+(sleep 1.8; screencapture -x "$T/sky-ask.png"; osascript -e 'tell application "System Events" to key code 36'; "$T/sky-fake") &
+export SKYDIVE_ASK_SECS=5; has "money needs a real click" "did not allow" sky click "Pay now" --allow pay; wait
 has "not paid" "not found" sky find PAID
 has "ocr" "Painted button" sky ocr Painted
 sky clicktext "Painted button" >/dev/null; has "canvas clicked" "Canvas ok" sky wait "Canvas ok"
