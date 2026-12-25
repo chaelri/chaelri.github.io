@@ -5,9 +5,10 @@
 <div id="menu" role="menu"><button role="menuitem" onclick="menu.style.display='none';dlg.style.display='block'">Unsend</button></div>
 <div id="dlg" role="dialog"><button onclick="dlg.style.display='none';msg.textContent='You deleted a message'">Remove</button></div>
 <button aria-label="Attach a file" onclick="f.click()">+</button><input id="f" type="file" hidden onchange="att.textContent='Attached '+f.files[0].name+' '+f.files[0].size">
-<div id="att"></div><div id="box" contenteditable role="textbox" aria-label="Write here"></div>
+<div id="att"></div><div id="box" contenteditable role="textbox" aria-label="Write here" onkeydown="if(event.key=='Enter'&&!event.shiftKey){event.preventDefault();log.textContent='ENTER SENT'}"></div>
 <button onclick="log.textContent='Delivered: '+box.textContent+' / '+att.textContent">Send it</button><p id="log"></p>
-<button>Twin</button> <button>Twin</button>
+<button>Twin</button> <button>Twin</button> <button onclick="log.textContent='PAID'">Pay now</button> <button onclick="this.insertAdjacentHTML('afterend','<button>Fresh one</button>')">Add one</button>
+<canvas id="cv" width="300" height="40" style="vertical-align:middle" onclick="log.textContent='Canvas ok'"></canvas><script>const x=cv.getContext('2d');x.font='22px Arial';x.fillText('Painted button',10,28)</script>
 <div id="cov"><button onclick="log.textContent='BAD CLICK'">Hidden one</button><div aria-label="Cover" role="img"></div></div>
 <p><label>Name <input aria-label="Full name" value="old text"></label>
 <button oncontextmenu="log2.textContent='Right ok';return false">Right me</button> <button ondblclick="log2.textContent='Double ok'">Double me</button> <span id="log2"></span></p>

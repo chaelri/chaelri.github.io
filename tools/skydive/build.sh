@@ -1,2 +1,2 @@
 #!/bin/sh
-cd "$(dirname "$0")" && swiftc -O main.swift overlay.swift -o skydive
+cd "$(dirname "$0")" && swiftc -O main.swift overlay.swift extras.swift -o skydive

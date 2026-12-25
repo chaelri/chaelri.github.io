@@ -5529,6 +5529,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let inbox = blingDir + "/replies"
 
     func applicationDidFinishLaunching(_ note: Notification) {
+        SkydiveNotch.shared.start()
         setConnectionProperty(defaultConnection(), defaultConnection(), "SetsCursorInBackground" as CFString, kCFBooleanTrue)
         // Every VS Code window may try to start it: one copy only.
         if let old = try? String(contentsOfFile: pidFile, encoding: .utf8), let pid = pid_t(old), pid > 0, kill(pid, 0) == 0 { exit(0) }
@@ -7355,6 +7356,97 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             try? FileManager.default.removeItem(atPath: self.pidFile)
             NSApp.terminate(nil)
         }
+    }
+}
+
+// MARK: Skydive status
+// While Our Skydive (tools/skydive) drives the Mac, the notch grows to the right: what it is doing now, and Stop.
+// It reads ~/bling/skydive.json. The strip beside the notch is empty in full-screen apps, so it never covers a button Skydive needs.
+final class SkydiveState: ObservableObject {
+    @Published var step = ""
+    @Published var shown = false
+    @Published var acting = false
+}
+struct SkydiveNotchView: View {
+    @ObservedObject var state: SkydiveState
+    let notch: CGFloat
+    let height: CGFloat
+    let stop: () -> Void
+    @StateObject private var hover = Hovered()
+    private static let logo = NSImage(contentsOfFile: repoRootPath + "/chrome-mcp/extension/icons/antigravity.png") ?? NSImage()
+    var body: some View {
+        HStack(spacing: 8) {
+            Color.clear.frame(width: notch)
+            Image(nsImage: Self.logo).resizable().scaledToFit().frame(width: 18, height: 18)
+            Text(state.step)
+                .font(.system(size: 13, weight: .medium, design: .rounded))
+                .foregroundStyle(.white.opacity(state.acting ? 0.95 : 0.6))
+                .lineLimit(1).truncationMode(.tail)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button(action: stop) {
+                Text("Stop")
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.white)
+                    .frame(width: 48, height: 22)
+                    .background(Capsule().fill(.white.opacity(hover.on ? 0.34 : 0.2)))
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .onHover { hover.on = $0; hover.hand($0) }
+            .onDisappear { hover.hand(false) }
+        }
+        .padding(.trailing, 8)
+        .frame(height: height)
+        .background(UnevenRoundedRectangle(bottomLeadingRadius: 13, bottomTrailingRadius: 13, style: .continuous).fill(.black))
+        .opacity(state.shown ? 1 : 0)
+        .animation(.easeOut(duration: 0.16), value: state.shown)
+    }
+}
+final class SkydiveHost: NSHostingView<SkydiveNotchView> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }   // Stop works on the first click, from any app
+}
+final class SkydiveNotch {
+    static let shared = SkydiveNotch()
+    private let state = SkydiveState(), file = NSHomeDirectory() + "/bling/skydive.json", stopFile = NSHomeDirectory() + "/bling/skydive-stop"
+    private var panel: NSPanel?, timer: Timer?, pid: pid_t = 0
+    func start() { timer = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in self?.tick() } }
+    private func tick() {
+        guard let d = FileManager.default.contents(atPath: file), let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
+              let step = j["step"] as? String, let at = j["at"] as? Double, let p = j["pid"] as? Int else { return hide() }
+        pid = pid_t(p)
+        let acting = (j["acting"] as? Bool ?? false) && kill(pid, 0) == 0
+        // between commands it stays as long as Skydive's own border does
+        guard acting || Date().timeIntervalSince1970 - at < 4 else { return hide() }
+        if state.step != step { state.step = step }
+        if state.acting != acting { state.acting = acting }
+        if !state.shown { show() }
+    }
+    private func show() {
+        guard let s = NSScreen.screens.first(where: { $0.safeAreaInsets.top > 0 }) ?? NSScreen.main else { return }
+        let h = max(s.safeAreaInsets.top, 32)
+        let left = s.auxiliaryTopLeftArea?.maxX ?? s.frame.midX - 150, right = s.auxiliaryTopRightArea?.minX ?? left
+        if panel == nil {
+            let p = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+            p.level = .screenSaver; p.isOpaque = false; p.backgroundColor = .clear; p.hasShadow = false; p.hidesOnDeactivate = false
+            p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+            panel = p
+        }
+        panel?.contentView = SkydiveHost(rootView: SkydiveNotchView(state: state, notch: max(0, right - left), height: h, stop: { [weak self] in self?.stop() }))
+        panel?.setFrame(NSRect(x: left, y: s.frame.maxY - h, width: right - left + 300, height: h), display: true)
+        panel?.orderFrontRegardless()
+        state.shown = true
+    }
+    private func hide() {
+        guard state.shown else { return }
+        state.shown = false
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in if self?.state.shown == false { self?.panel?.orderOut(nil) } }
+    }
+    // A running command stops at once; if it is between commands, the file makes the next one refuse.
+    private func stop() {
+        FileManager.default.createFile(atPath: stopFile, contents: nil)
+        if state.acting { kill(pid, SIGUSR1) }
+        try? FileManager.default.removeItem(atPath: file)
+        hide()
     }
 }
 
