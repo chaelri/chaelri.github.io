@@ -17,6 +17,8 @@ body.rest #c{transform:translate(-8px,92px)}body.off #c{opacity:.55}
 @keyframes pulse{0%,100%{opacity:.72}50%{opacity:1}}
 @keyframes swap{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
 #w{display:none;position:static;width:170px;height:48px;transform:none;transition:none}.wave #w{display:block}.row{display:none;gap:8px;align-items:flex-end}.typing .row{display:flex}.typing{width:392px}
+.imgs{display:none;flex-wrap:wrap;gap:6px;margin-top:10px}.typing .imgs.on{display:flex}
+.thumb{position:relative;width:44px;height:44px;border-radius:10px;overflow:hidden;background:rgba(255,255,255,.1)}.thumb img{width:100%;height:100%;object-fit:cover;display:block}.thumb i{position:absolute;top:2px;right:2px;width:14px;height:14px;border-radius:999px;background:rgba(0,0,0,.75);color:#fff;font:700 10px/14px system-ui;text-align:center;cursor:pointer;font-style:normal}
 .txt:not(:empty)~.row,.has-who .row,.busy .row{margin-top:12px}
 textarea{flex:1;min-width:0;height:40px;max-height:130px;resize:none;border:0;outline:0;border-radius:20px;background:rgba(255,255,255,.12);color:#fff;font:400 14px/1.5 Menlo,monospace;padding:9.5px 16px;-webkit-user-select:text}
 textarea::placeholder{color:rgba(255,255,255,.6)}textarea::-webkit-scrollbar{width:0}
@@ -26,7 +28,7 @@ button{border:0;border-radius:999px;font:700 13px/1 ui-rounded,system-ui;height:
 </style>
 <body class="rest"><canvas id="c" width="320" height="320"></canvas>
 <div class="b" id="b"><div class="top"><div class="who" id="who"></div><div class="meta" id="meta"></div><button id="stop">Stop</button></div><canvas id="w" width="340" height="96"></canvas><div class="txt" id="txt"></div>
-<div class="row"><textarea id="t" rows="1" placeholder="Ask Comet" spellcheck="false"></textarea></div></div>
+<div class="imgs" id="imgs"></div><div class="row"><textarea id="t" rows="1" placeholder="Ask Comet" spellcheck="false"></textarea></div></div>
 <script>
 const post=o=>window.webkit?.messageHandlers.comet.postMessage(o),$=i=>document.getElementById(i),B=$('b'),T=$('t'),TAU=Math.PI*2;
 const AGY=['#4285F4','#EA4335','#FBBC04','#34A853'],rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t),css=(c,a=1)=>`rgba(${c.map(v=>Math.round(v)).join()},${a})`,GREY=[112,120,146],lerp=(a,b,t)=>a+(b-a)*t;
@@ -79,10 +81,12 @@ const wave=(m,who)=>{cap(who,'');wv=m;B.classList.add('wave');show()};
 // overheard checks stay tucked away unless hovered
 let peek=false;const fold=f=>{peek=!f;B.classList.toggle('on',!f||B.classList.contains('typing'));rects()};
 const show=()=>{B.classList.toggle('on',!!wv||peek||!!$('txt').textContent||B.classList.contains('typing'));setTimeout(rects,0);setTimeout(rects,220)};
-const typing=on=>{B.classList.toggle('typing',on);show();if(on){T.focus();T.select();requestAnimationFrame(()=>{T.focus();T.select()});setTimeout(()=>{if(B.classList.contains('typing')){T.focus();T.select()}},80)}else{T.value='';T.style.height='40px';T.blur()}};
+let imgs=[];const drawImgs=()=>{const el=$('imgs');el.innerHTML='';el.classList.toggle('on',imgs.length>0);imgs.forEach((src,i)=>{const d=document.createElement('div');d.className='thumb';const im=document.createElement('img');im.src=src;const x=document.createElement('i');x.textContent='×';x.onclick=()=>{imgs.splice(i,1);drawImgs();T.focus()};d.append(im,x);el.append(d)});setTimeout(rects,0)};
+const typing=on=>{B.classList.toggle('typing',on);show();if(on){T.focus();T.select();requestAnimationFrame(()=>{T.focus();T.select()});setTimeout(()=>{if(B.classList.contains('typing')){T.focus();T.select()}},80)}else{T.value='';T.style.height='40px';imgs=[];drawImgs();T.blur()}};
 const look=(x,y)=>{s.tx=x;s.ty=y},mic=v=>s.mic=v,brain=()=>{};
 T.oninput=()=>{T.style.height='40px';T.style.height=Math.min(130,T.scrollHeight)+'px'};
-T.onkeydown=e=>{if(e.key=='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();const v=T.value.trim();if(v){T.value='';T.oninput();post({t:'send',text:v})}}else if(e.key=='Escape'){e.preventDefault();post({t:'close'})}};
+T.onpaste=e=>{const items=[...(e.clipboardData?.items||[])].filter(it=>it.type.startsWith('image/'));if(!items.length)return;e.preventDefault();items.forEach(it=>{const f=it.getAsFile();if(!f)return;const r=new FileReader();r.onload=()=>{if(typeof r.result==='string'){imgs.push(r.result);drawImgs()}};r.readAsDataURL(f)})};
+T.onkeydown=e=>{if(e.key=='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();const v=T.value.trim();if(v||imgs.length){T.value='';T.oninput();const im=imgs.slice();imgs=[];drawImgs();post({t:'send',text:v,images:im})}}else if(e.key=='Escape'){e.preventDefault();post({t:'close'})}};
 $('stop').onclick=()=>post({t:'stop'});
 post({t:'ready'});
 </script>

@@ -65,7 +65,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     let gemini = Brain(claude: false), claude = Brain(claude: true)
     var useClaude = false, usedAt = Date()
     var brain: Brain { useClaude ? claude : gemini }
-    var state = "rest", rects: [CGRect] = [], typing = false, byHover = false, keep = false, waiting: [(q: String, why: Why)] = [], recent: [(who: Bool, q: String, a: String)] = [], quietSince = Date(), folded = false, bare = false, staying = false, expectUntil = Date.distantPast, robot = false
+    var state = "rest", rects: [CGRect] = [], typing = false, byHover = false, keep = false, waiting: [(q: String, why: Why, images: [String])] = [], recent: [(who: Bool, q: String, a: String)] = [], quietSince = Date(), folded = false, bare = false, staying = false, expectUntil = Date.distantPast, robot = false
     var click: DispatchWorkItem?, restarting = false, restartNote: String?, busySince: Date?, lastMeta = ""
     var hideAt: Date?, inCorner: Date?, awayAt: Date?, seenStop = Date(), lastStep = "", tick: Timer?, key: EventHotKeyRef?, ready = false, looked = NSPoint.zero
     var busy: Bool { gemini.busy || claude.busy }
@@ -176,10 +176,16 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     }
 
     // MARK: doing
-    func take(_ t: String, _ why: Why = .asked) {
+    func take(_ t: String, _ why: Why = .asked, images: [String] = []) {
         // Claude is for the hurry; after ten quiet minutes it is Gemini again
         if useClaude, Date().timeIntervalSince(usedAt) > 600 { useClaude = false }
         usedAt = Date()
+        if !images.isEmpty {
+            let q = t.trimmingCharacters(in: .whitespacesAndNewlines)
+            let prompt = q.isEmpty ? "Look at the attached image." : q
+            if busy { waiting.append((prompt, why, images)); if why == .asked { caption("", "Got it, that's next.") }; return show("think") }
+            return askAgent(prompt, why, images: images)
+        }
         switch route(t) {
         case .stop: stop()
         case .stay:
@@ -196,7 +202,11 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             if more.isEmpty { finish("\(brain.name) is on.") } else { take(more, why) }
         case .ask(let q):
             guard !q.isEmpty else { return rest() }
-            if busy { waiting.append((q, why)); if why == .asked { caption("", "Got it, that's next.") }; return show("think") }
+            if busy { waiting.append((q, why, [])); if why == .asked { caption("", "Got it, that's next.") }; return show("think") }
+            askAgent(q, why, images: [])
+        }
+    }
+    private func askAgent(_ q: String, _ why: Why, images: [String]) {
             if Date().timeIntervalSince(prefs.object(forKey: "talked") as? Date ?? .distantPast) > 6 * 3600 { startNew() }
             prefs.set(Date(), forKey: "talked")
             let b = brain, at = Date()
@@ -213,7 +223,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
                 self.thought(b.name, t)
             }
             b.onRetry = { [weak self] in note("\(b.name) gave up, sent back"); self?.show("think"); self?.thought(b.name, "Trying another way…") }
-            b.ask(full) { [weak self] a, err in
+            b.ask(full, images: images) { [weak self] a, err in
                 guard let self else { return }
                 self.busySince = nil; self.lastMeta = ""; self.js("meta('')")
                 if why != .asked, err == nil, ["-", "–", "—", ""].contains(self.plain(a ?? "").trimmingCharacters(in: CharacterSet(charactersIn: " ."))) { note("not for Comet"); return self.waiting.isEmpty ? self.rest() : self.next() }
@@ -225,7 +235,6 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             }
             show("think")
             if why == .asked { thought(b.name, "Thinking…") } else { caption(b.name, ""); bare = true; folded = true }
-        }
     }
     func startNew() { gemini.fresh(); claude.fresh(); recent = []; gemini.warm() }
     // The agent lives inside Comet, so a restart waits for its answer; the chat carries on after.
@@ -240,7 +249,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/launchctl"); p.arguments = ["kickstart", "-k", "gui/\(getuid())/com.charlie.comet"]; try? p.run()
         }
     }
-    func next() { guard !busy, !waiting.isEmpty else { return }; let w = waiting.removeFirst(); take(w.q, w.why) }
+    func next() { guard !busy, !waiting.isEmpty else { return }; let w = waiting.removeFirst(); take(w.q, w.why, images: w.images) }
     func plain(_ s: String) -> String { s.replacingOccurrences(of: #"[*`#]+"#, with: "", options: .regularExpression).trimmingCharacters(in: .whitespacesAndNewlines) }
     func finish(_ t: String, who: String = "") {
         show("say"); caption(who, t)
@@ -352,11 +361,25 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             glass.stop = b["stop"] as? Bool ?? false
             if on { glass.rect = r }   // keeps its size while it fades
             withAnimation(.easeOut(duration: 0.13)) { glass.on = on }
-        case "send": byHover = false; if !keep { closeType() }; take(b["text"] as? String ?? "")
+        case "send":
+            byHover = false; if !keep { closeType() }
+            let paths = savePastes(b["images"] as? [String] ?? [])
+            take(b["text"] as? String ?? "", images: paths)
         case "close": keep = false; closeType()
         case "stop": stop()
         case "brain": useClaude.toggle(); usedAt = Date(); js("brain('\(brain.name)')"); brain.warm()
         default: break
+        }
+    }
+    private func savePastes(_ raw: [String]) -> [String] {
+        guard !raw.isEmpty else { return [] }
+        let dir = home + "/pastes"
+        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        return raw.compactMap { uri in
+            guard let comma = uri.firstIndex(of: ","), let data = Data(base64Encoded: String(uri[uri.index(after: comma)...])) else { return nil }
+            let ext = uri[..<comma].contains("jpeg") ? "jpg" : "png"
+            let path = "\(dir)/\(UUID().uuidString).\(ext)"
+            return (try? data.write(to: URL(fileURLWithPath: path))) != nil ? path : nil
         }
     }
     func hotKey() {

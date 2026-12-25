@@ -63,21 +63,27 @@ final class Brain {
         do { try c.run(); p = c; input = i.fileHandleForWriting } catch { end(nil, "\(name) did not start") }
     }
     // done(answer, error)
-    func ask(_ text: String, done: @escaping (String?, String?) -> Void) {
+    func ask(_ text: String, images: [String] = [], done: @escaping (String?, String?) -> Void) {
         self.done = done; turn += 1; tries = 0
         if hard { hard = false; let c = p; p = nil; c?.terminate() }   // back to the quick one
-        send(text)
+        send(text, images: images)
     }
-    private func send(_ text: String) {
+    private func send(_ text: String, images: [String] = []) {
         said = ""
         warm()
         guard p != nil else { return }
         let b = claude ? "" : brief, h = claude ? "" : digest(b)
         let stale = !claude && prefs.string(forKey: briefKey) != h
-        let q = (briefed && !stale) || claude ? text : b + "\n\nCharlie: " + text
+        var q = (briefed && !stale) || claude ? text : b + "\n\nCharlie: " + text
+        if !claude && !images.isEmpty { q += "\n" + images.map { "[image: \($0)]" }.joined(separator: "\n") }
         briefed = true
         if stale { prefs.set(h, forKey: briefKey) }
-        let content: [[String: Any]] = [["type": "text", "text": q]]
+        var content: [[String: Any]] = claude ? images.compactMap { path in
+            guard let data = FileManager.default.contents(atPath: path) else { return nil }
+            let jpeg = data.starts(with: [0xFF, 0xD8])
+            return ["type": "image", "source": ["type": "base64", "media_type": jpeg ? "image/jpeg" : "image/png", "data": data.base64EncodedString()]]
+        } : []
+        content.append(["type": "text", "text": q])
         let m: [String: Any] = claude ? ["type": "user", "message": ["role": "user", "content": content]] : ["event": "user", "message": ["content": content]]
         guard var d = try? JSONSerialization.data(withJSONObject: m) else { return }
         d.append(10)
