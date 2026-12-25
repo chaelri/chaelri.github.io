@@ -73,7 +73,7 @@ function clDraw(){
 function maDraw(){
   const c=G.cls,m=masOf(c),l=masLv(c),v=VARS[c],open=l>=2,on=open&&!!(SV.s.eq.var&&SV.s.eq.var[c]),worn=shopWorn('look',c);
   $('maWho').textContent=`${BR_HERO[c].name} mastery`;$('maLv').textContent=l;$('maNext').textContent=l>=MAS_MAX?'mastered':`${MAS_AT[l+1]-m.p} points to level ${l+1}`;$('maBar').style.width=masPart(m.p,l)*100+'%';
-  const card=(x,name,icon,info,cost)=>`<button type="button" data-v="${x}" class="${on==!!x?'on':''}" aria-pressed="${on==!!x}" ${x&&!open?'disabled':''}><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg><span><b>${name}</b><span>${info}${cost?`. <em>${cost}</em>`:''}</span>${x&&!open?`<strong>${CL_I.lock}opens at mastery 2</strong>`:''}</span></button>`;
+  const card=(x,name,icon,info,cost)=>`<button type="button" data-v="${x}" class="${on==!!x?'on':''}" aria-label="watch ${name}"><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg><span><b>${name}</b><span>${info}${cost?`. <em>${cost}</em>`:''}</span>${x&&!open?`<strong>${CL_I.lock}opens at mastery 2</strong>`:''}</span>${skrSvg(SKR_I.play,'see')}</button>`;
   $('maVar').innerHTML=card(0,UPS[v.slot][0],ACI[v.slot],SK_SAY[c])+card(1,v.name,v.i,v.info,v.cost);
   $('maTrack').innerHTML=[3,4,5,6,7,8,9,10].map(n=>{const g=masGift(c,n),got=l>=n,look=g.k==='look'&&shopItem('look',g.id),is=got&&(g.k==='look'?worn===g.id:g.k==='title'&&SV.s.title===g.name),can=got&&g.k!=='shards',
     art=look?lbGems(look.c,'look'):g.k==='title'?`<span class="maI">${CL_I.title}</span>`:`<span class="maI"><i class="wg">${GEM_SVG}</i></span>`,say=look?look.name:g.k==='title'?g.name:g.n+' shards';
@@ -91,7 +91,7 @@ function lbPlate(){
   $('lbMasB').onclick=()=>{if(LB.q)return;audio();sfx('spark');lbView('mastery')};
   $('clTab').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;CL.tab=b.dataset.k;audio();sfx('spark');clDraw()});
   $('clTitles').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;SV.s.title=b.dataset.t;persist();audio();sfx('spark');clDraw()});
-  $('maVar').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;(SV.s.eq.var||(SV.s.eq.var={}))[G.cls]=+b.dataset.v;persist();audio();sfx('spark');maDraw();lbAct();if(MP.room)duoTell()});
+  $('maVar').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(!MP.room){skrOpen('lobby',VARS[G.cls].slot,+b.dataset.v);return}if(+b.dataset.v&&masLv(G.cls)<2)return;(SV.s.eq.var||(SV.s.eq.var={}))[G.cls]=+b.dataset.v;persist();audio();sfx('spark');maDraw();lbAct();if(MP.room)duoTell()});
   $('maTrack').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const g=masGift(G.cls,+b.dataset.l);audio();sfx('spark');
     if(g.k==='look'){SV.s.eq.look[G.cls]=shopWorn('look')===g.id?'':g.id;lbLook();LB.spin=-Math.PI*2}else SV.s.title=SV.s.title===g.name?'':g.name;persist();maDraw()});
   if(UI.scr==='lobby')lbDraw();
