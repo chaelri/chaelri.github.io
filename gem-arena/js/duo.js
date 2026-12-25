@@ -140,13 +140,14 @@ const DUO_ON={
       }return}
     const e=DUO.ents.get(id);if(!e||e.net||e.state==='dead'||e.finHeld)return;
     if(e.isBot){if(e.rollT>0||brBlocked(e,true))return;n=brTough(e,n);if(hold)n=Math.min(n,Math.ceil(e.hp+e.guard)-1);if(n<=0)return;
-      const g=Math.min(e.guard,n);e.guard-=g;n=Math.max(0,Math.round(n-g));if(g)brShieldHit(e,e.guard);e.hitBy=by;e.hitT=G.time;brOpen(e,.8);brDodge(e,by);e.hurtT=.12}
-    else if(!e.isBox)e.angry=by;
+      const g=Math.min(e.guard,n);e.guard-=g;n=Math.max(0,Math.round(n-g));if(g)brShieldHit(e,e.guard);e.hitBy=by;e.hitT=G.time;brOpen(e,.8);brDodge(e,by);brThorns(e,by,n+g);e.hurtT=.12}
+    else if(!e.isBox)e.angry=e.lastBy=by;
     const dx=e.x-x,dz=e.z-z,L=Math.hypot(dx,dz)||1,k=kb/10/e.T.size;if(!e.isBox){e.kx+=dx/L*k;e.kz+=dz/L*k}
     e.hp-=n;e.flash.value=1;e.shakeT=.22;e.by=by;if(n&&brNear(e.x,e.z)&&e.g.visible)popNum(e.x,e.isBot?2.9:e.T.size*1.3+.7,e.z,n,'');if(e.hp<=0)brFell(e,by)},
   s([id,burn,stun,root,frozen,vN=0,cond=0,shock=0]){
     if(id===DUO.my){if(!P.alive||duoSafe())return;BR.rootT=Math.max(BR.rootT,Math.min(3,Math.max(stun,root,frozen)));if(root>2){wrRoot({g:hero.g,x:P.x,z:P.z,T:{r:.55,size:1.2}});sfx('root')}if(vN>0&&typeof vySelfVenom==='function')vySelfVenom(Math.max(1,vN-(P.venom>0?(P.venomN||0):0)));if(cond>0&&typeof rkSelfCond==='function')rkSelfCond(cond);if(shock>0&&typeof rkSelfShock==='function')rkSelfShock(shock,shock>.9);return}
     const e=DUO.ents.get(id);if(!e||e.net||e.state==='dead'||e.isBot&&(e.rollT>0||brInvul(e)))return;e.burn=Math.max(e.burn||0,burn);e.stun=Math.max(e.stun||0,stun);e.frozen=Math.max(e.frozen||0,frozen);if(root>2)wrRoot(e);else e.root=Math.max(e.root||0,root);if(vN>0&&typeof vyVenom==='function')vyVenom(e,vN);if(cond>0&&typeof rkMarkCond==='function')rkMarkCond(e,cond);if(shock>0&&typeof rkShock==='function')rkShock(e,shock,shock>.9)},
+  hb([id,burn,chill,thorn]){const f=duoEnt(id);if(f&&!f.net&&!(f.isMe&&duoSafe()))brHuntPut(f,burn,chill,thorn)}, /* burning, slowed or pricked by a monster's trait (js/royale-hunt.js) */
   u([n,x,z,id]){const e=duoEnt(id);if(!P.alive||duoSafe())return;brHurtMe(n,e,x/100,z/100,e&&e.el)},
   d([id]){ // their hero fell
     const e=MP.peer;if(!e||e.state==='dead')return;if(!DUO.first)DUO.first='it';else if(DUO.first==='me'&&DUO.set.mode==='duel')DUO.draw=true;

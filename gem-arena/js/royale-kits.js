@@ -10,7 +10,7 @@ const BR_CDS={sword:{b:.6,E:()=>ACD.whirl(1),R:()=>ACD.cleave(1)},bow:{b:.8,E:()
 /* [seconds, when it lands] */
 const BR_ACT={swing:[.4,.17],whirl:[1.2,0],cleave:[.95,0],shot:[.62,.4],snipe:[.55,.25],snare:[.45,.05],sweep:[.46,.19],pull:[.68,.28],rally:[1.08,.52],spit:[.44,.16],briar:[.48,.22],seed:[.48,.22],zap:[.40,.14],tripwire:[.44,.18],railrush:[.36,.06],ultsword:[99,0],ultbow:[2.5,1.75],ultsupport:[1.65,1.04],ultveya:[1.85,.82],ultrook:[1.75,.76]};
 const BRK={vines:[],vorts:[],marks:[],flags:[],lanes:[],blooms:[],spits:[],wires:[],cages:[],venoms:[]};
-const brDmg=(b,n)=>n*BR_LOOT.power.v[b.gear.power]*(b.rally>0?SOL_RALLY.damage:1)*(b.cls==='rook'&&b.staticN>0?1+b.staticN*RK_CFG.staticDmg:1);
+const brDmg=(b,n)=>n*BR_LOOT.power.v[b.gear.power]*(1+brHK(b,'dmg'))*(b.rally>0?SOL_RALLY.damage:1)*(b.cls==='rook'&&b.staticN>0?1+b.staticN*RK_CFG.staticDmg:1);
 
 function brAct(b,k,f){
   if(MP.on&&!b.net)duoBotAct(b,k,f);
@@ -35,7 +35,7 @@ function brStrike(b,f,dmg,x,z,el,hold){
   if(f.brMark&&f.brMark.by===b&&f.brMark.until>G.time)dmg*=SOL_AEGIS.vuln;
   if(typeof vyVulnMult==='function')dmg*=vyVulnMult(f);
   if(hold)dmg=Math.min(dmg,f.hp-1);dmg=Math.round(dmg);if(dmg<1)return;
-  brChargeHit(b,f,dmg);if(f.isMe)brHurtMe(dmg,b,x,z,el);else brHurt(f,dmg,b)}
+  brChargeHit(b,f,dmg);brHuntHit(b,f,dmg);if(f.isMe)brHurtMe(dmg,b,x,z,el);else brHurt(f,dmg,b)}
 const brStunned=(f,s)=>{if(f.isMe){if(P.inv<=.13&&!(P.roll>0))BR.rootT=Math.max(BR.rootT,s)}else if(!f.net)f.stun=Math.max(f.stun||0,s)};
 
 function brActTick(b,dt){

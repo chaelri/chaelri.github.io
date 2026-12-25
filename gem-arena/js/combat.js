@@ -232,7 +232,7 @@ function renderHp(){
 }
 function hurtPlayer(dmg,fx_,fz,el,noStatus){
   const br=G.mode==='royale';if(P.inv>0||!P.alive||br&&(BR.over||BR.fin||BR.hold>0))return;if(P.shield>0){P.shield--;P.inv=.5;SHU.uF.value=1;ringFx(P.x,P.z,0xffffff,.5,2,.3,.9);popNum(P.x,2.6,P.z,'blocked','dot','#e6edf7');sfx('freeze');return}
-  dmg=Math.round(teamAbsorb(Math.max(1,Math.round(kitTake(dmg)))));
+  dmg=Math.round(teamAbsorb(Math.max(1,Math.round(kitTake(br?brHuntTake(BR.me,dmg):dmg)))));
   if(dmg<=0){P.inv=br?.08:.32;sfx('freeze');return}
   P.hp=Math.max(0,P.hp-dmg);kaelCry();P.inv=br?.12:.9;P.hurtT=br?.08:.42;const busy=br&&P.atkT>=0;if(!br)P.atkT=-1;hpGhostWait=.4; /* royale: rivals trade blows, so a hit does not stop your swing or make you untouchable */
   const dx=P.x-fx_,dz=P.z-fz,L=Math.hypot(dx,dz)||1,kb=(el==='nature'?12:9)*(br?.35:1);P.kx=dx/L*kb;P.kz=dz/L*kb;shake=br?.2:.35;hs(br?.03:.06);if(!busy)hero.play('hurt');

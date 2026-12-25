@@ -41,16 +41,16 @@ function brBody(cls){
   brOwn(out);const ms=[];ch.g.traverse(o=>{if(o.isMesh&&o.material.isShaderMaterial)ms.push(o)});ms.forEach(o=>addHull(o,.1,OL_RED));
   out.J=[...pt.legs,...pt.knees,...pt.arms,...pt.elbows,pt.spine,pt.neck,pt.hips,...(out.sword?[out.sword,out.tip]:[]),...(out.extra||[])];out.fuse=brFuse(out,cls+skinOf(cls),o=>o===out.nock||o.geometry===out.limbG);if(out.fuse)out.ink.setHex(BR_INK);out.X={st:'idle',from:null,t:0,d:0,shown:null};
   return out}
-function brTag(text,color,gear){
+function brTag(text,color,gear,hunt=[]){
   const cv=document.createElement('canvas');cv.width=640;cv.height=96;const c=cv.getContext('2d');
-  const list=gear&&typeof BR_GEAR!=='undefined'?BR_GEAR.filter(k=>gear[k]>0).map(k=>[k,gear[k]]):[];
+  const list=gear&&typeof BR_GEAR!=='undefined'?BR_GEAR.filter(k=>gear[k]>0).map(k=>brLootTex(k,BR_TIER[gear[k]]).image):[];for(const h of hunt.slice(-2))list.push(brFoePic(h.type,h.el).cv);
   c.font="700 62px Fredoka,sans-serif";c.textBaseline='middle';c.fillStyle=color;c.strokeStyle='rgba(28,19,21,.9)';c.lineWidth=8;c.lineJoin='round';c.shadowColor='rgba(30,20,12,.95)';c.shadowBlur=12;c.shadowOffsetY=3;
   if(!list.length){c.textAlign='center';c.strokeText(text,320,50);c.fillText(text,320,50)}
   else{const nw=c.measureText(text).width,gs=58,gg=6,ng=14,tw=nw+ng+list.length*gs+(list.length-1)*gg;let x=Math.max(16,320-tw/2);
     c.textAlign='left';c.strokeText(text,x,50);c.fillText(text,x,50);x+=nw+ng;
-    c.shadowBlur=6;list.forEach(([k,t])=>{c.drawImage(brLootTex(k,BR_TIER[t]).image,x,50-gs/2,gs,gs);x+=gs+gg})}
+    c.shadowBlur=6;list.forEach(im=>{c.drawImage(im,x,50-gs/2,gs,gs);x+=gs+gg})}
   const t=new THREE.CanvasTexture(cv);t.generateMipmaps=false;t.minFilter=THREE.LinearFilter;return t}
-function brTagSync(b){if(!b||!b.tag)return;const tex=brTag(b.name,b.tagC||'#ffffff',b.gear);b.tag.material.map=tex;b.tag.material.needsUpdate=true;if(b.tex)b.tex.dispose();b.tex=tex}
+function brTagSync(b){if(!b||!b.tag)return;const tex=brTag(b.name,b.tagC||'#ffffff',b.gear,b.hunt);b.tag.material.map=tex;b.tag.material.needsUpdate=true;if(b.tex)b.tex.dispose();b.tex=tex}
 const brPlaneG=new THREE.PlaneGeometry(1,1),brFlat=(color,z,order)=>{const m=new THREE.Mesh(brPlaneG,new THREE.MeshBasicMaterial({color,depthTest:false,transparent:true,depthWrite:false,toneMapped:false}));m.position.z=z;m.renderOrder=order;return m};
 function brSpawnBot(cls,n,x,z,name=BR_HERO[cls].name+' '+n){
   const cfg=BR_HERO[cls],g=new THREE.Group(),body=brBody(cls),bar=new THREE.Group(),tex=brTag(name,'#ffffff');
@@ -182,7 +182,7 @@ function brTickBot(b,dt,raw){
   b.cd-=dt;b.skillCD-=dt;b.cdE-=dt;b.cdR-=dt;brTickPower(b,dt);b.rollCD-=dt;b.rally=Math.max(0,b.rally-dt);b.garden=Math.max(0,(b.garden||0)-dt);if(b.staticN>0){b.staticT-=dt;if(b.staticT<=0)b.staticN=0}b.hurtT=Math.max(0,b.hurtT-dt);b.stag=0;b.lift=0;
   b.flash.value=Math.max(0,b.flash.value-raw*5);if(b.tintT>0)b.tintT=Math.max(0,b.tintT-raw);brWhite(b,Math.min(.6,b.flash.value)); /* real time, so a hit stop holds the white */
   b.inv=Math.max(0,b.inv-dt);if(b.healT>0){b.healT-=dt;if((b.healN-=dt)<=0){b.healN=1;brMend(b,SOL_HEAL.tick)}}
-  const held=!!by||!!b.pose||(b.frozen>0||b.stun>0)&&!(b.act&&b.act.k==='ult'),sp=BR_HERO[b.cls].speed*.92*BR_LOOT.boots.v[b.gear.boots]*(b.rally>0?SOL_RALLY.haste:1)*(b.cls==='rook'&&b.staticN>0?1+b.staticN*RK_CFG.staticSpd:1)*(b.veil>0?SB_CFG.veilSpd:1)*(b.act&&b.act.k==='bulwark'?.62:1)*(b.chill>0?.65:1)*(!KAEL&&b.kSlow>G.time?.55:1)*brWade(b);let vx=0,vz=0,moving=false;
+  const held=!!by||!!b.pose||(b.frozen>0||b.stun>0)&&!(b.act&&b.act.k==='ult'),sp=BR_HERO[b.cls].speed*.92*BR_LOOT.boots.v[b.gear.boots]*(1+brHK(b,'spd'))*(b.rally>0?SOL_RALLY.haste:1)*(b.cls==='rook'&&b.staticN>0?1+b.staticN*RK_CFG.staticSpd:1)*(b.veil>0?SB_CFG.veilSpd:1)*(b.act&&b.act.k==='bulwark'?.62:1)*(b.chill>0?.65:1)*(!KAEL&&b.kSlow>G.time?.55:1)*brWade(b);let vx=0,vz=0,moving=false;
   if(held){b.act=null;if(by)b.rollT=0}
   else if(BR.hold>0||BR.over){b.look+=dt;b.face+=Math.sin(b.look*1.3)*.3*dt}
   else{
@@ -244,7 +244,7 @@ function brMaybeDash(b,pl,f,d,dt){
 function brDodge(b,from){if(Math.random()<.5*(2-brSharp()))brDash(b,Math.atan2(from.x-b.x,from.z-b.z)+b.side*Math.PI/2)}
 function brHurt(e,dmg,src){
   if(e.state==='dead')return;if(e.net){duoHurt(e,dmg,src);return}let n=e.isBot&&src&&src.isBot?Math.max(1,Math.round(dmg*(SQ.on&&(e.ally||src.ally)?Math.max(SQ_CFG.duel,BR_T.duel):BR_T.duel))):dmg;if(e.isBot&&!(e.rollT>0))n=brTough(e,n);
-  if(e.isBot){if(e.rollT>0||brBlocked(e,!src))return;const g=Math.min(e.guard,n);e.guard-=g;n=Math.max(0,Math.round(n-g));if(g)brShieldHit(e,e.guard);e.hitBy=src;e.hitT=G.time;brOpen(e,.8);brDodge(e,src||e)}else if(e.isGuardian||e.isPest)e.angry=src;
+  if(e.isBot){if(e.rollT>0||brBlocked(e,!src))return;const g=Math.min(e.guard,n);e.guard-=g;n=Math.max(0,Math.round(n-g));if(g)brShieldHit(e,e.guard);e.hitBy=src;e.hitT=G.time;brOpen(e,.8);brDodge(e,src||e);brThorns(e,src,n+g)}else if(e.isGuardian||e.isPest)e.angry=e.lastBy=src;
   e.hp-=n;e.flash.value=1;e.hurtT=.12;e.by=src;
   if(brNear(e.x,e.z,.3))popNum(e.x,e.isBot?2.9:e.T.size*1.3+.7,e.z,n||'shield',n?'':'dot',n?null:'#6fd8ff');
   if(e.hp<=0)brFell(e,src)}

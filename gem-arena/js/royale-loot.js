@@ -1,6 +1,6 @@
 'use strict';
 /* ================= royale: what is on the ground, and who is near =================
-   Every match lays the map out again: gems, boxes to break open, little monsters that carry something.
+   Every match lays the map out again: gems, boxes to break open, little monsters whose trait you take (js/royale-hunt.js).
    Then the ears: rivals you cannot see still make footsteps, and a small arrow round your hero says which way. */
 const BR_PEST={types:['shard','spitter','shard'],hp:{shard:42,spitter:36,wolf:40,bones:46,shroom:36,penguin:42,snowman:38,scarab:38,cactus:36,mummy:48,soldier:44,mouse:34,jack:38},see:5.2,leash:8};
 
@@ -57,16 +57,16 @@ function brTickBox(e,dt){
 let brBagL=[];const brBag=()=>{if(!brBagL.length)brBagL=['armor','armor','armor','power','power','power','boots','boots','visor','medkit','medkit','ult'].sort(()=>Math.random()-.5);return brBagL.pop()}; /* drawn from a shuffled bag: random order, fair share */
 const brRoll=(k,p2,p3=0)=>!BR_GEAR.includes(k)?1:Math.random()<p3?3:Math.random()<p2?2:1;
 function brSpill(e){
-  if(e.isBox&&e.tier===3){
+  if(e.tier===3){
     const ks=[...BR_GEAR].sort(()=>Math.random()-.5).slice(0,3),off=rnd(0,6.28);
     ks.forEach((k,i)=>{const a=off+i/3*6.28;brDrop(k,3,e.x+Math.cos(a)*1.3,e.z+Math.sin(a)*1.3,true)});
     if(brNear(e.x,e.z)){brGlow(e.x,e.z,0xc86bff,7,.9,1.3);ringFx(e.x,e.z,0xc86bff,.4,3.6,.5,.95);ringFx(e.x,e.z,0xffe280,.3,2.4,.45,.9);
       for(let i=0;i<12;i++){const a=i/12*6.283;iceShard(e.x,.9,e.z,['#f3d6ff','#8b35e8'],1.2,Math.cos(a)*5.2,rnd(3.2,6.2),Math.sin(a)*5.2,.72)}sfx('chest')}
     return}
-  const n=e.isBox?e.tier>1?3:2:e.pay?1:0,off=rnd(0,6.28),used=[];
-  for(let i=0;i<n;i++){let k=brBag();for(let j=0;j<6&&(used.includes(k)||e.isBox&&!i&&!BR_GEAR.includes(k));j++)k=brBag();used.push(k);const a=off+i/n*6.28;
-    brDrop(k,e.isBox?e.tier>1?brRoll(k,1,0):brRoll(k,.4,0):brRoll(k,.3,0),e.x+Math.cos(a)*1.15,e.z+Math.sin(a)*1.15,true)}
-  if(e.isBox&&brNear(e.x,e.z)){brGlow(e.x,e.z,0xffc65c,5,.7,1);sfx('chest')}}
+  const n=e.tier>1?3:2,off=rnd(0,6.28),used=[];
+  for(let i=0;i<n;i++){let k=brBag();for(let j=0;j<6&&(used.includes(k)||!i&&!BR_GEAR.includes(k));j++)k=brBag();used.push(k);const a=off+i/n*6.28;
+    brDrop(k,brRoll(k,e.tier>1?1:.4,0),e.x+Math.cos(a)*1.15,e.z+Math.sin(a)*1.15,true)}
+  if(brNear(e.x,e.z)){brGlow(e.x,e.z,0xffc65c,5,.7,1);sfx('chest')}}
 
 /* ---- a new map every match ---- */
 function brFillMap(){
@@ -89,9 +89,9 @@ function brFillMap(){
     if(b)brBox(b.x,b.z,jp?3:h||Math.random()<.4?2:1);
     for(let i=0,n=Math.floor(rnd(1,3.99));i<n;i++){const q=room(r,2);if(q){const k=brBag();brDrop(k,brRoll(k,.45),q.x,q.z)}}}
   for(let i=0;i<6;i++){const q=out(11,1.5);if(q)brBox(q.x,q.z,Math.random()<.2?2:1)}
-  /* two or three small ones guard each find; one of them carries it */
+  /* packs of two or three */
   if(BR.guards)for(let i=0;i<4;i++){const q=out(8,1.8);if(!q)continue;const el=ELS[Math.floor(Math.random()*3)],n=Math.random()<.4?3:2;
-    for(let j=0;j<n;j++){const s=brSpot(q.x,q.z,1.9,.8),t=BR_MAP.pests[(i+j)%BR_MAP.pests.length];brFoe(t,s.x,s.z,el,BR_PEST.hp[t],1,{isPest:true,pay:j===0||Math.random()<.35,dm:.55,wanT:rnd(0,3)})}}
+    for(let j=0;j<n;j++){const s=brSpot(q.x,q.z,1.9,.8),t=BR_MAP.pests[(i+j)%BR_MAP.pests.length];brFoe(t,s.x,s.z,el,BR_PEST.hp[t],1,{isPest:true,dm:.55,wanT:rnd(0,3)})}}
   /* loose gems: scattered with room between them, never in the same place twice */
   for(let i=0;i<20;i++){const q=out(5.6,1);if(!q)break;const k=brBag();brDrop(k,brRoll(k,.14),q.x,q.z)}}
 /* later on: one fresh box inside the next circle, never in front of anyone */

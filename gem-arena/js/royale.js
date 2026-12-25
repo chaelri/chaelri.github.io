@@ -14,8 +14,8 @@ const BR_LOOT={
 const BR_GEAR=['armor','power','visor','boots'];
 /* each pickup introduces itself: what it just did, in plain words */
 const brFx=(k,t)=>k==='armor'?'blocks the next '+BR_LOOT.armor.v[t]+' damage':k==='power'?'you hit '+Math.round((BR_LOOT.power.v[t]-1)*100)+'% harder':k==='visor'?'see farther, even into bushes':k==='boots'?'you run '+Math.round((BR_LOOT.boots.v[t]-1)*100)+'% faster':k==='medkit'?'health back':'ultimate charged 40%';
-function brPick(k,t,say){const el=$('brPick'),lv=BR_GEAR.includes(k);
-  el.innerHTML=`${brItem(k,t)}<span><b>${BR_LOOT[k].name}${lv?' '+'I'.repeat(t):''}</b>${say||brFx(k,t)}${lv&&t===3?', '+BR_LOOT[k].perk:''}</span>`;
+function brPick(k,t,say){const lv=BR_GEAR.includes(k);brPickSay(brItem(k,t),BR_LOOT[k].name+(lv?' '+'I'.repeat(t):''),(say||brFx(k,t))+(lv&&t===3?', '+BR_LOOT[k].perk:''))}
+function brPickSay(icon,name,say){const el=$('brPick');el.innerHTML=`${icon}<span><b>${name}</b>${say}</span>`;
   el.getAnimations().forEach(a=>a.cancel());el.animate([{opacity:0,translate:'0 8px'},{opacity:1,translate:'0 0',offset:.08},{opacity:1,translate:'0 0',offset:.85},{opacity:0,translate:'0 0'}],{duration:2200})}
 /* gem facet colours, light to dark: the same five steps the skill buttons use */
 const BR_TIER=[['#f4ead6','#d8c9ab','#a8967a','#7d6b54','#51432f'],['#d9ffe9','#9af0c2','#4fd08f','#1f9a5e','#0f5c38'],['#dff3ff','#a3dcff','#4fb8f5','#1d7ec2','#0d4a7a'],['#f3e2ff','#d7b0ff','#b07af2','#7f3fd0','#4c1f8a']];
@@ -91,7 +91,7 @@ function brTickZone(dt){
   if(BR.outside&&!BR.over&&!BR.fin){P.hp=Math.max(0,P.hp-n);BR.me.hitT=G.time;hpGhostWait=.3;popNum(P.x,2.6,P.z,'-'+n,'me');renderHp();$('vig').animate([{opacity:.6},{opacity:0}],{duration:450});sfx('burn');if(P.hp<=0){BR.lastBy=null;brLose()}}}
 
 /* ---- your hero taking hits ---- */
-function brHurtMe(dmg,b,x,z,el){if(P.alive&&brBlocked(BR.me)||BR.over||P.inv>0||!P.alive)return;BR.src=b;brOpen(BR.me,.8);BR.me.hitBy=b;BR.me.hitT=G.time;hurtPlayer(dmg,x,z,el,true);BR.src=null}
+function brHurtMe(dmg,b,x,z,el){if(P.alive&&brBlocked(BR.me)||BR.over||P.inv>0||!P.alive)return;BR.src=b;brOpen(BR.me,.8);BR.me.hitBy=b;BR.me.hitT=G.time;const h0=P.hp+(P.guard||0);hurtPlayer(dmg,x,z,el,true);BR.src=null;const n=h0-P.hp-(P.guard||0);if(n>0&&b){brThorns(BR.me,b,n);brHuntHitMe(b)}}
 function royaleDown(){BR.lastBy=BR.src||enemies.find(e=>(e.isGuardian||e.isPest)&&e.angry&&e.angry.isMe)||null;brLose()}
 
 /* ---- guardians: asleep until someone comes close, then they guard their own spot ---- */
@@ -120,9 +120,9 @@ const brName=u=>`<b${u&&!u.isMe&&BR_HERO[u.cls]?` style="color:${BR_HERO[u.cls].
 const brFeedDraw=()=>{$('brFeed').innerHTML=BR.feed.map(f=>{const u=f.u,c=u.isMe?G.cls:u.cls,cls=(f.by&&f.by.isMe?' mine':'')+(u.isMe?' lost':'')+(f.fresh?' in':'');f.fresh=false;
   return`<div class="kf${cls}">${brHead(c)}<span>${brName(f.by)} <i>${f.by?'beat':'took'}</i> ${brName(u)}</span></div>`}).join('')};
 function royaleOnKill(e,quiet){
-  if(!BR.on)return;const mine=!quiet,by=mine?BR.me:e.by;if(MP.on)duoKilled(e,by);
-  if(e.isPest){brSpill(e);return}
-  if(e.isGuardian){const n=e.tier===3?3:1,ks=[...BR_GEAR].sort(()=>Math.random()-.5);for(let i=0;i<n;i++){const a=i/n*Math.PI*2;brDrop(ks[i],Math.min(e.tier,2),e.x+Math.cos(a)*1.4,e.z+Math.sin(a)*1.4,true)}brDrop('medkit',1,e.x,e.z,true);return}
+  if(!BR.on)return;const mine=!quiet,foe=(e.isPest||e.isGuardian)&&!e.isBox,by=foe&&!e.net&&e.lastBy||(mine?BR.me:e.by);if(MP.on)duoKilled(e,by);
+  if(e.isBox){brSpill(e);return}
+  if(foe){brHunt(by,e);return} /* monsters leave a trait, not loot: js/royale-hunt.js */
   if(!e.isBot)return;
   BR.bots=BR.bots.filter(b=>b!==e);e.tex.dispose();for(const k of['back','fill','shield'])e[k]&&e[k].material.dispose();
   brKnockout(by);if(mine){BR.kills++;brKo(e)}
@@ -239,7 +239,7 @@ function royaleHud(){ // called by the main loop four times a second, instead of
 
 /* ---- match start, stop, frame ---- */
 function brClean(){
-  sqClean();brKitsClean();brEarsClean();brDuelClear();brCloaksClear();document.body.classList.remove('brFin');if(BR.fin){BR.fin=null;finClear()}
+  brHuntClean();sqClean();brKitsClean();brEarsClean();brDuelClear();brCloaksClear();document.body.classList.remove('brFin');if(BR.fin){BR.fin=null;finClear()}
   for(const o of BR.shots)scene.remove(o.m);for(const q of BR.teles)scene.remove(q.base,q.grow);for(const o of BR.loot)scene.remove(o.g);for(const p of BR.pops)scene.remove(p.m);for(const b of BR.bots){scene.remove(b.g);b.tex.dispose()}
   for(const f of fx){if(f.kind==='kcollapse'){scene.remove(f.m);scene.remove(f.ring);f.ringMat.dispose();f.dead=1}else if(f.kind==='kslash'){scene.remove(f.m);f.mat.dispose();f.dead=1}}fx=fx.filter(f=>!f.dead);
   Object.assign(BR,{shots:[],teles:[],loot:[],pops:[],bots:[],feed:[],koLog:[]});clearTimeout(brKo.t);$('brKo').innerHTML='';document.body.classList.remove('brKoOn');$('brFeed').innerHTML='';$('brWarn').classList.remove('on')}
@@ -280,7 +280,7 @@ function royaleBegin(){
   /* spawns: evenly spread so nobody starts right beside a rival */
   const list=brSoloFoes();const n=list.length+1,slots=brSpawns(n,37.5);
   P.x=slots[0].x;P.z=slots[0].z;P.face=Math.atan2(-P.x,-P.z);camT.set(P.x,0,P.z);const num=Object.fromEntries(BR_KEYS.map(k=>[k,0]));list.forEach((k,i)=>brSpawnBot(k,++num[k],slots[i+1].x,slots[i+1].z));BR.total=n;
-  brFillMap()}BR.lineup=null;const l=$('stats').querySelectorAll('small');l[0].textContent=SQ.on?'teams':'alive';brGearHud();brAutoBtn();royaleHud();brFrame(BR.storm,[])}
+  brFillMap()}BR.lineup=null;brHuntWarm();const l=$('stats').querySelectorAll('small');l[0].textContent=SQ.on?'teams':'alive';brGearHud();brAutoBtn();royaleHud();brFrame(BR.storm,[])}
 function royaleTick(dt,raw){
   if(!BR.on||G.title)return;if(MP.on)dt=raw; /* two players: a hit stop is yours alone, the world never waits */
   if(BR.hold>0){BR.hold-=raw;const c=Math.ceil(BR.hold);document.body.classList.toggle('brBars',BR.hold>0&&BR.hold<=3.1&&!BR.over);if(c!==BR.count){BR.count=c;if(c>0&&c<=3){toast(`<span class="brCd">${c}</span>`);sfx('spark')}else if(c<=0){document.body.classList.remove('brBars');toast('<span class="brCd go">shatter!</span>');sfx('wave')}}}else document.body.classList.remove('brBars')
@@ -290,6 +290,7 @@ function royaleTick(dt,raw){
   if(P.atkT>=0||SOL.action||P.mv||P.whirlT>0||P.quakeT>0||P.dashT>0||P.xT>0||P.stormT>0||P.novaT>0||KA.ult||VY.cine||VY.pose>0||RK.cine||RK.dash||RK.pose>0||kitBusy()&&!(SB.act&&SB.act.k==='veil'))brOpen(BR.me,.7);if(P.alive){brRegen(BR.me,dt);brTickPower(BR.me,dt)}
   if(BR.over){BR.endT+=raw;if(BR.won){const k=Math.abs(Math.sin(BR.endT*5));air.position.y=k*.7;arms.forEach(a=>a.rotation.set(-2.7,0,a.userData.s*.35));if(Math.random()<raw*22)trail(P.x+rnd(-2,2),rnd(.4,3.4),P.z+rnd(-2,2),'gold',.8,2);if((BR.ringT=(BR.ringT||0)-raw)<=0){BR.ringT=.6;ringFx(P.x,P.z,0xf5c76b,.4,4,.6,.9)}}}
   for(const b of [...BR.bots])if(b.state!=='dead')brTickBot(b,dt,raw);
+  brHuntFly(dt);brHuntHud();
   for(const e of enemies)if((e.isGuardian||e.isPest)&&!e.isBox&&e.angry&&e.angry.isMe)brWallPush(e,e.T.r)
   brTickRooms(dt,raw);foeRigs(dt);brTickShots(dt);brTickTeles(dt);brTickKits(dt);brTickLoot(dt);brEars(dt);brDuelTick(raw);brCloaks(raw);if(BR.hold<=0&&!BR.won)brTickZone(dt);
   const zoom=BR.won?.62:(BRL.cur?.8:1)*BR_PERK.zoom[BR.gear.visor];BR.zoom+=(zoom-BR.zoom)*(1-Math.exp(-2.2*raw));
@@ -303,14 +304,14 @@ function royaleTick(dt,raw){
 const royaleCollide=(o,r)=>brWallPush(o,r),royalePointInWall=(x,z,p)=>brInWall(x,z,p),
 /* who your hero goes for by itself. While you are hidden it holds back until they are close, so you can ambush; a skill opens the fight */
 royaleCanTarget=e=>{if(e.ally||BR.can&&!BR.can(e))return false;if(e.isBox&&enemies.some(q=>q!==e&&q.isBot&&!q.ally&&q.state!=='dead'&&q.g.visible&&!(BR.can&&!BR.can(q))&&brClear(P.x,P.z,q.x,q.z)&&Math.hypot(q.x-P.x,q.z-P.z)-q.T.r<royaleRange()))return false;/* a hero fight comes before a box, monsters compete by distance */if(e.isBot&&!e.g.visible||!brClear(P.x,P.z,e.x,e.z))return false;const me=BR.me;return brBushAt(P.x,P.z)<0||G.time<(me.openT||0)||Math.hypot(e.x-P.x,e.z-P.z)<(ROLE_OF[G.cls]==='marksman'?7:4)};
-const royalePowerMult=()=>BR.on?BR_LOOT.power.v[BR.gear.power]:1,royaleSpeedMult=()=>BR.on?(BR.hold>0||BR.rootT>0||BR.over?0:BR_LOOT.boots.v[BR.gear.boots]*(BR.me.kSlow>G.time?.55:1)*brWade(P)):1;
+const royalePowerMult=()=>BR.on?BR_LOOT.power.v[BR.gear.power]*(1+brHK(BR.me,'dmg')):1,royaleSpeedMult=()=>BR.on?(BR.hold>0||BR.rootT>0||BR.over?0:BR_LOOT.boots.v[BR.gear.boots]*(1+brHK(BR.me,'spd'))*(BR.me.kSlow>G.time?.55:1)*brWade(P)):1;
 {const n=tryNova;tryNova=function(){if(BR.on&&(BR.hold>0||BR.over||brHeldBy(BR.me)))return;return n.apply(this,arguments)}}
 const royaleRange=()=>BR.me?brReach(BR.me):3,royaleZoom=()=>(VW()<VH()?1.05:1.36)*BR.zoom;
 function royaleHit(e,dmg,o){ // your damage against heroes: same length of fight as theirs against you. 0 = a wall was in the way
   if(o.kind!=='nova'&&!KA.ult&&!brClear(P.x,P.z,e.x,e.z)&&!brClear(o.x,o.z,e.x,e.z))return 0;
-  if(e.isGuardian||e.isPest){e.angry=BR.me;const n=Math.max(1,Math.round(dmg*.8));brChargeHit(BR.me,e,Math.min(n,24));if(e.net)duoHit(e,n,o);return n}
+  if(e.isGuardian||e.isPest){e.angry=e.lastBy=BR.me;const n=Math.max(1,Math.round(dmg*.8));brChargeHit(BR.me,e,Math.min(n,24));brHuntHit(BR.me,e,Math.min(n,e.hp));if(e.net)duoHit(e,n,o);return n}
   if(!e.isBot)return dmg;if(e.rollT>0||brBlocked(e))return 0;const k=o.kind==='nova'||o.ult||KA.ult?2:o.basic?0:ultOn()?2:1;BR.hitK=k;
-  let n=Math.max(1,Math.round(Math.min(dmg*BR_T.me[G.cls][k],BR_T.cap[k])));if(e.net)duoHit(e,n,o);else n=brTough(e,n);e.hitBy=BR.me;e.hitT=G.time;e.hurtT=.12;brOpen(e,.8);brDodge(e,P);if(k<2)brChargeHit(BR.me,e,n);
+  let n=Math.max(1,Math.round(Math.min(dmg*BR_T.me[G.cls][k],BR_T.cap[k])));if(e.net)duoHit(e,n,o);else n=brTough(e,n);e.hitBy=BR.me;e.hitT=G.time;e.hurtT=.12;brOpen(e,.8);brDodge(e,P);if(k<2){brChargeHit(BR.me,e,n);brHuntHit(BR.me,e,n)}if(!e.net)brThorns(e,BR.me,n);
   const g=Math.min(e.guard,n);e.guard-=g;if(g)brShieldHit(e,e.guard);const left=Math.max(0,Math.round(n-g));if(!left){popNum(e.x,3,e.z,'shield','dot','#6fd8ff');e.flash.value=.7;sfx('freeze');return 0}brImpact(e,k>0&&n>=14||n>=26,o.x,o.z,BR.me);return left}
 
 /* ---- setup screen ---- */

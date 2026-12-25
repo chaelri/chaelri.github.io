@@ -28,6 +28,7 @@ function brPowerUp(u,k,t){if(!u.isMe&&!(u.shown&&brNear(u.x,u.z)))return;const n
   if(u.isMe){shake=Math.max(shake,.08*n);if(t===3&&BR_GEAR.includes(k))hs(.07)}}
 /* every frame, for you and for each rival */
 function brTickPower(u,dt){
+  if(BR.hold<=0)brTickHunt(u,dt);
   if(BR.hold>0||BR.over||u.hp<=0)return;const g=u.gear;brCharge(u,dt/BR_PASSIVE);
   if(g.boots===3){if(u.isMe){if(P.rollCD>0)P.rollCD=Math.max(.001,P.rollCD-dt)}else u.rollCD-=dt}
   if(g.armor===3){const cap=BR_LOOT.armor.v[3],have=u.guard;if(have<cap&&G.time-(u.hitT||-9)>BR_PERK.calm){const v=Math.min(cap,have+cap*BR_PERK.regrow*dt);if(u.isMe){P.guard=v;renderHp()}else u.guard=v}}
