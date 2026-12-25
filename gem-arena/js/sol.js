@@ -120,9 +120,11 @@ function solAction(kind,target){
 }
 function supportCast(kind){
   if(!solActive()||G.title||G.paused||!P.alive||P.hurtT>0||heroLocked())return;
-  if((kind==='flag'&&SOL.rally>0)||(kind==='aegis'&&SOL.aegisCD>0)||(kind==='ult'&&(P.charge<1||SOL.heal>0)))return;
-  if(P.roll>0||skBusy()||(SOL.action&&SOL.action.kind!=='basic')){P.qk=kind==='ult'?'ULT':'sol:'+kind;return}
-  solAction(kind,null);
+  const b=varBase(kind);
+  if((b==='flag'&&((P.acd[kind]||0)>0||(!P.slots.includes('flag+')&&SOL.rally>0)))||(b==='aegis'&&SOL.aegisCD>0)||(b==='ult'&&(P.charge<1||SOL.heal>0)))return;
+  if(P.roll>0||skBusy()||(SOL.action&&SOL.action.kind!=='basic')){P.qk=b==='ult'?'ULT':'sol:'+kind;return}
+  if(b==='flag'){SOL.flagVar=isVarKey(kind)||(!P.slots.includes('flag+')&&skv(P,'support'));SOL.flagKey=kind}
+  solAction(b,null);
   teamRender();
 }
 /* the sweep's trail, Charlie picked the banner ribbon: purple cloth with a gold hem that follows the swing */
@@ -276,7 +278,7 @@ function solImpact(action){
   if(action.kind==='flag'){
     battleWarden.pole.localToWorld(solPoint.set(0,-.55,0));
     solGround.flag.position.set(solPoint.x,.55,solPoint.z);
-    SOL.rally=SOL_RALLY.duration;SOL.nextPlus=1.25;P.acd.flag=SOL_RALLY.duration;P.acdMax=P.acdMax||{};P.acdMax.flag=SOL_RALLY.duration;
+    const fk=SOL.flagKey||'flag';SOL.rally=SOL_RALLY.duration;SOL.nextPlus=1.25;P.acd[fk]=SOL_RALLY.duration;P.acdMax=P.acdMax||{};P.acdMax[fk]=SOL_RALLY.duration;
     ringFx(solPoint.x,solPoint.z,SOL_RALLY.color,.22,2.5,.55,.84);
     solPulse(P.x,P.z,SOL_RALLY.color);sfx('slam');
   }else if(action.kind==='aegis'){
@@ -326,12 +328,12 @@ function solPose(dt,raw,t,moving){
     SOL.action=null;
   }
 }
-function solHaste(){return SOL.rally>0&&!skv(P,'support')?SOL_RALLY.haste:1}
-function solDamage(){return SOL.rally>0&&!skv(P,'support')?SOL_RALLY.damage:1}
+function solHaste(){return SOL.rally>0&&!SOL.flagVar?SOL_RALLY.haste:1}
+function solDamage(){return SOL.rally>0&&!SOL.flagVar?SOL_RALLY.damage:1}
 function solSlow(){return SOL.action?.kind==='ult'&&!solMotion.matches?.34:1}
 function solReset(){
   solRibbonClear();solVortexClear();SOL.hum=0;
-  Object.assign(SOL,{action:null,rally:0,heal:0,aegisCD:0,nextPlus:0,nextHeal:0,hand:1});
+  Object.assign(SOL,{action:null,rally:0,flagVar:false,flagKey:'flag',heal:0,aegisCD:0,nextPlus:0,nextHeal:0,hand:1});
   solEndCamera();
   solDial(solGround,0,SOL_RALLY.duration);
   solDial(solSky,0,SOL_HEAL.duration);
@@ -341,10 +343,10 @@ const solHeroOutline=solTintOutline(hero.g,solOutline);
 function solTick(dt,raw){
   solRibbonTick(dt);solVortexTick(dt);
   SOL.aegisCD=Math.max(0,SOL.aegisCD-raw);
-  P.acd.aegis=SOL.aegisCD;P.acd.flag=SOL.rally;
+  P.acd.aegis=SOL.aegisCD;
   if(SOL.rally>0){
     SOL.rally=Math.max(0,SOL.rally-raw);SOL.nextPlus-=raw;
-    if(SOL.rally>0&&SOL.nextPlus<=0){SOL.nextPlus+=1.25;if(skv(P,'support')){if(P.alive)vrMend()}else{if(P.alive)solPulse(P.x,P.z,SOL_RALLY.color);for(const h of SOL.cine?.allies||[])solPulse(h.g.position.x,h.g.position.z,SOL_RALLY.color)}}
+    if(SOL.rally>0&&SOL.nextPlus<=0){SOL.nextPlus+=1.25;if(SOL.flagVar){if(P.alive)vrMend()}else{if(P.alive)solPulse(P.x,P.z,SOL_RALLY.color);for(const h of SOL.cine?.allies||[])solPulse(h.g.position.x,h.g.position.z,SOL_RALLY.color)}}
   }
   if(SOL.heal>0){
     SOL.heal=Math.max(0,SOL.heal-raw);SOL.nextHeal-=raw;
@@ -352,7 +354,7 @@ function solTick(dt,raw){
     if(SOL.heal===0){for(const m of Object.values(TEAM.members))m.guard=0;renderHp()}
   }
   const pulse=SOL.rally>0?(solMotion.matches?.32:Math.pow(.5+.5*Math.sin(G.time*8),2)*.88):0;
-  solHeroOutline.color.copy(solOutline).lerp(skv(P,'support')?solGreen:solRed,pulse);
+  solHeroOutline.color.copy(solOutline).lerp(SOL.flagVar?solGreen:solRed,pulse);
   if(SOL.heal>0){solSky.flag.position.y=2.92+.11*Math.sin(G.time*3);solSky.flag.rotation.y+=dt*.5}
   if(SOL.cine){
     SOL.cine.time+=raw;

@@ -5,7 +5,7 @@ function dressKI(h,cls){
   if(cls==='kiln')return dressKiln(h);
   if(cls==='koa')return dressKoa(h);
   const list=[],g=h2Geo(),{neck,spine,hips,arms,legs,elbows}=h.parts;
-  h.hip0=hips.position.y;
+  if(h.hip0==null)h.hip0=hips.position.y;
   const dark=hlM('#346177','#08172d',.8),
     gem=hlM('#64f5d0','#08796c',1.3),
     trim=hlM('#e5ffff','#7395b6',1.2),

@@ -182,17 +182,17 @@ function brEnd(won){
 function royaleAuto(dt){
   if(!BR.on||!BR.auto||MP.on||!P.alive||BR.over||BR.hold>0)return null;
   const u=BR.me,pl=brPlan(u,dt),f=pl.foe;
-  if(f){const d=Math.hypot(f.x-P.x,f.z-P.z),far=G.cls==='iris'||G.cls==='bow'||G.cls==='veya';if(P.charge>=1&&d<(far?13:G.cls==='rook'?6.5:7)&&(G.cls!=='sword'||brCanSeize(f))&&(G.cls!=='support'||P.hp<P.max*.6))tryNova();
-    else if(G.cls==='support'){if(SOL.rally<=0&&d<8)supportCast('flag');else if(SOL.aegisCD<=0&&d<6.5)supportCast('aegis')}
-    else if(G.cls==='veya'){if(!(P.acd.briar>0)&&d<10.5)veyaCast('briar');else if(!(P.acd.seed>0)&&d<11)veyaCast('seed')}
-    else if(G.cls==='rook'){if(!(P.acd.tripwire>0)&&d<9.5)rookCast('tripwire');else if(!(P.acd.railrush>0)&&d<9)rookCast('railrush')}
-    else if(G.cls==='koa'){if(kitDash());else if(d>3.2&&d<11&&!(P.acd.dive>0))castActive('dive');else if(d<5&&!(P.acd.surf>0))castActive('surf')}
-    else if(G.cls==='vex'){const again=vexAgain(P,'quills');if(again==='recall')castActive('quills');else if(d<8&&!(P.acd.stoop>0)&&(vexPrey(P,f)||P.acd.quills>0))castActive('stoop');else if(!again&&d<8&&!(P.acd.quills>0))castActive('quills')}
-    else if(G.cls==='lumi'){const L=KIT.lumi.S.lamp,at=L?Math.hypot(f.x-L.x,f.z-L.z):99;if(L&&L.up&&at<3.3&&(lumiWrapped(P,f)||P.acd.cocoon>1))castActive('lantern');else if(d<8&&!(P.acd.cocoon>0)&&(at<3.3||P.acd.lantern>0))castActive('cocoon');else if(!L&&d<8&&!(P.acd.lantern>0))castActive('lantern')}
-    else if(G.cls==='kiln'){if(d>3.2&&d<9.5&&!(P.acd.hook>0))castActive('hook');else if(d<3&&!(P.acd.toss>0))castActive('toss')}
-    else if(G.cls==='iris'){if(d<4.4&&!(P.acd.kickshot>0))castActive('kickshot');else if(d<(skv(P,'iris')?6:12)&&!(P.acd.salvo>0))castActive('salvo')}
-    else if(G.cls==='bram'){if(!(P.acd.charge>0)&&d>2.6&&d<8)bramCast('charge');else if(!(P.acd.bulwark>0)&&d<4.5&&G.time-(u.hitT||-9)<1)bramCast('bulwark')}
-    else if(G.cls==='sable'){if(!(P.acd.veil>0)&&d>3.5&&d<12)sableCast('veil');else if(!(P.acd.shadowstep>0)&&d<8.2)sableCast('shadowstep')}
+  if(f){const d=Math.hypot(f.x-P.x,f.z-P.z),far=G.cls==='iris'||G.cls==='bow'||G.cls==='veya',slotOf=b=>P.slots.find(k=>varBase(k)===b);if(P.charge>=1&&d<(far?13:G.cls==='rook'?6.5:7)&&(G.cls!=='sword'||brCanSeize(f))&&(G.cls!=='support'||P.hp<P.max*.6))tryNova();
+    else if(G.cls==='support'){const sf=slotOf('flag'),sa=slotOf('aegis');if(sf&&!(P.acd[sf]>0)&&SOL.rally<=0&&d<8)supportCast(sf);else if(sa&&SOL.aegisCD<=0&&d<6.5)supportCast(sa)}
+    else if(G.cls==='veya'){const sb=slotOf('briar'),ss=slotOf('seed');if(sb&&!(P.acd[sb]>0)&&d<10.5)veyaCast(sb);else if(ss&&!(P.acd[ss]>0)&&d<11)veyaCast(ss)}
+    else if(G.cls==='rook'){const st=slotOf('tripwire'),sr=slotOf('railrush');if(st&&!(P.acd[st]>0)&&d<9.5)rookCast(st);else if(sr&&!(P.acd[sr]>0)&&d<9)rookCast(sr)}
+    else if(G.cls==='koa'){const sd=slotOf('dive'),ss=slotOf('surf');if(kitDash());else if(sd&&d>3.2&&d<11&&!(P.acd[sd]>0))castActive(sd);else if(ss&&d<5&&!(P.acd[ss]>0))castActive(ss)}
+    else if(G.cls==='vex'){const sq=slotOf('quills'),ss=slotOf('stoop'),again=sq&&vexAgain(P,sq);if(again==='recall')castActive(sq);else if(ss&&d<8&&!(P.acd[ss]>0)&&(vexPrey(P,f)||!sq||P.acd[sq]>0))castActive(ss);else if(sq&&!again&&d<8&&!(P.acd[sq]>0))castActive(sq)}
+    else if(G.cls==='lumi'){const sl=slotOf('lantern'),sc=slotOf('cocoon'),L=KIT.lumi.S.lamp,at=L?Math.hypot(f.x-L.x,f.z-L.z):99;if(sl&&L&&L.up&&at<3.3&&(lumiWrapped(P,f)||!sc||P.acd[sc]>1))castActive(sl);else if(sc&&d<8&&!(P.acd[sc]>0)&&(at<3.3||!sl||P.acd[sl]>0))castActive(sc);else if(sl&&!L&&d<8&&!(P.acd[sl]>0))castActive(sl)}
+    else if(G.cls==='kiln'){const sh=slotOf('hook'),st=slotOf('toss');if(sh&&d>3.2&&d<9.5&&!(P.acd[sh]>0))castActive(sh);else if(st&&d<3&&!(P.acd[st]>0))castActive(st)}
+    else if(G.cls==='iris'){const sk=slotOf('kickshot'),ss=slotOf('salvo');if(sk&&d<4.4&&!(P.acd[sk]>0))castActive(sk);else if(ss&&d<(isVarKey(ss)?6:12)&&!(P.acd[ss]>0))castActive(ss)}
+    else if(G.cls==='bram'){const sc=slotOf('charge'),sb=slotOf('bulwark');if(sc&&!(P.acd[sc]>0)&&d>2.6&&d<8)bramCast(sc);else if(sb&&!(P.acd[sb]>0)&&d<4.5&&G.time-(u.hitT||-9)<1)bramCast(sb)}
+    else if(G.cls==='sable'){const sv=slotOf('veil'),ss=slotOf('shadowstep');if(sv&&!(P.acd[sv]>0)&&d>3.5&&d<12)sableCast(sv);else if(ss&&!(P.acd[ss]>0)&&d<8.2)sableCast(ss)}
     else for(const k of P.slots)if(!(P.acd[k]>0)&&d<(far?12:3.6)){castActive(k);break}
     if(P.rollCD<=0&&u.hitBy&&G.time-u.hitT<.2&&Math.random()<.1)tryRoll()}
   if(!pl.go)return{ix:0,iz:0};const a=brSteer(u,pl.x,pl.z,dt);if(a===null)return{ix:0,iz:0};
@@ -255,7 +255,8 @@ function brEquip(cls){
   if(cls==='veya'){setKnight(false);setScout(false);setGear('veya');sword.visible=backSword.visible=bow.visible=backBow.visible=false;P.slots=['briar','seed'];applyEl('nature')}
   if(cls==='rook'){setKnight(false);setScout(false);setGear('rook');sword.visible=backSword.visible=bow.visible=backBow.visible=false;P.slots=['tripwire','railrush'];applyEl('water')}
   if(KIT[cls]){setKnight(false);setScout(false);setGear(cls);sword.visible=backSword.visible=bow.visible=backBow.visible=false;P.slots=KIT[cls].slots.slice();applyEl(KIT[cls].el)}
-  U.eagle=0;for(const k of P.slots)U[k]=Math.max(1,U[k]||0);hero.setPalette(skinOf(cls));battleWarden.show(cls==='support');setNovaIcon(cls);
+  varApplySlots(cls);
+  U.eagle=0;for(const k of P.slots){const b=varBase(k);U[b]=Math.max(1,U[b]||0);U[k]=Math.max(1,U[k]||0)}hero.setPalette(skinOf(cls));battleWarden.show(cls==='support');setNovaIcon(cls);
   Object.assign(P,{max:cfg.hp,hp:cfg.hp,guard:0,charge:0,lv:1,xp:0,inv:0,venom:0,venomN:0,shock:0,shockGold:false,cond:0,acd:{},acdMax:{}});hpGhost=P.max;renderActs();renderHp();BR.me=brMakeMe();}
 /* which place: the one you picked, or the next out of a shuffled pair, so you never get the same one three times running. Two players: the host's phone decides */
 let brMapBag=[];

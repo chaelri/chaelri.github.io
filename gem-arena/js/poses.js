@@ -8,9 +8,9 @@ const sn=Math.sin,idBump=(t,every,len,at=0)=>{const q=((t+at)%every)/len;return 
 /* point a prop at a fixed direction in the hero's own space, whatever the hand is doing */
 function idAim(h,o,x,y,z){o.parent.updateWorldMatrix(true,false);o.parent.getWorldQuaternion(IDQ).invert();h.g.getWorldQuaternion(IDW);o.quaternion.copy(IDQ.multiply(IDW).multiply(IDX.setFromEuler(IDE.set(x,y,z))))}
 const IDLE={
-  /* both hands on the pommel, point in the floor. looks back over his shoulder */
-  sword(h,t){const g=idHold(t,7,1.7),b=.03*sn(t*1.9);return{aL:[-1.12+b,0,.5],eL:[-.2,0,.3],aR:[-1.12+b,0,-.4],eR:[-.12,0,-.2],lL:[-.06,0,-.2],lR:[.04,0,.2],kL:.04,kR:.04,sp:[.06+b*.5,0,.02],nk:[.06-.06*g,.85*g,0],hp:[0,.08,0],y:-.03,
-    after(){sword.visible=true;backSword.visible=false;sword.rotation.set(0,0,0);idAim(h,sword.userData.r,Math.PI-.06,0,0)}}},
+  /* sword rested diagonally over his right shoulder, proud stance, glances over his shoulder */
+  sword(h,t){const g=idHold(t,7,1.8),b=.03*sn(t*1.9);return{aL:[.12,0,-.72],eL:[-.45,0,1.15],aR:[-.85+b,0,.28],eR:[-1.65+b*.5,0,-.15],lL:[-.06,0,-.16],lR:[.06,0,.16],kL:.04,kR:.04,sp:[-.04+b*.4,.12,-.03],nk:[.02-.04*g,-.15+.72*g,.04],hp:[0,-.08,0],y:0,
+    after(){sword.visible=true;backSword.visible=false;sword.rotation.set(0,0,0);idAim(h,sword.userData.r,-.78+b*.4,.18,-.22)}}},
   /* hand on her hip, the other shading her eyes while she scans the field */
   bow(h,t){const g=idHold(t,6.4,3.2),b=.03*sn(t*2.1);return{aL:[.18,0,-.92],eL:[-.5,0,1.35],aR:[-.2-2.25*g,0,.3-.22*g],eR:[-.45-.5*g,0,-.1-.5*g],lL:[-.05,0,-.08],lR:[.08,0,.24],kL:0,kR:.1,sp:[.02+.1*g,.16*sn(t*.9)*g,-.07+b],nk:[.04*g,.5*sn(t*1.15)*g,.09],hp:[0,-.1,.09]}},
   /* leaning on the banner like he has all night, other hand on his hip */

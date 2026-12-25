@@ -410,14 +410,15 @@ function vySpawnBloom(x,z,r,dur,ult=false,spore=false){
 
 function veyaCast(k){
   if(!veyaActive()||G.title||G.paused||!P.alive||P.hurtT>0||heroLocked()||veyaLocked()||P.roll>0)return;
-  if(k==='briar'){
-    if((P.acd.briar||0)>0)return;
+  if(varBase(k)==='briar'){
+    if((P.acd[k]||0)>0)return;
     const t=vyTarget(10.5),face=t?Math.atan2(t.x-P.x,t.z-P.z):P.face;
     P.face=face;
     const px=t?t.x:P.x+Math.sin(face)*5.2,pz=t?t.z:P.z+Math.cos(face)*5.2;
-    const cd=ACD.briar()*CDM();P.acd.briar=cd;P.acdMax=P.acdMax||{};P.acdMax.briar=cd;
+    const cd=ACD.briar()*CDM();P.acd[k]=cd;P.acdMax=P.acdMax||{};P.acdMax[k]=cd;
     VY.pose=.44;
-    if(skv(P,'veya'))vySpawnBloom(px,pz,4.3,6.2,false,true);else vySpawnBloom(px,pz,3.0,4.2,false);
+    const vr=isVarKey(k)||(!P.slots.includes('briar+')&&skv(P,'veya'));
+    if(vr)vySpawnBloom(px,pz,4.3,6.2,false,true);else vySpawnBloom(px,pz,3.0,4.2,false);
     sfx('vyBriar');
     return;
   }

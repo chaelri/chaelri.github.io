@@ -38,7 +38,7 @@ const koAim=(m,up,fw)=>{koUp.set(...up).normalize();koRt.crossVectors(koUp,koFw.
 
 /* ---- the hero: a shark for a hood, jaws for gloves ---- */
 function dressKoa(h){
-  const list=[],g=h2Geo(),G2=koGeo(),{neck,spine,hips,arms,legs,elbows}=h.parts;h.hip0=hips.position.y;
+  const list=[],g=h2Geo(),G2=koGeo(),{neck,spine,hips,arms,legs,elbows}=h.parts;if(h.hip0==null)h.hip0=hips.position.y;
   const hide=hlM('#5fa9c6','#103a5a',.95),deep=hlM('#2f6f94','#0a2138',.8),belly=hlM('#f4fbf6','#7fb2c2',.4),tooth=hlM('#ffffff','#b9cdd0',.7),gum=hlM('#ff8f86','#8e2440',.6),dark=hlM('#1d2c3d','#050a12',.4),glow=hlM('#e6ffff','#63f0f2',.5),wrap=hlM('#ff9d8d','#a8324a',.5);
   const put=(p,ge,m,a,r=[0,0,0],s=[1,1,1],ink=.065)=>hlPut(list,p,ge,m,a,r,s,ink),fin=(p,m,a,up,fw,s,ink=.07)=>koAim(put(p,G2.fin,m,a,[0,0,0],s,ink),up,fw);
   /* hood: the skull, a snout out over the face, a white jaw under it, the hero's own dark face in between */
@@ -233,7 +233,7 @@ function koStart(u,a){
   if(k==='jab'){if(a.n===2){a.len=.46;a.at=.16}if(vis)sfx('koJab');return}
   if(k==='dive'){if(me)KIT.koa.S.dash=a;if(vis){sfx('koDive');koSplash(u.x+Math.sin(a.face)*.5,u.z+Math.cos(a.face)*.5,1.3,.9,7,.42)}koFin(u,a,()=>koCur(u));return}
   if(k==='breach'){a.x=u.x;a.z=u.z;if(vis){koSplash(u.x,u.z,2,2.1,10,.6);koPuddle(u.x,u.z,KO.breachR,.9);sfx('koBreach')}return}
-  if(k==='surf'&&skv(u,'koa')){vrWave(u,a);return}
+  if(k==='surf'&&(me?a.vr:skv(u,'koa'))){vrWave(u,a);return}
   if(k==='surf'){
     const far=KO.ride+1.4,e=me?kitWallEnd(u.x,u.z,a.face,far,40):brPath2(u,a.face,far,40),free=Math.hypot(e.x-u.x,e.z-u.z),d=clamp(free-1.4,0,KO.ride),to={x:u.x+Math.sin(a.face)*d,z:u.z+Math.cos(a.face)*d}; /* room for whoever is in front of him: they stop at the wall, not behind it */
     Object.assign(a,{from:{x:u.x,z:u.z},to,wall:free<far-.4,dur:Math.max(.16,d*.058),took:new Set(),ride:[]});a.end=a.at+a.dur;a.len=a.end+.24;

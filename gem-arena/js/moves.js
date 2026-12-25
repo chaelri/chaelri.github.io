@@ -19,7 +19,7 @@ Object.assign(UPS,{critd:['facet edge','crits hit 25% harder (crit chance is max
 UPS.nova[1]='ultimate charges 25% faster';
 for(const[k,c]of Object.entries({nova:3,roll:3,crit:10,speed:12,move:8,magnet:5,status:3,multi:6,pierce:5,arc:6}))UPS[k][2]=c;
 const CLS_ONLY={arc:'sword',spin:'sword',multi:'bow',pierce:'bow',eagle:'bow',leap:'bow'};
-const clsOf=k=>CLS_ONLY[k]||(UPS[k][4]===1?'sword':UPS[k][4]===2?'bow':null);
+const clsOf=k=>{const b=typeof varBase==='function'?varBase(k):k;return CLS_ONLY[b]||(UPS[b][4]===1?'sword':UPS[b][4]===2?'bow':null)};
 function renderXp(){$('lvN').textContent=P.lv;$('lvB').style.setProperty('--x',P.xp/P.need);$('lvT').textContent='lv '+P.lv;$('xpT').textContent=`${P.xp} / ${P.need}`;$('xpFill').style.width=(P.xp/P.need*100)+'%'} // gold xp line under the HP bar
 function gainXp(n){if(G.demo)return;const lv0=P.lv;P.xp+=n;while(P.xp>=P.need){P.xp-=P.need;P.lv++;P.need=Math.round(4+P.lv*2.2);G.pendingLv++}renderXp();
   
@@ -77,15 +77,15 @@ function renderActs(){const el=$('acts');if(!el)return;el.innerHTML=P.slots.map(
 $('acts').addEventListener('pointerdown',e=>{const b=e.target.closest('.act');if(b){e.preventDefault();castActive(b.dataset.k)}});
 // a skill pressed while another is still playing waits for it to finish instead of cancelling it
 const skBusy=()=>!!(P.mv||P.xT>0||P.whirlT>0||P.quakeT>0||P.dashT>0||P.stormT>1.2||(G.starCine&&G.starCine.t<1.25)||P.spinT>0);
-function castActive(k){if(heroLocked()||!P.alive||G.paused||P.roll>0)return;if(clsOf(k)==='support'){supportCast(k);return}if(clsOf(k)==='veya'){veyaCast(k);return}if(clsOf(k)==='rook'){rookCast(k);return}if(KIT[clsOf(k)]){if(kitOn()===KIT[clsOf(k)])kitOn().cast(k);return}if(clsOf(k)!==P.weapon)return;if((P.acd[k]||0)>0)return;if(skBusy()){P.qk=k;return}tallyStart();
-  P.acd[k]=ACD[k](U[k])*CDM();P.acdMax=P.acdMax||{};P.acdMax[k]=P.acd[k];P.atkT=-1;P.p0=poseRead();
-  if(k==='dashs'){const tg=P.tgt;let dx,dz;if(tg){dx=tg.x-P.x;dz=tg.z-P.z}else{dx=Math.sin(P.face);dz=Math.cos(P.face)}const L=Math.hypot(dx,dz)||1;P.ddx=dx/L;P.ddz=dz/L;P.dashT=.35;P.inv=Math.max(P.inv,.43);P.dHit=new Set();sfx('roll');sfx('swing')}
-  if(k==='whirl'){P.whirlT=1.2;P.wtick=0;P.wfx=0;P.wsnd=0;P.wa=0}
-  if(k==='quake'){P.quakeT=.4;P.quakeFired=false;sfx('rumble')}
-  if(k==='gnova'){const lv=U.gnova||1;novaWave(P.el,(5.5+.8*(lv-1))*(WEAP.sword.reach+.5*U.arc)/WEAP.sword.reach,80+40*lv);shake=Math.max(shake,.4);hs(.1);sfx('nova');return}
-  if(clsOf(k)==='bow'){bowSkill(k);return}
-  if(MOVES[k]){startMove(k);return}
-  if(k==='xslash'){const tg=P.tgt;let dx,dz;if(tg){dx=tg.x-P.x;dz=tg.z-P.z}else{dx=Math.sin(P.face);dz=Math.cos(P.face)}const L=Math.hypot(dx,dz)||1;P.xdx=dx/L;P.xdz=dz/L;P.xT=.7;P.x1=P.x2=P.x3=false;P.inv=Math.max(P.inv,.5);sfx('roll')}}
+function castActive(k){if(heroLocked()||!P.alive||G.paused||P.roll>0)return;const b=typeof varBase==='function'?varBase(k):k,vr=typeof isVarKey==='function'&&isVarKey(k);if(clsOf(b)==='support'){supportCast(k);return}if(clsOf(b)==='veya'){veyaCast(k);return}if(clsOf(b)==='rook'){rookCast(k);return}if(KIT[clsOf(b)]){if(kitOn()===KIT[clsOf(b)])kitOn().cast(k);return}if(clsOf(b)!==P.weapon)return;if((P.acd[k]||0)>0)return;if(skBusy()){P.qk=k;return}tallyStart();
+  P.acd[k]=ACD[b](U[b]||U[k]||1)*CDM();P.acdMax=P.acdMax||{};P.acdMax[k]=P.acd[k];P.atkT=-1;P.p0=poseRead();
+  if(b==='dashs'){const tg=P.tgt;let dx,dz;if(tg){dx=tg.x-P.x;dz=tg.z-P.z}else{dx=Math.sin(P.face);dz=Math.cos(P.face)}const L=Math.hypot(dx,dz)||1;P.ddx=dx/L;P.ddz=dz/L;P.dashT=.35;P.inv=Math.max(P.inv,.43);P.dHit=new Set();sfx('roll');sfx('swing')}
+  if(b==='whirl'){P.whirlT=1.2;P.whirlVar=vr||(!P.slots.includes('whirl+')&&skv(P,'sword'));P.wtick=0;P.wfx=0;P.wsnd=0;P.wa=0}
+  if(b==='quake'){P.quakeT=.4;P.quakeFired=false;sfx('rumble')}
+  if(b==='gnova'){const lv=U.gnova||1;novaWave(P.el,(5.5+.8*(lv-1))*(WEAP.sword.reach+.5*U.arc)/WEAP.sword.reach,80+40*lv);shake=Math.max(shake,.4);hs(.1);sfx('nova');return}
+  if(clsOf(b)==='bow'){bowSkill(b);return}
+  if(MOVES[b]){startMove(b);return}
+  if(b==='xslash'){const tg=P.tgt;let dx,dz;if(tg){dx=tg.x-P.x;dz=tg.z-P.z}else{dx=Math.sin(P.face);dz=Math.cos(P.face)}const L=Math.hypot(dx,dz)||1;P.xdx=dx/L;P.xdz=dz/L;P.xT=.7;P.x1=P.x2=P.x3=false;P.inv=Math.max(P.inv,.5);sfx('roll')}}
 // ===== body mechanics: every sword move is a full-body keyframe timeline =====
 // Swings follow a real swordsman: load (knees bend, shoulders coil away), the hips fire first, the shoulders follow, the arm whips through last,
 // follow-through past the target, then settle. The off arm counterbalances, the feet step into the cut, jumps crouch first and land soft.

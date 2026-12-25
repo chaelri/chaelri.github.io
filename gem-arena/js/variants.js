@@ -17,13 +17,26 @@ const VARS={
   kiln:{slot:'hook',name:'grapple',info:'the chain pulls you to them. miss, and it pulls you to the wall',cost:'foes are not dragged through your lava',i:'<path d="M20.6 3.4v17.2M20.6 8.4h-3.4M20.6 15.6h-3.4M3.4 12h12M11.8 8.2l3.8 3.8-3.8 3.8M3.4 9.4v5.2"/>'},
   vex:{slot:'quills',name:'feather ring',info:'eight feathers land all around you, then come home',cost:'shorter reach in every direction',i:'<path d="M12 2.4v5M12 16.6v5M2.4 12h5M16.6 12h5M5.2 5.2l3.6 3.6M15.2 15.2l3.6 3.6M18.8 5.2l-3.6 3.6M8.8 15.2l-3.6 3.6"/>'},
   lumi:{slot:'lantern',name:'night light',info:'the lantern follows you instead of hanging in one place',cost:'it heals less, and silk cannot use it',i:'<path d="M9.4 4.4h5.2v2l2.6 2.6v6.4l-2.6 2.8H9.4l-2.6-2.8V9l2.6-2.6ZM12 1.8v2.6M12 9.6v4M3 9.6v5M21 9.6v5"/>'}};
-const VAR={on:'',force:null};
+const BASE_SLOTS={
+  sword:['whirl','cleave'],bow:['snipe','snare'],support:['flag','aegis'],veya:['briar','seed'],
+  rook:['tripwire','railrush'],bram:['charge','bulwark'],sable:['shadowstep','veil'],koa:['dive','surf'],
+  iris:['salvo','kickshot'],kiln:['hook','toss'],vex:['stoop','quills'],lumi:['lantern','cocoon']};
+const VAR={on:'',slotIdx:-1,force:null};
+const isVarKey=k=>typeof k==='string'&&k.endsWith('+'),varBase=k=>isVarKey(k)?k.slice(0,-1):k;
+const varKeyOf=cls=>VARS[cls].slot+'+';
+const varDefaultIdx=cls=>BASE_SLOTS[cls]?Math.max(0,BASE_SLOTS[cls].indexOf(VARS[cls].slot)):0;
+function varSavedSlot(cls){
+  if(masLv(cls)<2)return -1;const v=SV.s.eq.var&&SV.s.eq.var[cls];
+  if(v==='s1')return 0;if(v==='s2')return 1;return v?varDefaultIdx(cls):-1}
+const varWants=cls=>varSavedSlot(cls)>=0;
+function varSlotOf(cls){return VAR.force!=null?(VAR.force?varDefaultIdx(cls):-1):varSavedSlot(cls)}
+function varEquip(cls){const i=varSlotOf(cls);VAR.on=i>=0?cls:'';VAR.slotIdx=i}
+function varApplySlots(cls){const i=varSlotOf(cls);if(i>=0&&P.slots[i])P.slots[i]=varKeyOf(cls)}
 /* who is using the second version: you, or the hero the other phone plays */
 const skv=(u,cls)=>u===P||!!u&&u.isMe?VAR.on===cls:!!u&&!!u.vr&&u.cls===cls;
-const varWants=cls=>!!(SV.s.eq.var&&SV.s.eq.var[cls])&&masLv(cls)>=2;
-function varEquip(cls){VAR.on=(VAR.force!=null?VAR.force:varWants(cls))?cls:''}
-const varSlot=k=>VAR.on&&VARS[VAR.on].slot===k?VARS[VAR.on]:null;
-const skName=k=>varSlot(k)?varSlot(k).name:UPS[k][0],skIcon=k=>varSlot(k)?varSlot(k).i:ACI[k];
+const varOfKey=k=>{if(!isVarKey(k))return null;const b=varBase(k);for(const c in VARS)if(VARS[c].slot===b)return VARS[c];return null};
+const varSlot=k=>varOfKey(k)||(VAR.on&&VARS[VAR.on].slot===k&&!P.slots.includes(k+'+')?VARS[VAR.on]:null);
+const skName=k=>{const v=varSlot(k);return v?v.name:UPS[varBase(k)][0]},skIcon=k=>{const v=varSlot(k);return v?v.i:ACI[varBase(k)]};
 const vrMoves=e=>!e.net&&!e.isBox&&!e.isGuardian&&!(e.T&&e.T.boss)&&!(G.mode==='royale'&&e.isBot&&(brInvul(e)||brUlting(e)));
 
 /* ---- Kael, fire vortex: hits tug, and anyone just outside the blade is drawn toward it ---- */

@@ -26,7 +26,7 @@ function h2Geo(){return H2.shard?H2:Object.assign(H2,{shard:new THREE.Octahedron
   kite:gemGeo([[0,-.92],[.3,-.62],[.52,-.1],[.56,.42],[.44,.72],[0,.84]],6),block:gemGeo([[0,-.5],[.3,-.46],[.4,-.3],[.4,.3],[.3,.46],[0,.5]],6)})}
 
 /* ---- bram: twice as wide as anyone else ---- */
-function dressBram(h){h.hip0=h.parts.hips.position.y;
+function dressBram(h){if(h.hip0==null)h.hip0=h.parts.hips.position.y;
   const list=[],{neck,spine,hips,arms,legs,elbows}=h.parts,g=h2Geo(),
     slate=hlM('#8ba0d8','#26305e',.95),deep=hlM('#4c5c9c','#141a3c',.85),gold=hlM('#ffd76e','#96590c',1.15),sap=hlM('#7fb0ff','#1b3fc0',1.35),horn=hlM('#fff0cf','#9a7140',.9),fur=hlM('#fbf4e6','#9c8a72',.5),dark=hlM('#242c50','#070a18',.5),skin=hlM('#9fb8ff','#2a3f9e',.7),cape=hlM('#3355c4','#111d55',.18);
   const put=(p,ge,m,a,r,s,ink)=>hlPut(list,p,ge,m,a,r,s,ink);
@@ -75,7 +75,7 @@ function dressBram(h){h.hip0=h.parts.hips.position.y;
   return list}
 
 /* ---- sable: thin, sharp, always leaning in ---- */
-function dressSable(h){h.hip0=h.parts.hips.position.y;
+function dressSable(h){if(h.hip0==null)h.hip0=h.parts.hips.position.y;
   const list=[],{neck,spine,hips,arms,legs,elbows}=h.parts,g=h2Geo(),
     obs=hlM('#6d6192','#130d20',1.25),ink=hlM('#40365c','#0a0612',1),sil=hlM('#f6f4ff','#74719c',1.35),red=hlM('#ff5d78','#8d0f2c',1.2),hot=hlM('#ff9db0','#ff2347',.6),skin=hlM('#a59bc6','#2a2140',.7),scarf=hlM('#f0365a','#7a0c28',.15),cloak=hlM('#4a3d6e','#130c22',.2);
   const put=(p,ge,m,a,r,s,k)=>hlPut(list,p,ge,m,a,r,s,k);
@@ -115,7 +115,7 @@ function dressSable(h){h.hip0=h.parts.hips.position.y;
   return list}
 
 /* ================= poses. s = {k: move, t: seconds in, n: which swing, moving, clock} ================= */
-const BM_ULT={crouch:.62,apex:1.0,slam:1.16,total:2.3},SB_ULT={cross:.5,cut:.62,gap:.115,cuts:7,back:1.5,burst:1.64,total:2.35};
+const BM_ULT={raise:.48,slam:.62,total:1.75},SB_ULT={cross:.5,cut:.62,gap:.115,cuts:7,back:1.5,burst:1.64,total:2.35};
 const h2Mix=(a,b,k)=>a+(b-a)*k;
 function bramPose(h,s){
   const{arms:[aL,aR],elbows:[eL,eR],legs,knees,spine,neck,hips,air,maul,shield}=h.parts,t=s.t||0,c=s.clock||0;
@@ -135,13 +135,17 @@ function bramPose(h,s){
   if(s.k==='charge'){const k=clamp(t/.1)*(1-clamp((t-.42)/.12));aL.rotation.set(h2Mix(-.42,-1.25,k),0,h2Mix(-.2,.32,k));eL.rotation.x=h2Mix(-.8,-.42,k);shield.rotation.set(h2Mix(1.18,1.1,k),.12*(1-k),0);aR.rotation.set(h2Mix(-.3,.8,k),0,.42);spine.rotation.x=.56*k;neck.rotation.x=-.42*k;return}
   if(s.k==='bulwark'){const k=easeOut(clamp(t/.16)),o=ease(clamp((t-(s.w||1.8))/.16)),b=k*(1-o);if(!s.w)plant(.9*b);
     aL.rotation.set(h2Mix(-.42,-1.3,b)-.5*o,0,h2Mix(-.2,.36,b)-.9*o);eL.rotation.x=h2Mix(-.8,-.28,b);shield.rotation.set(h2Mix(1.18,1.5,b),0,0);shield.scale.setScalar(1+.22*b);aR.rotation.set(-.3-.3*b-1.3*o,0,.32+.9*o);spine.rotation.x=.22*b-.24*o;neck.rotation.x=-.12*b;return}
-  if(s.k==='ult'){const U=BM_ULT,cr=easeOut(clamp(t/U.crouch)),up=easeOut(clamp((t-U.crouch)/(U.apex-U.crouch))),dn=clamp((t-U.apex)/(U.slam-U.apex)),land=clamp((t-U.slam)/.08),rise=ease(clamp((t-U.slam-.62)/.4));
-    if(t<U.crouch){hips.position.y=h.hip0-.26*cr;legs[0].rotation.set(-.72*cr,0,-.26*cr);legs[1].rotation.set(-.72*cr,0,.26*cr);knees[0].rotation.x=knees[1].rotation.x=1.15*cr;spine.rotation.set(.42*cr,-.3*cr,Math.sin(t*52)*.02*cr);neck.rotation.x=-.45*cr;
-      aR.rotation.set(.75*cr-.3,0,.5);eR.rotation.x=-.35;maul.rotation.set(h2Mix(.35,2.7,cr),0,0);aL.rotation.set(-.9*cr-.2,0,-.35)}
-    else if(t<U.slam){const y=6.2*up*(1-dn*dn);air.position.y=y;for(const l of legs)l.rotation.x=-.9*up+.7*dn;for(const k of knees)k.rotation.x=1.5*up-.9*dn;
-      const x=h2Mix(-3.0,-.8,ease(dn));aR.rotation.set(h2Mix(.45,x,up),0,-.04);aL.rotation.set(h2Mix(-1.1,x*.94,up),0,.1);eR.rotation.x=eL.rotation.x=-.12;maul.rotation.set(h2Mix(2.7,h2Mix(1.7,2.7,dn),up),0,0);spine.rotation.x=-.34*up*(1-dn)+.6*dn}
-    else{const b=1-rise;hips.position.y=h.hip0-.3*b;legs[0].rotation.set(-1.15*b,0,-.12);legs[1].rotation.set(.42*b,0,.12);knees[0].rotation.x=1.25*b;knees[1].rotation.x=1.0*b;spine.rotation.x=(.62-.1*land)*b;neck.rotation.x=-.5*b;
-      aR.rotation.set(h2Mix(-.3,-.78,b),0,h2Mix(.5,-.04,b));eR.rotation.x=h2Mix(-.5,-.12,b);maul.rotation.set(h2Mix(.35,2.62,b),0,-.62*rise);aL.rotation.set(h2Mix(-.42,-.6,b),0,-.2-.75*b)}
+  if(s.k==='ult'){const U=BM_ULT,up=easeOut(clamp(t/U.raise)),dn=clamp((t-U.raise)/(U.slam-U.raise)),land=clamp((t-U.slam)/.08),rise=ease(clamp((t-U.slam-.68)/.42));
+    if(t<U.raise){const sh=Math.sin(t*56)*.025*up;hips.position.y=h.hip0-.18*up;legs[0].rotation.set(-.52*up,0,-.24*up);legs[1].rotation.set(.38*up,0,.24*up);knees[0].rotation.x=.72*up;knees[1].rotation.x=.55*up;spine.rotation.set(-.34*up,-.28*up,sh);neck.rotation.x=.22*up;
+      aR.rotation.set(h2Mix(-.3,-3.08,up),0,h2Mix(.5,.12,up));eR.rotation.x=h2Mix(-.5,-.22,up);maul.rotation.set(h2Mix(.35,1.85,up),0,-.62*(1-up));
+      aL.rotation.set(h2Mix(-.42,-1.18,up),0,h2Mix(-.2,-.52,up));eL.rotation.x=h2Mix(-.8,-.45,up);shield.rotation.set(h2Mix(1.18,1.5,up),.12*(1-up),0)}
+    else if(t<U.slam){const d=ease(dn);air.position.y=.42*Math.sin(Math.PI*dn);hips.position.y=h.hip0-.18-.14*d;legs[0].rotation.set(-.52-.48*d,0,-.24);legs[1].rotation.set(.38+.18*d,0,.24);knees[0].rotation.x=.72+.5*d;knees[1].rotation.x=.55+.45*d;
+      spine.rotation.set(h2Mix(-.34,.68,d),h2Mix(-.28,.22,d),0);neck.rotation.x=h2Mix(.22,-.48,d);
+      aR.rotation.set(h2Mix(-3.08,-.72,d),0,h2Mix(.12,-.08,d));eR.rotation.x=-.14;maul.rotation.set(h2Mix(1.85,2.72,d),0,0);
+      aL.rotation.set(h2Mix(-1.18,-.58,d),0,h2Mix(-.52,-.9,d));eL.rotation.x=-.35;shield.rotation.set(1.45,0,0)}
+    else{const b=1-rise;hips.position.y=h.hip0-.32*b;legs[0].rotation.set(-1.0*b,0,-.24*b);legs[1].rotation.set(.56*b,0,.24*b);knees[0].rotation.x=1.22*b;knees[1].rotation.x=1.0*b;spine.rotation.set((.68-.12*land)*b,.22*b,0);neck.rotation.x=-.48*b;
+      aR.rotation.set(h2Mix(-.3,-.72,b),0,h2Mix(.5,-.08,b));eR.rotation.x=h2Mix(-.5,-.14,b);maul.rotation.set(h2Mix(.35,2.72,b),0,-.62*rise);
+      aL.rotation.set(h2Mix(-.42,-.58,b),0,h2Mix(-.2,-.9,b));eL.rotation.x=h2Mix(-.8,-.35,b);shield.rotation.set(h2Mix(1.18,1.45,b),.12*rise,0)}
     shield.scale.setScalar(1)}
 }
 function sablePose(h,s){

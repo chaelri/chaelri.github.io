@@ -67,7 +67,7 @@ const vlM=(()=>{let m=null;return()=>m||(m={red:gemMat('#ff5a7c','#8c1236',1.2),
 /* ================= Vex: how he looks ================= */
 function dressWing(h,cls){return cls==='vex'?dressVex(h):dressLumi(h)}
 function dressVex(h){
-  const list=[],g=h2Geo(),V=vlGeo(),{neck,spine,hips,arms,legs,elbows}=h.parts;h.hip0=hips.position.y;
+  const list=[],g=h2Geo(),V=vlGeo(),{neck,spine,hips,arms,legs,elbows}=h.parts;if(h.hip0==null)h.hip0=hips.position.y;
   const ink=hlM('#4a3862','#130b20',1),red=hlM('#ff5177','#8c1236',1.2),deep=hlM('#c42250','#4d0a26',1),gold=hlM('#ffe7a0','#b5681c',1.15),bone=hlM('#fff4e6','#a993a6',.95),glow=hlM('#fff0b0','#ff7a1a',.8);
   const put=(p,geo,m,pos,scale,rot,k=.055)=>hlPut(list,p,geo,m,pos,rot,scale,k);
   /* head: a dark hood drawn down to a point between the eyes, a short hooked beak, long plumes swept back */
@@ -169,10 +169,10 @@ function vexFalcon(){
 
 /* ================= Vex: the rules ================= */
 /* pressing R again: only while the fan (or the ring from the ultimate) is out */
-function vexAgain(u,k){if(k!=='quills')return null;const S=vlS(u);if(!S.fan)return null;return S.quills.some(q=>!q.dead&&q.down)?'recall':'wait'}
+function vexAgain(u,k){if(varBase(k)!=='quills')return null;const S=vlS(u);if(!S.fan||(u===P&&S.fanKey&&S.fanKey!==k&&P.slots.includes(S.fanKey)))return null;return S.quills.some(q=>!q.dead&&q.down)?'recall':'wait'}
 function vexPick(k){if(k!=='stoop')return null;return kNear(P,VX.dash+1.2).filter(e=>vexPrey(P,e)&&(G.mode!=='royale'||(!BR.can||BR.can(e))&&brClear(P.x,P.z,e.x,e.z))).sort((a,b)=>Math.hypot(a.x-P.x,a.z-P.z)-Math.hypot(b.x-P.x,b.z-P.z))[0]||null}
 /* once the feathers are gone, called or not, the cooldown starts */
-function vexWatch(u){const S=vlS(u);if(!S.fan)return;const g=new THREE.Group();S.fanGen=(S.fanGen||0)+1;const gen=S.fanGen;koLive(g,()=>{if(vlS(u)!==S||S.fanGen!==gen)return true;if(S.fan&&S.quills.some(q=>!q.dead&&!q.home))return false;if(S.fan){S.fan=false;if(u===P)kitCD('quills',ACD.quills()*CDM())}return true})}
+function vexWatch(u){const S=vlS(u);if(!S.fan)return;const g=new THREE.Group();S.fanGen=(S.fanGen||0)+1;const gen=S.fanGen;koLive(g,()=>{if(vlS(u)!==S||S.fanGen!==gen)return true;if(S.fan&&S.quills.some(q=>!q.dead&&!q.home))return false;if(S.fan){S.fan=false;if(u===P)kitCD(S.fanKey||'quills',ACD.quills()*CDM())}return true})}
 function vexStart(u,a){
   const me=u===P,S=vlS(u),k=a.k,vis=koVis(u);
   if(k==='talon'){if(a.n===2){a.len=.42;a.at=.14}return}
@@ -202,7 +202,7 @@ function vexAdvance(u,a,dt=0){
     if(n&&vis)sfx('sbHit');
     if(kick&&(n||live)){const old=S.quills.filter(q=>!q.dead);if(old.length<9)vexQuill(u,u.x,u.z,a.face,kiLane(u,a.face,5.4),{hits:new Map(),first:true})}return}
   if(k==='quills'){
-    if(t<a.at&&live)a.face=kiAngle(u,f);u.face=a.face;if(a.fired||t<a.at)return;a.fired=true;const hits=new Map();if(skv(u,'vex'))for(let i=0;i<8;i++){const w=a.face+i*.785;vexQuill(u,u.x,u.z,w,Math.max(.6,kiLane(u,w,5.2)),{hits,first:!i})}else for(let i=0;i<VX.n;i++){const w=a.face+(i-(VX.n-1)/2)*VX.spread;vexQuill(u,u.x,u.z,w,Math.max(.6,kiLane(u,w,VX.fan-.5*Math.abs(i-2))),{hits,first:i===2})}S.fan=true;vexWatch(u);
+    if(t<a.at&&live)a.face=kiAngle(u,f);u.face=a.face;if(a.fired||t<a.at)return;a.fired=true;const hits=new Map(),vr=me?(a.vr!=null?a.vr:skv(u,'vex')):skv(u,'vex');if(vr)for(let i=0;i<8;i++){const w=a.face+i*.785;vexQuill(u,u.x,u.z,w,Math.max(.6,kiLane(u,w,5.2)),{hits,first:!i})}else for(let i=0;i<VX.n;i++){const w=a.face+(i-(VX.n-1)/2)*VX.spread;vexQuill(u,u.x,u.z,w,Math.max(.6,kiLane(u,w,VX.fan-.5*Math.abs(i-2))),{hits,first:i===2})}S.fan=true;S.fanKey=a.sk||'quills';vexWatch(u);
     if(vis){sfx('vxFan');ringFx(u.x,u.z,0xff8aa0,.3,2,.24,.9)}return}
   if(k==='recall'){
     u.face=a.face;if(a.fired||t<a.at)return;a.fired=true;const count=new Map();S.quills.filter(q=>!q.dead&&!q.home).sort((p,q)=>Math.hypot(q.x-u.x,q.z-u.z)-Math.hypot(p.x-u.x,p.z-u.z)).forEach((q,i)=>{q.home=true;q.count=count;q.w=i*.016});
@@ -222,7 +222,7 @@ function vexAdvance(u,a,dt=0){
   const{x,z}=a.to,near=vis||brNear(x,z);a.cut??=0;
   while(a.cut<VX.cuts.length&&t>=VX.cuts[a.cut]){const w=a.face+a.cut*2.51+.4,R=VX.ultR*1.02,s=Math.sin(w)*R,c=Math.cos(w)*R;a.cut++;if(near){vexTrail({x:x-s,z:z-c},{x:x+s,z:z+c},.6,a.cut%2);sfx('sbCut');shake=Math.max(shake,me?.2:.1)}for(const e of koPrey(u,x,z,VX.ultR)){koHit(u,e,D.cut,{ult:true,kb:0,stun:a.cut===1?.35:0});vexMark(u,e)}}
   if(!a.fired&&t>=VX.land){a.fired=true;for(const e of koPrey(u,x,z,VX.ultR))koHit(u,e,D.ult,{ult:true,kb:4,stun:.6});
-    for(let i=0;i<8;i++){const w=i*.785+a.face;vexQuill(u,x,z,w,Math.max(.6,kiLane({x,z},w,VX.ultR-.3)),{first:!i})}S.fan=true;vexWatch(u);if(!u.net){if(me){P.acd.stoop=0;P.acd.quills=0}else u.cdE=u.cdR=0}
+    for(let i=0;i<8;i++){const w=i*.785+a.face;vexQuill(u,x,z,w,Math.max(.6,kiLane({x,z},w,VX.ultR-.3)),{first:!i})}S.fan=true;S.fanKey=P.slots.find(sk=>varBase(sk)==='quills')||'quills';vexWatch(u);if(!u.net){if(me){P.acd.stoop=0;P.acd.quills=0;for(const sk of P.slots)P.acd[sk]=0}else u.cdE=u.cdR=0}
     if(near){ringFx(x,z,0xffffff,.5,VX.ultR*1.1,.32,1);ringFx(x,z,0xff4268,.4,VX.ultR*1.45,.5,.95);for(let i=0;i<22;i++){const w=rnd(0,6.28),v=rnd(4,11);iceShard(x,rnd(.3,1.4),z,i%3?['#ff7a92','#8c1236']:['#ffe9a0','#b5681c'],rnd(.9,1.8),Math.sin(w)*v,rnd(4,9),Math.cos(w)*v,rnd(.4,.8))}sfx('vxDive');shake=Math.max(shake,me?.75:.32);if(me){kitFlash('#ffd0d8',.3,260);hs(.1);popNum(x,4.4,z,'skyfall!','say','#ffb3bf')}}}
 }
 /* his face as the wings open, the sky over the circle, then level with the dive */
@@ -236,7 +236,7 @@ function vexShot(c){
 
 /* ================= Lumi: how she looks ================= */
 function dressLumi(h){
-  const list=[],g=h2Geo(),V=vlGeo(),{neck,spine,hips,arms,legs,elbows}=h.parts;h.hip0=hips.position.y;
+  const list=[],g=h2Geo(),V=vlGeo(),{neck,spine,hips,arms,legs,elbows}=h.parts;if(h.hip0==null)h.hip0=hips.position.y;
   const mint=hlM('#8dffd2','#0d7a68',1.2),teal=hlM('#2fa892','#083f41',1),cream=hlM('#fffdf2','#b4c9c0',.75),fluff=hlM('#ffffff','#cfd9cf',.35),gold=hlM('#ffeaa6','#b87f2c',1.1),night=hlM('#1f4650','#04161c',1.5),glow=hlM('#fffbd6','#ffd66a',.8);
   const put=(p,geo,m,pos,scale,rot,k=.055)=>hlPut(list,p,geo,m,pos,rot,scale,k);
   const ORB=gemGeo([[0,-1],[.62,-.78],[1,0],[.62,.78],[0,1]],10);
@@ -313,11 +313,11 @@ function lumiWrap(u,e,dmg=LUMI_KIT.dmg.silk){
   const M=vlM(),A=k2(),g=new THREE.Group(),s=(e.T?.size||1.25)/1.25,shell=kPart(g,gemGeo([[0,0],[.5,.12],[.86,.75],[.84,1.6],[.5,2.3],[0,2.6]],8),A.mkFlat(0xdffff4,.5),[0,0,0]),bands=[0,1,2,3].map(i=>kPart(g,gemGeo([[.94,-.09],[1,0],[.94,.09]],9),M.silk,[0,.42+i*.52,0],[.24*(i%2?1:-1),i,.2],[.92-.1*Math.abs(i-1.3),1,.92-.1*Math.abs(i-1.3)],.05));
   koLive(g,t=>{const left=w.until-G.time;if(e.luWrap!==w||left<=0||!vlUp(e)){luDust(e.x,1.3,e.z,8,3.5);return true}g.visible=e.isMe||!e.g||e.g.visible;const k=easeOut(clamp(t/.14)),wob=left<.35?Math.sin(t*60)*.05:0;g.position.set(e.x+wob,0,e.z);g.scale.set((1.5-.5*k)*s,s*k,(1.5-.5*k)*s);shell.material.opacity=.5*k;bands.forEach((b,i)=>b.rotation.y=i+(1-k)*8*(i%2?1:-1)+t*.5);return false})}
 /* the lantern she leaves hanging */
-function lumiHang(u,to,from){
-  const S=vlS(u),V=vlGeo(),M=vlM(),A=k2(),g=new THREE.Group(),b=new THREE.Group(),own=u===P||u.ally,L=S.lamp={u,x:to.x,z:to.z,t:0,up:false,dead:false,follow:skv(u,'lumi')};g.add(b);
+function lumiHang(u,to,from,follow,sk){
+  const S=vlS(u),V=vlGeo(),M=vlM(),A=k2(),g=new THREE.Group(),b=new THREE.Group(),own=u===P||u.ally,L=S.lamp={u,x:to.x,z:to.z,t:0,up:false,dead:false,follow:follow!=null?!!follow:skv(u,'lumi'),sk:sk||'lantern'};g.add(b);
   kPart(b,gemGeo([[.18,-.5],[.42,-.24],[.46,.12],[.24,.46]],8),M.mint,[0,0,0],[0,0,0],[1,1,1],.08);kPart(b,A.shard,A.mk(0xfff3b0,.75),[0,0,0],[0,0,0],[.62,.72,.62]);for(const y of[-.52,.48])kPart(b,h2Geo().drum,M.gold,[0,y,0],[0,0,0],[.26,.1,.26],.05);kPart(b,V.crescent,M.gold,[0,.86,0],[0,0,.99],[.9,.9,.9],.05);for(const i of[-1,0,1])kPart(b,A.shard,i?M.mint:M.gold,[i*.13,-.82-.1*(i?0:1),0],[0,0,0],[.05,.2,.05],.03);
   const disc=kFloor(g,A.disc,A.mkFlat(own?0x2fd0a4:0xc83a55,.16),.05,LU.auraR),rim=kFloor(g,A.ring,A.mk(own?0xa6ffdb:0xff5a70,.8),.07,LU.auraR),hx=kFloor(g,A.hex,A.mk(0xfff0a8,.5),.065,LU.auraR*.6),moths=[0,1,2].map(()=>{const m=luMoth(false);m.scale.setScalar(.62);g.add(m);return m});let tick=.5,shoot=.7,gone=0;
-  koLive(g,(t,dt)=>{const f=clamp(t/.34);L.t=t;if(L.follow&&!gone){L.x=u.x;L.z=u.z}if(!gone&&(L.dead||S.lamp!==L||t>LU.hang||!(u===P?P.alive:brUp(u)))){gone=t;const spent=!L.dead;L.dead=true;if(S.lamp===L)S.lamp=null;if(spent&&u===P&&P.alive)kitCD('lantern',ACD.lantern()*CDM());if(L.burst)return true}
+  koLive(g,(t,dt)=>{const f=clamp(t/.34);L.t=t;if(L.follow&&!gone){L.x=u.x;L.z=u.z}if(!gone&&(L.dead||S.lamp!==L||t>LU.hang||!(u===P?P.alive:brUp(u)))){gone=t;const spent=!L.dead;L.dead=true;if(S.lamp===L)S.lamp=null;if(spent&&u===P&&P.alive)kitCD(L.sk||'lantern',ACD.lantern()*CDM());if(L.burst)return true}
     const o=gone?1-clamp((t-gone)/.25):1;if(gone&&o<=0)return true;const x=h2Mix(from.x,L.x,f),z=h2Mix(from.z,L.z,f);g.position.set(x,0,z);b.position.y=f<1?1.4+4*1.5*f*(1-f)+.5*f:1.9+.1*Math.sin(t*2.4);if(L.follow)b.position.set(Math.sin(t*1.3)*1.35*f,b.position.y+.5*f,Math.cos(t*1.3)*1.35*f);b.rotation.set(0,t*.8,.1*Math.sin(t*2));b.scale.setScalar((L.pulse=Math.max(0,(L.pulse||0)-dt*4))*.35+o);
     const k=f<1?0:easeOut(clamp((t-.34)/.2))*o,end=LU.hang-t<1.2?.55+.45*Math.sin(t*20):1;disc.scale.setScalar(LU.auraR*k+.001);rim.scale.setScalar(LU.auraR*k+.001);hx.scale.setScalar(LU.auraR*(.55+.05*Math.sin(t*3))*k+.001);hx.rotation.z=t*.5;rim.material.opacity=.8*end*o;disc.material.opacity=.16*o;
     moths.forEach((m,i)=>{m.visible=f>=1;const a=t*(1.8+.3*i)+i*2.1,r=1+.35*Math.sin(t*1.3+i*2);m.position.set(Math.sin(a)*r,1.7+.5*Math.sin(t*2+i*1.7),Math.cos(a)*r);m.rotation.y=a+Math.PI/2;m.userData.flap(t+i);m.scale.setScalar(.62*o)});
@@ -339,7 +339,7 @@ function luRay(x,z,life,w){const A=k2(),g=new THREE.Group(),b=kPart(g,A.beam,A.m
 
 /* ================= Lumi: the rules ================= */
 /* pressing E again: go to the lantern and burst it */
-function lumiAgain(u,k){if(k!=='lantern')return null;const L=vlS(u).lamp;return L&&!L.dead?L.up?'flit':'wait':null}
+function lumiAgain(u,k){if(varBase(k)!=='lantern')return null;const L=vlS(u).lamp;if(!L||L.dead||(u===P&&L.sk&&L.sk!==k&&P.slots.includes(L.sk)))return null;return L.up?'flit':'wait'}
 /* silk looks for the lantern first when somebody is standing around it */
 function lumiSilkAim(u){const L=vlS(u).lamp;if(!L||L.dead||!L.up)return null;const d=Math.hypot(L.x-u.x,L.z-u.z);return d>1&&d<LU.silk&&brSafeClear(u,L)&&koPrey(u,L.x,L.z,LU.burstR-.3).some(e=>!e.isBox)?Math.atan2(L.x-u.x,L.z-u.z):null}
 const brSafeClear=(u,o)=>G.mode!=='royale'||brClear(u.x,u.z,o.x,o.z);
@@ -347,7 +347,7 @@ function lumiPick(){return null}
 function lumiStart(u,a){
   const k=a.k,me=u===P,S=vlS(u),vis=koVis(u);
   if(k==='cocoon'){const w=lumiSilkAim(u);if(w!=null){a.face=u.face=w;a.lock=true}if(!me)brTeleLane(u.x,u.z,a.face,kiLane(u,a.face,LU.silk),a.at+.12,.4);return}
-  if(k==='flit'){const L=S.lamp;a.lamp=L;if(!L){a.done=true;return}a.from={x:u.x,z:u.z};a.fly=Math.hypot(L.x-u.x,L.z-u.z)<14;if(me){S.dash=a;kitCD('lantern',ACD.lantern()*CDM())}else brTele(L.x,L.z,0,Math.PI,LU.burstR,a.at,0x88ffcd);
+  if(k==='flit'){const L=S.lamp;a.lamp=L;if(!L){a.done=true;return}a.from={x:u.x,z:u.z};a.fly=Math.hypot(L.x-u.x,L.z-u.z)<14;if(me){S.dash=a;kitCD(L.sk||'lantern',ACD.lantern()*CDM())}else brTele(L.x,L.z,0,Math.PI,LU.burstR,a.at,0x88ffcd);
     if(vis){sfx('luFlit');luDust(u.x,1.2,u.z,10,4);if(a.fly){const s=Math.atan2(L.x-u.x,L.z-u.z);for(let i=0;i<5;i++){const g=luMoth(i===2),off=(i-2)*.45;kfx(g,.24,t=>{const q=ease(t/.24),w=Math.sin(Math.PI*q)*off*1.8;g.position.set(h2Mix(a.from.x,L.x,q)+Math.cos(s)*w,1.3+.7*Math.sin(Math.PI*q)+.12*i,h2Mix(a.from.z,L.z,q)-Math.sin(s)*w);g.rotation.y=s;g.userData.flap(t+i)})}}}return}
   if(k!=='ult')return;
   if(G.mode!=='royale')u.inv=Math.max(u.inv||0,a.at+.2);if(!me)brTele(u.x,u.z,0,Math.PI,LU.blastR,a.at,0x88ffcd);if(!vis)return;sfx('luMoon');
@@ -364,7 +364,7 @@ function lumiAdvance(u,a,dt=0){
     if(f.isRock){if(me&&rocks.includes(f)){hitRock(f,D.mote*2);if(vis)kStreak((x+f.x)/2,(z+f.z)/2,a.face,Math.hypot(f.x-x,f.z-z),.3,.2,1.2,0x88ffcd)}return}
     if(!koPrey(u,u.x,u.z,LUMI_KIT.range+1).includes(f))return;const third=a.n===2;lumiSend(u,x,z,f,D.mote,third?3:1,{big:third,heal:third?.034:.012});return}
   if(k==='lantern'){
-    if(t<a.at&&live)a.face=kiAngle(u,f);u.face=a.face;if(a.fired||t<a.at)return;a.fired=true;const d=skv(u,'lumi')?.1:live&&!f.isRock?Math.min(LU.cast,Math.hypot(f.x-u.x,f.z-u.z)):4.6,to=me?kitWallEnd(u.x,u.z,a.face,d,32):brPath2(u,a.face,d,32);if(S.lamp)S.lamp.dead=true;lumiHang(u,to,{x:u.x+Math.sin(a.face)*.7,z:u.z+Math.cos(a.face)*.7});if(vis)sfx('luSilk');return}
+    if(t<a.at&&live)a.face=kiAngle(u,f);u.face=a.face;if(a.fired||t<a.at)return;a.fired=true;const vr=me?(a.vr!=null?a.vr:skv(u,'lumi')):skv(u,'lumi'),d=vr?.1:live&&!f.isRock?Math.min(LU.cast,Math.hypot(f.x-u.x,f.z-u.z)):4.6,to=me?kitWallEnd(u.x,u.z,a.face,d,32):brPath2(u,a.face,d,32);if(S.lamp)S.lamp.dead=true;lumiHang(u,to,{x:u.x+Math.sin(a.face)*.7,z:u.z+Math.cos(a.face)*.7},vr,a.sk);if(vis)sfx('luSilk');return}
   if(k==='flit'){
     const L=a.lamp;if(!L)return;if(a.fly&&!u.net){const q=ease(clamp(t/a.at));if(t<a.at){u.x=h2Mix(a.from.x,L.x,q);u.z=h2Mix(a.from.z,L.z,q);if(me)P.inv=Math.max(P.inv,.08);else u.inv=Math.max(u.inv||0,.08)}else if(!a.fired&&G.mode==='royale')royaleCollide(u,.55)}
     if(a.fired||t<a.at)return;a.fired=true;L.burst=L.dead=true;if(S.lamp===L)S.lamp=null;if(me&&S.dash===a)S.dash=null;const near=vis||brNear(L.x,L.z);let pop=0;
@@ -382,7 +382,7 @@ function lumiAdvance(u,a,dt=0){
       if(d>=far){end=1;luDust(px,1.2,pz,5,2.5);return true}return false});return}
   /* moonrise */
   u.face=a.face;if(a.fired||t<a.at)return;a.fired=true;for(const fr of lumiFriends(u,LU.moonR+1.5)){if(!fr.net){fr.guard=Math.max(fr.guard||0,27);if(fr===P)renderHp()}if(koVis(fr))solPulse(fr.x,fr.z,0xffe398)}
-  for(const e of koPrey(u,u.x,u.z,LU.blastR)){koHit(u,e,D.ult,{ult:true,kb:5,stun:.4});if(vis)luRay(e.x,e.z,.5,1.2)}lumiMoon(u);if(!u.net){if(me){if(!S.lamp)P.acd.lantern=0;P.acd.cocoon=0}else u.cdE=u.cdR=0}
+  for(const e of koPrey(u,u.x,u.z,LU.blastR)){koHit(u,e,D.ult,{ult:true,kb:5,stun:.4});if(vis)luRay(e.x,e.z,.5,1.2)}lumiMoon(u);if(!u.net){if(me){for(const sk of P.slots)if(!S.lamp||S.lamp.sk!==sk)P.acd[sk]=0}else u.cdE=u.cdR=0}
   if(vis){ringFx(u.x,u.z,0xffffff,.5,LU.blastR,.34,1);ringFx(u.x,u.z,0x88ffcd,.5,LU.blastR*1.4,.55,.95);luDust(u.x,1.8,u.z,26,10);sfx('luBurst');shake=Math.max(shake,me?.45:.2);if(me){kitFlash('#eafff4',.32,300);hs(.07);popNum(u.x,4.4,u.z,'moonrise!','say','#fff0a8')}}
 }
 /* low in front of her with the moon coming up behind, then back to see all of it */

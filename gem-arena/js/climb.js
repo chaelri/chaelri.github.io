@@ -61,7 +61,7 @@ const CL_I={title:lbIco('<path d="M4 6h16v9H4zM8 15v4l4-2 4 2v-4M8 10.5h8"/>'),l
 $('lobby').insertAdjacentHTML('beforeend',`
 <div id="lbClimb" class="lbPan"><div class="seg" id="clTab" role="group" aria-label="climb section"><button type="button" data-k="climb">climb</button><button type="button" data-k="titles">titles</button></div>
 <div id="clHome"><div class="clTop"><p><span>rank</span><b id="clNow"></b></p><div class="clNx"><p id="clTo"></p><div class="clB"><i id="clBar"></i></div><p id="clRec"></p></div></div><div id="clTrack"></div><p class="clRule">solo, duos and trios move you up. inside the top 100, going out early costs you places</p></div><div id="clTitles"></div></div>
-<div id="lbMas" class="lbPan"><div class="clTop"><p><span id="maWho"></span><b id="maLv"></b></p><div class="clNx"><p id="maNext"></p><div class="clB"><i id="maBar"></i></div></div></div><div id="maVar" role="group" aria-label="skill version"></div><div id="maTrack"></div></div>`);
+<div id="lbMas" class="lbPan"><div class="clTop"><p><span id="maWho"></span><b id="maLv"></b></p><div class="clNx"><p id="maNext"></p><div class="clB"><i id="maBar"></i></div></div></div><div id="maScroll"><div id="maVar"></div><div id="maSlot" role="group" aria-label="assign unlocked skill"></div><div id="maLoad" aria-label="active skill slots"></div><div id="maTrack"></div></div></div>`);
 function clDraw(){
   const r=SV.s.rank,next=RANK_GIFT.find(([at])=>!r.got[at]),i=next?RANK_GIFT.indexOf(next):0,prev=next&&i?RANK_GIFT[i-1][0]:999;
   for(const b of $('clTab').children){const on=b.dataset.k===CL.tab;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}$('clHome').hidden=CL.tab!=='climb';$('clTitles').hidden=CL.tab!=='titles';
@@ -71,13 +71,18 @@ function clDraw(){
   if(CL.tab==='titles'){const mine=titlesMine(),soon=[...Object.entries(RANK_TITLE).reverse().filter(([at])=>!r.got[at]).slice(0,1).map(([at,t])=>[t,'rank '+at]),...MAS_TITLE[G.cls].map((t,i)=>[t,`${BR_HERO[G.cls].name} mastery ${3*(i+1)}`]).filter(([t])=>!mine.includes(t))];
     $('clTitles').innerHTML=[`<button type="button" data-t="" class="${SV.s.title?'':'on'}" aria-pressed="${!SV.s.title}"><b>no title</b></button>`,...mine.map(t=>`<button type="button" data-t="${t}" class="${t===SV.s.title?'on':''}" aria-pressed="${t===SV.s.title}"><b>${t}</b></button>`),...soon.map(([t,w])=>`<div><b>${t}</b><span>${w}</span></div>`)].join('')}}
 function maDraw(){
-  const c=G.cls,m=masOf(c),l=masLv(c),v=VARS[c],open=l>=2,on=open&&!!(SV.s.eq.var&&SV.s.eq.var[c]),worn=shopWorn('look',c);
+  const c=G.cls,m=masOf(c),l=masLv(c),v=VARS[c],open=l>=2,slot=varSavedSlot(c),worn=shopWorn('look',c),base=BASE_SLOTS[c]||[v.slot];
   $('maWho').textContent=`${BR_HERO[c].name} mastery`;$('maLv').textContent=l;$('maNext').textContent=l>=MAS_MAX?'mastered':`${MAS_AT[l+1]-m.p} points to level ${l+1}`;$('maBar').style.width=masPart(m.p,l)*100+'%';
-  const card=(x,name,icon,info,cost)=>`<button type="button" data-v="${x}" class="${on==!!x?'on':''}" aria-label="watch ${name}"><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg><span><b>${name}</b><span>${info}${cost?`. <em>${cost}</em>`:''}</span>${x&&!open?`<strong>${CL_I.lock}opens at mastery 2</strong>`:''}</span>${skrSvg(SKR_I.play,'see')}</button>`;
-  $('maVar').innerHTML=card(0,UPS[v.slot][0],ACI[v.slot],SK_SAY[c])+card(1,v.name,v.i,v.info,v.cost);
+  $('maVar').innerHTML=`<button type="button" data-v="1" class="${slot>=0?'on':''}" aria-label="watch ${v.name}"><span class="maLv">lv 2</span><svg class="maSk" viewBox="0 0 24 24" aria-hidden="true">${v.i}</svg><span class="maBody"><b>${v.name}</b><span>${v.info}. <em>${v.cost}</em></span>${!open?`<strong>${CL_I.lock}opens at mastery 2</strong>`:''}</span>${skrSvg(SKR_I.play,'see')}</button>`;
+  const curVal=slot===0?'s1':slot===1?'s2':'';
+  $('maSlot').innerHTML=`<div class="seg"><button type="button" data-slot="" class="${curVal===''?'on':''}" aria-pressed="${curVal===''}">off</button><button type="button" data-slot="s1" class="${curVal==='s1'?'on':''}" aria-pressed="${curVal==='s1'}" ${open?'':'disabled'}>skill 1 · E</button><button type="button" data-slot="s2" class="${curVal==='s2'?'on':''}" aria-pressed="${curVal==='s2'}" ${open?'':'disabled'}>skill 2 · R</button></div>`;
+  const eq=[slot===0?varKeyOf(c):base[0],slot===1?varKeyOf(c):base[1]];
+  $('maLoad').innerHTML=eq.map((k,i)=>{const isV=isVarKey(k);return`<button type="button" data-sk="${varBase(k)}" data-vv="${isV?1:0}" class="${isV?'on':''}" aria-label="watch ${skName(k)}"><kbd>${KEYS[i]}</kbd><svg viewBox="0 0 24 24" aria-hidden="true">${skIcon(k)}</svg><span><small>skill ${i+1}</small><b>${skName(k)}</b></span>${skrSvg(SKR_I.play,'see')}</button>`}).join('');
   $('maTrack').innerHTML=[3,4,5,6,7,8,9,10].map(n=>{const g=masGift(c,n),got=l>=n,look=g.k==='look'&&shopItem('look',g.id),is=got&&(g.k==='look'?worn===g.id:g.k==='title'&&SV.s.title===g.name),can=got&&g.k!=='shards',
-    art=look?lbGems(look.c,'look'):g.k==='title'?`<span class="maI">${CL_I.title}</span>`:`<span class="maI"><i class="wg">${GEM_SVG}</i></span>`,say=look?look.name:g.k==='title'?g.name:g.n+' shards';
-    return`<${can?'button type="button"':'div'} data-l="${n}" class="${is?'on':got?'got':''}" ${can?`aria-pressed="${is}"`:''}>${art}<b>${say}</b><span>${is?'wearing':got?can?'wear':'yours':'level '+n}</span></${can?'button':'div'}>`}).join('')}
+    art=look?lbGems(look.c,'look'):g.k==='title'?`<span class="maI">${CL_I.title}</span>`:`<span class="maI"><i class="wg">${GEM_SVG}</i></span>`,say=look?look.name:g.k==='title'?g.name:g.n+' shards',
+    kind=g.k==='look'?'hero look':g.k==='title'?'title':'shards',
+    st=is?'wearing':got?(can?'wear':`${CL_I.done}yours`):`${CL_I.lock}lv ${n}`;
+    return`<${can?'button type="button"':'div'} data-l="${n}" class="${is?'on':got?'got':'lk'}" ${can?`aria-pressed="${is}"`:''}><span class="maLv">lv ${n}</span>${art}<span class="maBody"><b>${say}</b><small>${kind}</small></span><span class="maSt">${st}</span></${can?'button':'div'}>`}).join('')}
 /* the standard skills in the same few words as the second versions */
 const SK_SAY={sword:'spin through them and push them off',bow:'a vine races to your target and roots them',support:'the banner makes you faster and hit harder',veya:'thorns root whoever stands in the bed',rook:'one long dash that marks whoever it hits',bram:'hold the shield, then send the damage back as a shockwave',sable:'blink behind them, cut and daze',koa:'ride the wave and drag foes along',iris:'two quick rounds that follow your target, long range',kiln:'the chain drags them to you',vex:'five feathers in a fan, then call them home',lumi:'hang a lantern that heals friends and shoots at foes'};
 function lbPlate(){
@@ -91,7 +96,9 @@ function lbPlate(){
   $('lbMasB').onclick=()=>{if(LB.q)return;audio();sfx('spark');lbView('mastery')};
   $('clTab').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;CL.tab=b.dataset.k;audio();sfx('spark');clDraw()});
   $('clTitles').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;SV.s.title=b.dataset.t;persist();audio();sfx('spark');clDraw()});
-  $('maVar').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(!MP.room){skrOpen('lobby',VARS[G.cls].slot,+b.dataset.v);return}if(+b.dataset.v&&masLv(G.cls)<2)return;(SV.s.eq.var||(SV.s.eq.var={}))[G.cls]=+b.dataset.v;persist();audio();sfx('spark');maDraw();lbAct();if(MP.room)duoTell()});
+  $('maVar').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(!MP.room){skrOpen('lobby',VARS[G.cls].slot,+b.dataset.v);return}if(+b.dataset.v&&masLv(G.cls)<2)return;(SV.s.eq.var||(SV.s.eq.var={}))[G.cls]=+b.dataset.v?(varDefaultIdx(G.cls)?'s2':'s1'):0;persist();audio();sfx('spark');maDraw();lbAct();if(MP.room)duoTell()});
+  $('maSlot').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const v=b.dataset.slot;if(v&&masLv(G.cls)<2)return;(SV.s.eq.var||(SV.s.eq.var={}))[G.cls]=v||0;persist();audio();sfx('spark');maDraw();lbAct();if(MP.room)duoTell()});
+  $('maLoad').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||MP.room)return;skrOpen('lobby',b.dataset.sk,+b.dataset.vv)});
   $('maTrack').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const g=masGift(G.cls,+b.dataset.l);audio();sfx('spark');
     if(g.k==='look'){SV.s.eq.look[G.cls]=shopWorn('look')===g.id?'':g.id;lbLook();LB.spin=-Math.PI*2}else SV.s.title=SV.s.title===g.name?'':g.name;persist();maDraw()});
   if(UI.scr==='lobby')lbDraw();

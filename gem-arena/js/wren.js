@@ -116,10 +116,11 @@ function wrenInit() {
 {
   const _cast = castActive;
   castActive = function (k) {
-    if (WREN === 'B' && k === 'snare') {
+    if (WREN === 'B' && varBase(k) === 'snare') {
       if (WS.cine || heroLocked() || !P.alive || G.paused || P.roll > 0) return;
-      if ((P.acd.snare || 0) > 0) return;
-      if (skv(P, 'bow')) { P.acd.snare = ACD.snare() * CDM(); P.acdMax = P.acdMax || {}; P.acdMax.snare = P.acd.snare; vrTrap(P, P.x, P.z); sfx('root'); if (MP.on) netSend({ vt: [R2(P.x), R2(P.z)] }); return; }
+      if ((P.acd[k] || 0) > 0) return;
+      const vr = isVarKey(k) || (!P.slots.includes('snare+') && skv(P, 'bow'));
+      if (vr) { P.acd[k] = ACD.snare() * CDM(); P.acdMax = P.acdMax || {}; P.acdMax[k] = P.acd[k]; vrTrap(P, P.x, P.z); sfx('root'); if (MP.on) netSend({ vt: [R2(P.x), R2(P.z)] }); return; }
       let tg=null,distance=Infinity;
       for(const enemy of enemies){
         if(enemy.state==='dead'||enemy.state==='spawn')continue;
@@ -129,8 +130,8 @@ function wrenInit() {
       }
       if(!tg)return;
       wrDropBind();
-      P.acd.snare=ACD.snare()*CDM();
-      P.acdMax=P.acdMax||{};P.acdMax.snare=P.acd.snare;
+      P.acd[k]=ACD.snare()*CDM();
+      P.acdMax=P.acdMax||{};P.acdMax[k]=P.acd[k];
       WS.bind={...wrVine(P.x,P.z,tg.x,tg.z),tg,el:P.el};
       sfx('root');
       return;

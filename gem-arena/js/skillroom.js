@@ -11,7 +11,7 @@ const SKR_SAY={
   support:{basic:['banner sweep','wide sweeps. every third hit heals you'],other:['vortex banner','pull them all into one spot and mark them to take more damage'],ult:['healing standard','raise a banner that heals and shields']},
   veya:{basic:['thorn spit','poison that stacks up to three times and slows them'],other:['seed burst','bursts the poison on them. much harder on a rooted foe'],ult:['night garden','three giant blooms, and poison ticks twice as fast']},
   rook:{basic:['live wire','lightning that jumps between foes. five hits charge a stronger one'],other:['tripwire','two pylons that root whoever stands between them and mark them'],ult:['overclock','a spinning cage of electric beams around you']},
-  bram:{basic:['maul','two wide sweeps, then a slam'],other:['ram charge','run behind the shield. the first one you hit flies back, stunned'],ult:['mountainfall','leap, and bring the mountain down. it stuns, slows and shields you']},
+  bram:{basic:['maul','two wide sweeps, then a slam'],other:['ram charge','run behind the shield. the first one you hit flies back, stunned'],ult:['earthshatter','split the earth in a wide wedge of sapphire peaks. stuns foes ahead and shields you and nearby allies']},
   sable:{basic:['fang','two quick daggers. they hurt more from behind'],other:['veil','nobody sees you, and you run faster. the first hit out of it is an ambush'],ult:['eclipse','vanish, cut everyone on the black moon seven times, then split it']},
   koa:{basic:['undertow','two hooks, then a breaker that soaks them. hitting soaked foes heals you'],other:['shark dive','swim under the ground where nothing can touch you, and come up under them'],ult:['megalodon','something huge circles under them, then jumps']},
   iris:{basic:['long rifle','steady shots from far away. every fourth one pierces'],other:['kickback','a piercing blast that throws you four steps back'],ult:['prism break','line up one wide beam through everybody']},
@@ -31,7 +31,7 @@ const SKR_PLAY={
   salvo:{d:7,sec:2.6},'salvo+':{d:2.6,sec:2.4},kickshot:{d:3.2,sec:2.8},hook:{d:6,sec:3.2},toss:{d:2,sec:3.4,r:6},
   stoop:{d:4,sec:2.4,r:6},quills:{d:4.6,sec:4,do:[[0,'cast'],[1.7,'again']]},'quills+':{d:2.4,sec:4,do:[[0,'cast'],[1.7,'again']]},
   lantern:{d:4.4,sec:5.6,hurt:1,do:[[0,'cast'],[3.4,'again']]},'lantern+':{d:3.4,sec:5.6,hurt:1,do:[[0,'cast'],[3.4,'again']]},cocoon:{d:5,sec:3.4},
-  ult:{d:4.4,sec:5},'ult:support':{hurt:1,d:3},'ult:kiln':{d:2.2,sec:8.6,do:[[0,'cast'],[2,'hit']]},'ult:lumi':{d:4,sec:8,hurt:1,do:[[0,'cast'],[2,'hit']]},'ult:rook':{d:3,sec:7},'ult:veya':{d:5,sec:7},'ult:bow':{d:5},'ult:iris':{d:7},'ult:sable':{d:4,sec:6},'ult:koa':{d:5,sec:5.4},'ult:vex':{d:4,sec:6.4}};
+  ult:{d:4.4,sec:5},'ult:bram':{d:6.2,r:10.5,wide:1,sec:5.2},'ult:support':{hurt:1,d:3},'ult:kiln':{d:2.2,sec:8.6,do:[[0,'cast'],[2,'hit']]},'ult:lumi':{d:4,sec:8,hurt:1,do:[[0,'cast'],[2,'hit']]},'ult:rook':{d:3,sec:7},'ult:veya':{d:5,sec:7},'ult:bow':{d:5},'ult:iris':{d:7},'ult:sable':{d:4,sec:6},'ult:koa':{d:5,sec:5.4},'ult:vex':{d:4,sec:6.4}};
 const skrCfg=()=>{const k=SKR.k,c=G.cls;return{sec:3,d:4,do:[[0,'cast']],...SKR_PLAY[k]||{},...SKR_PLAY[`${k}:${c}`]||{},...SKR.v?SKR_PLAY[k+'+']||{}:{}}};
 /* the line they stand on: across the screen, or up it when the phone is upright. a = along it, b = beside it. r: how far the move travels, when that is past the foes */
 const skrAt=(a,b)=>SKR.up?prW(-b,a):prW(a,b),skrReach=q=>Math.max(q.d,q.r||0);
@@ -40,8 +40,8 @@ PR_LOOK.stage=['#2d2338','#f5c76b'];
 
 /* the skills of a hero, in the order you meet them */
 function skrList(c){
-  const S=SKR_SAY[c],v=VARS[c],L=[{k:'basic',name:S.basic[0],say:S.basic[1],kind:'attack',i:SKR_I.basic}],slots=P.slots.filter(k=>UPS[k]);
-  for(const k of slots)if(k===v.slot){L.push({k,name:UPS[k][0],say:SK_SAY[c],kind:'skill',i:ACI[k]},{k,v:1,name:v.name,say:`${v.info}. ${v.cost}`,kind:'second version',i:v.i})}else L.push({k,name:S.other[0],say:S.other[1],kind:'skill',i:ACI[k]});
+  const S=SKR_SAY[c],v=VARS[c],L=[{k:'basic',name:S.basic[0],say:S.basic[1],kind:'attack',i:SKR_I.basic}],slots=(BASE_SLOTS[c]||P.slots.map(varBase)).filter(k=>UPS[k]);
+  for(const k of slots)if(k===v.slot){L.push({k,name:UPS[k][0],say:SK_SAY[c],kind:'skill',i:ACI[k]},{k,v:1,name:v.name,say:`${v.info}. ${v.cost}`,kind:'added skill',i:v.i})}else L.push({k,name:S.other[0],say:S.other[1],kind:'skill',i:ACI[k]});
   L.push({k:'ult',name:S.ult[0],say:S.ult[1],kind:'ultimate',i:$('nova').querySelector('svg:not(.gem)').innerHTML});return L}
 const SKR_I={basic:'<path d="M20.5 3.5 19 9l-8.6 8.600-4-4L15 5ZM5 12.6l6.400 6.400M7.800 16.200 3.500 20.500"/>',play:'<path d="M8 5.200 18.800 12 8 18.800Z" fill="currentColor"/>',lock:'<path d="M6.500 11h11v8.500h-11ZM8.800 11V8a3.200 3.200 0 0 1 6.400 0v3"/>',ok:'<path d="M5 12.600 10 17.400 19.400 7.200"/>'};
 const skrSvg=(d,c='')=>`<svg class="${c}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
@@ -81,9 +81,9 @@ const skrBusy=()=>!!(kitBusy()||KA.ult||P.mv||SOL.action&&SOL.action.kind!=='bas
 function skrDo(what){
   if(what==='hit'){SKR.hit=true;return true}
   if(what==='near'){SKR.go=SKR.foes[0];return true}
-  if(what==='again'){castActive(SKR.k);return true}
+  if(what==='again'){castActive(SKR.v?SKR.k+'+':SKR.k);return true}
   if(what==='cast'&&SKR.k==='ult'){P.charge=Math.max(P.charge,1);const n=P.charge;tryNova();return P.charge<n||skrBusy()}
-  const k=what==='cast'?SKR.k:what;castActive(k);return P.acd[k]>0||skrBusy()||k==='flag'&&SOL.rally>0||k==='aegis'&&SOL.aegisCD>0}
+  const k=what==='cast'?(SKR.v?SKR.k+'+':SKR.k):what;castActive(k);return P.acd[k]>0||skrBusy()||varBase(k)==='flag'&&SOL.rally>0||k==='aegis'&&SOL.aegisCD>0}
 function skrTick(dt){
   const q=skrCfg(),f=SKR.foes[0];SKR.t+=dt;
   if(!SKR.hit)P.cd=Math.max(P.cd,.3);if(!P.lock)P.lock=f;P.rollCD=9;P.inv=q.shot?0:P.inv;
@@ -98,19 +98,31 @@ function skrTick(dt){
   const R=skrReach(q),m=skrAt(-2.2+R*.5+.3,0);BR.look.x=m.x-P.x;BR.look.z=m.z-P.z;BR.zoom=SKR.up?.74+.05*R:.42+.034*R}
 
 /* ---- the page over it ---- */
-document.body.insertAdjacentHTML('beforeend',`<div id="skR" role="dialog" aria-label="skills"><button id="skX" type="button">back</button><div id="skInfo"><p id="skKind"></p><h2 id="skN"></h2><p id="skSay" aria-live="polite"></p><button id="skUse" type="button"></button></div><div id="skL" role="listbox" aria-label="skills"></div></div>`);
+document.body.insertAdjacentHTML('beforeend',`<div id="skR" role="dialog" aria-label="skills"><button id="skX" type="button">back</button><div id="skInfo"><p id="skKind"></p><h2 id="skN"></h2><p id="skSay" aria-live="polite"></p><div id="skAct"><button id="skUse" type="button"></button><button id="skUseAlt" type="button" hidden></button></div></div><div id="skL" role="listbox" aria-label="skills"></div></div>`);
 $('stage')?.append($('skR'));
 function skrDraw(){
-  const c=G.cls;SKR.list=skrList(c);const cur=SKR.list.find(s=>s.k===SKR.k&&!!s.v===!!SKR.v)||SKR.list[0],worn=varWants(c),open=masLv(c)>=2;
-  $('skL').innerHTML=SKR.list.map((s,i)=>{const on=s===cur,use=VARS[c].slot===s.k&&!!s.v===worn;return`<button type="button" role="option" data-i="${i}" class="${on?'on':''}" aria-selected="${on}">${skrSvg(s.i,'ic')}<span><b>${s.name}</b><small>${use?'in use':s.v&&!open?'opens at mastery 2':s.kind}</small></span></button>`}).join('');
+  const c=G.cls;SKR.list=skrList(c);const cur=SKR.list.find(s=>s.k===SKR.k&&!!s.v===!!SKR.v)||SKR.list[0],slot=varSavedSlot(c),defIdx=varDefaultIdx(c),open=masLv(c)>=2,otherIdx=defIdx?0:1;
+  $('skL').innerHTML=SKR.list.map((s,i)=>{const on=s===cur,inSlot=s.v?(slot===0?'skill 1 · E':slot===1?'skill 2 · R':''):'';const sub=s.v?(!open?'opens at mastery 2':inSlot||'added skill'):(VARS[c].slot===s.k&&slot<0?'in use':s.kind);return`<button type="button" role="option" data-i="${i}" class="${on?'on':''}" aria-selected="${on}">${skrSvg(s.i,'ic')}<span><b>${s.name}</b><small>${sub}</small></span></button>`}).join('');
   $('skKind').textContent=`${BR_HERO[c].name} · ${cur.kind}`;$('skN').textContent=cur.name;$('skSay').textContent=cur.say;
-  const u=$('skUse'),pair=VARS[c].slot===cur.k,lock=!!cur.v&&!open,use=!!cur.v===worn;u.hidden=!pair;u.disabled=lock||use;u.innerHTML=lock?skrSvg(SKR_I.lock)+'opens at mastery 2':use?skrSvg(SKR_I.ok)+'in use':'use this version'}
+  const u=$('skUse'),u2=$('skUseAlt'),isVar=!!cur.v,isBase=VARS[c].slot===cur.k&&!cur.v;
+  if(isVar){
+    u.hidden=false;u2.hidden=!open;
+    if(!open){u.disabled=true;u.innerHTML=skrSvg(SKR_I.lock)+'opens at mastery 2'}
+    else{
+      const onDef=slot===defIdx,onAlt=slot===otherIdx,lbl=i=>i===0?'skill 1 (E)':'skill 2 (R)';
+      u.disabled=onDef;u.innerHTML=(onDef?skrSvg(SKR_I.ok):'')+(onDef?`on ${lbl(defIdx)}`:`put on ${lbl(defIdx)}`);
+      u2.disabled=onAlt;u2.innerHTML=(onAlt?skrSvg(SKR_I.ok):'')+(onAlt?`on ${lbl(otherIdx)}`:`put on ${lbl(otherIdx)}`)}
+  }else if(isBase){
+    u.hidden=false;u2.hidden=true;const baseOn=slot<0;u.disabled=baseOn;u.innerHTML=baseOn?skrSvg(SKR_I.ok)+'default skills':'use default skills'
+  }else{u.hidden=true;u2.hidden=true}}
 function skrPick(i){
   const s=SKR.list[i];if(!s||washBusy)return;SKR.k=s.k;SKR.v=s.v?1:0;SKR.go=null;audio();sfx('spark');cinBars(false);kitVig(false);
   if(KA.ult&&typeof kEndFlurry==='function')kEndFlurry();KA.ult=null;skrTurn();skrDraw();$('skInfo').animate([{opacity:0,translate:'0 8px'},{opacity:1,translate:'0 0'}],{duration:260,easing:'cubic-bezier(.2,.8,.2,1)'});$('skL').children[i].scrollIntoView({block:'nearest'})}
 $('skL').addEventListener('click',e=>{const b=e.target.closest('button');if(b)skrPick(+b.dataset.i)});
 $('skX').onclick=skrClose;
-$('skUse').onclick=()=>{(SV.s.eq.var||(SV.s.eq.var={}))[G.cls]=SKR.v;persist();audio();sfx('levelUp');skrDraw()};
+function skrAssign(val){(SV.s.eq.var||(SV.s.eq.var={}))[G.cls]=val;persist();audio();sfx('levelUp');skrDraw()}
+$('skUse').onclick=()=>{const c=G.cls;if(!SKR.v){skrAssign(0);return}if(masLv(c)<2)return;skrAssign(varDefaultIdx(c)===0?'s1':'s2')};
+$('skUseAlt').onclick=()=>{const c=G.cls;if(!SKR.v||masLv(c)<2)return;skrAssign(varDefaultIdx(c)===0?'s2':'s1')};
 addEventListener('keydown',e=>{
   if(!SKR.on||e.metaKey||e.ctrlKey)return;const b=e.target.closest?.('#skR button');if(e.code==='Tab'||b&&(e.code==='Enter'||e.code==='Space')){e.stopImmediatePropagation();return}
   e.stopImmediatePropagation();e.preventDefault();if(e.code==='Escape'||e.code==='Backspace'){skrClose();return}

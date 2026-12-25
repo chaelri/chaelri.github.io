@@ -58,7 +58,7 @@ function kitBlend(key,extra,raw,d=.09){
   KB.shown=snap()}
 
 /* a hit is about to reach your hero: a tank takes the edge off it */
-const kitTake=dmg=>{if(G.mode==='royale'&&G.cls==='sword'&&P.whirlT>0)return dmg*(1-KL_CFG.whirlCut-(skv(P,'sword')?.15:0));const k=kitOn();return k&&k.take?k.take(dmg):dmg};
+const kitTake=dmg=>{if(G.mode==='royale'&&G.cls==='sword'&&P.whirlT>0)return dmg*(1-KL_CFG.whirlCut-(P.whirlVar?.15:0));const k=kitOn();return k&&k.take?k.take(dmg):dmg};
 const kitDmg=()=>{const k=kitOn();return k&&k.dmg?k.dmg():1},kitSpeed=()=>{const k=kitOn();return k&&k.speed?k.speed():1},kitSlow=()=>{const k=kitOn();return k?k.slow():1};
 const kitCine=()=>{const k=kitOn();return!!(k&&k.S.cine)},kitDash=()=>{const k=kitOn();return!!(k&&k.S.dash)},kitBusy=()=>{const k=kitOn();return!!(k&&(k.S.cine||k.S.dash||k.S.act))};
 function kitReset(){for(const k in KIT)KIT[k].reset();for(const f of KFX)kDrop(f.g);KFX.length=0;KB.key='';KB.shown=KB.from=null}

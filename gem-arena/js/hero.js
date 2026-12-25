@@ -134,7 +134,7 @@ function dressRook(h){const out=[],{neck,spine,hips,legs}=h.parts;
 const veyaGear=dressVeya(hero),rookGear=dressRook(hero);dressVeya(hero4);dressRook(hero5);dressBram(hero6);dressSable(hero7);dressKI(hero8,'koa');dressKI(hero9,'iris');dressKiln(hero10);dressWing(hero11,'vex');dressWing(hero12,'lumi');
 /* the outfits that only one hero wears, all on your own model; setGear shows one of them, or none */
 const GEAR={veya:veyaGear,rook:rookGear,bram:dressBram(hero),sable:dressSable(hero),koa:dressKI(hero,'koa'),iris:dressKI(hero,'iris'),kiln:dressKiln(hero),vex:dressWing(hero,'vex'),lumi:dressWing(hero,'lumi')},setGear=c=>{for(const k in GEAR)GEAR[k].forEach(o=>o.visible=k===c);kilnStature(hero,c==='kiln')};
-setGear(null);
+setGear(null);hero.update(0);
 sword.scale.setScalar(1.35); /* weapons read from the match camera too */
 const battleWarden=buildDuskWarden(hero),pickWarden=buildDuskWarden(hero3);pickWarden.show(true);
 {const ms=[];for(const h of HEROES)h.g.traverse(o=>{if(o.isMesh&&o.material.isShaderMaterial)ms.push(o)});ms.forEach(o=>addHull(o,.1,OL_BLACK))} // black outline on the hero gems + gear

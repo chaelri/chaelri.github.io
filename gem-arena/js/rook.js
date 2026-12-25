@@ -451,12 +451,14 @@ function rookCast(k){
     sfx('rkTrip');
     return;
   }
-  if(k==='railrush'){
-    if((P.acd.railrush||0)>0)return;
+  if(varBase(k)==='railrush'){
+    const second=RK.two>0&&(k===RK.twoKey||k==='railrush');
+    const cdKey=second?(RK.twoKey||k):k;
+    if(!second&&(P.acd[cdKey]||0)>0)return;
     const t=rkTarget(10),face=t?Math.atan2(t.x-P.x,t.z-P.z):P.face;
     P.face=face;
     const dx=Math.sin(face),dz=Math.cos(face);
-    const two=skv(P,'rook'),dist=(t?Math.min(8.8,Math.hypot(t.x-P.x,t.z-P.z)+2.8):7.2)*(two?.8:1);
+    const two=second||isVarKey(k)||(!P.slots.includes('railrush+')&&skv(P,'rook')),dist=(t?Math.min(8.8,Math.hypot(t.x-P.x,t.z-P.z)+2.8):7.2)*(two?.8:1);
     let ex=P.x,ez=P.z;
     const steps=16;
     for(let s=1;s<=steps;s++){
@@ -464,7 +466,7 @@ function rookCast(k){
       if(G.mode==='royale'&&royalePointInWall(nx,nz,.55))break;
       ex=nx;ez=nz;
     }
-    if(two&&!(RK.two>0))RK.two=2.2;else{RK.two=0;kitCD('railrush',ACD.railrush()*CDM())}
+    if(two&&!second){RK.two=2.2;RK.twoKey=k}else{RK.two=0;RK.twoKey=null;kitCD(cdKey,ACD.railrush()*CDM())}
     RK.dash={a:{x:P.x,z:P.z},b:{x:ex,z:ez},t:0,dur:.24,hit:new Set(),ghostT:0,k:two?.74:1};
     P.inv=Math.max(P.inv,two?.28:.38);RK.pose=.38;
     sfx('rkRail');

@@ -47,7 +47,7 @@ function knSize(h,k){const inner=h.parts.hips.parent,s=1+.38*k;inner.scale.setSc
 
 function dressKiln(h){
   const list=[],g=h2Geo(),{neck,spine,hips,arms,legs,elbows,knees}=h.parts;
-  h.hip0=hips.position.y;kilnStature(h,true);
+  if(h.hip0==null)h.hip0=hips.position.y;kilnStature(h,true);
   const iron=hlM('#6d5a72','#1d1226',.85),dark=hlM('#33253a','#0d0713',.6),copper=hlM('#ff8650','#8e291e',1.1),brass=hlM('#ffdf86','#b85513',1.2),fire=hlM('#fff3b0','#ff6a08',1.5),ember=hlM('#ffb14a','#e8420c',1.3);
   const put=(p,geo,m,pos,scale,rot,ink=.06)=>hlPut(list,p,geo,m,pos,rot,scale,ink),spike=hlGeo().spike;
   /* helm: a tall smith's mask with one lit slit, a jaw guard, and swept horns that vent */
@@ -228,7 +228,8 @@ function kilnAdvance(u,a,dt=0){
     if(slam&&(n||live))kilnPool(u,x,z);return}
   if(k==='hook'){
     if(t<a.at-.05&&live)a.face=kiAngle(u,f);u.face=a.face;if(t<a.at||a.done)return;const s=Math.sin(a.face),c=Math.cos(a.face);a.far??=kiLane(u,a.face,KN.hook);
-    if((a.c||a.hold)&&skv(u,'kiln')){vrHaul(u,a,dt);return}
+    const vr=me?(a.vr!=null?a.vr:skv(u,'kiln')):skv(u,'kiln');
+    if((a.c||a.hold)&&vr){vrHaul(u,a,dt);return}
     if(a.c){ /* hauling */
       const e=a.c,o=e.isMe?P:e,up=e.isMe?P.alive:brUp(e);a.reel=true;a.hd=Math.max(KN.near,a.hd-KN.reelV*dt);
       if(up&&!e.net&&!u.net&&!brUlting(e)){o.x=u.x+s*a.hd;o.z=u.z+c*a.hd;if(o.vx!=null)o.vx=o.vz=0;o.kx=o.kz=0;if(G.mode==='royale')royaleCollide(o,.55)}
@@ -240,9 +241,9 @@ function kilnAdvance(u,a,dt=0){
     a.hd=Math.min(a.far,a.hd+KN.hookV*dt);
     const e=koPrey(u,u.x,u.z,KN.hook+.4).filter(e=>!e.isBox||e===f).map(e=>({e,al:(e.x-u.x)*s+(e.z-u.z)*c,pe:Math.abs((e.x-u.x)*c-(e.z-u.z)*s),h:e.isMe||e.isBot?0:1})).filter(q=>q.al>-.2&&q.al<a.hd+.5&&q.pe<.8+(q.e.isMe?.3:(q.e.T?.r||.5)*.5)).sort((p,q)=>p.al-q.al)[0];
     if(e){const o=e.e,held=!o.isBox&&!o.isGuardian&&!o.T?.boss;a.hd=Math.max(KN.near,e.al);
-      koHit(u,o,D.hook,{stun:held?.45:0,kb:held&&o.net&&!skv(u,'kiln')?-9*Math.max(0,a.hd-KN.near):0});if(vis){sfx('knCatch');ringFx(o.x,o.z,0xffdf86,.3,2,.3,1);if(me){hs(.07);shake=Math.max(shake,.22)}}
-      if((held||skv(u,'kiln')&&!o.isBox)&&(o.isMe?P.alive:brUp(o)))a.c=o;else a.back=true}
-    else if(a.hd>=a.far){if(skv(u,'kiln')&&a.far>2&&a.far<KN.hook-.3)a.hold={x:u.x+s*a.far,z:u.z+c*a.far};else a.back=true;if(vis&&a.far<KN.hook-.3){ringFx(u.x+s*a.far,u.z+c*a.far,0xffdf86,.2,1.2,.24,.9);sfx('knHit')}}
+      koHit(u,o,D.hook,{stun:held?.45:0,kb:held&&o.net&&!vr?-9*Math.max(0,a.hd-KN.near):0});if(vis){sfx('knCatch');ringFx(o.x,o.z,0xffdf86,.3,2,.3,1);if(me){hs(.07);shake=Math.max(shake,.22)}}
+      if((held||vr&&!o.isBox)&&(o.isMe?P.alive:brUp(o)))a.c=o;else a.back=true}
+    else if(a.hd>=a.far){if(vr&&a.far>2&&a.far<KN.hook-.3)a.hold={x:u.x+s*a.far,z:u.z+c*a.far};else a.back=true;if(vis&&a.far<KN.hook-.3){ringFx(u.x+s*a.far,u.z+c*a.far,0xffdf86,.2,1.2,.24,.9);sfx('knHit')}}
     return}
   if(k==='toss'){
     if(t<a.at&&live)a.face=kiAngle(u,f);if(a.dir!=null)a.face=angLerp(a.face,a.dir,1-Math.exp(-18*dt));u.face=a.face;
@@ -252,11 +253,15 @@ function kilnAdvance(u,a,dt=0){
     if(t>.62&&me&&S.dash===a)S.dash=null;return}
   /* meltdown */
   u.face=a.face;if(a.fired||t<a.at)return;a.fired=true;S.swings=2;kilnGrow(u);
-  if(!u.net){u.guard=Math.max(u.guard||0,KN.cap);if(me){P.acd.hook=P.acd.toss=0;renderHp()}else u.cdE=u.cdR=0}
-  if(vis){knRocks(u.x,u.z,1.9,9,2.3,.8);knRocks(u.x,u.z,3.9,14,1.7,.7);knSpit(u.x,u.z,26,11,13);for(const[r,c]of[[KN.blast*1.1,0xffffff],[KN.blast*1.35,0xff6a1c]])ringFx(u.x,u.z,c,.6,r,.46,1);sfx('knBlow');shake=Math.max(shake,me?.85:.35);
-    const A=k2(),g=new THREE.Group(),b=kPart(g,A.beam,A.mk(0xff7a1c,.3),[0,5,0],[0,0,0],[1.6,11,1.6]);g.position.set(u.x,0,u.z);kfx(g,.5,t=>{const q=t/.5;b.scale.x=b.scale.z=1.6*(1+.9*q);b.material.opacity=.3*(1-q)});
+  if(!u.net){u.guard=Math.max(u.guard||0,KN.cap);if(me){P.acd.hook=P.acd.toss=0;for(const sk of P.slots)P.acd[sk]=0;renderHp()}else u.cdE=u.cdR=0}
+  if(vis){knSpit(u.x,u.z,32,12,15);for(const[r,c]of[[KN.blast*1.05,0xfff3b0],[KN.blast*1.4,0xff5a0c]])ringFx(u.x,u.z,c,.5,r,.48,1);sfx('knBlow');shake=Math.max(shake,me?.85:.35);
+    /* twin furnace vents + blazing overdrive corona around his chest as he grows */
+    const A=k2(),M=knM(),g=new THREE.Group(),jets=[-1,1].map(sd=>kPart(g,A.spire,M.lava,[sd*.55,2.4,-.5],[-.22,0,-sd*.22],[.42,2.8,.42],.05)),
+      halo=kPart(g,A.ring,A.mk(0xffdf86,.9),[0,1.8,0],[Math.PI/2,0,0],[1.8,1.8,1]);
+    g.position.set(u.x,0,u.z);g.rotation.y=u.face;
+    kfx(g,.75,t=>{const q=t/.75;g.position.set(u.x,0,u.z);g.rotation.y=u.face;jets.forEach((m,i)=>{m.scale.set(.42*(1+.5*q),2.8*(1.2-q*.7)+.4*Math.sin(t*36+i),.42*(1+.5*q))});halo.scale.setScalar(1.4+3.6*easeOut(q));halo.material.opacity=.9*(1-q)});
     if(me){kitFlash('#ffd9a0',.34,300);hs(.11);popNum(u.x,4.8,u.z,'meltdown!','say','#ffcf6b')}}
-  for(const e of koPrey(u,u.x,u.z,KN.blast))koHit(u,e,D.ult,{ult:true,kb:9,stun:.7});
+  for(const e of koPrey(u,u.x,u.z,KN.blast))koHit(u,e,D.ult,{ult:true,kb:9,stun:.5});
   kilnPool(u,u.x,u.z,3.2,6)
 }
 /* his face over the furnace, then from below as he opens up and grows */

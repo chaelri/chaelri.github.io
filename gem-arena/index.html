@@ -252,7 +252,7 @@ body.look #snd,body.look #title,body.look #tlwFab,body.look #tlwPanel,body.look 
 #meB svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#meB .bag{display:flex;flex-wrap:wrap;gap:8px}
 #meB .bag button,#meB .bag span{border:0;border-radius:999px;background:var(--inner);color:var(--text);font:500 15px Fredoka,sans-serif;padding:8px 16px;display:inline-flex;gap:8px;align-items:center}#meB .bag button{cursor:pointer}#meB .bag button.sel{background:var(--text);color:var(--on)}
 #meB .hint{color:var(--mute);font-size:15px;margin:8px 0 0}
-#cls{padding:0;place-items:stretch;background:linear-gradient(180deg,rgba(30,20,12,.42),rgba(30,20,12,0) 26%,rgba(30,20,12,0) 58%,rgba(30,20,12,.62))}#cls h2,#cls .cl,#cls .back{animation:clIn .5s .45s both cubic-bezier(.2,.8,.2,1)}#cls .cl[data-c=bow]{animation-delay:.6s}@keyframes clIn{from{opacity:0;translate:0 16px}}
+#cls{padding:0;place-items:stretch;background:linear-gradient(180deg,rgba(30,20,12,.42),rgba(30,20,12,0) 26%,rgba(30,20,12,0) 58%,rgba(30,20,12,.62))}#cls h2,#cls .cl,#cls .back{animation:clIn .5s .45s both cubic-bezier(.2,.8,.2,1)}@keyframes clIn{from{opacity:0;translate:0 16px}}
 body.intro #stats{animation:hudIn .6s .5s both cubic-bezier(.2,.8,.2,1);--dy:-24px}body.intro #hud{animation:hudIn .6s .75s both cubic-bezier(.2,.8,.2,1);--dy:32px}body.intro #stB{animation:hudIn .45s .95s both;--dy:-16px}body.intro #pz{animation:hudIn .45s 1.05s both;--dy:-16px}body.intro #snd{animation:hudIn .45s 1.15s both;--dy:-16px}
 @keyframes hudIn{from{opacity:0;translate:0 var(--dy)}}
 /* game over: floating like the title, no card */
@@ -410,7 +410,7 @@ body.barG .rb.nova.full{animation:gemPulse 1s ease-in-out infinite alternate}
   #hud{top:76px;padding:8px;gap:8px}
   #roll{position:fixed;right:20px;bottom:calc(28px + var(--sa-b));top:auto;width:84px;height:84px}
   #nova{position:fixed;right:116px;bottom:calc(28px + var(--sa-b));width:64px;height:64px}
-  #acts{position:fixed;right:20px;bottom:calc(124px + var(--sa-b));flex-direction:row-reverse;gap:12px}
+  #acts{position:fixed;right:20px;bottom:calc(124px + var(--sa-b));flex-direction:row;justify-content:flex-end;gap:12px}
   #acts .rb{width:56px;height:56px}#acts{flex-wrap:wrap-reverse;max-width:192px;gap:12px 12px}
   #skills{top:auto;bottom:calc(196px + var(--sa-b));left:24px;transform:none;width:auto;justify-content:flex-start}
   #combo{top:30%}
@@ -557,12 +557,11 @@ body.skr :is(#kflash,#kvig,#kitvig,#rkvig,#vyvig){display:none!important}
 #skX{position:absolute;left:var(--l);top:var(--t);height:40px;padding:0 24px;border-radius:999px;font-weight:600;font-size:15px;line-height:1}
 #skInfo{position:absolute;left:var(--l);bottom:var(--b);width:min(400px,42cqw);display:flex;flex-direction:column;align-items:flex-start;gap:8px;text-shadow:0 2px 12px rgba(20,12,30,.9)}#skInfo p{margin:0;text-wrap:pretty}
 #skKind{font-weight:600;line-height:1;color:#f5c76b}#skN{margin:0;font:italic 400 61px/1 'Gem Title',serif;letter-spacing:-.02em;white-space:nowrap}
-#skR #skUse{display:flex;align-items:center;gap:8px;height:44px;margin-top:8px;padding:0 24px;border-radius:999px;background:#B3123A;font-weight:700;font-size:15px;line-height:1;text-shadow:none}#skR #skUse:disabled{background:var(--glass);color:#f5c76b;cursor:default}#skUse svg{width:20px;height:20px;margin-left:-4px}
+#skAct{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}#skR #skUse,#skR #skUseAlt{display:flex;align-items:center;gap:8px;height:44px;padding:0 20px;border-radius:999px;background:#B3123A;font-weight:700;font-size:15px;line-height:1;text-shadow:none}#skR #skUseAlt{background:rgba(255,248,236,.16)}#skR #skUse:disabled,#skR #skUseAlt:disabled{background:var(--glass);color:#f5c76b;cursor:default}#skAct svg{width:20px;height:20px;margin-left:-4px}
 #skL{position:absolute;right:var(--r);top:var(--t);bottom:var(--b);width:248px;display:flex;flex-direction:column;justify-content:center;gap:8px;overflow-y:auto;scrollbar-width:none;touch-action:pan-y}
 #skL button{flex:none;display:flex;align-items:center;gap:16px;height:56px;padding:0 16px;border-radius:21px;corner-shape:squircle;text-align:left;transition:background .12s}#skL button:not(.on):hover{background:rgba(28,19,36,.92)}
 #skL .ic{flex:none;width:28px;height:28px}#skL span{min-width:0;display:flex;flex-direction:column;gap:4px}#skL b{font:600 15px/1 Fredoka,sans-serif;white-space:nowrap}#skL small{font:500 12px/1 Fredoka,sans-serif;color:#f5c76b;white-space:nowrap}
 #skR #skL button.on{background:#f5c76b;color:#1C1315}#skL .on small{color:#1C1315}
-#maVar button{position:relative}#maVar button>.see{position:absolute;right:12px;top:12px;width:20px;height:20px}
 @container stage (max-height:540px){#skN{font-size:38px}#skInfo{gap:8px;width:min(344px,40cqw)}#skL button{height:52px}#skL{width:232px}}
 @container stage (orientation:portrait){#skR{--l:calc(var(--sa-l,0px) + 16px);--r:calc(var(--sa-r,0px) + 16px);--b:calc(var(--sa-b,0px) + 16px);background:linear-gradient(0deg,rgba(20,12,30,.86) 30%,rgba(20,12,30,0) 62%)}#skN{font-size:38px}
   #skL{left:var(--l);width:auto;top:auto;display:grid;grid-template-columns:1fr 1fr;overflow:visible}#skL button{height:56px;padding:0 8px 0 12px;gap:8px}#skL .ic{width:24px;height:24px}
@@ -579,13 +578,28 @@ body.skr :is(#kflash,#kvig,#kitvig,#rkvig,#vyvig){display:none!important}
 #clTitles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;min-height:0;overflow-y:auto;touch-action:pan-y;scrollbar-width:none}
 #clTitles>*{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:56px;padding:8px;box-sizing:border-box;border-radius:21px;corner-shape:squircle;background:var(--glass);color:#FFF8EC;text-align:center}#clTitles b{font:600 15px/1.1 Fredoka,sans-serif}#clTitles span{font:500 12px/1.1 Fredoka,sans-serif}
 #clTitles>div{color:#cdbfc0}#clTitles button:hover{background:rgba(28,19,36,.92)}#clTitles button.on{background:#f5c76b;color:#1C1315}
-#maVar{display:grid;grid-template-columns:1fr 1fr;gap:8px}#maVar button{display:flex;align-items:flex-start;gap:8px;padding:16px;border-radius:21px;corner-shape:squircle;background:var(--glass);color:#FFF8EC;text-align:left;transition:background .12s}
-#maVar button:not(:disabled,.on):hover{background:rgba(28,19,36,.92)}#maVar button.on{background:#f5c76b;color:#1C1315}#maVar button:disabled{cursor:default}
-#maVar button>svg{flex:none;width:32px;height:32px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#maVar button>span{display:flex;flex-direction:column;gap:4px;font:500 12px/1.35 Fredoka,sans-serif}#maVar b{font:600 15px/1.1 Fredoka,sans-serif}#maVar span>span{text-wrap:pretty}#maVar em{font-style:normal;font-weight:600}
-#maVar strong{display:flex;align-items:center;gap:4px;font:600 12px/1 Fredoka,sans-serif;color:#f5c76b}#maVar strong svg{width:14px;height:14px}
-#maTrack{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}#maTrack>*{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 4px;border-radius:21px;corner-shape:squircle;background:var(--glass);color:#FFF8EC;text-align:center}
-#maTrack b{font:600 12px/1.1 Fredoka,sans-serif;white-space:nowrap}#maTrack>*>span:last-child{font:500 12px/1 Fredoka,sans-serif}#maTrack .maI{display:grid;place-items:center;height:48px}#maTrack .maI svg:not(.gem){width:28px;height:28px}#lobby #maTrack .maI i.wg{width:28px;height:28px}
-#maTrack .got{color:#f5c76b}#maTrack button:hover:not(.on){background:rgba(28,19,36,.92)}#maTrack .on{background:#f5c76b;color:#1C1315}
+#lbMas{justify-content:flex-start;gap:8px}
+#maScroll{flex:1;min-height:0;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;scrollbar-width:none;display:flex;flex-direction:column;gap:8px;padding-bottom:8px}
+#maVar button{width:100%;display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:21px;corner-shape:squircle;background:var(--glass);color:#FFF8EC;text-align:left;transition:background .12s}
+#maVar button:not(.on):hover{background:rgba(28,19,36,.92)}#maVar button.on{background:#f5c76b;color:#1C1315}
+#maVar .maSk{flex:none;width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#maVar .maBody{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;font:500 12px/1.35 Fredoka,sans-serif}#maVar b{font:600 15px/1.1 Fredoka,sans-serif}#maVar .maBody>span{text-wrap:pretty}#maVar em{font-style:normal;font-weight:600}
+#maVar strong{display:flex;align-items:center;gap:4px;font:600 12px/1 Fredoka,sans-serif;color:#f5c76b}#maVar strong svg{width:14px;height:14px}#maVar .see{flex:none;width:20px;height:20px}
+#maSlot .seg{width:100%}#maSlot .seg button:disabled{opacity:.42;cursor:default}
+#maLoad{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#maLoad button{display:flex;align-items:center;gap:8px;min-height:48px;padding:8px 12px;border-radius:21px;corner-shape:squircle;background:var(--glass);color:#FFF8EC;text-align:left;transition:background .12s}
+#maLoad button:not(.on):hover{background:rgba(28,19,36,.92)}#maLoad button.on{background:#f5c76b;color:#1C1315}
+#maLoad kbd{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:8px;background:rgba(255,248,236,.16);font:700 12px/1 Fredoka,sans-serif}#maLoad button.on kbd{background:rgba(28,19,21,.16)}
+#maLoad svg:not(.see){flex:none;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#maLoad span{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}#maLoad small{font:500 12px/1 Fredoka,sans-serif;opacity:.85}#maLoad b{font:600 15px/1.1 Fredoka,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#maLoad .see{flex:none;width:16px;height:16px;opacity:.75}
+.maLv{flex:none;min-width:36px;font:700 12px/1 Fredoka,sans-serif;color:#f5c76b;font-variant-numeric:tabular-nums;text-transform:uppercase}.on .maLv{color:#1C1315}.lk .maLv{color:#cdbfc0}
+#maTrack{display:flex;flex-direction:column;gap:8px}
+#maTrack>*{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 16px;box-sizing:border-box;border-radius:21px;corner-shape:squircle;background:var(--glass);color:#FFF8EC;text-align:left;transition:background .12s}
+#maTrack .sg{flex:none;width:36px;height:36px}#maTrack .maI{flex:none;display:grid;place-items:center;width:36px;height:36px}#maTrack .maI svg:not(.gem){width:24px;height:24px}#lobby #maTrack .maI i.wg{width:24px;height:24px}
+#maTrack .maBody{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}#maTrack b{font:600 15px/1.1 Fredoka,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#maTrack small{font:500 12px/1.1 Fredoka,sans-serif;color:#d6ccd8}
+#maTrack .maSt{flex:none;display:inline-flex;align-items:center;gap:4px;font:600 12px/1 Fredoka,sans-serif;white-space:nowrap}#maTrack .maSt svg{width:14px;height:14px}
+#maTrack .got .maSt{color:#f5c76b}#maTrack .lk{color:#cdbfc0}#maTrack button:hover:not(.on){background:rgba(28,19,36,.92)}#maTrack .on{background:#f5c76b;color:#1C1315}#maTrack .on small{color:#34271d}
 /* after a match */
 .clR{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:8px}.clR .clC{display:grid;grid-template-columns:auto auto;align-items:center;justify-content:space-between;gap:4px 16px;min-width:200px;box-sizing:border-box;padding:8px 24px;border-radius:21px;corner-shape:squircle;background:rgba(28,19,36,.72);color:#FFF8EC;font:500 15px/1.1 Fredoka,sans-serif;text-align:left}
 .clR .clC b{font:700 24px/1 Fredoka,sans-serif;color:#f5c76b;text-align:right;font-variant-numeric:tabular-nums}.clR em{font:600 12px/1 Fredoka,sans-serif;grid-column:2;text-align:right}.clR .clC:first-child em:only-of-type{grid-column:1/-1;text-align:left}.clR .clB{min-width:104px}
@@ -598,13 +612,13 @@ body.skr :is(#kflash,#kvig,#kitvig,#rkvig,#vyvig){display:none!important}
 @media (pointer:coarse){#lobby{--h:44px}#lbMates .lbB{height:44px}}
 @container stage (max-height:540px){
   #lobby{--t:calc(var(--sa-t,0px) + 12px);--b:calc(var(--sa-b,0px) + 16px)}#lbWho{font-size:48px}#lbGo,#lbQ{width:272px}#lobby #lbPlay{height:64px}
-  #lbStore,.lbPan{gap:8px;top:calc(var(--t) + 48px)}#clTrack{grid-template-columns:repeat(6,minmax(0,1fr))}#clTrack>div{padding:8px 4px}#clHome{gap:8px}#maTrack>*{padding:8px 4px;gap:4px}#maTrack .maI{height:38px}#maVar button{padding:8px 16px}.clTop{padding:8px 24px}.clTop>p{font-size:12px}.clTop>p b{font-size:24px}#stGrid button{gap:4px;padding:8px 4px}.sg{width:38px;height:38px}#lbSheet .brC{gap:8px;padding:16px 24px}
+  #lbStore,.lbPan{gap:8px;top:calc(var(--t) + 48px)}#clTrack{grid-template-columns:repeat(6,minmax(0,1fr))}#clTrack>div{padding:8px 4px}#clHome{gap:8px}#maTrack>*{padding:8px 12px;min-height:48px}#maVar button{padding:8px 12px}.clTop{padding:8px 24px}.clTop>p{font-size:12px}.clTop>p b{font-size:24px}#stGrid button{gap:4px;padding:8px 4px}.sg{width:38px;height:38px}#lbSheet .brC{gap:8px;padding:16px 24px}
 }
 @container stage (min-width:900px) and (min-height:700px){#maVar button>span{font-size:15px}.lbPan .clRule{font-size:15px}#maVar strong{font-size:15px}}
 @container stage (orientation:portrait),(max-width:600px){
   #lobby{--l:calc(var(--sa-l,0px) + 16px);--r:calc(var(--sa-r,0px) + 16px)}#lbShop span{display:none}#lbShop{width:var(--h);padding:0}#lobby #lbMe{top:calc(var(--t) + 56px)}
   #lbGo,#lbQ{left:var(--l);width:auto}#lbHero{bottom:calc(var(--b) + 192px)}
-  #lbStore,.lbPan{left:var(--l);width:auto;justify-content:flex-end}#maVar{grid-template-columns:1fr}.lbPan{gap:8px}#maVar button{padding:8px 16px}#maTrack>*{padding:8px 4px;gap:4px}#maTrack .maI,#maTrack .sg{height:38px}#maTrack .sg{width:38px}.clTop{padding:8px 24px}#lbTop #wal{padding:0 12px 0 8px}
+  #lbStore,.lbPan{left:var(--l);width:auto;justify-content:flex-end}#lbMas{top:calc(var(--t) + 184px);justify-content:flex-start}#maLoad{grid-template-columns:1fr 1fr}.lbPan{gap:8px}#maVar button{padding:8px 12px}#maTrack>*{padding:8px 12px;min-height:48px}.clTop{padding:8px 24px}#lbTop #wal{padding:0 12px 0 8px}
 }
 </style>
 <style>
@@ -1262,21 +1276,21 @@ Object.assign(window,{THREE,GEM_LIGHT,buildGemChibi,tickGems,gemGeo,gemMat,gemIn
 </script>
 <script defer src="./js/core.js?v=21"></script>
 <script defer src="./js/net.js?v=10"></script>
-<script defer src="./js/variants.js?v=1"></script>
+<script defer src="./js/variants.js?v=2"></script>
 <script defer src="./js/world.js?v=16"></script>
 <script defer src="./js/herolooks.js?v=3"></script>
-<script defer src="./js/heroes2.js?v=5"></script>
-<script defer src="./js/koa.js?v=2"></script>
-<script defer src="./js/kiln.js?v=3"></script>
-<script defer src="./js/vex-lumi.js?v=4"></script>
-<script defer src="./js/koa-iris-look.js?v=4"></script>
+<script defer src="./js/heroes2.js?v=6"></script>
+<script defer src="./js/koa.js?v=3"></script>
+<script defer src="./js/kiln.js?v=4"></script>
+<script defer src="./js/vex-lumi.js?v=5"></script>
+<script defer src="./js/koa-iris-look.js?v=5"></script>
 <script defer src="./js/warden.js?v=5"></script>
-<script defer src="./js/hero.js?v=18"></script>
+<script defer src="./js/hero.js?v=19"></script>
 <script defer src="./js/enemies.js?v=23"></script>
 <script defer src="./js/forest-foes.js?v=2"></script>
 <script defer src="./js/map-foes.js?v=1"></script>
 <script defer src="./js/combat.js?v=40"></script>
-<script defer src="./js/moves.js?v=8"></script>
+<script defer src="./js/moves.js?v=9"></script>
 <script defer src="./js/skills.js?v=24"></script>
 <script defer src="./js/game.js?v=31"></script>
 <script defer src="./js/stadium.js?v=5"></script>
@@ -1297,7 +1311,7 @@ body.cut #dlg .dlA{display:none}
 body.nolv #lvB,body.nolv #lvT,body.nolv #xpT,body.nolv #xpBar{display:none!important} /* story: no level-ups, so no level or xp readouts */
 @media(max-width:600px){body.cut #dlg .dlC{padding:24px 32px;border-radius:38px}body.cut #dlN{font-size:24px}body.cut #dlT{font-size:16px}}</style>
 
-<script defer src="./js/update.js?v=59"></script>
+<script defer src="./js/update.js?v=60"></script>
 <script defer src="./js/royale-light.js?v=3"></script>
 <script defer src="./js/camera.js?v=24"></script>
 <script defer src="./js/xray.js?v=3"></script>
@@ -1307,15 +1321,15 @@ body.nolv #lvB,body.nolv #lvT,body.nolv #xpT,body.nolv #xpBar{display:none!impor
 <script defer src="./js/victory.js?v=14"></script>
 <script defer src="./js/bosslab.js?v=1"></script>
 <script defer src="./js/title.js?v=6"></script>
-<script defer src="./js/sol.js?v=11"></script>
-<script defer src="./js/veya.js?v=7"></script>
-<script defer src="./js/rook.js?v=7"></script>
-<script defer src="./js/kits.js?v=3"></script>
-<script defer src="./js/bram.js?v=2"></script>
-<script defer src="./js/sable.js?v=2"></script>
-<script defer src="./js/koa-iris.js?v=6"></script>
+<script defer src="./js/sol.js?v=12"></script>
+<script defer src="./js/veya.js?v=8"></script>
+<script defer src="./js/rook.js?v=8"></script>
+<script defer src="./js/kits.js?v=4"></script>
+<script defer src="./js/bram.js?v=3"></script>
+<script defer src="./js/sable.js?v=3"></script>
+<script defer src="./js/koa-iris.js?v=7"></script>
 <script defer src="./js/main.js?v=23"></script>
-<script defer src="./js/wren.js?v=13"></script>
+<script defer src="./js/wren.js?v=14"></script>
 <script defer src="./js/team.js?v=30"></script>
 <script defer src="./js/royale-map.js?v=14"></script>
 <script defer src="./js/royale-build.js?v=10"></script>
@@ -1329,7 +1343,7 @@ body.nolv #lvB,body.nolv #lvT,body.nolv #xpT,body.nolv #xpBar{display:none!impor
 <script defer src="./js/royale-fuse.js?v=3"></script>
 <script defer src="./js/royale-bots.js?v=38"></script>
 <script defer src="./js/royale-kits.js?v=15"></script>
-<script defer src="./js/royale-kits2.js?v=4"></script>
+<script defer src="./js/royale-kits2.js?v=5"></script>
 <script defer src="./js/royale-koa-iris.js?v=5"></script>
 <script defer src="./js/royale-loot.js?v=7"></script>
 <script defer src="./js/royale-duel.js?v=6"></script>
@@ -1337,15 +1351,15 @@ body.nolv #lvB,body.nolv #lvT,body.nolv #xpT,body.nolv #xpBar{display:none!impor
 <script defer src="./js/royale-anim.js?v=13"></script>
 <script defer src="./js/royale-power.js?v=7"></script>
 <script defer src="./js/royale-icons.js?v=1"></script>
-<script defer src="./js/royale.js?v=57"></script>
+<script defer src="./js/royale.js?v=58"></script>
 <script defer src="./js/royale-intro.js?v=3"></script>
 <script defer src="./js/duo.js?v=15"></script>
 <script defer src="./js/squad.js?v=4"></script>
 <script defer src="./js/practice.js?v=5"></script>
 <script defer src="./js/lobby.js?v=3"></script>
-<script defer src="./js/climb.js?v=3"></script>
-<script defer src="./js/poses.js?v=1"></script>
-<script defer src="./js/skillroom.js?v=1"></script>
+<script defer src="./js/climb.js?v=4"></script>
+<script defer src="./js/poses.js?v=2"></script>
+<script defer src="./js/skillroom.js?v=2"></script>
 <script defer src="./js/royale-warm.js?v=2"></script>
 <script defer src="./js/cards.js?v=1"></script>
 <script defer src="./js/app.js?v=20"></script>
