@@ -80,7 +80,7 @@ const wave=(m,who)=>{cap(who,'');wv=m;B.classList.add('wave');show()};
 // overheard checks stay tucked away unless hovered
 let peek=false;const fold=f=>{peek=!f;B.classList.toggle('on',!f||B.classList.contains('typing'));rects()};
 const show=()=>{B.classList.toggle('on',!!wv||peek||!!$('txt').textContent||B.classList.contains('typing'));setTimeout(rects,0);setTimeout(rects,220)};
-const typing=on=>{B.classList.toggle('typing',on);if(on)T.focus();else{T.value='';T.style.height='40px';T.blur()}show()};
+const typing=on=>{B.classList.toggle('typing',on);show();if(on){T.focus();T.select();requestAnimationFrame(()=>{T.focus();T.select()})}else{T.value='';T.style.height='40px';T.blur()}};
 const look=(x,y)=>{s.tx=x;s.ty=y},mic=v=>s.mic=v,brain=n=>$('brain').textContent=n;
 T.oninput=()=>{T.style.height='40px';T.style.height=Math.min(130,T.scrollHeight)+'px'};
 T.onkeydown=e=>{if(e.key=='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();const v=T.value.trim();if(v){T.value='';T.oninput();post({t:'send',text:v})}}else if(e.key=='Escape'){e.preventDefault();post({t:'close'})}};

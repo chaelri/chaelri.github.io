@@ -144,7 +144,13 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     func openType(hover: Bool) {
         typing = true; byHover = hover; awayAt = nil; ear.cancel()
         if state == "rest" || state == "listen" { show(busy ? "think" : "idle"); if !busy { caption("", "") } }
-        js("brain('\(brain.name)')"); panel.typing = true; panel.ignoresMouseEvents = false; panel.makeKey(); panel.makeFirstResponder(web); js("typing(true)")
+        js("brain('\(brain.name)')"); panel.typing = true; panel.ignoresMouseEvents = false
+        if !hover { NSApp.activate(ignoringOtherApps: true) }
+        panel.makeKeyAndOrderFront(nil); panel.makeFirstResponder(web); js("typing(true)")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+            guard let self, self.typing else { return }
+            self.panel.makeKey(); self.panel.makeFirstResponder(self.web); self.js("T.focus();T.select()")
+        }
     }
     func closeType() {
         typing = false; byHover = false; js("typing(false)"); panel.typing = false
