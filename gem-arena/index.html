@@ -425,7 +425,7 @@ body.barG .rb.nova.full{animation:gemPulse 1s ease-in-out infinite alternate}
   #weap{padding:2px}#weap .ib{width:34px;height:34px}#weap svg{width:16px;height:16px}
   #stats{padding:2px 4px;left:12px;transform:none;max-width:calc(100% - 172px)}#stats div{min-width:52px;padding:0 6px}#pz{right:60px}#stB{right:108px;top:8px}#snd{right:12px}#stats small{font-size:12px;line-height:14px}
   body.hudB #stats div{min-width:60px;padding:0 6px}body.hudB #stats b{font-size:28px}body.hudB #hud{top:72px}
-  #cards kbd{display:none} /* no keyboard on phones */
+  #cards kbd,#maLoad kbd{display:none} /* no keyboard on phones */
   body.barG .rb{margin-bottom:0} /* gem buttons sit on the page on phones (no kbd label under them) */
   #tlwFab{right:auto;left:24px;bottom:186px}
 }
@@ -579,7 +579,8 @@ body.skr :is(#kflash,#kvig,#kitvig,#rkvig,#vyvig){display:none!important}
 #clTitles>*{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:56px;padding:8px;box-sizing:border-box;border-radius:21px;corner-shape:squircle;background:var(--glass);color:#FFF8EC;text-align:center}#clTitles b{font:600 15px/1.1 Fredoka,sans-serif}#clTitles span{font:500 12px/1.1 Fredoka,sans-serif}
 #clTitles>div{color:#cdbfc0}#clTitles button:hover{background:rgba(28,19,36,.92)}#clTitles button.on{background:#f5c76b;color:#1C1315}
 #lbMas{justify-content:flex-start;gap:8px;width:min(408px,44cqw)}
-#maScroll{flex:1;min-height:0;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;scrollbar-width:none;display:flex;flex-direction:column;gap:8px;padding-bottom:8px}
+#maScroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;scrollbar-width:none;display:flex;flex-direction:column;gap:8px;padding-bottom:8px}
+#maScroll button,#clTitles button,#skL button{touch-action:pan-y}
 #maVar button{width:100%;display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:21px;corner-shape:squircle;background:var(--glass);color:#FFF8EC;text-align:left;transition:background .12s}
 #maVar button:not(.on):hover{background:rgba(28,19,36,.92)}#maVar button.on{background:#f5c76b;color:#1C1315}
 #maVar .maSk{flex:none;width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -1359,7 +1360,7 @@ body.nolv #lvB,body.nolv #lvT,body.nolv #xpT,body.nolv #xpBar{display:none!impor
 <script defer src="./js/squad.js?v=4"></script>
 <script defer src="./js/practice.js?v=5"></script>
 <script defer src="./js/lobby.js?v=3"></script>
-<script defer src="./js/climb.js?v=5"></script>
+<script defer src="./js/climb.js?v=6"></script>
 <script defer src="./js/poses.js?v=2"></script>
 <script defer src="./js/skillroom.js?v=2"></script>
 <script defer src="./js/royale-warm.js?v=2"></script>
