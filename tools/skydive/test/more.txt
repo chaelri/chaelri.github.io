@@ -1,0 +1,12 @@
+--window "Skydive test" front
+fill "Full name" "Charlie 123"
+wait "Charlie 123"
+rightclick "Right me"
+wait "Right ok"
+dblclick "Double me"
+wait "Double ok"
+drag "Drag card" "Drop zone"
+wait "Drop ok"
+scroll down 300 --at "Pane top"
+wait "Pane scrolled"
+key cmd+0

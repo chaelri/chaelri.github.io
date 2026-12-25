@@ -9,4 +9,8 @@
 <button onclick="log.textContent='Delivered: '+box.textContent+' / '+att.textContent">Send it</button><p id="log"></p>
 <button>Twin</button> <button>Twin</button>
 <div id="cov"><button onclick="log.textContent='BAD CLICK'">Hidden one</button><div aria-label="Cover" role="img"></div></div>
+<p><label>Name <input aria-label="Full name" value="old text"></label>
+<button oncontextmenu="log2.textContent='Right ok';return false">Right me</button> <button ondblclick="log2.textContent='Double ok'">Double me</button> <span id="log2"></span></p>
+<div style="display:flex;gap:300px"><div draggable="true" role="button" aria-label="Drag card" style="padding:16px;background:#cdf" ondragstart="event.dataTransfer.setData('text','x')">Card</div><div role="button" aria-label="Drop zone" style="padding:16px;background:#dfd" ondragover="event.preventDefault()" ondrop="event.preventDefault();log2.textContent='Drop ok'">Here</div></div>
+<div id="pane" style="height:80px;overflow:auto;border:1px solid;margin-top:12px" onscroll="log2.textContent='Pane '+(this.scrollTop>50?'scrolled':'')"><button>Pane top</button><div style="height:900px"></div></div>
 <div style="height:1800px"></div><button onclick="this.textContent='Low clicked'">Way down</button>

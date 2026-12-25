@@ -13,6 +13,12 @@ i=0; while [ $i -lt "${1:-3}" ]; do i=$((i+1))
  out=$(./skydive run < test/flow.txt 2>&1) || { bad=1; echo "$out" | tail -3; echo "FAIL run $i"; sky key esc >/dev/null; sky key esc >/dev/null; break; }
  echo "run $i: $(echo "$out" | tail -1)"
 done
+osascript -e 'tell application "Google Chrome" to reload active tab of (first window whose title contains "Skydive test")'; sleep 0.8
+out=$(./skydive run < test/more.txt 2>&1) && echo "new actions: $(echo "$out" | tail -1)" || { bad=1; echo "$out" | head -20; echo "FAIL more.txt"; }
+# a real Esc (not sent by skydive) must stop a run; a killed run must give the control border back
+(sleep 1; osascript -e 'tell application "System Events" to key code 53') & 
+printf -- '--window "Skydive test" hover "Twin" --nth 1\nsleep 4\nclick "Send it"\n' | ./skydive run >/tmp/sky-esc 2>&1; [ $? = 130 ] && echo "esc stops ok" || { bad=1; echo "FAIL esc"; cat /tmp/sky-esc; }
+wait; sleep 0.6; pgrep -f 'skydive overlay' >/dev/null && { bad=1; echo "FAIL overlay stayed after esc"; } || echo "overlay gone after esc ok"
 no(){ want=$1; shift; r=$(sky "$@"); case "$r" in *STOPPED*"$want"*) echo "refused ok: $*";; *) bad=1; echo "FAIL should refuse: $* -> $r";; esac; }
 osascript -e 'tell application "Google Chrome" to reload active tab of (first window whose title contains "Skydive test")'; sleep 0.8
 no "2 matches" click Twin

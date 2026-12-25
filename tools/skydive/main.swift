@@ -72,11 +72,13 @@ func front() throws {
     // windows on another Space are invisible to Accessibility, so activate the app before looking for one
     if !isFront() { AXUIElementSetAttributeValue(ax, "AXFrontmost" as CFString, kCFBooleanTrue); a.activate() }
     guard poll(2, { isFront() ? true : nil }) != nil else { throw Fail(msg: "\(appName) did not come to the front; nothing was sent") }
-    if poll(1, { want() }) == nil, let t = windowTitle?.lowercased(), let bar = el(ax, "AXMenuBar") {
-        // still elsewhere: the app's Window menu lists every window and jumps to its Space
+    if poll(1, { want() }) == nil, let bar = el(ax, "AXMenuBar") {
+        // still elsewhere: the app's Window menu ends with a list of its windows, and picking one jumps to its Space
         for m in els(bar, "AXChildren") where str(m, "AXTitle") == "Window" {
-            let items = els(m, "AXChildren").flatMap { els($0, "AXChildren") }
-            if let i = items.first(where: { str($0, "AXTitle").lowercased().contains(t) }) { AXUIElementPerformAction(i, "AXPress" as CFString) }
+            let names = els(m, "AXChildren").flatMap { els($0, "AXChildren") }, last = names.lastIndex { str($0, "AXTitle").isEmpty } ?? -1
+            let open = names[(last + 1)...]
+            let pick = windowTitle.map { t in names.first { str($0, "AXTitle").lowercased().contains(t.lowercased()) } } ?? open.first
+            if let pick { AXUIElementPerformAction(pick, "AXPress" as CFString) }
         }
     }
     guard let w = poll(3, { want() }) else { _ = try targetWindow(ax); return }
@@ -179,8 +181,26 @@ func one(_ text: String, role: String?, nth: Int?, wait: Double) throws -> Hit {
 }
 
 // MARK: input
-func mouse(_ t: CGEventType, _ p: CGPoint) {
-    CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: p, mouseButton: .left)!.post(tap: .cghidEventTap)
+var held: CGPoint? = nil
+func post(_ e: CGEvent) { e.setIntegerValueField(.eventSourceUserData, value: magic); e.post(tap: .cghidEventTap) }
+func mouse(_ t: CGEventType, _ p: CGPoint, clicks: Int64 = 1) {
+    let right = t == .rightMouseDown || t == .rightMouseUp
+    let e = CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: p, mouseButton: right ? .right : .left)!
+    if t != .mouseMoved { e.setIntegerValueField(.mouseEventClickState, value: clicks) }
+    if t == .leftMouseDown { held = p } else if t == .leftMouseUp { held = nil }
+    post(e)
+}
+// A short eased arc instead of a jump: Charlie can follow it, and pages get real hover events.
+func glide(_ to: CGPoint, drag: Bool = false) {
+    let from = CGEvent(source: nil)?.location ?? to
+    let d = hypot(to.x - from.x, to.y - from.y), secs = min(0.28, 0.12 + d / 6000), n = max(1, Int(secs * 120))
+    let bend = min(60, d * 0.08), nx = d > 0 ? -(to.y - from.y) / d : 0, ny = d > 0 ? (to.x - from.x) / d : 0
+    for i in 1...n {
+        let t = Double(i) / Double(n), e = 1 - pow(1 - t, 3), arc = sin(e * .pi) * bend
+        let p = i == n ? to : CGPoint(x: from.x + (to.x - from.x) * e + nx * arc, y: from.y + (to.y - from.y) * e + ny * arc)
+        if d > 1 || i == n { mouse(drag ? .leftMouseDragged : .mouseMoved, p) }
+        usleep(UInt32(secs / Double(n) * 1_000_000))
+    }
 }
 func related(_ a: AXUIElement, _ b: AXUIElement) -> Bool {
     func up(_ x: AXUIElement, _ y: AXUIElement) -> Bool {
@@ -206,12 +226,45 @@ func guardPoint(_ p: CGPoint, expect: AXUIElement?) throws {
     }
     if ok == nil { throw Fail(msg: "refusing to click \(Int(p.x)),\(Int(p.y)): \(why)") }
 }
-func clickAt(_ p: CGPoint, expect: AXUIElement?, hoverOnly: Bool = false) throws {
+enum Press { case none, left, right, double }
+func press(_ kind: Press, _ p: CGPoint) {
+    switch kind {
+    case .none: break
+    case .left: mouse(.leftMouseDown, p); usleep(20000); mouse(.leftMouseUp, p)
+    case .right: mouse(.rightMouseDown, p); usleep(20000); mouse(.rightMouseUp, p)
+    case .double: for n in 1...2 { mouse(.leftMouseDown, p, clicks: Int64(n)); usleep(20000); mouse(.leftMouseUp, p, clicks: Int64(n)); usleep(40000) }
+    }
+}
+func clickAt(_ p: CGPoint, _ kind: Press) throws {
     try front()
-    try guardPoint(p, expect: expect)
-    mouse(.mouseMoved, p); usleep(20000)
-    if hoverOnly { return }
-    mouse(.leftMouseDown, p); usleep(20000); mouse(.leftMouseUp, p)
+    glide(p)
+    try guardPoint(p, expect: nil)
+    press(kind, p)
+}
+// Moves onto the element and returns the point once it has stopped moving and nothing covers it.
+func reach(_ h: Hit) throws -> CGPoint {
+    var r = try settle(h)
+    for _ in 0..<12 {
+        glide(CGPoint(x: r.midX, y: r.midY))                 // takes at least 120ms, longer than Chrome's position updates lag
+        let n = frame(h.e) ?? r
+        if n == r { break }
+        r = n
+    }
+    let p = CGPoint(x: r.midX, y: r.midY)
+    try guardPoint(p, expect: h.e)
+    return p
+}
+// Lists re-sort while loading: a refused attempt pressed nothing, so look the label up again and retry.
+func reach(_ text: String, role: String?, nth: Int?, wait: Double) throws -> (Hit, CGPoint) {
+    try front()
+    var h = try one(text, role: role, nth: nth, wait: wait)
+    for left in (0..<5).reversed() {
+        do { return (h, try reach(h)) } catch let f as Fail {
+            if left == 0 { throw f }
+            usleep(200000); h = try one(text, role: role, nth: nth, wait: wait)
+        }
+    }
+    throw Fail(msg: "unreachable")
 }
 func settle(_ h: Hit) throws -> CGRect {
     let (_, ax) = try targetApp()
@@ -221,17 +274,17 @@ func settle(_ h: Hit) throws -> CGRect {
     func visible(_ r: CGRect) -> Bool { areas.contains { $0.contains(CGPoint(x: r.midX, y: r.midY)) } }
     var r = frame(h.e) ?? h.rect
     if !visible(r) || r.width <= 1 || r.height <= 1 {
-        AXUIElementPerformAction(h.e, "AXScrollToVisible" as CFString); usleep(250000)
+        AXUIElementPerformAction(h.e, "AXScrollToVisible" as CFString); usleep(300000)
         r = frame(h.e) ?? r
     }
-    var still = 0 // wait out animations; Chrome reports positions in bursts, so one equal sample proves nothing
-    for _ in 0..<40 where still < 3 { usleep(40000); let n = frame(h.e) ?? r; still = n == r ? still + 1 : 0; r = n }
     guard visible(r), r.width > 1, r.height > 1 else { throw Fail(msg: "off screen: \(show(h))") }
     return r
 }
 let codes: [String: CGKeyCode] = ["enter": 36, "return": 36, "tab": 48, "space": 49, "delete": 51, "esc": 53, "left": 123, "right": 124, "down": 125, "up": 126,
     "a": 0, "s": 1, "d": 2, "f": 3, "h": 4, "g": 5, "z": 6, "x": 7, "c": 8, "v": 9, "b": 11, "q": 12, "w": 13, "e": 14, "r": 15, "y": 16, "t": 17,
-    "o": 31, "u": 32, "i": 34, "p": 35, "l": 37, "j": 38, "k": 40, "n": 45, "m": 46]
+    "o": 31, "u": 32, "i": 34, "p": 35, "l": 37, "j": 38, "k": 40, "n": 45, "m": 46,
+    "1": 18, "2": 19, "3": 20, "4": 21, "5": 23, "6": 22, "7": 26, "8": 28, "9": 25, "0": 29, "-": 27, "=": 24, "[": 33, "]": 30, ";": 41, "'": 39, ",": 43, ".": 47, "/": 44, "`": 50,
+    "home": 115, "end": 119, "pageup": 116, "pagedown": 121, "fwddelete": 117]
 func key(_ combo: String) throws {
     try front()
     var parts = combo.lowercased().split(separator: "+").map(String.init)
@@ -243,7 +296,7 @@ func key(_ combo: String) throws {
     }
     for down in [true, false] {
         let e = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: down)!
-        e.flags = fl; e.post(tap: .cghidEventTap); usleep(15000)
+        e.flags = fl; post(e); usleep(15000)
     }
 }
 func focused() throws -> AXUIElement? { let (_, ax) = try targetApp(); return el(ax, "AXFocusedUIElement") }
@@ -258,7 +311,7 @@ func type(_ s: String) throws {
         let u = Array(String(ch).utf16)
         for down in [true, false] {
             let e = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: down)!
-            e.flags = []; e.keyboardSetUnicodeString(stringLength: u.count, unicodeString: u); e.post(tap: .cghidEventTap)
+            e.flags = []; e.keyboardSetUnicodeString(stringLength: u.count, unicodeString: u); post(e)
         }
         usleep(3000)
     }
@@ -266,17 +319,17 @@ func type(_ s: String) throws {
 }
 
 // Wheel events go to whatever is under the pointer, so put it over the target window first.
-func scroll(_ dir: String, _ amount: Double) throws {
+func scroll(_ dir: String, _ amount: Double, over: CGPoint?) throws {
     try front()
     let f = frame(try reachWindow()) ?? .zero
-    let p = CGPoint(x: f.midX, y: f.midY)
+    let p = over ?? CGPoint(x: f.midX, y: f.midY)
+    glide(p)
     try guardPoint(p, expect: nil)
-    mouse(.mouseMoved, p); usleep(20000)
     guard ["up", "down"].contains(dir) else { throw Fail(msg: "scroll up|down [points]") }
     var left = Int32(amount)
     while left > 0 {
         let d = min(left, 120); left -= d
-        CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: dir == "down" ? -d : d, wheel2: 0, wheel3: 0)!.post(tap: .cghidEventTap)
+        post(CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: dir == "down" ? -d : d, wheel2: 0, wheel3: 0)!)
         usleep(12000)
     }
     usleep(250000)
@@ -289,6 +342,37 @@ func open(_ target: String) throws {
     guard p.terminationStatus == 0 else { throw Fail(msg: "could not open \(target)") }
     guard poll(8, { (try? front()) != nil && (try? reachWindow()) != nil ? true : nil }) != nil else { throw Fail(msg: "\(appName) has no window after opening") }
 }
+
+// Any menu bar command by name, e.g. "File > Export as PDF". No pointer needed.
+func menu(_ path: String) throws {
+    try front()
+    let (_, ax) = try targetApp()
+    func norm(_ t: String) -> String { t.lowercased().replacingOccurrences(of: "...", with: "").replacingOccurrences(of: "…", with: "").trimmingCharacters(in: .whitespaces) }
+    guard var at = el(ax, "AXMenuBar") else { throw Fail(msg: "\(appName) has no menu bar") }
+    let steps = path.components(separatedBy: ">").map(norm)
+    for (i, s) in steps.enumerated() {
+        let kids = i == 0 ? els(at, "AXChildren") : els(at, "AXChildren").flatMap { els($0, "AXChildren") }
+        guard let k = kids.first(where: { norm(str($0, "AXTitle")) == s }) else {
+            throw Fail(msg: "no menu item \"\(s)\"; there is: " + kids.map { str($0, "AXTitle") }.filter { !$0.isEmpty }.joined(separator: " | "))
+        }
+        at = k
+    }
+    guard steps.count > 1 else { throw Fail(msg: "use \"Menu > Item\"") }
+    guard (attr(at, "AXEnabled") as? Bool) != false else { throw Fail(msg: "menu item is greyed out: \(path)") }
+    AXUIElementPerformAction(at, "AXPress" as CFString)
+    usleep(150000)
+}
+func tabs() throws -> [AXUIElement] {
+    var out: [AXUIElement] = [], stack = [try reachWindow()]
+    while let e = stack.popLast() {
+        if str(e, "AXRole") == "AXWebArea" { continue }
+        if str(e, "AXSubrole") == "AXTabButton" { if !out.contains(where: { CFEqual($0, e) }) { out.append(e) }; continue }
+        stack.append(contentsOf: els(e, "AXChildren").reversed())
+    }
+    return out
+}
+func tabName(_ e: AXUIElement) -> String { [str(e, "AXTitle"), str(e, "AXDescription")].first { !$0.isEmpty } ?? "" }
+func tabOn(_ e: AXUIElement) -> Bool { (attr(e, "AXValue") as? NSNumber)?.boolValue ?? false }
 
 // MARK: file dialog
 func inWindows(_ match: (AXUIElement, String) -> Bool) throws -> AXUIElement? {
@@ -379,7 +463,7 @@ func shotOnce(_ out: String, grid: Bool) throws {
 
 // MARK: commands
 func run(_ raw: [String]) throws {
-    var a: [String] = [], role: String?, nth: Int?, wait = 3.0, grid = false, text = false, i = 0
+    var a: [String] = [], role: String?, nth: Int?, wait = 3.0, grid = false, text = false, at: String?, i = 0
     func val() throws -> String { i += 1; guard i < raw.count else { throw Fail(msg: "missing value for \(raw[i - 1])") }; return raw[i] }
     while i < raw.count {
         switch raw[i] {
@@ -390,6 +474,7 @@ func run(_ raw: [String]) throws {
         case "--wait": wait = Double(try val()) ?? wait
         case "--grid": grid = true
         case "--text": text = true
+        case "--at": at = try val()
         default: a.append(raw[i])
         }
         i += 1
@@ -402,23 +487,41 @@ func run(_ raw: [String]) throws {
         let h = try search(try arg(1), role: role)
         if h.isEmpty { throw Fail(msg: "not found in \(appName): \"\(a[1])\"") }
         h.prefix(30).enumerated().forEach { print("\($0 + 1). \(show($1))") }
-    case "click", "hover":
-        try front()
-        // lists re-sort while loading: a refused click sent nothing, so look the label up again and retry
-        var h = try one(try arg(1), role: role, nth: nth, wait: wait)
-        for left in (0..<5).reversed() {
-            do {
-                let r = try settle(h)
-                try clickAt(CGPoint(x: r.midX, y: r.midY), expect: h.e, hoverOnly: c == "hover")
-                break
-            } catch let f as Fail {
-                if left == 0 { throw f }
-                usleep(200000)
-                h = try one(try arg(1), role: role, nth: nth, wait: wait)
-            }
-        }
+    case "click", "hover", "rightclick", "dblclick":
+        let (h, p) = try reach(try arg(1), role: role, nth: nth, wait: wait)
+        press(["click": .left, "rightclick": .right, "dblclick": .double][c] ?? .none, p)
         print("\(c) \(show(h))")
-    case "clickxy": try clickAt(CGPoint(x: try num(1), y: try num(2)), expect: nil); print("clicked \(a[1]),\(a[2])")
+    case "clickxy": try clickAt(CGPoint(x: try num(1), y: try num(2)), .left); print("clicked \(a[1]),\(a[2])")
+    case "drag":
+        // drag "thing" "place", or drag "thing" by DX DY
+        let (_, from) = try reach(try arg(1), role: role, nth: nth, wait: wait)
+        let to: CGPoint
+        if try arg(2) == "by" { to = CGPoint(x: from.x + (try num(3)), y: from.y + (try num(4))) }
+        else { let r = try settle(try one(try arg(2), role: nil, nth: nil, wait: wait)); to = CGPoint(x: r.midX, y: r.midY) }
+        try guardPoint(to, expect: nil)
+        mouse(.leftMouseDown, from); usleep(120000)
+        glide(CGPoint(x: from.x + (to.x > from.x ? 6 : -6), y: from.y), drag: true)   // a nudge starts the drag before the long move
+        glide(to, drag: true); usleep(150000)
+        mouse(.leftMouseUp, to); usleep(100000)
+        print("dragged to \(Int(to.x)),\(Int(to.y))")
+    case "fill":
+        let t = try arg(2), (_, p) = try reach(try arg(1), role: role, nth: nth, wait: wait)
+        press(.left, p); usleep(60000)
+        guard let f = poll(1, { () -> AXUIElement? in if let e = try? focused(), editable.contains(str(e, "AXRole")) { return e }; return nil }) else { throw Fail(msg: "\"\(a[1])\" is not a text box; nothing typed") }
+        if !str(f, "AXValue").isEmpty { try key("cmd+a"); try key("delete") }
+        if !t.isEmpty { try type(t) }
+        print("filled and read back")
+    case "menu": try menu(try arg(1)); print("menu \(a[1])")
+    case "tabs": print(try tabs().map { (tabOn($0) ? "* " : "  ") + tabName($0).prefix(80) }.joined(separator: "\n"))
+    case "tab":
+        try front()
+        let q = try arg(1).lowercased(), all = try tabs(), m = all.filter { tabName($0).lowercased().contains(q) }
+        guard let t = m.first(where: tabOn) ?? m.first else { throw Fail(msg: "no tab with \"\(a[1])\"") }
+        if !tabOn(t) { AXUIElementPerformAction(t, "AXPress" as CFString) }
+        guard poll(2, { tabOn(t) ? true : nil }) != nil else { throw Fail(msg: "tab did not switch") }
+        print("tab \(tabName(t))")
+    case "windows": print(els(try targetApp().1, "AXWindows").map { str($0, "AXTitle") }.filter { !$0.isEmpty }.joined(separator: "\n"))
+    case "done": break
     case "wait": print("found \(show(try one(try arg(1), role: role, nth: nth ?? 1, wait: wait)))")
     case "assert":
         // exact label only: a partial match can sit in a sidebar or account menu on every page
@@ -431,7 +534,11 @@ func run(_ raw: [String]) throws {
         guard a.count > 1 else { print(try pageURL()); return }
         guard try poll(wait, { try pageURL().contains(a[1]) ? true : nil }) != nil else { throw Fail(msg: "page is \(try pageURL()), not \"\(a[1])\"") }
         print("url ok \"\(a[1])\"")
-    case "scroll": try scroll(try arg(1), a.count > 2 ? try num(2) : 600); print("scrolled \(a[1])")
+    case "scroll":
+        // --at "label" scrolls the pane that label sits in
+        var over: CGPoint?
+        if let at { let r = try settle(try one(at, role: role, nth: nth ?? 1, wait: wait)); over = CGPoint(x: r.midX, y: r.midY) }
+        try scroll(try arg(1), a.count > 2 ? try num(2) : 600, over: over); print("scrolled \(a[1])")
     case "open": try open(try arg(1)); print("opened \(a[1])")
     case "sleep": usleep(UInt32(min(try num(1), 30) * 1_000_000))
     case "read": print(try readPage(text: text, max: 4000))
@@ -458,11 +565,37 @@ func split(_ line: String) -> [String] {
     if any || !cur.isEmpty { out.append(cur) }
     return out
 }
+// Charlie's own Esc key stops everything at once. Our own Esc carries the mark and passes.
+func watchEsc() {
+    Thread.detachNewThread {
+        let cb: CGEventTapCallBack = { _, _, e, _ in
+            if e.getIntegerValueField(.keyboardEventKeycode) == 53, e.getIntegerValueField(.eventSourceUserData) != magic {
+                if let p = held { mouse(.leftMouseUp, p) }
+                fx("done")
+                FileHandle.standardError.write("STOPPED: Charlie pressed Esc. Do not continue; ask what to do next.\n".data(using: .utf8)!)
+                usleep(50000); _exit(130)
+            }
+            return Unmanaged.passUnretained(e)
+        }
+        guard let tap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .listenOnly, eventsOfInterest: 1 << CGEventType.keyDown.rawValue, callback: cb, userInfo: nil) else { return }
+        CFRunLoopAddSource(CFRunLoopGetCurrent(), CFMachPortCreateRunLoopSource(nil, tap, 0), .commonModes)
+        CGEvent.tapEnable(tap: tap, enable: true)
+        CFRunLoopRun()
+    }
+}
+let looksOnly: Set<String> = ["read", "find", "assert", "url", "wait", "gone", "shot", "tabs", "windows", "sleep"]
+if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "overlay", let p = pid_t(CommandLine.arguments[2]) { runOverlay(owner: p) }
 var step = "", inRun = false
 do {
     guard AXIsProcessTrusted() else { throw Fail(msg: "no Accessibility permission for this terminal") }
     let args = Array(CommandLine.arguments.dropFirst())
-    if args.isEmpty { print("commands: open scroll read assert url find click hover clickxy wait gone type key pickfile front shot sleep run   (see README.md)"); exit(0) }
+    if args.isEmpty { print("commands: open read find assert url wait gone click dblclick rightclick hover clickxy drag fill type key menu scroll tabs tab windows pickfile front shot sleep done run   (see README.md)"); exit(0) }
+    if args[0] == "done" { fx("done"); exit(0) }
+    // looking alone only keeps an existing border alive; acting brings it up
+    var cmdAt = 0
+    while cmdAt < args.count, args[cmdAt].hasPrefix("--") { cmdAt += ["--grid", "--text"].contains(args[cmdAt]) ? 1 : 2 }
+    if cmdAt < args.count, !looksOnly.contains(args[cmdAt]) { fx("act"); watchEsc() } else { fx("think") }
+    defer { fx("think") }
     if args[0] == "run" {
         inRun = true
         setvbuf(stdout, nil, _IOLBF, 0)
@@ -470,7 +603,7 @@ do {
             let line = l.trimmingCharacters(in: .whitespaces)
             if line.isEmpty || line.hasPrefix("#") { continue }
             step = " at step: \(line)"
-            let s = Date(), parts = split(line), quiet = !["read", "find", "url", "shot"].contains { parts.contains($0) }
+            let s = Date(), parts = split(line), quiet = !["read", "find", "url", "shot", "tabs", "windows"].contains { parts.contains($0) }
             // steps that return data print it; the rest only need their time
             let keep = dup(1)
             if quiet { fflush(stdout); let null = open("/dev/null", O_WRONLY); dup2(null, 1); close(null) }
@@ -483,6 +616,8 @@ do {
     } else { try run(args) }
 } catch {
     fflush(stdout)
+    fx("think")
+    if let p = held { mouse(.leftMouseUp, p) }
     var m = "STOPPED\(step)\n\((error as? Fail)?.msg ?? "\(error)")\n"
     // say what is on screen, so the next move needs no screenshot
     if inRun, let page = try? readPage(text: false, max: 1500) { m += "--- on screen now\n\(page)\n" }
