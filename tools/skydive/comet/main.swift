@@ -66,7 +66,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     var useClaude = false, usedAt = Date()
     var brain: Brain { useClaude ? claude : gemini }
     var state = "rest", rects: [CGRect] = [], typing = false, byHover = false, keep = false, waiting: [(q: String, why: Why)] = [], recent: [(who: Bool, q: String, a: String)] = [], quietSince = Date(), folded = false, bare = false, staying = false, expectUntil = Date.distantPast, robot = false
-    var click: DispatchWorkItem?, restarting = false, busySince: Date?, lastMeta = ""
+    var click: DispatchWorkItem?, restarting = false, restartNote: String?, busySince: Date?, lastMeta = ""
     var hideAt: Date?, inCorner: Date?, awayAt: Date?, seenStop = Date(), lastStep = "", tick: Timer?, key: EventHotKeyRef?, ready = false, looked = NSPoint.zero
     var busy: Bool { gemini.busy || claude.busy }
     var paused: Bool { get { prefs.bool(forKey: "paused") } set { prefs.set(newValue, forKey: "paused") } }
@@ -226,10 +226,12 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     }
     func startNew() { gemini.fresh(); claude.fresh(); recent = []; gemini.warm() }
     // The agent lives inside Comet, so a restart waits for its answer; the chat carries on after.
-    func restart() {
+    func restart(_ why: String? = nil) {
+        if let why, !why.isEmpty { restartNote = why }
         guard !busy else { restarting = true; return }
         note("restarting")
         show("say"); caption("", "Be right back.")
+        prefs.set(restartNote ?? "Back from a restart.", forKey: "restartedNote"); prefs.synchronize()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
             self.gemini.stop(); self.claude.stop()
             let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/launchctl"); p.arguments = ["kickstart", "-k", "gui/\(getuid())/com.charlie.comet"]; try? p.run()
@@ -333,7 +335,9 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
         guard let b = m.body as? [String: Any], let t = b["t"] as? String else { return }
         switch t {
-        case "ready": ready = true; js("document.body.classList.toggle('off',\(paused))")
+        case "ready":
+            ready = true; js("document.body.classList.toggle('off',\(paused))")
+            if let note = prefs.string(forKey: "restartedNote") { prefs.removeObject(forKey: "restartedNote"); toast(note, "say", secs: 10) }
         case "rects": rects = (b["r"] as? [[Double]] ?? []).map { CGRect(x: $0[0], y: $0[1], width: $0[2], height: $0[3]) }
         case "glass":
             func n(_ k: String) -> Double { (b[k] as? NSNumber)?.doubleValue ?? 0 }
@@ -376,7 +380,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     }
     func remote(_ d: [String: String]) {
         if let t = d["ask"] { take(t) }
-        if d["restart"] != nil { restart() }
+        if let r = d["restart"] { restart(r == "1" ? nil : r) }
         if d["type"] != nil { openType(hover: false) }
         if let f = d["hear"], let c0 = try? AVAudioFile(forReading: URL(fileURLWithPath: f)), let c = Mic.converter(c0.processingFormat), let b = AVAudioPCMBuffer(pcmFormat: c0.processingFormat, frameCapacity: AVAudioFrameCount(c0.length)) {
             // a recording instead of the mic, at real speed, to test the whole way
@@ -430,7 +434,10 @@ case "hear": hear(Array(args.dropFirst()))
 case "route": for a in args.dropFirst() { print("\(a) -> \(route(a))") }
 case "name": for a in args.dropFirst() { print("\(Name.call(a))".padding(toLength: 62, withPad: " ", startingAt: 0), "|", route(Name.sentence(a)), "|", a) }
 case "voices": for v in App.men { print(v.name, v.language, v.quality.rawValue) }
-case "restart": center.postNotificationName(channel, object: nil, userInfo: ["restart": "1"], deliverImmediately: true); print("Comet restarts itself once you have answered. Do not kill it.")
+case "restart":
+    let why = args.dropFirst().joined(separator: " ")
+    center.postNotificationName(channel, object: nil, userInfo: ["restart": why.isEmpty ? "1" : why], deliverImmediately: true)
+    print("Comet restarts itself once you have answered. Do not kill it.")
 case "off": center.postNotificationName(channel, object: nil, userInfo: ["quit": "1"], deliverImmediately: true)
 case "send": // send ask="..." | type=1 | snap=/tmp/a.png
     var d: [String: String] = [:]
