@@ -17,7 +17,7 @@ function brTint(b,hex,v=.55,dur=.22){if(!b||!b.fc)return;b.fc.value.setHex(hex);
 function brImpact(e,big,ox,oz){
   const a=Math.atan2(e.x-ox,e.z-oz),y=1.2;e.flash.value=1;e.shakeT=.22;if(G.time<(e.fxT||0))return;e.fxT=G.time+.09;
   hs(big?.09:.055);shake=Math.max(shake,big?.3:.15);
-  streakFx(e.x,y,e.z,.75,big?3.2:2.3,{life:.24});if(big)streakFx(e.x,y,e.z,-.75,3.2,{life:.24});ringFx(e.x,e.z,0xffffff,.3,big?2.1:1.35,.24,.85);
+  streakFx(e.x,y,e.z,.75,big?3.2:2.3,{life:.24});if(big)streakFx(e.x,y,e.z,-.75,3.2,{life:.24});if(!G.noRing)ringFx(e.x,e.z,0xffffff,.3,big?2.1:1.35,.24,.85);
   const c=e.cfg.gem;for(let i=0;i<(big?9:5);i++){const s=rnd(3,big?8:6),d=a+rnd(-.8,.8);iceShard(e.x,y+rnd(-.3,.4),e.z,[c[1],c[3]],rnd(.8,big?1.7:1.3),Math.sin(d)*s,rnd(2,5),Math.cos(d)*s,rnd(.4,.65))}}
 
 /* ---- poses ---- */

@@ -40,7 +40,7 @@ const TM=(()=>{const g=new THREE.Group(),mk=(o)=>new THREE.MeshBasicMaterial({co
   const chev=new THREE.Mesh(new THREE.ConeGeometry(.32,.6,4),gemMat('#ff8a9e','#b3123a',1.4));chev.rotation.x=Math.PI;
   g.renderOrder=chev.renderOrder=5;g.traverse(o=>o.renderOrder=5);g.visible=chev.visible=false;scene.add(g);scene.add(chev);return{g,ring,ticks,chev,t:0}})();
 function tgtMark(dt){bossOutlineTick(TM.t);const e=P.lock||(P.tgt&&(enemies.includes(P.tgt)||rocks.includes(P.tgt))?P.tgt:null); // enemies and gem rocksTM.t+=dt;
-  if(!e||!P.alive||G.title||G.starCine){TM.g.visible=TM.chev.visible=false;return}const L=e===P.lock,r=e.T.r*1.3+.4,pu=L?1+.06*Math.sin(TM.t*6):1;
+  if(!e||!P.alive||e.pose||G.title||G.starCine){TM.g.visible=TM.chev.visible=false;return}const L=e===P.lock,r=e.T.r*1.3+.4,pu=L?1+.06*Math.sin(TM.t*6):1;
   TM.g.visible=true;TM.g.position.set(e.x,.22,e.z);TM.g.scale.setScalar(r*pu);TM.ticks.rotation.y=TM.t*(L?1.6:.8);TM.ticks.visible=true;
   TM.ring.material.opacity=L?.95:.85;TM.ring.material.color.setHex(L?0xff3b5c:0xf0506b);
   TM.chev.visible=true;{const s=e.T.boss?1.9:1;TM.chev.position.set(e.x,(e.isRock?2.75*e.sz-2.4*(1-e.rise):e.T.size*1.2+.6)+(e.T.boss?1.2:1.1)+.18*Math.sin(TM.t*5),e.z);TM.chev.scale.setScalar(s);TM.chev.rotation.y=TM.t*2}}
