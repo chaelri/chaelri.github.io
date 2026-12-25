@@ -18,13 +18,14 @@
 //   node drive-helper.mjs auth                            one-time, opens browser
 //   node drive-helper.mjs ls <folderId>                   list a folder
 //   node drive-helper.mjs get <fileId> [outPath]          download a file
-//   node drive-helper.mjs put <localPath> <folderId>      upload a file
+//   node drive-helper.mjs put <localPath> <folderId>      upload a file (resumable)
 //   node drive-helper.mjs mkdir <name> [parentId]         create a folder
+//   node drive-helper.mjs share <fileOrFolderId>          set anyone-with-link reader
 //
 // Folder ID = the chunk after /folders/ in the share URL.
 // ============================================================================
 
-import { readFile, writeFile } from "node:fs/promises";
+import { open, readFile, stat, writeFile } from "node:fs/promises";
 import { createWriteStream } from "node:fs";
 import { createServer } from "node:http";
 import { exec } from "node:child_process";
@@ -195,32 +196,96 @@ async function cmdGet(fileId, outPath) {
 
 async function cmdPut(localPath, folderId) {
   if (!localPath || !folderId) throw new Error("usage: put <localPath> <folderId>");
-  const token = await accessToken();
-  const buf = await readFile(localPath);
+  const info = await stat(localPath);
+  const total = info.size;
   const name = basename(localPath);
-  const boundary = "drvbnd_" + Math.random().toString(36).slice(2);
-  const metadata = { name, parents: [folderId] };
-  const body = Buffer.concat([
-    Buffer.from(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n`),
-    Buffer.from(JSON.stringify(metadata)),
-    Buffer.from(`\r\n--${boundary}\r\nContent-Type: application/octet-stream\r\n\r\n`),
-    buf,
-    Buffer.from(`\r\n--${boundary}--`),
-  ]);
-  const r = await fetch(
-    "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id,name,webViewLink",
+  const token = await accessToken();
+
+  const initResp = await fetch(
+    "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true&fields=id,name,webViewLink",
     {
       method: "POST",
       headers: {
         ...authHeaders(token),
-        "Content-Type": `multipart/related; boundary=${boundary}`,
+        "Content-Type": "application/json; charset=UTF-8",
+        "X-Upload-Content-Length": String(total),
       },
-      body,
+      body: JSON.stringify({ name, parents: [folderId] }),
     }
   );
-  if (!r.ok) throw new Error(`upload failed: ${r.status} ${await r.text()}`);
-  const j = await r.json();
-  console.log(`Uploaded → ${j.webViewLink} (id=${j.id})`);
+  if (!initResp.ok) throw new Error(`upload init failed: ${initResp.status} ${await initResp.text()}`);
+  const sessionUri = initResp.headers.get("location");
+  if (!sessionUri) throw new Error("upload init missing Location header");
+
+  if (total === 0) {
+    const r = await fetch(sessionUri, {
+      method: "PUT",
+      headers: { "Content-Length": "0" },
+      body: Buffer.alloc(0),
+    });
+    if (!r.ok) throw new Error(`upload failed: ${r.status} ${await r.text()}`);
+    const j = await r.json();
+    console.log(`Uploaded → ${j.webViewLink} (id=${j.id})`);
+    return;
+  }
+
+  const CHUNK_SIZE = 16 * 1024 * 1024; // 16 MB (multiple of 256 KB)
+  const fh = await open(localPath, "r");
+  let offset = 0;
+  let result = null;
+  try {
+    const buf = Buffer.allocUnsafe(CHUNK_SIZE);
+    while (offset < total) {
+      const len = Math.min(CHUNK_SIZE, total - offset);
+      const { bytesRead } = await fh.read(buf, 0, len, offset);
+      const chunk = buf.subarray(0, bytesRead);
+      const end = offset + bytesRead - 1;
+      const r = await fetch(sessionUri, {
+        method: "PUT",
+        headers: {
+          "Content-Length": String(bytesRead),
+          "Content-Range": `bytes ${offset}-${end}/${total}`,
+        },
+        body: chunk,
+      });
+      if (r.status === 200 || r.status === 201) {
+        result = await r.json();
+        break;
+      }
+      if (r.status !== 308) {
+        throw new Error(`chunk upload failed at ${offset}: ${r.status} ${await r.text()}`);
+      }
+      offset += bytesRead;
+    }
+  } finally {
+    await fh.close();
+  }
+  console.log(`Uploaded → ${result.webViewLink} (id=${result.id})`);
+}
+
+async function cmdShare(fileId) {
+  if (!fileId) throw new Error("usage: share <fileOrFolderId>");
+  const token = await accessToken();
+  const r = await fetch(
+    `https://www.googleapis.com/drive/v3/files/${fileId}/permissions?supportsAllDrives=true`,
+    {
+      method: "POST",
+      headers: {
+        ...authHeaders(token),
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ role: "reader", type: "anyone" }),
+    }
+  );
+  if (!r.ok) throw new Error(`share failed: ${r.status} ${await r.text()}`);
+  const isFolder = await fetch(
+    `https://www.googleapis.com/drive/v3/files/${fileId}?fields=mimeType&supportsAllDrives=true`,
+    { headers: authHeaders(token) }
+  ).then((res) => (res.ok ? res.json() : {})).catch(() => ({}));
+  const link = isFolder.mimeType === "application/vnd.google-apps.folder"
+    ? `https://drive.google.com/drive/folders/${fileId}?usp=sharing`
+    : `https://drive.google.com/file/d/${fileId}/view?usp=sharing`;
+  console.log(`Shared (anyone reader) → ${link}`);
 }
 
 async function cmdMkdir(name, parentId) {
@@ -254,8 +319,9 @@ try {
   else if (cmd === "get") await cmdGet(rest[0], rest[1]);
   else if (cmd === "put") await cmdPut(rest[0], rest[1]);
   else if (cmd === "mkdir") await cmdMkdir(rest[0], rest[1]);
+  else if (cmd === "share") await cmdShare(rest[0]);
   else {
-    console.log("commands: auth | ls <folderId> | get <fileId> [out] | put <localPath> <folderId> | mkdir <name> [parentId]");
+    console.log("commands: auth | ls <folderId> | get <fileId> [out] | put <localPath> <folderId> | mkdir <name> [parentId] | share <id>");
     process.exit(1);
   }
 } catch (e) {
