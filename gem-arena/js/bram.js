@@ -7,7 +7,7 @@
    F (Ult) : Mountainfall: leaps, comes down with the mountain. Slam, stun, a ring of crystal that slows whoever stays, and a shield for him. */
 const BM_CFG={chargeCD:8.5,wallCD:10,autoCD:.86,range:3.05,len:[.6,.6,.76],at:[.27,.27,.37],
   gritMax:5,gritDur:5.5,gritCut:.04,wall:1.8,wallCut:.6,chargeCut:.5,waveR:4.6,fieldR:5,fieldDur:3.6,leap:7.5,shield:40,speed:.96,
-  dmg:{sweep:11,slam:17,charge:17,wave:14,back:.7,backMax:34,ult:36,field:3.5}};
+  dmg:{sweep:12,slam:18,charge:17,wave:15,back:.7,backMax:34,ult:36,field:3.5}};
 UPS.charge=['ram charge','charge behind the shield; the first hero you hit is thrown back and stunned',1,1,3,1];
 UPS.bulwark=['bulwark','hold the shield for 1.8s, block most damage, then send it back as a shockwave',1,1,3,1];
 ACI.charge='<path d="M3 12C3 7 6.5 4 10 5.2 7.6 6.2 7 8.6 8.6 10.4H14V6.6L21.4 12 14 17.4V13.6H8.6C7 15.4 7.6 17.8 10 18.8 6.5 20 3 17 3 12Z"/>';

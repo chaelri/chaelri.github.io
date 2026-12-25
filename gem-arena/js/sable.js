@@ -6,7 +6,7 @@
    R       : Veil: 3.9 s nobody sees her, and she runs. The first hit out of it is an Ambush.
    F (Ult) : Eclipse: she vanishes, a black moon opens on the ground, seven cuts cross it, then she lands and the moon splits. Walk out of it to live. */
 const SB_CFG={stepCD:7.5,veilCD:11,autoCD:.4,range:2.45,reach:8.5,behind:.4,ambush:2.1,low:.35,lowMul:1.5,daze:.7,flee:.3,veil:3.9,veilSpd:1.25,moonR:5.2,moonReach:7.5,speed:1.05,
-  dmg:{fang:10,step:23,cut:5,burst:32}};
+  dmg:{fang:11,step:25,cut:5,burst:32}};
 UPS.shadowstep=['shadowstep','blink behind your target, cut and daze; a knockout brings it straight back',1,1,3,1];
 UPS.veil=['veil','unseen for 3.9s and faster; your first hit out of it is an ambush',1,1,3,1];
 ACI.shadowstep='<path d="M20.6 3.4 19.4 9.4 12.2 16.6 9.4 13.8 16.6 6.6Z"/><path d="M8.2 12.6 13.4 17.8M10 16 6.4 19.6"/><path d="M3 5.4H10M3 9.4H7.6M3 13.4H5.4"/>';

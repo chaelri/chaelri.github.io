@@ -14,7 +14,7 @@ const VY_CFG={
   range:9,autoCD:.64,
   venomDur:4,venomTick:.65,venomMax:3,venomSlow:.88,
   siphonShare:.01,sporeR:3.2,
-  hold:.75,seedK:.7,crush:1.5, /* how long a bloom roots, how much each venom stack adds to a seed burst, and the bloom crush multiplier (you and rivals alike) */
+  hold:.75,seedK:.5,crush:1.5, /* how long a bloom roots, how much each venom stack adds to a seed burst, and the bloom crush multiplier (you and rivals alike) */
   gardenDur:5.2,
   cineRise:.82,cineTotal:2.05,
 };
@@ -577,7 +577,7 @@ function veyaTick(dt,raw,t){
         vyVenom(e,1,b.ult);
         if(G.time-(e.vyBloomT||-9)>.55){
           e.vyBloomT=G.time;
-          hitEnemy(e,b.ult?7:5,{x:b.x,z:b.z,kb:0,el:'nature',kind:'skill',ult:b.ult,acc:1});
+          hitEnemy(e,b.ult?5.3:4,{x:b.x,z:b.z,kb:0,el:'nature',kind:'skill',ult:b.ult,acc:1});
         }
       }
     }
@@ -596,7 +596,7 @@ function veyaTick(dt,raw,t){
     e.vyPx=e.x;e.vyPz=e.z;
     if(p.tick<=0){
       p.tick+=VY_CFG.venomTick;
-      hitEnemy(e,p.n*2.9,{x:e.x,z:e.z,kb:0,el:'nature',kind:'skill',ult:p.ult&&VY.garden>0,acc:1});
+      hitEnemy(e,p.n*2.1,{x:e.x,z:e.z,kb:0,el:'nature',kind:'skill',ult:p.ult&&VY.garden>0,acc:1});
       sfx('vyTick');
       e.shakeT=Math.max(e.shakeT||0,.11);
       if(e.isBot&&typeof brTint==='function')brTint(e,p.n>=VY_CFG.venomMax?0xff65a6:0x38f29c,.5);

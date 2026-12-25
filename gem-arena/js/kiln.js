@@ -9,7 +9,7 @@
    F (Ult) : Meltdown: the furnace blows and he grows. For 8 s every punch is a slam, he takes a third less, and E and R are ready again.
    The loop: hook them in, slam, throw them into the wall, hook them back through the fire.
    One set of rules for you, the rivals and the other phone (u is P or a rival); js/koa-iris.js runs the clock. */
-const KN={lift:.92,arm:1.1,poolR:2.15,poolDur:4.6,poolTick:.7,cap:24,feed:4,hook:10.5,hookV:36,reelV:27,near:1.75,grab:3.2,lob:4.4,far:7.4,crash:2.8,hoist:.3,fly:.44,big:8,bigCut:.35,blast:5.6};
+const KN={lift:.92,arm:1.1,poolR:2.15,poolDur:4.6,poolTick:.7,cap:18,feed:4,hook:10.5,hookV:36,reelV:27,near:1.75,grab:3.2,lob:4.4,far:7.4,crash:2.8,hoist:.3,fly:.44,big:8,bigCut:.25,blast:5.6};
 const KILN_TIME={piston:[.56,.2],hook:[1.4,.24],toss:[.98,.17],ultkiln:[2.05,1.12]};
 const KILN_UPS=[
   ['kiln','hook','chain hook','throw a chain and reel in the first foe it catches. dragging them through your lava scorches them',8,'M3.4 5.2a2.6 2.6 0 1 1 3.8 3.4L8.4 10l1.7-1.6 1.7 1.8-1.7 1.6 1.6 1.7a5.4 5.4 0 0 1 7.6-1.9l1.9-1 .2 5.6-5-2.4 1.2-.7a3 3 0 0 0-3.8 4.5 3 3 0 0 0 4.4.4l1.7 1.9a5.6 5.6 0 0 1-8.3-7.1L4.9 7.7a2.6 2.6 0 0 1-1.5-2.5Z'],
@@ -18,7 +18,7 @@ const KILN_UPS=[
 const KILN_ULT={name:'Meltdown',title:'meltdown: the furnace blows and you grow for 8 seconds. every punch is a slam, you take a third less damage, and both skills are ready again',
   i:'<path d="M12 2Q13 8 7 12L5 8Q0 19 12 22Q24 20 19 9L16 12Z M12 13L9 18L12 21L15 18Z"/>'};
 const KILN_KIT={basic:'piston',range:3.2,cycle:3,cd:.74,slots:['hook','toss'],aim:{hook:KN.hook,toss:8.5},reach:5.6,vig:'69,20,8',
-  dmg:{piston:9,third:15,pool:3,hook:10,scorch:13,grab:4,crash:19,wall:14,ult:30},color:0xffb438,start:kilnStart,advance:kilnAdvance,shot:kilnShot,take:kilnTake,reset:kilnReset,speed:()=>kilnBig(P)?1.06:1,far:()=>kilnBig(P)?4.7:3.2};
+  dmg:{piston:8,third:13,pool:2.5,hook:8,scorch:10,grab:4,crash:16,wall:11,ult:27},color:0xffb438,start:kilnStart,advance:kilnAdvance,shot:kilnShot,take:kilnTake,reset:kilnReset,speed:()=>kilnBig(P)?1.06:1,far:()=>kilnBig(P)?4.7:3.2};
 /* mixed from the recorded samples the game already ships */
 Object.assign(SND,{
   knSwing:[[['cloth',.7,.7],['impactSoft_medium',.4,.7]]],

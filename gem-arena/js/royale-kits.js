@@ -5,7 +5,7 @@
      Kael  E whirl 1.2 s     R cleave + magma lane        F inferno rush: one target, eight passes, one thrust
      Wren  E piercing shot   R thorn vine, roots 2.4 s    F deadeye: 1.75 s draw, one huge arrow
      Sol   E rally flag 9 s  R vortex: pull, stun, mark   F healing standard */
-const BR_DMG={sword:{basic:[13,13,21],whirl:7.7,rock:20,lane:2,pass:5,stab:28.6},bow:{basic:5,crit:12,snipe:50,snare:26,ult:80},support:{basic:11,pull:41},veya:{basic:5,bloom:3.5,venom:1.8,seed:12,ultBloom:5.5},rook:{basic:5.5,chain:3.5,wire:4,rail:12,cage:4.8}};
+const BR_DMG={sword:{basic:[13,13,21],whirl:7.7,rock:20,lane:2,pass:5,stab:28.6},bow:{basic:5.5,crit:13,snipe:50,snare:26,ult:80},support:{basic:13.5,pull:41},veya:{basic:5,bloom:2.8,venom:1.3,seed:10,ultBloom:4.2},rook:{basic:5.5,chain:3.5,wire:4,rail:12,cage:4.8}};
 const BR_CDS={sword:{b:.6,E:()=>ACD.whirl(1),R:()=>ACD.cleave(1)},bow:{b:.8,E:()=>ACD.snipe(1),R:()=>ACD.snare()},support:{b:.6,E:()=>SOL_RALLY.duration,R:()=>SOL_AEGIS.cd},veya:{b:.68,E:()=>VY_CFG.briarCD,R:()=>VY_CFG.seedCD},rook:{b:.64,E:()=>RK_CFG.tripCD,R:()=>RK_CFG.railCD}};
 /* [seconds, when it lands] */
 const BR_ACT={swing:[.4,.17],whirl:[1.2,0],cleave:[.95,0],shot:[.62,.4],snipe:[.55,.25],snare:[.45,.05],sweep:[.46,.19],pull:[.68,.28],rally:[1.08,.52],spit:[.44,.16],briar:[.48,.22],seed:[.48,.22],zap:[.40,.14],tripwire:[.44,.18],railrush:[.36,.06],ultsword:[99,0],ultbow:[2.5,1.75],ultsupport:[1.65,1.04],ultveya:[1.85,.82],ultrook:[1.75,.76]};

@@ -3,7 +3,7 @@
    Same moves, sizes, timings and damage as js/bram.js and js/sable.js. brAct and brActTick (royale-kits.js) look here first.
    start(b,a,f): the frame it begins.  tick(b,a,dt): every frame.  hit(b,a): when it lands. A net hero (b.net) plays the same thing but its place comes from its own phone. */
 Object.assign(BR_DMG,{bram:BM_CFG.dmg,sable:SB_CFG.dmg});
-Object.assign(BR_CDS,{bram:{b:.9,E:()=>ACD.charge(),R:()=>ACD.bulwark()},sable:{b:.42,E:()=>ACD.shadowstep(),R:()=>ACD.veil()}});
+Object.assign(BR_CDS,{bram:{b:.86,E:()=>ACD.charge(),R:()=>ACD.bulwark()},sable:{b:.42,E:()=>ACD.shadowstep(),R:()=>ACD.veil()}});
 Object.assign(BR_ACT,{maul:[.6,.27],charge:[.66,.16],bulwark:[2.2,1.8],ultbram:[2.2,BM_ULT.slam],fang:[.35,.1],shadowstep:[.56,.24],veil:[.34,.02],ultsable:[2.25,SB_ULT.burst]});
 BRK.fields=[];
 const brFaceOf=f=>f.isMe?P.face:f.face||0,brBehind=(b,f)=>!!(f.isMe||f.isBot)&&angDiff(brFaceOf(f),Math.atan2(b.x-f.x,b.z-f.z))>1.95;

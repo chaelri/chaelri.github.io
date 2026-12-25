@@ -3,18 +3,18 @@
    Every fighter (rivals, and your own hero on auto) runs the same brain: brSense() looks and listens, brPlan() picks a goal and a move.
    Rivals wear the real hero outfits and play the real swing poses; every heavy hit draws its area on the floor first, so it can be dodged. */
 const BR_HERO={
-  sword:{name:'kael',role:'close range',hp:155,see:13,reach:2.6,speed:7.2,keep:1.7,el:'fire',ink:'#A3245C',lit:'#ff8fc0',gem:['#ffd6e7','#f9a8d4','#f472b6','#db2777','#9d174d']},
-  bow:{name:'wren',role:'long range',hp:115,see:16,reach:14,speed:7,keep:9,el:'nature',ink:'#0B6072',lit:'#7fe6f5',gem:['#e6fbff','#a5ecf7','#4fd6ea','#0b8fa8','#075870']},
-  support:{name:'sol',role:'heals and pulls',hp:135,see:14,reach:2.7,speed:7.1,keep:1.9,el:'gem',ink:'#5B3AA8',lit:'#cdbbff',gem:['#ede6ff','#c4b5fd','#a78bfa','#7c5cd6','#4a3386']},
-  veya:{name:'veya',role:'poison and blooms',hp:112,see:15,reach:9,speed:7.05,keep:5.6,el:'nature',ink:'#07764b',lit:'#92fba5',gem:['#dcffe8','#92fba5','#3bd888','#0f9a5c','#064859']},
-  rook:{name:'rook',role:'chain bolts and rails',hp:130,see:14,reach:8.5,speed:7.25,keep:4.8,el:'water',ink:'#9c4308',lit:'#ffdf75',gem:['#fff4cc','#ffd966','#ffbf3c','#d47812','#7c2d08']},
-  bram:{name:'bram',role:'tank',hp:185,see:13,reach:3.0,speed:6.9,keep:1.8,el:'gem',ink:'#27479f',lit:'#9fc0ff',gem:['#e3ebff','#adc2ff','#6f93ff','#3357d6','#182c80']},
-  koa:{name:'koa',role:'fighter',hp:148,see:13,reach:2.7,speed:7.35,keep:1.55,el:'gem',ink:'#1c4a5e',lit:'#a9ecf3',gem:['#f4fdff','#bfe6ee','#6fb4cf','#2f7698','#103a5a']},
+  sword:{name:'kael',role:'close range',hp:168,see:13,reach:2.6,speed:7.2,keep:1.7,el:'fire',ink:'#A3245C',lit:'#ff8fc0',gem:['#ffd6e7','#f9a8d4','#f472b6','#db2777','#9d174d']},
+  bow:{name:'wren',role:'long range',hp:118,see:16,reach:14,speed:7,keep:9,el:'nature',ink:'#0B6072',lit:'#7fe6f5',gem:['#e6fbff','#a5ecf7','#4fd6ea','#0b8fa8','#075870']},
+  support:{name:'sol',role:'heals and pulls',hp:150,see:14,reach:2.7,speed:7.1,keep:1.9,el:'gem',ink:'#5B3AA8',lit:'#cdbbff',gem:['#ede6ff','#c4b5fd','#a78bfa','#7c5cd6','#4a3386']},
+  veya:{name:'veya',role:'poison and blooms',hp:120,see:15,reach:9,speed:7.05,keep:5.6,el:'nature',ink:'#07764b',lit:'#92fba5',gem:['#dcffe8','#92fba5','#3bd888','#0f9a5c','#064859']},
+  rook:{name:'rook',role:'chain bolts and rails',hp:136,see:14,reach:8.5,speed:7.25,keep:4.8,el:'water',ink:'#9c4308',lit:'#ffdf75',gem:['#fff4cc','#ffd966','#ffbf3c','#d47812','#7c2d08']},
+  bram:{name:'bram',role:'tank',hp:176,see:13,reach:3.0,speed:6.9,keep:1.8,el:'gem',ink:'#27479f',lit:'#9fc0ff',gem:['#e3ebff','#adc2ff','#6f93ff','#3357d6','#182c80']},
+  koa:{name:'koa',role:'fighter',hp:142,see:13,reach:2.7,speed:7.35,keep:1.55,el:'gem',ink:'#1c4a5e',lit:'#a9ecf3',gem:['#f4fdff','#bfe6ee','#6fb4cf','#2f7698','#103a5a']},
   vex:{name:'vex',role:'assassin',hp:156,see:14,reach:2.8,speed:7.7,keep:1.55,el:'gem',ink:'#761337',lit:'#ff9d9f',gem:['#fff0cc','#ff9d9f','#ff4268','#b7134a','#421732']},
   lumi:{name:'lumi',role:'support',hp:134,see:14,reach:8.5,speed:7,keep:6.4,el:'gem',ink:'#125450',lit:'#abffdc',gem:['#fffbe5','#c9ffdb','#88ffcd','#229888','#135452']},
-  kiln:{name:'kiln',role:'tank',hp:190,see:13,reach:3,speed:6.8,keep:1.7,el:'gem',ink:'#752a20',lit:'#ffda84',gem:['#fff1ac','#ffb438','#f27a30','#cb5133','#622231']},
-  iris:{name:'iris',role:'marksman',hp:118,see:15,reach:12,speed:7,keep:8.5,el:'gem',ink:'#124553',lit:'#90ffe2',gem:['#e3fffa','#abffe5','#64f5d0','#108a85','#124553']},
-  sable:{name:'sable',role:'assassin',hp:130,see:14,reach:2.5,speed:7.55,keep:1.5,el:'gem',ink:'#4a2a5e',lit:'#ff8aa0',gem:['#f0ecf7','#c9c0dc','#8a7fa8','#453a5e','#1c1529']},
+  kiln:{name:'kiln',role:'tank',hp:178,see:13,reach:3,speed:6.8,keep:1.7,el:'gem',ink:'#752a20',lit:'#ffda84',gem:['#fff1ac','#ffb438','#f27a30','#cb5133','#622231']},
+  iris:{name:'iris',role:'marksman',hp:122,see:15,reach:12,speed:7.15,keep:8.5,el:'gem',ink:'#124553',lit:'#90ffe2',gem:['#e3fffa','#abffe5','#64f5d0','#108a85','#124553']},
+  sable:{name:'sable',role:'assassin',hp:136,see:14,reach:2.5,speed:7.55,keep:1.5,el:'gem',ink:'#4a2a5e',lit:'#ff8aa0',gem:['#f0ecf7','#c9c0dc','#8a7fa8','#453a5e','#1c1529']},
 };
 const BR_KEYS=['sword','bow','support','veya','rook','bram','sable','koa','iris','kiln','vex','lumi'];
 /* the training dummy: a bare steel gem, 150 health */

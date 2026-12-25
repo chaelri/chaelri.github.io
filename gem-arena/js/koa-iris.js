@@ -4,8 +4,8 @@
    Koa brings his own moves (js/koa.js); what is left here is Iris and the clock they share. */
 const KI={
   vex:VEX_KIT,lumi:LUMI_KIT,kiln:KILN_KIT,koa:KOA_KIT,
-  iris:{basic:'slug',range:12,cycle:4,cd:.75,slots:['salvo','kickshot'],aim:{salvo:13,kickshot:13},reach:16,vig:'4,54,61',
-    dmg:{slug:14,third:22,salvo:12,kickshot:13,ult:48},color:0x64f5d0}
+  iris:{basic:'slug',range:12,cycle:4,cd:.7,slots:['salvo','kickshot'],aim:{salvo:13,kickshot:13},reach:16,vig:'4,54,61',
+    dmg:{slug:14,third:22,salvo:14,kickshot:15,ult:48},color:0x64f5d0}
 };
 const KI_TIME={...VL_TIME,...KILN_TIME,...KOA_TIME,slug:[.46,.16],salvo:[.66,.16],kickshot:[.58,.16],ultiris:[2.12,1.24]};
 for(const [cls,k,name,info,cd,icon] of [...VL_UPS,...KILN_UPS,...KOA_UPS,
