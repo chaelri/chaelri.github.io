@@ -9,6 +9,7 @@
   const multi = document.body.hasAttribute("data-multi");
   const picks = new Set();
   const css = `
+  #tlwPanel,#tlwPanel *{box-sizing:border-box}
   .tlw-pick-on{background:var(--pink,#db2777)!important;border-color:var(--pink,#db2777)!important;color:#fff!important}
   #tlwPanel{max-width:720px;margin:64px auto 0;padding:24px;border-radius:21px;background:var(--card,#1b2238);border:1px solid var(--line,rgba(255,255,255,.1));display:flex;flex-direction:column;gap:16px;font-family:inherit;color:var(--ink,#e6edf7)}
   #tlwPanel h2{font-size:24px;font-weight:800;line-height:1.1;margin:0}
