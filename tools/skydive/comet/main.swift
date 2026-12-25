@@ -67,9 +67,10 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged]) { [weak self] e in self?.robot = e.cgEvent?.getIntegerValueField(.eventSourceUserData) == 0x5D1BE }
         NSEvent.addLocalMonitorForEvents(matching: [.rightMouseDown, .leftMouseDown]) { [weak self] e in self?.press(e) ?? e }
         ear.onWake = { [weak self] in DispatchQueue.main.async { self?.woke() } }
-        ear.onPartial = { [weak self] t in DispatchQueue.main.async { self?.caption("", t) } }
+        ear.onPartial = { [weak self] t in DispatchQueue.main.async { guard self?.state == "listen", !t.isEmpty else { return }; self?.caption("Listening", t) } }
         ear.onFinal = { [weak self] t in DispatchQueue.main.async { self?.caption("", t); self?.take(t) } }
-        ear.onNothing = { [weak self] in DispatchQueue.main.async { guard let self, self.state == "listen" else { return }; self.busy ? self.show("think") : self.rest() } }
+        ear.onSent = { [weak self] in DispatchQueue.main.async { guard let self, self.state == "listen" else { return }; self.show("think") } }
+        ear.onNothing = { [weak self] in DispatchQueue.main.async { guard let self, self.state == "listen" || self.state == "think" else { return }; self.busy ? self.show("think") : self.rest() } }
         ear.onAlive = { [weak self] v in DispatchQueue.main.async { note("mic level \(String(format: "%.4f", v))"); if v < 0.00001 { self?.toast("The microphone is on but silent. Check it in System Settings, Sound.", "stop", secs: 10) } } }
         ear.onLevel = { [weak self] v in DispatchQueue.main.async { self?.js("mic(\(v))") } }
         let t = Timer(timeInterval: 0.05, repeats: true) { [weak self] _ in self?.beat() }
@@ -111,7 +112,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             do { self.ear.check(); try self.mic.start(); note("listening on \(self.mic.engine.inputNode.inputFormat(forBus: 0).sampleRate) Hz") } catch { note("mic: \(error.localizedDescription)"); self.toast("The microphone did not start.", "stop", secs: 8) }
         } }
     }
-    func woke() { if voice.isSpeaking { voice.stopSpeaking(at: .immediate) }; js("mic(0)"); show("listen"); caption("", "") }
+    func woke() { if voice.isSpeaking { voice.stopSpeaking(at: .immediate) }; js("mic(0)"); show("listen"); caption("Listening", "I'm here.") }
     func setPaused(_ p: Bool) {
         paused = p; js("document.body.classList.toggle('off',\(p))")
         if p { ear.cancel(); mic.stop(); toast("Not listening. Press Option-C or point at the corner to type.") } else { listen(); toast("Listening again.") }
@@ -141,7 +142,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
                 else { self.finish(self.plain(a ?? "Done."), who: b.name) }
                 if let w = self.waiting { self.waiting = nil; self.take(w) }
             }
-            show("think"); caption("", q)
+            show("think"); caption(b.name, q)
         }
     }
     func plain(_ s: String) -> String { s.replacingOccurrences(of: #"[*`#]+"#, with: "", options: .regularExpression).trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -275,7 +276,7 @@ func running() -> pid_t? {
 func hear(_ files: [String]) -> Never {
     let ear = Ear(), t0 = Date(), left = DispatchGroup()
     func say(_ s: String) { print(String(format: "%5.1f ", Date().timeIntervalSince(t0)) + s) }
-    ear.log = { say($0) }; ear.onWake = { say("WAKE") }; ear.onPartial = { say("  … \($0)") }; ear.onNothing = { say("nothing") }; ear.onFinal = { say("FINAL \($0) -> \(route($0))") }
+    ear.log = { say($0) }; ear.onWake = { say("WAKE") }; ear.onPartial = { say("  … \($0)") }; ear.onNothing = { say("nothing") }; ear.onSent = { say("SENT") }; ear.onFinal = { say("FINAL \($0) -> \(route($0))") }
     left.enter()
     Thread.detachNewThread {
         for f in files {

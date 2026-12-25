@@ -67,20 +67,21 @@ enum Name {
 
 final class Ear {
     let q = DispatchQueue(label: "comet.ear")
-    var onWake: () -> Void = {}, onPartial: (String) -> Void = { _ in }, onFinal: (String) -> Void = { _ in }, onNothing: () -> Void = {}, onLevel: (Float) -> Void = { _ in }
+    var onWake: () -> Void = {}, onPartial: (String) -> Void = { _ in }, onFinal: (String) -> Void = { _ in }, onNothing: () -> Void = {}, onSent: () -> Void = {}, onLevel: (Float) -> Void = { _ in }
     var log: (String) -> Void = { _ in }, onAlive: (Float) -> Void = { _ in }
     private var alive: [Float]? = []
     func check() { q.async { self.alive = [] } }
     private var pre: [[Float]] = [], seg: [Float] = [], rest: [Float] = []
     private var inSeg = false, trimmed = false, loud = 0, quiet = 0, checked = 0, busy = false, id = 0
     private var command = false, called = false, deadline = 0, clock = 0, floor: Float = 0.004, deaf = false
+    private var words = 0, grewAt = 0, peak: Float = 0
     private let sec = 16000, step = 480
 
     // Listen for a request right now, no name needed.
     func open(_ seconds: Double) { q.async { self.command = true; self.called = false; self.deadline = self.clock + Int(seconds * 16000) } }
     func cancel() { q.async { self.command = false; self.reset() } }
     func setDeaf(_ d: Bool) { q.async { self.deaf = d; self.reset() } }
-    private func reset() { inSeg = false; seg = []; pre = []; loud = 0; quiet = 0; checked = 0; trimmed = false; id += 1; busy = false }
+    private func reset() { inSeg = false; seg = []; pre = []; loud = 0; quiet = 0; checked = 0; trimmed = false; id += 1; busy = false; words = 0; grewAt = 0; peak = 0 }
 
     func feed(_ s: [Float]) {
         q.async {
@@ -96,26 +97,34 @@ final class Ear {
         if alive != nil { alive!.append(rms); if alive!.count == 70 { onAlive(alive!.max()!); alive = nil } }
         floor = rms < floor ? floor * 0.8 + rms * 0.2 : min(0.03, floor * 1.0008 + 0.0000005)
         if deaf { return }
-        let on = rms > max(0.005, floor * 2.6)
+        // a TV or a fan is much quieter than someone talking to the Mac
+        if inSeg { peak = max(peak * 0.9995, rms) }
+        let on = rms > max(0.005, floor * 2.6, inSeg && command ? peak * 0.12 : 0)
         if command { onLevel(min(1, rms * 9)) }
         guard inSeg else {
             pre.append(f); if pre.count > 12 { pre.removeFirst() }
             loud = on ? loud + 1 : 0
-            if loud >= 3 { inSeg = true; seg = pre.flatMap { $0 }; quiet = 0; checked = 0; trimmed = false; id += 1; busy = false }
+            if loud >= 3 { inSeg = true; seg = pre.flatMap { $0 }; quiet = 0; checked = 0; trimmed = false; id += 1; busy = false; words = 0; grewAt = 0; peak = 0 }
             else if command, clock > deadline { command = false; onNothing() }
             return
         }
         seg += f; quiet = on ? 0 : quiet + step
         if command {
             if quiet > Int(1.2 * 16000) || seg.count > 40 * sec { finish(seg) }
-            else if seg.count - checked > sec / 2, !busy, quiet < sec / 2 {
+            // called, but no request came, only noise
+            else if words == 0, clock > deadline { command = false; reset(); onNothing() }
+            else if seg.count - checked > sec * 2 / 5, !busy, quiet < sec / 2 {
                 checked = seg.count; busy = true
-                let me = id, strip = called
+                let me = id, strip = called, at = seg.count
                 Whisper.text(seg, port: Whisper.fast) { t in self.q.async {
                     guard me == self.id else { return }
                     self.busy = false
                     guard let t, !t.isEmpty, self.command else { return }
-                    self.onPartial(strip ? Name.find(t, start: true, more: true) ?? t : t)
+                    let said = strip ? Name.find(t, start: true, more: true) ?? t : t, n = said.split(separator: " ").count
+                    // done when the words stop, even if the room does not
+                    if n > self.words { self.words = n; self.grewAt = at }
+                    else if n > 0, at - self.grewAt > self.sec * 5 / 4 { return self.finish(self.seg) }
+                    self.onPartial(said)
                 } }
             }
             return
@@ -132,6 +141,7 @@ final class Ear {
                 self.log("heard: \(t)")
                 guard let r = Name.find(t, start: start, more: !ended) else { return }
                 self.command = true; self.called = true; self.deadline = self.clock + 7 * self.sec
+                self.words = r.split(separator: " ").count; self.grewAt = snap.count; self.peak = 0
                 self.onWake()
                 if !r.isEmpty { self.onPartial(r) }
                 if ended { if r.isEmpty { self.called = false } else { self.finish(snap) } }
@@ -141,7 +151,7 @@ final class Ear {
     }
     private func finish(_ s: [Float]) {
         let strip = called
-        command = false; reset()
+        command = false; reset(); onSent()
         Whisper.text(s, port: Whisper.best) { t in self.q.async {
             var r = t ?? ""
             if strip { r = Name.find(r, start: true, more: false) ?? r }
