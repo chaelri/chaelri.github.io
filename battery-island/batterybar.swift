@@ -75,7 +75,20 @@ final class Bar: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(withTitle: plugged ? "Power Adapter" : "On Battery", action: nil, keyEquivalent: "")
         menu.addItem(withTitle: time, action: nil, keyEquivalent: "")
         menu.addItem(.separator())
+        let lpmItem = menu.addItem(withTitle: "Low Power Mode", action: #selector(toggleLowPower), keyEquivalent: "")
+        lpmItem.target = self
+        lpmItem.state = ProcessInfo.processInfo.isLowPowerModeEnabled ? .on : .off
+        menu.addItem(.separator())
         menu.addItem(withTitle: "Battery Settings…", action: #selector(settings), keyEquivalent: "").target = self
+    }
+
+    @objc func toggleLowPower() {
+        let cmd = ProcessInfo.processInfo.isLowPowerModeEnabled ? "lowpower0" : "lowpower1"
+        var r = URLRequest(url: URL(string: "https://chaelri-hub-2612-default-rtdb.asia-southeast1.firebasedatabase.app/mac-toggle/command.json")!)
+        r.httpMethod = "PUT"
+        r.httpBody = Data("\"\(cmd)\"".utf8)
+        r.timeoutInterval = 10
+        URLSession.shared.dataTask(with: r).resume()
     }
 
     @objc func settings() {
