@@ -265,6 +265,31 @@ func type(_ s: String) throws {
     guard poll(2, { str(f, "AXValue").contains(s) ? true : nil }) != nil else { throw Fail(msg: "typed, but the box reads \"\(str(f, "AXValue").prefix(80))\"") }
 }
 
+// Wheel events go to whatever is under the pointer, so put it over the target window first.
+func scroll(_ dir: String, _ amount: Double) throws {
+    try front()
+    let f = frame(try reachWindow()) ?? .zero
+    let p = CGPoint(x: f.midX, y: f.midY)
+    try guardPoint(p, expect: nil)
+    mouse(.mouseMoved, p); usleep(20000)
+    guard ["up", "down"].contains(dir) else { throw Fail(msg: "scroll up|down [points]") }
+    var left = Int32(amount)
+    while left > 0 {
+        let d = min(left, 120); left -= d
+        CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: dir == "down" ? -d : d, wheel2: 0, wheel3: 0)!.post(tap: .cghidEventTap)
+        usleep(12000)
+    }
+    usleep(250000)
+}
+func open(_ target: String) throws {
+    let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+    if target.contains("://") { p.arguments = ["-a", appName, target] }
+    else { appName = target; windowTitle = nil; p.arguments = ["-a", target] }
+    try p.run(); p.waitUntilExit()
+    guard p.terminationStatus == 0 else { throw Fail(msg: "could not open \(target)") }
+    guard poll(8, { (try? front()) != nil && (try? reachWindow()) != nil ? true : nil }) != nil else { throw Fail(msg: "\(appName) has no window after opening") }
+}
+
 // MARK: file dialog
 func inWindows(_ match: (AXUIElement, String) -> Bool) throws -> AXUIElement? {
     let (_, ax) = try targetApp()
@@ -406,6 +431,8 @@ func run(_ raw: [String]) throws {
         guard a.count > 1 else { print(try pageURL()); return }
         guard try poll(wait, { try pageURL().contains(a[1]) ? true : nil }) != nil else { throw Fail(msg: "page is \(try pageURL()), not \"\(a[1])\"") }
         print("url ok \"\(a[1])\"")
+    case "scroll": try scroll(try arg(1), a.count > 2 ? try num(2) : 600); print("scrolled \(a[1])")
+    case "open": try open(try arg(1)); print("opened \(a[1])")
     case "sleep": usleep(UInt32(min(try num(1), 30) * 1_000_000))
     case "read": print(try readPage(text: text, max: 4000))
     case "gone":
@@ -435,7 +462,7 @@ var step = "", inRun = false
 do {
     guard AXIsProcessTrusted() else { throw Fail(msg: "no Accessibility permission for this terminal") }
     let args = Array(CommandLine.arguments.dropFirst())
-    if args.isEmpty { print("commands: read assert url find click hover clickxy wait gone type key pickfile front shot sleep run   (see README.md)"); exit(0) }
+    if args.isEmpty { print("commands: open scroll read assert url find click hover clickxy wait gone type key pickfile front shot sleep run   (see README.md)"); exit(0) }
     if args[0] == "run" {
         inRun = true
         setvbuf(stdout, nil, _IOLBF, 0)

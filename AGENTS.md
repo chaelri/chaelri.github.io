@@ -30,7 +30,7 @@ When Charlie says **handover** / **hand over** / **continue from Claude**: run `
 |---|---|
 | Invoke a skill (`charlie-design`, `design-audit`, `house-style`) | Read `.claude/skills/<name>/SKILL.md` and follow it |
 | A slash command (`/sync-knowledge`, `/handoff`) | Read `.claude/commands/<name>.md` and follow it |
-| cic / Claude in Chrome | Use the `chrome` MCP server (chrome-devtools). If not, say the check was skipped |
+| cic / Claude in Chrome | Gemini: use Our Skydive (`tools/skydive/README.md`). Codex: the `chrome` MCP server (chrome-devtools). If neither works, say the check was skipped |
 | tlw with `run_in_background` | You are not woken on exit: keep `tools/tlw/serve.py` in the foreground and wait for it |
 | Hooks in `.claude/settings.json` | Mirrored in `.codex/hooks.json` and `~/.codex/hooks.json`. Change both sides together |
 | "Models" section (Sonnet) | Ignore, it is Claude-only |

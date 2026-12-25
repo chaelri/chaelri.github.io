@@ -20,6 +20,10 @@ When Charlie says "create a local website" (or asks for any page, tool, dashboar
 - **cic** = Claude in Chrome (the `mcp__claude-in-chrome__*` tools). "Remain the cic" / "keep the cic" means leave the Chrome tab open so he can look at it; don't close it.
 - "Put the before" = include the original/previous version as a panel for comparison.
 
+## Our Skydive (Mac control)
+
+When Charlie says **"skydive"** / **"use our skydive"**, or asks a non-Claude agent (Gemini) to do something in Chrome or a Mac app, read `tools/skydive/README.md` and use that tool. He gives the goal only; work out the steps yourself. Claude keeps using its own Claude in Chrome unless he names Skydive.
+
 ## First-time setup on a new machine
 
 If hooks aren't firing or `jq` isn't installed, see [`SETUP.md`](SETUP.md). When Charlie says **"do the claude rules in this repo"** or **"set up the claude system"**, follow `SETUP.md` steps 1–4.
