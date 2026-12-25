@@ -21,7 +21,7 @@ func gaveUp(_ a: String) -> Bool {
 final class Brain {
     let claude: Bool
     var name: String { claude ? "Claude" : "Gemini" }
-    private var p: Process?, input: FileHandle?, buf = Data(), briefed = false, said = "", turn = 0
+    private var p: Process?, input: FileHandle?, buf = Data(), briefed = false, speaking = -1, said = "", turn = 0
     private var done: ((String?, String?) -> Void)?, hard = false, tries = 0
     var onRetry: () -> Void = {}
     private var thread: String? { didSet { if thread != oldValue { prefs.set(thread, forKey: name) } } }
@@ -83,7 +83,8 @@ final class Brain {
             } else {
                 if let s = e["conversation_id"] as? String { thread = s }
                 if e["event"] as? String == "step_update", let s = e["step_update"] as? [String: Any] {
-                    if s["step_type"] as? String == "tool" { said = "" }
+                    // only its last words are the answer, not what it muttered on the way
+                    if let n = s["step_index"] as? Int, n != speaking, s["text_delta"] != nil || s["step_type"] as? String == "tool" { speaking = n; said = "" }
                     if let t = s["text_delta"] as? String { said += t }
                 }
                 if e["event"] as? String == "result", let r = e["result"] as? [String: Any] {
@@ -98,7 +99,7 @@ final class Brain {
         if err == nil, done != nil, tries < 2, let a, gaveUp(a) {
             tries += 1; onRetry()
             if tries == 2, !claude { hard = true; let c = p; p = nil; c?.terminate() }
-            return send("That is giving up. You have a full shell, the screen and the web on this Mac, so find another way and do it now: a command, AppleScript, a script you write, or looking at the screen with Skydive. Do not get around a lock or anything that needs Charlie's own OK. When it works, add the trick to your notes.")
+            return send("That is giving up. You have a full shell, the screen and the web on this Mac, so find another way and do it now: a command, AppleScript, a script you write, or looking at the screen and clicking. Do not get around a lock or anything that needs Charlie's own OK. When it works, add the trick to your notes.")
         }
         if err != nil { p?.terminate(); p = nil; thread = nil; briefed = false }   // an old chat that will not reopen must not block new ones
         let d = done; done = nil; d?(a, err)
