@@ -141,12 +141,13 @@ final class Brain {
             let u = str(["Url", "url"])
             return host(u).map { "Checking \($0)…" } ?? "Reading a page…"
         case "run_command", "bash":
+            let cmd = str(["CommandLine", "command"]).lowercased()
+            if cmd.contains("answer.json") { return "Waiting for your choice…" }
             let sum = str(["toolSummary", "description"])
             if !sum.isEmpty, sum.range(of: "skydive", options: .caseInsensitive) == nil {
                 let c = clip(sum, 46)
                 return c.hasSuffix("…") ? c : c + "…"
             }
-            let cmd = str(["CommandLine", "command"]).lowercased()
             if cmd.contains("skydive") {
                 if cmd.contains(" open ") { return "Opening the browser…" }
                 if cmd.contains(" phone ") { return "Checking your iPhone…" }

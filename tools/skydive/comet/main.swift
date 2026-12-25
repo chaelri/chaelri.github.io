@@ -261,11 +261,14 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     }
     // It asked something: hear the answer without the name.
     func asked(_ t: String) { if staying { hold() } else if t.hasSuffix("?"), !paused, !typing { ear.open(10); hideAt = Date().addingTimeInterval(11) } }
-    func stop() {
-        let was = busy || voice.isSpeaking
-        busySince = nil; lastMeta = ""; js("meta('')")
+    private func interrupt() {
+        busySince = nil; lastMeta = ""; restarting = false; js("meta('')")
         voice.stopSpeaking(at: .immediate); waiting = []; gemini.stop(); claude.stop(); ear.cancel()
         if let d = FileManager.default.contents(atPath: bling + "/skydive.json"), let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let p = j["pid"] as? Int, p > 1, isSkydive(pid_t(p)) { kill(pid_t(p), SIGUSR1) }
+    }
+    func stop() {
+        let was = busy || voice.isSpeaking
+        interrupt()
         toast(was ? "Stopped." : "Okay.", "stop", secs: 2.5); brain.warm()
     }
     func isSkydive(_ p: pid_t) -> Bool { var b = [CChar](repeating: 0, count: 4096); return proc_pidpath(p, &b, 4096) > 0 && String(cString: b).hasSuffix("/skydive") }
@@ -363,8 +366,10 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             withAnimation(.easeOut(duration: 0.13)) { glass.on = on }
         case "send":
             byHover = false; if !keep { closeType() }
+            let text = b["text"] as? String ?? ""
             let paths = savePastes(b["images"] as? [String] ?? [])
-            take(b["text"] as? String ?? "", images: paths)
+            if busy, !paths.isEmpty || route(text) != .stop { interrupt() }
+            take(text, images: paths)
         case "close": keep = false; closeType()
         case "stop": stop()
         case "brain": useClaude.toggle(); usedAt = Date(); js("brain('\(brain.name)')"); brain.warm()
