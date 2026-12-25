@@ -9,7 +9,7 @@
 // One fixed shell cache. (A Date.now() name made a new cache every time the browser restarted the worker,
 // and caches.match() then served the OLDEST copy on a slow network - a stale, crashing build.)
 // Bump SW_VERSION on any change to this file; network-first keeps the shell itself fresh.
-const SW_VERSION = 109;
+const SW_VERSION = 110;
 const SHELL_CACHE = "gem-arena-shell";
 const CDN_CACHE = "gem-arena-cdn-v1";
 const SFX_CACHE = "gem-arena-sfx-v1";
@@ -28,11 +28,11 @@ const CORE_ASSETS = [
   "./story/ch1.js?v=6",
   "./story/scenes.js?v=5",
   "./voice/lines.js?v=4",
-  "./js/scenes.js?v=5",
+  "./js/scenes.js?v=6",
   "./js/core.js?v=20",
   "./js/bosslab.js?v=1",
-  "./js/victory.js?v=13",
-  "./js/balert.js?v=3",
+  "./js/victory.js?v=14",
+  "./js/balert.js?v=5",
   "./js/zoo.js?v=1",
   "./js/finisher.js?v=6",
   "./js/xray.js?v=3",
@@ -78,7 +78,7 @@ const CORE_ASSETS = [
   "./js/royale-sands.js?v=5",
   "./js/royale-fair.js?v=2",
   "./js/map-foes.js?v=1",
-  "./js/royale-intro.js?v=2",
+  "./js/royale-intro.js?v=3",
   "./js/royale-light.js?v=3",
   "./js/royale-fuse.js?v=3",
   "./js/royale-kits.js?v=15",
@@ -107,7 +107,7 @@ const CORE_ASSETS = [
   "./js/wren.js?v=13",
   "./js/sound2.js?v=3",
   "./manifest.json",
-  "../devo/assets/EditorsNote-Italic.ttf", /* the title face */
+  "./fonts/newsreader-italic.woff2", /* the title face */
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./icons/icon-maskable-512.png",

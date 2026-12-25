@@ -77,7 +77,7 @@ function scUnprop(kind){for(const p of SC.props)if(p.kind===kind)scene.remove(p.
 function scOverlay(id,css){let d=$(id);if(!d){d=document.createElement('div');d.id=id;d.style.cssText=css;$('stage').appendChild(d)}return d}
 const SC_MOOD={dark:'rgba(10,8,30,.62)',red:'rgba(60,4,14,.66)'};
 function scMood(m){const d=scOverlay('scM','position:absolute;inset:0;pointer-events:none;z-index:29;opacity:0;transition:opacity .5s');if(m){d.style.background=`radial-gradient(ellipse 85% 75% at 50% 45%,rgba(0,0,0,0) 35%,${SC_MOOD[m]})`;d.style.opacity=1}else d.style.opacity=0}
-function scTitle(t){const d=scOverlay('scT',"position:absolute;left:24px;right:24px;top:14%;z-index:48;pointer-events:none;text-align:center;opacity:0;font:400 italic 61px/1.1 'Editors Note',serif;color:#FFF8EC;text-shadow:0 2px 0 #1c1315,0 8px 24px rgba(20,10,5,.8)");
+function scTitle(t){const d=scOverlay('scT',"position:absolute;left:24px;right:24px;top:14%;z-index:48;pointer-events:none;text-align:center;opacity:0;font:400 italic 61px/1.1 'Gem Title',serif;letter-spacing:-.02em;color:#FFF8EC;text-shadow:0 2px 0 #1c1315,0 8px 24px rgba(20,10,5,.8)");
   d.getAnimations().forEach(a=>a.cancel());if(!t){d.style.opacity=0;return}d.textContent=t;d.style.opacity=1;d.animate([{opacity:0,transform:'scale(1.5)',letterSpacing:'.2em'},{opacity:1,transform:'scale(1)',letterSpacing:'0em'}],{duration:520,easing:'cubic-bezier(.2,.8,.2,1)'});sfx('slam')}
 /* ---- the verbs a shot can use: [time, verb, ...args] ---- */
 const SC_DO={

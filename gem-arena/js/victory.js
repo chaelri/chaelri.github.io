@@ -102,7 +102,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>body.vic :is(#teamSwitch,#t
 #vicP{position:fixed;inset:0;z-index:45;display:flex;align-items:center;justify-content:flex-end;box-sizing:border-box;padding:calc(var(--sa-t,0px) + 8px) calc(var(--sa-r,0px) + 24px) calc(var(--sa-b,0px) + 8px) calc(var(--sa-l,0px) + 24px);background:linear-gradient(90deg,rgba(20,12,8,0) 42%,rgba(20,12,8,.72));pointer-events:none;color:#FFF8EC;font-family:Fredoka,sans-serif;text-shadow:0 2px 10px rgba(30,20,12,.6)}
 #vicP .vw>button,#vicP .vb{pointer-events:auto}
 #vicP .vw{width:min(360px,44cqw);display:flex;flex-direction:column;gap:8px;align-items:stretch;text-align:center}
-#vicP h2{font:italic 400 61px/1 'Editors Note',serif}#vicP h2 b{color:#f5c76b;font-weight:400}#vicP .vn{font:500 15px/1 Fredoka}
+#vicP h2{font:italic 400 61px/1 'Gem Title',serif;letter-spacing:-.02em}#vicP h2 b{color:#f5c76b;font-weight:400}#vicP .vn{font:500 15px/1 Fredoka}
 #vicP .vs{display:flex;flex-direction:column;gap:4px}#vicP .vs div{display:flex;align-items:center;gap:8px;height:40px;padding:0 16px;border-radius:13px;background:rgba(255,248,236,.12);font:600 15px Fredoka;opacity:.55}#vicP .vs div.on{opacity:1}#vicP .vs .mg{position:relative;width:24px;height:24px}#vicP .vs .mg svg{width:100%;height:100%}#vicP .vs .mg path{fill:#f5c76b;stroke:none}#vicP .vs div:not(.on) path{fill:rgba(255,248,236,.35)}
 #vicP .vt{display:flex;justify-content:center;gap:24px;font:500 15px Fredoka}#vicP .vg{display:flex;justify-content:center;align-items:center;gap:8px;font:700 24px Fredoka}#vicP .vg .wg{width:24px;height:24px;position:relative;display:inline-block}#vicP .vg .wg svg{width:100%;height:100%}
 #vicP .vw>.gb.pri{height:56px}#vicP .vb{display:grid;grid-template-columns:1fr 1fr;gap:8px}

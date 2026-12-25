@@ -6,13 +6,13 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Gem Arena">
+<meta name="apple-mobile-web-app-title" content="Last Rank">
 <meta name="theme-color" content="#2e2418">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/svg+xml" href="icons/favicon.svg">
 <link rel="icon" type="image/png" sizes="64x64" href="icons/favicon-64.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<title>Gem Arena</title>
+<title>Last Rank</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@300..700&display=swap" rel="stylesheet">
 <script>
@@ -69,7 +69,8 @@ html.rot{--sa-l:env(safe-area-inset-top,0px);--sa-r:env(safe-area-inset-bottom,0
 html.rotF{--sa-l:env(safe-area-inset-bottom,0px);--sa-r:env(safe-area-inset-top,0px);--sa-t:env(safe-area-inset-left,0px);--sa-b:env(safe-area-inset-right,0px)}
 </style>
 <style>
-@font-face{font-family:'Editors Note';src:url(../devo/assets/EditorsNote-Italic.ttf);font-style:italic}
+/* Newsreader (OFL, fonts/OFL-Newsreader.txt); the overrides keep the old face's baseline */
+@font-face{font-family:'Gem Title';src:url(./fonts/newsreader-italic.woff2);font-style:italic;size-adjust:97.7%;ascent-override:106.4%;descent-override:24.6%;line-gap-override:0%}
 :root{--bg2:#6f8230;--card:#F6F0E1;--inner:#E9DFC9;--sel:#DDD0B6;--text:#4A3828;--mute:#6E5A47;--tan:#D9BC8C;--on:#FFF8EC;--pink:#db2777;--gold:#f5c76b;--red:#f0506b;--green:#5fd3a5;
   --fire:#ff7a45;--water:#4cc3ff;--nature:#5fe08f;--line:rgba(74,56,40,.18);--ink:#4A3828;--muted:#6E5A47}
 *{box-sizing:border-box;margin:0}
@@ -83,7 +84,7 @@ svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-l
 #stats small{font-size:12px;line-height:16px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);font-weight:600}
 #stats #waveT{color:#94650C}
 #snd{top:16px;right:16px;width:40px;height:40px;border:0;color:var(--text);cursor:pointer;display:grid;place-items:center}
-#combo{position:fixed;top:38%;left:24px;text-align:left;transform-origin:left center;pointer-events:none;font:400 italic 38px/1 'Editors Note',serif;color:#fff;opacity:0;text-shadow:0 4px 16px rgba(0,0,0,.6)}
+#combo{position:fixed;top:38%;left:24px;text-align:left;transform-origin:left center;pointer-events:none;font:400 italic 38px/1 'Gem Title',serif;letter-spacing:-.02em;color:#fff;opacity:0;text-shadow:0 4px 16px rgba(0,0,0,.6)}
 #combo small{font:600 12px Fredoka,sans-serif;letter-spacing:.12em;text-transform:uppercase;margin-left:8px;color:var(--mute)}
 #combo.hot{color:var(--gold)}
 #hud{bottom:16px;left:50%;transform:translateX(-50%);padding:8px;display:flex;align-items:center;gap:8px}
@@ -138,7 +139,7 @@ body.hpS3 #hpFill,body.hpS4 #hpFill,body.hpS5 #hpFill,body.hpS7 #hpFill{backgrou
 #shockV{position:fixed;inset:0;pointer-events:none;display:none;opacity:.55;z-index:5;background:radial-gradient(ellipse at center,transparent 44%,rgba(96,238,255,.52) 84%,rgba(255,222,102,.74));box-shadow:inset 0 0 72px rgba(148,250,255,.92)}
 #vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 50%,rgba(240,80,107,.6));opacity:0}
 #nums{position:fixed;inset:0;pointer-events:none;overflow:hidden}
-.num{position:absolute;left:0;top:0;will-change:transform,opacity;contain:layout style;font:400 italic 30px/1 'Editors Note',serif;color:#fff;text-shadow:0 4px 16px rgba(0,0,0,.6),0 1px 2px rgba(0,0,0,.4);white-space:nowrap;text-align:center;padding:0 .1em}
+.num{position:absolute;left:0;top:0;will-change:transform,opacity;contain:layout style;font:400 italic 30px/1 'Gem Title',serif;letter-spacing:-.02em;color:#fff;text-shadow:0 4px 16px rgba(0,0,0,.6),0 1px 2px rgba(0,0,0,.4);white-space:nowrap;text-align:center;padding:0 .1em}
 .num .st{position:absolute;width:18px;height:18px;background:#FFD45A;clip-path:polygon(50% 0,61% 39%,100% 50%,61% 61%,50% 100%,39% 61%,0 50%,39% 39%)}
 .num small{display:block;font:600 12px Fredoka,sans-serif;letter-spacing:.12em;text-transform:uppercase;margin-bottom:2px}
 .num.crit{font-size:46px;color:#FFD45A}
@@ -149,11 +150,11 @@ body.hpS3 #hpFill,body.hpS4 #hpFill,body.hpS5 #hpFill,body.hpS7 #hpFill{backgrou
 .num.say{font:600 24px/1 Fredoka,sans-serif;color:#ffe08a;text-shadow:0 0 3px #1c1315,0 1px 3px #1c1315,0 2px 10px rgba(28,19,21,.8)}
 .num.me{font-size:38px;color:#ff7a8a}
 .num.heal{font-size:30px;color:var(--green)}
-#toast{position:fixed;top:22%;left:0;right:0;text-align:center;font:400 italic 61px/1 'Editors Note',serif;color:#fff;opacity:0;pointer-events:none;text-shadow:0 4px 24px rgba(0,0,0,.6)}
+#toast{position:fixed;top:22%;left:0;right:0;text-align:center;font:400 italic 61px/1 'Gem Title',serif;letter-spacing:-.02em;color:#fff;opacity:0;pointer-events:none;text-shadow:0 4px 24px rgba(0,0,0,.6)}
 #toast b{color:var(--pink);font-weight:400}
 #over{position:fixed;inset:0;display:none;place-items:center;background:rgba(60,42,28,.4);z-index:40}
 #over .card{background:var(--card);border-radius:21px;padding:40px;text-align:center;display:flex;flex-direction:column;gap:16px;align-items:center;min-width:300px}
-#over h2{font:400 italic 61px/1 'Editors Note',serif}
+#over h2{font:400 italic 61px/1 'Gem Title',serif;letter-spacing:-.02em}
 #over h2 b{color:var(--red);font-weight:400}
 #over p{color:var(--mute)}
 #over p b{color:var(--text)}
@@ -188,13 +189,13 @@ body.joyOn #joyHint{opacity:0}
 @keyframes glow{from{box-shadow:0 0 0 rgba(245,199,107,0)}to{box-shadow:0 0 24px rgba(245,199,107,.85)}}
 #boss{z-index:31}/* above the cinematic letterbox (30) */#boss.seen{opacity:0;translate:0 -12px;pointer-events:none}#boss{transition:opacity .3s,translate .3s;position:fixed;top:96px;left:50%;transform:translateX(-50%);width:min(520px,calc(100% - 320px));display:none;flex-direction:column;gap:8px;padding:8px 16px 16px}
 #boss .bn{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;color:var(--mute)}
-#boss .bn b{font:400 italic 24px/1 'Editors Note',serif;color:var(--text)}
+#boss .bn b{font:400 italic 24px/1 'Gem Title',serif;letter-spacing:-.02em;color:var(--text)}
 #bossBar{position:relative;height:14px;border-radius:999px;background:var(--inner);overflow:hidden}
 #bossBar i{position:absolute;left:0;top:0;bottom:0;border-radius:999px}
 #bossGhost{background:#fff}#bossFill{background:linear-gradient(180deg,#ff6b6b,#c81e3a)}
 #lvl{position:fixed;inset:0;display:none;place-items:center;background:rgba(60,42,28,.45);z-index:45}
 #lvl .wrapL{display:flex;flex-direction:column;align-items:center;gap:24px;padding:16px}
-#lvl h2{font:400 italic 61px/1 'Editors Note',serif;color:var(--on);text-shadow:0 4px 16px rgba(60,42,28,.5)}#lvl h2 b{color:var(--gold);font-weight:400}
+#lvl h2{font:400 italic 61px/1 'Gem Title',serif;letter-spacing:-.02em;color:var(--on);text-shadow:0 4px 16px rgba(60,42,28,.5)}#lvl h2 b{color:var(--gold);font-weight:400}
 #cards{display:grid;grid-template-columns:repeat(3,224px);gap:16px;align-items:stretch}
 .card2{background:var(--card);border:2px solid transparent;border-radius:21px;padding:24px;display:flex;flex-direction:column;gap:8px;text-align:left;color:var(--text);font:inherit;cursor:pointer;position:relative;transition:transform .15s,border-color .15s}
 .card2:hover,.card2:focus-visible{border-color:var(--gold);transform:translateY(-4px);outline:none}
@@ -242,7 +243,7 @@ body.demo #hud,body.demo #stats,body.demo #pz,body.demo #stB,body.demo #snd,body
 body.look #snd,body.look #title,body.look #tlwFab,body.look #tlwPanel,body.look #cls{display:none!important}
 #stB{top:16px;right:112px;width:40px;height:40px;border:0;color:var(--text);cursor:pointer;display:grid;place-items:center;z-index:30}#stB svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
 #me{position:fixed;top:0;right:0;bottom:0;width:360px;max-width:100%;z-index:47;background:var(--card);box-shadow:-8px 0 32px rgba(60,42,28,.3);display:none;flex-direction:column;color:var(--text);font:400 15px/1.4 Fredoka,sans-serif}
-#me.on{display:flex}#me .mh{display:flex;align-items:center;justify-content:space-between;padding:24px 24px 8px}#me h2{font:400 italic 38px/1 'Editors Note',serif;margin:0}#me h2 b{color:#94650C;font-weight:400}
+#me.on{display:flex}#me .mh{display:flex;align-items:center;justify-content:space-between;padding:24px 24px 8px}#me h2{font:400 italic 38px/1 'Gem Title',serif;letter-spacing:-.02em;margin:0}#me h2 b{color:#94650C;font-weight:400}
 #meX{width:40px;height:40px;border:0;border-radius:50%;background:var(--inner);color:var(--text);cursor:pointer;display:grid;place-items:center}#meX svg{width:18px;height:18px;stroke:currentColor;stroke-width:2.4;fill:none;stroke-linecap:round}
 #meB{overflow:auto;padding:8px 24px 32px;display:flex;flex-direction:column;gap:24px}#meB h3{font:600 12px Fredoka,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:var(--mute);margin:0 0 8px}
 #meB .sg{display:grid;grid-template-columns:1fr auto;gap:8px 16px;background:var(--inner);border-radius:13px;padding:16px}#meB .sg span{color:var(--mute)}#meB .sg b{font-weight:600;text-align:right}
@@ -260,10 +261,10 @@ body.intro #stats{animation:hudIn .6s .5s both cubic-bezier(.2,.8,.2,1);--dy:-24
 #over h2{font-size:99px;color:#FFF8EC;text-shadow:0 4px 16px rgba(30,20,12,.6)}#over h2 b{color:var(--red)}#over.won h2,body.royale #over h2{display:flex;flex-direction:column;align-items:center;gap:8px}#over.won h2 b,body.royale #over h2{font-size:160px;line-height:.88;letter-spacing:-.02em}#over.won h2 b{color:var(--gold);letter-spacing:-.01em;text-shadow:0 6px 20px rgba(20,12,8,.8),0 0 28px rgba(245,199,107,.3)}body.royale #over:not(.won) h2{text-shadow:0 6px 20px rgba(20,12,8,.8),0 0 28px rgba(240,80,107,.26)}body.royale #over h2 b{display:inline}
 .brCrest{display:flex;align-items:center;gap:16px;font:700 12px/1 Fredoka,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:var(--red);text-shadow:0 2px 8px rgba(20,12,8,.6)}#over.won .brCrest{color:var(--gold)}
 .brCrest i{display:block;width:48px;height:2px;background:linear-gradient(90deg,transparent,currentColor)}.brCrest i:last-child{background:linear-gradient(90deg,currentColor,transparent)}
-#over .ob{margin-top:-16px;font:400 italic 24px/1 'Editors Note',serif;color:var(--gold)}
+#over .ob{margin-top:-16px;font:400 italic 24px/1 'Gem Title',serif;letter-spacing:-.02em;color:var(--gold)}
 #over .os{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 64px}
 #over .os div{display:flex;flex-direction:column;align-items:center;gap:4px}
-#over .os b{font:400 italic 99px/.9 'Editors Note',serif;color:#FFF8EC}
+#over .os b{font:400 italic 99px/.9 'Gem Title',serif;letter-spacing:-.02em;color:#FFF8EC}
 @container stage (max-width:760px){#over .os b{font-size:61px}}
 #over .os small{font:600 12px/1 Fredoka,sans-serif;letter-spacing:.15em;text-transform:uppercase;color:#FFF8EC;opacity:.8}
 #over .ou{display:flex;flex-wrap:wrap;justify-content:center;gap:16px;max-width:760px}
@@ -301,7 +302,7 @@ body.hudB{--hc:#FFF8EC;--hs:0 2px 8px rgba(40,30,10,.65);--hd:rgba(40,30,10,.38)
 body.hudB #stats b,body.hudB #hpTop b,body.hudB #boss .bn b{color:var(--hc);text-shadow:var(--hs)}
 body.hudB #stats small,body.hudB #hpTop,body.hudB #boss .bn{color:var(--hc);opacity:.85;text-shadow:var(--hs)}
 body.hudB #stats #waveT,body.hudB #xpT{color:var(--gold)}
-body.hudB #stats b{font:400 italic 38px/1 'Editors Note',serif}body.hudB #stats div{min-width:104px}
+body.hudB #stats b{font:400 italic 38px/1 'Gem Title',serif;letter-spacing:-.02em}body.hudB #stats div{min-width:104px}
 body.hudB #boss .bn b{font-size:38px}
 body.hudB #hpBar,body.hudB #xpBar,body.hudB #bossBar,body.hudB #stats .wb{background:var(--hd)}
 body.hudB .rb::before,body.hudB #lvB::before{background:rgba(40,30,10,.45)}
@@ -321,13 +322,13 @@ body.hudB .rb,body.hudB #lvB{box-shadow:0 4px 12px rgba(30,22,12,.35)}
 body.hudB .rb{background:conic-gradient(var(--hc) calc(var(--p,1)*360deg),rgba(255,248,236,.22) 0)}
 body.hudB .rb::before,body.hudB #lvB::before{inset:3px;background:rgba(36,26,16,.72)}
 body.hudB .rb svg{stroke:var(--hc)}
-body.hudB #lvB small{color:var(--hc);opacity:.8}body.hudB #lvB b{color:var(--gold);font:400 italic 24px/1 'Editors Note',serif}
+body.hudB #lvB small{color:var(--hc);opacity:.8}body.hudB #lvB b{color:var(--gold);font:400 italic 24px/1 'Gem Title',serif;letter-spacing:-.02em}
 body.hudB .rb kbd{background:rgba(36,26,16,.85);color:var(--hc);box-shadow:0 0 0 1px rgba(255,248,236,.25)}
 body.hudB #stB,body.hudB #pz,body.hudB #snd{background:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;color:#FFF8EC;filter:drop-shadow(0 2px 4px rgba(40,30,10,.75));transition:transform .15s}body.hudB #stB:hover,body.hudB #pz:hover,body.hudB #snd:hover{transform:scale(1.12)}body.hudB #stB svg,body.hudB #pz svg,body.hudB #snd svg{width:24px;height:24px;stroke-width:2.4}
 /* combo: beside the hero, "combo / ×18" with a draining underline, slightly tilted */
 #combo{top:30%;left:calc(50% + 150px);display:flex;flex-direction:column;align-items:flex-start;color:var(--gold);text-shadow:0 2px 10px rgba(40,30,10,.7);rotate:-4deg}
 #combo small{margin:0 0 0 4px;font:700 15px/1 Fredoka,sans-serif;letter-spacing:0;text-transform:none;color:#FFF8EC}
-#combo b{font:400 italic 61px/.95 'Editors Note',serif}#combo b em{font-size:38px;margin-right:2px}
+#combo b{font:400 italic 61px/.95 'Gem Title',serif;letter-spacing:-.02em}#combo b em{font-size:38px;margin-right:2px}
 #combo .ct{display:block;height:4px;width:100%;border-radius:999px;background:rgba(36,26,16,.45);overflow:hidden}
 #combo .ct i{display:block;height:100%;width:calc(var(--ct,1)*100%);border-radius:inherit;background:currentColor}
 #combo.hot{color:var(--gold)}
@@ -366,10 +367,10 @@ body.barG .rb.nova.full{animation:gemPulse 1s ease-in-out infinite alternate}
 
 
 #cls .clw{position:relative;height:100%;display:flex;flex-direction:column;align-items:center}
-#cls h2{font:400 italic 61px/1 'Editors Note',serif;color:#FFF8EC;text-shadow:0 4px 16px rgba(60,42,28,.5);margin:0;padding-top:6cqh;pointer-events:none}#cls h2 b{color:var(--gold);font-weight:400}
+#cls h2{font:400 italic 61px/1 'Gem Title',serif;letter-spacing:-.02em;color:#FFF8EC;text-shadow:0 4px 16px rgba(60,42,28,.5);margin:0;padding-top:6cqh;pointer-events:none}#cls h2 b{color:var(--gold);font-weight:400}
 #cls .clc{flex:1;width:100%;max-width:900px;display:flex}
 .cl{flex:1;background:none;border:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:8px;padding:0 16px 13cqh;text-align:center;color:#FFF8EC;font:inherit;cursor:pointer;opacity:.55;transition:opacity .2s}
-.cl.on{opacity:1}.cl b{font:400 italic 61px/1 'Editors Note',serif;text-shadow:0 4px 16px rgba(60,42,28,.55);transition:color .2s}.cl.on b{color:var(--gold)}
+.cl.on{opacity:1}.cl b{font:400 italic 61px/1 'Gem Title',serif;letter-spacing:-.02em;text-shadow:0 4px 16px rgba(60,42,28,.55);transition:color .2s}.cl.on b{color:var(--gold)}
 .cl span{font:500 15px/1.4 Fredoka,sans-serif;max-width:260px;min-height:4.2em; /* same height for both blurbs so the hero names line up */text-shadow:0 2px 8px rgba(40,30,10,.7)}
 .cl kbd{font:600 12px Fredoka,sans-serif;color:var(--text);background:#FFF8EC;border-radius:8px;padding:4px 8px}
 #cls .back{position:absolute;bottom:4cqh;left:50%;transform:translateX(-50%);background:none;border:0;color:#FFF8EC;font:600 15px Fredoka,sans-serif;cursor:pointer;text-shadow:0 2px 8px rgba(60,42,28,.6);padding:8px 16px}
@@ -384,20 +385,20 @@ body.barG .rb.nova.full{animation:gemPulse 1s ease-in-out infinite alternate}
 .overlay{position:fixed;inset:0;display:none;place-items:center;z-index:46}
 #title{background:linear-gradient(180deg,rgba(60,42,28,0) 55%,rgba(60,42,28,.22));place-items:end center}
 #title .tc{display:flex;flex-direction:column;align-items:center;gap:16px;padding:32px 48px;margin:0 16px 40px;text-align:center;background:rgba(246,240,225,.97);border-radius:34px;box-shadow:0 8px 24px rgba(74,56,40,.22),inset 0 -4px 0 rgba(217,188,140,.45);max-width:calc(100% - 32px)}
-#title h1{font:400 italic 61px/1 'Editors Note',serif;color:var(--text)}#title h1 b{color:var(--pink);font-weight:400}
+#title h1{font:400 italic 61px/1 'Gem Title',serif;letter-spacing:-.02em;color:var(--text)}#title h1 b{color:var(--pink);font-weight:400}
 #title p{color:var(--mute)}#title p b{color:var(--text)}
 .sw2{display:flex;gap:8px}.sw2 button{width:32px;height:32px;border-radius:50%;border:0;cursor:pointer;outline:2px solid transparent;outline-offset:3px}.sw2 button.on{outline-color:var(--text)}
 .big{height:56px;padding:0 48px;border-radius:999px;border:0;background:var(--text);color:var(--on);font:600 24px Fredoka,sans-serif;cursor:pointer}
 #pause{background:rgba(60,42,28,.4)}
 #pause .card{background:var(--card);border-radius:21px;padding:40px;display:flex;flex-direction:column;gap:24px;align-items:center;min-width:300px}
-#pause h2{font:400 italic 61px/1 'Editors Note',serif}
+#pause h2{font:400 italic 61px/1 'Gem Title',serif;letter-spacing:-.02em}
 #pause .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 #pause button{height:44px;padding:0 20px;border-radius:999px;border:1px solid rgba(74,56,40,.3);background:none;color:var(--text);font:500 15px Fredoka,sans-serif;cursor:pointer}
 #pause #cineB{border-color:transparent;color:var(--mute)}
 #pause #cineB[aria-pressed=true]{color:#94650C}
 #pause button.solid{background:var(--text);color:var(--on);border-color:var(--text)}
 #over small{font-size:12px;color:var(--mute)}
-#streak{position:fixed;top:calc(38% + 52px);left:24px;text-align:left;transform-origin:left center;white-space:nowrap;font:400 italic 38px/1 'Editors Note',serif;color:var(--gold);opacity:0;pointer-events:none;text-shadow:0 0 24px rgba(245,199,107,.55)}
+#streak{position:fixed;top:calc(38% + 52px);left:24px;text-align:left;transform-origin:left center;white-space:nowrap;font:400 italic 38px/1 'Gem Title',serif;letter-spacing:-.02em;color:var(--gold);opacity:0;pointer-events:none;text-shadow:0 0 24px rgba(245,199,107,.55)}
 #flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:30}
 @container stage (max-width:760px){#title h1{font-size:61px}#streak{font-size:24px;top:calc(38% + 48px)}}
 /* phone: joystick bottom-left, thumb cluster bottom-right (roll big, nova, sword skills above) */
@@ -432,7 +433,7 @@ body.barG .rb.nova.full{animation:gemPulse 1s ease-in-out infinite alternate}
 #title{background:radial-gradient(ellipse 70% 45% at 50% 100%,rgba(60,42,28,.32),rgba(60,42,28,0));cursor:pointer}
 #title{background:linear-gradient(180deg,rgba(30,20,12,0) 55%,rgba(30,20,12,.55))}
 #title .tc{background:none;box-shadow:none;border-radius:0;padding:0 16px 56px;margin:0;gap:24px;max-width:none}
-#title h1{font:400 italic 130px/1 'Editors Note',serif;color:#FFF8EC;text-shadow:0 4px 16px rgba(60,42,28,.5);white-space:nowrap}
+#title h1{font:400 italic 130px/1 'Gem Title',serif;letter-spacing:-.02em;color:#FFF8EC;text-shadow:0 4px 16px rgba(60,42,28,.5);white-space:nowrap}
 #title h1 b{color:var(--gold);font-weight:400}
 #title h1 .mark{width:88px;height:106px;flex:none;background:linear-gradient(160deg,#ffd3e7 0 25%,#F472B6 26% 50%,#db2777 51% 72%,#9d174d 73%);clip-path:polygon(50% 0,100% 28%,100% 72%,50% 100%,0 72%,0 28%);filter:drop-shadow(0 6px 0 rgba(40,30,10,.35))}
 #title .sw2{gap:24px;align-items:flex-end;height:72px}
@@ -459,12 +460,12 @@ body.titling #roll,body.titling #nova,body.titling #acts{display:none!important}
 #lbox{position:fixed;inset:0;pointer-events:none;z-index:30}#lbox i{position:absolute;left:0;right:0;height:0;background:#120c06;transition:height .45s cubic-bezier(.2,.8,.2,1)}#lbox i:first-child{top:0}#lbox i:last-child{bottom:0}
 #lbox.on i,body.moss-reveal #lbox i{height:11cqh}
 body.moss-reveal :is(#boss,#hud,#stats,#acts,#nova,#roll,#toast,#wvB,#stB,#skills,#combo){visibility:hidden}
-#cinT{position:fixed;left:0;right:0;bottom:3cqh;text-align:center;z-index:31;pointer-events:none;opacity:0;font:400 italic 38px/1 'Editors Note',serif;color:#F5C76B;letter-spacing:.25em;text-shadow:0 2px 8px rgba(40,30,10,.8),0 4px 18px rgba(40,30,10,.6)}
+#cinT{position:fixed;left:0;right:0;bottom:3cqh;text-align:center;z-index:31;pointer-events:none;opacity:0;font:400 italic 38px/1 'Gem Title',serif;letter-spacing:-.02em;color:#F5C76B;letter-spacing:.25em;text-shadow:0 2px 8px rgba(40,30,10,.8),0 4px 18px rgba(40,30,10,.6)}
 @media (pointer:coarse),(max-width:760px){#cinT{font-size:38px}}
 /* wave banner + monsters left */
 #wvL{display:block;font:600 12px/1 Fredoka,sans-serif;letter-spacing:.06em;color:#FFF8EC;margin-top:6px;font-style:normal;white-space:nowrap;text-shadow:0 1px 1px rgba(40,30,10,.25)}
 #wvB{position:fixed;left:0;right:0;top:26%;text-align:center;pointer-events:none;opacity:0;z-index:6;color:#FFF8EC;text-shadow:0 2px 12px rgba(40,30,10,.6)}
-#wvB b{display:block;font:400 italic 99px/1 'Editors Note',serif}#wvB b i{color:var(--gold);font-style:inherit}#wvB span{font:600 24px/1 Fredoka,sans-serif;letter-spacing:.18em;text-transform:uppercase}
+#wvB b{display:block;font:400 italic 99px/1 'Gem Title',serif;letter-spacing:-.02em}#wvB b i{color:var(--gold);font-style:inherit}#wvB span{font:600 24px/1 Fredoka,sans-serif;letter-spacing:.18em;text-transform:uppercase}
 @media (pointer:coarse),(max-width:760px){#wvB b{font-size:61px}#wvB span{font-size:15px}#wvB{top:22%}}
 body.titling #wvB,body.titling #wvL{display:none}
 /* minimap: a photo of our own grass arena, live round dots on top */
@@ -495,7 +496,7 @@ body.titling #wvB,body.titling #wvL{display:none}
 }}
 #screenWash{position:fixed;inset:0;z-index:90;pointer-events:none;visibility:hidden;background:#34271d;clip-path:inset(100% 0 0 0);display:grid;place-items:center;color:#f6f0e1}
 #screenWash i{position:absolute;width:180vmax;height:180vmax;border:2px solid rgba(245,199,107,.3);border-radius:50%;transform:scale(.2)}
-#screenWash b{font:italic 61px/1 'Editors Note',serif;font-weight:400;text-shadow:0 4px 12px #1c1315}
+#screenWash b{font:italic 61px/1 'Gem Title',serif;letter-spacing:-.02em;font-weight:400;text-shadow:0 4px 12px #1c1315}
 </style>
 <style>
 /* ===== lobby (js/lobby.js): the hero is the screen, the controls sit on its edges. Same glass pills, gold pick and crimson go as hero select ===== */
@@ -513,7 +514,7 @@ body.titling #wvB,body.titling #wvL{display:none}
 #lbBack{position:absolute;top:var(--t);left:var(--l)}
 #lbHero{left:var(--l);bottom:var(--b);display:flex;flex-direction:column;align-items:flex-start;gap:8px;text-shadow:0 2px 12px rgba(20,12,30,.8)}
 #lbHero .r{display:flex;align-items:center;gap:8px;font:600 15px/1 Fredoka,sans-serif;color:#f5c76b}#lbGem{width:24px;height:24px}#lbGem .rgem{display:block;width:100%;height:100%}#lbGem .rgem path{stroke:none}#lbGem .rgem .cut{fill:none;stroke:#1c1315;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
-#lbWho{margin:0;font:italic 400 61px/.9 'Editors Note',serif;color:#FFF8EC}#lbHero .hb{display:flex;gap:8px;margin-top:8px}
+#lbWho{margin:0;font:italic 400 61px/.9 'Gem Title',serif;letter-spacing:-.02em;color:#FFF8EC}#lbHero .hb{display:flex;gap:8px;margin-top:8px}
 #lbMasB{padding-left:8px}#lbMasB i{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;font-style:normal;background:radial-gradient(circle,#1c1324 62%,transparent 64%),conic-gradient(#f5c76b calc(var(--v,0)*360deg),rgba(255,248,236,.24) 0)}#lbMasB b{font:700 12px/1 Fredoka,sans-serif;color:#f5c76b}
 #lbGo{right:var(--r);bottom:var(--b);display:flex;flex-direction:column;align-items:stretch;gap:8px;width:296px}
 #lbSay{font:500 15px/1.2 Fredoka,sans-serif;text-align:center;text-shadow:0 1px 8px rgba(20,12,30,.9)}
@@ -610,7 +611,7 @@ body:not(.ready) #title #play{visibility:hidden}
 .md:active{transform:translateY(6px);box-shadow:0 0 0 #1c1315}
 .md .mg{position:relative;width:64px;height:64px;filter:drop-shadow(0 4px 4px rgba(30,22,12,.35))}
 .md .mg .gem{position:absolute;inset:0;width:100%;height:100%;stroke:none}
-.md b{font:400 italic 38px/1 'Editors Note',serif}
+.md b{font:400 italic 38px/1 'Gem Title',serif;letter-spacing:-.02em}
 .md small{display:inline-flex;align-items:center;gap:8px;font:500 15px/1.2 Fredoka,sans-serif;color:#6E5A47}
 .md small svg{width:16px;height:16px;stroke-width:2.4}
 #mdSurv{--c1:#ffd6e7;--c2:#f9a8d4;--c3:#f472b6;--c4:#db2777;--c5:#9d174d}
@@ -667,7 +668,7 @@ body[data-scr=lobby] #wal{display:flex}
 /* chapter map: stage gems in a row, the picked stage in a card under them */
 #story{place-items:center end;background:linear-gradient(90deg,rgba(30,20,12,0) 25%,rgba(30,20,12,.7))}
 #story .smW{display:flex;flex-direction:column;align-items:center;gap:16px;width:488px;padding:24px;margin-right:calc(var(--sa-r) + 24px)}
-#story h2{font:400 italic 38px/1 'Editors Note',serif;color:#FFF8EC;text-shadow:0 4px 16px rgba(30,20,12,.6);white-space:nowrap}
+#story h2{font:400 italic 38px/1 'Gem Title',serif;letter-spacing:-.02em;color:#FFF8EC;text-shadow:0 4px 16px rgba(30,20,12,.6);white-space:nowrap}
 #story h2 b{color:var(--gold);font-weight:400}
 .smR{display:flex;align-items:flex-end;justify-content:center;gap:8px;padding-top:8px}
 .sn{position:relative;width:64px;display:flex;flex-direction:column;align-items:center;gap:8px;padding:0 0 8px;border:0;background:none;cursor:pointer;
@@ -692,7 +693,7 @@ body[data-scr=lobby] #wal{display:flex}
 .star.on path{fill:var(--gold)}
 .smD{display:flex;align-items:center;gap:24px;width:100%;padding:16px 24px;border:4px solid #1c1315;border-radius:21px;background:#F6F0E1;color:#4A3828;box-shadow:0 6px 0 #1c1315}
 .smI{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
-.smD h3{margin:0;font:400 italic 38px/1 'Editors Note',serif;color:#1c1315}
+.smD h3{margin:0;font:400 italic 38px/1 'Gem Title',serif;letter-spacing:-.02em;color:#1c1315}
 .smD p{margin:0;font:500 15px/1.2 Fredoka,sans-serif;color:#6E5A47}
 .smG{display:flex;flex-wrap:wrap;gap:8px 16px;margin:0;padding:0;list-style:none;font:500 15px/1 Fredoka,sans-serif;color:#4A3828}
 .smG li{display:flex;align-items:center;gap:8px}
@@ -706,7 +707,7 @@ body[data-scr=lobby] #wal{display:flex}
 /* results: same right column as the mode select, hero celebrating on the left */
 #sres{place-items:center end;background:linear-gradient(90deg,rgba(30,20,12,0) 25%,rgba(30,20,12,.7))}
 #sres .srW{display:flex;flex-direction:column;align-items:center;gap:16px;width:440px;padding:24px;margin-right:calc(var(--sa-r) + 24px);color:#FFF8EC;text-align:center;text-shadow:0 2px 10px rgba(30,20,12,.6)}
-#sres h2{font:400 italic 61px/1 'Editors Note',serif;white-space:nowrap}
+#sres h2{font:400 italic 61px/1 'Gem Title',serif;letter-spacing:-.02em;white-space:nowrap}
 #sres h2 b{color:var(--gold);font-weight:400}
 .srN{margin:-8px 0 0;font:500 15px/1.2 Fredoka,sans-serif}
 .srS{display:flex;gap:24px}
@@ -726,7 +727,7 @@ body[data-scr=lobby] #wal{display:flex}
 #dlg .dlC{position:absolute;left:50%;bottom:calc(var(--sa-b) + 16px);transform:translateX(-50%);width:min(720px,calc(100% - 48px - var(--sa-l) - var(--sa-r)));
   padding:32px 56px 24px 24px;border:4px solid #1c1315;border-radius:21px;background:#F6F0E1;box-shadow:0 6px 0 #1c1315;color:#4A3828;text-align:left}
 #dlN{position:absolute;left:16px;top:0;transform:translateY(-50%);padding:4px 16px 8px;border:3px solid #1c1315;border-radius:13px;background:var(--nc,#F6F0E1);color:#1c1315;
-  font:400 italic 24px/1 'Editors Note',serif;box-shadow:0 3px 0 #1c1315}
+  font:400 italic 24px/1 'Gem Title',serif;letter-spacing:-.02em;box-shadow:0 3px 0 #1c1315}
 #dlT{margin:0;min-height:2.7em;font:500 24px/1.35 Fredoka,sans-serif}
 #dlT span{visibility:hidden}
 #dlg .dlA{position:absolute;right:24px;bottom:24px;width:0;height:0;border-left:8px solid transparent;border-right:8px solid transparent;border-top:10px solid #1c1315;animation:dlA 1s ease-in-out infinite}
@@ -782,8 +783,8 @@ body[data-scr=dlg] #snd{display:none} /* skip sits where the sound button is */
 <div id="toast"></div>
 <div id="skills"></div>
 <div id="lbox"><i></i><i></i></div><div id="cinT"></div><div id="streak"></div><div id="wvB" aria-live="polite"></div><div id="flash"></div>
-<div id="screenWash" aria-hidden="true"><i></i><b>gem arena</b></div>
-<div id="title" class="overlay"><div class="tc"><h1>gem <b>arena</b></h1><button class="big" id="play">tap to start</button></div></div>
+<div id="screenWash" aria-hidden="true"><i></i><b>last rank</b></div>
+<div id="title" class="overlay"><div class="tc"><h1>last <b>rank</b></h1><button class="big" id="play">tap to start</button></div></div>
 <div id="cls" class="overlay" data-step="hero">
   <div id="mapView" aria-hidden="true"></div>
   <div class="map-blur" aria-hidden="true"></div>
@@ -851,7 +852,7 @@ body[data-scr=dlg] #snd{display:none} /* skip sits where the sound button is */
 #stage #teamSwitch button.on .tm b{color:#F5C76B}
 /* ===== solo royale: setup screen and match HUD, same cream cards, gold gems and serif headings as the rest of the game ===== */
 .brC{width:544px;box-sizing:border-box;padding:24px;border-radius:55px;corner-shape:squircle;background:#F6F0E1;color:#4A3828;display:flex;flex-direction:column;gap:16px;font-family:Fredoka,sans-serif}
-.brC h3{margin:0;font:400 italic 24px/1.1 'Editors Note',serif;text-align:left}
+.brC h3{margin:0;font:400 italic 24px/1.1 'Gem Title',serif;letter-spacing:-.02em;text-align:left}
 .brC button{border:0;cursor:pointer;font-family:inherit;color:inherit;-webkit-tap-highlight-color:transparent}
 .brC button:focus-visible{outline:3px solid #9A5B0C;outline-offset:2px}
 .brR{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
@@ -906,7 +907,7 @@ body[data-scr=dlg] #snd{display:none} /* skip sits where the sound button is */
 #cls[data-step="hero"] :is(#clsTitle,#mapView,.map-spot,#brMapRow,#brTeams,#brMapF,#duoF){display:none!important}
 #cls[data-step="map"] :is(#clF,.cl-spot,.clc,#clHeroF){display:none!important}
 #cls .clw{position:relative;width:100%;height:100%;padding:0;align-items:stretch;pointer-events:none}
-#cls :is(#clName,#mapName,h2){font-family:'Editors Note',serif;font-style:italic;font-weight:400;color:#FFF8EC}
+#cls :is(#clName,#mapName,h2){font-family:'Gem Title',serif;letter-spacing:-.02em;font-style:italic;font-weight:400;color:#FFF8EC}
 #cls h2{position:absolute;top:var(--t);left:calc(var(--l) + 88px);margin:0;padding:0;font-size:24px;line-height:var(--h);text-align:left;text-shadow:0 2px 12px rgba(20,12,8,.8)}
 #cls h2 b{font-weight:400;color:#f5c76b}
 #cls .back{position:absolute;top:var(--t);bottom:auto;left:var(--l);transform:none;pointer-events:auto;height:var(--h);min-height:0;min-width:72px;padding:0 16px;border-radius:999px;background:var(--glass);color:#FFF8EC;font:600 15px/1 Fredoka,sans-serif;text-shadow:none;border:0}
@@ -1098,7 +1099,7 @@ body.royale:not(.titling) :is(#flash,#vig){filter:opacity(.45)}
 body.royale #hpT{white-space:nowrap}body.royale #hpMax{display:none}
 /* gem icons are always cream with a dark edge, the same as the loot lying on the ground */
 .brg svg:not(.gem) g{stroke:#FFF8EC;stroke-width:2.2}.brg svg:not(.gem) g.o{stroke:#1c1315;stroke-width:4.6}
-#brPlace{display:none;position:fixed;z-index:24;left:0;right:0;top:calc(var(--sa-t,0px) + 104px);text-align:center;opacity:0;pointer-events:none;font:italic 400 38px/1.1 'Editors Note',Georgia,serif;color:#FFF8EC;text-shadow:0 1px 2px rgba(30,20,12,.55),0 2px 14px rgba(30,20,12,.7)}body.royale:not(.titling) #brPlace{display:block}@container stage (max-height:540px){#brPlace{top:calc(var(--sa-t,0px) + 84px);font-size:26px}}@container stage (orientation:portrait){#brPlace{top:calc(var(--sa-t,0px) + 256px);font-size:28px}}
+#brPlace{display:none;position:fixed;z-index:24;left:0;right:0;top:calc(var(--sa-t,0px) + 104px);text-align:center;opacity:0;pointer-events:none;font:italic 400 38px/1.1 'Gem Title',Georgia,serif;letter-spacing:-.02em;color:#FFF8EC;text-shadow:0 1px 2px rgba(30,20,12,.55),0 2px 14px rgba(30,20,12,.7)}body.royale:not(.titling) #brPlace{display:block}@container stage (max-height:540px){#brPlace{top:calc(var(--sa-t,0px) + 84px);font-size:26px}}@container stage (orientation:portrait){#brPlace{top:calc(var(--sa-t,0px) + 256px);font-size:28px}}
 body.royale:not(.titling) #brPick{display:flex}
 /* footsteps: a small arrow round your hero for a rival you can hear but not see */
 #brEar{position:fixed;inset:0;z-index:20;pointer-events:none;display:none}
@@ -1109,7 +1110,7 @@ body.royale:not(.titling) #brEar{display:block}
 #brPick{position:fixed;z-index:29;left:50%;transform:translateX(-50%);bottom:calc(var(--sa-b,0px) + 104px);align-items:center;gap:8px;white-space:nowrap;opacity:0;pointer-events:none;color:#FFF8EC;font:500 14px/1.25 Fredoka,system-ui,sans-serif;text-shadow:0 1px 4px rgba(20,12,8,.95),0 0 12px rgba(20,12,8,.6)}
 #brPick b{display:block;font-weight:700}#brPick .brg{width:40px;height:40px;filter:drop-shadow(0 2px 2px rgba(30,20,12,.5))}
 #brWarn,#brKo{position:absolute;left:50%;transform:translateX(-50%);z-index:26;white-space:nowrap;pointer-events:none;opacity:0;color:#FFF8EC;text-shadow:0 1px 0 #1c1315,0 0 8px rgba(28,19,21,.9)}
-#brWarn{top:calc(var(--sa-t,0px) + 96px);font:400 italic 38px/1 'Editors Note',serif;transition:opacity .2s}
+#brWarn{top:calc(var(--sa-t,0px) + 96px);font:400 italic 38px/1 'Gem Title',serif;letter-spacing:-.02em;transition:opacity .2s}
 #brWarn b{font-weight:400;color:#ff8fa3}#brWarn.on{opacity:1;animation:brPulse .7s ease-in-out infinite alternate}
 @keyframes brPulse{to{scale:1.06}}
 #brKo{top:calc(var(--sa-t,0px) + 84px);font:600 15px/1.25 Fredoka,system-ui,sans-serif;text-align:center}
@@ -1118,7 +1119,7 @@ body.royale:not(.titling) #brEar{display:block}
 #brKo .wing{width:54px;height:3px;border-radius:2px;background:linear-gradient(90deg,transparent,var(--tier,#f5c76b))}
 #brKo .wing.r{background:linear-gradient(90deg,var(--tier,#f5c76b),transparent)}
 #brKo .emblem{width:34px;height:38px;flex:none;filter:drop-shadow(0 2px 6px rgba(30,20,12,.55))}
-#brKo .hTitle{font:italic 400 32px/1 'Editors Note',Georgia,serif;color:#fff;letter-spacing:-.02em;text-shadow:0 1px 2px rgba(30,20,12,.55),0 2px 12px rgba(30,20,12,.6)}
+#brKo .hTitle{font:italic 400 32px/1 'Gem Title',Georgia,serif;letter-spacing:-.02em;color:#fff;letter-spacing:-.02em;text-shadow:0 1px 2px rgba(30,20,12,.55),0 2px 12px rgba(30,20,12,.6)}
 #brKo .hTitle b{font-weight:400;margin-left:4px}
 #brKo .log{display:flex;flex-direction:column;align-items:center;gap:5px}
 #brKo .rib{display:inline-flex;align-items:center;gap:9px;padding:4px 20px 4px 12px;clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);background:#FFF8EC;color:#3C2D24;font:700 14px/1.15 Fredoka,sans-serif;text-shadow:none;box-shadow:0 4px 14px rgba(15,8,10,.45)}
@@ -1217,8 +1218,8 @@ body.duo #duoF{display:grid;grid-template-columns:1fr auto 1fr;width:100%;max-wi
 .duoC{position:fixed;inset:0;z-index:70;display:none;place-items:center;background:rgba(30,20,12,.5)}.duoC.on{display:grid}
 #duoWho .brC{width:min(440px,calc(100cqw - 32px));gap:24px}#duoWho h3{text-align:center}
 .duoN{display:grid;grid-template-columns:1fr 1fr;gap:8px}.duoN button{height:64px;border-radius:26px;corner-shape:squircle;background:#4A3828;color:#F6F0E1;font:600 24px/1 Fredoka,sans-serif}
-#duoWait>div{display:flex;flex-direction:column;align-items:center;gap:24px}#duoWait h2{margin:0;font:400 italic 38px/1 'Editors Note',serif;color:#FFF8EC}#duoWait h2 b{font-weight:400;color:#f5c76b}
-#duoMsg{position:absolute;left:0;right:0;bottom:calc(var(--sa-b,0px) + 24px);z-index:26;text-align:center;pointer-events:none;font:400 italic 24px/1.2 'Editors Note',serif;color:#FFF8EC;text-shadow:0 1px 2px rgba(30,20,12,.7),0 2px 12px rgba(30,20,12,.8)}#duoMsg b{font-weight:400;color:#f5c76b}
+#duoWait>div{display:flex;flex-direction:column;align-items:center;gap:24px}#duoWait h2{margin:0;font:400 italic 38px/1 'Gem Title',serif;letter-spacing:-.02em;color:#FFF8EC}#duoWait h2 b{font-weight:400;color:#f5c76b}
+#duoMsg{position:absolute;left:0;right:0;bottom:calc(var(--sa-b,0px) + 24px);z-index:26;text-align:center;pointer-events:none;font:400 italic 24px/1.2 'Gem Title',serif;letter-spacing:-.02em;color:#FFF8EC;text-shadow:0 1px 2px rgba(30,20,12,.7),0 2px 12px rgba(30,20,12,.8)}#duoMsg b{font-weight:400;color:#f5c76b}
 body.duoDead:not(.titling) #duoMsg{display:block}body.duoDead :is(#hud,#acts,#roll,#nova,#joy,#joyHint,#combo){display:none!important}
 body.royale #overT .duoS{display:grid;grid-template-columns:1fr auto auto 1fr;align-items:center;gap:16px;font-weight:500;font-size:15px}
 body.royale #overT .duoS b{font:600 38px/1 Fredoka,sans-serif;font-variant-numeric:tabular-nums;color:#f5c76b}body.royale #overT .duoS span:first-child{text-align:right}
@@ -1264,7 +1265,7 @@ Object.assign(window,{THREE,GEM_LIGHT,buildGemChibi,tickGems,gemGeo,gemMat,gemIn
 <script defer src="./js/cutscene.js?v=10"></script>
 <script defer src="./story/scenes.js?v=5"></script>
 <script defer src="./voice/lines.js?v=4"></script>
-<script defer src="./js/scenes.js?v=5"></script>
+<script defer src="./js/scenes.js?v=6"></script>
 <script defer src="./js/kael.js?v=70"></script>
 <script defer src="./js/academy.js?v=7"></script>
 <script defer src="./js/route.js?v=28"></script>
@@ -1283,8 +1284,8 @@ body.nolv #lvB,body.nolv #lvT,body.nolv #xpT,body.nolv #xpBar{display:none!impor
 <script defer src="./js/xray.js?v=3"></script>
 <script defer src="./js/finisher.js?v=6"></script>
 <script defer src="./js/zoo.js?v=1"></script>
-<script defer src="./js/balert.js?v=3"></script>
-<script defer src="./js/victory.js?v=13"></script>
+<script defer src="./js/balert.js?v=5"></script>
+<script defer src="./js/victory.js?v=14"></script>
 <script defer src="./js/bosslab.js?v=1"></script>
 <script defer src="./js/title.js?v=6"></script>
 <script defer src="./js/sol.js?v=11"></script>
@@ -1318,7 +1319,7 @@ body.nolv #lvB,body.nolv #lvT,body.nolv #xpT,body.nolv #xpBar{display:none!impor
 <script defer src="./js/royale-power.js?v=7"></script>
 <script defer src="./js/royale-icons.js?v=1"></script>
 <script defer src="./js/royale.js?v=56"></script>
-<script defer src="./js/royale-intro.js?v=2"></script>
+<script defer src="./js/royale-intro.js?v=3"></script>
 <script defer src="./js/duo.js?v=15"></script>
 <script defer src="./js/squad.js?v=4"></script>
 <script defer src="./js/practice.js?v=5"></script>
@@ -1370,7 +1371,7 @@ body.titling #teamSwitch,body.foe #teamSwitch{display:none!important}
 body.foe #hud,body.foe #stats,body.foe #acts,body.foe #roll,body.foe #nova,body.foe #joy,body.foe #pz,body.foe #combo,body.foe #mm,body.foe #skills,body.foe #goals,body.foe #edges,body.cut #edges{visibility:hidden!important}
 #smWatch{background:none;border:0;min-height:44px;font:600 15px Fredoka,sans-serif;color:#4A3828;text-decoration:underline;cursor:pointer}
 #foeCard{display:none;position:absolute;left:calc(var(--sa-l,0px) + 24px);bottom:calc(var(--sa-b,0px) + 24px);z-index:47;width:min(336px,44%);box-sizing:border-box;padding:24px 32px;background:#F6F0E1;border-radius:38px;corner-shape:squircle;box-shadow:0 8px 24px rgba(30,20,12,.4);color:#1c1315;font-family:Fredoka,sans-serif;cursor:pointer;text-transform:lowercase}
-#foeCard small{display:block;font-weight:600;font-size:13px;color:#A8324A}#foeCard b{display:block;font:400 italic 38px/1.1 'Editors Note',serif;margin:8px 0}#foeCard i{display:block;font-style:normal;font-size:15px;color:#5c4a38}#foeCard p{margin:16px 0 0;font-size:15px;font-weight:500}#foeCard em{font-style:normal;font-weight:700}
+#foeCard small{display:block;font-weight:600;font-size:13px;color:#A8324A}#foeCard b{display:block;font:400 italic 38px/1.1 'Gem Title',serif;letter-spacing:-.02em;margin:8px 0}#foeCard i{display:block;font-style:normal;font-size:15px;color:#5c4a38}#foeCard p{margin:16px 0 0;font-size:15px;font-weight:500}#foeCard em{font-style:normal;font-weight:700}
 body.sty #stats>div:first-child{display:none!important} /* story: no wave counter, no monsters left */
 #goals{position:fixed;left:calc(var(--sa-l,0px) + 16px);top:calc(var(--sa-t,0px) + 16px);z-index:28;margin:0;padding:0;list-style:none;display:none;flex-direction:column;gap:4px;pointer-events:none;transform-origin:left top}
 #goals li{display:flex;align-items:center;gap:8px;height:32px;padding:0 16px 0 8px;border-radius:13px;background:rgba(28,19,21,.5);color:#FFF8EC;font:600 15px/1 Fredoka,sans-serif;white-space:nowrap;transform-origin:left center}

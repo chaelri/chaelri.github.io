@@ -19,7 +19,7 @@ function bStart(e){bClear();BA.on=true;BA.atk=e.atk;const a=e.atk,name=BNAME[a]|
     if(a==='rain')for(const h of hazards)if(h.kind==='bomb'){const m=mk(new THREE.CylinderGeometry(.09,.09,9,6,1,true),.7);m.position.set(h.x-e.x,4.5,h.z-e.z);g.add(m)}
     if(a==='slam'||a==='dash'||a==='summon'){const m=mk(new THREE.RingGeometry(.9,1,48),.95);m.rotation.x=-Math.PI/2;m.userData.close=a==='slam'?slamR(e.T):4;g.add(m)}
     BA.el.word=bdiv('left:50%;bottom:22vh;translate:-50% 0;white-space:nowrap;background:#1c1315;color:#fff8ec;padding:8px 24px;font:600 24px/1.2 Fredoka,sans-serif',BHINT[a]||name)}
-  if(v==='E'){G.slowmo=Math.max(G.slowmo||0,.45);BA.el.dim=bdiv('inset:0');BA.el.word=bdiv('left:0;right:0;top:56%;text-align:center;color:#fff8ec;font:italic 400 clamp(48px,9vw,99px)/1 \'Editors Note\',serif;text-shadow:0 0 24px #ff2412,0 4px 0 #1c1315',name);
+  if(v==='E'){G.slowmo=Math.max(G.slowmo||0,.45);BA.el.dim=bdiv('inset:0');BA.el.word=bdiv('left:0;right:0;top:56%;text-align:center;color:#fff8ec;font:italic 400 clamp(48px,9vw,99px)/1 \'Gem Title\',serif;letter-spacing:-.02em;text-shadow:0 0 24px #ff2412,0 4px 0 #1c1315',name);
     BA.el.word.animate([{scale:1.8,opacity:0},{scale:1,opacity:1}],{duration:220,easing:'cubic-bezier(.2,.8,.2,1)',fill:'forwards'});pillar(e.x,e.z,2.4,9,0xff3b1f);ringFx(e.x,e.z,WARN,14,e.T.r,.6,.9)}}
 let bPrev='';
 (function bLoop(){requestAnimationFrame(bLoop);const e=typeof G!=='undefined'&&G.boss;if(!e||BA.v==='A'){if(BA.on)bClear();bPrev='';return}

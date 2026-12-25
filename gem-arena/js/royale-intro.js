@@ -19,7 +19,7 @@ const BRI={len:8,view:2.1,glide:3.8,last:0,on:false,skip:false,peerSkip:false,cu
 #brIn.wait small{opacity:1!important}
 #brIn i{position:absolute;inset:0;background:#1c1315;opacity:0}
 #brIn div{position:absolute;left:calc(var(--sa-l,0px) + 24px);right:calc(var(--sa-r,0px) + 24px);bottom:calc(var(--sa-b,0px) + 13%);opacity:0;text-shadow:0 1px 2px rgba(20,14,16,.6),0 3px 24px rgba(20,14,16,.75)}
-#brIn h2{margin:0;font:italic 400 99px/1 'Editors Note',Georgia,serif;letter-spacing:-.01em;color:#FFF8EC;white-space:nowrap}
+#brIn h2{margin:0;font:italic 400 99px/1 'Gem Title',Georgia,serif;letter-spacing:-.02em;letter-spacing:-.01em;color:#FFF8EC;white-space:nowrap}
 #brIn p{margin:8px 0 0;font:500 24px/1.2 Fredoka,sans-serif}
 #brIn small{position:absolute;right:calc(var(--sa-r,0px) + 24px);top:calc(var(--sa-t,0px) + 20px);font:500 15px/1.3 Fredoka,sans-serif;opacity:0;text-shadow:0 1px 3px rgba(20,14,16,.85)}
 #brIn small b{color:#f5c76b;font-weight:600}
