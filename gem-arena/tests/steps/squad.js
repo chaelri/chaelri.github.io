@@ -1,7 +1,7 @@
 // Duos and trios: start, fall, revive, limit, cooldown, a team going out, the win. Photos in --out.
 //   node tests/play.mjs tests/steps/squad.js --phone --url '?mute&dev' [--type duos|trios]   (run the two side by side)
 const J=e=>evalJS(e),ok=(t,w,x='')=>console.log(t?'ok  ':'FAIL',w,x);
-await J(`SCR.go('lobby');0`);await wait(1200);await J(`document.querySelector('#lbMode [data-q=duos]').click();0`);await wait(300);
+await J(`SCR.go('lobby');${process.env.KITS?`AR.kits=${process.env.KITS};`:''}0`);await wait(1200);await J(`document.querySelector('#lbMode [data-q=duos]').click();0`);await wait(300);
 ok(await J(`BR.queue==='duos'&&BR.mates.length===1&&JSON.parse(localStorage.getItem('gemArenaRoyale')).queue==='duos'`),'the choice is stored, one teammate stands with you');
 const only=process.argv[process.argv.indexOf('--type')+1];
 for(const[type,size]of[['duos',2],['trios',3]].filter(t=>!process.argv.includes('--type')||t[0]===only)){

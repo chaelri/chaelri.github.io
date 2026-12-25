@@ -90,7 +90,7 @@ function brFillMap(){
     for(let i=0,n=Math.floor(rnd(1,3.99));i<n;i++){const q=room(r,2);if(q){const k=brBag();brDrop(k,brRoll(k,.45),q.x,q.z)}}}
   for(let i=0;i<6;i++){const q=out(11,1.5);if(q)brBox(q.x,q.z,Math.random()<.2?2:1)}
   /* packs of two or three */
-  if(BR.guards)for(let i=0;i<4;i++){const q=out(8,1.8);if(!q)continue;const el=ELS[Math.floor(Math.random()*3)],n=Math.random()<.4?3:2;
+  if(BR.guards&&BR_MAP.pests.length)for(let i=0;i<4;i++){const q=out(8,1.8);if(!q)continue;const el=ELS[Math.floor(Math.random()*3)],n=Math.random()<.4?3:2;
     for(let j=0;j<n;j++){const s=brSpot(q.x,q.z,1.9,.8),t=BR_MAP.pests[(i+j)%BR_MAP.pests.length];brFoe(t,s.x,s.z,el,BR_PEST.hp[t],1,{isPest:true,dm:.55,wanT:rnd(0,3)})}}
   /* loose gems: scattered with room between them, never in the same place twice */
   for(let i=0;i<20;i++){const q=out(5.6,1);if(!q)break;const k=brBag();brDrop(k,brRoll(k,.14),q.x,q.z)}}

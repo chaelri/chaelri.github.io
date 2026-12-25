@@ -1,8 +1,8 @@
 'use strict';
 /* ================= the climb: what a match leaves you with =================
    Rank: everybody starts last at the academy, 999. Standard matches (solo, duos, trios) move you toward 1. Losing only costs places from 100 up.
-   Mastery: playing a hero opens their second skill (js/variants.js), titles and looks. Custom and two player matches count here, auto does not.
-   Nothing in here makes anybody stronger: rewards are looks, titles, shards and a different way to play.
+   Mastery: playing a hero opens titles and looks, and a first handful of upgrade dust. Custom and two player matches count here, auto does not.
+   Strength comes from skill levels (js/forge.js), not from here: rewards are looks, titles and shards.
    Saved in SV.s: rank {n, best, got}, mas {hero: {p, l}}, title, eq.var. */
 const RANK_GIFT=[[900,40],[750,60],[600,80],[450,100],[300,120],[200,150],[100,200],[50,250],[25,300],[10,400],[1,1000]];
 const RANK_TITLE={600:'no longer last',300:'rising star',100:'top hundred',50:'elite',10:'top ten',1:'first rank'};
@@ -13,12 +13,12 @@ SHOP.look.mas=[
   {id:'moonlit',name:'moonlit',hue:222,all:true,c:['#eaf1ff','#b4c8ff','#6f8df0','#3550b5','#182969']},
   {id:'prime',name:'prime',duo:[46,282],c:['#fff2c2','#ffd45e','#c77df0','#7a35bd','#37105f']}];
 /* what each level gives */
-const masGift=(cls,l)=>l===2?{k:'var',name:VARS[cls].name}:l===3||l===6||l===9?{k:'title',name:MAS_TITLE[cls][l/3-1]}:l===4||l===7||l===10?{k:'look',id:['dawn','moonlit','prime'][(l-4)/3]}:{k:'shards',n:l===5?100:200};
+const masGift=(cls,l)=>l===2?{k:'mats',col:FG_COL[cls]}:l===3||l===6||l===9?{k:'title',name:MAS_TITLE[cls][l/3-1]}:l===4||l===7||l===10?{k:'look',id:['dawn','moonlit','prime'][(l-4)/3]}:{k:'shards',n:l===5?100:200};
 const masOf=cls=>SV.s.mas[cls]||(SV.s.mas[cls]={p:0,l:1});
 function masLv(cls){const p=SV.s.mas&&SV.s.mas[cls]?SV.s.mas[cls].p:0;let l=1;while(l<MAS_MAX&&p>=MAS_AT[l+1])l++;return l}
 /* hand over everything between the last level paid and this one. -> the levels that just opened */
 function masClaim(cls){
-  const m=masOf(cls),now=masLv(cls),out=[];while(m.l<now){m.l++;const g=masGift(cls,m.l);out.push(g);if(g.k==='shards')grant(SV.s,g.n,'mastery:'+cls+':'+m.l,0,Date.now());if(g.k==='look')SV.s.own[`look:${cls}:${g.id}`]=1}return out}
+  const m=masOf(cls),now=masLv(cls),out=[];while(m.l<now){m.l++;const g=masGift(cls,m.l);out.push(g);if(g.k==='mats')fgGive({[g.col]:40,[g.col+'C']:1});if(g.k==='shards')grant(SV.s,g.n,'mastery:'+cls+':'+m.l,0,Date.now());if(g.k==='look')SV.s.own[`look:${cls}:${g.id}`]=1}return out}
 /* matches played before mastery existed count too, once */
 function climbInit(){
   if(SV.s.flags.mas)return;SV.s.flags.mas=1;
@@ -48,7 +48,7 @@ function climbEnd(won){
     for(const[at,n]of RANK_GIFT)if(r.n<=at&&!r.got[at]){r.got[at]=1;grant(SV.s,n,'rank:'+at,0,Date.now());got.push({k:'rank',at,n,title:RANK_TITLE[at]})}}
   persist();return{cls,rank,pts,was,now:m.p,l0,l1:masLv(cls),got}}
 const masPart=(p,l)=>l>=MAS_MAX?1:clamp((p-MAS_AT[l])/(MAS_AT[l+1]-MAS_AT[l]));
-const giftSay=(g,cls)=>g.k==='var'?`new skill: ${g.name}`:g.k==='title'?`new title: ${g.name}`:g.k==='look'?`new look: ${g.id}`:g.k==='rank'?`rank ${g.at}: ${g.n} shards${g.title?`, title “${g.title}”`:''}`:`${g.n} shards`;
+const giftSay=(g,cls)=>g.k==='mats'?`40 ${FG_MAT[g.col].name} and ${fgAn(g.col)}`:g.k==='title'?`new title: ${g.name}`:g.k==='look'?`new look: ${g.id}`:g.k==='rank'?`rank ${g.at}: ${g.n} shards${g.title?`, title “${g.title}”`:''}`:`${g.n} shards`;
 function climbShow(c){
   if(!c)return;const el=document.createElement('div');el.className='clR';
   el.innerHTML=`${c.rank?`<div class="clC"><span>rank</span><b class="clN">${c.rank.from}</b><em>${c.rank.to<c.rank.from?`up ${c.rank.from-c.rank.to}`:c.rank.to>c.rank.from?`down ${c.rank.to-c.rank.from}`:c.rank.to===1?'nobody above you':'held'}</em></div>`:''}<div class="clC"><span>${BR_HERO[c.cls].name} mastery</span><b class="clL">${c.l0}</b><div class="clB"><i></i></div><em>+${c.pts}</em></div>${c.got.length?`<p class="clG">${c.got.map(g=>giftSay(g,c.cls)).join(' · ')}</p>`:''}`;
@@ -61,7 +61,7 @@ const CL_I={title:lbIco('<path d="M4 6h16v9H4zM8 15v4l4-2 4 2v-4M8 10.5h8"/>'),l
 $('lobby').insertAdjacentHTML('beforeend',`
 <div id="lbClimb" class="lbPan"><div class="seg" id="clTab" role="group" aria-label="climb section"><button type="button" data-k="climb">climb</button><button type="button" data-k="titles">titles</button></div>
 <div id="clHome"><div class="clTop"><p><span>rank</span><b id="clNow"></b></p><div class="clNx"><p id="clTo"></p><div class="clB"><i id="clBar"></i></div><p id="clRec"></p></div></div><div id="clTrack"></div><p class="clRule">solo, duos and trios move you up. inside the top 100, going out early costs you places</p></div><div id="clTitles"></div></div>
-<div id="lbMas" class="lbPan"><div class="clTop"><p><span id="maWho"></span><b id="maLv"></b></p><div class="clNx"><p id="maNext"></p><div class="clB"><i id="maBar"></i></div></div></div><div id="maScroll"><div id="maVar"></div><div id="maSlot" role="group" aria-label="assign unlocked skill"></div><div id="maLoad" aria-label="active skill slots"></div><div id="maTrack"></div></div></div>`);
+<div id="lbMas" class="lbPan"><div class="clTop"><p><span id="maWho"></span><b id="maLv"></b></p><div class="clNx"><p id="maNext"></p><div class="clB"><i id="maBar"></i></div></div></div><div id="maScroll"><div id="maTrack"></div></div></div>`);
 function clDraw(){
   const r=SV.s.rank,next=RANK_GIFT.find(([at])=>!r.got[at]),i=next?RANK_GIFT.indexOf(next):0,prev=next&&i?RANK_GIFT[i-1][0]:999;
   for(const b of $('clTab').children){const on=b.dataset.k===CL.tab;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}$('clHome').hidden=CL.tab!=='climb';$('clTitles').hidden=CL.tab!=='titles';
@@ -71,16 +71,11 @@ function clDraw(){
   if(CL.tab==='titles'){const ct=$('clTitles'),y=ct.scrollTop,mine=titlesMine(),soon=[...Object.entries(RANK_TITLE).reverse().filter(([at])=>!r.got[at]).slice(0,1).map(([at,t])=>[t,'rank '+at]),...MAS_TITLE[G.cls].map((t,i)=>[t,`${BR_HERO[G.cls].name} mastery ${3*(i+1)}`]).filter(([t])=>!mine.includes(t))];
     ct.innerHTML=[`<button type="button" data-t="" class="${SV.s.title?'':'on'}" aria-pressed="${!SV.s.title}"><b>no title</b></button>`,...mine.map(t=>`<button type="button" data-t="${t}" class="${t===SV.s.title?'on':''}" aria-pressed="${t===SV.s.title}"><b>${t}</b></button>`),...soon.map(([t,w])=>`<div><b>${t}</b><span>${w}</span></div>`)].join('');ct.scrollTop=y}}
 function maDraw(){
-  const sc=$('maScroll'),y=sc?sc.scrollTop:0,c=G.cls,m=masOf(c),l=masLv(c),v=VARS[c],open=l>=2,slot=varSavedSlot(c),worn=shopWorn('look',c),base=BASE_SLOTS[c]||[v.slot];
+  const sc=$('maScroll'),y=sc?sc.scrollTop:0,c=G.cls,m=masOf(c),l=masLv(c),worn=shopWorn('look',c);
   $('maWho').textContent=`${BR_HERO[c].name} mastery`;$('maLv').textContent=l;$('maNext').textContent=l>=MAS_MAX?'mastered':`${MAS_AT[l+1]-m.p} points to level ${l+1}`;$('maBar').style.width=masPart(m.p,l)*100+'%';
-  $('maVar').innerHTML=`<button type="button" data-v="1" class="${slot>=0?'on':''}" aria-label="watch ${v.name}"><span class="maLv">lv 2</span><svg class="maSk" viewBox="0 0 24 24" aria-hidden="true">${v.i}</svg><span class="maBody"><b>${v.name}</b><span>${v.info}. <em>${v.cost}</em></span>${!open?`<strong>${CL_I.lock}opens at mastery 2</strong>`:''}</span>${skrSvg(SKR_I.play,'see')}</button>`;
-  const curVal=slot===0?'s1':slot===1?'s2':'';
-  $('maSlot').innerHTML=`<div class="seg"><button type="button" data-slot="" class="${curVal===''?'on':''}" aria-pressed="${curVal===''}">off</button><button type="button" data-slot="s1" class="${curVal==='s1'?'on':''}" aria-pressed="${curVal==='s1'}" ${open?'':'disabled'}>${PHONE.matches?'skill 1':'skill 1 · E'}</button><button type="button" data-slot="s2" class="${curVal==='s2'?'on':''}" aria-pressed="${curVal==='s2'}" ${open?'':'disabled'}>${PHONE.matches?'skill 2':'skill 2 · R'}</button></div>`;
-  const eq=[slot===0?varKeyOf(c):base[0],slot===1?varKeyOf(c):base[1]];
-  $('maLoad').innerHTML=eq.map((k,i)=>{const isV=isVarKey(k),say=isV?`${v.info}. ${v.cost}`:varBase(k)===v.slot?SK_SAY[c]:(typeof SKR_SAY!=='undefined'&&SKR_SAY[c]?SKR_SAY[c].other[1]:'');return`<button type="button" data-sk="${varBase(k)}" data-vv="${isV?1:0}" class="${isV?'on':''}" aria-label="watch ${skName(k)}"><span class="maSkH"><kbd>${KEYS[i]}</kbd><svg viewBox="0 0 24 24" aria-hidden="true">${skIcon(k)}</svg><span><small>skill ${i+1}</small><b>${skName(k)}</b></span>${skrSvg(SKR_I.play,'see')}</span>${say?`<span class="maSkD">${say}</span>`:''}</button>`}).join('');
-  $('maTrack').innerHTML=[3,4,5,6,7,8,9,10].map(n=>{const g=masGift(c,n),got=l>=n,look=g.k==='look'&&shopItem('look',g.id),is=got&&(g.k==='look'?worn===g.id:g.k==='title'&&SV.s.title===g.name),can=got&&g.k!=='shards',
-    art=look?lbGems(look.c,'look'):g.k==='title'?`<span class="maI">${CL_I.title}</span>`:`<span class="maI"><i class="wg">${GEM_SVG}</i></span>`,say=look?look.name:g.k==='title'?g.name:g.n+' shards',
-    kind=g.k==='look'?'hero look':g.k==='title'?'title':'shards',
+  $('maTrack').innerHTML=[2,3,4,5,6,7,8,9,10].map(n=>{const g=masGift(c,n),got=l>=n,look=g.k==='look'&&shopItem('look',g.id),is=got&&(g.k==='look'?worn===g.id:g.k==='title'&&SV.s.title===g.name),can=got&&(g.k==='look'||g.k==='title'),
+    art=look?lbGems(look.c,'look'):g.k==='title'?`<span class="maI">${CL_I.title}</span>`:g.k==='mats'?`<span class="maI">${fgIco(g.col,24)}</span>`:`<span class="maI"><i class="wg">${GEM_SVG}</i></span>`,say=look?look.name:g.k==='title'?g.name:g.k==='mats'?`40 ${FG_MAT[g.col].name}`:g.n+' shards',
+    kind=g.k==='look'?'hero look':g.k==='title'?'title':g.k==='mats'?`and ${fgAn(g.col)}`:'shards',
     st=is?'wearing':got?(can?'wear':`${CL_I.done}yours`):`${CL_I.lock}lv ${n}`;
     return`<${can?'button type="button"':'div'} data-l="${n}" class="${is?'on':got?'got':'lk'}" ${can?`aria-pressed="${is}"`:''}><span class="maLv">lv ${n}</span>${art}<span class="maBody"><b>${say}</b><small>${kind}</small></span><span class="maSt">${st}</span></${can?'button':'div'}>`}).join('');
   if(sc)sc.scrollTop=y}
@@ -97,9 +92,6 @@ function lbPlate(){
   $('lbMasB').onclick=()=>{if(LB.q)return;audio();sfx('spark');lbView('mastery')};
   $('clTab').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;CL.tab=b.dataset.k;audio();sfx('spark');clDraw()});
   $('clTitles').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;SV.s.title=b.dataset.t;persist();audio();sfx('spark');clDraw()});
-  $('maVar').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(!MP.room){skrOpen('lobby',VARS[G.cls].slot,+b.dataset.v);return}if(+b.dataset.v&&masLv(G.cls)<2)return;(SV.s.eq.var||(SV.s.eq.var={}))[G.cls]=+b.dataset.v?(varDefaultIdx(G.cls)?'s2':'s1'):0;persist();audio();sfx('spark');maDraw();lbAct();if(MP.room)duoTell()});
-  $('maSlot').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const v=b.dataset.slot;if(v&&masLv(G.cls)<2)return;(SV.s.eq.var||(SV.s.eq.var={}))[G.cls]=v||0;persist();audio();sfx('spark');maDraw();lbAct();if(MP.room)duoTell()});
-  $('maLoad').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||MP.room)return;skrOpen('lobby',b.dataset.sk,+b.dataset.vv)});
   $('maTrack').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const g=masGift(G.cls,+b.dataset.l);audio();sfx('spark');
     if(g.k==='look'){SV.s.eq.look[G.cls]=shopWorn('look')===g.id?'':g.id;lbLook();LB.spin=-Math.PI*2}else SV.s.title=SV.s.title===g.name?'':g.name;persist();maDraw()});
   if(UI.scr==='lobby')lbDraw();

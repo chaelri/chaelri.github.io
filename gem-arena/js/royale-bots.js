@@ -191,7 +191,7 @@ function brTickBot(b,dt,raw){
     else{
       const walk=k0=>{if(!pl.go||b.root>0)return;const a=brSteer(b,pl.x,pl.z,dt);if(a===null)return;const k=(pl.slow||1)*k0;vx=Math.sin(a)*sp*k;vz=Math.cos(a)*sp*k;moving=true;if(pl.face===null)pl.face=a+Math.sin((b.look+=dt)*1.7)*.22};
       if(b.act){brActTick(b,dt);const c=b.act;
-        if(!c||c.k==='ult'||c.k==='cleave'||c.k==='dive'||c.k==='breach'||c.k==='surf'||c.k==='kickshot'||c.k==='stoop'||c.k==='hook'||c.k==='toss'||c.k==='flit'||c.k==='charge'||c.k==='shadowstep');
+        if(!c||ART[c.k]&&ART[c.k].stand||c.k==='ult'||c.k==='cleave'||c.k==='dive'||c.k==='breach'||c.k==='surf'||c.k==='kickshot'||c.k==='stoop'||c.k==='hook'||c.k==='toss'||c.k==='flit'||c.k==='charge'||c.k==='shadowstep');
         else if(c.k==='whirl'){if(f&&!(b.root>0)){const a=Math.atan2(f.x-b.x,f.z-b.z);vx=Math.sin(a)*sp*KL_CFG.whirlSpd;vz=Math.cos(a)*sp*KL_CFG.whirlSpd}}
         else if(c.k==='swing'&&c.n===2&&c.t>.03&&c.t<.17&&f&&d>1.1){vx=Math.sin(b.face)*10;vz=Math.cos(b.face)*10} /* the thrust steps in */
         else{walk(.85);if(f&&c.k!=='snipe')b.face=angLerp(b.face,Math.atan2(f.x-b.x,f.z-b.z),1-Math.exp(-12*dt))}}

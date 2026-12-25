@@ -205,7 +205,7 @@ function step(dt,t,raw=dt){teamTick(dt,raw);if(typeof veyaTick==='function')veya
     for(const st of[.25,.1,.04])for(const[o,k]of prm)for(const sg of[1,-1]){o[k]+=st*sg;const e1=err();if(e1<e0)e0=e1;else o[k]-=st*sg}
     P.ik=prm.map(([o,k])=>o[k]);P.ikOn=true;err();const h=GRIP.set(0,HAND+.04,0);elR.localToWorld(h);bow.worldToLocal(h);const L=h.length();if(L>1)h.multiplyScalar(1/L);
     const p=stringGeo.attributes.position;p.setXYZ(1,h.x,h.y,h.z);p.needsUpdate=true;nock.position.copy(h);nock.visible=draw>.2}else{P.ikOn=false;if(limbPos.array[1]!==limbRest[1]){limbPos.array.set(limbRest);limbPos.needsUpdate=true}}
-  solPose(dt,raw,t,moving);if(typeof veyaPose==='function')veyaPose(dt,raw,t,moving);if(typeof rookPose==='function')rookPose(dt,raw,t,moving);if(kitOn())kitOn().pose(dt,raw,t,moving);
+  solPose(dt,raw,t,moving);if(typeof veyaPose==='function')veyaPose(dt,raw,t,moving);if(typeof rookPose==='function')rookPose(dt,raw,t,moving);if(kitOn())kitOn().pose(dt,raw,t,moving);if(typeof arPose==='function')arPose(P,hero.parts,null,hero.g,P.face);
   if(P.novaT>0){P.novaT-=dt;const nk=1-P.novaT/.45;air.position.y=.8*Math.sin(Math.PI*nk);hero.g.rotation.y=P.face+nk*Math.PI*2;arms.forEach(a=>a.rotation.z=a.userData.s*2.2*Math.sin(Math.PI*nk))}
   if(P.alive&&P.inv>0&&P.hurtT<=0&&P.roll<=0&&!(P.stormT>0)&&!(G.mode==='royale'&&brInvul(BR.me)))FLASH.value=Math.sin(t*34)>0?.35:0;
   if(!P.alive){P.deadT+=dt;flip.rotation.x=-1.45*easeOut(clamp(P.deadT*2.5));air.position.y=.4*Math.sin(Math.PI*clamp(P.deadT*2.5))}

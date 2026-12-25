@@ -425,7 +425,7 @@ body.barG .rb.nova.full{animation:gemPulse 1s ease-in-out infinite alternate}
   #weap{padding:2px}#weap .ib{width:34px;height:34px}#weap svg{width:16px;height:16px}
   #stats{padding:2px 4px;left:12px;transform:none;max-width:calc(100% - 172px)}#stats div{min-width:52px;padding:0 6px}#pz{right:60px}#stB{right:108px;top:8px}#snd{right:12px}#stats small{font-size:12px;line-height:14px}
   body.hudB #stats div{min-width:60px;padding:0 6px}body.hudB #stats b{font-size:28px}body.hudB #hud{top:72px}
-  #cards kbd,#maLoad kbd{display:none} /* no keyboard on phones */
+  #cards kbd{display:none} /* no keyboard on phones */
   body.barG .rb{margin-bottom:0} /* gem buttons sit on the page on phones (no kbd label under them) */
   #tlwFab{right:auto;left:24px;bottom:186px}
 }
@@ -532,7 +532,7 @@ body.titling #wvB,body.titling #wvL{display:none}
 #qF .brg{width:100%;height:100%}#qF .in{animation:qIn .28s cubic-bezier(.2,.9,.3,1.4)}#qF .us .brg{box-shadow:0 0 0 3px #f5c76b}@keyframes qIn{from{scale:.4;opacity:0}}
 #lbQ .lbB{background:rgba(255,248,236,.14)}#lbQ [hidden]{display:none}
 /* which parts are up */
-#lobby:not([data-view=home]) #lbGo,#lobby:not([data-view=queue]) #lbQ,#lobby:not([data-view=shop]) #lbStore,#lobby:not([data-view=climb]) #lbClimb,#lobby:not([data-view=mastery]) #lbMas,#lobby:is([data-view=home],[data-view=queue]) #lbBack,#lobby:not([data-view=home],[data-view=queue]) :is(#lbMe,#lbHero,#lbShop,#lbSet,#lbMates),#lobby[data-view=queue] :is(#lbTop,#lbMates){display:none}#lobby[data-view=queue] .hb{visibility:hidden}
+#lobby:not([data-view=home]) #lbGo,#lobby:not([data-view=queue]) #lbQ,#lobby:not([data-view=shop]) #lbStore,#lobby:not([data-view=climb]) #lbClimb,#lobby:not([data-view=mastery]) #lbMas,#lobby:not([data-view=forge]) :is(#lbForge,#fgBag),#lobby:not([data-view=wilds]) :is(#lbWilds,#fwTop),#lobby:is([data-view=forge],[data-view=wilds]) #wal,#lobby:is([data-view=home],[data-view=queue]) #lbBack,#lobby:not([data-view=home],[data-view=queue]) :is(#lbMe,#lbHero,#lbShop,#lbSet,#lbMates),#lobby[data-view=queue] :is(#lbTop,#lbMates){display:none}#lobby[data-view=queue] .hb{visibility:hidden}
 body[data-scr=lobby] #snd{display:none}
 /* shop */
 #lbStore,.lbPan{right:var(--r);top:calc(var(--t) + 56px);bottom:var(--b);width:min(520px,56cqw);display:flex;flex-direction:column;gap:16px;justify-content:center}
@@ -557,7 +557,6 @@ body.skr :is(#kflash,#kvig,#kitvig,#rkvig,#vyvig){display:none!important}
 #skX{position:absolute;left:var(--l);top:var(--t);height:40px;padding:0 24px;border-radius:999px;font-weight:600;font-size:15px;line-height:1}
 #skInfo{position:absolute;left:var(--l);bottom:var(--b);width:min(400px,42cqw);display:flex;flex-direction:column;align-items:flex-start;gap:8px;text-shadow:0 2px 12px rgba(20,12,30,.9)}#skInfo p{margin:0;text-wrap:pretty}
 #skKind{font-weight:600;line-height:1;color:#f5c76b}#skN{margin:0;font:italic 400 61px/1 'Gem Title',serif;letter-spacing:-.02em;white-space:nowrap}
-#skAct{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}#skR #skUse,#skR #skUseAlt{display:flex;align-items:center;gap:8px;height:44px;padding:0 20px;border-radius:999px;background:#B3123A;font-weight:700;font-size:15px;line-height:1;text-shadow:none}#skR #skUseAlt{background:rgba(255,248,236,.16)}#skR #skUse:disabled,#skR #skUseAlt:disabled{background:var(--glass);color:#f5c76b;cursor:default}#skAct svg{width:20px;height:20px;margin-left:-4px}
 #skL{position:absolute;right:var(--r);top:var(--t);bottom:var(--b);width:248px;display:flex;flex-direction:column;justify-content:center;gap:8px;overflow-y:auto;scrollbar-width:none;touch-action:pan-y}
 #skL button{flex:none;display:flex;align-items:center;gap:16px;height:56px;padding:0 16px;border-radius:21px;corner-shape:squircle;text-align:left;transition:background .12s}#skL button:not(.on):hover{background:rgba(28,19,36,.92)}
 #skL .ic{flex:none;width:28px;height:28px}#skL span{min-width:0;display:flex;flex-direction:column;gap:4px}#skL b{font:600 15px/1 Fredoka,sans-serif;white-space:nowrap}#skL small{font:500 12px/1 Fredoka,sans-serif;color:#f5c76b;white-space:nowrap}
@@ -581,21 +580,6 @@ body.skr :is(#kflash,#kvig,#kitvig,#rkvig,#vyvig){display:none!important}
 #lbMas{justify-content:flex-start;gap:8px;width:min(408px,44cqw)}
 #maScroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;scrollbar-width:none;display:flex;flex-direction:column;gap:8px;padding-bottom:8px}
 #maScroll button,#clTitles button,#skL button{touch-action:pan-y}
-#maVar button{width:100%;display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:21px;corner-shape:squircle;background:var(--glass);color:#FFF8EC;text-align:left;transition:background .12s}
-#maVar button:not(.on):hover{background:rgba(28,19,36,.92)}#maVar button.on{background:#f5c76b;color:#1C1315}
-#maVar .maSk{flex:none;width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-#maVar .maBody{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;font:500 12px/1.35 Fredoka,sans-serif}#maVar b{font:600 15px/1.1 Fredoka,sans-serif}#maVar .maBody>span{text-wrap:pretty}#maVar em{font-style:normal;font-weight:600}
-#maVar strong{display:flex;align-items:center;gap:4px;font:600 12px/1 Fredoka,sans-serif;color:#f5c76b}#maVar strong svg{width:14px;height:14px}#maVar .see{flex:none;width:20px;height:20px}
-#maSlot .seg{width:100%}#maSlot .seg button:disabled{opacity:.42;cursor:default}
-#maLoad{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-#maLoad button{display:flex;flex-direction:column;align-items:stretch;gap:8px;min-height:96px;padding:12px 14px;border-radius:21px;corner-shape:squircle;background:var(--glass);color:#FFF8EC;text-align:left;transition:background .12s}
-#maLoad button:not(.on):hover{background:rgba(28,19,36,.92)}#maLoad button.on{background:#f5c76b;color:#1C1315}
-#maLoad kbd{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:8px;background:rgba(255,248,236,.16);font:700 12px/1 Fredoka,sans-serif}#maLoad button.on kbd{background:rgba(28,19,21,.16)}
-#maLoad svg:not(.see){flex:none;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-#maLoad .maSkH{display:flex;align-items:center;gap:8px;min-width:0}
-#maLoad .maSkH>span{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}#maLoad small{font:500 12px/1 Fredoka,sans-serif;opacity:.85}#maLoad b{font:600 15px/1.1 Fredoka,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#maLoad .maSkD{font:500 12px/1.35 Fredoka,sans-serif;opacity:.88;text-wrap:pretty}
-#maLoad .see{flex:none;width:16px;height:16px;opacity:.75}
 .maLv{flex:none;min-width:36px;font:700 12px/1 Fredoka,sans-serif;color:#f5c76b;font-variant-numeric:tabular-nums;text-transform:uppercase}.on .maLv{color:#1C1315}.lk .maLv{color:#cdbfc0}
 #maTrack{display:flex;flex-direction:column;gap:8px}
 #maTrack>*{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 16px;box-sizing:border-box;border-radius:21px;corner-shape:squircle;background:var(--glass);color:#FFF8EC;text-align:left;transition:background .12s}
@@ -615,14 +599,60 @@ body.skr :is(#kflash,#kvig,#kitvig,#rkvig,#vyvig){display:none!important}
 @media (pointer:coarse){#lobby{--h:44px}#lbMates .lbB{height:44px}}
 @container stage (max-height:540px){
   #lobby{--t:calc(var(--sa-t,0px) + 12px);--b:calc(var(--sa-b,0px) + 16px)}#lbWho{font-size:48px}#lbGo,#lbQ{width:272px}#lobby #lbPlay{height:64px}
-  #lbStore,.lbPan{gap:8px;top:calc(var(--t) + 48px)}#clTrack{grid-template-columns:repeat(6,minmax(0,1fr))}#clTrack>div{padding:8px 4px}#clHome{gap:8px}#maTrack>*{padding:8px 12px;min-height:48px}#maVar button{padding:8px 12px}.clTop{padding:8px 24px}.clTop>p{font-size:12px}.clTop>p b{font-size:24px}#stGrid button{gap:4px;padding:8px 4px}.sg{width:38px;height:38px}#lbSheet .brC{gap:8px;padding:16px 24px}
+  #lbStore,.lbPan{gap:8px;top:calc(var(--t) + 48px)}#clTrack{grid-template-columns:repeat(6,minmax(0,1fr))}#clTrack>div{padding:8px 4px}#clHome{gap:8px}#maTrack>*{padding:8px 12px;min-height:48px}.clTop{padding:8px 24px}.clTop>p{font-size:12px}.clTop>p b{font-size:24px}#stGrid button{gap:4px;padding:8px 4px}.sg{width:38px;height:38px}#lbSheet .brC{gap:8px;padding:16px 24px}
 }
-@container stage (min-width:900px) and (min-height:700px){#maVar button>span{font-size:15px}.lbPan .clRule{font-size:15px}#maVar strong{font-size:15px}}
+@container stage (min-width:900px) and (min-height:700px){.lbPan .clRule{font-size:15px}}
 @container stage (orientation:portrait),(max-width:600px){
   #lobby{--l:calc(var(--sa-l,0px) + 16px);--r:calc(var(--sa-r,0px) + 16px)}#lbShop span{display:none}#lbShop{width:var(--h);padding:0}#lobby #lbMe{top:calc(var(--t) + 56px)}
   #lbGo,#lbQ{left:var(--l);width:auto}#lbHero{bottom:calc(var(--b) + 192px)}
-  #lbStore,.lbPan,#lbMas{left:var(--l);width:auto;justify-content:flex-end}#lbMas{top:calc(var(--t) + 184px);justify-content:flex-start}#maLoad{grid-template-columns:1fr 1fr}.lbPan{gap:8px}#maVar button{padding:8px 12px}#maTrack>*{padding:8px 12px;min-height:48px}.clTop{padding:8px 24px}#lbTop #wal{padding:0 12px 0 8px}
+  #lbStore,.lbPan,#lbMas{left:var(--l);width:auto;justify-content:flex-end}#lbMas{top:calc(var(--t) + 184px);justify-content:flex-start}.lbPan{gap:8px}#maTrack>*{padding:8px 12px;min-height:48px}.clTop{padding:8px 24px}#lbTop #wal{padding:0 12px 0 8px}
 }
+</style>
+<style>
+/* ===== skills and the wilds in the lobby (js/forge-ui.js), and the hunt itself (js/wilds.js) ===== */
+.fgI{flex:none;display:block}.fgI path{stroke:none}
+#fgBag{display:flex;align-items:center;gap:16px;height:var(--h);padding:0 16px;border-radius:999px;background:var(--glass);font:600 15px/1 Fredoka,sans-serif;font-variant-numeric:tabular-nums}#fgBag span{display:flex;align-items:center;gap:4px}
+#lbFgB i{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#f5c76b;color:#1C1315}#lbFgB i[hidden]{display:none}#lbFgB i svg{width:14px;height:14px;stroke-width:3}
+#lbGo #lbWd{align-self:center}#lbWd b{display:flex;align-items:center;gap:4px;margin-left:8px;color:#f5c76b;font:700 15px/1 Fredoka,sans-serif}#lbWd b svg{width:16px;height:16px}
+#fuTiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+#fuTiles button{display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 4px;border-radius:21px;corner-shape:squircle;background:var(--glass);color:#FFF8EC;transition:background .12s}
+#fuTiles button:hover{background:rgba(28,19,36,.92)}#fuTiles button.on{background:#f5c76b;color:#1C1315}
+#fuTiles b{font:600 12px/1.1 Fredoka,sans-serif;text-align:center;text-wrap:balance;min-height:26px;display:grid;place-items:center}#fuTiles button>span:last-child{display:flex;align-items:center;gap:4px;height:12px;font:500 12px/1 Fredoka,sans-serif}#fuTiles button>span:last-child svg{width:12px;height:12px}
+.fuG{position:relative;display:grid;place-items:center;width:48px;height:48px;--c1:#ede6ff;--c2:#c4b5fd;--c3:#a78bfa;--c4:#7c5cd6;--c5:#4a3386}.fuG.u{--c1:#ffe3ec;--c2:#ff9dbb;--c3:#e8447a;--c4:#b3123a;--c5:#6b0a26}
+.fuG .gem{position:absolute;inset:0;width:100%;height:100%;stroke:none}.fuG svg:not(.gem){position:relative;width:24px;height:24px;fill:none;stroke:#FFF8EC;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 1.500px rgba(28,19,36,.9))}
+#fuTiles button:not(.in) .fuG{--c1:#8d8494;--c2:#776e80;--c3:#635a6d;--c4:#4f4759;--c5:#393242}
+.fuC{display:flex;flex-direction:column;gap:12px;padding:24px;border-radius:34px;corner-shape:squircle;background:var(--glass)}
+.fuC h3{margin:0;font:400 italic 38px/1 'Gem Title',serif;letter-spacing:-.02em}.fuC p{font:500 15px/1.35 Fredoka,sans-serif;text-wrap:pretty}
+#fuHead{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:var(--h)}#fuHead .seg{background:rgba(255,248,236,.12)}#fuHead .seg button{padding:0 16px}
+.fuC .lbB{background:rgba(255,248,236,.14)}.fuC .lbB:hover{background:rgba(255,248,236,.24)}
+#fuSay{min-height:2.700em}#fuNext{min-height:2.700em}#fuNext b{color:#f5c76b;font-weight:600;margin-right:4px}
+#fuPath{position:relative;display:flex;justify-content:space-between}#fuPath::before,#fuPath::after{content:'';position:absolute;top:50%;left:5%;height:4px;margin-top:-2px;border-radius:999px}#fuPath::before{width:90%;background:rgba(255,248,236,.2)}#fuPath::after{width:calc(var(--v)*90%);background:#f5c76b}
+#lobby #fuPath button{position:relative;z-index:1;flex:1;display:grid;place-items:center;height:40px;padding:0;background:none}
+#fuPath i{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#4c4257;color:#FFF8EC;font:700 12px/1 Fredoka,sans-serif;font-variant-numeric:tabular-nums;transition:scale .12s}#fuPath .big i{width:34px;height:34px}#fuPath .got i{background:#f5c76b;color:#1C1315}#fuPath .nx i{background:#FFF8EC;color:#1C1315}#fuPath .at i{scale:1.200}
+.fuB{display:flex;align-items:center;gap:8px}#fuCost{flex:1;display:flex;flex-wrap:wrap;gap:4px 12px;font:600 12px/1 Fredoka,sans-serif;font-variant-numeric:tabular-nums}#fuCost span{display:flex;align-items:center;gap:4px;white-space:nowrap}#fuCost .no{color:#ffb3a8}
+#fuUse .seg{background:rgba(255,248,236,.12)}#fuUse .seg button{padding:0 12px}
+#lobby :is(#fuGo,#fwGo){height:48px;padding:0 24px;border-radius:999px;background:#B3123A;color:#FFF8EC;font:700 15px/1 Fredoka,sans-serif;white-space:nowrap;transition:filter .12s}#lobby :is(#fuGo,#fwGo):hover{filter:brightness(1.120)}#lobby :is(#fuGo,#fwGo,#fwSw):disabled{background:rgba(255,248,236,.14);filter:none;cursor:default}
+#lbWilds{width:min(440px,48cqw)}
+#fwTop{display:flex;align-items:center;gap:8px;height:var(--h);padding:0 16px 0 8px;border-radius:999px;background:var(--glass);font:500 15px/1 Fredoka,sans-serif}#fwE{display:flex;align-items:center;gap:4px;font:700 24px/1 Fredoka,sans-serif;color:#f5c76b;font-variant-numeric:tabular-nums}#fwE svg{width:24px;height:24px}
+#fwLv{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}#lobby #fwLv button{display:grid;place-items:center;height:48px;border-radius:21px;corner-shape:squircle;background:var(--glass);color:#FFF8EC;font:700 24px/1 Fredoka,sans-serif;font-variant-numeric:tabular-nums}#lobby #fwLv button.got{color:#f5c76b}#lobby #fwLv button:not(.on):not(:disabled):hover{background:rgba(28,19,36,.92)}#lobby #fwLv button.on{background:#f5c76b;color:#1C1315}#fwLv button:disabled{color:#a99fae;cursor:default}#fwLv svg{width:20px;height:20px}
+#fwH{display:flex;flex-wrap:wrap;gap:8px 16px;font:600 15px/1 Fredoka,sans-serif;font-variant-numeric:tabular-nums}#fwH:empty{display:none}#fwH span{display:flex;align-items:center;gap:4px}#lbWilds .fuB{justify-content:flex-end;margin-top:4px}#lobby #fwGo{min-width:136px}#lobby #fwSw{height:48px;padding:0 24px}
+@container stage (max-height:540px){
+  #fuTiles button{padding:8px 4px;gap:4px}.fuG{width:34px;height:34px}.fuG svg:not(.gem){width:18px;height:18px}.fuC{padding:12px 16px;gap:4px;border-radius:21px}.fuC h3{font-size:24px}.fuC p{font-size:12px}#fuHead{min-height:0}#lobby #fuPath button{height:36px}
+  #lbWilds .fuC{padding:16px 24px;gap:8px}#lobby #fwLv button{height:44px;font-size:15px}}
+@container stage (orientation:portrait),(max-width:600px){
+  #lbHero{bottom:calc(var(--b) + 248px)}#lbForge,#lbWilds{left:var(--l);width:auto}#lbHero .hb .lbB{padding:0 12px}#lbHero .hb #lbMasB{padding-left:8px}#fuTiles{gap:4px}.fuC{padding:16px}.fuB{flex-wrap:wrap}#fuCost{flex-basis:100%}#fuUse{flex:1}#fgBag{gap:12px;padding:0 12px}#fuHead .seg button{padding:0 8px;font-size:12px}}
+/* the hunt: time and goal on top, what you carry under it, nothing of the match */
+#wdH,#wdBag,#wdEnd{display:none}body.wilds:not(.titling) #wdH{display:flex}body.wilds:not(.titling) #wdBag{display:flex}
+body.wilds :is(#stats,#brFeed,#brWarn,#brGear,#brAuto,#brDuel,#brHunt,#restart,#over){display:none!important}
+#wdH{position:absolute;z-index:20;top:calc(var(--sa-t,0px) + 16px);left:50%;transform:translateX(-50%);flex-direction:column;align-items:center;gap:4px;pointer-events:none;color:#FFF8EC;text-shadow:0 1px 2px rgba(30,20,12,.55),0 2px 12px rgba(30,20,12,.6)}#wdH p{margin:0}#wdT{font:400 italic 38px/1 'Gem Title',serif;letter-spacing:-.02em;font-variant-numeric:tabular-nums}#wdT.low{color:#ffb3a8}#wdS{font:600 15px/1 Fredoka,sans-serif;white-space:nowrap}
+#wdBag{position:absolute;z-index:20;top:calc(var(--sa-t,0px) + 16px);left:calc(var(--sa-l,0px) + 16px);flex-wrap:wrap;gap:8px 16px;max-width:min(320px,28cqw);pointer-events:none;color:#FFF8EC;font:700 15px/1 Fredoka,sans-serif;font-variant-numeric:tabular-nums;text-shadow:0 1px 2px rgba(30,20,12,.55),0 2px 12px rgba(30,20,12,.6)}#wdBag span{display:flex;align-items:center;gap:4px}#wdBag .fgI{filter:drop-shadow(0 1px 2px rgba(30,20,12,.6))}
+body.wilds:is(.brIntro,.brBars) :is(#wdH,#wdBag){visibility:hidden}
+#wdEnd{position:fixed;inset:0;z-index:41;place-items:center;background:radial-gradient(ellipse 80% 70% at 50% 50%,rgba(30,20,12,.82),rgba(30,20,12,.56));color:#FFF8EC;font-family:Fredoka,sans-serif}#wdEnd.on{display:grid}body.wilds:has(#wdEnd.on) :is(#wdH,#wdBag,#brMap,#acts,#nova,#roll,#hud,#hpTop,#skills,#joy,#pz,#snd,#brPlace,#combo){visibility:hidden!important}
+.wdC{display:flex;flex-direction:column;align-items:center;gap:24px;padding:16px;max-width:calc(100cqw - 32px);box-sizing:border-box;text-align:center;text-shadow:0 2px 10px rgba(30,20,12,.6)}.wdC h2{margin:0;font:400 italic 99px/.9 'Gem Title',serif;letter-spacing:-.02em;color:#f5c76b}.wdC p{margin:0;font:600 24px/1.2 Fredoka,sans-serif;text-wrap:balance}
+#wdEl{display:flex;flex-wrap:wrap;justify-content:center;gap:16px 32px}#wdEl div{display:flex;flex-direction:column;align-items:center;gap:8px}#wdEl b{font:700 24px/1 Fredoka,sans-serif;font-variant-numeric:tabular-nums}#wdEl span{font:500 12px/1 Fredoka,sans-serif}
+.wdB{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;margin-top:8px}.wdB button{height:48px;padding:0 24px;border:0;border-radius:999px;background:none;color:#FFF8EC;font:600 15px/1 Fredoka,sans-serif;cursor:pointer;text-shadow:inherit}.wdB button:hover{background:rgba(255,248,236,.14)}.wdB #wdAgain{padding:0 40px;background:#FFF8EC;color:#1C1315;font-size:24px;text-shadow:none}.wdB #wdAgain:hover{filter:brightness(1.060)}.wdB #wdAgain:disabled{background:rgba(255,248,236,.2);color:#FFF8EC;cursor:default}.wdB button:focus-visible{outline:3px solid #f5c76b;outline-offset:2px}
+@container stage (max-height:540px){.wdC{gap:16px}.wdC h2{font-size:61px}.wdC p{font-size:15px}}
+@container stage (orientation:portrait){.wdC h2{font-size:61px}.wdC p{font-size:15px}#wdBag{top:calc(var(--sa-t,0px) + 88px);max-width:200px}#wdH{left:calc(var(--sa-l,0px) + 16px);transform:none;align-items:flex-start}}
 </style>
 <style>
 /* ===== menus: landing, lobby, character select, mode select =====
@@ -1279,7 +1309,7 @@ body.royale #overT .duoS b{font:600 38px/1 Fredoka,sans-serif;font-variant-numer
 <script type="module">
 import * as THREE from 'three';
 import { buildGemChibi, tickGems, gemGeo, gemMat, gemInstMat, GEM_LIGHT, DIM, PALS } from './gem-chibi.js?v=bloom11';
-import { loadSave, writeSave } from './meta/save.js?v=6';
+import { loadSave, writeSave } from './meta/save.js?v=7';
 import { survivalShards, storyReward, recordStage, grant, spend, unlocked } from './meta/economy.js?v=2';
 import { CHAPTER, STAGES, CAST, DLG as STORY_DLG } from './story/ch1.js?v=6';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -1291,8 +1321,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 Object.assign(window,{THREE,GEM_LIGHT,buildGemChibi,tickGems,gemGeo,gemMat,gemInstMat,DIM,PALS,loadSave,writeSave,survivalShards,storyReward,recordStage,grant,spend,unlocked,CHAPTER,STAGES,CAST,STORY_DLG,EffectComposer,RenderPass,UnrealBloomPass,OutputPass,BokehPass,mergeGeometries});
 </script>
 <script defer src="./js/core.js?v=21"></script>
-<script defer src="./js/net.js?v=10"></script>
-<script defer src="./js/variants.js?v=2"></script>
+<script defer src="./js/net.js?v=11"></script>
+<script defer src="./js/variants.js?v=3"></script>
 <script defer src="./js/world.js?v=16"></script>
 <script defer src="./js/herolooks.js?v=3"></script>
 <script defer src="./js/heroes2.js?v=6"></script>
@@ -1305,7 +1335,7 @@ Object.assign(window,{THREE,GEM_LIGHT,buildGemChibi,tickGems,gemGeo,gemMat,gemIn
 <script defer src="./js/enemies.js?v=23"></script>
 <script defer src="./js/forest-foes.js?v=2"></script>
 <script defer src="./js/map-foes.js?v=1"></script>
-<script defer src="./js/combat.js?v=41"></script>
+<script defer src="./js/combat.js?v=42"></script>
 <script defer src="./js/moves.js?v=9"></script>
 <script defer src="./js/skills.js?v=24"></script>
 <script defer src="./js/game.js?v=31"></script>
@@ -1327,7 +1357,7 @@ body.cut #dlg .dlA{display:none}
 body.nolv #lvB,body.nolv #lvT,body.nolv #xpT,body.nolv #xpBar{display:none!important} /* story: no level-ups, so no level or xp readouts */
 @media(max-width:600px){body.cut #dlg .dlC{padding:24px 32px;border-radius:38px}body.cut #dlN{font-size:24px}body.cut #dlT{font-size:16px}}</style>
 
-<script defer src="./js/update.js?v=61"></script>
+<script defer src="./js/update.js?v=62"></script>
 <script defer src="./js/royale-light.js?v=3"></script>
 <script defer src="./js/camera.js?v=24"></script>
 <script defer src="./js/xray.js?v=3"></script>
@@ -1357,27 +1387,34 @@ body.nolv #lvB,body.nolv #lvT,body.nolv #xpT,body.nolv #xpBar{display:none!impor
 <script defer src="./js/royale-sands.js?v=5"></script>
 <script defer src="./js/royale-fair.js?v=2"></script>
 <script defer src="./js/royale-fuse.js?v=3"></script>
-<script defer src="./js/royale-bots.js?v=39"></script>
-<script defer src="./js/royale-kits.js?v=16"></script>
+<script defer src="./js/royale-bots.js?v=40"></script>
+<script defer src="./js/royale-kits.js?v=17"></script>
 <script defer src="./js/royale-kits2.js?v=6"></script>
 <script defer src="./js/royale-koa-iris.js?v=5"></script>
-<script defer src="./js/royale-loot.js?v=8"></script>
+<script defer src="./js/royale-loot.js?v=9"></script>
 <script defer src="./js/royale-duel.js?v=6"></script>
 <script defer src="./js/royale-cloak.js?v=4"></script>
 <script defer src="./js/royale-anim.js?v=14"></script>
 <script defer src="./js/royale-power.js?v=9"></script>
 <script defer src="./js/royale-icons.js?v=1"></script>
 <script defer src="./js/royale-hunt.js?v=1"></script>
-<script defer src="./js/royale.js?v=60"></script>
+<script defer src="./js/royale.js?v=61"></script>
 <script defer src="./js/royale-intro.js?v=3"></script>
-<script defer src="./js/duo.js?v=16"></script>
+<script defer src="./js/duo.js?v=17"></script>
 <script defer src="./js/squad.js?v=4"></script>
 <script defer src="./js/practice.js?v=5"></script>
 <script defer src="./js/lobby.js?v=3"></script>
-<script defer src="./js/climb.js?v=8"></script>
+<script defer src="./js/forge.js?v=1"></script>
+<script defer src="./js/climb.js?v=9"></script>
 <script defer src="./js/poses.js?v=2"></script>
-<script defer src="./js/skillroom.js?v=2"></script>
-<script defer src="./js/royale-rise.js?v=1"></script>
+<script defer src="./js/skillroom.js?v=3"></script>
+<script defer src="./js/royale-rise.js?v=2"></script>
+<script defer src="./js/arts.js?v=1"></script>
+<script defer src="./js/arts-kit.js?v=1"></script>
+<script defer src="./js/arts-ult.js?v=1"></script>
+<script defer src="./js/royale-wilds.js?v=1"></script>
+<script defer src="./js/wilds.js?v=1"></script>
+<script defer src="./js/forge-ui.js?v=1"></script>
 <script defer src="./js/royale-warm.js?v=2"></script>
 <script defer src="./js/cards.js?v=1"></script>
 <script defer src="./js/app.js?v=20"></script>

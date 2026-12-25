@@ -6,7 +6,7 @@ await start('sword','BR.auto=false');await wait(400);
 await evalJS(`{window.K=BR.bots[0];BR.bots.slice(1).forEach(b=>{scene.remove(b.g);b.state='dead'});BR.bots=[K];enemies=[K];BR.storm.t=1e6;
   window.kill=(type,by)=>{const n=BR.loot.length;spawnEnemy(type,P.x+2,P.z,'fire',{elite:false});const e=enemies[enemies.length-1];e.isPest=!TYPES[type].slam;e.isGuardian=!e.isPest;e.state='chase';e.tier=1;e.lastBy=by;e.by=by;killEnemy(e,!by.isMe);return BR.loot.length-n};
   window.wipe=()=>{for(const u of[BR.me,K]){u.hunt=[];u.hk=null;u.hBurn=0;u.chill=0;u.huntT=0}P.hp=P.max;P.burn=P.chill=P.inv=0;P.guard=0;K.hp=K.max;K.guard=0;K.rollT=0;K.inv=0;K.act=null;K.rollCD=99;K.state='chase';BR.gear.power=BR.gear.boots=BR.gear.armor=0;K.gear.power=K.gear.armor=K.gear.boots=0};G.paused=true;wipe()}0`);
-const all=await J('Object.keys(BR_HUNT)'),maps=await J(`Object.values(BR_MAPS).flatMap(m=>m.pests||[])`);
+const all=await J('Object.keys(BR_HUNT)'),maps=await J(`Object.values(BR_MAPS).filter(m=>!m.wild).flatMap(m=>m.pests||[])`);
 ok('every kind that lives on a map has a trait',maps.length>0&&maps.every(k=>all.includes(k)),maps.join(' '));
 ok('no monster drops loot',(await J(`BR_HUNT&&Object.keys(BR_HUNT).map(k=>kill(k,BR.me))`)).every(n=>n===0));
 ok('all of them stack, capped',await J(`BR.me.hunt.length===Object.keys(BR_HUNT).length&&BR.me.hk.dmg===BRH.cap.dmg&&BR.me.hk.cut===BRH.cap.cut`));

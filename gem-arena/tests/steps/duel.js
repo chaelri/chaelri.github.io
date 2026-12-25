@@ -2,7 +2,7 @@
 //   node tests/play.mjs tests/steps/duel.js --url '?mute&dev' --cls sword|bow|support      (--cls = your hero)
 const cls=process.argv[process.argv.indexOf('--cls')+1]||'sword';let bad=0;
 const ok=(n,c,x='')=>{if(!c)bad++;console.log(c?'pass':'FAIL',cls,n,x)};
-await evalJS(`BR.roster={sword:2,bow:1,support:1};BR.guards=false;0`);await start(cls,'BR.auto=false');
+await evalJS(`AR.kits=false;BR.roster={sword:2,bow:1,support:1};BR.guards=false;0`);await start(cls,'BR.auto=false');
 await evalJS(`{BR.hold=0;BR.storm.t=1e6;window.S=BR.bots.filter(b=>b.cls==='sword');window.K=S[0];window.K2=S[1];window.W=BR.bots.find(b=>b.cls==='bow');
  {const h=brHurtMe;brHurtMe=function(d){const p=P.hp;h.apply(this,arguments);if(window.A)A.took=(A.took||0)+p-P.hp}}
  window.key=(c,d)=>dispatchEvent(new KeyboardEvent(d?'keydown':'keyup',{code:c,key:'d',bubbles:true}));

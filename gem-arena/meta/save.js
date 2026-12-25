@@ -24,7 +24,9 @@ export function defaults(now = 0) {
     /* every palette that was free on the old title screen stays owned */
     skins: { owned: { rose: 1, cyan: 1, amethyst: 1, emerald: 1, gold: 1 } },
     up: {},
-    /* the shop: what you unlocked (id: 1), and what you have on. Looks are per hero. Nothing in here makes anybody stronger */
+    /* the forge (js/forge.js): skill levels and what is equipped per hero, monster materials, energy for today, how deep into the wilds */
+    forge: { lv: {}, eq: {}, bag: { fire: 0, water: 0, nature: 0, fireC: 0, waterC: 0, natureC: 0, crown: 0 }, en: { d: '', n: 0 }, wild: { top: 0, best: {} } },
+    /* the shop: what you unlocked (id: 1), and what you have on. Looks are per hero. Nothing in the shop makes anybody stronger; skill levels live in forge */
     own: {},
     eq: { look: {}, trail: '', ko: '', var: {} },
     /* the climb (js/climb.js): place at the academy, points per hero, the title you wear */
@@ -62,6 +64,9 @@ export function repair(s, now = 0) {
   s.surv.best.wave = int0(s.surv.best.wave); s.surv.best.kills = int0(s.surv.best.kills); s.surv.runs = int0(s.surv.runs);
   if (!HEROES.includes(s.sel.char)) s.sel.char = 'sword';
   for (const c of CHARS) if (typeof s.chars[c].skin !== 'string') s.chars[c].skin = c === 'bow' ? 'cyan' : c === 'support' ? 'gold' : 'rose';
+  for (const k of Object.keys(s.forge.bag)) s.forge.bag[k] = int0(s.forge.bag[k]);
+  s.forge.en.n = Math.min(99, int0(s.forge.en.n)); s.forge.wild.top = Math.min(10, int0(s.forge.wild.top));
+  for (const c of Object.keys(s.forge.lv)) { if (!isObj(s.forge.lv[c])) { delete s.forge.lv[c]; continue; } for (const k of Object.keys(s.forge.lv[c])) s.forge.lv[c][k] = Math.min(10, int0(s.forge.lv[c][k])); }
   if (s.ledger.length > 100) s.ledger = s.ledger.slice(-100);
   for (const id of Object.keys(s.story.done)) {
     const d = s.story.done[id];

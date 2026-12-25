@@ -16,7 +16,7 @@ for(const c of all){if(only&&!only.includes(c))continue;
 await J(`SV.s.sel.char='sword';0`);
 ok(await J(`!document.body.classList.contains('skr')&&VAR.force===null&&!PRAC.on&&camera.view&&!camera.view.enabled`),'everything is put back');
 ok(await J(`JSON.stringify(SV.s.eq)+SV.s.rank.n+SV.s.sel.char`)===save,'watching changes nothing in the save');
-/* mastery: watching a locked version, and wearing an open one */
-await J(`G.cls='sword';lbView('mastery');document.querySelector('#maVar [data-v="1"]').click();0`);await until(`SKR.on&&BR.on&&!washBusy`);ok(await J(`SKR.k==='whirl'&&SKR.v===1&&$('skUse').disabled&&!varWants('sword')`),'a locked version can be watched, not worn');
-await J(`masOf('sword').p=100;skrDraw();$('skUse').click();0`);ok(await J(`varWants('sword')&&$('skUse').disabled`),'use this version');await J('skrClose();0');ok(await until(`UI.scr==='lobby'&&LB.view==='mastery'&&!washBusy`),'back to mastery');await wait(500);await shot('mastery');
+/* watching from the skills panel, and back to it */
+await J(`G.cls='sword';FU.id='s3';lbView('forge');0`);await J(`FU.id='s3';fuDraw();$('fuSee').click();0`);await until(`SKR.on&&BR.on&&!washBusy`);ok(await J(`SKR.k===fgKey('sword','s3')&&fgRaw('sword','s3')===0`),'a closed skill can be watched before it is opened');
+await J('skrClose();0');ok(await until(`UI.scr==='lobby'&&LB.view==='forge'&&!washBusy`),'back to the skills panel');await wait(500);await shot('forge');
 console.log(errors.length?'FAIL '+errors.slice(0,4).join('\n'):'ok   no errors');

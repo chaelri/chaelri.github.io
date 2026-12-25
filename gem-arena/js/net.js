@@ -7,7 +7,7 @@
      netFast(m)  only the newest matters (positions). Lost ones are never sent again.
    js/duo.js decides what the messages mean. */
 const MP={on:false,room:false,host:false,mode:'duel',peer:null}; /* on = inside a two player match. Read by the royale files */
-const NET={V:10,open:false,sid:null,me:null,it:null,peerSid:null,host:false,pc:null,ev:null,fs:null,p2p:false,rtt:0,last:0,tx:0,rx:0,hold:new Map(),wait:[],ackd:0,out:{},outEv:[],n:0,tryAt:0,db:null,offs:[],
+const NET={V:11,open:false,sid:null,me:null,it:null,peerSid:null,host:false,pc:null,ev:null,fs:null,p2p:false,rtt:0,last:0,tx:0,rx:0,hold:new Map(),wait:[],ackd:0,out:{},outEv:[],n:0,tryAt:0,db:null,offs:[],
   onMsg:null,onFast:null,onState:null,onPeer:null};
 const NET_DB='https://chaelri-hub-2612-default-rtdb.asia-southeast1.firebasedatabase.app',NET_ICE=[{urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']}];
 const NET_ROOM=(new URLSearchParams(location.search).get('room')||'home').replace(/[^\w-]/g,''),NET_RELAY=new URLSearchParams(location.search).has('relay'); /* ?relay: never go direct, to test the fallback */

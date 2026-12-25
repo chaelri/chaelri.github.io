@@ -255,14 +255,14 @@ function brEquip(cls){
   if(cls==='veya'){setKnight(false);setScout(false);setGear('veya');sword.visible=backSword.visible=bow.visible=backBow.visible=false;P.slots=['briar','seed'];applyEl('nature')}
   if(cls==='rook'){setKnight(false);setScout(false);setGear('rook');sword.visible=backSword.visible=bow.visible=backBow.visible=false;P.slots=['tripwire','railrush'];applyEl('water')}
   if(KIT[cls]){setKnight(false);setScout(false);setGear(cls);sword.visible=backSword.visible=bow.visible=backBow.visible=false;P.slots=KIT[cls].slots.slice();applyEl(KIT[cls].el)}
-  varApplySlots(cls);
+  fgSlots(cls);varApplySlots(cls);
   U.eagle=0;for(const k of P.slots){const b=varBase(k);U[b]=Math.max(1,U[b]||0);U[k]=Math.max(1,U[k]||0)}hero.setPalette(skinOf(cls));battleWarden.show(cls==='support');setNovaIcon(cls);
   Object.assign(P,{max:cfg.hp,hp:cfg.hp,guard:0,charge:0,lv:1,xp:0,inv:0,venom:0,venomN:0,shock:0,shockGold:false,cond:0,acd:{},acdMax:{}});hpGhost=P.max;renderActs();renderHp();BR.me=brMakeMe();}
 /* which place: the one you picked, or the next out of a shuffled pair, so you never get the same one three times running. Two players: the host's phone decides */
 let brMapBag=[];
 function brNextMap(){
   if(MP.on&&!MP.host&&DUO.init)return DUO.init.map;const q=new URLSearchParams(location.search).get('map');if(BR_MAPS[q])return q;if(BR.nextMap){const m=BR.nextMap;BR.nextMap=null;return m}if(!brQuick()&&BR_MAPS[BR.pick])return BR.pick;
-  if(!brMapBag.length)brMapBag=Object.keys(BR_MAPS).sort(()=>Math.random()-.5);return brMapBag.pop()}
+  if(!brMapBag.length)brMapBag=Object.keys(BR_MAPS).filter(k=>!BR_MAPS[k].wild).sort(()=>Math.random()-.5);return brMapBag.pop()}
 /* solo rivals: whoever the lobby found, or that many different heroes. foes 0 = exactly BR.roster (the tests use it) */
 const brOthers=n=>BR_KEYS.filter(k=>k!==G.cls).sort(()=>Math.random()-.5).slice(0,n);
 function brSoloFoes(){
@@ -304,14 +304,14 @@ function royaleTick(dt,raw){
 const royaleCollide=(o,r)=>brWallPush(o,r),royalePointInWall=(x,z,p)=>brInWall(x,z,p),
 /* who your hero goes for by itself. While you are hidden it holds back until they are close, so you can ambush; a skill opens the fight */
 royaleCanTarget=e=>{if(e.ally||BR.can&&!BR.can(e))return false;if(e.isBox&&enemies.some(q=>q!==e&&q.isBot&&!q.ally&&q.state!=='dead'&&q.g.visible&&!(BR.can&&!BR.can(q))&&brClear(P.x,P.z,q.x,q.z)&&Math.hypot(q.x-P.x,q.z-P.z)-q.T.r<royaleRange()))return false;/* a hero fight comes before a box, monsters compete by distance */if(e.isBot&&!e.g.visible||!brClear(P.x,P.z,e.x,e.z))return false;const me=BR.me;return brBushAt(P.x,P.z)<0||G.time<(me.openT||0)||Math.hypot(e.x-P.x,e.z-P.z)<(ROLE_OF[G.cls]==='marksman'?7:4)};
-const royalePowerMult=()=>BR.on?BR_LOOT.power.v[BR.gear.power]*(1+brHK(BR.me,'dmg')):1,royaleSpeedMult=()=>BR.on?(BR.hold>0||BR.rootT>0||BR.over?0:BR_LOOT.boots.v[BR.gear.boots]*(1+brHK(BR.me,'spd'))*(BR.me.kSlow>G.time?.55:1)*brWade(P)):1;
+const royalePowerMult=()=>BR.on?BR_LOOT.power.v[BR.gear.power]*(1+brHK(BR.me,'dmg')):1,royaleSpeedMult=()=>BR.on?(BR.hold>0||BR.rootT>0||BR.over?0:BR_LOOT.boots.v[BR.gear.boots]*(1+brHK(BR.me,'spd'))*fgHaste()*(BR.me.kSlow>G.time?.55:1)*brWade(P)):1;
 {const n=tryNova;tryNova=function(){if(BR.on&&(BR.hold>0||BR.over||brHeldBy(BR.me)))return;return n.apply(this,arguments)}}
 const royaleRange=()=>BR.me?brReach(BR.me):3,royaleZoom=()=>(VW()<VH()?1.05:1.36)*BR.zoom;
 function royaleHit(e,dmg,o){ // your damage against heroes: same length of fight as theirs against you. 0 = a wall was in the way
   if(o.kind!=='nova'&&!KA.ult&&!brClear(P.x,P.z,e.x,e.z)&&!brClear(o.x,o.z,e.x,e.z))return 0;
-  if(e.isGuardian||e.isPest){e.angry=e.lastBy=BR.me;const n=Math.max(1,Math.round(dmg*.8));brChargeHit(BR.me,e,Math.min(n,24));brHuntHit(BR.me,e,Math.min(n,e.hp));if(e.net)duoHit(e,n,o);return n}
+  if(e.isGuardian||e.isPest){e.angry=e.lastBy=BR.me;const mk=fgKind(o),n=Math.max(1,Math.round(fgMob(dmg,o,mk)*fgPow(e,mk,o)));brChargeHit(BR.me,e,Math.min(n,24));brHuntHit(BR.me,e,Math.min(n,e.hp));if(e.net)duoHit(e,n,o);return n}
   if(!e.isBot)return dmg;if(e.rollT>0||brBlocked(e))return 0;const k=o.kind==='nova'||o.ult||KA.ult?2:o.basic?0:ultOn()?2:1;BR.hitK=k;
-  let n=Math.max(1,Math.round(Math.min(dmg*BR_T.me[G.cls][k],BR_T.cap[k])));if(e.net)duoHit(e,n,o);else n=brTough(e,n);e.hitBy=BR.me;e.hitT=G.time;e.hurtT=.12;brOpen(e,.8);brDodge(e,P);if(k<2){brChargeHit(BR.me,e,n);brHuntHit(BR.me,e,n)}if(!e.net)brThorns(e,BR.me,n);
+  let n=Math.max(1,Math.round((o.fix??Math.min(dmg*BR_T.me[G.cls][k],BR_T.cap[k]))*fgPow(e,k,o)));if(e.net)duoHit(e,n,o);else n=brTough(e,n);e.hitBy=BR.me;e.hitT=G.time;e.hurtT=.12;brOpen(e,.8);brDodge(e,P);if(k<2){brChargeHit(BR.me,e,n);brHuntHit(BR.me,e,n)}if(!e.net)brThorns(e,BR.me,n);
   const g=Math.min(e.guard,n);e.guard-=g;if(g)brShieldHit(e,e.guard);const left=Math.max(0,Math.round(n-g));if(!left){popNum(e.x,3,e.z,'shield','dot','#6fd8ff');e.flash.value=.7;sfx('freeze');return 0}brImpact(e,k>0&&n>=14||n>=26,o.x,o.z,BR.me);return left}
 
 /* ---- setup screen ---- */
@@ -395,7 +395,7 @@ function royaleRenderSetup(){
    Nothing turns and nothing fades. The random tile shows a slice of each */
 const BR_THUMBS={im:{},air:{court:['#ffc2d4','#e8f3b0'],forest:['#ffb347','#e88a2e'],bay:['#ffffff','#ffffff'],sands:['#fff0c4','#ffe2a0'],fair:['#ffd66f','#7fe0d6','#ff9fb8']}};
 function brMapThumbsInit(){
-  const mr=$('brMapRow'),T=BR_THUMBS;if(!mr||T.on)return;T.on=true;const ids=Object.keys(BR_MAPS),tiles=[...mr.querySelectorAll('[data-map]')].map(b=>[b.dataset.map,b.querySelector('.scene')]);
+  const mr=$('brMapRow'),T=BR_THUMBS;if(!mr||T.on)return;T.on=true;const ids=Object.keys(BR_MAPS).filter(id=>!BR_MAPS[id].wild),tiles=[...mr.querySelectorAll('[data-map]')].map(b=>[b.dataset.map,b.querySelector('.scene')]);
   const paint=(m,c,x,w)=>{const H=c.canvas.height,k=Math.max(w/m.naturalWidth,H/m.naturalHeight),sw=w/k,sh=H/k;c.drawImage(m,(m.naturalWidth-sw)/2,(m.naturalHeight-sh)*.42,sw,sh,x,0,w,H)};
   for(const[i,id]of ids.entries()){const m=T.im[id]=new Image();m.onload=()=>{for(const[k,s]of tiles){const c=s.querySelector('canvas').getContext('2d'),W=c.canvas.width,w=W/ids.length;if(k===id)paint(m,c,0,W);else if(k==='mix'){paint(m,c,i*w,w);if(i){c.fillStyle='#F6F0E1';c.fillRect(i*w-2,0,4,c.canvas.height)}}}};m.src=brMapPic(id);new Image().src=brMapPic(id,1)}
   for(const[id,s]of tiles){const a=brAir(id,6);if(a)s.append(a)}}

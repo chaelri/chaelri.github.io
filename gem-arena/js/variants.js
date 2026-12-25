@@ -1,6 +1,6 @@
 'use strict';
 /* ================= skill variants =================
-   Mastery level 2 with a hero opens a second version of one of their skills. It plays differently, it is not stronger:
+   Level 5 of one of a hero's skills (js/forge.js) turns it into a second version. It plays differently:
    what it gains in one place it pays for in another (tests/steps/variants.js and tests/steps/variant-duel.js keep that honest).
    Yours is read when you become the hero (varEquip, from brEquip). Rivals always use the standard skill; the other phone tells us
    its choice (u.vr). The rules sit next to the original skills, behind skv(u, hero); the bigger ones are down here. */
@@ -26,8 +26,7 @@ const isVarKey=k=>typeof k==='string'&&k.endsWith('+'),varBase=k=>isVarKey(k)?k.
 const varKeyOf=cls=>VARS[cls].slot+'+';
 const varDefaultIdx=cls=>BASE_SLOTS[cls]?Math.max(0,BASE_SLOTS[cls].indexOf(VARS[cls].slot)):0;
 function varSavedSlot(cls){
-  if(masLv(cls)<2)return -1;const v=SV.s.eq.var&&SV.s.eq.var[cls];
-  if(v==='s1')return 0;if(v==='s2')return 1;return v?varDefaultIdx(cls):-1}
+  if(!fgForm(cls))return -1;const e=fgEq(cls),id=fgVarId(cls);return e.a===id?0:e.b===id?1:-1}
 const varWants=cls=>varSavedSlot(cls)>=0;
 function varSlotOf(cls){return VAR.force!=null?(VAR.force?varDefaultIdx(cls):-1):varSavedSlot(cls)}
 function varEquip(cls){const i=varSlotOf(cls);VAR.on=i>=0?cls:'';VAR.slotIdx=i}
@@ -36,7 +35,7 @@ function varApplySlots(cls){const i=varSlotOf(cls);if(i>=0&&P.slots[i])P.slots[i
 const skv=(u,cls)=>u===P||!!u&&u.isMe?VAR.on===cls:!!u&&!!u.vr&&u.cls===cls;
 const varOfKey=k=>{if(!isVarKey(k))return null;const b=varBase(k);for(const c in VARS)if(VARS[c].slot===b)return VARS[c];return null};
 const varSlot=k=>varOfKey(k)||(VAR.on&&VARS[VAR.on].slot===k&&!P.slots.includes(k+'+')?VARS[VAR.on]:null);
-const skName=k=>{const v=varSlot(k);return v?v.name:UPS[varBase(k)][0]},skIcon=k=>{const v=varSlot(k);return v?v.i:ACI[varBase(k)]};
+const skName=k=>{const v=varSlot(k);return v?v.name:ART[k]?ART[k].name:UPS[varBase(k)][0]},skIcon=k=>{const v=varSlot(k);return v?v.i:ART[k]?ART[k].i:ACI[varBase(k)]};
 const vrMoves=e=>!e.net&&!e.isBox&&!e.isGuardian&&!(e.T&&e.T.boss)&&!(G.mode==='royale'&&e.isBot&&(brInvul(e)||brUlting(e)));
 
 /* ---- Kael, fire vortex: hits tug, and anyone just outside the blade is drawn toward it ---- */

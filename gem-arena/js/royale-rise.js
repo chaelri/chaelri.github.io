@@ -9,7 +9,7 @@
    Two players: each phone does this for the fighters it owns, tiers travel with the usual gear message. */
 const RISE={every:30,cap:2,hit:300,mate:.5,near:16,order:['power','armor','boots','visor'],key:''};
 const BR_PAY={ko:8,win:3,place:1};
-const brRiseOn=()=>BR.on&&BR.live&&!BR.over&&!(BR.hold>0)&&!PRAC.on&&!SKR.on;
+const brRiseOn=()=>BR.on&&BR.live&&!BR.over&&!(BR.hold>0)&&!PRAC.on&&!SKR.on&&!WD.on;
 /* what comes next: by time the lowest one, by knockout the highest one that can still grow */
 const brRiseNext=(g,cap,best)=>{const l=RISE.order.filter(k=>g[k]<cap);return l.length?l.reduce((a,k)=>(best?g[k]>g[a]:g[k]<g[a])?k:a):null};
 function brRiseUp(u,k,say){const t=u.gear[k]+1;brGive(u,{kind:k,tier:t});if(u.isMe&&say)brPick(k,t,say+brFx(k,t));return t}
