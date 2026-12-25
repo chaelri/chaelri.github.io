@@ -108,7 +108,10 @@ The little agy hill in the lower left corner. Build `comet/build.sh`, start `noh
 
 - **Talk:** "Hey Comet, ..." or "Comet, ...". Ends 1.2 s after Charlie goes quiet. Hears through the island's two Whisper servers (`ear.swift`), nothing leaves the Mac.
 - **Type:** Option-C, or point at the very corner. "Comet, type ko lang muna" keeps the box open until Esc.
-- **Agents** (`brain.swift`): Gemini by default, kept open between requests. "Use Claude now, ..." switches; "use Gemini" or ten quiet minutes switches back. Gemini runs with permission checks off, like in the island. Claude may only use Skydive, `open`, Read and WebSearch.
+- **Agents** (`brain.swift`): Gemini by default, kept open between requests. "Use Claude now, ..." switches; "use Gemini" or ten quiet minutes switches back, and each is told what the other just heard. Both are full CLI agents: Gemini runs with permission checks off, like in the island; Claude in its automatic permission mode.
+- **What it knows** (`brief.md`, read fresh, no rebuild): goals and limits, not a list of abilities. Do not add per-app instructions there; fix the tool instead. It keeps its own tricks in `~/Library/Application Support/Comet/notes.md`.
+- **Giving up:** an answer like "I can't" is sent back once, then once more to a stronger Gemini (`gaveUp`), before Charlie sees it.
+- **Chats** survive a restart; "Comet, new chat" or six quiet hours starts over. Requests made while busy wait in line. No time limit on jobs.
 - **Its own commands** (`route` in `main.swift`): stop, captions only, read it out loud, stop listening. Right-click the hill for settings and voices.
 - **Test:** `comet hear a.wav b.wav` plays files into the ear without a mic, `comet route "words"` shows what a sentence does, `comet send ask="..."` talks to the running one. Log (never what was overheard): `~/Library/Logs/Comet.log`.
 - Whisper hint: never put full commands such as "Comet, use Claude now" in it, or it invents them out of noise.

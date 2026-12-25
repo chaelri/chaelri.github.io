@@ -15,7 +15,7 @@ func note(_ s: String) {
 }
 
 // Things Comet does itself, without asking an agent.
-enum Local: Equatable { case stop, type, aloud(Bool), pause, use(claude: Bool, rest: String), ask(String) }
+enum Local: Equatable { case new, stop, type, aloud(Bool), pause, use(claude: Bool, rest: String), ask(String) }
 func route(_ raw: String) -> Local {
     let t = raw.trimmingCharacters(in: CharacterSet(charactersIn: " ,.!?")), n = t.split(separator: " ").count
     func m(_ p: String) -> Range<String.Index>? { t.range(of: p, options: [.regularExpression, .caseInsensitive]) }
@@ -23,6 +23,7 @@ func route(_ raw: String) -> Local {
     if let r = m(#"^(please |paki ?)?(use|switch to|gamitin mo( si| ang)?|gamit ka ng) (claude|claud|cloud|clod|gemini|jiminy)\b( now| na| muna| please)*[ ,.:]*"#) {
         return .use(claude: t[r].range(of: "gemini|jiminy", options: [.regularExpression, .caseInsensitive]) == nil, rest: String(t[r.upperBound...]))
     }
+    if m("^(let'?s )?(start |open )?(a )?(new|fresh) (chat|conversation|topic)( na| tayo| please)*$|^(bagong|new) (usapan|chat)( na| tayo)*$|^forget (that|this) (chat|conversation)$") != nil { return .new }
     if n <= 8 {
         if m(#"\btype\b.*\b(ko|ako|lang|muna)\b"#) != nil || m(#"^(i'?ll|let me|i will|i want to|i'd rather|magta-?type|mag-?type)( just)?( type| ako)?( it| for now| instead| muna| lang| na)*$"#) != nil && m("type") != nil { return .type }
         if m(#"\b(captions? only|stop (talking|reading|speaking)|(don'?t|wag|huwag).*(read|talk|speak|basahin|magsalita))"#) != nil { return .aloud(false) }
@@ -42,7 +43,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     let gemini = Brain(claude: false), claude = Brain(claude: true)
     var useClaude = false, usedAt = Date()
     var brain: Brain { useClaude ? claude : gemini }
-    var state = "rest", rects: [CGRect] = [], typing = false, byHover = false, keep = false, waiting: String?, robot = false
+    var state = "rest", rects: [CGRect] = [], typing = false, byHover = false, keep = false, waiting: [String] = [], recent: [(who: Bool, q: String, a: String)] = [], quietSince = Date(), folded = false, robot = false
     var hideAt: Date?, inCorner: Date?, awayAt: Date?, seenStop = Date(), lastStep = "", tick: Timer?, key: EventHotKeyRef?, ready = false, looked = NSPoint.zero
     var busy: Bool { gemini.busy || claude.busy }
     var paused: Bool { get { prefs.bool(forKey: "paused") } set { prefs.set(newValue, forKey: "paused") } }
@@ -87,7 +88,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
 
     // MARK: looks
     func show(_ s: String) { state = s; js("state('\(s)',\(busy))") }
-    func caption(_ who: String, _ t: String) { hideAt = nil; js("cap(\(lit(who)),\(lit(t)))") }
+    func caption(_ who: String, _ t: String) { hideAt = nil; quietSince = Date(); folded = false; js("cap(\(lit(who)),\(lit(t)))") }
     func rest() {
         hideAt = nil; caption("", "")
         if keep { show("idle"); if !typing { openType(hover: false) } } else if typing { show("idle") } else { show("rest") }
@@ -125,6 +126,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         usedAt = Date()
         switch route(t) {
         case .stop: stop()
+        case .new: startNew(); finish("New chat.")
         case .type: keep = true; busy ? show("think") : rest(); openType(hover: false)
         case .aloud(let on): aloud = on; finish(on ? "Okay, I'll read my answers out loud." : "Okay, captions only.")
         case .pause: setPaused(true)
@@ -133,18 +135,26 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             if more.isEmpty { finish("\(brain.name) is on.") } else { take(more) }
         case .ask(let q):
             guard !q.isEmpty else { return rest() }
-            if busy { waiting = q; caption("", q); return show("think") }
+            if busy { waiting.append(q); caption("Next", q); return show("think") }
+            if Date().timeIntervalSince(prefs.object(forKey: "talked") as? Date ?? .distantPast) > 6 * 3600 { startNew() }
+            prefs.set(Date(), forKey: "talked")
             let b = brain, at = Date()
-            b.ask(q) { [weak self] a, err in
+            // what was said to the other one since this one last spoke
+            let missed = recent.reversed().prefix { $0.who != b.claude }.reversed().suffix(6).map { "Charlie: \($0.q)\n\($0.who ? "Claude" : "Gemini"): \($0.a.prefix(700))" }.joined(separator: "\n")
+            let full = missed.isEmpty ? q : "(Charlie was just talking to the other assistant in Comet. So far:\n\(missed)\n)\n\n\(q)"
+            b.onRetry = { [weak self] in note("\(b.name) gave up, sent back"); self?.show("think"); self?.caption(b.name, "Trying another way") }
+            b.ask(full) { [weak self] a, err in
                 guard let self else { return }
                 note("\(b.name) \(err == nil ? "answered" : "failed: \(err!)") in \(String(format: "%.1f", Date().timeIntervalSince(at)))s")
                 if let err { self.show("stop"); self.caption(b.name, err.count > 160 ? "\(b.name) had a problem. Try again." : err); self.hideAt = Date().addingTimeInterval(6) }
                 else { self.finish(self.plain(a ?? "Done."), who: b.name) }
-                if let w = self.waiting { self.waiting = nil; self.take(w) }
+                self.recent = (self.recent + [(b.claude, q, a ?? "(did not finish)")]).suffix(12)
+                if !self.waiting.isEmpty { let w = self.waiting.removeFirst(); DispatchQueue.main.asyncAfter(deadline: .now() + (err == nil ? 2.5 : 1)) { self.take(w) } }
             }
             show("think"); caption(b.name, q)
         }
     }
+    func startNew() { gemini.fresh(); claude.fresh(); recent = []; gemini.warm() }
     func plain(_ s: String) -> String { s.replacingOccurrences(of: #"[*`#]+"#, with: "", options: .regularExpression).trimmingCharacters(in: .whitespacesAndNewlines) }
     func finish(_ t: String, who: String = "") {
         show("say"); caption(who, t)
@@ -157,7 +167,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     func asked(_ t: String) { if t.hasSuffix("?"), !paused, !typing { ear.open(10); hideAt = Date().addingTimeInterval(11) } }
     func stop() {
         let was = busy || voice.isSpeaking
-        voice.stopSpeaking(at: .immediate); waiting = nil; gemini.stop(); claude.stop(); ear.cancel()
+        voice.stopSpeaking(at: .immediate); waiting = []; gemini.stop(); claude.stop(); ear.cancel()
         if let d = FileManager.default.contents(atPath: bling + "/skydive.json"), let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let p = j["pid"] as? Int, p > 1, isSkydive(pid_t(p)) { kill(pid_t(p), SIGUSR1) }
         toast(was ? "Stopped." : "Okay.", "stop", secs: 2.5); brain.warm()
     }
@@ -198,6 +208,11 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             } else { awayAt = nil }
         }
         if let h = hideAt, now > h, !over { rest() }
+        // a long job: fold the bubble away after a while, point at the hill to see it again
+        if busy, !typing, state == "think" || state == "work" {
+            let want = now.timeIntervalSince(quietSince) > 8 && !over
+            if want != folded { folded = want; js("B.classList.toggle('on',\(!want));setTimeout(rects,0)"); if !want { quietSince = now } }
+        }
         if busy { step() }
         if let d = (try? FileManager.default.attributesOfItem(atPath: bling + "/skydive-stopped"))?[.modificationDate] as? Date, d > seenStop { seenStop = d; if busy { stop() } }
     }
@@ -247,6 +262,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         vi.submenu = v; m.addItem(vi); m.addItem(.separator())
         add("Gemini", !useClaude) { self.useClaude = false }; add("Claude", useClaude) { self.useClaude = true; self.usedAt = Date(); self.claude.warm() }
         m.addItem(.separator())
+        add("New chat") { self.startNew(); self.finish("New chat.") }
         add("Pause listening", paused) { self.setPaused(!self.paused) }
         add("Quit Comet") { quit() }
         return m
@@ -293,6 +309,8 @@ func hear(_ files: [String]) -> Never {
 
 var app: App?
 switch args.first {
+case "brief": print(brief)
+case "gaveup": for a in args.dropFirst() { print(gaveUp(a), a) }
 case "hear": hear(Array(args.dropFirst()))
 case "route": for a in args.dropFirst() { print("\(a) -> \(route(a))") }
 case "voices": for v in App.men { print(v.name, v.language, v.quality.rawValue) }
