@@ -1,17 +1,18 @@
 // "Needs your OK" for money, in Comet's own look. Only a real hand on the mouse can answer it:
 // clicks made by software (Skydive included) are ignored, and it is invisible to Accessibility.
 import AppKit
+import SwiftUI
 
 final class AskView: NSView {
     var answer: Bool?, hot: Int?
     let title: NSAttributedString, note: NSAttributedString
     let no = CGRect(x: 134, y: 22, width: 92, height: 40), yes = CGRect(x: 234, y: 22, width: 96, height: 40)
-    static func font(_ s: CGFloat, _ w: NSFont.Weight) -> NSFont { NSFont(name: w == .bold ? "Figtree-Bold" : "Figtree-SemiBold", size: s) ?? .systemFont(ofSize: s, weight: w) }
+static func font(_ s: CGFloat, _ w: NSFont.Weight) -> NSFont { let f = NSFont.systemFont(ofSize: s, weight: w); return f.fontDescriptor.withDesign(.rounded).flatMap { NSFont(descriptor: $0, size: s) } ?? f }
     static func text(_ s: String, _ size: CGFloat, _ c: Int, _ w: NSFont.Weight = .semibold) -> NSAttributedString {
         NSAttributedString(string: s, attributes: [.font: font(size, w), .foregroundColor: NSColor(cgColor: hex(c))!])
     }
     init(_ what: String, _ app: String) {
-        title = AskView.text("Press “\(what)” in \(app)?", 19, 0xFFFFFF, .bold); note = AskView.text("This can spend money.", 15, 0xAFC6FF)
+        title = AskView.text("Press “\(what)” in \(app)?", 19, 0xFFFFFF, .bold); note = AskView.text("This can spend money.", 15, 0xC9C9CE)
         super.init(frame: CGRect(x: 0, y: 0, width: 440, height: 150 + max(0, title.boundingRect(with: CGSize(width: 282, height: 200), options: .usesLineFragmentOrigin).height - 24)))
         setAccessibilityElement(false)
     }
@@ -19,7 +20,6 @@ final class AskView: NSView {
     override func acceptsFirstMouse(for e: NSEvent?) -> Bool { true }
     override func draw(_ r: NSRect) {
         guard let g = NSGraphicsContext.current?.cgContext else { return }
-        g.setFillColor(hex(0x101830)); g.addPath(CGPath(roundedRect: bounds, cornerWidth: 26, cornerHeight: 26, transform: nil)); g.fillPath()
         // the hill, wide-eyed
         g.saveGState(); g.translateBy(x: 70, y: 38); g.scaleBy(x: 0.86, y: -0.86)
         g.move(to: CGPoint(x: -50, y: -4)); g.addCurve(to: CGPoint(x: 0, y: -98), control1: CGPoint(x: -52, y: -34), control2: CGPoint(x: -34, y: -98))
@@ -38,8 +38,8 @@ final class AskView: NSView {
         let top = bounds.height - 22, th = title.boundingRect(with: CGSize(width: 282, height: 200), options: .usesLineFragmentOrigin).height
         title.draw(with: CGRect(x: 136, y: top - th, width: 282, height: th), options: .usesLineFragmentOrigin)
         note.draw(with: CGRect(x: 136, y: top - th - 28, width: 282, height: 22), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
-        for (i, b, bg, t) in [(0, no, 0xFF6B5E, AskView.text("Stop", 16, 0x2A0703, .bold)), (1, yes, 0x2A3763, AskView.text("Allow", 16, 0xFFFFFF, .bold))] {
-            g.setFillColor(hex(hot == i ? (i == 0 ? 0xFF8478 : 0x384880) : bg)); g.addPath(CGPath(roundedRect: b, cornerWidth: 20, cornerHeight: 20, transform: nil)); g.fillPath()
+        for (i, b, bg, t) in [(0, no, 0xFF6B5E, AskView.text("Stop", 16, 0x2A0703, .bold)), (1, yes, 0x48484E, AskView.text("Allow", 16, 0xFFFFFF, .bold))] {
+            g.setFillColor(hex(hot == i ? (i == 0 ? 0xFF8478 : 0x62626A) : bg)); g.addPath(CGPath(roundedRect: b, cornerWidth: 20, cornerHeight: 20, transform: nil)); g.fillPath()
             let s = t.size(); t.draw(at: CGPoint(x: b.midX - s.width / 2, y: b.midY - s.height / 2))
         }
     }
@@ -58,8 +58,10 @@ func askPanel(_ what: String, _ app: String, seconds: Double = 60) -> Bool {
     let a = NSApplication.shared; a.setActivationPolicy(.accessory); a.finishLaunching()
     let v = AskView(what, app), s = NSScreen.main ?? NSScreen.screens[0]
     let w = NSPanel(contentRect: CGRect(x: s.frame.midX - v.frame.width / 2, y: s.frame.midY + 40, width: v.frame.width, height: v.frame.height), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-    w.isOpaque = false; w.backgroundColor = .clear; w.hasShadow = true; w.level = .screenSaver; w.hidesOnDeactivate = false; w.isReleasedWhenClosed = false
-    w.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]; w.setAccessibilityElement(false); w.contentView = v
+    w.isOpaque = false; w.backgroundColor = .clear; w.hasShadow = false; w.level = .screenSaver; w.hidesOnDeactivate = false; w.isReleasedWhenClosed = false
+    w.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]; w.setAccessibilityElement(false); w.appearance = NSAppearance(named: .darkAqua)
+    let back = NSView(frame: v.frame), pane = NSHostingView(rootView: Color.clear.glassEffect(.regular.tint(.black.opacity(0.78)), in: RoundedRectangle(cornerRadius: 26, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(.black.opacity(0.7)).padding(0.5)).environment(\.colorScheme, .dark).ignoresSafeArea())
+    pane.frame = back.bounds; back.addSubview(pane); back.addSubview(v); w.contentView = back
     w.orderFrontRegardless()
     let end = Date().addingTimeInterval(seconds)
     while v.answer == nil, Date() < end { autoreleasepool { if let e = a.nextEvent(matching: .any, until: min(end, Date().addingTimeInterval(0.2)), inMode: .default, dequeue: true) { a.sendEvent(e) } } }

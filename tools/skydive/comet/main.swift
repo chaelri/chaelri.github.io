@@ -2,6 +2,7 @@
 import AppKit
 import AVFoundation
 import Carbon.HIToolbox
+import SwiftUI
 import WebKit
 
 setbuf(stdout, nil)
@@ -40,6 +41,7 @@ final class Panel: NSPanel {
 final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, NSMenuDelegate {
     let panel: Panel, web: WKWebView, ear = Ear(), voice = AVSpeechSynthesizer(), size = NSSize(width: 560, height: 420)
     lazy var mic = Mic(ear)
+    let glass = GlassState()
     let gemini = Brain(claude: false), claude = Brain(claude: true)
     var useClaude = false, usedAt = Date()
     var brain: Brain { useClaude ? claude : gemini }
@@ -58,7 +60,9 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         web.setValue(false, forKey: "drawsBackground")
         panel.isOpaque = false; panel.backgroundColor = .clear; panel.hasShadow = false; panel.level = .statusBar; panel.hidesOnDeactivate = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]; panel.ignoresMouseEvents = true
-        panel.contentView = web; panel.isReleasedWhenClosed = false
+        let back = NSView(frame: NSRect(origin: .zero, size: size)), pane = NSHostingView(rootView: Glass(s: glass))
+        pane.frame = back.bounds; web.frame = back.bounds; back.addSubview(pane); back.addSubview(web)
+        panel.appearance = NSAppearance(named: .darkAqua); panel.contentView = back; panel.isReleasedWhenClosed = false
         let ui = URL(fileURLWithPath: repo + "/tools/skydive/comet/ui.html")
         web.loadFileURL(ui, allowingReadAccessTo: ui.deletingLastPathComponent())
         place(); panel.orderFrontRegardless()
@@ -213,6 +217,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             let want = now.timeIntervalSince(quietSince) > 8 && !over
             if want != folded { folded = want; js("B.classList.toggle('on',\(!want));setTimeout(rects,0)"); if !want { quietSince = now } }
         }
+        if glass.key != panel.isKeyWindow { glass.key = panel.isKeyWindow }
         if busy { step() }
         if let d = (try? FileManager.default.attributesOfItem(atPath: bling + "/skydive-stopped"))?[.modificationDate] as? Date, d > seenStop { seenStop = d; if busy { stop() } }
     }
@@ -235,6 +240,12 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         switch t {
         case "ready": ready = true; js("document.body.classList.toggle('off',\(paused))")
         case "rects": rects = (b["r"] as? [[Double]] ?? []).map { CGRect(x: $0[0], y: $0[1], width: $0[2], height: $0[3]) }
+        case "glass":
+            func n(_ k: String) -> Double { (b[k] as? NSNumber)?.doubleValue ?? 0 }
+            let r = CGRect(x: n("x"), y: n("y"), width: n("w"), height: n("h")), on = b["on"] as? Bool ?? false
+            glass.stop = b["stop"] as? Bool ?? false
+            if on { glass.rect = r }   // keeps its size while it fades
+            withAnimation(.easeOut(duration: 0.13)) { glass.on = on }
         case "send": byHover = false; if !keep { closeType() }; take(b["text"] as? String ?? "")
         case "close": keep = false; closeType()
         case "stop": stop()

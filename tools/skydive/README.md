@@ -104,7 +104,7 @@ A failed `run` stops there and prints what is on screen, so fix that step and ca
 
 ## Comet, the voice and typing side (`comet/`)
 
-The little agy hill in the lower left corner. Build `comet/build.sh`, start `nohup comet/comet &`, quit `comet/comet off`. Start it from the island or its chats so it shares Island's microphone, Accessibility and Screen Recording permissions.
+The little agy hill in the lower left corner. Starts at login: launchd `com.charlie.comet` runs `island comet`, which starts `comet/comet` as its child so it shares Island's microphone, Accessibility and Screen Recording permissions. After `comet/build.sh`: `launchctl kickstart -k gui/$(id -u)/com.charlie.comet`. Quit with `comet/comet off` (stays off until the next login or `launchctl kickstart gui/$(id -u)/com.charlie.comet`); a crash brings it back. The bubble is macOS liquid glass (`glass.swift`) under the words (`ui.html`), Menlo for text and the rounded system font for labels, like the island.
 
 - **Talk:** "Hey Comet, ..." or "Comet, ...". Ends 1.2 s after Charlie goes quiet. Hears through the island's two Whisper servers (`ear.swift`), nothing leaves the Mac.
 - **Type:** Option-C, or point at the very corner. "Comet, type ko lang muna" keeps the box open until Esc.

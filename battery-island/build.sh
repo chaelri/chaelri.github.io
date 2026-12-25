@@ -10,7 +10,7 @@ codesign -f -s "Island Local Signing" -i com.charlie.island island
 
 APP="$HOME/Applications/Island.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp island "$APP/Contents/MacOS/island"
+cp island "$APP/Contents/MacOS/island.new" && mv -f "$APP/Contents/MacOS/island.new" "$APP/Contents/MacOS/island"
 cp icon/Island.icns "$APP/Contents/Resources/Island.icns"
 cat > "$APP/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>

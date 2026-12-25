@@ -222,6 +222,18 @@ func powerChanged() {   // fires on plug, unplug and every percent tick
     }
 }
 
+// "island comet", run by launchd at login: Comet as our child, so it shares Island's microphone and Accessibility permissions.
+if mode == "comet" {
+    let comet = Process()
+    comet.executableURL = URL(fileURLWithPath: NSHomeDirectory() + "/chaelri.github.io/tools/skydive/comet/comet")
+    signal(SIGTERM, SIG_IGN)
+    let term = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .global())
+    term.setEventHandler { comet.terminate() }
+    term.resume()
+    guard (try? comet.run()) != nil else { exit(1) }
+    comet.waitUntilExit()
+    exit(comet.terminationStatus)
+}
 if mode == "watch" {
     // Started at login, so coding mode comes back without VS Code, and respawns if it exits while ~/bling/coding exists.
     var spawning = false
