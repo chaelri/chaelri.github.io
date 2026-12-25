@@ -5,20 +5,29 @@
 body.rest #c{transform:translate(-8px,92px)}body.off #c{opacity:.55}
 .b{position:absolute;left:138px;bottom:26px;width:max-content;max-width:392px;padding:14px 20px;opacity:0;transform:translateY(8px) scale(.97);transform-origin:0 100%;transition:opacity .13s,transform .18s cubic-bezier(.2,1.3,.4,1),color .15s;pointer-events:none}
 .b.on{opacity:1;transform:none;pointer-events:auto}
-.who{font:700 12px/1 ui-rounded,system-ui;color:rgba(255,255,255,.66);margin-bottom:6px}.stop .who{color:#FFD2CC}
-.who:empty,.txt:empty{display:none}
+.top{display:none;align-items:center;gap:8px;min-height:24px}.has-who .top,.busy .top{display:flex}
+.b.busy:not(.typing){min-width:176px}
+.who{font:700 12px/1 ui-rounded,system-ui;color:rgba(255,255,255,.68)}.stop .who{color:#FFD2CC}
+.meta{font:600 11px/1 ui-rounded,system-ui;color:rgba(255,255,255,.55);font-variant-numeric:tabular-nums}
+.who:empty,.meta:empty,.txt:empty{display:none}
 .txt{max-height:210px;overflow-y:auto;overflow-wrap:anywhere;-webkit-user-select:text}.txt::-webkit-scrollbar{width:0}
+.has-who .txt:not(:empty),.busy .txt:not(:empty){margin-top:6px}
+.thinking .txt{color:rgba(255,255,255,.88);animation:pulse 2.2s ease-in-out infinite}
+.thinking .txt.swap{animation:swap .2s ease-out,pulse 2.2s ease-in-out .2s infinite}
+@keyframes pulse{0%,100%{opacity:.72}50%{opacity:1}}
+@keyframes swap{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
 #w{display:none;position:static;width:170px;height:48px;transform:none;transition:none}.wave #w{display:block}.row{display:none;gap:8px;align-items:flex-end}.typing .row{display:flex}.typing{width:392px}
-.txt:not(:empty)~.row{margin-top:14px}
+.txt:not(:empty)~.row,.has-who .row,.busy .row{margin-top:12px}
 textarea{flex:1;min-width:0;height:40px;max-height:130px;resize:none;border:0;outline:0;border-radius:20px;background:rgba(255,255,255,.12);color:#fff;font:400 14px/1.5 Menlo,monospace;padding:9.5px 16px;-webkit-user-select:text}
 textarea::placeholder{color:rgba(255,255,255,.6)}textarea::-webkit-scrollbar{width:0}
 button{border:0;border-radius:999px;font:700 13px/1 ui-rounded,system-ui;height:40px;padding:0 18px;cursor:pointer;white-space:nowrap}
-#brain{background:rgba(255,255,255,.12);color:#fff}#stop{display:none;margin-top:14px;height:36px;background:#FF6B5E;color:#2A0703}
-.busy #stop{display:block}.txt:empty+.row+#stop{margin-top:8px}.typing .txt:empty+.row+#stop{margin-top:14px}
+#brain{background:rgba(255,255,255,.12);color:#fff}
+#stop{display:none;margin-left:auto;height:24px;padding:0 11px;font-size:11px;background:#FF6B5E;color:#2A0703}
+.busy #stop{display:inline-flex;align-items:center}
 </style>
 <body class="rest"><canvas id="c" width="320" height="320"></canvas>
-<div class="b" id="b"><div class="who" id="who"></div><canvas id="w" width="340" height="96"></canvas><div class="txt" id="txt"></div>
-<div class="row"><textarea id="t" rows="1" placeholder="Ask Comet" spellcheck="false"></textarea><button id="brain">Gemini</button></div><button id="stop">Stop</button></div>
+<div class="b" id="b"><div class="top"><div class="who" id="who"></div><div class="meta" id="meta"></div><button id="stop">Stop</button></div><canvas id="w" width="340" height="96"></canvas><div class="txt" id="txt"></div>
+<div class="row"><textarea id="t" rows="1" placeholder="Ask Comet" spellcheck="false"></textarea><button id="brain">Gemini</button></div></div>
 <script>
 const post=o=>window.webkit?.messageHandlers.comet.postMessage(o),$=i=>document.getElementById(i),B=$('b'),T=$('t'),TAU=Math.PI*2;
 const AGY=['#4285F4','#EA4335','#FBBC04','#34A853'],rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t),css=(c,a=1)=>`rgba(${c.map(v=>Math.round(v)).join()},${a})`,GREY=[112,120,146],lerp=(a,b,t)=>a+(b-a)*t;
@@ -64,10 +73,12 @@ const rects=()=>{const r=[];if(B.classList.contains('on')){const q=B.getBounding
 new MutationObserver(rects).observe(B,{attributes:true,attributeFilter:['class']});
 new ResizeObserver(rects).observe(B);
 const state=(st,busy)=>{s.st=st;document.body.classList.toggle('rest',st=='rest');B.classList.toggle('busy',!!busy);B.classList.toggle('stop',st=='stop')};
-const cap=(who,text)=>{$('who').textContent=who;$('txt').textContent=text;wv='';peek=false;B.classList.remove('wave');$('txt').scrollTop=1e6;show()};
+const cap=(who,text)=>{$('who').textContent=who;B.classList.toggle('has-who',!!who);B.classList.remove('thinking','wave');$('meta').textContent='';$('txt').textContent=text;wv='';peek=false;$('txt').scrollTop=1e6;show()};
+const thought=(who,text)=>{const prev=$('txt').textContent;$('who').textContent=who;B.classList.toggle('has-who',!!who);B.classList.remove('wave');B.classList.add('thinking');wv='';peek=false;if(text!==prev){$('txt').textContent=text;$('txt').classList.remove('swap');void $('txt').offsetWidth;$('txt').classList.add('swap')}show()};
+const meta=t=>{$('meta').textContent=t;rects()};
 const wave=(m,who)=>{cap(who,'');wv=m;B.classList.add('wave');show()};
-// thinking is Comet's own act: the bubble only comes when Charlie points at it, for Stop
-let peek=false;const think=who=>{cap(who,'')},fold=f=>{peek=!f;B.classList.toggle('on',!f||B.classList.contains('typing'));rects()};
+// overheard checks stay tucked away unless hovered
+let peek=false;const fold=f=>{peek=!f;B.classList.toggle('on',!f||B.classList.contains('typing'));rects()};
 const show=()=>{B.classList.toggle('on',!!wv||peek||!!$('txt').textContent||B.classList.contains('typing'));setTimeout(rects,0);setTimeout(rects,220)};
 const typing=on=>{B.classList.toggle('typing',on);if(on)T.focus();else{T.value='';T.style.height='40px';T.blur()}show()};
 const look=(x,y)=>{s.tx=x;s.ty=y},mic=v=>s.mic=v,brain=n=>$('brain').textContent=n;

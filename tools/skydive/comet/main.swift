@@ -66,7 +66,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     var useClaude = false, usedAt = Date()
     var brain: Brain { useClaude ? claude : gemini }
     var state = "rest", rects: [CGRect] = [], typing = false, byHover = false, keep = false, waiting: [(q: String, why: Why)] = [], recent: [(who: Bool, q: String, a: String)] = [], quietSince = Date(), folded = false, bare = false, staying = false, expectUntil = Date.distantPast, robot = false
-    var click: DispatchWorkItem?, restarting = false
+    var click: DispatchWorkItem?, restarting = false, busySince: Date?, lastMeta = ""
     var hideAt: Date?, inCorner: Date?, awayAt: Date?, seenStop = Date(), lastStep = "", tick: Timer?, key: EventHotKeyRef?, ready = false, looked = NSPoint.zero
     var busy: Bool { gemini.busy || claude.busy }
     var paused: Bool { get { prefs.bool(forKey: "paused") } set { prefs.set(newValue, forKey: "paused") } }
@@ -116,6 +116,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     // MARK: looks
     func show(_ s: String) { state = s; js("state('\(s)',\(busy))") }
     func caption(_ who: String, _ t: String) { hideAt = nil; quietSince = Date(); folded = false; bare = false; js("cap(\(lit(who)),\(lit(t)))") }
+    func thought(_ who: String, _ t: String) { hideAt = nil; quietSince = Date(); folded = false; bare = false; js("thought(\(lit(who)),\(lit(t)))") }
     // Staying: always up. Its name works anywhere in a sentence; right after an answer he can go on without it.
     func hold() { if staying, !paused, !busy, !typing, !voice.isSpeaking { ear.open(12) } }
     func heard(_ c: Call, _ t: String) {
@@ -132,8 +133,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         }
     }
     func wave(_ m: String, _ who: String = "") {
-        caption(who, "")
-        if m == "think" { bare = true; folded = true } else { js("wave('\(m)',\(lit(who)))") }
+        if m == "think" { thought(who, "Thinking…") } else { caption(who, ""); js("wave('\(m)',\(lit(who)))") }
     }
     func rest() {
         hideAt = nil; caption("", "")
@@ -197,9 +197,16 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             let judge = why == .asked ? "" : why == .named ? "(Overheard: your name came up while Charlie was talking, and this is everything around it, other voices or a video included. Work out whether Charlie is talking to you and what he wants; the request may come before your name. If your name is only mentioned, it is not for you. If he only called you, reply: Yes?" + careful
                 : "(Said right after your last answer, without your name. It may be Charlie going on with you, or talking to someone else, or a video." + careful
             let full = judge + (missed.isEmpty ? q : "(Charlie was just talking to the other assistant in Comet. So far:\n\(missed)\n)\n\n\(q)")
-            b.onRetry = { [weak self] in note("\(b.name) gave up, sent back"); self?.show("think"); self?.caption(b.name, "Trying another way") }
+            busySince = at; lastMeta = ""; js("meta('')")
+            b.onThought = { [weak self] t in
+                guard let self, self.busy else { return }
+                if self.state == "rest" { self.show("think") }
+                self.thought(b.name, t)
+            }
+            b.onRetry = { [weak self] in note("\(b.name) gave up, sent back"); self?.show("think"); self?.thought(b.name, "Trying another way…") }
             b.ask(full) { [weak self] a, err in
                 guard let self else { return }
+                self.busySince = nil; self.lastMeta = ""; self.js("meta('')")
                 if why != .asked, err == nil, ["-", "–", "—", ""].contains(self.plain(a ?? "").trimmingCharacters(in: CharacterSet(charactersIn: " ."))) { note("not for Comet"); return self.waiting.isEmpty ? self.rest() : self.next() }
                 note("\(b.name) \(err == nil ? "answered" : "failed: \(err!)") in \(String(format: "%.1f", Date().timeIntervalSince(at)))s")
                 if let err { self.show("stop"); self.caption(b.name, err.count > 160 ? "\(b.name) had a problem. Try again." : err); self.hideAt = Date().addingTimeInterval(6) }
@@ -207,7 +214,8 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
                 self.recent = (self.recent + [(b.claude, q, a ?? "(did not finish)")]).suffix(12)
                 if !self.waiting.isEmpty { DispatchQueue.main.asyncAfter(deadline: .now() + (err == nil ? 2.5 : 1)) { self.next() } }
             }
-            show("think"); wave("think", b.name)
+            show("think")
+            if why == .asked { thought(b.name, "Thinking…") } else { caption(b.name, ""); bare = true; folded = true }
         }
     }
     func startNew() { gemini.fresh(); claude.fresh(); recent = []; gemini.warm() }
@@ -235,6 +243,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     func asked(_ t: String) { if staying { hold() } else if t.hasSuffix("?"), !paused, !typing { ear.open(10); hideAt = Date().addingTimeInterval(11) } }
     func stop() {
         let was = busy || voice.isSpeaking
+        busySince = nil; lastMeta = ""; js("meta('')")
         voice.stopSpeaking(at: .immediate); waiting = []; gemini.stop(); claude.stop(); ear.cancel()
         if let d = FileManager.default.contents(atPath: bling + "/skydive.json"), let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let p = j["pid"] as? Int, p > 1, isSkydive(pid_t(p)) { kill(pid_t(p), SIGUSR1) }
         toast(was ? "Stopped." : "Okay.", "stop", secs: 2.5); brain.warm()
@@ -276,10 +285,15 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             } else { awayAt = nil }
         }
         if let h = hideAt, now > h, !over { rest() }
-        // a long job: fold the bubble away after a while, point at the hill to see it again
+        // keep thoughts visible while busy; overheard checks stay tucked away unless hovered
         if busy, !typing, state == "think" || state == "work" {
-            let want = (bare || now.timeIntervalSince(quietSince) > 8) && !over
-            if want != folded { folded = want; js("fold(\(want))"); if !want, !bare { quietSince = now } }
+            let want = bare && !over
+            if want != folded { folded = want; js("fold(\(want))") }
+        }
+        if busy, let since = busySince {
+            let sec = Int(now.timeIntervalSince(since))
+            let m = sec < 3 ? "" : sec < 60 ? "· \(sec)s" : "· \(sec / 60)m \(sec % 60)s"
+            if m != lastMeta { lastMeta = m; js("meta(\(lit(m)))") }
         }
         if glass.key != panel.isKeyWindow { glass.key = panel.isKeyWindow }
         if busy { step() } else if restarting { restarting = false; DispatchQueue.main.asyncAfter(deadline: .now() + 3) { self.restart() } }
@@ -288,7 +302,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     func step() {
         guard state == "think" || state == "work", let d = FileManager.default.contents(atPath: bling + "/skydive.json"), let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
               let s = j["step"] as? String, let at = j["at"] as? Double, Date().timeIntervalSince1970 - at < 6, s != lastStep else { return }
-        lastStep = s; if state != "work" { show("work") }; caption(brain.name, s); bare = false
+        lastStep = s; if state != "work" { show("work") }; thought(brain.name, s)
     }
 
     // MARK: input

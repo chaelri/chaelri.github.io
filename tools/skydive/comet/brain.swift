@@ -27,9 +27,9 @@ func gaveUp(_ a: String) -> Bool {
 final class Brain {
     let claude: Bool
     var name: String { claude ? "Claude" : "Gemini" }
-    private var p: Process?, input: FileHandle?, buf = Data(), briefed = false, speaking = -1, said = "", turn = 0
+    private var p: Process?, input: FileHandle?, buf = Data(), briefed = false, speaking = -1, said = "", turn = 0, thoughtSeq = 0
     private var done: ((String?, String?) -> Void)?, hard = false, tries = 0
-    var onRetry: () -> Void = {}
+    var onRetry: () -> Void = {}, onThought: (String) -> Void = { _ in }
     private var thread: String? { didSet { if thread != oldValue { prefs.set(thread, forKey: name) } } }
     private var briefKey: String { "\(name)Brief" }
     private func digest(_ s: String) -> String { SHA256.hash(data: Data(s.utf8)).map { String(format: "%02x", $0) }.joined() }
@@ -55,10 +55,10 @@ final class Brain {
         c.environment = env; c.currentDirectoryURL = URL(fileURLWithPath: home)
         c.standardInput = i; c.standardOutput = o; c.standardError = FileHandle.nullDevice
         buf = Data()
-        o.fileHandleForReading.readabilityHandler = { h in
+        o.fileHandleForReading.readabilityHandler = { [weak self, weak c] h in
             let d = h.availableData
             if d.isEmpty { h.readabilityHandler = nil }
-            DispatchQueue.main.async { [weak self, weak c] in guard let self, let c, c === self.p else { return }; d.isEmpty ? self.end(nil, "\(self.name) closed") : self.read(d) }
+            DispatchQueue.main.async { guard let self, let c, c === self.p else { return }; d.isEmpty ? self.end(nil, "\(self.name) closed") : self.read(d) }
         }
         do { try c.run(); p = c; input = i.fileHandleForWriting } catch { end(nil, "\(name) did not start") }
     }
@@ -83,6 +83,94 @@ final class Brain {
         d.append(10)
         do { try input?.write(contentsOf: d) } catch { end(nil, "\(name) closed") }
     }
+    private func emitThought(_ s: String) {
+        let clean = s.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return }
+        thoughtSeq += 1
+        onThought(clean)
+    }
+    private func scheduleNextThought() {
+        let myTurn = turn, mySeq = thoughtSeq
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [weak self] in
+            guard let self, self.busy, self.turn == myTurn, self.thoughtSeq == mySeq else { return }
+            self.emitThought("Thinking next step…")
+        }
+    }
+    private static func clip(_ s: String, _ n: Int = 44) -> String {
+        let c = s.replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression).trimmingCharacters(in: .whitespacesAndNewlines)
+        return c.count <= n ? c : String(c.prefix(n - 1)).trimmingCharacters(in: .whitespaces) + "…"
+    }
+    private static func shortLine(_ raw: String) -> String? {
+        let cleaned = raw.replacingOccurrences(of: #"[*`#]+"#, with: "", options: .regularExpression)
+            .components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+            .first { !$0.isEmpty && !["-", "–", "—"].contains($0) } ?? ""
+        guard cleaned.count >= 4, cleaned.range(of: "skydive", options: .caseInsensitive) == nil else { return nil }
+        let first = cleaned.components(separatedBy: ". ").first ?? cleaned
+        return clip(first, 56)
+    }
+    static func thought(tool: String, params: [String: Any]) -> String {
+        func str(_ keys: [String]) -> String {
+            keys.lazy.compactMap { params[$0] as? String }.first { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        }
+        func base(_ p: String) -> String { p.isEmpty ? "" : (p as NSString).lastPathComponent }
+        func host(_ u: String) -> String? { URL(string: u)?.host?.replacingOccurrences(of: "^www\\.", with: "", options: .regularExpression) }
+        let name = tool.components(separatedBy: "__").last?.lowercased() ?? tool.lowercased()
+        switch name {
+        case "read_file", "view_file", "read":
+            let b = base(str(["Path", "AbsolutePath", "file_path", "TargetFile"]))
+            return b.isEmpty ? "Reading a file…" : "Reading \(clip(b, 32))…"
+        case "edit_file", "replace_file_content", "multi_replace_file_content", "edit", "write_file", "write_to_file", "write":
+            let b = base(str(["Path", "AbsolutePath", "TargetFile", "file_path"]))
+            return b.isEmpty ? "Updating a file…" : "Updating \(clip(b, 32))…"
+        case "grep_search", "grep":
+            let q = str(["Query", "Pattern", "pattern"])
+            return q.isEmpty ? "Searching files…" : "Looking for \"\(clip(q, 26))\"…"
+        case "find_by_name", "list_dir", "glob":
+            let b = base(str(["DirectoryPath", "SearchDirectory", "path", "Pattern", "pattern"]))
+            return b.isEmpty ? "Looking through files…" : "Checking \(clip(b, 30))…"
+        case "search_web", "websearch":
+            let q = str(["Query", "query"])
+            return q.isEmpty ? "Searching the web…" : "Searching \"\(clip(q, 28))\"…"
+        case "read_url_content", "webfetch", "open_browser_url", "read_browser_page":
+            let u = str(["Url", "url"])
+            return host(u).map { "Checking \($0)…" } ?? "Reading a page…"
+        case "run_command", "bash":
+            let sum = str(["toolSummary", "description"])
+            if !sum.isEmpty, sum.range(of: "skydive", options: .caseInsensitive) == nil {
+                let c = clip(sum, 46)
+                return c.hasSuffix("…") ? c : c + "…"
+            }
+            let cmd = str(["CommandLine", "command"]).lowercased()
+            if cmd.contains("skydive") {
+                if cmd.contains(" open ") { return "Opening the browser…" }
+                if cmd.contains(" phone ") { return "Checking your iPhone…" }
+                if cmd.contains(" read") || cmd.contains(" ocr") || cmd.contains(" shot") { return "Looking at the screen…" }
+                return "Working on screen…"
+            }
+            if cmd.contains("screencapture") { return "Looking at your screen…" }
+            if cmd.contains("build.sh") || cmd.contains("swiftc") || cmd.contains("npm run build") || cmd.contains("xcodebuild") { return "Building…" }
+            if cmd.contains("comet restart") || cmd.contains("launchctl kickstart") { return "Restarting…" }
+            if cmd.contains("git push") { return "Pushing changes…" }
+            if cmd.contains("git commit") { return "Committing changes…" }
+            if cmd.contains("git ") { return "Checking git…" }
+            if cmd.contains("gmail-") { return "Checking Gmail…" }
+            if cmd.contains("drive-helper") { return "Checking Google Drive…" }
+            if cmd.contains("osascript") { return "Talking to the app…" }
+            if cmd.contains("pbcopy") { return "Copying to clipboard…" }
+            if cmd.contains("curl ") || cmd.contains("wget ") { return "Fetching from the web…" }
+            if cmd.contains("pytest") || cmd.contains("jest") || cmd.contains("vitest") || cmd.contains("npm test") { return "Running tests…" }
+            if cmd.contains("mdfind ") || cmd.contains("find ") || cmd.contains("rg ") || cmd.contains("grep ") { return "Searching files…" }
+            if cmd.hasPrefix("open ") || cmd.contains(" open ") { return "Opening…" }
+            if cmd.contains("python") || cmd.contains("node ") || cmd.contains("swift ") { return "Running a script…" }
+            return "Running a quick check…"
+        case "browser_click_element", "browser_input", "browser_scroll", "click_browser_pixel":
+            return "Working in the browser…"
+        case "generate_image":
+            return "Making an image…"
+        default:
+            return "Working on it…"
+        }
+    }
     private func read(_ d: Data) {
         buf.append(d)
         while let n = buf.firstIndex(of: 10) {
@@ -90,13 +178,35 @@ final class Brain {
             guard let e = try? JSONSerialization.jsonObject(with: line) as? [String: Any] else { continue }
             if claude {
                 if let s = e["session_id"] as? String { thread = s }
+                if e["type"] as? String == "assistant", let m = e["message"] as? [String: Any], let blocks = m["content"] as? [[String: Any]] {
+                    if let t = blocks.last(where: { $0["type"] as? String == "tool_use" }) {
+                        emitThought(Self.thought(tool: t["name"] as? String ?? "", params: t["input"] as? [String: Any] ?? [:]))
+                    } else if let th = blocks.last(where: { $0["type"] as? String == "thinking" })?["thinking"] as? String, let line = Self.shortLine(th) {
+                        emitThought(line)
+                    }
+                } else if e["type"] as? String == "user" {
+                    scheduleNextThought()
+                }
                 if e["type"] as? String == "result" { (e["is_error"] as? Bool ?? false) ? end(nil, e["result"] as? String ?? "Claude had a problem") : end(e["result"] as? String, nil) }
             } else {
                 if let s = e["conversation_id"] as? String { thread = s }
                 if e["event"] as? String == "step_update", let s = e["step_update"] as? [String: Any] {
+                    let stType = s["step_type"] as? String ?? "", stState = s["state"] as? String ?? ""
                     // only its last words are the answer, not what it muttered on the way
-                    if let n = s["step_index"] as? Int, n != speaking, s["text_delta"] != nil || s["step_type"] as? String == "tool" { speaking = n; said = "" }
+                    if let n = s["step_index"] as? Int, n != speaking, s["text_delta"] != nil || stType == "tool" { speaking = n; said = "" }
                     if let t = s["text_delta"] as? String { said += t }
+                    if stType == "tool", stState == "ACTIVE" {
+                        let params = (s["tool_info"] as? [String: Any])?["parameters"] as? [String: Any] ?? [:]
+                        emitThought(Self.thought(tool: s["tool_name"] as? String ?? "", params: params))
+                    } else if stType == "tool", stState == "DONE" {
+                        scheduleNextThought()
+                    } else if stType == "agent_response", stState == "DONE", let line = Self.shortLine(said) {
+                        let myTurn = turn, mySeq = thoughtSeq
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+                            guard let self, self.busy, self.turn == myTurn, self.thoughtSeq == mySeq else { return }
+                            self.emitThought(line)
+                        }
+                    }
                 }
                 if e["event"] as? String == "result", let r = e["result"] as? [String: Any] {
                     let a = said.trimmingCharacters(in: .whitespacesAndNewlines), full = r["response"] as? String ?? ""
