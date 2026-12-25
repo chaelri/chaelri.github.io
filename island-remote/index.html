@@ -150,6 +150,8 @@ html{-webkit-text-size-adjust:100%}
 #macDot{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.4)}
 .batHero{display:inline-flex;align-items:center;gap:8px;color:#fff;font-size:15px;font-weight:700;line-height:1}
 .batHero svg{display:block;width:26px;height:14px;flex:none}
+.tDot{display:inline-flex;align-items:center;gap:5px;font-variant-numeric:tabular-nums;color:#fff}
+.tDot i{width:6px;height:6px;border-radius:50%;flex:none;display:block}
 .schedHead{display:flex;align-items:center;justify-content:space-between}
 .schedBtn{background:rgba(255,255,255,.08);color:#fff;border-radius:999px;padding:7px 14px;font-size:13px;font-weight:600}
 .schedBtn.busy{opacity:.5}
@@ -911,7 +913,8 @@ function render() {
   } else if (st.battery != null) {
     const pct = Math.max(0, Math.min(100, +st.battery || 0));
     const batSvg = batIcon(pct, !!st.charging, !!st.lowPower);
-    $("macSub").innerHTML = `<span class="batHero">${batSvg}<span>${pct}%</span></span>`;
+    const th = tempHTML(st.temp);
+    $("macSub").innerHTML = `<span class="batHero">${batSvg}<span>${pct}%</span>${th ? `<span style="opacity:.45">·</span>${th}` : ""}</span>`;
   } else {
     $("macSub").textContent = "";
   }
@@ -1366,6 +1369,12 @@ async function intro() {
   pieces.forEach((p, i) => p.animate([{opacity: 0, transform: "translateY(14px)"}, {opacity: 1, transform: "none"}], {duration: 400, delay: i * 60, easing: "cubic-bezier(.2,.8,.2,1)"}).finished.then(() => p.style.opacity = ""));
 }
 
+function tempHTML(t) {
+  if (t == null || !isFinite(t)) return "";
+  const c = Math.round(t), col = c >= 80 ? "var(--r)" : c >= 65 ? "var(--y)" : "var(--g)";
+  return `<span class="tDot"><i style="background:${col}"></i><span>${c}°C</span></span>`;
+}
+
 // The strip: usage windows on the left (time left + percent, bar on the first), the Mac's battery + which agent (Claude or Codex) on the right.
 function strip() {
   const st = box.state; if (!st) return "";
@@ -1381,8 +1390,9 @@ function strip() {
   const sonnet = gl("session2");
   const ic = (k, col) => AG_SVG[k].replace(/<svg /, `<svg class="ag" style="color:${col}" `);
   const left = `<span class="sg">${ic("claude", "#D97857")}<span>${pct(claude)}</span>${ic("codex", "#fff")}<span>${pct(codex)}</span>${ic("gemini", "#8AB4FF")}<span>${pct(gem4)}</span>${gemSonnetSVG(14)}<span>${pct(sonnet)}</span></span>`;
+  const th = tempHTML(st.temp);
   const bat = st.battery != null ? `<span>${st.battery}%<span class="batt"><i style="width:${st.battery}%;${st.charging ? "background:var(--g)" : st.lowPower ? "background:var(--y)" : st.battery <= 20 ? "background:var(--r)" : ""}"></i></span></span>` : "";
-  return `${left}<span class="sg r">${bat}</span>`;
+  return `${left}<span class="sg r">${th}${bat}</span>`;
 }
 
 const picked = {};

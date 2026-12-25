@@ -94,6 +94,101 @@ func onAC() -> Bool {
     return IOPSGetProvidingPowerSourceType(blob).takeUnretainedValue() as String == kIOPSACPowerValue
 }
 
+struct TempReading {
+    var soc: Double?
+    var peak: Double?
+    var ssd: Double?
+    var battery: Double?
+}
+
+enum MacTemp {
+    private typealias CreateFn = @convention(c) (CFAllocator?) -> OpaquePointer?
+    private typealias SetMatchingFn = @convention(c) (OpaquePointer, CFDictionary) -> Void
+    private typealias CopyServicesFn = @convention(c) (OpaquePointer) -> CFArray?
+    private typealias CopyPropFn = @convention(c) (OpaquePointer, CFString) -> CFTypeRef?
+    private typealias CopyEventFn = @convention(c) (OpaquePointer, Int64, Int32, Int64) -> OpaquePointer?
+    private typealias GetFloatFn = @convention(c) (OpaquePointer, Int32) -> Double
+
+    private static let lock = NSLock()
+    private static let api: (client: OpaquePointer, copySvcs: CopyServicesFn, copyProp: CopyPropFn, copyEvent: CopyEventFn, getFloat: GetFloatFn)? = {
+        guard let h = dlopen("/System/Library/Frameworks/IOKit.framework/IOKit", RTLD_NOW),
+              let pCreate = dlsym(h, "IOHIDEventSystemClientCreate"),
+              let pMatch = dlsym(h, "IOHIDEventSystemClientSetMatching"),
+              let pSvcs = dlsym(h, "IOHIDEventSystemClientCopyServices"),
+              let pProp = dlsym(h, "IOHIDServiceClientCopyProperty"),
+              let pEvent = dlsym(h, "IOHIDServiceClientCopyEvent"),
+              let pFloat = dlsym(h, "IOHIDEventGetFloatValue") else { return nil }
+        let create = unsafeBitCast(pCreate, to: CreateFn.self)
+        let setMatch = unsafeBitCast(pMatch, to: SetMatchingFn.self)
+        guard let client = create(kCFAllocatorDefault) else { return nil }
+        setMatch(client, ["PrimaryUsagePage": 0xff00, "PrimaryUsage": 5] as CFDictionary)
+        return (client,
+                unsafeBitCast(pSvcs, to: CopyServicesFn.self),
+                unsafeBitCast(pProp, to: CopyPropFn.self),
+                unsafeBitCast(pEvent, to: CopyEventFn.self),
+                unsafeBitCast(pFloat, to: GetFloatFn.self))
+    }()
+
+    static func read() -> TempReading {
+        lock.lock()
+        defer { lock.unlock() }
+        var out = TempReading()
+        guard let api = api, let svcs = api.copySvcs(api.client) as? [AnyObject] else { return out }
+        var dies: [Double] = []
+        var ssds: [Double] = []
+        var bats: [Double] = []
+        for s in svcs {
+            let op = OpaquePointer(Unmanaged.passUnretained(s).toOpaque())
+            let name = (api.copyProp(op, "Product" as CFString) as? String) ?? ""
+            guard let ev = api.copyEvent(op, 15, 0, 0) else { continue }
+            let val = api.getFloat(ev, 15 << 16)
+            guard val > 0 && val < 130 else { continue }
+            if name.contains("tdie") { dies.append(val) }
+            else if name.contains("NAND") { ssds.append(val) }
+            else if name.contains("battery") { bats.append(val) }
+        }
+        if !dies.isEmpty {
+            out.soc = dies.reduce(0, +) / Double(dies.count)
+            out.peak = dies.max()
+        }
+        if !ssds.isEmpty { out.ssd = ssds.reduce(0, +) / Double(ssds.count) }
+        if !bats.isEmpty { out.battery = bats.reduce(0, +) / Double(bats.count) }
+        if out.soc == nil { out.soc = out.battery }
+        return out
+    }
+
+    static func tooltip(_ t: TempReading?) -> String {
+        guard let t = t else { return "Mac temperature" }
+        var parts: [String] = []
+        if let soc = t.soc { parts.append(String(format: "SoC %.1f°C", soc)) }
+        if let peak = t.peak { parts.append(String(format: "Peak %.1f°C", peak)) }
+        if let ssd = t.ssd { parts.append(String(format: "SSD %.1f°C", ssd)) }
+        if let bat = t.battery { parts.append(String(format: "Battery %.1f°C", bat)) }
+        return parts.isEmpty ? "Mac temperature" : parts.joined(separator: " · ")
+    }
+}
+
+struct TempBadge: View {
+    let temp: TempReading?
+    var body: some View {
+        if let c = temp?.soc {
+            let dot: Color = c >= 80 ? Color(red: 1.0, green: 0.42, blue: 0.36)
+                : c >= 65 ? Color(red: 1.0, green: 0.76, blue: 0.28)
+                : Color(red: 0.30, green: 0.87, blue: 0.47)
+            HStack(spacing: 5) {
+                Circle().fill(dot).frame(width: 6, height: 6)
+                Text("\(Int(c.rounded()))°C")
+                    .monospacedDigit()
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+            .font(.system(size: 12, weight: .bold, design: .rounded))
+            .help(MacTemp.tooltip(temp))
+        }
+    }
+}
+
 var lastAC = onAC()
 var child: Process?
 var lastPct = batteryPercent()
@@ -2687,6 +2782,7 @@ final class Coding: ObservableObject {
     @Published var now = Date()
     @Published var battery = batteryPercent()
     @Published var charging = onAC()
+    @Published var temp: TempReading? = nil
     // GitHub Pages deploy of chaelri.github.io: "run" (yellow), "ok" (green), "fail" (red), "" = unknown.
     @Published var deployLevel = ""
     @Published var deployText = ""
@@ -3224,6 +3320,7 @@ struct Sidebar: View {
             HStack(spacing: 8) {
                 Text("Chats").font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(.white)
                 Spacer(minLength: 0)
+                TempBadge(temp: model.temp)
                 if !model.deployLevel.isEmpty {
                     Button {
                         if let u = URL(string: "https://github.com/chaelri/chaelri.github.io/actions") { NSWorkspace.shared.open(u) }
@@ -4712,7 +4809,7 @@ struct CodingView: View {
     @ObservedObject var model: Coding
     let notch: CGSize
 
-    static let wing: CGFloat = 360
+    static let wing: CGFloat = 396
 
     // A window that has already reset reads 0 until the next fetch.
     func used(_ limit: Limit?) -> Double? {
@@ -5116,6 +5213,10 @@ struct CodingView: View {
         .font(.system(size: 12, weight: .bold, design: .rounded))
     }
 
+    @ViewBuilder var tempView: some View {
+        TempBadge(temp: model.temp)
+    }
+
     static let clock: DateFormatter = {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
@@ -5320,6 +5421,7 @@ struct CodingView: View {
                             quotaPill(geminiLogo(), model.geminiLimits?.first { $0.kind == "session" })
                             quotaPill(geminiLogo(), model.geminiLimits?.first { $0.kind == "session2" }, sonnet: true)
                             if !model.deployLevel.isEmpty { deployPill }
+                            tempView
                             batteryView
                         }
                     }
@@ -5561,6 +5663,18 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let level = batteryPercent(), power = onAC()
             if self.model.battery != level { self.model.battery = level }
             if self.model.charging != power { self.model.charging = power }
+            if ticks % 5 == 0 {
+                DispatchQueue.global(qos: .utility).async { [weak self] in
+                    let reading = MacTemp.read()
+                    DispatchQueue.main.async {
+                        guard let self = self else { return }
+                        let prev = self.model.temp?.soc.map { Int($0.rounded()) }
+                        let next = reading.soc.map { Int($0.rounded()) }
+                        self.model.temp = reading
+                        if prev != next { self.publishRemote() }
+                    }
+                }
+            }
             // tlw answers submitted for Gemini/Codex chats appear as user bubbles on Mac & Phone Island.
             let ansDir = blingDir + "/tlw-answers"
             if let names = try? files.contentsOfDirectory(atPath: ansDir) {
@@ -6440,7 +6554,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                          "options": (q["options"] as? [[String: Any]] ?? []).compactMap { $0["label"] as? String }] }]
         }
         notifyRemote(asks)
-        r.put("state", ["approved": true, "on": true, "vapid": WebPush.publicKey, "push": WebPush.subscription != nil, "beat": Int(Date().timeIntervalSince1970 / 60), "awake": model.remoteAwake, "lid": model.remoteLid, "clam": model.lidClosed, "saver": model.lidSaver, "lidMode": model.lidMode, "lowPower": ProcessInfo.processInfo.isLowPowerModeEnabled, "listenerPending": model.listenerRequested && !model.listenerClosedApps, "sched": model.schedJSON, "battery": model.battery, "charging": model.charging, "deploy": model.deployLevel, "deployText": model.deployText, "blog": model.batLog.json,
+        r.put("state", ["approved": true, "on": true, "vapid": WebPush.publicKey, "push": WebPush.subscription != nil, "beat": Int(Date().timeIntervalSince1970 / 60), "awake": model.remoteAwake, "lid": model.remoteLid, "clam": model.lidClosed, "saver": model.lidSaver, "lidMode": model.lidMode, "lowPower": ProcessInfo.processInfo.isLowPowerModeEnabled, "listenerPending": model.listenerRequested && !model.listenerClosedApps, "sched": model.schedJSON, "battery": model.battery, "charging": model.charging, "temp": model.temp?.soc.map { ($0 * 10).rounded() / 10 } ?? NSNull(), "deploy": model.deployLevel, "deployText": model.deployText, "blog": model.batLog.json,
                         "chats": model.live.filter { model.hidden[$0.id] == nil }.map {
                             let tp = tlwPages(for: tlwPids($0.id, $0.pids), conv: $0.id)
                             return ["id": $0.id, "name": $0.name, "state": $0.state, "detail": $0.detail, "shells": $0.shells ?? 0, "jobs": shellJobsPayload($0.jobs ?? []), "ctx": contextTokens($0.transcript), "tlw": tp.first?.url ?? "", "tlwTitle": tp.first?.title ?? "", "tlws": tp.map { ["url": $0.url, "title": $0.title, "keep": $0.keep] }] } + codexRow(),
@@ -7752,6 +7866,10 @@ struct BatteryLogSheet: View {
                                 }.frame(width: 16, height: 16)
                                 Text("\(Int(left.rounded(.up)))s").font(.system(size: 11, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(0.5)).monospacedDigit()
                             }
+                        }
+                        if let soc = model.temp?.soc {
+                            let tc: Color = soc >= 80 ? Color(red: 1.0, green: 0.42, blue: 0.36) : soc >= 65 ? Color(red: 1.0, green: 0.76, blue: 0.28) : .white.opacity(0.85)
+                            Text(String(format: "%.0f°C", soc)).font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(tc).monospacedDigit()
                         }
                         if let w = b.now { Text(String(format: "%@%.1f W", w < 0 ? "-" : "+", abs(w))).font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(w < 0 ? claudeOrange : .green) }
                     }
