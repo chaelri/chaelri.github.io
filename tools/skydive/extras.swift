@@ -23,6 +23,7 @@ func describe(_ parts: [String]) -> String {
     case "fill": return "Filling \(x)"
     case "type": return "Typing"
     case "key": return "Pressing \(x)"
+    case "phone": return "Opening \(x) on the iPhone"
     case "menu": return "Menu \(a.count > 1 ? a[1] : "")"
     case "open": return "Opening \(a.count > 1 ? (URL(string: a[1])?.host ?? a[1]) : "")"
     case "tab": return "Going to tab \(x)"
@@ -155,6 +156,8 @@ let chatApps: Set<String> = ["Messages", "Slack", "Microsoft Teams", "Discord", 
 // Enter in a web or chat message box sends it; Enter on a focused button presses it.
 func lockKey(_ k: String, _ mods: [String]) throws {
     if k == "delete", mods.contains("cmd"), appName == "Finder" { return try lock(["Delete"], role: "AXButton") }
+    // no way to tell what Enter does on a phone, so treat it as sending
+    if ["enter", "return"].contains(k), !mods.contains("shift"), painted() { return try lock(["Send with Enter"], role: "AXButton") }
     guard ["enter", "return", "space"].contains(k), !mods.contains("shift"), let f = try focused() else { return }
     let r = str(f, "AXRole")
     if !editable.contains(r) { return try lock(f) }
@@ -167,7 +170,7 @@ func lockKey(_ k: String, _ mods: [String]) throws {
 // MARK: text recognition, on this Mac only
 struct Seen { let text: String; let rect: CGRect; let whole: String }
 func recognise(_ want: String? = nil) throws -> [Seen] {
-    let tmp = NSTemporaryDirectory() + "skydive-ocr.png"
+    let tmp = NSTemporaryDirectory() + "skydive-ocr-\(getpid()).png"
     defer { try? FileManager.default.removeItem(atPath: tmp) }
     let (img, f) = try grab(tmp)
     guard let cg = img.cgImage(forProposedRect: nil, context: nil, hints: nil) else { throw Fail(msg: "no picture to read") }

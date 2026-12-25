@@ -195,7 +195,7 @@ func one(_ text: String, role: String?, nth: Int?, wait: Double) throws -> Hit {
 
 // MARK: input
 var held: CGPoint? = nil
-func post(_ e: CGEvent) { e.setIntegerValueField(.eventSourceUserData, value: magic); e.post(tap: .cghidEventTap) }
+func post(_ e: CGEvent) { if e.type != .mouseMoved { actedAt = Date().timeIntervalSince1970 }; e.setIntegerValueField(.eventSourceUserData, value: magic); e.post(tap: .cghidEventTap) }
 func mouse(_ t: CGEventType, _ p: CGPoint, clicks: Int64 = 1) {
     let right = t == .rightMouseDown || t == .rightMouseUp
     let e = CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: p, mouseButton: right ? .right : .left)!
@@ -519,8 +519,11 @@ func run(_ raw: [String]) throws {
     switch c {
     case "find":
         let h = try search(try arg(1), role: role)
+        if h.isEmpty, painted() { let w = try seenWords(a[1]); if !w.isEmpty { return print(w) } }
         if h.isEmpty { throw Fail(msg: "not found in \(appName): \"\(a[1])\"") }
         h.prefix(30).enumerated().forEach { print("\($0 + 1). \(show($1))") }
+    case "click" where try search(try arg(1), role: role).isEmpty && painted(): print(try clickSeen(a[1], nth: nth, wait: wait))
+    case "phone": try phone(try arg(1)); print("opened \(a[1]) on the iPhone")
     case "click", "hover", "rightclick", "dblclick":
         if c != "hover", c != "rightclick" { try front(); let h = try one(try arg(1), role: role, nth: nth, wait: wait); try lock(h.e, also: h.label) }
         var (h, p) = try reach(try arg(1), role: role, nth: nth, wait: wait)
@@ -564,14 +567,10 @@ func run(_ raw: [String]) throws {
         let t = all.map { "\($0.whole)  @\(Int($0.rect.midX)),\(Int($0.rect.midY))" }.joined(separator: "\n")
         print(t.count > 4000 ? t.prefix(4000) + "\n... cut" : t)
     case "waittext": print("sees \"\(try oneText(try arg(1), nth: nth ?? 1, wait: wait).whole.prefix(60))\"")
-    case "clicktext":
-        try front()
-        let t = try oneText(try arg(1), nth: nth, wait: wait)
-        try lock([t.whole, t.text], role: "AXButton")
-        try clickAt(CGPoint(x: t.rect.midX, y: t.rect.midY), .left)
-        print("clicked the text \"\(t.text)\" at \(Int(t.rect.midX)),\(Int(t.rect.midY))")
+    case "clicktext": print(try clickSeen(try arg(1), nth: nth, wait: wait))
     case "windows": print(els(try targetApp().1, "AXWindows").map { str($0, "AXTitle") }.filter { !$0.isEmpty }.joined(separator: "\n"))
     case "done": fx("done"); clearStatus(); endLog()
+    case "wait" where painted(): print("sees \"\(try oneText(try arg(1), nth: nth ?? 1, wait: wait).whole.prefix(60))\"")
     case "wait": print("found \(show(try one(try arg(1), role: role, nth: nth ?? 1, wait: wait)))")
     case "assert":
         // exact label only: a partial match can sit in a sidebar or account menu on every page
@@ -591,11 +590,13 @@ func run(_ raw: [String]) throws {
         try scroll(try arg(1), a.count > 2 ? try num(2) : 600, over: over); print("scrolled \(a[1])")
     case "open": try open(try arg(1)); print("opened \(a[1])")
     case "sleep": usleep(UInt32(min(try num(1), 30) * 1_000_000))
+    case "read" where painted(): print(try readPainted())
     case "read": print(try readPage(text: text, max: 4000, onlyNew: onlyNew))
     case "gone":
         let t = try arg(1)
         guard try poll(wait, { try search(t, role: role).isEmpty ? true : nil }) != nil else { throw Fail(msg: "still there: \"\(t)\"") }
         print("gone \"\(t)\"")
+    case "type" where painted(): try typeKeys(try arg(1)); print("typed; check it with read")
     case "type": try type(try arg(1)); print("typed and read back")
     case "key": try key(try arg(1)); print("key \(a[1])")
     case "pickfile": try pickFile(try arg(1)); print("picked \(a[1])")
@@ -648,7 +649,7 @@ do {
     guard AXIsProcessTrusted() else { throw Fail(msg: "no Accessibility permission for this terminal") }
     let args = Array(CommandLine.arguments.dropFirst()), v = verb(args)
     switch v {
-    case "": print("commands: open read find ocr assert url wait waittext gone click clicktext dblclick rightclick hover clickxy drag fill type key menu scroll tabs tab windows pickfile front use shot sleep done run | save do recipes forget   (see README.md)"); exit(0)
+    case "": print("commands: open read find ocr assert url wait waittext gone click clicktext dblclick rightclick hover clickxy drag fill type key menu phone scroll tabs tab windows pickfile front use shot sleep done run | save do recipes forget   (see README.md)"); exit(0)
     case "done": fx("done"); clearStatus(); endLog(); exit(0)
     case "recipes": listRecipes(); exit(0)
     case "save": try saveRecipe(Array(args.dropFirst())); exit(0)
@@ -676,6 +677,6 @@ do {
     if FileManager.default.fileExists(atPath: statusFile) { status(false) }
     var m = "STOPPED\(step)\n\((error as? Fail)?.msg ?? "\(error)")\n"
     // say what is on screen, so the next move needs no screenshot
-    if inRun, let page = try? readPage(text: false, max: 1500) { m += "--- on screen now\n\(page)\n" }
+    if inRun, let page = painted() ? try? String(readPainted().prefix(1800)) : try? readPage(text: false, max: 1500) { m += "--- on screen now\n\(page)\n" }
     FileHandle.standardError.write(m.data(using: .utf8)!); exit(1)
 }

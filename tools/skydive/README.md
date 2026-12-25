@@ -23,6 +23,7 @@ Build: `./build.sh`. Test: `test/features.sh` and `test/run.sh 3` (moves the rea
 | Menus | `menu "File > Export as PDF"`: any menu bar item. In Mac apps this beats hunting for buttons |
 | Move | `scroll down 800 [--at "label in that pane"]`, `drag "thing" "place"`, `drag "thing" by 200 0` |
 | Check | `assert "exact label"`, `url "part"`, `wait "x"`, `gone "x"`, `waittext "painted text"`, `sleep SECS` |
+| iPhone | `phone "Google Drive"` opens an app on the mirrored iPhone, then `--app "iPhone Mirroring"` for the next steps; `menu "View > Home Screen"` |
 | Files | `pickfile PATH` once a file dialog is opening |
 | Finish | `done`: last line of the final `run` (or its own call). It clears the border |
 | Recipes | `recipes`, `do NAME key="value"`, `save NAME`, `forget NAME` |
@@ -96,6 +97,10 @@ A failed `run` stops there and prints what is on screen, so fix that step and ca
 - `pickfile` only sends Cmd+Shift+G after it sees the file dialog.
 - `fill` and `type` need a real text box; `type` needs a focused text box, reads the text back, and leaves the clipboard alone.
 - `clickxy` takes screen coordinates (grid labels, or picture pixel plus the printed origin). It only checks that the point belongs to the right app, so use it last.
+
+## Apps that are only a picture (iPhone Mirroring, games)
+
+`read`, `find`, `click`, `wait` and `type` work there too: `painted.swift` notices there are no labels and uses the words on the screen instead. Enter is always locked there (it may send), and an icon without words cannot be checked by the send lock, so never tap a send arrow unless Charlie asked to send.
 
 ## Comet, the voice and typing side (`comet/`)
 
