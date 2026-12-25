@@ -147,9 +147,12 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         js("brain('\(brain.name)')"); panel.typing = true; panel.ignoresMouseEvents = false
         if !hover { NSApp.activate(ignoringOtherApps: true) }
         panel.makeKeyAndOrderFront(nil); panel.makeFirstResponder(web); js("typing(true)")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
-            guard let self, self.typing else { return }
-            self.panel.makeKey(); self.panel.makeFirstResponder(self.web); self.js("T.focus();T.select()")
+        for d in [0.05, 0.18] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + d) { [weak self] in
+                guard let self, self.typing else { return }
+                if !hover { NSApp.activate(ignoringOtherApps: true) }
+                self.panel.makeKey(); self.panel.makeFirstResponder(self.web); self.js("T.focus();T.select()")
+            }
         }
     }
     func closeType() {
