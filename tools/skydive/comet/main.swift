@@ -169,7 +169,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             do { self.ear.check(); try self.mic.start(); note("listening on \(self.mic.engine.inputNode.inputFormat(forBus: 0).sampleRate) Hz") } catch { note("mic: \(error.localizedDescription)"); self.toast("The microphone did not start.", "stop", secs: 8) }
         } }
     }
-    func woke() { if voice.isSpeaking { voice.stopSpeaking(at: .immediate) }; js("mic(0)"); show("listen"); wave("listen") }
+    func woke() { if voice.isSpeaking { voice.stopSpeaking(at: .immediate) }; NSSound(named: "Tink")?.play(); js("mic(0)"); show("listen"); wave("listen") }
     func setPaused(_ p: Bool) {
         paused = p; js("document.body.classList.toggle('off',\(p))")
         if p { staying = false; ear.cancel(); mic.stop(); toast("Not listening. Press Option-C or point at the corner to type.") } else { listen(); toast("Listening again.") }
