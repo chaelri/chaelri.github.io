@@ -8,8 +8,13 @@ let notes = home + "/notes.md"
 var brief: String {
     let m = NSHomeDirectory() + "/.claude/projects/-Users-charliecayno-chaelri-github-io/memory/MEMORY.md"
     let learned = ((try? String(contentsOfFile: notes, encoding: .utf8)) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    // the same two files every island chat starts with; passwords stay out of it
+    func file(_ p: String) -> String {
+        ((try? String(contentsOfFile: p, encoding: .utf8)) ?? "").components(separatedBy: "\n").map { $0.range(of: "password `|api key `|token `", options: [.regularExpression, .caseInsensitive]) == nil ? $0 : ($0.components(separatedBy: " — ").first ?? "") + " (has a secret, look it up only if needed)" }.joined(separator: "\n")
+    }
+    let rules = "### CLAUDE.md\n" + file(repo + "/CLAUDE.md") + "\n\n### Memory index\n" + file(m)
     var t = (try? String(contentsOfFile: repo + "/tools/skydive/comet/brief.md", encoding: .utf8)) ?? "You are Comet, Charlie's assistant on this Mac."
-    for (k, v) in ["{sky}": sky, "{repo}": repo, "{memory}": m, "{notes}": notes, "{learned}": learned.isEmpty ? "(none yet)" : String(learned.suffix(4000))] { t = t.replacingOccurrences(of: k, with: v) }
+    for (k, v) in ["{sky}": sky, "{repo}": repo, "{memory}": m, "{notes}": notes, "{rules}": rules, "{learned}": learned.isEmpty ? "(none yet)" : String(learned.suffix(4000))] { t = t.replacingOccurrences(of: k, with: v) }
     return t
 }
 // It gave up in words. Comet sends it back to work instead of Charlie having to.
@@ -39,7 +44,7 @@ final class Brain {
                            "--allowedTools", "Bash(\(sky):*)", "Bash(open:*)", "Read", "WebSearch", "WebFetch", "--permission-mode", "auto"] + (thread.map { ["--resume", $0] } ?? [])
         } else {
             c.executableURL = URL(fileURLWithPath: "/opt/homebrew/bin/agy")
-            c.arguments = ["--model", hard ? "gemini-4-hydrogen-high" : "gemini-4-hydrogen-low", "--input-format", "stream-json", "--output-format", "stream-json", "--dangerously-skip-permissions"] + (thread.map { ["--conversation", $0] } ?? []) + ["-p="]
+            c.arguments = ["--model", hard ? "gemini-4-hydrogen-high" : "gemini-4-hydrogen-medium", "--input-format", "stream-json", "--output-format", "stream-json", "--dangerously-skip-permissions"] + (thread.map { ["--conversation", $0] } ?? []) + ["-p="]
         }
         var env = ProcessInfo.processInfo.environment
         env["PATH"] = "/opt/homebrew/bin:\(NSHomeDirectory())/.local/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
