@@ -223,7 +223,7 @@ const pickButtons=[...document.querySelectorAll('#cls .cl')];
 const pickerLine=$('cls').querySelector('.clc');
 /* the one place you choose a hero: they stand in a stadium of their own (js/stadium.js), then the map viewer (js/royale.js) */
 function setPickStep(step){
-  $('cls').dataset.step=step;
+  $('cls').dataset.step=step;$('clNext').firstChild.textContent=MP.room?'choose map':'select';
   $('clsTitle').innerHTML=step==='map'?'choose your <b>map</b>':'choose your <b>hero</b>';
   if(step!=='map'&&G.pick){mvOff();pickArena(true)}
 }
@@ -238,11 +238,12 @@ function openPick(){
   $('clsTitle').focus({preventScroll:true});
 }
 $('clNext').onclick=()=>{
-  audio();sfx('spark');setPickStep('map');
+  audio();sfx('spark');if(!MP.room){screenWash(()=>SCR.go('lobby'));return} /* two players still go on to the map together */
+  setPickStep('map');
   if(typeof royaleRenderSetup==='function')royaleRenderSetup();
 };
 $('clBack').onclick=()=>{
-  if($('cls').dataset.step==='map'){audio();sfx('spark');setPickStep('hero');return}
+  if($('cls').dataset.step==='map'&&MP.room){audio();sfx('spark');setPickStep('hero');return}
   G.cls=SV.s.sel.char;
   SCR.go('lobby');
 };
@@ -332,7 +333,12 @@ function tickPicker(raw,t){
     h.g.scale.setScalar((.88+.12*PKE())*(1-.14*Math.pow(clamp(STAD.hop*4-3),2))*1.06);
     const baseAngle=c==='bow'?(acting?-Math.PI/2:0):0;
     h.g.rotation.y=angLerp(h.g.rotation.y,YAW+baseAngle+(G.clsDragYaw||0)+Math.sin(t*1.1)*.12,1-Math.exp(-10*raw));
-    h.update(raw);
+    h.update(raw);menuPose(c,h,acting,raw,t);
+  }
+  bow.visible=false;
+}
+/* how a hero holds themselves in the menus, and what they do when you tap them (acting) */
+function menuPose(c,h,acting,raw,t){
     if(c==='support'){
       const previous=G.solPreview;
       if(acting)G.solPreview=Math.min(WARDEN_PLANT_TIME,previous+raw);
@@ -382,8 +388,6 @@ function tickPicker(raw,t){
         arms[0].rotation.set(-.68,0,-.18);elbows[0].rotation.set(-.72,0,0);
       }
     }else pickPose(h,c,acting,t);
-  }
-  bow.visible=false;
 }
 let meWas=null,meSel=null;
 function toggleMe(){$('me').classList.contains('on')?closeMe():openMe()}

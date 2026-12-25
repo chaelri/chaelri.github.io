@@ -1,9 +1,8 @@
 // Duos and trios: start, fall, revive, limit, cooldown, a team going out, the win. Photos in --out.
 //   node tests/play.mjs tests/steps/squad.js --phone --url '?mute&dev' [--type duos|trios]   (run the two side by side)
 const J=e=>evalJS(e),ok=(t,w,x='')=>console.log(t?'ok  ':'FAIL',w,x);
-await J(`SCR.go('lobby');0`);await wait(1200);await J(`$('lbPlay').click();0`);await wait(2500);await shot('0-heroes');await J(`$('brRiv').click();0`);await wait(500);await shot('1-solo');
-await J(`document.querySelector('[data-type=duos]').click();0`);await wait(300);await shot('2-duos');
-ok(await J(`BR.type==='duos'&&JSON.parse(localStorage.getItem('gemArenaRoyale')).type==='duos'`),'the choice is stored');await J(`$('brDone').click();0`);await wait(300);await shot('3-main');
+await J(`SCR.go('lobby');0`);await wait(1200);await J(`document.querySelector('#lbMode [data-q=duos]').click();0`);await wait(300);
+ok(await J(`BR.queue==='duos'&&BR.mates.length===1&&JSON.parse(localStorage.getItem('gemArenaRoyale')).queue==='duos'`),'the choice is stored, one teammate stands with you');
 const only=process.argv[process.argv.indexOf('--type')+1];
 for(const[type,size]of[['duos',2],['trios',3]].filter(t=>!process.argv.includes('--type')||t[0]===only)){
   await J(`BR.type='${type}';BR.teams=3;0`);await start('sword');await wait(500);

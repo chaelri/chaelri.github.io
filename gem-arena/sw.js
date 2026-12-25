@@ -9,7 +9,7 @@
 // One fixed shell cache. (A Date.now() name made a new cache every time the browser restarted the worker,
 // and caches.match() then served the OLDEST copy on a slow network - a stale, crashing build.)
 // Bump SW_VERSION on any change to this file; network-first keeps the shell itself fresh.
-const SW_VERSION = 107;
+const SW_VERSION = 108;
 const SHELL_CACHE = "gem-arena-shell";
 const CDN_CACHE = "gem-arena-cdn-v1";
 const SFX_CACHE = "gem-arena-sfx-v1";
@@ -22,9 +22,9 @@ const CORE_ASSETS = [
   "./",
   "./index.html",
   "./gem-chibi.js",
-  "./gem-chibi.js?v=bloom10",
-  "./meta/save.js?v=4",
-  "./meta/economy.js?v=1",
+  "./gem-chibi.js?v=bloom11",
+  "./meta/save.js?v=5",
+  "./meta/economy.js?v=2",
   "./story/ch1.js?v=6",
   "./story/scenes.js?v=5",
   "./voice/lines.js?v=4",
@@ -38,7 +38,8 @@ const CORE_ASSETS = [
   "./js/xray.js?v=3",
   "./js/net.js?v=9",
   "./js/duo.js?v=14",
-  "./js/squad.js?v=3",
+  "./js/squad.js?v=4",
+  "./js/lobby.js?v=1",
   "./js/world.js?v=16",
   "./js/herolooks.js?v=3",
   "./js/heroes2.js?v=4",
@@ -59,9 +60,9 @@ const CORE_ASSETS = [
   "./js/combat.js?v=40",
   "./js/moves.js?v=7",
   "./js/skills.js?v=24",
-  "./js/game.js?v=30",
+  "./js/game.js?v=31",
   "./js/stadium.js?v=5",
-  "./js/story.js?v=52",
+  "./js/story.js?v=53",
   "./js/update.js?v=58",
   "./js/team.js?v=30",
   "./js/royale-map.js?v=14",
@@ -85,7 +86,7 @@ const CORE_ASSETS = [
   "./js/royale-anim.js?v=13",
   "./js/royale-power.js?v=7",
   "./js/royale-icons.js?v=1",
-  "./js/royale.js?v=54",
+  "./js/royale.js?v=55",
   "./js/royale-warm.js?v=2",
   "./js/practice.js?v=5",
   "./js/cards.js?v=1",
@@ -93,12 +94,12 @@ const CORE_ASSETS = [
   "./js/route.js?v=28",
   "./js/academy.js?v=7",
   "./js/cutscene.js?v=10",
-  "./js/camera.js?v=23",
+  "./js/camera.js?v=24",
   "./js/title.js?v=6",
   "./js/sol.js?v=10",
   "./js/veya.js?v=6",
   "./js/rook.js?v=6",
-  "./js/main.js?v=22",
+  "./js/main.js?v=23",
   "./js/kael.js?v=70",
   "./js/wren.js?v=12",
   "./js/sound2.js?v=3",

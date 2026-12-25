@@ -81,7 +81,6 @@ function cinRelease(){if(CIN==='0')return;
 function starCamEnd(){FLASH.value=0;cinBars(0);if(camera.fov!==30){camera.fov=30;camera.updateProjectionMatrix()}
   const sc=G.starCine;if(sc&&sc.hid)for(const o of sc.hid)o.g.visible=true}
 let wrenCameraActive=false;
-const MENU_CAM=new URLSearchParams(location.search).get('menuCam')||'A';
 function camStep(dt){
   {const on=!!(G.bossIntro?.lair&&!G.title&&P.alive);if(on!==camStep.moss){camStep.moss=on;document.body.classList.toggle('moss-reveal',on)}}
   if(CTS.on){cutCam(dt);return}
@@ -116,17 +115,7 @@ G.eagleZ=(G.eagleZ||0)+(U.eagle-(G.eagleZ||0))*(1-Math.exp(-2*dt)); // eagle eye
     if(camera.fov!==30){camera.fov=30;camera.updateProjectionMatrix()}
   }
   if(G.title&&UI.scr==='landing')titleCamera();
-  /* Character close-up keeps the live arena and its gem materials behind the menu. */
-  if(G.title&&UI.scr==='lobby'&&!G.pick&&!CTS.on&&!DL.on){
-    const side=new THREE.Vector3(Math.cos(YAW),0,-Math.sin(YAW));
-    const front=new THREE.Vector3(Math.sin(YAW),0,Math.cos(YAW));
-    const mode=UI.scr==='modes',p=new THREE.Vector3(P.x,0,P.z);
-    const v=MENU_CAM==='B'?[mode?9:7,mode?1.6:.8,mode?2.6:1.6]:MENU_CAM==='C'?[mode?11:9,mode?3.5:2.8,mode?4.2:3.3]:[mode?10:8,mode?2.2:1.2,mode?3.4:2.6];
-    camera.position.copy(p).addScaledVector(front,v[0]).addScaledVector(side,v[1]);
-    camera.position.y=v[2];
-    const look=p.clone().addScaledVector(side,mode?2.3:2.1);look.y=1.3;
-    camera.lookAt(look);camera.fov=mode?38:35;camera.updateProjectionMatrix();
-  }
+  if(G.title&&UI.scr==='lobby'&&typeof lobbyCam==='function'&&!G.pick&&!CTS.on&&!DL.on)lobbyCam(dt);
   /* Wren's Hawkeye Snap camera: keeps arena orientation steady (no spin/cut), crisp FOV push-in during draw, frames downrange on release. */
   if(typeof WS!=='undefined'&&WS.cine){const u=WS.cine,t=u.t,dur=u.drawDur||.85,tot=u.totalDur||1.55,w=Math.min(ease(Math.min(1,t/.28)),t>tot-.36?1-ease(Math.min(1,(t-(tot-.36))/.36)):1),f=new THREE.Vector3(Math.sin(u.face),0,Math.cos(u.face)),dN=camDist(),pitch=PITCH-.05*w,D=dN*(1-.14*w),fov=u.fired?30:30-6*Math.min(1,t/dur)*w;
     const cp=new THREE.Vector3(P.x+Math.sin(YAW)*Math.cos(pitch)*D,Math.sin(pitch)*D+.4*w,P.z+Math.cos(YAW)*Math.cos(pitch)*D),cl=new THREE.Vector3(P.x,1.05,P.z).addScaledVector(f,2.5*w);

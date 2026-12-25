@@ -63,6 +63,16 @@ export function grant(save, n, why, runId, now = 0) {
   return n;
 }
 
+/* pay for something: true when there was enough */
+export function spend(save, n, why, now = 0) {
+  n = int0(n);
+  if (int0(save.wallet.shards) < n) return false;
+  save.wallet.shards = int0(save.wallet.shards) - n;
+  save.ledger.push({ t: now, c: 'shards', d: -n, why });
+  if (save.ledger.length > 100) save.ledger.splice(0, save.ledger.length - 100);
+  return true;
+}
+
 /* a stage is open when it is the first one or the one before it has been cleared */
 export function unlocked(stages, done, i) {
   return i === 0 || !!(done[stages[i - 1].id] && int0(done[stages[i - 1].id].n));

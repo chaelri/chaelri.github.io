@@ -10,6 +10,8 @@ export const SAVE_V = 2;
 export const SAVE_KEY = 'gemArenaSave';
 const BAK_KEY = SAVE_KEY + '.bak';
 const CHARS = ['sword', 'bow', 'support'];
+/* everybody you can pick. A hero missing from here goes back to kael on the next visit */
+const HEROES = [...CHARS, 'veya', 'rook', 'bram', 'sable', 'koa', 'iris', 'kiln', 'vex', 'lumi'];
 
 export function defaults(now = 0) {
   return {
@@ -22,6 +24,9 @@ export function defaults(now = 0) {
     /* every palette that was free on the old title screen stays owned */
     skins: { owned: { rose: 1, cyan: 1, amethyst: 1, emerald: 1, gold: 1 } },
     up: {},
+    /* the shop: what you unlocked (id: 1), and what you have on. Looks are per hero. Nothing in here makes anybody stronger */
+    own: {},
+    eq: { look: {}, trail: '', ko: '' },
     story: { done: {}, seen: {}, cur: '1-1' },
     surv: { best: { wave: 0, kills: 0 }, runs: 0 },
     gacha: { std: { n: 0, r: 0 }, pulls: 0 },
@@ -53,7 +58,7 @@ export function repair(s, now = 0) {
   fill(s, defaults(now));
   for (const k of ['shards', 'crystals', 'crystalsPaid']) s.wallet[k] = int0(s.wallet[k]);
   s.surv.best.wave = int0(s.surv.best.wave); s.surv.best.kills = int0(s.surv.best.kills); s.surv.runs = int0(s.surv.runs);
-  if (!CHARS.includes(s.sel.char)) s.sel.char = 'sword';
+  if (!HEROES.includes(s.sel.char)) s.sel.char = 'sword';
   for (const c of CHARS) if (typeof s.chars[c].skin !== 'string') s.chars[c].skin = c === 'bow' ? 'cyan' : c === 'support' ? 'gold' : 'rose';
   if (s.ledger.length > 100) s.ledger = s.ledger.slice(-100);
   for (const id of Object.keys(s.story.done)) {

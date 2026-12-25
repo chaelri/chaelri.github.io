@@ -161,7 +161,6 @@ function landscapeLock(){
 function landingTap(){if(UI.scr!=='landing')return;audio();landscapeLock();screenWash(()=>SCR.go('lobby'))}
 $('title').addEventListener('click',landingTap);
 $('play').animate([{opacity:1,transform:'scale(1)'},{opacity:.55,transform:'scale(.96)'},{opacity:1,transform:'scale(1)'}],{duration:1600,iterations:Infinity});
-$('lbPlay').onclick=()=>{audio();screenWash(()=>SCR.go('modes'))};
 $('toLobby').onclick=()=>toLobby();
 /* mode select: survival = the endless arena, story = locked until chapter 1 ships */
 function renderModes(){if(typeof royaleRenderSetup==='function')royaleRenderSetup()} /* the wallet can draw before royale.js has loaded */

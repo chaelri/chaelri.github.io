@@ -8,7 +8,7 @@
 const SQ_CFG={r:2.4,time:3,cd:20,hp:.5,left:{2:2,3:3},pause:.4,duel:.45,size:{duos:2,trios:3}}; /* pause: a hit on the rescuer holds the progress · duel: your bot teammates against rivals (rivals among themselves use BR_T.duel) */
 const SQ_COL=['#5fe3d0','#ffb3c4','#ffd98a','#d3bcff','#a9d8ff'];
 const SQ={on:false,size:0,n:0,s:[],fallen:[],end:null,downAt:0,hud:''};
-const sqType=()=>MP.room||MP.on?DUO.set.mode:BR.type,sqTeams=()=>clamp(BR.teams|0||3,1,4);
+const sqType=()=>MP.room||MP.on?DUO.set.mode:brQuick()?BR.queue:BR.type,sqTeams=()=>brQuick()?BR_STD[BR.queue].teams||1:clamp(BR.teams|0||3,1,4);
 
 /* ---- who is in a team ---- */
 const SQ_FRONT=['sword','bram','kiln','koa','sable','vex'],SQ_BACK=['lumi','bow','iris','veya','rook','support'];
@@ -29,9 +29,9 @@ function sqBot(cls,sq,x,z,name){const b=brSpawnBot(cls,0,x,z,name||BR_HERO[cls].
 function sqPlaces(){return brSpawns(SQ.n,34)}
 /* everybody but the heroes of real people. mates = the heroes your team already has */
 function sqSpawn(mates,at){
-  const own=sqFill(mates,SQ.size).slice(mates.length),near=p=>brSpot(p.x,p.z,3.2,.9),list=[];
+  const own=(brQuick()&&BR.mates.length===SQ.size-1&&!BR.mates.includes(G.cls)?sqFill([...mates,...BR.mates],SQ.size):sqFill(mates,SQ.size)).slice(mates.length),near=p=>brSpot(p.x,p.z,3.2,.9),list=[];
   for(const k of own){const p=near(at[0]);list.push(sqBot(k,0,p.x,p.z))}
-  for(let i=1;i<SQ.n;i++)for(const k of sqFill([],SQ.size)){const p=near(at[i]);list.push(sqBot(k,i,p.x,p.z))}
+  for(let i=1;i<SQ.n;i++)for(const k of BR.lineup?.[i-1]||sqFill([],SQ.size)){const p=near(at[i]);list.push(sqBot(k,i,p.x,p.z))}
   BR.total=SQ.n;return list}
 
 /* ---- down, and back ---- */
@@ -142,11 +142,12 @@ function sqHud(){
 const sqShort=t=>`${t} vs ${sqTeams()} ${sqTeams()===1?'team':'teams'}`;
 function sqSetup(){
   const t=sqType(),size=SQ_CFG.size[t]||0,on=!!size;
-  $('brTeams').hidden=!on;
-  for(const b of $('brTeams').querySelectorAll('button')){const y=+b.dataset.teams===sqTeams();b.classList.toggle('on',y);b.setAttribute('aria-pressed',y)}
+  const solo=!on&&!MP.room,box=$('brTeams'),kind=solo?'foes':'teams';box.hidden=!on&&!solo;
+  if(box.dataset.kind!==kind){box.dataset.kind=kind;box.querySelector('.sqL').textContent=solo?'rivals':'rival teams';box.querySelector('.brP').innerHTML=(solo?[3,5,7,9,11]:[1,2,3,4]).map(n=>`<button type="button" data-${kind}="${n}">${n}</button>`).join('')}
+  for(const b of box.querySelectorAll('button')){const y=+b.dataset[kind]===(solo?BR.foes:sqTeams());b.classList.toggle('on',y);b.setAttribute('aria-pressed',y)}
   if(!MP.room){$('brCount').textContent=t}}
 {
   const setup=royaleRenderSetup;royaleRenderSetup=function(){setup.apply(this,arguments);sqSetup()};
-  $('brTeams').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;audio();BR.teams=+b.dataset.teams;brStore();royaleRenderSetup()});
+  $('brTeams').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;audio();if(b.dataset.foes)BR.foes=+b.dataset.foes;else BR.teams=+b.dataset.teams;brStore();royaleRenderSetup()});
   Object.assign(DUO_ON,{R([id,x,z]){sqRevive(id,x,z)},W([i]){sqOut(i)}});
   if(UI.scr==='modes')royaleRenderSetup()}

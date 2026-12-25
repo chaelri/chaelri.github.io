@@ -41,7 +41,7 @@ try {
   const shot = async (name, clip) => { const r = await send('Page.captureScreenshot', { format: 'jpeg', quality: 88, ...(clip ? { clip: { ...clip, scale: 1 } } : {}) }); await writeFile(join(OUT, name + '.jpg'), Buffer.from(r.data, 'base64')) };
   /* one frame's real cost: draw calls and triangles over every pass, and the time with the GPU forced to finish */
   const perf = (n = 60) => evalJS(`(async()=>{const R=__arena.renderer,I=R.info,gl=R.getContext(),px=new Uint8Array(4),raf=()=>new Promise(r=>requestAnimationFrame(r));I.autoReset=false;let c=0,t=0;await raf();const js=[];const s0=performance.now();for(let i=0;i<${n};i++){I.reset();await raf();gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);c+=I.render.calls;t+=I.render.triangles}const ms=(performance.now()-s0)/${n};I.autoReset=true;return{calls:Math.round(c/${n}),ktris:Math.round(t/${n}/1000),ms:+ms.toFixed(2),fps:Math.round(1000/ms),pr:R.getPixelRatio()}})()`);
-  const start = (cls = 'sword', opt = '') => evalJS(`G.cls='${cls}';BR.auto=false;G.mode='royale';startGame();${opt};BR.hold=0.01;FPS_CAP=0;FPS_MODE='120';0`);
+  const start = (cls = 'sword', opt = '') => evalJS(`G.cls='${cls}';BR.auto=false;G.mode='royale';BR.queue='custom';BR.foes=0;startGame();${opt};BR.hold=0.01;FPS_CAP=0;FPS_MODE='120';0`);
   await new (Object.getPrototypeOf(async () => {}).constructor)('evalJS', 'shot', 'wait', 'perf', 'start', 'errors', 'send', await readFile(process.argv[2], 'utf8'))(evalJS, shot, wait, perf, start, errors, send);
 } catch (e) { console.log('FAILED', e.message) } finally {
   try { ws && ws.close() } catch {} chrome.kill('SIGKILL'); srv.close(); srv.closeAllConnections(); await new Promise(r => setTimeout(r, 300)); await rm(prof, { recursive: true, force: true }).catch(() => {});

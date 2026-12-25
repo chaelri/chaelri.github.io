@@ -1,8 +1,8 @@
 // Charlie and Karla in one team: duos and trios, revives both ways, the limit, and the same ending on both phones.
 //   node tests/duo.mjs tests/steps/squad-duo.js [--type duos|trios] [--relay]
 const i=process.argv.indexOf('--type'),type=i<0?'duos':process.argv[i+1],size=type==='duos'?2:3;
-await sit('sword','bow',type);await A.evalJS(`$('duoM').click();0`);await B.evalJS(`$('duoM').click();0`);await wait(500);await A.shot(type+'-card-a');await B.shot(type+'-card-b');
-await B.evalJS(`document.querySelector('[data-teams="2"]').click();0`);await A.until('DUO.set.teams===2');ok(await A.evalJS('BR.teams===2'),'the other phone sees the new number of teams');await both(`$('brDone').click();0`);await wait(400);await A.shot(type+'-main-a');
+await sit('sword','bow',type);await B.evalJS(`$('cls').dataset.step==='hero'&&$('clNext').click();0`);await wait(500);await A.shot(type+'-card-a');await B.shot(type+'-card-b');
+await B.evalJS(`document.querySelector('[data-teams="2"]').click();0`);await A.until('DUO.set.teams===2');ok(await A.evalJS('BR.teams===2'),'the other phone sees the new number of teams');await A.shot(type+'-main-a');
 await ready();await wait(300);const S=()=>both(`({n:SQ.n,left:SQ.s[0].left,sizes:[0,1,2].map(i=>sqMates(i).length+(i?0:P.alive?1:0)),f:SQ.fallen.map(f=>f.id+':'+f.sq),bots:BR.bots.map(b=>[b.id,b.cls,b.sq,!!b.ally].join('/')).sort().join(' '),alive:P.alive,over:BR.over})`);
 let[a,b]=await S();ok(a.n===3&&a.sizes.join()===[size,size,size].join()&&b.sizes.join()===a.sizes.join(),'same teams on both phones',JSON.stringify(a.sizes));
 const strip=(s,me)=>s.split(' ').filter(x=>!/^[12]\//.test(x)).join(' ');ok(strip(a.bots)===strip(b.bots),'same heroes in the same teams',strip(a.bots));

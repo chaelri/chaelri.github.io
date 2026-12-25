@@ -498,6 +498,71 @@ body.titling #wvB,body.titling #wvL{display:none}
 #screenWash b{font:italic 61px/1 'Editors Note',serif;font-weight:400;text-shadow:0 4px 12px #1c1315}
 </style>
 <style>
+/* ===== lobby (js/lobby.js): the hero is the screen, the controls sit on its edges. Same glass pills, gold pick and crimson go as hero select ===== */
+#lobby{--l:calc(var(--sa-l,0px) + 24px);--r:calc(var(--sa-r,0px) + 24px);--t:calc(var(--sa-t,0px) + 16px);--b:calc(var(--sa-b,0px) + 24px);--h:40px;--glass:rgba(28,19,36,.72);color:#FFF8EC;font-family:Fredoka,sans-serif;touch-action:none;cursor:grab;
+  background:linear-gradient(0deg,rgba(24,15,30,.72),rgba(24,15,30,0) 48%),radial-gradient(72% 88% at 100% 100%,rgba(24,15,30,.8),rgba(24,15,30,.56) 48%,rgba(24,15,30,0)),radial-gradient(56% 80% at 0% 100%,rgba(24,15,30,.8),rgba(24,15,30,.56) 48%,rgba(24,15,30,0))}
+#lobby>div{position:absolute}#lobby p{margin:0}
+#lobby button{border:0;font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#lobby button:focus-visible{outline:3px solid #FFF8EC;outline-offset:2px}
+.lbB{display:flex;align-items:center;justify-content:center;gap:8px;height:var(--h);padding:0 16px;border-radius:999px;background:var(--glass);color:#FFF8EC;font:600 15px/1 Fredoka,sans-serif;white-space:nowrap;transition:background .12s}
+.lbB:hover{background:rgba(28,19,36,.92)}.lbB svg{width:20px;height:20px;flex:none}.lbB.ic{width:var(--h);padding:0}
+#lbMe{top:var(--t);left:var(--l);display:flex;align-items:center;gap:8px;height:48px;padding:0 24px 0 4px;border-radius:999px;background:var(--glass)}
+#lbMe .brg{width:40px;height:40px}#lbMe p{display:flex;flex-direction:column;gap:4px}#lbMe b{font:600 15px/1 Fredoka,sans-serif}#lbStat{font:500 12px/1 Fredoka,sans-serif;white-space:nowrap}
+#lbTop{top:var(--t);right:var(--r);display:flex;align-items:center;gap:8px}
+#lbTop #wal{position:static;z-index:auto;height:var(--h);background:var(--glass);color:#FFF8EC;box-shadow:none}
+#lbBack{position:absolute;top:var(--t);left:var(--l)}
+#lbHero{left:var(--l);bottom:var(--b);display:flex;flex-direction:column;align-items:flex-start;gap:8px;text-shadow:0 2px 12px rgba(20,12,30,.8)}
+#lbHero .r{display:flex;align-items:center;gap:8px;font:600 15px/1 Fredoka,sans-serif;color:#f5c76b}#lbGem{width:24px;height:24px}#lbGem .rgem{display:block;width:100%;height:100%}#lbGem .rgem path{stroke:none}#lbGem .rgem .cut{fill:none;stroke:#1c1315;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+#lbWho{margin:0;font:italic 400 61px/.9 'Editors Note',serif;color:#FFF8EC}#lbPick{margin-top:8px}
+#lbGo{right:var(--r);bottom:var(--b);display:flex;flex-direction:column;align-items:stretch;gap:8px;width:296px}
+#lbSay{font:500 15px/1.2 Fredoka,sans-serif;text-align:center;text-shadow:0 1px 8px rgba(20,12,30,.9)}
+#lobby .seg{display:flex;height:var(--h);padding:4px;box-sizing:border-box;border-radius:999px;background:var(--glass)}
+#lobby .seg button{flex:1;padding:0 8px;border-radius:999px;background:none;color:#FFF8EC;font:600 15px/1 Fredoka,sans-serif;white-space:nowrap;transition:background .12s}
+#lobby .seg button:not(.on):hover{background:rgba(255,248,236,.12)}#lobby .seg button.on{background:#f5c76b;color:#1C1315}
+#lobby #lbPlay{height:72px;margin-top:8px;border-radius:999px;background:#B3123A;color:#FFF8EC;font:700 38px/1 Fredoka,sans-serif;transition:filter .12s,transform .12s}
+#lobby #lbPlay:hover{filter:brightness(1.12);transform:translateY(-2px)}#lobby #lbPlay:active{transform:translateY(2px)}
+#lbMates .lbB{position:absolute;translate:-50% 8px;height:32px;padding:0 8px 0 16px}
+#lbMates{inset:0;pointer-events:none}#lbMates .lbB{pointer-events:auto}#lbMates .lbB svg{width:16px;height:16px}
+/* finding a match */
+#lbQ{right:var(--r);bottom:var(--b);width:296px;box-sizing:border-box;padding:16px;border-radius:34px;corner-shape:squircle;background:rgba(28,19,36,.86);display:flex;flex-direction:column;gap:16px}
+#lbQ .qh{display:flex;flex-direction:column;gap:4px}#qT{font:600 24px/1.1 Fredoka,sans-serif}#qC{font:500 15px/1.2 Fredoka,sans-serif;color:#f5c76b;font-variant-numeric:tabular-nums}
+#qF{display:grid;grid-template-columns:repeat(var(--n,4),1fr);gap:8px}#qF i{display:block;aspect-ratio:1;max-height:48px;border-radius:50%;background:rgba(255,248,236,.12)}
+#qF .brg{width:100%;height:100%}#qF .in{animation:qIn .28s cubic-bezier(.2,.9,.3,1.4)}#qF .us .brg{box-shadow:0 0 0 3px #f5c76b}@keyframes qIn{from{scale:.4;opacity:0}}
+#lbQ .lbB{background:rgba(255,248,236,.14)}#lbQ [hidden]{display:none}
+/* which parts are up */
+#lobby:not([data-view=home]) #lbGo,#lobby:not([data-view=queue]) #lbQ,#lobby:not([data-view=shop]) :is(#lbStore,#lbBack),#lobby[data-view=shop] :is(#lbMe,#lbHero,#lbShop,#lbSet,#lbMates),#lobby[data-view=queue] :is(#lbTop,#lbMates){display:none}#lobby[data-view=queue] #lbPick{visibility:hidden}
+body[data-scr=lobby] #snd{display:none}
+/* shop */
+#lbStore{right:var(--r);top:calc(var(--t) + 56px);bottom:var(--b);width:min(520px,56cqw);display:flex;flex-direction:column;gap:16px;justify-content:center}
+#stGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#stGrid button{display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 4px;border-radius:21px;corner-shape:squircle;background:var(--glass);color:#FFF8EC;transition:background .12s}
+#stGrid button:hover{background:rgba(28,19,36,.92)}#stGrid button.on{background:#f5c76b;color:#1C1315}
+#stGrid b{font:600 15px/1 Fredoka,sans-serif;white-space:nowrap}#stGrid button>span:last-child{display:flex;align-items:center;gap:4px;height:16px;font:500 12px/1 Fredoka,sans-serif}
+#lobby i.wg{width:16px;height:16px}
+.sg{position:relative;display:block;width:48px;height:48px}.sg .gem{position:absolute;inset:0;width:100%;height:100%;stroke:none}
+.sg.trail .gem{width:46%;height:46%;inset:auto;right:4%;top:4%}.sg.trail .gem:nth-child(2){width:34%;height:34%;right:38%;top:34%}.sg.trail .gem:nth-child(3){width:24%;height:24%;right:62%;top:60%}.sg.trail .gem:nth-child(4){width:14%;height:14%;right:84%;top:82%}
+.sg.ko .gem{width:30%;height:30%;inset:auto;left:35%;top:35%;transform:rotate(calc(var(--a)*1deg)) translateY(-112%)}.sg.ko .gem:nth-child(1){--a:0}.sg.ko .gem:nth-child(2){--a:60}.sg.ko .gem:nth-child(3){--a:120}.sg.ko .gem:nth-child(4){--a:180}.sg.ko .gem:nth-child(5){--a:240}.sg.ko .gem:nth-child(6){--a:300}
+#stBuy{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:8px 8px 8px 24px;border-radius:999px;background:var(--glass)}
+#stBuy p{display:flex;flex-direction:column;gap:4px;min-width:0}#stN{font:600 15px/1 Fredoka,sans-serif}#stD{font:500 12px/1.2 Fredoka,sans-serif}
+#lobby #stGo{display:flex;align-items:center;gap:8px;height:48px;padding:0 24px;border-radius:999px;background:#B3123A;color:#FFF8EC;font:700 15px/1 Fredoka,sans-serif;white-space:nowrap}
+#lobby #stGo:disabled{background:rgba(255,248,236,.14);cursor:default}
+/* settings */
+#lobby #lbSheet{inset:0;z-index:5;display:none;place-items:center;background:rgba(24,15,30,.6);cursor:default}#lobby #lbSheet.on{display:grid}
+#lbSheet .brC{width:min(488px,calc(100cqw - 32px));padding:24px;gap:16px}#shB{display:flex;flex-direction:column;gap:8px}
+.shR{display:flex;align-items:center;justify-content:space-between;gap:16px;font:500 15px/1.2 Fredoka,sans-serif}.shR .brP button{min-width:72px}
+#lobby #shX{align-self:flex-end;min-width:152px;height:48px;border-radius:999px;background:#4A3828;color:#F6F0E1;font:600 15px/1 Fredoka,sans-serif}
+@media (pointer:coarse){#lobby{--h:44px}#lbMates .lbB{height:44px}}
+@container stage (max-height:540px){
+  #lobby{--t:calc(var(--sa-t,0px) + 12px);--b:calc(var(--sa-b,0px) + 16px)}#lbWho{font-size:48px}#lbGo,#lbQ{width:272px}#lobby #lbPlay{height:64px}
+  #lbStore{gap:8px;top:calc(var(--t) + 48px)}#stGrid button{gap:4px;padding:8px 4px}.sg{width:38px;height:38px}#lbSheet .brC{gap:8px;padding:16px 24px}
+}
+@container stage (orientation:portrait),(max-width:600px){
+  #lobby{--l:calc(var(--sa-l,0px) + 16px);--r:calc(var(--sa-r,0px) + 16px)}#lbShop span{display:none}#lbShop{width:var(--h);padding:0}#lbMe{top:calc(var(--t) + 56px)}
+  #lbGo,#lbQ{left:var(--l);width:auto}#lbHero{bottom:calc(var(--b) + 192px)}
+  #lbStore{left:var(--l);width:auto;justify-content:flex-end}#lbTop #wal{padding:0 12px 0 8px}
+}
+</style>
+<style>
 /* ===== menus: landing, lobby, character select, mode select =====
    ink outline #1c1315, cream #F6F0E1, brown #4A3828, gold #f5c76b. Flat fills, thick outline, hard offset shadow. */
 html.boot #title{display:grid}
@@ -512,8 +577,6 @@ body:not(.ready) #title #play{visibility:hidden}
 .gb.pri:hover{box-shadow:0 8px 0 #1c1315}
 .gb.pri:active{box-shadow:0 0 0 #1c1315;transform:translateY(6px)}
 
-#lobby{place-items:center end;background:linear-gradient(90deg,rgba(30,20,12,0) 40%,rgba(30,20,12,.42))}
-#lobby .lbC{display:flex;flex-direction:column;gap:16px;width:240px;margin-right:calc(var(--sa-r) + 64px)}
 @media (pointer:coarse){#cls .cl kbd{display:none}#cls .cl{opacity:1}} /* no hover on touch: both heroes stay readable */
 
 .md{width:240px;display:flex;flex-direction:column;align-items:center;gap:8px;padding:24px 16px;border:4px solid #1c1315;border-radius:21px;
@@ -550,7 +613,6 @@ body:not(.ready) #title #play{visibility:hidden}
 @container stage (max-width:760px){#cls .cl{padding-left:4px;padding-right:4px}#cls .cl b{font-size:22px;gap:4px}.cl .brg{width:32px;height:32px}#cls .cl span{font-size:11px}}
 /* phone landscape (short stage) */
 @container stage (max-height:540px){
-  #lobby .lbC{width:208px;gap:16px;margin-right:calc(var(--sa-r) + 40px)}
   .md{width:192px;padding:16px;gap:8px}
   .md .mg{width:48px;height:48px}
   #title h1{font-size:61px}
@@ -729,14 +791,14 @@ body[data-scr=dlg] #snd{display:none} /* skip sits where the sound button is */
         <div class="brF" id="clHeroF"><button class="gb pri" id="clNext" type="button"><span>choose map</span></button></div>
         <div class="brMapRow" id="brMapRow" role="group" aria-label="map"><button type="button" class="mtile" data-map="mix"><span class="scene"><canvas width="440" height="250"></canvas><span class="shuffle-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h4l3 5 3-5h6M4 17h4l3-5 3 5h6M18 5l2 2-2 2M18 15l2 2-2 2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span><b>random map</b></button><button type="button" class="mtile" data-map="court"><span class="scene"><canvas width="440" height="250"></canvas></span><b>star court</b></button><button type="button" class="mtile" data-map="forest"><span class="scene"><canvas width="440" height="250"></canvas></span><b>hollow wood</b></button><button type="button" class="mtile" data-map="bay"><span class="scene"><canvas width="440" height="250"></canvas></span><b>frozen bay</b></button><button type="button" class="mtile" data-map="sands"><span class="scene"><canvas width="440" height="250"></canvas></span><b>sleeping sands</b></button><button type="button" class="mtile" data-map="fair"><span class="scene"><canvas width="440" height="250"></canvas></span><b>crooked fair</b></button></div>
         <div class="sqRow" id="brTeams"><span class="sqL">rival teams</span><div class="brP" role="group" aria-label="rival teams"><button type="button" data-teams="1">1</button><button type="button" data-teams="2">2</button><button type="button" data-teams="3">3</button><button type="button" data-teams="4">4</button></div></div>
-        <div class="brF" id="brMapF"><button class="gb" id="brRiv" type="button"><span id="brCount">duos</span></button><button class="gb pri" id="brGo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 10-12h-7z" fill="currentColor"/></svg><span>drop in</span></button></div>
+        <div class="brF" id="brMapF"><button class="gb" id="lbDuo" type="button">play together</button><button class="gb" id="brRiv" type="button"><span id="brCount">duos</span></button><button class="gb pri" id="brGo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 10-12h-7z" fill="currentColor"/></svg><span>drop in</span></button></div>
         <div class="brF" id="duoF"><div id="duoIt"><span id="duoFace"></span><p><b id="duoItN"></b><span><i id="duoItS"></i><em id="duoMs"></em></span></p></div><button class="gb" id="duoM" type="button">1 v 1</button><button class="gb pri" id="duoGo">ready</button></div>
       </div>
     </div>
     <button class="back" id="clBack">back</button>
   </div>
 </div>
-<div id="lobby" class="overlay"><div class="lbC"><button class="gb pri" id="lbPlay">play</button><button class="gb" id="lbDuo">play together</button></div></div>
+<div id="lobby" class="overlay"></div>
 <button id="prT0" aria-controls="prBox" aria-expanded="false">controls</button><div id="prBox"><p>hero</p><div class="prH"><button data-prh="sword" aria-label="kael"><i data-face="sword"></i></button><button data-prh="bow" aria-label="wren"><i data-face="bow"></i></button><button data-prh="support" aria-label="sol"><i data-face="support"></i></button><button data-prh="veya" aria-label="veya"><i data-face="veya"></i></button><button data-prh="rook" aria-label="rook"><i data-face="rook"></i></button><button data-prh="bram" aria-label="bram"><i data-face="bram"></i></button><button data-prh="sable" aria-label="sable"><i data-face="sable"></i></button><button data-prh="koa" aria-label="koa"><i data-face="koa"></i></button><button data-prh="vex" aria-label="vex"><i data-face="vex"></i></button><button data-prh="lumi" aria-label="lumi"><i data-face="lumi"></i></button><button data-prh="kiln" aria-label="kiln"><i data-face="kiln"></i></button><button data-prh="iris" aria-label="iris"><i data-face="iris"></i></button></div><p>sparring partner</p><div class="prH"><button data-prs="sword" aria-label="kael"><i data-face="sword"></i></button><button data-prs="bow" aria-label="wren"><i data-face="bow"></i></button><button data-prs="support" aria-label="sol"><i data-face="support"></i></button><button data-prs="veya" aria-label="veya"><i data-face="veya"></i></button><button data-prs="rook" aria-label="rook"><i data-face="rook"></i></button><button data-prs="bram" aria-label="bram"><i data-face="bram"></i></button><button data-prs="sable" aria-label="sable"><i data-face="sable"></i></button><button data-prs="koa" aria-label="koa"><i data-face="koa"></i></button><button data-prs="iris" aria-label="iris"><i data-face="iris"></i></button></div><p>reset</p><div><button data-prdo="hp">health</button><button data-prdo="cd">cooldowns</button><button data-prdo="off">buffs off</button></div></div>
 <div id="prR" role="dialog" aria-modal="true" aria-labelledby="prRh"><div class="brC"><div class="brHd"><h3 id="prRh">damage per second</h3><div class="brP"><button data-prw="5">5 s</button><button data-prw="10">10 s</button><button data-prw="20">20 s</button></div></div><table id="prTb"></table><div class="brE"><button id="prCopy">copy all</button><button id="prWipe">clear</button><button class="gb" id="prOk">done</button></div></div></div>
 <div id="duoWho" class="duoC" role="dialog" aria-modal="true" aria-labelledby="duoWhoH"><div class="brC"><h3 id="duoWhoH">who is playing on this phone?</h3><div class="duoN"><button data-me="charlie">charlie</button><button data-me="karla">karla</button></div></div></div>
@@ -1141,9 +1203,9 @@ body.royale #overT .duoS b{font:600 38px/1 Fredoka,sans-serif;font-variant-numer
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
 import * as THREE from 'three';
-import { buildGemChibi, tickGems, gemGeo, gemMat, gemInstMat, GEM_LIGHT, DIM, PALS } from './gem-chibi.js?v=bloom10';
-import { loadSave, writeSave } from './meta/save.js?v=4';
-import { survivalShards, storyReward, recordStage, grant, unlocked } from './meta/economy.js?v=1';
+import { buildGemChibi, tickGems, gemGeo, gemMat, gemInstMat, GEM_LIGHT, DIM, PALS } from './gem-chibi.js?v=bloom11';
+import { loadSave, writeSave } from './meta/save.js?v=5';
+import { survivalShards, storyReward, recordStage, grant, spend, unlocked } from './meta/economy.js?v=2';
 import { CHAPTER, STAGES, CAST, DLG as STORY_DLG } from './story/ch1.js?v=6';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -1151,7 +1213,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-Object.assign(window,{THREE,GEM_LIGHT,buildGemChibi,tickGems,gemGeo,gemMat,gemInstMat,DIM,PALS,loadSave,writeSave,survivalShards,storyReward,recordStage,grant,unlocked,CHAPTER,STAGES,CAST,STORY_DLG,EffectComposer,RenderPass,UnrealBloomPass,OutputPass,BokehPass,mergeGeometries});
+Object.assign(window,{THREE,GEM_LIGHT,buildGemChibi,tickGems,gemGeo,gemMat,gemInstMat,DIM,PALS,loadSave,writeSave,survivalShards,storyReward,recordStage,grant,spend,unlocked,CHAPTER,STAGES,CAST,STORY_DLG,EffectComposer,RenderPass,UnrealBloomPass,OutputPass,BokehPass,mergeGeometries});
 </script>
 <script defer src="./js/core.js?v=20"></script>
 <script defer src="./js/net.js?v=9"></script>
@@ -1170,9 +1232,9 @@ Object.assign(window,{THREE,GEM_LIGHT,buildGemChibi,tickGems,gemGeo,gemMat,gemIn
 <script defer src="./js/combat.js?v=40"></script>
 <script defer src="./js/moves.js?v=7"></script>
 <script defer src="./js/skills.js?v=24"></script>
-<script defer src="./js/game.js?v=30"></script>
+<script defer src="./js/game.js?v=31"></script>
 <script defer src="./js/stadium.js?v=5"></script>
-<script defer src="./js/story.js?v=52"></script>
+<script defer src="./js/story.js?v=53"></script>
 <script defer src="./js/cutscene.js?v=10"></script>
 <script defer src="./story/scenes.js?v=5"></script>
 <script defer src="./voice/lines.js?v=4"></script>
@@ -1191,7 +1253,7 @@ body.nolv #lvB,body.nolv #lvT,body.nolv #xpT,body.nolv #xpBar{display:none!impor
 
 <script defer src="./js/update.js?v=58"></script>
 <script defer src="./js/royale-light.js?v=3"></script>
-<script defer src="./js/camera.js?v=23"></script>
+<script defer src="./js/camera.js?v=24"></script>
 <script defer src="./js/xray.js?v=3"></script>
 <script defer src="./js/finisher.js?v=6"></script>
 <script defer src="./js/zoo.js?v=1"></script>
@@ -1206,7 +1268,7 @@ body.nolv #lvB,body.nolv #lvT,body.nolv #xpT,body.nolv #xpBar{display:none!impor
 <script defer src="./js/bram.js?v=1"></script>
 <script defer src="./js/sable.js?v=1"></script>
 <script defer src="./js/koa-iris.js?v=5"></script>
-<script defer src="./js/main.js?v=22"></script>
+<script defer src="./js/main.js?v=23"></script>
 <script defer src="./js/wren.js?v=12"></script>
 <script defer src="./js/team.js?v=30"></script>
 <script defer src="./js/royale-map.js?v=14"></script>
@@ -1229,11 +1291,12 @@ body.nolv #lvB,body.nolv #lvT,body.nolv #xpT,body.nolv #xpBar{display:none!impor
 <script defer src="./js/royale-anim.js?v=13"></script>
 <script defer src="./js/royale-power.js?v=7"></script>
 <script defer src="./js/royale-icons.js?v=1"></script>
-<script defer src="./js/royale.js?v=54"></script>
+<script defer src="./js/royale.js?v=55"></script>
 <script defer src="./js/royale-intro.js?v=2"></script>
 <script defer src="./js/duo.js?v=14"></script>
-<script defer src="./js/squad.js?v=3"></script>
+<script defer src="./js/squad.js?v=4"></script>
 <script defer src="./js/practice.js?v=5"></script>
+<script defer src="./js/lobby.js?v=1"></script>
 <script defer src="./js/royale-warm.js?v=2"></script>
 <script defer src="./js/cards.js?v=1"></script>
 <script defer src="./js/app.js?v=20"></script>
