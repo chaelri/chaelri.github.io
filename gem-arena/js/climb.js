@@ -68,10 +68,10 @@ function clDraw(){
   $('clNow').textContent=r.n;$('clTo').textContent=next?`${r.n-next[0]} to rank ${next[0]}`:'nobody above you';$('clBar').style.width=(next?clamp((prev-r.n)/(prev-next[0])):1)*100+'%';
   $('clRec').textContent=brSave.games?`${lbNum(brSave.wins,'win')} · ${lbNum(brSave.kills,'knockout')} · best rank ${r.best}`:'no matches yet';
   $('clTrack').innerHTML=[...RANK_GIFT.map(([at,n])=>{const got=r.got[at],on=next&&next[0]===at;return`<div class="${got?'got':on?'nx':''}"><b>${at}</b><span>${got?CL_I.done:`<i class="wg">${GEM_SVG}</i>`}${n}</span></div>`})].join('');
-  if(CL.tab==='titles'){const mine=titlesMine(),soon=[...Object.entries(RANK_TITLE).reverse().filter(([at])=>!r.got[at]).slice(0,1).map(([at,t])=>[t,'rank '+at]),...MAS_TITLE[G.cls].map((t,i)=>[t,`${BR_HERO[G.cls].name} mastery ${3*(i+1)}`]).filter(([t])=>!mine.includes(t))];
-    $('clTitles').innerHTML=[`<button type="button" data-t="" class="${SV.s.title?'':'on'}" aria-pressed="${!SV.s.title}"><b>no title</b></button>`,...mine.map(t=>`<button type="button" data-t="${t}" class="${t===SV.s.title?'on':''}" aria-pressed="${t===SV.s.title}"><b>${t}</b></button>`),...soon.map(([t,w])=>`<div><b>${t}</b><span>${w}</span></div>`)].join('')}}
+  if(CL.tab==='titles'){const ct=$('clTitles'),y=ct.scrollTop,mine=titlesMine(),soon=[...Object.entries(RANK_TITLE).reverse().filter(([at])=>!r.got[at]).slice(0,1).map(([at,t])=>[t,'rank '+at]),...MAS_TITLE[G.cls].map((t,i)=>[t,`${BR_HERO[G.cls].name} mastery ${3*(i+1)}`]).filter(([t])=>!mine.includes(t))];
+    ct.innerHTML=[`<button type="button" data-t="" class="${SV.s.title?'':'on'}" aria-pressed="${!SV.s.title}"><b>no title</b></button>`,...mine.map(t=>`<button type="button" data-t="${t}" class="${t===SV.s.title?'on':''}" aria-pressed="${t===SV.s.title}"><b>${t}</b></button>`),...soon.map(([t,w])=>`<div><b>${t}</b><span>${w}</span></div>`)].join('');ct.scrollTop=y}}
 function maDraw(){
-  const c=G.cls,m=masOf(c),l=masLv(c),v=VARS[c],open=l>=2,slot=varSavedSlot(c),worn=shopWorn('look',c),base=BASE_SLOTS[c]||[v.slot];
+  const sc=$('maScroll'),y=sc?sc.scrollTop:0,c=G.cls,m=masOf(c),l=masLv(c),v=VARS[c],open=l>=2,slot=varSavedSlot(c),worn=shopWorn('look',c),base=BASE_SLOTS[c]||[v.slot];
   $('maWho').textContent=`${BR_HERO[c].name} mastery`;$('maLv').textContent=l;$('maNext').textContent=l>=MAS_MAX?'mastered':`${MAS_AT[l+1]-m.p} points to level ${l+1}`;$('maBar').style.width=masPart(m.p,l)*100+'%';
   $('maVar').innerHTML=`<button type="button" data-v="1" class="${slot>=0?'on':''}" aria-label="watch ${v.name}"><span class="maLv">lv 2</span><svg class="maSk" viewBox="0 0 24 24" aria-hidden="true">${v.i}</svg><span class="maBody"><b>${v.name}</b><span>${v.info}. <em>${v.cost}</em></span>${!open?`<strong>${CL_I.lock}opens at mastery 2</strong>`:''}</span>${skrSvg(SKR_I.play,'see')}</button>`;
   const curVal=slot===0?'s1':slot===1?'s2':'';
@@ -82,7 +82,8 @@ function maDraw(){
     art=look?lbGems(look.c,'look'):g.k==='title'?`<span class="maI">${CL_I.title}</span>`:`<span class="maI"><i class="wg">${GEM_SVG}</i></span>`,say=look?look.name:g.k==='title'?g.name:g.n+' shards',
     kind=g.k==='look'?'hero look':g.k==='title'?'title':'shards',
     st=is?'wearing':got?(can?'wear':`${CL_I.done}yours`):`${CL_I.lock}lv ${n}`;
-    return`<${can?'button type="button"':'div'} data-l="${n}" class="${is?'on':got?'got':'lk'}" ${can?`aria-pressed="${is}"`:''}><span class="maLv">lv ${n}</span>${art}<span class="maBody"><b>${say}</b><small>${kind}</small></span><span class="maSt">${st}</span></${can?'button':'div'}>`}).join('')}
+    return`<${can?'button type="button"':'div'} data-l="${n}" class="${is?'on':got?'got':'lk'}" ${can?`aria-pressed="${is}"`:''}><span class="maLv">lv ${n}</span>${art}<span class="maBody"><b>${say}</b><small>${kind}</small></span><span class="maSt">${st}</span></${can?'button':'div'}>`}).join('');
+  if(sc)sc.scrollTop=y}
 /* the standard skills in the same few words as the second versions */
 const SK_SAY={sword:'spin through them and push them off',bow:'a vine races to your target and roots them',support:'the banner makes you faster and hit harder',veya:'thorns root whoever stands in the bed',rook:'one long dash that marks whoever it hits',bram:'hold the shield, then send the damage back as a shockwave',sable:'blink behind them, cut and daze',koa:'ride the wave and drag foes along',iris:'two quick rounds that follow your target, long range',kiln:'the chain drags them to you',vex:'five feathers in a fan, then call them home',lumi:'hang a lantern that heals friends and shoots at foes'};
 function lbPlate(){
