@@ -57,6 +57,8 @@ enum Name {
         }
         let like = "(?:comet|komet|commet|comment|commit|comit)"
         if let r = after("\\b(?:hey|hi|okay|ok|uy|oy)\\W+\(like)\\b") { return r }
+        // in the middle of other sound: only where a sentence starts, and "Comment" only when called out with a pause
+        if let r = after("(?:^|[.!?…-])\\W*(?:(?:comet|komet|commet)\\b|(?:comment|commit|comit)[,.!:])") { return r.isEmpty && more && !t.lowercased().contains("comet") ? nil : r }
         guard start else { return nil }
         if let r = after("^\\W*(?:comet|komet|commet)\\b") { return r }
         // "Comment" is how it often hears Comet, but "comment down below" is a YouTuber
@@ -67,7 +69,7 @@ enum Name {
 
 final class Ear {
     let q = DispatchQueue(label: "comet.ear")
-    var onWake: () -> Void = {}, onPartial: (String) -> Void = { _ in }, onFinal: (String) -> Void = { _ in }, onNothing: () -> Void = {}, onSent: () -> Void = {}, onLevel: (Float) -> Void = { _ in }
+    var onWake: () -> Void = {}, onPartial: (String) -> Void = { _ in }, onFinal: (String, Bool) -> Void = { _, _ in }, onNothing: () -> Void = {}, onSent: () -> Void = {}, onLevel: (Float) -> Void = { _ in }
     var log: (String) -> Void = { _ in }, onAlive: (Float) -> Void = { _ in }
     private var alive: [Float]? = []
     func check() { q.async { self.alive = [] } }
@@ -112,6 +114,7 @@ final class Ear {
         if command {
             if quiet > Int(1.2 * 16000) || seg.count > 40 * sec { finish(seg) }
             // called, but no request came, only noise
+            else if words == 0, seg.count > 8 * sec { reset() }   // long sound without words: start clean
             else if words == 0, clock > deadline { command = false; reset(); onNothing() }
             else if seg.count - checked > sec * 2 / 5, !busy, quiet < sec / 2 {
                 checked = seg.count; busy = true
@@ -154,10 +157,11 @@ final class Ear {
         command = false; reset(); onSent()
         Whisper.text(s, port: Whisper.best) { t in self.q.async {
             var r = t ?? ""
-            if strip { r = Name.find(r, start: true, more: false) ?? r }
-            if !r.isEmpty { return self.onFinal(r) }
+            let after = Name.find(r, start: true, more: false), named = strip || after != nil
+            r = after ?? r
+            if !r.isEmpty { return self.onFinal(r, named) }
             // only the name so far: wait for the rest
-            guard strip else { return self.onNothing() }
+            guard named else { return self.onNothing() }
             self.command = true; self.called = false; self.deadline = self.clock + 7 * self.sec
         } }
     }
