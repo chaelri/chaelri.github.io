@@ -1,13 +1,14 @@
 <!doctype html><meta charset="utf-8">
 <style>
 *{box-sizing:border-box;margin:0}html,body{height:100%;overflow:hidden;background:transparent;font:400 14px/1.5 Menlo,monospace;color:#fff;-webkit-user-select:none;cursor:default}
-canvas{position:absolute;left:0;bottom:0;width:160px;height:160px;transform:translate(-8px,14px);transition:transform .28s cubic-bezier(.2,1.25,.4,1)}
-body.rest canvas{transform:translate(-8px,92px)}body.off canvas{opacity:.55}
+#c{position:absolute;left:0;bottom:0;width:160px;height:160px;transform:translate(-8px,14px);transition:transform .28s cubic-bezier(.2,1.25,.4,1)}
+body.rest #c{transform:translate(-8px,92px)}body.off #c{opacity:.55}
 .b{position:absolute;left:138px;bottom:26px;width:max-content;max-width:392px;padding:14px 20px;opacity:0;transform:translateY(8px) scale(.97);transform-origin:0 100%;transition:opacity .13s,transform .18s cubic-bezier(.2,1.3,.4,1),color .15s;pointer-events:none}
 .b.on{opacity:1;transform:none;pointer-events:auto}
 .who{font:700 12px/1 ui-rounded,system-ui;color:rgba(255,255,255,.66);margin-bottom:6px}.stop .who{color:#FFD2CC}
 .who:empty,.txt:empty{display:none}
 .txt{max-height:210px;overflow-y:auto;overflow-wrap:anywhere;-webkit-user-select:text}.txt::-webkit-scrollbar{width:0}
+#w{display:none;position:static;width:170px;height:48px;transform:none;transition:none}.wave #w{display:block}.wave .txt{display:none}
 .row{display:none;gap:8px;align-items:flex-end}.typing .row{display:flex}.typing{width:392px}
 .txt:not(:empty)~.row{margin-top:14px}
 textarea{flex:1;min-width:0;height:40px;max-height:130px;resize:none;border:0;outline:0;border-radius:20px;background:rgba(255,255,255,.12);color:#fff;font:400 14px/1.5 Menlo,monospace;padding:9.5px 16px;-webkit-user-select:text}
@@ -17,7 +18,7 @@ button{border:0;border-radius:999px;font:700 13px/1 ui-rounded,system-ui;height:
 .busy #stop{display:block}
 </style>
 <body class="rest"><canvas id="c" width="320" height="320"></canvas>
-<div class="b" id="b"><div class="who" id="who"></div><div class="txt" id="txt"></div>
+<div class="b" id="b"><div class="who" id="who"></div><canvas id="w" width="340" height="96"></canvas><div class="txt" id="txt"></div>
 <div class="row"><textarea id="t" rows="1" placeholder="Ask Comet" spellcheck="false"></textarea><button id="brain">Gemini</button></div><button id="stop">Stop</button></div>
 <script>
 const post=o=>window.webkit?.messageHandlers.comet.postMessage(o),$=i=>document.getElementById(i),B=$('b'),T=$('t'),TAU=Math.PI*2;
@@ -35,18 +36,27 @@ function hill(g,t){
   for(const e of[-1,1]){g.fillStyle='#0E1530';g.beginPath();g.ellipse(e*15+lx,-50+ly,6.2,eh,0,0,TAU);g.fill();if(eh>4){g.fillStyle='#fff';g.beginPath();g.arc(e*15+lx-1.8,-54+ly,2.2,0,TAU);g.fill()}}
   const mo=s.say*lv*9;if(mo>.6){g.fillStyle='#0E1530';g.beginPath();g.ellipse(lx*.7,-31+ly,5.5,mo*.7+1,0,0,TAU);g.fill()}
 }
+// Four strands in Comet's colours: they swell with Charlie's voice, and turn into a slow travelling ripple while it thinks.
+let wv='',amp=0,calm=0;const W=$('w').getContext('2d');
+function strands(t,dt){
+  const e=1-Math.exp(-dt*16);amp=lerp(amp,wv=='listen'?.3+Math.min(1,s.mic*1.6)*.7:.62,e);calm=lerp(calm,wv=='think'?1:0,1-Math.exp(-dt*5));
+  W.setTransform(2,0,0,2,0,0);W.clearRect(0,0,170,48);W.lineCap=W.lineJoin='round';W.lineWidth=3;
+  AGY.forEach((c,i)=>{W.beginPath();const ph=i*TAU/4;for(let x=3;x<=167;x+=2){const u=x/170,edge=Math.pow(Math.sin(u*Math.PI),.9),p=(t*.7)%1.7-.35,hump=Math.exp(-Math.pow((u-p)/.24,2));
+      const talk=Math.sin(u*TAU*1.6-t*5+ph)*(.72+.28*Math.sin(t*(3+i)+i*2)),think=Math.sin(u*TAU*1.5-t*3.2+ph)*(.16+.84*hump);W.lineTo(x,24+lerp(talk,think,calm)*edge*amp*21)}
+    W.strokeStyle=c;W.stroke()})}
 const g=$('c').getContext('2d');let pt=0,last=0;
 function draw(now){requestAnimationFrame(draw);const calm=s.st=='rest';if(now-last<(calm?66:15))return;last=now; // resting costs almost nothing
   const t=now/1000,dt=Math.min(.1,t-pt);pt=t;const e=1-Math.exp(-dt*11);for(const k of['listen','think','say','stop'])s[k]=lerp(s[k],s.st==k||(k=='think'&&s.st=='work')?1:0,e);
   s.lx=lerp(s.lx,s.tx,e);s.ly=lerp(s.ly,s.ty,e);s.level=lerp(s.level,s.st=='listen'?s.mic:s.st=='say'?Math.max(0,Math.sin(t*9)*.4+Math.sin(t*23)*.3+.2):0,1-Math.exp(-dt*20));
-  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,320,320);g.setTransform(1.6,0,0,1.6,160,160);hill(g,t)}
+  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,320,320);g.setTransform(1.6,0,0,1.6,160,160);hill(g,t);if(wv)strands(t,dt)}
 requestAnimationFrame(draw);
 const rects=()=>{const r=[];if(B.classList.contains('on')){const q=B.getBoundingClientRect();r.push([q.x,q.y,q.width,q.height])}post({t:'rects',r});post({t:'glass',x:B.offsetLeft,y:B.offsetTop,w:B.offsetWidth,h:B.offsetHeight,on:B.classList.contains('on'),stop:B.classList.contains('stop')})};
 new MutationObserver(rects).observe(B,{attributes:true,attributeFilter:['class']});
 new ResizeObserver(rects).observe(B);
 const state=(st,busy)=>{s.st=st;document.body.classList.toggle('rest',st=='rest');B.classList.toggle('busy',!!busy);B.classList.toggle('stop',st=='stop')};
-const cap=(who,text)=>{$('who').textContent=who;$('txt').textContent=text;$('txt').scrollTop=1e6;show()};
-const show=()=>{B.classList.toggle('on',!!$('txt').textContent||B.classList.contains('typing'));setTimeout(rects,0);setTimeout(rects,220)};
+const cap=(who,text)=>{$('who').textContent=who;$('txt').textContent=text;wv='';B.classList.remove('wave');$('txt').scrollTop=1e6;show()};
+const wave=(m,who)=>{cap(who,'');wv=m;B.classList.add('wave');show()};
+const show=()=>{B.classList.toggle('on',!!wv||!!$('txt').textContent||B.classList.contains('typing'));setTimeout(rects,0);setTimeout(rects,220)};
 const typing=on=>{B.classList.toggle('typing',on);if(on)T.focus();else{T.value='';T.style.height='40px';T.blur()}show()};
 const look=(x,y)=>{s.tx=x;s.ty=y},mic=v=>s.mic=v,brain=n=>$('brain').textContent=n;
 T.oninput=()=>{T.style.height='40px';T.style.height=Math.min(130,T.scrollHeight)+'px'};

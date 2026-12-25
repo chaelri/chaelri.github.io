@@ -72,9 +72,9 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged]) { [weak self] e in self?.robot = e.cgEvent?.getIntegerValueField(.eventSourceUserData) == 0x5D1BE }
         NSEvent.addLocalMonitorForEvents(matching: [.rightMouseDown, .leftMouseDown]) { [weak self] e in self?.press(e) ?? e }
         ear.onWake = { [weak self] in DispatchQueue.main.async { self?.woke() } }
-        ear.onPartial = { [weak self] t in DispatchQueue.main.async { guard self?.state == "listen", !t.isEmpty else { return }; self?.caption("Listening", t) } }
-        ear.onFinal = { [weak self] t in DispatchQueue.main.async { self?.caption("", t); self?.take(t) } }
-        ear.onSent = { [weak self] in DispatchQueue.main.async { guard let self, self.state == "listen" else { return }; self.show("think") } }
+        // the live guesses only tell the ear when he is done; Charlie does not want to see them
+        ear.onFinal = { [weak self] t in DispatchQueue.main.async { self?.take(t) } }
+        ear.onSent = { [weak self] in DispatchQueue.main.async { guard let self, self.state == "listen" else { return }; self.show("think"); self.wave("think") } }
         ear.onNothing = { [weak self] in DispatchQueue.main.async { guard let self, self.state == "listen" || self.state == "think" else { return }; self.busy ? self.show("think") : self.rest() } }
         ear.onAlive = { [weak self] v in DispatchQueue.main.async { note("mic level \(String(format: "%.4f", v))"); if v < 0.00001 { self?.toast("The microphone is on but silent. Check it in System Settings, Sound.", "stop", secs: 10) } } }
         ear.onLevel = { [weak self] v in DispatchQueue.main.async { self?.js("mic(\(v))") } }
@@ -93,6 +93,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     // MARK: looks
     func show(_ s: String) { state = s; js("state('\(s)',\(busy))") }
     func caption(_ who: String, _ t: String) { hideAt = nil; quietSince = Date(); folded = false; js("cap(\(lit(who)),\(lit(t)))") }
+    func wave(_ m: String, _ who: String = "") { caption(who, ""); js("wave('\(m)',\(lit(who)))") }
     func rest() {
         hideAt = nil; caption("", "")
         if keep { show("idle"); if !typing { openType(hover: false) } } else if typing { show("idle") } else { show("rest") }
@@ -117,7 +118,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             do { self.ear.check(); try self.mic.start(); note("listening on \(self.mic.engine.inputNode.inputFormat(forBus: 0).sampleRate) Hz") } catch { note("mic: \(error.localizedDescription)"); self.toast("The microphone did not start.", "stop", secs: 8) }
         } }
     }
-    func woke() { if voice.isSpeaking { voice.stopSpeaking(at: .immediate) }; js("mic(0)"); show("listen"); caption("Listening", "I'm here.") }
+    func woke() { if voice.isSpeaking { voice.stopSpeaking(at: .immediate) }; js("mic(0)"); show("listen"); wave("listen") }
     func setPaused(_ p: Bool) {
         paused = p; js("document.body.classList.toggle('off',\(p))")
         if p { ear.cancel(); mic.stop(); toast("Not listening. Press Option-C or point at the corner to type.") } else { listen(); toast("Listening again.") }
@@ -139,7 +140,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             if more.isEmpty { finish("\(brain.name) is on.") } else { take(more) }
         case .ask(let q):
             guard !q.isEmpty else { return rest() }
-            if busy { waiting.append(q); caption("Next", q); return show("think") }
+            if busy { waiting.append(q); caption("", "Got it, that's next."); return show("think") }
             if Date().timeIntervalSince(prefs.object(forKey: "talked") as? Date ?? .distantPast) > 6 * 3600 { startNew() }
             prefs.set(Date(), forKey: "talked")
             let b = brain, at = Date()
@@ -155,7 +156,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
                 self.recent = (self.recent + [(b.claude, q, a ?? "(did not finish)")]).suffix(12)
                 if !self.waiting.isEmpty { let w = self.waiting.removeFirst(); DispatchQueue.main.asyncAfter(deadline: .now() + (err == nil ? 2.5 : 1)) { self.take(w) } }
             }
-            show("think"); caption(b.name, q)
+            show("think"); wave("think", b.name)
         }
     }
     func startNew() { gemini.fresh(); claude.fresh(); recent = []; gemini.warm() }
@@ -282,6 +283,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         if let t = d["ask"] { take(t) }
         if d["type"] != nil { openType(hover: false) }
         if d["wake"] != nil { woke() }
+        if let v = d["level"] { js("mic(\(Double(v) ?? 0))") }   // to look at the wave without talking
         if d["caption"] != nil { caption(d["who"] ?? "", d["caption"]!) }
         if let p = d["snap"] { web.takeSnapshot(with: nil) { i, _ in if let r = i?.tiffRepresentation, let b = NSBitmapImageRep(data: r) { try? b.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: p)) } } }
         if d["quit"] != nil { quit() }
