@@ -108,6 +108,7 @@ final class PopoverVC: NSViewController {
     let healthLabel = NSTextField(labelWithString: "")
 
     override func loadView() {
+        preferredContentSize = NSSize(width: 280, height: 226)
         let root = NSVisualEffectView(frame: NSRect(x: 0, y: 0, width: 280, height: 226))
         root.material = .popover
         root.state = .active
@@ -255,6 +256,7 @@ final class Bar: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         item.button?.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
         item.button?.target = self
         item.button?.action = #selector(togglePopover)
+        item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
 
         popVC.bar = self
         popover.contentViewController = popVC
@@ -311,9 +313,11 @@ final class Bar: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         if popover.isShown {
             popover.performClose(nil)
         } else if let btn = item.button {
+            _ = popVC.view
             popVC.refresh()
-            popover.show(relativeTo: btn.bounds, of: btn, preferredEdge: .minY)
             NSApp.activate(ignoringOtherApps: true)
+            popover.show(relativeTo: btn.bounds, of: btn, preferredEdge: .minY)
+            popover.contentViewController?.view.window?.makeKey()
         }
     }
 
