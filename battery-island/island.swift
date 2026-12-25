@@ -6586,7 +6586,13 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                          "options": (q["options"] as? [[String: Any]] ?? []).compactMap { $0["label"] as? String }] }]
         }
         notifyRemote(asks)
-        r.put("state", ["approved": true, "on": true, "vapid": WebPush.publicKey, "push": WebPush.subscription != nil, "beat": Int(Date().timeIntervalSince1970 / 60), "awake": model.remoteAwake, "lid": model.remoteLid, "clam": model.lidClosed, "saver": model.lidSaver, "lidMode": model.lidMode, "lowPower": ProcessInfo.processInfo.isLowPowerModeEnabled, "listenerPending": model.listenerRequested && !model.listenerClosedApps, "sched": model.schedJSON, "battery": model.battery, "charging": model.charging, "temp": model.temp?.soc.map { ($0 * 10).rounded() / 10 } ?? NSNull(), "deploy": model.deployLevel, "deployText": model.deployText, "blog": model.batLog.json,
+        let batteryLimit: Int = {
+            guard let text = try? String(contentsOfFile: "/etc/battcap.conf", encoding: .utf8),
+                  let line = text.split(separator: "\n").first(where: { $0.hasPrefix("limit=") }),
+                  let val = Int(line.dropFirst(6)) else { return 100 }
+            return val
+        }()
+        r.put("state", ["approved": true, "on": true, "vapid": WebPush.publicKey, "push": WebPush.subscription != nil, "beat": Int(Date().timeIntervalSince1970 / 60), "awake": model.remoteAwake, "lid": model.remoteLid, "clam": model.lidClosed, "saver": model.lidSaver, "lidMode": model.lidMode, "lowPower": ProcessInfo.processInfo.isLowPowerModeEnabled, "listenerPending": model.listenerRequested && !model.listenerClosedApps, "sched": model.schedJSON, "battery": model.battery, "batteryLimit": batteryLimit, "charging": model.charging, "temp": model.temp?.soc.map { ($0 * 10).rounded() / 10 } ?? NSNull(), "deploy": model.deployLevel, "deployText": model.deployText, "blog": model.batLog.json,
                         "chats": model.live.filter { model.hidden[$0.id] == nil }.map {
                             let tp = tlwPages(for: tlwPids($0.id, $0.pids), conv: $0.id)
                             return ["id": $0.id, "name": $0.name, "state": $0.state, "detail": $0.detail, "shells": $0.shells ?? 0, "jobs": shellJobsPayload($0.jobs ?? []), "ctx": contextTokens($0.transcript), "tlw": tp.first?.url ?? "", "tlwTitle": tp.first?.title ?? "", "tlws": tp.map { ["url": $0.url, "title": $0.title, "keep": $0.keep] }] } + codexRow(),

@@ -873,6 +873,11 @@ function freshCheck(st) {
   document.body.appendChild(el);
   play("done");
 }
+function skewPct(raw, limit = box.state?.batteryLimit) {
+  const p = Math.max(0, Math.min(100, +raw || 0));
+  const lim = +limit || 100;
+  return lim > 0 && lim < 100 ? Math.min(100, Math.round(p * 100 / lim)) : p;
+}
 function batIcon(pct, charging, lowPower = false) {
   const fill = charging ? "var(--g)" : lowPower ? "var(--y)" : pct <= 20 ? "var(--r)" : "#fff";   // green charging, yellow low power, red 20% and below, white otherwise
   const w = Math.max(1, 14 * pct / 100);
@@ -911,7 +916,7 @@ function render() {
   if (stale) {
     $("macSub").textContent = st.sleep ? "Asleep" : "Offline";
   } else if (st.battery != null) {
-    const pct = Math.max(0, Math.min(100, +st.battery || 0));
+    const pct = skewPct(st.battery);
     const batSvg = batIcon(pct, !!st.charging, !!st.lowPower);
     const th = tempHTML(st.temp);
     $("macSub").innerHTML = `<span class="batHero">${batSvg}<span>${pct}%</span>${th ? `<span style="opacity:.45">·</span>${th}` : ""}</span>`;
@@ -1575,7 +1580,7 @@ function renderBatLog() {
     const pts = ser.map(([t, p]) => `${((t - t0) / span * 300).toFixed(1)},${(96 - p * .96).toFixed(1)}`).join(" ");
     curve = `<svg class="blCurve" viewBox="0 0 300 96" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="var(--o)" stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
   }
-  const st = box.state, pct = Math.max(0, Math.min(100, +st.battery || 0));
+  const st = box.state, pct = skewPct(st.battery);
   const w = `<div class="blNow"><span class="batHero">${batIcon(pct, !!st.charging, !!st.lowPower)}<span>${pct}%</span></span><span class="blLive"><svg class="blRing" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="2.5"/><circle id="blArc" cx="10" cy="10" r="8" fill="none" stroke="var(--o)" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="50.27" stroke-dashoffset="50.27" transform="rotate(-90 10 10)"/></svg><i id="blLeft"></i>${b.now == null ? "" : `<span style="color:${b.now < 0 ? "var(--o)" : "var(--g)"}">${b.now < 0 ? "-" : "+"}${Math.abs(b.now).toFixed(1)} W</span>`}</span></div>`;
   const sess = (b.sessions || []).map(s => {
     const sub = [...(s.busy || []), ...(s.hold || [])].join(" · ");
