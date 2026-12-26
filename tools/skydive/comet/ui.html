@@ -10,7 +10,7 @@ body.rest #c{transform:translate(-8px,92px);transition:transform .26s cubic-bezi
 .who{font:700 12px/1 ui-rounded,system-ui;color:rgba(255,255,255,.68)}.stop .who{color:#FFD2CC}
 .meta{font:600 11px/1 ui-rounded,system-ui;color:rgba(255,255,255,.55);font-variant-numeric:tabular-nums}
 .who:empty,.meta:empty,.txt:empty{display:none}
-.txt{max-height:210px;overflow-y:auto;overflow-wrap:anywhere;-webkit-user-select:text}.txt::-webkit-scrollbar{width:0}
+.txt{max-height:280px;overflow-y:auto;overflow-wrap:anywhere;-webkit-user-select:text;padding-right:4px}.txt::-webkit-scrollbar{width:3px}.txt::-webkit-scrollbar-thumb{background:rgba(255,255,255,.22);border-radius:3px}.txt::-webkit-scrollbar-track{background:transparent}
 .has-who .txt:not(:empty),.busy .txt:not(:empty){margin-top:6px}
 .thinking .txt{color:rgba(255,255,255,.88);animation:pulse 2.2s ease-in-out infinite}
 .thinking .txt.swap{animation:swap .2s ease-out,pulse 2.2s ease-in-out .2s infinite}
@@ -75,7 +75,7 @@ const rects=()=>{const r=[];if(B.classList.contains('on')){const q=B.getBounding
 new MutationObserver(rects).observe(B,{attributes:true,attributeFilter:['class']});
 new ResizeObserver(rects).observe(B);
 const state=(st,busy)=>{s.st=st;document.body.classList.toggle('rest',st=='rest');B.classList.toggle('busy',!!busy);B.classList.toggle('stop',st=='stop')};
-const cap=(who,text)=>{$('who').textContent=who;B.classList.toggle('has-who',!!who);B.classList.remove('thinking','wave');$('meta').textContent='';$('txt').textContent=text;wv='';peek=false;$('txt').scrollTop=1e6;show()};
+const cap=(who,text)=>{$('who').textContent=who;B.classList.toggle('has-who',!!who);B.classList.remove('thinking','wave');$('meta').textContent='';$('txt').textContent=text;wv='';peek=false;$('txt').scrollTop=0;show()};
 const thought=(who,text)=>{const prev=$('txt').textContent;$('who').textContent=who;B.classList.toggle('has-who',!!who);B.classList.remove('wave');B.classList.add('thinking');wv='';peek=false;if(text!==prev){$('txt').textContent=text;$('txt').classList.remove('swap');void $('txt').offsetWidth;$('txt').classList.add('swap')}show()};
 const meta=t=>{$('meta').textContent=t;rects()};
 const wave=(m,who)=>{cap(who,'');wv=m;B.classList.add('wave');show()};
