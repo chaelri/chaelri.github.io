@@ -258,6 +258,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         if aloud { speak(t) } else { asked(t) }
         // the mouth stops after a moment when it is captions only
         if !aloud { DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { if self.state == "say" { self.show(self.staying ? "stay" : "idle") } } }
+        if keep { openType(hover: false) }
     }
     // It asked something: hear the answer without the name.
     func asked(_ t: String) { if staying { hold() } else if t.hasSuffix("?"), !paused, !typing { ear.open(10); hideAt = Date().addingTimeInterval(11) } }
@@ -366,7 +367,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             if on { glass.rect = r }   // keeps its size while it fades
             withAnimation(.easeOut(duration: 0.13)) { glass.on = on }
         case "send":
-            byHover = false; if !keep { closeType() }
+            byHover = false; closeType()
             let text = b["text"] as? String ?? ""
             let paths = savePastes(b["images"] as? [String] ?? [])
             if busy, !paths.isEmpty || route(text) != .stop { interrupt() }
