@@ -52,13 +52,35 @@ func typeKeys(_ s: String) throws {
     try giveWay(); try front()
     for (code, shift, ch) in plan {
         if try giveWay() { throw Fail(msg: "Charlie took over while typing; the text is half typed") }
-        let u = Array(ch.utf16)
-        for down in [true, false] {
-            let e = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: down)!
-            e.flags = shift ? .maskShift : []; e.keyboardSetUnicodeString(stringLength: u.count, unicodeString: u); post(e)
-        }
-        usleep(14000)
+        press(code, shift ? [(56, .maskShift)] : [], text: ch)
     }
+}
+// iPhone Mirroring drops fast keys and ignores modifier flags: modifiers must be pressed, and every key held a moment.
+func press(_ code: CGKeyCode, _ mods: [(CGKeyCode, CGEventFlags)], text: String? = nil) {
+    var fl: CGEventFlags = []
+    func send(_ c: CGKeyCode, _ down: Bool, _ t: String?) {
+        let e = CGEvent(keyboardEventSource: nil, virtualKey: c, keyDown: down)!
+        e.flags = fl
+        if let t = t { let u = Array(t.utf16); e.keyboardSetUnicodeString(stringLength: u.count, unicodeString: u) }
+        post(e); usleep(35000)
+    }
+    for (c, f) in mods { fl.insert(f); send(c, true, nil) }
+    send(code, true, text); send(code, false, text)
+    for (c, f) in mods.reversed() { fl.remove(f); send(c, false, nil) }
+}
+// Plain letters get lost on a mirrored phone, Cmd+V does not: paste, then give Charlie's clipboard back.
+func pasteText(_ s: String) throws {
+    let board = NSPasteboard.general
+    let old = (board.pasteboardItems ?? []).map { item -> NSPasteboardItem in
+        let copy = NSPasteboardItem()
+        for t in item.types { if let d = item.data(forType: t) { copy.setData(d, forType: t) } }
+        return copy
+    }
+    board.clearContents(); board.setString(s, forType: .string)
+    defer { board.clearContents(); if !old.isEmpty { board.writeObjects(old) } }
+    usleep(2_000_000)   // the clipboard needs a moment to reach the phone
+    try key("cmd+v")
+    usleep(6_000_000)   // the phone fetches the clipboard after the key press
 }
 func phoneHome() throws { try menu("View > Home Screen"); usleep(700000) }
 // Opens an app on the mirrored iPhone through its own search.

@@ -315,6 +315,10 @@ func key(_ combo: String) throws {
         switch m { case "cmd": fl.insert(.maskCommand); case "shift": fl.insert(.maskShift); case "alt", "opt": fl.insert(.maskAlternate); case "ctrl": fl.insert(.maskControl)
         default: throw Fail(msg: "unknown modifier: \(m)") }
     }
+    if painted() {
+        let real: [(CGKeyCode, CGEventFlags)] = [(55, .maskCommand), (56, .maskShift), (58, .maskAlternate), (59, .maskControl)]
+        return press(code, real.filter { fl.contains($0.1) })
+    }
     for down in [true, false] {
         let e = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: down)!
         e.flags = fl; post(e); usleep(15000)
@@ -596,7 +600,7 @@ func run(_ raw: [String]) throws {
         let t = try arg(1)
         guard try poll(wait, { try search(t, role: role).isEmpty ? true : nil }) != nil else { throw Fail(msg: "still there: \"\(t)\"") }
         print("gone \"\(t)\"")
-    case "type" where painted(): try typeKeys(try arg(1)); print("typed; check it with read")
+    case "type" where painted(): try pasteText(try arg(1)); print("pasted; check it with read")
     case "type": try type(try arg(1)); print("typed and read back")
     case "key": try key(try arg(1)); print("key \(a[1])")
     case "pickfile": try pickFile(try arg(1)); print("picked \(a[1])")
