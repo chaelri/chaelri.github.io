@@ -1,9 +1,9 @@
 <!doctype html><meta charset="utf-8">
 <style>
 *{box-sizing:border-box;margin:0}html,body{height:100%;overflow:hidden;background:transparent;font:400 14px/1.55 Menlo,monospace;color:#fff;-webkit-user-select:none;cursor:default}
-#c{position:absolute;left:0;bottom:0;width:160px;height:160px;transform:translate(-8px,14px);transition:transform .28s cubic-bezier(.2,1.25,.4,1)}
-body.rest #c{transform:translate(-8px,92px);transition:transform .26s cubic-bezier(.4,0,.2,1)}body.off #c{opacity:.55}
-.b{position:absolute;left:138px;bottom:26px;width:max-content;max-width:392px;padding:14px 20px;opacity:0;transform:translateY(8px) scale(.97);transform-origin:0 100%;transition:opacity .13s,transform .18s cubic-bezier(.2,1.3,.4,1),color .15s;pointer-events:none}
+#c{position:absolute;left:var(--x,220px);top:0;width:160px;height:160px;transform:translate(0,-30px);transition:transform .28s cubic-bezier(.2,1.25,.4,1),left .18s cubic-bezier(.2,1.3,.4,1)}
+body.rest #c{transform:translate(0,-98px);transition:transform .26s cubic-bezier(.4,0,.2,1),left .18s}body.off #c{opacity:.55}
+.b{position:absolute;left:calc(var(--x,220px) + 138px);top:14px;width:max-content;max-width:392px;padding:14px 20px;opacity:0;transform:translateY(-8px) scale(.97);transform-origin:0 0;transition:left .18s cubic-bezier(.2,1.3,.4,1),opacity .13s,transform .18s cubic-bezier(.2,1.3,.4,1),color .15s;pointer-events:none}
 .b.on{opacity:1;transform:none;pointer-events:auto}
 .top{display:none;align-items:center;gap:8px;min-height:24px}.has-who .top,.busy .top{display:flex}
 .b.busy:not(.typing){min-width:176px}
@@ -77,7 +77,9 @@ function draw(now){requestAnimationFrame(draw);const calm=s.st=='rest';if(now-la
   s.lx=lerp(s.lx,s.tx,e);s.ly=lerp(s.ly,s.ty,e);s.level=lerp(s.level,s.st=='listen'?s.mic:s.st=='say'?Math.max(0,Math.sin(t*9)*.4+Math.sin(t*23)*.3+.2):0,1-Math.exp(-dt*20));
   g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,320,320);g.setTransform(1.6,0,0,1.6,160,160);hill(g,t);if(wv)strands(t,dt)}
 requestAnimationFrame(draw);
-const rects=()=>{const r=[];if(B.classList.contains('on')){const q=B.getBoundingClientRect();r.push([q.x,q.y,q.width,q.height])}post({t:'rects',r});post({t:'glass',x:B.offsetLeft,y:B.offsetTop,w:B.offsetWidth,h:B.offsetHeight,on:B.classList.contains('on'),stop:B.classList.contains('stop')})};
+// hill and dialogue are centred together; alone, the hill is dead centre
+const place=()=>{const on=B.classList.contains('on'),x=Math.round(on?(innerWidth-138-B.offsetWidth)/2+8:(innerWidth-160)/2),v=x+'px';if(document.body.style.getPropertyValue('--x')!==v)document.body.style.setProperty('--x',v);return x};
+const rects=()=>{const r=[],x=place();if(B.classList.contains('on')){r.push([x+138,B.offsetTop,B.offsetWidth,B.offsetHeight])}post({t:'hill',x});post({t:'rects',r});post({t:'glass',x:x+138,y:B.offsetTop,w:B.offsetWidth,h:B.offsetHeight,on:B.classList.contains('on'),stop:B.classList.contains('stop')})};
 new MutationObserver(rects).observe(B,{attributes:true,attributeFilter:['class']});
 new ResizeObserver(rects).observe(B);
 const state=(st,busy)=>{s.st=st;document.body.classList.toggle('rest',st=='rest');B.classList.toggle('busy',!!busy);B.classList.toggle('stop',st=='stop')};

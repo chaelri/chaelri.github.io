@@ -10,7 +10,7 @@ final class GlassState: ObservableObject {
 struct Glass: View {
     @ObservedObject var s: GlassState
     var body: some View {
-        let shape = UnevenRoundedRectangle(topLeadingRadius: 26, bottomLeadingRadius: 6, bottomTrailingRadius: 26, topTrailingRadius: 26, style: .continuous)
+        let shape = UnevenRoundedRectangle(topLeadingRadius: 6, bottomLeadingRadius: 26, bottomTrailingRadius: 26, topTrailingRadius: 26, style: .continuous)
         ZStack(alignment: .topLeading) {
             Color.clear
             if s.on, s.rect.width > 1 {
@@ -20,7 +20,7 @@ struct Glass: View {
                     .overlay(shape.fill((s.stop ? Color(red: 0.25, green: 0.02, blue: 0.02) : .black).opacity(s.key ? 0.4 : 0.7)).padding(0.5))
                     .frame(width: s.rect.width, height: s.rect.height)
                     .offset(x: s.rect.minX, y: s.rect.minY)
-                    .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .bottomLeading)))
+                    .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .topLeading)))
             }
         }
         .environment(\.colorScheme, .dark)

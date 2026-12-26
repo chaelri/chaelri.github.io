@@ -1,4 +1,4 @@
-// Comet: the little agy hill in the lower left corner. Say "Hey Comet", press Option-C, or point at the corner to type.
+// Comet: the little agy hill at the top middle. Say "Hey Comet", press Option-C, or point at the top middle to type.
 import AppKit
 import AVFoundation
 import Carbon.HIToolbox
@@ -69,7 +69,7 @@ final class Panel: NSPanel {
     }
 }
 final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate, NSMenuDelegate {
-    let panel: Panel, web: WKWebView, ear = Ear(), voice = AVSpeechSynthesizer(), size = NSSize(width: 560, height: 420)
+    let panel: Panel, web: WKWebView, ear = Ear(), voice = AVSpeechSynthesizer(), size = NSSize(width: 600, height: 420)
     var player: AVAudioPlayer?, ttsTask: URLSessionDataTask?, speakingText = ""
     lazy var wakeSound: NSSound? = NSSound(contentsOfFile: repo + "/tools/skydive/comet/sfx/wake_hm.m4a", byReference: false)
     var isSpeaking: Bool { voice.isSpeaking || player?.isPlaying == true || ttsTask != nil }
@@ -82,6 +82,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     var state = "rest", rects: [CGRect] = [], typing = false, byHover = false, keep = false, waiting: [(q: String, why: Why, images: [String])] = [], recent: [(who: Bool, q: String, a: String)] = [], quietSince = Date(), folded = false, bare = false, staying = false, draft = "", draftUntil = Date.distantPast, expectUntil = Date.distantPast, robot = false
     var click: DispatchWorkItem?, restarting = false, restartNote: String?, busySince: Date?, lastMeta = ""
     var hideAt: Date? { didSet { hideSpan = max(0.1, hideAt?.timeIntervalSinceNow ?? 0.1) } }
+    var hillX: CGFloat = 220
     var hideSpan = 0.1, lastBeat = Date(), lastLeft = -1.0
     var inCorner: Date?, awayAt: Date?, seenStop = Date(), lastStep = "", tick: Timer?, key: EventHotKeyRef?, ready = false, looked = NSPoint.zero
     var busy: Bool { gemini.busy || claude.busy }
@@ -128,7 +129,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         guide.onSee = { [weak self] t, k, l in self?.live.step(t, k, l) }
         live.publish(again: true)
     }
-    func place() { if let s = NSScreen.screens.first { panel.setFrame(NSRect(origin: s.frame.origin, size: size), display: true) } }
+    func place() { if let s = NSScreen.screens.first { panel.setFrame(NSRect(x: s.frame.midX - size.width / 2, y: s.visibleFrame.maxY - size.height, width: size.width, height: size.height), display: true) } }
     func js(_ s: String) { web.evaluateJavaScript(s) }
     func lit(_ s: String) -> String { String(data: try! JSONSerialization.data(withJSONObject: [s]), encoding: .utf8)! + "[0]" }
 
@@ -219,7 +220,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     func woke() { if isSpeaking { stopSpeaking() }; if let s = wakeSound { s.stop(); s.play() } else { NSSound(named: "Tink")?.play() }; js("mic(0)"); show("listen"); wave("listen") }
     func setPaused(_ p: Bool) {
         draft = ""; paused = p; js("document.body.classList.toggle('off',\(p))")
-        if p { staying = false; ear.cancel(); mic.stop(); toast("Not listening. Press Option-C or point at the corner to type.") } else { listen(); toast("Listening again.") }
+        if p { staying = false; ear.cancel(); mic.stop(); toast("Not listening. Press Option-C or point at the top middle to type.") } else { listen(); toast("Listening again.") }
     }
 
     // MARK: doing
@@ -385,17 +386,17 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     // MARK: every 50 ms: the corner, click-through, Skydive's steps
     func beat() {
         let m = NSEvent.mouseLocation, f = panel.frame, x = m.x - f.minX, y = m.y - f.minY, now = Date()
-        let hill = CGRect(x: 14, y: 0, width: 108, height: state == "rest" ? 40 : 110)
+        let top: CGFloat = state == "rest" ? 34 : 104, hill = CGRect(x: hillX + 26, y: f.height - top, width: 108, height: top)
         let over = hill.contains(CGPoint(x: x, y: y)) || rects.contains { $0.insetBy(dx: -4, dy: -4).contains(CGPoint(x: x, y: f.height - y)) }
         let pass = robot || !over
         if panel.ignoresMouseEvents != pass { panel.ignoresMouseEvents = pass }
-        if m != looked, state != "rest" || Int(now.timeIntervalSince1970 * 20) % 4 == 0 { looked = m; js("look(\(max(-1, min(1, (x - 70) / 600))),\(max(-1, min(1, (70 - y) / 500))))") }
-        // the very corner, held for a moment
-        if !robot, !typing, !busy, state != "listen", x >= -1, y >= -1, x < 70, y < 40 {
-            if inCorner == nil { inCorner = now } else if now.timeIntervalSince(inCorner!) > 0.18, awayAt == nil { openType(hover: true) }
-        } else { inCorner = nil; if !typing, x > 160 || y > 140 { awayAt = nil } }
+        if m != looked, state != "rest" || Int(now.timeIntervalSince1970 * 20) % 4 == 0 { looked = m; js("look(\(max(-1, min(1, (x - hillX - 80) / 600))),\(max(-1, min(1, (f.height - 50 - y) / 500))))") }
+        // the top middle, held for a moment
+        if !robot, !typing, !busy, state != "listen", abs(x - f.width / 2) < 60, y > f.height - 30, y <= f.height + 1 {
+            if inCorner == nil { inCorner = now } else if now.timeIntervalSince(inCorner!) > 0.35, awayAt == nil { openType(hover: true) }
+        } else { inCorner = nil; if !typing, abs(x - f.width / 2) > 120 || y < f.height - 140 { awayAt = nil } }
         if typing, byHover, !busy, hideAt == nil {
-            if x > f.width + 20 || y > 260 {
+            if x < -20 || x > f.width + 20 || y < f.height - 260 {
                 if awayAt == nil { awayAt = now } else if now.timeIntervalSince(awayAt!) > 0.7 { awayAt = now.addingTimeInterval(60); web.evaluateJavaScript("T.value.length") { v, _ in if (v as? Int ?? 0) == 0 { self.closeType() } else { self.byHover = false } } }
             } else { awayAt = nil }
         }
@@ -428,7 +429,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     // MARK: input
     func press(_ e: NSEvent) -> NSEvent? {
         let p = e.locationInWindow
-        guard e.window === panel, p.x < 122, p.y < 110 else { return e }
+        guard e.window === panel, p.x > hillX + 26, p.x < hillX + 134, p.y > size.height - 104 else { return e }
         if e.type == .rightMouseDown { NSMenu.popUpContextMenu(menu(), with: e, for: web); return nil }
         click?.cancel(); click = nil
         if e.clickCount >= 2 {
@@ -456,6 +457,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
                 show("say"); caption("Comet", note); hideAt = Date().addingTimeInterval(max(8, readTime(note)))
                 if aloud { speak(note) }
             }
+        case "hill": hillX = CGFloat(b["x"] as? Double ?? 220)
         case "rects": rects = (b["r"] as? [[Double]] ?? []).map { CGRect(x: $0[0], y: $0[1], width: $0[2], height: $0[3]) }
         case "glass":
             func n(_ k: String) -> Double { (b[k] as? NSNumber)?.doubleValue ?? 0 }
