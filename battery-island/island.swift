@@ -2302,12 +2302,29 @@ func agyToolMessage(id: String, name: String, params: [String: Any]) -> Message 
     return call
 }
 
+private func cometSessionIds() -> Set<String> {
+    let file = NSHomeDirectory() + "/Library/Application Support/Comet/sessions.txt"
+    var ids = Set(((try? String(contentsOfFile: file, encoding: .utf8)) ?? "")
+        .split(separator: "\n")
+        .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
+        .filter { !$0.isEmpty })
+    if let current = UserDefaults(suiteName: "com.charlie.comet")?.string(forKey: "Gemini"), !current.isEmpty {
+        ids.insert(current)
+    }
+    return ids
+}
+
+private func isCometHeading(_ heading: String) -> Bool {
+    heading.hasPrefix("You are Comet, Charlie's assistant") || heading.hasPrefix("(Heard while staying with Charlie,")
+}
+
 func geminiPicks(open: Set<String> = []) -> [Pick] {
     let files = FileManager.default
     let root = NSHomeDirectory() + "/.gemini/antigravity-cli/brain"
+    let cometIds = cometSessionIds()
     guard let dirs = try? files.contentsOfDirectory(atPath: root) else { return [] }
     var chats: [(id: String, path: String, date: Date)] = []
-    for id in dirs where !open.contains(id) && !id.hasPrefix(".") {
+    for id in dirs where !open.contains(id) && !cometIds.contains(id) && !id.hasPrefix(".") {
         let transcript = root + "/" + id + "/.system_generated/logs/transcript.jsonl"
         guard files.fileExists(atPath: transcript) else { continue }
         let date = (try? files.attributesOfItem(atPath: transcript))?[.modificationDate] as? Date ?? .distantPast
@@ -2330,7 +2347,7 @@ func geminiPicks(open: Set<String> = []) -> [Pick] {
                 }
             }
         }
-        guard !heading.isEmpty else { continue }
+        guard !heading.isEmpty, !isCometHeading(heading) else { continue }
         let when = age.localizedString(for: chat.date, relativeTo: Date())
         picks.append(Pick(id: chat.id, title: heading, detail: when, folder: Folders.repo, resume: chat.id, preview: chat.path, provider: 2, stamp: chat.date, sonnet: isSonnet))
     }
@@ -5249,14 +5266,14 @@ struct CodingView: View {
     static let tallest: CGFloat = 420   // most height one message may take
     func rowHeight(_ reply: Reply) -> CGFloat { min(textSize(reply, width - (pinned ? 136 : 104)).height.rounded(.up) + 4, Self.tallest) + (pinned ? 58 : 44) + (model.composing == reply.id ? composer : 0) }
 
-    var mini: Bool { model.mini && model.shut }
-    var wing: CGFloat { mini ? 96 : Self.wing }
-    var width: CGFloat { !model.shown ? notch.width : notch.width + wing * 2 }
-    var drawerHeight: CGFloat { dropped ? 212 : 0 }
+    var wing: CGFloat { Self.wing }
+    // Nothing to show = only the notch. It widens for a reply or a list.
+    var bare: Bool { !model.shown || model.shut || (model.replies.isEmpty && model.picker == nil) }
+    var width: CGFloat { bare ? notch.width : notch.width + wing * 2 }
     var height: CGFloat {
         if !model.shown { return notch.height }
-        if model.shut { return strip }
-        return strip + model.replies.reduce(0) { $0 + rowHeight($1) } + (model.replies.isEmpty ? 0 : 8) + drawerHeight
+        if bare { return strip }
+        return strip + model.replies.reduce(0) { $0 + rowHeight($1) } + (model.replies.isEmpty ? 0 : 8)
             + stackHeight
     }
     // The past-chat list hangs below the black shape, inside the same clickable area.
@@ -5354,105 +5371,6 @@ struct CodingView: View {
         }
     }
 
-    func quotaPill(_ logo: NSImage, _ limit: Limit?, sonnet: Bool = false) -> some View {
-        let p = used(limit)
-        return HStack(spacing: 4) {
-            if sonnet {
-                sonnetLogo
-            } else {
-                Image(nsImage: logo).resizable().scaledToFit().frame(width: 13, height: 13)
-            }
-            Text(p.map { "\(Int($0.rounded()))%" } ?? "--")
-                .monospacedDigit().foregroundStyle(.white).lineLimit(1).fixedSize()
-        }
-        .font(.system(size: 12, weight: .bold, design: .rounded))
-    }
-
-    func drawerWindowRow(_ name: String, _ limit: Limit?, tint: Color) -> some View {
-        let p = used(limit)
-        let when = limit.map { countdown($0, full: name == "Week" ? "7d" : "5h") } ?? (name == "Week" ? "7d" : "5h")
-        let barColor = color(p ?? 0) == providerTint ? tint : color(p ?? 0)
-        return HStack(spacing: 8) {
-            Text(name).frame(width: 36, alignment: .leading).foregroundStyle(.white.opacity(0.6))
-            PaceBar(name: name, limit: limit, now: model.now, color: barColor)
-            Spacer(minLength: 0)
-            Text(p.map { "\(Int($0.rounded()))%" } ?? "--").monospacedDigit().foregroundStyle(.white)
-            Text(when).monospacedDigit().foregroundStyle(.white.opacity(0.6)).frame(width: 48, alignment: .trailing)
-        }
-        .font(.system(size: 11, weight: .bold, design: .rounded))
-    }
-
-    func drawerCard(title: String, logo: NSImage, sonnet: Bool = false, tint: Color,
-                    five: Limit?, week: Limit?, action: @escaping () -> Void) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
-                if sonnet {
-                    sonnetLogo
-                } else {
-                    Image(nsImage: logo).resizable().scaledToFit().frame(width: 14, height: 14)
-                }
-                Text(title).lineLimit(1)
-                    .font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(.white)
-                Spacer(minLength: 0)
-                Button(action: action) {
-                    Image(systemName: "plus").font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
-                        .frame(width: 22, height: 22)
-                        .background(Circle().fill(.white.opacity(0.14)))
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .help("New chat with " + title)
-            }
-            drawerWindowRow("5h", five, tint: tint)
-            drawerWindowRow("Week", week, tint: tint)
-        }
-        .padding(12)
-        .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.08)))
-    }
-
-    var quotaDrawer: some View {
-        let claude = model.usage?.limits ?? []
-        let codex = model.codexLimits ?? []
-        let gem = model.geminiLimits ?? []
-        return LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-            drawerCard(title: "Claude Sonnet 5.6", logo: agentLogo(codex: false), tint: claudeOrange,
-                       five: claude.first { $0.kind == "session" },
-                       week: claude.first { $0.kind == "weekly_all" }) {
-                model.shut = true
-                model.selectProvider(0)
-                newHere(Folders.repo)
-            }
-            drawerCard(title: "Codex", logo: agentLogo(codex: true), tint: .white,
-                       five: codex.first { $0.kind == "session" },
-                       week: codex.first { $0.kind == "weekly_all" }) {
-                model.shut = true
-                model.selectProvider(1)
-                newChat()
-            }
-            drawerCard(title: "Gemini Hydrogen", logo: geminiLogo(), tint: AgyCLI.tint,
-                       five: gem.first { $0.kind == "session" },
-                       week: gem.first { $0.kind == "weekly_all" }) {
-                model.shut = true
-                UserDefaults.standard.set("gemini-4-hydrogen-medium", forKey: AgyCLI.preference)
-                model.geminiClaudeShown = false
-                model.selectProvider(2)
-                newChat()
-            }
-            drawerCard(title: "Claude Sonnet 5.5", logo: geminiLogo(), sonnet: true, tint: claudeOrange,
-                       five: gem.first { $0.kind == "session2" },
-                       week: gem.first { $0.kind == "weekly2" }) {
-                model.shut = true
-                UserDefaults.standard.set("claude-sonnet-5-5-medium", forKey: AgyCLI.preference)
-                model.geminiClaudeShown = true
-                model.selectProvider(2)
-                newChat()
-            }
-        }
-        .padding(.horizontal, 16)
-        .padding(.top, 8)
-        .padding(.bottom, 16)
-    }
-
     /// Tinted pill: yellow spinner while deploying, green check once live, red cross on failure.
     var deployPill: some View {
         let c: Color = model.deployLevel == "run" ? Color(red: 1, green: 0.76, blue: 0.28)
@@ -5471,60 +5389,10 @@ struct CodingView: View {
     var body: some View {
         VStack(spacing: 0) {
             VStack(spacing: 0) {
-                HStack(spacing: 0) {
-                    HStack(spacing: 8) {
-                        if !mini {
-                            Text(Self.clock.string(from: model.now))
-                                .font(.system(size: 12, weight: .bold, design: .rounded))
-                                .monospacedDigit().foregroundStyle(.white).lineLimit(1)
-                            let icons = activeChatIcons
-                            Button { FullKey.action() } label: {
-                                HStack(spacing: 4) {
-                                    ForEach(Array(icons.prefix(4).enumerated()), id: \.offset) { _, item in
-                                        miniAgentIcon(item.provider, sonnet: item.sonnet)
-                                    }
-                                    Text(icons.isEmpty ? "Chats" : "\(icons.count) active")
-                                        .font(.system(size: 11, weight: .bold, design: .rounded))
-                                        .foregroundStyle(.white)
-                                }
-                                .padding(.horizontal, 8).frame(height: 22)
-                                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.white.opacity(0.12)))
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .help("Open Island (⌥⌘C)")
-                        }
-                    }
-                    .padding(.leading, 16)   // same margin as the right side, so the strip looks centred
-                    .frame(width: wing, alignment: .leading)
-                    Spacer(minLength: 0)
-                    HStack(spacing: 10) {
-                        if !mini {
-                            quotaPill(agentLogo(codex: false), model.usage?.limits.first { $0.kind == "session" })
-                            quotaPill(agentLogo(codex: true), model.codexLimits?.first { $0.kind == "session" })
-                            quotaPill(geminiLogo(), model.geminiLimits?.first { $0.kind == "session" })
-                            quotaPill(geminiLogo(), model.geminiLimits?.first { $0.kind == "session2" }, sonnet: true)
-                            if !model.deployLevel.isEmpty { deployPill }
-                            tempView
-                            batteryView
-                        }
-                    }
-                        .padding(.trailing, 16)
-                        .frame(width: wing, alignment: .trailing)
-                }
-                .frame(width: width, height: strip)
+                Color.clear.frame(width: width, height: strip)
 
                 if !pinned { replyRows }
-                if model.shown {
-                    VStack(spacing: 4) {
-                        // Stays mounted while tucked, so it rides the island's spring instead of popping in.
-                        quotaDrawer.opacity(dropped ? 1 : 0).offset(y: dropped ? 0 : -12)
-                            .allowsHitTesting(dropped).accessibilityHidden(!dropped)
-                        if pinned && !model.replies.isEmpty { replyRows }
-                    }
-                    .frame(width: width, height: drawerHeight + (pinned && !model.replies.isEmpty ? model.replies.reduce(4) { $0 + rowHeight($1) } : 0), alignment: .top)
-                    .clipped()
-                }
+                if pinned && !model.replies.isEmpty { replyRows }
             }
             .frame(width: width, height: height - stackHeight, alignment: .top)
             .overlay(alignment: .top) {
@@ -5851,7 +5719,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let model = self.model
             if !over { model.rested = true }
             // Only the very top edge opens the drawer (like macOS Dock at the bottom edge).
-            model.hoverTicks = atTopEdge && model.shut && model.rested ? model.hoverTicks + 1 : 0
+            model.hoverTicks = atTopEdge && model.shut && model.rested && !model.replies.isEmpty ? model.hoverTicks + 1 : 0
             if model.hoverTicks >= 1 { model.shut = false; model.peeking = true }
             let busy = !model.replies.isEmpty || model.picker != nil || model.composing != nil
                 || model.awaiting != nil || Date() < self.holdOpen
@@ -7292,10 +7160,11 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func readLive() {
         let files = FileManager.default, folder = NSHomeDirectory() + "/.claude/sessions"
         var running: [Running] = []
+        let cometHome = NSHomeDirectory() + "/Library/Application Support/Comet"
         for name in (try? files.contentsOfDirectory(atPath: folder)) ?? [] where name.hasSuffix(".json") {
             guard let data = files.contents(atPath: folder + "/" + name),
                   let session = try? JSONDecoder().decode(Running.self, from: data),
-                  session.kind == "interactive", kill(pid_t(session.pid), 0) == 0 else { continue }
+                  session.kind == "interactive", session.cwd != cometHome, kill(pid_t(session.pid), 0) == 0 else { continue }
             running.append(session)
         }
         // Reopen once the old process has finished its turn and gone, so one chat never has two writers.

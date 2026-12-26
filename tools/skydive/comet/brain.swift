@@ -5,6 +5,21 @@ import Foundation
 let repo = NSHomeDirectory() + "/chaelri.github.io", sky = repo + "/tools/skydive/skydive"
 let home = NSHomeDirectory() + "/Library/Application Support/Comet"
 let notes = home + "/notes.md"
+private let cometSessionsFile = home + "/sessions.txt"
+
+private func recordCometSession(_ id: String) {
+    try? FileManager.default.createDirectory(atPath: home, withIntermediateDirectories: true)
+    let existing = (try? String(contentsOfFile: cometSessionsFile, encoding: .utf8)) ?? ""
+    if existing.split(separator: "\n").contains(where: { $0 == id }) { return }
+    let line = id + "\n"
+    if let h = FileHandle(forWritingAtPath: cometSessionsFile) {
+        _ = try? h.seekToEnd()
+        try? h.write(contentsOf: Data(line.utf8))
+        try? h.close()
+    } else {
+        try? line.write(toFile: cometSessionsFile, atomically: true, encoding: .utf8)
+    }
+}
 // Read fresh each time, so what it learned yesterday and any edit to brief.md count without a rebuild.
 var brief: String {
     let m = NSHomeDirectory() + "/.claude/projects/-Users-charliecayno-chaelri-github-io/memory/MEMORY.md"
@@ -33,7 +48,14 @@ final class Brain {
     // every step with its real content, to show in the real apps
     var onWork: ([String: Any]) -> Void = { _ in }
     private var typed: (id: String, json: [UInt8], at: Date)?
-    private var thread: String? { didSet { if thread != oldValue { prefs.set(thread, forKey: name) } } }
+    private var thread: String? {
+        didSet {
+            if thread != oldValue {
+                prefs.set(thread, forKey: name)
+                if let id = thread, !id.isEmpty { recordCometSession(id) }
+            }
+        }
+    }
     private var briefKey: String { "\(name)Brief" }
     private func digest(_ s: String) -> String { SHA256.hash(data: Data(s.utf8)).map { String(format: "%02x", $0) }.joined() }
     init(claude: Bool) { self.claude = claude; thread = prefs.string(forKey: claude ? "Claude" : "Gemini"); briefed = thread != nil }
