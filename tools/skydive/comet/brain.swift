@@ -30,6 +30,9 @@ final class Brain {
     private var p: Process?, input: FileHandle?, buf = Data(), briefed = false, speaking = -1, said = "", turn = 0, thoughtSeq = 0, lastTool = ""
     private var done: ((String?, String?) -> Void)?, hard = false, tries = 0
     var onRetry: () -> Void = {}, onThought: (String) -> Void = { _ in }
+    // every step with its real content, for the work window
+    var onWork: ([String: Any]) -> Void = { _ in }
+    private var typed: (id: String, json: [UInt8], at: Date)?, talk = "", planned = false
     private var thread: String? { didSet { if thread != oldValue { prefs.set(thread, forKey: name) } } }
     private var briefKey: String { "\(name)Brief" }
     private func digest(_ s: String) -> String { SHA256.hash(data: Data(s.utf8)).map { String(format: "%02x", $0) }.joined() }
@@ -43,7 +46,7 @@ final class Brain {
         let c = Process(), i = Pipe(), o = Pipe()
         if claude {
             c.executableURL = URL(fileURLWithPath: NSHomeDirectory() + "/.local/bin/claude")
-            c.arguments = ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--model", "sonnet", "--append-system-prompt", brief,
+            c.arguments = ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--model", "sonnet", "--append-system-prompt", brief,
                            "--allowedTools", "Bash(\(sky):*)", "Bash(open:*)", "Read", "WebSearch", "WebFetch", "--permission-mode", "auto"] + (thread.map { ["--resume", $0] } ?? [])
         } else {
             c.executableURL = URL(fileURLWithPath: "/opt/homebrew/bin/agy")
@@ -65,18 +68,20 @@ final class Brain {
     }
     // done(answer, error)
     func ask(_ text: String, images: [String] = [], done: @escaping (String?, String?) -> Void) {
-        self.done = done; turn += 1; tries = 0
+        self.done = done; turn += 1; tries = 0; planned = false
         if hard { hard = false; let c = p; p = nil; c?.terminate() }   // back to the quick one
         send(text, images: images)
     }
     private func send(_ text: String, images: [String] = []) {
-        said = ""; lastTool = ""
+        said = ""; lastTool = ""; talk = ""; typed = nil
         warm()
         guard p != nil else { return }
         let b = claude ? "" : brief, h = claude ? "" : digest(b)
         let stale = !claude && prefs.string(forKey: briefKey) != h
         var q = (briefed && !stale) || claude ? text : b + "\n\nCharlie: " + text
         if !claude && !images.isEmpty { q += "\n" + images.map { "[image: \($0)]" }.joined(separator: "\n") }
+        // Claude keeps to the plan rule only when it sits next to the request; Gemini has its own plan tool
+        if claude { q += "\n\n(Shown on screen as you work: if this takes more than one tool call, first write `Plan:` and 2 to 6 short numbered steps in plain words, then open each step with one short line starting with its number. Do not mention this note.)" }
         briefed = true
         if stale { prefs.set(h, forKey: briefKey) }
         var content: [[String: Any]] = claude ? images.compactMap { path in
@@ -236,13 +241,81 @@ final class Brain {
         }
         return "Controlling the screen…"
     }
-    private func read(_ d: Data) {
+    // What the agent writes between steps: its plan first ("Plan:" and numbered lines), then "2. ..." as it reaches each step.
+    static func planSteps(_ t: String) -> [[String: String]] {
+        var n = 0, over = false
+        return t.components(separatedBy: "\n").compactMap { l in
+            guard !over, let r = l.range(of: #"^\s*\d+[.)]\s+"#, options: .regularExpression), let k = Int(l[r].filter(\.isNumber)) else { return nil }
+            if k <= n { over = true; return nil }   // the count starts again: that is the first step beginning, not more plan
+            n = k
+            let s = l[r.upperBound...].replacingOccurrences(of: #"[*`]+"#, with: "", options: .regularExpression).trimmingCharacters(in: .whitespaces)
+            return s.isEmpty ? nil : ["title": s.count > 90 ? String(s.prefix(89)) + "…" : s]
+        }
+    }
+    private func heardTalk(_ t: String, live: Bool) {
+        if !planned || live, t.range(of: #"^\W*plan\b"#, options: [.regularExpression, .caseInsensitive]) != nil {
+            let s = Self.planSteps(live ? t.components(separatedBy: "\n").dropLast().joined(separator: "\n") : t)
+            if s.count > 1 || !live { onWork(["t": "plan", "steps": s, "live": live]) }
+            if !live {
+                planned = s.count > 1
+                let at = t.components(separatedBy: "\n").compactMap { l in l.range(of: #"^\s*\d+[.)]\s"#, options: .regularExpression).flatMap { Int(l[$0].filter(\.isNumber)) } }
+                if planned { onWork(["t": "step", "n": at.count > s.count ? at.last! : 1]) }
+            }
+        } else if !live {
+            if planned, let r = t.range(of: #"^\W*(step )?\d+"#, options: [.regularExpression, .caseInsensitive]), let n = Int(t[r].filter(\.isNumber)) { onWork(["t": "step", "n": n]) }
+            if let l = Self.shortLine(t.replacingOccurrences(of: #"^\W*(step )?\d+[.):]\s*"#, with: "", options: [.regularExpression, .caseInsensitive])) { emitThought(l) }
+        }
+    }
+    // A value out of JSON that is still arriving.
+    static func partial(_ j: [UInt8], _ key: String) -> String? {
+        let k = Array("\"\(key)\"".utf8)
+        guard j.count > k.count, var i = (0...(j.count - k.count)).first(where: { j[$0] == k[0] && Array(j[$0..<($0 + k.count)]) == k }).map({ $0 + k.count }) else { return nil }
+        while i < j.count, j[i] == 0x3A || j[i] == 0x20 { i += 1 }
+        guard i < j.count, j[i] == 0x22 else { return nil }
+        let a = i + 1; i = a
+        while i < j.count, j[i] != 0x22 { if j[i] == 0x5C { if i + 1 >= j.count { break }; if j[i + 1] == 0x75 { if i + 5 >= j.count { break }; i += 6 } else { i += 2 } } else { i += 1 } }
+        for cut in 0..<4 where i - cut >= a {   // a letter may be split in half at the end
+            if let v = try? JSONSerialization.jsonObject(with: Data([0x5B, 0x22] + j[a..<(i - cut)] + [0x22, 0x5D])) as? [String] { return v.first }
+        }
+        return nil
+    }
+    private func streaming(_ e: [String: Any]) {
+        switch e["type"] as? String {
+        case "message_start": talk = ""; typed = nil
+        case "content_block_start":
+            talk = ""; typed = nil
+            if let b = e["content_block"] as? [String: Any], b["type"] as? String == "tool_use", b["name"] as? String == "Write" { typed = (b["id"] as? String ?? "", [], .distantPast) }
+        case "content_block_delta":
+            guard let x = e["delta"] as? [String: Any] else { return }
+            if let t = x["text"] as? String { talk += t; if t.contains("\n") { heardTalk(talk, live: true) } }
+            if let p = x["partial_json"] as? String, typed != nil {
+                typed!.json += Array(p.utf8)
+                if Date().timeIntervalSince(typed!.at) > 0.12, let path = Self.partial(typed!.json, "file_path"), let c = Self.partial(typed!.json, "content") { typed!.at = Date(); onWork(["t": "write", "id": typed!.id, "path": path, "text": c]) }
+            }
+        default: break
+        }
+    }
+    func read(_ d: Data) {
         buf.append(d)
         while let n = buf.firstIndex(of: 10) {
             let line = buf.prefix(upTo: n); buf.removeSubrange(...n)
             guard let e = try? JSONSerialization.jsonObject(with: line) as? [String: Any] else { continue }
             if claude {
                 if let s = e["session_id"] as? String { thread = s }
+                let mine = !(e["parent_tool_use_id"] is String)   // a helper's own steps stay out of the window
+                if mine, e["type"] as? String == "stream_event", let ev = e["event"] as? [String: Any] { streaming(ev); continue }
+                if mine, let blocks = (e["message"] as? [String: Any])?["content"] as? [[String: Any]] {
+                    for b in blocks {
+                        switch b["type"] as? String {
+                        case "text" where e["type"] as? String == "assistant": heardTalk(b["text"] as? String ?? "", live: false)
+                        case "tool_use": onWork(["t": "tool", "id": b["id"] as? String ?? "", "name": b["name"] as? String ?? "", "input": b["input"] as? [String: Any] ?? [:]])
+                        case "tool_result":
+                            let out = b["content"] as? String ?? (b["content"] as? [[String: Any]] ?? []).compactMap { $0["text"] as? String }.joined(separator: "\n")
+                            onWork(["t": "done", "id": b["tool_use_id"] as? String ?? "", "out": out, "failed": b["is_error"] as? Bool ?? false, "extra": e["tool_use_result"] ?? NSNull()])
+                        default: break
+                        }
+                    }
+                }
                 if e["type"] as? String == "assistant", let m = e["message"] as? [String: Any], let blocks = m["content"] as? [[String: Any]] {
                     if let t = blocks.last(where: { $0["type"] as? String == "tool_use" }) {
                         let msg = Self.thought(tool: t["name"] as? String ?? "", params: t["input"] as? [String: Any] ?? [:])
@@ -262,6 +335,12 @@ final class Brain {
                     // only its last words are the answer, not what it muttered on the way
                     if let n = s["step_index"] as? Int, n != speaking, s["text_delta"] != nil || stType == "tool" { speaking = n; said = "" }
                     if let t = s["text_delta"] as? String { said += t }
+                    if stType == "tool" {
+                        let info = s["tool_info"] as? [String: Any] ?? [:], ps = info["parameters"] as? [String: Any] ?? [:], id = "g\(s["step_index"] as? Int ?? 0)", tool = s["tool_name"] as? String ?? ""
+                        if tool == "update_steps" { if stState == "ACTIVE" { onWork(["t": "plan", "steps": (ps["steps"] as? [[String: Any]] ?? []).map { ["title": $0["title"] as? String ?? "", "status": $0["status"] as? String ?? ""] }]) } }
+                        else if stState == "ACTIVE" { onWork(["t": "tool", "id": id, "name": tool, "input": ps]) }
+                        else { onWork(["t": "done", "id": id, "out": info["output"] as? String ?? "", "failed": stState != "DONE"]) }
+                    }
                     if stType == "tool", stState == "ACTIVE" {
                         let params = (s["tool_info"] as? [String: Any])?["parameters"] as? [String: Any] ?? [:]
                         let msg = Self.thought(tool: s["tool_name"] as? String ?? "", params: params)
