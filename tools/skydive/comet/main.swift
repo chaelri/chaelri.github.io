@@ -27,11 +27,12 @@ func logChat(_ q: String, _ a: String, _ who: String) {
 // How sure we are that a request was meant for Comet.
 enum Why { case asked, named, followUp }
 // Things Comet does itself, without asking an agent.
-enum Local: Equatable { case restart, new, stay, leave, stop, type, aloud(Bool), pause, work(Bool), use(claude: Bool, rest: String), ask(String) }
+enum Local: Equatable { case restart, new, stay, leave, stop, type, aloud(Bool), pause, work(Bool), use(claude: Bool, rest: String), opus(String), ask(String) }
 func route(_ raw: String) -> Local {
     let t = raw.trimmingCharacters(in: CharacterSet(charactersIn: " ,.!?")).replacingOccurrences(of: "^(thanks|thank you|salamat|okay|ok|sige|please|hey), ", with: "$1 ", options: [.regularExpression, .caseInsensitive]), n = t.split(separator: " ").count
     func m(_ p: String) -> Range<String.Index>? { t.range(of: p, options: [.regularExpression, .caseInsensitive]) }
     if m("^(please |okay |ok |sige |hey )*(stop|cancel|never ?mind|tama na|wag na|huwag na|itigil mo)( it| that| na| muna| please)*$") != nil { return .stop }
+    if let rest = opusAsk(t) { return .opus(rest) }
     if let r = m(#"^(please |paki ?)?(use|switch to|gamitin mo( si| ang)?|gamit ka ng) (claude|claud|cloud|clod|gemini|jiminy)\b( now| na| muna| please)*[ ,.:]*"#) {
         return .use(claude: t[r].range(of: "gemini|jiminy", options: [.regularExpression, .caseInsensitive]) == nil, rest: String(t[r.upperBound...]))
     }
@@ -264,6 +265,9 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         case .use(let c, let more):
             useClaude = c; js("brain('\(brain.name)')")
             if more.isEmpty { finish("\(brain.name) is on.") } else { take(more, why) }
+        case .opus(let more):
+            useClaude = true; claude.wantOpus = true; js("brain('\(brain.name)')")
+            if more.isEmpty { finish("**Opus** is on for your next request.") } else { take(more, why) }
         case .ask(let q):
             guard !q.isEmpty else { return rest() }
             askAgent(q, why, images: [])

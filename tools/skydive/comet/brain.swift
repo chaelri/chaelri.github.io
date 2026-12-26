@@ -68,6 +68,8 @@ final class Brain {
     init(claude: Bool) { self.claude = claude; thread = prefs.string(forKey: claude ? "Claude" : "Gemini"); briefed = thread != nil }
     func fresh() { stop(); thread = nil; briefed = false; prefs.removeObject(forKey: briefKey) }
     var busy: Bool { done != nil }
+    // Opus for one request only, when Charlie says so; the chat carries over both ways
+    var wantOpus = false; private var onOpus = false
 
     func warm() {
         guard p?.isRunning != true else { return }
@@ -75,7 +77,7 @@ final class Brain {
         let c = Process(), i = Pipe(), o = Pipe()
         if claude {
             c.executableURL = URL(fileURLWithPath: NSHomeDirectory() + "/.local/bin/claude")
-            c.arguments = ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--model", "sonnet", "--append-system-prompt", brief,
+            c.arguments = ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--model", onOpus ? "opus" : "sonnet", "--append-system-prompt", brief,
                            "--allowedTools", "Bash(\(sky):*)", "Bash(open:*)", "Read", "WebSearch", "WebFetch", "--permission-mode", "auto"] + (thread.map { ["--resume", $0] } ?? [])
         } else {
             c.executableURL = URL(fileURLWithPath: "/opt/homebrew/bin/agy")
@@ -99,6 +101,8 @@ final class Brain {
     func ask(_ text: String, images: [String] = [], done: @escaping (String?, String?) -> Void) {
         self.done = done; turn += 1; tries = 0
         if hard { hard = false; let c = p; p = nil; c?.terminate() }   // back to the quick one
+        if claude, onOpus != wantOpus { onOpus = wantOpus; let c = p; p = nil; c?.terminate() }
+        wantOpus = false
         send(text, images: images)
     }
     private func send(_ text: String, images: [String] = []) {

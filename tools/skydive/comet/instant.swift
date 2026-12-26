@@ -44,3 +44,12 @@ func instant(_ raw: String) -> (() -> String)? {
     }
     return nil
 }
+
+// "use Opus ..." (speech hears "use of bus"): what is left to ask, or nil if Opus was not asked for.
+func opusAsk(_ t: String) -> String? {
+    let word = "(use|using|switch to|gamitin mo( si| ang| yung)?|gamit ka ng) (opus|o ?pus|opos|of us|of bus|a bus)\\b( for this| dito| now| na| muna| please)*"
+    for p in ["^((please|paki|okay|ok|sige|hey)[, ]+)*" + word + "([ ,.:]+(to |and |then )?|$)", "[ ,.]+(and |then )?" + word + "$"] {
+        if let r = t.range(of: p, options: [.regularExpression, .caseInsensitive]) { var s = t; s.removeSubrange(r); return s.trimmingCharacters(in: CharacterSet(charactersIn: " ,.")) }
+    }
+    return nil
+}
