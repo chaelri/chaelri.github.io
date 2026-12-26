@@ -2526,6 +2526,8 @@ final class Coding: ObservableObject {
     @Published var showPair = false
     @Published var showBatLog = false
     @Published var showCometLog = false
+    @Published var cometOpen = false   // the sidebar accordion
+    @Published var cometLearned = false
     @Published var batLog = BatSummary()
     var batLogVersion = -1
     @Published var remoteAwake = AlwaysOn.state()
@@ -3226,22 +3228,47 @@ struct Sidebar: View {
         .onHover { lists.hovered = $0 ? id : (lists.hovered == id ? nil : lists.hovered) }
     }
     var cometRow: some View {
-        Button { model.showCometLog = true } label: {
+        VStack(spacing: 4) {
+            Button { withAnimation(.easeOut(duration: 0.2)) { model.cometOpen.toggle() } } label: {
+                VStack(spacing: 4) {
+                    CometFace().frame(width: 72, height: 72)
+                    HStack(spacing: 4) {
+                        Text("Comet").font(.system(size: 13, weight: .bold, design: .rounded))
+                        Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)).foregroundStyle(.white.opacity(0.6))
+                            .rotationEffect(.degrees(model.cometOpen ? 180 : 0))
+                    }
+                }
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity).padding(.vertical, 8)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Comet")
+            if model.cometOpen {
+                cometItem("History", "clock", learned: false)
+                cometItem("Learned", "lightbulb", learned: true)
+            }
+        }
+        .padding(4)
+        .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.06)))
+        .padding(.horizontal, 4).padding(.top, 8)
+    }
+    func cometItem(_ name: String, _ icon: String, learned: Bool) -> some View {
+        let on = model.showCometLog && model.cometLearned == learned
+        return Button { model.cometLearned = learned; model.showCometLog = true } label: {
             HStack(spacing: 8) {
-                Image(nsImage: CometArt.logo).resizable().scaledToFit().frame(width: 24, height: 24)
-                Text("Comet").font(.system(size: 13, weight: .bold, design: .rounded))
+                Image(systemName: icon).font(.system(size: 12, weight: .bold)).frame(width: 16)
+                Text(name).font(.system(size: 12, weight: .bold, design: .rounded))
                 Spacer(minLength: 0)
-                Text("History, learned").font(.system(size: 11, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(0.6))
                 Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).foregroundStyle(.white.opacity(0.6))
             }
             .foregroundStyle(.white)
-            .padding(.horizontal, 12).frame(height: 40)
-            .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(model.showCometLog ? 0.16 : 0.06)))
+            .padding(.horizontal, 12).frame(height: 32)
+            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(.white.opacity(on ? 0.16 : 0.06)))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .padding(.horizontal, 4).padding(.top, 8)
-        .accessibilityLabel("Comet chat history")
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
     func providerLogo(_ i: Int) -> NSImage { i == 2 ? geminiLogo() : agentLogo(codex: i == 1) }
     var providerToggle: some View {
@@ -7994,11 +8021,58 @@ enum AlwaysOn {
 // static, so it loads on first use: a global this far down a script file is never set
 enum CometArt { static let logo = NSImage(contentsOfFile: repoRootPath + "/battery-island/icon/comet.png") ?? NSImage() }
 
+// Comet at rest, as comet/ui.html draws it: swaying, blinking, hem rippling.
+struct CometFace: View {
+    static func color(_ hex: Int) -> Color { Color(red: Double(hex >> 16 & 255) / 255, green: Double(hex >> 8 & 255) / 255, blue: Double(hex & 255) / 255) }
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 20)) { time in
+            Canvas { g, size in
+                let t = time.date.timeIntervalSinceReferenceDate, br = sin(t * 2) * 0.02, o = sin(t * 0.9) * 8
+                let k = min(size.width, size.height) / 116
+                g.translateBy(x: size.width / 2, y: size.height / 2)
+                g.scaleBy(x: k, y: k)
+                g.translateBy(x: 0, y: 46)
+                g.rotate(by: .radians(sin(t * 1.1) * 0.05))
+                g.scaleBy(x: 1 + br, y: 1 - br)
+                let h = { (i: Int) -> Double in -6 + sin(t * 3 + Double(i) * 1.9) * 3 }
+                var p = Path()
+                p.move(to: CGPoint(x: -50, y: h(0)))
+                p.addCurve(to: CGPoint(x: 0, y: -98), control1: CGPoint(x: -52, y: -34), control2: CGPoint(x: -34, y: -98))
+                p.addCurve(to: CGPoint(x: 50, y: h(4)), control1: CGPoint(x: 34, y: -98), control2: CGPoint(x: 52, y: -34))
+                for i in (0...3).reversed() {
+                    let x = -50 + Double(i) * 25
+                    p.addQuadCurve(to: CGPoint(x: x, y: h(i)), control: CGPoint(x: x + 12.5, y: h(i) + 17))
+                }
+                p.closeSubpath()
+                var body = g
+                body.clip(to: p)
+                body.fill(p, with: .color(Self.color(0x4285F4)))
+                for (x, y, r, hex) in [(-44.0, -30 + o, 62.0, 0x34A853), (10 + o, -104.0, 56.0, 0xEA4335), (-30.0, -82 - o * 0.5, 42.0, 0xFBBC04), (48.0, -52.0, 50.0, 0x5B6CF0), (0.0, 0.0, 60.0, 0x4285F4)] {
+                    let c = Self.color(hex)
+                    body.fill(p, with: .radialGradient(Gradient(stops: [.init(color: c, location: 0), .init(color: c.opacity(0.85), location: 0.45), .init(color: c.opacity(0), location: 1)]),
+                                                       center: CGPoint(x: x, y: y), startRadius: 0, endRadius: r))
+                }
+                var shine = body
+                shine.translateBy(x: -17, y: -80)
+                shine.rotate(by: .radians(-0.7))
+                shine.fill(Path(ellipseIn: CGRect(x: -13, y: -6, width: 26, height: 12)), with: .color(.white.opacity(0.26)))
+                let eye = t.truncatingRemainder(dividingBy: 4.2) < 0.12 ? 0.9 : 9.0, look = sin(t * 0.6) * 2
+                for e in [-1.0, 1.0] {
+                    let x = e * 15 + look
+                    g.fill(Path(ellipseIn: CGRect(x: x - 6.2, y: -50 - eye, width: 12.4, height: eye * 2)), with: .color(Self.color(0x0E1530)))
+                    if eye > 4 { g.fill(Path(ellipseIn: CGRect(x: x - 4, y: -50 - eye * 0.45 - 2.2, width: 4.4, height: 4.4)), with: .color(.white)) }
+                }
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
 // Comet's history, drawn like any other chat in the canvas.
 struct CometChat: View {
     @ObservedObject var model: Coding
     struct Turn: Decodable { let t: Double; let q: String; let a: String; let who: String }
-    final class Store: ObservableObject { @Published var turns = CometChat.load(); @Published var learned = false }
+    final class Store: ObservableObject { @Published var turns = CometChat.load() }
     // What Comet carries into every chat: saved jobs (recipes) and its notes.
     static func know() -> (jobs: [(String, String)], notes: [String]) {
         let lib = NSHomeDirectory() + "/Library/Application Support/", dir = lib + "Skydive/recipes"
@@ -8018,10 +8092,10 @@ struct CometChat: View {
         .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.08)))
     }
     func tab(_ name: String, _ learned: Bool) -> some View {
-        Button { store.learned = learned } label: {
-            Text(name).font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(store.learned == learned ? 1 : 0.6))
+        Button { model.cometLearned = learned } label: {
+            Text(name).font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(model.cometLearned == learned ? 1 : 0.6))
                 .padding(.horizontal, 12).frame(height: 24)
-                .background(Capsule().fill(.white.opacity(store.learned == learned ? 0.18 : 0))).contentShape(Capsule())
+                .background(Capsule().fill(.white.opacity(model.cometLearned == learned ? 0.18 : 0))).contentShape(Capsule())
         }
         .buttonStyle(.plain)
     }
@@ -8049,7 +8123,7 @@ struct CometChat: View {
                 .accessibilityLabel("Close Comet history")
             }
             .padding(16)
-            if store.learned {
+            if model.cometLearned {
                 let k = Self.know()
                 ScrollView {
                     VStack(alignment: .leading, spacing: 8) {
