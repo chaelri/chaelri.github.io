@@ -30,7 +30,9 @@ cat > "$OUT/Info.plist" <<'PLIST'
 PLIST
 # keep the team Xcode was given last time
 P="$OUT/CometWatch.xcodeproj/project.pbxproj"
-TEAM=${TEAM:-$(sed -n 's/.*DEVELOPMENT_TEAM = \([A-Z0-9]*\);.*/\1/p' "$P" 2>/dev/null | head -1)}
+TEAM=${TEAM:-$(sed -n 's/.*DEVELOPMENT_TEAM = "*\([A-Z0-9]\{1,\}\)"*;.*/\1/p' "$P" 2>/dev/null | head -1)}
+# or take it from the signing certificate
+TEAM=${TEAM:-$(security find-certificate -c "Apple Development" -p 2>/dev/null | openssl x509 -noout -subject 2>/dev/null | sed -n 's/.*OU *= *\([A-Z0-9]*\).*/\1/p')}
 cat > "$P" <<PBX
 // !\$*UTF8*\$!
 {
