@@ -102,8 +102,7 @@ final class Brain {
             if let line = Self.shortLine(self.said) {
                 self.emitThought(line)
             } else if !self.lastTool.isEmpty {
-                let clean = self.lastTool.replacingOccurrences(of: "…", with: "")
-                self.emitThought("Reviewing \(Self.clip(clean, 34))…")
+                self.emitThought("Checking the result…")
             } else {
                 self.emitThought("Working on your request…")
             }
@@ -218,11 +217,20 @@ final class Brain {
             }
         }
         if let sub = subcmd {
-            for (cmds, label) in skydiveStatuses where cmds.contains(sub) {
+            for (cmds, label) in skydiveStatuses where cmds.contains(sub) && sub != "run" {
                 return label
             }
+            if sub == "run" || sub.hasPrefix("<<") {
+                for line in cmd.components(separatedBy: "\n").reversed() {
+                    let word = line.trimmingCharacters(in: .whitespaces).split(whereSeparator: { $0.isWhitespace }).first.map(String.init) ?? ""
+                    for (cmds, label) in skydiveStatuses where cmds.contains(word) {
+                        return label
+                    }
+                }
+                return "Running a screen action…"
+            }
         }
-        return "Working on screen…"
+        return "Controlling the screen…"
     }
     private func read(_ d: Data) {
         buf.append(d)
