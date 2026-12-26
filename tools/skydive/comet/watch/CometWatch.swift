@@ -16,7 +16,7 @@ struct Moment: Equatable {
     var t0 = 0.0
 }
 
-@MainActor final class Comet: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
+@MainActor final class Comet: NSObject, ObservableObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate {
     @Published var scene = Moment()
     @Published var pending = ""          // asked here, the Mac has not shown it yet
     @Published var dismissed = ""        // the answer that was closed with the x
@@ -30,6 +30,8 @@ struct Moment: Equatable {
     private var channel = "", key: SymmetricKey?, cid = "", askedAt = Date(), oldID = ""
     private var poll: Task<Void, Never>?, pretend: Task<Void, Never>?
     private let voice = AVSpeechSynthesizer()
+    private var player: AVAudioPlayer?, speech: Task<Void, Never>?
+    private let voices = ["en-US-BrianNeural", "en-US-AndrewNeural", "en-US-ChristopherNeural"]   // the Mac's Microsoft voices
     private var first = true, watching = Set<String>()
 
     var paired: Bool { key != nil }
@@ -99,16 +101,42 @@ struct Moment: Equatable {
     }
 
     func say(_ text: String) {
-        voice.stopSpeaking(at: .immediate)
+        hush()
         try? AVAudioSession.sharedInstance().setCategory(.playback)
         try? AVAudioSession.sharedInstance().setActive(true)
-        let u = AVSpeechUtterance(string: text.replacingOccurrences(of: "**", with: "").replacingOccurrences(of: "`", with: ""))
+        let t = text.replacingOccurrences(of: "**", with: "").replacingOccurrences(of: "`", with: "")
+        speaking = true
+        speech = Task {
+            let mp3 = await microsoft(t)
+            if Task.isCancelled { return }
+            if let mp3, let p = try? AVAudioPlayer(data: mp3) { p.delegate = self; player = p; if p.play() { return } }
+            sayHere(t)   // no internet: the watch's own voice
+        }
+    }
+    private func microsoft(_ t: String) async -> Data? {
+        var r = URLRequest(url: URL(string: "https://gemini-proxy-668755364170.asia-southeast1.run.app/edge-tts")!)
+        r.httpMethod = "POST"; r.timeoutInterval = 8; r.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        r.httpBody = try? JSONSerialization.data(withJSONObject: ["text": t, "voice": UserDefaults.standard.string(forKey: "msVoice") ?? voices[0]])
+        guard let (data, resp) = try? await URLSession.shared.data(for: r), (resp as? HTTPURLResponse)?.statusCode == 200,
+              let j = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any], let b64 = j["audioBase64"] as? String else { return nil }
+        return Data(base64Encoded: b64)
+    }
+    private func sayHere(_ t: String) {
+        let u = AVSpeechUtterance(string: t)
         let english = AVSpeechSynthesisVoice.speechVoices().filter { $0.language.hasPrefix("en") }
         u.voice = english.first { $0.gender == .male && $0.quality != .default } ?? english.first { $0.gender == .male } ?? AVSpeechSynthesisVoice(language: "en-US")
-        speaking = true
         voice.speak(u)
     }
-    func hush() { voice.stopSpeaking(at: .immediate); speaking = false }
+    func nextVoice() {
+        let now = UserDefaults.standard.string(forKey: "msVoice") ?? voices[0]
+        let next = voices[((voices.firstIndex(of: now) ?? 0) + 1) % voices.count]
+        UserDefaults.standard.set(next, forKey: "msVoice")
+        voiceOn = true; UserDefaults.standard.set(true, forKey: "voice")
+        WKInterfaceDevice.current().play(.click)
+        say("Hi, this is \(next.dropFirst(6).dropLast(6)).")
+    }
+    func hush() { speech?.cancel(); speech = nil; player?.stop(); player = nil; voice.stopSpeaking(at: .immediate); speaking = false }
+    nonisolated func audioPlayerDidFinishPlaying(_ p: AVAudioPlayer, successfully flag: Bool) { Task { @MainActor in self.speaking = false } }
     func toggleVoice() {
         voiceOn.toggle(); UserDefaults.standard.set(voiceOn, forKey: "voice")
         if !voiceOn { hush() }
@@ -520,10 +548,12 @@ struct Home: View {
                     Image(systemName: comet.hearing ? "arrow.up" : "mic.fill").font(.system(size: 16, weight: .semibold)).foregroundStyle(.black).frame(width: 40, height: 40).background(.white, in: Circle())
                 }
                 .buttonStyle(.plain).accessibilityLabel(comet.hearing ? "Send" : "Talk")
-                Button { comet.toggleVoice() } label: {
-                    Image(systemName: comet.voiceOn ? "speaker.wave.2.fill" : "speaker.slash.fill").font(.system(size: 13)).foregroundStyle(.white.opacity(0.6)).frame(width: 34, height: 34).background(.white.opacity(0.12), in: Circle())
-                }
-                .buttonStyle(.plain).padding(.trailing, 14).accessibilityLabel(comet.voiceOn ? "Voice on" : "Voice off")
+                // tap: voice on or off; hold: another voice
+                Image(systemName: comet.voiceOn ? "speaker.wave.2.fill" : "speaker.slash.fill").font(.system(size: 13)).foregroundStyle(.white.opacity(0.6)).frame(width: 34, height: 34).background(.white.opacity(0.12), in: Circle())
+                    .contentShape(Circle())
+                    .onTapGesture { comet.toggleVoice() }
+                    .onLongPressGesture { comet.nextVoice() }
+                    .padding(.trailing, 14).accessibilityLabel(comet.voiceOn ? "Voice on" : "Voice off")
             }
             .padding(.bottom, 4)
         }
