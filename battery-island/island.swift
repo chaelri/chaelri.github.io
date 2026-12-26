@@ -6261,7 +6261,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 config.showsCursor = false
                 // Control mode trades sharpness for speed: smaller, lighter frames go out several times a second.
                 let fast = controlling
-                let scale = min(1.0, (near ? (fast ? 1280.0 : 1600.0) : fast ? 1024.0 : 1280.0) / Double(display.width))
+                // At home the phone zooms in, so capture past the point size: the screen's own pixels are there.
+                let scale = near ? min(Double(filter.pointPixelScale), (fast ? 1920.0 : 2268.0) / Double(display.width)) : min(1.0, (fast ? 1024.0 : 1280.0) / Double(display.width))
                 config.width = Int(Double(display.width) * scale)
                 config.height = Int(Double(display.height) * scale)
                 let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
@@ -6279,7 +6280,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 lastPeekJpeg = jpeg; lastPeekCursor = cursor; lastPeekSent = Date()
                 if near {
                     var frame: [String: Any] = ["jpg": jpeg.base64EncodedString(), "used": used, "direct": true, "at": Date().timeIntervalSince1970 * 1000]
-                    if controlling { frame.merge(controlCursor()) { $1 }; frame["ctl"] = controlUntil.timeIntervalSince1970 * 1000 }
+                    frame.merge(controlCursor()) { $1 }   // the phone's zoom follows the pointer
+                    if controlling { frame["ctl"] = controlUntil.timeIntervalSince1970 * 1000 }
                     direct.send(frame)
                     return
                 }
