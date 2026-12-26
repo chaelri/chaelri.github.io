@@ -1824,7 +1824,7 @@ struct DeepPill: View {
     }
 }
 
-// "/neon" at the start of a Gemini Hydrogen message runs that single turn on Gemini Neon (High) in the same thread.
+// "/neon" at the start of a Gemini Hydrogen message runs that single turn on Gemini Neon (XHigh) in the same thread.
 let neonGradient = LinearGradient(stops: [
     .init(color: Color(red: 0.357, green: 0.129, blue: 0.714), location: 0),
     .init(color: Color(red: 0.745, green: 0.094, blue: 0.365), location: 1)], startPoint: .leading, endPoint: .trailing)
@@ -1842,7 +1842,7 @@ struct NeonPill: View {
         Text("neon").font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(.white)
             .padding(.horizontal, 12).frame(height: 24)
             .background(Capsule().fill(neonGradient))
-            .accessibilityLabel("Gemini Neon High")
+            .accessibilityLabel("Gemini Neon XHigh")
     }
 }
 
@@ -6803,7 +6803,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if model.externalChats[idx].modelId == nil { model.externalChats[idx].modelId = baseModel; model.saveCodex() }
         let useNeon = (baseModel.hasPrefix("gemini-4-hydrogen") || baseModel.hasPrefix("gemini-hydrogen")) && hasNeonPrefix(combinedText)
         let useOpus = baseModel.hasPrefix("claude-sonnet") && hasOpusPrefix(combinedText)
-        let chosenModel = useNeon ? "gemini-4-neon-high" : useOpus ? "claude-opus-5-5-high" : baseModel
+        let chosenModel = useNeon ? "gemini-4-neon-xhigh" : useOpus ? "claude-opus-5-5-high" : baseModel
         var arguments = ["--model", chosenModel, "--dangerously-skip-permissions", "--output-format", "stream-json"]
         if let thread = model.externalChats[idx].thread { arguments += ["--conversation", thread] }
         var prompt = rewritingBtw(useNeon ? stripNeonPrefix(combinedText) : useOpus ? stripOpusPrefix(combinedText) : combinedText)
