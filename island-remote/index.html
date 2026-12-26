@@ -452,16 +452,6 @@ html.portRot .peekFull .peekPane{position:absolute;left:50%;top:50%;width:100cqh
 .viewer #viewerClose{background:rgba(255,255,255,.12);color:#fff}
 .pickAgent{height:56px;border-radius:13px;background:rgba(255,255,255,.08);display:flex;align-items:center;gap:12px;padding:0 16px;text-align:left;font-weight:700}
 .pickAgent i{display:block;font-style:normal;font-weight:400;color:var(--t2);font-size:12px}
-/* the Mac's menu-bar strip: usage windows + battery */
-.strip{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:24px;flex:none;font:700 12px ui-rounded,-apple-system,sans-serif;color:#fff;white-space:nowrap}
-.strip{margin-top:16px}
-.strip:empty{display:none}
-.strip span,.strip .sg{display:flex;align-items:center;gap:6px}.strip .sg{gap:10px}.strip .sg.r{gap:8px}
-.strip .ag{display:block;width:14px;height:14px;flex:none}
-.strip .bar{width:32px;height:10px;border-radius:5px;background:rgba(255,255,255,.18);overflow:hidden}.strip .bar i{display:block;height:100%;border-radius:5px}
-.batt{width:24px;height:12px;border:1.5px solid rgba(255,255,255,.8);border-radius:4px;padding:1px;position:relative}
-.batt::after{content:"";position:absolute;right:-4px;top:3px;width:2px;height:4px;border-radius:1px;background:rgba(255,255,255,.8)}
-.batt i{display:block;height:100%;border-radius:2px;background:#fff}
 /* sheet */
 .veil{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;padding:0 calc(var(--sr) + 8px) calc(var(--sb) + 8px) calc(var(--sl) + 8px)}
 .sheet{width:100%;background:#1c1c20;border-radius:21px;padding:16px;display:flex;flex-direction:column;gap:16px}
@@ -677,7 +667,6 @@ html.portRotR{--st:env(safe-area-inset-right);--sb:env(safe-area-inset-left);--s
 </section>
 
 <section id="vChat" class="screen hide">
-  <div class="strip"></div>
   <div class="top"><button class="backLink" id="back">‹ Chats</button><span class="sp"></span><button class="endLink" id="end">End</button></div>
   <div class="head"><h2 id="chatName"></h2><div class="meta" id="chatMeta"></div></div>
   <div class="compHead"><button class="backLink" id="compClose">Close</button><b>Reply</b><button class="send" id="compSend" aria-label="Send">↑</button></div>
@@ -693,7 +682,6 @@ html.portRotR{--st:env(safe-area-inset-right);--sb:env(safe-area-inset-left);--s
 
 <div class="peekFull hide" id="peekFull"><div class="peekPane"><img id="peekFullImage" alt="Current Mac screen, full screen"><i class="peekCursor hide"></i></div><button id="peekFullClose">Close</button></div>
 <section id="vPeek" class="screen hide">
-  <div class="strip"></div>
   <div class="top"><button class="backLink" id="peekBack">‹ Chats</button><span class="sp"></span><h1>Mac Peek</h1><span class="sp"></span><button class="backLink" id="peekRefresh">Refresh</button></div>
   <div class="peekStage" id="peekStage"><div class="peekPane"><img id="peekImage" class="hide" alt="Current Mac screen"><i class="peekCursor hide"></i></div></div>
   <div class="peekRow"><button class="peekBtn" id="peekBig"></button><button class="peekBtn" id="peekFullBtn">Full screen</button><button class="peekBtn" id="peekCtl">Control (5 min)</button></div>
@@ -1045,7 +1033,6 @@ function render() {
       : st.clam ? (st.lid ? "Lid closed, Mac still on" : "Lid closed, Mac about to sleep")
       : st.lid ? "Lid open, stays on if you close it" : "Lid open, sleeps if you close it")
     + ` · Battery ${st.battery}%${st.charging ? ", charging" : ""}`;
-  const sh = strip(); document.querySelectorAll(".strip").forEach(e => { if (e.innerHTML !== sh) e.innerHTML = sh; });
   if (jump) {
     const fresh = (st.chats || []).find(c => !jump.ids.has(c.id));
     if (fresh) { jump = null; showPast = false; openChat(fresh.id); }
@@ -1508,26 +1495,6 @@ function tempHTML(t) {
   if (t == null || !isFinite(t)) return "";
   const c = Math.round(t), col = c >= 80 ? "var(--r)" : c >= 65 ? "var(--y)" : "var(--g)";
   return `<span class="tDot"><i style="background:${col}"></i><span>${c}°C</span></span>`;
-}
-
-// The strip: usage windows on the left (time left + percent, bar on the first), the Mac's battery + which agent (Claude or Codex) on the right.
-function strip() {
-  const st = box.state; if (!st) return "";
-  const pct = l => {
-    if (!l) return "--";
-    const left = Math.floor((l.resets || 0) / 1000 - Date.now() / 1000);
-    return (left <= 0 && l.resets ? 0 : Math.round(l.percent)) + "%";
-  };
-  const gl = k => (st.geminiLimits || []).find(l => l.kind === k);
-  const claude = (st.limits || [])[0];
-  const codex = (st.codexLimits || [])[0];
-  const gem4 = gl("session");
-  const sonnet = gl("session2");
-  const ic = (k, col) => AG_SVG[k].replace(/<svg /, `<svg class="ag" style="color:${col}" `);
-  const left = `<span class="sg">${ic("claude", "#D97857")}<span>${pct(claude)}</span>${ic("codex", "#fff")}<span>${pct(codex)}</span>${ic("gemini", "#8AB4FF")}<span>${pct(gem4)}</span>${gemSonnetSVG(14)}<span>${pct(sonnet)}</span></span>`;
-  const th = tempHTML(st.temp);
-  const bat = st.battery != null ? `<span>${st.battery}%<span class="batt"><i style="width:${st.battery}%;${st.charging ? "background:var(--g)" : st.lowPower ? "background:var(--y)" : st.battery <= 20 ? "background:var(--r)" : ""}"></i></span></span>` : "";
-  return `${left}<span class="sg r">${th}${bat}</span>`;
 }
 
 const picked = {};
