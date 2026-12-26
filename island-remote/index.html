@@ -541,7 +541,9 @@ html.portRot .peekFull .peekPane{position:absolute;left:50%;top:50%;width:100cqh
 .cmShot{position:relative;display:block;width:100%;aspect-ratio:16/10;padding:0;border:0;border-radius:13px;overflow:hidden;background:#0d0e12}
 .cmShot img{display:block;width:100%;height:100%;object-fit:contain}
 .cmShot span{position:absolute;right:8px;bottom:8px;padding:4px 12px;border-radius:999px;background:rgba(0,0,0,.72);color:#fff;font-size:12px;font-weight:700}
-#cmShotBox .cmShot{margin-bottom:16px}
+#cmShotBox .cmShot{margin-bottom:8px}
+.cmEye{display:block;margin:0 auto;min-height:44px;padding:0 20px;border:0;border-radius:999px;background:rgba(255,255,255,.1);color:#fff;font-size:13px;font-weight:700}
+#cmShotBox .cmEye{margin-bottom:16px;background:#1f2026}
 .cmSteps{display:flex;flex-direction:column;gap:8px;font-size:15px;line-height:1.35}
 .cmSteps div{display:flex;gap:8px;color:var(--t2);min-width:0}
 .cmSteps div>span{min-width:0;overflow-wrap:anywhere}
@@ -2133,8 +2135,11 @@ const comet = (() => {
     return `<span class="cmScene"><svg viewBox="0 0 320 112" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${(art[k] || art.think)()}</svg></span>`;
   }
   const shotHTML = () => `<button class="cmShot" aria-label="Control your Mac"><img src="${lastShot}" alt="Your Mac's screen"><span>Tap to control</span></button>`;
-  const putShot = (el, on) => { const img = el.querySelector(".cmShot img"); if (!on) el.innerHTML = ""; else if (!img) el.innerHTML = shotHTML(); else if (img.src !== lastShot) img.src = lastShot; };
-  cm.addEventListener("click", e => { if (e.target.closest(".cmShot")) macControl(); });
+  const putShot = (el, on) => { const img = el.querySelector(".cmShot img"); if (!on) { if (img) el.innerHTML = ""; else if (el.id === "cmScene" && el.querySelector(".cmShot")) el.innerHTML = ""; } else if (!img) el.innerHTML = shotHTML(); else if (img.src !== lastShot) img.src = lastShot; };
+  cm.addEventListener("click", e => {
+    if (e.target.closest(".cmShot")) return macControl();
+    if (e.target.closest(".cmEye")) { screenFor = screenFor === live().id ? "" : live().id; draw(); }
+  });
   const inline = t => esc(t).split(/(`[^`]+`)/).map(p => /^`[^`]+`$/.test(p) ? `<code>${p.slice(1, -1)}</code>` : p).join("").replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
   function answer(t) {
     const L = t.split("\n").map(l => l.trim()).filter(Boolean); let m;
@@ -2145,7 +2150,8 @@ const comet = (() => {
   const set = (el, html, from) => { if (el._h === html) return; const was = !!el._h; el._h = html; el.innerHTML = html; if (html && !was && el.firstElementChild) pop(el.firstElementChild, from); };
   const steps = (list, cur) => `<div class="cmSteps">${list.map((t, i) => cur && i === list.length - 1 ? `<div class="cur"><i></i><span>${esc(t)}</span></div>` : `<div><i>${CK}</i><span>${esc(t)}</span></div>`).join("")}</div>`;
 
-  let lastId = "", sceneKey = "";
+  let lastId = "", sceneKey = "", screenFor = "";
+  const eye = () => `<button class="cmEye">${screenFor === live().id ? "Hide screen" : "Show screen"}</button>`;
   function draw(off = stale) {
     stale = off;
     const c = live(), busy = !!c.busy && !stale;
@@ -2164,11 +2170,12 @@ const comet = (() => {
       const more = cur.length - few.length;
       const key = c.id + k + lab, html = steps(few, true) + (c.next ? `<div class="cmSteps"><div><i></i><span>${c.next} more waiting</span></div></div>` : "");
       if (!top.querySelector("#cmList") || lastId !== c.id) {
-        set(top, `<div class="cmBlob cmPeek" data-id="${esc(c.id || "")}"><div class="hd"><b></b><span id="cmTime"></span><button id="cmStop">Stop</button></div><div id="cmScene"></div><div id="cmList"></div></div>`, "translateY(24px) scale(.6)");
+        set(top, `<div class="cmBlob cmPeek" data-id="${esc(c.id || "")}"><div class="hd"><b></b><span id="cmTime"></span><button id="cmStop">Stop</button></div><div id="cmScene"></div><div id="cmEyeBox"></div><div id="cmList"></div></div>`, "translateY(24px) scale(.6)");
         top.querySelector("b").textContent = c.q || "Working on it"; sceneKey = ""; lastId = c.id;
         $("cmStop").onclick = () => { tell("stop"); $("cmStop").textContent = "Stopping"; };
       }
-      if (lastShot && shotId === c.id) { sceneKey = ""; putShot($("cmScene"), true); }   // the real screen
+      const label = eye(); if ($("cmEyeBox")._h !== label) { $("cmEyeBox")._h = label; $("cmEyeBox").innerHTML = label; }
+      if (screenFor === c.id && lastShot && shotId === c.id) { sceneKey = ""; putShot($("cmScene"), true); }   // the real screen
       else if (sceneKey !== key) { sceneKey = key; $("cmScene").innerHTML = scene(k, lab); $("cmScene").animate([{opacity: .2}, {opacity: 1}], {duration: 260}); }
       if ($("cmList")._h !== html) { $("cmList")._h = html; $("cmList").innerHTML = html; }
       $("cmTime").textContent = (more ? `${cur.length} steps · ` : "") + secs(Date.now() - c.t0);
@@ -2183,8 +2190,12 @@ const comet = (() => {
     set($("cmBottom"), text ? `<div class="cmBlob cmOut${note || c.bad ? " bad" : ""}">${answer(text)}<button id="cmShut" aria-label="Close answer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>` : "", "translateY(-24px) scale(.6)");
     if ($("cmShut")) $("cmShut").onclick = () => { if (note) note = ""; else { shut = localStorage.cometShut = c.id + (busy ? "p" : ""); if (!busy) tell("dismiss"); } draw(); };
     // the screen: live while it works, then how it ended
-    putShot($("cmShotBox"), fresh && !c.brief && phase === "idle" && !!lastShot && shotId === c.id);
-    cmWant = !stale && !box.state?.sleep && (busy || !!(fresh && !c.brief) && (shotId !== c.id || Date.now() - c.t1 < 6000));
+    const box2 = $("cmShotBox"), after = !!fresh && !c.brief && phase === "idle";
+    putShot(box2, after && screenFor === c.id && !!lastShot && shotId === c.id);
+    if (!after) box2.innerHTML = "";
+    if (after && !box2.querySelector(".cmEye")) box2.insertAdjacentHTML("beforeend", eye());
+    if (box2.querySelector(".cmEye")) box2.querySelector(".cmEye").textContent = screenFor === c.id ? "Hide screen" : "Show screen";
+    cmWant = screenFor === c.id && !stale && !box.state?.sleep && (busy || !!(fresh && !c.brief) && (shotId !== c.id || Date.now() - c.t1 < 6000));
     if (cmWant) resumePeek(); else if (peekES && view === "list") pausePeek();
     mood = phase === "listen" || phase === "starting" || c.ear === "mac" && !busy ? "listen" : waiting ? "think" : busy ? (all.length && !c.now ? "work" : "think") : c.answer && c.bad && fresh ? "stop" : fresh && Date.now() - c.t1 < 1800 ? "say" : "rest";
   }
