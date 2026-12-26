@@ -335,14 +335,15 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         if e.type == .rightMouseDown { NSMenu.popUpContextMenu(menu(), with: e, for: web); return nil }
         click?.cancel(); click = nil
         if e.clickCount >= 2 {
-            // twice: just typing for now. Twice again puts it away.
-            if keep { keep = false; closeType() } else { keep = true; openType(hover: false) }
+            // twice: voice.
+            if keep || typing { keep = false; closeType() }
+            if paused { toast("I'm paused. Right-click me and turn listening back on first.") } else if !busy { ear.open(8); woke() }
             return nil
         }
-        // once: talk. Wait a moment, it may be the first of two.
+        // once: type (stays open until tapped again). Wait a moment, it may be the first of two.
         let w = DispatchWorkItem { [weak self] in
             guard let self else { return }
-            if self.typing { self.keep = false; self.closeType() } else if self.paused { self.openType(hover: false) } else if !self.busy { self.ear.open(8); self.woke() }
+            if self.typing { self.keep = false; self.closeType() } else { self.keep = true; self.openType(hover: false) }
         }
         click = w; DispatchQueue.main.asyncAfter(deadline: .now() + min(0.35, NSEvent.doubleClickInterval), execute: w)
         return nil
