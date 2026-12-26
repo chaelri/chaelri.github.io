@@ -648,8 +648,8 @@ html.portRotR{--st:env(safe-area-inset-right);--sb:env(safe-area-inset-left);--s
       <div id="cmTop"></div>
       <div class="cmSeat"><canvas id="cmC" aria-hidden="true"></canvas><button id="cmHill" aria-label="Talk to Comet. Hold to type."></button><button id="cmX" class="hide" aria-label="Cancel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
       <form class="cmBlob cmAsk hide" id="cmAsk"><textarea id="cmT" rows="1" placeholder="Ask Comet" aria-label="Ask Comet" enterkeyhint="send"></textarea><button id="cmGo" aria-label="Send" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></form>
-      <div id="cmBottom" aria-live="polite"></div>
       <div id="cmShotBox"></div>
+      <div id="cmBottom" aria-live="polite"></div>
     </section>
     <div class="stats" id="stats"></div>
     <h2 class="lh">Chats</h2>
@@ -2150,7 +2150,7 @@ const comet = (() => {
   const set = (el, html, from) => { if (el._h === html) return; const was = !!el._h; el._h = html; el.innerHTML = html; if (html && !was && el.firstElementChild) pop(el.firstElementChild, from); };
   const steps = (list, cur) => `<div class="cmSteps">${list.map((t, i) => cur && i === list.length - 1 ? `<div class="cur"><i></i><span>${esc(t)}</span></div>` : `<div><i>${CK}</i><span>${esc(t)}</span></div>`).join("")}</div>`;
 
-  let lastId = "", sceneKey = "", screenFor = "";
+  let lastId = "", sceneKey = "", screenFor = "", askedScreen = "";
   const eye = () => `<button class="cmEye">${screenFor === live().id ? "Hide screen" : "Show screen"}</button>`;
   function draw(off = stale) {
     stale = off;
@@ -2158,6 +2158,8 @@ const comet = (() => {
     if (phase === "sent" && c.seen === cid && (busy || c.answer)) { if (busy || c.t1 > sentAt - 3000) phase = "idle"; }
     if (phase === "sent" && Date.now() - sentAt > 45000) { phase = "idle"; note = "Comet on your Mac isn't answering. Try again in a moment."; }
     const waiting = phase === "sent" && !busy, list = c.steps || [], all = list.map(x => x.t);
+    // asked for the screen in words: show it without a tap (once per task)
+    if (c.id && askedScreen !== c.id && /screen ?shar|(patingin|pakita|makita|tingnan|show|see)\b.{0,30}screen/i.test(c.q || "")) screenFor = askedScreen = c.id;
     cm.classList.toggle("hide", stale && !c.answer);
     cm.classList.toggle("up", phase !== "idle" || busy || c.ear === "mac" || typing);
     $("cmX").classList.toggle("hide", phase !== "listen" && phase !== "starting");
