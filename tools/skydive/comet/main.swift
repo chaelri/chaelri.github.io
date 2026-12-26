@@ -133,7 +133,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     func lit(_ s: String) -> String { String(data: try! JSONSerialization.data(withJSONObject: [s]), encoding: .utf8)! + "[0]" }
 
     // MARK: looks
-    func show(_ s: String) { state = s; live.set("ear", phoneSince != nil ? "phone" : s == "listen" ? "mac" : ""); js("state('\(s)',\(busy))") }
+    func show(_ s: String) { state = s; live.set("ear", phoneSince != nil ? "phone" : s == "listen" ? "mac" : ""); live.set("st", s); js("state('\(s)',\(busy))") }   // "st": the watch copies the mood
     func caption(_ who: String, _ t: String) { hideAt = nil; quietSince = Date(); folded = false; bare = false; js("cap(\(lit(who)),\(lit(t)))") }
     func thought(_ who: String, _ t: String) { if busy { live.step(t) }; hideAt = nil; quietSince = Date(); folded = false; bare = false; js("thought(\(lit(who)),\(lit(t)))") }
     // Staying: always up. Its name works anywhere in a sentence; right after an answer he can go on without it.

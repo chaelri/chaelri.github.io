@@ -19,10 +19,12 @@ cat > "$APP/Info.plist" <<'PLIST'
   <key>CFBundleSupportedPlatforms</key><array><string>WatchSimulator</string></array>
   <key>MinimumOSVersion</key><string>11.0</string>
   <key>UIDeviceFamily</key><array><integer>4</integer></array>
+  <key>UIAppFonts</key><array><string>Menlo.ttc</string></array>
   <key>WKApplication</key><true/>
   <key>WKWatchOnly</key><true/>
 </dict></plist>
 PLIST
+cp /System/Library/Fonts/Menlo.ttc "$APP/"   # the Mac's Comet writes in Menlo; the watch does not have it
 [ -n "$PAIR" ] && cp "$PAIR" "$APP/pair.txt"
 codesign -f -s - "$APP"
 WATCH=$(xcrun simctl list devices available | grep -m1 "Apple Watch Series" | grep -oE "[0-9A-F-]{36}")
@@ -30,4 +32,4 @@ xcrun simctl boot "$WATCH" 2>/dev/null || true
 open "$(xcode-select -p | sed "s,Developer$,Applications/DeviceHub.app,")" || true
 xcrun simctl bootstatus "$WATCH" >/dev/null
 xcrun simctl install "$WATCH" "$APP"
-xcrun simctl launch "$WATCH" com.charlie.comet.watch
+xcrun simctl launch --terminate-running-process "$WATCH" com.charlie.comet.watch "$@"   # e.g. -pose listen

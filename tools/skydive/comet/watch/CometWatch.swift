@@ -1,4 +1,5 @@
 // Comet on the wrist: the same Comet as the Mac's, live. Speak to it, watch it work, hear the answer.
+// The look is a line-for-line port of ../ui.html (the watch has no web view): change that, change this.
 // Same sealed relay as the phone's Comet. Pairing is the Island link (…#c=…&k=…), given as pair.txt
 // inside the app at build time; never in the repo. Without it the app runs as a demo.
 import SwiftUI
@@ -6,34 +7,42 @@ import CryptoKit
 import AVFoundation
 import WatchKit
 
-enum Mood { case idle, listen, think, work, speak }
+enum Mood: String { case idle, listen, think, work, say, stop }
 
 struct Moment: Equatable {
-    var id = "", q = "", answer = "", now = "", ear = "", seen = ""
+    var id = "", q = "", answer = "", now = "", ear = "", seen = "", st = ""
     var steps: [String] = []
     var busy = false
+    var t0 = 0.0
 }
 
 @MainActor final class Comet: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     @Published var scene = Moment()
     @Published var pending = ""          // asked here, the Mac has not shown it yet
-    @Published var shown = 0             // how much of the answer is typed out so far
+    @Published var dismissed = ""        // the answer that was closed with the x
     @Published var speaking = false
     @Published var offline = false
     @Published var voiceOn = UserDefaults.standard.object(forKey: "voice") as? Bool ?? true
     private let db = "https://island-remote-5e1662-default-rtdb.asia-southeast1.firebasedatabase.app"
     private var channel = "", key: SymmetricKey?, cid = "", askedAt = Date(), oldID = ""
-    private var poll: Task<Void, Never>?, typist: Task<Void, Never>?, pretend: Task<Void, Never>?
+    private var poll: Task<Void, Never>?, pretend: Task<Void, Never>?
     private let voice = AVSpeechSynthesizer()
     private var first = true, watching = Set<String>()
 
     var paired: Bool { key != nil }
     var mood: Mood {
-        if speaking { return .speak }
-        if !scene.ear.isEmpty { return .listen }
+        if let p = UserDefaults.standard.string(forKey: "pose"), let m = Mood(rawValue: p) { return m }   // `-pose listen` at launch, to look at one
+        if speaking { return .say }
         if !pending.isEmpty { return .think }
-        if scene.busy { return scene.steps.isEmpty ? .think : .work }
-        return shown < scene.answer.count ? .speak : .idle
+        if let m = Mood(rawValue: scene.st) { return m }
+        if !scene.ear.isEmpty { return .listen }
+        return scene.busy && scene.st.isEmpty ? .think : .idle
+    }
+    var answered: Bool { pending.isEmpty && !scene.busy && !scene.answer.isEmpty && dismissed != scene.id }
+    // Ducked behind the bottom edge, as on the Mac when there is nothing going on.
+    var resting: Bool {
+        if let p = UserDefaults.standard.string(forKey: "pose") { return p == "rest" }
+        return scene.st == "rest" && !scene.busy && !answered && pending.isEmpty && !speaking
     }
 
     override init() {
@@ -64,56 +73,43 @@ struct Moment: Equatable {
 
     private func take(_ d: [String: Any]) {
         var s = Moment()
-        s.id = d["id"] as? String ?? ""; s.q = plain(d["q"]); s.answer = plain(d["answer"]); s.now = plain(d["now"])
-        s.ear = d["ear"] as? String ?? ""; s.seen = d["seen"] as? String ?? ""
-        s.busy = d["busy"] as? Bool ?? false
+        s.id = d["id"] as? String ?? ""; s.q = d["q"] as? String ?? ""; s.answer = d["answer"] as? String ?? ""; s.now = d["now"] as? String ?? ""
+        s.ear = d["ear"] as? String ?? ""; s.seen = d["seen"] as? String ?? ""; s.st = d["st"] as? String ?? ""
+        s.busy = d["busy"] as? Bool ?? false; s.t0 = d["t0"] as? Double ?? 0
         s.steps = (d["steps"] as? [[String: Any]] ?? []).compactMap { $0["t"] as? String }
+        let ms = Date().timeIntervalSince1970 * 1000
         // the Mac went to sleep in the middle of something
-        if let at = d["at"] as? Double, Date().timeIntervalSince1970 * 1000 - at > 900_000 { s.busy = false; s.ear = "" }
+        if let at = d["at"] as? Double, ms - at > 900_000 { s.busy = false; s.ear = ""; s.st = "rest" }
         if !pending.isEmpty, (s.seen == cid && s.id != oldID) || Date().timeIntervalSince(askedAt) > 600 { pending = "" }
         let was = scene
         guard s != was else { return }
         scene = s
         if s.busy { watching.insert(s.id) }
-        if first { first = false; shown = s.answer.count; return }   // an old answer is simply there
-        if s.id != was.id { hush(); shown = 0 }
+        if first { first = false; if let t1 = d["t1"] as? Double, ms - t1 > 600_000 { dismissed = s.id }; return }   // an old answer stays closed
+        if s.id != was.id { hush() }
         if s.busy && !was.busy { WKInterfaceDevice.current().play(.start) }
-        if !s.answer.isEmpty, s.answer != was.answer || s.id != was.id, watching.contains(s.id) { reply(s.answer) }
-        else if s.answer != was.answer { shown = s.answer.count }
-    }
-
-    private func plain(_ v: Any?) -> String {
-        (v as? String ?? "").replacingOccurrences(of: "**", with: "").replacingOccurrences(of: "`", with: "")
-    }
-
-    // Typed out on the screen while the voice reads it.
-    private func reply(_ text: String) {
-        WKInterfaceDevice.current().play(.success)
-        typist?.cancel(); shown = 0
-        typist = Task {
-            while !Task.isCancelled, shown < text.count {
-                shown = min(text.count, shown + 2)
-                try? await Task.sleep(for: .milliseconds(55))
-            }
+        if !s.busy, !s.answer.isEmpty, was.busy || s.answer != was.answer || s.id != was.id, watching.contains(s.id) {
+            WKInterfaceDevice.current().play(.success)
+            if voiceOn { say(s.answer) }
         }
-        if voiceOn { say(text) }
     }
 
     func say(_ text: String) {
         voice.stopSpeaking(at: .immediate)
         try? AVAudioSession.sharedInstance().setCategory(.playback)
         try? AVAudioSession.sharedInstance().setActive(true)
-        let u = AVSpeechUtterance(string: text)
+        let u = AVSpeechUtterance(string: text.replacingOccurrences(of: "**", with: "").replacingOccurrences(of: "`", with: ""))
         let english = AVSpeechSynthesisVoice.speechVoices().filter { $0.language.hasPrefix("en") }
         u.voice = english.first { $0.gender == .male && $0.quality != .default } ?? english.first { $0.gender == .male } ?? AVSpeechSynthesisVoice(language: "en-US")
         speaking = true
         voice.speak(u)
     }
-    func hush() { voice.stopSpeaking(at: .immediate); speaking = false; typist?.cancel(); shown = scene.answer.count }
+    func hush() { voice.stopSpeaking(at: .immediate); speaking = false }
     func toggleVoice() {
         voiceOn.toggle(); UserDefaults.standard.set(voiceOn, forKey: "voice")
-        if !voiceOn { voice.stopSpeaking(at: .immediate); speaking = false }
+        if !voiceOn { hush() }
     }
+    func dismiss() { hush(); dismissed = scene.id }
     nonisolated func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) { Task { @MainActor in self.speaking = false } }
 
     func ask(_ text: String) {
@@ -123,27 +119,30 @@ struct Moment: Equatable {
         guard paired else { return demo(q) }
         Task { if await !send(["do": "ask", "text": q]) { pending = ""; offline = true; WKInterfaceDevice.current().play(.failure) } }
     }
+    var queued: Bool { !pending.isEmpty && scene.seen == cid && scene.busy }
 
     func stop() {
         hush(); pending = ""; pretend?.cancel()
-        if paired { Task { await send(["do": "stop"]) } } else { scene.busy = false }
+        if paired { Task { await send(["do": "stop"]) } } else { scene.busy = false; scene.st = "stop"; scene.answer = "Stopped." }
     }
 
     private func demo(_ q: String) {
         first = false
         pretend?.cancel()
         pretend = Task {
-            var d: [String: Any] = ["id": cid, "q": q, "busy": true, "seen": cid]
+            var d: [String: Any] = ["id": cid, "q": q, "busy": true, "seen": cid, "st": "think", "t0": Date().timeIntervalSince1970 * 1000]
             try? await Task.sleep(for: .seconds(1))
-            for n in 1...3 {
+            for (i, step) in ["Thinking…", "Opening Chrome…", "Reading the page…"].enumerated() {
                 if Task.isCancelled { return }
-                d["steps"] = ["Looking at your screen", "Opening Chrome", "Reading the page"].prefix(n).map { ["t": $0] }
+                d["now"] = step; d["st"] = i == 0 ? "think" : "work"
                 take(d)
-                try? await Task.sleep(for: .seconds(2))
+                try? await Task.sleep(for: .seconds(3))
             }
             if Task.isCancelled { return }
-            d["busy"] = false; d["answer"] = "This is a demo. Pair the watch to reach your Mac."
+            d["busy"] = false; d["st"] = "say"; d["answer"] = "This is a **demo**.\n- **Pair** the watch to reach your Mac."
             take(d)
+            try? await Task.sleep(for: .seconds(4))
+            d["st"] = "idle"; take(d)
         }
     }
 
@@ -167,78 +166,262 @@ struct Moment: Equatable {
     }
 }
 
-private let blue = Color(red: 0.26, green: 0.52, blue: 0.96), red = Color(red: 0.92, green: 0.26, blue: 0.21)
-private let yellow = Color(red: 0.98, green: 0.74, blue: 0.02), green = Color(red: 0.20, green: 0.66, blue: 0.33)
-private let ink = Color(red: 0.05, green: 0.08, blue: 0.19)
+// MARK: - The character (ui.html: hill)
 
-// The little alien: floats, ripples, blinks, looks around, and moves its mouth when it talks.
+typealias RGB = (Double, Double, Double)
+private func hex(_ v: Int) -> RGB { (Double(v >> 16 & 255) / 255, Double(v >> 8 & 255) / 255, Double(v & 255) / 255) }
+private func color(_ c: RGB, _ a: Double = 1) -> Color { Color(red: c.0, green: c.1, blue: c.2).opacity(a) }
+private func lerp(_ a: Double, _ b: Double, _ t: Double) -> Double { a + (b - a) * t }
+private func mix(_ a: RGB, _ b: RGB, _ t: Double) -> RGB { (lerp(a.0, b.0, t), lerp(a.1, b.1, t), lerp(a.2, b.2, t)) }
+private let agy = [hex(0x4285F4), hex(0xEA4335), hex(0xFBBC04), hex(0x34A853)]
+private let grey = hex(0x707892), ink = hex(0x0E1530), tau = Double.pi * 2
+private func pt(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: x, y: y) }
+private func oval(_ x: Double, _ y: Double, _ rx: Double, _ ry: Double) -> Path { Path(ellipseIn: CGRect(x: x - rx, y: y - ry, width: rx * 2, height: ry * 2)) }
+
+// How far into each mood it is, eased from frame to frame.
+final class Pose { var listen = 0.0, think = 0.0, work = 0.0, say = 0.0, stop = 0.0, level = 0.0, t = 0.0 }
+
 struct Ghost: View {
     var mood: Mood
+    @State private var s = Pose()
+    static let k = 0.64   // points per unit of the drawing
+
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30)) { line in
+        TimelineView(.animation) { line in
+            Canvas { g, _ in
+                let t = line.date.timeIntervalSinceReferenceDate
+                let dt = max(0, min(0.1, t - s.t)); s.t = t
+                let e = 1 - exp(-dt * 11)
+                s.listen = lerp(s.listen, mood == .listen ? 1 : 0, e); s.think = lerp(s.think, mood == .think ? 1 : 0, e)
+                s.work = lerp(s.work, mood == .work ? 1 : 0, e); s.say = lerp(s.say, mood == .say ? 1 : 0, e); s.stop = lerp(s.stop, mood == .stop ? 1 : 0, e)
+                let chatter = max(0, sin(t * 9) * 0.4 + sin(t * 23) * 0.3 + 0.2)
+                s.level = lerp(s.level, mood == .say || mood == .listen ? chatter : 0, 1 - exp(-dt * 20))
+                g.translateBy(x: 60, y: 130 * Self.k)
+                g.scaleBy(x: Self.k, y: Self.k)
+                draw(&g, t)
+            }
+        }
+        .frame(height: 148 * Self.k)
+        .accessibilityHidden(true)
+    }
+
+    private func draw(_ g: inout GraphicsContext, _ t: Double) {
+        let T = s.think, K = s.work, br = sin(t * 2) * 0.02, lv = s.level, stop = s.stop, hop = abs(sin(t * 5)) * K
+        // thoughts: they bud on the head, swell as they drift up and pop
+        if T > 0.05 {
+            for i in 0..<3 {
+                let turn = t * 0.42 + Double(i) / 3, u = turn.truncatingRemainder(dividingBy: 1), up = 1 - pow(1 - u, 2)
+                let R = max(0, (2.5 + 7 * u) * T * (u > 0.9 ? (1 - u) * 10 : 1))
+                let x = 14 + up * 46 + sin(t * 2 + Double(i) * 2) * 2, y = -50 - up * 20 - sin(u * .pi) * 5 - 46
+                g.fill(oval(x, y, R, R), with: .color(color(agy[(Int(turn.truncatingRemainder(dividingBy: 4)) + i) % 4], min(1, u * 6))))
+            }
+        }
+        g.translateBy(x: 0, y: -hop * 5)
+        g.rotate(by: .radians(sin(t * 1.1) * 0.03 + T * (-0.1 + sin(t * 1.5) * 0.045) + K * sin(t * 5) * 0.03))
+        g.scaleBy(x: 1 + br + lv * 0.07 + stop * 0.12 - T * 0.02 + K * (0.03 - hop * 0.05), y: 1 - br + lv * 0.12 - stop * 0.2 + T * 0.03 - K * (0.04 - hop * 0.07))
+        func h(_ i: Int) -> Double { -6 + sin(t * (3 + lv * 2 + K * 4) + Double(i) * 1.9) * (3 + lv * 7 + K * 2) * (1 - stop * 0.7) }
+        var skin = Path()
+        skin.move(to: pt(-50, h(0)))
+        skin.addCurve(to: pt(0, -98), control1: pt(-52, -34), control2: pt(-34, -98))
+        skin.addCurve(to: pt(50, h(4)), control1: pt(34, -98), control2: pt(52, -34))
+        for i in (0...3).reversed() { let x = -50 + Double(i) * 25; skin.addQuadCurve(to: pt(x, h(i)), control: pt(x + 12.5, h(i) + 17)) }
+        skin.closeSubpath()
+
+        var paint = g
+        paint.clip(to: skin)
+        let all = Path(CGRect(x: -70, y: -110, width: 140, height: 140))
+        paint.fill(all, with: .color(color(mix(agy[0], grey, stop * 0.8))))
+        let o = sin(t * 0.9) * 8
+        func pool(_ p: CGPoint, _ r: Double, _ c: RGB) {
+            let k = mix(c, grey, stop * 0.8)
+            paint.fill(all, with: .radialGradient(Gradient(stops: [.init(color: color(k), location: 0), .init(color: color(k, 0.85), location: 0.45), .init(color: color(k, 0), location: 1)]), center: p, startRadius: 0, endRadius: r))
+        }
+        // while it thinks the colours turn over inside it
+        func turn(_ x: Double, _ y: Double, _ k: Double) -> CGPoint { let a = t * 1.7 + k * tau / 4; return pt(lerp(x, cos(a) * 38, T * 0.8), lerp(y, -52 + sin(a) * 42, T * 0.8)) }
+        pool(turn(-44, -30 + o, 2), 62, agy[3]); pool(turn(10 + o, -104, 3), 56, agy[1]); pool(turn(-30, -82 - o * 0.5, 2.9), 42, agy[2]); pool(turn(48, -52, 0), 50, hex(0x5B6CF0)); pool(pt(0, 0), 60, agy[0])
+        paint.fill(oval(0, 0, 13, 6).applying(CGAffineTransform(rotationAngle: -0.7).concatenating(CGAffineTransform(translationX: -17, y: -80))), with: .color(.white.opacity(0.26)))
+
+        // it looks up to one side, then the other, one eye narrowed
+        let side = tanh(sin(t * 0.95) * 5), blink = t.truncatingRemainder(dividingBy: 4.2) < 0.12 ? 0.1 : 1.0
+        let lx = lerp(lerp(0, 4 + side * 4, T), 0, stop), ly = lerp(lerp(0, -7.5, T), 2, stop), eh = lerp(lerp(9, 11, s.listen), 1.8, stop) * blink
+        for eye in [-1.0, 1.0] {
+            let H = eh * (1 - T * (eye * side < 0 ? 0.42 : 0.05)), X = eye * 15 + lx
+            g.fill(oval(X, -50 + ly, 6.2, H), with: .color(color(ink)))
+            if H > 4 { g.fill(oval(X - 1.8 + T * 2.6, -50 + ly - H * 0.45, 2.2, 2.2), with: .color(.white)) }
+        }
+        let mo = s.say * lv * 9
+        if mo > 0.6 { g.fill(oval(lx * 0.7, -31 + ly, 5.5, mo * 0.7 + 1), with: .color(color(ink))) }
+        guard T > 0.05 else { return }
+        // a small crooked mouth and a hand tapping the chin
+        var mouth = Path()
+        mouth.move(to: pt(lx - 5, -33)); mouth.addQuadCurve(to: pt(lx + 5, -34.5), control: pt(lx, -35.5 + side))
+        g.stroke(mouth, with: .color(color(ink, T)), style: StrokeStyle(lineWidth: 2.6, lineCap: .round))
+        let tap = max(0, sin(t * 5.2)) * 2.5 * (sin(t * 1.3) > -0.2 ? 1 : 0), hx = 12 + lx * 0.6, hy = -20 + (1 - T) * 16 - tap
+        func paw(_ c: RGB, _ r: Double, _ d: Double, _ alpha: Double) {
+            var p = Path()
+            p.addArc(center: pt(hx, hy + d), radius: r, startAngle: .radians(.pi * 0.75), endAngle: .radians(.pi * 1.85), clockwise: false)
+            p.addQuadCurve(to: pt(36, -6), control: pt(hx + 20, hy + 2))
+            p.addLine(to: pt(22, -5))
+            p.addQuadCurve(to: pt(hx + cos(.pi * 0.75) * r, hy + d + sin(.pi * 0.75) * r), control: pt(hx + 2, hy + r + 6))
+            p.closeSubpath()
+            var hand = g
+            hand.opacity = alpha
+            hand.fill(p, with: .linearGradient(Gradient(stops: [.init(color: color(c), location: 0), .init(color: color(c, 0.85), location: 0.3), .init(color: color(c, 0), location: 1)]), startPoint: pt(hx, hy), endPoint: pt(34, -4)))
+        }
+        paw(ink, 10.5, 1, T * 0.3); paw(hex(0x8DB2FF), 9, 0, T)
+    }
+}
+
+// Listening: four strands that swell with the voice (ui.html: strands).
+struct Strands: View {
+    var body: some View {
+        TimelineView(.animation) { line in
             Canvas { g, size in
                 let t = line.date.timeIntervalSinceReferenceDate
-                let speed: Double = mood == .work ? 9 : mood == .speak ? 6 : mood == .listen ? 5 : 2.4
-                let w = 62.0, h = 68.0
-                let cx = size.width / 2 + (mood == .work ? sin(t * 4.5) * 6 : mood == .think ? sin(t * 1.8) * 3 : 0)
-                let cy = size.height / 2 - 4 + sin(t * speed * 0.8) * (mood == .work ? 4 : 3)
-                if mood == .listen {
-                    for i in 0..<3 {
-                        let p = (t * 0.9 + Double(i) / 3).truncatingRemainder(dividingBy: 1)
-                        let r = 30 + p * 22
-                        g.stroke(Path(ellipseIn: CGRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2)), with: .color(blue.opacity(1 - p)), lineWidth: 2)
+                let mic = max(0, sin(t * 9) * 0.4 + sin(t * 23) * 0.3 + 0.2), amp = 0.3 + min(1, mic * 1.6) * 0.7
+                g.scaleBy(x: size.width / 170, y: size.width / 170)
+                for (i, c) in agy.enumerated() {
+                    var p = Path()
+                    let ph = Double(i) * tau / 4
+                    for x in stride(from: 3.0, through: 167, by: 2) {
+                        let u = x / 170
+                        let y = 24 + sin(u * tau * 1.6 - t * 5 + ph) * (0.72 + 0.28 * sin(t * Double(3 + i) + Double(i) * 2)) * pow(sin(u * .pi), 0.9) * amp * 21
+                        if x == 3 { p.move(to: pt(x, y)) } else { p.addLine(to: pt(x, y)) }
                     }
-                }
-                let squash = 1 + sin(t * speed) * (mood == .idle ? 0.025 : 0.06)
-                let ww = w / squash, hh = h * squash
-                let left = cx - ww / 2, top = cy - hh / 2, foot = top + hh - 6
-                var skin = Path()
-                skin.move(to: CGPoint(x: left, y: foot))
-                skin.addCurve(to: CGPoint(x: cx, y: top), control1: CGPoint(x: left, y: top + hh * 0.2), control2: CGPoint(x: left + ww * 0.14, y: top))
-                skin.addCurve(to: CGPoint(x: left + ww, y: foot), control1: CGPoint(x: left + ww * 0.86, y: top), control2: CGPoint(x: left + ww, y: top + hh * 0.2))
-                for i in 1...36 {
-                    let f = Double(i) / 36
-                    skin.addLine(to: CGPoint(x: left + ww * (1 - f), y: foot + abs(sin(f * .pi * 3 + sin(t * speed) * 0.5)) * 7))
-                }
-                skin.closeSubpath()
-                // four soft colour pools turning inside the body (the watch paints a conic gradient as one flat colour)
-                var paint = g
-                paint.clip(to: skin)
-                paint.fill(skin, with: .color(blue))
-                let turn = t * (mood == .idle ? 0.25 : 1.4)
-                for (i, c) in [green, yellow, red].enumerated() {
-                    let a = turn + [-1.57, 3.14, 1.57][i]
-                    let p = CGPoint(x: cx + cos(a) * ww * 0.45, y: cy + sin(a) * hh * 0.42)
-                    paint.fill(skin, with: .radialGradient(Gradient(colors: [c, c.opacity(0)]), center: p, startRadius: 6, endRadius: 46))
-                }
-                g.fill(Path(ellipseIn: CGRect(x: left + ww * 0.2, y: top + hh * 0.1, width: ww * 0.22, height: hh * 0.12)), with: .color(.white.opacity(0.35)))
-
-                let blink = t.truncatingRemainder(dividingBy: 3.7) < 0.14 ? 0.15 : 1.0
-                var lx = sin(t * 0.7) * 1.5, ly = 0.0
-                if mood == .think { lx = sin(t * 1.8) * 2.5; ly = -2.5 }
-                if mood == .work { lx = sin(t * 4.5) * 2.5; ly = 2 }
-                let big = mood == .listen ? 1.2 : 1.0
-                let ey = top + hh * 0.42
-                for side in [-1.0, 1.0] {
-                    let ex = cx + side * 11
-                    let eh = 16 * big * blink, ew = 12 * big
-                    g.fill(Path(ellipseIn: CGRect(x: ex - ew / 2, y: ey - eh / 2, width: ew, height: eh)), with: .color(.white))
-                    g.fill(Path(ellipseIn: CGRect(x: ex - 3.5 + lx, y: ey - eh * 0.34 + ly * blink, width: 7, height: eh * 0.68)), with: .color(ink))
-                }
-                if mood == .speak {
-                    let m = 3 + abs(sin(t * 11) * sin(t * 4.3)) * 9
-                    g.fill(Path(ellipseIn: CGRect(x: cx - 6, y: ey + 13, width: 12, height: m)), with: .color(ink))
-                }
-                if mood == .think || mood == .work {
-                    for i in 0..<3 {
-                        let y = size.height - 8 - max(0, sin(t * 6 - Double(i) * 0.8)) * 4
-                        g.fill(Path(ellipseIn: CGRect(x: cx - 11 + Double(i) * 9, y: y, width: 5, height: 5)), with: .color(.white.opacity(0.7)))
-                    }
+                    g.stroke(p, with: .color(color(c)), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
                 }
             }
         }
-        .frame(height: 100)
-        .accessibilityHidden(true)
+        .aspectRatio(170 / 48, contentMode: .fit)
+    }
+}
+
+// MARK: - The bubble (ui.html: .b, fmt)
+
+private let mono = UIFont(name: "Menlo-Regular", size: 13) != nil ? Font.custom("Menlo-Regular", fixedSize: 13) : Font.system(size: 13, design: .monospaced)
+private let monoBold = UIFont(name: "Menlo-Bold", size: 13) != nil ? Font.custom("Menlo-Bold", fixedSize: 13) : Font.system(size: 13, weight: .bold, design: .monospaced)
+private let soft = Color.white.opacity(0.88)
+
+struct Line: Identifiable { let id: Int; var mark = ""; var text = AttributedString() }
+
+// bold, `code` and file names stand out on their own
+private func inline(_ t: String, heading: Bool = false) -> AttributedString {
+    var out = AttributedString(), bold = heading
+    let file = #"(~/[\w./-]*\w/?|[\w.-]+(?:/[\w.-]+)*\.(?:html|js|mjs|ts|css|swift|md|json|py|sh|txt|png|jpg|pdf|csv))(?!\w)"#
+    func add(_ s: String, code: Bool) {
+        var a = AttributedString(s)
+        a.font = bold ? monoBold : mono
+        a.foregroundColor = code ? color(hex(0xFDD663)) : bold ? .white : soft
+        out += a
+    }
+    for (i, part) in t.components(separatedBy: "`").enumerated() {
+        if i % 2 == 1 { add(part, code: true); continue }
+        for (j, piece) in part.components(separatedBy: "**").enumerated() {
+            if j > 0, !heading { bold.toggle() }
+            var rest = Substring(piece)
+            while let r = rest.range(of: file, options: .regularExpression) {
+                add(String(rest[..<r.lowerBound]), code: false); add(String(rest[r]), code: true); rest = rest[r.upperBound...]
+            }
+            add(String(rest), code: false)
+        }
+    }
+    return out
+}
+
+private func format(_ t: String) -> [Line] {
+    var all = t.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    // an answer with nothing marked still leads with its first sentence
+    if let first = all.first, !t.contains("**"), first.range(of: #"^([-*•#]|\d+[.)])\s"#, options: .regularExpression) == nil {
+        if let m = first.wholeMatch(of: #/(.{3,90}?[.!?:])(\s+\S.*)/#) { all[0] = "**\(m.1)**\(m.2)" }
+        else if all.count > 1 && first.count <= 90 { all[0] = "**\(first)**" }
+    }
+    return all.enumerated().map { i, l in
+        if let r = l.range(of: #"^#+\s+"#, options: .regularExpression) { return Line(id: i, text: inline(l[r.upperBound...].replacingOccurrences(of: "**", with: ""), heading: true)) }
+        if let r = l.range(of: #"^[-*•]\s+"#, options: .regularExpression) { return Line(id: i, mark: "•", text: inline(String(l[r.upperBound...]))) }
+        if let r = l.range(of: #"^\d+[.)]\s+"#, options: .regularExpression) { return Line(id: i, mark: l[..<r.upperBound].filter(\.isNumber) + ".", text: inline(String(l[r.upperBound...]))) }
+        return Line(id: i, text: inline(l))
+    }
+}
+
+// the Mac's dark liquid glass, with its small corner pointing down at the character
+struct Glass: ViewModifier {
+    var stop: Bool
+    func body(content: Content) -> some View {
+        let shape = UnevenRoundedRectangle(topLeadingRadius: 22, bottomLeadingRadius: 6, bottomTrailingRadius: 22, topTrailingRadius: 22, style: .continuous)
+        let tint = stop ? Color(red: 0.22, green: 0.04, blue: 0.03) : Color(white: 0.11)
+        if #available(watchOS 26, *) { content.background(tint, in: shape).glassEffect(.regular.tint(tint.opacity(0.85)), in: shape) }
+        else { content.background(tint, in: shape) }
+    }
+}
+
+struct Thought: View {
+    var text: String
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1 / 20)) { line in
+            Text(text).font(mono).foregroundStyle(soft).lineLimit(4)
+                .opacity(0.86 - 0.14 * cos(line.date.timeIntervalSinceReferenceDate * tau / 2.2))
+        }
+        .id(text).transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 3)), removal: .identity))
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+struct Bubble: View {
+    @ObservedObject var comet: Comet
+    var body: some View {
+        let s = comet.scene, mood = comet.mood
+        let waiting = !comet.pending.isEmpty, busy = s.busy || waiting, listening = mood == .listen && !busy
+        VStack(alignment: .leading, spacing: 6) {
+            if busy || comet.answered {
+                HStack(spacing: 6) {
+                    Text("Comet").font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(mood == .stop ? color(hex(0xFFD2CC)) : .white.opacity(0.68))
+                    if s.busy && !waiting && s.t0 > 0 {
+                        TimelineView(.periodic(from: .now, by: 1)) { line in
+                            let sec = Int(line.date.timeIntervalSince1970 - s.t0 / 1000)
+                            Text(sec < 3 ? "" : sec < 60 ? "· \(sec)s" : "· \(sec / 60)m \(sec % 60)s")
+                                .font(.system(size: 11, weight: .semibold, design: .rounded)).monospacedDigit().foregroundStyle(.white.opacity(0.55))
+                        }
+                    }
+                    Spacer(minLength: 0)
+                    if busy {
+                        Button { comet.stop() } label: {
+                            Text("Stop").font(.system(size: 11, weight: .bold, design: .rounded)).foregroundStyle(color(hex(0xFFA8A1)))
+                                .padding(.horizontal, 11).frame(height: 24).background(color(hex(0xFF6B5E), 0.18), in: Capsule())
+                        }.buttonStyle(.plain)
+                    } else {
+                        Button { comet.dismiss() } label: {
+                            Image(systemName: "xmark").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.75)).frame(width: 28, height: 24)
+                        }.buttonStyle(.plain)
+                    }
+                }
+            }
+            if listening { Strands() }
+            if busy {
+                Thought(text: comet.queued ? "Got it, that's next." : waiting ? comet.pending : !s.now.isEmpty ? s.now : s.steps.last ?? "Thinking…")
+            } else {
+                if comet.answered {
+                    ForEach(format(s.answer)) { l in
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            if !l.mark.isEmpty { Text(l.mark).font(mono).foregroundStyle(.white.opacity(0.6)) }
+                            Text(l.text).frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                }
+                if comet.offline { Text("Can't reach your Mac.").font(mono).foregroundStyle(color(hex(0xFFA8A1))) }
+                if !listening {
+                    // the Mac's typing line; a tap opens dictation
+                    TextFieldLink(prompt: Text("Ask Comet")) {
+                        Text("Ask Comet").font(mono).foregroundStyle(.white.opacity(0.6)).frame(maxWidth: .infinity, minHeight: 24, alignment: .leading).contentShape(Rectangle())
+                    } onSubmit: { comet.ask($0) }
+                        .buttonStyle(.plain)
+                        .padding(.top, comet.answered ? 6 : 0)
+                }
+            }
+        }
+        .padding(.horizontal, 14).padding(.vertical, 10)
+        .modifier(Glass(stop: mood == .stop))
+        .animation(.spring(response: 0.22, dampingFraction: 0.7), value: s)
+        .animation(.spring(response: 0.22, dampingFraction: 0.7), value: comet.pending)
     }
 }
 
@@ -247,41 +430,41 @@ struct Home: View {
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
-        let s = comet.scene, waiting = !comet.pending.isEmpty
-        let steps = Array(s.steps.suffix(2))
-        ScrollViewReader { scroll in
-            ScrollView {
-                VStack(spacing: 8) {
-                    Ghost(mood: comet.mood).id("top")
-                        .onTapGesture { if comet.speaking { comet.hush() } else if !s.answer.isEmpty { comet.say(s.answer) } }
-                    if !s.ear.isEmpty { Text("Listening…").font(.headline) }
-                    let q = waiting ? comet.pending : s.q
-                    if !q.isEmpty {
-                        Text(q).font(.footnote).lineLimit(s.busy || waiting ? 1 : 3).padding(8).frame(maxWidth: .infinity, alignment: .leading)
-                            .background(blue.opacity(0.35), in: RoundedRectangle(cornerRadius: 12))
-                    }
-                    if waiting {
-                        Text("Sending…").font(.footnote).foregroundStyle(.secondary)
-                    } else if s.busy {
-                        ForEach(Array(steps.enumerated()), id: \.offset) { i, step in
-                            Text(step).font(.footnote).lineLimit(2).foregroundStyle(i == steps.count - 1 ? .primary : .secondary)
-                                .frame(maxWidth: .infinity, alignment: .leading)
+        ZStack(alignment: .bottom) {
+            VStack(spacing: 0) {
+                GeometryReader { room in
+                    ScrollViewReader { scroll in
+                        ScrollView {
+                            Bubble(comet: comet).id("top").padding(.horizontal, 6)
+                                .padding(.bottom, 10)
+                                .frame(minHeight: room.size.height, alignment: .bottom)
                         }
-                        if !s.now.isEmpty { Text(s.now).font(.footnote).foregroundStyle(.secondary) }
-                    } else if !s.answer.isEmpty {
-                        Text(String(s.answer.prefix(comet.shown))).frame(maxWidth: .infinity, alignment: .leading)
+                        // more below fades out, as on the Mac
+                        .mask(VStack(spacing: 0) { Color.black; LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 14) })
+                        .onChange(of: comet.scene.answer) { scroll.scrollTo("top", anchor: .top) }
                     }
-                    if comet.offline { Text("Can't reach your Mac.").font(.footnote).foregroundStyle(.orange) }
-                    TextFieldLink(prompt: Text("Ask Comet")) { Label("Ask Comet", systemImage: "mic.fill") } onSubmit: { comet.ask($0) }
-                        .buttonStyle(.borderedProminent)
-                    if s.busy || waiting { Button("Stop", role: .destructive) { comet.stop() } }
-                    Button { comet.toggleVoice() } label: { Label(comet.voiceOn ? "Voice on" : "Voice off", systemImage: comet.voiceOn ? "speaker.wave.2.fill" : "speaker.slash.fill") }
-                        .font(.footnote)
                 }
-                .padding(.horizontal, 8)
+                Color.clear.frame(height: comet.resting ? 40 : comet.mood == .think ? 78 : 64)   // room for its thoughts
+                    .animation(.easeOut(duration: 0.2), value: comet.mood)
             }
-            .onChange(of: s.id) { withAnimation { scroll.scrollTo("top", anchor: .top) } }
+            // ducks and pops back up as on the Mac
+            Ghost(mood: comet.mood)
+                .offset(y: comet.resting ? 52 : 0)
+                .opacity(comet.offline ? 0.55 : 1)
+                .animation(.timingCurve(0.2, 1.25, 0.4, 1, duration: 0.28), value: comet.resting)
+                .allowsHitTesting(false)
+            HStack {
+                Color.clear.frame(width: 100, height: 66).contentShape(Rectangle())
+                    .onTapGesture { if comet.speaking { comet.hush() } else if comet.answered { comet.say(comet.scene.answer) } }
+                Spacer()
+                Button { comet.toggleVoice() } label: {
+                    Image(systemName: comet.voiceOn ? "speaker.wave.2.fill" : "speaker.slash.fill").font(.system(size: 13)).foregroundStyle(.white.opacity(0.6)).frame(width: 34, height: 34).background(.white.opacity(0.12), in: Circle())
+                }
+                .buttonStyle(.plain).padding(.trailing, 22).accessibilityLabel(comet.voiceOn ? "Voice on" : "Voice off")
+            }
+            .padding(.bottom, 4)
         }
+        .ignoresSafeArea(edges: .bottom)
         .onAppear { comet.wake(true) }
         .onChange(of: phase) { comet.wake(phase != .background) }
     }
