@@ -19,6 +19,7 @@ cat > "$APP/Info.plist" <<'PLIST'
   <key>CFBundleSupportedPlatforms</key><array><string>WatchSimulator</string></array>
   <key>MinimumOSVersion</key><string>11.0</string>
   <key>UIDeviceFamily</key><array><integer>4</integer></array>
+  <key>NSMicrophoneUsageDescription</key><string>So you can talk to Comet.</string>
   <key>UIAppFonts</key><array><string>Menlo.ttc</string></array>
   <key>WKApplication</key><true/>
   <key>WKWatchOnly</key><true/>

@@ -23,6 +23,9 @@ struct Moment: Equatable {
     @Published var speaking = false
     @Published var offline = false
     @Published var voiceOn = UserDefaults.standard.object(forKey: "voice") as? Bool ?? true
+    @Published var hearing = false       // the watch's mic is on
+    private var recorder: AVAudioRecorder?, ears: Task<Void, Never>?
+    private let clip = FileManager.default.temporaryDirectory.appendingPathComponent("ask.m4a")
     private let db = "https://island-remote-5e1662-default-rtdb.asia-southeast1.firebasedatabase.app"
     private var channel = "", key: SymmetricKey?, cid = "", askedAt = Date(), oldID = ""
     private var poll: Task<Void, Never>?, pretend: Task<Void, Never>?
@@ -32,6 +35,7 @@ struct Moment: Equatable {
     var paired: Bool { key != nil }
     var mood: Mood {
         if let p = UserDefaults.standard.string(forKey: "pose"), let m = Mood(rawValue: p) { return m }   // `-pose listen` at launch, to look at one
+        if hearing { return .listen }
         if speaking { return .say }
         if !pending.isEmpty { return .think }
         if let m = Mood(rawValue: scene.st) { return m }
@@ -80,7 +84,7 @@ struct Moment: Equatable {
         let ms = Date().timeIntervalSince1970 * 1000
         // the Mac went to sleep in the middle of something
         if let at = d["at"] as? Double, ms - at > 900_000 { s.busy = false; s.ear = ""; s.st = "rest" }
-        if !pending.isEmpty, (s.seen == cid && s.id != oldID) || Date().timeIntervalSince(askedAt) > 600 { pending = "" }
+        if !pending.isEmpty, (s.seen == cid && s.id != oldID) || (s.seen == cid && !s.busy && Date().timeIntervalSince(askedAt) > 45) || Date().timeIntervalSince(askedAt) > 600 { pending = "" }
         let was = scene
         guard s != was else { return }
         scene = s
@@ -120,6 +124,57 @@ struct Moment: Equatable {
         Task { if await !send(["do": "ask", "text": q]) { pending = ""; offline = true; WKInterfaceDevice.current().play(.failure) } }
     }
     var queued: Bool { !pending.isEmpty && scene.seen == cid && scene.busy }
+
+    // Hear it here, send the sound to the Mac, which writes it down (the same road as Phone Island).
+    func listen() {
+        guard !hearing else { return finishListening() }
+        hush()
+        Task {
+            guard await AVAudioApplication.requestRecordPermission() else { WKInterfaceDevice.current().play(.failure); return }
+            let session = AVAudioSession.sharedInstance()
+            try? session.setCategory(.playAndRecord, mode: .default)
+            try? session.setActive(true)
+            let how: [String: Any] = [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 16000, AVNumberOfChannelsKey: 1, AVEncoderBitRateKey: 24000]
+            guard let r = try? AVAudioRecorder(url: clip, settings: how) else { WKInterfaceDevice.current().play(.failure); return }
+            r.isMeteringEnabled = true
+            guard r.record() else { WKInterfaceDevice.current().play(.failure); return }
+            recorder = r; hearing = true; cid = UUID().uuidString
+            WKInterfaceDevice.current().play(.start)
+            if paired { Task { await send(["do": "listen"]) } }
+            // send by itself after a pause; give up if nothing is said
+            ears = Task {
+                var spoke = false, quiet = 0.0, total = 0.0, floor: Float = 0
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .milliseconds(150))
+                    if Task.isCancelled { return }
+                    total += 0.15
+                    r.updateMeters()
+                    let p = r.averagePower(forChannel: 0)
+                    floor = min(floor, max(p, -60))
+                    if p > max(floor + 12, -45) { spoke = true; quiet = 0 } else { quiet += 0.15 }
+                    if spoke && quiet > 1.8 || total > 60 { return finishListening() }
+                    if !spoke && total > 8 { return cancelListening() }
+                }
+            }
+        }
+    }
+    private func closeMic() {
+        ears?.cancel(); ears = nil; recorder?.stop(); recorder = nil; hearing = false
+        try? AVAudioSession.sharedInstance().setActive(false)
+    }
+    func cancelListening() {
+        guard hearing else { return }
+        closeMic(); WKInterfaceDevice.current().play(.stop)
+        if paired { Task { await send(["do": "cancel"]) } }
+    }
+    func finishListening() {
+        guard hearing else { return }
+        closeMic(); WKInterfaceDevice.current().play(.click)
+        oldID = scene.id; askedAt = Date(); pending = "Sending what you said…"
+        guard paired else { return demo("What you said") }
+        guard let audio = try? Data(contentsOf: clip) else { pending = ""; return }
+        Task { if await !send(["do": "voice", "audio": audio.base64EncodedString(), "ext": "m4a"]) { pending = ""; offline = true; WKInterfaceDevice.current().play(.failure) } }
+    }
 
     func stop() {
         hush(); pending = ""; pretend?.cancel()
@@ -370,7 +425,7 @@ struct Bubble: View {
     @ObservedObject var comet: Comet
     var body: some View {
         let s = comet.scene, mood = comet.mood
-        let waiting = !comet.pending.isEmpty, busy = s.busy || waiting, listening = mood == .listen && !busy
+        let waiting = !comet.pending.isEmpty, busy = s.busy || waiting, listening = mood == .listen && (!busy || comet.hearing)
         VStack(alignment: .leading, spacing: 6) {
             if busy || comet.answered {
                 HStack(spacing: 6) {
@@ -396,7 +451,9 @@ struct Bubble: View {
                 }
             }
             if listening { Strands() }
-            if busy {
+            if comet.hearing {
+                Text("I'm listening. Tap to send.").font(mono).foregroundStyle(.white.opacity(0.6)).frame(maxWidth: .infinity)
+            } else if busy {
                 Thought(text: comet.queued ? "Got it, that's next." : waiting ? comet.pending : !s.now.isEmpty ? s.now : s.steps.last ?? "Thinking…")
             } else {
                 if comet.answered {
@@ -453,20 +510,26 @@ struct Home: View {
                 .opacity(comet.offline ? 0.55 : 1)
                 .animation(.timingCurve(0.2, 1.25, 0.4, 1, duration: 0.28), value: comet.resting)
                 .allowsHitTesting(false)
-            HStack {
+            HStack(spacing: 8) {
+                // tap Comet to talk, hold to hear the answer again
                 Color.clear.frame(width: 100, height: 66).contentShape(Rectangle())
-                    .onTapGesture { if comet.speaking { comet.hush() } else if comet.answered { comet.say(comet.scene.answer) } }
+                    .onTapGesture { comet.listen() }
+                    .onLongPressGesture { if comet.answered { comet.say(comet.scene.answer) } }
                 Spacer()
+                Button { comet.listen() } label: {
+                    Image(systemName: comet.hearing ? "arrow.up" : "mic.fill").font(.system(size: 16, weight: .semibold)).foregroundStyle(.black).frame(width: 40, height: 40).background(.white, in: Circle())
+                }
+                .buttonStyle(.plain).accessibilityLabel(comet.hearing ? "Send" : "Talk")
                 Button { comet.toggleVoice() } label: {
                     Image(systemName: comet.voiceOn ? "speaker.wave.2.fill" : "speaker.slash.fill").font(.system(size: 13)).foregroundStyle(.white.opacity(0.6)).frame(width: 34, height: 34).background(.white.opacity(0.12), in: Circle())
                 }
-                .buttonStyle(.plain).padding(.trailing, 22).accessibilityLabel(comet.voiceOn ? "Voice on" : "Voice off")
+                .buttonStyle(.plain).padding(.trailing, 14).accessibilityLabel(comet.voiceOn ? "Voice on" : "Voice off")
             }
             .padding(.bottom, 4)
         }
         .ignoresSafeArea(edges: .bottom)
         .onAppear { comet.wake(true) }
-        .onChange(of: phase) { comet.wake(phase != .background) }
+        .onChange(of: phase) { if phase == .background { comet.cancelListening() }; comet.wake(phase != .background) }
     }
 }
 
