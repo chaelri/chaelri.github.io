@@ -129,7 +129,10 @@ final class Brain {
         let name = tool.components(separatedBy: "__").last?.lowercased() ?? tool.lowercased()
         switch name {
         case "read_file", "view_file", "read":
-            let b = base(str(["Path", "AbsolutePath", "file_path", "TargetFile"]))
+            let p = str(["Path", "AbsolutePath", "file_path", "TargetFile"])
+            if p.contains("/Comet/pastes/") { return "Looking at your image…" }
+            if p.contains("comet-look") { return "Looking at your screen…" }
+            let b = base(p)
             return b.isEmpty ? "Reading a file…" : "Reading \(clip(b, 32))…"
         case "edit_file", "replace_file_content", "multi_replace_file_content", "edit", "write_file", "write_to_file", "write":
             let b = base(str(["Path", "AbsolutePath", "TargetFile", "file_path"]))
