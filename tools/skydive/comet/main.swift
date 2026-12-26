@@ -79,7 +79,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     let gemini = Brain(claude: false), claude = Brain(claude: true)
     var useClaude = true, usedAt = Date()
     var brain: Brain { useClaude ? claude : gemini }
-    var state = "rest", rects: [CGRect] = [], typing = false, byHover = false, keep = false, doing = "", recent: [(who: Bool, q: String, a: String)] = [], quietSince = Date(), folded = false, bare = false, staying = false, draft = "", draftUntil = Date.distantPast, expectUntil = Date.distantPast, robot = false
+    var state = "rest", rects: [CGRect] = [], typing = false, byHover = false, keep = false, doing = "", recent: [(who: Bool, q: String, a: String)] = [], quietSince = Date(), folded = false, bare = false, staying = false, draft = "", draftUntil = Date.distantPast, expectUntil = Date.distantPast, robot = false, clickedDone = false   // he clicked me to end a voice request: no "go" needed
     var click: DispatchWorkItem?, restarting = false, restartNote: String?, busySince: Date?, lastMeta = ""
     var hideAt: Date? { didSet { hideSpan = max(0.1, hideAt?.timeIntervalSinceNow ?? 0.1) } }
     let hillX: CGFloat = 220
@@ -109,13 +109,20 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         // Skydive marks its own mouse, so its clicks pass straight through Comet
         NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged]) { [weak self] e in self?.robot = e.cgEvent?.getIntegerValueField(.eventSourceUserData) == 0x5D1BE }
         NSEvent.addLocalMonitorForEvents(matching: [.rightMouseDown, .leftMouseDown]) { [weak self] e in self?.press(e) ?? e }
+        // Esc anywhere on the Mac stops me: thinking, working, speaking or listening. Skydive's own Esc is marked and ignored.
+        let esc: (NSEvent) -> Void = { [weak self] e in
+            guard e.keyCode == 53, e.cgEvent?.getIntegerValueField(.eventSourceUserData) != 0x5D1BE, let self, self.busy || self.isSpeaking || self.state == "listen" else { return }
+            self.stop()
+        }
+        NSEvent.addGlobalMonitorForEvents(matching: .keyDown, handler: esc)
+        NSEvent.addLocalMonitorForEvents(matching: .keyDown) { e in esc(e); return e }
         ear.onWake = { [weak self] in DispatchQueue.main.async { self?.woke() } }
         ear.onPartial = { [weak self] _ in DispatchQueue.main.async { if let self, self.staying, self.state == "stay", !self.typing { self.show("listen"); self.wave("listen") } } }
         ear.trace = { s in DispatchQueue.main.async { note("called: \(s)") } }
         // the live guesses only tell the ear when he is done; Charlie does not want to see them
         ear.onFinal = { [weak self] c, t in DispatchQueue.main.async { self?.heard(c, t) } }
         ear.onSent = { [weak self] in DispatchQueue.main.async { guard let self, self.state == "listen" else { return }; self.show("think"); self.wave("think") } }
-        ear.onNothing = { [weak self] in DispatchQueue.main.async { guard let self else { return }; if !self.draft.isEmpty { let left = self.draftUntil.timeIntervalSinceNow; if left > 1 { self.show("listen"); self.caption("", self.draft + "  (say go)"); return self.ear.open(left) }; self.draft = ""; return self.toast("I didn't hear go, so I did nothing.", phone: false) }; if self.staying, !self.busy { return self.rest() }; guard self.state == "listen" || self.state == "think" else { return }; self.busy ? self.show("think") : self.rest() } }
+        ear.onNothing = { [weak self] in DispatchQueue.main.async { guard let self else { return }; if self.clickedDone { self.clickedDone = false; let all = self.draft; self.draft = ""; return all.isEmpty ? self.rest() : self.act(.direct(all), all) }; if !self.draft.isEmpty { let left = self.draftUntil.timeIntervalSinceNow; if left > 1 { self.show("listen"); self.caption("", self.draft + "  (say go, or click me)"); return self.ear.open(left) }; self.draft = ""; return self.toast("I didn't hear go, so I did nothing.", phone: false) }; if self.staying, !self.busy { return self.rest() }; guard self.state == "listen" || self.state == "think" else { return }; self.busy ? self.show("think") : self.rest() } }
         ear.onAlive = { [weak self] v in DispatchQueue.main.async { note("mic level \(String(format: "%.4f", v))"); if v < 0.00001 { self?.toast("The microphone is on but silent. Check it in System Settings, Sound.", "stop", secs: 10, phone: false) } } }
         ear.onLevel = { [weak self] v in DispatchQueue.main.async { guard let self, self.phoneSince == nil else { return }; self.js("mic(\(v))") } }
         let t = Timer(timeInterval: 0.05, repeats: true) { [weak self] _ in self?.beat() }
@@ -147,6 +154,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         case .mid(let all): words = Name.sentence(all)
         default: words = t
         }
+        let clicked = clickedDone; clickedDone = false
         if words.hasPrefix("Taglish:") { words = "" }   // the listener inventing its own hint out of noise
         if Date() > draftUntil { draft = "" }
         if route(words) == .stop { draft = "" }   // stop never joins a request that is waiting for "go"
@@ -156,7 +164,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         let go = words.range(of: #"\bgo\W*$"#, options: [.regularExpression, .caseInsensitive])
         let piece = String(words[..<(go?.lowerBound ?? words.endIndex)]).trimmingCharacters(in: .whitespacesAndNewlines)
         draft = [draft, piece].filter { !$0.isEmpty }.joined(separator: " ")
-        if go != nil {
+        if go != nil || clicked {
             let all = draft; draft = ""; draftUntil = .distantPast
             if all.isEmpty { return rest() }
             // only an overheard sentence still needs the agent to judge whether it was meant for Comet
@@ -165,7 +173,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         }
         if draft.isEmpty { return rest() }
         draftUntil = Date().addingTimeInterval(45); hideAt = nil
-        show("listen"); caption("", draft + "  (say go)"); ear.open(45)
+        show("listen"); caption("", draft + "  (say go, or click me)"); ear.open(45)
     }
     func act(_ c: Call, _ t: String) {
         let asked = Date() < expectUntil || !staying
@@ -218,7 +226,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             do { self.ear.check(); try self.mic.start(); note("listening on \(self.mic.engine.inputNode.inputFormat(forBus: 0).sampleRate) Hz") } catch { note("mic: \(error.localizedDescription)"); self.toast("The microphone did not start.", "stop", secs: 8) }
         } }
     }
-    func woke() { if isSpeaking { stopSpeaking() }; if let s = wakeSound { s.stop(); s.play() } else { NSSound(named: "Tink")?.play() }; js("mic(0)"); show("listen"); wave("listen") }
+    func woke() { clickedDone = false; if isSpeaking { stopSpeaking() }; if let s = wakeSound { s.stop(); s.play() } else { NSSound(named: "Tink")?.play() }; js("mic(0)"); show("listen"); wave("listen") }
     func setPaused(_ p: Bool) {
         draft = ""; paused = p; js("document.body.classList.toggle('off',\(p))")
         if p { staying = false; ear.cancel(); mic.stop(); toast("Not listening. Press Option-C or point at the top middle to type.") } else { listen(); toast("Listening again.") }
@@ -441,6 +449,8 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         guard e.window === panel, p.x > hillX + 26, p.x < hillX + 134, p.y > size.height - 104 else { return e }
         if e.type == .rightMouseDown { NSMenu.popUpContextMenu(menu(), with: e, for: web); return nil }
         click?.cancel(); click = nil
+        // clicked while I'm listening: that is "I'm done", so act on what he said
+        if state == "listen", !typing, phoneSince == nil { clickedDone = true; ear.done(); return nil }
         if e.clickCount >= 2 {
             // twice: voice.
             if keep || typing { keep = false; closeType() }

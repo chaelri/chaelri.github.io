@@ -100,6 +100,11 @@ final class Ear {
 
     // Listen for a request right now, no name needed.
     func open(_ seconds: Double) { q.async { self.command = true; self.called = false; self.deadline = self.clock + Int(seconds * 16000) } }
+    // Charlie clicked: he is done talking, take what was heard now.
+    func done() { q.async {
+        if self.command, self.inSeg, self.seg.count > self.sec / 2 { return self.finish(self.seg, clicked: true) }
+        self.command = false; self.reset(); self.onNothing()
+    } }
     func cancel() { q.async { self.command = false; self.reset() } }
     func setDeaf(_ d: Bool) { q.async { self.deaf = d; self.reset() } }
     private func reset() { inSeg = false; seg = []; pre = []; loud = 0; quiet = 0; checked = 0; trimmed = false; id += 1; busy = false; words = 0; grewAt = 0; peak = 0 }
@@ -173,7 +178,7 @@ final class Ear {
         }
         if ended { inSeg = false; seg = []; pre = []; loud = 0 }
     }
-    private func finish(_ s: [Float]) {
+    private func finish(_ s: [Float], clicked: Bool = false) {
         let strip = called
         command = false; reset(); onSent()
         Whisper.text(s, port: Whisper.best) { t in self.q.async {
@@ -183,6 +188,7 @@ final class Ear {
             // the small model heard the name but the big one wrote something else: let the agent judge it
             if !t.isEmpty, c != .bare { return self.onFinal(c == .none && strip ? .mid(t) : c, t) }
             // only the name so far: wait for the rest
+            if clicked { return self.onNothing() }
             guard strip || c == .bare else { return self.onNothing() }
             self.command = true; self.called = false; self.deadline = self.clock + 7 * self.sec
         } }
