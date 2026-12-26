@@ -122,7 +122,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         // the live guesses only tell the ear when he is done; Charlie does not want to see them
         ear.onFinal = { [weak self] c, t in DispatchQueue.main.async { self?.heard(c, t) } }
         ear.onSent = { [weak self] in DispatchQueue.main.async { guard let self, self.state == "listen" else { return }; self.show("think"); self.wave("think") } }
-        ear.onNothing = { [weak self] in DispatchQueue.main.async { guard let self else { return }; if self.clickedDone { self.clickedDone = false; let all = self.draft; self.draft = ""; return all.isEmpty ? self.rest() : self.act(.direct(all), all) }; if !self.draft.isEmpty { let left = self.draftUntil.timeIntervalSinceNow; if left > 1 { self.show("listen"); self.caption("", self.draft + "  (say go, or click me)"); return self.ear.open(left) }; self.draft = ""; return self.toast("I didn't hear go, so I did nothing.", phone: false) }; if self.staying, !self.busy { return self.rest() }; guard self.state == "listen" || self.state == "think" else { return }; self.busy ? self.show("think") : self.rest() } }
+        ear.onNothing = { [weak self] in DispatchQueue.main.async { guard let self else { return }; if self.clickedDone { self.clickedDone = false; let all = self.draft; self.draft = ""; return all.isEmpty ? self.rest() : self.act(.direct(all), all) }; if !self.draft.isEmpty { let left = self.draftUntil.timeIntervalSinceNow; if left > 1 { self.show("listen"); self.self.wave("listen"); return self.ear.open(left) }; self.draft = ""; return self.toast("I didn't hear go, so I did nothing.", phone: false) }; if self.staying, !self.busy { return self.rest() }; guard self.state == "listen" || self.state == "think" else { return }; self.busy ? self.show("think") : self.rest() } }
         ear.onAlive = { [weak self] v in DispatchQueue.main.async { note("mic level \(String(format: "%.4f", v))"); if v < 0.00001 { self?.toast("The microphone is on but silent. Check it in System Settings, Sound.", "stop", secs: 10, phone: false) } } }
         ear.onLevel = { [weak self] v in DispatchQueue.main.async { guard let self, self.phoneSince == nil else { return }; self.js("mic(\(v))") } }
         let t = Timer(timeInterval: 0.05, repeats: true) { [weak self] _ in self?.beat() }
@@ -173,7 +173,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         }
         if draft.isEmpty { return rest() }
         draftUntil = Date().addingTimeInterval(45); hideAt = nil
-        show("listen"); caption("", draft + "  (say go, or click me)"); ear.open(45)
+        show("listen"); wave("listen"); ear.open(45)
     }
     func act(_ c: Call, _ t: String) {
         let asked = Date() < expectUntil || !staying
