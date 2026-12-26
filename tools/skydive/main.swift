@@ -535,6 +535,15 @@ func run(_ raw: [String]) throws {
         press(["click": .left, "rightclick": .right, "dblclick": .double][c] ?? .none, p)
         print("\(c) \(show(h))")
     case "clickxy": try clickAt(CGPoint(x: try num(1), y: try num(2)), .left); print("clicked \(a[1]),\(a[2])")
+    case "dragxy":
+        // for things with no words, like a slider or a sticker on the mirrored phone
+        let from = CGPoint(x: try num(1), y: try num(2)), to = CGPoint(x: try num(3), y: try num(4))
+        try front(); repeat { glide(from) } while try giveWay()
+        try guardPoint(from, expect: nil); try guardPoint(to, expect: nil)
+        mouse(.leftMouseDown, from); usleep(350000)
+        for i in 1...30 { let f = CGFloat(i) / 30; mouse(.leftMouseDragged, CGPoint(x: from.x + (to.x - from.x) * f, y: from.y + (to.y - from.y) * f)); usleep(16000) }
+        usleep(150000); mouse(.leftMouseUp, to); usleep(100000)
+        print("dragged to \(Int(to.x)),\(Int(to.y))")
     case "drag":
         // drag "thing" "place", or drag "thing" by DX DY
         let (_, from) = try reach(try arg(1), role: role, nth: nth, wait: wait)
@@ -653,7 +662,7 @@ do {
     guard AXIsProcessTrusted() else { throw Fail(msg: "no Accessibility permission for this terminal") }
     let args = Array(CommandLine.arguments.dropFirst()), v = verb(args)
     switch v {
-    case "": print("commands: open read find ocr assert url wait waittext gone click clicktext dblclick rightclick hover clickxy drag fill type key menu phone scroll tabs tab windows pickfile front use shot sleep done run | save do recipes forget   (see README.md)"); exit(0)
+    case "": print("commands: open read find ocr assert url wait waittext gone click clicktext dblclick rightclick hover clickxy drag dragxy fill type key menu phone scroll tabs tab windows pickfile front use shot sleep done run | save do recipes forget   (see README.md)"); exit(0)
     case "done": fx("done"); clearStatus(); endLog(); exit(0)
     case "recipes": listRecipes(); exit(0)
     case "save": try saveRecipe(Array(args.dropFirst())); exit(0)
