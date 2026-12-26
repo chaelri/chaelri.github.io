@@ -10,7 +10,13 @@ body.rest #c{transform:translate(-8px,92px);transition:transform .26s cubic-bezi
 .who{font:700 12px/1 ui-rounded,system-ui;color:rgba(255,255,255,.68)}.stop .who{color:#FFD2CC}
 .meta{font:600 11px/1 ui-rounded,system-ui;color:rgba(255,255,255,.55);font-variant-numeric:tabular-nums}
 .who:empty,.meta:empty,.txt:empty{display:none}
-.txt{max-height:280px;overflow-y:auto;overflow-wrap:anywhere;white-space:pre-wrap;color:rgba(255,255,255,.88);-webkit-user-select:text;padding-right:6px}.txt b{font-weight:700;color:#fff}.txt::-webkit-scrollbar{width:3px}.txt::-webkit-scrollbar-thumb{background:rgba(255,255,255,.22);border-radius:3px}.txt::-webkit-scrollbar-track{background:transparent}
+.txt{max-height:280px;overflow-y:auto;overflow-wrap:anywhere;white-space:pre-wrap;color:rgba(255,255,255,.88);-webkit-user-select:text;padding-right:6px}.txt b{font-weight:700;color:#fff}.txt code{font:inherit;color:#FDD663}
+.txt.fmt{white-space:normal;text-wrap:pretty}.fmt>*+*{margin-top:10px}.fmt .h{font-weight:700;color:#fff;margin-top:18px}.fmt .h+*{margin-top:6px}.fmt>.h:first-child{margin-top:0}
+.fmt .li{position:relative;padding-left:20px}.fmt .li+.li{margin-top:6px}.fmt .li i{position:absolute;left:0;font-style:normal;color:rgba(255,255,255,.6)}.fmt .n{padding-left:28px}
+.txt.more{-webkit-mask-image:linear-gradient(#000 calc(100% - 36px),transparent)}
+#x{display:none;margin:0 -8px 0 auto;position:relative;width:28px;height:28px;padding:0;background:none;color:rgba(255,255,255,.75)}#x:hover{background:rgba(255,255,255,.14);color:#fff}
+.can-x:not(.busy) #x{display:block}.can-x:not(.busy) .top{display:flex}#x svg{position:absolute;inset:0;width:28px;height:28px}#ring{transform:rotate(-90deg);transform-origin:50% 50%;transition:stroke-dashoffset .12s linear}
+.txt::-webkit-scrollbar{width:3px}.txt::-webkit-scrollbar-thumb{background:rgba(255,255,255,.22);border-radius:3px}.txt::-webkit-scrollbar-track{background:transparent}
 .has-who .txt:not(:empty),.busy .txt:not(:empty){margin-top:6px}
 .thinking .txt{color:rgba(255,255,255,.88);animation:pulse 2.2s ease-in-out infinite}
 .thinking .txt.swap{animation:swap .2s ease-out,pulse 2.2s ease-in-out .2s infinite}
@@ -28,7 +34,7 @@ button{border:0;border-radius:999px;font:700 13px/1 ui-rounded,system-ui;height:
 .busy #stop{display:inline-flex;align-items:center}
 </style>
 <body class="rest"><canvas id="c" width="320" height="320"></canvas>
-<div class="b" id="b"><div class="top"><div class="who" id="who"></div><div class="meta" id="meta"></div><button id="stop">Stop</button></div><canvas id="w" width="340" height="96"></canvas><div class="txt" id="txt"></div>
+<div class="b" id="b"><div class="top"><div class="who" id="who"></div><div class="meta" id="meta"></div><button id="stop">Stop</button><button id="x" aria-label="Close"><svg viewBox="0 0 28 28" fill="none" stroke-linecap="round"><circle id="ring" cx="14" cy="14" r="11.5" stroke="#FBBC04" stroke-width="2" stroke-dasharray="72.3" stroke-dashoffset="72.3"/><path d="M10.5 10.5l7 7m0-7l-7 7" stroke="currentColor" stroke-width="1.8"/></svg></button></div><canvas id="w" width="340" height="96"></canvas><div class="txt" id="txt"></div>
 <div class="imgs" id="imgs"></div><div class="row"><textarea id="t" rows="1" placeholder="Ask Comet" spellcheck="false"></textarea></div></div>
 <script>
 const post=o=>window.webkit?.messageHandlers.comet.postMessage(o),$=i=>document.getElementById(i),B=$('b'),T=$('t'),TAU=Math.PI*2;
@@ -75,9 +81,17 @@ const rects=()=>{const r=[];if(B.classList.contains('on')){const q=B.getBounding
 new MutationObserver(rects).observe(B,{attributes:true,attributeFilter:['class']});
 new ResizeObserver(rects).observe(B);
 const state=(st,busy)=>{s.st=st;document.body.classList.toggle('rest',st=='rest');B.classList.toggle('busy',!!busy);B.classList.toggle('stop',st=='stop')};
-const fmt=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
-const cap=(who,text)=>{who=who&&'Comet';$('who').textContent=who;B.classList.toggle('has-who',!!who);B.classList.remove('thinking','wave');$('meta').textContent='';$('txt').innerHTML=fmt(text);wv='';peek=false;$('txt').scrollTop=0;show()};
-const thought=(who,text)=>{who=who&&'Comet';const prev=$('txt').textContent;$('who').textContent=who;B.classList.toggle('has-who',!!who);B.classList.remove('wave');B.classList.add('thinking');wv='';peek=false;if(text!==prev){$('txt').textContent=text;$('txt').classList.remove('swap');void $('txt').offsetWidth;$('txt').classList.add('swap')}show()};
+const esc=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+// bold, `code` and file names stand out on their own
+const inline=t=>t.split(/(`[^`]+`)/).map(p=>/^`[^`]+`$/.test(p)?`<code>${esc(p.slice(1,-1))}</code>`:esc(p).replace(/(^|[\s("“])(~\/[\w.\/-]*\w\/?|[\w.-]+(?:\/[\w.-]+)*\.(?:html|js|mjs|ts|css|swift|md|json|py|sh|txt|png|jpg|pdf|csv))(?![\w])/g,'$1<code>$2</code>')).join('').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
+const fmt=(t,answer)=>{const L=t.split('\n').map(l=>l.trim()).filter(Boolean);
+  // an answer with nothing marked still leads with its first sentence
+  if(answer&&L.length&&!/\*\*/.test(t)&&!/^([-*•#]|\d+[.)])\s/.test(L[0])){const m=L[0].match(/^(.{3,90}?[.!?:])(\s+\S.*)$/);if(m)L[0]=`**${m[1]}**${m[2]}`;else if(L.length>1&&L[0].length<=90)L[0]=`**${L[0]}**`}
+  return L.map(l=>{let m;if(m=l.match(/^#+\s+(.*)/)||l.match(/^\*\*([^*]+)\*\*:?$/))return`<div class="${L[0]===l?'p':'h'}"><b>${inline(m[1].replace(/\*\*/g,''))}</b></div>`;if(m=l.match(/^[-*•]\s+(.*)/))return`<div class="li"><i>•</i>${inline(m[1])}</div>`;if(m=l.match(/^(\d+)[.)]\s+(.*)/))return`<div class="li n"><i>${m[1]}.</i>${inline(m[2])}</div>`;return`<div class="p">${inline(l)}</div>`}).join('')};
+const more=()=>{const e=$('txt');e.classList.toggle('more',e.scrollHeight-e.clientHeight-e.scrollTop>4)};
+const left=f=>{$('ring').style.strokeDashoffset=f<0?72.3:72.3*(1-f)};
+const cap=(who,text)=>{who=who&&'Comet';$('who').textContent=who;B.classList.toggle('has-who',!!who);B.classList.remove('thinking','wave');$('meta').textContent='';$('txt').innerHTML=fmt(text,!!who);$('txt').classList.add('fmt');B.classList.toggle('can-x',!!who&&!!text);setTimeout(more,0);wv='';peek=false;$('txt').scrollTop=0;show()};
+const thought=(who,text)=>{who=who&&'Comet';const prev=$('txt').textContent;$('who').textContent=who;B.classList.toggle('has-who',!!who);B.classList.remove('wave','can-x');$('txt').classList.remove('fmt','more');B.classList.add('thinking');wv='';peek=false;if(text!==prev){$('txt').textContent=text;$('txt').classList.remove('swap');void $('txt').offsetWidth;$('txt').classList.add('swap')}show()};
 const meta=t=>{$('meta').textContent=t;rects()};
 const wave=(m,who)=>{cap(who,'');wv=m;B.classList.add('wave');show()};
 // overheard checks stay tucked away unless hovered
@@ -89,6 +103,6 @@ const look=(x,y)=>{s.tx=x;s.ty=y},mic=v=>s.mic=v,brain=()=>{};
 T.oninput=()=>{T.style.height='24px';T.style.height=Math.min(120,T.scrollHeight)+'px'};
 T.onpaste=e=>{const items=[...(e.clipboardData?.items||[])].filter(it=>it.type.startsWith('image/'));if(!items.length)return;e.preventDefault();items.forEach(it=>{const f=it.getAsFile();if(!f)return;const r=new FileReader();r.onload=()=>{if(typeof r.result==='string'){imgs.push(r.result);drawImgs()}};r.readAsDataURL(f)})};
 T.onkeydown=e=>{if(e.key=='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();const v=T.value.trim();if(v||imgs.length){T.value='';T.oninput();const im=imgs.slice();imgs=[];drawImgs();post({t:'send',text:v,images:im})}}else if(e.key=='Escape'){e.preventDefault();post({t:'close'})}};
-$('stop').onclick=()=>post({t:'stop'});
+$('stop').onclick=()=>post({t:'stop'});$('x').onclick=()=>post({t:'dismiss'});$('txt').onscroll=more;
 post({t:'ready'});
 </script>

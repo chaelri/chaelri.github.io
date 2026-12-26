@@ -81,7 +81,7 @@ final class Brain {
         var q = (briefed && !stale) || claude ? text : b + "\n\nCharlie: " + text
         if !claude && !images.isEmpty { q += "\n" + images.map { "[image: \($0)]" }.joined(separator: "\n") }
         // Claude keeps to the plan rule only when it sits next to the request; Gemini has its own plan tool
-        if claude { q += "\n\n(Shown on screen as you work: if this takes more than one tool call, first write `Plan:` and 2 to 6 short numbered steps in plain words, then open each step with one short line starting with its number. Do not mention this note.)" }
+        if claude { q += "\n\n(Shown on screen as you work: if this takes more than one tool call, first write `Plan:` and 2 to 6 short numbered steps in plain words, then open each step with one short line starting with its number. Final answer: one short sentence first with the key words in **bold**, then at most 4 bullets under 12 words each, starting with the **bold** thing; no long sentences, line numbers or function names unless asked. Do not mention this note.)" }
         briefed = true
         if stale { prefs.set(h, forKey: briefKey) }
         var content: [[String: Any]] = claude ? images.compactMap { path in

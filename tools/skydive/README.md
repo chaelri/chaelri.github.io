@@ -115,6 +115,7 @@ The little agy hill in the lower left corner. Starts at login: launchd `com.char
 - **What it knows** (`brief.md`, read fresh, no rebuild): goals and limits, not a list of abilities. Do not add per-app instructions there; fix the tool instead. It keeps its own tricks in `~/Library/Application Support/Comet/notes.md`.
 - **Giving up:** an answer like "I can't" is sent back once, then once more to a stronger Gemini (`gaveUp`), before Charlie sees it.
 - **Chats** survive a restart; "Comet, new chat" or six quiet hours starts over. Requests made while busy wait in line. No time limit on jobs.
+- **Answers:** a short bold lead, then bullets; `ui.html` (`fmt`) draws bold, bullets, headings and file names. They stay for the time it takes to read them once (`readTime`, 3 to 20 s). The yellow ring around the x runs down with the time left; pointing at the answer holds it, x closes it at once. `comet send answer="..."` shows one without asking.
 - **Its own commands** (`route` in `main.swift`): stop, captions only, read it out loud, stop listening. Right-click the hill for settings and voices.
 - **Test:** `comet hear a.wav b.wav` plays files into the ear without a mic, `comet route "words"` shows what a sentence does, `comet name "words"` how the name in it is understood, `comet send ask="..."` talks to the running one. Log (never what was overheard): `~/Library/Logs/Comet.log`.
 - Whisper hint: never put full commands such as "Comet, use Claude now" in it, or it invents them out of noise.

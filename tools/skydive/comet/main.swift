@@ -79,7 +79,9 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     var brain: Brain { useClaude ? claude : gemini }
     var state = "rest", rects: [CGRect] = [], typing = false, byHover = false, keep = false, waiting: [(q: String, why: Why, images: [String])] = [], recent: [(who: Bool, q: String, a: String)] = [], quietSince = Date(), folded = false, bare = false, staying = false, draft = "", draftUntil = Date.distantPast, expectUntil = Date.distantPast, robot = false
     var click: DispatchWorkItem?, restarting = false, restartNote: String?, busySince: Date?, lastMeta = ""
-    var hideAt: Date?, inCorner: Date?, awayAt: Date?, seenStop = Date(), lastStep = "", tick: Timer?, key: EventHotKeyRef?, ready = false, looked = NSPoint.zero
+    var hideAt: Date? { didSet { hideSpan = max(0.1, hideAt?.timeIntervalSinceNow ?? 0.1) } }
+    var hideSpan = 0.1, lastBeat = Date(), lastLeft = -1.0
+    var inCorner: Date?, awayAt: Date?, seenStop = Date(), lastStep = "", tick: Timer?, key: EventHotKeyRef?, ready = false, looked = NSPoint.zero
     var busy: Bool { gemini.busy || claude.busy }
     var paused: Bool { get { prefs.bool(forKey: "paused") } set { prefs.set(newValue, forKey: "paused") } }
     var aloud: Bool { get { prefs.bool(forKey: "aloud") } set { prefs.set(newValue, forKey: "aloud") } }
@@ -274,7 +276,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
                 if why != .asked, err == nil, ["-", "–", "—", ""].contains(self.plain(a ?? "").trimmingCharacters(in: CharacterSet(charactersIn: " ."))) { note("not for Comet"); return self.waiting.isEmpty ? self.rest() : self.next() }
                 note("\(b.name) \(err == nil ? "answered" : "failed: \(err!)") in \(String(format: "%.1f", Date().timeIntervalSince(at)))s")
                 if let err { self.show("stop"); self.caption(b.name, err.count > 160 ? "\(b.name) had a problem. Try again." : err); self.hideAt = Date().addingTimeInterval(6) }
-                else { self.finish(self.plain(a ?? "Done."), who: b.name) }
+                else { self.finish((a ?? "Done.").trimmingCharacters(in: .whitespacesAndNewlines), who: b.name) }
                 self.recent = (self.recent + [(b.claude, q, a ?? "(did not finish)")]).suffix(12)
                 logChat(images.isEmpty ? q : "[image] " + q, a ?? err ?? "(did not finish)", b.name)
                 if !self.waiting.isEmpty { DispatchQueue.main.asyncAfter(deadline: .now() + (err == nil ? 2.5 : 1)) { self.next() } }
@@ -296,18 +298,22 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         }
     }
     func next() { guard !busy, !waiting.isEmpty else { return }; let w = waiting.removeFirst(); take(w.q, w.why, images: w.images) }
-    func plain(_ s: String) -> String { s.replacingOccurrences(of: #"[`#]+"#, with: "", options: .regularExpression).trimmingCharacters(in: .whitespacesAndNewlines) }
+    func plain(_ s: String) -> String { s.replacingOccurrences(of: #"[`#]+|\*\*"#, with: "", options: .regularExpression).trimmingCharacters(in: .whitespacesAndNewlines) }
+    // Long enough to read once. What does not fit the box is scrolled, and pointing at it stops the clock.
+    func readTime(_ t: String) -> Double { min(20, max(3, 1.5 + Double(t.split(whereSeparator: { $0.isWhitespace }).count) * 0.27)) }
+    func dismiss() { stopSpeaking(); if !staying { ear.cancel() }; expectUntil = .distantPast; rest() }
     func finish(_ t: String, who: String = "") {
         show("say"); caption(who, t)
-        hideAt = Date().addingTimeInterval(max(4, Double(t.split(separator: " ").count) * 0.38 + 2))
-        expectUntil = t.hasSuffix("?") ? Date().addingTimeInterval(20) : .distantPast
-        if aloud { speak(t) } else { asked(t) }
+        hideAt = Date().addingTimeInterval(readTime(t))
+        let words = plain(t)
+        expectUntil = words.hasSuffix("?") ? Date().addingTimeInterval(20) : .distantPast
+        if aloud { speak(words) } else { asked(words) }
         // the mouth stops after a moment when it is captions only
         if !aloud { DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { if self.state == "say" { self.show(self.staying ? "stay" : "idle") } } }
         if keep { openType(hover: false) }
     }
     // It asked something: hear the answer without the name.
-    func asked(_ t: String) { if staying { hold() } else if t.hasSuffix("?"), !paused, !typing { ear.open(10); hideAt = Date().addingTimeInterval(11) } }
+    func asked(_ t: String) { if staying { hold() } else if t.hasSuffix("?"), !paused, !typing { ear.open(10); hideAt = max(hideAt ?? .distantPast, Date().addingTimeInterval(11)) } }
     private func interrupt() {
         busySince = nil; lastMeta = ""; restarting = false; js("meta('')")
         stage.close(); stopSpeaking(); waiting = []; gemini.stop(); claude.stop(); ear.cancel()
@@ -389,6 +395,11 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
                 if awayAt == nil { awayAt = now } else if now.timeIntervalSince(awayAt!) > 0.7 { awayAt = now.addingTimeInterval(60); web.evaluateJavaScript("T.value.length") { v, _ in if (v as? Int ?? 0) == 0 { self.closeType() } else { self.byHover = false } } }
             } else { awayAt = nil }
         }
+        // the ring around the x runs down with the time left; pointing at the answer holds it, and there is always a moment after
+        if let h = hideAt, over { let span = hideSpan; hideAt = max(h.addingTimeInterval(now.timeIntervalSince(lastBeat)), now.addingTimeInterval(2)); hideSpan = max(span, 2) }
+        lastBeat = now
+        let left = hideAt.map { max(0, min(1, ($0.timeIntervalSince(now) * 100 / hideSpan).rounded() / 100)) } ?? -1
+        if left != lastLeft { lastLeft = left; js("left(\(left))") }
         if let h = hideAt, now > h, !over { rest() }
         // keep thoughts visible while busy; overheard checks stay tucked away unless hovered
         if busy, !typing, state == "think" || state == "work" {
@@ -438,7 +449,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             ready = true; js("document.body.classList.toggle('off',\(paused))")
             if let note = prefs.string(forKey: "restartedNote") {
                 prefs.removeObject(forKey: "restartedNote")
-                show("say"); caption("Comet", note); hideAt = Date().addingTimeInterval(30)
+                show("say"); caption("Comet", note); hideAt = Date().addingTimeInterval(max(8, readTime(note)))
                 if aloud { speak(note) }
             }
         case "rects": rects = (b["r"] as? [[Double]] ?? []).map { CGRect(x: $0[0], y: $0[1], width: $0[2], height: $0[3]) }
@@ -456,6 +467,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             take(text, images: paths)
         case "close": keep = false; closeType()
         case "stop": stop()
+        case "dismiss": dismiss()
         case "brain": useClaude.toggle(); usedAt = Date(); js("brain('\(brain.name)')"); brain.warm()
         default: break
         }
@@ -512,6 +524,8 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         }
         if d["wake"] != nil { woke() }
         if let v = d["level"] { js("mic(\(Double(v) ?? 0))") }   // to look at the wave without talking
+        if d["close"] != nil { js("$('x').click()") }
+        if let a = d["answer"] { finish(a, who: "Comet") }   // to look at an answer without asking anything
         if d["caption"] != nil { caption(d["who"] ?? "", d["caption"]!) }
         if let p = d["snap"] { web.takeSnapshot(with: nil) { i, _ in if let r = i?.tiffRepresentation, let b = NSBitmapImageRep(data: r) { try? b.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: p)) } } }
         if d["quit"] != nil { quit() }
