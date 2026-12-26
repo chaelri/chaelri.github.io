@@ -76,8 +76,8 @@ new MutationObserver(rects).observe(B,{attributes:true,attributeFilter:['class']
 new ResizeObserver(rects).observe(B);
 const state=(st,busy)=>{s.st=st;document.body.classList.toggle('rest',st=='rest');B.classList.toggle('busy',!!busy);B.classList.toggle('stop',st=='stop')};
 const fmt=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
-const cap=(who,text)=>{$('who').textContent=who;B.classList.toggle('has-who',!!who);B.classList.remove('thinking','wave');$('meta').textContent='';$('txt').innerHTML=fmt(text);wv='';peek=false;$('txt').scrollTop=0;show()};
-const thought=(who,text)=>{const prev=$('txt').textContent;$('who').textContent=who;B.classList.toggle('has-who',!!who);B.classList.remove('wave');B.classList.add('thinking');wv='';peek=false;if(text!==prev){$('txt').textContent=text;$('txt').classList.remove('swap');void $('txt').offsetWidth;$('txt').classList.add('swap')}show()};
+const cap=(who,text)=>{who=who&&'Comet';$('who').textContent=who;B.classList.toggle('has-who',!!who);B.classList.remove('thinking','wave');$('meta').textContent='';$('txt').innerHTML=fmt(text);wv='';peek=false;$('txt').scrollTop=0;show()};
+const thought=(who,text)=>{who=who&&'Comet';const prev=$('txt').textContent;$('who').textContent=who;B.classList.toggle('has-who',!!who);B.classList.remove('wave');B.classList.add('thinking');wv='';peek=false;if(text!==prev){$('txt').textContent=text;$('txt').classList.remove('swap');void $('txt').offsetWidth;$('txt').classList.add('swap')}show()};
 const meta=t=>{$('meta').textContent=t;rects()};
 const wave=(m,who)=>{cap(who,'');wv=m;B.classList.add('wave');show()};
 // overheard checks stay tucked away unless hovered
