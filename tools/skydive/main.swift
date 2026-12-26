@@ -613,6 +613,11 @@ func run(_ raw: [String]) throws {
     case "type": try type(try arg(1)); print("typed and read back")
     case "key": try key(try arg(1)); print("key \(a[1])")
     case "pickfile": try pickFile(try arg(1)); print("picked \(a[1])")
+    case "folder": try folder(try arg(1), pick: a.count > 2 ? a[2] : nil, enter: true); print("Finder shows \(a[1])")
+    case "look": try quickLook(try arg(1)); print("looked at \(a[1])")
+    case "page": try webPage(try arg(1), look: text); print("Chrome shows \(a[1])")
+    case "skim": try skim()
+    case "tidy": try tidy(keepPage: a.count > 1 && a[1] == "keep", back: a.count > 2 ? a[2] : nil); print("closed what was opened")
     case "front": try front(); print("\(appName) is in front")
     case "shot": try shot(try arg(1), grid: grid)
     default: throw Fail(msg: "unknown command: \(c)")
@@ -662,7 +667,7 @@ do {
     guard AXIsProcessTrusted() else { throw Fail(msg: "no Accessibility permission for this terminal") }
     let args = Array(CommandLine.arguments.dropFirst()), v = verb(args)
     switch v {
-    case "": print("commands: open read find ocr assert url wait waittext gone click clicktext dblclick rightclick hover clickxy drag dragxy fill type key menu phone scroll tabs tab windows pickfile front use shot sleep done run | save do recipes forget   (see README.md)"); exit(0)
+    case "": print("commands: folder look page skim tidy open read find ocr assert url wait waittext gone click clicktext dblclick rightclick hover clickxy drag dragxy fill type key menu phone scroll tabs tab windows pickfile front use shot sleep done run | save do recipes forget   (see README.md)"); exit(0)
     case "done": fx("done"); clearStatus(); endLog(); exit(0)
     case "recipes": listRecipes(); exit(0)
     case "save": try saveRecipe(Array(args.dropFirst())); exit(0)

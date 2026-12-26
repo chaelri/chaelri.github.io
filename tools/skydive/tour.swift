@@ -1,0 +1,149 @@
+// Doing it the way a person would, in the real apps: a Finder window for a folder, a Chrome window for a page, and closing both again.
+// Only windows opened here are ever closed.
+import AppKit
+import ApplicationServices
+
+@_silgen_name("_AXUIElementGetWindow") func axWindowID(_ e: AXUIElement, _ id: UnsafeMutablePointer<CGWindowID>) -> AXError
+func winID(_ e: AXUIElement) -> Int { var i: CGWindowID = 0; return axWindowID(e, &i) == .success ? Int(i) : 0 }
+
+// Comet shows its work with this: if Charlie is busy it lets go quickly instead of waiting two minutes.
+let guiding = ProcessInfo.processInfo.environment["SKYDIVE_GUIDE"] != nil
+func charlieTyping() -> Bool { guiding && CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: .keyDown) < 1.2 && Date().timeIntervalSince1970 - keyedAt > 1.4 }
+var keyedAt = 0.0   // our own last key
+func politely() throws { guard poll(5, { charlieTyping() ? nil : true }) != nil else { throw Fail(msg: "Charlie is typing, so this was not shown") } }
+
+let tourFile = NSTemporaryDirectory() + "skydive-tour.json"
+var tour: [String: Any] {
+    get { (try? Data(contentsOf: URL(fileURLWithPath: tourFile))).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:] }
+    set { if let d = try? JSONSerialization.data(withJSONObject: newValue) { try? d.write(to: URL(fileURLWithPath: tourFile)) } }
+}
+func appWindows() -> [AXUIElement] { (try? targetApp()).map { els($0.1, "AXWindows") } ?? [] }
+func ours(_ k: String) -> AXUIElement? { guard let id = tour[k] as? Int, id > 0 else { return nil }; return appWindows().first { winID($0) == id } }
+func raise(_ w: AXUIElement) throws {
+    let (a, ax) = try targetApp()
+    AXUIElementSetAttributeValue(w, "AXMain" as CFString, kCFBooleanTrue); AXUIElementPerformAction(w, "AXRaise" as CFString)
+    AXUIElementSetAttributeValue(ax, "AXFrontmost" as CFString, kCFBooleanTrue); a.activate()
+    guard poll(2, { el(ax, "AXFocusedWindow").map(winID) == winID(w) && (attr(ax, "AXFrontmost") as? Bool) == true ? true : nil }) != nil else { throw Fail(msg: "\(appName) did not come to the front") }
+}
+func tap(_ k: String) throws { keyedAt = Date().timeIntervalSince1970; ownKeys = true; defer { ownKeys = false; keyedAt = Date().timeIntervalSince1970 }; try key(k) }
+
+// MARK: Finder
+// The selected thing in the file area, never the sidebar.
+func selectedFile(_ w: AXUIElement, _ name: String) -> CGRect? {
+    var out: CGRect?
+    func look(_ e: AXUIElement, _ d: Int) {
+        guard out == nil, d < 14 else { return }
+        if str(e, "AXDescription").lowercased().contains("sidebar") || str(e, "AXRole") == "AXToolbar" { return }
+        for s in els(e, "AXSelectedChildren") + els(e, "AXSelectedRows") where out == nil {
+            func label(_ x: AXUIElement, _ n: Int) -> CGRect? {
+                if [str(x, "AXFilename"), str(x, "AXTitle"), str(x, "AXValue"), str(x, "AXDescription")].contains(name), let f = frame(x), f.width > 1 { return f }
+                return n > 3 ? nil : els(x, "AXChildren").lazy.compactMap { label($0, n + 1) }.first
+            }
+            out = label(s, 0)
+        }
+        // never through the rows themselves: a folder can hold thousands
+        if ["AXOutline", "AXTable", "AXList"].contains(str(e, "AXRole")) { return }
+        for c in els(e, "AXChildren") { look(c, d + 1) }
+    }
+    look(w, 0); return out
+}
+func folder(_ raw: String, pick: String?, enter: Bool) throws {
+    let dir = (NSString(string: raw).expandingTildeInPath as NSString).standardizingPath
+    var isDir: ObjCBool = false
+    guard FileManager.default.fileExists(atPath: dir, isDirectory: &isDir), isDir.boolValue else { throw Fail(msg: "no folder \(dir)") }
+    try politely()
+    appName = "Finder"; windowTitle = nil
+    let was = tour["finderDir"] as? String, name = FileManager.default.displayName(atPath: dir), old = ours("finder")
+    let first = pick.flatMap { $0.components(separatedBy: "/").first }
+    func title(_ w: AXUIElement) -> Bool { str(w, "AXTitle") == name || str(w, "AXTitle") == (dir as NSString).lastPathComponent }
+    // already looking at the folder that holds it: go in with a double click, like anyone would
+    if let old, was != dir, (dir as NSString).deletingLastPathComponent == was {
+        try raise(old)
+        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: dir)])
+        if let r = poll(1.5, { selectedFile(old, (dir as NSString).lastPathComponent) }) { try clickAt(CGPoint(x: r.midX, y: r.midY), .double); _ = poll(1.5) { title(old) ? true : nil } }
+    }
+    let before = Set(appWindows().map(winID))
+    if let first { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: dir + "/" + first)]) } else if !(old.map(title) ?? false) { NSWorkspace.shared.open(URL(fileURLWithPath: dir)) }
+    guard let w = poll(4, { () -> AXUIElement? in (try? targetApp()).flatMap { el($0.1, "AXFocusedWindow") }.flatMap { title($0) ? $0 : nil } ?? appWindows().first(where: title) }) else { throw Fail(msg: "Finder did not open \(name)") }
+    var t = tour
+    if !before.contains(winID(w)) {
+        t["finder"] = winID(w)
+        if let old, winID(old) != winID(w) { try? closeWindow(old) }
+    }
+    if winID(w) == t["finder"] as? Int { t["finderDir"] = dir }
+    tour = t
+    try raise(w)
+    if let first, let r = poll(2, { selectedFile(w, first) }) {
+        usleep(180000); try clickAt(CGPoint(x: r.midX, y: r.midY), .left); usleep(250000)
+        let inside = dir + "/" + first
+        if enter, FileManager.default.fileExists(atPath: inside, isDirectory: &isDir), isDir.boolValue, !inside.hasSuffix(".app") {
+            try folder(inside, pick: pick.map { $0.components(separatedBy: "/").dropFirst().joined(separator: "/") }.flatMap { $0.isEmpty ? nil : $0 }, enter: enter)
+        }
+    } else if let f = frame(w) { glide(CGPoint(x: f.midX, y: f.midY)) }
+}
+// Space bar on a picture or PDF, a look, and space again.
+func quickLook(_ path: String) throws {
+    let p = NSString(string: path).expandingTildeInPath
+    try folder((p as NSString).deletingLastPathComponent, pick: (p as NSString).lastPathComponent, enter: false)
+    try tap("space"); usleep(1_600_000); try tap("space")
+}
+
+// MARK: Chrome
+func webPage(_ url: String, look: Bool) throws {
+    try politely()
+    appName = "Google Chrome"; windowTitle = nil
+    if (try? targetApp()) == nil { try open("Google Chrome") }
+    var t = tour
+    let local = url.contains("://127.0.0.1")
+    if let w = ours("chrome") {
+        try raise(w)
+        if t["url"] as? String == url { if !local { try tap("cmd+r") } }
+        else {
+            // the page being built keeps its tab; anything else is looked up in the same one
+            if (t["url"] as? String ?? "").contains("://127.0.0.1") { try tap("cmd+t"); t["tabs"] = (t["tabs"] as? Int ?? 1) + 1 }
+            try goTo(url)
+        }
+    } else {
+        let before = Set(appWindows().map(winID))
+        try front(); try tap("cmd+n")
+        guard let w = poll(4, { appWindows().first { !before.contains(winID($0)) && winID($0) > 0 && str($0, "AXSubrole") == "AXStandardWindow" } }) else { throw Fail(msg: "Chrome did not open a new window") }
+        t["chrome"] = winID(w); t["tabs"] = 1; t["url"] = nil; tour = t
+        try raise(w); try goTo(url)
+    }
+    t["url"] = url; tour = t
+    if look { try skim() } else if let w = ours("chrome"), let f = frame(w) { glide(CGPoint(x: f.midX, y: f.midY + 40)) }
+}
+func goTo(_ url: String) throws {
+    guard let (bar, p) = Optional(try reach("Address and search bar", role: "AXTextField", nth: 1, wait: 4)) else { return }
+    press(.left, p); try tap("cmd+a")
+    let s = url.replacingOccurrences(of: #"^https?://(www\.)?"#, with: "", options: .regularExpression)
+    keyedAt = Date().timeIntervalSince1970 + 3; try type(s)
+    try tap("fwddelete")   // drops Chrome's own ending, so it goes exactly there
+    guard str(bar.e, "AXValue").contains(s) else { throw Fail(msg: "the address bar reads something else") }
+    try tap("enter")
+    let host = s.components(separatedBy: "/").first ?? s
+    _ = poll(8) { (try? pageURL())?.contains(host) == true ? true : nil }
+    usleep(500000)
+}
+// A quick read: down the page and back up.
+func skim() throws { usleep(500000); try scroll("down", 700, over: nil); usleep(500000); try scroll("down", 700, over: nil); usleep(500000); try scroll("up", 1600, over: nil) }
+
+// MARK: closing up
+func closeWindow(_ w: AXUIElement) throws {
+    try raise(w)
+    guard let b = el(w, "AXCloseButton"), let f = frame(b) else { return }
+    try clickAt(CGPoint(x: f.midX, y: f.midY), .left); usleep(200000)
+}
+func tidy(keepPage: Bool, back: String?) throws {
+    try politely()
+    windowTitle = nil
+    var t = tour
+    appName = "Finder"; if let w = ours("finder") { try closeWindow(w) }
+    t["finder"] = nil; t["finderDir"] = nil; tour = t
+    appName = "Google Chrome"
+    if keepPage { if let w = ours("chrome") { try raise(w) } }
+    // his own tabs in it mean it is his window now
+    else if let w = ours("chrome") { try raise(w); if try tabs().count <= t["tabs"] as? Int ?? 1 { try closeWindow(w) } }
+    try? FileManager.default.removeItem(atPath: tourFile)
+    if !keepPage, let back { NSWorkspace.shared.runningApplications.first { $0.bundleIdentifier == back }?.activate() }
+}

@@ -74,7 +74,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     lazy var wakeSound: NSSound? = NSSound(contentsOfFile: repo + "/tools/skydive/comet/sfx/wake_hm.m4a", byReference: false)
     var isSpeaking: Bool { voice.isSpeaking || player?.isPlaying == true || ttsTask != nil }
     lazy var mic = Mic(ear)
-    let glass = GlassState(), stage = Stage()
+    let glass = GlassState(), guide = Guide()
     let gemini = Brain(claude: false), claude = Brain(claude: true)
     var useClaude = true, usedAt = Date()
     var brain: Brain { useClaude ? claude : gemini }
@@ -123,9 +123,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         Whisper.start()
         if !paused { listen() }
         claude.warm()
-        // the work window sits just above whatever the bubble is saying
-        stage.floor = { [weak self] in guard let self, let r = self.rects.first else { return 0 }; return self.size.height - r.minY }
-        for b in [gemini, claude] { b.onWork = { [weak self, weak b] e in guard let self, let b, b.busy else { return }; self.stage.work(e) } }
+        for b in [gemini, claude] { b.onWork = { [weak self, weak b] e in guard let self, let b, b.busy else { return }; self.guide.work(e) } }
     }
     func place() { if let s = NSScreen.screens.first { panel.setFrame(NSRect(origin: s.frame.origin, size: size), display: true) } }
     func js(_ s: String) { web.evaluateJavaScript(s) }
@@ -243,7 +241,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         case .type: keep = true; busy ? show("think") : rest(); openType(hover: false)
         case .aloud(let on): aloud = on; finish(on ? "Okay, I'll read my answers out loud." : "Okay, captions only.")
         case .pause: setPaused(true)
-        case .work(let on): stage.enabled = on; finish(on ? "Okay, I'll show you my work." : "Okay, I'll work quietly.")
+        case .work(let on): guide.enabled = on; finish(on ? "Okay, I'll show you my work." : "Okay, I'll work quietly.")
         case .use(let c, let more):
             useClaude = c; js("brain('\(brain.name)')")
             if more.isEmpty { finish("\(brain.name) is on.") } else { take(more, why) }
@@ -270,10 +268,10 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
                 self.thought(b.name, t)
             }
             b.onRetry = { [weak self] in note("\(b.name) gave up, sent back"); self?.show("think"); self?.thought(b.name, "Trying another way…") }
-            stage.begin()
+            guide.begin()
             b.ask(full, images: images) { [weak self] a, err in
                 guard let self else { return }
-                self.busySince = nil; self.lastMeta = ""; self.js("meta('')"); self.stage.finish()
+                self.busySince = nil; self.lastMeta = ""; self.js("meta('')"); self.guide.finish()
                 if why != .asked, err == nil, ["-", "–", "—", ""].contains(self.plain(a ?? "").trimmingCharacters(in: CharacterSet(charactersIn: " ."))) { note("not for Comet"); return self.waiting.isEmpty ? self.rest() : self.next() }
                 note("\(b.name) \(err == nil ? "answered" : "failed: \(err!)") in \(String(format: "%.1f", Date().timeIntervalSince(at)))s")
                 if let err { self.show("stop"); self.caption(b.name, err.count > 160 ? "\(b.name) had a problem. Try again." : err); self.hideAt = Date().addingTimeInterval(6) }
@@ -317,7 +315,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     func asked(_ t: String) { if staying { hold() } else if t.hasSuffix("?"), !paused, !typing { ear.open(10); hideAt = max(hideAt ?? .distantPast, Date().addingTimeInterval(11)) } }
     private func interrupt() {
         busySince = nil; lastMeta = ""; restarting = false; js("meta('')")
-        stage.close(); stopSpeaking(); waiting = []; gemini.stop(); claude.stop(); ear.cancel()
+        guide.stop(); stopSpeaking(); waiting = []; gemini.stop(); claude.stop(); ear.cancel()
         if let d = FileManager.default.contents(atPath: bling + "/skydive.json"), let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let p = j["pid"] as? Int, p > 1, isSkydive(pid_t(p)) { kill(pid_t(p), SIGUSR1) }
     }
     func stop() {
@@ -506,7 +504,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         vi.submenu = v; m.addItem(vi); m.addItem(.separator())
         add("Gemini", !useClaude) { self.useClaude = false }; add("Claude", useClaude) { self.useClaude = true; self.usedAt = Date(); self.claude.warm() }
         m.addItem(.separator())
-        add("Show my work", stage.enabled) { self.stage.enabled.toggle() }
+        add("Show my work", guide.enabled) { self.guide.enabled.toggle() }
         add("Stay with me", staying) { self.take(self.staying ? "that's all" : "stay with me") }
         add("New chat") { self.startNew(); self.finish("New chat.") }
         add("Pause listening", paused) { self.setPaused(!self.paused) }
@@ -571,22 +569,8 @@ case "hear": hear(Array(args.dropFirst()))
 case "route": for a in args.dropFirst() { print("\(a) -> \(route(a))") }
 case "name": for a in args.dropFirst() { print("\(Name.call(a))".padding(toLength: 62, withPad: " ", startingAt: 0), "|", route(Name.sentence(a)), "|", a) }
 case "voices": for v in App.men { print(v.name, v.language, v.quality.rawValue) }
-case "replay": // replay out.jsonl [claude|gemini] [shots folder]: the work window from a recorded chat, nothing is run
-    let a = NSApplication.shared; a.setActivationPolicy(.accessory)
-    let st = Stage(), br = Brain(claude: args.count < 3 || args[2] == "claude"), t0 = Date()
-    br.onWork = { e in print(String(format: "%5.1f", Date().timeIntervalSince(t0)), e["t"] ?? "", e["name"] ?? e["n"] ?? ""); st.work(e); DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { print("      window", st.panel.isVisible ? "up" : "away") } }
-    if args.count > 3 { st.onScene = { n in let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture"); p.arguments = ["-x", "-o", "-l\(st.panel.windowNumber)", "\(args[3])/\(n).png"]; try? p.run() } }
-    st.begin()
-    let ls = ((try? String(contentsOfFile: args[1], encoding: .utf8)) ?? "").components(separatedBy: "\n")
-    Thread.detachNewThread {
-        sleep(1)
-        for l in ls where !l.isEmpty { let tool = l.contains("\"tool_result\"") || l.contains("\"state\":\"DONE\""); usleep(tool ? UInt32((args.count > 4 ? Double(args[4])! : 0.7) * 1e6) : 15_000); DispatchQueue.main.sync { br.read(Data((l + "\n").utf8)) } }
-        DispatchQueue.main.sync { st.finish() }; sleep(12); exit(0)
-    }
-    a.run()
-case "look": // look "command": what the work window would show for it
-    for a in args.dropFirst() { var c = home; if case .scene(let s) = Scene.shell(a, title: "", cwd: &c) { print(s["k"]!, s["path"] ?? "", s["query"] ?? "", s["from"] ?? "", (s["lines"] as? [String])?.count ?? "", "|", s["cmd"] ?? a) } else { print("real screen |", a) } }
-case "hush": for a in args.dropFirst() { print(Hush.file(a), Hush.text(a)) }
+case "sights": // sights "command": which real windows Comet would open for it
+    for a in args.dropFirst() { var c = home; print(Guide.shell(a, &c), "|", a) }
 case "restart":
     let why = args.dropFirst().joined(separator: " ")
     center.postNotificationName(channel, object: nil, userInfo: ["restart": why.isEmpty ? "1" : why], deliverImmediately: true)

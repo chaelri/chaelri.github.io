@@ -19,6 +19,11 @@ func describe(_ parts: [String]) -> String {
     let x = a.count > 1 ? String((a[1] as NSString).lastPathComponent.prefix(32)) : ""
     switch a.first ?? "" {
     case "click", "clicktext", "dblclick", "rightclick": return "Clicking \(x)"
+    case "folder": return "Opening \(x) in Finder"
+    case "look": return "Looking at \(x)"
+    case "page": return a.count > 1 ? "Opening " + (a[1].contains("127.0.0.1") ? "the page" : URL(string: a[1])?.host ?? a[1]) + " in Chrome" : ""
+    case "skim": return "Looking through the page"
+    case "tidy": return "Closing the windows"
     case "hover": return "Pointing at \(x)"
     case "fill": return "Filling \(x)"
     case "type": return "Typing"
@@ -92,6 +97,7 @@ var pausedFor = 0.0
     fx("think"); status(true, "Waiting for you")
     while charlieBusy {
         usleep(100000)
+        if guiding, Date().timeIntervalSince(s) > 5 { throw Fail(msg: "Charlie is using the Mac, so this was not shown") }
         if Date().timeIntervalSince(s) > 120 { throw Fail(msg: "Charlie has been using the Mac for 2 minutes, so this step was not done. Ask before trying again.") }
     }
     pausedFor += Date().timeIntervalSince(s)
@@ -203,6 +209,7 @@ func oneText(_ t: String, nth: Int?, wait: Double) throws -> Seen {
 let recipeDir = NSHomeDirectory() + "/Library/Application Support/Skydive/recipes", sessionFile = NSTemporaryDirectory() + "skydive-session.txt"
 var loggedApp: String?
 func logStep(_ line: String, app: String, verb: String) {
+    if guiding { return }   // Comet showing its work is not part of a recipe
     if ["read", "find", "shot", "tabs", "windows", "ocr", "sleep", "done", "use"].contains(verb) { return }
     let fm = FileManager.default
     var s = (try? String(contentsOfFile: sessionFile, encoding: .utf8)) ?? ""

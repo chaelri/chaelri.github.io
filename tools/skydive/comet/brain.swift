@@ -30,9 +30,9 @@ final class Brain {
     private var p: Process?, input: FileHandle?, buf = Data(), briefed = false, speaking = -1, said = "", turn = 0, thoughtSeq = 0, lastTool = ""
     private var done: ((String?, String?) -> Void)?, hard = false, tries = 0
     var onRetry: () -> Void = {}, onThought: (String) -> Void = { _ in }
-    // every step with its real content, for the work window
+    // every step with its real content, to show in the real apps
     var onWork: ([String: Any]) -> Void = { _ in }
-    private var typed: (id: String, json: [UInt8], at: Date)?, talk = "", planned = false
+    private var typed: (id: String, json: [UInt8], at: Date)?
     private var thread: String? { didSet { if thread != oldValue { prefs.set(thread, forKey: name) } } }
     private var briefKey: String { "\(name)Brief" }
     private func digest(_ s: String) -> String { SHA256.hash(data: Data(s.utf8)).map { String(format: "%02x", $0) }.joined() }
@@ -68,20 +68,20 @@ final class Brain {
     }
     // done(answer, error)
     func ask(_ text: String, images: [String] = [], done: @escaping (String?, String?) -> Void) {
-        self.done = done; turn += 1; tries = 0; planned = false
+        self.done = done; turn += 1; tries = 0
         if hard { hard = false; let c = p; p = nil; c?.terminate() }   // back to the quick one
         send(text, images: images)
     }
     private func send(_ text: String, images: [String] = []) {
-        said = ""; lastTool = ""; talk = ""; typed = nil
+        said = ""; lastTool = ""; typed = nil
         warm()
         guard p != nil else { return }
         let b = claude ? "" : brief, h = claude ? "" : digest(b)
         let stale = !claude && prefs.string(forKey: briefKey) != h
         var q = (briefed && !stale) || claude ? text : b + "\n\nCharlie: " + text
         if !claude && !images.isEmpty { q += "\n" + images.map { "[image: \($0)]" }.joined(separator: "\n") }
-        // Claude keeps to the plan rule only when it sits next to the request; Gemini has its own plan tool
-        if claude { q += "\n\n(Shown on screen as you work: if this takes more than one tool call, first write `Plan:` and 2 to 6 short numbered steps in plain words, then open each step with one short line starting with its number. Final answer: one short sentence first with the key words in **bold**, then at most 4 bullets under 12 words each, starting with the **bold** thing; no long sentences, line numbers or function names unless asked. Do not mention this note.)" }
+        // Claude keeps to these only when they sit next to the request
+        if claude { q += "\n\n(Work like a person at this Mac, in the real windows, not hidden: to check a site, a deploy or a page, open it with `\(sky) page \"https://...\"`, then look with `\(sky) read --text` or a screenshot; it closes by itself after your answer. When Charlie asks to open something for him, use `open` instead, that stays. Search a folder in a command of its own, so he sees Finder open. A page you write is already open in front of him at http://127.0.0.1:4390/ and refreshes itself: look at that tab, never open the file again. No plan, no step list. Final answer: one short sentence first with the key words in **bold**, then at most 4 bullets under 12 words each, starting with the **bold** thing; no code, line numbers or function names unless asked. Do not mention this note.)" }
         briefed = true
         if stale { prefs.set(h, forKey: briefKey) }
         var content: [[String: Any]] = claude ? images.compactMap { path in
@@ -241,31 +241,6 @@ final class Brain {
         }
         return "Controlling the screen…"
     }
-    // What the agent writes between steps: its plan first ("Plan:" and numbered lines), then "2. ..." as it reaches each step.
-    static func planSteps(_ t: String) -> [[String: String]] {
-        var n = 0, over = false
-        return t.components(separatedBy: "\n").compactMap { l in
-            guard !over, let r = l.range(of: #"^\s*\d+[.)]\s+"#, options: .regularExpression), let k = Int(l[r].filter(\.isNumber)) else { return nil }
-            if k <= n { over = true; return nil }   // the count starts again: that is the first step beginning, not more plan
-            n = k
-            let s = l[r.upperBound...].replacingOccurrences(of: #"[*`]+"#, with: "", options: .regularExpression).trimmingCharacters(in: .whitespaces)
-            return s.isEmpty ? nil : ["title": s.count > 90 ? String(s.prefix(89)) + "…" : s]
-        }
-    }
-    private func heardTalk(_ t: String, live: Bool) {
-        if !planned || live, t.range(of: #"^\W*plan\b"#, options: [.regularExpression, .caseInsensitive]) != nil {
-            let s = Self.planSteps(live ? t.components(separatedBy: "\n").dropLast().joined(separator: "\n") : t)
-            if s.count > 1 || !live { onWork(["t": "plan", "steps": s, "live": live]) }
-            if !live {
-                planned = s.count > 1
-                let at = t.components(separatedBy: "\n").compactMap { l in l.range(of: #"^\s*\d+[.)]\s"#, options: .regularExpression).flatMap { Int(l[$0].filter(\.isNumber)) } }
-                if planned { onWork(["t": "step", "n": at.count > s.count ? at.last! : 1]) }
-            }
-        } else if !live {
-            if planned, let r = t.range(of: #"^\W*(step )?\d+"#, options: [.regularExpression, .caseInsensitive]), let n = Int(t[r].filter(\.isNumber)) { onWork(["t": "step", "n": n]) }
-            if let l = Self.shortLine(t.replacingOccurrences(of: #"^\W*(step )?\d+[.):]\s*"#, with: "", options: [.regularExpression, .caseInsensitive])) { emitThought(l) }
-        }
-    }
     // A value out of JSON that is still arriving.
     static func partial(_ j: [UInt8], _ key: String) -> String? {
         let k = Array("\"\(key)\"".utf8)
@@ -281,13 +256,12 @@ final class Brain {
     }
     private func streaming(_ e: [String: Any]) {
         switch e["type"] as? String {
-        case "message_start": talk = ""; typed = nil
+        case "message_start": typed = nil
         case "content_block_start":
-            talk = ""; typed = nil
+            typed = nil
             if let b = e["content_block"] as? [String: Any], b["type"] as? String == "tool_use", b["name"] as? String == "Write" { typed = (b["id"] as? String ?? "", [], .distantPast) }
         case "content_block_delta":
             guard let x = e["delta"] as? [String: Any] else { return }
-            if let t = x["text"] as? String { talk += t; if t.contains("\n") { heardTalk(talk, live: true) } }
             if let p = x["partial_json"] as? String, typed != nil {
                 typed!.json += Array(p.utf8)
                 if Date().timeIntervalSince(typed!.at) > 0.12, let path = Self.partial(typed!.json, "file_path"), let c = Self.partial(typed!.json, "content") { typed!.at = Date(); onWork(["t": "write", "id": typed!.id, "path": path, "text": c]) }
@@ -302,12 +276,12 @@ final class Brain {
             guard let e = try? JSONSerialization.jsonObject(with: line) as? [String: Any] else { continue }
             if claude {
                 if let s = e["session_id"] as? String { thread = s }
-                let mine = !(e["parent_tool_use_id"] is String)   // a helper's own steps stay out of the window
+                let mine = !(e["parent_tool_use_id"] is String)   // a helper's own steps are not shown
                 if mine, e["type"] as? String == "stream_event", let ev = e["event"] as? [String: Any] { streaming(ev); continue }
                 if mine, let blocks = (e["message"] as? [String: Any])?["content"] as? [[String: Any]] {
                     for b in blocks {
                         switch b["type"] as? String {
-                        case "text" where e["type"] as? String == "assistant": heardTalk(b["text"] as? String ?? "", live: false)
+                        case "text" where e["type"] as? String == "assistant": if let l = Self.shortLine(b["text"] as? String ?? "") { emitThought(l) }
                         case "tool_use": onWork(["t": "tool", "id": b["id"] as? String ?? "", "name": b["name"] as? String ?? "", "input": b["input"] as? [String: Any] ?? [:]])
                         case "tool_result":
                             let out = b["content"] as? String ?? (b["content"] as? [[String: Any]] ?? []).compactMap { $0["text"] as? String }.joined(separator: "\n")
@@ -337,8 +311,7 @@ final class Brain {
                     if let t = s["text_delta"] as? String { said += t }
                     if stType == "tool" {
                         let info = s["tool_info"] as? [String: Any] ?? [:], ps = info["parameters"] as? [String: Any] ?? [:], id = "g\(s["step_index"] as? Int ?? 0)", tool = s["tool_name"] as? String ?? ""
-                        if tool == "update_steps" { if stState == "ACTIVE" { onWork(["t": "plan", "steps": (ps["steps"] as? [[String: Any]] ?? []).map { ["title": $0["title"] as? String ?? "", "status": $0["status"] as? String ?? ""] }]) } }
-                        else if stState == "ACTIVE" { onWork(["t": "tool", "id": id, "name": tool, "input": ps]) }
+                        if stState == "ACTIVE" { onWork(["t": "tool", "id": id, "name": tool, "input": ps]) }
                         else { onWork(["t": "done", "id": id, "out": info["output"] as? String ?? "", "failed": stState != "DONE"]) }
                     }
                     if stType == "tool", stState == "ACTIVE" {
