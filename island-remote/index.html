@@ -2239,7 +2239,8 @@ const comet = (() => {
     }
     if (camFor && camFor === cid && c.seen === cid && !busy && phase === "idle" && c.answer && !c.brief && c.id !== spoken && c.t1 > sentAt - 3000) { spoken = c.id; say(c.answer, cid); }
     // below: what came out
-    const fresh = c.answer && !busy && c.id !== shut && c.closed !== c.id && Date.now() - c.t1 < (c.brief ? 6000 : 600000), text = note || (phase === "idle" && fresh ? c.answer : "");
+    // the Mac putting its bubble away (c.closed) does not take it off the phone: only the X, or 10 minutes
+    const fresh = c.answer && !busy && c.id !== shut && Date.now() - c.t1 < (c.brief ? 6000 : 600000), text = note || (phase === "idle" && fresh ? c.answer : "");
     set($("cmBottom"), text ? `<div class="cmBlob cmOut${note || c.bad ? " bad" : ""}">${answer(text)}<button id="cmShut" aria-label="Close answer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>` : "", "translateY(-24px) scale(.6)");
     if ($("cmShut")) $("cmShut").onclick = () => { if (note) note = ""; else { shut = localStorage.cometShut = c.id + (busy ? "p" : ""); if (!busy) tell("dismiss"); } draw(); };
     // the screen: live while it works, then how it ended
@@ -2250,7 +2251,7 @@ const comet = (() => {
     if (box2.querySelector(".cmEye")) box2.querySelector(".cmEye").textContent = screenFor === c.id ? "Hide screen" : "Show screen";
     cmWant = screenFor === c.id && !stale && !box.state?.sleep && (busy || !!(fresh && !c.brief) && (shotId !== c.id || Date.now() - c.t1 < 6000));
     if (cmWant) resumePeek(); else if (peekES && view === "list") pausePeek();
-    mood = phase === "listen" || phase === "starting" || c.ear === "mac" && !busy ? "listen" : waiting ? "think" : busy ? (all.length && !c.now ? "work" : "think") : c.answer && c.bad && fresh ? "stop" : fresh && Date.now() - c.t1 < 1800 ? "say" : "rest";
+    mood = phase === "listen" || phase === "starting" || c.ear === "mac" && !busy ? "listen" : waiting ? "think" : busy ? (all.length && !c.now ? "work" : "think") : c.answer && c.bad && fresh && c.closed !== c.id ? "stop" : fresh && Date.now() - c.t1 < 1800 ? "say" : "rest";
   }
   setInterval(() => { if (view !== "list" && cam) camOff(); if (!document.hidden && view === "list" && box.state) { if (phase === "listen" && Date.now() - t0 > 120000) process(); draw(); } }, 1000);
 
