@@ -8,7 +8,7 @@ enum Whisper {
     static let fast = 8179, best = 8178
     static let dir = NSHomeDirectory() + "/whisper-models/"
     // Leading with commands ("Comet, use Claude now") makes Whisper invent them out of plain noise, so this only teaches spelling.
-    static let hint = "Hey Comet. Taglish: buksan mo ang YouTube, i-play mo, paki, tapos, type ko lang muna, Claude, Gemini."
+    static let hint = "Hey Comet. Claude, Gemini, YouTube."   // names only: any sentence here comes back as words he never said
     static func start() {
         for (port, model) in [(fast, "ggml-small-q5_1.bin"), (best, "ggml-large-v3-turbo-q5_0.bin")] {
             var r = URLRequest(url: URL(string: "http://127.0.0.1:\(port)/")!); r.timeoutInterval = 1
@@ -40,7 +40,7 @@ enum Whisper {
         body.append(wav(s)); body.append(Data("\r\n--\(b)--\r\n".utf8)); r.httpBody = body
         URLSession.shared.dataTask(with: r) { d, _, _ in
             guard let d, let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let t = j["text"] as? String else { return done(nil) }
-            let c = t.replacingOccurrences(of: #"\[[A-Z_ ]+\]|\([a-z ]+\)|\*[a-z ]+\*"#, with: "", options: [.regularExpression, .caseInsensitive]).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            let c = t.replacingOccurrences(of: #"\bTaglish:|\[[A-Z_ ]+\]|\([a-z ]+\)|\*[a-z ]+\*"#, with: "", options: [.regularExpression, .caseInsensitive]).split(whereSeparator: \.isWhitespace).joined(separator: " ")
             // what Whisper writes when there was nothing to hear
             let empty = c.range(of: #"^(you|thank you|thanks for watching|bye|i-?play mo|www\S*)?[.! ]*$"#, options: [.regularExpression, .caseInsensitive]) != nil
             done(empty ? "" : c)
