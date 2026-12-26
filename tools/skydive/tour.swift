@@ -1,5 +1,5 @@
 // Doing it the way a person would, in the real apps: a Finder window for a folder, a Chrome window for a page, and closing both again.
-// Only windows opened here are ever closed.
+// Only windows and tabs opened here are ever closed.
 import AppKit
 import ApplicationServices
 
@@ -92,26 +92,49 @@ func quickLook(_ path: String) throws {
 func webPage(_ url: String, look: Bool) throws {
     try politely()
     appName = "Google Chrome"; windowTitle = nil
-    if (try? targetApp()) == nil { try open("Google Chrome") }
+    let running = (try? targetApp()) != nil
+    if !running { try open("Google Chrome") }
     var t = tour
     let local = url.contains("://127.0.0.1")
+    // only a tab we put the page in may be typed over: any other one is Charlie's
+    func onOurs() -> Bool { (t["at"] as? String).map { $0 == (try? pageURL()) } ?? false }
+    func normal(_ w: AXUIElement) -> Bool { str(w, "AXSubrole") == "AXStandardWindow" && !str(w, "AXTitle").contains("Incognito") }
     if let w = ours("chrome") {
         try raise(w)
-        if t["url"] as? String == url { if !local { try tap("cmd+r") } }
+        if onOurs(), t["url"] as? String == url { if !local { try tap("cmd+r") } }
         else {
             // the page being built keeps its tab; anything else is looked up in the same one
-            if (t["url"] as? String ?? "").contains("://127.0.0.1") { try tap("cmd+t"); t["tabs"] = (t["tabs"] as? Int ?? 1) + 1 }
+            if !onOurs() || (t["url"] as? String ?? "").contains("://127.0.0.1") { try newTab(); t["tabs"] = (t["tabs"] as? Int ?? 1) + 1 }
             try goTo(url)
         }
     } else {
-        let before = Set(appWindows().map(winID))
-        try front(); try tap("cmd+n")
-        guard let w = poll(4, { appWindows().first { !before.contains(winID($0)) && winID($0) > 0 && str($0, "AXSubrole") == "AXStandardWindow" } }) else { throw Fail(msg: "Chrome did not open a new window") }
-        t["chrome"] = winID(w); t["tabs"] = 1; t["url"] = nil; tour = t
-        try raise(w); try goTo(url)
+        // the browser he is using gets a new tab; a window of our own only when he has none
+        let focused = (try? targetApp()).flatMap { el($0.1, "AXFocusedWindow") }
+        let his = focused.flatMap { normal($0) ? $0 : nil } ?? appWindows().first(where: normal)
+        if let w = his {
+            t["chrome"] = winID(w); t["mine"] = !running; t["tabs"] = 1; t["url"] = nil; tour = t
+            try raise(w); if running { try newTab() }
+        } else {
+            let before = Set(appWindows().map(winID))
+            try front(); try tap("cmd+n")
+            guard let w = poll(4, { appWindows().first { !before.contains(winID($0)) && winID($0) > 0 && normal($0) } }) else { throw Fail(msg: "Chrome did not open a new window") }
+            t["chrome"] = winID(w); t["mine"] = true; t["tabs"] = 1; t["url"] = nil; tour = t
+            try raise(w)
+        }
+        try goTo(url)
     }
-    t["url"] = url; tour = t
+    t["url"] = url; t["at"] = try? pageURL(); tour = t
     if look { try skim() } else if let w = ours("chrome"), let f = frame(w) { glide(CGPoint(x: f.midX, y: f.midY + 40)) }
+}
+// The address is only typed once the empty tab is really there, or it would replace what he is reading.
+func newTab() throws {
+    let had = try tabs().count
+    for byMenu in [false, true] {
+        usleep(300000)
+        if byMenu { try menu("File > New Tab") } else { try tap("cmd+t") }
+        if poll(2, { ((try? tabs().count) ?? 0) > had ? true : nil }) != nil { usleep(300000); return }
+    }
+    throw Fail(msg: "no new tab came up, so nothing was typed")
 }
 func goTo(_ url: String) throws {
     guard let (bar, p) = Optional(try reach("Address and search bar", role: "AXTextField", nth: 1, wait: 4)) else { return }
@@ -143,7 +166,12 @@ func tidy(keepPage: Bool, back: String?) throws {
     appName = "Google Chrome"
     if keepPage { if let w = ours("chrome") { try raise(w) } }
     // his own tabs in it mean it is his window now
-    else if let w = ours("chrome") { try raise(w); if try tabs().count <= t["tabs"] as? Int ?? 1 { try closeWindow(w) } }
+    else if let w = ours("chrome") {
+        try raise(w)
+        // in his window only our own tab closes, and only while it is the one showing
+        if t["mine"] as? Bool != true { if let at = t["at"] as? String, at == (try? pageURL()) { try tap("cmd+w") } }
+        else if try tabs().count <= t["tabs"] as? Int ?? 1 { try closeWindow(w) }
+    }
     try? FileManager.default.removeItem(atPath: tourFile)
     if !keepPage, let back { NSWorkspace.shared.runningApplications.first { $0.bundleIdentifier == back }?.activate() }
 }
