@@ -2525,6 +2525,7 @@ final class Coding: ObservableObject {
     @Published var confirmEnd = false   // the chat window's "End this chat?" box
     @Published var showPair = false
     @Published var showBatLog = false
+    @Published var showCometLog = false
     @Published var batLog = BatSummary()
     var batLogVersion = -1
     @Published var remoteAwake = AlwaysOn.state()
@@ -2994,6 +2995,7 @@ struct ChatWindow: View {
         .overlay { if model.showPair { PairSheet(model: model, pair: { RemoteUI.pair?() }, allow: { RemoteUI.allow?($0) },
                                                   power: { RemoteUI.power?() }, forget: { RemoteUI.forget?() }) } }
         .overlay { if model.showBatLog { BatteryLogSheet(model: model) } }
+        .overlay { if model.showCometLog { CometLogSheet(model: model) } }
         .clipShape(shape)
         .glassEffect(.regular.tint(.black.opacity(model.expanded ? 0.8 : 0.55)), in: shape)   // dark enough to read over a bright page
         .frame(minWidth: 420, minHeight: 360)
@@ -3221,6 +3223,24 @@ struct Sidebar: View {
             .fill(.white.opacity(selected ? 0.16 : lists.hovered == id ? 0.08 : 0)))
         .onHover { lists.hovered = $0 ? id : (lists.hovered == id ? nil : lists.hovered) }
     }
+    var cometRow: some View {
+        Button { model.showCometLog = true } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "sparkles").font(.system(size: 12, weight: .bold)).frame(width: 14)
+                Text("Comet").font(.system(size: 13, weight: .bold, design: .rounded))
+                Spacer(minLength: 0)
+                Text("Chat history").font(.system(size: 11, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(0.6))
+                Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).foregroundStyle(.white.opacity(0.6))
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 12).frame(height: 40)
+            .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.06)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 4).padding(.top, 8)
+        .accessibilityLabel("Comet chat history")
+    }
     func providerLogo(_ i: Int) -> NSImage { i == 2 ? geminiLogo() : agentLogo(codex: i == 1) }
     var providerToggle: some View {
         HStack(spacing: 4) {
@@ -3414,6 +3434,7 @@ struct Sidebar: View {
             .padding(.horizontal, 12)
             .frame(height: 40)
             .background(DragHandle())
+            cometRow
             providerToggle
             statusCard
             ScrollView {
@@ -7966,6 +7987,59 @@ enum AlwaysOn {
 }
 
 // Battery log: last 24h curve, lid-closed sessions and what changed. Same data the phone shows.
+struct CometLogSheet: View {
+    @ObservedObject var model: Coding
+    struct Turn: Decodable { let t: Double; let q: String; let a: String; let who: String }
+    final class Store: ObservableObject { @Published var turns = CometLogSheet.load() }
+    @StateObject private var store = Store()
+    private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+    static func load() -> [Turn] {
+        let file = NSHomeDirectory() + "/Library/Application Support/Comet/chat.jsonl"
+        let lines = ((try? String(contentsOfFile: file, encoding: .utf8)) ?? "").split(separator: "\n").suffix(100)
+        return lines.compactMap { try? JSONDecoder().decode(Turn.self, from: Data($0.utf8)) }
+    }
+    static func clock(_ t: Double) -> String { let f = DateFormatter(); f.dateFormat = "EEE h:mm a"; return f.string(from: Date(timeIntervalSince1970: t)) }
+    func bubble(_ text: String, mine: Bool) -> some View {
+        Text(text).font(.system(size: 12, weight: .medium, design: .rounded)).foregroundStyle(.white)
+            .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(mine ? 0.18 : 0.08)))
+            .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
+            .padding(mine ? .leading : .trailing, 32)
+    }
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("Comet").font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                Spacer()
+                Button { model.showCometLog = false } label: {
+                    Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
+                        .frame(width: 24, height: 24).background(Circle().fill(.white.opacity(0.12))).contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Close Comet history")
+            }
+            .padding(16)
+            ScrollView {
+                VStack(spacing: 8) {
+                    if store.turns.isEmpty {
+                        Text("Nothing yet. Chats with Comet show up here.").font(.system(size: 12, design: .rounded)).foregroundStyle(.white.opacity(0.6))
+                    }
+                    ForEach(Array(store.turns.enumerated()), id: \.offset) { _, turn in
+                        Text("\(turn.who) · \(Self.clock(turn.t))").font(.system(size: 11, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(0.5)).padding(.top, 8)
+                        bubble(turn.q, mine: true)
+                        bubble(turn.a, mine: false)
+                    }
+                }
+                .padding(.horizontal, 16).padding(.bottom, 16)
+            }
+            .defaultScrollAnchor(.bottom)
+        }
+        .background(Color.black.opacity(0.96).contentShape(Rectangle()).onTapGesture {})
+        .onReceive(tick) { _ in let new = Self.load(); if new.count != store.turns.count || new.last?.t != store.turns.last?.t { store.turns = new } }
+    }
+}
+
 struct BatteryLogSheet: View {
     @ObservedObject var model: Coding
     static func clock(_ t: Int) -> String { let f = DateFormatter(); f.dateFormat = "EEE h:mm a"; return f.string(from: Date(timeIntervalSince1970: TimeInterval(t))) }

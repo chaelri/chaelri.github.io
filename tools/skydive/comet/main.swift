@@ -15,6 +15,15 @@ func note(_ s: String) {
     if let h = FileHandle(forWritingAtPath: logFile) { h.seekToEndOfFile(); h.write(d); try? h.close() } else { try? d.write(to: URL(fileURLWithPath: logFile)) }
 }
 
+// The chat history Island shows: only what Comet answered, never what it ignored.
+func logChat(_ q: String, _ a: String, _ who: String) {
+    let file = home + "/chat.jsonl"
+    guard var d = try? JSONSerialization.data(withJSONObject: ["t": Date().timeIntervalSince1970, "q": q, "a": a, "who": who]) else { return }
+    d.append(10)
+    if let h = FileHandle(forWritingAtPath: file) { h.seekToEndOfFile(); h.write(d); try? h.close() }
+    else { FileManager.default.createFile(atPath: file, contents: d, attributes: [.posixPermissions: 0o600]) }
+}
+
 // How sure we are that a request was meant for Comet.
 enum Why { case asked, named, followUp }
 // Things Comet does itself, without asking an agent.
@@ -260,6 +269,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
                 if let err { self.show("stop"); self.caption(b.name, err.count > 160 ? "\(b.name) had a problem. Try again." : err); self.hideAt = Date().addingTimeInterval(6) }
                 else { self.finish(self.plain(a ?? "Done."), who: b.name) }
                 self.recent = (self.recent + [(b.claude, q, a ?? "(did not finish)")]).suffix(12)
+                logChat(images.isEmpty ? q : "[image] " + q, a ?? err ?? "(did not finish)", b.name)
                 if !self.waiting.isEmpty { DispatchQueue.main.asyncAfter(deadline: .now() + (err == nil ? 2.5 : 1)) { self.next() } }
             }
             show("think")
