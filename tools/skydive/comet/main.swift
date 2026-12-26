@@ -336,7 +336,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         if panel.ignoresMouseEvents != pass { panel.ignoresMouseEvents = pass }
         if m != looked, state != "rest" || Int(now.timeIntervalSince1970 * 20) % 4 == 0 { looked = m; js("look(\(max(-1, min(1, (x - 70) / 600))),\(max(-1, min(1, (70 - y) / 500))))") }
         // the very corner, held for a moment
-        if !robot, !typing, state != "listen", x >= -1, y >= -1, x < 70, y < 40 {
+        if !robot, !typing, !busy, state != "listen", x >= -1, y >= -1, x < 70, y < 40 {
             if inCorner == nil { inCorner = now } else if now.timeIntervalSince(inCorner!) > 0.18, awayAt == nil { openType(hover: true) }
         } else { inCorner = nil; if !typing, x > 160 || y > 140 { awayAt = nil } }
         if typing, byHover, !busy, hideAt == nil {
