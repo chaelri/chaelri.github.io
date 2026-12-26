@@ -67,6 +67,8 @@ enum Name {
             before = String(t[..<r.lowerBound]).trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
             return String(t[r.upperBound...]).trimmingCharacters(in: CharacterSet(charactersIn: " ,.:;!?-…"))
         }
+        // "stop comet" and nothing else always counts, also when Whisper writes it as "stop comment"
+        if t.range(of: "^\\W*(?:(?:hey|okay|ok|sige)\\W+)?(?:stop|tama na)(?:\\W+na)?\\W+(?:\(exact)|\(like)s?)(?:\\W+(?:please|na))?\\W*$", options: [.regularExpression, .caseInsensitive]) != nil { return .direct("stop") }
         // "What time is it? Comet." is one request, however Whisper puts the full stop
         func direct(_ r: String) -> Call { !r.isEmpty ? .direct(r) : before.isEmpty || more ? .bare : .mid(t) }
         if let r = after("\\b(?:hey|hi|uy|oy|yo)\\W+(?:\(exact)|\(like))\\b") ?? after("\\b(?:ok|okay)\\W+\(exact)\\b") { return direct(r) }

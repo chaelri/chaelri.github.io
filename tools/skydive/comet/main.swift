@@ -31,7 +31,7 @@ enum Local: Equatable { case restart, new, stay, leave, stop, type, aloud(Bool),
 func route(_ raw: String) -> Local {
     let t = raw.trimmingCharacters(in: CharacterSet(charactersIn: " ,.!?")).replacingOccurrences(of: "^(thanks|thank you|salamat|okay|ok|sige|please|hey), ", with: "$1 ", options: [.regularExpression, .caseInsensitive]), n = t.split(separator: " ").count
     func m(_ p: String) -> Range<String.Index>? { t.range(of: p, options: [.regularExpression, .caseInsensitive]) }
-    if m("^(please |okay |ok |sige |hey )*(stop|cancel|never ?mind|tama na|wag na|huwag na|itigil mo)( it| that| na| muna)?$") != nil { return .stop }
+    if m("^(please |okay |ok |sige |hey )*(stop|cancel|never ?mind|tama na|wag na|huwag na|itigil mo)( it| that| na| muna| please)*$") != nil { return .stop }
     if let r = m(#"^(please |paki ?)?(use|switch to|gamitin mo( si| ang)?|gamit ka ng) (claude|claud|cloud|clod|gemini|jiminy)\b( now| na| muna| please)*[ ,.:]*"#) {
         return .use(claude: t[r].range(of: "gemini|jiminy", options: [.regularExpression, .caseInsensitive]) == nil, rest: String(t[r.upperBound...]))
     }
@@ -140,6 +140,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         }
         if words.hasPrefix("Taglish:") { words = "" }   // the listener inventing its own hint out of noise
         if Date() > draftUntil { draft = "" }
+        if route(words) == .stop { draft = "" }   // stop never joins a request that is waiting for "go"
         // stop, stay, bye and the like never wait
         if case .ask = route(words) {} else if draft.isEmpty { return act(c, words.isEmpty ? t : words) }
         if words.range(of: #"^\W*(cancel|never ?mind|wag na)\W*$"#, options: [.regularExpression, .caseInsensitive]) != nil { draft = ""; return rest() }
