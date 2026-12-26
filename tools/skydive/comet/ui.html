@@ -1,6 +1,6 @@
 <!doctype html><meta charset="utf-8">
 <style>
-*{box-sizing:border-box;margin:0}html,body{height:100%;overflow:hidden;background:transparent;font:400 13.5px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;color:#fff;-webkit-user-select:none;cursor:default}
+*{box-sizing:border-box;margin:0}html,body{height:100%;overflow:hidden;background:transparent;font:400 14px/1.55 Menlo,monospace;color:#fff;-webkit-user-select:none;cursor:default}
 #c{position:absolute;left:0;bottom:0;width:160px;height:160px;transform:translate(-8px,14px);transition:transform .28s cubic-bezier(.2,1.25,.4,1)}
 body.rest #c{transform:translate(-8px,92px);transition:transform .26s cubic-bezier(.4,0,.2,1)}body.off #c{opacity:.55}
 .b{position:absolute;left:138px;bottom:26px;width:max-content;max-width:392px;padding:14px 20px;opacity:0;transform:translateY(8px) scale(.97);transform-origin:0 100%;transition:opacity .13s,transform .18s cubic-bezier(.2,1.3,.4,1),color .15s;pointer-events:none}
@@ -10,7 +10,7 @@ body.rest #c{transform:translate(-8px,92px);transition:transform .26s cubic-bezi
 .who{font:700 12px/1 ui-rounded,system-ui;color:rgba(255,255,255,.68)}.stop .who{color:#FFD2CC}
 .meta{font:600 11px/1 ui-rounded,system-ui;color:rgba(255,255,255,.55);font-variant-numeric:tabular-nums}
 .who:empty,.meta:empty,.txt:empty{display:none}
-.txt{max-height:280px;overflow-y:auto;overflow-wrap:anywhere;white-space:pre-wrap;color:rgba(255,255,255,.92);-webkit-user-select:text;padding-right:6px}.txt::-webkit-scrollbar{width:3px}.txt::-webkit-scrollbar-thumb{background:rgba(255,255,255,.22);border-radius:3px}.txt::-webkit-scrollbar-track{background:transparent}
+.txt{max-height:280px;overflow-y:auto;overflow-wrap:anywhere;white-space:pre-wrap;color:rgba(255,255,255,.88);-webkit-user-select:text;padding-right:6px}.txt b{font-weight:700;color:#fff}.txt::-webkit-scrollbar{width:3px}.txt::-webkit-scrollbar-thumb{background:rgba(255,255,255,.22);border-radius:3px}.txt::-webkit-scrollbar-track{background:transparent}
 .has-who .txt:not(:empty),.busy .txt:not(:empty){margin-top:6px}
 .thinking .txt{color:rgba(255,255,255,.88);animation:pulse 2.2s ease-in-out infinite}
 .thinking .txt.swap{animation:swap .2s ease-out,pulse 2.2s ease-in-out .2s infinite}
@@ -20,7 +20,7 @@ body.rest #c{transform:translate(-8px,92px);transition:transform .26s cubic-bezi
 .imgs{display:none;flex-wrap:wrap;gap:6px;margin-top:10px}.typing:not(.busy) .imgs.on{display:flex}
 .thumb{position:relative;width:44px;height:44px;border-radius:10px;overflow:hidden;background:rgba(255,255,255,.1)}.thumb img{width:100%;height:100%;object-fit:cover;display:block}.thumb i{position:absolute;top:2px;right:2px;width:14px;height:14px;border-radius:999px;background:rgba(0,0,0,.75);color:#fff;font:700 10px/14px system-ui;text-align:center;cursor:pointer;font-style:normal}
 .txt:not(:empty)~.row,.has-who .row,.busy .row{margin-top:12px}
-textarea{flex:1;min-width:0;height:24px;max-height:120px;resize:none;border:0;outline:0;border-radius:0;background:transparent;color:#fff;font:400 13.5px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;padding:0;-webkit-user-select:text}
+textarea{flex:1;min-width:0;height:24px;max-height:120px;resize:none;border:0;outline:0;border-radius:0;background:transparent;color:#fff;font:400 14px/1.5 Menlo,monospace;padding:0;-webkit-user-select:text}
 textarea::placeholder{color:rgba(255,255,255,.6)}textarea::-webkit-scrollbar{width:0}
 button{border:0;border-radius:999px;font:700 13px/1 ui-rounded,system-ui;height:40px;padding:0 18px;cursor:pointer;white-space:nowrap}
 #stop{display:none;margin-left:auto;height:24px;padding:0 11px;font-size:11px;background:rgba(255,107,94,.18);color:#FFA8A1}
@@ -75,7 +75,8 @@ const rects=()=>{const r=[];if(B.classList.contains('on')){const q=B.getBounding
 new MutationObserver(rects).observe(B,{attributes:true,attributeFilter:['class']});
 new ResizeObserver(rects).observe(B);
 const state=(st,busy)=>{s.st=st;document.body.classList.toggle('rest',st=='rest');B.classList.toggle('busy',!!busy);B.classList.toggle('stop',st=='stop')};
-const cap=(who,text)=>{$('who').textContent=who;B.classList.toggle('has-who',!!who);B.classList.remove('thinking','wave');$('meta').textContent='';$('txt').textContent=text;wv='';peek=false;$('txt').scrollTop=0;show()};
+const fmt=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
+const cap=(who,text)=>{$('who').textContent=who;B.classList.toggle('has-who',!!who);B.classList.remove('thinking','wave');$('meta').textContent='';$('txt').innerHTML=fmt(text);wv='';peek=false;$('txt').scrollTop=0;show()};
 const thought=(who,text)=>{const prev=$('txt').textContent;$('who').textContent=who;B.classList.toggle('has-who',!!who);B.classList.remove('wave');B.classList.add('thinking');wv='';peek=false;if(text!==prev){$('txt').textContent=text;$('txt').classList.remove('swap');void $('txt').offsetWidth;$('txt').classList.add('swap')}show()};
 const meta=t=>{$('meta').textContent=t;rects()};
 const wave=(m,who)=>{cap(who,'');wv=m;B.classList.add('wave');show()};

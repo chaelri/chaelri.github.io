@@ -252,7 +252,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         }
     }
     func next() { guard !busy, !waiting.isEmpty else { return }; let w = waiting.removeFirst(); take(w.q, w.why, images: w.images) }
-    func plain(_ s: String) -> String { s.replacingOccurrences(of: #"[*`#]+"#, with: "", options: .regularExpression).trimmingCharacters(in: .whitespacesAndNewlines) }
+    func plain(_ s: String) -> String { s.replacingOccurrences(of: #"[`#]+"#, with: "", options: .regularExpression).trimmingCharacters(in: .whitespacesAndNewlines) }
     func finish(_ t: String, who: String = "") {
         show("say"); caption(who, t)
         hideAt = Date().addingTimeInterval(max(4, Double(t.split(separator: " ").count) * 0.38 + 2))
@@ -288,7 +288,8 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         if voice.isSpeaking { voice.stopSpeaking(at: .immediate) }
         ear.setDeaf(false)
     }
-    func speak(_ t: String) {
+    func speak(_ raw: String) {
+        let t = raw.replacingOccurrences(of: "**", with: "")
         stopSpeaking()
         let vid = prefs.string(forKey: "voice") ?? "en-US-BrianNeural"
         guard vid.hasSuffix("Neural"), let url = URL(string: "https://gemini-proxy-668755364170.asia-southeast1.run.app/edge-tts"),
