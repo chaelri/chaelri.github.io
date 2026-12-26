@@ -2982,7 +2982,9 @@ struct ChatWindow: View {
             }
             ZStack {
                 Color.clear
-                if let session = model.viewing {
+                if model.showCometLog {
+                    CometChat(model: model)
+                } else if let session = model.viewing {
                     ChatView(model: model, session: session, send: send, close: close, end: end, expand: expand, popOut: { popOut(session) }).id(session.id)
                 } else if model.expanded {
                     Text("Pick a chat on the left, or start a new one")
@@ -2991,11 +2993,11 @@ struct ChatWindow: View {
                 }
             }
             .frame(maxWidth: .infinity)
+            .onChange(of: model.viewing?.id) { _, id in if id != nil { model.showCometLog = false } }
         }
         .overlay { if model.showPair { PairSheet(model: model, pair: { RemoteUI.pair?() }, allow: { RemoteUI.allow?($0) },
                                                   power: { RemoteUI.power?() }, forget: { RemoteUI.forget?() }) } }
         .overlay { if model.showBatLog { BatteryLogSheet(model: model) } }
-        .overlay { if model.showCometLog { CometLogSheet(model: model) } }
         .clipShape(shape)
         .glassEffect(.regular.tint(.black.opacity(model.expanded ? 0.8 : 0.55)), in: shape)   // dark enough to read over a bright page
         .frame(minWidth: 420, minHeight: 360)
@@ -3226,7 +3228,7 @@ struct Sidebar: View {
     var cometRow: some View {
         Button { model.showCometLog = true } label: {
             HStack(spacing: 8) {
-                Image(systemName: "sparkles").font(.system(size: 12, weight: .bold)).frame(width: 14)
+                Image(nsImage: cometLogo).resizable().scaledToFit().frame(width: 24, height: 24)
                 Text("Comet").font(.system(size: 13, weight: .bold, design: .rounded))
                 Spacer(minLength: 0)
                 Text("Chat history").font(.system(size: 11, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(0.6))
@@ -3234,7 +3236,7 @@ struct Sidebar: View {
             }
             .foregroundStyle(.white)
             .padding(.horizontal, 12).frame(height: 40)
-            .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.06)))
+            .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(model.showCometLog ? 0.16 : 0.06)))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -3447,7 +3449,8 @@ struct Sidebar: View {
                     }
                     ForEach(liveChats, id: \.id) { l in
                         let v = Viewing(id: l.id, name: l.name, folder: l.folder, pids: l.pids, transcript: l.transcript)
-                        row(id: l.id, title: l.name, detail: l.detail, selected: model.viewing?.id == l.id, provider: 0, doubleAction: { popOut(v) }, closeAction: { closeChat(l.id, false) }) {
+                        row(id: l.id, title: l.name, detail: l.detail, selected: model.viewing?.id == l.id && !model.showCometLog, provider: 0, doubleAction: { popOut(v) }, closeAction: { closeChat(l.id, false) }) {
+                            model.showCometLog = false
                             open(v)
                         }
                     }
@@ -3461,7 +3464,8 @@ struct Sidebar: View {
                         let base = busy ? "Thinking" : waitingTlw ? "Waiting" : "Idle"
                         let shellCount = model.externalShells[ext.id]?.count ?? 0
                         row(id: ext.id, title: ext.chat.name, detail: shellCount > 0 ? base + " · " + shellNote(shellCount) : base,
-                            selected: model.viewing?.id == ext.id, provider: ext.provider, sonnet: isSonnet, doubleAction: { popOut(ext.chat) }, closeAction: { closeChat(ext.id, true) }) {
+                            selected: model.viewing?.id == ext.id && !model.showCometLog, provider: ext.provider, sonnet: isSonnet, doubleAction: { popOut(ext.chat) }, closeAction: { closeChat(ext.id, true) }) {
+                            model.showCometLog = false
                             open(ext.chat)
                         }
                     }
@@ -7987,30 +7991,26 @@ enum AlwaysOn {
 }
 
 // Battery log: last 24h curve, lid-closed sessions and what changed. Same data the phone shows.
-struct CometLogSheet: View {
+let cometLogo = NSImage(contentsOfFile: repoRootPath + "/battery-island/icon/comet.png") ?? NSImage()
+
+// Comet's history, drawn like any other chat in the canvas.
+struct CometChat: View {
     @ObservedObject var model: Coding
     struct Turn: Decodable { let t: Double; let q: String; let a: String; let who: String }
-    final class Store: ObservableObject { @Published var turns = CometLogSheet.load() }
+    final class Store: ObservableObject { @Published var turns = CometChat.load() }
     @StateObject private var store = Store()
     private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
     static func load() -> [Turn] {
         let file = NSHomeDirectory() + "/Library/Application Support/Comet/chat.jsonl"
-        let lines = ((try? String(contentsOfFile: file, encoding: .utf8)) ?? "").split(separator: "\n").suffix(100)
+        let lines = ((try? String(contentsOfFile: file, encoding: .utf8)) ?? "").split(separator: "\n").suffix(40)
         return lines.compactMap { try? JSONDecoder().decode(Turn.self, from: Data($0.utf8)) }
     }
     static func clock(_ t: Double) -> String { let f = DateFormatter(); f.dateFormat = "EEE h:mm a"; return f.string(from: Date(timeIntervalSince1970: t)) }
-    func bubble(_ text: String, mine: Bool) -> some View {
-        Text(text).font(.system(size: 12, weight: .medium, design: .rounded)).foregroundStyle(.white)
-            .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, 12).padding(.vertical, 8)
-            .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(mine ? 0.18 : 0.08)))
-            .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
-            .padding(mine ? .leading : .trailing, 32)
-    }
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                Text("Comet").font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(.white)
+            HStack(spacing: 8) {
+                Image(nsImage: cometLogo).resizable().scaledToFit().frame(width: 24, height: 24)
+                Text("Comet").font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(.white)
                 Spacer()
                 Button { model.showCometLog = false } label: {
                     Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
@@ -8021,21 +8021,22 @@ struct CometLogSheet: View {
             }
             .padding(16)
             ScrollView {
-                VStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 8) {
                     if store.turns.isEmpty {
-                        Text("Nothing yet. Chats with Comet show up here.").font(.system(size: 12, design: .rounded)).foregroundStyle(.white.opacity(0.6))
+                        Text("Nothing yet. Chats with Comet show up here.").font(term(12)).foregroundStyle(.white.opacity(0.6))
                     }
                     ForEach(Array(store.turns.enumerated()), id: \.offset) { _, turn in
-                        Text("\(turn.who) · \(Self.clock(turn.t))").font(.system(size: 11, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(0.5)).padding(.top, 8)
-                        bubble(turn.q, mine: true)
-                        bubble(turn.a, mine: false)
+                        Text("\(turn.who) · \(Self.clock(turn.t))").font(term(11)).foregroundStyle(.white.opacity(0.5))
+                            .frame(maxWidth: .infinity).padding(.top, 8)
+                        MessageView(message: Message(id: "q\(turn.t)", kind: .me, text: turn.q))
+                        MessageView(message: Message(id: "a\(turn.t)", kind: .claude, text: turn.a))
                     }
                 }
-                .padding(.horizontal, 16).padding(.bottom, 16)
+                .padding(.horizontal, 24).padding(.bottom, 24)
+                .frame(maxWidth: 900).frame(maxWidth: .infinity)
             }
             .defaultScrollAnchor(.bottom)
         }
-        .background(Color.black.opacity(0.96).contentShape(Rectangle()).onTapGesture {})
         .onReceive(tick) { _ in let new = Self.load(); if new.count != store.turns.count || new.last?.t != store.turns.last?.t { store.turns = new } }
     }
 }
