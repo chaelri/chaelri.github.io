@@ -7981,19 +7981,33 @@ enum CometPhone {
         let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/launchctl"); p.arguments = ["kickstart", "gui/\(getuid())/com.charlie.comet"]; try? p.run()
         DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: post)
     }
+    // Pictures from the phone's camera, kept where Comet keeps pasted ones and gone after a day.
+    static func pictures(_ raw: Any?) -> String {
+        let shots = (raw as? [String] ?? []).suffix(3).compactMap { Data(base64Encoded: $0) }.filter { $0.count < 1_500_000 && $0.starts(with: [0xFF, 0xD8]) }
+        guard !shots.isEmpty else { return "" }
+        let fm = FileManager.default, dir = NSHomeDirectory() + "/Library/Application Support/Comet/pastes"
+        try? fm.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        for f in (try? fm.contentsOfDirectory(atPath: dir)) ?? [] where f.hasPrefix("phonecam-") {
+            if let m = (try? fm.attributesOfItem(atPath: dir + "/" + f))?[.modificationDate] as? Date, Date().timeIntervalSince(m) > 86400 { try? fm.removeItem(atPath: dir + "/" + f) }
+        }
+        return shots.compactMap { d in
+            let path = dir + "/phonecam-\(UUID().uuidString).jpg"
+            return fm.createFile(atPath: path, contents: d, attributes: [.posixPermissions: 0o600]) ? path : nil
+        }.joined(separator: "\n")
+    }
     static func command(_ c: [String: Any]) {
-        let what = c["do"] as? String ?? "", id = c["cid"] as? String ?? ""
+        let what = c["do"] as? String ?? "", id = c["cid"] as? String ?? "", pics = pictures(c["shots"])
         pushLog("comet: phone \(what)")
         switch what {
         case "listen", "cancel", "stop", "dismiss": tell(["phone": what, "cid": id])
-        case "ask": tell(["phoneAsk": String((c["text"] as? String ?? "").prefix(4000)), "cid": id])
+        case "ask": tell(["phoneAsk": String((c["text"] as? String ?? "").prefix(4000)), "cid": id, "images": pics])
         case "voice":
             tell(["phone": "heard", "cid": id])
             guard let audio = (c["audio"] as? String).flatMap({ Data(base64Encoded: $0) }), audio.count < 12_000_000 else { return tell(["phoneAsk": "", "cid": id]) }
             Whisper.data(audio, ext: c["ext"] as? String == "webm" ? "webm" : "m4a") { text in
                 // what Whisper writes when there was nothing to hear
                 let nothing = text.range(of: #"^(you|thank you|thanks for watching|bye)?[.! ]*$"#, options: [.regularExpression, .caseInsensitive]) != nil
-                tell(["phoneAsk": nothing ? "" : text, "cid": id])
+                tell(["phoneAsk": nothing ? "" : text, "cid": id, "images": pics])
             }
         default: break
         }

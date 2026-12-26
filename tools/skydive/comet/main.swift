@@ -274,7 +274,8 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             let judge = why == .asked ? "" : why == .named ? "(Overheard: your name came up while Charlie was talking, and this is everything around it, other voices or a video included. Work out whether Charlie is talking to you and what he wants; the request may come before your name. If your name is only mentioned, it is not for you. If he only called you, reply: Yes?" + careful
                 : "(Said right after your last answer, without your name. It may be Charlie going on with you, or talking to someone else, or a video." + careful
             let away = phoneAsks.remove(q) != nil ? "(From Charlie's phone: he cannot see this Mac's screen, so say in the answer what you found or did.)\n" : ""
-            let full = away + cut + judge + (missed.isEmpty ? q : "(Charlie was just talking to the other assistant in Comet. So far:\n\(missed)\n)\n\n\(q)")
+            let camera = images.contains { $0.contains("/phonecam-") } ? "(The pictures are from his phone's camera, oldest first, taken while he was saying this: it is what is in front of him now. Answer about what you see, short and plain, because it is read out to him. Do not open anything on the Mac for it.)\n" : ""
+            let full = away + camera + cut + judge + (missed.isEmpty ? q : "(Charlie was just talking to the other assistant in Comet. So far:\n\(missed)\n)\n\n\(q)")
             busySince = at; lastMeta = ""; js("meta('')")
             b.onThought = { [weak self] t in
                 guard let self, self.busy else { return }

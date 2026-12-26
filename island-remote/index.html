@@ -522,6 +522,13 @@ html.portRot .peekFull .peekPane{position:absolute;left:50%;top:50%;width:100cqh
 #cmHill:focus-visible{outline:2px solid #fff;outline-offset:-2px}
 #cmX{position:absolute;right:0;top:50%;margin-top:-22px;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.12);display:grid;place-items:center;pointer-events:auto}
 #cmX svg{width:16px;height:16px}
+#cmEyeCam{position:absolute;left:0;top:50%;margin-top:-22px;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.12);display:grid;place-items:center;pointer-events:auto}
+#cmEyeCam[aria-pressed="true"]{background:#fff;color:#111}
+#cmEyeCam svg,.cmCam button svg{width:20px;height:20px}
+.cmCam{padding:8px;margin-bottom:16px}
+.cmCam video{display:block;width:100%;height:min(46vh,420px);object-fit:cover;border-radius:18px;background:#000}
+.cmCam video.me{transform:scaleX(-1)}
+.cmCam button{position:absolute;bottom:16px;right:16px;width:44px;height:44px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;display:grid;place-items:center}
 .cmAsk{display:flex;align-items:flex-end;gap:8px;padding:8px 8px 8px 20px;margin-bottom:16px}
 .cmAsk textarea{flex:1;min-width:0;height:44px;max-height:120px;padding:11px 0;border:0;outline:0;background:none;color:#fff;font:400 16px/22px ui-rounded,-apple-system,system-ui,sans-serif;resize:none}
 .cmAsk textarea::placeholder{color:var(--t2)}
@@ -646,7 +653,8 @@ html.portRotR{--st:env(safe-area-inset-right);--sb:env(safe-area-inset-left);--s
     <div class="teamsList hide" id="teamsList"></div>
     <section class="cm" id="cm" aria-label="Comet">
       <div id="cmTop"></div>
-      <div class="cmSeat"><canvas id="cmC" aria-hidden="true"></canvas><button id="cmHill" aria-label="Talk to Comet. Hold to type."></button><button id="cmX" class="hide" aria-label="Cancel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <div class="cmBlob cmCam hide" id="cmCam"><video id="cmVid" autoplay playsinline muted></video><button id="cmFlip" aria-label="Switch camera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 9M20 4v5h-5M20 12a8 8 0 0 1-13.7 5.6L4 15M4 20v-5h5"/></svg></button></div>
+      <div class="cmSeat"><canvas id="cmC" aria-hidden="true"></canvas><button id="cmEyeCam" aria-label="Let Comet see through the camera" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg></button><button id="cmHill" aria-label="Talk to Comet. Hold to type."></button><button id="cmX" class="hide" aria-label="Cancel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
       <form class="cmBlob cmAsk hide" id="cmAsk"><textarea id="cmT" rows="1" placeholder="Ask Comet" aria-label="Ask Comet" enterkeyhint="send"></textarea><button id="cmGo" aria-label="Send" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></form>
       <div id="cmShotBox"></div>
       <div id="cmBottom" aria-live="polite"></div>
@@ -2037,6 +2045,43 @@ const comet = (() => {
   const pop = (el, from) => el.animate([{transform: from, opacity: 0}, {transform: "none", opacity: 1}], {duration: 380, easing: "cubic-bezier(.2,1.2,.4,1)"});
   const tell = async (what, more = {}) => { const r = await send("comet", {do: what, cid, ...more}); return !!r?.ok; };
 
+  /* The camera: a few small pictures go with the words, and the answer is read out. */
+  let cam = null, face = "environment", shots = [], snapT = 0, camFor = "", spoken = "";
+  const vid = $("cmVid"), voiceOut = new Audio();
+  const QUIET = "data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA==";
+  function snap() {
+    if (!cam || !vid.videoWidth) return "";
+    const k = Math.min(1, 1024 / Math.max(vid.videoWidth, vid.videoHeight)), c = document.createElement("canvas");
+    c.width = vid.videoWidth * k; c.height = vid.videoHeight * k; c.getContext("2d").drawImage(vid, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg", .6).split(",")[1];
+  }
+  function camOff() {
+    cam?.getTracks().forEach(t => t.stop()); cam = null; vid.srcObject = null; clearInterval(snapT); voiceOut.pause(); window.speechSynthesis?.cancel();
+    $("cmCam").classList.add("hide"); $("cmEyeCam").setAttribute("aria-pressed", "false");
+  }
+  async function camOn() {
+    camOff(); $("cmEyeCam").setAttribute("aria-pressed", "true");
+    let got;
+    try { got = await navigator.mediaDevices.getUserMedia({video: {facingMode: face, width: {ideal: 1280}}}); }
+    catch { camOff(); note = "Allow the camera for Island in your iPhone Settings, then tap it again."; return draw(); }
+    if ($("cmEyeCam").getAttribute("aria-pressed") !== "true" || cam) return got.getTracks().forEach(t => t.stop());
+    cam = got; vid.srcObject = got; vid.classList.toggle("me", face === "user"); vid.play().catch(() => {});
+    $("cmCam").classList.remove("hide");
+  }
+  // iPhone only lets sound start from a tap, so the player is opened on the tap and used when the answer comes
+  function unlock() { if (!cam) return; window.speechSynthesis?.cancel(); voiceOut.src = QUIET; voiceOut.play().catch(() => {}); }
+  async function say(text, me) {
+    const t = text.replace(/[*`#]/g, "");
+    try {
+      const r = await fetch("https://gemini-proxy-668755364170.asia-southeast1.run.app/edge-tts", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({text: t, voice: "en-US-BrianNeural"}), signal: AbortSignal.timeout(8000)});
+      const j = await r.json(); if (!j.audioBase64) throw 0;
+      if (cid !== me || !cam || phase === "listen") return;
+      voiceOut.src = "data:audio/mp3;base64," + j.audioBase64; await voiceOut.play();
+    } catch { if (cid === me && cam && window.speechSynthesis) speechSynthesis.speak(new SpeechSynthesisUtterance(t)); }
+  }
+  $("cmEyeCam").onclick = () => cam || $("cmEyeCam").getAttribute("aria-pressed") === "true" ? camOff() : camOn();
+  $("cmFlip").onclick = () => { face = face === "user" ? "environment" : "user"; camOn(); };
+
   /* Talking: tap, talk, tap. */
   function free() { stream?.getTracks().forEach(t => t.stop()); audio?.close().catch(() => {}); stream = audio = an = null; s.mic = 0; }
   async function listen() {
@@ -2051,24 +2096,29 @@ const comet = (() => {
     rec.start(1000); t0 = Date.now(); phase = "listen";
     audio = new (window.AudioContext || window.webkitAudioContext)(); an = audio.createAnalyser(); an.fftSize = 256; buf = new Uint8Array(256);
     audio.createMediaStreamSource(stream).connect(an); draw();
+    shots = []; clearInterval(snapT);
+    if (cam) snapT = setInterval(() => { const p = snap(); if (p) shots = [...shots.slice(-1), p]; }, 3000);
   }
-  function cancel() { if (phase !== "listen" && phase !== "starting") return; const r = rec; rec = null; phase = "idle"; if (r && r.state !== "inactive") { r.onstop = null; r.stop(); } free(); tell("cancel"); draw(); }
+  function cancel() { if (phase !== "listen" && phase !== "starting") return; clearInterval(snapT); const r = rec; rec = null; phase = "idle"; if (r && r.state !== "inactive") { r.onstop = null; r.stop(); } free(); tell("cancel"); draw(); }
   function process() {
     if (phase === "starting" || Date.now() - t0 < 400) return cancel();
     const r = rec, me = cid; rec = null; phase = "sent"; sentAt = Date.now(); draw();
+    clearInterval(snapT);
+    const pics = cam ? [...shots, snap()].filter(Boolean) : []; camFor = pics.length ? me : "";
     r.onstop = async () => {
       free();
       const blob = new Blob(chunks, {type: chunks[0]?.type || "audio/mp4"});
       if (blob.size < 500) { phase = "idle"; note = "I didn't hear anything. Tap me and try again."; tell("cancel"); return draw(); }
       const data = await new Promise(ok => { const f = new FileReader(); f.onload = () => ok(f.result.split(",")[1]); f.readAsDataURL(blob); });
-      if (!await tell("voice", {audio: data, ext: blob.type.includes("webm") ? "webm" : "m4a"}) && cid === me) lost();
+      if (!await tell("voice", {audio: data, ext: blob.type.includes("webm") ? "webm" : "m4a", shots: pics}) && cid === me) lost();
     };
     r.stop();
   }
   function lost() { phase = "idle"; note = "That didn't reach your Mac. Check the connection and try again."; draw(); }
-  async function ask(text) { cid = Math.random().toString(36).slice(2); const me = cid; phase = "sent"; sentAt = Date.now(); note = ""; draw(); if (!await tell("ask", {text}) && cid === me) lost(); }
+  async function ask(text) { cid = Math.random().toString(36).slice(2); const me = cid; phase = "sent"; sentAt = Date.now(); note = ""; const pics = [snap()].filter(Boolean); camFor = pics.length ? me : ""; draw(); if (!await tell("ask", {text, shots: pics}) && cid === me) lost(); }
   function tap() {
     if (stale) return;
+    unlock();
     if (typing) { const v = T.value.trim(); type(false); if (v) return ask(v); }
     if (phase === "listen" || phase === "starting") process(); else if (phase === "idle") listen();
   }
@@ -2086,7 +2136,7 @@ const comet = (() => {
   T.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); go(); } else if (e.key === "Escape") type(false); };
   T.onfocus = () => setTimeout(() => cm.scrollIntoView({block: "nearest", behavior: "smooth"}), 380);
   T.onblur = () => setTimeout(() => { if (typing && !T.value.trim() && document.activeElement !== T && !held) type(false); }, 200);
-  const go = () => { const v = T.value.trim(); if (v) { type(false); ask(v); } };
+  const go = () => { const v = T.value.trim(); if (v) { type(false); unlock(); ask(v); } };
   form.onsubmit = e => { e.preventDefault(); go(); };
   $("cmGo").onpointerdown = e => e.preventDefault();   // keep the keyboard until it is sent
 
@@ -2105,7 +2155,7 @@ const comet = (() => {
   hillB.addEventListener("contextmenu", e => e.preventDefault());
   hillB.addEventListener("click", e => { if (e.detail === 0) tap(); });   // VoiceOver and keyboards
   $("cmX").onclick = cancel;
-  document.addEventListener("visibilitychange", () => { if (document.hidden) cancel(); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) { cancel(); camOff(); } });
 
   /* The peek: not the real screen, a small drawing of what Comet is doing there. */
   function kind(st) {
@@ -2187,6 +2237,7 @@ const comet = (() => {
       set(top, showDone ? `<div style="display:flex;flex-direction:column;gap:8px">${open ? `<div class="cmBlob">${steps(all, false)}</div>` : ""}<button class="cmDone${open ? " open" : ""}" id="cmMore" aria-expanded="${open}">${CK}<span>${all.length} step${all.length > 1 ? "s" : ""} · ${secs(c.t1 - c.t0)}</span><svg class="chv" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></button></div>` : "", "translateY(16px) scale(.8)");
       if ($("cmMore")) $("cmMore").onclick = () => { openSteps = open ? "" : c.id; draw(); };
     }
+    if (camFor && camFor === cid && c.seen === cid && !busy && phase === "idle" && c.answer && !c.brief && c.id !== spoken && c.t1 > sentAt - 3000) { spoken = c.id; say(c.answer, cid); }
     // below: what came out
     const fresh = c.answer && !busy && c.id !== shut && c.closed !== c.id && Date.now() - c.t1 < (c.brief ? 6000 : 600000), text = note || (phase === "idle" && fresh ? c.answer : "");
     set($("cmBottom"), text ? `<div class="cmBlob cmOut${note || c.bad ? " bad" : ""}">${answer(text)}<button id="cmShut" aria-label="Close answer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>` : "", "translateY(-24px) scale(.6)");
@@ -2201,7 +2252,7 @@ const comet = (() => {
     if (cmWant) resumePeek(); else if (peekES && view === "list") pausePeek();
     mood = phase === "listen" || phase === "starting" || c.ear === "mac" && !busy ? "listen" : waiting ? "think" : busy ? (all.length && !c.now ? "work" : "think") : c.answer && c.bad && fresh ? "stop" : fresh && Date.now() - c.t1 < 1800 ? "say" : "rest";
   }
-  setInterval(() => { if (!document.hidden && view === "list" && box.state) { if (phase === "listen" && Date.now() - t0 > 120000) process(); draw(); } }, 1000);
+  setInterval(() => { if (view !== "list" && cam) camOff(); if (!document.hidden && view === "list" && box.state) { if (phase === "listen" && Date.now() - t0 > 120000) process(); draw(); } }, 1000);
 
   /* Same character as on the Mac (tools/skydive/comet/ui.html) */
   let mood = "rest", last = 0, amp = 0, W = 0;

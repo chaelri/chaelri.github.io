@@ -66,9 +66,12 @@ extension App {
             phoneDone(); phoneAt = Date()
             var q = t.trimmingCharacters(in: .whitespacesAndNewlines)
             if case .direct(let r) = Name.call(q) { q = r }   // "Comet, ..." out of habit
+            let pics = (d["images"] ?? "").split(separator: "\n").map(String.init).filter { $0.hasPrefix(home + "/pastes/phonecam-") && FileManager.default.fileExists(atPath: $0) }
+            if !pics.isEmpty, !q.contains(where: { $0.isLetter || $0.isNumber }) { q = "What do you see?" }
             guard q.contains(where: { $0.isLetter || $0.isNumber }) else { return toast("I didn't catch that. Tap me and try again.") }
             phoneAsks.insert(q); note("asked from the phone")
             if typing { keep = false; closeType() }
+            if !pics.isEmpty, case .ask = route(q) { return take(q, images: pics) }   // "stop" and the like need no picture
             return take(q)
         }
         switch d["phone"] {
