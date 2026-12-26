@@ -5,16 +5,13 @@ import Foundation
 final class Live {
     static let file = home + "/live.json", changed = Notification.Name("com.charlie.comet.live")
     private var d: [String: Any] = [:], steps: [[String: String]] = [], kept: ([String: Any], [[String: String]])?, last = Data(), due = false
-    var chain = false   // the next one was waiting in line: the answer before it stays on the phone
     private static let filler: Set<String> = ["Thinking…", "Working on your request…", "Checking the result…", "Working on it…", "Trying another way…"]
     private var now: Double { (Date().timeIntervalSince1970 * 1000).rounded() }
 
     // quiet: overheard, so nothing shows until it turns out to be for Comet
     func begin(_ q: String, quiet: Bool = false) {
         if quiet { kept = kept ?? (d, steps) } else { kept = nil }
-        let before = chain && !quiet && d["brief"] as? Bool != true ? [d["prior"], d["answer"]].compactMap { $0 as? String }.joined(separator: "\n\n") : ""
-        chain = false; d["prior"] = before.isEmpty ? nil : String(before.suffix(6000))
-        for k in ["answer", "bad", "brief", "now", "t1"] { d[k] = nil }
+        for k in ["answer", "bad", "brief", "now", "t1", "closed"] { d[k] = nil }
         d["id"] = UUID().uuidString; d["q"] = String(q.prefix(400)); d["busy"] = true; d["t0"] = now; steps = []
         publish()
     }
@@ -32,14 +29,16 @@ final class Live {
     // brief: a passing word such as "Stopped.", not an answer to keep
     func answer(_ t: String, bad: Bool = false, brief: Bool = false) {
         kept = nil
-        if d["busy"] as? Bool != true { d["id"] = UUID().uuidString; d["q"] = ""; d["t0"] = now; steps = []; d["prior"] = nil }
+        if d["busy"] as? Bool != true { d["id"] = UUID().uuidString; d["q"] = ""; d["t0"] = now; steps = [] }
         // its own first words of the answer are not a step
         let said = t.replacingOccurrences(of: #"[*`#]+"#, with: "", options: .regularExpression)
         if let l = steps.last?["t"]?.trimmingCharacters(in: CharacterSet(charactersIn: "…. ")), l.count > 3, said.contains(l) { steps.removeLast() }
-        d["busy"] = false; d["now"] = nil; d["t1"] = now; d["answer"] = String(t.prefix(6000)); d["bad"] = bad; d["brief"] = brief
+        d["closed"] = nil; d["busy"] = false; d["now"] = nil; d["t1"] = now; d["answer"] = String(t.prefix(6000)); d["bad"] = bad; d["brief"] = brief
         publish()
     }
     func idle() { drop(); if d["busy"] as? Bool == true { d["busy"] = false; d["now"] = nil; d["t1"] = now; publish() } }
+    // the Mac put its bubble away: the phone and the watch do too
+    func close() { if d["busy"] as? Bool != true, let id = d["id"] as? String { set("closed", id) } }
     func set(_ k: String, _ v: Any) { d[k] = v; publish() }
 
     func publish(again: Bool = false) {

@@ -10,6 +10,7 @@ import WatchKit
 enum Mood: String { case idle, listen, think, work, say, stop }
 
 struct Moment: Equatable {
+    var closed = ""
     var id = "", q = "", answer = "", now = "", ear = "", seen = "", st = ""
     var steps: [String] = []
     var busy = false
@@ -63,7 +64,7 @@ struct Moment: Equatable {
         if !scene.ear.isEmpty { return .listen }
         return scene.busy && scene.st.isEmpty ? .think : .idle
     }
-    var answered: Bool { pending.isEmpty && !scene.busy && !scene.answer.isEmpty && dismissed != scene.id }
+    var answered: Bool { pending.isEmpty && !scene.busy && !scene.answer.isEmpty && dismissed != scene.id && (scene.closed != scene.id || speaking) }   // gone from the Mac, gone here (once read out)
     // Ducked behind the bottom edge, as on the Mac when there is nothing going on.
     var resting: Bool {
         if let p = UserDefaults.standard.string(forKey: "pose") { return p == "rest" }
@@ -100,7 +101,7 @@ struct Moment: Equatable {
 
     private func take(_ d: [String: Any]) {
         var s = Moment()
-        s.id = d["id"] as? String ?? ""; s.q = d["q"] as? String ?? ""; s.answer = d["answer"] as? String ?? ""; s.now = d["now"] as? String ?? ""
+        s.id = d["id"] as? String ?? ""; s.closed = d["closed"] as? String ?? ""; s.q = d["q"] as? String ?? ""; s.answer = d["answer"] as? String ?? ""; s.now = d["now"] as? String ?? ""
         s.ear = d["ear"] as? String ?? ""; s.seen = d["seen"] as? String ?? ""; s.st = d["st"] as? String ?? ""
         s.busy = d["busy"] as? Bool ?? false; s.t0 = d["t0"] as? Double ?? 0
         s.steps = (d["steps"] as? [[String: Any]] ?? []).compactMap { $0["t"] as? String }

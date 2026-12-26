@@ -2182,13 +2182,13 @@ const comet = (() => {
       if ($("cmList")._h !== html) { $("cmList")._h = html; $("cmList").innerHTML = html; }
       $("cmTime").textContent = (more ? `${cur.length} steps · ` : "") + secs(Date.now() - c.t0);
     } else {
-      const showDone = c.answer && !c.brief && all.length && c.id !== shut && Date.now() - c.t1 < 600000 && phase === "idle";
+      const showDone = c.answer && !c.brief && all.length && c.id !== shut && c.closed !== c.id && Date.now() - c.t1 < 600000 && phase === "idle";
       const open = openSteps === c.id;
       set(top, showDone ? `<div style="display:flex;flex-direction:column;gap:8px">${open ? `<div class="cmBlob">${steps(all, false)}</div>` : ""}<button class="cmDone${open ? " open" : ""}" id="cmMore" aria-expanded="${open}">${CK}<span>${all.length} step${all.length > 1 ? "s" : ""} · ${secs(c.t1 - c.t0)}</span><svg class="chv" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></button></div>` : "", "translateY(16px) scale(.8)");
       if ($("cmMore")) $("cmMore").onclick = () => { openSteps = open ? "" : c.id; draw(); };
     }
     // below: what came out
-    const fresh = c.answer && !busy && c.id !== shut && Date.now() - c.t1 < (c.brief ? 6000 : 600000), keep = c.prior && c.id + "p" !== shut && (busy || fresh) ? c.prior : "", text = note || (phase === "idle" ? [keep, fresh ? c.answer : ""].filter(Boolean).join("\n\n") : "");
+    const fresh = c.answer && !busy && c.id !== shut && c.closed !== c.id && Date.now() - c.t1 < (c.brief ? 6000 : 600000), text = note || (phase === "idle" && fresh ? c.answer : "");
     set($("cmBottom"), text ? `<div class="cmBlob cmOut${note || c.bad ? " bad" : ""}">${answer(text)}<button id="cmShut" aria-label="Close answer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>` : "", "translateY(-24px) scale(.6)");
     if ($("cmShut")) $("cmShut").onclick = () => { if (note) note = ""; else { shut = localStorage.cometShut = c.id + (busy ? "p" : ""); if (!busy) tell("dismiss"); } draw(); };
     // the screen: live while it works, then how it ended

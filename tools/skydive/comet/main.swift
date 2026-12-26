@@ -183,7 +183,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         if m == "think" { thought(who, "Thinking…") } else { caption(who, ""); js("wave('\(m)',\(lit(who)))") }
     }
     func rest() {
-        hideAt = nil; caption("", "")
+        hideAt = nil; live.close(); caption("", "")
         if staying, !keep, !typing { return show("stay") }
         if keep { show("idle"); if !typing { openType(hover: false) } } else if typing { show("idle") } else { show("rest") }
     }
@@ -300,7 +300,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/launchctl"); p.arguments = ["kickstart", "-k", "gui/\(getuid())/com.charlie.comet"]; try? p.run()
         }
     }
-    func next() { guard !busy, !waiting.isEmpty else { return }; let w = waiting.removeFirst(); live.chain = true; live.set("next", waiting.count); take(w.q, w.why, images: w.images) }
+    func next() { guard !busy, !waiting.isEmpty else { return }; let w = waiting.removeFirst(); live.set("next", waiting.count); take(w.q, w.why, images: w.images) }
     func plain(_ s: String) -> String { s.replacingOccurrences(of: #"[`#]+|\*\*"#, with: "", options: .regularExpression).trimmingCharacters(in: .whitespacesAndNewlines) }
     // Long enough to read once. What does not fit the box is scrolled, and pointing at it stops the clock.
     func readTime(_ t: String) -> Double { min(20, max(3, 1.5 + Double(t.split(whereSeparator: { $0.isWhitespace }).count) * 0.27)) }
