@@ -8,8 +8,18 @@ let blingDir = NSHomeDirectory() + "/bling", statusFile = blingDir + "/skydive.j
 var stepNow = "Working"
 func status(_ acting: Bool, _ step: String? = nil) {
     if let step { stepNow = step }
-    let d: [String: Any] = ["pid": Int(getpid()), "step": stepNow, "acting": acting, "at": Date().timeIntervalSince1970]
+    let d = stepInfo.merging(["pid": Int(getpid()), "step": stepNow, "acting": acting, "at": Date().timeIntervalSince1970, "guide": guiding]) { $1 }
     if let j = try? JSONSerialization.data(withJSONObject: d) { try? j.write(to: URL(fileURLWithPath: statusFile), options: .atomic) }
+}
+// What Comet's phone card draws: the action, what it is on, in which app, and how far along. Never the typed text.
+var stepInfo: [String: Any] = [:]
+func detail(_ parts: [String], _ i: Int, _ n: Int) {
+    var a: [String] = [], app = stepInfo["app"] as? String ?? appName, k = 0
+    while k < parts.count {
+        if parts[k] == "--app", k + 1 < parts.count { app = parts[k + 1] }
+        if parts[k].hasPrefix("--") { k += ["--grid", "--text", "--new", "--stdin"].contains(parts[k]) ? 1 : 2 } else { a.append(parts[k]); k += 1 }
+    }
+    stepInfo = ["v": a.first ?? "", "x": a.first == "type" ? "" : String((a.count > 1 ? a[1] : "").prefix(120)), "app": app, "i": i, "n": n]
 }
 func clearStatus() { try? FileManager.default.removeItem(atPath: statusFile) }
 // Plain words for a step. Typed text stays private.
@@ -25,7 +35,8 @@ func describe(_ parts: [String]) -> String {
     case "skim": return "Looking through the page"
     case "tidy": return "Closing the windows"
     case "hover": return "Pointing at \(x)"
-    case "fill": return "Filling \(x)"
+    case "fill", "set": return "Filling \(x)"
+    case "press": return "Pressing \(x)"
     case "type": return "Typing"
     case "key": return "Pressing \(x)"
     case "phone": return "Opening \(x) on the iPhone"

@@ -18,8 +18,8 @@ Build: `./build.sh`. Test: `test/features.sh` and `test/run.sh 3` (moves the rea
 |---|---|
 | Look | `read [--text] [--new]`, `ocr ["filter"]`, `find "x"`, `tabs`, `windows`, `url`, `shot FILE [--grid]` |
 | Go | `open "https://..."`, `open AppName`, `tab "part of title"`, `front` |
-| Press | `click`, `dblclick`, `rightclick`, `hover "label"`, `clicktext "painted text"`, `clickxy X Y` |
-| Text | `fill "label" "text"` (clicks, replaces, reads back), `type "text"` (into the focused box), `key cmd+shift+4` |
+| Press | `press "label"` (no pointer, the window can stay behind), `click`, `dblclick`, `rightclick`, `hover "label"`, `clicktext "painted text"`, `clickxy X Y` |
+| Text | `set "label" "text"` (no pointer), `fill "label" "text"` (clicks, replaces, reads back), `type "text"` (into the focused box), `key cmd+shift+4` |
 | Menus | `menu "File > Export as PDF"`: any menu bar item. In Mac apps this beats hunting for buttons |
 | Move | `scroll down 800 [--at "label in that pane"]`, `drag "thing" "place"`, `drag "thing" by 200 0` |
 | Show | `folder DIR [name]` opens a real Finder window and clicks into it, `look FILE` Quick Look, `page URL [--text]` a new tab in the Chrome window in use (a new window only if there is none) (`--text` = skim it), `tidy close` or `tidy keep` closes only what these opened (`tour.swift`) |
@@ -116,9 +116,14 @@ The little agy hill at the top middle. Starts at login: launchd `com.charlie.com
 - **Test:** `comet sights "command"` prints what a command would open.
 - **What it knows** (`brief.md`, read fresh, no rebuild): goals and limits, not a list of abilities. Do not add per-app instructions there; fix the tool instead. It keeps its own tricks in `~/Library/Application Support/Comet/notes.md`.
 - **Giving up:** an answer like "I can't" is sent back once, then once more to a stronger Gemini (`gaveUp`), before Charlie sees it.
-- **Chats** survive a restart; "Comet, new chat" or six quiet hours starts over. Requests made while busy wait in line. No time limit on jobs.
+- **Chats** survive a restart; "Comet, new chat" or ten quiet minutes starts over, and the fresh chat is prepared ahead. A new request takes over from the running one. No time limit on jobs.
+- **Fast paths, in the order tried:** `instant.swift` (no AI: open apps and sites, Google and YouTube search, volume, play and pause, brightness, dark mode, lock, timers, sums, battery, time) → `Replay` in `quick.swift` (a job done once runs again from `replays.json`; only safe commands are kept; "mali" or "wrong" forgets it) → the quick half (Haiku, no tools; answers `BIG` to hand over) → Claude (low effort unless the ask is deep, the current screen sent along when the words point at it, only the notes that fit).
+- **Side jobs:** "... in the background" starts one, "sa gilid mo muna yan" moves the running one there, up to three; "stop the side jobs". They run with `COMET_SIDE`, which refuses anything that takes the pointer or the screen.
+- **Done first:** Claude answers right away and ends with `CHECK: ...`; a small checker looks quietly for up to 5 minutes and only speaks when something is wrong. UNSURE says nothing.
 - **Answers:** a short bold lead, then bullets; `ui.html` (`fmt`) draws bold, bullets, headings and file names. They stay for the time it takes to read them once (`readTime`, 3 to 20 s). The yellow ring around the x runs down with the time left; pointing at the answer holds it, x closes it at once. `comet send answer="..."` shows one without asking.
 - **Its own commands** (`route` in `main.swift`): stop, captions only, read it out loud, stop listening. Right-click the hill for settings and voices.
 - **Phone** (`phone.swift`, `island-remote/`): Comet sits between the two cards of the phone island. Tap = listen on the phone's mic, tap again = send (no "go"), hold = type. Phone → encrypted relay → `CometPhone` in `island.swift` (Whisper there) → `phone=` / `phoneAsk=`. Back: `Live` writes `live.json` (question, steps, answer) and the island passes it on, one write at a time. The phone draws the peek itself; it is never the real screen. Overheard talk is not sent until Comet answers it.
+- **Phone card** (`island-remote/stage.js`): each step is acted out with its real details, which `scene.swift` works out from the tool call (`{k,t,l,x}` in `live.json`). A new kind of step needs a case in `Scene.of` and an entry in `K` and `art`. What Charlie said is never sent.
+- **Test the fast paths:** `comet instant|sum|size|fits|keep|scene "words"`, `comet send idle=1` (pretend ten quiet minutes passed).
 - **Test:** `comet hear a.wav b.wav` plays files into the ear without a mic, `comet route "words"` shows what a sentence does, `comet name "words"` how the name in it is understood, `comet send ask="..."` talks to the running one. Log (never what was overheard): `~/Library/Logs/Comet.log`.
 - Whisper hint: never put full commands such as "Comet, use Claude now" in it, or it invents them out of noise.

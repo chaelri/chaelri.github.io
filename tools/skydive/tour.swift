@@ -81,7 +81,7 @@ func folder(_ raw: String, pick: String?, enter: Bool) throws {
     try raise(w)
     if let first, let r = poll(2, { selectedFile(w, first) }) {
         // it is already selected, and a click on a selected name starts renaming it: only point, and at its icon, never its name
-        usleep(180000); glide(CGPoint(x: r.minX - 12, y: r.midY)); usleep(250000); try endRename(first)
+        usleep(80000); glide(CGPoint(x: r.minX - 12, y: r.midY)); usleep(140000); try endRename(first)
         let inside = dir + "/" + first
         if enter, FileManager.default.fileExists(atPath: inside, isDirectory: &isDir), isDir.boolValue, !inside.hasSuffix(".app") {
             try folder(inside, pick: pick.map { $0.components(separatedBy: "/").dropFirst().joined(separator: "/") }.flatMap { $0.isEmpty ? nil : $0 }, enter: enter)
@@ -92,7 +92,7 @@ func folder(_ raw: String, pick: String?, enter: Bool) throws {
 func quickLook(_ path: String) throws {
     let p = NSString(string: path).expandingTildeInPath
     try folder((p as NSString).deletingLastPathComponent, pick: (p as NSString).lastPathComponent, enter: false)
-    try tap("space"); usleep(1_600_000); try tap("space")
+    try tap("space"); usleep(1_200_000); try tap("space")
 }
 
 // MARK: Chrome
@@ -137,9 +137,9 @@ func webPage(_ url: String, look: Bool) throws {
 func newTab() throws {
     let had = try tabs().count
     for byMenu in [false, true] {
-        usleep(300000)
+        usleep(byMenu ? 300000 : 120000)
         if byMenu { try menu("File > New Tab") } else { try tap("cmd+t") }
-        if poll(2, { ((try? tabs().count) ?? 0) > had ? true : nil }) != nil { usleep(300000); return }
+        if poll(2, { ((try? tabs().count) ?? 0) > had ? true : nil }) != nil { usleep(120000); return }
     }
     throw Fail(msg: "no new tab came up, so nothing was typed")
 }
@@ -153,10 +153,10 @@ func goTo(_ url: String) throws {
     try tap("enter")
     let host = s.components(separatedBy: "/").first ?? s
     _ = poll(8) { (try? pageURL())?.contains(host) == true ? true : nil }
-    usleep(500000)
+    usleep(150000)
 }
 // A quick read: down the page and back up.
-func skim() throws { usleep(500000); try scroll("down", 700, over: nil); usleep(500000); try scroll("down", 700, over: nil); usleep(500000); try scroll("up", 1600, over: nil) }
+func skim() throws { usleep(300000); try scroll("down", 700, over: nil); usleep(350000); try scroll("down", 700, over: nil); usleep(350000); try scroll("up", 1600, over: nil) }
 
 // MARK: closing up
 func closeWindow(_ w: AXUIElement) throws {

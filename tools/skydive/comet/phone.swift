@@ -4,42 +4,70 @@ import Foundation
 
 final class Live {
     static let file = home + "/live.json", changed = Notification.Name("com.charlie.comet.live")
-    private var d: [String: Any] = [:], steps: [[String: String]] = [], kept: ([String: Any], [[String: String]])?, last = Data(), due = false
+    private var d: [String: Any] = [:], steps: [Step] = [], kept: ([String: Any], [Step])?, last = Data(), due = false
     private static let filler: Set<String> = ["Thinking…", "Working on your request…", "Checking the result…", "Working on it…", "Trying another way…"]
     private var now: Double { (Date().timeIntervalSince1970 * 1000).rounded() }
+    var id: String { d["id"] as? String ?? "" }
+    var isBusy: Bool { d["busy"] as? Bool == true }
 
-    // quiet: overheard, so nothing shows until it turns out to be for Comet
-    func begin(_ q: String, quiet: Bool = false) {
+    // quiet: overheard, so nothing shows until it turns out to be for Comet. What Charlie said is not sent: he does not want to read it back.
+    func begin(quiet: Bool = false) {
         if quiet { kept = kept ?? (d, steps) } else { kept = nil }
-        for k in ["answer", "bad", "brief", "now", "t1", "closed"] { d[k] = nil }
-        d["id"] = UUID().uuidString; d["q"] = String(q.prefix(400)); d["busy"] = true; d["t0"] = now; steps = []
+        for k in ["answer", "bad", "brief", "now", "say", "t1", "closed", "check", "ic", "scr"] { d[k] = nil }
+        d["id"] = UUID().uuidString; d["busy"] = true; d["t0"] = now; steps = []
         publish()
     }
-    func drop() { if let k = kept { let keep = ["ear", "next", "seen"].map { ($0, d[$0]) }; d = k.0; steps = k.1; for (a, b) in keep { d[a] = b }; kept = nil } }
-    func step(_ t: String, _ kind: String = "", _ label: String = "") {
+    private let alive = ["ear", "next", "seen", "side", "timers"]
+    func drop() { if let k = kept { let keep = alive.map { ($0, d[$0]) }; d = k.0; steps = k.1; for (a, b) in keep { d[a] = b }; kept = nil } }
+    // Comet's own words while it works
+    func say(_ t: String) {
         guard d["busy"] as? Bool == true, !t.isEmpty else { return }
-        if Self.filler.contains(t) { d["now"] = t } else {
-            d["now"] = nil
-            let same = { (x: String) in x.replacingOccurrences(of: "Opening ", with: "Opened ").trimmingCharacters(in: CharacterSet(charactersIn: ".… ")) }
-            if !["Starting", "Done", "Closing the windows"].contains(same(t)), !steps.contains(where: { same($0["t"] ?? "") == same(t) && (kind.isEmpty || $0["k"] == kind) }) { steps.append(["t": t, "k": kind, "l": label]) }
-            if steps.count > 24 { steps.removeFirst() }
-        }
+        if Self.filler.contains(t) { d["now"] = t } else { d["say"] = String(t.prefix(160)) }
         publish()
+    }
+    // tool: the agent's own call, so its result can be put on the same step
+    func step(_ given: Step, tool: String = "") {
+        guard d["busy"] as? Bool == true, let k = given["k"] as? String else { return }
+        d["now"] = nil
+        var s = given; s["id"] = tool
+        if var l = steps.last, l["k"] as? String == k, l["l"] as? String == s["l"] as? String {
+            l["e"] = nil; l["id"] = tool; l["x"] = (l["x"] as? [String: Any] ?? [:]).merging(s["x"] as? [String: Any] ?? [:]) { $1 }; steps[steps.count - 1] = l
+        } else {
+            close(); s["at"] = now; steps.append(s)
+            // the names in a folder are only needed while it is on show
+            if steps.count > 1, var x = steps[steps.count - 2]["x"] as? [String: Any], x["files"] != nil { x["files"] = nil; steps[steps.count - 2]["x"] = x }
+        }
+        if steps.count > 40 { steps.removeFirst() }
+        d["ic"] = Scene.icon(s)
+        publish()
+    }
+    private func close() { if !steps.isEmpty, steps[steps.count - 1]["e"] == nil { steps[steps.count - 1]["e"] = now } }
+    func result(_ tool: String, _ out: String, failed: Bool) {
+        guard !tool.isEmpty, let i = steps.lastIndex(where: { $0["id"] as? String == tool }) else { return }
+        if steps[i]["e"] == nil { steps[i]["e"] = now }
+        if failed { steps[i]["no"] = true }
+        let r = Scene.result(steps[i], out)
+        if !r.isEmpty { steps[i]["x"] = (steps[i]["x"] as? [String: Any] ?? [:]).merging(r) { $1 } }
+        publish()
+    }
+    // a file growing while it is written
+    func grow(_ tool: String, _ file: String, _ lines: Int) {
+        let name = (file as NSString).lastPathComponent
+        step(Scene.step("write", "Writing \(name)", name, ["n": lines, "live": true, "page": name.hasSuffix(".html")]), tool: tool)
     }
     // brief: a passing word such as "Stopped.", not an answer to keep
     func answer(_ t: String, bad: Bool = false, brief: Bool = false) {
         kept = nil
-        if d["busy"] as? Bool != true { d["id"] = UUID().uuidString; d["q"] = ""; d["t0"] = now; steps = [] }
-        // its own first words of the answer are not a step
-        let said = t.replacingOccurrences(of: #"[*`#]+"#, with: "", options: .regularExpression)
-        if let l = steps.last?["t"]?.trimmingCharacters(in: CharacterSet(charactersIn: "…. ")), l.count > 3, said.contains(l) { steps.removeLast() }
-        d["closed"] = nil; d["busy"] = false; d["now"] = nil; d["t1"] = now; d["answer"] = String(t.prefix(6000)); d["bad"] = bad; d["brief"] = brief
+        if d["busy"] as? Bool != true { d["id"] = UUID().uuidString; d["t0"] = now; steps = [] }
+        close()
+        for k in ["closed", "now", "say", "check"] { d[k] = nil }
+        d["busy"] = false; d["t1"] = now; d["answer"] = String(t.prefix(6000)); d["bad"] = bad; d["brief"] = brief
         publish()
     }
-    func idle() { drop(); if d["busy"] as? Bool == true { d["busy"] = false; d["now"] = nil; d["t1"] = now; publish() } }
-    // the Mac put its bubble away: the phone and the watch do too
-    func close() { if d["busy"] as? Bool != true, let id = d["id"] as? String { set("closed", id) } }
-    func set(_ k: String, _ v: Any) { d[k] = v; publish() }
+    func idle() { drop(); if d["busy"] as? Bool == true { close(); d["busy"] = false; d["now"] = nil; d["t1"] = now; publish() } }
+    // the Mac put its bubble away: the watch does too
+    func away() { if d["busy"] as? Bool != true, let id = d["id"] as? String { set("closed", id) } }
+    func set(_ k: String, _ v: Any?) { d[k] = v; publish() }
 
     func publish(again: Bool = false) {
         if again { last = Data() }
@@ -47,8 +75,9 @@ final class Live {
         due = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [self] in
             due = false
-            var o = d; o["steps"] = steps
-            if let k = kept { o = k.0; o["steps"] = k.1; for a in ["ear", "next", "seen"] { o[a] = d[a] } }
+            func plain(_ s: [Step]) -> [Step] { s.map { var a = $0; a["id"] = nil; return a } }
+            var o = d; o["steps"] = plain(steps)
+            if let k = kept { o = k.0; o["steps"] = plain(k.1); for a in alive { o[a] = d[a] } }
             guard let j = try? JSONSerialization.data(withJSONObject: o, options: .sortedKeys), j != last else { return }
             last = j
             let fm = FileManager.default, tmp = Self.file + ".new"

@@ -1,5 +1,5 @@
 // Things so small that asking an agent is the slow part. Only a whole, plain request counts; anything more goes to the agent.
-import Foundation
+import AppKit
 
 private func sh(_ path: String, _ args: [String]) -> String {
     let p = Process(), o = Pipe(); p.executableURL = URL(fileURLWithPath: path); p.arguments = args; p.standardOutput = o; p.standardError = FileHandle.nullDevice
@@ -19,27 +19,166 @@ private func apps() -> [String: String] {
 }
 private func volume() -> Int { Int(osa("output volume of (get volume settings)")) ?? 50 }
 private func setVolume(_ n: Int) -> String { let v = min(100, max(0, n)); _ = osa("set volume output volume \(v) without output muted"); return "Volume is **\(v)%**." }
+private func go(_ url: String) { _ = sh("/usr/bin/open", [url]) }
+private func query(_ s: String) -> String { s.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "" }
+
+// the keyboard's own media keys: 16 play or pause, 17 next, 18 previous
+private func mediaKey(_ k: Int) {
+    for (flag, state) in [(0xa00, 0xa), (0xb00, 0xb)] {
+        NSEvent.otherEvent(with: .systemDefined, location: .zero, modifierFlags: NSEvent.ModifierFlags(rawValue: UInt(flag)), timestamp: 0, windowNumber: 0, context: nil, subtype: 8, data1: k << 16 | state << 8, data2: -1)?.cgEvent?.post(tap: .cghidEventTap)
+    }
+}
+private func brightness(_ change: (Float) -> Float) -> String {
+    typealias Get = @convention(c) (UInt32, UnsafeMutablePointer<Float>) -> Int32
+    typealias Set = @convention(c) (UInt32, Float) -> Int32
+    guard let lib = dlopen("/System/Library/PrivateFrameworks/DisplayServices.framework/DisplayServices", RTLD_NOW), let g = dlsym(lib, "DisplayServicesGetBrightness"), let s = dlsym(lib, "DisplayServicesSetBrightness") else { return "I couldn't reach the brightness." }
+    var now: Float = 0.5; _ = unsafeBitCast(g, to: Get.self)(CGMainDisplayID(), &now)
+    let v = min(1, max(0.02, change(now)))
+    guard unsafeBitCast(s, to: Set.self)(CGMainDisplayID(), v) == 0 else { return "This screen's brightness can't be set from here." }
+    return "Brightness is **\(Int((v * 100).rounded()))%**."
+}
+private func lockMac() -> Bool {
+    guard let lib = dlopen("/System/Library/PrivateFrameworks/login.framework/Versions/Current/login", RTLD_NOW), let f = dlsym(lib, "SACLockScreenImmediate") else { return false }
+    return unsafeBitCast(f, to: (@convention(c) () -> Int32).self)() == 0
+}
+
+// MARK: sums. Only numbers and + - x / ^ % brackets; anything else is not a sum.
+func sum(_ raw: String) -> Double? {
+    var t = " " + raw.lowercased().replacingOccurrences(of: #"(\d),(\d{3})"#, with: "$1$2", options: .regularExpression) + " "
+    for (a, b) in [(#"\bplus\b"#, "+"), (#"\bminus\b"#, "-"), (#"\b(times|multiplied by|x)\b"#, "*"), (#"(?<=\d)x(?=\d)"#, "*"), (#"\b(divided by|over)\b"#, "/"), (#"\bto the power of\b"#, "^"), (#"(\d)\s*(percent|%) of\b"#, "$1/100*"), (#"(\d)\s*(percent|%)"#, "$1/100"), ("×", "*"), ("÷", "/")] { t = t.replacingOccurrences(of: a, with: b, options: .regularExpression) }
+    let c = Array(t.filter { !$0.isWhitespace }); var i = 0
+    guard raw.range(of: #"\d{4}-\d{1,2}-\d{1,2}"#, options: .regularExpression) == nil, raw.split(whereSeparator: { !$0.isNumber && $0 != "." && $0 != "," }).count > 1 else { return nil }
+    guard c.contains(where: { "+-*/^".contains($0) }), c.allSatisfy({ $0.isNumber || "+-*/^().".contains($0) }) else { return nil }
+    func atom() -> Double? {
+        guard i < c.count else { return nil }
+        if c[i] == "-" { i += 1; return atom().map { -$0 } }
+        if c[i] == "(" { i += 1; guard let v = add(), i < c.count, c[i] == ")" else { return nil }; i += 1; return v }
+        let s = i; while i < c.count, c[i].isNumber || c[i] == "." { i += 1 }
+        return Double(String(c[s..<i]))
+    }
+    func power() -> Double? { guard let a = atom() else { return nil }; if i < c.count, c[i] == "^" { i += 1; return power().map { pow(a, $0) } }; return a }
+    func times() -> Double? {
+        guard var a = power() else { return nil }
+        while i < c.count, c[i] == "*" || c[i] == "/" { let o = c[i]; i += 1; guard let b = power() else { return nil }; a = o == "*" ? a * b : a / b }
+        return a
+    }
+    func add() -> Double? {
+        guard var a = times() else { return nil }
+        while i < c.count, c[i] == "+" || c[i] == "-" { let o = c[i]; i += 1; guard let b = times() else { return nil }; a = o == "+" ? a + b : a - b }
+        return a
+    }
+    guard let v = add(), i == c.count, v.isFinite else { return nil }
+    return v
+}
+
+// MARK: timers. They survive a restart; Comet rings when one is up.
+enum Timers {
+    struct One: Codable { let id: String, label: String, from: Date, to: Date }
+    static var all: [One] = (prefs.data(forKey: "timers")).flatMap { try? JSONDecoder().decode([One].self, from: $0) } ?? [] {
+        didSet { prefs.set(try? JSONEncoder().encode(all), forKey: "timers"); onChange() }
+    }
+    static var onChange: () -> Void = {}
+    static var json: [[String: Any]] { all.map { ["id": $0.id, "l": $0.label, "t0": $0.from.timeIntervalSince1970 * 1000, "t1": $0.to.timeIntervalSince1970 * 1000] } }
+    static func due() -> [One] { let now = Date(), up = all.filter { $0.to <= now }; if !up.isEmpty { all.removeAll { $0.to <= now } }; return up }
+    static func say(_ s: Double) -> String {
+        let n = Int(s.rounded()), h = n / 3600, m = n % 3600 / 60, r = n % 60
+        func p(_ v: Int, _ w: String) -> String { v == 0 ? "" : "\(v) \(w)\(v == 1 ? "" : "s")" }
+        return [p(h, "hour"), p(m, "minute"), p(r, "second")].filter { !$0.isEmpty }.joined(separator: " ")
+    }
+    static func seconds(_ t: String) -> Double? {
+        let words = ["a": 1.0, "an": 1, "one": 1, "two": 2, "three": 3, "five": 5, "ten": 10, "fifteen": 15, "twenty": 20, "thirty": 30, "half an": 0.5, "isang": 1, "dalawang": 2, "limang": 5, "sampung": 10]
+        guard let x = try? NSRegularExpression(pattern: #"\b(\d+(?:\.\d+)?|half an|an?|one|two|three|five|ten|fifteen|twenty|thirty|isang|dalawang|limang|sampung)[ -]*(hours?|hrs?|oras|minutes?|mins?|minuto|seconds?|secs?|segundo)\b"#) else { return nil }
+        var total = 0.0
+        for m in x.matches(in: t, range: NSRange(t.startIndex..., in: t)) {
+            guard let a = Range(m.range(at: 1), in: t), let b = Range(m.range(at: 2), in: t), let v = Double(t[a]) ?? words[String(t[a])] else { continue }
+            total += v * (t[b].hasPrefix("h") || t[b] == "oras" ? 3600 : t[b].hasPrefix("m") ? 60 : 1)
+        }
+        return total >= 1 && total <= 86400 ? total : nil
+    }
+    static func set(_ secs: Double, _ label: String) -> String {
+        all.append(One(id: String(UUID().uuidString.prefix(8)), label: label, from: Date(), to: Date().addingTimeInterval(secs)))
+        let f = DateFormatter(); f.dateFormat = "h:mm a"
+        return label.isEmpty ? "**\(say(secs))** on the clock, until \(f.string(from: Date().addingTimeInterval(secs)))." : "I'll remind you in **\(say(secs))**, at \(f.string(from: Date().addingTimeInterval(secs))): \(label)."
+    }
+}
 
 // nil: not one of these. Otherwise the closure does it and returns what to say.
 func instant(_ raw: String) -> (() -> String)? {
     var t = raw.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: " ,.!?"))
-    t = t.replacingOccurrences(of: "^((please|paki|okay|ok|sige|hey|can you)[, ]+)+", with: "", options: .regularExpression)
-    t = t.replacingOccurrences(of: "( (please|po|nga|naman|for me))+$", with: "", options: .regularExpression)
+    t = t.replacingOccurrences(of: "^((please|paki|okay|ok|sige|hey|can you|could you|pwede bang?)[, ]+)+", with: "", options: .regularExpression)
+    t = t.replacingOccurrences(of: "( (please|po|nga|naman|for me|muna))+$", with: "", options: .regularExpression)
     func m(_ p: String) -> Bool { t.range(of: "^(" + p + ")$", options: .regularExpression) != nil }
+    func rest(_ p: String) -> String? { guard let r = t.range(of: "^(" + p + ")", options: .regularExpression) else { return nil }; let s = t[r.upperBound...].trimmingCharacters(in: CharacterSet(charactersIn: " ,.:")); return s.isEmpty ? nil : s }
     if let r = t.range(of: "^(open|launch|buksan( mo)?( ang| yung)?) (the |my )?", options: .regularExpression), let path = apps()[String(t[r.upperBound...]).replacingOccurrences(of: " app$", with: "", options: .regularExpression)] {
         let name = ((path as NSString).lastPathComponent as NSString).deletingPathExtension
         return { _ = sh("/usr/bin/open", [path]); return "Opened **\(name)**." }
     }
-    if m("(turn (the )?)?volume up|(turn (it )?up|lakasan)( mo)?( ang| yung)?( volume| sound)?") { return { setVolume(volume() + 15) } }
-    if m("(turn (the )?)?volume down|turn (it )?down( the volume)?|hinaan( mo)?( ang| yung)?( volume| sound)?") { return { setVolume(volume() - 15) } }
+    if let r = rest("(quit|close|isara( mo)?( ang| yung)?) (the |my )?"), let a = NSWorkspace.shared.runningApplications.first(where: { $0.activationPolicy == .regular && [$0.localizedName?.lowercased(), $0.localizedName?.lowercased().replacingOccurrences(of: "google ", with: "")].contains(r.replacingOccurrences(of: " app$", with: "", options: .regularExpression)) }), a.localizedName != "Finder" {
+        return { a.terminate(); return "Closing **\(a.localizedName ?? r)**. It asks first if something isn't saved." }
+    }
+
+    let sites = ["youtube": "https://www.youtube.com", "yt": "https://www.youtube.com", "gmail": "https://mail.google.com", "my gmail": "https://mail.google.com", "google": "https://www.google.com", "github": "https://github.com", "facebook": "https://www.facebook.com", "messenger": "https://www.messenger.com", "instagram": "https://www.instagram.com", "netflix": "https://www.netflix.com", "google drive": "https://drive.google.com", "chatgpt": "https://chatgpt.com", "claude": "https://claude.ai", "google calendar": "https://calendar.google.com"]
+    if let r = rest("(open|launch|go to|buksan( mo)?( ang| yung)?) (the )?"), let u = sites[r] { return { go(u); return "**\(Scene.host(u))** is open." } }
+
+    // sound
+    if m("(turn (the )?)?volume up|(turn (it )?up|lakasan)( mo)?( ang| yung)?( the)?( volume| sound)?|louder") { return { setVolume(volume() + 15) } }
+    if m("(turn (the )?)?volume down|turn (it )?down( the volume)?|hinaan( mo)?( ang| yung)?( volume| sound)?|quieter") { return { setVolume(volume() - 15) } }
     if m("(set )?(the )?volume( to| at)? [0-9]{1,3}( ?%| percent)?"), let n = Int(t.filter(\.isNumber)) { return { setVolume(n) } }
     if m("mute( the)?( mac| sound| volume)?") { return { _ = osa("set volume with output muted"); return "**Muted**." } }
     if m("unmute( the)?( mac| sound| volume)?") { return { _ = osa("set volume without output muted"); return "**Unmuted**." } }
+    if m("(i-?)?(play|pause|resume)( mo)?( ang| yung)?( it| the| this)?( music| song| video| kanta)?( na)?|(stop|itigil mo)( the| ang| yung)? (music|song|video|kanta)") { return { mediaKey(16); return "**Play or pause** pressed." } }
+    if m("(play )?(the )?next( one| song| track| video)?|skip( this| it)?( song| track| one)?|(sunod|next) na( kanta)?") { return { mediaKey(17); return "**Next** one." } }
+    if m("(play )?(the )?(previous|last)( one| song| track)|go back a (song|track)") { return { mediaKey(18); return "**Previous** one." } }
+
+    // screen
+    if m("(turn (the )?)?brightness up|(make it )?brighter|liwanagan mo( ang| yung)?( screen)?|turn up the brightness") { return { brightness { $0 + 0.15 } } }
+    if m("(turn (the )?)?brightness down|(make it )?dimmer|dim( the)?( screen| display)?|turn down the brightness|(diliman|dilimin) mo( ang| yung)?( screen)?") { return { brightness { $0 - 0.15 } } }
+    if m("(set )?(the )?brightness( to| at)? [0-9]{1,3}( ?%| percent)?"), let n = Int(t.filter(\.isNumber)) { return { brightness { _ in Float(n) / 100 } } }
+    if m("(max|full)( the)? brightness") { return { brightness { _ in 1 } } }
+    if m("(turn on |switch to |use |go )?dark mode( on)?") { return { _ = osa("tell application \"System Events\" to tell appearance preferences to set dark mode to true"); return "**Dark mode** is on." } }
+    if m("(turn off dark mode|(turn on |switch to |use |go )?light mode( on)?|dark mode off)") { return { _ = osa("tell application \"System Events\" to tell appearance preferences to set dark mode to false"); return "**Light mode** is on." } }
+    if m("lock( the| my)?( mac| screen| computer| laptop| macbook)|i-?lock mo( na)?( ang| yung)?( mac| screen| laptop)?") { return { lockMac() ? "**Locked**." : "I couldn't lock it. Press Control, Command and Q." } }
+    if m("(turn off|sleep)( the| my)? (screen|display)") { return { _ = sh("/usr/bin/pmset", ["displaysleepnow"]); return "The **screen is off**." } }
+
+    // battery, clock, sums
     if m("(what('s| is) )?(my |the )?battery( level| percent(age)?| status)?|how much battery( do i have| is left)?|ilang( percent)?( na)?( ang| yung)? battery( ko)?") {
         return {
             let s = sh("/usr/bin/pmset", ["-g", "batt"])
             guard let r = s.range(of: "[0-9]+%", options: .regularExpression) else { return "I couldn't read the battery." }
             return "Battery is **\(s[r])**, \(s.contains("'AC Power'") ? "plugged in" : "on battery")."
+        }
+    }
+    func clock(_ f: String) -> String { let d = DateFormatter(); d.locale = Locale(identifier: "en_US"); d.dateFormat = f; return d.string(from: Date()) }
+    if m("(what('s| is) the |what )time( is it)?( now)?|time( now)?|anong oras na( ba)?") { return { "It's **\(clock("h:mm a"))**." } }
+    if m("(what('s| is) )?(the |today'?s )?(date|day)( is it)?( today| now)?|what day is (it|today)|anong (araw|petsa)( na)?( ngayon| ba)*") { return { "It's **\(clock("EEEE, MMMM d"))**." } }
+    if let v = sum(t.replacingOccurrences(of: "^(what('s| is)|how much is|magkano( ang)?|ilan( ang)?|compute|calculate) ", with: "", options: .regularExpression)) {
+        let f = NumberFormatter(); f.numberStyle = .decimal; f.maximumFractionDigits = 4
+        return { "**\(f.string(from: v as NSNumber) ?? "\(v)")**" }
+    }
+
+    // timers
+    if m("(cancel|stop|remove|clear)( the| my| all| all my)* (timers?|reminders?)"), !Timers.all.isEmpty { return { Timers.all = []; return "**Timer cancelled**." } }
+    if m("(how much time( is)? left|how long( is)? left|ilang minuto na lang|(check|show)( the| my)* timers?)( on( the| my) timer)?"), !Timers.all.isEmpty {
+        return { Timers.all.map { "**\(Timers.say($0.to.timeIntervalSinceNow))** left" + ($0.label.isEmpty ? "" : ": \($0.label)") }.joined(separator: "\n") + "." }
+    }
+    if t.range(of: "^(set |start |mag-?set ng |mag-?)?(a |an |the )?.{0,18}\\btimer\\b", options: .regularExpression) != nil, t.split(separator: " ").count <= 10, let s = Timers.seconds(t) { return { Timers.set(s, "") } }
+    for p in ["^(remind me|ipaalala mo sa akin|paalala)( na| to)? in (.+?) (to|na|about) (.+)$", "^(remind me|ipaalala mo sa akin) (to|na|about) (.+) in (.+)$"] {
+        guard let x = try? NSRegularExpression(pattern: p), let r = x.firstMatch(in: t, range: NSRange(t.startIndex..., in: t)) else { continue }
+        func g(_ i: Int) -> String { Range(r.range(at: i), in: t).map { String(t[$0]) } ?? "" }
+        let when = p.hasSuffix("in (.+)$") ? g(4) : g(3), what = p.hasSuffix("in (.+)$") ? g(3) : g(5)
+        if let s = Timers.seconds(when), when.split(separator: " ").count <= 6 { return { Timers.set(s, what) } }
+    }
+
+    // a plain search, opened to stay. With "and play it" or his own things in it, the agent does the job.
+    let mine = t.range(of: #"\b(and|then|tapos|saka|repo|folder|files?|downloads|drive|gmail|mac|code|chat|my|ko|natin|history|messages?)\b"#, options: .regularExpression) != nil
+    if !mine {
+        if let q = rest("(search|look up|hanap(in)?( mo)?( ang| yung)?|i-?search( mo)?( ang| yung)?) (youtube|yt) (for )?") ?? rest("open (youtube|yt) for ") ?? rest("youtube (search )?(for )?") { return { go("https://www.youtube.com/results?search_query=" + query(q)); return "YouTube results for **\(q)** are open." } }
+        if let q = rest("(search|look up|hanap(in)?( mo)?( ang| yung)?|i-?search( mo)?( ang| yung)?) google (for )?") ?? rest("(i-?)?google( mo)?( ang| yung)? (search )?(for )?"), q.range(of: "^(chrome|drive|docs|sheets|maps|calendar|photos|play|cloud|meet)\\b", options: .regularExpression) == nil { return { go("https://www.google.com/search?q=" + query(q)); return "Google results for **\(q)** are open." } }
+        for (tail, site) in [("(on|in|sa) (youtube|yt)", "YouTube"), ("(on|in|sa) google", "Google")] {
+            if let q = rest("(search|look up|look for|find|hanap(in)?( mo)?( ang| yung)?|i-?search( mo)?( ang| yung)?) (for )?"), let r = q.range(of: " " + tail + "$", options: .regularExpression) {
+                let w = String(q[..<r.lowerBound])
+                return { go((site == "YouTube" ? "https://www.youtube.com/results?search_query=" : "https://www.google.com/search?q=") + query(w)); return "\(site) results for **\(w)** are open." }
+            }
         }
     }
     return nil

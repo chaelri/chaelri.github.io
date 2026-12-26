@@ -27,11 +27,15 @@ func logChat(_ q: String, _ a: String, _ who: String) {
 // How sure we are that a request was meant for Comet.
 enum Why { case asked, named, followUp }
 // Things Comet does itself, without asking an agent.
-enum Local: Equatable { case restart, new, stay, leave, stop, type, aloud(Bool), pause, work(Bool), use(claude: Bool, rest: String), opus(String), ask(String) }
+enum Local: Equatable { case restart, new, stay, leave, stop, stopSides, side(String), type, aloud(Bool), pause, work(Bool), use(claude: Bool, rest: String), opus(String), ask(String) }
 func route(_ raw: String) -> Local {
     let t = raw.trimmingCharacters(in: CharacterSet(charactersIn: " ,.!?")).replacingOccurrences(of: "^(thanks|thank you|salamat|okay|ok|sige|please|hey), ", with: "$1 ", options: [.regularExpression, .caseInsensitive]), n = t.split(separator: " ").count
     func m(_ p: String) -> Range<String.Index>? { t.range(of: p, options: [.regularExpression, .caseInsensitive]) }
     if m("^(please |okay |ok |sige |hey )*(stop|cancel|never ?mind|tama na|wag na|huwag na|itigil mo)( it| that| na| muna| please)*$") != nil { return .stop }
+    if m("^(please )?(stop|cancel|kill)( the| all| all the| my)? (side ?jobs?|background (jobs?|work|tasks?))$") != nil { return .stopSides }
+    if m("^(ok(ay)?,? |sige,? |please )*((put|move|send|keep) (this|that|it) (to |in |on |into )?(the )?(background|side)|(do|finish|continue) (this|that|it) (in the background|on the side)|i-?background mo( na)?( yan| to| yun)?|(sa gilid|itabi|isantabi|i-?side)( mo)?( na| muna)*( lang)?( yan| to| yun| iyan| ito)?|sa background( na)?( lang| muna)?( yan| to| yun)?)( please| na| muna)*$") != nil { return .side("") }
+    if let r = m("[ ,.]+(in the background|on the side|as a side ?job|sa background|sa likod)( please| muna| na| lang)*$") { return .side(String(t[..<r.lowerBound])) }
+    if let r = m("^(in the background|on the side|side ?job|as a side ?job|sa background)[ ,:]+(?=\\S)") { return .side(String(t[r.upperBound...])) }
     if let rest = opusAsk(t) { return .opus(rest) }
     if let r = m(#"^(please |paki ?)?(use|switch to|gamitin mo( si| ang)?|gamit ka ng) (claude|claud|cloud|clod|gemini|jiminy)\b( now| na| muna| please)*[ ,.:]*"#) {
         return .use(claude: t[r].range(of: "gemini|jiminy", options: [.regularExpression, .caseInsensitive]) == nil, rest: String(t[r.upperBound...]))
@@ -76,18 +80,26 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     var isSpeaking: Bool { voice.isSpeaking || player?.isPlaying == true || ttsTask != nil }
     lazy var mic = Mic(ear)
     let glass = GlassState(), guide = Guide(), live = Live()
+    var phoneBig = false, lastMove = "", lastSecond = 0
     var phoneSince: Date?, phoneAt = Date.distantPast, phoneAsks = Set<String>()   // phone.swift
-    let gemini = Brain(claude: false), claude = Brain(claude: true)
+    let gemini = Brain(.gemini), small = Brain(.small)
+    var claude = Brain(.claude)
+    // jobs that run behind the main one; done ones wait here until Charlie has seen them
+    final class Side { let id = String(UUID().uuidString.prefix(8)), brain: Brain, q: String, at = Date(); var now = "Starting", answer: String?, bad = false, end: Date?, checks: String?, told = false; init(_ b: Brain, _ q: String) { brain = b; self.q = q } }
+    var sides: [Side] = []
+    var begun = 0, starting = false, readied = false, script: [[String]] = [], cwd = NSHomeDirectory(), growing = Date.distantPast
+    var trail: [(name: String, cmd: String, failed: Bool)] = [], open: [String: Int] = [:]   // this request's own steps, for Replay
+    var replaying: Process?, replayed: (q: String, at: Date)?
     var useClaude = true, usedAt = Date()
     var brain: Brain { useClaude ? claude : gemini }
-    var state = "rest", rects: [CGRect] = [], typing = false, byHover = false, keep = false, doing = "", recent: [(who: Bool, q: String, a: String)] = [], quietSince = Date(), folded = false, bare = false, staying = false, draft = "", draftUntil = Date.distantPast, expectUntil = Date.distantPast, robot = false, clickedDone = false   // he clicked me to end a voice request: no "go" needed
+    var state = "rest", rects: [CGRect] = [], typing = false, byHover = false, keep = false, doing = "", recent: [(who: String, q: String, a: String)] = [], quietSince = Date(), folded = false, bare = false, staying = false, draft = "", draftUntil = Date.distantPast, expectUntil = Date.distantPast, robot = false, clickedDone = false   // he clicked me to end a voice request: no "go" needed
     var holding: (at: Date, work: DispatchWorkItem)?
     var click: DispatchWorkItem?, restarting = false, restartNote: String?, busySince: Date?, lastMeta = ""
     var hideAt: Date? { didSet { hideSpan = max(0.1, hideAt?.timeIntervalSinceNow ?? 0.1) } }
     let hillX: CGFloat = 220
     var hideSpan = 0.1, lastBeat = Date(), lastLeft = -1.0
     var inCorner: Date?, awayAt: Date?, seenStop = Date(), lastStep = "", tick: Timer?, key: EventHotKeyRef?, ready = false, looked = NSPoint.zero
-    var busy: Bool { gemini.busy || claude.busy }
+    var busy: Bool { starting || gemini.busy || claude.busy || small.busy }
     var paused: Bool { get { prefs.bool(forKey: "paused") } set { prefs.set(newValue, forKey: "paused") } }
     var aloud: Bool { get { prefs.bool(forKey: "aloud") } set { prefs.set(newValue, forKey: "aloud") } }
 
@@ -134,8 +146,10 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         Whisper.start()
         if !paused { listen() }
         claude.warm()
-        for b in [gemini, claude] { b.onWork = { [weak self, weak b] e in guard let self, let b, b.busy else { return }; self.guide.work(e) } }
-        guide.onSee = { [weak self] t, k, l in self?.live.step(t, k, l) }
+        small.warm()
+        for b in [gemini, claude] { follow(b) }
+        guide.onSee = { [weak self] s in self?.live.step(s) }
+        Timers.onChange = { [weak self] in self?.live.set("timers", Timers.json) }; Timers.onChange()
         live.publish(again: true)
     }
     func place() { if let s = NSScreen.screens.first { panel.setFrame(NSRect(x: s.frame.midX - size.width / 2, y: s.visibleFrame.maxY - size.height, width: size.width, height: size.height), display: true) } }
@@ -145,7 +159,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     // MARK: looks
     func show(_ s: String) { state = s; live.set("ear", phoneSince != nil ? "phone" : s == "listen" ? "mac" : ""); live.set("st", s); js("state('\(s)',\(busy))") }   // "st": the watch copies the mood
     func caption(_ who: String, _ t: String) { hideAt = nil; quietSince = Date(); folded = false; bare = false; js("cap(\(lit(who)),\(lit(t)))") }
-    func thought(_ who: String, _ t: String) { if busy { live.step(t) }; if state == "listen" { return }; hideAt = nil; quietSince = Date(); folded = false; bare = false; js("thought(\(lit(who)),\(lit(t)))") }
+    func thought(_ who: String, _ t: String, own: Bool = true) { if busy, own { live.say(t) }; if state == "listen" { return }; hideAt = nil; quietSince = Date(); folded = false; bare = false; js("thought(\(lit(who)),\(lit(t)))") }
     // Staying: always up. Its name works anywhere in a sentence; right after an answer he can go on without it.
     func hold() { if staying, !paused, !busy, !typing, !isSpeaking { ear.open(12) } }
     // By voice nothing starts until he says "go": a pause only ends a piece, and the pieces are joined.
@@ -196,7 +210,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     }
     func rest() {
         if busy, state == "listen" { show("think"); return thought(brain.name, "Thinking…") }   // nothing new was said: back to the work
-        hideAt = nil; live.close(); caption("", "")
+        hideAt = nil; live.away(); caption("", "")
         if staying, !keep, !typing { return show("stay") }
         if keep { show("idle"); if !typing { openType(hover: false) } } else if typing { show("idle") } else { show("rest") }
     }
@@ -245,13 +259,23 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             let prompt = q.isEmpty ? "Look at the attached image." : q
             return askAgent(prompt, why, images: images)
         }
-        // the tiny ones are done here, in about a second; never over work in progress or on overheard talk
-        if why == .asked, !busy, let run = instant(t) {
-            phoneAsks.remove(t)
-            let a = run(); finish(a); logChat(t, a, "Comet"); return
+        if why == .asked, !busy {
+            // the tiny ones are done here, in about a second; never over work in progress or on overheard talk
+            if let run = instant(t) {
+                phoneAsks.remove(t); usedAt = Date()
+                let a = run(); finish(a); logChat(t, a, "Comet"); recent = (recent + [("Comet", t, a)]).suffix(12); return
+            }
+            // the quick way was wrong: forget it and think this time
+            if let r = replayed, Date().timeIntervalSince(r.at) < 180, t.range(of: #"^\W*(no\b|mali|wrong|not (that|this|it)|that'?s (not|wrong)|hindi (yan|ganyan|yun|ito))"#, options: [.regularExpression, .caseInsensitive]) != nil {
+                Replay.jobs[Replay.key(r.q)] = nil; replayed = nil
+                return askAgent(r.q + "\n(You did this the way it was done last time and Charlie says: " + t + ")", why, images: [], big: true)
+            }
+            if Replay.fits(t), let job = Replay.jobs[Replay.key(t)] { return again(t, job.cmds) }
         }
         switch route(t) {
         case .stop: stop()
+        case .stopSides: let n = sides.filter { $0.answer == nil && $0.checks == nil }.count; sides.forEach { $0.brain.stop() }; sides = []; showSides(); finish(n == 0 ? "Nothing is running on the side." : "**Stopped** \(n) side job\(n == 1 ? "" : "s").")
+        case .side(let more): aside(more)
         case .stay:
             guard !paused else { return finish("I'm paused. Right-click me and turn listening back on first.") }
             staying = true; keep = false; finish("I'm here. Say my name anywhere in what you say, and I'll know it's for me.")
@@ -273,50 +297,213 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             askAgent(q, why, images: [])
         }
     }
-    private func askAgent(_ q: String, _ why: Why, images: [String]) {
-            // Nothing waits in line: what he says now takes over from what is being done
-            var cut = ""
-            if busy {
-                // talk that was only overheard never throws real work away
-                if why != .asked { show("think"); return thought(brain.name, "Thinking…") }
-                let again = restarting
-                cut = "(You were still working on \"\(doing.prefix(1500))\" when Charlie said this. This is what counts now: act on it right away. Go back to the earlier one only if this adds to it or asks for it.)\n"
-                interrupt(); restarting = again
-            }
-            doing = q
-            if Date().timeIntervalSince(prefs.object(forKey: "talked") as? Date ?? .distantPast) > 10 * 60 { startNew() }   // a long chat costs tokens on every ask
-            prefs.set(Date(), forKey: "talked")
-            let b = brain, at = Date()
-            // what was said to the other one since this one last spoke
-            let missed = recent.reversed().prefix { $0.who != b.claude }.reversed().suffix(6).map { "Charlie: \($0.q)\n\($0.who ? "Claude" : "Gemini"): \($0.a.prefix(700))" }.joined(separator: "\n")
+    private func askAgent(_ q: String, _ why: Why, images: [String], big: Bool = false) {
+        // Nothing waits in line: what he says now takes over from what is being done
+        var cut = ""
+        if busy {
+            // talk that was only overheard never throws real work away
+            if why != .asked { show("think"); return thought(brain.name, "Thinking…") }
+            let again = restarting
+            cut = "(You were still working on \"\(doing.prefix(1500))\" when Charlie said this. This is what counts now: act on it right away. Go back to the earlier one only if this adds to it or asks for it.)\n"
+            interrupt(); restarting = again
+        }
+        doing = q; begun += 1; let me = begun, at = Date()
+        if !readied, at.timeIntervalSince(prefs.object(forKey: "talked") as? Date ?? .distantPast) > 10 * 60 { startNew() }   // a long chat costs tokens on every ask
+        readied = false; prefs.set(at, forKey: "talked")
+        let quick = !big && why == .asked && images.isEmpty && cut.isEmpty && useClaude && !claude.wantOpus && Size.small(q), b = quick ? small : brain
+        let phone = big ? phoneBig : phoneAsks.remove(q) != nil; phoneBig = quick && phone
+        busySince = at; lastMeta = ""; js("meta('')")
+        trail = []; open = [:]; script = []; cwd = NSHomeDirectory()
+        guide.begin(); if !big || !live.isBusy { live.begin(quiet: why != .asked) }
+        // he wants to see the screen on his phone: it opens there by itself
+        if q.range(of: #"screen ?shar|(patingin|pakita|makita|tingnan|show|see)\b.{0,30}screen"#, options: [.regularExpression, .caseInsensitive]) != nil { live.set("scr", true) }
+        b.onRetry = { [weak self] in note("\(b.name) gave up, sent back"); self?.show("think"); self?.thought(b.name, "Trying another way…") }
+        // what was said to the other ones since this one last spoke
+        let missed = recent.reversed().prefix { $0.who != b.name }.reversed().suffix(6).map { "Charlie: \($0.q.prefix(300))\n\($0.who): \($0.a.prefix(700))" }.joined(separator: "\n")
+        let before = missed.isEmpty ? "" : "(Since you last spoke, Charlie had this with \(quick ? "your other half" : "your quick half or the other assistant"):\n\(missed)\n)\n\n"
+        let answered: (String?, String?) -> Void = { [weak self] a, err in self?.answered(b, me, q, why, at, !images.isEmpty, a, err) }
+        if quick { b.ask(before + q, done: answered) } else {
             let careful = " If it is not for you, reply with only a single dash: - . If it is, do it, but before sending, posting, deleting, buying or changing any setting or account, ask first and wait for Charlie's yes.)\n"
             let judge = why == .asked ? "" : why == .named ? "(Overheard: your name came up while Charlie was talking, and this is everything around it, other voices or a video included. Work out whether Charlie is talking to you and what he wants; the request may come before your name. If your name is only mentioned, it is not for you. If he only called you, reply: Yes?" + careful
                 : "(Said right after your last answer, without your name. It may be Charlie going on with you, or talking to someone else, or a video." + careful
-            let away = phoneAsks.remove(q) != nil ? "(From Charlie's phone: he cannot see this Mac's screen, so say in the answer what you found or did.)\n" : ""
-            let camera = images.contains { $0.contains("/phonecam-") } ? "(The pictures are from his phone's camera, oldest first, taken while he was saying this: it is what is in front of him now. Answer about what you see, short and plain, because it is read out to him. Do not open anything on the Mac for it.)\n" : ""
-            let full = away + camera + cut + judge + (missed.isEmpty ? q : "(Charlie was just talking to the other assistant in Comet. So far:\n\(missed)\n)\n\n\(q)")
-            busySince = at; lastMeta = ""; js("meta('')")
-            b.onThought = { [weak self] t in
-                guard let self, self.busy else { return }
-                if self.state == "rest" { self.show("think") }
-                self.thought(b.name, t)
+            let away = phone ? "(From Charlie's phone: he cannot see this Mac's screen, so say in the answer what you found or did.)\n" : ""
+            let camera = images.contains { $0.contains("/phonecam-") }
+            let cameraNote = camera ? "(The pictures are from his phone's camera, oldest first, taken while he was saying this: it is what is in front of him now. Answer about what you see, short and plain, because it is read out to him. Do not open anything on the Mac for it.)\n" : ""
+            let notes = why == .asked ? Notes.fitting(q) : []
+            let fit = notes.isEmpty ? "" : "\n\n(Your memory notes that may fit; open one next to `\(Notes.memory)` only if you need more:\n" + notes.joined(separator: "\n") + ")"
+            claude.effort = claude.wantOpus || Size.deep(q) ? nil : "low"
+            // the look at his screen is taken now, so no turn is spent on it
+            let see = images.isEmpty && why == .asked && (phone ? q.range(of: #"\bscreen\b"#, options: [.regularExpression, .caseInsensitive]) != nil : Size.here(q))
+            starting = true
+            Head.look(picture: see) { [weak self] now, shot in
+                guard let self, self.begun == me else { return }
+                self.starting = false
+                let head = why != .asked || camera || now.isEmpty ? "" : "(On his Mac right now: \(now)." + (shot != nil ? " The picture is his screen as he asked; look at it before taking your own." : "") + ")\n"
+                b.ask(away + cameraNote + cut + judge + head + before + q + fit, images: images + (shot.map { [$0] } ?? []), done: answered)
             }
-            b.onRetry = { [weak self] in note("\(b.name) gave up, sent back"); self?.show("think"); self?.thought(b.name, "Trying another way…") }
-            guide.begin(); live.begin(images.isEmpty || !q.isEmpty ? q : "", quiet: why != .asked)
-            b.ask(full, images: images) { [weak self] a, err in
-                guard let self else { return }
-                self.busySince = nil; self.lastMeta = ""; self.js("meta('')"); self.guide.finish()
-                if why != .asked, err == nil, ["-", "–", "—", ""].contains(self.plain(a ?? "").trimmingCharacters(in: CharacterSet(charactersIn: " ."))) { note("not for Comet"); self.live.drop(); self.live.publish(); return self.rest() }
-                note("\(b.name) \(err == nil ? "answered" : "failed: \(err!)") in \(String(format: "%.1f", Date().timeIntervalSince(at)))s")
-                if let err { self.live.answer(err.count > 160 ? "\(b.name) had a problem. Try again." : err, bad: true); self.show("stop"); self.caption(b.name, err.count > 160 ? "\(b.name) had a problem. Try again." : err); self.hideAt = Date().addingTimeInterval(6) }
-                else { self.finish((a ?? "Done.").trimmingCharacters(in: .whitespacesAndNewlines), who: b.name) }
-                self.recent = (self.recent + [(b.claude, q, a ?? "(did not finish)")]).suffix(12)
-                logChat(images.isEmpty ? q : "[image] " + q, a ?? err ?? "(did not finish)", b.name)
-            }
-            show("think")
-            if why == .asked { thought(b.name, "Thinking…") } else { caption(b.name, ""); bare = true; folded = true }
+        }
+        show("think")
+        if why == .asked { thought(b.name, "Thinking…") } else { caption(b.name, ""); bare = true; folded = true }
     }
-    func startNew() { gemini.fresh(); claude.fresh(); recent = []; claude.warm(); js("burst()") }
+    // What a working brain does, for the screen, the phone and the quick jobs. A brain on the side only says where it is.
+    private func follow(_ b: Brain) {
+        b.onThought = { [weak self, weak b] t, own in
+            guard let self, let b else { return }
+            if let s = self.sides.first(where: { $0.brain === b }) { if own { s.now = t; self.showSides() }; return }
+            guard self.busy, b === self.claude || b === self.gemini else { return }
+            if self.state == "rest" { self.show("think") }
+            self.thought(b.name, t, own: own)
+        }
+        b.onWork = { [weak self, weak b] e in
+            guard let self, let b, b.busy else { return }
+            let id = e["id"] as? String ?? "", name = (e["name"] as? String ?? "").lowercased(), input = e["input"] as? [String: Any] ?? [:]
+            if let s = self.sides.first(where: { $0.brain === b }) {
+                if e["t"] as? String == "tool", let l = Scene.of(name, input, NSHomeDirectory()).last?["t"] as? String { s.now = l; self.showSides() }
+                return
+            }
+            guard b === self.claude || b === self.gemini else { return }
+            switch e["t"] as? String {
+            case "write": if let f = e["path"] as? String, let t = e["text"] as? String, Date().timeIntervalSince(self.growing) > 0.5 { self.growing = Date(); self.live.grow(id, f, t.utf8.reduce(1) { $0 + ($1 == 10 ? 1 : 0) }) }
+            case "tool":
+                let cmd = input["command"] as? String ?? input["CommandLine"] as? String ?? ""
+                if cmd.contains("skydive") { self.script = Scene.script(cmd); self.lastMove = "" }
+                for s in Scene.of(name, input, self.cwd) { self.live.step(s, tool: id) }
+                var c = self.cwd; _ = Guide.shell(cmd, &c); self.cwd = c
+                self.open[id] = self.trail.count; self.trail.append((name, cmd, false))
+            case "done":
+                let bad = e["failed"] as? Bool ?? false
+                if bad, let i = self.open[id], i < self.trail.count { self.trail[i].failed = true }
+                self.live.result(id, e["out"] as? String ?? "", failed: bad)
+            default: break
+            }
+            self.guide.work(e)
+        }
+    }
+    private func answered(_ b: Brain, _ me: Int, _ q: String, _ why: Why, _ at: Date, _ pictures: Bool, _ a: String?, _ err: String?) {
+        if let s = sides.first(where: { $0.brain === b }) { return sideDone(s, a, err) }
+        guard me == begun else { return }
+        let took = String(format: "%.1f", Date().timeIntervalSince(at))
+        // the small one passes on what is too much for it, and so does any trouble it has
+        if b === small, err != nil || gaveUp(a ?? "") || (a ?? "").range(of: #"^\W*BIG\W*$|\bBIG\W*$"#, options: .regularExpression) != nil {
+            note("small passed it on after \(took)s"); return askAgent(q, why, images: [], big: true)
+        }
+        busySince = nil; lastMeta = ""; js("meta('')"); guide.finish()
+        if why != .asked, err == nil, ["-", "–", "—", ""].contains(plain(a ?? "").trimmingCharacters(in: CharacterSet(charactersIn: " ."))) { note("not for Comet"); live.drop(); live.publish(); return rest() }
+        note("\(b.name) \(err == nil ? "answered" : "failed: \(err!)") in \(took)s")
+        // said first, checked after: the line for the check is not for Charlie
+        var text = (a ?? "Done.").trimmingCharacters(in: .whitespacesAndNewlines), check = ""
+        if let r = text.range(of: #"\n*\s*[*`]*CHECK:[*`]*\s*([^\n]+)\s*$"#, options: .regularExpression) { check = text[r].replacingOccurrences(of: #"^[\s*`]*CHECK:[\s*`]*"#, with: "", options: .regularExpression).trimmingCharacters(in: CharacterSet(charactersIn: " *`\n")); text = String(text[..<r.lowerBound]) }
+        if let err { let say = err.count > 160 ? "\(b.name) had a problem. Try again." : err; live.answer(say, bad: true); show("stop"); caption(b.name, say); hideAt = Date().addingTimeInterval(6) }
+        else {
+            finish(text.isEmpty ? "Done." : text, who: b.name)
+            if why == .asked, !pictures, b === claude, tries(q) { Replay.learn(q, trail) }
+            if !check.isEmpty { verify(check, q, text) }
+        }
+        recent = (recent + [(b.name, q, a == nil ? "(did not finish)" : text)]).suffix(12)
+        logChat(pictures ? "[image] " + q : q, a == nil ? err ?? "(did not finish)" : text, b === small ? "Comet" : b.name)
+    }
+    private func tries(_ q: String) -> Bool { !q.contains("\n") }
+
+    // MARK: again, without thinking: the moves that worked last time
+    private func again(_ q: String, _ cmds: [String]) {
+        begun += 1; let me = begun; starting = true; busySince = Date(); doing = q; usedAt = Date()
+        let phone = phoneAsks.remove(q) != nil
+        guide.begin(); live.begin(); show("work"); thought("Comet", "Same as last time…")
+        for s in Scene.of("bash", ["command": cmds[0]], cwd) { live.step(s) }
+        script = Scene.script(cmds[0]); lastMove = ""
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            var ok = true
+            for c in cmds where ok {
+                guard let self, DispatchQueue.main.sync(execute: { () -> Bool in guard self.begun == me else { return false }; self.script = Scene.script(c); return true }) else { return }
+                let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/sh"); p.arguments = ["-c", c]; p.currentDirectoryURL = URL(fileURLWithPath: NSHomeDirectory())
+                p.standardOutput = FileHandle.nullDevice; p.standardError = FileHandle.nullDevice
+                var env = ProcessInfo.processInfo.environment; env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"; p.environment = env
+                guard (try? p.run()) != nil else { ok = false; break }
+                DispatchQueue.main.async { self.replaying = p }
+                let late = DispatchWorkItem { p.terminate() }; DispatchQueue.global().asyncAfter(deadline: .now() + 60, execute: late)
+                p.waitUntilExit(); late.cancel(); ok = p.terminationStatus == 0
+            }
+            DispatchQueue.main.async {
+                guard let self, self.begun == me else { return }
+                self.starting = false; self.replaying = nil
+                if !ok { note("quick job no longer works, thinking instead"); Replay.jobs[Replay.key(q)] = nil; self.phoneBig = phone; return self.askAgent(q, .asked, images: [], big: true) }
+                self.busySince = nil; self.js("meta('')"); note("quick job in \(String(format: "%.1f", -(self.usedAt.timeIntervalSinceNow)))s")
+                Replay.jobs[Replay.key(q)]?.used += 1; self.replayed = (q, Date())
+                let a = "**Done**, the same way as last time."
+                self.finish(a); logChat(q, a, "Comet"); self.recent = (self.recent + [("Comet", q, a)]).suffix(12)
+            }
+        }
+    }
+
+    // MARK: on the side
+    func showSides() { live.set("side", sides.filter { $0.checks == nil }.map { s -> [String: Any] in var o: [String: Any] = ["id": s.id, "now": s.now, "t0": s.at.timeIntervalSince1970 * 1000]; if let a = s.answer { o["a"] = String(a.prefix(2500)); o["t1"] = (s.end ?? Date()).timeIntervalSince1970 * 1000; o["bad"] = s.bad }; return o }) }
+    private func aside(_ more: String) {
+        if more.isEmpty {
+            // what it is doing now goes on behind; the screen is free again
+            guard claude.busy else { return finish(busy ? "That one can't move to the side." : "I'm not working on anything right now.") }
+            let s = Side(claude, doing); claude.moveAside(); sides.append(s)
+            claude = Brain(.claude, resume: false); follow(claude); claude.warm()
+            begun += 1; starting = false; busySince = nil; js("meta('')"); guide.stop(); live.idle(); showSides()
+            return finish("**On the side now.** Ask me anything else; I'll tell you when it's done.")
+        }
+        phoneAsks.remove(more)
+        guard sides.filter({ $0.answer == nil }).count < 3 else { return finish("**Three side jobs** are already running. Ask again when one is done.") }
+        let b = Brain(.side), s = Side(b, more), notes = Notes.fitting(more)
+        b.effort = Size.deep(more) ? nil : "low"
+        sides.append(s); follow(b); showSides()
+        b.ask(more + (notes.isEmpty ? "" : "\n\n(Your memory notes that may fit:\n" + notes.joined(separator: "\n") + ")")) { [weak self, weak s] a, err in if let self, let s { self.sideDone(s, a, err) } }
+        if !busy { finish("**On it, on the side.** Keep going, I'll tell you when it's done.") }
+    }
+    private func sideDone(_ s: Side, _ a: String?, _ err: String?) {
+        let text = plainCheck(a ?? err ?? "It did not finish.")
+        if let of = s.checks {
+            sides.removeAll { $0 === s }; s.brain.stop()
+            let said = text.range(of: #"\b(WRONG|UNSURE|OK)\b"#, options: .regularExpression).map { String(text[$0]) } ?? "UNSURE", ok = err != nil || said != "WRONG"
+            note("checked after the answer: \(err != nil ? "could not" : ok ? "fine" : "not fine")")
+            if err != nil || said == "UNSURE" { if live.id == of { live.set("check", nil) }; return }
+            if live.id == of { live.set("check", ok ? "ok" : "bad") }
+            if ok { return }
+            let bad = Side(s.brain, s.q); bad.answer = "**I checked again, and something is off.**\n" + text.replacingOccurrences(of: #"^\W*WRONG\W*"#, with: "", options: .regularExpression); bad.bad = true; bad.end = Date(); sides.append(bad)
+            recent = (recent + [("Side job", s.q, text)]).suffix(12); showSides(); return tellSides()
+        }
+        s.answer = text; s.bad = err != nil; s.end = Date(); s.brain.stop()
+        note("side job \(err == nil ? "done" : "failed") in \(Int(Date().timeIntervalSince(s.at)))s")
+        logChat(s.q, text, "Side job"); recent = (recent + [("Side job", s.q, text)]).suffix(12)
+        showSides(); tellSides()
+    }
+    private func plainCheck(_ t: String) -> String { t.replacingOccurrences(of: #"\n*\s*[*`]*CHECK:[^\n]*\s*$"#, with: "", options: .regularExpression).trimmingCharacters(in: .whitespacesAndNewlines) }
+    // Only when Charlie is not in the middle of something. The phone keeps its own card for it, so an answer he is reading there stays.
+    func tellSides() {
+        sides.removeAll { $0.answer != nil && Date().timeIntervalSince($0.end ?? Date()) > 1800 }
+        guard !busy, !typing, hideAt == nil, !isSpeaking, state != "listen", phoneSince == nil, let s = sides.first(where: { $0.answer != nil && !$0.told }) else { return }
+        s.told = true
+        let t = (s.bad ? "" : "**Side job done.**\n") + (s.answer ?? "")
+        show("say"); caption("Comet", t); hideAt = Date().addingTimeInterval(readTime(t))
+        if aloud { speak(plain(t)) }
+    }
+    private func verify(_ what: String, _ q: String, _ a: String) {
+        let b = Brain(.checker), s = Side(b, q); s.checks = live.id; b.effort = "low"
+        sides.append(s); follow(b); live.set("check", "run")
+        b.ask("Quietly check one thing that was just done for Charlie, and change nothing: \(what)\nHe asked: \(q.prefix(400))\nHe was told: \(a.prefix(600))\nWait for it if it is still on its way, up to 5 minutes. If it is fine reply with exactly OK. If you cannot tell, reply with exactly UNSURE. If it did not work, reply with WRONG: and one short sentence saying what is wrong. The first word of your reply is always OK, UNSURE or WRONG, and OK stands alone.") { [weak self, weak s] a, err in if let self, let s { self.sideDone(s, a, err) } }
+    }
+    // MARK: timers
+    private func ring(_ t: Timers.One) {
+        for i in 0..<3 { DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * 1.1) { NSSound(named: "Glass")?.play() } }
+        let a = t.label.isEmpty ? "**Time's up!** Your \(Timers.say(t.to.timeIntervalSince(t.from)).replacingOccurrences(of: "s$", with: "", options: .regularExpression)) timer is done." : "**Reminder:** \(t.label)."
+        note("timer rang")
+        guard !busy else { let s = Side(Brain(.side), t.label); s.answer = a; s.end = Date(); sides.append(s); return showSides() }
+        live.answer(a); live.set("rang", t.id); show("say"); caption("Comet", a); hideAt = Date().addingTimeInterval(25)
+        if aloud { speak(plain(a)) }
+    }
+    // once a second: timers, side jobs with something to say, and the next chat made ready while nobody waits for it
+    private func second() {
+        Timers.due().forEach(ring)
+        tellSides()
+        guard !busy, !typing, state != "listen" else { return }
+        if !readied, claude.old, Date().timeIntervalSince(prefs.object(forKey: "talked") as? Date ?? .distantPast) > 10 * 60 { readied = true; startNew(show: false) }
+        claude.refresh()
+    }
+    func startNew(show: Bool = true) { gemini.fresh(); claude.fresh(); small.fresh(); recent = []; claude.effort = "low"; claude.warm(); small.warm(); if show { js("burst()") } }
     // The agent lives inside Comet, so a restart waits for its answer; the chat carries on after.
     func restart(_ why: String? = nil) {
         if let why, !why.isEmpty { restartNote = why }
@@ -325,7 +512,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         show("say"); caption("", "Be right back.")
         prefs.set(restartNote ?? "Back from a restart.", forKey: "restartedNote"); prefs.synchronize()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
-            self.gemini.stop(); self.claude.stop()
+            self.gemini.stop(); self.claude.stop(); self.small.stop(); self.sides.forEach { $0.brain.stop() }
             let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/launchctl"); p.arguments = ["kickstart", "-k", "gui/\(getuid())/com.charlie.comet"]; try? p.run()
         }
     }
@@ -348,14 +535,15 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     func asked(_ t: String) { if staying { hold() } else if t.hasSuffix("?"), !paused, !typing { ear.open(10); hideAt = max(hideAt ?? .distantPast, Date().addingTimeInterval(11)) } }
     private func interrupt() {
         busySince = nil; lastMeta = ""; restarting = false; js("meta('')")
-        guide.stop(); stopSpeaking(); live.idle(); gemini.stop(); claude.stop(); ear.cancel()
+        begun += 1; starting = false; replaying?.terminate(); replaying = nil
+        guide.stop(); stopSpeaking(); live.idle(); gemini.stop(); claude.stop(); small.stop(); ear.cancel()
         seenStop = Date().addingTimeInterval(2)   // the hands stopped here are not Charlie pressing Stop
         if let d = FileManager.default.contents(atPath: bling + "/skydive.json"), let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let p = j["pid"] as? Int, p > 1, isSkydive(pid_t(p)) { kill(pid_t(p), SIGUSR1) }
     }
     func stop() {
         let was = busy || isSpeaking
         interrupt()
-        toast(was ? "Stopped." : "Okay.", "stop", secs: 2.5); brain.warm()
+        toast(was ? "Stopped." : "Okay.", "stop", secs: 2.5); brain.warm(); small.warm()
     }
     func isSkydive(_ p: pid_t) -> Bool { var b = [CChar](repeating: 0, count: 4096); return proc_pidpath(p, &b, 4096) > 0 && String(cString: b).hasSuffix("/skydive") }
 
@@ -445,13 +633,18 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             if m != lastMeta { lastMeta = m; js("meta(\(lit(m)))") }
         }
         if glass.key != panel.isKeyWindow { glass.key = panel.isKeyWindow }
+        let sec = Int(now.timeIntervalSince1970); if sec != lastSecond { lastSecond = sec; second() }
         if busy { step() } else if restarting { restarting = false; DispatchQueue.main.asyncAfter(deadline: .now() + 3) { self.restart() } }
         if let d = (try? FileManager.default.attributesOfItem(atPath: bling + "/skydive-stopped"))?[.modificationDate] as? Date, d > seenStop { seenStop = d; if busy { stop() } }
     }
     func step() {
         guard state == "think" || state == "work", let d = FileManager.default.contents(atPath: bling + "/skydive.json"), let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
-              let s = j["step"] as? String, let at = j["at"] as? Double, Date().timeIntervalSince1970 - at < 6, s != lastStep else { return }
-        lastStep = s; if state != "work" { show("work") }; thought(brain.name, s)
+              let s = j["step"] as? String, let at = j["at"] as? Double, Date().timeIntervalSince1970 - at < 6 else { return }
+        // the phone gets the move itself, with what it is on
+        let move = "\(j["pid"] ?? 0) \(j["i"] ?? 0) \(s)"
+        if move != lastMove { lastMove = move; if let m = Scene.move(j, script) { live.step(m) } }
+        guard s != lastStep else { return }
+        lastStep = s; if state != "work" { show("work") }; thought(brain.name, s, own: false)
     }
 
     // MARK: input
@@ -582,6 +775,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         if let h = d["hold"] { js("hold(\(h != "0"))") }   // to look at the ring without a finger
         if d["newchat"] != nil { newChat() }
         if let p = d["snap"] { web.takeSnapshot(with: nil) { i, _ in if let r = i?.tiffRepresentation, let b = NSBitmapImageRep(data: r) { try? b.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: p)) } } }
+        if d["idle"] != nil { prefs.set(Date.distantPast, forKey: "talked") }   // as if ten quiet minutes went by
         if d["quit"] != nil { quit() }
     }
 }
@@ -591,7 +785,7 @@ final class Item: NSMenuItem {
     required init(coder: NSCoder) { fatalError() }
     @objc func go() { run() }
 }
-func quit() -> Never { app?.gemini.stop(); app?.claude.stop(); try? FileManager.default.removeItem(atPath: pidFile); exit(0) }
+func quit() -> Never { app?.gemini.stop(); app?.claude.stop(); app?.small.stop(); app?.sides.forEach { $0.brain.stop() }; try? FileManager.default.removeItem(atPath: pidFile); exit(0) }
 func running() -> pid_t? {
     guard let s = try? String(contentsOfFile: pidFile, encoding: .utf8), let p = pid_t(s.trimmingCharacters(in: .whitespacesAndNewlines)) else { return nil }
     var b = [CChar](repeating: 0, count: 4096)
@@ -624,6 +818,12 @@ case "hear": hear(Array(args.dropFirst()))
 case "route": for a in args.dropFirst() { print("\(a) -> \(route(a))") }
 case "name": for a in args.dropFirst() { print("\(Name.call(a))".padding(toLength: 62, withPad: " ", startingAt: 0), "|", route(Name.sentence(a)), "|", a) }
 case "voices": for v in App.men { print(v.name, v.language, v.quality.rawValue) }
+case "instant": for a in args.dropFirst() { print(instant(a) == nil ? "agent  " : "instant", "|", a) }   // which ones never reach an agent (nothing is run)
+case "sum": for a in args.dropFirst() { print(sum(a).map { "\($0)" } ?? "-", "|", a) }
+case "size": for a in args.dropFirst() { print(Size.small(a) ? "small" : Size.deep(a) ? "deep " : "low  ", Size.here(a) ? "+screen" : "       ", Replay.fits(a) ? "+replay" : "       ", "|", a) }
+case "fits": for a in args.dropFirst() { print("==", a); Notes.fitting(a).forEach { print("  ", $0.prefix(110)) } }
+case "keep": for a in args.dropFirst() { print(Replay.keep(a).map { $0.isEmpty ? "only looks" : "kept" } ?? "refused", "|", a.replacingOccurrences(of: "\n", with: " / ")) }
+case "scene": for a in args.dropFirst() { for s in Scene.of("bash", ["command": a], home) { print(String(data: try! JSONSerialization.data(withJSONObject: s, options: .sortedKeys), encoding: .utf8)!.prefix(300), "| icon:", Scene.icon(s)?["n"] ?? "-") } }
 case "sights": // sights "command": which real windows Comet would open for it
     for a in args.dropFirst() { var c = home; print(Guide.shell(a, &c), "|", a) }
 case "restart":

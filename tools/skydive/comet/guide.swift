@@ -98,7 +98,7 @@ final class Guide {
     private let preview = Preview()
     private var queue: [(key: String, line: String)] = [], done = Set<String>(), p: Process?, running = false, opened = false, page: String?, ending = false, seq = 0
     private var cwd = NSHomeDirectory(), tools: [String: (name: String, dir: String?, cmd: String, file: String?)] = [:], back: String?, lastApp: String?
-    var onSee: (String, String, String) -> Void = { _, _, _ in }   // what was opened, for the phone's peek
+    var onSee: (Step) -> Void = { _ in }   // for the phone, what only the guide knows: the thing it picked, the run of a push
     var enabled: Bool { get { prefs.object(forKey: "showWork") as? Bool ?? true } set { prefs.set(newValue, forKey: "showWork"); if !newValue { stop() } } }
 
     init() {
@@ -222,7 +222,7 @@ final class Guide {
             if e["failed"] as? Bool == true { return }
             if let f = k.file, k.cmd.isEmpty, !k.name.contains("read"), !k.name.contains("view"), Self.shown(f), !Private.file(f), FileManager.default.fileExists(atPath: f) { f.hasSuffix(".html") ? show(page: f) : pick(f) }
             if !k.cmd.isEmpty { var c = cwd; for case .pushed(let d) in Self.shell(k.cmd, &c) { deploy(d) } }
-            if let d = k.dir, let hit = Self.found(e["out"] as? String ?? "", in: d) { add("folder \(d) \(hit)", "folder \"\(d)\" \"\(hit)\"", replacing: "folder \(d)") }
+            if let d = k.dir, let hit = Self.found(e["out"] as? String ?? "", in: d) { onSee(Scene.folder(d, pick: hit)); add("folder \(d) \(hit)", "folder \"\(d)\" \"\(hit)\"", replacing: "folder \(d)") }
         default: break
         }
     }
@@ -245,7 +245,7 @@ final class Guide {
                 url = Self.output(gh!, ["run", "list", "--commit", sha, "-L", "1", "--json", "url", "-q", ".[0].url"], in: dir)
             }
             let page = url.hasPrefix("https://") ? url : repo + "/commit/" + sha   // no run: the commit itself
-            DispatchQueue.main.async { self?.add("page \(page)", "page \"\(page)\"") }
+            DispatchQueue.main.async { self?.add("page \(page)", "page \"\(page)\""); self?.onSee(Scene.site(page)) }
         }
     }
     // The one thing a search found, when it is clearly one: that is what a person would click.
@@ -266,20 +266,11 @@ final class Guide {
     // MARK: one look at a time
     private func add(_ key: String, _ line: String, replacing old: String? = nil) {
         guard !line.contains("\n"), !done.contains(key) else { return }
-        done.insert(key); see(line)
+        done.insert(key)
         if let old { queue.removeAll { $0.key == old } }
         // the agent is far ahead: keep the pages and the latest folder
         if queue.count > 2, let i = queue.firstIndex(where: { $0.key.hasPrefix("folder") }) { queue.remove(at: i) }
         queue.append((key, line)); next()
-    }
-    private func see(_ line: String) {
-        let q = line.components(separatedBy: "\""), what = q.count > 1 ? q[1] : "", last = q.count > 3 ? q[3] : what, name = (last as NSString).lastPathComponent
-        if line.hasPrefix("folder") { return onSee("Opened \(name) in Finder", "folder", name) }
-        if line.hasPrefix("look") { return onSee("Looked at \(name)", "look", name) }
-        guard let u = URLComponents(string: what), let host = u.host else { return }
-        if host.contains("google."), let s = u.queryItems?.first(where: { $0.name == "q" })?.value { return onSee("Searched for \u{201C}\(s)\u{201D}", "page", s) }
-        let site = ["127.0.0.1", "localhost"].contains(host) ? (u.path as NSString).lastPathComponent : host.replacingOccurrences(of: "www.", with: "")
-        onSee("Opened \(site)", "page", site)
     }
     private func next() {
         guard !running, !queue.isEmpty else { return }
