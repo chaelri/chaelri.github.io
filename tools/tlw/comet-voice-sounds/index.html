@@ -1,0 +1,644 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Comet Voice Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#FBF4F6;
+    --bg:#FBF4F6;
+    --card:#F4D7E3;
+    --card-soft:#EFE2E8;
+    --ink:#261824;
+    --muted:#5E4658;
+    --primary:#A82E58;
+    --accent:#1A6B60;
+    --pink:#A82E58;
+    --on-dark:#FFFFFF;
+    --line:rgba(38,24,36,.12);
+    --font-display:"Fredoka",system-ui,sans-serif;
+    --font-body:"Plus Jakarta Sans",system-ui,sans-serif;
+  }
+  *{box-sizing:border-box}
+  @media(min-width:1024px){html{zoom:.8}}
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--ink);
+    font:500 16px/1.4 var(--font-body);
+    padding:48px 16px 80px;
+  }
+  .wrap{
+    max-width:960px;
+    margin:0 auto;
+  }
+  .hero{
+    display:flex;
+    flex-direction:column;
+    gap:16px;
+    margin-bottom:32px;
+  }
+  h1{
+    margin:0;
+    font:700 42px/1 var(--font-display);
+    letter-spacing:-.01em;
+    color:var(--ink);
+  }
+  .hl{
+    background:var(--card);
+    padding:0 8px;
+    border-radius:13px;
+    display:inline-block;
+  }
+  .sub{
+    margin:0;
+    max-width:680px;
+    font-size:16px;
+    line-height:1.45;
+    color:var(--muted);
+  }
+  .note-bar{
+    background:var(--card);
+    border-radius:21px;
+    padding:16px 24px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:16px;
+    flex-wrap:wrap;
+    margin-bottom:32px;
+  }
+  .note-bar p{
+    margin:0;
+    font-size:16px;
+    line-height:1.4;
+    color:var(--ink);
+  }
+  .note-bar strong{
+    color:var(--primary);
+  }
+  .grid{
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:24px;
+    align-items:stretch;
+  }
+  @media(max-width:767.98px){
+    body{padding:32px 16px 64px}
+    .grid{grid-template-columns:minmax(0,1fr);gap:16px}
+  }
+  .card{
+    background:var(--card);
+    border-radius:21px;
+    padding:24px;
+    display:flex;
+    flex-direction:column;
+    gap:16px;
+    min-width:0;
+  }
+  .card-head{
+    display:flex;
+    align-items:flex-start;
+    justify-content:space-between;
+    gap:16px;
+  }
+  .card-title{
+    margin:0;
+    font:700 26px/1.1 var(--font-display);
+    color:var(--ink);
+  }
+  .when{
+    margin:8px 0 0;
+    font-size:14px;
+    font-weight:700;
+    letter-spacing:.06em;
+    text-transform:uppercase;
+    color:var(--muted);
+  }
+  .cue{
+    margin:0;
+    background:var(--paper);
+    border-radius:13px;
+    padding:16px;
+    font-size:16px;
+    line-height:1.4;
+    color:var(--ink);
+  }
+  .cue b{
+    color:var(--primary);
+  }
+  .meter-row{
+    display:flex;
+    align-items:center;
+    gap:16px;
+  }
+  .meter{
+    flex:1;
+    height:8px;
+    border-radius:999px;
+    background:var(--paper);
+    overflow:hidden;
+  }
+  .meter-fill{
+    height:100%;
+    width:0%;
+    background:var(--primary);
+    border-radius:999px;
+    transition:width .06s linear;
+  }
+  .timer{
+    font-size:14px;
+    font-weight:700;
+    letter-spacing:.06em;
+    text-transform:uppercase;
+    color:var(--muted);
+    min-width:56px;
+    text-align:right;
+  }
+  .actions{
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px;
+    margin-top:auto;
+    align-items:center;
+  }
+  button.btn{
+    height:44px;
+    padding:0 16px;
+    border-radius:999px;
+    border:0;
+    font:700 14px/1 var(--font-body);
+    cursor:pointer;
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+    white-space:nowrap;
+    transition:transform .1s ease;
+  }
+  button.btn:active{transform:scale(.97)}
+  button.btn:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+  .btn-rec{
+    background:var(--primary);
+    color:var(--on-dark);
+    box-shadow:3px 3px 0 var(--ink);
+  }
+  .btn-rec.recording{
+    background:var(--ink);
+    color:var(--on-dark);
+  }
+  .btn-raw{
+    background:var(--paper);
+    color:var(--ink);
+  }
+  .btn-cute{
+    background:var(--accent);
+    color:var(--on-dark);
+  }
+  .btn-clear{
+    background:var(--card-soft);
+    color:var(--ink);
+  }
+  .btn-pick{
+    background:var(--paper);
+    color:var(--ink);
+    margin-left:auto;
+  }
+  button.btn[hidden]{display:none}
+  .status-line{
+    margin:0;
+    font-size:14px;
+    font-weight:700;
+    letter-spacing:.04em;
+    text-transform:uppercase;
+    color:var(--accent);
+  }
+  .status-line[hidden]{display:none}
+  .fallback-wrap{
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .upload-label{
+    height:44px;
+    padding:0 16px;
+    border-radius:999px;
+    background:var(--paper);
+    color:var(--ink);
+    font:700 14px/44px var(--font-body);
+    cursor:pointer;
+    white-space:nowrap;
+  }
+  .upload-input{display:none}
+  .mic-warn{
+    background:var(--ink);
+    color:var(--on-dark);
+    border-radius:13px;
+    padding:16px 24px;
+    margin-bottom:24px;
+    font-size:16px;
+    line-height:1.4;
+  }
+  .mic-warn[hidden]{display:none}
+  #tlwPanel{
+    border:0!important;
+    border-radius:21px!important;
+    margin:48px auto 0!important;
+    max-width:960px!important;
+  }
+  #tlwPanel textarea{
+    border:0!important;
+  }
+  @media(max-width:460px){
+    .actions{gap:8px}
+    .btn-pick{margin-left:0}
+  }
+</style>
+</head>
+<body data-multi>
+<div class="wrap">
+  <header class="hero">
+    <h1>Comet’s <span class="hl">Jigglypuff</span> voice</h1>
+    <p class="sub">Record your voice-acted guide for any scenario below. Your raw voice will not be the final sound — we’ll imitate your melody, pitch, and timing into cute, soft earshot SFX later.</p>
+  </header>
+
+  <div class="note-bar">
+    <p><strong>Tip:</strong> Tap Record, act out a 0.5–3s cute sound, then tap <strong>Cute preview</strong> to hear an instant pitched-up idea.</p>
+    <p id="recCount">0 takes recorded</p>
+  </div>
+
+  <div class="mic-warn" id="micWarn" hidden></div>
+
+  <main class="grid" id="grid"></main>
+</div>
+
+<script>
+const SCENARIOS = [
+  {
+    id: "wake",
+    title: "1. Wake up",
+    when: "When you say “Hey Comet”",
+    cue: "Quick, bouncy two-note “puu~!” or curious upward “hm?!” (0.4–0.8s)."
+  },
+  {
+    id: "listen",
+    title: "2. Listening",
+    when: "Right after waking, waiting for you",
+    cue: "Soft rising “ooo?” or tiny bubble-pop breath so you know the mic is open."
+  },
+  {
+    id: "think",
+    title: "3. Thinking",
+    when: "While Comet is working on your task",
+    cue: "Cozy little Jigglypuff hum — “hmm-hm-hmm~” while it figures things out."
+  },
+  {
+    id: "question",
+    title: "4. Question / Say go",
+    when: "When Comet asks back or waits for “go”",
+    cue: "Playful tilted “hmmm?” with a cute upward inflection at the end."
+  },
+  {
+    id: "done",
+    title: "5. Done / Answer ready",
+    when: "When Comet finishes and shows the answer",
+    cue: "Happy 2- or 3-note sparkle: “ta-da~!” or “pu-rii~!”"
+  },
+  {
+    id: "oops",
+    title: "6. Didn’t catch / Oops",
+    when: "When it heard nothing or hit an error",
+    cue: "Gentle pouting downward sigh: “aww~” or soft “puu...”"
+  },
+  {
+    id: "sleep",
+    title: "7. Stay / Sleepy bye",
+    when: "When you say “stay” or “pahinga ka na”",
+    cue: "Warm sleepy yawn-hum: “mm-hmm~” or tiny lullaby sigh."
+  },
+  {
+    id: "custom",
+    title: "8. Bonus riff",
+    when: "Any extra Jigglypuff melody or catchphrase",
+    cue: "Anything else you want Comet to imitate — a short 2s lullaby, giggle, or cheer."
+  }
+];
+
+const recordings = {};
+let activeRec = null;
+let audioCtx = null;
+let currentSource = null;
+
+function getCtx() {
+  if (!audioCtx) {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    audioCtx = new Ctx();
+  }
+  if (audioCtx.state === "suspended") audioCtx.resume();
+  return audioCtx;
+}
+
+function stopPlayback() {
+  if (currentSource) {
+    try { currentSource.stop(); } catch {}
+    currentSource = null;
+  }
+}
+
+function encodeWav16k(audioBuffer) {
+  const targetRate = 16000;
+  const ch = audioBuffer.numberOfChannels;
+  const inRate = audioBuffer.sampleRate;
+  const inLen = audioBuffer.length;
+  const mono = new Float32Array(inLen);
+  for (let c = 0; c < ch; c++) {
+    const data = audioBuffer.getChannelData(c);
+    for (let i = 0; i < inLen; i++) mono[i] += data[i] / ch;
+  }
+  const outLen = Math.max(1, Math.floor(inLen * targetRate / inRate));
+  const resampled = new Float32Array(outLen);
+  const ratio = inLen / outLen;
+  for (let i = 0; i < outLen; i++) {
+    const idx = i * ratio;
+    const i0 = Math.floor(idx);
+    const i1 = Math.min(inLen - 1, i0 + 1);
+    const frac = idx - i0;
+    resampled[i] = mono[i0] * (1 - frac) + mono[i1] * frac;
+  }
+  const buf = new ArrayBuffer(44 + outLen * 2);
+  const view = new DataView(buf);
+  const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+  writeStr(0, "RIFF");
+  view.setUint32(4, 36 + outLen * 2, true);
+  writeStr(8, "WAVE");
+  writeStr(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, targetRate, true);
+  view.setUint32(28, targetRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, "data");
+  view.setUint32(40, outLen * 2, true);
+  let offset = 44;
+  for (let i = 0; i < outLen; i++) {
+    const s = Math.max(-1, Math.min(1, resampled[i]));
+    view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+    offset += 2;
+  }
+  return new Uint8Array(buf);
+}
+
+function bytesToBase64(bytes) {
+  let bin = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(bin);
+}
+
+function updateCount() {
+  const n = Object.keys(recordings).length;
+  document.getElementById("recCount").textContent = n === 1 ? "1 take recorded" : `${n} takes recorded`;
+}
+
+function showWarn(msg) {
+  const el = document.getElementById("micWarn");
+  el.textContent = msg;
+  el.hidden = false;
+}
+
+const grid = document.getElementById("grid");
+
+SCENARIOS.forEach(s => {
+  const card = document.createElement("section");
+  card.className = "card";
+  card.innerHTML = `
+    <div class="card-head">
+      <div>
+        <h2 class="card-title">${s.title}</h2>
+        <p class="when">${s.when}</p>
+      </div>
+    </div>
+    <p class="cue"><b>Voice act:</b> ${s.cue}</p>
+    <div class="meter-row">
+      <div class="meter"><div class="meter-fill"></div></div>
+      <div class="timer">0.0s</div>
+    </div>
+    <p class="status-line" hidden></p>
+    <div class="actions">
+      <button type="button" class="btn btn-rec">Record</button>
+      <button type="button" class="btn btn-raw" hidden>Play raw</button>
+      <button type="button" class="btn btn-cute" hidden>Cute preview</button>
+      <button type="button" class="btn btn-clear" hidden>Clear</button>
+      <label class="upload-label" title="Or upload an audio clip">Upload<input class="upload-input" type="file" accept="audio/*"></label>
+      <button type="button" class="btn btn-pick" data-pick="${s.id}" data-label="${s.title}">Include</button>
+    </div>
+  `;
+
+  const recBtn = card.querySelector(".btn-rec");
+  const rawBtn = card.querySelector(".btn-raw");
+  const cuteBtn = card.querySelector(".btn-cute");
+  const clearBtn = card.querySelector(".btn-clear");
+  const pickBtn = card.querySelector(".btn-pick");
+  const uploadInput = card.querySelector(".upload-input");
+  const meterFill = card.querySelector(".meter-fill");
+  const timerEl = card.querySelector(".timer");
+  const statusEl = card.querySelector(".status-line");
+
+  async function saveBuffer(buf) {
+    const wavBytes = encodeWav16k(buf);
+    const wavBase64 = bytesToBase64(wavBytes);
+    recordings[s.id] = {
+      id: s.id,
+      title: s.title,
+      durationSec: Number(buf.duration.toFixed(2)),
+      mime: "audio/wav",
+      wavBase64,
+      buffer: buf
+    };
+    timerEl.textContent = `${buf.duration.toFixed(1)}s`;
+    meterFill.style.width = "100%";
+    statusEl.textContent = `Take saved (${buf.duration.toFixed(1)}s)`;
+    statusEl.hidden = false;
+    rawBtn.hidden = false;
+    cuteBtn.hidden = false;
+    clearBtn.hidden = false;
+    recBtn.textContent = "Re-record";
+    if (!pickBtn.classList.contains("tlw-pick-on")) pickBtn.click();
+    updateCount();
+  }
+
+  function playTake(cute) {
+    const rec = recordings[s.id];
+    if (!rec) return;
+    stopPlayback();
+    const ctx = getCtx();
+    const src = ctx.createBufferSource();
+    src.buffer = rec.buffer;
+    if (cute) {
+      src.playbackRate.value = 1.48;
+      const filter = ctx.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.value = 3800;
+      src.connect(filter);
+      filter.connect(ctx.destination);
+    } else {
+      src.connect(ctx.destination);
+    }
+    currentSource = src;
+    src.start();
+  }
+
+  rawBtn.onclick = () => playTake(false);
+  cuteBtn.onclick = () => playTake(true);
+
+  clearBtn.onclick = () => {
+    stopPlayback();
+    delete recordings[s.id];
+    timerEl.textContent = "0.0s";
+    meterFill.style.width = "0%";
+    statusEl.hidden = true;
+    rawBtn.hidden = true;
+    cuteBtn.hidden = true;
+    clearBtn.hidden = true;
+    recBtn.textContent = "Record";
+    if (pickBtn.classList.contains("tlw-pick-on")) pickBtn.click();
+    updateCount();
+  };
+
+  uploadInput.onchange = async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    try {
+      const ctx = getCtx();
+      const arr = await file.arrayBuffer();
+      const buf = await ctx.decodeAudioData(arr);
+      await saveBuffer(buf);
+    } catch {
+      showWarn("Could not decode that audio file. Try a short voice memo or use Record.");
+    }
+    uploadInput.value = "";
+  };
+
+  recBtn.onclick = async () => {
+    if (activeRec && activeRec.id === s.id) {
+      activeRec.stop();
+      return;
+    }
+    if (activeRec) activeRec.stop();
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      showWarn("Mic recording needs HTTPS or localhost. Use the HTTPS link or tap Upload.");
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const ctx = getCtx();
+      const source = ctx.createMediaStreamSource(stream);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 256;
+      source.connect(analyser);
+      const dataArr = new Uint8Array(analyser.frequencyBinCount);
+
+      const chunks = [];
+      const mr = new MediaRecorder(stream);
+      const started = performance.now();
+      let rafId = 0;
+      let stopped = false;
+
+      recBtn.textContent = "Stop";
+      recBtn.classList.add("recording");
+      statusEl.textContent = "Recording... (max 6s)";
+      statusEl.hidden = false;
+
+      const tick = () => {
+        if (stopped) return;
+        const sec = (performance.now() - started) / 1000;
+        timerEl.textContent = `${sec.toFixed(1)}s`;
+        analyser.getByteTimeDomainData(dataArr);
+        let peak = 0;
+        for (let i = 0; i < dataArr.length; i++) {
+          const v = Math.abs(dataArr[i] - 128) / 128;
+          if (v > peak) peak = v;
+        }
+        meterFill.style.width = `${Math.min(100, Math.round(peak * 220))}%`;
+        if (sec >= 6.0) {
+          stopNow();
+          return;
+        }
+        rafId = requestAnimationFrame(tick);
+      };
+
+      const stopNow = () => {
+        if (stopped) return;
+        stopped = true;
+        cancelAnimationFrame(rafId);
+        recBtn.classList.remove("recording");
+        if (mr.state !== "inactive") mr.stop();
+        stream.getTracks().forEach(t => t.stop());
+        activeRec = null;
+      };
+
+      activeRec = { id: s.id, stop: stopNow };
+      mr.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
+      mr.onstop = async () => {
+        try {
+          const blob = new Blob(chunks, { type: mr.mimeType || "audio/webm" });
+          const arr = await blob.arrayBuffer();
+          const buf = await ctx.decodeAudioData(arr);
+          await saveBuffer(buf);
+        } catch {
+          showWarn("Could not process that recording. Please try again.");
+        }
+      };
+
+      mr.start();
+      rafId = requestAnimationFrame(tick);
+    } catch {
+      showWarn("Microphone access was blocked. Allow mic permission in browser settings or use Upload.");
+    }
+  };
+
+  grid.appendChild(card);
+});
+
+// Attach recorded WAV takes into POST /submit payload so answer.json has everything
+const origFetch = window.fetch.bind(window);
+window.fetch = async (input, init) => {
+  const url = typeof input === "string" ? input : (input && input.url) || "";
+  if (url === "/submit" && init && typeof init.body === "string") {
+    try {
+      const payload = JSON.parse(init.body);
+      const saved = {};
+      Object.keys(recordings).forEach(k => {
+        const r = recordings[k];
+        saved[k] = {
+          title: r.title,
+          durationSec: r.durationSec,
+          mime: r.mime,
+          wavBase64: r.wavBase64
+        };
+      });
+      payload.recordings = saved;
+      init = Object.assign({}, init, { body: JSON.stringify(payload) });
+    } catch {}
+  }
+  return origFetch(input, init);
+};
+
+window.TLW_AGENT = "Comet";
+window.TLW_CONFIDENCE = {
+  score: 8,
+  holds: "Waiting for your voice-acted Jigglypuff takes",
+  next: "Imitate your takes into cute, soft earshot SFX and wire them into Comet"
+};
+</script>
+<script src="/tlw.js"></script>
+</body>
+</html>
