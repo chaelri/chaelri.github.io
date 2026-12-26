@@ -6150,7 +6150,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         direct.onChange = { [weak self] open in
             pushLog("phone: direct link " + (open ? "open" : "closed"))
-            if !open { self?.controlUntil = .distantPast }
+            if !open { self?.controlUntil = .distantPast; self?.bigText(false) }
         }
         CometPhone.start()
         if r.on && r.channel != nil { r.listen() }
@@ -6172,6 +6172,34 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var lastPeekCursor = ""
     private var lastPeekSent = Date.distantPast
     let direct = Direct()
+
+    // While the phone's Peek view is open the Mac itself shows things bigger, as in Displays > Larger Text.
+    // CGDisplaySetDisplayMode lasts only while Island runs, so a quit or crash puts the screen back by itself.
+    private var normalMode: CGDisplayMode?
+    private var bigSeen = Date.distantPast
+    func bigText(_ on: Bool) {
+        let screen = CGMainDisplayID()
+        guard on else {
+            if let m = normalMode { CGDisplaySetDisplayMode(screen, m, nil); normalMode = nil; pushLog("phone: screen back to normal") }
+            return
+        }
+        bigSeen = Date()
+        guard normalMode == nil, let now = CGDisplayCopyDisplayMode(screen),
+              let all = CGDisplayCopyAllDisplayModes(screen, [kCGDisplayShowDuplicateLowResolutionModes: true] as CFDictionary) as? [CGDisplayMode] else { return }
+        let want = Double(now.width) / 1.5, ratio = Double(now.width) / Double(now.height)
+        let fits = all.filter { $0.isUsableForDesktopGUI() && $0.pixelWidth == 2 * $0.width && $0.width < now.width && abs(Double($0.width) / Double($0.height) - ratio) < 0.02 }
+        guard let m = fits.min(by: { (abs(Double($0.width) - want), -$0.refreshRate) < (abs(Double($1.width) - want), -$1.refreshRate) }),
+              CGDisplaySetDisplayMode(screen, m, nil) == .success else { return }
+        normalMode = now
+        pushLog("phone: screen at \(m.width)x\(m.height) while peeking")
+        watchBig()
+    }
+    private func watchBig() {   // a phone that went away without saying so
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
+            guard let self, self.normalMode != nil else { return }
+            if Date().timeIntervalSince(self.bigSeen) > 30 { self.bigText(false) } else { self.watchBig() }
+        }
+    }
     var controlling: Bool { Date() < controlUntil }
 
     func controlCursor() -> [String: Double] {
@@ -6346,8 +6374,10 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         case "rtc":
             guard let sdp = c["sdp"] as? String, sdp.count < 20_000, let id = c["id"] as? String else { return }
             direct.offer(sdp) { r.put("rtc", ["id": id, "sdp": $0]) }
-        case "peek": capturePeek(force: c["force"] as? Bool ?? false)
-        case "peekStop": peekGeneration += 1; controlUntil = .distantPast; r.clearPeek()
+        case "peek":
+            if let big = c["big"] as? Bool { bigText(big) }
+            capturePeek(force: c["force"] as? Bool ?? false)
+        case "peekStop": bigText(false); peekGeneration += 1; controlUntil = .distantPast; r.clearPeek()
         case "ctl", "mv", "click", "rclick": controlCommand(t, c)
         case "hello": r.resend(); CometPhone.publish()
         case "comet": CometPhone.command(c)
