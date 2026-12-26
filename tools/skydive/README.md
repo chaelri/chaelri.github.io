@@ -100,7 +100,7 @@ A failed `run` stops there and prints what is on screen, so fix that step and ca
 
 ## Apps that are only a picture (iPhone Mirroring, games)
 
-`read`, `find`, `click`, `wait` and `type` work there too: `painted.swift` notices there are no labels and uses the words on the screen instead. Enter is always locked there (it may send), and an icon without words cannot be checked by the send lock, so never tap a send arrow unless Charlie asked to send.
+`read`, `find`, `click`, `wait` and `type` work there too: `painted.swift` notices there are no labels and uses the words on the screen instead. `type` pastes with Cmd+V (plain letter keys get lost on the phone), so the text stays on the clipboard; click the box first, `key cmd+a` to replace what is there. Enter is always locked there (it may send), and an icon without words cannot be checked by the send lock, so never tap a send arrow unless Charlie asked to send.
 
 ## Comet, the voice and typing side (`comet/`)
 

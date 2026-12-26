@@ -68,19 +68,13 @@ func press(_ code: CGKeyCode, _ mods: [(CGKeyCode, CGEventFlags)], text: String?
     send(code, true, text); send(code, false, text)
     for (c, f) in mods.reversed() { fl.remove(f); send(c, false, nil) }
 }
-// Plain letters get lost on a mirrored phone, Cmd+V does not: paste, then give Charlie's clipboard back.
+// Plain letters get lost on a mirrored phone, Cmd+V does not. The text stays on the clipboard:
+// the phone may fetch it late, and putting the old one back too soon leaves it stuck on "Pasting from".
 func pasteText(_ s: String) throws {
-    let board = NSPasteboard.general
-    let old = (board.pasteboardItems ?? []).map { item -> NSPasteboardItem in
-        let copy = NSPasteboardItem()
-        for t in item.types { if let d = item.data(forType: t) { copy.setData(d, forType: t) } }
-        return copy
-    }
-    board.clearContents(); board.setString(s, forType: .string)
-    defer { board.clearContents(); if !old.isEmpty { board.writeObjects(old) } }
+    NSPasteboard.general.clearContents(); NSPasteboard.general.setString(s, forType: .string)
     usleep(2_000_000)   // the clipboard needs a moment to reach the phone
     try key("cmd+v")
-    usleep(6_000_000)   // the phone fetches the clipboard after the key press
+    usleep(3_000_000)
 }
 func phoneHome() throws { try menu("View > Home Screen"); usleep(700000) }
 // Opens an app on the mirrored iPhone through its own search.
