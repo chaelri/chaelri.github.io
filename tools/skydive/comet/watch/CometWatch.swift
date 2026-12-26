@@ -35,6 +35,7 @@ struct Moment: Equatable {
     private var player: AVAudioPlayer?, speech: Task<Void, Never>?
     private let voices = ["en-US-BrianNeural", "en-US-AndrewNeural", "en-US-ChristopherNeural"]   // the Mac's Microsoft voices
     private var first = true, watching = Set<String>()
+    private var ended = 0.0, spokeAt = Date()   // when the Mac finished the answer; when this one started talking
 
     var paired: Bool { key != nil }
 
@@ -93,13 +94,21 @@ struct Moment: Equatable {
         poll = Task {
             while !Task.isCancelled {
                 if let d = await read() { offline = false; take(d) } else if !Task.isCancelled { offline = true }
+                expire()
                 keep()
                 try? await Task.sleep(for: .seconds(scene.busy || !pending.isEmpty || !scene.ear.isEmpty ? 1 : 2.5))
             }
         }
     }
 
+    // Never leave last talk on the wrist: a voice that never reported back is over, and an answer a minute old is put away.
+    private func expire() {
+        if speaking, Date().timeIntervalSince(spokeAt) > 12, player?.isPlaying != true, !voice.isSpeaking { speaking = false }
+        if answered, !speaking, ended > 0, Date().timeIntervalSince1970 * 1000 - ended > 60_000 { dismissed = scene.id }
+    }
+
     private func take(_ d: [String: Any]) {
+        ended = d["t1"] as? Double ?? 0
         var s = Moment()
         s.id = d["id"] as? String ?? ""; s.closed = d["closed"] as? String ?? ""; s.q = d["q"] as? String ?? ""; s.answer = d["answer"] as? String ?? ""; s.now = d["now"] as? String ?? ""
         s.ear = d["ear"] as? String ?? ""; s.seen = d["seen"] as? String ?? ""; s.st = d["st"] as? String ?? ""
@@ -113,7 +122,7 @@ struct Moment: Equatable {
         guard s != was else { return }
         scene = s
         if s.busy { watching.insert(s.id) }
-        if first { first = false; if let t1 = d["t1"] as? Double, ms - t1 > 600_000 { dismissed = s.id }; return }   // an old answer stays closed
+        if first { first = false; if let t1 = d["t1"] as? Double, ms - t1 > 60_000 { dismissed = s.id }; return }   // an old answer stays closed
         if s.answer == "New chat." && !s.busy {
             dismissed = s.id
             if s.id != was.id, Date().timeIntervalSince(freshAt ?? .distantPast) > 8 { burst() }
@@ -132,7 +141,7 @@ struct Moment: Equatable {
         try? AVAudioSession.sharedInstance().setCategory(.playback)
         try? AVAudioSession.sharedInstance().setActive(true)
         let t = text.replacingOccurrences(of: "**", with: "").replacingOccurrences(of: "`", with: "")
-        speaking = true
+        speaking = true; spokeAt = Date()
         speech = Task {
             let mp3 = await microsoft(t)
             if Task.isCancelled { return }
