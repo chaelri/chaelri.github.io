@@ -169,20 +169,10 @@ struct Moment: Equatable {
             recorder = r; hearing = true; cid = UUID().uuidString
             WKInterfaceDevice.current().play(.start)
             if paired { Task { await send(["do": "listen"]) } }
-            // send by itself after a pause; give up if nothing is said
+            // it stops when tapped again; a forgotten mic sends itself after a minute
             ears = Task {
-                var spoke = false, quiet = 0.0, total = 0.0, floor: Float = 0
-                while !Task.isCancelled {
-                    try? await Task.sleep(for: .milliseconds(150))
-                    if Task.isCancelled { return }
-                    total += 0.15
-                    r.updateMeters()
-                    let p = r.averagePower(forChannel: 0)
-                    floor = min(floor, max(p, -60))
-                    if p > max(floor + 12, -45) { spoke = true; quiet = 0 } else { quiet += 0.15 }
-                    if spoke && quiet > 1.8 || total > 60 { return finishListening() }
-                    if !spoke && total > 8 { return cancelListening() }
-                }
+                try? await Task.sleep(for: .seconds(60))
+                if !Task.isCancelled { finishListening() }
             }
         }
     }
@@ -271,7 +261,7 @@ struct Ghost: View {
 
     var body: some View {
         TimelineView(.animation) { line in
-            Canvas { g, _ in
+            Canvas { g, size in
                 let t = line.date.timeIntervalSinceReferenceDate
                 let dt = max(0, min(0.1, t - s.t)); s.t = t
                 let e = 1 - exp(-dt * 11)
@@ -279,7 +269,7 @@ struct Ghost: View {
                 s.work = lerp(s.work, mood == .work ? 1 : 0, e); s.say = lerp(s.say, mood == .say ? 1 : 0, e); s.stop = lerp(s.stop, mood == .stop ? 1 : 0, e)
                 let chatter = max(0, sin(t * 9) * 0.4 + sin(t * 23) * 0.3 + 0.2)
                 s.level = lerp(s.level, mood == .say || mood == .listen ? chatter : 0, 1 - exp(-dt * 20))
-                g.translateBy(x: 60, y: 130 * Self.k)
+                g.translateBy(x: size.width / 2, y: 130 * Self.k)
                 g.scaleBy(x: Self.k, y: Self.k)
                 draw(&g, t)
             }
@@ -480,7 +470,7 @@ struct Bubble: View {
             }
             if listening { Strands() }
             if comet.hearing {
-                Text("I'm listening. Tap to send.").font(mono).foregroundStyle(.white.opacity(0.6)).frame(maxWidth: .infinity)
+                Text("Tap me again to send.").font(mono).foregroundStyle(.white.opacity(0.6)).frame(maxWidth: .infinity)
             } else if busy {
                 Thought(text: comet.queued ? "Got it, that's next." : waiting ? comet.pending : !s.now.isEmpty ? s.now : s.steps.last ?? "Thinking…")
             } else {
@@ -538,16 +528,13 @@ struct Home: View {
                 .opacity(comet.offline ? 0.55 : 1)
                 .animation(.timingCurve(0.2, 1.25, 0.4, 1, duration: 0.28), value: comet.resting)
                 .allowsHitTesting(false)
-            HStack(spacing: 8) {
-                // tap Comet to talk, hold to hear the answer again
-                Color.clear.frame(width: 100, height: 66).contentShape(Rectangle())
-                    .onTapGesture { comet.listen() }
-                    .onLongPressGesture { if comet.answered { comet.say(comet.scene.answer) } }
+            // Comet in the middle: tap to talk, tap again to send, hold to hear the answer again
+            Color.clear.frame(width: 100, height: 72).contentShape(Rectangle())
+                .onTapGesture { comet.listen() }
+                .onLongPressGesture { if comet.answered { comet.say(comet.scene.answer) } }
+                .accessibilityLabel(comet.hearing ? "Send" : "Talk to Comet")
+            HStack {
                 Spacer()
-                Button { comet.listen() } label: {
-                    Image(systemName: comet.hearing ? "arrow.up" : "mic.fill").font(.system(size: 16, weight: .semibold)).foregroundStyle(.black).frame(width: 40, height: 40).background(.white, in: Circle())
-                }
-                .buttonStyle(.plain).accessibilityLabel(comet.hearing ? "Send" : "Talk")
                 // tap: voice on or off; hold: another voice
                 Image(systemName: comet.voiceOn ? "speaker.wave.2.fill" : "speaker.slash.fill").font(.system(size: 13)).foregroundStyle(.white.opacity(0.6)).frame(width: 34, height: 34).background(.white.opacity(0.12), in: Circle())
                     .contentShape(Circle())
