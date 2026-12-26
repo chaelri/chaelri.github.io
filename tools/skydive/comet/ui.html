@@ -1,9 +1,10 @@
 <!doctype html><meta charset="utf-8">
 <style>
 *{box-sizing:border-box;margin:0}html,body{height:100%;overflow:hidden;background:transparent;font:400 14px/1.55 Menlo,monospace;color:#fff;-webkit-user-select:none;cursor:default}
-#c{position:absolute;left:var(--x,220px);top:0;width:160px;height:160px;transform:translate(0,-30px);transition:transform .28s cubic-bezier(.2,1.25,.4,1),left .18s cubic-bezier(.2,1.3,.4,1)}
-body.rest #c{transform:translate(0,-98px);transition:transform .26s cubic-bezier(.4,0,.2,1),left .18s}body.off #c{opacity:.55}
-.b{position:absolute;left:calc(var(--x,220px) + 138px);top:14px;width:max-content;max-width:392px;padding:14px 20px;opacity:0;transform:translateY(-8px) scale(.97);transform-origin:0 0;transition:left .18s cubic-bezier(.2,1.3,.4,1),opacity .13s,transform .18s cubic-bezier(.2,1.3,.4,1),color .15s;pointer-events:none}
+#c{position:absolute;left:220px;top:0;width:160px;height:160px;transform:translate(0,-30px);transition:transform .28s cubic-bezier(.2,1.25,.4,1)}
+#w{position:absolute;left:120px;top:4px;width:360px;height:96px;pointer-events:none}
+body.rest #c{transform:translate(0,-98px);transition:transform .26s cubic-bezier(.4,0,.2,1)}body.off #c{opacity:.55}
+.b{position:absolute;left:0;right:0;margin:0 auto;top:102px;width:max-content;max-width:392px;padding:14px 20px;opacity:0;transform:translateY(-8px) scale(.97);transform-origin:50% 0;transition:opacity .13s,transform .18s cubic-bezier(.2,1.3,.4,1),color .15s;pointer-events:none}
 .b.on{opacity:1;transform:none;pointer-events:auto}
 .top{display:none;align-items:center;gap:8px;min-height:24px}.has-who .top,.busy .top{display:flex}
 .b.busy:not(.typing){min-width:176px}
@@ -22,7 +23,7 @@ body.rest #c{transform:translate(0,-98px);transition:transform .26s cubic-bezier
 .thinking .txt.swap{animation:swap .2s ease-out,pulse 2.2s ease-in-out .2s infinite}
 @keyframes pulse{0%,100%{opacity:.72}50%{opacity:1}}
 @keyframes swap{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
-#w{display:none;position:static;width:170px;height:48px;transform:none;transition:none}.wave #w{display:block}.row{display:none;gap:8px;align-items:flex-end}.typing:not(.busy) .row{display:flex}.typing:not(.busy){width:360px}.typing:not(.busy):not(.has-who){padding:10px 18px}
+.row{display:none;gap:8px;align-items:flex-end}.typing:not(.busy) .row{display:flex}.typing:not(.busy){width:360px}.typing:not(.busy):not(.has-who){padding:10px 18px}
 .imgs{display:none;flex-wrap:wrap;gap:6px;margin-top:10px}.typing:not(.busy) .imgs.on{display:flex}
 .thumb{position:relative;width:44px;height:44px;border-radius:10px;overflow:hidden;background:rgba(255,255,255,.1)}.thumb img{width:100%;height:100%;object-fit:cover;display:block}.thumb i{position:absolute;top:2px;right:2px;width:14px;height:14px;border-radius:999px;background:rgba(0,0,0,.75);color:#fff;font:700 10px/14px system-ui;text-align:center;cursor:pointer;font-style:normal}
 .txt:not(:empty)~.row,.has-who .row,.busy .row{margin-top:12px}
@@ -33,8 +34,8 @@ button{border:0;border-radius:999px;font:700 13px/1 ui-rounded,system-ui;height:
 #stop:hover{background:rgba(255,107,94,.28)}
 .busy #stop{display:inline-flex;align-items:center}
 </style>
-<body class="rest"><canvas id="c" width="320" height="320"></canvas>
-<div class="b" id="b"><div class="top"><div class="who" id="who"></div><div class="meta" id="meta"></div><button id="stop">Stop</button><button id="x" aria-label="Close"><svg viewBox="0 0 28 28" fill="none" stroke-linecap="round"><circle id="ring" cx="14" cy="14" r="11.5" stroke="#FBBC04" stroke-width="2" stroke-dasharray="72.3" stroke-dashoffset="72.3"/><path d="M10.5 10.5l7 7m0-7l-7 7" stroke="currentColor" stroke-width="1.8"/></svg></button></div><canvas id="w" width="340" height="96"></canvas><div class="txt" id="txt"></div>
+<body class="rest"><canvas id="w" width="720" height="192"></canvas><canvas id="c" width="320" height="320"></canvas>
+<div class="b" id="b"><div class="top"><div class="who" id="who"></div><div class="meta" id="meta"></div><button id="stop">Stop</button><button id="x" aria-label="Close"><svg viewBox="0 0 28 28" fill="none" stroke-linecap="round"><circle id="ring" cx="14" cy="14" r="11.5" stroke="#FBBC04" stroke-width="2" stroke-dasharray="72.3" stroke-dashoffset="72.3"/><path d="M10.5 10.5l7 7m0-7l-7 7" stroke="currentColor" stroke-width="1.8"/></svg></button></div><div class="txt" id="txt"></div>
 <div class="imgs" id="imgs"></div><div class="row"><textarea id="t" rows="1" placeholder="Ask Comet" spellcheck="false"></textarea></div></div>
 <script>
 const post=o=>window.webkit?.messageHandlers.comet.postMessage(o),$=i=>document.getElementById(i),B=$('b'),T=$('t'),TAU=Math.PI*2;
@@ -47,8 +48,8 @@ function hill(g,t){
     g.beginPath();g.arc(x,y,Math.max(0,R),0,TAU);g.fillStyle=css(rgb(AGY[(Math.floor(t*.42+i/3)+i)%4]),Math.min(1,u*6));g.fill()}
   g.translate(0,46-hop*5);g.rotate(Math.sin(t*1.1)*.03+T*(-.1+Math.sin(t*1.5)*.045)+K*Math.sin(t*5)*.03);
   g.scale(1+br+lv*.07+s.stop*.12-T*.02+K*(.03-hop*.05),1-br+lv*.12-s.stop*.2+T*.03-K*(.04-hop*.07));
-  const h=i=>-6+Math.sin(t*(3+lv*2+K*4)+i*1.9)*(3+lv*7+K*2)*(1-s.stop*.7);
-  g.beginPath();g.moveTo(-50,h(0));g.bezierCurveTo(-52,-34,-34,-98,0,-98);g.bezierCurveTo(34,-98,52,-34,50,h(4));for(let i=3;i>=0;i--){const x=-50+i*25;g.quadraticCurveTo(x+12.5,h(i)+17,x,h(i))}g.closePath();
+  // a fully round blob that only ripples a little as it talks, listens or works
+  const rip=.3+lv*1.4+K*.6;g.beginPath();for(let i=0;i<=72;i++){const a=i/72*TAU,R=52+(Math.sin(a*3+t*(2.2+lv*2+K*3))+Math.sin(a*5-t*2.7)*.5)*rip*(1-s.stop*.7);g.lineTo(Math.cos(a)*R,-44+Math.sin(a)*R)}g.closePath();
   g.save();g.clip();const G=(x,y,r,c,a=1)=>{const k=mix(rgb(c),GREY,s.stop*.8),q=g.createRadialGradient(x,y,0,x,y,r);q.addColorStop(0,css(k,a));q.addColorStop(.45,css(k,a*.85));q.addColorStop(1,css(k,0));g.fillStyle=q;g.fillRect(-70,-110,140,140)};
   g.fillStyle=css(mix(rgb(AGY[0]),GREY,s.stop*.8));g.fillRect(-70,-110,140,140);const o=Math.sin(t*.9)*8;
   // while it thinks the colours turn over inside it
@@ -65,21 +66,19 @@ function hill(g,t){
     const paw=(c,r,d)=>{const q=g.createLinearGradient(hx,hy,34,-4);q.addColorStop(0,css(rgb(c),1));q.addColorStop(.3,css(rgb(c),.85));q.addColorStop(1,css(rgb(c),0));g.fillStyle=q;g.beginPath();g.arc(hx,hy+d,r,Math.PI*.75,Math.PI*1.85);g.quadraticCurveTo(hx+20,hy+2,36,-6);g.lineTo(22,-5);g.quadraticCurveTo(hx+2,hy+r+6,hx+Math.cos(Math.PI*.75)*r,hy+d+Math.sin(Math.PI*.75)*r);g.closePath();g.fill()};
     g.globalAlpha=T*.3;paw('#0E1530',10.5,1);g.globalAlpha=T;paw('#8DB2FF',9,0);g.globalAlpha=1}
 }
-// Listening: four strands that swell with Charlie's voice.
-let wv='',amp=0;const W=$('w').getContext('2d');
+// Listening: four strands behind Comet that swell with Charlie's voice.
+let amp=0;const W=$('w').getContext('2d');
 function strands(t,dt){
-  W.setTransform(2,0,0,2,0,0);W.clearRect(0,0,170,48);W.lineCap=W.lineJoin='round';amp=lerp(amp,.3+Math.min(1,s.mic*1.6)*.7,1-Math.exp(-dt*16));W.lineWidth=3;
-  AGY.forEach((c,i)=>{W.beginPath();const ph=i*TAU/4;for(let x=3;x<=167;x+=2){const u=x/170;W.lineTo(x,24+Math.sin(u*TAU*1.6-t*5+ph)*(.72+.28*Math.sin(t*(3+i)+i*2))*Math.pow(Math.sin(u*Math.PI),.9)*amp*21)}W.strokeStyle=c;W.stroke()})
+  W.setTransform(2,0,0,2,0,0);W.clearRect(0,0,360,96);if(s.listen<.02)return;W.lineCap=W.lineJoin='round';amp=lerp(amp,.3+Math.min(1,s.mic*1.6)*.7,1-Math.exp(-dt*16));W.lineWidth=3.5;W.globalAlpha=s.listen;
+  AGY.forEach((c,i)=>{W.beginPath();const ph=i*TAU/4;for(let x=3;x<=357;x+=2){const u=x/360;W.lineTo(x,48+Math.sin(u*TAU*3-t*5+ph)*(.72+.28*Math.sin(t*(3+i)+i*2))*Math.pow(Math.sin(u*Math.PI),.9)*amp*42)}W.strokeStyle=c;W.stroke()})
 }
 const g=$('c').getContext('2d');let pt=0,last=0;
 function draw(now){requestAnimationFrame(draw);const calm=s.st=='rest';if(now-last<(calm?66:15))return;last=now; // resting costs almost nothing
   const t=now/1000,dt=Math.min(.1,t-pt);pt=t;const e=1-Math.exp(-dt*11);for(const k of['listen','think','work','say','stop'])s[k]=lerp(s[k],s.st==k?1:0,e);
   s.lx=lerp(s.lx,s.tx,e);s.ly=lerp(s.ly,s.ty,e);s.level=lerp(s.level,s.st=='listen'?s.mic:s.st=='say'?Math.max(0,Math.sin(t*9)*.4+Math.sin(t*23)*.3+.2):0,1-Math.exp(-dt*20));
-  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,320,320);g.setTransform(1.6,0,0,1.6,160,160);hill(g,t);if(wv)strands(t,dt)}
+  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,320,320);g.setTransform(1.6,0,0,1.6,160,160);hill(g,t);strands(t,dt)}
 requestAnimationFrame(draw);
-// hill and dialogue are centred together; alone, the hill is dead centre
-const place=()=>{const on=B.classList.contains('on'),x=Math.round(on?(innerWidth-138-B.offsetWidth)/2+8:(innerWidth-160)/2),v=x+'px';if(document.body.style.getPropertyValue('--x')!==v)document.body.style.setProperty('--x',v);return x};
-const rects=()=>{const r=[],x=place();if(B.classList.contains('on')){r.push([x+138,B.offsetTop,B.offsetWidth,B.offsetHeight])}post({t:'hill',x});post({t:'rects',r});post({t:'glass',x:x+138,y:B.offsetTop,w:B.offsetWidth,h:B.offsetHeight,on:B.classList.contains('on'),stop:B.classList.contains('stop')})};
+const rects=()=>{const on=B.classList.contains('on'),x=B.offsetLeft,y=B.offsetTop,w=B.offsetWidth,h=B.offsetHeight;post({t:'rects',r:on?[[x,y,w,h]]:[]});post({t:'glass',x,y,w,h,on,stop:B.classList.contains('stop')})};
 new MutationObserver(rects).observe(B,{attributes:true,attributeFilter:['class']});
 new ResizeObserver(rects).observe(B);
 const state=(st,busy)=>{s.st=st;document.body.classList.toggle('rest',st=='rest');B.classList.toggle('busy',!!busy);B.classList.toggle('stop',st=='stop')};
@@ -92,13 +91,14 @@ const fmt=(t,answer)=>{const L=t.split('\n').map(l=>l.trim()).filter(Boolean);
   return L.map(l=>{let m;if(m=l.match(/^#+\s+(.*)/)||l.match(/^\*\*([^*]+)\*\*:?$/))return`<div class="${L[0]===l?'p':'h'}"><b>${inline(m[1].replace(/\*\*/g,''))}</b></div>`;if(m=l.match(/^[-*•]\s+(.*)/))return`<div class="li"><i>•</i>${inline(m[1])}</div>`;if(m=l.match(/^(\d+)[.)]\s+(.*)/))return`<div class="li n"><i>${m[1]}.</i>${inline(m[2])}</div>`;return`<div class="p">${inline(l)}</div>`}).join('')};
 const more=()=>{const e=$('txt');e.classList.toggle('more',e.scrollHeight-e.clientHeight-e.scrollTop>4)};
 const left=f=>{$('ring').style.strokeDashoffset=f<0?72.3:72.3*(1-f)};
-const cap=(who,text)=>{who=who&&'Comet';$('who').textContent=who;B.classList.toggle('has-who',!!who);B.classList.remove('thinking','wave');$('meta').textContent='';$('txt').innerHTML=fmt(text,!!who);$('txt').classList.add('fmt');B.classList.toggle('can-x',!!who&&!!text);setTimeout(more,0);wv='';peek=false;$('txt').scrollTop=0;show()};
-const thought=(who,text)=>{who=who&&'Comet';const prev=$('txt').textContent;$('who').textContent=who;B.classList.toggle('has-who',!!who);B.classList.remove('wave','can-x');$('txt').classList.remove('fmt','more');B.classList.add('thinking');wv='';peek=false;if(text!==prev){$('txt').textContent=text;$('txt').classList.remove('swap');void $('txt').offsetWidth;$('txt').classList.add('swap')}show()};
+const cap=(who,text)=>{who=who&&'Comet';$('who').textContent=who;B.classList.toggle('has-who',!!who);B.classList.remove('thinking');$('meta').textContent='';$('txt').innerHTML=fmt(text,!!who);$('txt').classList.add('fmt');B.classList.toggle('can-x',!!who&&!!text);setTimeout(more,0);peek=false;$('txt').scrollTop=0;show()};
+const thought=(who,text)=>{who=who&&'Comet';const prev=$('txt').textContent;$('who').textContent=who;B.classList.toggle('has-who',!!who);B.classList.remove('can-x');$('txt').classList.remove('fmt','more');B.classList.add('thinking');peek=false;if(text!==prev){$('txt').textContent=text;$('txt').classList.remove('swap');void $('txt').offsetWidth;$('txt').classList.add('swap')}show()};
 const meta=t=>{$('meta').textContent=t;rects()};
-const wave=(m,who)=>{cap(who,'');wv=m;B.classList.add('wave');show()};
+// recording has no box: the strands behind Comet follow the state
+const wave=(m,who)=>{cap(who,'')};
 // overheard checks stay tucked away unless hovered
 let peek=false;const fold=f=>{peek=!f;B.classList.toggle('on',!f||B.classList.contains('typing'));rects()};
-const show=()=>{B.classList.toggle('on',!!wv||peek||!!$('txt').textContent||B.classList.contains('typing'));setTimeout(rects,0);setTimeout(rects,220)};
+const show=()=>{B.classList.toggle('on',peek||!!$('txt').textContent||B.classList.contains('typing'));setTimeout(rects,0);setTimeout(rects,220)};
 let imgs=[];const drawImgs=()=>{const el=$('imgs');el.innerHTML='';el.classList.toggle('on',imgs.length>0);imgs.forEach((src,i)=>{const d=document.createElement('div');d.className='thumb';const im=document.createElement('img');im.src=src;const x=document.createElement('i');x.textContent='×';x.onclick=()=>{imgs.splice(i,1);drawImgs();T.focus()};d.append(im,x);el.append(d)});setTimeout(rects,0)};
 const typing=on=>{B.classList.toggle('typing',on);show();if(on){T.focus();T.select();requestAnimationFrame(()=>{T.focus();T.select()});setTimeout(()=>{if(B.classList.contains('typing')){T.focus();T.select()}},80)}else{T.value='';T.style.height='24px';imgs=[];drawImgs();T.blur()}};
 const look=(x,y)=>{s.tx=x;s.ty=y},mic=v=>s.mic=v,brain=()=>{};

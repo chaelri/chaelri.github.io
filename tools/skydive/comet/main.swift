@@ -69,7 +69,7 @@ final class Panel: NSPanel {
     }
 }
 final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate, NSMenuDelegate {
-    let panel: Panel, web: WKWebView, ear = Ear(), voice = AVSpeechSynthesizer(), size = NSSize(width: 600, height: 420)
+    let panel: Panel, web: WKWebView, ear = Ear(), voice = AVSpeechSynthesizer(), size = NSSize(width: 600, height: 500)
     var player: AVAudioPlayer?, ttsTask: URLSessionDataTask?, speakingText = ""
     lazy var wakeSound: NSSound? = NSSound(contentsOfFile: repo + "/tools/skydive/comet/sfx/wake_hm.m4a", byReference: false)
     var isSpeaking: Bool { voice.isSpeaking || player?.isPlaying == true || ttsTask != nil }
@@ -82,7 +82,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     var state = "rest", rects: [CGRect] = [], typing = false, byHover = false, keep = false, waiting: [(q: String, why: Why, images: [String])] = [], recent: [(who: Bool, q: String, a: String)] = [], quietSince = Date(), folded = false, bare = false, staying = false, draft = "", draftUntil = Date.distantPast, expectUntil = Date.distantPast, robot = false
     var click: DispatchWorkItem?, restarting = false, restartNote: String?, busySince: Date?, lastMeta = ""
     var hideAt: Date? { didSet { hideSpan = max(0.1, hideAt?.timeIntervalSinceNow ?? 0.1) } }
-    var hillX: CGFloat = 220
+    let hillX: CGFloat = 220
     var hideSpan = 0.1, lastBeat = Date(), lastLeft = -1.0
     var inCorner: Date?, awayAt: Date?, seenStop = Date(), lastStep = "", tick: Timer?, key: EventHotKeyRef?, ready = false, looked = NSPoint.zero
     var busy: Bool { gemini.busy || claude.busy }
@@ -457,7 +457,6 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
                 show("say"); caption("Comet", note); hideAt = Date().addingTimeInterval(max(8, readTime(note)))
                 if aloud { speak(note) }
             }
-        case "hill": hillX = CGFloat(b["x"] as? Double ?? 220)
         case "rects": rects = (b["r"] as? [[Double]] ?? []).map { CGRect(x: $0[0], y: $0[1], width: $0[2], height: $0[3]) }
         case "glass":
             func n(_ k: String) -> Double { (b[k] as? NSNumber)?.doubleValue ?? 0 }
