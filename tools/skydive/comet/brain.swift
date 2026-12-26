@@ -52,6 +52,7 @@ final class Brain {
         var env = ProcessInfo.processInfo.environment
         env["PATH"] = "/opt/homebrew/bin:\(NSHomeDirectory())/.local/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
         for k in env.keys where k.hasPrefix("CLAUDE") { env[k] = nil }
+        env["COMET"] = "1"   // the island hooks stay quiet for Comet's own chats
         c.environment = env; c.currentDirectoryURL = URL(fileURLWithPath: home)
         c.standardInput = i; c.standardOutput = o; c.standardError = FileHandle.nullDevice
         buf = Data()

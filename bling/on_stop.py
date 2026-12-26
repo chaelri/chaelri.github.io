@@ -105,6 +105,8 @@ def to_coding_island(d, title, msg):
         return False
 
 def main():
+    if os.environ.get('COMET'):
+        return  # Comet shows its own answers
     if not os.path.exists(os.path.join(HOME, 'enabled')):
         return
     lock = os.path.join(HOME, '.ringing')

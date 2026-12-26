@@ -29,6 +29,8 @@ def doing(tool, args):
     return plain.get(short) or 'Using ' + short.replace('_', ' ')
 
 def main():
+    if os.environ.get('COMET'):
+        return  # Comet shows its own answers
     d = json.load(sys.stdin.buffer)  # utf-8 on Windows too
     event, key = d.get('hook_event_name'), d.get('session_id')
     if not key or not os.path.exists(os.path.join(HOME, 'coding')):
