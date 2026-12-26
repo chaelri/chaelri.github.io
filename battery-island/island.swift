@@ -17,6 +17,7 @@ import ScreenCaptureKit
 import AVFoundation
 import Vision
 import Network
+import WebKit
 
 // Return as a system hot key, held while a reply card is up. Not while typing elsewhere (a key in the last 2s).
 enum ReturnKey {
@@ -6142,6 +6143,15 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             self?.model.remoteApproved = false; self?.model.remoteOn = false; self?.model.remoteQR = nil; self?.model.remoteAsking = false
         }
         r.onCommand = { [weak self] command in self?.remoteCommand(command) }
+        // Over the direct link only the screen and the touchpad are taken; everything else stays on the relay.
+        direct.onCommand = { [weak self] c in
+            guard r.on, r.approved, ["peek", "peekStop", "ctl", "mv", "click", "rclick"].contains(c["t"] as? String ?? "") else { return }
+            self?.remoteCommand(c)
+        }
+        direct.onChange = { [weak self] open in
+            pushLog("phone: direct link " + (open ? "open" : "closed"))
+            if !open { self?.controlUntil = .distantPast }
+        }
         CometPhone.start()
         if r.on && r.channel != nil { r.listen() }
     }
@@ -6160,6 +6170,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var controlFrameDue = false
     private var lastPeekJpeg = Data()
     private var lastPeekCursor = ""
+    private var lastPeekSent = Date.distantPast
+    let direct = Direct()
     var controlling: Bool { Date() < controlUntil }
 
     func controlCursor() -> [String: Double] {
@@ -6214,7 +6226,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func capturePeek(force: Bool = false) {
         let r = Remote.shared
-        let gap: TimeInterval = controlling ? 0.3 : (force ? 2 : 9)
+        let near = direct.isOpen   // same Wi-Fi: faster, sharper, and outside the daily limit
+        let gap: TimeInterval = near ? (controlling ? 0.12 : 0.7) : controlling ? 0.3 : (force ? 2 : 9)
         guard r.on, r.approved, !peekBusy, Date().timeIntervalSince(peekLast) >= gap else {
             if controlling && peekBusy && !controlFrameDue {   // a capture was running: take the next one right after
                 controlFrameDue = true
@@ -6230,7 +6243,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         let used = UserDefaults.standard.integer(forKey: "peekBytes")
         let generation = peekGeneration
-        guard used < peekDailyBytes else {
+        guard near || used < peekDailyBytes else {
             r.putPeek(["error": "Daily Peek limit reached", "used": used])
             return
         }
@@ -6248,21 +6261,28 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 config.showsCursor = false
                 // Control mode trades sharpness for speed: smaller, lighter frames go out several times a second.
                 let fast = controlling
-                let scale = min(1.0, (fast ? 1024.0 : 1280.0) / Double(display.width))
+                let scale = min(1.0, (near ? (fast ? 1280.0 : 1600.0) : fast ? 1024.0 : 1280.0) / Double(display.width))
                 config.width = Int(Double(display.width) * scale)
                 config.height = Int(Double(display.height) * scale)
                 let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
                 let bitmap = NSBitmapImageRep(cgImage: image)
                 var jpeg: Data?
-                for quality in fast ? [0.4, 0.28, 0.2] : [0.55, 0.4, 0.28] {
+                for quality in near ? [0.6] : fast ? [0.4, 0.28, 0.2] : [0.55, 0.4, 0.28] {
                     jpeg = bitmap.representation(using: .jpeg, properties: [.compressionFactor: quality])
                     if (jpeg?.count ?? 0) <= (fast ? 40_000 : 70_000) { break }
                 }
                 guard generation == peekGeneration, let jpeg = jpeg else { return }
                 // Nothing changed on screen: skip the upload, it would only burn the daily budget.
                 let cursor = controlCursor().map { "\($0.key)\(Int($0.value * 1000))" }.sorted().joined()
-                if fast && jpeg == lastPeekJpeg && cursor == lastPeekCursor { return }
-                lastPeekJpeg = jpeg; lastPeekCursor = cursor
+                let same = jpeg == lastPeekJpeg && cursor == lastPeekCursor
+                if near ? same && Date().timeIntervalSince(lastPeekSent) < 3 : fast && same { return }
+                lastPeekJpeg = jpeg; lastPeekCursor = cursor; lastPeekSent = Date()
+                if near {
+                    var frame: [String: Any] = ["jpg": jpeg.base64EncodedString(), "used": used, "direct": true, "at": Date().timeIntervalSince1970 * 1000]
+                    if controlling { frame.merge(controlCursor()) { $1 }; frame["ctl"] = controlUntil.timeIntervalSince1970 * 1000 }
+                    direct.send(frame)
+                    return
+                }
                 // JPEG is base64 inside AES-GCM, then the encrypted box is base64 again.
                 let outgoing = (jpeg.count * 16 / 9) + 512
                 guard used + outgoing <= peekDailyBytes else {
@@ -6321,6 +6341,9 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         func live(_ id: Any?) -> Live? { model.live.first { $0.id == id as? String } }
         switch t {
+        case "rtc":
+            guard let sdp = c["sdp"] as? String, sdp.count < 20_000, let id = c["id"] as? String else { return }
+            direct.offer(sdp) { r.put("rtc", ["id": id, "sdp": $0]) }
         case "peek": capturePeek(force: c["force"] as? Bool ?? false)
         case "peekStop": peekGeneration += 1; controlUntil = .distantPast; r.clearPeek()
         case "ctl", "mv", "click", "rclick": controlCommand(t, c)
@@ -7544,6 +7567,71 @@ app.run()
 // on the free Spark plan. Pairing makes a random channel id and an AES-GCM key, shown once as a QR code
 // on this screen; both stay in the Keychain here and in the phone's page URL. The database only ever
 // holds {iv, ct}: without the key nobody can read a chat or send a command.
+// The phone on the same Wi-Fi: a WebRTC data channel straight to this Mac. No STUN or TURN server, so it only opens
+// at home. A hidden web view speaks WebRTC; offer and answer cross the sealed relay, so only the paired phone gets in.
+final class Direct: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
+    private var web: WKWebView?
+    private var loaded = false, waiting: (() -> Void)?
+    private(set) var isOpen = false
+    var onCommand: (([String: Any]) -> Void)?
+    var onChange: ((Bool) -> Void)?
+
+    func offer(_ sdp: String, answer: @escaping (String) -> Void) {
+        if web == nil {
+            let c = WKWebViewConfiguration()
+            c.userContentController.add(self, name: "direct")
+            let w = WKWebView(frame: .zero, configuration: c)
+            w.navigationDelegate = self
+            web = w
+            w.loadHTMLString(Direct.page, baseURL: URL(string: "https://island.invalid/"))
+        }
+        let run = { [weak self] in
+            guard let web = self?.web else { return }
+            web.callAsyncJavaScript("return await offer(sdp)", arguments: ["sdp": sdp], in: nil, in: .page) { result in
+                if case .success(let v) = result, let s = v as? String { answer(s) }
+            }
+        }
+        if loaded { run() } else { waiting = run }
+    }
+    func send(_ frame: [String: Any]) {
+        guard isOpen, let d = try? JSONSerialization.data(withJSONObject: frame), let s = String(data: d, encoding: .utf8) else { return }
+        web?.callAsyncJavaScript("frame(s)", arguments: ["s": s], in: nil, in: .page, completionHandler: nil)
+    }
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { loaded = true; waiting?(); waiting = nil }
+    func userContentController(_ u: WKUserContentController, didReceive m: WKScriptMessage) {
+        guard let d = m.body as? [String: Any] else { return }
+        if let open = d["open"] as? Bool { isOpen = open; onChange?(open) }
+        if let text = d["cmd"] as? String, let c = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any] { onCommand?(c) }
+    }
+    static let page = """
+    <script>
+    let pc, ch;
+    const post = m => webkit.messageHandlers.direct.postMessage(m);
+    async function offer(sdp) {
+      if (pc) { pc.close(); pc = ch = null; post({open: false}); }
+      const me = pc = new RTCPeerConnection({iceServers: []});
+      me.ondatachannel = e => {
+        const c = ch = e.channel;
+        const up = () => { if (ch === c) post({open: true}); };
+        c.onopen = up; if (c.readyState === "open") up();
+        c.onclose = () => { if (ch === c) post({open: false}); };
+        c.onmessage = m => post({cmd: m.data});
+      };
+      me.onconnectionstatechange = () => { if (pc === me && ["failed", "disconnected"].includes(me.connectionState)) post({open: false}); };
+      await me.setRemoteDescription({type: "offer", sdp});
+      await me.setLocalDescription(await me.createAnswer());
+      await new Promise(ok => { if (me.iceGatheringState === "complete") return ok(); me.onicegatheringstatechange = () => me.iceGatheringState === "complete" && ok(); setTimeout(ok, 1500); });
+      return me.localDescription.sdp;
+    }
+    // In pieces of 16k: "+" means more is coming, "." is the last one.
+    function frame(s) {
+      if (!ch || ch.readyState !== "open" || ch.bufferedAmount > 600000) return;
+      for (let i = 0; i < s.length; i += 16000) ch.send((i + 16000 < s.length ? "+" : ".") + s.slice(i, i + 16000));
+    }
+    </script>
+    """
+}
+
 final class Remote: NSObject, URLSessionDataDelegate {
     static let shared = Remote()
     static let db = "https://island-remote-5e1662-default-rtdb.asia-southeast1.firebasedatabase.app"

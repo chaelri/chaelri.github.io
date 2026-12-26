@@ -24,6 +24,7 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>1.0</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
+  <key>NSLocalNetworkUsageDescription</key><string>Island sends your screen straight to your phone when both are on your Wi-Fi.</string>
   <key>NSMicrophoneUsageDescription</key><string>Island records your voice for the chat mic; Whisper on this Mac turns it into text.</string>
 </dict></plist>
 PLIST

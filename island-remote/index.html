@@ -147,6 +147,9 @@ html{-webkit-text-size-adjust:100%}
 .dpill svg{display:block;flex:none;width:12px;height:12px;stroke:var(--c);fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
 @keyframes dspin{to{transform:rotate(360deg)}}
 .msub i.ok{background:var(--g)}.msub i.warn{background:var(--y)}
+.homePill{display:inline-flex;align-items:center;gap:8px;padding:4px 12px;border-radius:999px;background:rgba(255,255,255,.08);color:rgba(255,255,255,.72);font-size:12px;font-weight:700;white-space:nowrap}
+.homePill.on{background:rgba(52,168,83,.2);color:#8FE3A6}
+.homePill.hide{display:none}
 #macDot{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.4)}
 .batHero{display:inline-flex;align-items:center;gap:8px;color:#fff;font-size:15px;font-weight:700;line-height:1}
 .batHero svg{display:block;width:26px;height:14px;flex:none}
@@ -625,6 +628,7 @@ html.portRotR{--st:env(safe-area-inset-right);--sb:env(safe-area-inset-left);--s
           <div class="batMeta">
             <div class="msub"><i id="macDot"></i><span id="macSub"></span></div>
             <span class="dpill" id="deployPill"></span>
+            <span class="homePill hide" id="homePill"></span>
           </div>
           <span class="agentSub hide" id="agentSub"></span>
         </div>
@@ -787,6 +791,7 @@ async function open(box) {
   } catch { return null; }   // not locked with our key: ignore
 }
 async function send(t, more = {}) {
+  if (direct() && /^(peek|peekStop|ctl|mv|click|rclick)$/.test(t)) { try { dc.send(JSON.stringify({t, at: Date.now(), ...more})); return {ok: true}; } catch {} }
   const body = await seal({t, at: Date.now(), ...more});
   return fetch(`${DB}/ch/${pair.c}/p.json`, {method: "POST", body: JSON.stringify(body)}).catch(() => null);
 }
@@ -1044,7 +1049,7 @@ function peekRequest() {
   if (document.visibilityState === "visible" && box.state?.approved && !box.state?.sleep) send("peek", view === "peek" ? {} : {force: true});
 }
 // Comet's card wants a fresher picture than the Peek view, within the same daily allowance.
-function peekPace() { clearInterval(peekTimer); peekTimer = setInterval(peekRequest, view === "peek" ? 10000 : 4000); }
+function peekPace() { clearInterval(peekTimer); peekTimer = setInterval(peekRequest, direct() ? 1000 : view === "peek" ? 10000 : 4000); }
 function pausePeek() {
   clearInterval(peekTimer); peekTimer = 0;
   if (peekES) { peekES.close(); peekES = null; }
@@ -1063,22 +1068,61 @@ function resumePeek() {
     const {data} = JSON.parse(ev.data);
     if (!data || !peekWanted()) return;
     const frame = await open(data);
-    if (!frame || frame.at < peekSince - 15000 || !peekWanted()) return;   // slack for a Mac/phone clock gap
-    $("peekUsage").textContent = `${((frame.used || 0) / 1000000).toFixed(1)} of 80 MB used today for Peek`;
-    if (frame.error) { ctlEnd(true); $("peekStatus").textContent = frame.error; return; }
-    if (frame.jpg) {
-      $("peekImage").src = $("peekFullImage").src = lastShot = `data:image/jpeg;base64,${frame.jpg}`;
-      $("peekImage").classList.remove("hide");
-      if (view === "list") { shotId = box.comet?.id || ""; comet.draw(); }
-      if (ctl.on && frame.cx != null && Date.now() - ctl.touched > 2000) { ctl.x = frame.cx; ctl.y = frame.cy; drawCursor(); }
-      if (!ctl.on) $("peekStatus").textContent = "Live glimpse · updates every 10 seconds";
-    }
+    gotFrame(frame);
   };
   peekES.addEventListener("put", receive); peekES.addEventListener("patch", receive);
   peekES.onerror = () => { if (view === "peek") $("peekStatus").textContent = "Reconnecting to your Mac…"; };
   peekPace();
   send("peek", {force: true});   // first frame now, not after the Mac's 9s throttle
 }
+function gotFrame(frame) {
+    if (!frame || frame.at < peekSince - 15000 || !peekWanted()) return;   // slack for a Mac/phone clock gap
+    $("peekUsage").textContent = frame.direct ? "Straight over your Wi-Fi · no daily limit" : `${((frame.used || 0) / 1000000).toFixed(1)} of 80 MB used today for Peek`;
+    if (frame.error) { ctlEnd(true); $("peekStatus").textContent = frame.error; return; }
+    if (frame.jpg) {
+      $("peekImage").src = $("peekFullImage").src = lastShot = `data:image/jpeg;base64,${frame.jpg}`;
+      $("peekImage").classList.remove("hide");
+      if (view === "list") { shotId = box.comet?.id || ""; comet.draw(); }
+      if (ctl.on && frame.cx != null && Date.now() - ctl.touched > 2000) { ctl.x = frame.cx; ctl.y = frame.cy; drawCursor(); }
+      if (!ctl.on) $("peekStatus").textContent = frame.direct ? "Live from your Mac" : "Live glimpse · updates every 10 seconds";
+    }
+}
+// At home (same Wi-Fi as the Mac) the screen and touches go straight across. There is no server to get through
+// from anywhere else, so a link that opens also means "home".
+let rtc = null, dc = null, rtcId = "", rtcTry = 0;
+function direct() { return dc?.readyState === "open"; }
+function directShow() {
+  const el = $("homePill"), on = direct(), away = !on && rtcTry && Date.now() - rtcTry > 6000 && box.state?.approved && !box.state?.sleep;
+  el.classList.toggle("hide", !on && !away); el.classList.toggle("on", on);
+  el.textContent = on ? "At home · no limit" : "Away · 80 MB a day";
+}
+function directStop() { const p = rtc; rtc = dc = null; p?.close(); directShow(); }
+async function directStart() {
+  if (!window.RTCPeerConnection || !pair || !box.state?.approved || box.state?.sleep || document.visibilityState !== "visible") return;
+  if (direct() || Date.now() - rtcTry < 60000) return;
+  directStop(); rtcTry = Date.now();
+  const pc = rtc = new RTCPeerConnection({iceServers: []}), ch = dc = pc.createDataChannel("island");
+  let parts = [];
+  ch.onopen = () => { directShow(); if (peekES) { peekPace(); send("peek", {force: true}); } };
+  ch.onclose = () => { directShow(); if (peekES) peekPace(); };
+  ch.onmessage = e => {
+    parts.push(e.data.slice(1));
+    if (e.data[0] !== ".") return;
+    let frame = null; try { frame = JSON.parse(parts.join("")); } catch {}
+    parts = []; gotFrame(frame);
+  };
+  let was = false;
+  pc.onconnectionstatechange = () => {
+    if (pc.connectionState === "connected") was = true;
+    if (rtc === pc && ["failed", "disconnected", "closed"].includes(pc.connectionState)) { directStop(); if (was) rtcTry = Date.now() - 50000; if (peekES) peekPace(); }   // it was up: try again soon
+  };
+  await pc.setLocalDescription(await pc.createOffer());
+  await new Promise(ok => { if (pc.iceGatheringState === "complete") return ok(); pc.onicegatheringstatechange = () => pc.iceGatheringState === "complete" && ok(); setTimeout(ok, 1500); });
+  if (rtc !== pc) return;
+  rtcId = Math.random().toString(36).slice(2);
+  send("rtc", {id: rtcId, sdp: pc.localDescription.sdp});
+}
+setInterval(() => { directStart(); directShow(); }, 3000);
 function openPeek() {
   $("sheet").classList.add("hide"); view = "peek"; render();
   if (!peekES) return resumePeek();
@@ -2199,6 +2243,7 @@ function connect() {
       const plain = await open(value);
       if (plain) box[name] = plain;
       if (plain && name === "sounds") saveSounds(plain);
+      if (plain && name === "rtc" && rtc && plain.id === rtcId && !rtc.currentRemoteDescription) rtc.setRemoteDescription({type: "answer", sdp: plain.sdp}).catch(() => {});
       if (plain && name === "voice") {
         if (!plain.done && plain.id === voice.id && plain.text && voice.state !== "idle") {
           voice.liveText = plain.text;
@@ -2275,8 +2320,8 @@ function chime() {
 // iOS closes the stream in the background: reconnect and say hello on return.
 document.addEventListener("visibilitychange", () => {
   if (!key) return;
-  if (document.visibilityState === "visible") { connect(); send("hello"); if (chatId) send("open", {id: chatId}); resumePeek(); }
-  else { if (peekES) pausePeek(); send("hidden"); }
+  if (document.visibilityState === "visible") { connect(); send("hello"); if (chatId) send("open", {id: chatId}); rtcTry = 0; resumePeek(); }
+  else { if (peekES) pausePeek(); directStop(); send("hidden"); }
 });
 // While a chat is on screen, tell the Mac so it doesn't push that chat's pings.
 setInterval(() => { if (key && chatId && document.visibilityState === "visible") send("here"); }, 20000);
