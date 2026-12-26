@@ -146,7 +146,7 @@ final class Guide {
         if cmd.range(of: #"skydive|screencapture|cliclick"#, options: .regularExpression) != nil { return [.hands] }
         var out: [Sight] = [], dirs: [String] = []
         for g in words(cmd) {
-            var g = g; while let f = g.first, f.contains("="), !f.hasPrefix("-") { g.removeFirst() }
+            var g = g; while let f = g.first, f == "{" || f.contains("=") && !f.hasPrefix("-") { g.removeFirst() }
             guard let prog = g.first.map({ ($0 as NSString).lastPathComponent }) else { continue }
             let rest = Array(g.dropFirst()), plain = rest.filter { !$0.hasPrefix("-") && !$0.contains(">") }
             let there = plain.map { real($0, cwd) }.filter { FileManager.default.fileExists(atPath: $0) }
@@ -157,9 +157,9 @@ final class Guide {
                 let deep = prog == "rg" || prog == "find" || prog == "tree" || rest.contains { $0.range(of: #"^-[a-zA-Z]*[rR]"#, options: .regularExpression) != nil }
                 if !d.isEmpty { dirs += d } else if deep || (prog == "ls" && plain.isEmpty) { dirs.append(cwd) }
             case "cat", "head", "tail", "sed", "less", "bat": if let f = there.first(where: { !isDir($0) }) { out.append(.file(f)) }
-            case "git" where rest.contains("push"): if let u = github(cwd) { out.append(.pushed(u + "/actions")) }
-            case "gh":
-                guard let u = github(cwd) else { break }
+            case "git" where rest.contains("push"): out.append(.pushed(rest.firstIndex(of: "-C").flatMap { $0 + 1 < rest.count ? real(rest[$0 + 1], cwd) : nil } ?? cwd))
+            case "gh":   // runs are not opened as a list: a push opens its own run
+                guard let u = github(cwd), plain.first != "run" else { break }
                 out.append(.site(u + (["pr": "/pulls", "issue": "/issues", "release": "/releases", "repo": ""][plain.first ?? ""] ?? "/actions")))
             case "curl", "wget":
                 // a plain look at a page, nothing with keys, data or an API
@@ -221,9 +221,31 @@ final class Guide {
             if let f = k.file { preview.writing(f, nil) }
             if e["failed"] as? Bool == true { return }
             if let f = k.file, k.cmd.isEmpty, !k.name.contains("read"), !k.name.contains("view"), Self.shown(f), !Private.file(f), FileManager.default.fileExists(atPath: f) { f.hasSuffix(".html") ? show(page: f) : pick(f) }
-            if !k.cmd.isEmpty { var c = cwd; for case .pushed(let u) in Self.shell(k.cmd, &c) { done.remove("page \(u)"); add("page \(u)", "page \"\(u)\"") } }
+            if !k.cmd.isEmpty { var c = cwd; for case .pushed(let d) in Self.shell(k.cmd, &c) { deploy(d) } }
             if let d = k.dir, let hit = Self.found(e["out"] as? String ?? "", in: d) { add("folder \(d) \(hit)", "folder \"\(d)\" \"\(hit)\"", replacing: "folder \(d)") }
         default: break
+        }
+    }
+    static func output(_ tool: String, _ args: [String], in dir: String) -> String {
+        let p = Process(), o = Pipe(); p.executableURL = URL(fileURLWithPath: tool); p.arguments = args; p.currentDirectoryURL = URL(fileURLWithPath: dir)
+        p.standardOutput = o; p.standardError = FileHandle.nullDevice
+        guard (try? p.run()) != nil else { return "" }
+        let d = o.fileHandleForReading.readDataToEndOfFile(); p.waitUntilExit()
+        return (String(data: d, encoding: .utf8) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+    // After a push: the run of that very commit, not the list of all runs. GitHub takes a moment to make it.
+    private func deploy(_ dir: String) {
+        DispatchQueue.global().async { [weak self] in
+            let sha = Self.output("/usr/bin/git", ["rev-parse", "HEAD"], in: dir)
+            guard !sha.isEmpty, let repo = Self.github(dir) else { return }
+            let gh = ["/opt/homebrew/bin/gh", "/usr/local/bin/gh"].first { FileManager.default.isExecutableFile(atPath: $0) }
+            var url = ""
+            for i in 0..<10 where url.isEmpty && gh != nil {
+                if i > 0 { Thread.sleep(forTimeInterval: 2) }
+                url = Self.output(gh!, ["run", "list", "--commit", sha, "-L", "1", "--json", "url", "-q", ".[0].url"], in: dir)
+            }
+            let page = url.hasPrefix("https://") ? url : repo + "/commit/" + sha   // no run: the commit itself
+            DispatchQueue.main.async { self?.add("page \(page)", "page \"\(page)\"") }
         }
     }
     // The one thing a search found, when it is clearly one: that is what a person would click.
