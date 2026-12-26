@@ -501,10 +501,10 @@ html.portRot .peekFull .peekPane{position:absolute;left:50%;top:50%;width:100cqh
 /* Comet: sits on top of whatever is under it. Tap = talk, tap again = send, hold = type. Its thoughts float above, the answer lands below. */
 .cm{display:flex;flex-direction:column;position:relative;margin-bottom:-16px;overflow-x:clip}
 .cmBlob{background:#1f2026;border-radius:26px;padding:16px;position:relative}
-.cmSeat{position:relative;height:104px;transition:height .32s cubic-bezier(.2,1.1,.4,1);clip-path:inset(-40px 0 0);pointer-events:none}
-.cm.up .cmSeat{height:104px}
-.cmSeat canvas{position:absolute;left:0;bottom:0;width:100%;height:144px}
-#cmHill{position:absolute;left:50%;bottom:0;width:128px;height:100%;margin-left:-64px;pointer-events:auto;border-radius:34px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.cmSeat{position:relative;height:136px;transition:height .32s cubic-bezier(.2,1.1,.4,1);clip-path:inset(-44px 0 0);pointer-events:none}
+.cm.up .cmSeat{height:136px}
+.cmSeat canvas{position:absolute;left:0;bottom:0;width:100%;height:180px}
+#cmHill{position:absolute;left:50%;bottom:0;width:160px;height:100%;margin-left:-80px;pointer-events:auto;border-radius:44px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #cmHill:focus-visible{outline:2px solid #fff;outline-offset:-2px}
 #cmX{position:absolute;right:0;top:50%;margin-top:-22px;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.12);display:grid;place-items:center;pointer-events:auto}
 #cmX svg{width:16px;height:16px}
@@ -2258,7 +2258,7 @@ const comet = (() => {
     if (document.hidden || view !== "list" || now - last < (calm ? 60 : 14)) return;
     const t = now / 1000, dt = Math.min(.1, (now - last) / 1000), e = 1 - Math.exp(-dt * 11); last = now;
     const c = $("cmC"), w = c.clientWidth; if (!w) return;
-    if (w !== W) { W = w; c.width = w * 2; c.height = 288; }
+    if (w !== W) { W = w; c.width = w * 2; c.height = 360; }
     if (an) { an.getByteTimeDomainData(buf); let p = 0; for (const v of buf) p = Math.max(p, Math.abs(v - 128)); s.mic = Math.min(1, p / 60); }
     else s.mic = mood === "listen" ? .25 + .15 * Math.sin(t * 6) : 0;
     for (const k of ["listen", "think", "work", "say", "stop"]) s[k] = lerp(s[k], mood === k ? 1 : 0, e);
@@ -2269,9 +2269,9 @@ const comet = (() => {
     if (s.listen > .02) {
       amp = lerp(amp, .22 + s.mic * .78, 1 - Math.exp(-dt * 16)); g.setTransform(2, 0, 0, 2, 0, 0); g.lineWidth = 3; g.lineCap = g.lineJoin = "round";
       const L = 48, R = w - 96;   // clear of the cancel button, the same on both sides
-      AGY.forEach((col, i) => { g.beginPath(); for (let x = 0; x <= R; x += 3) { const u = x / R; g.lineTo(L + x, 92 + Math.sin(u * TAU * 2.4 - t * 5 + i * TAU / 4) * (.72 + .28 * Math.sin(t * (3 + i) + i * 2)) * Math.pow(Math.sin(u * Math.PI), .8) * amp * 34 * s.listen); } g.strokeStyle = css(rgb(col), s.listen); g.stroke(); });
+      AGY.forEach((col, i) => { g.beginPath(); for (let x = 0; x <= R; x += 3) { const u = x / R; g.lineTo(L + x, 112 + Math.sin(u * TAU * 2.4 - t * 5 + i * TAU / 4) * (.72 + .28 * Math.sin(t * (3 + i) + i * 2)) * Math.pow(Math.sin(u * Math.PI), .8) * amp * 34 * s.listen); } g.strokeStyle = css(rgb(col), s.listen); g.stroke(); });
     }
-    g.setTransform(1.8, 0, 0, 1.8, w, 186); hill(t);   // always sitting fully up
+    g.setTransform(2.4, 0, 0, 2.4, w, 212); hill(t);   // always sitting fully up
   }
   requestAnimationFrame(frame);
   return {mine: () => !!live().busy && live().seen === cid && Math.abs(live().t0 - sentAt) < 60000,   // asked from this phone, still working
