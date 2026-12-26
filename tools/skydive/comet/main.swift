@@ -244,6 +244,11 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             let prompt = q.isEmpty ? "Look at the attached image." : q
             return askAgent(prompt, why, images: images)
         }
+        // the tiny ones are done here, in about a second; never over work in progress or on overheard talk
+        if why == .asked, !busy, let run = instant(t) {
+            phoneAsks.remove(t)
+            let a = run(); finish(a); logChat(t, a, "Comet"); return
+        }
         switch route(t) {
         case .stop: stop()
         case .stay:
@@ -275,7 +280,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
                 interrupt(); restarting = again
             }
             doing = q
-            if Date().timeIntervalSince(prefs.object(forKey: "talked") as? Date ?? .distantPast) > 30 * 60 { startNew() }   // a long chat costs tokens on every ask
+            if Date().timeIntervalSince(prefs.object(forKey: "talked") as? Date ?? .distantPast) > 10 * 60 { startNew() }   // a long chat costs tokens on every ask
             prefs.set(Date(), forKey: "talked")
             let b = brain, at = Date()
             // what was said to the other one since this one last spoke

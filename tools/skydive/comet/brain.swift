@@ -20,6 +20,13 @@ private func recordCometSession(_ id: String) {
         try? line.write(toFile: cometSessionsFile, atomically: true, encoding: .utf8)
     }
 }
+// listed up front, so a job already worked out costs no extra look
+private func savedJobs() -> String {
+    let p = Process(), o = Pipe(); p.executableURL = URL(fileURLWithPath: sky); p.arguments = ["recipes"]; p.standardOutput = o; p.standardError = FileHandle.nullDevice
+    guard (try? p.run()) != nil else { return "(none)" }
+    let d = o.fileHandleForReading.readDataToEndOfFile(); p.waitUntilExit()
+    return String(data: d, encoding: .utf8) ?? "(none)"
+}
 // Read fresh each time, so what it learned yesterday and any edit to brief.md count without a rebuild.
 var brief: String {
     let m = NSHomeDirectory() + "/.claude/projects/-Users-charliecayno-chaelri-github-io/memory/MEMORY.md"
@@ -30,7 +37,7 @@ var brief: String {
     }
     let rules = "### CLAUDE.md\n" + file(repo + "/CLAUDE.md") + "\n\n### Memory index\n" + file(m)
     var t = (try? String(contentsOfFile: repo + "/tools/skydive/comet/brief.md", encoding: .utf8)) ?? "You are Comet, Charlie's assistant on this Mac."
-    for (k, v) in ["{sky}": sky, "{repo}": repo, "{memory}": m, "{notes}": notes, "{rules}": rules, "{learned}": learned.isEmpty ? "(none yet)" : String(learned.suffix(4000))] { t = t.replacingOccurrences(of: k, with: v) }
+    for (k, v) in ["{sky}": sky, "{repo}": repo, "{memory}": m, "{notes}": notes, "{rules}": rules, "{recipes}": savedJobs(), "{learned}": learned.isEmpty ? "(none yet)" : String(learned.suffix(4000))] { t = t.replacingOccurrences(of: k, with: v) }
     return t
 }
 // It gave up in words. Comet sends it back to work instead of Charlie having to.
