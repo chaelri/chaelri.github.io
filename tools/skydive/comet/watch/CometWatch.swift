@@ -114,6 +114,11 @@ struct Moment: Equatable {
         scene = s
         if s.busy { watching.insert(s.id) }
         if first { first = false; if let t1 = d["t1"] as? Double, ms - t1 > 600_000 { dismissed = s.id }; return }   // an old answer stays closed
+        if s.answer == "New chat." && !s.busy {
+            dismissed = s.id
+            if s.id != was.id, Date().timeIntervalSince(freshAt ?? .distantPast) > 8 { burst() }
+            return
+        }
         if s.id != was.id { hush() }
         if s.busy && !was.busy { WKInterfaceDevice.current().play(.start) }
         if !s.busy, !s.answer.isEmpty, was.busy || s.answer != was.answer || s.id != was.id, watching.contains(s.id) {
@@ -171,6 +176,7 @@ struct Moment: Equatable {
     // Hear it here, send the sound to the Mac, which writes it down (the same road as Phone Island).
     func listen() {
         guard !hearing else { return finishListening() }
+        if let at = freshAt, Date().timeIntervalSince(at) < 1.2 { return }   // the finger lifting after a hold
         hush()
         Task {
             guard await AVAudioApplication.requestRecordPermission() else { WKInterfaceDevice.current().play(.failure); return }
@@ -210,12 +216,14 @@ struct Moment: Equatable {
         Task { if await !send(["do": "voice", "audio": audio.base64EncodedString(), "ext": "m4a"]) { pending = ""; offline = true; WKInterfaceDevice.current().play(.failure) } }
     }
 
+    @Published var holding: Date?        // a finger resting on Comet
+    @Published var freshAt: Date?        // it burst and came back: a new chat
+    func burst() { freshAt = Date(); WKInterfaceDevice.current().play(.success) }
     // the Mac knows these words: it forgets the talk so far
     func newChat() {
-        hush(); oldID = scene.id; askedAt = Date(); cid = UUID().uuidString; pending = "New chat…"
-        WKInterfaceDevice.current().play(.click)
-        guard paired else { return demo("new chat") }
-        Task { if await !send(["do": "ask", "text": "new chat"]) { pending = ""; offline = true; WKInterfaceDevice.current().play(.failure) } }
+        hush(); dismissed = scene.id; pending = ""; holding = nil; cid = UUID().uuidString; burst()
+        guard paired else { return }
+        Task { if await !send(["do": "ask", "text": "new chat"]) { offline = true; WKInterfaceDevice.current().play(.failure) } }
     }
 
     func stop() {
@@ -282,6 +290,7 @@ struct Ghost: View {
     var mood: Mood
     @State private var s = Pose()
     var k = 0.64          // points per unit of the drawing
+    var holding: Date? = nil, freshAt: Date? = nil
 
     var body: some View {
         TimelineView(.animation) { line in
@@ -293,16 +302,43 @@ struct Ghost: View {
                 s.work = lerp(s.work, mood == .work ? 1 : 0, e); s.say = lerp(s.say, mood == .say ? 1 : 0, e); s.stop = lerp(s.stop, mood == .stop ? 1 : 0, e)
                 let chatter = max(0, sin(t * 9) * 0.4 + sin(t * 23) * 0.3 + 0.2)
                 s.level = lerp(s.level, mood == .say || mood == .listen ? chatter : 0, 1 - exp(-dt * 20))
-                g.translateBy(x: size.width / 2, y: 130 * k)
+                g.translateBy(x: size.width / 2, y: 130 * k + 44)
                 g.scaleBy(x: k, y: k)
-                draw(&g, t)
+                fresh(&g, line.date, t)
             }
         }
-        .frame(height: 148 * k)
+        .frame(height: 148 * k + 88)
+        .padding(.vertical, -44)   // room for the burst without moving anything
         .accessibilityHidden(true)
     }
 
-    private func draw(_ g: inout GraphicsContext, _ t: Double) {
+    // Held: it squashes while a ring closes. Then it bursts into dots and a new one bounces in.
+    private func fresh(_ g: inout GraphicsContext, _ now: Date, _ t: Double) {
+        let u = freshAt.map { now.timeIntervalSince($0) } ?? 99
+        let press = holding.map { min(1, max(0, (now.timeIntervalSince($0) - 0.15) / 0.55)) } ?? 0
+        if u < 0.55 {
+            let p = u / 0.55, r = p * p * (3 - 2 * p) * 95
+            for i in 0..<12 {
+                let a = Double(i) * tau / 12 + 0.2, size = (i % 2 == 1 ? 8.0 : 12.0) * (1 - p)
+                g.fill(oval(cos(a) * r, -44 + sin(a) * r, size, size), with: .color(color(agy[i % 4])))
+            }
+            return
+        }
+        if press > 0 {
+            var ring = Path()
+            ring.addArc(center: pt(0, -44), radius: 72, startAngle: .radians(-.pi / 2), endAngle: .radians(-.pi / 2 + tau * press), clockwise: false)
+            g.stroke(ring, with: .color(.white.opacity(0.8)), style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
+            g.translateBy(x: 0, y: press * 8)
+            g.scaleBy(x: 1 + press * 0.13, y: 1 - press * 0.15)
+        }
+        if u < 1.3 {
+            let x = min(1, (u - 0.55) / 0.6), pop = 1 + 2.7 * pow(x - 1, 3) + 1.7 * pow(x - 1, 2)
+            g.translateBy(x: 0, y: -44); g.scaleBy(x: pop, y: pop); g.translateBy(x: 0, y: 44)
+        }
+        draw(&g, t, happy: u > 1.3 && u < 2)
+    }
+
+    private func draw(_ g: inout GraphicsContext, _ t: Double, happy: Bool) {
         let T = s.think, K = s.work, br = sin(t * 2) * 0.02, lv = s.level, stop = s.stop, hop = abs(sin(t * 5)) * K
         // thoughts: they bud on the head, swell as they drift up and pop
         if T > 0.05 {
@@ -343,6 +379,12 @@ struct Ghost: View {
         let lx = lerp(lerp(0, 4 + side * 4, T), 0, stop), ly = lerp(lerp(0, -7.5, T), 2, stop), eh = lerp(lerp(9, 11, s.listen), 1.8, stop) * blink
         for eye in [-1.0, 1.0] {
             let H = eh * (1 - T * (eye * side < 0 ? 0.42 : 0.05)), X = eye * 15 + lx
+            if happy {
+                var arc = Path()
+                arc.addArc(center: pt(X, -47 + ly), radius: 7, startAngle: .radians(.pi * 1.15), endAngle: .radians(.pi * 1.85), clockwise: false)
+                g.stroke(arc, with: .color(color(ink)), style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                continue
+            }
             g.fill(oval(X, -50 + ly, 6.2, H), with: .color(color(ink)))
             if H > 4 { g.fill(oval(X - 1.8 + T * 2.6, -50 + ly - H * 0.45, 2.2, 2.2), with: .color(.white)) }
         }
@@ -544,28 +586,23 @@ struct Home: View {
                         .animation(.easeOut(duration: 0.2), value: comet.mood)
                 }
             }
-            Ghost(mood: comet.mood, k: alone ? 0.9 : 0.64)
+            Ghost(mood: comet.mood, k: alone ? 0.9 : 0.64, holding: comet.holding, freshAt: comet.freshAt)
                 .offset(y: alone ? -12 : 0)
                 .opacity(comet.offline ? 0.55 : 1)
                 .allowsHitTesting(false)
-            // tap Comet to talk, tap again to send, hold to hear the answer again
+            // tap Comet to talk, tap again to send, hold for a new chat
             Color.clear.frame(width: alone ? 130 : 100, height: alone ? 120 : 72).contentShape(Rectangle())
                 .onTapGesture { comet.listen() }
-                .onLongPressGesture { if comet.answered { comet.say(comet.scene.answer) } }
+                .onLongPressGesture(minimumDuration: 0.7) { if !comet.hearing { comet.newChat() } } onPressingChanged: { comet.holding = $0 && !comet.hearing ? Date() : nil }
                 .accessibilityLabel(comet.hearing ? "Send" : "Talk to Comet")
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alone ? .center : .bottom)
-        .overlay(alignment: .topLeading) {
-            if alone && !comet.hearing {
-                Button { comet.newChat() } label: {
-                    Image(systemName: "square.and.pencil").font(.system(size: 14, weight: .semibold)).foregroundStyle(.white.opacity(0.7)).frame(width: 34, height: 34).background(.white.opacity(0.12), in: Circle())
-                }
-                .buttonStyle(.plain).padding(.leading, 14).padding(.top, 10).accessibilityLabel("New chat")
-            }
-        }
         .ignoresSafeArea(edges: alone ? .all : .bottom)
         .animation(.spring(response: 0.3, dampingFraction: 0.75), value: alone)
-        .onAppear { comet.wake(true) }
+        .onAppear {
+            comet.wake(true)
+            if UserDefaults.standard.bool(forKey: "burst") { Task { try? await Task.sleep(for: .seconds(4)); comet.newChat() } }   // `-burst 1`, to look at it
+        }
         .onChange(of: phase) { if phase == .background && !comet.kept { comet.cancelListening() }; comet.wake(phase != .background) }
     }
 }
