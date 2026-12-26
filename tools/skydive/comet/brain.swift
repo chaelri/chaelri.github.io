@@ -27,7 +27,7 @@ func gaveUp(_ a: String) -> Bool {
 final class Brain {
     let claude: Bool
     var name: String { claude ? "Claude" : "Gemini" }
-    private var p: Process?, input: FileHandle?, buf = Data(), briefed = false, speaking = -1, said = "", turn = 0, thoughtSeq = 0
+    private var p: Process?, input: FileHandle?, buf = Data(), briefed = false, speaking = -1, said = "", turn = 0, thoughtSeq = 0, lastTool = ""
     private var done: ((String?, String?) -> Void)?, hard = false, tries = 0
     var onRetry: () -> Void = {}, onThought: (String) -> Void = { _ in }
     private var thread: String? { didSet { if thread != oldValue { prefs.set(thread, forKey: name) } } }
@@ -69,7 +69,7 @@ final class Brain {
         send(text, images: images)
     }
     private func send(_ text: String, images: [String] = []) {
-        said = ""
+        said = ""; lastTool = ""
         warm()
         guard p != nil else { return }
         let b = claude ? "" : brief, h = claude ? "" : digest(b)
@@ -97,9 +97,16 @@ final class Brain {
     }
     private func scheduleNextThought() {
         let myTurn = turn, mySeq = thoughtSeq
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in
             guard let self, self.busy, self.turn == myTurn, self.thoughtSeq == mySeq else { return }
-            self.emitThought("Thinking next step…")
+            if let line = Self.shortLine(self.said) {
+                self.emitThought(line)
+            } else if !self.lastTool.isEmpty {
+                let clean = self.lastTool.replacingOccurrences(of: "…", with: "")
+                self.emitThought("Reviewing \(Self.clip(clean, 34))…")
+            } else {
+                self.emitThought("Working on your request…")
+            }
         }
     }
     private static func clip(_ s: String, _ n: Int = 44) -> String {
@@ -187,7 +194,9 @@ final class Brain {
                 if let s = e["session_id"] as? String { thread = s }
                 if e["type"] as? String == "assistant", let m = e["message"] as? [String: Any], let blocks = m["content"] as? [[String: Any]] {
                     if let t = blocks.last(where: { $0["type"] as? String == "tool_use" }) {
-                        emitThought(Self.thought(tool: t["name"] as? String ?? "", params: t["input"] as? [String: Any] ?? [:]))
+                        let msg = Self.thought(tool: t["name"] as? String ?? "", params: t["input"] as? [String: Any] ?? [:])
+                        lastTool = msg
+                        emitThought(msg)
                     } else if let th = blocks.last(where: { $0["type"] as? String == "thinking" })?["thinking"] as? String, let line = Self.shortLine(th) {
                         emitThought(line)
                     }
@@ -204,15 +213,21 @@ final class Brain {
                     if let t = s["text_delta"] as? String { said += t }
                     if stType == "tool", stState == "ACTIVE" {
                         let params = (s["tool_info"] as? [String: Any])?["parameters"] as? [String: Any] ?? [:]
-                        emitThought(Self.thought(tool: s["tool_name"] as? String ?? "", params: params))
+                        let msg = Self.thought(tool: s["tool_name"] as? String ?? "", params: params)
+                        lastTool = msg
+                        emitThought(msg)
                     } else if stType == "tool", stState == "DONE" {
                         scheduleNextThought()
+                    } else if let td = s["thought_delta"] as? String, let line = Self.shortLine(td) {
+                        emitThought(line)
                     } else if stType == "agent_response", stState == "DONE", let line = Self.shortLine(said) {
                         let myTurn = turn, mySeq = thoughtSeq
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
                             guard let self, self.busy, self.turn == myTurn, self.thoughtSeq == mySeq else { return }
                             self.emitThought(line)
                         }
+                    } else if stType == "agent_response", (said.contains(". ") || said.contains("\n")), let line = Self.shortLine(said) {
+                        emitThought(line)
                     }
                 }
                 if e["event"] as? String == "result", let r = e["result"] as? [String: Any] {
