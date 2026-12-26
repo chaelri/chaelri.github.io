@@ -16,7 +16,7 @@ struct Moment: Equatable {
     var t0 = 0.0
 }
 
-@MainActor final class Comet: NSObject, ObservableObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate {
+@MainActor final class Comet: NSObject, ObservableObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate, WKExtendedRuntimeSessionDelegate {
     @Published var scene = Moment()
     @Published var pending = ""          // asked here, the Mac has not shown it yet
     @Published var dismissed = ""        // the answer that was closed with the x
@@ -36,6 +36,24 @@ struct Moment: Equatable {
     private var first = true, watching = Set<String>()
 
     var paired: Bool { key != nil }
+
+    // Keeps the app running with the wrist down while there is something going on, and a while after to read it.
+    private var session: WKExtendedRuntimeSession?, needed = Date.distantPast
+    func keep() {
+        if hearing || speaking || scene.busy || !pending.isEmpty {
+            needed = Date()
+            if session == nil, WKApplication.shared().applicationState == .active {
+                let s = WKExtendedRuntimeSession(); s.delegate = self; s.start(); session = s
+            }
+        } else if session != nil, Date().timeIntervalSince(needed) > 90 { session?.invalidate(); session = nil }
+    }
+    var kept: Bool { session != nil }
+    nonisolated func extendedRuntimeSessionDidStart(_ s: WKExtendedRuntimeSession) {}
+    nonisolated func extendedRuntimeSessionWillExpire(_ s: WKExtendedRuntimeSession) {}
+    nonisolated func extendedRuntimeSession(_ s: WKExtendedRuntimeSession, didInvalidateWith reason: WKExtendedRuntimeSessionInvalidationReason, error: Error?) {
+        let gone = ObjectIdentifier(s)
+        Task { @MainActor in if let now = self.session, ObjectIdentifier(now) == gone { self.session = nil } }
+    }
     var mood: Mood {
         if let p = UserDefaults.standard.string(forKey: "pose"), let m = Mood(rawValue: p) { return m }   // `-pose listen` at launch, to look at one
         if hearing { return .listen }
@@ -68,11 +86,13 @@ struct Moment: Equatable {
 
     // Follow the Mac while the app is in front; quicker when something is happening.
     func wake(_ on: Bool) {
+        if !on, kept { return }   // wrist down in the middle of something: keep following
         poll?.cancel(); poll = nil
         guard on, paired else { return }
         poll = Task {
             while !Task.isCancelled {
                 if let d = await read() { offline = false; take(d) } else if !Task.isCancelled { offline = true }
+                keep()
                 try? await Task.sleep(for: .seconds(scene.busy || !pending.isEmpty || !scene.ear.isEmpty ? 1 : 2.5))
             }
         }
@@ -161,6 +181,7 @@ struct Moment: Equatable {
             r.isMeteringEnabled = true
             guard r.record() else { WKInterfaceDevice.current().play(.failure); return }
             recorder = r; hearing = true; cid = UUID().uuidString
+            keep()
             WKInterfaceDevice.current().play(.start)
             if paired { Task { await send(["do": "listen"]) } }
             // it stops when tapped again; a forgotten mic sends itself after a minute
@@ -528,7 +549,7 @@ struct Home: View {
         .ignoresSafeArea(edges: alone ? .all : .bottom)
         .animation(.spring(response: 0.3, dampingFraction: 0.75), value: alone)
         .onAppear { comet.wake(true) }
-        .onChange(of: phase) { if phase == .background { comet.cancelListening() }; comet.wake(phase != .background) }
+        .onChange(of: phase) { if phase == .background && !comet.kept { comet.cancelListening() }; comet.wake(phase != .background) }
     }
 }
 

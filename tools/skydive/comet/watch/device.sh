@@ -29,6 +29,7 @@ cat > "$OUT/Info.plist" <<'PLIST'
   <key>CFBundleShortVersionString</key><string>1.0</string>
   <key>CFBundleVersion</key><string>1</string>
   <key>NSMicrophoneUsageDescription</key><string>So you can talk to Comet.</string>
+  <key>WKBackgroundModes</key><array><string>self-care</string></array>
   <key>UIAppFonts</key><array><string>Menlo.ttc</string></array>
   <key>WKApplication</key><true/>
   <key>WKWatchOnly</key><true/>
