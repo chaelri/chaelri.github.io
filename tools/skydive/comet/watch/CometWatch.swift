@@ -24,6 +24,7 @@ struct Moment: Equatable {
     @Published var offline = false
     @Published var voiceOn = UserDefaults.standard.object(forKey: "voice") as? Bool ?? true
     @Published var hearing = false       // the watch's mic is on
+    var loudness: Double { guard let r = recorder else { return -1 }; r.updateMeters(); return min(1, max(0, (Double(r.averagePower(forChannel: 0)) + 50) / 40)) }
     private var recorder: AVAudioRecorder?, ears: Task<Void, Never>?
     private let clip = FileManager.default.temporaryDirectory.appendingPathComponent("ask.m4a")
     private let db = "https://island-remote-5e1662-default-rtdb.asia-southeast1.firebasedatabase.app"
@@ -144,13 +145,6 @@ struct Moment: Equatable {
     func dismiss() { hush(); dismissed = scene.id }
     nonisolated func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) { Task { @MainActor in self.speaking = false } }
 
-    func ask(_ text: String) {
-        let q = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !q.isEmpty else { return }
-        hush(); pending = q; oldID = scene.id; askedAt = Date(); cid = UUID().uuidString
-        guard paired else { return demo(q) }
-        Task { if await !send(["do": "ask", "text": q]) { pending = ""; offline = true; WKInterfaceDevice.current().play(.failure) } }
-    }
     var queued: Bool { !pending.isEmpty && scene.seen == cid && scene.busy }
 
     // Hear it here, send the sound to the Mac, which writes it down (the same road as Phone Island).
@@ -257,7 +251,7 @@ final class Pose { var listen = 0.0, think = 0.0, work = 0.0, say = 0.0, stop = 
 struct Ghost: View {
     var mood: Mood
     @State private var s = Pose()
-    static let k = 0.64   // points per unit of the drawing
+    var k = 0.64          // points per unit of the drawing
 
     var body: some View {
         TimelineView(.animation) { line in
@@ -269,12 +263,12 @@ struct Ghost: View {
                 s.work = lerp(s.work, mood == .work ? 1 : 0, e); s.say = lerp(s.say, mood == .say ? 1 : 0, e); s.stop = lerp(s.stop, mood == .stop ? 1 : 0, e)
                 let chatter = max(0, sin(t * 9) * 0.4 + sin(t * 23) * 0.3 + 0.2)
                 s.level = lerp(s.level, mood == .say || mood == .listen ? chatter : 0, 1 - exp(-dt * 20))
-                g.translateBy(x: size.width / 2, y: 130 * Self.k)
-                g.scaleBy(x: Self.k, y: Self.k)
+                g.translateBy(x: size.width / 2, y: 130 * k)
+                g.scaleBy(x: k, y: k)
                 draw(&g, t)
             }
         }
-        .frame(height: 148 * Self.k)
+        .frame(height: 148 * k)
         .accessibilityHidden(true)
     }
 
@@ -347,11 +341,12 @@ struct Ghost: View {
 
 // Listening: four strands that swell with the voice (ui.html: strands).
 struct Strands: View {
+    var loud: () -> Double = { -1 }
     var body: some View {
         TimelineView(.animation) { line in
             Canvas { g, size in
                 let t = line.date.timeIntervalSinceReferenceDate
-                let mic = max(0, sin(t * 9) * 0.4 + sin(t * 23) * 0.3 + 0.2), amp = 0.3 + min(1, mic * 1.6) * 0.7
+                let real = loud(), mic = real >= 0 ? real : max(0, sin(t * 9) * 0.4 + sin(t * 23) * 0.3 + 0.2), amp = 0.3 + min(1, mic * 1.6) * 0.7
                 g.scaleBy(x: size.width / 170, y: size.width / 170)
                 for (i, c) in agy.enumerated() {
                     var p = Path()
@@ -443,7 +438,7 @@ struct Bubble: View {
     @ObservedObject var comet: Comet
     var body: some View {
         let s = comet.scene, mood = comet.mood
-        let waiting = !comet.pending.isEmpty, busy = s.busy || waiting, listening = mood == .listen && (!busy || comet.hearing)
+        let waiting = !comet.pending.isEmpty, busy = s.busy || waiting
         VStack(alignment: .leading, spacing: 6) {
             if busy || comet.answered {
                 HStack(spacing: 6) {
@@ -456,6 +451,11 @@ struct Bubble: View {
                         }
                     }
                     Spacer(minLength: 0)
+                    // tap: voice on or off; hold: another voice
+                    Image(systemName: comet.voiceOn ? "speaker.wave.2.fill" : "speaker.slash.fill").font(.system(size: 11)).foregroundStyle(.white.opacity(0.6)).frame(width: 28, height: 24).contentShape(Rectangle())
+                        .onTapGesture { comet.toggleVoice() }
+                        .onLongPressGesture { comet.nextVoice() }
+                        .accessibilityLabel(comet.voiceOn ? "Voice on" : "Voice off")
                     if busy {
                         Button { comet.stop() } label: {
                             Text("Stop").font(.system(size: 11, weight: .bold, design: .rounded)).foregroundStyle(color(hex(0xFFA8A1)))
@@ -468,28 +468,14 @@ struct Bubble: View {
                     }
                 }
             }
-            if listening { Strands() }
-            if comet.hearing {
-                Text("Tap me again to send.").font(mono).foregroundStyle(.white.opacity(0.6)).frame(maxWidth: .infinity)
-            } else if busy {
+            if busy {
                 Thought(text: comet.queued ? "Got it, that's next." : waiting ? comet.pending : !s.now.isEmpty ? s.now : s.steps.last ?? "Thinking…")
-            } else {
-                if comet.answered {
-                    ForEach(format(s.answer)) { l in
-                        HStack(alignment: .firstTextBaseline, spacing: 6) {
-                            if !l.mark.isEmpty { Text(l.mark).font(mono).foregroundStyle(.white.opacity(0.6)) }
-                            Text(l.text).frame(maxWidth: .infinity, alignment: .leading)
-                        }
+            } else if comet.answered {
+                ForEach(format(s.answer)) { l in
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        if !l.mark.isEmpty { Text(l.mark).font(mono).foregroundStyle(.white.opacity(0.6)) }
+                        Text(l.text).frame(maxWidth: .infinity, alignment: .leading)
                     }
-                }
-                if comet.offline { Text("Can't reach your Mac.").font(mono).foregroundStyle(color(hex(0xFFA8A1))) }
-                if !listening {
-                    // the Mac's typing line; a tap opens dictation
-                    TextFieldLink(prompt: Text("Ask Comet")) {
-                        Text("Ask Comet").font(mono).foregroundStyle(.white.opacity(0.6)).frame(maxWidth: .infinity, minHeight: 24, alignment: .leading).contentShape(Rectangle())
-                    } onSubmit: { comet.ask($0) }
-                        .buttonStyle(.plain)
-                        .padding(.top, comet.answered ? 6 : 0)
                 }
             }
         }
@@ -505,46 +491,42 @@ struct Home: View {
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            VStack(spacing: 0) {
-                GeometryReader { room in
-                    ScrollViewReader { scroll in
-                        ScrollView {
-                            Bubble(comet: comet).id("top").padding(.horizontal, 6)
-                                .padding(.bottom, 10)
-                                .frame(minHeight: room.size.height, alignment: .bottom)
+        // nothing to show: just Comet, in the middle
+        let alone = comet.hearing || !(comet.scene.busy || !comet.pending.isEmpty || comet.answered)
+        ZStack(alignment: alone ? .center : .bottom) {
+            if alone {
+                if comet.mood == .listen { Strands(loud: { comet.loudness }).transition(.opacity) }   // the voice passes behind it
+            } else {
+                VStack(spacing: 0) {
+                    GeometryReader { room in
+                        ScrollViewReader { scroll in
+                            ScrollView {
+                                Bubble(comet: comet).id("top").padding(.horizontal, 6)
+                                    .padding(.bottom, 10)
+                                    .frame(minHeight: room.size.height, alignment: .bottom)
+                            }
+                            // more below fades out, as on the Mac
+                            .mask(VStack(spacing: 0) { Color.black; LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 14) })
+                            .onChange(of: comet.scene.answer) { scroll.scrollTo("top", anchor: .top) }
                         }
-                        // more below fades out, as on the Mac
-                        .mask(VStack(spacing: 0) { Color.black; LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 14) })
-                        .onChange(of: comet.scene.answer) { scroll.scrollTo("top", anchor: .top) }
                     }
+                    Color.clear.frame(height: comet.mood == .think ? 78 : 64)   // room for its thoughts
+                        .animation(.easeOut(duration: 0.2), value: comet.mood)
                 }
-                Color.clear.frame(height: comet.resting ? 40 : comet.mood == .think ? 78 : 64)   // room for its thoughts
-                    .animation(.easeOut(duration: 0.2), value: comet.mood)
             }
-            // ducks and pops back up as on the Mac
-            Ghost(mood: comet.mood)
-                .offset(y: comet.resting ? 52 : 0)
+            Ghost(mood: comet.mood, k: alone ? 0.9 : 0.64)
+                .offset(y: alone ? -12 : 0)
                 .opacity(comet.offline ? 0.55 : 1)
-                .animation(.timingCurve(0.2, 1.25, 0.4, 1, duration: 0.28), value: comet.resting)
                 .allowsHitTesting(false)
-            // Comet in the middle: tap to talk, tap again to send, hold to hear the answer again
-            Color.clear.frame(width: 100, height: 72).contentShape(Rectangle())
+            // tap Comet to talk, tap again to send, hold to hear the answer again
+            Color.clear.frame(width: alone ? 130 : 100, height: alone ? 120 : 72).contentShape(Rectangle())
                 .onTapGesture { comet.listen() }
                 .onLongPressGesture { if comet.answered { comet.say(comet.scene.answer) } }
                 .accessibilityLabel(comet.hearing ? "Send" : "Talk to Comet")
-            HStack {
-                Spacer()
-                // tap: voice on or off; hold: another voice
-                Image(systemName: comet.voiceOn ? "speaker.wave.2.fill" : "speaker.slash.fill").font(.system(size: 13)).foregroundStyle(.white.opacity(0.6)).frame(width: 34, height: 34).background(.white.opacity(0.12), in: Circle())
-                    .contentShape(Circle())
-                    .onTapGesture { comet.toggleVoice() }
-                    .onLongPressGesture { comet.nextVoice() }
-                    .padding(.trailing, 14).accessibilityLabel(comet.voiceOn ? "Voice on" : "Voice off")
-            }
-            .padding(.bottom, 4)
         }
-        .ignoresSafeArea(edges: .bottom)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alone ? .center : .bottom)
+        .ignoresSafeArea(edges: alone ? .all : .bottom)
+        .animation(.spring(response: 0.3, dampingFraction: 0.75), value: alone)
         .onAppear { comet.wake(true) }
         .onChange(of: phase) { if phase == .background { comet.cancelListening() }; comet.wake(phase != .background) }
     }
