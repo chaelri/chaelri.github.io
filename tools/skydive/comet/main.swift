@@ -412,7 +412,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         if m != looked, state != "rest" || Int(now.timeIntervalSince1970 * 20) % 4 == 0 { looked = m; js("look(\(max(-1, min(1, (x - hillX - 80) / 600))),\(max(-1, min(1, (f.height - 50 - y) / 500))))") }
         // the top middle, held for a moment
         if !robot, !typing, !busy, state != "listen", abs(x - f.width / 2) < 60, y > f.height - 30, y <= f.height + 1 {
-            if inCorner == nil { inCorner = now } else if now.timeIntervalSince(inCorner!) > 0.35, awayAt == nil { openType(hover: true) }
+            if inCorner == nil { inCorner = now } else if now.timeIntervalSince(inCorner!) > 0.04, awayAt == nil { openType(hover: true) }
         } else { inCorner = nil; if !typing, abs(x - f.width / 2) > 120 || y < f.height - 140 { awayAt = nil } }
         if typing, byHover, !busy, hideAt == nil {
             if x < -20 || x > f.width + 20 || y < f.height - 260 {
@@ -475,7 +475,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         // once: type (stays open until tapped again). Wait a moment, it may be the first of two.
         let w = DispatchWorkItem { [weak self] in
             guard let self else { return }
-            if self.typing { self.keep = false; self.closeType() } else { self.keep = true; self.openType(hover: false) }
+            if self.typing, !self.byHover { self.keep = false; self.closeType() } else { self.keep = true; self.openType(hover: false) }
         }
         click = w; DispatchQueue.main.asyncAfter(deadline: .now() + wait - held, execute: w)
         return nil

@@ -56,11 +56,11 @@ func folder(_ raw: String, pick: String?, enter: Bool) throws {
     let was = tour["finderDir"] as? String, name = FileManager.default.displayName(atPath: dir), old = ours("finder")
     let first = pick.flatMap { $0.components(separatedBy: "/").first }
     func title(_ w: AXUIElement) -> Bool { str(w, "AXTitle") == name || str(w, "AXTitle") == (dir as NSString).lastPathComponent }
-    // already looking at the folder that holds it: go in with a double click, like anyone would
+    // already looking at the folder that holds it: point at it and open it
     if let old, was != dir, (dir as NSString).deletingLastPathComponent == was {
         try raise(old)
         NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: dir)])
-        if let r = poll(1.5, { selectedFile(old, (dir as NSString).lastPathComponent) }) { try clickAt(CGPoint(x: r.midX, y: r.midY), .double); _ = poll(1.5) { title(old) ? true : nil } }
+        if let r = poll(1.5, { selectedFile(old, (dir as NSString).lastPathComponent) }) { glide(CGPoint(x: r.midX, y: r.midY)); try tap("cmd+down"); _ = poll(1.5) { title(old) ? true : nil } }
     }
     let before = Set(appWindows().map(winID))
     if let first { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: dir + "/" + first)]) } else if !(old.map(title) ?? false) { NSWorkspace.shared.open(URL(fileURLWithPath: dir)) }
@@ -74,7 +74,8 @@ func folder(_ raw: String, pick: String?, enter: Bool) throws {
     tour = t
     try raise(w)
     if let first, let r = poll(2, { selectedFile(w, first) }) {
-        usleep(180000); try clickAt(CGPoint(x: r.midX, y: r.midY), .left); usleep(250000)
+        // it is already selected, and a click on a selected name starts renaming it: only point
+        usleep(180000); glide(CGPoint(x: r.midX, y: r.midY)); usleep(250000)
         let inside = dir + "/" + first
         if enter, FileManager.default.fileExists(atPath: inside, isDirectory: &isDir), isDir.boolValue, !inside.hasSuffix(".app") {
             try folder(inside, pick: pick.map { $0.components(separatedBy: "/").dropFirst().joined(separator: "/") }.flatMap { $0.isEmpty ? nil : $0 }, enter: enter)
