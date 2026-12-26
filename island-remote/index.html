@@ -2170,7 +2170,7 @@ const comet = (() => {
       const cur = c.now ? [...all, c.now] : all.length ? all : ["Thinking…"], few = cur.slice(-4), last = c.now ? {t: c.now} : list[list.length - 1] || {t: ""}, near = [...list].reverse().find(x => x.l) || {};
       const k = c.now && list.length ? kind(list[list.length - 1]) : kind(last), lab = last.l || (k === (near.k || "") || k === "page" && near.k === "page" ? near.l : "");
       const more = cur.length - few.length;
-      const key = c.id + k + lab, html = steps(few, true) + (c.next ? `<div class="cmSteps"><div><i></i><span>${c.next} more waiting</span></div></div>` : "");
+      const key = c.id + k + lab, html = steps(few, true);
       if (!top.querySelector("#cmList") || lastId !== c.id) {
         set(top, `<div class="cmBlob cmPeek" data-id="${esc(c.id || "")}"><div class="hd"><b></b><span id="cmTime"></span><button id="cmStop">Stop</button></div><div id="cmScene"></div><div id="cmEyeBox"></div><div id="cmList"></div></div>`, "translateY(24px) scale(.6)");
         top.querySelector("b").textContent = c.q || "Working on it"; sceneKey = ""; lastId = c.id;

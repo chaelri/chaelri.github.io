@@ -180,8 +180,6 @@ struct Moment: Equatable {
     func dismiss() { hush(); dismissed = scene.id }
     nonisolated func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) { Task { @MainActor in self.speaking = false } }
 
-    var queued: Bool { !pending.isEmpty && scene.seen == cid && scene.busy }
-
     // Hear it here, send the sound to the Mac, which writes it down (the same road as Phone Island).
     func listen() {
         guard !hearing else { return finishListening() }
@@ -550,7 +548,7 @@ struct Bubble: View {
                 }
             }
             if busy {
-                Thought(text: comet.queued ? "Got it, that's next." : waiting ? comet.pending : !s.now.isEmpty ? s.now : s.steps.last ?? "Thinking…")
+                Thought(text: waiting ? comet.pending : !s.now.isEmpty ? s.now : s.steps.last ?? "Thinking…")
             } else if comet.answered {
                 ForEach(format(s.answer)) { l in
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
