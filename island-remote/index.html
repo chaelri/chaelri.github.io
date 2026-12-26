@@ -791,7 +791,7 @@ async function open(box) {
   } catch { return null; }   // not locked with our key: ignore
 }
 async function send(t, more = {}) {
-  if (t === "peek" && view === "peek") more = {big: localStorage.peekBig !== "0", ...more};   // the Mac shows things bigger meanwhile
+  if (t === "peek" && (view === "peek" || view === "list" && comet.mine())) more = {big: localStorage.peekBig !== "0", ...more};   // the Mac shows things bigger meanwhile
   if (direct() && /^(peek|peekStop|ctl|mv|click|rclick)$/.test(t)) { try { dc.send(JSON.stringify({t, at: Date.now(), ...more})); return {ok: true}; } catch {} }
   const body = await seal({t, at: Date.now(), ...more});
   return fetch(`${DB}/ch/${pair.c}/p.json`, {method: "POST", body: JSON.stringify(body)}).catch(() => null);
@@ -2230,7 +2230,8 @@ const comet = (() => {
     g.setTransform(1.8, 0, 0, 1.8, w, 210 + 56 - 80 * s.up); hill(t);
   }
   requestAnimationFrame(frame);
-  return {draw};
+  return {mine: () => !!live().busy && live().seen === cid && Math.abs(live().t0 - sentAt) < 60000,   // asked from this phone, still working
+    draw};
 })();
 
 // Live updates from the relay. RTDB streams put/patch events for /ch/<c>/m.
