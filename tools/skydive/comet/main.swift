@@ -58,8 +58,10 @@ final class Panel: NSPanel {
         return super.performKeyEquivalent(with: e)
     }
 }
-final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, NSMenuDelegate {
+final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate, NSMenuDelegate {
     let panel: Panel, web: WKWebView, ear = Ear(), voice = AVSpeechSynthesizer(), size = NSSize(width: 560, height: 420)
+    var player: AVAudioPlayer?, ttsTask: URLSessionDataTask?, speakingText = ""
+    var isSpeaking: Bool { voice.isSpeaking || player?.isPlaying == true || ttsTask != nil }
     lazy var mic = Mic(ear)
     let glass = GlassState()
     let gemini = Brain(claude: false), claude = Brain(claude: true)
@@ -118,7 +120,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     func caption(_ who: String, _ t: String) { hideAt = nil; quietSince = Date(); folded = false; bare = false; js("cap(\(lit(who)),\(lit(t)))") }
     func thought(_ who: String, _ t: String) { hideAt = nil; quietSince = Date(); folded = false; bare = false; js("thought(\(lit(who)),\(lit(t)))") }
     // Staying: always up. Its name works anywhere in a sentence; right after an answer he can go on without it.
-    func hold() { if staying, !paused, !busy, !typing, !voice.isSpeaking { ear.open(12) } }
+    func hold() { if staying, !paused, !busy, !typing, !isSpeaking { ear.open(12) } }
     func heard(_ c: Call, _ t: String) {
         let asked = Date() < expectUntil || !staying
         expectUntil = .distantPast
@@ -169,7 +171,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             do { self.ear.check(); try self.mic.start(); note("listening on \(self.mic.engine.inputNode.inputFormat(forBus: 0).sampleRate) Hz") } catch { note("mic: \(error.localizedDescription)"); self.toast("The microphone did not start.", "stop", secs: 8) }
         } }
     }
-    func woke() { if voice.isSpeaking { voice.stopSpeaking(at: .immediate) }; NSSound(named: "Tink")?.play(); js("mic(0)"); show("listen"); wave("listen") }
+    func woke() { if isSpeaking { stopSpeaking() }; NSSound(named: "Tink")?.play(); js("mic(0)"); show("listen"); wave("listen") }
     func setPaused(_ p: Bool) {
         paused = p; js("document.body.classList.toggle('off',\(p))")
         if p { staying = false; ear.cancel(); mic.stop(); toast("Not listening. Press Option-C or point at the corner to type.") } else { listen(); toast("Listening again.") }
@@ -264,31 +266,65 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     func asked(_ t: String) { if staying { hold() } else if t.hasSuffix("?"), !paused, !typing { ear.open(10); hideAt = Date().addingTimeInterval(11) } }
     private func interrupt() {
         busySince = nil; lastMeta = ""; restarting = false; js("meta('')")
-        voice.stopSpeaking(at: .immediate); waiting = []; gemini.stop(); claude.stop(); ear.cancel()
+        stopSpeaking(); waiting = []; gemini.stop(); claude.stop(); ear.cancel()
         if let d = FileManager.default.contents(atPath: bling + "/skydive.json"), let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let p = j["pid"] as? Int, p > 1, isSkydive(pid_t(p)) { kill(pid_t(p), SIGUSR1) }
     }
     func stop() {
-        let was = busy || voice.isSpeaking
+        let was = busy || isSpeaking
         interrupt()
         toast(was ? "Stopped." : "Okay.", "stop", secs: 2.5); brain.warm()
     }
     func isSkydive(_ p: pid_t) -> Bool { var b = [CChar](repeating: 0, count: 4096); return proc_pidpath(p, &b, 4096) > 0 && String(cString: b).hasSuffix("/skydive") }
 
     // MARK: speaking, always a man's voice
+    static let msVoices = [("en-US-BrianNeural", "Brian (Microsoft)"), ("en-US-AndrewNeural", "Andrew (Microsoft)"), ("en-US-ChristopherNeural", "Christopher (Microsoft)")]
     static var men: [AVSpeechSynthesisVoice] {
         AVSpeechSynthesisVoice.speechVoices().filter { $0.language.hasPrefix("en") && $0.gender == .male && !$0.voiceTraits.contains(.isNoveltyVoice) && !$0.identifier.contains("eloquence") && !["Fred", "Ralph", "Junior", "Albert"].contains($0.name) }
             .sorted { ($0.quality.rawValue, $0.name == "Daniel" ? 1 : 0) > ($1.quality.rawValue, $1.name == "Daniel" ? 1 : 0) }
     }
+    func stopSpeaking() {
+        ttsTask?.cancel(); ttsTask = nil
+        player?.stop(); player = nil
+        if voice.isSpeaking { voice.stopSpeaking(at: .immediate) }
+        ear.setDeaf(false)
+    }
     func speak(_ t: String) {
+        stopSpeaking()
+        let vid = prefs.string(forKey: "voice") ?? "en-US-BrianNeural"
+        guard vid.hasSuffix("Neural"), let url = URL(string: "https://gemini-proxy-668755364170.asia-southeast1.run.app/edge-tts"),
+              let body = try? JSONSerialization.data(withJSONObject: ["text": t, "voice": vid]) else {
+            return speakLocal(t)
+        }
+        ear.setDeaf(true); hideAt = nil; speakingText = t
+        var req = URLRequest(url: url); req.httpMethod = "POST"; req.timeoutInterval = 8
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type"); req.httpBody = body
+        let task = URLSession.shared.dataTask(with: req) { [weak self] data, resp, _ in
+            DispatchQueue.main.async {
+                guard let self, self.ttsTask != nil else { return }
+                self.ttsTask = nil
+                if let http = resp as? HTTPURLResponse, http.statusCode == 200,
+                   let data, let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                   let b64 = json["audioBase64"] as? String, let mp3 = Data(base64Encoded: b64),
+                   let p = try? AVAudioPlayer(data: mp3) {
+                    p.delegate = self; self.player = p; p.play()
+                } else {
+                    self.speakLocal(t)
+                }
+            }
+        }
+        ttsTask = task; task.resume()
+    }
+    private func speakLocal(_ t: String) {
         let u = AVSpeechUtterance(string: t)
         u.voice = prefs.string(forKey: "voice").flatMap { AVSpeechSynthesisVoice(identifier: $0) } ?? App.men.first ?? AVSpeechSynthesisVoice(language: "en-GB")
         ear.setDeaf(true); hideAt = nil; voice.speak(u)
     }
-    func hush(_ u: AVSpeechUtterance) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { guard !self.voice.isSpeaking else { return }
-            self.ear.setDeaf(false); if self.state == "say" { self.show("idle"); self.hideAt = Date().addingTimeInterval(2.5); self.asked(u.speechString) } }
+    func finishSpeaking(_ text: String) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { guard !self.isSpeaking else { return }
+            self.ear.setDeaf(false); if self.state == "say" { self.show(self.staying ? "stay" : "idle"); self.hideAt = Date().addingTimeInterval(2.5); self.asked(text) } }
     }
-    func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) { hush(u) }
+    func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) { self.player = nil; finishSpeaking(speakingText) }
+    func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) { finishSpeaking(u.speechString) }
     func speechSynthesizer(_ s: AVSpeechSynthesizer, didCancel u: AVSpeechUtterance) { ear.setDeaf(false) }
 
     // MARK: every 50 ms: the corner, click-through, Skydive's steps
@@ -404,7 +440,9 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         func add(_ t: String, _ on: Bool = false, to: NSMenu? = nil, _ f: @escaping () -> Void) { let i = Item(t, f); i.state = on ? .on : .off; (to ?? m).addItem(i) }
         add("Type (Option-C)") { self.openType(hover: false) }
         add("Read answers out loud", aloud) { self.aloud.toggle(); self.finish(self.aloud ? "I'll read my answers out loud." : "Captions only.") }
-        let v = NSMenu(), vi = NSMenuItem(title: "Voice", action: nil, keyEquivalent: ""), now = prefs.string(forKey: "voice") ?? App.men.first?.identifier
+        let v = NSMenu(), vi = NSMenuItem(title: "Voice", action: nil, keyEquivalent: ""), now = prefs.string(forKey: "voice") ?? "en-US-BrianNeural"
+        for (id, label) in App.msVoices { add(label, id == now, to: v) { prefs.set(id, forKey: "voice"); self.show("say"); self.caption("", "Hi, this is \(label)."); self.speak("Hi, this is \(label).") } }
+        v.addItem(.separator())
         for x in App.men { add(x.name, x.identifier == now, to: v) { prefs.set(x.identifier, forKey: "voice"); self.show("say"); self.caption("", "Hi, this is \(x.name)."); self.speak("Hi, this is \(x.name).") } }
         vi.submenu = v; m.addItem(vi); m.addItem(.separator())
         add("Gemini", !useClaude) { self.useClaude = false }; add("Claude", useClaude) { self.useClaude = true; self.usedAt = Date(); self.claude.warm() }
