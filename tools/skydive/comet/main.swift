@@ -255,7 +255,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         }
     }
     private func askAgent(_ q: String, _ why: Why, images: [String]) {
-            if Date().timeIntervalSince(prefs.object(forKey: "talked") as? Date ?? .distantPast) > 6 * 3600 { startNew() }
+            if Date().timeIntervalSince(prefs.object(forKey: "talked") as? Date ?? .distantPast) > 30 * 60 { startNew() }   // a long chat costs tokens on every ask
             prefs.set(Date(), forKey: "talked")
             let b = brain, at = Date()
             // what was said to the other one since this one last spoke

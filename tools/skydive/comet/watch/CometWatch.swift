@@ -210,6 +210,14 @@ struct Moment: Equatable {
         Task { if await !send(["do": "voice", "audio": audio.base64EncodedString(), "ext": "m4a"]) { pending = ""; offline = true; WKInterfaceDevice.current().play(.failure) } }
     }
 
+    // the Mac knows these words: it forgets the talk so far
+    func newChat() {
+        hush(); oldID = scene.id; askedAt = Date(); cid = UUID().uuidString; pending = "New chat…"
+        WKInterfaceDevice.current().play(.click)
+        guard paired else { return demo("new chat") }
+        Task { if await !send(["do": "ask", "text": "new chat"]) { pending = ""; offline = true; WKInterfaceDevice.current().play(.failure) } }
+    }
+
     func stop() {
         hush(); pending = ""; pretend?.cancel()
         if paired { Task { await send(["do": "stop"]) } } else { scene.busy = false; scene.st = "stop"; scene.answer = "Stopped." }
@@ -547,6 +555,14 @@ struct Home: View {
                 .accessibilityLabel(comet.hearing ? "Send" : "Talk to Comet")
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alone ? .center : .bottom)
+        .overlay(alignment: .topLeading) {
+            if alone && !comet.hearing {
+                Button { comet.newChat() } label: {
+                    Image(systemName: "square.and.pencil").font(.system(size: 14, weight: .semibold)).foregroundStyle(.white.opacity(0.7)).frame(width: 34, height: 34).background(.white.opacity(0.12), in: Circle())
+                }
+                .buttonStyle(.plain).padding(.leading, 14).padding(.top, 10).accessibilityLabel("New chat")
+            }
+        }
         .ignoresSafeArea(edges: alone ? .all : .bottom)
         .animation(.spring(response: 0.3, dampingFraction: 0.75), value: alone)
         .onAppear { comet.wake(true) }
