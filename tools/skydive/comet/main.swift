@@ -71,6 +71,7 @@ final class Panel: NSPanel {
 final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate, NSMenuDelegate {
     let panel: Panel, web: WKWebView, ear = Ear(), voice = AVSpeechSynthesizer(), size = NSSize(width: 560, height: 420)
     var player: AVAudioPlayer?, ttsTask: URLSessionDataTask?, speakingText = ""
+    lazy var wakeSound: NSSound? = NSSound(contentsOfFile: repo + "/tools/skydive/comet/sfx/wake_hm.m4a", byReference: false)
     var isSpeaking: Bool { voice.isSpeaking || player?.isPlaying == true || ttsTask != nil }
     lazy var mic = Mic(ear)
     let glass = GlassState(), stage = Stage()
@@ -214,7 +215,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             do { self.ear.check(); try self.mic.start(); note("listening on \(self.mic.engine.inputNode.inputFormat(forBus: 0).sampleRate) Hz") } catch { note("mic: \(error.localizedDescription)"); self.toast("The microphone did not start.", "stop", secs: 8) }
         } }
     }
-    func woke() { if isSpeaking { stopSpeaking() }; NSSound(named: "Tink")?.play(); js("mic(0)"); show("listen"); wave("listen") }
+    func woke() { if isSpeaking { stopSpeaking() }; if let s = wakeSound { s.stop(); s.play() } else { NSSound(named: "Tink")?.play() }; js("mic(0)"); show("listen"); wave("listen") }
     func setPaused(_ p: Bool) {
         draft = ""; paused = p; js("document.body.classList.toggle('off',\(p))")
         if p { staying = false; ear.cancel(); mic.stop(); toast("Not listening. Press Option-C or point at the corner to type.") } else { listen(); toast("Listening again.") }
