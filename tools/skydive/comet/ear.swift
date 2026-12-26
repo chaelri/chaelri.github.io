@@ -95,7 +95,8 @@ final class Ear {
     private var pre: [[Float]] = [], seg: [Float] = [], rest: [Float] = []
     private var inSeg = false, trimmed = false, loud = 0, quiet = 0, checked = 0, busy = false, id = 0
     private var command = false, called = false, deadline = 0, clock = 0, floor: Float = 0.004, deaf = false
-    private var words = 0, grewAt = 0, peak: Float = 0
+    private var words = 0, grewAt = 0, peak: Float = 0, gen = 0
+    private(set) var pending = 0   // pieces still being written down
     private let sec = 16000, step = 480
 
     // Listen for a request right now, no name needed.
@@ -103,9 +104,9 @@ final class Ear {
     // Charlie clicked: he is done talking, take what was heard now.
     func done() { q.async {
         if self.command, self.inSeg, self.seg.count > self.sec / 2 { return self.finish(self.seg, clicked: true) }
-        self.command = false; self.reset(); self.onNothing()
+        self.command = false; self.reset(); if self.pending == 0 { self.onNothing() }
     } }
-    func cancel() { q.async { self.command = false; self.reset() } }
+    func cancel() { q.async { self.gen += 1; self.command = false; self.reset() } }
     func setDeaf(_ d: Bool) { q.async { self.deaf = d; self.reset() } }
     private func reset() { inSeg = false; seg = []; pre = []; loud = 0; quiet = 0; checked = 0; trimmed = false; id += 1; busy = false; words = 0; grewAt = 0; peak = 0 }
 
@@ -180,8 +181,13 @@ final class Ear {
     }
     private func finish(_ s: [Float], clicked: Bool = false) {
         let strip = called
-        command = false; reset(); onSent()
+        // a pause only ends a piece: keep listening while it is written down, so nothing he says meanwhile is lost
+        reset(); command = !clicked; called = false; deadline = clock + 7 * sec
+        pending += 1; let g = gen
+        onSent()
         Whisper.text(s, port: Whisper.best) { t in self.q.async {
+            self.pending -= 1
+            guard g == self.gen else { return }
             let c = Name.call(t ?? ""), kind = "\(c)".prefix { $0 != "(" }
             self.trace("\(kind), \(t == nil ? "no answer from Whisper" : "\(t!.split(separator: " ").count) words"), \(String(format: "%.1f", Double(s.count) / 16000))s of sound")
             let t = t ?? ""
@@ -189,7 +195,7 @@ final class Ear {
             if !t.isEmpty, c != .bare { return self.onFinal(c == .none && strip ? .mid(t) : c, t) }
             // only the name so far: wait for the rest
             if clicked { return self.onNothing() }
-            guard strip || c == .bare else { return self.onNothing() }
+            guard strip || c == .bare else { if self.inSeg, self.command { return }; self.command = false; return self.onNothing() }
             self.command = true; self.called = false; self.deadline = self.clock + 7 * self.sec
         } }
     }

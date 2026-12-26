@@ -121,7 +121,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         ear.trace = { s in DispatchQueue.main.async { note("called: \(s)") } }
         // the live guesses only tell the ear when he is done; Charlie does not want to see them
         ear.onFinal = { [weak self] c, t in DispatchQueue.main.async { self?.heard(c, t) } }
-        ear.onSent = { [weak self] in DispatchQueue.main.async { guard let self, self.state == "listen" else { return }; self.show("think"); self.wave("think") } }
+        ear.onSent = { [weak self] in DispatchQueue.main.async { guard let self, self.clickedDone, self.state == "listen" else { return }; self.show("think"); self.wave("think") } }   // thinking only once he is done
         ear.onNothing = { [weak self] in DispatchQueue.main.async { guard let self else { return }; if self.clickedDone { self.clickedDone = false; let all = self.draft; self.draft = ""; return all.isEmpty ? self.rest() : self.act(.direct(all), all) }; if !self.draft.isEmpty { let left = self.draftUntil.timeIntervalSinceNow; if left > 1 { self.show("listen"); self.self.wave("listen"); return self.ear.open(left) }; self.draft = ""; return self.toast("I didn't hear go, so I did nothing.", phone: false) }; if self.staying, !self.busy { return self.rest() }; guard self.state == "listen" || self.state == "think" else { return }; self.busy ? self.show("think") : self.rest() } }
         ear.onAlive = { [weak self] v in DispatchQueue.main.async { note("mic level \(String(format: "%.4f", v))"); if v < 0.00001 { self?.toast("The microphone is on but silent. Check it in System Settings, Sound.", "stop", secs: 10, phone: false) } } }
         ear.onLevel = { [weak self] v in DispatchQueue.main.async { guard let self, self.phoneSince == nil else { return }; self.js("mic(\(v))") } }
@@ -154,28 +154,29 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         case .mid(let all): words = Name.sentence(all)
         default: words = t
         }
-        let clicked = clickedDone; clickedDone = false
+        let clicked = clickedDone && ear.pending == 0; if clicked { clickedDone = false }
         if words.hasPrefix("Taglish:") { words = "" }   // the listener inventing its own hint out of noise
         if Date() > draftUntil { draft = "" }
         if route(words) == .stop { draft = "" }   // stop never joins a request that is waiting for "go"
         // stop, stay, bye and the like never wait
         if case .ask = route(words) {} else if draft.isEmpty { return act(c, words.isEmpty ? t : words) }
-        if words.range(of: #"^\W*(cancel|never ?mind|wag na)\W*$"#, options: [.regularExpression, .caseInsensitive]) != nil { draft = ""; return rest() }
+        if words.range(of: #"^\W*(cancel|never ?mind|wag na)\W*$"#, options: [.regularExpression, .caseInsensitive]) != nil { draft = ""; ear.cancel(); return rest() }
         let go = words.range(of: #"\bgo\W*$"#, options: [.regularExpression, .caseInsensitive])
         let piece = String(words[..<(go?.lowerBound ?? words.endIndex)]).trimmingCharacters(in: .whitespacesAndNewlines)
         draft = [draft, piece].filter { !$0.isEmpty }.joined(separator: " ")
         if go != nil || clicked {
             let all = draft; draft = ""; draftUntil = .distantPast
-            if all.isEmpty { return rest() }
+            if all.isEmpty { ear.cancel(); return rest() }
             // only an overheard sentence still needs the agent to judge whether it was meant for Comet
             if case .mid = c, piece == all { return act(.mid(all), all) }
             return act(.direct(all), all)
         }
-        if draft.isEmpty { return rest() }
+        if draft.isEmpty { ear.cancel(); return rest() }
         draftUntil = Date().addingTimeInterval(45); hideAt = nil
         show("listen"); wave("listen"); ear.open(45)
     }
     func act(_ c: Call, _ t: String) {
+        ear.cancel()
         let asked = Date() < expectUntil || !staying
         expectUntil = .distantPast
         switch c {
