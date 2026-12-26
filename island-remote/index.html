@@ -535,6 +535,10 @@ html.portRot .peekFull .peekPane{position:absolute;left:50%;top:50%;width:100cqh
 #cmStop::after{content:"";position:absolute;inset:-6px}
 .cmScene{display:block;width:100%;height:112px;border-radius:13px;background:#0d0e12;overflow:hidden}
 .cmScene svg{display:block;width:100%;height:100%}
+.cmShot{position:relative;display:block;width:100%;aspect-ratio:16/10;padding:0;border:0;border-radius:13px;overflow:hidden;background:#0d0e12}
+.cmShot img{display:block;width:100%;height:100%;object-fit:contain}
+.cmShot span{position:absolute;right:8px;bottom:8px;padding:4px 12px;border-radius:999px;background:rgba(0,0,0,.72);color:#fff;font-size:12px;font-weight:700}
+#cmShotBox .cmShot{margin-bottom:16px}
 .cmSteps{display:flex;flex-direction:column;gap:8px;font-size:15px;line-height:1.35}
 .cmSteps div{display:flex;gap:8px;color:var(--t2);min-width:0}
 .cmSteps div>span{min-width:0;overflow-wrap:anywhere}
@@ -639,6 +643,7 @@ html.portRotR{--st:env(safe-area-inset-right);--sb:env(safe-area-inset-left);--s
       <div class="cmSeat"><canvas id="cmC" aria-hidden="true"></canvas><button id="cmHill" aria-label="Talk to Comet. Hold to type."></button><button id="cmX" class="hide" aria-label="Cancel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
       <form class="cmBlob cmAsk hide" id="cmAsk"><textarea id="cmT" rows="1" placeholder="Ask Comet" aria-label="Ask Comet" enterkeyhint="send"></textarea><button id="cmGo" aria-label="Send" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></form>
       <div id="cmBottom" aria-live="polite"></div>
+      <div id="cmShotBox"></div>
     </section>
     <div class="stats" id="stats"></div>
     <h2 class="lh">Chats</h2>
@@ -1032,10 +1037,14 @@ function render() {
   } else view === "chat" ? renderChat() : renderList();
 }
 
-let peekES = null, peekTimer = 0, peekSince = 0;
+let peekES = null, peekTimer = 0, peekSince = 0, cmWant = false, lastShot = "", shotId = "";
+const peekWanted = () => view === "peek" || view === "list" && cmWant;
 function peekRequest() {
-  if (view === "peek" && document.visibilityState === "visible" && box.state?.approved && !box.state?.sleep) send("peek");
+  if (!peekWanted()) return pausePeek();
+  if (document.visibilityState === "visible" && box.state?.approved && !box.state?.sleep) send("peek", view === "peek" ? {} : {force: true});
 }
+// Comet's card wants a fresher picture than the Peek view, within the same daily allowance.
+function peekPace() { clearInterval(peekTimer); peekTimer = setInterval(peekRequest, view === "peek" ? 10000 : 4000); }
 function pausePeek() {
   clearInterval(peekTimer); peekTimer = 0;
   if (peekES) { peekES.close(); peekES = null; }
@@ -1046,31 +1055,44 @@ function pausePeek() {
   $("peekFullImage").removeAttribute("src"); $("peekFull").classList.add("hide");
 }
 function resumePeek() {
-  if (peekES || view !== "peek" || document.visibilityState !== "visible") return;
+  if (peekES || !peekWanted() || document.visibilityState !== "visible") return;
   peekSince = Date.now();
   $("peekStatus").textContent = "Waiting for your Mac…";
   peekES = new EventSource(`${DB}/ch/${pair.c}/s/peek.json`);
   const receive = async ev => {
     const {data} = JSON.parse(ev.data);
-    if (!data || view !== "peek") return;
+    if (!data || !peekWanted()) return;
     const frame = await open(data);
-    if (!frame || frame.at < peekSince - 15000 || view !== "peek") return;   // slack for a Mac/phone clock gap
+    if (!frame || frame.at < peekSince - 15000 || !peekWanted()) return;   // slack for a Mac/phone clock gap
     $("peekUsage").textContent = `${((frame.used || 0) / 1000000).toFixed(1)} of 80 MB used today for Peek`;
     if (frame.error) { ctlEnd(true); $("peekStatus").textContent = frame.error; return; }
     if (frame.jpg) {
-      $("peekImage").src = $("peekFullImage").src = `data:image/jpeg;base64,${frame.jpg}`;
+      $("peekImage").src = $("peekFullImage").src = lastShot = `data:image/jpeg;base64,${frame.jpg}`;
       $("peekImage").classList.remove("hide");
+      if (view === "list") { shotId = box.comet?.id || ""; comet.draw(); }
       if (ctl.on && frame.cx != null && Date.now() - ctl.touched > 2000) { ctl.x = frame.cx; ctl.y = frame.cy; drawCursor(); }
       if (!ctl.on) $("peekStatus").textContent = "Live glimpse · updates every 10 seconds";
     }
   };
   peekES.addEventListener("put", receive); peekES.addEventListener("patch", receive);
   peekES.onerror = () => { if (view === "peek") $("peekStatus").textContent = "Reconnecting to your Mac…"; };
-  peekTimer = setInterval(peekRequest, 10000);
+  peekPace();
   send("peek", {force: true});   // first frame now, not after the Mac's 9s throttle
 }
-$("peekQuick").onclick = $("peekOpen").onclick = () => { $("sheet").classList.add("hide"); view = "peek"; render(); resumePeek(); };
-$("peekBack").onclick = () => { pausePeek(); view = "list"; render(); };
+function openPeek() {
+  $("sheet").classList.add("hide"); view = "peek"; render();
+  if (!peekES) return resumePeek();
+  peekPace(); send("peek", {force: true});   // already streaming for Comet's card
+  if (lastShot) { $("peekImage").src = $("peekFullImage").src = lastShot; $("peekImage").classList.remove("hide"); }
+}
+$("peekQuick").onclick = $("peekOpen").onclick = openPeek;
+// A tap on Comet's picture: full screen, hands on the Mac.
+function macControl() {
+  if (!box.state?.approved || box.state?.sleep) return;
+  openPeek(); if (!ctl.on) ctlStart();
+  $("peekFull").classList.remove("hide"); drawCursor();
+}
+$("peekBack").onclick = () => { pausePeek(); cmWant = false; view = "list"; render(); };
 $("peekFullBtn").onclick = () => { $("peekFull").classList.remove("hide"); drawCursor(); };
 $("peekStage").onclick = () => { if (!ctl.on) $("peekFullBtn").onclick(); };
 $("peekFull").onclick = e => { if (!ctl.on || e.target === $("peekFullClose")) $("peekFull").classList.add("hide"); };
@@ -2062,6 +2084,9 @@ const comet = (() => {
     };
     return `<span class="cmScene"><svg viewBox="0 0 320 112" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${(art[k] || art.think)()}</svg></span>`;
   }
+  const shotHTML = () => `<button class="cmShot" aria-label="Control your Mac"><img src="${lastShot}" alt="Your Mac's screen"><span>Tap to control</span></button>`;
+  const putShot = (el, on) => { const img = el.querySelector(".cmShot img"); if (!on) el.innerHTML = ""; else if (!img) el.innerHTML = shotHTML(); else if (img.src !== lastShot) img.src = lastShot; };
+  cm.addEventListener("click", e => { if (e.target.closest(".cmShot")) macControl(); });
   const inline = t => esc(t).split(/(`[^`]+`)/).map(p => /^`[^`]+`$/.test(p) ? `<code>${p.slice(1, -1)}</code>` : p).join("").replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
   function answer(t) {
     const L = t.split("\n").map(l => l.trim()).filter(Boolean); let m;
@@ -2095,7 +2120,8 @@ const comet = (() => {
         top.querySelector("b").textContent = c.q || "Working on it"; sceneKey = ""; lastId = c.id;
         $("cmStop").onclick = () => { tell("stop"); $("cmStop").textContent = "Stopping"; };
       }
-      if (sceneKey !== key) { sceneKey = key; $("cmScene").innerHTML = scene(k, lab); $("cmScene").animate([{opacity: .2}, {opacity: 1}], {duration: 260}); }
+      if (lastShot && shotId === c.id) { sceneKey = ""; putShot($("cmScene"), true); }   // the real screen
+      else if (sceneKey !== key) { sceneKey = key; $("cmScene").innerHTML = scene(k, lab); $("cmScene").animate([{opacity: .2}, {opacity: 1}], {duration: 260}); }
       if ($("cmList")._h !== html) { $("cmList")._h = html; $("cmList").innerHTML = html; }
       $("cmTime").textContent = (more ? `${cur.length} steps · ` : "") + secs(Date.now() - c.t0);
     } else {
@@ -2108,6 +2134,10 @@ const comet = (() => {
     const fresh = c.answer && !busy && c.id !== shut && Date.now() - c.t1 < (c.brief ? 6000 : 600000), keep = c.prior && c.id + "p" !== shut && (busy || fresh) ? c.prior : "", text = note || (phase === "idle" ? [keep, fresh ? c.answer : ""].filter(Boolean).join("\n\n") : "");
     set($("cmBottom"), text ? `<div class="cmBlob cmOut${note || c.bad ? " bad" : ""}">${answer(text)}<button id="cmShut" aria-label="Close answer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>` : "", "translateY(-24px) scale(.6)");
     if ($("cmShut")) $("cmShut").onclick = () => { if (note) note = ""; else { shut = localStorage.cometShut = c.id + (busy ? "p" : ""); if (!busy) tell("dismiss"); } draw(); };
+    // the screen: live while it works, then how it ended
+    putShot($("cmShotBox"), fresh && !c.brief && phase === "idle" && !!lastShot && shotId === c.id);
+    cmWant = !stale && !box.state?.sleep && (busy || !!(fresh && !c.brief) && (shotId !== c.id || Date.now() - c.t1 < 6000));
+    if (cmWant) resumePeek(); else if (peekES && view === "list") pausePeek();
     mood = phase === "listen" || phase === "starting" || c.ear === "mac" && !busy ? "listen" : waiting ? "think" : busy ? (all.length && !c.now ? "work" : "think") : c.answer && c.bad && fresh ? "stop" : fresh && Date.now() - c.t1 < 1800 ? "say" : "rest";
   }
   setInterval(() => { if (!document.hidden && view === "list" && box.state) { if (phase === "listen" && Date.now() - t0 > 120000) process(); draw(); } }, 1000);
@@ -2245,8 +2275,8 @@ function chime() {
 // iOS closes the stream in the background: reconnect and say hello on return.
 document.addEventListener("visibilitychange", () => {
   if (!key) return;
-  if (document.visibilityState === "visible") { connect(); send("hello"); if (chatId) send("open", {id: chatId}); if (view === "peek") resumePeek(); }
-  else { if (view === "peek") pausePeek(); send("hidden"); }
+  if (document.visibilityState === "visible") { connect(); send("hello"); if (chatId) send("open", {id: chatId}); resumePeek(); }
+  else { if (peekES) pausePeek(); send("hidden"); }
 });
 // While a chat is on screen, tell the Mac so it doesn't push that chat's pings.
 setInterval(() => { if (key && chatId && document.visibilityState === "visible") send("here"); }, 20000);
