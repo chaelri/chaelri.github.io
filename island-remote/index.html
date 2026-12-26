@@ -515,7 +515,7 @@ html.portRot .peekFull .peekPane{position:absolute;left:50%;top:50%;width:100cqh
 /* Comet: sits on top of whatever is under it. Tap = talk, tap again = send, hold = type. Its thoughts float above, the answer lands below. */
 .cm{display:flex;flex-direction:column;position:relative;margin-bottom:-16px;overflow-x:clip}
 .cmBlob{background:#1f2026;border-radius:26px;padding:16px;position:relative}
-.cmSeat{position:relative;height:72px;transition:height .32s cubic-bezier(.2,1.1,.4,1);clip-path:inset(-40px 0 0);pointer-events:none}
+.cmSeat{position:relative;height:104px;transition:height .32s cubic-bezier(.2,1.1,.4,1);clip-path:inset(-40px 0 0);pointer-events:none}
 .cm.up .cmSeat{height:104px}
 .cmSeat canvas{position:absolute;left:0;bottom:0;width:100%;height:144px}
 #cmHill{position:absolute;left:50%;bottom:0;width:128px;height:100%;margin-left:-64px;pointer-events:auto;border-radius:34px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -2292,7 +2292,7 @@ const comet = (() => {
       const L = 48, R = w - 96;   // clear of the cancel button, the same on both sides
       AGY.forEach((col, i) => { g.beginPath(); for (let x = 0; x <= R; x += 3) { const u = x / R; g.lineTo(L + x, 92 + Math.sin(u * TAU * 2.4 - t * 5 + i * TAU / 4) * (.72 + .28 * Math.sin(t * (3 + i) + i * 2)) * Math.pow(Math.sin(u * Math.PI), .8) * amp * 34 * s.listen); } g.strokeStyle = css(rgb(col), s.listen); g.stroke(); });
     }
-    g.setTransform(1.8, 0, 0, 1.8, w, 210 + 56 - 80 * s.up); hill(t);
+    g.setTransform(1.8, 0, 0, 1.8, w, 186); hill(t);   // always sitting fully up
   }
   requestAnimationFrame(frame);
   return {mine: () => !!live().busy && live().seen === cid && Math.abs(live().t0 - sentAt) < 60000,   // asked from this phone, still working
