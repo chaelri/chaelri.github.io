@@ -80,6 +80,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     var useClaude = true, usedAt = Date()
     var brain: Brain { useClaude ? claude : gemini }
     var state = "rest", rects: [CGRect] = [], typing = false, byHover = false, keep = false, doing = "", recent: [(who: Bool, q: String, a: String)] = [], quietSince = Date(), folded = false, bare = false, staying = false, draft = "", draftUntil = Date.distantPast, expectUntil = Date.distantPast, robot = false, clickedDone = false   // he clicked me to end a voice request: no "go" needed
+    var holding: (at: Date, work: DispatchWorkItem)?
     var click: DispatchWorkItem?, restarting = false, restartNote: String?, busySince: Date?, lastMeta = ""
     var hideAt: Date? { didSet { hideSpan = max(0.1, hideAt?.timeIntervalSinceNow ?? 0.1) } }
     let hillX: CGFloat = 220
@@ -108,7 +109,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in self?.place() }
         // Skydive marks its own mouse, so its clicks pass straight through Comet
         NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged]) { [weak self] e in self?.robot = e.cgEvent?.getIntegerValueField(.eventSourceUserData) == 0x5D1BE }
-        NSEvent.addLocalMonitorForEvents(matching: [.rightMouseDown, .leftMouseDown]) { [weak self] e in self?.press(e) ?? e }
+        NSEvent.addLocalMonitorForEvents(matching: [.rightMouseDown, .leftMouseDown, .leftMouseUp]) { [weak self] e in e.type == .leftMouseUp ? self?.release(e) ?? e : self?.press(e) ?? e }
         // Esc anywhere on the Mac stops me: thinking, working, speaking or listening. Skydive's own Esc is marked and ignored.
         let esc: (NSEvent) -> Void = { [weak self] e in
             guard e.keyCode == 53, e.cgEvent?.getIntegerValueField(.eventSourceUserData) != 0x5D1BE, let self, self.busy || self.isSpeaking || self.state == "listen" else { return }
@@ -306,7 +307,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             show("think")
             if why == .asked { thought(b.name, "Thinking…") } else { caption(b.name, ""); bare = true; folded = true }
     }
-    func startNew() { gemini.fresh(); claude.fresh(); recent = []; claude.warm() }
+    func startNew() { gemini.fresh(); claude.fresh(); recent = []; claude.warm(); js("burst()") }
     // The agent lives inside Comet, so a restart waits for its answer; the chat carries on after.
     func restart(_ why: String? = nil) {
         if let why, !why.isEmpty { restartNote = why }
@@ -458,13 +459,30 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             if paused { toast("I'm paused. Right-click me and turn listening back on first.") } else { ear.open(8); woke() }
             return nil
         }
+        // held: a new chat. It squashes while a ring closes, then bursts.
+        let w = DispatchWorkItem { [weak self] in
+            guard let self, self.holding != nil else { return }
+            self.holding = nil; self.newChat()
+        }
+        holding = (Date(), w); js("hold(true)"); DispatchQueue.main.asyncAfter(deadline: .now() + 0.7, execute: w)
+        return nil
+    }
+    func release(_ e: NSEvent) -> NSEvent? {
+        guard let h = holding else { return e }
+        holding = nil; h.work.cancel(); js("hold(false)")
+        let held = Date().timeIntervalSince(h.at), wait = min(0.35, NSEvent.doubleClickInterval)
+        guard held < wait else { return nil }   // let go halfway through a hold: nothing
         // once: type (stays open until tapped again). Wait a moment, it may be the first of two.
         let w = DispatchWorkItem { [weak self] in
             guard let self else { return }
             if self.typing { self.keep = false; self.closeType() } else { self.keep = true; self.openType(hover: false) }
         }
-        click = w; DispatchQueue.main.asyncAfter(deadline: .now() + min(0.35, NSEvent.doubleClickInterval), execute: w)
+        click = w; DispatchQueue.main.asyncAfter(deadline: .now() + wait - held, execute: w)
         return nil
+    }
+    func newChat() {
+        interrupt(); draft = ""; if typing { keep = false; closeType() }
+        startNew(); finish("New chat.")
     }
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
         guard let b = m.body as? [String: Any], let t = b["t"] as? String else { return }
@@ -552,6 +570,8 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         if d["close"] != nil { js("$('x').click()") }
         if let a = d["answer"] { finish(a, who: "Comet") }   // to look at an answer without asking anything
         if d["caption"] != nil { caption(d["who"] ?? "", d["caption"]!) }
+        if let h = d["hold"] { js("hold(\(h != "0"))") }   // to look at the ring without a finger
+        if d["newchat"] != nil { newChat() }
         if let p = d["snap"] { web.takeSnapshot(with: nil) { i, _ in if let r = i?.tiffRepresentation, let b = NSBitmapImageRep(data: r) { try? b.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: p)) } } }
         if d["quit"] != nil { quit() }
     }
