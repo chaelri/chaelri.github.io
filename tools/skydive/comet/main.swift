@@ -157,8 +157,8 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     }
     func closeType() {
         typing = false; byHover = false; js("typing(false)"); panel.typing = false
-        // hand the keyboard back to the app Charlie was in
-        if panel.isKeyWindow { panel.orderOut(nil); panel.orderFrontRegardless() }
+        // hand the keyboard back to the app Charlie was in without flashing the panel
+        if panel.isKeyWindow { NSApp.deactivate() }
         if !busy, hideAt == nil, state != "listen" { rest() }
     }
 

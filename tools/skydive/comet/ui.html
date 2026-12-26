@@ -2,7 +2,7 @@
 <style>
 *{box-sizing:border-box;margin:0}html,body{height:100%;overflow:hidden;background:transparent;font:400 14px/1.5 Menlo,monospace;color:#fff;-webkit-user-select:none;cursor:default}
 #c{position:absolute;left:0;bottom:0;width:160px;height:160px;transform:translate(-8px,14px);transition:transform .28s cubic-bezier(.2,1.25,.4,1)}
-body.rest #c{transform:translate(-8px,92px)}body.off #c{opacity:.55}
+body.rest #c{transform:translate(-8px,92px);transition:transform .26s cubic-bezier(.4,0,.2,1)}body.off #c{opacity:.55}
 .b{position:absolute;left:138px;bottom:26px;width:max-content;max-width:392px;padding:14px 20px;opacity:0;transform:translateY(8px) scale(.97);transform-origin:0 100%;transition:opacity .13s,transform .18s cubic-bezier(.2,1.3,.4,1),color .15s;pointer-events:none}
 .b.on{opacity:1;transform:none;pointer-events:auto}
 .top{display:none;align-items:center;gap:8px;min-height:24px}.has-who .top,.busy .top{display:flex}
