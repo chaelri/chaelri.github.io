@@ -156,10 +156,7 @@ final class Brain {
                 return c.hasSuffix("…") ? c : c + "…"
             }
             if cmd.contains("skydive") {
-                if cmd.contains(" open ") { return "Opening the browser…" }
-                if cmd.contains(" phone ") { return "Checking your iPhone…" }
-                if cmd.contains(" read") || cmd.contains(" ocr") || cmd.contains(" shot") { return "Looking at the screen…" }
-                return "Working on screen…"
+                return Self.skydiveThought(for: cmd)
             }
             if cmd.contains("screencapture") { return "Looking at your screen…" }
             if cmd.contains("build.sh") || cmd.contains("swiftc") || cmd.contains("npm run build") || cmd.contains("xcodebuild") { return "Building…" }
@@ -184,6 +181,48 @@ final class Brain {
         default:
             return "Working on it…"
         }
+    }
+
+    private static let skydiveStatuses: [(Set<String>, String)] = [
+        (["open"], "Opening the browser…"),
+        (["phone"], "Checking your iPhone…"),
+        (["read", "ocr", "shot"], "Looking at the screen…"),
+        (["find", "assert", "url"], "Checking the screen…"),
+        (["wait", "waittext", "gone", "sleep"], "Waiting for the screen…"),
+        (["click", "clicktext", "dblclick", "rightclick", "clickxy"], "Clicking on screen…"),
+        (["hover"], "Hovering on screen…"),
+        (["drag"], "Dragging on screen…"),
+        (["fill", "type"], "Typing…"),
+        (["key"], "Pressing a key…"),
+        (["menu"], "Opening a menu…"),
+        (["scroll"], "Scrolling…"),
+        (["tabs", "tab"], "Switching tabs…"),
+        (["windows", "front", "use"], "Switching apps…"),
+        (["pickfile"], "Picking a file…"),
+        (["do", "run", "recipes", "save", "forget"], "Running a screen action…"),
+    ]
+
+    private static func skydiveThought(for cmd: String) -> String {
+        let tokens = cmd.split { $0.isWhitespace || $0 == ";" || $0 == "&" || $0 == "|" }.map(String.init)
+        var subcmd: String?
+        for i in tokens.indices {
+            let clean = tokens[i].trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
+            if clean == "skydive" || clean.hasSuffix("/skydive") {
+                for j in (i + 1)..<tokens.count {
+                    let next = tokens[j].trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
+                    if !next.hasPrefix("-") {
+                        subcmd = next
+                        break
+                    }
+                }
+            }
+        }
+        if let sub = subcmd {
+            for (cmds, label) in skydiveStatuses where cmds.contains(sub) {
+                return label
+            }
+        }
+        return "Working on screen…"
     }
     private func read(_ d: Data) {
         buf.append(d)
