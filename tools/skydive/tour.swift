@@ -47,6 +47,12 @@ func selectedFile(_ w: AXUIElement, _ name: String) -> CGRect? {
     }
     look(w, 0); return out
 }
+// Never leave a shown file open for renaming, whatever opened it: the box holding its name is closed with Esc, which keeps the old name.
+func endRename(_ name: String) throws {
+    let (_, ax) = try targetApp()
+    guard let f = el(ax, "AXFocusedUIElement"), str(f, "AXRole") == "AXTextField", [name, (name as NSString).deletingPathExtension].contains(str(f, "AXValue")) else { return }
+    try tap("esc"); usleep(150000)
+}
 func folder(_ raw: String, pick: String?, enter: Bool) throws {
     let dir = (NSString(string: raw).expandingTildeInPath as NSString).standardizingPath
     var isDir: ObjCBool = false
@@ -74,8 +80,8 @@ func folder(_ raw: String, pick: String?, enter: Bool) throws {
     tour = t
     try raise(w)
     if let first, let r = poll(2, { selectedFile(w, first) }) {
-        // it is already selected, and a click on a selected name starts renaming it: only point
-        usleep(180000); glide(CGPoint(x: r.midX, y: r.midY)); usleep(250000)
+        // it is already selected, and a click on a selected name starts renaming it: only point, and at its icon, never its name
+        usleep(180000); glide(CGPoint(x: r.minX - 12, y: r.midY)); usleep(250000); try endRename(first)
         let inside = dir + "/" + first
         if enter, FileManager.default.fileExists(atPath: inside, isDirectory: &isDir), isDir.boolValue, !inside.hasSuffix(".app") {
             try folder(inside, pick: pick.map { $0.components(separatedBy: "/").dropFirst().joined(separator: "/") }.flatMap { $0.isEmpty ? nil : $0 }, enter: enter)
