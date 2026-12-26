@@ -74,7 +74,8 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     lazy var wakeSound: NSSound? = NSSound(contentsOfFile: repo + "/tools/skydive/comet/sfx/wake_hm.m4a", byReference: false)
     var isSpeaking: Bool { voice.isSpeaking || player?.isPlaying == true || ttsTask != nil }
     lazy var mic = Mic(ear)
-    let glass = GlassState(), guide = Guide()
+    let glass = GlassState(), guide = Guide(), live = Live()
+    var phoneSince: Date?, phoneAt = Date.distantPast, phoneAsks = Set<String>()   // phone.swift
     let gemini = Brain(claude: false), claude = Brain(claude: true)
     var useClaude = true, usedAt = Date()
     var brain: Brain { useClaude ? claude : gemini }
@@ -113,9 +114,9 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         // the live guesses only tell the ear when he is done; Charlie does not want to see them
         ear.onFinal = { [weak self] c, t in DispatchQueue.main.async { self?.heard(c, t) } }
         ear.onSent = { [weak self] in DispatchQueue.main.async { guard let self, self.state == "listen" else { return }; self.show("think"); self.wave("think") } }
-        ear.onNothing = { [weak self] in DispatchQueue.main.async { guard let self else { return }; if !self.draft.isEmpty { let left = self.draftUntil.timeIntervalSinceNow; if left > 1 { self.show("listen"); self.caption("", self.draft + "  (say go)"); return self.ear.open(left) }; self.draft = ""; return self.toast("I didn't hear go, so I did nothing.") }; if self.staying, !self.busy { return self.rest() }; guard self.state == "listen" || self.state == "think" else { return }; self.busy ? self.show("think") : self.rest() } }
-        ear.onAlive = { [weak self] v in DispatchQueue.main.async { note("mic level \(String(format: "%.4f", v))"); if v < 0.00001 { self?.toast("The microphone is on but silent. Check it in System Settings, Sound.", "stop", secs: 10) } } }
-        ear.onLevel = { [weak self] v in DispatchQueue.main.async { self?.js("mic(\(v))") } }
+        ear.onNothing = { [weak self] in DispatchQueue.main.async { guard let self else { return }; if !self.draft.isEmpty { let left = self.draftUntil.timeIntervalSinceNow; if left > 1 { self.show("listen"); self.caption("", self.draft + "  (say go)"); return self.ear.open(left) }; self.draft = ""; return self.toast("I didn't hear go, so I did nothing.", phone: false) }; if self.staying, !self.busy { return self.rest() }; guard self.state == "listen" || self.state == "think" else { return }; self.busy ? self.show("think") : self.rest() } }
+        ear.onAlive = { [weak self] v in DispatchQueue.main.async { note("mic level \(String(format: "%.4f", v))"); if v < 0.00001 { self?.toast("The microphone is on but silent. Check it in System Settings, Sound.", "stop", secs: 10, phone: false) } } }
+        ear.onLevel = { [weak self] v in DispatchQueue.main.async { guard let self, self.phoneSince == nil else { return }; self.js("mic(\(v))") } }
         let t = Timer(timeInterval: 0.05, repeats: true) { [weak self] _ in self?.beat() }
         RunLoop.main.add(t, forMode: .common); tick = t
         hotKey()
@@ -124,15 +125,17 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         if !paused { listen() }
         claude.warm()
         for b in [gemini, claude] { b.onWork = { [weak self, weak b] e in guard let self, let b, b.busy else { return }; self.guide.work(e) } }
+        guide.onSee = { [weak self] t, k, l in self?.live.step(t, k, l) }
+        live.publish(again: true)
     }
     func place() { if let s = NSScreen.screens.first { panel.setFrame(NSRect(origin: s.frame.origin, size: size), display: true) } }
     func js(_ s: String) { web.evaluateJavaScript(s) }
     func lit(_ s: String) -> String { String(data: try! JSONSerialization.data(withJSONObject: [s]), encoding: .utf8)! + "[0]" }
 
     // MARK: looks
-    func show(_ s: String) { state = s; js("state('\(s)',\(busy))") }
+    func show(_ s: String) { state = s; live.set("ear", phoneSince != nil ? "phone" : s == "listen" ? "mac" : ""); js("state('\(s)',\(busy))") }
     func caption(_ who: String, _ t: String) { hideAt = nil; quietSince = Date(); folded = false; bare = false; js("cap(\(lit(who)),\(lit(t)))") }
-    func thought(_ who: String, _ t: String) { hideAt = nil; quietSince = Date(); folded = false; bare = false; js("thought(\(lit(who)),\(lit(t)))") }
+    func thought(_ who: String, _ t: String) { if busy { live.step(t) }; hideAt = nil; quietSince = Date(); folded = false; bare = false; js("thought(\(lit(who)),\(lit(t)))") }
     // Staying: always up. Its name works anywhere in a sentence; right after an answer he can go on without it.
     func hold() { if staying, !paused, !busy, !typing, !isSpeaking { ear.open(12) } }
     // By voice nothing starts until he says "go": a pause only ends a piece, and the pieces are joined.
@@ -184,7 +187,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         if staying, !keep, !typing { return show("stay") }
         if keep { show("idle"); if !typing { openType(hover: false) } } else if typing { show("idle") } else { show("rest") }
     }
-    func toast(_ t: String, _ st: String = "say", secs: Double = 3.5) { show(st); caption("", t); hideAt = Date().addingTimeInterval(secs) }
+    func toast(_ t: String, _ st: String = "say", secs: Double = 3.5, phone: Bool = true) { if phone, Date().timeIntervalSince(phoneAt) < 30 { live.answer(t, brief: true) }; show(st); caption("", t); hideAt = Date().addingTimeInterval(secs) }
     func openType(hover: Bool) {
         typing = true; byHover = hover; awayAt = nil; draft = ""; ear.cancel()
         if state == "rest" || state == "listen" { show(busy ? "think" : "idle"); if !busy { caption("", "") } }
@@ -227,7 +230,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         if !images.isEmpty {
             let q = t.trimmingCharacters(in: .whitespacesAndNewlines)
             let prompt = q.isEmpty ? "Look at the attached image." : q
-            if busy { waiting.append((prompt, why, images)); if why == .asked { caption("", "Got it, that's next.") }; return show("think") }
+            if busy { waiting.append((prompt, why, images)); live.set("next", waiting.count); if why == .asked { caption("", "Got it, that's next.") }; return show("think") }
             return askAgent(prompt, why, images: images)
         }
         switch route(t) {
@@ -247,7 +250,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             if more.isEmpty { finish("\(brain.name) is on.") } else { take(more, why) }
         case .ask(let q):
             guard !q.isEmpty else { return rest() }
-            if busy { waiting.append((q, why, [])); if why == .asked { caption("", "Got it, that's next.") }; return show("think") }
+            if busy { waiting.append((q, why, [])); live.set("next", waiting.count); if why == .asked { caption("", "Got it, that's next.") }; return show("think") }
             askAgent(q, why, images: [])
         }
     }
@@ -260,7 +263,8 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             let careful = " If it is not for you, reply with only a single dash: - . If it is, do it, but before sending, posting, deleting, buying or changing any setting or account, ask first and wait for Charlie's yes.)\n"
             let judge = why == .asked ? "" : why == .named ? "(Overheard: your name came up while Charlie was talking, and this is everything around it, other voices or a video included. Work out whether Charlie is talking to you and what he wants; the request may come before your name. If your name is only mentioned, it is not for you. If he only called you, reply: Yes?" + careful
                 : "(Said right after your last answer, without your name. It may be Charlie going on with you, or talking to someone else, or a video." + careful
-            let full = judge + (missed.isEmpty ? q : "(Charlie was just talking to the other assistant in Comet. So far:\n\(missed)\n)\n\n\(q)")
+            let away = phoneAsks.remove(q) != nil ? "(From Charlie's phone: he cannot see this Mac's screen, so say in the answer what you found or did.)\n" : ""
+            let full = away + judge + (missed.isEmpty ? q : "(Charlie was just talking to the other assistant in Comet. So far:\n\(missed)\n)\n\n\(q)")
             busySince = at; lastMeta = ""; js("meta('')")
             b.onThought = { [weak self] t in
                 guard let self, self.busy else { return }
@@ -268,13 +272,13 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
                 self.thought(b.name, t)
             }
             b.onRetry = { [weak self] in note("\(b.name) gave up, sent back"); self?.show("think"); self?.thought(b.name, "Trying another way…") }
-            guide.begin()
+            guide.begin(); live.begin(images.isEmpty || !q.isEmpty ? q : "", quiet: why != .asked)
             b.ask(full, images: images) { [weak self] a, err in
                 guard let self else { return }
                 self.busySince = nil; self.lastMeta = ""; self.js("meta('')"); self.guide.finish()
-                if why != .asked, err == nil, ["-", "–", "—", ""].contains(self.plain(a ?? "").trimmingCharacters(in: CharacterSet(charactersIn: " ."))) { note("not for Comet"); return self.waiting.isEmpty ? self.rest() : self.next() }
+                if why != .asked, err == nil, ["-", "–", "—", ""].contains(self.plain(a ?? "").trimmingCharacters(in: CharacterSet(charactersIn: " ."))) { note("not for Comet"); self.live.drop(); self.live.publish(); return self.waiting.isEmpty ? self.rest() : self.next() }
                 note("\(b.name) \(err == nil ? "answered" : "failed: \(err!)") in \(String(format: "%.1f", Date().timeIntervalSince(at)))s")
-                if let err { self.show("stop"); self.caption(b.name, err.count > 160 ? "\(b.name) had a problem. Try again." : err); self.hideAt = Date().addingTimeInterval(6) }
+                if let err { self.live.answer(err.count > 160 ? "\(b.name) had a problem. Try again." : err, bad: true); self.show("stop"); self.caption(b.name, err.count > 160 ? "\(b.name) had a problem. Try again." : err); self.hideAt = Date().addingTimeInterval(6) }
                 else { self.finish((a ?? "Done.").trimmingCharacters(in: .whitespacesAndNewlines), who: b.name) }
                 self.recent = (self.recent + [(b.claude, q, a ?? "(did not finish)")]).suffix(12)
                 logChat(images.isEmpty ? q : "[image] " + q, a ?? err ?? "(did not finish)", b.name)
@@ -296,12 +300,13 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/launchctl"); p.arguments = ["kickstart", "-k", "gui/\(getuid())/com.charlie.comet"]; try? p.run()
         }
     }
-    func next() { guard !busy, !waiting.isEmpty else { return }; let w = waiting.removeFirst(); take(w.q, w.why, images: w.images) }
+    func next() { guard !busy, !waiting.isEmpty else { return }; let w = waiting.removeFirst(); live.chain = true; live.set("next", waiting.count); take(w.q, w.why, images: w.images) }
     func plain(_ s: String) -> String { s.replacingOccurrences(of: #"[`#]+|\*\*"#, with: "", options: .regularExpression).trimmingCharacters(in: .whitespacesAndNewlines) }
     // Long enough to read once. What does not fit the box is scrolled, and pointing at it stops the clock.
     func readTime(_ t: String) -> Double { min(20, max(3, 1.5 + Double(t.split(whereSeparator: { $0.isWhitespace }).count) * 0.27)) }
     func dismiss() { stopSpeaking(); if !staying { ear.cancel() }; expectUntil = .distantPast; rest() }
     func finish(_ t: String, who: String = "") {
+        live.answer(t)
         show("say"); caption(who, t)
         hideAt = Date().addingTimeInterval(readTime(t))
         let words = plain(t)
@@ -315,7 +320,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     func asked(_ t: String) { if staying { hold() } else if t.hasSuffix("?"), !paused, !typing { ear.open(10); hideAt = max(hideAt ?? .distantPast, Date().addingTimeInterval(11)) } }
     private func interrupt() {
         busySince = nil; lastMeta = ""; restarting = false; js("meta('')")
-        guide.stop(); stopSpeaking(); waiting = []; gemini.stop(); claude.stop(); ear.cancel()
+        guide.stop(); stopSpeaking(); waiting = []; live.set("next", 0); live.idle(); gemini.stop(); claude.stop(); ear.cancel()
         if let d = FileManager.default.contents(atPath: bling + "/skydive.json"), let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let p = j["pid"] as? Int, p > 1, isSkydive(pid_t(p)) { kill(pid_t(p), SIGUSR1) }
     }
     func stop() {
@@ -396,7 +401,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         }
         // the ring around the x runs down with the time left; pointing at the answer holds it, and there is always a moment after
         if let h = hideAt, over { let span = hideSpan; hideAt = max(h.addingTimeInterval(now.timeIntervalSince(lastBeat)), now.addingTimeInterval(2)); hideSpan = max(span, 2) }
-        lastBeat = now
+        lastBeat = now; phoneBeat()
         let left = hideAt.map { max(0, min(1, ($0.timeIntervalSince(now) * 100 / hideSpan).rounded() / 100)) } ?? -1
         if left != lastLeft { lastLeft = left; js("left(\(left))") }
         if let h = hideAt, now > h, !over { rest() }
@@ -512,6 +517,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         return m
     }
     func remote(_ d: [String: String]) {
+        if d["phone"] != nil || d["phoneAsk"] != nil { return fromPhone(d) }
         if let t = d["ask"] { take(t) }
         if let r = d["restart"] { restart(r == "1" ? nil : r) }
         if d["type"] != nil { openType(hover: false) }

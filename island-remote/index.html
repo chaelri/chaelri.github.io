@@ -160,7 +160,7 @@ html{-webkit-text-size-adjust:100%}
 .schedRow span{font-size:14px;font-weight:600;color:#fff;min-width:0}
 .schedRow.now b,.schedRow.next b{color:#fff}
 .schedDay{font-size:12px;font-weight:700;color:var(--t2);padding-top:8px}
-.stats{display:flex;flex-direction:column;gap:8px}
+.stats{display:flex;flex-direction:column;gap:8px;position:relative;z-index:1}
 .heroPeek{width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.08);display:grid;place-items:center;color:#fff;flex:none}
 .mcard{background:#17181c;border-radius:21px;padding:16px;display:flex;flex-direction:column;gap:8px}
 .mh{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700}.mh span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -509,6 +509,55 @@ html.portRot .peekFull .peekPane{position:absolute;left:50%;top:50%;width:100cqh
 .fresh p{font-size:16px;color:var(--t2);max-width:320px;opacity:0;animation:frUp .5s 2.5s ease-out forwards}
 .fresh small{position:absolute;bottom:calc(var(--sb) + 24px);font-size:13px;color:var(--t2);opacity:0;animation:frUp .5s 3s ease-out forwards}
 @keyframes frUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+/* Comet: sits on top of whatever is under it. Tap = talk, tap again = send, hold = type. Its thoughts float above, the answer lands below. */
+.cm{display:flex;flex-direction:column;position:relative;margin-bottom:-16px;overflow-x:clip}
+.cmBlob{background:#1f2026;border-radius:26px;padding:16px;position:relative}
+.cmSeat{position:relative;height:72px;transition:height .32s cubic-bezier(.2,1.1,.4,1);clip-path:inset(-40px 0 0);pointer-events:none}
+.cm.up .cmSeat{height:104px}
+.cmSeat canvas{position:absolute;left:0;bottom:0;width:100%;height:144px}
+#cmHill{position:absolute;left:50%;bottom:0;width:128px;height:100%;margin-left:-64px;pointer-events:auto;border-radius:34px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#cmHill:focus-visible{outline:2px solid #fff;outline-offset:-2px}
+#cmX{position:absolute;right:0;top:50%;margin-top:-22px;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.12);display:grid;place-items:center;pointer-events:auto}
+#cmX svg{width:16px;height:16px}
+.cmAsk{display:flex;align-items:flex-end;gap:8px;padding:8px 8px 8px 20px;margin-bottom:16px}
+.cmAsk textarea{flex:1;min-width:0;height:44px;max-height:120px;padding:11px 0;border:0;outline:0;background:none;color:#fff;font:400 16px/22px ui-rounded,-apple-system,system-ui,sans-serif;resize:none}
+.cmAsk textarea::placeholder{color:var(--t2)}
+.cmAsk button{width:44px;height:44px;border-radius:50%;background:#fff;color:#111;display:grid;place-items:center;flex:none;transition:opacity .15s}
+.cmAsk button:disabled{opacity:.3}
+.cmAsk svg{width:20px;height:20px}
+.cmPeek{margin-bottom:24px;display:flex;flex-direction:column;gap:12px;width:100%;text-align:left}
+.cmPeek::before,.cmPeek::after{content:"";position:absolute;left:50%;border-radius:50%;background:#1f2026}
+.cmPeek::before{width:16px;height:16px;bottom:-12px;margin-left:16px}.cmPeek::after{width:8px;height:8px;bottom:-24px;margin-left:12px}
+.cmPeek .hd{display:flex;align-items:center;gap:8px;min-height:32px}
+.cmPeek .hd b{flex:1;min-width:0;font-size:15px;font-weight:700;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.cmPeek .hd span{font-size:12px;color:var(--t2);font-variant-numeric:tabular-nums;flex:none}
+#cmStop{position:relative;height:32px;padding:0 16px;border-radius:999px;background:rgba(255,107,92,.18);color:#FFA8A1;font-size:12px;font-weight:700;flex:none}
+#cmStop::after{content:"";position:absolute;inset:-6px}
+.cmScene{display:block;width:100%;height:112px;border-radius:13px;background:#0d0e12;overflow:hidden}
+.cmScene svg{display:block;width:100%;height:100%}
+.cmSteps{display:flex;flex-direction:column;gap:8px;font-size:15px;line-height:1.35}
+.cmSteps div{display:flex;gap:8px;color:var(--t2);min-width:0}
+.cmSteps div>span{min-width:0;overflow-wrap:anywhere}
+.cmSteps i{flex:none;width:16px;height:20px;display:grid;place-items:center}
+.cmSteps i svg{width:14px;height:14px;color:var(--g)}
+.cmSteps .cur{color:#fff}
+.cmSteps .cur i::before{content:"";width:8px;height:8px;border-radius:50%;background:#FBBC04;animation:pulse 1.2s ease-in-out infinite}
+.cmDone{align-self:center;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 20px;width:auto;border-radius:999px;font-size:13px;font-weight:700;color:rgba(255,255,255,.8);background:#1f2026;margin-bottom:0}
+.cmDone svg{width:14px;height:14px}.cmDone .ck{color:var(--g)}
+.cmDone.open .chv{transform:rotate(180deg)}
+.cmOut{margin-bottom:16px;padding:16px 48px 20px 20px;font-size:15px;line-height:1.45;color:rgba(255,255,255,.88);overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
+.cmOut b{color:#fff}.cmOut code{font:14px Menlo,ui-monospace,monospace;color:#FDD663}
+.cmOut p+p,.cmOut p+.li,.cmOut .li+p,.cmOut .h{margin-top:8px}.cmOut .li{position:relative;padding-left:20px;margin-top:6px}.cmOut .li>i{position:absolute;left:0;font-style:normal;color:var(--t2)}
+.cmOut.bad{color:#FFD2CC}
+#cmShut{position:absolute;right:4px;top:4px;width:44px;height:44px;display:grid;place-items:center;color:var(--t2)}
+#cmShut svg{width:16px;height:16px}
+.cmS{fill:none;stroke:rgba(255,255,255,.3);stroke-width:4;stroke-linecap:round}
+.cmPtr{animation:cmPtr 2.6s cubic-bezier(.5,0,.2,1) infinite}@keyframes cmPtr{0%{transform:translate(236px,84px)}45%,60%{transform:translate(150px,58px)}52%{transform:translate(150px,58px) scale(.8)}100%{transform:translate(236px,84px)}}
+.cmTap{transform-box:fill-box;transform-origin:center;animation:cmTap 2.6s ease-out infinite}@keyframes cmTap{0%,50%{transform:scale(.2);opacity:0}54%{opacity:.9}80%,100%{transform:scale(1.4);opacity:0}}
+.cmFlow{animation:cmFlow 3.2s ease-in-out infinite}@keyframes cmFlow{0%,20%{transform:none}80%,100%{transform:translateY(-26px)}}
+.cmLn{stroke-dasharray:200;animation:cmLn 2.4s ease-out infinite}@keyframes cmLn{0%{stroke-dashoffset:200}70%,100%{stroke-dashoffset:0}}
+.cmScan{animation:cmScan 2s ease-in-out infinite alternate}@keyframes cmScan{from{transform:translateY(0)}to{transform:translateY(62px)}}
+.cmBob{animation:cmBob 1.1s ease-in-out infinite alternate}@keyframes cmBob{from{transform:translateY(5px)}to{transform:translateY(-5px)}}
 /* Force portrait view even when a mobile browser rotates to landscape */
 html.portRot body{position:fixed;left:0;top:0;width:var(--pw);height:var(--ph);transform-origin:0 0;transform:var(--prot);overflow:hidden}
 html.portRot .screen{top:0!important;height:100%!important}
@@ -585,6 +634,12 @@ html.portRotR{--st:env(safe-area-inset-right);--sb:env(safe-area-inset-left);--s
     <p class="offNote hide" id="offNote"></p>
     <div class="teamsNote hide" id="teamsNote"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#5059C9" d="M19.5 8.5h-3a.5.5 0 0 0-.5.5v6.2c0 1.4 1 2.6 2.4 2.8 1.6.2 3.1-1 3.1-2.6V10.5a2 2 0 0 0-2-2Z"/><circle cx="19" cy="5.5" r="2" fill="#5059C9"/><path fill="#7B83EB" d="M15.5 6.5h-5A1.5 1.5 0 0 0 9 8v7.5a3.5 3.5 0 0 0 7 0V7a.5.5 0 0 0-.5-.5Z"/><circle cx="13.5" cy="4" r="2.2" fill="#7B83EB"/><rect x="2.5" y="6.5" width="10.5" height="10.5" rx="2" fill="#4B53BC"/><path fill="#fff" d="M9.8 9.6H8.3v4.8H7V9.6H5.5V8.4h4.3v1.2Z"/></svg><div class="t"><b id="teamsTitle"></b><span id="teamsSub"></span></div><button class="msRef" id="teamsRef" aria-label="Refresh Teams"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.5-5.8"/><path d="M20 4v5h-5"/></svg></button></div>
     <div class="teamsList hide" id="teamsList"></div>
+    <section class="cm" id="cm" aria-label="Comet">
+      <div id="cmTop"></div>
+      <div class="cmSeat"><canvas id="cmC" aria-hidden="true"></canvas><button id="cmHill" aria-label="Talk to Comet. Hold to type."></button><button id="cmX" class="hide" aria-label="Cancel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <form class="cmBlob cmAsk hide" id="cmAsk"><textarea id="cmT" rows="1" placeholder="Ask Comet" aria-label="Ask Comet" enterkeyhint="send"></textarea><button id="cmGo" aria-label="Send" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></form>
+      <div id="cmBottom" aria-live="polite"></div>
+    </section>
     <div class="stats" id="stats"></div>
     <h2 class="lh">Chats</h2>
     <div class="list" id="list"></div>
@@ -970,6 +1025,7 @@ function render() {
     if ((st.chats || []).some(c => c.id === id)) { notifChat = null; jump = null; if (composing) compose(false); if (view !== "chat" || chatId !== id) openChat(id); }
     else if (Date.now() - notifChat.at > 30000) notifChat = null;
   }
+  comet.draw(stale);
   if (view === "peek") {
     show("vPeek");
     if (stale) $("peekStatus").textContent = st.sleep ? "Mac is asleep" : "Can't reach your Mac";
@@ -1896,6 +1952,208 @@ $("notify").onclick = async () => {
     $("notifyInfo").textContent = "On. You should get a test notification now";
   } catch (e) { $("notifyInfo").textContent = "Couldn't turn on: " + e.message; }
 };
+
+// Comet on the phone. Everything happens on the Mac's own Comet: this sends taps, voice and typing, and shows its steps and answer.
+const comet = (() => {
+  const cm = $("cm"), hillB = $("cmHill"), T = $("cmT"), form = $("cmAsk"), g = $("cmC").getContext("2d");
+  const TAU = Math.PI * 2, AGY = ["#4285F4", "#EA4335", "#FBBC04", "#34A853"], GREY = [112, 120, 146];
+  const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), lerp = (a, b, t) => a + (b - a) * t, mix = (a, b, t) => a.map((v, i) => lerp(v, b[i], t)), css = (c, a = 1) => `rgba(${c.map(Math.round).join()},${a})`;
+  const CK = '<svg class="ck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  // phase: idle, starting (mic opening), listen, sent (on its way to the Mac)
+  let phase = "idle", cid = "", sentAt = 0, rec = null, stream = null, chunks = [], audio = null, buf = null, an = null, t0 = 0, note = "", shut = localStorage.cometShut || "", openSteps = "", stale = false, held = false, typing = false;
+  const s = {listen: 0, think: 0, work: 0, say: 0, stop: 0, press: 0, up: 0, level: 0, mic: 0, hop: 0}, live = () => box.comet || {};
+  const pop = (el, from) => el.animate([{transform: from, opacity: 0}, {transform: "none", opacity: 1}], {duration: 380, easing: "cubic-bezier(.2,1.2,.4,1)"});
+  const tell = async (what, more = {}) => { const r = await send("comet", {do: what, cid, ...more}); return !!r?.ok; };
+
+  /* Talking: tap, talk, tap. */
+  function free() { stream?.getTracks().forEach(t => t.stop()); audio?.close().catch(() => {}); stream = audio = an = null; s.mic = 0; }
+  async function listen() {
+    cid = Math.random().toString(36).slice(2); const me = cid; phase = "starting"; note = ""; chunks = []; draw();
+    tell("listen");
+    let got;
+    try { got = await navigator.mediaDevices.getUserMedia({audio: true}); }
+    catch { if (cid === me) { phase = "idle"; note = "Allow the microphone for Island in your iPhone Settings, then tap me again."; tell("cancel"); draw(); } return; }
+    if (cid !== me || phase !== "starting") return got.getTracks().forEach(t => t.stop());
+    stream = got; rec = new MediaRecorder(stream, {audioBitsPerSecond: 48000});
+    rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+    rec.start(1000); t0 = Date.now(); phase = "listen";
+    audio = new (window.AudioContext || window.webkitAudioContext)(); an = audio.createAnalyser(); an.fftSize = 256; buf = new Uint8Array(256);
+    audio.createMediaStreamSource(stream).connect(an); draw();
+  }
+  function cancel() { if (phase !== "listen" && phase !== "starting") return; const r = rec; rec = null; phase = "idle"; if (r && r.state !== "inactive") { r.onstop = null; r.stop(); } free(); tell("cancel"); draw(); }
+  function process() {
+    if (phase === "starting" || Date.now() - t0 < 400) return cancel();
+    const r = rec, me = cid; rec = null; phase = "sent"; sentAt = Date.now(); draw();
+    r.onstop = async () => {
+      free();
+      const blob = new Blob(chunks, {type: chunks[0]?.type || "audio/mp4"});
+      if (blob.size < 500) { phase = "idle"; note = "I didn't hear anything. Tap me and try again."; tell("cancel"); return draw(); }
+      const data = await new Promise(ok => { const f = new FileReader(); f.onload = () => ok(f.result.split(",")[1]); f.readAsDataURL(blob); });
+      if (!await tell("voice", {audio: data, ext: blob.type.includes("webm") ? "webm" : "m4a"}) && cid === me) lost();
+    };
+    r.stop();
+  }
+  function lost() { phase = "idle"; note = "That didn't reach your Mac. Check the connection and try again."; draw(); }
+  async function ask(text) { cid = Math.random().toString(36).slice(2); const me = cid; phase = "sent"; sentAt = Date.now(); note = ""; draw(); if (!await tell("ask", {text}) && cid === me) lost(); }
+  function tap() {
+    if (stale) return;
+    if (typing) { const v = T.value.trim(); type(false); if (v) return ask(v); }
+    if (phase === "listen" || phase === "starting") process(); else if (phase === "idle") listen();
+  }
+
+  /* Typing: hold. iPhone opens the keyboard only from the finger leaving the screen, so the focus waits for that. */
+  function type(on) {
+    if (typing === on) return; typing = on;
+    form.classList.toggle("hide", !on);
+    if (on) { s.hop = 1; form.animate([{transform: "translateY(-32px) scale(.3,.6)", opacity: 0, borderRadius: "60px"}, {transform: "none", opacity: 1, borderRadius: "26px"}], {duration: 460, easing: "cubic-bezier(.2,1.25,.4,1)"}); }
+    else { T.value = ""; grow(); T.blur(); }
+    draw();
+  }
+  const grow = () => { T.style.height = "44px"; T.style.height = Math.min(120, T.scrollHeight) + "px"; $("cmGo").disabled = !T.value.trim(); };
+  T.oninput = grow;
+  T.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); go(); } else if (e.key === "Escape") type(false); };
+  T.onfocus = () => setTimeout(() => cm.scrollIntoView({block: "nearest", behavior: "smooth"}), 380);
+  T.onblur = () => setTimeout(() => { if (typing && !T.value.trim() && document.activeElement !== T && !held) type(false); }, 200);
+  const go = () => { const v = T.value.trim(); if (v) { type(false); ask(v); } };
+  form.onsubmit = e => { e.preventDefault(); go(); };
+  $("cmGo").onpointerdown = e => e.preventDefault();   // keep the keyboard until it is sent
+
+  let hold = 0, x = 0, y = 0, down = false;
+  const release = e => { if (!held) return; e.preventDefault(); held = false; if (typing) T.focus(); };
+  hillB.addEventListener("pointerdown", e => {
+    if (stale || e.button) return;
+    down = true; held = false; x = e.clientX; y = e.clientY; clearTimeout(hold);
+    if (phase === "idle" && !typing) hold = setTimeout(() => { held = true; down = false; navigator.vibrate?.(12); type(true); }, 420);
+  });
+  hillB.addEventListener("pointermove", e => { if (down && Math.hypot(e.clientX - x, e.clientY - y) > 12) { down = false; clearTimeout(hold); } });
+  hillB.addEventListener("pointerup", e => { clearTimeout(hold); if (down) { down = false; tap(); } else if (e.pointerType === "mouse") release(e); });
+  hillB.addEventListener("pointercancel", () => { down = false; clearTimeout(hold); });
+  hillB.addEventListener("touchend", e => { if (held) release(e); }, {passive: false});
+  hillB.addEventListener("mousedown", e => e.preventDefault());
+  hillB.addEventListener("contextmenu", e => e.preventDefault());
+  hillB.addEventListener("click", e => { if (e.detail === 0) tap(); });   // VoiceOver and keyboards
+  $("cmX").onclick = cancel;
+  document.addEventListener("visibilitychange", () => { if (document.hidden) cancel(); });
+
+  /* The peek: not the real screen, a small drawing of what Comet is doing there. */
+  function kind(st) {
+    if (st.k) return st.k;
+    const t = st.t || "";
+    if (/typing|pressing/i.test(t)) return "type";
+    if (/click|hover|drag|scroll|menu|switching|screen action/i.test(t)) return "hand";
+    if (/screen|iphone|image|looking at/i.test(t)) return "look";
+    if (/browser|web|page|site|gmail|drive|\.(com|io|net|org|ph)\b|searching "/i.test(t)) return "page";
+    if (/file|folder|finder|reading|updating|looking for|\.\w{2,4}…?$/i.test(t)) return "file";
+    return "think";
+  }
+  function scene(k, label) {
+    const name = esc((label || "").length > 34 ? label.slice(0, 33) + "…" : label || "");
+    const win = body => `<rect x="24" y="12" width="272" height="120" rx="13" fill="#24262e"/><circle cx="40" cy="26" r="3.5" fill="#EA4335"/><circle cx="51" cy="26" r="3.5" fill="#FBBC04"/><circle cx="62" cy="26" r="3.5" fill="#34A853"/>${body}`;
+    const title = name ? `<text x="172" y="30" fill="#fff" fill-opacity=".85" font-size="12" font-weight="600" text-anchor="middle">${name}</text>` : "";
+    const ptr = '<g class="cmPtr"><path d="M0 0l0 17 4.6-4 3 6.6 3.2-1.4-3-6.6 6-.4z" fill="#fff" stroke="#0d0e12" stroke-width="1.4" stroke-linejoin="round"/></g>';
+    const art = {
+      page: () => win(`<rect x="80" y="17" width="184" height="18" rx="9" fill="#0d0e12"/>${title}<clipPath id="cmClip"><rect x="24" y="42" width="272" height="70"/></clipPath><g clip-path="url(#cmClip)"><g class="cmFlow"><rect x="40" y="48" width="104" height="54" rx="8" fill="#4285F4" fill-opacity=".55"/><path class="cmS" d="M160 54h112M160 68h92M160 82h104M160 96h64M40 116h232M40 130h188"/></g></g>${ptr}`),
+      folder: () => win(`${title}${[0, 1, 2, 3].map(i => `<g transform="translate(${46 + i * 62} 54)"${i === 2 ? "" : ' opacity=".55"'}><path d="M0 5a5 5 0 0 1 5-5h9l5 5h18a5 5 0 0 1 5 5v18a5 5 0 0 1-5 5H5a5 5 0 0 1-5-5z" fill="#4285F4"/><path class="cmS" d="M8 44h26"/></g>`).join("")}${ptr}`),
+      file: () => win(`${title}<path class="cmS" d="M44 52h150"/><path class="cmS cmLn" d="M44 66h210"/><path class="cmS cmLn" style="animation-delay:.25s" d="M44 80h176"/><path class="cmS cmLn" style="animation-delay:.5s" d="M44 94h196"/>`),
+      type: () => win(`<rect x="44" y="54" width="232" height="36" rx="10" fill="#0d0e12"/><path class="cmLn" d="M60 72h120" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="5" stroke-linecap="round" stroke-dasharray="2 11"/><rect x="194" y="62" width="2" height="20" fill="#4285F4" ><animate attributeName="opacity" values="1;0;1" dur="1s" repeatCount="indefinite"/></rect>`),
+      hand: () => win(`<path class="cmS" d="M44 54h76M44 68h52M44 82h64"/><rect x="128" y="48" width="56" height="26" rx="8" fill="#4285F4"/><rect x="200" y="48" width="72" height="42" rx="8" fill="#fff" fill-opacity=".1"/><circle class="cmTap" cx="151" cy="60" r="20" fill="none" stroke="#fff" stroke-width="2.5"/>${ptr}`),
+      look: () => win(`${title}<rect x="44" y="46" width="232" height="58" rx="8" fill="#fff" fill-opacity=".1"/><path class="cmS" d="M60 62h80M60 76h120M60 90h64"/><g class="cmScan"><rect x="36" y="42" width="248" height="3" rx="1.5" fill="#34A853"/></g>`),
+      think: () => AGY.map((c, i) => `<circle class="cmBob" style="animation-delay:${i * .18}s" cx="${121 + i * 26}" cy="56" r="8" fill="${c}"/>`).join("")
+    };
+    return `<span class="cmScene"><svg viewBox="0 0 320 112" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${(art[k] || art.think)()}</svg></span>`;
+  }
+  const inline = t => esc(t).split(/(`[^`]+`)/).map(p => /^`[^`]+`$/.test(p) ? `<code>${p.slice(1, -1)}</code>` : p).join("").replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+  function answer(t) {
+    const L = t.split("\n").map(l => l.trim()).filter(Boolean); let m;
+    if (L.length && !/\*\*/.test(t) && !/^([-*•#]|\d+[.)])\s/.test(L[0])) { if (m = L[0].match(/^(.{3,90}?[.!?:])(\s+\S.*)$/)) L[0] = `**${m[1]}**${m[2]}`; else if (L.length > 1 && L[0].length <= 90) L[0] = `**${L[0]}**`; }
+    return L.map(l => (m = l.match(/^#+\s+(.*)/)) ? `<p class="h"><b>${inline(m[1].replace(/\*\*/g, ""))}</b></p>` : (m = l.match(/^[-*•]\s+(.*)/)) ? `<div class="li"><i>•</i>${inline(m[1])}</div>` : (m = l.match(/^(\d+)[.)]\s+(.*)/)) ? `<div class="li"><i>${m[1]}.</i>${inline(m[2])}</div>` : `<p>${inline(l)}</p>`).join("");
+  }
+  const secs = ms => { const n = Math.max(0, Math.round(ms / 1000)); return n < 60 ? n + "s" : Math.floor(n / 60) + "m " + n % 60 + "s"; };
+  const set = (el, html, from) => { if (el._h === html) return; const was = !!el._h; el._h = html; el.innerHTML = html; if (html && !was && el.firstElementChild) pop(el.firstElementChild, from); };
+  const steps = (list, cur) => `<div class="cmSteps">${list.map((t, i) => cur && i === list.length - 1 ? `<div class="cur"><i></i><span>${esc(t)}</span></div>` : `<div><i>${CK}</i><span>${esc(t)}</span></div>`).join("")}</div>`;
+
+  let lastId = "", sceneKey = "";
+  function draw(off = stale) {
+    stale = off;
+    const c = live(), busy = !!c.busy && !stale;
+    if (phase === "sent" && c.seen === cid && (busy || c.answer)) { if (busy || c.t1 > sentAt - 3000) phase = "idle"; }
+    if (phase === "sent" && Date.now() - sentAt > 45000) { phase = "idle"; note = "Comet on your Mac isn't answering. Try again in a moment."; }
+    const waiting = phase === "sent" && !busy, list = c.steps || [], all = list.map(x => x.t);
+    cm.classList.toggle("hide", stale && !c.answer);
+    cm.classList.toggle("up", phase !== "idle" || busy || c.ear === "mac" || typing);
+    $("cmX").classList.toggle("hide", phase !== "listen" && phase !== "starting");
+    hillB.setAttribute("aria-label", phase === "listen" ? "Stop and send to Comet" : "Talk to Comet. Hold to type.");
+    // above: what it is doing now, and what it did so far
+    const top = $("cmTop");
+    if (busy) {
+      const cur = c.now ? [...all, c.now] : all.length ? all : ["Thinking…"], few = cur.slice(-4), last = c.now ? {t: c.now} : list[list.length - 1] || {t: ""}, near = [...list].reverse().find(x => x.l) || {};
+      const k = c.now && list.length ? kind(list[list.length - 1]) : kind(last), lab = last.l || (k === (near.k || "") || k === "page" && near.k === "page" ? near.l : "");
+      const more = cur.length - few.length;
+      const key = c.id + k + lab, html = steps(few, true) + (c.next ? `<div class="cmSteps"><div><i></i><span>${c.next} more waiting</span></div></div>` : "");
+      if (!top.querySelector("#cmList") || lastId !== c.id) {
+        set(top, `<div class="cmBlob cmPeek" data-id="${esc(c.id || "")}"><div class="hd"><b></b><span id="cmTime"></span><button id="cmStop">Stop</button></div><div id="cmScene"></div><div id="cmList"></div></div>`, "translateY(24px) scale(.6)");
+        top.querySelector("b").textContent = c.q || "Working on it"; sceneKey = ""; lastId = c.id;
+        $("cmStop").onclick = () => { tell("stop"); $("cmStop").textContent = "Stopping"; };
+      }
+      if (sceneKey !== key) { sceneKey = key; $("cmScene").innerHTML = scene(k, lab); $("cmScene").animate([{opacity: .2}, {opacity: 1}], {duration: 260}); }
+      if ($("cmList")._h !== html) { $("cmList")._h = html; $("cmList").innerHTML = html; }
+      $("cmTime").textContent = (more ? `${cur.length} steps · ` : "") + secs(Date.now() - c.t0);
+    } else {
+      const showDone = c.answer && !c.brief && all.length && c.id !== shut && Date.now() - c.t1 < 600000 && phase === "idle";
+      const open = openSteps === c.id;
+      set(top, showDone ? `<div style="display:flex;flex-direction:column;gap:8px">${open ? `<div class="cmBlob">${steps(all, false)}</div>` : ""}<button class="cmDone${open ? " open" : ""}" id="cmMore" aria-expanded="${open}">${CK}<span>${all.length} step${all.length > 1 ? "s" : ""} · ${secs(c.t1 - c.t0)}</span><svg class="chv" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></button></div>` : "", "translateY(16px) scale(.8)");
+      if ($("cmMore")) $("cmMore").onclick = () => { openSteps = open ? "" : c.id; draw(); };
+    }
+    // below: what came out
+    const fresh = c.answer && !busy && c.id !== shut && Date.now() - c.t1 < (c.brief ? 6000 : 600000), keep = c.prior && c.id + "p" !== shut && (busy || fresh) ? c.prior : "", text = note || (phase === "idle" ? [keep, fresh ? c.answer : ""].filter(Boolean).join("\n\n") : "");
+    set($("cmBottom"), text ? `<div class="cmBlob cmOut${note || c.bad ? " bad" : ""}">${answer(text)}<button id="cmShut" aria-label="Close answer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>` : "", "translateY(-24px) scale(.6)");
+    if ($("cmShut")) $("cmShut").onclick = () => { if (note) note = ""; else { shut = localStorage.cometShut = c.id + (busy ? "p" : ""); if (!busy) tell("dismiss"); } draw(); };
+    mood = phase === "listen" || phase === "starting" || c.ear === "mac" && !busy ? "listen" : waiting ? "think" : busy ? (all.length && !c.now ? "work" : "think") : c.answer && c.bad && fresh ? "stop" : fresh && Date.now() - c.t1 < 1800 ? "say" : "rest";
+  }
+  setInterval(() => { if (!document.hidden && view === "list" && box.state) { if (phase === "listen" && Date.now() - t0 > 120000) process(); draw(); } }, 1000);
+
+  /* Same character as on the Mac (tools/skydive/comet/ui.html) */
+  let mood = "rest", last = 0, amp = 0, W = 0;
+  function hill(t) {
+    const T = s.think, K = s.work, P = s.press, br = Math.sin(t * 2) * .02, lv = s.level, hop = Math.abs(Math.sin(t * 5)) * K + s.hop * 2.4;
+    if (T > .05 && !$("cmList")) for (let i = 0; i < 3; i++) { const u = (t * .42 + i / 3) % 1, up = 1 - Math.pow(1 - u, 2), R = (2.5 + 6 * u) * T * (u > .9 ? (1 - u) * 10 : 1); g.beginPath(); g.arc(14 + up * 46 + Math.sin(t * 2 + i * 2) * 2, -46 - up * 16, Math.max(0, R), 0, TAU); g.fillStyle = css(rgb(AGY[(Math.floor(t * .42 + i / 3) + i) % 4]), Math.min(1, u * 6)); g.fill(); }
+    g.translate(0, 46 - hop * 5); g.rotate(Math.sin(t * 1.1) * .03 + T * (-.1 + Math.sin(t * 1.5) * .045) + K * Math.sin(t * 5) * .03);
+    g.scale(1 + br + lv * .07 + s.stop * .12 - T * .02 + K * (.03 - hop * .05) + P * .16, 1 - br + lv * .12 - s.stop * .2 + T * .03 - K * (.04 - hop * .07) - P * .24);
+    const h = i => -6 + Math.sin(t * (3 + lv * 2 + K * 4) + i * 1.9) * (3 + lv * 7 + K * 2) * (1 - s.stop * .7);
+    g.beginPath(); g.moveTo(-50, h(0)); g.bezierCurveTo(-52, -34, -34, -98, 0, -98); g.bezierCurveTo(34, -98, 52, -34, 50, h(4)); for (let i = 3; i >= 0; i--) { const x = -50 + i * 25; g.quadraticCurveTo(x + 12.5, h(i) + 17, x, h(i)); } g.closePath();
+    const G = (x, y, r, c, a = 1) => { const k = mix(rgb(c), GREY, s.stop * .8), q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, css(k, a)); q.addColorStop(.45, css(k, a * .85)); q.addColorStop(1, css(k, 0)); g.fillStyle = q; g.fillRect(-70, -110, 140, 140); };
+    g.save(); g.clip(); g.fillStyle = css(mix(rgb(AGY[0]), GREY, s.stop * .8)); g.fillRect(-70, -110, 140, 140);
+    const o = Math.sin(t * .9) * 8, M = Math.max(T * .8, P * .9), turn = (x, y, k) => { const a = t * (1.7 + P * 4) + k * TAU / 4; return [lerp(x, Math.cos(a) * 38, M), lerp(y, -52 + Math.sin(a) * 42, M)]; };
+    G(...turn(-44, -30 + o, 2), 62, AGY[3]); G(...turn(10 + o, -104, 3), 56, AGY[1]); G(...turn(-30, -82 - o * .5, 2.9), 42, AGY[2]); G(...turn(48, -52, 0), 50, "#5B6CF0"); G(0, 0, 60, AGY[0]);
+    g.fillStyle = "rgba(255,255,255,.26)"; g.beginPath(); g.ellipse(-17, -80, 13, 6, -.7, 0, TAU); g.fill(); g.restore();
+    const side = Math.tanh(Math.sin(t * .95) * 5), blink = t % 4.2 < .12 ? .1 : 1, lx = lerp(lerp(Math.sin(t * .4) * 3, 4 + side * 4, T), 0, s.stop), ly = lerp(lerp(typing ? 5 : 0, -7.5, T), 2, s.stop), eh = lerp(lerp(9, 11, s.listen), 1.8, s.stop) * blink;
+    for (const e of [-1, 1]) { const H = eh * (1 - T * (e * side < 0 ? .42 : .05)), X = e * 15 + lx; g.fillStyle = "#0E1530"; g.beginPath(); g.ellipse(X, -50 + ly, 6.2, H, 0, 0, TAU); g.fill(); if (H > 4) { g.fillStyle = "#fff"; g.beginPath(); g.arc(X - 1.8 + T * 2.6, -50 + ly - H * .45, 2.2, 0, TAU); g.fill(); } }
+    const mo = s.say * lv * 9; if (mo > .6) { g.fillStyle = "#0E1530"; g.beginPath(); g.ellipse(lx * .7, -31 + ly, 5.5, mo * .7 + 1, 0, 0, TAU); g.fill(); }
+  }
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const calm = mood === "rest" && !down && !typing && s.up < .02 && s.hop < .02 && s.press < .02;
+    if (document.hidden || view !== "list" || now - last < (calm ? 60 : 14)) return;
+    const t = now / 1000, dt = Math.min(.1, (now - last) / 1000), e = 1 - Math.exp(-dt * 11); last = now;
+    const c = $("cmC"), w = c.clientWidth; if (!w) return;
+    if (w !== W) { W = w; c.width = w * 2; c.height = 288; }
+    if (an) { an.getByteTimeDomainData(buf); let p = 0; for (const v of buf) p = Math.max(p, Math.abs(v - 128)); s.mic = Math.min(1, p / 60); }
+    else s.mic = mood === "listen" ? .25 + .15 * Math.sin(t * 6) : 0;
+    for (const k of ["listen", "think", "work", "say", "stop"]) s[k] = lerp(s[k], mood === k ? 1 : 0, e);
+    s.press = lerp(s.press, down ? 1 : 0, 1 - Math.exp(-dt * (down ? 6 : 18))); s.hop = lerp(s.hop, 0, 1 - Math.exp(-dt * 7)); s.up = lerp(s.up, cm.classList.contains("up") ? 1 : 0, e);
+    s.level = lerp(s.level, mood === "listen" ? s.mic : mood === "say" ? Math.max(0, Math.sin(t * 9) * .4 + Math.sin(t * 23) * .3 + .2) : 0, 1 - Math.exp(-dt * 20));
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height);
+    // the voice: four strands passing behind it, edge to edge
+    if (s.listen > .02) {
+      amp = lerp(amp, .22 + s.mic * .78, 1 - Math.exp(-dt * 16)); g.setTransform(2, 0, 0, 2, 0, 0); g.lineWidth = 3; g.lineCap = g.lineJoin = "round";
+      const L = 48, R = w - 96;   // clear of the cancel button, the same on both sides
+      AGY.forEach((col, i) => { g.beginPath(); for (let x = 0; x <= R; x += 3) { const u = x / R; g.lineTo(L + x, 92 + Math.sin(u * TAU * 2.4 - t * 5 + i * TAU / 4) * (.72 + .28 * Math.sin(t * (3 + i) + i * 2)) * Math.pow(Math.sin(u * Math.PI), .8) * amp * 34 * s.listen); } g.strokeStyle = css(rgb(col), s.listen); g.stroke(); });
+    }
+    g.setTransform(1.8, 0, 0, 1.8, w, 210 + 56 - 80 * s.up); hill(t);
+  }
+  requestAnimationFrame(frame);
+  return {draw};
+})();
 
 // Live updates from the relay. RTDB streams put/patch events for /ch/<c>/m.
 let es = null;

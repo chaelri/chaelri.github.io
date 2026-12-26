@@ -6142,6 +6142,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             self?.model.remoteApproved = false; self?.model.remoteOn = false; self?.model.remoteQR = nil; self?.model.remoteAsking = false
         }
         r.onCommand = { [weak self] command in self?.remoteCommand(command) }
+        CometPhone.start()
         if r.on && r.channel != nil { r.listen() }
     }
 
@@ -6323,7 +6324,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         case "peek": capturePeek(force: c["force"] as? Bool ?? false)
         case "peekStop": peekGeneration += 1; controlUntil = .distantPast; r.clearPeek()
         case "ctl", "mv", "click", "rclick": controlCommand(t, c)
-        case "hello": r.resend()
+        case "hello": r.resend(); CometPhone.publish()
+        case "comet": CometPhone.command(c)
         case "open":
             model.remoteChat = c["id"] as? String
             remoteHistory = nil
@@ -7819,6 +7821,61 @@ final class Remote: NSObject, URLSessionDataDelegate {
         task = nil
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
             if self?.on == true, self?.task == nil { self?.listen() }
+        }
+    }
+}
+
+// The phone's Comet drives the one on this Mac. In: tap, voice and typing. Out: Comet's live.json (comet/phone.swift).
+enum CometPhone {
+    static let file = NSHomeDirectory() + "/Library/Application Support/Comet/live.json"
+    static let center = DistributedNotificationCenter.default()
+    private static var sending = false, waiting = false
+
+    static func start() {
+        center.addObserver(forName: Notification.Name("com.charlie.comet.live"), object: nil, queue: .main) { _ in publish() }
+    }
+    // One write at a time, always the latest: two in flight could land in the wrong order and leave an old step on the phone.
+    static func publish() {
+        let r = Remote.shared
+        guard r.on, r.approved, let c = r.channel else { return }
+        if sending { waiting = true; return }
+        guard let d = FileManager.default.contents(atPath: file), var o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return }
+        o["at"] = Date().timeIntervalSince1970 * 1000
+        guard let sealed = r.seal(o), let url = URL(string: Remote.db + "/ch/\(c)/m/comet.json") else { return }
+        var q = URLRequest(url: url); q.httpMethod = "PUT"; q.timeoutInterval = 10; q.httpBody = try? JSONSerialization.data(withJSONObject: sealed)
+        sending = true
+        URLSession.shared.dataTask(with: q) { _, resp, err in
+            let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+            DispatchQueue.main.async {
+                sending = false
+                if code != 200 { pushLog("comet: phone update failed \(code) \(err?.localizedDescription ?? "")") }
+                if waiting { waiting = false; publish() }
+            }
+        }.resume()
+    }
+    static func tell(_ d: [String: String]) {
+        let post = { center.postNotificationName(Notification.Name("com.charlie.comet"), object: nil, userInfo: d, deliverImmediately: true) }
+        let pid = (try? String(contentsOfFile: blingDir + "/comet.pid", encoding: .utf8)).flatMap { pid_t($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
+        if let pid, kill(pid, 0) == 0 { return post() }
+        // It was quit: wake it first
+        let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/launchctl"); p.arguments = ["kickstart", "gui/\(getuid())/com.charlie.comet"]; try? p.run()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: post)
+    }
+    static func command(_ c: [String: Any]) {
+        let what = c["do"] as? String ?? "", id = c["cid"] as? String ?? ""
+        pushLog("comet: phone \(what)")
+        switch what {
+        case "listen", "cancel", "stop", "dismiss": tell(["phone": what, "cid": id])
+        case "ask": tell(["phoneAsk": String((c["text"] as? String ?? "").prefix(4000)), "cid": id])
+        case "voice":
+            tell(["phone": "heard", "cid": id])
+            guard let audio = (c["audio"] as? String).flatMap({ Data(base64Encoded: $0) }), audio.count < 12_000_000 else { return tell(["phoneAsk": "", "cid": id]) }
+            Whisper.data(audio, ext: c["ext"] as? String == "webm" ? "webm" : "m4a") { text in
+                // what Whisper writes when there was nothing to hear
+                let nothing = text.range(of: #"^(you|thank you|thanks for watching|bye)?[.! ]*$"#, options: [.regularExpression, .caseInsensitive]) != nil
+                tell(["phoneAsk": nothing ? "" : text, "cid": id])
+            }
+        default: break
         }
     }
 }
