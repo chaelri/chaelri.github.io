@@ -10,7 +10,7 @@ final class GlassState: ObservableObject {
 struct Glass: View {
     @ObservedObject var s: GlassState
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 32, style: .continuous)
         ZStack(alignment: .topLeading) {
             Color.clear
             if s.on, s.rect.width > 1 {

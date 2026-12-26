@@ -352,14 +352,12 @@ struct Ghost: View {
         g.translateBy(x: 0, y: -hop * 5)
         g.rotate(by: .radians(sin(t * 1.1) * 0.03 + T * (-0.1 + sin(t * 1.5) * 0.045) + K * sin(t * 5) * 0.03))
         g.scaleBy(x: 1 + br + lv * 0.07 + stop * 0.12 - T * 0.02 + K * (0.03 - hop * 0.05), y: 1 - br + lv * 0.12 - stop * 0.2 + T * 0.03 - K * (0.04 - hop * 0.07))
-        // a fully round blob that only ripples a little as it talks, listens or works (ui.html: hill)
-        let rip = 0.3 + lv * 1.4 + K * 0.6
+        func h(_ i: Int) -> Double { -6 + sin(t * (3 + lv * 2 + K * 4) + Double(i) * 1.9) * (3 + lv * 7 + K * 2) * (1 - stop * 0.7) }
         var skin = Path()
-        for i in 0...72 {
-            let a = Double(i) / 72 * tau, R = 52 + (sin(a * 3 + t * (2.2 + lv * 2 + K * 3)) + sin(a * 5 - t * 2.7) * 0.5) * rip * (1 - stop * 0.7)
-            let p = pt(cos(a) * R, -44 + sin(a) * R)
-            if i == 0 { skin.move(to: p) } else { skin.addLine(to: p) }
-        }
+        skin.move(to: pt(-50, h(0)))
+        skin.addCurve(to: pt(0, -98), control1: pt(-52, -34), control2: pt(-34, -98))
+        skin.addCurve(to: pt(50, h(4)), control1: pt(34, -98), control2: pt(52, -34))
+        for i in (0...3).reversed() { let x = -50 + Double(i) * 25; skin.addQuadCurve(to: pt(x, h(i)), control: pt(x + 12.5, h(i) + 17)) }
         skin.closeSubpath()
 
         var paint = g
