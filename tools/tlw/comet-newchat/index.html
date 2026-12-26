@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Comet: new chat animation</title>
+<style>
+  :root{--paper:#0E1530;--card:#171F3F;--ink:#fff;--soft:#B9C1DF;--blue:#8DB2FF}
+  *{box-sizing:border-box;margin:0}
+  body{background:var(--paper);color:var(--ink);font:400 16px/1.4 -apple-system,system-ui,sans-serif}
+  .wrap{max-width:1040px;margin:0 auto;padding:32px 16px}
+  h1{font-size:38px;line-height:1;letter-spacing:-.01em}
+  p{color:var(--soft);margin-top:8px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(232px,1fr));gap:16px;margin-top:32px}
+  .opt{background:var(--card);border-radius:34px;padding:24px 16px;display:flex;flex-direction:column;align-items:center;gap:16px}
+  h2{font-size:24px;line-height:1.1}
+  .opt p{font-size:15px;margin:0;text-align:center;min-height:42px}
+  /* the watch: 46mm screen at half its pixels */
+  .watch{width:208px;height:248px;background:#000;border-radius:55px;position:relative;overflow:hidden;box-shadow:0 0 0 8px #2A2D36}
+  .watch canvas{width:208px;height:248px;display:block}
+  .time{position:absolute;right:28px;top:18px;font:600 17px -apple-system,system-ui}
+  button[data-pick]{margin-top:auto;height:44px;padding:0 24px;border-radius:999px;border:2px solid var(--blue);background:none;color:var(--ink);font:700 15px -apple-system,system-ui;cursor:pointer}
+  button[data-pick][aria-pressed="true"],button[data-pick].on,button[data-pick].sel{background:var(--blue);color:var(--paper)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>new chat, four ways</h1>
+  <p>Each loops: you hold Comet (white ring), then it starts fresh. No dialogue box.</p>
+  <div class="grid" id="grid"></div>
+</div>
+<script>
+window.TLW_CONFIDENCE={score:6,holds:"browser drawings, not yet felt on your wrist",next:"build your pick and add the haptic"};
+const OPTS=[
+ ["A","Burst and reborn","Pops into four dots, then a brand-new Comet bounces in."],
+ ["B","Spin fresh","Spins fast, colours swirl, lands with a sparkle."],
+ ["C","Dive and peek","Ducks out of the screen, comes back wide-eyed."],
+ ["D","Shake it off","Shakes hard, old thoughts fly off, then a happy blink."]];
+const C=["#4285F4","#EA4335","#FBBC04","#34A853"],TAU=Math.PI*2,T0=1.1,HOLD=.7,LOOP=4.4;
+const cl=x=>Math.max(0,Math.min(1,x)),back=x=>1+2.7*Math.pow(x-1,3)+1.7*Math.pow(x-1,2),ease=x=>x*x*(3-2*x);
+function comet(g,t,o){ // o: x,y,sx,sy,rot,eye,happy,swirl
+  g.save();g.translate(o.x,o.y);g.rotate(o.rot);g.scale(o.sx*.9,o.sy*.9);g.translate(0,44);
+  const h=i=>-6+Math.sin(t*3+i*1.9)*3;
+  g.beginPath();g.moveTo(-50,h(0));g.bezierCurveTo(-52,-34,-34,-98,0,-98);g.bezierCurveTo(34,-98,52,-34,50,h(4));
+  for(let i=3;i>=0;i--){const x=-50+i*25;g.quadraticCurveTo(x+12.5,h(i)+17,x,h(i))}g.closePath();
+  g.save();g.clip();g.fillStyle=C[0];g.fillRect(-70,-110,140,140);
+  const pool=(x,y,r,c)=>{const a=o.swirl,dx=x,dy=y+52,px=dx*Math.cos(a)-dy*Math.sin(a),py=dx*Math.sin(a)+dy*Math.cos(a)-52;
+    const k=g.createRadialGradient(px,py,0,px,py,r);k.addColorStop(0,c);k.addColorStop(.45,c+"d9");k.addColorStop(1,c+"00");g.fillStyle=k;g.fillRect(-70,-110,140,140)};
+  pool(-44,-30,62,C[3]);pool(10,-104,56,C[1]);pool(-30,-82,42,C[2]);pool(48,-52,50,"#5B6CF0");pool(0,0,60,C[0]);
+  g.fillStyle="#ffffff42";g.beginPath();g.ellipse(-17,-80,13,6,-.7,0,TAU);g.fill();g.restore();
+  for(const e of [-1,1]){
+    if(o.happy){g.strokeStyle="#0E1530";g.lineWidth=4;g.lineCap="round";g.beginPath();g.arc(e*15,-47,7,Math.PI*1.15,Math.PI*1.85);g.stroke();continue}
+    g.fillStyle="#0E1530";g.beginPath();g.ellipse(e*15,-50,6.2*Math.min(1.25,o.eye),9*o.eye,0,0,TAU);g.fill();
+    if(o.eye>.5){g.fillStyle="#fff";g.beginPath();g.arc(e*15-1.8,-54,2.2,0,TAU);g.fill()}}
+  g.restore();
+}
+function dot(g,x,y,r,c,a=1){if(r<=0||a<=0)return;g.globalAlpha=a;g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,TAU);g.fill();g.globalAlpha=1}
+function star(g,x,y,r){if(r<=0)return;g.fillStyle="#fff";g.beginPath();for(let i=0;i<8;i++){const q=i%2?r*.28:r,a=i*TAU/8;g.lineTo(x+Math.cos(a)*q,y+Math.sin(a)*q)}g.fill()}
+function frame(g,k,now){
+  const t=now%LOOP,CX=104,CY=130,o={x:CX,y:CY,sx:1,sy:1,rot:Math.sin(now*1.1)*.03,eye:now%3.3<.12?.1:1,happy:false,swirl:0};
+  g.clearRect(0,0,208,248);
+  const press=cl((t-T0+HOLD)/HOLD),u=t-T0; // u: seconds since the hold finished
+  if(t>T0-HOLD&&u<0){o.sx=1+press*.13;o.sy=1-press*.15;o.y=CY+press*7;
+    g.strokeStyle="#ffffffcc";g.lineWidth=3;g.lineCap="round";g.beginPath();g.arc(CX,CY,66,-Math.PI/2,-Math.PI/2+TAU*press);g.stroke()}
+  let show=true,after=null;
+  if(u>=0){
+    if(k==="A"){
+      if(u<.55){show=false;const p=u/.55,r=ease(p)*86;for(let i=0;i<12;i++){const a=i*TAU/12+.2;dot(g,CX+Math.cos(a)*r,CY+Math.sin(a)*r,(i%2?7:11)*(1-p),C[i%4])}}
+      else if(u<1.3){const s=back(cl((u-.55)/.6));o.sx=s;o.sy=s;o.eye=1.2}
+      else if(u<2)o.happy=true;
+    }else if(k==="B"){
+      if(u<1.1){const p=ease(u/1.1);o.sx=Math.cos(p*TAU*3);o.y=CY-Math.sin(p*Math.PI)*24;o.swirl=p*TAU*2;o.eye=o.sx>0?1:0}
+      else if(u<2){o.happy=true;const p=(u-1.1)/.9;o.sy=1-Math.sin(cl(p*2.5)*Math.PI)*.1;
+        after=()=>[[-66,-46],[62,-58],[70,26]].forEach(([x,y],i)=>star(g,CX+x,CY+y,13*Math.sin(cl(p*1.6-i*.2)*Math.PI)))}
+    }else if(k==="C"){
+      if(u<.45){const p=u/.45;o.y=CY+p*p*180;o.sx=1-p*.2;o.sy=1+p*.25}
+      else if(u<.8)show=false;
+      else if(u<1.5){o.y=CY+180-back(cl((u-.8)/.55))*180;o.eye=1.45}
+      else if(u<2.3){o.eye=1.2;o.rot=Math.sin((u-1.5)*9)*.16*(1-(u-1.5)/.8)}
+    }else{
+      if(u<.9){const d=1-u/.9;o.x=CX+Math.sin(u*46)*13*d;o.rot=Math.sin(u*46)*.22*d;o.eye=.15;
+        after=()=>{const p=u/.9;for(let i=0;i<8;i++){const e=i%2?1:-1,x=CX+e*(40+p*(46+i*7)),y=CY-48+i*9-Math.sin(p*Math.PI)*24+p*p*40;dot(g,x,y,6.5-i*.4,C[i%4],1-p)}}}
+      else if(u<1.9){o.happy=true;o.y=CY-Math.sin(cl((u-.9)/.4)*Math.PI)*14}
+    }
+  }
+  if(show)comet(g,now,o);if(after)after();
+}
+const grid=document.getElementById("grid");
+const views=OPTS.map(([k,name,line])=>{
+  const d=document.createElement("section");d.className="opt";
+  d.innerHTML=`<div class="watch"><canvas width="416" height="496" aria-label="${name} animation"></canvas><span class="time">7:32</span></div><h2>${name}</h2><p>${line}</p><button data-pick="${k}. ${name}">Pick ${k}</button>`;
+  grid.append(d);const g=d.querySelector("canvas").getContext("2d");g.scale(2,2);return [g,k]});
+(function tick(ms){views.forEach(([g,k])=>frame(g,k,ms/1000));requestAnimationFrame(tick)})(0);
+</script>
+<script src="/tlw.js"></script>
+</body>
+</html>
