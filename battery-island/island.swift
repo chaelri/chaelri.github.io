@@ -3228,10 +3228,10 @@ struct Sidebar: View {
     var cometRow: some View {
         Button { model.showCometLog = true } label: {
             HStack(spacing: 8) {
-                Image(nsImage: cometLogo).resizable().scaledToFit().frame(width: 24, height: 24)
+                Image(nsImage: CometArt.logo).resizable().scaledToFit().frame(width: 24, height: 24)
                 Text("Comet").font(.system(size: 13, weight: .bold, design: .rounded))
                 Spacer(minLength: 0)
-                Text("Chat history").font(.system(size: 11, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(0.6))
+                Text("History, learned").font(.system(size: 11, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(0.6))
                 Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).foregroundStyle(.white.opacity(0.6))
             }
             .foregroundStyle(.white)
@@ -7991,13 +7991,40 @@ enum AlwaysOn {
 }
 
 // Battery log: last 24h curve, lid-closed sessions and what changed. Same data the phone shows.
-let cometLogo = NSImage(contentsOfFile: repoRootPath + "/battery-island/icon/comet.png") ?? NSImage()
+// static, so it loads on first use: a global this far down a script file is never set
+enum CometArt { static let logo = NSImage(contentsOfFile: repoRootPath + "/battery-island/icon/comet.png") ?? NSImage() }
 
 // Comet's history, drawn like any other chat in the canvas.
 struct CometChat: View {
     @ObservedObject var model: Coding
     struct Turn: Decodable { let t: Double; let q: String; let a: String; let who: String }
-    final class Store: ObservableObject { @Published var turns = CometChat.load() }
+    final class Store: ObservableObject { @Published var turns = CometChat.load(); @Published var learned = false }
+    // What Comet carries into every chat: saved jobs (recipes) and its notes.
+    static func know() -> (jobs: [(String, String)], notes: [String]) {
+        let lib = NSHomeDirectory() + "/Library/Application Support/", dir = lib + "Skydive/recipes"
+        let jobs = ((try? FileManager.default.contentsOfDirectory(atPath: dir)) ?? []).filter { $0.hasSuffix(".txt") }.sorted().map { f in
+            let first = ((try? String(contentsOfFile: dir + "/" + f, encoding: .utf8)) ?? "").prefix { $0 != "\n" }
+            return (String(f.dropLast(4)), String(first.drop { $0 == "#" || $0 == " " }))
+        }
+        let notes = ((try? String(contentsOfFile: lib + "Comet/notes.md", encoding: .utf8)) ?? "").split(separator: "\n")
+        return (jobs, notes.map { String($0.drop { $0 == "-" || $0 == " " }) })
+    }
+    func card(_ title: String?, _ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let title { Text(title).font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(.white) }
+            Text(text).font(term(12)).foregroundStyle(.white.opacity(0.85)).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.08)))
+    }
+    func tab(_ name: String, _ learned: Bool) -> some View {
+        Button { store.learned = learned } label: {
+            Text(name).font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(store.learned == learned ? 1 : 0.6))
+                .padding(.horizontal, 12).frame(height: 24)
+                .background(Capsule().fill(.white.opacity(store.learned == learned ? 0.18 : 0))).contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+    }
     @StateObject private var store = Store()
     private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
     static func load() -> [Turn] {
@@ -8009,9 +8036,11 @@ struct CometChat: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
-                Image(nsImage: cometLogo).resizable().scaledToFit().frame(width: 24, height: 24)
+                Image(nsImage: CometArt.logo).resizable().scaledToFit().frame(width: 24, height: 24)
                 Text("Comet").font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(.white)
                 Spacer()
+                tab("History", false)
+                tab("Learned", true)
                 Button { model.showCometLog = false } label: {
                     Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
                         .frame(width: 24, height: 24).background(Circle().fill(.white.opacity(0.12))).contentShape(Circle())
@@ -8020,6 +8049,17 @@ struct CometChat: View {
                 .accessibilityLabel("Close Comet history")
             }
             .padding(16)
+            if store.learned {
+                let k = Self.know()
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 8) {
+                        ForEach(k.jobs, id: \.0) { job in card(job.0, job.1) }
+                        ForEach(Array(k.notes.enumerated()), id: \.offset) { _, note in card(nil, note) }
+                    }
+                    .padding(.horizontal, 24).padding(.bottom, 24)
+                    .frame(maxWidth: 900).frame(maxWidth: .infinity)
+                }
+            } else {
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
                     if store.turns.isEmpty {
@@ -8036,6 +8076,7 @@ struct CometChat: View {
                 .frame(maxWidth: 900).frame(maxWidth: .infinity)
             }
             .defaultScrollAnchor(.bottom)
+            }
         }
         .onReceive(tick) { _ in let new = Self.load(); if new.count != store.turns.count || new.last?.t != store.turns.last?.t { store.turns = new } }
     }
