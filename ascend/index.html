@@ -4,77 +4,147 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Ascend: daily calisthenics quests</title>
-<meta name="theme-color" content="#0b1020">
+<meta name="theme-color" content="#2a1640">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600&family=Rajdhani:wght@700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Instrument+Serif:ital@1&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#0b1020;--panel:#161e38;--raise:#222c4f;--ink:#eaf0ff;--mute:#a9b4d6;--blue:#4fc3ff;--gold:#ffd166}
+:root{--paper:#fff5e9;--tint:#f6e3d3;--ink:#2a1640;--mute:#634f78;--pink:#b8276e;--teal:#35c9ba;--gold:#ffd166;--plum:#54307f;--line:3px solid var(--ink);--drop:0 5px 0 #2a164066}
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{height:100%;background:var(--bg);color:var(--ink);font:400 15px/1.4 Outfit,system-ui,sans-serif}
-#app{height:100dvh;max-width:480px;margin:0 auto;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
-main{flex:1;min-height:0;overflow-y:auto;padding:24px 16px}
-h1,h2,h3,.num{font-family:Rajdhani,system-ui,sans-serif;font-weight:700;line-height:1}
-h1{font-size:38px}h2{font-size:24px}h3{font-size:24px}
+html,body{height:100%;overflow:hidden;background:var(--plum);color:var(--ink);font:400 15px/1.4 Fredoka,system-ui,sans-serif}
+[hidden]{display:none!important}
+#bg{position:fixed;inset:0;width:100%;height:100%}
+h1,h2,h3,b,.num{font-weight:600;line-height:1.1}
+h1{font-size:38px}h2,h3{font-size:24px}
+.mark{font:italic 400 61px/.9 'Instrument Serif',Georgia,serif;color:var(--paper);text-shadow:0 3px 0 var(--ink)}
+.mark span{color:var(--gold)}
 .mute{color:var(--mute)}
-.win{background:var(--panel);padding:16px;margin-top:16px;clip-path:polygon(13px 0,100% 0,100% calc(100% - 13px),calc(100% - 13px) 100%,0 100%,0 13px)}
-.row{display:flex;align-items:center;justify-content:space-between;gap:16px}
-.bar{height:8px;background:var(--raise);border-radius:8px;overflow:hidden;margin-top:8px}
-.bar i{display:block;height:100%;background:var(--blue);transition:width .5s}
-.rank{width:64px;height:64px;flex:none;display:grid;place-items:center;font-size:38px;background:var(--blue);color:var(--bg);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
-button,input,a.link{font:600 15px Outfit,system-ui,sans-serif}
-button{min-height:48px;border:0;border-radius:8px;padding:0 24px;background:var(--raise);color:var(--ink);cursor:pointer}
-button.main{background:var(--blue);color:var(--bg)}
-button:disabled{background:var(--raise);color:var(--mute);cursor:default}
-button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
-.q{display:flex;gap:16px;align-items:flex-start}
-.q>div{flex:1;min-width:0}
-.tick{width:48px;padding:0;flex:none;font-size:24px}
-.q.done .tick{background:var(--gold);color:var(--bg)}
-.q.done h3{color:var(--mute)}
-.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
-.acts button,a.link{min-height:44px;padding:0 16px;font-size:15px;display:inline-flex;align-items:center}
-a.link{color:var(--blue);text-decoration:none;padding:0 8px}
-nav{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:8px 16px calc(8px + env(safe-area-inset-bottom));background:var(--panel)}
-nav button{background:transparent;color:var(--mute);padding:0}
-nav button.on{background:var(--raise);color:var(--blue)}
-.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin-top:16px;text-align:center}
-.cal span{aspect-ratio:1;display:grid;place-items:center;border-radius:8px;background:var(--raise);font-size:12px}
-.cal span.h{background:none;color:var(--mute)}
-.cal span.p{background:var(--blue);color:var(--bg)}
-.cal span.f{background:var(--gold);color:var(--bg);font-weight:600}
-.cal span.t{outline:2px solid var(--ink)}
-.cal span.x{background:none}
-.week{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;align-items:end;height:128px;margin-top:16px;text-align:center;font-size:12px}
-.week div{display:flex;flex-direction:column;justify-content:flex-end;height:100%;gap:8px}
-.week i{background:var(--blue);border-radius:8px 8px 0 0;min-height:2px}
-input{width:100%;min-height:48px;background:var(--raise);border:0;border-radius:8px;color:var(--ink);padding:0 16px;margin:16px 0;font-size:16px}
-#pop{position:fixed;inset:0;background:#050814e6;display:none;place-items:center;padding:24px;z-index:9;text-align:center}
-#pop .win{width:100%;max-width:360px;padding:32px 24px}
-#pop button{margin-top:24px}
-#pop .num{font-size:61px;color:var(--gold);margin:16px 0}
+.panel{background:var(--paper);border:var(--line);border-radius:21px;box-shadow:var(--drop);padding:16px}
+button,input{font:600 15px Fredoka,system-ui,sans-serif;color:var(--ink)}
+button{min-height:48px;padding:0 24px;border:var(--line);border-radius:13px;background:var(--paper);cursor:pointer;box-shadow:0 3px 0 var(--ink);transition:transform .1s,box-shadow .1s}
+button:active{transform:translateY(3px);box-shadow:0 0 0 var(--ink)}
+button.main{background:var(--pink);color:#fff}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.bar{height:13px;border:2px solid var(--ink);border-radius:13px;background:var(--tint);overflow:hidden;margin:8px 0}
+.bar i{display:block;height:100%;background:var(--teal);transition:width .6s}
+.gemrank{width:64px;height:72px;flex:none;display:grid;place-items:center;font-size:38px;background:var(--ink);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);position:relative;isolation:isolate}
+.gemrank::before{content:'';position:absolute;inset:4px;z-index:-1;clip-path:inherit;background:conic-gradient(#ffe39a 0 60deg,#f2b23c 0 180deg,#e89a2c 0 240deg,#ffd166 0 300deg,#fff0bf 0)}
+
+#app{position:relative;height:100dvh;display:flex;flex-direction:column;gap:13px;padding:calc(13px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(13px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left))}
+#side{flex:none;display:flex;flex-direction:column;gap:13px;min-height:0}
+#side .mark,#heroc{display:none}
+.who{display:flex;align-items:center;justify-content:space-between;gap:16px}
+main{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:13px;padding-bottom:8px;scrollbar-width:none}
+main>*{flex:none}
+.title{color:var(--paper);text-shadow:0 2px 0 var(--ink)}
+.title p{font-size:15px}
+nav{flex:none;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+nav button{padding:0}
+nav button.on{background:var(--gold)}
+.quest{display:grid;grid-template-columns:96px 1fr 48px;gap:13px;align-items:center;padding:13px;cursor:pointer}
+.quest canvas{width:96px;height:84px;border-radius:8px;border:2px solid var(--ink)}
+.quest h3{font-size:15px}
+.quest b{display:block;font-size:24px;color:var(--pink)}
+.quest .how{min-height:0;border:0;box-shadow:none;background:none;padding:4px 0;color:var(--plum);text-decoration:underline;text-underline-offset:3px}
+.quest .tick{width:48px;padding:0;font-size:24px}
+.quest.done{background:var(--tint)}
+.quest.done .tick{background:var(--gold)}
+.quest.done b,.quest.done h3{color:var(--mute)}
+.note{color:var(--paper);text-shadow:0 1px 2px var(--ink);padding:0 8px}
+
+#coach{display:none;flex-direction:column;gap:13px;min-height:0;overflow-y:auto;scrollbar-width:none}
+#coach>*{flex:none}
+#coach.open{display:flex;position:fixed;inset:0;z-index:5;border:0;border-radius:0;box-shadow:none;padding:calc(13px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left))}
+#coach>#stage{flex:1 1 0;min-height:220px;width:100%;border:var(--line);border-radius:13px;display:block}
+.head{display:flex;align-items:flex-start;justify-content:space-between;gap:13px}
+.ctl{display:flex;gap:8px;flex-wrap:wrap}
+.ctl button{flex:1;padding:0 13px}
+.ctl button.on{background:var(--teal)}
+ol{list-style:none;counter-reset:s;display:grid;gap:8px}
+ol li{counter-increment:s;display:flex;gap:13px;align-items:center}
+ol li::before{content:counter(s);width:32px;height:32px;flex:none;display:grid;place-items:center;border-radius:50%;background:var(--plum);color:#fff;font-weight:600}
+#close{padding:0 16px}
+
+.trio{display:grid;grid-template-columns:repeat(3,1fr);gap:13px;text-align:center}
+.trio .num{font-size:38px;color:var(--pink)}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin-top:13px;text-align:center}
+.cal span{aspect-ratio:1;max-height:48px;width:100%;display:grid;place-items:center;border-radius:8px;background:var(--tint);font-size:12px}
+.cal .h{background:none;color:var(--mute);aspect-ratio:auto}
+.cal .p{background:var(--teal)}
+.cal .f{background:var(--gold);border:2px solid var(--ink);font-weight:600}
+.cal .t{outline:var(--line)}
+.cal .x{background:none}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;height:144px;margin-top:13px;text-align:center;font-size:12px}
+.week div{display:flex;flex-direction:column;justify-content:flex-end;gap:5px}
+.week i{background:var(--pink);border-radius:8px 8px 0 0;min-height:3px}
+.ranks{display:flex;justify-content:space-between;flex-wrap:wrap;gap:13px;margin-top:13px;text-align:center}
+.ranks .gemrank{width:48px;height:54px;font-size:24px;margin:0 auto 5px}
+.ranks .locked .gemrank::before{background:var(--tint)}
+.ranks .locked .gemrank{color:var(--mute)}
+.two{display:grid;gap:13px}
+
+#welcome{position:fixed;inset:0;z-index:6;overflow-y:auto;display:flex;padding:24px 16px}
+#welcome .wrap{margin:auto;width:100%;max-width:420px;display:flex;flex-direction:column;gap:16px;text-align:center}
+#welcome .mark{font-size:99px}
+#welcome form .mute{font-size:15px}
+#welcome canvas{width:100%;height:280px;border:var(--line);border-radius:21px;box-shadow:var(--drop)}
+input{width:100%;min-height:48px;border:var(--line);border-radius:13px;background:#fff;padding:0 16px;font-size:16px;margin:13px 0;text-align:center}
+#welcome button{width:100%}
+
+#pop{position:fixed;inset:0;z-index:9;display:none;place-items:center;padding:24px;background:#2a1640d9;text-align:center;overflow:hidden}
+#pop .panel{width:100%;max-width:360px;padding:24px;position:relative;z-index:1}
+#pop canvas{width:100%;height:200px;border-radius:13px;border:var(--line)}
+#pop .num{font-size:61px;color:var(--pink);margin:8px 0}
+#pop button{margin-top:16px;width:100%}
+.shard{position:absolute;top:-32px;width:16px;height:24px;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+
+@media (min-width:960px){
+  #app{display:grid;grid-template-columns:minmax(240px,300px) minmax(320px,440px) minmax(400px,600px);grid-template-rows:minmax(0,1fr) auto;grid-template-areas:"side main coach" "nav main coach";justify-content:center;gap:16px 24px;padding:24px}
+  #side{grid-area:side}
+  #side .mark{display:block;text-align:center}
+  .who{flex-direction:row}
+  #heroc{display:block;flex:1;min-height:0;width:100%;border:var(--line);border-radius:21px;box-shadow:var(--drop)}
+  main{grid-area:main}
+  nav{grid-area:nav;grid-template-columns:1fr;gap:13px;padding-bottom:5px}
+  #coach,#coach.open{grid-area:coach;display:flex;position:static;border:var(--line);border-radius:21px;box-shadow:var(--drop);padding:16px;margin-bottom:5px;align-self:stretch}
+  #close{display:none}
+  #app.wide main{grid-column:2 / 4;grid-row:1 / 3}
+  #app.wide #coach{display:none}
+  .two{grid-template-columns:1fr 1fr;align-items:stretch}
+  #welcome .wrap{max-width:960px;display:grid;grid-template-columns:1.3fr 1fr;align-items:center;gap:48px}
+  #welcome canvas{height:420px}
+}
+@media (min-width:1280px){ html{zoom:.9} #app{height:calc(100dvh / .9)} }
 </style>
 </head>
 <body>
-<div id="app"><main id="view"></main><nav id="nav" hidden></nav></div>
+<svg id="bg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg>
+<div id="app">
+  <header id="side"><div class="mark">asc<span>end</span></div><div class="panel" id="hero"></div><canvas id="heroc" aria-hidden="true"></canvas></header>
+  <main id="view"></main>
+  <aside id="coach" class="panel" aria-label="Coach"></aside>
+  <nav id="nav"></nav>
+</div>
+<div id="welcome" hidden></div>
 <div id="pop" role="dialog" aria-modal="true"></div>
+<script src="coach.js"></script>
 <script>
-// name, stat, unit, target per tier, variant name per tier, form cue
+// name, stat, unit, target per tier, variant name per tier, three how-to steps
 const EX = {
-  push:['str','reps',[8,10,10],['Wall push-up','Incline push-up','Knee push-up'],'Body in one straight line. Elbows angle back, not out wide.'],
-  dips:['str','reps',[6,8,10],['Chair dip, feet close','Chair dip','Chair dip, legs long'],'Use a sturdy chair against a wall. Shoulders down, away from ears.'],
-  squat:['leg','reps',[8,12,15],['Sit-to-stand from a chair','Bodyweight squat','Pause squat'],'Weight on mid-foot and heel. Knees follow your toes.'],
-  bridge:['leg','reps',[10,12,10],['Glute bridge','Glute bridge, 2s hold','Single-leg bridge, each side'],'Press through your heels and squeeze your glutes at the top.'],
-  lunge:['leg','reps',[5,8,10],['Supported split squat, each side','Reverse lunge, each side','Walking lunge, each side'],'Step long, stay tall, lower straight down.'],
-  dead:['core','reps',[6,10,12],['Heel taps, each side','Dead bug, each side','Slow dead bug, each side'],'Keep your lower back gently touching the floor.'],
-  plank:['core','sec',[15,25,40],['Incline plank','Knee plank','Full plank'],'Ribs down, glutes tight, keep breathing.'],
-  bird:['core','reps',[6,8,10],['Bird dog, each side','Bird dog, 2s hold, each side','Bird dog crunch, each side'],'Hips stay level. Move slowly.'],
-  march:['end','sec',[30,40,45],['March in place','Step jacks','Jumping jacks'],'Soft knees, steady pace. You should still be able to talk.'],
-  stretch:['end','sec',[30,40,45],['Full-body stretch','Full-body stretch','Full-body stretch'],'Hips, hamstrings, chest. Never bounce.'],
-  walk:['end','min',[10,15,20],['Easy walk','Brisk walk','Brisk walk'],'Outdoors or on the spot.']
+  push:['str','reps',[8,10,10],['Wall push-up','Incline push-up','Knee push-up'],['Hands a bit wider than your shoulders','Body in one straight line, lower your chest','Press away, elbows angled back']],
+  dips:['str','reps',[6,8,10],['Chair dip, feet close','Chair dip','Chair dip, legs long'],['Chair against a wall, hands on the seat edge','Bend your elbows straight back','Press up, shoulders away from your ears']],
+  squat:['leg','reps',[8,12,15],['Sit-to-stand from a chair','Bodyweight squat','Pause squat'],['Feet about shoulder width apart','Hips back and down, knees follow your toes','Push through mid-foot and heel to stand']],
+  bridge:['leg','reps',[10,12,10],['Glute bridge','Glute bridge, 2s hold','Single-leg bridge, each side'],['Lie back, knees bent, feet flat','Press through your heels and lift your hips','Squeeze your glutes, lower slowly']],
+  lunge:['leg','reps',[5,8,10],['Supported split squat, each side','Reverse lunge, each side','Walking lunge, each side'],['Take a long step and stay tall','Lower your back knee straight down','Drive through the front heel to rise']],
+  dead:['core','reps',[6,10,12],['Heel taps, each side','Dead bug, each side','Slow dead bug, each side'],['Lie back with knees over your hips','Keep your lower back gently on the floor','Move slowly and breathe out as you reach']],
+  plank:['core','sec',[15,25,40],['Incline plank','Knee plank','Full plank'],['Set your arms under your shoulders','Ribs down, glutes tight','Keep breathing and hold the line']],
+  bird:['core','reps',[6,8,10],['Bird dog, each side','Bird dog, 2s hold, each side','Bird dog crunch, each side'],['Hands under shoulders, knees under hips','Reach one arm and the opposite leg','Keep hips level, move slowly']],
+  march:['end','sec',[30,40,45],['March in place','Step jacks','Jumping jacks'],['Stand tall and swing your arms','Land with soft knees','Steady pace, you can still talk']],
+  stretch:['end','sec',[30,40,45],['Full-body stretch','Full-body stretch','Full-body stretch'],['Reach up tall','Fold forward with soft knees','Open your chest, never bounce']],
+  walk:['end','min',[10,15,20],['Easy walk','Brisk walk','Brisk walk'],['Head up, shoulders relaxed','Heel first, then roll to your toes','Outdoors or on the spot']]
 };
 const DAYS = {
   A:['Push and core',['march','push','squat','plank']],
@@ -91,12 +161,13 @@ let S = {name:'',ease:0,days:{},xp:0,stats:{str:0,leg:0,core:0,end:0}};
 try{ S = {...S, ...JSON.parse(localStorage.getItem(KEY))}; }catch(e){}
 const save = () => localStorage.setItem(KEY, JSON.stringify(S));
 const $ = s => document.querySelector(s);
+const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const ago = n => { const d = new Date(); d.setHours(12,0,0,0); d.setDate(d.getDate()-n); return d; };
 const level = () => Math.floor(S.xp/100)+1;
 const rank = () => RANKS.filter(r => level() >= r[1]).pop();
 const tier = () => Math.max(0, Math.min(2, Math.floor((level()-1)/6) - S.ease));
-let tab = 'quest', timer = null;
+let tab = 'quest', sel = null, endAt = 0, timeUp = false, paused = false, slow = false;
 
 // Today's quest is fixed the first time it is opened, so levelling up never changes it midway.
 function today(){
@@ -113,6 +184,10 @@ function streak(){
   for(let i = full(S.days[iso(new Date())]) ? 0 : 1; full(S.days[iso(ago(i))]); i++) n++;
   return n;
 }
+function info(i){
+  const d = today(), q = d.q[i], e = EX[q.id];
+  return {q, e, name:e[3][q.t], n:e[2][q.t], unit:e[1], goal:`${d.sets>1 ? d.sets+' × ' : ''}${e[2][q.t]} ${e[1]}`};
+}
 
 function tick(i){
   const d = today(), q = d.q[i], was = full(d), lv = level(), rk = rank()[0], e = EX[q.id];
@@ -123,53 +198,81 @@ function tick(i){
   if(full(d) !== was) S.xp = Math.max(0, S.xp + (was ? -40 : 40));
   save(); render();
   if(!was && full(d)){
-    const up = level() > lv;
-    pop(rank()[0] !== rk ? 'Rank up' : up ? 'Level up' : 'Quest complete',
-        rank()[0] !== rk ? rank()[0]+' rank' : up ? 'Lv '+level() : '+'+(d.q.length*15+40)+' XP',
+    const up = level() > lv, ranked = rank()[0] !== rk;
+    pop(ranked ? 'Rank up' : up ? 'Level up' : 'Quest complete',
+        ranked ? rank()[0]+' rank' : up ? 'Lv '+level() : '+'+(d.q.length*15+40)+' XP',
         `${streak()} day streak. See you tomorrow.`);
   }
 }
 function pop(title, big, text){
   const p = $('#pop');
-  p.innerHTML = `<div class="win"><h2>${title}</h2><div class="num">${big}</div><p class="mute">${text}</p><button class="main">Continue</button></div>`;
+  p.innerHTML = `<div class="panel"><canvas data-move="Jumping jacks"></canvas><div class="num">${big}</div><h2>${title}</h2><p class="mute">${text}</p><button class="main">Continue</button></div>`;
   p.style.display = 'grid';
-  const b = p.querySelector('button'); b.focus(); b.onclick = () => p.style.display = 'none';
+  for(let i = 0; i < 40; i++){
+    const s = document.createElement('i');
+    s.className = 'shard';
+    s.style.cssText = `left:${Math.random()*100}%;background:${['#ffd166','#35c9ba','#ff5fa8','#8fe3ff'][i%4]}`;
+    p.append(s);
+    s.animate([{transform:'translateY(0) rotate(0)'},{transform:`translateY(110vh) rotate(${Math.random()*720-360}deg)`}],
+      {duration:1600+Math.random()*1400, delay:Math.random()*500, fill:'forwards', easing:'cubic-bezier(.3,0,.7,1)'});
+  }
+  const b = p.querySelector('button'); b.focus(); b.onclick = () => { p.style.display = 'none'; p.innerHTML = ''; };
 }
-function hold(btn, sec){
-  clearInterval(timer);
-  document.querySelectorAll('[data-s]').forEach(b => b.textContent = 'Start timer');
-  const end = Date.now() + sec*1000;
-  const run = () => {
-    const left = Math.ceil((end - Date.now())/1000);
-    btn.textContent = left > 0 ? left+'s left' : 'Time! Tick it off';
-    if(left <= 0){ clearInterval(timer); navigator.vibrate && navigator.vibrate(300); }
-  };
-  run(); timer = setInterval(run, 250);
-}
-function easier(){ S.ease = S.ease ? 0 : 1; delete S.days[iso(new Date())]; save(); render(); }
 
+function select(i, open){
+  if(sel !== i){ endAt = 0; timeUp = false; }
+  sel = i;
+  if(open) $('#coach').classList.add('open');
+  coachView();
+}
+function closeCoach(){ $('#coach').classList.remove('open'); }
+function easier(){ S.ease = S.ease ? 0 : 1; delete S.days[iso(new Date())]; sel = null; save(); render(); }
+function timer(){ const {n, unit} = info(sel); endAt = Date.now() + n*(unit==='min'?60:1)*1000; timeUp = false; }
+function finish(){
+  const i = sel, was = info(i).q.done;
+  if(!was){
+    const next = today().q.findIndex((q,j) => j !== i && !q.done);
+    closeCoach();
+    if(next >= 0){ sel = next; endAt = 0; timeUp = false; }
+  }
+  tick(i);
+}
+
+function coachView(){
+  const {q, e, name, unit, goal} = info(sel);
+  $('#coach').innerHTML = `
+    <div class="head"><div><h2>${name}</h2><p class="mute">${goal}</p></div><button id="close" onclick="closeCoach()">Close</button></div>
+    <canvas id="stage" role="img" aria-label="Animation of ${name}"></canvas>
+    <div class="ctl">
+      <button onclick="paused=!paused;coachView()">${paused?'Play':'Pause'}</button>
+      <button class="${slow?'on':''}" aria-pressed="${slow}" onclick="slow=!slow;coachView()">Slow motion</button>
+      ${unit!=='reps' ? '<button id="tm" onclick="timer()">Start timer</button>' : ''}
+    </div>
+    <ol>${e[4].map(t => `<li>${t}</li>`).join('')}</ol>
+    <button class="${q.done?'':'main'}" onclick="finish()">${q.done ? 'Undo this move' : 'Done, next move'}</button>`;
+  document.querySelectorAll('.quest').forEach((c,i) => c.setAttribute('aria-current', i===sel));
+}
+
+function heroView(){
+  const r = rank(), next = RANKS[RANKS.indexOf(r)+1];
+  $('#hero').innerHTML = `<div class="who"><div style="min-width:0"><h2>${esc(S.name)}</h2><p class="mute">Level ${level()} · ${streak()} day streak</p></div>
+    <div class="gemrank num" aria-label="${r[0]} rank">${r[0]}</div></div>
+    <div class="bar"><i style="width:${S.xp%100}%"></i></div>
+    <p class="mute">${S.xp%100}/100 XP${next ? ` · ${next[0]} rank at level ${next[1]}` : ''}</p>`;
+}
 function questView(){
-  const d = today(), r = rank(), done = d.q.filter(x => x.done).length, untouched = !done;
-  const next = RANKS[RANKS.indexOf(r)+1];
-  return `
-  <div class="row"><div><h1>${esc(S.name)}</h1><p class="mute">Level ${level()} &middot; ${streak()} day streak</p></div>
-    <div class="rank num" aria-label="${r[0]} rank">${r[0]}</div></div>
-  <div class="bar"><i style="width:${S.xp%100}%"></i></div>
-  <p class="mute">${S.xp%100}/100 XP${next ? ` &middot; ${next[0]} rank at level ${next[1]}` : ''}</p>
-  <div class="row" style="margin-top:32px"><h2>${DAYS[d.code][0]}</h2><span class="mute">${done}/${d.q.length} done</span></div>
-  <p class="mute">${d.code==='R' ? 'Light movement keeps your streak alive.' : `${d.sets} rounds. Rest 60 seconds between rounds. Tick a move after all rounds.`}</p>
-  ${d.q.map((q,i) => { const e = EX[q.id], n = e[2][q.t], name = e[3][q.t];
-    return `<div class="win q ${q.done?'done':''}"><div>
-      <h3>${name}</h3><p><b>${d.sets>1 ? d.sets+' &times; ' : ''}${n} ${e[1]}</b></p><p class="mute">${e[4]}</p>
-      <div class="acts">${e[1]==='sec' ? `<button data-s onclick="hold(this,${n})">Start timer</button>` : ''}
-      <a class="link" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(name.split(',')[0]+' proper form for beginners')}">Watch how</a></div>
-    </div><button class="tick" aria-pressed="${q.done}" aria-label="Mark ${name} done" onclick="tick(${i})">${q.done?'&#10003;':''}</button></div>`; }).join('')}
-  <div class="acts" style="margin-top:24px">${untouched && level()>6 ? `<button onclick="easier()">${S.ease?'Back to my level':'Make it easier'}</button>` : ''}</div>
-  <p class="mute" style="margin-top:16px">Sharp pain, dizziness or chest pain means stop. If you are pregnant, postpartum or injured, ask a doctor first.</p>`;
+  const d = today(), done = d.q.filter(x => x.done).length;
+  return `<div class="title"><h1>${DAYS[d.code][0]}</h1><p>${done}/${d.q.length} done. ${d.code==='R' ? 'Light movement keeps your streak.' : `${d.sets} rounds, rest 60 seconds between.`}</p></div>
+  ${d.q.map((q,i) => { const m = info(i);
+    return `<div class="panel quest ${q.done?'done':''}" onclick="select(${i},true)">
+      <canvas data-move="${m.name}" data-still aria-hidden="true"></canvas>
+      <div><h3>${m.name}</h3><b>${m.goal}</b><button class="how" onclick="event.stopPropagation();select(${i},true)">Watch how</button></div>
+      <button class="tick" aria-pressed="${q.done}" aria-label="Mark ${m.name} done" onclick="event.stopPropagation();tick(${i})">${q.done?'✓':''}</button></div>`; }).join('')}
+  ${!done && level()>6 ? `<button onclick="easier()">${S.ease?'Back to my level':'Make it easier'}</button>` : ''}
+  <p class="note">Sharp pain, dizziness or chest pain means stop. If you are pregnant, postpartum or injured, ask a doctor first.</p>`;
 }
 function progressView(){
-  const all = Object.values(S.days), now = ago(0);
-  const lead = now.getDay(), cells = [];
+  const all = Object.values(S.days), now = ago(0), lead = now.getDay(), cells = [];
   for(let i = 27+lead; i >= lead-6; i--){
     const d = ago(i), x = S.days[iso(d)];
     cells.push(i < 0 ? '<span class="x"></span>' :
@@ -177,41 +280,85 @@ function progressView(){
   }
   const week = [6,5,4,3,2,1,0].map(i => { const d = ago(i), x = S.days[iso(d)];
     return {d:'SMTWTFS'[d.getDay()], n: x ? x.q.filter(q=>q.done).length : 0}; });
-  return `<h1>Progress</h1>
-  <div class="win row"><div><div class="num" style="font-size:38px;color:var(--gold)">${streak()}</div>day streak</div>
-    <div><div class="num" style="font-size:38px">${all.filter(full).length}</div>quests cleared</div>
-    <div><div class="num" style="font-size:38px">${S.xp}</div>total XP</div></div>
-  <div class="win"><h2>Last 5 weeks</h2><div class="cal">${[...'SMTWTFS'].map(c=>`<span class="h">${c}</span>`).join('')}${cells.join('')}</div>
-    <p class="mute" style="margin-top:16px">Gold is a full clear, blue is partly done.</p></div>
-  <div class="win"><h2>Moves done, last 7 days</h2><div class="week">${week.map(w=>`<div><span>${w.n}</span><i style="height:${w.n*16}px"></i><span class="mute">${w.d}</span></div>`).join('')}</div></div>`;
+  return `<div class="title"><h1>Progress</h1></div>
+  <div class="panel trio"><div><div class="num">${streak()}</div>day streak</div>
+    <div><div class="num">${all.filter(full).length}</div>quests cleared</div>
+    <div><div class="num">${S.xp}</div>total XP</div></div>
+  <div class="two"><div class="panel"><h2>Last 5 weeks</h2><div class="cal">${[...'SMTWTFS'].map(c=>`<span class="h">${c}</span>`).join('')}${cells.join('')}</div>
+    <p class="mute" style="margin-top:13px">Gold is a full clear, teal is partly done.</p></div>
+  <div class="panel" style="display:flex;flex-direction:column"><h2>Moves done, last 7 days</h2><div class="week" style="margin-top:auto">${week.map(w=>`<div><span>${w.n}</span><i style="height:${w.n*24}px"></i><span class="mute">${w.d}</span></div>`).join('')}</div></div></div>`;
 }
 function statsView(){
-  return `<h1>Stats</h1><p class="mute">Each finished move adds 1 point.</p>
-  ${Object.entries(STATS).map(([k,n]) => `<div class="win"><div class="row"><h2>${n}</h2><span class="num" style="font-size:24px;color:var(--blue)">${S.stats[k]}</span></div>
-    <div class="bar"><i style="width:${(S.stats[k]%20)*5}%"></i></div><p class="mute">${20-S.stats[k]%20} to the next milestone</p></div>`).join('')}
-  <div class="win"><h2>Ranks</h2>${RANKS.map(r=>`<div class="row" style="margin-top:8px;${r[0]===rank()[0]?'color:var(--gold)':''}"><b>${r[0]} rank</b><span>level ${r[1]}</span></div>`).join('')}</div>
-  <p class="mute" style="margin-top:16px">Your progress is saved on this phone only.</p>`;
+  return `<div class="title"><h1>Stats</h1><p>Each finished move adds 1 point.</p></div>
+  <div class="two">${Object.entries(STATS).map(([k,n]) => `<div class="panel"><div class="who"><h2>${n}</h2><span class="num" style="font-size:38px;color:var(--pink)">${S.stats[k]}</span></div>
+    <div class="bar"><i style="width:${(S.stats[k]%20)*5}%"></i></div><p class="mute">${20-S.stats[k]%20} to the next milestone</p></div>`).join('')}</div>
+  <div class="panel"><h2>Ranks</h2><div class="ranks">${RANKS.map(r=>`<div class="${level()<r[1]?'locked':''}"><div class="gemrank num">${r[0]}</div>level ${r[1]}</div>`).join('')}</div></div>
+  <p class="note">Your progress is saved on this device only.</p>`;
 }
-const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-function start(e){ e.preventDefault(); const n = $('#nm').value.trim(); if(!n) return; S.name = n; save(); render(); }
+function start(ev){ ev.preventDefault(); const n = $('#nm').value.trim(); if(!n) return; S.name = n; save(); render(); }
+function go(k){ tab = k; closeCoach(); render(); $('#view').scrollTop = 0; }
 function render(){
-  clearInterval(timer);
-  const nav = $('#nav');
+  const w = $('#welcome');
   if(!S.name){
-    nav.hidden = true;
-    $('#view').innerHTML = `<form onsubmit="start(event)" style="min-height:100%;display:flex;flex-direction:column;justify-content:center">
-      <h1>Ascend</h1><p class="mute">A few beginner moves a day. Clear the quest, earn XP, climb from E rank to S. No equipment except a wall and a sturdy chair.</p>
-      <input id="nm" maxlength="14" placeholder="Your name" aria-label="Your name" required><button class="main">Start my first quest</button></form>`;
+    $('#app').hidden = true; w.hidden = false;
+    w.innerHTML = `<div class="wrap"><canvas data-move="hero" aria-hidden="true"></canvas>
+      <form onsubmit="start(event)"><div class="mark">asc<span>end</span></div>
+      <div class="panel" style="margin-top:16px"><p class="mute">A few beginner moves a day. Clear the quest, earn XP, climb from E rank to S. You only need a wall and a sturdy chair.</p>
+      <input id="nm" maxlength="14" placeholder="Your name" aria-label="Your name" required><button class="main">Start my first quest</button></div></form></div>`;
     return;
   }
-  nav.hidden = false;
-  nav.innerHTML = [['quest','Today'],['progress','Progress'],['stats','Stats']].map(([k,n]) => `<button class="${tab===k?'on':''}" onclick="tab='${k}';render();$('#view').scrollTop=0">${n}</button>`).join('');
+  w.hidden = true; w.innerHTML = ''; $('#app').hidden = false;
+  if(sel === null || sel >= today().q.length) sel = Math.max(0, today().q.findIndex(q => !q.done));
+  $('#app').classList.toggle('wide', tab !== 'quest');
+  $('#nav').innerHTML = [['quest','Today'],['progress','Progress'],['stats','Stats']].map(([k,n]) => `<button class="${tab===k?'on':''}" onclick="go('${k}')">${n}</button>`).join('');
+  heroView();
   const y = $('#view').scrollTop;
   $('#view').innerHTML = {quest:questView,progress:progressView,stats:statsView}[tab]();
-  $('#view').scrollTop = y; save();
+  $('#view').scrollTop = y;
+  coachView(); save();
 }
+
+// painted dusk courtyard behind everything
+function backdrop(){
+  let seed = 7; const rnd = () => (seed = seed*16807 % 2147483647) / 2147483647;
+  const P = (pts, f, o='') => `<polygon points="${pts}" fill="${f}" ${o}/>`;
+  const crystal = (x,y,r,a,b) => P(`${x},${y-r*1.7} ${x+r},${y} ${x},${y+r*1.7} ${x-r},${y}`, b, 'stroke="#2a1640" stroke-width="4" stroke-linejoin="round"') + P(`${x},${y-r*1.7} ${x},${y+r*1.7} ${x-r},${y}`, a);
+  const ridge = (base, h, f) => { let p = '0,900 0,'+base; for(let x = 0; x <= 1600; x += 160) p += ` ${x+80},${base-h*(.3+rnd())} ${x+160},${base}`; return P(p+' 1600,900', f); };
+  let s = '<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b2466"/><stop offset=".55" stop-color="#b4558f"/><stop offset="1" stop-color="#ffb887"/></linearGradient></defs><rect width="1600" height="900" fill="url(#sky)"/>';
+  s += '<circle cx="1220" cy="520" r="120" fill="#ffd9a0"/>' + ridge(730,75,'#9a4f92') + ridge(800,55,'#6f3a7e') + ridge(855,38,'#4a2766');
+  [[110,170,30],[1480,130,44],[1350,330,18],[300,420,16],[820,100,14]].forEach(([x,y,r],i) =>
+    s += crystal(x,y,r, ...[['#b8f0ff','#4aa9e0'],['#ffc6e2','#e0609f'],['#ffe9a8','#f2b23c']][i%3]));
+  $('#bg').innerHTML = s;
+}
+
+// one clock drives every canvas on screen
+let clock = 0, last = 0, stills = new WeakMap();
+function frame(t){
+  const dt = Math.min(.05, (t-last)/1000 || 0); last = t;
+  if(!paused) clock += dt * (slow ? .4 : 1);
+  document.querySelectorAll('canvas').forEach(c => {
+    if(!c.clientWidth) return;
+    if(c.id === 'stage'){ Coach.draw(c, info(sel).name, clock); return; }
+    if(c.id === 'heroc'){ Coach.draw(c, 'hero', t/1000, 'hero'); return; }
+    const name = c.dataset.move;
+    if('still' in c.dataset){
+      if(stills.get(c) === c.clientWidth) return;
+      stills.set(c, c.clientWidth);
+      const m = Coach.move(name); Coach.draw(c, name, m.t + 2*(m.hold||0), 'thumb');
+    } else Coach.draw(c, name, t/1000, name === 'hero' ? 'hero' : '');
+  });
+  const b = $('#tm');
+  if(b && endAt){
+    const left = Math.ceil((endAt - Date.now())/1000);
+    if(left <= 0 && !timeUp){ timeUp = true; navigator.vibrate && navigator.vibrate(300); }
+    const text = left > 0 ? (left >= 60 ? `${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}` : left+'s') + ' left' : "Time's up";
+    if(b.textContent !== text) b.textContent = text;
+  }
+  requestAnimationFrame(frame);
+}
+addEventListener('keydown', e => { if(e.key === 'Escape') closeCoach(); });
 document.addEventListener('visibilitychange', () => { if(!document.hidden) render(); });
-render();
+backdrop(); render(); requestAnimationFrame(frame);
 if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </script>
 </body>
