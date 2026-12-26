@@ -367,7 +367,6 @@ html.portRot .peekFull .peekPane{position:absolute;left:50%;top:50%;width:100cqh
 .peekFull.hide{display:none}
 .peekFull button{position:absolute;top:calc(env(safe-area-inset-top) + 8px);right:calc(env(safe-area-inset-right) + 8px);min-width:44px;min-height:44px;border-radius:99px;border:0;background:rgba(38,38,44,.8);color:#fff;font-size:15px;padding:0 16px}
 .peekStatus{color:var(--t2);font-size:15px;min-height:44px;display:flex;align-items:center;justify-content:center;text-align:center;padding-bottom:8px}
-.peekUsage{color:var(--t2);font-size:15px;text-align:center;padding-bottom:8px}
 #vPeek .top .backLink{padding:0}
 .work #workText{overflow:hidden;text-overflow:ellipsis}
 .spin{display:inline-block;animation:spin 2.4s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
@@ -699,7 +698,6 @@ html.portRotR{--st:env(safe-area-inset-right);--sb:env(safe-area-inset-left);--s
   <div class="peekStage" id="peekStage"><div class="peekPane"><img id="peekImage" class="hide" alt="Current Mac screen"><i class="peekCursor hide"></i></div></div>
   <div class="peekRow"><button class="peekBtn" id="peekBig"></button><button class="peekBtn" id="peekFullBtn">Full screen</button><button class="peekBtn" id="peekCtl">Control (5 min)</button></div>
   <p class="peekStatus" id="peekStatus" role="status">Waiting for your Mac…</p>
-  <p class="peekUsage" id="peekUsage">Updates every 10 seconds while this view is open</p>
 </section>
 
 <div class="lidToast" id="lidToast" role="status"><span class="lidIco" id="lidIco"></span><span><b id="lidToastT"></b><i id="lidToastI"></i></span></div>
@@ -1099,7 +1097,6 @@ function resumePeek() {
 }
 function gotFrame(frame) {
     if (!frame || frame.at < peekSince - 15000 || !peekWanted()) return;   // slack for a Mac/phone clock gap
-    $("peekUsage").textContent = frame.direct ? "Straight over your Wi-Fi · no daily limit" : `${((frame.used || 0) / 1000000).toFixed(1)} of 80 MB used today for Peek`;
     if (frame.error) { ctlEnd(true); $("peekStatus").textContent = frame.error; return; }
     if (frame.jpg) {
       $("peekImage").src = $("peekFullImage").src = lastShot = `data:image/jpeg;base64,${frame.jpg}`;
