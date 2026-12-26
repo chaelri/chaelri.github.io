@@ -12,6 +12,11 @@ chmod 700 "$OUT"
 cp "$SRC/CometWatch.swift" "$OUT/Comet/"
 cp /System/Library/Fonts/Menlo.ttc "$OUT/Comet/"
 cp "$HOME_DIR/secrets/watch-link.txt" "$OUT/Comet/pair.txt"
+# the app icon (icon.png, 1024 square)
+SET="$OUT/Comet/Assets.xcassets/AppIcon.appiconset"
+mkdir -p "$SET"
+cp "$SRC/icon.png" "$SET/"
+echo '{"images":[{"filename":"icon.png","idiom":"universal","platform":"watchos","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > "$SET/Contents.json"
 cat > "$OUT/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -52,7 +57,7 @@ cat > "$P" <<PBX
     A0000000000000000000000C = { isa = XCBuildConfiguration; name = Debug; buildSettings = { SDKROOT = watchos; SWIFT_VERSION = 5.0; }; };
     A0000000000000000000000D = { isa = XCBuildConfiguration; name = Debug; buildSettings = {
       PRODUCT_NAME = CometWatch; PRODUCT_BUNDLE_IDENTIFIER = com.chaelri.comet.watch; INFOPLIST_FILE = Info.plist; GENERATE_INFOPLIST_FILE = NO;
-      CODE_SIGN_STYLE = Automatic; DEVELOPMENT_TEAM = "$TEAM"; TARGETED_DEVICE_FAMILY = 4; WATCHOS_DEPLOYMENT_TARGET = 11.0; SKIP_INSTALL = NO; }; };
+      ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; CODE_SIGN_STYLE = Automatic; DEVELOPMENT_TEAM = "$TEAM"; TARGETED_DEVICE_FAMILY = 4; WATCHOS_DEPLOYMENT_TARGET = 11.0; SKIP_INSTALL = NO; }; };
   };
 }
 PBX
