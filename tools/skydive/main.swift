@@ -235,7 +235,8 @@ func guardPoint(_ p: CGPoint, expect: AXUIElement?) throws {
         if hp != a.processIdentifier {
             why = "covered by \(NSRunningApplication(processIdentifier: hp)?.localizedName ?? "pid \(hp)")"; return nil
         }
-        if let expect, !related(hit, expect) { why = "covered by \(str(hit, "AXRole")) \"\(str(hit, "AXTitle"))\(str(hit, "AXDescription"))\""; return nil }
+        let anonGroup = str(hit, "AXRole") == "AXGroup" && str(hit, "AXTitle").isEmpty && str(hit, "AXDescription").isEmpty
+        if let expect, !anonGroup, !related(hit, expect) { why = "covered by \(str(hit, "AXRole")) \"\(str(hit, "AXTitle"))\(str(hit, "AXDescription"))\""; return nil }
         return true
     }
     if ok == nil { throw Fail(msg: "refusing to click \(Int(p.x)),\(Int(p.y)): \(why)") }
