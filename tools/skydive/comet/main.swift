@@ -176,11 +176,11 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     func lit(_ s: String) -> String { String(data: try! JSONSerialization.data(withJSONObject: [s]), encoding: .utf8)! + "[0]" }
 
     // MARK: looks
-    func show(_ s: String) { state = s; let earOn = s == "listen" || (staying && !paused && !typing && !isSpeaking && !Mic.speakerPlaying()); live.set("ear", phoneSince != nil ? "phone" : earOn ? "mac" : ""); live.set("st", s); js("state('\(s)',\(busy),\(earOn))") }   // "st": the watch copies the mood
+    func show(_ s: String) { state = s; let earOn = s == "listen" || (staying && !paused && !typing && !isSpeaking && !Mic.drowned()); live.set("ear", phoneSince != nil ? "phone" : earOn ? "mac" : ""); live.set("st", s); js("state('\(s)',\(busy),\(earOn))") }   // "st": the watch copies the mood
     func caption(_ who: String, _ t: String) { hideAt = nil; quietSince = Date(); folded = false; bare = false; js("cap(\(lit(who)),\(lit(t)))") }
     func thought(_ who: String, _ t: String, own: Bool = true) { if busy, own { live.say(t) }; if state == "listen" { return }; hideAt = nil; quietSince = Date(); bare = true; js("thought(\(lit(who)),\(lit(t)))"); if !typing { folded = true; js("fold(true)") } }
     // Wake once, stay locked: once called, keep listening until he says "stop" (pauses open-mic while media plays).
-    func hold() { if staying, !paused, !typing, !isSpeaking, !Mic.speakerPlaying() { ear.open(60) } }
+    func hold() { if staying, !paused, !typing, !isSpeaking, !Mic.drowned() { ear.open(60) } }
     // Option C: natural pause auto-sends without a "go" keyword.
     func heard(_ c: Call, _ t: String) {
         var words: String
@@ -196,7 +196,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             if staying { hold(); return busy ? show("think") : rest() }
             ear.cancel(); return rest()
         }
-        if case .none = c, !isSpeaking, Mic.speakerPlaying() {
+        if case .none = c, !isSpeaking, Mic.drowned() {
             staying = false; ear.cancel(); return rest()
         }
         switch route(clean) {
@@ -562,8 +562,8 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         if !aloud { DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { if self.state == "say" { self.show(self.staying ? "stay" : "idle") } } }
         if keep { openType(hover: false) }
     }
-    // It asked something: hear the answer without the name.
-    func asked(_ t: String) { if staying { hold() } else if t.hasSuffix("?"), !paused, !typing { ear.open(10); hideAt = max(hideAt ?? .distantPast, Date().addingTimeInterval(11)) } }
+    // After an answer he keeps talking without the name, until he says stop.
+    func asked(_ t: String) { if !paused, !typing, Date().timeIntervalSince(phoneAt) > 30 { staying = true }; hold() }
     private func interrupt() {
         busySince = nil; lastMeta = ""; restarting = false; js("meta('')")
         begun += 1; starting = false; replaying?.terminate(); replaying = nil

@@ -206,6 +206,9 @@ final class Mic {
     var seen: NSObjectProtocol?
     init(_ e: Ear) { ear = e }
     // True when another app (YouTube, Netflix, etc.) is playing audio through the speakers.
+    static var cancelling = false
+    // The Mac's own sound only gets in the way on the speakers with no canceller.
+    static func drowned() -> Bool { !cancelling && onSpeakers() && speakerPlaying() }
     static func speakerPlaying() -> Bool {
         let sys = AudioObjectID(kAudioObjectSystemObject)
         var a = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyProcessObjectList, mScope: kAudioObjectPropertyScopeGlobal, mElement: 0), n: UInt32 = 0
@@ -259,6 +262,7 @@ final class Mic {
         if i.isVoiceProcessingEnabled != cancel { engine.stop(); i.removeTap(onBus: 0); try? i.setVoiceProcessingEnabled(cancel) }
         if i.isVoiceProcessingEnabled { i.voiceProcessingOtherAudioDuckingConfiguration = .init(enableAdvancedDucking: false, duckingLevel: .min) }
         else if var d = Mic.builtIn(), let u = i.audioUnit { AudioUnitSetProperty(u, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0, &d, 4) }
+        Mic.cancelling = i.isVoiceProcessingEnabled
         let f = i.inputFormat(forBus: 0)
         // the canceller hands out several channels; the cleaned voice is the first
         guard f.sampleRate > 0, let one = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: f.sampleRate, channels: 1, interleaved: false), let c = Mic.converter(one) else { throw NSError(domain: "comet", code: 1, userInfo: [NSLocalizedDescriptionKey: "no microphone"]) }
