@@ -42,7 +42,12 @@ enum Feel {
 }
 
 extension App {
-    func feel(_ mood: String?, _ secs: Double = 3) { if let mood { js("feel('\(mood)',\(secs))") } }
+    // tell: the phone and the watch make the same face. Not for a hand on this Mac's screen: that is between the two of them.
+    func feel(_ mood: String?, _ secs: Double = 3, tell: Bool = true) {
+        guard let mood else { return }
+        js("feel('\(mood)',\(secs))")
+        if tell { live.set("feel", ["m": mood, "s": secs, "at": (Date().timeIntervalSince1970 * 1000).rounded()] as [String: Any]) }
+    }
     // Stroked with the pointer, back and forth: he likes it, and after a while he loves it.
     func stroke(_ m: NSPoint, over: Bool, now: Date) {
         guard over, !dragging, !robot, NSEvent.pressedMouseButtons == 0, now.timeIntervalSince(petAt) < 0.7 else {
@@ -55,7 +60,7 @@ extension App {
         let d: CGFloat = dx > 0 ? 1 : -1; if d != petDir { petDir = d; petTurns += 1 }
         guard petTurns >= 4, petWay > 130 else { return }
         petTurns = 2; petWay = 40; petted += 1
-        feel(petted > 5 ? "love" : "pet", 2.4)
+        feel(petted > 5 ? "love" : "pet", 2.4, tell: false)
     }
     // "Show me your emotions": all of them, one after the other.
     func showMoods() {

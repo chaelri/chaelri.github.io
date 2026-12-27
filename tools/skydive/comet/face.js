@@ -53,7 +53,7 @@ const Face = (() => {
   const DOES = { jump: 1, drip: 1, z: 1, tear: 1, spark: 1, heart: 1, huh: 1, note: 1, orbit: 1, burst: 1, eyeAs: 1 };
 
   const P = { ...BASE, up: 0, pull: 0 }, V = Object.fromEntries(Object.keys(P).map(k => [k, 0]));
-  const s = { st: 'rest', off: false, room: false, eyes: 0, glint: 0, mic: 0, level: 0, tx: 0, ty: 0, near: false, drag: false, hearTill: 0, busyAt: 0 };
+  const s = { st: 'rest', off: false, room: false, eyes: 0, glint: 0, mic: 0, level: 0, tx: 0, ty: 0, near: false, drag: false, hearTill: 0, busyAt: 0, top: -999 };   // top: something sits right above him, what flies off him fades before it
   let feel = null, act = null, nextAct = 9, blinkAt = 2, eyeAs = 'heart', bits = [], owed = {}, now = 0, lively = 1, swayV = 0;
 
   const set = (name, secs = 4) => { if (!M[name]) return; feel = name == 'calm' ? null : { name, at: now, till: now + secs, new: true }; act = null };
@@ -130,7 +130,7 @@ const Face = (() => {
       b.r += b.spin * dt;
       const pop = Math.min(1, b.age * 9), S = b.size * (b.k == 'z' ? .55 + u * .7 : pop * (1.15 - .15 * pop)) * (u > .75 && b.k != 'drip' ? 1 - (u - .75) * 1.6 : 1);
       g.save(); g.translate(b.x + (b.k == 'z' || b.k == 'heart' ? Math.sin(b.age * 3 + b.size * 9) * 3 : 0), b.y); g.rotate(b.r); g.scale(S, S);
-      g.globalAlpha = Math.min(1, b.age * 8) * Math.min(1, (1 - u) * 3.5); g.fillStyle = b.c; g.lineJoin = g.lineCap = 'round';
+      g.globalAlpha = Math.min(1, b.age * 8) * Math.min(1, (1 - u) * 3.5) * clamp((b.y - s.top) / 10, 0, 1); g.fillStyle = b.c; g.lineJoin = g.lineCap = 'round';
       // a thin dark edge keeps them readable over a white page
       g.strokeStyle = 'rgba(14,21,48,.42)'; g.lineWidth = 2;
       if (shapes[b.k]) { shapes[b.k](g); g.stroke(); g.fill() }

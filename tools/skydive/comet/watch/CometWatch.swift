@@ -1,5 +1,5 @@
 // Comet on the wrist: the same Comet as the Mac's, live. Speak to it, watch it work, hear the answer.
-// The look is a line-for-line port of ../ui.html (the watch has no web view): change that, change this.
+// How he looks and feels is Face.swift, a port of ../face.js; the bubble follows ../ui.html.
 // Same sealed relay as the phone's Comet. Pairing is the Island link (…#c=…&k=…), given as pair.txt
 // inside the app at build time; never in the repo. Without it the app runs as a demo.
 import SwiftUI
@@ -62,7 +62,7 @@ struct Moment: Equatable {
         if speaking { return .say }
         if !pending.isEmpty { return .think }
         if let m = Mood(rawValue: scene.st) { return m }
-        if !scene.ear.isEmpty { return .listen }
+        if scene.ear == "phone" { return .listen }   // the phone's or this watch's mic; the Mac being ready all day is not listening
         return scene.busy && scene.st.isEmpty ? .think : .idle
     }
     var answered: Bool { pending.isEmpty && !scene.busy && !scene.answer.isEmpty && dismissed != scene.id && (scene.closed != scene.id || speaking) }   // gone from the Mac, gone here (once read out)
@@ -89,11 +89,12 @@ struct Moment: Equatable {
     // Follow the Mac while the app is in front; quicker when something is happening.
     func wake(_ on: Bool) {
         if !on, kept { return }   // wrist down in the middle of something: keep following
-        poll?.cancel(); poll = nil
+        poll?.cancel(); poll = nil; pose()
         guard on, paired else { return }
         poll = Task {
             while !Task.isCancelled {
-                if let d = await read() { offline = false; take(d) } else if !Task.isCancelled { offline = true }
+                if let d = await read() { offline = false; lost = 0; take(d) } else if !Task.isCancelled { lost += 1; if lost > 2 { offline = true } }   // one missed read is not being away
+                face.off = offline
                 expire()
                 keep()
                 try? await Task.sleep(for: .seconds(scene.busy || !pending.isEmpty || !scene.ear.isEmpty ? 1 : 2.5))
@@ -107,7 +108,15 @@ struct Moment: Equatable {
         if answered, !speaking, ended > 0, Date().timeIntervalSince1970 * 1000 - ended > 60_000 { dismissed = scene.id }
     }
 
+    private var lost = 0, felt = 0.0
+    // `-feel love` at launch, to look at one
+    private func pose() { if let f = UserDefaults.standard.string(forKey: "feel") { face.set(f, 600) } }
     private func take(_ d: [String: Any]) {
+        // the face he makes on the Mac, once, and only while it is news
+        if let f = d["feel"] as? [String: Any], let at = f["at"] as? Double, at != felt {
+            felt = at
+            if abs(Date().timeIntervalSince1970 * 1000 - at) < 20_000, !hearing, let m = f["m"] as? String { face.set(m, min(8, f["s"] as? Double ?? 3)) }
+        }
         ended = d["t1"] as? Double ?? 0
         var s = Moment()
         s.id = d["id"] as? String ?? ""; s.closed = d["closed"] as? String ?? ""; s.q = d["q"] as? String ?? ""; s.answer = d["answer"] as? String ?? ""; s.now = d["now"] as? String ?? ""
@@ -225,7 +234,20 @@ struct Moment: Equatable {
 
     @Published var holding: Date?        // a finger resting on Comet
     @Published var freshAt: Date?        // it burst and came back: a new chat
-    func burst() { freshAt = Date(); WKInterfaceDevice.current().play(.success) }
+    // A finger going back and forth on him: he likes it, and after a while he loves it. His eyes follow it.
+    let face = Face()
+    private var rubX = 0.0, rubWay = 0.0, rubDir = 0.0, rubTurns = 0, rubs = 0, rubAt = Date.distantPast
+    func stroke(_ v: DragGesture.Value, wide: Double) {
+        face.near = true; face.tx = max(-1, min(1, v.location.x / wide * 2 - 1)); face.ty = max(-1, min(1, v.location.y / wide * 2 - 1))
+        guard !hearing else { return }
+        let dx = v.location.x - rubX; guard abs(dx) > 2 else { return }
+        rubX = v.location.x; rubWay += abs(dx); let d = dx > 0 ? 1.0 : -1.0; if d != rubDir { rubDir = d; rubTurns += 1 }
+        guard rubTurns >= 3, rubWay > 80 else { return }
+        rubTurns = 1; rubWay = 20; rubs = Date().timeIntervalSince(rubAt) < 6 ? rubs + 1 : 1; rubAt = Date()
+        face.set(rubs > 4 ? "love" : "pet", 2.4); WKInterfaceDevice.current().play(.click)
+    }
+    func letGo() { face.near = false; face.tx = 0; face.ty = 0; rubTurns = 0; rubWay = 0; rubDir = 0 }
+    func burst() { DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { self.face.set("hello", 2) }; freshAt = Date(); WKInterfaceDevice.current().play(.success) }
     // the Mac knows these words: it forgets the talk so far
     func newChat() {
         hush(); dismissed = scene.id; pending = ""; holding = nil; cid = UUID().uuidString; burst()
@@ -280,35 +302,20 @@ struct Moment: Equatable {
 
 // MARK: - The character (ui.html: hill)
 
-typealias RGB = (Double, Double, Double)
-private func hex(_ v: Int) -> RGB { (Double(v >> 16 & 255) / 255, Double(v >> 8 & 255) / 255, Double(v & 255) / 255) }
-private func color(_ c: RGB, _ a: Double = 1) -> Color { Color(red: c.0, green: c.1, blue: c.2).opacity(a) }
-private func lerp(_ a: Double, _ b: Double, _ t: Double) -> Double { a + (b - a) * t }
-private func mix(_ a: RGB, _ b: RGB, _ t: Double) -> RGB { (lerp(a.0, b.0, t), lerp(a.1, b.1, t), lerp(a.2, b.2, t)) }
-private let agy = [hex(0x4285F4), hex(0xEA4335), hex(0xFBBC04), hex(0x34A853)]
-private let grey = hex(0x707892), ink = hex(0x0E1530), tau = Double.pi * 2
-private func pt(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: x, y: y) }
-private func oval(_ x: Double, _ y: Double, _ rx: Double, _ ry: Double) -> Path { Path(ellipseIn: CGRect(x: x - rx, y: y - ry, width: rx * 2, height: ry * 2)) }
-
-// How far into each mood it is, eased from frame to frame.
-final class Pose { var listen = 0.0, think = 0.0, work = 0.0, say = 0.0, stop = 0.0, level = 0.0, t = 0.0 }
-
 struct Ghost: View {
     var mood: Mood
-    @State private var s = Pose()
+    var face: Face
+    var loud: () -> Double = { -1 }   // the watch's own mic, -1 when it is off
     var k = 0.64          // points per unit of the drawing
     var holding: Date? = nil, freshAt: Date? = nil
 
     var body: some View {
-        TimelineView(.animation) { line in
+        // 30 a second is as smooth as he needs, at half the battery
+        TimelineView(.animation(minimumInterval: 1 / 30)) { line in
             Canvas { g, size in
-                let t = line.date.timeIntervalSinceReferenceDate
-                let dt = max(0, min(0.1, t - s.t)); s.t = t
-                let e = 1 - exp(-dt * 11)
-                s.listen = lerp(s.listen, mood == .listen ? 1 : 0, e); s.think = lerp(s.think, mood == .think ? 1 : 0, e)
-                s.work = lerp(s.work, mood == .work ? 1 : 0, e); s.say = lerp(s.say, mood == .say ? 1 : 0, e); s.stop = lerp(s.stop, mood == .stop ? 1 : 0, e)
-                let chatter = max(0, sin(t * 9) * 0.4 + sin(t * 23) * 0.3 + 0.2)
-                s.level = lerp(s.level, mood == .say || mood == .listen ? chatter : 0, 1 - exp(-dt * 20))
+                let t = line.date.timeIntervalSinceReferenceDate, real = loud()
+                face.state(mood == .idle ? "rest" : mood.rawValue)
+                face.mic = real >= 0 ? min(1, real * 1.3) : 0.25 + 0.15 * sin(t * 6)
                 g.translateBy(x: size.width / 2, y: 130 * k + 44)
                 g.scaleBy(x: k, y: k)
                 fresh(&g, line.date, t)
@@ -342,105 +349,9 @@ struct Ghost: View {
             let x = min(1, (u - 0.55) / 0.6), pop = 1 + 2.7 * pow(x - 1, 3) + 1.7 * pow(x - 1, 2)
             g.translateBy(x: 0, y: -44); g.scaleBy(x: pop, y: pop); g.translateBy(x: 0, y: 44)
         }
-        draw(&g, t, happy: u > 1.3 && u < 2)
+        face.draw(g, t)
     }
 
-    private func draw(_ g: inout GraphicsContext, _ t: Double, happy: Bool) {
-        let T = s.think, K = s.work, br = sin(t * 2) * 0.02, lv = s.level, stop = s.stop, hop = abs(sin(t * 5)) * K
-        // thoughts: they bud on the head, swell as they drift up and pop
-        if T > 0.05 {
-            for i in 0..<3 {
-                let turn = t * 0.42 + Double(i) / 3, u = turn.truncatingRemainder(dividingBy: 1), up = 1 - pow(1 - u, 2)
-                let R = max(0, (2.5 + 7 * u) * T * (u > 0.9 ? (1 - u) * 10 : 1))
-                let x = 14 + up * 46 + sin(t * 2 + Double(i) * 2) * 2, y = -50 - up * 20 - sin(u * .pi) * 5 - 46
-                g.fill(oval(x, y, R, R), with: .color(color(agy[(Int(turn.truncatingRemainder(dividingBy: 4)) + i) % 4], min(1, u * 6))))
-            }
-        }
-        g.translateBy(x: 0, y: -hop * 5)
-        g.rotate(by: .radians(sin(t * 1.1) * 0.03 + T * (-0.1 + sin(t * 1.5) * 0.045) + K * sin(t * 5) * 0.03))
-        g.scaleBy(x: 1 + br + lv * 0.07 + stop * 0.12 - T * 0.02 + K * (0.03 - hop * 0.05), y: 1 - br + lv * 0.12 - stop * 0.2 + T * 0.03 - K * (0.04 - hop * 0.07))
-        func h(_ i: Int) -> Double { -6 + sin(t * (3 + lv * 2 + K * 4) + Double(i) * 1.9) * (3 + lv * 7 + K * 2) * (1 - stop * 0.7) }
-        var skin = Path()
-        skin.move(to: pt(-50, h(0)))
-        skin.addCurve(to: pt(0, -98), control1: pt(-52, -34), control2: pt(-34, -98))
-        skin.addCurve(to: pt(50, h(4)), control1: pt(34, -98), control2: pt(52, -34))
-        for i in (0...3).reversed() { let x = -50 + Double(i) * 25; skin.addQuadCurve(to: pt(x, h(i)), control: pt(x + 12.5, h(i) + 17)) }
-        skin.closeSubpath()
-
-        var paint = g
-        paint.clip(to: skin)
-        let all = Path(CGRect(x: -70, y: -110, width: 140, height: 140))
-        paint.fill(all, with: .color(color(mix(agy[0], grey, stop * 0.8))))
-        let o = sin(t * 0.9) * 8
-        func pool(_ p: CGPoint, _ r: Double, _ c: RGB) {
-            let k = mix(c, grey, stop * 0.8)
-            paint.fill(all, with: .radialGradient(Gradient(stops: [.init(color: color(k), location: 0), .init(color: color(k, 0.85), location: 0.45), .init(color: color(k, 0), location: 1)]), center: p, startRadius: 0, endRadius: r))
-        }
-        // while it thinks the colours turn over inside it
-        func turn(_ x: Double, _ y: Double, _ k: Double) -> CGPoint { let a = t * 1.7 + k * tau / 4; return pt(lerp(x, cos(a) * 38, T * 0.8), lerp(y, -52 + sin(a) * 42, T * 0.8)) }
-        pool(turn(-44, -30 + o, 2), 62, agy[3]); pool(turn(10 + o, -104, 3), 56, agy[1]); pool(turn(-30, -82 - o * 0.5, 2.9), 42, agy[2]); pool(turn(48, -52, 0), 50, hex(0x5B6CF0)); pool(pt(0, 0), 60, agy[0])
-        paint.fill(oval(0, 0, 13, 6).applying(CGAffineTransform(rotationAngle: -0.7).concatenating(CGAffineTransform(translationX: -17, y: -80))), with: .color(.white.opacity(0.26)))
-
-        // it looks up to one side, then the other, one eye narrowed
-        let side = tanh(sin(t * 0.95) * 5), blink = t.truncatingRemainder(dividingBy: 4.2) < 0.12 ? 0.1 : 1.0
-        let lx = lerp(lerp(0, 4 + side * 4, T), 0, stop), ly = lerp(lerp(0, -7.5, T), 2, stop), eh = lerp(lerp(9, 11, s.listen), 1.8, stop) * blink
-        for eye in [-1.0, 1.0] {
-            let H = eh * (1 - T * (eye * side < 0 ? 0.42 : 0.05)), X = eye * 15 + lx
-            if happy {
-                var arc = Path()
-                arc.addArc(center: pt(X, -47 + ly), radius: 7, startAngle: .radians(.pi * 1.15), endAngle: .radians(.pi * 1.85), clockwise: false)
-                g.stroke(arc, with: .color(color(ink)), style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                continue
-            }
-            g.fill(oval(X, -50 + ly, 6.2, H), with: .color(color(ink)))
-            if H > 4 { g.fill(oval(X - 1.8 + T * 2.6, -50 + ly - H * 0.45, 2.2, 2.2), with: .color(.white)) }
-        }
-        let mo = s.say * lv * 9
-        if mo > 0.6 { g.fill(oval(lx * 0.7, -31 + ly, 5.5, mo * 0.7 + 1), with: .color(color(ink))) }
-        guard T > 0.05 else { return }
-        // a small crooked mouth and a hand tapping the chin
-        var mouth = Path()
-        mouth.move(to: pt(lx - 5, -33)); mouth.addQuadCurve(to: pt(lx + 5, -34.5), control: pt(lx, -35.5 + side))
-        g.stroke(mouth, with: .color(color(ink, T)), style: StrokeStyle(lineWidth: 2.6, lineCap: .round))
-        let tap = max(0, sin(t * 5.2)) * 2.5 * (sin(t * 1.3) > -0.2 ? 1 : 0), hx = 12 + lx * 0.6, hy = -20 + (1 - T) * 16 - tap
-        func paw(_ c: RGB, _ r: Double, _ d: Double, _ alpha: Double) {
-            var p = Path()
-            p.addArc(center: pt(hx, hy + d), radius: r, startAngle: .radians(.pi * 0.75), endAngle: .radians(.pi * 1.85), clockwise: false)
-            p.addQuadCurve(to: pt(36, -6), control: pt(hx + 20, hy + 2))
-            p.addLine(to: pt(22, -5))
-            p.addQuadCurve(to: pt(hx + cos(.pi * 0.75) * r, hy + d + sin(.pi * 0.75) * r), control: pt(hx + 2, hy + r + 6))
-            p.closeSubpath()
-            var hand = g
-            hand.opacity = alpha
-            hand.fill(p, with: .linearGradient(Gradient(stops: [.init(color: color(c), location: 0), .init(color: color(c, 0.85), location: 0.3), .init(color: color(c, 0), location: 1)]), startPoint: pt(hx, hy), endPoint: pt(34, -4)))
-        }
-        paw(ink, 10.5, 1, T * 0.3); paw(hex(0x8DB2FF), 9, 0, T)
-    }
-}
-
-// Listening: four strands that swell with the voice (ui.html: strands).
-struct Strands: View {
-    var loud: () -> Double = { -1 }
-    var body: some View {
-        TimelineView(.animation) { line in
-            Canvas { g, size in
-                let t = line.date.timeIntervalSinceReferenceDate
-                let real = loud(), mic = real >= 0 ? real : max(0, sin(t * 9) * 0.4 + sin(t * 23) * 0.3 + 0.2), amp = 0.3 + min(1, mic * 1.6) * 0.7
-                g.scaleBy(x: size.width / 170, y: size.width / 170)
-                for (i, c) in agy.enumerated() {
-                    var p = Path()
-                    let ph = Double(i) * tau / 4
-                    for x in stride(from: 3.0, through: 167, by: 2) {
-                        let u = x / 170
-                        let y = 24 + sin(u * tau * 1.6 - t * 5 + ph) * (0.72 + 0.28 * sin(t * Double(3 + i) + Double(i) * 2)) * pow(sin(u * .pi), 0.9) * amp * 21
-                        if x == 3 { p.move(to: pt(x, y)) } else { p.addLine(to: pt(x, y)) }
-                    }
-                    g.stroke(p, with: .color(color(c)), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
-                }
-            }
-        }
-        .aspectRatio(170 / 48, contentMode: .fit)
-    }
 }
 
 // MARK: - The bubble (ui.html: .b, fmt)
@@ -574,7 +485,7 @@ struct Home: View {
         let alone = comet.hearing || !(comet.scene.busy || !comet.pending.isEmpty || comet.answered)
         ZStack(alignment: alone ? .center : .bottom) {
             if alone {
-                if comet.mood == .listen { Strands(loud: { comet.loudness }).transition(.opacity) }   // the voice passes behind it
+                Color.clear   // nothing around him: hearing shows at his own ear
             } else {
                 VStack(spacing: 0) {
                     GeometryReader { room in
@@ -593,12 +504,13 @@ struct Home: View {
                         .animation(.easeOut(duration: 0.2), value: comet.mood)
                 }
             }
-            Ghost(mood: comet.mood, k: alone ? 0.9 : 0.64, holding: comet.holding, freshAt: comet.freshAt)
+            let _ = comet.face.low = !alone
+            Ghost(mood: comet.mood, face: comet.face, loud: { comet.loudness }, k: alone ? 0.9 : 0.64, holding: comet.holding, freshAt: comet.freshAt)
                 .offset(y: alone ? -12 : 0)
-                .opacity(comet.offline ? 0.55 : 1)
                 .allowsHitTesting(false)
             // tap Comet to talk, tap again to send, hold for a new chat
             Color.clear.frame(width: alone ? 130 : 100, height: alone ? 120 : 72).contentShape(Rectangle())
+                .simultaneousGesture(DragGesture(minimumDistance: 6).onChanged { comet.stroke($0, wide: alone ? 130 : 100) }.onEnded { _ in comet.letGo() })
                 .onTapGesture { comet.listen() }
                 .onLongPressGesture(minimumDuration: 0.7) { if !comet.hearing { comet.newChat() } } onPressingChanged: { comet.holding = $0 && !comet.hearing ? Date() : nil }
                 .accessibilityLabel(comet.hearing ? "Send" : "Talk to Comet")

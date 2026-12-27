@@ -504,7 +504,7 @@ html.portRot .peekFull .peekPane{position:absolute;left:50%;top:50%;width:100cqh
 .cmSeat{position:relative;height:136px;transition:height .32s cubic-bezier(.2,1.1,.4,1);clip-path:inset(-44px 0 0);pointer-events:none}
 .cm.up .cmSeat{height:136px}
 .cmSeat canvas{position:absolute;left:0;bottom:0;width:100%;height:180px}
-#cmHill{position:absolute;left:50%;bottom:0;width:160px;height:100%;margin-left:-80px;pointer-events:auto;border-radius:44px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#cmHill{position:absolute;left:50%;bottom:0;width:160px;height:100%;margin-left:-80px;pointer-events:auto;border-radius:44px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:pan-y}
 #cmHill:focus-visible{outline:2px solid #fff;outline-offset:-2px}
 #cmX{position:absolute;right:0;top:50%;margin-top:-22px;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.12);display:grid;place-items:center;pointer-events:auto}
 #cmX svg{width:16px;height:16px}
@@ -586,6 +586,7 @@ html.portRotL{--st:env(safe-area-inset-left);--sb:env(safe-area-inset-right);--s
 html.portRotR{--st:env(safe-area-inset-right);--sb:env(safe-area-inset-left);--sl:env(safe-area-inset-top);--sr:env(safe-area-inset-bottom)}
 </style>
 <script src="stage.js?v=1"></script>
+<script src="../tools/skydive/comet/face.js?v=1"></script>
 <script>
 (function(){
   var H=document.documentElement,coarse=matchMedia("(pointer:coarse)"),last="";
@@ -2002,12 +2003,10 @@ $("notify").onclick = async () => {
 // Comet on the phone. Everything happens on the Mac's own Comet: this sends taps, voice and typing, and shows its steps and answer.
 const comet = (() => {
   const cm = $("cm"), hillB = $("cmHill"), T = $("cmT"), form = $("cmAsk"), g = $("cmC").getContext("2d");
-  const TAU = Math.PI * 2, AGY = ["#4285F4", "#EA4335", "#FBBC04", "#34A853"], GREY = [112, 120, 146];
-  const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), lerp = (a, b, t) => a + (b - a) * t, mix = (a, b, t) => a.map((v, i) => lerp(v, b[i], t)), css = (c, a = 1) => `rgba(${c.map(Math.round).join()},${a})`;
-  const CK = '<svg class="ck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+    const CK = '<svg class="ck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
   // phase: idle, starting (mic opening), listen, sent (on its way to the Mac)
   let phase = "idle", cid = "", sentAt = 0, rec = null, stream = null, chunks = [], audio = null, buf = null, an = null, t0 = 0, note = "", shut = localStorage.cometShut || "", openSteps = "", stale = false, held = false, typing = false;
-  const s = {listen: 0, think: 0, work: 0, say: 0, stop: 0, press: 0, up: 0, level: 0, mic: 0, hop: 0}, live = () => box.comet || {};
+  const live = () => box.comet || {};
   const pop = (el, from) => el.animate([{transform: from, opacity: 0}, {transform: "none", opacity: 1}], {duration: 380, easing: "cubic-bezier(.2,1.2,.4,1)"});
   const tell = async (what, more = {}) => { const r = await send("comet", {do: what, cid, ...more}); return !!r?.ok; };
 
@@ -2049,7 +2048,7 @@ const comet = (() => {
   $("cmFlip").onclick = () => { face = face === "user" ? "environment" : "user"; camOn(); };
 
   /* Talking: tap, talk, tap. */
-  function free() { stream?.getTracks().forEach(t => t.stop()); audio?.close().catch(() => {}); stream = audio = an = null; s.mic = 0; }
+  function free() { stream?.getTracks().forEach(t => t.stop()); audio?.close().catch(() => {}); stream = audio = an = null; }
   async function listen() {
     cid = Math.random().toString(36).slice(2); const me = cid; phase = "starting"; note = ""; chunks = []; draw();
     tell("listen");
@@ -2093,7 +2092,7 @@ const comet = (() => {
   function type(on) {
     if (typing === on) return; typing = on;
     form.classList.toggle("hide", !on);
-    if (on) { s.hop = 1; form.animate([{transform: "translateY(-32px) scale(.3,.6)", opacity: 0, borderRadius: "60px"}, {transform: "none", opacity: 1, borderRadius: "26px"}], {duration: 460, easing: "cubic-bezier(.2,1.25,.4,1)"}); }
+    if (on) { Face.kick(150, 1); form.animate([{transform: "translateY(-32px) scale(.3,.6)", opacity: 0, borderRadius: "60px"}, {transform: "none", opacity: 1, borderRadius: "26px"}], {duration: 460, easing: "cubic-bezier(.2,1.25,.4,1)"}); }
     else { T.value = ""; grow(); T.blur(); }
     draw();
   }
@@ -2106,16 +2105,27 @@ const comet = (() => {
   form.onsubmit = e => { e.preventDefault(); go(); };
   $("cmGo").onpointerdown = e => e.preventDefault();   // keep the keyboard until it is sent
 
-  let hold = 0, x = 0, y = 0, down = false;
+  let hold = 0, x = 0, y = 0, down = false, rub = {on: false, x: 0, way: 0, turns: 0, dir: 0, n: 0, at: 0};
+  // A finger going back and forth on him: he likes it, and after a while he loves it. His eyes follow it.
+  const look = e => { const b = hillB.getBoundingClientRect(), k = v => Math.max(-1, Math.min(1, v)); Face.s.tx = k((e.clientX - b.left - b.width / 2) / 80); Face.s.ty = k((e.clientY - b.top - b.height * .45) / 80); };
+  const lookAway = () => { Face.s.tx = Face.s.ty = 0; Face.s.near = rub.on = false; };
+  function stroke(e) {
+    if (!rub.on || phase !== "idle") return;
+    const dx = e.clientX - rub.x; if (Math.abs(dx) < 3) return;
+    rub.x = e.clientX; rub.way += Math.abs(dx); const d = Math.sign(dx); if (d !== rub.dir) { rub.dir = d; rub.turns++; }
+    if (rub.turns < 3 || rub.way < 110) return;
+    rub.turns = 1; rub.way = 30; rub.n = Date.now() - rub.at < 6000 ? rub.n + 1 : 1; rub.at = Date.now();
+    Face.set(rub.n > 4 ? "love" : "pet", 2.4); navigator.vibrate?.(8);
+  }
   const release = e => { if (!held) return; e.preventDefault(); held = false; if (typing) T.focus(); };
   hillB.addEventListener("pointerdown", e => {
     if (stale || e.button) return;
-    down = true; held = false; x = e.clientX; y = e.clientY; clearTimeout(hold);
+    down = true; held = false; x = e.clientX; y = e.clientY; clearTimeout(hold); look(e); Face.s.near = true; rub = {...rub, on: true, x, way: 0, turns: 0, dir: 0};
     if (phase === "idle" && !typing) hold = setTimeout(() => { held = true; down = false; navigator.vibrate?.(12); type(true); }, 420);
   });
-  hillB.addEventListener("pointermove", e => { if (down && Math.hypot(e.clientX - x, e.clientY - y) > 12) { down = false; clearTimeout(hold); } });
-  hillB.addEventListener("pointerup", e => { clearTimeout(hold); if (down) { down = false; tap(); } else if (e.pointerType === "mouse") release(e); });
-  hillB.addEventListener("pointercancel", () => { down = false; clearTimeout(hold); });
+  hillB.addEventListener("pointermove", e => { if (rub.on) { look(e); stroke(e); } if (down && Math.hypot(e.clientX - x, e.clientY - y) > 12) { down = false; clearTimeout(hold); } });
+  hillB.addEventListener("pointerup", e => { clearTimeout(hold); lookAway(); if (down) { down = false; tap(); } else if (e.pointerType === "mouse") release(e); });
+  hillB.addEventListener("pointercancel", () => { lookAway(); down = false; clearTimeout(hold); });
   hillB.addEventListener("touchend", e => { if (held) release(e); }, {passive: false});
   hillB.addEventListener("mousedown", e => e.preventDefault());
   hillB.addEventListener("contextmenu", e => e.preventDefault());
@@ -2204,7 +2214,7 @@ const comet = (() => {
   };
   $("cmBrainGem").onclick = () => { syncBrain("gemini"); tell("brain", {brain: "gemini"}); };
   $("cmBrainCla").onclick = () => { syncBrain("claude"); tell("brain", {brain: "claude"}); };
-  let lastId = "";
+  let lastId = "", felt = null;
   function draw(off = stale) {
     stale = off;
     const c = live(), busy = !!c.busy && !stale;
@@ -2214,7 +2224,7 @@ const comet = (() => {
     const waiting = phase === "sent" && !busy, list = c.steps || [];
     Stage.keep(c.ic); drawSide(c);
     cm.classList.toggle("hide", stale && !c.answer && !(c.side || []).some(j => j.a));
-    cm.classList.toggle("up", phase !== "idle" || busy || c.ear === "mac" || typing);
+    cm.classList.toggle("up", phase !== "idle" || busy || typing);
     $("cmX").classList.toggle("hide", phase !== "listen" && phase !== "starting");
     const camActive = !!cam || $("cmEyeCam").getAttribute("aria-pressed") === "true";
     $("cmEyeCam").classList.toggle("hide", !camActive && phase !== "listen" && phase !== "starting" && !typing);
@@ -2247,48 +2257,29 @@ const comet = (() => {
     const fresh = c.answer && !busy && c.id !== shut && Date.now() - c.t1 < (c.brief ? 6000 : 600000), text = note || (phase === "idle" && fresh ? c.answer : "");
     set($("cmBottom"), text ? `<div class="cmBlob cmOut${note || c.bad ? " bad" : ""}">${answer(text)}${!note && c.check ? `<div class="cmChk ${c.check}">${c.check === "run" ? "<i></i>Checking that it really worked" : c.check === "ok" ? CK + "Checked, all good" : "Something was off, see above"}</div>` : ""}<button id="cmShut" aria-label="Close answer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>` : "", "translateY(-24px) scale(.6)");
     if ($("cmShut")) $("cmShut").onclick = () => { if (note) note = ""; else { shut = localStorage.cometShut = c.id + (busy ? "p" : ""); if (!busy) tell("dismiss"); } draw(); };
-    mood = phase === "listen" || phase === "starting" || c.ear === "mac" && !busy ? "listen" : waiting ? "think" : busy ? (list.length && !c.now ? "work" : "think") : c.answer && c.bad && fresh && c.closed !== c.id ? "stop" : fresh && Date.now() - c.t1 < 1800 ? "say" : "rest";
+    mood = phase === "listen" || phase === "starting" || c.st === "listen" && c.ear && !busy ? "listen" : waiting ? "think" : busy ? (list.length && !c.now ? "work" : "think") : c.answer && c.bad && fresh && c.closed !== c.id ? "stop" : !voiceOut.paused && voiceOut.src !== QUIET || fresh && Date.now() - c.t1 < 1800 ? "say" : "rest";
+    // the face he makes on the Mac, once, and only while it is news
+    if (c.feel && c.feel.at !== felt) { const first = felt === null; felt = c.feel.at; if (!first && Math.abs(Date.now() - c.feel.at) < 20000 && phase === "idle") Face.set(c.feel.m, Math.min(8, c.feel.s)); }
+    else if (felt === null) felt = 0;
+    Face.s.off = stale; Face.state(mood);
   }
   setInterval(() => { if (view !== "list" && cam) camOff(); if (!document.hidden && view === "list" && box.state) { if (phase === "listen" && Date.now() - t0 > 120000) process(); draw(); } }, 1000);
 
-  /* Same character as on the Mac (tools/skydive/comet/ui.html) */
-  let mood = "rest", last = 0, amp = 0, W = 0;
-  function hill(t) {
-    const T = s.think, K = s.work, P = s.press, br = Math.sin(t * 2) * .02, lv = s.level, hop = Math.abs(Math.sin(t * 5)) * K + s.hop * 2.4;
-    if (T > .05 && !$("cmCard")) for (let i = 0; i < 3; i++) { const u = (t * .42 + i / 3) % 1, up = 1 - Math.pow(1 - u, 2), R = (2.5 + 6 * u) * T * (u > .9 ? (1 - u) * 10 : 1); g.beginPath(); g.arc(14 + up * 46 + Math.sin(t * 2 + i * 2) * 2, -46 - up * 16, Math.max(0, R), 0, TAU); g.fillStyle = css(rgb(AGY[(Math.floor(t * .42 + i / 3) + i) % 4]), Math.min(1, u * 6)); g.fill(); }
-    g.translate(0, 46 - hop * 5); g.rotate(Math.sin(t * 1.1) * .03 + T * (-.1 + Math.sin(t * 1.5) * .045) + K * Math.sin(t * 5) * .03);
-    g.scale(1 + br + lv * .07 + s.stop * .12 - T * .02 + K * (.03 - hop * .05) + P * .16, 1 - br + lv * .12 - s.stop * .2 + T * .03 - K * (.04 - hop * .07) - P * .24);
-    const h = i => -6 + Math.sin(t * (3 + lv * 2 + K * 4) + i * 1.9) * (3 + lv * 7 + K * 2) * (1 - s.stop * .7);
-    g.beginPath(); g.moveTo(-50, h(0)); g.bezierCurveTo(-52, -34, -34, -98, 0, -98); g.bezierCurveTo(34, -98, 52, -34, 50, h(4)); for (let i = 3; i >= 0; i--) { const x = -50 + i * 25; g.quadraticCurveTo(x + 12.5, h(i) + 17, x, h(i)); } g.closePath();
-    const G = (x, y, r, c, a = 1) => { const k = mix(rgb(c), GREY, s.stop * .8), q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, css(k, a)); q.addColorStop(.45, css(k, a * .85)); q.addColorStop(1, css(k, 0)); g.fillStyle = q; g.fillRect(-70, -110, 140, 140); };
-    g.save(); g.clip(); g.fillStyle = css(mix(rgb(AGY[0]), GREY, s.stop * .8)); g.fillRect(-70, -110, 140, 140);
-    const o = Math.sin(t * .9) * 8, M = Math.max(T * .8, P * .9), turn = (x, y, k) => { const a = t * (1.7 + P * 4) + k * TAU / 4; return [lerp(x, Math.cos(a) * 38, M), lerp(y, -52 + Math.sin(a) * 42, M)]; };
-    G(...turn(-44, -30 + o, 2), 62, AGY[3]); G(...turn(10 + o, -104, 3), 56, AGY[1]); G(...turn(-30, -82 - o * .5, 2.9), 42, AGY[2]); G(...turn(48, -52, 0), 50, "#5B6CF0"); G(0, 0, 60, AGY[0]);
-    g.fillStyle = "rgba(255,255,255,.26)"; g.beginPath(); g.ellipse(-17, -80, 13, 6, -.7, 0, TAU); g.fill(); g.restore();
-    const side = Math.tanh(Math.sin(t * .95) * 5), blink = t % 4.2 < .12 ? .1 : 1, lx = lerp(lerp(Math.sin(t * .4) * 3, 4 + side * 4, T), 0, s.stop), ly = lerp(lerp(typing ? 5 : 0, -7.5, T), 2, s.stop), eh = lerp(lerp(9, 11, s.listen), 1.8, s.stop) * blink;
-    for (const e of [-1, 1]) { const H = eh * (1 - T * (e * side < 0 ? .42 : .05)), X = e * 15 + lx; g.fillStyle = "#0E1530"; g.beginPath(); g.ellipse(X, -50 + ly, 6.2, H, 0, 0, TAU); g.fill(); if (H > 4) { g.fillStyle = "#fff"; g.beginPath(); g.arc(X - 1.8 + T * 2.6, -50 + ly - H * .45, 2.2, 0, TAU); g.fill(); } }
-    const mo = s.say * lv * 9; if (mo > .6) { g.fillStyle = "#0E1530"; g.beginPath(); g.ellipse(lx * .7, -31 + ly, 5.5, mo * .7 + 1, 0, 0, TAU); g.fill(); }
-  }
+  /* The very same face as on the Mac: tools/skydive/comet/face.js draws him, here he only gets a place to sit. No waves around him. */
+  let mood = "rest", last = 0, W = 0, press = 0;
+  Face.s.top = -103;   // the card above him
   function frame(now) {
     requestAnimationFrame(frame);
-    const calm = mood === "rest" && !down && !typing && s.up < .02 && s.hop < .02 && s.press < .02;
-    if (document.hidden || view !== "list" || now - last < (calm ? 60 : 14)) return;
-    const t = now / 1000, dt = Math.min(.1, (now - last) / 1000), e = 1 - Math.exp(-dt * 11); last = now;
-    const c = $("cmC"), w = c.clientWidth; if (!w) return;
+    if (document.hidden || view !== "list" || now - last < (Face.lively || down || rub.on || typing ? 14 : 45)) return;
+    const t = now / 1000, dt = Math.min(.1, (now - last) / 1000), c = $("cmC"), w = c.clientWidth; last = now; if (!w) return;
     if (w !== W) { W = w; c.width = w * 2; c.height = 360; }
-    if (an) { an.getByteTimeDomainData(buf); let p = 0; for (const v of buf) p = Math.max(p, Math.abs(v - 128)); s.mic = Math.min(1, p / 60); }
-    else s.mic = mood === "listen" ? .25 + .15 * Math.sin(t * 6) : 0;
-    for (const k of ["listen", "think", "work", "say", "stop"]) s[k] = lerp(s[k], mood === k ? 1 : 0, e);
-    s.press = lerp(s.press, down ? 1 : 0, 1 - Math.exp(-dt * (down ? 6 : 18))); s.hop = lerp(s.hop, 0, 1 - Math.exp(-dt * 7)); s.up = lerp(s.up, cm.classList.contains("up") ? 1 : 0, e);
-    s.level = lerp(s.level, mood === "listen" ? s.mic : mood === "say" ? Math.max(0, Math.sin(t * 9) * .4 + Math.sin(t * 23) * .3 + .2) : 0, 1 - Math.exp(-dt * 20));
+    let mic = mood === "listen" ? .25 + .15 * Math.sin(t * 6) : 0;
+    if (an) { an.getByteTimeDomainData(buf); let p = 0; for (const v of buf) p = Math.max(p, Math.abs(v - 128)); mic = Math.min(1, p / 60); }
+    Face.s.mic = mic;
+    press += ((down ? 1 : 0) - press) * (1 - Math.exp(-dt * (down ? 6 : 18)));
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height);
-    // the voice: four strands passing behind it, edge to edge
-    if (s.listen > .02) {
-      amp = lerp(amp, .22 + s.mic * .78, 1 - Math.exp(-dt * 16)); g.setTransform(2, 0, 0, 2, 0, 0); g.lineWidth = 3; g.lineCap = g.lineJoin = "round";
-      const L = 48, R = w - 96;   // clear of the cancel button, the same on both sides
-      AGY.forEach((col, i) => { g.beginPath(); for (let x = 0; x <= R; x += 3) { const u = x / R; g.lineTo(L + x, 112 + Math.sin(u * TAU * 2.4 - t * 5 + i * TAU / 4) * (.72 + .28 * Math.sin(t * (3 + i) + i * 2)) * Math.pow(Math.sin(u * Math.PI), .8) * amp * 34 * s.listen); } g.strokeStyle = css(rgb(col), s.listen); g.stroke(); });
-    }
-    g.setTransform(2.4, 0, 0, 2.4, w, 212); hill(t);   // always sitting fully up
+    g.setTransform(2.4, 0, 0, 2.4, w, 212); g.translate(0, 46); g.scale(1 + press * .13, 1 - press * .18); g.translate(0, -46);
+    Face.draw(g, t, dt);
   }
   requestAnimationFrame(frame);
   return {mine: () => !!live().busy && live().seen === cid && Math.abs(live().t0 - sentAt) < 60000,   // asked from this phone, still working

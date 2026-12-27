@@ -9,7 +9,7 @@ HOME_DIR="$HOME/Library/Application Support/Comet"
 OUT="$HOME_DIR/watch-build"
 mkdir -p "$OUT/Comet" "$OUT/CometWatch.xcodeproj"
 chmod 700 "$OUT"
-cp "$SRC/CometWatch.swift" "$OUT/Comet/"
+cp "$SRC/CometWatch.swift" "$SRC/Face.swift" "$OUT/Comet/"
 cp /System/Library/Fonts/Menlo.ttc "$OUT/Comet/"
 cp "$HOME_DIR/secrets/watch-link.txt" "$OUT/Comet/pair.txt"
 # the app icon (icon.png, 1024 square)

@@ -287,7 +287,8 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     func show(_ s: String) {
         state = s
         let earOn = s == "listen" || (staying && !paused && !typing && !isSpeaking && !busy && !awayPaused && !Mic.drowned())
-        live.set("ear", phoneSince != nil ? "phone" : earOn ? "mac" : "")
+        // only when he was called: being ready to hear all day is not "listening", and the phone and watch would sit in that pose forever
+        live.set("ear", phoneSince != nil ? "phone" : s == "listen" ? "mac" : "")
         live.set("st", s)
         js("state('\(s)',\(busy),\(earOn))")
     }   // "st": the watch copies the mood
@@ -1097,7 +1098,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     func release(_ e: NSEvent) -> NSEvent? {
         if dragging {
             dragging = false; dragStartMouse = nil; js("setDrag(false)"); applyPosition()
-            shakes.count >= 5 ? feel("dizzy", 3.4) : feel("grin", 1.4)
+            shakes.count >= 5 ? feel("dizzy", 3.4, tell: false) : feel("grin", 1.4, tell: false)
             prefs.set(Double(buddyPos.x), forKey: "buddyX")
             prefs.set(Double(buddyPos.y), forKey: "buddyY")
             return nil
