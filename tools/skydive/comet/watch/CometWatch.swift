@@ -9,6 +9,8 @@ import WatchKit
 
 enum Mood: String { case idle, listen, think, work, say, stop }
 
+struct MacPower { var p: Int, c: Bool, low: Int }
+
 struct Moment: Equatable {
     var closed = ""
     var id = "", q = "", answer = "", now = "", ear = "", seen = "", st = ""
@@ -112,6 +114,7 @@ struct Moment: Equatable {
     // `-feel love` at launch, to look at one
     private func pose() { if let f = UserDefaults.standard.string(forKey: "feel") { face.set(f, 600) } }
     private func take(_ d: [String: Any]) {
+        if let b = d["bat"] as? [String: Any], let p = b["p"] as? Int { bat = MacPower(p: p, c: b["c"] as? Bool ?? false, low: b["low"] as? Int ?? 20) }
         // the face he makes on the Mac, once, and only while it is news
         if let f = d["feel"] as? [String: Any], let at = f["at"] as? Double, at != felt {
             felt = at
@@ -233,6 +236,8 @@ struct Moment: Equatable {
     }
 
     @Published var holding: Date?        // a finger resting on Comet
+    // `-bat 43` at launch, to look at it
+    @Published var bat: MacPower? = UserDefaults.standard.object(forKey: "bat") == nil ? nil : MacPower(p: UserDefaults.standard.integer(forKey: "bat"), c: true, low: 25)
     @Published var freshAt: Date?        // it burst and came back: a new chat
     // A finger going back and forth on him: he likes it, and after a while he loves it. His eyes follow it.
     let face = Face()
@@ -476,6 +481,25 @@ struct Bubble: View {
     }
 }
 
+// The Mac's battery, drawn like its menu bar: green on power, red at 20% real.
+struct MacBattery: View {
+    let pct: Int, on: Bool, low: Int
+    var body: some View {
+        HStack(spacing: 3) {
+            Text("\(pct)%").font(.system(size: 12, weight: .semibold, design: .rounded)).monospacedDigit()
+            ZStack(alignment: .leading) {
+                RoundedRectangle(cornerRadius: 3.5).stroke(.white.opacity(0.45), lineWidth: 1).frame(width: 19, height: 11)
+                RoundedRectangle(cornerRadius: 2).fill(on ? Color.green : pct <= low ? Color.red : Color.white)
+                    .frame(width: max(2, 15 * Double(min(100, pct)) / 100), height: 7).padding(.leading, 2)
+                if on { Image(systemName: "bolt.fill").font(.system(size: 11, weight: .black)).foregroundStyle(.white).shadow(color: .black, radius: 1).frame(width: 19) }
+            }
+            .overlay(alignment: .trailing) { Capsule().fill(.white.opacity(0.45)).frame(width: 1.5, height: 4).offset(x: 3) }
+        }
+        .padding(.trailing, 3)
+        .accessibilityElement(children: .ignore).accessibilityLabel("Mac battery \(pct) percent\(on ? ", charging" : "")")
+    }
+}
+
 struct Home: View {
     @StateObject private var comet = Comet()
     @Environment(\.scenePhase) private var phase
@@ -517,6 +541,10 @@ struct Home: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alone ? .center : .bottom)
         .ignoresSafeArea(edges: alone ? .all : .bottom)
+        // level with the clock, on the other side of it
+        .overlay(alignment: .topLeading) {
+            if let b = comet.bat, !comet.offline { MacBattery(pct: b.p, on: b.c, low: b.low).padding(.leading, 26).padding(.top, 17).ignoresSafeArea().allowsHitTesting(false) }
+        }
         .animation(.spring(response: 0.3, dampingFraction: 0.75), value: alone)
         .onAppear {
             comet.wake(true)

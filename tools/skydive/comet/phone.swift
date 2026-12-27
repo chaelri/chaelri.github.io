@@ -17,7 +17,7 @@ final class Live {
         d["id"] = UUID().uuidString; d["busy"] = true; d["t0"] = now; steps = []
         publish()
     }
-    private let alive = ["ear", "next", "seen", "side", "timers", "brain", "feel"]
+    private let alive = ["ear", "next", "seen", "side", "timers", "brain", "feel", "bat"]
     func drop() { if let k = kept { let keep = alive.map { ($0, d[$0]) }; d = k.0; steps = k.1; for (a, b) in keep { d[a] = b }; kept = nil } }
     // Comet's own words while it works
     func say(_ t: String) {
