@@ -1,0 +1,498 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>A vs C — Hands-Free Comet</title>
+<style>
+:root{
+  --paper:#EEF1F6;
+  --shape:#E2E7F0;
+  --ink:#131824;
+  --muted:#475569;
+  --primary:#1D4ED8;
+  --accent:#0F766E;
+  --on-dark:#FFFFFF;
+  --bg:#EEF1F6;
+  --card:#FFFFFF;
+  --line:rgba(19,24,36,.12);
+  --pink:#1D4ED8;
+  --font:ui-rounded,-apple-system,BlinkMacSystemFont,"SF Pro Rounded","Segoe UI",sans-serif;
+}
+*{box-sizing:border-box;margin:0}
+@media(min-width:1024px){html{zoom:.8}}
+body{
+  background:var(--paper);
+  color:var(--ink);
+  font:400 16px/1.45 var(--font);
+  padding:48px 24px 80px;
+}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.wrap{max-width:1360px;margin:0 auto}
+header{
+  margin-bottom:32px;
+  display:flex;
+  flex-wrap:wrap;
+  align-items:flex-end;
+  justify-content:space-between;
+  gap:24px;
+}
+header > div{min-width:0;max-width:100%}
+h1{
+  font-size:clamp(38px,4.4vw,61px);
+  font-weight:800;
+  line-height:.96;
+  letter-spacing:-.03em;
+}
+.sub{
+  font-size:16px;
+  color:var(--muted);
+  max-width:620px;
+  margin-top:12px;
+}
+.sim-bar{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  flex-wrap:wrap;
+  background:var(--shape);
+  padding:8px 12px;
+  border-radius:21px;
+  max-width:100%;
+}
+.sim-bar span{
+  font-size:12px;
+  font-weight:700;
+  letter-spacing:.08em;
+  text-transform:uppercase;
+  color:var(--muted);
+  padding:0 8px;
+}
+.sim-btn{
+  height:36px;
+  padding:0 16px;
+  border-radius:999px;
+  font-size:13px;
+  font-weight:700;
+  background:var(--ink);
+  color:var(--on-dark);
+  transition:transform .12s;
+}
+.sim-btn:active{transform:scale(.96)}
+.sim-btn.on{background:var(--primary);color:var(--on-dark)}
+
+.grid{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:32px;
+  align-items:stretch;
+}
+@media(max-width:960px){.grid{grid-template-columns:minmax(0,1fr)}}
+
+.opt{
+  display:flex;
+  flex-direction:column;
+  gap:16px;
+  min-width:0;
+}
+.stage{
+  background:var(--shape);
+  border-radius:34px;
+  padding:28px;
+  display:flex;
+  flex-direction:column;
+  gap:20px;
+  flex:1;
+  min-width:0;
+  width:100%;
+}
+.opt-head h2{
+  font-size:38px;
+  font-weight:800;
+  line-height:1.02;
+  letter-spacing:-.02em;
+}
+.opt-head p{
+  font-size:16px;
+  color:var(--muted);
+  margin-top:6px;
+}
+
+.island-mock{
+  background:#15161B;
+  color:#F3F4F6;
+  border-radius:21px;
+  padding:18px 20px;
+  display:flex;
+  flex-direction:column;
+  gap:14px;
+  box-shadow:0 18px 36px rgba(19,24,36,.18);
+  min-width:0;
+  width:100%;
+  overflow:hidden;
+}
+.island-top{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  min-width:0;
+}
+.comet-row{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  flex:1;
+  min-width:0;
+}
+.blob{
+  width:38px;
+  height:38px;
+  border-radius:50% 50% 44% 44%;
+  flex:none;
+  position:relative;
+  background:radial-gradient(circle at 30% 25%,#60A5FA 0%,#34D399 42%,#FBBF24 72%,#F97316 100%);
+  box-shadow:0 0 18px rgba(96,165,250,.35);
+  transition:transform .25s ease, filter .25s ease, opacity .25s ease;
+}
+.blob::before,.blob::after{
+  content:"";
+  position:absolute;
+  top:14px;
+  width:4px;
+  height:5px;
+  border-radius:99px;
+  background:#111827;
+}
+.blob::before{left:12px}
+.blob::after{right:12px}
+.blob.listen{transform:scale(1.08)}
+.blob.speak{transform:scale(1.02)}
+.blob.ignore{opacity:.45;transform:scale(.9)}
+
+.state-meta{min-width:0}
+.state-name{
+  font-size:15px;
+  font-weight:700;
+  color:#FFFFFF;
+  line-height:1.2;
+}
+.state-sub{
+  font-size:13px;
+  color:#9CA3AF;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+
+.mic-pill{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  padding:6px 12px;
+  border-radius:999px;
+  background:#232630;
+  font-size:12px;
+  font-weight:700;
+  color:#E5E7EB;
+  flex:none;
+}
+.mic-dot{width:8px;height:8px;border-radius:50%;background:#10B981}
+.mic-dot.warn{background:#F59E0B}
+.mic-dot.off{background:#6B7280}
+.mic-dot.blue{background:#60A5FA}
+
+.chat-pair{
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+}
+.chat-bubble{
+  background:#1E2028;
+  border-radius:13px;
+  padding:12px 14px;
+  font-size:14px;
+  line-height:1.4;
+  color:#E5E7EB;
+}
+.chat-bubble.out{background:#232734;color:#FFFFFF}
+.chat-bubble b{color:#FFFFFF}
+
+.diff-box{
+  background:var(--card);
+  border-radius:21px;
+  padding:18px 20px;
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  margin-top:auto;
+}
+.diff-box .k{
+  font-size:12px;
+  font-weight:700;
+  letter-spacing:.08em;
+  text-transform:uppercase;
+  color:var(--primary);
+}
+.diff-box strong{
+  font-size:18px;
+  font-weight:800;
+  line-height:1.25;
+  color:var(--ink);
+}
+.diff-box p{
+  font-size:15px;
+  color:var(--muted);
+}
+
+.pick-row{display:flex;align-items:center;gap:12px}
+.pick-btn{
+  height:48px;
+  padding:0 28px;
+  border-radius:34px;
+  background:var(--primary);
+  color:var(--on-dark);
+  font-size:16px;
+  font-weight:700;
+  white-space:nowrap;
+}
+.pick-btn:active{transform:scale(.97)}
+
+/* Clear comparison table below */
+.matrix{
+  margin-top:40px;
+  background:var(--card);
+  border-radius:24px;
+  padding:28px;
+}
+.matrix h3{
+  font-size:24px;
+  font-weight:800;
+  margin-bottom:16px;
+}
+.m-row{
+  display:grid;
+  grid-template-columns:1.1fr 1.2fr 1.2fr;
+  gap:16px;
+  padding:14px 0;
+  border-top:1px solid var(--line);
+  align-items:start;
+}
+.m-row.head{
+  border-top:0;
+  padding-top:0;
+  font-size:12px;
+  font-weight:700;
+  letter-spacing:.08em;
+  text-transform:uppercase;
+  color:var(--muted);
+}
+.m-q{font-weight:700;color:var(--ink)}
+.m-a,.m-c{font-size:15px;color:var(--muted)}
+.m-a b,.m-c b{color:var(--ink)}
+
+@media(max-width:680px){
+  .m-row{grid-template-columns:1fr;gap:6px}
+  .m-row.head{display:none}
+  .m-a::before{content:"A · ";font-weight:800;color:var(--primary)}
+  .m-c::before{content:"C · ";font-weight:800;color:var(--accent)}
+}
+@media(max-width:480px){
+  body{padding:28px 16px 64px}
+  .stage{padding:20px;border-radius:24px}
+  .opt-head h2{font-size:28px}
+  .matrix{padding:20px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>A vs C, side by side</h1>
+      <p class="sub">Both keep Comet running and listening until you say "stop". Tap the 3 moments below to see the exact moments they act differently.</p>
+    </div>
+    <div class="sim-bar" role="group" aria-label="Compare moments">
+      <span>Moment</span>
+      <button class="sim-btn on" data-sim="start">1. Starting fresh</button>
+      <button class="sim-btn" data-sim="tv">2. Room / TV noise</button>
+      <button class="sim-btn" data-sim="mid">3. You talk mid-reply</button>
+      <button class="sim-btn" data-sim="cancel">4. Cancel vs Stop</button>
+    </div>
+  </header>
+
+  <main class="grid" id="grid"></main>
+
+  <section class="matrix" aria-label="Quick comparison">
+    <h3>Every difference in one glance</h3>
+    <div class="m-row head">
+      <div>Moment</div>
+      <div>A · Always Open</div>
+      <div>C · Wake Once</div>
+    </div>
+    <div class="m-row">
+      <div class="m-q">How it starts</div>
+      <div class="m-a"><b>Just talk</b> — no "Comet", no "go".</div>
+      <div class="m-c">Say <b>"Comet" once</b> to open the session, then no "Comet" or "go" needed.</div>
+    </div>
+    <div class="m-row">
+      <div class="m-q">TV or other people talking</div>
+      <div class="m-a"><b>May trigger</b> — Comet thinks any nearby speech is for it.</div>
+      <div class="m-c"><b>Ignored</b> until you say "Comet" once to start.</div>
+    </div>
+    <div class="m-row">
+      <div class="m-q">You speak while Comet replies</div>
+      <div class="m-a"><b>Interrupts immediately</b> — Comet stops talking and listens.</div>
+      <div class="m-c"><b>Finishes its sentence</b> while listening, then handles your follow-up.</div>
+    </div>
+    <div class="m-row">
+      <div class="m-q">"Cancel" vs "Stop"</div>
+      <div class="m-a"><b>"Cancel"</b> drops your sentence (stays open). <b>"Stop"</b> halts work &amp; rests.</div>
+      <div class="m-c"><b>"Cancel"</b> drops your sentence (stays locked). <b>"Stop"</b> ends the session.</div>
+    </div>
+  </section>
+</div>
+
+<script>
+const SCENES = {
+  start: {
+    A: {
+      state: "listen", label: "Already listening", sub: "No wake word needed", mic: "Always on", dot: "",
+      you: "\"Check why the build failed.\"",
+      comet: "Checking the build log right away.",
+      tag: "Difference #1 · Starting",
+      head: "Zero setup — just start talking.",
+      body: "You never have to say \"Comet\" or \"go\". Pause for 1.4s and it reasons automatically."
+    },
+    C: {
+      state: "listen", label: "Waiting for \"Comet\" once", sub: "Then hands-free after that", mic: "Needs 1st wake", dot: "blue",
+      you: "\"Comet, check why the build failed.\"",
+      comet: "Session open. Checking now, and I'll stay listening.",
+      tag: "Difference #1 · Starting",
+      head: "Say \"Comet\" once to unlock.",
+      body: "Only the very first sentence needs \"Comet\". After that, talk and pause freely without saying its name."
+    }
+  },
+  tv: {
+    A: {
+      state: "listen", label: "Heard the TV", sub: "Picked up nearby speech", mic: "Triggered", dot: "warn",
+      you: "TV / Friend: \"Wait, pass the remote.\"",
+      comet: "Starts reasoning on what the TV said.",
+      tag: "Difference #2 · Background noise",
+      head: "Anything loud sounds like you.",
+      body: "Because the mic is always live, someone talking nearby or a loud video can accidentally trigger Comet."
+    },
+    C: {
+      state: "ignore", label: "Ignoring room noise", sub: "Waiting for \"Comet\" first", mic: "Guarded", dot: "off",
+      you: "TV / Friend: \"Wait, pass the remote.\"",
+      comet: "Stays quiet. Does nothing until you say \"Comet\".",
+      tag: "Difference #2 · Background noise",
+      head: "Safe around TV or other people.",
+      body: "Until you say \"Comet\" once, it ignores side conversations and videos completely."
+    }
+  },
+  mid: {
+    A: {
+      state: "listen", label: "Stopped speaking — listening", sub: "Barge-in interrupted Comet", mic: "Interrupted", dot: "",
+      you: "\"Wait, check the watch script instead.\"",
+      comet: "(Stops talking mid-sentence and switches to the watch script.)",
+      tag: "Difference #3 · Talking mid-reply",
+      head: "Cuts Comet off immediately.",
+      body: "The instant you speak while Comet is talking, its voice stops so you can steer it right away."
+    },
+    C: {
+      state: "speak", label: "Finishing reply + listening", sub: "Heard you without cutting off", mic: "Listening", dot: "blue",
+      you: "\"Also check the watch script after.\"",
+      comet: "\"Build failed on line 12...\" -> then checks the watch script.",
+      tag: "Difference #3 · Talking mid-reply",
+      head: "Lets Comet finish, then acts.",
+      body: "Comet finishes its current sentence while still hearing you, then handles your follow-up cleanly."
+    }
+  },
+  cancel: {
+    A: {
+      state: "listen", label: "\"Cancel\" vs \"Stop\"", sub: "Both work anytime", mic: "Mic open", dot: "",
+      you: "\"Cancel\" (drops sentence) · \"Stop\" (halts & rests)",
+      comet: "\"Cancel\" keeps listening for your next try. \"Stop\" halts work.",
+      tag: "Difference #4 · Cancel vs Stop",
+      head: "Cancel = retry. Stop = halt.",
+      body: "Say \"cancel\" when you misspoke; say \"stop\" when you want Comet to stop working."
+    },
+    C: {
+      state: "ignore", label: "\"Cancel\" vs \"Stop\"", sub: "Stop locks the session again", mic: "Session exit", dot: "off",
+      you: "\"Cancel\" (drops sentence) · \"Stop\" (ends session)",
+      comet: "\"Cancel\" stays in your session. \"Stop\" closes the session.",
+      tag: "Difference #4 · Cancel vs Stop",
+      head: "Stop closes the unlocked session.",
+      body: "\"Cancel\" keeps the session open; \"stop\" halts Comet and goes back to waiting for \"Comet\"."
+    }
+  }
+};
+
+let currentSim = "start";
+const grid = document.getElementById("grid");
+
+function render(){
+  const s = SCENES[currentSim];
+  const cards = [
+    { id: "A", title: "A. Always open", desc: "Pure hands-free from word one. Interrupts immediately when you speak.", d: s.A },
+    { id: "C", title: "C. Wake once, stay locked", desc: "Say \"Comet\" once to start, then hands-free until \"stop\".", d: s.C }
+  ];
+  grid.innerHTML = cards.map(c => `
+    <article class="opt">
+      <div class="stage">
+        <div class="opt-head">
+          <h2>${c.title}</h2>
+          <p>${c.desc}</p>
+        </div>
+
+        <div class="island-mock">
+          <div class="island-top">
+            <div class="comet-row">
+              <div class="blob ${c.d.state}"></div>
+              <div class="state-meta">
+                <div class="state-name">${c.d.label}</div>
+                <div class="state-sub">${c.d.sub}</div>
+              </div>
+            </div>
+            <div class="mic-pill"><span class="mic-dot ${c.d.dot}"></span>${c.d.mic}</div>
+          </div>
+          <div class="chat-pair">
+            <div class="chat-bubble"><b>Heard:</b> ${c.d.you}</div>
+            <div class="chat-bubble out"><b>Comet:</b> ${c.d.comet}</div>
+          </div>
+        </div>
+
+        <div class="diff-box">
+          <span class="k">${c.d.tag}</span>
+          <strong>${c.d.head}</strong>
+          <p>${c.d.body}</p>
+        </div>
+      </div>
+      <div class="pick-row">
+        <button class="pick-btn" data-pick="${c.id}" data-label="${c.title}">use ${c.id}</button>
+      </div>
+    </article>
+  `).join("");
+}
+
+document.querySelectorAll(".sim-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    currentSim = btn.dataset.sim;
+    document.querySelectorAll(".sim-btn").forEach(b => b.classList.toggle("on", b === btn));
+    render();
+  });
+});
+
+render();
+</script>
+<script>
+window.TLW_CONFIDENCE = {
+  score: 9,
+  holds: "Waiting for you to pick A or C (or mix parts of both) before editing Comet.",
+  next: "Wire your chosen flow into main.swift & ear.swift, rebuild, and restart Comet."
+};
+</script>
+<script src="/tlw.js"></script>
+</body>
+</html>
