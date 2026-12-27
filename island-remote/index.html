@@ -575,6 +575,10 @@ html.portRot .peekFull .peekPane{position:absolute;left:50%;top:50%;width:100cqh
 .cmOut.bad{color:#FFD2CC}
 #cmShut{position:absolute;right:4px;top:4px;width:44px;height:44px;display:grid;place-items:center;color:var(--t2)}
 #cmShut svg{width:16px;height:16px}
+.cmBrain{display:inline-flex;padding:3px;border-radius:999px;background:rgba(255,255,255,.08);gap:4px;flex:none}
+.cmBrain button{height:30px;padding:0 12px;border-radius:999px;font-size:12px;font-weight:700;color:rgba(255,255,255,.65);transition:background .15s,color .15s}
+.cmBrain button.on.gem{background:#4285F4;color:#fff}
+.cmBrain button.on.cla{background:#D97857;color:#111}
 /* Force portrait view even when a mobile browser rotates to landscape */
 html.portRot body{position:fixed;left:0;top:0;width:var(--pw);height:var(--ph);transform-origin:0 0;transform:var(--prot);overflow:hidden}
 html.portRot .screen{top:0!important;height:100%!important}
@@ -714,6 +718,7 @@ html.portRotR{--st:env(safe-area-inset-right);--sb:env(safe-area-inset-left);--s
 <div class="viewer hide" id="viewer"><img id="viewerImg" alt="Photo"><div class="vbar"><button class="off" id="viewerRemove">Remove photo</button><button id="viewerClose">Close</button></div></div>
 <div class="veil hide" id="sheet"><div class="sheet">
   <h2>MacBook Pro</h2>
+  <div class="sw"><span class="t"><b>Comet brain</b><i>Default model when you talk or type</i></span><div class="cmBrain" role="group" aria-label="Comet brain"><button type="button" id="cmBrainGem" data-brain="gemini">Gemini</button><button type="button" id="cmBrainCla" data-brain="claude">Claude</button></div></div>
   <button class="sw" id="peekOpen"><span class="t">Screen Peek<i>See your Mac screen while this view is open</i></span><span class="ch">›</span></button>
   <button class="sw" id="awake"><span class="t">Always On<i>Keeps the Mac on, even with the lid closed</i></span><span class="tg" id="awakeTg"></span></button>
   <button class="sw" id="saver"><span class="t">Lid saver<i>Lid closed on battery: Low Power Mode, stays reachable</i></span><span class="tg" id="saverTg"></span></button>
@@ -2190,10 +2195,20 @@ const comet = (() => {
     draw();
   };
 
+  const syncBrain = b => {
+    const isCla = b !== "gemini";
+    $("cmBrainGem")?.classList.toggle("on", !isCla);
+    $("cmBrainGem")?.classList.toggle("gem", !isCla);
+    $("cmBrainCla")?.classList.toggle("on", isCla);
+    $("cmBrainCla")?.classList.toggle("cla", isCla);
+  };
+  $("cmBrainGem").onclick = () => { syncBrain("gemini"); tell("brain", {brain: "gemini"}); };
+  $("cmBrainCla").onclick = () => { syncBrain("claude"); tell("brain", {brain: "claude"}); };
   let lastId = "";
   function draw(off = stale) {
     stale = off;
     const c = live(), busy = !!c.busy && !stale;
+    syncBrain(c.brain);
     if (phase === "sent" && c.seen === cid && (busy || c.answer)) { if (busy || c.t1 > sentAt - 3000) phase = "idle"; }
     if (phase === "sent" && Date.now() - sentAt > 45000) { phase = "idle"; note = "Comet on your Mac isn't answering. Try again in a moment."; }
     const waiting = phase === "sent" && !busy, list = c.steps || [];

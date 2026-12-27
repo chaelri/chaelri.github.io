@@ -27,7 +27,7 @@ func logChat(_ q: String, _ a: String, _ who: String) {
 // How sure we are that a request was meant for Comet.
 enum Why { case asked, named, followUp }
 // Things Comet does itself, without asking an agent.
-enum Local: Equatable { case restart, new, stay, leave, stop, stopSides, side(String), type, aloud(Bool), pause, work(Bool), use(claude: Bool, rest: String), opus(String), ask(String) }
+enum Local: Equatable { case restart, new, stay, leave, stop, stopSides, side(String), type, aloud(Bool), pause, work(Bool), defaultBrain(Bool), use(claude: Bool, rest: String), opus(String), ask(String) }
 func route(_ raw: String) -> Local {
     let t = raw.trimmingCharacters(in: CharacterSet(charactersIn: " ,.!?")).replacingOccurrences(of: "^(thanks|thank you|salamat|okay|ok|sige|please|hey), ", with: "$1 ", options: [.regularExpression, .caseInsensitive]), n = t.split(separator: " ").count
     func m(_ p: String) -> Range<String.Index>? { t.range(of: p, options: [.regularExpression, .caseInsensitive]) }
@@ -37,6 +37,11 @@ func route(_ raw: String) -> Local {
     if let r = m("[ ,.]+(in the background|on the side|as a side ?job|sa background|sa likod)( please| muna| na| lang)*$") { return .side(String(t[..<r.lowerBound])) }
     if let r = m("^(in the background|on the side|side ?job|as a side ?job|sa background)[ ,:]+(?=\\S)") { return .side(String(t[r.upperBound...])) }
     if let rest = opusAsk(t) { return .opus(rest) }
+    if m(#"^(please |okay |ok |sige |hey )*(set |switch |change )?(the )?(default|brain|model)( to| as)? (claude|claud|cloud|clod|gemini|jiminy)( now| please)*$"#) != nil
+        || m(#"^(please |okay |ok |sige |hey )*(default|use|switch)( to)? (claude|claud|cloud|clod|gemini|jiminy) (by|as)( the)? default( now| please)*$"#) != nil
+        || m(#"^(please |okay |ok |sige |hey )*(claude|claud|cloud|clod|gemini|jiminy) (by|as)( the)? default( now| please)*$"#) != nil {
+        return .defaultBrain(m("gemini|jiminy") == nil)
+    }
     if let r = m(#"^(please |paki ?)?(use|switch to|gamitin mo( si| ang)?|gamit ka ng) (claude|claud|cloud|clod|gemini|jiminy)\b( now| na| muna| please)*[ ,.:]*"#) {
         return .use(claude: t[r].range(of: "gemini|jiminy", options: [.regularExpression, .caseInsensitive]) == nil, rest: String(t[r.upperBound...]))
     }
@@ -100,6 +105,17 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     var hideSpan = 0.1, lastBeat = Date(), lastLeft = -1.0
     var inCorner: Date?, awayAt: Date?, seenStop = Date(), lastStep = "", tick: Timer?, key: EventHotKeyRef?, ready = false, looked = NSPoint.zero
     var busy: Bool { starting || gemini.busy || claude.busy || small.busy }
+    var defaultClaude: Bool {
+        get { prefs.object(forKey: "defaultClaude") as? Bool ?? true }
+        set {
+            prefs.set(newValue, forKey: "defaultClaude")
+            useClaude = newValue
+            usedAt = Date()
+            if newValue { claude.warm() }
+            js("brain('\(brain.name)')")
+            live.set("brain", newValue ? "claude" : "gemini")
+        }
+    }
     var paused: Bool { get { prefs.bool(forKey: "paused") } set { prefs.set(newValue, forKey: "paused") } }
     var aloud: Bool { get { prefs.bool(forKey: "aloud") } set { prefs.set(newValue, forKey: "aloud") } }
 
@@ -118,6 +134,8 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         let ui = URL(fileURLWithPath: repo + "/tools/skydive/comet/ui.html")
         web.loadFileURL(ui, allowingReadAccessTo: ui.deletingLastPathComponent())
         place(); panel.orderFrontRegardless()
+        useClaude = defaultClaude
+        live.set("brain", defaultClaude ? "claude" : "gemini")
         voice.delegate = self
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in self?.place() }
         // Skydive marks its own mouse, so its clicks pass straight through Comet
@@ -251,8 +269,8 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
 
     // MARK: doing
     func take(_ t: String, _ why: Why = .asked, images: [String] = []) {
-        // Claude is the usual one; after ten quiet minutes it is Claude again
-        if !useClaude, Date().timeIntervalSince(usedAt) > 600 { useClaude = true }
+        // Revert temporary switches back to the persisted default after ten quiet minutes
+        if useClaude != defaultClaude, Date().timeIntervalSince(usedAt) > 600 { useClaude = defaultClaude }
         usedAt = Date()
         if !images.isEmpty {
             let q = t.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -286,6 +304,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         case .aloud(let on): aloud = on; finish(on ? "Okay, I'll read my answers out loud." : "Okay, captions only.")
         case .pause: setPaused(true)
         case .work(let on): guide.enabled = on; finish(on ? "Okay, I'll show you my work." : "Okay, I'll work quietly.")
+        case .defaultBrain(let c): defaultClaude = c; finish("Defaulting to **\(c ? "Claude" : "Gemini")**.")
         case .use(let c, let more):
             useClaude = c; js("brain('\(brain.name)')")
             if more.isEmpty { finish("\(brain.name) is on.") } else { take(more, why) }
@@ -747,7 +766,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         v.addItem(.separator())
         for x in App.men { add(x.name, x.identifier == now, to: v) { prefs.set(x.identifier, forKey: "voice"); self.show("say"); self.caption("", "Hi, this is \(x.name)."); self.speak("Hi, this is \(x.name).") } }
         vi.submenu = v; m.addItem(vi); m.addItem(.separator())
-        add("Gemini", !useClaude) { self.useClaude = false }; add("Claude", useClaude) { self.useClaude = true; self.usedAt = Date(); self.claude.warm() }
+        add("Gemini", !defaultClaude) { self.defaultClaude = false }; add("Claude", defaultClaude) { self.defaultClaude = true }
         m.addItem(.separator())
         add("Show my work", guide.enabled) { self.guide.enabled.toggle() }
         add("Stay with me", staying) { self.take(self.staying ? "that's all" : "stay with me") }

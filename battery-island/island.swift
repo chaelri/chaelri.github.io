@@ -7869,6 +7869,7 @@ enum CometPhone {
         pushLog("comet: phone \(what)")
         switch what {
         case "listen", "cancel", "stop", "dismiss": tell(["phone": what, "cid": id])
+        case "brain": tell(["phone": "brain", "brain": c["brain"] as? String ?? "gemini", "cid": id])
         case "ask": tell(["phoneAsk": String((c["text"] as? String ?? "").prefix(4000)), "cid": id, "images": pics])
         case "voice":
             tell(["phone": "heard", "cid": id])
