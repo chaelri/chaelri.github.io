@@ -291,10 +291,10 @@ final class Brain {
                         return label
                     }
                 }
-                return "Running a screen action…"
+                return "Working on screen"
             }
         }
-        return "Controlling the screen…"
+        return "Working on screen"
     }
     // A value out of JSON that is still arriving.
     static func partial(_ j: [UInt8], _ key: String) -> String? {
