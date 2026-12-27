@@ -109,6 +109,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     var useClaude = true, usedAt = Date()
     var brain: Brain { useClaude ? claude : gemini }
     var state = "stay", rects: [CGRect] = [], typing = false, byHover = false, keep = false, doing = "", recent: [(who: String, q: String, a: String)] = [], quietSince = Date(), folded = false, bare = false, draft = "", draftUntil = Date.distantPast, expectUntil = Date.distantPast, robot = false, clickedDone = false   // he clicked me to end a voice request: no "go" needed
+    var followTill = Date.distantPast
     var staying: Bool {
         get { prefs.object(forKey: "staying") as? Bool ?? true }
         set { prefs.set(newValue, forKey: "staying") }
@@ -317,6 +318,12 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     func isCorrection(_ q: String) -> Bool {
         q.range(of: #"^(no\b|nope|wait|actually|instead|never ?mind|stop|cancel|change (that|it)|don'?t|mali|hindi|sandali|teka|wag|huwag|palitan)"#, options: [.regularExpression, .caseInsensitive]) != nil
     }
+    // How loud the talking itself was: the loudest third of the sound, so the pauses around it do not water it down.
+    func voiced(_ pcm: [Float], or rms: Float) -> Float {
+        let p = stride(from: 0, to: pcm.count - 479, by: 480).map { i in pcm[i..<i + 480].reduce(0) { $0 + $1 * $1 } / 480 }.sorted(by: >)
+        guard p.count >= 3 else { return rms }
+        return (p.prefix(p.count / 3).reduce(0, +) / Float(p.count / 3)).squareRoot()
+    }
     // Option C: natural pause auto-sends without a "go" keyword.
     func heard(_ c: Call, _ t: String, rms: Float = 0.05, pcm: [Float] = []) {
         var words: String
@@ -381,10 +388,13 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
                 eyes.cancelGlance(); hold(); return settle()
             }
             let answering = Date() < expectUntil && Gate.plainAnswer(clean)   // "yes" to what he just asked
+            // An answer is still in front of him: he is talking with Comet. Softer talk counts (the echo canceller shrinks
+            // his voice while a video plays), and looking at the screen or earlier room chat does not shut him out.
+            let replying = Date() < followTill
             // Gate 1: Near-field loudness & min words (filters ambient room noise & 1-word Whisper hallucinations)
             let wordCount = clean.split(whereSeparator: \.isWhitespace).count
             let isControl = (localRoute != .ask(clean))
-            if rms < 0.014 {
+            if replying ? voiced(pcm, or: rms) < 0.007 : rms < 0.014 {
                 note("quiet unnamed drop (level \(String(format: "%.4f", rms)))")
                 eyes.cancelGlance(); hold(); return settle()
             }
@@ -402,13 +412,13 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
                     eyes.cancelGlance(); hold(); return settle()
                 }
             }
-            if Date() < roomChatUntil, !answering {
+            if Date() < roomChatUntil, !answering, !replying {
                 note("room cooldown active — ignoring unnamed speech")
                 eyes.cancelGlance(); hold(); return settle()
             }
 
             // Gate 3: the camera. Turned away, or nobody in front of a Mac nobody is touching: not for him.
-            if !answering, !testWav, eyes.turnedAway || eyes.nobody && idleFor() > 60 {
+            if !answering, !replying, !testWav, eyes.turnedAway || eyes.nobody && idleFor() > 60 {
                 note("eyes: \(eyes.nobody ? "nobody there" : "looking away") — ignoring unnamed speech")
                 eyes.cancelGlance(); hold(); return settle()
             }
@@ -919,6 +929,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         show("say"); caption(who, t); feel(mood ?? Feel.of(t), min(8, readTime(t)))
         hideAt = Date().addingTimeInterval(readTime(t))
         let words = plain(t)
+        followTill = Date().addingTimeInterval(readTime(t) + 8)   // he may talk back while the answer is up
         expectUntil = words.hasSuffix("?") ? Date().addingTimeInterval(20) : .distantPast
         if aloud { speak(words) } else { asked(words) }
         // the mouth stops after a moment when it is captions only
