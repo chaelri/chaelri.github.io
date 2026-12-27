@@ -100,13 +100,11 @@ const setEyes=mode=>{s.eyes=mode|0};
 const glint=()=>{s.glint=1};
 const setDrag=on=>{s.drag=!!on;$('c').classList.toggle('drag',s.drag);on?Face.kick(90,2):Face.kick(-40,-4.5)};
 // what it feels: a mood by name for some seconds (`FEEL:` in an answer, what Charlie said, being petted or shaken)
-const feel=(n,secs)=>Face.set(n,secs),sway=v=>Face.pull(v),hear=()=>Face.hear(),kick=(u,q)=>Face.kick(u,q);
+const feel=(n,secs)=>Face.set(n,secs),sway=v=>Face.pull(v),hear=()=>Face.hear(),notice=()=>Face.notice(),kick=(u,q)=>Face.kick(u,q);
 const esc=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 // bold, `code` and file names stand out on their own
 const inline=t=>t.split(/(`[^`]+`)/).map(p=>/^`[^`]+`$/.test(p)?`<code>${esc(p.slice(1,-1))}</code>`:esc(p).replace(/(^|[\s("“])(~\/[\w.\/-]*\w\/?|[\w.-]+(?:\/[\w.-]+)*\.(?:html|js|mjs|ts|css|swift|md|json|py|sh|txt|png|jpg|pdf|csv))(?![\w])/g,'$1<code>$2</code>')).join('').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
 const fmt=(t,answer)=>{const L=t.split('\n').map(l=>l.trim()).filter(Boolean);
-  // an answer with nothing marked still leads with its first sentence
-  if(answer&&L.length&&!/\*\*/.test(t)&&!/^([-*•#]|\d+[.)])\s/.test(L[0])){const m=L[0].match(/^(.{3,90}?[.!?:])(\s+\S.*)$/);if(m)L[0]=`**${m[1]}**${m[2]}`;else if(L.length>1&&L[0].length<=90)L[0]=`**${L[0]}**`}
   return L.map(l=>{let m;if(m=l.match(/^#+\s+(.*)/)||l.match(/^\*\*([^*]+)\*\*:?$/))return`<div class="${L[0]===l?'p':'h'}"><b>${inline(m[1].replace(/\*\*/g,''))}</b></div>`;if(m=l.match(/^[-*•]\s+(.*)/))return`<div class="li"><i>•</i>${inline(m[1])}</div>`;if(m=l.match(/^(\d+)[.)]\s+(.*)/))return`<div class="li n"><i>${m[1]}.</i>${inline(m[2])}</div>`;return`<div class="p">${inline(l)}</div>`}).join('')};
 const more=()=>{const e=$('txt');e.classList.toggle('more',e.scrollHeight-e.clientHeight-e.scrollTop>4)};
 const cap=(who,text)=>{keep();if(!text&&B.classList.contains('on')&&!B.classList.contains('typing')){still();shutting=true;show();shutT=setTimeout(()=>{shutting=false;fill(who,text)},340);return}stretch(()=>fill(who,text))};
