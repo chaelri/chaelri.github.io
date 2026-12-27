@@ -176,7 +176,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     func lit(_ s: String) -> String { String(data: try! JSONSerialization.data(withJSONObject: [s]), encoding: .utf8)! + "[0]" }
 
     // MARK: looks
-    func show(_ s: String) { state = s; live.set("ear", phoneSince != nil ? "phone" : s == "listen" ? "mac" : ""); live.set("st", s); js("state('\(s)',\(busy))") }   // "st": the watch copies the mood
+    func show(_ s: String) { state = s; let earOn = s == "listen" || (staying && !paused && !typing && !isSpeaking && !Mic.speakerPlaying()); live.set("ear", phoneSince != nil ? "phone" : earOn ? "mac" : ""); live.set("st", s); js("state('\(s)',\(busy),\(earOn))") }   // "st": the watch copies the mood
     func caption(_ who: String, _ t: String) { hideAt = nil; quietSince = Date(); folded = false; bare = false; js("cap(\(lit(who)),\(lit(t)))") }
     func thought(_ who: String, _ t: String, own: Bool = true) { if busy, own { live.say(t) }; if state == "listen" { return }; hideAt = nil; quietSince = Date(); bare = true; js("thought(\(lit(who)),\(lit(t)))"); if !typing { folded = true; js("fold(true)") } }
     // Wake once, stay locked: once called, keep listening until he says "stop" (pauses open-mic while media plays).
