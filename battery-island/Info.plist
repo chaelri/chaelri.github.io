@@ -5,4 +5,5 @@
 <key>CFBundleIdentifier</key><string>com.charlie.island</string>
   <key>CFBundleName</key><string>Island</string>
   <key>NSMicrophoneUsageDescription</key><string>Island records your voice for the chat mic; Whisper on this Mac turns it into text.</string>
+  <key>NSCameraUsageDescription</key><string>Comet optionally uses the camera for gaze filtering and when you show something to it.</string>
 </dict></plist>

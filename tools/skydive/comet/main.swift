@@ -7,7 +7,7 @@ import WebKit
 
 setbuf(stdout, nil)
 let args = Array(CommandLine.arguments.dropFirst()), center = DistributedNotificationCenter.default(), channel = Notification.Name("com.charlie.comet")
-let prefs = UserDefaults(suiteName: "com.charlie.comet")!
+let prefs = Bundle.main.bundleIdentifier == "com.charlie.comet" ? UserDefaults.standard : (UserDefaults(suiteName: "com.charlie.comet") ?? UserDefaults.standard)
 let bling = NSHomeDirectory() + "/bling", pidFile = bling + "/comet.pid", logFile = NSHomeDirectory() + "/Library/Logs/Comet.log"
 func note(_ s: String) {
     // what was done, never what was overheard
@@ -27,7 +27,7 @@ func logChat(_ q: String, _ a: String, _ who: String) {
 // How sure we are that a request was meant for Comet.
 enum Why { case asked, named, followUp }
 // Things Comet does itself, without asking an agent.
-enum Local: Equatable { case restart, new, stay, leave, cancel, stop, stopSides, side(String), type, aloud(Bool), pause, work(Bool), defaultBrain(Bool), use(claude: Bool, rest: String), opus(String), ask(String) }
+enum Local: Equatable { case restart, new, stay, leave, cancel, stop, stopSides, side(String), type, aloud(Bool), pause, work(Bool), defaultBrain(Bool), use(claude: Bool, rest: String), opus(String), enroll(String), eyes(Eyes.Mode), dock(Bool), ask(String) }
 func route(_ raw: String) -> Local {
     let t = raw.trimmingCharacters(in: CharacterSet(charactersIn: " ,.!?")).replacingOccurrences(of: "^(thanks|thank you|salamat|okay|ok|sige|please|hey), ", with: "$1 ", options: [.regularExpression, .caseInsensitive]), n = t.split(separator: " ").count
     func m(_ p: String) -> Range<String.Index>? { t.range(of: p, options: [.regularExpression, .caseInsensitive]) }
@@ -38,6 +38,14 @@ func route(_ raw: String) -> Local {
     if let r = m("[ ,.]+(in the background|on the side|as a side ?job|sa background|sa likod)( please| muna| na| lang)*$") { return .side(String(t[..<r.lowerBound])) }
     if let r = m("^(in the background|on the side|side ?job|as a side ?job|sa background)[ ,:]+(?=\\S)") { return .side(String(t[r.upperBound...])) }
     if let rest = opusAsk(t) { return .opus(rest) }
+    if m(#"^(please |okay |ok |sige )*(learn|enroll|record|remember) (my|charlie'?s) voice(print)?( now| na| please)*$"#) != nil { return .enroll("charlie") }
+    if m(#"^(please |okay |ok |sige )*(learn|enroll|record|remember) (karla'?s|lovey'?s|her) voice(print)?( now| na| please)*$"#) != nil { return .enroll("karla") }
+    if m(#"^(please |okay |ok |sige )*(turn off|close|disable) (your )?eyes( now| na| please)*$|^eyes off$"#) != nil { return .eyes(.off) }
+    if m(#"^(please |okay |ok |sige )*(eyes (on )?glance|glance (only|mode) eyes)( now| na| please)*$"#) != nil { return .eyes(.glance) }
+    if m(#"^(please |okay |ok |sige )*(live eyes|eyes live|watch me( closely)?|keep watching( me)?)( now| na| please)*$"#) != nil { return .eyes(.live) }
+    if m(#"^(please |okay |ok |sige )*(turn on|open|enable) (your )?eyes( now| na| please)*$|^eyes (on|auto)$"#) != nil { return .eyes(.auto) }
+    if m(#"^(please |okay |ok |sige )*(dock( to top)?|tuck( away)?|hide yourself)( now| na| please)*$"#) != nil { return .dock(true) }
+    if m(#"^(please |okay |ok |sige )*(undock|float( free)?|come out)( now| na| please)*$"#) != nil { return .dock(false) }
     if m(#"^(please |okay |ok |sige |hey )*(set |switch |change )?(the )?(default|brain|model)( to| as)? (claude|claud|cloud|clod|gemini|jiminy)( now| please)*$"#) != nil
         || m(#"^(please |okay |ok |sige |hey )*(default|use|switch)( to)? (claude|claud|cloud|clod|gemini|jiminy) (by|as)( the)? default( now| please)*$"#) != nil
         || m(#"^(please |okay |ok |sige |hey )*(claude|claud|cloud|clod|gemini|jiminy) (by|as)( the)? default( now| please)*$"#) != nil {
@@ -85,7 +93,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     lazy var wakeSound: NSSound? = NSSound(contentsOfFile: repo + "/tools/skydive/comet/sfx/wake_hm.m4a", byReference: false)
     var isSpeaking: Bool { voice.isSpeaking || player?.isPlaying == true || ttsTask != nil }
     lazy var mic = Mic(ear)
-    let glass = GlassState(), guide = Guide(), live = Live()
+    let glass = GlassState(), guide = Guide(), live = Live(), voiceID = VoiceID(), eyes = Eyes()
     var phoneBig = false, lastMove = "", lastSecond = 0
     var phoneSince: Date?, phoneAt = Date.distantPast, phoneAsks = Set<String>()   // phone.swift
     let gemini = Brain(.gemini), small = Brain(.small)
@@ -98,14 +106,24 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     var replaying: Process?, replayed: (q: String, at: Date)?
     var useClaude = true, usedAt = Date()
     var brain: Brain { useClaude ? claude : gemini }
-    var state = "rest", rects: [CGRect] = [], typing = false, byHover = false, keep = false, doing = "", recent: [(who: String, q: String, a: String)] = [], quietSince = Date(), folded = false, bare = false, staying = false, draft = "", draftUntil = Date.distantPast, expectUntil = Date.distantPast, robot = false, clickedDone = false   // he clicked me to end a voice request: no "go" needed
+    var state = "stay", rects: [CGRect] = [], typing = false, byHover = false, keep = false, doing = "", recent: [(who: String, q: String, a: String)] = [], quietSince = Date(), folded = false, bare = false, draft = "", draftUntil = Date.distantPast, expectUntil = Date.distantPast, robot = false, clickedDone = false   // he clicked me to end a voice request: no "go" needed
+    var staying: Bool {
+        get { prefs.object(forKey: "staying") as? Bool ?? true }
+        set { prefs.set(newValue, forKey: "staying") }
+    }
+    var docked: Bool {
+        get { prefs.object(forKey: "docked") as? Bool ?? false }
+        set { prefs.set(newValue, forKey: "docked"); applyPosition() }
+    }
+    var buddyPos = NSPoint.zero, flipped = false, dragStartMouse: NSPoint?, dragStartBuddy = NSPoint.zero, dragging = false
+    var roomChatUntil = Date.distantPast, roomUI = false, enrolling: String?, awayPaused = false, screenLocked = false, gating = false
     var holding: (at: Date, work: DispatchWorkItem)?
     var click: DispatchWorkItem?, restarting = false, restartNote: String?, busySince: Date?, lastMeta = ""
     var hideAt: Date? { didSet { hideSpan = max(0.1, hideAt?.timeIntervalSinceNow ?? 0.1) } }
     let hillX: CGFloat = 220
     var hideSpan = 0.1, lastBeat = Date(), lastLeft = -1.0
     var inCorner: Date?, awayAt: Date?, seenStop = Date(), lastStep = "", tick: Timer?, key: EventHotKeyRef?, ready = false, looked = NSPoint.zero
-    var busy: Bool { starting || gemini.busy || claude.busy || small.busy }
+    var busy: Bool { starting || gemini.busy || claude.busy || (small.busy && !gating) }
     var defaultClaude: Bool {
         get { prefs.object(forKey: "defaultClaude") as? Bool ?? true }
         set {
@@ -139,9 +157,24 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         live.set("brain", defaultClaude ? "claude" : "gemini")
         voice.delegate = self
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in self?.place() }
+        // Pause open-mic & camera cleanly when the Mac locks or sleeps, and wake immediately on return.
+        let ws = NSWorkspace.shared.notificationCenter
+        ws.addObserver(forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main) { [weak self] _ in self?.setAway(locked: true) }
+        ws.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in self?.setAway(locked: true) }
+        ws.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main) { [weak self] _ in self?.setAway(locked: false) }
+        ws.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in self?.setAway(locked: false) }
+        center.addObserver(forName: Notification.Name("com.apple.screenIsLocked"), object: nil, queue: .main) { [weak self] _ in self?.setAway(locked: true) }
+        center.addObserver(forName: Notification.Name("com.apple.screenIsUnlocked"), object: nil, queue: .main) { [weak self] _ in self?.setAway(locked: false) }
         // Skydive marks its own mouse, so its clicks pass straight through Comet
         NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged]) { [weak self] e in self?.robot = e.cgEvent?.getIntegerValueField(.eventSourceUserData) == 0x5D1BE }
-        NSEvent.addLocalMonitorForEvents(matching: [.rightMouseDown, .leftMouseDown, .leftMouseUp]) { [weak self] e in e.type == .leftMouseUp ? self?.release(e) ?? e : self?.press(e) ?? e }
+        NSEvent.addLocalMonitorForEvents(matching: [.rightMouseDown, .leftMouseDown, .leftMouseDragged, .leftMouseUp]) { [weak self] e in
+            guard let self else { return e }
+            switch e.type {
+            case .leftMouseDragged: return self.dragged(e) ?? e
+            case .leftMouseUp: return self.release(e) ?? e
+            default: return self.press(e) ?? e
+            }
+        }
         // Esc anywhere on the Mac stops me: thinking, working, speaking or listening. Skydive's own Esc is marked and ignored.
         let esc: (NSEvent) -> Void = { [weak self] e in
             guard e.keyCode == 53, e.cgEvent?.getIntegerValueField(.eventSourceUserData) != 0x5D1BE, let self, self.busy || self.isSpeaking || self.state == "listen" else { return }
@@ -150,20 +183,34 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         NSEvent.addGlobalMonitorForEvents(matching: .keyDown, handler: esc)
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { e in esc(e); return e }
         ear.onWake = { [weak self] in DispatchQueue.main.async { self?.woke() } }
-        ear.onPartial = { [weak self] _ in DispatchQueue.main.async { if let self, self.staying, self.state == "stay", !self.typing { self.show("listen"); self.wave("listen") } } }
+        ear.onPartial = { [weak self] _, peak in DispatchQueue.main.async {
+            guard let self, self.staying, self.state == "stay", !self.typing, !self.busy, peak >= 0.014, Date() >= self.roomChatUntil else { return }
+            self.show("listen"); self.wave("listen")
+        } }
         ear.trace = { s in DispatchQueue.main.async { note("called: \(s)") } }
         // the live guesses only tell the ear when he is done; Charlie does not want to see them
-        ear.onFinal = { [weak self] c, t in DispatchQueue.main.async { self?.heard(c, t) } }
-        ear.onSent = { [weak self] in DispatchQueue.main.async { guard let self, self.state == "listen" else { return }; self.show("think"); self.wave("think") } }   // thinking as soon as he pauses
-        ear.onNothing = { [weak self] in DispatchQueue.main.async { guard let self else { return }; self.clickedDone = false; self.draft = ""; if self.staying, !self.paused, !self.typing, !self.isSpeaking { self.hold(); if !self.busy { return self.rest() }; return }; guard self.state == "listen" || self.state == "think" else { return }; self.busy ? self.show("think") : self.rest() } }
+        ear.onFinal = { [weak self] c, t, rms, pcm in DispatchQueue.main.async { self?.heard(c, t, rms: rms, pcm: pcm) } }
+        ear.onSent = { [weak self] explicit in DispatchQueue.main.async {
+            guard let self, explicit, self.state == "listen" else { return }
+            self.show("think"); self.wave("think")
+        } }
+        ear.onNothing = { [weak self] in DispatchQueue.main.async { guard let self else { return }; self.clickedDone = false; self.draft = ""; self.eyes.cancelGlance(); if self.staying, !self.paused, !self.typing, !self.isSpeaking, !self.busy, !self.awayPaused { self.hold(); return self.rest() }; guard self.state == "listen" || self.state == "think" else { return }; self.busy ? self.show("think") : self.rest() } }
         ear.onAlive = { [weak self] v in DispatchQueue.main.async { note("mic level \(String(format: "%.4f", v))"); if v < 0.00001 { self?.toast("The microphone is on but silent. Check it in System Settings, Sound.", "stop", secs: 10, phone: false) } } }
         ear.onLevel = { [weak self] v in DispatchQueue.main.async { guard let self, self.phoneSince == nil else { return }; self.js("mic(\(v))") } }
+        eyes.onModeChange = { [weak self] m in self?.js("setEyes(\(m))") }
+        eyes.onGlint = { [weak self] in self?.js("glint()") }
+        eyes.onDenied = { [weak self] in self?.toast("Allow Camera access for Island in System Settings, Privacy to use Eyes.", "stop", secs: 10, phone: false) }
+        eyes.onProactiveShow = { [weak self] path in
+            guard let self, !self.busy, !self.typing, !self.isSpeaking, !self.paused, !self.awayPaused else { return }
+            self.askAgent("(Charlie just held something up to the Mac camera for you to see without speaking. Comment briefly and naturally on what he is showing you in 1-2 short sentences.)", .asked, images: [path])
+        }
         let t = Timer(timeInterval: 0.05, repeats: true) { [weak self] _ in self?.beat() }
         RunLoop.main.add(t, forMode: .common); tick = t
         hotKey()
         center.addObserver(forName: channel, object: nil, queue: .main) { [weak self] n in self?.remote(n.userInfo as? [String: String] ?? [:]) }
         Whisper.start()
-        if !paused { listen() }
+        if !paused { listen(); if staying { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in self?.hold(); self?.rest() } } }
+        eyes.reconfigure()
         claude.warm()
         small.warm()
         for b in [gemini, claude] { follow(b) }
@@ -171,18 +218,88 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         Timers.onChange = { [weak self] in self?.live.set("timers", Timers.json) }; Timers.onChange()
         live.publish(again: true)
     }
-    func place() { if let s = NSScreen.screens.first { panel.setFrame(NSRect(x: s.frame.midX - size.width / 2, y: s.visibleFrame.maxY - size.height, width: size.width, height: size.height), display: true) } }
+    func screenFor(_ pt: NSPoint) -> NSScreen { NSScreen.screens.first { $0.frame.contains(pt) } ?? NSScreen.screens.first ?? NSScreen.main! }
+    func place() {
+        guard let s = NSScreen.screens.first else { return }
+        if !docked, prefs.object(forKey: "buddyX") != nil, prefs.object(forKey: "buddyY") != nil {
+            buddyPos = NSPoint(x: prefs.double(forKey: "buddyX"), y: prefs.double(forKey: "buddyY"))
+        } else {
+            buddyPos = NSPoint(x: s.frame.midX, y: s.visibleFrame.maxY - 76)
+        }
+        applyPosition()
+    }
+    func applyPosition() {
+        let s = screenFor(buddyPos), vf = s.visibleFrame
+        if docked {
+            buddyPos = NSPoint(x: s.frame.midX, y: vf.maxY - 76)
+            flipped = false
+            panel.setFrame(NSRect(x: s.frame.midX - size.width / 2, y: vf.maxY - size.height, width: size.width, height: size.height), display: true)
+            if ready { js("layout(false,0,true)") }
+            return
+        }
+        // Keep buddy comfortably inside visible screen bounds
+        buddyPos.x = max(vf.minX + 64, min(vf.maxX - 64, buddyPos.x))
+        buddyPos.y = max(vf.minY + 64, min(vf.maxY - 64, buddyPos.y))
+        // Hysteresis so dragging across the threshold never jitters between above/below bubble
+        let midLine = vf.minY + vf.height * 0.44
+        if !flipped && buddyPos.y < midLine - 24 { flipped = true }
+        else if flipped && buddyPos.y > midLine + 24 { flipped = false }
+        let px = buddyPos.x - (hillX + 80)
+        let py = flipped ? (buddyPos.y - 80) : (buddyPos.y + 80 - size.height)
+        panel.setFrame(NSRect(x: px, y: py, width: size.width, height: size.height), display: true)
+        // Shift bubble horizontally if buddy sits near left/right edge so answers never clip
+        let halfBubble: CGFloat = 204
+        var dx: CGFloat = 0
+        if buddyPos.x - halfBubble < vf.minX + 12 { dx = (vf.minX + 12) - (buddyPos.x - halfBubble) }
+        else if buddyPos.x + halfBubble > vf.maxX - 12 { dx = (vf.maxX - 12) - (buddyPos.x + halfBubble) }
+        dx = max(-96, min(96, dx))
+        if ready { js("layout(\(flipped),\(Int(dx.rounded())),false)") }
+    }
+    func setAway(locked: Bool) {
+        screenLocked = locked
+        if locked {
+            awayPaused = true; ear.cancel(); ear.setDeaf(true); eyes.setActiveAllowed(false)
+            note("screen locked/asleep — mic & eyes paused")
+        } else {
+            awayPaused = false
+            if !isSpeaking && phoneSince == nil { ear.setDeaf(false) }
+            eyes.setActiveAllowed(!paused && !busy)
+            if staying && !paused && !busy && !typing && !isSpeaking { hold(); rest() }
+            note("screen woke — listening resumed")
+        }
+    }
     func js(_ s: String) { web.evaluateJavaScript(s) }
     func lit(_ s: String) -> String { String(data: try! JSONSerialization.data(withJSONObject: [s]), encoding: .utf8)! + "[0]" }
 
     // MARK: looks
-    func show(_ s: String) { state = s; let earOn = s == "listen" || (staying && !paused && !typing && !isSpeaking && !Mic.drowned()); live.set("ear", phoneSince != nil ? "phone" : earOn ? "mac" : ""); live.set("st", s); js("state('\(s)',\(busy),\(earOn))") }   // "st": the watch copies the mood
+    func show(_ s: String) {
+        state = s
+        let earOn = s == "listen" || (staying && !paused && !typing && !isSpeaking && !busy && !awayPaused && !Mic.drowned())
+        live.set("ear", phoneSince != nil ? "phone" : earOn ? "mac" : "")
+        live.set("st", s)
+        js("state('\(s)',\(busy),\(earOn))")
+    }   // "st": the watch copies the mood
     func caption(_ who: String, _ t: String) { hideAt = nil; quietSince = Date(); folded = false; bare = false; js("cap(\(lit(who)),\(lit(t)))") }
     func thought(_ who: String, _ t: String, own: Bool = true) { if busy, own { live.say(t) }; if state == "listen" { return }; hideAt = nil; quietSince = Date(); bare = true; js("thought(\(lit(who)),\(lit(t)))"); if !typing { folded = true; js("fold(true)") } }
-    // Wake once, stay locked: once called, keep listening until he says "stop" (pauses open-mic while media plays).
-    func hold() { if staying, !paused, !typing, !isSpeaking, !Mic.drowned() { ear.open(60) } }
+    // Always-ready stay listening while awake & idle (never opens open-mic while busy working).
+    func hold() {
+        ear.setAllowStop(busy)
+        guard !busy else { ear.cancel(); return }
+        if staying, !paused, !typing, !isSpeaking, !awayPaused, !Mic.drowned() { ear.open(60) }
+    }
+    func setRoomCooldown(_ seconds: Double = 25) {
+        roomChatUntil = Date().addingTimeInterval(seconds)
+        if !roomUI { roomUI = true; js("setRoom(true)") }
+    }
+    func clearRoomCooldown() {
+        roomChatUntil = .distantPast
+        if roomUI { roomUI = false; js("setRoom(false)") }
+    }
+    func isCorrection(_ q: String) -> Bool {
+        q.range(of: #"^(no\b|nope|wait|actually|instead|never ?mind|stop|cancel|change (that|it)|don'?t|mali|hindi|sandali|teka|wag|huwag|palitan)"#, options: [.regularExpression, .caseInsensitive]) != nil
+    }
     // Option C: natural pause auto-sends without a "go" keyword.
-    func heard(_ c: Call, _ t: String) {
+    func heard(_ c: Call, _ t: String, rms: Float = 0.05, pcm: [Float] = []) {
         var words: String
         switch c {
         case .direct(let q): words = q
@@ -192,53 +309,141 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         clickedDone = false; draft = ""; draftUntil = .distantPast
         if words.hasPrefix("Taglish:") { words = "" }   // the listener inventing its own hint out of noise
         let clean = words.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        // Voice enrollment mode captures the next clean speech clip directly
+        if let who = enrolling {
+            guard !pcm.isEmpty, rms >= 0.012 else { return hold() }
+            let res = voiceID.enroll(who, pcm: pcm)
+            enrolling = nil
+            if res.ok {
+                let label = who == "charlie" ? "Charlie" : "Karla"
+                note("enrolled \(who): \(res.count) sample(s), f0=\(Int(res.f0))Hz")
+                finish("**Learned \(label)'s voice** (\(res.count) sample\(res.count == 1 ? "" : "s")).")
+            } else {
+                toast("That clip was too short or quiet. Try enrolling again and speak a full sentence.", "stop", secs: 5, phone: false)
+            }
+            return
+        }
+
         if clean.isEmpty {
-            if staying { hold(); return busy ? show("think") : rest() }
-            ear.cancel(); return rest()
+            eyes.cancelGlance()
+            if staying, !busy { hold(); return rest() }
+            if !busy { ear.cancel(); return rest() }
+            return
         }
-        if case .none = c, !isSpeaking, Mic.drowned() {
-            staying = false; ear.cancel(); return rest()
+
+        let explicit = (c != .none)
+        let localRoute = route(clean)
+
+        // While busy working, unnamed talk NEVER interrupts progress (only bare stop/cancel or explicit "Comet, ...").
+        if busy, !explicit {
+            if localRoute == .stop { ear.cancel(); return stop() }
+            if localRoute == .cancel { ear.cancel(); return stop() }
+            note("busy quiet drop (unnamed)")
+            return
         }
-        switch route(clean) {
+
+        if !explicit, !isSpeaking, Mic.drowned() {
+            eyes.cancelGlance(); ear.cancel(); return rest()
+        }
+
+        switch localRoute {
         case .cancel:
-            ear.cancel()
+            eyes.cancelGlance(); ear.cancel()
+            if busy { return stop() }
             if staying { hold(); return toast("Cancelled.", "stay", secs: 2, phone: false) }
             return rest()
         case .stop:
-            staying = false; ear.cancel(); return stop()
+            eyes.cancelGlance(); ear.cancel(); return stop()
         default: break
         }
-        if case .direct = c { staying = true }
+
+        if !explicit {
+            // Gate 1: Near-field loudness & min words (filters ambient room noise & 1-word Whisper hallucinations)
+            let wordCount = clean.split(whereSeparator: \.isWhitespace).count
+            let isControl = (localRoute != .ask(clean))
+            if rms < 0.014 {
+                note("quiet unnamed drop (level \(String(format: "%.4f", rms)))")
+                eyes.cancelGlance(); hold(); return rest()
+            }
+            if wordCount < 2, Date() >= expectUntil, !isControl {
+                note("short unnamed drop (\(wordCount)w)")
+                eyes.cancelGlance(); hold(); return rest()
+            }
+
+            // Gate 2: Local Charlie vs Karla voiceprint + 25s two-person conversation cooldown
+            if !pcm.isEmpty {
+                let vid = voiceID.identify(pcm)
+                if vid.speaker == .karla || vid.speaker == .other {
+                    note("room voice (\(vid.speaker.rawValue) c=\(String(format: "%.2f", vid.charlie)) k=\(String(format: "%.2f", vid.karla)) f0=\(Int(vid.f0))Hz) — stepping back 25s")
+                    setRoomCooldown(25)
+                    eyes.cancelGlance(); hold(); return rest()
+                }
+            }
+            if Date() < roomChatUntil {
+                note("room cooldown active — ignoring unnamed speech")
+                eyes.cancelGlance(); hold(); return rest()
+            }
+
+            // Gate 3: Eyes gaze check (when Live Eyes is active, turned away -> talking to someone else)
+            if eyes.isLiveActive && !eyes.lookingAtMac {
+                note("eyes: looking away — ignoring unnamed speech")
+                eyes.cancelGlance(); hold(); return rest()
+            }
+
+            // Gate 4: Route unnamed stay-mode speech as .followUp (never .direct) so the fast gate filters side talk
+            return act(.none, clean)
+        }
+
+        // Explicit "Comet, ..." always wakes cleanly and clears any room-chat cooldown
+        clearRoomCooldown()
+        if case .direct = c, !pcm.isEmpty, rms >= 0.018, voiceID.charlieCount > 0 {
+            DispatchQueue.global(qos: .utility).async { [voiceID] in voiceID.adaptCharlie(pcm) }
+        }
         if case .mid = c { return act(.mid(t), t) }
-        return act(staying ? .direct(clean) : c, clean)
+        return act(.direct(clean), clean)
     }
     func act(_ c: Call, _ t: String) {
         ear.cancel()
-        let asked = Date() < expectUntil || !staying
+        let expectDirect = Date() < expectUntil
         expectUntil = .distantPast
+        let dispatch: (String, Why) -> Void = { q, why in
+            if self.eyes.mode != .off, Eyes.visualCue(q), case .ask = route(q) {
+                self.eyes.snap { path in
+                    self.take(q, why, images: path.map { [$0] } ?? [])
+                }
+            } else {
+                self.eyes.cancelGlance()
+                self.take(q, why)
+            }
+        }
         switch c {
-        case .direct(let q): take(q)
+        case .direct(let q): dispatch(q, .asked)
         case .mid(let all):
             // "okay stop na, Comet": Comet knows that by itself. Anything else, the agent works out from the words around the name.
             let own = Name.sentence(all)
-            if case .ask = route(own) { take(all, .named) } else { take(own) }
+            if case .ask = route(own) { dispatch(all, .named) } else { eyes.cancelGlance(); take(own) }
         default:
-            if asked { take(t) } else if case .ask = route(t) { t.split(separator: " ").count < 2 ? rest() : take(t, .followUp) } else { take(t) }
+            if expectDirect { dispatch(t, .asked) }
+            else if case .ask = route(t) { t.split(separator: " ").count < 2 ? rest() : dispatch(t, .followUp) }
+            else { eyes.cancelGlance(); take(t) }
         }
     }
     func wave(_ m: String, _ who: String = "") {
         if m == "think" { thought(who, "Thinking…") } else { caption(who, ""); js("wave('\(m)',\(lit(who)))") }
     }
     func rest() {
-        if busy, state == "listen" { show("think"); return thought(brain.name, "Thinking…") }   // nothing new was said: back to the work
+        if busy { show("think"); return }
         hideAt = nil; live.away(); caption("", "")
         if staying, !keep, !typing { return show("stay") }
-        if keep { show("idle"); if !typing { openType(hover: false) } } else if typing { show("idle") } else { show("rest") }
+        if keep { show("idle"); if !typing { openType(hover: false) } }
+        else if typing || !docked { show("idle") }
+        else { show("rest") }
     }
     func toast(_ t: String, _ st: String = "say", secs: Double = 3.5, phone: Bool = true) { if phone, Date().timeIntervalSince(phoneAt) < 30 { live.answer(t, brief: true) }; show(st); caption("", t); hideAt = Date().addingTimeInterval(secs) }
     func openType(hover: Bool) {
         typing = true; byHover = hover; awayAt = nil; draft = ""; ear.cancel()
-        if state == "rest" || state == "listen" { show(busy ? "think" : "idle"); if !busy { caption("", "") } }
+        if state == "rest" || state == "listen" || state == "stay" { show(busy ? "think" : "idle"); if !busy { caption("", "") } }
         js("brain('\(brain.name)')"); panel.typing = true; panel.ignoresMouseEvents = false
         if !hover { NSApp.activate(ignoringOtherApps: true) }
         panel.makeKeyAndOrderFront(nil); panel.makeFirstResponder(web); js("typing(true)")
@@ -254,7 +459,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         typing = false; byHover = false; js("typing(false)"); panel.typing = false
         // hand the keyboard back to the app Charlie was in without flashing the panel
         if panel.isKeyWindow { NSApp.deactivate() }
-        if !busy, hideAt == nil, state != "listen" { rest() }
+        if !busy, hideAt == nil, state != "listen" { rest(); hold() }
     }
 
     // MARK: hearing
@@ -264,10 +469,25 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             do { self.ear.check(); try self.mic.start(); note("listening on \(self.mic.engine.inputNode.inputFormat(forBus: 0).sampleRate) Hz") } catch { note("mic: \(error.localizedDescription)"); self.toast("The microphone did not start.", "stop", secs: 8) }
         } }
     }
-    func woke() { staying = true; clickedDone = false; if isSpeaking { stopSpeaking() }; if let s = wakeSound { s.stop(); s.play() } else { NSSound(named: "Tink")?.play() }; js("mic(0)"); show("listen"); wave("listen") }
+    func woke() {
+        clickedDone = false
+        if isSpeaking { stopSpeaking() }
+        if let s = wakeSound { s.stop(); s.play() } else { NSSound(named: "Tink")?.play() }
+        eyes.prewarmForGlance()
+        js("mic(0)"); show("listen"); wave("listen")
+    }
     func setPaused(_ p: Bool) {
-        draft = ""; paused = p; js("document.body.classList.toggle('off',\(p))")
-        if p { staying = false; ear.cancel(); mic.stop(); toast("Not listening. Press Option-C or point at the top middle to type.") } else { listen(); toast("Listening again.") }
+        draft = ""; paused = p; js("setOff(\(p))")
+        eyes.setActiveAllowed(!p && !busy && !awayPaused)
+        if p { ear.cancel(); mic.stop(); toast("Listening paused. Click me or press Option-C to type.") }
+        else { listen(); if staying && !busy { DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.hold() } }; toast("Listening again.") }
+    }
+    func startEnroll(_ who: String) {
+        guard !paused else { return toast("Turn listening back on first to enroll a voice.", "stop", secs: 4, phone: false) }
+        enrolling = who
+        let label = who == "charlie" ? "your" : "Karla's"
+        show("listen"); caption("Comet", "Speak normally for a few seconds so I can learn \(label) voice…")
+        ear.open(15, explicit: true)
     }
 
     // MARK: doing
@@ -297,13 +517,13 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         case .cancel:
             draft = ""; ear.cancel()
             if staying { hold(); toast("Cancelled.", "stay", secs: 2, phone: false) } else { rest() }
-        case .stop: staying = false; stop()
+        case .stop: stop()
         case .stopSides: let n = sides.filter { $0.answer == nil && $0.checks == nil }.count; sides.forEach { $0.brain.stop() }; sides = []; showSides(); finish(n == 0 ? "Nothing is running on the side." : "**Stopped** \(n) side job\(n == 1 ? "" : "s").")
         case .side(let more): aside(more)
         case .stay:
             guard !paused else { return finish("I'm paused. Right-click me and turn listening back on first.") }
-            staying = true; keep = false; finish("I'm here. Say my name anywhere in what you say, and I'll know it's for me.")
-        case .leave: let was = staying; staying = false; ear.cancel(); toast(was ? "Okay. Call me when you need me." : "Okay.")
+            staying = true; keep = false; finish("I'm staying right here and listening.")
+        case .leave: let was = staying; staying = false; ear.cancel(); toast(was ? "Okay. Say my name whenever you need me." : "Okay.")
         case .restart: restart()
         case .new: interrupt(); startNew(); finish("New chat.")
         case .type: keep = true; busy ? show("think") : rest(); openType(hover: false)
@@ -317,21 +537,72 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         case .opus(let more):
             useClaude = true; claude.wantOpus = true; js("brain('\(brain.name)')")
             if more.isEmpty { finish("**Opus** is on for your next request.") } else { take(more, why) }
+        case .enroll(let who): startEnroll(who)
+        case .eyes(let mode):
+            eyes.mode = mode
+            let msg: String = mode == .off ? "**Eyes off.** Camera closed." : mode == .glance ? "**Eyes on glance.** I'll only look when you ask." : mode == .live ? "**Live Eyes on.** I can see you and watch what you hold up." : "**Eyes on Auto.** Live when plugged in, glance-only on battery."
+            finish(msg)
+        case .dock(let on):
+            docked = on
+            finish(on ? "**Docked** at the top." : "**Floating free.** Drag me anywhere on your screen.")
         case .ask(let q):
             guard !q.isEmpty else { return rest() }
             askAgent(q, why, images: [])
         }
     }
+    private func askQuickWhileBusy(_ q: String) {
+        let missed = recent.suffix(4).map { "Charlie: \($0.q.prefix(200))\n\($0.who): \($0.a.prefix(400))" }.joined(separator: "\n")
+        let pre = missed.isEmpty ? "" : "(Recent:\n\(missed)\n)\n\n"
+        small.ask(pre + q) { [weak self] a, err in
+            guard let self else { return }
+            let txt = (a ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            if err != nil || txt.isEmpty || txt == "BIG" || gaveUp(txt) {
+                // Needs tools: queue as a side job instead of touching the main running task
+                self.aside(q)
+                return
+            }
+            self.toast(txt, self.busy ? "think" : "say", secs: min(12, self.readTime(txt)), phone: false)
+            self.recent = (self.recent + [("Quick", q, txt)]).suffix(12)
+            logChat(q, txt, "Comet")
+        }
+    }
+    private func moveCurrentToSide() -> Bool {
+        guard claude.busy, sides.filter({ $0.answer == nil && $0.checks == nil }).count < 3 else { return false }
+        let s = Side(claude, doing); claude.moveAside(); sides.append(s)
+        claude = Brain(.claude, resume: false); follow(claude); claude.warm()
+        begun += 1; starting = false; busySince = nil; js("meta('')"); guide.stop(); live.idle(); showSides()
+        note("auto-moved busy task to side job")
+        return true
+    }
     private func askAgent(_ q: String, _ why: Why, images: [String], big: Bool = false) {
-        // Nothing waits in line: what he says now takes over from what is being done
         var cut = ""
         if busy {
-            // talk that was only overheard never throws real work away
-            if why != .asked { show("think"); return thought(brain.name, "Thinking…") }
-            let again = restarting
-            cut = "(You were still working on \"\(doing.prefix(1500))\" when Charlie said this. This is what counts now: act on it right away. Go back to the earlier one only if this adds to it or asks for it.)\n"
-            interrupt(); restarting = again
+            // Overheard talk never throws real work away or overwrites current progress
+            if why != .asked { return }
+            // Quick question while busy: answer via Haiku in parallel without touching the active task
+            if !big, images.isEmpty, Size.small(q), !small.busy, claude.busy || gemini.busy {
+                return askQuickWhileBusy(q)
+            }
+            // New big request while busy: move the current task to a side job instead of killing it (unless correcting/cancelling)
+            if !isCorrection(q), moveCurrentToSide() {
+                cut = ""
+            } else {
+                let again = restarting
+                cut = "(You were still working on \"\(doing.prefix(1500))\" when Charlie said this. This is what counts now: act on it right away. Go back to the earlier one only if this adds to it or asks for it.)\n"
+                interrupt(); restarting = again
+            }
         }
+        // Silent Haiku gate for unnamed stay-mode speech: drops side talk in ~0.4s with 0 Sonnet tokens & 0 UI flicker.
+        let silentGate = !big && why == .followUp && images.isEmpty && cut.isEmpty && useClaude && !claude.wantOpus
+        if silentGate {
+            gating = true
+            begun += 1; let me = begun, at = Date()
+            let recentCtx = recent.suffix(4).map { "Charlie: \($0.q.prefix(200))\n\($0.who): \($0.a.prefix(350))" }.joined(separator: "\n")
+            let gatePrompt = "(Overheard in open-mic stay mode without your name. Charlie may be talking to you, muttering to himself, or talking to Karla/someone else.\(recentCtx.isEmpty ? "" : "\nRecent chat:\n\(recentCtx)")\nIf this is NOT clearly directed to you as a request or question for his Mac assistant, reply with ONLY a single dash: - .\nIf it IS clearly for you and needs tools, files, Mac/phone actions, screen, camera, or current/personal info, reply with ONLY: BIG .\nOtherwise answer briefly.)\n\n\(q)"
+            small.ask(gatePrompt) { [weak self] a, err in self?.answered(self!.small, me, q, why, at, false, a, err) }
+            return
+        }
+        gating = false
         doing = q; begun += 1; let me = begun, at = Date()
         if !readied, at.timeIntervalSince(prefs.object(forKey: "talked") as? Date ?? .distantPast) > 10 * 60 { startNew() }   // a long chat costs tokens on every ask
         readied = false; prefs.set(at, forKey: "talked")
@@ -352,8 +623,11 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             let judge = why == .asked ? "" : why == .named ? "(Overheard: your name came up while Charlie was talking, and this is everything around it, other voices or a video included. Work out whether Charlie is talking to you and what he wants; the request may come before your name. If your name is only mentioned, it is not for you. If he only called you, reply: Yes?" + careful
                 : "(Said right after your last answer, without your name. It may be Charlie going on with you, or talking to someone else, or a video." + careful
             let away = phone ? "(From Charlie's phone: he cannot see this Mac's screen, so say in the answer what you found or did.)\n" : ""
-            let camera = images.contains { $0.contains("/phonecam-") }
-            let cameraNote = camera ? "(The pictures are from his phone's camera, oldest first, taken while he was saying this: it is what is in front of him now. Answer about what you see, short and plain, because it is read out to him. Do not open anything on the Mac for it.)\n" : ""
+            let phoneCam = images.contains { $0.contains("/phonecam-") }
+            let macCam = images.contains { $0.contains("/cam-") }
+            let camera = phoneCam || macCam
+            let cameraNote = phoneCam ? "(The pictures are from his phone's camera, oldest first, taken while he was saying this: it is what is in front of him now. Answer about what you see, short and plain, because it is read out to him. Do not open anything on the Mac for it.)\n"
+                : macCam ? "(The picture is from Charlie's Mac front camera right now — he is looking at you or showing you something. Answer directly, naturally, and concisely about what you see. Do not open anything on the Mac for it.)\n" : ""
             let notes = why == .asked ? Notes.fitting(q) : []
             let fit = notes.isEmpty ? "" : "\n\n(Your memory notes that may fit; open one next to `\(Notes.memory)` only if you need more:\n" + notes.joined(separator: "\n") + ")"
             claude.effort = claude.wantOpus || Size.deep(q) ? nil : "low"
@@ -367,8 +641,9 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
                 b.ask(away + cameraNote + cut + judge + head + before + q + fit, images: images + (shot.map { [$0] } ?? []), done: answered)
             }
         }
+        // Quiet working mode: switch mic to wake-word + stop only so room conversation never interrupts progress.
+        ear.setAllowStop(true); ear.cancel(); eyes.setActiveAllowed(false)
         show("think")
-        if staying, !isSpeaking { hold() }
         if why == .asked { thought(b.name, "Thinking…") } else { caption(b.name, ""); bare = true; folded = true }
     }
     // What a working brain does, for the screen, the phone and the quick jobs. A brain on the side only says where it is.
@@ -409,22 +684,48 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     private func answered(_ b: Brain, _ me: Int, _ q: String, _ why: Why, _ at: Date, _ pictures: Bool, _ a: String?, _ err: String?) {
         if let s = sides.first(where: { $0.brain === b }) { return sideDone(s, a, err) }
         guard me == begun else { return }
+        let wasGating = gating; gating = false
         let took = String(format: "%.1f", Date().timeIntervalSince(at))
+        // Silent stay-mode gate via small: drop "-" with zero UI flash, or escalate "BIG" to Sonnet
+        if wasGating, b === small {
+            let cleanReply = plain(a ?? "").trimmingCharacters(in: CharacterSet(charactersIn: " ."))
+            if err != nil || ["-", "–", "—", ""].contains(cleanReply) {
+                note("not for Comet (quick gate, \(took)s)")
+                hold(); return
+            }
+            if gaveUp(a ?? "") || (a ?? "").range(of: #"^\W*BIG\W*$|\bBIG\W*$"#, options: .regularExpression) != nil {
+                note("quick gate -> BIG after \(took)s")
+                if eyes.mode != .off, Eyes.visualCue(q) {
+                    eyes.snap { path in self.askAgent(q, .asked, images: path.map { [$0] } ?? [], big: true) }
+                } else {
+                    askAgent(q, .asked, images: [], big: true)
+                }
+                return
+            }
+            note("Quick answered (stay) in \(took)s")
+            let text = (a ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            finish(text, who: b.name)
+            recent = (recent + [(b.name, q, text)]).suffix(12)
+            logChat(q, text, "Comet")
+            return
+        }
         // the small one passes on what is too much for it, and so does any trouble it has
         if b === small, err != nil || gaveUp(a ?? "") || (a ?? "").range(of: #"^\W*BIG\W*$|\bBIG\W*$"#, options: .regularExpression) != nil {
             note("small passed it on after \(took)s"); return askAgent(q, why, images: [], big: true)
         }
+        ear.setAllowStop(false)
+        eyes.setActiveAllowed(!paused && !awayPaused)
         busySince = nil; lastMeta = ""; js("meta('')"); guide.finish()
-        if why != .asked, err == nil, ["-", "–", "—", ""].contains(plain(a ?? "").trimmingCharacters(in: CharacterSet(charactersIn: " ."))) { note("not for Comet"); live.drop(); live.publish(); return rest() }
+        if why != .asked, err == nil, ["-", "–", "—", ""].contains(plain(a ?? "").trimmingCharacters(in: CharacterSet(charactersIn: " ."))) { note("not for Comet"); live.drop(); live.publish(); rest(); hold(); return }
         note("\(b.name) \(err == nil ? "answered" : "failed: \(err!)") in \(took)s")
         // said first, checked after: the line for the check is not for Charlie
         var text = (a ?? "Done.").trimmingCharacters(in: .whitespacesAndNewlines), check = ""
         if let r = text.range(of: #"\n*\s*[*`]*CHECK:[*`]*\s*([^\n]+)\s*$"#, options: .regularExpression) { check = text[r].replacingOccurrences(of: #"^[\s*`]*CHECK:[\s*`]*"#, with: "", options: .regularExpression).trimmingCharacters(in: CharacterSet(charactersIn: " *`\n")); text = String(text[..<r.lowerBound]) }
-        if let err { let say = err.count > 160 ? "\(b.name) had a problem. Try again." : err; live.answer(say, bad: true); show("stop"); caption(b.name, say); hideAt = Date().addingTimeInterval(6) }
+        if let err { let say = err.count > 160 ? "\(b.name) had a problem. Try again." : err; live.answer(say, bad: true); show("stop"); caption(b.name, say); hideAt = Date().addingTimeInterval(6); hold() }
         else if b.flashedDone, !text.contains("?"), text.count <= 140 {
             live.answer(text.isEmpty ? "Done." : text)
             if why == .asked, !pictures, b === claude, tries(q) { Replay.learn(q, trail) }
-            rest()
+            rest(); hold()
         } else {
             finish(text.isEmpty ? "Done." : text, who: b.name)
             if why == .asked, !pictures, b === claude, tries(q) { Replay.learn(q, trail) }
@@ -526,10 +827,24 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         live.answer(a); live.set("rang", t.id); show("say"); caption("Comet", a); hideAt = Date().addingTimeInterval(25)
         if aloud { speak(plain(a)) }
     }
-    // once a second: timers, side jobs with something to say, and the next chat made ready while nobody waits for it
+    // once a second: timers, side jobs, room cooldown, idle auto-pause, and next chat prep
     private func second() {
         Timers.due().forEach(ring)
         tellSides()
+        if roomUI, Date() >= roomChatUntil { roomUI = false; js("setRoom(false)") }
+        let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
+        if !screenLocked {
+            if !awayPaused, !busy, idle > 20 * 60, Date().timeIntervalSince(usedAt) > 20 * 60 {
+                awayPaused = true; ear.cancel(); eyes.setActiveAllowed(false)
+                note("20m idle — open-mic & eyes paused")
+            } else if awayPaused, idle < 2.0 {
+                awayPaused = false; eyes.setActiveAllowed(!paused && !busy); eyes.wakeFromInput()
+                if staying && !paused && !busy && !typing && !isSpeaking { hold(); rest() }
+                note("input resumed — listening active")
+            } else if idle < 2.0 {
+                eyes.wakeFromInput()
+            }
+        }
         guard !busy, !typing, state != "listen" else { return }
         if !readied, claude.old, Date().timeIntervalSince(prefs.object(forKey: "talked") as? Date ?? .distantPast) > 10 * 60 { readied = true; startNew(show: false) }
         claude.refresh()
@@ -562,20 +877,22 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         if !aloud { DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { if self.state == "say" { self.show(self.staying ? "stay" : "idle") } } }
         if keep { openType(hover: false) }
     }
-    // After an answer he keeps talking without the name, until he says stop.
-    func asked(_ t: String) { if !paused, !typing, Date().timeIntervalSince(phoneAt) > 30 { staying = true }; hold() }
+    // Keep stay listening ready after an answer without forcing staying on if Charlie turned it off.
+    func asked(_ t: String) { hold() }
     private func interrupt() {
-        busySince = nil; lastMeta = ""; restarting = false; js("meta('')")
+        busySince = nil; lastMeta = ""; restarting = false; gating = false; js("meta('')")
         begun += 1; starting = false; replaying?.terminate(); replaying = nil
+        ear.setAllowStop(false); eyes.setActiveAllowed(!paused && !awayPaused)
         guide.stop(); stopSpeaking(); live.idle(); gemini.stop(); claude.stop(); small.stop(); ear.cancel()
         seenStop = Date().addingTimeInterval(2)   // the hands stopped here are not Charlie pressing Stop
         if let d = FileManager.default.contents(atPath: bling + "/skydive.json"), let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let p = j["pid"] as? Int, p > 1, isSkydive(pid_t(p)) { kill(pid_t(p), SIGUSR1) }
     }
     func stop() {
-        staying = false
+        enrolling = nil
         let was = busy || isSpeaking
         interrupt()
         toast(was ? "Stopped." : "Okay.", "stop", secs: 2.5); brain.warm(); small.warm()
+        if staying && !paused && !awayPaused { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.hold() } }
     }
     func isSkydive(_ p: pid_t) -> Bool { var b = [CChar](repeating: 0, count: 4096); return proc_pidpath(p, &b, 4096) > 0 && String(cString: b).hasSuffix("/skydive") }
 
@@ -631,16 +948,25 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) { finishSpeaking(u.speechString) }
     func speechSynthesizer(_ s: AVSpeechSynthesizer, didCancel u: AVSpeechUtterance) { ear.setDeaf(false) }
 
-    // MARK: every 50 ms: the corner, click-through, Skydive's steps
+    // MARK: every 50 ms: click-through, eye tracking, Skydive's steps
+    func hillRect() -> CGRect {
+        if flipped { return CGRect(x: hillX + 26, y: 16, width: 108, height: 144) }
+        let top: CGFloat = (docked && state == "rest") ? 34 : 144
+        return CGRect(x: hillX + 26, y: size.height - top, width: 108, height: top)
+    }
     func beat() {
         let m = NSEvent.mouseLocation, f = panel.frame, x = m.x - f.minX, y = m.y - f.minY, now = Date()
-        let top: CGFloat = state == "rest" ? 34 : 144, hill = CGRect(x: hillX + 26, y: f.height - top, width: 108, height: top)
+        let hill = hillRect()
         let over = hill.contains(CGPoint(x: x, y: y)) || rects.contains { $0.insetBy(dx: -4, dy: -4).contains(CGPoint(x: x, y: f.height - y)) }
-        let pass = robot || !over
+        let pass = !dragging && (robot || !over)
         if panel.ignoresMouseEvents != pass { panel.ignoresMouseEvents = pass }
-        if m != looked, state != "rest" || Int(now.timeIntervalSince1970 * 20) % 4 == 0 { looked = m; js("look(\(max(-1, min(1, (x - hillX - 80) / 600))),\(max(-1, min(1, (f.height - 50 - y) / 500))))") }
-        // the top middle, held for a moment
-        if !robot, !typing, !busy, state != "listen", abs(x - f.width / 2) < 60, y > f.height - 30, y <= f.height + 1 {
+        if m != looked, state != "rest" || Int(now.timeIntervalSince1970 * 20) % 4 == 0 {
+            looked = m
+            let eyeY = flipped ? 110 : (f.height - 50)
+            js("look(\(max(-1, min(1, (x - hillX - 80) / 600))),\(max(-1, min(1, (eyeY - y) / 500))))")
+        }
+        // Top-edge hover-to-type only when docked at the top; when floating free, click Comet or press Option-C.
+        if docked, !robot, !typing, !busy, state != "listen", abs(x - f.width / 2) < 60, y > f.height - 30, y <= f.height + 1 {
             if inCorner == nil { inCorner = now } else if now.timeIntervalSince(inCorner!) > 0.04, awayAt == nil { openType(hover: true) }
         } else { inCorner = nil; if !typing, abs(x - f.width / 2) > 120 || y < f.height - 140 { awayAt = nil } }
         if typing, byHover, !busy, hideAt == nil {
@@ -682,26 +1008,50 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     // MARK: input
     func press(_ e: NSEvent) -> NSEvent? {
         let p = e.locationInWindow
-        guard e.window === panel, p.x > hillX + 26, p.x < hillX + 134, p.y > size.height - 144 else { return e }
+        guard e.window === panel, hillRect().contains(p) else { return e }
         if e.type == .rightMouseDown { NSMenu.popUpContextMenu(menu(), with: e, for: web); return nil }
         click?.cancel(); click = nil
         // clicked while I'm listening: that is "I'm done", so act on what he said
         if state == "listen", !typing, phoneSince == nil { clickedDone = true; ear.done(); return nil }
         if e.clickCount >= 2 {
             // twice: voice.
+            dragStartMouse = nil; dragging = false
             if keep || typing { keep = false; closeType() }
-            if paused { toast("I'm paused. Right-click me and turn listening back on first.") } else { ear.open(8); woke() }
+            if paused { toast("I'm paused. Right-click me and turn listening back on first.") } else { ear.open(8, explicit: true); woke() }
             return nil
         }
-        // held: a new chat. It squashes while a ring closes, then bursts.
+        // Start tracking drag AND hold-for-new-chat; dragging > 5px cancels the hold cleanly.
+        dragStartMouse = NSEvent.mouseLocation; dragStartBuddy = buddyPos; dragging = false
         let w = DispatchWorkItem { [weak self] in
-            guard let self, self.holding != nil else { return }
-            self.holding = nil; self.newChat()
+            guard let self, self.holding != nil, !self.dragging else { return }
+            self.holding = nil; self.dragStartMouse = nil; self.newChat()
         }
         holding = (Date(), w); js("hold(true)"); DispatchQueue.main.asyncAfter(deadline: .now() + 0.7, execute: w)
         return nil
     }
+    func dragged(_ e: NSEvent) -> NSEvent? {
+        guard let start = dragStartMouse else { return e }
+        let m = NSEvent.mouseLocation
+        if !dragging {
+            guard hypot(m.x - start.x, m.y - start.y) > 5 else { return nil }
+            dragging = true
+            holding?.work.cancel(); holding = nil; click?.cancel(); click = nil
+            js("hold(false);setDrag(true)")
+            if docked { prefs.set(false, forKey: "docked") }
+        }
+        buddyPos = NSPoint(x: dragStartBuddy.x + (m.x - start.x), y: dragStartBuddy.y + (m.y - start.y))
+        applyPosition()
+        return nil
+    }
     func release(_ e: NSEvent) -> NSEvent? {
+        if dragging {
+            dragging = false; dragStartMouse = nil; js("setDrag(false)")
+            prefs.set(Double(buddyPos.x), forKey: "buddyX")
+            prefs.set(Double(buddyPos.y), forKey: "buddyY")
+            prefs.set(false, forKey: "docked")
+            return nil
+        }
+        dragStartMouse = nil
         guard let h = holding else { return e }
         holding = nil; h.work.cancel(); js("hold(false)")
         let held = Date().timeIntervalSince(h.at), wait = min(0.35, NSEvent.doubleClickInterval)
@@ -723,17 +1073,22 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         switch t {
         case "ready":
             js("brain('\(brain.name)')")
-            ready = true; js("document.body.classList.toggle('off',\(paused))")
+            ready = true; js("setOff(\(paused))")
+            applyPosition()
+            js("setEyes(\(eyes.mode == .off ? 0 : eyes.isLiveActive ? 2 : 1))")
             if let note = prefs.string(forKey: "restartedNote") {
                 prefs.removeObject(forKey: "restartedNote")
                 show("say"); caption("Comet", note); hideAt = Date().addingTimeInterval(max(8, readTime(note)))
                 if aloud { speak(note) }
+            } else {
+                rest()
             }
         case "rects": rects = (b["r"] as? [[Double]] ?? []).map { CGRect(x: $0[0], y: $0[1], width: $0[2], height: $0[3]) }
         case "glass":
             func n(_ k: String) -> Double { (b[k] as? NSNumber)?.doubleValue ?? 0 }
             let r = CGRect(x: n("x"), y: n("y"), width: n("w"), height: n("h")), on = b["on"] as? Bool ?? false
             glass.stop = b["stop"] as? Bool ?? false
+            glass.flip = b["flip"] as? Bool ?? false
             if on { glass.rect = r }   // keeps its size while it fades
             withAnimation(.easeOut(duration: 0.13)) { glass.on = on }
         case "send":
@@ -782,7 +1137,24 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         add("Gemini", !defaultClaude) { self.defaultClaude = false }; add("Claude", defaultClaude) { self.defaultClaude = true }
         m.addItem(.separator())
         add("Show my work", guide.enabled) { self.guide.enabled.toggle() }
-        add("Stay with me", staying) { self.take(self.staying ? "that's all" : "stay with me") }
+        add("Stay listening", staying) { self.take(self.staying ? "that's all" : "stay with me") }
+        let vp = NSMenu(), vpi = NSMenuItem(title: "Voiceprints", action: nil, keyEquivalent: "")
+        add("Enroll Charlie's voice (\(voiceID.charlieCount))", voiceID.charlieCount > 0, to: vp) { self.startEnroll("charlie") }
+        add("Enroll Karla's voice (\(voiceID.karlaCount))", voiceID.karlaCount > 0, to: vp) { self.startEnroll("karla") }
+        vp.addItem(.separator())
+        add("Clear voiceprints", false, to: vp) { self.voiceID.clear(); self.clearRoomCooldown(); self.toast("Voiceprints cleared.", "say", secs: 2.5, phone: false) }
+        vpi.submenu = vp; m.addItem(vpi)
+        let em = NSMenu(), emi = NSMenuItem(title: "Eyes", action: nil, keyEquivalent: "")
+        add("Off", eyes.mode == .off, to: em) { self.eyes.mode = .off; self.toast("Eyes off.", "say", secs: 2.5, phone: false) }
+        add("Glance on speak (battery-safe)", eyes.mode == .glance, to: em) { self.eyes.mode = .glance; self.toast("Eyes set to Glance on speak.", "say", secs: 2.5, phone: false) }
+        add("Auto (Live on AC, Glance on battery)", eyes.mode == .auto, to: em) { self.eyes.mode = .auto; self.toast("Eyes set to Auto.", "say", secs: 2.5, phone: false) }
+        add("Live companion", eyes.mode == .live, to: em) { self.eyes.mode = .live; self.toast("Live Eyes on.", "say", secs: 2.5, phone: false) }
+        em.addItem(.separator())
+        add("Proactive show & tell", eyes.proactive, to: em) { self.eyes.proactive.toggle() }
+        emi.submenu = em; m.addItem(emi)
+        m.addItem(.separator())
+        add("Dock to top", docked) { self.docked.toggle() }
+        add("Reset position") { prefs.removeObject(forKey: "buddyX"); prefs.removeObject(forKey: "buddyY"); self.docked = false; self.place() }
         add("New chat") { self.startNew(); self.finish("New chat.") }
         add("Pause listening", paused) { self.setPaused(!self.paused) }
         add("Quit Comet") { quit() }
@@ -817,7 +1189,7 @@ final class Item: NSMenuItem {
     required init(coder: NSCoder) { fatalError() }
     @objc func go() { run() }
 }
-func quit() -> Never { app?.gemini.stop(); app?.claude.stop(); app?.small.stop(); app?.sides.forEach { $0.brain.stop() }; try? FileManager.default.removeItem(atPath: pidFile); exit(0) }
+func quit() -> Never { app?.eyes.stopSession(); app?.gemini.stop(); app?.claude.stop(); app?.small.stop(); app?.sides.forEach { $0.brain.stop() }; try? FileManager.default.removeItem(atPath: pidFile); exit(0) }
 func running() -> pid_t? {
     guard let s = try? String(contentsOfFile: pidFile, encoding: .utf8), let p = pid_t(s.trimmingCharacters(in: .whitespacesAndNewlines)) else { return nil }
     var b = [CChar](repeating: 0, count: 4096)
@@ -827,7 +1199,7 @@ func running() -> pid_t? {
 func hear(_ files: [String]) -> Never {
     let ear = Ear(), t0 = Date(), left = DispatchGroup()
     func say(_ s: String) { print(String(format: "%5.1f ", Date().timeIntervalSince(t0)) + s) }
-    ear.log = { say($0) }; ear.onWake = { say("WAKE") }; ear.onPartial = { say("  … \($0)") }; ear.onNothing = { say("nothing") }; ear.onSent = { say("SENT") }; ear.onFinal = { c, t in say("FINAL \(c)") }
+    ear.log = { say($0) }; ear.onWake = { say("WAKE") }; ear.onPartial = { t, p in say("  … \(t) (\(String(format: "%.3f", p)))") }; ear.onNothing = { say("nothing") }; ear.onSent = { _ in say("SENT") }; ear.onFinal = { c, _, r, _ in say("FINAL \(c) rms=\(String(format: "%.3f", r))") }
     left.enter()
     Thread.detachNewThread {
         for f in files {
@@ -841,12 +1213,35 @@ func hear(_ files: [String]) -> Never {
     }
     left.wait(); exit(0)
 }
+func testVoice(_ args: [String]) -> Never {
+    // test-voice charlie.wav karla.wav probe1.wav probe2.wav ...
+    guard args.count >= 3 else { print("usage: comet test-voice <charlie.wav> <karla.wav> <probe.wav>..."); exit(1) }
+    func loadPCM(_ path: String) -> [Float] {
+        guard let a = try? AVAudioFile(forReading: URL(fileURLWithPath: path)),
+              let c = Mic.converter(a.processingFormat),
+              let b = AVAudioPCMBuffer(pcmFormat: a.processingFormat, frameCapacity: AVAudioFrameCount(a.length)) else { return [] }
+        try? a.read(into: b)
+        return Mic.convert(b, c)
+    }
+    let v = VoiceID(path: "/tmp/comet-test-voices.json")
+    v.clear()
+    let cRes = v.enroll("charlie", pcm: loadPCM(args[0]))
+    let kRes = v.enroll("karla", pcm: loadPCM(args[1]))
+    print("Enrolled charlie: ok=\(cRes.ok) f0=\(Int(cRes.f0))Hz | karla: ok=\(kRes.ok) f0=\(Int(kRes.f0))Hz")
+    for p in args.dropFirst(2) {
+        let r = v.identify(loadPCM(p))
+        print("\((p as NSString).lastPathComponent) -> \(r.speaker.rawValue) (charlie=\(String(format: "%.3f", r.charlie)) karla=\(String(format: "%.3f", r.karla)) f0=\(Int(r.f0))Hz)")
+    }
+    v.clear()
+    exit(0)
+}
 
 var app: App?
 switch args.first {
 case "brief": print(brief)
 case "gaveup": for a in args.dropFirst() { print(gaveUp(a), a) }
 case "hear": hear(Array(args.dropFirst()))
+case "test-voice": testVoice(Array(args.dropFirst()))
 case "route": for a in args.dropFirst() { print("\(a) -> \(route(a))") }
 case "name": for a in args.dropFirst() { print("\(Name.call(a))".padding(toLength: 62, withPad: " ", startingAt: 0), "|", route(Name.sentence(a)), "|", a) }
 case "voices": for v in App.men { print(v.name, v.language, v.quality.rawValue) }

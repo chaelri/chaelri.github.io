@@ -5,6 +5,7 @@ final class GlassState: ObservableObject {
     @Published var rect = CGRect.zero
     @Published var on = false
     @Published var stop = false
+    @Published var flip = false
     @Published var key = false   // macOS draws the glass lighter while Charlie is in another app
 }
 struct Glass: View {
@@ -20,7 +21,7 @@ struct Glass: View {
                     .overlay(shape.fill((s.stop ? Color(red: 0.25, green: 0.02, blue: 0.02) : .black).opacity(s.key ? 0.4 : 0.7)).padding(0.5))
                     .frame(width: s.rect.width, height: s.rect.height)
                     .offset(x: s.rect.minX, y: s.rect.minY)
-                    .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
+                    .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: s.flip ? .bottom : .top)))
             }
         }
         .environment(\.colorScheme, .dark)

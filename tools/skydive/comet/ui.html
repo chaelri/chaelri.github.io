@@ -1,10 +1,12 @@
 <!doctype html><meta charset="utf-8">
 <style>
 *{box-sizing:border-box;margin:0}html,body{height:100%;overflow:hidden;background:transparent;font:400 14px/1.55 Menlo,monospace;color:#fff;-webkit-user-select:none;cursor:default}
-#c{position:absolute;left:220px;top:0;width:160px;height:160px;transform:translate(0,10px);transition:transform .12s cubic-bezier(.2,1.25,.4,1)}
+#c{position:absolute;left:220px;top:0;width:160px;height:160px;transform:translate(0,10px);transition:transform .12s cubic-bezier(.2,1.25,.4,1);cursor:grab}#c.drag{cursor:grabbing}
 #w{position:absolute;left:120px;top:44px;width:360px;height:96px;pointer-events:none}
-body.rest #c{transform:translate(0,-98px);transition:transform .26s cubic-bezier(.4,0,.2,1)}body.off #c{opacity:.55}body.fresh #c{transform:translate(0,10px)}
-.b{position:absolute;left:0;right:0;margin:0 auto;top:142px;width:max-content;max-width:392px;padding:16px 24px;opacity:0;transform:translateY(-8px) scale(.97);transform-origin:50% 0;transition:opacity .13s,transform .18s cubic-bezier(.2,1.3,.4,1),color .15s;pointer-events:none}
+body.docked.rest #c{transform:translate(0,-98px);transition:transform .26s cubic-bezier(.4,0,.2,1)}body.fresh #c{transform:translate(0,10px)}
+body.flip #c{top:340px;transform:translate(0,-6px)}body.flip #w{top:384px}
+.b{position:absolute;left:300px;top:142px;width:max-content;max-width:392px;padding:16px 24px;opacity:0;transform:translateY(-8px) scale(.97);transform-origin:50% 0;transition:opacity .13s,transform .18s cubic-bezier(.2,1.3,.4,1),color .15s;pointer-events:none}
+body.flip .b{top:auto;bottom:158px;transform:translateY(8px) scale(.97);transform-origin:50% 100%}
 .b.on{opacity:1;transform:none;pointer-events:auto}
 .top{display:none;align-items:center;gap:8px;min-height:24px}.has-who .top,.busy .top{display:flex}
 .b.busy:not(.typing){min-width:176px}
@@ -43,7 +45,7 @@ button{border:0;border-radius:999px;font:700 13px/1 ui-rounded,system-ui;height:
 <script>
 const post=o=>window.webkit?.messageHandlers.comet.postMessage(o),$=i=>document.getElementById(i),B=$('b'),T=$('t'),TAU=Math.PI*2;
 const AGY=['#4285F4','#EA4335','#FBBC04','#34A853'],rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t),css=(c,a=1)=>`rgba(${c.map(v=>Math.round(v)).join()},${a})`,GREY=[112,120,146],lerp=(a,b,t)=>a+(b-a)*t;
-const s={st:'rest',ear:false,wave:0,listen:0,think:0,work:0,say:0,stop:0,level:0,mic:0,lx:0,ly:0,tx:0,ty:0};
+const s={st:'rest',ear:false,off:false,room:false,eyes:0,glint:0,wave:0,listen:0,think:0,work:0,say:0,stop:0,level:0,mic:0,lx:0,ly:0,tx:0,ty:0};
 // Held: it squashes while a ring closes. Then it bursts into dots and a new one bounces in (the watch's `fresh`).
 let held=0,burstAt=0;
 const hold=on=>{held=on?performance.now():0;document.body.classList.toggle('fresh',on)};
@@ -75,8 +77,13 @@ function hill(g,t,happy){
   G(...turn(-44,-30+o,2),62,AGY[3]);G(...turn(10+o,-104,3),56,AGY[1]);G(...turn(-30,-82-o*.5,2.9),42,AGY[2]);G(...turn(48,-52,0),50,'#5B6CF0');G(0,0,60,AGY[0]);
   g.fillStyle='rgba(255,255,255,.26)';g.beginPath();g.ellipse(-17,-80,13,6,-.7,0,TAU);g.fill();g.restore();
   // it looks up to one side, then the other, one eye narrowed
-  const side=Math.tanh(Math.sin(t*.95)*5),blink=(t%4.2)<.12?.1:1,lx=lerp(lerp(s.lx*7,4+side*4,T),0,s.stop),ly=lerp(lerp(s.ly*5,-7.5,T),2,s.stop),eh=lerp(lerp(9,11,s.listen),1.8,s.stop)*blink;
-  for(const e of[-1,1]){const H=eh*(1-T*(e*side<0?.42:.05)),X=e*15+lx;if(happy){g.strokeStyle='#0E1530';g.lineWidth=4;g.lineCap='round';g.beginPath();g.arc(X,-47+ly,7,Math.PI*1.15,Math.PI*1.85);g.stroke();continue}g.fillStyle='#0E1530';g.beginPath();g.ellipse(X,-50+ly,6.2,H,0,0,TAU);g.fill();if(H>4){g.fillStyle='#fff';g.beginPath();g.arc(X-1.8+T*2.6,-50+ly-H*.45,2.2,0,TAU);g.fill()}}
+  const side=Math.tanh(Math.sin(t*.95)*5),blink=(t%4.2)<.12?.1:1,roomX=s.room?4:0,lx=lerp(lerp(s.lx*7+roomX,4+side*4,T),0,s.stop),ly=lerp(lerp(s.ly*5,-7.5,T),2,s.stop),eh=lerp(lerp(9,11,s.listen),1.8,s.stop)*blink;
+  for(const e of[-1,1]){const H=eh*(1-T*(e*side<0?.42:.05)),X=e*15+lx;
+    if(happy){g.strokeStyle='#0E1530';g.lineWidth=4;g.lineCap='round';g.beginPath();g.arc(X,-47+ly,7,Math.PI*1.15,Math.PI*1.85);g.stroke();continue}
+    if(s.off&&s.st!='listen'&&s.st!='say'&&T<.1&&K<.1){g.strokeStyle='#0E1530';g.lineWidth=3.4;g.lineCap='round';g.beginPath();g.arc(X,-52+ly,6.5,Math.PI*.15,Math.PI*.85);g.stroke();continue}
+    g.fillStyle='#0E1530';g.beginPath();g.ellipse(X,-50+ly,6.2,H,0,0,TAU);g.fill();
+    if(H>4){g.fillStyle='#fff';const gr=2.2+s.glint*1.6;g.beginPath();g.arc(X-1.8+T*2.6,-50+ly-H*.45,gr,0,TAU);g.fill();
+      if(s.eyes>0){g.fillStyle=s.eyes>1?'rgba(120,235,170,.95)':'rgba(130,195,255,.85)';g.beginPath();g.arc(X+2.1,-50+ly+H*.38,1.5+s.glint*.8,0,TAU);g.fill()}}}
   const mo=s.say*lv*9;if(mo>.6){g.fillStyle='#0E1530';g.beginPath();g.ellipse(lx*.7,-31+ly,5.5,mo*.7+1,0,0,TAU);g.fill()}
   if(T>.05){ // a small crooked mouth and a hand tapping the chin
     g.globalAlpha=T;g.strokeStyle='#0E1530';g.lineWidth=2.6;g.lineCap='round';g.beginPath();g.moveTo(lx-5,-33);g.quadraticCurveTo(lx,-35.5+side,lx+5,-34.5);g.stroke();
@@ -91,16 +98,24 @@ function strands(t,dt){
   AGY.forEach((c,i)=>{W.beginPath();const ph=i*TAU/4;for(let x=3;x<=357;x+=2){const u=x/360;W.lineTo(x,48+Math.sin(u*TAU*3-t*5+ph)*(.72+.28*Math.sin(t*(3+i)+i*2))*Math.pow(Math.sin(u*Math.PI),.9)*amp*42)}W.strokeStyle=c;W.stroke()})
 }
 const g=$('c').getContext('2d');let pt=0,last=0;
-function draw(now){requestAnimationFrame(draw);const calm=s.st=='rest'&&!s.ear&&!held&&now-burstAt>2000;if(now-last<(calm?66:15))return;last=now; // resting costs almost nothing
+function draw(now){requestAnimationFrame(draw);const calm=(s.st=='rest'||s.st=='stay'||s.st=='idle')&&s.wave<.03&&s.glint<.02&&!held&&now-burstAt>2000;if(now-last<(calm?45:15))return;last=now; // resting/staying costs almost nothing
   const t=now/1000,dt=Math.min(.1,t-pt);pt=t;const e=1-Math.exp(-dt*11);for(const k of['listen','think','work','say','stop'])s[k]=lerp(s[k],s.st==k?1:0,e);
-  s.wave=lerp(s.wave,(s.st=='listen'||s.ear)?1:0,e);
+  s.wave=lerp(s.wave,s.st=='listen'?1:0,e);s.glint=lerp(s.glint,0,1-Math.exp(-dt*5));
   s.lx=lerp(s.lx,s.tx,e);s.ly=lerp(s.ly,s.ty,e);s.level=lerp(s.level,s.st=='listen'?s.mic:s.st=='say'?Math.max(0,Math.sin(t*9)*.4+Math.sin(t*23)*.3+.2):0,1-Math.exp(-dt*20));
   g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,320,320);g.setTransform(1.6,0,0,1.6,160,160);fresh(g,t,now);strands(t,dt)}
 requestAnimationFrame(draw);
-const rects=()=>{const on=B.classList.contains('on'),x=B.offsetLeft,y=B.offsetTop,w=B.offsetWidth,h=B.offsetHeight;post({t:'rects',r:on?[[x,y,w,h]]:[]});post({t:'glass',x,y,w,h,on,stop:B.classList.contains('stop')})};
+let bxShift=0,isFlip=false;
+const placeB=()=>{const w=B.offsetWidth||0;const left=Math.max(12,Math.min(600-w-12,Math.round(300-w/2+bxShift)));B.style.left=left+'px'};
+const rects=()=>{placeB();const on=B.classList.contains('on'),x=B.offsetLeft,y=B.offsetTop,w=B.offsetWidth,h=B.offsetHeight;post({t:'rects',r:on?[[x,y,w,h]]:[]});post({t:'glass',x,y,w,h,on,stop:B.classList.contains('stop'),flip:isFlip})};
 new MutationObserver(rects).observe(B,{attributes:true,attributeFilter:['class']});
 new ResizeObserver(rects).observe(B);
+const layout=(flip,dx,dock)=>{isFlip=!!flip;bxShift=dx||0;document.body.classList.toggle('flip',isFlip);document.body.classList.toggle('docked',!!dock);rects()};
 const state=(st,busy,ear)=>{s.st=st;s.ear=!!ear;document.body.classList.toggle('rest',st=='rest');B.classList.toggle('busy',!!busy);B.classList.toggle('stop',st=='stop')};
+const setOff=on=>{s.off=!!on;document.body.classList.toggle('off',s.off)};
+const setRoom=on=>{s.room=!!on};
+const setEyes=mode=>{s.eyes=mode|0};
+const glint=()=>{s.glint=1};
+const setDrag=on=>{$('c').classList.toggle('drag',!!on)};
 const esc=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 // bold, `code` and file names stand out on their own
 const inline=t=>t.split(/(`[^`]+`)/).map(p=>/^`[^`]+`$/.test(p)?`<code>${esc(p.slice(1,-1))}</code>`:esc(p).replace(/(^|[\s("“])(~\/[\w.\/-]*\w\/?|[\w.-]+(?:\/[\w.-]+)*\.(?:html|js|mjs|ts|css|swift|md|json|py|sh|txt|png|jpg|pdf|csv))(?![\w])/g,'$1<code>$2</code>')).join('').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');

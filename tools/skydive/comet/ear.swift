@@ -88,19 +88,20 @@ enum Name {
 
 final class Ear {
     let q = DispatchQueue(label: "comet.ear")
-    var onWake: () -> Void = {}, onPartial: (String) -> Void = { _ in }, onFinal: (Call, String) -> Void = { _, _ in }, onNothing: () -> Void = {}, onSent: () -> Void = {}, onLevel: (Float) -> Void = { _ in }
+    var onWake: () -> Void = {}, onPartial: (String, Float) -> Void = { _, _ in }, onFinal: (Call, String, Float, [Float]) -> Void = { _, _, _, _ in }, onNothing: () -> Void = {}, onSent: (Bool) -> Void = { _ in }, onLevel: (Float) -> Void = { _ in }
     var log: (String) -> Void = { _ in }, trace: (String) -> Void = { _ in }, onAlive: (Float) -> Void = { _ in }
     private var alive: [Float]? = []
     func check() { q.async { self.alive = [] } }
     private var pre: [[Float]] = [], seg: [Float] = [], rest: [Float] = []
     private var inSeg = false, trimmed = false, loud = 0, quiet = 0, checked = 0, busy = false, id = 0
-    private var command = false, called = false, deadline = 0, clock = 0, floor: Float = 0.004, deaf = false
+    private var command = false, called = false, allowStop = false, deadline = 0, clock = 0, floor: Float = 0.004, deaf = false
     private var words = 0, grewAt = 0, peak: Float = 0, gen = 0
     private(set) var pending = 0   // pieces still being written down
     private let sec = 16000, step = 480
 
     // Listen for a request right now, no name needed.
-    func open(_ seconds: Double) { q.async { self.command = true; self.called = false; self.deadline = self.clock + Int(seconds * 16000) } }
+    func open(_ seconds: Double, explicit: Bool = false) { q.async { self.command = true; self.called = explicit; self.deadline = self.clock + Int(seconds * 16000) } }
+    func setAllowStop(_ v: Bool) { q.async { self.allowStop = v } }
     // Charlie clicked: he is done talking, take what was heard now.
     func done() { q.async {
         if self.command, self.inSeg, self.seg.count > self.sec / 2 { return self.finish(self.seg, clicked: true) }
@@ -153,7 +154,7 @@ final class Ear {
                     // done when the words stop, even if the room does not
                     if n > self.words { self.words = n; self.grewAt = at }
                     else if n > 0, at - self.grewAt > self.sec * 5 / 4 { return self.finish(self.seg) }
-                    self.onPartial(said)
+                    self.onPartial(said, self.peak)
                 } }
             }
             return
@@ -170,7 +171,17 @@ final class Ear {
                 guard let t, !t.isEmpty, !self.command, !self.deaf else { return }
                 self.log("heard: \(t)")
                 let c = Name.call(t, cut: long || was, more: !ended)
-                guard c != .none else { return }
+                if c == .none {
+                    // While Comet is busy working quietly, bare "stop"/"cancel" still works without waking on normal talk.
+                    if self.allowStop, ended {
+                        let clean = t.trimmingCharacters(in: CharacterSet(charactersIn: " ,.!?"))
+                        let rms = (snap.reduce(0) { $0 + $1 * $1 } / Float(max(1, snap.count))).squareRoot()
+                        if rms >= 0.014, clean.range(of: #"^(please |okay |ok |sige |hey )*(stop|cancel|never ?mind|tama na|itigil mo|wag na|huwag na)( it| that| na| muna| please)*$"#, options: [.regularExpression, .caseInsensitive]) != nil {
+                            return self.onFinal(.direct(clean), clean, rms, snap)
+                        }
+                    }
+                    return
+                }
                 self.command = true; self.called = true; self.deadline = self.clock + 7 * self.sec
                 self.words = c == .bare ? 0 : t.split(separator: " ").count; self.grewAt = me == self.id ? self.seg.count : 0; self.peak = 0
                 self.onWake()
@@ -184,15 +195,16 @@ final class Ear {
         // a pause only ends a piece: keep listening while it is written down, so nothing he says meanwhile is lost
         reset(); command = !clicked; called = false; deadline = clock + 7 * sec
         pending += 1; let g = gen
-        onSent()
+        onSent(strip || clicked)
+        let rms = (s.reduce(0) { $0 + $1 * $1 } / Float(max(1, s.count))).squareRoot()
         Whisper.text(s, port: Whisper.best) { t in self.q.async {
             self.pending -= 1
             guard g == self.gen else { return }
             let c = Name.call(t ?? ""), kind = "\(c)".prefix { $0 != "(" }
-            self.trace("\(kind), \(t == nil ? "no answer from Whisper" : "\(t!.split(separator: " ").count) words"), \(String(format: "%.1f", Double(s.count) / 16000))s of sound, level \(String(format: "%.4f", (s.reduce(0) { $0 + $1 * $1 } / Float(max(1, s.count))).squareRoot()))")
+            self.trace("\(kind), \(t == nil ? "no answer from Whisper" : "\(t!.split(separator: " ").count) words"), \(String(format: "%.1f", Double(s.count) / 16000))s of sound, level \(String(format: "%.4f", rms))")
             let t = t ?? ""
             // the small model heard the name but the big one wrote something else: let the agent judge it
-            if !t.isEmpty, c != .bare { return self.onFinal(c == .none && strip ? .mid(t) : c, t) }
+            if !t.isEmpty, c != .bare { return self.onFinal(c == .none && strip ? .mid(t) : c, t, rms, s) }
             // only the name so far: wait for the rest
             if clicked { return self.onNothing() }
             guard strip || c == .bare else { if self.inSeg, self.command { return }; self.command = false; return self.onNothing() }
