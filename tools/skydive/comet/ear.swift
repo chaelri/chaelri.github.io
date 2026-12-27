@@ -88,6 +88,33 @@ enum Name {
     }
 }
 
+// Is he done, or only thinking of the next word? Decides how long a silence may last before a request counts as finished.
+enum Talk {
+    // Whisper puts a full stop behind anything, so only the last words tell
+    static func unfinished(_ t: String) -> Bool {
+        let s = t.trimmingCharacters(in: .whitespacesAndNewlines)
+        func m(_ p: String) -> Bool { s.range(of: p, options: [.regularExpression, .caseInsensitive]) != nil }
+        if m(#"(,|-|–|—|\.\.\.|…)$"#) { return true }
+        if m(#"\b(want|need|would like|gusto ko)( you| u)?\W*$|\b(can|could|would|will|pwede|puwede) (you|mo|ka|mo ba|mo bang)\W*$"#) { return true }
+        if m(#"\b(you to|can you|could you|please|pls|paki) (go|make|check|use|put|open|find|create|send|change|add|look|get|take|write|tell|show|give|edit|fix|draw)\W*$"#) { return true }
+        if s.hasSuffix("?") { return false }
+        // "what is it for", "who are you talking to"
+        if m(#"^\W*((hey|ok|okay|so|comet)\W+)*(what|who|where|which|when|why|how|ano|anong|sino|saan|nasaan|kanino)\b.*\b(for|from|of|at|about|with|to|by|kay|ba)\W*$"#) { return false }
+        return m(#"\b(and|or|but|so|because|cause|if|when|while|then|with|without|to|for|from|of|at|by|about|the|a|an|my|your|his|her|their|our|i|i'?m|we|maybe|also|which|something like|um+|uh+m*|erm*|hm+|yung|'?yong|ung|ang|ng|sa|kay|para|tapos|tas|kasi|pero|saka|tsaka|kung|kapag|pag|parang|mga|si|ni|baka|yung ano|bale|ganito)\W*$"#)
+    }
+    // only the start of a request, nothing in it to work with
+    static func opener(_ t: String) -> Bool {
+        t.range(of: #"^\W*((hey|ok|okay|so|um+|uh+m*|omet|comet|please|now|and|then)\W+)*(i (want|need|would like)( you)?( to)?( go)?|(can|could|will|would) you( please)?|pwede( mo| ka)?( ba| bang)?|gusto ko|paki|um+|uh+m*|yung( ano)?|so|and|then|the|tapos|kasi)\W*$"#, options: [.regularExpression, .caseInsensitive]) != nil
+    }
+    // seconds of silence
+    static func pause(_ t: String) -> Double {
+        let n = t.split(whereSeparator: \.isWhitespace).count
+        if unfinished(t) { return 3.5 }
+        if n > 12 { return 2.2 }   // thinking out loud: long talk has longer gaps
+        return t.hasSuffix("?") ? 1.3 : n > 5 ? 1.9 : 1.5
+    }
+}
+
 final class Ear {
     let q = DispatchQueue(label: "comet.ear")
     var onWake: () -> Void = {}, onPartial: (String, Float) -> Void = { _, _ in }, onFinal: (Call, String, Float, [Float]) -> Void = { _, _, _, _ in }, onNothing: () -> Void = {}, onSent: (Bool) -> Void = { _ in }, onLevel: (Float) -> Void = { _ in }
@@ -97,7 +124,7 @@ final class Ear {
     private var pre: [[Float]] = [], seg: [Float] = [], rest: [Float] = []
     private var inSeg = false, trimmed = false, loud = 0, quiet = 0, checked = 0, busy = false, id = 0
     private var command = false, called = false, allowStop = false, deadline = 0, clock = 0, floor: Float = 0.004, deaf = false
-    private var words = 0, grewAt = 0, peak: Float = 0, gen = 0
+    private var words = 0, grewAt = 0, peak: Float = 0, gen = 0, said = ""   // said: the words so far, written down by the fast one
     private(set) var pending = 0   // pieces still being written down
     private let sec = 16000, step = 480
 
@@ -111,7 +138,7 @@ final class Ear {
     } }
     func cancel() { q.async { self.gen += 1; self.command = false; self.reset() } }
     func setDeaf(_ d: Bool) { q.async { self.deaf = d; self.reset() } }
-    private func reset() { inSeg = false; seg = []; pre = []; loud = 0; quiet = 0; checked = 0; trimmed = false; id += 1; busy = false; words = 0; grewAt = 0; peak = 0 }
+    private func reset() { inSeg = false; seg = []; pre = []; loud = 0; quiet = 0; checked = 0; trimmed = false; id += 1; busy = false; words = 0; grewAt = 0; peak = 0; said = "" }
 
     func feed(_ s: [Float]) {
         q.async {
@@ -129,34 +156,37 @@ final class Ear {
         if deaf { return }
         // a TV or a fan is much quieter than someone talking to the Mac
         if inSeg { peak = max(peak * 0.9995, rms) }
-        let on = rms > max(0.005, floor * 2.6, inSeg && command ? peak * 0.12 : 0)
+        let on = rms > max(0.005, floor * 2.6, inSeg && command ? peak * 0.07 : 0)   // his voice gets soft while he thinks: still him
         if command { onLevel(min(1, rms * 9)) }
         guard inSeg else {
             pre.append(f); if pre.count > 12 { pre.removeFirst() }
             loud = on ? loud + 1 : 0
-            if loud >= 3 { inSeg = true; seg = pre.flatMap { $0 }; quiet = 0; checked = 0; trimmed = false; id += 1; busy = false; words = 0; grewAt = 0; peak = 0 }
+            if loud >= 3 { inSeg = true; seg = pre.flatMap { $0 }; quiet = 0; checked = 0; trimmed = false; id += 1; busy = false; words = 0; grewAt = 0; peak = 0; said = "" }
             else if command, clock > deadline { command = false; onNothing() }
             return
         }
         seg += f; quiet = on ? 0 : quiet + step
         if command {
-            if quiet > Int(1.2 * 16000) || seg.count > 40 * sec { finish(seg) }
+            let wait = Int(Talk.pause(said) * 16000)
+            // his last words are still being written down: they may say he is not done
+            if quiet > wait && (!busy || quiet > wait + sec) || seg.count > 75 * sec { finish(seg) }
             // called, but no request came, only noise
             else if words == 0, seg.count > 8 * sec { reset() }   // long sound without words: start clean
             else if words == 0, clock > deadline { command = false; reset(); onNothing() }
-            else if seg.count - checked > sec * 2 / 5, !busy, quiet < sec / 2 {
+            // the last look comes in the silence itself, so his very last words decide how long to wait
+            else if !busy, quiet < sec / 2 ? seg.count - checked > sec * 2 / 5 : checked < seg.count - quiet + sec / 4 {
                 checked = seg.count; busy = true
-                let me = id, strip = called, at = seg.count
+                let me = id, at = seg.count
                 Whisper.text(seg, port: Whisper.fast) { t in self.q.async {
                     guard me == self.id else { return }
                     self.busy = false
                     guard let t, !t.isEmpty, self.command else { return }
-                    _ = strip
-                    let said = t, n = said.split(separator: " ").count
+                    self.said = t
+                    let n = t.split(separator: " ").count
                     // done when the words stop, even if the room does not
                     if n > self.words { self.words = n; self.grewAt = at }
-                    else if n > 0, at - self.grewAt > self.sec * 5 / 4 { return self.finish(self.seg) }
-                    self.onPartial(said, self.peak)
+                    else if n > 0, at - self.grewAt > Int((Talk.pause(t) + 0.6) * 16000) { return self.finish(self.seg) }
+                    self.onPartial(t, self.peak)
                 } }
             }
             return
@@ -167,7 +197,7 @@ final class Ear {
         // long unbroken sound is music, a video or a conversation: look less often, and only at the newest part
         if ended || (!busy && seg.count >= sec && seg.count - checked > (long ? 3 * sec / 2 : 2 * sec / 3)) {
             checked = seg.count; busy = true
-            let me = id, snap = seg, was = trimmed
+            let me = id, snap = seg, was = trimmed, at = clock
             Whisper.text(long ? Array(seg.suffix(4 * sec)) : snap, port: Whisper.fast) { t in self.q.async {
                 if me == self.id { self.busy = false }
                 guard let t, !t.isEmpty, !self.command, !self.deaf else { return }
@@ -184,10 +214,17 @@ final class Ear {
                     }
                     return
                 }
-                self.command = true; self.called = true; self.deadline = self.clock + 7 * self.sec
+                self.command = true; self.called = true; self.deadline = self.clock + 10 * self.sec
                 self.words = c == .bare ? 0 : t.split(separator: " ").count; self.grewAt = me == self.id ? self.seg.count : 0; self.peak = 0
                 self.onWake()
-                if ended { if c == .bare { self.called = false } else { self.finish(snap) } }
+                self.said = c == .bare ? "" : t
+                guard ended else { return }
+                if c == .bare { self.called = false; return }
+                // the gap that ended this piece was only long enough to look for the name: take it up again, with what he said since
+                let since = self.inSeg && me != self.id
+                self.seg = snap + (since ? self.seg : []); self.id += 1; self.busy = false; self.checked = snap.count
+                if !since { self.inSeg = true; self.quiet = Int(0.8 * 16000) + self.clock - at }
+                self.grewAt = self.seg.count
             } }
         }
         if ended { inSeg = false; seg = []; pre = []; loud = 0 }

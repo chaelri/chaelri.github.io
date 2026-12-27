@@ -105,7 +105,7 @@ extension App {
         }
         switch d["phone"] {
         case "listen":
-            phoneSince = Date(); phoneAt = Date(); draft = ""; ear.cancel()
+            phoneSince = Date(); phoneAt = Date(); held = nil; ear.cancel()
             busy ? stopSpeaking() : woke()
             ear.setDeaf(true); live.set("ear", "phone")   // the phone's microphone has it now
         case "heard":
