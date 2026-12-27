@@ -1253,8 +1253,8 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             let r = CGRect(x: n("x"), y: n("y"), width: n("w"), height: n("h")), on = b["on"] as? Bool ?? false
             glass.stop = b["stop"] as? Bool ?? false
             glass.flip = b["flip"] as? Bool ?? false
-            if on { glass.rect = r }   // keeps its size while it fades
-            withAnimation(.easeOut(duration: 0.13)) { glass.on = on }
+            if on { glass.rect = r; glass.tip = b["tip"] as? Double ?? r.width / 2 }   // keeps its size while it fades
+            withAnimation(on ? .timingCurve(0.2, 1.45, 0.4, 1, duration: 0.48) : .easeOut(duration: 0.13)) { glass.on = on }
         case "send":
             byHover = false; closeType()
             let text = b["text"] as? String ?? ""

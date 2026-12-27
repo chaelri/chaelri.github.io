@@ -4,16 +4,17 @@
 #c{position:absolute;left:220px;top:0;width:160px;height:160px;transform:translate(0,10px);transition:transform .12s cubic-bezier(.2,1.25,.4,1);cursor:grab}#c.drag{cursor:grabbing}
 body.docked.rest #c{transform:translate(0,-98px);transition:transform .26s cubic-bezier(.4,0,.2,1)}body.fresh #c{transform:translate(0,10px)}
 body.flip #c{top:340px;transform:translate(0,-6px)}
-.b{position:absolute;left:300px;top:142px;width:max-content;max-width:392px;padding:16px 24px;opacity:0;transform:translateY(-8px) scale(.97);transform-origin:50% 0;transition:opacity .13s,transform .18s cubic-bezier(.2,1.3,.4,1),color .15s;pointer-events:none}
-body.flip .b{top:auto;bottom:158px;transform:translateY(8px) scale(.97);transform-origin:50% 100%}
-.b.on,body.flip .b.on{opacity:1;transform:none;pointer-events:auto}
+.b{position:absolute;left:300px;top:142px;width:max-content;max-width:392px;padding:16px 24px;opacity:0;transform:scale(.97);transform-origin:var(--tx,50%) -11px;transition:opacity .13s,transform .13s ease-out,color .15s;pointer-events:none}
+body.flip .b{top:auto;bottom:158px;transform-origin:var(--tx,50%) calc(100% + 11px)}
+.b.on{opacity:1;transform:none;pointer-events:auto;animation:grow .48s cubic-bezier(.2,1.45,.4,1)}
+@keyframes grow{from{opacity:0;transform:scale(.12)}30%{opacity:1}to{transform:none}}
 .top{display:none;align-items:center;gap:8px;min-height:24px}.has-who .top,.busy .top{display:flex}
 .b.busy:not(.typing){min-width:176px}
 .who{font:700 12px/1 ui-rounded,system-ui;color:rgba(255,255,255,.68)}.stop .who{color:#FFD2CC}
 .meta{font:600 11px/1 ui-rounded,system-ui;color:rgba(255,255,255,.55);font-variant-numeric:tabular-nums}
 .who:empty,.meta:empty,.txt:empty{display:none}
-.txt{max-height:280px;overflow-y:auto;overflow-wrap:anywhere;white-space:pre-wrap;color:rgba(255,255,255,.88);-webkit-user-select:text;padding-right:6px}.txt b{font-weight:700;color:#fff}.txt code{font:inherit;color:#FDD663}
-.txt.fmt{white-space:normal;text-wrap:pretty}.fmt>*+*{margin-top:10px}.fmt .h{font-weight:700;color:#fff;margin-top:18px}.fmt .h+*{margin-top:6px}.fmt>.h:first-child{margin-top:0}
+.txt{max-height:280px;overflow-y:auto;overflow-wrap:anywhere;white-space:pre-wrap;font:400 16px/1.5 ui-rounded,-apple-system,system-ui;color:rgba(255,255,255,.88);-webkit-user-select:text;padding-right:6px}.txt b{font-weight:700;color:#fff}.txt code{font:inherit;color:#FDD663}
+.txt.fmt{white-space:normal;text-wrap:pretty}.fmt>.p:first-child{font-size:20px;line-height:1.35}.fmt>*+*{margin-top:10px}.fmt .h{font-weight:700;color:#fff;margin-top:18px}.fmt .h+*{margin-top:6px}.fmt>.h:first-child{margin-top:0}
 .fmt .li{position:relative;padding-left:20px}.fmt .li+.li{margin-top:6px}.fmt .li i{position:absolute;left:0;font-style:normal;color:rgba(255,255,255,.6)}.fmt .n{padding-left:28px}
 .txt.more{-webkit-mask-image:linear-gradient(#000 calc(100% - 36px),transparent)}
 #x{display:none;margin:0 -8px 0 auto;position:relative;width:28px;height:28px;padding:0;background:none;color:rgba(255,255,255,.75)}#x:hover{background:rgba(255,255,255,.14);color:#fff}
@@ -29,7 +30,7 @@ body.flip .b{top:auto;bottom:158px;transform:translateY(8px) scale(.97);transfor
 #see{display:none;max-width:240px;max-height:160px;margin-top:10px;padding:2px;border-radius:20px;background:conic-gradient(#4285F4,#EA4335,#FBBC04,#34A853,#4285F4)}#see.on{display:block}
 .thumb{position:relative;width:44px;height:44px;border-radius:10px;overflow:hidden;background:rgba(255,255,255,.1)}.thumb img{width:100%;height:100%;object-fit:cover;display:block}.thumb i{position:absolute;top:2px;right:2px;width:14px;height:14px;border-radius:999px;background:rgba(0,0,0,.75);color:#fff;font:700 10px/14px system-ui;text-align:center;cursor:pointer;font-style:normal}
 .txt:not(:empty)~.row,.has-who .row,.busy .row{margin-top:12px}
-textarea{flex:1;min-width:0;height:24px;max-height:120px;resize:none;border:0;outline:0;border-radius:0;background:transparent;color:#fff;font:400 14px/1.5 Menlo,monospace;padding:0;-webkit-user-select:text}
+textarea{flex:1;min-width:0;height:24px;max-height:120px;resize:none;border:0;outline:0;border-radius:0;background:transparent;color:#fff;font:400 16px/1.5 ui-rounded,-apple-system,system-ui;padding:0;-webkit-user-select:text}
 textarea::placeholder{color:rgba(255,255,255,.6)}textarea::-webkit-scrollbar{width:0}
 button{border:0;border-radius:999px;font:700 13px/1 ui-rounded,system-ui;height:40px;padding:0 18px;cursor:pointer;white-space:nowrap}
 #stop{display:none;margin-left:auto;height:24px;padding:0 11px;font-size:11px;background:rgba(255,107,94,.18);color:#FFA8A1}
@@ -68,14 +69,14 @@ function draw(now){requestAnimationFrame(draw);const calm=!Face.lively&&!held&&n
   g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,320,320);g.setTransform(1.6,0,0,1.6,160,160);fresh(g,t,now,dt)}
 requestAnimationFrame(draw);
 let bxShift=0,isFlip=false;
-const placeB=()=>{const w=B.offsetWidth||0;const left=Math.max(12,Math.min(600-w-12,Math.round(300-w/2+bxShift)));B.style.left=left+'px'};
+const placeB=()=>{const w=B.offsetWidth||0;const reach=Math.min(52,w/2),left=Math.max(12,Math.min(600-w-12,Math.round(Math.max(300-w+reach,Math.min(300-reach,300-w/2+bxShift)))));B.style.left=left+'px';B.style.setProperty('--tx',(300-left)+'px')};
 // the box is as wide as its longest line: wrapped words would otherwise leave a wide blank on the right
 const fit=()=>{const T=$('txt');B.style.width='';if(B.classList.contains('typing')||!T.textContent.trim()||!B.offsetWidth)return;
 const box=B.getBoundingClientRect(),k=box.width/B.offsetWidth,left=T.getBoundingClientRect().left,h=T.scrollHeight,walk=document.createTreeWalker(T,NodeFilter.SHOW_TEXT),r=document.createRange();let right=0;
 while(walk.nextNode()){r.selectNodeContents(walk.currentNode);for(const c of r.getClientRects())right=Math.max(right,c.right)}
 const top=[...document.querySelector('.top').children].reduce((n,e)=>n+(e.offsetWidth?e.offsetWidth+8:0),0),extra=B.classList.contains('can-x')&&!B.classList.contains('busy')?36:0;
 const w=Math.ceil(Math.max((right-left)/k+6+extra,top,$('see').offsetWidth))+50;if(w<B.offsetWidth){B.style.width=w+'px';if(T.scrollHeight>h)B.style.width=''}};
-const rects=()=>{fit();placeB();const on=B.classList.contains('on'),x=B.offsetLeft,y=B.offsetTop,w=B.offsetWidth,h=B.offsetHeight;post({t:'rects',r:on?[[x,y,w,h]]:[]});post({t:'glass',x,y,w,h,on,stop:B.classList.contains('stop'),flip:isFlip})};
+const rects=()=>{fit();placeB();const on=B.classList.contains('on'),x=B.offsetLeft,y=B.offsetTop,w=B.offsetWidth,h=B.offsetHeight;post({t:'rects',r:on?[[x,y,w,h]]:[]});post({t:'glass',x,y,w,h,on,tip:300-x,stop:B.classList.contains('stop'),flip:isFlip})};
 new MutationObserver(rects).observe(B,{attributes:true,attributeFilter:['class']});
 new ResizeObserver(rects).observe(B);
 const layout=(flip,dx,dock)=>{isFlip=!!flip;bxShift=dx||0;document.body.classList.toggle('flip',isFlip);document.body.classList.toggle('docked',!!dock);rects()};
