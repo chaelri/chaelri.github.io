@@ -123,7 +123,7 @@ final class Ear {
     func check() { q.async { self.alive = [] } }
     private var pre: [[Float]] = [], seg: [Float] = [], rest: [Float] = []
     private var inSeg = false, trimmed = false, loud = 0, quiet = 0, checked = 0, busy = false, id = 0
-    private var command = false, called = false, allowStop = false, deadline = 0, clock = 0, floor: Float = 0.004, deaf = false
+    private var command = false, called = false, allowStop = false, cutIn = false, deadline = 0, clock = 0, floor: Float = 0.004, deaf = false
     private var words = 0, grewAt = 0, peak: Float = 0, gen = 0, said = ""   // said: the words so far, written down by the fast one
     private(set) var pending = 0   // pieces still being written down
     private let sec = 16000, step = 480
@@ -131,6 +131,8 @@ final class Ear {
     // Listen for a request right now, no name needed.
     func open(_ seconds: Double, explicit: Bool = false) { q.async { self.command = true; self.called = explicit; self.deadline = self.clock + Int(seconds * 16000) } }
     func setAllowStop(_ v: Bool) { q.async { self.allowStop = v } }
+    // active mode: while he works, a whole sentence without the name is passed on too, to be judged
+    func setCutIn(_ v: Bool) { q.async { self.cutIn = v } }
     // Charlie clicked: he is done talking, take what was heard now.
     func done() { q.async {
         if self.command, self.inSeg, self.seg.count > self.sec / 2 { return self.finish(self.seg, clicked: true) }
@@ -210,6 +212,13 @@ final class Ear {
                         let rms = (snap.reduce(0) { $0 + $1 * $1 } / Float(max(1, snap.count))).squareRoot()
                         if rms >= 0.014, clean.range(of: #"^(please |okay |ok |sige |hey )*(stop|cancel|never ?mind|tama na|itigil mo|wag na|huwag na)( it| that| na| muna| please)*$"#, options: [.regularExpression, .caseInsensitive]) != nil {
                             return self.onFinal(.direct(clean), clean, rms, snap)
+                        }
+                        if self.cutIn, rms >= 0.014, clean.split(separator: " ").count >= 3 {
+                            let g = self.gen
+                            Whisper.text(snap, port: Whisper.best) { full in self.q.async {
+                                guard g == self.gen, self.allowStop, let full, !full.isEmpty else { return }
+                                self.onFinal(Name.call(full), full, rms, snap)
+                            } }
                         }
                     }
                     return

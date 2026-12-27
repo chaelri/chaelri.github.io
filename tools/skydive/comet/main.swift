@@ -394,6 +394,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             if localRoute == .cancel { ear.cancel(); return stop() }
             // he only took a breath: this belongs to what he just asked
             if let v = lastVoice, began(pcm) < v.at.addingTimeInterval(5) { return goesOn(v, clean, rms, pcm) }
+            if active, !testWav { return cutIn(clean, rms, pcm) }
             note("busy quiet drop (unnamed)")
             return
         }
@@ -499,6 +500,17 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         if Talk.unfinished(v.q) || small.busy { return join() }
         small.ask("(Not a question to answer. Charlie said to you, a program on his Mac: \"\(v.q.suffix(400))\". He paused, and then came, without your name: \"\(t.prefix(400))\". His wife Karla may be in the room, or a video may be playing. Is the second part Charlie going on with you: the rest of it, a detail, a correction, or one more thing for you to do? Reply with only YES, or with only a single dash - if it is said to someone else or not for you.)") { a, _ in
             if (a ?? "").range(of: #"\bYES\b"#, options: .regularExpression) != nil { join() } else { note("said while busy, not for Comet") }
+        }
+    }
+    // Said without the name while he works: only an order or a question for him gets through, and it still asks before sending anything.
+    func cutIn(_ t: String, _ rms: Float, _ pcm: [Float]) {
+        let karla = !pcm.isEmpty && voiceID.identify(pcm).speaker == .karla
+        guard !Gate.toSomeone(t), !karla, !small.busy, voiced(pcm, or: rms) >= 0.012, t.split(separator: " ").count >= 3 else { return note("said while busy, not for Comet") }
+        small.ask(Gate.cutIn(t, doing: doing)) { [weak self] a, _ in
+            guard let self else { return }
+            guard (a ?? "").range(of: #"\bYES\b"#, options: .regularExpression) != nil else { return note("said while busy, not for Comet") }
+            note("cut in while busy")
+            self.askAgent(t, .passed, images: [], cutting: true)
         }
     }
     func act(_ c: Call, _ t: String) {
@@ -690,10 +702,10 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         note("auto-moved busy task to side job")
         return true
     }
-    private func askAgent(_ q: String, _ why: Why, images: [String], big: Bool = false, pre: String = "") {
+    private func askAgent(_ q: String, _ why: Why, images: [String], big: Bool = false, pre: String = "", cutting: Bool = false) {
         var cut = pre
         if busy {
-            if why == .passed || why == .answer { return }
+            if !cutting, why == .passed || why == .answer { return }
             // Overheard talk never throws real work away or overwrites current progress
             if why == .followUp { return }
             if why == .named { if !small.busy { askQuickWhileBusy(q, named: true) }; return }
@@ -777,7 +789,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             }
         }
         // Quiet working mode: switch mic to wake-word + stop only so room conversation never interrupts progress.
-        ear.setAllowStop(true); eyes.setBusy(true)
+        ear.setAllowStop(true); ear.setCutIn(active); eyes.setBusy(true)
         if let v = lastVoice, Date().timeIntervalSince(v.at) < 6, !typing, !paused { ear.open(6) } else { ear.cancel() }
         show("think")
         if why == .asked { thought(b.name, "Thinking…") } else { caption(b.name, ""); bare = true; folded = true }
@@ -1404,7 +1416,8 @@ case "name": for a in args.dropFirst() { print("\(Name.call(a))".padding(toLengt
 case "voices": for v in App.men { print(v.name, v.language, v.quality.rawValue) }
 case "instant": for a in args.dropFirst() { print(instant(a) == nil ? "agent  " : "instant", "|", a) }   // which ones never reach an agent (nothing is run)
 case "sum": for a in args.dropFirst() { print(sum(a).map { "\($0)" } ?? "-", "|", a) }
-case "gate": print(Gate.prompt(args.dropFirst().first ?? "", chat: args.count > 2 ? args[2] : "", asked: args.count > 3 ? args[3] : nil))
+case "cutin": print(Gate.cutIn(args.dropFirst().first ?? "", doing: args.count > 2 ? args[2] : ""))
+case "gate": print(Gate.prompt(args.dropFirst().first ?? "", chat: args.count > 2 ? args[2] : "", asked: args.count > 3 ? args[3] : nil, active: true))
 case "unfinished": for a in args.dropFirst() { print(Talk.opener(a) ? "opener" : "      ", Talk.unfinished(a) ? "waits" : "done ", Talk.pause(a), "|", a) }
 case "gateno": for a in args.dropFirst() { print(Gate.no(a) ? "silent" : "shown ", "|", a) }
 case "lovey": for a in args.dropFirst() { print(Gate.toSomeone(a) ? "to someone" : "open      ", Gate.plainAnswer(a) ? "answer" : "      ", "|", a) }

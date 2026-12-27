@@ -30,7 +30,7 @@ enum Size {
         return has(q, #"\b(ang |ang-|sobrang |still |so |looks? )?(pangit|ugly)\b|\bang layo\b|\b(this|that|it)('?s| is) (still )?(so |really |very )?(bad|wrong|not (it|right|what|like|good))\b|\bnot what i (mean|meant|want|wanted|asked|said)\b|\bdoesn'?t look\b|\bhindi (naman |pa rin )?(mukha\w*|ganyan|ganun|ganoon|yan|'?yun|ito)\b|\bhindi pa rin\b|\bmali (pa rin|yan|naman|yung)\b|\bayoko (nito|niyan|nyan|ng ganyan)\b"#)
             || q.split(separator: " ").count >= 4 && has(q, #"^\W*(no|nope|hindi|mali)\b\s*[,.!]"#)
     }
-    static let showChoices = "(This is the second time Charlie turned down what you made. Do not guess a third time. If he has now said exactly what he wants, do exactly that and nothing else. If not, make 2 or 3 versions that clearly differ, small and quick but real, show them side by side in one place labelled A, B and C, and ask which is closest. If it is about words or facts and not looks, give 2 or 3 choices in the answer. Build the full thing only after he picks.)\n"
+    static let showChoices = "(This is the second time Charlie turned down what you made. This is only for things judged by looking at them, like a design, picture or page; for anything else, just fix it. Do not guess a third time. If he has now said exactly what he wants, do exactly that and nothing else. If not, make 2 or 3 versions that clearly differ, small and quick but real, show them side by side in one place labelled A, B and C, and ask which is closest. Build the full thing only after he picks.)\n"
     // Real work gets Claude's normal, deeper thinking; everything else the quick setting.
     static func deep(_ q: String) -> Bool {
         feedback(q) || q.split(separator: " ").count > 60 || has(q, #"\b(build|code|coding|fix|bug|debug|refactor|design|redesign|improve|implement|feature|app|website|web ?page|page|site|repo|script|analy[sz]e|compare|plan|research|deploy|commit|push|gawa\w*|gumawa|ayusin|baguhin|pagandahin|error|broken|ticket|jira|agentforce|salesforce|apex|poster)\b"#)
@@ -188,6 +188,9 @@ enum Gate {
         let t = a.trimmingCharacters(in: CharacterSet(charactersIn: " .\n*"))
         return ["-", "–", "—", ""].contains(t) || t.range(of: #"^[-–—]\s*\n|\b(not (for|to|directed at|addressed to|meant for) (me|comet)|(addressed|directed|said|talking|speaking) to (someone|somebody|a person|karla|his wife|another)|overheard)\b"#, options: [.regularExpression, .caseInsensitive]) != nil
     }
+    static func cutIn(_ q: String, doing: String) -> String {
+        "(Not a question to answer. Charlie's open mic heard this while you, a program on his Mac, were working on: \"\(doing.suffix(300))\". Heard, without your name: \"\(q.prefix(400))\". His wife Karla may be in the room, or a video may be playing. YES if it is an order or question a Mac assistant can carry out: stop or change that work, open or do something else (\"open mo rin yung mail\" is YES, though he does not say your name), or tell him something. NO if it is chatting with someone, a reaction, a comment or thinking aloud. Reply with exactly YES or NO.)"
+    }
     static func prompt(_ q: String, chat: String, asked: String?, active: Bool = false) -> String {
         "(Overheard by an open mic, without your name. Work out who Charlie is talking to.\n"
             + "Often it is not you: his wife Karla is in the room (he calls her Lovey or Love) and they talk in Taglish; or he talks to himself, or it is a video.\n"
@@ -195,8 +198,8 @@ enum Gate {
             + "It is for you when it is a thing a Mac assistant does or knows: apps, sites, files, the screen, music, volume, timers, reminders, weather, prices, facts, sums, writing, code, or going on about the chat below.\n"
             + (chat.isEmpty ? "" : "Your chat with him so far:\n\(chat)\n")
             + (asked.map { "You just asked him: \"\($0)\" If this can be his answer to that, even one word, reply with ONLY: BIG .\n" } ?? "")
-            + (active ? "Active mode is on: he is talking to you unless it is plainly said to a person or is a video. This beats the rules above: when you cannot tell, it IS for you.\n" : "")
-            + "Not for you" + (active ? "" : ", or you cannot tell") + ": reply with ONLY a single dash: - . Never say why: your words appear on his screen. He can always say your name.\n"
+            + (active ? "Active mode is on: he does not say your name. A question or an order that a Mac could carry out is for you even when you cannot tell who it is to. A comment, reaction or opinion that asks for nothing (\"ang ganda nito\", \"I think this is good\") is NOT for you unless it answers something you just asked: reply - .\n" : "")
+            + "Not for you, or you cannot tell: reply with ONLY a single dash: - . Never say why: your words appear on his screen. He can always say your name.\n"
             + "For you and it needs tools, files, Mac or phone actions, screen, camera, or current or personal info, or it is about you yourself (how you hear, look, work or behave, a complaint, why you did something): reply with ONLY: BIG .\n"
             + (asked == nil ? "For you and you simply know it: answer briefly.)" : ")") + "\n\nHeard: \(q)"
     }
