@@ -629,7 +629,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     // MARK: every 50 ms: the corner, click-through, Skydive's steps
     func beat() {
         let m = NSEvent.mouseLocation, f = panel.frame, x = m.x - f.minX, y = m.y - f.minY, now = Date()
-        let top: CGFloat = state == "rest" ? 34 : 124, hill = CGRect(x: hillX + 26, y: f.height - top, width: 108, height: top)
+        let top: CGFloat = state == "rest" ? 34 : 144, hill = CGRect(x: hillX + 26, y: f.height - top, width: 108, height: top)
         let over = hill.contains(CGPoint(x: x, y: y)) || rects.contains { $0.insetBy(dx: -4, dy: -4).contains(CGPoint(x: x, y: f.height - y)) }
         let pass = robot || !over
         if panel.ignoresMouseEvents != pass { panel.ignoresMouseEvents = pass }
@@ -677,7 +677,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     // MARK: input
     func press(_ e: NSEvent) -> NSEvent? {
         let p = e.locationInWindow
-        guard e.window === panel, p.x > hillX + 26, p.x < hillX + 134, p.y > size.height - 124 else { return e }
+        guard e.window === panel, p.x > hillX + 26, p.x < hillX + 134, p.y > size.height - 144 else { return e }
         if e.type == .rightMouseDown { NSMenu.popUpContextMenu(menu(), with: e, for: web); return nil }
         click?.cancel(); click = nil
         // clicked while I'm listening: that is "I'm done", so act on what he said
