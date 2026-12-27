@@ -272,7 +272,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             return
         }
         // Keep buddy comfortably inside visible screen bounds
-        buddyPos.x = max(vf.minX + 64, min(vf.maxX - 64, buddyPos.x))
+        buddyPos.x = max(vf.minX + 84, min(vf.maxX - 84, buddyPos.x))   // as near a side as Charlie wants him (2026-12-28)
         buddyPos.y = max(vf.minY + 64, min(vf.maxY - 64, buddyPos.y))
         // Above or below him: chosen when he is put down, not while he is carried, so he never jumps under the pointer
         if !dragging {
@@ -287,7 +287,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         var dx: CGFloat = 0
         if buddyPos.x - halfBubble < vf.minX + 12 { dx = (vf.minX + 12) - (buddyPos.x - halfBubble) }
         else if buddyPos.x + halfBubble > vf.maxX - 12 { dx = (vf.maxX - 12) - (buddyPos.x + halfBubble) }
-        dx = max(-96, min(96, dx))
+        dx = max(-132, min(132, dx))
         lay("layout(\(flipped),\(Int(dx.rounded())),false)")
     }
     // The display lights up before Charlie unlocks it, so both have to be clear before the mic opens again.

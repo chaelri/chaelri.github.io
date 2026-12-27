@@ -92,7 +92,7 @@ m.finished.then(()=>{if(morphing!==m)return;morphing=null;T.style.width='';B.cla
 // Closing: the words stay in the box while it melts back into Comet, and he gulps it down.
 let shutT=0,shutting=false;
 const keep=()=>{clearTimeout(shutT);shutting=false};
-const layout=(flip,dx,dock)=>{isFlip=!!flip;bxShift=dx||0;document.body.classList.toggle('flip',isFlip);document.body.classList.toggle('docked',!!dock);rects()};
+const layout=(flip,dx,dock)=>{isFlip=!!flip;bxShift=dx||0;B.style.maxWidth=bxShift?'356px':'';/* by a side, the widest box that still stays on screen */document.body.classList.toggle('flip',isFlip);document.body.classList.toggle('docked',!!dock);rects()};
 const state=(st,busy)=>{Face.state(st);document.body.classList.toggle('rest',st=='rest');B.classList.toggle('busy',!!busy);B.classList.toggle('stop',st=='stop')};
 const setOff=on=>{s.off=!!on;document.body.classList.toggle('off',s.off)};
 const setRoom=on=>{s.room=!!on};
