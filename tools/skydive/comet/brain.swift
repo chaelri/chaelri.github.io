@@ -169,7 +169,10 @@ final class Brain {
     }
     private static func clip(_ s: String, _ n: Int = 44) -> String {
         let c = s.replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression).trimmingCharacters(in: .whitespacesAndNewlines)
-        return c.count <= n ? c : String(c.prefix(n)).trimmingCharacters(in: .whitespaces)
+        if c.count <= n { return c }
+        // never mid-word, and the dots show there was more
+        let head = String(c.prefix(n)), whole = head.lastIndex(of: " ").map { String(head[..<$0]) } ?? head
+        return whole.trimmingCharacters(in: CharacterSet(charactersIn: " ,.;:-")) + "…"
     }
     private static func shortLine(_ raw: String) -> String? {
         let cleaned = raw.replacingOccurrences(of: #"[*`#]+"#, with: "", options: .regularExpression)
@@ -177,7 +180,7 @@ final class Brain {
             .first { !$0.isEmpty && !["-", "–", "—"].contains($0) && !$0.hasPrefix("FEEL:") && !$0.hasPrefix("CHECK:") } ?? ""
         guard cleaned.count >= 4, cleaned.range(of: "skydive", options: .caseInsensitive) == nil else { return nil }
         let first = cleaned.components(separatedBy: ". ").first ?? cleaned
-        return clip(first, 56)
+        return clip(first, 90)
     }
     static func thought(tool: String, params: [String: Any]) -> String? {
         func str(_ keys: [String]) -> String {
@@ -213,7 +216,7 @@ final class Brain {
             if cmd.contains("answer.json") { return "Waiting for your choice" }
             let sum = str(["toolSummary", "description"])
             if !sum.isEmpty, sum.range(of: "skydive", options: .caseInsensitive) == nil {
-                return clip(sum, 48)
+                return clip(sum, 90)
             }
             if cmd.contains("skydive") {
                 return Self.skydiveThought(for: rawCmd)
