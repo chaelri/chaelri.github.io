@@ -27,7 +27,7 @@ body.flip .b{top:auto;bottom:158px;transform-origin:var(--tx,50%) calc(100% + 11
 .thinking .txt.swap{animation:swap .2s ease-out,pulse 2.2s ease-in-out .2s infinite}
 @keyframes pulse{0%,100%{opacity:.72}50%{opacity:1}}
 @keyframes swap{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
-.row{display:none;gap:8px;align-items:flex-end}.typing:not(.busy) .row{display:flex}.typing:not(.busy){width:360px}.typing:not(.busy):not(.has-who){padding:12px 24px}
+.row{display:none;gap:8px;align-items:flex-end}.typing:not(.busy) .row{display:flex}.typing:not(.busy){width:360px}.typing:not(.busy):not(.has-who){padding:12px 24px}.typing.alone:not(.busy){width:max-content}
 .imgs{display:none;flex-wrap:wrap;gap:6px;margin-top:10px}.typing:not(.busy) .imgs.on{display:flex}
 #see{display:none;max-width:240px;max-height:160px;margin-top:10px;padding:2px;border-radius:20px;background:conic-gradient(#4285F4,#EA4335,#FBBC04,#34A853,#4285F4)}#see.on{display:block}
 .thumb{position:relative;width:44px;height:44px;border-radius:10px;overflow:hidden;background:rgba(255,255,255,.1)}.thumb img{width:100%;height:100%;object-fit:cover;display:block}.thumb i{position:absolute;top:2px;right:2px;width:14px;height:14px;border-radius:999px;background:rgba(0,0,0,.75);color:#fff;font:700 10px/14px system-ui;text-align:center;cursor:pointer;font-style:normal}
@@ -86,7 +86,7 @@ new ResizeObserver(()=>rects()).observe(B);
 const still=()=>{if(!morphing)return;const a=morphing;morphing=null;a.cancel();$('txt').style.width='';B.classList.remove('morph')};
 const stretch=change=>{const up=B.classList.contains('on'),a={w:B.offsetWidth,h:B.offsetHeight,l:B.offsetLeft};still();change();if(!up||!B.classList.contains('on'))return;
 fit();placeB();const z={w:B.offsetWidth,h:B.offsetHeight,l:B.offsetLeft};if(Math.abs(z.w-a.w)+Math.abs(z.h-a.h)<8)return;
-rects(true);const T=$('txt');T.style.width=T.offsetWidth+'px';B.classList.add('morph');
+rects(true);const T=$('txt');T.style.width=Math.ceil(parseFloat(getComputedStyle(T).width))+'px';B.classList.add('morph');
 const m=morphing=B.animate([{width:a.w+'px',height:a.h+'px',left:a.l+'px'},{width:z.w+'px',height:z.h+'px',left:z.l+'px'}],{duration:560,easing:'cubic-bezier(.25,1.35,.4,1)'});
 m.finished.then(()=>{if(morphing!==m)return;morphing=null;T.style.width='';B.classList.remove('morph');rects()},()=>{})};
 // Closing: the words stay in the box while it melts back into Comet, and he gulps it down.
@@ -121,10 +121,12 @@ const meta=t=>{$('meta').textContent=t;rects()};
 // overheard checks stay tucked away unless hovered
 let peek=false;const fold=f=>{peek=!f;show()};
 const show=()=>{const t=$('txt').textContent.trim(),was=B.classList.contains('on');B.classList.toggle('on',!shutting&&(peek||B.classList.contains('typing')||$('see').classList.contains('on')||(B.classList.contains('thinking')&&flashOn)||(!B.classList.contains('thinking')&&!!t)));if(was&&!B.classList.contains('on')){still();if(!B.classList.contains('thinking'))setTimeout(()=>Face.kick(0,-5),300)}setTimeout(()=>rects(),0);setTimeout(()=>rects(),220)};
-let imgs=[];const drawImgs=()=>{const el=$('imgs');el.innerHTML='';el.classList.toggle('on',imgs.length>0);imgs.forEach((src,i)=>{const d=document.createElement('div');d.className='thumb';const im=document.createElement('img');im.src=src;const x=document.createElement('i');x.textContent='×';x.onclick=()=>{imgs.splice(i,1);drawImgs();T.focus()};d.append(im,x);el.append(d)});setTimeout(()=>rects(),0)};
-const typing=on=>{keep();still();B.classList.toggle('typing',on);show();if(on){T.focus();T.select();requestAnimationFrame(()=>{T.focus();T.select()});setTimeout(()=>{if(B.classList.contains('typing')){T.focus();T.select()}},80)}else{T.value='';T.style.height='24px';imgs=[];drawImgs();T.blur()}};
+let imgs=[];const drawImgs=()=>{const el=$('imgs');el.innerHTML='';el.classList.toggle('on',imgs.length>0);hug();imgs.forEach((src,i)=>{const d=document.createElement('div');d.className='thumb';const im=document.createElement('img');im.src=src;const x=document.createElement('i');x.textContent='×';x.onclick=()=>{imgs.splice(i,1);drawImgs();T.focus()};d.append(im,x);el.append(d)});setTimeout(()=>rects(),0)};
+const typing=on=>{keep();still();B.classList.toggle('typing',on);hug();show();if(on){T.focus();T.select();requestAnimationFrame(()=>{T.focus();T.select()});setTimeout(()=>{if(B.classList.contains('typing')){T.focus();T.select()}},80)}else{T.value='';T.style.height='24px';imgs=[];drawImgs();T.blur()}};
 const look=(x,y,near)=>{s.tx=x;s.ty=y;s.near=!!near},mic=v=>s.mic=v,brain=()=>{};
-T.oninput=()=>{T.style.height='24px';T.style.height=Math.min(120,T.scrollHeight)+'px'};
+const ruler=document.createElement('span');ruler.style.cssText='position:absolute;visibility:hidden;white-space:pre;font:400 16px/1.5 ui-rounded,-apple-system,system-ui';document.body.append(ruler);
+const hug=()=>{const alone=B.classList.contains('typing')&&!$('txt').textContent.trim()&&!imgs.length&&!$('see').classList.contains('on');B.classList.toggle('alone',alone);ruler.textContent=T.value||T.placeholder;const w=alone?Math.min(312,Math.ceil(ruler.getBoundingClientRect().width)+4)+'px':'';T.style.flex=w&&'none';T.style.width=w};
+T.oninput=()=>{hug();T.style.height='24px';T.style.height=Math.min(120,T.scrollHeight)+'px'};
 T.onpaste=e=>{const items=[...(e.clipboardData?.items||[])].filter(it=>it.type.startsWith('image/'));if(!items.length)return;e.preventDefault();items.forEach(it=>{const f=it.getAsFile();if(!f)return;const r=new FileReader();r.onload=()=>{if(typeof r.result==='string'){imgs.push(r.result);drawImgs()}};r.readAsDataURL(f)})};
 T.onkeydown=e=>{if(e.key=='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();const v=T.value.trim();if(v||imgs.length){T.value='';T.oninput();const im=imgs.slice();imgs=[];drawImgs();post({t:'send',text:v,images:im})}}else if(e.key=='Escape'){e.preventDefault();post({t:'close'})}};
 $('stop').onclick=()=>post({t:'stop'});$('x').onclick=()=>post({t:'dismiss'});$('txt').onscroll=more;
