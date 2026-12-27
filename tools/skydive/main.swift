@@ -567,6 +567,7 @@ func run(_ raw: [String]) throws {
         if c != "hover", c != "rightclick" { try front(); let h = try one(try arg(1), role: role, nth: nth, wait: wait); try lock(h.e, also: h.label) }
         var (h, p) = try reach(try arg(1), role: role, nth: nth, wait: wait)
         while try giveWay() { (h, p) = try reach(try arg(1), role: role, nth: nth, wait: wait) }
+        tag("\(["click": "Click", "rightclick": "Right-click", "dblclick": "Double-click"][c] ?? "Point at") \(a[1])")
         press(["click": .left, "rightclick": .right, "dblclick": .double][c] ?? .none, p)
         print("\(c) \(show(h))")
     case "clickxy": try clickAt(CGPoint(x: try num(1), y: try num(2)), .left); print("clicked \(a[1]),\(a[2])")

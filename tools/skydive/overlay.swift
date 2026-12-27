@@ -2,6 +2,7 @@
 // Same look as chrome-mcp/extension (option B). Click-through, one process, leaves by itself.
 import AppKit
 import QuartzCore
+import SwiftUI
 
 let magic: Int64 = 0x5D1BE            // marks our own events, so Charlie's real input is never mistaken for ours
 let fxNote = Notification.Name("skydive.fx")
@@ -32,6 +33,50 @@ func fx(_ state: String) {
     var pid: pid_t = 0
     posix_spawn(&pid, me, &fa, &at, &argv, environ)
     for _ in 0..<40 { if overlayPid() != nil { break }; usleep(15000) }   // first time only: let it appear before moving
+}
+
+// The name tag riding the pointer: says what is about to be clicked, in the same black liquid glass as Comet's box.
+let tagNote = Notification.Name("skydive.tag")
+func tag(_ text: String) {
+    guard fxOn, overlayPid() != nil else { return }
+    DistributedNotificationCenter.default().postNotificationName(tagNote, object: text, userInfo: nil, deliverImmediately: true)
+}
+struct TagView: View {
+    let text: String
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        Text(text).font(.custom("Menlo", size: 12)).foregroundStyle(.white.opacity(0.92)).lineLimit(1)
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .glassEffect(.regular.tint(.black.opacity(0.72)), in: shape)
+            .overlay(shape.fill(.black.opacity(0.4)).allowsHitTesting(false))
+            .overlay(Text(text).font(.custom("Menlo", size: 12)).foregroundStyle(.white).lineLimit(1))
+            .padding(6).fixedSize().environment(\.colorScheme, .dark)
+    }
+}
+final class Tag {
+    let win = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+    var timer: Timer?
+    init() {
+        win.isOpaque = false; win.backgroundColor = .clear; win.hasShadow = false; win.ignoresMouseEvents = true
+        win.animationBehavior = .none; win.level = NSWindow.Level(rawValue: NSWindow.Level.screenSaver.rawValue + 1); win.hidesOnDeactivate = false
+        win.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        win.setAccessibilityElement(false)
+    }
+    func show(_ text: String) {
+        let v = NSHostingView(rootView: TagView(text: text.count > 48 ? String(text.prefix(47)) + "\u{2026}" : text))
+        win.contentView = v; win.setContentSize(v.fittingSize); follow(); win.orderFrontRegardless()
+        timer?.invalidate(); timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: false) { [weak self] _ in self?.hide() }
+    }
+    func follow() {
+        let p = NSEvent.mouseLocation, z = win.frame.size
+        var o = CGPoint(x: p.x + 14, y: p.y - 24 - z.height)
+        if let s = NSScreen.screens.first(where: { $0.frame.contains(p) }) {
+            if o.x + z.width > s.frame.maxX { o.x = p.x - z.width - 8 }
+            if o.y < s.frame.minY { o.y = p.y + 8 }
+        }
+        win.setFrameOrigin(o)
+    }
+    func hide() { win.orderOut(nil) }
 }
 
 // MARK: the overlay process
@@ -86,6 +131,7 @@ final class Overlay: NSObject {
     let stages: [Stage]
     var owner: pid_t, acting = false, lastSeen = Date(), last = NSEvent.mouseLocation, hue = 0, hidden = false, leaving = false
     var link: CADisplayLink?, monitor: Any?
+    let nameTag = Tag()
     init(owner: pid_t) {
         self.owner = owner
         let img = arrowImage([agy[0], agy[1], agy[2]], stroke: true)
@@ -99,6 +145,7 @@ final class Overlay: NSObject {
             _ = unsafeBitCast(b, to: SetP.self)(id, id, "SetsCursorInBackground" as CFString, kCFBooleanTrue)
         }
         DistributedNotificationCenter.default().addObserver(self, selector: #selector(note(_:)), name: fxNote, object: nil, suspensionBehavior: .deliverImmediately)
+        DistributedNotificationCenter.default().addObserver(self, selector: #selector(tagged(_:)), name: tagNote, object: nil, suspensionBehavior: .deliverImmediately)
         monitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] e in
             if e.cgEvent?.getIntegerValueField(.eventSourceUserData) == magic { self?.pulse(NSEvent.mouseLocation) }
         }
@@ -118,6 +165,7 @@ final class Overlay: NSObject {
         default: leave()
         }
     }
+    @objc func tagged(_ n: Notification) { if !leaving, let t = n.object as? String { nameTag.show(t) } }
     func check() {
         if acting, kill(owner, 0) != 0 { lastSeen = Date(); set(false) }        // command was killed: give the mouse back
         let idle = Date().timeIntervalSince(lastSeen)
@@ -134,7 +182,7 @@ final class Overlay: NSObject {
         }
     }
     func leave() {
-        leaving = true; acting = false
+        leaving = true; acting = false; nameTag.hide()
         if hidden { CGDisplayShowCursor(CGMainDisplayID()); hidden = false }
         try? FileManager.default.removeItem(atPath: fxLock)
         for s in stages { s.border.removeAllAnimations(); s.border.opacity = 0; s.arrow.opacity = 0 }
@@ -153,6 +201,7 @@ final class Overlay: NSObject {
         last = p
         for s in stages { s.arrow.position = CGPoint(x: p.x - s.origin.x, y: p.y - s.origin.y) }
         CATransaction.commit()
+        nameTag.follow()
     }
     func streak(_ s: Stage, _ a: CGPoint, _ b: CGPoint, _ c: CGColor) {
         // starts at the arrow's body, not its tip
