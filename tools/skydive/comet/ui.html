@@ -25,6 +25,7 @@ body.rest #c{transform:translate(0,-98px);transition:transform .26s cubic-bezier
 @keyframes swap{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
 .row{display:none;gap:8px;align-items:flex-end}.typing:not(.busy) .row{display:flex}.typing:not(.busy){width:360px}.typing:not(.busy):not(.has-who){padding:12px 24px}
 .imgs{display:none;flex-wrap:wrap;gap:6px;margin-top:10px}.typing:not(.busy) .imgs.on{display:flex}
+#see{display:none;width:240px;max-height:160px;object-fit:contain;margin-top:10px;border-radius:10px}#see.on{display:block}
 .thumb{position:relative;width:44px;height:44px;border-radius:10px;overflow:hidden;background:rgba(255,255,255,.1)}.thumb img{width:100%;height:100%;object-fit:cover;display:block}.thumb i{position:absolute;top:2px;right:2px;width:14px;height:14px;border-radius:999px;background:rgba(0,0,0,.75);color:#fff;font:700 10px/14px system-ui;text-align:center;cursor:pointer;font-style:normal}
 .txt:not(:empty)~.row,.has-who .row,.busy .row{margin-top:12px}
 textarea{flex:1;min-width:0;height:24px;max-height:120px;resize:none;border:0;outline:0;border-radius:0;background:transparent;color:#fff;font:400 14px/1.5 Menlo,monospace;padding:0;-webkit-user-select:text}
@@ -37,6 +38,7 @@ button{border:0;border-radius:999px;font:700 13px/1 ui-rounded,system-ui;height:
 </style>
 <body class="rest"><canvas id="w" width="720" height="192"></canvas><canvas id="c" width="320" height="320"></canvas>
 <div class="b" id="b"><div class="top"><div class="who" id="who"></div><div class="meta" id="meta"></div><button id="stop">Stop</button><button id="x" aria-label="Close"><svg viewBox="0 0 28 28" fill="none" stroke-linecap="round"><circle id="ring" cx="14" cy="14" r="11.5" stroke="#FBBC04" stroke-width="2" stroke-dasharray="72.3" stroke-dashoffset="72.3"/><path d="M10.5 10.5l7 7m0-7l-7 7" stroke="currentColor" stroke-width="1.8"/></svg></button></div><div class="txt" id="txt"></div>
+<img id="see" alt="">
 <div class="imgs" id="imgs"></div><div class="row"><textarea id="t" rows="1" placeholder="Ask Comet" spellcheck="false"></textarea></div></div>
 <script>
 const post=o=>window.webkit?.messageHandlers.comet.postMessage(o),$=i=>document.getElementById(i),B=$('b'),T=$('t'),TAU=Math.PI*2;
@@ -108,15 +110,18 @@ const fmt=(t,answer)=>{const L=t.split('\n').map(l=>l.trim()).filter(Boolean);
   return L.map(l=>{let m;if(m=l.match(/^#+\s+(.*)/)||l.match(/^\*\*([^*]+)\*\*:?$/))return`<div class="${L[0]===l?'p':'h'}"><b>${inline(m[1].replace(/\*\*/g,''))}</b></div>`;if(m=l.match(/^[-*•]\s+(.*)/))return`<div class="li"><i>•</i>${inline(m[1])}</div>`;if(m=l.match(/^(\d+)[.)]\s+(.*)/))return`<div class="li n"><i>${m[1]}.</i>${inline(m[2])}</div>`;return`<div class="p">${inline(l)}</div>`}).join('')};
 const more=()=>{const e=$('txt');e.classList.toggle('more',e.scrollHeight-e.clientHeight-e.scrollTop>4)};
 const left=f=>{$('ring').style.strokeDashoffset=f<0?72.3:72.3*(1-f)};
-const cap=(who,text)=>{clearTimeout(flashT);flashOn=false;who=who&&'Comet';$('who').textContent=who;B.classList.toggle('has-who',!!who);B.classList.remove('thinking','done');$('meta').textContent='';$('txt').innerHTML=fmt(text,!!who);$('txt').classList.add('fmt');B.classList.toggle('can-x',!!who&&!!text);setTimeout(more,0);peek=false;$('txt').scrollTop=0;show()};
-let flashT=0,flashOn=false;
+const cap=(who,text)=>{unsee();clearTimeout(flashT);flashOn=false;who=who&&'Comet';$('who').textContent=who;B.classList.toggle('has-who',!!who);B.classList.remove('thinking','done');$('meta').textContent='';$('txt').innerHTML=fmt(text,!!who);$('txt').classList.add('fmt');B.classList.toggle('can-x',!!who&&!!text);setTimeout(more,0);peek=false;$('txt').scrollTop=0;show()};
+let flashT=0,flashOn=false,seeT=0;
+// the picture Comet is studying, shown in the box for a few seconds
+const unsee=()=>{clearTimeout(seeT);$('see').classList.remove('on')};
+const see=src=>{const i=$('see');i.onload=()=>{clearTimeout(seeT);i.classList.add('on');B.classList.add('thinking');seeT=setTimeout(()=>{unsee();show()},8000);show()};i.src=src};
 const thought=(who,text)=>{who=who&&'Comet';const prev=$('txt').textContent,clean=text.trim(),isGeneric=/^Thinking[.…]*$/i.test(clean);$('who').textContent=who;B.classList.toggle('has-who',!!who);B.classList.remove('can-x');B.classList.toggle('done',clean==='Done');$('txt').classList.remove('fmt','more');B.classList.add('thinking');peek=false;if(text!==prev){$('txt').textContent=text;$('txt').classList.remove('swap');void $('txt').offsetWidth;$('txt').classList.add('swap')}clearTimeout(flashT);if(!isGeneric&&clean){flashOn=true;flashT=setTimeout(()=>{flashOn=false;show()},4500)}else{flashOn=false}show()};
 const meta=t=>{$('meta').textContent=t;rects()};
 // recording has no box: the strands behind Comet follow the state
 const wave=(m,who)=>{cap(who,'')};
 // overheard checks stay tucked away unless hovered
 let peek=false;const fold=f=>{peek=!f;show()};
-const show=()=>{const t=$('txt').textContent.trim();B.classList.toggle('on',peek||B.classList.contains('typing')||(B.classList.contains('thinking')&&flashOn)||(!B.classList.contains('thinking')&&!!t));setTimeout(rects,0);setTimeout(rects,220)};
+const show=()=>{const t=$('txt').textContent.trim();B.classList.toggle('on',peek||B.classList.contains('typing')||$('see').classList.contains('on')||(B.classList.contains('thinking')&&flashOn)||(!B.classList.contains('thinking')&&!!t));setTimeout(rects,0);setTimeout(rects,220)};
 let imgs=[];const drawImgs=()=>{const el=$('imgs');el.innerHTML='';el.classList.toggle('on',imgs.length>0);imgs.forEach((src,i)=>{const d=document.createElement('div');d.className='thumb';const im=document.createElement('img');im.src=src;const x=document.createElement('i');x.textContent='×';x.onclick=()=>{imgs.splice(i,1);drawImgs();T.focus()};d.append(im,x);el.append(d)});setTimeout(rects,0)};
 const typing=on=>{B.classList.toggle('typing',on);show();if(on){T.focus();T.select();requestAnimationFrame(()=>{T.focus();T.select()});setTimeout(()=>{if(B.classList.contains('typing')){T.focus();T.select()}},80)}else{T.value='';T.style.height='24px';imgs=[];drawImgs();T.blur()}};
 const look=(x,y)=>{s.tx=x;s.ty=y},mic=v=>s.mic=v,brain=()=>{};

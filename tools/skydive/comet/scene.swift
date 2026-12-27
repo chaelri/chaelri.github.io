@@ -52,7 +52,7 @@ enum Scene {
             if full.contains("/Comet/pastes/") { return [step("look", "Looking at your picture", "your picture", ["photo": true])] }
             if ["png", "jpg", "jpeg", "gif", "webp"].contains((full as NSString).pathExtension.lowercased()) {
                 let mine = full.contains("comet"), n = (full as NSString).lastPathComponent
-                return [step("look", mine ? "Looking at the screen" : "Looking at \(n)", mine ? "the screen" : n)]
+                return [step("look", mine ? "Looking at the screen" : "Looking at this picture", mine ? "the screen" : n)]
             }
             return [Guide.isDir(full) ? folder(full) : Private.file(full) ? step("read", "Reading a private file", "a private file") : file("Reading", "read", full)]
         case "write", "write_file", "write_to_file": return [file("Writing", "write", full, str("content", "CodeContent"))]

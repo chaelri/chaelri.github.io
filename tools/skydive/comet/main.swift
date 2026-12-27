@@ -394,6 +394,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
                 let cmd = input["command"] as? String ?? input["CommandLine"] as? String ?? ""
                 if cmd.contains("skydive") { self.script = Scene.script(cmd); self.lastMove = "" }
                 for s in Scene.of(name, input, self.cwd) { self.live.step(s, tool: id) }
+                if name == "read" || name == "view_file" || name == "read_file" { self.showPicture(input["file_path"] as? String ?? input["AbsolutePath"] as? String ?? "") }
                 var c = self.cwd; _ = Guide.shell(cmd, &c); self.cwd = c
                 self.open[id] = self.trail.count; self.trail.append((name, cmd, false))
             case "done":
@@ -891,4 +892,19 @@ private func setupEditMenu(for app: NSApplication) {
     editItem.submenu = editMenu
     mainMenu.addItem(editItem)
     app.mainMenu = mainMenu
+}
+
+extension App {
+    // A picture Comet opens is shown in the box, so Charlie sees what is being studied.
+    func showPicture(_ path: String) {
+        guard ["png", "jpg", "jpeg", "gif", "webp", "heic"].contains((path as NSString).pathExtension.lowercased()), let img = NSImage(contentsOfFile: path), img.size.width > 0, img.size.height > 0 else { return }
+        let k = min(1, 480 / img.size.width, 320 / img.size.height), w = Int(img.size.width * k), h = Int(img.size.height * k)
+        guard w > 0, h > 0, let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: w, pixelsHigh: h, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return }
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+        img.draw(in: NSRect(x: 0, y: 0, width: w, height: h))
+        NSGraphicsContext.restoreGraphicsState()
+        guard let d = rep.representation(using: .jpeg, properties: [.compressionFactor: 0.8]) else { return }
+        js("see('data:image/jpeg;base64,\(d.base64EncodedString())')")
+    }
 }

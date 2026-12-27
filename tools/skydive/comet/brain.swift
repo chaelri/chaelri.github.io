@@ -190,6 +190,7 @@ final class Brain {
             let p = str(["Path", "AbsolutePath", "file_path", "TargetFile"])
             if p.contains("/Comet/pastes/") || p.contains("comet-look") { return nil }
             let b = base(p)
+            if ["png", "jpg", "jpeg", "gif", "webp"].contains((b as NSString).pathExtension.lowercased()) { return "Looking at this picture" }
             return b.isEmpty ? "Reading a file" : "Reading \(clip(b, 32))"
         case "edit_file", "replace_file_content", "multi_replace_file_content", "edit", "write_file", "write_to_file", "write":
             let b = base(str(["Path", "AbsolutePath", "TargetFile", "file_path"]))
