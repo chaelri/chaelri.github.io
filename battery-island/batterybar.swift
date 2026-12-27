@@ -42,6 +42,13 @@ func readTelemetry(plugged: Bool) -> Telemetry {
     return t
 }
 
+// Red means 20% real charge. With an 80% cap the number shown is stretched (80 real reads 100), so that is 25 shown.
+var lowAt: Int {
+    let text = (try? String(contentsOfFile: "/etc/battcap.conf", encoding: .utf8)) ?? ""
+    let lim = text.split(separator: "\n").first { $0.hasPrefix("limit=") }.flatMap { Int($0.dropFirst(6)) } ?? 100
+    return lim > 0 && lim < 100 ? Int((2000.0 / Double(lim)).rounded()) : 20
+}
+
 func batteryIcon(_ level: Int, _ plugged: Bool, scale: CGFloat = 1.0) -> NSImage {
     let w = 25 * scale, h = 14 * scale
     let image = NSImage(size: NSSize(width: w, height: h), flipped: false) { _ in
@@ -53,7 +60,7 @@ func batteryIcon(_ level: Int, _ plugged: Bool, scale: CGFloat = 1.0) -> NSImage
         ink.withAlphaComponent(0.4).set()
         NSBezierPath(roundedRect: body, xRadius: 4, yRadius: 4).stroke()
         NSBezierPath(roundedRect: NSRect(x: 22.5, y: 4.5, width: 2, height: 5), xRadius: 1, yRadius: 1).fill()
-        let fill = plugged ? NSColor.systemGreen : level <= 20 ? .systemRed
+        let fill = plugged ? NSColor.systemGreen : level <= lowAt ? .systemRed
             : ProcessInfo.processInfo.isLowPowerModeEnabled ? .systemYellow : ink
         fill.set()
         let inner = body.insetBy(dx: 2, dy: 2)
@@ -222,7 +229,7 @@ final class PopoverVC: NSViewController {
         pctLabel.stringValue = "\(disp)%"
         batView.image = batteryIcon(disp, plugged, scale: 1.35)
 
-        let fillColor: NSColor = plugged ? .systemGreen : disp <= 20 ? .systemRed
+        let fillColor: NSColor = plugged ? .systemGreen : disp <= lowAt ? .systemRed
             : ProcessInfo.processInfo.isLowPowerModeEnabled ? .systemYellow : .labelColor
         barFill.layer?.backgroundColor = fillColor.cgColor
 

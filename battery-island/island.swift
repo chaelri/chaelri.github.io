@@ -69,6 +69,9 @@ func batteryChargeLimit() -> Int {
     return val
 }
 
+// Red and the low warning mean 20% real charge: with an 80% cap the number shown is stretched, so that is 25 shown.
+func batteryLowAt() -> Int { let lim = batteryChargeLimit(); return lim > 0 && lim < 100 ? Int((2000.0 / Double(lim)).rounded()) : 20 }
+
 func batteryPercent() -> Int {
     let blob = IOPSCopyPowerSourcesInfo().takeRetainedValue()
     let list = IOPSCopyPowerSourcesList(blob).takeRetainedValue() as [CFTypeRef]
@@ -229,7 +232,7 @@ func powerChanged() {   // fires on plug, unplug and every percent tick
         show("charged")
     } else if now && lastPct < 80 && pct >= 80 {
         show("full")
-    } else if !now && lastPct > 20 && pct <= 20 {
+    } else if !now && lastPct > batteryLowAt() && pct <= batteryLowAt() {
         show("low")
     }
 }
@@ -5298,7 +5301,7 @@ struct CodingView: View {
     // The Mac's own battery: bolt and green while on power, red when low.
     var batteryView: some View {
         let tint = model.charging ? Color(red: 0.30, green: 0.87, blue: 0.47)
-            : model.battery <= 20 ? Color(red: 1.0, green: 0.42, blue: 0.36) : .white
+            : model.battery <= batteryLowAt() ? Color(red: 1.0, green: 0.42, blue: 0.36) : .white
         return HStack(spacing: 4) {
             if model.charging { Image(systemName: "bolt.fill").font(.system(size: 10, weight: .bold)).foregroundStyle(tint) }
             Text("\(model.battery)%").monospacedDigit().foregroundStyle(.white).lineLimit(1).fixedSize()
