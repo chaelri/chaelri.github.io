@@ -1150,8 +1150,9 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         // the ring around the x runs down with the time left; pointing at the answer holds it, and there is always a moment after
         if let h = hideAt, over { let span = hideSpan; hideAt = max(h.addingTimeInterval(now.timeIntervalSince(lastBeat)), now.addingTimeInterval(2)); hideSpan = max(span, 2) }
         lastBeat = now; phoneBeat()
-        let left = hideAt.map { max(0, min(1, ($0.timeIntervalSince(now) * 100 / hideSpan).rounded() / 100)) } ?? -1
-        if left != lastLeft { lastLeft = left; glass.left = left }
+        let left = hideAt.map { max(0, min(1, $0.timeIntervalSince(now) / hideSpan)) } ?? -1
+        // glides from one beat to the next at the screen's own rate; a fresh countdown just appears
+        if left != lastLeft { let glide = left >= 0 && left < lastLeft; lastLeft = left; withAnimation(glide ? .linear(duration: 0.06) : nil) { glass.left = left } }
         if let h = hideAt, now > h, !over { rest() }
         // keep thoughts tucked away while thinking/working unless hovered
         if busy, !typing, state == "think" || state == "work" {

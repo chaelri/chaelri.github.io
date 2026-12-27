@@ -80,7 +80,7 @@ struct Glass: View {
         let felt: Color? = ["proud": gold, "joy": gold, "excited": gold, "worried": orange, "sorry": orange, "love": pink, "shy": pink][s.mood ?? ""]
         let near = felt ?? Color(red: 0.26, green: 0.52, blue: 0.96), far = felt ?? Color(red: 0.61, green: 0.45, blue: 0.80)
         return Color.clear.overlay {
-            Ellipse().fill(EllipticalGradient(stops: [.init(color: near.opacity(0.85), location: 0), .init(color: far.opacity(0.36), location: 0.55), .init(color: far.opacity(0), location: 1)]))
+            Ellipse().fill(EllipticalGradient(stops: [.init(color: near.opacity(0.28), location: 0), .init(color: far.opacity(0.10), location: 0.55), .init(color: far.opacity(0), location: 1)]))
                 .frame(width: 360, height: 168)
                 .position(x: s.tip, y: s.flip ? h : 0)
                 .phaseAnimator([1.0, 0.7]) { v, o in v.opacity(o) } animation: { _ in .easeInOut(duration: 0.8) }

@@ -39,7 +39,7 @@ button{border:0;border-radius:999px;font:700 13px/1 ui-rounded,system-ui;height:
 #stop:hover{background:rgba(255,107,94,.28)}
 .busy #stop{display:inline-flex;align-items:center}
 .b.done #stop,.b.done .meta{display:none!important}
-.b:not(.busy) .top{position:absolute;top:10px;right:18px}.b:not(.busy) .txt:not(:empty){margin-top:0}.b.can-x:not(.busy) .txt{padding-right:0}.b.can-x:not(.busy) .txt::before{content:"";float:right;width:30px;height:20px}.b.busy .top{display:none}.b.busy .txt:not(:empty){margin-top:0}
+.b:not(.busy) .top{position:absolute;top:10px;right:18px}.b:not(.busy) .txt:not(:empty){margin-top:0}.b.can-x:not(.busy) .txt{padding-right:0}.b.can-x:not(.busy) .fmt>:first-child{padding-right:30px}.b.busy .top{display:none}.b.busy .txt:not(:empty){margin-top:0}
 </style>
 <body class="rest"><canvas id="c" width="320" height="320"></canvas>
 <div class="b" id="b"><div class="top"><div class="who" id="who"></div><div class="meta" id="meta"></div><button id="stop">Stop</button><button id="x" aria-label="Close"><svg viewBox="0 0 28 28" fill="none" stroke-linecap="round"><circle id="ring" cx="14" cy="14" r="11.5" stroke="#FBBC04" stroke-width="2" stroke-dasharray="72.3" stroke-dashoffset="72.3"/><path d="M10.5 10.5l7 7m0-7l-7 7" stroke="currentColor" stroke-width="1.8"/></svg></button></div><div class="txt" id="txt"></div>
