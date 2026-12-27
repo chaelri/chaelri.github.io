@@ -189,7 +189,7 @@ final class Ear {
             self.pending -= 1
             guard g == self.gen else { return }
             let c = Name.call(t ?? ""), kind = "\(c)".prefix { $0 != "(" }
-            self.trace("\(kind), \(t == nil ? "no answer from Whisper" : "\(t!.split(separator: " ").count) words"), \(String(format: "%.1f", Double(s.count) / 16000))s of sound")
+            self.trace("\(kind), \(t == nil ? "no answer from Whisper" : "\(t!.split(separator: " ").count) words"), \(String(format: "%.1f", Double(s.count) / 16000))s of sound, level \(String(format: "%.4f", (s.reduce(0) { $0 + $1 * $1 } / Float(max(1, s.count))).squareRoot()))")
             let t = t ?? ""
             // the small model heard the name but the big one wrote something else: let the agent judge it
             if !t.isEmpty, c != .bare { return self.onFinal(c == .none && strip ? .mid(t) : c, t) }
@@ -267,17 +267,23 @@ final class Mic {
         // the canceller hands out several channels; the cleaned voice is the first
         guard f.sampleRate > 0, let one = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: f.sampleRate, channels: 1, interleaved: false), let c = Mic.converter(one) else { throw NSError(domain: "comet", code: 1, userInfo: [NSLocalizedDescriptionKey: "no microphone"]) }
         i.removeTap(onBus: 0)
-        i.installTap(onBus: 0, bufferSize: 2048, format: f) { [ear] b, _ in
+        i.installTap(onBus: 0, bufferSize: 2048, format: f) { [weak self, ear] b, _ in
             guard let from = b.floatChannelData, let m = AVAudioPCMBuffer(pcmFormat: one, frameCapacity: b.frameLength), let to = m.floatChannelData else { return }
             m.frameLength = b.frameLength
             to[0].update(from: from[0], count: Int(b.frameLength))
             ear.feed(Mic.convert(m, c))
+            DispatchQueue.main.async { self?.lastFed = Date() }
         }
         engine.prepare(); try engine.start()
         if seen == nil { seen = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { if self?.wanted == true { try? self?.start() } } } }
-        wanted = true
+        wanted = true; lastFed = Date()
+        // after sleep or a long absence the engine can go quiet without saying so: start it again
+        if watch == nil { watch = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
+            guard let self, self.wanted, Date().timeIntervalSince(self.lastFed) > 8 else { return }
+            note("mic stalled, starting it again"); self.lastFed = Date(); self.engine.stop(); try? self.start()
+        } }
     }
-    var wanted = false
+    var wanted = false, lastFed = Date(), watch: Timer?
     func stop() { wanted = false; engine.inputNode.removeTap(onBus: 0); engine.stop() }
 }
