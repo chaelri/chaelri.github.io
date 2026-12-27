@@ -544,7 +544,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     }
     func plain(_ s: String) -> String { s.replacingOccurrences(of: #"[`#]+|\*\*"#, with: "", options: .regularExpression).trimmingCharacters(in: .whitespacesAndNewlines) }
     // Long enough to read once. What does not fit the box is scrolled, and pointing at it stops the clock.
-    func readTime(_ t: String) -> Double { min(20, max(3, 1.5 + Double(t.split(whereSeparator: { $0.isWhitespace }).count) * 0.27)) }
+    func readTime(_ t: String) -> Double { min(30, max(8, 4.0 + Double(t.split(whereSeparator: { $0.isWhitespace }).count) * 0.4)) }
     func dismiss() { stopSpeaking(); if !staying { ear.cancel() }; expectUntil = .distantPast; rest() }
     func finish(_ t: String, who: String = "") {
         live.answer(t)
