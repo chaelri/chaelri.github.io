@@ -178,7 +178,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     // MARK: looks
     func show(_ s: String) { state = s; live.set("ear", phoneSince != nil ? "phone" : s == "listen" ? "mac" : ""); live.set("st", s); js("state('\(s)',\(busy))") }   // "st": the watch copies the mood
     func caption(_ who: String, _ t: String) { hideAt = nil; quietSince = Date(); folded = false; bare = false; js("cap(\(lit(who)),\(lit(t)))") }
-    func thought(_ who: String, _ t: String, own: Bool = true) { if busy, own { live.say(t) }; if state == "listen" { return }; hideAt = nil; quietSince = Date(); folded = false; bare = false; js("thought(\(lit(who)),\(lit(t)))") }
+    func thought(_ who: String, _ t: String, own: Bool = true) { if busy, own { live.say(t) }; if state == "listen" { return }; hideAt = nil; quietSince = Date(); bare = true; js("thought(\(lit(who)),\(lit(t)))"); if !typing { folded = true; js("fold(true)") } }
     // Wake once, stay locked: once called, keep listening until he says "stop" (pauses open-mic while media plays).
     func hold() { if staying, !paused, !typing, !isSpeaking, !Mic.speakerPlaying() { ear.open(60) } }
     // Option C: natural pause auto-sends without a "go" keyword.
@@ -649,9 +649,9 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         let left = hideAt.map { max(0, min(1, ($0.timeIntervalSince(now) * 100 / hideSpan).rounded() / 100)) } ?? -1
         if left != lastLeft { lastLeft = left; js("left(\(left))") }
         if let h = hideAt, now > h, !over { rest() }
-        // keep thoughts visible while busy; overheard checks stay tucked away unless hovered
+        // keep thoughts tucked away while thinking/working unless hovered
         if busy, !typing, state == "think" || state == "work" {
-            let want = bare && !over
+            let want = !over
             if want != folded { folded = want; js("fold(\(want))") }
         }
         if busy, let since = busySince {
