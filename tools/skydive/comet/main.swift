@@ -538,6 +538,10 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             let prompt = q.isEmpty ? "Look at the attached image." : q
             return askAgent(prompt, why, images: images)
         }
+        // the camera window opens and closes even while other work runs
+        if why == .asked, busy, t.range(of: #"\b(camera|cam|mirror)\W*$"#, options: [.regularExpression, .caseInsensitive]) != nil, let run = instant(t) {
+            phoneAsks.remove(t); let a = run(); toast(a.replacingOccurrences(of: "**", with: "")); return
+        }
         if why == .asked, !busy {
             // the tiny ones are done here, in about a second; never over work in progress or on overheard talk
             if let run = instant(t) {
