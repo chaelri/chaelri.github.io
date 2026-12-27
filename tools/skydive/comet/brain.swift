@@ -177,7 +177,7 @@ final class Brain {
         let first = cleaned.components(separatedBy: ". ").first ?? cleaned
         return clip(first, 56)
     }
-    static func thought(tool: String, params: [String: Any]) -> String {
+    static func thought(tool: String, params: [String: Any]) -> String? {
         func str(_ keys: [String]) -> String {
             keys.lazy.compactMap { params[$0] as? String }.first { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         }
@@ -187,8 +187,7 @@ final class Brain {
         switch name {
         case "read_file", "view_file", "read":
             let p = str(["Path", "AbsolutePath", "file_path", "TargetFile"])
-            if p.contains("/Comet/pastes/") { return "Looking at your image" }
-            if p.contains("comet-look") { return "Looking at your screen" }
+            if p.contains("/Comet/pastes/") || p.contains("comet-look") { return nil }
             let b = base(p)
             return b.isEmpty ? "Reading a file" : "Reading \(clip(b, 32))"
         case "edit_file", "replace_file_content", "multi_replace_file_content", "edit", "write_file", "write_to_file", "write":
@@ -216,7 +215,7 @@ final class Brain {
             if cmd.contains("skydive") {
                 return Self.skydiveThought(for: rawCmd)
             }
-            if cmd.contains("screencapture") { return "Looking at your screen" }
+            if cmd.contains("screencapture") { return nil }
             if cmd.contains("build.sh") || cmd.contains("swiftc") || cmd.contains("npm run build") || cmd.contains("xcodebuild") { return "Building Comet" }
             if cmd.contains("comet restart") || cmd.contains("launchctl kickstart") { return "Restarting Comet" }
             if cmd.contains("git push") { return "Pushing changes" }
@@ -244,9 +243,6 @@ final class Brain {
     private static let skydiveStatuses: [(Set<String>, String)] = [
         (["open"], "Opening"),
         (["phone"], "Opening on iPhone"),
-        (["read", "ocr", "shot"], "Looking at the screen"),
-        (["find", "assert", "url"], "Checking the screen"),
-        (["wait", "waittext", "gone", "sleep"], "Waiting for the screen"),
         (["click", "clicktext", "dblclick", "rightclick", "clickxy"], "Clicking"),
         (["hover"], "Pointing at"),
         (["drag"], "Dragging"),
@@ -260,7 +256,7 @@ final class Brain {
         (["do", "run", "recipes", "save", "forget"], "Running step"),
     ]
 
-    private static func skydiveThought(for cmd: String) -> String {
+    private static func skydiveThought(for cmd: String) -> String? {
         let tokens = cmd.split { $0.isWhitespace || $0 == ";" || $0 == "&" || $0 == "|" }.map(String.init)
         var subcmd: String?
         var target: String?
@@ -291,7 +287,7 @@ final class Brain {
                 }
             }
         }
-        return "Updating screen"
+        return nil
     }
     // A value out of JSON that is still arriving.
     static func partial(_ j: [UInt8], _ key: String) -> String? {
@@ -344,9 +340,10 @@ final class Brain {
                 }
                 if e["type"] as? String == "assistant", let m = e["message"] as? [String: Any], let blocks = m["content"] as? [[String: Any]] {
                     if let t = blocks.last(where: { $0["type"] as? String == "tool_use" }) {
-                        let msg = Self.thought(tool: t["name"] as? String ?? "", params: t["input"] as? [String: Any] ?? [:])
-                        lastTool = msg
-                        emitThought(msg, tool: true)
+                        if let msg = Self.thought(tool: t["name"] as? String ?? "", params: t["input"] as? [String: Any] ?? [:]) {
+                            lastTool = msg
+                            emitThought(msg, tool: true)
+                        }
                     } else if let th = blocks.last(where: { $0["type"] as? String == "thinking" })?["thinking"] as? String, let line = Self.shortLine(th) {
                         emitThought(line)
                     }
@@ -368,9 +365,10 @@ final class Brain {
                     }
                     if stType == "tool", stState == "ACTIVE" {
                         let params = (s["tool_info"] as? [String: Any])?["parameters"] as? [String: Any] ?? [:]
-                        let msg = Self.thought(tool: s["tool_name"] as? String ?? "", params: params)
-                        lastTool = msg
-                        emitThought(msg, tool: true)
+                        if let msg = Self.thought(tool: s["tool_name"] as? String ?? "", params: params) {
+                            lastTool = msg
+                            emitThought(msg, tool: true)
+                        }
                     } else if stType == "tool", stState == "DONE" {
                         scheduleNextThought()
                     } else if let td = s["thought_delta"] as? String, let line = Self.shortLine(td) {
