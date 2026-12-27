@@ -230,8 +230,6 @@ func powerChanged() {   // fires on plug, unplug and every percent tick
     } else if now && !toldFull && pct >= 100 {
         toldFull = true
         show("charged")
-    } else if now && lastPct < 80 && pct >= 80 {
-        show("full")
     } else if !now && lastPct > batteryLowAt() && pct <= batteryLowAt() {
         show("low")
     }
@@ -5671,11 +5669,9 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 }
             }
             self.checkMacPops()
-            // Phone push at 80% and 100% while charging, even when the phone app is closed.
+            // Phone push when full (100 shown, 80 real when capped) while charging, even when the phone app is closed.
             if power && !pushFullSent && level >= 100 {
                 pushFullSent = true; WebPush.send(title: "Mac fully charged", body: "100%. Safe to unplug now", tag: "battery")
-            } else if power && pushLastPct < 80 && level >= 80 && level < 100 {
-                WebPush.send(title: "Mac at \(level)%", body: "Charged enough. Remove the charger", tag: "battery")
             }
             if !power || level < 100 { pushFullSent = false }
             pushLastPct = level

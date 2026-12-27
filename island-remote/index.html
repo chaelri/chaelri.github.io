@@ -1023,7 +1023,6 @@ function render() {
     if (lastAC !== null) {
       if (ac !== lastAC) { toldFull = ac && pct >= 100; bigAnim(ac ? "plug" : "unplug", ac ? "Charging" : "Unplugged", `Mac at ${pct}%`, {pct, sound: ac ? "plug" : "unplug"}); }
       else if (ac && !toldFull && pct >= 100) { toldFull = true; bigAnim("charged", "Fully charged", "Safe to unplug now", {pct, sound: "charged"}); }
-      else if (ac && lastPct < 80 && pct >= 80) bigAnim("full", "Remove the charger", "Charged enough", {pct, sound: "full"});
       else if (!ac && lastPct > batLowAt() && pct <= batLowAt()) bigAnim("low", "Please charge now", "Battery is running low", {pct, sound: "low"});
     } else toldFull = ac && pct >= 100;
     lastAC = ac; lastPct = pct;
