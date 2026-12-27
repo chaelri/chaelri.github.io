@@ -8,9 +8,6 @@ body.rest #c{transform:translate(0,-98px);transition:transform .26s cubic-bezier
 .b.on{opacity:1;transform:none;pointer-events:auto}
 .top{display:none;align-items:center;gap:8px;min-height:24px}.has-who .top,.busy .top{display:flex}
 .b.busy:not(.typing){min-width:176px}
-.b.slim:not(:hover):not(.typing){padding:6px 14px;max-width:340px;min-width:0!important}
-.b.slim:not(:hover):not(.typing) .top{display:none}
-.b.slim:not(:hover):not(.typing) .txt{margin-top:0;font:600 12px/1.3 ui-rounded,system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:0}
 .who{font:700 12px/1 ui-rounded,system-ui;color:rgba(255,255,255,.68)}.stop .who{color:#FFD2CC}
 .meta{font:600 11px/1 ui-rounded,system-ui;color:rgba(255,255,255,.55);font-variant-numeric:tabular-nums}
 .who:empty,.meta:empty,.txt:empty{display:none}
@@ -110,15 +107,15 @@ const fmt=(t,answer)=>{const L=t.split('\n').map(l=>l.trim()).filter(Boolean);
   return L.map(l=>{let m;if(m=l.match(/^#+\s+(.*)/)||l.match(/^\*\*([^*]+)\*\*:?$/))return`<div class="${L[0]===l?'p':'h'}"><b>${inline(m[1].replace(/\*\*/g,''))}</b></div>`;if(m=l.match(/^[-*•]\s+(.*)/))return`<div class="li"><i>•</i>${inline(m[1])}</div>`;if(m=l.match(/^(\d+)[.)]\s+(.*)/))return`<div class="li n"><i>${m[1]}.</i>${inline(m[2])}</div>`;return`<div class="p">${inline(l)}</div>`}).join('')};
 const more=()=>{const e=$('txt');e.classList.toggle('more',e.scrollHeight-e.clientHeight-e.scrollTop>4)};
 const left=f=>{$('ring').style.strokeDashoffset=f<0?72.3:72.3*(1-f)};
-const cap=(who,text)=>{clearTimeout(flashT);flashOn=false;who=who&&'Comet';$('who').textContent=who;B.classList.toggle('has-who',!!who);B.classList.remove('thinking','slim');$('meta').textContent='';$('txt').innerHTML=fmt(text,!!who);$('txt').classList.add('fmt');B.classList.toggle('can-x',!!who&&!!text);setTimeout(more,0);peek=false;$('txt').scrollTop=0;show()};
+const cap=(who,text)=>{clearTimeout(flashT);flashOn=false;who=who&&'Comet';$('who').textContent=who;B.classList.toggle('has-who',!!who);B.classList.remove('thinking');$('meta').textContent='';$('txt').innerHTML=fmt(text,!!who);$('txt').classList.add('fmt');B.classList.toggle('can-x',!!who&&!!text);setTimeout(more,0);peek=false;$('txt').scrollTop=0;show()};
 let flashT=0,flashOn=false;
-const thought=(who,text)=>{who=who&&'Comet';const prev=$('txt').textContent,clean=text.trim(),isGeneric=/^Thinking[.…]*$/i.test(clean);$('who').textContent=who;B.classList.toggle('has-who',!!who);B.classList.remove('can-x');$('txt').classList.remove('fmt','more');B.classList.add('thinking','slim');peek=false;if(text!==prev){$('txt').textContent=text;$('txt').classList.remove('swap');void $('txt').offsetWidth;$('txt').classList.add('swap')}clearTimeout(flashT);if(!isGeneric&&clean){flashOn=true;flashT=setTimeout(()=>{flashOn=false;show()},2200)}else{flashOn=false}show()};
+const thought=(who,text)=>{who=who&&'Comet';const prev=$('txt').textContent,clean=text.trim(),isGeneric=/^Thinking[.…]*$/i.test(clean);$('who').textContent=who;B.classList.toggle('has-who',!!who);B.classList.remove('can-x');$('txt').classList.remove('fmt','more');B.classList.add('thinking');peek=false;if(text!==prev){$('txt').textContent=text;$('txt').classList.remove('swap');void $('txt').offsetWidth;$('txt').classList.add('swap')}clearTimeout(flashT);if(!isGeneric&&clean){flashOn=true;flashT=setTimeout(()=>{flashOn=false;show()},2200)}else{flashOn=false}show()};
 const meta=t=>{$('meta').textContent=t;rects()};
 // recording has no box: the strands behind Comet follow the state
 const wave=(m,who)=>{cap(who,'')};
 // overheard checks stay tucked away unless hovered
 let peek=false;const fold=f=>{peek=!f;show()};
-const show=()=>{const t=$('txt').textContent.trim();B.classList.toggle('on',peek||B.classList.contains('typing')||(B.classList.contains('slim')&&flashOn)||(!B.classList.contains('thinking')&&!!t));setTimeout(rects,0);setTimeout(rects,220)};
+const show=()=>{const t=$('txt').textContent.trim();B.classList.toggle('on',peek||B.classList.contains('typing')||(B.classList.contains('thinking')&&flashOn)||(!B.classList.contains('thinking')&&!!t));setTimeout(rects,0);setTimeout(rects,220)};
 let imgs=[];const drawImgs=()=>{const el=$('imgs');el.innerHTML='';el.classList.toggle('on',imgs.length>0);imgs.forEach((src,i)=>{const d=document.createElement('div');d.className='thumb';const im=document.createElement('img');im.src=src;const x=document.createElement('i');x.textContent='×';x.onclick=()=>{imgs.splice(i,1);drawImgs();T.focus()};d.append(im,x);el.append(d)});setTimeout(rects,0)};
 const typing=on=>{B.classList.toggle('typing',on);show();if(on){T.focus();T.select();requestAnimationFrame(()=>{T.focus();T.select()});setTimeout(()=>{if(B.classList.contains('typing')){T.focus();T.select()}},80)}else{T.value='';T.style.height='24px';imgs=[];drawImgs();T.blur()}};
 const look=(x,y)=>{s.tx=x;s.ty=y},mic=v=>s.mic=v,brain=()=>{};
