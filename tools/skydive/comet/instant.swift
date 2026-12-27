@@ -19,7 +19,7 @@ private func apps() -> [String: String] {
 }
 private func volume() -> Int { Int(osa("output volume of (get volume settings)")) ?? 50 }
 private func setVolume(_ n: Int) -> String { let v = min(100, max(0, n)); _ = osa("set volume output volume \(v) without output muted"); return "Volume is **\(v)%**." }
-private func go(_ url: String) { _ = sh("/usr/bin/open", [url]) }
+private func go(_ url: String) { _ = sh(sky, ["open", url]) }   // skydive shows a tab he already has before making one
 private func query(_ s: String) -> String { s.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "" }
 
 // the keyboard's own media keys: 16 play or pause, 17 next, 18 previous

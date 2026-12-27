@@ -373,7 +373,47 @@ func scroll(_ dir: String, _ amount: Double, over: CGPoint?) throws {
     }
     usleep(120000)
 }
+// A tab he already has is shown instead of a second one: the same address, or for a bare site address any tab of that site.
+func showTab(_ url: String) -> Bool {
+    func plain(_ s: String) -> String { s.replacingOccurrences(of: #"^https?://(www\.)?"#, with: "", options: .regularExpression).replacingOccurrences(of: #"/$"#, with: "", options: .regularExpression) }
+    guard appName == "Google Chrome", url.hasPrefix("http"), !NSRunningApplication.runningApplications(withBundleIdentifier: "com.google.Chrome").isEmpty else { return false }
+    let script = """
+    on run argv
+    set want to item 1 of argv
+    set bare to want does not contain "/"
+    tell application "Google Chrome"
+    repeat with w in windows
+    if mode of w is "normal" then
+    set i to 0
+    repeat with t in tabs of w
+    set i to i + 1
+    set u to URL of t
+    repeat with p in {"https://www.", "https://", "http://www.", "http://"}
+    if u starts with p then
+    if (length of u) > (length of p) then set u to text ((length of p) + 1) thru -1 of u
+    exit repeat
+    end if
+    end repeat
+    if u is want or u is (want & "/") or (bare and u starts with (want & "/")) then
+    set active tab index of w to i
+    set index of w to 1
+    activate
+    return "yes"
+    end if
+    end repeat
+    end if
+    end repeat
+    end tell
+    return "no"
+    end run
+    """
+    let p = Process(), out = Pipe(); p.executableURL = URL(fileURLWithPath: "/usr/bin/osascript"); p.arguments = ["-e", script, plain(url)]; p.standardOutput = out; p.standardError = FileHandle.nullDevice
+    guard (try? p.run()) != nil else { return false }
+    let said = out.fileHandleForReading.readDataToEndOfFile(); p.waitUntilExit()
+    return String(decoding: said, as: UTF8.self).hasPrefix("yes")
+}
 func open(_ target: String) throws {
+    if showTab(target) { return }
     let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/open")
     if target.contains("://") { p.arguments = ["-a", appName, target] }
     else { appName = target; windowTitle = nil; p.arguments = ["-a", target] }

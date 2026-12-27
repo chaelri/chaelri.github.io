@@ -99,6 +99,8 @@ func quickLook(_ path: String) throws {
 func webPage(_ url: String, look: Bool) throws {
     try politely()
     appName = "Google Chrome"; windowTitle = nil
+    // an app-like site he already has open is looked at where it is, and never closed afterwards
+    if url.range(of: #"^https://(www\.)?(messenger\.com|mail\.google\.com|calendar\.google\.com|shopee\.ph|facebook\.com)/?$"#, options: .regularExpression) != nil, showTab(url) { if look { try skim() }; return }
     let running = (try? targetApp()) != nil
     if !running { try open("Google Chrome") }
     var t = tour
