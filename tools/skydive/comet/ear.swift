@@ -207,12 +207,26 @@ final class Mic {
     init(_ e: Ear) { ear = e }
     // True when another app (YouTube, Netflix, etc.) is playing audio through the speakers.
     static func speakerPlaying() -> Bool {
-        var d = AudioObjectID(kAudioObjectUnknown), s: UInt32 = 4
-        var a = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultOutputDevice, mScope: kAudioObjectPropertyScopeGlobal, mElement: 0)
-        guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &a, 0, nil, &s, &d) == noErr, d != kAudioObjectUnknown else { return false }
-        var r: UInt32 = 0
-        var p = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyDeviceIsRunningSomewhere, mScope: kAudioObjectPropertyScopeGlobal, mElement: 0)
-        return AudioObjectGetPropertyData(d, &p, 0, nil, &s, &r) == noErr && r != 0
+        let sys = AudioObjectID(kAudioObjectSystemObject)
+        var a = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyProcessObjectList, mScope: kAudioObjectPropertyScopeGlobal, mElement: 0), n: UInt32 = 0
+        guard AudioObjectGetPropertyDataSize(sys, &a, 0, nil, &n) == noErr, n > 0 else { return false }
+        var ids = [AudioObjectID](repeating: 0, count: Int(n) / 4)
+        guard AudioObjectGetPropertyData(sys, &a, 0, nil, &n, &ids) == noErr else { return false }
+        func read(_ o: AudioObjectID, _ sel: AudioObjectPropertySelector) -> UInt32 {
+            var p = AudioObjectPropertyAddress(mSelector: sel, mScope: kAudioObjectPropertyScopeGlobal, mElement: 0), v: UInt32 = 0, z: UInt32 = 4
+            return AudioObjectGetPropertyData(o, &p, 0, nil, &z, &v) == noErr ? v : 0
+        }
+        return ids.contains { read($0, kAudioProcessPropertyIsRunningOutput) != 0 && read($0, kAudioProcessPropertyPID) != UInt32(getpid()) }
+    }
+    // Echo cancelling takes the Mac's own sound out of the mic. Only for the built-in mic and speakers: with headphones there is no echo.
+    static func onSpeakers() -> Bool {
+        [kAudioHardwarePropertyDefaultInputDevice, kAudioHardwarePropertyDefaultOutputDevice].allSatisfy { sel in
+            var a = AudioObjectPropertyAddress(mSelector: sel, mScope: kAudioObjectPropertyScopeGlobal, mElement: 0), d = AudioObjectID(0), z: UInt32 = 4
+            guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &a, 0, nil, &z, &d) == noErr else { return false }
+            var p = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyTransportType, mScope: kAudioObjectPropertyScopeGlobal, mElement: 0), t: UInt32 = 0
+            z = 4
+            return AudioObjectGetPropertyData(d, &p, 0, nil, &z, &t) == noErr && t == kAudioDeviceTransportTypeBuiltIn
+        }
     }
     // Always the Mac's own mic: listening through AirPods would drop their music to phone quality.
     static func builtIn() -> AudioDeviceID? {
@@ -241,11 +255,20 @@ final class Mic {
     }
     func start() throws {
         let i = engine.inputNode
-        if var d = Mic.builtIn(), let u = i.audioUnit { AudioUnitSetProperty(u, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0, &d, 4) }
+        let cancel = Mic.onSpeakers()
+        if i.isVoiceProcessingEnabled != cancel { engine.stop(); i.removeTap(onBus: 0); try? i.setVoiceProcessingEnabled(cancel) }
+        if i.isVoiceProcessingEnabled { i.voiceProcessingOtherAudioDuckingConfiguration = .init(enableAdvancedDucking: false, duckingLevel: .min) }
+        else if var d = Mic.builtIn(), let u = i.audioUnit { AudioUnitSetProperty(u, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0, &d, 4) }
         let f = i.inputFormat(forBus: 0)
-        guard f.sampleRate > 0, let c = Mic.converter(f) else { throw NSError(domain: "comet", code: 1, userInfo: [NSLocalizedDescriptionKey: "no microphone"]) }
+        // the canceller hands out several channels; the cleaned voice is the first
+        guard f.sampleRate > 0, let one = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: f.sampleRate, channels: 1, interleaved: false), let c = Mic.converter(one) else { throw NSError(domain: "comet", code: 1, userInfo: [NSLocalizedDescriptionKey: "no microphone"]) }
         i.removeTap(onBus: 0)
-        i.installTap(onBus: 0, bufferSize: 2048, format: f) { [ear] b, _ in ear.feed(Mic.convert(b, c)) }
+        i.installTap(onBus: 0, bufferSize: 2048, format: f) { [ear] b, _ in
+            guard let from = b.floatChannelData, let m = AVAudioPCMBuffer(pcmFormat: one, frameCapacity: b.frameLength), let to = m.floatChannelData else { return }
+            m.frameLength = b.frameLength
+            to[0].update(from: from[0], count: Int(b.frameLength))
+            ear.feed(Mic.convert(m, c))
+        }
         engine.prepare(); try engine.start()
         if seen == nil { seen = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { if self?.wanted == true { try? self?.start() } } } }
