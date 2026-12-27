@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Sermon notes</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@300..700&display=swap">
+<style>
+@font-face{font-family:"Editors Note";font-style:italic;src:url("../devo/assets/EditorsNote-Italic.ttf")}
+:root{--bg1:#121b33;--bg2:#0b1220;--card:#1b2238;--inner:#111a2f;--text:#e6edf7;--mute:#9aa3b8;--pink:#db2777}
+@media(prefers-color-scheme:light){:root{--bg1:#f7f7fb;--bg2:#eef0f7;--card:#fff;--inner:#f3f4fa;--text:#18203a;--mute:#5d6480}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(circle at top,var(--bg1),var(--bg2)) fixed;color:var(--text);font:400 16px/1.6 Fredoka,Nunito,system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;padding:40px 16px calc(40px + env(safe-area-inset-bottom))}
+h1{font:italic 40px/1.1 "Editors Note",Georgia,serif;margin:0 0 24px}
+h1 b{font-weight:inherit;color:var(--pink)}
+.card{background:var(--card);border-radius:13px;padding:24px 16px}
+#text{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.empty{color:var(--mute);margin:0}
+button{margin-top:16px;height:48px;padding:0 24px;border:0;border-radius:13px;background:var(--pink);color:#fff;font:600 16px Fredoka,system-ui,sans-serif;cursor:pointer}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+  <h1>Sunday <b>preaching</b></h1>
+  <section class="card">
+    <p id="text" class="empty">Loading…</p>
+  </section>
+  <button id="copy" hidden>Copy transcript</button>
+</main>
+<script>
+const text = document.getElementById('text'), copy = document.getElementById('copy');
+fetch('transcript.txt', { cache: 'no-store' })
+  .then(r => r.ok ? r.text() : '')
+  .catch(() => '')
+  .then(t => {
+    t = t.trim();
+    text.textContent = t || 'The transcript is not here yet. The recording still has to reach the Mac.';
+    text.classList.toggle('empty', !t);
+    copy.hidden = !t;
+  });
+copy.onclick = () => navigator.clipboard.writeText(text.textContent).then(() => copy.textContent = 'Copied');
+</script>
+</body>
+</html>
