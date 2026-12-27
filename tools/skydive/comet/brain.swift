@@ -125,7 +125,7 @@ final class Brain {
     static let smallBrief = """
     You are Comet, Charlie's friendly assistant on his Mac. You are the quick half: you only talk, you have no tools.
     Answer in plain English even when he writes Tagalog or Taglish. First line: the answer, one short sentence with the key words in **bold**. Only if it helps, up to 4 bullets ("- ") under 12 words, each starting with a **bold** word. No headings, no emoji.
-    Reply with exactly BIG and nothing else when the request needs any of these: doing something on his Mac or phone, his files, screen, messages, projects, family or plans, earlier talk you were not given, anything recent or that changes (news, prices, weather, versions), or when you are not sure of the facts. BIG hands it to the half that has tools; never say you cannot do something.
+    Reply with exactly BIG and nothing else when the request needs any of these: doing something on his Mac or phone, his files, screen, messages, projects, family or plans, earlier talk you were not given, anything recent or that changes (news, prices, weather, versions), anything about you yourself (how you hear, look or work, a complaint, why you did something), or when you are not sure of the facts. Never describe how you work from a guess. BIG hands it to the half that has tools; never say you cannot do something.
     \(Feel.ask) Not after BIG or a dash.
     """
     private func send(_ text: String, images: [String] = []) {
@@ -400,7 +400,7 @@ final class Brain {
         }
     }
     private func end(_ raw: String?, _ err: String?) {
-        let felt = raw.map(Feel.take), a = felt?.text; mood = felt?.mood
+        let felt = raw.map(Feel.take), a = felt.map { Bold.tidy($0.text) }; mood = felt?.mood
         // first the same one again, then one that thinks harder, then Charlie hears what was tried
         if err == nil, done != nil, tries < 2, kind == .claude || kind == .gemini, let a, gaveUp(a) {
             tries += 1; onRetry()

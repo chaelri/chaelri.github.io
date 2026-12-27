@@ -21,7 +21,7 @@ const Face = (() => {
     stop: { eye: .3, mouth: -.15, grey: .75, sx: 1.1, sy: .84, follow: 0, ly: 3 },
     asleep: { hi: .8, eye: .8, mouth: .2, mw: 3, sx: 1.05, sy: .93, lean: .06, breathe: 2.6, follow: 0, ly: 4, z: .55 },
     hear: { eye: 1.12, wide: 1.04, lean: .05, brow: .25, browY: -2 },
-    aside: { follow: 0, lx: 6, ly: -1, mouth: .25, mw: 4, lean: .04 },
+    aside: { follow: 0, lx: 7, ly: -2, mouth: .1, mw: 3, lean: .13, brow: .6, browY: -3, rk: 1, rx: 3, ry: -30 },
     near: { mouth: .85, mw: 5.4, blush: .35, eye: 1.06 },
     held: { eye: 1.25, wide: 1.08, mouth: 0, round: 1, open: .35, mw: 3.6, sx: .92, sy: 1.12, brow: .7, browY: -4, follow: .3, ...both(47, -58) },
     // what he feels

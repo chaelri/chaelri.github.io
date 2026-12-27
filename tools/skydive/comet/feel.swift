@@ -41,6 +41,35 @@ enum Feel {
     }
 }
 
+// Bold inside bold ("**I'm **listening** now.**") turns inside out on every screen: the key word is the only part left plain.
+// Only the innermost one was meant. Lines without that, and `code`, are left alone.
+enum Bold {
+    static func tidy(_ t: String) -> String { t.contains("**") ? t.components(separatedBy: "\n").map(line).joined(separator: "\n") : t }
+    private static func line(_ l: String) -> String {
+        let c = Array(l), side = { (x: Character?) -> Int in x.map { $0.isWhitespace ? 0 : $0.isPunctuation || $0.isSymbol ? 1 : 2 } ?? 0 }
+        var open: [(at: Int, inner: Bool)] = [], keep = Set<Int>(), all = Set<Int>(), nested = false, code = false, i = 0
+        while i < c.count {
+            if c[i] == "`" { code.toggle() }
+            guard !code, c[i] == "*", i + 1 < c.count, c[i + 1] == "*" else { i += 1; continue }
+            let p = side(i > 0 ? c[i - 1] : nil), n = side(i + 2 < c.count ? c[i + 2] : nil)
+            let opens = n == 2 || n == 1 && p < 2, closes = p == 2 || p == 1 && n < 2
+            if closes, let o = open.last {
+                open.removeLast()
+                if !o.inner { keep.formUnion([o.at, i]) }
+                if !open.isEmpty { open[open.count - 1].inner = true }
+                all.insert(i)
+            } else if opens {
+                if !open.isEmpty { nested = true }
+                open.append((i, false)); all.insert(i)
+            }
+            i += 2
+        }
+        guard nested else { return l }
+        let drop = all.subtracting(keep)
+        return String(c.indices.filter { !drop.contains($0) && !drop.contains($0 - 1) }.map { c[$0] })
+    }
+}
+
 extension App {
     // tell: the phone and the watch make the same face. Not for a hand on this Mac's screen: that is between the two of them.
     func feel(_ mood: String?, _ secs: Double = 3, tell: Bool = true) {

@@ -15,9 +15,25 @@ enum Size {
         if has(q, #"\b(my|our|we|ko|natin|namin|yung|mac|iphone|phone|watch|island|comet|repo|app|apps|site|website|page|file|files|folder|email|gmail|drive|calendar|chrome|tab|claude|gemini|opus|sonnet|karla|today|tonight|tomorrow|yesterday|now|ngayon|latest|news|weather|price|presyo|score|schedule|traffic)\b"#) { return false }
         return has(q, #"^(what|who|when|where|why|how|which|is|are|was|were|does|do|did|can|could|should|would|will|define|translate|explain|tell me|give me|suggest|name|spell|convert|ano|anong|sino|kailan|saan|bakit|paano|magkano|ilan|hello|hi|hey|good (morning|afternoon|evening|night)|thanks|thank you|salamat|kamusta|kumusta)\b"#)
     }
+    // About Comet himself: he does not listen, does something odd, why he did it. The small one can only say sorry, so this goes to the half that can look and fix it.
+    static func feedback(_ q: String) -> Bool {
+        guard !has(q, #"\bwhy (do|did|would) you (think|say|suppose)\b"#) else { return false }
+        return has(q, #"\b(hindi|di|'di|ayaw|ba'?t|bakit)\s+(ka|mo)\s+(\w+\s+){0,2}?(naki\w*|nari\w*|suma\w*|sumu\w*|guma\w*|nags?a\w*|nagre\w*|naii\w*|gets|maintindihan|nagegets)\b"#)
+            || has(q, #"\b(ang|ba'?t|bakit)\s+(\w+\s+){0,2}?(bagal|kulit|tagal|gulo|daldal|bobo|bingi)\s+(mo|ka)\b|\bna-?st[au]c?k ka\b"#)
+            || has(q, #"^\W*(comet\W+)?((bakit|ba'?t)\s+(ka|mo|(hindi|di|ayaw) (ka|mo))|why (do|did|are|were|didn'?t|don'?t|aren'?t|can'?t|won'?t|is|does) (you|comet))\b"#)
+            || has(q, #"\b(you|comet)('?re| are| is|'s)?\s+(\w+\s+){0,2}?(not (listening|hearing|working|responding|answering)|(don'?t|didn'?t|can'?t|aren'?t|isn'?t|doesn'?t|never|stopped) (listen\w*|hear\w*|respond\w*|answer\w*|understand|work\w*)|ignor\w+|stuck|too slow|so slow|broken|annoying)\b"#)
+    }
+    static let aboutYou = "(This is about you, Comet. An apology alone is no use to him. First find out what really happened: `~/Library/Logs/Comet.log` for what you heard and dropped (its times are UTC), `~/Library/Application Support/Comet/chat.jsonl` for what was said, and your own code. Then tell him the real cause in one sentence. If it is plainly a fault, fix it; if it is a matter of taste, ask him first. Never claim something about yourself you did not check.)\n"
+    // He turns down what he was just given ("ang pangit", "that's not what I mean"). Not: his own work, calling a job off, a bare "no" to a question.
+    static func rejects(_ q: String) -> Bool {
+        guard !has(q, #"\b(cancel|stop|huwag|wag|never ?mind|gawa ko|drawing ko|ginawa ko|my (drawing|own))\b"#) else { return false }
+        return has(q, #"\b(ang |ang-|sobrang |still |so |looks? )?(pangit|ugly)\b|\bang layo\b|\b(this|that|it)('?s| is) (still )?(so |really |very )?(bad|wrong|not (it|right|what|like|good))\b|\bnot what i (mean|meant|want|wanted|asked|said)\b|\bdoesn'?t look\b|\bhindi (naman |pa rin )?(mukha\w*|ganyan|ganun|ganoon|yan|'?yun|ito)\b|\bhindi pa rin\b|\bmali (pa rin|yan|naman|yung)\b|\bayoko (nito|niyan|nyan|ng ganyan)\b"#)
+            || q.split(separator: " ").count >= 4 && has(q, #"^\W*(no|nope|hindi|mali)\b\s*[,.!]"#)
+    }
+    static let showChoices = "(This is the second time Charlie turned down what you made. Do not guess a third time. If he has now said exactly what he wants, do exactly that and nothing else. If not, make 2 or 3 versions that clearly differ, small and quick but real, show them side by side in one place labelled A, B and C, and ask which is closest. If it is about words or facts and not looks, give 2 or 3 choices in the answer. Build the full thing only after he picks.)\n"
     // Real work gets Claude's normal, deeper thinking; everything else the quick setting.
     static func deep(_ q: String) -> Bool {
-        q.split(separator: " ").count > 60 || has(q, #"\b(build|code|coding|fix|bug|debug|refactor|design|redesign|improve|implement|feature|app|website|web ?page|page|site|repo|script|analy[sz]e|compare|plan|research|deploy|commit|push|gawa\w*|gumawa|ayusin|baguhin|pagandahin|error|broken|ticket|jira|agentforce|salesforce|apex|poster)\b"#)
+        feedback(q) || q.split(separator: " ").count > 60 || has(q, #"\b(build|code|coding|fix|bug|debug|refactor|design|redesign|improve|implement|feature|app|website|web ?page|page|site|repo|script|analy[sz]e|compare|plan|research|deploy|commit|push|gawa\w*|gumawa|ayusin|baguhin|pagandahin|error|broken|ticket|jira|agentforce|salesforce|apex|poster)\b"#)
     }
 }
 
@@ -180,7 +196,7 @@ enum Gate {
             + (chat.isEmpty ? "" : "Your chat with him so far:\n\(chat)\n")
             + (asked.map { "You just asked him: \"\($0)\" If this can be his answer to that, even one word, reply with ONLY: BIG .\n" } ?? "")
             + "Not for you, or you cannot tell: reply with ONLY a single dash: - . Never say why: your words appear on his screen. He can always say your name.\n"
-            + "For you and it needs tools, files, Mac or phone actions, screen, camera, or current or personal info: reply with ONLY: BIG .\n"
+            + "For you and it needs tools, files, Mac or phone actions, screen, camera, or current or personal info, or it is about you yourself (how you hear, look, work or behave, a complaint, why you did something): reply with ONLY: BIG .\n"
             + (asked == nil ? "For you and you simply know it: answer briefly.)" : ")") + "\n\nHeard: \(q)"
     }
 }

@@ -121,7 +121,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         set { prefs.set(newValue, forKey: "docked"); applyPosition() }
     }
     var buddyPos = NSPoint.zero, flipped = false, dragStartMouse: NSPoint?, dragStartBuddy = NSPoint.zero, dragging = false
-    var roomChatUntil = Date.distantPast, roomUI = false, enrolling: String?, awayPaused = false, screenLocked = false, screenOff = false, gating = false, enrollLeft = 0, enrollTill = Date.distantPast
+    var roomChatUntil = Date.distantPast, roomUI = false, enrolling: String?, awayPaused = false, screenLocked = false, screenOff = false, gating = false, refused = 0, sinceNo = 0, enrollLeft = 0, enrollTill = Date.distantPast
     var misses = 0, gateNext: String?, gateAsked = false   // room talk that was not for him, in a row
     var petX: CGFloat = 0, petAt = Date.distantPast, petWay: CGFloat = 0, petTurns = 0, petDir: CGFloat = 0, petted = 0
     var shakes: [Date] = [], shakeDir: CGFloat = 0, lastDrag = NSPoint.zero, laid = "", micSent = Date.distantPast, micLow = true
@@ -312,11 +312,11 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         guard !busy else { ear.cancel(); return }
         if staying, !paused, !typing, !isSpeaking, !awayPaused, !Mic.drowned() { ear.open(60) }
     }
-    // Three in a row that were not for him: people are talking to each other. He stops passing it on to Haiku, longer each time,
-    // until his name is said or an answer was wanted after all.
+    // Three in a row that were not for him: people are talking to each other. He stops passing it on to Haiku for half a minute, then a minute
+    // at a time (never longer: it feels like he is deaf), with a paw over his mouth, until his name is said or an answer was wanted after all.
     func notForMe() {
         misses += 1
-        if misses >= 3 { let s = min(300, 30 * pow(2, Double(misses - 3))); setRoomCooldown(s); note("room is talking — only my name for \(Int(s))s") }
+        if misses >= 3 { let s = misses == 3 ? 30.0 : 60; setRoomCooldown(s); note("room is talking — only my name for \(Int(s))s") }
     }
     func setRoomCooldown(_ seconds: Double = 25) {
         roomChatUntil = Date().addingTimeInterval(seconds)
@@ -719,7 +719,13 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         // the camera window is open: what he is showing goes along with what he says
         var images = images
         if images.isEmpty, !(big ? phoneBig : phoneAsks.contains(q)), let shown = Mirror.shared.snap() { images = [shown] }
-        let quick = !big && why == .asked && images.isEmpty && cut.isEmpty && useClaude && !claude.wantOpus && Size.small(q), b = quick ? small : brain
+        let quick = !big && why == .asked && images.isEmpty && cut.isEmpty && useClaude && !claude.wantOpus && Size.small(q) && !Size.feedback(q) && !Size.rejects(q), b = quick ? small : brain
+        // turned down twice within a few turns: no third guess, he picks from a few
+        var about = Size.feedback(q) ? Size.aboutYou : ""
+        if !quick {
+            if Size.rejects(q) { refused += 1; sinceNo = 0 } else { sinceNo += 1; if sinceNo >= 3 { refused = 0 } }
+            if refused >= 2 { refused = 0; about += Size.showChoices; note("turned down twice, showing choices") }
+        }
         let phone = big ? phoneBig : phoneAsks.remove(q) != nil; phoneBig = quick && phone
         busySince = at; lastMeta = ""; js("meta('')")
         trail = []; open = [:]; script = []; cwd = NSHomeDirectory()
@@ -749,13 +755,13 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             let fit = notes.isEmpty ? "" : "\n\n(Your memory notes that may fit; open one next to `\(Notes.memory)` only if you need more:\n" + notes.joined(separator: "\n") + ")"
             claude.effort = claude.wantOpus || Size.deep(q) ? nil : "low"
             // the look at his screen is taken now, so no turn is spent on it
-            let see = images.isEmpty && known && (phone ? q.range(of: #"\bscreen\b"#, options: [.regularExpression, .caseInsensitive]) != nil : Size.here(q))
+            let aboutHim = about, see = images.isEmpty && known && (phone ? q.range(of: #"\bscreen\b"#, options: [.regularExpression, .caseInsensitive]) != nil : Size.here(q))
             starting = true
             Head.look(picture: see) { [weak self] now, shot in
                 guard let self, self.begun == me else { return }
                 self.starting = false
                 let head = !known || camera || now.isEmpty ? "" : "(On his Mac right now: \(now)." + (shot != nil ? " The picture is his screen as he asked; look at it before taking your own." : "") + ")\n"
-                b.ask(away + cameraNote + cut + judge + head + before + q + fit, images: images + (shot.map { [$0] } ?? []), done: answered)
+                b.ask(away + cameraNote + cut + judge + aboutHim + head + before + q + fit, images: images + (shot.map { [$0] } ?? []), done: answered)
             }
         }
         // Quiet working mode: switch mic to wake-word + stop only so room conversation never interrupts progress.
@@ -817,7 +823,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             // it may still be wrong, so the main half hears how it came in, and asks before it sends or changes anything
             let how: Why = gateAsked ? .answer : .passed
             expectUntil = .distantPast
-            if gaveUp(a ?? "") || (a ?? "").range(of: #"^\W*BIG\W*$|\bBIG\W*$"#, options: .regularExpression) != nil {
+            if Size.feedback(q) || gaveUp(a ?? "") || (a ?? "").range(of: #"^\W*BIG\W*$|\bBIG\W*$"#, options: .regularExpression) != nil {
                 note("quick gate -> BIG after \(took)s")
                 if eyes.mode != .off, Eyes.visualCue(q) {
                     eyes.snap { path in self.askAgent(q, how, images: path.map { [$0] } ?? [], big: true) }
@@ -907,8 +913,9 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         guard sides.filter({ $0.answer == nil }).count < 3 else { return finish("**Three side jobs** are already running. Ask again when one is done.") }
         let b = Brain(.side), s = Side(b, more), notes = Notes.fitting(more)
         b.effort = Size.deep(more) ? nil : "low"
+        let about = Size.feedback(more) ? Size.aboutYou : ""
         sides.append(s); follow(b); showSides()
-        b.ask(more + (notes.isEmpty ? "" : "\n\n(Your memory notes that may fit:\n" + notes.joined(separator: "\n") + ")")) { [weak self, weak s] a, err in if let self, let s { self.sideDone(s, a, err) } }
+        b.ask(about + more + (notes.isEmpty ? "" : "\n\n(Your memory notes that may fit:\n" + notes.joined(separator: "\n") + ")")) { [weak self, weak s] a, err in if let self, let s { self.sideDone(s, a, err) } }
         if !busy { finish("**On it, on the side.** Keep going, I'll tell you when it's done.") }
     }
     private func sideDone(_ s: Side, _ a: String?, _ err: String?) {
@@ -976,7 +983,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         if !readied, claude.old, Date().timeIntervalSince(prefs.object(forKey: "talked") as? Date ?? .distantPast) > 10 * 60 { readied = true; startNew(show: false) }
         claude.refresh()
     }
-    func startNew(show: Bool = true) { gemini.fresh(); claude.fresh(); small.fresh(); recent = []; claude.effort = "low"; claude.warm(); small.warm(); if show { js("burst()") } }
+    func startNew(show: Bool = true) { gemini.fresh(); claude.fresh(); small.fresh(); recent = []; refused = 0; claude.effort = "low"; claude.warm(); small.warm(); if show { js("burst()") } }
     // The agent lives inside Comet, so a restart waits for its answer; the chat carries on after.
     func restart(_ why: String? = nil) {
         if let why, !why.isEmpty { restartNote = why }
@@ -1390,6 +1397,8 @@ case "gateno": for a in args.dropFirst() { print(Gate.no(a) ? "silent" : "shown 
 case "lovey": for a in args.dropFirst() { print(Gate.toSomeone(a) ? "to someone" : "open      ", Gate.plainAnswer(a) ? "answer" : "      ", "|", a) }
 case "smallbrief": print(Brain.smallBrief)
 case "feel": for a in args.dropFirst() { let f = Feel.take(a); print(f.mood ?? "-", "| hearing:", Feel.hearing(a) ?? "-", "| reads as:", Feel.of(f.text), "|", f.text.replacingOccurrences(of: "\n", with: " / ")) }
+case "bold": for a in args.dropFirst() { print(Bold.tidy(a)) }
+case "feedback": for a in args.dropFirst() { print(Size.feedback(a) ? "about him" : "         ", Size.rejects(a) ? "turned down" : "           ", "|", a) }
 case "size": for a in args.dropFirst() { print(Size.small(a) ? "small" : Size.deep(a) ? "deep " : "low  ", Size.here(a) ? "+screen" : "       ", Replay.fits(a) ? "+replay" : "       ", "|", a) }
 case "fits": for a in args.dropFirst() { print("==", a); Notes.fitting(a).forEach { print("  ", $0.prefix(110)) } }
 case "keep": for a in args.dropFirst() { print(Replay.keep(a).map { $0.isEmpty ? "only looks" : "kept" } ?? "refused", "|", a.replacingOccurrences(of: "\n", with: " / ")) }
