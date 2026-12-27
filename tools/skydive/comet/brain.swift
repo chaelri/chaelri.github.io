@@ -370,7 +370,11 @@ final class Brain {
                             emitThought(msg, tool: true)
                         }
                     } else if stType == "tool", stState == "DONE" {
-                        scheduleNextThought()
+                        if ["Clicking", "Typing", "Switching to", "Pressing key", "Scrolling", "Opening", "Pointing at", "Dragging"].contains(where: { lastTool.hasPrefix($0) }) {
+                            emitThought("Done", tool: true)
+                        } else {
+                            scheduleNextThought()
+                        }
                     } else if let td = s["thought_delta"] as? String, let line = Self.shortLine(td) {
                         emitThought(line)
                     } else if stType == "agent_response", stState == "DONE", let line = Self.shortLine(said) {
