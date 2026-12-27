@@ -18,7 +18,7 @@ private func apps() -> [String: String] {
     return found
 }
 private func volume() -> Int { Int(osa("output volume of (get volume settings)")) ?? 50 }
-private func setVolume(_ n: Int) -> String { let v = min(100, max(0, n)); _ = osa("set volume output volume \(v) without output muted"); return "Volume is **\(v)%**." }
+private func setVolume(_ n: Int) -> String { let v = min(100, max(0, n)), was = volume(); _ = osa("set volume output volume \(v) without output muted"); return "Volume is **\(v)%**, was \(was)%." }
 private func go(_ url: String) { _ = sh(sky, ["open", url]) }   // skydive shows a tab he already has before making one
 private func query(_ s: String) -> String { s.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "" }
 
@@ -35,7 +35,7 @@ private func brightness(_ change: (Float) -> Float) -> String {
     var now: Float = 0.5; _ = unsafeBitCast(g, to: Get.self)(CGMainDisplayID(), &now)
     let v = min(1, max(0.02, change(now)))
     guard unsafeBitCast(s, to: Set.self)(CGMainDisplayID(), v) == 0 else { return "This screen's brightness can't be set from here." }
-    return "Brightness is **\(Int((v * 100).rounded()))%**."
+    return "Brightness is **\(Int((v * 100).rounded()))%**, was \(Int((now * 100).rounded()))%."
 }
 private func lockMac() -> Bool {
     guard let lib = dlopen("/System/Library/PrivateFrameworks/login.framework/Versions/Current/login", RTLD_NOW), let f = dlsym(lib, "SACLockScreenImmediate") else { return false }

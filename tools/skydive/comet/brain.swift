@@ -49,6 +49,9 @@ final class Brain {
     private var keeps: Bool { kind == .claude || kind == .gemini }   // its chat goes on after a restart
     private var loose = false                                         // it was moved to the side: the main chat is no longer its own
     func moveAside() { loose = true; prefs.removeObject(forKey: "Claude") }
+    // the new main chat starts as a copy of the one that moved aside, so "that" and "it" still mean something
+    private var fork = false
+    func forked() -> Brain { let n = Brain(.claude, resume: false); if let thread { n.thread = thread; n.fork = true; n.briefed = true }; return n }
     // how hard it thinks: nil is Claude's normal, "low" answers sooner
     var effort: String? = "low"; private var onEffort: String? = "low"
     private(set) var born = Date.distantPast, asked = false
@@ -91,7 +94,7 @@ final class Brain {
                 // its own hands and the web are all it uses: the other hundred tools only made every answer slower
                 c.arguments = base + ["--model", kind == .checker ? "haiku" : onOpus ? "opus" : "sonnet", "--tools", "Bash,Read,Edit,Write,Glob,Grep,WebSearch,WebFetch", "--append-system-prompt", kind == .checker ? Self.checkBrief : brief]
                     + (onEffort.map { ["--effort", $0] } ?? [])
-                    + ["--allowedTools", "Bash(\(sky):*)", "Bash(open:*)", "Read", "WebSearch", "WebFetch", "--permission-mode", "auto"] + (thread.map { ["--resume", $0] } ?? [])
+                    + ["--allowedTools", "Bash(\(sky):*)", "Bash(open:*)", "Read", "WebSearch", "WebFetch", "--permission-mode", "auto"] + (thread.map { ["--resume", $0] } ?? []) + (fork ? ["--fork-session"] : [])
             }
         } else {
             c.executableURL = URL(fileURLWithPath: "/opt/homebrew/bin/agy")
@@ -329,7 +332,7 @@ final class Brain {
             let line = buf.prefix(upTo: n); buf.removeSubrange(...n)
             guard let e = try? JSONSerialization.jsonObject(with: line) as? [String: Any] else { continue }
             if claude {
-                if let s = e["session_id"] as? String { thread = s }
+                if let s = e["session_id"] as? String { if s != thread { fork = false }; thread = s }
                 let mine = !(e["parent_tool_use_id"] is String)   // a helper's own steps are not shown
                 if mine, e["type"] as? String == "stream_event", let ev = e["event"] as? [String: Any] { streaming(ev); continue }
                 if mine, let blocks = (e["message"] as? [String: Any])?["content"] as? [[String: Any]] {

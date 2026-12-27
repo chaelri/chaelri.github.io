@@ -5,4 +5,5 @@
   <key>CFBundleName</key><string>Comet</string>
   <key>NSMicrophoneUsageDescription</key><string>Comet listens for your voice on this Mac.</string>
   <key>NSCameraUsageDescription</key><string>Comet optionally uses the camera for gaze filtering and when you show something to it.</string>
+  <key>NSCalendarsFullAccessUsageDescription</key><string>Comet tells you when a meeting is about to start.</string>
 </dict></plist>

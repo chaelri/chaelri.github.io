@@ -128,7 +128,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         set { prefs.set(newValue, forKey: "docked"); applyPosition() }
     }
     var buddyPos = NSPoint.zero, flipped = false, dragStartMouse: NSPoint?, dragStartBuddy = NSPoint.zero, dragging = false
-    var roomChatUntil = Date.distantPast, roomUI = false, enrolling: String?, awayPaused = false, screenLocked = false, screenOff = false, gating = false, refused = 0, sinceNo = 0, enrollLeft = 0, enrollTill = Date.distantPast
+    var roomChatUntil = Date.distantPast, roomUI = false, enrolling: String?, awayPaused = false, screenLocked = false, screenOff = false, gating = false, refused = 0, sinceNo = 0, stillOn = "", enrollLeft = 0, enrollTill = Date.distantPast
     var misses = 0, gateNext: String?, gateAsked = false   // room talk that was not for him, in a row
     var petX: CGFloat = 0, petAt = Date.distantPast, petWay: CGFloat = 0, petTurns = 0, petDir: CGFloat = 0, petted = 0
     var shakes: [Date] = [], shakeDir: CGFloat = 0, lastDrag = NSPoint.zero, laid = "", micSent = Date.distantPast, micLow = true
@@ -417,7 +417,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         if !explicit {
             // Said to Karla by name: dropped right here
             if Gate.toSomeone(clean) {
-                note("said to someone by name — dropped here"); notForMe()
+                note("said to someone by name — dropped here"); notForMe(); glance()
                 eyes.cancelGlance(); hold(); return settle()
             }
             let answering = Date() < expectUntil && Gate.plainAnswer(clean)   // "yes" to what he just asked
@@ -508,7 +508,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         guard !Gate.toSomeone(t), !karla, !small.busy, voiced(pcm, or: rms) >= 0.012, t.split(separator: " ").count >= 3 else { return note("said while busy, not for Comet") }
         small.ask(Gate.cutIn(t, doing: doing)) { [weak self] a, _ in
             guard let self else { return }
-            guard (a ?? "").range(of: #"\bYES\b"#, options: .regularExpression) != nil else { return note("said while busy, not for Comet") }
+            guard (a ?? "").range(of: #"\bYES\b"#, options: .regularExpression) != nil else { self.glance(); return note("said while busy, not for Comet") }
             note("cut in while busy")
             self.askAgent(t, .passed, images: [], cutting: true)
         }
@@ -697,7 +697,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     private func moveCurrentToSide() -> Bool {
         guard claude.busy, sides.filter({ $0.answer == nil && $0.checks == nil }).count < 3 else { return false }
         let s = Side(claude, doing); claude.moveAside(); sides.append(s)
-        claude = Brain(.claude, resume: false); follow(claude); claude.warm()
+        stillOn = s.q; claude = claude.forked(); follow(claude); claude.warm()
         begun += 1; starting = false; busySince = nil; js("meta('')"); guide.stop(); live.idle(); showSides()
         note("auto-moved busy task to side job")
         return true
@@ -750,6 +750,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             if Size.rejects(q) { refused += 1; sinceNo = 0 } else { sinceNo += 1; if sinceNo >= 3 { refused = 0 } }
             if refused >= 2 { refused = 0; about += Size.showChoices; note("turned down twice, showing choices") }
         }
+        if !quick, b === claude, !stillOn.isEmpty { about += "(\"\(stillOn.prefix(300))\" is still being worked on separately, on the side. It is in this chat so you know what he means: do not do it again.)\n"; stillOn = "" }
         let phone = big ? phoneBig : phoneAsks.remove(q) != nil; phoneBig = quick && phone
         busySince = at; lastMeta = ""; js("meta('')")
         trail = []; open = [:]; script = []; cwd = NSHomeDirectory()
@@ -839,7 +840,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             // he said more while the first piece was being judged: judge it as one, nothing gets lost
             if let more = gateNext { gateNext = nil; if Date() >= roomChatUntil { return askAgent(q + " " + more, .followUp, images: []) } }
             if err != nil || Gate.no(plain(a ?? "")) {
-                note("not for Comet (quick gate, \(took)s)")
+                note("not for Comet (quick gate, \(took)s)"); glance()
                 lastVoice = nil
                 if err == nil { notForMe() }
                 hold(); return
@@ -870,7 +871,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         }
         ear.setAllowStop(false); eyes.setBusy(false)
         busySince = nil; lastMeta = ""; js("meta('')"); guide.finish()
-        if why != .asked, err == nil, ["-", "–", "—", ""].contains(plain(a ?? "").trimmingCharacters(in: CharacterSet(charactersIn: " ."))) { note("not for Comet"); if why == .passed || why == .answer { notForMe() }; live.drop(); live.publish(); rest(); hold(); return }
+        if why != .asked, err == nil, ["-", "–", "—", ""].contains(plain(a ?? "").trimmingCharacters(in: CharacterSet(charactersIn: " ."))) { note("not for Comet"); glance(); if why == .passed || why == .answer { notForMe() }; live.drop(); live.publish(); rest(); hold(); return }
         note("\(b.name) \(err == nil ? "answered" : "failed: \(err!)") in \(took)s")
         // said first, checked after: the line for the check is not for Charlie
         var text = (a ?? "Done.").trimmingCharacters(in: .whitespacesAndNewlines), check = ""
@@ -929,7 +930,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             // what it is doing now goes on behind; the screen is free again
             guard claude.busy else { return finish(busy ? "That one can't move to the side." : "I'm not working on anything right now.") }
             let s = Side(claude, doing); claude.moveAside(); sides.append(s)
-            claude = Brain(.claude, resume: false); follow(claude); claude.warm()
+            stillOn = s.q; claude = claude.forked(); follow(claude); claude.warm()
             begun += 1; starting = false; busySince = nil; js("meta('')"); guide.stop(); live.idle(); showSides()
             return finish("**On the side now.** Ask me anything else; I'll tell you when it's done.")
         }
@@ -950,7 +951,10 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             note("checked after the answer: \(err != nil ? "could not" : ok ? "fine" : "not fine")")
             if err != nil || said == "UNSURE" { if live.id == of { live.set("check", nil) }; return }
             if live.id == of { live.set("check", ok ? "ok" : "bad") }
-            if ok { return }
+            if ok {
+                if said == "OK", Date().timeIntervalSince(s.at) > 30, !busy, !typing, hideAt == nil, state != "listen" { toast("**Checked, it's working.**", secs: 6); feel("proud", 4) }
+                return
+            }
             let bad = Side(s.brain, s.q); bad.answer = "**I checked again, and something is off.**\n" + text.replacingOccurrences(of: #"^\W*WRONG\W*"#, with: "", options: .regularExpression); bad.bad = true; bad.end = Date(); sides.append(bad)
             recent = (recent + [("Side job", s.q, text)]).suffix(12); showSides(); return tellSides()
         }
@@ -988,6 +992,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     private func second() {
         Timers.due().forEach(ring)
         tellSides()
+        headsUp()
         if roomUI, Date() >= roomChatUntil { roomUI = false; js("setRoom(false)") }
         let idle = idleFor()
         // in case the "unlocked" message never came
@@ -1007,7 +1012,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         if !readied, claude.old, Date().timeIntervalSince(prefs.object(forKey: "talked") as? Date ?? .distantPast) > 10 * 60 { readied = true; startNew(show: false) }
         claude.refresh()
     }
-    func startNew(show: Bool = true) { gemini.fresh(); claude.fresh(); small.fresh(); recent = []; refused = 0; claude.effort = "low"; claude.warm(); small.warm(); if show { js("burst()") } }
+    func startNew(show: Bool = true) { gemini.fresh(); claude.fresh(); small.fresh(); recent = []; refused = 0; stillOn = ""; claude.effort = "low"; claude.warm(); small.warm(); if show { js("burst()") } }
     // The agent lives inside Comet, so a restart waits for its answer; the chat carries on after.
     func restart(_ why: String? = nil) {
         if let why, !why.isEmpty { restartNote = why }
