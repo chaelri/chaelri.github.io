@@ -75,6 +75,13 @@ func route(_ raw: String) -> Local {
 final class Panel: NSPanel {
     var typing = false
     override var canBecomeKey: Bool { typing }
+    // macOS flattens liquid glass in a window that is not in front; these private checks keep it liquid
+    @objc func _hasActiveAppearance() -> Bool { true }
+    @objc func _hasActiveAppearanceIgnoringKeyFocus() -> Bool { true }
+    @objc func _hasActiveControls() -> Bool { true }
+    @objc func _hasKeyAppearance() -> Bool { true }
+    @objc func hasKeyAppearance() -> Bool { true }
+    @objc func hasMainAppearance() -> Bool { true }
     @objc func undo(_ sender: Any?) { undoManager?.undo() }
     @objc func redo(_ sender: Any?) { undoManager?.redo() }
     override func performKeyEquivalent(with e: NSEvent) -> Bool {
@@ -1144,7 +1151,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         if let h = hideAt, over { let span = hideSpan; hideAt = max(h.addingTimeInterval(now.timeIntervalSince(lastBeat)), now.addingTimeInterval(2)); hideSpan = max(span, 2) }
         lastBeat = now; phoneBeat()
         let left = hideAt.map { max(0, min(1, ($0.timeIntervalSince(now) * 100 / hideSpan).rounded() / 100)) } ?? -1
-        if left != lastLeft { lastLeft = left; js("left(\(left))") }
+        if left != lastLeft { lastLeft = left; glass.left = left }
         if let h = hideAt, now > h, !over { rest() }
         // keep thoughts tucked away while thinking/working unless hovered
         if busy, !typing, state == "think" || state == "work" {
@@ -1156,7 +1163,6 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             let m = sec < 3 ? "" : sec < 60 ? "\(sec)s" : "\(sec / 60)m \(sec % 60)s"
             if m != lastMeta { lastMeta = m; js("meta(\(lit(m)))") }
         }
-        if glass.key != panel.isKeyWindow { glass.key = panel.isKeyWindow }
         let sec = Int(now.timeIntervalSince1970); if sec != lastSecond { lastSecond = sec; second() }
         if busy { step() } else if restarting { restarting = false; DispatchQueue.main.asyncAfter(deadline: .now() + 3) { self.restart() } }
         if let d = (try? FileManager.default.attributesOfItem(atPath: bling + "/skydive-stopped"))?[.modificationDate] as? Date, d > seenStop { seenStop = d; if busy { stop() } }
@@ -1258,8 +1264,11 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             let r = CGRect(x: n("x"), y: n("y"), width: n("w"), height: n("h")), on = b["on"] as? Bool ?? false
             glass.stop = b["stop"] as? Bool ?? false
             glass.flip = b["flip"] as? Bool ?? false
-            if on { glass.rect = r; glass.tip = b["tip"] as? Double ?? r.width / 2 }   // keeps its size while it fades
-            withAnimation(on ? .timingCurve(0.2, 1.45, 0.4, 1, duration: 0.48) : .easeOut(duration: 0.13)) { glass.on = on }
+            // a box that is already up stretches into its new size; the same curve as the words in ui.html
+            let stretch: Animation? = b["morph"] as? Bool == true && glass.on ? .timingCurve(0.25, 1.35, 0.4, 1, duration: 0.56) : nil
+            if on { withAnimation(stretch) { glass.rect = r; glass.tip = b["tip"] as? Double ?? r.width / 2 } }   // keeps its size while it melts
+            withAnimation(on ? .timingCurve(0.2, 1.45, 0.4, 1, duration: 0.48) : .timingCurve(0.55, -0.25, 0.9, 0.5, duration: 0.32)) { glass.on = on }
+            if !on { DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in if let g = self?.glass, !g.on { g.mood = nil } } }
         case "send":
             byHover = false; closeType()
             let text = b["text"] as? String ?? ""

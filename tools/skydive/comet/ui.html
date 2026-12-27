@@ -4,21 +4,23 @@
 #c{position:absolute;left:220px;top:0;width:160px;height:160px;transform:translate(0,10px);transition:transform .12s cubic-bezier(.2,1.25,.4,1);cursor:grab}#c.drag{cursor:grabbing}
 body.docked.rest #c{transform:translate(0,-98px);transition:transform .26s cubic-bezier(.4,0,.2,1)}body.fresh #c{transform:translate(0,10px)}
 body.flip #c{top:340px;transform:translate(0,-6px)}
-.b{position:absolute;left:300px;top:142px;width:max-content;max-width:392px;padding:16px 24px;opacity:0;transform:scale(.97);transform-origin:var(--tx,50%) -11px;transition:opacity .13s,transform .13s ease-out,color .15s;pointer-events:none}
+.b{position:absolute;left:300px;top:142px;width:max-content;max-width:392px;padding:16px 24px;opacity:0;transform:scale(.05);transform-origin:var(--tx,50%) -11px;transition:opacity .06s .27s,transform .32s cubic-bezier(.55,-.25,.9,.5),color .15s;pointer-events:none}
 body.flip .b{top:auto;bottom:158px;transform-origin:var(--tx,50%) calc(100% + 11px)}
-.b.on{opacity:1;transform:none;pointer-events:auto;animation:grow .48s cubic-bezier(.2,1.45,.4,1)}
+.b.on{transition:color .15s;opacity:1;transform:none;pointer-events:auto;animation:grow .48s cubic-bezier(.2,1.45,.4,1)}
+.b.morph{overflow:hidden;border-radius:32px}
+.morph .txt{animation:in .3s .14s both}@keyframes in{from{opacity:0;transform:translateY(6px)}}
 @keyframes grow{from{opacity:0;transform:scale(.12)}30%{opacity:1}to{transform:none}}
 .top{display:none;align-items:center;gap:8px;min-height:24px}.has-who .top,.busy .top{display:flex}
-.b.busy:not(.typing){min-width:176px}
+.b.busy:not(.typing){min-width:176px}.b.can-x:not(.busy){min-width:140px}
 .who{font:700 12px/1 ui-rounded,system-ui;color:rgba(255,255,255,.68)}.stop .who{color:#FFD2CC}
 .meta{font:600 11px/1 ui-rounded,system-ui;color:rgba(255,255,255,.55);font-variant-numeric:tabular-nums}
 .who:empty,.meta:empty,.txt:empty{display:none}
-.txt{max-height:280px;overflow-y:auto;overflow-wrap:anywhere;white-space:pre-wrap;font:400 16px/1.5 ui-rounded,-apple-system,system-ui;color:rgba(255,255,255,.88);-webkit-user-select:text;padding-right:6px}.txt b{font-weight:700;color:#fff}.txt code{font:inherit;color:#FDD663}
+.txt{max-height:280px;overflow-y:auto;overflow-wrap:anywhere;white-space:pre-wrap;font:400 16px/1.5 ui-rounded,-apple-system,system-ui;color:rgba(255,255,255,.88);-webkit-user-select:text;padding-right:6px;margin-right:-6px}.txt b{font-weight:700;color:#fff}.txt code{font:inherit;color:#FDD663}
 .txt.fmt{white-space:normal;text-wrap:pretty}.fmt>.p:first-child{font-size:20px;line-height:1.35}.fmt>*+*{margin-top:10px}.fmt .h{font-weight:700;color:#fff;margin-top:18px}.fmt .h+*{margin-top:6px}.fmt>.h:first-child{margin-top:0}
 .fmt .li{position:relative;padding-left:20px}.fmt .li+.li{margin-top:6px}.fmt .li i{position:absolute;left:0;font-style:normal;color:rgba(255,255,255,.6)}.fmt .n{padding-left:28px}
 .txt.more{-webkit-mask-image:linear-gradient(#000 calc(100% - 36px),transparent)}
 #x{display:none;margin:0 -8px 0 auto;position:relative;width:28px;height:28px;padding:0;background:none;color:rgba(255,255,255,.75)}#x:hover{background:rgba(255,255,255,.14);color:#fff}
-.can-x:not(.busy) #x{display:block}.can-x:not(.busy) .top{display:flex}#x svg{position:absolute;inset:0;width:28px;height:28px}#ring{transform:rotate(-90deg);transform-origin:50% 50%;transition:stroke-dashoffset .12s linear}
+.can-x:not(.busy) #x{display:block}.can-x:not(.busy) .top{display:flex}#x svg{position:absolute;inset:0;width:28px;height:28px}#ring{display:none}
 .txt::-webkit-scrollbar{width:3px}.txt::-webkit-scrollbar-thumb{background:rgba(255,255,255,.22);border-radius:3px}.txt::-webkit-scrollbar-track{background:transparent}
 .has-who .txt:not(:empty),.busy .txt:not(:empty){margin-top:6px}
 .thinking .txt{color:rgba(255,255,255,.88);animation:pulse 2.2s ease-in-out infinite}
@@ -69,16 +71,27 @@ function draw(now){requestAnimationFrame(draw);const calm=!Face.lively&&!held&&n
   g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,320,320);g.setTransform(1.6,0,0,1.6,160,160);fresh(g,t,now,dt)}
 requestAnimationFrame(draw);
 let bxShift=0,isFlip=false;
-const placeB=()=>{const w=B.offsetWidth||0;const reach=Math.min(52,w/2),left=Math.max(12,Math.min(600-w-12,Math.round(Math.max(300-w+reach,Math.min(300-reach,300-w/2+bxShift)))));B.style.left=left+'px';B.style.setProperty('--tx',(300-left)+'px')};
+const placeB=()=>{const w=B.offsetWidth||0;const shift=Math.sign(bxShift)*Math.max(0,Math.abs(bxShift)-Math.max(0,204-w/2));const reach=Math.min(52,w/2),left=Math.max(12,Math.min(600-w-12,Math.round(Math.max(300-w+reach,Math.min(300-reach,300-w/2+shift)))));B.style.left=left+'px';B.style.setProperty('--tx',(300-left)+'px')};
 // the box is as wide as its longest line: wrapped words would otherwise leave a wide blank on the right
 const fit=()=>{const T=$('txt');B.style.width='';if(B.classList.contains('typing')||!T.textContent.trim()||!B.offsetWidth)return;
 const box=B.getBoundingClientRect(),k=box.width/B.offsetWidth,left=T.getBoundingClientRect().left,h=T.scrollHeight,walk=document.createTreeWalker(T,NodeFilter.SHOW_TEXT),r=document.createRange();let right=0;
 while(walk.nextNode()){r.selectNodeContents(walk.currentNode);for(const c of r.getClientRects())right=Math.max(right,c.right)}
-const top=[...document.querySelector('.top').children].reduce((n,e)=>n+(e.offsetWidth?e.offsetWidth+8:0),0),extra=B.classList.contains('can-x')&&!B.classList.contains('busy')?36:0;
-const w=Math.ceil(Math.max((right-left)/k+6+extra,top,$('see').offsetWidth))+50;if(w<B.offsetWidth){B.style.width=w+'px';if(T.scrollHeight>h)B.style.width=''}};
-const rects=()=>{fit();placeB();const on=B.classList.contains('on'),x=B.offsetLeft,y=B.offsetTop,w=B.offsetWidth,h=B.offsetHeight;post({t:'rects',r:on?[[x,y,w,h]]:[]});post({t:'glass',x,y,w,h,on,tip:300-x,stop:B.classList.contains('stop'),flip:isFlip})};
-new MutationObserver(rects).observe(B,{attributes:true,attributeFilter:['class']});
-new ResizeObserver(rects).observe(B);
+const top=[...document.querySelector('.top').children].reduce((n,e)=>n+(e.offsetWidth?e.offsetWidth+8:0),0),extra=B.classList.contains('can-x')?36:0;/* room for the close button even while busy is about to lift */
+const w=Math.ceil(Math.max((right-left)/k+extra,top,$('see').offsetWidth))+49;if(w<B.offsetWidth){B.style.width=w+'px';if(T.scrollHeight>h)B.style.width=''}};
+let morphing=null,melt=false;
+const rects=morph=>{if(morphing)return;fit();placeB();const on=B.classList.contains('on'),x=B.offsetLeft,y=B.offsetTop,w=B.offsetWidth,h=B.offsetHeight;post({t:'rects',r:on?[[x,y,w,h]]:[]});post({t:'glass',x,y,w,h,on,tip:300-x,morph:morph===true,stop:B.classList.contains('stop'),flip:isFlip})};
+new MutationObserver(()=>rects()).observe(B,{attributes:true,attributeFilter:['class']});
+new ResizeObserver(()=>rects()).observe(B);
+// A box that is up stretches from its old size to the new one, like liquid. macOS is told the end size once and moves the glass the same way.
+const still=()=>{if(!morphing)return;const a=morphing;morphing=null;a.cancel();$('txt').style.width='';B.classList.remove('morph')};
+const stretch=change=>{const up=B.classList.contains('on'),a={w:B.offsetWidth,h:B.offsetHeight,l:B.offsetLeft};still();change();if(!up||!B.classList.contains('on'))return;
+fit();placeB();const z={w:B.offsetWidth,h:B.offsetHeight,l:B.offsetLeft};if(Math.abs(z.w-a.w)+Math.abs(z.h-a.h)<8)return;
+rects(true);const T=$('txt');T.style.width=T.offsetWidth+'px';B.classList.add('morph');
+const m=morphing=B.animate([{width:a.w+'px',height:a.h+'px',left:a.l+'px'},{width:z.w+'px',height:z.h+'px',left:z.l+'px'}],{duration:560,easing:'cubic-bezier(.25,1.35,.4,1)'});
+m.finished.then(()=>{if(morphing!==m)return;morphing=null;T.style.width='';B.classList.remove('morph');rects()},()=>{})};
+// Closing: the words stay in the box while it melts back into Comet, and he gulps it down.
+let shutT=0,shutting=false;
+const keep=()=>{clearTimeout(shutT);shutting=false};
 const layout=(flip,dx,dock)=>{isFlip=!!flip;bxShift=dx||0;document.body.classList.toggle('flip',isFlip);document.body.classList.toggle('docked',!!dock);rects()};
 const state=(st,busy)=>{Face.state(st);document.body.classList.toggle('rest',st=='rest');B.classList.toggle('busy',!!busy);B.classList.toggle('stop',st=='stop')};
 const setOff=on=>{s.off=!!on;document.body.classList.toggle('off',s.off)};
@@ -96,19 +109,20 @@ const fmt=(t,answer)=>{const L=t.split('\n').map(l=>l.trim()).filter(Boolean);
   if(answer&&L.length&&!/\*\*/.test(t)&&!/^([-*•#]|\d+[.)])\s/.test(L[0])){const m=L[0].match(/^(.{3,90}?[.!?:])(\s+\S.*)$/);if(m)L[0]=`**${m[1]}**${m[2]}`;else if(L.length>1&&L[0].length<=90)L[0]=`**${L[0]}**`}
   return L.map(l=>{let m;if(m=l.match(/^#+\s+(.*)/)||l.match(/^\*\*([^*]+)\*\*:?$/))return`<div class="${L[0]===l?'p':'h'}"><b>${inline(m[1].replace(/\*\*/g,''))}</b></div>`;if(m=l.match(/^[-*•]\s+(.*)/))return`<div class="li"><i>•</i>${inline(m[1])}</div>`;if(m=l.match(/^(\d+)[.)]\s+(.*)/))return`<div class="li n"><i>${m[1]}.</i>${inline(m[2])}</div>`;return`<div class="p">${inline(l)}</div>`}).join('')};
 const more=()=>{const e=$('txt');e.classList.toggle('more',e.scrollHeight-e.clientHeight-e.scrollTop>4)};
-const left=f=>{$('ring').style.strokeDashoffset=f<0?72.3:72.3*(1-f)};
-const cap=(who,text)=>{unsee();clearTimeout(flashT);flashOn=false;who=who&&'Comet';$('who').textContent='';B.classList.toggle('has-who',!!who);B.classList.remove('thinking','done');$('meta').textContent='';$('txt').innerHTML=fmt(text,!!who);$('txt').classList.add('fmt');B.classList.toggle('can-x',!!who&&!!text);setTimeout(more,0);peek=false;$('txt').scrollTop=0;show()};
+const cap=(who,text)=>{keep();if(!text&&B.classList.contains('on')&&!B.classList.contains('typing')){still();shutting=true;show();shutT=setTimeout(()=>{shutting=false;fill(who,text)},340);return}stretch(()=>fill(who,text))};
+const fill=(who,text)=>{unsee();clearTimeout(flashT);flashOn=false;who=who&&'Comet';$('who').textContent='';B.classList.toggle('has-who',!!who);B.classList.remove('thinking','done');$('meta').textContent='';$('txt').innerHTML=fmt(text,!!who);$('txt').classList.add('fmt');B.classList.toggle('can-x',!!who&&!!text);setTimeout(more,0);peek=false;$('txt').scrollTop=0;show()};
 let flashT=0,flashOn=false,seeT=0;
 // the picture Comet is studying, shown in the box for a few seconds
 const unsee=()=>{clearTimeout(seeT);$('see').classList.remove('on')};
 const see=src=>{const i=$('see');i.onload=()=>{clearTimeout(seeT);i.classList.add('on');B.classList.add('thinking');seeT=setTimeout(()=>{unsee();show()},8000);show()};i.src=src};
-const thought=(who,text)=>{who=who&&'Comet';const prev=$('txt').textContent,clean=text.trim(),isGeneric=/^Thinking[.…]*$/i.test(clean);$('who').textContent='';B.classList.toggle('has-who',!!who);B.classList.remove('can-x');B.classList.toggle('done',clean==='Done');$('txt').classList.remove('fmt','more');B.classList.add('thinking');peek=false;if(text!==prev){Face.kick(0,-.9);$('txt').textContent=text;$('txt').classList.remove('swap');void $('txt').offsetWidth;$('txt').classList.add('swap')}clearTimeout(flashT);if(!isGeneric&&clean){flashOn=true;flashT=setTimeout(()=>{flashOn=false;show()},4500)}else{flashOn=false}show()};
+const thought=(who,text)=>{keep();stretch(()=>muse(who,text))};
+const muse=(who,text)=>{who=who&&'Comet';const prev=$('txt').textContent,clean=text.trim(),isGeneric=/^Thinking[.…]*$/i.test(clean);$('who').textContent='';B.classList.toggle('has-who',!!who);B.classList.remove('can-x');B.classList.toggle('done',clean==='Done');$('txt').classList.remove('fmt','more');B.classList.add('thinking');peek=false;if(text!==prev){Face.kick(0,-.9);$('txt').textContent=text;$('txt').classList.remove('swap');void $('txt').offsetWidth;$('txt').classList.add('swap')}clearTimeout(flashT);if(!isGeneric&&clean){flashOn=true;flashT=setTimeout(()=>{flashOn=false;show()},4500)}else{flashOn=false}show()};
 const meta=t=>{$('meta').textContent=t;rects()};
 // overheard checks stay tucked away unless hovered
 let peek=false;const fold=f=>{peek=!f;show()};
-const show=()=>{const t=$('txt').textContent.trim();B.classList.toggle('on',peek||B.classList.contains('typing')||$('see').classList.contains('on')||(B.classList.contains('thinking')&&flashOn)||(!B.classList.contains('thinking')&&!!t));setTimeout(rects,0);setTimeout(rects,220)};
-let imgs=[];const drawImgs=()=>{const el=$('imgs');el.innerHTML='';el.classList.toggle('on',imgs.length>0);imgs.forEach((src,i)=>{const d=document.createElement('div');d.className='thumb';const im=document.createElement('img');im.src=src;const x=document.createElement('i');x.textContent='×';x.onclick=()=>{imgs.splice(i,1);drawImgs();T.focus()};d.append(im,x);el.append(d)});setTimeout(rects,0)};
-const typing=on=>{B.classList.toggle('typing',on);show();if(on){T.focus();T.select();requestAnimationFrame(()=>{T.focus();T.select()});setTimeout(()=>{if(B.classList.contains('typing')){T.focus();T.select()}},80)}else{T.value='';T.style.height='24px';imgs=[];drawImgs();T.blur()}};
+const show=()=>{const t=$('txt').textContent.trim(),was=B.classList.contains('on');B.classList.toggle('on',!shutting&&(peek||B.classList.contains('typing')||$('see').classList.contains('on')||(B.classList.contains('thinking')&&flashOn)||(!B.classList.contains('thinking')&&!!t)));if(was&&!B.classList.contains('on')){still();if(!B.classList.contains('thinking'))setTimeout(()=>Face.kick(0,-5),300)}setTimeout(()=>rects(),0);setTimeout(()=>rects(),220)};
+let imgs=[];const drawImgs=()=>{const el=$('imgs');el.innerHTML='';el.classList.toggle('on',imgs.length>0);imgs.forEach((src,i)=>{const d=document.createElement('div');d.className='thumb';const im=document.createElement('img');im.src=src;const x=document.createElement('i');x.textContent='×';x.onclick=()=>{imgs.splice(i,1);drawImgs();T.focus()};d.append(im,x);el.append(d)});setTimeout(()=>rects(),0)};
+const typing=on=>{keep();still();B.classList.toggle('typing',on);show();if(on){T.focus();T.select();requestAnimationFrame(()=>{T.focus();T.select()});setTimeout(()=>{if(B.classList.contains('typing')){T.focus();T.select()}},80)}else{T.value='';T.style.height='24px';imgs=[];drawImgs();T.blur()}};
 const look=(x,y,near)=>{s.tx=x;s.ty=y;s.near=!!near},mic=v=>s.mic=v,brain=()=>{};
 T.oninput=()=>{T.style.height='24px';T.style.height=Math.min(120,T.scrollHeight)+'px'};
 T.onpaste=e=>{const items=[...(e.clipboardData?.items||[])].filter(it=>it.type.startsWith('image/'));if(!items.length)return;e.preventDefault();items.forEach(it=>{const f=it.getAsFile();if(!f)return;const r=new FileReader();r.onload=()=>{if(typeof r.result==='string'){imgs.push(r.result);drawImgs()}};r.readAsDataURL(f)})};

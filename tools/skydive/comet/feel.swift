@@ -1,5 +1,6 @@
 // What Comet feels, as a mood name for face.js. Three sources, nothing extra is asked of any model:
 // what Charlie just said (at once, on this Mac), the FEEL: word the agent ends its answer with, and how the job went.
+import SwiftUI
 import AppKit
 
 enum Feel {
@@ -75,6 +76,7 @@ extension App {
     func feel(_ mood: String?, _ secs: Double = 3, tell: Bool = true) {
         guard let mood else { return }
         js("feel('\(mood)',\(secs))")
+        withAnimation(.easeInOut(duration: 0.4)) { glass.mood = mood }
         if tell { live.set("feel", ["m": mood, "s": secs, "at": (Date().timeIntervalSince1970 * 1000).rounded()] as [String: Any]) }
     }
     // Stroked with the pointer, back and forth: he likes it, and after a while he loves it.
