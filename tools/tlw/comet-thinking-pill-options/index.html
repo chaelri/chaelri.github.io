@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Thinking Status Options — Comet</title>
+<style>
+:root{
+  --paper:#EEF1F6;
+  --shape:#E2E7F0;
+  --ink:#131824;
+  --muted:#475569;
+  --primary:#1D4ED8;
+  --accent:#0F766E;
+  --on-dark:#FFFFFF;
+  --bg:#EEF1F6;
+  --card:#FFFFFF;
+  --line:rgba(19,24,36,.12);
+  --pink:#1D4ED8;
+  --font:ui-rounded,-apple-system,BlinkMacSystemFont,"SF Pro Rounded","Segoe UI",sans-serif;
+}
+*{box-sizing:border-box;margin:0}
+@media(min-width:1024px){html{zoom:.8}}
+body{
+  background:var(--paper);
+  color:var(--ink);
+  font:400 16px/1.45 var(--font);
+  padding:48px 24px 80px;
+}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.wrap{max-width:1360px;margin:0 auto}
+header{
+  margin-bottom:32px;
+  display:flex;
+  flex-wrap:wrap;
+  align-items:flex-end;
+  justify-content:space-between;
+  gap:24px;
+}
+header > div{min-width:0;max-width:100%}
+h1{
+  font-size:clamp(38px,4.4vw,61px);
+  font-weight:800;
+  line-height:.96;
+  letter-spacing:-.03em;
+}
+.sub{
+  font-size:16px;
+  color:var(--muted);
+  max-width:620px;
+  margin-top:12px;
+}
+.sim-bar{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  flex-wrap:wrap;
+  background:var(--shape);
+  padding:8px 12px;
+  border-radius:21px;
+  max-width:100%;
+}
+.sim-bar span{
+  font-size:12px;
+  font-weight:700;
+  letter-spacing:.08em;
+  text-transform:uppercase;
+  color:var(--muted);
+  padding:0 8px;
+}
+.sim-btn{
+  height:36px;
+  padding:0 16px;
+  border-radius:999px;
+  font-size:13px;
+  font-weight:700;
+  background:var(--ink);
+  color:var(--on-dark);
+}
+.sim-btn.on{background:var(--primary);color:var(--on-dark)}
+
+.grid{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:32px;
+  align-items:stretch;
+}
+@media(max-width:960px){.grid{grid-template-columns:minmax(0,1fr)}}
+
+.opt{
+  display:flex;
+  flex-direction:column;
+  gap:16px;
+  min-width:0;
+}
+.stage{
+  background:var(--shape);
+  border-radius:34px;
+  padding:28px;
+  display:flex;
+  flex-direction:column;
+  gap:20px;
+  flex:1;
+  min-width:0;
+  width:100%;
+}
+.opt-head h2{
+  font-size:38px;
+  font-weight:800;
+  line-height:1.02;
+  letter-spacing:-.02em;
+}
+.opt-head p{
+  font-size:16px;
+  color:var(--muted);
+  margin-top:6px;
+}
+
+/* Mock desktop top area */
+.mac-top{
+  background:#231F24;
+  border-radius:21px;
+  padding:16px 18px 24px;
+  min-height:186px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  position:relative;
+  overflow:hidden;
+  box-shadow:0 18px 36px rgba(19,24,36,.18);
+}
+.chrome-bar{
+  width:100%;
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding-bottom:12px;
+  border-bottom:1px solid rgba(255,255,255,.08);
+  font-size:12px;
+  color:rgba(255,255,255,.55);
+}
+.dots{display:flex;gap:5px}
+.dots i{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.22);display:block}
+.comet-stage{
+  margin-top:14px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  position:relative;
+  width:100%;
+}
+.waves{
+  position:absolute;
+  top:10px;
+  width:220px;
+  height:40px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  pointer-events:none;
+}
+.waves span{
+  position:absolute;
+  width:100%;
+  height:3px;
+  border-radius:99px;
+  opacity:.75;
+}
+.waves .w1{background:#4285F4;transform:translateY(-4px) scaleX(.95)}
+.waves .w2{background:#EA4335;transform:translateY(2px) scaleX(.85)}
+.waves .w3{background:#FBBC04;transform:translateY(-1px) scaleX(.9)}
+.waves .w4{background:#34A853;transform:translateY(5px) scaleX(.8)}
+
+.blob{
+  width:58px;
+  height:58px;
+  border-radius:50% 50% 44% 44%;
+  position:relative;
+  z-index:2;
+  background:radial-gradient(circle at 30% 25%,#FBBF24 0%,#34D399 42%,#60A5FA 78%,#4F46E5 100%);
+  box-shadow:0 8px 20px rgba(0,0,0,.35);
+}
+.blob::before,.blob::after{
+  content:"";
+  position:absolute;
+  top:22px;
+  width:5px;
+  height:6px;
+  border-radius:99px;
+  background:#111827;
+}
+.blob::before{left:19px}
+.blob::after{right:19px}
+
+/* Status variants */
+.pill-a{
+  margin-top:10px;
+  background:rgba(16,17,22,.88);
+  color:#E5E7EB;
+  padding:6px 14px;
+  border-radius:999px;
+  font-size:12px;
+  font-weight:600;
+  border:1px solid rgba(255,255,255,.12);
+}
+.pill-b{
+  position:absolute;
+  top:16px;
+  left:calc(50% + 40px);
+  background:rgba(16,17,22,.88);
+  color:#E5E7EB;
+  padding:5px 12px;
+  border-radius:999px;
+  font-size:12px;
+  font-weight:600;
+  white-space:nowrap;
+  border:1px solid rgba(255,255,255,.12);
+}
+.pill-c{
+  margin-top:10px;
+  background:rgba(16,17,22,.88);
+  color:#E5E7EB;
+  padding:8px 14px;
+  border-radius:14px;
+  font-size:13px;
+  border:1px solid rgba(255,255,255,.12);
+  transition:opacity .2s;
+}
+.pill-c.faded{opacity:.18}
+.pill-d{
+  margin-top:10px;
+  background:rgba(16,17,22,.88);
+  color:#E5E7EB;
+  padding:5px 12px;
+  border-radius:999px;
+  font-size:12px;
+  font-weight:700;
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+  border:1px solid rgba(255,255,255,.12);
+}
+.pill-d i{width:7px;height:7px;border-radius:50%;background:#34D399;display:block}
+.hover-card{
+  margin-top:10px;
+  background:rgba(16,17,22,.94);
+  color:#F3F4F6;
+  padding:10px 14px;
+  border-radius:16px;
+  font-size:13px;
+  border:1px solid rgba(255,255,255,.14);
+  display:flex;
+  align-items:center;
+  gap:12px;
+}
+.hover-card .stop{
+  background:rgba(255,107,94,.22);
+  color:#FCA5A5;
+  padding:3px 10px;
+  border-radius:999px;
+  font-size:12px;
+  font-weight:700;
+}
+
+.facts{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:12px;
+  margin-top:auto;
+}
+@media(max-width:520px){.facts{grid-template-columns:1fr}}
+.fact{
+  background:var(--card);
+  border-radius:13px;
+  padding:14px 16px;
+}
+.fact .k{
+  font-size:12px;
+  font-weight:700;
+  letter-spacing:.08em;
+  text-transform:uppercase;
+  color:var(--muted);
+}
+.fact p{
+  font-size:14px;
+  font-weight:600;
+  color:var(--ink);
+  margin-top:4px;
+}
+
+.pick-row{display:flex;align-items:center;gap:12px}
+.pick-btn{
+  height:48px;
+  padding:0 28px;
+  border-radius:34px;
+  background:var(--primary);
+  color:var(--on-dark);
+  font-size:16px;
+  font-weight:700;
+  white-space:nowrap;
+}
+@media(max-width:480px){
+  body{padding:28px 16px 64px}
+  .stage{padding:20px;border-radius:24px}
+  .opt-head h2{font-size:28px}
+  .pill-b{position:static;margin-top:10px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Thinking status options</h1>
+      <p class="sub">No big "Thinking..." box. Pick how Comet shows a quick update while working on your task.</p>
+    </div>
+    <div class="sim-bar" role="group" aria-label="Preview state">
+      <span>State</span>
+      <button class="sim-btn on" data-sim="work">Working</button>
+      <button class="sim-btn" data-sim="think">Generic thinking</button>
+      <button class="sim-btn" data-sim="hover">On hover</button>
+    </div>
+  </header>
+
+  <main class="grid" id="grid"></main>
+</div>
+
+<script>
+const OPTIONS = [
+  {
+    id: "A",
+    title: "A. Slim 1-line pill",
+    desc: "Compact pill under Comet only when there is a real step.",
+    space: "30px tall single line — zero clutter.",
+    generic: "Completely hidden on generic \"Thinking...\".",
+    render: (st) => {
+      if (st === "hover") return `<div class="hover-card"><span><b>Comet</b> · 4s · Editing ui.html</span><span class="stop">Stop</span></div>`;
+      if (st === "think") return ``;
+      return `<div class="pill-a">Editing ui.html…</div>`;
+    }
+  },
+  {
+    id: "B",
+    title: "B. Side micro-badge",
+    desc: "Sits beside Comet's right ear so nothing drops below it.",
+    space: "Zero vertical space under Comet.",
+    generic: "Hidden on generic \"Thinking...\".",
+    render: (st) => {
+      if (st === "hover") return `<div class="hover-card"><span><b>Comet</b> · 4s · Editing ui.html</span><span class="stop">Stop</span></div>`;
+      if (st === "think") return ``;
+      return `<div class="pill-b">Editing ui.html</div>`;
+    }
+  },
+  {
+    id: "C",
+    title: "C. 2-second task flash",
+    desc: "Flashes your understood request for 2s, then fades away.",
+    space: "Shows briefly at start, then 0px while working.",
+    generic: "Fades out after 2 seconds.",
+    render: (st) => {
+      if (st === "hover") return `<div class="hover-card"><span><b>Comet</b> · 4s · Hiding thinking box</span><span class="stop">Stop</span></div>`;
+      if (st === "think") return `<div class="pill-c faded">Hiding thinking box</div>`;
+      return `<div class="pill-c">Got it: hiding thinking box</div>`;
+    }
+  },
+  {
+    id: "D",
+    title: "D. Dot + 2-word verb",
+    desc: "Frosted pill with a live green dot and 2-word action.",
+    space: "Smallest pill; always 1-2 words max.",
+    generic: "Hidden on generic \"Thinking...\".",
+    render: (st) => {
+      if (st === "hover") return `<div class="hover-card"><span><b>Comet</b> · 4s · Building</span><span class="stop">Stop</span></div>`;
+      if (st === "think") return ``;
+      return `<div class="pill-d"><i></i>Building Comet</div>`;
+    }
+  }
+];
+
+let currentSim = "work";
+const grid = document.getElementById("grid");
+
+function render(){
+  grid.innerHTML = OPTIONS.map(o => `
+    <article class="opt">
+      <div class="stage">
+        <div class="opt-head">
+          <h2>${o.title}</h2>
+          <p>${o.desc}</p>
+        </div>
+
+        <div class="mac-top">
+          <div class="chrome-bar">
+            <div class="dots"><i></i><i></i><i></i></div>
+            <span>youtube.com/watch</span>
+          </div>
+          <div class="comet-stage">
+            <div class="waves"><span class="w1"></span><span class="w2"></span><span class="w3"></span><span class="w4"></span></div>
+            <div class="blob"></div>
+            ${o.render(currentSim)}
+          </div>
+        </div>
+
+        <div class="facts">
+          <div class="fact"><div class="k">Space used</div><p>${o.space}</p></div>
+          <div class="fact"><div class="k">When idle/thinking</div><p>${o.generic}</p></div>
+        </div>
+      </div>
+      <div class="pick-row">
+        <button class="pick-btn" data-pick="${o.id}" data-label="${o.title}">use ${o.id}</button>
+      </div>
+    </article>
+  `).join("");
+}
+
+document.querySelectorAll(".sim-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    currentSim = btn.dataset.sim;
+    document.querySelectorAll(".sim-btn").forEach(b => b.classList.toggle("on", b === btn));
+    render();
+  });
+});
+
+render();
+</script>
+<script>
+window.TLW_CONFIDENCE = {
+  score: 9,
+  holds: "Option A is live right now; pick A, B, C, or D if you want to adjust it.",
+  next: "Apply your chosen style to ui.html and restart Comet."
+};
+</script>
+<script src="/tlw.js"></script>
+</body>
+</html>
