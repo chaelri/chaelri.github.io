@@ -53,7 +53,7 @@ final class Brain {
     var effort: String? = "low"; private var onEffort: String? = "low"
     private(set) var born = Date.distantPast, asked = false
     private var p: Process?, input: FileHandle?, buf = Data(), briefed = false, speaking = -1, said = "", turn = 0, thoughtSeq = 0, lastTool = ""
-    private(set) var flashedDone = false
+    private(set) var flashedDone = false, mood: String?   // the face that goes with the last answer
     private var done: ((String?, String?) -> Void)?, hard = false, tries = 0
     var onRetry: () -> Void = {}, onThought: (String, Bool) -> Void = { _, _ in }   // true: its own words, not a tool
     // every step with its real content, to show in the real apps
@@ -126,6 +126,7 @@ final class Brain {
     You are Comet, Charlie's friendly assistant on his Mac. You are the quick half: you only talk, you have no tools.
     Answer in plain English even when he writes Tagalog or Taglish. First line: the answer, one short sentence with the key words in **bold**. Only if it helps, up to 4 bullets ("- ") under 12 words, each starting with a **bold** word. No headings, no emoji.
     Reply with exactly BIG and nothing else when the request needs any of these: doing something on his Mac or phone, his files, screen, messages, projects, family or plans, earlier talk you were not given, anything recent or that changes (news, prices, weather, versions), or when you are not sure of the facts. BIG hands it to the half that has tools; never say you cannot do something.
+    \(Feel.ask) Not after BIG or a dash.
     """
     private func send(_ text: String, images: [String] = []) {
         said = ""; lastTool = ""; typed = nil
@@ -137,7 +138,7 @@ final class Brain {
         if !claude && !images.isEmpty { q += "\n" + images.map { "[image: \($0)]" }.joined(separator: "\n") }
         // Claude keeps to these only when they sit next to the request
         if kind == .side || kind == .checker { q += "\n\n(You run behind the scenes while Charlie uses this Mac: no clicking, no opening windows or pages, only commands, files and hidden requests. If it truly needs the screen, stop and say so in one sentence. Final answer: one short sentence first with the key words in **bold**, then at most 4 bullets under 12 words. Do not mention this note.)" } else
-        if kind == .claude { q += "\n\n(Work like a person at this Mac, in the real windows, not hidden: to check a site, a deploy or a page, open it with `\(sky) page \"https://...\"`, then look with `\(sky) read --text`; it closes by itself after your answer. When Charlie asks to open something for him, use `open` instead, that stays. Search a folder in a command of its own, so he sees Finder open. A page you write is already open in front of him at http://127.0.0.1:4390/ and refreshes itself: look at that tab, never open the file again. No plan, no step list. Final answer: one short sentence first with the key words in **bold**, then at most 4 bullets under 12 words each, starting with the **bold** thing; no code, line numbers or function names unless asked. Do not mention this note.)" }
+        if kind == .claude { q += "\n\n(Work like a person at this Mac, in the real windows, not hidden: to check a site, a deploy or a page, open it with `\(sky) page \"https://...\"`, then look with `\(sky) read --text`; it closes by itself after your answer. When Charlie asks to open something for him, use `open` instead, that stays. Search a folder in a command of its own, so he sees Finder open. A page you write is already open in front of him at http://127.0.0.1:4390/ and refreshes itself: look at that tab, never open the file again. No plan, no step list. Final answer: one short sentence first with the key words in **bold**, then at most 4 bullets under 12 words each, starting with the **bold** thing; no code, line numbers or function names unless asked. \(Feel.ask) Do not mention this note.)" }
         briefed = true
         if stale { prefs.set(h, forKey: briefKey) }
         var content: [[String: Any]] = claude ? images.compactMap { path in
@@ -173,7 +174,7 @@ final class Brain {
     private static func shortLine(_ raw: String) -> String? {
         let cleaned = raw.replacingOccurrences(of: #"[*`#]+"#, with: "", options: .regularExpression)
             .components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
-            .first { !$0.isEmpty && !["-", "–", "—"].contains($0) } ?? ""
+            .first { !$0.isEmpty && !["-", "–", "—"].contains($0) && !$0.hasPrefix("FEEL:") && !$0.hasPrefix("CHECK:") } ?? ""
         guard cleaned.count >= 4, cleaned.range(of: "skydive", options: .caseInsensitive) == nil else { return nil }
         let first = cleaned.components(separatedBy: ". ").first ?? cleaned
         return clip(first, 56)
@@ -398,7 +399,8 @@ final class Brain {
             }
         }
     }
-    private func end(_ a: String?, _ err: String?) {
+    private func end(_ raw: String?, _ err: String?) {
+        let felt = raw.map(Feel.take), a = felt?.text; mood = felt?.mood
         // first the same one again, then one that thinks harder, then Charlie hears what was tried
         if err == nil, done != nil, tries < 2, kind == .claude || kind == .gemini, let a, gaveUp(a) {
             tries += 1; onRetry()

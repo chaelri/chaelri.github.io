@@ -2,9 +2,8 @@
 <style>
 *{box-sizing:border-box;margin:0}html,body{height:100%;overflow:hidden;background:transparent;font:400 14px/1.55 Menlo,monospace;color:#fff;-webkit-user-select:none;cursor:default}
 #c{position:absolute;left:220px;top:0;width:160px;height:160px;transform:translate(0,10px);transition:transform .12s cubic-bezier(.2,1.25,.4,1);cursor:grab}#c.drag{cursor:grabbing}
-#w{position:absolute;left:120px;top:44px;width:360px;height:96px;pointer-events:none}
 body.docked.rest #c{transform:translate(0,-98px);transition:transform .26s cubic-bezier(.4,0,.2,1)}body.fresh #c{transform:translate(0,10px)}
-body.flip #c{top:340px;transform:translate(0,-6px)}body.flip #w{top:384px}
+body.flip #c{top:340px;transform:translate(0,-6px)}
 .b{position:absolute;left:300px;top:142px;width:max-content;max-width:392px;padding:16px 24px;opacity:0;transform:translateY(-8px) scale(.97);transform-origin:50% 0;transition:opacity .13s,transform .18s cubic-bezier(.2,1.3,.4,1),color .15s;pointer-events:none}
 body.flip .b{top:auto;bottom:158px;transform:translateY(8px) scale(.97);transform-origin:50% 100%}
 .b.on,body.flip .b.on{opacity:1;transform:none;pointer-events:auto}
@@ -38,19 +37,19 @@ button{border:0;border-radius:999px;font:700 13px/1 ui-rounded,system-ui;height:
 .busy #stop{display:inline-flex;align-items:center}
 .b.done #stop,.b.done .meta{display:none!important}
 </style>
-<body class="rest"><canvas id="w" width="720" height="192"></canvas><canvas id="c" width="320" height="320"></canvas>
+<body class="rest"><canvas id="c" width="320" height="320"></canvas>
 <div class="b" id="b"><div class="top"><div class="who" id="who"></div><div class="meta" id="meta"></div><button id="stop">Stop</button><button id="x" aria-label="Close"><svg viewBox="0 0 28 28" fill="none" stroke-linecap="round"><circle id="ring" cx="14" cy="14" r="11.5" stroke="#FBBC04" stroke-width="2" stroke-dasharray="72.3" stroke-dashoffset="72.3"/><path d="M10.5 10.5l7 7m0-7l-7 7" stroke="currentColor" stroke-width="1.8"/></svg></button></div><div class="txt" id="txt"></div>
 <img id="see" alt="">
 <div class="imgs" id="imgs"></div><div class="row"><textarea id="t" rows="1" placeholder="Ask Comet" spellcheck="false"></textarea></div></div>
+<script src="face.js"></script>
 <script>
 const post=o=>window.webkit?.messageHandlers.comet.postMessage(o),$=i=>document.getElementById(i),B=$('b'),T=$('t'),TAU=Math.PI*2;
-const AGY=['#4285F4','#EA4335','#FBBC04','#34A853'],rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t),css=(c,a=1)=>`rgba(${c.map(v=>Math.round(v)).join()},${a})`,GREY=[112,120,146],lerp=(a,b,t)=>a+(b-a)*t;
-const s={st:'rest',ear:false,off:false,room:false,eyes:0,glint:0,wave:0,listen:0,think:0,work:0,say:0,stop:0,level:0,mic:0,lx:0,ly:0,tx:0,ty:0};
+const AGY=Face.AGY,s=Face.s;
 // Held: it squashes while a ring closes. Then it bursts into dots and a new one bounces in (the watch's `fresh`).
 let held=0,burstAt=0;
 const hold=on=>{held=on?performance.now():0;document.body.classList.toggle('fresh',on)};
-const burst=()=>{held=0;burstAt=performance.now();document.body.classList.add('fresh');setTimeout(()=>{if(!held&&performance.now()-burstAt>=1990)document.body.classList.remove('fresh')},2000)};
-function fresh(g,t,now){
+const burst=()=>{held=0;burstAt=performance.now();setTimeout(()=>{if(s.st!='think'&&s.st!='work')feel('hello',2.6)},900);document.body.classList.add('fresh');setTimeout(()=>{if(!held&&performance.now()-burstAt>=1990)document.body.classList.remove('fresh')},2000)};
+function fresh(g,t,now,dt){
   const u=burstAt?(now-burstAt)/1000:99,press=held?Math.min(1,Math.max(0,((now-held)/1000-.15)/.55)):0;
   if(u<.55){const p=u/.55,r=p*p*(3-2*p)*66;
     for(let i=0;i<12;i++){const a=i*TAU/12+.2,d=(i%2?8:12)*(1-p);g.beginPath();g.ellipse(Math.cos(a)*r,2+Math.sin(a)*r,d/2,d/2,0,0,TAU);g.fillStyle=AGY[i%4];g.fill()}
@@ -59,50 +58,13 @@ function fresh(g,t,now){
   if(press>0){g.beginPath();g.arc(0,2,62,-Math.PI/2,-Math.PI/2+TAU*press);g.strokeStyle='rgba(255,255,255,.8)';g.lineWidth=3.5;g.lineCap='round';g.stroke();
     g.translate(0,46+press*8);g.scale(1+press*.13,1-press*.15);g.translate(0,-46)}
   if(u<1.3){const x=Math.min(1,(u-.55)/.6),pop=1+2.7*Math.pow(x-1,3)+1.7*Math.pow(x-1,2);g.translate(0,2);g.scale(pop,pop);g.translate(0,-2)}
-  hill(g,t,u>1.3&&u<2);g.restore()
+  Face.draw(g,t,dt);g.restore()
 }
-function hill(g,t,happy){
-  const T=s.think,K=s.work,br=Math.sin(t*2)*.02,lv=s.level,hop=Math.abs(Math.sin(t*5))*K;
-  // thoughts: they bud on the head, swell as they drift up and pop
-  if(T>.05)for(let i=0;i<3;i++){const u=(t*.42+i/3)%1,up=1-Math.pow(1-u,2),R=(2.5+7*u)*T*(u>.9?(1-u)*10:1),x=14+up*46+Math.sin(t*2+i*2)*2,y=-50-up*20-Math.sin(u*Math.PI)*5;
-    g.beginPath();g.arc(x,y,Math.max(0,R),0,TAU);g.fillStyle=css(rgb(AGY[(Math.floor(t*.42+i/3)+i)%4]),Math.min(1,u*6));g.fill()}
-  g.translate(0,46-hop*5);g.rotate(Math.sin(t*1.1)*.03+T*(-.1+Math.sin(t*1.5)*.045)+K*Math.sin(t*5)*.03);
-  g.scale(1+br+lv*.07+s.stop*.12-T*.02+K*(.03-hop*.05),1-br+lv*.12-s.stop*.2+T*.03-K*(.04-hop*.07));
-  const h=i=>-6+Math.sin(t*(3+lv*2+K*4)+i*1.9)*(3+lv*7+K*2)*(1-s.stop*.7);
-  g.beginPath();g.moveTo(-50,h(0));g.bezierCurveTo(-52,-34,-34,-98,0,-98);g.bezierCurveTo(34,-98,52,-34,50,h(4));for(let i=3;i>=0;i--){const x=-50+i*25;g.quadraticCurveTo(x+12.5,h(i)+17,x,h(i))}g.closePath();
-  g.save();g.clip();const G=(x,y,r,c,a=1)=>{const k=mix(rgb(c),GREY,s.stop*.8),q=g.createRadialGradient(x,y,0,x,y,r);q.addColorStop(0,css(k,a));q.addColorStop(.45,css(k,a*.85));q.addColorStop(1,css(k,0));g.fillStyle=q;g.fillRect(-70,-110,140,140)};
-  g.fillStyle=css(mix(rgb(AGY[0]),GREY,s.stop*.8));g.fillRect(-70,-110,140,140);const o=Math.sin(t*.9)*8;
-  // while it thinks the colours turn over inside it
-  const turn=(x,y,k)=>{const a=t*1.7+k*TAU/4;return[lerp(x,Math.cos(a)*38,T*.8),lerp(y,-52+Math.sin(a)*42,T*.8)]};
-  G(...turn(-44,-30+o,2),62,AGY[3]);G(...turn(10+o,-104,3),56,AGY[1]);G(...turn(-30,-82-o*.5,2.9),42,AGY[2]);G(...turn(48,-52,0),50,'#5B6CF0');G(0,0,60,AGY[0]);
-  g.fillStyle='rgba(255,255,255,.26)';g.beginPath();g.ellipse(-17,-80,13,6,-.7,0,TAU);g.fill();g.restore();
-  // it looks up to one side, then the other, one eye narrowed
-  const side=Math.tanh(Math.sin(t*.95)*5),blink=(t%4.2)<.12?.1:1,roomX=s.room?4:0,lx=lerp(lerp(s.lx*7+roomX,4+side*4,T),0,s.stop),ly=lerp(lerp(s.ly*5,-7.5,T),2,s.stop),eh=lerp(lerp(9,11,s.listen),1.8,s.stop)*blink;
-  for(const e of[-1,1]){const H=eh*(1-T*(e*side<0?.42:.05)),X=e*15+lx;
-    if(happy){g.strokeStyle='#0E1530';g.lineWidth=4;g.lineCap='round';g.beginPath();g.arc(X,-47+ly,7,Math.PI*1.15,Math.PI*1.85);g.stroke();continue}
-    if(s.off&&s.st!='listen'&&s.st!='say'&&T<.1&&K<.1){g.strokeStyle='#0E1530';g.lineWidth=3.4;g.lineCap='round';g.beginPath();g.arc(X,-52+ly,6.5,Math.PI*.15,Math.PI*.85);g.stroke();continue}
-    g.fillStyle='#0E1530';g.beginPath();g.ellipse(X,-50+ly,6.2,H,0,0,TAU);g.fill();
-    if(H>4){g.fillStyle='#fff';const gr=2.2+s.glint*1.6;g.beginPath();g.arc(X-1.8+T*2.6,-50+ly-H*.45,gr,0,TAU);g.fill();
-      if(s.eyes>0){g.fillStyle=s.eyes>1?'rgba(120,235,170,.95)':'rgba(130,195,255,.85)';g.beginPath();g.arc(X+2.1,-50+ly+H*.38,1.5+s.glint*.8,0,TAU);g.fill()}}}
-  const mo=s.say*lv*9;if(mo>.6){g.fillStyle='#0E1530';g.beginPath();g.ellipse(lx*.7,-31+ly,5.5,mo*.7+1,0,0,TAU);g.fill()}
-  if(T>.05){ // a small crooked mouth and a hand tapping the chin
-    g.globalAlpha=T;g.strokeStyle='#0E1530';g.lineWidth=2.6;g.lineCap='round';g.beginPath();g.moveTo(lx-5,-33);g.quadraticCurveTo(lx,-35.5+side,lx+5,-34.5);g.stroke();
-    const tap=Math.max(0,Math.sin(t*5.2))*2.5*(Math.sin(t*1.3)>-.2?1:0),hx=12+lx*.6,hy=-20+(1-T)*16-tap;
-    const paw=(c,r,d)=>{const q=g.createLinearGradient(hx,hy,34,-4);q.addColorStop(0,css(rgb(c),1));q.addColorStop(.3,css(rgb(c),.85));q.addColorStop(1,css(rgb(c),0));g.fillStyle=q;g.beginPath();g.arc(hx,hy+d,r,Math.PI*.75,Math.PI*1.85);g.quadraticCurveTo(hx+20,hy+2,36,-6);g.lineTo(22,-5);g.quadraticCurveTo(hx+2,hy+r+6,hx+Math.cos(Math.PI*.75)*r,hy+d+Math.sin(Math.PI*.75)*r);g.closePath();g.fill()};
-    g.globalAlpha=T*.3;paw('#0E1530',10.5,1);g.globalAlpha=T;paw('#8DB2FF',9,0);g.globalAlpha=1}
-}
-// Listening: four strands behind Comet that swell with Charlie's voice.
-let amp=0;const W=$('w').getContext('2d');
-function strands(t,dt){
-  W.setTransform(2,0,0,2,0,0);W.clearRect(0,0,360,96);if(s.wave<.02)return;W.lineCap=W.lineJoin='round';amp=lerp(amp,.25+Math.min(1,s.mic*1.6)*.75,1-Math.exp(-dt*16));W.lineWidth=3.5;W.globalAlpha=s.wave*(s.st=='listen'?1:.75);
-  AGY.forEach((c,i)=>{W.beginPath();const ph=i*TAU/4;for(let x=3;x<=357;x+=2){const u=x/360;W.lineTo(x,48+Math.sin(u*TAU*3-t*5+ph)*(.72+.28*Math.sin(t*(3+i)+i*2))*Math.pow(Math.sin(u*Math.PI),.9)*amp*42)}W.strokeStyle=c;W.stroke()})
-}
+// Comet itself is in face.js. Nothing is drawn around it: what it hears and feels shows on its own body.
 const g=$('c').getContext('2d');let pt=0,last=0;
-function draw(now){requestAnimationFrame(draw);const calm=(s.st=='rest'||s.st=='stay'||s.st=='idle')&&s.wave<.03&&s.glint<.02&&!held&&now-burstAt>2000;if(now-last<(calm?45:15))return;last=now; // resting/staying costs almost nothing
-  const t=now/1000,dt=Math.min(.1,t-pt);pt=t;const e=1-Math.exp(-dt*11);for(const k of['listen','think','work','say','stop'])s[k]=lerp(s[k],s.st==k?1:0,e);
-  s.wave=lerp(s.wave,s.st=='listen'?1:0,e);s.glint=lerp(s.glint,0,1-Math.exp(-dt*5));
-  s.lx=lerp(s.lx,s.tx,e);s.ly=lerp(s.ly,s.ty,e);s.level=lerp(s.level,s.st=='listen'?s.mic:s.st=='say'?Math.max(0,Math.sin(t*9)*.4+Math.sin(t*23)*.3+.2):0,1-Math.exp(-dt*20));
-  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,320,320);g.setTransform(1.6,0,0,1.6,160,160);fresh(g,t,now);strands(t,dt)}
+function draw(now){requestAnimationFrame(draw);const calm=!Face.lively&&!held&&now-burstAt>2000;if(now-last<(calm?45:15))return;last=now; // resting costs almost nothing
+  const t=now/1000,dt=Math.min(.1,t-pt);pt=t;
+  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,320,320);g.setTransform(1.6,0,0,1.6,160,160);fresh(g,t,now,dt)}
 requestAnimationFrame(draw);
 let bxShift=0,isFlip=false;
 const placeB=()=>{const w=B.offsetWidth||0;const left=Math.max(12,Math.min(600-w-12,Math.round(300-w/2+bxShift)));B.style.left=left+'px'};
@@ -110,12 +72,14 @@ const rects=()=>{placeB();const on=B.classList.contains('on'),x=B.offsetLeft,y=B
 new MutationObserver(rects).observe(B,{attributes:true,attributeFilter:['class']});
 new ResizeObserver(rects).observe(B);
 const layout=(flip,dx,dock)=>{isFlip=!!flip;bxShift=dx||0;document.body.classList.toggle('flip',isFlip);document.body.classList.toggle('docked',!!dock);rects()};
-const state=(st,busy,ear)=>{s.st=st;s.ear=!!ear;document.body.classList.toggle('rest',st=='rest');B.classList.toggle('busy',!!busy);B.classList.toggle('stop',st=='stop')};
+const state=(st,busy)=>{Face.state(st);document.body.classList.toggle('rest',st=='rest');B.classList.toggle('busy',!!busy);B.classList.toggle('stop',st=='stop')};
 const setOff=on=>{s.off=!!on;document.body.classList.toggle('off',s.off)};
 const setRoom=on=>{s.room=!!on};
 const setEyes=mode=>{s.eyes=mode|0};
 const glint=()=>{s.glint=1};
-const setDrag=on=>{$('c').classList.toggle('drag',!!on)};
+const setDrag=on=>{s.drag=!!on;$('c').classList.toggle('drag',s.drag);on?Face.kick(90,2):Face.kick(-40,-4.5)};
+// what it feels: a mood by name for some seconds (`FEEL:` in an answer, what Charlie said, being petted or shaken)
+const feel=(n,secs)=>Face.set(n,secs),sway=v=>Face.pull(v),hear=()=>Face.hear(),kick=(u,q)=>Face.kick(u,q);
 const esc=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 // bold, `code` and file names stand out on their own
 const inline=t=>t.split(/(`[^`]+`)/).map(p=>/^`[^`]+`$/.test(p)?`<code>${esc(p.slice(1,-1))}</code>`:esc(p).replace(/(^|[\s("“])(~\/[\w.\/-]*\w\/?|[\w.-]+(?:\/[\w.-]+)*\.(?:html|js|mjs|ts|css|swift|md|json|py|sh|txt|png|jpg|pdf|csv))(?![\w])/g,'$1<code>$2</code>')).join('').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
@@ -130,16 +94,14 @@ let flashT=0,flashOn=false,seeT=0;
 // the picture Comet is studying, shown in the box for a few seconds
 const unsee=()=>{clearTimeout(seeT);$('see').classList.remove('on')};
 const see=src=>{const i=$('see');i.onload=()=>{clearTimeout(seeT);i.classList.add('on');B.classList.add('thinking');seeT=setTimeout(()=>{unsee();show()},8000);show()};i.src=src};
-const thought=(who,text)=>{who=who&&'Comet';const prev=$('txt').textContent,clean=text.trim(),isGeneric=/^Thinking[.…]*$/i.test(clean);$('who').textContent=who;B.classList.toggle('has-who',!!who);B.classList.remove('can-x');B.classList.toggle('done',clean==='Done');$('txt').classList.remove('fmt','more');B.classList.add('thinking');peek=false;if(text!==prev){$('txt').textContent=text;$('txt').classList.remove('swap');void $('txt').offsetWidth;$('txt').classList.add('swap')}clearTimeout(flashT);if(!isGeneric&&clean){flashOn=true;flashT=setTimeout(()=>{flashOn=false;show()},4500)}else{flashOn=false}show()};
+const thought=(who,text)=>{who=who&&'Comet';const prev=$('txt').textContent,clean=text.trim(),isGeneric=/^Thinking[.…]*$/i.test(clean);$('who').textContent=who;B.classList.toggle('has-who',!!who);B.classList.remove('can-x');B.classList.toggle('done',clean==='Done');$('txt').classList.remove('fmt','more');B.classList.add('thinking');peek=false;if(text!==prev){Face.kick(0,-.9);$('txt').textContent=text;$('txt').classList.remove('swap');void $('txt').offsetWidth;$('txt').classList.add('swap')}clearTimeout(flashT);if(!isGeneric&&clean){flashOn=true;flashT=setTimeout(()=>{flashOn=false;show()},4500)}else{flashOn=false}show()};
 const meta=t=>{$('meta').textContent=t;rects()};
-// recording has no box: the strands behind Comet follow the state
-const wave=(m,who)=>{cap(who,'')};
 // overheard checks stay tucked away unless hovered
 let peek=false;const fold=f=>{peek=!f;show()};
 const show=()=>{const t=$('txt').textContent.trim();B.classList.toggle('on',peek||B.classList.contains('typing')||$('see').classList.contains('on')||(B.classList.contains('thinking')&&flashOn)||(!B.classList.contains('thinking')&&!!t));setTimeout(rects,0);setTimeout(rects,220)};
 let imgs=[];const drawImgs=()=>{const el=$('imgs');el.innerHTML='';el.classList.toggle('on',imgs.length>0);imgs.forEach((src,i)=>{const d=document.createElement('div');d.className='thumb';const im=document.createElement('img');im.src=src;const x=document.createElement('i');x.textContent='×';x.onclick=()=>{imgs.splice(i,1);drawImgs();T.focus()};d.append(im,x);el.append(d)});setTimeout(rects,0)};
 const typing=on=>{B.classList.toggle('typing',on);show();if(on){T.focus();T.select();requestAnimationFrame(()=>{T.focus();T.select()});setTimeout(()=>{if(B.classList.contains('typing')){T.focus();T.select()}},80)}else{T.value='';T.style.height='24px';imgs=[];drawImgs();T.blur()}};
-const look=(x,y)=>{s.tx=x;s.ty=y},mic=v=>s.mic=v,brain=()=>{};
+const look=(x,y,near)=>{s.tx=x;s.ty=y;s.near=!!near},mic=v=>s.mic=v,brain=()=>{};
 T.oninput=()=>{T.style.height='24px';T.style.height=Math.min(120,T.scrollHeight)+'px'};
 T.onpaste=e=>{const items=[...(e.clipboardData?.items||[])].filter(it=>it.type.startsWith('image/'));if(!items.length)return;e.preventDefault();items.forEach(it=>{const f=it.getAsFile();if(!f)return;const r=new FileReader();r.onload=()=>{if(typeof r.result==='string'){imgs.push(r.result);drawImgs()}};r.readAsDataURL(f)})};
 T.onkeydown=e=>{if(e.key=='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();const v=T.value.trim();if(v||imgs.length){T.value='';T.oninput();const im=imgs.slice();imgs=[];drawImgs();post({t:'send',text:v,images:im})}}else if(e.key=='Escape'){e.preventDefault();post({t:'close'})}};

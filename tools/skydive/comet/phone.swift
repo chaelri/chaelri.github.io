@@ -110,7 +110,7 @@ extension App {
             ear.setDeaf(true); live.set("ear", "phone")   // the phone's microphone has it now
         case "heard":
             phoneDone(); phoneAt = Date()
-            if !busy { show("think"); wave("think") }
+            if !busy { show("think"); thought("", "Thinking…") }
         case "cancel": let was = phoneSince != nil; phoneDone(); if was, !busy { rest() }
         case "stop": phoneAt = Date(); stop()
         case "dismiss": if !busy { dismiss() }

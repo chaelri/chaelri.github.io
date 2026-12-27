@@ -1,2 +1,2 @@
 #!/bin/sh
-cd "$(dirname "$0")" && swiftc -O main.swift ear.swift brain.swift glass.swift guide.swift phone.swift instant.swift quick.swift scene.swift voice.swift eyes.swift -o comet -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker Info.plist
+cd "$(dirname "$0")" && swiftc -O main.swift ear.swift brain.swift glass.swift guide.swift phone.swift instant.swift quick.swift scene.swift voice.swift eyes.swift feel.swift -o comet -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker Info.plist

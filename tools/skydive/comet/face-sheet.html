@@ -1,0 +1,22 @@
+<!doctype html><meta charset="utf-8"><title>Comet's moods</title>
+<!-- Every mood side by side, drawn by the same face.js Comet uses. Serve this folder and open it. ?only=joy,love&big to look closer, ?t=1.4 freezes them all that long after the mood began (for a picture). -->
+<style>*{box-sizing:border-box;margin:0}body{background:#1d1f24;color:#f1f2f4;font:400 15px/1.4 ui-rounded,system-ui;padding:24px}
+#g{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--w,150px),1fr));gap:8px}figure{border-radius:21px;background:#2a2d34;padding:16px 0;text-align:center}figure:nth-child(3n){background:#f4f4f1;color:#22242a}canvas{width:var(--c,144px);height:var(--c,144px);display:block;margin:0 auto 8px}</style>
+<div id="g"></div>
+<script>
+if (/big/.test(location.search)) g.style.cssText = '--w:300px;--c:320px';
+const ask = new URLSearchParams(location.search), at = +ask.get('t') || 0, only = ask.get('only')?.split(','), src = fetch('face.js').then(r => r.text());
+src.then(code => {
+  const make = () => new Function(code + ';return Face')(), names = make().KNOWS.filter(n => !only || only.includes(n)), all = names.map(n => {
+    const f = document.createElement('figure'), c = document.createElement('canvas'); c.width = c.height = 320; f.append(c, n); g.append(f);
+    const F = make(), st = ['listen', 'think', 'work', 'stop'].includes(n); return { n, F, x: c.getContext('2d'), st, at: -9 };
+  });
+  const frame = (o, t, dt) => {
+    if (o.st) { o.F.s.st != o.n && o.F.state(o.n); o.F.s.mic = .3 + .3 * Math.sin(t * 7) } else if (n0(o) && t - o.at > 6) { o.at = t; o.F.set(o.n, 5) }
+    if (o.n == 'held') o.F.s.drag = true;
+    o.x.setTransform(1, 0, 0, 1, 0, 0); o.x.clearRect(0, 0, 320, 320); o.x.setTransform(1.6, 0, 0, 1.6, 160, 160); o.F.draw(o.x, t, dt);
+  }, n0 = o => o.n != 'calm' && o.n != 'held';
+  if (at) { for (const o of all) for (let t = 0; t < at; t += 1 / 60) frame(o, t, 1 / 60); document.title = 'ready' }
+  else { let p = 0; const go = m => { requestAnimationFrame(go); const t = m / 1000, dt = t - p; p = t; for (const o of all) frame(o, t, dt) }; requestAnimationFrame(go) }
+});
+</script>

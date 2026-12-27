@@ -82,7 +82,9 @@ enum Name {
     static func sentence(_ t: String) -> String {
         let parts = t.replacingOccurrences(of: "([.!?…])\\s+", with: "$1\n", options: .regularExpression).components(separatedBy: "\n")
         let one = parts.last { $0.range(of: "\\b(?:\(exact)|\(like))\\b", options: [.regularExpression, .caseInsensitive]) != nil } ?? t
-        return one.replacingOccurrences(of: "\\W*\\b(?:\(exact)|\(like))\\b\\W*", with: " ", options: [.regularExpression, .caseInsensitive]).trimmingCharacters(in: CharacterSet(charactersIn: " ,.:;!?-…"))
+        func bare(_ x: String) -> String { x.replacingOccurrences(of: "\\W*\\b(?:\(exact)|\(like))\\b\\W*", with: " ", options: [.regularExpression, .caseInsensitive]).trimmingCharacters(in: CharacterSet(charactersIn: " ,.:;!?-…")) }
+        // "What time is it? Comet.": the name stands alone, so the request is what came before it
+        let own = bare(one); return own.isEmpty ? bare(t) : own
     }
 }
 

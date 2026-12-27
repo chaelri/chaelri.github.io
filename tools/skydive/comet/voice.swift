@@ -116,7 +116,8 @@ final class VoiceID {
             return Result(speaker: .uncertain, charlie: sc, karla: sk, f0: f0)
         } else if !cList.isEmpty {
             if sc >= 0.78 { return Result(speaker: .charlie, charlie: sc, karla: 0, f0: f0) }
-            if sc < 0.68 { return Result(speaker: .other, charlie: sc, karla: 0, f0: f0) }
+            // one or two samples do not know all of Charlie's voice yet: too few to call it someone else
+            if sc < 0.68, cList.count >= 3 { return Result(speaker: .other, charlie: sc, karla: 0, f0: f0) }
             return Result(speaker: .uncertain, charlie: sc, karla: 0, f0: f0)
         } else {
             if sk >= 0.78 { return Result(speaker: .karla, charlie: 0, karla: sk, f0: f0) }

@@ -27,28 +27,31 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     var onDenied: () -> Void = {}
 
     private let q = DispatchQueue(label: "comet.eyes")
+    // frames come in on their own queue: closing the camera waits for the last frame, so the two may never share one
+    private let fq = DispatchQueue(label: "comet.eyes.frames")
+    private var frameAt = Date.distantPast, frameStep = 0.15   // only touched on fq
+    // what the main thread may ask at any moment, without waiting for a camera that is just starting
+    private let lock = NSLock()
+    private var seen = (live: false, asleep: false, faceAt: Date(), yaw: 0.0)
+    private func tell() { lock.lock(); seen = (runningLive, asleepNoFace, lastFaceAt, lastYaw); lock.unlock() }
+    private var look: (live: Bool, asleep: Bool, faceAt: Date, yaw: Double) { lock.lock(); defer { lock.unlock() }; return seen }
     private var session: AVCaptureSession?
     private let ci = CIContext(options: [.useSoftwareRenderer: false])
     private var powerSource: CFRunLoopSource?
     private var runningLive = false, warmingGlance = false, asleepNoFace = false
     private var latestImage: CGImage?, latestAt = Date.distantPast
-    private var lastAnalyzed = Date.distantPast
-    private var lastFaceAt = Date(), lastYaw: Double = 0, faceCount = 0
-    private var baselinePrint: VNFeaturePrintObservation?, changeStreak = 0, lastProactive = Date.distantPast
+        private var lastFaceAt = Date(), lastYaw: Double = 0, faceCount = 0
+    private var baselinePrint: VNFeaturePrintObservation?, changeStreak = 0, lastProactive = Date.distantPast, baselineAt = Date.distantPast, working = false, met = false
     private var glanceWaiters: [(String?) -> Void] = []
     private var glanceCloseWork: DispatchWorkItem?, glanceSnapWork: DispatchWorkItem?
     private var isAC: Bool = true
     private var activeAllowed = true    // false while screen is locked/asleep or Comet is busy/paused
 
-    // True when Vision recently saw Charlie facing the screen (or when Eyes isn't actively gating).
-    var lookingAtMac: Bool {
-        q.sync {
-            guard runningLive, Date().timeIntervalSince(lastFaceAt) < 4.0 else { return true }
-            return abs(lastYaw) < 0.42   // ~24 degrees
-        }
-    }
-    var isLiveActive: Bool { q.sync { runningLive } }
-    var isOnAC: Bool { q.sync { isAC } }
+    // A face, but turned to someone or something else.
+    var turnedAway: Bool { let l = look; return l.live && Date().timeIntervalSince(l.faceAt) < 4 && abs(l.yaw) >= 0.42 }   // ~24 degrees
+    // It watches and there is no one, or it went to sleep because there was no one.
+    var nobody: Bool { let l = look; return l.asleep || l.live && Date().timeIntervalSince(l.faceAt) > 10 }
+    var isLiveActive: Bool { look.live }
 
     override init() {
         super.init()
@@ -57,7 +60,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     }
     deinit {
         if let src = powerSource { CFRunLoopRemoveSource(CFRunLoopGetMain(), src, .defaultMode) }
-        stopSession()
+        session?.stopRunning()
     }
 
     static func readAC() -> Bool {
@@ -96,15 +99,18 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         q.async {
             guard ok != self.activeAllowed else { return }
             self.activeAllowed = ok
-            if ok { self.asleepNoFace = false }
+            if ok { self.asleepNoFace = false; self.lastFaceAt = Date() }
+            self.tell()
             self.reconfigureLocked()
         }
     }
+    // While he works the camera stays as it is; it only stops offering to comment on what Charlie holds up.
+    func setBusy(_ b: Bool) { q.async { self.working = b; self.changeStreak = 0 } }
     func wakeFromInput() {
         q.async {
             guard self.asleepNoFace else { return }
             self.asleepNoFace = false
-            self.lastFaceAt = Date()
+            self.lastFaceAt = Date(); self.tell()
             self.reconfigureLocked()
         }
     }
@@ -243,7 +249,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
 
     private func startSession(live: Bool) {
         if session?.isRunning == true {
-            runningLive = live
+            runningLive = live; warmingGlance = !live; tell(); let step = live ? 0.66 : 0.15; fq.async { self.frameStep = step }
             DispatchQueue.main.async { self.onModeChange(self.effectiveVisualState()) }
             return
         }
@@ -254,19 +260,24 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
             return
         }
         let s = AVCaptureSession()
-        s.sessionPreset = .medium   // 480x360 or 640x480: super light on CPU/GPU, crisp enough for Vision & VLM
         guard let inp = try? AVCaptureDeviceInput(device: dev), s.canAddInput(inp) else { return }
         s.addInput(inp)
+        // watching is done small, straight from the camera; a picture to look at is sharp enough to read what he holds
+        let want: AVCaptureSession.Preset = live ? .vga640x480 : .hd1280x720
+        s.sessionPreset = s.canSetSessionPreset(want) ? want : .medium
         let out = AVCaptureVideoDataOutput()
         out.alwaysDiscardsLateVideoFrames = true
-        out.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
-        out.setSampleBufferDelegate(self, queue: q)
+        out.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange]
+        out.setSampleBufferDelegate(self, queue: fq)
         guard s.canAddOutput(out) else { return }
         s.addOutput(out)
+        // the slowest the camera can go is plenty, and keeps the Mac cool
+        if live, let slow = dev.activeFormat.videoSupportedFrameRateRanges.map(\.maxFrameDuration).max(by: { $0 < $1 }), (try? dev.lockForConfiguration()) != nil { dev.activeVideoMinFrameDuration = slow; dev.unlockForConfiguration() }
+        let step = live ? 0.66 : 0.15; fq.async { self.frameStep = step }
         s.startRunning()
         session = s
         runningLive = live
-        lastFaceAt = Date()
+        lastFaceAt = Date(); met = false; tell()
         baselinePrint = nil
         changeStreak = 0
         note("eyes: camera started (\(live ? "live" : "glance"))")
@@ -276,51 +287,45 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     private func stopSessionLocked() {
         session?.stopRunning(); session = nil
         runningLive = false; warmingGlance = false
-        baselinePrint = nil; changeStreak = 0
+        baselinePrint = nil; changeStreak = 0; tell()
         DispatchQueue.main.async { self.onModeChange(self.mode == .off ? 0 : 1) }
     }
 
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
         let now = Date()
-        // Throttle: in live mode analyze ~1.5 fps (every 0.66s); in glance mode keep latest frame fresh every 0.15s.
-        let minStep = runningLive ? 0.66 : 0.15
-        guard now.timeIntervalSince(latestAt) >= minStep else { return }
-        guard let pb = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+        guard now.timeIntervalSince(frameAt) >= frameStep, let pb = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+        frameAt = now
         let ciImg = CIImage(cvPixelBuffer: pb)
         guard let cg = ci.createCGImage(ciImg, from: ciImg.extent) else { return }
-        latestImage = cg; latestAt = now
-        if runningLive && now.timeIntervalSince(lastAnalyzed) >= 0.66 {
-            lastAnalyzed = now
-            analyzeLive(cg, now: now)
+        q.async {
+            guard self.session != nil else { return }
+            self.latestImage = cg; self.latestAt = now
+            if self.runningLive { self.analyzeLive(cg, now: now) }
         }
     }
 
     private func analyzeLive(_ cg: CGImage, now: Date) {
-        let faceReq = VNDetectFaceRectanglesRequest()
-        let handReq = VNDetectHumanHandPoseRequest(); handReq.maximumHandCount = 2
-        let printReq = VNGenerateImageFeaturePrintRequest()
-        let handler = VNImageRequestHandler(cgImage: cg, options: [:])
-        do { try handler.perform([faceReq, handReq, printReq]) } catch { return }
-
+        // the face every time; hands only when there is one, and the picture's print only when a hand is up (or the empty view is old)
+        let faceReq = VNDetectFaceRectanglesRequest(), handler = VNImageRequestHandler(cgImage: cg, options: [:])
+        guard (try? handler.perform([faceReq])) != nil else { return }
         let faces = (faceReq.results ?? []).sorted { ($0.boundingBox.width * $0.boundingBox.height) > ($1.boundingBox.width * $1.boundingBox.height) }
         faceCount = faces.count
         if let main = faces.first {
+            if !met { met = true; note("eyes: someone is there (yaw \(String(format: "%.2f", main.yaw?.doubleValue ?? 0)))") }
             lastFaceAt = now
-            lastYaw = main.yaw?.doubleValue ?? 0
+            lastYaw = main.yaw?.doubleValue ?? 0; tell()
         } else if now.timeIntervalSince(lastFaceAt) > 60 {
             // Nobody at the Mac for 60s -> put camera to sleep until mouse/keyboard wakes it
             note("eyes: no face for 60s, sleeping camera")
             asleepNoFace = true
-            stopSessionLocked()
+            stopSessionLocked()   // tells the rest too
             return
         }
 
         // Proactive show-to-talk: Charlie looking at camera + hand raised in frame + visual foreground change held ~1.5s
-        guard proactive, activeAllowed, abs(lastYaw) < 0.38, !faces.isEmpty, now.timeIntervalSince(lastProactive) > 18 else {
-            changeStreak = 0
-            if let fp = printReq.results?.first as? VNFeaturePrintObservation, (handReq.results ?? []).isEmpty { baselinePrint = fp }
-            return
-        }
+        guard proactive, activeAllowed, !working, abs(lastYaw) < 0.38, !faces.isEmpty, now.timeIntervalSince(lastProactive) > 18 else { changeStreak = 0; return }
+        let handReq = VNDetectHumanHandPoseRequest(); handReq.maximumHandCount = 2
+        guard (try? handler.perform([handReq])) != nil else { return }
         let hands = handReq.results ?? []
         let handRaised = hands.contains { obs in
             guard let pts = try? obs.recognizedPoints(.all) else { return false }
@@ -329,12 +334,10 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
             let avgY = good.map(\.location.y).reduce(0, +) / Double(good.count)
             return avgY > 0.28   // hand raised up in the upper ~72% of camera view (holding something up)
         }
-        guard let fp = printReq.results?.first as? VNFeaturePrintObservation else { return }
-        if !handRaised {
-            baselinePrint = fp
-            changeStreak = 0
-            return
-        }
+        if !handRaised { changeStreak = 0; if baselinePrint != nil, now.timeIntervalSince(baselineAt) < 8 { return } }
+        let printReq = VNGenerateImageFeaturePrintRequest()
+        guard (try? handler.perform([printReq])) != nil, let fp = printReq.results?.first as? VNFeaturePrintObservation else { return }
+        if !handRaised { baselinePrint = fp; baselineAt = now; return }
         var dist: Float = 0
         if let base = baselinePrint { try? fp.computeDistance(&dist, to: base) }
         if dist > 11.5 {
@@ -342,7 +345,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
             if changeStreak >= 3 {   // held up ~2s steadily
                 changeStreak = 0
                 lastProactive = now
-                baselinePrint = fp
+                baselinePrint = fp; baselineAt = now
                 if let path = writeJPEG(cg) {
                     note("eyes: proactive show detected (dist \(String(format: "%.1f", dist)))")
                     DispatchQueue.main.async { self.onGlint(); self.onProactiveShow(path) }
@@ -354,8 +357,13 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     }
 
     private func writeJPEG(_ cg: CGImage) -> String? {
-        let dir = home + "/pastes"
-        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        let dir = home + "/pastes", fm = FileManager.default
+        try? fm.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        // pictures of Charlie are not kept: an hour is enough for the chat they belong to
+        for f in (try? fm.contentsOfDirectory(atPath: dir)) ?? [] where f.hasPrefix("cam-") {
+            let p = dir + "/" + f
+            if let d = (try? fm.attributesOfItem(atPath: p))?[.modificationDate] as? Date, d.timeIntervalSinceNow < -3600 { try? fm.removeItem(atPath: p) }
+        }
         let rep = NSBitmapImageRep(cgImage: cg)
         guard let data = rep.representation(using: .jpeg, properties: [.compressionFactor: 0.78]) else { return nil }
         let path = "\(dir)/cam-\(UUID().uuidString).jpg"
