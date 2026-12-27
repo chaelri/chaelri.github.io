@@ -50,8 +50,8 @@ function brWorld(d){
     /* the little map: the same roads, and a coral dot on everything that throws you somewhere */
     const p=M.pic=document.createElement('canvas');p.width=p.height=336;const q=p.getContext('2d'),s=4,b=v=>(v+BR_MASK)*s;q.lineCap=q.lineJoin='round';q.strokeStyle=q.fillStyle=d.pic||'rgba(222,206,176,.5)';roads(q,b,s*.85);d.draw&&d.draw(q,b,s);for(const e of M.pads||[]){q.fillStyle='#ff8f7a';q.beginPath();q.arc(b(e.x),b(e.z),1.6*s,0,7);q.fill()}}
 
-  const flatG=l=>mergeGeometries(l.map(q=>q.index?q.toNonIndexed():q),false),build=(fill,out,kind)=>{for(const k in fill){const m=new THREE.Mesh(flatG(fill[k]),brPatch(kind==='far'?Object.assign(mats[k].clone(),{userData:{}}):mats[k],kind));m.castShadow=kind!=='far';m.receiveShadow=true;g.add(m)}
-    if(out.length)g.add(new THREE.Mesh(flatG(out),brPatch(new THREE.MeshBasicMaterial({color:d.ink||BR_LINE,side:THREE.BackSide}),kind)))};
+  const build=(fill,out,kind)=>{for(const k in fill){const mat=brPatch(kind==='far'?Object.assign(mats[k].clone(),{userData:{}}):mats[k],kind);for(const geo of tileGeos(fill[k])){const m=new THREE.Mesh(geo,mat);m.castShadow=kind!=='far';m.receiveShadow=true;g.add(m)}}
+    if(out.length){const om=brPatch(new THREE.MeshBasicMaterial({color:d.ink||BR_LINE,side:THREE.BackSide}),kind);for(const geo of tileGeos(out))g.add(new THREE.Mesh(geo,om))}};
   build(near,outN,'wall');build(far,outF,'far');g.add(...BRM.parts);
 
   /* ---- the ground: one sheet, painted by the map's own few lines of shader ---- */

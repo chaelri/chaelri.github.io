@@ -214,7 +214,7 @@ function brTickBot(b,dt,raw){
   brRegen(b,dt);brShow(b,raw,moving)}
 function brShow(b,raw,moving){
   const hid=P.alive&&!BR.over&&brHid(BR.me,b);b.g.visible=!hid;b.shown=!hid&&brNear(b.x,b.z);if(hid)return; /* shown = in view and close enough to hear */
-  if(Math.hypot(b.x-P.x,b.z-P.z)<32){brDraw(b,raw,moving);bwPose(b,b.ch.g,b.g.position.x,b.g.position.y,b.g.position.z);if(b.fuse){b.g.updateMatrixWorld(true);b.fuse.sync()}if(b.sable&&brSbGone(b)||KI[b.cls]?.gone&&KI[b.cls].gone(b.act))b.g.visible=false}else b.g.visible=false}
+  if(Math.hypot(b.x-P.x,b.z-P.z)<32&&inView(b.x,b.z,4)){brDraw(b,raw,moving);bwPose(b,b.ch.g,b.g.position.x,b.g.position.y,b.g.position.z);if(b.fuse){b.g.updateMatrixWorld(true);b.fuse.sync()}if(b.sable&&brSbGone(b)||KI[b.cls]?.gone&&KI[b.cls].gone(b.act))b.g.visible=false}else b.g.visible=false}
 /* ---- damage between rivals (yours goes through hitEnemy) ---- */
 function brDash(b,ang,cd){
   if(b.net||b.rollCD>0||b.rollT>0||b.act||b.root>0||b.stun>0||brHeldBy(b))return false;

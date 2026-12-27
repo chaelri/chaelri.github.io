@@ -137,7 +137,7 @@ function ebPut(key,geo,mat,o,e,fl){let b=EB[key];if(!b||b.n>=b.cap){if(b){scene.
   {const q=o.__col||e;b.iB.setXYZ(i,q.cB.r,q.cB.g,q.cB.b);b.iE.setXYZ(i,q.cE.r,q.cE.g,q.cE.b)}b.iF.setX(i,fl);return true}
 const EB_INK=silM(0x2a1a16); /* royale: red outlines are for rivals only */
 function ebFlush(){const ink=G.mode==='royale'&&!G.title?EB_INK:OL_RED;for(const k in EB){EB[k].n=0;EB[k].ol.material=ink}
-  for(const e of enemies){const m=e.bm;if(!m||!e.g.parent||!e.g.visible||!e.body.visible)continue;e.g.updateMatrixWorld(true);
+  for(const e of enemies){const m=e.bm;if(!m||!e.g.parent||!e.g.visible||!e.body.visible)continue;if(!inView(e.x,e.z,(e.T?.r||1)*2+2.5))continue;e.g.updateMatrixWorld(true);
     if(!ebPut(e.type,tGeo[e.type],EB_M,m,e,e.flash.value))return ebFlush();
     for(const c of e.body.children)if(c.__eg&&c.visible&&!ebPut(c.__col?c.__eg.uuid:e.type+c.__eg.uuid,c.__eg,EB_D,c,e,c.__col?e.flash.value:0))return ebFlush()}
   for(const k in EB){const b=EB[k];if(!b.im.parent)scene.add(b.im);if(!b.ol.parent)scene.add(b.ol);b.ol.count=b.n;b.ol.instanceMatrix.needsUpdate=true;b.im.count=b.n;b.im.instanceMatrix.needsUpdate=b.iB.needsUpdate=b.iE.needsUpdate=b.iF.needsUpdate=true}}

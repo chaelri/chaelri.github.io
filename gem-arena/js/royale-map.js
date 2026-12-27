@@ -171,9 +171,9 @@ function brBuildCourt(){
   hall(-15,-R-8,18,8,8,0);hall(14,-R-9,16,8,7,0);hall(-R-8,-14,18,8,8,Math.PI/2);hall(-R-9,14,14,8,7,Math.PI/2);
   tower(-R-5,-R-5,3,14);tower(0,-R-7,2.5,12);tower(-R-7,1,2.5,12);tower(29,-R-6,2.5,11);tower(-R-6,29,2.5,12);
 
-  const g=new THREE.Group(),flat=l=>mergeGeometries(l.map(q=>q.index?q.toNonIndexed():q),false);
-  const build=(fill,out,kind)=>{for(const k in fill){const m=new THREE.Mesh(flat(fill[k]),brPatch(kind==='far'?Object.assign(mats[k].clone(),{userData:{}}):mats[k],kind));m.castShadow=true;m.receiveShadow=true;g.add(m)}
-    g.add(new THREE.Mesh(flat(out),brPatch(new THREE.MeshBasicMaterial({color:BR_LINE,side:THREE.BackSide}),kind)))};
+  const g=new THREE.Group();
+  const build=(fill,out,kind)=>{for(const k in fill){const mat=brPatch(kind==='far'?Object.assign(mats[k].clone(),{userData:{}}):mats[k],kind);for(const geo of tileGeos(fill[k])){const m=new THREE.Mesh(geo,mat);m.castShadow=true;m.receiveShadow=true;g.add(m)}}
+    const om=brPatch(new THREE.MeshBasicMaterial({color:BR_LINE,side:THREE.BackSide}),kind);for(const geo of tileGeos(out))g.add(new THREE.Mesh(geo,om))};
   build(near,outN,'wall');build(far,outF,'far');g.add(...BRM.parts);
 
   /* bushes and trees: the meadow's own foliage */

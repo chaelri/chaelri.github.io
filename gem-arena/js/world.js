@@ -7,6 +7,10 @@ renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;r
 document.getElementById('stage').prepend(renderer.domElement);
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x0b1220);scene.fog=new THREE.Fog(0x0b1220,55,110);
 const camera=new THREE.PerspectiveCamera(30,VW()/VH(),1,300);
+const CAM_FRUSTUM=new THREE.Frustum(),CAM_PROJ=new THREE.Matrix4(),CAM_SPH=new THREE.Sphere();let _camCullReady=false;
+function camCullUpdate(){camera.updateMatrixWorld();CAM_PROJ.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);CAM_FRUSTUM.setFromProjectionMatrix(CAM_PROJ);_camCullReady=true}
+function inView(x,z,r=3,y=1){if(!_camCullReady)return true;CAM_SPH.center.set(x,y,z);CAM_SPH.radius=r;return CAM_FRUSTUM.intersectsSphere(CAM_SPH)}
+function tileGeos(list,cell=28){const tiles=new Map(),V=new THREE.Vector3();for(const q of list){const g=q.index?q.toNonIndexed():q;g.computeBoundingBox();g.boundingBox.getCenter(V);const k=Math.floor(V.x/cell)+','+Math.floor(V.z/cell);(tiles.get(k)||tiles.set(k,[]).get(k)).push(g)}return[...tiles.values()].map(l=>mergeGeometries(l,false))}
 // soft glow on gem highlights, slashes and blasts
 const composer=new EffectComposer(renderer,new THREE.WebGLRenderTarget(VW(),VH(),{type:THREE.HalfFloatType,stencilBuffer:true,resolveDepthBuffer:false,resolveStencilBuffer:false,samples:APP?2:4})); /* MSAA on desktop (bloom target skipped it = jaggies) */ // stencil: boss outline
 /* Compiled shaders stay for good. three.js drops a program when the last material using it is disposed, so every slash, ring and spark that faded out

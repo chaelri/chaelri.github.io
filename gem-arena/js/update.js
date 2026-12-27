@@ -285,8 +285,9 @@ function step(dt,t,raw=dt){teamTick(dt,raw);if(typeof veyaTick==='function')veya
         if(T.mage)e.body.position.y=.35+Math.sin(e.ph*2.5)*.12}
       if(e.state==='chase'&&!stuck)e.body.rotation.x=angLerp(e.body.rotation.x,mv>0?.12:0,1-Math.exp(-6*dt));
     }
-    e.g.position.x=e.x;e.g.position.z=e.z;e.body.rotation.y=e.face;if(e.fast&&e.state!=='spawn'&&Math.random()<.5)trail(e.x,.6,e.z,e.el,.3,.7);
-    e.flash.value=Math.max(0,e.flash.value-(e.bf||0)-dt*5);e.bf=e.burn>0?Math.random()*.08:0;e.flash.value+=e.bf; // burn flicker replaces last frame's instead of stacking (it used to build up to solid white)
+    e.g.position.x=e.x;e.g.position.z=e.z;e.flash.value=Math.max(0,e.flash.value-(e.bf||0)-dt*5);e.bf=e.burn>0?Math.random()*.08:0;e.flash.value+=e.bf; // burn flicker replaces last frame's instead of stacking (it used to build up to solid white)
+    if(!inView(e.x,e.z,(e.T?.r||1)*2+2.5)){e.bar.visible=false;continue}
+    e.body.rotation.y=e.face;if(e.fast&&e.state!=='spawn'&&Math.random()<.5)trail(e.x,.6,e.z,e.el,.3,.7);
     if(e.slamRing)e.slamRing.position.set(e.x,.03,e.z);
     if(e.aura&&e.state!=='spawn'){e.smT=(e.smT||0)-dt;if(e.smT<=0){e.smT=.17/e.aura;smoke(e)}}
     sigTick(e);
