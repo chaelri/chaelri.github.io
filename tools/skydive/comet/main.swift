@@ -28,7 +28,7 @@ func logChat(_ q: String, _ a: String, _ who: String) {
 // passed: heard without the name, and the quick half thought it was for him. answer: the same, right after he asked Charlie something.
 enum Why { case asked, named, followUp, passed, answer }
 // Things Comet does itself, without asking an agent.
-enum Local: Equatable { case restart, new, stay, leave, cancel, stop, stopSides, side(String), type, aloud(Bool), pause, work(Bool), defaultBrain(Bool), use(claude: Bool, rest: String), opus(String), enroll(String), eyes(Eyes.Mode), dock(Bool), moods, ask(String) }
+enum Local: Equatable { case restart, new, stay, leave, cancel, stop, stopSides, side(String), type, aloud(Bool), pause, work(Bool), defaultBrain(Bool), use(claude: Bool, rest: String), opus(String), enroll(String), eyes(Eyes.Mode), dock(Bool), moods, active(Bool), ask(String) }
 func route(_ raw: String) -> Local {
     let t = raw.trimmingCharacters(in: CharacterSet(charactersIn: " ,.!?")).replacingOccurrences(of: "^(thanks|thank you|salamat|okay|ok|sige|please|hey), ", with: "$1 ", options: [.regularExpression, .caseInsensitive]), n = t.split(separator: " ").count
     func m(_ p: String) -> Range<String.Index>? { t.range(of: p, options: [.regularExpression, .caseInsensitive]) }
@@ -56,6 +56,8 @@ func route(_ raw: String) -> Local {
     if let r = m(#"^(please |paki ?)?(use|switch to|gamitin mo( si| ang)?|gamit ka ng) (claude|claud|cloud|clod|gemini|jiminy)\b( now| na| muna| please)*[ ,.:]*"#) {
         return .use(claude: t[r].range(of: "gemini|jiminy", options: [.regularExpression, .caseInsensitive]) == nil, rest: String(t[r.upperBound...]))
     }
+    if m(#"^(please |okay |ok |sige )*((turn on |switch to |go |use )?(active|open mic) mode( on| ka)?|active ka( lang)?|i-?on mo( ang| yung)? active mode)( muna| na| please| comet| ka)*$"#) != nil { return .active(true) }
+    if m(#"^(please |okay |ok |sige )*((turn off |exit |stop |off )(active|open mic) mode|(active|open mic) mode off|(normal|name) mode|i-?off mo( ang| yung)? active mode)( muna| na| please| comet)*$"#) != nil { return .active(false) }
     if m("^(please |can you |just )*(stay( here)?( with me)?|dito ka lang|stay ka( lang)?( dito)?|samahan mo( muna)? ako|keep listening|(wag|huwag) kang aalis)( muna| lang| na| po| please| for now| here| with me)*$") != nil { return .stay }
     if m("^(okay |ok |sige |thanks |thank you |salamat )*(that'?s (all|it)|you can (go|rest|leave)|go (away|rest|to sleep)|bye|goodbye|good night|pahinga ka( na)?|tapos na tayo|(don'?t|no need to) stay)( na| now| muna| for now| then| thanks| thank you| salamat| comet)*$") != nil { return .leave }
     if m("^(let'?s )?(start |open )?(a )?(new|fresh) (chat|conversation|topic)( na| tayo| please)*$|^(bagong|new) (usapan|chat)( na| tayo)*$|^forget (that|this) (chat|conversation)$") != nil { return .new }
@@ -112,6 +114,11 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     var followTill = Date.distantPast
     // He paused in the middle of a sentence: kept until he goes on. / The last thing he asked out loud: what he says right after may belong to it.
     var held: (text: String, named: Bool, rms: Float, pcm: [Float], till: Date)?, lastVoice: (q: String, why: Why, at: Date)?
+    // Active mode: he does not need to say the name. Said to Karla by name, her voice and videos are still left out.
+    var active: Bool {
+        get { prefs.object(forKey: "active") as? Bool ?? true }
+        set { prefs.set(newValue, forKey: "active") }
+    }
     var staying: Bool {
         get { prefs.object(forKey: "staying") as? Bool ?? true }
         set { prefs.set(newValue, forKey: "staying") }
@@ -315,6 +322,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     // Three in a row that were not for him: people are talking to each other. He stops passing it on to Haiku for half a minute, then a minute
     // at a time (never longer: it feels like he is deaf), with a paw over his mouth, until his name is said or an answer was wanted after all.
     func notForMe() {
+        if active { return }
         misses += 1
         if misses >= 3 { let s = misses == 3 ? 30.0 : 60; setRoomCooldown(s); note("room is talking — only my name for \(Int(s))s") }
     }
@@ -418,7 +426,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             // Gate 1: Near-field loudness & min words (filters ambient room noise & 1-word Whisper hallucinations)
             let wordCount = clean.split(whereSeparator: \.isWhitespace).count
             let isControl = (localRoute != .ask(clean))
-            if replying ? voiced(pcm, or: rms) < 0.007 : rms < 0.014 {
+            if replying || active ? voiced(pcm, or: rms) < 0.007 : rms < 0.014 {
                 note("quiet unnamed drop (level \(String(format: "%.4f", rms)))")
                 eyes.cancelGlance(); hold(); return settle()
             }
@@ -430,19 +438,19 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             // Gate 2: Local Charlie vs Karla voiceprint + 25s two-person conversation cooldown
             if !pcm.isEmpty {
                 let vid = voiceID.identify(pcm)
-                if vid.speaker == .karla || vid.speaker == .other {
+                if vid.speaker == .karla || vid.speaker == .other && !active {
                     note("room voice (\(vid.speaker.rawValue) c=\(String(format: "%.2f", vid.charlie)) k=\(String(format: "%.2f", vid.karla)) f0=\(Int(vid.f0))Hz) — stepping back 25s")
                     setRoomCooldown(25)
                     eyes.cancelGlance(); hold(); return settle()
                 }
             }
-            if Date() < roomChatUntil, !answering, !replying {
+            if !active, Date() < roomChatUntil, !answering, !replying {
                 note("room cooldown active — ignoring unnamed speech")
                 eyes.cancelGlance(); hold(); return settle()
             }
 
             // Gate 3: the camera. Turned away, or nobody in front of a Mac nobody is touching: not for him.
-            if !answering, !replying, !testWav, eyes.turnedAway || eyes.nobody && idleFor() > 60 {
+            if !active, !answering, !replying, !testWav, eyes.turnedAway || eyes.nobody && idleFor() > 60 {
                 note("eyes: \(eyes.nobody ? "nobody there" : "looking away") — ignoring unnamed speech")
                 eyes.cancelGlance(); hold(); return settle()
             }
@@ -621,6 +629,10 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         case .stop: stop()
         case .stopSides: let n = sides.filter { $0.answer == nil && $0.checks == nil }.count; sides.forEach { $0.brain.stop() }; sides = []; showSides(); finish(n == 0 ? "Nothing is running on the side." : "**Stopped** \(n) side job\(n == 1 ? "" : "s").")
         case .side(let more): aside(more)
+        case .active(let on):
+            active = on
+            if on { staying = true; keep = false; clearRoomCooldown() }
+            finish(on ? "**Active mode on.** Just talk, no need to say my name." : "**Active mode off.** Say my name when you need me.")
         case .stay:
             guard !paused else { return finish("I'm paused. Right-click me and turn listening back on first.") }
             staying = true; keep = false; finish("I'm staying right here and listening.")
@@ -708,7 +720,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             let chat = recent.suffix(4).map { "Charlie: \($0.q.prefix(200))\n\($0.who): \($0.a.prefix(350))" }.joined(separator: "\n")
             // what he asked last, while its answer may still come; talk to Karla in between does not use it up
             gateAsked = at < expectUntil
-            let gatePrompt = Gate.prompt(q, chat: chat, asked: gateAsked ? recent.last.map { String($0.a.suffix(300)) } : nil)
+            let gatePrompt = Gate.prompt(q, chat: chat, asked: gateAsked ? recent.last.map { String($0.a.suffix(300)) } : nil, active: active)
             small.ask(gatePrompt) { [weak self] a, err in self?.answered(self!.small, me, q, why, at, false, a, err) }
             return
         }
@@ -1277,6 +1289,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         add("Gemini", !defaultClaude) { self.defaultClaude = false }; add("Claude", defaultClaude) { self.defaultClaude = true }
         m.addItem(.separator())
         add("Show my work", guide.enabled) { self.guide.enabled.toggle() }
+        add("Active mode (no name needed)", active) { self.take(self.active ? "normal mode" : "active mode") }
         add("Stay listening", staying) { self.take(self.staying ? "that's all" : "stay with me") }
         add("Show your emotions") { self.showMoods() }
         let vp = NSMenu(), vpi = NSMenuItem(title: "Voiceprints", action: nil, keyEquivalent: "")

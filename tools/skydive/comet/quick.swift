@@ -188,14 +188,15 @@ enum Gate {
         let t = a.trimmingCharacters(in: CharacterSet(charactersIn: " .\n*"))
         return ["-", "–", "—", ""].contains(t) || t.range(of: #"^[-–—]\s*\n|\b(not (for|to|directed at|addressed to|meant for) (me|comet)|(addressed|directed|said|talking|speaking) to (someone|somebody|a person|karla|his wife|another)|overheard)\b"#, options: [.regularExpression, .caseInsensitive]) != nil
     }
-    static func prompt(_ q: String, chat: String, asked: String?) -> String {
+    static func prompt(_ q: String, chat: String, asked: String?, active: Bool = false) -> String {
         "(Overheard by an open mic, without your name. Work out who Charlie is talking to.\n"
             + "Often it is not you: his wife Karla is in the room (he calls her Lovey or Love) and they talk in Taglish; or he talks to himself, or it is a video.\n"
             + "You are a program on his Mac. You have no body and no life with him. So it is for a person, not you, when it is about: eating, sleeping, feelings, going somewhere together or leaving (\"tayo\", \"tara\", \"aalis\"), what someone thinks, wants or did, fetching or handing over things, doors, chores and the house, or sending something to him that only a person would have (\"send mo sa akin\"). Questions to a \"you\" with a day, a stomach or an opinion are for a person.\n"
             + "It is for you when it is a thing a Mac assistant does or knows: apps, sites, files, the screen, music, volume, timers, reminders, weather, prices, facts, sums, writing, code, or going on about the chat below.\n"
             + (chat.isEmpty ? "" : "Your chat with him so far:\n\(chat)\n")
             + (asked.map { "You just asked him: \"\($0)\" If this can be his answer to that, even one word, reply with ONLY: BIG .\n" } ?? "")
-            + "Not for you, or you cannot tell: reply with ONLY a single dash: - . Never say why: your words appear on his screen. He can always say your name.\n"
+            + (active ? "Active mode is on: he is talking to you unless it is plainly said to a person or is a video. This beats the rules above: when you cannot tell, it IS for you.\n" : "")
+            + "Not for you" + (active ? "" : ", or you cannot tell") + ": reply with ONLY a single dash: - . Never say why: your words appear on his screen. He can always say your name.\n"
             + "For you and it needs tools, files, Mac or phone actions, screen, camera, or current or personal info, or it is about you yourself (how you hear, look, work or behave, a complaint, why you did something): reply with ONLY: BIG .\n"
             + (asked == nil ? "For you and you simply know it: answer briefly.)" : ")") + "\n\nHeard: \(q)"
     }
