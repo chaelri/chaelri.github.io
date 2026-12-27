@@ -44,9 +44,9 @@ func tag(_ text: String) {
 struct TagView: View {
     let text: String
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        let shape = Capsule(style: .continuous)
         Text(text).font(.custom("Menlo", size: 12)).foregroundStyle(.white.opacity(0.92)).lineLimit(1)
-            .padding(.horizontal, 12).padding(.vertical, 8)
+            .padding(.horizontal, 16).padding(.vertical, 9)
             .glassEffect(.regular.tint(.black.opacity(0.72)), in: shape)
             .overlay(shape.fill(.black.opacity(0.4)).allowsHitTesting(false))
             .overlay(Text(text).font(.custom("Menlo", size: 12)).foregroundStyle(.white).lineLimit(1))
