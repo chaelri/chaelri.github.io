@@ -369,10 +369,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         }
         show("think")
         if staying, !isSpeaking { hold() }
-        if why == .asked {
-            let short = q.trimmingCharacters(in: .whitespacesAndNewlines)
-            thought(b.name, "Got it: \(short.prefix(60))")
-        } else { caption(b.name, ""); bare = true; folded = true }
+        if why == .asked { thought(b.name, "Thinking…") } else { caption(b.name, ""); bare = true; folded = true }
     }
     // What a working brain does, for the screen, the phone and the quick jobs. A brain on the side only says where it is.
     private func follow(_ b: Brain) {

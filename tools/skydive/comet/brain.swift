@@ -162,16 +162,12 @@ final class Brain {
             guard let self, self.busy, self.turn == myTurn, self.thoughtSeq == mySeq else { return }
             if let line = Self.shortLine(self.said) {
                 self.emitThought(line)
-            } else if !self.lastTool.isEmpty {
-                self.emitThought("Checking the result…")
-            } else {
-                self.emitThought("Working on your request…")
             }
         }
     }
     private static func clip(_ s: String, _ n: Int = 44) -> String {
         let c = s.replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression).trimmingCharacters(in: .whitespacesAndNewlines)
-        return c.count <= n ? c : String(c.prefix(n - 1)).trimmingCharacters(in: .whitespaces) + "…"
+        return c.count <= n ? c : String(c.prefix(n)).trimmingCharacters(in: .whitespaces)
     }
     private static func shortLine(_ raw: String) -> String? {
         let cleaned = raw.replacingOccurrences(of: #"[*`#]+"#, with: "", options: .regularExpression)
