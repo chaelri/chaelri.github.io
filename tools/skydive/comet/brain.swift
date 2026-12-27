@@ -191,110 +191,111 @@ final class Brain {
         switch name {
         case "read_file", "view_file", "read":
             let p = str(["Path", "AbsolutePath", "file_path", "TargetFile"])
-            if p.contains("/Comet/pastes/") { return "Looking at your image…" }
-            if p.contains("comet-look") { return "Looking at your screen…" }
+            if p.contains("/Comet/pastes/") { return "Looking at your image" }
+            if p.contains("comet-look") { return "Looking at your screen" }
             let b = base(p)
-            return b.isEmpty ? "Reading a file…" : "Reading \(clip(b, 32))…"
+            return b.isEmpty ? "Reading a file" : "Reading \(clip(b, 32))"
         case "edit_file", "replace_file_content", "multi_replace_file_content", "edit", "write_file", "write_to_file", "write":
             let b = base(str(["Path", "AbsolutePath", "TargetFile", "file_path"]))
-            return b.isEmpty ? "Updating a file…" : "Updating \(clip(b, 32))…"
+            return b.isEmpty ? "Updating a file" : "Updating \(clip(b, 32))"
         case "grep_search", "grep":
             let q = str(["Query", "Pattern", "pattern"])
-            return q.isEmpty ? "Searching files…" : "Looking for \"\(clip(q, 26))\"…"
+            return q.isEmpty ? "Searching files" : "Looking for \"\(clip(q, 26))\""
         case "find_by_name", "list_dir", "glob":
             let b = base(str(["DirectoryPath", "SearchDirectory", "path", "Pattern", "pattern"]))
-            return b.isEmpty ? "Looking through files…" : "Checking \(clip(b, 30))…"
+            return b.isEmpty ? "Looking through files" : "Checking \(clip(b, 30))"
         case "search_web", "websearch":
             let q = str(["Query", "query"])
-            return q.isEmpty ? "Searching the web…" : "Searching \"\(clip(q, 28))\"…"
+            return q.isEmpty ? "Searching the web" : "Searching \"\(clip(q, 28))\""
         case "read_url_content", "webfetch", "open_browser_url", "read_browser_page":
             let u = str(["Url", "url"])
-            return host(u).map { "Checking \($0)…" } ?? "Reading a page…"
+            return host(u).map { "Checking \($0)" } ?? "Reading a page"
         case "run_command", "bash":
-            let cmd = str(["CommandLine", "command"]).lowercased()
-            if cmd.contains("answer.json") { return "Waiting for your choice…" }
+            let rawCmd = str(["CommandLine", "command"]), cmd = rawCmd.lowercased()
+            if cmd.contains("answer.json") { return "Waiting for your choice" }
             let sum = str(["toolSummary", "description"])
             if !sum.isEmpty, sum.range(of: "skydive", options: .caseInsensitive) == nil {
-                let c = clip(sum, 46)
-                return c.hasSuffix("…") ? c : c + "…"
+                return clip(sum, 48)
             }
             if cmd.contains("skydive") {
-                return Self.skydiveThought(for: cmd)
+                return Self.skydiveThought(for: rawCmd)
             }
-            if cmd.contains("screencapture") { return "Looking at your screen…" }
-            if cmd.contains("build.sh") || cmd.contains("swiftc") || cmd.contains("npm run build") || cmd.contains("xcodebuild") { return "Building…" }
-            if cmd.contains("comet restart") || cmd.contains("launchctl kickstart") { return "Restarting…" }
-            if cmd.contains("git push") { return "Pushing changes…" }
-            if cmd.contains("git commit") { return "Committing changes…" }
-            if cmd.contains("git ") { return "Checking git…" }
-            if cmd.contains("gmail-") { return "Checking Gmail…" }
-            if cmd.contains("drive-helper") { return "Checking Google Drive…" }
-            if cmd.contains("osascript") { return "Talking to the app…" }
-            if cmd.contains("pbcopy") { return "Copying to clipboard…" }
-            if cmd.contains("curl ") || cmd.contains("wget ") { return "Fetching from the web…" }
-            if cmd.contains("pytest") || cmd.contains("jest") || cmd.contains("vitest") || cmd.contains("npm test") { return "Running tests…" }
-            if cmd.contains("mdfind ") || cmd.contains("find ") || cmd.contains("rg ") || cmd.contains("grep ") { return "Searching files…" }
-            if cmd.hasPrefix("open ") || cmd.contains(" open ") { return "Opening…" }
-            if cmd.contains("python") || cmd.contains("node ") || cmd.contains("swift ") { return "Running a script…" }
-            return "Running a quick check…"
+            if cmd.contains("screencapture") { return "Looking at your screen" }
+            if cmd.contains("build.sh") || cmd.contains("swiftc") || cmd.contains("npm run build") || cmd.contains("xcodebuild") { return "Building Comet" }
+            if cmd.contains("comet restart") || cmd.contains("launchctl kickstart") { return "Restarting Comet" }
+            if cmd.contains("git push") { return "Pushing changes" }
+            if cmd.contains("git commit") { return "Committing changes" }
+            if cmd.contains("git ") { return "Checking git" }
+            if cmd.contains("gmail-") { return "Checking Gmail" }
+            if cmd.contains("drive-helper") { return "Checking Google Drive" }
+            if cmd.contains("osascript") { return "Talking to the app" }
+            if cmd.contains("pbcopy") { return "Copying to clipboard" }
+            if cmd.contains("curl ") || cmd.contains("wget ") { return "Fetching from the web" }
+            if cmd.contains("pytest") || cmd.contains("jest") || cmd.contains("vitest") || cmd.contains("npm test") { return "Running tests" }
+            if cmd.contains("mdfind ") || cmd.contains("find ") || cmd.contains("rg ") || cmd.contains("grep ") { return "Searching files" }
+            if cmd.hasPrefix("open ") || cmd.contains(" open ") { return "Opening" }
+            if cmd.contains("python") || cmd.contains("node ") || cmd.contains("swift ") { return "Running a script" }
+            return "Checking"
         case "browser_click_element", "browser_input", "browser_scroll", "click_browser_pixel":
-            return "Working in the browser…"
+            return "Working in the browser"
         case "generate_image":
-            return "Making an image…"
+            return "Making an image"
         default:
-            return "Working on it…"
+            return "Checking"
         }
     }
 
     private static let skydiveStatuses: [(Set<String>, String)] = [
-        (["open"], "Opening the browser…"),
-        (["phone"], "Checking your iPhone…"),
-        (["read", "ocr", "shot"], "Looking at the screen…"),
-        (["find", "assert", "url"], "Checking the screen…"),
-        (["wait", "waittext", "gone", "sleep"], "Waiting for the screen…"),
-        (["click", "clicktext", "dblclick", "rightclick", "clickxy"], "Clicking on screen…"),
-        (["hover"], "Hovering on screen…"),
-        (["drag"], "Dragging on screen…"),
-        (["fill", "type"], "Typing…"),
-        (["key"], "Pressing a key…"),
-        (["menu"], "Opening a menu…"),
-        (["scroll"], "Scrolling…"),
-        (["tabs", "tab"], "Switching tabs…"),
-        (["windows", "front", "use"], "Switching apps…"),
-        (["pickfile"], "Picking a file…"),
-        (["do", "run", "recipes", "save", "forget"], "Running a screen action…"),
+        (["open"], "Opening"),
+        (["phone"], "Opening on iPhone"),
+        (["read", "ocr", "shot"], "Looking at the screen"),
+        (["find", "assert", "url"], "Checking the screen"),
+        (["wait", "waittext", "gone", "sleep"], "Waiting for the screen"),
+        (["click", "clicktext", "dblclick", "rightclick", "clickxy"], "Clicking"),
+        (["hover"], "Pointing at"),
+        (["drag"], "Dragging"),
+        (["fill", "type"], "Typing"),
+        (["key"], "Pressing key"),
+        (["menu"], "Opening menu"),
+        (["scroll"], "Scrolling"),
+        (["tabs", "tab"], "Switching to"),
+        (["windows", "front", "use"], "Switching to"),
+        (["pickfile"], "Picking file"),
+        (["do", "run", "recipes", "save", "forget"], "Running step"),
     ]
 
     private static func skydiveThought(for cmd: String) -> String {
         let tokens = cmd.split { $0.isWhitespace || $0 == ";" || $0 == "&" || $0 == "|" }.map(String.init)
         var subcmd: String?
+        var target: String?
         for i in tokens.indices {
             let clean = tokens[i].trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
             if clean == "skydive" || clean.hasSuffix("/skydive") {
                 for j in (i + 1)..<tokens.count {
                     let next = tokens[j].trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
-                    if !next.hasPrefix("-") {
-                        subcmd = next
-                        break
-                    }
+                    if next.hasPrefix("-") { continue }
+                    if subcmd == nil { subcmd = next }
+                    else { target = next; break }
                 }
             }
         }
-        if let sub = subcmd {
+        if let sub = subcmd?.lowercased() {
             for (cmds, label) in skydiveStatuses where cmds.contains(sub) && sub != "run" {
+                if let t = target, !t.isEmpty, !t.hasPrefix("<"), !t.hasPrefix("/tmp") {
+                    return "\(label) \(clip(t, 28))"
+                }
                 return label
             }
             if sub == "run" || sub.hasPrefix("<<") {
                 for line in cmd.components(separatedBy: "\n").reversed() {
-                    let word = line.trimmingCharacters(in: .whitespaces).split(whereSeparator: { $0.isWhitespace }).first.map(String.init) ?? ""
+                    let word = line.trimmingCharacters(in: .whitespaces).split(whereSeparator: { $0.isWhitespace }).first.map(String.init)?.lowercased() ?? ""
                     for (cmds, label) in skydiveStatuses where cmds.contains(word) {
                         return label
                     }
                 }
-                return "Working on screen"
             }
         }
-        return "Working on screen"
+        return "Updating screen"
     }
     // A value out of JSON that is still arriving.
     static func partial(_ j: [UInt8], _ key: String) -> String? {
