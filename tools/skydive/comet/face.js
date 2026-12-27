@@ -15,6 +15,7 @@ const Face = (() => {
     calm: {},
     // what he is doing
     listen: { eye: 1.18, wide: 1.06, mouth: .45, mw: 4, lean: .09, ear: 1, rk: 1, rx: 46, ry: -58, browY: -2, brow: .35 },
+    notice: { eye: 1.36, wide: 1.12, brow: 1, browY: -6, mouth: .95, mw: 5.4, open: .3, tongue: .4, sy: 1.06, sx: .97, blush: .35, follow: 1 },   // "that's me!"
     think: { think: 1, mouth: 0, mw: 4.6, follow: 0, rk: 1, rx: 14, ry: -20 },
     work: { lid: .24, slant: .35, brow: .9, browA: -.22, browY: 3, mouth: .12, mw: 4, follow: .35, ly: 3, lean: 0, type: 1, ...both(17, -10) },
     push: { lid: .32, slant: .5, brow: 1, browA: -.35, browY: 3, mouth: -.2, mw: 5, squig: .5, follow: .2, ly: 3, type: 1, ...both(17, -10), drip: .9 },
@@ -59,10 +60,14 @@ const Face = (() => {
   const set = (name, secs = 4) => { if (!M[name]) return; feel = name == 'calm' ? null : { name, at: now, till: now + secs, new: true }; act = null };
   const kick = (up = 0, squash = 0) => { V.up += up; V.sy += squash; V.sx -= squash * .8 };
   const pull = vx => { swayV = clamp(vx, -40, 40) };
+  let from = 'rest', since = -9, noticeAt = -9;
+  const ease = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u) };
+  // he heard his name: a small hop, wide eyes and a glint, then he leans in to listen
+  const notice = () => { noticeAt = now; s.glint = 1; blinkAt = now + 1.1; kick(150, 1.6) };
   const state = st => {
     if (st == s.st) return;
-    const was = s.st; s.st = st; act = null; nextAct = now + rnd(8, 16);
-    if (st == 'listen') { feel = null; bits = []; kick(60, 1.2) }   // called: all ears
+    const was = s.st; from = was; since = now; s.st = st; act = null; nextAct = now + rnd(8, 16);
+    if (st == 'listen') { feel = null; for (const b of bits) b.life = Math.min(b.life, b.age + .3) }   // called: all ears
     if (st == 'stop') { feel = null; kick(0, -3) }
     if (st == 'think' || st == 'work') { if (was != 'think' && was != 'work') s.busyAt = now } else s.busyAt = 0;
   };
@@ -73,7 +78,15 @@ const Face = (() => {
     const on = (name, k = 1) => { const m = M[name]; for (const key in m) { if (DOES[key]) { if (k > .5) does[key] = m[key] } else T[key] = lerp(T[key], m[key], k) } if (k > .5 && m.sym) eyeAs = m.eyeAs };
     const working = s.st == 'work', long = s.busyAt && t - s.busyAt > 45 && (t % 24) < 7;
     if (s.off && !['listen', 'think', 'work', 'say'].includes(s.st)) on('asleep');
-    else if (s.st == 'listen' || s.st == 'think' || s.st == 'stop') on(s.st);
+    else if (s.st == 'listen') { on('listen'); const k = 1 - ease((t - noticeAt - .5) / .7); if (k > 0) on('notice', k) }
+    else if (s.st == 'think') {
+      // from listening he does not jump into thought: a little nod, "got it", while the paw slides from his ear to his chin
+      const u = t - since, heard = from == 'listen', k = ease(heard ? (u - .25) / .8 : u / .45), nod = heard && u < .6 ? Math.sin(u / .6 * Math.PI) : 0;
+      if (heard && k < 1) on('listen', 1 - k);
+      on('think', k);
+      if (nod) { T.ly += nod * 7; T.sy -= nod * .06; T.lo = Math.max(T.lo, nod * .55); T.mouth = lerp(T.mouth, 1, nod); T.mw += nod * 1.4 }
+    }
+    else if (s.st == 'stop') on('stop');
     else if (working) on(long ? 'push' : 'work');
     else {
       if (s.room) on('aside'); else if (t < s.hearTill) on('hear');
@@ -214,7 +227,7 @@ const Face = (() => {
     s.level = lerp(s.level, s.st == 'listen' ? s.mic : t < s.hearTill ? s.mic * .5 : s.st == 'say' ? Math.max(0, Math.sin(t * 9) * .4 + Math.sin(t * 23) * .3 + .2) : 0, 1 - Math.exp(-dt * 20));
     T.lx += s.tx * 7 * T.follow; T.ly += s.ty * 5 * T.follow;
     thinkSide = Math.tanh(Math.sin(t * .95) * 5);
-    if (T.think > .5) { T.lx = 4 + thinkSide * 4; T.ly = -7.5; T.lean = -.1 + Math.sin(t * 1.5) * .045 }
+    { const k = T.think; T.lx = lerp(T.lx, 4 + thinkSide * 4, k); T.ly = lerp(T.ly, -7.5, k); T.lean = lerp(T.lean, -.1 + Math.sin(t * 1.5) * .045, k) }
     // springs, in small steps so a slow frame cannot throw them
     let moving = 0; const n = Math.ceil(dt / .016), d = dt / n; swayV *= Math.exp(-dt * 6);
     for (let i = 0; i < n; i++) for (const k in P) {
@@ -236,7 +249,7 @@ const Face = (() => {
     const b = t > blinkAt ? 1 - Math.sin((t - blinkAt) / .16 * Math.PI) * .92 : 1, X = P.lx, Y = -50 + P.ly;
     if (P.blush > .03) for (const e of [-1, 1]) { const q = g.createRadialGradient(0, 0, 0, 0, 0, 8.5); q.addColorStop(0, `rgba(255,128,160,${.95 * clamp(P.blush, 0, 1)})`); q.addColorStop(.5, `rgba(255,128,160,${.7 * clamp(P.blush, 0, 1)})`); q.addColorStop(1, 'rgba(255,128,160,0)'); g.save(); g.translate(e * 27.5 + X * .7, Y + 13.5); g.scale(1, .68); g.fillStyle = q; g.fillRect(-9, -9, 18, 18); g.restore() }
     for (const e of [-1, 1]) eye(g, e, e * 15 + X, Y, b);
-    const talk = s.st == 'say' ? lv * .8 : 0; mouth(g, X * .75, Y + 17.5 + (P.think > .5 ? -.5 : 0), talk, t);
+    const talk = s.st == 'say' ? lv * .8 : 0; mouth(g, X * .75, Y + 17.5 + P.think * -.5, talk, t);
     // paws: a chin tapped while thinking, a hand behind the ear, typing, waving
     const tap = P.think * Math.max(0, Math.sin(t * 5.2)) * 2.5 * (Math.sin(t * 1.3) > -.2 ? 1 : 0), wave = P.wig * Math.sin(t * 11) * 8;
     paw(g, 1, P.rk, P.rx + wave + P.think * X * .6, P.ry - tap - type * Math.max(0, Math.sin(t * 13)) * 5 + Math.abs(wave) * .25);
@@ -247,5 +260,5 @@ const Face = (() => {
     drawBits(g, dt, does);
     g.restore();
   }
-  return { s, draw, state, set, kick, pull, KNOWS, AGY, get lively() { return lively }, hear: v => { s.hearTill = now + 1.6; if (v != null) s.mic = v } };
+  return { s, draw, state, notice, set, kick, pull, KNOWS, AGY, get lively() { return lively }, hear: v => { s.hearTill = now + 1.6; if (v != null) s.mic = v } };
 })();

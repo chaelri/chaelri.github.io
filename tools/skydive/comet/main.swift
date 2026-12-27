@@ -205,6 +205,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         NSEvent.addGlobalMonitorForEvents(matching: .keyDown, handler: esc)
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { e in esc(e); return e }
         ear.onWake = { [weak self] in DispatchQueue.main.async { self?.woke() } }
+        ear.onNotice = { [weak self] in DispatchQueue.main.async { guard let self, !self.busy, !self.typing, !self.paused else { return }; note("noticed his name"); self.woke(quiet: true) } }
         ear.onPartial = { [weak self] _, peak in DispatchQueue.main.async {
             // talk in the room: he only perks up. "listen" is for when he was called, or a click and Esc would act on what others say
             guard let self, self.staying, self.state == "stay", !self.typing, !self.busy, peak >= 0.014, Date() >= self.roomChatUntil else { return }
@@ -593,12 +594,13 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             do { self.ear.check(); try self.mic.start(); note("listening on \(self.mic.engine.inputNode.inputFormat(forBus: 0).sampleRate) Hz") } catch { note("mic: \(error.localizedDescription)"); self.toast("The microphone did not start.", "stop", secs: 8) }
         } }
     }
-    func woke() {
+    // quiet: he is still talking, so no sound over his words; the face says it
+    func woke(quiet: Bool = false) {
         clickedDone = false
         if isSpeaking { stopSpeaking() }
-        if let s = wakeSound { s.stop(); s.play() } else { NSSound(named: "Tink")?.play() }
+        if !quiet { if let s = wakeSound { s.stop(); s.play() } else { NSSound(named: "Tink")?.play() } }
         eyes.prewarmForGlance()
-        js("mic(0)"); show("listen"); caption("", "")
+        js("mic(0)"); show("listen"); js("notice()"); caption("", "")
     }
     func setPaused(_ p: Bool) {
         held = nil; paused = p; js("setOff(\(p))")
@@ -1382,7 +1384,7 @@ func running() -> pid_t? {
 func hear(_ files: [String]) -> Never {
     let ear = Ear(), t0 = Date(), left = DispatchGroup()
     func say(_ s: String) { print(String(format: "%5.1f ", Date().timeIntervalSince(t0)) + s) }
-    ear.log = { say($0) }; ear.onWake = { say("WAKE") }; ear.onPartial = { t, p in say("  … \(t) (\(String(format: "%.3f", p)))") }; ear.onNothing = { say("nothing") }; ear.onSent = { _ in say("SENT") }; ear.onFinal = { c, _, r, _ in say("FINAL \(c) rms=\(String(format: "%.3f", r))") }
+    ear.log = { say($0) }; ear.onWake = { say("WAKE") }; ear.onNotice = { say("NOTICE") }; ear.onPartial = { t, p in say("  … \(t) (\(String(format: "%.3f", p)))") }; ear.onNothing = { say("nothing") }; ear.onSent = { say($0 ? "SENT, thinking" : "SENT") }; ear.onFinal = { c, _, r, _ in say("FINAL \(c) rms=\(String(format: "%.3f", r))") }
     left.enter()
     Thread.detachNewThread {
         for f in files {

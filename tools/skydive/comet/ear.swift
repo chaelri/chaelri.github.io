@@ -78,6 +78,10 @@ enum Name {
         if after("\\b\(exact)\\b") != nil || !more && after(",\\s*\(like)\\W*$") != nil { return .mid(t) }
         return .none
     }
+    // While it is still the last word heard, Whisper writes "Comet" as "Comment". Enough to look up for, not enough to act on.
+    static func maybe(_ t: String) -> Bool {
+        t.range(of: "(?:^|[.!?…,]|\\b(?:and|so|then|but|okay|ok|hey|now|please|tapos|tas|kasi|pero|saka|oy|uy))\\W*\\b(?:comment|commit|comit|commet|comet)\\W*$", options: [.regularExpression, .caseInsensitive]) != nil
+    }
     // The one sentence that holds the name, without it: "okay stop na, Comet" is still just "okay stop na".
     static func sentence(_ t: String) -> String {
         let parts = t.replacingOccurrences(of: "([.!?…])\\s+", with: "$1\n", options: .regularExpression).components(separatedBy: "\n")
@@ -117,19 +121,19 @@ enum Talk {
 
 final class Ear {
     let q = DispatchQueue(label: "comet.ear")
-    var onWake: () -> Void = {}, onPartial: (String, Float) -> Void = { _, _ in }, onFinal: (Call, String, Float, [Float]) -> Void = { _, _, _, _ in }, onNothing: () -> Void = {}, onSent: (Bool) -> Void = { _ in }, onLevel: (Float) -> Void = { _ in }
+    var onWake: () -> Void = {}, onNotice: () -> Void = {}, onPartial: (String, Float) -> Void = { _, _ in }, onFinal: (Call, String, Float, [Float]) -> Void = { _, _, _, _ in }, onNothing: () -> Void = {}, onSent: (Bool) -> Void = { _ in }, onLevel: (Float) -> Void = { _ in }
     var log: (String) -> Void = { _ in }, trace: (String) -> Void = { _ in }, onAlive: (Float) -> Void = { _ in }
     private var alive: [Float]? = []
     func check() { q.async { self.alive = [] } }
     private var pre: [[Float]] = [], seg: [Float] = [], rest: [Float] = []
     private var inSeg = false, trimmed = false, loud = 0, quiet = 0, checked = 0, busy = false, id = 0
-    private var command = false, called = false, allowStop = false, cutIn = false, deadline = 0, clock = 0, floor: Float = 0.004, deaf = false
+    private var command = false, called = false, noticed = false, allowStop = false, cutIn = false, deadline = 0, clock = 0, floor: Float = 0.004, deaf = false
     private var words = 0, grewAt = 0, peak: Float = 0, gen = 0, said = ""   // said: the words so far, written down by the fast one
     private(set) var pending = 0   // pieces still being written down
     private let sec = 16000, step = 480
 
     // Listen for a request right now, no name needed.
-    func open(_ seconds: Double, explicit: Bool = false) { q.async { self.command = true; self.called = explicit; self.deadline = self.clock + Int(seconds * 16000) } }
+    func open(_ seconds: Double, explicit: Bool = false) { q.async { self.command = true; self.called = explicit || self.called && self.inSeg; self.deadline = self.clock + Int(seconds * 16000) } }
     func setAllowStop(_ v: Bool) { q.async { self.allowStop = v } }
     // active mode: while he works, a whole sentence without the name is passed on too, to be judged
     func setCutIn(_ v: Bool) { q.async { self.cutIn = v } }
@@ -138,9 +142,9 @@ final class Ear {
         if self.command, self.inSeg, self.seg.count > self.sec / 2 { return self.finish(self.seg, clicked: true) }
         self.command = false; self.reset(); if self.pending == 0 { self.onNothing() }
     } }
-    func cancel() { q.async { self.gen += 1; self.command = false; self.reset() } }
+    func cancel() { q.async { self.gen += 1; self.command = false; self.called = false; self.reset() } }
     func setDeaf(_ d: Bool) { q.async { self.deaf = d; self.reset() } }
-    private func reset() { inSeg = false; seg = []; pre = []; loud = 0; quiet = 0; checked = 0; trimmed = false; id += 1; busy = false; words = 0; grewAt = 0; peak = 0; said = "" }
+    private func reset() { inSeg = false; seg = []; pre = []; loud = 0; quiet = 0; checked = 0; trimmed = false; id += 1; busy = false; words = 0; grewAt = 0; peak = 0; said = ""; noticed = false }
 
     func feed(_ s: [Float]) {
         q.async {
@@ -184,6 +188,12 @@ final class Ear {
                     self.busy = false
                     guard let t, !t.isEmpty, self.command else { return }
                     self.said = t
+                    // his name, in the middle of whatever is being said: Comet looks up right away, long before the sentence is over
+                    if !self.called, self.peak >= 0.01 {
+                        let sure = Name.call(t, more: true) != .none
+                        if sure { self.called = true }
+                        if !self.noticed, sure || Name.maybe(t) { self.noticed = true; self.onNotice() }
+                    }
                     let n = t.split(separator: " ").count
                     // done when the words stop, even if the room does not
                     if n > self.words { self.words = n; self.grewAt = at }
@@ -239,11 +249,11 @@ final class Ear {
         if ended { inSeg = false; seg = []; pre = []; loud = 0 }
     }
     private func finish(_ s: [Float], clicked: Bool = false) {
-        let strip = called
+        let strip = called, only = said.isEmpty || Name.call(said) == .bare   // just the name: the request is still coming
         // a pause only ends a piece: keep listening while it is written down, so nothing he says meanwhile is lost
         reset(); command = !clicked; called = false; deadline = clock + 7 * sec
         pending += 1; let g = gen
-        onSent(strip || clicked)
+        onSent(strip && !only || clicked)
         let rms = (s.reduce(0) { $0 + $1 * $1 } / Float(max(1, s.count))).squareRoot()
         Whisper.text(s, port: Whisper.best) { t in self.q.async {
             self.pending -= 1

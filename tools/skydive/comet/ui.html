@@ -4,8 +4,8 @@
 #c{position:absolute;left:220px;top:0;width:160px;height:160px;transform:translate(0,10px);transition:transform .12s cubic-bezier(.2,1.25,.4,1);cursor:grab}#c.drag{cursor:grabbing}
 body.docked.rest #c{transform:translate(0,-98px);transition:transform .26s cubic-bezier(.4,0,.2,1)}body.fresh #c{transform:translate(0,10px)}
 body.flip #c{top:340px;transform:translate(0,-6px)}
-.b{position:absolute;left:300px;top:142px;width:max-content;max-width:392px;padding:16px 24px;opacity:0;transform:scale(.05);transform-origin:var(--tx,50%) -11px;transition:opacity .06s .27s,transform .32s cubic-bezier(.55,-.25,.9,.5),color .15s;pointer-events:none}
-body.flip .b{top:auto;bottom:158px;transform-origin:var(--tx,50%) calc(100% + 11px)}
+.b{position:absolute;left:300px;top:152px;width:max-content;max-width:392px;padding:16px 24px;opacity:0;transform:scale(.05);transform-origin:var(--tx,50%) -11px;transition:opacity .06s .27s,transform .32s cubic-bezier(.55,-.25,.9,.5),color .15s;pointer-events:none}
+body.flip .b{top:auto;bottom:168px;transform-origin:var(--tx,50%) calc(100% + 11px)}
 .b.on{transition:color .15s;opacity:1;transform:none;pointer-events:auto;animation:grow .48s cubic-bezier(.2,1.45,.4,1)}
 .b.morph{overflow:hidden;border-radius:32px}
 .morph .txt{animation:in .3s .14s both}@keyframes in{from{opacity:0;transform:translateY(6px)}}

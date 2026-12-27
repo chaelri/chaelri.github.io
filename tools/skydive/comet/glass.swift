@@ -1,4 +1,4 @@
-// The bubble itself: clear liquid glass, drawn by macOS behind the words.
+// The bubble itself: black liquid glass, drawn by macOS behind the words.
 import SwiftUI
 
 final class GlassState: ObservableObject {
@@ -44,13 +44,13 @@ struct Glass: View {
     var body: some View {
         let shape = Bubble(x: s.tip, flip: s.flip), w = s.rect.width, h = s.rect.height + Bubble.tail
         let anchor = UnitPoint(x: w > 1 ? s.tip / w : 0.5, y: s.flip ? 1 : 0)
-        let small = s.rect.height < 90      // a one-line box has no room for clear edges: darker all over
+        let small = s.rect.height < 90
         ZStack(alignment: .topLeading) {
             Color.clear
             ZStack {
                 if s.on, w > 1 {
                     Color.clear
-                        .glassEffect(.clear.tint(s.stop ? Color(red: 0.32, green: 0.05, blue: 0.04).opacity(0.8) : .black.opacity(small ? 0.74 : 0.3)), in: shape)
+                        .glassEffect(.regular.tint(s.stop ? Color(red: 0.32, green: 0.05, blue: 0.04).opacity(0.8) : .black.opacity(0.62)), in: shape)
                         .overlay { pad(small).clipShape(shape) }
                         .overlay { if !s.stop { light(h).clipShape(shape) } }
                         // always there, so it stretches with the box even when the countdown starts in that same moment
@@ -65,11 +65,11 @@ struct Glass: View {
         .environment(\.colorScheme, .dark)
         .ignoresSafeArea()
     }
-    // the edges stay clear; only the middle is darkened, so the words stay easy to read
+    // black frosted glass (Charlie, 2026-12-28: the clear lens was too liquid): the middle is close to solid, the edges a little lighter
     private func pad(_ small: Bool) -> some View {
         let i: CGFloat = small ? 6 : 12
         return RoundedRectangle(cornerRadius: 24, style: .continuous)
-            .fill(s.stop ? Color(red: 0.25, green: 0.02, blue: 0.02).opacity(0.7) : .black.opacity(0.62))
+            .fill(s.stop ? Color(red: 0.25, green: 0.02, blue: 0.02).opacity(0.7) : .black.opacity(0.4))
             .padding(EdgeInsets(top: i + (s.flip ? 0 : Bubble.tail), leading: i, bottom: i + (s.flip ? Bubble.tail : 0), trailing: i))
             .blur(radius: small ? 5 : 9)
             .allowsHitTesting(false)
