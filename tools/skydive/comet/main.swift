@@ -636,7 +636,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             }
         }
         // Silent Haiku gate for unnamed stay-mode speech: drops side talk in ~0.4s with 0 Sonnet tokens & 0 UI flicker.
-        let silentGate = !big && why == .followUp && images.isEmpty && cut.isEmpty && useClaude && !claude.wantOpus
+        let silentGate = !big && why == .followUp && images.isEmpty && cut.isEmpty && useClaude && !claude.wantOpus && !Mirror.shared.isOpen   // the small one has no eyes
         if silentGate {
             // one at a time: a second question sent before the first came back would get the first one's answer
             if gating, small.busy { gateNext = gateNext.map { $0 + " " + q } ?? q; return }
@@ -653,6 +653,9 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         doing = q; begun += 1; let me = begun, at = Date()
         if !readied, at.timeIntervalSince(prefs.object(forKey: "talked") as? Date ?? .distantPast) > 10 * 60 { startNew() }   // a long chat costs tokens on every ask
         readied = false; prefs.set(at, forKey: "talked")
+        // the camera window is open: what he is showing goes along with what he says
+        var images = images
+        if images.isEmpty, !(big ? phoneBig : phoneAsks.contains(q)), let shown = Mirror.shared.snap() { images = [shown] }
         let quick = !big && why == .asked && images.isEmpty && cut.isEmpty && useClaude && !claude.wantOpus && Size.small(q), b = quick ? small : brain
         let phone = big ? phoneBig : phoneAsks.remove(q) != nil; phoneBig = quick && phone
         busySince = at; lastMeta = ""; js("meta('')")
@@ -676,6 +679,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             let macCam = images.contains { $0.contains("/cam-") }
             let camera = phoneCam || macCam
             let cameraNote = phoneCam ? "(The pictures are from his phone's camera, oldest first, taken while he was saying this: it is what is in front of him now. Answer about what you see, short and plain, because it is read out to him. Do not open anything on the Mac for it.)\n"
+                : images.contains { $0.contains("/cam-mirror-") } ? "(His camera window is open: the picture is what the camera sees as he says this. Use it if he means it, otherwise ignore it.)\n"
                 : macCam ? "(The picture is from Charlie's Mac front camera right now — he is looking at you or showing you something. Answer directly, naturally, and concisely about what you see. Do not open anything on the Mac for it.)\n" : ""
             let known = why == .asked || why == .passed || why == .answer   // enough to give it what it needs to do the job
             let notes = known ? Notes.fitting(q) : []

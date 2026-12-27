@@ -109,6 +109,9 @@ func instant(_ raw: String) -> (() -> String)? {
     t = t.replacingOccurrences(of: "( (please|po|nga|naman|for me|muna))+$", with: "", options: .regularExpression)
     func m(_ p: String) -> Bool { t.range(of: "^(" + p + ")$", options: .regularExpression) != nil }
     func rest(_ p: String) -> String? { guard let r = t.range(of: "^(" + p + ")", options: .regularExpression) else { return nil }; let s = t[r.upperBound...].trimmingCharacters(in: CharacterSet(charactersIn: " ,.:")); return s.isEmpty ? nil : s }
+    // the camera window
+    if m("(open|show( me)?( on)?|turn on|buksan( mo)?( ang| yung)?|ipakita( mo)?( ang| yung)?) (the |my )?(mac )?(camera|cam|mirror)( window| screen)?") { return { Mirror.shared.open() } }
+    if Mirror.shared.isOpen, m("(close|hide|turn off|stop|isara( mo)?( ang| yung)?|patayin( mo)?( ang| yung)?) (the |my )?(mac )?(camera|cam|mirror)( window| screen)?") { return { Mirror.shared.close() } }
     if let r = t.range(of: "^(open|launch|buksan( mo)?( ang| yung)?) (the |my )?", options: .regularExpression), let path = apps()[String(t[r.upperBound...]).replacingOccurrences(of: " app$", with: "", options: .regularExpression)] {
         let name = ((path as NSString).lastPathComponent as NSString).deletingPathExtension
         return { _ = sh("/usr/bin/open", [path]); return "Opened **\(name)**." }
