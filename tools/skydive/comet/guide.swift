@@ -309,5 +309,9 @@ final class Guide {
         run([first, "tidy \(page == nil ? "close" : "keep") \(back ?? "")", "done"]) {}
         opened = false; page = nil
     }
-    func stop() { queue = []; ending = false; halt(); opened = false }
+    func stop() {
+        let was = opened || running || !queue.isEmpty || FileManager.default.fileExists(atPath: NSTemporaryDirectory() + "skydive-tour.json")
+        queue = []; ending = false; halt(); opened = false
+        if enabled, was { run(["tidy close \(back ?? "")", "done"]) {} }
+    }
 }
