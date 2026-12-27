@@ -113,7 +113,7 @@ const meta=t=>{$('meta').textContent=t;rects()};
 const wave=(m,who)=>{cap(who,'')};
 // overheard checks stay tucked away unless hovered
 let peek=false;const fold=f=>{peek=!f;B.classList.toggle('on',!f||B.classList.contains('typing'));rects()};
-const show=()=>{B.classList.toggle('on',peek||!!$('txt').textContent||B.classList.contains('typing'));setTimeout(rects,0);setTimeout(rects,220)};
+const show=()=>{B.classList.toggle('on',peek||B.classList.contains('typing')||(!B.classList.contains('thinking')&&!!$('txt').textContent));setTimeout(rects,0);setTimeout(rects,220)};
 let imgs=[];const drawImgs=()=>{const el=$('imgs');el.innerHTML='';el.classList.toggle('on',imgs.length>0);imgs.forEach((src,i)=>{const d=document.createElement('div');d.className='thumb';const im=document.createElement('img');im.src=src;const x=document.createElement('i');x.textContent='×';x.onclick=()=>{imgs.splice(i,1);drawImgs();T.focus()};d.append(im,x);el.append(d)});setTimeout(rects,0)};
 const typing=on=>{B.classList.toggle('typing',on);show();if(on){T.focus();T.select();requestAnimationFrame(()=>{T.focus();T.select()});setTimeout(()=>{if(B.classList.contains('typing')){T.focus();T.select()}},80)}else{T.value='';T.style.height='24px';imgs=[];drawImgs();T.blur()}};
 const look=(x,y)=>{s.tx=x;s.ty=y},mic=v=>s.mic=v,brain=()=>{};
