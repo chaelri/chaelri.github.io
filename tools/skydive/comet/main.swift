@@ -179,8 +179,8 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     func show(_ s: String) { state = s; live.set("ear", phoneSince != nil ? "phone" : s == "listen" ? "mac" : ""); live.set("st", s); js("state('\(s)',\(busy))") }   // "st": the watch copies the mood
     func caption(_ who: String, _ t: String) { hideAt = nil; quietSince = Date(); folded = false; bare = false; js("cap(\(lit(who)),\(lit(t)))") }
     func thought(_ who: String, _ t: String, own: Bool = true) { if busy, own { live.say(t) }; if state == "listen" { return }; hideAt = nil; quietSince = Date(); folded = false; bare = false; js("thought(\(lit(who)),\(lit(t)))") }
-    // Wake once, stay locked: once called, keep listening until he says "stop".
-    func hold() { if staying, !paused, !typing, !isSpeaking { ear.open(60) } }
+    // Wake once, stay locked: once called, keep listening until he says "stop" (pauses open-mic while media plays).
+    func hold() { if staying, !paused, !typing, !isSpeaking, !Mic.speakerPlaying() { ear.open(60) } }
     // Option C: natural pause auto-sends without a "go" keyword.
     func heard(_ c: Call, _ t: String) {
         var words: String
@@ -195,6 +195,9 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         if clean.isEmpty {
             if staying { hold(); return busy ? show("think") : rest() }
             ear.cancel(); return rest()
+        }
+        if case .none = c, !isSpeaking, Mic.speakerPlaying() {
+            staying = false; ear.cancel(); return rest()
         }
         switch route(clean) {
         case .cancel:

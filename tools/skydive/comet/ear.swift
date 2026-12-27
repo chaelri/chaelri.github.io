@@ -205,6 +205,15 @@ final class Mic {
     let engine = AVAudioEngine(), ear: Ear
     var seen: NSObjectProtocol?
     init(_ e: Ear) { ear = e }
+    // True when another app (YouTube, Netflix, etc.) is playing audio through the speakers.
+    static func speakerPlaying() -> Bool {
+        var d = AudioObjectID(kAudioObjectUnknown), s: UInt32 = 4
+        var a = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultOutputDevice, mScope: kAudioObjectPropertyScopeGlobal, mElement: 0)
+        guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &a, 0, nil, &s, &d) == noErr, d != kAudioObjectUnknown else { return false }
+        var r: UInt32 = 0
+        var p = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyDeviceIsRunningSomewhere, mScope: kAudioObjectPropertyScopeGlobal, mElement: 0)
+        return AudioObjectGetPropertyData(d, &p, 0, nil, &s, &r) == noErr && r != 0
+    }
     // Always the Mac's own mic: listening through AirPods would drop their music to phone quality.
     static func builtIn() -> AudioDeviceID? {
         var a = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDevices, mScope: kAudioObjectPropertyScopeGlobal, mElement: 0), n: UInt32 = 0
