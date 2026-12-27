@@ -155,3 +155,32 @@ enum Replay {
         jobs[key(q)] = Job(cmds: out, made: Date(), used: 0); note("kept as a quick job (\(out.count) steps)")
     }
 }
+
+// Talk without his name: is it for Comet or for someone in the room? `comet gate "words"` prints what is asked, `comet lovey "words"` the part done here.
+enum Gate {
+    // "Lovey, anong oras tayo aalis?": said to Karla by name, so it never leaves the Mac. "Karla's birthday" and "Karla sent a file" are about her, not to her.
+    static func toSomeone(_ t: String) -> Bool {
+        let pet = "lovey|lovie|lovee|luvy|labi|lavi", names = "\(pet)|love|karla|carla|mahal|babe"
+        return t.range(of: "^\\W*(?:(?:hey|uy|oy|ay|hi|okay|ok|sige|thanks|thank you)\\W+)?(?:(?:\(pet))\\b(?!['’]s)|(?:\(names))\\s*(?:[,!?.…]|$))|,\\s*(?:\(names))\\W*$", options: [.regularExpression, .caseInsensitive]) != nil
+    }
+    // A plain short answer to what Comet just asked needs no thinking about.
+    static func plainAnswer(_ t: String) -> Bool {
+        t.split(whereSeparator: \.isWhitespace).count <= 4 && t.range(of: #"^\W*(yes|yeah|yep|yup|no|nope|sure|okay|ok|go|go ahead|do it|oo|opo|hindi|sige|wag|huwag|please do|not now|later|(the )?(first|second|third|last|left|right)( one)?|yung (una|pangalawa|huli)|both|neither|all of them)\b"#, options: [.regularExpression, .caseInsensitive]) != nil
+    }
+    // It explained why it was not for him instead of a dash: that is still a no, and nothing to show.
+    static func no(_ a: String) -> Bool {
+        let t = a.trimmingCharacters(in: CharacterSet(charactersIn: " .\n*"))
+        return ["-", "–", "—", ""].contains(t) || t.range(of: #"^[-–—]\s*\n|\b(not (for|to|directed at|addressed to|meant for) (me|comet)|(addressed|directed|said|talking|speaking) to (someone|somebody|a person|karla|his wife|another)|overheard)\b"#, options: [.regularExpression, .caseInsensitive]) != nil
+    }
+    static func prompt(_ q: String, chat: String, asked: String?) -> String {
+        "(Overheard by an open mic, without your name. Work out who Charlie is talking to.\n"
+            + "Often it is not you: his wife Karla is in the room (he calls her Lovey or Love) and they talk in Taglish; or he talks to himself, or it is a video.\n"
+            + "You are a program on his Mac. You have no body and no life with him. So it is for a person, not you, when it is about: eating, sleeping, feelings, going somewhere together or leaving (\"tayo\", \"tara\", \"aalis\"), what someone thinks, wants or did, fetching or handing over things, doors, chores and the house, or sending something to him that only a person would have (\"send mo sa akin\"). Questions to a \"you\" with a day, a stomach or an opinion are for a person.\n"
+            + "It is for you when it is a thing a Mac assistant does or knows: apps, sites, files, the screen, music, volume, timers, reminders, weather, prices, facts, sums, writing, code, or going on about the chat below.\n"
+            + (chat.isEmpty ? "" : "Your chat with him so far:\n\(chat)\n")
+            + (asked.map { "You just asked him: \"\($0)\" If this can be his answer to that, even one word, reply with ONLY: BIG .\n" } ?? "")
+            + "Not for you, or you cannot tell: reply with ONLY a single dash: - . Never say why: your words appear on his screen. He can always say your name.\n"
+            + "For you and it needs tools, files, Mac or phone actions, screen, camera, or current or personal info: reply with ONLY: BIG .\n"
+            + (asked == nil ? "For you and you simply know it: answer briefly.)" : ")") + "\n\nHeard: \(q)"
+    }
+}

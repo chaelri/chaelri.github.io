@@ -25,7 +25,8 @@ func logChat(_ q: String, _ a: String, _ who: String) {
 }
 
 // How sure we are that a request was meant for Comet.
-enum Why { case asked, named, followUp }
+// passed: heard without the name, and the quick half thought it was for him. answer: the same, right after he asked Charlie something.
+enum Why { case asked, named, followUp, passed, answer }
 // Things Comet does itself, without asking an agent.
 enum Local: Equatable { case restart, new, stay, leave, cancel, stop, stopSides, side(String), type, aloud(Bool), pause, work(Bool), defaultBrain(Bool), use(claude: Bool, rest: String), opus(String), enroll(String), eyes(Eyes.Mode), dock(Bool), moods, ask(String) }
 func route(_ raw: String) -> Local {
@@ -118,7 +119,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     }
     var buddyPos = NSPoint.zero, flipped = false, dragStartMouse: NSPoint?, dragStartBuddy = NSPoint.zero, dragging = false
     var roomChatUntil = Date.distantPast, roomUI = false, enrolling: String?, awayPaused = false, screenLocked = false, screenOff = false, gating = false, enrollLeft = 0, enrollTill = Date.distantPast
-    var misses = 0, gateNext: String?   // room talk that was not for him, in a row
+    var misses = 0, gateNext: String?, gateAsked = false   // room talk that was not for him, in a row
     var petX: CGFloat = 0, petAt = Date.distantPast, petWay: CGFloat = 0, petTurns = 0, petDir: CGFloat = 0, petted = 0
     var shakes: [Date] = [], shakeDir: CGFloat = 0, lastDrag = NSPoint.zero, laid = "", micSent = Date.distantPast, micLow = true
     var holding: (at: Date, work: DispatchWorkItem)?
@@ -373,6 +374,12 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         }
 
         if !explicit {
+            // Said to Karla by name: dropped right here
+            if Gate.toSomeone(clean) {
+                note("said to someone by name — dropped here"); notForMe()
+                eyes.cancelGlance(); hold(); return settle()
+            }
+            let answering = Date() < expectUntil && Gate.plainAnswer(clean)   // "yes" to what he just asked
             // Gate 1: Near-field loudness & min words (filters ambient room noise & 1-word Whisper hallucinations)
             let wordCount = clean.split(whereSeparator: \.isWhitespace).count
             let isControl = (localRoute != .ask(clean))
@@ -394,13 +401,13 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
                     eyes.cancelGlance(); hold(); return settle()
                 }
             }
-            if Date() < roomChatUntil {
+            if Date() < roomChatUntil, !answering {
                 note("room cooldown active — ignoring unnamed speech")
                 eyes.cancelGlance(); hold(); return settle()
             }
 
             // Gate 3: the camera. Turned away, or nobody in front of a Mac nobody is touching: not for him.
-            if eyes.turnedAway || eyes.nobody && idleFor() > 60 {
+            if !answering, !testWav, eyes.turnedAway || eyes.nobody && idleFor() > 60 {
                 note("eyes: \(eyes.nobody ? "nobody there" : "looking away") — ignoring unnamed speech")
                 eyes.cancelGlance(); hold(); return settle()
             }
@@ -419,10 +426,10 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     }
     func act(_ c: Call, _ t: String) {
         ear.cancel()
-        let expectDirect = Date() < expectUntil
-        expectUntil = .distantPast
+        let expecting = Date() < expectUntil
+        if c != .none { expectUntil = .distantPast }
         let dispatch: (String, Why) -> Void = { q, why in
-            if self.eyes.mode != .off, Eyes.visualCue(q), case .ask = route(q) {
+            if why != .followUp, self.eyes.mode != .off, Eyes.visualCue(q), case .ask = route(q) {   // overheard talk is judged first, the picture comes after
                 self.eyes.snap { path in
                     self.take(q, why, images: path.map { [$0] } ?? [])
                 }
@@ -438,7 +445,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             let own = Name.sentence(all)
             if case .ask = route(own) { dispatch(all, .named) } else { eyes.cancelGlance(); take(own) }
         default:
-            if expectDirect { dispatch(t, .asked) }
+            if expecting, Gate.plainAnswer(t) { expectUntil = .distantPast; dispatch(t, .asked) }
             else if case .ask = route(t) { t.split(separator: " ").count < 2 ? rest() : dispatch(t, .followUp) }
             else { eyes.cancelGlance(); take(t) }
         }
@@ -600,6 +607,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     private func askAgent(_ q: String, _ why: Why, images: [String], big: Bool = false) {
         var cut = ""
         if busy {
+            if why == .passed || why == .answer { return }
             // Overheard talk never throws real work away or overwrites current progress
             if why == .followUp { return }
             if why == .named { if !small.busy { askQuickWhileBusy(q, named: true) }; return }
@@ -623,8 +631,10 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             if gating, small.busy { gateNext = gateNext.map { $0 + " " + q } ?? q; return }
             gating = true
             begun += 1; let me = begun, at = Date()
-            let recentCtx = recent.suffix(4).map { "Charlie: \($0.q.prefix(200))\n\($0.who): \($0.a.prefix(350))" }.joined(separator: "\n")
-            let gatePrompt = "(Overheard in open-mic stay mode without your name. Charlie may be talking to you, muttering to himself, or talking to Karla/someone else.\(recentCtx.isEmpty ? "" : "\nRecent chat:\n\(recentCtx)")\nIf this is NOT clearly directed to you as a request or question for his Mac assistant, reply with ONLY a single dash: - .\nIf it IS clearly for you and needs tools, files, Mac/phone actions, screen, camera, or current/personal info, reply with ONLY: BIG .\nOtherwise answer briefly.)\n\n\(q)"
+            let chat = recent.suffix(4).map { "Charlie: \($0.q.prefix(200))\n\($0.who): \($0.a.prefix(350))" }.joined(separator: "\n")
+            // what he asked last, while its answer may still come; talk to Karla in between does not use it up
+            gateAsked = at < expectUntil
+            let gatePrompt = Gate.prompt(q, chat: chat, asked: gateAsked ? recent.last.map { String($0.a.suffix(300)) } : nil)
             small.ask(gatePrompt) { [weak self] a, err in self?.answered(self!.small, me, q, why, at, false, a, err) }
             return
         }
@@ -646,7 +656,9 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         let answered: (String?, String?) -> Void = { [weak self] a, err in self?.answered(b, me, q, why, at, !images.isEmpty, a, err) }
         if quick { b.ask(before + q, done: answered) } else {
             let careful = " If it is not for you, reply with only a single dash: - . If it is, do it, but before sending, posting, deleting, buying or changing any setting or account, ask first and wait for Charlie's yes.)\n"
-            let judge = why == .asked ? "" : why == .named ? "(Overheard: your name came up while Charlie was talking, and this is everything around it, other voices or a video included. Work out whether Charlie is talking to you and what he wants; the request may come before your name. If your name is only mentioned, it is not for you. If he only called you, reply: Yes?" + careful
+            let judge = why == .asked ? "" : why == .answer ? "(Heard without your name, right after you asked him something. Take it as his answer if it fits. If it is plainly said to someone else, such as his wife Karla (Lovey), reply with only a single dash: - .)\n"
+                : why == .passed ? "(Overheard without your name. It is probably for you, but it may be said to his wife Karla (he calls her Lovey), who is often in the room." + careful
+                : why == .named ? "(Overheard: your name came up while Charlie was talking, and this is everything around it, other voices or a video included. Work out whether Charlie is talking to you and what he wants; the request may come before your name. If your name is only mentioned, it is not for you. If he only called you, reply: Yes?" + careful
                 : "(Said right after your last answer, without your name. It may be Charlie going on with you, or talking to someone else, or a video." + careful
             let away = phone ? "(From Charlie's phone: he cannot see this Mac's screen, so say in the answer what you found or did.)\n" : ""
             let phoneCam = images.contains { $0.contains("/phonecam-") }
@@ -654,16 +666,17 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             let camera = phoneCam || macCam
             let cameraNote = phoneCam ? "(The pictures are from his phone's camera, oldest first, taken while he was saying this: it is what is in front of him now. Answer about what you see, short and plain, because it is read out to him. Do not open anything on the Mac for it.)\n"
                 : macCam ? "(The picture is from Charlie's Mac front camera right now — he is looking at you or showing you something. Answer directly, naturally, and concisely about what you see. Do not open anything on the Mac for it.)\n" : ""
-            let notes = why == .asked ? Notes.fitting(q) : []
+            let known = why == .asked || why == .passed || why == .answer   // enough to give it what it needs to do the job
+            let notes = known ? Notes.fitting(q) : []
             let fit = notes.isEmpty ? "" : "\n\n(Your memory notes that may fit; open one next to `\(Notes.memory)` only if you need more:\n" + notes.joined(separator: "\n") + ")"
             claude.effort = claude.wantOpus || Size.deep(q) ? nil : "low"
             // the look at his screen is taken now, so no turn is spent on it
-            let see = images.isEmpty && why == .asked && (phone ? q.range(of: #"\bscreen\b"#, options: [.regularExpression, .caseInsensitive]) != nil : Size.here(q))
+            let see = images.isEmpty && known && (phone ? q.range(of: #"\bscreen\b"#, options: [.regularExpression, .caseInsensitive]) != nil : Size.here(q))
             starting = true
             Head.look(picture: see) { [weak self] now, shot in
                 guard let self, self.begun == me else { return }
                 self.starting = false
-                let head = why != .asked || camera || now.isEmpty ? "" : "(On his Mac right now: \(now)." + (shot != nil ? " The picture is his screen as he asked; look at it before taking your own." : "") + ")\n"
+                let head = !known || camera || now.isEmpty ? "" : "(On his Mac right now: \(now)." + (shot != nil ? " The picture is his screen as he asked; look at it before taking your own." : "") + ")\n"
                 b.ask(away + cameraNote + cut + judge + head + before + q + fit, images: images + (shot.map { [$0] } ?? []), done: answered)
             }
         }
@@ -714,23 +727,26 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         let took = String(format: "%.1f", Date().timeIntervalSince(at))
         // Silent stay-mode gate via small: drop "-" with zero UI flash, or escalate "BIG" to Sonnet
         if wasGating, b === small {
-            let cleanReply = plain(a ?? "").trimmingCharacters(in: CharacterSet(charactersIn: " ."))
-            if err != nil || ["-", "–", "—", ""].contains(cleanReply) {
+            if err != nil || Gate.no(plain(a ?? "")) {
                 note("not for Comet (quick gate, \(took)s)")
                 if err == nil { notForMe() }
                 if let q = gateNext { gateNext = nil; if Date() >= roomChatUntil { return askAgent(q, .followUp, images: []) } }
                 hold(); return
             }
-            misses = 0; gateNext = nil
+            gateNext = nil
+            // it may still be wrong, so the main half hears how it came in, and asks before it sends or changes anything
+            let how: Why = gateAsked ? .answer : .passed
+            expectUntil = .distantPast
             if gaveUp(a ?? "") || (a ?? "").range(of: #"^\W*BIG\W*$|\bBIG\W*$"#, options: .regularExpression) != nil {
                 note("quick gate -> BIG after \(took)s")
                 if eyes.mode != .off, Eyes.visualCue(q) {
-                    eyes.snap { path in self.askAgent(q, .asked, images: path.map { [$0] } ?? [], big: true) }
+                    eyes.snap { path in self.askAgent(q, how, images: path.map { [$0] } ?? [], big: true) }
                 } else {
-                    askAgent(q, .asked, images: [], big: true)
+                    askAgent(q, how, images: [], big: true)
                 }
                 return
             }
+            misses = 0
             note("Quick answered (stay) in \(took)s")
             let text = (a ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             finish(text, who: b.name, mood: b.mood)
@@ -744,7 +760,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         }
         ear.setAllowStop(false); eyes.setBusy(false)
         busySince = nil; lastMeta = ""; js("meta('')"); guide.finish()
-        if why != .asked, err == nil, ["-", "–", "—", ""].contains(plain(a ?? "").trimmingCharacters(in: CharacterSet(charactersIn: " ."))) { note("not for Comet"); live.drop(); live.publish(); rest(); hold(); return }
+        if why != .asked, err == nil, ["-", "–", "—", ""].contains(plain(a ?? "").trimmingCharacters(in: CharacterSet(charactersIn: " ."))) { note("not for Comet"); if why == .passed || why == .answer { notForMe() }; live.drop(); live.publish(); rest(); hold(); return }
         note("\(b.name) \(err == nil ? "answered" : "failed: \(err!)") in \(took)s")
         // said first, checked after: the line for the check is not for Charlie
         var text = (a ?? "Done.").trimmingCharacters(in: .whitespacesAndNewlines), check = ""
@@ -759,6 +775,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             if why == .asked, !pictures, b === claude, tries(q) { Replay.learn(q, trail) }
             if !check.isEmpty { verify(check, q, text) }
         }
+        misses = 0
         recent = (recent + [(b.name, q, a == nil ? "(did not finish)" : text)]).suffix(12)
         logChat(pictures ? "[image] " + q : q, a == nil ? err ?? "(did not finish)" : text, b === small ? "Comet" : b.name)
     }
@@ -1195,6 +1212,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         add("Quit Comet") { quit() }
         return m
     }
+    var testWav = false   // a test recording has nobody in front of the camera; the mic is off meanwhile
     func remote(_ d: [String: String]) {
         if d["phone"] != nil || d["phoneAsk"] != nil { return fromPhone(d) }
         if let t = d["ask"] { take(t) }
@@ -1202,9 +1220,9 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         if d["type"] != nil { openType(hover: false) }
         if let f = d["hear"], let c0 = try? AVAudioFile(forReading: URL(fileURLWithPath: f)), let c = Mic.converter(c0.processingFormat), let b = AVAudioPCMBuffer(pcmFormat: c0.processingFormat, frameCapacity: AVAudioFrameCount(c0.length)) {
             // a recording instead of the mic, at real speed, to test the whole way
-            try? c0.read(into: b); mic.stop(); if state != "idle" { ear.cancel() }
+            try? c0.read(into: b); mic.stop(); testWav = true; if state != "idle" { ear.cancel() }
             let s = Mic.convert(b, c) + [Float](repeating: 0.0002, count: 48000), ear = ear
-            Thread.detachNewThread { for i in stride(from: 0, to: s.count, by: 1600) { ear.feed(Array(s[i..<min(i + 1600, s.count)])); usleep(100000) }; DispatchQueue.main.async { if !self.paused { try? self.mic.start() } } }
+            Thread.detachNewThread { for i in stride(from: 0, to: s.count, by: 1600) { ear.feed(Array(s[i..<min(i + 1600, s.count)])); usleep(100000) }; DispatchQueue.main.async { self.testWav = false; if !self.paused { try? self.mic.start() } } }
         }
         if d["wake"] != nil { woke() }
         if let v = d["level"] { js("mic(\(Double(v) ?? 0))") }   // to look at the wave without talking
@@ -1283,6 +1301,10 @@ case "name": for a in args.dropFirst() { print("\(Name.call(a))".padding(toLengt
 case "voices": for v in App.men { print(v.name, v.language, v.quality.rawValue) }
 case "instant": for a in args.dropFirst() { print(instant(a) == nil ? "agent  " : "instant", "|", a) }   // which ones never reach an agent (nothing is run)
 case "sum": for a in args.dropFirst() { print(sum(a).map { "\($0)" } ?? "-", "|", a) }
+case "gate": print(Gate.prompt(args.dropFirst().first ?? "", chat: args.count > 2 ? args[2] : "", asked: args.count > 3 ? args[3] : nil))
+case "gateno": for a in args.dropFirst() { print(Gate.no(a) ? "silent" : "shown ", "|", a) }
+case "lovey": for a in args.dropFirst() { print(Gate.toSomeone(a) ? "to someone" : "open      ", Gate.plainAnswer(a) ? "answer" : "      ", "|", a) }
+case "smallbrief": print(Brain.smallBrief)
 case "feel": for a in args.dropFirst() { let f = Feel.take(a); print(f.mood ?? "-", "| hearing:", Feel.hearing(a) ?? "-", "| reads as:", Feel.of(f.text), "|", f.text.replacingOccurrences(of: "\n", with: " / ")) }
 case "size": for a in args.dropFirst() { print(Size.small(a) ? "small" : Size.deep(a) ? "deep " : "low  ", Size.here(a) ? "+screen" : "       ", Replay.fits(a) ? "+replay" : "       ", "|", a) }
 case "fits": for a in args.dropFirst() { print("==", a); Notes.fitting(a).forEach { print("  ", $0.prefix(110)) } }

@@ -22,22 +22,22 @@ const Face = (() => {
     asleep: { hi: .8, eye: .8, mouth: .2, mw: 3, sx: 1.05, sy: .93, lean: .06, breathe: 2.6, follow: 0, ly: 4, z: .55 },
     hear: { eye: 1.12, wide: 1.04, lean: .05, brow: .25, browY: -2 },
     aside: { follow: 0, lx: 6, ly: -1, mouth: .25, mw: 4, lean: .04 },
-    near: { lo: .16, mouth: .85, mw: 5.4, blush: .35, eye: 1.06 },
+    near: { mouth: .85, mw: 5.4, blush: .35, eye: 1.06 },
     held: { eye: 1.25, wide: 1.08, mouth: 0, round: 1, open: .35, mw: 3.6, sx: .92, sy: 1.12, brow: .7, browY: -4, follow: .3, ...both(47, -58) },
     // what he feels
     happy: { lo: .62, mouth: 1, mw: 7, open: .25, blush: .7, sway: .5, sy: 1.02 },
     joy: { lo: .74, mouth: 1, mw: 8, open: .85, tongue: 1, blush: .8, hop: 1, wig: .6, brow: .5, browY: -4, ...both(51, -70), burst: ['spark', 7], spark: 3 },
     love: { sym: 1, eyeAs: 'heart', mouth: 1, mw: 6, open: .4, tongue: 1, blush: 1, warm: .5, sway: .8, ...both(27, -33), burst: ['heart', 4], heart: 2.4 },
     proud: { lo: .84, mouth: .9, mw: 6.4, skew: .5, blush: .5, sy: 1.07, sx: .98, ly: -4, brow: .8, browY: -3, follow: 0, ...both(43, -24), burst: ['spark', 4], spark: .9 },
-    shy: { eye: .86, lo: .3, follow: 0, lx: -6, ly: 4, blush: 1, warm: .35, mouth: .6, mw: 3.4, squig: .25, lean: -.1, sx: .97, sy: .97, ...both(7, -12), heart: .3 },
+    shy: { eye: .86, follow: 0, lx: -6, ly: 4, blush: 1, warm: .35, mouth: .6, mw: 3.4, squig: .25, lean: -.1, sx: .97, sy: .97, ...both(7, -12), heart: .3 },
     curious: { eye: 1.1, uneven: .2, brow: 1, browU: 5, browY: -1, mouth: .1, round: .9, open: .12, mw: 3, lean: .17, burst: ['huh', 1], huh: .45 },
     surprised: { eye: 1.34, wide: 1.14, mouth: 0, round: 1, open: .75, mw: 4.4, brow: 1, browY: -6, sx: .95, sy: 1.08, follow: .4, burst: ['bang', 1], jump: 1 },
     worried: { brow: 1, browA: .5, browY: -1, eye: 1.04, mouth: -.4, mw: 5, squig: .9, shake: .3, sx: .97, follow: .5, ...both(9, -12), drip: 1.1 },
     sorry: { brow: 1, browA: .62, eye: .98, ly: 5, follow: .15, mouth: -.7, mw: 4.6, sink: 1, sx: 1.03, sy: .93, lean: -.07, blush: .3, ...both(7, -12) },
     sad: { brow: 1, browA: .7, eye: 1, ly: 4, follow: .1, mouth: -1, mw: 5, sink: 1.4, sx: 1.05, sy: .9, grey: .22, tear: .8 },
     laugh: { sym: 1, eyeAs: 'squeeze', mouth: 1, mw: 8.6, open: 1, tongue: 1, blush: .8, shake: .8, hop: .35, lean: -.06, brow: .4, browY: -3, ...both(14, -11) },
-    playful: { wink: 1, lo: .2, mouth: 1, mw: 6, skew: .8, open: .3, tongue: 1, blush: .4, lean: .12, brow: .7, browU: 4, browY: -1, burst: ['spark', 2] },
-    hello: { lo: .28, mouth: 1, mw: 7, open: .5, tongue: 1, blush: .55, lean: -.07, sway: .3, wig: 1, rk: 1, rx: 54, ry: -66 },
+    playful: { wink: 1, mouth: 1, mw: 6, skew: .8, open: .3, tongue: 1, blush: .4, lean: .12, brow: .7, browU: 4, browY: -1, burst: ['spark', 2] },
+    hello: { mouth: 1, mw: 7, open: .5, tongue: 1, blush: .55, lean: -.07, sway: .3, wig: 1, rk: 1, rx: 54, ry: -66 },
     pet: { lo: .86, mouth: 1, mw: 5, blush: 1, warm: .3, sx: 1.05, sy: .94, sway: .4, follow: .2, heart: 1.1 },
     dizzy: { sym: 1, eyeAs: 'spiral', mouth: -.1, mw: 5.6, squig: 1, sway: 1.8, lean: .05, orbit: 1 },
     sleepy: { eye: .8, lid: .5, mouth: .1, mw: 3.6, sx: 1.03, sy: .95, sway: .4, follow: .3 },
@@ -46,7 +46,7 @@ const Face = (() => {
     left: { follow: 0, lx: -7, ly: -1, lean: -.05 }, right: { follow: 0, lx: 7, ly: -2, lean: .05 },
     hum: { lo: .7, mouth: .2, round: .8, open: .1, mw: 2.8, sway: 1.5, blush: .3, note: 1.3 },
     stretch: { lo: .8, sy: 1.13, sx: .93, mouth: .8, mw: 5, ...both(43, -79) },
-    grin: { lo: .4, mouth: 1, mw: 6.4, blush: .4 }
+    grin: { mouth: 1, mw: 6.4, blush: .4 }
   };
   // the words an answer may be marked with, and the ones Swift uses
   const KNOWS = Object.keys(M);
@@ -156,7 +156,7 @@ const Face = (() => {
     g.fillStyle = 'rgba(255,255,255,.26)'; g.beginPath(); g.ellipse(-17, -80, 13, 6, -.7, 0, TAU); g.fill(); g.restore();
   }
   function eye(g, e, X, Y, blink) {
-    const w = clamp(P.wink, 0, 1) * (e < 0 ? 1 : 0), think = P.think * (e * thinkSide < 0 ? .42 : .04), rx = 6.8 * P.wide, full = 9.8 * P.eye * (1 + e * P.uneven) * (1 - think), ry = Math.max(1.3, full * blink), lo = clamp(Math.max(P.lo, w * .9), 0, 1), hi = clamp(P.hi, 0, 1), as = clamp(P.sym, 0, 1.2);
+    const w = clamp(P.wink, 0, 1) * (e < 0 ? 1 : 0), think = P.think * (e * thinkSide < 0 ? .42 : .04), rx = 6.2 * P.wide, full = 9 * P.eye * (1 + e * P.uneven) * (1 - think), ry = Math.max(1.3, full * blink), lo = clamp(Math.max(P.lo, w * .9), 0, 1), hi = clamp(P.hi, 0, 1), as = clamp(P.sym, 0, 1.2);
     g.save(); g.translate(X, Y);
     if (as < .95) {
       g.save(); const k = 1 - Math.min(1, as); g.scale(k, k);
@@ -165,9 +165,8 @@ const Face = (() => {
       if (P.lid > .02) { const y = -ry + P.lid * 2 * ry, d = P.slant * 5 * e; g.beginPath(); g.moveTo(-14, y + d); g.lineTo(14, y - d); g.lineTo(14, 30); g.lineTo(-14, 30); g.closePath(); g.clip() }
       g.fillStyle = INK; g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, TAU); g.fill();
       if (ry > 4 && lo < .6 && hi < .5) {
-        g.fillStyle = '#fff'; g.beginPath(); g.arc(-2 + P.think * 3, -ry * .42, 2.5 + s.glint * 1.6, 0, TAU); g.fill();
-        // the camera is his eyes: a blue spark when it may look, green while it does
-        g.fillStyle = s.eyes > 1 ? 'rgba(120,235,170,.95)' : s.eyes ? 'rgba(130,195,255,.9)' : 'rgba(255,255,255,.5)'; g.beginPath(); g.arc(2.3, ry * .4, 1.35 + s.glint * .8, 0, TAU); g.fill();
+        // one white dot and nothing else: Charlie picked these eyes (2026-12-27), do not add a second light
+        g.fillStyle = '#fff'; g.beginPath(); g.arc(-1.8 + P.think * 2.6, -ry * .45, 2.2 + s.glint * 1.6, 0, TAU); g.fill();
       }
       g.restore();
     }
@@ -179,7 +178,7 @@ const Face = (() => {
     }
     g.restore();
     if (P.brow > .04) {
-      const y = Y - Math.max(8, 9.8 * P.eye) - 5 + P.browY - (e > 0 ? P.browU : 0), a = P.browA * e;
+      const y = Y - Math.max(8, 9 * P.eye) - 5 + P.browY - (e > 0 ? P.browU : 0), a = P.browA * e;
       g.save(); g.globalAlpha *= clamp(P.brow, 0, 1); g.translate(X + e * .5, y); g.rotate(a); g.strokeStyle = INK; g.lineWidth = 2.7; g.lineCap = 'round'; g.beginPath(); g.moveTo(-5.6, 1); g.quadraticCurveTo(0, -1.8, 5.6, 1); g.stroke(); g.restore();
     }
   }
