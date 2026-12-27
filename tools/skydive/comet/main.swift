@@ -1117,7 +1117,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         }
         if busy, let since = busySince {
             let sec = Int(now.timeIntervalSince(since))
-            let m = sec < 3 ? "" : sec < 60 ? "· \(sec)s" : "· \(sec / 60)m \(sec % 60)s"
+            let m = sec < 3 ? "" : sec < 60 ? "\(sec)s" : "\(sec / 60)m \(sec % 60)s"
             if m != lastMeta { lastMeta = m; js("meta(\(lit(m)))") }
         }
         if glass.key != panel.isKeyWindow { glass.key = panel.isKeyWindow }
