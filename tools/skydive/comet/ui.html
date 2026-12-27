@@ -69,7 +69,13 @@ function draw(now){requestAnimationFrame(draw);const calm=!Face.lively&&!held&&n
 requestAnimationFrame(draw);
 let bxShift=0,isFlip=false;
 const placeB=()=>{const w=B.offsetWidth||0;const left=Math.max(12,Math.min(600-w-12,Math.round(300-w/2+bxShift)));B.style.left=left+'px'};
-const rects=()=>{placeB();const on=B.classList.contains('on'),x=B.offsetLeft,y=B.offsetTop,w=B.offsetWidth,h=B.offsetHeight;post({t:'rects',r:on?[[x,y,w,h]]:[]});post({t:'glass',x,y,w,h,on,stop:B.classList.contains('stop'),flip:isFlip})};
+// the box is as wide as its longest line: wrapped words would otherwise leave a wide blank on the right
+const fit=()=>{const T=$('txt');B.style.width='';if(B.classList.contains('typing')||!T.textContent.trim()||!B.offsetWidth)return;
+const box=B.getBoundingClientRect(),k=box.width/B.offsetWidth,left=T.getBoundingClientRect().left,h=T.scrollHeight,walk=document.createTreeWalker(T,NodeFilter.SHOW_TEXT),r=document.createRange();let right=0;
+while(walk.nextNode()){r.selectNodeContents(walk.currentNode);for(const c of r.getClientRects())right=Math.max(right,c.right)}
+const top=[...document.querySelector('.top').children].reduce((n,e)=>n+(e.offsetWidth?e.offsetWidth+8:0),0),extra=B.classList.contains('can-x')&&!B.classList.contains('busy')?36:0;
+const w=Math.ceil(Math.max((right-left)/k+6+extra,top,$('see').offsetWidth))+50;if(w<B.offsetWidth){B.style.width=w+'px';if(T.scrollHeight>h)B.style.width=''}};
+const rects=()=>{fit();placeB();const on=B.classList.contains('on'),x=B.offsetLeft,y=B.offsetTop,w=B.offsetWidth,h=B.offsetHeight;post({t:'rects',r:on?[[x,y,w,h]]:[]});post({t:'glass',x,y,w,h,on,stop:B.classList.contains('stop'),flip:isFlip})};
 new MutationObserver(rects).observe(B,{attributes:true,attributeFilter:['class']});
 new ResizeObserver(rects).observe(B);
 const layout=(flip,dx,dock)=>{isFlip=!!flip;bxShift=dx||0;document.body.classList.toggle('flip',isFlip);document.body.classList.toggle('docked',!!dock);rects()};
