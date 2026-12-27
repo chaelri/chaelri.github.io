@@ -53,6 +53,7 @@ final class Brain {
     var effort: String? = "low"; private var onEffort: String? = "low"
     private(set) var born = Date.distantPast, asked = false
     private var p: Process?, input: FileHandle?, buf = Data(), briefed = false, speaking = -1, said = "", turn = 0, thoughtSeq = 0, lastTool = ""
+    private(set) var flashedDone = false
     private var done: ((String?, String?) -> Void)?, hard = false, tries = 0
     var onRetry: () -> Void = {}, onThought: (String, Bool) -> Void = { _, _ in }   // true: its own words, not a tool
     // every step with its real content, to show in the real apps
@@ -114,7 +115,7 @@ final class Brain {
     }
     // done(answer, error)
     func ask(_ text: String, images: [String] = [], done: @escaping (String?, String?) -> Void) {
-        self.done = done; turn += 1; tries = 0
+        self.done = done; turn += 1; tries = 0; thoughtSeq = 0; lastTool = ""; flashedDone = false
         if hard { hard = false; let c = p; p = nil; c?.terminate() }   // back to the quick one
         if claude, kind != .small, onOpus != wantOpus || onEffort != effort { onOpus = wantOpus; onEffort = effort; let c = p; p = nil; c?.terminate() }
         wantOpus = false
@@ -364,6 +365,7 @@ final class Brain {
                         else { onWork(["t": "done", "id": id, "out": info["output"] as? String ?? "", "failed": stState != "DONE"]) }
                     }
                     if stType == "tool", stState == "ACTIVE" {
+                        flashedDone = false
                         let params = (s["tool_info"] as? [String: Any])?["parameters"] as? [String: Any] ?? [:]
                         if let msg = Self.thought(tool: s["tool_name"] as? String ?? "", params: params) {
                             lastTool = msg
@@ -371,6 +373,7 @@ final class Brain {
                         }
                     } else if stType == "tool", stState == "DONE" {
                         if ["Clicking", "Typing", "Switching to", "Pressing key", "Scrolling", "Opening", "Pointing at", "Dragging"].contains(where: { lastTool.hasPrefix($0) }) {
+                            flashedDone = true
                             emitThought("Done", tool: true)
                         } else {
                             scheduleNextThought()

@@ -420,7 +420,11 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         var text = (a ?? "Done.").trimmingCharacters(in: .whitespacesAndNewlines), check = ""
         if let r = text.range(of: #"\n*\s*[*`]*CHECK:[*`]*\s*([^\n]+)\s*$"#, options: .regularExpression) { check = text[r].replacingOccurrences(of: #"^[\s*`]*CHECK:[\s*`]*"#, with: "", options: .regularExpression).trimmingCharacters(in: CharacterSet(charactersIn: " *`\n")); text = String(text[..<r.lowerBound]) }
         if let err { let say = err.count > 160 ? "\(b.name) had a problem. Try again." : err; live.answer(say, bad: true); show("stop"); caption(b.name, say); hideAt = Date().addingTimeInterval(6) }
-        else {
+        else if b.flashedDone, !text.contains("?"), text.count <= 140 {
+            live.answer(text.isEmpty ? "Done." : text)
+            if why == .asked, !pictures, b === claude, tries(q) { Replay.learn(q, trail) }
+            rest()
+        } else {
             finish(text.isEmpty ? "Done." : text, who: b.name)
             if why == .asked, !pictures, b === claude, tries(q) { Replay.learn(q, trail) }
             if !check.isEmpty { verify(check, q, text) }
