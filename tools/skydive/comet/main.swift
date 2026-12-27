@@ -28,7 +28,7 @@ func logChat(_ q: String, _ a: String, _ who: String) {
 // passed: heard without the name, and the quick half thought it was for him. answer: the same, right after he asked Charlie something.
 enum Why { case asked, named, followUp, passed, answer }
 // Things Comet does itself, without asking an agent.
-enum Local: Equatable { case restart, new, stay, leave, cancel, stop, stopSides, side(String), type, aloud(Bool), pause, work(Bool), defaultBrain(Bool), use(claude: Bool, rest: String), opus(String), enroll(String), eyes(Eyes.Mode), dock(Bool), moods, active(Bool), ask(String) }
+enum Local: Equatable { case restart, new, stay, leave, cancel, stop, stopSides, side(String), type, aloud(Bool), pause, work(Bool), defaultBrain(Bool), use(claude: Bool, rest: String), opus(String), enroll(String), eyes(Eyes.Mode), dock(Bool), hide(Bool), moods, active(Bool), ask(String) }
 func route(_ raw: String) -> Local {
     let t = raw.trimmingCharacters(in: CharacterSet(charactersIn: " ,.!?")).replacingOccurrences(of: "^(thanks|thank you|salamat|okay|ok|sige|please|hey), ", with: "$1 ", options: [.regularExpression, .caseInsensitive]), n = t.split(separator: " ").count
     func m(_ p: String) -> Range<String.Index>? { t.range(of: p, options: [.regularExpression, .caseInsensitive]) }
@@ -45,7 +45,9 @@ func route(_ raw: String) -> Local {
     if m(#"^(please |okay |ok |sige )*(eyes (on )?glance|glance (only|mode) eyes)( now| na| please)*$"#) != nil { return .eyes(.glance) }
     if m(#"^(please |okay |ok |sige )*(live eyes|eyes live|watch me( closely)?|keep watching( me)?)( now| na| please)*$"#) != nil { return .eyes(.live) }
     if m(#"^(please |okay |ok |sige )*(turn on|open|enable) (your )?eyes( now| na| please)*$|^eyes (on|auto)$"#) != nil { return .eyes(.auto) }
-    if m(#"^(please |okay |ok |sige )*(dock( to top)?|tuck( away)?|hide yourself)( now| na| please)*$"#) != nil { return .dock(true) }
+    if m(#"^(please |okay |ok |sige )*(dock( to top)?|tuck( away)?)( now| na| please)*$"#) != nil { return .dock(true) }
+    if m(#"^(please |okay |ok |sige )*(hide( yourself| comet)?|magtago ka|tago ka)( muna| now| na| please| comet)*$"#) != nil { return .hide(true) }
+    if m(#"^(please |okay |ok |sige )*(show yourself|show up|unhide|come back|labas ka|magpakita ka)( muna| now| na| please| comet)*$"#) != nil { return .hide(false) }
     if m(#"^(please |okay |ok |sige )*(undock|float( free)?|come out)( now| na| please)*$"#) != nil { return .dock(false) }
     if m(#"^(please |okay |ok |sige )*(show( me| us)?|pakita( mo)?|patingin( ng)?)( all)?( your| ang| mga| mo)* (emotions?|feelings?|moods?|faces|emosyon)( mo| comet| please| na| nga)*$"#) != nil { return .moods }
     if m(#"^(please |okay |ok |sige |hey )*(set |switch |change )?(the )?(default|brain|model)( to| as)? (claude|claud|cloud|clod|gemini|jiminy)( now| please)*$"#) != nil
@@ -73,6 +75,7 @@ func route(_ raw: String) -> Local {
 }
 
 final class Panel: NSPanel {
+    override func constrainFrameRect(_ r: NSRect, to s: NSScreen?) -> NSRect { r }   // he can slide right off an edge
     var typing = false
     override var canBecomeKey: Bool { typing }
     // macOS flattens liquid glass in a window that is not in front; these private checks keep it liquid
@@ -155,6 +158,37 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             if newValue { claude.warm() }
             js("brain('\(brain.name)')")
             live.set("brain", newValue ? "claude" : "gemini")
+        }
+    }
+    // Hidden: off the screen but still hearing. He peeks out while there is something to hear, say or show, then tucks away again.
+    var hidden: Bool { get { prefs.bool(forKey: "hidden") } set { prefs.set(newValue, forKey: "hidden") } }
+    var wantedAt = Date(), ducked = false
+    private var away: CGFloat = 0, awayBy = CGPoint.zero, slider: Timer?   // away: 0 is his own spot, 1 is past the edge
+    func peekaboo(_ now: Date) {
+        let wanted = !hidden || busy || typing || dragging || robot || hideAt != nil || !rects.isEmpty || ["listen", "think", "work", "say", "stop"].contains(state)
+        if wanted {
+            wantedAt = now
+            guard ducked else { return }
+            ducked = false; applyPosition(); panel.orderFrontRegardless(); js("notice()"); slide(to: 0)
+        } else if !ducked, now.timeIntervalSince(wantedAt) > 1.6 {
+            ducked = true
+            // out through the nearest of the left, right and top edges, far enough that not even his hem or a prop shows
+            let f = screenFor(buddyPos).frame, p = buddyPos, gone: CGFloat = 100
+            let ways = [(p.x - f.minX, CGPoint(x: f.minX - gone - p.x, y: 0)), (f.maxX - p.x, CGPoint(x: f.maxX + gone - p.x, y: 0)), (f.maxY - p.y, CGPoint(x: 0, y: f.maxY + gone - p.y))]
+            awayBy = ways.min { $0.0 < $1.0 }!.1
+            slide(to: 1)
+        }
+    }
+    private func slide(to end: CGFloat) {
+        slider?.invalidate()
+        let from = away, start = Date()
+        slider = Timer.scheduledTimer(withTimeInterval: 1.0 / 60, repeats: true) { [weak self] t in
+            guard let self else { return t.invalidate() }
+            let u = min(1, CGFloat(Date().timeIntervalSince(start)) / 0.5), v = u - 1
+            // leaving: gathers speed. coming back: a small overshoot, then settles
+            let k = end > from ? u * u * (2.4 * u - 1.4) : 1 + 2.2 * v * v * v + 1.2 * v * v
+            self.away = from + (end - from) * k; self.applyPosition()
+            if u >= 1 { t.invalidate(); if self.ducked { self.panel.orderOut(nil) } }
         }
     }
     var paused: Bool { get { prefs.bool(forKey: "paused") } set { prefs.set(newValue, forKey: "paused") } }
@@ -267,7 +301,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         if docked {
             buddyPos = NSPoint(x: s.frame.midX, y: vf.maxY - 76)
             flipped = false
-            panel.setFrame(NSRect(x: s.frame.midX - size.width / 2, y: vf.maxY - size.height, width: size.width, height: size.height), display: true)
+            panel.setFrame(NSRect(x: s.frame.midX - size.width / 2 + awayBy.x * away, y: vf.maxY - size.height + awayBy.y * away, width: size.width, height: size.height), display: true)
             lay("layout(false,0,true)")
             return
         }
@@ -279,8 +313,8 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             let midLine = vf.minY + vf.height * 0.44
             if !flipped && buddyPos.y < midLine - 24 { flipped = true } else if flipped && buddyPos.y > midLine + 24 { flipped = false }
         }
-        let px = buddyPos.x - (hillX + 80)
-        let py = flipped ? (buddyPos.y - 80) : (buddyPos.y + 80 - size.height)
+        let px = buddyPos.x - (hillX + 80) + awayBy.x * away
+        let py = (flipped ? (buddyPos.y - 80) : (buddyPos.y + 80 - size.height)) + awayBy.y * away
         panel.setFrame(NSRect(x: px, y: py, width: size.width, height: size.height), display: true)
         // Shift bubble horizontally if buddy sits near left/right edge so answers never clip
         let halfBubble: CGFloat = 204
@@ -676,8 +710,12 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             eyes.mode = mode
             let msg: String = mode == .off ? "**Eyes off.** Camera closed." : mode == .glance ? "**Eyes on glance.** I'll only look when you ask." : mode == .live ? "**Live Eyes on.** I can see you and watch what you hold up." : "**Eyes on Auto.** Live when plugged in, glance-only on battery."
             finish(msg)
+        case .hide(let on):
+            finish(on ? "Hiding. Say my name and I'll peek." : "I'm back.")
+            hidden = on
         case .dock(let on):
             docked = on
+            if !on { hidden = false }
             finish(on ? "**Docked** at the top." : "**Floating free.** Drag me anywhere on your screen.")
         case .moods: showMoods()
         case .ask(let q):
@@ -1130,6 +1168,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     }
     func beat() {
         let m = NSEvent.mouseLocation, f = panel.frame, x = m.x - f.minX, y = m.y - f.minY, now = Date()
+        peekaboo(now)
         let hill = hillRect()
         let over = hill.contains(CGPoint(x: x, y: y)) || rects.contains { $0.insetBy(dx: -4, dy: -4).contains(CGPoint(x: x, y: f.height - y)) }
         let pass = !dragging && (robot || !over)
@@ -1336,6 +1375,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         add("Proactive show & tell", eyes.proactive, to: em) { self.eyes.proactive.toggle() }
         emi.submenu = em; m.addItem(emi)
         m.addItem(.separator())
+        add("Hide (still listening)", hidden) { self.hidden.toggle() }
         add("Dock to top", docked) { self.docked.toggle() }
         add("Reset position") { prefs.removeObject(forKey: "buddyX"); prefs.removeObject(forKey: "buddyY"); self.docked = false; self.place() }
         add("New chat") { self.startNew(); self.finish("New chat.") }
