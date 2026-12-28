@@ -9,6 +9,8 @@ private final class Friend: NSObject, WKScriptMessageHandler {
     var order: Int
     private let pill = PillState()
     private var panel: NSPanel?, web: WKWebView?, ready = false, up = false, leaving = false, open = false, overAt = Date.distantPast, sent = "", list: [[String: Any]] = []
+    private var doneAt: Date?, doneKey = ""
+    var visible: Bool { up && !leaving }
     private var grabbed: (mouse: NSPoint, at: NSPoint, moved: Bool)?
     private var at = NSPoint.zero, screen = NSRect.zero, side: CGFloat = 1, builder = 0
     var below: () -> NSPanel? = { nil }
@@ -34,9 +36,31 @@ private final class Friend: NSObject, WKScriptMessageHandler {
         w.loadFileURL(u.url!, allowingReadAccessTo: page.deletingLastPathComponent())
         panel = p; web = w
     }
+    private func hide() {
+        if up, !leaving { leaving = true; if pin == nil { place(at, animate: true) }; js("leave()") }
+    }
+    private func key(_ chats: [[String: Any]]) -> String {
+        chats.compactMap { c -> String? in
+            guard let id = c["id"] as? String else { return nil }
+            return "\(id)@\((c["since"] as? NSNumber)?.intValue ?? 0)"
+        }.sorted().joined(separator: ",")
+    }
+    func wake() {
+        if !list.isEmpty, doneAt == nil, !doneKey.isEmpty { doneAt = Date(); update(list) }
+    }
     func update(_ chats: [[String: Any]]) {
         list = chats
-        if chats.isEmpty { if up, !leaving { leaving = true; if pin == nil { place(at, animate: true) }; js("leave()") }; return }
+        if chats.isEmpty { doneAt = nil; doneKey = ""; hide(); return }
+        if chats.allSatisfy({ ($0["state"] as? String) == "done" }) {
+            let k = key(chats)
+            if k != doneKey { doneKey = k; doneAt = Date() }
+            if doneAt == nil { hide(); return }
+            if let at = doneAt, Date().timeIntervalSince(at) >= 6, !open, grabbed == nil, Date().timeIntervalSince(overAt) >= 1 {
+                doneAt = nil; hide(); return
+            }
+        } else {
+            doneAt = nil; doneKey = ""
+        }
         if panel == nil { build() }
         guard ready, !leaving else { return }
         if let d = try? JSONSerialization.data(withJSONObject: list, options: .sortedKeys), let s = String(data: d, encoding: .utf8), s != sent { sent = s; js("show(\(s))") }
@@ -113,7 +137,7 @@ final class Friends {
     private let all = [Friend("claude", 0), Friend("gemini", 1)]
     private var readAt = Date.distantPast, chats: [[String: Any]] = [], helloTill = Date.distantPast
     // "show me your partners": out to say hello even with nothing running; a friend with real chats keeps showing those
-    func hello() { helloTill = Date().addingTimeInterval(6); readAt = .distantPast }
+    func hello() { helloTill = Date().addingTimeInterval(6); readAt = .distantPast; for f in all { f.wake() } }
     var below: () -> NSPanel? = { nil } { didSet { for f in all { f.below = below } } }
     func follow(_ p: NSPoint, on vf: NSRect) { for f in all { f.follow(p, on: vf) } }
     func beat(_ m: NSPoint, robot: Bool, builder: Int) {
@@ -125,7 +149,7 @@ final class Friends {
             for f in all { f.update(chats.filter { $0["ai"] as? String == f.ai }) }
         }
         // the one friend that is out takes the first place
-        let claude = chats.contains { $0["ai"] as? String == "claude" }
+        let claude = all[0].visible
         for (i, f) in all.enumerated() { f.beat(m, robot: robot, builder: builder, order: i == 1 && claude ? 1 : 0) }
     }
 }
