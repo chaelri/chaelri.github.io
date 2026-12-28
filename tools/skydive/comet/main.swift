@@ -264,6 +264,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             self.eyes.cancelGlance(); if self.enrolling != nil { self.enrolling = nil; return self.toast("I did not hear a full sentence. Try again when it is quiet.", "stop", secs: 5, phone: false) }; if self.staying, !self.paused, !self.typing, !self.isSpeaking, !self.busy, !self.awayPaused { self.hold(); return self.settle() }; guard self.state == "listen" || self.state == "think" else { return }; self.busy ? self.show("think") : self.rest() } }
         ear.onAlive = { [weak self] v in DispatchQueue.main.async { note("mic level \(String(format: "%.4f", v))"); if v < 0.00001 { self?.toast("The microphone is on but silent. Check it in System Settings, Sound.", "stop", secs: 10, phone: false) } } }
         ear.onLevel = { [weak self] v in DispatchQueue.main.async { self?.heardLevel(v) } }
+        ear.onVoice = { [weak self] v in DispatchQueue.main.async { self?.voice(v) } }
         eyes.onModeChange = { [weak self] m in self?.js("setEyes(\(m))") }
         eyes.onGlint = { [weak self] in self?.js("glint()") }
         eyes.onDenied = { [weak self] in self?.toast("Allow Camera access for Island in System Settings, Privacy to use Eyes.", "stop", secs: 10, phone: false) }
@@ -460,7 +461,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             // Said to Karla by name: dropped right here
             if Gate.toSomeone(clean) {
                 note("said to someone by name — dropped here"); notForMe(); glance()
-                eyes.cancelGlance(); hold(); return settle()
+                eyes.cancelGlance(); hold(); settle(); return shrug()
             }
             let answering = Date() < expectUntil && Gate.plainAnswer(clean)   // "yes" to what he just asked
             // An answer is still in front of him: he is talking with Comet. Softer talk counts (the echo canceller shrinks
@@ -471,11 +472,11 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             let isControl = (localRoute != .ask(clean))
             if replying || active ? voiced(pcm, or: rms) < 0.007 : rms < 0.014 {
                 note("quiet unnamed drop (level \(String(format: "%.4f", rms)))")
-                eyes.cancelGlance(); hold(); return settle()
+                eyes.cancelGlance(); hold(); settle(); return shrug()
             }
             if wordCount < 2, Date() >= expectUntil, !isControl {
                 note("short unnamed drop (\(wordCount)w)")
-                eyes.cancelGlance(); hold(); return settle()
+                eyes.cancelGlance(); hold(); settle(); return shrug()
             }
 
             // Gate 2: Local Charlie vs Karla voiceprint + 25s two-person conversation cooldown
@@ -484,18 +485,18 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
                 if vid.speaker == .karla || vid.speaker == .other && !active {
                     note("room voice (\(vid.speaker.rawValue) c=\(String(format: "%.2f", vid.charlie)) k=\(String(format: "%.2f", vid.karla)) f0=\(Int(vid.f0))Hz) — stepping back 25s")
                     setRoomCooldown(25)
-                    eyes.cancelGlance(); hold(); return settle()
+                    eyes.cancelGlance(); hold(); settle(); return shrug()
                 }
             }
             if !active, Date() < roomChatUntil, !answering, !replying {
                 note("room cooldown active — ignoring unnamed speech")
-                eyes.cancelGlance(); hold(); return settle()
+                eyes.cancelGlance(); hold(); settle(); return shrug()
             }
 
             // Gate 3: the camera. Turned away, or nobody in front of a Mac nobody is touching: not for him.
             if !active, !answering, !replying, !testWav, eyes.turnedAway || eyes.nobody && idleFor() > 60 {
                 note("eyes: \(eyes.nobody ? "nobody there" : "looking away") — ignoring unnamed speech")
-                eyes.cancelGlance(); hold(); return settle()
+                eyes.cancelGlance(); hold(); settle(); return shrug()
             }
 
             if replying || Date() < expectUntil, !clicked, Talk.unfinished(clean) { return wait(clean, named: false, rms, pcm) }
@@ -558,6 +559,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         }
     }
     func act(_ c: Call, _ t: String) {
+        if c != .none { perked = false }
         // still listening while it starts: he may only have taken a breath
         if case .ask = route(t) { lastVoice = (t, c == .none ? .followUp : .asked, Date()); ear.open(6) } else { lastVoice = nil; ear.cancel() }
         let expecting = Date() < expectUntil
@@ -630,8 +632,34 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             do { self.ear.check(); try self.mic.start(); note("listening on \(self.mic.engine.inputNode.inputFormat(forBus: 0).sampleRate) Hz") } catch { note("mic: \(error.localizedDescription)"); self.toast("The microphone did not start.", "stop", secs: 8) }
         } }
     }
+    // Charlie picked "hand to ear, then verdict": he perks up and bounces while someone talks close by, and looks away when it was not for him.
+    var perked = false, heardAt = Date.distantPast, kickedAt = Date.distantPast
+    func voice(_ v: Float?) {
+        guard !paused, !busy, !typing, !isSpeaking, phoneSince == nil else { return }
+        guard let v else {
+            guard perked else { return }
+            js("mic(0)")
+            let at = heardAt   // no verdict came (nothing was written down): back to how he was
+            return DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in
+                guard let self, self.perked, self.heardAt == at else { return }
+                self.perked = false; if self.state == "listen" { self.settle() }
+            }
+        }
+        if perked, state != "listen" { perked = false }   // something else took over since
+        if !perked {
+            guard ["rest", "idle", "stay"].contains(state) else { return }
+            perked = true; js("notice()"); show("listen")
+        }
+        heardAt = Date(); js("mic(\(v))")
+        if v > 0.7, Date().timeIntervalSince(kickedAt) > 0.22 { kickedAt = Date(); js("kick(70,1.4)") }
+    }
+    func shrug() {
+        guard perked else { return }
+        perked = false; if state == "listen" { rest() }; feel("aside", 2.4)
+    }
     // quiet: he is still talking, so no sound over his words; the face says it
     func woke(quiet: Bool = false) {
+        perked = false
         clickedDone = false
         if isSpeaking { stopSpeaking() }
         if !quiet { if let s = wakeSound { s.stop(); s.play() } else { NSSound(named: "Tink")?.play() } }
@@ -892,7 +920,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
                 note("not for Comet (quick gate, \(took)s)"); glance()
                 lastVoice = nil
                 if err == nil { notForMe() }
-                hold(); return
+                hold(); shrug(); return
             }
             // it may still be wrong, so the main half hears how it came in, and asks before it sends or changes anything
             let how: Why = gateAsked ? .answer : .passed
@@ -920,7 +948,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         }
         ear.setAllowStop(false); eyes.setBusy(false)
         busySince = nil; lastMeta = ""; js("meta('')"); guide.finish()
-        if why != .asked, err == nil, ["-", "–", "—", ""].contains(plain(a ?? "").trimmingCharacters(in: CharacterSet(charactersIn: " ."))) { note("not for Comet"); glance(); if why == .passed || why == .answer { notForMe() }; live.drop(); live.publish(); rest(); hold(); return }
+        if why != .asked, err == nil, ["-", "–", "—", ""].contains(plain(a ?? "").trimmingCharacters(in: CharacterSet(charactersIn: " ."))) { note("not for Comet"); glance(); if why == .passed || why == .answer { notForMe() }; live.drop(); live.publish(); rest(); hold(); shrug(); return }
         note("\(b.name) \(err == nil ? "answered" : "failed: \(err!)") in \(took)s")
         // said first, checked after: the line for the check is not for Charlie
         var text = (a ?? "Done.").trimmingCharacters(in: .whitespacesAndNewlines), check = ""
@@ -1429,7 +1457,7 @@ func running() -> pid_t? {
 func hear(_ files: [String]) -> Never {
     let ear = Ear(), t0 = Date(), left = DispatchGroup()
     func say(_ s: String) { print(String(format: "%5.1f ", Date().timeIntervalSince(t0)) + s) }
-    ear.log = { say($0) }; ear.onWake = { say("WAKE") }; ear.onNotice = { say("NOTICE") }; ear.onPartial = { t, p in say("  … \(t) (\(String(format: "%.3f", p)))") }; ear.onNothing = { say("nothing") }; ear.onSent = { say($0 ? "SENT, thinking" : "SENT") }; ear.onFinal = { c, _, r, _ in say("FINAL \(c) rms=\(String(format: "%.3f", r))") }
+    ear.log = { say($0) }; ear.onWake = { say("WAKE") }; ear.onNotice = { say("NOTICE") }; ear.onPartial = { t, p in say("  … \(t) (\(String(format: "%.3f", p)))") }; ear.onNothing = { say("nothing") }; ear.onVoice = { v in say(v.map { String(format: "VOICE %.2f", $0) } ?? "VOICE stopped") }; ear.onSent = { say($0 ? "SENT, thinking" : "SENT") }; ear.onFinal = { c, _, r, _ in say("FINAL \(c) rms=\(String(format: "%.3f", r))") }
     left.enter()
     Thread.detachNewThread {
         for f in files {

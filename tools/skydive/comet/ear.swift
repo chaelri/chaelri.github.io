@@ -122,6 +122,9 @@ enum Talk {
 final class Ear {
     let q = DispatchQueue(label: "comet.ear")
     var onWake: () -> Void = {}, onNotice: () -> Void = {}, onPartial: (String, Float) -> Void = { _, _ in }, onFinal: (Call, String, Float, [Float]) -> Void = { _, _, _, _ in }, onNothing: () -> Void = {}, onSent: (Bool) -> Void = { _ in }, onLevel: (Float) -> Void = { _ in }
+    var onVoice: (Float?) -> Void = { _ in }   // someone is talking close to the Mac, named or not; nil when it stops
+    private var close = 0
+    private func hushed() { if close >= 8 { onVoice(nil) }; close = 0 }
     var log: (String) -> Void = { _ in }, trace: (String) -> Void = { _ in }, onAlive: (Float) -> Void = { _ in }
     private var alive: [Float]? = []
     func check() { q.async { self.alive = [] } }
@@ -145,7 +148,7 @@ final class Ear {
     } }
     func cancel() { q.async { self.gen += 1; self.command = false; self.called = false; self.reset() } }
     func setDeaf(_ d: Bool) { q.async { self.deaf = d; self.reset() } }
-    private func reset() { inSeg = false; seg = []; pre = []; loud = 0; quiet = 0; checked = 0; trimmed = false; id += 1; busy = false; words = 0; grewAt = 0; peak = 0; said = ""; noticed = false }
+    private func reset() { hushed(); inSeg = false; seg = []; pre = []; loud = 0; quiet = 0; checked = 0; trimmed = false; id += 1; busy = false; words = 0; grewAt = 0; peak = 0; said = ""; noticed = false }
 
     func feed(_ s: [Float]) {
         q.async {
@@ -173,6 +176,7 @@ final class Ear {
             return
         }
         seg += f; quiet = on ? 0 : quiet + step
+        if rms >= 0.025 { close += 1; if close >= 8, close % 3 == 2 { onVoice(min(1, rms * 16)) } } else if quiet > sec / 2 { hushed() }
         if command {
             let wait = Int(Talk.pause(said) * 16000)
             // his last words are still being written down: they may say he is not done
@@ -247,7 +251,7 @@ final class Ear {
                 self.grewAt = self.seg.count
             } }
         }
-        if ended { inSeg = false; seg = []; pre = []; loud = 0 }
+        if ended { hushed(); inSeg = false; seg = []; pre = []; loud = 0 }
     }
     private func finish(_ s: [Float], clicked: Bool = false) {
         let strip = called, only = said.isEmpty || Name.call(said) == .bare   // just the name: the request is still coming
