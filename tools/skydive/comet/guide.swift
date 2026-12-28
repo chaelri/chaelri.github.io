@@ -202,14 +202,13 @@ final class Guide {
             for x in Self.sights(name, input, &cwd) {
                 switch x {
                 case .hands: hands()
-                case .folder(let d): if Self.shown(d) { dir = d; add("folder \(d)", "folder \"\(d)\"") }
+                case .folder(let d): dir = d
                 case .file(let f):
                     file = f
                     guard Self.shown(f), !Private.file(f), FileManager.default.fileExists(atPath: f) else { break }
                     let ext = (f as NSString).pathExtension.lowercased()
                     if ext == "html" { show(page: f, built: false) }
                     else if ["png", "jpg", "jpeg", "gif", "webp", "heic", "pdf", "mp4", "mov"].contains(ext) { add("look \(f)", "look \"\(f)\"") }
-                    else { pick(f) }
                 case .page(let f): file = f; if Self.shown(f), FileManager.default.fileExists(atPath: f) { show(page: f) }
                 case .site(let u): add("page \(u)", "page \"\(u)\"" + (u.contains("google.com/search") ? " --text" : ""))
                 case .pushed: break   // once it is through
@@ -220,9 +219,9 @@ final class Guide {
             guard let k = tools.removeValue(forKey: id) else { return }
             if let f = k.file { preview.writing(f, nil) }
             if e["failed"] as? Bool == true { return }
-            if let f = k.file, k.cmd.isEmpty, !k.name.contains("read"), !k.name.contains("view"), Self.shown(f), !Private.file(f), FileManager.default.fileExists(atPath: f) { f.hasSuffix(".html") ? show(page: f) : pick(f) }
+            if let f = k.file, k.cmd.isEmpty, !k.name.contains("read"), !k.name.contains("view"), Self.shown(f), !Private.file(f), FileManager.default.fileExists(atPath: f), f.hasSuffix(".html") { show(page: f) }
             if !k.cmd.isEmpty { var c = cwd; for case .pushed(let d) in Self.shell(k.cmd, &c) { deploy(d) } }
-            if let d = k.dir, let hit = Self.found(e["out"] as? String ?? "", in: d) { onSee(Scene.folder(d, pick: hit)); add("folder \(d) \(hit)", "folder \"\(d)\" \"\(hit)\"", replacing: "folder \(d)") }
+            if let d = k.dir, let hit = Self.found(e["out"] as? String ?? "", in: d) { onSee(Scene.folder(d, pick: hit)) }
         default: break
         }
     }
