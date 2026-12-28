@@ -13,6 +13,13 @@ enum Scene {
     private static func short(_ s: String, _ n: Int = 40) -> String { s.count <= n ? s : String(s.prefix(n - 1)) + "…" }
     static func host(_ u: String) -> String { (URL(string: u)?.host ?? u).replacingOccurrences(of: "^www\\.", with: "", options: .regularExpression) }
 
+    // What he calls a site, never its address.
+    static func name(_ u: String) -> String {
+        let h = host(u), known = ["youtube.com": "YouTube", "mail.google.com": "Gmail", "google.com": "Google", "github.com": "GitHub", "facebook.com": "Facebook", "messenger.com": "Messenger", "instagram.com": "Instagram", "netflix.com": "Netflix", "drive.google.com": "Google Drive", "chatgpt.com": "ChatGPT", "claude.ai": "Claude", "calendar.google.com": "Google Calendar"]
+        if let n = known[h] { return n }
+        let part = h.split(separator: ".")
+        return part.count > 1 ? String(part[part.count - 2]).capitalized : "a page"
+    }
     static func site(_ u: String) -> Step {
         guard let c = URLComponents(string: u), let h = c.host else { return step("page", "Opening a page", "a page") }
         func q(_ n: String) -> String? { c.queryItems?.first { $0.name == n }?.value?.replacingOccurrences(of: "+", with: " ") }

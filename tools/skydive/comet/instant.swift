@@ -121,7 +121,7 @@ func instant(_ raw: String) -> (() -> String)? {
     }
 
     let sites = ["youtube": "https://www.youtube.com", "yt": "https://www.youtube.com", "gmail": "https://mail.google.com", "my gmail": "https://mail.google.com", "google": "https://www.google.com", "github": "https://github.com", "facebook": "https://www.facebook.com", "messenger": "https://www.messenger.com", "instagram": "https://www.instagram.com", "netflix": "https://www.netflix.com", "google drive": "https://drive.google.com", "chatgpt": "https://chatgpt.com", "claude": "https://claude.ai", "google calendar": "https://calendar.google.com"]
-    if let r = rest("(open|launch|go to|buksan( mo)?( ang| yung)?) (the )?"), let u = sites[r] { return { go(u); return "**\(Scene.host(u))** is open." } }
+    if let r = rest("(open|launch|go to|buksan( mo)?( ang| yung)?) (the )?"), let u = sites[r] { return { go(u); return "**\(Scene.name(u))** is open." } }
 
     // sound
     if m("(turn (the )?)?volume up|(turn (it )?up|lakasan)( mo)?( ang| yung)?( the)?( volume| sound)?|louder") { return { setVolume(volume() + 15) } }

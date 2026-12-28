@@ -214,7 +214,7 @@ final class Brain {
             return q.isEmpty ? "Searching the web" : "Searching \"\(clip(q, 28))\""
         case "read_url_content", "webfetch", "open_browser_url", "read_browser_page":
             let u = str(["Url", "url"])
-            return host(u).map { "Checking \($0)" } ?? "Reading a page"
+            return host(u).map { _ in "Checking \(Scene.name(u))" } ?? "Reading a page"
         case "run_command", "bash":
             let rawCmd = str(["CommandLine", "command"]), cmd = rawCmd.lowercased()
             if cmd.contains("answer.json") { return "Waiting for your choice" }
@@ -401,7 +401,7 @@ final class Brain {
         }
     }
     private func end(_ raw: String?, _ err: String?) {
-        let felt = raw.map(Feel.take), a = felt.map { Bold.tidy($0.text) }; mood = felt?.mood
+        let felt = raw.map(Feel.take), a = felt.map { Bold.tidy($0.text).replacingOccurrences(of: #" ?\((https?://)?(www\.)?[\w-]+(\.[\w-]+)*\.(com|ph|io|me|net|org|ai)(/[^)\s]*)?\)"#, with: "", options: .regularExpression) }; mood = felt?.mood
         // first the same one again, then one that thinks harder, then Charlie hears what was tried
         if err == nil, done != nil, tries < 2, kind == .claude || kind == .gemini, let a, gaveUp(a) {
             tries += 1; onRetry()
