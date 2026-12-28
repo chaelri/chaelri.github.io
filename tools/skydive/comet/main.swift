@@ -138,6 +138,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         set { prefs.set(newValue, forKey: "docked"); applyPosition() }
     }
     var buddyPos = NSPoint.zero, flipped = false, dragStartMouse: NSPoint?, dragStartBuddy = NSPoint.zero, dragging = false
+    private var lastSavedPos: (Int, Int)? = nil
     var roomChatUntil = Date.distantPast, roomUI = false, enrolling: String?, awayPaused = false, screenLocked = false, screenOff = false, gating = false, refused = 0, sinceNo = 0, stillOn = "", enrollLeft = 0, enrollTill = Date.distantPast
     var misses = 0, gateNext: String?, gateAsked = false   // room talk that was not for him, in a row
     var petX: CGFloat = 0, petAt = Date.distantPast, petWay: CGFloat = 0, petTurns = 0, petDir: CGFloat = 0, petted = 0
@@ -298,6 +299,15 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         applyPosition()
     }
     private func lay(_ l: String) { if ready, l != laid { laid = l; js(l) } }
+    private func savePos() {
+        guard !dragging, let mainMaxY = NSScreen.screens.first?.frame.maxY else { return }
+        let x = Int(buddyPos.x.rounded()), y = Int((mainMaxY - buddyPos.y).rounded())
+        if let prev = lastSavedPos, prev.0 == x, prev.1 == y { return }
+        lastSavedPos = (x, y)
+        if let d = try? JSONSerialization.data(withJSONObject: ["x": x, "y": y]) {
+            try? d.write(to: URL(fileURLWithPath: bling + "/comet-pos.json"), options: .atomic)
+        }
+    }
     func applyPosition() {
         let s = screenFor(buddyPos), vf = s.visibleFrame
         if docked {
@@ -305,6 +315,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             flipped = false
             panel.setFrame(NSRect(x: s.frame.midX - size.width / 2 + awayBy.x * away, y: vf.maxY - size.height + awayBy.y * away, width: size.width, height: size.height), display: true)
             lay("layout(false,0,true)")
+            savePos()
             return
         }
         // Keep buddy comfortably inside visible screen bounds
@@ -325,6 +336,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         else if buddyPos.x + halfBubble > vf.maxX - 12 { dx = (vf.maxX - 12) - (buddyPos.x + halfBubble) }
         dx = max(-132, min(132, dx))
         lay("layout(\(flipped),\(Int(dx.rounded())),false)")
+        savePos()
     }
     // The display lights up before Charlie unlocks it, so both have to be clear before the mic opens again.
     func setAway(locked: Bool? = nil, off: Bool? = nil) {
