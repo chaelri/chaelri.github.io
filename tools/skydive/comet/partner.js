@@ -31,7 +31,7 @@ function fill() {
   P.className = (dir < 0 ? 'left' : '') + (isOpen ? ' on' : ''); const w = 432, H = P.offsetHeight, x = dir > 0 ? place() - 60 : place() + 60 - w, y = clamp(BY - H / 2, 2, 238 - H); P.style.left = x + 'px'; P.style.top = y + 'px'; const k = [x, y, w, H, isOpen] + ''; if (k != fill.was) { fill.was = k; post({ t: 'pill', x, y, w, h: H, on: isOpen, tip: place() - x }) } }
 
 // ---- called by partner.swift
-const jobs = l => { list = l; if (l.length) fill() }, side = d => { if (d == dir) return; dir = d; if (t0 < 0) bx = place(); if (list.length) fill() };
+const jobs = l => { list = l; if (l.length) fill() }, side = (d, snap) => { if (d == dir) return; dir = d; if (t0 < 0 || snap) bx = place(); if (list.length) fill() };
 const split = d => { side(d); bx = place(); t0 = performance.now(); gone = 0; p = 0; did = {}; mood = ''; eta = null; mate.s.pose = null }, leave = () => { if (t0 >= 0 && !gone) { gone = performance.now(); open(false) } };
 const open = on => { isOpen = on; fill(); $('p').classList.toggle('on', on) };
 const once = (k, f) => { if (!did[k]) { did[k] = 1; f() } };
