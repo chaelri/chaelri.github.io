@@ -102,15 +102,38 @@ enum Timers {
     }
 }
 
-// nil: not one of these. Otherwise the closure does it and returns what to say.
-func instant(_ raw: String) -> (() -> String)? {
+// MARK: user instants. Saved when Charlie says "add to instant" or "make that an instant".
+private func normalizeInstant(_ raw: String) -> String {
     var t = raw.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: " ,.!?"))
     t = t.replacingOccurrences(of: "^((please|paki|okay|ok|sige|hey|uh+|um+|can you|could you|pwede bang?)[, ]+)+", with: "", options: .regularExpression)
     t = t.replacingOccurrences(of: #"^i (?=(?:open|launch|go to|close|quit|mute|unmute|pause|play|skip|lock)\b)"#, with: "", options: .regularExpression)
     t = t.replacingOccurrences(of: #"^mag[- ]?op[ei]n(?: ng| ang| yung)? "#, with: "open ", options: .regularExpression)
-    t = t.replacingOccurrences(of: "( (please|po|nga|naman|for me|muna))+$", with: "", options: .regularExpression)
+    return t.replacingOccurrences(of: "( (please|po|nga|naman|for me|muna))+$", with: "", options: .regularExpression)
+}
+enum UserInstants {
+    static var all: [String: String] {
+        get { (prefs.dictionary(forKey: "userInstants") as? [String: String]) ?? [:] }
+        set { prefs.set(newValue, forKey: "userInstants") }
+    }
+    static func match(_ t: String) -> String? { all[t] }
+    static func saveLast() -> String {
+        let isMeta = { (s: String) in s.range(of: "^(add|make|save).{0,20}instant", options: [.regularExpression, .caseInsensitive]) != nil }
+        guard let last = app?.recent.last(where: { !isMeta($0.q) && !$0.a.isEmpty && $0.a != "(did not finish)" }) else {
+            return "Nothing recent to add to instant."
+        }
+        let key = normalizeInstant(last.q)
+        guard !key.isEmpty else { return "Nothing recent to add to instant." }
+        var map = all; map[key] = last.a; all = map
+        return "Added **\"\(last.q)\"** to instant."
+    }
+}
+
+// nil: not one of these. Otherwise the closure does it and returns what to say.
+func instant(_ raw: String) -> (() -> String)? {
+    let t = normalizeInstant(raw)
     func m(_ p: String) -> Bool { t.range(of: "^(" + p + ")$", options: .regularExpression) != nil }
     func rest(_ p: String) -> String? { guard let r = t.range(of: "^(" + p + ")", options: .regularExpression) else { return nil }; let s = t[r.upperBound...].trimmingCharacters(in: CharacterSet(charactersIn: " ,.:")); return s.isEmpty ? nil : s }
+    if m("(add( (that|this|it))? to|make( (that|this|it))?( as)? an?|save( (that|this|it))?( as| to)?( an?)?) instant") { return { UserInstants.saveLast() } }
     if m("(show( me)?|let me see|can i see|call|(i)?pakita( mo)?|labas mo)( (your|ur|the|yung|ang|si))? (partner|builder)( mo)?") { return { DispatchQueue.main.async { Partner.visit() }; return "Here's my partner." } }
     if m("(can you |do you )?hear me|are you (there|listening)|naririnig mo( ba)?( ako| ko)?") { return { "Yes, I can hear you." } }
     // the camera window
@@ -228,6 +251,7 @@ func instant(_ raw: String) -> (() -> String)? {
             }
         }
     }
+    if let reply = UserInstants.match(t) { return { reply } }
     return nil
 }
 
