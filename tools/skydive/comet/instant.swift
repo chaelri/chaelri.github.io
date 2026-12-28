@@ -120,6 +120,12 @@ func instant(_ raw: String) -> (() -> String)? {
         return { a.terminate(); return "Closing **\(a.localizedName ?? r)**. It asks first if something isn't saved." }
     }
 
+    if m("(go to |open |buksan( mo)?( ang| yung)? )?(my )?messages") {
+        let u = osa("tell application \"Google Chrome\" to get URL of active tab of front window").lowercased()
+        if u.contains("tiktok.com") { return { go("https://www.tiktok.com/messages"); return "TikTok **Messages** is open." } }
+        if u.contains("instagram.com") { return { go("https://www.instagram.com/direct/inbox/"); return "Instagram **Messages** is open." } }
+    }
+
     let devo = "https://chaelri.github.io/devo/"
     let sites = ["youtube": "https://www.youtube.com", "yt": "https://www.youtube.com", "gmail": "https://mail.google.com", "my gmail": "https://mail.google.com", "google": "https://www.google.com", "github": "https://github.com", "facebook": "https://www.facebook.com", "messenger": "https://www.messenger.com", "instagram": "https://www.instagram.com", "netflix": "https://www.netflix.com", "google drive": "https://drive.google.com", "chatgpt": "https://chatgpt.com", "claude": "https://claude.ai", "google calendar": "https://calendar.google.com", "devo": devo, "devo app": devo, "divo": devo, "divo app": devo, "devotion": devo, "devotion app": devo]
     if let r = rest("(open|launch|go to|buksan( mo)?( ang| yung)?) (the )?"), let u = sites[r] { return { go(u); return "**\(Scene.name(u))** is open." } }
