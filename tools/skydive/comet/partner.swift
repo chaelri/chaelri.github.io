@@ -3,7 +3,7 @@ import SwiftUI
 import WebKit
 
 final class PillState: ObservableObject { @Published var rect = CGRect.zero; @Published var on = false; @Published var tip: CGFloat = 60 }
-struct Pill: View {   // the same black glass as Comet's box, without the arrow
+struct Pill: View {   // the same glass as Comet's box, without the arrow
     @ObservedObject var s: PillState
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 39, style: .continuous), a = UnitPoint(x: s.rect.width > 1 ? s.tip / s.rect.width : 0.5, y: 0.5)
@@ -11,9 +11,14 @@ struct Pill: View {   // the same black glass as Comet's box, without the arrow
             Color.clear
             ZStack {
                 if s.on {
-                    Color.clear.glassEffect(.regular.tint(.black.opacity(0.8)), in: shape)
-                        .overlay { shape.fill(.black.opacity(0.5)) }   // without it the edges turn grey over a dark page
+                    Color.clear.glassEffect(.regular.tint(.black.opacity(0.62)), in: shape)
                         .overlay { RoundedRectangle(cornerRadius: 24, style: .continuous).fill(.black.opacity(0.4)).padding(12).blur(radius: 9).clipShape(shape) }
+                        .overlay {   // the same blue light Comet's box catches, from the top
+                            Color.clear.overlay {
+                                Ellipse().fill(EllipticalGradient(stops: [.init(color: Color(red: 0.26, green: 0.52, blue: 0.96).opacity(0.28), location: 0), .init(color: Color(red: 0.61, green: 0.45, blue: 0.80).opacity(0.10), location: 0.55), .init(color: Color(red: 0.61, green: 0.45, blue: 0.80).opacity(0), location: 1)]))
+                                    .frame(width: 360, height: 168).position(x: s.rect.width / 2, y: 0)
+                            }.clipShape(shape).allowsHitTesting(false)
+                        }
                         .transition(.scale(scale: 0.2, anchor: a).combined(with: .opacity))
                 }
             }.frame(width: s.rect.width, height: s.rect.height).offset(x: s.rect.minX, y: s.rect.minY)
@@ -49,7 +54,7 @@ final class Partner: NSObject, WKScriptMessageHandler {
     private func js(_ s: String) { web?.evaluateJavaScript(s) }
     private func build() {
         let cfg = WKWebViewConfiguration(), f = NSRect(origin: .zero, size: size); cfg.userContentController.add(self, name: "partner")
-        let w = WKWebView(frame: f, configuration: cfg), p = NSPanel(contentRect: f, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        let w = WKWebView(frame: f, configuration: cfg), p = Panel(contentRect: f, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         w.setValue(false, forKey: "drawsBackground")
         p.isOpaque = false; p.backgroundColor = .clear; p.hasShadow = false; p.level = .statusBar; p.hidesOnDeactivate = false; p.isReleasedWhenClosed = false
         p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
