@@ -56,8 +56,8 @@ enum Call: Equatable {
     case mid(String)     // "open YouTube for me, Comet", or only talking about it: everything around the name
 }
 enum Name {
-    // Whisper often writes Comet as "Comment" or "Commit", which people also really say, so those need more proof
-    static let exact = "(?:comet|komet|commet)", like = "(?:comment|commit|comit)", open = "(?:^|[.!?…-]\\s*)\\W*"
+    // Whisper often writes Comet as "Comment" or "Commit", which people also really say, so those only count where a name would go
+    static let exact = "(?:comet|komet|commet)", like = "(?:comment|commit|comit|komit|komment|kamet|comets)", open = "(?:^|[.!?…-]\\s*)\\W*"
     static let about = "(?!['’]s\\b|\\s+(?:is|was|has|had|does|did|will|says|said|and|or|ay|yung)\\b)"
     // cut: the sound starts in the middle of something. more: he may still be talking.
     static func call(_ t: String, cut: Bool = false, more: Bool = false) -> Call {
@@ -73,8 +73,8 @@ enum Name {
         func direct(_ r: String) -> Call { !r.isEmpty ? .direct(r) : before.isEmpty || more ? .bare : .mid(t) }
         if let r = after("\\b(?:hey|hi|uy|oy|yo)\\W+(?:\(exact)|\(like))\\b") ?? after("\\b(?:ok|okay)\\W+\(exact)\\b") { return direct(r) }
         if let r = after("\(open)\(exact)\\b\(about)") { return direct(r) }
-        if let r = after("\(cut ? "[.!?…-]\\s*\\W*" : open)\(like)[,.!:?]"), !(r.isEmpty && more) { return direct(r) }
-        if !cut, let r = after("^\\W*\(like)\\b(?!\\W*(?:on|down|below|section|sections|the|to|in|and|this|that|your|if|or|is|was|for|a|with|it|here|what|changes|message)\\b)"), !(r.isEmpty && more) { return direct(r) }
+        // Charlie: whatever sounds like Comet will do. At the start of a sentence no other proof is asked for.
+        if let r = after("\(cut ? "[.!?…-]\\s*\\W*" : open)(?:(?:okay|ok|sige|so)\\W+)?\(like)\\b"), !(r.isEmpty && more) { return direct(r) }
         if after("\\b\(exact)\\b") != nil || !more && after(",\\s*\(like)\\W*$") != nil { return .mid(t) }
         return .none
     }
