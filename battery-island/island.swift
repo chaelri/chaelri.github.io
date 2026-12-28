@@ -9159,6 +9159,22 @@ struct BrainMap: View {
     var map: some View {
         GeometryReader { g in
             Canvas { c, _ in draw(c) }
+                .overlay {
+                    if let me = brain.spots[""], me.r > 1 {
+                        ZStack {
+                            Circle()
+                                .fill(RadialGradient(colors: [CometFace.color(0x4285F4).opacity(0.28), CometFace.color(0x34A853).opacity(0.12), .clear], center: .center, startRadius: 0, endRadius: me.r * 1.45))
+                                .frame(width: me.r * 2.9, height: me.r * 2.9)
+                            if still {
+                                Image(nsImage: CometArt.logo).resizable().scaledToFit().frame(width: me.r * 1.65, height: me.r * 1.65)
+                            } else {
+                                CometFace().frame(width: me.r * 1.8, height: me.r * 1.8)
+                            }
+                        }
+                        .position(me.p)
+                        .allowsHitTesting(false)
+                    }
+                }
                 .onContinuousHover { p in if case .active(let at) = p { let h = hit(at); if h != over { over = h } } else { over = nil } }
                 .gesture(SpatialTapGesture().onEnded { t in let h = hit(t.location); withAnimation(.easeOut(duration: 0.2)) { picked = h == picked ? nil : h } })
                 .onAppear { brain.fit(g.size, now: true) }
@@ -9211,35 +9227,50 @@ struct BrainMap: View {
             tip.move(to: CGPoint(x: to.x + cos(e) * 4, y: to.y + sin(e) * 4)); for k in [2.55, -2.55] { tip.addLine(to: CGPoint(x: to.x + cos(e + k) * 9, y: to.y + sin(e + k) * 9)) }
             tip.closeSubpath(); c.fill(tip, with: col)
         }
-        func ball(_ s: Brain.Spot, _ col: Color, _ o: Double, ring: Bool) {
+        func ball(_ s: Brain.Spot, _ col: Color, _ o: Double, ring: Bool, hub: Bool = false) {
             let q = CGRect(x: s.p.x - s.r, y: s.p.y - s.r, width: s.r * 2, height: s.r * 2)
-            c.fill(Path(ellipseIn: q), with: .color(Color(white: 0.12)))
-            c.fill(Path(ellipseIn: q), with: .radialGradient(Gradient(colors: [col.opacity(o), col.opacity(o * 0.62)]), center: CGPoint(x: s.p.x - s.r * 0.35, y: s.p.y - s.r * 0.45), startRadius: 0, endRadius: s.r * 1.7))
-            if ring { c.stroke(Path(ellipseIn: q.insetBy(dx: -4, dy: -4)), with: .color(.white), lineWidth: 2) }
+            let path = Path(ellipseIn: q)
+            // black frosted liquid glass core + soft colored light glow + specular rim
+            c.fill(path, with: .color(.black.opacity(hub ? 0.62 : 0.72)))
+            c.fill(path, with: .radialGradient(Gradient(stops: [
+                .init(color: col.opacity(o * (hub ? 0.34 : 0.78)), location: 0),
+                .init(color: col.opacity(o * (hub ? 0.14 : 0.38)), location: 0.6),
+                .init(color: col.opacity(o * 0.08), location: 1)
+            ]), center: CGPoint(x: s.p.x - s.r * 0.32, y: s.p.y - s.r * 0.42), startRadius: 0, endRadius: s.r * 1.65))
+            // subtle top-left glass specular highlight
+            c.stroke(path, with: .linearGradient(Gradient(stops: [
+                .init(color: .white.opacity(hub ? 0.32 : 0.36 * o), location: 0),
+                .init(color: col.opacity(hub ? 0.18 : 0.28 * o), location: 0.5),
+                .init(color: .white.opacity(0.06), location: 1)
+            ]), startPoint: CGPoint(x: q.minX, y: q.minY), endPoint: CGPoint(x: q.maxX, y: q.maxY)), lineWidth: 1.1)
+            if ring { c.stroke(Path(ellipseIn: q.insetBy(dx: -4, dy: -4)), with: .color(.white.opacity(0.9)), lineWidth: 2) }
         }
         for n in brain.nodes { if let s = spots[n.id] { ball(s, Self.tint(n.kind), Self.alpha(n) * on(n.id), ring: n.id == picked) } }
         for h in brain.hubs {
             guard let s = spots["hub:" + h.name] else { continue }
-            let id = "hub:" + h.name; ball(s, .white, (id == over ? 0.3 : 0.2) * (on(id) < 1 ? 0.6 : 1), ring: id == picked)
-let ls = Brain.lines(h.name)
+            let id = "hub:" + h.name; ball(s, .white, (id == over ? 0.45 : 0.28) * (on(id) < 1 ? 0.6 : 1), ring: id == picked, hub: true)
+            let ls = Brain.lines(h.name)
             for (k, l) in ls.enumerated() { c.draw(Text(l).font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(on(id) < 1 ? 0.5 : 1)), at: CGPoint(x: s.p.x, y: s.p.y + (CGFloat(k) - CGFloat(ls.count - 1) / 2) * 15)) }
         }
-        c.draw(Image(nsImage: CometArt.logo), in: CGRect(x: me.p.x - me.r * 0.8, y: me.p.y - me.r * 0.8, width: me.r * 1.6, height: me.r * 1.6))
         for n in brain.nodes { if let s = spots[n.id], !s.title.isEmpty, n.id != over || n.id == picked { name(c, s, s.title, s.sub, on(n.id)) } }
         // the one under the pointer always says what it is, over everything else
         if let id = over, id != picked || spots[id]?.title.isEmpty == true, let n = brain.nodes.first(where: { $0.id == id }), var s = spots[id] {
             let t = Brain.cut(n.say, 46), w = Brain.wide(t, true) + 24, edge = (spots.values.map { $0.p.x }.max() ?? s.p.x) + 40
             s.p.x = min(max(s.p.x, w / 2 + 4), max(edge - w / 2, w / 2 + 4))
-            c.fill(Path(roundedRect: CGRect(x: s.p.x - w / 2, y: s.p.y + s.r + 4, width: w, height: 24), cornerRadius: 12), with: .color(Color(white: 0.24)))
+            let pillRect = CGRect(x: s.p.x - w / 2, y: s.p.y + s.r + 4, width: w, height: 24), pillPath = Path(roundedRect: pillRect, cornerRadius: 12)
+            c.fill(pillPath, with: .color(.black.opacity(0.76)))
+            c.stroke(pillPath, with: .linearGradient(Gradient(colors: [.white.opacity(0.28), .white.opacity(0.06)]), startPoint: CGPoint(x: pillRect.minX, y: pillRect.minY), endPoint: CGPoint(x: pillRect.maxX, y: pillRect.maxY)), lineWidth: 1)
             c.draw(Text(t).font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(.white), at: CGPoint(x: s.p.x, y: s.p.y + s.r + 16))
         }
     }
     private func name(_ c: GraphicsContext, _ s: Brain.Spot, _ t: String, _ sub: String, _ o: Double) {
         let y = s.p.y + s.r + 10
-        // a line never runs through a name
-        c.fill(Path(roundedRect: CGRect(x: s.p.x - s.label.width / 2 - 4, y: y - 8, width: s.label.width + 8, height: s.label.height), cornerRadius: 8), with: .color(Color(white: 0.1).opacity(0.8)))
-        c.draw(Text(t).font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(o < 1 ? 0.4 : 1)), at: CGPoint(x: s.p.x, y: y))
-        if !sub.isEmpty { c.draw(Text(sub).font(.system(size: 12, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(o < 1 ? 0.3 : 0.7)), at: CGPoint(x: s.p.x, y: y + 16)) }
+        // a line never runs through a name: frosted black glass pill
+        let r = CGRect(x: s.p.x - s.label.width / 2 - 6, y: y - 9, width: s.label.width + 12, height: s.label.height + 2), p = Path(roundedRect: r, cornerRadius: 9)
+        c.fill(p, with: .color(.black.opacity(0.68 * (o < 1 ? 0.65 : 1))))
+        c.stroke(p, with: .linearGradient(Gradient(colors: [.white.opacity(0.18 * o), .white.opacity(0.04 * o)]), startPoint: CGPoint(x: r.minX, y: r.minY), endPoint: CGPoint(x: r.maxX, y: r.maxY)), lineWidth: 0.8)
+        c.draw(Text(t).font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(o < 1 ? 0.45 : 1)), at: CGPoint(x: s.p.x, y: y))
+        if !sub.isEmpty { c.draw(Text(sub).font(.system(size: 12, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(o < 1 ? 0.35 : 0.72)), at: CGPoint(x: s.p.x, y: y + 16)) }
     }
     func legend(short: Bool) -> some View {
         HStack(spacing: 16) {
@@ -9248,13 +9279,21 @@ let ls = Brain.lines(h.name)
             }
             if !short { HStack(spacing: 6) { Image(systemName: "arrow.right").font(.system(size: 11, weight: .bold)).foregroundStyle(Self.tint("page")); Text("Said next") } }
         }
-        .font(.system(size: 12, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
-        .frame(height: 16)
+        .font(.system(size: 12, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.78)).lineLimit(1)
+        .padding(.horizontal, 14).padding(.vertical, 6)
+        .background {
+            let pill = Capsule()
+            Color.clear
+                .glassEffect(.regular.tint(.black.opacity(0.55)), in: pill)
+                .overlay { pill.stroke(LinearGradient(colors: [.white.opacity(0.22), .white.opacity(0.05)], startPoint: .top, endPoint: .bottom), lineWidth: 1) }
+        }
     }
 
     // MARK: the one he picked
     @ViewBuilder func about(_ id: String) -> some View {
         let n = brain.nodes.first { $0.id == id }
+        let tintCol = n.map { Self.tint($0.kind) } ?? CometFace.color(0x4285F4)
+        let cardShape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 8) {
                 Text(n.map { $0.kind == "note" ? "Comet remembers" : $0.say } ?? String(id.dropFirst(4)))
@@ -9282,7 +9321,18 @@ let ls = Brain.lines(h.name)
             } else { said("\(brain.nodes.filter { "hub:" + $0.on == id }.count) things Comet knows here") }
         }
         .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.1)))
+        .background {
+            Color.clear
+                .glassEffect(.regular.tint(.black.opacity(0.62)), in: cardShape)
+                .overlay {
+                    EllipticalGradient(colors: [tintCol.opacity(0.22), .clear], center: .topLeading, startRadiusFraction: 0, endRadiusFraction: 0.9)
+                        .clipShape(cardShape)
+                        .allowsHitTesting(false)
+                }
+                .overlay {
+                    cardShape.stroke(LinearGradient(colors: [.white.opacity(0.26), .white.opacity(0.05)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
+                }
+        }
     }
     private func names(_ ids: [String]) -> String { ids.prefix(3).compactMap { i in brain.nodes.first { $0.id == i }?.say }.joined(separator: "\n") }
     private func said(_ t: String) -> some View { Text(t).font(.system(size: 13, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.9)).textSelection(.enabled).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading) }
