@@ -9557,7 +9557,7 @@ struct WhereMap: View {
         if let w = place.way {
             let s = place.spots["watch"], live = s?.trip == w.id && (s?.age ?? 999) < 180
             HStack(spacing: 12) {
-                Image(systemName: live ? s?.icon ?? "flag.fill" : w.by == "walk" ? "figure.walk" : "car.fill").font(.system(size: 24, weight: .heavy)).frame(width: 32)
+                Image(systemName: live ? s?.icon ?? "flag.fill" : w.by == "walk" ? "figure.walk" : w.by == "moto" ? "motorcycle.fill" : "car.fill").font(.system(size: 24, weight: .heavy)).frame(width: 32)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(live && s?.turn != nil ? "In \(Where.far(s?.turnM ?? 0)), \(s!.turn!.prefix(1).lowercased() + s!.turn!.dropFirst())" : w.name).font(.system(size: 15, weight: .bold, design: .rounded)).lineLimit(1)
                     Text("\(Where.mins(live ? s?.secs ?? w.secs : w.secs)) to \(w.name), \(Where.far(live ? s?.left ?? w.dist : w.dist))").font(.system(size: 12, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.7)).lineLimit(1)

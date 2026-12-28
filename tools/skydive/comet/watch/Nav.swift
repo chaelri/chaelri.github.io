@@ -89,6 +89,21 @@ import UserNotifications
             begin(n); up(n)
         }
     }
+    @Published var switching = false
+    // on foot, motorcycle or car, in the middle of a trip: a new way from here (from the start he named, if he is not on it yet)
+    func change(_ by: By) {
+        By.ride = by
+        guard let t = trip, by != t.by, !switching else { return }
+        let start = t.start != nil && track?.joined != true ? t.line.first : nil
+        guard let from = start ?? me?.coordinate else { return }
+        switching = true; plannedAt = Date()
+        Task {
+            defer { switching = false }
+            guard var n = try? await Planner.plan(from: from, to: Planner.item(t.end, t.name), by: by, id: t.id, rev: t.rev + 1, sub: t.sub), trip?.id == t.id else { return WKInterfaceDevice.current().play(.failure) }
+            n.made = max(n.made, t.made + 1); if start != nil { n.start = t.start }
+            WKInterfaceDevice.current().play(.success); begin(n); up(n)
+        }
+    }
     // "Where to?" on the watch: found and planned here
     func go(_ q: String, _ by: By? = nil) {
         guard let l = me else { trouble = denied ? "Location is off for Comet. Turn it on in the watch's Settings." : "Still finding where you are. Try again in a moment."; return }
@@ -144,23 +159,25 @@ private struct Me: View {
 struct WayMap: View {
     @ObservedObject var guide: Guide
     var small = false
-    @Binding var free: Bool          // he moved the map himself
+    var zoom = 0.0, turn = 0.0       // his own: steps closer (crown), degrees turned (finger)
+    var whole = false                // the whole way at once
     @State private var cam: MapCameraPosition = .automatic
     @State private var heading = 0.0
 
-    private func look() {
+    private func look(_ slow: Bool = true) {
         guard let t = guide.trip, let k = guide.track else { return }
-        guard let me = guide.me, k.seen, k.off < 400 else { return cam = .rect(MKPolyline(coordinates: t.line, count: t.pts.count).boundingMapRect.insetBy(dx: -900, dy: -900)) }
+        guard !whole, let me = guide.me, k.seen, k.off < 400 else { heading = 0; let box = MKPolyline(coordinates: t.line, count: t.pts.count).boundingMapRect, pad = max(900, max(box.width, box.height) * 0.3)
+            return cam = .rect(box.insetBy(dx: -pad, dy: -pad * (small ? 1 : 2))) }   // room for the panels over it
         // closer when a turn is near
-        let near = (k.next?.m ?? 500) < (t.by == .walk ? 60 : 250), d = t.by == .walk ? (near ? 260.0 : 420) : (near ? 600 : 1300)
-        heading = k.way
+        let near = (k.next?.m ?? 500) < (t.by == .walk ? 60 : 250), d = (t.by == .walk ? (near ? 260.0 : 420) : (near ? 600 : 1300)) / pow(2, zoom)
+        heading = k.way + turn
         // a little under the middle of what the panels leave free
         let up = small ? 0 : d * 0.03, r = heading * .pi / 180, c = me.coordinate
         let mid = CLLocationCoordinate2D(latitude: c.latitude + up * cos(r) / 111_320, longitude: c.longitude + up * sin(r) / (111_320 * cos(c.latitude * .pi / 180)))
-        withAnimation(.easeInOut(duration: 0.9)) { cam = .camera(MapCamera(centerCoordinate: mid, distance: small ? d * 0.8 : d, heading: heading, pitch: 0)) }
+        withAnimation(slow ? .easeInOut(duration: 0.9) : nil) { cam = .camera(MapCamera(centerCoordinate: mid, distance: small ? d * 0.8 : d, heading: heading, pitch: 0)) }
     }
     var body: some View {
-        Map(position: $cam, interactionModes: small ? [] : [.pan, .zoom]) {
+        Map(position: $cam, interactionModes: []) {
             if let t = guide.trip, let k = guide.track {
                 MapPolyline(coordinates: k.ahead).stroke(road, style: StrokeStyle(lineWidth: small ? 6 : 8, lineCap: .round, lineJoin: .round))
                 Annotation("", coordinate: t.end, anchor: .bottom) { Image(systemName: "mappin.circle.fill").font(.system(size: small ? 20 : 28, weight: .bold)).foregroundStyle(.white, color(agy[1])) }
@@ -170,10 +187,11 @@ struct WayMap: View {
         .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
         .mapControlVisibility(.hidden)
         .onAppear { look() }
-        .onChange(of: guide.me) { if !free { look() } }
-        .onChange(of: guide.trip) { free = false; look() }
-        .onChange(of: free) { if !free { look() } }
-        .onChange(of: cam.positionedByUser) { if cam.positionedByUser { free = true } }
+        .onChange(of: guide.me) { look() }
+        .onChange(of: guide.trip) { look() }
+        .onChange(of: whole) { look() }
+        .onChange(of: zoom) { look(false) }
+        .onChange(of: turn) { look(false) }
     }
 }
 
@@ -196,10 +214,9 @@ private func when(_ s: Double) -> String { Date().addingTimeInterval(s).formatte
 // Under Comet: the next turn and a small live map. A tap opens the whole thing.
 struct SmallWay: View {
     @ObservedObject var guide: Guide
-    @State private var never = false
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            WayMap(guide: guide, small: true, free: $never).frame(height: 92).allowsHitTesting(false)
+            WayMap(guide: guide, small: true).frame(height: 92).allowsHitTesting(false)
             VStack(alignment: .leading, spacing: 8) {
                 Turn(guide: guide, big: false)
                 HStack {
@@ -223,23 +240,61 @@ struct BigWay<Buddy: View>: View {
     var words: String                    // what Comet is doing or just said
     var passing: Bool                    // an answer: read, then out of the way of the road
     @ViewBuilder var buddy: Buddy
-    @State private var free = false
+    @State private var zoom = UserDefaults.standard.double(forKey: "zoom")   // `-zoom 1 -turn 90`, to look at them
+    @State private var turn = UserDefaults.standard.double(forKey: "turn")
+    @State private var whole = UserDefaults.standard.bool(forKey: "whole")
+    @State private var last: Double?
+    @State private var picking = UserDefaults.standard.bool(forKey: "pick")
+    @FocusState private var crown: Bool
     @State private var shown = true
+    private var free: Bool { abs(zoom) > 0.05 || abs(turn) > 1 || whole }
+    private func home() { zoom = 0; turn = 0; whole = false }
+    private func round(_ icon: String, _ name: String, on: Bool = false, _ go: @escaping () -> Void) -> some View {
+        Button(action: go) {
+            Image(systemName: icon).font(.system(size: 15, weight: .bold)).foregroundStyle(on ? .black : .white).frame(width: 36, height: 36)
+                .background(on ? road : glass, in: Circle()).frame(width: 40, height: 40).contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityLabel(name)
+    }
     var body: some View {
         ZStack {
-            WayMap(guide: guide, free: $free).ignoresSafeArea()
+            // the crown zooms, a finger circling the map turns it
+            GeometryReader { g in
+                WayMap(guide: guide, zoom: zoom, turn: turn, whole: whole).contentShape(Rectangle())
+                    .gesture(DragGesture(minimumDistance: 4).onChanged { v in
+                        let a = atan2(v.location.y - g.size.height / 2, v.location.x - g.size.width / 2) * 180 / .pi
+                        if let l = last { var d = a - l; if d > 180 { d -= 360 }; if d < -180 { d += 360 }; whole = false; turn = (turn - d).truncatingRemainder(dividingBy: 360) }
+                        last = a
+                    }.onEnded { _ in last = nil })
+            }
+            .focusable().focused($crown)
+            .digitalCrownRotation($zoom, from: -4, through: 2, by: 0.05, sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
+            .onChange(of: zoom) { whole = false }
+            .ignoresSafeArea()
             VStack(spacing: 0) {
                 Turn(guide: guide, big: true).frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.leading, 22).padding(.trailing, 14).padding(.top, 14).padding(.bottom, 8)
                     .background(UnevenRoundedRectangle(bottomLeadingRadius: 24, bottomTrailingRadius: 24, style: .continuous).fill(glass))
                 Spacer(minLength: 0)
+                HStack(spacing: 0) {
+                    if picking {   // how he is going
+                        Spacer(minLength: 0)
+                        ForEach(By.allCases, id: \.self) { b in round(b.icon, b.name, on: guide.trip?.by == b) { guide.change(b); withAnimation { picking = false } } }
+                        Spacer(minLength: 0)
+                    } else {
+                        round(guide.switching ? "ellipsis" : guide.trip?.by.icon ?? "figure.walk", "Change how you're going") { withAnimation { picking = true } }
+                        Spacer(minLength: 0)
+                        // a pinch of the hand that wears the watch (Double Tap) does the same
+                        round("point.topleft.down.to.point.bottomright.curvepath", whole ? "Back to me" : "Show the whole way", on: whole) { if whole { home() } else { whole = true } }
+                            .handGestureShortcut(.primaryAction)
+                    }
+                }.padding(.horizontal, 8).padding(.bottom, 2)
                 if !words.isEmpty, shown {
                     Text(words).font(.system(size: 13, weight: .medium, design: .rounded)).foregroundStyle(.white).lineLimit(3).frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 12).padding(.vertical, 8).background(glass, in: RoundedRectangle(cornerRadius: 16, style: .continuous)).padding(.horizontal, 10).padding(.bottom, 4)
                         .transition(.opacity)
                 }
                 HStack(spacing: 4) {
-                    Button { withAnimation(.spring(response: 0.36, dampingFraction: 0.85)) { if free { free = false } else { guide.full = false } } } label: {
+                    Button { withAnimation(.spring(response: 0.36, dampingFraction: 0.85)) { if free { home() } else { guide.full = false } } } label: {
                         Image(systemName: free ? "location.fill" : "chevron.down").font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
                             .frame(width: 36, height: 36).background(.white.opacity(0.16), in: Circle()).frame(width: 44, height: 48).contentShape(Rectangle())
                     }.buttonStyle(.plain).accessibilityLabel(free ? "Back to me" : "Make the map small")
@@ -253,6 +308,8 @@ struct BigWay<Buddy: View>: View {
                 .background(UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24, style: .continuous).fill(glass))
             }.ignoresSafeArea()
         }
+        .onAppear { crown = true }
+        .task(id: picking) { if picking, !UserDefaults.standard.bool(forKey: "pick") { try? await Task.sleep(for: .seconds(6)); if !Task.isCancelled { withAnimation { picking = false } } } }
         .task(id: words) { shown = true; if passing { try? await Task.sleep(for: .seconds(7)); if !Task.isCancelled { withAnimation { shown = false } } } }
     }
 }
@@ -269,7 +326,7 @@ struct WhereTo: View {
                 Label(guide.finding.isEmpty ? "Where to?" : "Finding \(guide.finding)…", systemImage: "magnifyingglass").font(.system(size: 16, weight: .bold, design: .rounded))
             } onSubmit: { t in let q = t.trimmingCharacters(in: .whitespacesAndNewlines); if !q.isEmpty { guide.go(q, way) } }
             if !guide.trouble.isEmpty { Text(guide.trouble).font(.system(size: 13, weight: .medium, design: .rounded)).foregroundStyle(color(hex(0xFFA8A1))).listRowBackground(Color.clear) }
-            Picker("Go", selection: $by) { Text("Best way").tag("auto"); Text("Walk").tag("walk"); Text("Drive").tag("drive") }
+            Picker("Go", selection: $by) { Text("Best way").tag("auto"); Text("Walking").tag("walk"); Text("Motorcycle").tag("moto"); Text("Car").tag("drive") }
             ForEach(guide.recent, id: \.self) { p in Button { guide.go(p, way) } label: { Label(p, systemImage: "clock").font(.system(size: 15, weight: .semibold, design: .rounded)).lineLimit(1) } }
         }
         .navigationTitle("Directions")

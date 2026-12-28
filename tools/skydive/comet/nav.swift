@@ -16,6 +16,7 @@ enum Nav {
     static var v: Double { book.v }
     static var trip: Trip? { book.trip.flatMap { Date().timeIntervalSince1970 - $0.made / 1000 < 6 * 3600 ? $0 : nil } }
     static func keep(_ t: Trip?) {
+        if let t { By.ride = t.by }
         book = Book(v: (Date().timeIntervalSince1970 * 1000).rounded(), trip: t)
         if let d = try? JSONEncoder().encode(book) { _ = FileManager.default.createFile(atPath: file, contents: d, attributes: [.posixPermissions: 0o600]) }
         app?.live.set("nv", book.v)
@@ -42,7 +43,7 @@ enum Nav {
         if has("(?:stop|end|cancel|close|itigil(?: mo)?|tapusin(?: mo)?)(?: the| my| ang| yung)? (?:directions?|navigation|navigating|route|trip|map|maps)|(?:we'?re|i'?m) here(?: already)?|(?:nandito|andito) na (?:ako|tayo|kami)") { return trip == nil && t.range(of: "direction|navigat", options: .regularExpression) == nil ? nil : .stop }
         if trip != nil {
             if has("(?:how (?:far|long|much (?:longer|further))|what'?s the eta|eta|malayo pa(?: ba)?|gaano pa(?: ba)?(?: katagal| kalayo)?|are we there yet)(?: (?:is it|to go|left|until (?:we|i) (?:arrive|get there)|(?:am i|are we)|pa|ba|tayo|ako))*") { return .left }
-            if let g = groups("(?:make (?:it|that) |switch to |change (?:it )?to |i'?ll |(?:show |give )(?:me )?)?(?:the )?(walk|walking|drive|driving|by car|on foot|maglalakad|lakad|naka-?kotse)(?: directions?)?(?: instead| (?:na )?lang| ako| tayo)*") { return .by(by(g[0])!) }
+            if let g = groups("(?:make (?:it|that) |switch to |change (?:it )?to |i'?ll |(?:show |give )(?:me )?)?(?:the )?(\\w*(?:walk|driv|riding|ride)\\w*(?: (?:a |the |my )?(?:motorcycle|motorbike|motor|vehicle|car))?|(?:by |naka-?)?(?:motorcycle|motorbike|motor|vehicle|car|kotse|sasakyan)|angkas|joyride|on foot|maglalakad|lakad)(?: mode)?(?: directions?)?(?: instead| (?:na )?lang| ako| tayo)*") { return .by(by(g[0])!) }
         }
         if let g = groups("(?:where(?:'?s| is| are)|nasa?an(?: na)?(?: ang| yung)?|find|locate|hanapin mo(?: ang| yung)?) (?:my |the )?(watch|apple watch|phone|iphone|mac|macbook|laptop)(?: ko)?") {
             return .whereIs(g[0].contains("watch") ? "watch" : g[0].contains("phone") ? "phone" : "mac")
@@ -51,7 +52,7 @@ enum Nav {
         if let g = groups("(?:save|remember|mark|set|i-?save mo|tandaan mo)(?: ang| yung)? (?:this place|this spot|this location|my location|where i am|here|lugar na (?:ito|to)) (?:as|bilang) (?:my |the )?(.{2,40})") { return .save(g[0]) }
         // the way he wants to go can be at the start or the end
         var way: By?
-        if let g = groups("(.+?) (?:by (?:car|foot|motor|motorcycle|grab|taxi)|on foot|walking|driving|naka-?kotse|(?:mag)?lalakad(?: lang)?|lakad(?: lang)?)"), let r = t.range(of: g[0]) { way = by(String(t[r.upperBound...])); t = g[0] }
+        if let g = groups("(.+?) (?:(?:by|riding|on) (?:a |the |my )?(?:car|foot|motor|motorcycle|motorbike|vehicle|grab|taxi|angkas|joyride)|naka-?(?:motor|angkas|sasakyan)|on foot|walking|driving|naka-?kotse|(?:mag)?lalakad(?: lang)?|lakad(?: lang)?)"), let r = t.range(of: g[0]) { way = by(String(t[r.upperBound...])); t = g[0] }
         let how = "(?:(walking|driving|walk|drive|car) )?"
         let asks: [(String, Int, Int, Int)] = [   // pattern, where the way, the place and the start are
             ("(?:(?:show|give|get|find|open|start|pull up|pakita|ipakita|bigyan)(?: mo)?(?: me| us| ako)?(?: ng| ang)? )?(?:the |a )?\(how)(?:directions?|direksyon|route|way|navigation|map)(?: ng)? from (.+?) (?:to|papunta(?:ng)?(?: sa)?) (.+)", 0, 2, 1),
@@ -74,7 +75,9 @@ enum Nav {
         }
         return nil
     }
-    private static func by(_ t: String) -> By? { t.isEmpty ? nil : t.contains("walk") || t.contains("foot") || t.contains("lakad") ? .walk : .drive }
+    private static func by(_ t: String) -> By? {
+        t.isEmpty ? nil : ["walk", "foot", "lakad"].contains(where: t.contains) ? .walk : ["motor", "angkas", "joyride"].contains(where: t.contains) ? .moto : .drive
+    }
 
     // MARK: places he named himself ("save this place as home")
     private static var named: [String: [Double]] { FileManager.default.contents(atPath: spots).flatMap { try? JSONDecoder().decode([String: [Double]].self, from: $0) } ?? [:] }

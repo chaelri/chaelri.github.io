@@ -2,10 +2,15 @@
 // compile this same file: the Mac plans when Charlie asks, the watch follows it with its own GPS and plans again when he strays.
 import MapKit
 
-enum By: String, Codable { case walk, drive
+enum By: String, Codable, CaseIterable { case walk, moto, drive   // Apple has no motorcycle routes: the car's way, off expressways and tolls
     var kind: MKDirectionsTransportType { self == .walk ? .walking : .automobile }
-    var icon: String { self == .walk ? "figure.walk" : "car.fill" }
-    var words: String { self == .walk ? "on foot" : "by car" }
+    var icon: String { self == .walk ? "figure.walk" : self == .moto ? "motorcycle.fill" : "car.fill" }
+    var words: String { self == .walk ? "on foot" : self == .moto ? "by motorcycle" : "by car" }
+    var name: String { self == .walk ? "Walking" : self == .moto ? "Motorcycle" : "Car" }
+    static var ride: By {   // what he rode last
+        get { UserDefaults.standard.string(forKey: "ride").flatMap(By.init) ?? .drive }
+        set { if newValue != .walk { UserDefaults.standard.set(newValue.rawValue, forKey: "ride") } }
+    }
 }
 
 struct Trip: Codable, Equatable {
@@ -132,8 +137,9 @@ enum Planner {
         throw Lost(say: "I couldn't find **\(q)** on the map.")
     }
     static func plan(from: CLLocationCoordinate2D, to: MKMapItem, by asked: By?, id: String = UUID().uuidString, rev: Int = 0, sub: String? = nil) async throws -> Trip {
-        let end = to.placemark.coordinate, by = asked ?? (metres(from, end) < 1500 ? .walk : .drive)
+        let end = to.placemark.coordinate, by = asked ?? (metres(from, end) < 1500 ? .walk : By.ride)
         let d = MKDirections.Request(); d.source = item(from); d.destination = to; d.transportType = by.kind
+        if by == .moto { d.highwayPreference = .avoid; d.tollPreference = .avoid }
         guard let r = try? await MKDirections(request: d).calculate().routes.first, r.polyline.pointCount > 1 else { throw Lost(say: "I found **\(to.name ?? "it")**, but no way there \(by.words).") }
         var c = [CLLocationCoordinate2D](repeating: .init(), count: r.polyline.pointCount); r.polyline.getCoordinates(&c, range: NSRange(location: 0, length: c.count))
         // Apple's words belong to the end of their piece of road
