@@ -1123,7 +1123,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     // The agent lives inside Comet, so a restart waits for its answer; the chat carries on after.
     func restart(_ why: String? = nil) {
         if let why, !why.isEmpty { restartNote = why }
-        guard !busy else { restarting = true; return }
+        guard !busy, hideAt == nil else { restarting = true; return }   // an answer still up is read first
         note("restarting")
         show("say"); caption("", "Be right back.")
         prefs.set(restartNote ?? "Back from a restart.", forKey: "restartedNote"); prefs.synchronize()
@@ -1269,7 +1269,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             if m != lastMeta { lastMeta = m; js("meta(\(lit(m)))") }
         }
         let sec = Int(now.timeIntervalSince1970); if sec != lastSecond { lastSecond = sec; second() }
-        if busy { step() } else if restarting { restarting = false; DispatchQueue.main.asyncAfter(deadline: .now() + 3) { self.restart() } }
+        if busy { step() } else if restarting, hideAt == nil { restarting = false; DispatchQueue.main.asyncAfter(deadline: .now() + 3) { self.restart() } }
         if let d = (try? FileManager.default.attributesOfItem(atPath: bling + "/skydive-stopped"))?[.modificationDate] as? Date, d > seenStop { seenStop = d; if busy { stop() } }
     }
     func step() {
