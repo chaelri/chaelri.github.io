@@ -1551,7 +1551,7 @@ case "local":   // local "words" ...: what the small model makes of it, nothing 
     LocalAI.shared.onReady = { next(0) }; RunLoop.main.run()
 case "jobs": for j in Jobs.book.jobs.sorted(by: { $0.used > $1.used }) { print("\(j.name)\(j.value.isEmpty ? "" : " <\(j.value)>")", j.own ? "" : "(learned)", "| used \(j.used) |", j.about, "|", j.cmds.joined(separator: " ; ").replacingOccurrences(of: "\n", with: " / ")) }
 case "forget": for a in args.dropFirst() { center.postNotificationName(channel, object: nil, userInfo: ["forget": a], deliverImmediately: true) }; print("Forgotten, if it was a learned one.")
-case "song": for a in args.dropFirst() { print(Jobs.found(a).map { "\($0.id) \($0.title)" } ?? "not found", "|", a) }
+case "song": for a in args.dropFirst() { print(Jobs.found(a).map { "\(Jobs.alike(a, $0.title) ? "play  " : "claude") \($0.id) \($0.title)" } ?? "not found", "|", a) }
 case "learn":   // learn "words" "step" ...: what would be learned from these steps, nothing is kept
     Jobs.learn(args[1], args.dropFirst(2).map { ("bash", $0.replacingOccurrences(of: "{sky}", with: sky), false) }) { j in print(j.map { "\($0.name) <\($0.value)> | \($0.about) | \($0.cmds)" } ?? "nothing"); exit(0) }
     RunLoop.main.run()

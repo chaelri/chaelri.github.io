@@ -145,8 +145,14 @@ enum Jobs {
         return (id, title)
     }
     private static func play(_ song: String, _ started: (Process) -> Void) -> String? {
-        guard song.count > 1, let v = found(song), sh("\(sky) open \"https://www.youtube.com/watch?v=\(v.id)\"", started) else { return nil }
+        guard song.count > 1, let v = found(song), alike(song, v.title), sh("\(sky) open \"https://www.youtube.com/watch?v=\(v.id)\"", started) else { return nil }
         return "Playing **\(v.title.replacingOccurrences(of: "*", with: "").prefix(70))**."
+    }
+    // YouTube always returns something. A title with none of his words means he was misheard: that is for Claude, not a random video.
+    static func alike(_ asked: String, _ title: String) -> Bool {
+        func words(_ s: String) -> [String] { s.folding(options: .diacriticInsensitive, locale: nil).lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init).filter { $0.count > 2 && !["the", "and", "song", "music"].contains($0) } }
+        let a = words(asked), t = words(title)
+        return a.isEmpty || a.contains { w in t.contains { far(w, $0) * 4 <= max(w.count, $0.count) } }
     }
     // A video page takes its own key; any other window is made full screen, never switched back out of it.
     private static func full(_ started: (Process) -> Void) -> String? {
