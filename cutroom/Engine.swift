@@ -1,0 +1,268 @@
+// Turns a clip list into something AVFoundation can play and export.
+// Preview and export share this one path, so what you see is what renders.
+
+import AVFoundation
+import CoreImage
+import Foundation
+
+enum Frame {
+    static let context = CIContext(options: [.cacheIntermediates: false])
+
+    /// Which part of the picture shows (win) and where it lands on the canvas (dest). Top-left origin.
+    static func layout(src: CGSize, out: CGSize, fill: Bool, scale: Double, x: Double, y: Double) -> (win: CGRect, dest: CGRect) {
+        guard src.width > 0, src.height > 0 else { return (.zero, .zero) }
+        var view = src
+        var dest = CGRect(origin: .zero, size: out)
+        if fill {
+            let ar = out.width / out.height
+            view.width = min(src.width, src.height * ar)
+            view.height = view.width / ar
+        } else {
+            let k = min(out.width / src.width, out.height / src.height)
+            let w = (src.width * k).rounded(), h = (src.height * k).rounded()
+            dest = CGRect(x: ((out.width - w) / 2).rounded(), y: ((out.height - h) / 2).rounded(), width: w, height: h)
+        }
+        let s = max(1, scale)
+        let w = view.width / s, h = view.height / s
+        return (CGRect(x: (src.width - w) * x, y: (src.height - h) * y, width: w, height: h), dest)
+    }
+
+    static func render(_ image: CIImage, clip: Clip, at t: Double, out: CGSize, fill: Bool) -> CIImage {
+        let f = clip.framing(at: t)
+        let img = image.transformed(by: .init(translationX: -image.extent.minX, y: -image.extent.minY))
+        let (win, dest) = layout(src: img.extent.size, out: out, fill: fill, scale: f.scale, x: f.x, y: f.y)
+        let black = CIImage(color: .black).cropped(to: CGRect(origin: .zero, size: out))
+        guard win.width > 0 else { return black }
+        // Core Image counts from the bottom, the model from the top.
+        let move = CGAffineTransform(translationX: -win.minX, y: -(img.extent.height - win.maxY))
+            .concatenating(.init(scaleX: dest.width / win.width, y: dest.height / win.height))
+            .concatenating(.init(translationX: dest.minX, y: out.height - dest.maxY))
+        return img.clampedToExtent().transformed(by: move, highQualityDownsample: true).cropped(to:
+            CGRect(x: dest.minX, y: out.height - dest.maxY, width: dest.width, height: dest.height)).composited(over: black)
+    }
+}
+
+/// The current framing of every clip. The preview reads it on each frame, so
+/// dragging the picture never has to rebuild the timeline.
+final class LiveClips {
+    static let shared = LiveClips()
+    private let lock = NSLock()
+    private var byID: [String: Clip] = [:]
+    func set(_ clips: [Clip]) {
+        let d = Dictionary(clips.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        lock.withLock { byID = d }
+    }
+    func get(_ id: String) -> Clip? { lock.withLock { byID[id] } }
+}
+
+final class Instruction: NSObject, AVVideoCompositionInstructionProtocol {
+    let timeRange: CMTimeRange
+    let enablePostProcessing = false
+    let containsTweening = true
+    let requiredSourceTrackIDs: [NSValue]?
+    let passthroughTrackID = kCMPersistentTrackID_Invalid
+    let track: CMPersistentTrackID
+    let clip: Clip
+    let still: String?
+    let orientation: CGImagePropertyOrientation
+    let missing: Bool
+    let fill: Bool
+    let live: Bool
+
+    init(range: CMTimeRange, track: CMPersistentTrackID, clip: Clip, still: String?,
+         orientation: CGImagePropertyOrientation, missing: Bool, fill: Bool, live: Bool) {
+        timeRange = range
+        self.track = track
+        requiredSourceTrackIDs = [NSNumber(value: track)]
+        self.clip = clip
+        self.still = still
+        self.orientation = orientation
+        self.missing = missing
+        self.fill = fill
+        self.live = live
+    }
+}
+
+final class Compositor: NSObject, AVVideoCompositing {
+    let sourcePixelBufferAttributes: [String: any Sendable]? = [
+        kCVPixelBufferPixelFormatTypeKey as String: [kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, kCVPixelFormatType_32BGRA],
+        kCVPixelBufferMetalCompatibilityKey as String: true,
+    ]
+    let requiredPixelBufferAttributesForRenderContext: [String: any Sendable] = [
+        kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+        kCVPixelBufferMetalCompatibilityKey as String: true,
+    ]
+    private let queue = DispatchQueue(label: "cutroom.compositor", qos: .userInteractive)
+    private let space = CGColorSpace(name: CGColorSpace.itur_709)!
+
+    func renderContextChanged(_ c: AVVideoCompositionRenderContext) {}
+
+    func startRequest(_ r: AVAsynchronousVideoCompositionRequest) {
+        queue.async {
+            autoreleasepool {
+                guard let ins = r.videoCompositionInstruction as? Instruction, let dst = r.renderContext.newPixelBuffer() else {
+                    return r.finish(with: NSError(domain: "Cutroom", code: 1))
+                }
+                let out = r.renderContext.size
+                let clip = ins.live ? (LiveClips.shared.get(ins.clip.id) ?? ins.clip) : ins.clip
+                let t = ins.clip.start + (r.compositionTime - ins.timeRange.start).seconds
+                var img: CIImage?
+                if !ins.missing {
+                    if let p = ins.still { img = Stills.shared.image(p) }
+                    else if let buf = r.sourceFrame(byTrackID: ins.track) { img = CIImage(cvPixelBuffer: buf).oriented(ins.orientation) }
+                }
+                let frame = img.map { Frame.render($0, clip: clip, at: t, out: out, fill: ins.fill) }
+                    ?? CIImage(color: .black).cropped(to: CGRect(origin: .zero, size: out))
+                Frame.context.render(frame, to: dst, bounds: CGRect(origin: .zero, size: out), colorSpace: self.space)
+                r.finish(withComposedVideoFrame: dst)
+            }
+        }
+    }
+}
+
+struct Built {
+    let composition: AVMutableComposition
+    let video: AVMutableVideoComposition
+    let duration: Double
+    let missing: Int
+    fileprivate let sound: [(clip: String, track: AVMutableCompositionTrack, at: CMTime)]
+
+    /// Volume lives in the mix, so changing it does not rebuild anything either.
+    func mix(_ clips: [Clip]) -> AVAudioMix {
+        let level = Dictionary(clips.map { ($0.id, $0.mute ? 0 : Float($0.volume)) }, uniquingKeysWith: { a, _ in a })
+        var params: [CMPersistentTrackID: AVMutableAudioMixInputParameters] = [:]
+        for s in sound {
+            let p = params[s.track.trackID] ?? AVMutableAudioMixInputParameters(track: s.track)
+            p.setVolume(level[s.clip] ?? 1, at: s.at)
+            params[s.track.trackID] = p
+        }
+        let m = AVMutableAudioMix()
+        m.inputParameters = Array(params.values)
+        return m
+    }
+}
+
+enum Engine {
+    static func time(_ s: Double) -> CMTime { CMTime(value: Int64((s * 90000).rounded()), timescale: 90000) }
+
+    static func build(_ p: Project, longEdge: Double = 1920, live: Bool) async throws -> Built {
+        let comp = AVMutableComposition()
+        // Cuts alternate between two tracks so the next shot is decoded before it is needed.
+        let v = (0..<2).map { _ in comp.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid)! }
+        let a = (0..<2).map { _ in comp.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)! }
+        let assets = Dictionary(p.assets.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let paths = Set(p.clips.compactMap { assets[$0.asset] }.filter { !$0.still }.map(\.path))
+        let sources = await withTaskGroup(of: (String, Source?).self) { g -> [String: Source] in
+            for path in paths { g.addTask { (path, await Sources.shared.get(path)) } }
+            var d: [String: Source] = [:]
+            for await (path, s) in g { d[path] = s }
+            return d
+        }
+        let blank = try await Blank.source()
+
+        var at = 0.0, missing = 0
+        var steps: [Instruction] = []
+        var sound: [(clip: String, track: AVMutableCompositionTrack, at: CMTime)] = []
+        for (i, c) in p.clips.enumerated() {
+            guard let asset = assets[c.asset] else { continue }
+            let from = time(at), to = time(at + c.length), len = to - from
+            at += c.length
+            guard len > .zero else { continue }
+            let track = v[i % 2]
+            let src = asset.still ? nil : sources[asset.path]
+            var gone = asset.still ? !asset.exists : src == nil
+
+            var placed = false
+            if let src {
+                let want = CMTimeRange(start: src.videoRange.start + time(c.start), duration: len).intersection(src.videoRange)
+                if want.duration > .zero {
+                    try track.insertTimeRange(want, of: src.video, at: from)
+                    // Sound often outlasts picture by a few frames; stretch rather than flash black.
+                    if want.duration < len { track.scaleTimeRange(CMTimeRange(start: from, duration: want.duration), toDuration: len) }
+                    placed = true
+                } else { gone = true }
+                if let sa = src.audio {
+                    let r = CMTimeRange(start: time(c.start), duration: len).intersection(src.audioRange)
+                    if r.duration > .zero {
+                        let where_ = from + (r.start - time(c.start))
+                        try a[i % 2].insertTimeRange(r, of: sa, at: where_)
+                        sound.append((c.id, a[i % 2], from))
+                    }
+                }
+            }
+            if !placed {     // photos and missing files ride on a blank clip that only keeps time
+                let take = min(len, blank.videoRange.duration)
+                try track.insertTimeRange(CMTimeRange(start: .zero, duration: take), of: blank.video, at: from)
+                if take < len { track.scaleTimeRange(CMTimeRange(start: from, duration: take), toDuration: len) }
+            }
+            if gone { missing += 1 }
+            steps.append(Instruction(range: CMTimeRange(start: from, end: to), track: track.trackID, clip: c,
+                                     still: asset.still ? asset.path : nil, orientation: src?.orientation ?? .up,
+                                     missing: gone, fill: p.fill, live: live))
+        }
+        for t in v + a where t.segments.isEmpty { comp.removeTrack(t) }
+
+        let vc = AVMutableVideoComposition()
+        vc.customVideoCompositorClass = Compositor.self
+        vc.renderSize = p.outSize(longEdge: longEdge)
+        let rate = p.frameRate
+        vc.frameDuration = CMTime(value: rate.den, timescale: rate.num)
+        vc.colorPrimaries = AVVideoColorPrimaries_ITU_R_709_2
+        vc.colorTransferFunction = AVVideoTransferFunction_ITU_R_709_2
+        vc.colorYCbCrMatrix = AVVideoYCbCrMatrix_ITU_R_709_2
+        vc.instructions = steps
+        return Built(composition: comp, video: vc, duration: at, missing: missing, sound: sound)
+    }
+
+    static func export(_ p: Project, to url: URL, fourK: Bool, hevc: Bool, progress: @escaping @MainActor (Double) -> Void) async throws {
+        let b = try await build(p, longEdge: fourK ? 3840 : 1920, live: false)
+        guard let s = AVAssetExportSession(asset: b.composition, presetName: hevc ? AVAssetExportPresetHEVCHighestQuality : AVAssetExportPresetHighestQuality) else {
+            throw NSError(domain: "Cutroom", code: 2, userInfo: [NSLocalizedDescriptionKey: "This Mac could not start an export"])
+        }
+        s.videoComposition = b.video
+        s.audioMix = b.mix(p.clips)
+        s.shouldOptimizeForNetworkUse = true
+        let watch = Task {
+            for await state in s.states(updateInterval: 0.2) {
+                if case .exporting(let pr) = state { await progress(pr.fractionCompleted) }
+            }
+        }
+        defer { watch.cancel() }
+        try await s.export(to: url, as: .mp4)
+    }
+}
+
+/// Ten minutes of nothing at one frame a second, about 20 KB, made once.
+enum Blank {
+    private static let once = Task<Source, Error> {
+        let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("Cutroom")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let url = dir.appendingPathComponent("blank.mov")
+        if let s = await Source(path: url.path), s.duration > 590 { return s }
+        let tmp = dir.appendingPathComponent("blank-\(UUID().uuidString).mov")
+        let w = try AVAssetWriter(outputURL: tmp, fileType: .mov)
+        let input = AVAssetWriterInput(mediaType: .video, outputSettings: [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 64, AVVideoHeightKey: 64])
+        let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA])
+        w.add(input)
+        guard w.startWriting() else { throw w.error ?? NSError(domain: "Cutroom", code: 3) }
+        w.startSession(atSourceTime: .zero)
+        var px: CVPixelBuffer?
+        CVPixelBufferCreate(nil, 64, 64, kCVPixelFormatType_32BGRA, nil, &px)
+        CVPixelBufferLockBaseAddress(px!, [])
+        memset(CVPixelBufferGetBaseAddress(px!)!, 0, CVPixelBufferGetDataSize(px!))
+        CVPixelBufferUnlockBaseAddress(px!, [])
+        for i in 0..<600 {
+            while !input.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(2)) }
+            adaptor.append(px!, withPresentationTime: CMTime(value: Int64(i), timescale: 1))
+        }
+        input.markAsFinished()
+        w.endSession(atSourceTime: CMTime(value: 600, timescale: 1))
+        await w.finishWriting()
+        try? FileManager.default.removeItem(at: url)
+        try FileManager.default.moveItem(at: tmp, to: url)
+        guard let s = await Source(path: url.path) else { throw NSError(domain: "Cutroom", code: 4) }
+        return s
+    }
+    static func source() async throws -> Source { try await once.value }
+}
