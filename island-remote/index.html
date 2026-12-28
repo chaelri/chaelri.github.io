@@ -738,6 +738,7 @@ html.portRotR{--st:env(safe-area-inset-right);--sb:env(safe-area-inset-left);--s
   <div class="sw"><span class="t"><b>Comet brain</b><i>Default model when you talk or type</i></span><div class="cmBrain" role="group" aria-label="Comet brain"><button type="button" id="cmBrainGem" data-brain="gemini">Gemini</button><button type="button" id="cmBrainCla" data-brain="claude">Claude</button></div></div>
   <button class="sw" id="cmActive" role="switch"><span class="t">Active mode<i>On the Mac, Comet answers without hearing his name</i></span><span class="tg"></span></button>
   <button class="sw" id="cmEar" role="switch"><span class="t">Mac listening<i>Turn off to close Comet's mic on the Mac</i></span><span class="tg"></span></button>
+  <button class="sw" id="cmWhere" role="switch"><span class="t">Share my location<i id="cmWhereI">Shows this iPhone on the Mac's map while this is open</i></span><span class="tg"></span></button>
   <button class="sw" id="cmMindOpen"><span class="t">Learned<i>What Comet can do right away</i></span><span class="ch">›</span></button>
   <button class="sw" id="peekOpen"><span class="t">Screen Peek<i>See your Mac screen while this view is open</i></span><span class="ch">›</span></button>
   <button class="sw" id="awake"><span class="t">Always On<i>Keeps the Mac on, even with the lid closed</i></span><span class="tg" id="awakeTg"></span></button>
@@ -2023,7 +2024,27 @@ const comet = (() => {
   let phase = "idle", cid = "", sentAt = 0, rec = null, stream = null, chunks = [], audio = null, buf = null, an = null, t0 = 0, note = "", shut = localStorage.cometShut || "", openSteps = "", stale = false, held = false, typing = false;
   const live = () => box.comet || {};
   const pop = (el, from) => el.animate([{transform: from, opacity: 0}, {transform: "none", opacity: 1}], {duration: 380, easing: "cubic-bezier(.2,1.2,.4,1)"});
-  const tell = async (what, more = {}) => { const r = await send("comet", {do: what, cid, ...more}); return !!r?.ok; };
+  const tell = async (what, more = {}) => { if (spot && /^(ask|voice)$/.test(what) && Date.now() - spot.at < 6e5) more = {loc: spot, ...more}; const r = await send("comet", {do: what, cid, ...more}); return !!r?.ok; };
+
+  /* Where this iPhone is, for the island's map and for directions. Safari only gives it while the app is on screen. */
+  let spot = null, watchId = null, toldAt = 0, told = null, whereBad = "";
+  const apart = (a, b) => Math.hypot((a.lat - b.lat) * 111320, (a.lon - b.lon) * 111320 * Math.cos(a.lat * Math.PI / 180));
+  function where() {
+    const want = localStorage.cometWhere === "1" && !document.hidden && navigator.geolocation;
+    if (!want) { if (watchId !== null) navigator.geolocation.clearWatch(watchId); watchId = null; return; }
+    if (watchId !== null) return;
+    watchId = navigator.geolocation.watchPosition(p => {
+      const c = p.coords; whereBad = "";
+      spot = {who: "phone", lat: c.latitude, lon: c.longitude, acc: c.accuracy, at: p.timestamp > 1e12 ? p.timestamp : Date.now(), spd: Math.max(0, c.speed || 0), ...(c.heading >= 0 && c.speed > .5 ? {hdg: c.heading} : {})};
+      const s = Date.now() - toldAt;
+      if (told && s < 6e4 && (s < 5000 || apart(told, spot) < Math.max(5, Math.min(c.accuracy / 2, 15)))) return;
+      toldAt = Date.now(); told = spot; send("comet", {do: "loc", loc: spot});
+    }, e => {
+      if (e.code !== 1) return;
+      navigator.geolocation.clearWatch(watchId); watchId = null; localStorage.cometWhere = "0"; whereBad = "Allow location for Island in your iPhone Settings, then turn it on again"; draw();
+    }, {enableHighAccuracy: true, maximumAge: 3000});
+  }
+  document.addEventListener("visibilitychange", where); setTimeout(where, 1500);
 
   /* The camera: a few small pictures go with the words, and the answer is read out. */
   let cam = null, face = "environment", shots = [], snapT = 0, camFor = "", spoken = "";
@@ -2150,6 +2171,7 @@ const comet = (() => {
     const id = sure; sure = ""; box.cometMind.items = mind().filter(k => k.id !== id); drawMind(); tell("forget", {id});
   };
   $("cmActive").onclick = () => { const on = !live().active; live().active = on; tell("set", {what: "active", on}); draw(); };
+  $("cmWhere").onclick = () => { localStorage.cometWhere = localStorage.cometWhere === "1" ? "0" : "1"; whereBad = ""; told = null; where(); draw(); };
   $("cmEar").onclick = () => { const on = !!live().off; live().off = !on; tell("set", {what: "listening", on}); draw(); };
 
   let hold = 0, x = 0, y = 0, down = false, rub = {on: false, x: 0, way: 0, turns: 0, dir: 0, n: 0, at: 0};
@@ -2267,7 +2289,8 @@ const comet = (() => {
     stale = off;
     const c = live(), busy = !!c.busy && !stale;
     syncBrain(c.brain); tips(); drawMind();
-    for (const [id, on] of [["cmActive", !!c.active], ["cmEar", !c.off]]) { $(id).setAttribute("aria-checked", on); $(id).lastElementChild.classList.toggle("on", on); }
+    $("cmWhereI").textContent = whereBad || "Shows this iPhone on the Mac's map while this is open";
+    for (const [id, on] of [["cmActive", !!c.active], ["cmEar", !c.off], ["cmWhere", localStorage.cometWhere === "1"]]) { $(id).setAttribute("aria-checked", on); $(id).lastElementChild.classList.toggle("on", on); }
     if (phase === "sent" && c.seen === cid && (busy || c.answer)) { if (busy || c.t1 > sentAt - 3000) phase = "idle"; }
     if (phase === "sent" && Date.now() - sentAt > 45000) { phase = "idle"; note = "Comet on your Mac isn't answering. Try again in a moment."; }
     const waiting = phase === "sent" && !busy, list = c.steps || [];

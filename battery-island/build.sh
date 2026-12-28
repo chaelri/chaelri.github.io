@@ -25,6 +25,8 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
   <key>CFBundleShortVersionString</key><string>1.0</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>NSLocalNetworkUsageDescription</key><string>Island sends your screen straight to your phone when both are on your Wi-Fi.</string>
+  <key>NSLocationUsageDescription</key><string>Island shows this Mac, your watch and your phone on one map, and Comet gives directions from there.</string>
+  <key>NSLocationWhenInUseUsageDescription</key><string>Island shows this Mac, your watch and your phone on one map, and Comet gives directions from there.</string>
   <key>NSMicrophoneUsageDescription</key><string>Island records your voice for the chat mic; Whisper on this Mac turns it into text.</string>
   <key>NSCameraUsageDescription</key><string>Comet optionally uses the camera for gaze filtering and when you show something to it.</string>
   <key>NSCalendarsFullAccessUsageDescription</key><string>Comet tells you when a meeting is about to start.</string>

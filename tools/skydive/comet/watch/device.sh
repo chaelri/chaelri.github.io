@@ -9,7 +9,7 @@ HOME_DIR="$HOME/Library/Application Support/Comet"
 OUT="$HOME_DIR/watch-build"
 mkdir -p "$OUT/Comet" "$OUT/CometWatch.xcodeproj"
 chmod 700 "$OUT"
-cp "$SRC/CometWatch.swift" "$SRC/Face.swift" "$SRC/Acts.swift" "$OUT/Comet/"
+cp "$SRC/CometWatch.swift" "$SRC/Face.swift" "$SRC/Acts.swift" "$SRC/Trip.swift" "$SRC/Nav.swift" "$OUT/Comet/"
 cp /System/Library/Fonts/Menlo.ttc "$OUT/Comet/"
 cp "$HOME_DIR/secrets/watch-link.txt" "$OUT/Comet/pair.txt"
 # the app icon (icon.png, 1024 square)
@@ -29,6 +29,8 @@ cat > "$OUT/Info.plist" <<'PLIST'
   <key>CFBundleShortVersionString</key><string>1.0</string>
   <key>CFBundleVersion</key><string>1</string>
   <key>NSMicrophoneUsageDescription</key><string>So you can talk to Comet.</string>
+  <key>NSLocationWhenInUseUsageDescription</key><string>For directions, and to show the watch on your Mac's island.</string>
+  <key>UIBackgroundModes</key><array><string>location</string></array>
   <key>WKBackgroundModes</key><array><string>self-care</string></array>
   <key>UIAppFonts</key><array><string>Menlo.ttc</string></array>
   <key>WKApplication</key><true/>

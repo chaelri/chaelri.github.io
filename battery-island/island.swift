@@ -18,6 +18,7 @@ import AVFoundation
 import Vision
 import Network
 import WebKit
+import MapKit
 
 // Return as a system hot key, held while a reply card is up. Not while typing elsewhere (a key in the last 2s).
 enum ReturnKey {
@@ -3380,6 +3381,7 @@ final class Coding: ObservableObject {
     @Published var showCometLog = false
     @Published var cometOpen = false   // the sidebar accordion
     @Published var cometLearned = false
+    @Published var cometMap = false
     @Published var batLog = BatSummary()
     var batLogVersion = -1
     @Published var remoteAwake = AlwaysOn.state()
@@ -4135,15 +4137,16 @@ struct Sidebar: View {
             if model.cometOpen {
                 cometItem("History", "clock", learned: false)
                 cometItem("Learned", "circle.hexagongrid.fill", learned: true)
+                cometItem("Map", "map.fill", learned: false, map: true)
             }
         }
         .padding(4)
         .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.06)))
         .padding(.horizontal, 4).padding(.top, 8)
     }
-    func cometItem(_ name: String, _ icon: String, learned: Bool) -> some View {
-        let on = model.showCometLog && model.cometLearned == learned
-        return Button { model.cometLearned = learned; model.showCometLog = true } label: {
+    func cometItem(_ name: String, _ icon: String, learned: Bool, map: Bool = false) -> some View {
+        let on = model.showCometLog && model.cometLearned == learned && model.cometMap == map
+        return Button { model.cometLearned = learned; model.cometMap = map; model.showCometLog = true } label: {
             HStack(spacing: 8) {
                 Image(systemName: icon).font(.system(size: 12, weight: .bold)).frame(width: 16)
                 Text(name).font(.system(size: 12, weight: .bold, design: .rounded))
@@ -6900,6 +6903,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if !open { self?.controlUntil = .distantPast; self?.bigText(false) }
         }
         CometPhone.start()
+        Where.shared.start()
         if r.on && r.channel != nil { r.listen() }
     }
 
@@ -8754,7 +8758,7 @@ enum CometPhone {
     private static var sent: [String: Date] = [:]
     static func extras(_ c: String, again: Bool = false) {
         let r = Remote.shared, dir = (file as NSString).deletingLastPathComponent
-        for (name, node) in [("log.json", "cometLog"), ("mind.json", "cometMind")] {
+        for (name, node) in [("log.json", "cometLog"), ("mind.json", "cometMind"), ("nav.json", "cometNav")] {
             guard let at = (try? FileManager.default.attributesOfItem(atPath: dir + "/" + name))?[.modificationDate] as? Date, again || sent[name] != at,
                   let d = FileManager.default.contents(atPath: dir + "/" + name), let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
                   let sealed = r.seal(o), let url = URL(string: Remote.db + "/ch/\(c)/m/\(node).json") else { continue }
@@ -8789,9 +8793,13 @@ enum CometPhone {
     }
     static func command(_ c: [String: Any]) {
         let what = c["do"] as? String ?? "", id = c["cid"] as? String ?? "", pics = pictures(c["shots"])
+        if let l = c["loc"] as? [String: Any] { Where.shared.got(l) }   // also comes along with a question, so "directions to ..." starts where he is
+        if what == "loc" { return }
         pushLog("comet: phone \(what)")
         switch what {
         case "listen", "cancel", "stop", "dismiss", "clearlog": tell(["phone": what, "cid": id])
+        case "trip": if let t = c["trip"] as? String, t.count < 400_000 { tell(["phone": what, "trip": t]) }
+        case "tripEnd": tell(["phone": what, "id": c["id"] as? String ?? ""])
         case "forget": tell(["phone": what, "id": String((c["id"] as? String ?? "").prefix(300))])
         case "set": tell(["phone": what, "what": c["what"] as? String ?? "", "on": c["on"] as? Bool == true ? "1" : "0"])
         case "brain": tell(["phone": "brain", "brain": c["brain"] as? String ?? "gemini", "cid": id])
@@ -9435,16 +9443,179 @@ struct BrainMap: View {
     }
 }
 
+// Where the watch, the phone and this Mac are. The first two send it sealed over the relay; only the last place of each is kept
+// (where.json, private), and Comet plans directions from it (comet/nav.swift).
+final class Where: NSObject, ObservableObject, CLLocationManagerDelegate {
+    static let shared = Where()
+    struct Spot: Codable, Equatable {
+        var lat: Double, lon: Double, acc: Double, at: Double
+        var spd: Double?, hdg: Double?, trip: String?, left: Double?, secs: Double?, turn: String?, turnM: Double?, icon: String?
+        var c: CLLocationCoordinate2D { .init(latitude: lat, longitude: lon) }
+        var age: Double { Date().timeIntervalSince1970 - at / 1000 }
+    }
+    struct Way: Equatable { var id: String, name: String, by: String, dist: Double, secs: Double, line: [CLLocationCoordinate2D]
+        static func == (a: Way, b: Way) -> Bool { a.id == b.id && a.dist == b.dist && a.line.count == b.line.count }
+    }
+    @Published var spots: [String: Spot] = [:]
+    @Published var names: [String: String] = [:]
+    @Published var way: Way?
+    @Published var denied = false
+    private static let dir = NSHomeDirectory() + "/Library/Application Support/Comet"
+    private let gps = CLLocationManager()
+    private var named: [String: (CLLocation, Date)] = [:], beat: Timer?, wayAt: Date?
+    var looking = false { didSet { if looking != oldValue { look() } } }   // the Map page is open
+
+    func start() {
+        spots = FileManager.default.contents(atPath: Self.dir + "/where.json").flatMap { try? JSONDecoder().decode([String: Spot].self, from: $0) } ?? [:]
+        gps.delegate = self; gps.desiredAccuracy = kCLLocationAccuracyBest
+        if gps.authorizationStatus == .notDetermined { gps.requestWhenInUseAuthorization() }
+        look()
+    }
+    // a Mac hardly moves: once in five minutes is enough, more often while he is looking
+    private func look() {
+        beat?.invalidate(); gps.requestLocation(); readWay()
+        beat = Timer.scheduledTimer(withTimeInterval: looking ? 20 : 300, repeats: true) { [weak self] _ in self?.gps.requestLocation() }
+        if looking { for (k, s) in spots { name(k, s) } }
+    }
+    func locationManagerDidChangeAuthorization(_ m: CLLocationManager) { denied = [.denied, .restricted].contains(m.authorizationStatus); if !denied, m.authorizationStatus != .notDetermined { m.requestLocation() } }
+    func locationManager(_ m: CLLocationManager, didFailWithError e: Error) {}
+    func locationManager(_ m: CLLocationManager, didUpdateLocations l: [CLLocation]) {
+        guard let x = l.last, x.horizontalAccuracy >= 0 else { return }
+        put("mac", Spot(lat: x.coordinate.latitude, lon: x.coordinate.longitude, acc: x.horizontalAccuracy, at: x.timestamp.timeIntervalSince1970 * 1000))
+    }
+    func got(_ d: [String: Any]) {
+        guard let who = d["who"] as? String, ["watch", "phone"].contains(who), let j = try? JSONSerialization.data(withJSONObject: d), let s = try? JSONDecoder().decode(Spot.self, from: j),
+              CLLocationCoordinate2DIsValid(s.c), s.acc >= 0, s.acc < 5000, s.at > spots[who]?.at ?? 0, s.age > -60 else { return }
+        put(who, s)
+    }
+    private func put(_ who: String, _ s: Spot) {
+        spots[who] = s
+        if let d = try? JSONEncoder().encode(spots) { _ = FileManager.default.createFile(atPath: Self.dir + "/where.json", contents: d, attributes: [.posixPermissions: 0o600]) }
+        if looking { name(who, s) }
+    }
+    // the street, asked again only after a real move
+    private func name(_ who: String, _ s: Spot) {
+        let l = CLLocation(latitude: s.lat, longitude: s.lon)
+        if let (was, at) = named[who], was.distance(from: l) < 40 || Date().timeIntervalSince(at) < 20 { return }
+        named[who] = (l, Date())
+        CLGeocoder().reverseGeocodeLocation(l, preferredLocale: Locale(identifier: "en_US")) { [weak self] p, _ in
+            guard let p = p?.first else { return }
+            let road = p.thoroughfare ?? p.name ?? ""; self?.names[who] = [road, p.subLocality ?? p.locality ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")
+        }
+    }
+    func readWay() {   // the trip under way, from Comet
+        let f = Self.dir + "/nav.json", at = (try? FileManager.default.attributesOfItem(atPath: f))?[.modificationDate] as? Date
+        guard at != wayAt else { return }
+        wayAt = at
+        guard let d = FileManager.default.contents(atPath: f), let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let t = o["trip"] as? [String: Any],
+              let id = t["id"] as? String, let pts = t["pts"] as? [[Double]], Date().timeIntervalSince1970 - (t["made"] as? Double ?? 0) / 1000 < 6 * 3600 else { return way = nil }
+        way = Way(id: id, name: t["name"] as? String ?? "", by: t["by"] as? String ?? "walk", dist: t["dist"] as? Double ?? 0, secs: t["secs"] as? Double ?? 0, line: pts.filter { $0.count == 2 }.map { .init(latitude: $0[0], longitude: $0[1]) })
+    }
+    static func far(_ m: Double) -> String { m >= 9950 ? "\(Int((m / 1000).rounded())) km" : m >= 995 ? String(format: "%.1f km", m / 1000) : "\(max(10, Int((m / 10).rounded()) * 10)) m" }
+    static func mins(_ s: Double) -> String { let m = max(1, Int((s / 60).rounded())); return m < 60 ? "\(m) min" : "\(m / 60) hr \(m % 60) min" }
+    static func ago(_ s: Double) -> String { s < 45 ? "Now" : s < 5400 ? "\(max(1, Int(s / 60))) min ago" : s < 129_600 ? "\(Int((s / 3600).rounded())) hr ago" : "\(Int(s / 86400)) days ago" }
+}
+
+struct WhereMap: View {
+    @ObservedObject private var place = Where.shared
+    @State private var cam: MapCameraPosition = .automatic
+    @State private var follow = ""      // "": all of them
+    @State private var now = Date()
+    private let tick = Timer.publish(every: 2, on: .main, in: .common).autoconnect()
+    private static let kinds: [(id: String, name: String, icon: String, color: Color)] = [
+        ("watch", "Watch", "applewatch", Color(red: 0.98, green: 0.74, blue: 0.02)), ("phone", "iPhone", "iphone", Color(red: 0.36, green: 0.78, blue: 0.47)), ("mac", "Mac", "macbook", Color(red: 0.44, green: 0.66, blue: 1))]
+    private func look() {
+        withAnimation(.easeInOut(duration: 0.8)) {
+            if let s = place.spots[follow] { cam = .camera(MapCamera(centerCoordinate: s.c, distance: place.way != nil && follow == "watch" ? 700 : 900)); return }
+            let all = place.spots.values.map(\.c) + (place.way?.line ?? [])
+            guard !all.isEmpty else { return cam = .automatic }
+            var q = MKMapRect.null; for c in all { q = q.union(MKMapRect(origin: MKMapPoint(c), size: .init(width: 1, height: 1))) }
+            let pad = max(2500, max(q.width, q.height) * 0.25); cam = .rect(q.insetBy(dx: -pad, dy: -pad))
+        }
+    }
+    private func tile(_ k: (id: String, name: String, icon: String, color: Color)) -> some View {
+        let s = place.spots[k.id], on = follow == k.id
+        let where_ = s == nil ? (k.id == "mac" ? (place.denied ? "Location is off for Island in System Settings" : "Finding it") : "Open Comet on it once") : place.names[k.id] ?? "Finding the street"
+        let gap = k.id == "mac" ? nil : s.flatMap { s in place.spots["mac"].map { CLLocation(latitude: s.lat, longitude: s.lon).distance(from: CLLocation(latitude: $0.lat, longitude: $0.lon)) } }
+        return Button { follow = on ? "" : k.id; look() } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
+                    Image(systemName: k.icon).font(.system(size: 14, weight: .bold)).foregroundStyle(k.color).frame(width: 20, height: 18)
+                    Text(k.name).font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                    Spacer(minLength: 0)
+                    if let s { Text(Where.ago(now.timeIntervalSince1970 - s.at / 1000)).font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundStyle(.white.opacity(0.62)) }
+                }
+                Text(where_).font(.system(size: 12, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.88)).lineLimit(1)
+                Text(s.map { "Within \(Int(max(1, $0.acc).rounded())) m" + (gap.map { $0 < 60 ? ", by this Mac" : ", \(Where.far($0)) from this Mac" } ?? "") } ?? " ").font(.system(size: 12, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.62)).lineLimit(1)
+            }
+            .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(on ? 0.18 : 0.08))).contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
+    }
+    // the same turn the watch shows
+    @ViewBuilder private var turn: some View {
+        if let w = place.way {
+            let s = place.spots["watch"], live = s?.trip == w.id && (s?.age ?? 999) < 180
+            HStack(spacing: 12) {
+                Image(systemName: live ? s?.icon ?? "flag.fill" : w.by == "walk" ? "figure.walk" : "car.fill").font(.system(size: 24, weight: .heavy)).frame(width: 32)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(live && s?.turn != nil ? "In \(Where.far(s?.turnM ?? 0)), \(s!.turn!.prefix(1).lowercased() + s!.turn!.dropFirst())" : w.name).font(.system(size: 15, weight: .bold, design: .rounded)).lineLimit(1)
+                    Text("\(Where.mins(live ? s?.secs ?? w.secs : w.secs)) to \(w.name), \(Where.far(live ? s?.left ?? w.dist : w.dist))").font(.system(size: 12, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
+                }
+                Button { CometPhone.tell(["phone": "tripEnd", "id": w.id]) } label: {
+                    Text("End").font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(Color(red: 1, green: 0.66, blue: 0.63)).padding(.horizontal, 14).frame(height: 32)
+                        .background(Capsule().fill(Color(red: 1, green: 0.42, blue: 0.37).opacity(0.24))).contentShape(Capsule())
+                }.buttonStyle(.plain)
+            }
+            .foregroundStyle(.white).padding(.horizontal, 16).padding(.vertical, 12)
+            .background(RoundedRectangle(cornerRadius: 21, style: .continuous).fill(Color(white: 0.09).opacity(0.96))).padding(12)
+        }
+    }
+    var body: some View {
+        VStack(spacing: 8) {
+            Map(position: $cam) {
+                if let w = place.way {
+                    MapPolyline(coordinates: w.line).stroke(Color(red: 0.44, green: 0.66, blue: 1), style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round))
+                    if let e = w.line.last { Marker(w.name, systemImage: "flag.fill", coordinate: e).tint(Color(red: 0.92, green: 0.26, blue: 0.21)) }
+                }
+                ForEach(Self.kinds.reversed(), id: \.id) { k in
+                    if let s = place.spots[k.id] {
+                        MapCircle(center: s.c, radius: max(3, s.acc)).foregroundStyle(k.color.opacity(0.16))
+                        Annotation("", coordinate: s.c) {
+                            Image(systemName: k.icon).font(.system(size: 14, weight: .bold)).foregroundStyle(.black).frame(width: 32, height: 32)
+                                .background(Circle().fill(k.color)).opacity(now.timeIntervalSince1970 - s.at / 1000 > 1800 ? 0.6 : 1)
+                                .offset(x: k.id == "watch" ? -18 : k.id == "phone" ? 18 : 0, y: k.id == "mac" ? 16 : -16)   // side by side when they are together
+                        }
+                    }
+                }
+            }
+            .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
+            .environment(\.colorScheme, .dark)
+            .overlay(alignment: .topLeading) { turn }
+            .clipShape(RoundedRectangle(cornerRadius: 21, style: .continuous))
+            HStack(spacing: 8) { ForEach(Self.kinds, id: \.id) { tile($0) } }
+        }
+        .padding(.horizontal, 16).padding(.bottom, 16)
+        .onAppear { place.looking = true; look() }
+        .onDisappear { place.looking = false }
+        .onReceive(tick) { now = $0; place.readWay() }
+        .onChange(of: place.way) { look() }
+        .onChange(of: place.spots.count) { look() }
+        .onChange(of: place.spots[follow]) { if !follow.isEmpty { look() } }
+    }
+}
+
 // Comet's history, drawn like any other chat in the canvas.
 struct CometChat: View {
     @ObservedObject var model: Coding
     struct Turn: Decodable { let t: Double; let q: String; let a: String; let who: String }
     final class Store: ObservableObject { @Published var turns = CometChat.load() }
-    func tab(_ name: String, _ learned: Bool) -> some View {
-        Button { model.cometLearned = learned } label: {
-            Text(name).font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(model.cometLearned == learned ? 1 : 0.6))
+    func tab(_ name: String, _ learned: Bool, map: Bool = false) -> some View {
+        let on = model.cometLearned == learned && model.cometMap == map
+        return Button { model.cometLearned = learned; model.cometMap = map } label: {
+            Text(name).font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(on ? 1 : 0.6))
                 .padding(.horizontal, 12).frame(height: 24)
-                .background(Capsule().fill(.white.opacity(model.cometLearned == learned ? 0.18 : 0))).contentShape(Capsule())
+                .background(Capsule().fill(.white.opacity(on ? 0.18 : 0))).contentShape(Capsule())
         }
         .buttonStyle(.plain)
     }
@@ -9464,6 +9635,7 @@ struct CometChat: View {
                 Spacer()
                 tab("History", false)
                 tab("Learned", true)
+                tab("Map", false, map: true)
                 Button { model.showCometLog = false } label: {
                     Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
                         .frame(width: 24, height: 24).background(Circle().fill(.white.opacity(0.12))).contentShape(Circle())
@@ -9472,7 +9644,9 @@ struct CometChat: View {
                 .accessibilityLabel("Close Comet history")
             }
             .padding(16)
-            if model.cometLearned {
+            if model.cometMap {
+                WhereMap()
+            } else if model.cometLearned {
                 BrainMap()
             } else {
             ScrollView {

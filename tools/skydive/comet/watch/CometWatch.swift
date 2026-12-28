@@ -44,18 +44,20 @@ struct Moment: Equatable {
     private var ended = 0.0, spokeAt = Date()   // when the Mac finished the answer; when this one started talking
 
     var paired: Bool { key != nil }
+    let guide = Guide()                  // directions, Nav.swift
+    private var navV = -1.0
 
     // Keeps the app running with the wrist down while there is something going on, and a while after to read it.
     private var session: WKExtendedRuntimeSession?, needed = Date.distantPast
     func keep() {
-        if hearing || speaking || scene.busy || !pending.isEmpty {
+        if hearing || speaking || scene.busy || !pending.isEmpty || guide.trip != nil {
             needed = Date()
             if session == nil, WKApplication.shared().applicationState == .active {
                 let s = WKExtendedRuntimeSession(); s.delegate = self; s.start(); session = s
             }
         } else if session != nil, Date().timeIntervalSince(needed) > 90 { session?.invalidate(); session = nil }
     }
-    var kept: Bool { session != nil }
+    var kept: Bool { session != nil || guide.trip != nil }
     nonisolated func extendedRuntimeSessionDidStart(_ s: WKExtendedRuntimeSession) {}
     nonisolated func extendedRuntimeSessionWillExpire(_ s: WKExtendedRuntimeSession) {}
     nonisolated func extendedRuntimeSession(_ s: WKExtendedRuntimeSession, didInvalidateWith reason: WKExtendedRuntimeSessionInvalidationReason, error: Error?) {
@@ -81,6 +83,8 @@ struct Moment: Equatable {
     override init() {
         super.init()
         voice.delegate = self
+        guide.send = { [weak self] o in guard let self, self.paired else { return }; Task { await self.send(o) } }
+        guide.say = { [weak self] t in guard let self, self.voiceOn, !self.hearing else { return }; self.cue(t) }
         guard let file = Bundle.main.url(forResource: "pair", withExtension: "txt"),
               let link = try? String(contentsOf: file, encoding: .utf8),
               let hash = URLComponents(string: link.trimmingCharacters(in: .whitespacesAndNewlines))?.fragment else { return }
@@ -94,6 +98,7 @@ struct Moment: Equatable {
 
     // Follow the Mac while the app is in front; quicker when something is happening.
     func wake(_ on: Bool) {
+        guide.wake(on)
         if !on, kept { return }   // wrist down in the middle of something: keep following
         poll?.cancel(); poll = nil; pose()
         guard on, paired else { return }
@@ -128,6 +133,11 @@ struct Moment: Equatable {
         }
         if let v = d["lv"] as? Double, v != logV, let (got, list): (Double, [Said]) = await items("cometLog") {
             logV = got; let l = list.filter { $0.at > cut }; if l != log { log = l; keep(l, "log") }
+        }
+        if let v = d["nv"] as? Double, v != navV, let o = await read("cometNav") {
+            navV = o["v"] as? Double ?? v
+            let j = o["trip"].flatMap { $0 is NSNull ? nil : try? JSONSerialization.data(withJSONObject: $0) }
+            guide.take(j.flatMap { try? JSONDecoder().decode(Trip.self, from: $0) })
         }
         if let v = d["mv"] as? Double, v != mindV, let (got, list): (Double, [Know]) = await items("cometMind") {
             mindV = got; if list != mind { mind = list; keep(list, "mind") }
@@ -211,6 +221,11 @@ struct Moment: Equatable {
         let english = AVSpeechSynthesisVoice.speechVoices().filter { $0.language.hasPrefix("en") }
         u.voice = english.first { $0.gender == .male && $0.quality != .default } ?? english.first { $0.gender == .male } ?? AVSpeechSynthesisVoice(language: "en-US")
         voice.speak(u)
+    }
+    // A turn has to be said right away, also without internet: the watch's own voice.
+    private func cue(_ t: String) {
+        hush(); try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .voicePrompt, options: .duckOthers); try? AVAudioSession.sharedInstance().setActive(true)
+        speaking = true; spokeAt = Date(); sayHere(t)
     }
     func nextVoice() {
         let now = UserDefaults.standard.string(forKey: "msVoice") ?? voices[0]
@@ -309,7 +324,7 @@ struct Moment: Equatable {
         log = [("**Opened** Netflix and started the next episode.", 4.0), ("It is **28 °C** in Pasig, light rain until 5 PM. Bring an umbrella if you go out before dinner, it gets heavier later tonight.", 31), ("**Standup** starts in 10 min, at 1:30 PM.", 52), ("Done.", 75), ("- Moved the two PDFs to `Documents/karla-cv`\n- Left the photos on the Desktop", 1500)]
             .enumerated().map { Said(id: "s\($0.offset)", a: $0.element.0, at: ms - $0.element.1 * 60000) }
         mind = [("open youtube", "YouTube"), ("open messenger", "Messenger"), ("play …", "YouTube"), ("open the first chat on messenger", "Messenger"), ("open tiktok", "TikTok")].map { Know(id: $0.0, on: $0.1, say: $0.0, used: 1) }
-        if UserDefaults.standard.integer(forKey: "demo") > 1 { scene = Moment(id: "now", answer: "Your next meeting is **RACV sprint review** at 2:00 PM, in Teams.", st: "say") }
+        if UserDefaults.standard.integer(forKey: "demo") > 1, UserDefaults.standard.integer(forKey: "demo") < 4 { scene = Moment(id: "now", answer: "Your next meeting is **RACV sprint review** at 2:00 PM, in Teams.", st: "say") }
     }
     private func demo(_ q: String) {
         first = false
@@ -333,7 +348,9 @@ struct Moment: Equatable {
     }
 
     @discardableResult private func send(_ more: [String: Any]) async -> Bool {
-        var o = more; o["t"] = "comet"; o["cid"] = cid; o["at"] = Date().timeIntervalSince1970 * 1000
+        var o = more; o["t"] = "comet"; o["cid"] = ["loc", "trip", "tripEnd"].contains(more["do"] as? String ?? "") ? "" : cid
+        if ["listen", "ask", "voice"].contains(more["do"] as? String ?? ""), let f = guide.fix { o["loc"] = f }   // "directions to ..." starts from here
+         o["at"] = Date().timeIntervalSince1970 * 1000
         guard let key, let plain = try? JSONSerialization.data(withJSONObject: o), let box = try? AES.GCM.seal(plain, using: key),
               let url = URL(string: "\(db)/ch/\(channel)/p.json") else { return false }
         var r = URLRequest(url: url); r.httpMethod = "POST"
@@ -597,10 +614,13 @@ struct MacBattery: View {
 }
 
 struct Home: View {
-    @StateObject private var comet = Comet()
+    @StateObject private var comet: Comet
+    @ObservedObject private var guide: Guide
+    init() { let c = Comet(); _comet = StateObject(wrappedValue: c); _guide = ObservedObject(wrappedValue: c.guide) }
     @Environment(\.scenePhase) private var phase
 
     @State private var learned = false
+    @State private var whereTo = false
 
     // the round buttons on both sides of him
     private func side(_ icon: String, _ name: String, red: Bool = false) -> some View {
@@ -608,17 +628,30 @@ struct Home: View {
             .frame(width: 34, height: 34).background(red ? color(hex(0xFF6B5E), 0.24) : .white.opacity(0.14), in: Circle())
             .frame(width: 44, height: 44).contentShape(Rectangle()).accessibilityLabel(name)
     }
-    private var known: some View {
-        Button { learned = true } label: {
-            Text("Learned").font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(0.85))
-                .padding(.horizontal, 16).frame(height: 32).background(.white.opacity(0.14), in: Capsule()).padding(6).contentShape(Rectangle())
+    // Comet on the map: a tap talks, another sends
+    private var buddy: some View {
+        Ghost(mood: comet.mood, face: comet.face, loud: { comet.loudness }, k: 0.36).allowsHitTesting(false)
+            .overlay { Color.clear.frame(width: 52, height: 52).contentShape(Rectangle()).onTapGesture { comet.listen() } }
+            .accessibilityLabel(comet.hearing ? "Send" : "Talk to Comet")
+    }
+    private var words: String {
+        if comet.hearing { return "Listening. Tap me to send." }
+        if !comet.pending.isEmpty { return comet.pending }
+        if comet.scene.busy { return comet.scene.now.isEmpty ? comet.scene.steps.last ?? "Thinking…" : comet.scene.now }
+        return comet.answered ? comet.scene.answer.replacingOccurrences(of: "**", with: "") : ""
+    }
+    private var pills: some View { HStack(spacing: 0) { if guide.trip == nil { pill("Directions") { whereTo = true } }; if !comet.mind.isEmpty { pill("Learned") { learned = true } } } }
+    private func pill(_ name: String, _ go: @escaping () -> Void) -> some View {
+        Button(action: go) {
+            Text(name).font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(0.85))
+                .padding(.horizontal, 12).frame(height: 32).background(.white.opacity(0.14), in: Capsule()).padding(.vertical, 6).padding(.horizontal, 3).contentShape(Rectangle())
         }.buttonStyle(.plain)
     }
 
     var body: some View {
         // nothing to show: just Comet, in the middle. Otherwise he sits at the top, his words under him and what he said before under that.
         let busy = comet.scene.busy || !comet.pending.isEmpty, talk = busy || comet.answered
-        let alone = comet.hearing || !(talk || !comet.log.isEmpty), low = 0.71   // low: his size at the top
+        let alone = comet.hearing || !(talk || !comet.log.isEmpty || guide.trip != nil), low = 0.71   // low: his size at the top
         GeometryReader { room in
             let h = room.size.height, w = room.size.width, top = alone ? (h - 133) / 2 - 12 : 6, seat = 94.0
             ZStack(alignment: .top) {
@@ -628,8 +661,10 @@ struct Home: View {
                         ScrollView {
                             VStack(spacing: 10) {
                                 if talk { Bubble(comet: comet) }
+                                if guide.trip != nil { SmallWay(guide: guide) }
+                                if !busy, guide.trip == nil { pills }
                                 if !comet.earlier.isEmpty { Earlier(comet: comet) }
-                                if !busy, !comet.mind.isEmpty { known }
+                                if !busy, guide.trip != nil { pills }
                             }
                             .id("top").padding(.horizontal, 6).padding(.top, seat).padding(.bottom, 20)
                         }
@@ -661,7 +696,7 @@ struct Home: View {
                     Button { busy ? comet.stop() : comet.dismiss() } label: { side(busy ? "stop.fill" : "xmark", busy ? "Stop" : "Close answer", red: busy) }
                         .buttonStyle(.plain).position(x: w - 32, y: 68)
                 }
-                if alone, !comet.hearing, !comet.mind.isEmpty { known.position(x: w / 2, y: h - 30) }
+                if alone, !comet.hearing { pills.position(x: w / 2, y: h - 30) }
             }
         }
         .ignoresSafeArea()
@@ -670,10 +705,14 @@ struct Home: View {
             if let b = comet.bat, !comet.offline { MacBattery(pct: b.p, on: b.c, low: b.low).padding(.leading, 26).padding(.top, 17).ignoresSafeArea().allowsHitTesting(false) }
         }
         .animation(.spring(response: 0.36, dampingFraction: 0.78), value: alone)
+        .overlay { if guide.full, guide.trip != nil { BigWay(guide: guide, words: words, passing: comet.answered) { buddy }.transition(.move(edge: .bottom).combined(with: .opacity)) } }
+        .sheet(isPresented: $whereTo) { NavigationStack { WhereTo(guide: guide) } }
         .sheet(isPresented: $learned) { NavigationStack { Learned(comet: comet) } }
         .onAppear {
             comet.wake(true)
             if UserDefaults.standard.integer(forKey: "demo") > 0 { comet.sample() }
+            if UserDefaults.standard.integer(forKey: "demo") > 3 { guide.sample(full: UserDefaults.standard.integer(forKey: "demo") == 4) }
+            if UserDefaults.standard.bool(forKey: "to") { whereTo = true }   // `-to 1`, to look at it
             if UserDefaults.standard.integer(forKey: "demo") == 3 { learned = true }
             if UserDefaults.standard.bool(forKey: "burst") { Task { try? await Task.sleep(for: .seconds(4)); comet.newChat() } }   // `-burst 1`, to look at it
         }

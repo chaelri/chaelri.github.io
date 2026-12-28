@@ -216,7 +216,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         place(); panel.orderFrontRegardless()
         useClaude = defaultClaude
         live.set("brain", defaultClaude ? "claude" : "gemini")
-        live.set("active", active); live.set("off", paused); live.set("lv", Log.v)
+        live.set("active", active); live.set("off", paused); live.set("lv", Log.v); live.set("nv", Nav.v)
         voice.delegate = self
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in self?.place() }
         // Pause open-mic & camera cleanly when the Mac locks or sleeps, and wake immediately on return.
@@ -722,6 +722,8 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         if why == .asked, busy, t.range(of: #"\b(camera|cam|mirror)\W*$"#, options: [.regularExpression, .caseInsensitive]) != nil, let run = instant(t) {
             phoneAsks.remove(t); let a = run(); toast(a.replacingOccurrences(of: "**", with: "")); return
         }
+        // directions, and where his things are: also while other work runs, he may be out on the road
+        if why == .asked, let want = Nav.read(t) { return onTheMap(want, t) }
         if why == .asked || why == .followUp { compare(t) }
         if why == .asked, !busy {
             // the tiny ones are done here, in about a second; never over work in progress or on overheard talk
@@ -791,6 +793,17 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
                 self.judging = false
                 guard self.begun == mine, !self.busy else { return self.askAgent(q, why, images: []) }
                 if let job = Here.job(q, on: on) { self.again(q, job, "", why) } else { self.known(q, why, mayLocal) }
+            }
+        }
+    }
+    private func onTheMap(_ want: Nav.Want, _ t: String) {
+        phoneAsks.remove(t); usedAt = Date()
+        let free = !busy; begun += free ? 1 : 0; let mine = begun
+        if free { live.begin(); show("think"); thought("", "Looking at the map…") }
+        Task { let a = await Nav.run(want)
+            await MainActor.run {
+                logChat(t, a, "Comet"); self.recent = (self.recent + [("Comet", t, a)]).suffix(12)
+                if free, self.begun == mine { self.finish(a) } else { self.toast(a.replacingOccurrences(of: "**", with: ""), self.busy ? "think" : "say", secs: 8) }
             }
         }
     }
@@ -1534,6 +1547,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         if let f = d["forget"] { Jobs.forget(f); return note("forgot the job \(f)") }
         if d["phone"] != nil || d["phoneAsk"] != nil || d["phoneVoice"] != nil { return fromPhone(d) }
         if let t = d["ask"] { take(t) }
+        if let to = d["directions"] { onTheMap(.go(.init(to: to, from: d["from"] ?? "", by: d["by"].flatMap(By.init))), "directions to \(to)") }
         if let r = d["restart"] { restart(r == "1" ? nil : r) }
         if let f = d["stand"] { Mirror.shared.stand = Snap.load(f) }   // stand=picture.jpg, then `comet photo`: the whole way without a camera; stand= ends it
         if let s = d["shoot"] { shootFor(s) }
@@ -1623,6 +1637,7 @@ case "route": for a in args.dropFirst() { print("\(a) -> \(route(a))") }
 case "name": for a in args.dropFirst() { print("\(Name.call(a))".padding(toLength: 62, withPad: " ", startingAt: 0), "|", route(Name.sentence(a)), "|", a) }
 case "voices": for v in App.men { print(v.name, v.language, v.quality.rawValue) }
 case "instant": for a in args.dropFirst() { print(instant(a) == nil ? "agent  " : "instant", "|", a) }   // which ones never reach an agent (nothing is run)
+case "nav": for a in args.dropFirst() { print(Nav.read(a).map { "\($0)" } ?? "-", "|", a) }   // what a sentence means on the map (nothing is run)
 case "sum": for a in args.dropFirst() { print(sum(a).map { "\($0)" } ?? "-", "|", a) }
 case "cutin": print(Gate.cutIn(args.dropFirst().first ?? "", doing: args.count > 2 ? args[2] : ""))
 case "gate": print(Gate.prompt(args.dropFirst().first ?? "", chat: args.count > 2 ? args[2] : "", asked: args.count > 3 ? args[3] : nil, active: true))

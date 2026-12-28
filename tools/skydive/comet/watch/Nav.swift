@@ -1,0 +1,278 @@
+// Directions on the wrist. The Mac plans the way (../nav.swift) and it lands here; from then on the watch follows it with its own
+// GPS: the map turns with the road, a tap and a word at every turn, and a new way when he strays. "Where to?" works without the Mac.
+// It also tells the island where the watch is, sealed like everything else.
+import SwiftUI
+import MapKit
+import WatchKit
+import UserNotifications
+
+@MainActor final class Guide: NSObject, ObservableObject, CLLocationManagerDelegate {
+    @Published var trip: Trip? { didSet { track = trip.map(Track.init) } }
+    @Published var track: Track?
+    @Published var me: CLLocation?
+    @Published var compass = -1.0
+    @Published var full = false            // the map fills the watch
+    @Published var there = false           // arrived
+    @Published var finding = ""
+    @Published var trouble = ""
+    @Published var denied = false
+    var send: ([String: Any]) -> Void = { _ in }, say: (String) -> Void = { _ in }
+    private let gps = CLLocationManager()
+    private var sentAt = Date.distantPast, sentFrom: CLLocation?, plannedAt = Date.distantPast, on = false, rerouting = false, ending: Task<Void, Never>?
+    private(set) var over = UserDefaults.standard.string(forKey: "tripOver") ?? ""   // finished here; the Mac may not know yet
+
+    override init() { super.init(); gps.delegate = self; gps.activityType = .fitness }
+
+    // in front, or on the way somewhere: follow. Otherwise the GPS is off.
+    func wake(_ front: Bool) {
+        on = front
+        guard front || trip != nil else { gps.stopUpdatingLocation(); gps.stopUpdatingHeading(); return }
+        if gps.authorizationStatus == .notDetermined { if front { gps.requestWhenInUseAuthorization() }; return }
+        denied = [.denied, .restricted].contains(gps.authorizationStatus)
+        guard !denied else { return }
+        gps.desiredAccuracy = trip == nil ? kCLLocationAccuracyNearestTenMeters : kCLLocationAccuracyBest
+        gps.distanceFilter = trip == nil ? 5 : kCLDistanceFilterNone
+        gps.allowsBackgroundLocationUpdates = trip != nil
+        gps.startUpdatingLocation(); if trip != nil { gps.startUpdatingHeading() } else { gps.stopUpdatingHeading() }
+    }
+    nonisolated func locationManagerDidChangeAuthorization(_ m: CLLocationManager) { Task { @MainActor in self.wake(self.on) } }
+    nonisolated func locationManager(_ m: CLLocationManager, didFailWithError e: Error) {}
+    nonisolated func locationManager(_ m: CLLocationManager, didUpdateHeading h: CLHeading) { let v = h.trueHeading >= 0 ? h.trueHeading : h.magneticHeading; Task { @MainActor in if abs(self.compass - v) > 4 { self.compass = v } } }
+    nonisolated func locationManager(_ m: CLLocationManager, didUpdateLocations l: [CLLocation]) { guard let x = l.last else { return }; Task { @MainActor in self.moved(x) } }
+
+    private func moved(_ l: CLLocation) {
+        guard l.horizontalAccuracy >= 0, l.horizontalAccuracy < 200, abs(l.timestamp.timeIntervalSinceNow) < 30 else { return }
+        me = l
+        if let t = trip, !there, track != nil {
+            track!.move(l.coordinate, acc: l.horizontalAccuracy)
+            if track!.arrived { arrive(t) } else if track!.lost { again() } else if let c = track!.cue(speed: l.speed) { tell(c.say, c.now) }
+        }
+        tellMac(l)
+    }
+    // the next turn: a tap on the wrist and his voice; with the wrist down, a notification (it taps too)
+    private func tell(_ t: String, _ now: Bool) {
+        if WKApplication.shared().applicationState == .active { WKInterfaceDevice.current().play(now ? (t.lowercased().contains("left") ? .directionDown : .directionUp) : .click); return say(t) }
+        let c = UNMutableNotificationContent(); c.title = t; if let n = track?.left { c.body = "\(far(n)) to \(trip?.name ?? "go")" }; c.sound = .default; c.interruptionLevel = .timeSensitive
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "turn", content: c, trigger: nil))
+        say(t)
+    }
+    private func arrive(_ t: Trip) {
+        there = true; tell("You're here. \(t.name).", true); WKInterfaceDevice.current().play(.success)
+        ending = Task { try? await Task.sleep(for: .seconds(90)); if !Task.isCancelled { self.end() } }
+    }
+
+    // MARK: a trip begins, changes, ends
+    func take(_ t: Trip?) {   // from the Mac
+        guard let t, t.sound else { if trip != nil { quit() }; return }
+        guard t.id != over, Date().timeIntervalSince1970 - t.made / 1000 < 6 * 3600 else { return }
+        if let now = trip, now.id == t.id, now.rev >= t.rev { return }
+        begin(t)
+    }
+    private func begin(_ t: Trip) {
+        let new = trip?.id != t.id
+        ending?.cancel(); there = false; finding = ""; trouble = ""; trip = t; plannedAt = Date()
+        if new { full = true; WKInterfaceDevice.current().play(.start); if UserDefaults.standard.integer(forKey: "demo") == 0 { UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in } } }
+        wake(on)
+        if let l = me { track?.move(l.coordinate, acc: l.horizontalAccuracy) }
+    }
+    private func quit() { ending?.cancel(); trip = nil; there = false; full = false; UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ["turn"]); wake(on) }
+    func end() { guard let t = trip else { return }; over = t.id; UserDefaults.standard.set(over, forKey: "tripOver"); WKInterfaceDevice.current().play(.stop); quit(); send(["do": "tripEnd", "id": t.id]) }
+
+    // he strayed: a new way from here, planned on the watch itself
+    private func again() {
+        guard let t = trip, let l = me, !rerouting, Date().timeIntervalSince(plannedAt) > 15 else { return }
+        rerouting = true; plannedAt = Date()
+        Task {
+            defer { rerouting = false }
+            guard var n = try? await Planner.plan(from: l.coordinate, to: Planner.item(t.end, t.name), by: t.by, id: t.id, rev: t.rev + 1, sub: t.sub), trip?.id == t.id else { return }
+            n.made = max(n.made, t.made + 1); tell("New way.", false)
+            begin(n); up(n)
+        }
+    }
+    // "Where to?" on the watch: found and planned here
+    func go(_ q: String, _ by: By? = nil) {
+        guard let l = me else { trouble = denied ? "Location is off for Comet. Turn it on in the watch's Settings." : "Still finding where you are. Try again in a moment."; return }
+        finding = q; trouble = ""
+        Task {
+            do { let t = try await Planner.plan(from: l.coordinate, to: try await Planner.find(q, near: l.coordinate), by: by); begin(t); up(t)
+                var r = recent.filter { $0 != t.name }; r.insert(t.name, at: 0); UserDefaults.standard.set(Array(r.prefix(6)), forKey: "went")
+            } catch { finding = ""; trouble = ((error as? Planner.Lost)?.say ?? "I couldn't reach the map.").replacingOccurrences(of: "**", with: ""); WKInterfaceDevice.current().play(.failure) }
+        }
+    }
+    var recent: [String] { UserDefaults.standard.stringArray(forKey: "went") ?? [] }
+    private func up(_ t: Trip) { if let d = try? JSONEncoder().encode(t), let s = String(data: d, encoding: .utf8) { send(["do": "trip", "trip": s]) } }
+
+    // MARK: where the watch is, for the island
+    var fix: [String: Any]? {
+        guard let l = me, abs(l.timestamp.timeIntervalSinceNow) < 600 else { return nil }
+        var o: [String: Any] = ["who": "watch", "lat": l.coordinate.latitude, "lon": l.coordinate.longitude, "acc": l.horizontalAccuracy, "at": l.timestamp.timeIntervalSince1970 * 1000, "spd": max(0, l.speed)]
+        if compass >= 0, trip != nil { o["hdg"] = compass } else if l.course >= 0 { o["hdg"] = l.course }
+        if let t = trip, let k = track, k.joined { o["trip"] = t.id; o["left"] = k.left; o["secs"] = k.secs
+            if let n = k.next { o["turn"] = n.t; o["turnM"] = n.m; o["icon"] = arrow(n.t) } }
+        return o
+    }
+    private func tellMac(_ l: CLLocation) {
+        let gone = sentFrom.map { l.distance(from: $0) } ?? .infinity, s = Date().timeIntervalSince(sentAt)
+        guard s > (trip == nil ? 8 : 4), gone > max(4, min(l.horizontalAccuracy / 2, 15)) || s > 60, let f = fix else { return }
+        sentAt = Date(); sentFrom = l; send(["do": "loc", "loc": f])
+    }
+
+    // `-demo 4` at launch: a way to look at, without a Mac. `-demo 5`: the small one.
+    func sample(full f: Bool) {
+        let a = CLLocationCoordinate2D(latitude: 14.5869, longitude: 121.0614)
+        Task { if let t = try? await Planner.plan(from: a, to: Planner.item(.init(latitude: 14.5845179, longitude: 121.0570407), "SM Megamall"), by: .walk) { begin(t); full = f } }
+    }
+}
+
+// MARK: - The map
+
+private let road = color(hex(0x6FA8FF)), glass = Color(white: 0.09).opacity(0.97)
+
+// Him on the map: a white-rimmed dot with a cone for the way the watch points.
+private struct Me: View {
+    var turn: Double?
+    var body: some View {
+        ZStack {
+            if let turn {
+                Path { p in p.move(to: .init(x: 26, y: 26)); p.addArc(center: .init(x: 26, y: 26), radius: 25, startAngle: .degrees(-122), endAngle: .degrees(-58), clockwise: false); p.closeSubpath() }
+                    .fill(RadialGradient(colors: [.white.opacity(0.75), .white.opacity(0)], center: .center, startRadius: 6, endRadius: 25)).rotationEffect(.degrees(turn))
+            }
+            Circle().fill(.white).frame(width: 20, height: 20); Circle().fill(color(agy[0])).frame(width: 14, height: 14)
+        }.frame(width: 52, height: 52)
+    }
+}
+struct WayMap: View {
+    @ObservedObject var guide: Guide
+    var small = false
+    @Binding var free: Bool          // he moved the map himself
+    @State private var cam: MapCameraPosition = .automatic
+    @State private var heading = 0.0
+
+    private func look() {
+        guard let t = guide.trip, let k = guide.track else { return }
+        guard let me = guide.me, k.seen, k.off < 400 else { return cam = .rect(MKPolyline(coordinates: t.line, count: t.pts.count).boundingMapRect.insetBy(dx: -900, dy: -900)) }
+        // closer when a turn is near
+        let near = (k.next?.m ?? 500) < (t.by == .walk ? 60 : 250), d = t.by == .walk ? (near ? 260.0 : 420) : (near ? 600 : 1300)
+        heading = k.way
+        // a little under the middle of what the panels leave free
+        let up = small ? 0 : d * 0.03, r = heading * .pi / 180, c = me.coordinate
+        let mid = CLLocationCoordinate2D(latitude: c.latitude + up * cos(r) / 111_320, longitude: c.longitude + up * sin(r) / (111_320 * cos(c.latitude * .pi / 180)))
+        withAnimation(.easeInOut(duration: 0.9)) { cam = .camera(MapCamera(centerCoordinate: mid, distance: small ? d * 0.8 : d, heading: heading, pitch: 0)) }
+    }
+    var body: some View {
+        Map(position: $cam, interactionModes: small ? [] : [.pan, .zoom]) {
+            if let t = guide.trip, let k = guide.track {
+                MapPolyline(coordinates: k.ahead).stroke(road, style: StrokeStyle(lineWidth: small ? 6 : 8, lineCap: .round, lineJoin: .round))
+                Annotation("", coordinate: t.end, anchor: .bottom) { Image(systemName: "mappin.circle.fill").font(.system(size: small ? 20 : 28, weight: .bold)).foregroundStyle(.white, color(agy[1])) }
+            }
+            if let m = guide.me { Annotation("", coordinate: m.coordinate) { Me(turn: guide.compass >= 0 ? guide.compass - heading : nil).scaleEffect(small ? 0.8 : 1) } }
+        }
+        .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
+        .mapControlVisibility(.hidden)
+        .onAppear { look() }
+        .onChange(of: guide.me) { if !free { look() } }
+        .onChange(of: guide.trip) { free = false; look() }
+        .onChange(of: free) { if !free { look() } }
+        .onChange(of: cam.positionedByUser) { if cam.positionedByUser { free = true } }
+    }
+}
+
+private struct Turn: View {   // "↰ 120 m" and what to do there
+    @ObservedObject var guide: Guide
+    var big: Bool
+    var body: some View {
+        let n = guide.track?.next, say = guide.there ? "You're here" : n?.t ?? "Follow the line"
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 8) {
+                Image(systemName: guide.there ? "flag.fill" : arrow(say)).font(.system(size: big ? 22 : 18, weight: .heavy))
+                if !guide.there, let m = n?.m { Text(far(m)).font(.system(size: big ? 24 : 18, weight: .bold, design: .rounded)).monospacedDigit().contentTransition(.numericText()) }
+            }.foregroundStyle(.white)
+            Text(guide.there ? guide.trip?.name ?? "" : say).font(.system(size: 15, weight: .semibold, design: .rounded)).foregroundStyle(.white.opacity(0.88)).lineLimit(2).minimumScaleFactor(0.85)
+        }.accessibilityElement(children: .combine)
+    }
+}
+private func when(_ s: Double) -> String { Date().addingTimeInterval(s).formatted(date: .omitted, time: .shortened) }
+
+// Under Comet: the next turn and a small live map. A tap opens the whole thing.
+struct SmallWay: View {
+    @ObservedObject var guide: Guide
+    @State private var never = false
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            WayMap(guide: guide, small: true, free: $never).frame(height: 92).allowsHitTesting(false)
+            VStack(alignment: .leading, spacing: 8) {
+                Turn(guide: guide, big: false)
+                HStack {
+                    Text("\(mins(guide.track?.secs ?? 0)) · \(far(guide.track?.left ?? 0))").font(.system(size: 13, weight: .semibold, design: .rounded)).monospacedDigit().foregroundStyle(.white.opacity(0.7))
+                    Spacer(minLength: 4)
+                    Button { withAnimation { guide.end() } } label: {
+                        Text("End").font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(color(hex(0xFFA8A1))).padding(.horizontal, 14).frame(height: 30)
+                            .background(color(hex(0xFF6B5E), 0.24), in: Capsule()).padding(.vertical, 7).contentShape(Rectangle())
+                    }.buttonStyle(.plain).padding(.vertical, -7)
+                }
+            }.padding(.horizontal, 14).padding(.vertical, 10)
+        }
+        .background(.white.opacity(0.1)).clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .contentShape(Rectangle()).onTapGesture { withAnimation(.spring(response: 0.36, dampingFraction: 0.85)) { guide.full = true } }
+    }
+}
+
+// The whole watch: road ahead, next turn on top, Comet at the bottom to talk to.
+struct BigWay<Buddy: View>: View {
+    @ObservedObject var guide: Guide
+    var words: String                    // what Comet is doing or just said
+    var passing: Bool                    // an answer: read, then out of the way of the road
+    @ViewBuilder var buddy: Buddy
+    @State private var free = false
+    @State private var shown = true
+    var body: some View {
+        ZStack {
+            WayMap(guide: guide, free: $free).ignoresSafeArea()
+            VStack(spacing: 0) {
+                Turn(guide: guide, big: true).frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.leading, 22).padding(.trailing, 14).padding(.top, 14).padding(.bottom, 8)
+                    .background(UnevenRoundedRectangle(bottomLeadingRadius: 24, bottomTrailingRadius: 24, style: .continuous).fill(glass))
+                Spacer(minLength: 0)
+                if !words.isEmpty, shown {
+                    Text(words).font(.system(size: 13, weight: .medium, design: .rounded)).foregroundStyle(.white).lineLimit(3).frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 12).padding(.vertical, 8).background(glass, in: RoundedRectangle(cornerRadius: 16, style: .continuous)).padding(.horizontal, 10).padding(.bottom, 4)
+                        .transition(.opacity)
+                }
+                HStack(spacing: 4) {
+                    Button { withAnimation(.spring(response: 0.36, dampingFraction: 0.85)) { if free { free = false } else { guide.full = false } } } label: {
+                        Image(systemName: free ? "location.fill" : "chevron.down").font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
+                            .frame(width: 36, height: 36).background(.white.opacity(0.16), in: Circle()).frame(width: 44, height: 48).contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityLabel(free ? "Back to me" : "Make the map small")
+                    VStack(spacing: 0) {
+                        Text(mins(guide.track?.secs ?? 0)).font(.system(size: 17, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                        Text("\(far(guide.track?.left ?? 0)) · \(when(guide.track?.secs ?? 0))").font(.system(size: 12, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.7)).lineLimit(1).minimumScaleFactor(0.8)
+                    }.monospacedDigit().frame(maxWidth: .infinity)
+                    buddy.frame(width: 48, height: 48)
+                }
+                .padding(.horizontal, 12).padding(.top, 2).padding(.bottom, 6)
+                .background(UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24, style: .continuous).fill(glass))
+            }.ignoresSafeArea()
+        }
+        .task(id: words) { shown = true; if passing { try? await Task.sleep(for: .seconds(7)); if !Task.isCancelled { withAnimation { shown = false } } } }
+    }
+}
+
+// Where to? Said or written on the watch; planned here, no Mac needed.
+struct WhereTo: View {
+    @ObservedObject var guide: Guide
+    @Environment(\.dismiss) private var close
+    @AppStorage("goBy") private var by = "auto"
+    private var way: By? { By(rawValue: by) }
+    var body: some View {
+        List {
+            TextFieldLink(prompt: Text("Where to?")) {
+                Label(guide.finding.isEmpty ? "Where to?" : "Finding \(guide.finding)…", systemImage: "magnifyingglass").font(.system(size: 16, weight: .bold, design: .rounded))
+            } onSubmit: { t in let q = t.trimmingCharacters(in: .whitespacesAndNewlines); if !q.isEmpty { guide.go(q, way) } }
+            if !guide.trouble.isEmpty { Text(guide.trouble).font(.system(size: 13, weight: .medium, design: .rounded)).foregroundStyle(color(hex(0xFFA8A1))).listRowBackground(Color.clear) }
+            Picker("Go", selection: $by) { Text("Best way").tag("auto"); Text("Walk").tag("walk"); Text("Drive").tag("drive") }
+            ForEach(guide.recent, id: \.self) { p in Button { guide.go(p, way) } label: { Label(p, systemImage: "clock").font(.system(size: 15, weight: .semibold, design: .rounded)).lineLimit(1) } }
+        }
+        .navigationTitle("Directions")
+        .onChange(of: guide.trip?.id) { if guide.trip != nil { close() } }
+    }
+}

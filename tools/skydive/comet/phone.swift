@@ -18,7 +18,7 @@ final class Live {
         d["id"] = UUID().uuidString; d["busy"] = true; d["t0"] = now; steps = []
         publish()
     }
-    private let alive = ["ear", "next", "seen", "side", "timers", "brain", "feel", "bat", "lv", "mv", "active", "off"]
+    private let alive = ["ear", "next", "seen", "side", "timers", "brain", "feel", "bat", "lv", "mv", "nv", "active", "off"]
     func drop() { if let k = kept { let keep = alive.map { ($0, d[$0]) }; d = k.0; steps = k.1; for (a, b) in keep { d[a] = b }; kept = nil } }
     // Comet's own words while it works
     func say(_ t: String) {
@@ -154,6 +154,9 @@ extension App {
         case "dismiss": if !busy { dismiss() }
         case "live": live.publish(again: true)
         case "clearlog": live.set("lv", Log.clear())
+        // the watch planned a new way, or is done with it
+        case "trip": if let j = d["trip"]?.data(using: .utf8), let t = try? JSONDecoder().decode(Trip.self, from: j), t.sound { Nav.keep(t) }
+        case "tripEnd": if Nav.trip?.id == d["id"] { Nav.keep(nil) }
         case "forget": if let id = d["id"], !id.isEmpty { Jobs.forget(id); note("forgot \(id), asked from the phone") }
         case "set":
             let on = d["on"] == "1"

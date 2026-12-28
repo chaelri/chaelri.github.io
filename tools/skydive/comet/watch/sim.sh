@@ -4,7 +4,7 @@ set -e
 cd "$(dirname "$0")"
 APP=/tmp/comet-watch/CometWatch.app
 rm -rf /tmp/comet-watch; mkdir -p "$APP"
-xcrun -sdk watchsimulator swiftc -parse-as-library -target arm64-apple-watchos11.0-simulator CometWatch.swift Face.swift Acts.swift -o "$APP/CometWatch"
+xcrun -sdk watchsimulator swiftc -parse-as-library -target arm64-apple-watchos11.0-simulator CometWatch.swift Face.swift Acts.swift Trip.swift Nav.swift -o "$APP/CometWatch"
 cat > "$APP/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -20,6 +20,8 @@ cat > "$APP/Info.plist" <<'PLIST'
   <key>MinimumOSVersion</key><string>11.0</string>
   <key>UIDeviceFamily</key><array><integer>4</integer></array>
   <key>NSMicrophoneUsageDescription</key><string>So you can talk to Comet.</string>
+  <key>NSLocationWhenInUseUsageDescription</key><string>For directions, and to show the watch on your Mac's island.</string>
+  <key>UIBackgroundModes</key><array><string>location</string></array>
   <key>WKBackgroundModes</key><array><string>self-care</string></array>
   <key>UIAppFonts</key><array><string>Menlo.ttc</string></array>
   <key>WKApplication</key><true/>
