@@ -116,6 +116,15 @@ struct TempReading: Equatable {
     var battery: Double?
 }
 
+struct TempProc: Identifiable, Equatable {
+    let id: Int
+    let label: String
+    let role: String?
+    let command: String
+    let cpu: Double
+    let memMB: Int
+}
+
 struct TempCulprit: Identifiable, Equatable {
     let id: String
     let name: String
@@ -123,6 +132,7 @@ struct TempCulprit: Identifiable, Equatable {
     let cpu: Double
     let memMB: Int
     let count: Int
+    let procs: [TempProc]
 }
 
 struct TempReport: Equatable {
@@ -150,9 +160,15 @@ struct TempReport: Equatable {
     var summary: String {
         let top = culprits.first
         let second = culprits.count > 1 ? culprits[1] : nil
+        if let a = top, a.name == "WindowServer", a.cpu >= 35, let gpu = gpuUtil, gpu >= 40 {
+            return "WindowServer (\(Int(a.cpu.rounded()))% CPU · \(gpu)% GPU) compositing UI"
+        }
         if let a = top, a.cpu >= 55 {
             if let b = second, b.cpu >= 35 {
                 return "\(a.name) & \(b.name) are pushing CPU hard"
+            }
+            if let sub = a.procs.first?.label, sub != a.name, a.name == "Island" {
+                return "Mostly \(a.name) (\(sub) · \(Int(a.cpu.rounded()))% CPU)"
             }
             return "Mostly \(a.name) (\(Int(a.cpu.rounded()))% CPU)"
         }
@@ -168,6 +184,9 @@ struct TempReport: Equatable {
         if let a = top, a.cpu >= 15 {
             if let b = second, b.cpu >= 12 {
                 return "Mainly \(a.name) (\(Int(a.cpu.rounded()))%) & \(b.name) (\(Int(b.cpu.rounded()))%)"
+            }
+            if let sub = a.procs.first?.label, sub != a.name, a.name == "Island" {
+                return "Mostly \(a.name) (\(sub) · \(Int(a.cpu.rounded()))% CPU)"
             }
             return "Mostly \(a.name) (\(Int(a.cpu.rounded()))% CPU)"
         }
@@ -188,11 +207,17 @@ enum MacTemp {
     private typealias CopyPropFn = @convention(c) (OpaquePointer, CFString) -> CFTypeRef?
     private typealias CopyEventFn = @convention(c) (OpaquePointer, Int64, Int32, Int64) -> OpaquePointer?
     private typealias GetFloatFn = @convention(c) (OpaquePointer, Int32) -> Double
+    private typealias ResponsiblePidFn = @convention(c) (Int32) -> Int32
 
     private static let lock = NSLock()
     private static let inspectQueue = DispatchQueue(label: "mac-temp-inspect", qos: .utility)
     private static let inspectLock = NSLock()
     private static var inspecting = false
+    private static let responsiblePidFn: ResponsiblePidFn? = {
+        guard let h = dlopen("/usr/lib/system/libquarantine.dylib", RTLD_NOW),
+              let sym = dlsym(h, "responsibility_get_pid_responsible_for_pid") else { return nil }
+        return unsafeBitCast(sym, to: ResponsiblePidFn.self)
+    }()
     private static let api: (client: OpaquePointer, copySvcs: CopyServicesFn, copyProp: CopyPropFn, copyEvent: CopyEventFn, getFloat: GetFloatFn)? = {
         guard let h = dlopen("/System/Library/Frameworks/IOKit.framework/IOKit", RTLD_NOW),
               let pCreate = dlsym(h, "IOHIDEventSystemClientCreate"),
@@ -266,122 +291,321 @@ enum MacTemp {
         return (Double(mv) * Double(ma) / 1_000_000 * 10).rounded() / 10
     }
 
-    private static func classify(_ args: String) -> (name: String, detail: String?) {
+    static func memText(_ mb: Int) -> String {
+        mb >= 1024 ? String(format: "%.1f GB", Double(mb) / 1024.0) : "\(mb) MB"
+    }
+
+    private static func cleanCommand(_ raw: String) -> String {
+        var s = raw.replacingOccurrences(of: NSHomeDirectory(), with: "~")
+            .replacingOccurrences(of: "\\012", with: " ")
+        // Strip verbose prompts/flags so the exact command stays readable at a glance.
+        for cut in [" --system-prompt ", " --prompt ", " -p "] {
+            if let r = s.range(of: cut) {
+                s = String(s[..<r.lowerBound]) + cut.trimmingCharacters(in: .whitespaces) + " …"
+                break
+            }
+        }
+        let noisePrefixes = [
+            "--metrics-client-id=", "--field-trial-handle=", "--variations-seed-version=",
+            "--pseudonymization-salt-handle=", "--trace-process-track-uuid=", "--seatbelt-client=",
+            "--gpu-preferences=", "--launch-time-ticks=", "--shared-files", "--metrics-shmem-handle=",
+            "--enable-zero-copy", "--enable-gpu-memory-buffer-compositor-resources",
+            "--enable-main-frame-before-activation", "--num-raster-threads="
+        ]
+        if s.contains("--metrics-client-id=") || s.contains("--gpu-preferences=") {
+            let kept = s.split(separator: " ", omittingEmptySubsequences: true).filter { tok in
+                !noisePrefixes.contains(where: { tok.hasPrefix($0) })
+            }
+            s = kept.joined(separator: " ")
+        }
+        // Shorten deep .app/Contents/MacOS/ or Framework paths to keep the binary & args visible.
+        if let appEnd = s.range(of: ".app/Contents/Frameworks/") {
+            let prefix = String(s[..<appEnd.lowerBound])
+            let app = prefix.split(separator: "/").last.map(String.init) ?? prefix
+            let rest = String(s[appEnd.upperBound...])
+            if let macos = rest.range(of: "/Contents/MacOS/") {
+                s = "\(app).app/…/" + String(rest[macos.upperBound...])
+            }
+        } else if let macos = s.range(of: ".app/Contents/MacOS/") {
+            let prefix = String(s[..<macos.lowerBound])
+            let app = prefix.split(separator: "/").last.map(String.init) ?? prefix
+            s = "\(app).app/…/" + String(s[macos.upperBound...])
+        } else if let xpc = s.range(of: ".xpc/Contents/MacOS/") {
+            s = String(s[xpc.upperBound...])
+        }
+        if s.count > 140 { s = String(s.prefix(139)) + "…" }
+        return s
+    }
+
+    private static func ownerApp(for pid: Int, pidTable: [Int: (ppid: Int, cmd: String)]) -> String? {
+        var candidates: [Int] = []
+        if let fn = responsiblePidFn {
+            let r = Int(fn(Int32(pid)))
+            if r > 1 && r != pid { candidates.append(r) }
+        }
+        if let p = pidTable[pid]?.ppid, p > 1 && !candidates.contains(p) {
+            candidates.append(p)
+        }
+        for cpid in candidates {
+            guard let cmd = pidTable[cpid]?.cmd else { continue }
+            if cmd.contains("/Island.app/") && cmd.contains(" comet") { return "Comet" }
+            if cmd.contains("/tools/skydive/comet/comet") { return "Comet" }
+            if cmd.contains("/Island.app/") { return "Island" }
+            if let r = cmd.range(of: ".app/") {
+                let prefix = String(cmd[..<r.lowerBound])
+                let app = prefix.split(separator: "/").last.map(String.init) ?? prefix
+                return app == "Visual Studio Code" ? "VS Code" : app
+            }
+        }
+        return nil
+    }
+
+    private static func classify(pid: Int, args: String, islandNote: String, gpuUtil: Int?, pidTable: [Int: (ppid: Int, cmd: String)]) -> (group: String, label: String, role: String?) {
         let trimmed = args.trimmingCharacters(in: .whitespacesAndNewlines)
         let tokens = trimmed.split(separator: " ", omittingEmptySubsequences: true).map(String.init)
         let first = tokens.first ?? trimmed
 
+        // Compilers & build tools
         if trimmed.contains("/swift-frontend ") || first.hasSuffix("/swift-frontend") || first == "swift-frontend" {
             if let idx = tokens.firstIndex(of: "-module-name"), idx + 1 < tokens.count {
-                return ("Swift compiler", "building \(tokens[idx + 1])")
+                return ("Swift compiler", "swift-frontend", "building \(tokens[idx + 1])")
             }
-            return ("Swift compiler", "compiling")
+            return ("Swift compiler", "swift-frontend", "compiling Swift")
         }
-        if first.hasSuffix("/swiftc") || first == "swiftc" { return ("Swift compiler", "compiling") }
-        if first.hasSuffix("/clang") || first == "clang" || first.hasSuffix("/clang++") { return ("Clang", "compiling") }
-        if trimmed.contains("com.apple.WebKit.GPU") { return ("WebKit", "GPU") }
-        if trimmed.contains("com.apple.WebKit.WebContent") { return ("WebKit", "web view") }
-        if trimmed.contains("com.apple.WebKit.Networking") { return ("WebKit", "network") }
-        if trimmed.contains("/tools/skydive/comet/comet") { return ("Comet", "voice & UI") }
-        if trimmed.contains("/tools/skydive/comet/local.py") { return ("Comet local AI", "Qwen local") }
-        if trimmed.contains("whisper-server") || trimmed.contains("whisper-cli") { return ("Whisper", "speech-to-text") }
+        if first.hasSuffix("/swiftc") || first == "swiftc" { return ("Swift compiler", "swiftc", "compiling Swift") }
+        if first.hasSuffix("/clang") || first == "clang" || first.hasSuffix("/clang++") { return ("Clang", "clang", "compiling C/C++") }
 
-        // Group anything inside an .app bundle under the top-level app name (e.g. Chrome + its helpers).
+        // WebKit XPC processes — trace to their real host app (Comet, Island, Safari, etc.)
+        if trimmed.contains("com.apple.WebKit.") {
+            let owner = ownerApp(for: pid, pidTable: pidTable)
+            let group = owner.map { "WebKit (\($0))" } ?? "WebKit"
+            if trimmed.contains("com.apple.WebKit.GPU") {
+                return (group, "WebKit.GPU", owner == "Comet" ? "Comet face & glass GPU" : "GPU renderer")
+            }
+            if trimmed.contains("com.apple.WebKit.WebContent") {
+                return (group, "WebKit.WebContent", owner == "Comet" ? "Comet UI web view" : "web page")
+            }
+            if trimmed.contains("com.apple.WebKit.Networking") {
+                return (group, "WebKit.Networking", "network helper")
+            }
+            return (group, "WebKit", "web helper")
+        }
+
+        // Island's own processes — show exact subcommand + live internal activity!
+        if trimmed.contains("/Island.app/Contents/MacOS/island") {
+            let sub = tokens.count > 1 ? tokens[1] : "main"
+            switch sub {
+            case "coding": return ("Island", "island coding", "island coding · \(islandNote)")
+            case "watch": return ("Island", "island watch", "island watch · battery & alerts")
+            case "comet": return ("Island", "island comet", "island comet · Comet host")
+            default: return ("Island", "island \(sub)", "island \(sub)")
+            }
+        }
+
+        // Comet stack
+        if trimmed.contains("/tools/skydive/comet/comet") { return ("Comet", "comet", "comet · voice & face UI") }
+        if trimmed.contains("/tools/skydive/comet/local.py") {
+            let modelArg = tokens.last.map { URL(fileURLWithPath: $0).lastPathComponent }
+            let shortModel = modelArg?.replacingOccurrences(of: "-MLX-4bit", with: "").replacingOccurrences(of: "-4bit", with: "")
+            return ("Comet local AI", "local.py", shortModel.map { "local.py · \($0)" } ?? "local.py · Qwen local")
+        }
+        if trimmed.contains("whisper-server") || trimmed.contains("whisper-cli") {
+            var bits: [String] = []
+            if let mIdx = tokens.firstIndex(of: "-m"), mIdx + 1 < tokens.count {
+                let fname = URL(fileURLWithPath: tokens[mIdx + 1]).deletingPathExtension().lastPathComponent
+                let short = fname.replacingOccurrences(of: "-q5_1", with: "").replacingOccurrences(of: "-q5_0", with: "")
+                bits.append(short)
+            }
+            if let pIdx = tokens.firstIndex(of: "--port"), pIdx + 1 < tokens.count {
+                bits.append(":\(tokens[pIdx + 1])")
+            }
+            let role = bits.isEmpty ? "speech-to-text" : "\(bits.joined(separator: " ")) · voice"
+            return ("Whisper", "whisper-server", role)
+        }
+        if (first.hasSuffix("/claude") || first == "claude") && trimmed.contains("You are Comet") {
+            return ("Comet (Haiku)", "claude --model haiku", "quick-reply helper")
+        }
+
+        // App bundles (.app/)
         if let appRange = trimmed.range(of: ".app/") {
             let prefix = String(trimmed[..<appRange.lowerBound])
-            let app = prefix.split(separator: "/").last.map(String.init) ?? prefix
-            if app == "Visual Studio Code" { return ("VS Code", nil) }
-            return (app, nil)
+            let rawApp = prefix.split(separator: "/").last.map(String.init) ?? prefix
+            let app = rawApp == "Visual Studio Code" ? "VS Code" : rawApp
+
+            if app == "Google Chrome" {
+                if trimmed.contains("--type=gpu-process") { return ("Google Chrome", "Chrome GPU", "GPU compositor") }
+                if trimmed.contains("--type=renderer") { return ("Google Chrome", "Chrome tab", "tab renderer") }
+                if trimmed.contains("--type=utility") { return ("Google Chrome", "Chrome utility", "network / audio") }
+                return ("Google Chrome", "Google Chrome", "browser main")
+            }
+            if let macos = trimmed.range(of: "/Contents/MacOS/", options: .backwards) {
+                let tail = String(trimmed[macos.upperBound...])
+                let bin = tail.split(separator: " ", maxSplits: 1).first.map(String.init) ?? app
+                if bin != rawApp {
+                    return (app, bin, bin)
+                }
+            }
+            return (app, app, nil)
         }
 
         let base = URL(fileURLWithPath: first).lastPathComponent
+        if base.hasPrefix("spotlightknowledged") {
+            return ("Spotlight Knowledge", base, "Spotlight AI & index update")
+        }
+        if base.hasPrefix("mdworker") || base == "mds" || base == "mds_stores" {
+            return ("Spotlight", base, "\(base) · file indexing")
+        }
+        if base.hasPrefix("corespeechd") {
+            return ("Core Speech", base, "\(base) · voice detection")
+        }
+        if base.hasPrefix("SoftwareUpdate") || base == "mobileassetd" {
+            return ("macOS Updates", base, "\(base) · system assets")
+        }
+
         switch base {
-        case "WindowServer": return ("WindowServer", "display & graphics")
-        case "kernel_task": return ("macOS Kernel", "system / thermal")
-        case "coreaudiod", "historicalaudiod", "audioanalyticsd": return ("Core Audio", "mic & audio")
-        case "mds_stores", "mds", "mdworker", "mdworker_shared": return ("Spotlight", "indexing")
-        case "photoanalysisd", "mediaanalysisd": return ("Photos", "background analysis")
-        case "backupd": return ("Time Machine", "backup")
-        case "bird", "cloudd": return ("iCloud", "syncing")
+        case "WindowServer":
+            let role = (gpuUtil ?? 0) >= 35 ? "display & glass · GPU \(gpuUtil!)%" : "display & window compositing"
+            return ("WindowServer", "WindowServer", role)
+        case "kernel_task": return ("macOS Kernel", "kernel_task", "system & thermal control")
+        case "coreaudiod", "historicalaudiod", "audioanalyticsd": return ("Core Audio", base, "\(base) · mic & audio")
+        case "duetexpertd": return ("Siri Suggestions", "duetexpertd", "duetexpertd · usage learning")
+        case "BiomeAgent": return ("macOS Biome", "BiomeAgent", "BiomeAgent · activity streams")
+        case "photoanalysisd", "mediaanalysisd": return ("Photos Analysis", base, "\(base) · scanning media")
+        case "routined": return ("Significant Locations", "routined", "routined · location history")
+        case "linkd": return ("App Intents", "linkd", "linkd · Siri & Shortcuts")
+        case "sysmond": return ("System Monitor", "sysmond", "sysmond · Activity Monitor stats")
+        case "analyticsd": return ("Apple Analytics", "analyticsd", "analyticsd · diagnostics")
+        case "trustd": return ("Security Trust", "trustd", "trustd · cert verification")
+        case "backupd": return ("Time Machine", "backupd", "backupd · backup")
+        case "bird", "cloudd", "fileproviderd": return ("iCloud", base, "\(base) · file syncing")
+        case "logd": return ("System Logs", "logd", "logd · unified logging")
+        case "ControlCenter": return ("Control Center", "ControlCenter", "menu bar & widgets")
+        case "WindowManager": return ("Window Manager", "WindowManager", "Stage Manager & spaces")
+        case "TouchBarServer": return ("Touch Bar Server", "TouchBarServer", "system UI")
+        case "screencapture", "replayd": return ("Screen Capture", base, "recording / streaming")
+        case "com.apple.DriverKit-AppleBCMWLAN": return ("Wi-Fi Driver", "AppleBCMWLAN", "wireless networking")
         case "antigravity":
+            if let mIdx = tokens.firstIndex(of: "--model"), mIdx + 1 < tokens.count {
+                let m = tokens[mIdx + 1].replacingOccurrences(of: "-xhigh", with: "").replacingOccurrences(of: "-high", with: "")
+                return ("Antigravity", "antigravity", "\(m) · active chat")
+            }
             let sub = tokens.dropFirst().first(where: { !$0.hasPrefix("-") })
-            return ("Antigravity", sub)
-        case "claude": return ("Claude Code", nil)
-        case "codex": return ("Codex", nil)
-        case "ffmpeg": return ("FFmpeg", "video render")
-        case "ollama", "ollama_llama_server": return ("Ollama", "local AI")
+            return ("Antigravity", sub.map { "antigravity \($0)" } ?? "antigravity", sub == "usage" ? "usage quota poll" : (sub ?? "agent CLI"))
+        case "claude": return ("Claude Code", "claude", "agent session")
+        case "codex": return ("Codex", "codex", "agent session")
+        case "ffmpeg": return ("FFmpeg", "ffmpeg", "video render")
+        case "ollama", "ollama_llama_server": return ("Ollama", base, "local AI model")
         case "python", "python3", "Python":
             if let mIdx = tokens.firstIndex(of: "-m"), mIdx + 1 < tokens.count {
-                return ("Python", tokens[mIdx + 1])
+                return ("Python", "python -m \(tokens[mIdx + 1])", tokens[mIdx + 1])
             }
             if let script = tokens.dropFirst().first(where: { !$0.hasPrefix("-") }) {
                 let file = URL(fileURLWithPath: script).lastPathComponent
-                return ("Python", file)
+                return ("Python", "python \(file)", file)
             }
-            return ("Python", nil)
+            return ("Python", base, "script")
         case "node":
             if let script = tokens.dropFirst().first(where: { !$0.hasPrefix("-") }) {
                 let file = URL(fileURLWithPath: script).lastPathComponent
-                return ("Node", file)
+                return ("Node", "node \(file)", file)
             }
-            return ("Node", nil)
+            return ("Node", "node", "JavaScript runtime")
         default:
-            return (base.isEmpty ? "Process" : base, nil)
+            return (base.isEmpty ? "Process" : base, base.isEmpty ? "process" : base, nil)
         }
     }
 
-    static func inspect(charging: Bool) -> TempReport {
+    static func islandActivity(for model: Coding) -> String {
+        let workingExt = model.externalStarted.count
+        let workingClaude = model.live.filter { $0.state == "working" }.count
+        let working = workingExt + workingClaude
+        let shells = model.externalShells.values.reduce(0) { $0 + $1.count }
+        var parts: [String] = []
+        if working > 0 { parts.append(working == 1 ? "1 active chat" : "\(working) active chats") }
+        if model.deployLevel == "run" { parts.append("deploy spinner") }
+        if shells > 0 { parts.append(shells == 1 ? "1 shell" : "\(shells) shells") }
+        if !model.replies.isEmpty { parts.append("notch card") }
+        return parts.isEmpty ? "chat UI & glass" : "chat UI · " + parts.joined(separator: ", ")
+    }
+
+    static func inspect(charging: Bool, islandNote: String = "chat UI & glass") -> TempReport {
         let reading = read()
         let gpu = gpuUtil()
         let watts = batteryWatts()
-        let psOut = BatteryLog.run("/bin/ps", ["-Ao", "pid=,pcpu=,rss=,args=", "-r"])
+        let psOut = BatteryLog.run("/bin/ps", ["-Ao", "pid=,ppid=,pcpu=,rss=,args=", "-r"])
+
+        struct RawProc { let pid: Int; let ppid: Int; let cpu: Double; let rssKB: Int; let cmd: String }
+        var all: [RawProc] = []
+        var pidTable: [Int: (ppid: Int, cmd: String)] = [:]
+        for rawLine in psOut.split(separator: "\n") {
+            let line = rawLine.trimmingCharacters(in: .whitespaces)
+            let parts = line.split(separator: " ", maxSplits: 4, omittingEmptySubsequences: true)
+            guard parts.count == 5,
+                  let pid = Int(parts[0]), let ppid = Int(parts[1]),
+                  let cpu = Double(parts[2]), let rss = Int(parts[3]) else { continue }
+            let cmd = String(parts[4])
+            pidTable[pid] = (ppid, cmd)
+            if cmd.hasPrefix("/bin/ps ") || cmd == "/bin/ps" { continue }
+            all.append(RawProc(pid: pid, ppid: ppid, cpu: cpu, rssKB: rss, cmd: cmd))
+        }
 
         struct Bucket {
             var cpu: Double = 0
             var rssKB: Int = 0
             var count: Int = 0
-            var bestCPU: Double = -1
-            var detail: String? = nil
-            var details: [String] = []
+            var procs: [TempProc] = []
         }
         var groups: [String: Bucket] = [:]
         var totalCPU = 0.0
 
-        for rawLine in psOut.split(separator: "\n") {
-            let line = rawLine.trimmingCharacters(in: .whitespaces)
-            let parts = line.split(separator: " ", maxSplits: 3, omittingEmptySubsequences: true)
-            guard parts.count == 4, let cpu = Double(parts[1]), let rss = Int(parts[2]) else { continue }
-            let cmd = String(parts[3])
-            if cmd.hasPrefix("/bin/ps ") || cmd == "/bin/ps" { continue }
-            totalCPU += cpu
-            guard cpu >= 0.5 else { continue }
-            let (name, detail) = classify(cmd)
-            var b = groups[name] ?? Bucket()
-            b.cpu += cpu
-            b.rssKB += rss
+        for row in all {
+            totalCPU += row.cpu
+            guard row.cpu >= 0.4 else { continue }
+            let info = classify(pid: row.pid, args: row.cmd, islandNote: islandNote, gpuUtil: gpu, pidTable: pidTable)
+            var b = groups[info.group] ?? Bucket()
+            b.cpu += row.cpu
+            b.rssKB += row.rssKB
             b.count += 1
-            if let d = detail {
-                if !b.details.contains(d) { b.details.append(d) }
-                if cpu > b.bestCPU { b.bestCPU = cpu; b.detail = d }
-            }
-            groups[name] = b
+            b.procs.append(TempProc(
+                id: row.pid,
+                label: info.label,
+                role: info.role,
+                command: cleanCommand(row.cmd),
+                cpu: row.cpu,
+                memMB: row.rssKB / 1024
+            ))
+            groups[info.group] = b
         }
 
         let sorted = groups.sorted { $0.value.cpu > $1.value.cpu }
         let active = sorted.filter { $0.value.cpu >= 2.0 }
         let picked = (active.isEmpty ? sorted.prefix(3) : active.prefix(5))
         let culprits: [TempCulprit] = picked.map { name, b in
+            let ordered = b.procs.sorted { $0.cpu > $1.cpu }
+            let memMB = b.rssKB / 1024
             let sub: String?
-            if b.details.count > 1 && name == "WebKit" {
-                sub = b.details.prefix(2).joined(separator: " · ")
-            } else if let d = b.detail {
-                sub = b.count > 1 && !d.contains("processes") ? "\(d) · \(b.count)" : d
+            if name.hasPrefix("WebKit") {
+                let parts = ordered.prefix(2).map { "\($0.label.replacingOccurrences(of: "WebKit.", with: "")) \(Int($0.cpu.rounded()))%" }
+                sub = parts.joined(separator: " · ")
+            } else if name == "Google Chrome" {
+                let tabs = ordered.filter { $0.label == "Chrome tab" }.count
+                let hasGPU = ordered.contains { $0.label == "Chrome GPU" }
+                var bits: [String] = []
+                if hasGPU { bits.append("GPU") }
+                if tabs > 0 { bits.append(tabs == 1 ? "1 tab" : "\(tabs) tabs") }
+                if bits.isEmpty { bits.append("\(b.count) processes") }
+                bits.append(memText(memMB))
+                sub = bits.joined(separator: " · ")
+            } else if let lead = ordered.first?.role, !lead.isEmpty {
+                sub = b.count > 1 && !lead.contains("·") ? "\(lead) · \(b.count) procs" : lead
             } else if b.count > 1 {
-                sub = "\(b.count) processes"
+                sub = "\(b.count) processes · \(memText(memMB))"
+            } else if let only = ordered.first {
+                sub = "pid \(only.id) · \(memText(memMB))"
             } else {
                 sub = nil
             }
-            return TempCulprit(id: name, name: name, detail: sub, cpu: b.cpu, memMB: b.rssKB / 1024, count: b.count)
+            return TempCulprit(id: name, name: name, detail: sub, cpu: b.cpu, memMB: memMB, count: b.count, procs: Array(ordered.prefix(4)))
         }
 
         return TempReport(
@@ -403,8 +627,9 @@ enum MacTemp {
         inspecting = true
         inspectLock.unlock()
         let charging = model.charging
+        let note = islandActivity(for: model)
         inspectQueue.async {
-            let report = inspect(charging: charging)
+            let report = inspect(charging: charging, islandNote: note)
             inspectLock.lock()
             inspecting = false
             inspectLock.unlock()
@@ -521,11 +746,17 @@ struct TempPopover: View {
     @ObservedObject var model: Coding
     let tipX: CGFloat
     let close: () -> Void
+    @State private var expandedId: String? = nil
+    @State private var hoveredId: String? = nil
 
     private func cpuColor(_ cpu: Double) -> Color {
         cpu >= 65 ? Color(red: 1.0, green: 0.42, blue: 0.36)
             : cpu >= 25 ? Color(red: 1.0, green: 0.76, blue: 0.28)
             : Color(red: 0.30, green: 0.87, blue: 0.47)
+    }
+
+    private func fmtCPU(_ cpu: Double) -> String {
+        cpu >= 10 ? "\(Int(cpu.rounded()))%" : String(format: "%.1f%%", cpu)
     }
 
     private func metric(_ label: String, _ value: String, tint: Color = .white) -> some View {
@@ -639,37 +870,104 @@ struct TempPopover: View {
                             .padding(.vertical, 4)
                     } else {
                         let maxCPU = max(100.0, r.culprits.first?.cpu ?? 100.0)
-                        VStack(spacing: 7) {
+                        VStack(spacing: 3) {
                             ForEach(r.culprits) { item in
                                 let barColor = cpuColor(item.cpu)
                                 let frac = min(1.0, max(0.08, item.cpu / maxCPU))
-                                HStack(spacing: 10) {
-                                    VStack(alignment: .leading, spacing: 1) {
-                                        Text(item.name)
-                                            .font(.system(size: 12.5, weight: .semibold, design: .rounded))
-                                            .foregroundStyle(.white)
-                                            .lineLimit(1)
-                                        if let detail = item.detail, !detail.isEmpty {
-                                            Text(detail)
-                                                .font(.system(size: 10.5, weight: .medium, design: .rounded))
-                                                .foregroundStyle(.white.opacity(0.5))
-                                                .lineLimit(1)
+                                let isOpen = expandedId == item.id
+                                let isHover = hoveredId == item.id
+                                VStack(alignment: .leading, spacing: 0) {
+                                    Button {
+                                        withAnimation(.spring(response: 0.24, dampingFraction: 0.86)) {
+                                            expandedId = isOpen ? nil : item.id
                                         }
+                                    } label: {
+                                        HStack(spacing: 8) {
+                                            VStack(alignment: .leading, spacing: 1) {
+                                                Text(item.name)
+                                                    .font(.system(size: 12.5, weight: .semibold, design: .rounded))
+                                                    .foregroundStyle(.white)
+                                                    .lineLimit(1)
+                                                if let detail = item.detail, !detail.isEmpty {
+                                                    Text(detail)
+                                                        .font(.system(size: 10.5, weight: .medium, design: .rounded))
+                                                        .foregroundStyle(.white.opacity(0.56))
+                                                        .lineLimit(1)
+                                                }
+                                            }
+                                            Spacer(minLength: 4)
+                                            ZStack(alignment: .leading) {
+                                                Capsule().fill(.white.opacity(0.10))
+                                                Capsule().fill(barColor).frame(width: 36 * frac)
+                                            }
+                                            .frame(width: 36, height: 5)
+                                            Text(fmtCPU(item.cpu))
+                                                .font(.system(size: 12, weight: .bold, design: .rounded))
+                                                .foregroundStyle(item.cpu >= 25 ? barColor : .white.opacity(0.88))
+                                                .monospacedDigit()
+                                                .frame(width: 38, alignment: .trailing)
+                                            Image(systemName: "chevron.right")
+                                                .font(.system(size: 8.5, weight: .bold))
+                                                .foregroundStyle(.white.opacity(isOpen ? 0.72 : isHover ? 0.55 : 0.28))
+                                                .rotationEffect(.degrees(isOpen ? 90 : 0))
+                                                .frame(width: 10)
+                                        }
+                                        .padding(.horizontal, 8)
+                                        .padding(.vertical, 5)
+                                        .contentShape(Rectangle())
                                     }
-                                    Spacer(minLength: 6)
-                                    ZStack(alignment: .leading) {
-                                        Capsule().fill(.white.opacity(0.10))
-                                        Capsule().fill(barColor).frame(width: 44 * frac)
+                                    .buttonStyle(.plain)
+                                    .onHover { inside in
+                                        hoveredId = inside ? item.id : (hoveredId == item.id ? nil : hoveredId)
                                     }
-                                    .frame(width: 44, height: 5)
-                                    Text(item.cpu >= 10 ? "\(Int(item.cpu.rounded()))%" : String(format: "%.1f%%", item.cpu))
-                                        .font(.system(size: 12, weight: .bold, design: .rounded))
-                                        .foregroundStyle(item.cpu >= 25 ? barColor : .white.opacity(0.88))
-                                        .monospacedDigit()
-                                        .frame(width: 40, alignment: .trailing)
+
+                                    if isOpen {
+                                        VStack(alignment: .leading, spacing: 7) {
+                                            ForEach(item.procs) { proc in
+                                                VStack(alignment: .leading, spacing: 2) {
+                                                    HStack(spacing: 6) {
+                                                        Text(proc.label)
+                                                            .font(.system(size: 11, weight: .semibold, design: .rounded))
+                                                            .foregroundStyle(.white.opacity(0.92))
+                                                            .lineLimit(1)
+                                                        Text("pid \(proc.id) · \(MacTemp.memText(proc.memMB))")
+                                                            .font(.system(size: 10, weight: .medium, design: .rounded))
+                                                            .foregroundStyle(.white.opacity(0.45))
+                                                            .monospacedDigit()
+                                                            .lineLimit(1)
+                                                        Spacer(minLength: 4)
+                                                        Text(fmtCPU(proc.cpu))
+                                                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                                                            .foregroundStyle(proc.cpu >= 20 ? cpuColor(proc.cpu) : .white.opacity(0.75))
+                                                            .monospacedDigit()
+                                                    }
+                                                    Text(proc.command)
+                                                        .font(.custom("Menlo", size: 9.5))
+                                                        .foregroundStyle(.white.opacity(0.52))
+                                                        .lineLimit(2)
+                                                        .fixedSize(horizontal: false, vertical: true)
+                                                        .textSelection(.enabled)
+                                                }
+                                            }
+                                            if item.count > item.procs.count {
+                                                Text("+ \(item.count - item.procs.count) lighter processes")
+                                                    .font(.system(size: 10, weight: .medium, design: .rounded))
+                                                    .foregroundStyle(.white.opacity(0.42))
+                                            }
+                                        }
+                                        .padding(.horizontal, 8)
+                                        .padding(.top, 2)
+                                        .padding(.bottom, 8)
+                                        .transition(.opacity)
+                                    }
                                 }
+                                .background(
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .fill(.white.opacity(isOpen ? 0.065 : isHover ? 0.05 : 0))
+                                )
                             }
                         }
+                        .padding(.horizontal, -8)
                     }
                 } else {
                     Text("Scanning running apps…")
@@ -683,7 +981,7 @@ struct TempPopover: View {
             HStack {
                 HStack(spacing: 5) {
                     Circle().fill(accent.opacity(0.8)).frame(width: 5, height: 5)
-                    Text("Live · 2s")
+                    Text("Live · 2s · Tap row for PID")
                         .font(.system(size: 10.5, weight: .medium, design: .rounded))
                         .foregroundStyle(.white.opacity(0.45))
                 }
@@ -705,7 +1003,7 @@ struct TempPopover: View {
         .padding(.horizontal, 18)
         .padding(.bottom, 16)
         .padding(.top, 16 + TempBubble.tail)
-        .frame(width: 312)
+        .frame(width: 344)
         .background {
             // Comet's dark frosted liquid glass: glass rim + blurred solid core + subtle tip light.
             Color.clear
@@ -3555,7 +3853,7 @@ struct ChatWindow: View {
         .overlay { if model.showBatLog { BatteryLogSheet(model: model) } }
         .overlayPreferenceValue(TempBadgeAnchorKey.self) { anchor in
             GeometryReader { geo in
-                let popW: CGFloat = 312
+                let popW: CGFloat = 344
                 let margin: CGFloat = 12
                 let badge = anchor.map { geo[$0] } ?? CGRect(x: 156, y: 26, width: 48, height: 22)
                 let popX = min(max(margin, badge.midX - popW / 2), max(margin, geo.size.width - popW - margin))
