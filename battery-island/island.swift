@@ -109,11 +109,76 @@ func onAC() -> Bool {
     return IOPSGetProvidingPowerSourceType(blob).takeUnretainedValue() as String == kIOPSACPowerValue
 }
 
-struct TempReading {
+struct TempReading: Equatable {
     var soc: Double?
     var peak: Double?
     var ssd: Double?
     var battery: Double?
+}
+
+struct TempCulprit: Identifiable, Equatable {
+    let id: String
+    let name: String
+    let detail: String?
+    let cpu: Double
+    let memMB: Int
+    let count: Int
+}
+
+struct TempReport: Equatable {
+    let temp: TempReading
+    let culprits: [TempCulprit]
+    let totalCPU: Double
+    let gpuUtil: Int?
+    let watts: Double?
+    let charging: Bool
+    let thermalState: ProcessInfo.ThermalState
+    let cores: Int
+    let updatedAt: Date
+
+    var statusLabel: String {
+        switch thermalState {
+        case .critical: return "Critical"
+        case .serious: return "Throttling"
+        case .fair: return "Warm"
+        default:
+            let c = temp.soc ?? 0
+            return c >= 80 ? "Hot" : c >= 65 ? "Warm" : "Normal"
+        }
+    }
+
+    var summary: String {
+        let top = culprits.first
+        let second = culprits.count > 1 ? culprits[1] : nil
+        if let a = top, a.cpu >= 55 {
+            if let b = second, b.cpu >= 35 {
+                return "\(a.name) & \(b.name) are pushing CPU hard"
+            }
+            return "Mostly \(a.name) (\(Int(a.cpu.rounded()))% CPU)"
+        }
+        if let gpu = gpuUtil, gpu >= 45, (top?.cpu ?? 0) < 40 {
+            if let a = top, a.cpu >= 15 {
+                return "GPU at \(gpu)% along with \(a.name)"
+            }
+            return "High GPU load (\(gpu)%) is warming the chip"
+        }
+        if charging, let w = watts, w >= 22, (top?.cpu ?? 0) < 30 {
+            return String(format: "Fast charging (+%.0f W) & light background work", w)
+        }
+        if let a = top, a.cpu >= 15 {
+            if let b = second, b.cpu >= 12 {
+                return "Mainly \(a.name) (\(Int(a.cpu.rounded()))%) & \(b.name) (\(Int(b.cpu.rounded()))%)"
+            }
+            return "Mostly \(a.name) (\(Int(a.cpu.rounded()))% CPU)"
+        }
+        if let c = temp.soc, c >= 65 {
+            return "Cooling down — light load right now"
+        }
+        if charging, let w = watts, w >= 10 {
+            return String(format: "Charging (+%.0f W) — mostly idle", w)
+        }
+        return "Running cool — mostly idle"
+    }
 }
 
 enum MacTemp {
@@ -125,6 +190,9 @@ enum MacTemp {
     private typealias GetFloatFn = @convention(c) (OpaquePointer, Int32) -> Double
 
     private static let lock = NSLock()
+    private static let inspectQueue = DispatchQueue(label: "mac-temp-inspect", qos: .utility)
+    private static let inspectLock = NSLock()
+    private static var inspecting = false
     private static let api: (client: OpaquePointer, copySvcs: CopyServicesFn, copyProp: CopyPropFn, copyEvent: CopyEventFn, getFloat: GetFloatFn)? = {
         guard let h = dlopen("/System/Library/Frameworks/IOKit.framework/IOKit", RTLD_NOW),
               let pCreate = dlsym(h, "IOHIDEventSystemClientCreate"),
@@ -172,6 +240,190 @@ enum MacTemp {
         return out
     }
 
+    static func gpuUtil() -> Int? {
+        var iter: io_iterator_t = 0
+        guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOAccelerator"), &iter) == KERN_SUCCESS else { return nil }
+        defer { IOObjectRelease(iter) }
+        var best: Int? = nil
+        while case let svc = IOIteratorNext(iter), svc != 0 {
+            defer { IOObjectRelease(svc) }
+            if let stats = IORegistryEntryCreateCFProperty(svc, "PerformanceStatistics" as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue() as? [String: Any],
+               let u = (stats["Device Utilization %"] as? NSNumber)?.intValue {
+                best = max(best ?? 0, u)
+            }
+        }
+        return best
+    }
+
+    static func batteryWatts() -> Double? {
+        let svc = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleSmartBattery"))
+        guard svc != 0 else { return nil }
+        defer { IOObjectRelease(svc) }
+        func num(_ k: String) -> Int64? {
+            (IORegistryEntryCreateCFProperty(svc, k as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue() as? NSNumber).map { Int64(bitPattern: $0.uint64Value) }
+        }
+        guard let mv = num("Voltage"), let ma = num("InstantAmperage") ?? num("Amperage") else { return nil }
+        return (Double(mv) * Double(ma) / 1_000_000 * 10).rounded() / 10
+    }
+
+    private static func classify(_ args: String) -> (name: String, detail: String?) {
+        let trimmed = args.trimmingCharacters(in: .whitespacesAndNewlines)
+        let tokens = trimmed.split(separator: " ", omittingEmptySubsequences: true).map(String.init)
+        let first = tokens.first ?? trimmed
+
+        if trimmed.contains("/swift-frontend ") || first.hasSuffix("/swift-frontend") || first == "swift-frontend" {
+            if let idx = tokens.firstIndex(of: "-module-name"), idx + 1 < tokens.count {
+                return ("Swift compiler", "building \(tokens[idx + 1])")
+            }
+            return ("Swift compiler", "compiling")
+        }
+        if first.hasSuffix("/swiftc") || first == "swiftc" { return ("Swift compiler", "compiling") }
+        if first.hasSuffix("/clang") || first == "clang" || first.hasSuffix("/clang++") { return ("Clang", "compiling") }
+        if trimmed.contains("com.apple.WebKit.GPU") { return ("WebKit", "GPU") }
+        if trimmed.contains("com.apple.WebKit.WebContent") { return ("WebKit", "web view") }
+        if trimmed.contains("com.apple.WebKit.Networking") { return ("WebKit", "network") }
+        if trimmed.contains("/tools/skydive/comet/comet") { return ("Comet", "voice & UI") }
+        if trimmed.contains("/tools/skydive/comet/local.py") { return ("Comet local AI", "Qwen local") }
+        if trimmed.contains("whisper-server") || trimmed.contains("whisper-cli") { return ("Whisper", "speech-to-text") }
+
+        // Group anything inside an .app bundle under the top-level app name (e.g. Chrome + its helpers).
+        if let appRange = trimmed.range(of: ".app/") {
+            let prefix = String(trimmed[..<appRange.lowerBound])
+            let app = prefix.split(separator: "/").last.map(String.init) ?? prefix
+            if app == "Visual Studio Code" { return ("VS Code", nil) }
+            return (app, nil)
+        }
+
+        let base = URL(fileURLWithPath: first).lastPathComponent
+        switch base {
+        case "WindowServer": return ("WindowServer", "display & graphics")
+        case "kernel_task": return ("macOS Kernel", "system / thermal")
+        case "coreaudiod", "historicalaudiod", "audioanalyticsd": return ("Core Audio", "mic & audio")
+        case "mds_stores", "mds", "mdworker", "mdworker_shared": return ("Spotlight", "indexing")
+        case "photoanalysisd", "mediaanalysisd": return ("Photos", "background analysis")
+        case "backupd": return ("Time Machine", "backup")
+        case "bird", "cloudd": return ("iCloud", "syncing")
+        case "antigravity":
+            let sub = tokens.dropFirst().first(where: { !$0.hasPrefix("-") })
+            return ("Antigravity", sub)
+        case "claude": return ("Claude Code", nil)
+        case "codex": return ("Codex", nil)
+        case "ffmpeg": return ("FFmpeg", "video render")
+        case "ollama", "ollama_llama_server": return ("Ollama", "local AI")
+        case "python", "python3", "Python":
+            if let mIdx = tokens.firstIndex(of: "-m"), mIdx + 1 < tokens.count {
+                return ("Python", tokens[mIdx + 1])
+            }
+            if let script = tokens.dropFirst().first(where: { !$0.hasPrefix("-") }) {
+                let file = URL(fileURLWithPath: script).lastPathComponent
+                return ("Python", file)
+            }
+            return ("Python", nil)
+        case "node":
+            if let script = tokens.dropFirst().first(where: { !$0.hasPrefix("-") }) {
+                let file = URL(fileURLWithPath: script).lastPathComponent
+                return ("Node", file)
+            }
+            return ("Node", nil)
+        default:
+            return (base.isEmpty ? "Process" : base, nil)
+        }
+    }
+
+    static func inspect(charging: Bool) -> TempReport {
+        let reading = read()
+        let gpu = gpuUtil()
+        let watts = batteryWatts()
+        let psOut = BatteryLog.run("/bin/ps", ["-Ao", "pid=,pcpu=,rss=,args=", "-r"])
+
+        struct Bucket {
+            var cpu: Double = 0
+            var rssKB: Int = 0
+            var count: Int = 0
+            var bestCPU: Double = -1
+            var detail: String? = nil
+            var details: [String] = []
+        }
+        var groups: [String: Bucket] = [:]
+        var totalCPU = 0.0
+
+        for rawLine in psOut.split(separator: "\n") {
+            let line = rawLine.trimmingCharacters(in: .whitespaces)
+            let parts = line.split(separator: " ", maxSplits: 3, omittingEmptySubsequences: true)
+            guard parts.count == 4, let cpu = Double(parts[1]), let rss = Int(parts[2]) else { continue }
+            let cmd = String(parts[3])
+            if cmd.hasPrefix("/bin/ps ") || cmd == "/bin/ps" { continue }
+            totalCPU += cpu
+            guard cpu >= 0.5 else { continue }
+            let (name, detail) = classify(cmd)
+            var b = groups[name] ?? Bucket()
+            b.cpu += cpu
+            b.rssKB += rss
+            b.count += 1
+            if let d = detail {
+                if !b.details.contains(d) { b.details.append(d) }
+                if cpu > b.bestCPU { b.bestCPU = cpu; b.detail = d }
+            }
+            groups[name] = b
+        }
+
+        let sorted = groups.sorted { $0.value.cpu > $1.value.cpu }
+        let active = sorted.filter { $0.value.cpu >= 2.0 }
+        let picked = (active.isEmpty ? sorted.prefix(3) : active.prefix(5))
+        let culprits: [TempCulprit] = picked.map { name, b in
+            let sub: String?
+            if b.details.count > 1 && name == "WebKit" {
+                sub = b.details.prefix(2).joined(separator: " · ")
+            } else if let d = b.detail {
+                sub = b.count > 1 && !d.contains("processes") ? "\(d) · \(b.count)" : d
+            } else if b.count > 1 {
+                sub = "\(b.count) processes"
+            } else {
+                sub = nil
+            }
+            return TempCulprit(id: name, name: name, detail: sub, cpu: b.cpu, memMB: b.rssKB / 1024, count: b.count)
+        }
+
+        return TempReport(
+            temp: reading,
+            culprits: culprits,
+            totalCPU: totalCPU,
+            gpuUtil: gpu,
+            watts: watts,
+            charging: charging,
+            thermalState: ProcessInfo.processInfo.thermalState,
+            cores: ProcessInfo.processInfo.processorCount,
+            updatedAt: Date()
+        )
+    }
+
+    static func refresh(into model: Coding, onTempChange: (() -> Void)? = nil) {
+        inspectLock.lock()
+        if inspecting { inspectLock.unlock(); return }
+        inspecting = true
+        inspectLock.unlock()
+        let charging = model.charging
+        inspectQueue.async {
+            let report = inspect(charging: charging)
+            inspectLock.lock()
+            inspecting = false
+            inspectLock.unlock()
+            DispatchQueue.main.async {
+                let prev = model.temp?.soc.map { Int($0.rounded()) }
+                let next = report.temp.soc.map { Int($0.rounded()) }
+                model.temp = report.temp
+                model.tempReport = report
+                if prev != next { onTempChange?() }
+            }
+        }
+    }
+
+    static func color(for c: Double) -> Color {
+        c >= 80 ? Color(red: 1.0, green: 0.42, blue: 0.36)
+            : c >= 65 ? Color(red: 1.0, green: 0.76, blue: 0.28)
+            : Color(red: 0.30, green: 0.87, blue: 0.47)
+    }
+
     static func tooltip(_ t: TempReading?) -> String {
         guard let t = t else { return "Mac temperature" }
         var parts: [String] = []
@@ -183,13 +435,50 @@ enum MacTemp {
     }
 }
 
+struct TempBadgeAnchorKey: PreferenceKey {
+    static var defaultValue: Anchor<CGRect>? = nil
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = nextValue() ?? value
+    }
+}
+
+// Comet-style black frosted liquid-glass speech bubble with a smooth top pointer tail.
+struct TempBubble: Shape {
+    static let tail: CGFloat = 11
+    var x: CGFloat
+    var animatableData: CGFloat { get { x } set { x = newValue } }
+    func path(in rect: CGRect) -> Path {
+        let w = rect.width, t = TempBubble.tail, b = rect.height, h = max(0, b - t)
+        let r = max(0, min(28, h / 2, w / 2)), k = r * 0.36
+        let m = w > 2 * r + 40 ? min(max(x, r + 20), w - r - 20) : w / 2
+        func P(_ px: CGFloat, _ py: CGFloat) -> CGPoint { CGPoint(x: rect.minX + px, y: rect.minY + py) }
+        var p = Path()
+        p.move(to: P(m, 0))
+        p.addCurve(to: P(m + 20, t), control1: P(m + 6, 0), control2: P(m + 10, t))
+        p.addLine(to: P(w - r, t))
+        p.addCurve(to: P(w, t + r), control1: P(w - k, t), control2: P(w, t + k))
+        p.addLine(to: P(w, b - r))
+        p.addCurve(to: P(w - r, b), control1: P(w, b - k), control2: P(w - k, b))
+        p.addLine(to: P(r, b))
+        p.addCurve(to: P(0, b - r), control1: P(k, b), control2: P(0, b - k))
+        p.addLine(to: P(0, t + r))
+        p.addCurve(to: P(r, t), control1: P(0, t + k), control2: P(k, t))
+        p.addLine(to: P(m - 20, t))
+        p.addCurve(to: P(m, 0), control1: P(m - 10, t), control2: P(m - 6, 0))
+        p.closeSubpath()
+        return p
+    }
+}
+
 struct TempBadge: View {
     let temp: TempReading?
-    var body: some View {
+    var active: Bool = false
+    var action: (() -> Void)? = nil
+    @State private var hovered = false
+
+    @ViewBuilder private var pill: some View {
         if let c = temp?.soc {
-            let dot: Color = c >= 80 ? Color(red: 1.0, green: 0.42, blue: 0.36)
-                : c >= 65 ? Color(red: 1.0, green: 0.76, blue: 0.28)
-                : Color(red: 0.30, green: 0.87, blue: 0.47)
+            let dot = MacTemp.color(for: c)
             HStack(spacing: 5) {
                 Circle().fill(dot).frame(width: 6, height: 6)
                 Text("\(Int(c.rounded()))°C")
@@ -199,8 +488,251 @@ struct TempBadge: View {
                     .fixedSize()
             }
             .font(.system(size: 12, weight: .bold, design: .rounded))
-            .help(MacTemp.tooltip(temp))
+            .padding(.horizontal, action == nil ? 0 : 6)
+            .padding(.vertical, action == nil ? 0 : 3)
+            .background(Capsule().fill(.white.opacity(active ? 0.16 : hovered ? 0.10 : 0)))
+            .contentShape(Capsule())
         }
+    }
+
+    var body: some View {
+        if temp?.soc != nil {
+            if let action = action {
+                Button(action: action) { pill }
+                    .buttonStyle(.plain)
+                    .onHover { inside in
+                        guard inside != hovered else { return }
+                        hovered = inside
+                        if inside { NSCursor.pointingHand.push() } else { NSCursor.pop() }
+                    }
+                    .onDisappear {
+                        if hovered { hovered = false; NSCursor.pop() }
+                    }
+                    .help("Click to see what's warming your Mac")
+                    .accessibilityLabel("Mac temperature details")
+            } else {
+                pill.help(MacTemp.tooltip(temp))
+            }
+        }
+    }
+}
+
+struct TempPopover: View {
+    @ObservedObject var model: Coding
+    let tipX: CGFloat
+    let close: () -> Void
+
+    private func cpuColor(_ cpu: Double) -> Color {
+        cpu >= 65 ? Color(red: 1.0, green: 0.42, blue: 0.36)
+            : cpu >= 25 ? Color(red: 1.0, green: 0.76, blue: 0.28)
+            : Color(red: 0.30, green: 0.87, blue: 0.47)
+    }
+
+    private func metric(_ label: String, _ value: String, tint: Color = .white) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label)
+                .font(.system(size: 10, weight: .bold, design: .rounded))
+                .foregroundStyle(.white.opacity(0.45))
+                .textCase(.uppercase)
+            Text(value)
+                .font(.system(size: 12, weight: .bold, design: .rounded))
+                .foregroundStyle(tint)
+                .monospacedDigit()
+                .lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    var body: some View {
+        let report = model.tempReport
+        let reading = report?.temp ?? model.temp
+        let soc = reading?.soc ?? 0
+        let accent = MacTemp.color(for: soc)
+        let shape = TempBubble(x: tipX)
+
+        VStack(alignment: .leading, spacing: 14) {
+            // Header: temperature, thermal status, live power, close
+            HStack(alignment: .center, spacing: 8) {
+                Circle().fill(accent).frame(width: 8, height: 8)
+                Text(reading?.soc != nil ? "\(Int(soc.rounded()))°C" : "--°C")
+                    .font(.system(size: 20, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
+                    .monospacedDigit()
+                if let r = report {
+                    Text(r.statusLabel)
+                        .font(.system(size: 11, weight: .bold, design: .rounded))
+                        .foregroundStyle(accent)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Capsule().fill(accent.opacity(0.16)))
+                    if let w = r.watts {
+                        Text(String(format: "%@%.0fW", w >= 0 ? "+" : "-", abs(w)))
+                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                            .foregroundStyle(.white.opacity(0.6))
+                            .monospacedDigit()
+                    }
+                }
+                Spacer(minLength: 0)
+                Button(action: close) {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(.white.opacity(0.65))
+                        .frame(width: 24, height: 24)
+                        .background(Circle().fill(.white.opacity(0.10)))
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .keyboardShortcut(.cancelAction)
+                .accessibilityLabel("Close")
+            }
+
+            // Plain-English cause line
+            Text(report?.summary ?? "Checking what's warming your Mac…")
+                .font(.system(size: 13, weight: .semibold, design: .rounded))
+                .foregroundStyle(.white.opacity(0.92))
+                .fixedSize(horizontal: false, vertical: true)
+
+            // Sensor + GPU breakdown strip
+            let hasStrip = reading?.peak != nil || reading?.ssd != nil || reading?.battery != nil || report?.gpuUtil != nil
+            if hasStrip {
+                HStack(spacing: 10) {
+                    if let peak = reading?.peak {
+                        metric("Peak", "\(Int(peak.rounded()))°", tint: MacTemp.color(for: peak))
+                    }
+                    if let ssd = reading?.ssd {
+                        metric("SSD", "\(Int(ssd.rounded()))°")
+                    }
+                    if let bat = reading?.battery {
+                        metric("Battery", "\(Int(bat.rounded()))°")
+                    }
+                    if let gpu = report?.gpuUtil {
+                        metric("GPU", "\(gpu)%", tint: gpu >= 50 ? Color(red: 1.0, green: 0.76, blue: 0.28) : .white)
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 9)
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.white.opacity(0.06)))
+            }
+
+            // Top load culprits
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text("Top load")
+                        .font(.system(size: 10, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.45))
+                        .textCase(.uppercase)
+                    Spacer(minLength: 0)
+                    if let r = report {
+                        let pct = min(100, Int((r.totalCPU / Double(max(1, r.cores))).rounded()))
+                        Text("\(pct)% of \(r.cores) cores")
+                            .font(.system(size: 10, weight: .semibold, design: .rounded))
+                            .foregroundStyle(.white.opacity(0.45))
+                            .monospacedDigit()
+                    }
+                }
+
+                if let r = report {
+                    if r.culprits.isEmpty {
+                        Text("No heavy processes right now.")
+                            .font(.system(size: 12, weight: .medium, design: .rounded))
+                            .foregroundStyle(.white.opacity(0.55))
+                            .padding(.vertical, 4)
+                    } else {
+                        let maxCPU = max(100.0, r.culprits.first?.cpu ?? 100.0)
+                        VStack(spacing: 7) {
+                            ForEach(r.culprits) { item in
+                                let barColor = cpuColor(item.cpu)
+                                let frac = min(1.0, max(0.08, item.cpu / maxCPU))
+                                HStack(spacing: 10) {
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        Text(item.name)
+                                            .font(.system(size: 12.5, weight: .semibold, design: .rounded))
+                                            .foregroundStyle(.white)
+                                            .lineLimit(1)
+                                        if let detail = item.detail, !detail.isEmpty {
+                                            Text(detail)
+                                                .font(.system(size: 10.5, weight: .medium, design: .rounded))
+                                                .foregroundStyle(.white.opacity(0.5))
+                                                .lineLimit(1)
+                                        }
+                                    }
+                                    Spacer(minLength: 6)
+                                    ZStack(alignment: .leading) {
+                                        Capsule().fill(.white.opacity(0.10))
+                                        Capsule().fill(barColor).frame(width: 44 * frac)
+                                    }
+                                    .frame(width: 44, height: 5)
+                                    Text(item.cpu >= 10 ? "\(Int(item.cpu.rounded()))%" : String(format: "%.1f%%", item.cpu))
+                                        .font(.system(size: 12, weight: .bold, design: .rounded))
+                                        .foregroundStyle(item.cpu >= 25 ? barColor : .white.opacity(0.88))
+                                        .monospacedDigit()
+                                        .frame(width: 40, alignment: .trailing)
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Text("Scanning running apps…")
+                        .font(.system(size: 12, weight: .medium, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.55))
+                        .padding(.vertical, 4)
+                }
+            }
+
+            // Footer
+            HStack {
+                HStack(spacing: 5) {
+                    Circle().fill(accent.opacity(0.8)).frame(width: 5, height: 5)
+                    Text("Live · 2s")
+                        .font(.system(size: 10.5, weight: .medium, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.45))
+                }
+                Spacer(minLength: 0)
+                Button {
+                    close()
+                    NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Utilities/Activity Monitor.app"))
+                } label: {
+                    Text("Activity Monitor")
+                        .font(.system(size: 11, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.85))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(Capsule().fill(.white.opacity(0.11)))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 18)
+        .padding(.bottom, 16)
+        .padding(.top, 16 + TempBubble.tail)
+        .frame(width: 312)
+        .background {
+            // Comet's dark frosted liquid glass: glass rim + blurred solid core + subtle tip light.
+            Color.clear
+                .glassEffect(.regular.tint(.black.opacity(0.62)), in: shape)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 24, style: .continuous)
+                        .fill(.black.opacity(0.45))
+                        .padding(EdgeInsets(top: 12 + TempBubble.tail, leading: 12, bottom: 12, trailing: 12))
+                        .blur(radius: 9)
+                        .clipShape(shape)
+                        .allowsHitTesting(false)
+                }
+                .overlay {
+                    Ellipse()
+                        .fill(EllipticalGradient(stops: [
+                            .init(color: accent.opacity(0.24), location: 0),
+                            .init(color: accent.opacity(0.08), location: 0.55),
+                            .init(color: accent.opacity(0), location: 1)
+                        ]))
+                        .frame(width: 280, height: 140)
+                        .position(x: tipX, y: 0)
+                        .clipShape(shape)
+                        .allowsHitTesting(false)
+                }
+        }
+        .shadow(color: .black.opacity(0.42), radius: 24, y: 12)
+        .environment(\.colorScheme, .dark)
     }
 }
 
@@ -2544,6 +3076,8 @@ final class Coding: ObservableObject {
     @Published var confirmEnd = false   // the chat window's "End this chat?" box
     @Published var showPair = false
     @Published var showBatLog = false
+    @Published var showTemp = false
+    @Published var tempReport: TempReport? = nil
     @Published var showCometLog = false
     @Published var cometOpen = false   // the sidebar accordion
     @Published var cometLearned = false
@@ -3019,6 +3553,42 @@ struct ChatWindow: View {
         .overlay { if model.showPair { PairSheet(model: model, pair: { RemoteUI.pair?() }, allow: { RemoteUI.allow?($0) },
                                                   power: { RemoteUI.power?() }, forget: { RemoteUI.forget?() }) } }
         .overlay { if model.showBatLog { BatteryLogSheet(model: model) } }
+        .overlayPreferenceValue(TempBadgeAnchorKey.self) { anchor in
+            GeometryReader { geo in
+                let popW: CGFloat = 312
+                let margin: CGFloat = 12
+                let badge = anchor.map { geo[$0] } ?? CGRect(x: 156, y: 26, width: 48, height: 22)
+                let popX = min(max(margin, badge.midX - popW / 2), max(margin, geo.size.width - popW - margin))
+                let popY = badge.maxY + 4
+                let tipX = badge.midX - popX
+                let unitX = min(max(tipX / popW, 0.1), 0.9)
+                ZStack(alignment: .topLeading) {
+                    if model.showTemp {
+                        Color.clear
+                            .contentShape(Rectangle())
+                            .onTapGesture {
+                                withAnimation(.spring(response: 0.34, dampingFraction: 0.78)) { model.showTemp = false }
+                            }
+                    }
+                    ZStack {
+                        if model.showTemp {
+                            TempPopover(model: model, tipX: tipX) {
+                                withAnimation(.spring(response: 0.34, dampingFraction: 0.78)) { model.showTemp = false }
+                            }
+                            .transition(.asymmetric(
+                                insertion: .scale(scale: 0.12, anchor: UnitPoint(x: unitX, y: 0)).combined(with: .opacity),
+                                removal: .scale(scale: 0.05, anchor: UnitPoint(x: unitX, y: 0)).combined(with: .opacity)
+                            ))
+                        }
+                    }
+                    .offset(x: popX, y: popY)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .animation(.spring(response: 0.34, dampingFraction: 0.78), value: model.showTemp)
+            }
+        }
+        .onChange(of: model.expanded) { _, on in if !on { model.showTemp = false } }
+        .onChange(of: model.showTemp) { _, on in if on { MacTemp.refresh(into: model) } }
         .clipShape(shape)
         .glassEffect(.regular.tint(.black.opacity(model.expanded ? 0.8 : 0.55)), in: shape)   // dark enough to read over a bright page
         .frame(minWidth: 420, minHeight: 360)
@@ -3419,7 +3989,14 @@ struct Sidebar: View {
             HStack(spacing: 8) {
                 Text("Chats").font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(.white)
                 Spacer(minLength: 0)
-                TempBadge(temp: model.temp)
+                TempBadge(temp: model.temp, active: model.showTemp) {
+                    let next = !model.showTemp
+                    if next { model.showBatLog = false; model.showPair = false }
+                    withAnimation(.spring(response: 0.34, dampingFraction: 0.78)) {
+                        model.showTemp = next
+                    }
+                }
+                .anchorPreference(key: TempBadgeAnchorKey.self, value: .bounds) { $0 }
                 if !model.deployLevel.isEmpty {
                     Button {
                         if let u = URL(string: "https://github.com/chaelri/chaelri.github.io/actions") { NSWorkspace.shared.open(u) }
@@ -3453,7 +4030,7 @@ struct Sidebar: View {
                     .help(model.deployText.isEmpty ? "GitHub Pages deploy" : "GitHub Pages: \(model.deployText)")
                     .accessibilityLabel(model.deployText.isEmpty ? "GitHub Pages deploy" : model.deployText)
                 }
-                Button { model.showBatLog = true } label: {
+                Button { model.showTemp = false; model.showBatLog = true } label: {
                     ZStack(alignment: .bottomTrailing) {
                         Image(systemName: "battery.75percent").font(.system(size: 14, weight: .bold))
                             .foregroundStyle(.white.opacity(0.8))
@@ -3468,7 +4045,7 @@ struct Sidebar: View {
                 .buttonStyle(.plain)
                 .help("Battery log")
                 .accessibilityLabel("Battery log")
-                Button { model.showPair = true } label: {
+                Button { model.showTemp = false; model.showPair = true } label: {
                     Image(systemName: "iphone").font(.system(size: 12, weight: .bold))
                         .foregroundStyle(model.remoteApproved && model.remoteOn ? Color(red: 0.30, green: 0.87, blue: 0.47) : .white.opacity(0.7))
                         .frame(width: 24, height: 24)
@@ -5617,7 +6194,11 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let level = batteryPercent(), power = onAC()
             if self.model.battery != level { self.model.battery = level }
             if self.model.charging != power { self.model.charging = power }
-            if ticks % 5 == 0 {
+            if self.model.showTemp {
+                if ticks % 8 == 0 {
+                    MacTemp.refresh(into: self.model) { [weak self] in self?.publishRemote() }
+                }
+            } else if ticks % 5 == 0 {
                 DispatchQueue.global(qos: .utility).async { [weak self] in
                     let reading = MacTemp.read()
                     DispatchQueue.main.async {
