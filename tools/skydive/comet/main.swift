@@ -501,6 +501,8 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             if replying || Date() < expectUntil, !clicked, Talk.unfinished(clean) { return wait(clean, named: false, rms, pcm) }
             // the answer was quicker than he was: still part of what he asked a moment ago, so it is not judged like talk out of nowhere
             if !gating, let v = lastVoice, began(pcm) < v.at.addingTimeInterval(8) { return goesOn(v, clean, rms, pcm) }
+            // A clear order, said up close in active mode, is not put up for judgement: the quick gate turned down "Open Mentalist".
+            if active, voiced(pcm, or: rms) >= 0.012, clean.range(of: #"^\W*((ok|okay|please|and|now|then|tapos|paki)\W+)*(open|play|pause|resume|close|search|go to|go back|scroll|buksan|isara|i-?play|hanapin)\b\W+\w"#, options: [.regularExpression, .caseInsensitive]) != nil { return act(.direct(clean), clean) }
             // Gate 4: Route unnamed stay-mode speech as .followUp (never .direct) so the fast gate filters side talk
             return act(.none, clean)
         }
