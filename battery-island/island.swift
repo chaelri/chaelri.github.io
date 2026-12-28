@@ -8120,6 +8120,26 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         // A new turn started after the reply: that reply has been answered.
         model.pending.removeAll { p in model.live.contains { $0.id == p.id && $0.state == "working" && $0.at > (p.arrived?.timeIntervalSince1970 ?? 0) + 2 } }
+        writeFriends()
+    }
+
+    // For Comet's friends (tools/skydive/comet/friends.swift): the chats run by hand here that are busy, waiting, or answered and not yet seen.
+    var friendsSent = ""
+    func writeFriends() {
+        var list: [[String: Any]] = []
+        let unseen = Set(model.pending.map { $0.id })
+        for l in model.live where Headless.shared.owns(l.pids) != nil {
+            let state = l.state != "idle" ? l.state : unseen.contains(l.id) ? "done" : ""
+            if !state.isEmpty { list.append(["ai": "claude", "id": l.id, "name": l.name, "state": state, "since": l.at.rounded()]) }
+        }
+        for ext in model.externalChats where ext.provider == 2 {
+            let began = model.externalStarted[ext.id]
+            let state = began != nil ? "working" : unseen.contains(ext.id) ? "done" : ""
+            if !state.isEmpty { list.append(["ai": "gemini", "id": ext.id, "name": ext.chat.name, "state": state, "since": (began ?? Date(timeIntervalSince1970: 0)).timeIntervalSince1970.rounded()]) }
+        }
+        guard let data = try? JSONSerialization.data(withJSONObject: list, options: .sortedKeys), let text = String(data: data, encoding: .utf8), text != friendsSent else { return }
+        friendsSent = text
+        try? data.write(to: URL(fileURLWithPath: NSHomeDirectory() + "/bling/friends.json"), options: .atomic)
     }
 
     // The claude-usage extension says which terminal is in front. 2s of that counts as handled.

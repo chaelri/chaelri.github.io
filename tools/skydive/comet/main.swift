@@ -116,6 +116,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     final class Side { let id = String(UUID().uuidString.prefix(8)), brain: Brain, q: String, at = Date(); var now = "Starting", answer: String?, bad = false, end: Date?, checks: String?, told = false; init(_ b: Brain, _ q: String) { brain = b; self.q = q } }
     var sides: [Side] = []
     let partner = Partner()   // shows what goes on without Comet
+    let friends = Friends()   // the chats Charlie runs by hand in the island
     let picker = Picker(); var snapping = false, snapRun = 0, mineToClose = false, picAsked: String?, boxShift: CGFloat = 0   // held.swift
     var begun = 0, starting = false, readied = false, script: [[String]] = [], cwd = NSHomeDirectory(), growing = Date.distantPast
     var trail: [(name: String, cmd: String, failed: Bool)] = [], open: [String: Int] = [:]   // this request's own steps, for Replay
@@ -211,7 +212,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         panel.appearance = NSAppearance(named: .darkAqua); panel.contentView = back; panel.isReleasedWhenClosed = false
         let ui = URL(fileURLWithPath: repo + "/tools/skydive/comet/ui.html")
         web.loadFileURL(ui, allowingReadAccessTo: ui.deletingLastPathComponent())
-        partner.onSplit = { [weak self] d in self?.js("pass(\(d))") }; partner.onBack = { [weak self] in self?.js("gulp()") }; partner.below = { [weak self] in self?.panel }; Partner.visit = { [weak self] in self?.partner.hello() }
+        partner.onSplit = { [weak self] d in self?.js("pass(\(d))") }; partner.onBack = { [weak self] in self?.js("gulp()") }; partner.below = { [weak self] in self?.panel }; Partner.visit = { [weak self] in self?.partner.hello() }; friends.below = { [weak self] in self?.panel }
         place(); panel.orderFrontRegardless()
         useClaude = defaultClaude
         live.set("brain", defaultClaude ? "claude" : "gemini")
@@ -319,7 +320,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             buddyPos = NSPoint(x: s.frame.midX, y: vf.maxY - 76)
             flipped = false
             panel.setFrame(NSRect(x: s.frame.midX - size.width / 2 + awayBy.x * away, y: vf.maxY - size.height + awayBy.y * away, width: size.width, height: size.height), display: true)
-            boxShift = 0; lay("layout(false,0,true)"); partner.follow(buddyPos, on: vf)
+            boxShift = 0; lay("layout(false,0,true)"); partner.follow(buddyPos, on: vf); friends.follow(buddyPos, on: vf)
             savePos()
             return
         }
@@ -334,7 +335,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         let px = buddyPos.x - (hillX + 80) + awayBy.x * away
         let py = (flipped ? (buddyPos.y - 80) : (buddyPos.y + 80 - size.height)) + awayBy.y * away
         panel.setFrame(NSRect(x: px, y: py, width: size.width, height: size.height), display: true)
-        partner.follow(buddyPos, on: vf)
+        partner.follow(buddyPos, on: vf); friends.follow(buddyPos, on: vf)
         // Shift bubble horizontally if buddy sits near left/right edge so answers never clip
         let halfBubble: CGFloat = 204
         var dx: CGFloat = 0
@@ -1311,7 +1312,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     }
     func beat() {
         let m = NSEvent.mouseLocation, f = panel.frame, x = m.x - f.minX, y = m.y - f.minY, now = Date()
-        peekaboo(now); partner.beat(m, robot: robot)
+        peekaboo(now); partner.beat(m, robot: robot); friends.beat(m, robot: robot, builder: partner.out)
         let hill = hillRect()
         let over = hill.contains(CGPoint(x: x, y: y)) || rects.contains { $0.insetBy(dx: -4, dy: -4).contains(CGPoint(x: x, y: f.height - y)) }
         let pass = !dragging && (robot || !over)

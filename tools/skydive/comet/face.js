@@ -220,7 +220,7 @@ const makeFace = (look = {}) => {
 
   // --- the parts
   const hill = (g, h) => { g.beginPath(); g.moveTo(-50, h(0)); g.bezierCurveTo(-52, -34, -34, -98, 0, -98); g.bezierCurveTo(34, -98, 52, -34, 50, h(4)); for (let i = 3; i >= 0; i--) { const x = -50 + i * 25; g.quadraticCurveTo(x + 12.5, h(i) + 17, x, h(i)) } g.closePath() };
-  function body(g, t, lv) {
+  function body(g, t, lv) { if (look.body) return look.body(g, t, lv);
     const T = clamp(P.think, 0, 1), G0 = clamp(P.grey, 0, 1), o = Math.sin(t * .9) * 8, h = i => -6 + Math.sin(t * (3 + lv * 2 + P.hop * 3) + i * 1.9) * (3 + lv * 7) * (1 - G0 * .7);
     hill(g, h); g.save(); g.clip();
     const tone = c => mix(rgb(c), GREY, G0), G = (x, y, r, c) => { const k = tone(c), q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, css(k)); q.addColorStop(.45, css(k, .85)); q.addColorStop(1, css(k, 0)); g.fillStyle = q; g.fillRect(-70, -110, 140, 140) };
@@ -272,6 +272,10 @@ const makeFace = (look = {}) => {
   }
   function paw(g, e, k, hx, hy) {
     if (k < .04) return;
+    if (look.arm) {   // drawn behind him, from deep inside, so an arm can never come loose from the body
+      const x = e * Math.max(40, Math.abs(hx)) , y = hy, u = clamp(k, 0, 1), X = lerp(e * 12, x + e * 8, u), Y = lerp(-42, y, u);
+      g.save(); g.globalCompositeOperation = 'destination-over'; g.strokeStyle = g.fillStyle = look.arm; g.lineCap = 'round'; g.lineWidth = 13;
+      g.beginPath(); g.arc(X, Y, 8.5, 0, TAU); g.fill(); g.beginPath(); g.moveTo(e * 8, -42); g.quadraticCurveTo((e * 8 + X) / 2 + e * 4, (Y - 42) / 2 + 9, X, Y); g.stroke(); g.restore(); return }
     // a short arm: the shoulder sits on his side, just under the hand
     const sy = clamp(hy + 27, -50, -13), sx = e * 36 * Math.pow(1 - Math.pow(-sy / 98, 2.2), .6), x = lerp(sx, e * hx, k), y = lerp(sy, hy, k), c = rgb((look.p || ['#8DB2FF', '#7FD19A'])[e > 0 ? 0 : 1]), far = Math.hypot(x - sx, y - sy) < 6;
     const c2 = mix(c, GREY, clamp(P.grey, 0, 1)), q = g.createLinearGradient(sx, sy, x, y); q.addColorStop(0, css(c2, 0)); q.addColorStop(.45, css(c2, .8)); q.addColorStop(1, css(c2, 1));
