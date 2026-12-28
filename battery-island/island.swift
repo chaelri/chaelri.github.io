@@ -8128,7 +8128,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func writeFriends() {
         var list: [[String: Any]] = []
         let unseen = Set(model.pending.map { $0.id })
-        for l in model.live where Headless.shared.owns(l.pids) != nil {
+        let mine = Set(Headless.shared.saved())   // by chat id: process ids go stale when a chat is reopened after a restart
+        for l in model.live where mine.contains(l.id) {
             let state = l.state != "idle" ? l.state : unseen.contains(l.id) ? "done" : ""
             if !state.isEmpty { list.append(["ai": "claude", "id": l.id, "name": l.name, "state": state, "since": l.at.rounded()]) }
         }

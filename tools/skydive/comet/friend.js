@@ -21,7 +21,7 @@ const EASY = { lid: 0, slant: 0, brow: 0, browA: 0, mouth: .7, mw: 4.6 };   // b
 let chats = [], born = 0, gone = 0, isOpen = false, mood = '', again = 0;
 const main = () => chats.find(c => c.state == 'waiting') || chats.find(c => c.state == 'working') || chats[0];
 const clock = s => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0') };
-const TONE = { working: '#8DB2FF', waiting: '#FFC45C', done: '#5FD68A' }, says = c => c.state == 'working' ? clock(Date.now() / 1000 - c.since) : c.state == 'waiting' ? 'Needs you' : 'Done';
+const TONE = { working: '#8DB2FF', waiting: '#FFC45C', done: '#5FD68A', hello: '#8DB2FF' }, says = c => c.state == 'hello' ? LOOK.name : c.state == 'working' ? clock(Date.now() / 1000 - c.since) : c.state == 'waiting' ? 'Needs you' : 'Done';
 const esc = t => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
 function fill() {
   const h = `<b>${LOOK.name}</b>` + chats.slice(0, 4).map(c => `<div class="row"><span>${esc(c.name)}</span><i style="color:${TONE[c.state]}">${says(c)}</i></div>`).join(''), P = $('p');
@@ -42,7 +42,7 @@ function frame(now) {
   requestAnimationFrame(frame); if (!born) return; const c = main(), calm = c?.state != 'working' && !isOpen && now - born > 3000; if (now - last < (calm ? 48 : 14)) return;
   const dt = Math.min(.1, (now - last) / 1000), t = now / 1000; last = now; g.setTransform(2, 0, 0, 2, 0, 0); g.clearRect(0, 0, 400, 290);
   const away = gone ? (now - gone) / 1000 : 0; if (away > .45) { born = 0; gone = 0; post({ t: 'gone' }); return }
-  const st = c?.state; if (st && (st != mood || (st != 'working' && now > again))) { const fresh = st != mood; mood = st; again = now + 5200; if (fresh) { face.state(st == 'working' ? 'work' : 'idle'); face.s.pose = st == 'working' ? EASY : null } if (st == 'done') face.set('joy', 3); if (st == 'waiting') face.set('hello', 5) }
+  const st = c?.state; if (st && (st != mood || (st != 'working' && now > again))) { const fresh = st != mood; mood = st; again = now + 5200; if (fresh) { face.state(st == 'working' ? 'work' : 'idle'); face.s.pose = st == 'working' ? EASY : null } if (st == 'done') face.set('joy', 3); if (st == 'waiting' || st == 'hello') face.set('hello', 5) }
   const u = gone ? 1 - clamp(away / .45) : back((now - born) / 600), hop = gone || now - born > 700 ? 0 : Math.abs(Math.sin((now - born) / 700 * Math.PI * 2)) * 18;
   g.fillStyle = 'rgba(20,10,30,.24)'; g.beginPath(); g.ellipse(X, Y + 29, 24 * clamp(u), 4.5 * clamp(u), 0, 0, TAU); g.fill();
   g.save(); g.translate(X, Y - hop + Math.sin(t * 2.2 + (ai == 'gemini' ? 2 : 0)) * 1.4); g.scale(K * u, K * u); face.draw(g, t, dt); g.restore();

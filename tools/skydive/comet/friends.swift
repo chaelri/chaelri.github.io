@@ -65,7 +65,7 @@ private final class Friend: NSObject, WKScriptMessageHandler {
     }
     func follow(_ p: NSPoint, on vf: NSRect) {
         let moved = at != p; at = p; screen = vf
-        let right = vf.maxX - p.x, left = p.x - vf.minX, need: CGFloat = 420
+        let right = vf.maxX - p.x, left = p.x - vf.minX, need: CGFloat = 480
         if (side > 0 ? right : left) < need { side = right >= need || right >= left ? 1 : -1 }
         if moved, up, !leaving, pin == nil, grabbed == nil { place(spot) }
     }
@@ -111,7 +111,9 @@ private final class Friend: NSObject, WKScriptMessageHandler {
 
 final class Friends {
     private let all = [Friend("claude", 0), Friend("gemini", 1)]
-    private var readAt = Date.distantPast, chats: [[String: Any]] = []
+    private var readAt = Date.distantPast, chats: [[String: Any]] = [], helloTill = Date.distantPast
+    // "show me your partners": out to say hello even with nothing running; a friend with real chats keeps showing those
+    func hello() { helloTill = Date().addingTimeInterval(6); readAt = .distantPast }
     var below: () -> NSPanel? = { nil } { didSet { for f in all { f.below = below } } }
     func follow(_ p: NSPoint, on vf: NSRect) { for f in all { f.follow(p, on: vf) } }
     func beat(_ m: NSPoint, robot: Bool, builder: Int) {
@@ -119,6 +121,7 @@ final class Friends {
             readAt = Date()
             let data = FileManager.default.contents(atPath: NSHomeDirectory() + "/bling/friends.json")
             chats = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [[String: Any]] } ?? []
+            if Date() < helloTill { for f in all where !chats.contains(where: { $0["ai"] as? String == f.ai }) { chats.append(["ai": f.ai, "id": "hello", "name": "Just saying hi", "state": "hello", "since": 0]) } }
             for f in all { f.update(chats.filter { $0["ai"] as? String == f.ai }) }
         }
         // the one friend that is out takes the first place

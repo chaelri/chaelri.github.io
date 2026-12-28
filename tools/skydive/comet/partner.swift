@@ -51,7 +51,7 @@ final class Partner: NSObject, WKScriptMessageHandler {
     private var grabbed: (mouse: NSPoint, drop: NSPoint, moved: Bool)?
     private var inDrop: CGFloat { dir > 0 ? 216 : 384 }   // the drop's middle inside the window, from the left
     private var dropAt: NSPoint { NSPoint(x: (panel?.frame.minX ?? 0) + inDrop, y: (panel?.frame.minY ?? 0) + 136) }
-    var out: Int { up && pin == nil ? dir : 0 }   // which side of Comet he is taking up
+    var out: Int { up && (pin == nil || visiting) ? dir : 0 }   // which side of Comet he is taking up
     var moving: Bool { visiting || Date().timeIntervalSince(movedAt) < 3 }   // Comet stays in sight while he hands it over or takes it back
 
     private func js(_ s: String) { web?.evaluateJavaScript(s) }
