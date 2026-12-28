@@ -16,6 +16,7 @@ import UserNotifications
     @Published var finding = ""
     @Published var trouble = ""
     @Published var denied = false
+    var askMac: (String) -> Bool = { _ in false }   // true: the Mac has it, and thinks better about places
     var send: ([String: Any]) -> Void = { _ in }, say: (String) -> Void = { _ in }
     private let gps = CLLocationManager()
     private var sentAt = Date.distantPast, sentFrom: CLLocation?, plannedAt = Date.distantPast, on = false, rerouting = false, ending: Task<Void, Never>?
@@ -106,6 +107,7 @@ import UserNotifications
     }
     // "Where to?" on the watch: found and planned here
     func go(_ q: String, _ by: By? = nil) {
+        if askMac("directions to \(q)" + (by.map { " \($0.words)" } ?? "")) { return }
         guard let l = me else { trouble = denied ? "Location is off for Comet. Turn it on in the watch's Settings." : "Still finding where you are. Try again in a moment."; return }
         finding = q; trouble = ""
         Task {
@@ -324,10 +326,10 @@ struct WhereTo: View {
         List {
             TextFieldLink(prompt: Text("Where to?")) {
                 Label(guide.finding.isEmpty ? "Where to?" : "Finding \(guide.finding)…", systemImage: "magnifyingglass").font(.system(size: 16, weight: .bold, design: .rounded))
-            } onSubmit: { t in let q = t.trimmingCharacters(in: .whitespacesAndNewlines); if !q.isEmpty { guide.go(q, way) } }
+            } onSubmit: { t in let q = t.trimmingCharacters(in: .whitespacesAndNewlines); if !q.isEmpty { guide.go(q, way); if guide.finding.isEmpty, guide.trouble.isEmpty { close() } } }
             if !guide.trouble.isEmpty { Text(guide.trouble).font(.system(size: 13, weight: .medium, design: .rounded)).foregroundStyle(color(hex(0xFFA8A1))).listRowBackground(Color.clear) }
             Picker("Go", selection: $by) { Text("Best way").tag("auto"); Text("Walking").tag("walk"); Text("Motorcycle").tag("moto"); Text("Car").tag("drive") }
-            ForEach(guide.recent, id: \.self) { p in Button { guide.go(p, way) } label: { Label(p, systemImage: "clock").font(.system(size: 15, weight: .semibold, design: .rounded)).lineLimit(1) } }
+            ForEach(guide.recent, id: \.self) { p in Button { guide.go(p, way); if guide.finding.isEmpty, guide.trouble.isEmpty { close() } } label: { Label(p, systemImage: "clock").font(.system(size: 15, weight: .semibold, design: .rounded)).lineLimit(1) } }
         }
         .navigationTitle("Directions")
         .onChange(of: guide.trip?.id) { if guide.trip != nil { close() } }

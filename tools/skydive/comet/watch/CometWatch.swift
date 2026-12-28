@@ -84,6 +84,7 @@ struct Moment: Equatable {
         super.init()
         voice.delegate = self
         guide.send = { [weak self] o in guard let self, self.paired else { return }; Task { await self.send(o) } }
+        guide.askMac = { [weak self] t in guard let self, self.paired, !self.offline else { return false }; self.ask(t); return true }
         guide.say = { [weak self] t in guard let self, self.voiceOn, !self.hearing else { return }; self.cue(t) }
         guard let file = Bundle.main.url(forResource: "pair", withExtension: "txt"),
               let link = try? String(contentsOf: file, encoding: .utf8),

@@ -144,6 +144,7 @@ extension App {
         switch d["phone"] {
         case "listen":
             phoneSince = Date(); phoneAt = Date(); held = nil; ear.cancel()
+            if Date().timeIntervalSince(Finder.shared.talkedAt) < 900 { Finder.shared.warm() }
             busy ? stopSpeaking() : woke()
             ear.setDeaf(true); live.set("ear", "phone")   // the phone's microphone has it now
         case "heard":
@@ -174,10 +175,11 @@ extension App {
         func ask(_ t: String) { var o = d; o["phoneVoice"] = nil; o["phoneAsk"] = t; fromPhone(o) }
         guard let s = Heard.floats(url) else { note("phone: could not read the recording"); return ask("") }
         guard Heard.loud(s) else { return ask("") }
-        Whisper.text(s, port: Whisper.best) { t in
+        let places = Nav.names
+        Whisper.text(s, port: Whisper.best, more: places) { t in
             if let t { return DispatchQueue.main.async { ask(t) } }
             Whisper.start()
-            Whisper.text(s, port: Whisper.fast) { t in DispatchQueue.main.async {
+            Whisper.text(s, port: Whisper.fast, more: places) { t in DispatchQueue.main.async {
                 if let t { return ask(t) }
                 note("phone: the listener is not up"); self.phoneDone(); self.toast("My hearing is still waking up. Try again in a few seconds.", secs: 6)
             } }

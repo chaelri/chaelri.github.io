@@ -11,7 +11,7 @@ enum Personal {
     static func set(names n: [String], said s: Set<String>) { lock.lock(); names = n.joined(separator: ", "); said = s; lock.unlock() }
     static var hint: String { lock.lock(); defer { lock.unlock() }; return Whisper.names + (names.isEmpty ? "" : " " + names + ".") }
     // In noise Whisper sometimes gives the list of names back: two or more of them in a row, in the list's own order, were never said.
-    static func echo(_ t: String) -> Bool {
+    static func echo(_ t: String, _ hint: String = Personal.hint) -> Bool {
         func flat(_ s: String) -> String { " " + s.lowercased().split { !$0.isLetter && !$0.isNumber }.joined(separator: " ") + " " }
         return t.dropLast().contains { ",.".contains($0) } && t.split(separator: " ").count >= 2 && flat(hint).contains(flat(t))
     }
@@ -46,23 +46,24 @@ enum Whisper {
     }
     // He speaks English and Tagalog only. Left to guess, Whisper heard him as Indonesian, Japanese or Portuguese
     // (12 of 40 clips), so a guess outside those two is written down again in the likelier one of them.
-    static func text(_ s: [Float], port: Int, language: String? = nil, done: @escaping (String?) -> Void) {
+    static func text(_ s: [Float], port: Int, language: String? = nil, more: [String] = [], done: @escaping (String?) -> Void) {   // more: names worth listening for just now
+        let hint = Personal.hint + (more.isEmpty ? "" : " " + more.joined(separator: ", ") + ".")
         let b = "comet-\(UUID().uuidString)"
         var r = URLRequest(url: URL(string: "http://127.0.0.1:\(port)/inference")!); r.httpMethod = "POST"; r.timeoutInterval = 20
         r.setValue("multipart/form-data; boundary=\(b)", forHTTPHeaderField: "Content-Type")
         var body = Data()
-        for (k, v) in ["response_format": "verbose_json", "temperature": "0.0", "prompt": Personal.hint, "language": language ?? "auto", "no_language_probabilities": "true"] { body.append(Data("--\(b)\r\nContent-Disposition: form-data; name=\"\(k)\"\r\n\r\n\(v)\r\n".utf8)) }
+        for (k, v) in ["response_format": "verbose_json", "temperature": "0.0", "prompt": hint, "language": language ?? "auto", "no_language_probabilities": "true"] { body.append(Data("--\(b)\r\nContent-Disposition: form-data; name=\"\(k)\"\r\n\r\n\(v)\r\n".utf8)) }
         body.append(Data("--\(b)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.wav\"\r\nContent-Type: audio/wav\r\n\r\n".utf8))
         body.append(wav(s)); body.append(Data("\r\n--\(b)--\r\n".utf8)); r.httpBody = body
         URLSession.shared.dataTask(with: r) { d, _, _ in
             guard let d, let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let t = j["text"] as? String else { return done(nil) }
             if language == nil, !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let heard = j["language"] as? String, !["english", "tagalog", "en", "tl"].contains(heard) {
-                return text(s, port: port, language: "en", done: done)
+                return text(s, port: port, language: "en", more: more, done: done)
             }
             let c = t.replacingOccurrences(of: #"\bTaglish:|\[[A-Z_ ]+\]|\([a-z ]+\)|\*[a-z ]+\*"#, with: "", options: [.regularExpression, .caseInsensitive]).split(whereSeparator: \.isWhitespace).joined(separator: " ")
             // what Whisper writes when there was nothing to hear
             let empty = c.range(of: #"^(you|thank you|thanks for watching|bye|i-?play mo|www\S*)?[.! ]*$"#, options: [.regularExpression, .caseInsensitive]) != nil
-            done(empty || Personal.echo(c) ? "" : c)
+            done(empty || Personal.echo(c, hint) ? "" : c)
         }.resume()
     }
 }

@@ -21,7 +21,7 @@ Your eyes and hands: `{sky}`
 - Quickest in Chrome and most apps: `press "x"` and `set "x" "text"`, straight into the page. No pointer, no picture, and the window may stay behind others. Read with `read --text`, never with a screenshot when words are enough. Use `click` and `fill` when these say they cannot, or when Charlie wants to watch.
 - `phone "App Name"` opens an app on his iPhone; carry on with `--app "iPhone Mirroring"`.
 - Simple jobs you finish are learned by your small half on this Mac and done without you next time. `{repo}/tools/skydive/comet/comet jobs` lists them, `comet forget NAME` drops one when Charlie says it is wrong.
-- Directions and "where is my watch / phone" are done before they reach you. When a request for a way somewhere does reach you, settle the place, then `{repo}/tools/skydive/comet/comet send directions="PLACE" by=walk` (or `by=drive`, `from="PLACE"`): it goes to Charlie's watch, from where he is.
+- Directions, places and "where is my watch / phone" are done before they reach you. When one does reach you, pass on his own words, all of them, corrections included: `{repo}/tools/skydive/comet/comet send map="HIS WORDS"`. Never pick the place or a starting point yourself: that has its own map, his location and the talk so far.
 - Saved jobs, listed here so you need not look: {recipes} When one fits, run `{sky} do NAME key="value"` straight away. `{sky} recipes` lists them again. The full guide is `{repo}/tools/skydive/README.md`.
 - Every click and keystroke goes through it, because it shows Charlie what you do and lets him stop you.
 

@@ -1,4 +1,4 @@
-// "Show me directions to ...": the Mac plans it from where the watch is, the watch walks it (watch/Nav.swift).
+// "Show me directions to ...": the Mac works out the place (finder.swift) and plans it from where the watch is, the watch walks it (watch/Nav.swift).
 // where.json (the island writes it) holds the last place of the watch, the phone and this Mac; nav.json is the trip under way.
 // Both are private files that only leave the Mac sealed, through the island.
 import MapKit
@@ -82,12 +82,28 @@ enum Nav {
     // MARK: places he named himself ("save this place as home")
     private static var named: [String: [Double]] { FileManager.default.contents(atPath: spots).flatMap { try? JSONDecoder().decode([String: [Double]].self, from: $0) } ?? [:] }
     private static func own(_ q: String) -> String { let k = q.replacingOccurrences(of: "^(?:my|our|the) ", with: "", options: .regularExpression); return ["bahay", "house", "our house", "amin", "bahay namin", "bahay natin"].contains(k) ? "home" : k }
-    static func place(_ q: String, near: CLLocationCoordinate2D) async throws -> MKMapItem {
-        let k = own(q)
-        if let p = named[k], p.count == 2 { return Planner.item(.init(latitude: p[0], longitude: p[1]), k.prefix(1).uppercased() + k.dropFirst()) }
-        if ["home", "work", "office"].contains(k) { throw Planner.Lost(say: "I don't know where **\(k)** is yet. When you are there, say \"save this place as \(k)\".") }
-        return try await Planner.find(q, near: near)
+    // Might these words be about a place, without being one of the plain orders above? Claude decides; this only says when to ask it.
+    static func maybe(_ t: String) -> Bool {
+        let w = t.split(separator: " ").count; guard w > (Finder.shared.asked ? 0 : 1), w <= 22 else { return false }
+        if t.range(of: #"\b(directions?|direksyon|navigat\w*|papunta\w*|pumunta|makapunta|ihatid|way to|location (to|of|ng)|punta (tayo|ako)|nearest|pinakamalapit)\b"#, options: [.regularExpression, .caseInsensitive]) != nil { return true }
+        return Date().timeIntervalSince(Finder.shared.talkedAt) < 180   // he may be correcting the last one
     }
+    // His words to one place and the way there. nil: it was not about a place.
+    static func talk(_ words: String, sure: Bool, by: By? = nil) async -> String? {
+        guard let h = here() else { return sure ? "I don't know where you are yet. Open Comet on the watch and allow **location**, then ask me again." : nil }
+        let own = named.compactMapValues { $0.count == 2 ? CLLocationCoordinate2D(latitude: $0[0], longitude: $0[1]) : nil }
+        switch await Finder.shared.find(words, me: h.fix.c, street: await street(h.fix.c), trip: trip, saved: own, sure: sure) {
+        case .notMap: return sure ? "Which place do you want to go to?" : nil
+        case .say(let t): return t
+        case .go(let to, let how, let from):
+            learn(to.name)
+            do { return try await go(Planner.item(to.c, to.name), how ?? by, sub: to.about, from: from.map { ($0.c, $0.name) }) }
+            catch { return (error as? Planner.Lost)?.say ?? "I couldn't reach the map. Try again in a moment." }
+        }
+    }
+    // names for the ear: where he went lately, and his own places. Only used for recordings from the watch and the phone.
+    private static func learn(_ n: String) { prefs.set(Array(([n] + (prefs.stringArray(forKey: "wentTo") ?? []).filter { $0 != n }).prefix(10)), forKey: "wentTo") }
+    static var names: [String] { prefs.stringArray(forKey: "wentTo") ?? [] }
     static func street(_ c: CLLocationCoordinate2D) async -> String {
         let p = try? await CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: c.latitude, longitude: c.longitude), preferredLocale: Locale(identifier: "en_US")).first
         return [p?.name ?? p?.thoroughfare, p?.locality].compactMap { $0 }.joined(separator: ", ")
@@ -95,7 +111,7 @@ enum Nav {
     static func ago(_ s: Double) -> String { s < 60 ? "just now" : s < 5400 ? "\(Int(s / 60)) min ago" : s < 129_600 ? "\(Int((s / 3600).rounded())) hr ago" : "\(Int(s / 86400)) days ago" }
 
     // MARK: doing it. Returns what to say.
-    static func run(_ w: Want) async -> String {
+    static func run(_ w: Want, _ words: String) async -> String {
         do {
             switch w {
             case .stop:
@@ -109,10 +125,10 @@ enum Nav {
                 guard let t = trip else { return "No directions are on." }
                 return try await go(Planner.item(t.end, t.name), by, sub: t.sub)
             case .go(let a):
-                var start: (CLLocationCoordinate2D, String)?
-                if !a.from.isEmpty { let near = here()?.fix.c ?? .init(latitude: 14.5995, longitude: 120.9842), p = try await place(a.from, near: near); start = (p.placemark.coordinate, p.name ?? a.from) }
-                guard let near = start?.0 ?? here()?.fix.c else { return "I don't know where you are yet. Open Comet on the watch and allow **location**, then ask me again." }
-                return try await go(try await place(a.to, near: near), a.by, from: start)
+                let k = own(a.to)
+                if a.from.isEmpty, let p = named[k], p.count == 2 { return try await go(Planner.item(.init(latitude: p[0], longitude: p[1]), k.prefix(1).uppercased() + k.dropFirst()), a.by) }
+                if a.from.isEmpty, ["home", "work", "office"].contains(k) { return "I don't know where **\(k)** is yet. When you are there, say \"save this place as \(k)\"." }
+                return await talk(words, sure: true, by: a.by) ?? ""
             case .save(let name):
                 guard let h = here(), h.fix.age < 600 else { return "I need your location first. Open Comet on the watch and say it there." }
                 var all = named; all[own(name)] = [h.fix.lat, h.fix.lon]
@@ -134,8 +150,9 @@ enum Nav {
         guard let h = from.map({ (who: $0.1, c: $0.0, age: 0.0) }) ?? here().map({ (who: $0.who, c: $0.fix.c, age: $0.fix.age) }) else { throw Planner.Lost(say: "I don't know where you are yet.") }
         var t = try await Planner.plan(from: h.c, to: to, by: by, sub: sub); t.start = from?.1
         await MainActor.run { keep(t) }
+        let at = t.sub.isEmpty || t.name.localizedCaseInsensitiveContains(t.sub) ? "" : " It's on \(t.sub)."
         let first = t.steps.first.map { " First, \($0.t.prefix(1).lowercased() + $0.t.dropFirst())." } ?? ""
         let start = from != nil ? " From \(h.who)." : h.who != "watch" ? " That's from your \(title(h.who)); the watch takes over once Comet is open on it." : h.age > 600 ? " That's from where your watch was \(ago(h.age))." : ""
-        return "**\(t.name)** is **\(mins(t.secs))** \(t.by.words), \(far(t.dist)).\(from == nil ? first : "")\(start)"
+        return "**\(t.name)** is **\(mins(t.secs))** \(t.by.words), \(far(t.dist)).\(at)\(from == nil ? first : "")\(start)"
     }
 }

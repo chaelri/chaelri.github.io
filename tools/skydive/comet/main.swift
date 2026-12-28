@@ -706,7 +706,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     }
 
     // MARK: doing
-    func take(_ t: String, _ why: Why = .asked, images: [String] = []) {
+    func take(_ t: String, _ why: Why = .asked, images: [String] = [], elsewhere: Bool = false) {   // elsewhere: it turned out not to be about a place
         // Revert temporary switches back to the persisted default after ten quiet minutes
         if useClaude != defaultClaude, Date().timeIntervalSince(usedAt) > 600 { useClaude = defaultClaude }
         usedAt = Date()
@@ -723,7 +723,10 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             phoneAsks.remove(t); let a = run(); toast(a.replacingOccurrences(of: "**", with: "")); return
         }
         // directions, and where his things are: also while other work runs, he may be out on the road
-        if why == .asked, let want = Nav.read(t) { return onTheMap(want, t) }
+        if why == .asked, !elsewhere {
+            if let want = Nav.read(t) { return onTheMap(want, t) }
+            if images.isEmpty, Nav.maybe(t), instant(t) == nil, case .ask = route(t) { return onTheMap(nil, t) }
+        }
         if why == .asked || why == .followUp { compare(t) }
         if why == .asked, !busy {
             // the tiny ones are done here, in about a second; never over work in progress or on overheard talk
@@ -796,12 +799,14 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             }
         }
     }
-    private func onTheMap(_ want: Nav.Want, _ t: String) {
-        phoneAsks.remove(t); usedAt = Date()
+    private func onTheMap(_ want: Nav.Want?, _ t: String) {
+        usedAt = Date()
         let free = !busy; begun += free ? 1 : 0; let mine = begun
-        if free { live.begin(); show("think"); thought("", "Looking at the map…") }
-        Task { let a = await Nav.run(want)
+        if free { live.begin(); show("think"); thought("", want == nil ? "Thinking…" : "Looking at the map…") }
+        Task { let a = want == nil ? await Nav.talk(t, sure: false) : await Nav.run(want!, t)
             await MainActor.run {
+                guard let a else { if !free || self.begun == mine { self.live.idle(); self.take(t, elsewhere: true) }; return }
+                self.phoneAsks.remove(t)
                 logChat(t, a, "Comet"); self.recent = (self.recent + [("Comet", t, a)]).suffix(12)
                 if free, self.begun == mine { self.finish(a) } else { self.toast(a.replacingOccurrences(of: "**", with: ""), self.busy ? "think" : "say", secs: 8) }
             }
@@ -1547,7 +1552,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         if let f = d["forget"] { Jobs.forget(f); return note("forgot the job \(f)") }
         if d["phone"] != nil || d["phoneAsk"] != nil || d["phoneVoice"] != nil { return fromPhone(d) }
         if let t = d["ask"] { take(t) }
-        if let to = d["directions"] { onTheMap(.go(.init(to: to, from: d["from"] ?? "", by: d["by"].flatMap(By.init))), "directions to \(to)") }
+        if let t = d["map"] { onTheMap(.go(.init(to: t, by: nil)), t) }   // his own words, from an agent
         if let r = d["restart"] { restart(r == "1" ? nil : r) }
         if let f = d["stand"] { Mirror.shared.stand = Snap.load(f) }   // stand=picture.jpg, then `comet photo`: the whole way without a camera; stand= ends it
         if let s = d["shoot"] { shootFor(s) }
@@ -1637,6 +1642,22 @@ case "route": for a in args.dropFirst() { print("\(a) -> \(route(a))") }
 case "name": for a in args.dropFirst() { print("\(Name.call(a))".padding(toLength: 62, withPad: " ", startingAt: 0), "|", route(Name.sentence(a)), "|", a) }
 case "voices": for v in App.men { print(v.name, v.language, v.quality.rawValue) }
 case "instant": for a in args.dropFirst() { print(instant(a) == nil ? "agent  " : "instant", "|", a) }   // which ones never reach an agent (nothing is run)
+case "map":   // comet map "words" ...: one talk, in order, from where he is. Finds and picks for real, but starts nothing.
+    guard let h = Nav.here() else { print("no place for him yet"); break }
+    Task {
+        for w in args.dropFirst() {
+            if w.hasPrefix("?") { let q = w.dropFirst().components(separatedBy: "@"); print(await Finder.shared.look(q[0], near: q.count > 1 ? q[1] : "", me: h.fix.c)); continue }   // "?Jollibee@De Castro": only what it would see
+            let t = Date(); var out = ""
+            switch await Finder.shared.find(w, me: h.fix.c, street: await Nav.street(h.fix.c), trip: nil, saved: [:], sure: Nav.read(w) != nil) {
+            case .go(let to, let by, let from): out = "GO \(to.name) | \(to.about) | \(String(format: "%.5f,%.5f", to.c.latitude, to.c.longitude)) | \(far(metres(h.fix.c, to.c)))" + (by.map { " | \($0)" } ?? "") + (from.map { " | FROM \($0.name)" } ?? "")
+            case .say(let a): out = "ASKS \(a)"
+            case .notMap: out = "not a place"
+            }
+            print(String(format: "%4.1fs", Date().timeIntervalSince(t)), w, "->", out)
+        }
+        exit(0)
+    }
+    RunLoop.main.run()
 case "nav": for a in args.dropFirst() { print(Nav.read(a).map { "\($0)" } ?? "-", "|", a) }   // what a sentence means on the map (nothing is run)
 case "sum": for a in args.dropFirst() { print(sum(a).map { "\($0)" } ?? "-", "|", a) }
 case "cutin": print(Gate.cutIn(args.dropFirst().first ?? "", doing: args.count > 2 ? args[2] : ""))
