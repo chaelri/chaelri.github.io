@@ -39,6 +39,8 @@ final class Partner: NSObject, WKScriptMessageHandler {
     private let size = NSSize(width: 600, height: 240), pill = PillState()
     private var panel: NSPanel?, web: WKWebView?, ready = false, up = false, leaving = false, open = false, overAt = Date.distantPast
     private var dir = 1, at = NSPoint.zero, sent = "", list: [[String: Any]] = [], movedAt = Date.distantPast
+    static var visit: () -> Void = {}   // "show me your partner"
+    private var visiting = false
     var onSplit: (Int) -> Void = { _ in }, onBack: () -> Void = {}
     var below: () -> NSPanel? = { nil }
     // where Charlie put him (the middle of the drop, on screen); nil means he stays beside Comet
@@ -49,7 +51,7 @@ final class Partner: NSObject, WKScriptMessageHandler {
     private var grabbed: (mouse: NSPoint, drop: NSPoint, moved: Bool)?
     private var inDrop: CGFloat { dir > 0 ? 216 : 384 }   // the drop's middle inside the window, from the left
     private var dropAt: NSPoint { NSPoint(x: (panel?.frame.minX ?? 0) + inDrop, y: (panel?.frame.minY ?? 0) + 136) }
-    var moving: Bool { Date().timeIntervalSince(movedAt) < 3 }   // Comet stays in sight while he hands it over or takes it back
+    var moving: Bool { visiting || Date().timeIntervalSince(movedAt) < 3 }   // Comet stays in sight while he hands it over or takes it back
 
     private func js(_ s: String) { web?.evaluateJavaScript(s) }
     private func build() {
@@ -68,13 +70,29 @@ final class Partner: NSObject, WKScriptMessageHandler {
     // once a second, with everything that is going on without Comet
     func update(_ jobs: [[String: Any]]) {
         list = jobs
-        if jobs.isEmpty { if up, !leaving { leaving = true; movedAt = Date(); if pin == nil { js("leave()") } else { home() } }; return }
+        if jobs.isEmpty { if up, !leaving, !visiting { leaving = true; movedAt = Date(); if pin == nil { js("leave()") } else { home() } }; return }
         if panel == nil { build() }
         guard ready, !leaving else { return }
         send(); guard !up else { return }
+        split()
+        if pin != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.settle() } }   // born beside Comet, then off to his own spot
+    }
+    private func split() {
         up = true; movedAt = Date(); beside(); move(); panel?.orderFrontRegardless(); if let b = below(), b.isVisible { b.orderFrontRegardless() }
         js("split(\(dir))"); onSplit(dir)
-        if pin != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.settle() } }   // born beside Comet, then off to his own spot
+    }
+    // out for a moment to say hello, then back into Comet; with jobs going, he is already out, so just open his box
+    func hello() {
+        if up { peek(3); return }
+        visiting = true
+        if panel == nil { build() } else if ready { greet() }
+    }
+    private func greet() {
+        sent = ""; js("jobs([])"); split()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
+            guard let self else { return }
+            self.visiting = false; self.update(self.list)
+        }
     }
     private func send() {
         guard let d = try? JSONSerialization.data(withJSONObject: list, options: .sortedKeys), let s = String(data: d, encoding: .utf8), s != sent else { return }
@@ -142,7 +160,7 @@ final class Partner: NSObject, WKScriptMessageHandler {
         guard let b = m.body as? [String: Any] else { return }
         func n(_ k: String) -> Double { (b[k] as? NSNumber)?.doubleValue ?? 0 }
         switch b["t"] as? String {
-        case "ready": ready = true; sent = ""; up = false; leaving = false; update(list)
+        case "ready": ready = true; sent = ""; up = false; leaving = false; if visiting { greet() }; update(list)
         case "gone": up = false; leaving = false; sent = ""; panel?.orderOut(nil); onBack(); if !list.isEmpty { update(list) }
         case "pill":
             let on = b["on"] as? Bool ?? false, r = CGRect(x: n("x"), y: n("y"), width: n("w"), height: n("h"))

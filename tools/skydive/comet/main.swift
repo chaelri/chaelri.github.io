@@ -210,7 +210,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         panel.appearance = NSAppearance(named: .darkAqua); panel.contentView = back; panel.isReleasedWhenClosed = false
         let ui = URL(fileURLWithPath: repo + "/tools/skydive/comet/ui.html")
         web.loadFileURL(ui, allowingReadAccessTo: ui.deletingLastPathComponent())
-        partner.onSplit = { [weak self] d in self?.js("pass(\(d))") }; partner.onBack = { [weak self] in self?.js("gulp()") }; partner.below = { [weak self] in self?.panel }
+        partner.onSplit = { [weak self] d in self?.js("pass(\(d))") }; partner.onBack = { [weak self] in self?.js("gulp()") }; partner.below = { [weak self] in self?.panel }; Partner.visit = { [weak self] in self?.partner.hello() }
         place(); panel.orderFrontRegardless()
         useClaude = defaultClaude
         live.set("brain", defaultClaude ? "claude" : "gemini")
