@@ -165,7 +165,8 @@ enum Map {
     // the real icon of each place, as Chrome and the Mac already have it
     private static let faces: [String: Step] = ["YouTube": ["x": ["site": "youtube.com"]], "Messenger": ["x": ["site": "messenger.com"]], "Netflix": ["x": ["site": "netflix.com"]], "Calendar": ["x": ["app": "Calendar"]], "Shopee": ["x": ["site": "shopee.ph"]],
                                                "Web": ["x": ["app": "Google Chrome"]], "Mac": ["x": ["app": "Finder"]], "iPhone": ["x": ["app": "iPhone Mirroring"]]]
-    private static let icons: [String: String] = faces.compactMapValues { Scene.icon($0)?["d"] }
+    private static var icons: [String: String] = faces.compactMapValues { Scene.icon($0)?["d"] }
+    private static var dynamicSites: [String: String] = ["TikTok": "tiktok.com", "Instagram": "instagram.com", "Facebook": "facebook.com", "Devotion": "chaelri.github.io", "AnimeHeaven": "animeheaven.me", "HR Forte": "hrforte.com"]
     private static var last: (id: String, at: Date)?
     // One thing right after another, within three minutes: they belong together in his head.
     static func done(_ id: String) {
@@ -187,9 +188,14 @@ enum Map {
     private static let like = ["open_app": "open …", "devo": "open devo", "ascend": "open ascend", "gem_arena": "open gem arena", "my_website": "open my website", "finder": "open finder", "fullscreen": "full screen", "play_song": "play …", "pause_music": "pause",
                                "next_song": "next song", "volume": "volume …", "wikipedia": "wikipedia …", "images": "show me …", "youtube_search": "search youtube for …"]
     static func place(_ t: String) -> String {
-        for (p, n) in [(#"netflix|mentalist"#, "Netflix"), (#"messenger"#, "Messenger"), (#"youtube|as:(pause|next)|play:|\bsong\b"#, "YouTube"), (#"watch app|\bwatch\b.*(key|sim|device|install|speech|bluetooth|comet)|watchos"#, "Watch"), (#"shopee|3d print"#, "Shopee"),
-                       (#"iphone|phone|mirroring|instagram"#, "iPhone"), (#"calendar"#, "Calendar"), (#"chaelri\.github\.io|github|deploy|commit"#, "Your projects"),
-                       (#"\b(charlie|he|him|his)\b.*(wants|pet name|confirmed|corrected|never|means)|after an action|before running tools|voice|highlight|\bcook\b|hindi pantay|nakikinig"#, "How you like it"), (#"https?://|chrome|tab\b"#, "Web")] where has(t, p) { return n }
+        for (p, n) in [(#"netflix|mentalist"#, "Netflix"), (#"messenger"#, "Messenger"), (#"youtube|as:(pause|next)|play:|\bsong\b"#, "YouTube"), (#"tiktok"#, "TikTok"), (#"instagram"#, "Instagram"), (#"facebook"#, "Facebook"), (#"\b(devo|divo|devotion)\b"#, "Devotion"), (#"anime ?ribbon|animeheaven"#, "AnimeHeaven"), (#"hr ?forte"#, "HR Forte"), (#"watch app|\bwatch\b.*(key|sim|device|install|speech|bluetooth|comet)|watchos"#, "Watch"), (#"shopee|3d print"#, "Shopee"),
+                       (#"iphone|phone|mirroring"#, "iPhone"), (#"calendar"#, "Calendar"), (#"chaelri\.github\.io|github|deploy|commit"#, "Your projects"),
+                       (#"\b(charlie|he|him|his)\b.*(wants|pet name|confirmed|corrected|never|means)|after an action|before running tools|voice|highlight|\bcook\b|hindi pantay|nakikinig"#, "How you like it")] where has(t, p) { return n }
+        if let r = t.range(of: #"https?://[^\s"']+"#, options: [.regularExpression, .caseInsensitive]) {
+            let u = String(t[r]), n = Scene.name(u), h = Scene.host(u)
+            if !h.isEmpty, n != "a page" { dynamicSites[n] = h; return n }
+        }
+        if has(t, #"chrome|tab\b"#) { return "Web" }
         return "Mac"
     }
     // written about him, read by him
@@ -219,9 +225,13 @@ enum Map {
     }
     static func write() {
         let n = nodes(), ids = Set(n.map(\.id))
+        var allIcons = icons
+        for (name, host) in dynamicSites where allIcons[name] == nil {
+            if let d = Scene.icon(["x": ["site": host]])?["d"] { allIcons[name] = d }
+        }
         let links = (Jobs.book.links ?? [:]).compactMap { k, v -> Link? in let p = k.components(separatedBy: ">"); return p.count == 2 && ids.contains(p[0]) && ids.contains(p[1]) ? Link(a: p[0], b: p[1], n: v) : nil }.sorted { ($0.a, $0.b) < ($1.a, $1.b) }
         let e = JSONEncoder(); e.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-        guard let d = try? e.encode(All(nodes: n, links: links, icons: icons)), d != was else { return }
+        guard let d = try? e.encode(All(nodes: n, links: links, icons: allIcons)), d != was else { return }
         was = d; let f = home + "/brain.json"
         try? d.write(to: URL(fileURLWithPath: f), options: .atomic); try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: f)
     }
