@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run a long command on its own and let Comet's partner show it.
 usage: job.py "Short name" command args...      (or one quoted shell line)
-Returns at once. The output goes to /tmp/comet-job-<id>.log; a "42%" in it becomes the progress bar."""
+Returns at once. The output goes to /tmp/comet-job-<id>.log; a "42%" or "3/10" in it becomes the progress bar."""
 import json, os, re, signal, subprocess, sys, time
 if len(sys.argv) < 3: sys.exit(__doc__)
 label, cmd = sys.argv[1], sys.argv[2:]
@@ -28,7 +28,13 @@ while p.poll() is None:
     time.sleep(1)
     with open(log, "rb") as f: f.seek(max(0, os.path.getsize(log) - 4000)); t = f.read().decode("utf-8", "ignore")
     m = re.findall(r"(?<![\d.])(\d{1,3}(?:\.\d+)?) ?%", t)
-    if m and float(m[-1]) <= 100: save(done=float(m[-1]), total=100, unit="%")
-    else: save()
+    c = [(int(a), int(b)) for a, b in re.findall(r"(?<![\d/])(\d+)\s*/\s*(\d+)(?![\d/])", t) if 0 < int(b) <= 1_000_000 and 0 <= int(a) <= int(b)]
+    if m and float(m[-1]) <= 100:
+        save(done=float(m[-1]), total=100, unit="%")
+    elif c:
+        d, tot = c[-1]
+        save(done=d, total=tot, unit="items", doing=f"{d} of {tot}")
+    else:
+        save()
 ok = p.returncode == 0
 save(state="done" if ok else "failed", ended=int(time.time() * 1000), doing="Finished" if ok else "Stopped by a problem", **({"done": 100, "total": 100, "unit": "%"} if ok else {"error": f"It ended with an error (code {p.returncode})."}))
