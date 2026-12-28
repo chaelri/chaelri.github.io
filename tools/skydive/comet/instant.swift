@@ -128,6 +128,51 @@ enum UserInstants {
     }
 }
 
+// MARK: dynamic instants from ~/Library/Application Support/Comet/instants.json (no rebuild needed).
+enum DynamicInstants {
+    struct Entry: Codable {
+        let pattern: String
+        let app: String?
+        let type: String
+        let action: String
+        let reply: String?
+    }
+    private static let path = NSHomeDirectory() + "/Library/Application Support/Comet/instants.json"
+    private static var cachedMtime: Date?
+    private static var cached: [Entry] = []
+
+    private static func load() -> [Entry] {
+        guard let attrs = try? FileManager.default.attributesOfItem(atPath: path),
+              let mtime = attrs[.modificationDate] as? Date else { return [] }
+        if cachedMtime == mtime { return cached }
+        guard let data = try? Data(contentsOf: URL(fileURLWithPath: path)),
+              let list = try? JSONDecoder().decode([Entry].self, from: data) else { return cached }
+        cachedMtime = mtime
+        cached = list
+        return list
+    }
+
+    static func match(_ t: String) -> (() -> String)? {
+        let front = NSWorkspace.shared.frontmostApplication?.localizedName
+        for e in load() {
+            if let reqApp = e.app, !reqApp.isEmpty, front != reqApp { continue }
+            guard t.range(of: "^(" + e.pattern + ")$", options: .regularExpression) != nil else { continue }
+            let msg = e.reply ?? "Done."
+            switch e.type {
+            case "osascript": return { _ = osa(e.action); return msg }
+            case "skydive":
+                let args = e.action.split(separator: " ").map(String.init)
+                return { _ = sh(sky, args); return msg }
+            case "open": return { go(e.action); return msg }
+            case "shell": return { _ = sh("/bin/zsh", ["-c", e.action]); return msg }
+            case "reply": return { e.reply ?? e.action }
+            default: continue
+            }
+        }
+        return nil
+    }
+}
+
 // nil: not one of these. Otherwise the closure does it and returns what to say.
 func instant(_ raw: String) -> (() -> String)? {
     let t = normalizeInstant(raw)
@@ -274,6 +319,7 @@ func instant(_ raw: String) -> (() -> String)? {
             }
         }
     }
+    if let fn = DynamicInstants.match(t) { return fn }
     if let reply = UserInstants.match(t) { return { reply } }
     return nil
 }
