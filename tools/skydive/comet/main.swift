@@ -1122,13 +1122,26 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         logChat(s.q, text, "Side job"); recent = (recent + [("Side job", s.q, text)]).suffix(12)
         showSides(); tellSides()
     }
-    private func plainCheck(_ t: String) -> String { t.replacingOccurrences(of: #"\n*\s*[*`]*CHECK:[^\n]*\s*$"#, with: "", options: .regularExpression).trimmingCharacters(in: .whitespacesAndNewlines) }
+    private func plainCheck(_ t: String) -> String { Self.answerOnly(t.replacingOccurrences(of: #"\n*\s*[*`]*CHECK:[^\n]*\s*$"#, with: "", options: .regularExpression)) }
+    // "Checking how far the upload got." above the answer is him talking to himself
+    static func answerOnly(_ t: String) -> String {
+        t.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: #"^(Checking|Looking (at|for|into|up|through)|Reading|Searching|Let me|I'll (check|look|see))\b[^\n]{0,110}[.…:]\n\s*\n\s*(?=\S)"#, with: "", options: .regularExpression)
+    }
+    // What he reads when a side job comes back. Never "side job done": the job may only have been a look at something that still runs
+    // (Charlie, 2026-12-28: an upload at 3 of 16 was announced as done). A bare "Done." says what was done, an old answer says when it was true.
+    static func told(_ a: String, about q: String, at: Date, now: Date = Date()) -> String {
+        let bare = a.trimmingCharacters(in: CharacterSet.letters.inverted).lowercased() == "done"
+        let t = bare ? "**Done:** " + (q.count > 90 ? q.prefix(88).trimmingCharacters(in: .whitespaces) + "…" : q) : a
+        guard now.timeIntervalSince(at) > 120 else { return t }
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US"); f.dateFormat = "h:mm a"
+        return "**As of \(f.string(from: at)):**\n" + t
+    }
     // Only when Charlie is not in the middle of something. The phone keeps its own card for it, so an answer he is reading there stays.
     func tellSides() {
         sides.removeAll { $0.answer != nil && Date().timeIntervalSince($0.end ?? Date()) > 1800 }
         guard !busy, !typing, hideAt == nil, !isSpeaking, state != "listen", phoneSince == nil, let s = sides.first(where: { $0.answer != nil && !$0.told }) else { return }
         s.told = true
-        let t = (s.bad ? "" : "**Side job done.**\n") + (s.answer ?? "")
+        let t = Self.told(s.answer ?? "", about: s.q, at: s.end ?? Date())
         show("say"); caption("Comet", t); feel(s.bad ? "worried" : "proud", 5); hideAt = Date().addingTimeInterval(readTime(t))
         if aloud { speak(plain(t)) }
     }
@@ -1661,6 +1674,8 @@ case "restart":
     let why = args.dropFirst().joined(separator: " ")
     center.postNotificationName(channel, object: nil, userInfo: ["restart": why.isEmpty ? "1" : why], deliverImmediately: true)
     print("Comet restarts itself once you have answered. Do not kill it.")
+case "told": // told "answer" "request" minutes: how a side job's answer would read
+    print(App.told(App.answerOnly(args[1]), about: args[2], at: Date().addingTimeInterval(-60 * (Double(args.count > 3 ? args[3] : "0") ?? 0))))
 case "off": center.postNotificationName(channel, object: nil, userInfo: ["quit": "1"], deliverImmediately: true)
 case "send": // send ask="..." | type=1 | snap=/tmp/a.png
     var d: [String: String] = [:]
