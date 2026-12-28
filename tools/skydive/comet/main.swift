@@ -766,7 +766,10 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         case .ask(let q):
             guard !q.isEmpty else { return rest() }
             // the small model on this Mac first: a job it knows is done without Claude
-            guard !busy, !judging, why == .asked || why == .followUp && active && Jobs.order(q), !Mirror.shared.isOpen, !claude.wantOpus, Jobs.may(q) else { return askAgent(q, why, images: []) }
+            let mayLocal = !busy && !judging && (why == .asked || why == .followUp && active && Jobs.order(q)) && !Mirror.shared.isOpen && !claude.wantOpus
+            // "play <title>" needs no model: the title is what comes after "play"
+            if mayLocal, let title = Jobs.song(q), let job = Jobs.book.jobs.first(where: { $0.name == "play_song" }) { return again(q, job, title, why) }
+            guard mayLocal, Jobs.may(q) else { return askAgent(q, why, images: []) }
             begun += 1; let me = begun; judging = true
             LocalAI.shared.match(q, sure: why == .asked ? LocalAI.sure : LocalAI.surer) { [weak self] hit in
                 guard let self else { return }
@@ -979,11 +982,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         var text = (a ?? "Done.").trimmingCharacters(in: .whitespacesAndNewlines), check = ""
         if let r = text.range(of: #"\n*\s*[*`]*CHECK:[*`]*\s*([^\n]+)\s*$"#, options: .regularExpression) { check = text[r].replacingOccurrences(of: #"^[\s*`]*CHECK:[\s*`]*"#, with: "", options: .regularExpression).trimmingCharacters(in: CharacterSet(charactersIn: " *`\n")); text = String(text[..<r.lowerBound]) }
         if let err { let say = err.count > 160 ? "\(b.name) had a problem. Try again." : err; live.answer(say, bad: true); show("stop"); caption(b.name, say); hideAt = Date().addingTimeInterval(6); feel("sorry", 5); hold() }
-        else if b.flashedDone, !text.contains("?"), text.count <= 140 {
-            live.answer(text.isEmpty ? "Done." : text)
-            if why == .asked || why == .passed, !pictures, b === claude, tries(q) { learnt(q) }
-            rest(); hold(); feel(b.mood ?? "proud", 2.8)
-        } else {
+        else {
             finish(text.isEmpty ? "Done." : text, who: b.name, mood: b.mood)
             if why == .asked || why == .passed, !pictures, b === claude, tries(q) { learnt(q) }
             if !check.isEmpty { verify(check, q, text) }
@@ -1563,6 +1562,7 @@ case "local":   // local "words" ...: what the small model makes of it, nothing 
     LocalAI.shared.onReady = { next(0) }; RunLoop.main.run()
 case "jobs": for j in Jobs.book.jobs.sorted(by: { $0.used > $1.used }) { print("\(j.name)\(j.value.isEmpty ? "" : " <\(j.value)>")", j.own ? "" : "(learned)", "| used \(j.used) |", j.about, "|", j.cmds.joined(separator: " ; ").replacingOccurrences(of: "\n", with: " / ")) }
 case "forget": for a in args.dropFirst() { center.postNotificationName(channel, object: nil, userInfo: ["forget": a], deliverImmediately: true) }; print("Forgotten, if it was a learned one.")
+case "title": for a in args.dropFirst() { print(Jobs.song(a) ?? "-", "|", a) }
 case "song": for a in args.dropFirst() { print(Jobs.found(a).map { "\(Jobs.alike(a, $0.title) ? "play  " : "claude") \($0.id) \($0.title)" } ?? "not found", "|", a) }
 case "learn":   // learn "words" "step" ...: what would be learned from these steps, nothing is kept
     Jobs.learn(args[1], args.dropFirst(2).map { ("bash", $0.replacingOccurrences(of: "{sky}", with: sky), false) }) { j in print(j.map { "\($0.name) <\($0.value)> | \($0.about) | \($0.cmds)" } ?? "nothing"); exit(0) }

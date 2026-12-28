@@ -92,6 +92,14 @@ enum Jobs {
         default: return false
         }
     }
+    // "Play na para bang", "No, play ... song?": a song by name. The small model did not take a Tagalog title for one.
+    static func song(_ q: String) -> String? {
+        guard !book.nots.contains(Replay.key(q)), let r = q.range(of: #"^\W*((no|hindi|ok|okay|please|and|now|then|tapos|paki|can you|could you|sige)\W+)*(i-?play|play|patugtog( mo)?)\b( mo)?( ang| yung)?\W*"#, options: [.regularExpression, .caseInsensitive]) else { return nil }
+        let t = String(q[r.upperBound...]).replacingOccurrences(of: #"(\s+(song|music|please|po|nga|for me|on youtube|sa youtube))*[\s?.!,]*$"#, with: "", options: [.regularExpression, .caseInsensitive])
+        // anything that points at something else, or is not a song, is for the model or Claude
+        guard t.count > 2, t.split(separator: " ").count <= 10, !has(t, #"^(it|this|that|the|a|an|my|some|one|music|song|video)\b|\b(next|previous|last|first|second|third|episode|show|movie|video|game|netflix|mentalist|gem arena|ulit|again|yan|ito|and|tapos)\b"#) else { return nil }
+        return t
+    }
     // The value has to be in what he said, give or take how it was spelled.
     static func grounded(_ v: String, _ q: String) -> Bool {
         func words(_ s: String) -> [String] { s.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init) }
@@ -145,9 +153,29 @@ enum Jobs {
         return (id, title)
     }
     private static func play(_ song: String, _ started: (Process) -> Void) -> String? {
-        guard song.count > 1, let v = found(song), alike(song, v.title), sh("\(sky) open \"https://www.youtube.com/watch?v=\(v.id)\"", started) else { return nil }
+        guard song.count > 1, let v = found(song), alike(song, v.title) else { return nil }
+        let url = "https://www.youtube.com/watch?v=\(v.id)"
+        // the YouTube tab he already has plays it; a new tab only when there is none
+        guard sh("osascript -e '\(reuse.replacingOccurrences(of: "URL_HERE", with: url))' | grep -q reused", started) || sh("\(sky) open \"\(url)\"", started) else { return nil }
         return "Playing **\(v.title.replacingOccurrences(of: "*", with: "").prefix(70))**."
     }
+    private static let reuse = """
+        tell application "Google Chrome"
+            repeat with w in windows
+                set i to 0
+                repeat with t in tabs of w
+                    set i to i + 1
+                    if URL of t contains "youtube.com/watch" then
+                        set URL of t to "URL_HERE"
+                        set active tab index of w to i
+                        set index of w to 1
+                        activate
+                        return "reused"
+                    end if
+                end repeat
+            end repeat
+        end tell
+        """
     // YouTube always returns something. A title with none of his words means he was misheard: that is for Claude, not a random video.
     static func alike(_ asked: String, _ title: String) -> Bool {
         func words(_ s: String) -> [String] { s.folding(options: .diacriticInsensitive, locale: nil).lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init).filter { $0.count > 2 && !["the", "and", "song", "music"].contains($0) } }
