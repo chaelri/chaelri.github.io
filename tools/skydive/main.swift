@@ -581,7 +581,7 @@ func setDirect(_ text: String, _ value: String, role: String?, nth: Int?, wait: 
 
 // MARK: commands
 func run(_ raw: [String]) throws {
-    var a: [String] = [], role: String?, nth: Int?, wait = 3.0, grid = false, text = false, onlyNew = false, at: String?, i = 0
+    var a: [String] = [], role: String?, nth: Int?, wait = 3.0, grid = false, text = false, onlyNew = false, at: String?, on: String?, i = 0
     allowed = []
     func val() throws -> String { i += 1; guard i < raw.count else { throw Fail(msg: "missing value for \(raw[i - 1])") }; return raw[i] }
     while i < raw.count {
@@ -594,6 +594,7 @@ func run(_ raw: [String]) throws {
         case "--grid": grid = true
         case "--text": text = true
         case "--at": at = try val()
+        case "--on": on = try val()
         case "--new": onlyNew = true
         case "--allow": allowed.insert(try val().lowercased())
         default: a.append(raw[i])
@@ -610,6 +611,10 @@ func run(_ raw: [String]) throws {
         if h.isEmpty { throw Fail(msg: "not found in \(appName): \"\(a[1])\"") }
         h.prefix(30).enumerated().forEach { print("\($0 + 1). \(show($1))") }
     case "click" where try search(try arg(1), role: role).isEmpty && painted(): print(try clickSeen(a[1], nth: nth, wait: wait))
+    case "items": print(try listItems())
+    case "item":
+        guard let n = Int(try arg(1)) else { throw Fail(msg: "item needs a number, like: item 3") }
+        print(try clickItem(n, word: a.count > 2 ? a[2] : nil, on: on, wait: wait))
     case "phone": try phone(try arg(1)); print("opened \(a[1]) on the iPhone")
     case "click", "hover", "rightclick", "dblclick":
         if c != "hover", c != "rightclick" { try front(); let h = try one(try arg(1), role: role, nth: nth, wait: wait); try lock(h.e, also: h.label) }
@@ -720,9 +725,9 @@ func split(_ line: String) -> [String] {
     if any || !cur.isEmpty { out.append(cur) }
     return out
 }
-let looksOnly: Set<String> = ["read", "find", "assert", "url", "wait", "gone", "shot", "tabs", "windows", "sleep", "ocr", "waittext"]
+let looksOnly: Set<String> = ["read", "items", "find", "assert", "url", "wait", "gone", "shot", "tabs", "windows", "sleep", "ocr", "waittext"]
 let noPointer: Set<String> = ["press", "set"]
-let printsData: Set<String> = ["read", "find", "url", "shot", "tabs", "windows", "ocr"]
+let printsData: Set<String> = ["read", "items", "find", "url", "shot", "tabs", "windows", "ocr"]
 func verb(_ args: [String]) -> String {
     var i = 0
     while i < args.count, args[i].hasPrefix("--") { i += ["--grid", "--text", "--new"].contains(args[i]) ? 1 : 2 }
@@ -758,7 +763,7 @@ do {
     guard AXIsProcessTrusted() else { throw Fail(msg: "no Accessibility permission for this terminal") }
     let args = Array(CommandLine.arguments.dropFirst()), v = verb(args)
     switch v {
-    case "": print("commands: folder look page skim tidy open read find ocr assert url wait waittext gone click clicktext dblclick rightclick hover clickxy drag dragxy fill set press type key menu phone scroll tabs tab windows pickfile front use shot sleep done run | save do recipes forget   (see README.md)"); exit(0)
+    case "": print("commands: folder look page skim tidy open read find ocr items item assert url wait waittext gone click clicktext dblclick rightclick hover clickxy drag dragxy fill set press type key menu phone scroll tabs tab windows pickfile front use shot sleep done run | save do recipes forget   (see README.md)"); exit(0)
     case "done": fx("done"); clearStatus(); endLog(); exit(0)
     case "recipes": listRecipes(); exit(0)
     case "save": try saveRecipe(Array(args.dropFirst())); exit(0)

@@ -87,6 +87,15 @@ enum Head {
             DispatchQueue.main.async { then(bits.joined(separator: "; "), shot) }
         }
     }
+    static func page(_ then: @escaping (String?) -> Void) {
+        guard let app = NSWorkspace.shared.menuBarOwningApplication else { return then(nil) }
+        DispatchQueue.global(qos: .userInitiated).async {
+            let ax = AXUIElementCreateApplication(app.processIdentifier); AXUIElementSetMessagingTimeout(ax, 0.25)
+            func get(_ e: AXUIElement, _ k: String) -> CFTypeRef? { var v: CFTypeRef?; return AXUIElementCopyAttributeValue(e, k as CFString, &v) == .success ? v : nil }
+            let w = get(ax, "AXFocusedWindow"), u = w.flatMap { CFGetTypeID($0) == AXUIElementGetTypeID() ? chromePage($0 as! AXUIElement, get) : nil }
+            DispatchQueue.main.async { then(u) }
+        }
+    }
     // the address of the page in front, without a script or a permission
     private static func chromePage(_ w: AXUIElement, _ get: (AXUIElement, String) -> CFTypeRef?) -> String? {
         var line = [w], n = 0
@@ -119,8 +128,8 @@ enum Replay {
         for _ in 0..<3 { t = t.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: #"^(please|paki|okay|ok|sige|hey|can you|could you|comet|the)\s+|\s+(please|po|nga|naman|for me|again|ulit|now|na)$"#, with: "", options: .regularExpression) }
         return t.split(separator: " ").joined(separator: " ")
     }
-    private static let moves: Set<String> = ["open", "do", "click", "clicktext", "dblclick", "press", "set", "fill", "type", "key", "menu", "tab", "front", "use", "wait", "waittext", "gone", "assert", "scroll", "phone", "windows", "done", "sleep", "url"]
-    private static let looks: Set<String> = ["read", "shot", "ocr", "find", "tabs", "windows", "page", "tidy", "look", "folder"]
+    private static let moves: Set<String> = ["open", "do", "item", "click", "clicktext", "dblclick", "press", "set", "fill", "type", "key", "menu", "tab", "front", "use", "wait", "waittext", "gone", "assert", "scroll", "phone", "windows", "done", "sleep", "url"]
+    private static let looks: Set<String> = ["read", "items", "shot", "ocr", "find", "tabs", "windows", "page", "tidy", "look", "folder"]
     // The command as it can be run again; "" when it only looked; nil when this job must not be kept.
     static func keep(_ cmd: String) -> String? {
         let c = cmd.trimmingCharacters(in: .whitespacesAndNewlines)

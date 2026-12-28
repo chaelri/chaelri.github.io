@@ -81,7 +81,7 @@ enum Scene {
         let l = c.lowercased()
         func has(_ p: String) -> Bool { l.range(of: p, options: .regularExpression) != nil }
         // the hands report each move themselves; only a plain look is said here
-        if has("skydive") { return has(#"skydive"?\s+(--\S+\s+\S+\s+)*(read|shot|ocr|find|tabs|windows|url)\b"#) && !has(#"skydive"?\s+run"#) ? [step("look", "Looking at the screen", "the screen")] : [] }
+        if has("skydive") { return has(#"skydive"?\s+(--\S+\s+\S+\s+)*(read|items|shot|ocr|find|tabs|windows|url)\b"#) && !has(#"skydive"?\s+run"#) ? [step("look", "Looking at the screen", "the screen")] : [] }
         if has("screencapture") { return [step("look", "Looking at the screen", "the screen")] }
         var out: [Step] = [], dir = cwd
         for x in Guide.shell(c, &dir) {
@@ -130,6 +130,7 @@ enum Scene {
             if raw.contains("://") { var s = site(raw); s["x"] = (s["x"] as? [String: Any] ?? [:]).merging(x) { a, _ in a }; return s }
             x["app"] = raw; return made("app", "Opening \(raw)", raw)
         case "click", "clicktext", "dblclick", "rightclick", "press": return made("click", "Pressing \(short(raw, 32))", raw)
+        case "item": return made("click", "Opening number \(raw)", raw)
         case "hover": return made("click", "Pointing at \(short(raw, 32))", raw)
         case "clickxy": return made("click", "Pressing on the screen")
         case "drag", "dragxy": return made("click", "Dragging it over")
@@ -146,7 +147,7 @@ enum Scene {
         case "pickfile": let f = (raw as NSString).lastPathComponent; return made("read", "Choosing \(f)", f)
         case "folder": return folder((raw as NSString).expandingTildeInPath)
         case "look": let f = (raw as NSString).lastPathComponent; return made("look", "Looking at \(f)", f)
-        case "read", "find", "ocr", "shot", "tabs", "windows", "wait", "waittext", "assert", "url", "gone": return made("look", "Looking at the screen", "the screen")
+        case "read", "items", "find", "ocr", "shot", "tabs", "windows", "wait", "waittext", "assert", "url", "gone": return made("look", "Looking at the screen", "the screen")
         default: return nil
         }
     }

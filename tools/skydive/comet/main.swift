@@ -117,7 +117,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     var sides: [Side] = []
     var begun = 0, starting = false, readied = false, script: [[String]] = [], cwd = NSHomeDirectory(), growing = Date.distantPast
     var trail: [(name: String, cmd: String, failed: Bool)] = [], open: [String: Int] = [:]   // this request's own steps, for Replay
-    var replaying: Process?, replayed: (q: String, job: String, at: Date)?, redo: (q: String, job: String)?, judging = false, toLearn: DispatchWorkItem?, unsure: (q: String, at: Date)?
+    var replaying: Process?, replayed: (q: String, job: String, at: Date)?, redo: (q: String, job: String)?, judging = false, toLearn: DispatchWorkItem?, unsure: (q: String, at: Date)?, seen: Here.Seen?, fresh: (id: String, q: String, at: Date)?
     var useClaude = true, usedAt = Date()
     var brain: Brain { useClaude ? claude : gemini }
     var state = "stay", rects: [CGRect] = [], typing = false, byHover = false, keep = false, doing = "", recent: [(who: String, q: String, a: String)] = [], quietSince = Date(), folded = false, bare = false, expectUntil = Date.distantPast, robot = false, clickedDone = false   // he clicked me to end a voice request: no "go" needed
@@ -282,7 +282,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         eyes.reconfigure()
         claude.warm()
         small.warm()
-        Jobs.share(); LocalAI.shared.wake()
+        Jobs.share(); Map.share(); LocalAI.shared.wake()
         for b in [gemini, claude] { follow(b) }
         guide.onSee = { [weak self] s in self?.live.step(s) }
         Timers.onChange = { [weak self] in self?.live.set("timers", Timers.json) }; Timers.onChange()
@@ -715,7 +715,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             // the tiny ones are done here, in about a second; never over work in progress or on overheard talk
             if let run = instant(t) {
                 phoneAsks.remove(t); usedAt = Date()
-                let a = run(); finish(a); logChat(t, a, "Comet"); recent = (recent + [("Comet", t, a)]).suffix(12); return
+                let a = run(); finish(a); Map.quick(t); logChat(t, a, "Comet"); recent = (recent + [("Comet", t, a)]).suffix(12); return
             }
             // the quick way was wrong: forget it and think this time
             if let r = replayed, Date().timeIntervalSince(r.at) < 180, t.range(of: #"^\W*(no\b|mali|wrong|not (that|this|it)|that'?s (not|wrong)|hindi (yan|ganyan|yun|ito))"#, options: [.regularExpression, .caseInsensitive]) != nil {
@@ -771,6 +771,18 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             let mayLocal = !busy && !judging && (why == .asked || why == .followUp && active && Jobs.order(q)) && !Mirror.shared.isOpen && !claude.wantOpus
             // "play <title>" needs no model: the title is what comes after "play"
             if mayLocal, let title = Jobs.song(q), let job = Jobs.book.jobs.first(where: { $0.name == "play_song" }) { return again(q, job, title, why) }
+            // "open the first": means something only on the page he is on
+            guard mayLocal, Here.maybe(q) else { return known(q, why, mayLocal) }
+            begun += 1; let mine = begun; judging = true
+            Here.page { [weak self] on in
+                guard let self else { return }
+                self.judging = false
+                guard self.begun == mine, !self.busy else { return self.askAgent(q, why, images: []) }
+                if let job = Here.job(q, on: on) { self.again(q, job, "", why) } else { self.known(q, why, mayLocal) }
+            }
+        }
+    }
+    private func known(_ q: String, _ why: Why, _ mayLocal: Bool) {
             guard mayLocal, Jobs.may(q) else { return askAgent(q, why, images: []) }
             begun += 1; let me = begun; judging = true
             LocalAI.shared.match(q, sure: why == .asked ? LocalAI.sure : LocalAI.surer) { [weak self] hit in
@@ -781,7 +793,6 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
                 note("local: \(hit.job.name), sure \(String(format: "%.2f", hit.p)), \(hit.ms) ms")
                 self.again(q, hit.job, hit.value, why)
             }
-        }
     }
     private func askQuickWhileBusy(_ q: String, named: Bool = false) {
         let missed = recent.suffix(4).map { "Charlie: \($0.q.prefix(200))\n\($0.who): \($0.a.prefix(400))" }.joined(separator: "\n")
@@ -860,7 +871,8 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         if !quick, b === claude, !stillOn.isEmpty { about += "(\"\(stillOn.prefix(300))\" is still being worked on separately, on the side. It is in this chat so you know what he means: do not do it again.)\n"; stillOn = "" }
         let phone = big ? phoneBig : phoneAsks.remove(q) != nil; phoneBig = quick && phone
         busySince = at; lastMeta = ""; js("meta('')")
-        trail = []; open = [:]; script = []; cwd = NSHomeDirectory()
+        trail = []; open = [:]; script = []; cwd = NSHomeDirectory(); seen = nil
+        if !quick, Here.may(q) { lookAgain(at) }
         if !quick, why == .asked || why == .passed { unsure = (q, at) }
         guide.begin(); if !big || !live.isBusy { live.begin(quiet: why != .asked) }
         // he wants to see the screen on his phone: it opens there by itself
@@ -933,6 +945,8 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
                 let bad = e["failed"] as? Bool ?? false
                 if bad, let i = self.open[id], i < self.trail.count { self.trail[i].failed = true }
                 self.live.result(id, e["out"] as? String ?? "", failed: bad)
+                // it went somewhere or only looked: the list he means is the one there now
+                if Here.may(self.doing), Here.moves(self.trail)?.isEmpty == true, let t = self.busySince { self.lookAgain(t) }
             default: break
             }
             self.guide.work(e)
@@ -987,7 +1001,9 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         if let err { let say = err.count > 160 ? "\(b.name) had a problem. Try again." : err; live.answer(say, bad: true); show("stop"); caption(b.name, say); hideAt = Date().addingTimeInterval(6); feel("sorry", 5); hold() }
         else {
             finish(text.isEmpty ? "Done." : text, who: b.name, mood: b.mood)
-            if why == .asked || why == .passed, !pictures, b === claude || b === gemini, tries(q) { learnt(q) }
+            if why == .asked || why == .passed, !pictures, b === claude || b === gemini, tries(q) {
+                if let w = Here.learn(q, trail, seen) { redo = nil; Here.keep(w); Map.done(w.id); fresh = (w.id, q, Date()); note("learned what that means on \(w.on)") } else { learnt(q) }
+            }
             if !check.isEmpty { verify(check, q, text) }
         }
         misses = 0
@@ -1003,8 +1019,10 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         let w = DispatchWorkItem { [weak self] in self?.toLearn = nil; Jobs.learn(q, did, fixing: old) }
         toLearn = w; DispatchQueue.main.asyncAfter(deadline: .now() + 45, execute: w)
     }
+    private func lookAgain(_ at: Date) { Here.look { [weak self] s in if let self, let s, self.busySince == at { self.seen = s } } }
     // A request he makes right after another one: was the first one misheard?
     private func compare(_ q: String) {
+        if let f = fresh, Date().timeIntervalSince(f.at) < 60, Size.rejects(q) || q.range(of: #"^\W*(no|not|mali|wrong|hindi)\b"#, options: [.regularExpression, .caseInsensitive]) != nil { Here.wrong(f.id, f.q); fresh = nil; note("that was not what he meant, forgotten") }
         guard let u = unsure, Date().timeIntervalSince(u.at) < 45 else { return }
         if Jobs.sameSaid(u.q, q) {
             toLearn?.cancel(); toLearn = nil; unsure = nil
@@ -1033,9 +1051,9 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
                 self.starting = false; self.replaying = nil; self.busySince = nil; self.js("meta('')")
                 guard let a = said else {
                     // stuck: Claude does it now, and the job gets what he did
-                    note("job \(job.name) got stuck, Claude takes over"); Jobs.edit(job.name) { $0.fails += 1 }
+                    note("job \(job.name) got stuck, \(self.brain.name) takes over"); if job.name.hasPrefix("here:") { Here.stuck(job.name) }; Jobs.edit(job.name) { $0.fails += 1 }
                     if !job.own, job.fails >= 2 { Jobs.forget(job.name) }
-                    self.redo = job.own || !job.value.isEmpty ? nil : (q, job.name)
+                    self.redo = job.own || !job.value.isEmpty || job.name.hasPrefix("here:") ? nil : (q, job.name)
                     self.phoneBig = phone; return self.askAgent(q, why == .followUp ? .passed : why, images: [], big: true)
                 }
                 note("job \(job.name) done in \(String(format: "%.1f", Date().timeIntervalSince(at)))s")
@@ -1578,6 +1596,12 @@ case "local":   // local "words" ...: what the small model makes of it, nothing 
     LocalAI.shared.onReady = { next(0) }; RunLoop.main.run()
 case "jobs": for j in Jobs.book.jobs.sorted(by: { $0.used > $1.used }) { print("\(j.name)\(j.value.isEmpty ? "" : " <\(j.value)>")", j.own ? "" : "(learned)", "| used \(j.used) |", j.about, "|", j.cmds.joined(separator: " ; ").replacingOccurrences(of: "\n", with: " / ")) }
 case "forget": for a in args.dropFirst() { center.postNotificationName(channel, object: nil, userInfo: ["forget": a], deliverImmediately: true) }; print("Forgotten, if it was a learned one.")
+case "form": for a in args.dropFirst() { let s = Here.read(a); print(Here.may(a) ? "may" : "-  ", s.form, s.simple ? "(simple)" : "", s.n.map { "n=\($0)" } ?? "", s.site ?? "", "|", a) }
+case "teach":   // comet teach FILE "words" "command" ...: what would be learned from that, on the page written in FILE (skydive items)
+    let w = Here.learn(args[2], args.dropFirst(3).map { ("run_command", $0.replacingOccurrences(of: "{sky}", with: sky), false) }, Here.seen((try? String(contentsOfFile: args[1], encoding: .utf8)) ?? ""))
+    print(w.map { "\($0.on) | \($0.says) | \($0.cmds) | \($0.about)" } ?? "nothing learned", "<-", args[2])
+case "here": for a in args.dropFirst(2) { print(Here.job(a, on: args[1] == "-" ? nil : args[1]).map { "DO \($0.cmds)" } ?? "agent", Here.maybe(a) ? "" : "(no look)", "|", a) }
+case "map": Map.write(); print(Map.nodes().map { "\($0.kind)\t\($0.on)\t\($0.say.prefix(60))\t\($0.used)" }.joined(separator: "\n"))
 case "title": for a in args.dropFirst() { print(Jobs.song(a) ?? "-", "|", a) }
 case "who":   // who clip.wav ...: whose voice it sounds like, against the real profile (nothing is saved)
     let v = VoiceID()

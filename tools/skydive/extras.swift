@@ -29,6 +29,7 @@ func describe(_ parts: [String]) -> String {
     let x = a.count > 1 ? String((a[1] as NSString).lastPathComponent.prefix(32)) : ""
     switch a.first ?? "" {
     case "click", "clicktext", "dblclick", "rightclick": return "Clicking \(x)"
+    case "item": return "Opening number \(x)"
     case "folder": return "Opening \(x) in Finder"
     case "look": return "Looking at \(x)"
     case "page": return a.count > 1 ? "Opening " + (a[1].contains("127.0.0.1") ? "the page" : URL(string: a[1])?.host ?? a[1]) + " in Chrome" : ""
@@ -48,7 +49,7 @@ func describe(_ parts: [String]) -> String {
     case "sleep": return "Waiting"
     case "drag": return "Dragging \(x)"
     case "wait", "waittext", "gone", "assert", "url": return "Checking \(x)"
-    case "read", "find", "ocr", "shot", "tabs", "windows": return "Reading the screen"
+    case "read", "items", "find", "ocr", "shot", "tabs", "windows": return "Reading the screen"
     default: return "Working"
     }
 }

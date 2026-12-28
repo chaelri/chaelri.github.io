@@ -12,7 +12,7 @@ enum Jobs {
         var name: String, about: String, value = "", cmds: [String], own = false   // own: came with Comet, not learned
         var phrases: [String] = [], used = 0, fails = 0, made = Date()
     }
-    struct Book: Codable { var jobs: [Job], nots: [String], songs: [String]? = nil }   // nots: said once, done wrong
+    struct Book: Codable { var jobs: [Job], nots: [String], songs: [String]? = nil, here: [Here.Way]? = nil, links: [String: Int]? = nil, quick: [String: Int]? = nil }   // nots: said once, done wrong
     static let file = home + "/jobs.json"
     static let own: [Job] = [
         Job(name: "youtube", about: "open the YouTube home page", cmds: ["as:open youtube"], own: true),
@@ -40,7 +40,7 @@ enum Jobs {
     static let examples = [["buksan mo yung messages ko", "messenger"], ["patugtog ka ng Beer by Itchyworms", "play_song Beer by Itchyworms"], ["make it 30 percent volume", "volume 30"],
                            ["pakibukas yung Notes", "open_app Notes"], ["hinaan mo konti", "quieter"], ["what is a messenger RNA", "NONE"], ["open the pull request and fix the bug", "NONE"],
                            ["open the second one", "NONE"], ["ang ganda ng website nila", "NONE"], ["kumain ka na ba", "NONE"]]
-    static var book: Book = load() { didSet { save(); share() } }
+    static var book: Book = load() { didSet { save(); share(); Map.share() } }
     private static func save() {
         let e = JSONEncoder(); e.outputFormatting = [.prettyPrinted, .withoutEscapingSlashes, .sortedKeys]
         guard let d = try? e.encode(book) else { return }
@@ -95,16 +95,23 @@ enum Jobs {
     static func edit(_ name: String, _ f: (inout Job) -> Void) { if let i = book.jobs.firstIndex(where: { $0.name == name }) { f(&book.jobs[i]) } }
     // It worked: next time these very words need no model at all.
     static func worked(_ name: String, _ q: String) {
+        defer { Map.done(name) }
+        if name.hasPrefix("here:") { return Here.worked(name, q) }
         let k = Replay.key(q)
         edit(name) { $0.used += 1; $0.fails = 0; if $0.value.isEmpty, !$0.phrases.contains(k) { $0.phrases = ($0.phrases + [k]).suffix(40) } }
     }
     static func wrong(_ name: String, _ q: String) {
+        if name.hasPrefix("here:") { return Here.wrong(name, q) }
         let k = Replay.key(q)
         edit(name) { $0.phrases.removeAll { $0 == k } }
         if !book.nots.contains(k) { book.nots = (book.nots + [k]).suffix(200) }
         LocalAI.shared.teach()
     }
-    static func forget(_ name: String) { book.jobs.removeAll { $0.name == name && !$0.own }; LocalAI.shared.teach() }
+    static func forget(_ name: String) {
+        if name.hasPrefix("here:") { return Here.ways.removeAll { $0.id == name } }
+        if name.hasPrefix("say:") { book.quick?[String(name.dropFirst(4))] = nil; return }
+        book.jobs.removeAll { $0.name == name && !$0.own }; LocalAI.shared.teach()
+    }
 
     // MARK: what may be asked of it
     // Never a job: work, messages, anything that changes or removes something, or that hangs on what is on the screen.
