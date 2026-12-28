@@ -48,10 +48,11 @@ final class Brain {
     var name: String { kind == .gemini ? "Gemini" : kind == .small ? "Quick" : kind == .claude ? "Claude" : "Side job" }
     private var keeps: Bool { kind == .claude || kind == .gemini }   // its chat goes on after a restart
     private var loose = false                                         // it was moved to the side: the main chat is no longer its own
-    func moveAside() { loose = true; prefs.removeObject(forKey: "Claude") }
+    func moveAside() { loose = true; prefs.removeObject(forKey: name) }
     // the new main chat starts as a copy of the one that moved aside, so "that" and "it" still mean something
     private var fork = false
-    func forked() -> Brain { let n = Brain(.claude, resume: false); if let thread { n.thread = thread; n.fork = true; n.briefed = true }; return n }
+    // Gemini cannot copy a chat: its new one starts clean and is told the last few answers instead
+    func forked() -> Brain { guard claude else { return Brain(.gemini, resume: false) }; let n = Brain(.claude, resume: false); if let thread { n.thread = thread; n.fork = true; n.briefed = true }; return n }
     // how hard it thinks: nil is Claude's normal, "low" answers sooner
     var effort: String? = "low"; private var onEffort: String? = "low"
     private(set) var born = Date.distantPast, asked = false

@@ -110,7 +110,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     let glass = GlassState(), guide = Guide(), live = Live(), voiceID = VoiceID(), eyes = Eyes()
     var phoneBig = false, lastMove = "", lastSecond = 0
     var phoneSince: Date?, phoneAt = Date.distantPast, phoneAsks = Set<String>()   // phone.swift
-    let gemini = Brain(.gemini), small = Brain(.small)
+    var gemini = Brain(.gemini); let small = Brain(.small)
     var claude = Brain(.claude)
     // jobs that run behind the main one; done ones wait here until Charlie has seen them
     final class Side { let id = String(UUID().uuidString.prefix(8)), brain: Brain, q: String, at = Date(); var now = "Starting", answer: String?, bad = false, end: Date?, checks: String?, told = false; init(_ b: Brain, _ q: String) { brain = b; self.q = q } }
@@ -815,10 +815,15 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             logChat(q, txt, "Comet")
         }
     }
+    // The working brain goes on behind with its job, and a new one takes its place in front.
+    private func handOver() {
+        let b = claude.busy ? claude : gemini, s = Side(b, doing); b.moveAside(); sides.append(s); stillOn = s.q
+        let n = b.forked(); if b === claude { claude = n } else { gemini = n }
+        follow(n); n.warm()
+    }
     private func moveCurrentToSide() -> Bool {
-        guard claude.busy, sides.filter({ $0.answer == nil && $0.checks == nil }).count < 3 else { return false }
-        let s = Side(claude, doing); claude.moveAside(); sides.append(s)
-        stillOn = s.q; claude = claude.forked(); follow(claude); claude.warm()
+        guard claude.busy || gemini.busy, sides.filter({ $0.answer == nil && $0.checks == nil }).count < 3 else { return false }
+        handOver()
         begun += 1; starting = false; busySince = nil; js("meta('')"); guide.stop(); live.idle(); showSides()
         note("auto-moved busy task to side job")
         return true
@@ -871,7 +876,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             if Size.rejects(q) { refused += 1; sinceNo = 0 } else { sinceNo += 1; if sinceNo >= 3 { refused = 0 } }
             if refused >= 2 { refused = 0; about += Size.showChoices; note("turned down twice, showing choices") }
         }
-        if !quick, b === claude, !stillOn.isEmpty { about += "(\"\(stillOn.prefix(300))\" is still being worked on separately, on the side. It is in this chat so you know what he means: do not do it again.)\n"; stillOn = "" }
+        if !quick, !stillOn.isEmpty { about += "(\"\(stillOn.prefix(300))\" is still being worked on separately, on the side. You are told so you know what he means: do not do it again.)\n"; stillOn = "" }
         let phone = big ? phoneBig : phoneAsks.remove(q) != nil; phoneBig = quick && phone
         busySince = at; lastMeta = ""; js("meta('')")
         trail = []; open = [:]; script = []; cwd = NSHomeDirectory(); seen = nil
@@ -882,7 +887,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         if q.range(of: #"screen ?shar|(patingin|pakita|makita|tingnan|show|see)\b.{0,30}screen"#, options: [.regularExpression, .caseInsensitive]) != nil { live.set("scr", true) }
         b.onRetry = { [weak self] in note("\(b.name) gave up, sent back"); self?.show("think"); self?.thought(b.name, "Trying another way…") }
         // what was said to the other ones since this one last spoke
-        let missed = recent.reversed().prefix { $0.who != b.name }.reversed().suffix(6).map { "Charlie: \($0.q.prefix(300))\n\($0.who): \($0.a.prefix(700))" }.joined(separator: "\n")
+        let missed = recent.reversed().prefix { !b.old || $0.who != b.name }.reversed().suffix(6).map { "Charlie: \($0.q.prefix(300))\n\($0.who): \($0.a.prefix(700))" }.joined(separator: "\n")
         let before = missed.isEmpty ? "" : "(Since you last spoke, Charlie had this with \(quick ? "your other half" : "your quick half or the other assistant"):\n\(missed)\n)\n\n"
         let answered: (String?, String?) -> Void = { [weak self] a, err in self?.answered(b, me, q, why, at, !images.isEmpty, a, err) }
         if quick { b.ask(before + q, done: answered) } else {
@@ -1083,9 +1088,8 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     private func aside(_ more: String) {
         if more.isEmpty {
             // what it is doing now goes on behind; the screen is free again
-            guard claude.busy else { return finish(busy ? "That one can't move to the side." : "I'm not working on anything right now.") }
-            let s = Side(claude, doing); claude.moveAside(); sides.append(s)
-            stillOn = s.q; claude = claude.forked(); follow(claude); claude.warm()
+            guard claude.busy || gemini.busy else { return finish(busy ? "That one can't move to the side." : "I'm not working on anything right now.") }
+            handOver()
             begun += 1; starting = false; busySince = nil; js("meta('')"); guide.stop(); live.idle(); showSides()
             return finish("**On the side now.** Ask me anything else; I'll tell you when it's done.")
         }
