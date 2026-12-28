@@ -119,6 +119,33 @@ func instant(_ raw: String) -> (() -> String)? {
         if u.contains("facebook.com") { return { go("https://www.messenger.com/"); return "**Messenger** is open." } }
     }
 
+    if let r = t.range(of: #"^close (?:all )?(?:the |other )?tabs(?:,| and)? (?:remain|except|keep|itira(?: mo)?(?: ang| yung)?|matitira(?: lang)?) (.+)$"#, options: .regularExpression) {
+        let keep = String(t[r]).replacingOccurrences(of: #"^close (?:all )?(?:the |other )?tabs(?:,| and)? (?:remain|except|keep|itira(?: mo)?(?: ang| yung)?|matitira(?: lang)?) "#, with: "", options: .regularExpression).trimmingCharacters(in: .whitespacesAndNewlines)
+        let hosts = ["youtube": "youtube.com", "yt": "youtube.com", "messenger": "messenger.com", "facebook": "facebook.com", "instagram": "instagram.com", "tiktok": "tiktok.com", "netflix": "netflix.com", "gmail": "mail.google.com", "google": "google.com", "github": "github.com", "devo": "chaelri.github.io/devo", "devotion": "chaelri.github.io/devo", "chatgpt": "chatgpt.com", "claude": "claude.ai"]
+        let needle = hosts[keep] ?? keep
+        return {
+            let safe = needle.replacingOccurrences(of: "\"", with: "")
+            let res = osa("""
+            tell application "Google Chrome"
+                set w to front window
+                set kept to count of (tabs of w whose URL contains "\(safe)" or title contains "\(safe)")
+                if kept > 0 then
+                    close (tabs of w whose URL does not contain "\(safe)" and title does not contain "\(safe)")
+                    return "ok"
+                end if
+                return "none"
+            end tell
+            """)
+            return res == "ok" ? "Done." : "No **\(keep)** tab found to keep."
+        }
+    }
+    if m("close (all )?other tabs") {
+        return {
+            _ = osa("tell application \"Google Chrome\" to tell front window to close (tabs whose index is not (active tab index))")
+            return "Done."
+        }
+    }
+
     if let r = t.range(of: "^(open|launch|buksan( mo)?( ang| yung)?) (the |my )?", options: .regularExpression), let path = apps()[String(t[r.upperBound...]).replacingOccurrences(of: " app$", with: "", options: .regularExpression)] {
         let name = ((path as NSString).lastPathComponent as NSString).deletingPathExtension
         return { _ = sh("/usr/bin/open", [path]); return "Opened **\(name)**." }
