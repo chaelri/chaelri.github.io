@@ -261,7 +261,12 @@ final class Ear {
             let c = Name.call(t ?? ""), kind = "\(c)".prefix { $0 != "(" }
             self.trace("\(kind), \(t == nil ? "no answer from Whisper" : "\(t!.split(separator: " ").count) words"), \(String(format: "%.1f", Double(s.count) / 16000))s of sound, level \(String(format: "%.4f", rms))")
             // only while this file exists, for finding out why he is not heard
-            if FileManager.default.fileExists(atPath: NSHomeDirectory() + "/Library/Application Support/Comet/hear-log") { self.trace("heard: \(t ?? "")") }
+            if FileManager.default.fileExists(atPath: NSHomeDirectory() + "/Library/Application Support/Comet/hear-log") {
+                self.trace("heard: \(t ?? "")")
+                let d = NSHomeDirectory() + "/Library/Application Support/Comet/heard"
+                try? FileManager.default.createDirectory(atPath: d, withIntermediateDirectories: true)
+                try? Whisper.wav(s).write(to: URL(fileURLWithPath: "\(d)/\(Int(Date().timeIntervalSince1970)).wav"))
+            }
             let t = t ?? ""
             // the small model heard the name but the big one wrote something else: let the agent judge it
             if !t.isEmpty, c != .bare { return self.onFinal(c == .none && strip ? .mid(t) : c, t, rms, s) }
