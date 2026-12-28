@@ -152,6 +152,11 @@ func instant(_ raw: String) -> (() -> String)? {
         let name = ((path as NSString).lastPathComponent as NSString).deletingPathExtension
         return { _ = sh("/usr/bin/open", [path]); return "Opened **\(name)**." }
     }
+    if m("(close|quit|isara( mo)?)( the| this)? (window|app)") {
+        if let a = NSWorkspace.shared.frontmostApplication, !["Finder", "Comet", "Island"].contains(a.localizedName ?? "") {
+            return { a.terminate(); return "Closing **\(a.localizedName ?? "app")**." }
+        }
+    }
     if let r = rest("(quit|close|isara( mo)?( ang| yung)?) (the |my )?"), let a = NSWorkspace.shared.runningApplications.first(where: { $0.activationPolicy == .regular && [$0.localizedName?.lowercased(), $0.localizedName?.lowercased().replacingOccurrences(of: "google ", with: "")].contains(r.replacingOccurrences(of: " app$", with: "", options: .regularExpression)) }), a.localizedName != "Finder" {
         return { a.terminate(); return "Closing **\(a.localizedName ?? r)**. It asks first if something isn't saved." }
     }
