@@ -117,7 +117,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     var sides: [Side] = []
     var begun = 0, starting = false, readied = false, script: [[String]] = [], cwd = NSHomeDirectory(), growing = Date.distantPast
     var trail: [(name: String, cmd: String, failed: Bool)] = [], open: [String: Int] = [:]   // this request's own steps, for Replay
-    var replaying: Process?, replayed: (q: String, job: String, at: Date)?, redo: (q: String, job: String)?, judging = false, toLearn: DispatchWorkItem?, unsure: (q: String, at: Date)?, seen: Here.Seen?, fresh: (id: String, q: String, at: Date)?
+    var replaying: Process?, replayed: (q: String, job: String, at: Date)?, redo: (q: String, job: String)?, judging = false, dropLearn: String?, freshJob: (name: String, q: String, at: Date, isNew: Bool)?, unsure: (q: String, at: Date)?, seen: Here.Seen?, fresh: (id: String, q: String, at: Date)?
     var useClaude = true, usedAt = Date()
     var brain: Brain { useClaude ? claude : gemini }
     var state = "stay", rects: [CGRect] = [], typing = false, byHover = false, keep = false, doing = "", recent: [(who: String, q: String, a: String)] = [], quietSince = Date(), folded = false, bare = false, expectUntil = Date.distantPast, robot = false, clickedDone = false   // he clicked me to end a voice request: no "go" needed
@@ -1011,24 +1011,36 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         logChat(pictures ? "[image] " + q : q, a == nil ? err ?? "(did not finish)" : text, b === small ? "Comet" : b.name)
     }
     private func tries(_ q: String) -> Bool { !q.contains("\n") }
-    // Claude did it: keep the steps. When it did what a known job got stuck on, that job gets the new steps.
-    // Kept only when he did not say it again or turn it down in the next 45 s, or a misheard request would teach the wrong job.
+    // Claude did it: keep the steps right away. If he repeats or turns it down within 45 s, forget it.
     private func learnt(_ q: String) {
         let old = redo.flatMap { $0.q == q ? $0.job : nil }, did = trail; redo = nil
-        var w: DispatchWorkItem!
-        w = DispatchWorkItem { [weak self] in if self?.toLearn === w { self?.toLearn = nil }; Jobs.learn(q, did, fixing: old) }
-        toLearn = w; DispatchQueue.main.asyncAfter(deadline: .now() + 45, execute: w)
+        dropLearn = nil
+        Jobs.learn(q, did, fixing: old) { [weak self] j in
+            guard let self, let j, self.dropLearn != q else { return }
+            let isNew = !Jobs.book.jobs.contains { $0.name == j.name }
+            if j.own { Jobs.alias(q, j.name) } else { Jobs.keep(j) }
+            self.freshJob = (j.name, q, Date(), isNew)
+        }
     }
     private func lookAgain(_ at: Date) { Here.look { [weak self] s in if let self, let s, self.busySince == at { self.seen = s } } }
     // A request he makes right after another one: was the first one misheard?
     private func compare(_ q: String) {
         if let f = fresh, Date().timeIntervalSince(f.at) < 60, Size.rejects(q) || q.range(of: #"^\W*(no|not|mali|wrong|hindi)\b"#, options: [.regularExpression, .caseInsensitive]) != nil { Here.wrong(f.id, f.q); fresh = nil; note("that was not what he meant, forgotten") }
+        let rejected = Size.rejects(q) || q.range(of: #"^\W*(no|not|mali|wrong|hindi|undo|balik mo|ibalik)\b"#, options: [.regularExpression, .caseInsensitive]) != nil
+        if let f = freshJob, Date().timeIntervalSince(f.at) < 45, rejected {
+            Jobs.wrong(f.name, f.q); if f.isNew { Jobs.forget(f.name) }
+            freshJob = nil; note("forgot the job just learned")
+        }
         guard let u = unsure, Date().timeIntervalSince(u.at) < 45 else { return }
         if Jobs.sameSaid(u.q, q) {
-            toLearn?.cancel(); toLearn = nil; unsure = nil
+            dropLearn = u.q; unsure = nil
+            if let f = freshJob, f.q == u.q { Jobs.wrong(f.name, f.q); if f.isNew { Jobs.forget(f.name) }; freshJob = nil }
             if busy { note("said again, dropping the misheard one"); interrupt(keepEar: true) }
             LocalAI.shared.match(q) { h in if let h, h.job.value.isEmpty { Jobs.alias(u.q, h.job.name) } }
-        } else if Size.rejects(q) || q.range(of: #"^\W*(no|not|mali|wrong|hindi|undo|balik mo|ibalik)\b"#, options: [.regularExpression, .caseInsensitive]) != nil { toLearn?.cancel(); toLearn = nil; unsure = nil }
+        } else if rejected {
+            dropLearn = u.q; unsure = nil
+            if let f = freshJob, f.q == u.q { Jobs.wrong(f.name, f.q); if f.isNew { Jobs.forget(f.name) }; freshJob = nil }
+        }
     }
 
     // MARK: again, without thinking: the moves that worked last time
