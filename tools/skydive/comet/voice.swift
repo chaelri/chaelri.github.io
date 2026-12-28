@@ -95,17 +95,22 @@ final class VoiceID {
     func adaptCharlie(_ pcm: [Float]) {
         guard let (emb, _) = embed(pcm) else { return }
         q.sync {
-            guard var list = samples["charlie"], !list.isEmpty, list.count < 12 else { return }
-            let sc = score(emb, against: list)
+            guard let own = samples["charlie"], !own.isEmpty else { return }
+            let sc = score(emb, against: own + (samples["charlie+"] ?? []))
             let sk = score(emb, against: samples["karla"] ?? [])
-            if sc > 0.84 && (sk == 0 || sc > sk + 0.08) {
-                list.append(emb); samples["charlie"] = list; save()
-            }
+            // The ones he recorded himself stay; the newest 20 from daily use sit next to them, so a cold, another seat or a louder room is learned too.
+            // 0.7: on his own clips lower gained nothing and only made other voices look more like him.
+            if sc >= 0.7 && (sk == 0 || sc > sk + 0.08) { samples["charlie+"] = ((samples["charlie+"] ?? []) + [emb]).suffix(20); save() }
         }
     }
 
+    // For testing: the raw voiceprint of a clip.
+    func print(of pcm: [Float]) -> [Float]? { embed(pcm)?.0 }
+    func compare(_ e: [Float], _ list: [[Float]]) -> Float { score(e, against: list) }
+    var mine: [[Float]] { q.sync { samples["charlie"] ?? [] } }
+
     func identify(_ pcm: [Float]) -> Result {
-        let (cList, kList) = q.sync { (samples["charlie"] ?? [], samples["karla"] ?? []) }
+        let (cList, kList) = q.sync { ((samples["charlie"] ?? []) + (samples["charlie"] == nil ? [] : samples["charlie+"] ?? []), samples["karla"] ?? []) }
         guard !cList.isEmpty || !kList.isEmpty else { return Result(speaker: .unenrolled, charlie: 0, karla: 0, f0: 0) }
         guard let (emb, f0) = embed(pcm) else { return Result(speaker: .uncertain, charlie: 0, karla: 0, f0: 0) }
         let sc = score(emb, against: cList), sk = score(emb, against: kList)

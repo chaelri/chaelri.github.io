@@ -371,7 +371,7 @@ final class Brain {
                     if stType == "tool" {
                         let info = s["tool_info"] as? [String: Any] ?? [:], ps = info["parameters"] as? [String: Any] ?? [:], id = "g\(s["step_index"] as? Int ?? 0)", tool = s["tool_name"] as? String ?? ""
                         if stState == "ACTIVE" { onWork(["t": "tool", "id": id, "name": tool, "input": ps]) }
-                        else { onWork(["t": "done", "id": id, "out": info["output"] as? String ?? "", "failed": stState != "DONE"]) }
+                        else { onWork(["t": "done", "id": id, "out": info["output"] as? String ?? "", "failed": stState != "DONE" || (info["output"] as? String ?? "").range(of: #"^Command exited with code [1-9]"#, options: .regularExpression) != nil]) }
                     }
                     if stType == "tool", stState == "ACTIVE" {
                         let params = (s["tool_info"] as? [String: Any])?["parameters"] as? [String: Any] ?? [:]

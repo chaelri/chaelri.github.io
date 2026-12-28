@@ -12,7 +12,7 @@ enum Jobs {
         var name: String, about: String, value = "", cmds: [String], own = false   // own: came with Comet, not learned
         var phrases: [String] = [], used = 0, fails = 0, made = Date()
     }
-    struct Book: Codable { var jobs: [Job], nots: [String] }   // nots: said once, done wrong
+    struct Book: Codable { var jobs: [Job], nots: [String], songs: [String]? = nil }   // nots: said once, done wrong
     static let file = home + "/jobs.json"
     static let own: [Job] = [
         Job(name: "youtube", about: "open the YouTube home page", cmds: ["as:open youtube"], own: true),
@@ -40,7 +40,7 @@ enum Jobs {
     static let examples = [["buksan mo yung messages ko", "messenger"], ["patugtog ka ng Beer by Itchyworms", "play_song Beer by Itchyworms"], ["make it 30 percent volume", "volume 30"],
                            ["pakibukas yung Notes", "open_app Notes"], ["hinaan mo konti", "quieter"], ["what is a messenger RNA", "NONE"], ["open the pull request and fix the bug", "NONE"],
                            ["open the second one", "NONE"], ["ang ganda ng website nila", "NONE"], ["kumain ka na ba", "NONE"]]
-    static var book: Book = load() { didSet { save() } }
+    static var book: Book = load() { didSet { save(); share() } }
     private static func save() {
         let e = JSONEncoder(); e.outputFormatting = [.prettyPrinted, .withoutEscapingSlashes, .sortedKeys]
         guard let d = try? e.encode(book) else { return }
@@ -56,6 +56,40 @@ enum Jobs {
         for j in own { if let i = b.jobs.firstIndex(where: { $0.name == j.name }) { b.jobs[i].own = true; b.jobs[i].about = j.about; b.jobs[i].value = j.value; b.jobs[i].cmds = j.cmds } else { b.jobs.append(j) } }
         b.jobs.removeAll { j in j.own && !own.contains { $0.name == j.name } }
         return b
+    }
+    // The ear listens for the names in his jobs and the songs he plays, newest first; short, or Whisper starts hearing them in noise.
+    static func share() {
+        var names: [String] = []
+        for j in book.jobs.filter({ !$0.own }).sorted(by: { ($0.used, $0.made) > ($1.used, $1.made) }) {
+            let about = j.about.replacingOccurrences(of: #"\(.*?\)"#, with: "", options: .regularExpression)
+            guard let r = about.range(of: #"(?<=\s)\p{Lu}[\w']*(\s\p{Lu}[\w']*)*"#, options: .regularExpression) else { continue }
+            names.append(String(about[r]))
+        }
+        names = Array(names.prefix(8)) + (book.songs ?? []).suffix(6).reversed()
+        let have = Whisper.names.lowercased(); var seen = Set<String>()
+        Personal.set(names: names.filter { !have.contains($0.lowercased()) && seen.insert($0.lowercased()).inserted },
+                     said: Set(book.jobs.flatMap { $0.used > 0 ? $0.phrases : [] }.filter { $0.contains(" ") }))
+    }
+    static func played(_ title: String) {   // as YouTube spells it, so a misheard title teaches the right one
+        let t = title.replacingOccurrences(of: #"\s*[(\[|].*$"#, with: "", options: .regularExpression).trimmingCharacters(in: .whitespaces)
+        guard t.count > 2, t.count <= 45 else { return }
+        book.songs = ((book.songs ?? []).filter { $0 != t } + [t]).suffix(20)
+    }
+    // He said it again and now it was understood: "Open my finger" then "Open Messenger". The first way of hearing it means the same from now on.
+    static func sameSaid(_ a: String, _ b: String) -> Bool {
+        func tail(_ q: String) -> (String, String) {
+            let k = Replay.key(q), verb = k.split(separator: " ").first.map(String.init) ?? ""
+            return (verb, k.dropFirst(verb.count).replacingOccurrences(of: #"\b(mo|ang|yung|the|to|page|app|now)\b|\s"#, with: "", options: .regularExpression))
+        }
+        let x = tail(a), y = tail(b)
+        guard x.0 == y.0, x.1 != y.1, min(x.1.count, y.1.count) >= 4, order(a), order(b), Replay.key(a).split(separator: " ").count <= 6 else { return false }
+        return far(x.1, y.1) * 2 < max(x.1.count, y.1.count)
+    }
+    static func alias(_ heard: String, _ name: String) {
+        let k = Replay.key(heard)
+        var b = book
+        for i in b.jobs.indices { b.jobs[i].phrases.removeAll { $0 == k }; if b.jobs[i].name == name, b.jobs[i].value.isEmpty { b.jobs[i].phrases = (b.jobs[i].phrases + [k]).suffix(40); b.jobs[i].used = max(1, b.jobs[i].used) } }
+        book = b; note("learned a way of hearing: means \(name)")
     }
     static func exact(_ q: String) -> Job? { let k = Replay.key(q); return book.jobs.first { $0.phrases.contains(k) } }
     static func edit(_ name: String, _ f: (inout Job) -> Void) { if let i = book.jobs.firstIndex(where: { $0.name == name }) { f(&book.jobs[i]) } }
@@ -157,6 +191,7 @@ enum Jobs {
         let url = "https://www.youtube.com/watch?v=\(v.id)"
         // the YouTube tab he already has plays it; a new tab only when there is none
         guard sh("osascript -e '\(reuse.replacingOccurrences(of: "URL_HERE", with: url))' | grep -q reused", started) || sh("\(sky) open \"\(url)\"", started) else { return nil }
+        DispatchQueue.main.async { played(v.title) }
         return "Playing **\(v.title.replacingOccurrences(of: "*", with: "").prefix(70))**."
     }
     private static let reuse = """
@@ -199,8 +234,8 @@ enum Jobs {
     // Only steps that really worked and only moved things on the screen; one send, file or script in it and nothing is learned.
     static func clean(_ trail: [Step]) -> [String]? {
         var out: [String] = []
-        for t in trail where t.name != "read" {
-            guard t.name == "bash", !t.cmd.contains("--allow") else { return nil }
+        for t in trail where !["read", "read_file", "view_file", "list_dir", "grep_search", "find_by_name"].contains(t.name) {
+            guard ["bash", "run_command"].contains(t.name), !t.cmd.contains("--allow") else { return nil }
             guard let c = Replay.keep(t.cmd) else { if t.failed { continue }; return nil }
             if !c.isEmpty, !t.failed { out.append(c) }
         }
@@ -230,8 +265,8 @@ enum Jobs {
     }
     static func learn(_ q: String, _ trail: [Step], fixing: String? = nil, then: ((Job?) -> Void)? = nil) {
         guard fixing != nil || worth(q), let did = clean(trail) else { then?(nil); return }
-        let known = book.jobs.filter { !$0.own }.map { "\($0.name): \($0.about)" }.joined(separator: "\n")
-        let ask = "Charlie said: \"\(q)\"\nThese steps did it, in order:\n\(did.map { $0.replacingOccurrences(of: sky, with: "{sky}") }.joined(separator: "\n---\n"))\n\nJobs learned before:\n\(known.isEmpty ? "(none)" : known)\n"
+        let known = book.jobs.filter { $0.value.isEmpty }.map { "\($0.name): \($0.about)" }.joined(separator: "\n")
+        let ask = "Charlie said: \"\(q)\"\nThese steps did it, in order:\n\(did.map { $0.replacingOccurrences(of: sky, with: "{sky}") }.joined(separator: "\n---\n"))\n\nJobs known before:\n\(known.isEmpty ? "(none)" : known)\n"
         DispatchQueue.global(qos: .utility).async {
             let p = Process(), i = Pipe(), o = Pipe()
             p.executableURL = URL(fileURLWithPath: NSHomeDirectory() + "/.local/bin/claude"); p.currentDirectoryURL = URL(fileURLWithPath: home)
@@ -243,7 +278,10 @@ enum Jobs {
             DispatchQueue.global().asyncAfter(deadline: .now() + 40) { if p.isRunning { p.terminate() } }
             let out = String(decoding: o.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
             DispatchQueue.main.async {
-                guard let a = out.firstIndex(of: "{"), let z = out.lastIndex(of: "}"), a < z, let d = try? JSONSerialization.jsonObject(with: Data(out[a...z].utf8)) as? [String: Any], let j = accept(d, q, did, as: fixing) else { note("nothing to learn from that one"); then?(nil); return }
+                let d = out.firstIndex(of: "{").flatMap { a in out.lastIndex(of: "}").flatMap { z in a < z ? try? JSONSerialization.jsonObject(with: Data(out[a...z].utf8)) as? [String: Any] : nil } }
+                // one that came with Comet, said another way
+                if let n = d?["name"] as? String, let o = own.first(where: { $0.name == n }), o.value.isEmpty, !near(n, q) { if then == nil { alias(q, n) }; then?(o); return }
+                guard let d, let j = accept(d, q, did, as: fixing) else { note("nothing to learn from that one"); then?(nil); return }
                 if then == nil { keep(j) }
                 note("learned a job: \(j.name) (\(j.cmds.count) step\(j.cmds.count == 1 ? "" : "s"))"); then?(j)
             }
@@ -264,7 +302,7 @@ enum Jobs {
         {"name": "short_snake_case", "about": "what it does, under 12 words, with the names Charlie uses", "value": "", "said": "", "cmds": ["..."]}
         - cmds: the fewest of the given steps that do the job again from any screen. Copy them exactly, {sky} included. Leave out looking around and detours. Never invent or change a step.
         - Only when a word he said is plainly something he will swap next time (a title, topic or place), set "value" to one lowercase word for what it is, "said" to that word as it appears in the steps, and put {t} in its place in the cmds, or {v} inside a web address. A fixed app, site, show or person has no value.
-        - It is the same job as one learned before: use that name.
+        - It does exactly the same as a job known before: use that name.
         - Reply {} when repeating these steps would not do the same thing on another day, or if they depend on what was on the screen.
         """
 }

@@ -4,18 +4,32 @@ import AVFoundation
 import CoreAudio
 import Foundation
 
+// What Comet has picked up about him, for the ear: names worth listening for, and whole sentences that already mean a job.
+enum Personal {
+    private static let lock = NSLock()
+    private static var names = "", said = Set<String>()
+    static func set(names n: [String], said s: Set<String>) { lock.lock(); names = n.joined(separator: ", "); said = s; lock.unlock() }
+    static var hint: String { lock.lock(); defer { lock.unlock() }; return Whisper.names + (names.isEmpty ? "" : " " + names + ".") }
+    // In noise Whisper sometimes gives the list of names back: two or more of them in a row, in the list's own order, were never said.
+    static func echo(_ t: String) -> Bool {
+        func flat(_ s: String) -> String { " " + s.lowercased().split { !$0.isLetter && !$0.isNumber }.joined(separator: " ") + " " }
+        return t.dropLast().contains { ",.".contains($0) } && t.split(separator: " ").count >= 2 && flat(hint).contains(flat(t))
+    }
+    static func knows(_ q: String) -> Bool { let k = Replay.key(q); lock.lock(); defer { lock.unlock() }; return said.contains(k) }
+}
+
 enum Whisper {
     static let fast = 8179, best = 8178
     static let dir = NSHomeDirectory() + "/whisper-models/"
     // Leading with commands ("Comet, use Claude now") makes Whisper invent them out of plain noise, so this only teaches spelling.
-    static let hint = "Hey Comet. Claude, Gemini, YouTube, Multo, Cup of Joe, SB19, BINI, Ben&Ben, Earl Agustin, Arthur Nery, Zack Tabudlo, Dionela, Messenger, Finder."   // names only: any sentence here comes back as words he never said
+    static let names = "Hey Comet. Claude, Gemini, YouTube, Multo, Cup of Joe, SB19, BINI, Ben&Ben, Earl Agustin, Arthur Nery, Zack Tabudlo, Dionela, Messenger, Finder."   // names only: any sentence here comes back as words he never said
     static func start() {
         for (port, model) in [(fast, "ggml-small-q5_1.bin"), (best, "ggml-large-v3-turbo-q5_0.bin")] {
             var r = URLRequest(url: URL(string: "http://127.0.0.1:\(port)/")!); r.timeoutInterval = 1
             URLSession.shared.dataTask(with: r) { _, resp, _ in
                 guard resp == nil else { return }
                 let p = Process(); p.executableURL = URL(fileURLWithPath: "/opt/homebrew/bin/whisper-server")
-                p.arguments = ["-m", dir + model, "--host", "127.0.0.1", "--port", "\(port)", "-l", "auto", "-nt", "--prompt", hint]
+                p.arguments = ["-m", dir + model, "--host", "127.0.0.1", "--port", "\(port)", "-l", "auto", "-nt", "--prompt", names]
                 p.standardOutput = FileHandle.nullDevice; p.standardError = FileHandle.nullDevice
                 try? p.run()
             }.resume()
@@ -37,7 +51,7 @@ enum Whisper {
         var r = URLRequest(url: URL(string: "http://127.0.0.1:\(port)/inference")!); r.httpMethod = "POST"; r.timeoutInterval = 20
         r.setValue("multipart/form-data; boundary=\(b)", forHTTPHeaderField: "Content-Type")
         var body = Data()
-        for (k, v) in ["response_format": "verbose_json", "temperature": "0.0", "prompt": hint, "language": language ?? "auto", "no_language_probabilities": "true"] { body.append(Data("--\(b)\r\nContent-Disposition: form-data; name=\"\(k)\"\r\n\r\n\(v)\r\n".utf8)) }
+        for (k, v) in ["response_format": "verbose_json", "temperature": "0.0", "prompt": Personal.hint, "language": language ?? "auto", "no_language_probabilities": "true"] { body.append(Data("--\(b)\r\nContent-Disposition: form-data; name=\"\(k)\"\r\n\r\n\(v)\r\n".utf8)) }
         body.append(Data("--\(b)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.wav\"\r\nContent-Type: audio/wav\r\n\r\n".utf8))
         body.append(wav(s)); body.append(Data("\r\n--\(b)--\r\n".utf8)); r.httpBody = body
         URLSession.shared.dataTask(with: r) { d, _, _ in
@@ -48,7 +62,7 @@ enum Whisper {
             let c = t.replacingOccurrences(of: #"\bTaglish:|\[[A-Z_ ]+\]|\([a-z ]+\)|\*[a-z ]+\*"#, with: "", options: [.regularExpression, .caseInsensitive]).split(whereSeparator: \.isWhitespace).joined(separator: " ")
             // what Whisper writes when there was nothing to hear
             let empty = c.range(of: #"^(you|thank you|thanks for watching|bye|i-?play mo|www\S*)?[.! ]*$"#, options: [.regularExpression, .caseInsensitive]) != nil
-            done(empty ? "" : c)
+            done(empty || Personal.echo(c) ? "" : c)
         }.resume()
     }
 }
@@ -161,6 +175,7 @@ final class Ear {
     static func quick(_ t: String) -> Bool {
         let q: String
         switch Name.call(t) { case .direct(let x): q = x; case .none: q = t; default: return false }
+        if Personal.knows(q) { return true }   // his own words for something that worked before
         return q.trimmingCharacters(in: CharacterSet(charactersIn: " ,.!")).range(of: #"^(please |paki )?((open|go to|launch|buksan( mo)?( ang| yung)?)( the| my)? (youtube|messenger|facebook|instagram|gmail|google|netflix|github|finder|camera)|(volume (up|down))|louder|quieter|mute|unmute|pause|next song|(set )?(the )?volume( to| at)? [0-9]{1,3}( ?%| percent)?)( please| po| nga)?$"#, options: [.regularExpression, .caseInsensitive]) != nil
     }
 
