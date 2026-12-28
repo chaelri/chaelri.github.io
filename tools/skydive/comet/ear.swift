@@ -30,16 +30,21 @@ enum Whisper {
         s.map { Int16(max(-1, min(1, $0)) * 32767).littleEndian }.withUnsafeBytes { d.append(contentsOf: $0) }
         return d
     }
-    static func text(_ s: [Float], port: Int, done: @escaping (String?) -> Void) {
+    // He speaks English and Tagalog only. Left to guess, Whisper heard him as Indonesian, Japanese or Portuguese
+    // (12 of 40 clips), so a guess outside those two is written down again in the likelier one of them.
+    static func text(_ s: [Float], port: Int, language: String? = nil, done: @escaping (String?) -> Void) {
         let b = "comet-\(UUID().uuidString)"
         var r = URLRequest(url: URL(string: "http://127.0.0.1:\(port)/inference")!); r.httpMethod = "POST"; r.timeoutInterval = 20
         r.setValue("multipart/form-data; boundary=\(b)", forHTTPHeaderField: "Content-Type")
         var body = Data()
-        for (k, v) in ["response_format": "json", "temperature": "0.0", "prompt": hint] { body.append(Data("--\(b)\r\nContent-Disposition: form-data; name=\"\(k)\"\r\n\r\n\(v)\r\n".utf8)) }
+        for (k, v) in ["response_format": "verbose_json", "temperature": "0.0", "prompt": hint, "language": language ?? "auto", "no_language_probabilities": "true"] { body.append(Data("--\(b)\r\nContent-Disposition: form-data; name=\"\(k)\"\r\n\r\n\(v)\r\n".utf8)) }
         body.append(Data("--\(b)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.wav\"\r\nContent-Type: audio/wav\r\n\r\n".utf8))
         body.append(wav(s)); body.append(Data("\r\n--\(b)--\r\n".utf8)); r.httpBody = body
         URLSession.shared.dataTask(with: r) { d, _, _ in
             guard let d, let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let t = j["text"] as? String else { return done(nil) }
+            if language == nil, !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let heard = j["language"] as? String, !["english", "tagalog", "en", "tl"].contains(heard) {
+                return text(s, port: port, language: "en", done: done)
+            }
             let c = t.replacingOccurrences(of: #"\bTaglish:|\[[A-Z_ ]+\]|\([a-z ]+\)|\*[a-z ]+\*"#, with: "", options: [.regularExpression, .caseInsensitive]).split(whereSeparator: \.isWhitespace).joined(separator: " ")
             // what Whisper writes when there was nothing to hear
             let empty = c.range(of: #"^(you|thank you|thanks for watching|bye|i-?play mo|www\S*)?[.! ]*$"#, options: [.regularExpression, .caseInsensitive]) != nil
@@ -202,7 +207,7 @@ final class Ear {
                     let n = t.split(separator: " ").count
                     // done when the words stop, even if the room does not
                     if n > self.words { self.words = n; self.grewAt = at }
-                    else if n > 0, at - self.grewAt > Int((Talk.pause(t) + 0.6) * 16000) { return self.finish(self.seg) }
+                    else if n > 0, at - self.grewAt > Int((Talk.pause(t) + 0.6) * 16000), self.quiet > self.sec / 5 || at - self.grewAt > 4 * self.sec { return self.finish(self.seg) }   // not in the middle of a sound
                     self.onPartial(t, self.peak)
                 } }
             }
@@ -242,6 +247,8 @@ final class Ear {
                 self.words = c == .bare ? 0 : t.split(separator: " ").count; self.grewAt = me == self.id ? self.seg.count : 0; self.peak = 0
                 self.onWake()
                 self.said = c == .bare ? "" : t
+                // just the name, after a long stretch of room sound: the request is what follows, so the old sound goes
+                if c == .bare, !ended, self.inSeg, self.seg.count > 4 * self.sec { self.seg.removeFirst(self.seg.count - 3 * self.sec); self.checked = self.seg.count; self.grewAt = self.seg.count; self.id += 1; self.busy = false }
                 guard ended else { return }
                 if c == .bare { self.called = false; self.namedTill = self.clock + 10 * self.sec; return }
                 // the gap that ended this piece was only long enough to look for the name: take it up again, with what he said since
