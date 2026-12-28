@@ -344,8 +344,8 @@ final class LocalAI {
         guard (try? c.run()) != nil else { crashes += 1; return }
         p = c; into = i.fileHandleForWriting; buf = Data(); teach()
         if pressure == nil {
-            let s = DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical], queue: .main)
-            s.setEventHandler { [weak self] in guard let self, self.p != nil else { return }; self.notBefore = Date().addingTimeInterval(300); note("local: made room, the Mac is short on memory"); self.stop() }
+            let s = DispatchSource.makeMemoryPressureSource(eventMask: [.critical], queue: .main)
+            s.setEventHandler { [weak self] in guard let self, self.p != nil else { return }; self.notBefore = Date().addingTimeInterval(60); note("local: made room, the Mac is short on memory"); self.stop() }
             s.resume(); pressure = s
             timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in guard let self, self.p != nil, Date().timeIntervalSince(self.usedAt) > 20 * 60 else { return }; note("local: resting, nobody spoke for 20 minutes"); self.stop() }
         }
