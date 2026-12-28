@@ -210,6 +210,22 @@ func instant(_ raw: String) -> (() -> String)? {
     if m("(turn off dark mode|(turn on |switch to |use |go )?light mode( on)?|dark mode off)") { return { _ = osa("tell application \"System Events\" to tell appearance preferences to set dark mode to false"); return "**Light mode** is on." } }
     if m("lock( the| my)?( mac| screen| computer| laptop| macbook)|i-?lock mo( na)?( ang| yung)?( mac| screen| laptop)?") { return { lockMac() ? "**Locked**." : "I couldn't lock it. Press Control, Command and Q." } }
     if m("(turn off|sleep)( the| my)? (screen|display)") { return { _ = sh("/usr/bin/pmset", ["displaysleepnow"]); return "The **screen is off**." } }
+    if m("(make( (it|this|the|current))?( window)? |go |enter |i-?)?full ?screen( (it|this|the|current)( window)?| window)?( mo)?") {
+        return {
+            _ = osa("""
+            tell application "System Events"
+                tell (first process whose frontmost is true)
+                    try
+                        if value of attribute "AXFullScreen" of window 1 is false then set value of attribute "AXFullScreen" of window 1 to true
+                    on error
+                        keystroke "f" using {command down, control down}
+                    end try
+                end tell
+            end tell
+            """)
+            return "Done."
+        }
+    }
 
     // battery, clock, sums
     if m("(what('s| is) )?(my |the )?battery( level| percent(age)?| status)?|how much battery( do i have| is left)?|ilang( percent)?( na)?( ang| yung)? battery( ko)?") {
