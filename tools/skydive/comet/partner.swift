@@ -12,6 +12,7 @@ struct Pill: View {   // the same black glass as Comet's box, without the arrow
             ZStack {
                 if s.on {
                     Color.clear.glassEffect(.regular.tint(.black.opacity(0.8)), in: shape)
+                        .overlay { shape.fill(.black.opacity(0.5)) }   // without it the edges turn grey over a dark page
                         .overlay { RoundedRectangle(cornerRadius: 24, style: .continuous).fill(.black.opacity(0.4)).padding(12).blur(radius: 9).clipShape(shape) }
                         .transition(.scale(scale: 0.2, anchor: a).combined(with: .opacity))
                 }
