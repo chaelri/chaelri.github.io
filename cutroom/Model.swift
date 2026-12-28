@@ -24,9 +24,10 @@ struct Clip: Codable, Equatable, Identifiable {
     var ease = false
     var mute = false
     var volume = 1.0
+    var flash = false
 
     enum CodingKeys: String, CodingKey {
-        case id, asset, start = "in", end = "out", scale, x, y, keys, ease, mute, volume
+        case id, asset, start = "in", end = "out", scale, x, y, keys, ease, mute, volume, flash
     }
 
     init(asset: Asset) {
@@ -49,6 +50,7 @@ struct Clip: Codable, Equatable, Identifiable {
         ease = try c.decodeIfPresent(Bool.self, forKey: .ease) ?? false
         mute = try c.decodeIfPresent(Bool.self, forKey: .mute) ?? false
         volume = try c.decodeIfPresent(Double.self, forKey: .volume) ?? 1
+        flash = try c.decodeIfPresent(Bool.self, forKey: .flash) ?? false
     }
 
     static func newID() -> String { "c" + UUID().uuidString.prefix(8).lowercased() }
@@ -128,6 +130,12 @@ enum Aspect: String, Codable, CaseIterable {
     }
 }
 
+struct Music: Codable, Equatable {
+    var path: String
+    var start = 0.0       // seconds into the song, so a beat can sit on zero
+    var volume = 0.9
+}
+
 struct Project: Codable, Equatable, Identifiable {
     var id: String
     var name: String
@@ -136,6 +144,9 @@ struct Project: Codable, Equatable, Identifiable {
     var aspect: Aspect
     var assets: [Asset]
     var clips: [Clip]
+    var music: Music?
+    var pop: Bool?        // richer colour, blurred fill behind odd shapes
+    var fades: Bool?
 
     init(name: String) {
         id = "p" + UUID().uuidString.prefix(12).lowercased()
@@ -157,6 +168,9 @@ struct Project: Codable, Equatable, Identifiable {
         assets = try c.decodeIfPresent([Asset].self, forKey: .assets) ?? []
         let known = Set(assets.map(\.id))
         clips = (try c.decodeIfPresent([Clip].self, forKey: .clips) ?? []).filter { known.contains($0.asset) }
+        music = try c.decodeIfPresent(Music.self, forKey: .music)
+        pop = try c.decodeIfPresent(Bool.self, forKey: .pop)
+        fades = try c.decodeIfPresent(Bool.self, forKey: .fades)
     }
 
     var fill: Bool { aspect.ratio != nil }

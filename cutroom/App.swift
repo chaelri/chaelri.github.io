@@ -17,7 +17,7 @@ extension Color {
         lim.rlim_cur = min(lim.rlim_max, 8192)
         setrlimit(RLIMIT_NOFILE, &lim)
         if CommandLine.arguments.contains("--selftest") { SelfTest.run() }
-        if CommandLine.arguments.count > 3, ["--export", "--condense"].contains(CommandLine.arguments[1]) { Tools.run(Array(CommandLine.arguments.dropFirst())) }
+        if CommandLine.arguments.count > 3, ["--export", "--condense", "--remix"].contains(CommandLine.arguments[1]) { Tools.run(Array(CommandLine.arguments.dropFirst())) }
         if let i = CommandLine.arguments.firstIndex(of: "--icon") { Icon.write(CommandLine.arguments[i + 1]); return }
         CutroomApp.main()
     }
@@ -281,6 +281,7 @@ struct TopBar: View {
     @ObservedObject var e = Editor.shared
     @State private var name = ""
     @State private var showExport = false
+    @State private var showLook = false
     @AppStorage("export.4k") private var fourK = false
     @AppStorage("export.hevc") private var hevc = false
     var body: some View {
@@ -304,6 +305,8 @@ struct TopBar: View {
             }
             .padding(4).background(Color.shape, in: .rect(cornerRadius: 8))
             Spacer().frame(width: 8)
+            Button("Music & look") { showLook = true }.buttonStyle(Solid())
+                .popover(isPresented: $showLook, arrowEdge: .bottom) { LookPanel() }
             export
         }
         .padding(.leading, 88).padding(.trailing, 16).frame(height: 56)
@@ -370,6 +373,27 @@ struct TimeLabel: View {
     var body: some View {
         (Text(clock(p.time, frames: true)).foregroundStyle(Color.ink) + Text("  \(clock(e.total))").foregroundStyle(Color.muted))
             .font(.system(size: 15, weight: .medium)).monospacedDigit()
+    }
+}
+
+struct LookPanel: View {
+    @ObservedObject var e = Editor.shared
+    var body: some View {
+        let p = e.project
+        VStack(alignment: .leading, spacing: 16) {
+            Text(p?.music.map { ($0.path as NSString).lastPathComponent } ?? "No music").font(.system(size: 12, weight: .semibold)).lineLimit(1)
+            HStack(spacing: 8) {
+                Button("Choose music") { e.pickMusic() }.buttonStyle(Solid())
+                if p?.music != nil { Button("Remove") { e.checkpoint(); e.edit(.cut) { $0.music = nil } }.buttonStyle(Solid()) }
+            }
+            if let m = p?.music {
+                Slider(value: .init(get: { m.volume }, set: { v in e.checkpoint("bgm"); e.edit(.sound) { $0.music?.volume = v } }), in: 0...1) { if !$0 { e.endGesture() } } label: { Text("Music") }
+                Button("Set all clip volumes to 25%") { e.checkpoint(); e.edit(.sound) { for i in $0.clips.indices { $0.clips[i].volume = 0.25 } } }.buttonStyle(Solid())
+            }
+            Toggle("Colour pop and blurred fill", isOn: .init(get: { p?.pop ?? false }, set: { v in e.checkpoint(); e.edit(.cut) { $0.pop = v } }))
+            Toggle("Fade in and out", isOn: .init(get: { p?.fades ?? false }, set: { v in e.checkpoint(); e.edit(.cut) { $0.fades = v } }))
+        }
+        .font(.system(size: 12)).padding(16).frame(width: 272, alignment: .leading)
     }
 }
 
@@ -477,6 +501,8 @@ struct Inspector: View {
                     }.buttonStyle(Bare())
                 }
             }
+            Toggle("White flash on this cut", isOn: .init(get: { c.flash }, set: { v in e.checkpoint(); e.edit(.framing) { $0.clips[i].flash = v } }))
+                .toggleStyle(.switch).controlSize(.mini).font(.system(size: 12))
             if a.hasAudio {
                 VStack(alignment: .leading, spacing: 8) {
                     row("Volume", c.mute ? "Muted" : "\(Int((c.volume * 100).rounded()))%")

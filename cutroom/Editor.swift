@@ -156,7 +156,7 @@ import Combine
         switch change {
         case .cut: rebuild(at: t ?? time)
         case .framing: stage.refresh()
-        case .sound: if let built { stage.setMix(built.mix(p.clips)) }
+        case .sound: if let built { stage.setMix(built.mix(p)) }
         case .name: break
         }
     }
@@ -221,7 +221,7 @@ import Combine
                 guard mine == generation else { return }
                 built = b
                 loading = false
-                stage.show(b, mix: b.mix(clips), at: min(playhead.time, max(0, total - 0.04)), play: playing)
+                stage.show(b, mix: b.mix(project ?? p), at: min(playhead.time, max(0, total - 0.04)), play: playing)
             } catch {
                 guard mine == generation else { return }
                 loading = false
@@ -436,6 +436,15 @@ import Combine
         guard project?.aspect != a else { return }
         checkpoint()
         edit(.cut) { $0.aspect = a }
+    }
+
+    func pickMusic() {
+        let o = NSOpenPanel()
+        o.allowedContentTypes = [.audio]
+        o.message = "Choose the background music"
+        guard o.runModal() == .OK, let url = o.url else { return }
+        checkpoint()
+        edit(.cut) { $0.music = Music(path: url.path) }
     }
 
     // MARK: bin

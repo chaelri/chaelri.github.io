@@ -27,11 +27,21 @@ enum Frame {
         return (CGRect(x: (src.width - w) * x, y: (src.height - h) * y, width: w, height: h), dest)
     }
 
-    static func render(_ image: CIImage, clip: Clip, at t: Double, out: CGSize, fill: Bool) -> CIImage {
+    static func render(_ image: CIImage, clip: Clip, at t: Double, out: CGSize, fill: Bool, pop: Bool = false) -> CIImage {
         let f = clip.framing(at: t)
         let img = image.transformed(by: .init(translationX: -image.extent.minX, y: -image.extent.minY))
         let (win, dest) = layout(src: img.extent.size, out: out, fill: fill, scale: f.scale, x: f.x, y: f.y)
-        let black = CIImage(color: .black).cropped(to: CGRect(origin: .zero, size: out))
+        var black = CIImage(color: .black).cropped(to: CGRect(origin: .zero, size: out))
+        if pop, dest.width < out.width - 2 || dest.height < out.height - 2 {
+            // A blurred, dimmed copy of the shot instead of black bars. Blurred small: it is far cheaper.
+            let k = max(out.width / img.extent.width, out.height / img.extent.height) / 8
+            let small = img.transformed(by: .init(scaleX: k, y: k))
+            black = small.clampedToExtent().applyingGaussianBlur(sigma: 6).cropped(to: small.extent)
+                .applyingFilter("CIColorControls", parameters: [kCIInputBrightnessKey: -0.18])
+                .transformed(by: .init(translationX: -small.extent.width / 2, y: -small.extent.height / 2))
+                .transformed(by: .init(scaleX: 8, y: 8)).transformed(by: .init(translationX: out.width / 2, y: out.height / 2))
+                .cropped(to: CGRect(origin: .zero, size: out))
+        }
         guard win.width > 0 else { return black }
         // Core Image counts from the bottom, the model from the top.
         let move = CGAffineTransform(translationX: -win.minX, y: -(img.extent.height - win.maxY))
@@ -68,6 +78,8 @@ final class Instruction: NSObject, AVVideoCompositionInstructionProtocol {
     let missing: Bool
     let fill: Bool
     let live: Bool
+    var pop = false
+    var fadeTotal: Double?
 
     init(range: CMTimeRange, track: CMPersistentTrackID, clip: Clip, still: String?,
          orientation: CGImagePropertyOrientation, missing: Bool, fill: Bool, live: Bool) {
@@ -111,9 +123,20 @@ final class Compositor: NSObject, AVVideoCompositing {
                     if let p = ins.still { img = Stills.shared.image(p) }
                     else if let buf = r.sourceFrame(byTrackID: ins.track) { img = CIImage(cvPixelBuffer: buf).oriented(ins.orientation) }
                 }
-                let frame = img.map { Frame.render($0, clip: clip, at: t, out: out, fill: ins.fill) }
+                let frame = img.map { Frame.render($0, clip: clip, at: t, out: out, fill: ins.fill, pop: ins.pop) }
                     ?? CIImage(color: .black).cropped(to: CGRect(origin: .zero, size: out))
-                Frame.context.render(frame, to: dst, bounds: CGRect(origin: .zero, size: out), colorSpace: self.space)
+                var shown = frame
+                let box = CGRect(origin: .zero, size: out)
+                func veil(_ v: CGFloat, _ a: Double) {
+                    if a > 0.01 { shown = CIImage(color: CIColor(red: v, green: v, blue: v, alpha: min(1, a))).cropped(to: box).composited(over: shown) }
+                }
+                if ins.pop { shown = shown.applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 1.18, kCIInputContrastKey: 1.06]).cropped(to: box) }
+                if clip.flash { veil(1, 0.85 * (1 - (r.compositionTime - ins.timeRange.start).seconds / 0.22)) }
+                if let end = ins.fadeTotal {
+                    let now = r.compositionTime.seconds
+                    veil(0, 1 - min(now / 0.6, (end - now) / 1.5))
+                }
+                Frame.context.render(shown, to: dst, bounds: CGRect(origin: .zero, size: out), colorSpace: self.space)
                 r.finish(withComposedVideoFrame: dst)
             }
         }
@@ -127,8 +150,11 @@ struct Built {
     let missing: Int
     fileprivate let sound: [(clip: String, track: AVMutableCompositionTrack, at: CMTime)]
 
+    fileprivate var music: AVMutableCompositionTrack?
+
     /// Volume lives in the mix, so changing it does not rebuild anything either.
-    func mix(_ clips: [Clip]) -> AVAudioMix {
+    func mix(_ project: Project) -> AVAudioMix {
+        let clips = project.clips
         let level = Dictionary(clips.map { ($0.id, $0.mute ? 0 : Float($0.volume)) }, uniquingKeysWith: { a, _ in a })
         var params: [CMPersistentTrackID: AVMutableAudioMixInputParameters] = [:]
         for s in sound {
@@ -137,7 +163,15 @@ struct Built {
             params[s.track.trackID] = p
         }
         let m = AVMutableAudioMix()
-        m.inputParameters = Array(params.values)
+        var all = Array(params.values)
+        if let music, let set = project.music {
+            let p = AVMutableAudioMixInputParameters(track: music)
+            let out = min(2.5, duration / 3)
+            p.setVolume(Float(set.volume), at: .zero)
+            p.setVolumeRamp(fromStartVolume: Float(set.volume), toEndVolume: 0, timeRange: CMTimeRange(start: Engine.time(duration - out), duration: Engine.time(out)))
+            all.append(p)
+        }
+        m.inputParameters = all
         return m
     }
 }
@@ -202,6 +236,26 @@ enum Engine {
         }
         for t in v + a where t.segments.isEmpty { comp.removeTrack(t) }
 
+        var bgm: AVMutableCompositionTrack?
+        if let m = p.music {
+            let song = AVURLAsset(url: URL(fileURLWithPath: m.path))
+            if let st = try? await song.loadTracks(withMediaType: .audio).first, let range = try? await st.load(.timeRange) {
+                let t = comp.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)!
+                var put = CMTime.zero, from = time(m.start)
+                while put < time(at), range.end > from {     // a short song starts over
+                    let len = min(time(at) - put, range.end - from)
+                    try t.insertTimeRange(CMTimeRange(start: from, duration: len), of: st, at: put)
+                    put = put + len
+                    from = range.start
+                }
+                bgm = t
+            }
+        }
+        for s in steps {
+            s.pop = p.pop ?? false
+            s.fadeTotal = p.fades == true ? at : nil
+        }
+
         let vc = AVMutableVideoComposition()
         vc.customVideoCompositorClass = Compositor.self
         vc.renderSize = p.outSize(longEdge: longEdge)
@@ -211,7 +265,7 @@ enum Engine {
         vc.colorTransferFunction = AVVideoTransferFunction_ITU_R_709_2
         vc.colorYCbCrMatrix = AVVideoYCbCrMatrix_ITU_R_709_2
         vc.instructions = steps
-        return Built(composition: comp, video: vc, duration: at, missing: missing, sound: sound)
+        return Built(composition: comp, video: vc, duration: at, missing: missing, sound: sound, music: bgm)
     }
 
     static func export(_ p: Project, to url: URL, fourK: Bool, hevc: Bool, progress: @escaping @MainActor (Double) -> Void) async throws {
@@ -220,7 +274,7 @@ enum Engine {
             throw NSError(domain: "Cutroom", code: 2, userInfo: [NSLocalizedDescriptionKey: "This Mac could not start an export"])
         }
         s.videoComposition = b.video
-        s.audioMix = b.mix(p.clips)
+        s.audioMix = b.mix(p)
         s.shouldOptimizeForNetworkUse = true
         let watch = Task {
             for await state in s.states(updateInterval: 0.2) {
