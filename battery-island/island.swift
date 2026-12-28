@@ -9011,14 +9011,17 @@ struct CometFace: View {
 final class Brain: ObservableObject {
     struct Node: Decodable, Identifiable, Equatable { let id, on, say: String; let says: [String]; let means, kind: String; let used: Int }
     struct Link: Decodable, Equatable { let a, b: String; let n: Int }
-    struct All: Decodable { let nodes: [Node]; let links: [Link] }
-    struct Spot { var p: CGPoint; var r: CGFloat; var label: CGSize = .zero; var title = ""; var sub = ""
-        var box: CGRect { let w = max(r * 2, label.width) + 10; return CGRect(x: p.x - w / 2, y: p.y - r - 5, width: w, height: r * 2 + 10 + (label.height > 0 ? label.height + 2 : 0)) }
+    struct All: Decodable { let nodes: [Node]; let links: [Link]; let icons: [String: String]? }
+    // side: which way the words go (-1 left, 1 right, 0 none); from: what he says before it, drawn above it
+    struct Spot { var p: CGPoint; var r: CGFloat; var title = ""; var sub = ""; var side: CGFloat = 0; var from: String?; var bead = false; var wide: CGFloat = 0
+        var words: CGRect { title.isEmpty ? .null : CGRect(x: side < 0 ? p.x - r - 8 - wide : p.x + r + 8, y: p.y - (sub.isEmpty ? 10 : 17), width: wide, height: sub.isEmpty ? 20 : 34) }
     }
     static let file = NSHomeDirectory() + "/Library/Application Support/Comet/brain.json"
     @Published var nodes: [Node] = []
     @Published var links: [Link] = []
     @Published var spots: [String: Spot] = [:]
+    private(set) var icons: [String: NSImage] = [:]
+    private(set) var size = CGSize.zero
     private(set) var hubs: [(name: String, nodes: [Node])] = []
     private var changed = Date.distantPast, laid = CGSize.zero, due: DispatchWorkItem?
     static let rank = ["page": 0, "learned": 1, "own": 2, "note": 3]
@@ -9027,6 +9030,7 @@ final class Brain: ObservableObject {
         let m = (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date ?? .distantPast
         guard m != changed, let d = FileManager.default.contents(atPath: path), let all = try? JSONDecoder().decode(All.self, from: d) else { return }
         changed = m; nodes = all.nodes; links = all.links
+        for (k, v) in all.icons ?? [:] where icons[k] == nil { icons[k] = Data(base64Encoded: v).flatMap(NSImage.init(data:)) }
         hubs = Dictionary(grouping: nodes, by: \.on).map { (name: $0.key, nodes: $0.value.sorted { (Self.rank[$0.kind] ?? 9, -$0.used, $0.say) < (Self.rank[$1.kind] ?? 9, -$1.used, $1.say) }) }
             .sorted { a, b in func v(_ h: [Node]) -> Int { h.reduce(0) { $0 + ($1.kind == "page" ? 60 : $1.kind == "learned" ? 30 : min($1.used, 20)) } + h.count }; return (v(a.nodes), b.name) > (v(b.nodes), a.name) }
         if laid != .zero { let s = laid; laid = .zero; fit(s, now: true) }
@@ -9035,83 +9039,82 @@ final class Brain: ObservableObject {
         guard s.width > 80, s.height > 80, s != laid else { return }
         // while the window is being dragged the old picture stretches; it settles once the size does
         if !now, laid != .zero { due?.cancel(); let w = DispatchWorkItem { [weak self] in self?.fit(s, now: true) }; due = w; DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: w); return }
-        laid = s; spots = place(s)
+        laid = s; size = s; spots = place(s)
     }
     static func wide(_ t: String, _ bold: Bool) -> CGFloat { (t as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 12, weight: bold ? .bold : .medium)]).width }
-    // Bubbles pushed apart until nothing touches: places in a ring round Comet, everything said there round its place.
-    private func place(_ s: CGSize) -> [String: Spot] {
-        var spot: [Spot] = [Spot(p: CGPoint(x: s.width / 2, y: s.height / 2), r: s.width < 640 ? 30 : 40)], id = [""], home = [0], hub = [0], seat = [CGPoint.zero]
-        // a small panel keeps the ones that matter; the list has them all
-        let area = s.width * s.height, tight = s.width < 640
-        let hubs = self.hubs.map { h in (name: h.name, nodes: h.nodes.filter { area > 330_000 || $0.kind != "note" && (area > 230_000 || $0.kind != "own" || $0.used > 0) }) }.filter { !$0.nodes.isEmpty }
-        // names for the ones that matter most; the small dots get theirs under the pointer
-        let room = Int(area / 24000)
-        let named = Set(nodes.filter { $0.kind != "note" && ($0.kind != "own" || $0.used > 0) }.sorted { (Self.rank[$0.kind] ?? 9, -$0.used) < (Self.rank[$1.kind] ?? 9, -$1.used) }.prefix(max(tight ? 5 : 8, room)).map(\.id))
-        let total = CGFloat(hubs.reduce(0) { $0 + $1.nodes.count + 5 }); var turn = -CGFloat.pi * 0.75
-        for h in hubs {
-            let part = CGFloat(h.nodes.count + 5) / total * 2 * .pi, a = turn + part / 2; turn += part
-            let c = CGPoint(x: s.width / 2 + cos(a) * s.width * 0.34, y: s.height / 2 + sin(a) * s.height * 0.35), hi = spot.count
-            spot.append(Spot(p: c, r: Self.hubR(h.name))); id.append("hub:" + h.name); home.append(0); hub.append(hi); seat.append(c)
-            var line: [Node] = [], left = h.nodes.filter { named.contains($0.id) }
-            while !left.isEmpty {
-                let k = line.last.flatMap { l in left.firstIndex { n in links.contains { $0.a == l.id && $0.b == n.id || $0.b == l.id && $0.a == n.id } } } ?? 0
-                line.append(left.remove(at: k))
-            }
-            let dots = h.nodes.filter { !named.contains($0.id) }, step = min(1.15, 2 * .pi / CGFloat(max(1, line.count + dots.count / 3)))
-            for (k, n) in (line + dots).enumerated() {
-                let b = k < line.count ? a - step * CGFloat(line.count - 1) / 2 + step * CGFloat(k) : a + .pi + CGFloat(k - line.count) * 2.4, d = 60 + CGFloat(k) * 2
-                var x = Spot(p: CGPoint(x: c.x + cos(b) * d, y: c.y + sin(b) * d), r: n.kind == "note" ? 4.5 : named.contains(n.id) ? 9 + min(7, CGFloat(n.used).squareRoot() * 2) : 6)
-                if named.contains(n.id) {
-                    x.title = Self.cut(([n.say] + (n.kind == "page" ? n.says.prefix(1) : [])).joined(separator: " / "), tight ? 20 : 34)
-                    if n.kind == "page", !tight { x.sub = Self.cut(n.means, 34); x.r = max(x.r, 13) }
-                    x.label = CGSize(width: max(Self.wide(x.title, true), Self.wide(x.sub, false)), height: x.sub.isEmpty ? 16 : 32)
-                }
-                spot.append(x); id.append(n.id); home.append(hi); hub.append(hi); seat.append(.zero)
-            }
-        }
-        // the space one takes, its name included
-        func box(_ x: Spot) -> CGRect { x.box }
-        let n = spot.count, at = Dictionary(uniqueKeysWithValues: id.enumerated().map { ($1, $0) }), ties = links.compactMap { l in at[l.a].flatMap { a in at[l.b].map { (a, $0) } } }
-        for step in 0..<360 {
-            let cool = max(0, 1 - CGFloat(step) / 300)   // the last rounds only push apart
-            for i in 1..<n {
-                let h = home[i]
-                if h == 0 { spot[i].p.x += (seat[i].x - spot[i].p.x) * 0.03 * cool; spot[i].p.y += (seat[i].y - spot[i].p.y) * 0.03 * cool; continue }
-                let want = spot[h].r + spot[i].r + (spot[i].title.isEmpty ? 16 : 30), dx = spot[i].p.x - spot[h].p.x, dy = spot[i].p.y - spot[h].p.y, d = max(1, hypot(dx, dy)), f = (want - d) / d * 0.10 * cool
-                spot[i].p.x += dx * f; spot[i].p.y += dy * f
-                spot[h].p.x -= dx * f * 0.08; spot[h].p.y -= dy * f * 0.08
-            }
-            for (a, b) in ties where hub[a] == hub[b] {
-                let dx = spot[b].p.x - spot[a].p.x, dy = spot[b].p.y - spot[a].p.y, d = max(1, hypot(dx, dy)), f = (120 - d) / d * 0.05 * cool
-                spot[a].p.x -= dx * f; spot[a].p.y -= dy * f; spot[b].p.x += dx * f; spot[b].p.y += dy * f
-            }
-            for i in 0..<n { for j in (i + 1)..<n {
-                var a = box(spot[i]), b = box(spot[j])
-                if hub[i] != hub[j], i > 0 { a = a.insetBy(dx: -7, dy: -7); b = b.insetBy(dx: -7, dy: -7) }
-                let ox = min(a.maxX, b.maxX) - max(a.minX, b.minX), oy = min(a.maxY, b.maxY) - max(a.minY, b.minY)
-                guard ox > 0, oy > 0 else { continue }
-                // apart the short way; the bigger one gives way less
-                let wi = i == 0 ? 0 : spot[j].r / (spot[i].r + spot[j].r), k: CGFloat = 0.55
-                if ox < oy { let m = (a.midX < b.midX ? -ox : ox) * k; spot[i].p.x += m * wi; spot[j].p.x -= m * (1 - wi) }
-                else { let m = (a.midY < b.midY ? -oy : oy) * k; spot[i].p.y += m * wi; spot[j].p.y -= m * (1 - wi) }
-            } }
-            for i in 1..<n {
-                let b = box(spot[i])
-                if b.minX < 8 { spot[i].p.x += 8 - b.minX } else if b.maxX > s.width - 8 { spot[i].p.x -= b.maxX - s.width + 8 }
-                if b.minY < 8 { spot[i].p.y += 8 - b.minY } else if b.maxY > s.height - 8 { spot[i].p.y -= b.maxY - s.height + 8 }
-            }
-            spot[0].p = CGPoint(x: s.width / 2, y: s.height / 2)
-        }
-        // still touching: the less important name waits for the pointer
-        let order = (1..<n).filter { !spot[$0].title.isEmpty }.sorted { spot[$0].r > spot[$1].r }; var taken: [CGRect] = [CGRect(x: s.width / 2 - 26, y: s.height / 2 - 26, width: 52, height: 52)]
-        for i in order {
-            let x = spot[i], q = CGRect(x: x.p.x - x.label.width / 2, y: x.p.y + x.r + 2, width: x.label.width, height: x.label.height)
-            if taken.contains(where: { $0.intersects(q) }) || (1..<n).contains(where: { $0 != i && hypot(spot[$0].p.x - min(max(spot[$0].p.x, q.minX), q.maxX), spot[$0].p.y - min(max(spot[$0].p.y, q.minY), q.maxY)) < spot[$0].r - 5 }) { spot[i].title = ""; spot[i].sub = ""; spot[i].label = .zero } else { taken.append(q) }
-        }
-        return Dictionary(uniqueKeysWithValues: zip(id, spot))
+    static func trim(_ t: String, _ w: CGFloat, _ bold: Bool) -> String {
+        guard wide(t, bold) > w else { return t }
+        var n = t.count; while n > 3, wide(cut(t, n), bold) > w { n -= 1 }; return cut(t, n)
     }
-    static func lines(_ t: String) -> [String] { let w = t.split(separator: " ").map(String.init); return w.count < 2 || wide(t, true) < 52 ? [t] : w.count == 2 ? w : [w[0..<w.count / 2].joined(separator: " "), w[(w.count / 2)...].joined(separator: " ")] }
-    static func hubR(_ t: String) -> CGFloat { max(26, (lines(t).map { wide($0, true) }.max() ?? 0) / 2 + 6) }
+    // Nothing is left to chance: places with things he says sit left and right of Comet, words pointing outwards; places that only
+    // hold notes sit in a row below. What he says next goes right under what he said before it.
+    private func place(_ s: CGSize) -> [String: Spot] {
+        // slim: too narrow for two sides, so Comet goes to the left edge and everything reads to the right
+        let slim = s.width < 460, tight = s.width < 760, cx = slim ? 36 : s.width / 2
+        let said = hubs.map { h in (name: h.name, nodes: h.nodes.filter { $0.kind != "note" && ($0.kind != "own" || $0.used > 0) }) }.filter { !$0.nodes.isEmpty }
+        let quiet = slim || s.height < 420 ? [] : hubs.map(\.name).filter { n in !said.contains { $0.name == n } }
+        let foot: CGFloat = quiet.isEmpty ? 0 : 128, top = s.height - foot, row: CGFloat = slim ? 26 : tight ? 34 : 44, low: CGFloat = slim ? 60 : 92, gap: CGFloat = slim ? 8 : 16
+        // one under the other, each followed by what comes next
+        func thread(_ all: [Node]) -> [(Node, Int, String?)] {
+            let ids = Set(all.map(\.id)); var before: [String: String] = [:]
+            for l in links.sorted(by: { ($0.n, $1.a) > ($1.n, $0.a) }) where ids.contains(l.a) && ids.contains(l.b) && before[l.b] == nil {
+                if all.first(where: { $0.id == l.a })?.kind == "page" || (links.first { $0.a == l.b && $0.b == l.a }?.n ?? 0) > l.n { continue }
+                var up: String? = l.a; while let u = up, u != l.b { up = before[u] }
+                if up == nil { before[l.b] = l.a }
+            }
+            var out: [(Node, Int, String?)] = []
+            func add(_ n: Node, _ deep: Int) { out.append((n, deep, before[n.id])); for k in all where before[k.id] == n.id { add(k, min(2, deep + 1)) } }
+            for n in all.sorted(by: { $0.used > $1.used }) where before[n.id] == nil { add(n, 0) }
+            return out
+        }
+        // the two sides carry about the same
+        var sides: [[(name: String, rows: [(Node, Int, String?)])]] = [[], []]
+        func tall(_ rows: Int) -> CGFloat { max(low, CGFloat(rows) * row) }
+        func total(_ k: Int) -> CGFloat { sides[k].reduce(-gap) { $0 + tall($1.rows.count) + gap } }
+        for h in said.sorted(by: { ($0.nodes.count, $1.name) > ($1.nodes.count, $0.name) }) { sides[!slim && total(0) <= total(1) ? 0 : 1].append((h.name, thread(h.nodes))) }
+        for k in 0...1 {
+            sides[k].sort { a, b in said.firstIndex { $0.name == a.name }! < said.firstIndex { $0.name == b.name }! }
+            // more than fits: the last and least used wait in the list
+            while total(k) > top - 24, let i = sides[k].indices.max(by: { sides[k][$0].rows.count < sides[k][$1].rows.count }), sides[k][i].rows.count > 2 {
+                let rows = sides[k][i].rows, last = rows.indices.filter { j in !rows.contains { $0.2 == rows[j].0.id } }.min { (rows[$0].0.used, -$0) < (rows[$1].0.used, -$1) }!
+                sides[k][i].rows.remove(at: last)
+            }
+            while total(k) > top, sides[k].count > 1 { sides[k].removeLast() }
+        }
+        var out: [String: Spot] = ["": Spot(p: CGPoint(x: cx, y: top / 2), r: slim ? 24 : tight ? 32 : 46)]
+        let far = slim ? 84 : min(180, tight ? max(72, s.width * 0.18 - 32) : s.width * 0.145), reach: CGFloat = slim ? 54 : tight ? 46 : 76, hubR: CGFloat = tight ? 20 : 26
+        func beads(_ hub: String, _ at: CGPoint, _ r: CGFloat, _ left: [Node]) {
+            guard !tight else { return }
+            for (i, n) in left.enumerated() {
+                let ring = r + 10 + CGFloat(i / 22) * 9, on = min(22, left.count - i / 22 * 22), a = -CGFloat.pi / 2 + CGFloat(i % 22) / CGFloat(max(on, 1)) * 2 * .pi
+                out[n.id] = Spot(p: CGPoint(x: at.x + cos(a) * ring, y: at.y + sin(a) * ring), r: 3, bead: true)
+            }
+        }
+        for k in 0...1 {
+            let way: CGFloat = k == 0 ? -1 : 1; var y = (top - total(k)) / 2
+            for h in sides[k] {
+                let t = tall(h.rows.count), at = CGPoint(x: cx + way * far, y: y + t / 2 - 6); y += t + gap
+                out["hub:" + h.name] = Spot(p: at, r: hubR)
+                let first = at.y + 6 - CGFloat(h.rows.count - 1) * row / 2
+                for (i, x) in h.rows.enumerated() {
+                    let (n, deep, from) = x, r = 7 + min(4, CGFloat(n.used).squareRoot() * 1.4), px = at.x + way * (reach + CGFloat(deep) * 26), room = (way < 0 ? px : s.width - px) - r - 10
+                    var spot = Spot(p: CGPoint(x: px, y: first + CGFloat(i) * row), r: r, side: way, from: from)
+                    let plain = n.say.replacingOccurrences(of: " (on|in|sa) \(NSRegularExpression.escapedPattern(for: h.name.lowercased()))s?$", with: "", options: .regularExpression)
+                    spot.title = Self.trim(plain, room, true)
+                    if n.kind == "page", !tight { spot.sub = Self.trim(n.means, room, false) }
+                    spot.wide = max(Self.wide(spot.title, true), Self.wide(spot.sub, false)) + 2
+                    out[n.id] = spot
+                }
+                beads(h.name, at, hubR, (hubs.first { $0.name == h.name }?.nodes ?? []).filter { out[$0.id] == nil })
+            }
+        }
+        let step = min(148, s.width / CGFloat(max(1, quiet.count)))
+        for (i, q) in quiet.enumerated() {
+            let at = CGPoint(x: cx + (CGFloat(i) - CGFloat(quiet.count - 1) / 2) * step, y: s.height - 72); out["hub:" + q] = Spot(p: at, r: 22)
+            beads(q, at, 22, hubs.first { $0.name == q }?.nodes ?? [])
+        }
+        return out
+    }
     static func cut(_ t: String, _ n: Int) -> String { t.count <= n ? t : t.prefix(n - 1).trimmingCharacters(in: .whitespaces) + "…" }
     // everything that belongs with this one
     func near(_ id: String) -> Set<String> {
@@ -9138,15 +9141,16 @@ struct BrainMap: View {
             let lay = side ? AnyLayout(HStackLayout(spacing: 16)) : AnyLayout(VStackLayout(spacing: 8))
             lay {
                 VStack(spacing: 8) {
-                    map.frame(maxWidth: .infinity, maxHeight: .infinity)
-                    legend(short: g.size.width < 560)
+                    map.padding(8).frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(RoundedRectangle(cornerRadius: 21, style: .continuous).fill(.black.opacity(0.42)))
+                    legend(short: g.size.width < (side ? 800 : 560))
                 }
-                .frame(height: side ? nil : g.size.height * 0.52)
+                .frame(height: side ? nil : g.size.height * 0.6)
                 VStack(alignment: .leading, spacing: 16) {
                     if let id = picked { about(id) }
                     list
                 }
-                .frame(width: side ? 288 : nil).frame(maxWidth: side ? nil : .infinity)
+                .frame(width: side ? (g.size.width < 960 ? 240 : 288) : nil).frame(maxWidth: side ? nil : .infinity)
             }
             .padding(.horizontal, 16).padding(.bottom, 16)
         }
@@ -9187,90 +9191,87 @@ struct BrainMap: View {
         var best: (String, CGFloat)?
         for (id, s) in brain.spots where !id.isEmpty {
             var d = hypot(at.x - s.p.x, at.y - s.p.y) - s.r
-            if s.label != .zero, CGRect(x: s.p.x - s.label.width / 2, y: s.p.y, width: s.label.width, height: s.r + s.label.height + 2).contains(at) { d = min(d, 0) }
-            if d < 8, d < best?.1 ?? 99 { best = (id, d) }
+            if s.words.insetBy(dx: -4, dy: -4).contains(at) { d = min(d, 0) }
+            if d < (s.bead ? 5 : 8), d < best?.1 ?? 99 { best = (id, d) }
         }
         return best?.0
     }
-    private func draw(_ c: GraphicsContext) {
+    static let symbols = ["Mac": "macbook", "Web": "globe", "Watch": "applewatch", "iPhone": "iphone", "Calendar": "calendar", "Your projects": "hammer.fill", "How you like it": "heart.fill", "Shopee": "bag.fill", "YouTube": "play.rectangle.fill", "Messenger": "message.fill", "Netflix": "tv.fill"]
+    private func draw(_ whole: GraphicsContext) {
         let spots = brain.spots, focus = picked ?? over, lit = focus.map(brain.near)
-        func on(_ id: String) -> Double { lit.map { $0.contains(id) ? 1 : 0.28 } ?? 1 }
-        func line(_ a: Brain.Spot, _ b: Brain.Spot, _ o: Double, _ w: CGFloat) { var p = Path(); p.move(to: a.p); p.addLine(to: b.p); c.stroke(p, with: .color(.white.opacity(o)), lineWidth: w) }
+        func on(_ id: String) -> Double { lit.map { $0.contains(id) ? 1 : 0.3 } ?? 1 }
         guard let me = spots[""] else { return }
-        for h in brain.hubs { if let s = spots["hub:" + h.name] { line(me, s, 0.22 * on("hub:" + h.name), 1.5) } }
-        for n in brain.nodes { if let h = spots["hub:" + n.on], let s = spots[n.id] { line(h, s, (n.kind == "note" ? 0.12 : 0.2) * (lit == nil ? 1 : min(on(n.id), on("hub:" + n.on)) * 1.6), 1) } }
-        // what he says next: an arrow from one to the other. At rest only the ones that mean something; the rest when he points at one.
-        func shown(_ l: Brain.Link) -> Bool {
-            if let focus { return l.a == focus || l.b == focus || focus.hasPrefix("hub:") && lit?.contains(l.a) == true && lit?.contains(l.b) == true }
-            guard let a = brain.nodes.first(where: { $0.id == l.a }), let b = brain.nodes.first(where: { $0.id == l.b }), a.on == b.on || l.n >= 3 && me.r > 35 else { return false }
-            guard let back = brain.links.first(where: { $0.a == l.b && $0.b == l.a }) else { return true }
-            return back.n < l.n || back.n == l.n && b.kind == "page"
-        }
-        for l in brain.links where shown(l) {
-            guard let a = spots[l.a], let b = spots[l.b] else { continue }
-            let dx = b.p.x - a.p.x, dy = b.p.y - a.p.y, d = max(1, hypot(dx, dy)), nx = -dy / d, ny = dx / d
-            // bend away from the place they belong to, so it never runs behind the big bubble
-            let hub = brain.nodes.first { $0.id == l.a }.flatMap { spots["hub:" + $0.on] } ?? me, mx = (a.p.x + b.p.x) / 2, my = (a.p.y + b.p.y) / 2
-            let way: CGFloat = (mx - hub.p.x) * nx + (my - hub.p.y) * ny < 0 ? -1 : 1, off = hypot(mx - hub.p.x, my - hub.p.y), bend = max(d * 0.18, (hub.r + 24 - off) * 1.5) * way
-            let mid = CGPoint(x: mx + nx * bend, y: my + ny * bend)
-            // from the edge of one, name included, to the edge of the other
-            func edge(_ s: Brain.Spot, _ to: CGPoint, _ gap: CGFloat) -> CGPoint {
-                let ex = to.x - s.p.x, ey = to.y - s.p.y, e = max(1, hypot(ex, ey)), ux = ex / e, uy = ey / e; var t = s.r + gap
-                if s.label != .zero { let q = CGRect(x: s.p.x - s.label.width / 2 - 4, y: s.p.y + s.r, width: s.label.width + 8, height: s.label.height + 4); while t < e, q.insetBy(dx: -gap, dy: -gap).contains(CGPoint(x: s.p.x + ux * t, y: s.p.y + uy * t)) { t += 2 } }
-                return CGPoint(x: s.p.x + ux * t, y: s.p.y + uy * t)
-            }
-            let from = edge(a, mid, 4), to = edge(b, mid, 8)
-            var p = Path(); p.move(to: from); p.addQuadCurve(to: to, control: mid)
-            let col = GraphicsContext.Shading.color(Self.tint("page").opacity(0.9)), w = min(3.5, 1.5 + CGFloat(l.n) * 0.25)
-            c.stroke(p, with: col, style: StrokeStyle(lineWidth: w, lineCap: .round))
-            let e = atan2(to.y - mid.y, to.x - mid.x); var tip = Path()
-            tip.move(to: CGPoint(x: to.x + cos(e) * 4, y: to.y + sin(e) * 4)); for k in [2.55, -2.55] { tip.addLine(to: CGPoint(x: to.x + cos(e + k) * 9, y: to.y + sin(e + k) * 9)) }
-            tip.closeSubpath(); c.fill(tip, with: col)
-        }
-        func ball(_ s: Brain.Spot, _ col: Color, _ o: Double, ring: Bool, hub: Bool = false) {
-            let q = CGRect(x: s.p.x - s.r, y: s.p.y - s.r, width: s.r * 2, height: s.r * 2)
-            let path = Path(ellipseIn: q)
-            // black frosted liquid glass core + soft colored light glow + specular rim
-            c.fill(path, with: .color(.black.opacity(hub ? 0.62 : 0.72)))
-            c.fill(path, with: .radialGradient(Gradient(stops: [
-                .init(color: col.opacity(o * (hub ? 0.34 : 0.78)), location: 0),
-                .init(color: col.opacity(o * (hub ? 0.14 : 0.38)), location: 0.6),
-                .init(color: col.opacity(o * 0.08), location: 1)
-            ]), center: CGPoint(x: s.p.x - s.r * 0.32, y: s.p.y - s.r * 0.42), startRadius: 0, endRadius: s.r * 1.65))
-            // subtle top-left glass specular highlight
-            c.stroke(path, with: .linearGradient(Gradient(stops: [
-                .init(color: .white.opacity(hub ? 0.32 : 0.36 * o), location: 0),
-                .init(color: col.opacity(hub ? 0.18 : 0.28 * o), location: 0.5),
-                .init(color: .white.opacity(0.06), location: 1)
-            ]), startPoint: CGPoint(x: q.minX, y: q.minY), endPoint: CGPoint(x: q.maxX, y: q.maxY)), lineWidth: 1.1)
-            if ring { c.stroke(Path(ellipseIn: q.insetBy(dx: -4, dy: -4)), with: .color(.white.opacity(0.9)), lineWidth: 2) }
-        }
-        for n in brain.nodes { if let s = spots[n.id] { ball(s, Self.tint(n.kind), Self.alpha(n) * on(n.id), ring: n.id == picked) } }
+        // lines stop short of every name, so nothing ever runs through the words
+        func label(_ h: (name: String, nodes: [Brain.Node]), _ s: Brain.Spot) -> CGPoint { CGPoint(x: s.p.x, y: s.p.y + s.r + (h.nodes.contains { spots[$0.id]?.bead == true } ? 25 : 12)) }
+        var c = whole, names = Path()
+        for h in brain.hubs { if let s = spots["hub:" + h.name] { let at = label(h, s), w = Brain.wide(h.name, true) + 10; names.addRoundedRect(in: CGRect(x: at.x - w / 2, y: at.y - 9, width: w, height: 18), cornerSize: CGSize(width: 8, height: 8)) } }
+        for s in spots.values where !s.title.isEmpty { names.addRect(s.words.insetBy(dx: -3, dy: 0)) }
+        c.clip(to: names, options: .inverse)
+        // branches: soft curves that leave one side and arrive at the other
         for h in brain.hubs {
             guard let s = spots["hub:" + h.name] else { continue }
-            let id = "hub:" + h.name; ball(s, .white, (id == over ? 0.45 : 0.28) * (on(id) < 1 ? 0.6 : 1), ring: id == picked, hub: true)
-            let ls = Brain.lines(h.name)
-            for (k, l) in ls.enumerated() { c.draw(Text(l).font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(on(id) < 1 ? 0.5 : 1)), at: CGPoint(x: s.p.x, y: s.p.y + (CGFloat(k) - CGFloat(ls.count - 1) / 2) * 15)) }
+            var p = Path(); p.move(to: me.p); let o = on("hub:" + h.name) * (lit == nil ? 1 : 1.3)
+            if h.nodes.contains(where: { spots[$0.id]?.title.isEmpty == false }) { let mx = (me.p.x + s.p.x) / 2; p.addCurve(to: s.p, control1: CGPoint(x: mx, y: me.p.y), control2: CGPoint(x: mx, y: s.p.y)); c.stroke(p, with: .color(.white.opacity(0.3 * o)), lineWidth: 2) }
+            else { let my = s.p.y - 64; p.addCurve(to: s.p, control1: CGPoint(x: me.p.x, y: my), control2: CGPoint(x: s.p.x, y: my - 12)); c.stroke(p, with: .color(.white.opacity(0.14 * o)), lineWidth: 1.5) }
         }
-        for n in brain.nodes { if let s = spots[n.id], !s.title.isEmpty, n.id != over || n.id == picked { name(c, s, s.title, s.sub, on(n.id)) } }
-        // the one under the pointer always says what it is, over everything else
-        if let id = over, id != picked || spots[id]?.title.isEmpty == true, let n = brain.nodes.first(where: { $0.id == id }), var s = spots[id] {
-            let t = Brain.cut(n.say, 46), w = Brain.wide(t, true) + 24, edge = (spots.values.map { $0.p.x }.max() ?? s.p.x) + 40
-            s.p.x = min(max(s.p.x, w / 2 + 4), max(edge - w / 2, w / 2 + 4))
-            let pillRect = CGRect(x: s.p.x - w / 2, y: s.p.y + s.r + 4, width: w, height: 24), pillPath = Path(roundedRect: pillRect, cornerRadius: 12)
-            c.fill(pillPath, with: .color(.black.opacity(0.76)))
-            c.stroke(pillPath, with: .linearGradient(Gradient(colors: [.white.opacity(0.28), .white.opacity(0.06)]), startPoint: CGPoint(x: pillRect.minX, y: pillRect.minY), endPoint: CGPoint(x: pillRect.maxX, y: pillRect.maxY)), lineWidth: 1)
-            c.draw(Text(t).font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(.white), at: CGPoint(x: s.p.x, y: s.p.y + s.r + 16))
+        for n in brain.nodes {
+            guard let s = spots[n.id], !s.title.isEmpty, let h = spots["hub:" + n.on] else { continue }
+            if let f = s.from, let a = spots[f] {
+                // said next: down from the one before it, then across, with an arrow
+                let end = CGPoint(x: s.p.x - s.side * (s.r + 7), y: s.p.y), start = CGPoint(x: a.p.x, y: a.p.y + a.r + 4); var p = Path(); p.move(to: start)
+                let bend = min(12, abs(end.x - a.p.x)); p.addLine(to: CGPoint(x: a.p.x, y: end.y - bend)); p.addQuadCurve(to: CGPoint(x: a.p.x + s.side * bend, y: end.y), control: CGPoint(x: a.p.x, y: end.y)); p.addLine(to: end)
+                let col = GraphicsContext.Shading.color(Self.tint("page").opacity(min(on(n.id), on(f))))
+                c.stroke(p, with: col, style: StrokeStyle(lineWidth: 2, lineCap: .round)); c.fill(Self.tip(end, s.side < 0 ? .pi : 0), with: col)
+            } else {
+                var p = Path(); let mx = (h.p.x + s.p.x) / 2; p.move(to: h.p); p.addCurve(to: s.p, control1: CGPoint(x: mx, y: h.p.y), control2: CGPoint(x: mx, y: s.p.y))
+                c.stroke(p, with: .color(.white.opacity(0.3 * min(on(n.id), on("hub:" + n.on)))), lineWidth: 1.5)
+            }
+        }
+        // from one place to another: only when he points at one of them
+        if let focus {
+            for l in brain.links where (l.a == focus || l.b == focus) && spots[l.b]?.from != l.a {
+                guard let a = spots[l.a], let b = spots[l.b], !a.bead, !b.bead else { continue }
+                let same = a.side == b.side, mid = CGPoint(x: same ? (a.p.x + b.p.x) / 2 - a.side * min(120, 40 + abs(a.p.y - b.p.y) * 0.3) : me.p.x, y: same ? (a.p.y + b.p.y) / 2 : min(a.p.y, b.p.y) - 40)
+                func edge(_ s: Brain.Spot, _ gap: CGFloat) -> CGPoint { let d = max(1, hypot(mid.x - s.p.x, mid.y - s.p.y)); return CGPoint(x: s.p.x + (mid.x - s.p.x) / d * (s.r + gap), y: s.p.y + (mid.y - s.p.y) / d * (s.r + gap)) }
+                let from = edge(a, 4), to = edge(b, 8); var p = Path(); p.move(to: from); p.addQuadCurve(to: to, control: mid)
+                let col = GraphicsContext.Shading.color(Self.tint("page"))
+                c.stroke(p, with: col, style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [2, 6])); c.fill(Self.tip(to, atan2(to.y - mid.y, to.x - mid.x)), with: col)
+            }
+        }
+        c = whole
+        // places: a dark glass coin with the real icon, its notes as beads around it
+        for h in brain.hubs {
+            let id = "hub:" + h.name; guard let s = spots[id] else { continue }
+            let o = on(id) < 1 ? 0.4 : 1.0, q = CGRect(x: s.p.x - s.r, y: s.p.y - s.r, width: s.r * 2, height: s.r * 2), coin = Path(ellipseIn: q)
+            c.fill(coin, with: .color(Color(white: 0.09)))
+            c.fill(coin, with: .linearGradient(Gradient(colors: [.white.opacity((id == over ? 0.34 : 0.24) * o), .white.opacity(0.08 * o)]), startPoint: CGPoint(x: q.midX, y: q.minY), endPoint: CGPoint(x: q.midX, y: q.maxY)))
+            if id == picked { c.stroke(Path(ellipseIn: q.insetBy(dx: -4, dy: -4)), with: .color(.white), lineWidth: 2) }
+            var k = c; k.opacity = o; let z = s.r * 1.08
+            if let i = brain.icons[h.name] { var kk = k; let box = CGRect(x: s.p.x - z / 2, y: s.p.y - z / 2, width: z, height: z); kk.clip(to: Path(roundedRect: box, cornerRadius: z * 0.22)); kk.draw(Image(nsImage: i).interpolation(.high), in: box) }
+            else { k.draw(Text(Image(systemName: Self.symbols[h.name] ?? "circle.grid.2x2.fill")).font(.system(size: s.r * 0.8, weight: .semibold)).foregroundStyle(.white), at: s.p) }
+            k.draw(Text(h.name).font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(.white), at: label(h, s))
+        }
+        for n in brain.nodes {
+            guard let s = spots[n.id] else { continue }
+            let col = Self.tint(n.kind), o = on(n.id), q = CGRect(x: s.p.x - s.r, y: s.p.y - s.r, width: s.r * 2, height: s.r * 2)
+            if s.bead { c.fill(Path(ellipseIn: n.id == picked || n.id == over ? q.insetBy(dx: -2, dy: -2) : q), with: .color(.white.opacity(n.id == picked || n.id == over ? 1 : 0.5 * o))); continue }
+            c.fill(Path(ellipseIn: q), with: .color(Color(white: 0.09)))
+            c.fill(Path(ellipseIn: q), with: .radialGradient(Gradient(colors: [col.opacity(o), col.opacity(0.72 * o)]), center: CGPoint(x: s.p.x - s.r * 0.3, y: s.p.y - s.r * 0.4), startRadius: 0, endRadius: s.r * 1.6))
+            c.fill(Path(ellipseIn: CGRect(x: s.p.x - s.r * 0.55, y: s.p.y - s.r * 0.68, width: s.r * 0.7, height: s.r * 0.42)), with: .color(.white.opacity((n.kind == "own" ? 0.7 : 0.45) * o)))
+            if n.id == picked { c.stroke(Path(ellipseIn: q.insetBy(dx: -4, dy: -4)), with: .color(.white), lineWidth: 2) }
+            let w = s.words, x = s.side < 0 ? w.maxX : w.minX, at = UnitPoint(x: s.side < 0 ? 1 : 0, y: 0.5), dy: CGFloat = s.sub.isEmpty ? 0 : -8
+            c.draw(Text(s.title).font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(o < 1 ? 0.45 : 1)), at: CGPoint(x: x, y: s.p.y + dy), anchor: at)
+            if !s.sub.isEmpty { c.draw(Text(s.sub).font(.system(size: 12, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(o < 1 ? 0.35 : 0.7)), at: CGPoint(x: x, y: s.p.y + 8), anchor: at) }
+        }
+        // a bead says what it is under the pointer
+        if let id = over, let s = spots[id], s.bead, let n = brain.nodes.first(where: { $0.id == id }) {
+            let t = Brain.trim(n.say, min(320, brain.size.width - 48), true), w = Brain.wide(t, true) + 24, x = min(max(s.p.x, w / 2 + 8), brain.size.width - w / 2 - 8), y = s.p.y - 24
+            c.fill(Path(roundedRect: CGRect(x: x - w / 2, y: y - 13, width: w, height: 26), cornerRadius: 13), with: .color(Color(white: 0.2)))
+            c.draw(Text(t).font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(.white), at: CGPoint(x: x, y: y))
         }
     }
-    private func name(_ c: GraphicsContext, _ s: Brain.Spot, _ t: String, _ sub: String, _ o: Double) {
-        let y = s.p.y + s.r + 10
-        // a line never runs through a name: frosted black glass pill
-        let r = CGRect(x: s.p.x - s.label.width / 2 - 6, y: y - 9, width: s.label.width + 12, height: s.label.height + 2), p = Path(roundedRect: r, cornerRadius: 9)
-        c.fill(p, with: .color(.black.opacity(0.68 * (o < 1 ? 0.65 : 1))))
-        c.stroke(p, with: .linearGradient(Gradient(colors: [.white.opacity(0.18 * o), .white.opacity(0.04 * o)]), startPoint: CGPoint(x: r.minX, y: r.minY), endPoint: CGPoint(x: r.maxX, y: r.maxY)), lineWidth: 0.8)
-        c.draw(Text(t).font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(o < 1 ? 0.45 : 1)), at: CGPoint(x: s.p.x, y: y))
-        if !sub.isEmpty { c.draw(Text(sub).font(.system(size: 12, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(o < 1 ? 0.35 : 0.72)), at: CGPoint(x: s.p.x, y: y + 16)) }
+    private static func tip(_ to: CGPoint, _ e: Double) -> Path {
+        var p = Path(); p.move(to: CGPoint(x: to.x + cos(e) * 4, y: to.y + sin(e) * 4)); for k in [2.5, -2.5] { p.addLine(to: CGPoint(x: to.x + cos(e + k) * 8, y: to.y + sin(e + k) * 8)) }; p.closeSubpath(); return p
     }
     func legend(short: Bool) -> some View {
         HStack(spacing: 16) {
@@ -9285,7 +9286,6 @@ struct BrainMap: View {
             let pill = Capsule()
             Color.clear
                 .glassEffect(.regular.tint(.black.opacity(0.55)), in: pill)
-                .overlay { pill.stroke(LinearGradient(colors: [.white.opacity(0.22), .white.opacity(0.05)], startPoint: .top, endPoint: .bottom), lineWidth: 1) }
         }
     }
 
@@ -9328,9 +9328,6 @@ struct BrainMap: View {
                     EllipticalGradient(colors: [tintCol.opacity(0.22), .clear], center: .topLeading, startRadiusFraction: 0, endRadiusFraction: 0.9)
                         .clipShape(cardShape)
                         .allowsHitTesting(false)
-                }
-                .overlay {
-                    cardShape.stroke(LinearGradient(colors: [.white.opacity(0.26), .white.opacity(0.05)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
                 }
         }
     }

@@ -161,7 +161,11 @@ enum Here {
 enum Map {
     struct Node: Encodable { let id: String, on: String, say: String, says: [String], means: String, kind: String, used: Int }
     struct Link: Encodable { let a: String, b: String, n: Int }
-    private struct All: Encodable { let nodes: [Node], links: [Link] }
+    private struct All: Encodable { let nodes: [Node], links: [Link], icons: [String: String] }
+    // the real icon of each place, as Chrome and the Mac already have it
+    private static let faces: [String: Step] = ["YouTube": ["x": ["site": "youtube.com"]], "Messenger": ["x": ["site": "messenger.com"]], "Netflix": ["x": ["site": "netflix.com"]], "Calendar": ["x": ["app": "Calendar"]], "Shopee": ["x": ["site": "shopee.ph"]],
+                                               "Web": ["x": ["app": "Google Chrome"]], "Mac": ["x": ["app": "Finder"]], "iPhone": ["x": ["app": "iPhone Mirroring"]]]
+    private static let icons: [String: String] = faces.compactMapValues { Scene.icon($0)?["d"] }
     private static var last: (id: String, at: Date)?
     // One thing right after another, within three minutes: they belong together in his head.
     static func done(_ id: String) {
@@ -217,7 +221,7 @@ enum Map {
         let n = nodes(), ids = Set(n.map(\.id))
         let links = (Jobs.book.links ?? [:]).compactMap { k, v -> Link? in let p = k.components(separatedBy: ">"); return p.count == 2 && ids.contains(p[0]) && ids.contains(p[1]) ? Link(a: p[0], b: p[1], n: v) : nil }.sorted { ($0.a, $0.b) < ($1.a, $1.b) }
         let e = JSONEncoder(); e.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-        guard let d = try? e.encode(All(nodes: n, links: links)), d != was else { return }
+        guard let d = try? e.encode(All(nodes: n, links: links, icons: icons)), d != was else { return }
         was = d; let f = home + "/brain.json"
         try? d.write(to: URL(fileURLWithPath: f), options: .atomic); try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: f)
     }
