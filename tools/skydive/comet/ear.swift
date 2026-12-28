@@ -128,6 +128,7 @@ final class Ear {
     private var pre: [[Float]] = [], seg: [Float] = [], rest: [Float] = []
     private var inSeg = false, trimmed = false, loud = 0, quiet = 0, checked = 0, busy = false, id = 0
     private var command = false, called = false, noticed = false, allowStop = false, cutIn = false, deadline = 0, clock = 0, floor: Float = 0.004, deaf = false
+    private var namedTill = 0   // only his name so far: what he says next is the request
     private var words = 0, grewAt = 0, peak: Float = 0, gen = 0, said = ""   // said: the words so far, written down by the fast one
     private(set) var pending = 0   // pieces still being written down
     private let sec = 16000, step = 480
@@ -238,7 +239,7 @@ final class Ear {
                 self.onWake()
                 self.said = c == .bare ? "" : t
                 guard ended else { return }
-                if c == .bare { self.called = false; return }
+                if c == .bare { self.called = false; self.namedTill = self.clock + 10 * self.sec; return }
                 // the gap that ended this piece was only long enough to look for the name: take it up again, with what he said since
                 let since = self.inSeg && me != self.id
                 self.seg = snap + (since ? self.seg : []); self.id += 1; self.busy = false; self.checked = snap.count
@@ -269,7 +270,10 @@ final class Ear {
             }
             let t = t ?? ""
             // the small model heard the name but the big one wrote something else: let the agent judge it
-            if !t.isEmpty, c != .bare { return self.onFinal(c == .none && strip ? .mid(t) : c, t, rms, s) }
+            // "Comet." ... "Open YouTube.": the pause split them, so the second piece is still to him. Quiet talk (a video) is not.
+            let asked = c == .none && self.clock < self.namedTill && rms >= 0.012
+            if !t.isEmpty, c != .bare { if asked || c != .none { self.namedTill = 0 }; return self.onFinal(asked ? .direct(t) : c == .none && strip ? .mid(t) : c, t, rms, s) }
+            if c == .bare { self.namedTill = self.clock + 10 * self.sec }
             // only the name so far: wait for the rest
             if clicked { return self.onNothing() }
             guard strip || c == .bare else { if self.inSeg, self.command { return }; self.command = false; return self.onNothing() }
