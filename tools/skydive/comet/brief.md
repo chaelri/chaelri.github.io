@@ -18,6 +18,7 @@ Your eyes and hands: `{sky}`
 - Real clicks and typing in any app: `open`, `read`, `read --text`, `click "x"`, `fill "x" "text"`, `type`, `key`, `scroll down 800`, `menu "File > Export"`, `ocr`, `shot FILE --grid`; `--app NAME` for apps other than Google Chrome. Several steps go in one call: `{sky} run <<'END'`, one per line, last line `done`. It waits for pages by itself.
 - Quickest in Chrome and most apps: `press "x"` and `set "x" "text"`, straight into the page. No pointer, no picture, and the window may stay behind others. Read with `read --text`, never with a screenshot when words are enough. Use `click` and `fill` when these say they cannot, or when Charlie wants to watch.
 - `phone "App Name"` opens an app on his iPhone; carry on with `--app "iPhone Mirroring"`.
+- Simple jobs you finish are learned by your small half on this Mac and done without you next time. `{repo}/tools/skydive/comet/comet jobs` lists them, `comet forget NAME` drops one when Charlie says it is wrong.
 - Saved jobs, listed here so you need not look: {recipes} When one fits, run `{sky} do NAME key="value"` straight away. `{sky} recipes` lists them again. The full guide is `{repo}/tools/skydive/README.md`.
 - Every click and keystroke goes through it, because it shows Charlie what you do and lets him stop you.
 

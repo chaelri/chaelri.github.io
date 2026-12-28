@@ -110,24 +110,14 @@ enum Head {
     }
 }
 
-// MARK: done once, runs again by itself
+// MARK: which steps may run again by themselves (local.swift keeps and runs them)
 // Only plain moves on the Mac are kept: open, and clicks and typing by their labels. Never anything that was allowed to send,
 // nothing that reads or writes files, and nothing whose answer could be different the next time.
 enum Replay {
-    struct Job: Codable { var cmds: [String], made: Date, used: Int }
-    static let file = home + "/replays.json"
-    static var jobs: [String: Job] = (FileManager.default.contents(atPath: file)).flatMap { try? JSONDecoder().decode([String: Job].self, from: $0) } ?? [:] {
-        didSet { if let d = try? JSONEncoder().encode(jobs) { FileManager.default.createFile(atPath: file, contents: d, attributes: [.posixPermissions: 0o600]) } }
-    }
     static func key(_ q: String) -> String {
         var t = q.lowercased().replacingOccurrences(of: #"[^\p{L}\p{N} ]+"#, with: " ", options: .regularExpression)
         for _ in 0..<3 { t = t.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: #"^(please|paki|okay|ok|sige|hey|can you|could you|comet|the)\s+|\s+(please|po|nga|naman|for me|again|ulit|now|na)$"#, with: "", options: .regularExpression) }
         return t.split(separator: " ").joined(separator: " ")
-    }
-    static func fits(_ q: String) -> Bool {
-        let k = key(q), n = k.split(separator: " ").count
-        return n >= 2 && n <= 14 && has(k, #"^(open|play|show|go to|start|launch|close|switch|turn|put|buksan|i ?play|patugtog|pumunta|punta|i ?open)\b"#)
-            && !has(k, #"\b(latest|newest|new|today|tonight|unread|next|current|random|another|different|recent|last|this|that|it|here|ito|yan|yun|bago|iba|tell|summari[sz]e|and tell|send|post|delete|buy|pay)\b"#)
     }
     private static let moves: Set<String> = ["open", "do", "click", "clicktext", "dblclick", "press", "set", "fill", "type", "key", "menu", "tab", "front", "use", "wait", "waittext", "gone", "assert", "scroll", "phone", "windows", "done", "sleep", "url"]
     private static let looks: Set<String> = ["read", "shot", "ocr", "find", "tabs", "windows", "page", "tidy", "look", "folder"]
@@ -155,20 +145,6 @@ enum Replay {
             else if ["sleep", "true", "screencapture", "sips", "head", "tail", "echo"].contains(p) { continue } else { return nil }
         }
         return acts ? c : ""
-    }
-    static func learn(_ q: String, _ trail: [(name: String, cmd: String, failed: Bool)]) {
-        guard fits(q), !trail.isEmpty, trail.count <= 12 else { return }
-        var out: [String] = []
-        for t in trail {
-            if t.name == "read" { continue }
-            guard t.name == "bash", let c = keep(t.cmd) else { return }
-            if c.isEmpty { continue }
-            if t.failed { return }   // it found its way by trying: not clean enough to repeat
-            out.append(c)
-        }
-        guard !out.isEmpty else { return }
-        if jobs.count >= 200, let old = jobs.min(by: { $0.value.made < $1.value.made })?.key { jobs[old] = nil }
-        jobs[key(q)] = Job(cmds: out, made: Date(), used: 0); note("kept as a quick job (\(out.count) steps)")
     }
 }
 
