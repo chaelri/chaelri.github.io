@@ -112,18 +112,19 @@ func instant(_ raw: String) -> (() -> String)? {
     // the camera window
     if m("(open|show( me)?( on)?|turn on|buksan( mo)?( ang| yung)?|ipakita( mo)?( ang| yung)?) (the |my )?(mac )?(camera|cam|mirror)( window| screen)?") { return { Mirror.shared.open() } }
     if Mirror.shared.isOpen, m("(close|hide|turn off|stop|isara( mo)?( ang| yung)?|patayin( mo)?( ang| yung)?) (the |my )?(mac )?(camera|cam|mirror)( window| screen)?") { return { Mirror.shared.close() } }
+    if m("(go to |open |launch |buksan( mo)?( ang| yung)? )?(the |my )?messages") {
+        let u = osa("tell application \"Google Chrome\" to get URL of active tab of front window").lowercased()
+        if u.contains("tiktok.com") { return { _ = sh(sky, ["click", "Messages"]); return "TikTok **Messages** is open." } }
+        if u.contains("instagram.com") { return { _ = sh(sky, ["click", "Messages"]); return "Instagram **Messages** is open." } }
+        if u.contains("facebook.com") { return { go("https://www.messenger.com/"); return "**Messenger** is open." } }
+    }
+
     if let r = t.range(of: "^(open|launch|buksan( mo)?( ang| yung)?) (the |my )?", options: .regularExpression), let path = apps()[String(t[r.upperBound...]).replacingOccurrences(of: " app$", with: "", options: .regularExpression)] {
         let name = ((path as NSString).lastPathComponent as NSString).deletingPathExtension
         return { _ = sh("/usr/bin/open", [path]); return "Opened **\(name)**." }
     }
     if let r = rest("(quit|close|isara( mo)?( ang| yung)?) (the |my )?"), let a = NSWorkspace.shared.runningApplications.first(where: { $0.activationPolicy == .regular && [$0.localizedName?.lowercased(), $0.localizedName?.lowercased().replacingOccurrences(of: "google ", with: "")].contains(r.replacingOccurrences(of: " app$", with: "", options: .regularExpression)) }), a.localizedName != "Finder" {
         return { a.terminate(); return "Closing **\(a.localizedName ?? r)**. It asks first if something isn't saved." }
-    }
-
-    if m("(go to |open |buksan( mo)?( ang| yung)? )?(my )?messages") {
-        let u = osa("tell application \"Google Chrome\" to get URL of active tab of front window").lowercased()
-        if u.contains("tiktok.com") { return { go("https://www.tiktok.com/messages"); return "TikTok **Messages** is open." } }
-        if u.contains("instagram.com") { return { go("https://www.instagram.com/direct/inbox/"); return "Instagram **Messages** is open." } }
     }
 
     let devo = "https://chaelri.github.io/devo/"
