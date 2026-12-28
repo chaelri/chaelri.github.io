@@ -138,6 +138,7 @@ final class Ear {
     private var command = false, called = false, noticed = false, allowStop = false, cutIn = false, deadline = 0, clock = 0, floor: Float = 0.004, deaf = false
     private var namedTill = 0   // only his name so far: what he says next is the request
     private var words = 0, grewAt = 0, peak: Float = 0, gen = 0, said = ""   // said: the words so far, written down by the fast one
+    private var sure: (t: String, at: Int)?   // a short exact order the fast one wrote, and how far into the sound it had heard
     private(set) var pending = 0   // pieces still being written down
     private let sec = 16000, step = 480
 
@@ -153,7 +154,15 @@ final class Ear {
     } }
     func cancel() { q.async { self.gen += 1; self.command = false; self.called = false; self.reset() } }
     func setDeaf(_ d: Bool) { q.async { self.deaf = d; self.reset() } }
-    private func reset() { hushed(); inSeg = false; seg = []; pre = []; loud = 0; quiet = 0; checked = 0; trimmed = false; id += 1; busy = false; words = 0; grewAt = 0; peak = 0; said = ""; noticed = false }
+    private func reset() { hushed(); inSeg = false; seg = []; pre = []; loud = 0; quiet = 0; checked = 0; trimmed = false; id += 1; busy = false; words = 0; grewAt = 0; peak = 0; said = ""; noticed = false; sure = nil }
+
+    // A short order that says all there is to say ("open YouTube") is not waited on or written down a second time.
+    // Only whole, exact ones: with anything more after it, the usual wait and the big model decide.
+    static func quick(_ t: String) -> Bool {
+        let q: String
+        switch Name.call(t) { case .direct(let x): q = x; case .none: q = t; default: return false }
+        return q.trimmingCharacters(in: CharacterSet(charactersIn: " ,.!")).range(of: #"^(please |paki )?((open|go to|launch|buksan( mo)?( ang| yung)?)( the| my)? (youtube|messenger|facebook|instagram|gmail|google|netflix|github|finder|camera)|(volume (up|down))|louder|quieter|mute|unmute|pause|next song|(set )?(the )?volume( to| at)? [0-9]{1,3}( ?%| percent)?)( please| po| nga)?$"#, options: [.regularExpression, .caseInsensitive]) != nil
+    }
 
     func feed(_ s: [Float]) {
         q.async {
@@ -176,7 +185,7 @@ final class Ear {
         guard inSeg else {
             pre.append(f); if pre.count > 12 { pre.removeFirst() }
             loud = on ? loud + 1 : 0
-            if loud >= 3 { inSeg = true; seg = pre.flatMap { $0 }; quiet = 0; checked = 0; trimmed = false; id += 1; busy = false; words = 0; grewAt = 0; peak = 0; said = "" }
+            if loud >= 3 { inSeg = true; seg = pre.flatMap { $0 }; quiet = 0; checked = 0; trimmed = false; id += 1; busy = false; words = 0; grewAt = 0; peak = 0; said = ""; sure = nil }
             else if command, clock > deadline { command = false; onNothing() }
             return
         }
@@ -185,7 +194,8 @@ final class Ear {
         if command {
             let wait = Int(Talk.pause(said) * 16000)
             // his last words are still being written down: they may say he is not done
-            if quiet > wait && (!busy || quiet > wait + sec) || seg.count > 75 * sec { finish(seg) }
+            if let k = sure, quiet > sec * 11 / 20, k.at >= seg.count - quiet { finish(seg, known: k.t) }   // half a second is enough for these
+            else if quiet > wait && (!busy || quiet > wait + sec) || seg.count > 75 * sec { finish(seg) }
             // called, but no request came, only noise
             else if words == 0, seg.count > 8 * sec { reset() }   // long sound without words: start clean
             else if words == 0, clock > deadline { command = false; reset(); onNothing() }
@@ -198,6 +208,7 @@ final class Ear {
                     self.busy = false
                     guard let t, !t.isEmpty, self.command else { return }
                     self.said = t
+                    self.sure = Ear.quick(t) ? (t, at) : nil
                     // his name, in the middle of whatever is being said: Comet looks up right away, long before the sentence is over
                     if !self.called, self.peak >= 0.01 {
                         let sure = Name.call(t, more: true) != .none
@@ -260,14 +271,15 @@ final class Ear {
         }
         if ended { hushed(); inSeg = false; seg = []; pre = []; loud = 0 }
     }
-    private func finish(_ s: [Float], clicked: Bool = false) {
+    private func finish(_ s: [Float], clicked: Bool = false, known: String? = nil) {
         let strip = called, only = said.isEmpty || Name.call(said) == .bare   // just the name: the request is still coming
         // a pause only ends a piece: keep listening while it is written down, so nothing he says meanwhile is lost
         reset(); command = !clicked; called = false; deadline = clock + 7 * sec
         pending += 1; let g = gen
         onSent(strip && !only || clicked)
         let rms = (s.reduce(0) { $0 + $1 * $1 } / Float(max(1, s.count))).squareRoot()
-        Whisper.text(s, port: Whisper.best) { t in self.q.async {
+        let write: (@escaping (String?) -> Void) -> Void = { done in if let known { done(known) } else { Whisper.text(s, port: Whisper.best, done: done) } }
+        write { t in self.q.async {
             self.pending -= 1
             guard g == self.gen else { return }
             let c = Name.call(t ?? ""), kind = "\(c)".prefix { $0 != "(" }
