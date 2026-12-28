@@ -15,6 +15,7 @@ enum Scene {
 
     // What he calls a site, never its address.
     static func name(_ u: String) -> String {
+        if u.contains("chaelri.github.io/devo") { return "Devotion" }
         let h = host(u), known = ["youtube.com": "YouTube", "mail.google.com": "Gmail", "google.com": "Google", "github.com": "GitHub", "facebook.com": "Facebook", "messenger.com": "Messenger", "instagram.com": "Instagram", "netflix.com": "Netflix", "drive.google.com": "Google Drive", "chatgpt.com": "ChatGPT", "claude.ai": "Claude", "calendar.google.com": "Google Calendar"]
         if let n = known[h] { return n }
         let part = h.split(separator: ".")

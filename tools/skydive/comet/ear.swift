@@ -22,7 +22,7 @@ enum Whisper {
     static let fast = 8179, best = 8178
     static let dir = NSHomeDirectory() + "/whisper-models/"
     // Leading with commands ("Comet, use Claude now") makes Whisper invent them out of plain noise, so this only teaches spelling.
-    static let names = "Hey Comet. Claude, Gemini, YouTube, Multo, Cup of Joe, SB19, BINI, Ben&Ben, Earl Agustin, Arthur Nery, Zack Tabudlo, Dionela, Messenger, Finder."   // names only: any sentence here comes back as words he never said
+    static let names = "Hey Comet. Claude, Gemini, YouTube, Devo, Multo, Cup of Joe, SB19, BINI, Ben&Ben, Earl Agustin, Arthur Nery, Zack Tabudlo, Dionela, Messenger, Finder."   // names only: any sentence here comes back as words he never said
     static func start() {
         for (port, model) in [(fast, "ggml-small-q5_1.bin"), (best, "ggml-large-v3-turbo-q5_0.bin")] {
             var r = URLRequest(url: URL(string: "http://127.0.0.1:\(port)/")!); r.timeoutInterval = 1
