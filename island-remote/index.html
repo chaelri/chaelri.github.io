@@ -521,6 +521,17 @@ html.portRot .peekFull .peekPane{position:absolute;left:50%;top:50%;width:100cqh
 .cmAsk button{width:44px;height:44px;border-radius:50%;background:#fff;color:#111;display:grid;place-items:center;flex:none;transition:opacity .15s}
 .cmAsk button:disabled{opacity:.3}
 .cmAsk svg{width:20px;height:20px}
+/* while typing: the things he already knows, one tap away */
+.cmTips{display:flex;gap:8px;overflow-x:auto;margin:0 -16px 16px;padding:0 16px;scrollbar-width:none;overscroll-behavior-x:contain}.cmTips::-webkit-scrollbar{display:none}
+.cmTips button{flex:none;height:44px;padding:0 16px;border-radius:999px;background:#1f2026;font-size:15px;font-weight:600;white-space:nowrap}
+.cmTips button.all{background:none;padding:0 8px;color:var(--t2)}
+.cmNot{display:block;min-height:44px;margin:4px 0 -16px;padding:0;font-size:13px;font-weight:700;color:var(--t2)}
+/* everything he learned, by place */
+.cmMind .blBody{gap:8px}.cmMind h3{text-transform:none;letter-spacing:0;font-size:15px;margin-top:16px}.cmMind h3:first-child{margin-top:0}
+.cmKnow{display:flex;align-items:center;border-radius:13px;background:rgba(255,255,255,.07);flex:none}
+.cmKnow .go{flex:1;min-width:0;min-height:60px;padding:8px 16px;text-align:left}.cmKnow b,.cmKnow i{display:block;overflow-wrap:anywhere}
+.cmKnow b{font-size:15px;line-height:1.3}.cmKnow b::first-letter{text-transform:uppercase}.cmKnow i{font-style:normal;font-size:12px;line-height:1.35;color:var(--t2);margin-top:2px}
+.cmKnow .no{flex:none;min-width:44px;height:60px;padding:0 16px;display:grid;place-items:center;font-size:13px;font-weight:700;color:var(--t2)}.cmKnow .no svg{width:16px;height:16px}.cmKnow .no.sure{color:#FFA8A1}
 .cmPeek{margin-bottom:24px;display:flex;flex-direction:column;gap:12px;width:100%;text-align:left}
 .cmPeek::before,.cmPeek::after{content:"";position:absolute;left:50%;border-radius:50%;background:#1f2026}
 .cmPeek::before{width:16px;height:16px;bottom:-12px;margin-left:16px}.cmPeek::after{width:8px;height:8px;bottom:-24px;margin-left:12px}
@@ -586,7 +597,7 @@ html.portRotL{--st:env(safe-area-inset-left);--sb:env(safe-area-inset-right);--s
 html.portRotR{--st:env(safe-area-inset-right);--sb:env(safe-area-inset-left);--sl:env(safe-area-inset-top);--sr:env(safe-area-inset-bottom)}
 </style>
 <script src="stage.js?v=1"></script>
-<script src="../tools/skydive/comet/face.js?v=1"></script>
+<script src="../tools/skydive/comet/face.js?v=2"></script>
 <script>
 (function(){
   var H=document.documentElement,coarse=matchMedia("(pointer:coarse)"),last="";
@@ -663,6 +674,7 @@ html.portRotR{--st:env(safe-area-inset-right);--sb:env(safe-area-inset-left);--s
       <div class="cmBlob cmCam hide" id="cmCam"><video id="cmVid" autoplay playsinline muted></video><button id="cmFlip" aria-label="Switch camera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 9M20 4v5h-5M20 12a8 8 0 0 1-13.7 5.6L4 15M4 20v-5h5"/></svg></button></div>
       <div class="cmSeat"><canvas id="cmC" aria-hidden="true"></canvas><button id="cmEyeCam" class="hide" aria-label="Let Comet see through the camera" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg></button><button id="cmHill" aria-label="Talk to Comet. Hold to type."></button><button id="cmX" class="hide" aria-label="Cancel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
       <form class="cmBlob cmAsk hide" id="cmAsk"><textarea id="cmT" rows="1" placeholder="Ask Comet" aria-label="Ask Comet" enterkeyhint="send"></textarea><button id="cmGo" aria-label="Send" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></form>
+      <div class="cmTips hide" id="cmTips" role="group" aria-label="Quick requests"></div>
       <div id="cmBottom" aria-live="polite"></div>
     </section>
     <div class="stats" id="stats"></div>
@@ -699,6 +711,10 @@ html.portRotR{--st:env(safe-area-inset-right);--sb:env(safe-area-inset-left);--s
   <div class="btop"><span class="sp"></span><h1 id="batLogTitle">Battery log</h1><span class="sp"></span><button class="backLink" id="batLogClose">Close</button></div>
   <div class="blBody" id="batLogBody"></div>
 </div>
+<div class="batLog cmMind hide" id="cmMind" role="dialog" aria-modal="true" aria-labelledby="cmMindT">
+  <div class="btop"><span class="sp"></span><h1 id="cmMindT">Learned</h1><span class="sp"></span><button class="backLink" id="cmMindClose">Close</button></div>
+  <div class="blBody" id="cmMindBody"></div>
+</div>
 <div class="lidChoice hide" id="lidChoice" role="dialog" aria-modal="true" aria-labelledby="lidChoiceTitle">
   <div class="lidSheet">
     <div class="lidTop">
@@ -720,6 +736,9 @@ html.portRotR{--st:env(safe-area-inset-right);--sb:env(safe-area-inset-left);--s
 <div class="veil hide" id="sheet"><div class="sheet">
   <h2>MacBook Pro</h2>
   <div class="sw"><span class="t"><b>Comet brain</b><i>Default model when you talk or type</i></span><div class="cmBrain" role="group" aria-label="Comet brain"><button type="button" id="cmBrainGem" data-brain="gemini">Gemini</button><button type="button" id="cmBrainCla" data-brain="claude">Claude</button></div></div>
+  <button class="sw" id="cmActive" role="switch"><span class="t">Active mode<i>On the Mac, Comet answers without hearing his name</i></span><span class="tg"></span></button>
+  <button class="sw" id="cmEar" role="switch"><span class="t">Mac listening<i>Turn off to close Comet's mic on the Mac</i></span><span class="tg"></span></button>
+  <button class="sw" id="cmMindOpen"><span class="t">Learned<i>What Comet can do right away</i></span><span class="ch">›</span></button>
   <button class="sw" id="peekOpen"><span class="t">Screen Peek<i>See your Mac screen while this view is open</i></span><span class="ch">›</span></button>
   <button class="sw" id="awake"><span class="t">Always On<i>Keeps the Mac on, even with the lid closed</i></span><span class="tg" id="awakeTg"></span></button>
   <button class="sw" id="saver"><span class="t">Lid saver<i>Lid closed on battery: Low Power Mode, stays reachable</i></span><span class="tg" id="saverTg"></span></button>
@@ -2047,7 +2066,7 @@ const comet = (() => {
   function free() { stream?.getTracks().forEach(t => t.stop()); audio?.close().catch(() => {}); stream = audio = an = null; }
   async function listen() {
     cid = Math.random().toString(36).slice(2); const me = cid; phase = "starting"; note = ""; chunks = []; draw();
-    tell("listen");
+    tell("listen"); Face.notice();
     let got;
     try { got = await navigator.mediaDevices.getUserMedia({audio: true}); }
     catch { if (cid === me) { phase = "idle"; note = "Allow the microphone for Island in your iPhone Settings, then tap me again."; tell("cancel"); draw(); } return; }
@@ -2087,7 +2106,7 @@ const comet = (() => {
   /* Typing: hold. iPhone opens the keyboard only from the finger leaving the screen, so the focus waits for that. */
   function type(on) {
     if (typing === on) return; typing = on;
-    form.classList.toggle("hide", !on);
+    form.classList.toggle("hide", !on); tips();
     if (on) { Face.kick(150, 1); form.animate([{transform: "translateY(-32px) scale(.3,.6)", opacity: 0, borderRadius: "60px"}, {transform: "none", opacity: 1, borderRadius: "26px"}], {duration: 460, easing: "cubic-bezier(.2,1.25,.4,1)"}); }
     else { T.value = ""; grow(); T.blur(); }
     draw();
@@ -2100,6 +2119,38 @@ const comet = (() => {
   const go = () => { const v = T.value.trim(); if (v) { type(false); unlock(); ask(v); } };
   form.onsubmit = e => { e.preventDefault(); go(); };
   $("cmGo").onpointerdown = e => e.preventDefault();   // keep the keyboard until it is sent
+
+  /* What he learned (comet/here.swift, mind.json): the most used while typing, all of it in its own list. "play …" waits for the rest. */
+  const mind = () => box.cometMind?.items || [], att = t => esc(t).replace(/"/g, "&quot;");
+  const say1 = t => { const m = t.match(/^(.*?)\s*…$/); if (!m) { type(false); unlock(); return ask(t); } if (!typing) type(true); T.value = m[1] + " "; grow(); T.focus(); };
+  function tips() {
+    const el = $("cmTips"), top = mind().filter(k => k.used > 0 && k.say.length < 32).slice(0, 7);
+    el.classList.toggle("hide", !typing);
+    const html = `<button type="button" data-say="new chat">New chat</button>${top.map(k => `<button type="button" data-say="${att(k.say)}">${esc(k.say[0].toUpperCase() + k.say.slice(1))}</button>`).join("")}${mind().length ? `<button type="button" class="all">All ›</button>` : ""}`;
+    if (typing && el._h !== html) { el._h = html; el.innerHTML = html; el.scrollLeft = 0; }
+  }
+  // the keyboard stays: a tap here must not take the focus from the box
+  $("cmTips").addEventListener("mousedown", e => e.preventDefault());
+  $("cmTips").onclick = e => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.say) return say1(b.dataset.say); type(false); openMind(); };
+  let sure = "";
+  function drawMind() {
+    if ($("cmMind").classList.contains("hide")) return;
+    const by = new Map(); for (const k of mind()) by.set(k.on, [...by.get(k.on) || [], k]);
+    const html = by.size ? [...by].map(([on, all]) => `<h3>${esc(on)}</h3>` + all.map(k => `<div class="cmKnow"><button class="go" data-say="${att(k.say)}"><b>${esc(k.say)}</b><i>${esc(k.means)}</i></button>${k.own ? "" : `<button class="no${sure === k.id ? " sure" : ""}" data-id="${att(k.id)}" aria-label="Forget ${att(k.say)}">${sure === k.id ? "Forget" : X}</button>`}</div>`).join("")).join("") : `<p>Nothing here yet. It fills up as Comet works for you.</p>`;
+    if ($("cmMindBody")._h !== html) { $("cmMindBody")._h = html; $("cmMindBody").innerHTML = html; }
+  }
+  function openMind() { sure = ""; $("sheet").classList.add("hide"); $("cmMind").classList.remove("hide"); $("cmMindBody").scrollTop = 0; drawMind(); }
+  $("cmMindOpen").onclick = openMind;
+  $("cmMindClose").onclick = () => $("cmMind").classList.add("hide");
+  $("cmMindBody").onclick = e => {
+    const go = e.target.closest(".go"), no = e.target.closest(".no");
+    if (go) { $("cmMind").classList.add("hide"); return say1(go.dataset.say); }
+    if (!no) { sure = ""; return drawMind(); }
+    if (sure !== no.dataset.id) { sure = no.dataset.id; return drawMind(); }   // first tap asks, second one does it
+    const id = sure; sure = ""; box.cometMind.items = mind().filter(k => k.id !== id); drawMind(); tell("forget", {id});
+  };
+  $("cmActive").onclick = () => { const on = !live().active; live().active = on; tell("set", {what: "active", on}); draw(); };
+  $("cmEar").onclick = () => { const on = !!live().off; live().off = !on; tell("set", {what: "listening", on}); draw(); };
 
   let hold = 0, x = 0, y = 0, down = false, rub = {on: false, x: 0, way: 0, turns: 0, dir: 0, n: 0, at: 0};
   // A finger going back and forth on him: he likes it, and after a while he loves it. His eyes follow it.
@@ -2148,11 +2199,12 @@ const comet = (() => {
     for (const o of old) { const a = o.animate([{transform: "none", opacity: 1}, {transform: "translateX(-34%) scale(.9)", opacity: 0}], {duration: 260, easing: "ease-in", fill: "forwards"}); a.onfinish = () => o.remove(); }
     if (old.length) box.lastElementChild.animate([{transform: "translateX(60%) scale(.94)", opacity: 0}, {transform: "none", opacity: 1}], {duration: 420, easing: ease});
   }
-  const inline = t => esc(t).split(/(`[^`]+`)/).map(p => /^`[^`]+`$/.test(p) ? `<code>${p.slice(1, -1)}</code>` : p).join("").replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+  // the same rules as the Mac's box (comet/ui.html, fmt): bold, `code` and file names stand out, nothing is made bold by itself
+  const FILE = /(^|[\s("“])(~\/[\w.\/-]*\w\/?|[\w.-]+(?:\/[\w.-]+)*\.(?:html|js|mjs|ts|css|swift|md|json|py|sh|txt|png|jpg|pdf|csv))(?![\w])/g;
+  const inline = t => t.split(/(`[^`]+`)/).map(p => /^`[^`]+`$/.test(p) ? `<code>${esc(p.slice(1, -1))}</code>` : esc(p).replace(FILE, "$1<code>$2</code>")).join("").replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
   function answer(t) {
-    const L = t.split("\n").map(l => l.trim()).filter(Boolean); let m;
-    if (L.length && !/\*\*/.test(t) && !/^([-*•#]|\d+[.)])\s/.test(L[0])) { if (m = L[0].match(/^(.{3,90}?[.!?:])(\s+\S.*)$/)) L[0] = `**${m[1]}**${m[2]}`; else if (L.length > 1 && L[0].length <= 90) L[0] = `**${L[0]}**`; }
-    return L.map(l => (m = l.match(/^#+\s+(.*)/)) ? `<p class="h"><b>${inline(m[1].replace(/\*\*/g, ""))}</b></p>` : (m = l.match(/^[-*•]\s+(.*)/)) ? `<div class="li"><i>•</i>${inline(m[1])}</div>` : (m = l.match(/^(\d+)[.)]\s+(.*)/)) ? `<div class="li"><i>${m[1]}.</i>${inline(m[2])}</div>` : `<p>${inline(l)}</p>`).join("");
+    let m;
+    return t.split("\n").map(l => l.trim()).filter(Boolean).map(l => (m = l.match(/^#+\s+(.*)/) || l.match(/^\*\*([^*]+)\*\*:?$/)) ? `<p class="h"><b>${inline(m[1].replace(/\*\*/g, ""))}</b></p>` : (m = l.match(/^[-*•]\s+(.*)/)) ? `<div class="li"><i>•</i>${inline(m[1])}</div>` : (m = l.match(/^(\d+)[.)]\s+(.*)/)) ? `<div class="li"><i>${m[1]}.</i>${inline(m[2])}</div>` : `<p>${inline(l)}</p>`).join("");
   }
   const secs = ms => { const n = Math.max(0, Math.round(ms / 1000)); return n < 60 ? n + "s" : Math.floor(n / 60) + "m " + n % 60 + "s"; };
   const set = (el, html, from) => { if (el._h === html) return; const was = !!el._h; el._h = html; el.innerHTML = html; if (html && !was && el.firstElementChild) pop(el.firstElementChild, from); };
@@ -2214,7 +2266,8 @@ const comet = (() => {
   function draw(off = stale) {
     stale = off;
     const c = live(), busy = !!c.busy && !stale;
-    syncBrain(c.brain);
+    syncBrain(c.brain); tips(); drawMind();
+    for (const [id, on] of [["cmActive", !!c.active], ["cmEar", !c.off]]) { $(id).setAttribute("aria-checked", on); $(id).lastElementChild.classList.toggle("on", on); }
     if (phase === "sent" && c.seen === cid && (busy || c.answer)) { if (busy || c.t1 > sentAt - 3000) phase = "idle"; }
     if (phase === "sent" && Date.now() - sentAt > 45000) { phase = "idle"; note = "Comet on your Mac isn't answering. Try again in a moment."; }
     const waiting = phase === "sent" && !busy, list = c.steps || [];
@@ -2250,20 +2303,21 @@ const comet = (() => {
     if (camFor && camFor === cid && c.seen === cid && !busy && phase === "idle" && c.answer && !c.brief && c.id !== spoken && c.t1 > sentAt - 3000) { spoken = c.id; say(c.answer, cid); }
     // below: what came out
     // the Mac putting its bubble away (c.closed) does not take it off the phone: only the X, or 10 minutes
-    const fresh = c.answer && !busy && c.id !== shut && Date.now() - c.t1 < (c.brief ? 6000 : 600000), text = note || (phase === "idle" && fresh ? c.answer : "");
-    set($("cmBottom"), text ? `<div class="cmBlob cmOut${note || c.bad ? " bad" : ""}">${answer(text)}${!note && c.check ? `<div class="cmChk ${c.check}">${c.check === "run" ? "<i></i>Checking that it really worked" : c.check === "ok" ? CK + "Checked, all good" : "Something was off, see above"}</div>` : ""}<button id="cmShut" aria-label="Close answer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>` : "", "translateY(-24px) scale(.6)");
+    const fresh = c.answer && !busy && c.id !== shut && Date.now() - c.t1 < (c.brief || /^\W*done\W*$/i.test(c.answer) ? 6000 : 600000), text = note || (phase === "idle" && fresh ? c.answer : "");
+    set($("cmBottom"), text ? `<div class="cmBlob cmOut${note || c.bad ? " bad" : ""}">${answer(text)}${!note && c.check ? `<div class="cmChk ${c.check}">${c.check === "run" ? "<i></i>Checking that it really worked" : c.check === "ok" ? CK + "Checked, all good" : "Something was off, see above"}</div>` : ""}${!note && !c.brief && !c.bad && c.answer !== "New chat." && Date.now() - c.t1 < 170000 ? `<button class="cmNot" id="cmNot">Not what I meant</button>` : ""}<button id="cmShut" aria-label="Close answer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>` : "", "translateY(-24px) scale(.6)");
+    if ($("cmNot")) $("cmNot").onclick = () => ask("mali");   // the Mac forgets what it just learned from it, and thinks again
     if ($("cmShut")) $("cmShut").onclick = () => { if (note) note = ""; else { shut = localStorage.cometShut = c.id + (busy ? "p" : ""); if (!busy) tell("dismiss"); } draw(); };
     mood = phase === "listen" || phase === "starting" || c.st === "listen" && c.ear && !busy ? "listen" : waiting ? "think" : busy ? (list.length && !c.now ? "work" : "think") : c.answer && c.bad && fresh && c.closed !== c.id ? "stop" : !voiceOut.paused && voiceOut.src !== QUIET || fresh && Date.now() - c.t1 < 1800 ? "say" : "rest";
     // the face he makes on the Mac, once, and only while it is news
     if (c.feel && c.feel.at !== felt) { const first = felt === null; felt = c.feel.at; if (!first && Math.abs(Date.now() - c.feel.at) < 20000 && phase === "idle") Face.set(c.feel.m, Math.min(8, c.feel.s)); }
     else if (felt === null) felt = 0;
+    Face.s.top = $("cmTop").firstElementChild ? -103 : -999; Face.s.boxed = typing || !!text;   // the card above him; his idle acts need the room
     Face.s.off = stale; Face.state(mood);
   }
   setInterval(() => { if (view !== "list" && cam) camOff(); if (!document.hidden && view === "list" && box.state) { if (phase === "listen" && Date.now() - t0 > 120000) process(); draw(); } }, 1000);
 
   /* The very same face as on the Mac: tools/skydive/comet/face.js draws him, here he only gets a place to sit. No waves around him. */
   let mood = "rest", last = 0, W = 0, press = 0;
-  Face.s.top = -103;   // the card above him
   function frame(now) {
     requestAnimationFrame(frame);
     if (document.hidden || view !== "list" || now - last < (Face.lively || down || rub.on || typing ? 14 : 45)) return;

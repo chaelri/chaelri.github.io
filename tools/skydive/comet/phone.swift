@@ -1,5 +1,6 @@
 // The phone's Comet (island-remote) shows the same moment as this one: listening, the steps so far, the answer.
 // Written to a private file; Island picks it up and sends it on, encrypted. Never holds talk that was not for Comet.
+import AVFoundation
 import Foundation
 
 final class Live {
@@ -17,7 +18,7 @@ final class Live {
         d["id"] = UUID().uuidString; d["busy"] = true; d["t0"] = now; steps = []
         publish()
     }
-    private let alive = ["ear", "next", "seen", "side", "timers", "brain", "feel", "bat"]
+    private let alive = ["ear", "next", "seen", "side", "timers", "brain", "feel", "bat", "lv", "mv", "active", "off"]
     func drop() { if let k = kept { let keep = alive.map { ($0, d[$0]) }; d = k.0; steps = k.1; for (a, b) in keep { d[a] = b }; kept = nil } }
     // Comet's own words while it works
     func say(_ t: String) {
@@ -55,13 +56,15 @@ final class Live {
         let name = (file as NSString).lastPathComponent
         step(Scene.step("write", "Writing \(name)", name, ["n": lines, "live": true, "page": name.hasSuffix(".html")]), tool: tool)
     }
-    // brief: a passing word such as "Stopped.", not an answer to keep
-    func answer(_ t: String, bad: Bool = false, brief: Bool = false) {
+    // brief: a passing word such as "Stopped.", not an answer to keep. log: a passing word worth finding again later (a heads-up).
+    func answer(_ t: String, bad: Bool = false, brief: Bool = false, log: Bool = false) {
+        if t.trimmingCharacters(in: .whitespacesAndNewlines) == "-" { return idle() }   // it was not for him: nothing was said
         kept = nil
         if d["busy"] as? Bool != true { d["id"] = UUID().uuidString; d["t0"] = now; steps = [] }
         close()
         for k in ["closed", "now", "say", "check"] { d[k] = nil }
         d["busy"] = false; d["t1"] = now; d["answer"] = String(t.prefix(6000)); d["bad"] = bad; d["brief"] = brief
+        if !brief || log { d["lv"] = Log.add(t, id: id) }
         publish()
     }
     func idle() { drop(); if d["busy"] as? Bool == true { close(); d["busy"] = false; d["now"] = nil; d["t1"] = now; publish() } }
@@ -87,10 +90,45 @@ final class Live {
     }
 }
 
+// What Comet said, newest first, for the watch to look back at. A file of its own (`log.json`), sent only when it changes;
+// `lv` in live.json tells the watch there is a new one. What Charlie said is never in it.
+enum Log {
+    struct Entry: Codable { let id: String, a: String, at: Double }
+    private struct Book: Codable { var v: Double; var items: [Entry] }
+    private static let file = home + "/log.json"
+    private static var book = FileManager.default.contents(atPath: file).flatMap { try? JSONDecoder().decode(Book.self, from: $0) } ?? Book(v: 0, items: [])
+    static var v: Double { book.v }
+    private static func save() -> Double {
+        book.v = (Date().timeIntervalSince1970 * 1000).rounded()
+        if let d = try? JSONEncoder().encode(book) { _ = FileManager.default.createFile(atPath: file, contents: d, attributes: [.posixPermissions: 0o600]) }
+        return book.v
+    }
+    static func add(_ t: String, id: String) -> Double {
+        let a = String(t.trimmingCharacters(in: .whitespacesAndNewlines).prefix(1500))
+        guard !a.isEmpty, a != "New chat." else { return book.v }
+        // the same words twice in a row are one line, with the later time
+        if book.items.first?.a == a { book.items.removeFirst() }
+        book.items = Array(([Entry(id: id, a: a, at: (Date().timeIntervalSince1970 * 1000).rounded())] + book.items).prefix(20))
+        return save()
+    }
+    static func clear() -> Double { book.items = []; return save() }
+}
+
+enum Heard {
+    static func floats(_ url: URL) -> [Float]? {
+        guard let f = try? AVAudioFile(forReading: url), f.length > 0, let c = Mic.converter(f.processingFormat),
+              let b = AVAudioPCMBuffer(pcmFormat: f.processingFormat, frameCapacity: AVAudioFrameCount(f.length)), (try? f.read(into: b)) != nil else { return nil }
+        return Mic.convert(b, c)
+    }
+    // a third of a second of anything at all; a silent clip is where Whisper makes things up
+    static func loud(_ s: [Float]) -> Bool { s.count > 5000 && s.contains { abs($0) > 0.004 } }
+}
+
 extension App {
-    // phone=listen|heard|cancel|stop|dismiss|live, or phoneAsk="words"
+    // phone=listen|heard|cancel|stop|dismiss|live|clearlog|forget|set, phoneVoice=file.wav, or phoneAsk="words"
     func fromPhone(_ d: [String: String]) {
-        if let id = d["cid"] { live.set("seen", id) }
+        if let id = d["cid"], !id.isEmpty { live.set("seen", id) }
+        if let f = d["phoneVoice"] { return hearPhone(f, d) }
         if let t = d["phoneAsk"] {
             phoneDone(); phoneAt = Date()
             var q = t.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -115,8 +153,31 @@ extension App {
         case "stop": phoneAt = Date(); stop()
         case "dismiss": if !busy { dismiss() }
         case "live": live.publish(again: true)
+        case "clearlog": live.set("lv", Log.clear())
+        case "forget": if let id = d["id"], !id.isEmpty { Jobs.forget(id); note("forgot \(id), asked from the phone") }
+        case "set":
+            let on = d["on"] == "1"
+            if d["what"] == "active", on != active { take(on ? "active mode" : "normal mode") }
+            if d["what"] == "listening", on == paused { setPaused(!on) }
         case "brain": if let b = d["brain"] { defaultClaude = (b == "claude") }
         default: break
+        }
+    }
+    // A recording from the phone or the watch goes through the same ear as the Mac's own mic: the names Comet has learned,
+    // English or Tagalog only, and no words made up out of noise.
+    private func hearPhone(_ file: String, _ d: [String: String]) {
+        let url = URL(fileURLWithPath: file)
+        defer { try? FileManager.default.removeItem(at: url) }
+        func ask(_ t: String) { var o = d; o["phoneVoice"] = nil; o["phoneAsk"] = t; fromPhone(o) }
+        guard let s = Heard.floats(url) else { note("phone: could not read the recording"); return ask("") }
+        guard Heard.loud(s) else { return ask("") }
+        Whisper.text(s, port: Whisper.best) { t in
+            if let t { return DispatchQueue.main.async { ask(t) } }
+            Whisper.start()
+            Whisper.text(s, port: Whisper.fast) { t in DispatchQueue.main.async {
+                if let t { return ask(t) }
+                note("phone: the listener is not up"); self.phoneDone(); self.toast("My hearing is still waking up. Try again in a few seconds.", secs: 6)
+            } }
         }
     }
     func phoneDone() { guard phoneSince != nil else { return }; phoneSince = nil; if !isSpeaking { ear.setDeaf(false) }; live.set("ear", "") }

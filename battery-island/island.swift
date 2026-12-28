@@ -7125,7 +7125,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             capturePeek(force: c["force"] as? Bool ?? false)
         case "peekStop": bigText(false); peekGeneration += 1; controlUntil = .distantPast; r.clearPeek()
         case "ctl", "mv", "click", "rclick": controlCommand(t, c)
-        case "hello": r.resend(); CometPhone.publish()
+        case "hello": r.resend(); if let c = r.channel { CometPhone.extras(c, again: true) }; CometPhone.publish()
         case "comet": CometPhone.command(c)
         case "open":
             model.remoteChat = c["id"] as? String
@@ -8705,6 +8705,7 @@ enum CometPhone {
     static func publish() {
         let r = Remote.shared
         guard r.on, r.approved, let c = r.channel else { return }
+        extras(c)
         if sending { waiting = true; return }
         guard let d = FileManager.default.contents(atPath: file), var o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return }
         o["at"] = Date().timeIntervalSince1970 * 1000
@@ -8719,6 +8720,21 @@ enum CometPhone {
                 if waiting { waiting = false; publish() }
             }
         }.resume()
+    }
+    // What he said lately and what he has learned: files of their own, sent only when they change.
+    private static var sent: [String: Date] = [:]
+    static func extras(_ c: String, again: Bool = false) {
+        let r = Remote.shared, dir = (file as NSString).deletingLastPathComponent
+        for (name, node) in [("log.json", "cometLog"), ("mind.json", "cometMind")] {
+            guard let at = (try? FileManager.default.attributesOfItem(atPath: dir + "/" + name))?[.modificationDate] as? Date, again || sent[name] != at,
+                  let d = FileManager.default.contents(atPath: dir + "/" + name), let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
+                  let sealed = r.seal(o), let url = URL(string: Remote.db + "/ch/\(c)/m/\(node).json") else { continue }
+            sent[name] = at
+            var q = URLRequest(url: url); q.httpMethod = "PUT"; q.timeoutInterval = 10; q.httpBody = try? JSONSerialization.data(withJSONObject: sealed)
+            URLSession.shared.dataTask(with: q) { _, resp, _ in
+                if (resp as? HTTPURLResponse)?.statusCode != 200 { DispatchQueue.main.async { sent[name] = nil } }   // the next update tries again
+            }.resume()
+        }
     }
     static func tell(_ d: [String: String]) {
         let post = { center.postNotificationName(Notification.Name("com.charlie.comet"), object: nil, userInfo: d, deliverImmediately: true) }
@@ -8746,16 +8762,22 @@ enum CometPhone {
         let what = c["do"] as? String ?? "", id = c["cid"] as? String ?? "", pics = pictures(c["shots"])
         pushLog("comet: phone \(what)")
         switch what {
-        case "listen", "cancel", "stop", "dismiss": tell(["phone": what, "cid": id])
+        case "listen", "cancel", "stop", "dismiss", "clearlog": tell(["phone": what, "cid": id])
+        case "forget": tell(["phone": what, "id": String((c["id"] as? String ?? "").prefix(300))])
+        case "set": tell(["phone": what, "what": c["what"] as? String ?? "", "on": c["on"] as? Bool == true ? "1" : "0"])
         case "brain": tell(["phone": "brain", "brain": c["brain"] as? String ?? "gemini", "cid": id])
         case "ask": tell(["phoneAsk": String((c["text"] as? String ?? "").prefix(4000)), "cid": id, "images": pics])
         case "voice":
             tell(["phone": "heard", "cid": id])
             guard let audio = (c["audio"] as? String).flatMap({ Data(base64Encoded: $0) }), audio.count < 12_000_000 else { return tell(["phoneAsk": "", "cid": id]) }
-            Whisper.data(audio, ext: c["ext"] as? String == "webm" ? "webm" : "m4a") { text in
-                // what Whisper writes when there was nothing to hear
-                let nothing = text.range(of: #"^(you|thank you|thanks for watching|bye)?[.! ]*$"#, options: [.regularExpression, .caseInsensitive]) != nil
-                tell(["phoneAsk": nothing ? "" : text, "cid": id, "images": pics])
+            // Comet writes it down himself: his ear knows the names he has learned. Only the format is changed here.
+            let raw = NSTemporaryDirectory() + "comet-phone-\(UUID().uuidString).\(c["ext"] as? String == "webm" ? "webm" : "m4a")", wav = raw + ".wav"
+            DispatchQueue.global(qos: .userInitiated).async {
+                let fm = FileManager.default
+                fm.createFile(atPath: raw, contents: audio, attributes: [.posixPermissions: 0o600])
+                _ = Whisper.run(Whisper.bin("ffmpeg"), ["-y", "-loglevel", "error", "-i", raw, "-ar", "16000", "-ac", "1", wav])
+                try? fm.removeItem(atPath: raw)
+                DispatchQueue.main.async { tell(fm.fileExists(atPath: wav) ? ["phoneVoice": wav, "cid": id, "images": pics] : ["phoneAsk": "", "cid": id]) }
             }
         default: break
         }

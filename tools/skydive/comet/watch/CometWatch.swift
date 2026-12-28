@@ -11,6 +11,10 @@ enum Mood: String { case idle, listen, think, work, say, stop }
 
 struct MacPower { var p: Int, c: Bool, low: Int }
 
+// What he said (the Mac keeps it, comet/phone.swift: Log) and what he can do right away (comet/here.swift: mind).
+struct Said: Codable, Equatable, Identifiable { let id: String, a: String, at: Double }
+struct Know: Codable, Equatable, Identifiable { let id: String, on: String, say: String, used: Int }
+
 struct Moment: Equatable {
     var closed = ""
     var id = "", q = "", answer = "", now = "", ear = "", seen = "", st = ""
@@ -95,7 +99,7 @@ struct Moment: Equatable {
         guard on, paired else { return }
         poll = Task {
             while !Task.isCancelled {
-                if let d = await read() { offline = false; lost = 0; take(d) } else if !Task.isCancelled { lost += 1; if lost > 2 { offline = true } }   // one missed read is not being away
+                if let d = await read() { offline = false; lost = 0; take(d); await catchUp(d) } else if !Task.isCancelled { lost += 1; if lost > 2 { offline = true } }   // one missed read is not being away
                 face.off = offline
                 expire()
                 keep()
@@ -108,6 +112,39 @@ struct Moment: Equatable {
     private func expire() {
         if speaking, Date().timeIntervalSince(spokeAt) > 12, player?.isPlaying != true, !voice.isSpeaking { speaking = false }
         if answered, !speaking, ended > 0, Date().timeIntervalSince1970 * 1000 - ended > 60_000 { dismissed = scene.id }
+    }
+
+    @Published var log: [Said] = Comet.kept("log")
+    @Published var mind: [Know] = Comet.kept("mind")
+    private var logV = 0.0, mindV = 0.0, cut = UserDefaults.standard.double(forKey: "cut")   // cut: everything up to here was cleared
+    private static func kept<T: Codable>(_ k: String) -> [T] { UserDefaults.standard.data(forKey: k).flatMap { try? JSONDecoder().decode([T].self, from: $0) } ?? [] }
+    private func keep<T: Codable>(_ list: [T], _ k: String) { UserDefaults.standard.set(try? JSONEncoder().encode(list), forKey: k) }
+    // the one on show is not in the log as well
+    var earlier: [Said] { answered ? log.filter { $0.id != scene.id } : log }
+    private func catchUp(_ d: [String: Any]) async {
+        func items<T: Codable>(_ node: String) async -> (Double, [T])? {
+            guard let o = await read(node), let v = o["v"] as? Double, let raw = o["items"], let j = try? JSONSerialization.data(withJSONObject: raw) else { return nil }
+            return (v, (try? JSONDecoder().decode([T].self, from: j)) ?? [])
+        }
+        if let v = d["lv"] as? Double, v != logV, let (got, list): (Double, [Said]) = await items("cometLog") {
+            logV = got; let l = list.filter { $0.at > cut }; if l != log { log = l; keep(l, "log") }
+        }
+        if let v = d["mv"] as? Double, v != mindV, let (got, list): (Double, [Know]) = await items("cometMind") {
+            mindV = got; if list != mind { mind = list; keep(list, "mind") }
+        }
+    }
+    func clearLog() {
+        cut = max(cut, log.map(\.at).max() ?? 0); UserDefaults.standard.set(cut, forKey: "cut")
+        if answered { dismiss() }
+        log = []; keep(log, "log"); WKInterfaceDevice.current().play(.click)
+        if paired { cid = UUID().uuidString; Task { await send(["do": "clearlog"]) } }
+    }
+    // words instead of a voice: something from the learned list
+    func ask(_ t: String) {
+        hush(); cid = UUID().uuidString; oldID = scene.id; askedAt = Date(); pending = "On its way to your Mac…"
+        WKInterfaceDevice.current().play(.click)
+        guard paired else { return demo(t) }
+        Task { if await !send(["do": "ask", "text": t]) { pending = ""; offline = true; WKInterfaceDevice.current().play(.failure) } }
     }
 
     private var lost = 0, felt = 0.0
@@ -206,7 +243,7 @@ struct Moment: Equatable {
             guard let r = try? AVAudioRecorder(url: clip, settings: how) else { WKInterfaceDevice.current().play(.failure); return }
             r.isMeteringEnabled = true
             guard r.record() else { WKInterfaceDevice.current().play(.failure); return }
-            recorder = r; hearing = true; cid = UUID().uuidString
+            recorder = r; hearing = true; cid = UUID().uuidString; face.notice()
             keep()
             WKInterfaceDevice.current().play(.start)
             if paired { Task { await send(["do": "listen"]) } }
@@ -265,6 +302,15 @@ struct Moment: Equatable {
         if paired { Task { await send(["do": "stop"]) } } else { scene.busy = false; scene.st = "stop"; scene.answer = "Stopped." }
     }
 
+    // `-demo 1` at launch, without a pairing: a log and a learned list to look at. `-demo 2`: an answer on top of it.
+    func sample() {
+        guard !paired else { return }
+        let ms = Date().timeIntervalSince1970 * 1000
+        log = [("**Opened** Netflix and started the next episode.", 4.0), ("It is **28 °C** in Pasig, light rain until 5 PM. Bring an umbrella if you go out before dinner, it gets heavier later tonight.", 31), ("**Standup** starts in 10 min, at 1:30 PM.", 52), ("Done.", 75), ("- Moved the two PDFs to `Documents/karla-cv`\n- Left the photos on the Desktop", 1500)]
+            .enumerated().map { Said(id: "s\($0.offset)", a: $0.element.0, at: ms - $0.element.1 * 60000) }
+        mind = [("open youtube", "YouTube"), ("open messenger", "Messenger"), ("play …", "YouTube"), ("open the first chat on messenger", "Messenger"), ("open tiktok", "TikTok")].map { Know(id: $0.0, on: $0.1, say: $0.0, used: 1) }
+        if UserDefaults.standard.integer(forKey: "demo") > 1 { scene = Moment(id: "now", answer: "Your next meeting is **RACV sprint review** at 2:00 PM, in Teams.", st: "say") }
+    }
     private func demo(_ q: String) {
         first = false
         pretend?.cancel()
@@ -280,6 +326,7 @@ struct Moment: Equatable {
             if Task.isCancelled { return }
             d["busy"] = false; d["st"] = "say"; d["answer"] = "This is a **demo**.\n- **Pair** the watch to reach your Mac."
             take(d)
+            log.insert(Said(id: cid, a: d["answer"] as! String, at: Date().timeIntervalSince1970 * 1000), at: 0)
             try? await Task.sleep(for: .seconds(4))
             d["st"] = "idle"; take(d)
         }
@@ -295,8 +342,8 @@ struct Moment: Equatable {
         return (resp as? HTTPURLResponse)?.statusCode == 200
     }
 
-    private func read() async -> [String: Any]? {
-        guard let key, let url = URL(string: "\(db)/ch/\(channel)/m/comet.json"),
+    private func read(_ node: String = "comet") async -> [String: Any]? {
+        guard let key, let url = URL(string: "\(db)/ch/\(channel)/m/\(node).json"),
               let (data, _) = try? await URLSession.shared.data(from: url),
               let s = (try? JSONSerialization.jsonObject(with: data)) as? [String: String],
               let iv = s["iv"].flatMap({ Data(base64Encoded: $0) }), let ct = s["ct"].flatMap({ Data(base64Encoded: $0) }),
@@ -392,13 +439,9 @@ private func inline(_ t: String, heading: Bool = false) -> AttributedString {
 }
 
 private func format(_ t: String) -> [Line] {
-    var all = t.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-    // an answer with nothing marked still leads with its first sentence
-    if let first = all.first, !t.contains("**"), first.range(of: #"^([-*•#]|\d+[.)])\s"#, options: .regularExpression) == nil {
-        if let m = first.wholeMatch(of: #/(.{3,90}?[.!?:])(\s+\S.*)/#) { all[0] = "**\(m.1)**\(m.2)" }
-        else if all.count > 1 && first.count <= 90 { all[0] = "**\(first)**" }
-    }
+    let all = t.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
     return all.enumerated().map { i, l in
+        if l.hasPrefix("**"), let m = l.wholeMatch(of: #/\*\*([^*]+)\*\*:?/#) { return Line(id: i, text: inline(String(m.1), heading: true)) }
         if let r = l.range(of: #"^#+\s+"#, options: .regularExpression) { return Line(id: i, text: inline(l[r.upperBound...].replacingOccurrences(of: "**", with: ""), heading: true)) }
         if let r = l.range(of: #"^[-*•]\s+"#, options: .regularExpression) { return Line(id: i, mark: "•", text: inline(String(l[r.upperBound...]))) }
         if let r = l.range(of: #"^\d+[.)]\s+"#, options: .regularExpression) { return Line(id: i, mark: l[..<r.upperBound].filter(\.isNumber) + ".", text: inline(String(l[r.upperBound...]))) }
@@ -406,14 +449,29 @@ private func format(_ t: String) -> [Line] {
     }
 }
 
-// the Mac's dark liquid glass, with its small corner pointing down at the character
+// the Mac's black frosted glass (../glass.swift): one shape with its arrow to Comet, who sits above it, and his light falling on it
+struct Box: Shape {
+    static let tail: CGFloat = 9
+    func path(in q: CGRect) -> Path {
+        let t = Box.tail, m = q.midX
+        var p = Path(roundedRect: CGRect(x: q.minX, y: q.minY + t, width: q.width, height: max(0, q.height - t)), cornerRadius: min(24, max(0, (q.height - t) / 2)), style: .continuous)
+        var tip = Path(); tip.move(to: pt(m, q.minY)); tip.addCurve(to: pt(m + 16, q.minY + t + 0.5), control1: pt(m + 5, q.minY), control2: pt(m + 8, q.minY + t + 0.5))
+        tip.addLine(to: pt(m - 16, q.minY + t + 0.5)); tip.addCurve(to: pt(m, q.minY), control1: pt(m - 8, q.minY + t + 0.5), control2: pt(m - 5, q.minY)); tip.closeSubpath()
+        p = p.union(tip); return p
+    }
+}
 struct Glass: ViewModifier {
     var stop: Bool
     func body(content: Content) -> some View {
-        let shape = UnevenRoundedRectangle(topLeadingRadius: 22, bottomLeadingRadius: 6, bottomTrailingRadius: 22, topTrailingRadius: 22, style: .continuous)
-        let tint = stop ? Color(red: 0.22, green: 0.04, blue: 0.03) : Color(white: 0.11)
-        if #available(watchOS 26, *) { content.background(tint, in: shape).glassEffect(.regular.tint(tint.opacity(0.85)), in: shape) }
-        else { content.background(tint, in: shape) }
+        let tint = stop ? Color(red: 0.25, green: 0.04, blue: 0.03) : Color(white: 0.1)
+        content.background {
+            Box().fill(tint).overlay(alignment: .top) {
+                if !stop {
+                    Ellipse().fill(EllipticalGradient(stops: [.init(color: color(agy[0], 0.42), location: 0), .init(color: color(hex(0x9C73CC), 0.16), location: 0.55), .init(color: .clear, location: 1)]))
+                        .frame(width: 230, height: 120).offset(y: -60)
+                }
+            }.clipShape(Box())
+        }
     }
 }
 
@@ -429,55 +487,93 @@ struct Thought: View {
     }
 }
 
-struct Bubble: View {
-    @ObservedObject var comet: Comet
+struct Words: View {
+    var text: String
     var body: some View {
-        let s = comet.scene, mood = comet.mood
-        let waiting = !comet.pending.isEmpty, busy = s.busy || waiting
         VStack(alignment: .leading, spacing: 6) {
-            if busy || comet.answered {
-                HStack(spacing: 6) {
-                    Text("Comet").font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(mood == .stop ? color(hex(0xFFD2CC)) : .white.opacity(0.68))
-                    if s.busy && !waiting && s.t0 > 0 {
-                        TimelineView(.periodic(from: .now, by: 1)) { line in
-                            let sec = Int(line.date.timeIntervalSince1970 - s.t0 / 1000)
-                            Text(sec < 3 ? "" : sec < 60 ? "· \(sec)s" : "· \(sec / 60)m \(sec % 60)s")
-                                .font(.system(size: 11, weight: .semibold, design: .rounded)).monospacedDigit().foregroundStyle(.white.opacity(0.55))
-                        }
-                    }
-                    Spacer(minLength: 0)
-                    // tap: voice on or off; hold: another voice
-                    Image(systemName: comet.voiceOn ? "speaker.wave.2.fill" : "speaker.slash.fill").font(.system(size: 11)).foregroundStyle(.white.opacity(0.6)).frame(width: 28, height: 24).contentShape(Rectangle())
-                        .onTapGesture { comet.toggleVoice() }
-                        .onLongPressGesture { comet.nextVoice() }
-                        .accessibilityLabel(comet.voiceOn ? "Voice on" : "Voice off")
-                    if busy {
-                        Button { comet.stop() } label: {
-                            Text("Stop").font(.system(size: 11, weight: .bold, design: .rounded)).foregroundStyle(color(hex(0xFFA8A1)))
-                                .padding(.horizontal, 11).frame(height: 24).background(color(hex(0xFF6B5E), 0.18), in: Capsule())
-                        }.buttonStyle(.plain)
-                    } else {
-                        Button { comet.dismiss() } label: {
-                            Image(systemName: "xmark").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.75)).frame(width: 28, height: 24)
-                        }.buttonStyle(.plain)
-                    }
-                }
-            }
-            if busy {
-                Thought(text: waiting ? comet.pending : !s.now.isEmpty ? s.now : s.steps.last ?? "Thinking…")
-            } else if comet.answered {
-                ForEach(format(s.answer)) { l in
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        if !l.mark.isEmpty { Text(l.mark).font(mono).foregroundStyle(.white.opacity(0.6)) }
-                        Text(l.text).frame(maxWidth: .infinity, alignment: .leading)
-                    }
+            ForEach(format(text)) { l in
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    if !l.mark.isEmpty { Text(l.mark).font(mono).foregroundStyle(.white.opacity(0.6)) }
+                    Text(l.text).frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
         }
-        .padding(.horizontal, 14).padding(.vertical, 10)
-        .modifier(Glass(stop: mood == .stop))
+    }
+}
+
+struct Bubble: View {
+    @ObservedObject var comet: Comet
+    var body: some View {
+        let s = comet.scene, waiting = !comet.pending.isEmpty
+        Group {
+            if s.busy || waiting { Thought(text: waiting ? comet.pending : !s.now.isEmpty ? s.now : s.steps.last ?? "Thinking…") }
+            else { Words(text: s.answer) }
+        }
+        .padding(.horizontal, 16).padding(.vertical, 12).padding(.top, Box.tail)
+        .modifier(Glass(stop: comet.mood == .stop))
         .animation(.spring(response: 0.22, dampingFraction: 0.7), value: s)
         .animation(.spring(response: 0.22, dampingFraction: 0.7), value: comet.pending)
+    }
+}
+
+// What he said before, newest first. Long ones show three lines; a tap opens them.
+struct Earlier: View {
+    @ObservedObject var comet: Comet
+    @State private var open: Set<String> = []
+    private static let clock: DateFormatter = { let f = DateFormatter(); f.dateFormat = "h:mm a"; return f }()
+    private static let day: DateFormatter = { let f = DateFormatter(); f.dateFormat = "EEE h:mm a"; return f }()
+    static func when(_ ms: Double) -> String { let d = Date(timeIntervalSince1970: ms / 1000); return (Calendar.current.isDateInToday(d) ? clock : day).string(from: d) }
+    private func short(_ t: String) -> AttributedString {
+        format(t).enumerated().reduce(into: AttributedString()) { out, l in
+            if l.offset > 0 { out += AttributedString("\n") }
+            if !l.element.mark.isEmpty { var m = AttributedString(l.element.mark + " "); m.font = mono; m.foregroundColor = .white.opacity(0.6); out += m }
+            out += l.element.text
+        }
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("Earlier").font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(0.68))
+                Spacer()
+                Button { withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { comet.clearLog() } } label: {
+                    Text("Clear").font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                        .padding(.horizontal, 14).frame(height: 30).background(.white.opacity(0.16), in: Capsule())
+                        .padding(.vertical, 7).contentShape(Rectangle())
+                }.buttonStyle(.plain)
+            }
+            .padding(.leading, 10).padding(.vertical, -4)
+            ForEach(comet.earlier) { e in
+                VStack(alignment: .leading, spacing: 4) {
+                    if open.contains(e.id) { Words(text: e.a) } else { Text(short(e.a)).lineLimit(3).frame(maxWidth: .infinity, alignment: .leading) }
+                    Text(Self.when(e.at)).font(.system(size: 12, weight: .medium, design: .rounded)).monospacedDigit().foregroundStyle(.white.opacity(0.6))
+                }
+                .padding(.horizontal, 14).padding(.vertical, 10)
+                .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .contentShape(Rectangle())
+                .onTapGesture { withAnimation(.easeOut(duration: 0.2)) { if open.remove(e.id) == nil { open.insert(e.id) } } }
+            }
+        }
+    }
+}
+
+// Things he does right away, most used first. "play …" asks for the rest.
+struct Learned: View {
+    @ObservedObject var comet: Comet
+    @Environment(\.dismiss) private var close
+    private func face(_ k: Know) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(k.say.prefix(1).uppercased() + k.say.dropFirst()).font(.system(size: 15, weight: .semibold, design: .rounded)).foregroundStyle(.white)
+            Text(k.on).font(.system(size: 12, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.62))
+        }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+    var body: some View {
+        List(comet.mind.prefix(24)) { k in
+            if k.say.hasSuffix("…") {
+                let start = k.say.dropLast().trimmingCharacters(in: .whitespaces)
+                TextFieldLink(prompt: Text(k.say)) { face(k) } onSubmit: { t in if !t.isEmpty { comet.ask(start + " " + t); close() } }
+            } else { Button { comet.ask(k.say); close() } label: { face(k) } }
+        }
+        .navigationTitle("Learned")
     }
 }
 
@@ -504,50 +600,81 @@ struct Home: View {
     @StateObject private var comet = Comet()
     @Environment(\.scenePhase) private var phase
 
+    @State private var learned = false
+
+    // the round buttons on both sides of him
+    private func side(_ icon: String, _ name: String, red: Bool = false) -> some View {
+        Image(systemName: icon).font(.system(size: 14, weight: .bold)).foregroundStyle(red ? color(hex(0xFFA8A1)) : .white.opacity(0.85))
+            .frame(width: 34, height: 34).background(red ? color(hex(0xFF6B5E), 0.24) : .white.opacity(0.14), in: Circle())
+            .frame(width: 44, height: 44).contentShape(Rectangle()).accessibilityLabel(name)
+    }
+    private var known: some View {
+        Button { learned = true } label: {
+            Text("Learned").font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(0.85))
+                .padding(.horizontal, 16).frame(height: 32).background(.white.opacity(0.14), in: Capsule()).padding(6).contentShape(Rectangle())
+        }.buttonStyle(.plain)
+    }
+
     var body: some View {
-        // nothing to show: just Comet, in the middle
-        let alone = comet.hearing || !(comet.scene.busy || !comet.pending.isEmpty || comet.answered)
-        ZStack(alignment: alone ? .center : .bottom) {
-            if alone {
-                Color.clear   // nothing around him: hearing shows at his own ear
-            } else {
-                VStack(spacing: 0) {
-                    GeometryReader { room in
-                        ScrollViewReader { scroll in
-                            ScrollView {
-                                Bubble(comet: comet).id("top").padding(.horizontal, 6)
-                                    .padding(.bottom, 10)
-                                    .frame(minHeight: room.size.height, alignment: .bottom)
+        // nothing to show: just Comet, in the middle. Otherwise he sits at the top, his words under him and what he said before under that.
+        let busy = comet.scene.busy || !comet.pending.isEmpty, talk = busy || comet.answered
+        let alone = comet.hearing || !(talk || !comet.log.isEmpty), low = 0.71   // low: his size at the top
+        GeometryReader { room in
+            let h = room.size.height, w = room.size.width, top = alone ? (h - 133) / 2 - 12 : 6, seat = 94.0
+            ZStack(alignment: .top) {
+                Color.clear
+                if !alone {
+                    ScrollViewReader { scroll in
+                        ScrollView {
+                            VStack(spacing: 10) {
+                                if talk { Bubble(comet: comet) }
+                                if !comet.earlier.isEmpty { Earlier(comet: comet) }
+                                if !busy, !comet.mind.isEmpty { known }
                             }
-                            // more below fades out, as on the Mac
-                            .mask(VStack(spacing: 0) { Color.black; LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 14) })
-                            .onChange(of: comet.scene.answer) { scroll.scrollTo("top", anchor: .top) }
+                            .id("top").padding(.horizontal, 6).padding(.top, seat).padding(.bottom, 20)
                         }
+                        .scrollIndicators(.hidden)
+                        // what scrolls up fades out before it reaches him
+                        .mask(VStack(spacing: 0) { Color.clear.frame(height: seat - 10); LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 10); Color.black })
+                        .onChange(of: comet.scene.id) { withAnimation { scroll.scrollTo("top", anchor: .top) } }
+                        .onChange(of: comet.scene.answer) { withAnimation { scroll.scrollTo("top", anchor: .top) } }
+                        .onChange(of: comet.pending) { withAnimation { scroll.scrollTo("top", anchor: .top) } }
                     }
-                    Color.clear.frame(height: comet.mood == .think ? 78 : 64)   // room for its thoughts
-                        .animation(.easeOut(duration: 0.2), value: comet.mood)
                 }
+                let _ = comet.face.low = !alone
+                Ghost(mood: comet.mood, face: comet.face, loud: { comet.loudness }, k: 0.9, holding: comet.holding, freshAt: comet.freshAt)
+                    .scaleEffect(alone ? 1 : low, anchor: .top)
+                    .offset(y: top)
+                    .allowsHitTesting(false)
+                // tap Comet to talk, tap again to send, hold for a new chat
+                Color.clear.frame(width: alone ? 130 : 84, height: alone ? 124 : seat).contentShape(Rectangle())
+                    .simultaneousGesture(DragGesture(minimumDistance: 6).onChanged { comet.stroke($0, wide: alone ? 130 : 84) }.onEnded { _ in comet.letGo() })
+                    .onTapGesture { comet.listen() }
+                    .onLongPressGesture(minimumDuration: 0.7) { if !comet.hearing { comet.newChat() } } onPressingChanged: { comet.holding = $0 && !comet.hearing ? Date() : nil }
+                    .accessibilityLabel(comet.hearing ? "Send" : "Talk to Comet")
+                    .offset(y: alone ? top + 4 : 0)
+                if talk, !alone {
+                    // tap: voice on or off; hold: another voice
+                    side(comet.voiceOn ? "speaker.wave.2.fill" : "speaker.slash.fill", comet.voiceOn ? "Voice on" : "Voice off")
+                        .onTapGesture { comet.toggleVoice() }.onLongPressGesture { comet.nextVoice() }
+                        .position(x: 32, y: 68)
+                    Button { busy ? comet.stop() : comet.dismiss() } label: { side(busy ? "stop.fill" : "xmark", busy ? "Stop" : "Close answer", red: busy) }
+                        .buttonStyle(.plain).position(x: w - 32, y: 68)
+                }
+                if alone, !comet.hearing, !comet.mind.isEmpty { known.position(x: w / 2, y: h - 30) }
             }
-            let _ = comet.face.low = !alone
-            Ghost(mood: comet.mood, face: comet.face, loud: { comet.loudness }, k: alone ? 0.9 : 0.64, holding: comet.holding, freshAt: comet.freshAt)
-                .offset(y: alone ? -12 : 0)
-                .allowsHitTesting(false)
-            // tap Comet to talk, tap again to send, hold for a new chat
-            Color.clear.frame(width: alone ? 130 : 100, height: alone ? 120 : 72).contentShape(Rectangle())
-                .simultaneousGesture(DragGesture(minimumDistance: 6).onChanged { comet.stroke($0, wide: alone ? 130 : 100) }.onEnded { _ in comet.letGo() })
-                .onTapGesture { comet.listen() }
-                .onLongPressGesture(minimumDuration: 0.7) { if !comet.hearing { comet.newChat() } } onPressingChanged: { comet.holding = $0 && !comet.hearing ? Date() : nil }
-                .accessibilityLabel(comet.hearing ? "Send" : "Talk to Comet")
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alone ? .center : .bottom)
-        .ignoresSafeArea(edges: alone ? .all : .bottom)
+        .ignoresSafeArea()
         // level with the clock, on the other side of it
         .overlay(alignment: .topLeading) {
             if let b = comet.bat, !comet.offline { MacBattery(pct: b.p, on: b.c, low: b.low).padding(.leading, 26).padding(.top, 17).ignoresSafeArea().allowsHitTesting(false) }
         }
-        .animation(.spring(response: 0.3, dampingFraction: 0.75), value: alone)
+        .animation(.spring(response: 0.36, dampingFraction: 0.78), value: alone)
+        .sheet(isPresented: $learned) { NavigationStack { Learned(comet: comet) } }
         .onAppear {
             comet.wake(true)
+            if UserDefaults.standard.integer(forKey: "demo") > 0 { comet.sample() }
+            if UserDefaults.standard.integer(forKey: "demo") == 3 { learned = true }
             if UserDefaults.standard.bool(forKey: "burst") { Task { try? await Task.sleep(for: .seconds(4)); comet.newChat() } }   // `-burst 1`, to look at it
         }
         .onChange(of: phase) { if phase == .background && !comet.kept { comet.cancelListening() }; comet.wake(phase != .background) }

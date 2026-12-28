@@ -127,7 +127,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     // Active mode: he does not need to say the name. Said to Karla by name, her voice and videos are still left out.
     var active: Bool {
         get { prefs.object(forKey: "active") as? Bool ?? true }
-        set { prefs.set(newValue, forKey: "active") }
+        set { prefs.set(newValue, forKey: "active"); live.set("active", newValue) }
     }
     var staying: Bool {
         get { prefs.object(forKey: "staying") as? Bool ?? true }
@@ -192,7 +192,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             if u >= 1 { t.invalidate(); if self.ducked { self.panel.orderOut(nil) } }
         }
     }
-    var paused: Bool { get { prefs.bool(forKey: "paused") } set { prefs.set(newValue, forKey: "paused") } }
+    var paused: Bool { get { prefs.bool(forKey: "paused") } set { prefs.set(newValue, forKey: "paused"); live.set("off", newValue) } }
     var aloud: Bool { get { prefs.bool(forKey: "aloud") } set { prefs.set(newValue, forKey: "aloud") } }
 
     override init() {
@@ -212,6 +212,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         place(); panel.orderFrontRegardless()
         useClaude = defaultClaude
         live.set("brain", defaultClaude ? "claude" : "gemini")
+        live.set("active", active); live.set("off", paused); live.set("lv", Log.v)
         voice.delegate = self
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in self?.place() }
         // Pause open-mic & camera cleanly when the Mac locks or sleeps, and wake immediately on return.
@@ -363,8 +364,10 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         state = s
         let earOn = s == "listen" || (staying && !paused && !typing && !isSpeaking && !busy && !awayPaused && !Mic.drowned())
         // only when he was called: being ready to hear all day is not "listening", and the phone and watch would sit in that pose forever
-        live.set("ear", phoneSince != nil ? "phone" : s == "listen" ? "mac" : "")
-        live.set("st", s)
+        // (perked: somebody is talking near the Mac, and it is not known yet if it is for him; that is the Mac's business only)
+        let near = s == "listen" && perked && phoneSince == nil
+        live.set("ear", phoneSince != nil ? "phone" : s == "listen" && !near ? "mac" : "")
+        live.set("st", near ? "stay" : s)
         js("state('\(s)',\(busy),\(earOn))")
     }   // "st": the watch copies the mood
     func caption(_ who: String, _ t: String) { hideAt = nil; quietSince = Date(); folded = false; bare = false; js("cap(\(lit(who)),\(lit(t)))") }
@@ -1494,7 +1497,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     var testWav = false   // a test recording has nobody in front of the camera; the mic is off meanwhile
     func remote(_ d: [String: String]) {
         if let f = d["forget"] { Jobs.forget(f); return note("forgot the job \(f)") }
-        if d["phone"] != nil || d["phoneAsk"] != nil { return fromPhone(d) }
+        if d["phone"] != nil || d["phoneAsk"] != nil || d["phoneVoice"] != nil { return fromPhone(d) }
         if let t = d["ask"] { take(t) }
         if let r = d["restart"] { restart(r == "1" ? nil : r) }
         if d["type"] != nil { openType(hover: false) }

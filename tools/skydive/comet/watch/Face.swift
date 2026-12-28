@@ -30,6 +30,8 @@ struct Feeling {
 
     static let all: [String: Feeling] = [
         "listen": Feeling(q: [.eye: 1.18, .wide: 1.06, .mouth: 0.45, .mw: 4, .lean: 0.09, .ear: 1, .rk: 1, .rx: 46, .ry: -58, .browY: -2, .brow: 0.35]),
+        "notice": Feeling(q: [.eye: 1.36, .wide: 1.12, .brow: 1, .browY: -6, .mouth: 0.95, .mw: 5.4, .open: 0.3, .tongue: 0.4, .sy: 1.06, .sx: 0.97, .blush: 0.35, .follow: 1]),   // "that's me!"
+        "aside": Feeling(q: [.follow: 0, .lx: 7, .ly: -2, .mouth: 0.1, .mw: 3, .lean: 0.13, .brow: 0.6, .browY: -3, .rk: 1, .rx: 3, .ry: -30]),
         "think": Feeling(q: [.think: 1, .mouth: 0, .mw: 4.6, .follow: 0, .rk: 1, .rx: 14, .ry: -20]),
         "work": Feeling(q: [.lid: 0.24, .slant: 0.35, .brow: 0.9, .browA: -0.22, .browY: 3, .mouth: 0.12, .mw: 4, .follow: 0.35, .ly: 3, .type: 1], hands: (17, -10)),
         "push": Feeling(q: [.lid: 0.32, .slant: 0.5, .brow: 1, .browA: -0.35, .browY: 3, .mouth: -0.2, .mw: 5, .squig: 0.5, .follow: 0.2, .ly: 3, .type: 1], hands: (17, -10), gives: [.drip: 0.9]),
@@ -63,7 +65,7 @@ struct Feeling {
 
 final class Face {
     // what he is told
-    var off = false, near = false, low = false       // low: a bubble sits right above him, so nothing flies far
+    var off = false, near = false, low = false       // low: he sits right under the top edge, so nothing flies far
     var tx = 0.0, ty = 0.0, mic = 0.0
     private(set) var st = "rest"
 
@@ -81,12 +83,21 @@ final class Face {
     private subscript(_ k: Q) -> Double { P[k.rawValue] }
     private func rnd(_ a: Double, _ b: Double) -> Double { Double.random(in: a...b) }
 
-    func set(_ name: String, _ secs: Double = 4) { guard Feeling.all[name] != nil else { return }; feel = (name, now, now + secs, true); act = nil }
+    private var cur: (name: String, at: Double, hit: Bool)?, bag: [String] = []      // an idle act (Acts.swift)
+    private var from = "rest", since = -9.0, noticeAt = -9.0, glint = 0.0
+    func play(_ name: String) { cur = Act.all[name] == nil ? nil : (name, now, false) }
+    func set(_ name: String, _ secs: Double = 4) {
+        if Act.all[name] != nil { feel = nil; act = nil; return play(name) }
+        guard Feeling.all[name] != nil else { return }
+        cur = nil; feel = (name, now, now + secs, true); act = nil
+    }
+    // he was called: a small hop, wide eyes and a glint, then he leans in to listen
+    func notice() { noticeAt = now; cur = nil; glint = 1; blinkAt = now + 1.1; kick(150, 1.6) }
     func kick(_ up: Double, _ squash: Double = 0) { V[Q.up.rawValue] += up; V[Q.sy.rawValue] += squash; V[Q.sx.rawValue] -= squash * 0.8 }
     func state(_ new: String) {
         guard new != st else { return }
-        let was = st; st = new; act = nil; nextAct = now + rnd(8, 16)
-        if new == "listen" { feel = nil; bits = []; kick(60, 1.2) }
+        let was = st; from = was; since = now; st = new; act = nil; cur = nil; nextAct = now + rnd(8, 16)
+        if new == "listen" { feel = nil; bits = [] }
         if new == "stop" { feel = nil; kick(0, -3) }
         if new == "think" || new == "work" { if was != "think" && was != "work" { busyAt = now } } else { busyAt = 0 }
     }
@@ -102,7 +113,15 @@ final class Face {
             if k > 0.5 { for (b, v) in m.gives { gives[b] = v }; if m.orbit { orbit = true }; if let e = m.eyeAs { eyeAs = e } }
         }
         if off, !["listen", "think", "work", "say"].contains(st) { on("asleep") }
-        else if ["listen", "think", "stop"].contains(st) { on(st) }
+        else if st == "listen" { on("listen"); let k = 1 - ease((t - noticeAt - 0.5) / 0.7); if k > 0 { on("notice", k) } }
+        else if st == "think" {
+            // from listening he does not jump into thought: a little nod, "got it", while the paw slides from his ear to his chin
+            let u = t - since, heard = from == "listen", k = ease(heard ? (u - 0.25) / 0.8 : u / 0.45), nod = heard && u < 0.6 ? sin(u / 0.6 * .pi) : 0
+            if heard, k < 1 { on("listen", 1 - k) }
+            on("think", k)
+            if nod > 0 { T[Q.ly.rawValue] += nod * 7; T[Q.sy.rawValue] -= nod * 0.06; T[Q.lo.rawValue] = max(T[Q.lo.rawValue], nod * 0.55); T[Q.mouth.rawValue] = lerp(T[Q.mouth.rawValue], 1, nod); T[Q.mw.rawValue] += nod * 1.4 }
+        }
+        else if st == "stop" { on("stop") }
         else if st == "work" { on(busyAt > 0 && t - busyAt > 45 && t.truncatingRemainder(dividingBy: 24) < 7 ? "push" : "work") }
         else {
             if let a = act { if t > a.till { act = nil } else { on(a.name) } }
@@ -115,8 +134,22 @@ final class Face {
                 if f.new { feel?.new = false; if let b = Feeling.all[f.name]?.burst { shed(b.0, b.1, burst: true) }; if Feeling.all[f.name]?.jump == true { kick(330, 3) } }
             }
         }
-        // now and then he does something small by himself
-        if feel == nil, act == nil, !near, !off, st == "rest", t > nextAct {
+        // an idle act stops the moment he is wanted
+        if let c = cur, let a = Act.all[c.name] {
+            let u = t - c.at
+            if u > a.d || feel != nil || act != nil || off || near || st != "rest" { cur = nil } else {
+                var P = Pose(v: T); a.pose(u, &P, t); T = P.v
+                if let h = a.hit, !c.hit, u > h.at { cur?.hit = true; kick(h.up, h.squash) }
+                if a.squeeze?.contains(u) == true { T[Q.sym.rawValue] = 1; eyeAs = .squeeze }
+            }
+        }
+        // now and then he does something small by himself; half the time a whole act, each one before any comes round again
+        if feel == nil, act == nil, cur == nil, !near, !off, st == "rest", t > nextAct, Bool.random() {
+            if bag.isEmpty { bag = Act.all.keys.shuffled() }
+            let hour = Calendar.current.component(.hour, from: Date()), night = hour >= 23 || hour < 5, pick = night && Bool.random() ? "nap" : bag.removeLast()
+            if !(low && Act.all[pick]!.tall) { play(pick) }
+            nextAct = t + rnd(11, 26)
+        } else if feel == nil, act == nil, cur == nil, !near, !off, st == "rest", t > nextAct {
             let hour = Calendar.current.component(.hour, from: Date()), night = hour >= 23 || hour < 5
             let a = (night ? ["yawn", "yawn", "left", "right", "sleepy", "grin"] : ["left", "right", "left", "right", "grin", "hum", "stretch"]).randomElement()!
             act = (a, t + (["hum": 3.6, "yawn": 2.2, "stretch": 1.5, "sleepy": 4][a] ?? rnd(1, 1.8))); nextAct = t + rnd(11, 26)
@@ -214,7 +247,7 @@ final class Face {
             }
             c.fill(oval(0, 0, rx, ry), with: dark)
             // one white dot and nothing else: Charlie picked these eyes
-            if ry > 4, lo < 0.6, hi < 0.5 { c.fill(oval(-1.8 + self[.think] * 2.6, -ry * 0.45, 2.2, 2.2), with: .color(.white)) }
+            if ry > 4, lo < 0.6, hi < 0.5 { c.fill(oval(-1.8 + self[.think] * 2.6, -ry * 0.45, 2.2 + glint * 1.6, 2.2 + glint * 1.6), with: .color(.white)) }
         }
         if sym > 0.05 {
             var c = at; c.scaleBy(x: sym, y: sym)
@@ -269,11 +302,13 @@ final class Face {
         let dt = last == 0 ? 0 : clamp(t - last, 0, 0.1); last = t; now = t
         var (T, gives) = aim(t)
         func set(_ k: Q, _ v: Double) { T[k.rawValue] = v }
+        glint = lerp(glint, 0, 1 - exp(-dt * 5))
         let chatter = max(0, sin(t * 9) * 0.4 + sin(t * 23) * 0.3 + 0.2)
         level = lerp(level, st == "listen" ? mic : st == "say" ? chatter : 0, 1 - exp(-dt * 20))
         set(.lx, T[Q.lx.rawValue] + tx * 7 * T[Q.follow.rawValue]); set(.ly, T[Q.ly.rawValue] + ty * 5 * T[Q.follow.rawValue])
         side = tanh(sin(t * 0.95) * 5)
-        if T[Q.think.rawValue] > 0.5 { set(.lx, 4 + side * 4); set(.ly, -7.5); set(.lean, -0.1 + sin(t * 1.5) * 0.045) }
+        let th = T[Q.think.rawValue]
+        if th > 0 { set(.lx, lerp(T[Q.lx.rawValue], 4 + side * 4, th)); set(.ly, lerp(T[Q.ly.rawValue], -7.5, th)); set(.lean, lerp(T[Q.lean.rawValue], -0.1 + sin(t * 1.5) * 0.045, th)) }
         // springs, in small steps so a slow frame cannot throw them
         let n = max(1, Int((dt / 0.016).rounded(.up))), d = dt / Double(n), loose: Set<Int> = [Q.up.rawValue, Q.pull.rawValue, Q.sx.rawValue, Q.sy.rawValue, Q.lean.rawValue]
         for _ in 0..<n { for k in P.indices { let s = loose.contains(k); V[k] += ((T[k] - P[k]) * (s ? 210 : 260) - V[k] * (s ? 13 : 27)) * d; P[k] += V[k] * d } }
@@ -315,6 +350,7 @@ final class Face {
             }
         }
         if orbit { for i in 0..<3 { let a = t * 3.4 + Double(i) * tau / 3, z = sin(a), k = 0.72 + z * 0.16; var c = g; c.translateBy(x: cos(a) * 33, y: -98 + z * 6); c.scaleBy(x: k, y: k); c.fill(Face.star, with: .color(color(agy[2]))) } }
+        if let c = cur, let a = Act.all[c.name] { a.draw(g, t - c.at, t) }
         drawBits(g, dt, gives)
     }
 }

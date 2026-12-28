@@ -30,7 +30,7 @@ extension App {
             let mins = max(1, Int((e.startDate.timeIntervalSince(now) / 60).rounded()))
             let t = "**\(e.title ?? "Something")** starts in \(mins) min, at \(f.string(from: e.startDate))."
             note("calendar heads-up")
-            show("say"); caption("Comet", t); feel("curious", 5); live.answer(t, brief: true)
+            show("say"); caption("Comet", t); feel("curious", 5); live.answer(t, brief: true, log: true)
             hideAt = now.addingTimeInterval(15)
             if aloud { speak(plain(t)) }
             return

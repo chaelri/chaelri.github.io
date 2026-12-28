@@ -223,6 +223,24 @@ enum Map {
         due?.cancel()
         let w = DispatchWorkItem { write() }; due = w; DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: w)
     }
+    // The same list for the phone and the watch (`mind.json`): what he can say, most used first. No notes, no pictures.
+    private struct Say: Encodable { let id: String, on: String, say: String, means: String, own: Bool, used: Int }
+    private static var mindWas = Data()
+    private static func mind(_ all: [Node]) {
+        // names the way they are written: "open youtube" reads as "open YouTube"
+        let names = Set(all.map(\.on)).subtracting(["Mac", "Web", "Your projects", "How you like it", "Watch"])
+        func neat(_ t: String) -> String { names.reduce(t) { $0.replacingOccurrences(of: "\\b\(NSRegularExpression.escapedPattern(for: $1))\\b", with: $1, options: [.regularExpression, .caseInsensitive]) } }
+        let list = all.filter { $0.kind != "note" }.enumerated().sorted { ($1.element.used, $0.offset) < ($0.element.used, $1.offset) }.map(\.element)
+            // "own" cannot be taken away: it came with Comet, or is a recipe of Skydive's
+            .map { Say(id: $0.id, on: $0.on, say: neat($0.say), means: $0.means, own: $0.kind == "own" && !$0.id.hasPrefix("say:") || $0.id.hasPrefix("recipe:"), used: $0.used) }
+        let e = JSONEncoder(); e.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        guard let d = try? e.encode(list), d != mindWas else { return }
+        mindWas = d
+        let v = (Date().timeIntervalSince1970 * 1000).rounded(), f = home + "/mind.json"
+        let o = Data("{\"v\":\(Int(v)),\"items\":".utf8) + d + Data("}".utf8)
+        guard FileManager.default.createFile(atPath: f, contents: o, attributes: [.posixPermissions: 0o600]) else { return }
+        DispatchQueue.main.async { app?.live.set("mv", v) }
+    }
     static func write() {
         let n = nodes(), ids = Set(n.map(\.id))
         var allIcons = icons
@@ -231,6 +249,7 @@ enum Map {
         }
         let links = (Jobs.book.links ?? [:]).compactMap { k, v -> Link? in let p = k.components(separatedBy: ">"); return p.count == 2 && ids.contains(p[0]) && ids.contains(p[1]) ? Link(a: p[0], b: p[1], n: v) : nil }.sorted { ($0.a, $0.b) < ($1.a, $1.b) }
         let e = JSONEncoder(); e.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        mind(n)
         guard let d = try? e.encode(All(nodes: n, links: links, icons: allIcons)), d != was else { return }
         was = d; let f = home + "/brain.json"
         try? d.write(to: URL(fileURLWithPath: f), options: .atomic); try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: f)

@@ -4,7 +4,7 @@ set -e
 cd "$(dirname "$0")"
 APP=/tmp/comet-watch/CometWatch.app
 rm -rf /tmp/comet-watch; mkdir -p "$APP"
-xcrun -sdk watchsimulator swiftc -parse-as-library -target arm64-apple-watchos11.0-simulator CometWatch.swift Face.swift -o "$APP/CometWatch"
+xcrun -sdk watchsimulator swiftc -parse-as-library -target arm64-apple-watchos11.0-simulator CometWatch.swift Face.swift Acts.swift -o "$APP/CometWatch"
 cat > "$APP/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
