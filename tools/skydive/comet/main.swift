@@ -1015,8 +1015,8 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     // Kept only when he did not say it again or turn it down in the next 45 s, or a misheard request would teach the wrong job.
     private func learnt(_ q: String) {
         let old = redo.flatMap { $0.q == q ? $0.job : nil }, did = trail; redo = nil
-        toLearn?.cancel()
-        let w = DispatchWorkItem { [weak self] in self?.toLearn = nil; Jobs.learn(q, did, fixing: old) }
+        var w: DispatchWorkItem!
+        w = DispatchWorkItem { [weak self] in if self?.toLearn === w { self?.toLearn = nil }; Jobs.learn(q, did, fixing: old) }
         toLearn = w; DispatchQueue.main.asyncAfter(deadline: .now() + 45, execute: w)
     }
     private func lookAgain(_ at: Date) { Here.look { [weak self] s in if let self, let s, self.busySince == at { self.seen = s } } }
