@@ -105,7 +105,9 @@ enum Timers {
 // nil: not one of these. Otherwise the closure does it and returns what to say.
 func instant(_ raw: String) -> (() -> String)? {
     var t = raw.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: " ,.!?"))
-    t = t.replacingOccurrences(of: "^((please|paki|okay|ok|sige|hey|can you|could you|pwede bang?)[, ]+)+", with: "", options: .regularExpression)
+    t = t.replacingOccurrences(of: "^((please|paki|okay|ok|sige|hey|uh+|um+|can you|could you|pwede bang?)[, ]+)+", with: "", options: .regularExpression)
+    t = t.replacingOccurrences(of: #"^i (?=(?:open|launch|go to|close|quit|mute|unmute|pause|play|skip|lock)\b)"#, with: "", options: .regularExpression)
+    t = t.replacingOccurrences(of: #"^mag[- ]?op[ei]n(?: ng| ang| yung)? "#, with: "open ", options: .regularExpression)
     t = t.replacingOccurrences(of: "( (please|po|nga|naman|for me|muna))+$", with: "", options: .regularExpression)
     func m(_ p: String) -> Bool { t.range(of: "^(" + p + ")$", options: .regularExpression) != nil }
     func rest(_ p: String) -> String? { guard let r = t.range(of: "^(" + p + ")", options: .regularExpression) else { return nil }; let s = t[r.upperBound...].trimmingCharacters(in: CharacterSet(charactersIn: " ,.:")); return s.isEmpty ? nil : s }
