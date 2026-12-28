@@ -663,7 +663,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         }
         if perked, state != "listen" { perked = false }   // something else took over since
         if !perked {
-            guard ["rest", "idle", "stay"].contains(state) else { return }
+            guard ["rest", "idle", "stay", "say"].contains(state) else { return }
             perked = true; js("notice()"); show("listen")
         }
         heardAt = Date(); js("mic(\(v))")

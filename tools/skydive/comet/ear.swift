@@ -205,7 +205,7 @@ final class Ear {
             return
         }
         seg += f; quiet = on ? 0 : quiet + step
-        if rms >= 0.025 { close += 1; if close >= 8, close % 3 == 2 { onVoice(min(1, rms * 16)) } } else if quiet > sec / 2 { hushed() }
+        if on, rms >= max(0.014, floor * 3.2) { close += 1; if close >= 3, close % 2 == 1 { onVoice(min(1, rms * 16)) } } else if quiet > sec / 2 { hushed() }
         if command {
             let wait = Int(Talk.pause(said) * 16000)
             // his last words are still being written down: they may say he is not done
