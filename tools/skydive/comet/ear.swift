@@ -335,7 +335,8 @@ final class Mic {
     }
     func start() throws {
         let i = engine.inputNode
-        let cancel = Mic.onSpeakers()
+        // the no-cancel file turns the canceller off, to see whether it is what garbles his words
+        let cancel = Mic.onSpeakers() && !FileManager.default.fileExists(atPath: NSHomeDirectory() + "/Library/Application Support/Comet/no-cancel")
         if i.isVoiceProcessingEnabled != cancel { engine.stop(); i.removeTap(onBus: 0); try? i.setVoiceProcessingEnabled(cancel) }
         if i.isVoiceProcessingEnabled { i.voiceProcessingOtherAudioDuckingConfiguration = .init(enableAdvancedDucking: false, duckingLevel: .min) }
         else if var d = Mic.builtIn(), let u = i.audioUnit { AudioUnitSetProperty(u, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0, &d, 4) }
