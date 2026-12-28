@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8">
+<style>
+*{box-sizing:border-box;margin:0}html,body{height:100%;overflow:hidden;background:transparent;font:400 16px/24px ui-rounded,-apple-system,system-ui;color:rgba(255,255,255,.88);-webkit-user-select:none;cursor:default}
+canvas{position:absolute;inset:0;width:600px;height:240px}
+#p{position:absolute;width:432px;padding:16px 24px 16px 120px;opacity:0;transition:opacity .1s}#p.left{padding:16px 120px 16px 24px}#p.on{opacity:1;transition:opacity .2s .12s}
+b{color:#fff;font-weight:700;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.n{display:flex;align-items:baseline;gap:12px;margin-top:4px}.n strong{font-size:38px;line-height:48px;color:#fff;font-variant-numeric:tabular-nums;letter-spacing:-.01em}.n span,.s{font-size:15px;color:rgba(255,255,255,.84);font-variant-numeric:tabular-nums}
+.s{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.bar{display:flex;gap:3px;height:10px;margin:8px 0;position:relative}.bar i{display:block;min-width:5px;border-radius:5px;background:rgba(255,255,255,.2);overflow:hidden}.bar u{display:block;height:100%;border-radius:5px}
+.bar.go i{flex:1}.bar.go u{width:36%;animation:go 1.5s ease-in-out infinite alternate}@keyframes go{to{transform:translateX(178%)}}
+</style><body><canvas id="c" width="1200" height="480"></canvas><div id="p"></div>
+<script src="face.js"></script><script src="partner.js"></script>

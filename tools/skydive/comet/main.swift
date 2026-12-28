@@ -115,6 +115,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     // jobs that run behind the main one; done ones wait here until Charlie has seen them
     final class Side { let id = String(UUID().uuidString.prefix(8)), brain: Brain, q: String, at = Date(); var now = "Starting", answer: String?, bad = false, end: Date?, checks: String?, told = false; init(_ b: Brain, _ q: String) { brain = b; self.q = q } }
     var sides: [Side] = []
+    let partner = Partner()   // shows what goes on without Comet
     var begun = 0, starting = false, readied = false, script: [[String]] = [], cwd = NSHomeDirectory(), growing = Date.distantPast
     var trail: [(name: String, cmd: String, failed: Bool)] = [], open: [String: Int] = [:]   // this request's own steps, for Replay
     var replaying: Process?, replayed: (q: String, job: String, at: Date)?, redo: (q: String, job: String)?, judging = false, dropLearn: String?, freshJob: (name: String, q: String, at: Date, isNew: Bool)?, unsure: (q: String, at: Date)?, seen: Here.Seen?, fresh: (id: String, q: String, at: Date)?
@@ -166,7 +167,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     var wantedAt = Date(), ducked = false
     private var away: CGFloat = 0, awayBy = CGPoint.zero, slider: Timer?   // away: 0 is his own spot, 1 is past the edge
     func peekaboo(_ now: Date) {
-        let wanted = !hidden || busy || typing || dragging || robot || hideAt != nil || !rects.isEmpty || ["listen", "think", "work", "say", "stop"].contains(state)
+        let wanted = !hidden || busy || typing || dragging || robot || partner.moving || hideAt != nil || !rects.isEmpty || ["listen", "think", "work", "say", "stop"].contains(state)
         if wanted {
             wantedAt = now
             guard ducked else { return }
@@ -209,6 +210,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         panel.appearance = NSAppearance(named: .darkAqua); panel.contentView = back; panel.isReleasedWhenClosed = false
         let ui = URL(fileURLWithPath: repo + "/tools/skydive/comet/ui.html")
         web.loadFileURL(ui, allowingReadAccessTo: ui.deletingLastPathComponent())
+        partner.onSplit = { [weak self] d in self?.js("pass(\(d))") }; partner.onBack = { [weak self] in self?.js("gulp()") }; partner.below = { [weak self] in self?.panel }
         place(); panel.orderFrontRegardless()
         useClaude = defaultClaude
         live.set("brain", defaultClaude ? "claude" : "gemini")
@@ -315,7 +317,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             buddyPos = NSPoint(x: s.frame.midX, y: vf.maxY - 76)
             flipped = false
             panel.setFrame(NSRect(x: s.frame.midX - size.width / 2 + awayBy.x * away, y: vf.maxY - size.height + awayBy.y * away, width: size.width, height: size.height), display: true)
-            lay("layout(false,0,true)")
+            lay("layout(false,0,true)"); partner.follow(buddyPos, on: vf)
             savePos()
             return
         }
@@ -330,6 +332,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         let px = buddyPos.x - (hillX + 80) + awayBy.x * away
         let py = (flipped ? (buddyPos.y - 80) : (buddyPos.y + 80 - size.height)) + awayBy.y * away
         panel.setFrame(NSRect(x: px, y: py, width: size.width, height: size.height), display: true)
+        partner.follow(buddyPos, on: vf)
         // Shift bubble horizontally if buddy sits near left/right edge so answers never clip
         let halfBubble: CGFloat = 204
         var dx: CGFloat = 0
@@ -732,7 +735,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             held = nil; ear.cancel()
             if staying { hold(); toast("Cancelled.", "stay", secs: 2, phone: false) } else { rest() }
         case .stop: stop()
-        case .stopSides: let n = sides.filter { $0.answer == nil && $0.checks == nil }.count; sides.forEach { $0.brain.stop() }; sides = []; showSides(); finish(n == 0 ? "Nothing is running on the side." : "**Stopped** \(n) side job\(n == 1 ? "" : "s").")
+        case .stopSides: let n = sides.filter { $0.answer == nil && $0.checks == nil }.count + stopHandoffs(); sides.forEach { $0.brain.stop() }; sides = []; showSides(); finish(n == 0 ? "Nothing is running on the side." : "**Stopped** \(n) side job\(n == 1 ? "" : "s").")
         case .side(let more): aside(more)
         case .active(let on):
             active = on
@@ -1163,6 +1166,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     // once a second: timers, side jobs, room cooldown, idle auto-pause, and next chat prep
     private func second() {
         Timers.due().forEach(ring)
+        partnerBeat()
         tellSides()
         headsUp()
         if roomUI, Date() >= roomChatUntil { roomUI = false; js("setRoom(false)") }
@@ -1296,7 +1300,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     }
     func beat() {
         let m = NSEvent.mouseLocation, f = panel.frame, x = m.x - f.minX, y = m.y - f.minY, now = Date()
-        peekaboo(now)
+        peekaboo(now); partner.beat(m, robot: robot)
         let hill = hillRect()
         let over = hill.contains(CGPoint(x: x, y: y)) || rects.contains { $0.insetBy(dx: -4, dy: -4).contains(CGPoint(x: x, y: f.height - y)) }
         let pass = !dragging && (robot || !over)
@@ -1530,6 +1534,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         if let a = d["answer"] { finish(a, who: "Comet") }   // to look at an answer without asking anything
         if d["caption"] != nil { caption(d["who"] ?? "", d["caption"]!) }
         if let f = d["feel"] { feel(f, 5) }   // to look at a mood
+        if let v = d["partner"] { v.hasPrefix("/") ? partner.snap(v) : partner.peek(Double(v) ?? 5) }   // to look at his progress without pointing at him
         if let h = d["hold"] { js("hold(\(h != "0"))") }   // to look at the ring without a finger
         if d["newchat"] != nil { newChat() }
         if let p = d["snap"] { web.takeSnapshot(with: nil) { i, _ in if let r = i?.tiffRepresentation, let b = NSBitmapImageRep(data: r) { try? b.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: p)) } } }

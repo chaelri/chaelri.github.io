@@ -94,6 +94,10 @@ let shutT=0,shutting=false;
 const keep=()=>{clearTimeout(shutT);shutting=false};
 const layout=(flip,dx,dock)=>{isFlip=!!flip;bxShift=dx||0;B.style.maxWidth=bxShift?'356px':'';/* by a side, the widest box that still stays on screen */document.body.classList.toggle('flip',isFlip);document.body.classList.toggle('docked',!!dock);rects()};
 const state=(st,busy)=>{Face.state(st);document.body.classList.toggle('rest',st=='rest');B.classList.toggle('busy',!!busy);B.classList.toggle('stop',st=='stop')};
+// He hands a job to his partner: he swells, a drop pinches off him (partner.js draws the drop, on the same clock), and later he takes it back in.
+let passing=[];const pass=dir=>{passing.forEach(clearTimeout);s.pose={sx:1.16,sy:.94,squig:.8,mouth:0,brow:1,browA:-.2,lid:.2};
+passing=[setTimeout(()=>{s.pose={sx:1.08,sy:.95,follow:0,lx:7*dir}},750),setTimeout(()=>{s.pose=null;Face.kick(120,2.8);if(s.st!='listen')Face.set('proud',2)},1600)]};
+const gulp=()=>{Face.kick(0,-5);if(s.st!='listen'&&s.st!='say')Face.set('happy',2)};
 const setOff=on=>{s.off=!!on;document.body.classList.toggle('off',s.off)};
 const setRoom=on=>{s.room=!!on};
 const setEyes=mode=>{s.eyes=mode|0};

@@ -1,8 +1,9 @@
 // Comet's body, face and feelings. One set of numbers (P) describes how he looks; a mood is a few of those numbers.
 // Every number is on a spring, so any mood melts into any other. Everything is drawn inside his own 160 px, nothing around him.
 // Look at all of them: face-sheet.html, or `comet send feel=love`.
-const Face = (() => {
-  const TAU = Math.PI * 2, INK = '#0E1530', AGY = ['#4285F4', '#EA4335', '#FBBC04', '#34A853'], GREY = [112, 120, 146];
+// look: other colours (c, c5, p) and something on his head (wear), for his partner in partner.js
+const makeFace = (look = {}) => {
+  const TAU = Math.PI * 2, INK = '#0E1530', AGY = look.c || ['#4285F4', '#EA4335', '#FBBC04', '#34A853'], GREY = [112, 120, 146];
   const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), lerp = (a, b, t) => a + (b - a) * t, mix = (a, b, t) => a.map((v, i) => lerp(v, b[i], t)), css = (c, a = 1) => `rgba(${c.map(v => Math.round(v)).join()},${a})`;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rnd = (a, b) => a + Math.random() * (b - a), pick = l => l[Math.floor(Math.random() * l.length)];
 
@@ -121,6 +122,7 @@ const Face = (() => {
       } else if (a == 'blink') blinkAt = t; else act = { name: a, till: t + ({ hum: 3.6, yawn: 2.2, stretch: 1.5, sleepy: 4 }[a] || rnd(1, 1.8)) };
       nextAct = t + rnd(11, 26);
     }
+    for (const k in s.pose) T[k] = s.pose[k];   // held in a pose from outside, over any mood
     return [T, does];
   }
 
@@ -223,7 +225,7 @@ const Face = (() => {
     g.fillStyle = css(tone(AGY[0])); g.fillRect(-70, -110, 140, 140);
     // the colours turn over inside him while he thinks, and swell with Charlie's voice while he listens
     const turn = (x, y, k) => { const a = t * 1.7 + k * TAU / 4; return [lerp(x, Math.cos(a) * 38, T * .8), lerp(y, -52 + Math.sin(a) * 42, T * .8)] }, W = 1 + lv * .34 * P.ear;
-    G(...turn(-44, -30 + o, 2), 62 * W, AGY[3]); G(...turn(10 + o, -104, 3), 56 * W, AGY[1]); G(...turn(-30, -82 - o * .5, 2.9), 42 * W, AGY[2]); G(...turn(48, -52, 0), 50 * W, '#5B6CF0'); G(0, 0, 60, AGY[0]);
+    G(...turn(-44, -30 + o, 2), 62 * W, AGY[3]); G(...turn(10 + o, -104, 3), 56 * W, AGY[1]); G(...turn(-30, -82 - o * .5, 2.9), 42 * W, AGY[2]); G(...turn(48, -52, 0), 50 * W, look.c5 || '#5B6CF0'); G(0, 0, 60, AGY[0]);
     if (P.warm > .02) { const q = g.createRadialGradient(0, -42, 4, 0, -42, 62); q.addColorStop(0, `rgba(255,138,178,${.75 * P.warm})`); q.addColorStop(1, 'rgba(255,138,178,0)'); g.fillStyle = q; g.fillRect(-70, -110, 140, 140) }
     g.fillStyle = 'rgba(255,255,255,.26)'; g.beginPath(); g.ellipse(-17, -80, 13, 6, -.7, 0, TAU); g.fill(); g.restore();
   }
@@ -269,7 +271,7 @@ const Face = (() => {
   function paw(g, e, k, hx, hy) {
     if (k < .04) return;
     // a short arm: the shoulder sits on his side, just under the hand
-    const sy = clamp(hy + 27, -50, -13), sx = e * 36 * Math.pow(1 - Math.pow(-sy / 98, 2.2), .6), x = lerp(sx, e * hx, k), y = lerp(sy, hy, k), c = rgb(e > 0 ? '#8DB2FF' : '#7FD19A'), far = Math.hypot(x - sx, y - sy) < 6;
+    const sy = clamp(hy + 27, -50, -13), sx = e * 36 * Math.pow(1 - Math.pow(-sy / 98, 2.2), .6), x = lerp(sx, e * hx, k), y = lerp(sy, hy, k), c = rgb((look.p || ['#8DB2FF', '#7FD19A'])[e > 0 ? 0 : 1]), far = Math.hypot(x - sx, y - sy) < 6;
     const c2 = mix(c, GREY, clamp(P.grey, 0, 1)), q = g.createLinearGradient(sx, sy, x, y); q.addColorStop(0, css(c2, 0)); q.addColorStop(.45, css(c2, .8)); q.addColorStop(1, css(c2, 1));
     g.save(); g.globalAlpha *= clamp(k * 1.4, 0, 1); g.lineCap = 'round';
     const arm = (st, w, d) => { g.strokeStyle = st; g.lineWidth = w; g.beginPath(); g.moveTo(sx, sy + d); g.quadraticCurveTo((sx + x) / 2 + e * 5, (sy + y) / 2 + 5 + d, x, y + d); g.stroke() };
@@ -294,7 +296,7 @@ const Face = (() => {
       V[k] += ((goal - P[k]) * K - V[k] * C) * d; P[k] += V[k] * d;
     }
     for (const k in P) moving = Math.max(moving, Math.abs(V[k]) / (k == 'rx' || k == 'ry' || k == 'lax' || k == 'lay' || k == 'up' || k == 'pull' ? 30 : k == 'lx' || k == 'ly' || k == 'mw' ? 8 : 1));
-    lively = cur || feel || act || bits.length || s.drag || moving > .12 || s.glint > .02 || s.level > .03 || !['rest', 'idle', 'stay'].includes(s.st) ? 1 : 0;
+    lively = cur || s.pose || feel || act || bits.length || s.drag || moving > .12 || s.glint > .02 || s.level > .03 || !['rest', 'idle', 'stay'].includes(s.st) ? 1 : 0;
 
     const lv = s.level, br = Math.sin(t * (2 / Math.sqrt(P.breathe))) * .02 * P.breathe, hop = Math.abs(Math.sin(t * 6)) * P.hop, type = P.type, ear = P.ear;
     g.save(); g.translate(P.shake * Math.sin(t * 38) * 1.7, 46 - hop * 13 - Math.max(-6, P.up * .9) + P.sink * 2);
@@ -316,9 +318,10 @@ const Face = (() => {
     // what he hears, right at his ear and nowhere else
     if (ear > .1) for (let i = 0; i < 2; i++) { const a = ear * clamp(lv * 2.6 - i * .45, 0, 1); if (a < .03) continue; g.strokeStyle = AGY[i ? 2 : 0]; g.globalAlpha = a; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath(); g.arc(50, -66, 13 + i * 8 + lv * 3, -.95, .25); g.stroke(); g.globalAlpha = 1 }
     if (does.orbit) for (let i = 0; i < 3; i++) { const a = t * 3.4 + i * TAU / 3, z = Math.sin(a); g.save(); g.translate(Math.cos(a) * 33, -98 + z * 6); g.scale(.72 + z * .16, .72 + z * .16); shapes.spark(g); g.strokeStyle = 'rgba(14,21,48,.42)'; g.lineWidth = 2; g.stroke(); g.fillStyle = AGY[2]; g.fill(); g.restore() }
-    if (cur) ACTS[cur.name].draw(g, t - cur.at, t);
+    look.wear?.(g); if (cur) ACTS[cur.name].draw(g, t - cur.at, t);
     drawBits(g, dt, does);
     g.restore();
   }
   return { s, draw, state, notice, set, kick, pull, KNOWS, AGY, get lively() { return lively }, hear: v => { s.hearTill = now + 1.6; if (v != null) s.mic = v } };
-})();
+};
+const Face = makeFace();
