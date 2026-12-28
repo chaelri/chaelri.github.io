@@ -1008,6 +1008,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         guard let u = unsure, Date().timeIntervalSince(u.at) < 45 else { return }
         if Jobs.sameSaid(u.q, q) {
             toLearn?.cancel(); toLearn = nil; unsure = nil
+            if busy { note("said again, dropping the misheard one"); interrupt(keepEar: true) }
             LocalAI.shared.match(q) { h in if let h, h.job.value.isEmpty { Jobs.alias(u.q, h.job.name) } }
         } else if Size.rejects(q) || q.range(of: #"^\W*(no|not|mali|wrong|hindi|undo|balik mo|ibalik)\b"#, options: [.regularExpression, .caseInsensitive]) != nil { toLearn?.cancel(); toLearn = nil; unsure = nil }
     }
