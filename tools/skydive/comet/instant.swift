@@ -112,6 +112,7 @@ func instant(_ raw: String) -> (() -> String)? {
     func m(_ p: String) -> Bool { t.range(of: "^(" + p + ")$", options: .regularExpression) != nil }
     func rest(_ p: String) -> String? { guard let r = t.range(of: "^(" + p + ")", options: .regularExpression) else { return nil }; let s = t[r.upperBound...].trimmingCharacters(in: CharacterSet(charactersIn: " ,.:")); return s.isEmpty ? nil : s }
     if m("(show( me)?|let me see|can i see|call|(i)?pakita( mo)?|labas mo)( (your|ur|the|yung|ang|si))? (partner|builder)( mo)?") { return { DispatchQueue.main.async { Partner.visit() }; return "Here's my partner." } }
+    if m("(can you |do you )?hear me|are you (there|listening)|naririnig mo( ba)?( ako| ko)?") { return { "Yes, I can hear you." } }
     // the camera window
     if m("(open|show( me)?( on)?|turn on|buksan( mo)?( ang| yung)?|ipakita( mo)?( ang| yung)?) (the |my )?(mac )?(camera|cam|mirror)( window| screen)?") { return { Mirror.shared.open() } }
     if Mirror.shared.isOpen, m("(close|hide|turn off|stop|isara( mo)?( ang| yung)?|patayin( mo)?( ang| yung)?) (the |my )?(mac )?(camera|cam|mirror)( window| screen)?") { return { Mirror.shared.close() } }
