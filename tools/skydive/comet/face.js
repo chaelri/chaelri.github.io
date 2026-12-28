@@ -123,6 +123,8 @@ const makeFace = (look = {}) => {
       nextAct = t + rnd(11, 26);
     }
     for (const k in s.pose) T[k] = s.pose[k];   // held in a pose from outside, over any mood
+    // both hands on the picture he holds: under his chin, or up over his head when he sits low on the screen (s.hold.up)
+    if (s.hold) { cur = null; const y = s.hold.up ? -95 : -15; Object.assign(T, { rk: 1, lk: 1, rx: s.hold.r, lax: s.hold.l, ry: y, lay: y, type: 0, wig: 0 }) }
     return [T, does];
   }
 
@@ -313,8 +315,12 @@ const makeFace = (look = {}) => {
     const talk = s.st == 'say' ? lv * .8 : 0; mouth(g, X * .75, Y + 17.5 + P.think * -.5, talk, t);
     // paws: a chin tapped while thinking, a hand behind the ear, typing, waving
     const tap = P.think * Math.max(0, Math.sin(t * 5.2)) * 2.5 * (Math.sin(t * 1.3) > -.2 ? 1 : 0), wave = P.wig * Math.sin(t * 11) * 8;
+    if (s.hold) {
+      const m = g.getTransform(), y = s.hold.up ? -95 : -15, o = s.over; s.grip = { x: (m.c * y + m.e) / 2, y: (m.d * y + m.f) / 2, r: Math.atan2(m.b, m.a) };
+      o.setTransform(m); paw(o, 1, P.rk, P.rx, P.ry); paw(o, -1, P.lk, P.lax, P.lay);   // in front of the picture, and the picture in front of him
+    } else {
     paw(g, 1, P.rk, P.rx + wave + P.think * X * .6, P.ry - tap - type * Math.max(0, Math.sin(t * 13)) * 5 + Math.abs(wave) * .25);
-    paw(g, -1, P.lk, P.lax + P.wig * Math.sin(t * 11 + 1) * 6, P.lay - type * Math.max(0, -Math.sin(t * 13)) * 5);
+    paw(g, -1, P.lk, P.lax + P.wig * Math.sin(t * 11 + 1) * 6, P.lay - type * Math.max(0, -Math.sin(t * 13)) * 5); }
     // what he hears, right at his ear and nowhere else
     if (ear > .1) for (let i = 0; i < 2; i++) { const a = ear * clamp(lv * 2.6 - i * .45, 0, 1); if (a < .03) continue; g.strokeStyle = AGY[i ? 2 : 0]; g.globalAlpha = a; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath(); g.arc(50, -66, 13 + i * 8 + lv * 3, -.95, .25); g.stroke(); g.globalAlpha = 1 }
     if (does.orbit) for (let i = 0; i < 3; i++) { const a = t * 3.4 + i * TAU / 3, z = Math.sin(a); g.save(); g.translate(Math.cos(a) * 33, -98 + z * 6); g.scale(.72 + z * .16, .72 + z * .16); shapes.spark(g); g.strokeStyle = 'rgba(14,21,48,.42)'; g.lineWidth = 2; g.stroke(); g.fillStyle = AGY[2]; g.fill(); g.restore() }

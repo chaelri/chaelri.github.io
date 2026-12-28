@@ -116,6 +116,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     final class Side { let id = String(UUID().uuidString.prefix(8)), brain: Brain, q: String, at = Date(); var now = "Starting", answer: String?, bad = false, end: Date?, checks: String?, told = false; init(_ b: Brain, _ q: String) { brain = b; self.q = q } }
     var sides: [Side] = []
     let partner = Partner()   // shows what goes on without Comet
+    let picker = Picker(); var snapping = false, snapRun = 0, mineToClose = false, picAsked: String?, boxShift: CGFloat = 0   // held.swift
     var begun = 0, starting = false, readied = false, script: [[String]] = [], cwd = NSHomeDirectory(), growing = Date.distantPast
     var trail: [(name: String, cmd: String, failed: Bool)] = [], open: [String: Int] = [:]   // this request's own steps, for Replay
     var replaying: Process?, replayed: (q: String, job: String, at: Date)?, redo: (q: String, job: String)?, judging = false, dropLearn: String?, freshJob: (name: String, q: String, at: Date, isNew: Bool)?, unsure: (q: String, at: Date)?, seen: Here.Seen?, fresh: (id: String, q: String, at: Date)?
@@ -237,6 +238,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         }
         // Esc anywhere on the Mac stops me: thinking, working, speaking or listening. Skydive's own Esc is marked and ignored.
         let esc: (NSEvent) -> Void = { [weak self] e in
+            if e.keyCode == 53, let self, self.snapping { return self.stopSnap() }
             guard e.keyCode == 53, e.cgEvent?.getIntegerValueField(.eventSourceUserData) != 0x5D1BE, let self, self.busy || self.isSpeaking || self.state == "listen" else { return }
             self.stop()
         }
@@ -317,7 +319,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             buddyPos = NSPoint(x: s.frame.midX, y: vf.maxY - 76)
             flipped = false
             panel.setFrame(NSRect(x: s.frame.midX - size.width / 2 + awayBy.x * away, y: vf.maxY - size.height + awayBy.y * away, width: size.width, height: size.height), display: true)
-            lay("layout(false,0,true)"); partner.follow(buddyPos, on: vf)
+            boxShift = 0; lay("layout(false,0,true)"); partner.follow(buddyPos, on: vf)
             savePos()
             return
         }
@@ -339,7 +341,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         if buddyPos.x - halfBubble < vf.minX + 12 { dx = (vf.minX + 12) - (buddyPos.x - halfBubble) }
         else if buddyPos.x + halfBubble > vf.maxX - 12 { dx = (vf.maxX - 12) - (buddyPos.x + halfBubble) }
         dx = max(-132, min(132, dx))
-        lay("layout(\(flipped),\(Int(dx.rounded())),false)")
+        boxShift = dx.rounded(); lay("layout(\(flipped),\(Int(dx.rounded())),false)")
         savePos()
     }
     // The display lights up before Charlie unlocks it, so both have to be clear before the mic opens again.
@@ -523,6 +525,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             // A clear new order ("open YouTube") is its own request, not more of the last one: it keeps the fast path.
             if !gating, !Jobs.order(clean), let v = lastVoice, began(pcm) < v.at.addingTimeInterval(8) { return goesOn(v, clean, rms, pcm) }
             // A clear order, said up close in active mode, is not put up for judgement: the quick gate turned down "Open Mentalist".
+            if active, voiced(pcm, or: rms) >= 0.012, Snap.want(clean) != nil || pic != nil && Snap.down(clean) { return act(.direct(clean), clean) }
             if active, voiced(pcm, or: rms) >= 0.012, clean.range(of: #"^\W*((ok|okay|please|and|now|then|tapos|paki)\W+)*(open|play|pause|resume|close|search|go to|go back|scroll|buksan|isara|i-?play|hanapin)\b\W+\w"#, options: [.regularExpression, .caseInsensitive]) != nil { return act(.direct(clean), clean) }
             // Gate 4: Route unnamed stay-mode speech as .followUp (never .direct) so the fast gate filters side talk
             return act(.none, clean)
@@ -585,7 +588,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         let expecting = Date() < expectUntil
         if c != .none { expectUntil = .distantPast }
         let dispatch: (String, Why) -> Void = { q, why in
-            if why != .followUp, self.eyes.mode != .off, Eyes.visualCue(q), case .ask = route(q) {   // overheard talk is judged first, the picture comes after
+            if why != .followUp, self.eyes.mode != .off, Eyes.visualCue(q), Snap.want(q) == nil, self.pic == nil, case .ask = route(q) {   // overheard talk is judged first, the picture comes after
                 self.eyes.snap { path in
                     self.take(q, why, images: path.map { [$0] } ?? [])
                 }
@@ -712,6 +715,8 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             let prompt = q.isEmpty ? "Look at the attached image." : q
             return askAgent(prompt, why, images: images)
         }
+        if pictures(t, why) { return }   // even while other work runs
+        let ofPic = pic != nil && Snap.about(t)   // needs eyes, so it goes to the agent
         // the camera window opens and closes even while other work runs
         if why == .asked, busy, t.range(of: #"\b(camera|cam|mirror)\W*$"#, options: [.regularExpression, .caseInsensitive]) != nil, let run = instant(t) {
             phoneAsks.remove(t); let a = run(); toast(a.replacingOccurrences(of: "**", with: "")); return
@@ -728,7 +733,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
                 Jobs.wrong(r.job, r.q); redo = nil; replayed = nil; note("job \(r.job) was wrong for that")
                 return askAgent(r.q + "\n(You did this the way it was done last time and Charlie says: " + t + ")", why, images: [], big: true)
             }
-            if images.isEmpty, let job = Jobs.exact(t) { return again(t, job, "", why) }   // these very words worked before
+            if !ofPic, let job = Jobs.exact(t) { return again(t, job, "", why) }   // these very words worked before
         }
         switch route(t) {
         case .cancel:
@@ -774,7 +779,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         case .ask(let q):
             guard !q.isEmpty else { return rest() }
             // the small model on this Mac first: a job it knows is done without Claude
-            let mayLocal = !busy && !judging && (why == .asked || why == .followUp && active && Jobs.order(q)) && !Mirror.shared.isOpen && !claude.wantOpus
+            let mayLocal = !busy && !judging && (why == .asked || why == .followUp && active && Jobs.order(q)) && !Mirror.shared.isOpen && !claude.wantOpus && !ofPic
             // "play <title>" needs no model: the title is what comes after "play"
             if mayLocal, let title = Jobs.song(q), let job = Jobs.book.jobs.first(where: { $0.name == "play_song" }) { return again(q, job, title, why) }
             // "open the first": means something only on the page he is on
@@ -861,7 +866,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             let chat = recent.suffix(4).map { "Charlie: \($0.q.prefix(200))\n\($0.who): \($0.a.prefix(350))" }.joined(separator: "\n")
             // what he asked last, while its answer may still come; talk to Karla in between does not use it up
             gateAsked = at < expectUntil
-            let gatePrompt = Gate.prompt(q, chat: chat, asked: gateAsked ? recent.last.map { String($0.a.suffix(300)) } : nil, active: active)
+            let gatePrompt = Gate.prompt(q, chat: chat + (pic.map { "\n(You are holding the \($0.what). Something to do with it, like \"send it\", \"i-post mo\" or \"what does it say\", is for you.)" } ?? ""), asked: gateAsked ? recent.last.map { String($0.a.suffix(300)) } : nil, active: active)
             small.ask(gatePrompt) { [weak self] a, err in self?.answered(self!.small, me, q, why, at, false, a, err) }
             return
         }
@@ -871,6 +876,9 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         readied = false; prefs.set(at, forKey: "talked")
         // the camera window is open: what he is showing goes along with what he says
         var images = images
+        // the picture in his hands goes along when this may be about it
+        let withPic = images.isEmpty && Snap.about(q) ? pic : nil; picAsked = withPic?.path
+        if let withPic, FileManager.default.fileExists(atPath: withPic.look) { images = [withPic.look] }
         if images.isEmpty, !(big ? phoneBig : phoneAsks.contains(q)), let shown = Mirror.shared.snap() { images = [shown] }
         let quick = !big && why == .asked && images.isEmpty && cut.isEmpty && useClaude && !claude.wantOpus && Size.small(q) && !Size.feedback(q) && !Size.rejects(q), b = quick ? small : brain
         // turned down twice within a few turns: no third guess, he picks from a few
@@ -910,6 +918,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             let notes = known ? Notes.fitting(q) : []
             let fit = notes.isEmpty ? "" : "\n\n(Your memory notes that may fit; open one next to `\(Notes.memory)` only if you need more:\n" + notes.joined(separator: "\n") + ")"
             claude.effort = claude.wantOpus || Size.deep(q) ? nil : "low"
+            let hands = known ? picNote(withPic != nil) : ""
             // the look at his screen is taken now, so no turn is spent on it
             let aboutHim = about, see = images.isEmpty && known && (phone ? q.range(of: #"\bscreen\b"#, options: [.regularExpression, .caseInsensitive]) != nil : Size.here(q))
             starting = true
@@ -917,7 +926,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
                 guard let self, self.begun == me else { return }
                 self.starting = false
                 let head = !known || camera || now.isEmpty ? "" : "(On his Mac right now: \(now)." + (shot != nil ? " The picture is his screen as he asked; look at it before taking your own." : "") + ")\n"
-                b.ask(away + cameraNote + cut + judge + aboutHim + head + before + q + fit, images: images + (shot.map { [$0] } ?? []), done: answered)
+                b.ask(away + hands + cameraNote + cut + judge + aboutHim + head + before + q + fit, images: images + (shot.map { [$0] } ?? []), done: answered)
             }
         }
         // Quiet working mode: switch mic to wake-word + stop only so room conversation never interrupts progress.
@@ -1012,6 +1021,8 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         if let err { let say = err.count > 160 ? "\(b.name) had a problem. Try again." : err; live.answer(say, bad: true); show("stop"); caption(b.name, say); hideAt = Date().addingTimeInterval(6); feel("sorry", 5); hold() }
         else {
             finish(text.isEmpty ? "Done." : text, who: b.name, mood: b.mood)
+            // done with it: his hands are free again. After a question he keeps it, there may be another; a new version he was given stays too.
+            if let used = picAsked, plain(text).range(of: #"^\W*(done|sent|saved|posted|copied|uploaded|shared|printed|emailed)\b"#, options: [.regularExpression, .caseInsensitive]) != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in if let self, self.pic?.path == used, !self.busy { self.putDown() } } }
             if why == .asked || why == .passed, !pictures, b === claude || b === gemini, tries(q) {
                 if let w = Here.learn(q, trail, seen) { redo = nil; Here.keep(w); Map.done(w.id); fresh = (w.id, q, Date()); note("learned what that means on \(w.on)") } else { learnt(q) }
             }
@@ -1423,7 +1434,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         case "ready":
             js("brain('\(brain.name)')")
             ready = true; laid = ""; js("setOff(\(paused))")
-            applyPosition()
+            applyPosition(); holdAgain()
             js("setEyes(\(eyes.mode == .off ? 0 : eyes.isLiveActive ? 2 : 1))")
             if let note = prefs.string(forKey: "restartedNote") {
                 prefs.removeObject(forKey: "restartedNote")
@@ -1450,7 +1461,9 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             take(text, images: paths)
         case "close": keep = false; closeType()
         case "stop": stop()
-        case "dismiss": dismiss()
+        case "dismiss": snapping ? stopSnap() : dismiss()
+        case "drop": putDown()
+        case "open": if let p = pic { NSWorkspace.shared.open(URL(fileURLWithPath: p.path)) }
         case "brain": useClaude.toggle(); usedAt = Date(); js("brain('\(brain.name)')"); brain.warm()
         default: break
         }
@@ -1521,6 +1534,9 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         if d["phone"] != nil || d["phoneAsk"] != nil || d["phoneVoice"] != nil { return fromPhone(d) }
         if let t = d["ask"] { take(t) }
         if let r = d["restart"] { restart(r == "1" ? nil : r) }
+        if let f = d["stand"] { Mirror.shared.stand = Snap.load(f) }   // stand=picture.jpg, then `comet photo`: the whole way without a camera; stand= ends it
+        if let s = d["shoot"] { shootFor(s) }
+        if let p = d["pic"] { holdFile(p) }
         if d["type"] != nil { openType(hover: false) }
         if let f = d["hear"], let c0 = try? AVAudioFile(forReading: URL(fileURLWithPath: f)), let c = Mic.converter(c0.processingFormat), let b = AVAudioPCMBuffer(pcmFormat: c0.processingFormat, frameCapacity: AVAudioFrameCount(c0.length)) {
             // a recording instead of the mic, at real speed, to test the whole way
@@ -1681,6 +1697,24 @@ case "restart":
     print("Comet restarts itself once you have answered. Do not kill it.")
 case "told": // told "answer" "request" minutes: how a side job's answer would read
     print(App.told(App.answerOnly(args[1]), about: args[2], at: Date().addingTimeInterval(-60 * (Double(args.count > 3 ? args[3] : "0") ?? 0))))
+case "want": for a in args.dropFirst() { print(Snap.want(a).map { "\($0.want)" + ($0.then.isEmpty ? "" : "  then: \($0.then)") } ?? (Snap.down(a) ? "put down" : Snap.again(a) ? "again" : Snap.about(a) ? "- (about it)" : "-"), "|", a) }
+case "find":   // find "the error" picture.png out.png: the part of a picture that shows it
+    let img = Snap.load(args[2])!, t0 = Date()
+    Snap.find(args[1], in: img) { r in
+        print(r.map { "\($0)" } ?? "not found", String(format: "%.1fs", Date().timeIntervalSince(t0)))
+        if let r, args.count > 3, let c = img.cropping(to: r) { try? Snap.data(c)?.write(to: URL(fileURLWithPath: args[3])) }; exit(0)
+    }
+    RunLoop.main.run()
+case "photo", "screenshot":   // photo | screenshot [full | window NAME | the part to look for]: he takes it and holds it; prints where it is
+    let kind = args[0] == "photo" ? "photo" : args.count < 2 ? "pick" : args[1] == "full" ? "full" : args[1] == "window" ? "window\t" + args.dropFirst(2).joined(separator: " ") : "thing\t" + args.dropFirst().joined(separator: " ")
+    let told = NSTemporaryDirectory() + "comet-held"; try? FileManager.default.removeItem(atPath: told)
+    center.postNotificationName(channel, object: nil, userInfo: ["shoot": kind], deliverImmediately: true)
+    for _ in 0..<600 { usleep(100_000); if let p = try? String(contentsOfFile: told, encoding: .utf8) { print(p.isEmpty ? "No picture was taken: it was called off or did not work." : p); exit(p.isEmpty ? 1 : 0) } }
+    print("Comet did not answer."); exit(1)
+case "hold", "drop":   // hold FILE | drop
+    let path = args[0] == "drop" || args.count < 2 ? "" : URL(fileURLWithPath: args[1]).path
+    if !path.isEmpty, Snap.load(path) == nil { print("Not a picture: \(path)"); exit(1) }
+    center.postNotificationName(channel, object: nil, userInfo: ["pic": path], deliverImmediately: true)
 case "off": center.postNotificationName(channel, object: nil, userInfo: ["quit": "1"], deliverImmediately: true)
 case "send": // send ask="..." | type=1 | snap=/tmp/a.png
     var d: [String: String] = [:]

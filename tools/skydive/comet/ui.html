@@ -4,11 +4,20 @@
 #c{position:absolute;left:220px;top:0;width:160px;height:160px;transform:translate(0,10px);transition:transform .12s cubic-bezier(.2,1.25,.4,1);cursor:grab}#c.drag{cursor:grabbing}
 body.docked.rest #c{transform:translate(0,-98px);transition:transform .26s cubic-bezier(.4,0,.2,1)}body.fresh #c{transform:translate(0,10px)}
 body.flip #c{top:340px;transform:translate(0,-6px)}
+/* the picture he holds: paper in his hands, moved along with him every frame; #c2 is his paws, in front of it */
+#c2{position:absolute;left:220px;top:10px;width:160px;height:160px;pointer-events:none}body.flip #c2{top:334px}
+#pic{position:absolute;left:0;top:0;display:none;padding:4px;border-radius:12px;background:#fff;box-shadow:0 8px 22px rgba(0,0,0,.34);transform-origin:50% 0;cursor:pointer}body.flip #pic{transform-origin:50% 100%}
+#pic.on,#pic.off{display:block}#pic.on{animation:got .42s cubic-bezier(.2,1.5,.4,1)}#pic.off{pointer-events:none;animation:gone .3s ease-in forwards}
+@keyframes got{from{scale:1.07}}@keyframes gone{to{opacity:0;scale:.7;translate:0 34px;rotate:7deg}}
+#pic img{display:block;width:100%;height:100%;border-radius:8px;object-fit:contain;-webkit-user-drag:none}
+#put{position:absolute;top:8px;right:8px;width:24px;height:24px;padding:0;background:rgba(0,0,0,.72);color:#fff;opacity:0;transition:opacity .12s}#pic:hover #put{opacity:1}#put:hover{background:#000}#put svg{display:block;width:24px;height:24px}
+body.holding #c,body.docked.rest.holding #c{transform:translate(0,10px)}body.flip.holding #c{transform:translate(0,-6px)}
 .b{position:absolute;left:300px;top:152px;width:max-content;max-width:392px;padding:16px 24px;opacity:0;transform:scale(.05);transform-origin:var(--tx,50%) -11px;transition:opacity .06s .27s,transform .32s cubic-bezier(.55,-.25,.9,.5),color .15s;pointer-events:none}
 body.flip .b{top:auto;bottom:168px;transform-origin:var(--tx,50%) calc(100% + 11px)}
 .b.on{transition:color .15s;opacity:1;transform:none;pointer-events:auto;animation:grow .48s cubic-bezier(.2,1.45,.4,1)}
 .b.morph{overflow:hidden;border-radius:32px}
 .morph .txt{animation:in .3s .14s both}@keyframes in{from{opacity:0;transform:translateY(6px)}}
+body.holding .b{top:calc(142px + var(--hh))}body.flip.holding .b{top:auto;bottom:calc(150px + var(--hh))}body.holding .txt{max-height:calc(296px - var(--hh))}body.holding #see{display:none}
 @keyframes grow{from{opacity:0;transform:scale(.12)}30%{opacity:1}to{transform:none}}
 .top{display:none;align-items:center;gap:8px;min-height:24px}.has-who .top,.busy .top{display:flex}
 .b.busy:not(.typing){min-width:176px}.b.can-x:not(.busy){min-width:140px}
@@ -41,7 +50,7 @@ button{border:0;border-radius:999px;font:700 13px/1 ui-rounded,system-ui;height:
 .b.done #stop,.b.done .meta{display:none!important}
 .b:not(.busy) .top{position:absolute;top:10px;right:18px}.b:not(.busy) .txt:not(:empty){margin-top:0}.b.can-x:not(.busy) .txt{padding-right:0}.b.can-x:not(.busy) .fmt>:first-child{padding-right:30px}.b.busy .top{display:none}.b.busy .txt:not(:empty){margin-top:0}
 </style>
-<body class="rest"><canvas id="c" width="320" height="320"></canvas>
+<body class="rest"><canvas id="c" width="320" height="320"></canvas><div id="pic"><img id="shot" alt="The picture Comet is holding"><button id="put" aria-label="Put it down"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8.5 8.5l7 7m0-7l-7 7"/></svg></button></div><canvas id="c2" width="320" height="320"></canvas>
 <div class="b" id="b"><div class="top"><div class="who" id="who"></div><div class="meta" id="meta"></div><button id="stop">Stop</button><button id="x" aria-label="Close"><svg viewBox="0 0 28 28" fill="none" stroke-linecap="round"><circle id="ring" cx="14" cy="14" r="11.5" stroke="#FBBC04" stroke-width="2" stroke-dasharray="72.3" stroke-dashoffset="72.3"/><path d="M10.5 10.5l7 7m0-7l-7 7" stroke="currentColor" stroke-width="1.8"/></svg></button></div><div class="txt" id="txt"></div>
 <img id="see" alt="">
 <div class="imgs" id="imgs"></div><div class="row"><textarea id="t" rows="1" placeholder="Ask Comet" spellcheck="false"></textarea></div></div>
@@ -68,7 +77,15 @@ function fresh(g,t,now,dt){
 const g=$('c').getContext('2d');let pt=0,last=0;
 function draw(now){requestAnimationFrame(draw);const calm=!Face.lively&&!held&&now-burstAt>2000;if(now-last<(calm?45:15))return;last=now; // resting costs almost nothing
   const t=now/1000,dt=Math.min(.1,t-pt);pt=t;
-  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,320,320);g.setTransform(1.6,0,0,1.6,160,160);fresh(g,t,now,dt)}
+  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,320,320);g.setTransform(1.6,0,0,1.6,160,160);const h=s.hold;if(h)s.over.clearRect(-400,-400,800,800),s.over.setTransform(1,0,0,1,0,0),s.over.clearRect(0,0,320,320);fresh(g,t,now,dt);if(h&&s.grip)carry()}
+// Holding a picture: his paws keep hold of its edge while he breathes, leans and nods, so it swings a little with him.
+const P=$('pic'),carry=()=>{const q=s.grip,w=P.offsetWidth,h=P.offsetHeight;P.style.transform=`translate(${220+q.x+s.hold.dx-w/2}px,${s.hold.up?334+q.y-h+7:10+q.y-7}px) rotate(${q.r*.7}rad)`};
+const grips=()=>{if(!s.hold)return;const w=P.offsetWidth,dx=Math.sign(bxShift)*Math.max(0,Math.abs(bxShift)-Math.max(0,204-w/2)),k=v=>Math.max(16,Math.min(44,(w/2+v-14)/.8));Object.assign(s.hold,{dx,up:isFlip,r:k(dx),l:k(-dx)})};
+let picT=0;
+const grab=(src,w,h)=>{clearTimeout(picT);$('shot').src=src;P.style.width=w+'px';P.style.height=h+'px';P.className='on';document.body.style.setProperty('--hh',h+'px');document.body.classList.add('holding');s.over=$('c2').getContext('2d');s.hold={};grips();Face.kick(70,-3);rects()};
+// again: another one is on its way, so his hands stay up
+const letGo=again=>{clearTimeout(picT);if(!s.hold)return;P.className='off';if(!again){s.hold=null;s.grip=null;s.over.setTransform(1,0,0,1,0,0);s.over.clearRect(0,0,320,320);document.body.classList.remove('holding')}picT=setTimeout(()=>{P.className=''},300);rects()};
+$('put').onclick=e=>{e.stopPropagation();post({t:'drop'})};P.onclick=()=>post({t:'open'});
 requestAnimationFrame(draw);
 let bxShift=0,isFlip=false;
 const placeB=()=>{const w=B.offsetWidth||0;const shift=Math.sign(bxShift)*Math.max(0,Math.abs(bxShift)-Math.max(0,204-w/2));const reach=Math.min(52,w/2),left=Math.max(12,Math.min(600-w-12,Math.round(Math.max(300-w+reach,Math.min(300-reach,300-w/2+shift)))));B.style.left=left+'px';B.style.setProperty('--tx',(300-left)+'px')};
@@ -79,7 +96,7 @@ while(walk.nextNode()){r.selectNodeContents(walk.currentNode);for(const c of r.g
 const top=[...document.querySelector('.top').children].reduce((n,e)=>n+(e.offsetWidth?e.offsetWidth+8:0),0),extra=B.classList.contains('can-x')?36:0;/* room for the close button even while busy is about to lift */
 const w=Math.ceil(Math.max((right-left)/k+extra,top,$('see').offsetWidth))+49;if(w<B.offsetWidth){B.style.width=w+'px';if(T.scrollHeight>h)B.style.width=''}};
 let morphing=null,melt=false;
-const rects=morph=>{if(morphing)return;fit();placeB();const on=B.classList.contains('on'),x=B.offsetLeft,y=B.offsetTop,w=B.offsetWidth,h=B.offsetHeight;post({t:'rects',r:on?[[x,y,w,h]]:[]});post({t:'glass',x,y,w,h,on,tip:300-x,morph:morph===true,stop:B.classList.contains('stop'),flip:isFlip})};
+const rects=morph=>{if(morphing)return;fit();placeB();const on=B.classList.contains('on'),x=B.offsetLeft,y=B.offsetTop,w=B.offsetWidth,h=B.offsetHeight;const card=s.hold&&P.className=='on'?P.getBoundingClientRect():null;post({t:'rects',r:[...(on?[[x,y,w,h]]:[]),...(card?[[card.x,card.y,card.width,card.height]]:[])]});post({t:'glass',x,y,w,h,on,tip:300-x,morph:morph===true,stop:B.classList.contains('stop'),flip:isFlip})};
 new MutationObserver(()=>rects()).observe(B,{attributes:true,attributeFilter:['class']});
 new ResizeObserver(()=>rects()).observe(B);
 // A box that is up stretches from its old size to the new one, like liquid. macOS is told the end size once and moves the glass the same way.
@@ -92,7 +109,7 @@ m.finished.then(()=>{if(morphing!==m)return;morphing=null;T.style.width='';B.cla
 // Closing: the words stay in the box while it melts back into Comet, and he gulps it down.
 let shutT=0,shutting=false;
 const keep=()=>{clearTimeout(shutT);shutting=false};
-const layout=(flip,dx,dock)=>{isFlip=!!flip;bxShift=dx||0;B.style.maxWidth=bxShift?'356px':'';/* by a side, the widest box that still stays on screen */document.body.classList.toggle('flip',isFlip);document.body.classList.toggle('docked',!!dock);rects()};
+const layout=(flip,dx,dock)=>{isFlip=!!flip;bxShift=dx||0;B.style.maxWidth=bxShift?'356px':'';/* by a side, the widest box that still stays on screen */document.body.classList.toggle('flip',isFlip);document.body.classList.toggle('docked',!!dock);grips();rects()};
 const state=(st,busy)=>{Face.state(st);document.body.classList.toggle('rest',st=='rest');B.classList.toggle('busy',!!busy);B.classList.toggle('stop',st=='stop')};
 // He hands a job to his partner: he swells, a drop pinches off him (partner.js draws the drop, on the same clock), and later he takes it back in.
 let passing=[];const pass=dir=>{passing.forEach(clearTimeout);s.pose={sx:1.16,sy:.94,squig:.8,mouth:0,brow:1,browA:-.2,lid:.2};
