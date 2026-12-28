@@ -80,6 +80,7 @@ final class Instruction: NSObject, AVVideoCompositionInstructionProtocol {
     let live: Bool
     var pop = false
     var fadeTotal: Double?
+    var next = Enter.cut
 
     init(range: CMTimeRange, track: CMPersistentTrackID, clip: Clip, still: String?,
          orientation: CGImagePropertyOrientation, missing: Bool, fill: Bool, live: Bool) {
@@ -117,7 +118,8 @@ final class Compositor: NSObject, AVVideoCompositing {
                 }
                 let out = r.renderContext.size
                 let clip = ins.live ? (LiveClips.shared.get(ins.clip.id) ?? ins.clip) : ins.clip
-                let t = ins.clip.start + (r.compositionTime - ins.timeRange.start).seconds
+                let local = (r.compositionTime - ins.timeRange.start).seconds, left = ins.timeRange.duration.seconds - local
+                let t = ins.clip.source(local)
                 var img: CIImage?
                 if !ins.missing {
                     if let p = ins.still { img = Stills.shared.image(p) }
@@ -130,8 +132,18 @@ final class Compositor: NSObject, AVVideoCompositing {
                 func veil(_ v: CGFloat, _ a: Double) {
                     if a > 0.01 { shown = CIImage(color: CIColor(red: v, green: v, blue: v, alpha: min(1, a))).cropped(to: box).composited(over: shown) }
                 }
-                if ins.pop { shown = shown.applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 1.18, kCIInputContrastKey: 1.06]).cropped(to: box) }
-                if clip.flash { veil(1, 0.85 * (1 - (r.compositionTime - ins.timeRange.start).seconds / 0.22)) }
+                if ins.pop { shown = shown.applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 1.1, kCIInputContrastKey: 1.02]).cropped(to: box) }
+                // A whip needs no overlap: one shot smears out, the next smears in the same way.
+                let come = clip.enter == .whip ? max(0, 1 - local / 0.2) : 0, go = ins.next == .whip ? max(0, 1 - left / 0.13) : 0
+                if come + go > 0.02 {
+                    let push = come * come - go * go
+                    shown = shown.clampedToExtent().transformed(by: .init(translationX: out.width * 0.5 * push, y: 0))
+                        .applyingFilter("CIMotionBlur", parameters: [kCIInputRadiusKey: out.width * 0.09 * max(come, go), kCIInputAngleKey: 0]).cropped(to: box)
+                }
+                if !clip.title.isEmpty { shown = Titles.add(clip.title, to: shown, out: out, at: local) }
+                if clip.enter == .flash { veil(1, 0.7 * (1 - local / 0.25)) }
+                if clip.enter == .dip { veil(0, 1 - local / 0.4) }
+                if ins.next == .dip { veil(0, 1 - (left - 0.03) / 0.35) }
                 if let end = ins.fadeTotal {
                     let now = r.compositionTime.seconds
                     veil(0, 1 - min(now / 0.6, (end - now) / 1.5))
@@ -166,7 +178,7 @@ struct Built {
         var all = Array(params.values)
         if let music, let set = project.music {
             let p = AVMutableAudioMixInputParameters(track: music)
-            let out = min(2.5, duration / 3)
+            let out = min(1.5, duration / 3)
             p.setVolume(Float(set.volume), at: .zero)
             p.setVolumeRamp(fromStartVolume: Float(set.volume), toEndVolume: 0, timeRange: CMTimeRange(start: Engine.time(duration - out), duration: Engine.time(out)))
             all.append(p)
@@ -208,18 +220,19 @@ enum Engine {
 
             var placed = false
             if let src {
-                let want = CMTimeRange(start: src.videoRange.start + time(c.start), duration: len).intersection(src.videoRange)
+                let want = CMTimeRange(start: src.videoRange.start + time(c.start), duration: time(c.end - c.start)).intersection(src.videoRange)
                 if want.duration > .zero {
                     try track.insertTimeRange(want, of: src.video, at: from)
                     // Sound often outlasts picture by a few frames; stretch rather than flash black.
-                    if want.duration < len { track.scaleTimeRange(CMTimeRange(start: from, duration: want.duration), toDuration: len) }
+                    if want.duration != len { track.scaleTimeRange(CMTimeRange(start: from, duration: want.duration), toDuration: len) }
                     placed = true
                 } else { gone = true }
                 if let sa = src.audio {
-                    let r = CMTimeRange(start: time(c.start), duration: len).intersection(src.audioRange)
+                    let r = CMTimeRange(start: time(c.start), duration: time(c.end - c.start)).intersection(src.audioRange)
                     if r.duration > .zero {
-                        let where_ = from + (r.start - time(c.start))
+                        let where_ = from + time((r.start - time(c.start)).seconds / c.speed)
                         try a[i % 2].insertTimeRange(r, of: sa, at: where_)
+                        if c.speed != 1 { a[i % 2].scaleTimeRange(CMTimeRange(start: where_, duration: r.duration), toDuration: time(r.duration.seconds / c.speed)) }
                         sound.append((c.id, a[i % 2], from))
                     }
                 }
@@ -251,6 +264,7 @@ enum Engine {
                 bgm = t
             }
         }
+        for (s, after) in zip(steps, steps.dropFirst()) { s.next = after.clip.enter }
         for s in steps {
             s.pop = p.pop ?? false
             s.fadeTotal = p.fades == true ? at : nil

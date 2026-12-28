@@ -12,6 +12,12 @@ struct Key: Codable, Equatable {
     var y: Double
 }
 
+/// How a clip arrives.
+enum Enter: String, Codable, CaseIterable {
+    case cut, flash, whip, dip
+    var label: String { self == .dip ? "Black" : rawValue.capitalized }
+}
+
 struct Clip: Codable, Equatable, Identifiable {
     var id: String
     var asset: String
@@ -24,10 +30,12 @@ struct Clip: Codable, Equatable, Identifiable {
     var ease = false
     var mute = false
     var volume = 1.0
-    var flash = false
+    var enter = Enter.cut
+    var speed = 1.0
+    var title = ""
 
     enum CodingKeys: String, CodingKey {
-        case id, asset, start = "in", end = "out", scale, x, y, keys, ease, mute, volume, flash
+        case id, asset, start = "in", end = "out", scale, x, y, keys, ease, mute, volume, enter, speed, title
     }
 
     init(asset: Asset) {
@@ -50,12 +58,17 @@ struct Clip: Codable, Equatable, Identifiable {
         ease = try c.decodeIfPresent(Bool.self, forKey: .ease) ?? false
         mute = try c.decodeIfPresent(Bool.self, forKey: .mute) ?? false
         volume = try c.decodeIfPresent(Double.self, forKey: .volume) ?? 1
-        flash = try c.decodeIfPresent(Bool.self, forKey: .flash) ?? false
+        enter = Enter(rawValue: try c.decodeIfPresent(String.self, forKey: .enter) ?? "") ?? .cut
+        speed = min(8, max(0.25, try c.decodeIfPresent(Double.self, forKey: .speed) ?? 1))
+        title = try c.decodeIfPresent(String.self, forKey: .title) ?? ""
     }
 
     static func newID() -> String { "c" + UUID().uuidString.prefix(8).lowercased() }
 
-    var length: Double { max(0.02, end - start) }
+    /// Seconds on the timeline. Everything else about a clip is in source seconds.
+    var length: Double { max(0.02, (end - start) / speed) }
+    func source(_ local: Double) -> Double { start + local * speed }
+    func local(_ source: Double) -> Double { (source - start) / speed }
 
     /// Framing at a moment in source seconds. Outside the keys it holds.
     func framing(at t: Double) -> (scale: Double, x: Double, y: Double) {

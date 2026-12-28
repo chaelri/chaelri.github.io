@@ -248,7 +248,7 @@ import Combine
         if let i = index(at: time), selection.contains(clips[i].id) { return i }
         return clips.firstIndex { selection.contains($0.id) }
     }
-    func sourceTime(_ i: Int) -> Double { clips[i].start + max(0, min(clips[i].length, time - starts[i])) }
+    func sourceTime(_ i: Int) -> Double { clips[i].source(max(0, min(clips[i].length, time - starts[i]))) }
 
     // MARK: transport
 
@@ -296,13 +296,15 @@ import Combine
 
     func split() {
         guard let i = index(at: time) else { return }
-        let c = clips[i], cut = c.start + time - starts[i]
+        let c = clips[i], cut = c.source(time - starts[i])
         guard cut - c.start > 0.05, c.end - cut > 0.05 else { return say("Move the playhead inside a clip first") }
         checkpoint()
         var left = c, right = c
         right.id = Clip.newID()
         left.end = cut
         right.start = cut
+        right.enter = .cut
+        right.title = ""
         if !c.keys.isEmpty {      // each half keeps its own keys, plus one at the seam so neither jumps
             let f = c.framing(at: cut)
             let seam = Key(t: cut, scale: f.scale, x: f.x, y: f.y)
@@ -371,7 +373,7 @@ import Combine
     /// Cut away everything before (or after) the playhead in the clip under it.
     func trimToPlayhead(head: Bool) {
         guard let i = index(at: time) else { return }
-        let t = clips[i].start + time - starts[i]
+        let t = clips[i].source(time - starts[i])
         guard t - clips[i].start > 0.05, clips[i].end - t > 0.05 else { return }
         checkpoint()
         edit(.cut, at: head ? starts[i] : time - 0.04) { if head { $0.clips[i].start = t } else { $0.clips[i].end = t } }
@@ -420,7 +422,7 @@ import Combine
         guard let i = focus else { return }
         let t = sourceTime(i)
         let hit = dir > 0 ? clips[i].keys.first { $0.t > t + 0.02 } : clips[i].keys.last { $0.t < t - 0.02 }
-        if let hit { seek(starts[i] + hit.t - clips[i].start) }
+        if let hit { seek(starts[i] + clips[i].local(hit.t)) }
     }
     func clearKeys(reset: Bool) {
         guard let i = focus else { return }

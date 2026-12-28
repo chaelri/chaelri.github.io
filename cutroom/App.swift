@@ -501,8 +501,25 @@ struct Inspector: View {
                     }.buttonStyle(Bare())
                 }
             }
-            Toggle("White flash on this cut", isOn: .init(get: { c.flash }, set: { v in e.checkpoint(); e.edit(.framing) { $0.clips[i].flash = v } }))
-                .toggleStyle(.switch).controlSize(.mini).font(.system(size: 12))
+            if !a.still {
+                VStack(alignment: .leading, spacing: 8) {
+                    row("Speed", String(format: "%.2f×", c.speed))
+                    // Log scale, so 1× sits in the middle. The preview rebuilds when you let go.
+                    Slider(value: .init(get: { log2(c.speed) }, set: { v in
+                        e.checkpoint("speed" + c.id)
+                        e.edit(.name) { $0.clips[i].speed = abs(v) < 0.08 ? 1 : pow(2, v) }
+                    }), in: -2...2) { if !$0 { e.endGesture(); e.edit(.cut) { _ in } } }
+                }
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Starts with").foregroundStyle(Color.muted)
+                Picker("Starts with", selection: .init(get: { c.enter }, set: { v in e.checkpoint(); e.edit(.cut) { $0.clips[i].enter = v } })) {
+                    ForEach(Enter.allCases, id: \.self) { Text($0.label).tag($0) }
+                }.pickerStyle(.segmented).labelsHidden()
+                Text("Title").foregroundStyle(Color.muted)
+                TextField("Add words over this clip", text: .init(get: { c.title }, set: { v in e.checkpoint("title" + c.id); e.edit(.framing) { $0.clips[i].title = v } }), axis: .vertical)
+                    .textFieldStyle(.plain).lineLimit(1...2).padding(8).background(Color.raised, in: .rect(cornerRadius: 8))
+            }.font(.system(size: 12))
             if a.hasAudio {
                 VStack(alignment: .leading, spacing: 8) {
                     row("Volume", c.mute ? "Muted" : "\(Int((c.volume * 100).rounded()))%")

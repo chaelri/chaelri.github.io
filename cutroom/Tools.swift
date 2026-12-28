@@ -20,7 +20,7 @@ enum Tools {
                     let new = await remix(p, seconds: Double(args[2])!, song: args[3], bpm: Double(args[4])!, first: Double(args[5])!)
                     Store.save(new, wait: true) { print("FAIL", $0) }
                     print(Store.projects.appendingPathComponent(new.id + ".json").path)
-                    print("\(new.clips.count) clips, \(new.duration)s, flashes \(new.clips.filter(\.flash).count), shortest \(new.clips.map(\.length).min()!), longest \(new.clips.map(\.length).max()!)")
+                    print("\(new.clips.count) clips, \(new.duration)s, flashes \(new.clips.filter { $0.enter == .flash }.count), shortest \(new.clips.map(\.length).min()!), longest \(new.clips.map(\.length).max()!)")
                 } else {
                     let short = await condense(p, to: Double(args[2])!)
                     Store.save(short, wait: true) { print("FAIL", $0) }
@@ -115,7 +115,7 @@ enum Tools {
             out.clips[i].end = from + len
             out.clips[i].keys = zoom.map { Key(t: from + $0.0 * len, scale: $0.1, x: 0.5, y: 0.5) }
             out.clips[i].ease = false
-            out.clips[i].flash = drop
+            out.clips[i].enter = drop ? .flash : .cut
             out.clips[i].volume = 0.25
         }
         out.music = Music(path: song, start: first)

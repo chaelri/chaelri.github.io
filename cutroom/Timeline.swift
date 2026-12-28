@@ -204,6 +204,7 @@ enum Look {
                 var label = gone ? "Missing: \(a.name)" : a.name
                 let zoom = c.framing(at: c.start).scale
                 if zoom > 1.001 { label += String(format: "  %.1f×", zoom) }
+                if c.speed != 1 { label += String(format: "  %.3g× speed", c.speed) }
                 if c.mute { label += "  muted" }
                 let need = min(room, (label as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 12, weight: .semibold)]).width + 2)
                 g.setFillColor(Look.stage.withAlphaComponent(0.78).cgColor)
@@ -213,7 +214,7 @@ enum Look {
             }
         }
         for k in c.keys where k.t >= c.start && k.t <= c.end {
-            let p = CGPoint(x: left + (k.t - c.start) * pps, y: r.maxY - 10)
+            let p = CGPoint(x: left + c.local(k.t) * pps, y: r.maxY - 10)
             g.move(to: CGPoint(x: p.x, y: p.y - 6))
             g.addLine(to: CGPoint(x: p.x + 6, y: p.y))
             g.addLine(to: CGPoint(x: p.x, y: p.y + 6))
@@ -244,6 +245,7 @@ enum Look {
             }
             return
         }
+        let pps = self.pps / c.speed       // points per source second
         let step = pow(2, (log2(want / pps)).rounded(.up))
         var k = ((c.start + max(0, -r.minX) / pps) / step).rounded(.down)
         while true {
@@ -274,8 +276,8 @@ enum Look {
         var px = max(0, r.minX.rounded(.up)), bars: [CGRect] = []
         let stop = min(r.maxX, bounds.width)
         while px < stop {
-            let t0 = c.start + (px - r.minX) / pps
-            let lo = Int(t0 * Waves.rate), hi = max(lo + 1, Int((t0 + stride / pps) * Waves.rate))
+            let t0 = c.source((px - r.minX) / pps)
+            let lo = Int(t0 * Waves.rate), hi = max(lo + 1, Int((t0 + stride / pps * c.speed) * Waves.rate))
             var p = 0
             if lo < peaks.count { for v in peaks[lo..<min(hi, peaks.count)] { p = max(p, Int(v)) } }
             let h = max(1, Double(p) / 255 * (r.height - 6) * max(level, c.mute ? 0.4 : 0.05))
@@ -357,9 +359,9 @@ enum Look {
             e.seek(t(p.x))
         case .bar(let off): scrollBar(to: p.x - off)
         case .trim(let i, let isHead, let from, let x0, let s0):
-            e.trim(i, head: isHead, to: from + (p.x - x0) / pps)
+            e.trim(i, head: isHead, to: from + (p.x - x0) / pps * e.clips[i].speed)
             // Everything after the cut moves, so keep the handle under the pointer instead.
-            if isHead { scroll = s0 - (e.clips[i].start - from) * pps }
+            if isHead { scroll = s0 - (e.clips[i].start - from) / e.clips[i].speed * pps }
         case .clip(let i, let x0, let moved, _):
             guard moved || abs(p.x - x0) > 5 else { return }
             e.pause()
