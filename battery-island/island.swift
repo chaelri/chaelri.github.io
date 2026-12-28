@@ -2931,6 +2931,7 @@ final class Headless {
     // Sessions to bring back after a restart. Only closing one by hand takes it off the list.
     private let list = NSHomeDirectory() + "/bling/headless.json"
     private var ids: [Int: String] = [:]
+    func forget(_ id: String) { save(saved().filter { $0 != id }) }
     func saved() -> [String] {
         FileManager.default.contents(atPath: list).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String] } ?? []
     }
@@ -7168,7 +7169,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             else if let left = orphan(l.pids) { if kill(pid_t(left), SIGTERM) != 0 { endSession(l.pids) } }
             else { handOff("close.json", ["pids": l.pids]) { closed in if !closed { endSession(l.pids) } } }
             if model.viewing?.id == l.id { closeChat() }
-            model.hidden[l.id] = Date().timeIntervalSince1970
+            forget(l.id)
             if model.remoteChat == l.id { model.remoteChat = nil }
         case "push":
             if let sub = c["sub"] as? [String: Any], let endpoint = sub["endpoint"] as? String, endpoint.hasPrefix("https://") {
@@ -7985,7 +7986,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             guard let self = self else { return }
             if self.model.viewing?.id == id { self.closeChat(keepWindow: self.model.expanded) }
             if let r = self.model.replies.first(where: { $0.id == id }) { self.close(r) }
-            self.model.hidden[id] = Date().timeIntervalSince1970
+            self.forget(id)
         }
         if pids.isEmpty { finish(); return }
         if let pid = Headless.shared.owns(pids) { Headless.shared.close(pid); finish(); return }
@@ -8035,6 +8036,13 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     // Every open session: busy or idle from Claude Code's own list, the detail from bling/status.py.
     var reopen = Headless.shared.saved()
+    // A chat closed by hand is gone: off the list, not reopened after a restart, nothing left unread.
+    func forget(_ id: String) {
+        model.hidden[id] = Date().timeIntervalSince1970
+        model.pending.removeAll { $0.id == id }
+        reopen.removeAll { $0 == id }
+        Headless.shared.forget(id)
+    }
     func readLive() {
         let files = FileManager.default, folder = NSHomeDirectory() + "/.claude/sessions"
         var running: [Running] = []
@@ -8129,11 +8137,11 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         var list: [[String: Any]] = []
         let unseen = Set(model.pending.map { $0.id })
         let mine = Set(Headless.shared.saved())   // by chat id: process ids go stale when a chat is reopened after a restart
-        for l in model.live where mine.contains(l.id) {
+        for l in model.live where mine.contains(l.id) && model.hidden[l.id] == nil {
             let state = l.state != "idle" ? l.state : unseen.contains(l.id) ? "done" : ""
             if !state.isEmpty { list.append(["ai": "claude", "id": l.id, "name": l.name, "state": state, "since": l.at.rounded()]) }
         }
-        for ext in model.externalChats where ext.provider == 2 {
+        for ext in model.externalChats where ext.provider == 2 && model.hidden[ext.id] == nil {
             let began = model.externalStarted[ext.id]
             let state = began != nil ? "working" : unseen.contains(ext.id) ? "done" : ""
             if !state.isEmpty { list.append(["ai": "gemini", "id": ext.id, "name": ext.chat.name, "state": state, "since": (began ?? Date(timeIntervalSince1970: 0)).timeIntervalSince1970.rounded()]) }
