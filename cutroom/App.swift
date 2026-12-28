@@ -17,6 +17,7 @@ extension Color {
         lim.rlim_cur = min(lim.rlim_max, 8192)
         setrlimit(RLIMIT_NOFILE, &lim)
         if CommandLine.arguments.contains("--selftest") { SelfTest.run() }
+        if CommandLine.arguments.count > 3, ["--export", "--condense"].contains(CommandLine.arguments[1]) { Tools.run(Array(CommandLine.arguments.dropFirst())) }
         if let i = CommandLine.arguments.firstIndex(of: "--icon") { Icon.write(CommandLine.arguments[i + 1]); return }
         CutroomApp.main()
     }

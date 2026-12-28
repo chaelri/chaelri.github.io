@@ -191,7 +191,7 @@ enum Look {
         g.fill(r)
 
         let film = CGRect(x: r.minX, y: r.minY, width: r.width, height: a.still ? r.height : (r.height * 0.66).rounded())
-        if !gone, w >= 20 { drawFilm(g, a, c, film) }
+        if !gone, w >= 4 { drawFilm(g, a, c, film) }
         if !a.still {
             let snd = CGRect(x: r.minX, y: film.maxY, width: r.width, height: r.maxY - film.maxY)
             g.setFillColor(Look.sound.cgColor)
