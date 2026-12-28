@@ -173,6 +173,12 @@ func instant(_ raw: String) -> (() -> String)? {
             return "Done."
         }
     }
+    if m("(go )?(back|bap)( a page| please)?|bumalik"), NSWorkspace.shared.frontmostApplication?.localizedName == "Google Chrome" {
+        return {
+            _ = osa("tell application \"Google Chrome\" to tell active tab of front window to go back")
+            return "Done."
+        }
+    }
 
     if let r = t.range(of: "^(open|launch|buksan( mo)?( ang| yung)?) (the |my )?", options: .regularExpression), let path = apps()[String(t[r.upperBound...]).replacingOccurrences(of: " app$", with: "", options: .regularExpression)] {
         let name = ((path as NSString).lastPathComponent as NSString).deletingPathExtension
