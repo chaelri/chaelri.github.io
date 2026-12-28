@@ -178,9 +178,10 @@ final class Brain {
         return whole.trimmingCharacters(in: CharacterSet(charactersIn: " ,.;:-")) + "…"
     }
     private static func shortLine(_ raw: String) -> String? {
-        let cleaned = raw.replacingOccurrences(of: #"[*`#]+"#, with: "", options: .regularExpression)
+        let firstLine = raw.replacingOccurrences(of: #"[*`#]+"#, with: "", options: .regularExpression)
             .components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
             .first { !$0.isEmpty && !["-", "–", "—"].contains($0) && !$0.hasPrefix("FEEL:") && !$0.hasPrefix("CHECK:") } ?? ""
+        let cleaned = firstLine.replacingOccurrences(of: #"^(?:\d+\.|[-*•])\s+"#, with: "", options: .regularExpression)
         guard cleaned.count >= 4, cleaned.range(of: "skydive", options: .caseInsensitive) == nil else { return nil }
         let first = cleaned.components(separatedBy: ". ").first ?? cleaned
         return clip(first, 90)
