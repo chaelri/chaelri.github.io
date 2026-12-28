@@ -122,7 +122,7 @@ enum Jobs {
     }
     // Said without his name: it has to sound like an order too.
     static func order(_ q: String) -> Bool {
-        has(q, #"^\W*((ok|okay|oke|please|and|now|then|no|tapos|paki|can you|could you|let'?s|sige)\W+)*(open|play|pause|resume|go to|show me|launch|start|search|put on|volume|set|full ?screen|louder|lakasan|hinaan|liwanagan|buksan|paki-?bukas|paki-?buksan|(i-?)?(open|play)|patugtog\w*|pumunta|punta)\b"#)
+        has(q, #"^\W*((ok|okay|oke|please|and|now|then|no|tapos|paki|can you|could you|let'?s|sige)\W+)*(open|play|pause|resume|go to|show me|launch|start|search|put on|volume|set|full ?screen|louder|lakasan|hinaan|liwanagan|buksan|paki-?bukas|paki-?buksan|(i-?)?(open|play)|lay|pley|plei|blay|patugtog\w*|pumunta|punta)\b"#)
     }
     // Near misses seen in his own history: right place, wrong thing. "next episode" is not the next song, a chat is not all of Messenger.
     static func near(_ name: String, _ q: String) -> Bool {
@@ -135,7 +135,7 @@ enum Jobs {
     }
     // "Play na para bang", "No, play ... song?": a song by name. The small model did not take a Tagalog title for one.
     static func song(_ q: String) -> String? {
-        guard !book.nots.contains(Replay.key(q)), let r = q.range(of: #"^\W*((no|hindi|ok|okay|please|and|now|then|tapos|paki|can you|could you|sige)\W+)*(i-?play|play|patugtog( mo)?)\b( mo)?( ang| yung)?\W*"#, options: [.regularExpression, .caseInsensitive]) else { return nil }
+        guard !book.nots.contains(Replay.key(q)), let r = q.range(of: #"^\W*((no|hindi|ok|okay|please|and|now|then|tapos|paki|can you|could you|sige)\W+)*(i-?play|play|pl?ey|plei|blay|lay|patugtog( mo)?)\b( mo)?( ang| yung)?\W*"#, options: [.regularExpression, .caseInsensitive]) else { return nil }
         let t = String(q[r.upperBound...]).replacingOccurrences(of: #"(\s+(song|music|please|po|nga|for me|on youtube|sa youtube))*[\s?.!,]*$"#, with: "", options: [.regularExpression, .caseInsensitive])
         // anything that points at something else, or is not a song, is for the model or Claude
         guard t.count > 2, t.split(separator: " ").count <= 10, !has(t, #"^(it|this|that|the|a|an|my|some|one|music|song|video)\b|\b(next|previous|last|first|second|third|episode|show|movie|video|game|netflix|mentalist|gem arena|ulit|again|yan|ito|and|tapos)\b"#) else { return nil }
