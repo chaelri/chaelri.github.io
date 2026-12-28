@@ -277,10 +277,12 @@ final class Ear {
                 if c == .bare, !ended, self.inSeg, self.seg.count > 4 * self.sec { self.seg.removeFirst(self.seg.count - 3 * self.sec); self.checked = self.seg.count; self.grewAt = self.seg.count; self.id += 1; self.busy = false }
                 guard ended else { return }
                 if c == .bare { self.called = false; self.namedTill = self.clock + 10 * self.sec; return }
-                // the gap that ended this piece was only long enough to look for the name: take it up again, with what he said since
                 let since = self.inSeg && me != self.id
+                if !since, Ear.quick(t) { return self.finish(snap, known: t) }
+                // the gap that ended this piece was only long enough to look for the name: take it up again, with what he said since
                 self.seg = snap + (since ? self.seg : []); self.id += 1; self.busy = false; self.checked = snap.count
                 if !since { self.inSeg = true; self.quiet = Int(0.8 * 16000) + self.clock - at }
+                self.sure = Ear.quick(t) ? (t, snap.count) : nil
                 self.grewAt = self.seg.count
             } }
         }
