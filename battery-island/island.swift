@@ -3841,7 +3841,7 @@ struct AntigravityWorkLine: View {
     let note: String
     var codex: Bool = false
     var body: some View {
-        TimelineView(.animation) { time in
+        TimelineView(.animation(minimumInterval: 1.0 / 15)) { time in
             let t = time.date.timeIntervalSinceReferenceDate
             let breath = 0.5 - 0.5 * cos(t * .pi * 2 / 1.8)
             let phase = (t / 1.8).truncatingRemainder(dividingBy: 1.0)
@@ -4181,7 +4181,7 @@ struct Sidebar: View {
             ZStack(alignment: .topTrailing) {
                 Button { withAnimation(.easeOut(duration: 0.2)) { model.cometOpen.toggle() } } label: {
                     VStack(spacing: 4) {
-                        CometFace().frame(width: 72, height: 72).opacity(model.cometOn ? 1 : 0.35)
+                        CometFace(paused: !model.cometOn).frame(width: 72, height: 72).opacity(model.cometOn ? 1 : 0.35)
                         HStack(spacing: 4) {
                             Text("Comet").font(.system(size: 13, weight: .bold, design: .rounded))
                             Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)).foregroundStyle(.white.opacity(0.6))
@@ -4385,7 +4385,7 @@ struct Sidebar: View {
                     } label: {
                         Group {
                             if model.deployLevel == "run" {
-                                TimelineView(.animation) { ctx in
+                                TimelineView(.animation(minimumInterval: 1.0 / 15)) { ctx in
                                     let deg = (ctx.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 0.9) / 0.9) * 360
                                     Circle()
                                         .trim(from: 0, to: 0.72)
@@ -9123,9 +9123,10 @@ enum CometArt { static let logo = NSImage(contentsOfFile: repoRootPath + "/batte
 
 // Comet at rest, as comet/ui.html draws it: swaying, blinking, hem rippling.
 struct CometFace: View {
+    var paused: Bool = false
     static func color(_ hex: Int) -> Color { Color(red: Double(hex >> 16 & 255) / 255, green: Double(hex >> 8 & 255) / 255, blue: Double(hex & 255) / 255) }
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 20)) { time in
+        TimelineView(.animation(minimumInterval: 1.0 / 15, paused: paused)) { time in
             Canvas { g, size in
                 let t = time.date.timeIntervalSinceReferenceDate, br = sin(t * 2) * 0.02, o = sin(t * 0.9) * 8
                 let k = min(size.width, size.height) / 116
