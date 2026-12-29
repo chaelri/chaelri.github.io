@@ -1,0 +1,1391 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Comet Instants</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --paper: #0F141D;
+  --surface: #171F2D;
+  --surface-2: #223047;
+  --surface-3: #2C3D5A;
+  --ink: #EDF2FA;
+  --muted: #9FB0C9;
+  --muted-2: #A8B9D2;
+  --primary: #6BA6FF;
+  --on-primary: #0F141D;
+  --accent: #F5A84B;
+  --on-accent: #0F141D;
+  --ok: #5AD198;
+  --on-ok: #0F141D;
+  --danger: #FF8A8A;
+  --font: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+}
+
+@media (min-width: 1024px) {
+  html { zoom: .8; }
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 16px;
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+h1, h2, h3, p, ul, ol, pre {
+  margin: 0;
+  padding: 0;
+}
+
+button, input, select, textarea {
+  font-family: var(--font);
+  font-size: 16px;
+  color: var(--ink);
+  border: none;
+  margin: 0;
+}
+
+button {
+  cursor: pointer;
+  background: transparent;
+}
+
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.shell {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  min-height: 100vh;
+  padding: 48px 32px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 24px;
+}
+
+@media (min-width: 1024px) {
+  .shell {
+    min-height: calc(100vh / .8);
+  }
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+h1 {
+  font-size: 42px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.sub {
+  font-size: 16px;
+  color: var(--muted);
+}
+
+.status-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+  min-height: 44px;
+}
+
+.status-bar.saved {
+  background: var(--ok);
+  color: var(--on-ok);
+}
+
+.status-bar.err {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: 24px;
+  align-items: stretch;
+}
+
+.panel {
+  background: var(--surface);
+  border-radius: 21px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+
+.panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+h2 {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+}
+
+.seg {
+  display: inline-flex;
+  gap: 8px;
+}
+
+.seg button {
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: var(--paper);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+  line-height: 1;
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.seg button.active {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  flex: 1;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.field-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+label, .field-label {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.link-btn {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--primary);
+  padding: 8px;
+  border-radius: 8px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.link-btn:hover {
+  background: var(--surface-2);
+}
+
+.input, .textarea, .select {
+  width: 100%;
+  background: var(--surface-2);
+  color: var(--ink);
+  border-radius: 13px;
+  padding: 16px;
+  font-size: 16px;
+  line-height: 1.4;
+  min-width: 0;
+}
+
+.input::placeholder, .textarea::placeholder {
+  color: var(--muted-2);
+}
+
+.textarea {
+  resize: vertical;
+  min-height: 80px;
+}
+
+.mono {
+  font-family: var(--mono);
+  font-size: 14px;
+}
+
+.type-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.type-btn {
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--muted-2);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.type-btn:hover {
+  background: var(--surface-3);
+  color: var(--ink);
+}
+
+.type-btn.active {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 40px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M4 6l4 4 4-4' stroke='%239FB0C9' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 16px center;
+}
+
+.preset-btn {
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.preset-btn:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.two-col {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+}
+
+.preview-box {
+  background: var(--paper);
+  border-radius: 13px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.preview-code {
+  font-family: var(--mono);
+  font-size: 14px;
+  color: var(--ink);
+  word-break: break-word;
+}
+
+.preview-err {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--danger);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  padding-top: 8px;
+}
+
+.btn-primary {
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 16px;
+  font-weight: 700;
+  padding: 8px 24px;
+  min-height: 48px;
+  border-radius: 999px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+.btn-primary:hover {
+  filter: brightness(1.06);
+}
+
+.btn-secondary {
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  padding: 8px 16px;
+  min-height: 48px;
+  border-radius: 999px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+.btn-secondary:hover {
+  background: var(--surface-3);
+}
+
+.btn-danger-text {
+  background: var(--surface-2);
+  color: var(--danger);
+  font-size: 14px;
+  font-weight: 600;
+  padding: 8px 16px;
+  min-height: 48px;
+  border-radius: 999px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+.btn-danger-text:hover {
+  background: var(--surface-3);
+}
+
+.test-box {
+  background: var(--paper);
+  border-radius: 13px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.test-result {
+  font-size: 14px;
+  color: var(--muted);
+  min-height: 24px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.match-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 16px;
+  min-height: 40px;
+  border-radius: 8px;
+  background: var(--ok);
+  color: var(--on-ok);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.miss-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 16px;
+  min-height: 40px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--muted-2);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  flex: 1;
+}
+
+.card {
+  background: var(--surface-2);
+  border-radius: 13px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.card.editing {
+  background: var(--surface-3);
+}
+
+.card-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.card-phrase {
+  font-family: var(--mono);
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+  word-break: break-word;
+  flex: 1;
+  min-width: 0;
+}
+
+.kind-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 16px;
+  min-height: 40px;
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.card-action {
+  font-family: var(--mono);
+  font-size: 14px;
+  color: var(--muted-2);
+  word-break: break-word;
+}
+
+.card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  font-size: 14px;
+  color: var(--muted-2);
+}
+
+.card-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.card-btns button {
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.card-btns button:hover {
+  background: var(--paper);
+}
+
+.card-btns button.del {
+  color: var(--danger);
+}
+
+.empty {
+  background: var(--paper);
+  border-radius: 13px;
+  padding: 24px;
+  color: var(--muted);
+  font-size: 16px;
+}
+
+.builtin-row {
+  background: var(--surface-2);
+  border-radius: 13px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.builtin-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.builtin-name {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.speed-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 16px;
+  min-height: 40px;
+  border-radius: 8px;
+  background: var(--ok);
+  color: var(--on-ok);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.speed-tag.careful {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.builtin-ex {
+  font-family: var(--mono);
+  font-size: 14px;
+  color: var(--muted-2);
+}
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(8, 11, 17, 0.78);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 40;
+}
+
+.backdrop.open {
+  display: flex;
+}
+
+.modal {
+  width: 100%;
+  max-width: 440px;
+  background: var(--surface);
+  border-radius: 21px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.modal-body {
+  font-size: 16px;
+  color: var(--muted);
+}
+
+.modal-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  padding-top: 8px;
+}
+
+.btn-accent {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 16px;
+  font-weight: 700;
+  padding: 8px 24px;
+  min-height: 44px;
+  border-radius: 999px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hidden {
+  display: none !important;
+}
+
+@media (max-width: 1023.98px) {
+  .shell {
+    padding: 24px 16px;
+    justify-content: flex-start;
+  }
+
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .two-col {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .btn-primary,
+  .btn-secondary,
+  .btn-danger-text,
+  .type-btn,
+  .preset-btn,
+  .card-btns button,
+  .seg button,
+  .link-btn {
+    min-height: 44px;
+  }
+}
+</style>
+</head>
+<body>
+<main class="shell">
+  <header class="top">
+    <div class="title-wrap">
+      <h1>Comet instants</h1>
+      <p class="sub">Saved straight to instants.json — live at 0.15s with no rebuild.</p>
+    </div>
+    <div id="statusBar" class="status-bar" aria-live="polite">Loaded</div>
+  </header>
+
+  <div class="grid">
+    <section id="editor" class="panel" aria-label="Add or edit instant">
+      <div class="panel-head">
+        <h2 id="formTitle">Add instant</h2>
+        <button id="cancelEditBtn" type="button" class="btn-secondary hidden">Cancel edit</button>
+      </div>
+
+      <form id="instantForm" class="form" novalidate>
+        <div class="field">
+          <div class="field-head">
+            <label for="phrasesInput" id="phrasesLabel">When I say</label>
+            <button id="modeToggle" type="button" class="link-btn">Use raw regex</button>
+          </div>
+          <input id="phrasesInput" class="input" type="text" placeholder="open spotify, buksan spotify, spotify" autocomplete="off">
+          <div id="recentWrap" class="preset-row" aria-label="Recent voice phrases"></div>
+        </div>
+
+        <div class="field">
+          <span class="field-label">What to do</span>
+          <div id="typeRow" class="type-row" role="group" aria-label="Action type">
+            <button type="button" class="type-btn active" data-type="open">Open URL</button>
+            <button type="button" class="type-btn" data-type="skydive">Skydive</button>
+            <button type="button" class="type-btn" data-type="osascript">AppleScript</button>
+            <button type="button" class="type-btn" data-type="shell">Shell</button>
+            <button type="button" class="type-btn" data-type="reply">Reply</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-head">
+            <label for="actionInput" id="actionLabel">URL to open</label>
+          </div>
+          <input id="actionInput" class="input mono" type="text" placeholder="https://open.spotify.com" autocomplete="off">
+          <textarea id="actionArea" class="textarea mono hidden" placeholder="tell application &quot;Google Chrome&quot; to reload active tab of front window"></textarea>
+          <div id="presetRow" class="preset-row" aria-label="Quick presets"></div>
+        </div>
+
+        <div class="two-col">
+          <div class="field">
+            <label for="appSelect">Only in app</label>
+            <select id="appSelect" class="select">
+              <option value="">Any app</option>
+              <option value="Google Chrome">Google Chrome</option>
+              <option value="Finder">Finder</option>
+              <option value="Cursor">Cursor</option>
+              <option value="Visual Studio Code">Visual Studio Code</option>
+              <option value="Terminal">Terminal</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="replyInput">Comet says</label>
+            <input id="replyInput" class="input" type="text" placeholder="Done." autocomplete="off">
+          </div>
+        </div>
+
+        <div class="preview-box">
+          <span class="field-label">Live pattern</span>
+          <code id="patternPreview" class="preview-code">^(...)</code>
+          <p id="formError" class="preview-err hidden"></p>
+        </div>
+
+        <div class="actions">
+          <button id="saveBtn" type="submit" class="btn-primary">Add instant</button>
+          <button id="runDraftBtn" type="button" class="btn-secondary">Test action now</button>
+          <button id="clearBtn" type="button" class="btn-secondary">Clear</button>
+        </div>
+      </form>
+    </section>
+
+    <section id="library" class="panel" aria-label="Saved instants">
+      <div class="panel-head">
+        <h2 id="listTitle">Your instants</h2>
+        <div class="seg" role="tablist" aria-label="Instant list view">
+          <button id="tabCustom" type="button" role="tab" aria-selected="true" class="active">Custom</button>
+          <button id="tabBuiltin" type="button" role="tab" aria-selected="false">Built-in</button>
+        </div>
+      </div>
+
+      <div id="customView" class="list">
+        <div class="test-box">
+          <label for="testPhrase">Test a phrase</label>
+          <input id="testPhrase" class="input" type="text" placeholder="Type what you would say, e.g. go open yt" autocomplete="off">
+          <div id="testResult" class="test-result">Type any phrase to check instant match.</div>
+        </div>
+        <div id="instantsList" class="list"></div>
+      </div>
+
+      <div id="builtinView" class="list hidden"></div>
+    </section>
+  </div>
+</main>
+
+<div id="confirmBackdrop" class="backdrop" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+  <div class="modal">
+    <h2 id="confirmTitle">Delete this instant?</h2>
+    <p id="confirmBody" class="modal-body">This removes the rule from instants.json right away.</p>
+    <div class="modal-actions">
+      <button id="keepBtn" type="button" class="btn-secondary">Keep it</button>
+      <button id="confirmDeleteBtn" type="button" class="btn-accent">Delete</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+const ACTION_META = {
+  open: {
+    label: 'URL to open',
+    placeholder: 'https://www.youtube.com',
+    multiline: false,
+    presets: [
+      { label: 'YouTube', val: 'https://www.youtube.com', reply: '**YouTube** is open.' },
+      { label: 'Messenger', val: 'https://www.messenger.com', reply: '**Messenger** is open.' },
+      { label: 'Gmail', val: 'https://mail.google.com', reply: '**Gmail** is open.' },
+      { label: 'GitHub', val: 'https://github.com', reply: '**GitHub** is open.' },
+      { label: 'Devo', val: 'https://chaelri.github.io/devo/', reply: '**Devo** is open.' },
+      { label: 'Netflix', val: 'https://www.netflix.com', reply: '**Netflix** is open.' }
+    ]
+  },
+  skydive: {
+    label: 'Skydive command',
+    placeholder: 'scroll down 600',
+    multiline: false,
+    presets: [
+      { label: 'Scroll down', val: 'scroll down 600', reply: 'Done.' },
+      { label: 'Scroll up', val: 'scroll up 600', reply: 'Done.' },
+      { label: 'First unread', val: 'item 1 unread', reply: 'Done.' },
+      { label: 'Close tab', val: 'key cmd+w', reply: 'Done.' },
+      { label: 'Next tab', val: 'key cmd+opt+right', reply: 'Done.' }
+    ]
+  },
+  osascript: {
+    label: 'AppleScript',
+    placeholder: 'tell application "Google Chrome" to reload active tab of front window',
+    multiline: true,
+    presets: [
+      { label: 'Reload Chrome', val: 'tell application "Google Chrome" to reload active tab of front window', reply: 'Reloaded.' },
+      { label: 'New Chrome tab', val: 'tell application "Google Chrome" to make new tab at end of tabs of front window', reply: 'New tab open.' }
+    ]
+  },
+  shell: {
+    label: 'Shell command (zsh)',
+    placeholder: 'open -a Spotify',
+    multiline: false,
+    presets: [
+      { label: 'Downloads', val: 'open ~/Downloads', reply: '**Downloads** is open.' },
+      { label: 'Spotify', val: 'open -a Spotify', reply: '**Spotify** is open.' },
+      { label: 'Notes', val: 'open -a Notes', reply: '**Notes** is open.' }
+    ]
+  },
+  reply: {
+    label: 'Text Comet replies',
+    placeholder: 'Ready when you are.',
+    multiline: false,
+    presets: []
+  }
+};
+
+const BUILTINS = [
+  { name: 'Sites & apps', speed: '0.15s', careful: false, ex: 'open youtube, open messenger, open netflix, open gmail, open devo, open finder' },
+  { name: 'List items', speed: '0.15s', careful: false, ex: 'open first, open second, open third, open first unread' },
+  { name: 'Sound & media', speed: '0.15s', careful: false, ex: 'volume up, volume 40, mute, pause, next song, previous song' },
+  { name: 'Screen & info', speed: '0.15s', careful: false, ex: 'brightness up, dark mode, full screen, what time is it, battery' },
+  { name: 'Close & lock', speed: '0.65s', careful: true, ex: 'close window, quit chrome, close other tabs, lock screen, sleep display' }
+];
+
+const state = {
+  instants: [],
+  heard: [],
+  actionType: 'open',
+  rawMode: false,
+  editIndex: -1,
+  deleteIndex: -1,
+  tab: 'custom'
+};
+
+function escRegex(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function normalizePhrase(raw) {
+  return raw
+    .toLowerCase()
+    .replace(/^[ ,.!?]+|[ ,.!?]+$/g, '')
+    .replace(/\s+/g, ' ');
+}
+
+function buildPattern() {
+  const raw = $('phrasesInput').value.trim();
+  if (!raw) return '';
+  if (state.rawMode) return raw;
+  const parts = raw
+    .split(/[,\n]+/)
+    .map(normalizePhrase)
+    .filter(Boolean)
+    .map(escRegex);
+  return [...new Set(parts)].join('|');
+}
+
+function isPlainPattern(pat) {
+  return !/[\\()[\]{}*+?^$]/.test(pat);
+}
+
+function setStatus(msg, tone) {
+  const el = $('statusBar');
+  el.textContent = msg;
+  el.className = 'status-bar' + (tone ? ' ' + tone : '');
+}
+
+function showFormError(msg) {
+  const el = $('formError');
+  if (!msg) {
+    el.textContent = '';
+    el.classList.add('hidden');
+  } else {
+    el.textContent = msg;
+    el.classList.remove('hidden');
+  }
+}
+
+function getActionValue() {
+  return ACTION_META[state.actionType].multiline
+    ? $('actionArea').value.trim()
+    : $('actionInput').value.trim();
+}
+
+function setActionValue(v) {
+  $('actionInput').value = v;
+  $('actionArea').value = v;
+}
+
+function renderPatternPreview() {
+  const pat = buildPattern();
+  $('patternPreview').textContent = pat ? `^(${pat})$` : '^(...)';
+  if (!pat) {
+    showFormError('');
+    return;
+  }
+  try {
+    new RegExp(`^(${pat})$`);
+    showFormError('');
+  } catch (e) {
+    showFormError('Pattern error: ' + e.message);
+  }
+}
+
+function renderActionControls() {
+  const meta = ACTION_META[state.actionType];
+  $('actionLabel').textContent = meta.label;
+  $('actionInput').placeholder = meta.placeholder;
+  $('actionArea').placeholder = meta.placeholder;
+  $('actionInput').classList.toggle('hidden', meta.multiline);
+  $('actionArea').classList.toggle('hidden', !meta.multiline);
+
+  document.querySelectorAll('#typeRow .type-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.type === state.actionType);
+  });
+
+  const row = $('presetRow');
+  row.innerHTML = '';
+  meta.presets.forEach(p => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'preset-btn';
+    b.textContent = p.label;
+    b.addEventListener('click', () => {
+      setActionValue(p.val);
+      if (!$('replyInput').value.trim() && p.reply) {
+        $('replyInput').value = p.reply;
+      }
+    });
+    row.appendChild(b);
+  });
+}
+
+function renderRecentHeard() {
+  const wrap = $('recentWrap');
+  wrap.innerHTML = '';
+  state.heard.slice(0, 6).forEach(h => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'preset-btn';
+    b.textContent = '+ ' + h.norm;
+    b.addEventListener('click', () => {
+      const cur = $('phrasesInput').value.trim();
+      if (!cur) {
+        $('phrasesInput').value = h.norm;
+      } else if (state.rawMode) {
+        $('phrasesInput').value = cur + '|' + escRegex(h.norm);
+      } else {
+        $('phrasesInput').value = cur + ', ' + h.norm;
+      }
+      renderPatternPreview();
+    });
+    wrap.appendChild(b);
+  });
+}
+
+function resetForm() {
+  state.editIndex = -1;
+  state.rawMode = false;
+  state.actionType = 'open';
+  $('formTitle').textContent = 'Add instant';
+  $('saveBtn').textContent = 'Add instant';
+  $('cancelEditBtn').classList.add('hidden');
+  $('phrasesLabel').textContent = 'When I say';
+  $('modeToggle').textContent = 'Use raw regex';
+  $('phrasesInput').value = '';
+  setActionValue('');
+  $('appSelect').value = '';
+  $('replyInput').value = '';
+  renderActionControls();
+  renderPatternPreview();
+  renderInstantsList();
+}
+
+function startEdit(idx) {
+  const item = state.instants[idx];
+  if (!item) return;
+  state.editIndex = idx;
+  state.actionType = ACTION_META[item.type] ? item.type : 'open';
+  const plain = isPlainPattern(item.pattern);
+  state.rawMode = !plain;
+  $('formTitle').textContent = 'Edit instant';
+  $('saveBtn').textContent = 'Save changes';
+  $('cancelEditBtn').classList.remove('hidden');
+  $('phrasesLabel').textContent = state.rawMode ? 'Regex pattern' : 'When I say';
+  $('modeToggle').textContent = state.rawMode ? 'Use plain phrases' : 'Use raw regex';
+  $('phrasesInput').value = plain ? item.pattern.split('|').join(', ') : item.pattern;
+  setActionValue(item.action || '');
+  $('appSelect').value = item.app || '';
+  $('replyInput').value = item.reply || '';
+  renderActionControls();
+  renderPatternPreview();
+  renderInstantsList();
+  $('phrasesInput').focus();
+}
+
+async function persistInstants(nextList, successMsg) {
+  setStatus('Saving...', '');
+  try {
+    const res = await fetch('/api/instants', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ instants: nextList })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      setStatus(data.error || 'Save failed', 'err');
+      showFormError(data.error || 'Save failed');
+      return false;
+    }
+    state.instants = data.instants;
+    setStatus(`${successMsg} · ${data.savedAt}`, 'saved');
+    renderInstantsList();
+    runPhraseTest();
+    return true;
+  } catch (e) {
+    setStatus('Server unreachable', 'err');
+    return false;
+  }
+}
+
+async function runLiveAction(entry) {
+  setStatus('Running...', '');
+  try {
+    const res = await fetch('/api/run', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ entry })
+    });
+    const data = await res.json();
+    if (data.ok) {
+      setStatus(data.output ? `Ran: ${data.output.slice(0, 48)}` : 'Action ran', 'saved');
+    } else {
+      setStatus(data.error || data.output || 'Run failed', 'err');
+    }
+  } catch (e) {
+    setStatus('Run failed', 'err');
+  }
+}
+
+function openDeleteModal(idx) {
+  const item = state.instants[idx];
+  if (!item) return;
+  state.deleteIndex = idx;
+  $('confirmBody').textContent = `This removes "${item.pattern}" from instants.json right away.`;
+  $('confirmBackdrop').classList.add('open');
+  $('keepBtn').focus();
+}
+
+function closeDeleteModal() {
+  state.deleteIndex = -1;
+  $('confirmBackdrop').classList.remove('open');
+}
+
+function renderInstantsList() {
+  const list = $('instantsList');
+  list.innerHTML = '';
+  $('listTitle').textContent = state.tab === 'custom'
+    ? `Your instants (${state.instants.length})`
+    : 'Built-in instants';
+
+  if (!state.instants.length) {
+    const empty = document.createElement('div');
+    empty.className = 'empty';
+    empty.textContent = 'No custom instants yet. Add one on the left and it goes live at 0.15s right away.';
+    list.appendChild(empty);
+    return;
+  }
+
+  state.instants.forEach((item, idx) => {
+    const card = document.createElement('article');
+    card.className = 'card' + (state.editIndex === idx ? ' editing' : '');
+
+    const top = document.createElement('div');
+    top.className = 'card-top';
+
+    const phrase = document.createElement('div');
+    phrase.className = 'card-phrase';
+    phrase.textContent = isPlainPattern(item.pattern)
+      ? item.pattern.split('|').join(' / ')
+      : item.pattern;
+
+    const kind = document.createElement('span');
+    kind.className = 'kind-tag';
+    kind.textContent = item.type;
+
+    top.append(phrase, kind);
+
+    const act = document.createElement('div');
+    act.className = 'card-action';
+    act.textContent = item.action;
+
+    const meta = document.createElement('div');
+    meta.className = 'card-meta';
+    const appText = document.createElement('span');
+    appText.textContent = 'App: ' + (item.app || 'Any');
+    const repText = document.createElement('span');
+    repText.textContent = 'Says: ' + (item.reply || 'Done.');
+    meta.append(appText, repText);
+
+    const btns = document.createElement('div');
+    btns.className = 'card-btns';
+
+    const runBtn = document.createElement('button');
+    runBtn.type = 'button';
+    runBtn.textContent = 'Run';
+    runBtn.addEventListener('click', () => runLiveAction(item));
+
+    const editBtn = document.createElement('button');
+    editBtn.type = 'button';
+    editBtn.textContent = 'Edit';
+    editBtn.addEventListener('click', () => startEdit(idx));
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'del';
+    delBtn.textContent = 'Delete';
+    delBtn.addEventListener('click', () => openDeleteModal(idx));
+
+    btns.append(runBtn, editBtn, delBtn);
+    card.append(top, act, meta, btns);
+    list.appendChild(card);
+  });
+}
+
+function renderBuiltins() {
+  const wrap = $('builtinView');
+  wrap.innerHTML = '';
+  BUILTINS.forEach(b => {
+    const row = document.createElement('div');
+    row.className = 'builtin-row';
+
+    const head = document.createElement('div');
+    head.className = 'builtin-head';
+
+    const name = document.createElement('span');
+    name.className = 'builtin-name';
+    name.textContent = b.name;
+
+    const tag = document.createElement('span');
+    tag.className = 'speed-tag' + (b.careful ? ' careful' : '');
+    tag.textContent = b.speed;
+
+    head.append(name, tag);
+
+    const ex = document.createElement('div');
+    ex.className = 'builtin-ex';
+    ex.textContent = b.ex;
+
+    row.append(head, ex);
+    wrap.appendChild(row);
+  });
+}
+
+async function runPhraseTest() {
+  const val = $('testPhrase').value.trim();
+  const out = $('testResult');
+  out.innerHTML = '';
+  if (!val) {
+    out.textContent = 'Type any phrase to check instant match.';
+    return;
+  }
+  try {
+    const res = await fetch('/api/test', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phrase: val })
+    });
+    const data = await res.json();
+    if (data.matches && data.matches.length) {
+      const m = data.matches[0].entry;
+      const badge = document.createElement('span');
+      badge.className = 'match-badge';
+      badge.textContent = `Matches ${m.type}`;
+      const info = document.createElement('span');
+      info.className = 'mono';
+      info.textContent = m.action;
+      out.append(badge, info);
+    } else {
+      const badge = document.createElement('span');
+      badge.className = 'miss-badge';
+      badge.textContent = 'No custom match';
+      const info = document.createElement('span');
+      info.textContent = data.normalized ? `Normalized: "${data.normalized}"` : '';
+      out.append(badge, info);
+    }
+  } catch (e) {
+    out.textContent = 'Could not test right now.';
+  }
+}
+
+$('modeToggle').addEventListener('click', () => {
+  const curPat = buildPattern();
+  state.rawMode = !state.rawMode;
+  $('phrasesLabel').textContent = state.rawMode ? 'Regex pattern' : 'When I say';
+  $('modeToggle').textContent = state.rawMode ? 'Use plain phrases' : 'Use raw regex';
+  if (state.rawMode && curPat) {
+    $('phrasesInput').value = curPat;
+  } else if (!state.rawMode && isPlainPattern(curPat)) {
+    $('phrasesInput').value = curPat.split('|').join(', ');
+  }
+  renderPatternPreview();
+});
+
+$('phrasesInput').addEventListener('input', renderPatternPreview);
+
+document.querySelectorAll('#typeRow .type-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const prevVal = getActionValue();
+    state.actionType = btn.dataset.type;
+    setActionValue(prevVal);
+    renderActionControls();
+  });
+});
+
+$('instantForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const pattern = buildPattern();
+  const action = getActionValue();
+  if (!pattern) {
+    showFormError('Enter at least one trigger phrase.');
+    $('phrasesInput').focus();
+    return;
+  }
+  try {
+    new RegExp(`^(${pattern})$`);
+  } catch (err) {
+    showFormError('Pattern error: ' + err.message);
+    return;
+  }
+  if (!action) {
+    showFormError('Enter what Comet should do.');
+    (ACTION_META[state.actionType].multiline ? $('actionArea') : $('actionInput')).focus();
+    return;
+  }
+  const entry = {
+    pattern,
+    type: state.actionType,
+    action,
+    app: $('appSelect').value.trim(),
+    reply: $('replyInput').value.trim()
+  };
+  if (!entry.app) delete entry.app;
+  if (!entry.reply) delete entry.reply;
+
+  const next = state.instants.slice();
+  if (state.editIndex >= 0) {
+    next[state.editIndex] = entry;
+  } else {
+    next.unshift(entry);
+  }
+  const ok = await persistInstants(next, state.editIndex >= 0 ? 'Updated' : 'Added');
+  if (ok) resetForm();
+});
+
+$('runDraftBtn').addEventListener('click', () => {
+  const action = getActionValue();
+  if (!action) {
+    showFormError('Enter an action first to test it.');
+    return;
+  }
+  showFormError('');
+  runLiveAction({
+    type: state.actionType,
+    action,
+    reply: $('replyInput').value.trim() || 'Done.'
+  });
+});
+
+$('clearBtn').addEventListener('click', resetForm);
+$('cancelEditBtn').addEventListener('click', resetForm);
+
+$('tabCustom').addEventListener('click', () => {
+  state.tab = 'custom';
+  $('tabCustom').classList.add('active');
+  $('tabCustom').setAttribute('aria-selected', 'true');
+  $('tabBuiltin').classList.remove('active');
+  $('tabBuiltin').setAttribute('aria-selected', 'false');
+  $('customView').classList.remove('hidden');
+  $('builtinView').classList.add('hidden');
+  renderInstantsList();
+});
+
+$('tabBuiltin').addEventListener('click', () => {
+  state.tab = 'builtin';
+  $('tabBuiltin').classList.add('active');
+  $('tabBuiltin').setAttribute('aria-selected', 'true');
+  $('tabCustom').classList.remove('active');
+  $('tabCustom').setAttribute('aria-selected', 'false');
+  $('customView').classList.add('hidden');
+  $('builtinView').classList.remove('hidden');
+  $('listTitle').textContent = 'Built-in instants';
+});
+
+$('testPhrase').addEventListener('input', runPhraseTest);
+$('keepBtn').addEventListener('click', closeDeleteModal);
+$('confirmBackdrop').addEventListener('click', e => {
+  if (e.target === $('confirmBackdrop')) closeDeleteModal();
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && $('confirmBackdrop').classList.contains('open')) closeDeleteModal();
+});
+
+$('confirmDeleteBtn').addEventListener('click', async () => {
+  const idx = state.deleteIndex;
+  closeDeleteModal();
+  if (idx < 0) return;
+  const next = state.instants.filter((_, i) => i !== idx);
+  const ok = await persistInstants(next, 'Deleted');
+  if (ok && state.editIndex === idx) resetForm();
+});
+
+async function loadState() {
+  try {
+    const res = await fetch('/api/state');
+    const data = await res.json();
+    state.instants = Array.isArray(data.instants) ? data.instants : [];
+    state.heard = Array.isArray(data.heard) ? data.heard : [];
+    renderRecentHeard();
+    renderInstantsList();
+    setStatus(`Live · ${state.instants.length} custom`, 'saved');
+  } catch (e) {
+    setStatus('Failed to load instants', 'err');
+  }
+}
+
+renderActionControls();
+renderBuiltins();
+renderPatternPreview();
+loadState();
+</script>
+</body>
+</html>
