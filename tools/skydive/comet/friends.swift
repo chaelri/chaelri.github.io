@@ -9,7 +9,7 @@ private final class Friend: NSObject, WKScriptMessageHandler {
     var order: Int
     private let pill = PillState()
     private var panel: NSPanel?, web: WKWebView?, ready = false, up = false, leaving = false, open = false, overAt = Date.distantPast, sent = "", list: [[String: Any]] = []
-    private var doneAt: Date?, doneKey = ""
+    private var doneAt: Date?, doneKey = "", tucked = false
     var visible: Bool { up && !leaving }
     private var grabbed: (mouse: NSPoint, at: NSPoint, moved: Bool)?
     private var at = NSPoint.zero, screen = NSRect.zero, side: CGFloat = 1, builder = 0
@@ -48,9 +48,14 @@ private final class Friend: NSObject, WKScriptMessageHandler {
     func wake() {
         if !list.isEmpty, doneAt == nil, !doneKey.isEmpty { doneAt = Date(); update(list) }
     }
+    func tuck(_ on: Bool) {
+        guard tucked != on else { return }
+        tucked = on
+        if on { hide() } else if !list.isEmpty { update(list) }
+    }
     func update(_ chats: [[String: Any]]) {
         list = chats
-        if chats.isEmpty { doneAt = nil; doneKey = ""; hide(); return }
+        if chats.isEmpty || tucked { doneAt = nil; doneKey = ""; hide(); return }
         if chats.allSatisfy({ ($0["state"] as? String) == "done" }) {
             let k = key(chats)
             if k != doneKey { doneKey = k; doneAt = Date() }
@@ -123,7 +128,7 @@ private final class Friend: NSObject, WKScriptMessageHandler {
         func n(_ k: String) -> Double { (b[k] as? NSNumber)?.doubleValue ?? 0 }
         switch b["t"] as? String {
         case "ready": ready = true; sent = ""; up = false; leaving = false; update(list)
-        case "gone": up = false; leaving = false; sent = ""; panel?.orderOut(nil); if !list.isEmpty { update(list) }
+        case "gone": up = false; leaving = false; sent = ""; panel?.orderOut(nil); if !list.isEmpty, !tucked { update(list) }
         case "pill":
             let on = b["on"] as? Bool ?? false
             if on { pill.rect = CGRect(x: n("x"), y: n("y"), width: n("w"), height: n("h")); pill.tip = n("tip") }
@@ -140,13 +145,14 @@ final class Friends {
     func hello() { helloTill = Date().addingTimeInterval(6); readAt = .distantPast; for f in all { f.wake() } }
     var below: () -> NSPanel? = { nil } { didSet { for f in all { f.below = below } } }
     func follow(_ p: NSPoint, on vf: NSRect) { for f in all { f.follow(p, on: vf) } }
-    func beat(_ m: NSPoint, robot: Bool, builder: Int) {
+    func beat(_ m: NSPoint, robot: Bool, builder: Int, hidden: Bool = false) {
+        for f in all { f.tuck(hidden) }
         if Date().timeIntervalSince(readAt) > 0.7 {
             readAt = Date()
             let data = FileManager.default.contents(atPath: NSHomeDirectory() + "/bling/friends.json")
             chats = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [[String: Any]] } ?? []
             if Date() < helloTill { for f in all where !chats.contains(where: { $0["ai"] as? String == f.ai }) { chats.append(["ai": f.ai, "id": "hello", "name": "Just saying hi", "state": "hello", "since": 0]) } }
-            for f in all { f.update(chats.filter { $0["ai"] as? String == f.ai }) }
+            for f in all { f.update(chats.filter { $0["ai"] as? String == f.ai && ($0["state"] as? String) != "done" }) }
         }
         // the one friend that is out takes the first place
         let claude = all[0].visible

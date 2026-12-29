@@ -1330,7 +1330,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     }
     func beat() {
         let m = NSEvent.mouseLocation, f = panel.frame, x = m.x - f.minX, y = m.y - f.minY, now = Date()
-        peekaboo(now); partner.beat(m, robot: robot); friends.beat(m, robot: robot, builder: partner.out)
+        peekaboo(now); partner.beat(m, robot: robot, hidden: ducked); friends.beat(m, robot: robot, builder: partner.out, hidden: ducked)
         let hill = hillRect()
         let over = hill.contains(CGPoint(x: x, y: y)) || rects.contains { $0.insetBy(dx: -4, dy: -4).contains(CGPoint(x: x, y: f.height - y)) }
         let pass = !dragging && (robot || !over)

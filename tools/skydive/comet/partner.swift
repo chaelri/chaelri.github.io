@@ -40,7 +40,7 @@ final class Partner: NSObject, WKScriptMessageHandler {
     private var panel: NSPanel?, web: WKWebView?, ready = false, up = false, leaving = false, open = false, overAt = Date.distantPast
     private var dir = 1, at = NSPoint.zero, sent = "", list: [[String: Any]] = [], movedAt = Date.distantPast
     static var visit: () -> Void = {}   // "show me your partner"
-    private var visiting = false
+    private var visiting = false, tucked = false
     var onSplit: (Int) -> Void = { _ in }, onBack: () -> Void = {}
     var below: () -> NSPanel? = { nil }
     // where Charlie put him (the middle of the drop, on screen); nil means he stays beside Comet
@@ -68,10 +68,16 @@ final class Partner: NSObject, WKScriptMessageHandler {
         let page = URL(fileURLWithPath: repo + "/tools/skydive/comet/partner.html"); w.loadFileURL(page, allowingReadAccessTo: page.deletingLastPathComponent())
         panel = p; web = w
     }
+    func tuck(_ on: Bool) {
+        guard tucked != on else { return }
+        tucked = on
+        if on { if up, !leaving, !visiting { leaving = true; js("leave()") } }
+        else if !list.isEmpty { update(list) }
+    }
     // once a second, with everything that is going on without Comet
     func update(_ jobs: [[String: Any]]) {
         list = jobs
-        if jobs.isEmpty { if up, !leaving, !visiting { leaving = true; movedAt = Date(); if pin == nil { js("leave()") } else { home() } }; return }
+        if jobs.isEmpty || tucked { if up, !leaving, !visiting { leaving = true; if tucked || pin == nil { js("leave()") } else { movedAt = Date(); home() } }; return }
         if panel == nil { build() }
         guard ready, !leaving else { return }
         send(); guard !up else { return }
@@ -145,7 +151,8 @@ final class Partner: NSObject, WKScriptMessageHandler {
         if hypot(p.x - at.x, p.y - at.y) < 190 { pin = nil; grabbed = nil; face(p.x >= at.x ? 1 : -1); place(drop: p); beside(); let o = NSPoint(x: at.x - (dir > 0 ? 60 : 540), y: at.y - 110); place(drop: NSPoint(x: o.x + inDrop, y: o.y + 136), animate: true) }
         else { pin = p; grabbed = nil; settle() }
     }
-    func beat(_ m: NSPoint, robot: Bool) {
+    func beat(_ m: NSPoint, robot: Bool, hidden: Bool = false) {
+        tuck(hidden)
         guard up, !leaving, let f = panel?.frame else { return }
         let x = m.x - f.minX, y = f.maxY - m.y, bx = inDrop, now = Date()
         let onHim = !robot && (grabbed != nil || hypot(x - bx, y - 104) < 50 || CGRect(x: bx - 50, y: 154, width: 100, height: 34).contains(CGPoint(x: x, y: y)))
@@ -162,7 +169,7 @@ final class Partner: NSObject, WKScriptMessageHandler {
         func n(_ k: String) -> Double { (b[k] as? NSNumber)?.doubleValue ?? 0 }
         switch b["t"] as? String {
         case "ready": ready = true; sent = ""; up = false; leaving = false; if visiting { greet() }; update(list)
-        case "gone": up = false; leaving = false; sent = ""; panel?.orderOut(nil); onBack(); if !list.isEmpty { update(list) }
+        case "gone": up = false; leaving = false; sent = ""; panel?.orderOut(nil); onBack(); if !list.isEmpty, !tucked { update(list) }
         case "pill":
             let on = b["on"] as? Bool ?? false, r = CGRect(x: n("x"), y: n("y"), width: n("w"), height: n("h"))
             if on { pill.rect = r; pill.tip = n("tip") }
