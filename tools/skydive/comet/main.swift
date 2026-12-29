@@ -126,7 +126,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     var state = "stay", rects: [CGRect] = [], typing = false, byHover = false, keep = false, doing = "", recent: [(who: String, q: String, a: String)] = [], quietSince = Date(), folded = false, bare = false, expectUntil = Date.distantPast, robot = false, clickedDone = false   // he clicked me to end a voice request: no "go" needed
     var followTill = Date.distantPast
     // He paused in the middle of a sentence: kept until he goes on. / The last thing he asked out loud: what he says right after may belong to it.
-    var held: (text: String, named: Bool, rms: Float, pcm: [Float], till: Date)?, lastVoice: (q: String, why: Why, at: Date)?
+    var held: (text: String, named: Bool, rms: Float, pcm: [Float], till: Date)?, lastVoice: (q: String, why: Why, at: Date)?, lastDone: (q: String, reply: String, at: Date)?
     // Active mode: he does not need to say the name. Said to Karla by name, her voice and videos are still left out.
     var active: Bool {
         get { prefs.object(forKey: "active") as? Bool ?? true }
@@ -268,7 +268,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             if s == "name only", self.staying, !self.paused, !self.typing, !self.isSpeaking, !self.busy, !self.awayPaused, !Mic.drowned() { note("ear was shut in active mode, opened again"); self.hold() }
         } }
         // the live guesses only tell the ear when he is done; Charlie does not want to see them
-        ear.onFinal = { [weak self] c, t, rms, pcm in DispatchQueue.main.async { self?.heard(c, t, rms: rms, pcm: pcm) } }
+        ear.onFinal = { [weak self] c, t, rms, pcm, frag in DispatchQueue.main.async { self?.heard(c, t, rms: rms, pcm: pcm, fragment: frag) } }
         ear.onSent = { [weak self] explicit in DispatchQueue.main.async {
             guard let self, explicit, self.state == "listen" else { return }
             self.show("think"); self.thought("", "Thinking…")
@@ -424,7 +424,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         return (p.prefix(p.count / 3).reduce(0, +) / Float(p.count / 3)).squareRoot()
     }
     // Option C: natural pause auto-sends without a "go" keyword.
-    func heard(_ c: Call, _ t: String, rms: Float = 0.05, pcm: [Float] = []) {
+    func heard(_ c: Call, _ t: String, rms: Float = 0.05, pcm: [Float] = [], fragment: Bool = false) {
         var words: String
         switch c {
         case .direct(let q): words = q
@@ -461,7 +461,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             if case .ask = route(clean) {
                 note("went on after a pause, one sentence")
                 let all = h.text + " " + clean
-                return heard(h.named || c != .none ? .direct(all) : .none, all, rms: max(rms, h.rms), pcm: h.pcm + pcm)
+                return heard(h.named || c != .none ? .direct(all) : .none, all, rms: max(rms, h.rms), pcm: h.pcm + pcm, fragment: false)
             }
         }
 
@@ -536,10 +536,17 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
                 eyes.cancelGlance(); hold(); settle(); return shrug()
             }
 
-            if replying || Date() < expectUntil, !clicked, Talk.unfinished(clean) { return wait(clean, named: false, rms, pcm) }
+            if replying || Date() < expectUntil, !clicked, (fragment || Talk.unfinished(clean)), instantTier(clean) == .none { return wait(clean, named: false, rms, pcm) }
+            // Immediate continuation right after a Tier 0 instant ("Open YouTube" -> "and play Multo"): stitch locally (~40 ms), while standalone instants ("Open third") skip straight through.
+            if !gating, let d = lastDone, began(pcm) < d.at.addingTimeInterval(6) {
+                lastDone = nil
+                if instantTier(clean) == .none, !Personal.knows(clean) {
+                    return stitchAfterInstant(d, clean, rms, pcm)
+                }
+            }
             // the answer was quicker than he was: still part of what he asked a moment ago, so it is not judged like talk out of nowhere
             // A clear new order ("open YouTube") is its own request, not more of the last one: it keeps the fast path.
-            if !gating, !Jobs.order(clean), let v = lastVoice, began(pcm) < v.at.addingTimeInterval(8) { return goesOn(v, clean, rms, pcm) }
+            if !gating, instantTier(clean) == .none, !Jobs.order(clean), let v = lastVoice, began(pcm) < v.at.addingTimeInterval(8) { return goesOn(v, clean, rms, pcm) }
             // A clear order, said up close in active mode, is not put up for judgement: the quick gate turned down "Open Mentalist".
             if active, voiced(pcm, or: rms) >= 0.012, Snap.want(clean) != nil || pic != nil && Snap.down(clean) { return act(.direct(clean), clean) }
             if active, voiced(pcm, or: rms) >= 0.012, clean.range(of: #"^\W*((ok|okay|please|and|now|then|tapos|paki)\W+)*(open|play|pause|resume|close|search|go to|go back|scroll|buksan|isara|i-?play|hanapin)\b\W+\w"#, options: [.regularExpression, .caseInsensitive]) != nil { return act(.direct(clean), clean) }
@@ -553,37 +560,94 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             DispatchQueue.global(qos: .utility).async { [voiceID] in voiceID.adaptCharlie(pcm) }
         }
         if case .mid = c { return act(.mid(t), t) }
-        if !clicked, Talk.unfinished(clean) { return wait(clean, named: true, rms, pcm) }
+        if !clicked, (fragment || Talk.unfinished(clean)), instantTier(clean) == .none { return wait(clean, named: true, rms, pcm) }
         return act(.direct(clean), clean)
     }
     // "I want you to...": he is still thinking. Nothing is sent; Comet keeps listening for the rest.
     func wait(_ t: String, named: Bool, _ rms: Float, _ pcm: [Float]) {
         note("unfinished, waiting for the rest")
-        held = (t, named, rms, pcm, Date().addingTimeInterval(10))
-        ear.open(10); if !busy { show("listen") }
+        held = (t, named, rms, pcm, Date().addingTimeInterval(6))
+        ear.open(6); if !busy { show("listen") }
     }
     func began(_ pcm: [Float]) -> Date { Date().addingTimeInterval(-Double(pcm.count) / 16000 - 0.5) }   // when he started saying it
     func strangers(_ pcm: [Float]) -> Bool { guard !pcm.isEmpty else { return false }; let v = voiceID.identify(pcm); return v.speaker == .karla || v.speaker == .other && v.charlie < 0.5 }   // his own voice came out as "other" in 15 of 83 clips, mostly just under the line
+    // Continuation right after an instant ("Open YouTube" -> "and play Multo"): local Qwen3.5 decides in ~40 ms so step 1 is never repeated.
+    func stitchAfterInstant(_ d: (q: String, reply: String, at: Date), _ clean: String, _ rms: Float, _ pcm: [Float]) {
+        let age = max(1, Int(Date().timeIntervalSince(d.at)))
+        LocalAI.shared.stitch(prev: d.q, done: true, next: clean) { [weak self] kind, p, ms in
+            guard let self else { return }
+            guard let kind else { return self.act(.none, clean) }
+            note("stitch after instant: \(kind.rawValue) (p=\(String(format: "%.2f", p)), \(ms) ms)")
+            switch kind {
+            case .cont:
+                let stripped = clean.replacingOccurrences(of: #"^\W*(and|then|tapos|tas|saka|tsaka|also|then also)\b[, ]*"#, with: "", options: [.regularExpression, .caseInsensitive]).trimmingCharacters(in: .whitespacesAndNewlines)
+                if !stripped.isEmpty {
+                    if let run = instant(stripped) {
+                        let a = run(); self.lastDone = (stripped, self.plain(a), Date())
+                        self.finish(a); Map.quick(stripped); logChat(stripped, a, "Comet"); self.recent = (self.recent + [("Comet", stripped, a)]).suffix(12); return
+                    }
+                    if let title = Jobs.song(stripped), let job = Jobs.book.jobs.first(where: { $0.name == "play_song" }) {
+                        return self.again(stripped, job, title, .asked)
+                    }
+                }
+                self.askAgent(clean, .passed, images: [], pre: "(Just done \(age)s ago: \"\(d.q)\" -> \"\(d.reply)\". Charlie immediately continued his request. Do only the remaining part — do not repeat what is already open or done.)\n")
+            case .replace:
+                self.askAgent(clean, .passed, images: [], pre: "(Just done \(age)s ago: \"\(d.q)\" -> \"\(d.reply)\". Charlie corrected it immediately. Handle the correction.)\n")
+            case .fresh:
+                self.act(.none, clean)
+            case .ignore:
+                self.eyes.cancelGlance(); self.hold(); self.settle(); self.shrug()
+            }
+        }
+    }
     // More words while the answer to the first ones is being worked on. One request, unless it was said to someone else.
     func goesOn(_ v: (q: String, why: Why, at: Date), _ t: String, _ rms: Float, _ pcm: [Float]) {
         ear.open(6)
         guard !Gate.toSomeone(t), !strangers(pcm), voiced(pcm, or: rms) >= 0.012 else { return note("said while busy, not for Comet") }
         let me = begun, why: Why = v.why == .followUp ? .passed : v.why
-        let join = { [weak self] in
+        let join: (LocalAI.Stitch) -> Void = { [weak self] kind in
             guard let self else { return }
             // the answer came in the meantime: then it is the next thing he says
             self.expectUntil = .distantPast
+            let all = kind == .replace ? "\(v.q) — correction: \(t)" : "\(v.q) \(t)"
             guard self.begun == me, self.starting || self.claude.busy || self.gemini.busy || self.small.busy else { return self.askAgent(t, .passed, images: [], big: true) }
+            // Still in pre-flight Head.look before agent subprocess received the prompt: update cleanly with ZERO process kill!
+            if self.starting && !self.claude.busy && !self.gemini.busy && !self.small.busy {
+                note("stitched before agent started (no interrupt)")
+                self.begun += 1; self.starting = false
+                self.lastVoice = (all, v.why, Date())
+                return self.askAgent(all, why, images: [])
+            }
             note("went on after a pause, joined to the request")
-            let did = !self.trail.isEmpty, all = v.q + " " + t
+            let doneSteps = self.trail.filter { !$0.failed }.prefix(4).map { "\($0.name): \($0.cmd.prefix(80))" }.joined(separator: "; ")
             self.interrupt(keepEar: true)
             self.lastVoice = (all, v.why, Date())
-            self.askAgent(all, why, images: [], pre: did ? "(Charlie paused while talking and then went on, so you had already started. This is all of it: keep what still fits, do not do it twice.)\n" : "")
+            let pre = doneSteps.isEmpty
+                ? "(Charlie paused while talking and then went on, so you had already started. This is all of it.)\n"
+                : "(Charlie paused while talking and then went on while you were already moving. Completed steps so far: \(doneSteps). Continue from here without repeating completed steps.)\n"
+            self.askAgent(all, why, images: [], pre: pre)
         }
-        // the quick one is answering, so it cannot be asked; its answer costs nothing to give up
-        if Talk.unfinished(v.q) || small.busy { return join() }
-        small.ask("(Not a question to answer. Charlie said to you, a program on his Mac: \"\(v.q.suffix(400))\". He paused, and then came, without your name: \"\(t.prefix(400))\". His wife Karla may be in the room, or a video may be playing. Is the second part Charlie going on with you: the rest of it, a detail, a correction, or one more thing for you to do? Reply with only YES, or with only a single dash - if it is said to someone else or not for you.)") { a, _ in
-            if (a ?? "").range(of: #"\bYES\b"#, options: .regularExpression) != nil { join() } else { note("said while busy, not for Comet") }
+        if Talk.unfinished(v.q) { return join(.cont) }
+        // Fast local Qwen3.5 stitcher (~40 ms); falls back to cloud Haiku only if LocalAI is cold/busy
+        LocalAI.shared.stitch(prev: v.q, done: false, next: t) { [weak self] kind, p, ms in
+            guard let self else { return }
+            if let kind {
+                note("local stitch (busy): \(kind.rawValue) (p=\(String(format: "%.2f", p)), \(ms) ms)")
+                switch kind {
+                case .cont, .replace: return join(kind)
+                case .fresh:
+                    if instantTier(t) == .safe, let run = instant(t) {
+                        let a = run(); self.toast(self.plain(a), self.busy ? "think" : "say", secs: 3, phone: false); return
+                    }
+                    if self.active { return self.cutIn(t, rms, pcm) }
+                    return
+                case .ignore: return
+                }
+            }
+            if self.small.busy { return join(.cont) }
+            self.small.ask("(Not a question to answer. Charlie said to you, a program on his Mac: \"\(v.q.suffix(400))\". He paused, and then came, without your name: \"\(t.prefix(400))\". His wife Karla may be in the room, or a video may be playing. Is the second part Charlie going on with you: the rest of it, a detail, a correction, or one more thing for you to do? Reply with only YES, or with only a single dash - if it is said to someone else or not for you.)") { a, _ in
+                if (a ?? "").range(of: #"\bYES\b"#, options: .regularExpression) != nil { join(.cont) } else { note("said while busy, not for Comet") }
+            }
         }
     }
     // Said without the name while he works: only an order or a question for him gets through, and it still asks before sending anything.
@@ -754,7 +818,8 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             // the tiny ones are done here, in about a second; never over work in progress or on overheard talk
             if let run = instant(t) {
                 phoneAsks.remove(t); lastVoice = nil; usedAt = Date()
-                let a = run(); finish(a); Map.quick(t); logChat(t, a, "Comet"); recent = (recent + [("Comet", t, a)]).suffix(12); return
+                let a = run(); lastDone = (t, plain(a), Date())
+                finish(a); Map.quick(t); logChat(t, a, "Comet"); recent = (recent + [("Comet", t, a)]).suffix(12); return
             }
             // the quick way was wrong: forget it and think this time
             if let r = replayed, Date().timeIntervalSince(r.at) < 180, t.range(of: #"^\W*(no\b|mali|wrong|not (that|this|it)|that'?s (not|wrong)|hindi (yan|ganyan|yun|ito))"#, options: [.regularExpression, .caseInsensitive]) != nil {
@@ -1275,7 +1340,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
     // Keep stay listening ready after an answer without forcing staying on if Charlie turned it off.
     func asked(_ t: String) { hold() }
     private func interrupt(keepEar: Bool = false) {
-        held = nil; lastVoice = nil
+        held = nil; lastVoice = nil; lastDone = nil
         busySince = nil; lastMeta = ""; restarting = false; gating = false; gateNext = nil; js("meta('')")
         begun += 1; starting = false; replaying?.terminate(); replaying = nil
         ear.setAllowStop(false); eyes.setBusy(false)
@@ -1616,7 +1681,7 @@ func running() -> pid_t? {
 func hear(_ files: [String]) -> Never {
     let ear = Ear(), t0 = Date(), left = DispatchGroup()
     func say(_ s: String) { print(String(format: "%5.1f ", Date().timeIntervalSince(t0)) + s) }
-    ear.log = { say($0) }; ear.onWake = { say("WAKE") }; ear.onNotice = { say("NOTICE") }; ear.onPartial = { t, p in say("  … \(t) (\(String(format: "%.3f", p)))") }; ear.onNothing = { say("nothing") }; ear.onVoice = { v in say(v.map { String(format: "VOICE %.2f", $0) } ?? "VOICE stopped") }; ear.onSent = { say($0 ? "SENT, thinking" : "SENT") }; ear.onFinal = { c, _, r, _ in say("FINAL \(c) rms=\(String(format: "%.3f", r))") }
+    ear.log = { say($0) }; ear.onWake = { say("WAKE") }; ear.onNotice = { say("NOTICE") }; ear.onPartial = { t, p in say("  … \(t) (\(String(format: "%.3f", p)))") }; ear.onNothing = { say("nothing") }; ear.onVoice = { v in say(v.map { String(format: "VOICE %.2f", $0) } ?? "VOICE stopped") }; ear.onSent = { say($0 ? "SENT, thinking" : "SENT") }; ear.onFinal = { c, _, r, _, f in say("FINAL \(c)\(f ? " [frag]" : "") rms=\(String(format: "%.3f", r))") }
     left.enter()
     Thread.detachNewThread {
         for f in files {

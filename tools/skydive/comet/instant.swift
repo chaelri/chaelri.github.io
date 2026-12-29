@@ -8,13 +8,20 @@ private func sh(_ path: String, _ args: [String]) -> String {
     return String(data: d, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
 }
 private func osa(_ s: String) -> String { sh("/usr/bin/osascript", ["-e", s]) }
+private let appsLock = NSLock()
+private var appsCached: (at: Date, map: [String: String]) = (.distantPast, [:])
 private func apps() -> [String: String] {
+    appsLock.lock()
+    if Date().timeIntervalSince(appsCached.at) < 60, !appsCached.map.isEmpty { let m = appsCached.map; appsLock.unlock(); return m }
+    appsLock.unlock()
     var found: [String: String] = [:]
     for dir in ["/System/Applications/Utilities", "/System/Applications", "/Applications", NSHomeDirectory() + "/Applications"] {
         for f in (try? FileManager.default.contentsOfDirectory(atPath: dir)) ?? [] where f.hasSuffix(".app") { found[String(f.dropLast(4)).lowercased()] = dir + "/" + f }
     }
     for (short, long) in ["chrome": "google chrome", "settings": "system settings", "vs code": "visual studio code", "vscode": "visual studio code", "finder": "finder"] { if let p = found[long] { found[short] = p } }
-    found["finder"] = "/System/Library/CoreServices/Finder.app"
+    found["finder"] = "/System/Applications/Finder.app"
+    if !FileManager.default.fileExists(atPath: found["finder"]!) { found["finder"] = "/System/Library/CoreServices/Finder.app" }
+    appsLock.lock(); appsCached = (Date(), found); appsLock.unlock()
     return found
 }
 private func volume() -> Int { Int(osa("output volume of (get volume settings)")) ?? 50 }
@@ -138,10 +145,12 @@ enum DynamicInstants {
         let reply: String?
     }
     private static let path = NSHomeDirectory() + "/Library/Application Support/Comet/instants.json"
+    private static let lock = NSLock()
     private static var cachedMtime: Date?
     private static var cached: [Entry] = []
 
     private static func load() -> [Entry] {
+        lock.lock(); defer { lock.unlock() }
         guard let attrs = try? FileManager.default.attributesOfItem(atPath: path),
               let mtime = attrs[.modificationDate] as? Date else { return [] }
         if cachedMtime == mtime { return cached }
@@ -150,6 +159,13 @@ enum DynamicInstants {
         cachedMtime = mtime
         cached = list
         return list
+    }
+
+    static func matchesText(_ t: String) -> Bool {
+        for e in load() {
+            if t.range(of: "^(" + e.pattern + ")$", options: .regularExpression) != nil { return true }
+        }
+        return false
     }
 
     static func match(_ t: String) -> (() -> String)? {
@@ -171,6 +187,70 @@ enum DynamicInstants {
         }
         return nil
     }
+}
+
+private let instantOrdinals: [(String, Int)] = [
+    ("first|1st|una|forst", 1), ("second|2nd|pangalawa|ikalawa", 2), ("third|3rd|3k|turd|pangatlo|ikatlo", 3),
+    ("fourth|4th|pang-?apat", 4), ("fifth|5th|panlima", 5), ("sixth|6th|pang-?anim", 6),
+    ("seventh|7th|pampito", 7), ("eighth|8th|pangwalo", 8), ("ninth|9th|pansiyam", 9), ("tenth|10th|pangsampu", 10)
+]
+private let instantDevo = "https://chaelri.github.io/devo/"
+private let instantSites: [String: String] = [
+    "youtube": "https://www.youtube.com", "yt": "https://www.youtube.com", "netflix": "https://www.netflix.com",
+    "gmail": "https://mail.google.com", "my gmail": "https://mail.google.com", "google": "https://www.google.com",
+    "github": "https://github.com", "facebook": "https://www.facebook.com", "messenger": "https://www.messenger.com",
+    "instagram": "https://www.instagram.com", "google drive": "https://drive.google.com", "chatgpt": "https://chatgpt.com",
+    "claude": "https://claude.ai", "google calendar": "https://calendar.google.com",
+    "devo": instantDevo, "devo app": instantDevo, "divo": instantDevo, "divo app": instantDevo, "devotion": instantDevo, "devotion app": instantDevo
+]
+
+enum InstantTier { case safe, careful, none }
+
+// Pure, thread-safe speed classification for Ear: safe reversible instants fire at 0.15s; destructive/closing ones wait 0.65s.
+func instantTier(_ raw: String) -> InstantTier {
+    let t = normalizeInstant(raw)
+    guard !t.isEmpty else { return .none }
+    func m(_ p: String) -> Bool { t.range(of: "^(" + p + ")$", options: .regularExpression) != nil }
+    func rest(_ p: String) -> String? { guard let r = t.range(of: "^(" + p + ")", options: .regularExpression) else { return nil }; let s = t[r.upperBound...].trimmingCharacters(in: CharacterSet(charactersIn: " ,.:")); return s.isEmpty ? nil : s }
+
+    // Tier 1 (careful): closing/locking/cancelling actions wait 0.65s so corrections like "...no, just this tab" land first.
+    if m("close (all )?other tabs")
+        || m("(close|quit|isara( mo)?)( the| this)? (window|app)")
+        || m("lock( the| my)?( mac| screen| computer| laptop| macbook)|i-?lock mo( na)?( ang| yung)?( mac| screen| laptop)?")
+        || m("(turn off|sleep)( the| my)? (screen|display)")
+        || m("(cancel|stop|remove|clear)( the| my| all| all my)* (timers?|reminders?)") { return .careful }
+    if let r = rest("(quit|close|isara( mo)?( ang| yung)?) (the |my )?"), apps()[r.replacingOccurrences(of: " app$", with: "", options: .regularExpression)] != nil { return .careful }
+
+    // Tier 0 (safe, reversible, self-contained): fire at 0.15s!
+    if let r = rest("(open|hope in|hoping|opin|up in|pop in|poppin|launch|go to|buksan( mo)?( ang| yung)?) (the |my )?"), instantSites[r] != nil { return .safe }
+    if let r = rest("(open|hope in|hoping|opin|up in|pop in|poppin|papa and|papa new|papa|launch|click|buksan( mo)?( ang| yung)?) (the )?") {
+        let clean = r.replacingOccurrences(of: #"\b(unread|hindi pa nababasa|one|item|chat|video|result)\b"#, with: "", options: .regularExpression).trimmingCharacters(in: .whitespaces)
+        if instantOrdinals.contains(where: { clean.range(of: "^(\($0.0))$", options: .regularExpression) != nil }) { return .safe }
+    }
+    if let r = rest("(open|launch|buksan( mo)?( ang| yung)?) (the |my )?"), apps()[r.replacingOccurrences(of: " app$", with: "", options: .regularExpression)] != nil { return .safe }
+    if m("(open|show( me)?( on)?|turn on|buksan( mo)?( ang| yung)?|ipakita( mo)?( ang| yung)?) (the |my )?(mac )?(camera|cam|mirror)( window| screen)?") { return .safe }
+    if m("(can you |do you )?hear me|are you (there|listening)|naririnig mo( ba)?( ako| ko)?") { return .safe }
+    if m("go back( a page)?|bumalik") { return .safe }
+    // Sound/media (exclude bare "play" so "play ... <song>" is never cut off)
+    if m("(turn (the )?)?volume up|(turn (it )?up|lakasan)( mo)?( ang| yung)?( the)?( volume| sound)?|louder")
+        || m("(turn (the )?)?volume down|turn (it )?down( the volume)?|hinaan( mo)?( ang| yung)?( volume| sound)?|quieter")
+        || m("(set )?(the )?volume( to| at)? [0-9]{1,3}( ?%| percent)?")
+        || m("mute( the)?( mac| sound| volume)?|unmute( the)?( mac| sound| volume)?")
+        || m("(i-?)?(pause|resume)( mo)?( ang| yung)?( it| the| this)?( music| song| video| kanta)?( na)?|(i-?)?play( mo)?( ang| yung)? (it|the|this|music|song|video|kanta)( music| song| video| kanta)?( na)?|(stop|itigil mo)( the| ang| yung)? (music|song|video|kanta)")
+        || m("(play )?(the )?next( one| song| track| video)?|skip( this| it)?( song| track| one)?|(sunod|next) na( kanta)?")
+        || m("(play )?(the )?(previous|last)( one| song| track)|go back a (song|track)") { return .safe }
+    // Screen safe
+    if m("(turn (the )?)?brightness up|(make it )?brighter|liwanagan mo( ang| yung)?( screen)?|turn up the brightness")
+        || m("(turn (the )?)?brightness down|(make it )?dimmer|dim( the)?( screen| display)?|turn down the brightness|(diliman|dilimin) mo( ang| yung)?( screen)?")
+        || m("(set )?(the )?brightness( to| at)? [0-9]{1,3}( ?%| percent)?|(max|full)( the)? brightness")
+        || m("(turn on |switch to |use |go )?dark mode( on)?|turn off dark mode|(turn on |switch to |use |go )?light mode( on)?|dark mode off")
+        || m("(make( (it|this|the|current))?( window)? |go |enter |i-?)?full ?screen( (it|this|the|current)( window)?| window)?( mo)?") { return .safe }
+    // Info
+    if m("(what('s| is) )?(my |the )?battery( level| percent(age)?| status)?|how much battery( do i have| is left)?|ilang( percent)?( na)?( ang| yung)? battery( ko)?")
+        || m("(what('s| is) the |what )time( is it)?( now)?|time( now)?|anong oras na( ba)?")
+        || m("(what('s| is) )?(the |today'?s )?(date|day)( is it)?( today| now)?|what day is (it|today)|anong (araw|petsa)( na)?( ngayon| ba)*") { return .safe }
+    if DynamicInstants.matchesText(t) || UserInstants.match(t) != nil { return .safe }
+    return .none
 }
 
 // nil: not one of these. Otherwise the closure does it and returns what to say.
@@ -238,15 +318,10 @@ func instant(_ raw: String) -> (() -> String)? {
         return { a.terminate(); return "Closing **\(a.localizedName ?? r)**. It asks first if something isn't saved." }
     }
 
-    let ordinals: [(String, Int)] = [
-        ("first|1st|una|forst", 1), ("second|2nd|pangalawa|ikalawa", 2), ("third|3rd|3k|turd|pangatlo|ikatlo", 3),
-        ("fourth|4th|pang-?apat", 4), ("fifth|5th|panlima", 5), ("sixth|6th|pang-?anim", 6),
-        ("seventh|7th|pampito", 7), ("eighth|8th|pangwalo", 8), ("ninth|9th|pansiyam", 9), ("tenth|10th|pangsampu", 10)
-    ]
     if let r = rest("(open|hope in|hoping|opin|up in|pop in|poppin|papa and|papa new|papa|launch|click|buksan( mo)?( ang| yung)?) (the )?") {
         let unread = r.range(of: #"\b(unread|hindi pa nababasa)\b"#, options: .regularExpression) != nil
         let clean = r.replacingOccurrences(of: #"\b(unread|hindi pa nababasa|one|item|chat|video|result)\b"#, with: "", options: .regularExpression).trimmingCharacters(in: .whitespaces)
-        if let hit = ordinals.first(where: { clean.range(of: "^(\($0.0))$", options: .regularExpression) != nil }) {
+        if let hit = instantOrdinals.first(where: { clean.range(of: "^(\($0.0))$", options: .regularExpression) != nil }) {
             return {
                 _ = sh(sky, unread ? ["item", "\(hit.1)", "unread"] : ["item", "\(hit.1)"])
                 return "Done."
@@ -254,9 +329,7 @@ func instant(_ raw: String) -> (() -> String)? {
         }
     }
 
-    let devo = "https://chaelri.github.io/devo/"
-    let sites = ["youtube": "https://www.youtube.com", "yt": "https://www.youtube.com", "gmail": "https://mail.google.com", "my gmail": "https://mail.google.com", "google": "https://www.google.com", "github": "https://github.com", "facebook": "https://www.facebook.com", "messenger": "https://www.messenger.com", "instagram": "https://www.instagram.com", "google drive": "https://drive.google.com", "chatgpt": "https://chatgpt.com", "claude": "https://claude.ai", "google calendar": "https://calendar.google.com", "devo": devo, "devo app": devo, "divo": devo, "divo app": devo, "devotion": devo, "devotion app": devo]
-    if let r = rest("(open|launch|go to|buksan( mo)?( ang| yung)?) (the )?"), let u = sites[r] { return { go(u); return "**\(Scene.name(u))** is open." } }
+    if let r = rest("(open|hope in|hoping|opin|up in|pop in|poppin|launch|go to|buksan( mo)?( ang| yung)?) (the |my )?"), let u = instantSites[r] { return { go(u); return "**\(Scene.name(u))** is open." } }
 
     // sound
     if m("(turn (the )?)?volume up|(turn (it )?up|lakasan)( mo)?( ang| yung)?( the)?( volume| sound)?|louder") { return { setVolume(volume() + 15) } }

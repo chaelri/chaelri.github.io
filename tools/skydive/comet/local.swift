@@ -68,8 +68,9 @@ enum Jobs {
         }
         names = Array(names.prefix(8)) + (book.songs ?? []).suffix(6).reversed()
         let have = Whisper.names.lowercased(); var seen = Set<String>()
+        let hereSaid = (book.here ?? []).flatMap { $0.used > 0 ? $0.heard : [] }.filter { !$0.contains("#") && $0.contains(" ") }
         Personal.set(names: names.filter { !have.contains($0.lowercased()) && seen.insert($0.lowercased()).inserted },
-                     said: Set(book.jobs.flatMap { $0.used > 0 ? $0.phrases : [] }.filter { $0.contains(" ") }))
+                     said: Set(book.jobs.flatMap { $0.used > 0 ? $0.phrases : [] }.filter { $0.contains(" ") } + hereSaid))
     }
     static func played(_ title: String) {   // as YouTube spells it, so a misheard title teaches the right one
         let t = title.replacingOccurrences(of: #"\s*[(\[|].*$"#, with: "", options: .regularExpression).trimmingCharacters(in: .whitespaces)
@@ -389,6 +390,7 @@ final class LocalAI {
         }
     }
     struct Hit { let job: Jobs.Job, value: String, p: Double, ms: Int }
+    enum Stitch: String { case cont = "CONTINUE", replace = "REPLACE", fresh = "NEW", ignore = "IGNORE" }
     // The job he means, or nil: then it is for Claude. Never later than it is worth.
     func match(_ q: String, sure: Double = LocalAI.sure, raw: (([String: Any]) -> Void)? = nil, _ then: @escaping (Hit?) -> Void) {
         wake()
@@ -404,5 +406,37 @@ final class LocalAI {
         }
         write(["id": id, "q": q])
         DispatchQueue.main.asyncAfter(deadline: .now() + (ready ? 0.7 : 3.5)) { [weak self] in if let w = self?.waiting.removeValue(forKey: id) { note("local: too slow, asking Claude"); w(nil) } }
+    }
+    // 1-token end-of-turn check (~35 ms): probability [0, 1] that the utterance is complete. Non-blocking; returns nil if cold/slow.
+    func eot(_ q: String, timeout: Double = 0.18, _ then: @escaping (Double?) -> Void) {
+        DispatchQueue.main.async {
+            guard self.p != nil, self.ready else { return then(nil) }
+            self.usedAt = Date()
+            self.n += 1; let id = self.n
+            self.waiting[id] = { r in
+                guard let r, let p = r["p"] as? Double else { return then(nil) }
+                then(p)
+            }
+            self.write(["id": id, "eot": q])
+            DispatchQueue.main.asyncAfter(deadline: .now() + timeout) { [weak self] in
+                if let w = self?.waiting.removeValue(forKey: id) { w(nil) }
+            }
+        }
+    }
+    // 1-token continuation stitcher (~40 ms): does `next` continue, replace, start fresh, or ignore `prev`?
+    func stitch(prev: String, done: Bool, next: String, timeout: Double = 0.25, _ then: @escaping (Stitch?, Double, Int) -> Void) {
+        DispatchQueue.main.async {
+            guard self.p != nil, self.ready else { return then(nil, 0, 0) }
+            self.usedAt = Date()
+            self.n += 1; let id = self.n
+            self.waiting[id] = { r in
+                guard let r, let s = r["stitch"] as? String, let kind = Stitch(rawValue: s), let p = r["p"] as? Double else { return then(nil, 0, 0) }
+                then(kind, p, r["ms"] as? Int ?? 0)
+            }
+            self.write(["id": id, "stitch": ["prev": prev, "done": done, "next": next]])
+            DispatchQueue.main.asyncAfter(deadline: .now() + timeout) { [weak self] in
+                if let w = self?.waiting.removeValue(forKey: id) { w(nil) }
+            }
+        }
     }
 }

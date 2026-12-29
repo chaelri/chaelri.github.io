@@ -160,18 +160,18 @@ enum Talk {
     static func opener(_ t: String) -> Bool {
         t.range(of: #"^\W*((hey|ok|okay|so|um+|uh+m*|omet|comet|please|now|and|then)\W+)*(i (want|need|would like)( you)?( to)?( go)?|(can|could|will|would) you( please)?|pwede( mo| ka)?( ba| bang)?|gusto ko|paki|um+|uh+m*|yung( ano)?|so|and|then|the|tapos|kasi)\W*$"#, options: [.regularExpression, .caseInsensitive]) != nil
     }
-    // seconds of silence
+    // seconds of silence (0–1s cap; unfinished phrases flush to held buffer around 0.95s instead of stalling)
     static func pause(_ t: String) -> Double {
         let n = t.split(whereSeparator: \.isWhitespace).count
-        if unfinished(t) { return 3.5 }
-        if n > 12 { return 2.2 }   // thinking out loud: long talk has longer gaps
-        return t.hasSuffix("?") ? 1.3 : n > 5 ? 1.9 : 1.5
+        if unfinished(t) { return 0.95 }
+        if n > 12 { return 1.0 }
+        return t.hasSuffix("?") || n <= 5 ? 0.65 : 0.85
     }
 }
 
 final class Ear {
     let q = DispatchQueue(label: "comet.ear")
-    var onWake: () -> Void = {}, onNotice: () -> Void = {}, onPartial: (String, Float) -> Void = { _, _ in }, onFinal: (Call, String, Float, [Float]) -> Void = { _, _, _, _ in }, onNothing: () -> Void = {}, onSent: (Bool) -> Void = { _ in }, onLevel: (Float) -> Void = { _ in }
+    var onWake: () -> Void = {}, onNotice: () -> Void = {}, onPartial: (String, Float) -> Void = { _, _ in }, onFinal: (Call, String, Float, [Float], Bool) -> Void = { _, _, _, _, _ in }, onNothing: () -> Void = {}, onSent: (Bool) -> Void = { _ in }, onLevel: (Float) -> Void = { _ in }
     var onVoice: (Float?) -> Void = { _ in }   // someone is talking close to the Mac, named or not; nil when it stops
     private var close = 0
     private func hushed() { if close >= 8 { onVoice(nil) }; close = 0 }
@@ -188,7 +188,14 @@ final class Ear {
     private var command = false, called = false, noticed = false, allowStop = false, cutIn = false, deadline = 0, clock = 0, floor: Float = 0.004, deaf = false
     private var namedTill = 0   // only his name so far: what he says next is the request
     private var words = 0, grewAt = 0, peak: Float = 0, gen = 0, said = ""   // said: the words so far, written down by the fast one
-    private var sure: (t: String, at: Int)?   // a short exact order the fast one wrote, and how far into the sound it had heard
+    private var sure: (t: String, tier: InstantTier, at: Int)?   // exact instant command matched by fast Whisper
+    private var eot: (said: String, pDone: Double)?, eotBusy = false   // local LLM completeness probability
+    private final class Spec {
+        let id: Int, at: Int
+        var done = false, text: String?, waiters: [(String?) -> Void] = []
+        init(_ id: Int, _ at: Int) { self.id = id; self.at = at }
+    }
+    private var spec: Spec?   // speculative Whisper.best started during silence so finish() has 0 extra transcription lag
     private(set) var pending = 0   // pieces still being written down
     private let sec = 16000, step = 480
 
@@ -204,15 +211,40 @@ final class Ear {
     } }
     func cancel() { q.async { self.gen += 1; self.command = false; self.called = false; self.reset() } }
     func setDeaf(_ d: Bool) { q.async { self.deaf = d; self.reset() } }
-    private func reset() { hushed(); inSeg = false; seg = []; pre = []; loud = 0; quiet = 0; checked = 0; trimmed = false; id += 1; busy = false; words = 0; grewAt = 0; peak = 0; said = ""; noticed = false; sure = nil }
+    private func reset() { hushed(); inSeg = false; seg = []; pre = []; loud = 0; quiet = 0; checked = 0; trimmed = false; id += 1; busy = false; words = 0; grewAt = 0; peak = 0; said = ""; noticed = false; sure = nil; eot = nil; eotBusy = false; spec = nil }
 
-    // A short order that says all there is to say ("open YouTube") is not waited on or written down a second time.
-    // Only whole, exact ones: with anything more after it, the usual wait and the big model decide.
-    static func quick(_ t: String) -> Bool {
+    // Tier classification for fast-path instants: safe reversible commands fire at 0.15s; careful ones (close/lock) wait 0.65s.
+    static func quickTier(_ t: String) -> InstantTier {
         let q: String
-        switch Name.call(t) { case .direct(let x): q = x; case .none: q = t; default: return false }
-        if Personal.knows(q) { return true }   // his own words for something that worked before
-        return q.trimmingCharacters(in: CharacterSet(charactersIn: " ,.!")).range(of: #"^(please |paki )?((open|hope in|hoping|opin|up in|pop in|poppin|papa and|papa new|papa|go to|launch|click|buksan( mo)?( ang| yung)?)( the| my)? (youtube|messenger|facebook|instagram|gmail|google|netflix|github|finder|camera|(first|1st|una|forst|second|2nd|pangalawa|ikalawa|third|3rd|3k|turd|pangatlo|ikatlo|fourth|4th|pang-?apat|fifth|5th|panlima|sixth|6th|pang-?anim|seventh|7th|pampito|eighth|8th|pangwalo|ninth|9th|pansiyam|tenth|10th|pangsampu)( (one|item|chat|video|result|unread))?)|(volume (up|down))|louder|quieter|mute|unmute|pause|next song|(set )?(the )?volume( to| at)? [0-9]{1,3}( ?%| percent)?)( please| po| nga)?$"#, options: [.regularExpression, .caseInsensitive]) != nil
+        switch Name.call(t) {
+        case .direct(let x): q = x
+        case .none: q = t
+        case .mid:
+            guard t.range(of: #"(?:,|\s)+(?:comet|komet|commet)[.!? ]*$"#, options: [.regularExpression, .caseInsensitive]) != nil else { return .none }
+            q = Name.sentence(t)
+        case .bare: return .none
+        }
+        if Personal.knows(q) { return .safe }
+        return instantTier(q)
+    }
+    static func quick(_ t: String) -> Bool { quickTier(t) == .safe }
+
+    private func pauseSpec() -> (wait: Int, fragment: Bool) {
+        if let k = sure, k.at >= seg.count - quiet {
+            return (k.tier == .safe ? sec * 3 / 20 : Int(0.65 * 16000), false)
+        }
+        // Trailing ", Comet" is an explicit natural closer
+        if !said.isEmpty, Name.call(said) != .bare, !Talk.unfinished(said),
+           said.range(of: #"(?:,|\s)+(?:comet|komet|commet)[.!? ]*$"#, options: [.regularExpression, .caseInsensitive]) != nil {
+            return (Int(0.35 * 16000), false)
+        }
+        if let e = eot, e.said == said {
+            if Talk.unfinished(said), e.pDone < 0.85 { return (Int(0.95 * 16000), true) }
+            if e.pDone >= 0.82 { return (Int(0.45 * 16000), false) }
+            if e.pDone >= 0.50 { return (Int(0.75 * 16000), false) }
+            return (Int(0.95 * 16000), true)
+        }
+        return (Int(Talk.pause(said) * 16000), Talk.unfinished(said))
     }
 
     func feed(_ s: [Float]) {
@@ -240,22 +272,35 @@ final class Ear {
         guard inSeg else {
             pre.append(f); if pre.count > 12 { pre.removeFirst() }
             loud = on ? loud + 1 : 0
-            if loud >= 3 { inSeg = true; seg = pre.flatMap { $0 }; quiet = 0; checked = 0; trimmed = false; id += 1; busy = false; words = 0; grewAt = 0; peak = 0; said = ""; sure = nil }
+            if loud >= 3 {
+                inSeg = true; seg = pre.flatMap { $0 }; quiet = 0; checked = 0; trimmed = false; id += 1; busy = false; words = 0; grewAt = 0; peak = 0; said = ""; sure = nil; eot = nil; eotBusy = false; spec = nil
+                if command { DispatchQueue.main.async { LocalAI.shared.wake() } }
+            }
             else if command, clock > deadline { command = false; onNothing() }
             return
         }
         seg += f; quiet = on ? 0 : quiet + step
         if on, rms >= max(0.014, floor * 3.2) { close += 1; if close >= 3, close % 2 == 1 { onVoice(min(1, rms * 16)) } } else if quiet > sec / 2 { hushed() }
         if command {
-            let wait = Int(Talk.pause(said) * 16000)
-            // his last words are still being written down: they may say he is not done
-            if let k = sure, quiet > sec * 7 / 20, k.at >= seg.count - quiet { finish(seg, known: k.t) }   // 0.35s is enough for quick commands
-            else if quiet > wait && (!busy || quiet > wait + sec) || seg.count > 75 * sec { finish(seg) }
+            // Speculative Whisper.best pre-run at 0.25s silence so non-instant requests have zero extra transcription lag
+            if quiet >= sec / 4, words > 0, sure?.tier != .safe, spec == nil || spec!.id != id || spec!.at < seg.count - quiet {
+                let sp = Spec(id, seg.count); spec = sp
+                let snap = seg, clean = floor >= 0.006 || peak < floor * 6
+                DispatchQueue.global(qos: .userInitiated).async {
+                    Whisper.text(clean ? Clean.up(snap) : snap, port: Whisper.best) { res in self.q.async {
+                        sp.text = res; sp.done = true
+                        let ws = sp.waiters; sp.waiters = []; ws.forEach { $0(res) }
+                    } }
+                }
+            }
+            let ps = pauseSpec()
+            if let k = sure, k.tier == .safe, quiet >= sec * 3 / 20, k.at >= seg.count - quiet { finish(seg, known: k.t) }   // 0.15s: super-instant safe commands
+            else if quiet > ps.wait && ((!busy && !eotBusy) || quiet > ps.wait + sec * 2 / 5) || seg.count > 75 * sec { finish(seg, fragment: ps.fragment) }
             // called, but no request came, only noise
             else if words == 0, seg.count > 8 * sec { reset() }   // long sound without words: start clean
             else if words == 0, clock > deadline { command = false; reset(); onNothing() }
-            // the last look comes in the silence itself, so his very last words decide how long to wait
-            else if !busy, quiet < sec / 2 ? seg.count - checked > sec * 2 / 5 : checked < seg.count - quiet + sec / 4 {
+            // Immediate fast Whisper check at 0.15s silence (no waiting until 0.40s/0.50s), plus periodic checks while speaking
+            else if !busy, (quiet >= sec * 3 / 20 ? checked < seg.count - quiet + sec / 10 : seg.count - checked > sec * 2 / 5) {
                 checked = seg.count; busy = true
                 let me = id, at = seg.count
                 Whisper.text(seg, port: Whisper.fast) { t in self.q.async {
@@ -264,7 +309,8 @@ final class Ear {
                     guard let raw = t, !raw.isEmpty, self.command else { return }
                     let t = Fixes.apply(raw)
                     self.said = t
-                    self.sure = Ear.quick(t) ? (t, at) : nil
+                    let tier = Ear.quickTier(t)
+                    self.sure = tier != .none ? (t, tier, at) : nil
                     // his name, in the middle of whatever is being said: Comet looks up right away, long before the sentence is over
                     if !self.called, self.peak >= 0.01 {
                         let sure = Name.call(t, more: true) != .none
@@ -272,9 +318,33 @@ final class Ear {
                         if !self.noticed, sure || Name.maybe(t) { self.noticed = true; self.onNotice() }
                     }
                     let n = t.split(separator: " ").count
+                    // Tier 0 safe instant: fire immediately inside callback if already past 0.15s silence!
+                    if tier == .safe, self.quiet >= self.sec * 3 / 20, at >= self.seg.count - self.quiet {
+                        return self.finish(self.seg, known: t)
+                    }
+                    // Local LLM 1-token completeness filter (~35 ms) for non-instant utterances
+                    if tier == .none, Name.call(t) != .bare, self.eot?.said != t {
+                        self.eotBusy = true
+                        LocalAI.shared.eot(t) { p in self.q.async {
+                            guard me == self.id else { return }
+                            self.eotBusy = false
+                            if let p { self.eot = (t, p) }
+                            guard self.inSeg, self.command, !self.busy else { return }
+                            let ps = self.pauseSpec()
+                            if self.quiet > ps.wait { self.finish(self.seg, fragment: ps.fragment) }
+                        } }
+                    }
                     // done when the words stop, even if the room does not
                     if n > self.words { self.words = n; self.grewAt = at }
-                    else if n > 0, at - self.grewAt > Int((Talk.pause(t) + 0.6) * 16000), self.quiet > self.sec / 5 || at - self.grewAt > 4 * self.sec { return self.finish(self.seg) }   // not in the middle of a sound
+                    else if n > 0, at - self.grewAt > Int((Talk.pause(t) + 0.5) * 16000), self.quiet > self.sec / 5 || at - self.grewAt > 3 * self.sec {
+                        let ps = self.pauseSpec()
+                        return self.finish(self.seg, fragment: ps.fragment)
+                    }
+                    // Already past silence wait once fast Whisper returned (no +1s stall)
+                    if !self.eotBusy {
+                        let ps = self.pauseSpec()
+                        if self.quiet > ps.wait { return self.finish(self.seg, fragment: ps.fragment) }
+                    }
                     self.onPartial(t, self.peak)
                 } }
             }
@@ -282,9 +352,9 @@ final class Ear {
         }
         // keep the last breath of talk, so "..., Comet" at the end still has its request
         if seg.count > 15 * sec { let n = seg.count - 12 * sec; seg.removeFirst(n); checked = max(0, checked - n); trimmed = true }
-        let ended = quiet > Int(0.8 * 16000), long = seg.count > 5 * sec
+        let ended = quiet > Int(0.45 * 16000), long = seg.count > 4 * sec
         // long unbroken sound is music, a video or a conversation: look less often, and only at the newest part
-        if ended || (!busy && seg.count >= sec && seg.count - checked > (long ? 3 * sec / 2 : 2 * sec / 3)) {
+        if ended || (!busy && seg.count >= sec * 3 / 4 && seg.count - checked > (long ? 3 * sec / 2 : Int(0.35 * 16000))) {
             checked = seg.count; busy = true
             let me = id, snap = seg, was = trimmed, at = clock
             Whisper.text(long ? Array(seg.suffix(4 * sec)) : snap, port: Whisper.fast) { t in self.q.async {
@@ -303,13 +373,13 @@ final class Ear {
                         let clean = t.trimmingCharacters(in: CharacterSet(charactersIn: " ,.!?"))
                         let rms = (snap.reduce(0) { $0 + $1 * $1 } / Float(max(1, snap.count))).squareRoot()
                         if rms >= 0.014, clean.range(of: #"^(please |okay |ok |sige |hey )*(stop|cancel|never ?mind|tama na|itigil mo|wag na|huwag na)( it| that| na| muna| please)*$"#, options: [.regularExpression, .caseInsensitive]) != nil {
-                            return self.onFinal(.direct(clean), clean, rms, snap)
+                            return self.onFinal(.direct(clean), clean, rms, snap, false)
                         }
                         if self.cutIn, rms >= 0.014, clean.split(separator: " ").count >= 3 {
                             let g = self.gen
                             Whisper.text(snap, port: Whisper.best) { full in self.q.async {
                                 guard g == self.gen, self.allowStop, let full, !full.isEmpty else { return }
-                                self.onFinal(Name.call(full), full, rms, snap)
+                                self.onFinal(Name.call(full), full, rms, snap, false)
                             } }
                         }
                     }
@@ -317,6 +387,7 @@ final class Ear {
                 }
                 self.command = true; self.called = true; self.deadline = self.clock + 10 * self.sec
                 self.words = c == .bare ? 0 : t.split(separator: " ").count; self.grewAt = me == self.id ? self.seg.count : 0; self.peak = 0
+                DispatchQueue.main.async { LocalAI.shared.wake() }
                 self.onWake()
                 self.said = c == .bare ? "" : t
                 // just the name, after a long stretch of room sound: the request is what follows, so the old sound goes
@@ -324,31 +395,50 @@ final class Ear {
                 guard ended else { return }
                 if c == .bare { self.called = false; self.namedTill = self.clock + 10 * self.sec; return }
                 let since = self.inSeg && me != self.id
-                if !since, Ear.quick(t) { return self.finish(snap, known: t) }
+                let tier = Ear.quickTier(t)
+                if !since, tier == .safe { return self.finish(snap, known: t) }
                 // the gap that ended this piece was only long enough to look for the name: take it up again, with what he said since
                 self.seg = snap + (since ? self.seg : []); self.id += 1; self.busy = false; self.checked = snap.count
-                if !since { self.inSeg = true; self.quiet = Int(0.8 * 16000) + self.clock - at }
-                self.sure = Ear.quick(t) ? (t, snap.count) : nil
+                if !since { self.inSeg = true; self.quiet = Int(0.45 * 16000) + self.clock - at }
+                self.sure = tier != .none ? (t, tier, snap.count) : nil
                 self.grewAt = self.seg.count
+                if tier == .none, !since {
+                    let mid = self.id
+                    self.eotBusy = true
+                    LocalAI.shared.eot(t) { p in self.q.async {
+                        guard mid == self.id else { return }
+                        self.eotBusy = false
+                        if let p { self.eot = (t, p) }
+                    } }
+                }
             } }
         }
         if ended { hushed(); inSeg = false; seg = []; pre = []; loud = 0 }
     }
-    private func finish(_ s: [Float], clicked: Bool = false, known: String? = nil) {
-        let strip = called, only = said.isEmpty || Name.call(said) == .bare   // just the name: the request is still coming
+    private func finish(_ s: [Float], clicked: Bool = false, known: String? = nil, fragment: Bool = false) {
+        let strip = called, only = said.isEmpty || Name.call(said) == .bare, fastWords = said.split(whereSeparator: \.isWhitespace).count   // just the name: the request is still coming
+        let sp = (known == nil && spec?.id == id && (spec?.at ?? 0) >= seg.count - quiet) ? spec : nil
+        let cleanNeeded = floor >= 0.006 || peak < floor * 6
         // a pause only ends a piece: keep listening while it is written down, so nothing he says meanwhile is lost
         reset(); command = !clicked; called = false; deadline = clock + 7 * sec
         pending += 1; let g = gen
-        onSent(strip && !only || clicked)
+        if !fragment { onSent(strip && !only || clicked) }
         let rms = (s.reduce(0) { $0 + $1 * $1 } / Float(max(1, s.count))).squareRoot()
-        let write: (@escaping (String?) -> Void) -> Void = { done in if let known { done(known) } else { DispatchQueue.global(qos: .userInitiated).async { Whisper.text(Clean.up(s), port: Whisper.best, done: done) } } }
+        let write: (@escaping (String?) -> Void) -> Void = { done in
+            if let known { done(known) }
+            else if let sp {
+                if sp.done { done(sp.text) } else { sp.waiters.append(done) }
+            } else {
+                DispatchQueue.global(qos: .userInitiated).async { Whisper.text(cleanNeeded ? Clean.up(s) : s, port: Whisper.best, done: done) }
+            }
+        }
         write { wrote in self.q.async {
             self.pending -= 1
             let raw = wrote ?? "", t = Fixes.apply(raw)
             self.onKeep(s, raw, t, g == self.gen ? "sent" : "cancelled", rms)
             guard g == self.gen else { return self.trace("cancelled while it was written down") }
             let c = Name.call(t), kind = "\(c)".prefix { $0 != "(" }
-            self.trace("\(kind), \(wrote == nil ? "no answer from Whisper" : "\(t.split(separator: " ").count) words"), \(String(format: "%.1f", Double(s.count) / 16000))s of sound, level \(String(format: "%.4f", rms))")
+            self.trace("\(kind), \(wrote == nil ? "no answer from Whisper" : "\(t.split(separator: " ").count) words"), \(String(format: "%.1f", Double(s.count) / 16000))s of sound, level \(String(format: "%.4f", rms))\(fragment ? " [frag]" : "")")
             // only while this file exists, for finding out why he is not heard
             if FileManager.default.fileExists(atPath: NSHomeDirectory() + "/Library/Application Support/Comet/hear-log") {
                 self.trace("heard: \(t)")
@@ -356,7 +446,8 @@ final class Ear {
             // the small model heard the name but the big one wrote something else: let the agent judge it
             // "Comet." ... "Open YouTube.": the pause split them, so the second piece is still to him. Quiet talk (a video) is not.
             let asked = c == .none && self.clock < self.namedTill && rms >= 0.012
-            if !t.isEmpty, c != .bare { if asked || c != .none { self.namedTill = 0 }; return self.onFinal(asked ? .direct(t) : c == .none && strip ? .mid(t) : c, t, rms, s) }
+            let isFrag = fragment && (t.split(whereSeparator: \.isWhitespace).count <= fastWords || Talk.unfinished(t))
+            if !t.isEmpty, c != .bare { if asked || c != .none { self.namedTill = 0 }; return self.onFinal(asked ? .direct(t) : c == .none && strip ? .mid(t) : c, t, rms, s, isFrag) }
             if c == .bare { self.namedTill = self.clock + 10 * self.sec }
             // only the name so far: wait for the rest
             if clicked { return self.onNothing() }
