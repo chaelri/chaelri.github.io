@@ -36,20 +36,16 @@ extension App {
             return
         }
     }
-    // The Mac's battery for the watch, stretched like the menu bar shows it (80% real reads 100 when capped). Sent only when it changes.
+    // The Mac's battery for the watch, real %. Sent only when it changes.
     private func macBattery() {
         let blob = IOPSCopyPowerSourcesInfo().takeRetainedValue()
         guard let s = (IOPSCopyPowerSourcesList(blob).takeRetainedValue() as [CFTypeRef]).first,
-              let i = IOPSGetPowerSourceDescription(blob, s)?.takeUnretainedValue() as? [String: Any], let raw = i[kIOPSCurrentCapacityKey] as? Int else { return }
-        let conf = (try? String(contentsOfFile: "/etc/battcap.conf", encoding: .utf8)) ?? ""
-        let lim = conf.split(separator: "\n").first { $0.hasPrefix("limit=") }.flatMap { Int($0.dropFirst(6)) } ?? 100
-        let capped = lim > 0 && lim < 100
-        let pct = capped ? min(100, Int((Double(raw) * 100 / Double(lim)).rounded())) : raw
+              let i = IOPSGetPowerSourceDescription(blob, s)?.takeUnretainedValue() as? [String: Any], let pct = i[kIOPSCurrentCapacityKey] as? Int else { return }
         let on = i[kIOPSPowerSourceStateKey] as? String == kIOPSACPowerValue
-        let now = "\(pct) \(on) \(lim)"
+        let now = "\(pct) \(on)"
         guard now != sentBat else { return }
         sentBat = now
-        live.set("bat", ["p": pct, "c": on, "low": capped ? Int((2000.0 / Double(lim)).rounded()) : 20] as [String: Any])
+        live.set("bat", ["p": pct, "c": on, "low": 20] as [String: Any])
     }
     // Something he said was not for Comet: a quick look to the side shows it was heard and let go.
     func glance() { feel(Bool.random() ? "left" : "right", 0.9, tell: false) }

@@ -70,8 +70,8 @@ func batteryChargeLimit() -> Int {
     return val
 }
 
-// Red and the low warning mean 20% real charge: with an 80% cap the number shown is stretched, so that is 25 shown.
-func batteryLowAt() -> Int { let lim = batteryChargeLimit(); return lim > 0 && lim < 100 ? Int((2000.0 / Double(lim)).rounded()) : 20 }
+// Red and the low warning mean 20% charge.
+func batteryLowAt() -> Int { 20 }
 
 func batteryPercent() -> Int {
     let blob = IOPSCopyPowerSourcesInfo().takeRetainedValue()
@@ -79,9 +79,7 @@ func batteryPercent() -> Int {
     for source in list {
         if let info = IOPSGetPowerSourceDescription(blob, source)?.takeUnretainedValue() as? [String: Any],
            let level = info[kIOPSCurrentCapacityKey] as? Int {
-            let lim = batteryChargeLimit()
-            guard lim > 0 && lim < 100 else { return level }
-            return min(100, Int(round(Double(level) * 100.0 / Double(lim))))
+            return level
         }
     }
     return 0
@@ -8135,20 +8133,18 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         writeFriends()
     }
 
-    // For Comet's friends (tools/skydive/comet/friends.swift): the chats run by hand here that are busy, waiting, or answered and not yet seen.
+    // For Comet's friends (tools/skydive/comet/friends.swift): the chats run by hand here that are busy or waiting.
     var friendsSent = ""
     func writeFriends() {
         var list: [[String: Any]] = []
-        let unseen = Set(model.pending.map { $0.id })
         let mine = Set(Headless.shared.saved())   // by chat id: process ids go stale when a chat is reopened after a restart
-        for l in model.live where mine.contains(l.id) && model.hidden[l.id] == nil {
-            let state = l.state != "idle" ? l.state : unseen.contains(l.id) ? "done" : ""
-            if !state.isEmpty { list.append(["ai": "claude", "id": l.id, "name": l.name, "state": state, "since": l.at.rounded()]) }
+        for l in model.live where mine.contains(l.id) && model.hidden[l.id] == nil && l.state != "idle" {
+            list.append(["ai": "claude", "id": l.id, "name": l.name, "state": l.state, "since": l.at.rounded()])
         }
         for ext in model.externalChats where ext.provider == 2 && model.hidden[ext.id] == nil {
-            let began = model.externalStarted[ext.id]
-            let state = began != nil ? "working" : unseen.contains(ext.id) ? "done" : ""
-            if !state.isEmpty { list.append(["ai": "gemini", "id": ext.id, "name": ext.chat.name, "state": state, "since": (began ?? Date(timeIntervalSince1970: 0)).timeIntervalSince1970.rounded()]) }
+            if let began = model.externalStarted[ext.id] {
+                list.append(["ai": "gemini", "id": ext.id, "name": ext.chat.name, "state": "working", "since": began.timeIntervalSince1970.rounded()])
+            }
         }
         guard let data = try? JSONSerialization.data(withJSONObject: list, options: .sortedKeys), let text = String(data: data, encoding: .utf8), text != friendsSent else { return }
         friendsSent = text

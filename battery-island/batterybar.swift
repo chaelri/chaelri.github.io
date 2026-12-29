@@ -1,4 +1,4 @@
-// Menu bar battery: skewed 80% -> 100% when capped, bolt + live watts when idle on AC, and clean NSPopover UI.
+// Menu bar battery: real %, bolt + live watts when idle on AC, and clean NSPopover UI.
 // Build: swiftc -O batterybar.swift -o ~/Applications/batterybar (run by LaunchAgent com.charlie.batterybar)
 import AppKit
 import IOKit
@@ -16,6 +16,31 @@ func battery() -> [String: Any] {
     return list.lazy.compactMap { IOPSGetPowerSourceDescription(blob, $0)?.takeUnretainedValue() as? [String: Any] }.first ?? [:]
 }
 
+private var cachedHealth: (value: Int, at: Date)?
+
+func systemBatteryHealth() -> Int? {
+    if let c = cachedHealth, Date().timeIntervalSince(c.at) < 600 { return c.value }
+    let task = Process()
+    task.executableURL = URL(fileURLWithPath: "/usr/sbin/system_profiler")
+    task.arguments = ["SPPowerDataType", "-json"]
+    let pipe = Pipe()
+    task.standardOutput = pipe
+    task.standardError = FileHandle.nullDevice
+    guard (try? task.run()) != nil else { return cachedHealth?.value }
+    let data = pipe.fileHandleForReading.readDataToEndOfFile()
+    task.waitUntilExit()
+    guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+          let items = json["SPPowerDataType"] as? [[String: Any]],
+          let bat = items.first(where: { $0["sppower_battery_health_info"] != nil }),
+          let info = bat["sppower_battery_health_info"] as? [String: Any],
+          let raw = info["sppower_battery_health_maximum_capacity"] as? String,
+          let pct = Int(raw.replacingOccurrences(of: "%", with: "").trimmingCharacters(in: .whitespaces)) else {
+        return cachedHealth?.value
+    }
+    cachedHealth = (pct, Date())
+    return pct
+}
+
 func readTelemetry(plugged: Bool) -> Telemetry {
     var t = Telemetry()
     let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleSmartBattery"))
@@ -26,7 +51,9 @@ func readTelemetry(plugged: Bool) -> Telemetry {
           let props = propsRef?.takeRetainedValue() as? [String: Any] else { return t }
 
     if let cycles = props["CycleCount"] as? Int { t.cycles = cycles }
-    if let nom = props["NominalChargeCapacity"] as? Int,
+    if let sysHealth = systemBatteryHealth() {
+        t.health = sysHealth
+    } else if let nom = props["NominalChargeCapacity"] as? Int,
        let des = props["DesignCapacity"] as? Int, des > 0 {
         t.health = min(100, Int(round(Double(nom) / Double(des) * 100.0)))
     }
@@ -42,12 +69,8 @@ func readTelemetry(plugged: Bool) -> Telemetry {
     return t
 }
 
-// Red means 20% real charge. With an 80% cap the number shown is stretched (80 real reads 100), so that is 25 shown.
-var lowAt: Int {
-    let text = (try? String(contentsOfFile: "/etc/battcap.conf", encoding: .utf8)) ?? ""
-    let lim = text.split(separator: "\n").first { $0.hasPrefix("limit=") }.flatMap { Int($0.dropFirst(6)) } ?? 100
-    return lim > 0 && lim < 100 ? Int((2000.0 / Double(lim)).rounded()) : 20
-}
+// Red means 20% real charge.
+var lowAt: Int { 20 }
 
 func batteryIcon(_ level: Int, _ plugged: Bool, scale: CGFloat = 1.0) -> NSImage {
     let w = 25 * scale, h = 14 * scale
@@ -292,12 +315,7 @@ final class Bar: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         return val
     }
 
-    var displayLevel: Int {
-        let raw = rawLevel
-        let lim = chargeLimit
-        guard lim > 0 && lim < 100 else { return raw }
-        return min(100, Int(round(Double(raw) * 100.0 / Double(lim))))
-    }
+    var displayLevel: Int { rawLevel }
 
     func draw() {
         let limit = chargeLimit
