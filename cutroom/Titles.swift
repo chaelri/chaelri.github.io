@@ -1,4 +1,5 @@
 // Words over the picture. First line big, the second smaller in ball yellow.
+// Four lines are a greeting card: three above a wide photo, the signature below it.
 // A game's name (or "Winner") gets its 3D icon, and three lines become the opening poster.
 // The icons are little animations rendered in Blender: icons3d/render.py.
 
@@ -10,15 +11,15 @@ enum Titles {
     private static let cream = 0xFFF8EA, yellow = 0xFFD23F, blue = 0x6CC4FF, ink = 0x1B1512
 
     static func add(_ text: String, to frame: CIImage, out: CGSize, at t: Double, left: Double = .infinity) -> CIImage {
-        let lines = Array(text.components(separatedBy: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.prefix(3))
+        let lines = Array(text.components(separatedBy: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.prefix(4))
         guard !lines.isEmpty else { return frame }
         let box = CGRect(origin: .zero, size: out), gone = min(1, max(0, left / 0.25))
-        let game = Icon.named(text), poster = lines.count == 3
+        let game = Icon.named(text), poster = lines.count == 3, card = lines.count == 4
         var pic = frame
         if poster || game != nil { pic = faded(shade(out, full: poster), min(1, t / 0.3) * gone).composited(over: pic) }
 
         for (i, l) in layout(lines, game: game, out: out).enumerated() {
-            let a = min(1, max(0, (t - Double(i) * (poster ? 0.14 : 0)) / 0.24)), rest = (1 - a) * (1 - a)
+            let a = min(1, max(0, (t - Double(i) * (poster || card ? 0.14 : 0)) / 0.24)), rest = (1 - a) * (1 - a)
             pic = faded(l.transformed(by: .init(translationX: 0, y: -out.height * 0.03 * rest)), a * gone).composited(over: pic)
         }
         // Icons drop in from above, spinning, and settle on the words.
@@ -68,23 +69,24 @@ enum Titles {
 
     /// Each line on its own transparent canvas the size of the video, drawn once.
     private static func layout(_ lines: [String], game icon: Icon?, out: CGSize) -> [CIImage] {
-        let game = icon != nil
-        var y = out.height * (lines.count == 3 ? 0.795 : game ? 0.808 : 0.925)
+        let game = icon != nil, card = lines.count == 4
+        var y = out.height * (card ? 0.962 : lines.count == 3 ? 0.795 : game ? 0.808 : 0.925)
         return lines.enumerated().map { i, s in
-            let second = i == 1
+            let second = card ? i == 2 : i == 1, small = card && i % 2 == 1
+            if card && i == 3 { y = out.height * 0.185 }
             func line(_ size: Double) -> CTLine {
                 // The poster keeps the name as it is typed.
-                CTLineCreateWithAttributedString(NSAttributedString(string: lines.count == 3 && i == 0 ? s : s.uppercased(), attributes: [
+                CTLineCreateWithAttributedString(NSAttributedString(string: lines.count == 3 && i == 0 || small ? s : s.uppercased(), attributes: [
                     .font: NSFont(name: "Futura-CondensedExtraBold", size: size) ?? .systemFont(ofSize: size, weight: .black),
                     .foregroundColor: Look.hex(second ? (icon == .winner && s.lowercased().contains("blue") ? blue : yellow) : cream), .kern: size * (second && !game && lines.count < 3 ? 0.03 : -0.01)]))
             }
             // Short words fill the frame, long ones shrink to fit it.
             let probe = CTLineGetBoundsWithOptions(line(100), .useGlyphPathBounds), short = min(out.width, out.height)
-            let most = short * (lines.count == 3 ? 0.6 : game ? 0.24 : second ? 0.13 : 0.30)
+            let most = short * (small ? (i == 3 ? 0.115 : 0.075) : lines.count >= 3 ? 0.6 : game ? 0.24 : second ? 0.13 : 0.30)
             let l = line(min(most, out.width * 0.84 / max(1, probe.width) * 100)), b = CTLineGetBoundsWithOptions(l, .useGlyphPathBounds)
             y -= b.height
             let at = CGPoint(x: (out.width - b.width) / 2 - b.minX, y: y - b.minY)
-            y -= out.width * 0.035
+            y -= out.width * (card ? 0.038 : 0.035)
             return draw("\(s)|\(i)|\(lines.count)|\(game)|\(at.y)", out) { g in
                 g.setShadow(offset: CGSize(width: 0, height: -out.width * 0.004), blur: out.width * 0.03, color: NSColor.black.withAlphaComponent(0.8).cgColor)
                 g.textPosition = at

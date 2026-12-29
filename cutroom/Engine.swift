@@ -146,6 +146,7 @@ final class Compositor: NSObject, AVVideoCompositing {
                     let now = r.compositionTime.seconds
                     shown = Titles.add(clip.title, to: shown, out: out, at: now - ins.titleFrom, left: ins.titleTo - now)
                 }
+                if !clip.captions.isEmpty { shown = Captions.add(clip.captions, to: shown, out: out, at: local) }
                 if clip.enter == .flash { veil(1, 0.7 * (1 - local / 0.25)) }
                 if clip.enter == .dip { veil(0, 1 - local / 0.4) }
                 if ins.next == .dip { veil(0, 1 - (left - 0.03) / 0.35) }
@@ -168,6 +169,7 @@ struct Built {
     fileprivate let sound: [(clip: String, track: AVMutableCompositionTrack, at: CMTime, len: Double)]
 
     fileprivate var music: AVMutableCompositionTrack?
+    fileprivate var extras: [(clip: String, index: Int, track: AVMutableCompositionTrack, at: CMTime)] = []
 
     /// Volume lives in the mix, so changing it does not rebuild anything either.
     func mix(_ project: Project) -> AVAudioMix {
@@ -181,6 +183,13 @@ struct Built {
             p.setVolumeRamp(fromStartVolume: 0, toEndVolume: v, timeRange: CMTimeRange(start: s.at, duration: Engine.time(edge)))
             p.setVolumeRamp(fromStartVolume: v, toEndVolume: 0, timeRange: CMTimeRange(start: s.at + Engine.time(s.len - edge), duration: Engine.time(edge)))
             params[s.track.trackID] = p
+        }
+        let clip = Dictionary(clips.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        for x in extras {
+            let p = params[x.track.trackID] ?? AVMutableAudioMixInputParameters(track: x.track)
+            let list = clip[x.clip]?.sounds ?? []
+            p.setVolume(list.indices.contains(x.index) ? Float(list[x.index].volume) : 0, at: x.at)
+            params[x.track.trackID] = p
         }
         let m = AVMutableAudioMix()
         var all = Array(params.values)
@@ -289,6 +298,22 @@ enum Engine {
                 bgm = t
             }
         }
+        // Added sounds ring on past the cut, so each goes on the first track that is free again.
+        var extras: [(clip: String, index: Int, track: AVMutableCompositionTrack, at: CMTime)] = [], lanes: [(track: AVMutableCompositionTrack, busy: CMTime)] = []
+        var began = 0.0
+        for c in p.clips where assets[c.asset] != nil {
+            for (k, s) in c.sounds.enumerated().sorted(by: { $0.element.at < $1.element.at }) where s.at >= 0 && s.at < c.length {
+                let file = AVURLAsset(url: URL(fileURLWithPath: s.path)), put = time(began + s.at)
+                guard let st = try? await file.loadTracks(withMediaType: .audio).first, let range = try? await st.load(.timeRange) else { continue }
+                let len = min(range.duration, time(at) - put)
+                guard len > .zero else { continue }
+                let lane = lanes.firstIndex { $0.busy <= put } ?? { lanes.append((comp.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)!, .zero)); return lanes.count - 1 }()
+                try lanes[lane].track.insertTimeRange(CMTimeRange(start: range.start, duration: len), of: st, at: put)
+                lanes[lane].busy = put + len
+                extras.append((c.id, k, lanes[lane].track, put))
+            }
+            began += c.length
+        }
         for (s, after) in zip(steps, steps.dropFirst()) { s.next = after.clip.enter }
         for (i, s) in steps.enumerated() {
             let joined = i > 0 && !s.clip.title.isEmpty && steps[i - 1].clip.title == s.clip.title
@@ -312,7 +337,7 @@ enum Engine {
         vc.colorTransferFunction = AVVideoTransferFunction_ITU_R_709_2
         vc.colorYCbCrMatrix = AVVideoYCbCrMatrix_ITU_R_709_2
         vc.instructions = steps
-        return Built(composition: comp, video: vc, duration: at, missing: missing, sound: sound, music: bgm)
+        return Built(composition: comp, video: vc, duration: at, missing: missing, sound: sound, music: bgm, extras: extras)
     }
 
     static func export(_ p: Project, to url: URL, fourK: Bool, hevc: Bool, progress: @escaping @MainActor (Double) -> Void) async throws {

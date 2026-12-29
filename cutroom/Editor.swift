@@ -305,6 +305,9 @@ import Combine
         right.start = cut
         right.enter = .cut
         right.title = ""
+        right.keepExtras(from: left.length)
+        let half = left.length
+        left.sounds.removeAll { $0.at >= half }
         if !c.keys.isEmpty {      // each half keeps its own keys, plus one at the seam so neither jumps
             let f = c.framing(at: cut)
             let seam = Key(t: cut, scale: f.scale, x: f.x, y: f.y)

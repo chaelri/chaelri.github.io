@@ -18,6 +18,13 @@ enum Enter: String, Codable, CaseIterable {
     var label: String { self == .dip ? "Black" : rawValue.capitalized }
 }
 
+/// A sound laid on a moment of a clip: a swish, a racket hit. Times are seconds into the clip as it plays.
+struct Sound: Codable, Equatable {
+    var path: String
+    var at: Double
+    var volume = 1.0
+}
+
 struct Clip: Codable, Equatable, Identifiable {
     var id: String
     var asset: String
@@ -36,9 +43,11 @@ struct Clip: Codable, Equatable, Identifiable {
     var duck = false      // the music steps back so this clip can be heard
     var quiet = false     // no music at all while this clip plays
     var doodles: [Doodle] = []
+    var captions: [Caption] = []
+    var sounds: [Sound] = []
 
     enum CodingKeys: String, CodingKey {
-        case id, asset, start = "in", end = "out", scale, x, y, keys, ease, mute, volume, enter, speed, title, duck, quiet, doodles
+        case id, asset, start = "in", end = "out", scale, x, y, keys, ease, mute, volume, enter, speed, title, duck, quiet, doodles, captions, sounds
     }
 
     init(asset: Asset) {
@@ -67,9 +76,18 @@ struct Clip: Codable, Equatable, Identifiable {
         duck = try c.decodeIfPresent(Bool.self, forKey: .duck) ?? false
         quiet = try c.decodeIfPresent(Bool.self, forKey: .quiet) ?? false
         doodles = try c.decodeIfPresent([Doodle].self, forKey: .doodles) ?? []
+        captions = try c.decodeIfPresent([Caption].self, forKey: .captions) ?? []
+        sounds = try c.decodeIfPresent([Sound].self, forKey: .sounds) ?? []
     }
 
     static func newID() -> String { "c" + UUID().uuidString.prefix(8).lowercased() }
+
+    /// Second half of a split: drawings, subtitles and sounds after the cut move along, the rest stay behind.
+    mutating func keepExtras(from t: Double) {
+        doodles = []
+        captions = captions.filter { $0.to > t }.map { var c = $0; c.at = max(0, c.at - t); c.to -= t; return c }
+        sounds = sounds.filter { $0.at >= t }.map { var s = $0; s.at -= t; return s }
+    }
 
     /// Seconds on the timeline. Everything else about a clip is in source seconds.
     var length: Double { max(0.02, (end - start) / speed) }

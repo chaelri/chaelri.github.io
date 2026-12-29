@@ -518,7 +518,17 @@ struct Inspector: View {
                 }.pickerStyle(.segmented).labelsHidden()
                 Text("Title").foregroundStyle(Color.muted)
                 TextField("Add words over this clip", text: .init(get: { c.title }, set: { v in e.checkpoint("title" + c.id); e.edit(.framing) { $0.clips[i].title = v } }), axis: .vertical)
-                    .textFieldStyle(.plain).lineLimit(1...3).padding(8).background(Color.raised, in: .rect(cornerRadius: 8))
+                    .textFieldStyle(.plain).lineLimit(1...4).padding(8).background(Color.raised, in: .rect(cornerRadius: 8))
+                ForEach(c.captions.indices, id: \.self) { k in
+                    TextField("Subtitle", text: .init(get: { c.captions.indices.contains(k) ? c.captions[k].text : "" }, set: { v in
+                        e.checkpoint("caption\(k)" + c.id)
+                        e.edit(.framing) { if $0.clips[i].captions.indices.contains(k) { $0.clips[i].captions[k].text = v } }
+                    }), axis: .vertical).textFieldStyle(.plain).lineLimit(1...4).padding(8).background(Color.raised, in: .rect(cornerRadius: 8))
+                }
+                HStack(spacing: 12) {
+                    Button("Add a subtitle") { e.checkpoint(); e.edit(.framing) { $0.clips[i].captions.append(Caption(text: "Subtitle", at: 0, to: $0.clips[i].length)) } }
+                    if !c.captions.isEmpty { Button("Remove the last one") { e.checkpoint(); e.edit(.framing) { _ = $0.clips[i].captions.popLast() } } }
+                }.buttonStyle(Bare())
             }.font(.system(size: 12))
             if a.hasAudio {
                 VStack(alignment: .leading, spacing: 8) {
@@ -540,6 +550,9 @@ struct Inspector: View {
                     }
                     if !c.doodles.isEmpty {
                         Button("Remove the drawn lines") { e.checkpoint(); e.edit(.framing) { $0.clips[i].doodles = [] } }.buttonStyle(Bare()).font(.system(size: 12))
+                    }
+                    if !c.sounds.isEmpty {
+                        Button("Remove the added sounds") { e.checkpoint(); e.edit(.cut) { $0.clips[i].sounds = [] } }.buttonStyle(Bare()).font(.system(size: 12))
                     }
                 }
             }
