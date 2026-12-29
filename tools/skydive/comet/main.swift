@@ -1645,6 +1645,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         add("New chat") { self.startNew(); self.finish("New chat.") }
         add("Pause listening", paused) { self.setPaused(!self.paused) }
         add("Quit Comet") { quit() }
+        add("Turn off completely") { turnOffCompletely() }
         return m
     }
     var testWav = false   // a test recording has nobody in front of the camera; the mic is off meanwhile
@@ -1685,6 +1686,21 @@ final class Item: NSMenuItem {
     @objc func go() { run() }
 }
 func quit() -> Never { app?.eyes.stopSession(); LocalAI.shared.stop(); app?.gemini.stop(); app?.claude.stop(); app?.small.stop(); app?.sides.forEach { $0.brain.stop() }; try? FileManager.default.removeItem(atPath: pidFile); exit(0) }
+func turnOffCompletely() -> Never {
+    app?.eyes.stopSession(); LocalAI.shared.stop(); app?.gemini.stop(); app?.claude.stop(); app?.small.stop(); app?.sides.forEach { $0.brain.stop() }
+    try? FileManager.default.removeItem(atPath: pidFile)
+    func sh(_ args: [String]) {
+        let p = Process(); p.executableURL = URL(fileURLWithPath: args[0]); p.arguments = Array(args.dropFirst())
+        p.standardOutput = FileHandle.nullDevice; p.standardError = FileHandle.nullDevice
+        try? p.run(); p.waitUntilExit()
+    }
+    sh(["/usr/bin/pkill", "-x", "whisper-server"])
+    let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/launchctl")
+    p.arguments = ["bootout", "gui/\(getuid())/com.charlie.comet"]
+    p.standardOutput = FileHandle.nullDevice; p.standardError = FileHandle.nullDevice
+    try? p.run()
+    exit(0)
+}
 func running() -> pid_t? {
     guard let s = try? String(contentsOfFile: pidFile, encoding: .utf8), let p = pid_t(s.trimmingCharacters(in: .whitespacesAndNewlines)) else { return nil }
     var b = [CChar](repeating: 0, count: 4096)

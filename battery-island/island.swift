@@ -3406,8 +3406,41 @@ final class Coding: ObservableObject {
     @Published var tempReport: TempReport? = nil
     @Published var showCometLog = false
     @Published var cometOpen = false   // the sidebar accordion
+    @Published var cometOn = false
     @Published var cometLearned = false
     @Published var cometMap = false
+    static func isCometRunning() -> Bool {
+        let p = NSHomeDirectory() + "/bling/comet.pid"
+        guard let s = try? String(contentsOfFile: p, encoding: .utf8),
+              let pid = pid_t(s.trimmingCharacters(in: .whitespacesAndNewlines)), pid > 0 else { return false }
+        return kill(pid, 0) == 0
+    }
+    func refreshComet() {
+        let on = Self.isCometRunning()
+        if on != cometOn { cometOn = on }
+    }
+    func setComet(_ on: Bool) {
+        cometOn = on
+        DispatchQueue.global(qos: .userInitiated).async {
+            let uid = getuid()
+            let plist = NSHomeDirectory() + "/Library/LaunchAgents/com.charlie.comet.plist"
+            func sh(_ args: [String]) {
+                let p = Process(); p.executableURL = URL(fileURLWithPath: args[0]); p.arguments = Array(args.dropFirst())
+                p.standardOutput = FileHandle.nullDevice; p.standardError = FileHandle.nullDevice
+                try? p.run(); p.waitUntilExit()
+            }
+            if on {
+                sh(["/bin/launchctl", "bootstrap", "gui/\(uid)", plist])
+                sh(["/bin/launchctl", "kickstart", "-k", "gui/\(uid)/com.charlie.comet"])
+            } else {
+                sh(["/bin/launchctl", "bootout", "gui/\(uid)/com.charlie.comet"])
+                sh(["/usr/bin/pkill", "-x", "whisper-server"])
+                sh(["/usr/bin/pkill", "-f", "/tools/skydive/comet/comet"])
+                try? FileManager.default.removeItem(atPath: NSHomeDirectory() + "/bling/comet.pid")
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + (on ? 1.2 : 0.3)) { self.refreshComet() }
+        }
+    }
     @Published var batLog = BatSummary()
     var batLogVersion = -1
     @Published var remoteAwake = AlwaysOn.state()
@@ -4145,21 +4178,41 @@ struct Sidebar: View {
     }
     var cometRow: some View {
         VStack(spacing: 4) {
-            Button { withAnimation(.easeOut(duration: 0.2)) { model.cometOpen.toggle() } } label: {
-                VStack(spacing: 4) {
-                    CometFace().frame(width: 72, height: 72)
-                    HStack(spacing: 4) {
-                        Text("Comet").font(.system(size: 13, weight: .bold, design: .rounded))
-                        Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)).foregroundStyle(.white.opacity(0.6))
-                            .rotationEffect(.degrees(model.cometOpen ? 180 : 0))
+            ZStack(alignment: .topTrailing) {
+                Button { withAnimation(.easeOut(duration: 0.2)) { model.cometOpen.toggle() } } label: {
+                    VStack(spacing: 4) {
+                        CometFace().frame(width: 72, height: 72).opacity(model.cometOn ? 1 : 0.35)
+                        HStack(spacing: 4) {
+                            Text("Comet").font(.system(size: 13, weight: .bold, design: .rounded))
+                            Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)).foregroundStyle(.white.opacity(0.6))
+                                .rotationEffect(.degrees(model.cometOpen ? 180 : 0))
+                        }
                     }
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity).padding(.vertical, 8)
+                    .contentShape(Rectangle())
                 }
-                .foregroundStyle(.white)
-                .frame(maxWidth: .infinity).padding(.vertical, 8)
-                .contentShape(Rectangle())
+                .buttonStyle(.plain)
+                .accessibilityLabel("Comet")
+
+                Button { model.setComet(!model.cometOn) } label: {
+                    HStack(spacing: 5) {
+                        Circle()
+                            .fill(model.cometOn ? Color(red: 0.28, green: 0.85, blue: 0.45) : .white.opacity(0.35))
+                            .frame(width: 6, height: 6)
+                        Text(model.cometOn ? "On" : "Off")
+                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                            .foregroundStyle(.white.opacity(model.cometOn ? 0.92 : 0.55))
+                    }
+                    .padding(.horizontal, 8).padding(.vertical, 4)
+                    .background(Capsule().fill(.white.opacity(model.cometOn ? 0.14 : 0.08)))
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .padding(6)
+                .help(model.cometOn ? "Turn off Comet completely" : "Turn on Comet")
+                .accessibilityLabel(model.cometOn ? "Turn off Comet" : "Turn on Comet")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Comet")
             if model.cometOpen {
                 cometItem("History", "clock", learned: false)
                 cometItem("Learned", "circle.hexagongrid.fill", learned: true)
@@ -4169,6 +4222,7 @@ struct Sidebar: View {
         .padding(4)
         .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.06)))
         .padding(.horizontal, 4).padding(.top, 8)
+        .onAppear { model.refreshComet() }
     }
     func cometItem(_ name: String, _ icon: String, learned: Bool, map: Bool = false) -> some View {
         let on = model.showCometLog && model.cometLearned == learned && model.cometMap == map
