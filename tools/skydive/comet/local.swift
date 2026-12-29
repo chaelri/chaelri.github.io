@@ -35,11 +35,12 @@ enum Jobs {
         Job(name: "dimmer", about: "make the Mac's screen dimmer", cmds: ["as:dimmer"], own: true),
         Job(name: "wikipedia", about: "open the Wikipedia page about a topic", value: "topic", cmds: ["{sky} open \"https://en.wikipedia.org/w/index.php?search={v}\""], own: true),
         Job(name: "images", about: "show Google Images of a topic", value: "topic", cmds: ["{sky} open \"https://www.google.com/search?udm=2&q={v}\""], own: true),
+        Job(name: "open_item", about: "open the Nth item in the list on screen (first, second, third, unread...)", value: "place", cmds: ["item:{t}"], own: true),
         Job(name: "youtube_search", about: "search YouTube for a topic", value: "topic", cmds: ["{sky} open \"https://www.youtube.com/results?search_query={v}\""], own: true),
     ]
     static let examples = [["buksan mo yung messages ko", "messenger"], ["patugtog ka ng Beer by Itchyworms", "play_song Beer by Itchyworms"], ["make it 30 percent volume", "volume 30"],
                            ["pakibukas yung Notes", "open_app Notes"], ["hinaan mo konti", "quieter"], ["what is a messenger RNA", "NONE"], ["open the pull request and fix the bug", "NONE"],
-                           ["open the second one", "NONE"], ["ang ganda ng website nila", "NONE"], ["kumain ka na ba", "NONE"]]
+                           ["open first", "open_item first"], ["open the second one", "open_item second"], ["ang ganda ng website nila", "NONE"], ["kumain ka na ba", "NONE"]]
     static var book: Book = load() { didSet { save(); share(); Map.share() } }
     private static func save() {
         let e = JSONEncoder(); e.outputFormatting = [.prettyPrinted, .withoutEscapingSlashes, .sortedKeys]
@@ -118,7 +119,7 @@ enum Jobs {
     static func may(_ q: String) -> Bool {
         let k = Replay.key(q), n = k.split(separator: " ").count
         return n >= 1 && n <= 14 && !q.contains("\n") && !q.contains("?") && !book.nots.contains(k)
-            && !has(k, #"\b(fix|add|build|create|change|send|delete|remove|tanggalin|write|update|check|tell|summari[sz]e|why|how|bakit|paano|gawin|gawan|ayusin|download|install|buy|pay|post|remember|tandaan|and then|tapos|again|ulit|latest|newest|unread|first|second|third|una|pangalawa|repo|folder|file|files|code|bug|pull request|pr|close|isara|quit)\b"#)
+            && !has(k, #"\b(fix|add|build|create|change|send|delete|remove|tanggalin|write|update|check|tell|summari[sz]e|why|how|bakit|paano|gawin|gawan|ayusin|download|install|buy|pay|post|remember|tandaan|and then|tapos|again|ulit|latest|newest|repo|folder|file|files|code|bug|pull request|pr|close|isara|quit)\b"#)
     }
     // Said without his name: it has to sound like an order too.
     static func order(_ q: String) -> Bool {
@@ -166,7 +167,28 @@ enum Jobs {
         if c.hasPrefix("as:") { return DispatchQueue.main.sync { instant(String(c.dropFirst(3)))?() } }
         if c.hasPrefix("play:") { return play(String(c.dropFirst(5)), started) }
         if c.hasPrefix("full:") { return full(started) }
+        if c.hasPrefix("item:") { return item(String(c.dropFirst(5)), started) }
         return sh(c, started) ? "Done." : nil
+    }
+    private static func item(_ place: String, _ started: (Process) -> Void) -> String? {
+        let low = place.lowercased()
+        let words: [(String, Int)] = [
+            ("first", 1), ("1st", 1), ("una", 1), ("one", 1),
+            ("second", 2), ("2nd", 2), ("pangalawa", 2), ("ikalawa", 2), ("two", 2),
+            ("third", 3), ("3rd", 3), ("pangatlo", 3), ("ikatlo", 3), ("three", 3),
+            ("fourth", 4), ("4th", 4), ("pang apat", 4), ("pangapat", 4), ("four", 4),
+            ("fifth", 5), ("5th", 5), ("panlima", 5), ("five", 5),
+            ("sixth", 6), ("6th", 6), ("panganim", 6), ("six", 6),
+            ("seventh", 7), ("7th", 7), ("pampito", 7), ("seven", 7),
+            ("eighth", 8), ("8th", 8), ("pangwalo", 8), ("eight", 8),
+            ("ninth", 9), ("9th", 9), ("pansiyam", 9), ("nine", 9),
+            ("tenth", 10), ("10th", 10), ("pangsampu", 10), ("ten", 10),
+        ]
+        var n = words.first { has(low, #"\b\#($0.0)\b"#) }?.1
+        if n == nil, let r = low.range(of: #"\b\d+\b"#, options: .regularExpression) { n = Int(low[r]) }
+        guard let n, n > 0 else { return nil }
+        let unread = has(low, #"\b(unread|hindi pa nababasa)\b"#) ? " unread" : ""
+        return sh("\(sky) item \(n)\(unread)", started) ? "Done." : nil
     }
     private static func sh(_ c: String, _ started: (Process) -> Void) -> Bool {
         let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/sh"); p.arguments = ["-c", c]; p.currentDirectoryURL = URL(fileURLWithPath: NSHomeDirectory())
@@ -250,7 +272,7 @@ enum Jobs {
     }
     static func worth(_ q: String) -> Bool {
         let k = Replay.key(q)
-        return k.split(separator: " ").count >= 2 && may(q) && order(k) && !has(k, #"\b(new|today|tonight|next|current|random|another|different|recent|last|this|that|it|here|ito|yan|yun|bago|iba|click)\b"#)
+        return k.split(separator: " ").count >= 2 && may(q) && order(k) && !has(k, #"\b(new|today|tonight|next|current|random|another|different|recent|last|this|that|it|here|ito|yan|yun|bago|iba|click|unread|first|second|third|una|pangalawa)\b"#)
     }
     // every step as plain words, so "%20", "+" and quotes do not matter
     private static func steps(_ c: String) -> [String] {
