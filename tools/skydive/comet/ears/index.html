@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>What Comet heard</title>
+<style>
+:root{--paper:#EFE8DB;--card:#FBF8F1;--ink:#2B2420;--soft:#645950;--primary:#1E5C57;--shape:#DDD2BE;--accent:#A33F22;--u:8px}
+*{box-sizing:border-box;margin:0}
+body{background:var(--paper);color:var(--ink);font:500 15px/1.5 "Avenir Next",Avenir,system-ui,sans-serif;min-height:100vh}
+@media(min-width:1024px){html{zoom:.8}}
+main{max-width:880px;margin:0 auto;padding:64px 16px 96px}
+h1{font-size:38px;line-height:1;font-weight:700;letter-spacing:-.02em}
+header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+#score{margin-top:16px;color:var(--soft)}#score b{color:var(--ink);font-weight:700}
+nav{display:flex;align-items:center;gap:24px;margin:40px 0 16px;flex-wrap:wrap}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:44px;padding:0;border-radius:8px}
+button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
+nav button{color:var(--soft);font-weight:600}nav button[aria-current=true]{color:var(--ink);font-weight:700;text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:8px;text-decoration-color:var(--primary)}
+nav label,header label{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}nav label{margin-left:auto;color:var(--soft)}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--primary)}
+.row{background:var(--card);border-radius:21px;padding:24px;margin-top:16px;display:grid;grid-template-columns:48px minmax(0,1fr);column-gap:16px}
+.play{width:48px;height:48px;border-radius:50%;background:var(--shape);display:grid;place-items:center}
+.play svg{width:20px;height:20px;fill:var(--ink)}.row.on .play{background:var(--primary)}.row.on .play svg{fill:var(--card)}
+textarea{width:100%;font:600 24px/1.35 "Avenir Next",Avenir,system-ui,sans-serif;color:var(--ink);background:none;border:0;resize:none;overflow:hidden;padding:8px;margin:0 -8px;border-radius:8px;display:block;field-sizing:content}
+textarea:focus{background:var(--paper)}
+#words{font:600 24px/1.35 "Avenir Next",Avenir,system-ui,sans-serif;padding:8px 0}#live .play{background:var(--primary)}#live i{width:16px;height:16px;border-radius:50%;background:#fff;animation:b 1s ease-in-out infinite alternate}@keyframes b{to{transform:scale(.5)}}
+.meta{color:var(--soft)}.was{color:var(--accent)}
+.act{display:flex;gap:24px;align-items:center;margin-top:16px;flex-wrap:wrap}
+.go{background:var(--primary);color:#fff;font-weight:700;padding:0 24px;border-radius:34px}
+.plain{font-weight:600;color:var(--soft);text-decoration:underline;text-underline-offset:4px}
+.empty{padding:64px 0;color:var(--soft);max-width:44ch}
+.rule{background:var(--card);border-radius:21px;padding:16px 24px;margin-top:16px;display:flex;justify-content:space-between;align-items:center;gap:24px}
+.rule p b{font-weight:700}.rule.no p{color:var(--soft);text-decoration:line-through}
+#more{display:block;margin:24px auto 0}[hidden]{display:none!important}
+@media(max-width:560px){main{padding-top:32px}.row{padding:16px}nav{column-gap:24px;row-gap:0;margin-top:24px}nav label{margin-left:0}}
+</style></head><body><main>
+<header><h1>What Comet heard</h1><label><input type="checkbox" id="rec" checked>Keep recording</label></header>
+<p id="score">&nbsp;</p>
+<nav><button data-v="todo" aria-current="true">To check</button><button data-v="done">Checked</button><button data-v="learned">Learned</button><label id="allBox"><input type="checkbox" id="all">Only my voice</label></nav>
+<div id="live" class="row" hidden><span class="play"><i></i></span><div><p id="words"></p><p class="meta">Listening</p></div></div>
+<section id="list" aria-live="off"></section><button id="more" class="plain" hidden>Show older</button>
+</main><script>
+const $=s=>document.querySelector(s),list=$('#list'),PLAY='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2.5v15l13-7.5z"/></svg>',STOP='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4h12v12H4z"/></svg>';
+let view='todo',oldest=0,audio=null,playing=null,turn=0,rev=0,top0=0;const seen=new Set();
+const get=u=>fetch(u).then(r=>r.json()),post=(u,b)=>fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(r=>{if(!r.ok)throw Error('not saved');return r.json()});
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+function when(t){const d=new Date(t*1000),day=d.toDateString()===new Date().toDateString()?'Today':d.toLocaleDateString('en-US',{month:'short',day:'numeric'});return day+' '+d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})}
+function stop(){if(audio)audio.pause();if(playing){playing.classList.remove('on');const b=playing.querySelector('.play');b.innerHTML=PLAY;b.setAttribute('aria-label','Play')}audio=playing=null}
+function play(row){const same=playing===row;stop();if(same)return;const b=row.querySelector('.play');audio=new Audio('/clip/'+row.dataset.id+'.wav');playing=row;row.classList.add('on');b.innerHTML=STOP;b.setAttribute('aria-label','Stop');audio.onended=stop;audio.play().catch(stop)}
+function fit(a){if(CSS.supports('field-sizing','content'))return;a.style.height='auto';a.style.height=a.scrollHeight+'px'}
+function make(i){
+  const r=el('article','row'),b=el('button','play'),d=el('div'),a=el('textarea'),m=el('p','meta'),x=el('div','act'),l=i.label;
+  r.dataset.id=i.id;b.innerHTML=PLAY;b.setAttribute('aria-label','Play');b.onclick=()=>play(r);
+  a.rows=1;a.spellcheck=false;a.setAttribute('aria-label','What you said');a.value=l&&l.text||i.used;
+  m.textContent=[when(i.t),i.why].filter(Boolean).join(' · ');
+  if(l){a.readOnly=true;const u=el('button','plain','Check again');u.onclick=()=>save(r,'undo','');
+    if(l.verdict==='fixed')d.append(a,el('p','was','It heard: '+i.raw),m);else d.append(a,m);
+    x.append(el('b','',{right:'Right',fixed:'Corrected',notme:'Not me'}[l.verdict]),u)}
+  else{const go=el('button','go','That’s right'),no=el('button','plain','Not me');
+    const changed=()=>a.value.trim()!==i.used.trim();
+    a.oninput=()=>{fit(a);go.textContent=changed()?'Save correction':'That’s right'};
+    const ok=()=>{const t=a.value.trim();if(t)save(r,t===i.raw.trim()?'right':'fixed',t)};
+    a.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();ok()}};
+    go.onclick=ok;no.onclick=()=>save(r,'notme','');x.append(go,no);d.append(a,m)}
+  d.append(x);r.append(b,d);return r}
+async function save(r,verdict,text){
+  if(r.dataset.busy)return;r.dataset.busy=1;
+  try{await post('/api/label',{id:r.dataset.id,verdict,text})}catch{delete r.dataset.busy;alertRow(r);return}
+  const next=r.nextElementSibling,typed=view==='todo';if(playing===r)stop();r.remove();score();
+  if(typed&&next){next.querySelector('textarea').focus({preventScroll:true});next.scrollIntoView({block:'center',behavior:'smooth'});play(next)}
+  if(!list.querySelector('.row'))load()}
+function alertRow(r){let p=r.querySelector('.err');if(!p){p=el('p','was err','Not saved. Check that Comet is running, then try again.');r.lastChild.append(p)}}
+function tally(j){const n=j.right+j.fixed,s=$('#score');s.replaceChildren();$('#rec').checked=j.on;
+  if(n)s.append(el('b','',Math.round(j.right/n*100)+'% heard right'),` out of ${n} you checked. ${j.todo} to go.`);else s.append(el('b','',j.todo+' to check.'),' Play it, fix the words if they are wrong, then press Enter.')}
+const url=b=>`/api/items?view=${view}&all=${$('#all').checked?0:1}&before=${b||''}`;
+const score=async()=>tally(await get(url()));
+async function load(more){
+  const me=++turn;$('#allBox').hidden=view!=='todo';
+  if(view==='learned'){const j=await get('/api/learned');if(me===turn)rules(j);return}
+  const j=await get(url(more?oldest:0));if(me!==turn)return;
+  if(!more){stop();list.replaceChildren();seen.clear()}
+  for(const i of j.items){seen.add(i.id);top0=Math.max(top0,i.t);list.append(make(i));oldest=i.t}
+  list.querySelectorAll('textarea').forEach(fit);$('#more').hidden=!j.more;tally(j);
+  if(!list.children.length)list.append(el('p','empty',view==='todo'?'All checked. Talk to Comet and new recordings show up here.':'Nothing checked yet.'))}
+function rules(j){stop();seen.clear();list.replaceChildren();$('#more').hidden=true;
+  if(!j.length)return list.append(el('p','empty','Nothing learned yet. A corrected sentence is used the next time Comet hears the same thing. A wrong word is used after it happens twice.'));
+  for(const f of j){const r=el('div','rule'+(f.on?'':' no')),p=el('p'),b=el('button','plain',f.on?'Turn off':'Turn on');p.append(f.from+' → ',el('b','',f.to));b.onclick=async()=>rules(await post('/api/rule',{from:f.from,on:!f.on}));r.append(p,b);list.append(r)}}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{view=b.dataset.v;document.querySelectorAll('nav button').forEach(x=>x.setAttribute('aria-current',x===b));load()});
+$('#all').onchange=()=>load();$('#more').onclick=()=>load(true);
+$('#rec').onchange=e=>post('/api/recording',{on:e.target.checked}).catch(()=>e.target.checked=!e.target.checked);
+async function fresh(){const me=turn,j=await get(url());if(me!==turn||view!=='todo')return;
+  const f=j.items.filter(i=>!seen.has(i.id)&&i.t>top0);if(j.items[0])top0=Math.max(top0,j.items[0].t);tally(j);
+  if(f.length)list.querySelector('.empty')?.remove();
+  for(const i of f.reverse()){seen.add(i.id);const r=make(i);list.prepend(r);fit(r.querySelector('textarea'))}}
+async function live(){try{if(!document.hidden){const j=await get('/api/live');$('#live').hidden=!j.text||view!=='todo';$('#words').textContent=j.text;if(rev&&j.rev!==rev)await fresh();rev=j.rev}}catch{$('#live').hidden=true}setTimeout(live,500)}
+live();
+load();
+</script></body></html>

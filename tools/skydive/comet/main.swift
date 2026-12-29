@@ -247,12 +247,26 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { e in esc(e); return e }
         ear.onWake = { [weak self] in DispatchQueue.main.async { self?.woke() } }
         ear.onNotice = { [weak self] in DispatchQueue.main.async { guard let self, !self.busy, !self.typing, !self.paused else { return }; note("noticed his name"); self.woke(quiet: true) } }
-        ear.onPartial = { [weak self] _, peak in DispatchQueue.main.async {
+        ear.onPartial = { [weak self] t, peak in VoiceLog.live(t); DispatchQueue.main.async {
             // talk in the room: he only perks up. "listen" is for when he was called, or a click and Esc would act on what others say
             guard let self, self.staying, self.state == "stay", !self.typing, !self.busy, peak >= 0.014, Date() >= self.roomChatUntil else { return }
             self.js("hear()")
         } }
         ear.trace = { s in DispatchQueue.main.async { note("called: \(s)") } }
+        ear.onKeep = { [weak self] pcm, raw, used, how, rms in self?.keep(pcm, raw, used, how, rms) }
+        ear.onOverheard = { [weak self] pcm, rms in DispatchQueue.global(qos: .utility).async {
+            guard let self, !FileManager.default.fileExists(atPath: VoiceLog.off) else { return }
+            let v = self.voiceID.identify(pcm)
+            guard v.speaker != .karla, v.speaker != .other || v.charlie >= 0.5 else { return }   // clearly the TV or other people: not kept
+            Whisper.text(pcm, port: Whisper.best) { t in if let t { self.keep(pcm, t, Fixes.apply(t), "overheard", rms) } }
+        } }
+        ear.onState = { [weak self] s in DispatchQueue.main.async {
+            guard let self else { return }
+            if s != self.earState { self.earState = s; note("ear: \(s)") }
+            if s == "silent" { return self.mic.silent() }
+            // active mode says he need not say the name, so the ear may not stay shut behind his back
+            if s == "name only", self.staying, !self.paused, !self.typing, !self.isSpeaking, !self.busy, !self.awayPaused, !Mic.drowned() { note("ear was shut in active mode, opened again"); self.hold() }
+        } }
         // the live guesses only tell the ear when he is done; Charlie does not want to see them
         ear.onFinal = { [weak self] c, t, rms, pcm in DispatchQueue.main.async { self?.heard(c, t, rms: rms, pcm: pcm) } }
         ear.onSent = { [weak self] explicit in DispatchQueue.main.async {
@@ -283,7 +297,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         RunLoop.main.add(t, forMode: .common); tick = t
         hotKey()
         center.addObserver(forName: channel, object: nil, queue: .main) { [weak self] n in self?.remote(n.userInfo as? [String: String] ?? [:]) }
-        Whisper.start()
+        Whisper.start(); VoiceLog.page()
         if !paused { listen(); if staying { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in self?.hold(); self?.rest() } } }
         eyes.reconfigure()
         claude.warm()
@@ -548,7 +562,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         ear.open(10); if !busy { show("listen") }
     }
     func began(_ pcm: [Float]) -> Date { Date().addingTimeInterval(-Double(pcm.count) / 16000 - 0.5) }   // when he started saying it
-    func strangers(_ pcm: [Float]) -> Bool { guard !pcm.isEmpty else { return false }; let v = voiceID.identify(pcm).speaker; return v == .karla || v == .other }
+    func strangers(_ pcm: [Float]) -> Bool { guard !pcm.isEmpty else { return false }; let v = voiceID.identify(pcm); return v.speaker == .karla || v.speaker == .other && v.charlie < 0.5 }   // his own voice came out as "other" in 15 of 83 clips, mostly just under the line
     // More words while the answer to the first ones is being worked on. One request, unless it was said to someone else.
     func goesOn(_ v: (q: String, why: Why, at: Date), _ t: String, _ rms: Float, _ pcm: [Float]) {
         ear.open(6)
@@ -650,6 +664,13 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         let low = v < 0.05
         guard low ? !micLow : Date().timeIntervalSince(micSent) > 0.08 else { return }
         micLow = low; micSent = Date(); js("mic(\(low ? 0 : v))")
+    }
+    var earState = ""
+    func keep(_ pcm: [Float], _ raw: String, _ used: String, _ how: String, _ rms: Float) {
+        DispatchQueue.global(qos: .utility).async { [voiceID] in
+            let v = voiceID.identify(pcm)
+            VoiceLog.keep(pcm, raw: raw, used: used, how: how, who: v.speaker.rawValue, sure: v.charlie, rms: rms)
+        }
     }
     func listen() {
         AVCaptureDevice.requestAccess(for: .audio) { ok in DispatchQueue.main.async {

@@ -5121,6 +5121,8 @@ enum Whisper {
             let srv = Process()
             srv.executableURL = URL(fileURLWithPath: bin("whisper-server"))
             srv.arguments = ["-m", modelPath, "--host", "127.0.0.1", "--port", "\(p)", "-l", "auto", "-nt", "--prompt", hint]
+            let vad = (modelPath as NSString).deletingLastPathComponent + "/ggml-silero-v5.1.2.bin"
+            if FileManager.default.fileExists(atPath: vad) { srv.arguments! += ["--vad", "-vm", vad] }
             srv.standardOutput = FileHandle.nullDevice
             srv.standardError = FileHandle.nullDevice
             srv.terminationHandler = { _ in q.async { procs[p] = nil; starting.remove(p) } }

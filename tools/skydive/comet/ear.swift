@@ -30,6 +30,8 @@ enum Whisper {
                 guard resp == nil else { return }
                 let p = Process(); p.executableURL = URL(fileURLWithPath: "/opt/homebrew/bin/whisper-server")
                 p.arguments = ["-m", dir + model, "--host", "127.0.0.1", "--port", "\(port)", "-l", "auto", "-nt", "--prompt", names]
+                // a speech detector first: rain, hums and sighs come back empty instead of as made-up words
+                let vad = dir + "ggml-silero-v5.1.2.bin"; if FileManager.default.fileExists(atPath: vad) { p.arguments! += ["--vad", "-vm", vad] }
                 p.standardOutput = FileHandle.nullDevice; p.standardError = FileHandle.nullDevice
                 try? p.run()
             }.resume()
@@ -63,7 +65,10 @@ enum Whisper {
             let c = t.replacingOccurrences(of: #"\bTaglish:|\[[A-Z_ ]+\]|\([a-z ]+\)|\*[a-z ]+\*"#, with: "", options: [.regularExpression, .caseInsensitive]).split(whereSeparator: \.isWhitespace).joined(separator: " ")
             // what Whisper writes when there was nothing to hear
             let empty = c.range(of: #"^(you|thank you|thanks for watching|bye|i-?play mo|www\S*)?[.! ]*$"#, options: [.regularExpression, .caseInsensitive]) != nil
-            done(empty || Personal.echo(c, hint) ? "" : c)
+            // "Bye, Ben&Ben.": a nothing-word next to a name from the hint is the same nothing
+            let rest = names.split { ",.".contains($0) }.map { $0.trimmingCharacters(in: .whitespaces) }.filter { $0 != "Hey Comet" && !$0.isEmpty }.reduce(c) { $0.replacingOccurrences(of: $1, with: "", options: .caseInsensitive) }
+            let padded = rest != c && rest.range(of: #"^\W*(you|thank you|thanks|bye)\W*$"#, options: [.regularExpression, .caseInsensitive]) != nil
+            done(empty || padded || Personal.echo(c, hint) ? "" : c)
         }.resume()
     }
 }
@@ -146,6 +151,11 @@ final class Ear {
     private var close = 0
     private func hushed() { if close >= 8 { onVoice(nil) }; close = 0 }
     var log: (String) -> Void = { _ in }, trace: (String) -> Void = { _ in }, onAlive: (Float) -> Void = { _ in }
+    // every piece that was written down, for the voice log: sound, words, words after his corrections, what became of it
+    var onKeep: ([Float], String, String, String, Float) -> Void = { _, _, _, _, _ in }
+    var onOverheard: ([Float], Float) -> Void = { _, _ in }
+    var onState: (String) -> Void = { _ in }   // every ten seconds: is it really listening?
+    private var beatAt = 0, beatMax: Float = 0
     private var alive: [Float]? = []
     func check() { q.async { self.alive = [] } }
     private var pre: [[Float]] = [], seg: [Float] = [], rest: [Float] = []
@@ -193,6 +203,10 @@ final class Ear {
         let rms = (f.reduce(0) { $0 + $1 * $1 } / Float(step)).squareRoot()
         if alive != nil { alive!.append(rms); if alive!.count == 70 { onAlive(alive!.max()!); alive = nil } }
         floor = rms < floor ? floor * 0.8 + rms * 0.2 : min(0.03, floor * 1.0008 + 0.0000005)
+        beatMax = max(beatMax, rms)
+        if clock - beatAt >= 10 * sec {
+            onState(beatMax < 0.000001 ? "silent" : deaf ? "deaf" : command || pending > 0 ? "open" : "name only"); beatAt = clock; beatMax = 0
+        }
         if deaf { return }
         // a TV or a fan is much quieter than someone talking to the Mac
         if inSeg { peak = max(peak * 0.9995, rms) }
@@ -222,7 +236,8 @@ final class Ear {
                 Whisper.text(seg, port: Whisper.fast) { t in self.q.async {
                     guard me == self.id else { return }
                     self.busy = false
-                    guard let t, !t.isEmpty, self.command else { return }
+                    guard let raw = t, !raw.isEmpty, self.command else { return }
+                    let t = Fixes.apply(raw)
                     self.said = t
                     self.sure = Ear.quick(t) ? (t, at) : nil
                     // his name, in the middle of whatever is being said: Comet looks up right away, long before the sentence is over
@@ -249,10 +264,15 @@ final class Ear {
             let me = id, snap = seg, was = trimmed, at = clock
             Whisper.text(long ? Array(seg.suffix(4 * sec)) : snap, port: Whisper.fast) { t in self.q.async {
                 if me == self.id { self.busy = false }
-                guard let t, !t.isEmpty, !self.command, !self.deaf else { return }
+                guard let raw = t, !raw.isEmpty, !self.command, !self.deaf else { return }
+                let t = Fixes.apply(raw)
                 self.log("heard: \(t)")
                 let c = Name.call(t, cut: long || was, more: !ended)
                 if c == .none {
+                    if ended, t.split(separator: " ").count >= 2 {
+                        let r = (snap.reduce(0) { $0 + $1 * $1 } / Float(max(1, snap.count))).squareRoot()
+                        if r >= 0.012 { self.onOverheard(snap, r) }
+                    }
                     // While Comet is busy working quietly, bare "stop"/"cancel" still works without waking on normal talk.
                     if self.allowStop, ended {
                         let clean = t.trimmingCharacters(in: CharacterSet(charactersIn: " ,.!?"))
@@ -297,19 +317,17 @@ final class Ear {
         onSent(strip && !only || clicked)
         let rms = (s.reduce(0) { $0 + $1 * $1 } / Float(max(1, s.count))).squareRoot()
         let write: (@escaping (String?) -> Void) -> Void = { done in if let known { done(known) } else { Whisper.text(s, port: Whisper.best, done: done) } }
-        write { t in self.q.async {
+        write { wrote in self.q.async {
             self.pending -= 1
-            guard g == self.gen else { return }
-            let c = Name.call(t ?? ""), kind = "\(c)".prefix { $0 != "(" }
-            self.trace("\(kind), \(t == nil ? "no answer from Whisper" : "\(t!.split(separator: " ").count) words"), \(String(format: "%.1f", Double(s.count) / 16000))s of sound, level \(String(format: "%.4f", rms))")
+            let raw = wrote ?? "", t = Fixes.apply(raw)
+            self.onKeep(s, raw, t, g == self.gen ? "sent" : "cancelled", rms)
+            guard g == self.gen else { return self.trace("cancelled while it was written down") }
+            let c = Name.call(t), kind = "\(c)".prefix { $0 != "(" }
+            self.trace("\(kind), \(wrote == nil ? "no answer from Whisper" : "\(t.split(separator: " ").count) words"), \(String(format: "%.1f", Double(s.count) / 16000))s of sound, level \(String(format: "%.4f", rms))")
             // only while this file exists, for finding out why he is not heard
             if FileManager.default.fileExists(atPath: NSHomeDirectory() + "/Library/Application Support/Comet/hear-log") {
-                self.trace("heard: \(t ?? "")")
-                let d = NSHomeDirectory() + "/Library/Application Support/Comet/heard"
-                try? FileManager.default.createDirectory(atPath: d, withIntermediateDirectories: true)
-                try? Whisper.wav(s).write(to: URL(fileURLWithPath: "\(d)/\(Int(Date().timeIntervalSince1970)).wav"))
+                self.trace("heard: \(t)")
             }
-            let t = t ?? ""
             // the small model heard the name but the big one wrote something else: let the agent judge it
             // "Comet." ... "Open YouTube.": the pause split them, so the second piece is still to him. Quiet talk (a video) is not.
             let asked = c == .none && self.clock < self.namedTill && rms >= 0.012
@@ -324,7 +342,8 @@ final class Ear {
 }
 
 final class Mic {
-    let engine = AVAudioEngine(), ear: Ear
+    var engine = AVAudioEngine(), stalls = 0
+    let ear: Ear
     var seen: NSObjectProtocol?
     init(_ e: Ear) { ear = e }
     // True when another app (YouTube, Netflix, etc.) is playing audio through the speakers.
@@ -381,7 +400,7 @@ final class Mic {
     func start() throws {
         let i = engine.inputNode
         // the no-cancel file turns the canceller off, to see whether it is what garbles his words
-        let cancel = Mic.onSpeakers() && !FileManager.default.fileExists(atPath: NSHomeDirectory() + "/Library/Application Support/Comet/no-cancel")
+        let cancel = stalls < 3 && Mic.onSpeakers() && !FileManager.default.fileExists(atPath: NSHomeDirectory() + "/Library/Application Support/Comet/no-cancel")
         if i.isVoiceProcessingEnabled != cancel { engine.stop(); i.removeTap(onBus: 0); try? i.setVoiceProcessingEnabled(cancel) }
         if i.isVoiceProcessingEnabled { i.voiceProcessingOtherAudioDuckingConfiguration = .init(enableAdvancedDucking: false, duckingLevel: .min) }
         else if var d = Mic.builtIn(), let u = i.audioUnit { AudioUnitSetProperty(u, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0, &d, 4) }
@@ -395,7 +414,7 @@ final class Mic {
             m.frameLength = b.frameLength
             to[0].update(from: from[0], count: Int(b.frameLength))
             ear.feed(Mic.convert(m, c))
-            DispatchQueue.main.async { self?.lastFed = Date() }
+            DispatchQueue.main.async { self?.lastFed = Date(); self?.stalls = 0 }
         }
         engine.prepare(); try engine.start()
         if seen == nil { seen = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
@@ -404,9 +423,16 @@ final class Mic {
         // after sleep or a long absence the engine can go quiet without saying so: start it again
         if watch == nil { watch = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
             guard let self, self.wanted, Date().timeIntervalSince(self.lastFed) > 8 else { return }
-            note("mic stalled, starting it again"); self.lastFed = Date(); self.engine.stop(); try? self.start()
+            self.stalls += 1; self.lastFed = Date()
+            note("mic stalled, starting a fresh audio engine (try \(self.stalls))")
+            // a stalled engine does not come back by being restarted: throw it away
+            if let o = self.seen { NotificationCenter.default.removeObserver(o); self.seen = nil }
+            self.engine.inputNode.removeTap(onBus: 0); self.engine.stop(); self.engine = AVAudioEngine()
+            do { try self.start() } catch { note("mic: \(error.localizedDescription)") }
         } }
     }
     var wanted = false, lastFed = Date(), watch: Timer?
+    // sound keeps coming but it is pure silence: as good as a stall
+    func silent() { guard wanted else { return }; lastFed = .distantPast; watch?.fire() }
     func stop() { wanted = false; engine.inputNode.removeTap(onBus: 0); engine.stop() }
 }
