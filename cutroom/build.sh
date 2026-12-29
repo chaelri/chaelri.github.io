@@ -10,6 +10,8 @@ swiftc -O -swift-version 5 -parse-as-library -target arm64-apple-macos15.4 *.swi
 APP="${1:-/Applications}/Cutroom.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$OUT/Cutroom.iconset"
 mv -f "$OUT/Cutroom" "$APP/Contents/MacOS/Cutroom"
+mkdir -p "$APP/Contents/Resources/icons3d"
+cp icons3d/*.heic "$APP/Contents/Resources/icons3d/"
 "$APP/Contents/MacOS/Cutroom" --icon "$OUT/icon.png"
 for s in 16 32 128 256 512; do
   sips -z $s $s "$OUT/icon.png" --out "$OUT/Cutroom.iconset/icon_${s}x${s}.png" >/dev/null
