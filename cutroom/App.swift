@@ -17,7 +17,7 @@ extension Color {
         lim.rlim_cur = min(lim.rlim_max, 8192)
         setrlimit(RLIMIT_NOFILE, &lim)
         if CommandLine.arguments.contains("--selftest") { SelfTest.run() }
-        if CommandLine.arguments.count > 3, ["--export", "--condense", "--remix"].contains(CommandLine.arguments[1]) { Tools.run(Array(CommandLine.arguments.dropFirst())) }
+        if CommandLine.arguments.count > 3, ["--export", "--condense", "--remix", "--slow"].contains(CommandLine.arguments[1]) { Tools.run(Array(CommandLine.arguments.dropFirst())) }
         if let i = CommandLine.arguments.firstIndex(of: "--icon") { Icon.write(CommandLine.arguments[i + 1]); return }
         CutroomApp.main()
     }
@@ -518,7 +518,7 @@ struct Inspector: View {
                 }.pickerStyle(.segmented).labelsHidden()
                 Text("Title").foregroundStyle(Color.muted)
                 TextField("Add words over this clip", text: .init(get: { c.title }, set: { v in e.checkpoint("title" + c.id); e.edit(.framing) { $0.clips[i].title = v } }), axis: .vertical)
-                    .textFieldStyle(.plain).lineLimit(1...2).padding(8).background(Color.raised, in: .rect(cornerRadius: 8))
+                    .textFieldStyle(.plain).lineLimit(1...3).padding(8).background(Color.raised, in: .rect(cornerRadius: 8))
             }.font(.system(size: 12))
             if a.hasAudio {
                 VStack(alignment: .leading, spacing: 8) {
@@ -531,6 +531,10 @@ struct Inspector: View {
                             e.checkpoint("volume" + c.id)
                             e.edit(.sound) { $0.clips[i].volume = v; $0.clips[i].mute = false }
                         }), in: 0...1) { if !$0 { e.endGesture() } }
+                    }
+                    if e.project?.music != nil {
+                        Toggle("Lower the music here", isOn: .init(get: { c.duck }, set: { v in e.checkpoint(); e.edit(.sound) { $0.clips[i].duck = v } }))
+                            .toggleStyle(.checkbox).font(.system(size: 12)).foregroundStyle(Color.muted).disabled(c.mute)
                     }
                 }
             }

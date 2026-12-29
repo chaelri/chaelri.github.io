@@ -9,6 +9,13 @@ enum Tools {
     static func run(_ args: [String]) -> Never {
         Task {
             do {
+                if args[0] == "--slow" {
+                    guard args.count > 5, let a = Double(args[3]), let b = Double(args[4]), let n = Int(args[5]), n > 1, b > a else {
+                        throw SlowMo.Failure("use: --slow in.mov out.mov from to factor")
+                    }
+                    try await SlowMo.render(URL(fileURLWithPath: args[1]), to: URL(fileURLWithPath: args[2]), from: a, until: b, factor: n)
+                    exit(0)
+                }
                 let p = try JSONDecoder().decode(Project.self, from: Data(contentsOf: URL(fileURLWithPath: args[1])))
                 if args[0] == "--export" {
                     var last = -1

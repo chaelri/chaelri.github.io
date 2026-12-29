@@ -81,6 +81,7 @@ final class Instruction: NSObject, AVVideoCompositionInstructionProtocol {
     var pop = false
     var fadeTotal: Double?
     var next = Enter.cut
+    var titleFrom = 0.0, titleTo = Double.infinity     // the same words on neighbouring clips stay up across the cut
 
     init(range: CMTimeRange, track: CMPersistentTrackID, clip: Clip, still: String?,
          orientation: CGImagePropertyOrientation, missing: Bool, fill: Bool, live: Bool) {
@@ -140,7 +141,10 @@ final class Compositor: NSObject, AVVideoCompositing {
                     shown = shown.clampedToExtent().transformed(by: .init(translationX: out.width * 0.5 * push, y: 0))
                         .applyingFilter("CIMotionBlur", parameters: [kCIInputRadiusKey: out.width * 0.09 * max(come, go), kCIInputAngleKey: 0]).cropped(to: box)
                 }
-                if !clip.title.isEmpty { shown = Titles.add(clip.title, to: shown, out: out, at: local) }
+                if !clip.title.isEmpty {
+                    let now = r.compositionTime.seconds
+                    shown = Titles.add(clip.title, to: shown, out: out, at: now - ins.titleFrom, left: ins.titleTo - now)
+                }
                 if clip.enter == .flash { veil(1, 0.7 * (1 - local / 0.25)) }
                 if clip.enter == .dip { veil(0, 1 - local / 0.4) }
                 if ins.next == .dip { veil(0, 1 - (left - 0.03) / 0.35) }
@@ -160,7 +164,7 @@ struct Built {
     let video: AVMutableVideoComposition
     let duration: Double
     let missing: Int
-    fileprivate let sound: [(clip: String, track: AVMutableCompositionTrack, at: CMTime)]
+    fileprivate let sound: [(clip: String, track: AVMutableCompositionTrack, at: CMTime, len: Double)]
 
     fileprivate var music: AVMutableCompositionTrack?
 
@@ -171,16 +175,34 @@ struct Built {
         var params: [CMPersistentTrackID: AVMutableAudioMixInputParameters] = [:]
         for s in sound {
             let p = params[s.track.trackID] ?? AVMutableAudioMixInputParameters(track: s.track)
-            p.setVolume(level[s.clip] ?? 1, at: s.at)
+            let v = level[s.clip] ?? 1, edge = min(0.05, s.len / 4)
+            // A hair of fade at both ends, so a cut never clicks.
+            p.setVolumeRamp(fromStartVolume: 0, toEndVolume: v, timeRange: CMTimeRange(start: s.at, duration: Engine.time(edge)))
+            p.setVolumeRamp(fromStartVolume: v, toEndVolume: 0, timeRange: CMTimeRange(start: s.at + Engine.time(s.len - edge), duration: Engine.time(edge)))
             params[s.track.trackID] = p
         }
         let m = AVMutableAudioMix()
         var all = Array(params.values)
         if let music, let set = project.music {
             let p = AVMutableAudioMixInputParameters(track: music)
-            let out = min(1.5, duration / 3)
-            p.setVolume(Float(set.volume), at: .zero)
-            p.setVolumeRamp(fromStartVolume: Float(set.volume), toEndVolume: 0, timeRange: CMTimeRange(start: Engine.time(duration - out), duration: Engine.time(out)))
+            let out = min(1.5, duration / 3), full = Float(set.volume), low = full * 0.28
+            p.setVolume(full, at: .zero)
+            // Step back a moment before the voice, return after it. Neighbouring voices share one dip.
+            var talk: [(Double, Double)] = [], at = 0.0
+            for c in clips {
+                if c.duck, !c.mute {
+                    if let last = talk.last, at - last.1 < 0.9 { talk[talk.count - 1].1 = at + c.length } else { talk.append((at, at + c.length)) }
+                }
+                at += c.length
+            }
+            for (a, b) in talk where a < duration - out {
+                let down = max(0, a - 0.25), up = min(b + 0.4, duration - out)
+                if a > down { p.setVolumeRamp(fromStartVolume: full, toEndVolume: low, timeRange: CMTimeRange(start: Engine.time(down), end: Engine.time(a))) }
+                else { p.setVolume(low, at: .zero) }
+                if up > b { p.setVolumeRamp(fromStartVolume: low, toEndVolume: full, timeRange: CMTimeRange(start: Engine.time(b), end: Engine.time(up))) }
+            }
+            let tail = talk.last.map { $0.1 + 0.05 > duration - out } == true ? low : full
+            p.setVolumeRamp(fromStartVolume: tail, toEndVolume: 0, timeRange: CMTimeRange(start: Engine.time(duration - out), duration: Engine.time(out)))
             all.append(p)
         }
         m.inputParameters = all
@@ -208,7 +230,7 @@ enum Engine {
 
         var at = 0.0, missing = 0
         var steps: [Instruction] = []
-        var sound: [(clip: String, track: AVMutableCompositionTrack, at: CMTime)] = []
+        var sound: [(clip: String, track: AVMutableCompositionTrack, at: CMTime, len: Double)] = []
         for (i, c) in p.clips.enumerated() {
             guard let asset = assets[c.asset] else { continue }
             let from = time(at), to = time(at + c.length), len = to - from
@@ -233,7 +255,7 @@ enum Engine {
                         let where_ = from + time((r.start - time(c.start)).seconds / c.speed)
                         try a[i % 2].insertTimeRange(r, of: sa, at: where_)
                         if c.speed != 1 { a[i % 2].scaleTimeRange(CMTimeRange(start: where_, duration: r.duration), toDuration: time(r.duration.seconds / c.speed)) }
-                        sound.append((c.id, a[i % 2], from))
+                        sound.append((c.id, a[i % 2], from, len.seconds))
                     }
                 }
             }
@@ -265,6 +287,14 @@ enum Engine {
             }
         }
         for (s, after) in zip(steps, steps.dropFirst()) { s.next = after.clip.enter }
+        for (i, s) in steps.enumerated() {
+            let joined = i > 0 && !s.clip.title.isEmpty && steps[i - 1].clip.title == s.clip.title
+            s.titleFrom = joined ? steps[i - 1].titleFrom : s.timeRange.start.seconds
+        }
+        for (i, s) in steps.enumerated().reversed() {
+            let joined = i + 1 < steps.count && steps[i + 1].clip.title == s.clip.title
+            s.titleTo = joined ? steps[i + 1].titleTo : s.timeRange.end.seconds
+        }
         for s in steps {
             s.pop = p.pop ?? false
             s.fadeTotal = p.fades == true ? at : nil

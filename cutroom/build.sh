@@ -5,7 +5,7 @@ set -e
 cd "$(dirname "$0")"
 OUT="$(mktemp -d)"
 trap 'rm -r "$OUT"' EXIT
-swiftc -O -swift-version 5 -parse-as-library -target arm64-apple-macos15.0 *.swift -o "$OUT/Cutroom"
+swiftc -O -swift-version 5 -parse-as-library -target arm64-apple-macos15.4 *.swift -o "$OUT/Cutroom"
 
 APP="${1:-/Applications}/Cutroom.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$OUT/Cutroom.iconset"
@@ -26,7 +26,7 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
   <key>CFBundleIconFile</key><string>Cutroom</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>1.0</string>
-  <key>LSMinimumSystemVersion</key><string>15.0</string>
+  <key>LSMinimumSystemVersion</key><string>15.4</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.video</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>CFBundleDocumentTypes</key><array><dict>

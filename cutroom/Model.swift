@@ -33,9 +33,10 @@ struct Clip: Codable, Equatable, Identifiable {
     var enter = Enter.cut
     var speed = 1.0
     var title = ""
+    var duck = false      // the music steps back so this clip can be heard
 
     enum CodingKeys: String, CodingKey {
-        case id, asset, start = "in", end = "out", scale, x, y, keys, ease, mute, volume, enter, speed, title
+        case id, asset, start = "in", end = "out", scale, x, y, keys, ease, mute, volume, enter, speed, title, duck
     }
 
     init(asset: Asset) {
@@ -61,6 +62,7 @@ struct Clip: Codable, Equatable, Identifiable {
         enter = Enter(rawValue: try c.decodeIfPresent(String.self, forKey: .enter) ?? "") ?? .cut
         speed = min(8, max(0.25, try c.decodeIfPresent(Double.self, forKey: .speed) ?? 1))
         title = try c.decodeIfPresent(String.self, forKey: .title) ?? ""
+        duck = try c.decodeIfPresent(Bool.self, forKey: .duck) ?? false
     }
 
     static func newID() -> String { "c" + UUID().uuidString.prefix(8).lowercased() }
