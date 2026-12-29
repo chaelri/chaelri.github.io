@@ -85,6 +85,13 @@ struct Moment: Equatable {
         voice.delegate = self
         guide.send = { [weak self] o in guard let self, self.paired else { return }; Task { await self.send(o) } }
         guide.askMac = { [weak self] t in guard let self, self.paired, !self.offline else { return false }; self.ask(t); return true }
+        guide.askMacPlace = { [weak self] p, by in
+            guard let self, self.paired, !self.offline else { return false }
+            self.hush(); self.cid = UUID().uuidString; self.oldID = self.scene.id; self.askedAt = Date(); self.pending = "Routing to \(p.name)…"
+            WKInterfaceDevice.current().play(.click)
+            Task { if await !self.send(["do": "goPlace", "id": p.id, "by": by?.rawValue ?? ""]) { self.pending = ""; self.offline = true; WKInterfaceDevice.current().play(.failure) } }
+            return true
+        }
         guide.say = { [weak self] t in guard let self, self.voiceOn, !self.hearing else { return }; self.cue(t) }
         guard let file = Bundle.main.url(forResource: "pair", withExtension: "txt"),
               let link = try? String(contentsOf: file, encoding: .utf8),
@@ -122,7 +129,8 @@ struct Moment: Equatable {
 
     @Published var log: [Said] = Comet.kept("log")
     @Published var mind: [Know] = Comet.kept("mind")
-    private var logV = 0.0, mindV = 0.0, cut = UserDefaults.standard.double(forKey: "cut")   // cut: everything up to here was cleared
+    @Published var places: [SavedPlace] = Comet.kept("places")
+    private var logV = 0.0, mindV = 0.0, placesV = 0.0, cut = UserDefaults.standard.double(forKey: "cut")   // cut: everything up to here was cleared
     private static func kept<T: Codable>(_ k: String) -> [T] { UserDefaults.standard.data(forKey: k).flatMap { try? JSONDecoder().decode([T].self, from: $0) } ?? [] }
     private func keep<T: Codable>(_ list: [T], _ k: String) { UserDefaults.standard.set(try? JSONEncoder().encode(list), forKey: k) }
     // the one on show is not in the log as well
@@ -142,6 +150,9 @@ struct Moment: Equatable {
         }
         if let v = d["mv"] as? Double, v != mindV, let (got, list): (Double, [Know]) = await items("cometMind") {
             mindV = got; if list != mind { mind = list; keep(list, "mind") }
+        }
+        if let v = d["pv"] as? Double, v != placesV, let (got, list): (Double, [SavedPlace]) = await items("cometPlaces") {
+            placesV = got; if list != places { places = list; keep(list, "places") }
         }
     }
     func clearLog() {
@@ -325,6 +336,11 @@ struct Moment: Equatable {
         log = [("**Opened** Netflix and started the next episode.", 4.0), ("It is **28 °C** in Pasig, light rain until 5 PM. Bring an umbrella if you go out before dinner, it gets heavier later tonight.", 31), ("**Standup** starts in 10 min, at 1:30 PM.", 52), ("Done.", 75), ("- Moved the two PDFs to `Documents/karla-cv`\n- Left the photos on the Desktop", 1500)]
             .enumerated().map { Said(id: "s\($0.offset)", a: $0.element.0, at: ms - $0.element.1 * 60000) }
         mind = [("open youtube", "YouTube"), ("open messenger", "Messenger"), ("play …", "YouTube"), ("open the first chat on messenger", "Messenger"), ("open tiktok", "TikTok")].map { Know(id: $0.0, on: $0.1, say: $0.0, used: 1) }
+        places = [
+            SavedPlace(id: "sm-megamall", name: "SM Megamall", sub: "Ortigas, Mandaluyong", lat: 14.5856693, lon: 121.0566083, icon: "bag"),
+            SavedPlace(id: "eastwood-mall", name: "Eastwood Mall", sub: "Eastwood City, QC", lat: 14.6099941, lon: 121.080398, icon: "bag"),
+            SavedPlace(id: "sm-east-ortigas", name: "SM East Ortigas", sub: "Pasig", lat: 14.5878272, lon: 121.1052138, icon: "bag")
+        ]
         if UserDefaults.standard.integer(forKey: "demo") > 1, UserDefaults.standard.integer(forKey: "demo") < 4 { scene = Moment(id: "now", answer: "Your next meeting is **RACV sprint review** at 2:00 PM, in Teams.", st: "say") }
     }
     private func demo(_ q: String) {
@@ -350,7 +366,7 @@ struct Moment: Equatable {
 
     @discardableResult private func send(_ more: [String: Any]) async -> Bool {
         var o = more; o["t"] = "comet"; o["cid"] = ["loc", "trip", "tripEnd"].contains(more["do"] as? String ?? "") ? "" : cid
-        if ["listen", "ask", "voice"].contains(more["do"] as? String ?? ""), let f = guide.fix { o["loc"] = f }   // "directions to ..." starts from here
+        if ["listen", "ask", "voice", "goPlace"].contains(more["do"] as? String ?? ""), let f = guide.fix { o["loc"] = f }   // "directions to ..." starts from here
          o["at"] = Date().timeIntervalSince1970 * 1000
         guard let key, let plain = try? JSONSerialization.data(withJSONObject: o), let box = try? AES.GCM.seal(plain, using: key),
               let url = URL(string: "\(db)/ch/\(channel)/p.json") else { return false }
@@ -641,11 +657,15 @@ struct Home: View {
         if comet.scene.busy { return comet.scene.now.isEmpty ? comet.scene.steps.last ?? "Thinking…" : comet.scene.now }
         return comet.answered ? comet.scene.answer.replacingOccurrences(of: "**", with: "") : ""
     }
-    private var pills: some View { HStack(spacing: 0) { if guide.trip == nil { pill("Directions") { whereTo = true } }; if !comet.mind.isEmpty { pill("Learned") { learned = true } } } }
-    private func pill(_ name: String, _ go: @escaping () -> Void) -> some View {
+    private var pills: some View { HStack(spacing: 0) { pill("Maps", icon: "mappin.and.ellipse") { whereTo = true }; if !comet.mind.isEmpty { pill("Learned") { learned = true } } } }
+    private func pill(_ name: String, icon: String? = nil, _ go: @escaping () -> Void) -> some View {
         Button(action: go) {
-            Text(name).font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(0.85))
-                .padding(.horizontal, 12).frame(height: 32).background(.white.opacity(0.14), in: Capsule()).padding(.vertical, 6).padding(.horizontal, 3).contentShape(Rectangle())
+            HStack(spacing: 4) {
+                if let icon { Image(systemName: icon).font(.system(size: 11, weight: .bold)) }
+                Text(name).font(.system(size: 13, weight: .bold, design: .rounded))
+            }
+            .foregroundStyle(.white.opacity(0.88))
+            .padding(.horizontal, 12).frame(height: 32).background(.white.opacity(0.14), in: Capsule()).padding(.vertical, 6).padding(.horizontal, 3).contentShape(Rectangle())
         }.buttonStyle(.plain)
     }
 
@@ -707,7 +727,7 @@ struct Home: View {
         }
         .animation(.spring(response: 0.36, dampingFraction: 0.78), value: alone)
         .overlay { if guide.full, guide.trip != nil { BigWay(guide: guide, words: words, passing: comet.answered) { buddy }.transition(.move(edge: .bottom).combined(with: .opacity)) } }
-        .sheet(isPresented: $whereTo) { NavigationStack { WhereTo(guide: guide) } }
+        .sheet(isPresented: $whereTo) { NavigationStack { WhereTo(guide: guide, places: comet.places) } }
         .sheet(isPresented: $learned) { NavigationStack { Learned(comet: comet) } }
         .onAppear {
             comet.wake(true)

@@ -17,6 +17,7 @@ import UserNotifications
     @Published var trouble = ""
     @Published var denied = false
     var askMac: (String) -> Bool = { _ in false }   // true: the Mac has it, and thinks better about places
+    var askMacPlace: (SavedPlace, By?) -> Bool = { _, _ in false }
     var send: ([String: Any]) -> Void = { _ in }, say: (String) -> Void = { _ in }
     private let gps = CLLocationManager()
     private var sentAt = Date.distantPast, sentFrom: CLLocation?, plannedAt = Date.distantPast, on = false, rerouting = false, ending: Task<Void, Never>?
@@ -104,6 +105,28 @@ import UserNotifications
             n.made = max(n.made, t.made + 1); if start != nil { n.start = t.start }
             WKInterfaceDevice.current().play(.success); begin(n); up(n)
         }
+    }
+    // One-tap saved place: plan directly on the watch to the exact pinned coordinates (instant, works without the Mac).
+    // Falls back to the Mac if watch GPS does not have a fix yet.
+    func go(_ place: SavedPlace, _ by: By? = nil) {
+        if let l = me {
+            finding = place.name; trouble = ""
+            WKInterfaceDevice.current().play(.click)
+            Task {
+                do {
+                    let t = try await Planner.plan(from: l.coordinate, to: Planner.item(place.c, place.name), by: by, sub: place.sub)
+                    begin(t); up(t)
+                } catch {
+                    finding = ""
+                    trouble = ((error as? Planner.Lost)?.say ?? "I couldn't reach the map.").replacingOccurrences(of: "**", with: "")
+                    WKInterfaceDevice.current().play(.failure)
+                }
+            }
+            return
+        }
+        if askMacPlace(place, by) { return }
+        trouble = denied ? "Location is off for Comet. Turn it on in the watch's Settings." : "Still finding where you are. Try again in a moment."
+        WKInterfaceDevice.current().play(.failure)
     }
     // "Where to?" on the watch: found and planned here
     func go(_ q: String, _ by: By? = nil) {
@@ -316,22 +339,89 @@ struct BigWay<Buddy: View>: View {
     }
 }
 
-// Where to? Said or written on the watch; planned here, no Mac needed.
+private func pinTint(_ icon: String) -> Color {
+    switch icon {
+    case "house": return color(agy[2])
+    case "building": return road
+    case "bag": return color(hex(0xFF7D6B))
+    case "fork": return color(agy[3])
+    default: return .white
+    }
+}
+
+// Saved maps + "Where to?": one tap routes straight from watch GPS, no Mac needed.
 struct WhereTo: View {
     @ObservedObject var guide: Guide
+    var places: [SavedPlace] = []
     @Environment(\.dismiss) private var close
     @AppStorage("goBy") private var by = "auto"
     private var way: By? { By(rawValue: by) }
+    private func modeBtn(_ tag: String, _ text: String?, _ icon: String?, _ name: String) -> some View {
+        let on = by == tag
+        return Button { by = tag; WKInterfaceDevice.current().play(.click) } label: {
+            Group {
+                if let icon { Image(systemName: icon).font(.system(size: 13, weight: .bold)) }
+                else if let text { Text(text).font(.system(size: 12, weight: .bold, design: .rounded)) }
+            }
+            .foregroundStyle(on ? .black : .white.opacity(0.85))
+            .frame(maxWidth: .infinity).frame(height: 32)
+            .background(on ? road : .white.opacity(0.14), in: Capsule())
+            .contentShape(Capsule())
+        }.buttonStyle(.plain).accessibilityLabel(name)
+    }
     var body: some View {
+        let savedNames = Set(places.map { $0.name.lowercased() })
+        let recents = guide.recent.filter { !savedNames.contains($0.lowercased()) }
         List {
-            TextFieldLink(prompt: Text("Where to?")) {
-                Label(guide.finding.isEmpty ? "Where to?" : "Finding \(guide.finding)…", systemImage: "magnifyingglass").font(.system(size: 16, weight: .bold, design: .rounded))
-            } onSubmit: { t in let q = t.trimmingCharacters(in: .whitespacesAndNewlines); if !q.isEmpty { guide.go(q, way); if guide.finding.isEmpty, guide.trouble.isEmpty { close() } } }
+            HStack(spacing: 4) {
+                modeBtn("auto", "Auto", nil, "Best way")
+                modeBtn("walk", nil, "figure.walk", "Walking")
+                modeBtn("moto", nil, "motorcycle.fill", "Motorcycle")
+                modeBtn("drive", nil, "car.fill", "Car")
+            }
+            .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+            .listRowBackground(Color.clear)
+            if !guide.finding.isEmpty {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.mini)
+                    Text("Routing to \(guide.finding)…").font(.system(size: 13, weight: .semibold, design: .rounded)).foregroundStyle(.white.opacity(0.88)).lineLimit(1)
+                }.listRowBackground(Color.clear)
+            }
             if !guide.trouble.isEmpty { Text(guide.trouble).font(.system(size: 13, weight: .medium, design: .rounded)).foregroundStyle(color(hex(0xFFA8A1))).listRowBackground(Color.clear) }
-            Picker("Go", selection: $by) { Text("Best way").tag("auto"); Text("Walking").tag("walk"); Text("Motorcycle").tag("moto"); Text("Car").tag("drive") }
-            ForEach(guide.recent, id: \.self) { p in Button { guide.go(p, way); if guide.finding.isEmpty, guide.trouble.isEmpty { close() } } label: { Label(p, systemImage: "clock").font(.system(size: 15, weight: .semibold, design: .rounded)).lineLimit(1) } }
+            if !places.isEmpty {
+                Section("Saved") {
+                    ForEach(places) { p in
+                        let tint = pinTint(p.icon)
+                        let dist = guide.me.map { far(metres($0.coordinate, p.c)) }
+                        let detail = [dist, p.sub.isEmpty ? nil : p.sub].compactMap { $0 }.joined(separator: " · ")
+                        Button {
+                            guide.go(p, way)
+                            if guide.finding.isEmpty, guide.trouble.isEmpty { close() }
+                        } label: {
+                            HStack(spacing: 8) {
+                                Image(systemName: p.symbol).font(.system(size: 12, weight: .bold)).foregroundStyle(tint)
+                                    .frame(width: 24, height: 24).background(tint.opacity(0.2), in: Circle())
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(p.name).font(.system(size: 14, weight: .semibold, design: .rounded)).foregroundStyle(.white).lineLimit(1)
+                                    if !detail.isEmpty {
+                                        Text(detail).font(.system(size: 11, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
+                                    }
+                                }
+                                Spacer(minLength: 0)
+                            }
+                        }
+                        .disabled(!guide.finding.isEmpty)
+                    }
+                }
+            }
+            Section(places.isEmpty ? "" : "Search") {
+                TextFieldLink(prompt: Text("Where to?")) {
+                    Label("Where to?", systemImage: "magnifyingglass").font(.system(size: 15, weight: .bold, design: .rounded))
+                } onSubmit: { t in let q = t.trimmingCharacters(in: .whitespacesAndNewlines); if !q.isEmpty { guide.go(q, way); if guide.finding.isEmpty, guide.trouble.isEmpty { close() } } }
+                ForEach(recents, id: \.self) { p in Button { guide.go(p, way); if guide.finding.isEmpty, guide.trouble.isEmpty { close() } } label: { Label(p, systemImage: "clock").font(.system(size: 14, weight: .semibold, design: .rounded)).lineLimit(1) } }
+            }
         }
-        .navigationTitle("Directions")
+        .navigationTitle("Maps")
         .onChange(of: guide.trip?.id) { if guide.trip != nil { close() } }
     }
 }

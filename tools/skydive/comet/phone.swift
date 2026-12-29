@@ -18,7 +18,7 @@ final class Live {
         d["id"] = UUID().uuidString; d["busy"] = true; d["t0"] = now; steps = []
         publish()
     }
-    private let alive = ["ear", "next", "seen", "side", "timers", "brain", "feel", "bat", "lv", "mv", "nv", "active", "off"]
+    private let alive = ["ear", "next", "seen", "side", "timers", "brain", "feel", "bat", "lv", "mv", "nv", "pv", "active", "off"]
     func drop() { if let k = kept { let keep = alive.map { ($0, d[$0]) }; d = k.0; steps = k.1; for (a, b) in keep { d[a] = b }; kept = nil } }
     // Comet's own words while it works
     func say(_ t: String) {
@@ -158,6 +158,16 @@ extension App {
         // the watch planned a new way, or is done with it
         case "trip": if let j = d["trip"]?.data(using: .utf8), let t = try? JSONDecoder().decode(Trip.self, from: j), t.sound { Nav.keep(t) }
         case "tripEnd": if Nav.trip?.id == d["id"] { Nav.keep(nil) }
+        case "goPlace": onGoPlace(d["id"] ?? "", by: (d["by"] ?? "").isEmpty ? nil : By(rawValue: d["by"]!))
+        case "savePlace":
+            let name = d["name"] ?? "", url = d["url"] ?? "", sub = d["sub"] ?? "", icon = d["icon"] ?? ""
+            let lat = d["lat"].flatMap(Double.init), lon = d["lon"].flatMap(Double.init)
+            Task {
+                let res = await Nav.saveFromInput(name: name, link: url, lat: lat, lon: lon, sub: sub, icon: icon)
+                await MainActor.run { self.toast(res.say.replacingOccurrences(of: "**", with: ""), res.place == nil ? "stop" : "say", secs: 5) }
+            }
+        case "delPlace": if let id = d["id"], !id.isEmpty { _ = Nav.removePlace(id: id) }
+        case "places": live.set("pv", Nav.placesV); live.publish(again: true)
         case "forget": if let id = d["id"], !id.isEmpty { Jobs.forget(id); note("forgot \(id), asked from the phone") }
         case "set":
             let on = d["on"] == "1"

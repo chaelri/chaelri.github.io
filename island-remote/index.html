@@ -162,6 +162,8 @@ html{-webkit-text-size-adjust:100%}
 .schedDay{font-size:12px;font-weight:700;color:var(--t2);padding-top:8px}
 .stats{display:flex;flex-direction:column;gap:8px;position:relative;z-index:1}
 .heroPeek{width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.08);display:grid;place-items:center;color:#fff;flex:none}
+.heroPeek.on{background:rgba(111,168,255,.22);color:#8FC0FF}
+.heroBtns{display:flex;align-items:center;gap:8px;flex:none}
 .mcard{background:#17181c;border-radius:21px;padding:16px;display:flex;flex-direction:column;gap:8px}
 .mh{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700}.mh span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mh svg{width:16px;height:16px;flex:none;color:var(--o)}
@@ -534,6 +536,33 @@ html.portRot .peekFull .peekPane{position:absolute;left:50%;top:50%;width:100cqh
 .cmKnow .go{flex:1;min-width:0;min-height:60px;padding:8px 16px;text-align:left}.cmKnow b,.cmKnow i{display:block;overflow-wrap:anywhere}
 .cmKnow b{font-size:15px;line-height:1.3}.cmKnow b::first-letter{text-transform:uppercase}.cmKnow i{font-style:normal;font-size:12px;line-height:1.35;color:var(--t2);margin-top:2px}
 .cmKnow .no{flex:none;min-width:44px;height:60px;padding:0 16px;display:grid;place-items:center;font-size:13px;font-weight:700;color:var(--t2)}.cmKnow .no svg{width:16px;height:16px}.cmKnow .no.sure{color:#FFA8A1}
+/* saved maps */
+.cmPlaces .blBody{gap:10px}
+.cmTripCard{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:16px;background:rgba(111,168,255,.15);flex:none}
+.cmTripCard .t{flex:1;min-width:0}.cmTripCard b{display:block;font-size:15px;font-weight:700;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff}
+.cmTripCard i{display:block;font-style:normal;font-size:12px;color:rgba(255,255,255,.74);margin-top:2px}
+.cmTripCard .end{height:34px;padding:0 14px;border-radius:999px;background:rgba(255,107,92,.24);color:#FFA8A1;font-size:12px;font-weight:700;flex:none}
+.cmModeBar{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:4px;border-radius:999px;background:rgba(255,255,255,.07);flex:none}
+.cmModeBar button{height:36px;border-radius:999px;font-size:13px;font-weight:700;color:rgba(255,255,255,.72);display:flex;align-items:center;justify-content:center;gap:4px;transition:background .15s,color .15s}
+.cmModeBar button.on{background:#6FA8FF;color:#0b0c10}
+.cmAddForm{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:16px;background:rgba(255,255,255,.07);flex:none}
+.cmAddForm input{width:100%;height:44px;padding:0 14px;border:0;outline:0;border-radius:12px;background:rgba(255,255,255,.09);color:#fff;font:500 15px/1 ui-rounded,-apple-system,system-ui,sans-serif}
+.cmAddForm input::placeholder{color:var(--t2)}
+.cmAddRow{display:flex;gap:8px}
+.cmAddSave{flex:1;height:44px;border-radius:12px;background:#6FA8FF;color:#0b0c10;font-size:15px;font-weight:700}.cmAddSave:disabled{opacity:.4}
+.cmAddCancel{height:44px;padding:0 16px;border-radius:12px;background:rgba(255,255,255,.1);color:#fff;font-size:14px;font-weight:600}
+.cmPlaceMsg{font-size:13px;font-weight:600;color:var(--t2);padding:0 4px;flex:none}.cmPlaceMsg:empty{display:none}.cmPlaceMsg.ok{color:var(--g)}.cmPlaceMsg.bad{color:#FFA8A1}
+.cmPlaceList{display:flex;flex-direction:column;gap:8px}
+.cmPlace{display:flex;align-items:center;border-radius:14px;background:rgba(255,255,255,.07);flex:none}
+.cmPlace.active{background:rgba(111,168,255,.18)}
+.cmPlace .go{flex:1;min-width:0;min-height:60px;padding:10px 10px 10px 14px;display:flex;align-items:center;gap:12px;text-align:left}
+.cmPlace .pin{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;flex:none;background:color-mix(in srgb,var(--pc) 18%,transparent);color:var(--pc)}.cmPlace .pin svg{width:17px;height:17px}
+.cmPlace .txt{flex:1;min-width:0}.cmPlace b,.cmPlace i{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cmPlace b{font-size:15px;font-weight:700;line-height:1.3;color:#fff}.cmPlace i{font-style:normal;font-size:12px;line-height:1.35;color:var(--t2);margin-top:2px}
+.cmPlace .goTag{flex:none;height:28px;padding:0 11px;border-radius:999px;background:rgba(111,168,255,.2);color:#8FC0FF;font-size:12px;font-weight:700;display:inline-flex;align-items:center}
+.cmPlace.active .goTag{background:#6FA8FF;color:#0b0c10}
+.cmPlace .ext,.cmPlace .no{flex:none;min-width:44px;height:60px;display:grid;place-items:center;color:var(--t2)}.cmPlace .ext svg,.cmPlace .no svg{width:16px;height:16px}
+.cmPlace .no.sure{padding:0 12px;font-size:13px;font-weight:700;color:#FFA8A1}
 .cmPeek{margin-bottom:24px;display:flex;flex-direction:column;gap:12px;width:100%;text-align:left}
 .cmPeek::before,.cmPeek::after{content:"";position:absolute;left:50%;border-radius:50%;background:#1f2026}
 .cmPeek::before{width:16px;height:16px;bottom:-12px;margin-left:16px}.cmPeek::after{width:8px;height:8px;bottom:-24px;margin-left:12px}
@@ -660,7 +689,10 @@ html.portRotR{--st:env(safe-area-inset-right);--sb:env(safe-area-inset-left);--s
           </div>
           <span class="agentSub hide" id="agentSub"></span>
         </div>
-        <button class="heroPeek" id="peekQuick" aria-label="Screen Peek"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M12 15l5 6H7z" fill="currentColor"/></svg></button>
+        <div class="heroBtns">
+          <button class="heroPeek" id="placesQuick" aria-label="Saved maps"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-5.8-6.5-11a6.5 6.5 0 1 1 13 0c0 5.2-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg></button>
+          <button class="heroPeek" id="peekQuick" aria-label="Screen Peek"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M12 15l5 6H7z" fill="currentColor"/></svg></button>
+        </div>
       </div>
       <div class="heroActions">
         <button class="lidMode hide" id="lidModeButton"></button>
@@ -717,6 +749,28 @@ html.portRotR{--st:env(safe-area-inset-right);--sb:env(safe-area-inset-left);--s
   <div class="btop"><span class="sp"></span><h1 id="cmMindT">Learned</h1><span class="sp"></span><button class="backLink" id="cmMindClose">Close</button></div>
   <div class="blBody" id="cmMindBody"></div>
 </div>
+<div class="batLog cmPlaces hide" id="cmPlaces" role="dialog" aria-modal="true" aria-labelledby="cmPlacesT">
+  <div class="btop"><button class="backLink" id="cmPlaceAddBtn" style="padding:0 8px 0 0">+ Add</button><span class="sp"></span><h1 id="cmPlacesT">Saved maps</h1><span class="sp"></span><button class="backLink" id="cmPlacesClose" style="padding:0 0 0 8px">Close</button></div>
+  <div class="blBody" id="cmPlacesBody">
+    <div id="cmPlacesTrip"></div>
+    <div class="cmModeBar" id="cmModeBar" role="group" aria-label="Travel mode">
+      <button type="button" data-by="auto">Auto</button>
+      <button type="button" data-by="walk">Walk</button>
+      <button type="button" data-by="moto">Moto</button>
+      <button type="button" data-by="drive">Car</button>
+    </div>
+    <form class="cmAddForm hide" id="cmAddForm">
+      <input id="cmPlaceName" type="text" placeholder="Place name (e.g. Home, Office)" autocomplete="off">
+      <input id="cmPlaceUrl" type="url" placeholder="Google Maps link (or leave blank for here)" autocomplete="off">
+      <div class="cmAddRow">
+        <button type="submit" class="cmAddSave" id="cmPlaceSave">Save place</button>
+        <button type="button" class="cmAddCancel" id="cmPlaceCancel">Cancel</button>
+      </div>
+    </form>
+    <p class="cmPlaceMsg" id="cmPlaceMsg" role="status"></p>
+    <div class="cmPlaceList" id="cmPlacesList"></div>
+  </div>
+</div>
 <div class="lidChoice hide" id="lidChoice" role="dialog" aria-modal="true" aria-labelledby="lidChoiceTitle">
   <div class="lidSheet">
     <div class="lidTop">
@@ -741,6 +795,7 @@ html.portRotR{--st:env(safe-area-inset-right);--sb:env(safe-area-inset-left);--s
   <button class="sw" id="cmActive" role="switch"><span class="t">Active mode<i>On the Mac, Comet answers without hearing his name</i></span><span class="tg"></span></button>
   <button class="sw" id="cmEar" role="switch"><span class="t">Mac listening<i>Turn off to close Comet's mic on the Mac</i></span><span class="tg"></span></button>
   <button class="sw" id="cmWhere" role="switch"><span class="t">Share my location<i id="cmWhereI">Shows this iPhone on the Mac's map while this is open</i></span><span class="tg"></span></button>
+  <button class="sw" id="cmPlacesOpen"><span class="t">Saved maps<i>One-tap Watch directions to your places</i></span><span class="ch">›</span></button>
   <button class="sw" id="cmMindOpen"><span class="t">Learned<i>What Comet can do right away</i></span><span class="ch">›</span></button>
   <button class="sw" id="peekOpen"><span class="t">Screen Peek<i>See your Mac screen while this view is open</i></span><span class="ch">›</span></button>
   <button class="sw" id="awake"><span class="t">Always On<i>Keeps the Mac on, even with the lid closed</i></span><span class="tg" id="awakeTg"></span></button>
@@ -2036,7 +2091,7 @@ const comet = (() => {
   let phase = "idle", cid = "", sentAt = 0, rec = null, stream = null, chunks = [], audio = null, buf = null, an = null, t0 = 0, note = "", shut = localStorage.cometShut || "", openSteps = "", stale = false, held = false, typing = false;
   const live = () => box.comet || {};
   const pop = (el, from) => el.animate([{transform: from, opacity: 0}, {transform: "none", opacity: 1}], {duration: 380, easing: "cubic-bezier(.2,1.2,.4,1)"});
-  const tell = async (what, more = {}) => { if (spot && /^(ask|voice)$/.test(what) && Date.now() - spot.at < 6e5) more = {loc: spot, ...more}; const r = await send("comet", {do: what, cid, ...more}); return !!r?.ok; };
+  const tell = async (what, more = {}) => { if (spot && /^(ask|voice|goPlace|savePlace)$/.test(what) && Date.now() - spot.at < 6e5) more = {loc: spot, ...more}; const r = await send("comet", {do: what, cid, ...more}); return !!r?.ok; };
 
   /* Where this iPhone is, for the island's map and for directions. Safari only gives it while the app is on screen. */
   let spot = null, watchId = null, toldAt = 0, told = null, whereBad = "";
@@ -2186,6 +2241,88 @@ const comet = (() => {
   $("cmWhere").onclick = () => { localStorage.cometWhere = localStorage.cometWhere === "1" ? "0" : "1"; whereBad = ""; told = null; where(); draw(); };
   $("cmEar").onclick = () => { const on = !!live().off; live().off = !on; tell("set", {what: "listening", on}); draw(); };
 
+  /* Saved maps: synced from the Mac (places.json -> cometPlaces), one tap starts Watch directions. */
+  const places = () => box.cometPlaces?.items || [];
+  const navTrip = () => { const t = box.cometNav?.trip; return t && Date.now() - (t.made || 0) < 6 * 3600e3 ? t : null; };
+  const farM = m => m >= 9950 ? Math.round(m / 1000) + " km" : m >= 995 ? (m / 1000).toFixed(1) + " km" : Math.max(10, Math.round(m / 10) * 10) + " m";
+  const minsS = s => { const m = Math.max(1, Math.round(s / 60)); return m < 60 ? m + " min" : Math.floor(m / 60) + " hr" + (m % 60 ? " " + (m % 60) + " min" : ""); };
+  const PIN_SVG = {
+    house: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/></svg>',
+    building: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 8h1m4 0h1M9 12h1m4 0h1M10 21v-4h4v4"/></svg>',
+    bag: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8h12l1 12H5L6 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>',
+    fork: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3v8m-2-8v5a2 2 0 0 0 4 0V3m-2 8v10M16 3v18m0-12a3 3 0 0 0 3-3V3"/></svg>',
+    mappin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-5.8-6.5-11a6.5 6.5 0 1 1 13 0c0 5.2-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.2"/></svg>'
+  };
+  const PIN_COL = {house: "#FBBC04", building: "#6FA8FF", bag: "#FF7D6B", fork: "#34A853", mappin: "#FFFFFF"};
+  const EXT_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 5h5v5M10 14 19 5M19 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4"/></svg>';
+  let navBy = localStorage.cometNavBy || "auto", surePlace = "", placeSending = "", placeMsg = "", placeMsgKind = "", placeMsgT = 0;
+  function setPlaceMsg(text, kind = "", ms = 3500) {
+    placeMsg = text; placeMsgKind = kind; clearTimeout(placeMsgT);
+    const el = $("cmPlaceMsg"); el.textContent = text; el.className = "cmPlaceMsg" + (kind ? " " + kind : "");
+    if (text && ms) placeMsgT = setTimeout(() => { placeMsg = ""; placeMsgKind = ""; el.textContent = ""; el.className = "cmPlaceMsg"; }, ms);
+  }
+  function drawPlaces() {
+    const trip = navTrip();
+    $("placesQuick")?.classList.toggle("on", !!trip);
+    if ($("cmPlaces").classList.contains("hide")) return;
+    for (const b of $("cmModeBar").querySelectorAll("button")) b.classList.toggle("on", b.dataset.by === navBy);
+    const tripHtml = trip ? `<div class="cmTripCard"><span class="t"><b>Routing to ${esc(trip.name)}</b><i>${esc(minsS(trip.secs))} · ${esc(farM(trip.dist))} · ${esc(trip.by === "walk" ? "Walking" : trip.by === "moto" ? "Motorcycle" : "Driving")}</i></span><button type="button" class="end" id="cmTripEnd">End</button></div>` : "";
+    if ($("cmPlacesTrip")._h !== tripHtml) {
+      $("cmPlacesTrip")._h = tripHtml; $("cmPlacesTrip").innerHTML = tripHtml;
+      if ($("cmTripEnd")) $("cmTripEnd").onclick = () => { tell("tripEnd", {id: trip.id}); setPlaceMsg("Directions ended."); };
+    }
+    const list = places();
+    const html = list.length ? list.map(p => {
+      const col = PIN_COL[p.icon] || PIN_COL.mappin, svg = PIN_SVG[p.icon] || PIN_SVG.mappin;
+      const dist = spot ? farM(apart(spot, p)) : "";
+      const meta = [dist, p.sub].filter(Boolean).join(" · ");
+      const isAct = trip && trip.name?.toLowerCase() === p.name?.toLowerCase();
+      const mapUrl = p.url || `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lon}`;
+      const tag = placeSending === p.id ? "…" : isAct ? "Active" : "Watch";
+      return `<div class="cmPlace${isAct ? " active" : ""}"><button type="button" class="go" data-go="${att(p.id)}"><span class="pin" style="--pc:${col}">${svg}</span><span class="txt"><b>${esc(p.name)}</b>${meta ? `<i>${esc(meta)}</i>` : ""}</span><span class="goTag">${tag}</span></button><a class="ext" href="${att(mapUrl)}" target="_blank" rel="noopener" aria-label="Open ${att(p.name)} in Google Maps">${EXT_SVG}</a><button type="button" class="no${surePlace === p.id ? " sure" : ""}" data-del="${att(p.id)}" aria-label="Remove ${att(p.name)}">${surePlace === p.id ? "Remove" : X}</button></div>`;
+    }).join("") : `<p class="cap" style="padding:12px 4px">No saved maps yet. Tap + Add and paste a Google Maps link.</p>`;
+    if ($("cmPlacesList")._h !== html) { $("cmPlacesList")._h = html; $("cmPlacesList").innerHTML = html; }
+  }
+  function openPlaces() { surePlace = ""; $("sheet").classList.add("hide"); $("cmPlaces").classList.remove("hide"); $("cmPlacesBody").scrollTop = 0; drawPlaces(); }
+  $("placesQuick").onclick = openPlaces;
+  $("cmPlacesOpen").onclick = openPlaces;
+  $("cmPlacesClose").onclick = () => { $("cmPlaces").classList.add("hide"); $("cmAddForm").classList.add("hide"); $("cmPlaceAddBtn").textContent = "+ Add"; };
+  $("cmPlaceAddBtn").onclick = () => {
+    const f = $("cmAddForm"), open = f.classList.toggle("hide");
+    $("cmPlaceAddBtn").textContent = open ? "+ Add" : "Done";
+    if (!open) $("cmPlaceName").focus();
+  };
+  $("cmPlaceCancel").onclick = () => { $("cmAddForm").classList.add("hide"); $("cmPlaceAddBtn").textContent = "+ Add"; $("cmPlaceName").value = ""; $("cmPlaceUrl").value = ""; };
+  $("cmModeBar").onclick = e => { const b = e.target.closest("button"); if (!b) return; navBy = localStorage.cometNavBy = b.dataset.by; drawPlaces(); };
+  $("cmAddForm").onsubmit = async e => {
+    e.preventDefault();
+    const name = $("cmPlaceName").value.trim(), url = $("cmPlaceUrl").value.trim();
+    if (!name) return setPlaceMsg("Enter a place name first.", "bad");
+    $("cmPlaceSave").disabled = true; $("cmPlaceSave").textContent = "Saving…";
+    const ok = await tell("savePlace", {name, url, ...(!url && spot ? {lat: spot.lat, lon: spot.lon} : {})});
+    $("cmPlaceSave").disabled = false; $("cmPlaceSave").textContent = "Save place";
+    if (!ok) return setPlaceMsg("Could not reach your Mac.", "bad");
+    $("cmPlaceName").value = ""; $("cmPlaceUrl").value = ""; $("cmAddForm").classList.add("hide"); $("cmPlaceAddBtn").textContent = "+ Add";
+    setPlaceMsg(`Saving ${name}…`, "ok", 4000);
+  };
+  $("cmPlacesList").onclick = async e => {
+    const goBtn = e.target.closest(".go"), delBtn = e.target.closest(".no");
+    if (goBtn) {
+      surePlace = "";
+      const id = goBtn.dataset.go, p = places().find(x => x.id === id);
+      placeSending = id; drawPlaces();
+      const ok = await tell("goPlace", {id, by: navBy === "auto" ? "" : navBy});
+      placeSending = ""; drawPlaces();
+      setPlaceMsg(ok ? `Sent ${p?.name || "directions"} to your Watch.` : "Could not reach your Mac.", ok ? "ok" : "bad");
+      return;
+    }
+    if (!delBtn) { if (surePlace) { surePlace = ""; drawPlaces(); } return; }
+    if (surePlace !== delBtn.dataset.del) { surePlace = delBtn.dataset.del; return drawPlaces(); }
+    const id = surePlace; surePlace = "";
+    if (box.cometPlaces?.items) box.cometPlaces.items = places().filter(p => p.id !== id);
+    drawPlaces(); tell("delPlace", {id});
+  };
+
   let hold = 0, x = 0, y = 0, down = false, rub = {on: false, x: 0, way: 0, turns: 0, dir: 0, n: 0, at: 0};
   // A finger going back and forth on him: he likes it, and after a while he loves it. His eyes follow it.
   const look = e => { const b = hillB.getBoundingClientRect(), k = v => Math.max(-1, Math.min(1, v)); Face.s.tx = k((e.clientX - b.left - b.width / 2) / 80); Face.s.ty = k((e.clientY - b.top - b.height * .45) / 80); };
@@ -2300,7 +2437,7 @@ const comet = (() => {
   function draw(off = stale) {
     stale = off;
     const c = live(), busy = !!c.busy && !stale;
-    syncBrain(c.brain); tips(); drawMind();
+    syncBrain(c.brain); tips(); drawMind(); drawPlaces();
     $("cmWhereI").textContent = whereBad || "Shows this iPhone on the Mac's map while this is open";
     for (const [id, on] of [["cmActive", !!c.active], ["cmEar", !c.off], ["cmWhere", localStorage.cometWhere === "1"]]) { $(id).setAttribute("aria-checked", on); $(id).lastElementChild.classList.toggle("on", on); }
     if (phase === "sent" && c.seen === cid && (busy || c.answer)) { if (busy || c.t1 > sentAt - 3000) phase = "idle"; }

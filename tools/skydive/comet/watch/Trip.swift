@@ -25,6 +25,41 @@ struct Trip: Codable, Equatable {
     var sound: Bool { to.count == 2 && pts.count > 1 && pts.allSatisfy { $0.count == 2 } }
 }
 
+struct SavedPlace: Codable, Equatable, Identifiable {
+    var id: String
+    var name: String
+    var sub: String = ""
+    var lat: Double
+    var lon: Double
+    var url: String = ""
+    var icon: String = "mappin"
+    var c: CLLocationCoordinate2D { .init(latitude: lat, longitude: lon) }
+    var symbol: String {
+        switch icon {
+        case "house": return "house.fill"
+        case "building": return "building.2.fill"
+        case "bag": return "bag.fill"
+        case "fork": return "fork.knife"
+        case "heart": return "heart.fill"
+        default: return "mappin.circle.fill"
+        }
+    }
+    enum CodingKeys: String, CodingKey { case id, name, sub, lat, lon, url, icon }
+    init(id: String, name: String, sub: String = "", lat: Double, lon: Double, url: String = "", icon: String = "mappin") {
+        self.id = id; self.name = name; self.sub = sub; self.lat = lat; self.lon = lon; self.url = url; self.icon = icon
+    }
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        sub = (try? c.decode(String.self, forKey: .sub)) ?? ""
+        lat = try c.decode(Double.self, forKey: .lat)
+        lon = try c.decode(Double.self, forKey: .lon)
+        url = (try? c.decode(String.self, forKey: .url)) ?? ""
+        icon = (try? c.decode(String.self, forKey: .icon)) ?? "mappin"
+    }
+}
+
 func metres(_ a: CLLocationCoordinate2D, _ b: CLLocationCoordinate2D) -> Double { MKMapPoint(a).distance(to: MKMapPoint(b)) }
 func far(_ m: Double) -> String { m >= 9950 ? "\(Int((m / 1000).rounded())) km" : m >= 995 ? String(format: "%.1f km", m / 1000) : "\(max(10, Int((m / 10).rounded()) * 10)) m" }
 func mins(_ s: Double) -> String { let m = max(1, Int((s / 60).rounded())); return m < 60 ? "\(m) min" : m % 60 == 0 ? "\(m / 60) hr" : "\(m / 60) hr \(m % 60) min" }

@@ -216,7 +216,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         place(); panel.orderFrontRegardless()
         useClaude = defaultClaude
         live.set("brain", defaultClaude ? "claude" : "gemini")
-        live.set("active", active); live.set("off", paused); live.set("lv", Log.v); live.set("nv", Nav.v)
+        live.set("active", active); live.set("off", paused); live.set("lv", Log.v); live.set("nv", Nav.v); live.set("pv", Nav.placesV)
         voice.delegate = self
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in self?.place() }
         // Pause open-mic & camera cleanly when the Mac locks or sleeps, and wake immediately on return.
@@ -883,6 +883,19 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
                 self.judging = false
                 guard self.begun == mine, !self.busy else { return self.askAgent(q, why, images: []) }
                 if let job = Here.job(q, on: on) { self.again(q, job, "", why) } else { self.known(q, why, mayLocal) }
+            }
+        }
+    }
+    func onGoPlace(_ id: String, by: By?) {
+        usedAt = Date()
+        let free = !busy; begun += free ? 1 : 0; let mine = begun
+        if free { live.begin(); show("think"); thought("", "Looking at the map…") }
+        let label = Nav.places.first { $0.id == id }?.name ?? id
+        Task {
+            let a = await Nav.goPlace(id: id, by: by)
+            await MainActor.run {
+                logChat("directions to \(label)", a, "Comet"); self.recent = (self.recent + [("Comet", "directions to \(label)", a)]).suffix(12)
+                if free, self.begun == mine { self.finish(a) } else { self.toast(a.replacingOccurrences(of: "**", with: ""), self.busy ? "think" : "say", secs: 8) }
             }
         }
     }
@@ -1735,7 +1748,7 @@ case "map":   // comet map "words" ...: one talk, in order, from where he is. Fi
         for w in args.dropFirst() {
             if w.hasPrefix("?") { let q = w.dropFirst().components(separatedBy: "@"); print(await Finder.shared.look(q[0], near: q.count > 1 ? q[1] : "", me: h.fix.c)); continue }   // "?Jollibee@De Castro": only what it would see
             let t = Date(); var out = ""
-            switch await Finder.shared.find(w, me: h.fix.c, street: await Nav.street(h.fix.c), trip: nil, saved: [:], sure: Nav.read(w) != nil) {
+            switch await Finder.shared.find(w, me: h.fix.c, street: await Nav.street(h.fix.c), trip: nil, saved: Nav.places, sure: Nav.read(w) != nil) {
             case .go(let to, let by, let from): out = "GO \(to.name) | \(to.about) | \(String(format: "%.5f,%.5f", to.c.latitude, to.c.longitude)) | \(far(metres(h.fix.c, to.c)))" + (by.map { " | \($0)" } ?? "") + (from.map { " | FROM \($0.name)" } ?? "")
             case .say(let a): out = "ASKS \(a)"
             case .notMap: out = "not a place"
@@ -1746,6 +1759,13 @@ case "map":   // comet map "words" ...: one talk, in order, from where he is. Fi
     }
     RunLoop.main.run()
 case "nav": for a in args.dropFirst() { print(Nav.read(a).map { "\($0)" } ?? "-", "|", a) }   // what a sentence means on the map (nothing is run)
+case "places":
+    if args.dropFirst().first == "resolve", let raw = args.dropFirst(2).first {
+        Task { print(await Nav.resolveMapURL(raw) as Any); exit(0) }
+        RunLoop.main.run()
+    } else {
+        for p in Nav.places { print("\(p.id) | \(p.name) | \(p.sub) | \(p.lat),\(p.lon) | \(p.icon)") }
+    }
 case "sum": for a in args.dropFirst() { print(sum(a).map { "\($0)" } ?? "-", "|", a) }
 case "cutin": print(Gate.cutIn(args.dropFirst().first ?? "", doing: args.count > 2 ? args[2] : ""))
 case "gate": print(Gate.prompt(args.dropFirst().first ?? "", chat: args.count > 2 ? args[2] : "", asked: args.count > 3 ? args[3] : nil, active: true))

@@ -78,7 +78,7 @@ final class Finder {
         - Nothing right at it: search again in another way (another spelling, the street, the subdivision, the barangay) before you ask. Do not give up after one search.
         - Only a name, no branch or area: the closest one to him. The two maps also list some places twice, one of them badly placed: of the same name at two spots, take the one nearer to him unless what he said points at the other. Take the place itself, not its parking, its stop, a shop inside it or a small outlet of it: a hospital, school, mall, church or terminal by name means the main one, not its clinic or office in a mall nearby.
         - He corrects you ("hindi X, sa Y", "no, the other one", "mali", "not X"): X is what he does NOT want, and never a place to start from. Do not pick again what he just turned down. Asking for the same place again without a word of correction is only asking again: give the same place.
-        - Saved places are his own; "home", "bahay", "work" mean those.
+        - Saved places are his own; always prefer a matching saved place (his saved homes, offices, or frequent spots) over searching for a generic one. If multiple saved places fit equally (e.g. two offices), ask which one.
         """
 
     private func start() {
@@ -163,8 +163,11 @@ final class Finder {
     }
 
     // MARK: a request, from his words to one place
-    func find(_ words: String, me: CLLocationCoordinate2D, street: String, trip: Trip?, saved: [String: CLLocationCoordinate2D], sure: Bool) async -> Answer {
-        let mine = saved.isEmpty ? "none" : saved.map { k, c in "\(number(Spot(name: k, alt: "", kind: "", street: "", town: "", pts: [c], apple: false))). \(k)" }.joined(separator: "; ")
+    func find(_ words: String, me: CLLocationCoordinate2D, street: String, trip: Trip?, saved: [SavedPlace], sure: Bool) async -> Answer {
+        let mine = saved.isEmpty ? "none" : saved.map { p in
+            let n = number(Spot(name: p.name, alt: "", kind: p.icon, street: p.sub, town: "", pts: [p.c], apple: false))
+            return "\(n). \(p.name)" + (p.sub.isEmpty ? "" : " (\(p.sub))")
+        }.joined(separator: "; ")
         var say = "He is at: \(street.isEmpty ? "unknown street" : street)\nSaved places: \(mine)\nDirections on now: \(trip.map { "\($0.name), \($0.sub)" } ?? "none")\nHe said: \"\(words)\"" + (sure ? "" : "\n(This may not be about a place at all.)")
         asked = false
         for _ in 0..<5 {

@@ -79,9 +79,151 @@ enum Nav {
         t.isEmpty ? nil : ["walk", "foot", "lakad"].contains(where: t.contains) ? .walk : ["motor", "angkas", "joyride"].contains(where: t.contains) ? .moto : .drive
     }
 
-    // MARK: places he named himself ("save this place as home")
-    private static var named: [String: [Double]] { FileManager.default.contents(atPath: spots).flatMap { try? JSONDecoder().decode([String: [Double]].self, from: $0) } ?? [:] }
+    // MARK: saved places (places.json, private, synced sealed as cometPlaces)
+    struct PlacesBook: Codable { var v: Double; var items: [SavedPlace] }
+    private static var placesCache: (at: Date?, book: PlacesBook) = (nil, PlacesBook(v: 0, items: []))
+    private static func loadPlaces() -> PlacesBook {
+        let at = (try? FileManager.default.attributesOfItem(atPath: spots))?[.modificationDate] as? Date
+        if let at, placesCache.at == at { return placesCache.book }
+        guard let d = FileManager.default.contents(atPath: spots) else { placesCache = (nil, PlacesBook(v: 0, items: [])); return placesCache.book }
+        if let b = try? JSONDecoder().decode(PlacesBook.self, from: d) {
+            placesCache = (at, b); return b
+        }
+        // migrate legacy [String: [Double]] format if ever present
+        if let legacy = try? JSONDecoder().decode([String: [Double]].self, from: d) {
+            let items = legacy.compactMap { k, v -> SavedPlace? in
+                guard v.count == 2 else { return nil }
+                let label = k.prefix(1).uppercased() + k.dropFirst()
+                return SavedPlace(id: slug(k), name: label, sub: "", lat: v[0], lon: v[1], url: "", icon: guessIcon(label))
+            }.sorted { $0.name < $1.name }
+            let b = PlacesBook(v: (at?.timeIntervalSince1970 ?? Date().timeIntervalSince1970) * 1000, items: items)
+            placesCache = (at, b); return b
+        }
+        return placesCache.book
+    }
+    static var placesV: Double { loadPlaces().v }
+    static var places: [SavedPlace] { loadPlaces().items }
+    @discardableResult private static func writePlaces(_ items: [SavedPlace]) -> Double {
+        let v = (Date().timeIntervalSince1970 * 1000).rounded()
+        let b = PlacesBook(v: v, items: items)
+        let enc = JSONEncoder(); enc.outputFormatting = [.prettyPrinted]
+        if let d = try? enc.encode(b) {
+            let tmp = spots + ".new"
+            if FileManager.default.createFile(atPath: tmp, contents: d, attributes: [.posixPermissions: 0o600]), rename(tmp, spots) == 0 {
+                let at = (try? FileManager.default.attributesOfItem(atPath: spots))?[.modificationDate] as? Date
+                placesCache = (at, b)
+            }
+        }
+        DispatchQueue.main.async { app?.live.set("pv", v) }
+        return v
+    }
+    static func slug(_ s: String) -> String {
+        let base = Places.plain(s).replacingOccurrences(of: " ", with: "-")
+        return base.isEmpty ? String(UUID().uuidString.prefix(8)).lowercased() : base
+    }
+    static func guessIcon(_ name: String, _ sub: String = "") -> String {
+        let t = "\(name) \(sub)".lowercased()
+        if ["home", "bahay", "house", "condo", "resid"].contains(where: t.contains) { return "house" }
+        if ["office", "work", "tenet", "tower", "hub", "hq"].contains(where: t.contains) { return "building" }
+        if ["mall", "sm ", "robinson", "big r", "market", "grocery", "shop", "plaza"].contains(where: t.contains) { return "bag" }
+        if ["cafe", "coffee", "resto", "jollibee", "mcdo"].contains(where: t.contains) { return "fork" }
+        return "mappin"
+    }
+    @discardableResult static func upsertPlace(name: String, sub: String = "", lat: Double, lon: Double, url: String = "", icon: String = "", id: String? = nil) -> SavedPlace {
+        let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let pid = (id?.isEmpty == false ? id! : slug(clean))
+        let ic = icon.isEmpty ? guessIcon(clean, sub) : icon
+        let item = SavedPlace(id: pid, name: clean, sub: sub.trimmingCharacters(in: .whitespacesAndNewlines), lat: lat, lon: lon, url: url.trimmingCharacters(in: .whitespacesAndNewlines), icon: ic)
+        var list = places
+        if let i = list.firstIndex(where: { $0.id == pid || Places.plain($0.name) == Places.plain(clean) }) {
+            list[i] = item
+        } else {
+            list.append(item)
+        }
+        writePlaces(list)
+        return item
+    }
+    @discardableResult static func removePlace(id: String) -> Bool {
+        var list = places
+        let before = list.count
+        list.removeAll { $0.id == id }
+        guard list.count != before else { return false }
+        writePlaces(list)
+        return true
+    }
+    // Parses raw "lat, lon", full Google/Apple Maps URLs, or follows redirects on short maps.app.goo.gl links.
+    static func resolveMapURL(_ raw: String) async -> (lat: Double, lon: Double, sub: String, url: String)? {
+        let s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        func valid(_ lat: Double, _ lon: Double) -> Bool { lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180 && !(lat == 0 && lon == 0) }
+        func capture(_ text: String, _ pat: String) -> [String]? {
+            guard let rx = try? NSRegularExpression(pattern: pat), let m = rx.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) else { return nil }
+            return (1..<m.numberOfRanges).compactMap { Range(m.range(at: $0), in: text).map { String(text[$0]) } }
+        }
+        func coords(in text: String) -> (Double, Double)? {
+            for pat in [#"!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)"#, #"[?&](?:q|ll|destination|daddr)=(-?\d+\.\d+)(?:,|%2C)(-?\d+\.\d+)"#, #"@(-?\d+\.\d+),(-?\d+\.\d+)"#, #"center=(-?\d+\.\d+)(?:,|%2C)(-?\d+\.\d+)"#] {
+                if let g = capture(text, pat), g.count == 2, let a = Double(g[0]), let b = Double(g[1]), valid(a, b) { return (a, b) }
+            }
+            return nil
+        }
+        func placeSub(in urlStr: String) -> String {
+            guard let g = capture(urlStr, #"/place/([^/@?]+)"#), let first = g.first else { return "" }
+            let dec = first.replacingOccurrences(of: "+", with: " ").removingPercentEncoding ?? first
+            if dec.contains("°") || dec.range(of: #"^-?\d+\.\d+"#, options: .regularExpression) != nil { return "" }
+            return dec.replacingOccurrences(of: ", Philippines", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        if let g = capture(s, #"^(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)$"#), g.count == 2, let a = Double(g[0]), let b = Double(g[1]), valid(a, b) {
+            return (a, b, "", "")
+        }
+        guard let urlStr = capture(s, #"(https?://\S+)"#)?.first, let u = URL(string: urlStr) else { return nil }
+        if let (a, b) = coords(in: urlStr) { return (a, b, placeSub(in: urlStr), urlStr) }
+        var req = URLRequest(url: u); req.timeoutInterval = 12
+        req.setValue("Mozilla/5.0", forHTTPHeaderField: "User-Agent")
+        guard let (data, resp) = try? await URLSession.shared.data(for: req) else { return nil }
+        let finalStr = resp.url?.absoluteString ?? urlStr
+        if let (a, b) = coords(in: finalStr) { return (a, b, placeSub(in: finalStr), urlStr) }
+        if let body = String(data: data, encoding: .utf8), let (a, b) = coords(in: body) { return (a, b, placeSub(in: finalStr), urlStr) }
+        return nil
+    }
+    static func saveFromInput(name: String, link: String, lat: Double? = nil, lon: Double? = nil, sub: String = "", icon: String = "") async -> (place: SavedPlace?, say: String) {
+        let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return (nil, "Give this place a name first.") }
+        var la = lat, lo = lon, desc = sub.trimmingCharacters(in: .whitespacesAndNewlines), keepUrl = link.trimmingCharacters(in: .whitespacesAndNewlines)
+        if la == nil || lo == nil {
+            if !keepUrl.isEmpty {
+                guard let hit = await resolveMapURL(keepUrl) else { return (nil, "I couldn't read a pin from that map link.") }
+                la = hit.lat; lo = hit.lon; keepUrl = hit.url
+                if desc.isEmpty { desc = hit.sub }
+            } else if let h = here(), h.fix.age < 600 {
+                la = h.fix.lat; lo = h.fix.lon
+            } else {
+                return (nil, "Paste a Google Maps link or share your location first.")
+            }
+        }
+        guard let fLat = la, let fLon = lo else { return (nil, "Missing coordinates for that place.") }
+        if desc.isEmpty { desc = await street(.init(latitude: fLat, longitude: fLon)) }
+        let saved = upsertPlace(name: clean, sub: desc, lat: fLat, lon: fLon, url: keepUrl, icon: icon)
+        return (saved, "Saved **\(saved.name)** to your maps.")
+    }
     private static func own(_ q: String) -> String { let k = q.replacingOccurrences(of: "^(?:my|our|the) ", with: "", options: .regularExpression); return ["bahay", "house", "our house", "amin", "bahay namin", "bahay natin"].contains(k) ? "home" : k }
+    static func matchSaved(_ raw: String) -> SavedPlace? {
+        let list = places; guard !list.isEmpty else { return nil }
+        let q = Places.plain(own(raw.lowercased().replacingOccurrences(of: "’", with: "'")))
+        guard !q.isEmpty else { return nil }
+        if let exact = list.first(where: { Places.plain($0.name) == q || $0.id == q }) { return exact }
+        if q == "home" {
+            return list.first(where: { Places.plain($0.name).contains("charla") }) ?? list.first(where: { $0.icon == "house" })
+        }
+        let words = q.split(separator: " ").map(String.init)
+        guard q.count >= 4, !words.isEmpty else { return nil }
+        let hits = list.filter { p in let hay = " " + Places.plain(p.name + " " + p.sub); return words.allSatisfy { hay.contains(" " + $0) } }
+        return hits.count == 1 ? hits[0] : nil
+    }
+    static func goPlace(id: String, by: By?) async -> String {
+        guard let p = places.first(where: { $0.id == id }) ?? matchSaved(id) else { return "I couldn't find that saved place." }
+        learn(p.name)
+        do { return try await go(Planner.item(p.c, p.name), by, sub: p.sub) }
+        catch { return (error as? Planner.Lost)?.say ?? "I couldn't reach the map. Try again in a moment." }
+    }
     // Might these words be about a place, without being one of the plain orders above? Claude decides; this only says when to ask it.
     static func maybe(_ t: String) -> Bool {
         let w = t.split(separator: " ").count; guard w > (Finder.shared.asked ? 0 : 1), w <= 22 else { return false }
@@ -91,8 +233,7 @@ enum Nav {
     // His words to one place and the way there. nil: it was not about a place.
     static func talk(_ words: String, sure: Bool, by: By? = nil) async -> String? {
         guard let h = here() else { return sure ? "I don't know where you are yet. Open Comet on the watch and allow **location**, then ask me again." : nil }
-        let own = named.compactMapValues { $0.count == 2 ? CLLocationCoordinate2D(latitude: $0[0], longitude: $0[1]) : nil }
-        switch await Finder.shared.find(words, me: h.fix.c, street: await street(h.fix.c), trip: trip, saved: own, sure: sure) {
+        switch await Finder.shared.find(words, me: h.fix.c, street: await street(h.fix.c), trip: trip, saved: places, sure: sure) {
         case .notMap: return sure ? "Which place do you want to go to?" : nil
         case .say(let t): return t
         case .go(let to, let how, let from):
@@ -101,9 +242,12 @@ enum Nav {
             catch { return (error as? Planner.Lost)?.say ?? "I couldn't reach the map. Try again in a moment." }
         }
     }
-    // names for the ear: where he went lately, and his own places. Only used for recordings from the watch and the phone.
+    // names for the ear: saved places + where he went lately. Only used for recordings from the watch and the phone.
     private static func learn(_ n: String) { prefs.set(Array(([n] + (prefs.stringArray(forKey: "wentTo") ?? []).filter { $0 != n }).prefix(10)), forKey: "wentTo") }
-    static var names: [String] { prefs.stringArray(forKey: "wentTo") ?? [] }
+    static var names: [String] {
+        var seen = Set<String>()
+        return (places.map(\.name) + (prefs.stringArray(forKey: "wentTo") ?? [])).filter { seen.insert($0).inserted }
+    }
     static func street(_ c: CLLocationCoordinate2D) async -> String {
         let p = try? await CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: c.latitude, longitude: c.longitude), preferredLocale: Locale(identifier: "en_US")).first
         return [p?.name ?? p?.thoroughfare, p?.locality].compactMap { $0 }.joined(separator: ", ")
@@ -125,15 +269,19 @@ enum Nav {
                 guard let t = trip else { return "No directions are on." }
                 return try await go(Planner.item(t.end, t.name), by, sub: t.sub)
             case .go(let a):
+                if a.from.isEmpty, let p = matchSaved(a.to) {
+                    learn(p.name)
+                    return try await go(Planner.item(p.c, p.name), a.by, sub: p.sub)
+                }
                 let k = own(a.to)
-                if a.from.isEmpty, let p = named[k], p.count == 2 { return try await go(Planner.item(.init(latitude: p[0], longitude: p[1]), k.prefix(1).uppercased() + k.dropFirst()), a.by) }
-                if a.from.isEmpty, ["home", "work", "office"].contains(k) { return "I don't know where **\(k)** is yet. When you are there, say \"save this place as \(k)\"." }
+                if a.from.isEmpty, ["home", "work", "office"].contains(k), places.isEmpty { return "I don't know where **\(k)** is yet. When you are there, say \"save this place as \(k)\"." }
                 return await talk(words, sure: true, by: a.by) ?? ""
             case .save(let name):
                 guard let h = here(), h.fix.age < 600 else { return "I need your location first. Open Comet on the watch and say it there." }
-                var all = named; all[own(name)] = [h.fix.lat, h.fix.lon]
-                if let d = try? JSONEncoder().encode(all) { _ = FileManager.default.createFile(atPath: spots, contents: d, attributes: [.posixPermissions: 0o600]) }
-                return "Saved. This is **\(own(name))** now, from your \(title(h.who))'s location."
+                let label = own(name).prefix(1).uppercased() + own(name).dropFirst()
+                let desc = await street(h.fix.c)
+                let saved = upsertPlace(name: String(label), sub: desc, lat: h.fix.lat, lon: h.fix.lon)
+                return "Saved. This is **\(saved.name)** now, from your \(title(h.who))'s location."
             case .whereIs(let who):
                 guard let (w, f) = who.isEmpty ? here().map({ ($0.who, $0.fix) }) : fixes[who].map({ (who, $0) }) else {
                     return who.isEmpty ? "I don't know yet. Open Comet on the watch and allow **location**." : "Your \(title(who)) hasn't sent its location yet."
