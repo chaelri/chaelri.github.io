@@ -753,7 +753,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         if (why == .asked || why == .followUp && (active || Date() < followTill) && Jobs.order(t)), !busy {
             // the tiny ones are done here, in about a second; never over work in progress or on overheard talk
             if let run = instant(t) {
-                phoneAsks.remove(t); usedAt = Date()
+                phoneAsks.remove(t); lastVoice = nil; usedAt = Date()
                 let a = run(); finish(a); Map.quick(t); logChat(t, a, "Comet"); recent = (recent + [("Comet", t, a)]).suffix(12); return
             }
             // the quick way was wrong: forget it and think this time
