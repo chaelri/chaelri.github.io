@@ -54,7 +54,7 @@ enum Whisper {
         var r = URLRequest(url: URL(string: "http://127.0.0.1:\(port)/inference")!); r.httpMethod = "POST"; r.timeoutInterval = 20
         r.setValue("multipart/form-data; boundary=\(b)", forHTTPHeaderField: "Content-Type")
         var body = Data()
-        for (k, v) in ["response_format": "verbose_json", "temperature": "0.0", "prompt": hint, "language": language ?? "auto", "no_language_probabilities": "true"] { body.append(Data("--\(b)\r\nContent-Disposition: form-data; name=\"\(k)\"\r\n\r\n\(v)\r\n".utf8)) }
+        for (k, v) in ["response_format": "verbose_json", "temperature": "0.0", "beam_size": port == best ? "5" : "-1", "prompt": hint, "language": language ?? "auto", "no_language_probabilities": "true"] { body.append(Data("--\(b)\r\nContent-Disposition: form-data; name=\"\(k)\"\r\n\r\n\(v)\r\n".utf8)) }
         body.append(Data("--\(b)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.wav\"\r\nContent-Type: audio/wav\r\n\r\n".utf8))
         body.append(wav(s)); body.append(Data("\r\n--\(b)--\r\n".utf8)); r.httpBody = body
         URLSession.shared.dataTask(with: r) { d, _, _ in
