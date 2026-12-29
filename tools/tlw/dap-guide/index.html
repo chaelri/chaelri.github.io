@@ -1,0 +1,1702 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Charlie &amp; Karla — How to Dap</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #FBF5EB;
+    --shape: #F0E4CF;
+    --surface: #FFFBF4;
+    --ink: #1D1B2A;
+    --muted: #4D4761;
+    --primary: #2845A8;
+    --accent: #B53816;
+    --on-dark: #FFFFFF;
+    /* tlw.js theme variables */
+    --card: #F0E4CF;
+    --bg: #FBF5EB;
+    --line: rgba(29, 27, 42, 0.14);
+    --pink: #2845A8;
+
+    --display: 'Bricolage Grotesque', system-ui, -apple-system, sans-serif;
+    --font: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  }
+
+  @media (min-width: 1024px) {
+    html { zoom: 0.8; }
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font: 400 16px/1.45 var(--font);
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  button {
+    font-family: inherit;
+    cursor: pointer;
+    border: 0;
+    background: none;
+    color: inherit;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button:focus-visible,
+  input[type="range"]:focus-visible {
+    outline: 3px solid var(--primary);
+    outline-offset: 2px;
+  }
+
+  .wrap {
+    width: 100%;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 32px 16px 48px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  @media (min-width: 1024px) {
+    .wrap {
+      padding: 48px 32px 64px;
+      gap: 32px;
+    }
+  }
+
+  header.top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+
+  h1 {
+    margin: 0;
+    font: 800 38px/1 var(--display);
+    letter-spacing: -0.02em;
+    color: var(--ink);
+  }
+
+  @media (min-width: 1024px) {
+    h1 { font-size: 42px; }
+  }
+
+  .legend {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    flex-wrap: wrap;
+  }
+
+  .who {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font: 700 16px/1.2 var(--font);
+    color: var(--ink);
+  }
+
+  .dot {
+    width: 16px;
+    height: 16px;
+    border-radius: 999px;
+    flex: none;
+  }
+
+  .dot.charlie { background: var(--primary); }
+  .dot.karla { background: var(--accent); }
+
+  /* Balanced 2-column studio grid */
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 24px;
+    align-items: stretch;
+  }
+
+  @media (min-width: 1024px) {
+    .grid {
+      grid-template-columns: minmax(0, 1.44fr) minmax(0, 1fr);
+      gap: 32px;
+    }
+  }
+
+  .panel {
+    background: var(--shape);
+    border-radius: 34px;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    min-width: 0;
+  }
+
+  @media (max-width: 1023.98px) {
+    .panel {
+      border-radius: 21px;
+      padding: 16px;
+      gap: 16px;
+    }
+  }
+
+  /* Stage toolbar: flat pills directly on surface, zero nested containers */
+  .stage-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .ctrl-group {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .btn-primary {
+    height: 48px;
+    padding: 0 24px;
+    border-radius: 999px;
+    background: var(--primary);
+    color: var(--on-dark);
+    font: 700 16px/1 var(--font);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    white-space: nowrap;
+    text-align: center;
+  }
+
+  .btn-primary:hover { filter: brightness(1.08); }
+
+  .btn-sec {
+    height: 48px;
+    padding: 0 16px;
+    border-radius: 999px;
+    background: var(--paper);
+    color: var(--ink);
+    font: 700 14px/1 var(--font);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    white-space: nowrap;
+    text-align: center;
+  }
+
+  .btn-sec:hover { background: var(--surface); }
+
+  .btn-sec.on {
+    background: var(--primary);
+    color: var(--on-dark);
+  }
+
+  .btn-sec.on-accent {
+    background: var(--accent);
+    color: var(--on-dark);
+  }
+
+  .stage-box {
+    position: relative;
+    width: 100%;
+    border-radius: 21px;
+    background: var(--surface);
+    overflow: hidden;
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 320px;
+  }
+
+  @media (min-width: 1024px) {
+    .stage-box { min-height: 448px; }
+  }
+
+  canvas#dapCanvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    min-height: 320px;
+  }
+
+  @media (min-width: 1024px) {
+    canvas#dapCanvas { min-height: 448px; }
+  }
+
+  /* Scrubber + playback bar */
+  .scrub-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .track-row {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  input[type="range"].scrubber {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 24px;
+    background: transparent;
+    margin: 0;
+    cursor: pointer;
+  }
+
+  input[type="range"].scrubber::-webkit-slider-runnable-track {
+    height: 8px;
+    border-radius: 999px;
+    background: var(--paper);
+  }
+
+  input[type="range"].scrubber::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 24px;
+    height: 24px;
+    margin-top: -8px;
+    border-radius: 999px;
+    background: var(--accent);
+    box-shadow: 0 0 0 4px var(--surface);
+  }
+
+  input[type="range"].scrubber::-moz-range-track {
+    height: 8px;
+    border-radius: 999px;
+    background: var(--paper);
+  }
+
+  input[type="range"].scrubber::-moz-range-thumb {
+    width: 24px;
+    height: 24px;
+    border: 4px solid var(--surface);
+    border-radius: 999px;
+    background: var(--accent);
+  }
+
+  .beat-ticks {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .tick-btn {
+    height: 48px;
+    padding: 0 8px;
+    border-radius: 13px;
+    background: var(--paper);
+    color: var(--ink);
+    font: 700 14px/1 var(--font);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .tick-btn:hover { background: var(--surface); }
+
+  .tick-btn.on {
+    background: var(--ink);
+    color: var(--on-dark);
+  }
+
+  .controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  /* Right panel: step breakdown */
+  .step-body {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  @media (max-width: 1023.98px) {
+    .step-body { gap: 16px; }
+  }
+
+  .step-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .step-count {
+    font: 700 14px/1.2 var(--font);
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  h2.step-title {
+    margin: 0;
+    font: 800 24px/1.15 var(--display);
+    letter-spacing: -0.01em;
+    color: var(--ink);
+  }
+
+  .step-desc {
+    margin: 0;
+    font: 400 16px/1.5 var(--font);
+    color: var(--ink);
+  }
+
+  .roles {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  @media (max-width: 479.98px) {
+    .roles {
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+  }
+
+  .role-box {
+    background: var(--paper);
+    border-radius: 21px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .role-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font: 700 14px/1.2 var(--font);
+  }
+
+  .role-name.c { color: var(--primary); }
+  .role-name.k { color: var(--accent); }
+
+  .role-cue {
+    margin: 0;
+    font: 400 16px/1.4 var(--font);
+    color: var(--ink);
+  }
+
+  .avoid-box {
+    background: var(--surface);
+    border-radius: 21px;
+    padding: 16px;
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+  }
+
+  .avoid-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 999px;
+    background: var(--accent);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+  }
+
+  .avoid-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .avoid-label {
+    font: 700 14px/1.2 var(--font);
+    color: var(--accent);
+  }
+
+  .avoid-text {
+    margin: 0;
+    font: 400 16px/1.4 var(--font);
+    color: var(--ink);
+  }
+
+  .finish-block {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .finish-label {
+    font: 700 14px/1.2 var(--font);
+    color: var(--muted);
+  }
+
+  .finish-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .nav-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding-top: 8px;
+  }
+
+  .nav-footer .btn-sec,
+  .nav-footer .btn-primary {
+    flex: 1 1 0;
+  }
+
+  @media (max-width: 399.98px) {
+    .tick-label { display: none; }
+  }
+
+  @media (max-width: 1023.98px) {
+    .desktop-only { display: none; }
+  }
+
+  /* Clean borderless styling for tlw.js feedback panel below the guide */
+  #tlwPanel {
+    border: 0 !important;
+    margin-top: 16px !important;
+    border-radius: 21px !important;
+  }
+</style>
+</head>
+<body>
+  <main class="wrap">
+    <header class="top">
+      <h1>How to dap</h1>
+      <div class="legend">
+        <span class="who"><span class="dot charlie"></span>Charlie</span>
+        <span class="who"><span class="dot karla"></span>Karla</span>
+      </div>
+    </header>
+
+    <section class="grid" aria-label="Interactive dap animation and guide">
+      <!-- Left: Animated Stage -->
+      <div class="panel">
+        <div class="stage-bar">
+          <div class="ctrl-group" role="tablist" aria-label="Camera angle">
+            <button class="btn-sec desktop-only on" data-view="split" role="tab" aria-selected="true">Split view</button>
+            <button class="btn-sec" data-view="body" role="tab" aria-selected="false">Full motion</button>
+            <button class="btn-sec" data-view="hands" role="tab" aria-selected="false">Hand close-up</button>
+          </div>
+          <div class="ctrl-group">
+            <button class="btn-sec" id="speedBtn" type="button" aria-pressed="false">1x speed</button>
+            <button class="btn-sec" id="loopBtn" type="button" aria-pressed="false">Full run</button>
+          </div>
+        </div>
+
+        <div class="stage-box">
+          <canvas id="dapCanvas" aria-label="Animated step by step demonstration of Charlie and Karla doing a dap"></canvas>
+        </div>
+
+        <div class="scrub-wrap">
+          <div class="track-row">
+            <input type="range" class="scrubber" id="scrubber" min="0" max="500" value="0" aria-label="Animation timeline">
+            <div class="beat-ticks" role="group" aria-label="Jump to step">
+              <button class="tick-btn on" data-step="0" type="button">1<span class="tick-label"> Aim</span></button>
+              <button class="tick-btn" data-step="1" type="button">2<span class="tick-label"> Arc</span></button>
+              <button class="tick-btn" data-step="2" type="button">3<span class="tick-label"> Pop</span></button>
+              <button class="tick-btn" data-step="3" type="button">4<span class="tick-label"> Lock</span></button>
+              <button class="tick-btn" data-step="4" type="button">5<span class="tick-label"> Exit</span></button>
+            </div>
+          </div>
+
+          <div class="controls">
+            <div class="ctrl-group">
+              <button class="btn-primary" id="playBtn" type="button">Pause</button>
+              <button class="btn-sec" id="replayBtn" type="button">Restart</button>
+            </div>
+            <span class="step-count" id="beatReadout">Beat 1 of 5</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Step Breakdown -->
+      <div class="panel">
+        <div class="step-body">
+          <div class="step-head">
+            <h2 class="step-title" id="stepTitle">1. Aim at the elbow</h2>
+            <span class="step-count" id="stepCounter">Step 1 / 5</span>
+          </div>
+
+          <p class="step-desc" id="stepDesc"></p>
+
+          <div class="roles">
+            <div class="role-box">
+              <span class="role-name c"><span class="dot charlie"></span>Charlie</span>
+              <p class="role-cue" id="charlieCue"></p>
+            </div>
+            <div class="role-box">
+              <span class="role-name k"><span class="dot karla"></span>Karla</span>
+              <p class="role-cue" id="karlaCue"></p>
+            </div>
+          </div>
+
+          <div class="avoid-box">
+            <span class="avoid-icon" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                <path d="M2.5 2.5L11.5 11.5M11.5 2.5L2.5 11.5" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round"/>
+              </svg>
+            </span>
+            <div class="avoid-copy">
+              <span class="avoid-label">Common mistake</span>
+              <p class="avoid-text" id="avoidText"></p>
+            </div>
+          </div>
+
+          <div class="finish-block">
+            <span class="finish-label">Step 5 finish style</span>
+            <div class="finish-row" role="group" aria-label="Finish style">
+              <button class="btn-sec on-accent" data-finish="standard" type="button">Standard pull</button>
+              <button class="btn-sec" data-finish="hug" type="button">Half-hug tap</button>
+              <button class="btn-sec" data-finish="snap" type="button">Snap off</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="nav-footer">
+          <button class="btn-sec" id="prevBtn" type="button">Previous step</button>
+          <button class="btn-primary" id="nextBtn" type="button">Next step</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+<script>
+(() => {
+  const STEPS = [
+    {
+      title: "1. Aim at the elbow",
+      desc: "Stand an arm's length apart and glance at each other's right elbow—not the hand. Keep your palm relaxed with a slight 15-degree cup.",
+      charlie: "Watch Karla's elbow and raise your right hand to chest height.",
+      karla: "Watch Charlie's elbow with fingers closed and slightly cupped.",
+      avoid: "Staring at each other's hands causes mid-air misses and jammed fingertips."
+    },
+    {
+      title: "2. Swing in at 45 degrees",
+      desc: "Bring both right forearms in along a smooth 45-degree arc toward chest center. Match each other's pace and keep both wrists straight.",
+      charlie: "Match Karla's speed—confident swing, never stiff or overly hard.",
+      karla: "Keep your wrist neutral and cupped palm facing squarely across.",
+      avoid: "Coming in straight like a vertical chop makes your palms miss flat contact."
+    },
+    {
+      title: "3. Cupped palm pop",
+      desc: "Meet rim-to-rim right at the center line. The slight hollow between your two cupped palms traps air and makes that crisp pop.",
+      charlie: "Land palm-to-palm squarely; let the cup make the sound, not force.",
+      karla: "Keep fingers lightly together so trapped air cannot leak out.",
+      avoid: "Flat, tense palms slap with a dull thud instead of a sharp clap."
+    },
+    {
+      title: "4. Slide and hook fingers",
+      desc: "Do not bounce back after the clap. Glide forward about two inches so your four curled fingers hook cleanly while thumbs wrap lightly.",
+      charlie: "Slide past the palm clap and curl all four fingers into the hook.",
+      karla: "Hook your fingers into Charlie's and give a quick, firm squeeze.",
+      avoid: "Pulling straight back on contact turns a clean dap into an awkward high-five."
+    },
+    {
+      title: "5. Clean finish",
+      finishes: {
+        standard: {
+          desc: "Hold the finger-lock for a quarter second, give a light squeeze, then pull straight back cleanly as both hands relax open.",
+          charlie: "One firm beat in the lock, then release smoothly straight back.",
+          karla: "Match the pull-back pace so fingers uncurl without snagging.",
+          avoid: "Lingering too long or gripping tight makes the release feel sticky."
+        },
+        hug: {
+          desc: "Pull gently inward from the finger-lock until shoulders meet, give two quick taps on the back with your free left hand, then step back.",
+          charlie: "Keep the locked hands tucked at chest center and tap Karla's back twice.",
+          karla: "Lean in smoothly on the pull, two light taps, then step cleanly out.",
+          avoid: "Letting go of the right-hand lock mid-hug makes both arms lose rhythm."
+        },
+        snap: {
+          desc: "Slide your hooked fingers straight outward with light tension; right as your fingertips clear, flick both hands into a crisp snap.",
+          charlie: "Keep steady outward slide pressure and snap right as fingers clear.",
+          karla: "Glide your fingers straight off Charlie's tips for a synced snap.",
+          avoid: "Jerking sideways breaks the slide—pull straight along the arm line."
+        }
+      }
+    }
+  ];
+
+  const COL = {
+    paper: "#FBF5EB",
+    shape: "#F0E4CF",
+    surface: "#FFFBF4",
+    ink: "#1D1B2A",
+    muted: "#4D4761",
+    onDark: "#FFFFFF",
+    primary: "#2845A8",
+    primaryHi: "#3A5BC9",
+    primarySoft: "#DCE3F9",
+    primaryDark: "#1B307A",
+    accent: "#B53816",
+    accentHi: "#CC4A26",
+    accentSoft: "#F8DED4",
+    accentDark: "#87270D",
+    skinLit: "#F5CAA5",
+    skinMid: "#E6AF84",
+    skinShade: "#C6885E",
+    skinLine: "#5C3522",
+    hairC: "#231E2E",
+    hairK: "#2D1E26",
+    gold: "#E09F3E"
+  };
+
+  const canvas = document.getElementById("dapCanvas");
+  const ctx = canvas.getContext("2d");
+  const scrubber = document.getElementById("scrubber");
+  const playBtn = document.getElementById("playBtn");
+  const replayBtn = document.getElementById("replayBtn");
+  const speedBtn = document.getElementById("speedBtn");
+  const loopBtn = document.getElementById("loopBtn");
+  const prevBtn = document.getElementById("prevBtn");
+  const nextBtn = document.getElementById("nextBtn");
+  const stepTitle = document.getElementById("stepTitle");
+  const stepCounter = document.getElementById("stepCounter");
+  const beatReadout = document.getElementById("beatReadout");
+  const stepDesc = document.getElementById("stepDesc");
+  const charlieCue = document.getElementById("charlieCue");
+  const karlaCue = document.getElementById("karlaCue");
+  const avoidText = document.getElementById("avoidText");
+  const viewBtns = [...document.querySelectorAll("[data-view]")];
+  const tickBtns = [...document.querySelectorAll("[data-step]")];
+  const finishBtns = [...document.querySelectorAll("[data-finish]")];
+
+  const isDesktop = () => window.innerWidth >= 1024;
+  let viewMode = isDesktop() ? "split" : "body";
+  let finishMode = "standard";
+  let playing = true;
+  let slowMo = false;
+  let loopSingle = false;
+  let activeStep = 0;
+  let timeline = 0;
+  let lastTs = 0;
+  let dragging = false;
+
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const easeInOut = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+  const easeOut = t => 1 - Math.pow(1 - t, 3);
+  const segT = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
+
+  function syncViewButtons() {
+    if (!isDesktop() && viewMode === "split") viewMode = "body";
+    viewBtns.forEach(b => {
+      const on = b.dataset.view === viewMode;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-selected", on ? "true" : "false");
+    });
+  }
+
+  function updateCopy(stepIdx) {
+    const s = STEPS[stepIdx];
+    const data = stepIdx === 4 ? s.finishes[finishMode] : s;
+    stepTitle.textContent = s.title;
+    stepCounter.textContent = `Step ${stepIdx + 1} / 5`;
+    beatReadout.textContent = `Beat ${stepIdx + 1} of 5`;
+    stepDesc.textContent = data.desc;
+    charlieCue.textContent = data.charlie;
+    karlaCue.textContent = data.karla;
+    avoidText.textContent = data.avoid;
+    tickBtns.forEach((b, i) => b.classList.toggle("on", i === stepIdx));
+  }
+
+  function jumpToStep(idx, autoPlay = true) {
+    activeStep = clamp(idx, 0, 4);
+    timeline = activeStep;
+    scrubber.value = Math.round(timeline * 100);
+    updateCopy(activeStep);
+    if (autoPlay) {
+      playing = true;
+      playBtn.textContent = "Pause";
+    }
+  }
+
+  viewBtns.forEach(b => b.addEventListener("click", () => {
+    viewMode = b.dataset.view;
+    syncViewButtons();
+    resizeCanvas();
+  }));
+
+  tickBtns.forEach(b => b.addEventListener("click", () => {
+    jumpToStep(Number(b.dataset.step), true);
+  }));
+
+  finishBtns.forEach(b => b.addEventListener("click", () => {
+    finishMode = b.dataset.finish;
+    finishBtns.forEach(x => x.classList.toggle("on-accent", x === b));
+    updateCopy(activeStep);
+    if (activeStep !== 4) jumpToStep(4, true);
+    else timeline = 4.0;
+  }));
+
+  playBtn.addEventListener("click", () => {
+    playing = !playing;
+    playBtn.textContent = playing ? "Pause" : "Play";
+  });
+
+  replayBtn.addEventListener("click", () => {
+    jumpToStep(loopSingle ? activeStep : 0, true);
+  });
+
+  speedBtn.addEventListener("click", () => {
+    slowMo = !slowMo;
+    speedBtn.classList.toggle("on-accent", slowMo);
+    speedBtn.setAttribute("aria-pressed", slowMo ? "true" : "false");
+    speedBtn.textContent = slowMo ? "0.5x slow" : "1x speed";
+  });
+
+  loopBtn.addEventListener("click", () => {
+    loopSingle = !loopSingle;
+    loopBtn.classList.toggle("on-accent", loopSingle);
+    loopBtn.setAttribute("aria-pressed", loopSingle ? "true" : "false");
+    loopBtn.textContent = loopSingle ? "Loop step" : "Full run";
+  });
+
+  prevBtn.addEventListener("click", () => jumpToStep(activeStep > 0 ? activeStep - 1 : 4, true));
+  nextBtn.addEventListener("click", () => jumpToStep(activeStep < 4 ? activeStep + 1 : 0, true));
+
+  scrubber.addEventListener("pointerdown", () => { dragging = true; });
+  scrubber.addEventListener("pointerup", () => { dragging = false; });
+  scrubber.addEventListener("input", () => {
+    timeline = clamp(Number(scrubber.value) / 100, 0, 4.999);
+    const s = Math.min(4, Math.floor(timeline));
+    if (s !== activeStep) {
+      activeStep = s;
+      updateCopy(activeStep);
+    }
+  });
+
+  window.addEventListener("keydown", e => {
+    if (e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT") return;
+    if (e.code === "Space") { e.preventDefault(); playBtn.click(); }
+    else if (e.code === "ArrowRight") nextBtn.click();
+    else if (e.code === "ArrowLeft") prevBtn.click();
+  });
+
+  let cw = 640, ch = 448, dpr = 2;
+  function resizeCanvas() {
+    const box = canvas.parentElement.getBoundingClientRect();
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cw = Math.max(280, Math.round(box.width));
+    ch = Math.max(320, Math.round(box.height));
+    canvas.width = Math.round(cw * dpr);
+    canvas.height = Math.round(ch * dpr);
+  }
+
+  window.addEventListener("resize", () => {
+    syncViewButtons();
+    resizeCanvas();
+  });
+
+  function roundRectPath(c, x, y, w, h, r) {
+    const rr = Math.min(r, w / 2, h / 2);
+    c.beginPath();
+    c.moveTo(x + rr, y);
+    c.arcTo(x + w, y, x + w, y + h, rr);
+    c.arcTo(x + w, y + h, x, y + h, rr);
+    c.arcTo(x, y + h, x, y, rr);
+    c.arcTo(x, y, x + w, y, rr);
+    c.closePath();
+  }
+
+  function drawPillLabel(c, text, x, y, bg, fg, fontSize = 13) {
+    c.save();
+    c.font = `700 ${fontSize}px 'Plus Jakarta Sans', system-ui, sans-serif`;
+    const m = c.measureText(text);
+    const pw = m.width + 24;
+    const ph = fontSize + 14;
+    roundRectPath(c, x - pw / 2, y - ph / 2, pw, ph, ph / 2);
+    c.fillStyle = bg;
+    c.fill();
+    c.fillStyle = fg;
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillText(text, x, y + 0.5);
+    c.restore();
+  }
+
+  // Continuous kinematics for t in [0, 5]
+  function getKinematics(t) {
+    const t1 = segT(t, 0, 1);
+    const t2 = segT(t, 1, 2);
+    const t3 = segT(t, 2, 3);
+    const t4 = segT(t, 3, 4);
+    const t5 = segT(t, 4, 5);
+
+    // handSep: 1.0 = wide ready, 0.0 = rim-to-rim palm clap, -0.35 = slid into finger-hook
+    let handSep = 1.0;
+    let handY = 0.0;
+    let cup = 0.0;       // 0..1 palm concave cup
+    let hook = 0.0;      // 0..1 slide & finger curl lock
+    let pop = 0.0;       // 0..1 clap burst
+    let gaze = 0.0;      // 0..1 elbow aim sightlines
+    let lean = 0.0;      // 0..1 half-hug lean
+    let tap1 = 0.0;
+    let tap2 = 0.0;
+    let snap = 0.0;
+    let nod = 0.0;
+
+    if (t < 1) {
+      const e = easeInOut(t1);
+      handSep = lerp(1.12, 0.86, e);
+      handY = lerp(0.24, -0.02, e);
+      cup = lerp(0.25, 1.0, easeOut(t1));
+      gaze = t1 < 0.15 ? t1 / 0.15 : t1 > 0.88 ? (1 - t1) / 0.12 : 1.0;
+    } else if (t < 2) {
+      const e = easeInOut(t2);
+      handSep = lerp(0.86, 0.04, Math.pow(e, 1.15));
+      handY = lerp(-0.02, -0.1, Math.sin(e * Math.PI)) + lerp(-0.02, 0.0, e);
+      cup = 1.0;
+      gaze = lerp(0.85, 0.0, clamp(t2 * 2.2, 0, 1));
+    } else if (t < 3) {
+      const imp = segT(t3, 0, 0.12);
+      const settle = segT(t3, 0.12, 0.85);
+      handSep = t3 < 0.12 ? lerp(0.04, 0.0, easeOut(imp)) : Math.sin(settle * Math.PI) * 0.03;
+      cup = lerp(1.0, 0.8, segT(t3, 0.18, 0.78));
+      pop = segT(t3, 0.04, 0.92);
+      nod = Math.sin(segT(t3, 0.12, 0.75) * Math.PI) * 0.45;
+    } else if (t < 4) {
+      const sl = easeInOut(segT(t4, 0.06, 0.76));
+      const sq = Math.sin(segT(t4, 0.68, 1.0) * Math.PI);
+      handSep = lerp(0.0, -0.35, sl);
+      handY = lerp(0.0, -0.05, sl);
+      cup = lerp(0.8, 0.25, sl);
+      hook = easeOut(segT(t4, 0.14, 0.82)) + sq * 0.06;
+      nod = Math.sin(segT(t4, 0.3, 0.95) * Math.PI);
+    } else {
+      if (finishMode === "standard") {
+        const hold = segT(t5, 0, 0.2);
+        const rel = easeInOut(segT(t5, 0.2, 0.88));
+        handSep = lerp(-0.35, 0.92, rel);
+        handY = lerp(-0.05, 0.16, rel);
+        hook = lerp(1.0, 0.0, easeOut(segT(t5, 0.18, 0.58)));
+        cup = lerp(0.25, 0.15, rel);
+        nod = Math.sin(hold * Math.PI) * 0.65;
+      } else if (finishMode === "hug") {
+        const lIn = easeInOut(segT(t5, 0.0, 0.3));
+        const lOut = easeInOut(segT(t5, 0.74, 1.0));
+        lean = lIn * (1 - lOut);
+        handSep = lerp(-0.35, -0.38, lean) + lOut * 1.1;
+        handY = lerp(-0.05, -0.18, lean) + lOut * 0.24;
+        hook = lerp(1.0, 0.0, lOut);
+        tap1 = segT(t5, 0.34, 0.52);
+        tap2 = segT(t5, 0.52, 0.70);
+      } else {
+        const slOut = easeInOut(segT(t5, 0.08, 0.52));
+        const rest = easeOut(segT(t5, 0.52, 0.96));
+        handSep = lerp(-0.35, 0.52, slOut) + rest * 0.42;
+        handY = lerp(-0.05, -0.14, slOut) + rest * 0.14;
+        hook = lerp(1.0, 0.0, clamp(slOut * 1.25, 0, 1));
+        snap = segT(t5, 0.44, 0.96);
+      }
+    }
+
+    return { t, t1, t2, t3, t4, t5, handSep, handY, cup, hook, pop, gaze, lean, tap1, tap2, snap, nod };
+  }
+
+  // Scene A: Full Motion (Charlie left, Karla right — balanced, centered waist-up studio figures)
+  function drawBodyScene(c, ox, oy, w, h, k) {
+    c.save();
+    c.beginPath();
+    c.rect(ox, oy, w, h);
+    c.clip();
+    c.translate(ox, oy);
+
+    const midX = w * 0.5;
+    const sc = Math.min(w / 320, h / 320);
+    const midY = h * 0.54;
+
+    // Warm sunlit studio circle centered behind the action
+    c.fillStyle = "#F6EDE0";
+    c.beginPath();
+    c.arc(midX, midY - 4 * sc, 118 * sc, 0, Math.PI * 2);
+    c.fill();
+
+    // Soft studio floor shadow
+    const baseY = midY + 106 * sc;
+    c.fillStyle = "#EADCC5";
+    c.beginPath();
+    c.ellipse(midX, baseY + 6 * sc, 134 * sc, 11 * sc, 0, 0, Math.PI * 2);
+    c.fill();
+
+    const leanPx = k.lean * 42 * sc;
+    const charlieX = midX - 96 * sc + leanPx;
+    const karlaX = midX + 96 * sc - leanPx;
+    const bob = Math.sin(performance.now() * 0.0026) * 1.6 * sc;
+
+    // Hand targets clearly in front of the torsos (never tucked flat against chest)
+    const clampedSep = Math.max(-0.08, k.handSep);
+    const handSpan = clampedSep * 50 * sc;
+    const handMidY = baseY - 126 * sc + k.handY * 42 * sc + bob;
+    const cHand = { x: midX - handSpan, y: handMidY };
+    const kHand = { x: midX + handSpan, y: handMidY };
+
+    const cShoulder = { x: charlieX + 16 * sc, y: baseY - 140 * sc + bob };
+    const kShoulder = { x: karlaX - 16 * sc, y: baseY - 138 * sc + bob };
+
+    function solveElbow(sh, ha, dir) {
+      const mx = (sh.x + ha.x) / 2;
+      const my = (sh.y + ha.y) / 2;
+      const dist = Math.hypot(ha.x - sh.x, ha.y - sh.y);
+      const maxLen = 96 * sc;
+      const bend = Math.max(18 * sc, Math.sqrt(Math.max(0, maxLen * maxLen - dist * dist)) * 0.46);
+      return { x: mx - dir * 8 * sc, y: my + bend + 14 * sc };
+    }
+
+    const cElbow = solveElbow(cShoulder, cHand, 1);
+    const kElbow = solveElbow(kShoulder, kHand, -1);
+
+    // Step 2: sweeping 45-deg motion arcs
+    if (k.t >= 1.0 && k.t <= 2.25) {
+      const alpha = k.t < 2 ? easeOut(k.t2) : lerp(1, 0, segT(k.t, 2, 2.25));
+      c.save();
+      c.globalAlpha = alpha * 0.36;
+      c.lineCap = "round";
+      c.lineWidth = 10 * sc;
+      c.strokeStyle = COL.primary;
+      c.beginPath();
+      c.moveTo(midX - 54 * sc, baseY - 120 * sc);
+      c.quadraticCurveTo(midX - 30 * sc, baseY - 138 * sc, cHand.x, cHand.y);
+      c.stroke();
+
+      c.strokeStyle = COL.accent;
+      c.beginPath();
+      c.moveTo(midX + 54 * sc, baseY - 120 * sc);
+      c.quadraticCurveTo(midX + 30 * sc, baseY - 138 * sc, kHand.x, kHand.y);
+      c.stroke();
+      c.restore();
+    }
+
+    // Back/free arms (idle or Half-hug 2x back tap)
+    function drawFreeArm(side, px, shY, col) {
+      c.save();
+      c.lineCap = "round";
+      const tapBump = Math.sin(k.tap1 * Math.PI) + Math.sin(k.tap2 * Math.PI);
+      if (k.lean > 0.05) {
+        const reachTo = side === 1 ? karlaX + 18 * sc : charlieX - 18 * sc;
+        const tapX = reachTo - side * tapBump * 8 * sc;
+        const tapY = shY + 14 * sc;
+        c.strokeStyle = col;
+        c.lineWidth = 15 * sc;
+        c.beginPath();
+        c.moveTo(px - side * 14 * sc, shY + 4 * sc);
+        c.quadraticCurveTo(px + side * 24 * sc, shY + 34 * sc, tapX, tapY);
+        c.stroke();
+
+        if (tapBump > 0.12) {
+          c.strokeStyle = side === 1 ? COL.primary : COL.accent;
+          c.globalAlpha = tapBump * 0.85;
+          c.lineWidth = 2.6 * sc;
+          c.beginPath();
+          c.arc(tapX, tapY, (10 + tapBump * 15) * sc, 0, Math.PI * 2);
+          c.stroke();
+        }
+      } else {
+        c.strokeStyle = col;
+        c.lineWidth = 14 * sc;
+        c.beginPath();
+        c.moveTo(px - side * 16 * sc, shY + 8 * sc);
+        c.quadraticCurveTo(px - side * 23 * sc, shY + 46 * sc, px - side * 14 * sc, shY + 80 * sc);
+        c.stroke();
+      }
+      c.restore();
+    }
+
+    drawFreeArm(1, charlieX, cShoulder.y, COL.primaryDark);
+    drawFreeArm(-1, karlaX, kShoulder.y, COL.accentDark);
+
+    // Character silhouettes
+    function drawPerson(isCharlie, px, by) {
+      const dir = isCharlie ? 1 : -1;
+      const shirt = isCharlie ? COL.primary : COL.accent;
+      const shirtHi = isCharlie ? COL.primaryHi : COL.accentHi;
+      const torsoW = (isCharlie ? 54 : 48) * sc;
+      const torsoH = (isCharlie ? 110 : 104) * sc;
+      const topY = by - torsoH - 36 * sc + bob;
+
+      c.save();
+      c.translate(px, by);
+      c.rotate(dir * k.lean * 0.12);
+
+      // Lower waist / pants
+      c.fillStyle = COL.ink;
+      roundRectPath(c, -torsoW * 0.44, -44 * sc, torsoW * 0.88, 44 * sc, 13 * sc);
+      c.fill();
+
+      // Shirt torso
+      c.fillStyle = shirt;
+      roundRectPath(c, -torsoW / 2, topY - by, torsoW, torsoH, 22 * sc);
+      c.fill();
+
+      // Subtle lit chest plane
+      c.fillStyle = shirtHi;
+      roundRectPath(c, dir > 0 ? 0 : -torsoW * 0.42, topY - by + 6 * sc, torsoW * 0.42, torsoH - 22 * sc, 14 * sc);
+      c.fill();
+
+      // Neck
+      c.fillStyle = COL.skinMid;
+      roundRectPath(c, -8 * sc, topY - by - 16 * sc, 16 * sc, 20 * sc, 6 * sc);
+      c.fill();
+
+      // Head
+      const headY = topY - by - 42 * sc;
+      c.save();
+      c.translate(0, headY + 12 * sc);
+      c.rotate(dir * k.nod * 0.1);
+
+      // Karla's flowing back hair (stays strictly behind face & neck)
+      if (!isCharlie) {
+        c.fillStyle = COL.hairK;
+        roundRectPath(c, -dir * 4 * sc - (dir < 0 ? 0 : 24 * sc), -28 * sc, 28 * sc, 54 * sc, 14 * sc);
+        c.fill();
+      }
+
+      // Face oval
+      c.fillStyle = COL.skinLit;
+      c.beginPath();
+      c.ellipse(0, -10 * sc, 21 * sc, 24 * sc, 0, 0, Math.PI * 2);
+      c.fill();
+
+      // Soft cheek warmth
+      c.fillStyle = "rgba(181, 56, 22, 0.13)";
+      c.beginPath();
+      c.ellipse(dir * 9 * sc, -4 * sc, 5.5 * sc, 3.6 * sc, 0, 0, Math.PI * 2);
+      c.fill();
+
+      // Clean hair cap positioned neatly ABOVE the forehead (never crossing the eye!)
+      c.fillStyle = isCharlie ? COL.hairC : COL.hairK;
+      if (isCharlie) {
+        c.beginPath();
+        c.ellipse(-dir * 3 * sc, -25 * sc, 21 * sc, 12 * sc, -dir * 0.15, 0, Math.PI * 2);
+        c.fill();
+        c.beginPath();
+        c.ellipse(-dir * 16 * sc, -16 * sc, 8 * sc, 13 * sc, 0, 0, Math.PI * 2);
+        c.fill();
+      } else {
+        c.beginPath();
+        c.ellipse(-dir * 4 * sc, -26 * sc, 21 * sc, 12 * sc, -dir * 0.12, 0, Math.PI * 2);
+        c.fill();
+        c.beginPath();
+        c.ellipse(-dir * 17 * sc, -11 * sc, 9 * sc, 19 * sc, 0, 0, Math.PI * 2);
+        c.fill();
+      }
+
+      // Crisp eye facing partner
+      c.fillStyle = COL.ink;
+      c.beginPath();
+      c.arc(dir * 10 * sc, -10 * sc, 2.8 * sc, 0, Math.PI * 2);
+      c.fill();
+
+      // Warm smile
+      c.strokeStyle = COL.skinLine;
+      c.lineWidth = 2.2 * sc;
+      c.lineCap = "round";
+      c.beginPath();
+      c.arc(dir * 9 * sc, -2 * sc, 5 * sc, dir > 0 ? 0.18 : Math.PI - 1.15, dir > 0 ? 1.15 : Math.PI - 0.18);
+      c.stroke();
+
+      c.restore();
+      c.restore();
+
+      return { eye: { x: px + dir * 12 * sc, y: topY - 40 * sc } };
+    }
+
+    const cFace = drawPerson(true, charlieX, baseY);
+    const kFace = drawPerson(false, karlaX, baseY);
+
+    // Front dapping arms
+    function drawDapArm(isCharlie, sh, el, ha) {
+      const dir = isCharlie ? 1 : -1;
+      const sleeve = isCharlie ? COL.primary : COL.accent;
+
+      c.save();
+      c.lineCap = "round";
+      c.lineJoin = "round";
+
+      // Forearm
+      c.strokeStyle = COL.skinMid;
+      c.lineWidth = 13.5 * sc;
+      c.beginPath();
+      c.moveTo(el.x, el.y);
+      c.lineTo(ha.x, ha.y);
+      c.stroke();
+
+      // Upper arm
+      c.strokeStyle = COL.skinLit;
+      c.lineWidth = 14.5 * sc;
+      c.beginPath();
+      c.moveTo(sh.x, sh.y);
+      c.lineTo(el.x, el.y);
+      c.stroke();
+
+      // Sleeve cap
+      const slX = lerp(sh.x, el.x, 0.56);
+      const slY = lerp(sh.y, el.y, 0.56);
+      c.strokeStyle = sleeve;
+      c.lineWidth = 18.5 * sc;
+      c.beginPath();
+      c.moveTo(sh.x, sh.y);
+      c.lineTo(slX, slY);
+      c.stroke();
+
+      // Upright cupped hand silhouette facing partner
+      c.translate(ha.x, ha.y);
+      c.scale(dir, 1);
+      c.rotate(lerp(-0.22, 0.05, k.hook));
+      c.fillStyle = COL.skinLit;
+      c.strokeStyle = COL.skinLine;
+      c.lineWidth = 1.8 * sc;
+
+      // Cupped hand paddle angled upward (~45 deg)
+      c.beginPath();
+      c.moveTo(-4 * sc, 8 * sc);
+      c.quadraticCurveTo(-8 * sc, -6 * sc, 2 * sc, -18 * sc);
+      c.quadraticCurveTo(10 * sc, -16 * sc, 9 * sc, -2 * sc);
+      c.quadraticCurveTo(7 * sc, 8 * sc, -4 * sc, 8 * sc);
+      c.closePath();
+      c.fill();
+      c.stroke();
+
+      c.restore();
+    }
+
+    drawDapArm(true, cShoulder, cElbow, cHand);
+    drawDapArm(false, kShoulder, kElbow, kHand);
+
+    // Step 1: Eye-to-elbow sightlines + pulsing target rings
+    if (k.gaze > 0.02) {
+      c.save();
+      c.globalAlpha = k.gaze;
+      const pulse = 1 + Math.sin(performance.now() * 0.008) * 0.14;
+
+      c.setLineDash([5 * sc, 5 * sc]);
+      c.lineWidth = 2.2 * sc;
+      c.strokeStyle = COL.primary;
+      c.beginPath();
+      c.moveTo(cFace.eye.x + 6 * sc, cFace.eye.y);
+      c.quadraticCurveTo(midX, (cFace.eye.y + kElbow.y) / 2 - 12 * sc, kElbow.x, kElbow.y);
+      c.stroke();
+
+      c.strokeStyle = COL.accent;
+      c.beginPath();
+      c.moveTo(kFace.eye.x - 6 * sc, kFace.eye.y);
+      c.quadraticCurveTo(midX, (kFace.eye.y + cElbow.y) / 2 + 8 * sc, cElbow.x, cElbow.y);
+      c.stroke();
+      c.setLineDash([]);
+
+      [[cElbow, COL.accent], [kElbow, COL.primary]].forEach(([el, col]) => {
+        c.strokeStyle = col;
+        c.lineWidth = 2.4 * sc;
+        c.beginPath();
+        c.arc(el.x, el.y, 13 * sc * pulse, 0, Math.PI * 2);
+        c.stroke();
+        c.fillStyle = col;
+        c.beginPath();
+        c.arc(el.x, el.y, 4 * sc, 0, Math.PI * 2);
+        c.fill();
+      });
+
+      drawPillLabel(c, "Aim at the elbow", midX, 28 * sc, COL.ink, COL.onDark, Math.max(12, Math.round(13 * sc)));
+      c.restore();
+    }
+
+    if (k.t >= 1.05 && k.t < 2.0) {
+      drawPillLabel(c, "45° swing in", midX, 28 * sc, COL.primary, COL.onDark, Math.max(12, Math.round(13 * sc)));
+    }
+
+    // Step 3: POP burst right at center
+    if (k.pop > 0.01 && k.pop < 0.99) {
+      const b = k.pop;
+      const fade = 1 - b;
+      c.save();
+      c.translate(midX, handMidY);
+      c.globalAlpha = fade;
+
+      c.strokeStyle = COL.accent;
+      c.lineWidth = 3 * sc * fade;
+      c.beginPath();
+      c.arc(0, 0, (14 + b * 48) * sc, 0, Math.PI * 2);
+      c.stroke();
+
+      c.strokeStyle = COL.gold;
+      c.lineWidth = 2 * sc * fade;
+      c.beginPath();
+      c.arc(0, 0, (8 + b * 30) * sc, 0, Math.PI * 2);
+      c.stroke();
+
+      c.strokeStyle = COL.accent;
+      c.lineWidth = 2.6 * sc;
+      c.lineCap = "round";
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 + 0.2;
+        c.beginPath();
+        c.moveTo(Math.cos(a) * (16 + b * 14) * sc, Math.sin(a) * (16 + b * 14) * sc);
+        c.lineTo(Math.cos(a) * (28 + b * 24) * sc, Math.sin(a) * (28 + b * 24) * sc);
+        c.stroke();
+      }
+      c.restore();
+
+      drawPillLabel(c, "POP!", midX, 28 * sc, COL.accent, COL.onDark, Math.max(13, Math.round(14 * sc)));
+    }
+
+    if (k.t >= 3.05 && k.t < 4.0) {
+      c.save();
+      c.strokeStyle = COL.primary;
+      c.lineWidth = 2.2 * sc;
+      c.setLineDash([4 * sc, 4 * sc]);
+      c.beginPath();
+      c.arc(midX, handMidY, 26 * sc, 0, Math.PI * 2);
+      c.stroke();
+      c.restore();
+      drawPillLabel(c, "Slide & hook", midX, 28 * sc, COL.primary, COL.onDark, Math.max(12, Math.round(13 * sc)));
+    }
+
+    if (k.t >= 4.05) {
+      const label = finishMode === "hug" ? "Pull in + 2 back taps" : finishMode === "snap" ? "Slide out + snap" : "Quick squeeze + release";
+      drawPillLabel(c, label, midX, 28 * sc, COL.ink, COL.onDark, Math.max(12, Math.round(13 * sc)));
+
+      if (k.snap > 0.02 && k.snap < 0.96) {
+        const s = k.snap;
+        const fade = 1 - s;
+        [cHand, kHand].forEach((pt, idx) => {
+          c.save();
+          c.translate(pt.x, pt.y);
+          c.globalAlpha = fade;
+          c.strokeStyle = idx === 0 ? COL.primary : COL.accent;
+          c.lineWidth = 2.4 * sc;
+          c.lineCap = "round";
+          for (let i = 0; i < 6; i++) {
+            const a = (i / 6) * Math.PI * 2;
+            c.beginPath();
+            c.moveTo(Math.cos(a) * (10 + s * 8) * sc, Math.sin(a) * (10 + s * 8) * sc);
+            c.lineTo(Math.cos(a) * (19 + s * 18) * sc, Math.sin(a) * (19 + s * 18) * sc);
+            c.stroke();
+          }
+          c.restore();
+        });
+      }
+    }
+
+    // Grounded name labels
+    drawPillLabel(c, "CHARLIE", charlieX, h - 22 * sc, COL.primary, COL.onDark, Math.max(11, Math.round(12 * sc)));
+    drawPillLabel(c, "KARLA", karlaX, h - 22 * sc, COL.accent, COL.onDark, Math.max(11, Math.round(12 * sc)));
+
+    c.restore();
+  }
+
+  // Scene B: Hand Close-Up View (Facing Cupped Palms -> Rim-to-Rim Pop -> Interlocking Finger Hook)
+  function drawHandsScene(c, ox, oy, w, h, k) {
+    c.save();
+    c.beginPath();
+    c.rect(ox, oy, w, h);
+    c.clip();
+    c.translate(ox, oy);
+
+    const midX = w * 0.5;
+    const midY = h * 0.54;
+    const sc = Math.min(w / 300, h / 310);
+
+    // Warm sunlit backdrop disc
+    c.fillStyle = "#F6EDE0";
+    c.beginPath();
+    c.arc(midX, midY - 4 * sc, 114 * sc, 0, Math.PI * 2);
+    c.fill();
+
+    // Subtle vertical center contact seam during Steps 1-3
+    if (k.t < 3.0) {
+      c.save();
+      c.globalAlpha = 0.25;
+      c.strokeStyle = COL.muted;
+      c.lineWidth = 1.6 * sc;
+      c.setLineDash([4 * sc, 5 * sc]);
+      c.beginPath();
+      c.moveTo(midX, midY - 82 * sc);
+      c.lineTo(midX, midY + 72 * sc);
+      c.stroke();
+      c.restore();
+    }
+
+    // Phase separation:
+    // Step 1-3: facing cupped hands approaching along X (sep > 0 -> 0)
+    // Step 4: palms glide vertically/horizontally past contact into clean C-hook interlock!
+    const sepX = Math.max(0, k.handSep) * 62 * sc;
+    const hookT = clamp(k.hook, 0, 1);
+
+    // Air pocket oval between the two facing cupped palms (Steps 1-2 & start of 3)
+    if (k.t >= 0.25 && k.t <= 2.32) {
+      const airAlpha = k.t < 2.0 ? clamp((k.t - 0.25) / 0.5, 0, 1) : lerp(1, 0, segT(k.t, 2.0, 2.32));
+      const pW = Math.max(12 * sc, Math.min(48 * sc, sepX * 0.9 + 14 * sc));
+      const pH = 54 * sc;
+      c.save();
+      c.globalAlpha = airAlpha * 0.45;
+      c.fillStyle = COL.gold;
+      c.beginPath();
+      c.ellipse(midX, midY - 8 * sc, pW * 0.5, pH * 0.5, 0, 0, Math.PI * 2);
+      c.fill();
+      c.strokeStyle = COL.accent;
+      c.lineWidth = 1.8 * sc;
+      c.setLineDash([3 * sc, 3 * sc]);
+      c.stroke();
+      c.restore();
+    }
+
+    // Draw facing anatomical cupped hand (side = -1 for Charlie left, +1 for Karla right)
+    // In local coords (before mirror), wrist enters from bottom-left, palm faces RIGHT toward center seam!
+    function drawCuppedHand(side, hx, hy, sleeveCol, fingersOnly) {
+      c.save();
+      c.translate(hx, hy);
+      c.scale(-side, 1); // side = -1 (Charlie): +x points right toward center; side = +1 (Karla): mirrored cleanly
+
+      const cupCurve = k.cup * 12 * sc; // visible concave hollow on the inner face!
+      const curl = hookT;
+
+      // Tilt upright (~20 deg) when approaching, rotating into horizontal finger-hook in Step 4
+      const baseRot = lerp(-0.14, 0.34, curl);
+      c.rotate(baseRot);
+
+      if (!fingersOnly) {
+        // Forearm + wrist entering from lower side
+        c.save();
+        c.rotate(0.45);
+        c.fillStyle = COL.skinMid;
+        roundRectPath(c, -86 * sc, 36 * sc, 66 * sc, 34 * sc, 14 * sc);
+        c.fill();
+        c.fillStyle = sleeveCol;
+        roundRectPath(c, -112 * sc, 31 * sc, 46 * sc, 44 * sc, 14 * sc);
+        c.fill();
+        c.restore();
+
+        // Main palm body (outer back convex, inner face CONCAVE cupped toward partner!)
+        c.fillStyle = COL.skinLit;
+        c.strokeStyle = COL.skinLine;
+        c.lineWidth = 2.2 * sc;
+        c.beginPath();
+        // Wrist bottom-left
+        c.moveTo(-36 * sc, 46 * sc);
+        // Back of hand outer convex contour up to knuckles
+        c.bezierCurveTo(-52 * sc, 14 * sc, -48 * sc, -22 * sc, -20 * sc, -38 * sc);
+        // Top rim at base of fingers
+        c.quadraticCurveTo(-4 * sc, -42 * sc, 4 * sc, -32 * sc);
+        // INNER PALM FACE: distinct concave cup curve bowing inward (-cupCurve) so the air pocket is unmistakable!
+        c.quadraticCurveTo(-10 * sc - cupCurve, 2 * sc, -2 * sc, 38 * sc);
+        // Heel of palm back to wrist
+        c.quadraticCurveTo(-18 * sc, 52 * sc, -36 * sc, 46 * sc);
+        c.closePath();
+        c.fill();
+        c.stroke();
+
+        // Inner palm hollow shadow crescent (reinforces the 15-deg cup)
+        if (k.cup > 0.15) {
+          c.save();
+          c.globalAlpha = k.cup * 0.5;
+          c.fillStyle = COL.skinShade;
+          c.beginPath();
+          c.ellipse(-14 * sc - cupCurve * 0.3, 4 * sc, 8 * sc, 24 * sc, 0.08, 0, Math.PI * 2);
+          c.fill();
+          c.restore();
+
+          // Dotted arc hugging the hollow in Step 1 so the cup shape is immediately readable
+          if (k.t < 1.15) {
+            c.save();
+            c.globalAlpha = k.t < 1 ? 0.75 : lerp(0.75, 0, segT(k.t, 1, 1.15));
+            c.strokeStyle = side === -1 ? COL.primary : COL.accent;
+            c.lineWidth = 2 * sc;
+            c.setLineDash([3 * sc, 3 * sc]);
+            c.beginPath();
+            c.moveTo(4 * sc, -26 * sc);
+            c.quadraticCurveTo(-9 * sc - cupCurve, 2 * sc, 0, 32 * sc);
+            c.stroke();
+            c.restore();
+          }
+        }
+
+        // Thumb resting neatly on top/front side (wraps slightly inward on Step 4 lock)
+        const thCurl = lerp(0, 14 * sc, curl);
+        c.lineCap = "round";
+        c.strokeStyle = COL.skinMid;
+        c.lineWidth = 15 * sc;
+        c.beginPath();
+        c.moveTo(-22 * sc, 22 * sc);
+        c.quadraticCurveTo(-6 * sc + thCurl * 0.4, 8 * sc, 4 * sc + thCurl, -8 * sc);
+        c.stroke();
+        c.strokeStyle = COL.skinLine;
+        c.lineWidth = 2 * sc;
+        c.beginPath();
+        c.moveTo(-18 * sc, 26 * sc);
+        c.quadraticCurveTo(-2 * sc + thCurl * 0.4, 12 * sc, 8 * sc + thCurl, -4 * sc);
+        c.stroke();
+      }
+
+      // 4-finger paddle extending up from knuckles -> curling cleanly into a C-hook in Step 4!
+      const fBaseX = -10 * sc;
+      const fBaseY = -36 * sc;
+      // Angle: slightly leaned inward for the cup (-1.22 rad), then hooks strongly across center (+0.35 rad!)
+      const seg1Ang = lerp(-1.26, -0.58, curl) + k.cup * 0.12;
+      const seg2Ang = seg1Ang + lerp(0.24, 1.55, curl) + k.cup * 0.18;
+      const len1 = 28 * sc;
+      const len2 = 24 * sc;
+      const midFx = fBaseX + Math.cos(seg1Ang) * len1;
+      const midFy = fBaseY + Math.sin(seg1Ang) * len1;
+      const tipFx = midFx + Math.cos(seg2Ang) * len2;
+      const tipFy = midFy + Math.sin(seg2Ang) * len2;
+
+      c.lineCap = "round";
+      c.lineJoin = "round";
+
+      // Shadow underside of fingers
+      c.strokeStyle = COL.skinShade;
+      c.lineWidth = 21 * sc;
+      c.beginPath();
+      c.moveTo(fBaseX + 3 * sc, fBaseY + 2 * sc);
+      c.quadraticCurveTo(midFx + 3 * sc, midFy + 2 * sc, tipFx + 2 * sc, tipFy + 2 * sc);
+      c.stroke();
+
+      // Main lit fingers
+      c.strokeStyle = COL.skinLit;
+      c.lineWidth = 18 * sc;
+      c.beginPath();
+      c.moveTo(fBaseX, fBaseY);
+      c.quadraticCurveTo(midFx, midFy, tipFx, tipFy);
+      c.stroke();
+
+      // Crisp outline on outer finger curve
+      c.strokeStyle = COL.skinLine;
+      c.lineWidth = 2.1 * sc;
+      c.beginPath();
+      c.moveTo(fBaseX - 8 * sc, fBaseY - 2 * sc);
+      c.quadraticCurveTo(midFx - 7 * sc, midFy - 5 * sc, tipFx + 4 * sc, tipFy - 5 * sc);
+      c.stroke();
+
+      c.restore();
+    }
+
+    // Position the two hands smoothly across Steps 1 -> 5
+    // At sepX = 0 (Step 3), rims touch dead center; during hookT (Step 4), hands pull slightly out horizontally while palms offset & fingers hook right in the center!
+    const cX = midX - sepX - 10 * sc - hookT * 14 * sc;
+    const kX = midX + sepX + 10 * sc + hookT * 14 * sc;
+    const cY = midY + 4 * sc + hookT * 12 * sc;
+    const kY = midY + 4 * sc - hookT * 12 * sc;
+
+    // Layer order so fingers genuinely interlock in Step 4!
+    drawCuppedHand(1, kX, kY, COL.accent, false);
+    drawCuppedHand(-1, cX, cY, COL.primary, false);
+    if (hookT > 0.25) {
+      // Karla's hooked fingertips wrap cleanly over Charlie's curled fingers
+      drawCuppedHand(1, kX, kY, COL.accent, true);
+    }
+
+    // Step 3: crisp air escape burst shooting out top & bottom of the rim-to-rim seal
+    if (k.pop > 0.01 && k.pop < 0.98) {
+      const b = k.pop;
+      const fade = 1 - b;
+      c.save();
+      c.globalAlpha = fade;
+      c.strokeStyle = COL.accent;
+      c.lineWidth = 3 * sc;
+      c.lineCap = "round";
+      [-1, 1].forEach(dir => {
+        for (let i = -1; i <= 1; i++) {
+          const a = dir * Math.PI / 2 + i * 0.34;
+          const r1 = (46 + b * 14) * sc;
+          const r2 = (66 + b * 32) * sc;
+          c.beginPath();
+          c.moveTo(midX + Math.cos(a) * r1, midY + Math.sin(a) * r1);
+          c.lineTo(midX + Math.cos(a) * r2, midY + Math.sin(a) * r2);
+          c.stroke();
+        }
+      });
+      c.restore();
+    }
+
+    // Step 4: directional slide arrows showing the 2-inch glide into the finger-hook
+    if (k.t >= 3.05 && k.t < 4.0) {
+      c.save();
+      c.lineWidth = 2.6 * sc;
+      c.lineCap = "round";
+      c.lineJoin = "round";
+      const yTop = midY - 76 * sc;
+      const yBot = midY + 76 * sc;
+
+      // Karla slides slightly left <-
+      c.strokeStyle = COL.accent;
+      c.beginPath();
+      c.moveTo(midX + 34 * sc, yTop);
+      c.lineTo(midX - 24 * sc, yTop);
+      c.moveTo(midX - 15 * sc, yTop - 6 * sc);
+      c.lineTo(midX - 24 * sc, yTop);
+      c.lineTo(midX - 15 * sc, yTop + 6 * sc);
+      c.stroke();
+
+      // Charlie slides slightly right ->
+      c.strokeStyle = COL.primary;
+      c.beginPath();
+      c.moveTo(midX - 34 * sc, yBot);
+      c.lineTo(midX + 24 * sc, yBot);
+      c.moveTo(midX + 15 * sc, yBot - 6 * sc);
+      c.lineTo(midX + 24 * sc, yBot);
+      c.lineTo(midX + 15 * sc, yBot + 6 * sc);
+      c.stroke();
+      c.restore();
+    }
+
+    // Step 5 snap sparks on fingertips
+    if (k.t >= 4.0 && k.snap > 0.02 && k.snap < 0.96) {
+      const s = k.snap;
+      const fade = 1 - s;
+      [[cX + 14 * sc, cY - 36 * sc, COL.primary], [kX - 14 * sc, kY - 36 * sc, COL.accent]].forEach(([sx, sy, col]) => {
+        c.save();
+        c.translate(sx, sy);
+        c.globalAlpha = fade;
+        c.strokeStyle = col;
+        c.lineWidth = 2.6 * sc;
+        c.lineCap = "round";
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2;
+          c.beginPath();
+          c.moveTo(Math.cos(a) * (10 + s * 8) * sc, Math.sin(a) * (10 + s * 8) * sc);
+          c.lineTo(Math.cos(a) * (20 + s * 18) * sc, Math.sin(a) * (20 + s * 18) * sc);
+          c.stroke();
+        }
+        c.restore();
+      });
+    }
+
+    const capText =
+      k.t < 1 ? "Slight 15° palm cup" :
+      k.t < 2 ? "Air pocket lines up" :
+      k.t < 3 ? "Rim seal → crisp pop" :
+      k.t < 4 ? "Slide + hook fingers" :
+      finishMode === "hug" ? "Hold lock steady" :
+      finishMode === "snap" ? "Glide off + snap" : "Clean uncurl";
+    const capBg = k.t >= 2 && k.t < 3 ? COL.accent : COL.ink;
+    drawPillLabel(c, capText, midX, 28 * sc, capBg, COL.onDark, Math.max(12, Math.round(13 * sc)));
+
+    drawPillLabel(c, "Charlie's right", w * 0.27, h - 22 * sc, COL.primarySoft, COL.primary, Math.max(11, Math.round(12 * sc)));
+    drawPillLabel(c, "Karla's right", w * 0.73, h - 22 * sc, COL.accentSoft, COL.accent, Math.max(11, Math.round(12 * sc)));
+
+    c.restore();
+  }
+
+  function renderFrame() {
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, cw, ch);
+    ctx.fillStyle = COL.surface;
+    ctx.fillRect(0, 0, cw, ch);
+
+    const k = getKinematics(timeline);
+
+    if (viewMode === "split" && isDesktop()) {
+      const half = Math.floor(cw / 2);
+      drawBodyScene(ctx, 0, 0, half, ch, k);
+      drawHandsScene(ctx, half, 0, cw - half, ch, k);
+      ctx.fillStyle = COL.shape;
+      ctx.fillRect(half - 2, 16, 4, ch - 32);
+    } else if (viewMode === "hands") {
+      drawHandsScene(ctx, 0, 0, cw, ch, k);
+    } else {
+      drawBodyScene(ctx, 0, 0, cw, ch, k);
+    }
+
+    ctx.restore();
+  }
+
+  function tick(ts) {
+    if (!lastTs) lastTs = ts;
+    const dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+
+    if (playing && !dragging) {
+      const rate = slowMo ? 0.34 : 0.68;
+      timeline += dt * rate;
+      if (loopSingle) {
+        if (timeline >= activeStep + 1 || timeline < activeStep) {
+          timeline = activeStep;
+        }
+      } else {
+        if (timeline >= 5.0) timeline -= 5.0;
+        const s = Math.min(4, Math.floor(timeline));
+        if (s !== activeStep) {
+          activeStep = s;
+          updateCopy(activeStep);
+        }
+      }
+      scrubber.value = Math.round(timeline * 100);
+    }
+
+    renderFrame();
+    requestAnimationFrame(tick);
+  }
+
+  window.__dap = {
+    setStep(i, frac = 0.5) {
+      playing = false;
+      playBtn.textContent = "Play";
+      activeStep = clamp(i, 0, 4);
+      timeline = activeStep + frac;
+      scrubber.value = Math.round(timeline * 100);
+      updateCopy(activeStep);
+      renderFrame();
+    },
+    setView(v) {
+      viewMode = v;
+      syncViewButtons();
+      resizeCanvas();
+      renderFrame();
+    },
+    setFinish(f) {
+      finishMode = f;
+      finishBtns.forEach(x => x.classList.toggle("on-accent", x.dataset.finish === f));
+      updateCopy(activeStep);
+      renderFrame();
+    }
+  };
+
+  syncViewButtons();
+  updateCopy(0);
+  resizeCanvas();
+  requestAnimationFrame(tick);
+})();
+</script>
+
+<script>
+window.TLW_CONFIDENCE = {
+  score: 8,
+  holds: "2D studio hands show the 15-degree cup, rim-to-rim pop, and finger hook clearly, though real-life rhythm still takes a couple tries together.",
+  next: "Watch Full run at 0.5x slow first, then switch to 1x speed and pick your Step 5 finish style together."
+};
+</script>
+<script src="/tlw.js"></script>
+</body>
+</html>
