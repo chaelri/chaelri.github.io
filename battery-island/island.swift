@@ -8868,9 +8868,19 @@ enum CometPhone {
         let post = { center.postNotificationName(Notification.Name("com.charlie.comet"), object: nil, userInfo: d, deliverImmediately: true) }
         let pid = (try? String(contentsOfFile: blingDir + "/comet.pid", encoding: .utf8)).flatMap { pid_t($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
         if let pid, kill(pid, 0) == 0 { return post() }
-        // It was quit: wake it first
-        let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/launchctl"); p.arguments = ["kickstart", "gui/\(getuid())/com.charlie.comet"]; try? p.run()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: post)
+        // It was quit or unloaded: bootstrap + kickstart it first
+        DispatchQueue.global(qos: .userInitiated).async {
+            let uid = getuid()
+            let plist = NSHomeDirectory() + "/Library/LaunchAgents/com.charlie.comet.plist"
+            func sh(_ args: [String]) {
+                let p = Process(); p.executableURL = URL(fileURLWithPath: args[0]); p.arguments = Array(args.dropFirst())
+                p.standardOutput = FileHandle.nullDevice; p.standardError = FileHandle.nullDevice
+                try? p.run(); p.waitUntilExit()
+            }
+            sh(["/bin/launchctl", "bootstrap", "gui/\(uid)", plist])
+            sh(["/bin/launchctl", "kickstart", "gui/\(uid)/com.charlie.comet"])
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: post)
+        }
     }
     // Pictures from the phone's camera, kept where Comet keeps pasted ones and gone after a day.
     static func pictures(_ raw: Any?) -> String {
