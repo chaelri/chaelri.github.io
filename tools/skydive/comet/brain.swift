@@ -384,11 +384,23 @@ final class Brain {
                         scheduleNextThought()   // "Done" is the answer's word, not one for every click
                     } else if let td = s["thought_delta"] as? String, let line = Self.shortLine(td) {
                         emitThought(line)
-                    } else if stType == "agent_response", stState == "DONE", let line = Self.shortLine(said) {
-                        let myTurn = turn, mySeq = thoughtSeq
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
-                            guard let self, self.busy, self.turn == myTurn, self.thoughtSeq == mySeq else { return }
-                            self.emitThought(line)
+                    } else if stType == "agent_response", stState == "DONE" {
+                        if let line = Self.shortLine(said) {
+                            let myTurn = turn, mySeq = thoughtSeq
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+                                guard let self, self.busy, self.turn == myTurn, self.thoughtSeq == mySeq else { return }
+                                self.emitThought(line)
+                            }
+                        }
+                        // agy holds off "result" while any run_command background task is alive; unblock Comet once Gemini already gave its FEEL answer
+                        let answer = said.trimmingCharacters(in: .whitespacesAndNewlines)
+                        if Feel.take(answer).mood != nil {
+                            let myTurn = turn
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in
+                                guard let self, self.busy, self.turn == myTurn else { return }
+                                let c = self.p; self.p = nil; c?.terminate()
+                                self.end(answer, nil)
+                            }
                         }
                     } else if stType == "agent_response", (said.contains(". ") || said.contains("\n")), let line = Self.shortLine(said) {
                         emitThought(line)
@@ -402,6 +414,8 @@ final class Brain {
         }
     }
     private func end(_ raw: String?, _ err: String?) {
+        guard done != nil else { return }
+        turn += 1
         let felt = raw.map(Feel.take), a = felt.map { Bold.tidy($0.text).replacingOccurrences(of: #" ?\((https?://)?(www\.)?[\w-]+(\.[\w-]+)*\.(com|ph|io|me|net|org|ai)(/[^)\s]*)?\)"#, with: "", options: .regularExpression) }; mood = felt?.mood
         // first the same one again, then one that thinks harder, then Charlie hears what was tried
         if err == nil, done != nil, tries < 2, kind == .claude || kind == .gemini, let a, gaveUp(a) {
