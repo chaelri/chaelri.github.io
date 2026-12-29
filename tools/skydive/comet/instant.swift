@@ -238,6 +238,22 @@ func instant(_ raw: String) -> (() -> String)? {
         return { a.terminate(); return "Closing **\(a.localizedName ?? r)**. It asks first if something isn't saved." }
     }
 
+    let ordinals: [(String, Int)] = [
+        ("first|1st|una", 1), ("second|2nd|pangalawa|ikalawa", 2), ("third|3rd|3k|pangatlo|ikatlo", 3),
+        ("fourth|4th|pang-?apat", 4), ("fifth|5th|panlima", 5), ("sixth|6th|pang-?anim", 6),
+        ("seventh|7th|pampito", 7), ("eighth|8th|pangwalo", 8), ("ninth|9th|pansiyam", 9), ("tenth|10th|pangsampu", 10)
+    ]
+    if let r = rest("(open|launch|click|buksan( mo)?( ang| yung)?) (the )?") {
+        let unread = r.range(of: #"\b(unread|hindi pa nababasa)\b"#, options: .regularExpression) != nil
+        let clean = r.replacingOccurrences(of: #"\b(unread|hindi pa nababasa|one|item|chat|video|result)\b"#, with: "", options: .regularExpression).trimmingCharacters(in: .whitespaces)
+        if let hit = ordinals.first(where: { clean.range(of: "^(\($0.0))$", options: .regularExpression) != nil }) {
+            return {
+                _ = sh(sky, unread ? ["item", "\(hit.1)", "unread"] : ["item", "\(hit.1)"])
+                return "Done."
+            }
+        }
+    }
+
     let devo = "https://chaelri.github.io/devo/"
     let sites = ["youtube": "https://www.youtube.com", "yt": "https://www.youtube.com", "gmail": "https://mail.google.com", "my gmail": "https://mail.google.com", "google": "https://www.google.com", "github": "https://github.com", "facebook": "https://www.facebook.com", "messenger": "https://www.messenger.com", "instagram": "https://www.instagram.com", "google drive": "https://drive.google.com", "chatgpt": "https://chatgpt.com", "claude": "https://claude.ai", "google calendar": "https://calendar.google.com", "devo": devo, "devo app": devo, "divo": devo, "divo app": devo, "devotion": devo, "devotion app": devo]
     if let r = rest("(open|launch|go to|buksan( mo)?( ang| yung)?) (the )?"), let u = sites[r] { return { go(u); return "**\(Scene.name(u))** is open." } }

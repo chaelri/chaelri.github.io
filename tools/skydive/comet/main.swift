@@ -397,6 +397,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         ear.setAllowStop(busy)
         guard !busy else { ear.cancel(); return }
         if staying, !paused, !typing, !isSpeaking, !awayPaused, !Mic.drowned() { ear.open(60) }
+        else if Date() < followTill, !paused, !typing, !isSpeaking, !awayPaused, !Mic.drowned() { ear.open(max(1, followTill.timeIntervalSinceNow)) }
     }
     // Three in a row that were not for him: people are talking to each other. He stops passing it on to Haiku for half a minute, then a minute
     // at a time (never longer: it feels like he is deaf), with a paw over his mouth, until his name is said or an answer was wanted after all.
@@ -749,7 +750,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             if images.isEmpty, Nav.maybe(t), instant(t) == nil, case .ask = route(t) { return onTheMap(nil, t) }
         }
         if why == .asked || why == .followUp { compare(t) }
-        if why == .asked, !busy {
+        if (why == .asked || why == .followUp && (active || Date() < followTill) && Jobs.order(t)), !busy {
             // the tiny ones are done here, in about a second; never over work in progress or on overheard talk
             if let run = instant(t) {
                 phoneAsks.remove(t); usedAt = Date()
@@ -806,7 +807,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         case .ask(let q):
             guard !q.isEmpty else { return rest() }
             // the small model on this Mac first: a job it knows is done without Claude
-            let mayLocal = !busy && !judging && (why == .asked || why == .followUp && active && Jobs.order(q)) && !Mirror.shared.isOpen && !claude.wantOpus && !ofPic
+            let mayLocal = !busy && !judging && (why == .asked || why == .followUp && (active || Date() < followTill) && Jobs.order(q)) && !Mirror.shared.isOpen && !claude.wantOpus && !ofPic
             // "play <title>" needs no model: the title is what comes after "play"
             if mayLocal, let title = Jobs.song(q), let job = Jobs.book.jobs.first(where: { $0.name == "play_song" }) { return again(q, job, title, why) }
             // "open the first": means something only on the page he is on
