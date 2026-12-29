@@ -6658,6 +6658,9 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             }
             if ticks % 20 == 0, let data = files.contents(atPath: blingDir + "/usage.json"),
                let usage = try? JSONDecoder().decode(Usage.self, from: data) { self.model.usage = usage; self.checkRefresh(usage) }
+            if ticks % 20 == 0 {
+                self.model.refreshComet()
+            }
             let lowPower = !power || self.model.lidClosed || ProcessInfo.processInfo.isLowPowerModeEnabled
             let liveEvery = lowPower ? (self.model.lidClosed && !self.phoneLooking ? 16 : 8) : 4
             let remoteEvery = lowPower ? 8 : 4
@@ -7349,6 +7352,10 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         case "awake":
             AlwaysOn.toggle()
             DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in self?.model.remoteAwake = AlwaysOn.state(); self?.model.remoteLid = AlwaysOn.lid() }
+        case "cometPower":
+            let next = (c["on"] as? Bool) ?? !model.cometOn
+            model.setComet(next)
+            publishRemote()
         case "sleep": AlwaysOn.command("sleep")
         case "saver":
             model.lidSaver.toggle()
@@ -7557,7 +7564,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                   let val = Int(line.dropFirst(6)) else { return 100 }
             return val
         }()
-        r.put("state", ["approved": true, "on": true, "vapid": WebPush.publicKey, "push": WebPush.subscription != nil, "beat": Int(Date().timeIntervalSince1970 / 60), "awake": model.remoteAwake, "lid": model.remoteLid, "clam": model.lidClosed, "saver": model.lidSaver, "lidMode": model.lidMode, "lowPower": ProcessInfo.processInfo.isLowPowerModeEnabled, "listenerPending": model.listenerRequested && !model.listenerClosedApps, "sched": model.schedJSON, "battery": model.battery, "batteryLimit": batteryLimit, "charging": model.charging, "temp": model.temp?.soc.map { Int($0.rounded()) } ?? NSNull(), "deploy": model.deployLevel, "deployText": model.deployText, "blog": model.batLog.json,
+        r.put("state", ["approved": true, "on": true, "vapid": WebPush.publicKey, "push": WebPush.subscription != nil, "beat": Int(Date().timeIntervalSince1970 / 60), "awake": model.remoteAwake, "lid": model.remoteLid, "clam": model.lidClosed, "saver": model.lidSaver, "lidMode": model.lidMode, "comet": model.cometOn, "lowPower": ProcessInfo.processInfo.isLowPowerModeEnabled, "listenerPending": model.listenerRequested && !model.listenerClosedApps, "sched": model.schedJSON, "battery": model.battery, "batteryLimit": batteryLimit, "charging": model.charging, "temp": model.temp?.soc.map { Int($0.rounded()) } ?? NSNull(), "deploy": model.deployLevel, "deployText": model.deployText, "blog": model.batLog.json,
                         "chats": model.live.filter { model.hidden[$0.id] == nil }.map {
                             let tp = tlwPages(for: tlwPids($0.id, $0.pids), conv: $0.id)
                             return ["id": $0.id, "name": $0.name, "state": $0.state, "detail": $0.detail, "shells": $0.shells ?? 0, "jobs": shellJobsPayload($0.jobs ?? []), "ctx": contextTokens($0.transcript), "tlw": tp.first?.url ?? "", "tlwTitle": tp.first?.title ?? "", "tlws": tp.map { ["url": $0.url, "title": $0.title, "keep": $0.keep] }] } + codexRow(),

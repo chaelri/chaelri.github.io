@@ -792,6 +792,7 @@ html.portRotR{--st:env(safe-area-inset-right);--sb:env(safe-area-inset-left);--s
 <div class="veil hide" id="sheet"><div class="sheet">
   <h2>MacBook Pro</h2>
   <div class="sw"><span class="t"><b>Comet brain</b><i>Default model when you talk or type</i></span><div class="cmBrain" role="group" aria-label="Comet brain"><button type="button" id="cmBrainGem" data-brain="gemini">Gemini</button><button type="button" id="cmBrainCla" data-brain="claude">Claude</button></div></div>
+  <button class="sw" id="cmPower" role="switch"><span class="t">Comet on Mac<i>Turn off to stop Comet completely and save battery</i></span><span class="tg" id="cmPowerTg"></span></button>
   <button class="sw" id="cmActive" role="switch"><span class="t">Active mode<i>On the Mac, Comet answers without hearing his name</i></span><span class="tg"></span></button>
   <button class="sw" id="cmEar" role="switch"><span class="t">Mac listening<i>Turn off to close Comet's mic on the Mac</i></span><span class="tg"></span></button>
   <button class="sw" id="cmWhere" role="switch"><span class="t">Share my location<i id="cmWhereI">Shows this iPhone on the Mac's map while this is open</i></span><span class="tg"></span></button>
@@ -1109,6 +1110,8 @@ function render() {
   $("macPill").setAttribute("aria-label", stale ? "Mac offline" : st.awake ? "Mac, Always On" : "Mac");
   $("awakeTg").classList.toggle("on", !!st.awake);
   $("saverTg").classList.toggle("on", !!st.saver);
+  $("cmPowerTg").classList.toggle("on", !!st.comet);
+  $("cmPower").setAttribute("aria-checked", st.comet ? "true" : "false");
   $("notifyTg").classList.toggle("on", !!st.push);
   $("macInfo").textContent = (stale ? "Mac is off or asleep"
       : st.clam ? (st.lid ? "Lid closed, Mac still on" : "Lid closed, Mac about to sleep")
@@ -1821,6 +1824,7 @@ setInterval(() => {   // ring: time since the last row, out of the gap to the ne
 }, 250);
 
 $("awake").onclick = () => { send("awake"); $("awakeTg").classList.toggle("on"); };
+$("cmPower").onclick = () => { const on = !$("cmPowerTg").classList.contains("on"); $("cmPowerTg").classList.toggle("on", on); send("cometPower", {on}); };
 const ta = $("text");
 if (window.visualViewport) visualViewport.onresize = () => document.body.classList.toggle("kb", visualViewport.height < innerHeight - 120);
 // Past 3 lines the reply opens full screen; Close keeps the draft.
