@@ -328,6 +328,11 @@ struct Moment: Equatable {
         hush(); pending = ""; pretend?.cancel()
         if paired { Task { await send(["do": "stop"]) } } else { scene.busy = false; scene.st = "stop"; scene.answer = "Stopped." }
     }
+    func turnOff() {
+        hush(); pending = ""; pretend?.cancel()
+        if paired { Task { await send(["do": "poweroff"]) } }
+        scene.busy = false; scene.st = "say"; scene.answer = "Comet turned off on your Mac."
+    }
 
     // `-demo 1` at launch, without a pairing: a log and a learned list to look at. `-demo 2`: an answer on top of it.
     func sample() {
@@ -657,7 +662,7 @@ struct Home: View {
         if comet.scene.busy { return comet.scene.now.isEmpty ? comet.scene.steps.last ?? "Thinking…" : comet.scene.now }
         return comet.answered ? comet.scene.answer.replacingOccurrences(of: "**", with: "") : ""
     }
-    private var pills: some View { HStack(spacing: 0) { pill("Maps", icon: "mappin.and.ellipse") { whereTo = true }; if !comet.mind.isEmpty { pill("Learned") { learned = true } } } }
+    private var pills: some View { HStack(spacing: 0) { pill("Maps", icon: "mappin.and.ellipse") { whereTo = true }; if !comet.mind.isEmpty { pill("Learned") { learned = true } }; pill("Off", icon: "power") { comet.turnOff() } } }
     private func pill(_ name: String, icon: String? = nil, _ go: @escaping () -> Void) -> some View {
         Button(action: go) {
             HStack(spacing: 4) {

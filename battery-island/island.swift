@@ -8903,6 +8903,19 @@ enum CometPhone {
         pushLog("comet: phone \(what)")
         switch what {
         case "listen", "cancel", "stop", "dismiss", "clearlog": tell(["phone": what, "cid": id])
+        case "poweroff":
+            DispatchQueue.global(qos: .userInitiated).async {
+                let uid = getuid()
+                func sh(_ args: [String]) {
+                    let p = Process(); p.executableURL = URL(fileURLWithPath: args[0]); p.arguments = Array(args.dropFirst())
+                    p.standardOutput = FileHandle.nullDevice; p.standardError = FileHandle.nullDevice
+                    try? p.run(); p.waitUntilExit()
+                }
+                sh(["/bin/launchctl", "bootout", "gui/\(uid)/com.charlie.comet"])
+                sh(["/usr/bin/pkill", "-x", "whisper-server"])
+                sh(["/usr/bin/pkill", "-f", "/tools/skydive/comet/comet"])
+                try? FileManager.default.removeItem(atPath: blingDir + "/comet.pid")
+            }
         case "trip": if let t = c["trip"] as? String, t.count < 400_000 { tell(["phone": what, "trip": t]) }
         case "tripEnd": tell(["phone": what, "id": c["id"] as? String ?? ""])
         case "goPlace": tell(["phone": what, "id": String((c["id"] as? String ?? "").prefix(120)), "by": String((c["by"] as? String ?? "").prefix(16)), "cid": id])
