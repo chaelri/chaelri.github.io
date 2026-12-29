@@ -2323,7 +2323,7 @@ func history(_ path: String) -> [Message] {
     var pendingTurn: (id: String, ms: Double, stamp: String)? = nil
     func flushTurn() { if let p = pendingTurn { pendingTurn = nil; add(p.id, .done, turnLine(p.id, p.ms, p.stamp)) } }
     func add(_ id: String, _ kind: Message.Kind, _ raw: String, _ images: [String] = []) {
-        let text = typedOpus(unpasted(raw).trimmingCharacters(in: .whitespacesAndNewlines))
+        let text = typedPlan(typedOpus(unpasted(raw).trimmingCharacters(in: .whitespacesAndNewlines)))
         if text.isEmpty { return }
         // A background job that ended: the terminal's green (or red) dot line.
         if text.hasPrefix("<task-notification>") {
@@ -2366,9 +2366,9 @@ func history(_ path: String) -> [Message] {
         }
         guard let row = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
               let type = row["type"] as? String, let uuid = row["uuid"] as? String else { continue }
-        // Pictures sent with /opus are logged on the hidden row that follows it.
+        // Pictures sent with /opus or /plan are logged on the hidden row that follows it.
         if type == "user", row["isMeta"] as? Bool == true, let said = out.last, said.kind == .me, said.id == row["parentUuid"] as? String,
-           hasOpusPrefix(said.text), let blocks = (row["message"] as? [String: Any])?["content"] as? [[String: Any]] {
+           hasOpusPrefix(said.text) || hasPlanPrefix(said.text), let blocks = (row["message"] as? [String: Any])?["content"] as? [[String: Any]] {
             out[out.count - 1] = Message(id: said.id, kind: .me, text: said.text, images: saved(blocks, said.id))
         }
         guard row["isMeta"] as? Bool != true, row["isSidechain"] as? Bool != true, row["isCompactSummary"] as? Bool != true else { continue }
@@ -2709,17 +2709,42 @@ func withoutOpusPrefix(_ message: Message) -> Message {
     var out = message; out.text = stripOpusPrefix(message.text); return out
 }
 // The transcript logs it as <command-name> tags; put back what was typed.
-func typedOpus(_ text: String) -> String {
-    guard text.contains("<command-name>/opus</command-name>"), let a = text.range(of: "<command-args>"),
+func typedSlashCommand(_ name: String, in text: String) -> String {
+    guard text.contains("<command-name>/\(name)</command-name>"), let a = text.range(of: "<command-args>"),
           let b = text.range(of: "</command-args>", options: .backwards), a.upperBound <= b.lowerBound else { return text }
-    return "/opus " + text[a.upperBound..<b.lowerBound]
+    return "/\(name) " + text[a.upperBound..<b.lowerBound]
 }
+func typedOpus(_ text: String) -> String { typedSlashCommand("opus", in: text) }
 struct OpusPill: View {
     var body: some View {
         Text("opus").font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(.white)
             .padding(.horizontal, 12).frame(height: 24)
             .background(Capsule().fill(opusGradient))
             .accessibilityLabel("Claude Opus 5.6 high")
+    }
+}
+
+// "/plan" runs a no-build planning turn on the highest Neon or Opus depending on the active model.
+let planGradient = LinearGradient(stops: [
+    .init(color: Color(red: 0.239, green: 0.314, blue: 0.878), location: 0),
+    .init(color: Color(red: 0.031, green: 0.569, blue: 0.698), location: 1)], startPoint: .leading, endPoint: .trailing)
+let planWirePrefix = "[Plan mode — research thoroughly, suggest the best approach and alternatives, and present a clear implementation plan. Do not edit files or build anything yet.] "
+func hasPlanPrefix(_ text: String) -> Bool { text.range(of: #"^\s*/plan\s+\S"#, options: [.regularExpression, .caseInsensitive]) != nil }
+func stripPlanPrefix(_ text: String) -> String {
+    guard hasPlanPrefix(text), let r = text.range(of: #"^\s*/plan\s+"#, options: [.regularExpression, .caseInsensitive]) else { return text }
+    return String(text[r.upperBound...])
+}
+func withoutPlanPrefix(_ message: Message) -> Message {
+    guard hasPlanPrefix(message.text) else { return message }
+    var out = message; out.text = stripPlanPrefix(message.text); return out
+}
+func typedPlan(_ text: String) -> String { typedSlashCommand("plan", in: text) }
+struct PlanPill: View {
+    var body: some View {
+        Text("plan").font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(.white)
+            .padding(.horizontal, 12).frame(height: 24)
+            .background(Capsule().fill(planGradient))
+            .accessibilityLabel("Plan mode")
     }
 }
 
@@ -2751,8 +2776,9 @@ struct MessageView: View {
                         if hasDeepPrefix(message.text) { DeepPill() }
                         else if hasNeonPrefix(message.text) { NeonPill() }
                         else if hasOpusPrefix(message.text) { OpusPill() }
+                        else if hasPlanPrefix(message.text) { PlanPill() }
                         else if hasAstraPrefix(message.text) { AstraPill() }
-                        Text(tagged(hasDeepPrefix(message.text) ? withoutDeepPrefix(message) : withoutAstraPrefix(withoutOpusPrefix(withoutNeonPrefix(message))), accent: accent)).font(term(12))
+                        Text(tagged(hasDeepPrefix(message.text) ? withoutDeepPrefix(message) : withoutPlanPrefix(withoutAstraPrefix(withoutOpusPrefix(withoutNeonPrefix(message)))), accent: accent)).font(term(12))
                     }
                         .fixedSize(horizontal: false, vertical: true)
                         .foregroundStyle(.white)
@@ -2884,7 +2910,7 @@ func firstAsk(_ file: FileHandle) -> String? {
               let content = (row["message"] as? [String: Any])?["content"] else { continue }
         let raw = content as? String
             ?? (content as? [[String: Any]])?.compactMap { $0["text"] as? String }.joined(separator: " ") ?? ""
-        let text = typedOpus(raw).replacingOccurrences(of: "(?s)<([a-z_-]+)[^>]*>.*?</\\1[^>]*>|\\[Image[^\\]]*\\]", with: "", options: .regularExpression)
+        let text = typedPlan(typedOpus(raw)).replacingOccurrences(of: "(?s)<([a-z_-]+)[^>]*>.*?</\\1[^>]*>|\\[Image[^\\]]*\\]", with: "", options: .regularExpression)
             .split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
         if !text.isEmpty && !text.hasPrefix("[Request") { return String(text.prefix(60)) }
     }
@@ -3110,7 +3136,9 @@ func agyUserText(_ raw: String) -> String {
         text = String(text[start.upperBound..<end.lowerBound])
     }
     text = text.replacingOccurrences(of: "\\[image: [^\\]]+\\]", with: "", options: .regularExpression)
-    return text.trimmingCharacters(in: .whitespacesAndNewlines)
+    text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    if text.hasPrefix(planWirePrefix) { text = "/plan " + text.dropFirst(planWirePrefix.count) }
+    return text
 }
 
 func agyToolMessage(id: String, name: String, params: [String: Any]) -> Message {
@@ -4859,7 +4887,7 @@ struct TextArea: NSViewRepresentable {
         }
         func textView(_ view: NSTextView, doCommandBy command: Selector) -> Bool {
             if command == #selector(NSResponder.cancelOperation(_:)) { if area.escInterrupts { area.skip() } else { area.cancel() }; return true }
-            if command == #selector(NSResponder.insertTab(_:)), let target = slashAutocompleteTarget(view.string, includeNeon: area.model.isGeminiHydrogenSession, includeOpus: area.model.provider == 0 || area.model.isGeminiSonnetSession, includeAstra: area.model.provider == 1) {
+            if command == #selector(NSResponder.insertTab(_:)), let target = slashAutocompleteTarget(view.string, includeNeon: area.model.isGeminiHydrogenSession, includeOpus: area.model.provider == 0 || area.model.isGeminiSonnetSession, includePlan: area.model.provider == 0 || area.model.provider == 2, includeAstra: area.model.provider == 1) {
                 view.string = "/\(target) "
                 area.model.draft = view.string
                 fit(view)
@@ -4928,15 +4956,17 @@ struct TextArea: NSViewRepresentable {
     }
 }
 
-func slashAutocompleteTarget(_ draft: String, includeNeon: Bool = false, includeOpus: Bool = false, includeAstra: Bool = false) -> String? {
+func slashAutocompleteTarget(_ draft: String, includeNeon: Bool = false, includeOpus: Bool = false, includePlan: Bool = false, includeAstra: Bool = false) -> String? {
     guard draft.range(of: #"^/[a-z]*$"#, options: [.regularExpression, .caseInsensitive]) != nil else { return nil }
     let q = String(draft.dropFirst()).lowercased()
     if includeNeon && (q == "n" || (q.count > 0 && "neon".hasPrefix(q))) { return "neon" }
+    if includePlan && !q.isEmpty && "plan".hasPrefix(q) { return "plan" }
     if q.isEmpty || "deep".hasPrefix(q) { return "deep" }
     if includeOpus && "opus".hasPrefix(q) { return "opus" }
     if includeAstra && !q.isEmpty && "astra".hasPrefix(q) { return "astra" }
     if "btw".hasPrefix(q) { return "btw" }
     if includeNeon && q.isEmpty { return "neon" }
+    if includePlan && q.isEmpty { return "plan" }
     return nil
 }
 
@@ -4993,9 +5023,17 @@ struct ReplyField: View {
                 }
                 .frame(height: 40)
             }
-            if let target = slashAutocompleteTarget(model.draft, includeNeon: model.isGeminiHydrogenSession, includeOpus: model.provider == 0 || model.isGeminiSonnetSession, includeAstra: model.provider == 1) {
+            if let target = slashAutocompleteTarget(model.draft, includeNeon: model.isGeminiHydrogenSession, includeOpus: model.provider == 0 || model.isGeminiSonnetSession, includePlan: model.provider == 0 || model.provider == 2, includeAstra: model.provider == 1) {
                 let q = String(model.draft.dropFirst()).lowercased()
                 HStack(spacing: 8) {
+                    if (model.provider == 0 || model.provider == 2) && (q.isEmpty || "plan".hasPrefix(q)) {
+                        Button { model.draft = "/plan " } label: {
+                            Text("/plan").font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                                .padding(.horizontal, 12).frame(height: 24)
+                                .background(Capsule().fill(planGradient))
+                        }
+                        .buttonStyle(.plain)
+                    }
                     if q.isEmpty || "deep".hasPrefix(q) {
                         Button { model.draft = "/deep " } label: {
                             Text("/deep").font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(.white)
@@ -5049,7 +5087,7 @@ struct ReplyField: View {
                                 .font(term(12)).foregroundStyle(.white.opacity(0.45))
                                 .padding(.leading, 11).padding(.top, 10)
                                 .allowsHitTesting(false)
-                        } else if let target = slashAutocompleteTarget(model.draft, includeNeon: model.isGeminiHydrogenSession, includeOpus: model.provider == 0 || model.isGeminiSonnetSession, includeAstra: model.provider == 1) {
+                        } else if let target = slashAutocompleteTarget(model.draft, includeNeon: model.isGeminiHydrogenSession, includeOpus: model.provider == 0 || model.isGeminiSonnetSession, includePlan: model.provider == 0 || model.provider == 2, includeAstra: model.provider == 1) {
                             let suffix = String(target.dropFirst(max(0, model.draft.count - 1)))
                             HStack(spacing: 0) {
                                 Text(model.draft).font(term(12)).foregroundStyle(.clear)
@@ -7684,12 +7722,17 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         let baseModel = model.externalChats[idx].modelId ?? AgyCLI.model
         if model.externalChats[idx].modelId == nil { model.externalChats[idx].modelId = baseModel; model.saveCodex() }
-        let useNeon = (baseModel.hasPrefix("gemini-4-hydrogen") || baseModel.hasPrefix("gemini-hydrogen")) && hasNeonPrefix(combinedText)
-        let useOpus = baseModel.hasPrefix("claude-sonnet") && hasOpusPrefix(combinedText)
+        let usePlan = hasPlanPrefix(combinedText)
+        let isHydrogen = baseModel.hasPrefix("gemini-4-hydrogen") || baseModel.hasPrefix("gemini-hydrogen") || baseModel.hasPrefix("gemini-4-neon")
+        let isClaudeAgy = baseModel.hasPrefix("claude-sonnet") || baseModel.hasPrefix("claude-opus")
+        let useNeon = isHydrogen && (hasNeonPrefix(combinedText) || usePlan)
+        let useOpus = isClaudeAgy && (hasOpusPrefix(combinedText) || usePlan)
         let chosenModel = useNeon ? "gemini-4-neon-xhigh" : useOpus ? "claude-opus-5-5-high" : baseModel
         var arguments = ["--model", chosenModel, "--dangerously-skip-permissions", "--output-format", "stream-json"]
+        if usePlan { arguments += ["--mode", "plan"] }
         if let thread = model.externalChats[idx].thread { arguments += ["--conversation", thread] }
-        var prompt = rewritingBtw(useNeon ? stripNeonPrefix(combinedText) : useOpus ? stripOpusPrefix(combinedText) : combinedText)
+        let stripped = usePlan ? stripPlanPrefix(combinedText) : useNeon ? stripNeonPrefix(combinedText) : useOpus ? stripOpusPrefix(combinedText) : combinedText
+        var prompt = rewritingBtw(usePlan ? planWirePrefix + stripped : stripped)
         for image in combinedImages { prompt += "\n[image: \(image)]" }
         arguments += ["-p", prompt]
         let output = Pipe()
