@@ -48,7 +48,7 @@ enum Whisper {
     }
     // He speaks English and Tagalog only. Left to guess, Whisper heard him as Indonesian, Japanese or Portuguese
     // (12 of 40 clips), so a guess outside those two is written down again in the likelier one of them.
-    static func text(_ s: [Float], port: Int, language: String? = nil, more: [String] = [], done: @escaping (String?) -> Void) {   // more: names worth listening for just now
+    static func text(_ s: [Float], port: Int, language: String? = nil, more: [String] = [], allowRetry: Bool = true, done: @escaping (String?) -> Void) {   // more: names worth listening for just now
         let hint = Personal.hint + (more.isEmpty ? "" : " " + more.joined(separator: ", ") + ".")
         let b = "comet-\(UUID().uuidString)"
         var r = URLRequest(url: URL(string: "http://127.0.0.1:\(port)/inference")!); r.httpMethod = "POST"; r.timeoutInterval = 20
@@ -59,8 +59,8 @@ enum Whisper {
         body.append(wav(s)); body.append(Data("\r\n--\(b)--\r\n".utf8)); r.httpBody = body
         URLSession.shared.dataTask(with: r) { d, _, _ in
             guard let d, let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let t = j["text"] as? String else { return done(nil) }
-            if language == nil, !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let heard = j["language"] as? String, !["english", "tagalog", "en", "tl"].contains(heard) {
-                return text(s, port: port, language: "en", more: more, done: done)
+            if allowRetry, language == nil, !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let heard = j["language"] as? String, !["english", "tagalog", "en", "tl"].contains(heard) {
+                return text(s, port: port, language: "en", more: more, allowRetry: false, done: done)
             }
             let c = t.replacingOccurrences(of: #"\bTaglish:|\[[A-Z_ ]+\]|\([a-z ]+\)|\*[a-z ]+\*"#, with: "", options: [.regularExpression, .caseInsensitive]).split(whereSeparator: \.isWhitespace).joined(separator: " ")
             // what Whisper writes when there was nothing to hear
@@ -184,7 +184,7 @@ final class Ear {
     private var alive: [Float]? = []
     func check() { q.async { self.alive = [] } }
     private var pre: [[Float]] = [], seg: [Float] = [], rest: [Float] = []
-    private var inSeg = false, trimmed = false, loud = 0, quiet = 0, checked = 0, busy = false, id = 0
+    private var inSeg = false, trimmed = false, loud = 0, quiet = 0, checked = 0, busy = false, id = 0, passiveMisses = 0
     private var command = false, called = false, noticed = false, allowStop = false, cutIn = false, deadline = 0, clock = 0, floor: Float = 0.004, deaf = false
     private var namedTill = 0   // only his name so far: what he says next is the request
     private var words = 0, grewAt = 0, peak: Float = 0, gen = 0, said = ""   // said: the words so far, written down by the fast one
@@ -211,7 +211,7 @@ final class Ear {
     } }
     func cancel() { q.async { self.gen += 1; self.command = false; self.called = false; self.reset() } }
     func setDeaf(_ d: Bool) { q.async { self.deaf = d; self.reset() } }
-    private func reset() { hushed(); inSeg = false; seg = []; pre = []; loud = 0; quiet = 0; checked = 0; trimmed = false; id += 1; busy = false; words = 0; grewAt = 0; peak = 0; said = ""; noticed = false; sure = nil; eot = nil; eotBusy = false; spec = nil }
+    private func reset() { hushed(); inSeg = false; seg = []; pre = []; loud = 0; quiet = 0; checked = 0; trimmed = false; id += 1; busy = false; passiveMisses = 0; words = 0; grewAt = 0; peak = 0; said = ""; noticed = false; sure = nil; eot = nil; eotBusy = false; spec = nil }
 
     // Tier classification for fast-path instants: safe reversible commands fire at 0.15s; careful ones (close/lock) wait 0.65s.
     static func quickTier(_ t: String) -> InstantTier {
@@ -273,7 +273,7 @@ final class Ear {
             pre.append(f); if pre.count > 12 { pre.removeFirst() }
             loud = on ? loud + 1 : 0
             if loud >= 3 {
-                inSeg = true; seg = pre.flatMap { $0 }; quiet = 0; checked = 0; trimmed = false; id += 1; busy = false; words = 0; grewAt = 0; peak = 0; said = ""; sure = nil; eot = nil; eotBusy = false; spec = nil
+                inSeg = true; seg = pre.flatMap { $0 }; quiet = 0; checked = 0; trimmed = false; id += 1; busy = false; passiveMisses = 0; words = 0; grewAt = 0; peak = 0; said = ""; sure = nil; eot = nil; eotBusy = false; spec = nil
                 if command { DispatchQueue.main.async { LocalAI.shared.wake() } }
             }
             else if command, clock > deadline { command = false; onNothing() }
@@ -353,17 +353,19 @@ final class Ear {
         // keep the last breath of talk, so "..., Comet" at the end still has its request
         if seg.count > 15 * sec { let n = seg.count - 12 * sec; seg.removeFirst(n); checked = max(0, checked - n); trimmed = true }
         let ended = quiet > Int(0.45 * 16000), long = seg.count > 4 * sec
+        let passiveInterval = (long || passiveMisses >= 2) ? Int(2.5 * 16000) : Int(0.35 * 16000)
         // long unbroken sound is music, a video or a conversation: look less often, and only at the newest part
-        if ended || (!busy && seg.count >= sec * 3 / 4 && seg.count - checked > (long ? 3 * sec / 2 : Int(0.35 * 16000))) {
+        if ended || (!busy && seg.count >= sec * 3 / 4 && seg.count - checked > passiveInterval) {
             checked = seg.count; busy = true
             let me = id, snap = seg, was = trimmed, at = clock
-            Whisper.text(long ? Array(seg.suffix(4 * sec)) : snap, port: Whisper.fast) { t in self.q.async {
+            Whisper.text(long ? Array(seg.suffix(4 * sec)) : snap, port: Whisper.fast, allowRetry: false) { t in self.q.async {
                 if me == self.id { self.busy = false }
                 guard let raw = t, !raw.isEmpty, !self.command, !self.deaf else { return }
                 let t = Fixes.apply(raw)
                 self.log("heard: \(t)")
                 let c = Name.call(t, cut: long || was, more: !ended)
                 if c == .none {
+                    if me == self.id { self.passiveMisses += 1 }
                     if ended, t.split(separator: " ").count >= 2 {
                         let r = (snap.reduce(0) { $0 + $1 * $1 } / Float(max(1, snap.count))).squareRoot()
                         if r >= 0.012 { self.onOverheard(snap, r) }
