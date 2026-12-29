@@ -204,23 +204,8 @@ func mouse(_ t: CGEventType, _ p: CGPoint, clicks: Int64 = 1) {
     post(e)
 }
 // A short eased arc instead of a jump: Charlie can follow it, and pages get real hover events.
-var startedFromComet = false
-func cometOrigin() -> CGPoint? {
-    let path = NSHomeDirectory() + "/bling/comet-pos.json"
-    guard let d = FileManager.default.contents(atPath: path),
-          let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
-          let x = (j["x"] as? NSNumber)?.doubleValue,
-          let y = (j["y"] as? NSNumber)?.doubleValue else { return nil }
-    return CGPoint(x: x, y: y)
-}
 func glide(_ to: CGPoint, drag: Bool = false) {
-    var from = CGEvent(source: nil)?.location ?? to
-    if !drag, !startedFromComet, let s = NSScreen.screens.first {
-        startedFromComet = true
-        from = cometOrigin() ?? CGPoint(x: s.frame.midX, y: 74)
-        mouse(.mouseMoved, from)
-        usleep(16000)
-    }
+    let from = CGEvent(source: nil)?.location ?? to
     let d = hypot(to.x - from.x, to.y - from.y), secs = drag ? min(0.09, 0.035 + d / 18000) : min(0.28, 0.10 + d / 6000), n = max(1, Int(secs * 120))
     let bend = min(24, d * 0.03), nx = d > 0 ? -(to.y - from.y) / d : 0, ny = d > 0 ? (to.x - from.x) / d : 0
     for i in 1...n {
