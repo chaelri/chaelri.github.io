@@ -61,7 +61,8 @@ enum Fixes {
             }
         }
         if t.isEmpty { return t }
-        if let w = whole[key(t)] { return w }
-        return words.reduce(t) { s, f in f.0.stringByReplacingMatches(in: s, range: NSRange(s.startIndex..., in: s), withTemplate: f.1) }
+        let s = whole[key(t)] ?? words.reduce(t) { s, f in f.0.stringByReplacingMatches(in: s, range: NSRange(s.startIndex..., in: s), withTemplate: f.1) }
+        // Whisper's usual spelling of the name, only where the name goes: at the very start
+        return s.replacingOccurrences(of: #"(?i)^(\W*(?:(?:hey|okay|ok)\W+)?)(?:comment|komet|commet)\b"#, with: "$1Comet", options: .regularExpression)
     }
 }

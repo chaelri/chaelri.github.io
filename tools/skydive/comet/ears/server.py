@@ -32,6 +32,8 @@ def append(name, row):
 
 def key(t): return " ".join(re.findall(r"[^\W_]+", t.lower()))
 
+def said(t): return re.sub(r"\b(comment|komet|commet)\b", "comet", key(t))   # the words, not the commas or how the name is spelled
+
 def labels():
     out = {}
     for l in lines("labels.jsonl"):
@@ -123,7 +125,7 @@ def listing(view, everyone, before):
     rows = sorted((i for i in rows if not before or i["t"] < before), key=lambda i: -i["t"])
     page, outs, by = rows[:30], outcomes(), {i["id"]: i for i in items}
     # right counts what Comet ended up with, so a mistake it has learned is no longer held against it
-    good = sum(l["verdict"] == "right" or l["verdict"] == "fixed" and k in by and l["text"] == by[k]["used"] for k, l in lab.items())
+    good = sum(l["verdict"] == "right" or l["verdict"] == "fixed" and k in by and said(l["text"]) == said(by[k]["used"]) for k, l in lab.items())
     for i in page:
         i["label"] = lab.get(i["id"])
         near = min(outs, key=lambda o: abs(o[0] - i["t"]), default=None) if i["how"] == "sent" else None

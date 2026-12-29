@@ -22,7 +22,7 @@ enum Whisper {
     static let fast = 8179, best = 8178
     static let dir = NSHomeDirectory() + "/whisper-models/"
     // Leading with commands ("Comet, use Claude now") makes Whisper invent them out of plain noise, so this only teaches spelling.
-    static let names = "Hey Comet. Claude, Gemini, YouTube, Devo, Multo, Cup of Joe, SB19, BINI, Ben&Ben, Earl Agustin, Arthur Nery, Zack Tabudlo, Dionela, Messenger, Finder."   // names only: any sentence here comes back as words he never said
+    static let names = "Hey Comet, Comet, Gem Arena, Netflix, Chrome, Gmail, Google Drive, AirDrop, Claude, Gemini, YouTube, Devo, Multo, Cup of Joe, SB19, BINI, Ben&Ben, Earl Agustin, Arthur Nery, Zack Tabudlo, Dionela, Messenger, Finder."   // names only: any sentence here comes back as words he never said
     static func start() {
         for (port, model) in [(fast, "ggml-small-q5_1.bin"), (best, "ggml-large-v3-turbo-q5_0.bin")] {
             var r = URLRequest(url: URL(string: "http://127.0.0.1:\(port)/")!); r.timeoutInterval = 1
@@ -66,7 +66,7 @@ enum Whisper {
             // what Whisper writes when there was nothing to hear
             let empty = c.range(of: #"^(you|thank you|thanks for watching|bye|i-?play mo|www\S*)?[.! ]*$"#, options: [.regularExpression, .caseInsensitive]) != nil
             // "Bye, Ben&Ben.": a nothing-word next to a name from the hint is the same nothing
-            let rest = names.split { ",.".contains($0) }.map { $0.trimmingCharacters(in: .whitespaces) }.filter { $0 != "Hey Comet" && !$0.isEmpty }.reduce(c) { $0.replacingOccurrences(of: $1, with: "", options: .caseInsensitive) }
+            let rest = names.split { ",.".contains($0) }.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.hasSuffix("Comet") && !$0.isEmpty }.reduce(c) { $0.replacingOccurrences(of: $1, with: "", options: .caseInsensitive) }
             let padded = rest != c && rest.range(of: #"^\W*(you|thank you|thanks|bye)\W*$"#, options: [.regularExpression, .caseInsensitive]) != nil
             done(empty || padded || Personal.echo(c, hint) ? "" : c)
         }.resume()
