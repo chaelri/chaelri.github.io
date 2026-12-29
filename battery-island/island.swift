@@ -4181,7 +4181,7 @@ struct Sidebar: View {
             ZStack(alignment: .topTrailing) {
                 Button { withAnimation(.easeOut(duration: 0.2)) { model.cometOpen.toggle() } } label: {
                     VStack(spacing: 4) {
-                        CometFace(paused: !model.cometOn).frame(width: 72, height: 72).opacity(model.cometOn ? 1 : 0.35)
+                        CometFace(paused: !model.cometOn || !model.expanded || model.lidClosed).frame(width: 72, height: 72).opacity(model.cometOn ? 1 : 0.35)
                         HStack(spacing: 4) {
                             Text("Comet").font(.system(size: 13, weight: .bold, design: .rounded))
                             Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)).foregroundStyle(.white.opacity(0.6))
@@ -6581,10 +6581,12 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
 
         var ticks = 0
+        var lastStackHeight: Double = -1
         let tick = { [weak self] in
             guard let self = self else { return }
             if !files.fileExists(atPath: blingDir + "/coding") { self.quit(); return }
-            self.model.now = Date()
+            let uiVisible = !self.model.lidClosed && (!self.model.shut || self.model.expanded || self.model.viewing != nil || self.model.popoutSession != nil)
+            if ticks % 4 == 0 && uiVisible { self.model.now = Date() }
             let level = batteryPercent(), power = onAC()
             if self.model.battery != level { self.model.battery = level }
             if self.model.charging != power { self.model.charging = power }
@@ -6592,7 +6594,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 if ticks % 8 == 0 {
                     MacTemp.refresh(into: self.model) { [weak self] in self?.publishRemote() }
                 }
-            } else if ticks % 5 == 0 {
+            } else if ticks % 40 == 0 {
                 DispatchQueue.global(qos: .utility).async { [weak self] in
                     let reading = MacTemp.read()
                     DispatchQueue.main.async {
@@ -6656,12 +6658,16 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             }
             if ticks % 20 == 0, let data = files.contents(atPath: blingDir + "/usage.json"),
                let usage = try? JSONDecoder().decode(Usage.self, from: data) { self.model.usage = usage; self.checkRefresh(usage) }
-            if ticks % 4 == 0 {
+            let lowPower = !power || self.model.lidClosed || ProcessInfo.processInfo.isLowPowerModeEnabled
+            let liveEvery = lowPower ? (self.model.lidClosed && !self.phoneLooking ? 16 : 8) : 4
+            let remoteEvery = lowPower ? 8 : 4
+            let lidEvery = lowPower ? 60 : 20
+            if ticks % liveEvery == 0 {
                 self.readLive()
                 self.refreshHistory()
             }
-            if ticks % 4 == 0 { let c = AlwaysOn.lidClosed(); if self.model.lidClosed != c { self.model.lidClosed = c }; self.lidSaverStep(); self.publishRemote() }
-            if ticks % 20 == 0 { let l = AlwaysOn.lid(); if self.model.remoteLid != l { self.model.remoteLid = l } }
+            if ticks % remoteEvery == 0 { let c = AlwaysOn.lidClosed(); if self.model.lidClosed != c { self.model.lidClosed = c }; self.lidSaverStep(); self.publishRemote() }
+            if ticks % lidEvery == 0 { let l = AlwaysOn.lid(); if self.model.remoteLid != l { self.model.remoteLid = l } }
             if ticks % 240 == 0 { self.model.remoteAwake = AlwaysOn.state(); self.model.remoteLid = AlwaysOn.lid() }
             if self.model.batLogVersion != BatteryLog.version { self.model.batLogVersion = BatteryLog.version; self.model.batLog = BatteryLog.latest }
             BatteryLog.step(ticks: ticks, pct: level, ac: power, lid: self.model.lidClosed, awake: self.model.remoteLid)
@@ -6670,21 +6676,27 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             self.markSeen()
 
             // Mouse position decides hover and click-through: the empty part of the window never blocks clicks.
-            let mouse = NSEvent.mouseLocation
             let height = view.height
-            let over = abs(mouse.x - screen.frame.midX - view.shift) <= view.width / 2 && mouse.y >= screen.frame.maxY - height
-            if self.model.hover != over { self.model.hover = over }
-            ReturnKey.action = { [weak self] in if let self = self, let reply = self.model.replies.last { self.close(reply) } }
-            let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown)
-            ReturnKey.hold((over || idle > 2) && !self.model.shut && !self.model.replies.isEmpty && self.model.composing == nil)
-            try? String(Double(height)).write(toFile: stackDir + "/" + stackName, atomically: true, encoding: .utf8)
+            if !self.model.lidClosed {
+                let mouse = NSEvent.mouseLocation
+                let over = abs(mouse.x - screen.frame.midX - view.shift) <= view.width / 2 && mouse.y >= screen.frame.maxY - height
+                if self.model.hover != over { self.model.hover = over }
+                ReturnKey.action = { [weak self] in if let self = self, let reply = self.model.replies.last { self.close(reply) } }
+                let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown)
+                ReturnKey.hold((over || idle > 2) && !self.model.shut && !self.model.replies.isEmpty && self.model.composing == nil)
+            }
+            if Double(height) != lastStackHeight {
+                lastStackHeight = Double(height)
+                try? String(lastStackHeight).write(toFile: stackDir + "/" + stackName, atomically: true, encoding: .utf8)
+            }
         }
         tick()
-        Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { _ in tick() }
+        let mainTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { _ in tick() }
+        mainTimer.tolerance = 0.08
         // Click-through follows the pointer closely, so a quick click on the notch lands.
-        Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
+        let hoverTimer = Timer.scheduledTimer(withTimeInterval: 0.12, repeats: true) { [weak self] _ in
             guard let self = self else { return }
-            if self.model.listenerClosedApps && self.model.lidClosed { return }
+            if self.model.lidClosed { return }
             let mouse = NSEvent.mouseLocation
             let inX = abs(mouse.x - screen.frame.midX - view.shift) <= view.width / 2
             let over = inX && mouse.y >= screen.frame.maxY - view.height
@@ -6700,6 +6712,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             model.awayTicks = !over && !model.shut && !busy ? model.awayTicks + 1 : 0
             if model.awayTicks >= 1 { model.peeking = false; model.shut = true }
         }
+        hoverTimer.tolerance = 0.05
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
             self.model.shown = true
             let openRequest = blingDir + "/open-chat-once"
@@ -7544,7 +7557,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                   let val = Int(line.dropFirst(6)) else { return 100 }
             return val
         }()
-        r.put("state", ["approved": true, "on": true, "vapid": WebPush.publicKey, "push": WebPush.subscription != nil, "beat": Int(Date().timeIntervalSince1970 / 60), "awake": model.remoteAwake, "lid": model.remoteLid, "clam": model.lidClosed, "saver": model.lidSaver, "lidMode": model.lidMode, "lowPower": ProcessInfo.processInfo.isLowPowerModeEnabled, "listenerPending": model.listenerRequested && !model.listenerClosedApps, "sched": model.schedJSON, "battery": model.battery, "batteryLimit": batteryLimit, "charging": model.charging, "temp": model.temp?.soc.map { ($0 * 10).rounded() / 10 } ?? NSNull(), "deploy": model.deployLevel, "deployText": model.deployText, "blog": model.batLog.json,
+        r.put("state", ["approved": true, "on": true, "vapid": WebPush.publicKey, "push": WebPush.subscription != nil, "beat": Int(Date().timeIntervalSince1970 / 60), "awake": model.remoteAwake, "lid": model.remoteLid, "clam": model.lidClosed, "saver": model.lidSaver, "lidMode": model.lidMode, "lowPower": ProcessInfo.processInfo.isLowPowerModeEnabled, "listenerPending": model.listenerRequested && !model.listenerClosedApps, "sched": model.schedJSON, "battery": model.battery, "batteryLimit": batteryLimit, "charging": model.charging, "temp": model.temp?.soc.map { Int($0.rounded()) } ?? NSNull(), "deploy": model.deployLevel, "deployText": model.deployText, "blog": model.batLog.json,
                         "chats": model.live.filter { model.hidden[$0.id] == nil }.map {
                             let tp = tlwPages(for: tlwPids($0.id, $0.pids), conv: $0.id)
                             return ["id": $0.id, "name": $0.name, "state": $0.state, "detail": $0.detail, "shells": $0.shells ?? 0, "jobs": shellJobsPayload($0.jobs ?? []), "ctx": contextTokens($0.transcript), "tlw": tp.first?.url ?? "", "tlwTitle": tp.first?.title ?? "", "tlws": tp.map { ["url": $0.url, "title": $0.title, "keep": $0.keep] }] } + codexRow(),
@@ -7558,7 +7571,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                         // Usage windows as the strip shows them (5-hour, weekly): percent used and when each resets (ms).
                         "limits": (model.usage?.limits ?? []).prefix(3).map { ["label": $0.label, "percent": $0.percent, "resets": $0.resetsAt ?? 0] },
                         "refreshed": refreshed ?? [:]])
-        if phoneLooking, !model.externalChats.isEmpty { model.refreshCodexUsage(force: true) }
+        if phoneLooking, !model.externalChats.isEmpty { model.refreshCodexUsage() }
         if let rid = model.remoteChat, let ext = model.externalChats.first(where: { $0.id == rid }) {   // external chat lives in memory, so it goes up as is
             let s = ext.chat
             let started = model.externalStarted[s.id]
@@ -9052,7 +9065,7 @@ enum BatteryLog {
             else if l.awake != awake { why = awake ? "always on" : "always on off" }
         } else { why = "island started" }
         last = now
-        every = lid ? 30 : 60
+        every = 60
         if why == nil && Date().timeIntervalSince(lastWrite) < every { return }
         lastWrite = Date()
         queue.async { write(why ?? "tick", pct: pct, ac: ac, lid: lid, lpm: lpm, awake: awake) }
