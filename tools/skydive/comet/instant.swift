@@ -239,11 +239,11 @@ func instant(_ raw: String) -> (() -> String)? {
     }
 
     let ordinals: [(String, Int)] = [
-        ("first|1st|una", 1), ("second|2nd|pangalawa|ikalawa", 2), ("third|3rd|3k|pangatlo|ikatlo", 3),
+        ("first|1st|una|forst", 1), ("second|2nd|pangalawa|ikalawa", 2), ("third|3rd|3k|turd|pangatlo|ikatlo", 3),
         ("fourth|4th|pang-?apat", 4), ("fifth|5th|panlima", 5), ("sixth|6th|pang-?anim", 6),
         ("seventh|7th|pampito", 7), ("eighth|8th|pangwalo", 8), ("ninth|9th|pansiyam", 9), ("tenth|10th|pangsampu", 10)
     ]
-    if let r = rest("(open|launch|click|buksan( mo)?( ang| yung)?) (the )?") {
+    if let r = rest("(open|hope in|hoping|opin|up in|launch|click|buksan( mo)?( ang| yung)?) (the )?") {
         let unread = r.range(of: #"\b(unread|hindi pa nababasa)\b"#, options: .regularExpression) != nil
         let clean = r.replacingOccurrences(of: #"\b(unread|hindi pa nababasa|one|item|chat|video|result)\b"#, with: "", options: .regularExpression).trimmingCharacters(in: .whitespaces)
         if let hit = ordinals.first(where: { clean.range(of: "^(\($0.0))$", options: .regularExpression) != nil }) {

@@ -1265,7 +1265,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         show("say"); caption(who, t); feel(mood ?? Feel.of(t), min(8, readTime(t)))
         hideAt = Date().addingTimeInterval(readTime(t))
         let words = plain(t)
-        followTill = Date().addingTimeInterval(readTime(t) + 8)   // he may talk back while the answer is up
+        followTill = Date().addingTimeInterval(readTime(t) + 18)   // he may talk back while the answer is up
         expectUntil = words.hasSuffix("?") ? Date().addingTimeInterval(20) : .distantPast
         if aloud { speak(words) } else { asked(words) }
         // the mouth stops after a moment when it is captions only
