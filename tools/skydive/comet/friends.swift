@@ -4,7 +4,7 @@ import SwiftUI
 import WebKit
 
 private final class Friend: NSObject, WKScriptMessageHandler {
-    static let size = NSSize(width: 400, height: 290), middle = NSPoint(x: 200, y: 70)   // the friend's middle, from the bottom left
+    static let size = NSSize(width: 720, height: 290), middle = NSPoint(x: 360, y: 70)   // the friend's middle, from the bottom left
     let ai: String
     var order: Int
     private let pill = PillState()
@@ -101,13 +101,25 @@ private final class Friend: NSObject, WKScriptMessageHandler {
     func beat(_ m: NSPoint, robot: Bool, builder b: Int, order o: Int) {
         if b != builder || o != order { builder = b; order = o; settle() }
         guard up, !leaving, let f = panel?.frame else { return }
-        let x = m.x - f.minX, y = m.y - f.minY, on = CGRect(x: 160, y: 14, width: 80, height: 100).contains(CGPoint(x: x, y: y))
+        let x = m.x - f.minX, y = m.y - f.minY, on = CGRect(x: 320, y: 14, width: 80, height: 100).contains(CGPoint(x: x, y: y))
         let onHim = !robot && (grabbed != nil || on)
         if panel?.ignoresMouseEvents == onHim { panel?.ignoresMouseEvents = !onHim }
         guard grabbed == nil else { return }
         if !robot, on || open && pill.rect.contains(CGPoint(x: x, y: Self.size.height - y)) { overAt = Date() }
         let want = Date().timeIntervalSince(overAt) < 0.2
-        if want != open { open = want; js("open(\(want))"); if want { panel?.orderFrontRegardless() } }
+        if want != open {
+            open = want
+            if want {
+                let vf = NSScreen.screens.first { $0.frame.contains(here) }?.visibleFrame ?? screen
+                let minX = vf.width > 0 ? vf.minX + 12 - f.minX : 0
+                let maxX = vf.width > 0 ? vf.maxX - 12 - f.minX - 344 : Self.size.width - 344
+                let px = Int(round(max(minX, min(maxX, Self.middle.x - 172))))
+                js("open(true, \(px))")
+                panel?.orderFrontRegardless()
+            } else {
+                js("open(false)")
+            }
+        }
     }
     private func grab() { grabbed = (NSEvent.mouseLocation, here, false); overAt = .distantPast; note("\(ai) friend picked up") }
     private func drag() {

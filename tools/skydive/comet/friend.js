@@ -1,8 +1,8 @@
 // One friend for one AI's chats: Spark for Claude, Star for Gemini (Charlie's picks, 2026-12-28). Comet's face and feelings on a body of their own.
-// The window is 400 x 290 (friends.swift); the middle of the friend is at (200, 220).
+// The window is 720 x 290 (friends.swift); the middle of the friend is at (360, 220).
 const post = o => window.webkit?.messageHandlers.friend.postMessage(o), $ = i => document.getElementById(i), TAU = Math.PI * 2;
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), back = u => (u = clamp(u), 1 + 2.7 * (u - 1) ** 3 + 1.7 * (u - 1) ** 2);
-const ai = location.hash == '#gemini' ? 'gemini' : 'claude', X = 200, Y = 220, K = .56;
+const ai = location.hash == '#gemini' ? 'gemini' : 'claude', X = 360, Y = 220, K = .56;
 const lin = (g, a, b, ...c) => { const q = g.createLinearGradient(...a, ...b); c.forEach((v, i) => q.addColorStop(i / (c.length - 1), v)); return q };
 const rad = (g, x, y, r, ...c) => { const q = g.createRadialGradient(x, y, 0, x, y, r); c.forEach((v, i) => q.addColorStop(i / (c.length - 1), v)); return q };
 const shine = (g, x, y, w, h) => { g.fillStyle = 'rgba(255,255,255,.42)'; g.beginPath(); g.ellipse(x, y, w, h, -.65, 0, TAU); g.fill() };
@@ -18,19 +18,19 @@ const LOOK = {
 const face = makeFace(LOOK); face.s.boxed = true; face.state('idle');
 const EASY = { lid: 0, slant: 0, brow: 0, browA: 0, mouth: .7, mw: 4.6 };   // busy, but not cross
 
-let chats = [], born = 0, gone = 0, isOpen = false, mood = '', again = 0;
+let chats = [], born = 0, gone = 0, isOpen = false, pillX = 188, mood = '', again = 0;
 const main = () => chats.find(c => c.state == 'waiting') || chats.find(c => c.state == 'working') || chats[0];
 const clock = s => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0') };
 const TONE = { working: '#8DB2FF', waiting: '#FFC45C', done: '#5FD68A', hello: '#8DB2FF' }, says = c => c.state == 'hello' ? LOOK.name : c.state == 'working' ? clock(Date.now() / 1000 - c.since) : c.state == 'waiting' ? 'Needs you' : 'Done';
 const esc = t => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
 function fill() {
   const h = `<b>${LOOK.name}</b>` + chats.slice(0, 4).map(c => `<div class="row"><span>${esc(c.name)}</span><i style="color:${TONE[c.state]}">${says(c)}</i></div>`).join(''), P = $('p');
-  if (h != P.was) P.innerHTML = P.was = h; P.classList.toggle('on', isOpen);
-  const H = P.offsetHeight, k = [H, isOpen] + ''; if (k != fill.was) { fill.was = k; post({ t: 'pill', x: 28, y: 290 - 118 - H, w: 344, h: H, on: isOpen, tip: X - 28 }) } }
+  if (h != P.was) P.innerHTML = P.was = h; P.style.left = pillX + 'px'; P.classList.toggle('on', isOpen);
+  const H = P.offsetHeight, k = [H, isOpen, pillX] + ''; if (k != fill.was) { fill.was = k; post({ t: 'pill', x: pillX, y: 290 - 118 - H, w: 344, h: H, on: isOpen, tip: Math.max(24, Math.min(320, X - pillX)) }) } }
 
 // ---- called by friends.swift
 const show = l => { chats = l; fill() }, come = () => { born = performance.now(); gone = 0; mood = ''; face.set('happy', 2) }, leave = () => { if (born && !gone) { gone = performance.now(); open(false) } };
-const open = on => { isOpen = on; fill() };
+const open = (on, px) => { isOpen = on; if (px !== undefined) pillX = px; fill() };
 
 const g = $('c').getContext('2d'); let last = 0;
 function chip() {
@@ -40,7 +40,7 @@ function chip() {
   if (chats.length > 1) { g.save(); g.beginPath(); g.arc(X + 30, Y - 32, 12, 0, TAU); g.fillStyle = '#fff'; g.fill(); g.fillStyle = '#14151c'; g.font = '700 14px ui-rounded,system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(chats.length, X + 30, Y - 31.5); g.restore() } }
 function frame(now) {
   requestAnimationFrame(frame); if (!born) return; const c = main(), calm = c?.state != 'working' && !isOpen && now - born > 3000; if (now - last < (calm ? 48 : 14)) return;
-  const dt = Math.min(.1, (now - last) / 1000), t = now / 1000; last = now; g.setTransform(2, 0, 0, 2, 0, 0); g.clearRect(0, 0, 400, 290);
+  const dt = Math.min(.1, (now - last) / 1000), t = now / 1000; last = now; g.setTransform(2, 0, 0, 2, 0, 0); g.clearRect(0, 0, 720, 290);
   const away = gone ? (now - gone) / 1000 : 0; if (away > .45) { born = 0; gone = 0; post({ t: 'gone' }); return }
   const st = c?.state; if (st && (st != mood || (st != 'working' && now > again))) { const fresh = st != mood; mood = st; again = now + 5200; if (fresh) { face.state(st == 'working' ? 'work' : 'idle'); face.s.pose = st == 'working' ? EASY : null } if (st == 'done') face.set('joy', 3); if (st == 'waiting' || st == 'hello') face.set('hello', 5) }
   const u = gone ? 1 - clamp(away / .45) : back((now - born) / 600), hop = gone || now - born > 700 ? 0 : Math.abs(Math.sin((now - born) / 700 * Math.PI * 2)) * 18;
