@@ -535,6 +535,11 @@ struct Inspector: View {
                     if e.project?.music != nil {
                         Toggle("Lower the music here", isOn: .init(get: { c.duck }, set: { v in e.checkpoint(); e.edit(.sound) { $0.clips[i].duck = v } }))
                             .toggleStyle(.checkbox).font(.system(size: 12)).foregroundStyle(Color.muted).disabled(c.mute)
+                        Toggle("No music here", isOn: .init(get: { c.quiet }, set: { v in e.checkpoint(); e.edit(.sound) { $0.clips[i].quiet = v } }))
+                            .toggleStyle(.checkbox).font(.system(size: 12)).foregroundStyle(Color.muted)
+                    }
+                    if !c.doodles.isEmpty {
+                        Button("Remove the drawn lines") { e.checkpoint(); e.edit(.framing) { $0.clips[i].doodles = [] } }.buttonStyle(Bare()).font(.system(size: 12))
                     }
                 }
             }

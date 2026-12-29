@@ -141,6 +141,7 @@ final class Compositor: NSObject, AVVideoCompositing {
                     shown = shown.clampedToExtent().transformed(by: .init(translationX: out.width * 0.5 * push, y: 0))
                         .applyingFilter("CIMotionBlur", parameters: [kCIInputRadiusKey: out.width * 0.09 * max(come, go), kCIInputAngleKey: 0]).cropped(to: box)
                 }
+                if !clip.doodles.isEmpty { shown = Doodles.add(clip.doodles, to: shown, out: out, at: local) }
                 if !clip.title.isEmpty {
                     let now = r.compositionTime.seconds
                     shown = Titles.add(clip.title, to: shown, out: out, at: now - ins.titleFrom, left: ins.titleTo - now)
@@ -188,20 +189,22 @@ struct Built {
             let out = min(1.5, duration / 3), full = Float(set.volume), low = full * 0.28
             p.setVolume(full, at: .zero)
             // Step back a moment before the voice, return after it. Neighbouring voices share one dip.
-            var talk: [(Double, Double)] = [], at = 0.0
+            var talk: [(Double, Double, Float)] = [], at = 0.0
             for c in clips {
-                if c.duck, !c.mute {
-                    if let last = talk.last, at - last.1 < 0.9 { talk[talk.count - 1].1 = at + c.length } else { talk.append((at, at + c.length)) }
+                if c.quiet || c.duck && !c.mute {
+                    let low = c.quiet ? 0 : low
+                    if let last = talk.last, at - last.1 < 0.9, last.2 == low { talk[talk.count - 1].1 = at + c.length } else { talk.append((at, at + c.length, low)) }
                 }
                 at += c.length
             }
-            for (a, b) in talk where a < duration - out {
-                let down = max(0, a - 0.25), up = min(b + 0.4, duration - out)
+            for (i, (a, b, low)) in talk.enumerated() where a < duration - out {
+                // Taken out completely, the song drops right before the cut and comes back on it.
+                let down = max(i > 0 ? talk[i - 1].1 + 0.4 : 0, a - (low == 0 ? 0.12 : 0.25)), up = min(b + (low == 0 ? 0.05 : 0.4), duration - out)
                 if a > down { p.setVolumeRamp(fromStartVolume: full, toEndVolume: low, timeRange: CMTimeRange(start: Engine.time(down), end: Engine.time(a))) }
                 else { p.setVolume(low, at: .zero) }
                 if up > b { p.setVolumeRamp(fromStartVolume: low, toEndVolume: full, timeRange: CMTimeRange(start: Engine.time(b), end: Engine.time(up))) }
             }
-            let tail = talk.last.map { $0.1 + 0.05 > duration - out } == true ? low : full
+            let tail = talk.last.map { $0.1 + 0.05 > duration - out } == true ? talk.last!.2 : full
             p.setVolumeRamp(fromStartVolume: tail, toEndVolume: 0, timeRange: CMTimeRange(start: Engine.time(duration - out), duration: Engine.time(out)))
             all.append(p)
         }
