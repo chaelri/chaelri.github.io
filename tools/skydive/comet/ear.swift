@@ -73,6 +73,31 @@ enum Whisper {
     }
 }
 
+// Takes fan and wind noise out before the final writing down (DeepFilterNet, on this Mac). Gentle on purpose: full removal cut into his words.
+// Off switch: a file named no-denoise in Comet's folder. Anything going wrong, and the sound goes on as it was.
+enum Clean {
+    static func up(_ s: [Float]) -> [Float] {
+        let fm = FileManager.default, tool = Whisper.dir + "deep-filter"
+        guard fm.isExecutableFile(atPath: tool), !fm.fileExists(atPath: NSHomeDirectory() + "/Library/Application Support/Comet/no-denoise") else { return s }
+        let d = fm.temporaryDirectory.appendingPathComponent("comet-clean-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: d) }
+        func run(_ exe: String, _ a: [String]) -> Bool {
+            let p = Process(); p.executableURL = URL(fileURLWithPath: exe); p.arguments = a; p.standardOutput = FileHandle.nullDevice; p.standardError = FileHandle.nullDevice
+            let done = DispatchSemaphore(value: 0); p.terminationHandler = { _ in done.signal() }
+            guard (try? p.run()) != nil else { return false }
+            if done.wait(timeout: .now() + 4) == .timedOut { p.terminate(); return false }
+            return p.terminationStatus == 0
+        }
+        let raw = d.appendingPathComponent("raw.wav").path, high = d.appendingPathComponent("a.wav").path, out = d.appendingPathComponent("out"), low = d.appendingPathComponent("low.wav")
+        guard (try? fm.createDirectory(at: d, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])) != nil, fm.createFile(atPath: raw, contents: Whisper.wav(s)),
+              run("/usr/bin/afconvert", ["-f", "WAVE", "-d", "LEI16@48000", raw, high]),
+              run(tool, ["-D", "-a", "12", "-o", out.path, high]),
+              run("/usr/bin/afconvert", ["-f", "WAVE", "-d", "LEI16@16000", out.appendingPathComponent("a.wav").path, low.path]),
+              let f = try? AVAudioFile(forReading: low), let b = AVAudioPCMBuffer(pcmFormat: f.processingFormat, frameCapacity: AVAudioFrameCount(f.length)), (try? f.read(into: b)) != nil, let c = b.floatChannelData else { return s }
+        return Array(UnsafeBufferPointer(start: c[0], count: Int(b.frameLength)))
+    }
+}
+
 // Was it called, and how? The name counts anywhere in a sentence.
 enum Call: Equatable {
     case none
@@ -316,7 +341,7 @@ final class Ear {
         pending += 1; let g = gen
         onSent(strip && !only || clicked)
         let rms = (s.reduce(0) { $0 + $1 * $1 } / Float(max(1, s.count))).squareRoot()
-        let write: (@escaping (String?) -> Void) -> Void = { done in if let known { done(known) } else { Whisper.text(s, port: Whisper.best, done: done) } }
+        let write: (@escaping (String?) -> Void) -> Void = { done in if let known { done(known) } else { DispatchQueue.global(qos: .userInitiated).async { Whisper.text(Clean.up(s), port: Whisper.best, done: done) } } }
         write { wrote in self.q.async {
             self.pending -= 1
             let raw = wrote ?? "", t = Fixes.apply(raw)

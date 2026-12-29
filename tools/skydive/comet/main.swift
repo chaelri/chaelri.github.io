@@ -258,7 +258,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             guard let self, !FileManager.default.fileExists(atPath: VoiceLog.off) else { return }
             let v = self.voiceID.identify(pcm)
             guard v.speaker != .karla, v.speaker != .other || v.charlie >= 0.5 else { return }   // clearly the TV or other people: not kept
-            Whisper.text(pcm, port: Whisper.best) { t in if let t { self.keep(pcm, t, Fixes.apply(t), "overheard", rms) } }
+            Whisper.text(Clean.up(pcm), port: Whisper.best) { t in if let t { self.keep(pcm, t, Fixes.apply(t), "overheard", rms) } }
         } }
         ear.onState = { [weak self] s in DispatchQueue.main.async {
             guard let self else { return }
