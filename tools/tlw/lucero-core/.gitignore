@@ -1,0 +1,7 @@
+# Local engine build, previews, and feedback
+/game/*
+!/game/proto.js
+/img/
+/*.woff2
+/tlw.js
+/answer.json
