@@ -123,7 +123,7 @@ enum Jobs {
     }
     // Said without his name: it has to sound like an order too.
     static func order(_ q: String) -> Bool {
-        has(q, #"^\W*((ok|okay|oke|please|and|now|then|no|tapos|paki|can you|could you|let'?s|sige)\W+)*(open|hope in|hoping|opin|up in|papa and|papa new|papa|play|pause|resume|go to|show me|launch|start|search|put on|volume|set|full ?screen|louder|lakasan|hinaan|liwanagan|buksan|paki-?bukas|paki-?buksan|(i-?)?(open|play)|lay|pley|plei|blay|patugtog\w*|pumunta|punta)\b"#)
+        has(q, #"^\W*((ok|okay|oke|please|and|now|then|no|tapos|paki|can you|could you|let'?s|sige)\W+)*(open|hope in|hoping|opin|up in|pop in|poppin|papa and|papa new|papa|play|pause|resume|go to|show me|launch|start|search|put on|volume|set|full ?screen|louder|lakasan|hinaan|liwanagan|buksan|paki-?bukas|paki-?buksan|(i-?)?(open|play)|lay|pley|plei|blay|patugtog\w*|pumunta|punta)\b"#)
     }
     // Near misses seen in his own history: right place, wrong thing. "next episode" is not the next song, a chat is not all of Messenger.
     static func near(_ name: String, _ q: String) -> Bool {

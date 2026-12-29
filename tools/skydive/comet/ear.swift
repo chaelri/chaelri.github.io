@@ -212,7 +212,7 @@ final class Ear {
         let q: String
         switch Name.call(t) { case .direct(let x): q = x; case .none: q = t; default: return false }
         if Personal.knows(q) { return true }   // his own words for something that worked before
-        return q.trimmingCharacters(in: CharacterSet(charactersIn: " ,.!")).range(of: #"^(please |paki )?((open|go to|launch|buksan( mo)?( ang| yung)?)( the| my)? (youtube|messenger|facebook|instagram|gmail|google|netflix|github|finder|camera)|(volume (up|down))|louder|quieter|mute|unmute|pause|next song|(set )?(the )?volume( to| at)? [0-9]{1,3}( ?%| percent)?)( please| po| nga)?$"#, options: [.regularExpression, .caseInsensitive]) != nil
+        return q.trimmingCharacters(in: CharacterSet(charactersIn: " ,.!")).range(of: #"^(please |paki )?((open|hope in|hoping|opin|up in|pop in|poppin|papa and|papa new|papa|go to|launch|click|buksan( mo)?( ang| yung)?)( the| my)? (youtube|messenger|facebook|instagram|gmail|google|netflix|github|finder|camera|(first|1st|una|forst|second|2nd|pangalawa|ikalawa|third|3rd|3k|turd|pangatlo|ikatlo|fourth|4th|pang-?apat|fifth|5th|panlima|sixth|6th|pang-?anim|seventh|7th|pampito|eighth|8th|pangwalo|ninth|9th|pansiyam|tenth|10th|pangsampu)( (one|item|chat|video|result|unread))?)|(volume (up|down))|louder|quieter|mute|unmute|pause|next song|(set )?(the )?volume( to| at)? [0-9]{1,3}( ?%| percent)?)( please| po| nga)?$"#, options: [.regularExpression, .caseInsensitive]) != nil
     }
 
     func feed(_ s: [Float]) {
@@ -249,7 +249,7 @@ final class Ear {
         if command {
             let wait = Int(Talk.pause(said) * 16000)
             // his last words are still being written down: they may say he is not done
-            if let k = sure, quiet > sec * 11 / 20, k.at >= seg.count - quiet { finish(seg, known: k.t) }   // half a second is enough for these
+            if let k = sure, quiet > sec * 7 / 20, k.at >= seg.count - quiet { finish(seg, known: k.t) }   // 0.35s is enough for quick commands
             else if quiet > wait && (!busy || quiet > wait + sec) || seg.count > 75 * sec { finish(seg) }
             // called, but no request came, only noise
             else if words == 0, seg.count > 8 * sec { reset() }   // long sound without words: start clean

@@ -243,7 +243,7 @@ func instant(_ raw: String) -> (() -> String)? {
         ("fourth|4th|pang-?apat", 4), ("fifth|5th|panlima", 5), ("sixth|6th|pang-?anim", 6),
         ("seventh|7th|pampito", 7), ("eighth|8th|pangwalo", 8), ("ninth|9th|pansiyam", 9), ("tenth|10th|pangsampu", 10)
     ]
-    if let r = rest("(open|hope in|hoping|opin|up in|papa and|papa new|papa|launch|click|buksan( mo)?( ang| yung)?) (the )?") {
+    if let r = rest("(open|hope in|hoping|opin|up in|pop in|poppin|papa and|papa new|papa|launch|click|buksan( mo)?( ang| yung)?) (the )?") {
         let unread = r.range(of: #"\b(unread|hindi pa nababasa)\b"#, options: .regularExpression) != nil
         let clean = r.replacingOccurrences(of: #"\b(unread|hindi pa nababasa|one|item|chat|video|result)\b"#, with: "", options: .regularExpression).trimmingCharacters(in: .whitespaces)
         if let hit = ordinals.first(where: { clean.range(of: "^(\($0.0))$", options: .regularExpression) != nil }) {
