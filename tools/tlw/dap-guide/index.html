@@ -523,11 +523,11 @@
           <div class="track-row">
             <input type="range" class="scrubber" id="scrubber" min="0" max="500" value="0" aria-label="Animation timeline">
             <div class="beat-ticks" role="group" aria-label="Jump to step">
-              <button class="tick-btn on" data-step="0" type="button">1<span class="tick-label"> Aim</span></button>
-              <button class="tick-btn" data-step="1" type="button">2<span class="tick-label"> Arc</span></button>
-              <button class="tick-btn" data-step="2" type="button">3<span class="tick-label"> Pop</span></button>
-              <button class="tick-btn" data-step="3" type="button">4<span class="tick-label"> Lock</span></button>
-              <button class="tick-btn" data-step="4" type="button">5<span class="tick-label"> Exit</span></button>
+              <button class="tick-btn on" data-step="0" type="button">1<span class="tick-label">&nbsp;Aim</span></button>
+              <button class="tick-btn" data-step="1" type="button">2<span class="tick-label">&nbsp;Arc</span></button>
+              <button class="tick-btn" data-step="2" type="button">3<span class="tick-label">&nbsp;Pop</span></button>
+              <button class="tick-btn" data-step="3" type="button">4<span class="tick-label">&nbsp;Lock</span></button>
+              <button class="tick-btn" data-step="4" type="button">5<span class="tick-label">&nbsp;Exit</span></button>
             </div>
           </div>
 
@@ -597,17 +597,17 @@
   const STEPS = [
     {
       title: "1. Aim at the elbow",
-      desc: "Stand an arm's length apart and glance at each other's right elbow—not the hand. Keep your palm relaxed with a slight 15-degree cup.",
-      charlie: "Watch Karla's elbow and raise your right hand to chest height.",
-      karla: "Watch Charlie's elbow with fingers closed and slightly cupped.",
+      desc: "Stand an arm's length apart and glance at each other's right elbow—not the hand. Open your right arm slightly wide to the side with a relaxed 15-degree palm cup.",
+      charlie: "Watch Karla's elbow and open your right hand slightly wide to your right.",
+      karla: "Watch Charlie's elbow with your right palm cupped and ready to swing across.",
       avoid: "Staring at each other's hands causes mid-air misses and jammed fingertips."
     },
     {
-      title: "2. Swing in at 45 degrees",
-      desc: "Bring both right forearms in along a smooth 45-degree arc toward chest center. Match each other's pace and keep both wrists straight.",
-      charlie: "Match Karla's speed—confident swing, never stiff or overly hard.",
-      karla: "Keep your wrist neutral and cupped palm facing squarely across.",
-      avoid: "Coming in straight like a vertical chop makes your palms miss flat contact."
+      title: "2. Swing across at 45 degrees",
+      desc: "Swing both right hands across in front of your chests—not straight head-on—so your cupped palms face each other squarely as they meet.",
+      charlie: "Sweep your right hand across from right to center at Karla's pace.",
+      karla: "Sweep across along the matching arc with your wrist straight and relaxed.",
+      avoid: "Pushing hands straight forward fingertip-to-fingertip jams fingers—swing across from the side."
     },
     {
       title: "3. Cupped palm pop",
@@ -1315,7 +1315,11 @@
     c.restore();
   }
 
-  // Scene B: Hand Close-Up View (Seamless Anatomical Forearm -> Wrist -> Palm -> 4 Individual Fingers + Thumb)
+  // Scene B: True Top-Down View (Looking straight down at Charlie's & Karla's right hands)
+  // Two right hands have exact 180-degree rotational symmetry in the top-down plane:
+  // Charlie enters from BOTTOM-LEFT swinging UP & ACROSS (palm facing UP toward Karla).
+  // Karla enters from TOP-RIGHT swinging DOWN & ACROSS (palm facing DOWN toward Charlie).
+  // One continuous articulated rig: open cupped swing across -> palm-to-palm POP -> slide out into nested finger-hook -> clean finish!
   function drawHandsScene(c, ox, oy, w, h, k) {
     c.save();
     c.beginPath();
@@ -1324,539 +1328,359 @@
     c.translate(ox, oy);
 
     const midX = w * 0.5;
-    const midY = h * 0.53;
-    const sc = Math.min(w / 320, h / 300);
+    const midY = h * 0.50;
+    const sc = Math.min(w / 320, h / 320);
 
-    // Warm sunlit backdrop disc
+    // Warm sunlit studio disc
     c.fillStyle = "#F6EDE0";
     c.beginPath();
     c.arc(midX, midY, 114 * sc, 0, Math.PI * 2);
     c.fill();
 
-    // Smooth continuous stage parameters derived from k.t
-    // Phase A (Steps 1-2): Open cupped hands approaching horizontally from left & right
-    // Phase B (Step 3): Palms clap flush together at center (palm-to-palm POP!)
-    // Phase C (Step 4): Palms glide slightly outward (~2 inches) while 4 fingers curl & interlock cleanly!
-    // Phase D (Step 5): Standard uncurl pull | Half-hug snug palm-thumb clasp | Snap-off fingertip glide
-    let approach = 0;   // 1 = wide apart (Step 1), 0 = palm-to-palm clap (Step 3)
-    let clasp = 0;      // 0..1 palm-to-palm clap blend
-    let hook = 0;       // 0..1 four-finger interlock blend
-    let release = 0;    // 0..1 clean release separation in Step 5
-    let handTilt = 0;   // gentle approach angle
+    // Continuous physical coordinates of Charlie's palm center (cx, cy) relative to (midX, midY)
+    // Karla is ALWAYS the exact 180-degree rotation (-cx, -cy, rot + PI)!
+    //   cx: horizontal position (0 = centered palm-to-palm clap, -50 = slid left into nested finger-hook)
+    //   cy: vertical distance from center seam (+68 = open wide bottom-left, +16 = palm-to-palm clap, +18 = hook shaft)
+    //   armAngle: slight diagonal sweep angle during windup -> flat horizontal at clap & hook
+    //   hookT: 0 = open 15-deg cupped palm, 1 = curled finger-hook locked into partner's hook!
+    let cx = -30;
+    let cy = 66;
+    let armAngle = -0.18;
+    let cupT = 1.0;
+    let hookT = 0.0;
 
     if (k.t < 1) {
       const e = easeInOut(k.t1);
-      approach = lerp(1.0, 0.82, e);
-      handTilt = lerp(0.16, 0.12, e);
+      cx = lerp(-36, -28, e);
+      cy = lerp(56, 48, e);
+      armAngle = lerp(-0.18, -0.14, e);
+      cupT = lerp(0.35, 1.0, easeOut(k.t1));
+      hookT = 0;
     } else if (k.t < 2) {
+      // Step 2: Swing ACROSS from bottom-left (Charlie) & top-right (Karla) so cupped palms meet face-to-face!
       const e = easeInOut(k.t2);
-      approach = lerp(0.82, 0.08, Math.pow(e, 1.15));
-      handTilt = lerp(0.12, 0.03, e);
+      const sw = Math.pow(e, 1.18);
+      cx = lerp(-28, -2, sw);
+      cy = lerp(48, 19, sw);
+      armAngle = lerp(-0.14, -0.02, sw);
+      cupT = 1.0;
+      hookT = 0;
     } else if (k.t < 3) {
+      // Step 3: Palms slap squarely ACROSS each other (rim-to-rim seal, air pocket trapped between!)
       const imp = easeOut(segT(k.t3, 0, 0.14));
-      approach = lerp(0.08, 0.0, imp);
-      clasp = imp;
-      handTilt = lerp(0.03, 0.0, imp);
+      const recoil = Math.sin(segT(k.t3, 0.14, 0.85) * Math.PI) * 2.5;
+      cx = lerp(-2, 0, imp);
+      cy = lerp(19, 14.5, imp) + recoil;
+      armAngle = lerp(-0.02, 0, imp);
+      cupT = lerp(1.0, 0.85, segT(k.t3, 0.2, 0.8));
+      hookT = 0;
     } else if (k.t < 4) {
-      const unlock = easeInOut(segT(k.t4, 0.04, 0.24));
-      clasp = 1 - unlock;
-      hook = unlock;
-      // Slide progression during Step 4 (0 -> 1) passed smoothly to drawFingerHook
+      // Step 4: Slide smoothly LEFT/RIGHT along the contact plane while curling fingers into the interlocking hook!
+      const sl = easeInOut(segT(k.t4, 0.08, 0.82));
+      const tug = Math.sin(segT(k.t4, 0.72, 1.0) * Math.PI) * 2.5;
+      cx = lerp(0, -52, sl) - tug;
+      cy = lerp(14.5, 18, sl);
+      armAngle = 0;
+      cupT = lerp(0.85, 0.15, sl);
+      hookT = easeOut(segT(k.t4, 0.14, 0.82));
     } else {
+      // Step 5: 3 selectable finishes — all from the same continuous top-down camera!
       if (finishMode === "standard") {
-        const rel = easeInOut(segT(k.t5, 0.22, 0.88));
-        hook = 1 - easeOut(segT(k.t5, 0.18, 0.56));
-        release = rel;
-        approach = rel * 0.82;
-        handTilt = rel * 0.1;
+        const hold = segT(k.t5, 0, 0.2);
+        const rel = easeInOut(segT(k.t5, 0.2, 0.88));
+        const uncurl = easeOut(segT(k.t5, 0.18, 0.54));
+        cx = lerp(-52, -74, rel) - Math.sin(hold * Math.PI) * 2;
+        cy = lerp(18, 44, rel);
+        armAngle = lerp(0, -0.1, rel);
+        cupT = lerp(0.15, 0.25, rel);
+        hookT = 1 - uncurl;
       } else if (finishMode === "hug") {
+        // Stay/return into snug palm-to-palm across clasp during the 2 back taps, then pull cleanly away
         const lIn = easeInOut(segT(k.t5, 0.0, 0.28));
         const lOut = easeInOut(segT(k.t5, 0.74, 1.0));
-        hook = (1 - lIn) * (1 - lOut);
-        clasp = lIn * (1 - lOut);
-        release = lOut;
-        approach = lOut * 0.76;
+        const hugHold = lIn * (1 - lOut);
+        cx = lerp(-52, 0, lIn) - lOut * 66;
+        cy = lerp(18, 15, lIn) + lOut * 38;
+        armAngle = -lOut * 0.12;
+        cupT = lerp(0.15, 0.5, hugHold);
+        hookT = (1 - lIn) * (1 - lOut);
       } else {
-        const slOut = easeInOut(segT(k.t5, 0.08, 0.52));
-        const rest = easeOut(segT(k.t5, 0.52, 0.96));
-        hook = 1 - clamp(slOut * 1.25, 0, 1);
-        release = clamp(slOut * 0.65 + rest * 0.35, 0, 1);
-        approach = release * 0.88;
+        // Snap off: pull straight outward from the hook until curled tips clear & flick!
+        const slOut = easeInOut(segT(k.t5, 0.08, 0.48));
+        const rest = easeOut(segT(k.t5, 0.48, 0.96));
+        cx = lerp(-52, -78, slOut) - rest * 14;
+        cy = lerp(18, 34, slOut) + rest * 16;
+        armAngle = lerp(0, -0.12, rest);
+        cupT = 0.2;
+        hookT = 1 - clamp(slOut * 1.15, 0, 1);
       }
     }
 
-    // Helper: draw ONE seamless forearm + sleeve + wrist + palm connected smoothly at (wx, wy)
-    // side = -1 (Charlie on left, facing right +x); side = +1 (Karla on right, mirrored cleanly)
-    function drawContinuousLimb(side, wx, wy, angle, sleeveCol, palmLen, palmTop, palmBot) {
+    // Subtle horizontal contact seam (across line) in Steps 1-3
+    if (k.t < 3.05) {
+      const fade = k.t < 2.8 ? 1 : lerp(1, 0, segT(k.t, 2.8, 3.05));
       c.save();
-      c.translate(wx, wy);
-      c.scale(-side, 1);
-      c.rotate(angle);
+      c.globalAlpha = 0.26 * fade;
+      c.strokeStyle = COL.muted;
+      c.lineWidth = 1.6 * sc;
+      c.setLineDash([5 * sc, 5 * sc]);
+      c.beginPath();
+      c.moveTo(midX - 96 * sc, midY);
+      c.lineTo(midX + 96 * sc, midY);
+      c.stroke();
+      c.restore();
+    }
 
-      const armLen = 128 * sc;
-      const wTop = -17 * sc;
-      const wBot = 19 * sc;
-      const aTop = -23 * sc;
-      const aBot = 25 * sc;
+    // Steps 1-2: Clear curved ACROSS swing arrows (Charlie UP-RIGHT from bottom, Karla DOWN-LEFT from top!)
+    if (k.t < 2.05) {
+      const alpha = k.t < 1.8 ? 0.72 : lerp(0.72, 0, segT(k.t, 1.8, 2.05));
+      c.save();
+      c.globalAlpha = alpha;
+      c.lineWidth = 2.4 * sc;
+      c.lineCap = "round";
+      c.lineJoin = "round";
 
-      // Single continuous skin shape from forearm through wrist into palm (zero cutoff seam!)
+      // Charlie's UP & ACROSS sweep arrow (bottom -> center)
+      c.strokeStyle = COL.primary;
+      c.beginPath();
+      c.moveTo(midX - 22 * sc, midY + 34 * sc);
+      c.quadraticCurveTo(midX - 9 * sc, midY + 23 * sc, midX - 2 * sc, midY + 12 * sc);
+      c.stroke();
+      c.beginPath();
+      c.moveTo(midX - 9 * sc, midY + 16 * sc);
+      c.lineTo(midX - 2 * sc, midY + 12 * sc);
+      c.lineTo(midX + 2 * sc, midY + 20 * sc);
+      c.stroke();
+
+      // Karla's DOWN & ACROSS sweep arrow (top -> center)
+      c.strokeStyle = COL.accent;
+      c.beginPath();
+      c.moveTo(midX + 22 * sc, midY - 34 * sc);
+      c.quadraticCurveTo(midX + 9 * sc, midY - 23 * sc, midX + 2 * sc, midY - 12 * sc);
+      c.stroke();
+      c.beginPath();
+      c.moveTo(midX + 9 * sc, midY - 16 * sc);
+      c.lineTo(midX + 2 * sc, midY - 12 * sc);
+      c.lineTo(midX - 2 * sc, midY - 20 * sc);
+      c.stroke();
+      c.restore();
+    }
+
+    // Compressed air pocket trapped between the two facing cupped palms (Steps 1-3)
+    if (k.t >= 0.35 && k.t <= 2.38) {
+      const airAlpha = k.t < 2.0 ? clamp((k.t - 0.35) / 0.45, 0, 1) : lerp(1, 0, segT(k.t, 2.0, 2.38));
+      const pH = clamp((cy - 10) * 1.15, 10, 44) * sc;
+      const pW = lerp(52, 66, clamp(1 - (cy - 14) / 52, 0, 1)) * sc;
+      c.save();
+      c.globalAlpha = airAlpha * 0.45;
+      c.fillStyle = COL.gold;
+      c.beginPath();
+      c.ellipse(midX, midY, pW * 0.5, pH * 0.5, 0, 0, Math.PI * 2);
+      c.fill();
+      c.strokeStyle = COL.accent;
+      c.lineWidth = 1.8 * sc;
+      c.setLineDash([3 * sc, 3 * sc]);
+      c.stroke();
+      c.restore();
+    }
+
+    // Draw ONE seamless top-down right hand (forearm + sleeve + wrist + cupped palm + articulated hooking fingers + top thumb)
+    // isKarla = false -> Charlie (bottom-left, palm facing UP -y); isKarla = true -> exact 180-deg rotation (top-right, palm facing DOWN +y)!
+    function drawTopDownHand(isKarla) {
+      c.save();
+      c.translate(midX, midY);
+      if (isKarla) c.rotate(Math.PI);
+
+      c.translate(cx * sc, cy * sc);
+      c.rotate(armAngle);
+
+      const sleeveCol = isKarla ? COL.accent : COL.primary;
+      const wristX = -56 * sc;
+      const knuckleX = 18 * sc;
+      const palmCupDip = cupT * 7.5 * sc; // visible concave hollow dipping AWAY from contact seam (+y in Charlie's frame)
+
+      // 1) Continuous Forearm + Wrist + Palm (seen from thumb-top edge!)
+      // Top edge (-y) is the INNER CUPPED PALM surface facing the partner!
+      // Bottom edge (+y) is the BACK OF THE HAND!
+      const armLen = 135 * sc;
+      const wTop = -8 * sc;
+      const wBot = 12 * sc;
+      const aTop = -12 * sc;
+      const aBot = 16 * sc;
+
+      // Single continuous skin polygon from forearm -> wrist -> palm -> knuckles
       c.fillStyle = COL.skinLit;
       c.beginPath();
       c.moveTo(-armLen, aTop);
-      c.lineTo(0, wTop);
-      c.quadraticCurveTo(palmLen * 0.45, palmTop - 4 * sc, palmLen, palmTop);
-      c.quadraticCurveTo(palmLen + 6 * sc, (palmTop + palmBot) * 0.5, palmLen, palmBot);
-      c.quadraticCurveTo(palmLen * 0.45, palmBot + 6 * sc, 0, wBot);
+      c.lineTo(wristX, wTop);
+      // Inner palm surface (concave hollow bowing toward +y by palmCupDip!)
+      c.quadraticCurveTo(-18 * sc, -11 * sc + palmCupDip, knuckleX, -9 * sc);
+      // Knuckle rim
+      c.quadraticCurveTo(knuckleX + 6 * sc, 0, knuckleX, 11 * sc);
+      // Outer back of hand (convex slightly outward toward +y)
+      c.quadraticCurveTo(-18 * sc, 16 * sc + palmCupDip * 0.35, wristX, wBot);
       c.lineTo(-armLen, aBot);
       c.closePath();
       c.fill();
 
-      // Subtle lower forearm/palm warm shadow plane for 3D cylindrical volume
+      // Subtle shaded outer back-of-hand plane (gives instant 3D thickness from above!)
       c.fillStyle = COL.skinMid;
       c.beginPath();
       c.moveTo(-armLen, 4 * sc);
-      c.lineTo(0, 5 * sc);
-      c.quadraticCurveTo(palmLen * 0.5, palmBot - 4 * sc, palmLen - 2 * sc, palmBot - 2 * sc);
-      c.quadraticCurveTo(palmLen * 0.45, palmBot + 6 * sc, 0, wBot);
+      c.lineTo(wristX, 4 * sc);
+      c.quadraticCurveTo(-18 * sc, 8 * sc + palmCupDip * 0.25, knuckleX, 4 * sc);
+      c.lineTo(knuckleX, 11 * sc);
+      c.quadraticCurveTo(-18 * sc, 16 * sc + palmCupDip * 0.35, wristX, wBot);
       c.lineTo(-armLen, aBot);
       c.closePath();
       c.fill();
 
-      // Crisp anatomical outer contour along top & bottom (continuous through wrist!)
+      // Continuous clean outer ink contours (palm face + back of hand, zero wrist cutoff!)
       c.strokeStyle = COL.skinLine;
       c.lineWidth = 2.1 * sc;
       c.lineCap = "round";
       c.lineJoin = "round";
       c.beginPath();
-      c.moveTo(-armLen * 0.54, lerp(wTop, aTop, 0.54));
-      c.lineTo(0, wTop);
-      c.quadraticCurveTo(palmLen * 0.45, palmTop - 4 * sc, palmLen, palmTop);
+      c.moveTo(-armLen * 0.72, lerp(wTop, aTop, 0.5));
+      c.lineTo(wristX, wTop);
+      c.quadraticCurveTo(-18 * sc, -11 * sc + palmCupDip, knuckleX, -9 * sc);
       c.stroke();
 
       c.beginPath();
-      c.moveTo(-armLen * 0.54, lerp(wBot, aBot, 0.54));
-      c.lineTo(0, wBot);
-      c.quadraticCurveTo(palmLen * 0.45, palmBot + 6 * sc, palmLen, palmBot);
+      c.moveTo(-armLen * 0.72, lerp(wBot, aBot, 0.5));
+      c.lineTo(wristX, wBot);
+      c.quadraticCurveTo(-18 * sc, 16 * sc + palmCupDip * 0.35, knuckleX, 11 * sc);
       c.stroke();
 
-      // Sleeve seamlessly wrapping the outer forearm (rounded cuff edge hugging arm!)
+      // 2) Articulated 3-segment Finger Blade (seen from thumb-top edge!)
+      // At hookT = 0: extends straight-with-gentle-cup across right (`x = 18 -> 68`).
+      // At hookT = 1 (with palm at cx = -52, cy = +18):
+      //   Exact flush nested hook with Karla's 180-deg rotation!
+      const p0x = knuckleX - 2 * sc, p0y = 0;
+      const p1x = lerp(knuckleX + 26, 66, hookT) * sc;
+      const p1y = lerp(-cupT * 2.5, 0, hookT) * sc;
+      const p2x = lerp(knuckleX + 42, 67, hookT) * sc;
+      const p2y = lerp(-cupT * 6.5, -13, hookT) * sc;
+      const p3x = lerp(knuckleX + 52, 52, hookT) * sc;
+      const p3y = lerp(-cupT * 10.5, -21.5, hookT) * sc;
+
+      c.lineCap = "round";
+      c.lineJoin = "round";
+
+      // Draw crisp outer contour of the articulated finger hook
+      c.strokeStyle = COL.skinLine;
+      c.lineWidth = 15.2 * sc;
+      c.beginPath();
+      c.moveTo(p0x, p0y);
+      c.lineTo(p1x, p1y);
+      c.quadraticCurveTo(p2x, p2y, p3x, p3y);
+      c.stroke();
+
+      // Main lit finger body (index finger top edge visible from overhead)
+      c.strokeStyle = COL.skinLit;
+      c.lineWidth = 11.0 * sc;
+      c.beginPath();
+      c.moveTo(p0x, p0y);
+      c.lineTo(p1x, p1y);
+      c.quadraticCurveTo(p2x, p2y, p3x, p3y);
+      c.stroke();
+
+      // Subtle shaded back ridge along finger for clean volume
+      c.strokeStyle = COL.skinMid;
+      c.lineWidth = 3.2 * sc;
+      c.beginPath();
+      c.moveTo(p0x + 4 * sc, p0y + 3.2 * sc);
+      c.lineTo(p1x - 1 * sc, p1y + 3.2 * sc);
+      c.stroke();
+
+      // Blend knuckle seamlessly into palm
+      c.fillStyle = COL.skinLit;
+      c.beginPath();
+      c.ellipse(knuckleX - 4 * sc, 0, 10 * sc, 8.5 * sc, 0, 0, Math.PI * 2);
+      c.fill();
+
+      // Subtle top-surface finger ridge / knuckle creases on the index finger
+      c.strokeStyle = COL.skinLine;
+      c.globalAlpha = 0.35;
+      c.lineWidth = 1.4 * sc;
+      c.beginPath();
+      c.moveTo(lerp(p0x, p1x, 0.52), -3 * sc);
+      c.lineTo(lerp(p0x, p1x, 0.52), 3 * sc);
+      c.stroke();
+      c.globalAlpha = 1;
+
+      // 3) Top-Surface Thumb (closest to the overhead camera!)
+      // Anchored naturally on the upper-inner palm near wrist, angled gently forward along the palm rim
+      // In Step 3 clap & Step 5 hug, thumb wraps snugly slightly across the partner's thumb-web!
+      const thumbWrap = (k.t >= 2.0 && k.t < 3.1) || (finishMode === "hug" && k.t >= 4.2 && k.t <= 4.78) ? 1 : 0;
+      const thX0 = -40 * sc;
+      const thY0 = -3 * sc;
+      const thX1 = lerp(-12, -4, thumbWrap) * sc;
+      const thY1 = lerp(-8, -15, thumbWrap) * sc;
+      const thX2 = lerp(12, 16, thumbWrap) * sc;
+      const thY2 = lerp(-6, -18, thumbWrap) * sc;
+
+      c.strokeStyle = COL.skinLine;
+      c.lineWidth = 13.8 * sc;
+      c.beginPath();
+      c.moveTo(thX0, thY0);
+      c.quadraticCurveTo(thX1, thY1, thX2, thY2);
+      c.stroke();
+
+      c.strokeStyle = COL.skinLit;
+      c.lineWidth = 9.8 * sc;
+      c.beginPath();
+      c.moveTo(thX0, thY0);
+      c.quadraticCurveTo(thX1, thY1, thX2, thY2);
+      c.stroke();
+
+      // Seamless skin blend at thumb base
+      c.fillStyle = COL.skinLit;
+      c.beginPath();
+      c.ellipse(thX0 - 2 * sc, thY0 + 1 * sc, 9 * sc, 6.5 * sc, 0, 0, Math.PI * 2);
+      c.fill();
+
+      // Tiny thumbnail highlight on the top surface of the thumb (makes top-down perspective unmistakable!)
+      c.fillStyle = "#FCE3CD";
+      c.beginPath();
+      c.ellipse(thX2 - 3 * sc, thY2 + 0.5 * sc, 4.2 * sc, 2.8 * sc, thumbWrap ? -0.3 : 0.1, 0, Math.PI * 2);
+      c.fill();
+
+      // 4) Sleeve seamlessly hugging the forearm
       c.fillStyle = sleeveCol;
-      roundRectPath(c, -armLen - 18 * sc, aTop - 5 * sc, 78 * sc, (aBot - aTop) + 10 * sc, 16 * sc);
+      roundRectPath(c, -armLen - 16 * sc, aTop - 5 * sc, 68 * sc, (aBot - aTop) + 10 * sc, 15 * sc);
       c.fill();
 
       c.restore();
     }
 
-    // Helper: draw 4 distinct anatomical fingers (index, middle, ring, pinky) on an open/cupped hand
-    function drawOpenHand(side, wx, wy, angle, sleeveCol, cupAmt) {
-      const palmLen = 52 * sc;
-      const palmTop = -22 * sc;
-      const palmBot = 24 * sc;
+    // Draw both right hands cleanly in exact 180-degree rotational symmetry!
+    drawTopDownHand(false); // Charlie (bottom-left -> swinging UP & ACROSS)
+    drawTopDownHand(true);  // Karla (top-right -> swinging DOWN & ACROSS)
 
-      // Continuous sleeve + forearm + wrist + palm
-      drawContinuousLimb(side, wx, wy, angle, sleeveCol, palmLen, palmTop, palmBot);
-
-      c.save();
-      c.translate(wx, wy);
-      c.scale(-side, 1);
-      c.rotate(angle);
-
-      // Concave palm hollow shading + subtle palm crease (shows the 15-deg cup clearly!)
-      if (cupAmt > 0.1) {
-        c.save();
-        c.globalAlpha = cupAmt * 0.45;
-        c.fillStyle = COL.skinShade;
-        c.beginPath();
-        c.ellipse(27 * sc, 3 * sc, 16 * sc, 14 * sc, -0.15, 0, Math.PI * 2);
-        c.fill();
-        c.restore();
-
-        // Subtle palm crease
-        c.strokeStyle = COL.skinLine;
-        c.globalAlpha = 0.35;
-        c.lineWidth = 1.5 * sc;
-        c.lineCap = "round";
-        c.beginPath();
-        c.moveTo(18 * sc, -4 * sc);
-        c.quadraticCurveTo(32 * sc, 2 * sc, 42 * sc, 14 * sc);
-        c.stroke();
-        c.globalAlpha = 1;
-      }
-
-      // 4 distinct fingers in natural length order (Pinky -> Ring -> Middle -> Index, back to front)
-      // Slight gentle inward cup curve when cupAmt > 0
-      const fingers = [
-        { y: 17, len: 34, w: 9.5, droop: 0.14 },  // Pinky
-        { y: 6.5, len: 43, w: 10.2, droop: 0.06 }, // Ring
-        { y: -4.5, len: 48, w: 10.6, droop: -0.02 }, // Middle
-        { y: -15.5, len: 43, w: 10.4, droop: -0.08 } // Index
-      ];
-
-      fingers.forEach((f, idx) => {
-        const sx = palmLen - 4 * sc;
-        const sy = f.y * sc;
-        const bend = (f.droop - cupAmt * 0.16);
-        const ex = sx + Math.cos(bend) * f.len * sc;
-        const ey = sy + Math.sin(bend) * f.len * sc;
-        const mx = lerp(sx, ex, 0.54);
-        const my = lerp(sy, ey, 0.54) - cupAmt * 3.5 * sc;
-
-        c.lineCap = "round";
-        // Outer stroke for clean finger separation
-        c.strokeStyle = COL.skinLine;
-        c.lineWidth = (f.w + 3.4) * sc;
-        c.beginPath();
-        c.moveTo(sx, sy);
-        c.quadraticCurveTo(mx, my, ex, ey);
-        c.stroke();
-
-        // Warm lit finger fill (slightly shaded on lower fingers for natural depth)
-        c.strokeStyle = idx === 0 ? COL.skinMid : COL.skinLit;
-        c.lineWidth = f.w * sc;
-        c.beginPath();
-        c.moveTo(sx, sy);
-        c.quadraticCurveTo(mx, my, ex, ey);
-        c.stroke();
-      });
-
-      // Blend knuckles seamlessly into palm so fingers grow cleanly out of the hand (zero cutoff stroke!)
-      c.fillStyle = COL.skinLit;
-      c.beginPath();
-      c.ellipse(palmLen - 6 * sc, 1 * sc, 11 * sc, 21 * sc, 0, 0, Math.PI * 2);
-      c.fill();
-
-      // Natural opposable thumb rising smoothly from upper palm mound
-      const thBaseX = 16 * sc;
-      const thBaseY = -17 * sc;
-      const thMidX = 34 * sc;
-      const thMidY = -34 * sc;
-      const thTipX = 50 * sc;
-      const thTipY = -38 * sc;
-
-      c.lineCap = "round";
-      c.strokeStyle = COL.skinLine;
-      c.lineWidth = 14.5 * sc;
-      c.beginPath();
-      c.moveTo(thBaseX, thBaseY);
-      c.quadraticCurveTo(thMidX, thMidY, thTipX, thTipY);
-      c.stroke();
-
-      c.strokeStyle = COL.skinLit;
-      c.lineWidth = 11.2 * sc;
-      c.beginPath();
-      c.moveTo(thBaseX, thBaseY);
-      c.quadraticCurveTo(thMidX, thMidY, thTipX, thTipY);
-      c.stroke();
-
-      // Seamless skin blend over thumb base so it flows out of the palm naturally
-      c.fillStyle = COL.skinLit;
-      c.beginPath();
-      c.ellipse(18 * sc, -13 * sc, 12 * sc, 9 * sc, -0.4, 0, Math.PI * 2);
-      c.fill();
-
-      // Subtle dashed 15-deg cup curve in Step 1 (placed cleanly inside the open palm hollow!)
-      if (k.t < 1.15 && cupAmt > 0.3) {
-        c.save();
-        c.globalAlpha = k.t < 1 ? 0.78 : lerp(0.78, 0, segT(k.t, 1, 1.15));
-        c.strokeStyle = side === -1 ? COL.primary : COL.accent;
-        c.lineWidth = 2.1 * sc;
-        c.setLineDash([3.5 * sc, 3.5 * sc]);
-        c.beginPath();
-        c.moveTo(22 * sc, 16 * sc);
-        c.quadraticCurveTo(36 * sc, 0, 26 * sc, -16 * sc);
-        c.stroke();
-        c.restore();
-      }
-
-      c.restore();
-    }
-
-    // Helper: draw the REAL palm-to-palm dap clasp (Step 3 Pop & Step 5 Half-Hug)
-    function drawPalmClasp(cx, cy, alpha) {
-      if (alpha <= 0.01) return;
-      c.save();
-      c.globalAlpha = alpha;
-
-      // 1) Karla's forearm + wrist + palm entering seamlessly from RIGHT (flush against center!)
-      drawContinuousLimb(1, cx + 62 * sc, cy + 3 * sc, 0.04, COL.accent, 64 * sc, -24 * sc, 25 * sc);
-
-      // Karla's 4 fingertips wrapping slightly behind/around left edge of Charlie's palm
-      c.save();
-      c.translate(cx - 26 * sc, cy);
-      [-12, -3, 6, 15].forEach(fy => {
-        c.fillStyle = COL.skinMid;
-        c.strokeStyle = COL.skinLine;
-        c.lineWidth = 1.9 * sc;
-        roundRectPath(c, -10 * sc, (fy - 4.5) * sc, 18 * sc, 9.5 * sc, 4.8 * sc);
-        c.fill();
-        c.stroke();
-      });
-      c.restore();
-
-      // Karla's thumb rising cleanly behind the top thumb-web
-      c.save();
-      c.lineCap = "round";
-      c.strokeStyle = COL.skinLine;
-      c.lineWidth = 15 * sc;
-      c.beginPath();
-      c.moveTo(cx + 24 * sc, cy - 16 * sc);
-      c.quadraticCurveTo(cx + 6 * sc, cy - 34 * sc, cx - 10 * sc, cy - 31 * sc);
-      c.stroke();
-      c.strokeStyle = COL.skinMid;
-      c.lineWidth = 11.4 * sc;
-      c.beginPath();
-      c.moveTo(cx + 24 * sc, cy - 16 * sc);
-      c.quadraticCurveTo(cx + 6 * sc, cy - 34 * sc, cx - 10 * sc, cy - 31 * sc);
-      c.stroke();
-      c.restore();
-
-      // 2) Charlie's forearm + wrist + palm entering seamlessly from LEFT (front layer, flush!)
-      drawContinuousLimb(-1, cx - 62 * sc, cy + 3 * sc, 0.04, COL.primary, 64 * sc, -23 * sc, 25 * sc);
-
-      // Charlie's 4 fingers wrapping cleanly across the front of Karla's hand
-      c.save();
-      c.translate(cx + 4 * sc, cy + 2 * sc);
-      const cFingers = [
-        { y: -15, len: 34, w: 10 },
-        { y: -4.5, len: 38, w: 10.2 },
-        { y: 6, len: 35, w: 9.8 },
-        { y: 16, len: 29, w: 9.2 }
-      ];
-      cFingers.forEach((f, i) => {
-        c.fillStyle = i === 3 ? COL.skinMid : COL.skinLit;
-        c.strokeStyle = COL.skinLine;
-        c.lineWidth = 2 * sc;
-        roundRectPath(c, -10 * sc, (f.y - f.w / 2) * sc, f.len * sc, f.w * sc, (f.w / 2) * sc);
-        c.fill();
-        c.stroke();
-      });
-      // Blend palm into finger knuckles smoothly
-      c.fillStyle = COL.skinLit;
-      c.beginPath();
-      c.ellipse(-15 * sc, 0, 15 * sc, 22 * sc, 0, 0, Math.PI * 2);
-      c.fill();
-      c.restore();
-
-      // Charlie's thumb clasped neatly over the front top ridge
-      c.save();
-      c.lineCap = "round";
-      c.strokeStyle = COL.skinLine;
-      c.lineWidth = 15.5 * sc;
-      c.beginPath();
-      c.moveTo(cx - 38 * sc, cy - 12 * sc);
-      c.quadraticCurveTo(cx - 14 * sc, cy - 30 * sc, cx + 10 * sc, cy - 26 * sc);
-      c.stroke();
-      c.strokeStyle = COL.skinLit;
-      c.lineWidth = 11.8 * sc;
-      c.beginPath();
-      c.moveTo(cx - 38 * sc, cy - 12 * sc);
-      c.quadraticCurveTo(cx - 14 * sc, cy - 30 * sc, cx + 10 * sc, cy - 26 * sc);
-      c.stroke();
-      c.fillStyle = COL.skinLit;
-      c.beginPath();
-      c.ellipse(cx - 38 * sc, cy - 10 * sc, 11 * sc, 9 * sc, 0, 0, Math.PI * 2);
-      c.fill();
-      c.restore();
-
-      c.restore();
-    }
-
-    // Helper: draw the ICONIC 4-FINGER INTERLOCKING DAP HOOK (Step 4!)
-    // Both wrists slide smoothly outward while BOTH sets of 4 fingers stay 100% connected to their palms and interlock cleanly at center!
-    function drawFingerHook(cx, cy, tHook, alpha) {
-      if (alpha <= 0.01) return;
-      c.save();
-      c.globalAlpha = alpha;
-
-      // Wrists pull smoothly outward from palm-clasp (62) -> locked 4-finger hook (84) with ZERO gap!
-      const pull = lerp(62, 84, easeInOut(tHook)) * sc;
-      const cWx = cx - pull;
-      const kWx = cx + pull;
-      const cKnuckleX = cWx + 52 * sc; // Charlie's knuckle ridge (~cx - 32 at full lock)
-      const kKnuckleX = kWx - 52 * sc; // Karla's knuckle ridge (~cx + 32 at full lock)
-
-      const rows = [
-        { y: -15, w: 10.2 },  // Index
-        { y: -4.5, w: 10.6 }, // Middle
-        { y: 6, w: 10.2 },    // Ring
-        { y: 16, w: 9.4 }     // Pinky
-      ];
-
-      // 1) Karla's forearm + wrist + palm entering seamlessly from RIGHT
-      drawContinuousLimb(1, kWx, cy + 2 * sc, 0.02, COL.accent, 56 * sc, -22 * sc, 23 * sc);
-
-      // Karla's thumb resting naturally along her upper palm edge
-      c.save();
-      c.lineCap = "round";
-      c.strokeStyle = COL.skinLine;
-      c.lineWidth = 14.5 * sc;
-      c.beginPath();
-      c.moveTo(kWx - 20 * sc, cy - 16 * sc);
-      c.quadraticCurveTo(kWx - 38 * sc, cy - 28 * sc, kWx - 52 * sc, cy - 24 * sc);
-      c.stroke();
-      c.strokeStyle = COL.skinMid;
-      c.lineWidth = 11 * sc;
-      c.beginPath();
-      c.moveTo(kWx - 20 * sc, cy - 16 * sc);
-      c.quadraticCurveTo(kWx - 38 * sc, cy - 28 * sc, kWx - 52 * sc, cy - 24 * sc);
-      c.stroke();
-      c.restore();
-
-      // 2) Charlie's forearm + wrist + palm entering seamlessly from LEFT
-      drawContinuousLimb(-1, cWx, cy + 2 * sc, 0.02, COL.primary, 56 * sc, -22 * sc, 23 * sc);
-
-      // Charlie's 4 fingers extending continuously from Charlie's knuckles right into the center hook!
-      rows.forEach((r, idx) => {
-        const x1 = cKnuckleX - 6 * sc;
-        const x2 = cx + 14 * sc;
-        c.fillStyle = idx === 3 ? COL.skinMid : COL.skinLit;
-        c.strokeStyle = COL.skinLine;
-        c.lineWidth = 2 * sc;
-        roundRectPath(c, x1, cy + (r.y - r.w / 2) * sc, x2 - x1, r.w * sc, (r.w / 2) * sc);
-        c.fill();
-        c.stroke();
-      });
-
-      // Seamless blend over Charlie's knuckle line
-      c.fillStyle = COL.skinLit;
-      c.beginPath();
-      c.ellipse(cKnuckleX - 4 * sc, cy + 1 * sc, 12 * sc, 21 * sc, 0, 0, Math.PI * 2);
-      c.fill();
-
-      // 3) Karla's 4 fingers extending CONTINUOUSLY from Karla's knuckles (kKnuckleX) across the center
-      //    and curling tightly over Charlie's fingers so her hooked fingertips clasp right at cx - 10!
-      rows.forEach((r, idx) => {
-        const tipX = cx - 11 * sc;
-        const rightEnd = kKnuckleX + 8 * sc;
-        const fW = rightEnd - tipX;
-        const padY = cy + (r.y - r.w / 2) * sc;
-
-        // Subtle warm cast shadow where Karla's hooked fingers wrap over Charlie's fingers
-        c.fillStyle = "rgba(92, 53, 34, 0.2)";
-        roundRectPath(c, tipX - 3 * sc, padY + 2 * sc, fW - 4 * sc, r.w * sc, (r.w / 2) * sc);
-        c.fill();
-
-        // Karla's full continuous hooked finger (connected all the way back into Karla's palm!)
-        c.fillStyle = idx === 3 ? COL.skinMid : COL.skinLit;
-        c.strokeStyle = COL.skinLine;
-        c.lineWidth = 2.1 * sc;
-        roundRectPath(c, tipX, padY, fW, r.w * sc, (r.w / 2) * sc);
-        c.fill();
-        c.stroke();
-
-        // Clean knuckle curl crease showing the bend right in the center of the lock!
-        c.strokeStyle = COL.skinLine;
-        c.globalAlpha = 0.45 * alpha;
-        c.lineWidth = 1.6 * sc;
-        c.beginPath();
-        c.moveTo(cx + 12 * sc, padY + 2 * sc);
-        c.quadraticCurveTo(cx + 14 * sc, padY + r.w * 0.5 * sc, cx + 12 * sc, padY + (r.w - 2) * sc);
-        c.stroke();
-        c.globalAlpha = alpha;
-
-        // Subtle fingertip nail highlight on the hooked left edge
-        c.fillStyle = "#FCE3CD";
-        roundRectPath(c, tipX + 3 * sc, padY + 2.2 * sc, 5.5 * sc, (r.w - 4.4) * sc, 2.5 * sc);
-        c.fill();
-      });
-
-      // Seamless skin blend over Karla's knuckle line so her 4 hooked fingers flow cleanly out of her palm!
-      c.fillStyle = COL.skinLit;
-      c.beginPath();
-      c.ellipse(kKnuckleX + 4 * sc, cy + 1 * sc, 12 * sc, 21 * sc, 0, 0, Math.PI * 2);
-      c.fill();
-
-      // Charlie's thumb resting naturally along his top palm ridge
-      c.save();
-      c.lineCap = "round";
-      c.strokeStyle = COL.skinLine;
-      c.lineWidth = 14.5 * sc;
-      c.beginPath();
-      c.moveTo(cWx + 20 * sc, cy - 16 * sc);
-      c.quadraticCurveTo(cWx + 38 * sc, cy - 28 * sc, cWx + 52 * sc, cy - 24 * sc);
-      c.stroke();
-      c.strokeStyle = COL.skinLit;
-      c.lineWidth = 11 * sc;
-      c.beginPath();
-      c.moveTo(cWx + 20 * sc, cy - 16 * sc);
-      c.quadraticCurveTo(cWx + 38 * sc, cy - 28 * sc, cWx + 52 * sc, cy - 24 * sc);
-      c.stroke();
-      c.fillStyle = COL.skinLit;
-      c.beginPath();
-      c.ellipse(cWx + 22 * sc, cy - 14 * sc, 10 * sc, 8 * sc, 0, 0, Math.PI * 2);
-      c.fill();
-      c.restore();
-
-      c.restore();
-    }
-
-    // Center contact seam & golden air pocket in Steps 1-2
-    if (k.t < 2.25) {
-      const aFade = k.t < 2 ? 1 : lerp(1, 0, segT(k.t, 2, 2.25));
-      c.save();
-      c.globalAlpha = 0.25 * aFade;
-      c.strokeStyle = COL.muted;
-      c.lineWidth = 1.6 * sc;
-      c.setLineDash([4 * sc, 5 * sc]);
-      c.beginPath();
-      c.moveTo(midX, midY - 78 * sc);
-      c.lineTo(midX, midY + 72 * sc);
-      c.stroke();
-      c.restore();
-
-      if (k.t >= 0.25) {
-        const airAlpha = (k.t < 2 ? clamp((k.t - 0.25) / 0.45, 0, 1) : lerp(1, 0, segT(k.t, 2, 2.22)));
-        const pW = lerp(16, 46, approach) * sc;
-        c.save();
-        c.globalAlpha = airAlpha * 0.45;
-        c.fillStyle = COL.gold;
-        c.beginPath();
-        c.ellipse(midX, midY, pW * 0.5, 32 * sc, 0, 0, Math.PI * 2);
-        c.fill();
-        c.strokeStyle = COL.accent;
-        c.lineWidth = 1.8 * sc;
-        c.setLineDash([3 * sc, 3 * sc]);
-        c.stroke();
-        c.restore();
-      }
-    }
-
-    // Render active anatomical state cleanly with zero abrupt pops!
-    const openAlpha = clamp(1 - clasp - hook, 0, 1);
-    if (openAlpha > 0.01) {
-      c.save();
-      c.globalAlpha = openAlpha;
-      // Wrists sit outside; fingertips approach dead center as approach -> 0
-      const wristDist = lerp(74, 126, approach) * sc;
-      const arcLift = Math.sin(approach * Math.PI) * 8 * sc;
-      drawOpenHand(1, midX + wristDist, midY + arcLift, -handTilt, COL.accent, k.cup);
-      drawOpenHand(-1, midX - wristDist, midY + arcLift, -handTilt, COL.primary, k.cup);
-      c.restore();
-    }
-
-    if (clasp > 0.01) {
-      drawPalmClasp(midX, midY, clasp);
-    }
-
-    if (hook > 0.01) {
-      const slideAmt = k.t < 4 ? segT(k.t4, 0.08, 0.82) : finishMode === "hug" ? 0 : 1;
-      drawFingerHook(midX, midY, slideAmt, hook);
-    }
-
-    // Step 3: crisp air-pop burst radiating cleanly from the palm seam
+    // Step 3: crisp air-pop burst firing LEFT & RIGHT out of the horizontal palm seam!
     if (k.pop > 0.01 && k.pop < 0.98) {
       const b = k.pop;
       const fade = 1 - b;
       c.save();
       c.globalAlpha = fade;
+
+      // Subtle expanding sound wave ring
+      c.strokeStyle = COL.gold;
+      c.lineWidth = 2.4 * sc * fade;
+      c.beginPath();
+      c.arc(midX, midY, (22 + b * 46) * sc, 0, Math.PI * 2);
+      c.stroke();
+
+      // Crisp pop rays shooting out left & right from the sealed cup seam
       c.strokeStyle = COL.accent;
       c.lineWidth = 3 * sc;
       c.lineCap = "round";
       [-1, 1].forEach(dir => {
         for (let i = -1; i <= 1; i++) {
-          const a = dir * Math.PI / 2 + i * 0.36;
+          const a = (dir === 1 ? 0 : Math.PI) + i * 0.34;
           const r1 = (38 + b * 14) * sc;
-          const r2 = (58 + b * 30) * sc;
+          const r2 = (58 + b * 28) * sc;
           c.beginPath();
           c.moveTo(midX + Math.cos(a) * r1, midY + Math.sin(a) * r1);
           c.lineTo(midX + Math.cos(a) * r2, midY + Math.sin(a) * r2);
@@ -1866,42 +1690,42 @@
       c.restore();
     }
 
-    // Step 4: clear outward slide arrows (<- Charlie pulls slightly back, Karla pulls slightly back ->)
+    // Step 4: crisp outward pull arrows showing slide-back catch into the nested hook
     if (k.t >= 3.08 && k.t < 4.0) {
       c.save();
       c.lineWidth = 2.6 * sc;
       c.lineCap = "round";
       c.lineJoin = "round";
-      const yTop = midY - 62 * sc;
-      const yBot = midY + 62 * sc;
+      const yTop = midY - 56 * sc;
+      const yBot = midY + 56 * sc;
 
-      // Charlie pulls slightly left <- to catch hook
+      // Charlie slides left <- (bottom)
       c.strokeStyle = COL.primary;
       c.beginPath();
-      c.moveTo(midX - 12 * sc, yBot);
-      c.lineTo(midX - 66 * sc, yBot);
-      c.moveTo(midX - 56 * sc, yBot - 6 * sc);
-      c.lineTo(midX - 66 * sc, yBot);
-      c.lineTo(midX - 56 * sc, yBot + 6 * sc);
+      c.moveTo(midX - 8 * sc, yBot);
+      c.lineTo(midX - 64 * sc, yBot);
+      c.moveTo(midX - 54 * sc, yBot - 6 * sc);
+      c.lineTo(midX - 64 * sc, yBot);
+      c.lineTo(midX - 54 * sc, yBot + 6 * sc);
       c.stroke();
 
-      // Karla pulls slightly right -> to catch hook
+      // Karla slides right -> (top)
       c.strokeStyle = COL.accent;
       c.beginPath();
-      c.moveTo(midX + 12 * sc, yTop);
-      c.lineTo(midX + 66 * sc, yTop);
-      c.moveTo(midX + 56 * sc, yTop - 6 * sc);
-      c.lineTo(midX + 66 * sc, yTop);
-      c.lineTo(midX + 56 * sc, yTop + 6 * sc);
+      c.moveTo(midX + 8 * sc, yTop);
+      c.lineTo(midX + 64 * sc, yTop);
+      c.moveTo(midX + 54 * sc, yTop - 6 * sc);
+      c.lineTo(midX + 64 * sc, yTop);
+      c.lineTo(midX + 54 * sc, yTop + 6 * sc);
       c.stroke();
       c.restore();
     }
 
-    // Step 5 snap sparks right on the released fingertips
+    // Step 5 snap sparks right as fingertips clear each other
     if (k.t >= 4.0 && k.snap > 0.02 && k.snap < 0.96) {
       const s = k.snap;
       const fade = 1 - s;
-      [[midX - 38 * sc, midY - 8 * sc, COL.primary], [midX + 38 * sc, midY - 8 * sc, COL.accent]].forEach(([sx, sy, col]) => {
+      [[midX - 18 * sc, midY + 12 * sc, COL.primary], [midX + 18 * sc, midY - 12 * sc, COL.accent]].forEach(([sx, sy, col]) => {
         c.save();
         c.translate(sx, sy);
         c.globalAlpha = fade;
@@ -1920,12 +1744,12 @@
     }
 
     const capText =
-      k.t < 1 ? "Slight 15° palm cup" :
-      k.t < 2 ? "Air pocket lines up" :
-      k.t < 3 ? "Palms clap → crisp pop" :
-      k.t < 4 ? "Slide out + hook 4 fingers" :
-      finishMode === "hug" ? "Hold palm clasp snug" :
-      finishMode === "snap" ? "Glide off + snap" : "Clean uncurl";
+      k.t < 1 ? "Top-down · 15° cup across" :
+      k.t < 2 ? "Top-down · swing across" :
+      k.t < 3 ? "Palms slap across → POP!" :
+      k.t < 4 ? "Slide out → fingers hook" :
+      finishMode === "hug" ? "Hold across clasp snug" :
+      finishMode === "snap" ? "Glide off → snap" : "Uncurl + pull back";
     const capBg = k.t >= 2 && k.t < 3 ? COL.accent : COL.ink;
     drawPillLabel(c, capText, midX, 28 * sc, capBg, COL.onDark, Math.max(12, Math.round(13 * sc)));
 
