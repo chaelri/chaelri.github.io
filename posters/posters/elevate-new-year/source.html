@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Elevate East Ortigas: Happy New Year 2027</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Fraunces:ital,opsz,wght@1,9..144,400..900&display=block">
+<style>
+/* ?still=1|2|3 shows one poster at 1080x1350, &notext hides the type for the contrast check */
+*{box-sizing:border-box;margin:0}body{background:#111}
+.p{position:relative;width:1080px;height:1350px;overflow:hidden;margin:0 auto 40px}
+.p>svg{position:absolute;inset:0;width:1080px;height:1350px}
+.p .t,.p .logo{position:absolute;white-space:nowrap}
+.p .logo{left:424px;top:72px;width:232px}
+.p h1{font:italic 900 130px/.86 Fraunces;font-variation-settings:'opsz' 144;letter-spacing:-.03em;word-spacing:.1em;color:#FBF2E2}
+.p .v{font:italic 500 32px/1.34 Fraunces;font-variation-settings:'opsz' 30}
+.p .v b{display:block;font:800 21px/1 Archivo;font-stretch:118%;letter-spacing:.2em;margin-top:22px}
+.c{left:0;width:1080px;text-align:center}
+.grain{mix-blend-mode:soft-light;opacity:.5}.wear{opacity:.3}.tex{pointer-events:none}
+.mono{filter:brightness(0) invert(1)}
+.notext .t,.notext .logo{visibility:hidden}
+</style></head><body><script>
+const C={cobalt:'#1C3FE0',deep:'#1531B4',ink:'#0A1242',night:'#0C1650',paper:'#FBF2E2',red:'#EE3A36',rdark:'#A3141F',sky:'#7FA2FF'};
+const q=new URLSearchParams(location.search),still=q.get('still');
+const V='In all your ways acknowledge Him,<br>and He will make your paths straight.';
+let sd=7;const R=()=>(sd=(sd*16807)%2147483647)/2147483647,F=v=>(+v).toFixed(1);
+// hard, cut-out type shadow
+const hard=(n,c)=>`text-shadow:${Array.from({length:n},(_,i)=>`${((i+1)*.8).toFixed(1)}px ${i+1}px 0 ${c}`).join(',')}`;
+const D={2:(x,y,w,h,c,s)=>`M${x-s/2} ${y}H${x+w-c}L${x+w} ${y+c}V${y+h/2-c}L${x+w-c} ${y+h/2}H${x+c}L${x} ${y+h/2+c}V${y+h}H${x+w+s/2}`,
+ 0:(x,y,w,h,c)=>`M${x+c} ${y}H${x+w-c}L${x+w} ${y+c}V${y+h-c}L${x+w-c} ${y+h}H${x+c}L${x} ${y+h-c}V${y+c}Z`,
+ 7:(x,y,w,h,c,s)=>`M${x-s/2} ${y}H${x+w}V${y+c*.7}L${x+w*.36} ${y+h+s/2}`};
+const line=(d,c,w,x='')=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="miter" stroke-miterlimit="6" ${x}/>`;
+const poly=(p,f,x='')=>`<polygon points="${p}" fill="${f}" ${x}/>`;
+const defs=`<defs><filter id="ro" color-interpolation-filters="sRGB" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency=".055" numOctaves="3" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="4"/></filter></defs>`;
+// chipped-ink flakes: large noise, hard threshold
+const flakes=(id,col,op,f,cut,seed)=>`<filter id="${id}" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="${f}" numOctaves="3" seed="${seed}"/><feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 26 ${cut}"/><feComposite operator="in" in2="SourceGraphic"/></filter><filter id="${id}f" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="${f}" numOctaves="3" seed="${seed}" result="n"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 26 0 0 0 ${cut}" result="a"/><feFlood flood-color="${col}"/><feComposite operator="in" in2="a"/></filter><rect width="1080" height="1350" filter="url(#${id}f)" opacity="${op}"/>`;
+const tex=(i,wear)=>`<svg class="wear tex" viewBox="0 0 1080 1350">${flakes('w'+i,wear,1,'.22 .3',-17.6,i+30)}</svg><svg class="grain tex" viewBox="0 0 1080 1350"><filter id="g${i}" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="3" seed="${i}"/><feColorMatrix type="saturate" values="0"/></filter><rect width="1080" height="1350" filter="url(#g${i})"/></svg>`;
+const poster=(i,bg,art,logo,type,wear)=>`<section class="p" id="p${i}" style="background:${bg}"><svg viewBox="0 0 1080 1350">${defs}${art}</svg>${logo}${type}${tex(i,wear||bg)}</section>`;
+const LOGO='<img class="logo" src="logo-white.png" alt="Elevate East Ortigas">';
+// one brush stroke of a firework: thin at the centre, fat rounded tip, slight bend
+const stroke=(x,y,a,r0,r1,w,col,op=1)=>{const b=(R()-.5)*.1,ca=Math.cos(a),sa=Math.sin(a),pt=(r,o)=>`${F(x+ca*r-sa*(o+b*r*.4))} ${F(y+sa*r+ca*(o+b*r*.4))}`,m=(r0+r1)/2;
+ return `<path d="M${pt(r0,0)}Q${pt(m,w*.42)} ${pt(r1-w*.6,w*.5)}Q${pt(r1+w*.35,w*.5)} ${pt(r1+w*.3,0)}Q${pt(r1+w*.2,-w*.5)} ${pt(r1-w*.7,-w*.42)}Q${pt(m,-w*.2)} ${pt(r0,0)}Z" fill="${col}" opacity="${op}"/>`};
+const burst=(x,y,rings,cols,op=1,wide=1,low=2)=>rings.map(([n,r0,r1,w,off])=>Array.from({length:n},(_,i)=>{const a=(i+off+(R()-.5)*.35)/n*6.2832,k=1+(wide-1)*Math.abs(Math.cos(a));return Math.sin(a)>low?'':stroke(x,y,a,r0*(1+(R()-.5)*.25),k*r1*(1+(R()-.5)*.16),w*(1+(R()-.5)*.35),cols[Math.floor(R()*cols.length)],op)}).join('')).join('');
+
+// 1. The road IS the year: enters at the left edge, the 7 runs straight off the bottom
+function one(){sd=11;
+ const s=84,w=316,h=250,c=50,x1=128,x2=620,y1=220,y2=598;
+ const a=[`M-60 ${y1}`+D[2](x1,y1,w,h,c,s).replace(/^M\S+ [\d.]+/,''),D[0](x2,y1,w,h,c),D[2](x1,y2,w,h,c,s),
+  `M${x2-s/2} ${y2}H${x2+w}V${y2+50}L${x2+w-214} 1430`];
+ const g=(col,sw,ex)=>a.map(d=>line(d,col,sw,ex)).join('');
+ let side='';for(let k=26;k>0;k-=2)side+=`<g transform="translate(${k*.8} ${k})">${g(k>4?C.red:C.rdark,s)}</g>`;
+ return poster(1,C.night,flakes('b1','#5E7BFF',.2,'.09 .16',-16.2,3)
+  +`<g filter="url(#ro)">${burst(905,1000,[[26,110,310,27,0],[22,75,215,21,.5]],[C.cobalt],.55)}${burst(70,110,[[22,90,300,26,0],[18,60,200,20,.5]],[C.cobalt],.42)}</g>
+  <g filter="url(#ro)">${side}${g(C.paper,s)}${g(C.cobalt,9,'stroke-dasharray="38 28" stroke-dashoffset="-12"')}</g>`,LOGO,
+  `<h1 class="t" style="left:72px;top:944px;font-size:120px;${hard(10,C.ink)}">happy<br>new year!</h1><p class="t v" style="left:76px;top:1174px;font-size:28px;line-height:1.3;color:${C.paper}">${V}<b style="font-size:19px;margin-top:18px;color:${C.sky}">PROVERBS 3:6</b></p>`)}
+
+// 2. A straight road that goes up like a rocket and opens into a firework
+function two(){sd=23;
+ const y=t=>1350-t*900,cx=540;
+ const dash=[[-.03,.085]].map(([a,b])=>{const w=t=>13*(1-t);return poly(`${cx-w(a)},${y(a)} ${cx+w(a)},${y(a)} ${cx+w(b)},${y(b)} ${cx-w(b)},${y(b)}`,C.paper)}).join('');
+ const num=(dx,dy,f)=>`<text x="${540+dx}" y="${858+dy}" font-family="Archivo" font-weight="900" style="font-stretch:125%" font-size="352" text-anchor="middle" textLength="930" lengthAdjust="spacingAndGlyphs" fill="${f}">2027</text>`;
+ let side='';for(let k=24;k>0;k-=2)side+=num(k*.8,k,C.ink);
+ return poster(2,C.cobalt,flakes('b2',C.ink,.34,'.09 .16',-16.2,8)
+  +`<g filter="url(#ro)">${poly('531,506 549,506 1092,1370 -12,1370',C.ink)}${dash}${burst(540,506,[[30,120,300,28,0],[26,70,215,24,.5],[18,34,135,18,.2]],[C.paper,C.red,C.red,C.paper,C.sky],1,1.32,.3)}</g><g filter="url(#ro)">${side}${num(0,0,C.paper)}</g>`,LOGO,
+  `<h1 class="t c" style="top:888px;font-size:134px;${hard(9,C.ink)}">happy new year!</h1><p class="t v c" style="top:1074px;color:${C.paper}">${V}<b style="color:${C.sky}">PROVERBS 3:6</b></p>`)}
+
+// 3. Road trip: a jeepney on a straight road, driving through the 0 of 2027
+function three(){sd=5;
+ const hz=690,base=824,s=66,w=146,h=296,c=40,y=base-s/2-h,X=[101,345,589,833];
+ const ds=[2,0,2,7].map((n,i)=>D[n](X[i],y,w,h,c,s)),g=col=>ds.map(d=>line(d,col,s)).join('');
+ let side='';for(let k=30;k>0;k-=2)side+=`<g transform="translate(${k*.7} ${-k*.5})">${g(C.ink)}</g>`;
+ const cx=t=>418+(t-hz)*.246,wd=t=>8+(t-hz)*1.25,rd=(a,b,k=1,f=C.paper)=>poly(`${F(cx(a)-wd(a)*k/2)},${a} ${F(cx(a)+wd(a)*k/2)},${a} ${F(cx(b)+wd(b)*k/2)},${b} ${F(cx(b)-wd(b)*k/2)},${b}`,f);
+ const hx=(a,b,r,f)=>poly([0,1,2,3,4,5].map(i=>`${F(a+Math.cos(i*Math.PI/3)*r)},${F(b+Math.sin(i*Math.PI/3)*r)}`).join(' '),f);
+ const jeep=`<g transform="translate(${F(cx(1092))} 1092) scale(.98)">${poly('-104,2 104,2 128,14 -80,14',C.deep,'opacity=".35"')}
+ ${poly('-90,-30 -58,-30 -58,4 -90,4',C.ink)}${poly('58,-30 90,-30 90,4 58,4',C.ink)}
+ ${poly('-58,-206 -8,-206 -8,-232 -50,-232',C.red)}${poly('2,-206 54,-206 50,-224 6,-224',C.sky)}
+ ${poly('-100,-24 100,-24 102,-104 -102,-104',C.cobalt)}${poly('-102,-104 102,-104 90,-184 -90,-184',C.paper)}${poly('-102,-104 102,-104 101,-92 -101,-92',C.red)}
+ ${poly('-82,-112 -52,-112 -50,-150 -76,-150',C.ink)}${poly('82,-112 52,-112 50,-150 76,-150',C.ink)}
+ ${poly('-42,-34 42,-34 42,-150 -42,-150',C.ink)}${hx(-20,-112,12,'#F2B78E')}${poly('-38,-62 -34,-92 -24,-98 -14,-98 -4,-90 -4,-62',C.red)}${hx(21,-106,12,'#C98458')}${poly('4,-62 6,-86 14,-93 28,-93 38,-86 40,-62',C.sky)}${poly('-42,-62 42,-62 42,-54 -42,-54',C.deep)}
+ ${poly('-106,-184 106,-184 94,-206 -94,-206',C.red)}
+ ${poly('-86,-181 86,-181 86,-155 -86,-155',C.ink)}<text x="0" y="-161.5" font-family="Archivo" font-weight="800" style="font-stretch:112%" font-size="18" text-anchor="middle" letter-spacing="1" fill="${C.paper}">EAST ORTIGAS</text>
+ ${hx(-74,-62,11,C.red)}${hx(74,-62,11,C.red)}${poly('-108,-34 108,-34 108,-20 -108,-20',C.paper)}${poly('-108,-22 108,-22 108,-18 -108,-18',C.ink)}</g>`;
+ return poster(3,'#DF2B2D',flakes('b3',C.rdark,.42,'.09 .16',-16.2,14)
+  +`<g filter="url(#ro)"><circle cx="418" cy="${hz-40}" r="372" fill="#F4503E"/>${poly(`0,${hz-34} 150,${hz-86} 290,${hz-30} 420,${hz-52} 610,${hz-20} 790,${hz-92} 930,${hz-40} 1080,${hz-76} 1080,${hz+20} 0,${hz+20}`,C.deep)}
+  <rect x="-10" y="${hz}" width="1100" height="700" fill="${C.cobalt}"/>${rd(772,1370)}<g transform="translate(0 13)">${g(C.ink)}</g>${side}${g(C.paper)}</g><g filter="url(#ro)">${rd(1290,1350,.04,C.cobalt)}</g><g filter="url(#ro)">${jeep}</g>`,
+  LOGO.replace('"logo"','"logo mono"'),
+  `<h1 class="t c" style="top:160px;font-size:140px;${hard(11,C.ink)}">happy<br>new year!</h1><p class="t v c" style="top:1136px;font-size:30px;color:${C.ink}">${V}<b style="color:${C.deep}">PROVERBS 3:6</b></p>`)}
+
+if(q.has('notext'))document.body.classList.add('notext');
+document.body.insertAdjacentHTML('beforeend',[one,two,three].filter((f,i)=>!still||still==i+1).map(f=>f()).join(''));
+if(still)document.querySelector('.p').style.margin=0;
+</script></body></html>
