@@ -367,6 +367,21 @@ func instant(_ raw: String) -> (() -> String)? {
         }
     }
 
+    // open Chrome tabs (instant, zero-LLM, background-safe)
+    if m("(check |list |show )?(what |which )?(my |all )?(open )?(chrome )?tabs( i have| are)?( open)?( in chrome)?|ano(ng)?( mga)?( open)?( chrome)? tabs( ko| na open)?") {
+        return {
+            let raw = sh(sky, ["--bg", "tabs"])
+            let lines = raw.components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+            if lines.isEmpty || raw.hasPrefix("STOPPED") { return "No **Chrome** tabs are open." }
+            let list = lines.prefix(12).map { l -> String in
+                let active = l.hasPrefix("*")
+                let name = l.trimmingCharacters(in: CharacterSet(charactersIn: "* "))
+                return "- \(active ? "**\(name)** (active)" : name)"
+            }.joined(separator: "\n")
+            return "You have **\(lines.count) Chrome tab\(lines.count == 1 ? "" : "s")** open:\n\(list)"
+        }
+    }
+
     // battery, clock, sums
     if m("(what('s| is) )?(my |the )?battery( level| percent(age)?| status)?|how much battery( do i have| is left)?|ilang( percent)?( na)?( ang| yung)? battery( ko)?") {
         return {

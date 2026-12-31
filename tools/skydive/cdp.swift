@@ -460,7 +460,15 @@ func runCDP(_ c: String, args a: [String], role: String?, nth: Int?, wait: Doubl
                 guard let st = (try? s.eval("document.readyState")) as? String else { return nil }
                 return st == "complete" || st == "interactive" ? true : nil
             }
-            usleep(250000)
+            // Give SPAs / Firebase pages a brief settle for initial text hydration (exits fast once text is stable).
+            var prevLen = -1, stable = 0
+            let hydrateEnd = Date().addingTimeInterval(1.2)
+            while Date() < hydrateEnd {
+                let len = ((try? s.eval("document.body ? document.body.innerText.trim().length : 0")) as? Int) ?? 0
+                if len > 0, len == prevLen { stable += 1; if stable >= 2 { break } } else { stable = 0 }
+                prevLen = len
+                usleep(120000)
+            }
             let cur = ((try? s.eval("location.href")) as? String) ?? target
             print("opened \(cur) (cdp)")
         }

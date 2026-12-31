@@ -135,7 +135,7 @@ kill "$FIX_PID" 2>/dev/null || true
 wait "$FIX_PID" 2>/dev/null || true
 FIX_PID=""
 
-if pgrep -x "Google Chrome" >/dev/null 2>&1; then
+if [ "$(osascript -e 'application "Google Chrome" is running' 2>/dev/null)" = "true" ]; then
   has "bg real Chrome scroll refuses cleanly" "chromium_drops_background_scroll" env COMET_SIDE=1 ./skydive scroll down 200
 fi
 

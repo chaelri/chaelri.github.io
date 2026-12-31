@@ -73,7 +73,12 @@ final class Brain {
     }
     private var briefKey: String { "\(name)Brief" }
     private func digest(_ s: String) -> String { SHA256.hash(data: Data(s.utf8)).map { String(format: "%02x", $0) }.joined() }
-    init(_ k: Kind, resume: Bool = true) { kind = k; claude = k != .gemini; if resume, k == .claude || k == .gemini { thread = prefs.string(forKey: k == .claude ? "Claude" : "Gemini") }; briefed = thread != nil }
+    init(_ k: Kind, resume: Bool = true, useClaude: Bool? = nil) {
+        kind = k
+        claude = useClaude ?? (k != .gemini)
+        if resume, k == .claude || k == .gemini { thread = prefs.string(forKey: k == .claude ? "Claude" : "Gemini") }
+        briefed = thread != nil
+    }
     func fresh() { stop(); thread = nil; briefed = false; if keeps { prefs.removeObject(forKey: briefKey) } }
     var old: Bool { thread != nil }
     // waiting for a first request with rules read an hour ago: read them again (costs nothing, nothing was asked yet)
@@ -99,7 +104,9 @@ final class Brain {
             }
         } else {
             c.executableURL = URL(fileURLWithPath: "/opt/homebrew/bin/agy")
-            c.arguments = ["--model", hard ? "gemini-4-neon-medium" : "gemini-4-hydrogen-medium", "--input-format", "stream-json", "--output-format", "stream-json", "--dangerously-skip-permissions"] + (thread.map { ["--conversation", $0] } ?? []) + ["-p="]
+            let gemModel = hard ? "gemini-4-neon-medium" : onEffort == "low" ? "gemini-4-hydrogen-low" : "gemini-4-hydrogen-medium"
+            let gemEffort = hard ? "medium" : (onEffort ?? "medium")
+            c.arguments = ["--model", gemModel, "--effort", gemEffort, "--disable-slash-commands", "--input-format", "stream-json", "--output-format", "stream-json", "--dangerously-skip-permissions"] + (thread.map { ["--conversation", $0] } ?? []) + ["-p="]
         }
         var env = ProcessInfo.processInfo.environment
         env["PATH"] = "/opt/homebrew/bin:\(NSHomeDirectory())/.local/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
@@ -122,7 +129,7 @@ final class Brain {
     func ask(_ text: String, images: [String] = [], done: @escaping (String?, String?) -> Void) {
         self.done = done; turn += 1; tries = 0; thoughtSeq = 0; lastTool = ""
         if hard { hard = false; let c = p; p = nil; c?.terminate() }   // back to the quick one
-        if claude, kind != .small, onOpus != wantOpus || onEffort != effort { onOpus = wantOpus; onEffort = effort; let c = p; p = nil; c?.terminate() }
+        if kind != .small, kind != .checker, (claude && onOpus != wantOpus) || onEffort != effort { onOpus = wantOpus; onEffort = effort; let c = p; p = nil; c?.terminate() }
         wantOpus = false
         send(text, images: images)
     }
@@ -143,7 +150,8 @@ final class Brain {
         if !claude && !images.isEmpty { q += "\n" + images.map { "[image: \($0)]" }.joined(separator: "\n") }
         // Claude keeps to these only when they sit next to the request
         if kind == .checker { q += "\n\n(You run quietly behind the scenes to verify: read-only commands and hidden requests only. Final answer: OK, UNSURE, or WRONG: with one short sentence. Do not mention this note.)" } else
-        if kind == .side { q += "\n\n(You run in the background while Charlie uses this Mac: never take over his cursor or open visible foreground windows. Your `\(sky)` automatically runs in background mode: `open \"https://...\"` / `read` / `click` / `fill` / `scroll` run in hidden Chrome CDP (call `cdp-close` when done if you opened pages), and `--app AppName` uses background AX/SkyLight without stealing focus. If an action returns REFUSED or LOCKED, stop and tell Charlie in one sentence. Final answer: one short sentence, two at most, with **bold** on the key words. Do not mention this note.)" } else
+        if kind == .side { q += "\n\n(You run in the background while Charlie uses this Mac: never take over his cursor or open visible foreground windows. Your `\(sky)` automatically runs in background mode: `open \"https://...\"` / `read --text` / `click` / `fill` / `scroll` run in hidden Chrome CDP (call `cdp-close` when done if you opened pages), and `--app AppName` uses background AX/SkyLight without stealing focus. Be fast (1–3 tool calls): batch steps in one `\(sky) run` using `wait` instead of `sleep`, call `read --text` directly, use `\(sky) tabs` instead of `osascript` or Chrome MCP, and answer as soon as you see the result. If an action returns REFUSED or LOCKED, stop and tell Charlie in one sentence. Final answer: one short sentence, two at most, with **bold** on the key words. Do not mention this note.)" } else
+        if kind == .gemini { q += "\n\n(Be fast, aim for 1–3 tool calls: batch steps in one `\(sky) run` with `wait` instead of `sleep`; use `read --text` directly (never `read` then `read --text`); prefer `press` over `click` on web buttons; use `\(sky) tabs`/`url` directly—never `osascript` loops or `chrome` MCP; stop and answer the instant the requested value is visible without toggling extra filters. Final answer: \"Done.\" for completed actions, or 1–2 short plain sentences with **bold** on the key bits. \(Feel.ask) Do not mention this note.)" } else
         if kind == .claude { q += "\n\n(Work like a person at this Mac, in the real windows, not hidden: to check a site, a deploy or a page, open it with `\(sky) page \"https://...\"`, then look with `\(sky) read --text`; it closes by itself after your answer. When Charlie asks to open something for him, use `\(sky) open` instead, that stays. Search a folder in a command of its own, so he sees Finder open. A page you write is already open in front of him at http://127.0.0.1:4390/ and refreshes itself: look at that tab, never open the file again. No plan, no step list. Final answer: when he asked you to do something (open, close, click, set, fix) and it worked, the whole answer is just \"Done.\" with no bullets and no recap, then the FEEL line. Only for a question, or when something failed or he must know or decide something: one short sentence first with the key words in **bold**, then at most 4 bullets under 12 words each, starting with the **bold** thing; no code, line numbers or function names unless asked. \(Feel.ask) Do not mention this note.)" }
         briefed = true
         if stale { prefs.set(h, forKey: briefKey) }

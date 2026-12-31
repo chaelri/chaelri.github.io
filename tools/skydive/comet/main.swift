@@ -36,8 +36,8 @@ func route(_ raw: String) -> Local {
     if m("^(please |okay |ok |sige |hey )*(stop|tama na|itigil mo)( it| that| na| muna| please)*$") != nil { return .stop }
     if m("^(please )?(stop|cancel|kill)( the| all| all the| my)? (side ?jobs?|background (jobs?|work|tasks?))$") != nil { return .stopSides }
     if m("^(ok(ay)?,? |sige,? |please )*((put|move|send|keep) (this|that|it) (to |in |on |into )?(the )?(background|side)|(do|finish|continue) (this|that|it) (in the background|on the side)|i-?background mo( na)?( yan| to| yun)?|(sa gilid|itabi|isantabi|i-?side)( mo)?( na| muna)*( lang)?( yan| to| yun| iyan| ito)?|sa background( na)?( lang| muna)?( yan| to| yun)?)( please| na| muna)*$") != nil { return .side("") }
-    if let r = m("[ ,.]+(in the background|on the side|as a side ?job|sa background|sa likod)( please| muna| na| lang)*$") { return .side(String(t[..<r.lowerBound])) }
-    if let r = m("^(in the background|on the side|side ?job|as a side ?job|sa background)[ ,:]+(?=\\S)") { return .side(String(t[r.upperBound...])) }
+    if let r = m("[ ,.]+(in the background|on the side|as a side ?job|sa background|sa likod|sa gilid)( please| muna| na| lang)*$") { return .side(String(t[..<r.lowerBound])) }
+    if let r = m("^((hey |ok(ay)? |please )?(comet|komet)[ ,:]+)?(in the background|on the side|side ?job|as a side ?job|sa background|sa gilid)[ ,:]+(?=\\S)") { return .side(String(t[r.upperBound...])) }
     if let rest = opusAsk(t) { return .opus(rest) }
     if m(#"^(please |okay |ok |sige )*(learn|enroll|record|remember) (my|charlie'?s) voice(print)?( now| na| please)*$"#) != nil { return .enroll("charlie") }
     if m(#"^(please |okay |ok |sige )*(learn|enroll|record|remember) (karla'?s|lovey'?s|her) voice(print)?( now| na| please)*$"#) != nil { return .enroll("karla") }
@@ -159,7 +159,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             prefs.set(newValue, forKey: "defaultClaude")
             useClaude = newValue
             usedAt = Date()
-            if newValue { claude.warm() }
+            brain.warm()
             js("brain('\(brain.name)')")
             live.set("brain", newValue ? "claude" : "gemini")
         }
@@ -300,7 +300,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         Whisper.start(); VoiceLog.page()
         if !paused { listen(); if staying { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in self?.hold(); self?.rest() } } }
         eyes.reconfigure()
-        claude.warm()
+        brain.warm()
         small.warm()
         Jobs.share(); Map.share(); LocalAI.shared.wake()
         for b in [gemini, claude] { follow(b) }
@@ -975,8 +975,8 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
                 interrupt(); restarting = again
             }
         }
-        // Silent Haiku gate for unnamed stay-mode speech: drops side talk in ~0.4s with 0 Sonnet tokens & 0 UI flicker.
-        let silentGate = !big && why == .followUp && images.isEmpty && cut.isEmpty && useClaude && !claude.wantOpus && !Mirror.shared.isOpen   // the small one has no eyes
+        // Silent Haiku gate for unnamed stay-mode speech: drops side talk in ~0.4s with 0 main-brain tokens & 0 UI flicker.
+        let silentGate = !big && why == .followUp && images.isEmpty && cut.isEmpty && !(useClaude && claude.wantOpus) && !Mirror.shared.isOpen   // the small one has no eyes
         if silentGate {
             // one at a time: a second question sent before the first came back would get the first one's answer
             if gating, small.busy { gateNext = gateNext.map { $0 + " " + q } ?? q; return }
@@ -999,7 +999,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         let withPic = images.isEmpty && Snap.about(q) ? pic : nil; picAsked = withPic?.path
         if let withPic, FileManager.default.fileExists(atPath: withPic.look) { images = [withPic.look] }
         if images.isEmpty, !(big ? phoneBig : phoneAsks.contains(q)), let shown = Mirror.shared.snap() { images = [shown] }
-        let quick = !big && why == .asked && images.isEmpty && cut.isEmpty && useClaude && !claude.wantOpus && Size.small(q) && !Size.feedback(q) && !Size.rejects(q), b = quick ? small : brain
+        let quick = !big && why == .asked && images.isEmpty && cut.isEmpty && !(useClaude && claude.wantOpus) && Size.small(q) && !Size.feedback(q) && !Size.rejects(q), b = quick ? small : brain
         // turned down twice within a few turns: no third guess, he picks from a few
         var about = Size.feedback(q) ? Size.aboutYou : ""
         if !quick {
@@ -1036,7 +1036,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             let known = why == .asked || why == .passed || why == .answer   // enough to give it what it needs to do the job
             let notes = known ? Notes.fitting(q) : []
             let fit = notes.isEmpty ? "" : "\n\n(Your memory notes that may fit; open one next to `\(Notes.memory)` only if you need more:\n" + notes.joined(separator: "\n") + ")"
-            claude.effort = claude.wantOpus || Size.deep(q) ? nil : "low"
+            b.effort = (useClaude && claude.wantOpus) || Size.deep(q) ? nil : "low"
             let hands = known ? picNote(withPic != nil) : ""
             // the look at his screen is taken now, so no turn is spent on it
             let aboutHim = about, see = images.isEmpty && known && (phone ? q.range(of: #"\bscreen\b"#, options: [.regularExpression, .caseInsensitive]) != nil : Size.here(q))
@@ -1227,8 +1227,15 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
             return finish("**On the side now.** Ask me anything else; I'll tell you when it's done.")
         }
         phoneAsks.remove(more)
+        if more.range(of: #"\b(tabs?|battery|time|date|day)\b"#, options: [.regularExpression, .caseInsensitive]) != nil, let fn = instant(more) {
+            DispatchQueue.global(qos: .userInitiated).async {
+                let ans = fn()
+                DispatchQueue.main.async { [weak self] in self?.finish(ans) }
+            }
+            return
+        }
         guard sides.filter({ $0.answer == nil }).count < 3 else { return finish("**Three side jobs** are already running. Ask again when one is done.") }
-        let b = Brain(.side), s = Side(b, more), notes = Notes.fitting(more)
+        let b = Brain(.side, useClaude: useClaude), s = Side(b, more), notes = Notes.fitting(more)
         b.effort = Size.deep(more) ? nil : "low"
         let about = Size.feedback(more) ? Size.aboutYou : ""
         sides.append(s); follow(b); showSides()
@@ -1318,7 +1325,7 @@ final class App: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, 
         if !readied, claude.old, Date().timeIntervalSince(prefs.object(forKey: "talked") as? Date ?? .distantPast) > 10 * 60 { readied = true; startNew(show: false) }
         claude.refresh()
     }
-    func startNew(show: Bool = true) { gemini.fresh(); claude.fresh(); small.fresh(); recent = []; refused = 0; stillOn = ""; claude.effort = "low"; claude.warm(); small.warm(); if show { js("burst()") } }
+    func startNew(show: Bool = true) { gemini.fresh(); claude.fresh(); small.fresh(); recent = []; refused = 0; stillOn = ""; claude.effort = "low"; gemini.effort = "low"; brain.warm(); small.warm(); if show { js("burst()") } }
     // The agent lives inside Comet, so a restart waits for its answer; the chat carries on after.
     func restart(_ why: String? = nil) {
         if let why, !why.isEmpty { restartNote = why }
