@@ -19,17 +19,18 @@ Build: `./build.sh`. Test: `test/features.sh` and `test/run.sh 3` (moves the rea
 | Look | `read [--text] [--new]`, `ocr ["filter"]`, `find "x"`, `tabs`, `windows`, `url`, `shot FILE [--grid]` |
 | Go | `open "https://..."`, `open AppName`, `tab "part of title"`, `front` |
 | Press | `press "label"` (no pointer, the window can stay behind), `click`, `dblclick`, `rightclick`, `hover "label"`, `clicktext "painted text"`, `clickxy X Y` |
-| Text | `set "label" "text"` (no pointer), `fill "label" "text"` (clicks, replaces, reads back), `type "text"` (into the focused box), `key cmd+shift+4` |
+| Text | `set "label" "text"` (no pointer), `insert ["label"] "text"` (`AXSelectedText`, no pointer), `fill "label" "text"` (clicks, replaces, reads back), `type "text"` (into the focused box, batched 16-char Unicode), `key cmd+shift+4` |
 | Menus | `menu "File > Export as PDF"`: any menu bar item. In Mac apps this beats hunting for buttons |
 | Move | `scroll down 800 [--at "label in that pane"]`, `drag "thing" "place"`, `drag "thing" by 200 0` |
 | Show | `folder DIR [name]` opens a real Finder window and clicks into it, `look FILE` Quick Look, `page URL [--text]` a new tab in the Chrome window in use (a new window only if there is none) (`--text` = skim it), `tidy close` or `tidy keep` closes only what these opened (`tour.swift`) |
 | Check | `assert "exact label"`, `url "part"`, `wait "x"`, `gone "x"`, `waittext "painted text"`, `sleep SECS` |
 | iPhone | `phone "Google Drive"` opens an app on the mirrored iPhone, then `--app "iPhone Mirroring"` for the next steps; `menu "View > Home Screen"` |
 | Files | `pickfile PATH` once a file dialog is opening |
+| Background | `--bg` (auto under `COMET_SIDE=1`): AX-first + SkyLight `SLEventPostToPid` on covered native apps without stealing cursor/focus; `--cdp` (auto on `--bg open URL`): hidden muted Chrome via CDP (`--cdp-main` attaches to main Chrome's `DevToolsActivePort`, `cdp-close` stops the hidden browser) |
 | Finish | `done`: last line of the final `run` (or its own call). It clears the border |
 | Recipes | `recipes`, `do NAME key="value"`, `save NAME`, `forget NAME` |
 
-Options: `--app NAME` (default Google Chrome), `--window "title part"`, `--role`, `--nth N`, `--wait SECS`, `--grid`, `--text`. In `run`, `--app` and `--window` stick for later lines.
+Options: `--app NAME` (default Google Chrome), `--window "title part"`, `--role`, `--nth N`, `--wait SECS`, `--grid`, `--text`, `--bg`, `--cdp`, `--cdp-main`. In `run`, `--app`, `--window`, `--bg`, and `--cdp` stick for later lines.
 
 ## Recipes first
 

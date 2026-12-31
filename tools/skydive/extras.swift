@@ -17,7 +17,7 @@ func detail(_ parts: [String], _ i: Int, _ n: Int) {
     var a: [String] = [], app = stepInfo["app"] as? String ?? appName, k = 0
     while k < parts.count {
         if parts[k] == "--app", k + 1 < parts.count { app = parts[k + 1] }
-        if parts[k].hasPrefix("--") { k += ["--grid", "--text", "--new", "--stdin"].contains(parts[k]) ? 1 : 2 } else { a.append(parts[k]); k += 1 }
+        if parts[k].hasPrefix("--") { k += boolFlags.contains(parts[k]) ? 1 : 2 } else { a.append(parts[k]); k += 1 }
     }
     stepInfo = ["v": a.first ?? "", "x": a.first == "type" ? "" : String((a.count > 1 ? a[1] : "").prefix(120)), "app": app, "i": i, "n": n]
 }
@@ -25,7 +25,7 @@ func clearStatus() { try? FileManager.default.removeItem(atPath: statusFile) }
 // Plain words for a step. Typed text stays private.
 func describe(_ parts: [String]) -> String {
     var a: [String] = [], i = 0
-    while i < parts.count { if parts[i].hasPrefix("--") { i += ["--grid", "--text", "--new", "--stdin"].contains(parts[i]) ? 1 : 2 } else { a.append(parts[i]); i += 1 } }
+    while i < parts.count { if parts[i].hasPrefix("--") { i += boolFlags.contains(parts[i]) ? 1 : 2 } else { a.append(parts[i]); i += 1 } }
     let x = a.count > 1 ? String((a[1] as NSString).lastPathComponent.prefix(32)) : ""
     switch a.first ?? "" {
     case "click", "clicktext", "dblclick", "rightclick": return "Clicking \(x)"
@@ -36,7 +36,8 @@ func describe(_ parts: [String]) -> String {
     case "skim": return "Looking through the page"
     case "tidy": return "Closing the windows"
     case "hover": return "Pointing at \(x)"
-    case "fill", "set": return "Filling \(x)"
+    case "fill", "set", "insert": return "Filling \(x)"
+    case "cdp-close": return "Closing background browser"
     case "press": return "Pressing \(x)"
     case "type": return "Typing"
     case "key": return "Pressing \(x)"
@@ -164,6 +165,9 @@ func lock(_ e: AXUIElement, also: String = "") throws {
 }
 // Money always needs Charlie's own click on the Mac.
 func askCharlie(_ label: String) throws {
+    if bgMode {
+        throw Fail(msg: "LOCKED: money action \"\(label)\" requires Charlie's real foreground confirmation; refused in background mode.")
+    }
     let safe = label.filter { !"\"\\\n".contains($0) }
     fx("think"); status(true, "Needs your OK: \(safe)")
     guard askPanel(safe, appName, seconds: Double(ProcessInfo.processInfo.environment["SKYDIVE_ASK_SECS"] ?? "").map { min(60, $0) } ?? 60) else { throw Fail(msg: "Charlie did not allow \"\(safe)\". Nothing was pressed. Do not retry; ask.") }

@@ -105,7 +105,8 @@ final class Brain {
         env["PATH"] = "/opt/homebrew/bin:\(NSHomeDirectory())/.local/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
         for k in env.keys where k.hasPrefix("CLAUDE") { env[k] = nil }
         env["COMET"] = "1"   // the island hooks stay quiet for Comet's own chats
-        if kind == .side || kind == .checker { env["COMET_SIDE"] = "1" }   // Skydive keeps its hands off the screen
+        if kind == .side || kind == .checker { env["COMET_SIDE"] = "1" }   // Skydive runs silently in the background without stealing cursor/focus
+        if kind == .checker { env["COMET_CHECKER"] = "1" }   // Post-check brain stays strictly read-only
         born = Date(); asked = false
         c.environment = env; c.currentDirectoryURL = URL(fileURLWithPath: home)
         c.standardInput = i; c.standardOutput = o; c.standardError = FileHandle.nullDevice
@@ -141,7 +142,8 @@ final class Brain {
         var q = (briefed && !stale) || claude ? text : b + "\n\nCharlie: " + text
         if !claude && !images.isEmpty { q += "\n" + images.map { "[image: \($0)]" }.joined(separator: "\n") }
         // Claude keeps to these only when they sit next to the request
-        if kind == .side || kind == .checker { q += "\n\n(You run behind the scenes while Charlie uses this Mac: no clicking, no opening windows or pages, only commands, files and hidden requests. If it truly needs the screen, stop and say so in one sentence. Final answer: one short sentence, two at most, with **bold** on the key words. Do not mention this note.)" } else
+        if kind == .checker { q += "\n\n(You run quietly behind the scenes to verify: read-only commands and hidden requests only. Final answer: OK, UNSURE, or WRONG: with one short sentence. Do not mention this note.)" } else
+        if kind == .side { q += "\n\n(You run in the background while Charlie uses this Mac: never take over his cursor or open visible foreground windows. Your `\(sky)` automatically runs in background mode: `open \"https://...\"` / `read` / `click` / `fill` / `scroll` run in hidden Chrome CDP (call `cdp-close` when done if you opened pages), and `--app AppName` uses background AX/SkyLight without stealing focus. If an action returns REFUSED or LOCKED, stop and tell Charlie in one sentence. Final answer: one short sentence, two at most, with **bold** on the key words. Do not mention this note.)" } else
         if kind == .claude { q += "\n\n(Work like a person at this Mac, in the real windows, not hidden: to check a site, a deploy or a page, open it with `\(sky) page \"https://...\"`, then look with `\(sky) read --text`; it closes by itself after your answer. When Charlie asks to open something for him, use `\(sky) open` instead, that stays. Search a folder in a command of its own, so he sees Finder open. A page you write is already open in front of him at http://127.0.0.1:4390/ and refreshes itself: look at that tab, never open the file again. No plan, no step list. Final answer: when he asked you to do something (open, close, click, set, fix) and it worked, the whole answer is just \"Done.\" with no bullets and no recap, then the FEEL line. Only for a question, or when something failed or he must know or decide something: one short sentence first with the key words in **bold**, then at most 4 bullets under 12 words each, starting with the **bold** thing; no code, line numbers or function names unless asked. \(Feel.ask) Do not mention this note.)" }
         briefed = true
         if stale { prefs.set(h, forKey: briefKey) }
