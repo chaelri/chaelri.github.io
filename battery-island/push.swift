@@ -9,7 +9,8 @@ func die(_ m: String) -> Never { FileHandle.standardError.write((m + "\n").data(
 
 let a = CommandLine.arguments
 let title = a.count > 1 ? a[1] : "Island", body = a.count > 2 ? a[2] : "Test", tag = a.count > 3 ? a[3] : "hello"
-guard let subData = UserDefaults(suiteName: "island")?.data(forKey: "remotePush"),
+guard let subData = UserDefaults(suiteName: "com.charlie.island")?.data(forKey: "remotePush")
+        ?? UserDefaults(suiteName: "island")?.data(forKey: "remotePush"),
       let sub = try? JSONSerialization.jsonObject(with: subData) as? [String: Any],
       let endpoint = sub["endpoint"] as? String, let url = URL(string: endpoint), let host = url.host,
       let keys = sub["keys"] as? [String: Any], let p256 = (keys["p256dh"] as? String).flatMap(unbase),

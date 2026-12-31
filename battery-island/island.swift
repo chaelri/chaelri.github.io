@@ -7001,6 +7001,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             self?.model.remoteApproved = false; self?.model.remoteOn = false; self?.model.remoteQR = nil; self?.model.remoteAsking = false
         }
         r.onCommand = { [weak self] command in self?.remoteCommand(command) }
+        WebPush.onSubscriptionDropped = { [weak self] in self?.publishRemote() }
         // Over the direct link only the screen and the touchpad are taken; everything else stays on the relay.
         direct.onCommand = { [weak self] c in
             guard r.on, r.approved, ["peek", "peekStop", "ctl", "mv", "click", "rclick"].contains(c["t"] as? String ?? "") else { return }
@@ -7243,7 +7244,9 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         case "open":
             model.remoteChat = c["id"] as? String
             remoteHistory = nil
+            remoteCodexSign = ""
             phoneLooking = true
+            publishRemote()
         case "close": model.remoteChat = nil
         case "hidden": phoneLooking = false
         case "dbg": pushLog("phone: \(c["m"] as? String ?? "")")   // island-remote debug trail
@@ -7286,7 +7289,10 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         case "push":
             if let sub = c["sub"] as? [String: Any], let endpoint = sub["endpoint"] as? String, endpoint.hasPrefix("https://") {
                 WebPush.subscription = sub
-                WebPush.send(title: "Island", body: "Notifications are on", tag: "hello")
+                if c["silent"] as? Bool != true {
+                    WebPush.send(title: "Island", body: "Notifications are on", tag: "hello")
+                }
+                publishRemote()
             }
         case "answer":
             guard let i = model.asks.firstIndex(where: { $0.id == c["ask"] as? String }) else { return }
@@ -7744,6 +7750,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         model.externalStarted[targetId] = Date()
         renameExternalIfNew(targetId, from: batch[0].text)
         for item in batch { addCodexMessage(.me, item.text.isEmpty ? "Image" : item.text, images: item.images, to: targetId) }
+        publishRemote()
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let wireText = rewritingBtw(combinedText)
             try? input.fileHandleForWriting.write(contentsOf: Data(wireText.utf8))
@@ -10228,6 +10235,7 @@ enum WebPush {
         return key
     }
     static var publicKey: String { Remote.base(vapid().publicKey.x963Representation) }
+    static var onSubscriptionDropped: (() -> Void)?
     static var subscription: [String: Any]? {
         get { UserDefaults.standard.data(forKey: "remotePush").flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } }
         set { UserDefaults.standard.set(newValue.flatMap { try? JSONSerialization.data(withJSONObject: $0) }, forKey: "remotePush") }
@@ -10276,11 +10284,21 @@ enum WebPush {
         r.setValue("3600", forHTTPHeaderField: "TTL")
         r.setValue("high", forHTTPHeaderField: "Urgency")
         r.setValue("vapid t=\(unsigned).\(Remote.base(signature.rawRepresentation)), k=\(publicKey)", forHTTPHeaderField: "Authorization")
-        URLSession.shared.dataTask(with: r) { _, response, _ in
+        URLSession.shared.dataTask(with: r) { data, response, _ in
             let code = (response as? HTTPURLResponse)?.statusCode ?? 0
-            pushLog("push \(code) [\(tag.prefix(8))] \(title)")
-            try? "\(Date()) push \(code)\n".write(toFile: blingDir + "/remote-push.log", atomically: true, encoding: .utf8)
-            if code == 404 || code == 410 { DispatchQueue.main.async { subscription = nil } }   // the phone dropped it
+            let errBody = code >= 400 ? (data.flatMap { String(data: $0, encoding: .utf8) } ?? "") : ""
+            pushLog("push \(code) [\(tag.prefix(8))] \(title)\(errBody.isEmpty ? "" : " :: " + errBody)")
+            try? "\(Date()) push \(code)\(errBody.isEmpty ? "" : " " + errBody)\n".write(toFile: blingDir + "/remote-push.log", atomically: true, encoding: .utf8)
+            let drop = code == 404 || code == 410 || code == 401 || code == 403
+                || (code == 400 && (errBody.contains("VapidPkHashMismatch") || errBody.contains("BadJwtToken")))
+            if drop {
+                DispatchQueue.main.async {
+                    if (subscription?["endpoint"] as? String) == endpoint {
+                        subscription = nil
+                        onSubscriptionDropped?()
+                    }
+                }
+            }
         }.resume()
     }
 }

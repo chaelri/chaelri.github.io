@@ -1113,6 +1113,7 @@ function render() {
   $("cmPowerTg").classList.toggle("on", !!st.comet);
   $("cmPower").setAttribute("aria-checked", st.comet ? "true" : "false");
   $("notifyTg").classList.toggle("on", !!st.push);
+  healPush(st);
   $("macInfo").textContent = (stale ? "Mac is off or asleep"
       : st.clam ? (st.lid ? "Lid closed, Mac still on" : "Lid closed, Mac about to sleep")
       : st.lid ? "Lid open, stays on if you close it" : "Lid open, sleeps if you close it")
@@ -2075,14 +2076,47 @@ $("end").onclick = () => {
 };
 
 // Notifications: Web Push straight from the Mac. iPhone only allows it from the Home Screen app.
+function samePushKey(a, b) {
+  if (!a || !b) return false;
+  const x = new Uint8Array(a), y = new Uint8Array(b);
+  return x.length === y.length && x.every((v, i) => v === y[i]);
+}
+async function subscribePush({force = false, silent = false} = {}) {
+  if (!box.state?.vapid) throw new Error("Still connecting to your Mac — try again in a second");
+  const reg = await navigator.serviceWorker.register("sw.js");
+  await navigator.serviceWorker.ready;
+  const want = b64.url(box.state.vapid);
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub || force || !samePushKey(sub.options?.applicationServerKey, want)) {
+    if (sub) await sub.unsubscribe();
+    sub = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: want});
+  }
+  await send("push", {sub: sub.toJSON(), ...(silent ? {silent: true} : {})});
+  return sub;
+}
+let pushSyncSig = "";
+async function healPush(st) {
+  if (!st?.vapid || !("serviceWorker" in navigator) || !("PushManager" in window)) return;
+  if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
+  const sig = st.vapid + "|" + (st.push ? "1" : "0");
+  if (pushSyncSig === sig) return;
+  pushSyncSig = sig;
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    if (!reg) return;
+    const existing = await reg.pushManager.getSubscription();
+    if (!existing) return;
+    const want = b64.url(st.vapid);
+    if (!st.push || !samePushKey(existing.options?.applicationServerKey, want)) {
+      await subscribePush({force: true, silent: true});
+    }
+  } catch {}
+}
 $("notify").onclick = async () => {
   try {
     if (!("serviceWorker" in navigator) || !("PushManager" in window)) { $("notifyInfo").textContent = "Add Island to your Home Screen first, then open it from there"; return; }
     if (await Notification.requestPermission() !== "granted") { $("notifyInfo").textContent = "Allow notifications for Island in Settings"; return; }
-    const reg = await navigator.serviceWorker.register("sw.js");
-    await navigator.serviceWorker.ready;
-    const sub = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: b64.url(box.state.vapid)});
-    await send("push", {sub: sub.toJSON()});
+    await subscribePush({force: true, silent: false});
     $("notifyInfo").textContent = "On. You should get a test notification now";
   } catch (e) { $("notifyInfo").textContent = "Couldn't turn on: " + e.message; }
 };
@@ -2594,7 +2628,7 @@ function chime() {
     let sound = null;
     for (const [id, s] of Object.entries(now)) {
       const was = lastStates[id]; if (!was || was === s) continue;
-      if (s === "waiting") sound = "ask"; else if (was === "working" && s === "idle" && !sound) sound = "done";
+      if (s === "waiting") sound = "ask"; else if ((was === "working" || was === "waiting") && s === "idle" && !sound) sound = "done";
     }
     if (sound) play(sound);
   }
