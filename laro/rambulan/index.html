@@ -34,14 +34,14 @@ svg { display: block; }
   font: 400 24px/1 var(--title); letter-spacing: .02em; text-transform: uppercase; white-space: nowrap;
   background: var(--k3); color: var(--wh);
   clip-path: polygon(var(--s) 0, 100% 0, calc(100% - var(--s)) 100%, 0 100%);
-  transition: transform .12s var(--ease), background .15s;
+  transition: transform .12s var(--ease);
 }
 .btn:hover:not(:disabled) { transform: translateY(-2px); }
 .btn:active:not(:disabled) { transform: scale(.97); }
 .btn.primary { background: var(--le); color: var(--k); }
 .btn.primary:focus-visible { outline-color: var(--k); }
 .btn.sm { --s: 8px; height: 40px; padding: 0 24px; font: 700 15px/1 var(--font); letter-spacing: .04em; }
-.btn:disabled { background: var(--k2); color: var(--mute); opacity: .55; cursor: default; }
+.btn:disabled, .btn.primary:disabled { background: var(--k2); color: var(--mute); opacity: .6; cursor: default; }
 
 /* ---------- in-match HUD (Lucero Night Broadcast) ---------- */
 #hud { position: fixed; inset: 0; pointer-events: none; display: none; z-index: 10; }

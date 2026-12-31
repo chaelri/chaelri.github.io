@@ -15,6 +15,9 @@ for (let m = 0; m < N; m++) {
       if (e.t === "roundEnd") { rounds.push(st.roundT); }
     }
     st.events.length = 0;
+    for (const s of st.shots) {
+      for (const f of ["x", "z", "vx", "vz"]) if (!Number.isFinite(s[f])) throw new Error(`NaN shot ${s.w}.${f} match ${m}`);
+    }
     for (const p of st.players) {
       for (const f of ["x", "z", "hp", "shield"]) if (!Number.isFinite(p[f])) throw new Error(`NaN ${f} match ${m}`);
       if (p.alive && !p.leap && solidAt(p.x, p.z, -0.05)) wallInside++;

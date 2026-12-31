@@ -8,7 +8,7 @@ export const W = {
   ripple:  { name: "Ripple",  dmg: 8, speed: 46, cd: 0.1, ammo: 48, life: 0.55, spread: 0.1, rarity: 1 },
   boga:    { name: "Boga",    dmg: 10, pellets: 6, speed: 40, cd: 0.85, ammo: 10, life: 0.3, spread: 0.3, kb: 2, rarity: 1 },
   paltik:  { name: "Paltik",  dmg: 62, speed: 95, cd: 1.3, ammo: 6, life: 0.9, spread: 0, rarity: 2 },
-  bazooka: { name: "Bazooka", dmg: 62, splash: 4.5, speed: 14, maxSpeed: 38, accel: 55, cd: 1.45, ammo: 5, life: 1.65, kb: 19, recoil: 5.5, rarity: 3 },
+  bazooka: { name: "Bazooka", dmg: 62, splash: 4.5, speed: 14, maxSpeed: 38, accel: 55, cd: 1.45, ammo: 5, life: 1.65, spread: 0, kb: 19, recoil: 5.5, rarity: 3 },
 };
 export const ITEMS = {
   buko:    { name: "Buko Juice", rarity: 0 },
@@ -180,8 +180,7 @@ function explode(st, x, z, r, dmg, by, w, kb = 10, exclude = null, direct = null
     const d = Math.hypot(q.x - x, q.z - z);
     if (q !== direct && d > r) continue;
     const f = q === direct ? 1 : 1 - (d / r) * 0.55;
-    const selfScale = q === by && w === "bazooka" ? 0.55 : 1;
-    damage(st, q, dmg * f * selfScale, by, w, x, z);
+    damage(st, q, dmg * f, by, w, x, z);
     if (d > 0.01) knock(q, (q.x - x) / d, (q.z - z) / d, kb * f);
   }
 }
@@ -368,10 +367,12 @@ function fire(st, p) {
     }
     return;
   }
-  const n = spec.pellets || 1;
+  const n = spec.pellets || 1, spr = spec.spread || 0;
+  const sx = solidAt(p.x + fx * 0.7, p.z + fz * 0.7) ? p.x + fx * 0.2 : p.x + fx * 0.7;
+  const sz = solidAt(p.x + fx * 0.7, p.z + fz * 0.7) ? p.z + fz * 0.2 : p.z + fz * 0.7;
   for (let k = 0; k < n; k++) {
-    const a = p.face + (n > 1 ? (k / (n - 1) - 0.5) * spec.spread : (st.rand() - 0.5) * spec.spread);
-    st.shots.push({ x: p.x + fx * 0.7, z: p.z + fz * 0.7, vx: Math.sin(a) * spec.speed, vz: Math.cos(a) * spec.speed,
+    const a = p.face + (n > 1 ? (k / (n - 1) - 0.5) * spr : (st.rand() - 0.5) * spr);
+    st.shots.push({ x: sx, z: sz, vx: Math.sin(a) * spec.speed, vz: Math.cos(a) * spec.speed,
       accel: spec.accel || 0, maxSpeed: spec.maxSpeed || spec.speed,
       life: spec.life, dmg: spec.dmg, owner: p.id, w: w.type, splash: spec.splash || 0, kb: spec.kb || 2, id: st.nextId++ });
   }
@@ -643,7 +644,8 @@ function tickWorld(st, dt) {
 function impact(st, s, direct = null) {
   if (!s.splash || s.blown) { ev(st, { t: "spark", x: s.x, z: s.z }); return; }
   s.blown = true;
-  explode(st, s.x, s.z, s.splash, s.dmg, st.players.find((o) => o.id === s.owner), s.w, s.kb, null, direct);
+  const owner = st.players.find((o) => o.id === s.owner);
+  explode(st, s.x, s.z, s.splash, s.dmg, owner, s.w, s.kb, s.w === "bazooka" ? owner : null, direct);
 }
 
 // ---------------- bots ----------------

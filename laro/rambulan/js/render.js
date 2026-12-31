@@ -414,9 +414,6 @@ export async function createWorld(canvas) {
   const rockMat = patchWorldMat(new THREE.MeshStandardMaterial({ color: 0x9aa0ad, roughness: 0.9, flatShading: true }), "wall");
   const rockDarkMat = patchWorldMat(new THREE.MeshStandardMaterial({ color: 0x767c8a, roughness: 0.92, flatShading: true }), "wall");
   const mossCapMat = patchWorldMat(new THREE.MeshStandardMaterial({ color: 0x89c452, roughness: 0.85, flatShading: true }), "wall");
-  const trunkMat = patchWorldMat(new THREE.MeshStandardMaterial({ color: 0x9c6c3b, roughness: 0.88 }), "wall");
-  const leafMat = patchWorldMat(new THREE.MeshStandardMaterial({ color: 0x3eb84d, roughness: 0.68, flatShading: true, side: THREE.DoubleSide }), "wall");
-  const leafHiMat = patchWorldMat(new THREE.MeshStandardMaterial({ color: 0x67cf54, roughness: 0.68, flatShading: true, side: THREE.DoubleSide }), "wall");
 
   for (const b of BOXES) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, b.d), b.kind === "wall" ? stoneMat : crateMat);
@@ -450,6 +447,183 @@ export async function createWorld(canvas) {
     lamps.push({ x: lx, z: lz, c: [1.0, 0.76, 0.36], r: 6.2, k: 0.65 });
   }
 
+  // ---------------- Gem Arena scalloped blobCluster + segmented Bamboo Tree clumps ----------------
+  function cullHidden(g, ells) {
+    const p = g.attributes.position.array, keep = [], n = p.length / 9;
+    for (let t = 0; t < n; t++) {
+      let hid = false;
+      for (const e of ells) {
+        let all = true;
+        for (let k = 0; k < 9; k += 3) {
+          const x = (p[t * 9 + k] - e[0]) / e[3], y = (p[t * 9 + k + 1] - e[1]) / e[4], z = (p[t * 9 + k + 2] - e[2]) / e[5];
+          if (x * x + y * y + z * z >= 1) { all = false; break; }
+        }
+        if (all) { hid = true; break; }
+      }
+      if (!hid) keep.push(t);
+    }
+    const o = new THREE.BufferGeometry();
+    for (const k of ["position", "normal", "color"]) {
+      const a = g.attributes[k], w = a.itemSize * 3, d = new Float32Array(keep.length * w);
+      keep.forEach((t, i) => d.set(a.array.subarray(t * w, t * w + w), i * w));
+      o.setAttribute(k, new THREE.BufferAttribute(d, a.itemSize));
+    }
+    o.userData.ells = ells;
+    return o;
+  }
+
+  function blobCluster({ n = 56, rx = 1.4, ry = 0.9, rz = 1.4, leaf = 0.4, top = "#b2de56", bot = "#2f6e38", cx = 0, cy = 0, cz = 0, flat = 0, rFn = Math.random }) {
+    const geos = [], ells = [[cx, cy, cz, rx * 0.88, ry * 0.88, rz * 0.88]];
+    const ico = new THREE.IcosahedronGeometry(1, 1);
+    const T = new THREE.Color(top), B = new THREE.Color(bot), tmp = new THREE.Color(), v = new THREE.Vector3();
+    const strip = (g) => {
+      const q = g.index ? g.toNonIndexed() : g;
+      for (const k of Object.keys(q.attributes)) if (k !== "position") q.deleteAttribute(k);
+      const p = q.attributes.position, nr = [], cl = [];
+      for (let i = 0; i < p.count; i++) {
+        v.set((p.getX(i) - cx) / rx, (p.getY(i) - cy) / ry, (p.getZ(i) - cz) / rz).normalize();
+        nr.push(v.x, v.y, v.z);
+        const t = Math.max(0, Math.min(1, v.y * 0.55 + 0.5 + (rFn() - 0.5) * 0.06));
+        tmp.copy(B).lerp(T, t * t * (3 - 2 * t));
+        cl.push(tmp.r, tmp.g, tmp.b);
+      }
+      q.setAttribute("normal", new THREE.Float32BufferAttribute(nr, 3));
+      q.setAttribute("color", new THREE.Float32BufferAttribute(cl, 3));
+      geos.push(q);
+    };
+    const core = new THREE.IcosahedronGeometry(1, 2);
+    core.scale(rx * 0.9, ry * 0.9, rz * 0.9); core.translate(cx, cy, cz); strip(core);
+    const ga = Math.PI * (3 - Math.sqrt(5));
+    for (let i = 0; i < n; i++) {
+      const y = 1 - (i / Math.max(1, n - 1)) * 2 * (1 - flat * 0.55);
+      const r = Math.sqrt(Math.max(0, 1 - y * y)), th = i * ga;
+      const s = leaf * (0.8 + rFn() * 0.38);
+      const g = ico.clone();
+      // Slightly airy, horizontally feathered leaf blobs for breezy bamboo canopies
+      g.scale(s * 1.24, s * 0.56, s * 0.92); g.rotateY(th + rFn() * 1.2);
+      const X = cx + Math.cos(th) * r * rx * 0.95, Y = cy + y * ry * 0.95, Z = cz + Math.sin(th) * r * rz * 0.95;
+      g.translate(X, Y, Z);
+      ells.push([X, Y, Z, s * 0.82, s * 0.48, s * 0.78]);
+      strip(g);
+    }
+    return cullHidden(mergeGeometries(geos, false), ells);
+  }
+
+  function paintPart(raw, colA, colB, y0, y1) {
+    const q = raw.index ? raw.toNonIndexed() : raw;
+    for (const k of Object.keys(q.attributes)) if (!["position", "normal"].includes(k)) q.deleteAttribute(k);
+    if (!q.attributes.normal) q.computeVertexNormals();
+    const p = q.attributes.position, cl = [], A = new THREE.Color(colA), B = new THREE.Color(colB), tmp = new THREE.Color();
+    for (let i = 0; i < p.count; i++) {
+      const t = Math.max(0, Math.min(1, (p.getY(i) - y0) / Math.max(0.01, y1 - y0)));
+      tmp.copy(A).lerp(B, t);
+      cl.push(tmp.r, tmp.g, tmp.b);
+    }
+    q.setAttribute("color", new THREE.Float32BufferAttribute(cl, 3));
+    return q;
+  }
+
+  function bambooTreeGeo(seed) {
+    const rFn = rng(seed);
+    const rnd = (a, b) => a + (b - a) * rFn();
+    const parts = [];
+    const canopySpecs = [];
+    const baseA = rnd(0, 6.28);
+    // 5 fanned, bold green segmented bamboo canes — tall bare tips poke past airy side-mounted leaf clouds!
+    const culms = [
+      { ox: 0.0,  oz: 0.0,  segs: 7, segH: rnd(1.04, 1.14), r0: 0.25, r1: 0.16, ang: baseA,       lean: rnd(0.16, 0.24), tipLeaf: false, sideAt: [4, 5], crown: 1.0 },
+      { ox: 0.34, oz: -0.18, segs: 6, segH: rnd(0.98, 1.08), r0: 0.23, r1: 0.14, ang: baseA + 1.35, lean: rnd(0.24, 0.34), tipLeaf: true,  sideAt: [3],    crown: 0.85 },
+      { ox: -0.32, oz: 0.22, segs: 6, segH: rnd(0.96, 1.06), r0: 0.22, r1: 0.14, ang: baseA + 2.65, lean: rnd(0.26, 0.36), tipLeaf: false, sideAt: [3, 4], crown: 0.8 },
+      { ox: -0.26, oz: -0.28, segs: 5, segH: rnd(0.92, 1.02), r0: 0.19, r1: 0.12, ang: baseA + 4.0,  lean: rnd(0.28, 0.38), tipLeaf: true,  sideAt: [],     crown: 0.72 },
+      { ox: 0.22, oz: 0.32,  segs: 4, segH: rnd(0.86, 0.96), r0: 0.17, r1: 0.11, ang: baseA + 5.2,  lean: rnd(0.26, 0.36), tipLeaf: false, sideAt: [2],    crown: 0.56 },
+    ];
+    for (const c of culms) {
+      let px = c.ox, py = 0, pz = c.oz;
+      const dx = Math.cos(c.ang), dz = Math.sin(c.ang);
+      for (let k = 0; k < c.segs; k++) {
+        const f0 = k / c.segs, f1 = (k + 1) / c.segs;
+        const rBot = c.r0 + (c.r1 - c.r0) * f0;
+        const rTop = c.r0 + (c.r1 - c.r0) * f1;
+        const tilt = c.lean * (k + 0.5) * 0.24;
+        const stepX = dx * Math.sin(tilt) * c.segH;
+        const stepZ = dz * Math.sin(tilt) * c.segH;
+        const stepY = Math.cos(tilt) * c.segH;
+        const mx = px + stepX * 0.5, my = py + stepY * 0.5, mz = pz + stepZ * 0.5;
+        const seg = new THREE.CylinderGeometry(rTop, rBot, c.segH * 1.02, 8);
+        const dir = new THREE.Vector3(stepX, stepY, stepZ).normalize();
+        const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+        seg.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(mx, my, mz), quat, new THREE.Vector3(1, 1, 1)));
+        // Sunlit jade-green bamboo internode gradient (darker right above each ring, brighter rising up)
+        const colLo = k < 2 ? "#4a8734" : "#62a83f";
+        const colHi = k < 2 ? "#78be4a" : "#a3de58";
+        parts.push(paintPart(seg, colLo, colHi, py, py + stepY));
+        // Bold pale-cream protruding bamboo node ring at EVERY joint so stalks read as bamboo from afar!
+        const jx = px + stepX, jy = py + stepY, jz = pz + stepZ;
+        const ring = new THREE.CylinderGeometry(rTop * 1.34, rTop * 1.34, 0.14, 8);
+        ring.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(jx, jy, jz), quat, new THREE.Vector3(1, 1, 1)));
+        parts.push(paintPart(ring, "#dfd58c", "#f7f0b8", jy - 0.08, jy + 0.08));
+        // Airy side-branch Gem Arena scalloped leaf clouds bursting off upper nodes (keeping canes visible!)
+        if (c.sideAt.includes(k)) {
+          const sideA = c.ang + (k % 2 ? 0.65 : -0.65);
+          const ox = Math.cos(sideA) * (1.05 + 0.3 * c.crown), oz = Math.sin(sideA) * (1.05 + 0.3 * c.crown);
+          // Thin green bamboo twig linking node to leaf spray
+          const twig = new THREE.CylinderGeometry(0.04, 0.06, 1.0, 5);
+          const tDir = new THREE.Vector3(ox, 0.25, oz).normalize();
+          const tQ = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), tDir);
+          twig.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(jx + ox * 0.45, jy + 0.12, jz + oz * 0.45), tQ, new THREE.Vector3(1, 1, 1)));
+          parts.push(paintPart(twig, "#4e8e38", "#7cc44c", jy, jy + 0.3));
+          canopySpecs.push({
+            x: jx + ox, y: jy + 0.28, z: jz + oz,
+            rx: 1.28 * c.crown, ry: 0.62 * c.crown, rz: 1.18 * c.crown,
+            leaf: 0.36, n: Math.round(36 * c.crown), top: "#b8e45c", bot: "#2f7038",
+          });
+        }
+        px = jx; py = jy; pz = jz;
+      }
+      // Some canes hold an airy offset leaf tuft at the top; others leave their iconic hollow-cut bamboo tip exposed!
+      if (c.tipLeaf) {
+        const s = c.crown;
+        canopySpecs.push({
+          x: px + dx * 0.72, y: py + 0.18, z: pz + dz * 0.72,
+          rx: 1.38 * s, ry: 0.68 * s, rz: 1.26 * s, leaf: 0.36,
+          n: Math.round(42 * s), top: "#bce65e", bot: "#31733a",
+        });
+      }
+    }
+    // Compact scalloped bamboo-fern bush hugging the base (leaves lower cane joints clearly visible)
+    canopySpecs.push({ x: 0, y: 0.32, z: 0, rx: 0.88, ry: 0.44, rz: 0.88, leaf: 0.28, n: 22, top: "#7cc24c", bot: "#285932", flat: 0.5 });
+
+    const foliage = canopySpecs.map((q) => blobCluster({ ...q, cx: q.x, cy: q.y, cz: q.z, rFn }));
+    return mergeGeometries([...parts, ...foliage], false);
+  }
+
+  // Wind-swaying Gem Arena foliage material patched with world light pools, bloom soft-ceiling & storm tint
+  const bambooMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  bambooMat.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, WORLD_U);
+    const end = (src, add) => { const i = src.lastIndexOf("}"); return src.slice(0, i) + add + "}"; };
+    s.vertexShader = "uniform float uT; varying vec3 vWPos;\n" + s.vertexShader.replace("#include <project_vertex>", `
+      vec3 posS = transformed;
+      float h = max(posS.y, 0.0);
+      vec3 root = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+      float gust = 0.65 + 0.35 * sin(uT * 0.9 + root.x * 0.09 + root.z * 0.07);
+      float kSway = (h * h) * 0.008;
+      posS.x += sin(uT * 1.65 + root.x * 0.28 + root.z * 0.22) * kSway * gust;
+      posS.z += cos(uT * 1.35 + root.z * 0.25) * kSway * 0.65 * gust;
+      vec4 wpos = modelMatrix * instanceMatrix * vec4(posS, 1.0);
+      vWPos = wpos.xyz;
+      vec4 mvPosition = viewMatrix * wpos;
+      gl_Position = projectionMatrix * mvPosition;
+    `);
+    s.fragmentShader = WORLD_GLSL + end(s.fragmentShader, "gl_FragColor.rgb = applyWorldShade(gl_FragColor.rgb, 0.0);");
+  };
+  bambooMat.customProgramCacheKey = () => "rb-bamboo";
+
+  const bambooVariants = [101, 211, 307].map((sd) => bambooTreeGeo(sd));
+  const bambooBuckets = [[], [], []];
+  const tM = new THREE.Matrix4(), tQ = new THREE.Quaternion(), tV = new THREE.Vector3(), tS = new THREE.Vector3();
+  let bambooIdx = 0;
+
   for (const c of CIRCLES) {
     if (c.kind === "rock") {
       const rg = new THREE.Group();
@@ -472,43 +646,20 @@ export async function createWorld(canvas) {
       rg.rotation.y = Rn() * 6.28;
       scene.add(rg);
     } else {
-      const palm = new THREE.Group();
-      const lean = (Rn() - 0.5) * 0.52;
-      for (let k = 0; k < 6; k++) {
-        const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.3 - k * 0.024, 0.38 - k * 0.024, 1.12, 8), trunkMat);
-        seg.position.set(Math.sin(lean) * k * 0.35 * k * 0.2, 0.55 + k * 1.0, 0);
-        seg.castShadow = seg.receiveShadow = true;
-        palm.add(seg);
-      }
-      // Scalloped tropical shrub cluster around palm base
-      for (let s = 0; s < 3; s++) {
-        const a = s * 2.1 + Rn() * 0.4;
-        const bush = new THREE.Mesh(new THREE.IcosahedronGeometry(0.45 + Rn() * 0.16, 1), s % 2 ? leafHiMat : leafMat);
-        bush.position.set(Math.cos(a) * 0.55, 0.25, Math.sin(a) * 0.55);
-        bush.scale.set(1.15, 0.72, 1.15);
-        bush.castShadow = bush.receiveShadow = true;
-        palm.add(bush);
-      }
-      const top = new THREE.Vector3(Math.sin(lean) * 5 * 0.35 * 5 * 0.2, 6.2, 0);
-      for (let k = 0; k < 8; k++) {
-        const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.75, 4.4, 4, 1, true).translate(0, 2.2, 0), k % 2 ? leafHiMat : leafMat);
-        leaf.scale.z = 0.24;
-        leaf.position.copy(top);
-        leaf.rotation.set(0, (k / 8) * Math.PI * 2, 1.88 + (k % 2) * 0.14);
-        leaf.rotation.order = "YZX";
-        leaf.castShadow = true;
-        palm.add(leaf);
-      }
-      for (let k = 0; k < 3; k++) {
-        const coco = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), new THREE.MeshStandardMaterial({ color: 0x6b4a1f, roughness: 0.7 }));
-        coco.position.set(top.x + Math.cos(k * 2.1) * 0.4, top.y - 0.38, Math.sin(k * 2.1) * 0.4);
-        palm.add(coco);
-      }
-      palm.position.set(c.x, heightAt(c.x, c.z), c.z);
-      palm.rotation.y = Rn() * 6.28;
-      scene.add(palm);
+      const sc = 0.92 + Rn() * 0.24;
+      tQ.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Rn() * 6.283);
+      tM.compose(tV.set(c.x, heightAt(c.x, c.z) - 0.04, c.z), tQ, tS.set(sc, sc * (0.94 + Rn() * 0.14), sc));
+      bambooBuckets[bambooIdx++ % 3].push(tM.clone());
     }
   }
+  bambooVariants.forEach((geo, vi) => {
+    const list = bambooBuckets[vi];
+    if (!list.length) return;
+    const im = new THREE.InstancedMesh(geo, bambooMat, list.length);
+    im.castShadow = im.receiveShadow = true;
+    list.forEach((mat4, j) => im.setMatrixAt(j, mat4));
+    scene.add(im);
+  });
 
   // Layered distant horizon volcanic islets with lush caps & sand rings
   const farRock = new THREE.MeshLambertMaterial({ color: 0x7a8a7e, flatShading: true });
