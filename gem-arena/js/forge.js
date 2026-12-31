@@ -26,10 +26,10 @@ const FG_UP={
   sword:{s1:['form','leech'],s2:['quake','reset'],u1:['leech','reset']},bow:{s1:['exec','reset'],s2:['form','burn'],u1:['slow','exec']},
   support:{s1:['form','haste'],s2:['slow','guard'],u1:['haste','guard']},veya:{s1:['form','leech'],s2:['slow','refund'],u1:['haste','leech']},
   rook:{s1:['quake','refund'],s2:['form','haste'],u1:['guard','slow']},bram:{s1:['guard','quake'],s2:['form','haste'],u1:['slow','leech']},
-  sable:{s1:['form','reset'],s2:['heal','guard'],u1:['leech','reset']},koa:{s1:['leech','quake'],s2:['form','slow'],u1:['slow','heal']},
+  sable:{s1:['form','reset'],s2:['heal','guard'],u1:['leech','reset']},koa:{s1:['haste','guard'],s2:['form','slow'],u1:['slow','heal']},
   iris:{s1:['form','exec'],s2:['slow','reset'],u1:['burn','exec']},kiln:{s1:['form','guard'],s2:['burn','quake'],u1:['heal','guard']},
   vex:{s1:['refund','reset'],s2:['form','slow'],u1:['slow','exec']},lumi:{s1:['form','heal'],s2:['refund','leech'],u1:['guard','haste']}};
-const FG_UTIL=new Set(['flag','veil','bulwark','lantern']);
+const FG_UTIL=new Set(['dive','flag','veil','bulwark','lantern']);
 /* what the next level costs. dust of the hero's colour, cores of that colour, crowns */
 const FG_COST=[null,[12,0,0],[18,0,0],[26,0,0],[36,1,0],[48,0,0],[62,1,0],[78,2,0],[96,3,0],[120,4,2]],FG_OPEN={s3:[30,1,0],u2:[60,2,1]};
 

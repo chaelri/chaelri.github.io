@@ -24,7 +24,7 @@ function wdBegin(){
   const L=WD.lv,cls=BR_KEYS.includes(G.cls)?G.cls:'sword';
   brClean();document.body.classList.add('royale','wilds');ARENA=BR_ARENA;brMapShow(true,'wilds');
   for(const e of enemies)scene.remove(e.g);enemies.length=0;for(const r of rocks)scene.remove(r.g);rocks.length=0;
-  Object.assign(BR,{on:true,over:false,won:false,live:false,src:null,hold:WD.seen?3.800:BRI.len,count:99,kills:0,looted:0,lastBy:null,rootT:0,zoom:1,usedAuto:false,auto:false,combo:0,koT:-99,koLog:[],outside:false,mapT:0,look:{x:0,z:0},gear:{armor:0,power:0,visor:0,boots:0},total:1,storm:{x:0,z:0,r:999,nx:0,nz:0,nr:0,phase:0,t:1e9,closing:false,tick:1e9}});
+  Object.assign(BR,{on:true,over:false,won:false,live:false,src:null,hold:WD.seen?3.800:BRI.len,count:99,kills:0,looted:0,lastBy:null,rootT:0,stunT:0,zoom:1,usedAuto:false,auto:false,combo:0,koT:-99,koLog:[],outside:false,mapT:0,look:{x:0,z:0},gear:{armor:0,power:0,visor:0,boots:0},total:1,storm:{x:0,z:0,r:999,nx:0,nz:0,nr:0,phase:0,t:1e9,closing:false,tick:1e9}});
   WD.seen=true;brRoomsReset();sqReset();brEquip(cls);P.x=0;P.z=26.500;P.face=Math.PI;camT.set(P.x,0,P.z);BR.can=null;
   Object.assign(WD,{t:WD_CFG.time,haul:{},drops:[],guards:[],king:null,out:false,won:false,ko:0,endT:0,said:''});
   WD.packs=WD_PACKS.map(([x,z,el,kinds])=>({x,z,el,kinds,foes:[],t:0}));WD.packs.forEach(wdFill);

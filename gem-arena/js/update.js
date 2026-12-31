@@ -76,7 +76,7 @@ function step(dt,t,raw=dt){teamTick(dt,raw);if(typeof veyaTick==='function')veya
   P.vx+=((ix*c-iz*s)*SP-P.vx)*k;P.vz+=((-ix*s-iz*c)*SP-P.vz)*k;
   P.kx*=Math.exp(-9*raw);P.kz*=Math.exp(-9*raw);
   let mx=P.vx+P.kx,mz=P.vz+P.kz;if(P.roll>0){mx=P.rdx*(P.rsp||12);mz=P.rdz*(P.rsp||12)}if(P.whirlT>0){const w=(G.mode==='royale'?KL_CFG.whirlSpd:.75)*(P.whirlVar?.8:1);mx*=w;mz*=w}if(P.dashT>0){const go=P.dashT<=.28?24:0;mx=P.ddx*go;mz=P.ddz*go}if(P.xT>0){const xa=.7-P.xT;const v2=xa<.45?6.5:0;mx=P.xdx*v2;mz=P.xdz*v2}if(P.mv&&P.mv.k==='kpoke'){if(Math.hypot(mx,mz)>.5){if(P.mv.t>.2)P.mv=null /* stick held: the thrust cancels into running once it has landed */}else{mx=P.mv.vx;mz=P.mv.vz}}else if(P.mv&&P.mv.k!=='triplex'){mx=P.mv.vx;mz=P.mv.vz}  /* triple x: you keep moving (Charlie 2026-12-02) */
-  P.lockT=Math.max(0,(P.lockT||0)-raw);if(heroLocked()||(typeof RK!=='undefined'&&RK.dash)||kitDash()){P.vx=P.vz=P.kx=P.kz=0;if(!(P.mv&&P.mv.k==='kstab'&&!(SS.end))){mx=mz=0}} /* rooted for the ultimate and for a stage's last hit */
+  P.lockT=Math.max(0,(P.lockT||0)-raw);if(heroLocked(true)||(typeof RK!=='undefined'&&RK.dash)||kitDash()){P.vx=P.vz=P.kx=P.kz=0;if(!(P.mv&&P.mv.k==='kstab'&&!(SS.end))){mx=mz=0}} /* rooted for the ultimate and for a stage's last hit */
   P.x=clamp(P.x+mx*raw,-ARENA+.6,ARENA-.6);P.z=clamp(P.z+mz*raw,-ARENA+.6,ARENA-.6);if(NAV)navClamp(P,.6);if(G.mode==='royale')royaleCollide(P,.55);
   if(P.roll<=0&&P.dashT<=0)for(const e of enemies){if(e.state==='spawn'||e.hopY>.5)continue;const dx=P.x-e.x,dz=P.z-e.z,d=Math.hypot(dx,dz),m=e.T.r+.5;if(d<m&&d>1e-4){P.x=e.x+dx/d*m;P.z=e.z+dz/d*m}}
   for(const r of rocks){const dx=P.x-r.x,dz=P.z-r.z,d=Math.hypot(dx,dz),m=r.T.r+.5;if(d<m&&d>1e-4){P.x=r.x+dx/d*m;P.z=r.z+dz/d*m}}
@@ -109,7 +109,7 @@ function step(dt,t,raw=dt){teamTick(dt,raw);if(typeof veyaTick==='function')veya
   if(P.lock&&P.lock.state!=='spawn'&&Math.hypot(P.lock.x-P.x,P.lock.z-P.z)-P.lock.T.r<RNG)best=P.lock;
   P.tgt=best;tgtMark(dt);P.cd-=dt*solHaste()*(1+.15*U.speed)*(P.buff&&P.buff.type==='haste'?1.4:1);
   if(false)applyEl(counterOf(best.el));
-  if(P.alive&&P.hurtT<=0&&P.roll<=0&&P.stormT<=0&&P.dashT<=0&&P.whirlT<=0&&P.quakeT<=0&&!(P.xT>0)&&!P.mv&&!G.noAttack&&!P.pose&&P.atkT<0&&P.cd<=0&&best&&!(G.mode==='royale'&&brHeldBy(BR.me))){if(solActive()){if(!SOL.action&&!heroLocked())solAction('basic',best)}else if(veyaActive()){if(!VY.cine&&!heroLocked()){vyBasic(best);P.cd=VY_CFG.autoCD}}else if(rookActive()){if(!RK.cine&&!RK.dash&&!heroLocked()){rkBasic(best);P.cd=RK_CFG.autoCD}}else if(kitOn()){if(!heroLocked()&&kitOn().basic(best))P.cd=kitOn().cd()}else if(KAEL&&P.weapon==='sword'&&P.swings%3===2)kPoke(best);else{P.atkT=0;P.fired=false;P.atkTgt=best;P.p0=poseRead();P.bk=P.swings%3===1;if(P.weapon==='sword')sfx('swing')}}
+  if(P.alive&&P.hurtT<=0&&P.roll<=0&&P.stormT<=0&&P.dashT<=0&&P.whirlT<=0&&P.quakeT<=0&&!(P.xT>0)&&!P.mv&&!G.noAttack&&!P.pose&&P.atkT<0&&P.cd<=0&&best&&!(G.mode==='royale'&&(BR.stunT>0||brHeldBy(BR.me)))){if(solActive()){if(!SOL.action&&!heroLocked())solAction('basic',best)}else if(veyaActive()){if(!VY.cine&&!heroLocked()){vyBasic(best);P.cd=VY_CFG.autoCD}}else if(rookActive()){if(!RK.cine&&!RK.dash&&!heroLocked()){rkBasic(best);P.cd=RK_CFG.autoCD}}else if(kitOn()){if(!heroLocked()&&kitOn().basic(best))P.cd=kitOn().cd()}else if(KAEL&&P.weapon==='sword'&&P.swings%3===2)kPoke(best);else{P.atkT=0;P.fired=false;P.atkTgt=best;P.p0=poseRead();P.bk=P.swings%3===1;if(P.weapon==='sword')sfx('swing')}}
   if(P.atkT>=0){
     P.atkT+=dt*solHaste()*(1+.15*U.speed)*(P.buff&&P.buff.type==='haste'?1.4:1);const tg=P.atkTgt;
     if(P.weapon==='sword'){
@@ -163,7 +163,7 @@ function step(dt,t,raw=dt){teamTick(dt,raw);if(typeof veyaTick==='function')veya
       if(P.weapon==='sword'){L(armR,-2.5,.55);L(elR,-1.3,0);const sr=sword.userData.r;sr.rotation.x+=(2.8-sr.rotation.x)*w;neck.rotation.y+=.25*w}
       else{L(armL,-2.5,-.55);L(elL,-1.3,0);neck.rotation.y-=.25*w}}
     const armedSword=P.weapon==='sword'&&TEAM.active!=='support'&&!veyaActive()&&!rookActive()&&!kitOn(),armedBow=P.weapon==='bow'&&!veyaActive()&&!rookActive()&&!kitOn();sword.visible=armedSword&&!sh;backSword.visible=armedSword&&sh;bow.visible=armedBow&&!sh;backBow.visible=armedBow&&sh}
-  if(P.roll>0){P.ghostT=(P.ghostT||0)-raw;if(P.ghostT<=0){P.ghostT=.05;afterimage()}}
+  if(P.roll>0&&rollCue(G.cls)==='roll'){P.ghostT=(P.ghostT||0)-raw;if(P.ghostT<=0){P.ghostT=.05;afterimage()}}
   {let posed=false;const run=(T,t,S)=>{poseOn(samp(T,t,S));posed=true};
     if(P.weapon==='sword'&&P.atkT>=0&&P.alive&&P.hurtT<=0&&P.roll<=0)run(P.bk?SK_T.basic2:SK_T.basic,P.atkT,P.p0);
     if(P.spinT>0){P.spinT-=dt;run(SK_T.spin,.35-P.spinT,P.p0s)}
@@ -192,7 +192,7 @@ function step(dt,t,raw=dt){teamTick(dt,raw);if(typeof veyaTick==='function')veya
     if(APOSE.sil&&G.starCine){const fl=hero.mats;if(fl&&fl.length){for(const[m]of fl)m.uniforms.uFC.value.setRGB(.06,.05,.09);fl[0][0].uniforms.uFlash.value=.85}}if(!rel)chargeFx(ch,raw);else chargeFxEnd()}else chargeFxEnd();
   // bow: a tiny solve moves the drawing arm so the right hand sits on the string (rest point + draw); the string and nocked arrow follow the hand
   if(!BOWARM)BOWARM={r:armR.position.clone(),l:armL.position.clone()};armR.position.copy(BOWARM.r);armL.position.copy(BOWARM.l);
-  if(P.weapon==='bow'&&P.alive&&P.hurtT<=0&&P.roll<=0&&(P.atkT>=0||P.tgt||P.stormT>0)){
+  if(P.weapon==='bow'&&P.alive&&P.hurtT<=0&&P.roll<=0&&!(P.atkT<0&&BR.me&&BR.me.dzOn)&&(P.atkT>=0||P.tgt||P.stormT>0)){
     const a=Math.max(P.atkT,0),draw=P.stormT>0?(P.stormDraw??.5):P.atkT<0?.25:a<.27?.25+.75*ease(seg(a,0,.27)):.25*(1-seg(a,.27,.42));
     // shared with the victory cutscene: arms reach out in front so the drawing hand and string never sit on the torso, limb flexes with the draw
     const reach=Math.min(1,.45+draw*.55);armR.position.z+=.22*reach;armL.position.z+=.22*reach;armR.position.x-=.1*reach;
@@ -205,7 +205,7 @@ function step(dt,t,raw=dt){teamTick(dt,raw);if(typeof veyaTick==='function')veya
     for(const st of[.25,.1,.04])for(const[o,k]of prm)for(const sg of[1,-1]){o[k]+=st*sg;const e1=err();if(e1<e0)e0=e1;else o[k]-=st*sg}
     P.ik=prm.map(([o,k])=>o[k]);P.ikOn=true;err();const h=GRIP.set(0,HAND+.04,0);elR.localToWorld(h);bow.worldToLocal(h);const L=h.length();if(L>1)h.multiplyScalar(1/L);
     const p=stringGeo.attributes.position;p.setXYZ(1,h.x,h.y,h.z);p.needsUpdate=true;nock.position.copy(h);nock.visible=draw>.2}else{P.ikOn=false;if(limbPos.array[1]!==limbRest[1]){limbPos.array.set(limbRest);limbPos.needsUpdate=true}}
-  solPose(dt,raw,t,moving);if(typeof veyaPose==='function')veyaPose(dt,raw,t,moving);if(typeof rookPose==='function')rookPose(dt,raw,t,moving);if(kitOn())kitOn().pose(dt,raw,t,moving);if(typeof arPose==='function')arPose(P,hero.parts,null,hero.g,P.face);
+  solPose(dt,raw,t,moving);if(typeof veyaPose==='function')veyaPose(dt,raw,t,moving);if(typeof rookPose==='function')rookPose(dt,raw,t,moving);if(kitOn())kitOn().pose(dt,raw,t,moving);if(typeof arPose==='function')arPose(P,hero.parts,null,hero.g,P.face);if(typeof dazeHero==='function')dazeHero(raw);
   if(P.novaT>0){P.novaT-=dt;const nk=1-P.novaT/.45;air.position.y=.8*Math.sin(Math.PI*nk);hero.g.rotation.y=P.face+nk*Math.PI*2;arms.forEach(a=>a.rotation.z=a.userData.s*2.2*Math.sin(Math.PI*nk))}
   if(P.alive&&P.inv>0&&P.hurtT<=0&&P.roll<=0&&!(P.stormT>0)&&!(G.mode==='royale'&&brInvul(BR.me)))FLASH.value=Math.sin(t*34)>0?.35:0;
   if(!P.alive){P.deadT+=dt;flip.rotation.x=-1.45*easeOut(clamp(P.deadT*2.5));air.position.y=.4*Math.sin(Math.PI*clamp(P.deadT*2.5))}

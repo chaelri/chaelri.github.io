@@ -13,7 +13,7 @@ const SKR_SAY={
   rook:{basic:['live wire','lightning that jumps between foes. five hits charge a stronger one'],other:['tripwire','two pylons that root whoever stands between them and mark them'],ult:['overclock','a spinning cage of electric beams around you']},
   bram:{basic:['maul','two wide sweeps, then a slam'],other:['ram charge','run behind the shield. the first one you hit flies back, stunned'],ult:['earthshatter','split the earth in a wide wedge of sapphire peaks. stuns foes ahead and shields you and nearby allies']},
   sable:{basic:['fang','two quick daggers. they hurt more from behind'],other:['veil','nobody sees you, and you run faster. the first hit out of it is an ambush'],ult:['eclipse','vanish, cut everyone on the black moon seven times, then split it']},
-  koa:{basic:['undertow','two hooks, then a breaker that soaks them. hitting soaked foes heals you'],other:['shark dive','swim under the ground where nothing can touch you, and come up under them'],ult:['megalodon','something huge circles under them, then jumps']},
+  koa:{basic:['undertow','two hooks, then a breaker that soaks them. hitting soaked foes heals you'],other:['shark dive','swim under the ground where nothing can touch you, then come up and bump them away, stunned. no damage'],ult:['megalodon','something huge circles under them, then jumps']},
   iris:{basic:['long rifle','steady shots from far away. every fourth one pierces'],other:['kickback','a piercing blast that throws you four steps back'],ult:['prism break','line up one wide beam through everybody']},
   kiln:{basic:['hammerfall','hook, hook, then a slam that leaves lava'],other:['forge throw','pick them up and throw them. a wall behind them hurts more'],ult:['meltdown','you grow for 8 seconds: every punch is a slam, and you take a third less']},
   vex:{basic:['talons','slash, slash, then a kick that leaves a feather in the ground'],other:['stoop','dash straight through them. deeper through a foe your feathers marked'],ult:['skyfall','rise out of reach, cut the ground five times, then dive']},
@@ -62,7 +62,7 @@ function skrClose(){
 function skrBegin(){
   const c=BR_KEYS.includes(G.cls)?G.cls:'sword';prClear();brClean();document.body.classList.add('royale','prac','skr');ARENA=BR_ARENA;
   for(const e of enemies)scene.remove(e.g);enemies.length=0;for(const r of rocks)scene.remove(r.g);rocks.length=0;
-  Object.assign(BR,{on:true,over:false,won:false,live:true,src:null,hold:0,count:0,kills:0,looted:0,lastBy:null,rootT:0,zoom:1,combo:0,koT:-99,koLog:[],outside:false,mapT:0,look:{x:0,z:0},gear:{armor:0,power:0,visor:0,boots:0},total:2,
+  Object.assign(BR,{on:true,over:false,won:false,live:true,src:null,hold:0,count:0,kills:0,looted:0,lastBy:null,rootT:0,stunT:0,zoom:1,combo:0,koT:-99,koLog:[],outside:false,mapT:0,look:{x:0,z:0},gear:{armor:0,power:0,visor:0,boots:0},total:2,
     storm:{x:0,z:0,r:999,nx:0,nz:0,nr:999,phase:0,t:1e9,closing:false,tick:1e9}});
   PRAC.look='stage';prShow(true);prLook('stage');PRAC.g.children[1].visible=false;skrSlab();BR.can=()=>true;BR.auto=false;brEquip(c);G.noAttack=false;
   SKR.up=VH()>VW();SKR.home=skrAt(-2.2,0);SKR.foes=[0,1,2].map(i=>{const b=prBody('dummy',4,(i-1)*2,' ');b.home=skrAt(4,0);b.tag.visible=false;return b});

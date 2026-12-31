@@ -221,7 +221,7 @@ function brDash(b,ang,cd){
   let a=ang;const ok=q=>!brBad(b.x+Math.sin(q)*2.6,b.z+Math.cos(q)*2.6,.6);
   if(!ok(a)){const s=b.side||1;a=ok(ang+s*.7)?ang+s*.7:ok(ang-s*.7)?ang-s*.7:ok(ang+Math.PI/2*s)?ang+Math.PI/2*s:ok(ang-Math.PI/2*s)?ang-Math.PI/2*s:ang}
   b.rollCD=cd??rnd(1.8,3.0);b.rollT=.32;b.p0=brRead(b);b.rollA=a;b.side=-b.side;
-  if(MP.on)duoBotAct(b,'roll');if(b.shown)sfx('roll');return true}
+  if(MP.on)duoBotAct(b,'roll');if(b.shown)sfx(rollCue(b.cls));return true}
 function brMaybeDash(b,pl,f,d,dt){
   b.dashChk=(b.dashChk||0)-dt;if(b.dashChk>0||b.net||b.rollCD>0||b.rollT>0||b.act||b.root>0||b.stun>0||brHeldBy(b))return;
   b.dashChk=.16;{const q=brDanger(b);if(q){brDash(b,Math.atan2(b.x-q.x,b.z-q.z));return}}

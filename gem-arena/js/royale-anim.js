@@ -49,14 +49,14 @@ function brGhost(b){if(!b.fuse)return;const m=brFuseGhost(b.fuse,b.cfg.lit,.35);
 
 /* ---- one rival, one frame ---- */
 function brDraw(b,raw,moving){
-  const h=b.ch.parts,a=b.act,t=G.time,roll=b.rollT>0,hurt=b.hurtT>0&&!a&&!roll,bow=b.cls==='bow',fight=!!b.foe,aim=bow&&!hurt&&!roll&&(a||fight);
+  const h=b.ch.parts,a=b.act,t=G.time,roll=b.rollT>0,hurt=b.hurtT>0&&!a&&!roll,bow=b.cls==='bow',fight=!!b.foe,aim=bow&&!hurt&&!roll&&!b.dzOn&&(a||fight);
   const loco=hurt?'hurt':moving||roll||a&&a.k==='ult'&&b.sword&&!a.pose?'run':'idle';if(b.ch.current!==loco)b.ch.play(loco);
   h.legs.forEach(l=>{l.rotation.y=l.rotation.z=0});h.hips.rotation.set(0,0,0);h.hips.position.y=HIPY;h.spine.rotation.set(0,0,0);h.neck.rotation.set(0,0,0);h.air.position.y=0;h.knees.forEach(k=>k.rotation.x=0);h.elbows.forEach(k=>k.rotation.set(-.12,0,0));h.arms.forEach(o=>o.rotation.set(0,0,o.userData.s*.1));
   if(b.sword){b.sword.rotation.set(0,0,0);b.tip.rotation.set(Math.PI/2-.5,0,0)}
   b.spinY=0;b.ch.update(raw);if(b.warden)b.warden.pose(t,0,moving);if(bow&&!aim)brUnaim(b);
   if(roll){const k=1-b.rollT/.32;
-    if(b.sword)brPose(b,samp(SK_T.dash,k*.34,b.p0));else{h.flip.rotation.x=Math.PI*2*ease(k);h.air.position.y=.35*Math.sin(Math.PI*k);h.legs.forEach(l=>l.rotation.x=-1.2);h.arms.forEach(o=>o.rotation.x=-1);h.knees.forEach(o=>o.rotation.x=1.6);h.elbows.forEach(o=>o.rotation.x=-1.2)}
-    if((b.ghostT=(b.ghostT||0)-raw)<=0){b.ghostT=.08;if(b.shown)brGhost(b)}}
+    if(b.sword)brPose(b,samp(SK_T.dash,k*.34,b.p0));else if(b.cls==='koa'){koPose(b.ch,{k:'dash',t:k,clock:t});koDash(b)}else{h.flip.rotation.x=Math.PI*2*ease(k);h.air.position.y=.35*Math.sin(Math.PI*k);h.legs.forEach(l=>l.rotation.x=-1.2);h.arms.forEach(o=>o.rotation.x=-1);h.knees.forEach(o=>o.rotation.x=1.6);h.elbows.forEach(o=>o.rotation.x=-1.2)}
+    if(b.cls!=='koa'&&(b.ghostT=(b.ghostT||0)-raw)<=0){b.ghostT=.08;if(b.shown)brGhost(b)}}
   else if(hurt);
   else if(b.sword){
     if(a){
@@ -90,7 +90,7 @@ function brDraw(b,raw,moving){
   const st=roll?'roll':hurt?'hurt':aim?'aim':a?'atk':moving?'move':b.sword&&fight?'guard':'idle',J=b.J,X=b.X;
   if(aim){const at=a&&a.k!=='rally'?a:null,d=!at?.25:at.t<at.at?.25+.75*ease(at.t/at.at):.25*(1-seg(at.t,at.at,at.at+.15));brAim(b,d,at&&at.k==='ult'?.75*ease(clamp(at.t/.3))*(1-seg(at.t,at.at+.1,at.len)):0)}
   const snap=()=>{const o=[];for(const j of J)o.push(j.rotation.x,j.rotation.y,j.rotation.z);o.push(h.hips.position.y,h.spine.scale.x,h.spine.scale.y,h.spine.scale.z,h.air.position.y);return o};
-  if(X.st!==st){const d=st==='roll'||X.st==='roll'||st==='hurt'?0:st==='aim'||X.st==='aim'?.22:st==='atk'?.06:.12;X.from=d&&X.shown?X.shown:null;X.d=d;X.t=0;X.st=st}
+  if(X.st!==st){const d=(st==='roll'||X.st==='roll')&&b.cls!=='koa'||st==='hurt'?0:st==='aim'||X.st==='aim'?.22:st==='atk'?.06:.12;X.from=d&&X.shown?X.shown:null;X.d=d;X.t=0;X.st=st}
   if(X.from){X.t+=raw;const k=ease(clamp(X.t/X.d)),c=snap(),f=X.from,m=i=>f[i]+(c[i]-f[i])*k;let i=0;for(const j of J){j.rotation.set(m(i),m(i+1),m(i+2));i+=3}h.hips.position.y=m(i);h.spine.scale.set(m(i+1),m(i+2),m(i+3));h.air.position.y=m(i+4);if(k>=1)X.from=null}
   X.shown=snap();
   /* hit reaction: squash springs back, a short shake across the screen */

@@ -1196,12 +1196,11 @@ body.royale:not(.titling) #brEar{display:block}
 #brKo .hTitle{font:italic 400 32px/1 'Gem Title',Georgia,serif;letter-spacing:-.02em;color:#fff;letter-spacing:-.02em;text-shadow:0 1px 2px rgba(30,20,12,.55),0 2px 12px rgba(30,20,12,.6)}
 #brKo .hTitle b{font-weight:400;margin-left:4px}
 #brKo .log{display:flex;flex-direction:column;align-items:center;gap:5px}
-#brKo .rib{display:inline-flex;align-items:center;gap:9px;padding:4px 20px 4px 12px;clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);background:#FFF8EC;color:#3C2D24;font:700 14px/1.15 Fredoka,sans-serif;text-shadow:none;box-shadow:0 4px 14px rgba(15,8,10,.45)}
+#brKo .rib{display:inline-flex;align-items:center;gap:9px;padding:4px 16px 4px 6px;border-radius:8px;background:#FFF8EC;color:#3C2D24;font:700 14px/1.15 Fredoka,sans-serif;text-shadow:none;box-shadow:0 4px 14px rgba(15,8,10,.45)}
 #brKo .rib.old{background:rgba(28,19,21,.82);color:rgba(255,248,236,.88);transform:scale(.92);font-weight:600}
 #brKo .rib .brg{width:28px;height:28px;box-shadow:0 0 0 2px #f5c76b,0 0 0 3.5px #1c1315}
-#brKo .rib .foe .brg{filter:grayscale(.45) brightness(.78);box-shadow:0 0 0 2px #7a666b,0 0 0 3.5px #1c1315}
 #brKo .rib .sw{width:18px;height:18px;color:#b3243f;flex:none}
-#brKo .rib.old .sw{color:#ff8fa3}
+#brKo .rib .sw path{fill:currentColor;stroke:none}#brKo .rib.old .sw{color:#ff8fa3}
 #brKo .who b{font-weight:700}
 body.royale.brKoOn :is(#combo,#brPick){visibility:hidden}body.royale.brKoOn #brFeed .mine{display:none}body.brFin #brKo.last{visibility:visible;z-index:60}
 body.brFin :is(#brDuel,#brEar,#stats,#brMap,#brFeed,#brWarn,#hud,#acts,#roll,#nova,#combo,#brKo,#brPick,#brPlace,#brAuto,#pz,#snd){visibility:hidden}
@@ -1230,7 +1229,7 @@ body.royale:has(#over[style*="grid"]) :is(#brDuel,#brEar,#brMap,#brFeed,#brGear,
   #brFeed{right:auto;left:calc(var(--sa-l,0px) + 12px);align-items:flex-start;font-size:13px;top:calc(var(--sa-t,0px) + 64px)}#brFeed .mine{font-size:15px}#brFeed .brg{width:20px;height:20px}#brFeed .mine .brg{width:24px;height:24px}
   body.squads #brFeed{top:calc(var(--sa-t,0px) + 80px + var(--sqh,72px) + 12px)} /* under your team */
   #brAuto{top:8px;right:calc(116px + var(--sa-r))}
-  #brWarn{top:calc(var(--sa-t,0px) + 72px);font-size:24px}#brKo{top:calc(var(--sa-t,0px) + 10px);font-size:13px}#brKo .wrap{gap:5px}#brKo .hTitle{font-size:24px}#brKo .emblem{width:26px;height:30px}#brKo .wing{width:34px}#brKo .rib{padding:3px 16px 3px 10px;font-size:12px;gap:7px}#brKo .rib .brg{width:22px;height:22px}#brKo .rib .sw{width:15px;height:15px}
+  #brWarn{top:calc(var(--sa-t,0px) + 72px);font-size:24px}#brKo{top:calc(var(--sa-t,0px) + 10px);font-size:13px}#brKo .wrap{gap:5px}#brKo .hTitle{font-size:24px}#brKo .emblem{width:26px;height:30px}#brKo .wing{width:34px}#brKo .rib{padding:3px 12px 3px 5px;font-size:12px;gap:7px}#brKo .rib .brg{width:22px;height:22px}#brKo .rib .sw{width:15px;height:15px}
 }
 @container stage (max-height:540px){#brDuel{top:calc(var(--sa-t,0px) + 10px)}#brDuel .brg{width:40px;height:40px}#brDuel .b{height:16px}}
 @container stage (orientation:portrait){#brDuel{top:calc(var(--sa-t,0px) + 64px);width:calc(100cqw - 32px);gap:12px}#brDuel .brg{width:40px;height:40px}#brAuto{right:108px;top:8px}#brMap{inset:calc(var(--sa-t,0px) + 136px) 12px auto auto!important;width:112px!important;height:112px!important}#brFeed{top:calc(var(--sa-t,0px) + 144px);right:auto;left:20px;align-items:flex-start;font-size:12px}#brWarn{top:calc(var(--sa-t,0px) + 152px);font-size:24px}#brKo{top:calc(var(--sa-t,0px) + 118px);font-size:13px}body.brKoOn #brMap{opacity:0}#brKo .hTitle{font-size:26px}#brKo .rib .brg{width:24px;height:24px}}
@@ -1320,13 +1319,13 @@ import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 Object.assign(window,{THREE,GEM_LIGHT,buildGemChibi,tickGems,gemGeo,gemMat,gemInstMat,DIM,PALS,loadSave,writeSave,survivalShards,storyReward,recordStage,grant,spend,unlocked,CHAPTER,STAGES,CAST,STORY_DLG,EffectComposer,RenderPass,UnrealBloomPass,OutputPass,BokehPass,mergeGeometries});
 </script>
-<script defer src="./js/core.js?v=21"></script>
+<script defer src="./js/core.js?v=22"></script>
 <script defer src="./js/net.js?v=11"></script>
 <script defer src="./js/variants.js?v=3"></script>
 <script defer src="./js/world.js?v=16"></script>
 <script defer src="./js/herolooks.js?v=3"></script>
 <script defer src="./js/heroes2.js?v=6"></script>
-<script defer src="./js/koa.js?v=3"></script>
+<script defer src="./js/koa.js?v=4"></script>
 <script defer src="./js/kiln.js?v=5"></script>
 <script defer src="./js/vex-lumi.js?v=5"></script>
 <script defer src="./js/koa-iris-look.js?v=5"></script>
@@ -1337,7 +1336,7 @@ Object.assign(window,{THREE,GEM_LIGHT,buildGemChibi,tickGems,gemGeo,gemMat,gemIn
 <script defer src="./js/map-foes.js?v=1"></script>
 <script defer src="./js/combat.js?v=42"></script>
 <script defer src="./js/moves.js?v=9"></script>
-<script defer src="./js/skills.js?v=24"></script>
+<script defer src="./js/skills.js?v=25"></script>
 <script defer src="./js/game.js?v=31"></script>
 <script defer src="./js/stadium.js?v=5"></script>
 <script defer src="./js/story.js?v=54"></script>
@@ -1357,7 +1356,7 @@ body.cut #dlg .dlA{display:none}
 body.nolv #lvB,body.nolv #lvT,body.nolv #xpT,body.nolv #xpBar{display:none!important} /* story: no level-ups, so no level or xp readouts */
 @media(max-width:600px){body.cut #dlg .dlC{padding:24px 32px;border-radius:38px}body.cut #dlN{font-size:24px}body.cut #dlT{font-size:16px}}</style>
 
-<script defer src="./js/update.js?v=62"></script>
+<script defer src="./js/update.js?v=63"></script>
 <script defer src="./js/royale-light.js?v=3"></script>
 <script defer src="./js/camera.js?v=24"></script>
 <script defer src="./js/xray.js?v=3"></script>
@@ -1373,7 +1372,7 @@ body.nolv #lvB,body.nolv #lvT,body.nolv #xpT,body.nolv #xpBar{display:none!impor
 <script defer src="./js/kits.js?v=4"></script>
 <script defer src="./js/bram.js?v=3"></script>
 <script defer src="./js/sable.js?v=3"></script>
-<script defer src="./js/koa-iris.js?v=7"></script>
+<script defer src="./js/koa-iris.js?v=8"></script>
 <script defer src="./js/main.js?v=23"></script>
 <script defer src="./js/wren.js?v=14"></script>
 <script defer src="./js/team.js?v=30"></script>
@@ -1387,34 +1386,35 @@ body.nolv #lvB,body.nolv #lvT,body.nolv #xpT,body.nolv #xpBar{display:none!impor
 <script defer src="./js/royale-sands.js?v=5"></script>
 <script defer src="./js/royale-fair.js?v=2"></script>
 <script defer src="./js/royale-fuse.js?v=3"></script>
-<script defer src="./js/royale-bots.js?v=40"></script>
-<script defer src="./js/royale-kits.js?v=17"></script>
+<script defer src="./js/royale-bots.js?v=41"></script>
+<script defer src="./js/royale-kits.js?v=18"></script>
 <script defer src="./js/royale-kits2.js?v=6"></script>
 <script defer src="./js/royale-koa-iris.js?v=5"></script>
 <script defer src="./js/royale-loot.js?v=9"></script>
 <script defer src="./js/royale-duel.js?v=6"></script>
 <script defer src="./js/royale-cloak.js?v=4"></script>
-<script defer src="./js/royale-anim.js?v=14"></script>
+<script defer src="./js/royale-anim.js?v=15"></script>
 <script defer src="./js/royale-power.js?v=9"></script>
 <script defer src="./js/royale-icons.js?v=1"></script>
 <script defer src="./js/royale-hunt.js?v=1"></script>
-<script defer src="./js/royale.js?v=61"></script>
+<script defer src="./js/royale.js?v=62"></script>
 <script defer src="./js/royale-intro.js?v=3"></script>
-<script defer src="./js/duo.js?v=17"></script>
-<script defer src="./js/squad.js?v=4"></script>
-<script defer src="./js/practice.js?v=5"></script>
+<script defer src="./js/duo.js?v=18"></script>
+<script defer src="./js/squad.js?v=5"></script>
+<script defer src="./js/practice.js?v=6"></script>
 <script defer src="./js/lobby.js?v=3"></script>
-<script defer src="./js/forge.js?v=1"></script>
+<script defer src="./js/forge.js?v=2"></script>
 <script defer src="./js/climb.js?v=9"></script>
 <script defer src="./js/poses.js?v=2"></script>
-<script defer src="./js/skillroom.js?v=3"></script>
+<script defer src="./js/skillroom.js?v=4"></script>
 <script defer src="./js/royale-rise.js?v=2"></script>
 <script defer src="./js/arts.js?v=1"></script>
 <script defer src="./js/arts-kit.js?v=1"></script>
 <script defer src="./js/arts-ult.js?v=1"></script>
 <script defer src="./js/royale-wilds.js?v=1"></script>
-<script defer src="./js/wilds.js?v=1"></script>
+<script defer src="./js/wilds.js?v=2"></script>
 <script defer src="./js/forge-ui.js?v=1"></script>
+<script defer src="./js/stun.js?v=1"></script>
 <script defer src="./js/royale-warm.js?v=2"></script>
 <script defer src="./js/cards.js?v=1"></script>
 <script defer src="./js/app.js?v=20"></script>

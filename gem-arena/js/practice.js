@@ -58,7 +58,7 @@ function prRival(cls){
   PRAC.botCls=cls;PRAC.awake=false;PRAC.bot=prBody(cls,...PRR.ring,BR_HERO[cls].name);prMenu()}
 function prBecome(k){
   const from=G.cls;swapShatter(from,k);wrClear();clearSnares();solReset();veyaReset();rookReset();kitReset();P.qk=null;P.mv=null;P.atkT=-1;P.cd=.15;P.roll=P.dashT=P.xT=P.whirlT=P.quakeT=P.spinT=P.novaT=P.stormT=0;P.tgt=P.lock=null;
-  brEquip(k);BR.rootT=0;if(BR.gear.armor){P.guard=BR_LOOT.armor.v[BR.gear.armor];renderHp()}TEAM.swapAnim=SWAP_ANIM;hero.g.scale.setScalar(.01);sfx('roll');prMenu();prArm();toast(`you are <b>${BR_HERO[k].name}</b>`)}
+  brEquip(k);BR.rootT=BR.stunT=0;if(BR.gear.armor){P.guard=BR_LOOT.armor.v[BR.gear.armor];renderHp()}TEAM.swapAnim=SWAP_ANIM;hero.g.scale.setScalar(.01);sfx('roll');prMenu();prArm();toast(`you are <b>${BR_HERO[k].name}</b>`)}
 const prReady=()=>{P.acd={};P.rollCD=0;P.charge=1;SOL.aegisCD=0};
 
 /* ---- buffs: the newest one is the one you wear, even when it is weaker ---- */
@@ -127,7 +127,7 @@ function prClear(){for(const b of PRAC.buffs)if(b.o)brTake(b.o);Object.assign(PR
 function prBegin(){
   const cls=BR_KEYS.includes(G.cls)?G.cls:'sword';prClear();brClean();document.body.classList.add('royale','prac');ARENA=BR_ARENA;
   for(const e of enemies)scene.remove(e.g);enemies.length=0;for(const r of rocks)scene.remove(r.g);rocks.length=0;
-  Object.assign(BR,{on:true,over:false,won:false,live:false,src:null,hold:0,count:0,kills:0,looted:0,lastBy:null,rootT:0,zoom:1,combo:0,koT:-99,koLog:[],outside:false,mapT:0,look:{x:0,z:0},gear:{armor:0,power:0,visor:0,boots:0},total:2,
+  Object.assign(BR,{on:true,over:false,won:false,live:false,src:null,hold:0,count:0,kills:0,looted:0,lastBy:null,rootT:0,stunT:0,zoom:1,combo:0,koT:-99,koLog:[],outside:false,mapT:0,look:{x:0,z:0},gear:{armor:0,power:0,visor:0,boots:0},total:2,
     storm:{x:0,z:0,r:999,nx:0,nz:0,nr:999,phase:0,t:1e9,closing:false,tick:1e9}});
   prShow(true);brEquip(cls);const p=prW(...PRR.spawn);P.x=p.x;P.z=p.z;P.face=YAW+Math.PI;camT.set(P.x,0,P.z);
   PRAC.dummy=prBody('dummy',...PRR.dummy,'dummy');prRival(PRAC.botCls);prMenu();prOpenC(false);PRAC.buffs=PR_BUFF.map(b=>({...b,o:null,t:0}));PRAC.buffs.forEach(prGem);prArm();

@@ -104,7 +104,7 @@ function duoMoves(){
     else if(SOL.action&&SOL.action!==T.sol){k={basic:'sweep',flag:'rally',aegis:'pull',ult:'ult'}[SOL.action.kind];n=SOL.action.hand>0?1:0;face=k==='pull'&&P.tgt?Math.atan2(P.tgt.x-P.x,P.tgt.z-P.z):SOL.action.face}}
   Object.assign(T,{roll:P.roll,ult:KA.ult,mv:P.mv,whirl:P.whirlT,atk:P.atkT,cine:WS.cine,snipe:A.snipe||0,bind:WS.bind,sol:SOL.action,vyCine:VY.cine,briar:A.briar||0,seed:A.seed||0,vyPose:VY.pose,rkCine:RK.cine,tripwire:A.tripwire||0,rkDash:RK.dash,rkPose:RK.pose,kCine:KIT[G.cls]?KIT[G.cls].S.cine:null,kAct:KIT[G.cls]?KIT[G.cls].S.act:null});
   if(k)netSend({a:[DUO.my,k,duoId(f),R2(face),n,Math.round(netNow())]})}
-function duoFlags(u){const me=u.isMe;return(G.time<(u.openT||0)?1:0)|(brInvul(u)?2:0)|((me?P.tgt||P.atkT>=0:u.foe)?4:0)|((me?BR.rootT>0:u.root>0)?8:0)|(!me&&(u.stun>0||u.frozen>0)?16:0)|(brUlting(u)?32:0)|(brVeiled(u)?64:0)}
+function duoFlags(u){const me=u.isMe;return(G.time<(u.openT||0)?1:0)|(brInvul(u)?2:0)|((me?P.tgt||P.atkT>=0:u.foe)?4:0)|((me?BR.rootT>0:u.root>0)?8:0)|((me?BR.stunT>0:u.stun>0||u.frozen>0)?16:0)|(brUlting(u)?32:0)|(brVeiled(u)?64:0)}
 function duoSay(){
   const now=netNow(),t=Math.round(now);
   if(now-DUO.fast>13&&P.alive){DUO.fast=now;netFast({p:[t,R2(P.x),R2(P.z),R2(P.face),Math.ceil(P.hp),Math.ceil(P.guard||0),duoGear(BR.gear),duoFlags(BR.me),NET.rx]})}
@@ -145,8 +145,9 @@ const DUO_ON={
     const dx=e.x-x,dz=e.z-z,L=Math.hypot(dx,dz)||1,k=kb/10/e.T.size;if(!e.isBox){e.kx+=dx/L*k;e.kz+=dz/L*k}
     e.hp-=n;e.flash.value=1;e.shakeT=.22;e.by=by;if(n&&brNear(e.x,e.z)&&e.g.visible)popNum(e.x,e.isBot?2.9:e.T.size*1.3+.7,e.z,n,'');if(e.hp<=0)brFell(e,by)},
   s([id,burn,stun,root,frozen,vN=0,cond=0,shock=0]){
-    if(id===DUO.my){if(!P.alive||duoSafe())return;BR.rootT=Math.max(BR.rootT,Math.min(3,Math.max(stun,root,frozen)));if(root>2){wrRoot({g:hero.g,x:P.x,z:P.z,T:{r:.55,size:1.2}});sfx('root')}if(vN>0&&typeof vySelfVenom==='function')vySelfVenom(Math.max(1,vN-(P.venom>0?(P.venomN||0):0)));if(cond>0&&typeof rkSelfCond==='function')rkSelfCond(cond);if(shock>0&&typeof rkSelfShock==='function')rkSelfShock(shock,shock>.9);return}
+    if(id===DUO.my){if(!P.alive||duoSafe())return;BR.rootT=Math.max(BR.rootT,Math.min(3,Math.max(stun,root,frozen)));BR.stunT=Math.max(BR.stunT||0,Math.min(3,stun));if(root>2){wrRoot({g:hero.g,x:P.x,z:P.z,T:{r:.55,size:1.2}});sfx('root')}if(vN>0&&typeof vySelfVenom==='function')vySelfVenom(Math.max(1,vN-(P.venom>0?(P.venomN||0):0)));if(cond>0&&typeof rkSelfCond==='function')rkSelfCond(cond);if(shock>0&&typeof rkSelfShock==='function')rkSelfShock(shock,shock>.9);return}
     const e=DUO.ents.get(id);if(!e||e.net||e.state==='dead'||e.isBot&&(e.rollT>0||brInvul(e)))return;e.burn=Math.max(e.burn||0,burn);e.stun=Math.max(e.stun||0,stun);e.frozen=Math.max(e.frozen||0,frozen);if(root>2)wrRoot(e);else e.root=Math.max(e.root||0,root);if(vN>0&&typeof vyVenom==='function')vyVenom(e,vN);if(cond>0&&typeof rkMarkCond==='function')rkMarkCond(e,cond);if(shock>0&&typeof rkShock==='function')rkShock(e,shock,shock>.9)},
+  bp([id,a,v]){const f=duoEnt(id);if(f&&!f.net&&!(f.isMe?duoSafe():f.rollT>0||brInvul(f))){brShove(f,a/100,v);dzBump(f)}}, /* bumped by their shark */
   hb([id,burn,chill,thorn]){const f=duoEnt(id);if(f&&!f.net&&!(f.isMe&&duoSafe()))brHuntPut(f,burn,chill,thorn)}, /* burning, slowed or pricked by a monster's trait (js/royale-hunt.js) */
   u([n,x,z,id]){const e=duoEnt(id);if(!P.alive||duoSafe())return;brHurtMe(n,e,x/100,z/100,e&&e.el)},
   d([id]){ // their hero fell
@@ -167,7 +168,7 @@ const DUO_LOBBY='LSIb'; /* these make sense outside a match too */
 NET.onMsg=m=>{const k=Object.keys(m)[0];if(DUO_ON[k]&&(MP.on||DUO_LOBBY.includes(k)))DUO_ON[k](m[k])};
 function duoPlay([id,k,fid,face,n]){
   const b=DUO.ents.get(id);if(!b||!b.net||b.state==='dead')return;face/=100;
-  if(k==='roll'){b.rollT=.32;b.p0=brRead(b);b.rollA=face;if(b.act&&b.act.k!=='ult')b.act=null;if(b.shown)sfx('roll');return}
+  if(k==='roll'){b.rollT=.32;b.p0=brRead(b);b.rollA=face;if(b.act&&b.act.k!=='ult')b.act=null;if(b.shown)sfx(rollCue(b.cls));return}
   let f=duoEnt(fid);if(f&&!brUp(f))f=null;if(k==='ult'&&b.sword&&!f)return;
   if(!f)f={x:b.x+Math.sin(face)*6,z:b.z+Math.cos(face)*6};if(k==='swing'||k==='sweep'||k==='maul'||k==='fang'||k==='jab'||k==='slug'||k==='piston'||k==='talon'||k==='mote')b.swings=n;brAct(b,k,f)}
 

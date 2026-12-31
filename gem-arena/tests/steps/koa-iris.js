@@ -13,7 +13,7 @@ console.log(await evalJS(`(()=>{
   P.hp=80;attack();attack();check(P.hp===80&&!koSoaked(P,x),'first two punches do not heal');
   attack();check(P.hp===80&&koSoaked(P,x),'the breaker soaks');attack();check(P.hp>80,'a punch on a soaked foe heals');const once=P.hp;x.soak.until=0;attack();check(P.hp===once,'dry again: no healing');
   x.x=-10;x.z=5;x.hp=y.hp=1000;P.x=-10;P.z=-3;castActive('dive');tick(12);check(!hero.g.visible&&P.inv>.13&&kitDash(),'under the ground: unseen and untouchable');brHurtMe(50,y,0,0,'gem');check(P.hp===once,'nothing reaches him down there');
-  tick(50);check(hero.g.visible&&x.hp<1000&&x.stun>0&&P.acd.dive>9,'comes up under the first foe, then the cooldown starts');
+  tick(50);check(hero.g.visible&&x.hp===1000&&x.stun>0&&Math.hypot(x.kx,x.kz)>3&&P.acd.dive>0,'comes up under the first foe: no damage, bumped and stunned, then the cooldown starts');
   tick(60);P.acd.dive=0;x.x=x.z=y.x=y.z=60;P.x=-10;P.z=-3;castActive('dive');tick(22);castActive('dive');tick(3);check(hero.g.visible&&kitOn().S.act.k==='breach','E again surfaces early');tick(60);
   let spot=null;for(let i=0;i<4000&&!spot;i++){const sx=rnd(-30,30),sz=rnd(-30,30),f=rnd(0,6.28),at=d=>[sx+Math.sin(f)*d,sz+Math.cos(f)*d];if([0,1,2,3,4].every(d=>!royalePointInWall(...at(d),.7)&&!brBad(...at(d),.7))&&royalePointInWall(...at(6),.55))spot={sx,sz,f}}
   check(!!spot,'found a wall to surf at');P.x=spot.sx;P.z=spot.sz;P.face=spot.f;Object.assign(x,{x:spot.sx+Math.sin(spot.f)*2,z:spot.sz+Math.cos(spot.f)*2,hp:1000,stun:0,inv:0,soak:null});P.acd={};castActive('surf');tick(80);const rode=Math.hypot(x.x-spot.sx,x.z-spot.sz);check(x.hp<=1000-24&&rode>3.2&&x.stun>0,'the wave carries, and breaks on a wall: '+[x.hp,rode.toFixed(1),x.stun]);

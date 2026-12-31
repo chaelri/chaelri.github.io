@@ -11,7 +11,7 @@ for(const c of all){if(only&&!only.includes(c))continue;
     await J(`skrPick(${i});Object.assign(SKW,{hit:0,turn:0,busy:0,hp:P.hp});0`);const s=await J(`({k:SKR.k,v:SKR.v,sec:skrCfg().sec,hurt:!!skrCfg().hurt,name:SKR.list[${i}].name})`);
     if(process.env.SHOT){await wait(s.k==='ult'?2300:1250);await shot(`${c}-${i}`)}
     let hp=0;for(let q=0;q<140&&!(await J('SKW.turn'));q++){hp=Math.max(hp,await J('P.hp-SKW.hp'));await wait(80)}
-    const r=await J('({...SKW})'),free=s.k==='bulwark'&&s.v||s.k==='flag'&&s.v;ok(r.turn>0&&(r.hit>0||hp>4||free),`${c}: ${s.name}`,`damage ${Math.round(r.hit)}${hp>4?' heal '+Math.round(hp):''}${r.turn?'':' NEVER ENDED'}`)}
+    const r=await J('({...SKW})'),free=s.k==='dive'||s.k==='bulwark'&&s.v||s.k==='flag'&&s.v;ok(r.turn>0&&(r.hit>0||hp>4||free),`${c}: ${s.name}`,`damage ${Math.round(r.hit)}${hp>4?' heal '+Math.round(hp):''}${r.turn?'':' NEVER ENDED'}`)}
   await J('skrClose();0');if(!await until(`!SKR.on&&UI.scr==='modes'&&!washBusy&&G.cls==='${c}'`))ok(false,c+' goes back to choose hero');await J('SCR.go("lobby");0');await wait(200)}
 await J(`SV.s.sel.char='sword';0`);
 ok(await J(`!document.body.classList.contains('skr')&&VAR.force===null&&!PRAC.on&&camera.view&&!camera.view.enabled`),'everything is put back');

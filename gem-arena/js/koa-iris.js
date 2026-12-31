@@ -181,6 +181,7 @@ for(const [cls,C] of Object.entries(KI)){
       begin(b,C.pick&&C.pick(b)||kTarget(b==='ult'?C.reach:C.aim[b]),vr,k)
     },
     tick(dt,raw,t){
+      if(cls==='koa'&&P.roll>0)koDash(P);
       const a=S.cine||S.act;if(cls==='iris')kiPipTick(S.swings%C.cycle,P.alive&&!S.cine,t);if(C.again)kitAgain(C,P.alive&&!S.cine);
       if(!a){under(false);return}
       if(!P.alive||P.roll>0){if(a.k==='dive')kitCD('dive',ACD.dive()*CDM());endCine();S.act=S.dash=null;under(false);return}
@@ -190,7 +191,8 @@ for(const [cls,C] of Object.entries(KI)){
       under(!!C.gone&&C.gone(S.cine||S.act))
     },
     pose(dt,raw,clock,moving){
-      if(VIC.on||!P.alive||P.roll>0)return;
+      if(VIC.on||!P.alive||BR.over&&BR.won&&C.win)return; /* the winner's own show drives him */
+      if(P.roll>0){if(cls!=='koa')return;spineZero();hero.g.rotation.y=P.face;kiPose(hero,{k:'dash',t:1-P.roll/.34,clock},cls);kitBlend('koadash',[hero.parts.koTail],raw,.05);return}
       const a=S.cine||S.act;if(a){spineZero();hero.g.rotation.y=a.face;a.clock=clock}
       kiPose(hero,a||{k:'idle',clock,moving},cls);
       kitBlend(cls+(a?a.k+a.n:'idle'+moving),cls==='iris'?[hero.parts.irisGun]:cls==='kiln'?[hero.parts.kilnFlame]:cls==='koa'?[hero.parts.koTail]:hero.parts[cls+'Wings'].children,raw)

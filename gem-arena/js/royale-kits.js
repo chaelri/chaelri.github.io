@@ -36,7 +36,7 @@ function brStrike(b,f,dmg,x,z,el,hold){
   if(typeof vyVulnMult==='function')dmg*=vyVulnMult(f);
   if(hold)dmg=Math.min(dmg,f.hp-1);dmg=Math.round(dmg);if(dmg<1)return;
   brChargeHit(b,f,dmg);brHuntHit(b,f,dmg);if(f.isMe)brHurtMe(dmg,b,x,z,el);else brHurt(f,dmg,b)}
-const brStunned=(f,s)=>{if(f.isMe){if(P.inv<=.13&&!(P.roll>0))BR.rootT=Math.max(BR.rootT,s)}else if(!f.net)f.stun=Math.max(f.stun||0,s)};
+const brStunned=(f,s)=>{if(f.isMe){if(P.inv<=.13&&!(P.roll>0)){BR.rootT=Math.max(BR.rootT,s);BR.stunT=Math.max(BR.stunT||0,s)}}else if(!f.net)f.stun=Math.max(f.stun||0,s)};
 
 function brActTick(b,dt){
   const a=b.act,D=BR_DMG[b.cls],sn=Math.sin(b.face),cs=Math.cos(b.face);a.t+=dt;
@@ -131,7 +131,7 @@ function brTickKits(dt){
   for(const bl of BRK.blooms){
     bl.t+=dt;const ok=clamp(bl.t/.28),sp=ok<1?1+2.2*Math.pow(ok-1,3)+1.2*Math.pow(ok-1,2):1,sc=Math.max(.001,Math.min(sp,(bl.dur-bl.t)*4));bl.g.scale.setScalar(sc);bl.bud.rotation.y=bl.t*(bl.ult?2.3:1.7);bl.bud.position.y=.24+.14*Math.sin(bl.t*5);if(bl.rm2)bl.rm2.rotation.z=-bl.t*1.6;bl.g.visible=brNear(bl.x,bl.z);
     bl.tick-=dt;if(bl.tick<=0&&bl.t<bl.dur-.1){bl.tick+=.75;if(bl.g.visible)ringFx(bl.x,bl.z,bl.ult?0xff7ac0:0x92fba5,.3,bl.r,.5,.7);
-      brArea(bl.b,bl.x,bl.z,bl.r,brDmg(bl.b,bl.ult?BR_DMG.veya.ultBloom:BR_DMG.veya.bloom),{el:'nature',then:f=>{brVenomOn(bl.b,f,1);if(!bl.rooted.has(f)&&bl.t<.85){bl.rooted.add(f);brStunned(f,VY_CFG.hold)}}})}
+      brArea(bl.b,bl.x,bl.z,bl.r,brDmg(bl.b,bl.ult?BR_DMG.veya.ultBloom:BR_DMG.veya.bloom),{el:'nature',then:f=>{brVenomOn(bl.b,f,1);if(!bl.rooted.has(f)&&bl.t<.85){bl.rooted.add(f);if(f.isMe)BR.rootT=Math.max(BR.rootT,VY_CFG.hold);else brStunned(f,VY_CFG.hold)}}})}
     if(bl.t>=bl.dur){vyDispose(bl.g);bl.dead=1}
   }
   BRK.blooms=BRK.blooms.filter(bl=>!bl.dead);

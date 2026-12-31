@@ -28,7 +28,7 @@ const BR_PHASES=[{wait:24,shrink:20,r:29,dmg:3},{wait:16,shrink:16,r:17,dmg:5},{
 const BR_STD={solo:{foes:7,size:1},duos:{teams:4,size:2},trios:{teams:3,size:3}},BR_PACE={std:[40,24,20],own:[24,20,16]};
 const brQuick=()=>!MP.room&&!MP.on&&!!BR_STD[BR.queue],brHeads=q=>{const s=BR_STD[q];return s.size*(1+(s.teams||s.foes))};
 const BR={queue:'solo',foes:7,mates:[],lineup:null,nextMap:null,type:'solo',teams:3,pick:'mix',on:false,over:false,hold:0,auto:false,guards:true,roster:{sword:1,bow:1,support:1,veya:1,rook:1,bram:1,sable:1,koa:1,iris:1,kiln:1,vex:1,lumi:1},bots:[],loot:[],pops:[],shots:[],teles:[],feed:[],gear:{armor:0,power:0,visor:0,boots:0},
-  me:null,total:0,kills:0,looted:0,lastBy:null,rootT:0,zoom:1,look:{x:0,z:0},storm:{x:0,z:0,r:BR_START_R,nx:0,nz:0,nr:29,phase:0,t:24,closing:false,tick:0},mapT:0,won:false,endT:0};
+  me:null,total:0,kills:0,looted:0,lastBy:null,rootT:0,stunT:0,zoom:1,look:{x:0,z:0},storm:{x:0,z:0,r:BR_START_R,nx:0,nz:0,nr:29,phase:0,t:24,closing:false,tick:0},mapT:0,won:false,endT:0};
 let brSave={games:0,wins:0,best:0,kills:0};
 try{const s=JSON.parse(STORE.getItem('gemArenaRoyale')||'{}');Object.assign(brSave,s.stats);if(s.roster)for(const k of BR_KEYS)if(k in s.roster)BR.roster[k]=clamp(s.roster[k]|0,0,8);if('guards'in s)BR.guards=!!s.guards;if(s.map==='mix'||BR_MAPS[s.map])BR.pick=s.map;if(['duos','trios'].includes(s.type))BR.type=s.type;if(s.teams)BR.teams=clamp(s.teams|0,1,4);if(s.foes)BR.foes=clamp(s.foes|0,1,11);if(s.queue==='custom'||BR_STD[s.queue])BR.queue=s.queue}catch(e){}
 const brStore=()=>{if(MP.room){duoSet();return}try{STORE.setItem('gemArenaRoyale',JSON.stringify({stats:brSave,roster:BR.roster,guards:BR.guards,map:BR.pick,type:BR.type,teams:BR.teams,foes:BR.foes,queue:BR.queue}))}catch(e){}};
@@ -176,7 +176,7 @@ function brEnd(won){
     $('over').querySelector('h2').innerHTML=`<span class="brCrest"><i></i><span>${nth} of ${BR.total}${SQ.on?' teams':''}</span><i></i></span>`+(won?'<b>victory</b>':'<b>defeat</b>');
     /* one big line (the headline above), one line that says why, one small line of numbers */
     $('overT').innerHTML=`<p class="brSub">${why}</p><p class="brMeta">${BR.kills} ${BR.kills===1?'kill':'kills'} · ${fmt(G.time)}${gain?` · <span class="osh">${shardsHTML(gain)} shards</span>`:''}</p>`;
-    if(MP.on)duoResults(won,gain);climbShow(climb);finClear();$('over').style.display='grid'},won?2900:2100)}
+    if(MP.on)duoResults(won,gain);climbShow(climb);finClear();$('over').style.display='grid'},won?KI[G.cls]?.win&&P.alive?KI[G.cls].winT:2900:2100)}
 
 /* auto: the rivals' brain drives your hero */
 function royaleAuto(dt){
@@ -272,7 +272,7 @@ function royaleBegin(){
   {const p=BR_PACE[brQuick()?'std':'own'];BR_PHASES[0].wait=p[0];BR_PHASES[0].shrink=p[1];BR_PHASES[1].wait=p[2]}
   brClean();document.body.classList.add('royale');ARENA=BR_ARENA;brMapShow(true,brNextMap());
   for(const e of enemies)scene.remove(e.g);enemies.length=0;for(const r of rocks)scene.remove(r.g);rocks.length=0;
-  Object.assign(BR,{on:true,over:false,won:false,live:false,src:null,hold:BRI.len,count:99,kills:0,looted:0,lastBy:null,rootT:0,zoom:1,usedAuto:BR.auto,combo:0,koT:-99,koLog:[],outside:false,mapT:0,look:{x:0,z:0},gear:{armor:0,power:0,visor:0,boots:0}});brHudKey='';
+  Object.assign(BR,{on:true,over:false,won:false,live:false,src:null,hold:BRI.len,count:99,kills:0,looted:0,lastBy:null,rootT:0,stunT:0,zoom:1,usedAuto:BR.auto,combo:0,koT:-99,koLog:[],outside:false,mapT:0,look:{x:0,z:0},gear:{armor:0,power:0,visor:0,boots:0}});brHudKey='';
   BR.storm={x:0,z:0,r:BR_START_R,nx:0,nz:0,nr:29,phase:0,t:BR_PHASES[0].wait,closing:false,tick:.5};brNextZone();brRoomsReset();
   /* your hero, alone */
   brEquip(BR_KEYS.includes(G.cls)?G.cls:'sword');
@@ -285,10 +285,10 @@ function royaleTick(dt,raw){
   if(!BR.on||G.title)return;if(MP.on)dt=raw; /* two players: a hit stop is yours alone, the world never waits */
   if(BR.hold>0){BR.hold-=raw;const c=Math.ceil(BR.hold);document.body.classList.toggle('brBars',BR.hold>0&&BR.hold<=3.1&&!BR.over);if(c!==BR.count){BR.count=c;if(c>0&&c<=3){toast(`<span class="brCd">${c}</span>`);sfx('spark')}else if(c<=0){document.body.classList.remove('brBars');toast('<span class="brCd go">shatter!</span>');sfx('wave')}}}else document.body.classList.remove('brBars')
   if(BR.hold>0||BR.over)G.noAttack=true;else if(!BR.live){BR.live=true;G.noAttack=false} /* after that the ultimates own this flag */
-  BR.rootT=Math.max(0,BR.rootT-dt);
+  BR.rootT=Math.max(0,BR.rootT-dt);BR.stunT=brUlting(BR.me)||P.pose?0:Math.max(0,(BR.stunT||0)-dt); /* nothing stuns you out of an ultimate, same as them */
   /* swinging, shooting or casting gives you away, like it does for them */
   if(P.atkT>=0||SOL.action||P.mv||P.whirlT>0||P.quakeT>0||P.dashT>0||P.xT>0||P.stormT>0||P.novaT>0||KA.ult||VY.cine||VY.pose>0||RK.cine||RK.dash||RK.pose>0||kitBusy()&&!(SB.act&&SB.act.k==='veil'))brOpen(BR.me,.7);if(P.alive){brRegen(BR.me,dt);brTickPower(BR.me,dt)}
-  if(BR.over){BR.endT+=raw;if(BR.won){const k=Math.abs(Math.sin(BR.endT*5));air.position.y=k*.7;arms.forEach(a=>a.rotation.set(-2.7,0,a.userData.s*.35));if(Math.random()<raw*22)trail(P.x+rnd(-2,2),rnd(.4,3.4),P.z+rnd(-2,2),'gold',.8,2);if((BR.ringT=(BR.ringT||0)-raw)<=0){BR.ringT=.6;ringFx(P.x,P.z,0xf5c76b,.4,4,.6,.9)}}}
+  if(BR.over){BR.endT+=raw;if(BR.won&&KI[G.cls]?.win&&P.alive)KI[G.cls].win(BR.endT,raw);else if(BR.won){const k=Math.abs(Math.sin(BR.endT*5));air.position.y=k*.7;arms.forEach(a=>a.rotation.set(-2.7,0,a.userData.s*.35));if(Math.random()<raw*22)trail(P.x+rnd(-2,2),rnd(.4,3.4),P.z+rnd(-2,2),'gold',.8,2);if((BR.ringT=(BR.ringT||0)-raw)<=0){BR.ringT=.6;ringFx(P.x,P.z,0xf5c76b,.4,4,.6,.9)}}}
   for(const b of [...BR.bots])if(b.state!=='dead')brTickBot(b,dt,raw);
   brHuntFly(dt);brHuntHud();
   for(const e of enemies)if((e.isGuardian||e.isPest)&&!e.isBox&&e.angry&&e.angry.isMe)brWallPush(e,e.T.r)
@@ -305,7 +305,7 @@ const royaleCollide=(o,r)=>brWallPush(o,r),royalePointInWall=(x,z,p)=>brInWall(x
 /* who your hero goes for by itself. While you are hidden it holds back until they are close, so you can ambush; a skill opens the fight */
 royaleCanTarget=e=>{if(e.ally||BR.can&&!BR.can(e))return false;if(e.isBox&&enemies.some(q=>q!==e&&q.isBot&&!q.ally&&q.state!=='dead'&&q.g.visible&&!(BR.can&&!BR.can(q))&&brClear(P.x,P.z,q.x,q.z)&&Math.hypot(q.x-P.x,q.z-P.z)-q.T.r<royaleRange()))return false;/* a hero fight comes before a box, monsters compete by distance */if(e.isBot&&!e.g.visible||!brClear(P.x,P.z,e.x,e.z))return false;const me=BR.me;return brBushAt(P.x,P.z)<0||G.time<(me.openT||0)||Math.hypot(e.x-P.x,e.z-P.z)<(ROLE_OF[G.cls]==='marksman'?7:4)};
 const royalePowerMult=()=>BR.on?BR_LOOT.power.v[BR.gear.power]*(1+brHK(BR.me,'dmg')):1,royaleSpeedMult=()=>BR.on?(BR.hold>0||BR.rootT>0||BR.over?0:BR_LOOT.boots.v[BR.gear.boots]*(1+brHK(BR.me,'spd'))*fgHaste()*(BR.me.kSlow>G.time?.55:1)*brWade(P)):1;
-{const n=tryNova;tryNova=function(){if(BR.on&&(BR.hold>0||BR.over||brHeldBy(BR.me)))return;return n.apply(this,arguments)}}
+{const n=tryNova;tryNova=function(){if(BR.on&&(BR.hold>0||BR.over||BR.stunT>0||brHeldBy(BR.me)))return;return n.apply(this,arguments)}}
 const royaleRange=()=>BR.me?brReach(BR.me):3,royaleZoom=()=>(VW()<VH()?1.05:1.36)*BR.zoom;
 function royaleHit(e,dmg,o){ // your damage against heroes: same length of fight as theirs against you. 0 = a wall was in the way
   if(o.kind!=='nova'&&!KA.ult&&!brClear(P.x,P.z,e.x,e.z)&&!brClear(o.x,o.z,e.x,e.z))return 0;

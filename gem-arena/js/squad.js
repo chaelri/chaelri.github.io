@@ -71,7 +71,7 @@ function sqRevive(id,x,z){
 function sqMeBack(x,z){
   Object.assign(P,{x,z,vx:0,vz:0,kx:0,kz:0,alive:true,deadT:0,hp:Math.round(P.max*SQ_CFG.hp),guard:0,inv:1.5,hurtT:0,roll:0,atkT:-1,cd:.3,tgt:null,lock:null,qk:null,mv:null,burn:0,chill:0,venom:0,venomN:0,shock:0,shockGold:false,cond:0,dashT:0,whirlT:0,quakeT:0,xT:0,stormT:0,novaT:0});
   if(typeof vyClearSelf==='function')vyClearSelf();if(typeof rkClearSelf==='function')rkClearSelf();
-  BR.rootT=0;BR.lastBy=null;Object.assign(BR.me,{foe:null,hitBy:null,pin:null,hitT:G.time,kSlow:0});SQ.downAt=0;DUO.deadAt=0;hpGhost=P.hp;G.noAttack=false;hero.g.visible=true;hero.parts.flip.rotation.x=0;hero.parts.air.position.y=0;hero.play('idle');camT.set(x,0,z);
+  BR.rootT=BR.stunT=0;BR.lastBy=null;Object.assign(BR.me,{foe:null,hitBy:null,pin:null,hitT:G.time,kSlow:0});SQ.downAt=0;DUO.deadAt=0;hpGhost=P.hp;G.noAttack=false;hero.g.visible=true;hero.parts.flip.rotation.x=0;hero.parts.air.position.y=0;hero.play('idle');camT.set(x,0,z);
   document.body.classList.remove('duoDead');renderHp();renderActs();toast('you are <b>back</b>')}
 /* true = the team fights on without me */
 function sqMeDown(){
