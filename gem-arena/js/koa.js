@@ -1,13 +1,13 @@
 'use strict';
 /* ================= Koa: Riptide (fighter), a shark in the ground =================
    Basic   : Undertow: hook, hook, then a two-fisted breaker that rolls forward and soaks whoever it washes over.
-   Passive : Blood in the water: every punch on a soaked foe heals him.
+   Passive : Blood in the water: every punch on a soaked foe hits harder and heals him.
    E       : Shark Dive: under the ground, only the fin shows and nothing can touch him. Steer it. He comes up under the first hero he reaches, or press E again: no damage, it bumps everybody away and leaves them stunned.
    Dash    : he throws himself flat and cuts through the water, fins back (koDash).
    R       : Riptide: rides a wave and takes everyone in front of it along. If the ride ends on a wall, it breaks on top of them.
    F (Ult) : Megalodon: the ground turns to water, something circles under it, and then it jumps.
    One set of rules for you, the rivals and the other phone: u is P (you) or a rival. Only the owner of a hit deals damage; js/koa-iris.js runs the clock. */
-const KO={sink:.15,swim:2.3,speed:13.4,turn:8,breachR:2.7,bump:13,stun:.75,ride:8.2,soak:4.5,bite:.022,wave:4.9,ultR:3.85,ultReach:8.6,
+const KO={sink:.15,swim:2.3,speed:13.4,turn:8,breachR:2.7,bump:13,stun:.75,ride:8.2,soak:4.5,wet:1.35,bite:.022,wave:4.9,ultR:3.85,ultReach:8.6,
   under:.5,lock:.52,leap:1.35,fall:2.32};
 const KOA_KIT={basic:'jab',range:2.7,cycle:3,cd:.55,slots:['dive','surf'],aim:{dive:11,surf:7.5},reach:KO.ultReach+.6,vig:'4,44,58',
   dmg:{jab:9,third:15,surf:18,wipe:17,ult:40,fall:11},color:0x7fe3ee};
@@ -275,7 +275,7 @@ function koAdvance(u,a,dt){
     const reach=third?Math.min(KO.wave,1.6+(t-a.at)*20):KOA_KIT.range;let n=0,fed=false;
     for(const e of koPrey(u,u.x,u.z,reach)){if(a.took.has(e))continue;const x=e.x-u.x,z=e.z-u.z,r=e.isMe?.35:(e.T?.r||.5)*.7;
       if(third?x*s+z*c<-.4||Math.abs(x*c-z*s)>1.2+r:Math.hypot(x,z)>1&&angDiff(a.face,Math.atan2(x,z))>1.1)continue;
-      a.took.add(e);n++;if(koSoaked(u,e))fed=true;koHit(u,e,D[third?'third':'jab'],{basic:true,kb:third?4:2});if(third)koSoak(u,e)}
+      a.took.add(e);n++;const wet=koSoaked(u,e);if(wet)fed=true;koHit(u,e,D[third?'third':'jab']*(wet?KO.wet:1),{basic:true,kb:third?4:2});if(third)koSoak(u,e)}
     if(n&&vis)sfx('koHit');
     if(fed&&!a.fed){a.fed=true;if(me)healPlayer(Math.round(P.max*KO.bite));else if(!u.net)brMend(u,KO.bite);if(vis){sfx('koBite');ringFx(u.x,u.z,0xff8f86,.3,1.5,.26,.8)}}
     return}
