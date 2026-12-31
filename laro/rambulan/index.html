@@ -26,12 +26,15 @@ svg { display: block; }
 .bars { position: relative; height: 12px; border-radius: 6px; background: rgba(255,255,255,.15); margin: 4px 0; overflow: hidden; }
 .bars .hp { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(#7dff7d, #2fb24c); transition: width .15s; }
 .bars .sh { position: absolute; left: 0; top: 0; height: 40%; background: #3fa9ff; transition: width .15s; }
-.gear { display: flex; gap: 5px; height: 30px; }
+.gear { display: flex; gap: 5px; height: 30px; align-items: center; }
 .gear .slot { width: 30px; height: 30px; border-radius: 8px; background: rgba(255,255,255,.12); border: 2px solid var(--r, transparent); position: relative; padding: 2px; }
 .gear .slot.on { box-shadow: 0 0 0 2px #fff; }
 .gear .slot.empty { opacity: .45; }
 .gear .slot em { position: absolute; right: -4px; bottom: -6px; font: 900 11px "Arial Black"; font-style: normal; -webkit-text-stroke: .5px #000; }
 .gear .slot svg { width: 100%; height: 100%; }
+.buff { font: 900 10px "Arial Black"; padding: 2px 6px; border-radius: 99px; letter-spacing: .04em; white-space: nowrap; }
+.buff.spd { background: linear-gradient(135deg, #ff4526, #ffb703); color: #1a0c00; }
+.buff.reg { background: linear-gradient(135deg, #5ee35e, #a8ff9e); color: #0a290a; }
 .ghosttag { display: flex; align-items: center; gap: 4px; font: 900 13px "Arial Black"; color: #d9e2ff; } .ghosttag svg { width: 24px; height: 24px; }
 #storm { position: absolute; left: 50%; top: 96px; transform: translateX(-50%); padding: 5px 14px; border-radius: 99px; background: rgba(22,18,31,.7); font: 900 15px "Arial Black"; }
 #storm.warn { background: #7a2fd0; animation: pulse 1s ease-in-out infinite; }
@@ -51,8 +54,14 @@ svg { display: block; }
 .tag .mini .hp { position: absolute; left: 0; top: 0; bottom: 0; background: #5ee35e; }
 .tag .mini .sh { position: absolute; left: 0; top: 0; height: 45%; background: #3fa9ff; }
 .tag.ghost b { background: rgba(230,236,255,.55); color: #1a1030; } .tag.ghost .mini { display: none; }
-.dmg { position: absolute; left: 0; top: 0; font: 900 26px "Arial Black"; color: #fff; -webkit-text-stroke: 2px #b3001b; }
+.dmg { position: absolute; left: 0; top: 0; font: 900 26px "Arial Black"; color: #fff; -webkit-text-stroke: 2px #b3001b; white-space: nowrap; }
 .dmg.sh { -webkit-text-stroke-color: #0b5fb3; }
+.dmg.heal { color: #8dff8d; -webkit-text-stroke-color: #135e22; font-size: 24px; }
+.dmg.shpop { color: #aef6ff; -webkit-text-stroke-color: #0b5fb3; font-size: 22px; }
+.dmg.spd { color: #ffd21f; -webkit-text-stroke-color: #a81c0d; font-size: 22px; font-style: italic; }
+.dmg.brk { color: #7af0ff; -webkit-text-stroke-color: #0d3a6b; font-size: 22px; letter-spacing: .04em; }
+.dmg.pick { font-size: 18px; -webkit-text-stroke: 1.8px #1a1030; letter-spacing: .04em; }
+.dmg.pick.leg { font-size: 26px; font-style: italic; -webkit-text-stroke: 2.2px #6b0d09; }
 
 /* ---------- lobby ---------- */
 #lobby { position: fixed; inset: 0; display: none; }

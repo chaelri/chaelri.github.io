@@ -1,5 +1,5 @@
 // Board: owns the match. Phones send stick inputs and get their status back.
-import { createMatch, step, C, W, ULTS } from "./sim.js";
+import { createMatch, step, C, W, ITEMS, ULTS } from "./sim.js";
 import { createWorld } from "./render.js";
 import { ICON, NAME, RARITY_COLOR } from "./icons.js";
 import { FLAT } from "../../karera/assets/flat.js";
@@ -178,7 +178,9 @@ function hud(st) {
     const wins = (p.crown ? ICON.crown : "") + ICON.star.repeat(p.wins);
     if (c.dataset.w !== wins) { c.querySelector(".wins").innerHTML = wins; c.dataset.w = wins; }
     const gear = p.ghost ? `<span class="ghosttag">${ICON.ghost} MULTO</span>` : slotHTML(p.slots[0], p.active === 0) + slotHTML(p.slots[1], p.active === 1)
-      + (p.item ? `<span class="slot item">${ICON[p.item.type]}<em>${p.item.count > 1 ? "x" + p.item.count : ""}</em></span>` : "");
+      + (p.item ? `<span class="slot item" style="--r:${RARITY_COLOR[Math.max(0, ITEMS[p.item.type].rarity)]}">${ICON[p.item.type]}<em>${p.item.count > 1 ? "x" + p.item.count : ""}</em></span>` : "")
+      + (p.fast > 0 ? `<span class="buff spd">${Math.ceil(p.fast)}s</span>` : "")
+      + (p.regenT > 0 ? `<span class="buff reg">+HP</span>` : "");
     if (c.dataset.g !== gear) { c.querySelector(".gear").innerHTML = gear; c.dataset.g = gear; }
     // head tags
     const t = $("tag-" + p.id);
@@ -226,6 +228,14 @@ function hud(st) {
   if ($("feed").dataset.h !== html) { $("feed").innerHTML = html; $("feed").dataset.h = html; }
 }
 const dmgs = [];
+function popText(text, x, z, cls = "", color = "") {
+  const el = document.createElement("div");
+  el.className = "dmg" + (cls ? " " + cls : "");
+  if (color) el.style.color = color;
+  el.textContent = text;
+  $("dmgs").appendChild(el);
+  dmgs.push({ el, x: x + (Math.random() - 0.5) * 0.6, z, t: 0 });
+}
 let announce = null;
 const say = (b, s, ms = 2600) => (announce = { b, s, until: performance.now() + ms });
 const feed = [];
@@ -240,17 +250,23 @@ function onEvents(st) {
       case "shoot": sound.shoot(e.w); break;
       case "swing": sound.swing(); break;
       case "hit": {
-        sound.hurt();
-        if (e.king) { const el = document.createElement("div"); el.className = "dmg king"; el.textContent = e.dmg; $("dmgs").appendChild(el); dmgs.push({ el, x: e.x + (Math.random() - 0.5) * 2, z: e.z, t: 0 }); break; }
-        const el = document.createElement("div");
-        el.className = "dmg" + (e.shield ? " sh" : "");
-        el.textContent = e.dmg;
-        $("dmgs").appendChild(el);
-        dmgs.push({ el, x: e.x + (Math.random() - 0.5), z: e.z, t: 0 });
+        if (e.shield) sound.shieldHit(); else sound.hurt();
+        if (e.king) { popText(e.dmg, e.x + (Math.random() - 0.5) * 1.5, e.z, "king"); break; }
+        popText(e.dmg, e.x, e.z, e.shield ? "sh" : "");
         send(e.p, { t: "fx", e: "hit" });
         break;
       }
-      case "boom": sound.boom(); break;
+      case "shieldbreak": {
+        sound.shieldBreak();
+        popText("SHIELD BREAK!", e.x, e.z, "brk");
+        send(e.p, { t: "fx", e: "shieldbreak" });
+        break;
+      }
+      case "boom": {
+        sound.boom(e.w);
+        if (e.w === "bazooka") for (const pl of players) if (pl.kb === undefined) send(pl.pid, { t: "fx", e: "bigboom" });
+        break;
+      }
       case "kill": {
         sound.ko();
         const how = e.w === "storm" ? "the storm" : e.w === "multo" ? `a ghost bomb` : NAME[e.w] || e.w;
@@ -271,8 +287,24 @@ function onEvents(st) {
         feed.push({ at: performance.now(), html: `${who ? name(st, e.by) : "Someone"} <span class="ic">${ICON.crown}</span> <b style="color:#ffd21f">King Yhon</b>` });
         break;
       }
-      case "pickup": sound.pickup(Math.max(0, e.rarity)); break;
-      case "use": sound.use(e.item); break;
+      case "pickup": {
+        sound.pickup(Math.max(0, e.rarity));
+        const who = st.players.find((q) => q.id === e.p);
+        const label = e.ammo ? "+AMMO" : (NAME[e.type] || e.type).toUpperCase() + (e.rarity >= 3 ? "!" : "");
+        const col = RARITY_COLOR[Math.max(0, e.rarity)];
+        if (who) popText(label, who.x, who.z, "pick" + (e.rarity >= 3 ? " leg" : ""), col);
+        send(e.p, { t: "fx", e: "pickup", label, rarity: e.rarity });
+        break;
+      }
+      case "use": {
+        sound.use(e.item);
+        const px = e.x ?? 0, pz = e.z ?? 0;
+        if (e.item === "buko") popText(e.val > 0 ? `+${e.val} HP` : "REFRESH!", px, pz, "heal");
+        else if (e.item === "kalasag") popText(`+${e.val || 50} SHIELD`, px, pz, "shpop");
+        else if (e.item === "shoes") popText("SPEED UP!", px, pz, "spd");
+        send(e.p, { t: "fx", e: "use", item: e.item });
+        break;
+      }
       case "storm": sound.storm(); feed.push({ at: performance.now(), html: `<b style="color:#d9a6ff">The storm is closing in!</b>` }); break;
       case "ghostbomb": sound.ghost(); break;
       case "empty": sound.empty(); break;
@@ -293,8 +325,8 @@ function statusToPhones(now) {
     const q = match && match.players.find((x) => x.id === p.pid);
     if (q) Object.assign(m, {
       phase: match.phase, round: match.round, alive: q.alive, ghost: q.ghost, hp: Math.ceil(q.hp), shield: Math.ceil(q.shield),
-      slots: q.slots.map((s) => s && { type: s.type, ammo: s.ammo === Infinity ? null : s.ammo }), active: q.active,
-      item: q.item, near: q.near, wins: q.wins, ghostCd: Math.max(0, q.ghostCd), cd: match.phase === "countdown" ? match.phaseT : 0,
+      slots: q.slots.map((s) => s && { type: s.type, ammo: s.ammo === Infinity ? null : s.ammo, rarity: W[s.type].rarity }), active: q.active,
+      item: q.item && { type: q.item.type, count: q.item.count, rarity: ITEMS[q.item.type].rarity }, fast: q.fast > 0 ? Math.ceil(q.fast) : 0, near: q.near, wins: q.wins, ghostCd: Math.max(0, q.ghostCd), cd: match.phase === "countdown" ? match.phaseT : 0,
       winner: match.phase === "roundEnd" ? match.winner : null, me: q.id,
       ult: Math.floor(q.ult), char: q.char, next: q.pendingChar || null, crown: !!q.crown, king: match.king.alive ? Math.ceil((match.king.hp / match.king.max) * 100) : null,
     });

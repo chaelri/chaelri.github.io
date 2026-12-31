@@ -8,7 +8,7 @@ export const W = {
   ripple:  { name: "Ripple",  dmg: 8, speed: 46, cd: 0.1, ammo: 48, life: 0.55, spread: 0.1, rarity: 1 },
   boga:    { name: "Boga",    dmg: 10, pellets: 6, speed: 40, cd: 0.85, ammo: 10, life: 0.3, spread: 0.3, kb: 2, rarity: 1 },
   paltik:  { name: "Paltik",  dmg: 62, speed: 95, cd: 1.3, ammo: 6, life: 0.9, spread: 0, rarity: 2 },
-  bazooka: { name: "Bazooka", dmg: 46, splash: 3.6, speed: 24, cd: 1.6, ammo: 4, life: 1.8, kb: 15, rarity: 3 },
+  bazooka: { name: "Bazooka", dmg: 62, splash: 4.5, speed: 14, maxSpeed: 38, accel: 55, cd: 1.45, ammo: 5, life: 1.65, kb: 19, recoil: 5.5, rarity: 3 },
 };
 export const ITEMS = {
   buko:    { name: "Buko Juice", rarity: 0 },
@@ -26,7 +26,7 @@ const LOOT = {          // what a chest can roll, by rarity tier
 export const C = {
   speed: 7, hp: 100, shieldMax: 50, radius: 0.7, openTime: 0.7, pickRange: 1.7, chestRange: 2.0,
   ghostSpeed: 9, ghostCd: 5, ghostBomb: { dmg: 16, r: 2.6, fuse: 1.1 },
-  bomb: { dmg: 42, r: 3.4, fuse: 1.0, throwDist: 9 },
+  bomb: { dmg: 48, r: 3.8, fuse: 0.95, throwDist: 9.5 },
   stormStart: 18, stormClose: 92, stormEnd: 112, stormDps: [5, 12],
   roundsToWin: 3, countdown: 3.2, roundEndPause: 4.5,
   ultMax: 100, orbGain: 25, orbCount: 7, orbRespawn: 8, dmgUlt: 0.3, crownBoost: 1.25,
@@ -106,10 +106,10 @@ function placeOrb(st, o) {
   return o;
 }
 
-function drop(st, x, z, type, ammo) {
+function drop(st, x, z, type, ammo, vy = 0) {
   const weapon = !!W[type];
   const it = {
-    id: st.nextId++, kind: weapon ? "weapon" : "item", type, x, z, vx: 0, vz: 0,
+    id: st.nextId++, kind: weapon ? "weapon" : "item", type, x, z, y: 0, vx: 0, vz: 0, vy,
     rarity: weapon ? W[type].rarity : ITEMS[type].rarity, ammo: weapon ? (ammo ?? W[type].ammo) : 1, age: 0,
   };
   st.loot.push(it);
@@ -117,9 +117,9 @@ function drop(st, x, z, type, ammo) {
 }
 
 function rollTier(R_, gold) {
-  if (gold) return R_() < 0.55 ? 3 : 2;
+  if (gold) return R_() < 0.6 ? 3 : 2;
   const r = R_();
-  return r < 0.42 ? 0 : r < 0.82 ? 1 : r < 0.97 ? 2 : 3;
+  return r < 0.40 ? 0 : r < 0.78 ? 1 : r < 0.94 ? 2 : 3;
 }
 
 function openChest(st, c, p) {
@@ -128,9 +128,9 @@ function openChest(st, c, p) {
   for (let k = 0; k < n; k++) {
     const tier = rollTier(st.rand, c.gold && k === 0);
     const pool = LOOT[tier];
-    const it = drop(st, c.x, c.z, pool[Math.floor(st.rand() * pool.length)]);
+    const it = drop(st, c.x, c.z, pool[Math.floor(st.rand() * pool.length)], undefined, 6.5 + st.rand() * 2.5);
     const a = (k / n) * Math.PI * 2 + st.rand();
-    it.vx = Math.cos(a) * 5; it.vz = Math.sin(a) * 5;   // pops out and slides
+    it.vx = Math.cos(a) * 5.2; it.vz = Math.sin(a) * 5.2;   // pops out in an arc and slides
   }
   ev(st, { t: "chest", i: c.i, by: p.id, gold: c.gold });
 }
@@ -146,15 +146,23 @@ function damage(st, p, dmg, by, w, x, z) {
   if (by && by.crown) dmg *= C.crownBoost;
   if (by && by !== p && by.alive && !by.isKing) by.ult = Math.min(C.ultMax, by.ult + dmg * C.dmgUlt);
   let left = dmg;
+  const hadShield = p.shield > 0;
   if (p.shield > 0) { const s = Math.min(p.shield, left); p.shield -= s; left -= s; }
+  if (hadShield && p.shield <= 0) ev(st, { t: "shieldbreak", p: p.id, x: p.x, z: p.z });
   p.hp -= left;
   p.hurtT = 0.25;
   ev(st, { t: "hit", p: p.id, by: by && by.id, dmg: Math.round(dmg), x: p.x, z: p.z, shield: left < dmg });
   if (p.hp <= 0) {
     p.hp = 0; p.alive = false; p.ghost = true; p.ghostCd = 3;
     // everything they carried spills out for the winner to loot
-    for (const s of p.slots) if (s) drop(st, p.x + (st.rand() - 0.5) * 2, p.z + (st.rand() - 0.5) * 2, s.type, s.ammo);
-    if (p.item) for (let k = 0; k < p.item.count; k++) drop(st, p.x + (st.rand() - 0.5) * 2, p.z + (st.rand() - 0.5) * 2, p.item.type);
+    for (const s of p.slots) if (s) {
+      const it = drop(st, p.x, p.z, s.type, s.ammo, 4.8 + st.rand() * 1.8);
+      const a = st.rand() * Math.PI * 2; it.vx = Math.cos(a) * 3.5; it.vz = Math.sin(a) * 3.5;
+    }
+    if (p.item) for (let k = 0; k < p.item.count; k++) {
+      const it = drop(st, p.x, p.z, p.item.type, undefined, 4.5 + st.rand() * 1.8);
+      const a = st.rand() * Math.PI * 2; it.vx = Math.cos(a) * 3.5; it.vz = Math.sin(a) * 3.5;
+    }
     p.slots = [null, null]; p.item = null;
     if (by && by !== p && !by.isKing) by.kills++;
     ev(st, { t: "kill", p: p.id, by: by && by.id, w, x: p.x, z: p.z });
@@ -163,16 +171,17 @@ function damage(st, p, dmg, by, w, x, z) {
 
 function knock(p, fx, fz, kb) { p.vx += fx * kb; p.vz += fz * kb; }
 
-function explode(st, x, z, r, dmg, by, w, kb = 10, exclude = null) {
-  ev(st, { t: "boom", x, z, r });
+function explode(st, x, z, r, dmg, by, w, kb = 10, exclude = null, direct = null) {
+  ev(st, { t: "boom", x, z, r, w, direct: !!direct });
   const k = st.king;
-  if (k.alive && !(by && by.isKing) && Math.hypot(k.x - x, k.z - z) < r + C.king.radius) damageKing(st, dmg, by, w);
+  if (k.alive && !(by && by.isKing) && (k === direct || Math.hypot(k.x - x, k.z - z) < r + C.king.radius)) damageKing(st, dmg, by, w);
   for (const q of st.players) {
     if (!q.alive || q === exclude) continue;
     const d = Math.hypot(q.x - x, q.z - z);
-    if (d > r) continue;
-    const f = 1 - (d / r) * 0.6;
-    damage(st, q, dmg * f, by, w, x, z);
+    if (q !== direct && d > r) continue;
+    const f = q === direct ? 1 : 1 - (d / r) * 0.55;
+    const selfScale = q === by && w === "bazooka" ? 0.55 : 1;
+    damage(st, q, dmg * f * selfScale, by, w, x, z);
     if (d > 0.01) knock(q, (q.x - x) / d, (q.z - z) / d, kb * f);
   }
 }
@@ -267,7 +276,7 @@ function movePlayer(st, p, dt, frozen) {
     const wantsBomb = edge.use || edge.loot || Math.hypot(inp.ax || 0, inp.az || 0) > 0.5;
     if (!frozen && st.phase === "fight" && wantsBomb && p.ghostCd <= 0) {
       p.ghostCd = C.ghostCd;
-      st.bombs.push({ x: p.x, z: p.z, fuse: C.ghostBomb.fuse, r: C.ghostBomb.r, dmg: C.ghostBomb.dmg, by: p.id, w: "multo", ghost: true, y: 0 });
+      st.bombs.push({ x: p.x, z: p.z, fuse: C.ghostBomb.fuse, fuseMax: C.ghostBomb.fuse, r: C.ghostBomb.r, dmg: C.ghostBomb.dmg, by: p.id, w: "multo", ghost: true, y: 0 });
       ev(st, { t: "ghostbomb", p: p.id });
     }
     if (ml > 0.1) p.face = Math.atan2(mx, mz);
@@ -276,8 +285,8 @@ function movePlayer(st, p, dt, frozen) {
   if (!p.alive) return;
   if (p.leap) { leapStep(st, p, dt); return; }
   if (p.regenT > 0) { p.regenT -= dt; p.hp = Math.min(C.hp, p.hp + 12 * dt); }
-  p.slowT = Math.max(0, p.slowT - dt);
-  const speed = C.speed * (p.fast > 0 ? 1.35 : 1) * (p.opening ? 0.35 : 1) * (p.slowT > 0 ? 0.55 : 1);
+  p.slowT = p.fast > 0 ? 0 : Math.max(0, p.slowT - dt);
+  const speed = C.speed * (p.fast > 0 ? 1.42 : 1) * (p.opening ? 0.35 : 1) * (p.slowT > 0 ? 0.55 : 1);
   p.x += (mx * speed + p.vx) * dt;
   p.z += (mz * speed + p.vz) * dt;
   const decay = Math.exp(-dt * 7);
@@ -291,7 +300,7 @@ function movePlayer(st, p, dt, frozen) {
   const al = Math.hypot(inp.ax || 0, inp.az || 0);
   let aim = al > 0.2 ? Math.atan2(inp.ax, inp.az) : ml > 0.1 ? Math.atan2(mx, mz) : p.face;
   const w = weaponOf(p), spec = W[w.type];
-  const reach = spec.melee ? spec.range + 1 : spec.speed * spec.life;
+  const reach = spec.melee ? spec.range + 1 : (spec.maxSpeed ? (spec.speed + spec.maxSpeed) * 0.5 : spec.speed) * spec.life;
   let best = null, bestA = 0.22;
   for (const q of st.players) {
     if (q === p || !q.alive) continue;
@@ -333,7 +342,9 @@ function movePlayer(st, p, dt, frozen) {
   }
   autoPickup(st, p);
   if (edge.loot && !chest) grab(st, p);
-  p.near = chest ? "chest" : nearestLoot(st, p) ? "loot" : null;
+  const nl = chest ? null : nearestLoot(st, p);
+  p.near = chest ? "chest" : nl ? "loot" : null;
+  p.nearId = nl ? nl.id : null;
 }
 
 function fire(st, p) {
@@ -361,9 +372,11 @@ function fire(st, p) {
   for (let k = 0; k < n; k++) {
     const a = p.face + (n > 1 ? (k / (n - 1) - 0.5) * spec.spread : (st.rand() - 0.5) * spec.spread);
     st.shots.push({ x: p.x + fx * 0.7, z: p.z + fz * 0.7, vx: Math.sin(a) * spec.speed, vz: Math.cos(a) * spec.speed,
+      accel: spec.accel || 0, maxSpeed: spec.maxSpeed || spec.speed,
       life: spec.life, dmg: spec.dmg, owner: p.id, w: w.type, splash: spec.splash || 0, kb: spec.kb || 2, id: st.nextId++ });
   }
-  ev(st, { t: "shoot", p: p.id, w: w.type });
+  if (spec.recoil) knock(p, -fx, -fz, spec.recoil);
+  ev(st, { t: "shoot", p: p.id, w: w.type, x: p.x, z: p.z, face: p.face });
   w.ammo--;
   if (w.ammo <= 0) { p.slots[p.active] = null; ev(st, { t: "empty", p: p.id, w: w.type }); }
 }
@@ -464,7 +477,7 @@ function damageKing(st, dmg, by, w) {
     // the OP loot
     const prize = ["bazooka", "paltik", "kalasag", "shoes", "buko"];
     prize.forEach((t, i) => {
-      const it = drop(st, k.x, k.z, t);
+      const it = drop(st, k.x, k.z, t, undefined, 8.5 + st.rand() * 3.0);
       const a = (i / prize.length) * Math.PI * 2;
       it.vx = Math.cos(a) * 7; it.vz = Math.sin(a) * 7;
     });
@@ -479,20 +492,36 @@ function damageKing(st, dmg, by, w) {
 
 function useItem(st, p) {
   const it = p.item;
+  let val = 0;
   if (it.type === "buko") {
-    if (p.hp >= C.hp) return;
-    p.hp = Math.min(C.hp, p.hp + 40);
+    if (p.hp >= C.hp && p.slowT <= 0) return;
+    const before = p.hp;
+    p.hp = Math.min(C.hp, p.hp + 35);
+    p.regenT = Math.max(p.regenT, 1.5);
+    p.slowT = 0;
+    val = Math.round(p.hp - before);
   } else if (it.type === "kalasag") {
     if (p.shield >= C.shieldMax) return;
+    const before = p.shield;
     p.shield = Math.min(C.shieldMax, p.shield + 50);
+    val = Math.round(p.shield - before);
+    for (const q of st.players) {
+      if (q === p || !q.alive) continue;
+      const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz);
+      if (d > 0.01 && d < 2.9) knock(q, dx / d, dz / d, 10);
+    }
   } else if (it.type === "shoes") {
     p.fast = 10;
+    p.slowT = 0;
+    const mx = +p.input.mx || 0, mz = +p.input.mz || 0, ml = Math.hypot(mx, mz);
+    const dx = ml > 0.1 ? mx / ml : Math.sin(p.face), dz = ml > 0.1 ? mz / ml : Math.cos(p.face);
+    knock(p, dx, dz, 11);
   } else if (it.type === "bomba") {
     const d = C.bomb.throwDist;
     let tx = p.x + Math.sin(p.face) * d, tz = p.z + Math.cos(p.face) * d;
-    st.bombs.push({ x: p.x, z: p.z, sx: p.x, sz: p.z, tx, tz, fly: 0.55, flyT: 0, fuse: C.bomb.fuse + 0.55, r: C.bomb.r, dmg: C.bomb.dmg, by: p.id, w: "bomba", y: 0 });
+    st.bombs.push({ x: p.x, z: p.z, sx: p.x, sz: p.z, tx, tz, fly: 0.52, flyT: 0, fuse: C.bomb.fuse + 0.52, fuseMax: C.bomb.fuse, r: C.bomb.r, dmg: C.bomb.dmg, by: p.id, w: "bomba", y: 0 });
   }
-  ev(st, { t: "use", p: p.id, item: it.type });
+  ev(st, { t: "use", p: p.id, item: it.type, x: p.x, z: p.z, val });
   if (--it.count <= 0) p.item = null;
 }
 
@@ -505,9 +534,9 @@ function nearestLoot(st, p) {
   return best;
 }
 
-function take(st, p, it) {
+function take(st, p, it, ammo = false) {
   st.loot.splice(st.loot.indexOf(it), 1);
-  ev(st, { t: "pickup", p: p.id, type: it.type, rarity: it.rarity });
+  ev(st, { t: "pickup", p: p.id, type: it.type, rarity: it.rarity, x: it.x, z: it.z, ammo });
 }
 
 // walking over loot: ammo for a gun you have, a stack of what you hold, an empty slot
@@ -516,7 +545,7 @@ function autoPickup(st, p) {
     if (it.age < 0.6 || Math.hypot(it.x - p.x, it.z - p.z) > 1.1) continue;
     if (it.kind === "weapon") {
       const same = p.slots.find((s) => s && s.type === it.type);
-      if (same && !W[it.type].melee) { same.ammo += it.ammo; take(st, p, it); continue; }
+      if (same && !W[it.type].melee) { same.ammo += it.ammo; take(st, p, it, true); continue; }
       const free = p.slots.findIndex((s) => !s);
       if (free >= 0 && !same) { p.slots[free] = { type: it.type, ammo: W[it.type].melee ? Infinity : it.ammo }; if (!p.slots[p.active]) p.active = free; take(st, p, it); }
     } else if (!p.item) { p.item = { type: it.type, count: 1 }; take(st, p, it); }
@@ -532,18 +561,26 @@ function grab(st, p) {
     const old = p.slots[p.active];
     p.slots[p.active] = { type: it.type, ammo: W[it.type].melee ? Infinity : it.ammo };
     take(st, p, it);
-    if (old) { const d = drop(st, p.x, p.z, old.type, old.ammo); d.age = 0; }
+    if (old) { const d = drop(st, p.x, p.z, old.type, old.ammo, 4.2); d.age = 0; }
   } else {
     const old = p.item;
     p.item = { type: it.type, count: 1 };
     take(st, p, it);
-    if (old) for (let k = 0; k < old.count; k++) drop(st, p.x, p.z, old.type);
+    if (old) for (let k = 0; k < old.count; k++) drop(st, p.x, p.z, old.type, undefined, 4.2);
   }
 }
 
 function tickWorld(st, dt) {
   for (const it of st.loot) {
     it.age += dt;
+    if (it.y > 0 || it.vy) {
+      it.vy -= 22 * dt;
+      it.y += it.vy * dt;
+      if (it.y <= 0) {
+        it.y = 0;
+        it.vy = Math.abs(it.vy) > 2.2 ? -it.vy * 0.35 : 0;
+      }
+    }
     if (it.vx || it.vz) {
       it.x += it.vx * dt; it.z += it.vz * dt;
       const f = Math.exp(-dt * 5); it.vx *= f; it.vz *= f;
@@ -553,6 +590,12 @@ function tickWorld(st, dt) {
   }
   // bullets, sub-stepped so fast ones can't tunnel through a wall or a player
   for (const s of st.shots) {
+    if (s.accel) {
+      const sp0 = Math.hypot(s.vx, s.vz) || 1;
+      const sp1 = Math.min(s.maxSpeed, sp0 + s.accel * dt);
+      const k = sp1 / sp0;
+      s.vx *= k; s.vz *= k;
+    }
     const sp = Math.hypot(s.vx, s.vz), n = Math.max(1, Math.ceil((sp * dt) / 0.4));
     for (let k = 0; k < n && s.life > 0; k++) {
       s.x += (s.vx * dt) / n; s.z += (s.vz * dt) / n;
@@ -560,7 +603,7 @@ function tickWorld(st, dt) {
       const kg = st.king;
       if (kg.alive && (kg.x - s.x) ** 2 + (kg.z - s.z) ** 2 < (C.king.radius + 0.25) ** 2) {
         s.life = 0;
-        if (s.splash) impact(st, s);
+        if (s.splash) impact(st, s, kg);
         else damageKing(st, s.dmg, st.players.find((o) => o.id === s.owner), s.w);
         break;
       }
@@ -569,7 +612,7 @@ function tickWorld(st, dt) {
         if ((q.x - s.x) ** 2 + (q.z - s.z) ** 2 < (C.radius + 0.25) ** 2) {
           s.life = 0;
           const by = st.players.find((o) => o.id === s.owner);
-          if (s.splash) impact(st, s);
+          if (s.splash) impact(st, s, q);
           else { damage(st, q, s.dmg, by, s.w); knock(q, s.vx / sp, s.vz / sp, s.kb); }
           break;
         }
@@ -585,22 +628,22 @@ function tickWorld(st, dt) {
       b.flyT += dt;
       const f = Math.min(1, b.flyT / b.fly);
       b.x = b.sx + (b.tx - b.sx) * f; b.z = b.sz + (b.tz - b.sz) * f;
-      b.y = Math.sin(f * Math.PI) * 3;
+      b.y = Math.sin(f * Math.PI) * 3.2;
       if (solidAt(b.x, b.z)) { b.tx = b.x; b.tz = b.z; b.flyT = b.fly; b.y = 0; }
     }
     b.fuse -= dt;
     if (b.fuse <= 0 && !b.done) {
       b.done = true;
-      explode(st, b.x, b.z, b.r, b.dmg, st.players.find((o) => o.id === b.by), b.w, b.ghost ? 6 : 12);
+      explode(st, b.x, b.z, b.r, b.dmg, st.players.find((o) => o.id === b.by), b.w, b.ghost ? 6 : 14);
     }
   }
   st.bombs = st.bombs.filter((b) => !b.done);
 }
 
-function impact(st, s) {
+function impact(st, s, direct = null) {
   if (!s.splash || s.blown) { ev(st, { t: "spark", x: s.x, z: s.z }); return; }
   s.blown = true;
-  explode(st, s.x, s.z, s.splash, s.dmg, st.players.find((o) => o.id === s.owner), s.w, s.kb);
+  explode(st, s.x, s.z, s.splash, s.dmg, st.players.find((o) => o.id === s.owner), s.w, s.kb, null, direct);
 }
 
 // ---------------- bots ----------------
@@ -628,7 +671,7 @@ function think(st, p, dt) {
   const foe = foes.sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
   const fd = foe ? Math.hypot(foe.x - p.x, foe.z - p.z) : Infinity;
   const w = W[weaponOf(p).type];
-  const range = w.melee ? w.range : w.speed * w.life * 0.8;
+  const range = w.melee ? w.range : (w.maxSpeed ? (w.speed + w.maxSpeed) * 0.5 : w.speed) * w.life * 0.8;
   if (!p.slots[p.active] && p.slots[1 - p.active]) inp.w = (inp.w | 0) + 1;
   if (foe && (armed || fd < 6) && fd < 26) {
     if (fd > range * 0.8) goTo(foe.x, foe.z);

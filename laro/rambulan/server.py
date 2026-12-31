@@ -47,7 +47,8 @@ ap.add_argument("--no-open", action="store_true")
 ARGS = ap.parse_args()
 
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json",
-         ".glb": "model/gltf-binary", ".png": "image/png", ".svg": "image/svg+xml", ".css": "text/css"}
+         ".glb": "model/gltf-binary", ".png": "image/png", ".svg": "image/svg+xml", ".css": "text/css",
+         ".mp3": "audio/mpeg", ".ogg": "audio/ogg"}
 
 LOCK = threading.Lock()
 BOARD = [None]          # the board's WS connection
@@ -287,7 +288,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.end_headers()
                 return
             return self.static("index.html")
-        if path.startswith(("/js/", "/vendor/", "/assets/", "/karera/")):
+        if path.startswith(("/js/", "/sfx/", "/vendor/", "/assets/", "/karera/")):
             return self.static(path.lstrip("/"))
         return self.send(404, "not found")
 

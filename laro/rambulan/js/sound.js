@@ -12,9 +12,15 @@ const SONGS = {
 const QUAL = { maj: [0, 4, 7], min: [0, 3, 7], sus: [0, 5, 7], maj7: [0, 4, 7, 11], min7: [0, 3, 7, 10] };
 const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
 
+const SAMPLE_NAMES = [
+  "thruster", "boom_low", "boom_crunch", "punch_heavy", "plate_heavy",
+  "force_field", "glass_break", "glass_hit", "maximize", "cloth", "confirm", "pluck",
+];
+
 export class Sound {
   constructor() {
     this.ac = null; this.on = true; this.song = null; this.stepN = 0; this.nextT = 0; this.lastCount = null;
+    this.bufs = {}; this.loading = false;
   }
   unlock() {
     if (!this.ac) {
@@ -26,9 +32,39 @@ export class Sound {
         for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
         this.noiseBuf = b;
         setInterval(() => this.schedule(), 25);
+        this.loadSamples();
       } catch (e) { return; }
     }
     if (this.ac.state === "suspended") this.ac.resume();
+  }
+  loadSamples() {
+    if (this.loading || !this.ac) return;
+    this.loading = true;
+    for (const name of SAMPLE_NAMES) {
+      fetch(`./sfx/${name}.mp3`).then((r) => r.ok ? r.arrayBuffer() : null)
+        .then((ab) => ab && this.ac.decodeAudioData(ab))
+        .then((buf) => { if (buf) this.bufs[name] = buf; })
+        .catch(() => {});
+    }
+  }
+  sample(name, vol = 0.5, rate = 1, dur = 0, delay = 0) {
+    if (!this.ac || !this.on) return false;
+    const buf = this.bufs[name];
+    if (!buf) return false;
+    const t = this.ac.currentTime + delay;
+    const src = this.ac.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.setValueAtTime(rate, t);
+    const g = this.ac.createGain();
+    g.gain.setValueAtTime(vol, t);
+    if (dur > 0) {
+      g.gain.setValueAtTime(vol, t + Math.max(0.01, dur * 0.65));
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    }
+    src.connect(g).connect(this.master);
+    src.start(t);
+    if (dur > 0) src.stop(t + dur + 0.02);
+    return true;
   }
   toggle() { this.on = !this.on; if (this.master) this.master.gain.value = this.on ? 0.55 : 0; }
   music(name) { this.song = SONGS[name] ? name : null; this.stepN = 0; if (this.ac) this.nextT = this.ac.currentTime + 0.05; }
@@ -99,17 +135,53 @@ export class Sound {
   shoot(w) {
     if (w === "boga") { this.noise(0.25, 0.35, 0, 1400); this.tone(120, 0.15, "square", 0.12, 0, null, 60); }
     else if (w === "paltik") { this.noise(0.4, 0.3, 0, 3000); this.tone(900, 0.3, "sawtooth", 0.08, 0, null, 120); }
-    else if (w === "bazooka") { this.noise(0.5, 0.25, 0, 600); this.tone(180, 0.4, "sawtooth", 0.1, 0, null, 400); }
+    else if (w === "bazooka") {
+      this.sample("punch_heavy", 0.65, 0.85);
+      this.sample("thruster", 0.55, 1.15, 0.55);
+    }
     else if (w === "ripple") this.noise(0.06, 0.18, 0, 2500, "bandpass");
     else this.tone(500, 0.08, "triangle", 0.12, 0, null, 250);
   }
   swing() { this.noise(0.12, 0.2, 0, 1500, "bandpass"); }
   hurt() { this.tone(220, 0.12, "square", 0.1, 0, null, 140); }
-  boom() { this.noise(0.9, 0.55, 0, 500); this.tone(90, 0.6, "sine", 0.4, 0, null, 30); }
+  shieldHit() { this.sample("glass_hit", 0.42, 1.35); }
+  shieldBreak() { this.sample("glass_break", 0.72, 1.0); this.sample("glass_hit", 0.48, 1.3, 0, 0.04); }
+  boom(w) {
+    if (w === "bazooka") {
+      this.sample("boom_low", 0.82, 0.82);
+      this.sample("boom_crunch", 0.74, 0.88);
+    } else if (w === "multo") {
+      this.sample("force_field", 0.48, 1.38, 0.55);
+      this.sample("boom_crunch", 0.38, 1.35);
+    } else {
+      this.sample("boom_low", 0.62, 1.0);
+      this.sample("boom_crunch", 0.58, 1.05);
+    }
+  }
   ko() { if (!this.ac) return; [523, 392, 330, 262].forEach((f, i) => this.tone(f, 0.18, "square", 0.12, this.ac.currentTime + i * 0.1)); }
   chest(gold) { if (!this.ac) return; const n = gold ? [72, 76, 79, 84, 88] : [72, 76, 79]; n.forEach((m, i) => this.tone(hz(m), 0.16, "triangle", 0.14, this.ac.currentTime + i * 0.07)); }
-  pickup(r) { this.tone(hz(76 + r * 3), 0.1, "square", 0.08); this.tone(hz(83 + r * 3), 0.16, "square", 0.08, this.ac && this.ac.currentTime + 0.07); }
-  use(item) { if (item === "buko") this.tone(500, 0.4, "sine", 0.15, 0, null, 900); else if (item === "kalasag") this.tone(300, 0.4, "triangle", 0.15, 0, null, 1200); else this.throw(); }
+  pickup(r) {
+    const rate = 0.92 + Math.max(0, r) * 0.14;
+    this.sample("confirm", 0.45, rate);
+    if (r >= 2) this.sample("maximize", 0.42, 1.05 + (r - 2) * 0.18, 0.35, 0.05);
+  }
+  use(item) {
+    if (item === "buko") {
+      this.sample("maximize", 0.5, 1.02, 0.35);
+      this.sample("force_field", 0.16, 1.75, 0.35);
+      this.sample("cloth", 0.28, 1.5);
+    } else if (item === "kalasag") {
+      this.sample("plate_heavy", 0.5, 1.2);
+      this.sample("force_field", 0.5, 1.25, 0.65);
+    } else if (item === "shoes") {
+      this.sample("cloth", 0.55, 1.6);
+      this.sample("thruster", 0.32, 1.75, 0.32);
+      this.sample("confirm", 0.44, 1.32, 0, 0.05);
+    } else if (item === "bomba") {
+      this.sample("cloth", 0.55, 1.35);
+      this.sample("pluck", 0.34, 0.85);
+    }
+  }
   storm() { this.tone(110, 1.2, "sawtooth", 0.08, 0, null, 70); this.noise(1.2, 0.15, 0, 400); }
   ghost() { this.tone(700, 0.5, "sine", 0.08, 0, null, 300); }
   empty() { this.tone(1400, 0.03, "square", 0.05); }

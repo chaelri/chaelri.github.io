@@ -97,10 +97,10 @@ input[type=text] { width: 100%; padding: 14px 16px; border-radius: 16px; border:
 @keyframes ultpulse { to { transform: scale(1.06); } }
 #loot { width: 70px; height: 70px; right: calc(214px + env(safe-area-inset-right)); bottom: 132px; }
 #loot.near { background: linear-gradient(#ffe14a, #ff9a1f); color: #2a1600; box-shadow: 0 5px 0 #a87900, 0 0 20px rgba(255,210,31,.7); animation: ultpulse .5s ease-in-out infinite alternate; }
-#use { width: 66px; height: 66px; right: calc(124px + env(safe-area-inset-right)); bottom: 196px; }
+#use { width: 66px; height: 66px; right: calc(124px + env(safe-area-inset-right)); bottom: 196px; border: 3px solid var(--ur, transparent); }
 #swap { width: 104px; height: 56px; border-radius: 18px; right: calc(12px + env(safe-area-inset-right)); bottom: 201px; flex-direction: row; gap: 4px; padding: 5px; }
-#swap .sl { flex: 1; height: 100%; border-radius: 12px; background: rgba(0,0,0,.25); border: 2px solid transparent; display: flex; align-items: center; justify-content: center; position: relative; padding: 4px; }
-#swap .sl.on { border-color: #fff; background: rgba(255,255,255,.15); }
+#swap .sl { flex: 1; height: 100%; border-radius: 12px; background: rgba(0,0,0,.25); border: 2px solid var(--r, transparent); display: flex; align-items: center; justify-content: center; position: relative; padding: 4px; }
+#swap .sl.on { border-color: #fff; background: rgba(255,255,255,.15); box-shadow: 0 0 10px var(--r, rgba(255,255,255,.4)); }
 #swap .sl em { right: -3px; bottom: -5px; font-size: 10px; }
 body.ghost #ult, body.ghost #loot, body.ghost #swap { display: none; }
 body.ghost #use { width: 92px; height: 92px; right: calc(206px + env(safe-area-inset-right)); bottom: 22px; background: linear-gradient(#b06bff, #6b2fd0); box-shadow: 0 5px 0 #34106e; }
@@ -186,7 +186,7 @@ body.playing #status:not(.bad) { display: none; }
 <div id="rotate"><div class="ph"></div><b class="display" style="font-size:22px">Turn your phone sideways</b></div>
 
 <script type="module">
-import { ICON, NAME } from "./js/icons.js";
+import { ICON, NAME, RARITY_COLOR } from "./js/icons.js";
 import { ULTS } from "./js/sim.js";
 import { FLAT } from "../karera/assets/flat.js";
 import { phoneLink } from "./js/link.js";
@@ -269,6 +269,10 @@ function onMsg(m) {
   if (m.t === "fx" && m.e === "hit") { haptic(40); $("hurt").classList.add("on"); setTimeout(() => $("hurt").classList.remove("on"), 90); }
   if (m.t === "fx" && m.e === "ko") haptic(200);
   if (m.t === "fx" && m.e === "ultready") { haptic(60); toast("ULT READY!"); }
+  if (m.t === "fx" && m.e === "pickup") { if (m.rarity >= 1) haptic(m.rarity >= 3 ? 55 : 18); if (m.label) toast(m.label); }
+  if (m.t === "fx" && m.e === "use") { haptic(22); if (m.item === "shoes") toast("SPEED UP!"); else if (m.item === "kalasag") toast("SHIELD UP!"); else if (m.item === "buko") toast("+HP REFRESH!"); }
+  if (m.t === "fx" && m.e === "shieldbreak") { haptic(70); toast("SHIELD BROKEN!"); }
+  if (m.t === "fx" && m.e === "bigboom") haptic(32);
   if (m.t === "results") $("champ").textContent = m.me ? "You're the champion!" : m.champ ? `${m.champ} wins!` : "";
 }
 
@@ -411,7 +415,10 @@ function hud() {
   if (html !== lastHtml) {
     lastHtml = html;
     $("s0").innerHTML = slotHTML(sl[0]); $("s1").innerHTML = slotHTML(sl[1]);
+    $("s0").style.setProperty("--r", sl[0] && sl[0].rarity >= 0 ? RARITY_COLOR[sl[0].rarity] : "transparent");
+    $("s1").style.setProperty("--r", sl[1] && sl[1].rarity >= 0 ? RARITY_COLOR[sl[1].rarity] : "transparent");
     $("s0").classList.toggle("on", st.active === 0); $("s1").classList.toggle("on", st.active === 1);
+    $("use").style.setProperty("--ur", !st.ghost && st.item && st.item.rarity >= 0 ? RARITY_COLOR[st.item.rarity] : "transparent");
     $("useic").innerHTML = st.ghost ? ICON.ghost : st.item ? ICON[st.item.type] : ICON.buko;
     $("usect").textContent = !st.ghost && st.item && st.item.count > 1 ? "x" + st.item.count : "";
     $("uselb").textContent = st.ghost ? "BOMB" : st.item ? NAME[st.item.type].split(" ")[0].toUpperCase() : "USE";
