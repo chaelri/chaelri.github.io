@@ -48,7 +48,7 @@ ARGS = ap.parse_args()
 
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json",
          ".glb": "model/gltf-binary", ".png": "image/png", ".svg": "image/svg+xml", ".css": "text/css",
-         ".mp3": "audio/mpeg", ".ogg": "audio/ogg"}
+         ".mp3": "audio/mpeg", ".ogg": "audio/ogg", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8"}
 
 LOCK = threading.Lock()
 BOARD = [None]          # the board's WS connection
@@ -288,7 +288,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.end_headers()
                 return
             return self.static("index.html")
-        if path.startswith(("/js/", "/sfx/", "/vendor/", "/assets/", "/karera/")):
+        if path.startswith(("/js/", "/sfx/", "/fonts/", "/vendor/", "/assets/", "/karera/")):
             return self.static(path.lstrip("/"))
         return self.send(404, "not found")
 

@@ -13,7 +13,7 @@ const ROOM = (() => { let r = localStorage.getItem("rb_room"); if (!r) { r = new
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const MAX = 4;
-const SLOT_COLORS = ["#e8312b", "#2a6fe8", "#2fb24c", "#ffb703"];
+const SLOT_COLORS = ["#ff4b5c", "#3fa9ff", "#5fe0a8", "#ffb703"];
 const BOT_NAMES = ["Bubu", "Dudu", "Ming"];
 const CHARS = ["yhon", "axolotl", "capybara", "hedgehog"];
 
@@ -123,6 +123,21 @@ function startDemo() {
   demo = createMatch(roster([], 4), { seed: Math.floor(Math.random() * 1e6) });
   world.reset();
 }
+function wipeReveal(label) {
+  const c = $("curtain"), b = $("curtainBar");
+  if (!c || !c.animate) return;
+  $("curtainTitle").textContent = label;
+  c.classList.add("on");
+  c.getAnimations().forEach((a) => a.cancel());
+  b.getAnimations().forEach((a) => a.cancel());
+  const anim = c.animate([
+    { transform: "translateY(0%)" },
+    { transform: "translateY(0%)", offset: 0.42 },
+    { transform: "translateY(-108%)" },
+  ], { duration: 620, easing: "cubic-bezier(.7,0,.2,1)", fill: "none" });
+  anim.onfinish = anim.oncancel = () => c.classList.remove("on");
+  b.animate([{ width: "0%" }, { width: "100%" }], { duration: 280, easing: "ease-out", fill: "none" });
+}
 function startMatch() {
   if (screen === "match") return;
   const humans = [...players].sort((a, b) => a.slot - b.slot);
@@ -137,6 +152,7 @@ function startMatch() {
   feed.length = 0;
   sound.music("fight");
   buildCards();
+  wipeReveal("ROUND 1");
 }
 function toLobby() {
   screen = "lobby"; match = null;
@@ -146,6 +162,7 @@ function toLobby() {
   startDemo();
   sound.music("lobby");
   renderLobby();
+  wipeReveal("RAMBULAN");
 }
 
 // ---------------- HUD ----------------
@@ -156,9 +173,9 @@ function portrait(cv, c) {
 }
 function buildCards() {
   $("cards").innerHTML = match.players.map((p) => `<div class="card" id="card-${p.id}" style="--c:${p.color}">
-    <canvas width="112" height="112" data-c="${p.char}"></canvas>
+    <div class="av"><canvas width="112" height="112" data-c="${p.char}"></canvas></div>
     <div class="cbody"><div class="cname">${esc(p.name)}<span class="wins"></span></div>
-      <div class="bars"><i class="hp"></i><i class="sh"></i></div><div class="ultbar"><i></i></div>
+      <div class="bars"><i class="gh"></i><i class="hp"></i><i class="sh"></i></div><div class="ultbar"><i></i></div>
       <div class="gear"><span class="s0"></span><span class="s1"></span><span class="it"></span></div></div></div>`).join("");
   $("cards").querySelectorAll("canvas").forEach((c) => portrait(c, c.dataset.c));
   $("tags").innerHTML = match.players.map((p) => `<div class="tag" id="tag-${p.id}" style="--c:${p.color}"><b>${esc(p.name)}</b><div class="mini"><i class="hp"></i><i class="sh"></i></div></div>`).join("");
@@ -173,7 +190,11 @@ function hud(st) {
     if (cv.dataset.c !== p.char) { cv.dataset.c = p.char; portrait(cv, p.char); }
     c.querySelector(".ultbar i").style.width = p.ult + "%";
     c.classList.toggle("ready", p.alive && p.ult >= 100);
-    c.querySelector(".hp").style.width = (p.hp / C.hp) * 100 + "%";
+    const pct = (p.hp / C.hp) * 100;
+    const hpEl = c.querySelector(".hp");
+    hpEl.style.width = pct + "%";
+    hpEl.classList.toggle("low", pct <= 30);
+    c.querySelector(".gh").style.width = pct + "%";
     c.querySelector(".sh").style.width = (p.shield / C.shieldMax) * 100 + "%";
     const wins = (p.crown ? ICON.crown : "") + ICON.star.repeat(p.wins);
     if (c.dataset.w !== wins) { c.querySelector(".wins").innerHTML = wins; c.dataset.w = wins; }
@@ -251,8 +272,10 @@ function onEvents(st) {
       case "swing": sound.swing(); break;
       case "hit": {
         if (e.shield) sound.shieldHit(); else sound.hurt();
-        if (e.king) { popText(e.dmg, e.x + (Math.random() - 0.5) * 1.5, e.z, "king"); break; }
-        popText(e.dmg, e.x, e.z, e.shield ? "sh" : "");
+        const big = e.dmg >= 45;
+        const txt = big ? `${e.dmg}!` : String(e.dmg);
+        if (e.king) { popText(txt, e.x + (Math.random() - 0.5) * 1.5, e.z, "king"); break; }
+        popText(txt, e.x, e.z, (e.shield ? "sh" : "") + (big ? " big" : ""));
         send(e.p, { t: "fx", e: "hit" });
         break;
       }
@@ -338,7 +361,7 @@ function showResults() {
   if (!match) return;
   screen = "results";
   const rows = [...match.players].sort((a, b) => b.wins - a.wins || b.kills - a.kills);
-  $("podium").innerHTML = rows.map((p, i) => `<div class="row" style="--c:${p.color}"><b>${i + 1}</b><canvas width="96" height="96" data-c="${p.char}"></canvas>
+  $("podium").innerHTML = rows.map((p, i) => `<div class="row" style="--c:${p.color}"><div class="rk"><span>${i + 1}</span></div><canvas width="96" height="96" data-c="${p.char}"></canvas>
     <span class="nm">${esc(p.name)}</span><span class="st">${ICON.star.repeat(p.wins)}</span><span class="k">${p.kills} KO</span></div>`).join("");
   $("podium").querySelectorAll("canvas").forEach((c) => portrait(c, c.dataset.c));
   const champ = match.players.find((p) => p.id === match.champion);
@@ -371,9 +394,9 @@ function renderLobby() {
   const cards = [];
   for (let i = 0; i < MAX; i++) {
     const p = players.find((q) => q.slot === i);
-    cards.push(p ? `<div class="pslot on" data-pid="${p.pid}" style="--c:${p.color}" title="Click to change critter"><canvas data-c="${p.char}" width="150" height="150"></canvas><div class="pn">${esc(p.name)}</div>
-      <div class="pc">${FLAT[p.char].name} &middot; <i>${ULTS[p.char].name}</i>${p.kb !== undefined ? " &middot; keyboard" : p.online ? "" : " &middot; reconnecting"}</div><div class="swap">&#8635; click to change</div></div>`
-      : `<div class="pslot" style="--c:${SLOT_COLORS[i]}"><div class="empty">P${i + 1}</div><div class="pc">Scan to join</div></div>`);
+    cards.push(p ? `<div class="pslot on" data-pid="${p.pid}" style="--c:${p.color}" title="Click to change critter"><div class="avwrap"><canvas data-c="${p.char}" width="150" height="150"></canvas></div><div class="pn">${esc(p.name)}</div>
+      <div class="pc">${FLAT[p.char].name} &middot; <i>${ULTS[p.char].name}</i>${p.kb !== undefined ? " &middot; KB" : p.online ? "" : " &middot; ..."}</div></div>`
+      : `<div class="pslot" style="--c:${SLOT_COLORS[i]}"><div class="empty">P${i + 1}</div><div class="pc">Scan QR to join</div></div>`);
   }
   const html = cards.join("");
   if ($("slots").dataset.h !== html) { $("slots").innerHTML = html; $("slots").dataset.h = html; $("slots").querySelectorAll("canvas").forEach((c) => portrait(c, c.dataset.c)); }
@@ -386,7 +409,12 @@ $("slots").addEventListener("click", (e) => {
   const p = player(card.dataset.pid);
   if (p) { setChar(p, CHARS[(CHARS.indexOf(p.char) + 1) % CHARS.length]); sound.join(); }
 });
-$("bots").onchange = (e) => (settings.bots = +e.target.value);
+$("bots").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-v]");
+  if (!b) return;
+  settings.bots = +b.dataset.v;
+  $("bots").querySelectorAll("button").forEach((q) => q.setAttribute("aria-pressed", q === b ? "true" : "false"));
+});
 $("snd").onclick = () => { sound.unlock(); sound.toggle(); $("snd").textContent = sound.on ? "Sound on" : "Sound off"; };
 function flash(t) { $("flash").textContent = t; $("flash").classList.add("show"); setTimeout(() => $("flash").classList.remove("show"), 2600); }
 setInterval(() => {
