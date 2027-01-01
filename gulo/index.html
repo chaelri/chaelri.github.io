@@ -61,8 +61,8 @@ button:focus-visible{outline:3px solid currentColor;outline-offset:4px}
 .phone #app{padding:calc(env(safe-area-inset-top) + 16px) calc(env(safe-area-inset-right) + 24px) calc(env(safe-area-inset-bottom) + 16px) calc(env(safe-area-inset-left) + 24px)}
 .phone header{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:44px}
 .phone h1{font-size:var(--s2);line-height:1}
-.phone .cats{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;margin:16px 0}
-.phone .cats button{flex:1 0 44px;text-align:left;font-size:var(--s1);font-weight:800;line-height:1}
+.phone .cats{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(44px,1fr);column-gap:16px;margin:16px 0}
+.phone .cats button{text-align:left;font-size:1.272rem;font-weight:800;line-height:1}
 .phone .cats button:active{opacity:.5}
 .solid,.soft{border-radius:21px;font-weight:800;font-size:var(--s1);line-height:1;min-height:64px;width:100%}
 .solid{background:var(--ink);color:var(--paper)}
@@ -70,8 +70,6 @@ button:focus-visible{outline:3px solid currentColor;outline-offset:4px}
 .solid:active,.soft:active{scale:.97}
 .phone header.score{font-size:var(--s1);font-weight:800}
 .phone #sec{font-size:var(--s2);line-height:1}
-.phone .mix{flex:none;margin-top:16px}
-.phone .mix:disabled{opacity:.25}
 .phone #cap{text-align:center;height:32px;font-size:var(--s1);line-height:32px}
 .phone .pad{display:grid;grid-template-columns:1fr 1.618fr;gap:16px;height:28vh;height:28dvh;margin:16px 0 8px}
 .phone .pad button{font-size:var(--s2);height:100%}
@@ -81,8 +79,7 @@ button:focus-visible{outline:3px solid currentColor;outline-offset:4px}
 .phone .stack{display:grid;gap:16px}
 @media(orientation:landscape) and (max-height:500px){
   .phone .pad{margin:8px 0 0;height:30dvh}
-  .phone .mix{margin-top:8px;min-height:48px}
-  .phone .cats{display:grid;grid-template-columns:repeat(3,1fr);margin:8px 0}
+  .phone .cats{grid-template-columns:repeat(4,1fr);margin:8px 0}
   .phone .stack{grid-template-columns:1fr 1.618fr}.phone .stack .solid{order:2}
   .phone .result{gap:8px}.phone .big{font-size:var(--s3)}
 }
@@ -99,11 +96,11 @@ import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-
 import * as F from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js';
 
 /* One small record in the database is the whole game. The phone changes it, both screens draw it.
-   s = {id, cat, words:[{w,c}], marks:'101', r, showAt, endAt}
-   r: how many times the current word was jumbled again.
+   s = {id, cat, words:[{w,c}], marks:'101', showAt, endAt}
+   The current word jumbles itself again every AGAIN ms, counted from showAt, so nothing is sent for it.
    marks: one letter per word already answered, 1 = got it, 0 = passed. The next word is words[marks.length], hidden until showAt.
    Times are server times, so both screens agree. The clock stands still while an answer is on show (endAt moves by the same amount). */
-const ROUND=60000,COUNT=3000,SHOW=1000,LAST=2600,STALE=20*60000;
+const ROUND=60000,COUNT=3000,SHOW=1000,LAST=2600,AGAIN=1500,STALE=20*60000;
 const q=new URLSearchParams(location.search),room=(q.get('room')||'home').replace(/[^\w-]/g,'');
 const phone=q.has('phone')||!q.has('tv')&&matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<600;
 const root=document.documentElement,app=document.getElementById('app'),$=s=>app.querySelector(s);
@@ -146,7 +143,7 @@ function view(){
   const i=s.marks.length,left=Math.max(0,s.endAt-Math.max(t,s.showAt)),v={s,i,left,got:[...s.marks].filter(m=>m==='1').length};
   if(t<s.showAt&&!i)return{...v,p:'count',n:Math.ceil((s.showAt-t)/1000)};
   if(t<s.showAt)return{...v,p:'shown',i:i-1,ok:s.marks[i-1]==='1'};
-  if(i<s.words.length&&t<s.endAt)return{...v,p:'play'};
+  if(i<s.words.length&&t<s.endAt)return{...v,p:'play',r:Math.floor((t-s.showAt)/AGAIN)};
   if(i<s.words.length&&t<s.endAt+LAST)return{...v,p:'time'};
   return{...v,p:'result'}}
 
@@ -176,7 +173,7 @@ function drawTv(v){
   mount('round',`<header><span id="cat"></span><b id="sec" class="num"></b><span id="score" class="num"></span></header><div class="word"></div><p id="cap"></p><i id="bar"></i>`);
   const x=v.s.words[v.i];
   $('#cat').textContent=v.p==='count'?v.s.cat:x.c;$('#score').textContent=v.got+' correct';$('#cap').textContent=CAP[v.p](v);
-  if(v.p==='count')word.set(String(v.n),v.s.id,true);else word.set(x.w,v.s.id,v.p!=='play',v.p==='play'?v.s.r||0:0)}
+  if(v.p==='count')word.set(String(v.n),v.s.id,true);else word.set(x.w,v.s.id,v.p!=='play',v.r||0)}
 
 function drawPhone(v){
   if(v.p==='lobby'){
@@ -185,15 +182,15 @@ function drawPhone(v){
     return}
   if(v.p==='result'){
     mount('result'+v.s.id,`<div class="result rise"><p class="big num">${v.got}</p><p>correct in<br>${v.s.cat}</p></div><div class="stack"><button class="solid" data-cat="${v.s.cat}">Play again</button><button class="soft" data-do="lobby">Categories</button></div>`);return}
-  mount('round',`<header class="score"><span id="score" class="num"></span><b id="sec" class="num"></b></header><div class="word"></div><p id="cap"></p><button class="soft mix" data-do="jumble">Jumble</button><div class="pad"><button class="soft" data-mark="0">Pass</button><button class="solid" data-mark="1">Check</button></div><button class="link end" data-do="end">end round</button>`);
+  mount('round',`<header class="score"><span id="score" class="num"></span><b id="sec" class="num"></b></header><div class="word"></div><p id="cap"></p><div class="pad"><button class="soft" data-mark="0">Pass</button><button class="solid" data-mark="1">Check</button></div><button class="link end" data-do="end">end round</button>`);
   const x=v.s.words[v.i];
   $('#score').textContent=v.got+' correct';$('#cap').textContent=CAP[v.p](v)||x.c;
   if(v.p==='count')word.set(String(v.n),v.s.id,true);else word.set(x.w,v.s.id,true);
-  for(const b of app.querySelectorAll('[data-mark],.mix'))b.disabled=v.p!=='play'}
+  for(const b of app.querySelectorAll('[data-mark]'))b.disabled=v.p!=='play'}
 
 function tick(){
   if(!loaded)return;
-  const v=view(),key=[v.p,v.s?.id,v.i,v.n,v.s?.r,mate,v.p==='lobby'&&!phone?Math.floor(Date.now()/2400):0].join();
+  const v=view(),key=[v.p,v.s?.id,v.i,v.n,v.r,mate,v.p==='lobby'&&!phone?Math.floor(Date.now()/2400):0].join();
   if(key!==last){
     const was=last;last=key;(phone?drawPhone:drawTv)(v);
     if(!phone){root.classList.toggle('hit',v.p==='shown'&&v.ok);if(was){if(v.p==='shown')play(v.ok?'hit':'pass');if(v.p==='time')play('time');if(v.p==='count')play('tick')}}}
@@ -203,28 +200,27 @@ function tick(){
     if(v.p==='play'&&n<=5&&n!==beep)play('tick');beep=n}}
 
 /* ---- the phone's moves ---- */
-function deck(cat){ /* words nobody has seen yet come first, across rounds */
+function pile(c){ /* words nobody has seen yet come first, across rounds */
   let used=[];try{used=JSON.parse(localStorage.guloUsed||'[]')}catch(e){}
-  const all=(cat===MIX?Object.keys(WORDS):[cat]).flatMap(c=>WORDS[c].map(w=>({w,c}))).filter((x,i,a)=>a.findIndex(y=>y.w===x.w)===i);
-  let fresh=all.filter(x=>!used.includes(x.w));
-  if(fresh.length<15){const mine=new Set(all.map(x=>x.w));localStorage.guloUsed=JSON.stringify(used.filter(w=>!mine.has(w)))}
-  const old=all.filter(x=>!fresh.includes(x));
-  return[...mix(fresh,Math.random),...mix(old,Math.random)].slice(0,60)}
+  const all=WORDS[c],fresh=all.filter(w=>!used.includes(w));
+  if(fresh.length<15)localStorage.guloUsed=JSON.stringify(used.filter(w=>!all.includes(w)));
+  return[...mix(fresh,Math.random),...mix(all.filter(w=>!fresh.includes(w)),Math.random)].map(w=>({w,c}))}
+function deck(cat){ /* the mix takes one word from every category per lap, so a long list does not show up more */
+  if(cat!==MIX)return pile(cat).slice(0,60);
+  const piles=Object.keys(WORDS).map(pile),out=[];
+  for(let n=0;out.length<60;n++)for(const p of mix(piles,Math.random)){const x=p[n];if(x&&!out.some(y=>y.w===x.w))out.push(x)}
+  return out.slice(0,60)}
 function seen(w){let u=[];try{u=JSON.parse(localStorage.guloUsed||'[]')}catch(e){}if(!u.includes(w))localStorage.guloUsed=JSON.stringify([...u,w])}
-function start(cat){const t=now()+COUNT;F.set(ref('s'),{id:Math.random().toString(36).slice(2,9),cat,words:deck(cat),marks:'',r:0,showAt:t,endAt:t+ROUND})}
+function start(cat){const t=now()+COUNT;F.set(ref('s'),{id:Math.random().toString(36).slice(2,9),cat,words:deck(cat),marks:'',showAt:t,endAt:t+ROUND})}
 function mark(m){
   const v=view();if(v.p!=='play')return;seen(v.s.words[v.i].w);const t=now();
-  F.runTransaction(ref('s'),s=>{if(!s)return s;if(s.id!==v.s.id||s.marks.length!==v.i)return;return{...s,marks:s.marks+m,r:0,showAt:t+SHOW,endAt:s.endAt+SHOW}})}
-function again(){
-  const v=view();if(v.p!=='play')return;
-  F.runTransaction(ref('s'),s=>{if(!s)return s;if(s.id!==v.s.id||s.marks.length!==v.i)return;return{...s,r:(s.r||0)+1}})}
+  F.runTransaction(ref('s'),s=>{if(!s)return s;if(s.id!==v.s.id||s.marks.length!==v.i)return;return{...s,marks:s.marks+m,showAt:t+SHOW,endAt:s.endAt+SHOW}})}
 function end(){const v=view();if(!v.s)return;if(v.p==='play')seen(v.s.words[v.i].w);const t=now();F.update(ref('s'),{showAt:Math.min(v.s.showAt,t),endAt:t})}
 app.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.cat)start(d.cat);
   else if(d.mark)mark(d.mark);
   else if(d.do==='end')end();
-  else if(d.do==='jumble')again();
   else if(d.do==='lobby')F.remove(ref('s'));
   else if(d.do==='full')document.fullscreenElement?document.exitFullscreen():root.requestFullscreen?.();
   else if(d.do)location.search=(q.has('room')?`room=${room}&`:'')+d.do;
