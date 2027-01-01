@@ -2454,6 +2454,16 @@ func phoneSound(_ name: String, _ source: String) -> Data? {
     return FileManager.default.contents(atPath: out)
 }
 
+// What the phone gets of each message: whole replies, newest first. One box in the relay holds 2.5 MB, so past the budget only old, very long ones are shortened.
+func phoneTexts(_ messages: [Message]) -> [String] {
+    var left = 900_000
+    return Array(messages.reversed().map { m -> String in
+        let text = String(m.text.prefix(left > 0 ? 20_000 : 4000))
+        left -= text.utf8.count
+        return text
+    }.reversed())
+}
+
 // Claude's text split into paragraphs, tables, fenced code and quotes (drafts to send).
 enum Piece { case text(String), table([[String]]), code(String), quote(String), rule }
 func pieces(_ text: String) -> [Piece] {
@@ -6144,7 +6154,10 @@ struct CodingView: View {
                             Text(replyHeading(reply.title)).lineLimit(1)
                                 .font(.system(size: 13, weight: .bold, design: .rounded))
                                 .foregroundStyle(.white)
-                            ClaudeText(text: reply.text, selectable: false)
+                            // A long reply scrolls inside its card instead of being cut off at the bottom.
+                            if textSize(reply, width - (pinned ? 136 : 104)).height > Self.tallest {
+                                ScrollView(.vertical) { ClaudeText(text: reply.text, selectable: false).frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 16) }
+                            } else { ClaudeText(text: reply.text, selectable: false) }
                         }
                         Spacer(minLength: 0)
                         Button { dismiss(reply) } label: {
@@ -7588,8 +7601,9 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if let rid = model.remoteChat, let ext = model.externalChats.first(where: { $0.id == rid }) {   // external chat lives in memory, so it goes up as is
             let s = ext.chat
             let started = model.externalStarted[s.id]
-            let rows = (ext.messages.suffix(80) + ext.queue).map { m -> [String: Any] in
-                var row: [String: Any] = ["id": m.id, "k": "\(m.kind)", "x": String(m.text.prefix(4000))]
+            let shown = Array(ext.messages.suffix(80)) + ext.queue, texts = phoneTexts(shown)
+            let rows = zip(shown, texts).map { m, text -> [String: Any] in
+                var row: [String: Any] = ["id": m.id, "k": "\(m.kind)", "x": text]
                 if !m.images.isEmpty { row["img"] = m.images.count }
                 return row
             }
@@ -7610,8 +7624,9 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         remoteHistory = (id, changed)
         let path = l.transcript, name = l.name, folder = l.folder
         DispatchQueue.global(qos: .utility).async {
-            let messages = history(path).suffix(80).map { m -> [String: Any] in
-                var row: [String: Any] = ["id": m.id, "k": "\(m.kind)", "x": String(m.text.prefix(4000))]
+            let shown = Array(history(path).suffix(80)), texts = phoneTexts(shown)
+            let messages = zip(shown, texts).map { m, text -> [String: Any] in
+                var row: [String: Any] = ["id": m.id, "k": "\(m.kind)", "x": text]
                 if !m.input.isEmpty { row["in"] = m.input }
                 if !m.images.isEmpty { row["img"] = m.images.count }
                 return row

@@ -30,7 +30,7 @@ def clean(t):
     t = re.sub(r'[*`>]+', '', t)
     return re.sub(r'\s+', ' ', t).strip()
 
-def rich(d, limit=1600):
+def rich(d, limit=20000):
     """The reply with its shape kept (paragraphs, bullets, bold, code) for the coding mode island."""
     t = re.sub(r'```.*?```', '', last_reply(d), flags=re.S)
     t = re.sub(r'^[ \t]*\|?[ \t:|-]*---[ \t:|-]*$\n?', '', t, flags=re.M)             # table rules
