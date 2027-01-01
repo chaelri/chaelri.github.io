@@ -12,30 +12,44 @@
 :root{--paper:#F6ECE6;--card:#FFFDFB;--ink:#263B57;--coral:#AD4A38;--tint:#EDDDD4;--muted:#5D6670;--line:#8A8079}
 *{box-sizing:border-box;margin:0;padding:0}
 [hidden]{display:none!important}
-body{background:var(--paper);color:var(--ink);font:400 16px/1.5 Montserrat,system-ui,sans-serif;padding:32px 16px calc(112px + env(safe-area-inset-bottom))}
+body{background:var(--paper);color:var(--ink);font:400 16px/1.5 Montserrat,system-ui,sans-serif;padding:calc(24px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 main,header{max-width:840px;margin:0 auto}
 h1,h2{font-family:Marcellus,Georgia,serif;font-weight:400;line-height:1.1}
-h1 img{display:block;width:180px;height:auto;margin:0 auto}
+h1 img{display:block;width:136px;height:auto;margin:0 auto}
 header{text-align:center}
-header p{color:var(--muted);margin-top:16px}
-nav{display:flex;gap:8px;margin:24px 0;background:var(--tint);border-radius:21px;padding:8px}
+header p{color:var(--muted);margin-top:8px;text-wrap:balance}
+.top{position:sticky;top:0;z-index:5;background:var(--paper);padding:max(8px,env(safe-area-inset-top)) 0 8px;margin:8px 0}
+nav{display:flex;gap:8px;background:var(--tint);border-radius:21px;padding:8px}
 nav button{flex:1;min-height:48px;border:0;border-radius:13px;background:none;color:var(--ink);font:700 15px Montserrat,sans-serif;cursor:pointer}
 nav button[aria-selected="true"]{background:var(--coral);color:#fff}
+#status{position:absolute;right:8px;top:100%;padding:0 13px;border-radius:13px;background:var(--card);color:var(--ink);font-size:15px;line-height:32px;box-shadow:0 8px 16px #263b571a;transition:opacity .3s}
+#status.gone{opacity:0;pointer-events:none}
 .session{background:var(--card);border-radius:21px;overflow:hidden;padding-bottom:8px}
-.cover{display:block;width:calc(100% - 32px);max-width:480px;height:auto;aspect-ratio:637/358;margin:16px auto 0;border-radius:13px}
-h3{display:inline-block;background:var(--coral);color:#fff;font:700 15px Montserrat,sans-serif;text-transform:uppercase;padding:8px 16px;margin:24px 24px 16px}
+.banner{display:flex;align-items:center;gap:16px;background:#F5ECE7;min-height:128px}
+.banner div{flex:1;min-width:0;padding:16px 0 16px 24px}
+.banner p{font:400 15px Montserrat,sans-serif;color:var(--muted);margin-bottom:8px}
+.banner h2{font-size:24px;text-wrap:balance}
+.banner img{align-self:stretch;width:136px;min-height:128px;object-fit:cover;object-position:right bottom;flex:none;-webkit-mask-image:linear-gradient(90deg,transparent,#000 24px);mask-image:linear-gradient(90deg,transparent,#000 24px)}
+.copyall{display:block;margin:24px 24px 0}
+.head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:32px 24px 16px}
+.copy{min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:13px;background:none;color:var(--ink);font:700 15px Montserrat,sans-serif;cursor:pointer}
+.fold{display:flex;align-items:center;gap:8px;min-height:44px;border:0;background:none;color:inherit;cursor:pointer;padding:0}
+.fold::after{content:"";width:8px;height:8px;border:solid var(--ink);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.fold[aria-expanded="false"]::after{transform:rotate(-45deg)}
+.dq{list-style-position:inside;padding:0 24px}
+.dq li{max-width:680px;margin-bottom:16px}
+h3{display:inline-block;background:var(--coral);color:#fff;font:700 15px Montserrat,sans-serif;text-transform:uppercase;padding:8px 16px}
+@media(max-width:399.98px){.head .fold h3{font-size:12px;padding:8px}}
 .lead{padding:0 24px}
 .item{padding:32px 24px 16px}
 .item p{max-width:680px}
 .pair{display:grid;gap:16px;margin-top:16px}
 @media(min-width:720px){.pair{grid-template-columns:1fr 1fr}}
 label{display:flex;flex-direction:column;gap:8px;font-weight:700;font-size:15px}
-textarea{width:100%;min-height:136px;resize:none;overflow:hidden;padding:16px;border:1px solid var(--line);border-radius:13px;background:var(--paper);color:var(--ink);font:400 16px/1.5 Montserrat,sans-serif}
+textarea{width:100%;min-height:88px;resize:none;overflow:hidden;padding:16px;border:1px solid var(--line);border-radius:13px;background:var(--paper);color:var(--ink);font:400 16px/1.5 Montserrat,sans-serif}
 textarea:focus-visible,button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
-.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);box-shadow:0 -8px 24px #263b571a;padding:16px 16px calc(16px + env(safe-area-inset-bottom));z-index:5}
-.bar div{max-width:840px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:16px}
-#status{font-size:15px;color:var(--muted)}
 .solid{min-height:48px;padding:0 24px;border:0;border-radius:13px;background:var(--ink);color:#fff;font:700 15px Montserrat,sans-serif;cursor:pointer;flex:none}
+.export{display:block;margin:24px auto 0;min-height:44px;padding:0 16px;border:0;background:none;color:var(--ink);text-decoration:underline;font:400 15px Montserrat,sans-serif;cursor:pointer}
 dialog{margin:auto;width:min(360px,calc(100vw - 32px));border:0;border-radius:21px;padding:24px;background:var(--card);color:var(--ink)}
 dialog::backdrop{background:#263b5799}
 dialog h2{font-size:24px;margin-bottom:16px}
@@ -63,11 +77,10 @@ dialog .close{display:block;margin:16px auto 0;min-height:44px;padding:0 16px;bo
   <p>Charlie and Karla's answers, Sessions 6 to 8.</p>
 </header>
 <main>
-  <nav role="tablist" id="tabs"></nav>
+  <div class="top"><nav role="tablist" id="tabs"></nav><span id="status" role="status">Connecting...</span></div>
   <div id="sessions"></div>
+  <button type="button" class="export" id="openExport">Export answers</button>
 </main>
-<div class="bar"><div><span id="status" role="status">Connecting...</span><button class="solid" id="openExport">Export answers</button></div></div>
-
 <dialog id="exportBox">
   <h2>Export answers</h2>
   <fieldset>
@@ -86,15 +99,15 @@ dialog .close{display:block;margin:16px auto 0;min-height:44px;padding:0 16px;bo
 const PEOPLE = [["charlie","Charlie"],["karla","Karla"]];
 const THREE = "Your next step is to put these principles into practice. Complete these three proactive assignments this week to fortify your marriage:";
 const SESSIONS = [
-  { n: 6, title: "Affair Proof Marriage", lead: THREE, items: [
+  { n: 6, dq: ["What role does the absence of God play in the struggles of a marriage, and how can inviting Him back help restore it?", "How can recognizing temptation as a “sugar-coated poison” change the way we respond to it in our marriages?", "How does loving God passionately, as described in Deuteronomy 6:5, influence the way we love and serve our spouse?"], title: "Affair Proof Marriage", lead: THREE, items: [
     ["Accountability Pledge", "Set one clear boundary to protect your marriage (e.g., “I won’t message anyone of the opposite sex late at night”). Share it with your spouse and ask them to help keep you accountable."],
     ["Priority Date", "Choose one area you’ve been neglecting (like time, communication, or intimacy) and plan a specific action to improve it (e.g., “We’ll have a 45-minute talk this Wednesday with no distractions”)."],
     ["Spiritual Anchor", "Read Deuteronomy 6:5 and start one new habit that helps you love God more (e.g., daily 5-minute quiet time or starting a Bible reading plan). Commit to doing it for seven days."]]},
-  { n: 7, title: "How to Energize Your Marriage", lead: "Strengthen your marriage this week by taking time to talk through and apply these three simple steps together:", items: [
+  { n: 7, dq: ["Understanding: How does the \"Love Bank\" analogy help you understand the importance of daily positive interactions in marriage?", "Self-awareness: Among the four negative behaviors (criticism, defensiveness, contempt, stonewalling), which one do you think is the most challenging to address, and why?", "Application: What are some practical ways to implement the habit of \"turning towards each other\" in everyday life?"], title: "How to Energize Your Marriage", lead: "Strengthen your marriage this week by taking time to talk through and apply these three simple steps together:", items: [
     ["Love Bank Deposit", "Think about your daily routine — what’s one small, specific act of love that would make your spouse feel most valued (e.g., a morning hug, an encouraging text, or helping with a task)? Do it every day for the next seven days."],
     ["Stop the Withdrawals", "Of the Four Negative Behaviors (Criticism, Defensiveness, Contempt, Stonewalling), which one tends to show up most in your marriage? Agree on a gentle word or signal to use whenever it happens, to remind each other to pause and reset."],
     ["Grow in Intimacy", "Review the list of Fundamental Needs or Suggestions for Great Intimacy. Choose one (e.g., “spend more quality time” or “be more affectionate”) and make a simple, realistic plan to do it this week."]]},
-  { n: 8, title: "How Can I Leave a Godly Legacy", lead: "Commit to these three actions this week to practice biblical reconciliation in your marriage:", items: [
+  { n: 8, dq: ["What does leaving a godly legacy mean to you, and how do you imagine passing it on to your children or others?", "From Eli’s story in 1 Samuel, what lessons can we learn about the importance of being intentional in teaching and modeling faith?", "How can building closer relationships with your family or community enhance your influence on their spiritual growth?"], title: "How Can I Leave a Godly Legacy", lead: "Commit to these three actions this week to practice biblical reconciliation in your marriage:", items: [
     ["The Eli Test (Accountability)", "Honestly discuss with your spouse: Is there an area of our life or our children’s lives where we have known an issue exists (e.g., a bad habit, a lack of discipline, spiritual apathy) but have failed to intentionally rebuke, teach, or intervene? What is one specific step you will take this week to actively engage in that issue?"],
     ["Relationship Audit", "Review the three guidelines for relationship building (Rules without relationship lead to rebellion, etc.). Which of these principles do you struggle with the most in your relationship with your children or spiritual children/disciples? What is one way you can increase time and emotional presence this week to build connection?"],
     ["Modeling Faith (Deuteronomy 6:7)", "If your children or disciples were secretly documenting your life for one week, what would their report say is your most obvious priority (e.g., work, rest, entertainment, or serving God)? Based on Deuteronomy 6:7 (teaching “when you sit... walk... lie down... rise up”), what is one everyday moment you can intentionally use to teach them about God’s Word this week?"]]},
@@ -107,14 +120,51 @@ let current = 0;
 
 const grow = (t) => { if (!t.offsetParent) return; t.style.height = "auto"; t.style.height = t.scrollHeight + 2 + "px"; };
 
+async function copy(text, btn) {
+  const label = btn.dataset.label ||= btn.textContent;
+  try { await navigator.clipboard.writeText(text); btn.textContent = "Copied"; }
+  catch { btn.textContent = "Copy failed"; }
+  clearTimeout(btn.timer);
+  btn.timer = setTimeout(() => btn.textContent = label, 1500);
+}
+const button = (className, textContent, onclick) => el("button", { type: "button", className, textContent, onclick });
+const heading = (s) => `SESSION ${s.n}: ${s.title.toUpperCase()}`;
+const asQuestions = (s) => s.dq.map((q, i) => `${i + 1}. ${q}`).join("\n");
+const asApply = (s) => s.items.map(([name, text], i) => `${i + 1}. ${name}: ${text}`).join("\n");
+const allQuestions = (s) => `${heading(s)}\n\nDISCUSSION QUESTIONS\n${asQuestions(s)}\n\nAPPLY IT\n${asApply(s)}`;
+const answersOf = (s) => `${heading(s)}\n` + s.items.map((_, i) => `${i + 1}.\n` +
+  PEOPLE.map(([who, label]) => `${label}: ${boxes[`s${s.n}q${i + 1}/${who}`].value.trim()}`).join("\n")).join("\n\n");
+
+const FOLD = "be1ui:dq-closed";
+const folds = [];
+function fold(closed) {
+  localStorage.setItem(FOLD, closed ? "1" : "");
+  folds.forEach(([toggle, list]) => { toggle.setAttribute("aria-expanded", !closed); list.hidden = closed; });
+}
+
 SESSIONS.forEach((s, si) => {
   const tab = el("button", { textContent: "Session " + s.n, type: "button" });
   tab.setAttribute("role", "tab");
-  tab.onclick = () => show(si);
+  tab.onclick = () => {
+    const top = $("main").offsetTop;
+    show(si);
+    if (scrollY > top) scrollTo(0, top);
+  };
   $("#tabs").append(tab);
+  const list = el("ol", { className: "dq" }, ...s.dq.map((q) => el("li", { textContent: q })));
+  const toggle = button("fold", "", () => fold(!list.hidden));
+  toggle.append(el("h3", { textContent: "Discussion questions" }));
+  folds.push([toggle, list]);
   const sec = el("section", { className: "session" },
-    el("img", { className: "cover", src: `assets/s${s.n}.webp`, alt: `Session ${s.n}: ${s.title}` }),
-    el("h3", { textContent: "Apply it" }),
+    el("div", { className: "banner" },
+      el("div", {}, el("p", { textContent: "Session " + s.n }), el("h2", { textContent: s.title })),
+      el("img", { src: `assets/art${s.n}.webp`, alt: "" })),
+    button("solid copyall", "Copy all questions", (e) => copy(allQuestions(s), e.currentTarget)),
+    el("div", { className: "head" }, toggle,
+      button("copy", "Copy", (e) => copy(`${heading(s)}\n\nDISCUSSION QUESTIONS\n${asQuestions(s)}`, e.currentTarget))),
+    list,
+    el("div", { className: "head" }, el("h3", { textContent: "Apply it" }),
+      button("copy", "Copy answers", (e) => copy(answersOf(s), e.currentTarget))),
     el("p", { className: "lead", textContent: s.lead }));
   s.items.forEach(([name, text], i) => {
     const pair = el("div", { className: "pair" });
@@ -138,6 +188,7 @@ function show(i) {
   Object.values(boxes).forEach(grow);
   history.replaceState(null, "", "#s" + SESSIONS[i].n);
 }
+fold(localStorage.getItem(FOLD) === "1");
 show(Math.max(0, SESSIONS.findIndex((s) => "#s" + s.n === location.hash)));
 addEventListener("resize", () => Object.values(boxes).forEach(grow));
 
@@ -149,10 +200,7 @@ function asText() {
     s.items.map(([name, text], i) => `\n${i + 1}. ${name}: ${text}\n` +
       PEOPLE.map(([who, label]) => `\n${label}:\n${answer(s, i, who)}\n`).join("")).join("")).join("");
 }
-function asCopy() {
-  return picked().map((s) => `SESSION ${s.n}: ${s.title.toUpperCase()}\n` + s.items.map((_, i) => `${i + 1}.\n` +
-    PEOPLE.map(([who, label]) => `${label}: ${boxes[`s${s.n}q${i + 1}/${who}`].value.trim()}`).join("\n")).join("\n\n")).join("\n\n");
-}
+const asCopy = () => picked().map(answersOf).join("\n\n");
 function asNodes() {
   const out = [el("h1", { textContent: "2 Be 1: Apply It" })];
   picked().forEach((s) => {
@@ -184,9 +232,7 @@ box.onclick = async (e) => {
     download("doc", "application/msword", `<html><head><meta charset="utf-8"></head><body style="font-family:Calibri,sans-serif">${wrap.innerHTML}</body></html>`);
   }
   if (kind === "copy") {
-    try { await navigator.clipboard.writeText(asCopy()); e.target.textContent = "Copied"; }
-    catch { e.target.textContent = "Copy failed"; }
-    return setTimeout(() => e.target.textContent = "Copy to clipboard", 1500);
+    return copy(asCopy(), e.target);
   }
   box.close();
   if (kind === "pdf") print();
@@ -222,9 +268,13 @@ const DRAFT = "be1:";
 const timers = {};
 let online = false, failed = false;
 const drafts = () => Object.keys(boxes).filter((k) => localStorage.getItem(DRAFT + k) !== null);
+let hideStatus;
 function status() {
-  const n = drafts().length;
-  $("#status").textContent = failed ? "Could not save. Kept on this device." : !online ? (n ? "Offline. Kept on this device." : "Connecting...") : n ? "Saving..." : "All saved";
+  const n = drafts().length, node = $("#status");
+  node.textContent = failed ? "Could not save. Kept on this device." : !online ? (n ? "Offline. Kept on this device." : "Connecting...") : n ? "Saving..." : "All saved";
+  node.classList.remove("gone");
+  clearTimeout(hideStatus);
+  if (!failed && online && !n) hideStatus = setTimeout(() => node.classList.add("gone"), 2000);
 }
 function save(key) {
   clearTimeout(timers[key]);
