@@ -5890,7 +5890,8 @@ struct Bar: View {
 
 struct CodingView: View {
     @ObservedObject var model: Coding
-    let notch: CGSize
+    var notch: CGSize
+    var notched = true   // false on a TV or external monitor: the tucked strip is not drawn there
 
     static let wing: CGFloat = 396
 
@@ -5908,7 +5909,7 @@ struct CodingView: View {
     }
     var providerTint: Color { model.codexSelected ? model.externalTint : claudeOrange }
     var limits: [Limit] { model.geminiSelected ? model.geminiLimits ?? [] : model.codexSelected ? model.codexLimits ?? [] : Array((model.usage?.limits ?? []).prefix(3)) }
-    let menuBar: CGFloat
+    var menuBar: CGFloat
     // A little short of the menu bar, leaving a gap above the app underneath.
     var strip: CGFloat { min(menuBar, notch.height) - 4 }
     let tap: (Reply?) -> Void
@@ -6255,6 +6256,7 @@ struct CodingView: View {
     // Nothing to show = only the notch. It widens for a reply or a list.
     var bare: Bool { !model.shown || model.shut || (model.replies.isEmpty && model.picker == nil) }
     var width: CGFloat { bare ? notch.width : notch.width + wing * 2 }
+    var hidden: Bool { !notched && bare }   // nothing to show and no notch to pretend to be
     var height: CGFloat {
         if !model.shown { return notch.height }
         if bare { return strip }
@@ -6399,6 +6401,8 @@ struct CodingView: View {
             }
             .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: model.shut ? 13 : height - stackHeight > strip ? 24 : 16,
                                               bottomTrailingRadius: model.shut ? 13 : height - stackHeight > strip ? 24 : 16, style: .continuous))
+            .opacity(hidden ? 0 : 1)
+            .allowsHitTesting(!hidden)
             .offset(x: shift)
             if stackHeight > 0, let picker = model.picker {
                 PickList(picks: picker.picks, choose: choose) { model.picker = nil }
@@ -6468,14 +6472,22 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         try? files.createDirectory(atPath: inbox, withIntermediateDirectories: true)
         try? String(getpid()).write(toFile: pidFile, atomically: true, encoding: .utf8)
 
-        let screen = NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.main!
-        var notch = CGSize(width: 180, height: 32)
-        if screen.safeAreaInsets.top > 0, let l = screen.auxiliaryTopLeftArea, let r = screen.auxiliaryTopRightArea {
-            notch = CGSize(width: screen.frame.width - l.width - r.width, height: screen.safeAreaInsets.top)
+        // The screen with a notch, otherwise the main one. Read again whenever displays change.
+        func layout() -> (screen: NSScreen, notch: CGSize, frame: NSRect, menuBar: CGFloat)? {
+            guard let screen = NSScreen.screens.first(where: { $0.safeAreaInsets.top > 0 }) ?? NSScreen.main else { return nil }
+            var notch = CGSize(width: 180, height: 32)
+            if screen.safeAreaInsets.top > 0, let l = screen.auxiliaryTopLeftArea, let r = screen.auxiliaryTopRightArea {
+                notch = CGSize(width: screen.frame.width - l.width - r.width, height: screen.safeAreaInsets.top)
+            }
+            let size = CGSize(width: notch.width + CodingView.wing * 2 + 40, height: screen.frame.height * 0.9)
+            let bar = screen.frame.maxY - screen.visibleFrame.maxY   // 0 while a full-screen app hides it
+            return (screen, notch, NSRect(x: screen.frame.midX - size.width / 2, y: screen.frame.maxY - size.height,
+                                          width: size.width, height: size.height), bar > 0 ? bar : notch.height)
         }
-        let size = CGSize(width: notch.width + CodingView.wing * 2 + 40, height: screen.frame.height * 0.9)
-        panel = KeyPanel(contentRect: NSRect(x: screen.frame.midX - size.width / 2, y: screen.frame.maxY - size.height,
-                                            width: size.width, height: size.height),
+        let first = layout()!
+        var screen = first.screen
+        let notch = first.notch
+        panel = KeyPanel(contentRect: first.frame,
                         styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.level = .screenSaver
         panel.isOpaque = false
@@ -6483,8 +6495,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         panel.hasShadow = false
         panel.ignoresMouseEvents = true
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
-        let menuBar = screen.frame.maxY - screen.visibleFrame.maxY
-        let view = CodingView(model: model, notch: notch, menuBar: menuBar) { [weak self] reply in
+        var view = CodingView(model: model, notch: notch, menuBar: first.menuBar) { [weak self] reply in
             guard let self = self, let reply = reply else { return }
             if (reply.pids ?? []).isEmpty { self.open(reply); return }
             if self.model.composing != reply.id { self.model.switchDraft(from: self.model.composing ?? self.model.viewing?.id, to: reply.id) }
@@ -6576,7 +6587,19 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             popOut: { [weak self] in self?.popOut($0) },
             closeChat: { [weak self] id, codex in self?.endChat(id: id, codex: codex) })) }
         panel.delegate = self
-        panel.contentView = ClickThroughFocus(rootView: view)
+        view.notched = screen.safeAreaInsets.top > 0
+        let host = ClickThroughFocus(rootView: view)
+        panel.contentView = host
+        NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
+                                               object: nil, queue: .main) { [weak self] _ in
+            guard let self = self, let now = layout() else { return }
+            screen = now.screen
+            view.notch = now.notch
+            view.menuBar = now.menuBar
+            view.notched = now.screen.safeAreaInsets.top > 0
+            host.rootView = view
+            self.panel.setFrame(now.frame, display: true)
+        }
         panel.orderFrontRegardless()
 
         var deployTicks = 0
@@ -6695,7 +6718,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let height = view.height
             if !self.model.lidClosed {
                 let mouse = NSEvent.mouseLocation
-                let over = abs(mouse.x - screen.frame.midX - view.shift) <= view.width / 2 && mouse.y >= screen.frame.maxY - height
+                let over = !view.hidden && abs(mouse.x - screen.frame.midX - view.shift) <= view.width / 2 && mouse.y >= screen.frame.maxY - height
                 if self.model.hover != over { self.model.hover = over }
                 ReturnKey.action = { [weak self] in if let self = self, let reply = self.model.replies.last { self.close(reply) } }
                 let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown)
@@ -6715,7 +6738,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if self.model.lidClosed { return }
             let mouse = NSEvent.mouseLocation
             let inX = abs(mouse.x - screen.frame.midX - view.shift) <= view.width / 2
-            let over = inX && mouse.y >= screen.frame.maxY - view.height
+            let over = !view.hidden && inX && mouse.y >= screen.frame.maxY - view.height
             let atTopEdge = inX && mouse.y >= screen.frame.maxY - 2
             if self.panel.ignoresMouseEvents == over { self.panel.ignoresMouseEvents = !over }
             let model = self.model
