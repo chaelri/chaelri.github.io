@@ -1,0 +1,1 @@
+Sounds are converted from the Kenney packs already used in gem-arena/sfx (error_002, confirmation_002, bong_001; see License-kenney.txt there). Core round sounds (hit, pass, tick, time) are loaded directly from ../gulo/sfx.
