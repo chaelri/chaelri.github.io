@@ -149,6 +149,10 @@ function asText() {
     s.items.map(([name, text], i) => `\n${i + 1}. ${name}: ${text}\n` +
       PEOPLE.map(([who, label]) => `\n${label}:\n${answer(s, i, who)}\n`).join("")).join("")).join("");
 }
+function asCopy() {
+  return picked().map((s) => `SESSION ${s.n}: ${s.title.toUpperCase()}\n` + s.items.map((_, i) => `${i + 1}.\n` +
+    PEOPLE.map(([who, label]) => `${label}: ${boxes[`s${s.n}q${i + 1}/${who}`].value.trim()}`).join("\n")).join("\n\n")).join("\n\n");
+}
 function asNodes() {
   const out = [el("h1", { textContent: "2 Be 1: Apply It" })];
   picked().forEach((s) => {
@@ -180,7 +184,7 @@ box.onclick = async (e) => {
     download("doc", "application/msword", `<html><head><meta charset="utf-8"></head><body style="font-family:Calibri,sans-serif">${wrap.innerHTML}</body></html>`);
   }
   if (kind === "copy") {
-    try { await navigator.clipboard.writeText(asText()); e.target.textContent = "Copied"; }
+    try { await navigator.clipboard.writeText(asCopy()); e.target.textContent = "Copied"; }
     catch { e.target.textContent = "Copy failed"; }
     return setTimeout(() => e.target.textContent = "Copy to clipboard", 1500);
   }
