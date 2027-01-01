@@ -1125,14 +1125,14 @@ if mode == "watch" {
         }
     }
     launchCodingIfNeeded()
-    reapOrphanedHeadlessChrome()
+    if !ProcessInfo.processInfo.isLowPowerModeEnabled { reapOrphanedHeadlessChrome() }
     var watchTicks = 0
     let watchdog = DispatchSource.makeTimerSource(queue: .main)
-    watchdog.schedule(deadline: .now() + 3.0, repeating: 3.0)
+    watchdog.schedule(deadline: .now() + 3.0, repeating: 3.0, leeway: .seconds(1))
     watchdog.setEventHandler {
         launchCodingIfNeeded()
         watchTicks += 1
-        if watchTicks % 10 == 0 { reapOrphanedHeadlessChrome() }
+        if watchTicks % 10 == 0 && !ProcessInfo.processInfo.isLowPowerModeEnabled { reapOrphanedHeadlessChrome() }
     }
     watchdog.resume()
     let source = IOPSNotificationCreateRunLoopSource({ _ in powerChanged() }, nil).takeRetainedValue()
@@ -1549,8 +1549,8 @@ let blingDir = NSHomeDirectory() + "/bling"
 let claudeOrange = Color(red: 0.85, green: 0.47, blue: 0.34)
 let lavender = Color(red: 0.69, green: 0.73, blue: 0.96)
 
-struct Limit: Decodable { let kind: String; let label: String; let percent: Double; let resetsAt: Double? }
-struct Usage: Decodable { let at: Double; let limits: [Limit] }
+struct Limit: Decodable, Equatable { let kind: String; let label: String; let percent: Double; let resetsAt: Double? }
+struct Usage: Decodable, Equatable { let at: Double; let limits: [Limit] }
 // The island keeps usage.json fresh by itself, so the numbers move even when VS Code's extension
 // is not polling. Shares the file with the extension: whoever sees it stale fetches.
 var nextUsageFetch = Date.distantPast
@@ -1851,7 +1851,7 @@ struct Reply: Decodable, Identifiable {
 }
 
 // What a session is doing right now, written by bling/status.py.
-struct Live: Decodable {
+struct Live: Decodable, Equatable {
     let id: String; let state: String; let detail: String; let name: String; let folder: String
     let pids: [Int]; let transcript: String; let at: Double
     var shells: Int? = nil   // Bash commands still running under the session
@@ -3429,8 +3429,15 @@ final class Coding: ObservableObject {
         let on = Self.isCometRunning()
         if on != cometOn { cometOn = on }
     }
-    func setComet(_ on: Bool) {
-        cometOn = on
+    var cometPausedByQuiet = false
+    var cometManualInQuiet = false
+    func setComet(_ on: Bool, auto: Bool = false) {
+        if !auto {
+            cometPausedByQuiet = false
+            if deepQuiet && on { cometManualInQuiet = true }
+            if !on { cometManualInQuiet = false }
+        }
+        if cometOn != on { cometOn = on }
         DispatchQueue.global(qos: .userInitiated).async {
             let uid = getuid()
             let plist = NSHomeDirectory() + "/Library/LaunchAgents/com.charlie.comet.plist"
@@ -3461,6 +3468,23 @@ final class Coding: ObservableObject {
     var listenerRequested = false
     var listenerClosedApps = false
     var lidMode = "unselected"
+    @Published var deepQuiet = false
+    @Published var chatVisible = false
+    @Published var popoutVisible = false
+    var hasRunningTask: Bool {
+        !externalProcesses.isEmpty
+            || !externalStarted.isEmpty
+            || !externalShells.isEmpty
+            || externalChats.contains { !$0.queue.isEmpty }
+            || live.contains { $0.state != "idle" || ($0.shells ?? 0) > 0 }
+            || !asks.isEmpty
+            || deployLevel == "run"
+            || !outbox.isEmpty
+            || awaiting != nil
+    }
+    var isLowPowerActive: Bool {
+        ProcessInfo.processInfo.isLowPowerModeEnabled || saverLowPower || lidSaver || listenerRequested
+    }
     @Published var schedDays: [SchedDay] = Coding.readSchedule().days
     @Published var schedUpdated = Coding.readSchedule().updated
     @Published var schedBusy = false
@@ -3702,10 +3726,10 @@ final class Coding: ObservableObject {
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
                 self.fetchingCodex = false
-                if let gem { self.geminiLimits = gem }
+                if let gem, self.geminiLimits != gem { self.geminiLimits = gem }
                 if let codex {
-                    self.codexLimits = codex.limits
-                    self.codexVersion = codex.version
+                    if self.codexLimits != codex.limits { self.codexLimits = codex.limits }
+                    if self.codexVersion != codex.version { self.codexVersion = codex.version }
                 }
                 self.nextCodexFetch = Date().addingTimeInterval(gem == nil && codex == nil ? 30 : 90)
             }
@@ -3836,50 +3860,131 @@ func handOff(_ name: String, _ fields: [String: Any], done: @escaping (Bool) -> 
 struct Spinner: View {
     var size: CGFloat = 12
     var color = claudeOrange
+    var paused: Bool = false
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 0.12)) { time in
-            let frames = ["·", "✢", "✳\u{FE0E}", "✶", "✻", "✽", "✻", "✶", "✳\u{FE0E}", "✢"]
-            Text(frames[Int(time.date.timeIntervalSinceReferenceDate / 0.12) % frames.count])
+        let isPaused = paused || ProcessInfo.processInfo.isLowPowerModeEnabled
+        if isPaused {
+            Text("✳\u{FE0E}")
                 .font(.system(size: size * 1.3, weight: .bold)).foregroundStyle(color)
                 .frame(width: size, height: size)
+        } else {
+            TimelineView(.periodic(from: .now, by: 0.12)) { time in
+                let frames = ["·", "✢", "✳\u{FE0E}", "✶", "✻", "✽", "✻", "✶", "✳\u{FE0E}", "✢"]
+                Text(frames[Int(time.date.timeIntervalSinceReferenceDate / 0.12) % frames.count])
+                    .font(.system(size: size * 1.3, weight: .bold)).foregroundStyle(color)
+                    .frame(width: size, height: size)
+            }
         }
     }
 }
 
 struct AntigravityWorkLine: View {
     let verb: String
-    let note: String
+    var note: String = ""
+    var start: Double? = nil
+    var tokens: Int = 0
+    var detail: String = ""
     var codex: Bool = false
+    var paused: Bool = false
+    private func label(at date: Date) -> String {
+        if let start { return workingNote(max(0, Int(date.timeIntervalSince1970 - start)), tokens, detail) }
+        return note
+    }
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 15)) { time in
-            let t = time.date.timeIntervalSinceReferenceDate
-            let breath = 0.5 - 0.5 * cos(t * .pi * 2 / 1.8)
-            let phase = (t / 1.8).truncatingRemainder(dividingBy: 1.0)
-            let stops: [Gradient.Stop] = [0.0, 0.25, 0.5, 0.75, 1.0].map { x in
-                let w = 0.5 + 0.5 * cos(2 * .pi * (x - phase))
-                let col = Color(
-                    red: (codex ? 0.49 : 0.54) + (0.89 - (codex ? 0.49 : 0.54)) * w,
-                    green: (codex ? 0.71 : 0.71) + (0.94 - 0.71) * w,
-                    blue: 1.0
-                )
-                return .init(color: col, location: x)
-            }
+        let lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+        if paused {
             HStack(spacing: 8) {
                 Image(nsImage: codex ? agentLogo(codex: true) : geminiLogo()).resizable()
                     .renderingMode(codex ? .template : .original)
                     .foregroundStyle(CodexCLI.tint)
                     .scaledToFit()
                     .frame(width: 14, height: 14)
-                    .scaleEffect(0.9 + 0.22 * breath)
-                    .opacity(0.75 + 0.25 * breath)
                 Text(verb + "…")
                     .fontWeight(.bold)
-                    .foregroundStyle(LinearGradient(stops: stops, startPoint: .leading, endPoint: .trailing))
+                    .foregroundStyle(codex ? CodexCLI.tint : AgyCLI.tint)
                     .fixedSize()
-                Text(note)
+                Text(label(at: Date()))
                     .foregroundStyle(.white.opacity(0.6))
                     .lineLimit(1)
                 Spacer(minLength: 0)
+            }
+        } else if lowPower {
+            TimelineView(.periodic(from: .now, by: 1.0)) { time in
+                HStack(spacing: 8) {
+                    Image(nsImage: codex ? agentLogo(codex: true) : geminiLogo()).resizable()
+                        .renderingMode(codex ? .template : .original)
+                        .foregroundStyle(CodexCLI.tint)
+                        .scaledToFit()
+                        .frame(width: 14, height: 14)
+                    Text(verb + "…")
+                        .fontWeight(.bold)
+                        .foregroundStyle(codex ? CodexCLI.tint : AgyCLI.tint)
+                        .fixedSize()
+                    Text(label(at: time.date))
+                        .foregroundStyle(.white.opacity(0.6))
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+            }
+        } else {
+            TimelineView(.animation(minimumInterval: 1.0 / 15)) { time in
+                let t = time.date.timeIntervalSinceReferenceDate
+                let breath = 0.5 - 0.5 * cos(t * .pi * 2 / 1.8)
+                let phase = (t / 1.8).truncatingRemainder(dividingBy: 1.0)
+                let stops: [Gradient.Stop] = [0.0, 0.25, 0.5, 0.75, 1.0].map { x in
+                    let w = 0.5 + 0.5 * cos(2 * .pi * (x - phase))
+                    let col = Color(
+                        red: (codex ? 0.49 : 0.54) + (0.89 - (codex ? 0.49 : 0.54)) * w,
+                        green: (codex ? 0.71 : 0.71) + (0.94 - 0.71) * w,
+                        blue: 1.0
+                    )
+                    return .init(color: col, location: x)
+                }
+                HStack(spacing: 8) {
+                    Image(nsImage: codex ? agentLogo(codex: true) : geminiLogo()).resizable()
+                        .renderingMode(codex ? .template : .original)
+                        .foregroundStyle(CodexCLI.tint)
+                        .scaledToFit()
+                        .frame(width: 14, height: 14)
+                        .scaleEffect(0.9 + 0.22 * breath)
+                        .opacity(0.75 + 0.25 * breath)
+                    Text(verb + "…")
+                        .fontWeight(.bold)
+                        .foregroundStyle(LinearGradient(stops: stops, startPoint: .leading, endPoint: .trailing))
+                        .fixedSize()
+                    Text(label(at: time.date))
+                        .foregroundStyle(.white.opacity(0.6))
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+            }
+        }
+    }
+}
+
+struct ClaudeWorkLine: View {
+    let verb: String
+    let start: Double
+    let tokens: Int
+    let detail: String
+    let accent: Color
+    var paused: Bool = false
+    var body: some View {
+        if paused {
+            HStack(spacing: 8) {
+                Spinner(size: 12, color: accent, paused: true)
+                Text(verb + "…").foregroundStyle(accent).fixedSize()
+                Text(workingNote(max(0, Int(Date().timeIntervalSince1970 - start)), tokens, detail)).foregroundStyle(accent).lineLimit(1)
+                Spacer(minLength: 0)
+            }
+        } else {
+            TimelineView(.periodic(from: .now, by: 1.0)) { time in
+                HStack(spacing: 8) {
+                    Spinner(size: 12, color: accent)
+                    Text(verb + "…").foregroundStyle(accent).fixedSize()
+                    Text(workingNote(max(0, Int(time.date.timeIntervalSince1970 - start)), tokens, detail)).foregroundStyle(accent).lineLimit(1)
+                    Spacer(minLength: 0)
+                }
             }
         }
     }
@@ -4050,19 +4155,15 @@ struct PopoutChatView: View {
 
             if let l = working, let session {
                 let turn = turnSoFar(session.transcript)
-                let seconds = max(0, Int(model.now.timeIntervalSince1970 - (turn.start ?? l.at)))
+                let start = turn.start ?? l.at
+                let paused = !model.popoutVisible || model.lidClosed || model.deepQuiet
                 Group {
                     if isGemini {
-                        AntigravityWorkLine(verb: model.codexInterrupted ? "Stopping" : "Reasoning", note: workingNote(seconds, turn.tokens, l.detail))
+                        AntigravityWorkLine(verb: model.codexInterrupted ? "Stopping" : "Reasoning", start: start, tokens: turn.tokens, detail: l.detail, paused: paused)
                     } else if session.codex {
-                        AntigravityWorkLine(verb: model.codexInterrupted ? "Stopping" : "Thinking", note: workingNote(seconds, turn.tokens, l.detail), codex: true)
+                        AntigravityWorkLine(verb: model.codexInterrupted ? "Stopping" : "Thinking", start: start, tokens: turn.tokens, detail: l.detail, codex: true, paused: paused)
                     } else {
-                        HStack(spacing: 8) {
-                            Spinner(size: 12, color: accent)
-                            Text((session.codex ? "Thinking" : "Working") + "…").foregroundStyle(accent).fixedSize()
-                            Text(workingNote(seconds, turn.tokens, l.detail)).foregroundStyle(accent).lineLimit(1)
-                            Spacer(minLength: 0)
-                        }
+                        ClaudeWorkLine(verb: session.codex ? "Thinking" : "Working", start: start, tokens: turn.tokens, detail: l.detail, accent: accent, paused: paused)
                     }
                 }
                 .font(term(12))
@@ -4191,7 +4292,7 @@ struct Sidebar: View {
             ZStack(alignment: .topTrailing) {
                 Button { withAnimation(.easeOut(duration: 0.2)) { model.cometOpen.toggle() } } label: {
                     VStack(spacing: 4) {
-                        CometFace(paused: !model.cometOn || !model.expanded || model.lidClosed).frame(width: 72, height: 72).opacity(model.cometOn ? 1 : 0.35)
+                        CometFace(paused: !model.cometOn || !model.expanded || !model.chatVisible || model.lidClosed || model.deepQuiet).frame(width: 72, height: 72).opacity(model.cometOn ? 1 : 0.35)
                         HStack(spacing: 4) {
                             Text("Comet").font(.system(size: 13, weight: .bold, design: .rounded))
                             Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)).foregroundStyle(.white.opacity(0.6))
@@ -4395,7 +4496,7 @@ struct Sidebar: View {
                     } label: {
                         Group {
                             if model.deployLevel == "run" {
-                                TimelineView(.animation(minimumInterval: 1.0 / 15)) { ctx in
+                                TimelineView(.animation(minimumInterval: 1.0 / 15, paused: !model.chatVisible || model.lidClosed || model.deepQuiet || ProcessInfo.processInfo.isLowPowerModeEnabled)) { ctx in
                                     let deg = (ctx.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 0.9) / 0.9) * 360
                                     Circle()
                                         .trim(from: 0, to: 0.72)
@@ -4759,20 +4860,16 @@ struct ChatView: View {
             if let l = working, !(session.codex && !isGeminiChat && waitingPicker) {
                 // As the terminal puts it: verb, then time, tokens and what it is on.
                 let turn = turnSoFar(session.transcript)
-                let seconds = max(0, Int(model.now.timeIntervalSince1970 - (turn.start ?? l.at)))
+                let start = turn.start ?? l.at
                 let isGemini = session.codex && model.externalChats.first(where: { $0.id == session.id })?.provider == 2
                 let verbs = ["Spelunking", "Churning", "Brewing", "Cogitating", "Baking", "Cooking", "Crunching", "Clauding"]
-                let verb = session.codex ? (model.codexInterrupted ? "Stopping" : (isGemini ? "Reasoning" : "Thinking")) : verbs[Int(turn.start ?? l.at) % verbs.count]
+                let verb = session.codex ? (model.codexInterrupted ? "Stopping" : (isGemini ? "Reasoning" : "Thinking")) : verbs[Int(start) % verbs.count]
+                let paused = !model.chatVisible || model.lidClosed || model.deepQuiet
                 Group {
                     if session.codex {
-                        AntigravityWorkLine(verb: verb, note: workingNote(seconds, turn.tokens, l.detail), codex: !isGemini)
+                        AntigravityWorkLine(verb: verb, start: start, tokens: turn.tokens, detail: l.detail, codex: !isGemini, paused: paused)
                     } else {
-                        HStack(spacing: 8) {
-                            Spinner(size: 12, color: accent)
-                            Text(verb + "…").foregroundStyle(accent).fixedSize()
-                            Text(workingNote(seconds, turn.tokens, l.detail)).foregroundStyle(accent).lineLimit(1)
-                            Spacer(minLength: 0)
-                        }
+                        ClaudeWorkLine(verb: verb, start: start, tokens: turn.tokens, detail: l.detail, accent: accent, paused: paused)
                     }
                 }
                 .font(term(12))
@@ -6202,7 +6299,7 @@ struct CodingView: View {
                                      transcript: chip.reply?.transcript ?? chip.live?.transcript ?? ""))
                     } label: {
                         HStack(spacing: 8) {
-                            if chip.busy { Spinner(size: 10, color: codex ? model.externalTint : claudeOrange) }
+                            if chip.busy { Spinner(size: 10, color: codex ? model.externalTint : claudeOrange, paused: model.shut || model.lidClosed || model.deepQuiet) }
                             else { Circle().fill(chip.color).frame(width: 7, height: 7).frame(width: 10) }
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(chip.name).lineLimit(1)
@@ -6460,6 +6557,71 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     var holdOpen = Date.distantPast   // a question just arrived: show it before tucking
     let pidFile = blingDir + "/coding.pid"
     let inbox = blingDir + "/replies"
+    var mainTimer: Timer?
+    var hoverTimer: Timer?
+    var deployTimer: Timer?
+    var tickAction: (() -> Void)?
+    var hoverAction: (() -> Void)?
+    var timerMode = -1
+    var lastUsageMtime: Date?
+    var lastNowTick = Date.distantPast
+    var lastTempTick = Date.distantPast
+    var lastUsageTick = Date.distantPast
+    var lastCometTick = Date.distantPast
+    var lastLiveTick = Date.distantPast
+    var lastRemoteTick = Date.distantPast
+    var lastLidTick = Date.distantPast
+    var lastAwakeTick = Date.distantPast
+    var lastShellScan = Date.distantPast
+    var scanningShells = false
+    var cachedShellsByParent: [Int: [ShellJob]] = [:]
+
+    func syncPowerMode() {
+        let lowPower = model.isLowPowerActive
+        let busy = model.hasRunningTask
+        let quiet = lowPower && !busy
+        if model.deepQuiet != quiet { model.deepQuiet = quiet }
+        if quiet {
+            if !model.cometManualInQuiet && model.cometOn {
+                model.cometPausedByQuiet = true
+                model.setComet(false, auto: true)
+            }
+            if !phoneLooking { direct.teardownIfIdle() }
+        } else if !lowPower {
+            model.cometManualInQuiet = false
+            if model.cometPausedByQuiet {
+                model.cometPausedByQuiet = false
+                model.setComet(true, auto: true)
+            }
+        }
+        SkydiveNotch.shared.setQuiet(quiet)
+        Where.shared.setPaused(quiet)
+        let desired: Int = quiet && model.lidClosed ? 3
+            : quiet ? 2
+            : model.lidClosed ? 4
+            : lowPower ? 1 : 0
+        guard desired != timerMode, let tickAction else { return }
+        timerMode = desired
+        mainTimer?.invalidate(); mainTimer = nil
+        hoverTimer?.invalidate(); hoverTimer = nil
+        let (mainInt, mainTol, hoverInt, hoverTol): (TimeInterval, TimeInterval, TimeInterval?, TimeInterval) = {
+            switch desired {
+            case 3: return (5.0, 1.0, nil, 0)       // deepQuiet + lid closed: 0.2 Hz, no hover timer
+            case 2: return (2.0, 0.5, 0.5, 0.2)     // deepQuiet + lid open: 0.5 Hz, slow hover
+            case 4: return (1.0, 0.25, nil, 0)      // lid closed + active task: 1 Hz, no hover timer
+            case 1: return (0.5, 0.15, 0.25, 0.08)  // low power + active task
+            default: return (0.25, 0.08, 0.12, 0.05)
+            }
+        }()
+        let mt = Timer.scheduledTimer(withTimeInterval: mainInt, repeats: true) { _ in tickAction() }
+        mt.tolerance = mainTol
+        mainTimer = mt
+        if let hi = hoverInt, let hoverAction {
+            let ht = Timer.scheduledTimer(withTimeInterval: hi, repeats: true) { _ in hoverAction() }
+            ht.tolerance = hoverTol
+            hoverTimer = ht
+        }
+    }
 
     func applicationDidFinishLaunching(_ note: Notification) {
         SkydiveNotch.shared.start()
@@ -6610,35 +6772,56 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 if m.deployText != text { m.deployText = text }
             }
         }
-        pollDeploy()
-        Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in
+        if !ProcessInfo.processInfo.isLowPowerModeEnabled { pollDeploy() }
+        let dt = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in
+            guard let self else { return }
+            if self.model.deepQuiet { return }
             deployTicks += 1
-            if self?.model.deployLevel == "run" || deployTicks % 4 == 0 { pollDeploy() }
+            let every = self.model.isLowPowerActive ? 8 : 4
+            if self.model.deployLevel == "run" || deployTicks % every == 0 { pollDeploy() }
         }
+        dt.tolerance = 5
+        deployTimer = dt
 
         var ticks = 0
         var lastStackHeight: Double = -1
         let tick = { [weak self] in
             guard let self = self else { return }
             if !files.fileExists(atPath: blingDir + "/coding") { self.quit(); return }
-            let uiVisible = !self.model.lidClosed && (!self.model.shut || self.model.expanded || self.model.viewing != nil || self.model.popoutSession != nil)
-            if ticks % 4 == 0 && uiVisible { self.model.now = Date() }
+            let now = Date()
+            let c = AlwaysOn.lidClosed()
+            if self.model.lidClosed != c { self.model.lidClosed = c }
             let level = batteryPercent(), power = onAC()
             if self.model.battery != level { self.model.battery = level }
             if self.model.charging != power { self.model.charging = power }
+            self.lidSaverStep()
+            self.syncPowerMode()
+            let quiet = self.model.deepQuiet
+            let lowPower = !power || self.model.lidClosed || self.model.isLowPowerActive
+            let uiVisible = !self.model.lidClosed && (!self.model.shut || self.model.chatVisible || self.model.popoutVisible)
+            let needsFastClock = uiVisible && self.model.armed != nil
+            if needsFastClock && now.timeIntervalSince(self.lastNowTick) >= 1.0 {
+                self.lastNowTick = now; self.model.now = now
+            } else if uiVisible && !quiet && now.timeIntervalSince(self.lastNowTick) >= 60.0 {
+                self.lastNowTick = now; self.model.now = now
+            }
             if self.model.showTemp {
-                if ticks % 8 == 0 {
+                if now.timeIntervalSince(self.lastTempTick) >= (lowPower ? 4.0 : 2.0) {
+                    self.lastTempTick = now
                     MacTemp.refresh(into: self.model) { [weak self] in self?.publishRemote() }
                 }
-            } else if ticks % 40 == 0 {
+            } else if !quiet && now.timeIntervalSince(self.lastTempTick) >= (lowPower ? 30.0 : 10.0) {
+                self.lastTempTick = now
                 DispatchQueue.global(qos: .utility).async { [weak self] in
                     let reading = MacTemp.read()
                     DispatchQueue.main.async {
                         guard let self = self else { return }
                         let prev = self.model.temp?.soc.map { Int($0.rounded()) }
                         let next = reading.soc.map { Int($0.rounded()) }
-                        self.model.temp = reading
-                        if prev != next { self.publishRemote() }
+                        if self.model.temp == nil || prev != next {
+                            self.model.temp = reading
+                            if prev != next { self.publishRemote() }
+                        }
                     }
                 }
             }
@@ -6688,28 +6871,60 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             }
             if !power || level < 100 { pushFullSent = false }
             pushLastPct = level
-            if ticks % 20 == 0 && !self.model.listenerClosedApps {
+            if !quiet && !self.model.listenerClosedApps && now.timeIntervalSince(self.lastUsageTick) >= (lowPower ? 10.0 : 5.0) {
+                self.lastUsageTick = now
                 freshenUsage()
                 self.model.refreshCodexUsage()
+                let uPath = blingDir + "/usage.json"
+                let mtime = (try? files.attributesOfItem(atPath: uPath))?[.modificationDate] as? Date
+                if mtime != self.lastUsageMtime, let data = files.contents(atPath: uPath),
+                   let usage = try? JSONDecoder().decode(Usage.self, from: data) {
+                    self.lastUsageMtime = mtime
+                    if self.model.usage != usage { self.model.usage = usage }
+                    self.checkRefresh(usage)
+                }
             }
-            if ticks % 20 == 0, let data = files.contents(atPath: blingDir + "/usage.json"),
-               let usage = try? JSONDecoder().decode(Usage.self, from: data) { self.model.usage = usage; self.checkRefresh(usage) }
-            if ticks % 20 == 0 {
+            if !quiet && now.timeIntervalSince(self.lastCometTick) >= 5.0 {
+                self.lastCometTick = now
                 self.model.refreshComet()
             }
-            let lowPower = !power || self.model.lidClosed || ProcessInfo.processInfo.isLowPowerModeEnabled
-            let liveEvery = lowPower ? (self.model.lidClosed && !self.phoneLooking ? 16 : 8) : 4
-            let remoteEvery = lowPower ? 8 : 4
-            let lidEvery = lowPower ? 60 : 20
-            if ticks % liveEvery == 0 {
+            let liveInterval: TimeInterval = quiet ? 5.0 : (lowPower ? (self.model.lidClosed && !self.phoneLooking ? 4.0 : 2.0) : 1.0)
+            if now.timeIntervalSince(self.lastLiveTick) >= liveInterval {
+                self.lastLiveTick = now
                 self.readLive()
                 self.refreshHistory()
             }
-            if ticks % remoteEvery == 0 { let c = AlwaysOn.lidClosed(); if self.model.lidClosed != c { self.model.lidClosed = c }; self.lidSaverStep(); self.publishRemote() }
-            if ticks % lidEvery == 0 { let l = AlwaysOn.lid(); if self.model.remoteLid != l { self.model.remoteLid = l } }
-            if ticks % 240 == 0 { self.model.remoteAwake = AlwaysOn.state(); self.model.remoteLid = AlwaysOn.lid() }
+            let remoteInterval: TimeInterval = quiet && !self.phoneLooking ? 15.0 : (lowPower ? 2.0 : 1.0)
+            if now.timeIntervalSince(self.lastRemoteTick) >= remoteInterval {
+                self.lastRemoteTick = now
+                self.publishRemote()
+            }
+            if !quiet {
+                let lidInterval: TimeInterval = lowPower ? 30.0 : 15.0
+                if now.timeIntervalSince(self.lastLidTick) >= lidInterval {
+                    self.lastLidTick = now
+                    DispatchQueue.global(qos: .utility).async { [weak self] in
+                        let l = AlwaysOn.lid()
+                        DispatchQueue.main.async {
+                            if let self, self.model.remoteLid != l { self.model.remoteLid = l }
+                        }
+                    }
+                }
+                let awakeInterval: TimeInterval = lowPower ? 120.0 : 60.0
+                if now.timeIntervalSince(self.lastAwakeTick) >= awakeInterval {
+                    self.lastAwakeTick = now
+                    DispatchQueue.global(qos: .utility).async { [weak self] in
+                        let a = AlwaysOn.state(), l = AlwaysOn.lid()
+                        DispatchQueue.main.async {
+                            guard let self else { return }
+                            if self.model.remoteAwake != a { self.model.remoteAwake = a }
+                            if self.model.remoteLid != l { self.model.remoteLid = l }
+                        }
+                    }
+                }
+            }
             if self.model.batLogVersion != BatteryLog.version { self.model.batLogVersion = BatteryLog.version; self.model.batLog = BatteryLog.latest }
-            BatteryLog.step(ticks: ticks, pct: level, ac: power, lid: self.model.lidClosed, awake: self.model.remoteLid)
+            BatteryLog.step(ticks: ticks, pct: level, ac: power, lid: self.model.lidClosed, awake: self.model.remoteLid, quiet: quiet && !self.model.showBatLog && !self.phoneLooking)
             ticks += 1
             self.collect()
             self.markSeen()
@@ -6729,11 +6944,9 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 try? String(lastStackHeight).write(toFile: stackDir + "/" + stackName, atomically: true, encoding: .utf8)
             }
         }
-        tick()
-        let mainTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { _ in tick() }
-        mainTimer.tolerance = 0.08
+        self.tickAction = tick
         // Click-through follows the pointer closely, so a quick click on the notch lands.
-        let hoverTimer = Timer.scheduledTimer(withTimeInterval: 0.12, repeats: true) { [weak self] _ in
+        self.hoverAction = { [weak self] in
             guard let self = self else { return }
             if self.model.lidClosed { return }
             let mouse = NSEvent.mouseLocation
@@ -6751,7 +6964,18 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             model.awayTicks = !over && !model.shut && !busy ? model.awayTicks + 1 : 0
             if model.awayTicks >= 1 { model.peeking = false; model.shut = true }
         }
-        hoverTimer.tolerance = 0.05
+        NotificationCenter.default.addObserver(forName: .NSProcessInfoPowerStateDidChange, object: nil, queue: .main) { [weak self] _ in
+            self?.syncPowerMode(); self?.tickAction?()
+        }
+        let ws = NSWorkspace.shared.notificationCenter
+        ws.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.syncPowerMode(); self?.tickAction?()
+        }
+        ws.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.syncPowerMode(); self?.tickAction?()
+        }
+        tick()
+        syncPowerMode()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
             self.model.shown = true
             let openRequest = blingDir + "/open-chat-once"
@@ -6845,6 +7069,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             window.title = session.name
             window.orderFrontRegardless()
             window.makeKey()
+            model.popoutVisible = true
+            syncPowerMode()
         }
     }
 
@@ -6873,7 +7099,9 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func closePopout() {
         model.popoutSession = nil
         model.popoutMessages = []
+        model.popoutVisible = false
         popoutWindow?.orderOut(nil)
+        syncPowerMode()
     }
 
     func sendPopout() {
@@ -6954,6 +7182,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         fitFull()
         NSApp.activate(ignoringOtherApps: true)
         chatWindow?.makeKeyAndOrderFront(nil)
+        model.chatVisible = true
+        syncPowerMode()
     }
 
     func ensureChatWindow() {
@@ -7012,6 +7242,8 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         fitFull()
         NSApp.activate(ignoringOtherApps: true)
         chatWindow?.makeKeyAndOrderFront(nil)
+        model.chatVisible = true
+        syncPowerMode()
     }
     // MARK: Phone remote
     var remoteHistory: (id: String, date: Date)?
@@ -7230,6 +7462,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func remoteCommand(_ c: [String: Any]) {
+        syncPowerMode()
         let r = Remote.shared
         guard let t = c["t"] as? String else { return }
         if !r.approved {   // nothing runs until Allow is clicked on this Mac
@@ -7786,6 +8019,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         model.externalPids[targetId, default: []].append(Int(child.processIdentifier))
         model.externalInterrupted.remove(targetId)
         model.externalStarted[targetId] = Date()
+        syncPowerMode()
         renameExternalIfNew(targetId, from: batch[0].text)
         for item in batch { addCodexMessage(.me, item.text.isEmpty ? "Image" : item.text, images: item.images, to: targetId) }
         publishRemote()
@@ -7866,6 +8100,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         model.externalPids[targetId, default: []].append(Int(child.processIdentifier))
         model.externalInterrupted.remove(targetId)
         model.externalStarted[targetId] = Date()
+        syncPowerMode()
         if appendUserMessages {
             renameExternalIfNew(targetId, from: batch[0].text)
             for item in batch { addCodexMessage(.me, item.text.isEmpty ? "Image" : item.text, images: item.images, to: targetId) }
@@ -8169,9 +8404,28 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         model.viewing = nil
         model.messages = []
         if !keepWindow {
+            model.chatVisible = false
             chatWindow?.orderOut(nil)
             settle()
+            syncPowerMode()
         }
+    }
+
+    func windowDidMiniaturize(_ notification: Notification) {
+        guard let w = notification.object as? NSWindow else { return }
+        if w === chatWindow && model.chatVisible { model.chatVisible = false; syncPowerMode() }
+        if w === popoutWindow && model.popoutVisible { model.popoutVisible = false; syncPowerMode() }
+    }
+    func windowDidDeminiaturize(_ notification: Notification) {
+        guard let w = notification.object as? NSWindow else { return }
+        if w === chatWindow && !model.chatVisible { model.chatVisible = true; syncPowerMode() }
+        if w === popoutWindow && !model.popoutVisible { model.popoutVisible = true; syncPowerMode() }
+    }
+    func windowDidChangeOcclusionState(_ notification: Notification) {
+        guard let w = notification.object as? NSWindow else { return }
+        let vis = w.isVisible && !w.isMiniaturized && w.occlusionState.contains(.visible)
+        if w === chatWindow && model.chatVisible != vis { model.chatVisible = vis; syncPowerMode() }
+        if w === popoutWindow && model.popoutVisible != vis { model.popoutVisible = vis; syncPowerMode() }
     }
 
     // Dock icon or Cmd-Tab: bring the app window up on the chat looked at last.
@@ -8228,32 +8482,53 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         for session in running where Headless.shared.owns([session.pid]) != nil && files.fileExists(atPath: transcriptPath(session)) {
             Headless.shared.remember(session.pid, session.sessionId)
         }
-        var externalByPid: [Int: String] = [:]
-        for ext in model.externalChats {
-            for pid in model.externalPids[ext.id] ?? [] { externalByPid[pid] = ext.id }
-            if let p = model.externalProcesses[ext.id] { externalByPid[Int(p.processIdentifier)] = ext.id }
+        let quiet = model.deepQuiet
+        let anyWorking = !model.externalProcesses.isEmpty || !model.externalStarted.isEmpty
+            || running.contains { $0.status == "busy" }
+        let hasJobProgress = ((try? files.contentsOfDirectory(atPath: blingDir + "/job-progress")) ?? []).contains { $0.hasSuffix(".json") }
+        let needShellScan = !quiet && (anyWorking || !running.isEmpty || !model.externalShellPids.isEmpty || hasJobProgress)
+        let shellInterval: TimeInterval = anyWorking ? (model.isLowPowerActive ? 4.0 : 2.0) : (model.isLowPowerActive ? 20.0 : 10.0)
+        if !needShellScan {
+            if !cachedShellsByParent.isEmpty { cachedShellsByParent = [:] }
+            if !model.externalShells.isEmpty { model.externalShells = [:] }
+        } else if !scanningShells && Date().timeIntervalSince(lastShellScan) >= shellInterval {
+            scanningShells = true
+            lastShellScan = Date()
+            var externalByPid: [Int: String] = [:]
+            for ext in model.externalChats {
+                for pid in model.externalPids[ext.id] ?? [] { externalByPid[pid] = ext.id }
+                if let p = model.externalProcesses[ext.id] { externalByPid[Int(p.processIdentifier)] = ext.id }
+            }
+            var knownShellPids: [Int: String] = [:]
+            for (chatId, pids) in model.externalShellPids {
+                for pid in pids { knownShellPids[pid] = chatId }
+            }
+            let threadToId = Dictionary(model.externalChats.compactMap { ext in ext.thread.map { ($0, ext.id) } }, uniquingKeysWith: { a, _ in a })
+            DispatchQueue.global(qos: .utility).async { [weak self] in
+                let scan = runningShells(externalByPid: externalByPid, knownShellPids: knownShellPids)
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    self.scanningShells = false
+                    self.cachedShellsByParent = scan.byParent
+                    for (chatId, pids) in scan.chatShellPids {
+                        self.model.externalShellPids[chatId, default: []].formUnion(pids)
+                    }
+                    for chatId in Array(self.model.externalShellPids.keys) {
+                        let alive = self.model.externalShellPids[chatId]?.intersection(scan.livePids) ?? []
+                        self.model.externalShellPids[chatId] = alive.isEmpty ? nil : alive
+                    }
+                    var extShells: [String: [ShellJob]] = [:]
+                    for (chatId, jobs) in scan.byChat where !jobs.isEmpty {
+                        let targetId = threadToId[chatId] ?? chatId
+                        extShells[targetId, default: []].append(contentsOf: jobs)
+                    }
+                    for k in extShells.keys { extShells[k]?.sort { $0.secs > $1.secs } }
+                    if self.model.externalShells != extShells { self.model.externalShells = extShells }
+                }
+            }
         }
-        var knownShellPids: [Int: String] = [:]
-        for (chatId, pids) in model.externalShellPids {
-            for pid in pids { knownShellPids[pid] = chatId }
-        }
-        let scan = runningShells(externalByPid: externalByPid, knownShellPids: knownShellPids)
-        let shells = scan.byParent
-        for (chatId, pids) in scan.chatShellPids {
-            model.externalShellPids[chatId, default: []].formUnion(pids)
-        }
-        for chatId in Array(model.externalShellPids.keys) {
-            let alive = model.externalShellPids[chatId]?.intersection(scan.livePids) ?? []
-            model.externalShellPids[chatId] = alive.isEmpty ? nil : alive
-        }
-        var extShells: [String: [ShellJob]] = [:]
-        for (chatId, jobs) in scan.byChat where !jobs.isEmpty {
-            let targetId = model.externalChats.first(where: { $0.thread == chatId })?.id ?? chatId
-            extShells[targetId, default: []].append(contentsOf: jobs)
-        }
-        for k in extShells.keys { extShells[k]?.sort { $0.secs > $1.secs } }
-        model.externalShells = extShells
-        model.live = running.sorted { $0.startedAt < $1.startedAt }.map { session in
+        let shells = cachedShellsByParent
+        let nextLive: [Live] = running.sorted { $0.startedAt < $1.startedAt }.map { session in
             let path = transcriptPath(session)
             var info = known[session.sessionId] ?? (ancestry(session.pid), "", .distantPast)
             if Date().timeIntervalSince(info.checked) > 15 {
@@ -8276,6 +8551,7 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                         at: (session.statusUpdatedAt ?? session.startedAt) / 1000,
                         shells: shells[session.pid]?.count, jobs: shells[session.pid])
         }
+        if model.live != nextLive { model.live = nextLive }
         // The open chat keeps the pids it was opened with; follow the live ones so its question card and reply box find their process.
         if let v = model.viewing, let now = model.live.first(where: { $0.id == v.id })?.pids, !now.isEmpty, now != v.pids { model.viewing?.pids = now }
         for (id, when) in model.hidden where model.live.contains(where: { $0.id == id && $0.at > when + 1 }) {
@@ -8293,7 +8569,10 @@ final class CodingDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             model.viewing = Viewing(id: v.id, name: v.name, folder: v.folder, pids: now.pids, transcript: v.transcript)
         }
         // A new turn started after the reply: that reply has been answered.
-        model.pending.removeAll { p in model.live.contains { $0.id == p.id && $0.state == "working" && $0.at > (p.arrived?.timeIntervalSince1970 ?? 0) + 2 } }
+        if !model.pending.isEmpty {
+            let stale: (Reply) -> Bool = { p in self.model.live.contains { $0.id == p.id && $0.state == "working" && $0.at > (p.arrived?.timeIntervalSince1970 ?? 0) + 2 } }
+            if model.pending.contains(where: stale) { model.pending.removeAll(where: stale) }
+        }
         writeFriends()
     }
 
@@ -8486,8 +8765,21 @@ final class SkydiveHost: NSHostingView<SkydiveNotchView> {
 final class SkydiveNotch {
     static let shared = SkydiveNotch()
     private let state = SkydiveState(), file = NSHomeDirectory() + "/bling/skydive.json", stopFile = NSHomeDirectory() + "/bling/skydive-stop"
-    private var panel: NSPanel?, timer: Timer?, pid: pid_t = 0
-    func start() { timer = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in self?.tick() } }
+    private var panel: NSPanel?, timer: Timer?, pid: pid_t = 0, quiet = false
+    func start() { armTimer(interval: state.shown ? 0.2 : 0.5) }
+    func setQuiet(_ on: Bool) {
+        guard on != quiet else { return }
+        quiet = on
+        if on { timer?.invalidate(); timer = nil; hide() }
+        else { armTimer(interval: state.shown ? 0.2 : 0.5) }
+    }
+    private func armTimer(interval: TimeInterval) {
+        timer?.invalidate()
+        guard !quiet else { timer = nil; return }
+        let t = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in self?.tick() }
+        t.tolerance = interval * 0.3
+        timer = t
+    }
     private func tick() {
         guard let d = FileManager.default.contents(atPath: file), let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
               let step = j["step"] as? String, let at = j["at"] as? Double, let p = j["pid"] as? Int else { return hide() }
@@ -8513,10 +8805,12 @@ final class SkydiveNotch {
         panel?.setFrame(NSRect(x: left, y: s.frame.maxY - h, width: right - left + 300, height: h), display: true)
         panel?.orderFrontRegardless()
         state.shown = true
+        armTimer(interval: 0.2)
     }
     private func hide() {
         guard state.shown else { return }
         state.shown = false
+        armTimer(interval: 0.5)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in if self?.state.shown == false { self?.panel?.orderOut(nil) } }
     }
     // A running command stops at once; if it is between commands, the file makes the next one refuse.
@@ -8564,6 +8858,15 @@ final class Direct: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
             }
         }
         if loaded { run() } else { waiting = run }
+    }
+    func teardownIfIdle() {
+        guard !isOpen, let w = web else { return }
+        w.stopLoading()
+        w.navigationDelegate = nil
+        w.configuration.userContentController.removeScriptMessageHandler(forName: "direct")
+        web = nil
+        loaded = false
+        waiting = nil
     }
     func send(_ frame: [String: Any]) {
         guard isOpen, let d = try? JSONSerialization.data(withJSONObject: frame), let s = String(data: d, encoding: .utf8) else { return }
@@ -9022,7 +9325,7 @@ extension CodingDelegate {
             m.listenerRequested = true
             m.listenerClosedApps = false
         }
-        let busy = m.codexStarted != nil || m.live.contains { $0.state != "idle" || ($0.shells ?? 0) > 0 } || !m.asks.isEmpty
+        let busy = m.hasRunningTask
         if m.listenerRequested && !busy && !m.listenerClosedApps {
             m.listenerClosedApps = true
             for app in NSWorkspace.shared.runningApplications where app.activationPolicy == .regular && app.processIdentifier != getpid() {
@@ -9106,7 +9409,7 @@ enum BatteryLog {
         return out
     }
 
-    static func step(ticks: Int, pct: Int, ac: Bool, lid: Bool, awake: Bool) {
+    static func step(ticks: Int, pct: Int, ac: Bool, lid: Bool, awake: Bool, quiet: Bool = false) {
         let lpm = ProcessInfo.processInfo.isLowPowerModeEnabled
         let now = (lid: lid, ac: ac, lpm: lpm, awake: awake)
         var why: String? = nil
@@ -9117,10 +9420,10 @@ enum BatteryLog {
             else if l.awake != awake { why = awake ? "always on" : "always on off" }
         } else { why = "island started" }
         last = now
-        every = 60
+        every = quiet ? 300 : 60
         if why == nil && Date().timeIntervalSince(lastWrite) < every { return }
         lastWrite = Date()
-        queue.async { write(why ?? "tick", pct: pct, ac: ac, lid: lid, lpm: lpm, awake: awake) }
+        queue.async { write(why ?? "tick", pct: pct, ac: ac, lid: lid, lpm: lpm, awake: awake, quiet: quiet) }
     }
 
     static func run(_ exe: String, _ args: [String]) -> String {
@@ -9132,7 +9435,7 @@ enum BatteryLog {
         return out
     }
 
-    static func write(_ why: String, pct: Int, ac: Bool, lid: Bool, lpm: Bool, awake: Bool) {
+    static func write(_ why: String, pct: Int, ac: Bool, lid: Bool, lpm: Bool, awake: Bool, quiet: Bool = false) {
         var row: [String: Any] = ["t": Int(Date().timeIntervalSince1970), "why": why, "pct": pct, "ac": ac, "lid": lid, "lpm": lpm, "awake": awake]
         // Battery draw: AppleSmartBattery amperage is signed, stored as a wrapped unsigned number.
         let svc = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleSmartBattery"))
@@ -9145,27 +9448,30 @@ enum BatteryLog {
             if let cycles = num("CycleCount") { row["cycles"] = cycles }
             IOObjectRelease(svc)
         }
-        // Busiest processes right now (what is burning power).
-        let top = run("/bin/ps", ["-Aceo", "pcpu,comm", "-r"]).split(separator: "\n").dropFirst().prefix(4).compactMap { line -> [String: Any]? in
-            let parts = line.split(separator: " ", maxSplits: 1).map(String.init)
-            guard parts.count == 2, let cpu = Double(parts[0]), cpu >= 3 else { return nil }
-            return ["n": parts[1].trimmingCharacters(in: .whitespaces), "cpu": cpu]
+        if !quiet {
+            // Busiest processes right now (what is burning power).
+            let top = run("/bin/ps", ["-Aceo", "pcpu,comm", "-r"]).split(separator: "\n").dropFirst().prefix(4).compactMap { line -> [String: Any]? in
+                let parts = line.split(separator: " ", maxSplits: 1).map(String.init)
+                guard parts.count == 2, let cpu = Double(parts[0]), cpu >= 3 else { return nil }
+                return ["n": parts[1].trimmingCharacters(in: .whitespaces), "cpu": cpu]
+            }
+            if !top.isEmpty { row["top"] = top }
+            // Who is holding the Mac awake (power assertions).
+            var holders: [String] = []
+            for line in run("/usr/bin/pmset", ["-g", "assertions"]).split(separator: "\n") {
+                let l = line.trimmingCharacters(in: .whitespaces)
+                guard l.hasPrefix("pid "), l.contains("Prevent") || l.contains("NoDisplaySleep") || l.contains("NoIdle"),
+                      let open = l.firstIndex(of: "("), let close = l.firstIndex(of: ")"), open < close else { continue }
+                let name = String(l[l.index(after: open)..<close])
+                if !holders.contains(name) { holders.append(name) }
+            }
+            if !holders.isEmpty { row["hold"] = holders }
         }
-        if !top.isEmpty { row["top"] = top }
-        // Who is holding the Mac awake (power assertions).
-        var holders: [String] = []
-        for line in run("/usr/bin/pmset", ["-g", "assertions"]).split(separator: "\n") {
-            let l = line.trimmingCharacters(in: .whitespaces)
-            guard l.hasPrefix("pid "), l.contains("Prevent") || l.contains("NoDisplaySleep") || l.contains("NoIdle"),
-                  let open = l.firstIndex(of: "("), let close = l.firstIndex(of: ")"), open < close else { continue }
-            let name = String(l[l.index(after: open)..<close])
-            if !holders.contains(name) { holders.append(name) }
-        }
-        if !holders.isEmpty { row["hold"] = holders }
         guard let data = try? JSONSerialization.data(withJSONObject: row), var line = String(data: data, encoding: .utf8) else { return }
         line += "\n"
         if let h = FileHandle(forWritingAtPath: path) { h.seekToEndOfFile(); h.write(Data(line.utf8)); try? h.close() }
         else { try? line.write(toFile: path, atomically: true, encoding: .utf8) }
+        if quiet && !latest.series.isEmpty { return }
         let sum = summarize()
         DispatchQueue.main.async { var s = sum; s.next = lastWrite.timeIntervalSince1970 + every; s.every = every; latest = s; version += 1 }
     }
@@ -9214,7 +9520,7 @@ struct CometFace: View {
     var paused: Bool = false
     static func color(_ hex: Int) -> Color { Color(red: Double(hex >> 16 & 255) / 255, green: Double(hex >> 8 & 255) / 255, blue: Double(hex & 255) / 255) }
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 15, paused: paused)) { time in
+        TimelineView(.animation(minimumInterval: 1.0 / 15, paused: paused || ProcessInfo.processInfo.isLowPowerModeEnabled)) { time in
             Canvas { g, size in
                 let t = time.date.timeIntervalSinceReferenceDate, br = sin(t * 2) * 0.02, o = sin(t * 0.9) * 8
                 let k = min(size.width, size.height) / 116
@@ -9680,9 +9986,20 @@ final class Where: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published var denied = false
     private static let dir = NSHomeDirectory() + "/Library/Application Support/Comet"
     private let gps = CLLocationManager()
-    private var named: [String: (CLLocation, Date)] = [:], beat: Timer?, wayAt: Date?, placesAt: Date?
+    private var named: [String: (CLLocation, Date)] = [:], beat: Timer?, wayAt: Date?, placesAt: Date?, paused = false
     var looking = false { didSet { if looking != oldValue { look() } } }   // the Map page is open
 
+    func setPaused(_ p: Bool) {
+        guard p != paused else { return }
+        paused = p
+        if p && !looking {
+            beat?.invalidate(); beat = nil
+        } else if !p && beat == nil {
+            let t = Timer.scheduledTimer(withTimeInterval: looking ? 20 : 300, repeats: true) { [weak self] _ in self?.gps.requestLocation() }
+            t.tolerance = looking ? 4 : 60
+            beat = t
+        }
+    }
     func start() {
         spots = FileManager.default.contents(atPath: Self.dir + "/where.json").flatMap { try? JSONDecoder().decode([String: Spot].self, from: $0) } ?? [:]
         readPlaces()
@@ -9692,8 +10009,12 @@ final class Where: NSObject, ObservableObject, CLLocationManagerDelegate {
     }
     // a Mac hardly moves: once in five minutes is enough, more often while he is looking
     private func look() {
-        beat?.invalidate(); gps.requestLocation(); readWay(); readPlaces()
-        beat = Timer.scheduledTimer(withTimeInterval: looking ? 20 : 300, repeats: true) { [weak self] _ in self?.gps.requestLocation() }
+        beat?.invalidate(); beat = nil
+        if paused && !looking { return }
+        gps.requestLocation(); readWay(); readPlaces()
+        let t = Timer.scheduledTimer(withTimeInterval: looking ? 20 : 300, repeats: true) { [weak self] _ in self?.gps.requestLocation() }
+        t.tolerance = looking ? 4 : 60
+        beat = t
         if looking { for (k, s) in spots { name(k, s) } }
     }
     func locationManagerDidChangeAuthorization(_ m: CLLocationManager) { denied = [.denied, .restricted].contains(m.authorizationStatus); if !denied, m.authorizationStatus != .notDetermined { m.requestLocation() } }
@@ -10119,7 +10440,7 @@ struct BatteryLogSheet: View {
                     HStack {
                         Text("Battery log").font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(.white)
                         Spacer()
-                        TimelineView(.periodic(from: .now, by: 0.25)) { ctx in
+                        TimelineView(.periodic(from: .now, by: 1.0)) { ctx in
                             let left = max(0, b.next - ctx.date.timeIntervalSince1970)
                             let frac = b.next == 0 ? 0 : min(1, max(0, 1 - left / b.every))
                             HStack(spacing: 6) {
