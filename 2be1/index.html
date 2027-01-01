@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#F2F1EC">
+<title>2 Be 1 · Apply It</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Montserrat:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#F2F1EC;--card:#FFFFFF;--ink:#14213A;--sage:#546B62;--tint:#E3E8E4;--muted:#55605D;--line:#7C8A85}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+body{background:var(--paper);color:var(--ink);font:400 16px/1.5 Montserrat,system-ui,sans-serif;padding:32px 16px calc(112px + env(safe-area-inset-bottom))}
+main,header{max-width:840px;margin:0 auto}
+h1,h2{font-family:Marcellus,Georgia,serif;font-weight:400;line-height:1.1}
+h1{font-size:38px}
+header p{color:var(--muted);margin-top:8px}
+nav{display:flex;gap:8px;margin:24px 0;background:var(--tint);border-radius:21px;padding:8px}
+nav button{flex:1;min-height:48px;border:0;border-radius:13px;background:none;color:var(--ink);font:700 15px Montserrat,sans-serif;cursor:pointer}
+nav button[aria-selected="true"]{background:var(--sage);color:#fff}
+.session{background:var(--card);border-radius:21px;overflow:hidden;padding-bottom:8px}
+.kicker{font:400 24px Marcellus,Georgia,serif;padding:32px 24px 8px}
+.band{background:var(--sage);color:#fff;font-size:24px;text-transform:uppercase;padding:16px 24px;margin-right:24px;border-radius:0 34px 34px 0}
+h3{display:inline-block;background:var(--sage);color:#fff;font:700 15px Montserrat,sans-serif;text-transform:uppercase;padding:8px 16px;margin:24px 24px 16px}
+.lead{padding:0 24px}
+.item{padding:32px 24px 16px}
+.item p{max-width:680px}
+.pair{display:grid;gap:16px;margin-top:16px}
+@media(min-width:720px){.pair{grid-template-columns:1fr 1fr}}
+label{display:flex;flex-direction:column;gap:8px;font-weight:700;font-size:15px}
+textarea{width:100%;min-height:136px;resize:none;overflow:hidden;padding:16px;border:1px solid var(--line);border-radius:13px;background:var(--paper);color:var(--ink);font:400 16px/1.5 Montserrat,sans-serif}
+textarea:focus-visible,button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);box-shadow:0 -8px 24px #14213a1a;padding:16px 16px calc(16px + env(safe-area-inset-bottom));z-index:5}
+.bar div{max-width:840px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:16px}
+#status{font-size:15px;color:var(--muted)}
+.solid{min-height:48px;padding:0 24px;border:0;border-radius:13px;background:var(--ink);color:#fff;font:700 15px Montserrat,sans-serif;cursor:pointer;flex:none}
+dialog{margin:auto;width:min(360px,calc(100vw - 32px));border:0;border-radius:21px;padding:24px;background:var(--card);color:var(--ink)}
+dialog::backdrop{background:#14213a99}
+dialog h2{font-size:24px;margin-bottom:16px}
+dialog fieldset{border:0;display:flex;gap:24px;margin-bottom:16px}
+dialog fieldset label{flex-direction:row;align-items:center;min-height:44px;font-weight:500}
+input[type=radio]{width:20px;height:20px;accent-color:var(--sage)}
+dialog .opt{display:block;width:100%;min-height:48px;margin-top:8px;border:1px solid var(--line);border-radius:13px;background:none;color:var(--ink);font:500 15px Montserrat,sans-serif;cursor:pointer}
+dialog .close{display:block;margin:16px auto 0;min-height:44px;padding:0 16px;border:0;background:none;color:var(--ink);text-decoration:underline;font:400 15px Montserrat,sans-serif;cursor:pointer}
+#printout{display:none}
+@media print{
+  body{background:#fff;padding:0}
+  body>:not(#printout){display:none!important}
+  #printout{display:block}
+  @page{margin:18mm}
+}
+#printout h1{font-size:24px;margin-bottom:16px}
+#printout h2{font-size:21px;margin:24px 0 8px;break-after:avoid}
+#printout h4{margin:16px 0 4px;break-after:avoid}
+#printout .a{white-space:pre-wrap;margin:4px 0 8px}
+</style>
+</head>
+<body>
+<header>
+  <h1>2 Be 1: Apply It</h1>
+  <p>Charlie and Karla's answers, Sessions 6 to 8.</p>
+</header>
+<main>
+  <nav role="tablist" id="tabs"></nav>
+  <div id="sessions"></div>
+</main>
+<div class="bar"><div><span id="status" role="status">Connecting...</span><button class="solid" id="openExport">Export answers</button></div></div>
+
+<dialog id="exportBox">
+  <h2>Export answers</h2>
+  <fieldset>
+    <label><input type="radio" name="scope" value="all" checked>All sessions</label>
+    <label><input type="radio" name="scope" value="one">This session</label>
+  </fieldset>
+  <button class="opt" data-x="pdf">Save as PDF (print)</button>
+  <button class="opt" data-x="doc">Download Word file</button>
+  <button class="opt" data-x="txt">Download text file</button>
+  <button class="opt" data-x="copy">Copy to clipboard</button>
+  <button class="close">Close</button>
+</dialog>
+<div id="printout"></div>
+
+<script type="module">
+const PEOPLE = [["charlie","Charlie"],["karla","Karla"]];
+const THREE = "Your next step is to put these principles into practice. Complete these three proactive assignments this week to fortify your marriage:";
+const SESSIONS = [
+  { n: 6, word: "Six", title: "Affair Proof Marriage", lead: THREE, items: [
+    ["Accountability Pledge", "Set one clear boundary to protect your marriage (e.g., “I won’t message anyone of the opposite sex late at night”). Share it with your spouse and ask them to help keep you accountable."],
+    ["Priority Date", "Choose one area you’ve been neglecting (like time, communication, or intimacy) and plan a specific action to improve it (e.g., “We’ll have a 45-minute talk this Wednesday with no distractions”)."],
+    ["Spiritual Anchor", "Read Deuteronomy 6:5 and start one new habit that helps you love God more (e.g., daily 5-minute quiet time or starting a Bible reading plan). Commit to doing it for seven days."]]},
+  { n: 7, word: "Seven", title: "How to Energize Your Marriage", lead: "Strengthen your marriage this week by taking time to talk through and apply these three simple steps together:", items: [
+    ["Love Bank Deposit", "Think about your daily routine — what’s one small, specific act of love that would make your spouse feel most valued (e.g., a morning hug, an encouraging text, or helping with a task)? Do it every day for the next seven days."],
+    ["Stop the Withdrawals", "Of the Four Negative Behaviors (Criticism, Defensiveness, Contempt, Stonewalling), which one tends to show up most in your marriage? Agree on a gentle word or signal to use whenever it happens, to remind each other to pause and reset."],
+    ["Grow in Intimacy", "Review the list of Fundamental Needs or Suggestions for Great Intimacy. Choose one (e.g., “spend more quality time” or “be more affectionate”) and make a simple, realistic plan to do it this week."]]},
+  { n: 8, word: "Eight", title: "How Can I Leave a Godly Legacy", lead: "Commit to these three actions this week to practice biblical reconciliation in your marriage:", items: [
+    ["The Eli Test (Accountability)", "Honestly discuss with your spouse: Is there an area of our life or our children’s lives where we have known an issue exists (e.g., a bad habit, a lack of discipline, spiritual apathy) but have failed to intentionally rebuke, teach, or intervene? What is one specific step you will take this week to actively engage in that issue?"],
+    ["Relationship Audit", "Review the three guidelines for relationship building (Rules without relationship lead to rebellion, etc.). Which of these principles do you struggle with the most in your relationship with your children or spiritual children/disciples? What is one way you can increase time and emotional presence this week to build connection?"],
+    ["Modeling Faith (Deuteronomy 6:7)", "If your children or disciples were secretly documenting your life for one week, what would their report say is your most obvious priority (e.g., work, rest, entertainment, or serving God)? Based on Deuteronomy 6:7 (teaching “when you sit... walk... lie down... rise up”), what is one everyday moment you can intentionally use to teach them about God’s Word this week?"]]},
+];
+
+const $ = (s) => document.querySelector(s);
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const boxes = {};
+let current = 0;
+
+const grow = (t) => { if (!t.offsetParent) return; t.style.height = "auto"; t.style.height = t.scrollHeight + 2 + "px"; };
+
+SESSIONS.forEach((s, si) => {
+  const tab = el("button", { textContent: "Session " + s.n, type: "button" });
+  tab.setAttribute("role", "tab");
+  tab.onclick = () => show(si);
+  $("#tabs").append(tab);
+  const sec = el("section", { className: "session" },
+    el("div", { className: "kicker", textContent: `Session ${s.word}:` }),
+    el("h2", { className: "band", textContent: s.title }),
+    el("h3", { textContent: "Apply it" }),
+    el("p", { className: "lead", textContent: s.lead }));
+  s.items.forEach(([name, text], i) => {
+    const pair = el("div", { className: "pair" });
+    PEOPLE.forEach(([who, label]) => {
+      const key = `s${s.n}q${i + 1}/${who}`;
+      const t = el("textarea", { placeholder: "Write your answer..." });
+      t.dataset.key = key;
+      t.setAttribute("aria-label", `${label}: ${name}`);
+      boxes[key] = t;
+      pair.append(el("label", {}, label, t));
+    });
+    sec.append(el("div", { className: "item" }, el("p", {}, el("strong", { textContent: `${i + 1}. ${name}: ` }), text), pair));
+  });
+  $("#sessions").append(sec);
+});
+
+function show(i) {
+  current = i;
+  document.querySelectorAll(".session").forEach((s, n) => s.hidden = n !== i);
+  document.querySelectorAll("#tabs button").forEach((b, n) => b.setAttribute("aria-selected", n === i));
+  Object.values(boxes).forEach(grow);
+  history.replaceState(null, "", "#s" + SESSIONS[i].n);
+}
+show(Math.max(0, SESSIONS.findIndex((s) => "#s" + s.n === location.hash)));
+addEventListener("resize", () => Object.values(boxes).forEach(grow));
+
+// ---- export ----
+function picked() { return $('[name="scope"]:checked').value === "one" ? [SESSIONS[current]] : SESSIONS; }
+const answer = (s, i, who) => boxes[`s${s.n}q${i + 1}/${who}`].value.trim() || "(no answer yet)";
+function asText() {
+  return "2 Be 1: Apply It\n" + picked().map((s) => `\nSESSION ${s.n}: ${s.title.toUpperCase()}\n` +
+    s.items.map(([name, text], i) => `\n${i + 1}. ${name}: ${text}\n` +
+      PEOPLE.map(([who, label]) => `\n${label}:\n${answer(s, i, who)}\n`).join("")).join("")).join("");
+}
+function asNodes() {
+  const out = [el("h1", { textContent: "2 Be 1: Apply It" })];
+  picked().forEach((s) => {
+    out.push(el("h2", { textContent: `Session ${s.n}: ${s.title}` }));
+    s.items.forEach(([name, text], i) => {
+      out.push(el("p", {}, el("strong", { textContent: `${i + 1}. ${name}: ` }), text));
+      PEOPLE.forEach(([who, label]) => out.push(el("h4", { textContent: label }),
+        el("p", { className: "a", textContent: answer(s, i, who) })));
+    });
+  });
+  return out;
+}
+function download(ext, type, body) {
+  const a = el("a", { href: URL.createObjectURL(new Blob(["\ufeff", body], { type })), download: `2be1-apply-it.${ext}` });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+const box = $("#exportBox");
+$("#openExport").onclick = () => box.showModal();
+box.querySelector(".close").onclick = () => box.close();
+box.onclick = async (e) => {
+  if (e.target === box) return box.close();
+  const kind = e.target.dataset.x;
+  if (!kind) return;
+  if (kind === "txt") download("txt", "text/plain;charset=utf-8", asText());
+  if (kind === "doc") {
+    const wrap = el("div", {}, ...asNodes());
+    wrap.querySelectorAll(".a").forEach((p) => p.setAttribute("style", "white-space:pre-wrap"));
+    download("doc", "application/msword", `<html><head><meta charset="utf-8"></head><body style="font-family:Calibri,sans-serif">${wrap.innerHTML}</body></html>`);
+  }
+  if (kind === "copy") {
+    try { await navigator.clipboard.writeText(asText()); e.target.textContent = "Copied"; }
+    catch { e.target.textContent = "Copy failed"; }
+    return setTimeout(() => e.target.textContent = "Copy to clipboard", 1500);
+  }
+  box.close();
+  if (kind === "pdf") print();
+};
+addEventListener("beforeprint", () => $("#printout").replaceChildren(...asNodes()));
+
+// ---- sign-in and sync ----
+const SDK = "https://www.gstatic.com/firebasejs/11.0.2/";
+const [{ initializeApp }, auth_, db_, { ownerGate }] = await Promise.all([
+  import(SDK + "firebase-app.js"), import(SDK + "firebase-auth.js"), import(SDK + "firebase-database.js"), import("../money/owner-gate.js")]);
+const app = initializeApp({
+  apiKey: "AIzaSyB1HXxCj1074MQG3EidwlVCLL0hu_efia4",
+  authDomain: "chaelri-hub-2612.firebaseapp.com",
+  databaseURL: "https://chaelri-hub-2612-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "chaelri-hub-2612",
+  appId: "1:368435613492:web:014bc9781fafedd7c99f61",
+});
+const auth = auth_.getAuth(app);
+await ownerGate({
+  watch: (cb) => auth_.onAuthStateChanged(auth, cb),
+  google: () => {
+    const p = new auth_.GoogleAuthProvider();
+    p.setCustomParameters({ prompt: "select_account" });
+    return auth_.signInWithPopup(auth, p);
+  },
+  signOut: () => auth_.signOut(auth),
+}, { title: "2 Be 1", line: "Sign in to write our answers." });
+
+const db = db_.getDatabase(app);
+const path = (key) => db_.ref(db, "be1_apply/" + key);
+// Unsaved typing is mirrored on the device until the server confirms it, so closing the tab loses nothing.
+const DRAFT = "be1:";
+const timers = {};
+let online = false, failed = false;
+const drafts = () => Object.keys(boxes).filter((k) => localStorage.getItem(DRAFT + k) !== null);
+function status() {
+  const n = drafts().length;
+  $("#status").textContent = failed ? "Could not save. Kept on this device." : !online ? (n ? "Offline. Kept on this device." : "Connecting...") : n ? "Saving..." : "All saved";
+}
+function save(key) {
+  clearTimeout(timers[key]);
+  delete timers[key];
+  const value = boxes[key].value;
+  db_.set(path(key), value).then(() => {
+    failed = false;
+    if (localStorage.getItem(DRAFT + key) === value) localStorage.removeItem(DRAFT + key);
+    status();
+  }).catch((e) => { console.error(e); failed = true; status(); });
+}
+Object.entries(boxes).forEach(([key, t]) => {
+  const draft = localStorage.getItem(DRAFT + key);
+  if (draft !== null) { t.value = draft; grow(t); save(key); }
+  t.oninput = () => {
+    grow(t);
+    localStorage.setItem(DRAFT + key, t.value);
+    clearTimeout(timers[key]);
+    timers[key] = setTimeout(() => save(key), 600);
+    status();
+  };
+  t.onblur = () => { if (timers[key]) save(key); };
+  db_.onValue(path(key), (snap) => {
+    if (localStorage.getItem(DRAFT + key) !== null) return;
+    const v = snap.val() || "";
+    if (t.value !== v) { t.value = v; grow(t); }
+  }, (e) => { console.error(e); failed = true; status(); });
+});
+addEventListener("pagehide", () => Object.keys(timers).forEach(save));
+db_.onValue(db_.ref(db, ".info/connected"), (s) => { online = s.val(); status(); });
+status();
+</script>
+</body>
+</html>

@@ -96,6 +96,10 @@
       ".read": "auth != null && auth.token.email_verified == true && (auth.token.email == 'willy23.mgc@gmail.com' || auth.token.email == 'kasromantico@gmail.com' || auth.token.email == 'charliecayno@gmail.com')",
       ".write": "auth != null && auth.token.email_verified == true && (auth.token.email == 'willy23.mgc@gmail.com' || auth.token.email == 'kasromantico@gmail.com' || auth.token.email == 'charliecayno@gmail.com')"
     },
+    "be1_apply": {
+      ".read": "auth != null && auth.token.email_verified == true && (auth.token.email == 'charliecayno@gmail.com' || auth.token.email == 'kasromantico@gmail.com')",
+      ".write": "auth != null && auth.token.email_verified == true && (auth.token.email == 'charliecayno@gmail.com' || auth.token.email == 'kasromantico@gmail.com')"
+    },
     "$other": {
       ".read": true,
       ".write": true
